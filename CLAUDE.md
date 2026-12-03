@@ -5,3 +5,4 @@
 - `scripts/shared/` runs on both server and client. `Fighter.step()` must stay deterministic and touch only its own fighter, because client prediction replays it. Anything involving two fighters goes in `RoundSim` (server only).
 - Tunables belong in `scripts/shared/rules.gd`, not inline.
 - Before calling a change done, run both: `godot --headless --path . --script res://tests/test_rules.gd` and `tests/smoke.sh`.
+- Project agents live in `.claude/agents/`: `fighter-builder`, `arena-builder`, `rules-reviewer` (run it before committing) and `playtester`.

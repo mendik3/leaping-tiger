@@ -1,5 +1,12 @@
 {
   "skills": {
+    "game-feel": {
+      "commit": "93d39af1870675611f2542b4aa417cd42b2314a0",
+      "computedHash": "7b028b48ac7ed34951296f0d0265283f097dff0a6165441caae6135c9b9d7a2d",
+      "skillPath": "skills/disciplines/game-feel/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
     "godot-animation": {
       "commit": "93d39af1870675611f2542b4aa417cd42b2314a0",
       "computedHash": "1ed248a1ae66b38c3b890869daad3e2f8ea3b8cd975b51048105bc6fe78fec66",
@@ -7,10 +14,24 @@
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
       "sourceType": "github"
     },
+    "godot-gdscript": {
+      "commit": "93d39af1870675611f2542b4aa417cd42b2314a0",
+      "computedHash": "94ed0ef46590648453ca1b20849f50507139e6acf2629bfe5d4c74c4371c1d3d",
+      "skillPath": "skills/godot/godot-gdscript/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
     "godot-gdscript-headless-testing": {
       "commit": "93d39af1870675611f2542b4aa417cd42b2314a0",
       "computedHash": "e9ca1de0c0da46e65669f3cb80552f1f3a6f3e9de9a19ff8dff2c20d3bbc4566",
       "skillPath": "skills/godot/godot-gdscript-headless-testing/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-multiplayer": {
+      "commit": "93d39af1870675611f2542b4aa417cd42b2314a0",
+      "computedHash": "1609643bbb8b7e30ef0d40a1b8ff93ba3b8cf8a21609c1a9037ac67f8a02596e",
+      "skillPath": "skills/godot/godot-multiplayer/SKILL.md",
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
       "sourceType": "github"
     }
