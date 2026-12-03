@@ -54,6 +54,16 @@ docker run -d --restart unless-stopped -p 7777:7777/udp zoon-server
 
 The server uses UDP port 7777, so open it in the VPS firewall. Any small Linux VPS (1 vCPU, 512 MB) is enough.
 
+### Playtest log and balance report
+
+The server appends one JSON line per finished round to a playtest log: the arena, round length, sudden death, and for each fighter its animal, whether it won, when it rang out and its hits landed and taken. After a playtest evening, summarise the log to see which fighters win more or less than their fair share:
+
+```sh
+python3 tools/balance_report.py playtest_log.jsonl
+```
+
+The log goes to `user://playtest_log.jsonl`: `~/Library/Application Support/Godot/app_userdata/Zoon/` on a Mac and `~/.local/share/godot/app_userdata/Zoon/` on Linux. Start the server with `--playtest-log PATH` to write it somewhere else, or `--playtest-log off` to turn it off. In Docker, keep the log across restarts with a volume: add `-v zoon-logs:/home/zoon/.local/share/godot` to `docker run`.
+
 ## Test
 
 ```sh

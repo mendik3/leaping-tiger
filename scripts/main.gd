@@ -16,6 +16,7 @@ func _ready() -> void:
 	var headless := DisplayServer.get_name() == "headless"
 	if opts.has("server") or (headless and not opts.has("bot")):
 		Engine.max_fps = 120  # don't spin the CPU between ticks
+		PlaytestLog.path = String(opts.get("playtest-log", PlaytestLog.DEFAULT_PATH))
 		var server: Node = ServerScript.new()
 		add_child(server)
 		server.start(int(opts.get("port", Rules.DEFAULT_PORT)))

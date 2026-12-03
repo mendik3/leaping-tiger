@@ -19,6 +19,7 @@ var _over_time: float = 0.0
 var _queues: Dictionary = {}  ## peer id -> InputQueue
 var _rng := RandomNumberGenerator.new()
 var _last_arena: String = ""
+var _hits: Dictionary = {}  ## fighter id -> {"landed", "taken"} this round, for PlaytestLog
 
 
 func _init(room_code: String) -> void:
@@ -100,6 +101,7 @@ func tick() -> void:
 		inputs[id] = (_queues[id] as InputQueue).pop()
 	var was_over := sim.phase == RoundSim.Phase.OVER
 	sim.step(inputs)
+	_count_hits()
 	if sim.phase == RoundSim.Phase.OVER:
 		if not was_over:
 			_on_round_over()
@@ -132,6 +134,7 @@ func _start_round() -> void:
 		entries.append({"id": id, "animal": players[id]["animal"]})
 	sim = RoundSim.new()
 	sim.setup(entries, _pick_arena())
+	_hits.clear()
 	print("[room %s] round %d on %s" % [code, round_number, sim.hazard.arena_id])
 
 
@@ -147,7 +150,18 @@ func _pick_arena() -> String:
 	return arena
 
 
+func _count_hits() -> void:
+	for ev: Dictionary in sim.events:
+		if String(ev.get("t", "")) != "hit":
+			continue
+		for pair in [[int(ev["by"]), "landed"], [int(ev["to"]), "taken"]]:
+			var h: Dictionary = _hits.get(pair[0], {})
+			h[pair[1]] = int(h.get(pair[1], 0)) + 1
+			_hits[pair[0]] = h
+
+
 func _on_round_over() -> void:
+	PlaytestLog.append(PlaytestLog.round_record(code, round_number, sim, players, _hits))
 	if sim.is_draw:
 		print("[room %s] round %d: draw, replayed" % [code, round_number])
 	elif players.has(sim.winner):

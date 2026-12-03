@@ -17,7 +17,7 @@ trap cleanup EXIT
 # exec, so each background job *is* the Godot process and cleanup kills it.
 run() { exec "$GODOT" --headless --path "$DIR" -- --speed "$SPEED" --port "$PORT" "$@"; }
 
-run --server >"$LOGS/server.log" 2>&1 &
+run --server --playtest-log "$LOGS/playtest.jsonl" >"$LOGS/server.log" 2>&1 &
 for _ in $(seq 20); do grep -q "listening" "$LOGS/server.log" 2>/dev/null && break; sleep 0.5; done
 if ! grep -q "listening" "$LOGS/server.log"; then
   echo "FAIL: server did not start"; cat "$LOGS/server.log"; exit 1
@@ -42,6 +42,11 @@ for _ in $(seq "$TIMEOUT"); do
     if grep -q "SCRIPT ERROR" "$LOGS"/*.log; then
       echo "FAIL: script errors during the match:"; grep -h -A2 "SCRIPT ERROR" "$LOGS"/*.log | head -40; exit 1
     fi
+    ROUNDS=$(grep -c '"arena"' "$LOGS/playtest.jsonl" 2>/dev/null || echo 0)
+    if [ "$ROUNDS" -lt "$(grep -c "round [0-9]* \(won\|: draw\)" "$LOGS/server.log")" ]; then
+      echo "FAIL: playtest log has $ROUNDS rounds, fewer than the server played"; exit 1
+    fi
+    echo "playtest log: $ROUNDS rounds"
     echo "PASS (logs in $LOGS)"
     exit 0
   fi
