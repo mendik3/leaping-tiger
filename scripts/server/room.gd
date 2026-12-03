@@ -10,16 +10,20 @@ const NO_ONE := -1
 var code: String
 var in_match: bool = false
 var players: Dictionary = {}  ## peer id -> {"name", "animal", "wins"}, join order
+var arena_choice: String = Rules.RANDOM_ARENA  ## an arena id, or Rules.RANDOM_ARENA
 var sim: RoundSim = null
 var round_number: int = 0
 var match_winner: int = NO_ONE
 var _tick: int = 0
 var _over_time: float = 0.0
 var _queues: Dictionary = {}  ## peer id -> InputQueue
+var _rng := RandomNumberGenerator.new()
+var _last_arena: String = ""
 
 
 func _init(room_code: String) -> void:
 	code = room_code
+	_rng.randomize()
 
 
 ## Returns an error message, or "" on success.
@@ -49,6 +53,13 @@ func set_animal(peer: int, animal: String) -> void:
 	if in_match or not players.has(peer):
 		return
 	players[peer]["animal"] = Rules.clean_animal(animal)
+	broadcast_state()
+
+
+func set_arena(arena: String) -> void:
+	if in_match:
+		return
+	arena_choice = Rules.clean_arena_choice(arena)
 	broadcast_state()
 
 
@@ -107,7 +118,8 @@ func broadcast_state() -> void:
 	for id in players:
 		var p: Dictionary = players[id]
 		list.append({"id": id, "name": p["name"], "animal": p["animal"], "wins": p["wins"]})
-	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list}
+	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
+		"arena": arena_choice}
 	for id in players:
 		Net.send_room_state(id, data)
 
@@ -119,7 +131,20 @@ func _start_round() -> void:
 	for id in players:
 		entries.append({"id": id, "animal": players[id]["animal"]})
 	sim = RoundSim.new()
-	sim.setup(entries)
+	sim.setup(entries, _pick_arena())
+	print("[room %s] round %d on %s" % [code, round_number, sim.hazard.arena_id])
+
+
+## The chosen arena, or with "random" any arena but the last one played.
+func _pick_arena() -> String:
+	var arena := arena_choice
+	if arena == Rules.RANDOM_ARENA:
+		var pool: Array = Rules.ARENAS.keys()
+		if pool.size() > 1:
+			pool.erase(_last_arena)
+		arena = String(pool[_rng.randi_range(0, pool.size() - 1)])
+	_last_arena = arena
+	return arena
 
 
 func _on_round_over() -> void:
@@ -153,6 +178,7 @@ func _send_snapshots() -> void:
 		"ft": sim.fight_time, "r": sim.arena_radius, "sd": sim.sudden_death,
 		"w": sim.winner, "d": sim.is_draw, "mw": match_winner,
 		"f": fighters, "ev": sim.events.duplicate(true),
+		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(),
 	}
 	for id in players:
 		var snap := base.duplicate()

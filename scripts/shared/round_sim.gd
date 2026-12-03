@@ -14,6 +14,7 @@ var fight_time: float = 0.0
 var arena_radius: float = Rules.ARENA_RADIUS
 var sudden_death: bool = false
 var ringout_times: Dictionary = {}  ## int id -> fight_time of the ring-out
+var hazard: Hazard = Hazard.new()  ## this round's arena hazard; hazard.arena_id names the arena
 var winner: int = NO_WINNER
 var is_draw: bool = false
 ## What happened this tick, for client effects: {"t": "hit"|"swing"|"ringout"|...}
@@ -23,7 +24,8 @@ var _confirm_time: float = -1.0
 
 
 ## entries: [{"id": int, "animal": String}, ...]
-func setup(entries: Array) -> void:
+func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA) -> void:
+	hazard = Hazard.make(arena_id)
 	var n := entries.size()
 	for i in n:
 		var e: Dictionary = entries[i]
@@ -53,8 +55,12 @@ func step(inputs: Dictionary) -> void:
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		var input: InputFrame = inputs.get(id, idle)
-		f.step(input, Rules.DT, arena_radius)
+		f.step(input, Rules.DT, arena_radius, hazard)
 	_shove_apart()
+	for id in fighters:
+		var f: Fighter = fighters[id]
+		if f.is_in():
+			f.pos = hazard.resolve_solid(f.pos, f.stat("radius"))
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
@@ -62,6 +68,7 @@ func step(inputs: Dictionary) -> void:
 
 	if phase != Phase.FIGHT:
 		return
+	hazard.round_step(self)
 	_record_ringouts()
 	_check_end()
 
@@ -101,6 +108,8 @@ func _swing(f: Fighter) -> void:
 		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
 			continue
 		if dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > Rules.SWING_ARC_DEG * 0.5:
+			continue
+		if hazard.blocks_swing(f.pos, o.pos):
 			continue
 		var dir := d if dist > 0.01 else f.facing
 		if o.apply_hit(dir, f.released_swing, f.stat("power")):

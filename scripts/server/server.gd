@@ -63,6 +63,12 @@ func set_animal(peer: int, animal: String) -> void:
 		room.set_animal(peer, animal)
 
 
+func set_arena(peer: int, arena: String) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.set_arena(arena)
+
+
 func start_match(peer: int) -> void:
 	var room := _room_of(peer)
 	if room:

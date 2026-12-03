@@ -1,0 +1,82 @@
+class_name Hazard
+extends RefCounted
+## An arena's one hazard (glossary: Hazard). This base class is the plain arena:
+## every hook does nothing. Each arena with a hazard has a subclass in
+## scripts/shared/hazards/<arena id>.gd, picked up by Hazard.make().
+##
+## Two kinds of hook, because of client prediction (ADR 0003):
+## - Movement hooks (move_mult, friction_mult, drift, resolve_solid) run inside
+##   Fighter.step(), on the server AND on the client replaying its own inputs.
+##   They must be pure functions of their arguments and of the hazard's state.
+##   Never read the clock, randomness or other fighters in them.
+## - round_step() runs on the server only, once per tick after every fighter has
+##   stepped. Launches, balance drain and anything that looks at several
+##   fighters go there. Its effects reach clients through snapshots.
+## State that movement hooks depend on and that changes during a round (a
+## tilting deck, say) is sent to clients with to_array() / apply_array(), so
+## the client predicts with the same values.
+
+const DIR := "res://scripts/shared/hazards/%s.gd"
+
+var arena_id: String = Rules.DEFAULT_ARENA
+
+
+## The hazard for an arena id: its own subclass if there is one, else no hazard.
+static func make(id: String) -> Hazard:
+	var clean := Rules.clean_arena(id)
+	var path := DIR % clean
+	var h: Hazard = null
+	if ResourceLoader.exists(path):
+		h = (load(path) as GDScript).new() as Hazard
+	if h == null:
+		h = Hazard.new()
+	h.arena_id = clean
+	return h
+
+
+# --- Movement hooks (shared, deterministic) -------------------------------
+
+## Multiplier on walking speed at this spot (sand < 1).
+func move_mult(_pos: Vector3) -> float:
+	return 1.0
+
+
+## Multiplier on ground friction while sliding from knockback (ice < 1).
+func friction_mult(_pos: Vector3) -> float:
+	return 1.0
+
+
+## Ground drift in m/s (x, z) added while standing or walking here (a slope).
+func drift(_pos: Vector3) -> Vector2:
+	return Vector2.ZERO
+
+
+## Pushes a fighter of this radius out of anything solid; returns the new spot.
+func resolve_solid(pos: Vector3, _radius: float) -> Vector3:
+	return pos
+
+
+# --- Server only ----------------------------------------------------------
+
+## Whether something solid stands between two fighters, stopping a swing.
+func blocks_swing(_from: Vector3, _to: Vector3) -> bool:
+	return false
+
+
+## Once per tick during the fight, after fighters step and shove. May launch
+## fighters (Fighter.launch), drain balance (Fighter.drain_balance) and add
+## client effect events to sim.events.
+func round_step(_sim: RoundSim) -> void:
+	pass
+
+
+# --- Sync -----------------------------------------------------------------
+
+## Round-time state the client needs to predict or draw. Small: it goes in
+## every snapshot.
+func to_array() -> Array:
+	return []
+
+
+func apply_array(_a: Array) -> void:
+	pass

@@ -1,6 +1,14 @@
+class_name RuleTests
 extends SceneTree
 ## Rule tests for the shared simulation. Run with:
 ##   godot --headless --path . --script res://tests/test_rules.gd
+##
+## Each arena's hazard tests live in tests/hazards/test_<arena id>.gd: a
+## RefCounted script with `var t: RuleTests`, whose test_* methods are found and
+## run here. They use t.check(), t.frame(), t.fight_on() and the other helpers,
+## and must call t.done() at the end of every test.
+
+const HAZARD_TESTS := "res://tests/hazards"
 
 var _failures := 0
 var _finished := 0
@@ -23,7 +31,12 @@ func _init() -> void:
 		test_animals_set_archetype,
 		test_prediction_replay_matches_server,
 		test_input_queue_order_gaps_and_repeat,
+		test_plain_arena_changes_nothing,
+		test_prediction_replay_on_every_arena,
+		test_hazard_can_block_a_swing,
+		test_hazard_launch_and_drain,
 	]
+	tests.append_array(_hazard_tests())
 	for t in tests:
 		t.call()
 		_finished += 1
@@ -42,6 +55,25 @@ func _init() -> void:
 
 func done() -> void:
 	_done += 1
+
+
+## Every test_* method of every script in tests/hazards/.
+func _hazard_tests() -> Array[Callable]:
+	var out: Array[Callable] = []
+	if not DirAccess.dir_exists_absolute(HAZARD_TESTS):
+		return out
+	var files := Array(DirAccess.get_files_at(HAZARD_TESTS))
+	files.sort()
+	for file: String in files:
+		if not file.ends_with(".gd"):
+			continue
+		var suite: Object = (load("%s/%s" % [HAZARD_TESTS, file]) as GDScript).new()
+		suite.set("t", self)
+		for m in suite.get_method_list():
+			var method_name := String(m["name"])
+			if method_name.begins_with("test_"):
+				out.append(Callable(suite, method_name))
+	return out
 
 
 func check(cond: bool, msg: String) -> void:
@@ -79,6 +111,28 @@ func fight(p1: Vector3, p2: Vector3) -> RoundSim:
 	(sim.fighters[2] as Fighter).pos = p2
 	sim.phase = RoundSim.Phase.FIGHT
 	return sim
+
+
+## Like fight(), on the given arena (its hazard is live).
+func fight_on(arena_id: String, p1: Vector3, p2: Vector3) -> RoundSim:
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "panda"}, {"id": 2, "animal": "panda"}], arena_id)
+	(sim.fighters[1] as Fighter).pos = p1
+	(sim.fighters[2] as Fighter).pos = p2
+	sim.phase = RoundSim.Phase.FIGHT
+	return sim
+
+
+## Random but repeatable inputs, for prediction tests.
+func random_inputs(count: int, seed_value: int) -> Array[InputFrame]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var inputs: Array[InputFrame] = []
+	for i in count:
+		inputs.append(frame(Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)).limit_length(1.0),
+			Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)),
+			rng.randf() < 0.5, rng.randf() < 0.1, rng.randf() < 0.2))
+	return inputs
 
 
 ## How far a fighter travels from a hit before it stands up again.
@@ -304,4 +358,66 @@ func test_input_queue_order_gaps_and_repeat() -> void:
 	later.seq = 10
 	q.push(later)
 	check(q.pop().seq == 10 and q.ack == 10, "lost frames are skipped")
+	done()
+
+
+class WallHazard extends Hazard:
+	func blocks_swing(_from: Vector3, _to: Vector3) -> bool:
+		return true
+
+
+func test_plain_arena_changes_nothing() -> void:
+	print("the dojo has no hazard")
+	var a := fighter("medium", Vector3.ZERO)
+	var b := fighter("medium", Vector3.ZERO)
+	for i in 20:
+		a.step(frame(Vector2(1, 0)), Rules.DT, 100.0)
+		b.step(frame(Vector2(1, 0)), Rules.DT, 100.0, Hazard.make("dojo"))
+	check(a.pos.is_equal_approx(b.pos), "walking on the dojo is the same as no hazard")
+	check(Hazard.make("no_such_arena").arena_id == Rules.DEFAULT_ARENA, "an unknown arena falls back to the dojo")
+	done()
+
+
+func test_prediction_replay_on_every_arena() -> void:
+	print("client replay matches the server on every arena")
+	var inputs := random_inputs(90, 7)
+	for id: String in Rules.ARENAS:
+		var hz := Hazard.make(id)
+		var server := fighter("light", Vector3(1, 0, 1))
+		var snapshot: Array = []
+		for i in inputs.size():
+			server.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS, hz)
+			if i == 39:
+				snapshot = server.to_array()
+		var client := Fighter.new()
+		client.archetype = "light"
+		client.apply_array(snapshot)
+		var client_hz := Hazard.make(id)
+		client_hz.apply_array(hz.to_array())
+		for i in range(40, inputs.size()):
+			client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS, client_hz)
+		check(client.pos.is_equal_approx(server.pos) and client.state == server.state,
+			"%s: replayed state equals server state" % id)
+	done()
+
+
+func test_hazard_can_block_a_swing() -> void:
+	print("a hazard can stand between swing and target")
+	var sim := fight(Vector3.ZERO, Vector3(0, 0, -1.5))
+	sim.hazard = WallHazard.new()
+	swing_at(sim, 10, Vector2(0, -1))
+	check((sim.fighters[2] as Fighter).state == Fighter.State.NORMAL, "blocked swing does not launch")
+	done()
+
+
+func test_hazard_launch_and_drain() -> void:
+	print("hazards can launch fighters and drain balance")
+	var f := fighter("medium", Vector3.ZERO)
+	check(f.launch(Vector3(0, 10, 0)), "launch works on a standing fighter")
+	check(f.state == Fighter.State.KNOCKBACK, "a launched fighter is in knockback")
+	for i in 120:
+		f.step(frame(), Rules.DT, 100.0)
+	check(f.state == Fighter.State.NORMAL and is_zero_approx(f.pos.y), "it lands and stands up")
+	f.drain_balance(30.0)
+	check(is_equal_approx(f.balance, Rules.BALANCE_MAX - 30.0) and f.since_hit == 0.0, "drain lowers balance and pauses recovery")
 	done()

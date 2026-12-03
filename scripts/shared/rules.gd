@@ -63,6 +63,42 @@ const DODGE_TIME := 0.25
 const DODGE_SPEED := 14.0
 const DODGE_COOLDOWN := 0.7
 
+# Arenas. Every arena is a disc of ARENA_RADIUS with one hazard, coded in
+# scripts/shared/hazards/<id>.gd and drawn by scripts/client/arena_views/<id>.gd.
+# An arena without those files plays as the plain dojo.
+const ARENAS := {
+	"dojo": {"title": "Dojo"},
+	"zen_garden": {"title": "Zen Garden"},
+	"frozen_pond": {"title": "Frozen Pond"},
+	"bamboo_grove": {"title": "Bamboo Grove"},
+	"tea_house_roof": {"title": "Tea House Roof"},
+	"hot_spring": {"title": "Hot Spring"},
+	"volcano_rim": {"title": "Volcano Rim"},
+	"lantern_raft": {"title": "Lantern Raft"},
+}
+const DEFAULT_ARENA := "dojo"
+## A room's arena choice that picks a different arena every round.
+const RANDOM_ARENA := "random"
+
+# Hazard tunables, one section per arena. Keep each arena's numbers in its own
+# section.
+
+# Zen Garden: raked sand
+
+# Frozen Pond: ice
+
+# Bamboo Grove: stalks
+
+# Tea House Roof: sloped tiles
+
+# Hot Spring: steam vents
+
+# Volcano Rim: lava cracks
+
+# Lantern Raft: rocking deck
+
+# (end of hazard tunables)
+
 const ARCHETYPES := {
 	"heavy": {"weight": 1.4, "speed": 4.5, "reach": 2.3, "charge_time": 1.1, "radius": 0.7, "power": 1.15},
 	"medium": {"weight": 1.0, "speed": 5.5, "reach": 1.9, "charge_time": 0.9, "radius": 0.55, "power": 1.0},
@@ -97,3 +133,12 @@ static func animal(name: String) -> Dictionary:
 
 static func archetype_of(animal_name: String) -> String:
 	return String(animal(animal_name)["archetype"])
+
+
+static func clean_arena(id: String) -> String:
+	return id if ARENAS.has(id) else DEFAULT_ARENA
+
+
+## A room's arena choice: an arena id or RANDOM_ARENA.
+static func clean_arena_choice(id: String) -> String:
+	return id if id == RANDOM_ARENA else clean_arena(id)

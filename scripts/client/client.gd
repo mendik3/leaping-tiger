@@ -48,7 +48,12 @@ var _rng := RandomNumberGenerator.new()
 # Scene
 var _world: Node3D
 var _camera: Camera3D
-var _arena: Node3D
+var _arena: Node3D  ## the platform disc, scaled to the arena radius
+var _arena_top_mat: StandardMaterial3D
+var _arena_edge_mat: StandardMaterial3D
+var _arena_view: ArenaView = null
+var _arena_id: String = ""
+var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict the own fighter
 var _views: Dictionary = {}  ## id -> Node3D
 
 # UI
@@ -61,6 +66,8 @@ var _lobby: Control
 var _lobby_title: Label
 var _lobby_players: Label
 var _animal_select: OptionButton
+var _arena_select: OptionButton
+var _arena_choices: Array[String] = []
 var _start_button: Button
 var _hud: Control
 var _hud_rows: VBoxContainer
@@ -175,6 +182,8 @@ func _on_room_state(data: Dictionary) -> void:
 	if is_bot and opts.has("create") and not _bot_started:
 		if (room["players"] as Array).size() >= int(opts.get("wait", 2)):
 			_bot_started = true
+			if opts.has("arena"):
+				Net.set_arena.rpc_id(1, String(opts["arena"]))
 			Net.start_match.rpc_id(1)
 
 
@@ -185,6 +194,7 @@ func _refresh_lobby() -> void:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
 		lines.append("•  %s — %s%s" % [p["name"], String(p["animal"]).capitalize(), you])
 	_lobby_players.text = "\n".join(lines)
+	_arena_select.select(maxi(0, _arena_choices.find(String(room.get("arena", Rules.RANDOM_ARENA)))))
 	var mine := _player(my_id)
 	if not mine.is_empty():
 		_animal_select.select(ANIMAL_NAMES.find(String(mine["animal"])))
@@ -255,12 +265,18 @@ func _on_snapshot(data: Dictionary) -> void:
 		_snaps.clear()
 		me = null
 		_render_tick = float(data["k"]) - INTERP_DELAY_TICKS
+	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
+	if arena_id != _arena_id:
+		_set_arena(arena_id)
+	_hazard.apply_array(data.get("hz", []))
 	latest = data
 	_snaps.append(data)
 	while _snaps.size() > 30:
 		_snaps.pop_front()
 	_reconcile(data)
 	for ev in data["ev"]:
+		if _arena_view != null:
+			_arena_view.on_event(ev)
 		if String(ev["t"]) == "hit":
 			_shake = maxf(_shake, 0.15 + 0.35 * float(ev["c"]))
 
@@ -282,7 +298,7 @@ func _reconcile(data: Dictionary) -> void:
 		_history.pop_front()
 	if int(data["ph"]) != RoundSim.Phase.COUNTDOWN:
 		for f in _history:
-			me.step(f, Rules.DT, float(data["r"]))
+			me.step(f, Rules.DT, float(data["r"]), _hazard)
 	if fresh:
 		_own_pos = me.pos
 
@@ -312,7 +328,7 @@ func _physics_process(_delta: float) -> void:
 		payload.append(_history[i].to_array())
 	Net.send_inputs.rpc_id(1, payload)
 	if me != null and int(latest["ph"]) != RoundSim.Phase.COUNTDOWN:
-		me.step(f, Rules.DT, float(latest["r"]))
+		me.step(f, Rules.DT, float(latest["r"]), _hazard)
 
 
 func _human_input(f: InputFrame) -> void:
@@ -408,6 +424,8 @@ func _process(delta: float) -> void:
 
 	var radius := lerpf(float(a["r"]), float(b["r"]), t)
 	_arena.scale = Vector3(radius, 1.0, radius)
+	if _arena_view != null:
+		_arena_view.update_view(_hazard, lerpf(float(a["ft"]), float(b["ft"]), t), radius, delta)
 
 	var seen := {}
 	for fa in latest["f"]:
@@ -752,6 +770,20 @@ func _mat(color: Color) -> StandardMaterial3D:
 	return m
 
 
+## Swap in the look and hazard of another arena (a new round can change it).
+func _set_arena(id: String) -> void:
+	_arena_id = Rules.clean_arena(id)
+	_hazard = Hazard.make(_arena_id)
+	if _arena_view != null:
+		_arena_view.queue_free()
+	_arena_top_mat.albedo_color = Color("c9a46a")
+	_arena_edge_mat.albedo_color = Color("e9ddc3")
+	_arena_view = ArenaView.make(_arena_id)
+	_arena_view.name = "ArenaView"
+	_world.add_child(_arena_view)
+	_arena_view.build(_arena_top_mat, _arena_edge_mat)
+
+
 func _clear_views() -> void:
 	for id in _views:
 		(_views[id] as Node3D).queue_free()
@@ -792,9 +824,8 @@ func _build_world() -> void:
 	edge_mesh.bottom_radius = 0.8
 	edge_mesh.height = 1.0
 	edge_mesh.radial_segments = 64
-	var edge_mat := StandardMaterial3D.new()
-	edge_mat.albedo_color = Color("e9ddc3")
-	edge_mesh.material = edge_mat
+	_arena_edge_mat = StandardMaterial3D.new()
+	edge_mesh.material = _arena_edge_mat
 	edge.mesh = edge_mesh
 	edge.position.y = -0.5
 	_arena.add_child(edge)
@@ -804,12 +835,12 @@ func _build_world() -> void:
 	top_mesh.bottom_radius = 0.95
 	top_mesh.height = 0.02
 	top_mesh.radial_segments = 64
-	var top_mat := StandardMaterial3D.new()
-	top_mat.albedo_color = Color("c9a46a")
-	top_mesh.material = top_mat
+	_arena_top_mat = StandardMaterial3D.new()
+	top_mesh.material = _arena_top_mat
 	top.mesh = top_mesh
 	top.position.y = 0.005
 	_arena.add_child(top)
+	_set_arena(Rules.DEFAULT_ARENA)
 	_world.visible = false
 
 
@@ -872,6 +903,15 @@ func _build_ui() -> void:
 	_animal_select.item_selected.connect(func(i: int) -> void:
 		Net.set_animal.rpc_id(1, ANIMAL_NAMES[i]))
 	lbox.add_child(_animal_select)
+	_arena_select = OptionButton.new()
+	_arena_choices = [Rules.RANDOM_ARENA]
+	_arena_select.add_item("Arena: random each round")
+	for id: String in Rules.ARENAS:
+		_arena_choices.append(id)
+		_arena_select.add_item("Arena: %s" % Rules.ARENAS[id]["title"])
+	_arena_select.item_selected.connect(func(i: int) -> void:
+		Net.set_arena.rpc_id(1, _arena_choices[i]))
+	lbox.add_child(_arena_select)
 	_start_button = Button.new()
 	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
 	lbox.add_child(_start_button)
@@ -956,7 +996,8 @@ func _update_hud() -> void:
 	var pt := float(latest["pt"])
 	var ft := float(latest["ft"])
 	var secs := int(ft)
-	_hud_top.text = "Round %d   %d:%02d" % [int(latest["rn"]), secs / 60, secs % 60]
+	_hud_top.text = "Round %d  ·  %s   %d:%02d" % [int(latest["rn"]),
+		Rules.ARENAS[Rules.clean_arena(_arena_id)]["title"], secs / 60, secs % 60]
 	var msg := ""
 	match ph:
 		RoundSim.Phase.COUNTDOWN:

@@ -57,7 +57,7 @@ The client takes these options after a `--` on the Godot command line:
 - `--connect HOST`
 - `--port N`
 - `--name NAME`
-- `--bot` plays by itself. Use it with `--create [--wait N]` or `--join CODE`, plus `--animal panda|rabbit`.
+- `--bot` plays by itself. Use it with `--create [--wait N]` or `--join CODE`, plus `--animal panda|rabbit`. A creating bot also takes `--arena ID` (an id from `ARENAS` in `rules.gd`).
 - `--quit-after-match`
 - `--speed N` speeds up time; set it the same on the server and every client.
 - `--screenshot DIR` saves frames 2s, 6s and 12s into a match.
@@ -68,6 +68,9 @@ The client takes these options after a `--` on the Godot command line:
 scripts/shared/   rules every machine runs: Rules (tunables), Fighter, RoundSim, InputFrame
 scripts/server/   dedicated server: rooms, matches, input queues
 scripts/client/   menu, lobby, 3D view, prediction and interpolation
+scripts/shared/hazards/      one file per arena hazard (Hazard subclasses)
+scripts/client/arena_views/  one file per arena look (ArenaView subclasses)
+tests/hazards/               one test file per arena hazard
 scripts/net/      the Net autoload: every RPC in one place
 tests/            rule tests and the end-to-end smoke test
 ```
