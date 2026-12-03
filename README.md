@@ -2,7 +2,7 @@
 
 A 3D party brawler for our friend group: animal fighters knock each other off a floating arena with charged golf swings. Kung fu animals meet sumo meets battle golf. Words used here are defined in [GLOSSARY.md](GLOSSARY.md), and the big decisions are recorded in [docs/adr/](docs/adr/).
 
-**Milestone 1 (current):** an online blockout duel. Capsule fighters, one flat arena and the full rules (swing, dodge, brace, balance, ring-out, sudden death, first to 3), played over a real dedicated server.
+**Milestone 1 (current):** an online blockout duel. Simple panda and rabbit fighters, one flat arena and the full rules (swing, dodge, brace, balance, ring-out, sudden death, first to 3), played over a real dedicated server.
 
 ## Play
 
@@ -11,7 +11,12 @@ Requires [Godot 4.7](https://godotengine.org) (`brew install --cask godot` on Ma
 1. Start a server (see below) or use a friend's.
 2. Open the project in Godot and press Play (or run `godot --path .`).
 3. Type the server address, then **Create room** and share the 4-letter code. Friends type it in and **Join room**.
-4. Pick an archetype and press **Start match** once 2–4 players are in.
+4. Pick a fighter and press **Start match** once 2–4 players are in.
+
+| Fighter | Archetype | Club |
+|---|---|---|
+| Panda | Heavy | Bamboo cane |
+| Rabbit | Light | Guitar |
 
 | Control | Action |
 |---|---|
@@ -52,7 +57,7 @@ The client takes these options after a `--` on the Godot command line:
 - `--connect HOST`
 - `--port N`
 - `--name NAME`
-- `--bot` plays by itself. Use it with `--create [--wait N]` or `--join CODE`, plus `--archetype heavy|medium|light`.
+- `--bot` plays by itself. Use it with `--create [--wait N]` or `--join CODE`, plus `--animal panda|rabbit`.
 - `--quit-after-match`
 - `--speed N` speeds up time; set it the same on the server and every client.
 - `--screenshot DIR` saves frames 2s, 6s and 12s into a match.

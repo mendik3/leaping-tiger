@@ -24,21 +24,21 @@ func _physics_process(_delta: float) -> void:
 		(rooms[code] as Room).tick()
 
 
-func create_room(peer: int, player_name: String, archetype: String) -> void:
+func create_room(peer: int, player_name: String, animal: String) -> void:
 	leave_room(peer)
 	var room := Room.new(_new_code())
 	rooms[room.code] = room
 	print("[server] room %s created" % room.code)
-	_join(peer, room, player_name, archetype)
+	_join(peer, room, player_name, animal)
 
 
-func join_room(peer: int, code: String, player_name: String, archetype: String) -> void:
+func join_room(peer: int, code: String, player_name: String, animal: String) -> void:
 	leave_room(peer)
 	var clean := code.strip_edges().to_upper()
 	if not rooms.has(clean):
 		Net.send_error(peer, "No room with code %s" % clean)
 		return
-	_join(peer, rooms[clean], player_name, archetype)
+	_join(peer, rooms[clean], player_name, animal)
 
 
 func leave_room(peer: int) -> void:
@@ -57,10 +57,10 @@ func leave_room(peer: int) -> void:
 		room.broadcast_state()
 
 
-func set_archetype(peer: int, archetype: String) -> void:
+func set_animal(peer: int, animal: String) -> void:
 	var room := _room_of(peer)
 	if room:
-		room.set_archetype(peer, archetype)
+		room.set_animal(peer, animal)
 
 
 func start_match(peer: int) -> void:
@@ -77,8 +77,8 @@ func receive_inputs(peer: int, frames: Array) -> void:
 		room.receive_inputs(peer, frames)
 
 
-func _join(peer: int, room: Room, player_name: String, archetype: String) -> void:
-	var err := room.add_player(peer, player_name, archetype)
+func _join(peer: int, room: Room, player_name: String, animal: String) -> void:
+	var err := room.add_player(peer, player_name, animal)
 	if err != "":
 		Net.send_error(peer, err)
 		if room.players.is_empty():

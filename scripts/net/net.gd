@@ -79,21 +79,21 @@ func _error(text: String) -> void:
 # --- Client → server --------------------------------------------------------
 
 @rpc("any_peer", "call_remote", "reliable")
-func create_room(player_name: String, archetype: String) -> void:
+func create_room(player_name: String, animal: String) -> void:
 	if server:
-		server.create_room(multiplayer.get_remote_sender_id(), player_name, archetype)
+		server.create_room(multiplayer.get_remote_sender_id(), player_name, animal)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func join_room(code: String, player_name: String, archetype: String) -> void:
+func join_room(code: String, player_name: String, animal: String) -> void:
 	if server:
-		server.join_room(multiplayer.get_remote_sender_id(), code, player_name, archetype)
+		server.join_room(multiplayer.get_remote_sender_id(), code, player_name, animal)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func set_archetype(archetype: String) -> void:
+func set_animal(animal: String) -> void:
 	if server:
-		server.set_archetype(multiplayer.get_remote_sender_id(), archetype)
+		server.set_animal(multiplayer.get_remote_sender_id(), animal)
 
 
 @rpc("any_peer", "call_remote", "reliable")

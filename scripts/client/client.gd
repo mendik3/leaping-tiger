@@ -11,7 +11,7 @@ extends Node
 
 const INTERP_DELAY_TICKS := 3.0
 const SEND_REDUNDANCY := 4
-const ARCHETYPE_NAMES: Array[String] = ["heavy", "medium", "light"]
+const ANIMAL_NAMES: Array[String] = ["panda", "rabbit"]
 const CAMERA_POS := Vector3(0, 17, 13)
 
 var opts: Dictionary = {}
@@ -60,7 +60,7 @@ var _status: Label
 var _lobby: Control
 var _lobby_title: Label
 var _lobby_players: Label
-var _arch_select: OptionButton
+var _animal_select: OptionButton
 var _start_button: Button
 var _hud: Control
 var _hud_rows: VBoxContainer
@@ -118,11 +118,11 @@ func _connect(action: String) -> void:
 
 func _on_connected() -> void:
 	my_id = multiplayer.get_unique_id()
-	var arch := String(opts.get("archetype", ARCHETYPE_NAMES[1]))
+	var animal := String(opts.get("animal", Rules.DEFAULT_ANIMAL))
 	if _pending == "create":
-		Net.create_room.rpc_id(1, _name_edit.text, arch)
+		Net.create_room.rpc_id(1, _name_edit.text, animal)
 	else:
-		Net.join_room.rpc_id(1, _code_edit.text, _name_edit.text, arch)
+		Net.join_room.rpc_id(1, _code_edit.text, _name_edit.text, animal)
 	_status.text = "Connected."
 
 
@@ -183,11 +183,11 @@ func _refresh_lobby() -> void:
 	var lines: Array[String] = []
 	for p in room["players"]:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
-		lines.append("•  %s — %s%s" % [p["name"], String(p["archetype"]).capitalize(), you])
+		lines.append("•  %s — %s%s" % [p["name"], String(p["animal"]).capitalize(), you])
 	_lobby_players.text = "\n".join(lines)
 	var mine := _player(my_id)
 	if not mine.is_empty():
-		_arch_select.select(ARCHETYPE_NAMES.find(String(mine["archetype"])))
+		_animal_select.select(ANIMAL_NAMES.find(String(mine["animal"])))
 	var count := (room["players"] as Array).size()
 	_start_button.disabled = count < Rules.MIN_PLAYERS
 	_start_button.text = "Start match" if count >= Rules.MIN_PLAYERS else "Waiting for players…"
@@ -213,9 +213,9 @@ func _name_of(id: int) -> String:
 	return String(p["name"]) if not p.is_empty() else "?"
 
 
-func _archetype_of(id: int) -> String:
+func _animal_of(id: int) -> String:
 	var p := _player(id)
-	return String(p["archetype"]) if not p.is_empty() else "medium"
+	return Rules.clean_animal(String(p["animal"]) if not p.is_empty() else "")
 
 
 func _scoreline() -> String:
@@ -275,7 +275,7 @@ func _reconcile(data: Dictionary) -> void:
 	var fresh := me == null
 	if fresh:
 		me = Fighter.new()
-		me.archetype = _archetype_of(my_id)
+		me.archetype = Rules.archetype_of(_animal_of(my_id))
 	me.apply_array(mine)
 	var ack := int(data["ack"])
 	while not _history.is_empty() and _history[0].seq <= ack:
@@ -465,8 +465,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	view.position = pos
 	if facing.length_squared() > 0.0001:
 		view.rotation.y = atan2(-facing.x, -facing.y)
-	var body: MeshInstance3D = view.get_node("Body")
-	var cap := body.mesh as CapsuleMesh
+	var body: Node3D = view.get_node("Body")
 	var squash := Vector3.ONE
 	match state:
 		Fighter.State.BRACE:
@@ -476,10 +475,10 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		Fighter.State.CHARGING:
 			squash = Vector3(1.0 + 0.12 * charge, 1.0 - 0.12 * charge, 1.0 + 0.12 * charge)
 	body.scale = squash
-	body.position.y = cap.height * 0.5 * squash.y
-	var base: Color = view.get_meta("color")
-	var mat := cap.material as StandardMaterial3D
-	mat.albedo_color = base.lerp(Color.WHITE, 0.55) if state == Fighter.State.KNOCKBACK else base
+	# Flash while knocked back.
+	var flash := Color(0.55, 0.55, 0.55) if state == Fighter.State.KNOCKBACK else Color.BLACK
+	for m in view.get_meta("fur") as Array:
+		(m as StandardMaterial3D).emission = flash
 
 	# Club: rests forward-right, winds back while charging, sweeps across on a swing.
 	var angle := -50.0
@@ -490,59 +489,61 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		angle = lerpf(-150.0, 90.0, ease(p, 0.4))
 	var club: Node3D = view.get_node("Club")
 	club.rotation = Vector3(-0.35, deg_to_rad(angle), 0.0)
+	club.position.y = float(view.get_meta("club_y")) * squash.y
 
 
+## A fighter is built from primitives: the animal's body, a sash in the
+## player's slot colour, and the animal's club. Front is -Z.
 func _make_view(id: int) -> Node3D:
-	var arch := Rules.archetype(_archetype_of(id))
+	var animal := _animal_of(id)
+	var arch := Rules.archetype(Rules.archetype_of(animal))
 	var r := float(arch["radius"])
 	var reach := float(arch["reach"])
+	var h := 1.4 + r * 1.2
 	var color := slot_colors[_slot_of(id) % slot_colors.size()]
 	var root := Node3D.new()
-	root.set_meta("color", color)
-
-	var body := MeshInstance3D.new()
+	var body := Node3D.new()
 	body.name = "Body"
-	var cap := CapsuleMesh.new()
-	cap.radius = r
-	cap.height = 1.4 + r * 1.2
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	cap.material = mat
-	body.mesh = cap
 	root.add_child(body)
 
-	var nose := MeshInstance3D.new()
-	var nose_mesh := BoxMesh.new()
-	nose_mesh.size = Vector3(r * 0.7, r * 0.35, r * 0.6)
-	nose.mesh = nose_mesh
-	nose.position = Vector3(0, cap.height * 0.72, -r * 0.95)
-	root.add_child(nose)
+	var head_top := 0.0
+	var fur: Array = []
+	match animal:
+		"rabbit":
+			head_top = _build_rabbit(body, r, h, fur)
+		_:
+			head_top = _build_panda(body, r, h, fur)
+	root.set_meta("fur", fur)
+	for m in fur:
+		(m as StandardMaterial3D).emission_enabled = true
+		(m as StandardMaterial3D).emission = Color.BLACK
 
-	var club_mat := StandardMaterial3D.new()
-	club_mat.albedo_color = Color("8a6a3a")
+	# Kung fu sash in the player's colour.
+	var sash := CylinderMesh.new()
+	sash.top_radius = r * 1.04
+	sash.bottom_radius = r * 1.04
+	sash.height = 0.14
+	_part(body, sash, _mat(color), Vector3(0, h * 0.32, 0))
+	var knot := SphereMesh.new()
+	knot.radius = 0.1
+	knot.height = 0.2
+	_part(body, knot, _mat(color), Vector3(r * 0.5, h * 0.32, -r * 0.88))
+
 	var club := Node3D.new()
 	club.name = "Club"
-	club.position = Vector3(0, cap.height * 0.45, 0)
+	root.set_meta("club_y", h * 0.45)
+	club.position = Vector3(0, h * 0.45, 0)
 	root.add_child(club)
-	var shaft := MeshInstance3D.new()
-	var shaft_mesh := BoxMesh.new()
-	shaft_mesh.size = Vector3(0.08, 0.08, reach)
-	shaft_mesh.material = club_mat
-	shaft.mesh = shaft_mesh
-	shaft.position = Vector3(0, 0, -reach * 0.5)
-	club.add_child(shaft)
-	var head := MeshInstance3D.new()
-	var head_mesh := BoxMesh.new()
-	head_mesh.size = Vector3(0.35, 0.18, 0.25)
-	head_mesh.material = club_mat
-	head.mesh = head_mesh
-	head.position = Vector3(0.1, 0, -reach)
-	club.add_child(head)
+	match String(Rules.animal(animal)["club"]):
+		"guitar":
+			_build_guitar(club, reach)
+		_:
+			_build_bamboo(club, reach)
 
 	var label := Label3D.new()
 	label.text = _name_of(id)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position.y = cap.height + 0.6
+	label.position.y = head_top + 0.5
 	label.font_size = 64
 	label.pixel_size = 0.012
 	label.outline_size = 12
@@ -551,6 +552,204 @@ func _make_view(id: int) -> Node3D:
 
 	_world.add_child(root)
 	return root
+
+
+## Returns the height of the top of the head.
+func _build_panda(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var white := _mat(Color("f4f1ea"))
+	var black := _mat(Color("26262a"))
+	fur.append(white)
+	fur.append(black)
+	var torso_h := h * 0.72
+	var torso := CapsuleMesh.new()
+	torso.radius = r
+	torso.height = torso_h
+	_part(body, torso, white, Vector3(0, torso_h * 0.5, 0))
+	# Black shoulders and arms.
+	var band := CylinderMesh.new()
+	band.top_radius = r * 0.92
+	band.bottom_radius = r * 1.02
+	band.height = h * 0.16
+	_part(body, band, black, Vector3(0, h * 0.56, 0))
+	var arm := CapsuleMesh.new()
+	arm.radius = r * 0.24
+	arm.height = h * 0.34
+	for side: float in [-1.0, 1.0]:
+		_part(body, arm, black, Vector3(side * r * 0.95, h * 0.45, -r * 0.1), Vector3(0, 0, side * 0.3))
+	# Black legs.
+	var leg := SphereMesh.new()
+	leg.radius = r * 0.36
+	leg.height = r * 0.6
+	for side: float in [-1.0, 1.0]:
+		_part(body, leg, black, Vector3(side * r * 0.5, r * 0.22, -r * 0.2))
+	# Head.
+	var hr := r * 0.78
+	var hy := torso_h + hr * 0.55
+	var head := SphereMesh.new()
+	head.radius = hr
+	head.height = hr * 1.9
+	_part(body, head, white, Vector3(0, hy, 0))
+	var ear := SphereMesh.new()
+	ear.radius = hr * 0.32
+	ear.height = hr * 0.5
+	for side: float in [-1.0, 1.0]:
+		_part(body, ear, black, Vector3(side * hr * 0.68, hy + hr * 0.7, 0), Vector3(PI / 2, 0, 0))
+	var patch := SphereMesh.new()
+	patch.radius = hr * 0.26
+	patch.height = hr * 0.36
+	for side: float in [-1.0, 1.0]:
+		_part(body, patch, black, Vector3(side * hr * 0.36, hy + hr * 0.12, -hr * 0.84),
+			Vector3(0, 0, side * -0.5), Vector3(1.0, 1.35, 0.7))
+	var snout := SphereMesh.new()
+	snout.radius = hr * 0.3
+	snout.height = hr * 0.45
+	_part(body, snout, white, Vector3(0, hy - hr * 0.28, -hr * 0.86))
+	var nose := SphereMesh.new()
+	nose.radius = hr * 0.1
+	nose.height = hr * 0.14
+	_part(body, nose, black, Vector3(0, hy - hr * 0.16, -hr * 1.1))
+	return hy + hr
+
+
+## Returns the height of the top of the head (ears included).
+func _build_rabbit(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var coat := _mat(Color("d8c3a5"))
+	var cream := _mat(Color("f6eee0"))
+	var pink := _mat(Color("e8909a"))
+	var dark := _mat(Color("1d1a1a"))
+	fur.append(coat)
+	fur.append(cream)
+	var torso_h := h * 0.62
+	var torso := CapsuleMesh.new()
+	torso.radius = r
+	torso.height = torso_h
+	_part(body, torso, coat, Vector3(0, torso_h * 0.5, 0))
+	var belly := SphereMesh.new()
+	belly.radius = r * 0.7
+	belly.height = r * 1.6
+	_part(body, belly, cream, Vector3(0, torso_h * 0.42, -r * 0.42), Vector3.ZERO, Vector3(1.0, 1.0, 0.6))
+	# Big feet pointing forward, and a puffy tail.
+	var foot := CapsuleMesh.new()
+	foot.radius = r * 0.22
+	foot.height = r * 1.3
+	for side: float in [-1.0, 1.0]:
+		_part(body, foot, coat, Vector3(side * r * 0.45, r * 0.18, -r * 0.45), Vector3(PI / 2, 0, 0))
+	var tail := SphereMesh.new()
+	tail.radius = r * 0.32
+	tail.height = r * 0.64
+	_part(body, tail, cream, Vector3(0, torso_h * 0.3, r * 0.98))
+	# Head.
+	var hr := r * 0.82
+	var hy := torso_h + hr * 0.6
+	var head := SphereMesh.new()
+	head.radius = hr
+	head.height = hr * 1.9
+	_part(body, head, coat, Vector3(0, hy, 0))
+	var ear_len := h * 0.45
+	var ear := CapsuleMesh.new()
+	ear.radius = hr * 0.24
+	ear.height = ear_len
+	var inner := CapsuleMesh.new()
+	inner.radius = hr * 0.13
+	inner.height = ear_len * 0.8
+	for side: float in [-1.0, 1.0]:
+		var tilt := Vector3(-0.15, 0, side * -0.18)
+		var base := Vector3(side * hr * 0.38, hy + hr * 0.6, 0)
+		var up := Basis.from_euler(tilt) * Vector3.UP
+		_part(body, ear, coat, base + up * ear_len * 0.45, tilt, Vector3(1.0, 1.0, 0.55))
+		_part(body, inner, pink, base + up * ear_len * 0.47 + Vector3(0, 0, -hr * 0.1), tilt, Vector3(1.0, 1.0, 0.4))
+	var eye := SphereMesh.new()
+	eye.radius = hr * 0.13
+	eye.height = hr * 0.26
+	for side: float in [-1.0, 1.0]:
+		_part(body, eye, dark, Vector3(side * hr * 0.42, hy + hr * 0.15, -hr * 0.82))
+	var muzzle := SphereMesh.new()
+	muzzle.radius = hr * 0.3
+	muzzle.height = hr * 0.45
+	_part(body, muzzle, cream, Vector3(0, hy - hr * 0.3, -hr * 0.85))
+	var nose := SphereMesh.new()
+	nose.radius = hr * 0.11
+	nose.height = hr * 0.16
+	_part(body, nose, pink, Vector3(0, hy - hr * 0.12, -hr * 1.08))
+	return hy + hr * 0.6 + ear_len * 0.9
+
+
+## A green bamboo cane in segments, the panda's club.
+func _build_bamboo(club: Node3D, reach: float) -> void:
+	var green := _mat(Color("7fae3e"))
+	var node_mat := _mat(Color("5c8a2a"))
+	var leaf_mat := _mat(Color("9ccc52"))
+	var segments := 4
+	var seg_len := reach / segments
+	var seg := CylinderMesh.new()
+	seg.top_radius = 0.075
+	seg.bottom_radius = 0.075
+	seg.height = seg_len * 0.96
+	var ring := CylinderMesh.new()
+	ring.top_radius = 0.095
+	ring.bottom_radius = 0.095
+	ring.height = 0.05
+	for i in segments:
+		_part(club, seg, green, Vector3(0, 0, -seg_len * (i + 0.5)), Vector3(PI / 2, 0, 0))
+		_part(club, ring, node_mat, Vector3(0, 0, -seg_len * (i + 1)), Vector3(PI / 2, 0, 0))
+	var leaf := BoxMesh.new()
+	leaf.size = Vector3(0.09, 0.015, 0.36)
+	for side: float in [-1.0, 1.0]:
+		_part(club, leaf, leaf_mat, Vector3(side * 0.14, 0, -seg_len * 3.0 + 0.12), Vector3(0, side * 0.7, 0))
+
+
+## An acoustic guitar held by the neck, the rabbit's club: the body does the hitting.
+func _build_guitar(club: Node3D, reach: float) -> void:
+	var wood := _mat(Color("c2452d"))
+	var neck_mat := _mat(Color("5a3a20"))
+	var dark := _mat(Color("221510"))
+	var lower := 0.3
+	var upper := 0.22
+	var lower_z := -(reach - lower)
+	var upper_z := lower_z + lower + upper * 0.55
+	var neck_len := -upper_z
+	var neck := BoxMesh.new()
+	neck.size = Vector3(0.09, 0.05, neck_len)
+	_part(club, neck, neck_mat, Vector3(0, 0, -neck_len * 0.5))
+	var headstock := BoxMesh.new()
+	headstock.size = Vector3(0.14, 0.05, 0.2)
+	_part(club, headstock, dark, Vector3(0, 0, 0.08))
+	var bout := CylinderMesh.new()
+	bout.top_radius = lower
+	bout.bottom_radius = lower
+	bout.height = 0.12
+	_part(club, bout, wood, Vector3(0, 0, lower_z))
+	var bout2 := CylinderMesh.new()
+	bout2.top_radius = upper
+	bout2.bottom_radius = upper
+	bout2.height = 0.12
+	_part(club, bout2, wood, Vector3(0, 0, upper_z))
+	var hole := CylinderMesh.new()
+	hole.top_radius = 0.08
+	hole.bottom_radius = 0.08
+	hole.height = 0.01
+	_part(club, hole, dark, Vector3(0, 0.062, (lower_z + upper_z) * 0.5 + 0.03))
+	var bridge := BoxMesh.new()
+	bridge.size = Vector3(0.18, 0.02, 0.04)
+	_part(club, bridge, dark, Vector3(0, 0.065, lower_z + 0.08))
+
+
+func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3,
+		rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = mat
+	m.position = pos
+	m.rotation = rot
+	m.scale = scl
+	parent.add_child(m)
+	return m
+
+
+func _mat(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	return m
 
 
 func _clear_views() -> void:
@@ -665,13 +864,14 @@ func _build_ui() -> void:
 	_lobby_title = _label(lbox, "Room", 36)
 	_label(lbox, "Share the code with friends: 2–4 players.", 14)
 	_lobby_players = _label(lbox, "", 18)
-	_arch_select = OptionButton.new()
-	for n in ARCHETYPE_NAMES:
-		_arch_select.add_item("%s  (weight %.2f, reach %.1f)" % [n.capitalize(),
-			float(Rules.archetype(n)["weight"]), float(Rules.archetype(n)["reach"])])
-	_arch_select.item_selected.connect(func(i: int) -> void:
-		Net.set_archetype.rpc_id(1, ARCHETYPE_NAMES[i]))
-	lbox.add_child(_arch_select)
+	_animal_select = OptionButton.new()
+	for n in ANIMAL_NAMES:
+		var arch := Rules.archetype_of(n)
+		_animal_select.add_item("%s  (%s, %s club, reach %.1f)" % [n.capitalize(), arch.capitalize(),
+			String(Rules.animal(n)["club"]).capitalize(), float(Rules.archetype(arch)["reach"])])
+	_animal_select.item_selected.connect(func(i: int) -> void:
+		Net.set_animal.rpc_id(1, ANIMAL_NAMES[i]))
+	lbox.add_child(_animal_select)
 	_start_button = Button.new()
 	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
 	lbox.add_child(_start_button)

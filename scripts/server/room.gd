@@ -9,7 +9,7 @@ const NO_ONE := -1
 
 var code: String
 var in_match: bool = false
-var players: Dictionary = {}  ## peer id -> {"name", "archetype", "wins"}, join order
+var players: Dictionary = {}  ## peer id -> {"name", "animal", "wins"}, join order
 var sim: RoundSim = null
 var round_number: int = 0
 var match_winner: int = NO_ONE
@@ -23,7 +23,7 @@ func _init(room_code: String) -> void:
 
 
 ## Returns an error message, or "" on success.
-func add_player(peer: int, player_name: String, archetype: String) -> String:
+func add_player(peer: int, player_name: String, animal: String) -> String:
 	if in_match:
 		return "Room %s is in the middle of a match" % code
 	if players.size() >= Rules.MAX_PLAYERS:
@@ -31,7 +31,7 @@ func add_player(peer: int, player_name: String, archetype: String) -> String:
 	var clean := player_name.strip_edges().left(16)
 	if clean.is_empty():
 		clean = "Player %d" % (players.size() + 1)
-	players[peer] = {"name": clean, "archetype": Rules.clean_archetype(archetype), "wins": 0}
+	players[peer] = {"name": clean, "animal": Rules.clean_animal(animal), "wins": 0}
 	_queues[peer] = InputQueue.new()
 	return ""
 
@@ -45,10 +45,10 @@ func remove_player(peer: int) -> void:
 			_end_match()
 
 
-func set_archetype(peer: int, archetype: String) -> void:
+func set_animal(peer: int, animal: String) -> void:
 	if in_match or not players.has(peer):
 		return
-	players[peer]["archetype"] = Rules.clean_archetype(archetype)
+	players[peer]["animal"] = Rules.clean_animal(animal)
 	broadcast_state()
 
 
@@ -106,7 +106,7 @@ func broadcast_state() -> void:
 	var list: Array = []
 	for id in players:
 		var p: Dictionary = players[id]
-		list.append({"id": id, "name": p["name"], "archetype": p["archetype"], "wins": p["wins"]})
+		list.append({"id": id, "name": p["name"], "animal": p["animal"], "wins": p["wins"]})
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list}
 	for id in players:
 		Net.send_room_state(id, data)
@@ -117,7 +117,7 @@ func _start_round() -> void:
 	_over_time = 0.0
 	var entries: Array = []
 	for id in players:
-		entries.append({"id": id, "archetype": players[id]["archetype"]})
+		entries.append({"id": id, "animal": players[id]["animal"]})
 	sim = RoundSim.new()
 	sim.setup(entries)
 

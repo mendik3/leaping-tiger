@@ -22,7 +22,7 @@ for _ in $(seq 20); do grep -q "listening" "$LOGS/server.log" 2>/dev/null && bre
 if ! grep -q "listening" "$LOGS/server.log"; then
   echo "FAIL: server did not start"; cat "$LOGS/server.log"; exit 1
 fi
-run --bot --connect 127.0.0.1 --create --wait 2 --name BotA --archetype heavy --quit-after-match >"$LOGS/a.log" 2>&1 &
+run --bot --connect 127.0.0.1 --create --wait 2 --name BotA --animal panda --quit-after-match >"$LOGS/a.log" 2>&1 &
 
 CODE=""
 for _ in $(seq 40); do
@@ -34,7 +34,7 @@ if [ -z "$CODE" ]; then
   echo "FAIL: first bot never got a room code"; cat "$LOGS/server.log" "$LOGS/a.log"; exit 1
 fi
 echo "room $CODE created, second bot joining"
-run --bot --connect 127.0.0.1 --join "$CODE" --name BotB --archetype light --quit-after-match >"$LOGS/b.log" 2>&1 &
+run --bot --connect 127.0.0.1 --join "$CODE" --name BotB --animal rabbit --quit-after-match >"$LOGS/b.log" 2>&1 &
 
 for _ in $(seq "$TIMEOUT"); do
   if grep -q "match over" "$LOGS/server.log"; then

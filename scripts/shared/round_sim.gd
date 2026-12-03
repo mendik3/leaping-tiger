@@ -22,14 +22,14 @@ var events: Array = []
 var _confirm_time: float = -1.0
 
 
-## entries: [{"id": int, "archetype": String}, ...]
+## entries: [{"id": int, "animal": String}, ...]
 func setup(entries: Array) -> void:
 	var n := entries.size()
 	for i in n:
 		var e: Dictionary = entries[i]
 		var f := Fighter.new()
 		f.id = int(e["id"])
-		f.archetype = Rules.clean_archetype(String(e["archetype"]))
+		f.archetype = Rules.archetype_of(String(e["animal"]))
 		var ang := TAU * float(i) / float(n)
 		f.pos = Vector3(cos(ang), 0.0, sin(ang)) * Rules.SPAWN_RADIUS
 		f.facing = Vector2(-f.pos.x, -f.pos.z).normalized()

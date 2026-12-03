@@ -20,6 +20,7 @@ func _init() -> void:
 		test_simultaneous_ringout_is_draw,
 		test_sudden_death_shrinks_arena,
 		test_heavier_fighter_wins_shove,
+		test_animals_set_archetype,
 		test_prediction_replay_matches_server,
 		test_input_queue_order_gaps_and_repeat,
 	]
@@ -73,7 +74,7 @@ func frame(move := Vector2.ZERO, aim := Vector2.ZERO, swing := false, dodge := f
 ## A round already in the FIGHT phase with fighters 1 and 2 at the given spots.
 func fight(p1: Vector3, p2: Vector3) -> RoundSim:
 	var sim := RoundSim.new()
-	sim.setup([{"id": 1, "archetype": "medium"}, {"id": 2, "archetype": "medium"}])
+	sim.setup([{"id": 1, "animal": "panda"}, {"id": 2, "animal": "panda"}])
 	(sim.fighters[1] as Fighter).pos = p1
 	(sim.fighters[2] as Fighter).pos = p2
 	sim.phase = RoundSim.Phase.FIGHT
@@ -236,7 +237,7 @@ func test_sudden_death_shrinks_arena() -> void:
 func test_heavier_fighter_wins_shove() -> void:
 	print("sumo shove: the heavier fighter moves less")
 	var sim := RoundSim.new()
-	sim.setup([{"id": 1, "archetype": "heavy"}, {"id": 2, "archetype": "light"}])
+	sim.setup([{"id": 1, "animal": "panda"}, {"id": 2, "animal": "rabbit"}])
 	sim.phase = RoundSim.Phase.FIGHT
 	var heavy: Fighter = sim.fighters[1]
 	var light: Fighter = sim.fighters[2]
@@ -245,6 +246,19 @@ func test_heavier_fighter_wins_shove() -> void:
 	for i in 30:
 		sim.step({1: frame(Vector2(1, 0)), 2: frame(Vector2(-1, 0))})
 	check(heavy.pos.x > 0.0, "heavy pushed the light fighter back (heavy x = %.2f)" % heavy.pos.x)
+	done()
+
+
+func test_animals_set_archetype() -> void:
+	print("each animal fights as its archetype")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "panda"}, {"id": 2, "animal": "rabbit"}, {"id": 3, "animal": "dragon"}])
+	check((sim.fighters[1] as Fighter).archetype == "heavy", "panda is heavy")
+	check((sim.fighters[2] as Fighter).archetype == "light", "rabbit is light")
+	check((sim.fighters[3] as Fighter).archetype == Rules.archetype_of(Rules.DEFAULT_ANIMAL),
+		"an unknown animal falls back to the default")
+	check(Rules.animal("panda")["club"] == "bamboo" and Rules.animal("rabbit")["club"] == "guitar",
+		"panda swings bamboo, rabbit swings a guitar")
 	done()
 
 

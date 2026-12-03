@@ -70,9 +70,30 @@ const ARCHETYPES := {
 }
 
 
+## The animals players can pick. Each belongs to one archetype, which sets its
+## stats; its club is only how the swing looks.
+const ANIMALS := {
+	"panda": {"archetype": "heavy", "club": "bamboo"},
+	"rabbit": {"archetype": "light", "club": "guitar"},
+}
+const DEFAULT_ANIMAL := "panda"
+
+
 static func archetype(name: String) -> Dictionary:
 	return ARCHETYPES.get(name, ARCHETYPES["medium"])
 
 
 static func clean_archetype(name: String) -> String:
 	return name if ARCHETYPES.has(name) else "medium"
+
+
+static func clean_animal(name: String) -> String:
+	return name if ANIMALS.has(name) else DEFAULT_ANIMAL
+
+
+static func animal(name: String) -> Dictionary:
+	return ANIMALS[clean_animal(name)]
+
+
+static func archetype_of(animal_name: String) -> String:
+	return String(animal(animal_name)["archetype"])
