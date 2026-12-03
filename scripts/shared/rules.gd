@@ -90,6 +90,19 @@ const RANDOM_ARENA := "random"
 # Bamboo Grove: stalks
 
 # Tea House Roof: sloped tiles
+## A gable roof: the ridge runs front to back along the z axis through the
+## centre, and each half slopes down to its own side (-x and +x). Standing or
+## walking on a slope drifts a fighter toward that side's low edge.
+## Full downhill drift in m/s. Kept below the slowest charging walk (Heavy
+## 4.5 * CHARGE_MOVE_MULT = 2.25) so every fighter can always climb.
+const ROOF_DRIFT := 1.6
+## Half-width of the flat ridge cap, where there is no drift.
+const ROOF_RIDGE_HALF_WIDTH := 0.3
+## Distance past the ridge cap over which the drift eases in to full.
+const ROOF_DRIFT_RAMP := 1.2
+## Look only: spacing of the tile rows and size of a tile rib.
+const ROOF_TILE_ROW_SPACING := 0.6
+const ROOF_TILE_RIB_RADIUS := 0.1
 
 # Hot Spring: steam vents
 

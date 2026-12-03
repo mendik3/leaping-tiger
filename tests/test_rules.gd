@@ -13,6 +13,7 @@ const HAZARD_TESTS := "res://tests/hazards"
 var _failures := 0
 var _finished := 0
 var _done := 0
+var _suites: Array = []  ## hazard test suites, kept alive while their tests run
 
 
 func _init() -> void:
@@ -80,8 +81,15 @@ func _hazard_tests() -> Array[Callable]:
 	for file: String in files:
 		if not file.ends_with(".gd"):
 			continue
-		var suite: Object = (load("%s/%s" % [HAZARD_TESTS, file]) as GDScript).new()
+		var script := load("%s/%s" % [HAZARD_TESTS, file]) as GDScript
+		if script == null or not script.can_instantiate():
+			_failures += 1
+			printerr("  FAIL %s does not load (parse error above?)" % file)
+			continue
+		var suite: Object = script.new()
 		suite.set("t", self)
+		# A Callable does not keep a RefCounted alive, so hold the suite here.
+		_suites.append(suite)
 		for m in suite.get_method_list():
 			var method_name := String(m["name"])
 			if method_name.begins_with("test_"):
