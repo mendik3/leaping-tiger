@@ -101,6 +101,20 @@ const SAND_FRICTION_MULT := 1.3
 # Frozen Pond: ice
 
 # Bamboo Grove: stalks
+## Centres (x, z) of the solid bamboo clusters. Four outer clusters sit in the
+## gaps between spawn points (2, 3 and 4 players); two inner ones, inside the
+## sudden-death radius, give late-round cover.
+const STALK_SPOTS: Array[Vector2] = [
+	Vector2(4.24, 4.24), Vector2(-5.2, 3.0), Vector2(-5.2, -3.0), Vector2(4.24, -4.24),
+	Vector2(2.08, 1.2), Vector2(-2.08, -1.2),
+]
+## Solid radius of each cluster in STALK_SPOTS, same order. At least 0.5 so the
+## fastest knockback (under 1 m a tick) cannot carry a fighter past a centre.
+const STALK_RADII: Array[float] = [0.75, 0.75, 0.75, 0.75, 0.55, 0.55]
+## How tall the stalks are drawn. Kept modest so the camera still sees fighters.
+const STALK_HEIGHT := 2.6
+## Least gap between a cluster's edge and a spawn point.
+const STALK_SPAWN_CLEARANCE := 1.5
 
 # Tea House Roof: sloped tiles
 
