@@ -51,8 +51,8 @@ var _rng := RandomNumberGenerator.new()
 var _world: Node3D
 var _camera: Camera3D
 var _arena: Node3D  ## the platform disc, scaled to the arena radius
-var _arena_top_mat: StandardMaterial3D
-var _arena_edge_mat: StandardMaterial3D
+var _arena_top_mesh: CylinderMesh
+var _arena_edge_mesh: CylinderMesh
 var _arena_view: ArenaView = null
 var _arena_id: String = ""
 var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict the own fighter
@@ -1337,12 +1337,17 @@ func _set_arena(id: String) -> void:
 	_hazard = Hazard.make(_arena_id)
 	if _arena_view != null:
 		_arena_view.queue_free()
-	_arena_top_mat.albedo_color = Color("c9a46a")
-	_arena_edge_mat.albedo_color = Color("e9ddc3")
+	# Fresh materials each time, so nothing a view set carries over.
+	var top_mat := StandardMaterial3D.new()
+	top_mat.albedo_color = Color("c9a46a")
+	_arena_top_mesh.material = top_mat
+	var edge_mat := StandardMaterial3D.new()
+	edge_mat.albedo_color = Color("e9ddc3")
+	_arena_edge_mesh.material = edge_mat
 	_arena_view = ArenaView.make(_arena_id)
 	_arena_view.name = "ArenaView"
 	_world.add_child(_arena_view)
-	_arena_view.build(_arena_top_mat, _arena_edge_mat)
+	_arena_view.build(top_mat, edge_mat)
 
 
 func _clear_views() -> void:
@@ -1385,8 +1390,7 @@ func _build_world() -> void:
 	edge_mesh.bottom_radius = 0.8
 	edge_mesh.height = 1.0
 	edge_mesh.radial_segments = 64
-	_arena_edge_mat = StandardMaterial3D.new()
-	edge_mesh.material = _arena_edge_mat
+	_arena_edge_mesh = edge_mesh
 	edge.mesh = edge_mesh
 	edge.position.y = -0.5
 	_arena.add_child(edge)
@@ -1396,8 +1400,7 @@ func _build_world() -> void:
 	top_mesh.bottom_radius = 0.95
 	top_mesh.height = 0.02
 	top_mesh.radial_segments = 64
-	_arena_top_mat = StandardMaterial3D.new()
-	top_mesh.material = _arena_top_mat
+	_arena_top_mesh = top_mesh
 	top.mesh = top_mesh
 	top.position.y = 0.005
 	_arena.add_child(top)

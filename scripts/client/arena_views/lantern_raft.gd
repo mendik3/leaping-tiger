@@ -159,7 +159,10 @@ func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: 
 		# Lanterns hang toward the low side, plus a little bob of their own.
 		var swing := _shown * 0.5 + Vector2(sin(t * 2.1 + i), cos(t * 1.7 + i * 1.3)) * 0.04
 		var pivot := _lamps[i]
-		pivot.global_rotation = Vector3(swing.y, 0.0, -swing.x)
+		# Global, so the lantern hangs from the leaning deck. Outside the scene
+		# tree (the view-build test) global transforms are unavailable.
+		if pivot.is_inside_tree():
+			pivot.global_rotation = Vector3(swing.y, 0.0, -swing.x)
 
 
 func _mat(c: Color, rough_less: float) -> StandardMaterial3D:

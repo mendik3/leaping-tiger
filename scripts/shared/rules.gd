@@ -86,10 +86,44 @@ const RANDOM_ARENA := "random"
 # section.
 
 # Zen Garden: raked sand
+## Centres (x, z) of the raked sand patches. Fixed layout: four patches on a
+## ring of 5.5 m at 45, 150, 210 and 315 degrees (clear of every spawn point
+## for 2, 3 or 4 fighters) and a small one just behind the centre.
+const SAND_PATCH_CENTRES: Array[Vector2] = [
+	Vector2(3.89, 3.89), Vector2(-4.76, 2.75), Vector2(-4.76, -2.75),
+	Vector2(3.89, -3.89), Vector2(0.0, -2.2),
+]
+## Radius of each patch, in the same order as SAND_PATCH_CENTRES.
+const SAND_PATCH_RADII: Array[float] = [1.8, 1.4, 1.6, 1.5, 1.2]
+## Walking speed in sand is multiplied by this.
+const SAND_MOVE_MULT := 0.55
+## Knockback slides in sand lose speed this much faster (sand grips).
+const SAND_FRICTION_MULT := 1.3
 
 # Frozen Pond: ice
+## The pond is a disc of this radius at the arena centre; the rim is snow.
+## Spawns (SPAWN_RADIUS) are on snow; sudden death leaves only ice.
+const ICE_RADIUS := 4.5
+## Ground friction on ice while sliding from a hit, as a share of snow's.
+const ICE_FRICTION_MULT := 0.25
+## Walking speed on ice (skating), as a share of normal.
+const ICE_MOVE_MULT := 1.1
 
 # Bamboo Grove: stalks
+## Centres (x, z) of the solid bamboo clusters. Four outer clusters sit in the
+## gaps between spawn points (2, 3 and 4 players); two inner ones, inside the
+## sudden-death radius, give late-round cover.
+const STALK_SPOTS: Array[Vector2] = [
+	Vector2(4.24, 4.24), Vector2(-5.2, 3.0), Vector2(-5.2, -3.0), Vector2(4.24, -4.24),
+	Vector2(2.08, 1.2), Vector2(-2.08, -1.2),
+]
+## Solid radius of each cluster in STALK_SPOTS, same order. At least 0.5 so the
+## fastest knockback (under 1 m a tick) cannot carry a fighter past a centre.
+const STALK_RADII: Array[float] = [0.75, 0.75, 0.75, 0.75, 0.55, 0.55]
+## How tall the stalks are drawn. Kept modest so the camera still sees fighters.
+const STALK_HEIGHT := 2.6
+## Least gap between a cluster's edge and a spawn point.
+const STALK_SPAWN_CLEARANCE := 1.5
 
 # Tea House Roof: sloped tiles
 ## A gable roof: the ridge runs front to back along the z axis through the

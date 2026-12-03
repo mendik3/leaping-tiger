@@ -10,10 +10,12 @@ extends SceneTree
 
 const HAZARD_TESTS := "res://tests/hazards"
 
+## Keeps hazard suites alive: a Callable alone does not hold its object.
+var _suites: Array[Object] = []
+
 var _failures := 0
 var _finished := 0
 var _done := 0
-var _suites: Array = []  ## hazard test suites, kept alive while their tests run
 
 
 func _init() -> void:
@@ -51,9 +53,14 @@ func _init() -> void:
 		test_prediction_replay_on_every_arena,
 		test_hazard_can_block_a_swing,
 		test_hazard_launch_and_drain,
+		test_every_arena_view_builds,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
+		if not t.is_valid():
+			_failures += 1
+			printerr("  FAIL test %s has no object to run on" % t.get_method())
+			continue
 		t.call()
 		_finished += 1
 	# A script error aborts a test function silently, so also require that
@@ -702,4 +709,18 @@ func test_hazard_launch_and_drain() -> void:
 	check(f.state == Fighter.State.NORMAL and is_zero_approx(f.pos.y), "it lands and stands up")
 	f.drain_balance(30.0)
 	check(is_equal_approx(f.balance, Rules.BALANCE_MAX - 30.0) and f.since_hit == 0.0, "drain lowers balance and pauses recovery")
+	done()
+
+
+func test_every_arena_view_builds() -> void:
+	print("every arena's view loads and builds")
+	for id: String in Rules.ARENAS:
+		var view := ArenaView.make(id)
+		var holder := Node3D.new()
+		root.add_child(holder)
+		holder.add_child(view)
+		view.build(StandardMaterial3D.new(), StandardMaterial3D.new())
+		view.update_view(Hazard.make(id), 80.0, 5.0, Rules.DT)
+		check(view.get_script() != null, "%s: view built (%d nodes)" % [id, view.get_child_count()])
+		holder.free()
 	done()

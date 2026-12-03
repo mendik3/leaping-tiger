@@ -119,7 +119,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				_enter(State.NORMAL)
 		State.DODGE:
 			pos += vel * dt
-			pos = hz.resolve_solid(pos, stat("radius"))
+			_hit_solid(hz)
 			if state_time >= Rules.DODGE_TIME * mod("dodge_time"):
 				vel = Vector3.ZERO
 				dodge_cooldown = Rules.DODGE_COOLDOWN * mod("dodge_cooldown")
@@ -248,7 +248,7 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 	vel.y -= Rules.GRAVITY * dt
 	pos += vel * dt
-	pos = hz.resolve_solid(pos, stat("radius"))
+	_hit_solid(hz)
 	if pos.y > 0.0:
 		return
 	if not over_arena(arena_radius):
@@ -265,6 +265,22 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 		flat = flat.normalized() * speed
 		vel.x = flat.x
 		vel.z = flat.y
+
+
+## Pushes the fighter out of the hazard's solids and drops the part of its
+## velocity aimed into them, so a flying fighter stops against a wall instead
+## of sliding round it.
+func _hit_solid(hz: Hazard) -> void:
+	var pushed := hz.resolve_solid(pos, stat("radius"))
+	var n := Vector2(pushed.x - pos.x, pushed.z - pos.z)
+	pos = pushed
+	if n.length_squared() < 1e-8:
+		return
+	n = n.normalized()
+	var into := vel.x * n.x + vel.z * n.y
+	if into < 0.0:
+		vel.x -= n.x * into
+		vel.z -= n.y * into
 
 
 func _start_falling() -> void:

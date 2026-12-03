@@ -5,7 +5,7 @@ extends Node3D
 ## picked up by ArenaView.make().
 ##
 ## The platform disc itself belongs to the client, which scales it as sudden
-## death shrinks the arena. A view only tints its materials and adds its own
+## death crumbles the arena's edges inward. A view only tints its materials and adds its own
 ## nodes as children of itself, in world units (arena centre = origin, ground
 ## at y = 0, front of the camera = +z).
 
