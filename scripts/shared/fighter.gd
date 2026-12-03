@@ -7,7 +7,7 @@ extends RefCounted
 ## fighter. Anything involving other fighters (hits, shoves) lives in RoundSim
 ## and runs on the server only.
 
-enum State { NORMAL, CHARGING, SWING, DODGE, PARRY, KNOCKBACK, FALLING, OUT }
+enum State { NORMAL, CHARGING, SWING, DODGE, PARRY, KNOCKBACK, FALLING, OUT, SIGNATURE }
 
 var id: int = 0
 var archetype: String = "medium"
@@ -25,10 +25,15 @@ var parry_cooldown: float = 0.0
 var prev_swing: bool = false
 var prev_dodge: bool = false
 var prev_parry: bool = false
+var prev_signature: bool = false
+var sig_cooldown: float = 0.0  ## seconds until the signature can be used again
+var sig_buff: float = 0.0      ## seconds left of a "buff" signature (Mouse's Scurry)
 
 # Outputs of the last step(), read by RoundSim.
 var released_swing: float = -1.0  ## charge of a swing released this tick, or -1
 var just_fell: bool = false       ## left the arena this tick (a ring-out)
+var sig_started: bool = false     ## started its signature this tick
+var sig_impact: bool = false      ## its signature strikes (or lands) this tick
 
 static var _no_hazard: Hazard = null
 
@@ -72,6 +77,50 @@ func is_parrying() -> bool:
 	return state == State.PARRY and state_time <= parry_window() + 0.0001
 
 
+## This animal's signature (Rules.SIGNATURES); {} if it has none.
+func signature() -> Dictionary:
+	return Rules.signature(animal)
+
+
+func sig_kind() -> String:
+	return String(signature().get("kind", ""))
+
+
+## A signature number, e.g. sig_value("speed").
+func sig_value(key: String, default := 0.0) -> float:
+	return float(signature().get(key, default))
+
+
+func can_signature() -> bool:
+	return sig_cooldown <= 0.0 and not signature().is_empty()
+
+
+## Mid-signature and out of reach: nothing can hit or launch it (a burrowing
+## Rabbit, a backflipping Monkey).
+func is_untouchable() -> bool:
+	if state != State.SIGNATURE:
+		return false
+	var k := sig_kind()
+	return k == "burrow" or (k == "leap" and bool(signature().get("untouchable", false)))
+
+
+## Rooted in a stance: hits drain balance but give no knockback (Crane).
+func is_rooted() -> bool:
+	return state == State.SIGNATURE and sig_kind() == "stance"
+
+
+## Passes through other fighters: no sumo shove (Mouse's Scurry).
+func is_ghost() -> bool:
+	return sig_buff > 0.0 and bool(signature().get("ghost", false))
+
+
+## The signature stops early (a Rhino's Stampede struck someone). Server only.
+func end_signature() -> void:
+	if state == State.SIGNATURE:
+		vel = Vector3.ZERO
+		_enter(State.NORMAL)
+
+
 ## This fighter's parry caught a swing: it is free to act straight away.
 func parry_succeeded() -> void:
 	parry_cooldown = 0.0
@@ -87,16 +136,22 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 		hz = _no_hazard
 	released_swing = -1.0
 	just_fell = false
+	sig_started = false
+	sig_impact = false
 	var swing_pressed := input.swing and not prev_swing
 	var dodge_pressed := input.dodge and not prev_dodge
 	var parry_pressed := input.parry and not prev_parry
+	var sig_pressed := input.signature and not prev_signature
 	prev_swing = input.swing
 	prev_dodge = input.dodge
 	prev_parry = input.parry
+	prev_signature = input.signature
 	state_time += dt
 	since_hit += dt
 	dodge_cooldown = maxf(0.0, dodge_cooldown - dt)
 	parry_cooldown = maxf(0.0, parry_cooldown - dt)
+	sig_cooldown = maxf(0.0, sig_cooldown - dt)
+	sig_buff = maxf(0.0, sig_buff - dt)
 	if is_in() and since_hit >= Rules.BALANCE_REGEN_DELAY:
 		balance = minf(Rules.BALANCE_MAX, balance + Rules.BALANCE_REGEN * dt)
 
@@ -104,13 +159,10 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 		State.NORMAL, State.CHARGING:
 			if input.aim.length_squared() > 0.0001:
 				facing = input.aim.normalized()
-			_grounded_control(input, dt, swing_pressed, dodge_pressed, parry_pressed, hz)
+			_grounded_control(input, dt, swing_pressed, dodge_pressed, parry_pressed, sig_pressed, hz)
 		State.PARRY:
 			# A parrying fighter can't walk, but a slope still slides it.
-			var drift := hz.drift(pos)
-			pos.x += drift.x * dt
-			pos.z += drift.y * dt
-			pos = hz.resolve_solid(pos, stat("radius"))
+			_drift_only(dt, hz)
 			if state_time >= parry_window() + Rules.PARRY_RECOVERY:
 				parry_cooldown = Rules.PARRY_COOLDOWN
 				_enter(State.NORMAL)
@@ -124,7 +176,14 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				vel = Vector3.ZERO
 				dodge_cooldown = Rules.DODGE_COOLDOWN * mod("dodge_cooldown")
 				_enter(State.NORMAL)
+		State.SIGNATURE:
+			if _signature_step(input, dt, arena_radius, hz):
+				return
 		State.KNOCKBACK:
+			# Duck's Flap is the one signature that works mid-knockback.
+			if sig_pressed and can_signature() and sig_kind() == "flap":
+				_start_signature(input)
+				return
 			_knockback(dt, arena_radius, hz)
 			return
 		State.FALLING:
@@ -143,7 +202,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 ## A swing connected. Returns false if the fighter could not be hit.
 ## drain_mult and lift_mult come from the swinging fighter's trait.
 func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0) -> bool:
-	if state == State.DODGE or not is_in():
+	if state == State.DODGE or not is_in() or is_untouchable():
 		return false
 	var wobble := 1.0 + Rules.LOW_BALANCE_BONUS * (1.0 - balance / Rules.BALANCE_MAX)
 	var strength := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, swing_charge) * power * wobble / stat("weight")
@@ -152,6 +211,8 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 		strength *= mod("charging_knockback")
 	balance = maxf(0.0, balance - drain)
 	since_hit = 0.0
+	if is_rooted():
+		return true  # Crane's stance: it wobbles but does not budge
 	charge = 0.0
 	var d := dir.normalized()
 	vel = Vector3(d.x * strength, strength * Rules.KNOCKBACK_LIFT * lift_mult, d.y * strength)
@@ -163,7 +224,7 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 ## Launched by a hazard (a steam vent, say) with this velocity. Server only,
 ## from Hazard.round_step(). Returns false if the fighter could not be moved.
 func launch(velocity: Vector3) -> bool:
-	if not is_in():
+	if not is_in() or is_untouchable():
 		return false
 	charge = 0.0
 	vel = velocity
@@ -188,9 +249,10 @@ func eliminate() -> void:
 
 
 func to_array() -> Array:
-	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2)
+	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2) | (int(prev_signature) << 3)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
-		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown]
+		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
+		sig_cooldown, sig_buff]
 
 
 func apply_array(a: Array) -> void:
@@ -208,10 +270,13 @@ func apply_array(a: Array) -> void:
 	prev_swing = flags & 1 != 0
 	prev_dodge = flags & 2 != 0
 	prev_parry = flags & 4 != 0
+	prev_signature = flags & 8 != 0
 	parry_cooldown = float(a[16])
+	sig_cooldown = float(a[17]) if a.size() > 17 else 0.0
+	sig_buff = float(a[18]) if a.size() > 18 else 0.0
 
 
-func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool, hz: Hazard) -> void:
+func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool, sig_pressed: bool, hz: Hazard) -> void:
 	if dodge_pressed and dodge_cooldown <= 0.0:
 		var dir := input.move if input.move.length_squared() > 0.01 else facing
 		dir = dir.normalized()
@@ -219,6 +284,10 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 		charge = 0.0
 		_enter(State.DODGE)
 		return
+	if sig_pressed and can_signature():
+		_start_signature(input)  # cancels a charging swing, like a parry
+		if state == State.SIGNATURE:
+			return
 	if parry_pressed and parry_cooldown <= 0.0:
 		charge = 0.0  # parrying mid-charge cancels the swing (a feint)
 		_enter(State.PARRY)
@@ -236,12 +305,103 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 		_enter(State.CHARGING)
 
 	var speed := stat("speed") * hz.move_mult(pos)
+	if sig_buff > 0.0:
+		speed *= sig_value("speed_mult", 1.0)
 	if state == State.CHARGING:
 		speed *= Rules.CHARGE_MOVE_MULT
 	var mv := input.move.limit_length(1.0)
 	var drift := hz.drift(pos)
 	pos.x += (mv.x * speed + drift.x) * dt
 	pos.z += (mv.y * speed + drift.y) * dt
+	pos = hz.resolve_solid(pos, stat("radius"))
+
+
+func _start_signature(input: InputFrame) -> void:
+	sig_cooldown = sig_value("cooldown")
+	sig_started = true
+	charge = 0.0
+	match sig_kind():
+		"buff":
+			sig_buff = sig_value("time")
+			if state == State.CHARGING:
+				_enter(State.NORMAL)
+			return  # no state of its own: the fighter keeps walking and swinging
+		"dash":
+			vel = Vector3(facing.x, 0.0, facing.y) * sig_value("speed")
+		"leap":
+			var t := sig_value("time")
+			var across := sig_value("distance") / t
+			vel = Vector3(facing.x * across, Rules.GRAVITY * t * 0.5, facing.y * across)
+		"flap":
+			# Keep a little of any launch, steer with the move stick, hop up.
+			var steer := input.move.limit_length(1.0) * sig_value("steer")
+			var keep := Rules.FLAP_KEEP
+			vel = Vector3(vel.x * keep + steer.x, sig_value("lift"), vel.z * keep + steer.y)
+		_:
+			vel = Vector3.ZERO
+	_enter(State.SIGNATURE)
+
+
+## One tick of a running signature. Returns true when it already handled the
+## edge (an airborne fighter is not over the arena or off it until it lands).
+func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard) -> bool:
+	var t := sig_value("time")
+	match sig_kind():
+		"dash":
+			if bool(signature().get("steer", false)) and input.aim.length_squared() > 0.0001:
+				facing = input.aim.normalized()
+				vel = Vector3(facing.x, 0.0, facing.y) * sig_value("speed")
+			pos += vel * dt
+			_hit_solid(hz)
+			if state_time >= t:
+				end_signature()
+		"leap", "flap":
+			if sig_kind() == "flap":
+				var steer := input.move.limit_length(1.0) * sig_value("steer")
+				vel.x = move_toward(vel.x, steer.x, Rules.FLAP_STEER_ACCEL * dt)
+				vel.z = move_toward(vel.z, steer.y, Rules.FLAP_STEER_ACCEL * dt)
+			vel.y -= Rules.GRAVITY * dt
+			pos += vel * dt
+			_hit_solid(hz)
+			if pos.y > 0.0:
+				return true
+			pos.y = 0.0
+			sig_impact = true
+			end_signature()
+			if not over_arena(arena_radius):
+				_start_falling()
+			return true
+		"strike":
+			_drift_only(dt, hz)
+			var w := sig_value("windup")
+			if state_time >= w and state_time - dt < w:
+				sig_impact = true
+			if state_time >= t:
+				end_signature()
+		"stance":
+			_drift_only(dt, hz)
+			if state_time >= t:
+				end_signature()
+		"burrow":
+			if input.aim.length_squared() > 0.0001:
+				facing = input.aim.normalized()
+			var mv := input.move.limit_length(1.0) * sig_value("speed")
+			pos.x += mv.x * dt
+			pos.z += mv.y * dt
+			pos = hz.resolve_solid(pos, stat("radius"))
+			if state_time >= t:
+				sig_impact = true
+				end_signature()
+		_:
+			end_signature()
+	return false
+
+
+## Standing still: only a slope's drift moves the fighter.
+func _drift_only(dt: float, hz: Hazard) -> void:
+	var drift := hz.drift(pos)
+	pos.x += drift.x * dt
+	pos.z += drift.y * dt
 	pos = hz.resolve_solid(pos, stat("radius"))
 
 

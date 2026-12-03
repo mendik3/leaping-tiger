@@ -10,10 +10,11 @@ var aim: Vector2 = Vector2.ZERO   ## direction on the ground; zero = keep facing
 var swing: bool = false
 var dodge: bool = false
 var parry: bool = false
+var signature: bool = false
 
 
 func to_array() -> Array:
-	var buttons := int(swing) | (int(dodge) << 1) | (int(parry) << 2)
+	var buttons := int(swing) | (int(dodge) << 1) | (int(parry) << 2) | (int(signature) << 3)
 	return [seq, move.x, move.y, aim.x, aim.y, buttons]
 
 
@@ -29,4 +30,5 @@ static func from_array(a: Array) -> InputFrame:
 	f.swing = buttons & 1 != 0
 	f.dodge = buttons & 2 != 0
 	f.parry = buttons & 4 != 0
+	f.signature = buttons & 8 != 0
 	return f

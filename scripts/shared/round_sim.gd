@@ -21,6 +21,7 @@ var is_draw: bool = false
 var events: Array = []
 
 var _confirm_time: float = -1.0
+var _dash_struck: Dictionary = {}  ## dashing fighter id -> {struck id: true}, this dash
 
 
 ## entries: [{"id": int, "animal": String}, ...]
@@ -65,6 +66,8 @@ func step(inputs: Dictionary) -> void:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
 			_swing(f)
+	for id in fighters:
+		_signature(fighters[id] as Fighter)
 
 	if phase != Phase.FIGHT:
 		return
@@ -114,14 +117,137 @@ func _swing(f: Fighter) -> void:
 		if hazard.blocks_swing(f.pos, o.pos):
 			continue
 		var dir := d if dist > 0.01 else f.facing
-		if o.is_parrying():
-			# Parried: the swing is turned back on the attacker and stops there.
-			f.apply_hit(-dir, maxf(f.released_swing, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER)
-			o.parry_succeeded()
-			events.append({"t": "parry", "by": o.id, "to": f.id})
+		# A parried swing is turned back on the attacker and stops there.
+		if _strike(f, o, dir, f.released_swing, f.stat("power"), drain_mult, f.mod("knockback_lift"), false) == PARRIED:
 			return
-		if o.apply_hit(dir, f.released_swing, f.stat("power"), drain_mult, f.mod("knockback_lift")):
-			events.append({"t": "hit", "by": f.id, "to": o.id, "c": f.released_swing})
+
+
+const PARRIED := "parry"
+const STRUCK := "hit"
+
+
+## A swing or signature strike reaches o. A parry turns it back on f; else o
+## takes the hit. Returns PARRIED, STRUCK or "" (o could not be hit).
+func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain: float, lift: float, sig: bool) -> String:
+	if o.is_parrying():
+		f.apply_hit(-dir, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER)
+		o.parry_succeeded()
+		events.append({"t": "parry", "by": o.id, "to": f.id, "x": o.pos.x, "z": o.pos.z})
+		return PARRIED
+	if o.apply_hit(dir, c, power, drain, lift):
+		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig})
+		return STRUCK
+	return ""
+
+
+## Whether o is a fair target for f's strike: in the round, touchable, at a
+## similar height and not behind something solid.
+func _can_reach(f: Fighter, o: Fighter) -> bool:
+	return o != f and o.is_in() and not o.is_untouchable() \
+		and absf(o.pos.y - f.pos.y) <= Rules.SWING_MAX_HEIGHT_DIFF \
+		and not hazard.blocks_swing(f.pos, o.pos)
+
+
+## What a fighter's signature does to the others this tick (glossary: Signature).
+func _signature(f: Fighter) -> void:
+	if f.sig_started:
+		_dash_struck[f.id] = {}
+		events.append({"t": "sig", "id": f.id, "k": f.sig_kind()})
+	if f.state == Fighter.State.SIGNATURE and f.sig_kind() == "dash":
+		_dash_contacts(f)
+	if not f.sig_impact:
+		return
+	var s := f.signature()
+	var c := float(s.get("charge", 0.0))
+	var drain := float(s.get("drain", 1.0))
+	var lift := float(s.get("lift", 1.0))
+	match f.sig_kind():
+		"strike":
+			_sig_fx(f, "pull" if bool(s.get("pull", false)) else "strike")
+			if bool(s.get("pull", false)):
+				_pull(f, s, c, drain, lift)
+			else:
+				_area(f, float(s["range"]), float(s["arc"]), c, drain, lift)
+		"leap":
+			if s.has("land_arc"):
+				_sig_fx(f, "land")
+				_area(f, float(s["land_range"]), float(s["land_arc"]), c, drain, lift)
+		"burrow":
+			_sig_fx(f, "pop")
+			_area(f, float(s["range"]), 360.0, c, drain, lift)
+
+
+## A client effect event for a signature's impact, where and which way.
+func _sig_fx(f: Fighter, kind: String) -> void:
+	events.append({"t": "sig_fx", "id": f.id, "k": kind, "x": f.pos.x, "z": f.pos.z,
+		"fx": f.facing.x, "fz": f.facing.y})
+
+
+## Strikes every fighter within reach and arc of f's facing, pushing them away.
+func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: float) -> void:
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if not _can_reach(f, o):
+			continue
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		var dist := d.length()
+		if dist > reach + o.stat("radius"):
+			continue
+		if arc < 360.0 and dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > arc * 0.5:
+			continue
+		var dir := d if dist > 0.01 else f.facing
+		if _strike(f, o, dir, c, f.stat("power"), drain, lift, true) == PARRIED:
+			return
+
+
+## Frog's Tongue Lash: the nearest fighter in a straight lane is pulled in.
+func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> void:
+	var best: Fighter = null
+	var best_along := INF
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if not _can_reach(f, o):
+			continue
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		var along := d.dot(f.facing)
+		var side := absf(f.facing.cross(d))
+		if along <= 0.0 or along > float(s["range"]) + o.stat("radius"):
+			continue
+		if side > float(s["width"]) + o.stat("radius"):
+			continue
+		if along < best_along:
+			best_along = along
+			best = o
+	if best != null:
+		_strike(f, best, -f.facing, c, 1.0, drain, lift, true)
+
+
+## A dashing fighter strikes each fighter it runs into once per dash.
+func _dash_contacts(f: Fighter) -> void:
+	var s := f.signature()
+	var struck: Dictionary = _dash_struck.get(f.id, {})
+	_dash_struck[f.id] = struck
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if struck.has(o.id) or not _can_reach(f, o):
+			continue
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		if d.length() > f.stat("radius") + o.stat("radius") + Rules.SIGNATURE_STRIKE_PAD:
+			continue
+		struck[o.id] = true
+		var dir := f.facing
+		if bool(s.get("side", false)):
+			# Bowled aside: off to whichever side of the path they stood on.
+			var across := Vector2(-f.facing.y, f.facing.x)
+			if across.dot(d) < 0.0:
+				across = -across
+			dir = across + f.facing * 0.5
+		var res := _strike(f, o, dir, float(s["charge"]), f.stat("power"), float(s["drain"]), float(s["lift"]), true)
+		if res == PARRIED:
+			return
+		if res == STRUCK and bool(s.get("stop", false)):
+			f.end_signature()
+			return
 
 
 ## Sumo shoving: overlapping fighters push each other apart, the heavier one
@@ -133,6 +259,8 @@ func _shove_apart() -> void:
 			var a: Fighter = fighters[ids[i]]
 			var b: Fighter = fighters[ids[j]]
 			if not a.is_in() or not b.is_in() or a.pos.y > 0.5 or b.pos.y > 0.5:
+				continue
+			if a.is_ghost() or b.is_ghost() or a.is_untouchable() or b.is_untouchable():
 				continue
 			var d := Vector2(b.pos.x - a.pos.x, b.pos.z - a.pos.z)
 			var min_dist := a.stat("radius") + b.stat("radius")
