@@ -37,6 +37,7 @@ var latest: Dictionary = {}
 var _render_tick: float = 0.0
 var _round: int = -1
 var _shake: float = 0.0
+var _parry_banner: float = 0.0  ## seconds left to show "PARRY!"
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
 var _shots_taken: int = 0
@@ -263,6 +264,9 @@ func _on_snapshot(data: Dictionary) -> void:
 	for ev in data["ev"]:
 		if String(ev["t"]) == "hit":
 			_shake = maxf(_shake, 0.15 + 0.35 * float(ev["c"]))
+		elif String(ev["t"]) == "parry":
+			_shake = maxf(_shake, 0.3)
+			_parry_banner = 0.7
 
 
 ## Take the server's word for the own fighter, then re-apply the inputs it has
@@ -336,7 +340,7 @@ func _human_input(f: InputFrame) -> void:
 			f.aim = aim.normalized()
 	f.swing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	f.dodge = Input.is_key_pressed(KEY_SPACE)
-	f.brace = Input.is_key_pressed(KEY_SHIFT)
+	f.parry = Input.is_key_pressed(KEY_SHIFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 
 
 ## Walk at the nearest opponent, swing when in reach, stay off the edge.
@@ -345,6 +349,7 @@ func _bot_input(f: InputFrame) -> void:
 		return
 	var best := INF
 	var target := Vector3.ZERO
+	var target_state: int = Fighter.State.NORMAL
 	for a in latest["f"]:
 		if int(a[0]) == my_id:
 			continue
@@ -356,6 +361,7 @@ func _bot_input(f: InputFrame) -> void:
 		if d < best:
 			best = d
 			target = p
+			target_state = st
 	if best == INF:
 		return
 	var to := Vector2(target.x - me.pos.x, target.z - me.pos.z)
@@ -373,6 +379,10 @@ func _bot_input(f: InputFrame) -> void:
 		_bot_hold = _rng.randf_range(0.1, 1.0)
 		f.swing = true
 	f.dodge = _rng.randf() < 0.01
+	# Guess the release of a nearby charging opponent's swing now and then.
+	if target_state == Fighter.State.CHARGING and to.length() < reach + 1.5 and _rng.randf() < 0.06:
+		f.parry = true
+		f.swing = false
 
 
 func _bot_exit(code: int, why: String) -> void:
@@ -442,6 +452,7 @@ func _process(delta: float) -> void:
 	_match_time += delta
 	_maybe_screenshot()
 	_shake = maxf(0.0, _shake - delta)
+	_parry_banner = maxf(0.0, _parry_banner - delta)
 	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * _shake * 0.6
 	_camera.position = CAMERA_POS + jitter
 	_update_hud()
@@ -468,15 +479,19 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	var body: Node3D = view.get_node("Body")
 	var squash := Vector3.ONE
 	match state:
-		Fighter.State.BRACE:
-			squash = Vector3(1.25, 0.75, 1.25)
+		Fighter.State.PARRY:
+			squash = Vector3(1.1, 0.9, 1.1)
 		Fighter.State.DODGE:
 			squash = Vector3(0.85, 0.6, 0.85)
 		Fighter.State.CHARGING:
 			squash = Vector3(1.0 + 0.12 * charge, 1.0 - 0.12 * charge, 1.0 + 0.12 * charge)
 	body.scale = squash
 	# Flash while knocked back.
-	var flash := Color(0.55, 0.55, 0.55) if state == Fighter.State.KNOCKBACK else Color.BLACK
+	var flash := Color.BLACK
+	if state == Fighter.State.KNOCKBACK:
+		flash = Color(0.55, 0.55, 0.55)
+	elif state == Fighter.State.PARRY and state_time <= Rules.PARRY_WINDOW:
+		flash = Color(0.6, 0.5, 0.1)  # gold glow: the parry window is open
 	for m in view.get_meta("fur") as Array:
 		(m as StandardMaterial3D).emission = flash
 
@@ -487,8 +502,13 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	elif state == Fighter.State.SWING:
 		var p := clampf(state_time / Rules.SWING_RECOVERY, 0.0, 1.0)
 		angle = lerpf(-150.0, 90.0, ease(p, 0.4))
+	var tilt := -0.35
+	if state == Fighter.State.PARRY:
+		# Club held up across the body while the window is open, then dropped.
+		angle = 0.0
+		tilt = 1.1 if state_time <= Rules.PARRY_WINDOW else -0.9
 	var club: Node3D = view.get_node("Club")
-	club.rotation = Vector3(-0.35, deg_to_rad(angle), 0.0)
+	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
 	club.position.y = float(view.get_meta("club_y")) * squash.y
 
 
@@ -907,7 +927,7 @@ func _build_ui() -> void:
 	_charge_bar.offset_left = -120
 	_charge_bar.offset_right = 120
 	_hud.add_child(_charge_bar)
-	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift brace", 13)
+	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift / right mouse: parry (tap just before a swing lands)", 13)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	help.offset_left = 16
 	help.offset_top = -30
@@ -973,6 +993,8 @@ func _update_hud() -> void:
 				msg = "Draw! Round replays"
 			else:
 				msg = "%s wins the round" % _name_of(int(latest["w"]))
+	if msg == "" and _parry_banner > 0.0:
+		msg = "PARRY!"
 	_hud_msg.text = msg
 	_charge_bar.visible = me != null and me.state == Fighter.State.CHARGING
 	if me != null:

@@ -7,7 +7,7 @@ extends RefCounted
 ## fighter. Anything involving other fighters (hits, shoves) lives in RoundSim
 ## and runs on the server only.
 
-enum State { NORMAL, CHARGING, SWING, DODGE, BRACE, KNOCKBACK, FALLING, OUT }
+enum State { NORMAL, CHARGING, SWING, DODGE, PARRY, KNOCKBACK, FALLING, OUT }
 
 var id: int = 0
 var archetype: String = "medium"
@@ -20,8 +20,10 @@ var charge: float = 0.0
 var balance: float = Rules.BALANCE_MAX
 var since_hit: float = 999.0
 var dodge_cooldown: float = 0.0
+var parry_cooldown: float = 0.0
 var prev_swing: bool = false
 var prev_dodge: bool = false
+var prev_parry: bool = false
 
 # Outputs of the last step(), read by RoundSim.
 var released_swing: float = -1.0  ## charge of a swing released this tick, or -1
@@ -42,7 +44,18 @@ func over_arena(arena_radius: float) -> bool:
 
 
 func shove_weight() -> float:
-	return stat("weight") * (Rules.BRACE_SHOVE_WEIGHT if state == State.BRACE else 1.0)
+	return stat("weight")
+
+
+## Inside the parry window: a swing landing now is turned back on the attacker.
+func is_parrying() -> bool:
+	return state == State.PARRY and state_time <= Rules.PARRY_WINDOW + 0.0001
+
+
+## This fighter's parry caught a swing: it is free to act straight away.
+func parry_succeeded() -> void:
+	parry_cooldown = 0.0
+	_enter(State.NORMAL)
 
 
 func step(input: InputFrame, dt: float, arena_radius: float) -> void:
@@ -50,19 +63,26 @@ func step(input: InputFrame, dt: float, arena_radius: float) -> void:
 	just_fell = false
 	var swing_pressed := input.swing and not prev_swing
 	var dodge_pressed := input.dodge and not prev_dodge
+	var parry_pressed := input.parry and not prev_parry
 	prev_swing = input.swing
 	prev_dodge = input.dodge
+	prev_parry = input.parry
 	state_time += dt
 	since_hit += dt
 	dodge_cooldown = maxf(0.0, dodge_cooldown - dt)
+	parry_cooldown = maxf(0.0, parry_cooldown - dt)
 	if is_in() and since_hit >= Rules.BALANCE_REGEN_DELAY:
 		balance = minf(Rules.BALANCE_MAX, balance + Rules.BALANCE_REGEN * dt)
 
 	match state:
-		State.NORMAL, State.CHARGING, State.BRACE:
+		State.NORMAL, State.CHARGING:
 			if input.aim.length_squared() > 0.0001:
 				facing = input.aim.normalized()
-			_grounded_control(input, dt, swing_pressed, dodge_pressed)
+			_grounded_control(input, dt, swing_pressed, dodge_pressed, parry_pressed)
+		State.PARRY:
+			if state_time >= Rules.PARRY_WINDOW + Rules.PARRY_RECOVERY:
+				parry_cooldown = Rules.PARRY_COOLDOWN
+				_enter(State.NORMAL)
 		State.SWING:
 			if state_time >= Rules.SWING_RECOVERY:
 				_enter(State.NORMAL)
@@ -92,20 +112,14 @@ func step(input: InputFrame, dt: float, arena_radius: float) -> void:
 func apply_hit(dir: Vector2, swing_charge: float, power: float) -> bool:
 	if state == State.DODGE or not is_in():
 		return false
-	var braced := state == State.BRACE and swing_charge < Rules.BRACE_BREAK_CHARGE
 	var wobble := 1.0 + Rules.LOW_BALANCE_BONUS * (1.0 - balance / Rules.BALANCE_MAX)
 	var strength := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, swing_charge) * power * wobble / stat("weight")
 	var drain := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, swing_charge)
-	if braced:
-		strength *= Rules.BRACE_KNOCKBACK
-		drain *= Rules.BRACE_DRAIN
 	balance = maxf(0.0, balance - drain)
 	since_hit = 0.0
 	charge = 0.0
 	var d := dir.normalized()
-	# A braced fighter slides along the ground instead of being lifted.
-	var lift := 0.0 if braced else strength * Rules.KNOCKBACK_LIFT
-	vel = Vector3(d.x * strength, lift, d.y * strength)
+	vel = Vector3(d.x * strength, strength * Rules.KNOCKBACK_LIFT, d.y * strength)
 	pos.y = maxf(pos.y, 0.0)
 	_enter(State.KNOCKBACK)
 	return true
@@ -119,9 +133,9 @@ func eliminate() -> void:
 
 
 func to_array() -> Array:
-	var flags := int(prev_swing) | (int(prev_dodge) << 1)
+	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
-		state, state_time, charge, balance, since_hit, dodge_cooldown, flags]
+		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown]
 
 
 func apply_array(a: Array) -> void:
@@ -138,15 +152,21 @@ func apply_array(a: Array) -> void:
 	var flags := int(a[15])
 	prev_swing = flags & 1 != 0
 	prev_dodge = flags & 2 != 0
+	prev_parry = flags & 4 != 0
+	parry_cooldown = float(a[16])
 
 
-func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool) -> void:
+func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool) -> void:
 	if dodge_pressed and dodge_cooldown <= 0.0:
 		var dir := input.move if input.move.length_squared() > 0.01 else facing
 		dir = dir.normalized()
 		vel = Vector3(dir.x, 0.0, dir.y) * Rules.DODGE_SPEED
 		charge = 0.0
 		_enter(State.DODGE)
+		return
+	if parry_pressed and parry_cooldown <= 0.0:
+		charge = 0.0  # parrying mid-charge cancels the swing (a feint)
+		_enter(State.PARRY)
 		return
 	if state == State.CHARGING:
 		if input.swing:
@@ -156,15 +176,9 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 			charge = 0.0
 			_enter(State.SWING)
 			return
-	elif input.brace:
-		if state != State.BRACE:
-			_enter(State.BRACE)
-		return
 	elif swing_pressed:
 		charge = 0.0
 		_enter(State.CHARGING)
-	elif state == State.BRACE:
-		_enter(State.NORMAL)
 
 	var speed := stat("speed")
 	if state == State.CHARGING:

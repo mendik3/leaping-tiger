@@ -36,9 +36,9 @@ _Avoid_: Weapon, stick, bat
 A quick roll that avoids an incoming swing.
 _Avoid_: Roll, evade, dash
 
-**Brace**:
-A low sumo stance that greatly reduces knockback but stops the fighter from moving. A fully charged swing breaks through it.
-_Avoid_: Block, guard, shield
+**Parry**:
+A timed tap that, if a swing lands within its short window, turns that swing back on the attacker and knocks them back. A missed parry leaves the fighter briefly open.
+_Avoid_: Block, brace, guard, counter, deflect
 
 **Knockback**:
 The launch a fighter gets when a swing connects: a set arc with a direction and strength, not a physics tumble.

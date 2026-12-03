@@ -2,7 +2,7 @@
 
 A 3D party brawler for our friend group: animal fighters knock each other off a floating arena with charged golf swings. Kung fu animals meet sumo meets battle golf. Words used here are defined in [GLOSSARY.md](GLOSSARY.md), and the big decisions are recorded in [docs/adr/](docs/adr/).
 
-**Milestone 1 (current):** an online blockout duel. Simple panda and rabbit fighters, one flat arena and the full rules (swing, dodge, brace, balance, ring-out, sudden death, first to 3), played over a real dedicated server.
+**Milestone 1 (current):** an online blockout duel. Simple panda and rabbit fighters, one flat arena and the full rules (swing, dodge, parry, balance, ring-out, sudden death, first to 3), played over a real dedicated server.
 
 ## Play
 
@@ -23,7 +23,7 @@ Requires [Godot 4.7](https://godotengine.org) (`brew install --cask godot` on Ma
 | WASD | Move |
 | Hold left mouse, release | Charge a swing, then hit toward the cursor |
 | Space | Dodge (a short roll that avoids hits) |
-| Shift (hold) | Brace (much less knockback, but you can't move; a full-charge swing breaks it) |
+| Shift or right mouse (tap) | Parry: tap just before a swing lands to knock the attacker back. A miss leaves you open for a moment |
 
 ## Run a server
 

@@ -50,13 +50,15 @@ const DRAIN_MAX := 25.0
 const BALANCE_REGEN := 6.0
 const BALANCE_REGEN_DELAY := 2.0
 
-# Brace
-const BRACE_KNOCKBACK := 0.35
-const BRACE_DRAIN := 0.5
-## A swing charged at least this much breaks a brace: full knockback.
-const BRACE_BREAK_CHARGE := 0.9
-## While bracing, a fighter counts as this many times heavier when shoved.
-const BRACE_SHOVE_WEIGHT := 4.0
+# Parry: a timed tap. A swing landing inside the window is turned back on the
+# attacker; missing it leaves the fighter locked in place for the recovery.
+const PARRY_WINDOW := 0.2
+const PARRY_RECOVERY := 0.4
+const PARRY_COOLDOWN := 0.3
+## The attacker is knocked back as if hit by a swing of at least this charge...
+const PARRY_MIN_PUSH_CHARGE := 0.5
+## ...with this power.
+const PARRY_PUSH_POWER := 1.2
 
 # Dodge
 const DODGE_TIME := 0.25

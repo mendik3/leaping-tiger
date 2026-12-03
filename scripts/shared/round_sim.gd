@@ -103,6 +103,12 @@ func _swing(f: Fighter) -> void:
 		if dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > Rules.SWING_ARC_DEG * 0.5:
 			continue
 		var dir := d if dist > 0.01 else f.facing
+		if o.is_parrying():
+			# Parried: the swing is turned back on the attacker and stops there.
+			f.apply_hit(-dir, maxf(f.released_swing, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER)
+			o.parry_succeeded()
+			events.append({"t": "parry", "by": o.id, "to": f.id})
+			return
 		if o.apply_hit(dir, f.released_swing, f.stat("power")):
 			events.append({"t": "hit", "by": f.id, "to": o.id, "c": f.released_swing})
 

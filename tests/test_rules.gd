@@ -11,8 +11,10 @@ func _init() -> void:
 	var tests: Array[Callable] = [
 		test_walk_off_edge_is_ringout,
 		test_low_balance_flies_further,
-		test_brace_reduces_knockback,
-		test_full_charge_breaks_brace,
+		test_parry_turns_swing_back,
+		test_late_parry_gets_hit,
+		test_missed_parry_locks_then_cools_down,
+		test_parry_cancels_charge,
 		test_dodge_avoids_hit,
 		test_swing_hits_in_front_only,
 		test_hit_drains_balance_and_it_recovers,
@@ -61,13 +63,13 @@ func fighter(arch: String, pos: Vector3) -> Fighter:
 	return f
 
 
-func frame(move := Vector2.ZERO, aim := Vector2.ZERO, swing := false, dodge := false, brace := false) -> InputFrame:
+func frame(move := Vector2.ZERO, aim := Vector2.ZERO, swing := false, dodge := false, parry := false) -> InputFrame:
 	var f := InputFrame.new()
 	f.move = move
 	f.aim = aim
 	f.swing = swing
 	f.dodge = dodge
-	f.brace = brace
+	f.parry = parry
 	return f
 
 
@@ -119,36 +121,69 @@ func test_low_balance_flies_further() -> void:
 	done()
 
 
-func test_brace_reduces_knockback() -> void:
-	print("brace greatly reduces knockback")
-	var open := fighter("medium", Vector3.ZERO)
-	var braced := fighter("medium", Vector3.ZERO)
-	braced.step(frame(Vector2.ZERO, Vector2.ZERO, false, false, true), Rules.DT, 100.0)
-	check(braced.state == Fighter.State.BRACE, "holding brace enters BRACE")
-	var d_open := knockback_distance(open, 0.6)
-	var d_brace := knockback_distance(braced, 0.6)
-	check(d_brace < d_open * 0.5, "braced slides %.1fm vs %.1fm open" % [d_brace, d_open])
-	braced.balance = 100.0
-	var b2 := fighter("medium", Vector3.ZERO)
-	b2.step(frame(Vector2(1, 0), Vector2.ZERO, false, false, true), Rules.DT, 100.0)
-	check(b2.pos == Vector3.ZERO, "a bracing fighter cannot walk")
+## Fighter 1 charges a swing at fighter 2, who taps parry `early_ticks` before
+## the release. Returns the round after the release tick.
+func parry_duel(early_ticks: int) -> RoundSim:
+	var sim := fight(Vector3.ZERO, Vector3(0, 0, -1.5))
+	var aim := Vector2(0, -1)
+	var parry_from := 12 - early_ticks
+	for i in 12:
+		sim.step({1: frame(Vector2.ZERO, aim, true), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, i >= parry_from)})
+	sim.step({1: frame(Vector2.ZERO, aim, false), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
+	return sim
+
+
+func test_parry_turns_swing_back() -> void:
+	print("a parry in time turns the swing back on the attacker")
+	var sim := parry_duel(2)
+	var attacker: Fighter = sim.fighters[1]
+	var parrier: Fighter = sim.fighters[2]
+	check(attacker.state == Fighter.State.KNOCKBACK and attacker.vel.z > 0.0, "attacker is pushed back, away from the parrier")
+	check(attacker.balance < Rules.BALANCE_MAX, "attacker loses balance")
+	check(parrier.state == Fighter.State.NORMAL and is_equal_approx(parrier.balance, Rules.BALANCE_MAX),
+		"parrier is untouched and free to act")
+	var kinds: Array = sim.events.map(func(e: Dictionary) -> String: return String(e["t"]))
+	check(kinds.has("parry") and not kinds.has("hit"), "the round reports a parry, not a hit")
 	done()
 
 
-func test_full_charge_breaks_brace() -> void:
-	print("a fully charged swing breaks a brace")
-	var braced := fighter("medium", Vector3.ZERO)
-	braced.step(frame(Vector2.ZERO, Vector2.ZERO, false, false, true), Rules.DT, 100.0)
-	var d_half := knockback_distance(braced, 0.5)
-	var open := fighter("medium", Vector3.ZERO)
-	open.balance = braced.balance
-	var d_open := knockback_distance(open, 1.0)
-	var braced2 := fighter("medium", Vector3.ZERO)
-	braced2.step(frame(Vector2.ZERO, Vector2.ZERO, false, false, true), Rules.DT, 100.0)
-	braced2.balance = open.balance + Rules.DRAIN_MAX
-	var d_full := knockback_distance(braced2, 1.0)
-	check(d_half < 1.0, "half-charged swing barely moves a brace (%.1fm)" % d_half)
-	check(is_equal_approx(d_full, d_open), "full charge launches a braced fighter like an open one (%.1fm)" % d_full)
+func test_late_parry_gets_hit() -> void:
+	print("a parry pressed too early has closed by the time the swing lands")
+	var sim := parry_duel(int(Rules.PARRY_WINDOW * Rules.TICK_RATE) + 3)
+	check((sim.fighters[2] as Fighter).state == Fighter.State.KNOCKBACK, "parrier is hit")
+	check((sim.fighters[1] as Fighter).state == Fighter.State.SWING, "attacker is unaffected")
+	done()
+
+
+func test_missed_parry_locks_then_cools_down() -> void:
+	print("a missed parry locks the fighter, then has a cooldown")
+	var f := fighter("medium", Vector3.ZERO)
+	var parry := frame(Vector2(1, 0), Vector2.ZERO, false, false, true)
+	f.step(parry, Rules.DT, 100.0)
+	check(f.state == Fighter.State.PARRY, "tapping parry starts a parry")
+	check(f.pos == Vector3.ZERO, "cannot walk while parrying")
+	for i in int((Rules.PARRY_WINDOW + Rules.PARRY_RECOVERY) * Rules.TICK_RATE) + 1:
+		f.step(parry, Rules.DT, 100.0)
+	check(f.state == Fighter.State.NORMAL, "parry ends after window + recovery, even when held")
+	f.step(frame(), Rules.DT, 100.0)
+	f.step(parry, Rules.DT, 100.0)
+	check(f.state == Fighter.State.NORMAL, "cannot parry again during the cooldown")
+	for i in int(Rules.PARRY_COOLDOWN * Rules.TICK_RATE):
+		f.step(frame(), Rules.DT, 100.0)
+	f.step(parry, Rules.DT, 100.0)
+	check(f.state == Fighter.State.PARRY, "can parry again after the cooldown")
+	done()
+
+
+func test_parry_cancels_charge() -> void:
+	print("parrying mid-charge cancels the swing (a feint)")
+	var f := fighter("medium", Vector3.ZERO)
+	for i in 5:
+		f.step(frame(Vector2.ZERO, Vector2.ZERO, true), Rules.DT, 100.0)
+	f.step(frame(Vector2.ZERO, Vector2.ZERO, true, false, true), Rules.DT, 100.0)
+	check(f.state == Fighter.State.PARRY and f.charge == 0.0, "charge is dropped for the parry")
+	f.step(frame(), Rules.DT, 100.0)
+	check(f.released_swing < 0.0, "releasing the button afterwards swings nothing")
 	done()
 
 
