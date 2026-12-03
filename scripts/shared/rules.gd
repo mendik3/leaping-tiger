@@ -117,6 +117,14 @@ const STALK_HEIGHT := 2.6
 const STALK_SPAWN_CLEARANCE := 1.5
 
 # Tea House Roof: sloped tiles
+## The ridge runs along the x axis at z = 0; each side slopes down toward its
+## eave. Within this distance of the ridge the roof is flat (no drift).
+const ROOF_RIDGE_HALF_WIDTH := 0.6
+## Drift down the slope, away from the ridge (m/s): this just off the ridge...
+const ROOF_DRIFT_MIN := 1.0
+## ...rising to this at the eave. Must stay well under the slowest charging
+## walk (heavy 4.5 * CHARGE_MOVE_MULT = 2.25) so nobody is forced off.
+const ROOF_DRIFT_MAX := 1.5
 
 # Hot Spring: steam vents
 
