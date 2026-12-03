@@ -1,0 +1,226 @@
+extends ArenaView
+## Hot Spring: warm stone, steaming pools, and vents that bubble, hiss and
+## then blast a column of steam. Everything is driven by the same pure
+## schedule the server uses (hazards/hot_spring.gd), from the fight_time each
+## frame gets, so the view needs no hazard sync.
+
+const HotSpring := preload("res://scripts/shared/hazards/hot_spring.gd")
+
+const STONE := Color("b39a80")
+const STONE_EDGE := Color("7d6857")
+const RIM := Color("6b6058")
+const WATER := Color("3fa9b5")
+const WATER_HOT := Color("d9f2ee")
+const GLOW := Color(1.0, 0.55, 0.2)
+const STEAM_HEIGHT := 4.5
+## How long steam takes to shoot up, and to fade after the eruption ends.
+const STEAM_RISE := 0.15
+const STEAM_FADE := 0.8
+const BUBBLES := 7
+const PUFFS := 8
+const LAYERS := 3
+
+var _vents: Array[Dictionary] = []  ## per vent: its nodes and materials
+var _rocks: Array[Node3D] = []
+var _time := 0.0
+
+
+func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
+	top.albedo_color = STONE
+	edge.albedo_color = STONE_EDGE
+	for i in Rules.HS_VENTS.size():
+		_vents.append(_make_vent(i))
+	_make_rocks()
+
+
+func update_view(_hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
+	_time += delta
+	for i in _vents.size():
+		_update_vent(i, fight_time, arena_radius, delta)
+	for r in _rocks:
+		r.visible = Vector2(r.position.x, r.position.z).length() < arena_radius
+
+
+func on_event(ev: Dictionary) -> void:
+	if String(ev["t"]) == "steam_lift":
+		var v := int(ev["v"])
+		if v >= 0 and v < _vents.size():
+			_vents[v]["flash"] = 1.0
+
+
+# --- building -------------------------------------------------------------
+
+func _mat(color: Color, unshaded := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	if color.a < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if unshaded:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+
+func _mesh(mesh: Mesh, mat: Material, parent: Node3D, pos := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func _make_vent(i: int) -> Dictionary:
+	var c: Vector2 = Rules.HS_VENTS[i]
+	var r := Rules.HS_VENT_RADIUS
+	var root := Node3D.new()
+	root.position = Vector3(c.x, 0.0, c.y)
+	add_child(root)
+
+	var pool := CylinderMesh.new()
+	pool.top_radius = r * 0.92
+	pool.bottom_radius = r * 0.92
+	pool.height = 0.03
+	pool.radial_segments = 32
+	var water := _mat(WATER)
+	water.emission_enabled = true
+	water.emission = WATER * 0.3
+	water.roughness = 0.1
+	_mesh(pool, water, root, Vector3(0, 0.02, 0))
+
+	var ring := TorusMesh.new()
+	ring.inner_radius = r * 0.88
+	ring.outer_radius = r * 1.08
+	ring.rings = 32
+	var rim := _mat(RIM)
+	rim.emission_enabled = true
+	rim.emission = Color.BLACK
+	var rim_node := _mesh(ring, rim, root, Vector3(0, 0.04, 0))
+	rim_node.scale = Vector3(1.0, 0.6, 1.0)
+
+	var vent_hole := CylinderMesh.new()
+	vent_hole.top_radius = r * 0.25
+	vent_hole.bottom_radius = r * 0.25
+	vent_hole.height = 0.035
+	_mesh(vent_hole, _mat(Color("2b2622")), root, Vector3(0, 0.025, 0))
+
+	var bubble_mat := _mat(Color(0.95, 1.0, 1.0, 0.85))
+	var bubbles: Array[MeshInstance3D] = []
+	for k in BUBBLES:
+		var s := SphereMesh.new()
+		s.radius = 0.07 + 0.03 * float(k % 3)
+		s.height = s.radius * 2.0
+		var ang := TAU * float(k) / BUBBLES + 0.7 * i
+		var d := r * (0.25 + 0.55 * fmod(0.37 * float(k * 7 + i), 1.0))
+		bubbles.append(_mesh(s, bubble_mat, root, Vector3(cos(ang) * d, 0.04, sin(ang) * d)))
+
+	var steam_mat := _mat(Color(1, 1, 1, 0.0), true)
+	steam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var layers: Array[MeshInstance3D] = []
+	for k in LAYERS:
+		var col := CylinderMesh.new()
+		col.top_radius = r * (0.95 + 0.25 * k)
+		col.bottom_radius = r * (0.45 + 0.15 * k)
+		col.height = 1.0
+		col.radial_segments = 20
+		col.cap_top = false
+		col.cap_bottom = false
+		var layer := _mesh(col, steam_mat, root)
+		layer.visible = false
+		layers.append(layer)
+
+	var puff_mat := _mat(Color(1, 1, 1, 0.0), true)
+	var puffs: Array[MeshInstance3D] = []
+	for k in PUFFS:
+		var s := SphereMesh.new()
+		s.radius = 0.35 + 0.1 * float(k % 3)
+		s.height = s.radius * 2.0
+		var p := _mesh(s, puff_mat, root)
+		p.visible = false
+		puffs.append(p)
+
+	return {"root": root, "water": water, "rim": rim, "bubbles": bubbles,
+		"steam": steam_mat, "layers": layers, "puff": puff_mat, "puffs": puffs, "flash": 0.0}
+
+
+## Loose stones on the rim band (not on the fighting floor, since they are not
+## solid), hidden as sudden death crumbles the edge away.
+func _make_rocks() -> void:
+	var mat := _mat(RIM)
+	for k in 9:
+		var ang := TAU * float(k) / 9.0 + 0.3
+		var d := Rules.ARENA_RADIUS * 0.97
+		var s := SphereMesh.new()
+		s.radius = 0.2 + 0.08 * float(k % 3)
+		s.height = s.radius * 1.2
+		var rock := _mesh(s, mat, self, Vector3(cos(ang) * d, 0.05, sin(ang) * d))
+		rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_rocks.append(rock)
+
+
+# --- per frame ------------------------------------------------------------
+
+func _update_vent(i: int, fight_time: float, arena_radius: float, delta: float) -> void:
+	var v: Dictionary = _vents[i]
+	var root: Node3D = v["root"]
+	root.visible = HotSpring.vent_active(i, arena_radius)
+	if not root.visible:
+		return
+	var warn := HotSpring.warning(i, fight_time)
+	var since := HotSpring.since_eruption(i, fight_time)
+	var flash := maxf(0.0, float(v["flash"]) - delta * 3.0)
+	v["flash"] = flash
+
+	# Warning: the pool whitens, the rim glows, bubbles boil harder and harder.
+	var heat := maxf(warn, 0.0)
+	var erupting := since >= 0.0 and since < Rules.HS_ERUPT
+	if erupting:
+		heat = 1.0
+	var water: StandardMaterial3D = v["water"]
+	water.albedo_color = WATER.lerp(WATER_HOT, heat * 0.8)
+	var rim: StandardMaterial3D = v["rim"]
+	var pulse := 0.5 + 0.5 * sin(_time * (10.0 + 20.0 * heat))
+	rim.emission = GLOW * (heat * (0.6 + 0.8 * pulse) + flash * 2.0)
+
+	var bubbles: Array[MeshInstance3D] = v["bubbles"]
+	for k in bubbles.size():
+		var b := bubbles[k]
+		var boil := heat if warn >= 0.0 or erupting else 0.12  # a lazy simmer otherwise
+		var ph := fmod(_time * (1.2 + 4.0 * boil) + float(k) * 0.37, 1.0)
+		b.visible = boil > 0.0
+		b.position.y = 0.04 + ph * (0.08 + 0.35 * boil)
+		b.scale = Vector3.ONE * (0.4 + 0.9 * boil) * (1.0 - ph * 0.6)
+
+	# Eruption: the column shoots up, holds, then thins out and fades.
+	var alpha := 0.0
+	var height := 0.0
+	var after := since - Rules.HS_ERUPT
+	if since >= 0.0 and after < STEAM_FADE:
+		height = STEAM_HEIGHT * clampf(since / STEAM_RISE, 0.0, 1.0)
+		alpha = 0.55 if after < 0.0 else 0.55 * (1.0 - after / STEAM_FADE)
+		if after > 0.0:
+			height += after * 2.0
+	var steam: StandardMaterial3D = v["steam"]
+	steam.albedo_color.a = alpha
+	var layers: Array[MeshInstance3D] = v["layers"]
+	for k in layers.size():
+		var layer := layers[k]
+		layer.visible = alpha > 0.01
+		var h := height * (1.0 - 0.18 * k)
+		var wob := 1.0 + 0.08 * sin(_time * 14.0 + k * 2.0)
+		layer.scale = Vector3(wob, maxf(h, 0.01), wob)
+		layer.position.y = h * 0.5
+
+	var puff: StandardMaterial3D = v["puff"]
+	puff.albedo_color.a = alpha * 0.8
+	var puffs: Array[MeshInstance3D] = v["puffs"]
+	for k in puffs.size():
+		var p := puffs[k]
+		p.visible = alpha > 0.01
+		if not p.visible:
+			continue
+		var ph := fmod(maxf(since, 0.0) * 1.6 + float(k) / PUFFS, 1.0)
+		var ang := float(k) * 2.4 + _time * 0.8
+		var spread := Rules.HS_VENT_RADIUS * (0.3 + 0.7 * ph)
+		p.position = Vector3(cos(ang) * spread, 0.3 + ph * height, sin(ang) * spread)
+		p.scale = Vector3.ONE * (0.6 + 1.2 * ph)

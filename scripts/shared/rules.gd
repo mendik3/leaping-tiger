@@ -105,6 +105,37 @@ const ROOF_TILE_ROW_SPACING := 0.6
 const ROOF_TILE_RIB_RADIUS := 0.1
 
 # Hot Spring: steam vents
+## Vent centres (x, z), listed in firing order. One sits in the middle; the
+## outer vents sit between the spawn spots of 2, 3 and 4 fighters.
+const HS_VENTS: Array[Vector2] = [
+	Vector2(3.96, -3.96),   # back right
+	Vector2(-4.85, 2.8),    # front left
+	Vector2(0.0, 0.0),      # middle
+	Vector2(-4.85, -2.8),   # back left
+	Vector2(4.85, 2.8),     # front right
+]
+## A fighter whose centre is this close to a vent's centre is over it.
+const HS_VENT_RADIUS := 1.2
+## Every vent erupts once per period, each offset by HS_STAGGER from the one
+## before it, so exactly one vent erupts at a time.
+const HS_PERIOD := 6.0
+const HS_STAGGER := 1.2
+## fight_time of the first vent's first eruption.
+const HS_FIRST := 3.0
+## Bubbling and hissing before every eruption; the vent does nothing yet.
+const HS_WARN := 1.0
+## How long an eruption lifts anyone who steps onto the vent.
+const HS_ERUPT := 0.6
+## Upward launch speed (m/s): about 2 m high and 0.7 s in the air.
+const HS_LIFT := 11.0
+## Outward speed (m/s, away from the arena centre) for a medium fighter,
+## divided by the fighter's weight and scaled down as sudden death shrinks the
+## arena. About 2 m of drift for a medium fighter, 3 m for a light one: nobody
+## is rung out from a vent's centre, but a light fighter on the outer edge of
+## an outer vent is. The middle vent never rings anyone out.
+const HS_PUSH := 2.7
+## A fighter higher than this is flying over the vent and is not lifted again.
+const HS_MAX_HEIGHT := 0.3
 
 # Volcano Rim: lava cracks
 
