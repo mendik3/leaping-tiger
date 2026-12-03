@@ -129,6 +129,24 @@ const ROOF_DRIFT_MAX := 1.5
 # Hot Spring: steam vents
 
 # Volcano Rim: lava cracks
+## Each crack is a polyline of (x, z) points in metres: one across the middle
+## and four running out towards the rim between the spawn points.
+const LAVA_CRACKS := [
+	[Vector2(-1.7, 0.9), Vector2(-0.5, 0.25), Vector2(0.4, 0.45), Vector2(1.6, -0.6)],
+	[Vector2(1.91, 1.91), Vector2(2.83, 3.62), Vector2(4.61, 4.15), Vector2(4.99, 5.74)],
+	[Vector2(-2.34, 1.35), Vector2(-4.23, 1.8), Vector2(-5.2, 3.38), Vector2(-6.83, 3.33)],
+	[Vector2(-2.34, -1.35), Vector2(-3.67, -2.77), Vector2(-5.52, -2.81), Vector2(-6.3, -4.25)],
+	[Vector2(1.91, -1.91), Vector2(3.62, -2.83), Vector2(4.15, -4.61), Vector2(5.74, -4.99)],
+]
+## A fighter whose centre is this close to a crack's line is standing on it.
+const LAVA_CRACK_HALF_WIDTH := 0.4
+## Balance lost per second standing on a crack, at the pulse's low and its peak.
+const LAVA_DRAIN := 12.0
+const LAVA_PEAK_DRAIN := 30.0
+## Seconds per glow pulse of the cracks (the drain follows it).
+const LAVA_PULSE_PERIOD := 6.0
+## Higher than this (m) a fighter is in the air and the lava cannot reach them.
+const LAVA_GROUND_HEIGHT := 0.05
 
 # Lantern Raft: rocking deck
 
