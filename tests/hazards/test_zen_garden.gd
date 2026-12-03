@@ -5,15 +5,6 @@ var t: RuleTests
 
 const ID := "zen_garden"
 
-## The runner keeps only Callables to this suite, and a Callable does not hold
-## a reference, so the suite keeps itself alive (a deliberate test-only cycle).
-var _self_ref: Array = []
-
-
-func _init() -> void:
-	_self_ref.append(self)
-
-
 func _patch(i: int) -> Vector3:
 	var c: Vector2 = Rules.SAND_PATCH_CENTRES[i]
 	return Vector3(c.x, 0.0, c.y)
