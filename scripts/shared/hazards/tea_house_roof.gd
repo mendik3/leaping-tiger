@@ -5,9 +5,8 @@ extends Hazard
 ##
 ## The slope changes only a fighter's own movement, so it is the drift()
 ## movement hook: a pure function of position, replayed by client prediction
-## (ADR 0003). It does not act during knockback, dodges or while bracing
-## (Fighter only applies drift to grounded walking), so bracing holds a
-## fighter in place on the tiles.
+## (ADR 0003). Fighter applies drift only while standing or walking, so it
+## does not act during knockback, dodges, swings or a parry.
 
 
 func drift(pos: Vector3) -> Vector2:

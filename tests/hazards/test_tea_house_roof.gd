@@ -66,16 +66,6 @@ func test_roof_walking_uphill_makes_progress() -> void:
 	t.done()
 
 
-func test_roof_brace_holds_ground() -> void:
-	print("tea house roof: bracing holds a fighter on the slope")
-	var hz := Hazard.make(ID)
-	var f := t.fighter("medium", Vector3(5, 0, 0))
-	for i in Rules.TICK_RATE:
-		f.step(t.frame(Vector2.ZERO, Vector2.ZERO, false, false, true), Rules.DT, Rules.ARENA_RADIUS, hz)
-	t.check(f.pos.is_equal_approx(Vector3(5, 0, 0)), "a braced fighter does not drift")
-	t.done()
-
-
 func test_roof_prediction_replay_on_slope() -> void:
 	print("tea house roof: client replay matches the server on the slope")
 	var inputs := t.random_inputs(120, 11)

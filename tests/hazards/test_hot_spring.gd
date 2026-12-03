@@ -19,11 +19,11 @@ func dry_spot() -> Vector3:
 	return Vector3(0.0, 0.0, 6.5)
 
 
-## Steps the round with idle inputs (plus `brace` for fighter 1) until
-## fight_time reaches `until`. Returns every event seen on the way.
-func run_until(sim: RoundSim, until: float, brace := false) -> Array:
+## Steps the round with idle inputs until fight_time reaches `until`.
+## Returns every event seen on the way.
+func run_until(sim: RoundSim, until: float) -> Array:
 	var seen: Array = []
-	var inputs := {1: t.frame(Vector2.ZERO, Vector2.ZERO, false, false, brace)}
+	var inputs := {1: t.frame()}
 	# A finished round stops the clock, so also stop at the end of the round.
 	while sim.fight_time < until - 0.0001 and sim.phase == RoundSim.Phase.FIGHT:
 		sim.step(inputs)
@@ -165,8 +165,8 @@ func test_hot_spring_lift_is_up_with_a_little_outward() -> void:
 	t.done()
 
 
-func test_hot_spring_dodge_air_and_brace() -> void:
-	print("hot spring: dodging and airborne fighters pass over; a brace holds on, once per eruption")
+func test_hot_spring_dodge_air_and_once() -> void:
+	print("hot spring: dodging and airborne fighters pass over; a standing one is caught once per eruption")
 	var start := HotSpring.first_eruption(0)
 	var sim := t.fight_on(ID, vent_pos(0) + Vector3(-1.0, 0, 0), dry_spot())
 	run_until(sim, start - 3.0 * Rules.DT)
@@ -189,16 +189,9 @@ func test_hot_spring_dodge_air_and_brace() -> void:
 	var air_events := run_until(air, start + Rules.HS_ERUPT * 0.5)
 	t.check(lifts_of(air_events, 1) == 0, "a fighter flying over the vent is not lifted again")
 
-	var braced := t.fight_on(ID, vent_pos(0), dry_spot())
-	var brace_events := run_until(braced, start + Rules.HS_ERUPT + Rules.DT, true)
-	var bf: Fighter = braced.fighters[1]
-	t.check(lifts_of(brace_events, 1) == 1, "a braced fighter is caught once per eruption")
-	t.check(is_zero_approx(bf.pos.y), "a braced fighter keeps its feet on the ground")
-	var normal := t.fight_on(ID, vent_pos(0), dry_spot())
-	run_until(normal, braced.fight_time)
-	t.check(bf.pos.distance_to(vent_pos(0)) < (normal.fighters[1] as Fighter).pos.distance_to(vent_pos(0)),
-		"bracing keeps a fighter closer to the vent")
-	t.check(bf.pos.y < (normal.fighters[1] as Fighter).pos.y, "and lower")
+	var standing := t.fight_on(ID, vent_pos(0), dry_spot())
+	var stand_events := run_until(standing, start + Rules.HS_ERUPT + Rules.DT)
+	t.check(lifts_of(stand_events, 1) == 1, "a standing fighter is caught once per eruption")
 	t.done()
 
 
@@ -234,6 +227,8 @@ func wander_inputs(count: int, seed_value: int) -> Array[InputFrame]:
 	for i in out.size():
 		out[i].move *= 0.35
 		out[i].dodge = i % 60 == 0
+		# Only an occasional parry tap: random presses would keep it locked.
+		out[i].parry = i % 90 == 45
 	return out
 
 
@@ -242,21 +237,31 @@ func test_hot_spring_prediction_replay_matches_server() -> void:
 	const W := 12
 	var windows := 0
 	var lifts_total := 0
+	var landings := 0
 	var ok := true
+	# Fighter 1 is put back on vent 2 shortly before each of its eruptions, so
+	# every run includes several lifts and the landings after them.
+	var period_ticks := roundi(Rules.HS_PERIOD / Rules.DT)
+	var reset_tick := roundi(HotSpring.first_eruption(2) / Rules.DT) - 12
 	for seed_value in [11, 12, 13]:
 		var sim := t.fight_on(ID, vent_pos(2), Vector3(6.5, 0, -2.0))
 		var inputs := wander_inputs(600, seed_value)
 		var snaps: Array = []  # fighter 1's state before each tick
-		var skip: Array[bool] = []  # a vent lift or a sumo shove: not predictable
+		var skip: Array[bool] = []  # a vent lift, a reset or a sumo shove: not predictable
 		for i in inputs.size():
+			# Snapshot first: the reset is not an input, so a replay window must
+			# not span it (marked in skip below).
 			snaps.append((sim.fighters[1] as Fighter).to_array())
+			var reset := i % period_ticks == reset_tick % period_ticks
+			if reset:
+				(sim.fighters[1] as Fighter).pos = vent_pos(2)
 			sim.step({1: inputs[i]})
 			var lifted := lifts_of(sim.events, 1) > 0
 			if lifted:
 				lifts_total += 1
 			var a: Fighter = sim.fighters[1]
 			var b: Fighter = sim.fighters[2]
-			skip.append(lifted or Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z).length() < 2.0)
+			skip.append(reset or lifted or Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z).length() < 2.0)
 			if sim.phase != RoundSim.Phase.FIGHT:
 				break
 		snaps.append((sim.fighters[1] as Fighter).to_array())
@@ -264,6 +269,8 @@ func test_hot_spring_prediction_replay_matches_server() -> void:
 		while start + W <= skip.size():
 			if not skip.slice(start, start + W).has(true):
 				windows += 1
+				if int(snaps[start][9]) == Fighter.State.KNOCKBACK:
+					landings += 1
 				var client := Fighter.new()
 				client.set_animal("panda")
 				client.apply_array(snaps[start])
@@ -277,7 +284,8 @@ func test_hot_spring_prediction_replay_matches_server() -> void:
 				if not (client.pos.is_equal_approx(server.pos) and client.state == server.state):
 					ok = false
 			start += W
-	t.check(lifts_total > 0, "the vents lifted the replayed fighter during the run (%d times)" % lifts_total)
+	t.check(lifts_total >= 6, "the vents lifted the replayed fighter during the run (%d times)" % lifts_total)
+	t.check(landings >= 3, "replay windows that start in the air after a lift (%d)" % landings)
 	t.check(windows > 60, "plenty of replay windows (%d)" % windows)
 	t.check(ok, "every replay matches the server, landing from a lift included")
 	t.done()

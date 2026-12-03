@@ -50,13 +50,15 @@ const DRAIN_MAX := 25.0
 const BALANCE_REGEN := 6.0
 const BALANCE_REGEN_DELAY := 2.0
 
-# Brace
-const BRACE_KNOCKBACK := 0.35
-const BRACE_DRAIN := 0.5
-## A swing charged at least this much breaks a brace: full knockback.
-const BRACE_BREAK_CHARGE := 0.9
-## While bracing, a fighter counts as this many times heavier when shoved.
-const BRACE_SHOVE_WEIGHT := 4.0
+# Parry: a timed tap. A swing landing inside the window is turned back on the
+# attacker; missing it leaves the fighter locked in place for the recovery.
+const PARRY_WINDOW := 0.2
+const PARRY_RECOVERY := 0.4
+const PARRY_COOLDOWN := 0.3
+## The attacker is knocked back as if hit by a swing of at least this charge...
+const PARRY_MIN_PUSH_CHARGE := 0.5
+## ...with this power.
+const PARRY_PUSH_POWER := 1.2
 
 # Dodge
 const DODGE_TIME := 0.25
@@ -202,7 +204,7 @@ const FULL_CHARGE := 0.999
 ## the rule in the comment.
 const TRAIT_MODS: Array[String] = [
 	"reach", "charge_time", "speed", "weight", "power",
-	"brace_knockback",     # knockback taken while bracing
+	"parry_window",        # how long a parry is live
 	"full_charge_drain",   # balance drained by this fighter's full-charge swings
 	"shove_weight",        # weight when shoved in sumo contact
 	"swing_arc",           # width of the swing arc
@@ -218,7 +220,7 @@ const TRAIT_MODS: Array[String] = [
 ## trait (glossary: Trait) adjusts one rule through its mods.
 const ANIMALS := {
 	"panda": {"archetype": "heavy", "club": "bamboo",
-		"trait": "Takes even less knockback while bracing", "mods": {"brace_knockback": 0.6}},
+		"trait": "Longer parry window", "mods": {"parry_window": 1.4}},
 	"bear": {"archetype": "heavy", "club": "salmon",
 		"trait": "Fully charged swings drain more balance", "mods": {"full_charge_drain": 1.4}},
 	"rhino": {"archetype": "heavy", "club": "pillar",

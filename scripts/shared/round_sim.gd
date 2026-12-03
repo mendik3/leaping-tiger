@@ -114,12 +114,18 @@ func _swing(f: Fighter) -> void:
 		if hazard.blocks_swing(f.pos, o.pos):
 			continue
 		var dir := d if dist > 0.01 else f.facing
+		if o.is_parrying():
+			# Parried: the swing is turned back on the attacker and stops there.
+			f.apply_hit(-dir, maxf(f.released_swing, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER)
+			o.parry_succeeded()
+			events.append({"t": "parry", "by": o.id, "to": f.id})
+			return
 		if o.apply_hit(dir, f.released_swing, f.stat("power"), drain_mult, f.mod("knockback_lift")):
 			events.append({"t": "hit", "by": f.id, "to": o.id, "c": f.released_swing})
 
 
 ## Sumo shoving: overlapping fighters push each other apart, the heavier one
-## (or a bracing one) moving less.
+## moving less.
 func _shove_apart() -> void:
 	var ids: Array = fighters.keys()
 	for i in ids.size():

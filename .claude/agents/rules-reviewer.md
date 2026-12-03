@@ -13,7 +13,7 @@ Check, in this order:
 2. **Server authority (ADR 0002, 0003).** Clients predict only their own movement, dodge and swing charge. Hits, knockback, balance and ring-outs come only from the server. Flag client code that decides any of those.
 3. **Netcode shape.** A change to `Fighter.to_array()` / `apply_array()` or `InputFrame` must keep both sides in step. Every RPC stays in `scripts/net/net.gd`. Input coming from clients must be validated or clamped on the server.
 4. **Tunables.** Gameplay numbers belong in `scripts/shared/rules.gd`, not inline.
-5. **Glossary.** Code, comments and UI use `GLOSSARY.md` terms: Fighter, Arena, Club, Swing, Brace, Balance, Ring-out, Room, Round, Match. Flag "weapon", "map", "HP", "lobby" (as the room), "character" and similar.
+5. **Glossary.** Code, comments and UI use `GLOSSARY.md` terms: Fighter, Arena, Club, Swing, Parry, Trait, Balance, Ring-out, Room, Round, Match. Flag "weapon", "map", "HP", "lobby" (as the room), "character" and similar.
 6. **GDScript.** Static typing everywhere (`:=` or explicit types). A new `class_name` needs `godot --headless --import`.
 7. **Tests.** Rule changes come with a check in `tests/test_rules.gd`. Run `godot --headless --path . --script res://tests/test_rules.gd` and report the result. Run `tests/smoke.sh` only if asked, because it takes about a minute.
 8. **ADRs.** If the change contradicts an ADR, say which one and stop there: that needs a decision, not a fix.

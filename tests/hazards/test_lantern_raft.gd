@@ -15,8 +15,8 @@ func _tilt(sim: RoundSim) -> Vector2:
 	return Vector2(float(a[0]), float(a[1]))
 
 
-func _brace() -> InputFrame:
-	return t.frame(Vector2.ZERO, Vector2.ZERO, false, false, true)
+func _idle() -> InputFrame:
+	return t.frame()
 
 
 func test_raft_tilts_toward_heavier_side_and_is_rate_limited() -> void:
@@ -26,7 +26,7 @@ func test_raft_tilts_toward_heavier_side_and_is_rate_limited() -> void:
 	var max_step := 0.0
 	var prev := _tilt(sim)
 	for i in 90:
-		sim.step({1: _brace(), 2: _brace()})
+		sim.step({1: _idle(), 2: _idle()})
 		var now := _tilt(sim)
 		max_step = maxf(max_step, now.distance_to(prev))
 		prev = now
@@ -35,7 +35,7 @@ func test_raft_tilts_toward_heavier_side_and_is_rate_limited() -> void:
 	var tilt := _tilt(sim)
 	t.check(tilt.x > 0.25 and absf(tilt.y) < 0.1, "panda vs mouse tips toward the panda (tilt %s)" % tilt)
 	var sim2 := t.fight_on(ID, Vector3(8, 0, 0), Vector3(0, 0, 0))
-	sim2.step({1: _brace()})
+	sim2.step({1: _idle()})
 	t.check(_tilt(sim2).length() <= Rules.RAFT_TILT_RATE * Rules.DT + 0.0001,
 		"one tick after a fighter reaches the edge the deck has barely moved (it rocks, not snaps)")
 	t.done()
@@ -129,10 +129,6 @@ func test_raft_drift_follows_tilt() -> void:
 	for i in 30:
 		f.step(t.frame(), Rules.DT, Rules.ARENA_RADIUS, hz)
 	t.check(f.pos.x > 0.3 and is_zero_approx(f.pos.z), "a standing fighter slides toward the low side")
-	var braced := t.fighter("medium", Vector3.ZERO)
-	for i in 30:
-		braced.step(_brace(), Rules.DT, Rules.ARENA_RADIUS, hz)
-	t.check(braced.pos == Vector3.ZERO, "a braced fighter holds its footing")
 	t.done()
 
 
@@ -209,7 +205,7 @@ func test_raft_prediction_error_while_rocking() -> void:
 		var mv := (circle - _flat(f1) * 0.3).limit_length(1.0)
 		var inp := t.frame(mv)
 		inputs.append(inp)
-		sim.step({1: inp, 2: _brace()})
+		sim.step({1: inp, 2: _idle()})
 		states.append(f1.to_array())
 		hzs.append(sim.hazard.to_array())
 		peak_tilt = maxf(peak_tilt, _tilt(sim).length())

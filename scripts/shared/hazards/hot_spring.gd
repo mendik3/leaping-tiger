@@ -95,14 +95,10 @@ func _can_lift(f: Fighter) -> bool:
 
 ## Straight up, plus a small push away from the arena centre that heavier
 ## fighters feel less and that shrinks with the arena in sudden death. A
-## fighter already sliding keeps its slide. A braced fighter holds on as it
-## does against a swing: no lift, and only a short slide.
+## fighter already sliding keeps its slide. A parry does nothing against steam.
 func _lift_velocity(f: Fighter, arena_radius: float) -> Vector3:
 	var flat := Vector2(f.pos.x, f.pos.z)
 	var out := flat.normalized() if flat.length() > 0.01 else Vector2.ZERO
 	var push := out * Rules.HS_PUSH / f.stat("weight") * (arena_radius / Rules.ARENA_RADIUS)
 	var slide := Vector2(f.vel.x, f.vel.z) if f.state == Fighter.State.KNOCKBACK else Vector2.ZERO
-	if f.state == Fighter.State.BRACE:
-		var held := push * Rules.BRACE_KNOCKBACK * f.mod("brace_knockback")
-		return Vector3(held.x, 0.0, held.y)
 	return Vector3(slide.x + push.x, Rules.HS_LIFT, slide.y + push.y)
