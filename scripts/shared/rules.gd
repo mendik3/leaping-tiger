@@ -138,6 +138,27 @@ const HS_PUSH := 2.7
 const HS_MAX_HEIGHT := 0.3
 
 # Volcano Rim: lava cracks
+## Glowing cracks across the disc, each a jagged polyline of (x, z) points in
+## metres. They run outward between spawn spots (never through one) and stop
+## short of the edge.
+const VOLCANO_CRACKS := [
+	[Vector2(0.77, 0.64), Vector2(1.72, 2.21), Vector2(3.52, 2.96), Vector2(4.05, 4.83), Vector2(5.85, 5.46)],
+	[Vector2(-1.09, 0.51), Vector2(-2.36, 1.85), Vector2(-4.39, 1.95), Vector2(-5.32, 3.73), Vector2(-7.13, 3.63)],
+	[Vector2(0.42, -0.91), Vector2(1.60, -2.05), Vector2(1.93, -3.95), Vector2(3.64, -5.02), Vector2(3.71, -6.98)],
+]
+## A fighter whose centre is within this distance of a crack's line stands on it.
+const VOLCANO_CRACK_HALF_WIDTH := 0.4
+## Balance drained per second while standing on a crack: about 2.5 s takes a
+## fighter from full to low balance, while walking across (~0.15 s) costs ~4.
+## Like a hit, it also pauses balance recovery for BALANCE_REGEN_DELAY.
+const VOLCANO_DRAIN_PER_SEC := 28.0
+## Only fighters at most this high count as standing (not airborne).
+const VOLCANO_GROUND_HEIGHT := 0.05
+## Every VOLCANO_PULSE_PERIOD seconds of fight time, the cracks flare for the
+## last VOLCANO_PULSE_TIME seconds of the cycle and drain this many times more.
+const VOLCANO_PULSE_PERIOD := 8.0
+const VOLCANO_PULSE_TIME := 2.0
+const VOLCANO_PULSE_MULT := 1.5
 
 # Lantern Raft: rocking deck
 # The deck's tilt is a vector (x, z) of length 0..1 pointing at its low side.
