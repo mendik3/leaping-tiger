@@ -11,6 +11,7 @@ enum State { NORMAL, CHARGING, SWING, DODGE, BRACE, KNOCKBACK, FALLING, OUT }
 
 var id: int = 0
 var archetype: String = "medium"
+var animal: String = ""  ## its trait applies; "" = archetype only (no trait)
 var pos: Vector3 = Vector3.ZERO
 var vel: Vector3 = Vector3.ZERO
 var facing: Vector2 = Vector2(0, -1)
@@ -30,8 +31,20 @@ var just_fell: bool = false       ## left the arena this tick (a ring-out)
 static var _no_hazard: Hazard = null
 
 
+## Makes this fighter the given animal: its archetype's stats and its trait.
+func set_animal(animal_name: String) -> void:
+	animal = Rules.clean_animal(animal_name)
+	archetype = Rules.archetype_of(animal)
+
+
+## An archetype stat, with this animal's trait applied.
 func stat(key: String) -> float:
-	return float(Rules.archetype(archetype)[key])
+	return float(Rules.archetype(archetype)[key]) * mod(key)
+
+
+## This animal's trait multiplier for one of Rules.TRAIT_MODS (1.0 = none).
+func mod(key: String) -> float:
+	return Rules.trait_mod(animal, key)
 
 
 ## Still standing in the round (not falling and not out).
@@ -44,7 +57,7 @@ func over_arena(arena_radius: float) -> bool:
 
 
 func shove_weight() -> float:
-	return stat("weight") * (Rules.BRACE_SHOVE_WEIGHT if state == State.BRACE else 1.0)
+	return stat("weight") * mod("shove_weight") * (Rules.BRACE_SHOVE_WEIGHT if state == State.BRACE else 1.0)
 
 
 ## hazard: the arena's hazard; its movement hooks apply here. Null = none.
@@ -77,9 +90,9 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 		State.DODGE:
 			pos += vel * dt
 			pos = hz.resolve_solid(pos, stat("radius"))
-			if state_time >= Rules.DODGE_TIME:
+			if state_time >= Rules.DODGE_TIME * mod("dodge_time"):
 				vel = Vector3.ZERO
-				dodge_cooldown = Rules.DODGE_COOLDOWN
+				dodge_cooldown = Rules.DODGE_COOLDOWN * mod("dodge_cooldown")
 				_enter(State.NORMAL)
 		State.KNOCKBACK:
 			_knockback(dt, arena_radius, hz)
@@ -98,22 +111,25 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 
 
 ## A swing connected. Returns false if the fighter could not be hit.
-func apply_hit(dir: Vector2, swing_charge: float, power: float) -> bool:
+## drain_mult and lift_mult come from the swinging fighter's trait.
+func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0) -> bool:
 	if state == State.DODGE or not is_in():
 		return false
 	var braced := state == State.BRACE and swing_charge < Rules.BRACE_BREAK_CHARGE
 	var wobble := 1.0 + Rules.LOW_BALANCE_BONUS * (1.0 - balance / Rules.BALANCE_MAX)
 	var strength := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, swing_charge) * power * wobble / stat("weight")
-	var drain := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, swing_charge)
+	var drain := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, swing_charge) * drain_mult
+	if state == State.CHARGING:
+		strength *= mod("charging_knockback")
 	if braced:
-		strength *= Rules.BRACE_KNOCKBACK
+		strength *= Rules.BRACE_KNOCKBACK * mod("brace_knockback")
 		drain *= Rules.BRACE_DRAIN
 	balance = maxf(0.0, balance - drain)
 	since_hit = 0.0
 	charge = 0.0
 	var d := dir.normalized()
 	# A braced fighter slides along the ground instead of being lifted.
-	var lift := 0.0 if braced else strength * Rules.KNOCKBACK_LIFT
+	var lift := 0.0 if braced else strength * Rules.KNOCKBACK_LIFT * lift_mult
 	vel = Vector3(d.x * strength, lift, d.y * strength)
 	pos.y = maxf(pos.y, 0.0)
 	_enter(State.KNOCKBACK)
@@ -217,7 +233,7 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 	pos.y = 0.0
 	vel.y = 0.0
 	var flat := Vector2(vel.x, vel.z)
-	var speed := maxf(0.0, flat.length() - Rules.GROUND_FRICTION * hz.friction_mult(pos) * dt)
+	var speed := maxf(0.0, flat.length() - Rules.GROUND_FRICTION * mod("knockback_friction") * hz.friction_mult(pos) * dt)
 	if speed < Rules.KNOCKBACK_END_SPEED:
 		vel = Vector3.ZERO
 		_enter(State.NORMAL)

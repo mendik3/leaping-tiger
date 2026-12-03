@@ -12,6 +12,10 @@ _Avoid_: Character, hero, avatar, player (a player is the person; the fighter is
 A fighter's weight class (Heavy, Medium or Light), which sets how heavy they are, how fast they move and swing, and how far their club reaches. Each animal belongs to one archetype.
 _Avoid_: Class, type, tier
 
+**Trait**:
+The one small rule that sets an animal apart from the others in its archetype, such as a wider swing arc or a longer dodge. It changes one or two numbers, never adds a new move.
+_Avoid_: Perk, ability, passive, special
+
 **Arena**:
 A small floating platform that fighters fight on, with its own theme and one hazard. Falling off the edge is a ring-out.
 _Avoid_: Ring, map, level, stage, island

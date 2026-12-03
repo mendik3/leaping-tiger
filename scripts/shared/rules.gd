@@ -106,11 +106,53 @@ const ARCHETYPES := {
 }
 
 
-## The animals players can pick. Each belongs to one archetype, which sets its
-## stats; its club is only how the swing looks.
+## A swing charged at least this much counts as fully charged (Bear's trait).
+const FULL_CHARGE := 0.999
+
+## Trait modifiers. An animal's trait is one or two multipliers from this list
+## (1.0 = no change). Archetype stat names scale that stat; the others scale
+## the rule in the comment.
+const TRAIT_MODS: Array[String] = [
+	"reach", "charge_time", "speed", "weight", "power",
+	"brace_knockback",     # knockback taken while bracing
+	"full_charge_drain",   # balance drained by this fighter's full-charge swings
+	"shove_weight",        # weight when shoved in sumo contact
+	"swing_arc",           # width of the swing arc
+	"dodge_time",          # length of a dodge
+	"knockback_lift",      # lift of the knockback this fighter's swings give
+	"dodge_cooldown",      # wait between dodges
+	"knockback_friction",  # how fast this fighter's own knockback slides to a stop
+	"charging_knockback",  # knockback taken while charging a swing
+]
+
+## The animals players can pick, four per archetype, in lobby order. The
+## archetype sets every stat, the club is only how the swing looks, and the
+## trait (glossary: Trait) adjusts one rule through its mods.
 const ANIMALS := {
-	"panda": {"archetype": "heavy", "club": "bamboo"},
-	"rabbit": {"archetype": "light", "club": "guitar"},
+	"panda": {"archetype": "heavy", "club": "bamboo",
+		"trait": "Takes even less knockback while bracing", "mods": {"brace_knockback": 0.6}},
+	"bear": {"archetype": "heavy", "club": "salmon",
+		"trait": "Fully charged swings drain more balance", "mods": {"full_charge_drain": 1.4}},
+	"rhino": {"archetype": "heavy", "club": "pillar",
+		"trait": "Hardest to shove in sumo contact", "mods": {"shove_weight": 1.6}},
+	"elephant": {"archetype": "heavy", "club": "frond",
+		"trait": "Longest reach, slowest charge", "mods": {"reach": 1.18, "charge_time": 1.2}},
+	"tiger": {"archetype": "medium", "club": "driver",
+		"trait": "No trait: the baseline fighter", "mods": {}},
+	"monkey": {"archetype": "medium", "club": "staff",
+		"trait": "Wider swing arc", "mods": {"swing_arc": 1.35}},
+	"crane": {"archetype": "medium", "club": "rod",
+		"trait": "Longer dodge", "mods": {"dodge_time": 1.4}},
+	"kangaroo": {"archetype": "medium", "club": "cricket_bat",
+		"trait": "Knocks fighters lower and flatter", "mods": {"knockback_lift": 0.4}},
+	"rabbit": {"archetype": "light", "club": "guitar",
+		"trait": "Shortest dodge cooldown", "mods": {"dodge_cooldown": 0.6}},
+	"mouse": {"archetype": "light", "club": "chopstick",
+		"trait": "Fastest charge", "mods": {"charge_time": 0.8}},
+	"frog": {"archetype": "light", "club": "paddle",
+		"trait": "Stops sliding sooner after knockback", "mods": {"knockback_friction": 1.5}},
+	"duck": {"archetype": "light", "club": "umbrella",
+		"trait": "Takes less knockback while charging", "mods": {"charging_knockback": 0.7}},
 }
 const DEFAULT_ANIMAL := "panda"
 
@@ -133,6 +175,14 @@ static func animal(name: String) -> Dictionary:
 
 static func archetype_of(animal_name: String) -> String:
 	return String(animal(animal_name)["archetype"])
+
+
+## An animal's trait multiplier for one of TRAIT_MODS: 1.0 if its trait does
+## not touch it. An unknown animal (or "") has no trait.
+static func trait_mod(animal_name: String, key: String) -> float:
+	if not ANIMALS.has(animal_name):
+		return 1.0
+	return float((ANIMALS[animal_name]["mods"] as Dictionary).get(key, 1.0))
 
 
 static func clean_arena(id: String) -> String:

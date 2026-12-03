@@ -31,7 +31,7 @@ func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA) -> void:
 		var e: Dictionary = entries[i]
 		var f := Fighter.new()
 		f.id = int(e["id"])
-		f.archetype = Rules.archetype_of(String(e["animal"]))
+		f.set_animal(String(e["animal"]))
 		var ang := TAU * float(i) / float(n)
 		f.pos = Vector3(cos(ang), 0.0, sin(ang)) * Rules.SPAWN_RADIUS
 		f.facing = Vector2(-f.pos.x, -f.pos.z).normalized()
@@ -97,6 +97,8 @@ func _update_arena() -> void:
 func _swing(f: Fighter) -> void:
 	events.append({"t": "swing", "id": f.id, "c": f.released_swing})
 	var reach := f.stat("reach")
+	var half_arc := Rules.SWING_ARC_DEG * f.mod("swing_arc") * 0.5
+	var drain_mult := f.mod("full_charge_drain") if f.released_swing >= Rules.FULL_CHARGE else 1.0
 	for id in fighters:
 		var o: Fighter = fighters[id]
 		if o == f or not o.is_in():
@@ -107,12 +109,12 @@ func _swing(f: Fighter) -> void:
 			continue
 		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
 			continue
-		if dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > Rules.SWING_ARC_DEG * 0.5:
+		if dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > half_arc:
 			continue
 		if hazard.blocks_swing(f.pos, o.pos):
 			continue
 		var dir := d if dist > 0.01 else f.facing
-		if o.apply_hit(dir, f.released_swing, f.stat("power")):
+		if o.apply_hit(dir, f.released_swing, f.stat("power"), drain_mult, f.mod("knockback_lift")):
 			events.append({"t": "hit", "by": f.id, "to": o.id, "c": f.released_swing})
 
 

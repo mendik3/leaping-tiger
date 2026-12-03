@@ -29,6 +29,19 @@ func _init() -> void:
 		test_sudden_death_shrinks_arena,
 		test_heavier_fighter_wins_shove,
 		test_animals_set_archetype,
+		test_roster_has_twelve_with_traits,
+		test_trait_panda_brace,
+		test_trait_bear_full_charge_drain,
+		test_trait_rhino_shove,
+		test_trait_elephant_reach_and_charge,
+		test_trait_monkey_arc,
+		test_trait_crane_dodge,
+		test_trait_kangaroo_flat_knockback,
+		test_trait_rabbit_dodge_cooldown,
+		test_trait_mouse_charge,
+		test_trait_frog_short_slide,
+		test_trait_duck_charging_knockback,
+		test_prediction_replay_every_animal,
 		test_prediction_replay_matches_server,
 		test_input_queue_order_gaps_and_repeat,
 		test_plain_arena_changes_nothing,
@@ -300,6 +313,219 @@ func test_heavier_fighter_wins_shove() -> void:
 	for i in 30:
 		sim.step({1: frame(Vector2(1, 0)), 2: frame(Vector2(-1, 0))})
 	check(heavy.pos.x > 0.0, "heavy pushed the light fighter back (heavy x = %.2f)" % heavy.pos.x)
+	done()
+
+
+## A fighter of the given animal (archetype and trait).
+func animal_fighter(animal_name: String, pos: Vector3) -> Fighter:
+	var f := Fighter.new()
+	f.set_animal(animal_name)
+	f.pos = pos
+	return f
+
+
+## A round in the FIGHT phase between two animals at the given spots.
+func duel(a1: String, a2: String, p1: Vector3, p2: Vector3) -> RoundSim:
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": a1}, {"id": 2, "animal": a2}])
+	(sim.fighters[1] as Fighter).pos = p1
+	(sim.fighters[2] as Fighter).pos = p2
+	sim.phase = RoundSim.Phase.FIGHT
+	return sim
+
+
+## Fighter 1 swings at fighter 2 after holding for hold_ticks; returns fighter 2.
+func duel_hit(attacker: String, target: String, hold_ticks: int, target_pos := Vector3(0, 0, -1.5)) -> Fighter:
+	var sim := duel(attacker, target, Vector3.ZERO, target_pos)
+	var aim := Vector2(0, -1)
+	swing_at(sim, hold_ticks, aim)
+	return sim.fighters[2]
+
+
+func test_roster_has_twelve_with_traits() -> void:
+	print("the roster: 12 animals, 4 per archetype, each with a club and a trait")
+	check(Rules.ANIMALS.size() == 12, "12 animals (%d)" % Rules.ANIMALS.size())
+	var per_arch := {}
+	var clubs := {}
+	var all_ok := true
+	for n: String in Rules.ANIMALS:
+		var a: Dictionary = Rules.ANIMALS[n]
+		var arch := String(a["archetype"])
+		per_arch[arch] = int(per_arch.get(arch, 0)) + 1
+		clubs[String(a["club"])] = true
+		if not Rules.ARCHETYPES.has(arch) or String(a.get("trait", "")) == "" or not a.has("mods"):
+			all_ok = false
+			printerr("    %s is missing archetype, trait or mods" % n)
+		for k: String in (a["mods"] as Dictionary):
+			if not Rules.TRAIT_MODS.has(k):
+				all_ok = false
+				printerr("    %s has unknown trait mod %s" % [n, k])
+	check(all_ok, "every animal has an archetype, a trait and only known mods")
+	check(per_arch.get("heavy") == 4 and per_arch.get("medium") == 4 and per_arch.get("light") == 4,
+		"4 heavy, 4 medium, 4 light (%s)" % str(per_arch))
+	check(clubs.size() == 12, "every animal has its own club")
+	check((Rules.animal("tiger")["mods"] as Dictionary).is_empty(), "tiger is the baseline, with no trait")
+	check(Rules.trait_mod("", "reach") == 1.0 and Rules.trait_mod("dragon", "reach") == 1.0,
+		"no animal or an unknown one has no trait")
+	done()
+
+
+func test_trait_panda_brace() -> void:
+	print("trait: panda takes less knockback while bracing")
+	var d := {}
+	for n in ["panda", "bear"]:
+		var f := animal_fighter(n, Vector3.ZERO)
+		f.step(frame(Vector2.ZERO, Vector2.ZERO, false, false, true), Rules.DT, 100.0)
+		d[n] = knockback_distance(f, 0.6)
+	check(d["panda"] < d["bear"] * 0.8, "braced panda slides %.2fm vs bear %.2fm" % [d["panda"], d["bear"]])
+	done()
+
+
+func test_trait_bear_full_charge_drain() -> void:
+	print("trait: bear's fully charged swings drain more balance")
+	var full := int(ceil(Rules.archetype("heavy")["charge_time"] * Rules.TICK_RATE)) + 3
+	var by_bear := duel_hit("bear", "tiger", full)
+	var by_rhino := duel_hit("rhino", "tiger", full)
+	var drain_bear := Rules.BALANCE_MAX - by_bear.balance
+	var drain_rhino := Rules.BALANCE_MAX - by_rhino.balance
+	check(drain_bear > drain_rhino * 1.3, "full charge: bear drains %.0f vs rhino %.0f" % [drain_bear, drain_rhino])
+	var half_bear := Rules.BALANCE_MAX - duel_hit("bear", "tiger", 10).balance
+	var half_rhino := Rules.BALANCE_MAX - duel_hit("rhino", "tiger", 10).balance
+	check(is_equal_approx(half_bear, half_rhino), "partial charge drains the same (%.0f)" % half_bear)
+	done()
+
+
+func test_trait_rhino_shove() -> void:
+	print("trait: rhino is the hardest to shove")
+	var sim := duel("rhino", "bear", Vector3(-0.6, 0, 0), Vector3(0.6, 0, 0))
+	var rhino: Fighter = sim.fighters[1]
+	for i in 30:
+		sim.step({1: frame(Vector2(1, 0)), 2: frame(Vector2(-1, 0))})
+	check(rhino.pos.x > 0.0, "rhino pushed the bear back (rhino x = %.2f)" % rhino.pos.x)
+	done()
+
+
+func test_trait_elephant_reach_and_charge() -> void:
+	print("trait: elephant reaches furthest and charges slowest")
+	var spot := Vector3(0, 0, -(Rules.archetype("heavy")["reach"] + Rules.archetype("heavy")["radius"] + 0.2))
+	check(duel_hit("elephant", "tiger", 10, spot).state == Fighter.State.KNOCKBACK, "elephant hits at %.1fm" % -spot.z)
+	check(duel_hit("panda", "tiger", 10, spot).state == Fighter.State.NORMAL, "panda misses at the same distance")
+	var e := animal_fighter("elephant", Vector3.ZERO)
+	var p := animal_fighter("panda", Vector3.ZERO)
+	for i in 15:
+		e.step(frame(Vector2.ZERO, Vector2.ZERO, true), Rules.DT, 100.0)
+		p.step(frame(Vector2.ZERO, Vector2.ZERO, true), Rules.DT, 100.0)
+	check(e.charge < p.charge, "after 0.5s elephant charge %.2f < panda %.2f" % [e.charge, p.charge])
+	done()
+
+
+func test_trait_monkey_arc() -> void:
+	print("trait: monkey swings a wider arc")
+	var ang := deg_to_rad(Rules.SWING_ARC_DEG * 0.5 + 10.0)
+	var side := Vector3(sin(ang), 0, -cos(ang)) * 1.5
+	check(duel_hit("monkey", "tiger", 10, side).state == Fighter.State.KNOCKBACK, "monkey hits %.0f° off centre" % rad_to_deg(ang))
+	check(duel_hit("tiger", "monkey", 10, side).state == Fighter.State.NORMAL, "tiger misses there")
+	done()
+
+
+## Distance covered by one dodge to the right.
+func dodge_distance(f: Fighter) -> float:
+	f.step(frame(Vector2(1, 0), Vector2.ZERO, false, true), Rules.DT, 100.0)
+	for i in 30:
+		f.step(frame(), Rules.DT, 100.0)
+	return f.pos.x
+
+
+func test_trait_crane_dodge() -> void:
+	print("trait: crane dodges further")
+	var c := dodge_distance(animal_fighter("crane", Vector3.ZERO))
+	var t := dodge_distance(animal_fighter("tiger", Vector3.ZERO))
+	check(c > t * 1.25, "crane dodges %.1fm vs tiger %.1fm" % [c, t])
+	done()
+
+
+func test_trait_kangaroo_flat_knockback() -> void:
+	print("trait: kangaroo knocks fighters lower and flatter")
+	var by_k := duel_hit("kangaroo", "rabbit", 10)
+	var by_t := duel_hit("tiger", "rabbit", 10)
+	var flat_k := Vector2(by_k.vel.x, by_k.vel.z).length()
+	var flat_t := Vector2(by_t.vel.x, by_t.vel.z).length()
+	check(by_k.vel.y < by_t.vel.y * 0.6, "lift %.1f vs %.1f" % [by_k.vel.y, by_t.vel.y])
+	check(is_equal_approx(flat_k, flat_t), "same horizontal launch (%.1f)" % flat_k)
+	done()
+
+
+## Ticks until the fighter can dodge again after one dodge.
+func ticks_to_next_dodge(f: Fighter) -> int:
+	f.step(frame(Vector2(1, 0), Vector2.ZERO, false, true), Rules.DT, 100.0)
+	for i in 120:
+		f.step(frame(), Rules.DT, 100.0)
+		if f.state == Fighter.State.NORMAL and f.dodge_cooldown <= 0.0:
+			return i
+	return 999
+
+
+func test_trait_rabbit_dodge_cooldown() -> void:
+	print("trait: rabbit dodges again sooner")
+	var r := ticks_to_next_dodge(animal_fighter("rabbit", Vector3.ZERO))
+	var m := ticks_to_next_dodge(animal_fighter("mouse", Vector3.ZERO))
+	check(r < m - 5, "rabbit ready after %d ticks vs mouse %d" % [r, m])
+	done()
+
+
+func test_trait_mouse_charge() -> void:
+	print("trait: mouse charges fastest")
+	var m := animal_fighter("mouse", Vector3.ZERO)
+	var r := animal_fighter("rabbit", Vector3.ZERO)
+	for i in 10:
+		m.step(frame(Vector2.ZERO, Vector2.ZERO, true), Rules.DT, 100.0)
+		r.step(frame(Vector2.ZERO, Vector2.ZERO, true), Rules.DT, 100.0)
+	check(m.charge > r.charge * 1.2, "mouse charge %.2f vs rabbit %.2f" % [m.charge, r.charge])
+	done()
+
+
+func test_trait_frog_short_slide() -> void:
+	print("trait: frog stops sliding sooner")
+	var f := knockback_distance(animal_fighter("frog", Vector3.ZERO), 0.7)
+	var m := knockback_distance(animal_fighter("mouse", Vector3.ZERO), 0.7)
+	check(f < m * 0.9, "frog slides %.1fm vs mouse %.1fm" % [f, m])
+	done()
+
+
+func test_trait_duck_charging_knockback() -> void:
+	print("trait: duck takes less knockback while charging")
+	var d := {}
+	for n in ["duck", "mouse"]:
+		var f := animal_fighter(n, Vector3.ZERO)
+		f.step(frame(Vector2.ZERO, Vector2.ZERO, true), Rules.DT, 100.0)
+		f.step(frame(Vector2.ZERO, Vector2.ZERO, true), Rules.DT, 100.0)
+		check(f.state == Fighter.State.CHARGING, "%s is charging" % n)
+		f.apply_hit(Vector2(1, 0), 0.6, 1.0)
+		d[n] = Vector2(f.vel.x, f.vel.z).length()
+	check(d["duck"] < d["mouse"] * 0.8, "duck launched at %.1f vs mouse %.1f" % [d["duck"], d["mouse"]])
+	done()
+
+
+func test_prediction_replay_every_animal() -> void:
+	print("client replay matches the server for every animal's trait")
+	var all_ok := true
+	for n: String in Rules.ANIMALS:
+		var inputs := random_inputs(90, 7)
+		var server := animal_fighter(n, Vector3.ZERO)
+		var snapshot: Array = []
+		for i in inputs.size():
+			server.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS)
+			if i == 29:
+				snapshot = server.to_array()
+		var client := Fighter.new()
+		client.set_animal(n)
+		client.apply_array(snapshot)
+		for i in range(30, inputs.size()):
+			client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS)
+		if not (client.pos.is_equal_approx(server.pos) and client.state == server.state):
+			all_ok = false
+			printerr("    %s diverged" % n)
+	check(all_ok, "replay matches for all %d animals" % Rules.ANIMALS.size())
 	done()
 
 

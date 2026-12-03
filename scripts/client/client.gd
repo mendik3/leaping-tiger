@@ -11,7 +11,8 @@ extends Node
 
 const INTERP_DELAY_TICKS := 3.0
 const SEND_REDUNDANCY := 4
-const ANIMAL_NAMES: Array[String] = ["panda", "rabbit"]
+const ANIMAL_NAMES: Array[String] = ["panda", "bear", "rhino", "elephant", "tiger", "monkey", "crane", "kangaroo",
+	"rabbit", "mouse", "frog", "duck"]
 const CAMERA_POS := Vector3(0, 17, 13)
 
 var opts: Dictionary = {}
@@ -291,7 +292,7 @@ func _reconcile(data: Dictionary) -> void:
 	var fresh := me == null
 	if fresh:
 		me = Fighter.new()
-		me.archetype = Rules.archetype_of(_animal_of(my_id))
+		me.set_animal(_animal_of(my_id))
 	me.apply_array(mine)
 	var ack := int(data["ack"])
 	while not _history.is_empty() and _history[0].seq <= ack:
@@ -516,7 +517,7 @@ func _make_view(id: int) -> Node3D:
 	var animal := _animal_of(id)
 	var arch := Rules.archetype(Rules.archetype_of(animal))
 	var r := float(arch["radius"])
-	var reach := float(arch["reach"])
+	var reach := float(arch["reach"]) * Rules.trait_mod(animal, "reach")
 	var h := 1.4 + r * 1.2
 	var color := slot_colors[_slot_of(id) % slot_colors.size()]
 	var root := Node3D.new()
@@ -898,8 +899,8 @@ func _build_ui() -> void:
 	_animal_select = OptionButton.new()
 	for n in ANIMAL_NAMES:
 		var arch := Rules.archetype_of(n)
-		_animal_select.add_item("%s  (%s, %s club, reach %.1f)" % [n.capitalize(), arch.capitalize(),
-			String(Rules.animal(n)["club"]).capitalize(), float(Rules.archetype(arch)["reach"])])
+		_animal_select.add_item("%s  (%s, %s) — %s" % [n.capitalize(), arch.capitalize(),
+			String(Rules.animal(n)["club"]).capitalize(), String(Rules.animal(n)["trait"])])
 	_animal_select.item_selected.connect(func(i: int) -> void:
 		Net.set_animal.rpc_id(1, ANIMAL_NAMES[i]))
 	lbox.add_child(_animal_select)

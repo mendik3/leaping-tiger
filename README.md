@@ -13,10 +13,22 @@ Requires [Godot 4.7](https://godotengine.org) (`brew install --cask godot` on Ma
 3. Type the server address, then **Create room** and share the 4-letter code. Friends type it in and **Join room**.
 4. Pick a fighter and press **Start match** once 2–4 players are in.
 
-| Fighter | Archetype | Club |
-|---|---|---|
-| Panda | Heavy | Bamboo cane |
-| Rabbit | Light | Guitar |
+Each fighter plays as its archetype, plus one small trait. The numbers are in `ANIMALS` in `scripts/shared/rules.gd`.
+
+| Fighter | Archetype | Club | Trait |
+|---|---|---|---|
+| Panda | Heavy | Bamboo cane | Takes even less knockback while bracing |
+| Bear | Heavy | Frozen salmon | Fully charged swings drain more balance |
+| Rhino | Heavy | Stone pillar | Hardest to shove in sumo contact |
+| Elephant | Heavy | Palm frond | Longest reach, slowest charge |
+| Tiger | Medium | Golf driver | None: the baseline fighter |
+| Monkey | Medium | Bo staff | Wider swing arc |
+| Crane | Medium | Fishing rod | Longer dodge |
+| Kangaroo | Medium | Cricket bat | Knocks fighters lower and flatter |
+| Rabbit | Light | Guitar | Shortest dodge cooldown |
+| Mouse | Light | Chopstick | Fastest charge |
+| Frog | Light | Ping-pong paddle | Stops sliding sooner after knockback |
+| Duck | Light | Umbrella | Takes less knockback while charging |
 
 | Control | Action |
 |---|---|
@@ -57,7 +69,7 @@ The client takes these options after a `--` on the Godot command line:
 - `--connect HOST`
 - `--port N`
 - `--name NAME`
-- `--bot` plays by itself. Use it with `--create [--wait N]` or `--join CODE`, plus `--animal panda|rabbit`. A creating bot also takes `--arena ID` (an id from `ARENAS` in `rules.gd`).
+- `--bot` plays by itself. Use it with `--create [--wait N]` or `--join CODE`, plus `--animal NAME` (a key of `ANIMALS` in `rules.gd`). A creating bot also takes `--arena ID` (an id from `ARENAS` in `rules.gd`).
 - `--quit-after-match`
 - `--speed N` speeds up time; set it the same on the server and every client.
 - `--screenshot DIR` saves frames 2s, 6s and 12s into a match.
