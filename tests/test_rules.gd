@@ -38,6 +38,7 @@ func _init() -> void:
 		test_prediction_replay_on_every_arena,
 		test_hazard_can_block_a_swing,
 		test_hazard_launch_and_drain,
+		test_every_arena_view_builds,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -428,4 +429,18 @@ func test_hazard_launch_and_drain() -> void:
 	check(f.state == Fighter.State.NORMAL and is_zero_approx(f.pos.y), "it lands and stands up")
 	f.drain_balance(30.0)
 	check(is_equal_approx(f.balance, Rules.BALANCE_MAX - 30.0) and f.since_hit == 0.0, "drain lowers balance and pauses recovery")
+	done()
+
+
+func test_every_arena_view_builds() -> void:
+	print("every arena's view loads and builds")
+	for id: String in Rules.ARENAS:
+		var view := ArenaView.make(id)
+		var holder := Node3D.new()
+		root.add_child(holder)
+		holder.add_child(view)
+		view.build(StandardMaterial3D.new(), StandardMaterial3D.new())
+		view.update_view(Hazard.make(id), 80.0, 5.0, Rules.DT)
+		check(view.get_script() != null, "%s: view built (%d nodes)" % [id, view.get_child_count()])
+		holder.free()
 	done()
