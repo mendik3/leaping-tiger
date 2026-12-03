@@ -48,7 +48,7 @@ func target_tilt(sim: RoundSim) -> Vector2:
 ## The empty deck's gentle rocking on the water, from fight_time alone.
 static func sway(fight_time: float) -> Vector2:
 	var phase := TAU * fight_time / Rules.RAFT_SWAY_PERIOD
-	return Vector2(sin(phase), sin(phase / 1.618 + 1.0)) * Rules.RAFT_SWAY
+	return Vector2(sin(phase), sin(phase / Rules.RAFT_SWAY_Z_RATIO + Rules.RAFT_SWAY_Z_PHASE)) * Rules.RAFT_SWAY
 
 
 func to_array() -> Array:

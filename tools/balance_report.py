@@ -15,11 +15,6 @@ import json
 import sys
 from collections import defaultdict
 
-ARCHETYPE = {
-    "panda": "heavy", "bear": "heavy", "rhino": "heavy", "elephant": "heavy",
-    "tiger": "medium", "monkey": "medium", "crane": "medium", "kangaroo": "medium",
-    "rabbit": "light", "mouse": "light", "frog": "light", "duck": "light",
-}
 FLAG_HIGH = 1.3
 FLAG_LOW = 0.7
 
@@ -88,7 +83,7 @@ def main():
     print(f"{len(rounds)} rounds ({draws} draws) from {len(args.logs)} log file(s)")
 
     flagged = print_table("Fighters", tally(rounds, lambda r, f: f["animal"]), args.min_rounds)
-    print_table("Archetypes", tally(rounds, lambda r, f: ARCHETYPE.get(f["animal"], "?")), args.min_rounds)
+    print_table("Archetypes", tally(rounds, lambda r, f: f.get("archetype", "?")), args.min_rounds)
 
     print("\nArenas")
     print(f"  {'':<15} {'rounds':>6} {'avg len':>8} {'sudden death':>13} {'draws':>6}")

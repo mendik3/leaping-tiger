@@ -176,6 +176,10 @@ const RAFT_DRIFT_SPEED := 1.4
 ## seconds (z rocks slower by the golden ratio). A pure function of fight_time.
 const RAFT_SWAY := 0.04
 const RAFT_SWAY_PERIOD := 7.0
+## The z sway runs this many times slower than x, from this phase offset
+## (radians), so the empty deck never rocks in a simple repeating pattern.
+const RAFT_SWAY_Z_RATIO := 1.618
+const RAFT_SWAY_Z_PHASE := 1.0
 ## A fighter higher than this above the deck is airborne and weighs nothing on it.
 const RAFT_GROUNDED_Y := 0.05
 ## How far the drawn deck leans at full tilt, in degrees (look only).
@@ -209,7 +213,7 @@ const TRAIT_MODS: Array[String] = [
 	"charging_knockback",  # knockback taken while charging a swing
 ]
 
-## The animals players can pick, four per archetype, in lobby order. The
+## The animals players can pick, four per archetype, in the order the room screen lists them. The
 ## archetype sets every stat, the club is only how the swing looks, and the
 ## trait (glossary: Trait) adjusts one rule through its mods.
 const ANIMALS := {

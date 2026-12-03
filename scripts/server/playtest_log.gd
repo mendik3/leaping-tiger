@@ -38,6 +38,7 @@ static func round_record(room_code: String, round_number: int, sim: RoundSim, pl
 		var h: Dictionary = hits.get(id, {})
 		fighters.append({
 			"animal": f.animal,
+			"archetype": f.archetype,
 			"name": String(players[id]["name"]) if players.has(id) else "",
 			"won": not sim.is_draw and sim.winner == id,
 			"ringout_at": snappedf(float(sim.ringout_times[id]), 0.01) if sim.ringout_times.has(id) else null,

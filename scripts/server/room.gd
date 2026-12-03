@@ -154,10 +154,14 @@ func _count_hits() -> void:
 	for ev: Dictionary in sim.events:
 		if String(ev.get("t", "")) != "hit":
 			continue
-		for pair in [[int(ev["by"]), "landed"], [int(ev["to"]), "taken"]]:
-			var h: Dictionary = _hits.get(pair[0], {})
-			h[pair[1]] = int(h.get(pair[1], 0)) + 1
-			_hits[pair[0]] = h
+		_add_hit(int(ev["by"]), "landed")
+		_add_hit(int(ev["to"]), "taken")
+
+
+func _add_hit(id: int, key: String) -> void:
+	var h: Dictionary = _hits.get(id, {})
+	h[key] = int(h.get(key, 0)) + 1
+	_hits[id] = h
 
 
 func _on_round_over() -> void:
