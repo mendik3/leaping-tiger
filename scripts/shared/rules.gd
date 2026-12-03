@@ -353,7 +353,7 @@ const SIGNATURES := {
 	"elephant": {"name": "Trumpet", "kind": "strike", "cooldown": 7.0, "time": 0.75,
 		"windup": 0.4, "range": 5.0, "arc": 70.0, "charge": 0.5, "drain": 0.0, "lift": 0.5},
 	"tiger": {"name": "Pounce", "kind": "leap", "cooldown": 6.0, "time": 0.5,
-		"distance": 5.0, "land_arc": 120.0, "land_range": 1.9, "charge": 0.7, "drain": 1.0, "lift": 1.0},
+		"distance": 4.0, "land_arc": 360.0, "land_range": 2.0, "charge": 0.7, "drain": 1.0, "lift": 1.0},
 	"monkey": {"name": "Backflip", "kind": "leap", "cooldown": 6.0, "time": 0.55,
 		"distance": -4.0, "untouchable": true},
 	"crane": {"name": "Rooted Stance", "kind": "stance", "cooldown": 9.0, "time": 1.5},

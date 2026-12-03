@@ -21,7 +21,7 @@ Each fighter plays as its archetype, plus one small trait and its own signature 
 | Bear | Heavy | Frozen salmon | Fully charged swings drain more balance | Salmon Slam: a ground pound that strikes all round |
 | Rhino | Heavy | Stone pillar | Hardest to shove in sumo contact | Stampede: an unsteerable charge that launches the first fighter hit |
 | Elephant | Heavy | Palm frond | Longest reach, slowest charge | Trumpet: a long-range cone blast that pushes without draining balance |
-| Tiger | Medium | Golf driver | None: the baseline fighter | Pounce: leaps 5 m and strikes on landing |
+| Tiger | Medium | Golf driver | None: the baseline fighter | Pounce: leaps 4 m and strikes all round on landing |
 | Monkey | Medium | Bo staff | Wider swing arc | Backflip: jumps 4 m back, untouchable in the air |
 | Crane | Medium | Fishing rod | Longer dodge | Rooted Stance: 1.5 s where hits drain balance but cannot move it |
 | Kangaroo | Medium | Cricket bat | Knocks fighters lower and flatter | Tail Kick: a hard, flat kick in front |

@@ -890,7 +890,7 @@ func test_sig_tiger_pounce_lands_and_strikes() -> void:
 		if tiger.state != Fighter.State.SIGNATURE:
 			break
 	check(peak > 0.5, "the tiger leaves the ground (peak %.2f m)" % peak)
-	check(absf(tiger.pos.z - (3.0 - 5.0)) < 0.5, "it lands about 5 m ahead (z %.2f)" % tiger.pos.z)
+	check(absf(tiger.pos.z - (3.0 - 4.0)) < 0.5, "it lands about 4 m ahead (z %.2f)" % tiger.pos.z)
 	check(r.state == Fighter.State.KNOCKBACK, "the rabbit near the landing spot is struck")
 	done()
 
