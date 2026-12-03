@@ -10,6 +10,9 @@ extends SceneTree
 
 const HAZARD_TESTS := "res://tests/hazards"
 
+## Keeps hazard suites alive: a Callable alone does not hold its object.
+var _suites: Array[Object] = []
+
 var _failures := 0
 var _finished := 0
 var _done := 0
@@ -38,6 +41,10 @@ func _init() -> void:
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
+		if not t.is_valid():
+			_failures += 1
+			printerr("  FAIL test %s has no object to run on" % t.get_method())
+			continue
 		t.call()
 		_finished += 1
 	# A script error aborts a test function silently, so also require that
@@ -69,6 +76,7 @@ func _hazard_tests() -> Array[Callable]:
 			continue
 		var suite: Object = (load("%s/%s" % [HAZARD_TESTS, file]) as GDScript).new()
 		suite.set("t", self)
+		_suites.append(suite)
 		for m in suite.get_method_list():
 			var method_name := String(m["name"])
 			if method_name.begins_with("test_"):
