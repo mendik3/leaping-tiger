@@ -69,6 +69,12 @@ func set_arena(peer: int, arena: String) -> void:
 		room.set_arena(arena)
 
 
+func set_twists(peer: int, on: bool) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.set_twists(on)
+
+
 func start_match(peer: int) -> void:
 	var room := _room_of(peer)
 	if room:

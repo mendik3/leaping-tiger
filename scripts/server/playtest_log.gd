@@ -54,5 +54,6 @@ static func round_record(room_code: String, round_number: int, sim: RoundSim, pl
 		"length": snappedf(sim.fight_time, 0.01),
 		"sudden_death": sim.sudden_death,
 		"draw": sim.is_draw,
+		"twists": Array(sim.twists.history),
 		"fighters": fighters,
 	}

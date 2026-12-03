@@ -223,6 +223,39 @@ const RAFT_VIEW_TILT_DEG := 2.5
 
 # (end of hazard tunables)
 
+# Twists (glossary: Twist): random happenings during a round, on in a Room by
+# default and switched off from the Room screen. One runs at a time; none
+# start in sudden death. Coded in scripts/shared/twists.gd (server only).
+const TWISTS_DEFAULT_ON := true
+## fight_time of the first twist, then a random gap between the end of one and
+## the start of the next.
+const TWIST_FIRST := 12.0
+const TWIST_GAP_MIN := 12.0
+const TWIST_GAP_MAX := 18.0
+## Every twist and how long it runs, in seconds.
+const TWISTS := {
+	"coconuts": {"title": "Coconut Storm", "time": 4.5},
+	"quake": {"title": "Earthquake", "time": 2.0},
+	"peach": {"title": "Golden Peach", "time": 8.0},
+	"gong": {"title": "Gong of Fury", "time": 8.0},
+}
+# Coconut Storm: coconuts drop one after another; a shadow warns where.
+const COCONUT_COUNT := 6
+const COCONUT_SPACING := 0.45  ## seconds between drops
+const COCONUT_WARN := 1.2      ## seconds a shadow shows before the coconut lands
+const COCONUT_RADIUS := 1.1    ## a fighter this close to the impact is struck
+const COCONUT_CHARGE := 0.6    ## struck as if by a swing of this charge
+const COCONUT_AIMED := 0.5     ## share of coconuts dropped on a fighter's spot
+# Earthquake: a rumble, then every fighter on the ground loses balance.
+const QUAKE_WARN := 1.2
+const QUAKE_DRAIN := 30.0
+# Golden Peach: the first fighter to reach it gets full balance and its
+# signature back at once.
+const PEACH_REACH := 0.5       ## pickup distance beyond the fighter's radius
+const PEACH_SPAWN_FRAC := 0.6  ## spawns within this share of the arena radius
+# Gong of Fury: every strike knocks back this much harder.
+const GONG_KNOCK_MULT := 1.35
+
 const ARCHETYPES := {
 	"heavy": {"weight": 1.4, "speed": 4.5, "reach": 2.3, "charge_time": 1.1, "radius": 0.7, "power": 1.15},
 	"medium": {"weight": 1.0, "speed": 5.5, "reach": 1.9, "charge_time": 0.9, "radius": 0.55, "power": 1.0},

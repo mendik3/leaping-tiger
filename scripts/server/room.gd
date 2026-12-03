@@ -11,6 +11,7 @@ var code: String
 var in_match: bool = false
 var players: Dictionary = {}  ## peer id -> {"name", "animal", "wins"}, join order
 var arena_choice: String = Rules.RANDOM_ARENA  ## an arena id, or Rules.RANDOM_ARENA
+var twists: bool = Rules.TWISTS_DEFAULT_ON  ## random happenings mid-round (glossary: Twist)
 var sim: RoundSim = null
 var round_number: int = 0
 var match_winner: int = NO_ONE
@@ -61,6 +62,13 @@ func set_arena(arena: String) -> void:
 	if in_match:
 		return
 	arena_choice = Rules.clean_arena_choice(arena)
+	broadcast_state()
+
+
+func set_twists(on: bool) -> void:
+	if in_match:
+		return
+	twists = on
 	broadcast_state()
 
 
@@ -121,7 +129,7 @@ func broadcast_state() -> void:
 		var p: Dictionary = players[id]
 		list.append({"id": id, "name": p["name"], "animal": p["animal"], "wins": p["wins"]})
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
-		"arena": arena_choice}
+		"arena": arena_choice, "twists": twists}
 	for id in players:
 		Net.send_room_state(id, data)
 
@@ -134,6 +142,8 @@ func _start_round() -> void:
 		entries.append({"id": id, "animal": players[id]["animal"]})
 	sim = RoundSim.new()
 	sim.setup(entries, _pick_arena())
+	sim.twists.enabled = twists
+	sim.twists.seed_with(_rng.randi())
 	_hits.clear()
 	print("[room %s] round %d on %s" % [code, round_number, sim.hazard.arena_id])
 
@@ -196,7 +206,7 @@ func _send_snapshots() -> void:
 		"ft": sim.fight_time, "r": sim.arena_radius, "sd": sim.sudden_death,
 		"w": sim.winner, "d": sim.is_draw, "mw": match_winner,
 		"f": fighters, "ev": sim.events.duplicate(true),
-		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(),
+		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(), "tw": sim.twists.to_array(),
 	}
 	for id in players:
 		var snap := base.duplicate()

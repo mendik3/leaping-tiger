@@ -103,6 +103,12 @@ func set_arena(arena: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func set_twists(on: bool) -> void:
+	if server:
+		server.set_twists(multiplayer.get_remote_sender_id(), on)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func start_match() -> void:
 	if server:
 		server.start_match(multiplayer.get_remote_sender_id())

@@ -72,6 +72,13 @@ func _init() -> void:
 		test_parry_catches_a_signature,
 		test_sig_dash_off_the_edge_is_ringout,
 		test_prediction_replay_signatures,
+		test_twists_off_unless_turned_on,
+		test_twists_take_turns_and_stop_for_sudden_death,
+		test_twist_coconut_strikes_under_it,
+		test_twist_quake_drains_grounded_fighters,
+		test_twist_peach_restores_and_recharges,
+		test_twist_gong_hits_harder,
+		test_twist_sync_round_trip,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -1055,4 +1062,121 @@ func test_prediction_replay_signatures() -> void:
 			all_ok = false
 			printerr("    %s: client %s vs server %s" % [n, str(client.pos), str(server.pos)])
 	check(all_ok, "every animal's replay through its signature equals the server")
+	done()
+
+
+# --- Twists -------------------------------------------------------------------
+
+## A twist set running by hand, as if it had just started.
+func force_twist(sim: RoundSim, kind: String) -> void:
+	sim.twists.enabled = true
+	sim.twists.kind = kind
+	sim.twists.time_left = float(Rules.TWISTS[kind]["time"])
+	sim.twists.next_at = 1000.0
+
+
+func test_twists_off_unless_turned_on() -> void:
+	print("twists: a plain round has none")
+	var sim := fight(Vector3(-3, 0, 0), Vector3(3, 0, 0))
+	var seen := false
+	for i in int(40.0 * Rules.TICK_RATE):
+		sim.step({})
+		for ev in sim.events:
+			seen = seen or String(ev["t"]) == "twist"
+	check(not seen and sim.twists.history.is_empty(), "no twist in 40 s")
+	done()
+
+
+func test_twists_take_turns_and_stop_for_sudden_death() -> void:
+	print("twists: they start on time, never repeat back to back, and stop in sudden death")
+	var sim := fight(Vector3(-3, 0, 0), Vector3(3, 0, 0))
+	sim.twists.enabled = true
+	sim.twists.seed_with(5)
+	var first_at := -1.0
+	var started_late := false
+	for i in int((Rules.SUDDEN_DEATH_AT + 10.0) * Rules.TICK_RATE):
+		sim.step({})
+		for ev in sim.events:
+			if String(ev["t"]) == "twist":
+				if first_at < 0.0:
+					first_at = sim.fight_time
+				started_late = started_late or sim.sudden_death
+		if sim.phase != RoundSim.Phase.FIGHT:
+			break
+	check(absf(first_at - Rules.TWIST_FIRST) < 0.1, "the first twist starts at %.1f s" % first_at)
+	var h := sim.twists.history
+	var repeats := false
+	for i in range(1, h.size()):
+		repeats = repeats or h[i] == h[i - 1]
+	check(h.size() >= 3, "several twists before sudden death (%s)" % str(h))
+	check(not repeats, "never the same twist twice in a row")
+	check(not started_late, "none starts in sudden death")
+	done()
+
+
+func test_twist_coconut_strikes_under_it() -> void:
+	print("twist: a coconut strikes the fighter it lands on")
+	var sim := fight(Vector3(2, 0, 0), Vector3(-4, 0, 0))
+	force_twist(sim, "coconuts")
+	sim.twists.drops = [[2.3, 0.0, 0.02]]
+	sim.step({})
+	var f: Fighter = sim.fighters[1]
+	check(f.state == Fighter.State.KNOCKBACK and f.vel.x < 0.0, "knocked away from the impact")
+	check((sim.fighters[2] as Fighter).state == Fighter.State.NORMAL, "a fighter far away is untouched")
+	done()
+
+
+func test_twist_quake_drains_grounded_fighters() -> void:
+	print("twist: an earthquake drains balance from fighters on the ground")
+	var sim := fight(Vector3(2, 0, 0), Vector3(-2, 0, 0))
+	force_twist(sim, "quake")
+	(sim.fighters[2] as Fighter).pos.y = 1.0  # in the air when it hits
+	(sim.fighters[2] as Fighter).state = Fighter.State.KNOCKBACK
+	(sim.fighters[2] as Fighter).vel = Vector3(0, 20, 0)
+	for i in int(Rules.QUAKE_WARN * Rules.TICK_RATE) + 2:
+		sim.step({})
+	check((sim.fighters[1] as Fighter).balance < Rules.BALANCE_MAX - Rules.QUAKE_DRAIN + 1.0, "the grounded fighter wobbles")
+	check((sim.fighters[2] as Fighter).balance == Rules.BALANCE_MAX, "the airborne one does not")
+	done()
+
+
+func test_twist_peach_restores_and_recharges() -> void:
+	print("twist: the golden peach restores balance and the signature")
+	var sim := fight(Vector3(2, 0, 0), Vector3(-4, 0, 0))
+	force_twist(sim, "peach")
+	sim.twists.peach = Vector2(2.5, 0)
+	var f: Fighter = sim.fighters[1]
+	f.balance = 20.0
+	f.sig_cooldown = 5.0
+	sim.step({})
+	check(f.balance == Rules.BALANCE_MAX and f.sig_cooldown == 0.0, "full balance and signature ready")
+	sim.step({})
+	check(sim.twists.kind == "", "the peach is gone")
+	done()
+
+
+func test_twist_gong_hits_harder() -> void:
+	print("twist: the Gong of Fury makes every strike knock back harder")
+	var calm := fight(Vector3.ZERO, Vector3(0, 0, -1.5))
+	var gong := fight(Vector3.ZERO, Vector3(0, 0, -1.5))
+	force_twist(gong, "gong")
+	swing_at(calm, 15, Vector2(0, -1))
+	swing_at(gong, 15, Vector2(0, -1))
+	var a := flat((calm.fighters[2] as Fighter).vel).length()
+	var b := flat((gong.fighters[2] as Fighter).vel).length()
+	check(b > a * 1.3, "launched faster under the gong (%.1f vs %.1f m/s)" % [b, a])
+	done()
+
+
+func test_twist_sync_round_trip() -> void:
+	print("twist state survives the snapshot")
+	var a := Twists.new()
+	a.kind = "coconuts"
+	a.time_left = 2.5
+	a.drops = [[1.0, 2.0, 0.3], [-1.0, 0.5, 0.8]]
+	var b := Twists.new()
+	b.apply_array(a.to_array())
+	check(b.kind == "coconuts" and b.drops.size() == 2 and is_equal_approx(float(b.drops[1][2]), 0.8), "same twist and coconuts")
+	b.apply_array([])
+	check(b.kind == "", "an empty array means no twist")
 	done()

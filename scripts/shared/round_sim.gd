@@ -15,6 +15,7 @@ var arena_radius: float = Rules.ARENA_RADIUS
 var sudden_death: bool = false
 var ringout_times: Dictionary = {}  ## int id -> fight_time of the ring-out
 var hazard: Hazard = Hazard.new()  ## this round's arena hazard; hazard.arena_id names the arena
+var twists: Twists = Twists.new()  ## random happenings; off unless the Room turns them on
 var winner: int = NO_WINNER
 var is_draw: bool = false
 ## What happened this tick, for client effects: {"t": "hit"|"swing"|"ringout"|...}
@@ -72,6 +73,7 @@ func step(inputs: Dictionary) -> void:
 	if phase != Phase.FIGHT:
 		return
 	hazard.round_step(self)
+	twists.round_step(self)
 	_record_ringouts()
 	_check_end()
 
@@ -134,7 +136,7 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		o.parry_succeeded()
 		events.append({"t": "parry", "by": o.id, "to": f.id, "x": o.pos.x, "z": o.pos.z})
 		return PARRIED
-	if o.apply_hit(dir, c, power, drain, lift):
+	if o.apply_hit(dir, c, power * twists.knock_mult(), drain, lift):
 		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig})
 		return STRUCK
 	return ""
