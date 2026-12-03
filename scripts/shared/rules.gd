@@ -99,6 +99,13 @@ const SAND_MOVE_MULT := 0.55
 const SAND_FRICTION_MULT := 1.3
 
 # Frozen Pond: ice
+## The pond is a disc of this radius at the arena centre; the rim is snow.
+## Spawns (SPAWN_RADIUS) are on snow; sudden death leaves only ice.
+const ICE_RADIUS := 4.5
+## Ground friction on ice while sliding from a hit, as a share of snow's.
+const ICE_FRICTION_MULT := 0.25
+## Walking speed on ice (skating), as a share of normal.
+const ICE_MOVE_MULT := 1.1
 
 # Bamboo Grove: stalks
 ## Centres (x, z) of the solid bamboo clusters. Four outer clusters sit in the
