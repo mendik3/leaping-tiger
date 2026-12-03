@@ -1,0 +1,3 @@
+# Twists act only through server-side effects
+
+Twists (random happenings mid-round) run on the server only and touch fighters only through hits, launches and balance, never through movement hooks. A client therefore never has to predict a twist, so no randomness enters `Fighter.step()` and ADR 0003 holds unchanged. The server seeds each round's twists so a round can be replayed. Twists are on by default and a room can switch them off. They are a trial, and the playtest log records which twists ran in each round so we can judge them. A twist that would need to change movement (wind, slippery rain) would also need its state synced for prediction the way the Lantern Raft's tilt is, so it is left out for now.

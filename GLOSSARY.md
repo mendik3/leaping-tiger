@@ -16,9 +16,17 @@ _Avoid_: Class, type, tier
 The one small rule that sets an animal apart from the others in its archetype, such as a wider swing arc or a longer dodge. It changes one or two numbers, never adds a new move.
 _Avoid_: Perk, ability, passive, special
 
+**Signature**:
+Each animal's own special move, on its own button with a cooldown, such as Rhino's Stampede or Frog's Tongue Lash. Unlike a trait it is a whole new move. A parry catches a signature's strike just like a swing.
+_Avoid_: Special, ultimate, super, ability, skill
+
 **Arena**:
 A small floating platform that fighters fight on, with its own theme and one hazard. Falling off the edge is a ring-out.
 _Avoid_: Ring, map, level, stage, island
+
+**Twist**:
+A random happening during a round that every fighter has to deal with, such as a storm of falling coconuts, an earthquake or a golden peach to grab. One runs at a time, none in sudden death, and a room can switch them off.
+_Avoid_: Event (in code, events are what the round reports to clients), random event, modifier
 
 **Hazard**:
 An area of the arena that changes how fighters move or fight there, such as sand that slows them down.

@@ -39,6 +39,15 @@ var _render_tick: float = 0.0
 var _round: int = -1
 var _shake: float = 0.0
 var _parry_banner: float = 0.0  ## seconds left to show "PARRY!"
+var _hitstop: float = 0.0       ## seconds the other fighters freeze after a parry
+var _flash: float = 0.0         ## screen flash strength (parry)
+var _fov_kick: float = 0.0      ## camera punch-in strength (parry)
+var _rumble: float = 0.0        ## low steady shake (an earthquake building)
+var _twist_banner: float = 0.0  ## seconds left to show the twist's title
+var _twist_title: String = ""
+var _twists := Twists.new()     ## synced from snapshots, for drawing
+var _parry_miss_played: bool = false
+var _sig_was_ready: bool = true
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
 var _shots_taken: int = 0
@@ -57,6 +66,8 @@ var _arena_view: ArenaView = null
 var _arena_id: String = ""
 var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict the own fighter
 var _views: Dictionary = {}  ## id -> Node3D
+var _fx: Fx
+var _sfx: Sfx
 
 # UI
 var _menu: Control
@@ -76,6 +87,9 @@ var _hud_rows: VBoxContainer
 var _hud_top: Label
 var _hud_msg: Label
 var _charge_bar: ProgressBar
+var _sig_label: Label
+var _flash_rect: ColorRect
+var _twists_check: CheckBox
 var _balance_bars: Dictionary = {}  ## id -> ProgressBar
 
 
@@ -83,6 +97,12 @@ func _ready() -> void:
 	is_bot = opts.has("bot")
 	_rng.randomize()
 	_build_world()
+	_fx = Fx.new()
+	_fx.name = "Fx"
+	_world.add_child(_fx)
+	_sfx = Sfx.new()
+	_sfx.name = "Sfx"
+	add_child(_sfx)
 	_build_ui()
 	Net.room_state_received.connect(_on_room_state)
 	Net.snapshot_received.connect(_on_snapshot)
@@ -197,6 +217,7 @@ func _refresh_lobby() -> void:
 		lines.append("•  %s — %s%s" % [p["name"], String(p["animal"]).capitalize(), you])
 	_lobby_players.text = "\n".join(lines)
 	_arena_select.select(maxi(0, _arena_choices.find(String(room.get("arena", Rules.RANDOM_ARENA)))))
+	_twists_check.set_pressed_no_signal(bool(room.get("twists", Rules.TWISTS_DEFAULT_ON)))
 	var mine := _player(my_id)
 	if not mine.is_empty():
 		_animal_select.select(ANIMAL_NAMES.find(String(mine["animal"])))
@@ -271,6 +292,7 @@ func _on_snapshot(data: Dictionary) -> void:
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
 	_hazard.apply_array(data.get("hz", []))
+	_twists.apply_array(data.get("tw", []))
 	latest = data
 	_snaps.append(data)
 	while _snaps.size() > 30:
@@ -279,11 +301,100 @@ func _on_snapshot(data: Dictionary) -> void:
 	for ev in data["ev"]:
 		if _arena_view != null:
 			_arena_view.on_event(ev)
-		if String(ev["t"]) == "hit":
-			_shake = maxf(_shake, 0.15 + 0.35 * float(ev["c"]))
-		elif String(ev["t"]) == "parry":
-			_shake = maxf(_shake, 0.3)
-			_parry_banner = 0.7
+		_on_event(ev, data)
+
+
+## Effects and sounds for one event of the round (RoundSim.events).
+func _on_event(ev: Dictionary, data: Dictionary) -> void:
+	var mine := int(ev.get("id", ev.get("by", -1))) == my_id
+	match String(ev["t"]):
+		"fight":
+			_sfx.play("round_start")
+		"sudden_death":
+			_sfx.play("sudden_death")
+		"win":
+			_sfx.play("match_win" if int(data["mw"]) != RoundSim.NO_WINNER else "round_win")
+		"draw":
+			_sfx.play("draw")
+		"ringout":
+			_sfx.play("ring_out", -6.0)
+		"swing":
+			_sfx.play("swing_release", linear_to_db(lerpf(0.5, 1.0, float(ev["c"]))), _rng.randf_range(0.95, 1.05))
+		"hit":
+			var c := float(ev["c"])
+			_shake = maxf(_shake, 0.15 + 0.35 * c)
+			if c >= Rules.FULL_CHARGE:
+				_sfx.play("hit_full")
+			else:
+				_sfx.play("hit_%d" % _rng.randi_range(1, 3), 0.0, _rng.randf_range(0.95, 1.05))
+			_sfx.play("knockback", -6.0)
+		"parry":
+			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))))
+		"sig":
+			_sfx.play("signature", 0.0 if mine else -5.0)
+		"sig_fx":
+			_signature_fx(ev)
+		"twist":
+			var k := String(ev["k"])
+			_twist_title = String(Rules.TWISTS.get(k, {}).get("title", k)).to_upper() + "!"
+			_twist_banner = 2.0
+			_sfx.play("twist")
+		"twist_fx":
+			_twist_fx(ev)
+
+
+## A successful parry: freeze, flash, punch in, ring out and ring the bell.
+func _parry_fx(at: Vector3) -> void:
+	_sfx.play("parry")
+	_shake = maxf(_shake, 0.45)
+	_parry_banner = 0.8
+	_hitstop = 0.09
+	_flash = 1.0
+	_fov_kick = 1.0
+	_fx.ring(at - Vector3(0, 0.9, 0), Color(1.0, 0.85, 0.3, 0.9), 2.8, 0.35, 0.16)
+	_fx.ring(at - Vector3(0, 0.9, 0), Color(1, 1, 1, 0.8), 1.6, 0.2, 0.1)
+	_fx.sparks(at, Color(1.0, 0.82, 0.35), 48, 11.0)
+
+
+func _signature_fx(ev: Dictionary) -> void:
+	var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+	var facing := Vector2(float(ev["fx"]), float(ev["fz"]))
+	var s := Rules.signature(_animal_of(int(ev["id"])))
+	match String(ev["k"]):
+		"pull":
+			_fx.tongue(at, facing, float(s.get("range", 5.0)))
+		"strike":
+			var reach := float(s.get("range", 2.0))
+			var centre := at
+			if float(s.get("arc", 360.0)) < 360.0:
+				centre += Vector3(facing.x, 0, facing.y) * reach * 0.5
+				reach *= 0.6
+			_fx.ring(centre, Color(1, 1, 1, 0.75), reach, 0.3)
+			_sfx.play("impact_thud", -3.0, _rng.randf_range(0.9, 1.1))
+			_shake = maxf(_shake, 0.25)
+		"land":
+			_fx.ring(at, Color(1.0, 0.6, 0.2, 0.8), float(s.get("land_range", 1.9)), 0.25)
+			_sfx.play("impact_thud", -6.0, 1.1)
+		"pop":
+			_fx.ring(at, Color(0.55, 0.38, 0.2, 0.85), float(s.get("range", 1.6)), 0.3)
+			_fx.sparks(at + Vector3(0, 0.3, 0), Color(0.5, 0.35, 0.2), 30, 7.0)
+			_sfx.play("impact_thud", -6.0, 1.25)
+
+
+func _twist_fx(ev: Dictionary) -> void:
+	match String(ev["k"]):
+		"coconut":
+			var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+			_fx.ring(at, Color(0.9, 0.8, 0.6, 0.8), Rules.COCONUT_RADIUS * 1.3, 0.3)
+			_fx.sparks(at + Vector3(0, 0.3, 0), Color(0.95, 0.95, 0.85), 24, 6.0)
+			_sfx.play("impact_thud", -2.0, _rng.randf_range(0.95, 1.15))
+			_shake = maxf(_shake, 0.2)
+		"quake":
+			_sfx.play("impact_thud", 0.0, 0.7)
+			_shake = maxf(_shake, 0.7)
+		"peach":
+			_fx.sparks(Vector3(float(ev["x"]), 0.6, float(ev["z"])), Color(1.0, 0.8, 0.4), 40, 7.0)
+			_sfx.play("signature_ready", 0.0 if int(ev["id"]) == my_id else -6.0)
 
 
 ## Take the server's word for the own fighter, then re-apply the inputs it has
@@ -298,6 +409,18 @@ func _reconcile(data: Dictionary) -> void:
 		me = Fighter.new()
 		me.set_animal(_animal_of(my_id))
 	me.apply_array(mine)
+	# The server's word on the own fighter: a parry still held past its window
+	# caught nothing (a caught one would be back to normal).
+	if me.state == Fighter.State.PARRY and me.state_time > me.parry_window():
+		if not _parry_miss_played:
+			_parry_miss_played = true
+			_sfx.play("parry_miss", -8.0)
+	elif me.state != Fighter.State.PARRY:
+		_parry_miss_played = false
+	var ready := me.sig_cooldown <= 0.0
+	if ready and not _sig_was_ready and not fresh:
+		_sfx.play("signature_ready", -12.0)
+	_sig_was_ready = ready
 	var ack := int(data["ack"])
 	while not _history.is_empty() and _history[0].seq <= ack:
 		_history.pop_front()
@@ -358,11 +481,18 @@ func _human_input(f: InputFrame) -> void:
 	f.swing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	f.dodge = Input.is_key_pressed(KEY_SPACE)
 	f.parry = Input.is_key_pressed(KEY_SHIFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	f.signature = Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_Q) \
+		or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
 
 
 ## Walk at the nearest opponent, swing when in reach, stay off the edge.
 func _bot_input(f: InputFrame) -> void:
 	if me == null or not me.is_in():
+		return
+	# A launched duck flaps back toward the middle.
+	if me.state == Fighter.State.KNOCKBACK and me.sig_kind() == "flap" and me.can_signature():
+		f.move = Vector2(-me.pos.x, -me.pos.z).normalized()
+		f.signature = true
 		return
 	var best := INF
 	var target := Vector3.ZERO
@@ -396,6 +526,10 @@ func _bot_input(f: InputFrame) -> void:
 		_bot_hold = _rng.randf_range(0.1, 1.0)
 		f.swing = true
 	f.dodge = _rng.randf() < 0.01
+	# Now and then, use the signature when an opponent is close.
+	if me.can_signature() and to.length() < 4.0 and _rng.randf() < 0.02:
+		f.signature = true
+		f.swing = false
 	# Guess the release of a nearby charging opponent's swing now and then.
 	if target_state == Fighter.State.CHARGING and to.length() < reach + 1.5 and _rng.randf() < 0.06:
 		f.parry = true
@@ -416,7 +550,12 @@ func _process(delta: float) -> void:
 		return
 	var newest := float(_snaps.back()["k"])
 	var target := newest - INTERP_DELAY_TICKS
-	_render_tick += delta * Rules.TICK_RATE
+	# Hit-stop: after a parry everyone else freezes for a beat.
+	var anim_delta := delta
+	if _hitstop > 0.0:
+		_hitstop -= delta
+		anim_delta = 0.0
+	_render_tick += anim_delta * Rules.TICK_RATE
 	if absf(_render_tick - target) > 10.0:
 		_render_tick = target
 	else:
@@ -450,7 +589,8 @@ func _process(delta: float) -> void:
 				_own_pos = me.pos
 			else:
 				_own_pos = _own_pos.lerp(me.pos, 1.0 - exp(-25.0 * delta))
-			_pose(view, _own_pos, me.facing, me.state, me.state_time, me.charge, me.parry_window())
+			_pose(view, _own_pos, me.facing, me.state, me.state_time, me.charge, me.parry_window(),
+				me.animal, me.sig_buff)
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -463,7 +603,8 @@ func _process(delta: float) -> void:
 		var facing := Vector2(float(pa[7]), float(pa[8])).slerp(Vector2(float(pb[7]), float(pb[8])), t)
 		var src: Array = pb if t > 0.5 else pa
 		var window := Rules.PARRY_WINDOW * Rules.trait_mod(_animal_of(id), "parry_window")
-		_pose(view, pos, facing, int(src[9]), float(src[10]), float(src[11]), window)
+		_pose(view, pos, facing, int(src[9]), float(src[10]), float(src[11]), window,
+			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0)
 	for id in _views.keys():
 		if not seen.has(id):
 			(_views[id] as Node3D).queue_free()
@@ -473,8 +614,16 @@ func _process(delta: float) -> void:
 	_maybe_screenshot()
 	_shake = maxf(0.0, _shake - delta)
 	_parry_banner = maxf(0.0, _parry_banner - delta)
-	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * _shake * 0.6
+	_twist_banner = maxf(0.0, _twist_banner - delta)
+	_fx.update_twist(_twists)
+	# An earthquake rumbles before it strikes.
+	_rumble = 0.12 if _twists.kind == "quake" else 0.0
+	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * maxf(_shake, _rumble) * 0.6
 	_camera.position = CAMERA_POS + jitter
+	_fov_kick = maxf(0.0, _fov_kick - delta * 4.0)
+	_camera.fov = 50.0 - 6.0 * ease(_fov_kick, 2.0)
+	_flash = maxf(0.0, _flash - delta * 6.0)
+	_flash_rect.color.a = 0.35 * _flash
 	_update_hud()
 
 
@@ -492,7 +641,9 @@ func _maybe_screenshot() -> void:
 
 
 ## parry_window: how long this fighter's parry is live (its trait included).
-func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: float, charge: float, parry_window: float) -> void:
+## animal and sig_buff: for how its signature looks.
+func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: float, charge: float, parry_window: float,
+		animal: String, sig_buff: float) -> void:
 	view.visible = state != Fighter.State.OUT
 	view.position = pos
 	if facing.length_squared() > 0.0001:
@@ -506,6 +657,40 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 			squash = Vector3(0.85, 0.6, 0.85)
 		Fighter.State.CHARGING:
 			squash = Vector3(1.0 + 0.12 * charge, 1.0 - 0.12 * charge, 1.0 + 0.12 * charge)
+	body.rotation = Vector3.ZERO
+	var club_shown := true
+	if state == Fighter.State.SIGNATURE:
+		var sig := Rules.signature(animal)
+		var p := clampf(state_time / maxf(0.01, float(sig.get("time", 0.5))), 0.0, 1.0)
+		match String(sig.get("kind", "")):
+			"dash":
+				if bool(sig.get("side", false)):
+					squash = Vector3(1.15, 0.85, 1.15)  # curled into a ball, rolling
+					body.rotation.x = -state_time * 22.0
+					club_shown = false
+				else:
+					squash = Vector3(0.95, 0.9, 1.2)    # head down, charging
+					body.rotation.x = -0.4
+			"leap":
+				if float(sig.get("distance", 0.0)) < 0.0:
+					body.rotation.x = TAU * ease(p, -1.6)  # a backflip
+				else:
+					squash = Vector3(0.85, 1.2, 0.85)
+					body.rotation.x = -0.5
+			"strike":
+				var w := float(sig.get("windup", 0.2))
+				if state_time < w:
+					var k := state_time / w
+					squash = Vector3(1.0 + 0.2 * k, 1.0 - 0.2 * k, 1.0 + 0.2 * k)
+				else:
+					squash = Vector3(0.9, 1.15, 0.9)
+			"stance":
+				squash = Vector3(0.8, 1.3, 0.8)
+			"burrow":
+				squash = Vector3(1.3, 0.12, 1.3)    # a moving mound of earth
+				club_shown = false
+			"flap":
+				squash = Vector3(1.0 + 0.15 * sin(state_time * 40.0), 1.0, 1.0 + 0.15 * sin(state_time * 40.0))
 	body.scale = squash
 	# Flash while knocked back.
 	var flash := Color.BLACK
@@ -513,6 +698,10 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		flash = Color(0.55, 0.55, 0.55)
 	elif state == Fighter.State.PARRY and state_time <= parry_window:
 		flash = Color(0.6, 0.5, 0.1)  # gold glow: the parry window is open
+	elif state == Fighter.State.SIGNATURE:
+		flash = Color(0.1, 0.35, 0.55)  # blue glow: a signature
+	elif sig_buff > 0.0:
+		flash = Color(0.1, 0.3, 0.5) * (0.6 + 0.4 * sin(sig_buff * 20.0))
 	for m in view.get_meta("fur") as Array:
 		(m as StandardMaterial3D).emission = flash
 
@@ -529,6 +718,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		angle = 0.0
 		tilt = 1.1 if state_time <= parry_window else -0.9
 	var club: Node3D = view.get_node("Club")
+	club.visible = club_shown
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
 	club.position.y = float(view.get_meta("club_y")) * squash.y
 
@@ -1462,8 +1652,9 @@ func _build_ui() -> void:
 	_animal_select = OptionButton.new()
 	for n in ANIMAL_NAMES:
 		var arch := Rules.archetype_of(n)
-		_animal_select.add_item("%s  (%s, %s) — %s" % [n.capitalize(), arch.capitalize(),
-			String(Rules.animal(n)["club"]).capitalize(), String(Rules.animal(n)["trait"])])
+		_animal_select.add_item("%s  (%s, %s) — %s · Signature: %s" % [n.capitalize(), arch.capitalize(),
+			String(Rules.animal(n)["club"]).capitalize(), String(Rules.animal(n)["trait"]),
+			String(Rules.signature(n).get("name", "none"))])
 	_animal_select.item_selected.connect(func(i: int) -> void:
 		Net.set_animal.rpc_id(1, ANIMAL_NAMES[i]))
 	lbox.add_child(_animal_select)
@@ -1476,6 +1667,11 @@ func _build_ui() -> void:
 	_arena_select.item_selected.connect(func(i: int) -> void:
 		Net.set_arena.rpc_id(1, _arena_choices[i]))
 	lbox.add_child(_arena_select)
+	_twists_check = CheckBox.new()
+	_twists_check.text = "Twists: random happenings mid-round"
+	_twists_check.button_pressed = Rules.TWISTS_DEFAULT_ON
+	_twists_check.toggled.connect(func(on: bool) -> void: Net.set_twists.rpc_id(1, on))
+	lbox.add_child(_twists_check)
 	_start_button = Button.new()
 	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
 	lbox.add_child(_start_button)
@@ -1511,7 +1707,19 @@ func _build_ui() -> void:
 	_charge_bar.offset_left = -120
 	_charge_bar.offset_right = 120
 	_hud.add_child(_charge_bar)
-	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift / right mouse: parry (tap just before a swing lands)", 13)
+	_sig_label = _label(_hud, "", 16)
+	_sig_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_sig_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_sig_label.offset_top = -40
+	_sig_label.offset_bottom = -34
+	_sig_label.add_theme_constant_override("outline_size", 6)
+	_sig_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_flash_rect = ColorRect.new()
+	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash_rect.color = Color(1.0, 0.92, 0.6, 0.0)
+	_hud.add_child(_flash_rect)
+	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift / right mouse: parry (tap just before a swing lands)  ·  E / Q / middle mouse: signature", 13)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	help.offset_left = 16
 	help.offset_top = -30
@@ -1562,6 +1770,8 @@ func _update_hud() -> void:
 	var secs := int(ft)
 	_hud_top.text = "Round %d  ·  %s   %d:%02d" % [int(latest["rn"]),
 		Rules.ARENAS[Rules.clean_arena(_arena_id)]["title"], secs / 60, secs % 60]
+	if _twists.kind != "":
+		_hud_top.text += "   ·   %s %ds" % [Rules.TWISTS[_twists.kind]["title"], ceili(_twists.time_left)]
 	var msg := ""
 	match ph:
 		RoundSim.Phase.COUNTDOWN:
@@ -1578,9 +1788,24 @@ func _update_hud() -> void:
 				msg = "Draw! Round replays"
 			else:
 				msg = "%s wins the round" % _name_of(int(latest["w"]))
-	if msg == "" and _parry_banner > 0.0:
+	var parry_pop := msg == "" and _parry_banner > 0.0
+	if parry_pop:
 		msg = "PARRY!"
+	elif msg == "" and _twist_banner > 0.0:
+		msg = _twist_title
 	_hud_msg.text = msg
+	# PARRY! slams in big and gold, then settles.
+	_hud_msg.pivot_offset = _hud_msg.size * 0.5
+	var pop := clampf((_parry_banner - 0.6) / 0.2, 0.0, 1.0) if parry_pop else 0.0
+	_hud_msg.scale = Vector2.ONE * (1.0 + 0.8 * pop * pop)
+	_hud_msg.modulate = Color(1.0, 0.85, 0.3) if parry_pop else Color.WHITE
+	if me != null and not me.signature().is_empty():
+		var sig_name := String(me.signature()["name"])
+		_sig_label.text = "E  %s  —  ready" % sig_name if me.can_signature() \
+			else "E  %s  —  %.1fs" % [sig_name, me.sig_cooldown]
+		_sig_label.modulate = Color(0.6, 0.9, 1.0) if me.can_signature() else Color(1, 1, 1, 0.55)
+	else:
+		_sig_label.text = ""
 	_charge_bar.visible = me != null and me.state == Fighter.State.CHARGING
 	if me != null:
 		_charge_bar.value = me.charge
