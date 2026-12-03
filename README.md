@@ -13,29 +13,32 @@ Requires [Godot 4.7](https://godotengine.org) (`brew install --cask godot` on Ma
 3. Type the server address, then **Create room** and share the 4-letter code. Friends type it in and **Join room**.
 4. Pick a fighter and press **Start match** once 2–4 players are in.
 
-Each fighter plays as its archetype, plus one small trait. The numbers are in `ANIMALS` in `scripts/shared/rules.gd`.
+Each fighter plays as its archetype, plus one small trait and its own signature move. The numbers are in `ANIMALS` and `SIGNATURES` in `scripts/shared/rules.gd`.
 
-| Fighter | Archetype | Club | Trait |
-|---|---|---|---|
-| Panda | Heavy | Bamboo cane | Longer parry window |
-| Bear | Heavy | Frozen salmon | Fully charged swings drain more balance |
-| Rhino | Heavy | Stone pillar | Hardest to shove in sumo contact |
-| Elephant | Heavy | Palm frond | Longest reach, slowest charge |
-| Tiger | Medium | Golf driver | None: the baseline fighter |
-| Monkey | Medium | Bo staff | Wider swing arc |
-| Crane | Medium | Fishing rod | Longer dodge |
-| Kangaroo | Medium | Cricket bat | Knocks fighters lower and flatter |
-| Rabbit | Light | Guitar | Shortest dodge cooldown |
-| Mouse | Light | Chopstick | Fastest charge |
-| Frog | Light | Ping-pong paddle | Stops sliding sooner after knockback |
-| Duck | Light | Umbrella | Takes less knockback while charging |
+| Fighter | Archetype | Club | Trait | Signature |
+|---|---|---|---|---|
+| Panda | Heavy | Bamboo cane | Longer parry window | Rolling Ball: curls up and rolls, bowling fighters aside |
+| Bear | Heavy | Frozen salmon | Fully charged swings drain more balance | Salmon Slam: a ground pound that strikes all round |
+| Rhino | Heavy | Stone pillar | Hardest to shove in sumo contact | Stampede: an unsteerable charge that launches the first fighter hit |
+| Elephant | Heavy | Palm frond | Longest reach, slowest charge | Trumpet: a long-range cone blast that pushes without draining balance |
+| Tiger | Medium | Golf driver | None: the baseline fighter | Pounce: leaps 5 m and strikes on landing |
+| Monkey | Medium | Bo staff | Wider swing arc | Backflip: jumps 4 m back, untouchable in the air |
+| Crane | Medium | Fishing rod | Longer dodge | Rooted Stance: 1.5 s where hits drain balance but cannot move it |
+| Kangaroo | Medium | Cricket bat | Knocks fighters lower and flatter | Tail Kick: a hard, flat kick in front |
+| Rabbit | Light | Guitar | Shortest dodge cooldown | Burrow: moves underground, untouchable, then pops up striking |
+| Mouse | Light | Chopstick | Fastest charge | Scurry: 2 s of speed, slipping through fighters |
+| Frog | Light | Ping-pong paddle | Stops sliding sooner after knockback | Tongue Lash: pulls the first fighter in a lane toward it |
+| Duck | Light | Umbrella | Takes less knockback while charging | Flap: a steerable hop that also works mid-knockback, to save itself |
 
 | Control | Action |
 |---|---|
 | WASD | Move |
 | Hold left mouse, release | Charge a swing, then hit toward the cursor |
 | Space | Dodge (a short roll that avoids hits) |
-| Shift or right mouse (tap) | Parry: tap just before a swing lands to knock the attacker back. A miss leaves you open for a moment |
+| Shift or right mouse (tap) | Parry: tap just before a swing or signature strike lands to knock the attacker back. A miss leaves you open for a moment |
+| E, Q or middle mouse | Signature: your animal's special move, then a cooldown (shown at the bottom of the screen) |
+
+Twists, random happenings mid-round, are on by default: falling coconuts, an earthquake, a golden peach that restores balance and your signature, and a gong that makes every hit harder. Untick them in the Room to play without.
 
 ## Run a server
 
