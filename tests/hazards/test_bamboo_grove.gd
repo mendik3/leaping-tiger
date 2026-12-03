@@ -205,3 +205,21 @@ func test_bamboo_prediction_replay_matches_server() -> void:
 		t.check(client.pos.is_equal_approx(server.pos) and client.state == server.state,
 			"seed %d: replayed state equals server state (touched a stalk: %s)" % [seed_value, touched])
 	t.done()
+
+
+func test_bamboo_head_on_knockback_is_pinned() -> void:
+	print("bamboo grove: a fighter knocked straight into a stalk stops against it")
+	for i in Rules.STALK_SPOTS.size():
+		var hz := _hz()
+		var c := _spot(i)
+		var dir := c.normalized() if c.length() > 0.01 else Vector2(1, 0)
+		var f := t.fighter("light", Vector3.ZERO)
+		var start := c - dir * (_radius(i) + f.stat("radius") + 0.01)
+		f.pos = Vector3(start.x, 0, start.y)
+		f.balance = 0.0
+		f.apply_hit(dir, 1.0, Rules.archetype("heavy")["power"])
+		for k in 120:
+			f.step(t.frame(), Rules.DT, Rules.ARENA_RADIUS, hz)
+		var slid := Vector2(f.pos.x - start.x, f.pos.z - start.y).length()
+		t.check(f.is_in() and slid < 0.5, "cluster %d: pinned (moved %.2fm)" % [i, slid])
+	t.done()
