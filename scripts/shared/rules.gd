@@ -182,6 +182,17 @@ const LAVA_PULSE_PERIOD := 6.0
 const LAVA_GROUND_HEIGHT := 0.05
 
 # Lantern Raft: rocking deck
+## The raft's own weight, as if sitting at its centre. It damps the lean: a lone
+## heavy tips the deck further than a lone light at the same spot.
+const RAFT_BALLAST := 1.0
+## How far the weighted centre (as a fraction of the arena radius) must sit from
+## the middle to tip the deck fully.
+const RAFT_FULL_TILT_FRAC := 0.4
+## How fast the tilt (0 level .. 1 full) moves toward its target, per second.
+const RAFT_TILT_RATE := 0.35
+## Downhill drift at full tilt, m/s. Well under the slowest walk (4.5) and the
+## slowest charging walk (2.25), so everyone can always climb back.
+const RAFT_DRIFT_MAX := 1.5
 
 # (end of hazard tunables)
 
