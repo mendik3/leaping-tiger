@@ -134,6 +134,32 @@ const ROOF_DRIFT_MIN := 1.0
 const ROOF_DRIFT_MAX := 1.5
 
 # Hot Spring: steam vents
+## Vent centres (x, z). Kept clear of every spawn point (radius 5 at the
+## angles of 2 to 4 fighters) and placed in the gaps between them.
+const VENT_SPOTS := [
+	Vector2(0.0, 0.0),
+	Vector2(4.25, 4.25),
+	Vector2(-4.75, 2.75),
+	Vector2(-5.2, -3.0),
+	Vector2(4.6, -4.6),
+]
+## Seconds between bursts, per vent (same order as VENT_SPOTS).
+const VENT_PERIODS := [7.0, 6.0, 6.5, 7.5, 8.0]
+## Fight time of each vent's first burst; later ones follow every period.
+const VENT_OFFSETS := [5.0, 3.0, 4.0, 6.0, 7.0]
+## A fighter whose centre is this close to a vent's centre rides the burst.
+const VENT_RADIUS := 1.0
+## Bubbling warning before each burst, in seconds.
+const VENT_WARN_TIME := 1.0
+## How long the steam column shows after a burst (look only).
+const VENT_STEAM_TIME := 0.8
+## Launch: upward speed and outward push (away from the vent centre), m/s.
+## Up 11 and out 4 carry a fighter about 3.4 m: a ring-out only from a vent
+## near the edge.
+const VENT_LAUNCH_UP := 11.0
+const VENT_PUSH := 4.0
+## Fighters higher than this (already in the air) ride over a burst.
+const VENT_MAX_HEIGHT := 0.5
 
 # Volcano Rim: lava cracks
 ## Each crack is a polyline of (x, z) points in metres: one across the middle
