@@ -109,6 +109,25 @@ const ROOF_TILE_RIB_RADIUS := 0.1
 # Volcano Rim: lava cracks
 
 # Lantern Raft: rocking deck
+# The deck's tilt is a vector (x, z) of length 0..1 pointing at its low side.
+# It leans toward the weight-weighted centre of the grounded fighters: target
+# tilt = GAIN * centre offset / arena radius, plus a gentle sway.
+const RAFT_TILT_GAIN := 1.8
+## Fastest the tilt can change, in tilt units per second (it rocks, not snaps).
+## This also bounds the client's prediction error (ADR 0003).
+const RAFT_TILT_RATE := 0.6
+## Below this tilt, fighters keep their footing: no slide at all.
+const RAFT_GRIP := 0.3
+## Slide downhill in m/s at full tilt; it ramps from 0 at RAFT_GRIP.
+const RAFT_DRIFT_SPEED := 1.4
+## Sway of the empty deck: amplitude in tilt units and period of the x rock in
+## seconds (z rocks slower by the golden ratio). A pure function of fight_time.
+const RAFT_SWAY := 0.04
+const RAFT_SWAY_PERIOD := 7.0
+## A fighter higher than this above the deck is airborne and weighs nothing on it.
+const RAFT_GROUNDED_Y := 0.05
+## How far the drawn deck leans at full tilt, in degrees (look only).
+const RAFT_VIEW_TILT_DEG := 2.5
 
 # (end of hazard tunables)
 
