@@ -69,8 +69,13 @@ Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; 
 | `swing_charge.wav` | While a Fighter charges a Swing | 1.0 s | Loop. Client sets `pitch_scale` from charge, e.g. `lerp(0.8, 1.6, charge)`; stop on release or Dodge |
 | `swing_release.wav` | Swing released (CHARGING → SWING) | 0.32 s | Optionally scale volume with released charge |
 | `hit_1.wav`, `hit_2.wav`, `hit_3.wav` | A Swing connects | 0.32 s | Pick a random variant; small random `pitch_scale` (0.95–1.05) |
-| `hit_full.wav` | A Swing charged ≥ `BRACE_BREAK_CHARGE` connects, breaking a Brace | 0.55 s | Use instead of `hit_N` |
-| `brace.wav` | Fighter enters Brace (sumo stomp) | 0.45 s | One-shot on entering BRACE |
+| `hit_full.wav` | A fully charged Swing (charge ≥ `Rules.FULL_CHARGE` = 0.999) connects | 0.55 s | Use instead of `hit_N` |
+| `parry.wav` | A Parry succeeds: a Swing lands inside the Parry window and is turned back on the attacker | 0.62 s | The loudest-feeling gameplay sound (bright metal clang + thump + A5/D6 ring + throw-back whoosh); play at full volume, no pitch randomisation (the ring is tuned to the key) |
+| `parry_miss.wav` | A Parry window closes without catching a Swing (the Fighter is briefly open) | 0.25 s | Quiet character: play about -8 dB; small random `pitch_scale` (0.95–1.05) |
+| `signature.wav` | A Fighter uses their Signature move | 0.42 s | Generic cue under any per-animal sound; rising whoosh lands on a taiko + koto D at 0.07 s |
+| `signature_ready.wav` | A Fighter's Signature cooldown finishes | 0.30 s | Soft D6 → A6 chime; play about -12 dB, only to the owning player (non-positional) |
+| `impact_thud.wav` | Heavy ground slam: dropped objects (e.g. a Twist's falling coconuts) and ground-pound shockwaves | 0.60 s | Random `pitch_scale` 0.85–1.1 for size; can play with `hit_N` |
+| `brace.wav` | Unused (legacy): Brace was replaced by Parry | 0.45 s | Kept for now; not played. Could be reused as a sumo stomp |
 | `dodge.wav` | Fighter starts a Dodge | 0.28 s | Small random `pitch_scale` |
 | `knockback.wav` | Fighter starts Knockback | 0.38 s | Play with the hit; about -6 dB |
 | `ring_out.wav` | Fighter leaves the Arena (FALLING) | 1.5 s | Falling whistle about 0.9 s, then a distant poof; about -6 dB |
@@ -80,5 +85,6 @@ Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; 
 | `round_win.wav` | A Fighter wins the Round | 1.9 s | Stinger |
 | `match_win.wav` | A Fighter wins the Match | 3.0 s | Stinger: the full Zoon call; stop the music first |
 | `draw.wav` | Round ends in a Draw | 1.4 s | Stinger |
+| `twist.wav` | A Twist begins (a random happening mid-Round, such as falling coconuts or an earthquake) | 1.5 s | Stinger, stereo, not 3D: big low gong (D2 + D3) and taiko, then the rising call fragment D5 F5 G5 A5 on flute; duck the Round music about 4 dB under it |
 | `ui_click.wav` | Menu and Room button presses | 0.07 s | Non-positional |
 | `ui_join.wav` | A friend joined the Room | 0.6 s | Non-positional |

@@ -32,7 +32,7 @@ PEAK_DBFS = -1.0
 # --- Musical brief --------------------------------------------------------
 
 NOTE = {
-    "D3": 146.83, "A3": 220.00, "D4": 293.66, "F4": 349.23, "G4": 392.00,
+    "D2": 73.42, "D3": 146.83, "A3": 220.00, "D4": 293.66, "F4": 349.23, "G4": 392.00,
     "A4": 440.00, "C5": 523.25, "D5": 587.33, "E5": 659.26, "F5": 698.46,
     "G5": 783.99, "A5": 880.00, "C6": 1046.50, "D6": 1174.66, "F6": 1396.91,
     "G6": 1567.98, "A6": 1760.00,
@@ -126,6 +126,11 @@ def svf_bandpass(x: np.ndarray, centre: np.ndarray, q: float) -> np.ndarray:
         ic2 = 2.0 * v2 - ic2
         y[i] = v1
     return y
+
+
+def saturate(x: np.ndarray, drive: float) -> np.ndarray:
+    """Soft tanh saturation: raises loudness for the same peak (denser, more 'in your face')."""
+    return np.tanh(drive * x / (np.max(np.abs(x)) + 1e-12)) / np.tanh(drive)
 
 
 def place(dest: np.ndarray, sound: np.ndarray, at: float, gain: float = 1.0) -> None:
@@ -307,7 +312,7 @@ def hit_3(rng: np.random.Generator) -> np.ndarray:
 
 
 def hit_full(rng: np.random.Generator) -> np.ndarray:
-    """Fully charged hit that breaks a Brace: bigger crack, double tok, heavy thump
+    """Fully charged Swing (charge >= Rules.FULL_CHARGE) connects: bigger crack, double tok, heavy thump
     and a little splinter rattle."""
     t = times(0.55)
     out = np.zeros_like(t)
@@ -324,7 +329,8 @@ def hit_full(rng: np.random.Generator) -> np.ndarray:
 
 
 def brace(rng: np.random.Generator) -> np.ndarray:
-    """Sumo stomp: foot slap, deep floor thud and a puff of dust."""
+    """Legacy, unused in game (Brace was replaced by Parry). Sumo stomp:
+    foot slap, deep floor thud and a puff of dust."""
     t = times(0.45)
     out = np.zeros_like(t)
     slap = fft_band(noise(rng, len(t)), 900, 4500) * decay(t, 0.008)
@@ -391,6 +397,121 @@ def edge_crumble(rng: np.random.Generator) -> np.ndarray:
         place(out, stone, at, size * (1 - at / 1.0))
         at += rng.exponential(0.035) + 0.008
     return out
+
+
+PARRY_DRIVE = 2.2  # how hard the parry is pushed into saturation
+
+
+def parry(rng: np.random.Generator) -> np.ndarray:
+    """Successful Parry: the reward sound. A hard broadband crack, a bright
+    inharmonic blade 'shing' (bell partials on A6 plus a falling noise sheen),
+    a low body thump, a short ring tail tuned to A5 + D6, and a quick whoosh of
+    the Swing being thrown back at the attacker."""
+    total = 0.62
+    t = times(total)
+    out = np.zeros_like(t)
+    # hard transient: two stacked clicks, the second brighter
+    place(out, click(rng, 0.004, 1500, 12000), 0.0, 1.1)
+    place(out, click(rng, 0.010, 4000, 14000), 0.0, 0.7)
+    # metallic clang: inharmonic blade/bell partials above A6, fast and bright
+    blade_root = NOTE["A6"]
+    partials = [(1.0, 1.0, 0.09), (1.507, 0.7, 0.07), (2.17, 0.55, 0.05),
+                (2.76, 0.45, 0.04), (3.41, 0.3, 0.03), (4.53, 0.2, 0.022)]
+    clang = np.zeros_like(t)
+    for ratio, amp, tc in partials:
+        clang += amp * osc(blade_root * ratio * (1 + 0.004 * np.exp(-t / 0.01)), len(t)) * decay(t, tc)
+    place(out, clang, 0.0, 0.9)
+    # 'shing': high noise sheen sliding down like a blade scrape
+    sheen_centre = sweep(9000.0, 4500.0, len(t))
+    sheen = fft_band(svf_bandpass(noise(rng, len(t)), sheen_centre, q=3.0), 3000, 14000) * attack_decay(t, 0.001, 0.05)
+    place(out, sheen, 0.0, 1.1)
+    # low body thump so it has weight under the brightness
+    place(out, body_thump(190.0, 75.0, 0.3, 0.06), 0.001, 0.8)
+    # bright ring tail in key: A5 and D6, a touch of octave, slow beat for shimmer
+    ring = np.zeros_like(t)
+    for note, amp in (("A5", 0.55), ("D6", 0.45)):
+        f = NOTE[note]
+        ring += amp * (osc(f, len(t)) + 0.25 * osc(2 * f * 1.001, len(t))) * attack_decay(t, 0.004, 0.16)
+    place(out, ring * (1 + 0.15 * np.sin(2 * np.pi * 7.0 * t)), 0.0, 0.6)
+    # whoosh of the Swing being thrown back: band-pass sweeping up then away
+    tw = times(0.26)
+    centre = 900 + 3200 * np.sin(np.pi * np.clip(tw / 0.24, 0, 1)) ** 1.2
+    whoosh = fft_band(svf_bandpass(noise(rng, len(tw)), centre, q=2.5), 500, 7000) * swell(tw, 0.08, 1.5, 0.05)
+    place(out, whoosh, 0.05, 0.6)
+    return saturate(out, PARRY_DRIVE)
+
+
+def parry_miss(rng: np.random.Generator) -> np.ndarray:
+    """Parry whose window closed on nothing: a dull, low wood clack (D4, muffled)
+    and a soft deflated puff of air that sags downward."""
+    t = times(0.25)
+    out = np.zeros_like(t)
+    clack = fft_band(wood_tok(NOTE["D4"], 0.08, 0.012), high=1800)
+    # start after the 3 ms file fade-in: chopping the first half-cycle of a
+    # low tok would leave a DC step
+    place(out, clack, 0.003, 1.0)
+    place(out, fft_band(click(rng, 0.006, 300, 2500), high=2500), 0.003, 0.4)
+    centre = sweep(1400.0, 450.0, len(t))
+    air = fft_band(svf_bandpass(noise(rng, len(t)), centre, q=1.2), 200, 2500) * swell(t, 0.05, 1.0, 0.06)
+    place(out, air, 0.0, 0.7)
+    return out
+
+
+def signature(rng: np.random.Generator) -> np.ndarray:
+    """Signature move: a quick rising whoosh that lands on a small taiko accent
+    and a bright koto pluck on D5 (with a D6 octave)."""
+    t = times(0.42)
+    out = np.zeros_like(t)
+    rise = 0.07  # whoosh lands on the accent here
+    tw = times(0.16)
+    centre = sweep(700.0, 4200.0, len(tw))
+    whoosh = fft_band(svf_bandpass(noise(rng, len(tw)), centre, q=2.0), 400, 7000)
+    whoosh *= swell(tw, rise, 1.0, 0.03)
+    place(out, whoosh, 0.0, 1.5)
+    place(out, taiko(rng, 95.0, 0.32, 0.07, slap=0.6), rise, 0.8)
+    place(out, koto(NOTE["D5"], 0.32, 0.9, 0.12), rise, 0.55)
+    place(out, koto(NOTE["D6"], 0.3, 0.8, 0.1), rise, 0.3)
+    place(out, click(rng, 0.004, 2000, 8000), rise, 0.4)
+    return out
+
+
+def _chime(freq: float, duration: float, tc: float) -> np.ndarray:
+    """Soft small bell: a sine with a faint inharmonic overtone and a gentle attack."""
+    t = times(duration)
+    tone = osc(freq, len(t)) + 0.12 * osc(freq * 2.76, len(t)) * decay(t, tc * 0.3)
+    return tone * attack_decay(t, 0.006, tc)
+
+
+def signature_ready(rng: np.random.Generator) -> np.ndarray:
+    """Signature cooldown finished: a tiny soft two-note chime, D6 then A6."""
+    out = silence(0.3)
+    place(out, _chime(NOTE["D6"], 0.3, 0.07), 0.0, 0.8)
+    place(out, _chime(NOTE["A6"], 0.24, 0.07), 0.07, 0.75)
+    return out
+
+
+IMPACT_DRIVE = 1.8  # thickens the boom so the debris rattle sits higher
+
+
+def impact_thud(rng: np.random.Generator) -> np.ndarray:
+    """Heavy ground slam (dropped objects, ground-pound shockwaves): a deep
+    pitch-dropping boom, a dirt-heavy crunch and a rattle of debris settling."""
+    t = times(0.6)
+    out = np.zeros_like(t)
+    place(out, click(rng, 0.008, 600, 5000), 0.0, 1.2)
+    crunch = fft_band(noise(rng, len(t)), 400, 4000) * decay(t, 0.03)
+    place(out, crunch, 0.0, 2.2)
+    place(out, body_thump(150.0, 42.0, 0.6, 0.15), 0.001, 1.6)
+    rumble = fft_band(noise(rng, len(t)), 30, 220) * attack_decay(t, 0.005, 0.12)
+    place(out, rumble, 0.0, 1.4)
+    at = 0.025
+    while at < 0.42:  # debris rattle that thins out
+        size = rng.uniform(0.3, 1.0) * (1 - at / 0.5)
+        pebble = wood_tok(rng.uniform(1200, 3800), 0.04, 0.005) * 0.6
+        place(pebble, click(rng, 0.006, 1500, 7000), 0.0, 0.7)
+        place(out, pebble, at, 1.1 * size)
+        at += rng.exponential(0.03) + 0.01
+    return saturate(out, IMPACT_DRIVE)
 
 
 # --- Stingers (stereo) -------------------------------------------------------
@@ -505,6 +626,25 @@ def draw(rng: np.random.Generator) -> np.ndarray:
     return np.stack([reverb(mix[:, c], rng, 0.8, 0.2, 0.2) for c in range(2)], axis=1)
 
 
+def twist(rng: np.random.Generator) -> np.ndarray:
+    """Twist announcement: a big low gong (D2 + D3) with a taiko under it, then
+    a short rising flute fragment of the Zoon call, D5 F5 G5 A5, left hanging."""
+    total = 1.5
+    left = silence(total)
+    right = silence(total)
+    big = gong(NOTE["D2"], total) * 0.7 + gong(NOTE["D3"], total) * 0.4
+    place(big, taiko(rng, 60.0, 0.9, 0.25), 0.0, 0.9)
+    place(big, click(rng, 0.006, 800, 6000), 0.0, 0.5)  # mallet strike
+    place(left, big, 0.0)
+    place(right, big, 0.0, 0.92)  # slightly lopsided for width
+    beat = 0.1
+    fragment = [("D5", 1), ("F5", 1), ("G5", 1), ("A5", 5)]
+    flute_line = play_phrase(fragment, beat, lambda f, d: flute(f, d, rng, 0.01), total, start=0.22)
+    koto_line = play_phrase(fragment[:3], beat, lambda f, d: koto(f, 0.4, 0.7, 0.18), total, start=0.22)
+    mix = stereo(left, right) + pan(flute_line, 0.3) * 0.32 + pan(koto_line, -0.3) * 0.22
+    return np.stack([reverb(mix[:, c], rng, 1.1, 0.28, 0.3) for c in range(2)], axis=1)
+
+
 # --- UI (mono) ------------------------------------------------------------------
 
 def ui_click(rng: np.random.Generator) -> np.ndarray:
@@ -539,11 +679,17 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "knockback": (knockback, 0.05),
     "ring_out": (ring_out, 0.15),
     "edge_crumble": (edge_crumble, 0.15),
+    "parry": (parry, 0.08),
+    "parry_miss": (parry_miss, 0.04),
+    "signature": (signature, 0.06),
+    "signature_ready": (signature_ready, 0.05),
+    "impact_thud": (impact_thud, 0.1),
     "round_start": (round_start, 0.3),
     "sudden_death": (sudden_death, 0.35),
     "round_win": (round_win, 0.3),
     "match_win": (match_win, 0.4),
     "draw": (draw, 0.25),
+    "twist": (twist, 0.3),
     "ui_click": (ui_click, 0.02),
     "ui_join": (ui_join, 0.1),
 }
