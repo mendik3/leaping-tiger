@@ -66,6 +66,25 @@ func test_roof_walking_uphill_makes_progress() -> void:
 	t.done()
 
 
+func test_roof_parry_still_slides() -> void:
+	print("tea house roof: a parrying fighter slides like a standing one")
+	var hz := Hazard.make(ID)
+	var standing := t.fighter("medium", Vector3(5, 0, 0))
+	var parrying := t.fighter("medium", Vector3(5, 0, 0))
+	parrying.step(t.frame(Vector2.ZERO, Vector2.ZERO, false, false, true), Rules.DT, Rules.ARENA_RADIUS, hz)
+	standing.step(t.frame(), Rules.DT, Rules.ARENA_RADIUS, hz)
+	t.check(parrying.state == Fighter.State.PARRY, "tapping parry enters PARRY")
+	for i in 15:
+		parrying.step(t.frame(), Rules.DT, Rules.ARENA_RADIUS, hz)
+		standing.step(t.frame(), Rules.DT, Rules.ARENA_RADIUS, hz)
+	t.check(parrying.state == Fighter.State.PARRY and parrying.pos.x > 5.4,
+		"still parrying and slid downhill (x = %.2f)" % parrying.pos.x)
+	# The tick parry is pressed skips drift (it enters PARRY instead of walking).
+	t.check(absf(parrying.pos.x - standing.pos.x) <= Rules.ROOF_DRIFT * Rules.DT + 0.001,
+		"same slide as standing still, within one tick (%.2f vs %.2f)" % [parrying.pos.x, standing.pos.x])
+	t.done()
+
+
 func test_roof_prediction_replay_on_slope() -> void:
 	print("tea house roof: client replay matches the server on the slope")
 	var inputs := t.random_inputs(120, 11)

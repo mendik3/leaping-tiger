@@ -106,6 +106,11 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				facing = input.aim.normalized()
 			_grounded_control(input, dt, swing_pressed, dodge_pressed, parry_pressed, hz)
 		State.PARRY:
+			# A parrying fighter can't walk, but a slope still slides it.
+			var drift := hz.drift(pos)
+			pos.x += drift.x * dt
+			pos.z += drift.y * dt
+			pos = hz.resolve_solid(pos, stat("radius"))
 			if state_time >= parry_window() + Rules.PARRY_RECOVERY:
 				parry_cooldown = Rules.PARRY_COOLDOWN
 				_enter(State.NORMAL)

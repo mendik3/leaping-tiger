@@ -129,6 +129,11 @@ func test_raft_drift_follows_tilt() -> void:
 	for i in 30:
 		f.step(t.frame(), Rules.DT, Rules.ARENA_RADIUS, hz)
 	t.check(f.pos.x > 0.3 and is_zero_approx(f.pos.z), "a standing fighter slides toward the low side")
+	var p := t.fighter("medium", Vector3.ZERO)
+	p.step(t.frame(Vector2.ZERO, Vector2.ZERO, false, false, true), Rules.DT, Rules.ARENA_RADIUS, hz)
+	for i in 10:
+		p.step(t.frame(), Rules.DT, Rules.ARENA_RADIUS, hz)
+	t.check(p.state == Fighter.State.PARRY and p.pos.x > 0.1, "a parrying fighter slides too (x = %.2f)" % p.pos.x)
 	t.done()
 
 
