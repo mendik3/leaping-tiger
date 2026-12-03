@@ -153,9 +153,10 @@ const VENT_RADIUS := 1.0
 const VENT_WARN_TIME := 1.0
 ## How long the steam column shows after a burst (look only).
 const VENT_STEAM_TIME := 0.8
-## Launch: upward speed and outward push (away from the vent centre), m/s.
-## Up 11 and out 4 carry a fighter about 3.4 m: a ring-out only from a vent
-## near the edge.
+## Knockback from a burst: upward speed and outward push (away from the vent
+## centre), m/s. Up 11 and out 4 carry a fighter about 3.4 m: at full radius a
+## ring-out only from a vent near the edge. Deep in sudden death (radius under
+## about 4.4 m) the centre vent can ring out too.
 const VENT_LAUNCH_UP := 11.0
 const VENT_PUSH := 4.0
 ## Fighters higher than this (already in the air) ride over a burst.

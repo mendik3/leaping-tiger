@@ -223,3 +223,19 @@ func test_bamboo_head_on_knockback_is_pinned() -> void:
 		var slid := Vector2(f.pos.x - start.x, f.pos.z - start.y).length()
 		t.check(f.is_in() and slid < 0.5, "cluster %d: pinned (moved %.2fm)" % [i, slid])
 	t.done()
+
+
+func test_bamboo_no_knockback_skips_a_stalk_in_one_tick() -> void:
+	print("bamboo grove: the fastest knockback cannot skip past a stalk in one tick")
+	var fastest := Rules.KNOCKBACK_MAX * float(Rules.archetype("heavy")["power"]) \
+		* (1.0 + Rules.LOW_BALANCE_BONUS) / float(Rules.archetype("light")["weight"])
+	var per_tick := fastest * Rules.DT
+	var thinnest := 999.0
+	for r: float in Rules.STALK_RADII:
+		thinnest = minf(thinnest, r)
+	var smallest_fighter := 999.0
+	for a: String in Rules.ARCHETYPES:
+		smallest_fighter = minf(smallest_fighter, float(Rules.archetype(a)["radius"]))
+	t.check(per_tick < thinnest + smallest_fighter,
+		"fastest knockback moves %.2fm a tick, thinnest stalk plus fighter is %.2fm" % [per_tick, thinnest + smallest_fighter])
+	t.done()
