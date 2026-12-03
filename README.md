@@ -1,0 +1,78 @@
+# Zoon
+
+A 3D party brawler for our friend group: animal fighters knock each other off a floating arena with charged golf swings. Kung fu animals meet sumo meets battle golf. Words used here are defined in [GLOSSARY.md](GLOSSARY.md), and the big decisions are recorded in [docs/adr/](docs/adr/).
+
+**Milestone 1 (current):** an online blockout duel. Capsule fighters, one flat arena and the full rules (swing, dodge, brace, balance, ring-out, sudden death, first to 3), played over a real dedicated server.
+
+## Play
+
+Requires [Godot 4.7](https://godotengine.org) (`brew install --cask godot` on Mac).
+
+1. Start a server (see below) or use a friend's.
+2. Open the project in Godot and press Play (or run `godot --path .`).
+3. Type the server address, then **Create room** and share the 4-letter code. Friends type it in and **Join room**.
+4. Pick an archetype and press **Start match** once 2–4 players are in.
+
+| Control | Action |
+|---|---|
+| WASD | Move |
+| Hold left mouse, release | Charge a swing, then hit toward the cursor |
+| Space | Dodge (a short roll that avoids hits) |
+| Shift (hold) | Brace (much less knockback, but you can't move; a full-charge swing breaks it) |
+
+## Run a server
+
+Locally:
+
+```sh
+godot --headless --path . -- --server --port 7777
+```
+
+In Docker (for the VPS):
+
+```sh
+docker build -t zoon-server .
+docker run -d --restart unless-stopped -p 7777:7777/udp zoon-server
+```
+
+The server uses UDP port 7777, so open it in the VPS firewall. Any small Linux VPS (1 vCPU, 512 MB) is enough.
+
+## Test
+
+```sh
+godot --headless --import                                    # once, and after adding a class_name script
+godot --headless --path . --script res://tests/test_rules.gd # rule tests
+tests/smoke.sh                                               # real server + 2 bots play a full match
+```
+
+## Debug options
+
+The client takes these options after a `--` on the Godot command line:
+
+- `--connect HOST`
+- `--port N`
+- `--name NAME`
+- `--bot` plays by itself. Use it with `--create [--wait N]` or `--join CODE`, plus `--archetype heavy|medium|light`.
+- `--quit-after-match`
+- `--speed N` speeds up time; set it the same on the server and every client.
+- `--screenshot DIR` saves frames 2s, 6s and 12s into a match.
+
+## Layout
+
+```
+scripts/shared/   rules every machine runs: Rules (tunables), Fighter, RoundSim, InputFrame
+scripts/server/   dedicated server: rooms, matches, input queues
+scripts/client/   menu, lobby, 3D view, prediction and interpolation
+scripts/net/      the Net autoload: every RPC in one place
+tests/            rule tests and the end-to-end smoke test
+```
+
+## How the netcode works (ADR 0003)
+
+- The server runs every round at 30 ticks per second and has the final say.
+- Your client predicts only your own fighter, running the same `Fighter.step()` on your inputs, so moving, dodging and charging feel instant.
+- Every snapshot, your client resets your fighter to the server's state and replays the inputs the server hasn't processed yet.
+- Other fighters are drawn about 100 ms in the past, smoothed between snapshots.
+- Hits, knockback and ring-outs come only from the server.
+
+All tuning numbers are in `scripts/shared/rules.gd`.

@@ -1,0 +1,73 @@
+# Zoon
+
+A 3D multiplayer party brawler for a friend group: animal fighters knock each other out of an arena with charged, golf-style hits. The flavour is kung fu animals, the rules come from sumo and the attacks feel like battle golf.
+
+## Language
+
+**Fighter**:
+An animal character that a player controls in a match.
+_Avoid_: Character, hero, avatar, player (a player is the person; the fighter is what they control)
+
+**Archetype**:
+A fighter's weight class (Heavy, Medium or Light), which sets how heavy they are, how fast they move and swing, and how far their club reaches. Each animal belongs to one archetype.
+_Avoid_: Class, type, tier
+
+**Arena**:
+A small floating platform that fighters fight on, with its own theme and one hazard. Falling off the edge is a ring-out.
+_Avoid_: Ring, map, level, stage, island
+
+**Hazard**:
+An area of the arena that changes how fighters move or fight there, such as sand that slows them down.
+_Avoid_: Trap, obstacle
+
+**Ring-out**:
+A fighter leaving the arena, which eliminates them from the round.
+_Avoid_: Death, KO, fall
+
+**Swing**:
+A charged, aimed hit that launches whatever it connects with, like a golf swing.
+_Avoid_: Shot, strike, attack (when meaning this specific move)
+
+**Club**:
+The golf club a fighter swings. Each animal has its own themed club.
+_Avoid_: Weapon, stick, bat
+
+**Dodge**:
+A quick roll that avoids an incoming swing.
+_Avoid_: Roll, evade, dash
+
+**Brace**:
+A low sumo stance that greatly reduces knockback but stops the fighter from moving. A fully charged swing breaks through it.
+_Avoid_: Block, guard, shield
+
+**Knockback**:
+The launch a fighter gets when a swing connects: a set arc with a direction and strength, not a physics tumble.
+_Avoid_: Ragdoll, push, launch (as a noun)
+
+**Balance**:
+How steady a fighter is on their feet. Hits drain it, it slowly recovers, and the lower it is the more knockback the fighter takes.
+_Avoid_: Health, HP, damage, percent, stamina
+
+**Round**:
+One fight that ends when a single fighter is left in the arena.
+_Avoid_: Game, match (a match is made of rounds)
+
+**Sudden death**:
+The late phase of a round in which the arena's edges crumble inward until a winner is forced.
+_Avoid_: Overtime, shrink
+
+**Draw**:
+A round where the last fighters ring out at effectively the same moment. Nobody scores and the round is replayed.
+_Avoid_: Tie
+
+**Match**:
+A series of rounds among the same players. The first fighter to win 3 rounds wins the match.
+_Avoid_: Game, session, set
+
+**Room**:
+A private space on the server, joined with a short code, where a group of friends plays matches together.
+_Avoid_: Lobby, server, session, party
+
+**Spectator**:
+A player whose fighter has been rung out and is watching the rest of the round.
+_Avoid_: Ghost, dead player

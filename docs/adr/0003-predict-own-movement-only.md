@@ -1,0 +1,3 @@
+# Predict only your own movement; the server decides hits
+
+The server has the final say over the whole round. Each client predicts only its own fighter's movement, dodge and swing charge, so controls feel instant. Swing hits, knockback, balance and ring-outs are applied only when the server confirms them, so a swing lands a moment after release. We rejected full prediction with rollback because it's fighting-game-grade work out of proportion to a hobby party game, and we rejected no prediction because movement would feel sluggish at normal internet latency. Knockback is a scripted arc rather than physics (see the glossary), which is what keeps this approach manageable.

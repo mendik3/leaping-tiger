@@ -1,0 +1,114 @@
+extends Node
+## The headless dedicated server (ADR 0002). Owns every room and steps every
+## running round at Rules.TICK_RATE. It has the final say on everything.
+
+var rooms: Dictionary = {}      ## code -> Room
+var peer_room: Dictionary = {}  ## peer id -> room code
+var _rng := RandomNumberGenerator.new()
+
+
+func start(port: int) -> void:
+	Net.server = self
+	var err := Net.host(port)
+	if err != OK:
+		printerr("[server] cannot listen on port %d: %s" % [port, error_string(err)])
+		get_tree().quit(1)
+		return
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	print("[server] listening on UDP port %d" % port)
+
+
+func _physics_process(_delta: float) -> void:
+	for code in rooms.keys():
+		(rooms[code] as Room).tick()
+
+
+func create_room(peer: int, player_name: String, archetype: String) -> void:
+	leave_room(peer)
+	var room := Room.new(_new_code())
+	rooms[room.code] = room
+	print("[server] room %s created" % room.code)
+	_join(peer, room, player_name, archetype)
+
+
+func join_room(peer: int, code: String, player_name: String, archetype: String) -> void:
+	leave_room(peer)
+	var clean := code.strip_edges().to_upper()
+	if not rooms.has(clean):
+		Net.send_error(peer, "No room with code %s" % clean)
+		return
+	_join(peer, rooms[clean], player_name, archetype)
+
+
+func leave_room(peer: int) -> void:
+	if not peer_room.has(peer):
+		return
+	var code: String = peer_room[peer]
+	peer_room.erase(peer)
+	if not rooms.has(code):
+		return
+	var room: Room = rooms[code]
+	room.remove_player(peer)
+	if room.players.is_empty():
+		rooms.erase(code)
+		print("[server] room %s closed" % code)
+	else:
+		room.broadcast_state()
+
+
+func set_archetype(peer: int, archetype: String) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.set_archetype(peer, archetype)
+
+
+func start_match(peer: int) -> void:
+	var room := _room_of(peer)
+	if room:
+		var err := room.start_match()
+		if err != "":
+			Net.send_error(peer, err)
+
+
+func receive_inputs(peer: int, frames: Array) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.receive_inputs(peer, frames)
+
+
+func _join(peer: int, room: Room, player_name: String, archetype: String) -> void:
+	var err := room.add_player(peer, player_name, archetype)
+	if err != "":
+		Net.send_error(peer, err)
+		if room.players.is_empty():
+			rooms.erase(room.code)
+		return
+	peer_room[peer] = room.code
+	print("[server] peer %d joined room %s" % [peer, room.code])
+	room.broadcast_state()
+
+
+func _room_of(peer: int) -> Room:
+	if not peer_room.has(peer):
+		return null
+	return rooms.get(peer_room[peer]) as Room
+
+
+func _new_code() -> String:
+	while true:
+		var code := ""
+		for i in 4:
+			code += Room.CODE_CHARS[_rng.randi_range(0, Room.CODE_CHARS.length() - 1)]
+		if not rooms.has(code):
+			return code
+	return ""
+
+
+func _on_peer_connected(peer: int) -> void:
+	print("[server] peer %d connected" % peer)
+
+
+func _on_peer_disconnected(peer: int) -> void:
+	print("[server] peer %d disconnected" % peer)
+	leave_room(peer)
