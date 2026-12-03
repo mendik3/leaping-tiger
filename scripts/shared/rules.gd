@@ -84,6 +84,19 @@ const RANDOM_ARENA := "random"
 # section.
 
 # Zen Garden: raked sand
+## Centres (x, z) of the raked sand patches. Fixed layout: four patches on a
+## ring of 5.5 m at 45, 150, 210 and 315 degrees (clear of every spawn point
+## for 2, 3 or 4 fighters) and a small one just behind the centre.
+const SAND_PATCH_CENTRES: Array[Vector2] = [
+	Vector2(3.89, 3.89), Vector2(-4.76, 2.75), Vector2(-4.76, -2.75),
+	Vector2(3.89, -3.89), Vector2(0.0, -2.2),
+]
+## Radius of each patch, in the same order as SAND_PATCH_CENTRES.
+const SAND_PATCH_RADII: Array[float] = [1.8, 1.4, 1.6, 1.5, 1.2]
+## Walking speed in sand is multiplied by this.
+const SAND_MOVE_MULT := 0.55
+## Knockback slides in sand lose speed this much faster (sand grips).
+const SAND_FRICTION_MULT := 1.3
 
 # Frozen Pond: ice
 
