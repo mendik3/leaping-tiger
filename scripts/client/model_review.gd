@@ -93,7 +93,12 @@ func run() -> void:
 		var top := float(m.get_meta("head_top", h))
 		for e: String in FACES:
 			face.preview(m, e)
-			_look(Vector3(0.35, top - 0.35, -2.6), Vector3(0, top - 0.55, 0), 24.0)
+			# Framed on the eyes, so a bigger head still shows the mouth.
+			var fc := Vector3(0, top - 0.75, 0)
+			var eyes: Array = face.rig.get("eyes", [])
+			if not eyes.is_empty():
+				fc.y = (eyes[0]["pivot"] as Node3D).global_position.y
+			_look(Vector3(0.35, fc.y + 0.02, -2.9), Vector3(0, fc.y - 0.2, 0), 26.0)
 			await _shot("engine_%s_face_%s" % [tag, e], Vector2i(420, 420))
 		# Key poses, posed as a match shows them (client.gd _gallery_pose / ShowcasePose).
 		var poses := [["idle_select", "select", 1.3], ["select_flourish", "select", 2.15], ["swing", "swing", 0.7],

@@ -65,7 +65,8 @@ fighter select, `--anim-gallery`, `--select-gallery`, trailers, `--model-review`
 6. **Face.** Don't model eyes, brows or mouths: FighterFace builds them on the
    anchors in the rig json (`face`: head centre `c`, radius `hr`, `spread`,
    `up`, `size`, `out` measured by ray onto your head, `look`, `aim`, `tilt`,
-   `brow_up`, `brow_w`, `skin`, `brow`, `iris`; `mouth`: point `p`, normal `n`,
+   `brow_up`, `brow_w`, `skin`, `brow`, `iris`, and two loader extras: `round`
+   scales the eye whites' height (rounder below 1), `glint` scales the catchlights; `mouth`: point `p`, normal `n`,
    width `w`, `lip`, `tongue`, `rest`), so blinking, every expression and every
    victory face work unchanged. Model the head, muzzle, patches, nose, ears,
    cheeks; the renders show a stand-in face (`K.face_preview`).
@@ -75,6 +76,10 @@ fighter select, `--anim-gallery`, `--select-gallery`, trailers, `--model-review`
    `K.paint` (crisp fur patterns), `K.surface` (place things on a surface by
    ray), `K.disc`, `K.ribbon`, `K.tube`, `K.lathe`, `K.bake_ao` (soft occlusion
    in vertex colour, the game multiplies it in).
+   Pitfall: `K.chain` spaces its spheres by radius, so a long, thin chain
+   becomes thousands of spheres. Use `K.tube` segments for thin ridges and
+   keep `K.chain` for short tufts (or put it inside a `K.blob`). Cloth folds
+   read best displaced into the shell itself (see `robe_folds` in panda.py).
 8. **Budget**: about 12-16k triangles for the body, 1-3k for the Club (the code
    models are 25-45k). Detail goes where the top-down camera sees it: top of the
    head, shoulders, the front.
@@ -135,6 +140,11 @@ existing film character's design, costume or markings.
 * **Shading.** Soft fur-like: the game's toon material with rim light, plus the
   baked soft occlusion; gentle fur tufts in the silhouette (cheeks, ears,
   elbows, tails) rather than hard edges.
+* **Body detail, comical and crisp.** Detail is what reads at a glance, not
+  noise: tufts in the silhouette (crown, cheeks, ear rims, elbows, ankles, a
+  tail), scalloped fur edges where two fur colours meet, pads and little claws
+  on paws and toes, a belly button. Keep every bit a clean, confident shape
+  with a crisp outline; no thorny spikes, no plank-like creases.
 * **Costume.** Kung-fu clothes with real detail: cloth wraps and bracers, sash
   knots with tails that sway, trims and piping, frog buttons, folds. The sash is
   always in the slot colour; other cloth never uses the four slot colours

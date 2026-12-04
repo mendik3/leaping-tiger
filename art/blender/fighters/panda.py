@@ -27,9 +27,11 @@ VARIANTS = ["classic", "gi"]
 R = 0.7
 H = 1.4 + R * 1.2          # 2.24
 REACH = 2.3
-C = Vector((0.0, 1.68, 0.0))  # head centre (a little above the code model's 1.63: a bigger head)
-HR = 0.665                 # head radius (the code model's is r * 0.86 = 0.602): cuter, head-heavy
-MC = C + Vector((0.0, -0.17, -0.5))  # the muzzle's centre
+C = Vector((0.0, 1.75, 0.0))  # head centre (above the code model's 1.63: a big, cute head)
+HR = 0.72                  # head radius (the code model's is r * 0.86 = 0.602): cute, head-heavy
+S = HR / 0.665             # scale of the head's parts against round 1
+ARM = 0.54                 # shoulder pivot to paw centre (round 1: 0.62)
+MC = C + Vector((0.0, -0.17, -0.5)) * S  # the muzzle's centre
 
 WHITE = "fdf9f0"
 BLACK = "2b2a30"
@@ -58,6 +60,7 @@ def materials(variant):
         "sash": K.mat("sash", "e8574b"),
         "sash_dark": K.mat("sash_dark", "ae4138"),
         "bun": K.mat("bun", "fbf3e2", 0.7),
+        "claw": K.mat("claw", "e9dfcc", 0.5),
     }
     if variant == "classic":
         m["robe"] = K.mat("robe", "e58a2a", 0.85)
@@ -92,20 +95,23 @@ def yoke_region(p):
 
 def head(m):
     def build(bm):
-        K.ellipsoid(bm, C, (HR * 1.09, HR * 0.95, HR))
+        K.ellipsoid(bm, C, (HR * 1.06, HR * 0.97, HR))
         for s in (-1, 1):
-            K.ellipsoid(bm, C + Vector((s * 0.37, -0.23, -0.3)), (0.34, 0.29, 0.29))    # full, round cheeks
+            K.ellipsoid(bm, C + Vector((s * 0.37, -0.23, -0.3)) * S, (0.36 * S, 0.31 * S, 0.3 * S))    # full, round cheeks
             # Soft tufts of fur at the jowls.
             for k, (dy, dz) in enumerate(((-0.3, -0.16), (-0.39, -0.02))):
-                base = C + Vector((s * 0.6, dy, dz))
+                base = C + Vector((s * 0.6, dy, dz)) * S
                 K.chain(bm, [base, base + Vector((s * 0.12, -0.05 - 0.02 * k, 0.0))], [0.08, 0.025], step=0.3, segs=10,
                         rings=6)
-        K.ellipsoid(bm, MC, (0.28, 0.2, 0.23))                                         # a round muzzle
-        K.ellipsoid(bm, MC + Vector((0, -0.09, 0.07)), (0.22, 0.12, 0.17))             # chin
-        # A curl of fur on the crown.
-        top = C + Vector((0, HR * 0.95, 0))
-        K.chain(bm, [top + Vector((0, -0.07, 0.06)), top + Vector((0, 0.03, 0.01)), top + Vector((0, 0.06, -0.07)),
-                     top + Vector((0, 0.02, -0.12)), top + Vector((0, -0.03, -0.1))], [0.065, 0.05, 0.04, 0.03, 0.022])
+        K.ellipsoid(bm, MC, (0.29 * S, 0.21 * S, 0.24 * S))                                         # a round muzzle
+        K.ellipsoid(bm, MC + Vector((0, -0.09, 0.07)) * S, (0.22 * S, 0.12 * S, 0.17 * S))             # chin
+        # A crisp three-flick tuft on the crown (reads in the top-down camera's silhouette).
+        top = C + Vector((0, HR * 0.97 - 0.04, 0))
+        for k, (dx, dz, ln) in enumerate(((0.0, -0.02, 1.0), (-0.07, 0.03, 0.75), (0.07, 0.04, 0.7))):
+            b0 = top + Vector((dx, 0, dz))
+            d = Vector((dx * 1.6, 1.0, -0.55 + dz * 2)).normalized()
+            K.chain(bm, [b0, b0 + d * 0.09 * ln, b0 + d * 0.15 * ln + Vector((0, -0.02, -0.05 * ln))],
+                    [0.05, 0.028, 0.012], step=0.25, segs=10, rings=6)
     return K.blob("GEO-head", build, voxel=0.016, smooth=10, faces=1800, material=m["white"])
 
 
@@ -130,7 +136,7 @@ def patches(m, head_ob):
             for j in range(segs if i else 1):
                 a = 2 * math.pi * j / segs
                 ca, sa = math.cos(a), math.sin(a)
-                rad = (0.14 + 0.13 * max(0.0, ca) ** 2.2) * HR / 0.602
+                rad = (0.15 + 0.12 * max(0.0, ca) ** 2.2) * HR / 0.602
                 off = (tip * ca + across * sa * 0.98) * rad * rf
                 d = (n0 * HR + off).normalized()
                 p, nrm = K.surface(tree, C, d)
@@ -155,11 +161,11 @@ def ears(m):
     import bmesh
     bm, bi = bmesh.new(), bmesh.new()
     for s in (-1, 1):
-        at = C + Vector((s * 0.53, 0.47, 0.1))   # small and round, on the sides of the crown
+        at = C + Vector((s * 0.53, 0.47, 0.1)) * S   # small and round, on the sides of the crown
         n = Vector((s * 0.5, 0.3, -1.0)).normalized()
-        K.disc(bm, at, n, (0.165, 0.158, 0.1), 14, 8)
-        K.disc(bi, at + n * 0.068, n, (0.1, 0.095, 0.035), 10, 6)
-        K.disc(bm, at + Vector((s * 0.09, 0.13, 0.0)), n, (0.05, 0.035, 0.03), 8, 5)   # a tuft on the rim
+        K.disc(bm, at, n, (0.165 * S, 0.158 * S, 0.1 * S), 14, 8)
+        K.disc(bi, at + n * (0.068 * S + 0.012), n, (0.1 * S, 0.095 * S, 0.035), 10, 6)
+        K.disc(bm, at + Vector((s * 0.09, 0.13, 0.0)) * S, n, (0.05, 0.035, 0.03), 8, 5)   # a tuft on the rim
     return K.obj_from_bm("GEO-ears", bm, m["black"]), K.obj_from_bm("GEO-ear_inner", bi, m["pad"])
 
 
@@ -183,17 +189,17 @@ def face_bits(m, head_ob):
 def arm(m, side, body):
     pivot_at, down = arm_frame(side)
     pivot = K.empty("arm_l" if side < 0 else "arm_r", pivot_at, body)
-    q = pivot_at + down * 0.62  # the paw: shorter, chubbier arms than the code model's
+    q = pivot_at + down * ARM  # the paw: short, chubby arms
     fwd = Vector((0, 0, -1))
 
     def build(bm):
-        elbow = pivot_at + down * 0.34 + fwd * 0.03
-        K.chain(bm, [pivot_at + down * 0.02, elbow, q], [0.21, 0.19, 0.2], step=0.3)
+        elbow = pivot_at + down * ARM * 0.52 + fwd * 0.03
+        K.chain(bm, [pivot_at + down * 0.02, elbow, q], [0.22, 0.205, 0.21], step=0.3)
         # A soft tuft at the back of the elbow.
         out = Vector((side, 0, 0))
         K.chain(bm, [elbow + Vector((0, 0, 0.12)), elbow + Vector((0, -0.08, 0.24)) + out * 0.04], [0.07, 0.022],
                 step=0.3, segs=10, rings=6)
-        K.ellipsoid(bm, q + down * 0.02, (0.205, 0.195, 0.215))
+        K.ellipsoid(bm, q + down * 0.02, (0.215, 0.205, 0.225))
         # Mitt knuckles round the front of the paw.
         for k in (-1, 0, 1):
             K.sphere(bm, q + down * 0.12 + fwd * 0.1 + Vector((k * 0.07, 0, 0)), 0.075, 12, 8)
@@ -216,14 +222,17 @@ def arm(m, side, body):
 def leg(m, side, body):
     hip = Vector((side * R * 0.5, R * 0.6, -R * 0.18))
     pivot = K.empty("leg_l" if side < 0 else "leg_r", hip, body)
-    foot = Vector((side * 0.38, 0.19, -0.2))
+    foot, toe_dir = foot_frame(side)
     yaw = -side * 0.25
-    toe_dir = Vector((-math.sin(yaw), 0, -math.cos(yaw)))
 
     def build(bm):
         K.chain(bm, [hip + Vector((0, 0.05, 0.03)), foot + Vector((0, 0.1, 0.06))], [0.25, 0.23], step=0.3)
         K.ellipsoid(bm, foot, (0.25, 0.19, 0.31), (0, yaw, 0))
         side_dir = Vector((toe_dir.z * -1, 0, toe_dir.x))
+        # A fur tuft flicking back off the ankle.
+        ank = foot + Vector((side * 0.06, 0.16, 0.18))
+        K.chain(bm, [ank, ank + Vector((side * 0.06, -0.02, 0.1)), ank + Vector((side * 0.1, -0.08, 0.14))],
+                [0.07, 0.035, 0.012], step=0.3, segs=10, rings=6)
         for k in (-1, 0, 1):
             K.sphere(bm, foot + toe_dir * 0.25 + side_dir * (k * 0.1) + Vector((0, -0.04, 0)), 0.09, 12, 8)
     ob = K.blob(f"GEO-leg_{'l' if side < 0 else 'r'}", build, voxel=0.016, smooth=5, faces=480, material=m["black"])
@@ -242,11 +251,88 @@ def leg(m, side, body):
     return pivot, ob, pads
 
 
+def foot_frame(side):
+    """The leg's foot centre and the direction its toes point (as leg() builds them)."""
+    yaw = -side * 0.25
+    return Vector((side * 0.38, 0.19, -0.2)), Vector((-math.sin(yaw), 0, -math.cos(yaw)))
+
+
+def details(m, torso_ob, variant):
+    """The small things that make him read at a glance: a fluffy tail, fur flicks along
+    the black yoke's edge and a white chest fluff, little claws on paws and toes, and
+    (classic) fold ridges in the robe. Returns (on the Body, {pivot name: [meshes]})."""
+    import bmesh
+    tree = K.bvh_of(torso_ob)
+    still, on = [], {}
+    # The tail: a round white puff with three flicks, low on his back.
+    p, n = K.surface(tree, Vector((0, 0.52, 0)), Vector((0, 0.15, 1)))
+
+    def tail(bm):
+        c = p + n * 0.06
+        K.ellipsoid(bm, c, (0.15, 0.13, 0.12))
+        for dx, dy in ((0, 0.08), (-0.08, 0.02), (0.08, 0.03)):
+            K.chain(bm, [c + Vector((dx * 0.6, dy * 0.6, 0.06)), c + Vector((dx * 1.4, dy * 1.5 + 0.03, 0.15))],
+                    [0.06, 0.012], step=0.3, segs=10, rings=6)
+    still.append(K.blob("GEO-tail", tail, voxel=0.014, smooth=4, faces=300, material=m["white"]))
+    # Black fur flicks hanging over the yoke's front edge; a white fluff at the throat pointing up.
+    bk, bw = bmesh.new(), bmesh.new()
+    for x in (-0.46, -0.36, -0.25, -0.14, 0.14, 0.25, 0.36, 0.46):
+        z0 = -0.6
+        y0 = 0.9 - 0.22 * z0 + 0.01
+        q, qn = K.surface(tree, Vector((x * 0.6, y0, 0)), Vector((x, 0, -0.62)))
+        down = (Vector((0, -1, 0)) - qn * qn.dot(Vector((0, -1, 0)))).normalized()
+        # A soft scallop half sunk in the fur, so the edge reads as fur, not a cut line.
+        K.ellipsoid(bk, q + down * 0.03 - qn * 0.012, (0.05, 0.05, 0.03), segs=10, rings=6)
+    bw.free()
+    still.append(K.obj_from_bm("GEO-yoke_flicks", bk, m["black"]))
+    # Claws: tiny cream points on each knuckle and toe.
+    fwd = Vector((0, 0, -1))
+    for side in (-1, 1):
+        pivot_at, down = arm_frame(side)
+        q = pivot_at + down * ARM
+        bc = bmesh.new()
+        for k in (-1, 0, 1):
+            kn = q + down * 0.12 + fwd * 0.1 + Vector((k * 0.07, 0, 0))
+            K.tube(bc, kn + fwd * 0.05 + down * 0.02, kn + fwd * 0.1 + down * 0.05, 0.02, 0.003, 6)
+        on["arm_l" if side < 0 else "arm_r"] = [K.obj_from_bm(f"GEO-claws_{'l' if side < 0 else 'r'}", bc, m["claw"])]
+        foot, toe = foot_frame(side)
+        sd = Vector((-toe.z, 0, toe.x))
+        bf = bmesh.new()
+        for k in (-1, 0, 1):
+            t = foot + toe * 0.25 + sd * (k * 0.1) + Vector((0, -0.04, 0))
+            K.tube(bf, t + toe * 0.07 + Vector((0, 0.01, 0)), t + toe * 0.13 + Vector((0, -0.03, 0)), 0.024, 0.003, 6)
+        on["leg_l" if side < 0 else "leg_r"] = [K.obj_from_bm(f"GEO-toe_claws_{'l' if side < 0 else 'r'}", bf, m["claw"])]
+    return still, on
+
+
+def robe_folds(robe_ob):
+    """Soft fold ridges running along the robe band: the shell is subdivided once and
+    pushed out in three ridges across its width, swelling and fading along its length."""
+    import bmesh
+    centre = Vector((0, 0.96, -0.03))
+    nrm = Euler((0.12, 0, 0.62), "XYZ").to_matrix() @ Vector((0, 1, 0))
+    u = nrm.cross(Vector((0, 0, 1))).normalized()
+    v = nrm.cross(u).normalized()
+    bm = K.godot_bm(robe_ob)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])  # (subdividing the shell's n-gons directly crashes)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=False)
+    bm.normal_update()
+    for vert in bm.verts:
+        p = vert.co
+        d = (p - centre).dot(nrm) / 0.105                   # -1..1 across the band
+        r = p - centre
+        a = math.atan2(r.dot(v), r.dot(u))                  # along the band
+        ridge = max(0.0, math.cos(d * math.pi * 1.5)) ** 2
+        swell = 0.55 + 0.45 * math.sin(a * 3.0 + d * 1.3)
+        vert.co = p + vert.normal * 0.016 * ridge * swell
+    K.write_godot_bm(robe_ob, bm)
+
+
 def bun(m, paw):
     """A steamed bun with a pleated, twisted top, held up in the left paw."""
     import bmesh
     pivot_at, down = arm_frame(-1)
-    at = pivot_at + down * 0.78 + Vector((0, R * 0.08, -R * 0.3))
+    at = pivot_at + down * (ARM + 0.16) + Vector((0, R * 0.08, -R * 0.3))
     bm = bmesh.new()
     rad = 0.2
     bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=10, radius=1.0)
@@ -369,18 +455,19 @@ def vest(m, torso_ob):
 
 def wraps(m, arm_ob, side):
     pivot_at, down = arm_frame(side)
-    planes = [(pivot_at + down * d, down) for d in (0.3, 0.5)]
+    lo, hi = ARM * 0.45, ARM * 0.78
+    planes = [(pivot_at + down * d, down) for d in (lo, hi)]
     import bmesh
-    key = lambda p: 0.3 < (p - pivot_at).dot(down) < 0.5
+    key = lambda p: lo < (p - pivot_at).dot(down) < hi
     w = K.shell(arm_ob, f"GEO-wrap_{'l' if side < 0 else 'r'}", key, m["wrap"], 0.012, 0.022, planes)
     return w
 
 
 def headband(m, head_ob, body):
     nrm = Vector((0, 1, 0.133)).normalized()
-    centre = Vector((0, 1.94, 0))
+    centre = C + Vector((0, 0.26, 0)) * S
     planes = [(centre + nrm * d, nrm) for d in (-0.045, 0.045)]
-    band = K.shell(head_ob, "GEO-headband", lambda p: abs((p - centre).dot(nrm)) < 0.045 and p.y > 1.6, m["vest"],
+    band = K.shell(head_ob, "GEO-headband", lambda p: abs((p - centre).dot(nrm)) < 0.045 and p.y > C.y - 0.08, m["vest"],
                    0.012, 0.028, planes)
     import bmesh
     tree = K.bvh_of(head_ob)
@@ -411,9 +498,13 @@ def build(variant):
     still += sash_parts
     on[sash_pivot] = [sash_tails]
     if variant == "classic":
-        still += robe(m, t) + mala(m, t)
+        rb = robe(m, t)
+        robe_folds(rb[0])
+        still += rb + mala(m, t)
     else:
         still += vest(m, t)
+    extra_still, extra_on = details(m, t, variant)
+    still += extra_still
     K.cut(t, [((0, 0.9, 0), (0, 1, 0.22))])
     K.paint(t, lambda p: yoke_region(p), [m["white"], m["black"]])
     still += K.split_by_material(t, prefix="GEO-torso")
@@ -437,6 +528,8 @@ def build(variant):
             on[pivot].append(b)
         lp, lo, lpads = leg(m, side, body)
         on[lp] = [lo, lpads]
+    for pv in list(on):
+        on[pv] += extra_on.get(pv.name, [])
     for ob in still:
         K.hang(ob, body)
     for pv, obs in on.items():
@@ -462,11 +555,11 @@ def build(variant):
         "fur": [n for n in ("fur_white", "fur_black", "fur_pad", "robe", "robe_hem", "vest", "trim", "wrap")
                 if n in [x.name for x in K._mats.values()]],
         "flat": [],
-        "face": {"c": K.r3(C), "hr": HR, "spread": 0.37, "up": 0.08, "size": 0.12, "out": round(out, 4),
-                 "look": [0.0, -0.05], "aim": [0.0, 1.5, -6.0], "iris": "6b4426", "tilt": [0.14, 0.14], "brow_up": 1.25,
+        "face": {"c": K.r3(C), "hr": HR, "spread": 0.37, "up": 0.08, "size": 0.142, "out": round(out, 4),
+                 "look": [0.0, 0.0], "aim": [0.0, 2.3, -6.0], "round": 0.88, "glint": 1.4, "iris": "6b4426", "tilt": [0.14, 0.14], "brow_up": 1.25,
                  "brow_w": 0.85,
                  "skin": "fur_black", "brow": "fur_black"},
-        "mouth": {"p": K.r3(mp + mn * 0.004), "n": K.r3(dir_(0, -0.3)), "w": round(HR * 0.4, 4),
+        "mouth": {"p": K.r3(mp + mn * 0.004), "n": K.r3(dir_(0, -0.3)), "w": round(HR * 0.3, 4),
                   "lip": "fur_white", "tongue": "e9747f", "rest": "grin"},
     }
     return body, rig
