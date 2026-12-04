@@ -1,7 +1,7 @@
 class_name FighterAnim
 extends RefCounted
 ## Body animation for a Fighter's model, pure presentation (client only): the
-## Dodge roll, the Flash Cut's lunge, each animal's Signature, the Mouse's Scurry and the victory
+## Dodge roll, the Recovery's tucked push, the Flash Cut's lunge, each animal's Signature, the Mouse's Scurry and the victory
 ## dance the winner of a Round plays while the "Round over" pause runs.
 ##
 ## It only moves the model built by client.gd's build_fighter_model: its Body,
@@ -150,6 +150,29 @@ static func dodge(view: Node3D, p: float, dir: Vector3, animal := "") -> void:
 	rig(view, "feet", Vector3(0, 0.1 * curl, 0), Vector3(1.0 * curl, 0, 0))
 	wings(view, 0.0)
 	club(view, -0.2 + 0.5 * curl, -0.6 - 0.5 * curl, 0.8)
+
+
+# --- Recovery ----------------------------------------------------------------
+
+## A Recovery (glossary), p from 0 to 1 over Rules.RECOVERY_POSE_TIME: the
+## fighter snaps into a tuck (knees to the chest, arms hugging them), then
+## kicks out of it and pushes forward toward the stick (its facing), body
+## stretched along the dash, arms thrust ahead, legs trailing.
+static func recovery(view: Node3D, p: float) -> void:
+	var h := float(view.get_meta("h", 2.0))
+	var tuck := 1.0 - smoothstep(0.12, 0.5, p)
+	var push := smoothstep(0.2, 0.45, p) * (1.0 - 0.6 * smoothstep(0.75, 1.0, p))
+	body(view, Vector3(0, 0.12 * h * tuck, 0), Vector3(-0.35 * tuck - 0.85 * push, 0, 0),
+		Vector3(1.0 + 0.12 * tuck - 0.06 * push, 1.0 - 0.3 * tuck + 0.08 * push, 1.0 + 0.12 * tuck + 0.15 * push))
+	arms(view, 1.9 * tuck + 1.5 * push, -0.35 * tuck + 0.25 * push, 1.9 * tuck + 1.5 * push, -0.35 * tuck + 0.25 * push)
+	var leg := 1.4 * tuck - 0.6 * push
+	rig(view, "leg_l", Vector3(0, 0.15 * tuck, -0.08 * tuck), Vector3(leg, 0, 0))
+	rig(view, "leg_r", Vector3(0, 0.15 * tuck, -0.08 * tuck), Vector3(leg + 0.25 * push, 0, 0))
+	rig(view, "foot_l", Vector3(0, 0.15 * tuck, -0.1 * tuck), Vector3(0.8 * tuck - 0.4 * push, 0, 0))
+	rig(view, "foot_r", Vector3(0, 0.15 * tuck, -0.1 * tuck), Vector3(0.8 * tuck - 0.4 * push, 0, 0))
+	rig(view, "feet", Vector3(0, 0.1 * tuck, 0), Vector3(1.0 * tuck - 0.5 * push, 0, 0))
+	wings(view, 0.9 * push)
+	club(view, -0.2 + 0.4 * tuck, -0.6 - 0.4 * tuck, 0.8)
 
 
 # --- Flash Cut ---------------------------------------------------------------

@@ -158,6 +158,15 @@ func _init() -> void:
 		test_light_duck_glide_prediction_replay,
 		test_light_signatures_spare_teammates,
 		test_light_bots_use_their_signatures,
+		test_recovery_saves_from_a_medium_hit_at_the_edge,
+		test_recovery_once_per_airborne_time,
+		test_recovery_refreshed_on_landing,
+		test_recovery_disabled_after_a_smash,
+		test_recovery_not_below_min_height,
+		test_recovery_prediction_replay,
+		test_recovery_can_be_hit_during_it,
+		test_recovery_and_the_duck_glide,
+		test_bots_use_recovery,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -3323,4 +3332,222 @@ func test_sig_medium_bots_pick_their_moment() -> void:
 	var far := bot_sig_presses(duel("kangaroo", "panda", Vector3.ZERO, Vector3(0, 0, -3.6)), 600)
 	check(close > 0 and far == 0, "the kangaroo punches only up close (%d vs %d)" % [close, far])
 	check(tiger.state == Fighter.State.SIGNATURE, "(the tiger was mid-chain)")
+	done()
+
+
+# --- Recovery -----------------------------------------------------------------
+
+## A medium fighter (Tig-Hu) 1.5 m from the edge, at half Balance, takes a
+## fully charged medium swing outward. recover: it holds Dodge with the stick
+## back in (Recovery as soon as the hitstun ends). Returns the round run on.
+func recovery_duel(recover: bool, balance := 50.0) -> RoundSim:
+	var sim := duel("tiger", "tiger", Vector3(Rules.ARENA_RADIUS - 1.5, 0, 0), Vector3(-6, 0, 0))
+	var f: Fighter = sim.fighters[1]
+	f.balance = balance
+	f.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	for i in 90:
+		sim.step({1: frame(Vector2(-1, 0), Vector2.ZERO, false, recover)})
+	return sim
+
+
+func test_recovery_saves_from_a_medium_hit_at_the_edge() -> void:
+	print("Recovery: a dash in the air back from a medium hit at the edge")
+	var lost := recovery_duel(false)
+	var saved := recovery_duel(true)
+	var f: Fighter = saved.fighters[1]
+	check(lost.ringout_times.has(1), "without it the hit rings the fighter out")
+	check(not saved.ringout_times.has(1) and f.is_in() and f.over_arena(Rules.ARENA_RADIUS),
+		"with it the fighter flies back and lands (x %.1f)" % f.pos.x)
+	check(f.state == Fighter.State.NORMAL and f.dodge_cooldown <= 0.0, "back on its feet, the Dodge cooled down again")
+	var low := recovery_duel(true, 10.0)
+	check(low.ringout_times.has(1), "the same hit at 10% Balance carries it off anyway")
+	# Lights flick back harder than heavies.
+	check(float(Rules.RECOVERY_ARCHETYPE_MULT["light"]) > float(Rules.RECOVERY_ARCHETYPE_MULT["heavy"]),
+		"lights recover harder than heavies")
+	done()
+
+
+func test_recovery_once_per_airborne_time() -> void:
+	print("Recovery: once per time in the air, waits out the hitstun, uses the Dodge's cooldown")
+	var f := animal_fighter("tiger", Vector3.ZERO)
+	f.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	f.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true), Rules.DT, 1000.0)
+	check(f.recovery_time < 0.0 and f.vel.x > 0.0, "not in the hitstun's first moment")
+	var ticks := 0
+	while f.recovery_time < 0.0 and ticks < 20:
+		f.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true), Rules.DT, 1000.0)
+		ticks += 1
+	check(f.recovery_time >= 0.0 and f.state_time >= Rules.RECOVERY_HITSTUN - 0.001,
+		"held Dodge recovers once the hitstun is over (%.2f s)" % f.state_time)
+	check(f.vel.x < 0.0 and f.vel.y > 0.0 and f.state == Fighter.State.KNOCKBACK,
+		"it dashes toward the stick with a bump up, still in its Knockback")
+	check(f.dodge_cooldown > 0.0, "it puts the Dodge on cooldown")
+	var v := f.vel
+	f.dodge_cooldown = 0.0
+	f.step(frame(Vector2(1, 0)), Rules.DT, 1000.0)
+	f.step(frame(Vector2(1, 0), Vector2.ZERO, false, true), Rules.DT, 1000.0)
+	check(not f.can_recover() and f.vel.x < 0.0 and f.vel.x <= v.x + 0.001, "a second press in the same flight does nothing")
+	var cooling := animal_fighter("tiger", Vector3.ZERO)
+	cooling.dodge_cooldown = 0.6
+	cooling.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	for i in 8:
+		cooling.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true), Rules.DT, 1000.0)
+	check(cooling.recovery_time < 0.0, "not with the Dodge still cooling down")
+	done()
+
+
+func test_recovery_refreshed_on_landing() -> void:
+	print("Recovery: ready again once the fighter lands")
+	var f := animal_fighter("tiger", Vector3.ZERO)
+	f.apply_hit(Vector2(1, 0), 0.5, 1.0)
+	for i in 8:
+		f.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true), Rules.DT, 1000.0)
+	check(f.recovery_time >= 0.0, "used in the air")
+	for i in 120:
+		f.step(frame(), Rules.DT, 1000.0)
+	check(f.state == Fighter.State.NORMAL and f.recovery_time < 0.0, "landed: ready again")
+	f.apply_hit(Vector2(1, 0), 0.5, 1.0)
+	for i in 8:
+		f.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true), Rules.DT, 1000.0)
+	check(f.recovery_time >= 0.0, "and usable in the next Knockback")
+	done()
+
+
+func test_recovery_disabled_after_a_smash() -> void:
+	print("Recovery: a Smash takes it away")
+	var sim := duel("tiger", "tiger", Vector3(Rules.ARENA_RADIUS - 3.0, 0, 0), Vector3(-6, 0, 0))
+	var f: Fighter = sim.fighters[1]
+	f.balance = 0.0
+	f.apply_hit(Vector2(1, 0), 0.0, 1.0)
+	check(f.smashed and not f.can_recover(), "a Smashed fighter has no Recovery")
+	var rec := false
+	for i in 90:
+		sim.step({1: frame(Vector2(-1, 0), Vector2.ZERO, false, true)})
+		rec = rec or (f.recovery_time >= 0.0 and f.recovery_time < Rules.RECOVERY_SPENT)
+	check(not rec and sim.ringout_times.has(1), "holding Dodge does nothing: Ring-out")
+	var g := animal_fighter("tiger", Vector3.ZERO)
+	g.apply_array(f.to_array())
+	check(g.recovery_time == Rules.RECOVERY_SPENT, "the snapshot carries it (a predicting client agrees)")
+	done()
+
+
+func test_recovery_not_below_min_height() -> void:
+	print("Recovery: in reach just past the rim, not once sunk below RECOVERY_MIN_Y")
+	var sim := recovery_duel(false)
+	var f: Fighter = sim.fighters[1]
+	check(f.state == Fighter.State.FALLING or f.state == Fighter.State.OUT, "(knocked off)")
+	# Watch the fall from the hit: it stays in its Knockback until below the minimum.
+	var sim2 := duel("tiger", "tiger", Vector3(Rules.ARENA_RADIUS - 1.5, 0, 0), Vector3(-6, 0, 0))
+	var g: Fighter = sim2.fighters[1]
+	g.balance = 50.0
+	g.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	var lowest_in := 0.0
+	var fell_at := 99.0
+	for i in 60:
+		sim2.step({1: frame()})
+		if g.state == Fighter.State.KNOCKBACK:
+			lowest_in = minf(lowest_in, g.pos.y)
+		elif g.state == Fighter.State.FALLING and fell_at > 0.0 and g.just_fell:
+			fell_at = g.pos.y
+	check(lowest_in < 0.0 and lowest_in >= Rules.RECOVERY_MIN_Y, "past the rim, still in its Knockback down to %.2f m" % lowest_in)
+	check(fell_at < Rules.RECOVERY_MIN_Y, "a Ring-out once below %.1f m (%.2f)" % [Rules.RECOVERY_MIN_Y, fell_at])
+	var deep := animal_fighter("tiger", Vector3(Rules.ARENA_RADIUS + 1.0, 0, 0))
+	deep.apply_hit(Vector2(1, 0), 0.5, 1.0)
+	deep.pos.y = Rules.RECOVERY_MIN_Y - 0.1
+	deep.state_time = 0.5
+	check(not deep.can_recover(), "too deep to recover")
+	deep.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true), Rules.DT, Rules.ARENA_RADIUS)
+	check(deep.state == Fighter.State.FALLING and deep.recovery_time < 0.0, "pressing then does nothing: it falls")
+	done()
+
+
+func test_recovery_prediction_replay() -> void:
+	print("Recovery: a client replaying its inputs from a snapshot agrees with the server")
+	for cut in [3, 8, 14]:
+		var server := animal_fighter("mouse", Vector3(Rules.ARENA_RADIUS - 1.0, 0, 0))
+		server.balance = 60.0
+		server.apply_hit(Vector2(1, 0), 1.0, 1.0)
+		var inputs: Array[InputFrame] = []
+		for i in 60:
+			inputs.append(frame(Vector2(-1, 0.3), Vector2.ZERO, false, i >= 5 and i < 9))
+		var snap: Array = []
+		for i in inputs.size():
+			if i == cut:
+				snap = server.to_array()
+			server.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS)
+		var client := animal_fighter("mouse", Vector3.ZERO)
+		client.apply_array(snap)
+		for i in range(cut, inputs.size()):
+			client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS)
+		check(client.pos.is_equal_approx(server.pos) and client.state == server.state
+			and is_equal_approx(client.recovery_time, server.recovery_time),
+			"replay from tick %d matches (x %.2f, state %d)" % [cut, server.pos.x, server.state])
+	var old := animal_fighter("mouse", Vector3.ZERO)
+	old.recovery_time = 0.2
+	old.apply_array(old.to_array().slice(0, 20))
+	check(old.recovery_time < 0.0, "a 20-entry array (before Recovery) leaves it ready")
+	done()
+
+
+func test_recovery_can_be_hit_during_it() -> void:
+	print("Recovery: not untouchable; a hit mid-Recovery knocks it on, without a second one")
+	var f := animal_fighter("tiger", Vector3(Rules.ARENA_RADIUS - 1.0, 0, 0))
+	f.apply_hit(Vector2(1, 0), 0.5, 1.0)
+	for i in 6:
+		f.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true), Rules.DT, Rules.ARENA_RADIUS)
+	check(f.is_recovering() and not f.is_untouchable(), "recovering, and touchable")
+	f.dodge_cooldown = 0.0
+	check(f.apply_hit(Vector2(1, 0), 1.0, 1.0), "an edge-guarding swing lands")
+	check(f.state == Fighter.State.KNOCKBACK and f.vel.x > 0.0, "knocked back out")
+	for i in 8:
+		f.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true), Rules.DT, Rules.ARENA_RADIUS)
+	check(f.vel.x > 0.0 and not f.can_recover(), "and no second Recovery in the same flight")
+	done()
+
+
+func test_recovery_and_the_duck_glide() -> void:
+	print("Recovery: the Umbrella Glide does not use it up, and works after it")
+	var d := animal_fighter("duck", Vector3.ZERO)
+	d.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	for i in 6:
+		d.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true), Rules.DT, 1000.0)
+	check(d.recovery_time >= 0.0, "the duck recovers")
+	d.step(frame(Vector2(-1, 0), Vector2.ZERO, false, true, false, true), Rules.DT, 1000.0)
+	check(d.is_gliding(), "then opens her umbrella")
+	var e := animal_fighter("duck", Vector3.ZERO)
+	e.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	e.step(frame(Vector2(-1, 0), Vector2.ZERO, false, false, false, true), Rules.DT, 1000.0)
+	check(e.is_gliding() and e.recovery_time < 0.0, "a Glide alone leaves her Recovery ready")
+	done()
+
+
+func test_bots_use_recovery() -> void:
+	print("Recovery: a bot uses it when knocked toward the edge, not when the hit is safe")
+	var brain := BotBrain.new(7)
+	var sim := duel("tiger", "panda", Vector3(Rules.ARENA_RADIUS - 1.0, 0, 0), Vector3(-6, 0, 0))
+	var f: Fighter = sim.fighters[1]
+	f.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	f.state_time = Rules.RECOVERY_HITSTUN
+	var presses := 0
+	for i in 20:
+		var fr := brain.think_in_sim(sim, 1)
+		if fr.dodge and fr.move.x < 0.0:
+			presses += 1
+	var safe := duel("tiger", "panda", Vector3(-3, 0, 0), Vector3(-6, 0, 0))
+	var g: Fighter = safe.fighters[1]
+	g.apply_hit(Vector2(1, 0), 0.0, 1.0)
+	g.state_time = Rules.RECOVERY_HITSTUN
+	var idle := 0
+	for i in 20:
+		if brain.think_in_sim(safe, 1).dodge:
+			idle += 1
+	check(presses > 0 and idle == 0, "recovers toward the middle when headed off (%d), not from a safe hit (%d)" % [presses, idle])
+	# And a bot saves itself from a medium hit at the edge.
+	var run_sim := duel("tiger", "panda", Vector3(Rules.ARENA_RADIUS - 1.5, 0, 0), Vector3(-6, 0, 0))
+	var h: Fighter = run_sim.fighters[1]
+	h.balance = 60.0
+	h.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	for i in 60:
+		run_sim.step({1: brain.think_in_sim(run_sim, 1), 2: InputFrame.new()})
+	check(not run_sim.ringout_times.has(1), "the bot flew back (x %.1f)" % h.pos.x)
 	done()

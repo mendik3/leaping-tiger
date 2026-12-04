@@ -89,12 +89,16 @@ The golf club a fighter swings. Each animal has its own themed club.
 _Avoid_: Weapon, stick, bat
 
 **Dodge**:
-A quick roll that avoids an incoming swing. Pressed at full charge it becomes a Flash Cut instead, which shares its cooldown.
+A quick roll that avoids an incoming swing. Pressed at full charge it becomes a Flash Cut instead, and pressed mid-Knockback a Recovery; both share its cooldown.
 _Avoid_: Roll, evade, dash
 
 **Flash Cut**:
 The move a fully charged Swing can turn into: holding the charge at full (where releasing would spin) and pressing Dodge spends it on a straight slicing dash along the aim instead. The fighter cannot be touched while it dashes and slices each opponent it passes through once, knocking them sideways off its line (weaker than a spin, but it can Smash). It stops at anything solid, can carry its own fighter off the edge, and leaves it open for a moment after. A Parry catches it like a swing. It is not a Dodge: a dodge avoids, a Flash Cut attacks.
 _Avoid_: Dash, slash dash, dash attack (a "dash" is a Signature kind, such as Rhino's Stampede)
+
+**Recovery**:
+Pressing Dodge mid-Knockback, after a short hitstun: one dash through the air toward the move stick (toward the Arena's centre with no stick), with a little hop up, to fly back from a Ring-out. A fighter knocked just past the edge can still use it until it has sunk a little below the rim. It works once per time in the air (ready again on landing), needs the Dodge off cooldown and puts it on cooldown. A Smash takes it away, a hard enough Knockback still carries the fighter off, and the fighter can be hit again during it. It is not a Dodge: a dodge avoids, a Recovery saves.
+_Avoid_: Air dodge, double jump, tech
 
 **Parry**:
 A timed tap that, if a swing lands within its short window, turns that swing back on the attacker and knocks them back. A missed parry leaves the fighter briefly open.

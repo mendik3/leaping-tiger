@@ -92,6 +92,31 @@ const DODGE_TIME := 0.25
 const DODGE_SPEED := 14.0
 const DODGE_COOLDOWN := 0.7
 
+# Recovery (glossary): pressing Dodge mid-Knockback is one air dash toward the
+# move stick (toward the Arena's centre with no stick), to fly back from a
+# Ring-out. It runs in Fighter.step() (predicted). Once per time in the air
+# (refreshed on landing), only with the Dodge off cooldown, and it puts the
+# Dodge on its cooldown. A Smash disables it until the fighter lands. The
+# fighter can still be hit during it (edge-guarding).
+## Seconds into a Knockback before a Recovery can be used (a short hitstun).
+const RECOVERY_HITSTUN := 0.15
+## A fighter knocked past the edge stays in its Knockback (still in the Round,
+## a Recovery still possible) until it drops below this height; only then is it
+## a Ring-out. Without a Recovery left it falls at once, as before.
+const RECOVERY_MIN_Y := -0.8
+## The dash's speed (m/s) toward the stick, added to RECOVERY_KEEP of the
+## Knockback's own horizontal speed: a strong launch still carries it away.
+const RECOVERY_SPEED := 11.0
+const RECOVERY_KEEP := 0.45
+## The upward bump: vertical speed is raised to at least this (m/s).
+const RECOVERY_LIFT := 5.0
+## RECOVERY_SPEED multiplier per Archetype: lights flick back harder.
+const RECOVERY_ARCHETYPE_MULT := {"heavy": 0.85, "medium": 1.0, "light": 1.35}
+## Fighter.recovery_time once a Smash has taken the Recovery away.
+const RECOVERY_SPENT := 999.0
+## Seconds of the Recovery's tucked push pose (client look only).
+const RECOVERY_POSE_TIME := 0.3
+
 # Flash Cut (glossary: Flash Cut, ADR 0007): pressing Dodge while holding a
 # fully charged Swing (charge >= FULL_CHARGE, when releasing would spin) spends
 # the charge on a straight slicing dash along the aim instead. The fighter's own

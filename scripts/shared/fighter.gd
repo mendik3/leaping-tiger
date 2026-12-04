@@ -38,6 +38,10 @@ var sig_buff: float = 0.0      ## seconds left of a "buff" signature (Mouse's Sc
 ## Scurry, Rules.CHEESE_*): set by RoundSim on the server, synced in the
 ## snapshot, and applied and counted down here so prediction agrees.
 var slow_time: float = 0.0
+## Recovery (glossary): -1 while it is ready; seconds since the fighter used it
+## (counting up until it lands); Rules.RECOVERY_SPENT once a Smash took it away.
+## Synced in the snapshot (it decides whether prediction may use it).
+var recovery_time: float = -1.0
 
 # Outputs of the last step(), read by RoundSim.
 var released_swing: float = -1.0  ## charge of a swing released this tick, or -1
@@ -222,6 +226,8 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	sig_cooldown = maxf(0.0, sig_cooldown - dt)
 	sig_buff = maxf(0.0, sig_buff - dt)
 	slow_time = maxf(0.0, slow_time - dt)
+	if recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_SPENT:
+		recovery_time = minf(recovery_time + dt, Rules.RECOVERY_SPENT - 1.0)
 	if is_in() and since_hit >= Rules.BALANCE_REGEN_DELAY:
 		balance = minf(Rules.BALANCE_MAX, balance + Rules.BALANCE_REGEN * dt)
 
@@ -267,6 +273,8 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 			if sig_pressed and can_signature() and sig_kind() == "flap":
 				_start_signature(input)
 				return
+			if input.dodge and can_recover():  # held counts too: a press in the hitstun is not lost
+				_start_recovery(input)
 			_knockback(dt, arena_radius, hz)
 			return
 		State.FALLING:
@@ -278,6 +286,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 		State.OUT:
 			return
 
+	recovery_time = -1.0  # on its feet: the Recovery is ready again
 	if not over_arena(arena_radius):
 		_start_falling()
 
@@ -297,6 +306,7 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 	# A hit on a fighter already at zero balance is a Smash: it sends them flying.
 	smashed = balance <= 0.0 and not is_rooted()
 	if smashed:
+		recovery_time = Rules.RECOVERY_SPENT  # a Smash means "you're gone": no Recovery
 		strength *= Rules.SMASH_MULT
 		lift_mult *= Rules.SMASH_LIFT
 	strength = minf(strength, Rules.KNOCKBACK_SPEED_MAX)
@@ -346,7 +356,7 @@ func to_array() -> Array:
 	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2) | (int(prev_signature) << 3)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
 		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
-		sig_cooldown, sig_buff, slow_time]
+		sig_cooldown, sig_buff, slow_time, recovery_time]
 
 
 func apply_array(a: Array) -> void:
@@ -369,6 +379,7 @@ func apply_array(a: Array) -> void:
 	sig_cooldown = float(a[17]) if a.size() > 17 else 0.0
 	sig_buff = float(a[18]) if a.size() > 18 else 0.0
 	slow_time = float(a[19]) if a.size() > 19 else 0.0
+	recovery_time = float(a[20]) if a.size() > 20 else -1.0
 
 
 func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool, sig_pressed: bool, hz: Hazard) -> void:
@@ -574,6 +585,8 @@ func _glide_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, 
 	_hit_solid(hz)
 	if pos.y > 0.0:
 		return true
+	if vel.y > 0.0 and pos.y >= Rules.RECOVERY_MIN_Y and not over_arena(arena_radius):
+		return true  # opened below the rim (a Recovery's reach): still rising
 	pos.y = 0.0
 	sig_impact = true
 	end_signature()
@@ -718,10 +731,14 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 	if pos.y > 0.0:
 		return
 	if not over_arena(arena_radius):
+		if pos.y >= Rules.RECOVERY_MIN_Y and recovery_time < 0.0 and dodge_cooldown <= 0.0:
+			return  # just past the rim, a Recovery still in hand: not gone yet
 		_start_falling()
 		return
+	# Back over the Arena (from below the rim this is the Recovery's ledge climb).
 	pos.y = 0.0
 	vel.y = 0.0
+	recovery_time = -1.0
 	var flat := Vector2(vel.x, vel.z)
 	var speed := maxf(0.0, flat.length() - Rules.GROUND_FRICTION * mod("knockback_friction") * hz.friction_mult(pos) * dt)
 	if speed < Rules.KNOCKBACK_END_SPEED:
@@ -731,6 +748,36 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 		flat = flat.normalized() * speed
 		vel.x = flat.x
 		vel.z = flat.y
+
+
+## Recovery (glossary): mid-Knockback, past the hitstun, not yet used since it
+## last stood on the Arena, with the Dodge off cooldown and not yet sunk below
+## Rules.RECOVERY_MIN_Y.
+func can_recover() -> bool:
+	return state == State.KNOCKBACK and recovery_time < 0.0 and dodge_cooldown <= 0.0 \
+		and state_time >= Rules.RECOVERY_HITSTUN - 0.0001 and pos.y >= Rules.RECOVERY_MIN_Y
+
+
+## Just used its Recovery (the pose and the whoosh, client look).
+func is_recovering() -> bool:
+	return state == State.KNOCKBACK and recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_POSE_TIME
+
+
+## The Recovery's air dash: toward the move stick (the Arena's centre without
+## one), keeping RECOVERY_KEEP of the launch, with a bump up. It stays a
+## Knockback: gravity carries on, and it can be hit again.
+func _start_recovery(input: InputFrame) -> void:
+	var dir := input.move
+	if dir.length_squared() <= 0.01:
+		dir = Vector2(-pos.x, -pos.z)
+	dir = dir.normalized() if dir.length_squared() > 0.0001 else facing
+	var speed := Rules.RECOVERY_SPEED * float(Rules.RECOVERY_ARCHETYPE_MULT.get(archetype, 1.0))
+	vel.x = vel.x * Rules.RECOVERY_KEEP + dir.x * speed
+	vel.z = vel.z * Rules.RECOVERY_KEEP + dir.y * speed
+	vel.y = maxf(vel.y, Rules.RECOVERY_LIFT)
+	facing = dir
+	recovery_time = 0.0
+	dodge_cooldown = Rules.DODGE_COOLDOWN * mod("dodge_cooldown")
 
 
 ## Pushes the fighter out of the hazard's solids and drops the part of its

@@ -1,7 +1,7 @@
 class_name BotBrain
 extends RefCounted
 ## A bot's decisions: walk at the nearest opponent, swing when in reach, stay
-## off the edge, now and then dodge, parry, use the Signature or wind up a
+## off the edge (and use its Recovery when knocked toward it), now and then dodge, parry, use the Signature or wind up a
 ## full charge and Flash Cut through an opponent, and dash through an arena
 ## prop lined up with an opponent to awaken it (Hazard.wake_spots,
 ## PropAwakening). Shared so a
@@ -30,6 +30,8 @@ const BOUNCE_EDGE := 3.0       ## Bounce Bounce Pounce: no bouncing from this cl
 const BOUNCE_MIN := 1.2        ## nor at an opponent closer than this (it would hop past them)
 const DANCE_CHANCE := 0.08     ## per tick, Lotus Dance against a nearby charging opponent
 const FLURRY_RANGE := 2.6      ## Pouch Punch only with an opponent this close
+const RECOVER_CHANCE := 0.5    ## per tick, knocked toward a Ring-out with its Recovery ready (a beat of reaction)
+const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close to the edge as headed off
 
 ## How keen the bot is on Flash Cuts (0 never; 1 normal), so a difficulty
 ## setting can scale them.
@@ -56,6 +58,13 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 	if me.state == Fighter.State.KNOCKBACK and me.sig_kind() == "flap" and me.can_signature():
 		f.move = Vector2(-me.pos.x, -me.pos.z).normalized()
 		f.signature = true
+		return
+	# Knocked toward a Ring-out: its Recovery, back toward the middle.
+	# (Nothing else works mid-Knockback, and a stray Dodge would spend it.)
+	if me.state == Fighter.State.KNOCKBACK:
+		if me.can_recover() and _headed_off(me, arena_radius) and _rng.randf() < RECOVER_CHANCE:
+			f.move = Vector2(-me.pos.x, -me.pos.z).normalized()
+			f.dodge = true
 		return
 	if me.is_hidden():
 		_while_hidden(me, targets, arena_radius, f)
@@ -131,6 +140,23 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 		f.parry = true
 		f.swing = false
 	_medium_signature(me, to, target_state, arena_radius, f)
+
+
+## Where a Knockback would carry me, roughly: it lands (or is already past the
+## rim) off the Arena, or slides to a stop within RECOVER_MARGIN of the edge.
+func _headed_off(me: Fighter, arena_radius: float) -> bool:
+	var at := Vector2(me.pos.x, me.pos.z)
+	if at.length() > arena_radius:
+		return true
+	var g := Rules.GRAVITY
+	var air := (me.vel.y + sqrt(maxf(0.0, me.vel.y * me.vel.y + 2.0 * g * maxf(me.pos.y, 0.0)))) / g
+	var flat := Vector2(me.vel.x, me.vel.z)
+	var land := at + flat * air
+	if land.length() > arena_radius:
+		return true
+	var slide := flat.length_squared() / (2.0 * Rules.GROUND_FRICTION * me.mod("knockback_friction"))
+	var stop := land + flat.normalized() * slide if flat.length_squared() > 0.0001 else land
+	return stop.length() > arena_radius - RECOVER_MARGIN
 
 
 ## A prop spot (Hazard.wake_spots) within dash range of me with the opponent
