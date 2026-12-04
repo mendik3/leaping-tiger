@@ -178,6 +178,19 @@ func _init() -> void:
 		test_recovery_can_be_hit_during_it,
 		test_recovery_and_the_duck_glide,
 		test_bots_use_recovery,
+		test_combo_taps_chain_three_hits,
+		test_combo_whiffs_still_chain,
+		test_combo_window_lapse_ends_it,
+		test_combo_charging_still_swings,
+		test_combo_parry_ends_it,
+		test_combo_finisher_knocks_back_more,
+		test_combo_numbers_stay_under_a_full_charge,
+		test_combo_mouse_finisher_passes_through,
+		test_combo_elephant_sweep_hits_a_half_circle,
+		test_combo_spares_teammates,
+		test_combo_prediction_replay,
+		test_combo_snapshot_round_trip,
+		test_combo_bots_use_it,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -1291,6 +1304,7 @@ func test_puddle_sync_and_prediction_replay() -> void:
 	var inputs := random_inputs(80, 19)
 	for i in inputs.size():
 		inputs[i].move = Vector2(-2, -2.8).normalized() if i < 50 else inputs[i].move
+		inputs[i].swing = inputs[i].swing and i >= 50  # walks on, no Combo taps on the way
 		inputs[i].dodge = false
 	var server := animal_fighter("tiger", Vector3(2, 0, -1))
 	var snapshot: Array = []
@@ -3902,4 +3916,316 @@ func test_bots_use_recovery() -> void:
 	for i in 60:
 		run_sim.step({1: brain.think_in_sim(run_sim, 1), 2: InputFrame.new()})
 	check(not run_sim.ringout_times.has(1), "the bot flew back (x %.1f)" % h.pos.x)
+	done()
+
+
+# --- Combo (glossary: Combo) --------------------------------------------------
+
+## Fighter 1 taps Swing `taps` times, one press (2 ticks down) every `gap`
+## ticks, aiming `aim`, then the round runs `after` ticks more. other: the
+## input fighter 2 gets each tick (Callable(k) -> InputFrame), or none.
+## Returns every event, each with "k", the tick it happened on.
+func combo_taps(sim: RoundSim, taps: int, aim: Vector2, gap := 8, after := 30, other := Callable()) -> Array:
+	var evs: Array = []
+	for k in taps * gap + after:
+		var press := k < taps * gap and k % gap < 2
+		var inputs := {1: frame(Vector2.ZERO, aim, press)}
+		if other.is_valid():
+			inputs[2] = other.call(k)
+		sim.step(inputs)
+		for ev: Dictionary in sim.events:
+			var e := ev.duplicate()
+			e["k"] = k
+			evs.append(e)
+	return evs
+
+
+## The events of one kind (with "n" picked out for combo events, in order).
+func combo_ns(evs: Array, kind := "combo") -> Array:
+	var out: Array = []
+	for e: Dictionary in evs:
+		if String(e["t"]) == kind and e.has("combo" if kind == "hit" else "n"):
+			out.append(int(e["combo" if kind == "hit" else "n"]))
+	return out
+
+
+func test_combo_taps_chain_three_hits() -> void:
+	print("combo: three taps of Swing chain the animal's three hits, the last one the finisher")
+	var sim := duel("panda", "tiger", Vector3.ZERO, Vector3(0, 0, -1.3))
+	var t: Fighter = sim.fighters[2]
+	var evs := combo_taps(sim, 3, Vector2(0, -1))
+	check(combo_ns(evs) == [1, 2, 3], "the hits come in order: %s" % str(combo_ns(evs)))
+	check(combo_ns(evs, "hit") == [1, 2, 3], "each one lands on the tiger: %s" % str(combo_ns(evs, "hit")))
+	check(not event_kinds_in(evs).has("swing"), "no tap Swing is thrown")
+	var hits: Array = Rules.combo("panda")["hits"]
+	var drained := 0.0
+	for h: Dictionary in hits:
+		drained += float(h["drain"])
+	check(absf(Rules.BALANCE_MAX - t.balance - drained) < 0.5, "the three hits drain %.1f Balance (%.1f)" % [drained, Rules.BALANCE_MAX - t.balance])
+	check(t.pos.z < -2.0, "the Belly Bounce sends the tiger off (z %.2f)" % t.pos.z)
+	var p: Fighter = sim.fighters[1]
+	check(p.state == Fighter.State.NORMAL and p.combo_hit == 0, "and the Combo is over")
+	done()
+
+
+func test_combo_whiffs_still_chain() -> void:
+	print("combo: hits 1 and 2 may whiff and still chain into the finisher")
+	var all_ok := true
+	for n: String in Rules.ANIMALS:
+		var sim := duel(n, "tiger", Vector3.ZERO, Vector3(6, 0, 0))
+		var evs := combo_taps(sim, 3, Vector2(0, -1))
+		if combo_ns(evs) != [1, 2, 3] or not combo_ns(evs, "hit").is_empty():
+			all_ok = false
+			printerr("    %s: %s" % [n, str(combo_ns(evs))])
+	check(all_ok, "every animal throws all three hits at the air")
+	# The finisher only ever follows hit 2: a lone tap is hit 1 again.
+	var sim := duel("tiger", "panda", Vector3.ZERO, Vector3(6, 0, 0))
+	var evs := combo_taps(sim, 1, Vector2(0, -1), 8, 40)
+	evs.append_array(combo_taps(sim, 1, Vector2(0, -1), 8, 30))
+	check(combo_ns(evs) == [1, 1], "two lone taps far apart are two first hits: %s" % str(combo_ns(evs)))
+	done()
+
+
+func event_kinds_in(evs: Array) -> Array:
+	return evs.map(func(e: Dictionary) -> String: return String(e["t"]))
+
+
+func test_combo_window_lapse_ends_it() -> void:
+	print("combo: letting the window lapse ends the Combo")
+	var sim := duel("rabbit", "panda", Vector3.ZERO, Vector3(6, 0, 0))
+	var r: Fighter = sim.fighters[1]
+	combo_taps(sim, 1, Vector2(0, -1), 3, 0)
+	var in_window := false
+	for i in 30:
+		sim.step({1: frame()})
+		if r.state == Fighter.State.NORMAL and r.combo_window > 0.0:
+			in_window = true
+	check(in_window, "after the hit, a window opens")
+	check(r.combo_hit == 0 and r.combo_window == 0.0, "then it lapses and the Combo is over")
+	var evs := combo_taps(sim, 1, Vector2(0, -1), 3, 10)
+	check(combo_ns(evs) == [1], "the next tap starts a new Combo: %s" % str(combo_ns(evs)))
+	# Dodging in the window ends it too.
+	sim.step({1: frame(Vector2(1, 0), Vector2.ZERO, false, true)})
+	check(r.state == Fighter.State.DODGE and r.combo_hit == 0, "a Dodge in the window ends it")
+	done()
+
+
+func test_combo_charging_still_swings() -> void:
+	print("combo: holding Swing still charges a normal Swing")
+	var sim := duel("panda", "tiger", Vector3.ZERO, Vector3(0, 0, -1.5))
+	var evs := []
+	for i in 12:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1), true)})
+		evs.append_array(sim.events)
+	sim.step({1: frame(Vector2.ZERO, Vector2(0, -1), false)})
+	evs.append_array(sim.events)
+	check(event_kinds_in(evs).has("swing") and combo_ns(evs).is_empty(), "a held Swing is a Swing, not a Combo")
+	check((sim.fighters[1] as Fighter).state == Fighter.State.SWING, "the swinger is in its Swing")
+	# Holding Swing on through a Combo hit ends the Combo in a charge.
+	var c := duel("panda", "tiger", Vector3.ZERO, Vector3(6, 0, 0))
+	var p: Fighter = c.fighters[1]
+	combo_taps(c, 1, Vector2(0, -1), 3, 0)
+	var held_into_charge := false
+	for i in 30:
+		c.step({1: frame(Vector2.ZERO, Vector2(0, -1), i >= 2)})
+		if p.state == Fighter.State.CHARGING:
+			held_into_charge = true
+			break
+	check(held_into_charge and p.combo_hit == 0, "pressing and holding through the hit charges instead, ending the Combo")
+	done()
+
+
+func test_combo_parry_ends_it() -> void:
+	print("combo: a Parry turns a hit back and ends the Combo")
+	var sim := duel("panda", "tiger", Vector3.ZERO, Vector3(0, 0, -1.3))
+	var p: Fighter = sim.fighters[1]
+	var parry := func(_k: int) -> InputFrame:
+		return frame(Vector2.ZERO, Vector2.ZERO, false, false, p.state == Fighter.State.COMBO and p.combo_hit == 2)
+	var evs := combo_taps(sim, 3, Vector2(0, -1), 8, 30, parry)
+	check(event_kinds_in(evs).has("parry"), "the tiger parries hit 2")
+	check(combo_ns(evs, "hit") == [1], "only hit 1 landed: %s" % str(combo_ns(evs, "hit")))
+	check(not combo_ns(evs).has(3), "and no finisher follows: %s" % str(combo_ns(evs)))
+	check(p.combo_hit == 0, "the panda's Combo is over")
+	done()
+
+
+func test_combo_finisher_knocks_back_more() -> void:
+	print("combo: every animal's finisher knocks back far harder than hits 1 and 2")
+	var all_ok := true
+	for n: String in Rules.ANIMALS:
+		var sim := duel(n, "tiger", Vector3.ZERO, Vector3(0, 0, -1.0))
+		var t: Fighter = sim.fighters[2]
+		var speeds := {}
+		for k in 24 + 30:
+			sim.step({1: frame(Vector2.ZERO, Vector2(0, -1), k < 24 and k % 8 < 2)})
+			for ev: Dictionary in sim.events:
+				if String(ev["t"]) == "hit" and ev.has("combo"):
+					speeds[int(ev["combo"])] = Vector2(t.vel.x, t.vel.z).length()
+		var ok := speeds.size() == 3 and float(speeds[3]) > 2.5 * maxf(float(speeds[1]), float(speeds[2]))
+		if not ok:
+			all_ok = false
+		print("    %s: %s" % [n, str(speeds)])
+	check(all_ok, "each finisher launches 2.5x harder than the light hits")
+	done()
+
+
+func test_combo_numbers_stay_under_a_full_charge() -> void:
+	print("combo: lights quick, heavies slow; no Combo out-hits a full charge")
+	var all_ok := true
+	var half := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, 0.5)
+	var tap := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, Rules.SWING_MIN_CHARGE)
+	var length := {}
+	for n: String in Rules.ANIMALS:
+		var hits: Array = Rules.combo(n).get("hits", [])
+		if hits.size() != 3 or String(Rules.combo(n).get("name", "")) == "":
+			all_ok = false
+			printerr("    %s has no named three-hit Combo" % n)
+			continue
+		var drain := 0.0
+		var time := 0.0
+		for h: Dictionary in hits:
+			drain += float(h["drain"])
+			time += float(h["startup"]) + float(h["active"]) + float(h["recovery"])
+		var fin: Dictionary = hits[2]
+		if drain >= Rules.DRAIN_MAX or float(fin["knock"]) >= half or float(fin["knock"]) <= tap \
+				or float(hits[0]["knock"]) > 0.5 * tap:
+			all_ok = false
+			printerr("    %s: drain %.1f, finisher %.1f, light %.1f" % [n, drain, float(fin["knock"]), float(hits[0]["knock"])])
+		var arch := Rules.archetype_of(n)
+		length[arch] = maxf(float(length.get(arch, 0.0)), time)
+		if arch == "light":
+			length["light_max"] = maxf(float(length.get("light_max", 0.0)), time)
+		elif arch == "heavy":
+			length["heavy_min"] = minf(float(length.get("heavy_min", 99.0)), time)
+	check(all_ok, "three hits drain less than a full charge (%.0f); finishers knock between a tap (%.1f) and a half charge (%.1f)"
+		% [Rules.DRAIN_MAX, tap, half])
+	check(float(length["light_max"]) < float(length["heavy_min"]),
+		"every Light Combo is quicker than every Heavy one (%.2f s < %.2f s)" % [length["light_max"], length["heavy_min"]])
+	done()
+
+
+func test_combo_mouse_finisher_passes_through() -> void:
+	print("combo: Xiao Shu's Nibble Dash scurries through the target and knocks it back behind him")
+	var sim := duel("mouse", "tiger", Vector3.ZERO, Vector3(0, 0, -1.0))
+	var m: Fighter = sim.fighters[1]
+	var t: Fighter = sim.fighters[2]
+	var vz := 0.0
+	var ghost := false
+	for k in 24 + 30:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1), k < 24 and k % 8 < 2)})
+		ghost = ghost or m.is_ghost()
+		for ev: Dictionary in sim.events:
+			if String(ev["t"]) == "hit" and int(ev.get("combo", 0)) == 3:
+				vz = t.vel.z
+	check(ghost, "he slips through (no sumo shove) while he dashes")
+	check(m.pos.z < t.pos.z - 0.5, "he ends up past the tiger (mouse z %.2f, tiger z %.2f)" % [m.pos.z, t.pos.z])
+	check(vz > 2.0, "the tiger is knocked back behind him, the way he came (vz %.1f)" % vz)
+	done()
+
+
+func test_combo_elephant_sweep_hits_a_half_circle() -> void:
+	print("combo: Lao Heffalump's trunk sweep hits a half circle, the slaps only ahead")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "elephant"}, {"id": 2, "animal": "tiger"}, {"id": 3, "animal": "tiger"}])
+	var side := Vector2(sin(deg_to_rad(80.0)), -cos(deg_to_rad(80.0))) * 1.8
+	var back := Vector2(sin(deg_to_rad(135.0)), -cos(deg_to_rad(135.0))) * 1.8
+	(sim.fighters[1] as Fighter).pos = Vector3.ZERO
+	(sim.fighters[2] as Fighter).pos = Vector3(side.x, 0, side.y)
+	(sim.fighters[3] as Fighter).pos = Vector3(back.x, 0, back.y)
+	sim.phase = RoundSim.Phase.FIGHT
+	var evs := combo_taps(sim, 3, Vector2(0, -1), 10)
+	var on_side: Array = []
+	var on_back: Array = []
+	for e: Dictionary in evs:
+		if String(e["t"]) == "hit":
+			(on_side if int(e["to"]) == 2 else on_back).append(int(e.get("combo", 0)))
+	check(on_side == [3], "the fighter off to the side (80 deg) is caught only by the sweep: %s" % str(on_side))
+	check(on_back.is_empty(), "the one behind (135 deg) is not")
+	done()
+
+
+func test_combo_spares_teammates() -> void:
+	print("combo: a teammate's Combo passes through (and a teammate's parry does not turn it back)")
+	var sim := team_fight(Vector3.ZERO, Vector3(0, 0, -1.3), 0, 0)
+	var mate: Fighter = sim.fighters[2]
+	var evs := combo_taps(sim, 3, Vector2(0, -1), 8, 30, func(k: int) -> InputFrame:
+		return frame(Vector2.ZERO, Vector2.ZERO, false, false, k == 12))
+	check(combo_ns(evs) == [1, 2, 3], "all three hits are thrown")
+	check(not event_kinds_in(evs).has("hit") and not event_kinds_in(evs).has("parry"), "none hits or is parried")
+	check(is_equal_approx(mate.balance, Rules.BALANCE_MAX) and mate.state != Fighter.State.KNOCKBACK, "the teammate is untouched")
+	done()
+
+
+func test_combo_prediction_replay() -> void:
+	print("combo: the client's replay from a snapshot taken mid-Combo matches the server, for every animal")
+	var all_ok := true
+	for n: String in Rules.ANIMALS:
+		for start in [20, 25, 29, 33]:
+			var inputs: Array[InputFrame] = []
+			for k in 90:
+				var aim := Vector2(sin(k * 0.3), -cos(k * 0.2)).normalized()
+				inputs.append(frame(Vector2(0.6, 0.2) if k > 60 else Vector2.ZERO, aim, (k % 7) < 2 and k > 15))
+			var server := animal_fighter(n, Vector3.ZERO)
+			var snapshot: Array = []
+			for i in inputs.size():
+				server.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS)
+				if i == start:
+					snapshot = server.to_array()
+			var client := Fighter.new()
+			client.set_animal(n)
+			client.apply_array(snapshot)
+			for i in range(start + 1, inputs.size()):
+				client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS)
+			if not (client.pos.is_equal_approx(server.pos) and client.state == server.state
+					and client.combo_hit == server.combo_hit and is_equal_approx(client.combo_window, server.combo_window)):
+				all_ok = false
+				printerr("    %s from tick %d diverged" % [n, start])
+	check(all_ok, "replays match for all %d animals" % Rules.ANIMALS.size())
+	done()
+
+
+func test_combo_snapshot_round_trip() -> void:
+	print("combo: the Combo's state survives the snapshot; older arrays load with none")
+	var f := animal_fighter("frog", Vector3(1, 0, 2))
+	f.state = Fighter.State.COMBO
+	f.combo_hit = 2
+	f.combo_queued = true
+	var g := Fighter.new()
+	g.set_animal("frog")
+	g.apply_array(f.to_array())
+	check(g.combo_hit == 2 and g.combo_queued and g.state == Fighter.State.COMBO, "hit 2 under way, next one queued")
+	f.state = Fighter.State.NORMAL
+	f.combo_queued = false
+	f.combo_window = 0.21
+	g.apply_array(f.to_array())
+	check(g.combo_hit == 2 and is_equal_approx(g.combo_window, 0.21) and not g.combo_queued, "the window's time left")
+	var old := f.to_array().slice(0, 21)
+	var h := Fighter.new()
+	h.set_animal("frog")
+	h.combo_hit = 3
+	h.combo_window = 1.0
+	h.apply_array(old)
+	check(h.combo_hit == 0 and h.combo_window == 0.0, "a 21-entry array (before Combos) means no Combo")
+	done()
+
+
+func test_combo_bots_use_it() -> void:
+	print("combo: bots throw whole Combos at close range now and then")
+	var finishers := {}
+	for n: String in ["panda", "monkey", "frog"]:
+		var me := animal_fighter(n, Vector3(0, 0, 1.3))
+		var brain := BotBrain.new(5)
+		brain.cut_keen = 0.0
+		finishers[n] = 0
+		for k in 900:
+			# A dummy opponent standing still in the middle.
+			var at := Vector3.ZERO
+			var f := InputFrame.new()
+			brain.think(me, [{"pos": at, "state": Fighter.State.NORMAL}], Rules.ARENA_RADIUS, f)
+			me.step(f, Rules.DT, Rules.ARENA_RADIUS)
+			if me.combo_strike == 3:
+				finishers[n] = int(finishers[n]) + 1
+			if not me.is_in():
+				break
+	check(finishers.values().min() >= 2, "each bot threw whole Combos in 30 s at close range: %s" % str(finishers))
 	done()

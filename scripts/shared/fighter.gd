@@ -8,9 +8,14 @@ extends RefCounted
 ## and runs on the server only.
 
 ## FLASH_CUT: the slicing dash of a Flash Cut (untouchable); FLASH_CUT_RECOVERY:
-## the open stand-still after it. Appended last so older state numbers hold.
+## the open stand-still after it. COMBO: one hit of a Combo (combo_hit says
+## which). Appended last so older state numbers hold.
 enum State { NORMAL, CHARGING, SWING, DODGE, PARRY, KNOCKBACK, FALLING, OUT, SIGNATURE,
-	FLASH_CUT, FLASH_CUT_RECOVERY }
+	FLASH_CUT, FLASH_CUT_RECOVERY, COMBO }
+
+## Slack when matching a Combo hit's times (Rules.COMBOS, given to 3 decimals)
+## against the tick clock.
+const COMBO_EPS := 0.005
 
 var id: int = 0
 var archetype: String = "medium"
@@ -42,6 +47,13 @@ var slow_time: float = 0.0
 ## (counting up until it lands); Rules.RECOVERY_SPENT once a Smash took it away.
 ## Synced in the snapshot (it decides whether prediction may use it).
 var recovery_time: float = -1.0
+## Combo (glossary): in State.COMBO the hit (1..3) under way; in NORMAL while
+## combo_window > 0 the hit just finished (a press now throws the next); 0 with
+## no Combo going. combo_queued: Swing was pressed during the hit, so the next
+## one follows at once. All three are synced in the snapshot.
+var combo_hit: int = 0
+var combo_window: float = 0.0
+var combo_queued: bool = false
 
 # Outputs of the last step(), read by RoundSim.
 var released_swing: float = -1.0  ## charge of a swing released this tick, or -1
@@ -68,6 +80,12 @@ var bounce_landed: int = -1
 ## Pouch Punch (a "flurry" signature): the blow (0-based) that lands this
 ## tick, or -1. Output of step(), read by RoundSim.
 var flurry_blow: int = -1
+## Combo: the hit (1..3) that strikes this tick, or 0. Output of step(), read
+## by RoundSim._combo().
+var combo_strike: int = 0
+## Where the current Combo hit started (the mouse's dash runs from here).
+## Set by its own step; not part of the snapshot.
+var combo_from: Vector3 = Vector3.ZERO
 
 static var _no_hazard: Hazard = null
 
@@ -164,9 +182,31 @@ func is_dancing() -> bool:
 	return state == State.SIGNATURE and sig_kind() == "dance"
 
 
-## Passes through other fighters: no sumo shove (Mouse's Scurry).
+## Passes through other fighters: no sumo shove (Mouse's Scurry, or a Combo
+## hit that dashes through, while it dashes).
 func is_ghost() -> bool:
+	if state == State.COMBO and bool(combo_def().get("pass", false)):
+		var h := combo_def()
+		return state_time < float(h["startup"]) + float(h["active"]) - COMBO_EPS
 	return sig_buff > 0.0 and bool(signature().get("ghost", false))
+
+
+## The current (or just finished) Combo hit's numbers (Rules.COMBOS); {} if none.
+func combo_def() -> Dictionary:
+	return Rules.combo_hit(animal, combo_hit)
+
+
+## Whether this animal has a Combo.
+func has_combo() -> bool:
+	return Rules.combo_hits(animal) > 0
+
+
+## A Parry turned this fighter's Combo hit back: the Combo is over. Server only
+## (the turn-back's knockback has already ended the hit).
+func combo_end() -> void:
+	combo_hit = 0
+	combo_window = 0.0
+	combo_queued = false
 
 
 ## The signature stops early (a stop-dash struck someone). Server only.
@@ -211,6 +251,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	cut_started = false
 	bounce_landed = -1
 	flurry_blow = -1
+	combo_strike = 0
 	var swing_pressed := input.swing and not prev_swing
 	var dodge_pressed := input.dodge and not prev_dodge
 	var parry_pressed := input.parry and not prev_parry
@@ -230,6 +271,10 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 		recovery_time = minf(recovery_time + dt, Rules.RECOVERY_SPENT - 1.0)
 	if is_in() and since_hit >= Rules.BALANCE_REGEN_DELAY:
 		balance = minf(Rules.BALANCE_MAX, balance + Rules.BALANCE_REGEN * dt)
+	if combo_window > 0.0 and state == State.NORMAL:
+		combo_window = maxf(0.0, combo_window - dt)
+		if combo_window <= 0.0:
+			combo_end()  # the window lapsed
 
 	match state:
 		State.NORMAL, State.CHARGING:
@@ -245,6 +290,8 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 		State.SWING:
 			if state_time >= Rules.SWING_RECOVERY:
 				_enter(State.NORMAL)
+		State.COMBO:
+			_combo_step(input, dt, swing_pressed, hz)
 		State.DODGE:
 			pos += vel * dt
 			_hit_solid(hz)
@@ -353,10 +400,11 @@ func eliminate() -> void:
 
 
 func to_array() -> Array:
-	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2) | (int(prev_signature) << 3)
+	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2) | (int(prev_signature) << 3) \
+		| (int(combo_queued) << 4)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
 		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
-		sig_cooldown, sig_buff, slow_time, recovery_time]
+		sig_cooldown, sig_buff, slow_time, recovery_time, combo_hit, combo_window]
 
 
 func apply_array(a: Array) -> void:
@@ -375,11 +423,14 @@ func apply_array(a: Array) -> void:
 	prev_dodge = flags & 2 != 0
 	prev_parry = flags & 4 != 0
 	prev_signature = flags & 8 != 0
+	combo_queued = flags & 16 != 0
 	parry_cooldown = float(a[16])
 	sig_cooldown = float(a[17]) if a.size() > 17 else 0.0
 	sig_buff = float(a[18]) if a.size() > 18 else 0.0
 	slow_time = float(a[19]) if a.size() > 19 else 0.0
 	recovery_time = float(a[20]) if a.size() > 20 else -1.0
+	combo_hit = int(a[21]) if a.size() > 21 else 0
+	combo_window = float(a[22]) if a.size() > 22 else 0.0
 
 
 func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool, sig_pressed: bool, hz: Hazard) -> void:
@@ -404,12 +455,20 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 	if state == State.CHARGING:
 		if input.swing:
 			charge = minf(1.0, charge + dt / stat("charge_time"))
+		elif state_time <= Rules.COMBO_TAP_TIME + 0.0001 and has_combo():
+			# Released as a tap: not a weak Swing but a Combo's first hit.
+			charge = 0.0
+			_start_combo_hit(1, input)
+			return
 		else:
 			released_swing = maxf(charge, Rules.SWING_MIN_CHARGE)
 			charge = 0.0
 			_enter(State.SWING)
 			return
 	elif swing_pressed:
+		if combo_window > 0.0 and combo_hit >= 1 and combo_hit < Rules.combo_hits(animal):
+			_start_combo_hit(combo_hit + 1, input)  # pressed in the window: the next hit
+			return
 		charge = 0.0
 		_enter(State.CHARGING)
 
@@ -457,6 +516,7 @@ func _start_flash_cut() -> void:
 
 
 func _start_signature(input: InputFrame) -> void:
+	combo_end()  # a Signature ends a Combo (a "buff" keeps the state, so say so here)
 	sig_cooldown = sig_value("cooldown")
 	sig_started = true
 	charge = 0.0
@@ -796,6 +856,66 @@ func _flurry_step(input: InputFrame, dt: float, hz: Hazard) -> void:
 		end_signature()
 
 
+# --- Combo (glossary: Combo) -------------------------------------------------
+
+## Throws hit n of this animal's Combo: faces the aim, then the hit runs in
+## _combo_step.
+func _start_combo_hit(n: int, input: InputFrame) -> void:
+	if input.aim.length_squared() > 0.0001:
+		facing = input.aim.normalized()
+	combo_hit = n
+	combo_window = 0.0
+	combo_queued = false
+	combo_from = pos
+	vel = Vector3.ZERO
+	_enter(State.COMBO)
+
+
+## One tick of a Combo hit (Rules.COMBOS): steps `step` metres along facing
+## over the startup (a solid stops it; off the edge it falls, like a Dodge),
+## strikes on the tick the startup ends (combo_strike, RoundSim), and holds for
+## the active and recovery times. A Swing press during the hit queues the next
+## one, which follows at once; otherwise the window opens (State.NORMAL with
+## combo_window), unless Swing is still held: then it charges, ending the Combo.
+func _combo_step(input: InputFrame, dt: float, swing_pressed: bool, hz: Hazard) -> void:
+	var h := combo_def()
+	if h.is_empty():
+		combo_end()
+		_enter(State.NORMAL)
+		return
+	var n := combo_hit
+	var last := n >= Rules.combo_hits(animal)
+	if swing_pressed and not last:
+		combo_queued = true
+	var startup := float(h["startup"])
+	var moving := clampf(state_time, 0.0, startup) - clampf(state_time - dt, 0.0, startup)
+	if moving > 0.0 and float(h["step"]) > 0.0:
+		var speed := float(h["step"]) / startup
+		vel = Vector3(facing.x, 0.0, facing.y) * speed
+		pos.x += vel.x * moving
+		pos.z += vel.z * moving
+		_hit_solid(hz)
+	else:
+		vel = Vector3.ZERO
+		_drift_only(dt, hz)
+	if state_time >= startup - COMBO_EPS and state_time - dt < startup - COMBO_EPS:
+		combo_strike = n
+	if state_time < startup + float(h["active"]) + float(h["recovery"]) - COMBO_EPS:
+		return
+	vel = Vector3.ZERO
+	if combo_queued and not last:
+		_start_combo_hit(n + 1, input)
+	elif input.swing:
+		charge = 0.0
+		_enter(State.CHARGING)  # held on: a charge, and the Combo is over
+	else:
+		_enter(State.NORMAL)
+		if last:
+			combo_end()
+		else:
+			combo_window = Rules.COMBO_WINDOW
+
+
 ## Standing still: only a slope's drift moves the fighter.
 func _drift_only(dt: float, hz: Hazard) -> void:
 	var drift := hz.drift(pos)
@@ -889,5 +1009,7 @@ func _start_falling() -> void:
 
 
 func _enter(new_state: int) -> void:
+	if new_state != State.COMBO and new_state != State.NORMAL:
+		combo_end()  # charging, dodging, parrying, a Signature or being hit ends a Combo
 	state = new_state
 	state_time = 0.0

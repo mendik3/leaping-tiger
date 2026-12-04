@@ -937,6 +937,97 @@ const UMBRELLA_WHACK_CHARGE := 0.55
 const UMBRELLA_WHACK_DRAIN := 0.8
 const UMBRELLA_WHACK_LIFT := 0.7
 
+# Combo (glossary: Combo): a Swing released as a tap (within COMBO_TAP_TIME of
+# pressing, before it has really charged) is not a weak Swing but the first hit
+# of the animal's own three-hit Combo. Pressing Swing again during a hit (it is
+# buffered) or within COMBO_WINDOW after it throws the next hit; letting the
+# window lapse, being hit, dodging, parrying, a Signature or holding Swing to
+# charge ends it. Holding to charge still gives the usual charged Swing, spin
+# or Flash Cut. Hits 1 and 2 are quick, mostly drain Balance and barely move
+# anyone (so the next one still reaches, and they may whiff and still chain);
+# hit 3 is the finisher that knocks back. Fighter.step() runs the timing and
+# the steps (predicted, ADR 0003); RoundSim._combo() strikes (server). Each
+# hit is a strike like a Swing's: a Parry turns it back (and ends the Combo),
+# teammates are spared (ADR 0006), and it sweeps the Arena's props like a
+# Swing of COMBO_PROP_CHARGE (COMBO_FINISH_PROP_CHARGE for the finisher).
+## Released this soon after pressing Swing (s): a tap, so a Combo's first hit.
+const COMBO_TAP_TIME := 0.17
+## Seconds after a hit's recovery in which a press still throws the next hit.
+const COMBO_WINDOW := 0.35
+const COMBO_PROP_CHARGE := 0.1
+const COMBO_FINISH_PROP_CHARGE := 0.5
+## Each animal's Combo: its name and three hits, in order. Per hit:
+##   startup, active, recovery  seconds: the wind-up (it strikes on the tick
+##                    the startup ends), the blow held out, then the recovery
+##                    before the next hit can come (the whole hit is locked).
+##   range, arc       reach (m, to the target's edge) and degrees round facing.
+##   step             metres stepped forward along facing during the startup.
+##   knock            launch speed (m/s, before weight, Balance and the
+##                    archetype's power) like a Swing's: one of minimum charge
+##                    would be about 3.9, a half-charged one 6, a full one 9.
+##   drain            Balance taken (a minimum-charge Swing would take about 10.5).
+##   lift             knockback lift multiplier (the animal's Trait applies too).
+## Flags: `pass` the step is a dash straight through the target (the fighter
+## slips through fighters, no sumo shove), striking every opponent within
+## `range` of its path; `back` knocks them along -facing (behind the dasher);
+## `ahead` straight along facing instead of away from the striker; `pulse` a
+## Shockwave after the strike (see SHOCKWAVES for its keys).
+## Lights are quicker, Heavies slower and harder; no Combo out-hits a full charge
+## (three hits drain about 17-23 Balance against a full charge's 25, and the
+## finisher knocks back less than a half-charged Swing).
+const COMBOS := {
+	"panda": {"name": "Belly Bounce", "hits": [
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.333, "range": 1.5, "arc": 120.0, "step": 0.45, "knock": 5.6, "drain": 9.0, "lift": 1.5}]},
+	"bear": {"name": "Paw Swipe Flurry", "hits": [
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.267, "active": 0.1, "recovery": 0.333, "range": 1.9, "arc": 70.0, "step": 0.3, "knock": 5.3, "drain": 10.0, "lift": 0.7}]},
+	"rhino": {"name": "Horn Hook", "hits": [
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.4, "arc": 70.0, "step": 0.2, "knock": 1.4, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.5, "arc": 70.0, "step": 0.1, "knock": 1.2, "drain": 6.0, "lift": 2.0},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.333, "range": 1.4, "arc": 90.0, "step": 1.0, "knock": 5.6, "drain": 9.0, "lift": 0.4, "ahead": true}]},
+	"elephant": {"name": "Trunk Whip", "hits": [
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.1, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 5.5, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.1, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 5.5, "lift": 0.4},
+		{"startup": 0.267, "active": 0.1, "recovery": 0.333, "range": 2.3, "arc": 180.0, "step": 0.0, "knock": 4.6, "drain": 8.0, "lift": 0.6}]},
+	"tiger": {"name": "Claw Rake", "hits": [
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.2, "active": 0.1, "recovery": 0.267, "range": 1.7, "arc": 360.0, "step": 0.0, "knock": 4.8, "drain": 8.0, "lift": 0.7}]},
+	"monkey": {"name": "Staff Twirl", "hits": [
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 2.1, "arc": 40.0, "step": 0.15, "knock": 1.1, "drain": 5.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.8, "arc": 160.0, "step": 0.0, "knock": 1.3, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.267, "range": 1.4, "arc": 90.0, "step": 1.2, "knock": 5.0, "drain": 8.5, "lift": 1.2}]},
+	"crane": {"name": "Wing Fan", "hits": [
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 5.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 5.5, "lift": 0.4},
+		{"startup": 0.2, "active": 0.1, "recovery": 0.267, "range": 2.4, "arc": 50.0, "step": 0.2, "knock": 5.0, "drain": 9.0, "lift": 0.8}]},
+	"kangaroo": {"name": "One-Two Tail Kick", "hits": [
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 5.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 5.5, "lift": 0.4},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.267, "range": 1.8, "arc": 90.0, "step": 0.0, "knock": 5.2, "drain": 9.0, "lift": 0.6}]},
+	"rabbit": {"name": "Guitar Strum Combo", "hits": [
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 5.0, "lift": 0.4},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 5.0, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.6, "arc": 120.0, "step": 0.0, "knock": 4.4, "drain": 7.0, "lift": 0.6,
+			"pulse": {"range": 2.8, "arc": 120.0, "speed": 3.0, "lift": 0.2, "drain": 2.0}}]},
+	"mouse": {"name": "Nibble Dash", "hits": [
+		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 5.0, "lift": 0.3},
+		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 5.0, "lift": 0.3},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.267, "range": 0.35, "arc": 0.0, "step": 2.4, "knock": 4.6, "drain": 7.0, "lift": 0.5,
+			"pass": true, "back": true}]},
+	"frog": {"name": "Ping, Pong, Smash", "hits": [
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 5.0, "lift": 0.4},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 5.0, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.6, "arc": 110.0, "step": 0.2, "knock": 5.0, "drain": 8.0, "lift": 0.5}]},
+	"duck": {"name": "Umbrella Scolding", "hits": [
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 5.0, "lift": 0.4},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 5.0, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.7, "arc": 140.0, "step": 0.1, "knock": 4.8, "drain": 8.0, "lift": 0.6}]},
+}
+
 
 static func archetype(name: String) -> Dictionary:
 	return ARCHETYPES.get(name, ARCHETYPES["medium"])
@@ -988,3 +1079,19 @@ static func clean_arena(id: String) -> String:
 ## A room's arena choice: an arena id or RANDOM_ARENA.
 static func clean_arena_choice(id: String) -> String:
 	return id if id == RANDOM_ARENA else clean_arena(id)
+
+
+## An animal's Combo (see COMBOS); {} for an unknown animal.
+static func combo(animal_name: String) -> Dictionary:
+	return COMBOS.get(animal_name, {})
+
+
+## Hit n (1 = the first, 3 = the finisher) of an animal's Combo; {} if none.
+static func combo_hit(animal_name: String, n: int) -> Dictionary:
+	var hits: Array = combo(animal_name).get("hits", [])
+	return hits[n - 1] if n >= 1 and n <= hits.size() else {}
+
+
+## How many hits an animal's Combo has (0: none).
+static func combo_hits(animal_name: String) -> int:
+	return (combo(animal_name).get("hits", []) as Array).size()

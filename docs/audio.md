@@ -134,6 +134,40 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 | `ui_click.wav` | Menu and Room button presses | 0.08 s | Soft muyu (temple wooden fish) tap on D6. Non-positional; the client plays it at -3 dB |
 | `ui_join.wav` | A friend joined the Room | 0.6 s | Two guzheng plucks, D5 then A5. Non-positional |
 
+### Combo hits
+
+Every Fighter has a 3-hit Combo (tap Swing three times): hits 1 and 2 are quick light blows, hit 3 the finisher. Each Combo hit plays the animal's layer as it strikes (the client's `combo` event, so a miss sounds too), and a landed one adds the generic hit body (`hit_N`, softer and pitched up for hits 1-2, and the hit note) **under it**, so the lights are small characterful layers (their lows are thinned out above about 450 Hz, the body already has the thump) and the finishers are bigger. The client plays `combo_<animal>_1` for hit 1, `combo_<animal>_2` for hit 2 if the file exists (otherwise `_1` at `pitch_scale` about 1.12), and `combo_<animal>_3` for the finisher. Play them at about -2 dB for the own Fighter and -5 dB for others, with a small random `pitch_scale` (0.95–1.05) on hits 1–2 only (the finishers' pitched parts are tuned to the key). A finisher's impact sits about 50 ms in (60–70 ms for the Rhino and the Elephant), after a short wind-up, so it still lands with the hit body. Pitched parts use D minor pentatonic. Rendered by `make_sfx.py` (`combo_*`); peaks -1 dBFS. `combo_rabbit_3` and `combo_mouse_1` are denser than the rest (about 4-6 dB louder at the same peak), so the client plays them 4 dB and 3 dB lower (`Client._combo_fx`).
+
+| File | When it plays | Length | How it is built |
+|---|---|---|---|
+| `combo_panda_1.wav` | Master Bao's Combo, paw jab (hits 1–2) | 0.18 s | Soft furry pat: a muffled slap and a brush of fur over a low wood tok on D5 (A4 under it) |
+| `combo_panda_3.wav` | Master Bao's Combo, the Belly Bounce finisher (hit 3) | 0.55 s | Big rubbery "BOI-OING": a twangy spring leaping D3 → D4 and settling on A3 with a wobble, through a sweeping "boi-oing" mouth filter, a soft belly thump and a rubbery slap |
+| `combo_bear_1.wav` | Captain Salmon's Combo, claw swipe (hits 1–2) | 0.2 s | Quick swish and a grainy claw scratch sliding down from 6.5 to 2.5 kHz |
+| `combo_bear_3.wav` | Captain Salmon's Combo, two-handed overhead slam (hit 3) | 0.55 s | A downward whump of air into a heavy thud: crack, dirt crunch, deep falling thump, wood knocks on D4 and A5, driven |
+| `combo_rhino_1.wav` | Iron Horn's Combo, headbutt (hits 1–2) | 0.2 s | Hard knock and a hollow horn "clonk" (inharmonic modes on A5) over a short skull thump |
+| `combo_rhino_3.wav` | Iron Horn's Combo, shoulder-charge finisher (hit 3) | 0.55 s | Two quick stomping steps and a rush of air into a heavy body thud (crunch, deep thump, wood knock on A4), then a last stomp as he ploughs on |
+| `combo_elephant_1.wav` | Lao Heffalump's Combo, trunk slap (hits 1–2) | 0.2 s | Wet rubbery slap: a sharp slap and a squelch whose formant drops 2.2 kHz → 500 Hz |
+| `combo_elephant_3.wav` | Lao Heffalump's Combo, wide trunk sweep (hit 3) | 0.6 s | Broad whoosh swinging round into a big wet slap and thump, then a tiny trumpet toot A4 → D5 |
+| `combo_tiger_1.wav` | Tig-Hu's Combo, claw rake (hits 1–2) | 0.22 s | Three fast scratchy rakes 45 ms apart, each sliding a little lower |
+| `combo_tiger_3.wav` | Tig-Hu's Combo, spinning tail whip (hit 3) | 0.5 s | A whirling whoosh (band circling at 12 Hz) into a sharp whip crack (broadband click, bright noise, a falling 4 kHz zing) and a small body smack, the whirl trailing off |
+| `combo_monkey_1.wav` | Xiao Wukong's Combo, staff poke (hit 1) | 0.15 s | Quick dry wooden tok on C6 with D6 over it |
+| `combo_monkey_2.wav` | Xiao Wukong's Combo, twirling sweep (hit 2) | 0.26 s | A light tok on A5 as the staff clips, then it whirrs on round (whup-whup-whup, slowing and falling) |
+| `combo_monkey_3.wav` | Xiao Wukong's Combo, pole-vault kick (hit 3) | 0.55 s | The staff flexing with a springy boing (D4 → A4, ringing on), a short whoosh up and a hard kick thwack |
+| `combo_crane_1.wav` | Lady Lotus's Combo, wing slap (hits 1–2) | 0.2 s | Fluttering feather flap (noise chopped at 45 Hz) into a light, bright slap |
+| `combo_crane_3.wav` | Lady Lotus's Combo, long-legged crane kick (hit 3) | 0.45 s | A thin rising whoosh of the leg, a crisp snap, then an elegant dizi flick from D6 up to A6 |
+| `combo_kangaroo_1.wav` | Roo-Roo's Combo, bare-paw jab (hits 1–2) | 0.15 s | Quick light "pap": a hand slap with a short hollow ring near 1.5 kHz (no glove, unlike `kangaroo_punch`) |
+| `combo_kangaroo_3.wav` | Roo-Roo's Combo, tail-lean double-foot kick (hit 3) | 0.55 s | The tail taking the weight with a springy creak and a little boing (D4 → F4), then two hard foot thwacks 70 ms apart |
+| `combo_rabbit_1.wav` | Jade Rabbit's Combo, guitar-neck jab (hits 1–2) | 0.18 s | Wooden knock on D5 and the strings buzzing palm-muted (D3/A3 electric pipa, driven) |
+| `combo_rabbit_3.wav` | Jade Rabbit's Combo, power-strum finisher (hit 3) | 0.6 s | One bright distorted D power chord (D4 A4 D5 on the jade electric pipa through the amp, as in `rabbit_riff`) with a short ring, over a sound-pulse "whoomph" (low swell and a soft taiko) |
+| `combo_mouse_1.wav` | Xiao Shu's Combo, lightning nibble (hits 1–2) | 0.13 s | Three-click teeth crunch and a tiny "nyip" squeak A6 → D7 |
+| `combo_mouse_3.wav` | Xiao Shu's Combo, scurry-through (hit 3) | 0.45 s | A squeaky bump as she slips through ("eep!", D6 → F6 → D6), a patter of tiny feet and a whoosh rushing past, bright then duller |
+| `combo_frog_1.wav` | Lily-Za's Combo, ping-pong "PIK" (hit 1) | 0.12 s | High bright celluloid tap: A7 shell ring with an A6 cavity; shorter and higher than `pingpong_pok` |
+| `combo_frog_2.wav` | Lily-Za's Combo, the answering "POK" (hit 2) | 0.14 s | Lower, hollower tap: D7 ring, D6 cavity, a little paddle wood on D5 |
+| `combo_frog_3.wav` | Lily-Za's Combo, forehand smash (hit 3) | 0.58 s | Whippy swish into a hard SMACK (crack, the ball's shell ring on E7 over its E6 cavity, as in `pingpong_pok`; E is the key's passing note), paddle wood on D5, thump), then the ball skittering away on D7 F7 G7 |
+| `combo_duck_1.wav` | Auntie Yaya's Combo, umbrella poke (hit 1) | 0.18 s | Rustle of folded cloth and the tip's tok on C6 (D6 over it) |
+| `combo_duck_2.wav` | Auntie Yaya's Combo, poke and scold (hit 2) | 0.32 s | The poke (tok on G5) and a short tutting "quack!" F5 → G5 → D5 (formant voice from `make_voice.py`) |
+| `combo_duck_3.wav` | Auntie Yaya's Combo, full umbrella swing (hit 3) | 0.55 s | Cloth whoosh into a fluttering "FWAP", the solid shaft tok (A4 with D5), a thump and a little boing D5 → A5 |
+
 ### Pick calls
 
 Rendered by `tools/audio/make_picks.py` to `assets/audio/sfx/pick_<animal>.wav` (16-bit, 44.1 kHz, mono; seed per file, byte-identical between runs). Render some with `python3 tools/audio/make_picks.py tiger duck`; `--list` lists them. The voices reuse `make_voice.py` (formant voice, trumpet, squeak, croak, quack), the tail the guzheng and wood tok from `make_sfx.py`, and the levels the loudness meter and limiter from `make_victory.py`.
