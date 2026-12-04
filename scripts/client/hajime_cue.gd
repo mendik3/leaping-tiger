@@ -42,8 +42,9 @@ func _draw() -> void:
 	if _t >= LIFE or size.x < 1.0 or size.y < 1.0:
 		return
 	var sz := size
-	var unit := minf(sz.x, sz.y)
-	var centre := Vector2(sz.x * 0.5, sz.y * 0.4)
+	# In the top band, not over the fight in the middle.
+	var unit := minf(sz.x, sz.y) * 0.62
+	var centre := Vector2(sz.x * 0.5, sz.y * 0.2)
 	var fade := 1.0 - clampf((_t - 1.2) / (LIFE - 1.2), 0.0, 1.0)
 
 	# 1. Bamboo shoots up from the bottom on both sides, then sways.

@@ -128,6 +128,7 @@ var _charge_bar: ProgressBar
 var _sig_label: Label
 var _cut_hint: Label  ## "Space: Flash Cut" over the charge bar once the charge is full
 var _flash_rect: ColorRect
+var _edge_flash: EdgeFlash
 var _parry_cue: ParryCue
 var _hajime_cue: HajimeCue
 var _twist_cue: TwistCue
@@ -609,10 +610,10 @@ func _is_spinning(id: int) -> bool:
 func _parry_fx(at: Vector3, yours: bool) -> void:
 	_sfx.play("parry")
 	_parry_cue.play(yours)
-	_shake = maxf(_shake, 0.45)
-	_hitstop = 0.09
-	_flash = 1.0
-	_fov_kick = 1.0
+	_shake = maxf(_shake, 0.45 if yours else 0.25)
+	_hitstop = maxf(_hitstop, 0.09 if yours else 0.06)
+	_edge_flash.play(1.0 if yours else 0.4)  # a gold rim, not a full-screen wash
+	_fov_kick = maxf(_fov_kick, 1.0 if yours else 0.5)
 	_fx.ring(at - Vector3(0, 0.9, 0), Color(1.0, 0.85, 0.3, 0.9), 2.8, 0.35, 0.16)
 	_fx.ring(at - Vector3(0, 0.9, 0), Color(1, 1, 1, 0.8), 1.6, 0.2, 0.1)
 	_fx.sparks(at, Color(1.0, 0.82, 0.35), 48, 11.0)
@@ -3188,6 +3189,8 @@ func _build_ui() -> void:
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flash_rect.color = Color(1.0, 0.92, 0.6, 0.0)
 	_hud.add_child(_flash_rect)
+	_edge_flash = EdgeFlash.new()
+	_hud.add_child(_edge_flash)
 	_parry_cue = ParryCue.new()
 	_hud.add_child(_parry_cue)
 	_hajime_cue = HajimeCue.new()

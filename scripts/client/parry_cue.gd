@@ -5,7 +5,7 @@ extends Control
 ## stamp (the character 格, "to parry") that slams down, with a small
 ## brushed caption under it. Client only, look only. Call play().
 
-const LIFE := 0.95
+const LIFE := 0.75
 const SEAL_GLYPH := "格"
 
 var _t: float = LIFE   ## seconds since the cue started; >= LIFE = hidden
@@ -42,9 +42,10 @@ func _draw() -> void:
 		return
 	var sz := size
 	var scale_all := 1.0 if _yours else 0.75
-	var centre := Vector2(sz.x * 0.5, sz.y * 0.38)
-	var unit := minf(sz.x, sz.y) * scale_all
-	var fade := 1.0 - clampf((_t - 0.6) / (LIFE - 0.6), 0.0, 1.0)
+	# In the top band and compact, so the fight in the middle stays clear.
+	var centre := Vector2(sz.x * 0.5, sz.y * 0.17)
+	var unit := minf(sz.x, sz.y) * 0.45 * scale_all
+	var fade := 1.0 - clampf((_t - 0.45) / (LIFE - 0.45), 0.0, 1.0)
 
 	# 1. Gold rays bursting outward (first 0.35 s).
 	var burst := clampf(_t / 0.35, 0.0, 1.0)
@@ -100,7 +101,7 @@ func _draw() -> void:
 		var font := UiStyle.brush_font()
 		# A small brushed caption under the seal.
 		var cap := "PARRY"
-		var cs := int(unit * 0.038)
+		var cs := maxi(16, int(unit * 0.09))
 		var cap_size := font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cs)
 		var cap_at := seal_centre + Vector2(-cap_size.x * 0.5, half * 1.3 + cs * 1.1)
 		draw_string_outline(font, cap_at, cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cs, 6, Color(UiStyle.CREAM, alpha))

@@ -17,6 +17,7 @@ extends Control
 
 const STAMP := 0.16  ## seconds a seal takes to slam down
 const OUT := 0.22  ## seconds to fade away
+const BAND_Y := 0.27  ## the top band, share of the height: clear of the fight in the middle
 
 enum Mode { NONE, ROUND, SUDDEN, RESULT }
 
@@ -129,9 +130,9 @@ func _draw() -> void:
 
 
 func _draw_round(unit: float, fade: float) -> void:
-	var centre := Vector2(size.x * 0.5, size.y * 0.37)
-	var w := unit * 0.6
-	var h := unit * 0.135
+	var centre := Vector2(size.x * 0.5, size.y * BAND_Y)
+	var w := unit * 0.5
+	var h := unit * 0.11
 	# 1. The brush sweeps across, left to right.
 	var paint := ease(clampf(_t / 0.28, 0.0, 1.0), 0.4)
 	var stroke := Rect2(centre - Vector2(w * 0.5, h * 0.5), Vector2(w, h))
@@ -160,26 +161,27 @@ func _draw_round(unit: float, fade: float) -> void:
 	# 4. The countdown digit slams onto an ink splash beneath.
 	if _digit > 0:
 		var dt := clampf(_digit_t / 0.14, 0.0, 1.0)
-		var at := Vector2(centre.x, centre.y + unit * 0.16)
+		# Just past the stroke's dry tail, so it all stays in the top band.
+		var at := Vector2(stroke.end.x + h * 0.45, centre.y)
 		var grow := UiStyle.slam(dt)
 		var life := clampf(1.0 - (_digit_t - 0.7) / 0.3, 0.0, 1.0)
 		var a := fade * clampf(dt * 3.0, 0.0, 1.0) * life
-		var splash := unit * 0.13 * (0.8 + 0.2 * ease(dt, 0.3))
+		var splash := h * 1.25 * (0.8 + 0.2 * ease(dt, 0.3))
 		UiStyle.draw_art(self, "splash", at, Vector2.ONE * splash, Color(UiStyle.INK, 0.8 * a), float(_digit) * 47.0)
 		var font := UiStyle.display_font()
-		var fs := int(unit * 0.085 * grow)
+		var fs := int(h * 0.62 * grow)
 		UiStyle.draw_centred(self, font, at + Vector2(0, -unit * 0.004), str(_digit), fs, Color(UiStyle.CREAM, a),
 			Color(UiStyle.LACQUER, a), maxi(4, fs / 9))
 		UiStyle.draw_centred(self, UiStyle.glyph_font(), at + Vector2(splash * 0.36, splash * 0.3),
-			UiStyle.numeral(_digit), int(unit * 0.03), Color(UiStyle.GOLD, a))
+			UiStyle.numeral(_digit), int(h * 0.26), Color(UiStyle.GOLD, a))
 
 
 func _draw_sudden(unit: float, fade: float) -> void:
 	if fade <= 0.0:
 		return
-	var centre := Vector2(size.x * 0.5, size.y * 0.37)
-	var w := unit * 0.66
-	var h := unit * 0.135
+	var centre := Vector2(size.x * 0.5, size.y * BAND_Y)
+	var w := unit * 0.55
+	var h := unit * 0.11
 	var paint := ease(clampf(_t / 0.22, 0.0, 1.0), 0.4)
 	var jolt := Vector2(sin(_t * 47.0), cos(_t * 39.0)) * unit * 0.006 * maxf(0.0, 1.0 - _t * 1.5)
 	var stroke := Rect2(centre - Vector2(w * 0.5, h * 0.5) + jolt, Vector2(w, h))
@@ -201,10 +203,11 @@ func _draw_result(unit: float, fade: float) -> void:
 	var tex := UiStyle.art("scroll")
 	var tw := float(tex.get_width())
 	var th := float(tex.get_height())
-	var scale_up := 1.18 if _big else 1.0
-	var w := unit * 0.6 * scale_up
+	# A Round's result keeps to the top band; the Match's own is the one big
+	# thing in the middle.
+	var w := unit * (0.7 if _big else 0.46)
 	var h := w * th / tw
-	var centre := Vector2(size.x * 0.5, size.y * 0.34)
+	var centre := Vector2(size.x * 0.5, size.y * (0.34 if _big else BAND_Y))
 	# The match winner's scroll sits on a slow gold glow.
 	if _big:
 		var glow := 0.5 + 0.5 * sin(_t * 3.0)
