@@ -122,7 +122,7 @@ All in the `Net` autoload (`scripts/net/net.gd`):
 | `Net.join_match(text, {"name", "animal", "port"})` | `text` is `"1.2.3.4"`, `"1.2.3.4:7777"` (a hosting player) or `"CODE@1.2.3.4"` (a Room on a dedicated server) |
 | `Net.create_room_on(address, {"name", "animal"})` | A new Room on a dedicated server |
 | `Net.leave()` | Leaves; if this game hosts, closes the Room for everyone |
-| `Net.set_animal(a)`, `set_arena(id)`, `set_twists(on)`, `set_teams(on)`, `set_team(id, team)`, `add_bot()`, `remove_bot()`, `start_match()` | Room settings, sent to the Host |
+| `Net.set_animal(a)`, `set_arena(id)`, `set_twists(on)`, `set_teams(on)`, `set_team(id, team)`, `add_bot()`, `remove_bot()`, `start_match()`, `end_match()` | Room settings, sent to the Host (`end_match`: Esc in a Match, ends it for the whole Room, no winner) |
 | `Net.push_input(frame)` | Every physics tick during a Match: the player's `InputFrame` |
 | `Net.session`, `Net.my_id`, `Net.is_host()`, `Net.room_code` | The running Match (`RollbackSession`; draw `session.snapshot(my_id)` once per tick), your fighter id |
 

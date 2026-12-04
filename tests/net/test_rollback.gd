@@ -115,7 +115,7 @@ func test_determinism_every_arena_and_animal() -> void:
 		var saved: Array = []
 		var after_save: Array[int] = []
 		var replay: Array[Dictionary] = []
-		for i in 1000:
+		for i in 1500:
 			var inp := bot_inputs(a, brains)
 			if i == 500:
 				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
@@ -331,15 +331,17 @@ class Peer:
 		if link == null:
 			return
 		var s := link.session
-		if spoil_at >= 0 and s.tick >= spoil_at and spoiled_at < 0:
-			# Someone else's input, decided wrongly here: this peer drifts out of step.
-			var other: int = s.ids()[0] if s.ids()[0] != id else s.ids()[1]
+		if spoil_at >= 0 and s.tick >= spoil_at and s.tick < spoil_at + 10:
+			# Everyone else's inputs, decided wrongly here for a few ticks (one
+			# alone may change nothing, on a fighter already out or stunned):
+			# this peer drifts out of step.
 			var bad := InputFrame.new()
 			bad.signature = true
 			bad.dodge = true
-			bad.move = Vector2(1, 0)
-			if s.add_canonical(other, s.known(other) + 1, bad.pack()):
-				spoiled_at = s.known(other)
+			bad.move = Vector2(1, 0) if s.tick % 2 == 0 else Vector2(0, -1)
+			for other: int in s.ids():
+				if other != id and s.add_canonical(other, s.known(other) + 1, bad.pack()):
+					spoiled_at = maxi(spoiled_at, s.known(other))
 		link.set_input(brain.think_in_sim(s.match_sim.sim, id))
 		link.physics_tick()
 		sums.merge(s.checksums)
@@ -512,6 +514,33 @@ func test_peers_desync_is_detected_and_resynced() -> void:
 	t.check(int(r["differ"]) > 0, "the spoiled peer's checksum differed from the host's")
 	t.check(int(r["resyncs_sent"]) >= 1 and int(r["resyncs"]) >= 1, "the host sent its state and the peer took it")
 	t.check(int(r["differ_after"]) == 0, "after the resync its checksums agree again")
+	t.done()
+
+
+## Esc in a Match (Net.end_match): the host stops the Match for everyone, no
+## winner, back to fighter select; a new Match can start right away.
+func test_end_match_early_returns_everyone_to_the_lobby() -> void:
+	print("rollback: a player's Esc ends the Match for the whole Room, no winner")
+	var room := Room.new("TEST")
+	var sent: Array = []
+	room.send = func(peer: int, kind: String, data: Variant) -> void: sent.append([peer, kind, data])
+	room.local_id = 1
+	room.add_player(1, "Host", "panda")
+	room.add_player(2, "P2", "tiger")
+	room.add_bot()
+	room.start_match()
+	for i in 40:
+		room.tick()
+	sent.clear()
+	room.end_match_early()
+	room.tick()  # nothing to run, and no error
+	var lobby := sent.filter(func(m: Array) -> bool:
+		return String(m[1]) == "room_state" and String((m[2] as Dictionary)["phase"]) == "lobby")
+	t.check(not room.in_match and room.session == null and room.match_winner == Room.NO_ONE,
+		"the Match is over with no winner")
+	t.check(lobby.size() == 2, "both players were sent the lobby (%d)" % lobby.size())
+	t.check(room.start_match() == "" and room.in_match and room.session != null, "and a new Match starts")
+	room.send = Callable()
 	t.done()
 
 

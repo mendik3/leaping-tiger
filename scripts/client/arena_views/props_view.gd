@@ -167,7 +167,7 @@ func _turn(i: int, moved: Vector3, props: LooseProps, delta: float) -> void:
 			var speed := props.speed(i)
 			if speed > 0.3 or props.height[i] > 0.0:
 				var yaw := Basis(Vector3.UP, speed * 0.9 * delta)
-				var wob := sin(Time.get_ticks_msec() * 0.03 + i) * minf(speed * 0.02, 0.2)
+				var wob := sin(LookTime.now() * 30.0 + i) * minf(speed * 0.02, 0.2)
 				_spin[i] = (yaw * _spin[i]).orthonormalized()
 				_spin[i] = Basis(Vector3.FORWARD, wob * delta * 10.0) * _spin[i]
 			else:

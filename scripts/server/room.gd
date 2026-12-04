@@ -438,6 +438,20 @@ func _on_round_over(ev: Dictionary) -> void:
 	broadcast_state()
 
 
+## A player went back to fighter select (Esc): a host decision, not part of
+## the simulation. The Match stops for everyone, no winner; every player drops
+## their session on the lobby room_state that follows.
+func end_match_early() -> void:
+	if not in_match:
+		return
+	match_winner = NO_ONE
+	match_team = Rules.NO_TEAM
+	in_match = false
+	session = null
+	_gone.clear()
+	broadcast_state()
+
+
 func _end_match() -> void:
 	var winner_name := "nobody"
 	if match_team != Rules.NO_TEAM:

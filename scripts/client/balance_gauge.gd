@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := LookTime.now()
 	var jolt := Vector2(sin(t * 70.0), cos(t * 53.0)) * 6.0 * _shake * _shake
 	var c := Vector2(size.x * 0.5, SIZE * 0.5 + 4.0) + jolt
 	var r := SIZE * 0.5

@@ -128,6 +128,12 @@ func set_team(id: int, team: int) -> void:
 	_request("set_team", [id, team])
 
 
+## Ends the running Match for the whole Room, no winner, and returns everyone
+## to fighter select (a player pressed Esc in a Match). The host decides it.
+func end_match() -> void:
+	_request("end_match", [])
+
+
 ## A bot fighter, played by the host, joins the Room (Room.add_bot).
 func add_bot() -> void:
 	_request("add_bot", [])
@@ -355,7 +361,7 @@ func _dispatch(peer: int, method: String, args: Array) -> void:
 		"set_team":
 			if n == 2:
 				server.call("set_team", peer, int(args[0]), int(args[1]))
-		"add_bot", "remove_bot", "start_match":
+		"add_bot", "remove_bot", "start_match", "end_match":
 			server.call(method, peer)
 
 
