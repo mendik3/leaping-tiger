@@ -27,7 +27,8 @@ ANIMAL = "rabbit"
 VARIANTS = ["rock"]
 
 C = Vector((0.0, 1.43, 0.0))   # head centre
-HR = 0.5                        # head radius
+HR = 0.5                        # head radius (before GROW)
+GROW = 1.14                     # the head scaled up about the jaw: cuter proportions
 ARM_LEN = 0.3
 
 
@@ -56,9 +57,14 @@ def torso(m):
         K.ellipsoid(bm, (0, 0.64, -0.1), (0.3, 0.27, 0.28))      # a little tummy
         K.ellipsoid(bm, (0, 0.97, 0.01), (0.31, 0.18, 0.26))     # shoulders
         K.ellipsoid(bm, (0, 1.1, 0.01), (0.17, 0.14, 0.16))      # neck
-        # The puff of a tail, three soft lobes.
+        # The puff of a tail, soft lobes with tufts flicking out of it.
+        tail = Vector((0, 0.42, 0.37))
         for d in ((0, 0, 0), (0.06, 0.05, 0.03), (-0.06, 0.04, 0.03), (0, 0.08, 0.05)):
-            K.sphere(bm, Vector((0, 0.42, 0.37)) + Vector(d), 0.12)
+            K.sphere(bm, tail + Vector(d), 0.12)
+        for d in ((0, 0.5, 1), (0.8, 0.2, 0.7), (-0.8, 0.2, 0.7), (0.3, -0.5, 0.8), (-0.3, -0.5, 0.8)):
+            L.tuft(bm, tail + Vector(d).normalized() * 0.08, d, 0.1, 0.045, 2, 0.5)
+        # A chest fluff at the jacket's V.
+        L.tuft(bm, Vector((0, 0.96, -0.24)), (0, -0.35, -1), 0.12, 0.05, 3, 0.45)
     return K.blob("GEO-torso", build, voxel=0.016, smooth=7, faces=1300, material=m["coat"])
 
 
@@ -77,6 +83,7 @@ def head(m):
             K.ellipsoid(bm, C + Vector((s * 0.25, -0.15, -0.2)), (0.2, 0.18, 0.2))  # full cheeks
             # Cheek tufts, swept back.
             L.tuft(bm, C + Vector((s * 0.44, -0.14, -0.04)), (s, -0.3, 0.35), 0.14, 0.06, 3, 0.55, (0, 0, 1))
+        L.tuft(bm, C + Vector((0, -0.22, 0.38)), (0, -0.5, 1), 0.12, 0.05, 3, 0.5)  # a nape tuft
     return K.blob("GEO-head", build, voxel=0.014, smooth=8, faces=1800, material=m["coat"])
 
 
@@ -161,14 +168,14 @@ def _mesh(bm):
 def arm(m, side, body):
     pivot_at, down = L.arm_frame(side, ARM_LEN)
     pivot = K.empty("arm_l" if side < 0 else "arm_r", pivot_at, body)
-    reach = H * ARM_LEN * 0.96
+    reach = H * ARM_LEN * 0.96 * 0.82  # short, chubby arms
     q = pivot_at + down * reach
     fwd = Vector((0, 0, -1))
     out = Vector((side, 0, 0))
 
     def build(bm):
         elbow = pivot_at + down * reach * 0.5 + Vector((0, 0, 0.02))
-        K.chain(bm, [pivot_at + down * 0.02, elbow, q - down * 0.05], [0.1, 0.085, 0.09], step=0.3)
+        K.chain(bm, [pivot_at + down * 0.02, elbow, q - down * 0.05], [0.11, 0.1, 0.1], step=0.3)
         # An elbow tuft, swept back.
         L.tuft(bm, elbow + Vector((0, 0, 0.05)), (side * 0.3, -0.3, 1), 0.09, 0.04, 2, 0.6)
     ob = K.blob(f"GEO-arm_{'l' if side < 0 else 'r'}", build, voxel=0.011, smooth=4, faces=380, material=m["coat"])
@@ -178,10 +185,19 @@ def arm(m, side, body):
         for k in (-1, 0, 1):
             K.sphere(bm, q + down * 0.07 + fwd * 0.06 + out * (k * 0.045 - side * 0.01), 0.04, 10, 6)
     pw = K.blob(f"GEO-paw_{'l' if side < 0 else 'r'}", paw, voxel=0.009, smooth=3, faces=260, material=m["cream"])
+    # Pink pads: the palm (facing in and back) and a bean on each finger.
+    tree = K.bvh_of(pw)
+    bp = bmesh.new()
+    p, n = K.surface(tree, q, Vector((-side * 0.75, -0.35, 0.2)).normalized())
+    K.disc(bp, p + n * 0.003, n, (0.045, 0.04, 0.012), 10, 5)
+    for k in (-1, 0, 1):
+        p, n = K.surface(tree, q + down * 0.07 + fwd * 0.06 + out * (k * 0.045 - side * 0.01), down * 0.6 + fwd)
+        K.disc(bp, p + n * 0.002, n, (0.018, 0.016, 0.008), 8, 4)
+    pads = K.obj_from_bm(f"GEO-paw_pads_{'l' if side < 0 else 'r'}", bp, m["pink"])
     planes = [(pivot_at + down * d, down) for d in (reach * 0.58, reach * 0.88)]
     wrap = K.shell(ob, f"GEO-wrap_{'l' if side < 0 else 'r'}",
                    lambda p: reach * 0.58 < (p - pivot_at).dot(down) < reach * 0.88, m["wrap"], 0.008, 0.016, planes)
-    return pivot, [ob, pw, wrap], q
+    return pivot, [ob, pw, pads, wrap], q
 
 
 def leg(m, side, body):
@@ -192,6 +208,7 @@ def leg(m, side, body):
     def build(bm):
         K.chain(bm, [hip + Vector((0, 0.08, 0.12)), foot + Vector((0, 0.06, 0.1))], [0.15, 0.12], step=0.3)
         K.ellipsoid(bm, foot, (0.125, 0.09, 0.27), (0, -side * 0.12, 0))  # big bunny feet
+        L.tuft(bm, foot + Vector((side * 0.08, 0.06, 0.12)), (side, 0.3, 0.6), 0.09, 0.04, 2, 0.6)  # heel tuft
         for k in (-1, 0, 1):
             K.sphere(bm, foot + Vector((k * 0.055 - side * 0.01, -0.01, -0.22)), 0.055, 10, 6)
     ob = K.blob(f"GEO-leg_{'l' if side < 0 else 'r'}", build, voxel=0.011, smooth=4, faces=420, material=m["coat"])
@@ -240,7 +257,21 @@ def vest(m, torso_ob):
         K.ellipsoid(bm, p + n * 0.02, (0.03, 0.045, 0.03), segs=8, rings=5)
     collar = K.blob("GEO-collar", lambda b: b.from_mesh(_mesh(bm)), voxel=0.01, smooth=3, faces=300,
                     material=m["trim"])
-    return [cloth, trim, collar]
+    # Creases down the front panels and the back seam, and a jade moon on the back.
+    bf = bmesh.new()
+    for x0, x1 in ((0.2, 0.17), (-0.2, -0.17), (0.27, 0.25), (-0.27, -0.25)):
+        L.surface_line(bf, tree, [Vector((x0 + (x1 - x0) * t, 0.92 - 0.24 * t, 0)) for t in (0, 0.5, 1)], (0, 0, -1),
+                       0.009, lift=0.03)
+    L.surface_line(bf, tree, [Vector((0, y, 0)) for y in (1.02, 0.85, 0.68)], (0, 0, 1), 0.009, lift=0.03)
+    folds = L.bm_blob("GEO-vest_folds", bf, m["vest"], voxel=0.007, smooth=2, faces=500)
+    p, n = K.surface(tree, (0, 0.86, 0), (0, 0, 1))
+    bmo = bmesh.new()
+    K.disc(bmo, p + n * 0.046, n, (0.1, 0.1, 0.01), 18, 4)
+    moon = K.obj_from_bm("GEO-moon", bmo, m["trim"])
+    bmc = bmesh.new()
+    K.disc(bmc, p + n * 0.05 + Vector((0.045, 0.03, 0)), n, (0.085, 0.085, 0.01), 18, 4)
+    cut = K.obj_from_bm("GEO-moon_cut", bmc, m["vest"])
+    return [cloth, trim, collar, folds, moon, cut]
 
 
 def shades(m, head_ob, body):
@@ -295,6 +326,8 @@ def build(variant):
         on[pv] = [o, i]
     sh_pv, sh = shades(m, h, body)
     on[sh_pv] = sh
+    # A bigger head (cuter proportions), grown about the jaw so it still sits on the neck.
+    g = L.grow([h, mz, nose, cheeks, still[-1]] + ear_o + ear_i + sh, ear_pv + [sh_pv], C + Vector((0, -0.32, 0)), GROW)
     wrists = {}
     for side in (-1, 1):
         pv, parts, paw = arm(m, side, body)
@@ -302,15 +335,16 @@ def build(variant):
         wrists[side] = (pv, paw - L.arm_frame(side, ARM_LEN)[1] * 0.1)
         lp, lparts = leg(m, side, body)
         on[lp] = lparts
-    L.sockets(body, (0, 0.85, -0.3), C + Vector((0, 0.45, 0)), wrists)
+    L.sockets(body, (0, 0.85, -0.3), g(C + Vector((0, 0.45, 0))), wrists)
     meshes = L.finish(body, still, on, H)
 
+    c, hr = g(C), HR * GROW
     tree = K.bvh_of(h)
-    spread, up = 0.36, 0.1
-    p, _ = K.surface(tree, C, dir_(spread, up))
-    out = ((p - C).length + 0.006) / HR
+    spread, up = 0.37, 0.1
+    p, _ = K.surface(tree, c, dir_(spread, up))
+    out = ((p - c).length + 0.006) / hr
     mtree = K.bvh_of(*[o for o in meshes if o.name.startswith("GEO-muzzle")], h)
-    mp, mn = K.surface(mtree, C + Vector((0, -0.12, 0)), dir_(0, -0.3))
+    mp, mn = K.surface(mtree, c + Vector((0, -0.12, 0)) * GROW, dir_(0, -0.3))
     top = L.top_of(*ear_o, h)
     rig = {
         "animal": ANIMAL, "variant": variant,
@@ -326,11 +360,11 @@ def build(variant):
         "fur": ["fur_coat", "fur_cream", "fur_quiff", "vest", "trim", "wrap"],
         "flat": [],
         "extras": {"shades": "shades"},
-        "face": {"c": K.r3(C), "hr": HR, "spread": spread, "up": up, "size": 0.2, "out": round(out, 4),
-                 "look": [0.0, 0.0], "aim": [0.0, 1.3, -6.0], "tilt": [-0.3, 0.05], "brow_up": 0.0,
+        "face": {"c": K.r3(c), "hr": round(hr, 4), "spread": spread, "up": up, "size": 0.215, "out": round(out, 4),
+                 "look": [0.0, 0.0], "aim": [0.0, 1.8, -6.0], "round": 0.88, "glint": 1.4, "tilt": [-0.3, 0.05], "brow_up": 0.0,
                  "brow_w": 0.9, "skin": "fur_coat", "brow": "fur_quiff", "iris": "2f9e6a"},
-        "mouth": {"p": K.r3(mp + mn * 0.004), "n": K.r3(dir_(0, -0.3)), "w": round(HR * 0.42, 4),
-                  "lip": "fur_cream", "tongue": "e06f7c", "rest": "smirk"},
+        "mouth": {"p": K.r3(mp + mn * 0.004), "n": K.r3(dir_(0, -0.3)), "w": round(hr * 0.32, 4),
+                  "lip": "fur_cream", "tongue": "e06f7c", "rest": "smile"},
     }
     return body, rig
 

@@ -128,3 +128,47 @@ def top_of(*objs):
 def grip_socket(root):
     """The Club's grip, where the paw closes (its origin), for the detailers' Club parts."""
     K.empty("socket_grip", (0, 0, 0), root)
+
+
+def bm_blob(name, bm, material, voxel=0.01, smooth=3, faces=400):
+    """K.blob over primitives already in a bmesh (built with surface rays first)."""
+    import bpy
+
+    def build(b):
+        me = bpy.data.meshes.new("_tmp_bm")
+        bm.to_mesh(me)
+        bm.free()
+        b.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    return K.blob(name, build, voxel=voxel, smooth=smooth, faces=faces, material=material)
+
+
+def grow(objs, empties, at, s):
+    """Scales built parts (meshes still at the body origin) and pivot empties by s
+    about the point at (Godot space): a bigger head without re-deriving every offset.
+    Returns the function that maps a Godot-space point the same way (for anchors)."""
+    pb = K.to_b(Vector(at))
+    m = Matrix.Translation(pb) @ Matrix.Diagonal((s, s, s, 1.0)) @ Matrix.Translation(-pb)
+    for o in objs:
+        o.data.transform(m)
+    for e in empties:
+        if e.parent is not None and e.parent.name != "Body":
+            e.location = e.location * s  # relative to a pivot that moves too
+        else:
+            e.location = pb + (e.location - pb) * s
+        if "godot_pos" in e:
+            e["godot_pos"] = list(Vector(at) + (Vector(e["godot_pos"]) - Vector(at)) * s)
+    import bpy
+    bpy.context.view_layer.update()
+    return lambda p: Vector(at) + (Vector(p) - Vector(at)) * s
+
+
+def surface_line(bm, tree, origins, direction, rad, lift=0.004, segs=8, rings=5):
+    """A raised line on a surface (a crease, seam or stitch): each origin cast onto
+    the surface along direction (from outside), chained."""
+    pts = []
+    for o in origins:
+        p, n = K.surface(tree, o, direction)
+        pts.append(p + n * lift)
+    K.chain(bm, pts, [rad], step=0.6, segs=segs, rings=rings)
+    return pts

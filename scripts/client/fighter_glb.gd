@@ -161,21 +161,28 @@ static func _face(body: Node3D, inf: Dictionary, mats: Dictionary) -> void:
 	var f: Dictionary = inf.get("face", {})
 	if f.is_empty():
 		return
-	var o := {"out": float(f.get("out", 0.93))}
-	if f.has("look"):
-		o["look"] = Vector2(float(f["look"][0]), float(f["look"][1]))
-	if f.has("tilt"):
-		o["tilt"] = Vector2(float(f["tilt"][0]), float(f["tilt"][1]))
-	for k: String in ["brow_up", "brow_w", "lid", "lid_roll"]:
-		if f.has(k):
-			o[k] = float(f[k])
-	if f.has("shut"):
-		o["shut"] = float(f["shut"])
-	for k: String in ["skin", "brow", "lid_mat"]:
-		if f.has(k) and mats.has(String(f[k])):
-			o[k] = mats[String(f[k])]
-	var c := _v3(f["c"])
-	FighterFace.eyes(body, c, float(f["hr"]), float(f["spread"]), float(f["up"]), float(f["size"]), o)
+	# "each": one eye per entry (eyes on stalks or bulges, FighterFace's "one"), each
+	# entry's keys over the face's own; otherwise a pair round the head centre.
+	var each: Array = f.get("each", [{}])
+	for one: Dictionary in each:
+		var g := f.duplicate()
+		g.merge(one, true)
+		var o := {"out": float(g.get("out", 0.93))}
+		if g.has("look"):
+			o["look"] = Vector2(float(g["look"][0]), float(g["look"][1]))
+		if g.has("tilt"):
+			o["tilt"] = Vector2(float(g["tilt"][0]), float(g["tilt"][1]))
+		for k: String in ["brow_up", "brow_w", "lid", "lid_roll"]:
+			if g.has(k):
+				o[k] = float(g[k])
+		if g.has("shut"):
+			o["shut"] = float(g["shut"])
+		if f.has("each"):
+			o["one"] = true
+		for k: String in ["skin", "brow", "lid_mat"]:
+			if g.has(k) and mats.has(String(g[k])):
+				o[k] = mats[String(g[k])]
+		FighterFace.eyes(body, _v3(g["c"]), float(g["hr"]), float(g["spread"]), float(g["up"]), float(g["size"]), o)
 	# The top lids cast no shadow: under a low sun a lid's shadow streaks down a long muzzle.
 	for e: Dictionary in (body.get_meta("face_rig") as Dictionary)["eyes"]:
 		if e.has("lid"):

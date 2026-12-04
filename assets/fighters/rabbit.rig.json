@@ -10,7 +10,7 @@
  "face": {
   "aim": [
    0.0,
-   1.3,
+   1.8,
    -6.0
   ],
   "brow": "fur_quiff",
@@ -18,19 +18,21 @@
   "brow_w": 0.9,
   "c": [
    0.0,
-   1.43,
+   1.4748,
    0.0
   ],
-  "hr": 0.5,
+  "glint": 1.4,
+  "hr": 0.57,
   "iris": "2f9e6a",
   "look": [
    0.0,
    0.0
   ],
-  "out": 0.9744,
-  "size": 0.2,
+  "out": 0.973,
+  "round": 0.88,
+  "size": 0.215,
   "skin": "fur_coat",
-  "spread": 0.36,
+  "spread": 0.37,
   "tilt": [
    -0.3,
    0.05
@@ -47,7 +49,7 @@
   "wrap"
  ],
  "h": 1.94,
- "head_top": 2.621,
+ "head_top": 2.8326,
  "mouth": {
   "lip": "fur_cream",
   "n": [
@@ -57,12 +59,12 @@
   ],
   "p": [
    0.0,
-   1.1749,
-   -0.4203
+   1.1844,
+   -0.4789
   ],
-  "rest": "smirk",
+  "rest": "smile",
   "tongue": "e06f7c",
-  "w": 0.21
+  "w": 0.1824
  },
  "r": 0.45,
  "rig": [
@@ -78,7 +80,7 @@
   "socket_wrist_l",
   "socket_wrist_r"
  ],
- "tris": 14476,
+ "tris": 15524,
  "variant": "rock",
  "wiggles": {
   "wiggle_ear_l": {
