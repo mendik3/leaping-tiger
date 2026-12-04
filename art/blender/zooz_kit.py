@@ -559,13 +559,14 @@ def face_preview(rig):
         return Vector((x, y, -math.sqrt(max(0.0, 1 - x * x - y * y))))
 
     aim = gv(f["aim"]) if "aim" in f else None
+    rnd, gl = f.get("round", 1.0), f.get("glint", 1.0)  # optional: rounder whites, bigger catchlights
     for side in (1, -1):
         n = dir_(f["spread"] * side, f["up"])
         p = c + n * hr * f["out"]
         en = (aim - p).normalized() if aim is not None else n  # the eye turned to look at the aim point
         right = en.cross(Vector((0, 1, 0))).normalized()
         up = right.cross(en).normalized()
-        disc(bw, p, n, (s_, s_ * 1.18, s_ * 0.6), 18, 10)
+        disc(bw, p, en, (s_, s_ * 1.18 * rnd, s_ * 0.6), 18, 10)  # the loader turns the whole eye to the aim
         pp = p + (right * look[0] + up * look[1]) * s_ * 0.36 + en * s_ * 0.36
         if "iris" in f:
             bir = bmesh.new()
@@ -578,8 +579,9 @@ def face_preview(rig):
             disc(bi, pp + en * s_ * 0.06, en, (s_ * 0.4, s_ * 0.45, s_ * 0.2), 16, 8)
         else:
             disc(bi, pp, en, (s_ * 0.64, s_ * 0.72, s_ * 0.32), 16, 8)
-        disc(bw, pp + right * s_ * 0.2 + up * s_ * 0.26 + en * s_ * 0.2, en, (s_ * 0.2, s_ * 0.2, s_ * 0.1), 10, 6)
-        disc(bw, pp - right * s_ * 0.18 - up * s_ * 0.22 + en * s_ * 0.2, en, (s_ * 0.09, s_ * 0.09, s_ * 0.06), 8, 5)
+        go = 1.0 + (gl - 1.0) * 0.3
+        disc(bw, pp + (right * s_ * 0.2 + up * s_ * 0.26) * go + en * s_ * 0.2, en, (s_ * 0.2 * gl, s_ * 0.2 * gl, s_ * 0.1), 10, 6)
+        disc(bw, pp - (right * s_ * 0.18 + up * s_ * 0.22) * go + en * s_ * 0.2, en, (s_ * 0.09 * gl, s_ * 0.09 * gl, s_ * 0.06), 8, 5)
         t = f["tilt"][0 if side > 0 else 1]
         bw_ = f.get("brow_w", 1.0)
         by = f["up"] + f["size"] * (1.5 + f.get("brow_up", 0.0))

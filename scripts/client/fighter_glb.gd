@@ -153,6 +153,18 @@ static func _face(body: Node3D, inf: Dictionary, mats: Dictionary) -> void:
 			var piv := e["pivot"] as Node3D
 			piv.basis = ModelKit.facing_basis((aim - piv.position).normalized())
 			e["rest"] = piv.transform
+	if f.has("round") or f.has("glint"):
+		# Rounder eye whites ("round" scales their height) and bigger catchlights ("glint").
+		var rnd := float(f.get("round", 1.0))
+		var gl := float(f.get("glint", 1.0))
+		for e: Dictionary in (body.get_meta("face_rig") as Dictionary)["eyes"]:
+			var white := (e["open"] as Node3D).get_child(0) as Node3D
+			white.scale.y *= rnd
+			var pupil := e["pupil"] as Node3D
+			for i in [1, 2]:
+				var g := pupil.get_child(i) as Node3D
+				g.scale *= gl
+				g.position *= Vector3(1.0 + (gl - 1.0) * 0.3, 1.0 + (gl - 1.0) * 0.3, 1.0)
 	if f.has("iris"):
 		# A coloured iris round a smaller pupil (the eye's pupil pivot carries it as it looks about).
 		var iris := ModelKit.flat(Color(String(f["iris"])))

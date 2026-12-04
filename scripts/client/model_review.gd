@@ -91,21 +91,17 @@ func run() -> void:
 			await _shot("engine_%s_%s" % [tag, t[0]], Vector2i(560, 640))
 		# Faces.
 		var top := float(m.get_meta("head_top", h))
-		# Framed on the eyes (a hat or a plume can put the head's top well above the face),
-		# with the Club out of the way.
-		var fc := Vector3(0, top - 0.55, 0)
-		var eyes: Array = (m.get_meta("face_rig", {}) as Dictionary).get("eyes", [])
-		if not eyes.is_empty():
-			fc = Vector3.ZERO
-			for e: Dictionary in eyes:
-				fc += (e["pivot"] as Node3D).global_position
-			fc = fc / eyes.size() - Vector3(0, 0.12, 0)
-		var club := m.get_node_or_null("Club") as Node3D
+		var club := m.get_node_or_null("Club") as Node3D  # out of the way of the face
 		if club != null:
 			club.visible = false
 		for e: String in FACES:
 			face.preview(m, e)
-			_look(fc + Vector3(0.35, 0.2, -2.6), fc, 24.0)
+			# Framed on the eyes, so a bigger head still shows the mouth.
+			var fc := Vector3(0, top - 0.75, 0)
+			var eyes: Array = face.rig.get("eyes", [])
+			if not eyes.is_empty():
+				fc.y = (eyes[0]["pivot"] as Node3D).global_position.y
+			_look(Vector3(0.35, fc.y + 0.02, -2.9), Vector3(0, fc.y - 0.2, 0), 26.0)
 			await _shot("engine_%s_face_%s" % [tag, e], Vector2i(420, 420))
 		if club != null:
 			club.visible = true

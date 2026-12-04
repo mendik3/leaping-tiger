@@ -3,7 +3,12 @@
     blender -b --python art/blender/make_review.py -- <animal> <review_dir> \
         --blender <dir of build_fighter --render PNGs> --variants classic,gi \
         [--engine <dir of ModelReview PNGs of the code model, the "before">] \
-        [--title "Master Bao"] [--extra-face <png>:<label>,...]
+        [--title "Master Bao"] [--extra-face <png>:<label>,...] \
+        [--prev <render dir of the last round> --prev-label "round 1"] \
+        [--ingame <dir of ModelReview PNGs of the new variants (engine_blender[_v]_*.png)>]
+
+With --prev, "before" is the last round (its Blender renders) instead of the code model;
+with --ingame, 05_in_game.png shows the game's own face, expressions and match view.
 
 Writes into <review_dir>: 00_face.png (before/after), 01_blender_<v>.png (turntable,
 face, Club), 02_poses.png, 03_match.png, 04_before_after.png and index.png.
@@ -39,11 +44,18 @@ def main():
     bl, eng = a["blender"], a.get("engine")
     variants = a.get("variants", "classic").split(",")
     title = a.get("title", animal)
+    prev, plabel, ing = a.get("prev"), a.get("prev-label", "last round"), a.get("ingame")
+    P = lambda v, shot: os.path.join(prev, f"blender_{animal}_{v}_{shot}.png")
+    G = lambda v, shot: os.path.join(ing, f"engine_blender{'' if v == variants[0] else '_' + v}_{shot}.png")
     E = lambda shot: os.path.join(eng, f"engine_code_{shot}.png") if eng else ""
     B = lambda v, shot: os.path.join(bl, f"blender_{animal}_{v}_{shot}.png")
     sheets = []
     cells = []
-    if eng:
+    if prev:
+        for v in variants:
+            cells += [{"img": P(v, "face"), "label": f"before ({plabel}): {v}"},
+                      {"img": P(v, "face34"), "label": f"before ({plabel}): {v}, 3/4"}]
+    elif eng:
         cells += [{"img": E("face_neutral"), "label": "before: code model (in game)"},
                   {"img": E("face_joy"), "label": "before: code model, joy"}]
     for extra in filter(None, a.get("extra-face", "").split(",")):
@@ -76,12 +88,34 @@ def main():
     sheets.append({"out": f"{d}/03_match.png", "title": f"{title}: from the match camera", "cols": 2,
                    "cell": [720, 405], "cells": cells})
     cells = []
-    rows = ([("before: code model", lambda s: E(s))] if eng else []) + \
+    rows = ([("before: code model", lambda s: E(s))] if eng and not prev else []) + \
+        [(f"{plabel}: {v}", lambda s, v=v: P(v, s)) for v in (variants if prev else [])] + \
         [(f"after: {v}", lambda s, v=v: B(v, s)) for v in variants]
     for label, f in rows:
         cells += [{"big": label}] + [{"img": f(s), "label": s} for s in ("front", "34", "back", "top")]
     sheets.append({"out": f"{d}/04_before_after.png", "title": f"{title}: before and after", "cols": 5,
                    "cell": [340, 380], "cells": cells})
+    if ing:
+        faces = ["neutral", "joy", "smug", "focused", "pained", "dizzy", "blink"]
+        cells = []
+        for v in variants:
+            cells += [{"big": f"in game: {v}"}] + [{"img": G(v, "face_" + e), "label": e} for e in faces]
+        sheets.append({"out": f"{d}/05_in_game_faces.png", "title": f"{title}: in game, FighterFace expressions",
+                       "cols": 8, "cell": [260, 280], "cells": cells,
+                       "note": "Captured in Godot (one short windowed --model-review run): the real eyes, brows and mouths."})
+        cells = []
+        for v in variants:
+            cells += [{"img": G(v, "front"), "label": f"{v}: front"}, {"img": G(v, "34"), "label": f"{v}: 3/4"},
+                      {"img": G(v, "pose_idle_select"), "label": f"{v}: select pose"},
+                      {"img": G(v, "pose_belly_bounce"), "label": f"{v}: Belly Bounce"}]
+        sheets.append({"out": f"{d}/06_in_game_body.png", "title": f"{title}: in game, toon material and animation",
+                       "cols": 4, "cell": [360, 400], "cells": cells})
+        cells = []
+        for v in variants:
+            cells += [{"img": G(v, "match"), "label": f"{v}: match camera, next to Captain Salmon and Tig-Hu"},
+                      {"img": G(v, "match_close"), "label": f"{v}: closer"}]
+        sheets.append({"out": f"{d}/07_in_game_match.png", "title": f"{title}: in game, the match camera", "cols": 2,
+                       "cell": [720, 405], "cells": cells})
     for s in sheets:
         RS.sheet(s)
     RS.sheet({"out": f"{d}/index.png", "title": f"{title}: model review", "cols": 3, "cell": [600, 380],
