@@ -79,6 +79,14 @@ func _init() -> void:
 		test_twist_peach_restores_and_recharges,
 		test_twist_gong_hits_harder,
 		test_twist_sync_round_trip,
+		test_parried_tongue_throws_frog_back,
+		test_pounce_off_the_edge_strikes_nobody,
+		test_struck_on_windup_tick_does_not_slam,
+		test_dash_strikes_after_a_dodge,
+		test_rooted_crane_is_not_launched_or_shoved,
+		test_gong_scales_parry_push_too,
+		test_quake_spares_a_burrowing_rabbit,
+		test_snapshot_compatibility,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -231,8 +239,10 @@ func test_low_balance_flies_further() -> void:
 
 ## Fighter 1 charges a swing at fighter 2, who taps parry `early_ticks` before
 ## the release. Returns the round after the release tick.
-func parry_duel(early_ticks: int) -> RoundSim:
+func parry_duel(early_ticks: int, gong := false) -> RoundSim:
 	var sim := fight(Vector3.ZERO, Vector3(0, 0, -1.5))
+	if gong:
+		force_twist(sim, "gong")
 	var aim := Vector2(0, -1)
 	var parry_from := 12 - early_ticks
 	for i in 12:
@@ -1179,4 +1189,122 @@ func test_twist_sync_round_trip() -> void:
 	check(b.kind == "coconuts" and b.drops.size() == 2 and is_equal_approx(float(b.drops[1][2]), 0.8), "same twist and coconuts")
 	b.apply_array([])
 	check(b.kind == "", "an empty array means no twist")
+	done()
+
+
+# --- Review regressions -------------------------------------------------------
+
+func test_parried_tongue_throws_frog_back() -> void:
+	print("a parried Tongue Lash throws the frog away from the parrier")
+	var sim := duel("frog", "panda", Vector3.ZERO, Vector3(0, 0, -4.5))
+	var frog: Fighter = sim.fighters[1]
+	use_sig(sim)
+	sim.step({2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
+	run(sim, 6)
+	check(frog.state == Fighter.State.KNOCKBACK and frog.vel.z > 0.0,
+		"the frog flies back, away from the panda (vel z %.1f)" % frog.vel.z)
+	done()
+
+
+func test_pounce_off_the_edge_strikes_nobody() -> void:
+	print("a pounce that lands off the arena strikes nobody")
+	var sim := duel("tiger", "rabbit", Vector3(6.5, 0, 0), Vector3(8.5, 0, 0.5))
+	use_sig(sim, Vector2(1, 0))
+	var struck := false
+	for i in 30:
+		sim.step({})
+		for ev in sim.events:
+			struck = struck or String(ev["t"]) == "hit"
+	check(sim.ringout_times.has(1), "the tiger rings out")
+	check(not struck and not sim.ringout_times.has(2), "and takes nobody with it")
+	done()
+
+
+func test_struck_on_windup_tick_does_not_slam() -> void:
+	print("a bear struck as its slam lands does not slam")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "bear"}, {"id": 2, "animal": "tiger"}, {"id": 3, "animal": "tiger"}])
+	var bear: Fighter = sim.fighters[1]
+	bear.pos = Vector3.ZERO
+	var swinger: Fighter = sim.fighters[2]
+	swinger.pos = Vector3(0, 0, 1.5)
+	swinger.facing = Vector2(0, -1)
+	var bystander: Fighter = sim.fighters[3]
+	bystander.pos = Vector3(-2, 0, 0)
+	sim.phase = RoundSim.Phase.FIGHT
+	var windup := int(ceil(float(Rules.signature("bear")["windup"]) * Rules.TICK_RATE))
+	# Charge so that the release lands on the slam's impact tick.
+	var hold := 10
+	for i in windup + 1:
+		var inputs := {}
+		if i == 0:
+			inputs[1] = frame(Vector2.ZERO, Vector2(0, -1), false, false, false, true)
+		var t := i - (windup - hold)
+		if t >= 0:
+			inputs[2] = frame(Vector2.ZERO, Vector2(0, -1), t < hold)
+		sim.step(inputs)
+	check(bear.state == Fighter.State.KNOCKBACK, "the bear was struck")
+	check(bystander.state == Fighter.State.NORMAL, "its slam never went off")
+	done()
+
+
+func test_dash_strikes_after_a_dodge() -> void:
+	print("a dodged dash contact can still strike once the dodge ends")
+	var sim := duel("panda", "rabbit", Vector3(0, 0, 0.9), Vector3(0, 0, 0))
+	var r: Fighter = sim.fighters[2]
+	r.state = Fighter.State.DODGE
+	r.vel = Vector3.ZERO
+	use_sig(sim)
+	check(r.state == Fighter.State.DODGE, "the first contact is dodged")
+	r.state = Fighter.State.NORMAL
+	r.pos = (sim.fighters[1] as Fighter).pos + Vector3(0.2, 0, -0.4)
+	sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	check(r.state == Fighter.State.KNOCKBACK, "the next contact strikes")
+	done()
+
+
+func test_rooted_crane_is_not_launched_or_shoved() -> void:
+	print("a rooted crane is not launched by a hazard nor shoved")
+	var sim := duel("crane", "rhino", Vector3.ZERO, Vector3(0.6, 0, 0))
+	var c: Fighter = sim.fighters[1]
+	use_sig(sim)
+	check(c.is_rooted(), "rooted")
+	check(not c.launch(Vector3(0, 10, 0)), "a vent cannot launch it")
+	run(sim, 5)
+	check(is_equal_approx(c.pos.x, 0.0) and is_equal_approx(c.pos.z, 0.0), "the rhino cannot shove it")
+	done()
+
+
+func test_gong_scales_parry_push_too() -> void:
+	print("twist: the Gong of Fury also scales a parry's push-back")
+	var calm := parry_duel(2)
+	var gong := parry_duel(2, true)
+	var a := flat((calm.fighters[1] as Fighter).vel).length()
+	var b := flat((gong.fighters[1] as Fighter).vel).length()
+	check(b > a * 1.2, "the attacker flies back faster (%.1f vs %.1f m/s)" % [b, a])
+	done()
+
+
+func test_quake_spares_a_burrowing_rabbit() -> void:
+	print("twist: an earthquake does not reach a burrowing rabbit")
+	var sim := duel("rabbit", "tiger", Vector3(-3, 0, 0), Vector3(3, 0, 0))
+	force_twist(sim, "quake")
+	sim.twists.time_left = float(Rules.TWISTS["quake"]["time"]) - Rules.QUAKE_WARN + 0.5 * Rules.DT  # strikes next tick
+	use_sig(sim)
+	check((sim.fighters[1] as Fighter).balance == Rules.BALANCE_MAX, "the rabbit keeps its balance")
+	check((sim.fighters[2] as Fighter).balance < Rules.BALANCE_MAX, "the tiger does not")
+	done()
+
+
+func test_snapshot_compatibility() -> void:
+	print("snapshots: older fighter arrays and the signature button survive")
+	var f := animal_fighter("bear", Vector3(1, 0, 2))
+	f.sig_cooldown = 3.0
+	var short := f.to_array().slice(0, 17)
+	var g := Fighter.new()
+	g.set_animal("bear")
+	g.apply_array(short)
+	check(g.pos.is_equal_approx(f.pos) and g.sig_cooldown == 0.0, "a 17-entry array still applies")
+	var i := frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true)
+	check(InputFrame.from_array(i.to_array()).signature, "the signature button round-trips")
 	done()

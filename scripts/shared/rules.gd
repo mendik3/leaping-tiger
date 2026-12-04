@@ -246,14 +246,19 @@ const COCONUT_WARN := 1.2      ## seconds a shadow shows before the coconut land
 const COCONUT_RADIUS := 1.1    ## a fighter this close to the impact is struck
 const COCONUT_CHARGE := 0.6    ## struck as if by a swing of this charge
 const COCONUT_AIMED := 0.5     ## share of coconuts dropped on a fighter's spot
-# Earthquake: a rumble, then every fighter on the ground loses balance.
+const COCONUT_EDGE_MARGIN := 0.8  ## random drops stay this far inside the edge
+## Fighters at most this high count as on the ground (quake) or reachable (peach).
+const TWIST_GROUND_Y := 0.05
+const PEACH_MAX_Y := 0.5
+# Earthquake: a rumble, then every fighter on the ground loses balance
+# (a burrowing Rabbit is untouchable and feels nothing).
 const QUAKE_WARN := 1.2
 const QUAKE_DRAIN := 30.0
 # Golden Peach: the first fighter to reach it gets full balance and its
 # signature back at once.
 const PEACH_REACH := 0.5       ## pickup distance beyond the fighter's radius
 const PEACH_SPAWN_FRAC := 0.6  ## spawns within this share of the arena radius
-# Gong of Fury: every strike knocks back this much harder.
+# Gong of Fury: every strike knocks back this much harder, parry push-backs too.
 const GONG_KNOCK_MULT := 1.35
 
 const ARCHETYPES := {
@@ -321,14 +326,16 @@ const DEFAULT_ANIMAL := "panda"
 #   dash    runs straight along facing at `speed` for `time`; fighters it
 #           touches take a strike. `steer`: facing follows the aim. `stop`:
 #           the dash ends at the first fighter it strikes. `side`: knocks them
-#           aside rather than straight ahead.
+#           aside rather than straight ahead, with `side_forward` of forward in it.
 #   leap    a jump `distance` metres along facing (negative = backwards) that
 #           lands after `time`. `untouchable` while airborne. With `land_arc`,
 #           strikes fighters in front within `land_range` on landing.
 #   strike  stands still, then at `windup` strikes every fighter within
 #           `range` and `arc` degrees of facing (360 = all round). `pull`
-#           pulls the first fighter in a `width` lane instead of pushing.
-#   stance  rooted for `time`: hits drain balance but give no knockback.
+#           pulls the first fighter in a `width` lane instead of pushing,
+#           with a fixed `power` (the same for every archetype).
+#   stance  rooted for `time`: hits drain balance but give no knockback;
+#           hazards cannot launch it and sumo shoves cannot move it.
 #   burrow  underground for `time`: untouchable, walks at `speed`, then pops
 #           up striking every fighter within `range`.
 #   buff    `time` of `speed_mult` walking speed; `ghost`: passes through
@@ -345,7 +352,7 @@ const FLAP_KEEP := 0.25
 const FLAP_STEER_ACCEL := 20.0
 const SIGNATURES := {
 	"panda": {"name": "Rolling Ball", "kind": "dash", "cooldown": 7.0, "time": 0.6,
-		"speed": 10.0, "steer": true, "side": true, "charge": 0.55, "drain": 0.6, "lift": 0.6},
+		"speed": 10.0, "steer": true, "side": true, "side_forward": 0.5, "charge": 0.55, "drain": 0.6, "lift": 0.6},
 	"bear": {"name": "Salmon Slam", "kind": "strike", "cooldown": 8.0, "time": 0.7,
 		"windup": 0.35, "range": 3.0, "arc": 360.0, "charge": 0.55, "drain": 1.0, "lift": 1.4},
 	"rhino": {"name": "Stampede", "kind": "dash", "cooldown": 8.0, "time": 0.75,
@@ -364,7 +371,7 @@ const SIGNATURES := {
 	"mouse": {"name": "Scurry", "kind": "buff", "cooldown": 8.0, "time": 2.0,
 		"speed_mult": 1.6, "ghost": true},
 	"frog": {"name": "Tongue Lash", "kind": "strike", "cooldown": 7.0, "time": 0.45,
-		"windup": 0.2, "range": 5.5, "arc": 0.0, "pull": true, "width": 0.6,
+		"windup": 0.2, "range": 5.5, "arc": 0.0, "pull": true, "width": 0.6, "power": 1.0,
 		"charge": 1.0, "drain": 0.3, "lift": 0.4},
 	"duck": {"name": "Flap", "kind": "flap", "cooldown": 7.0, "time": 0.0,
 		"lift": 8.0, "steer": 4.0},

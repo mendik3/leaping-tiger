@@ -224,7 +224,7 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 ## Launched by a hazard (a steam vent, say) with this velocity. Server only,
 ## from Hazard.round_step(). Returns false if the fighter could not be moved.
 func launch(velocity: Vector3) -> bool:
-	if not is_in() or is_untouchable():
+	if not is_in() or is_untouchable() or is_rooted():
 		return false
 	charge = 0.0
 	vel = velocity

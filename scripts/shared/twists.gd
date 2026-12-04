@@ -16,6 +16,7 @@ var next_at: float = Rules.TWIST_FIRST  ## fight_time the next twist starts at
 var drops: Array = []        ## coconuts: [x, z, seconds until it lands], one per coconut
 var peach: Vector2 = Vector2.ZERO  ## where the golden peach sits
 var history: Array[String] = []    ## every twist this round, in order (playtest log)
+var seed_value: int = 0            ## replays this round's twists (playtest log)
 
 var _rng := RandomNumberGenerator.new()
 var _last: String = ""
@@ -23,6 +24,7 @@ var _quaked: bool = false
 
 
 func seed_with(value: int) -> void:
+	seed_value = value
 	_rng.seed = value
 
 
@@ -66,7 +68,7 @@ func _start(sim: RoundSim) -> void:
 		"coconuts":
 			var alive := _alive(sim)
 			for i in Rules.COCONUT_COUNT:
-				var spot := _random_spot(sim.arena_radius - 0.8)
+				var spot := _random_spot(sim.arena_radius - Rules.COCONUT_EDGE_MARGIN)
 				# Some coconuts fall where a fighter stands, so nobody can ignore the storm.
 				if not alive.is_empty() and _rng.randf() < Rules.COCONUT_AIMED:
 					var f: Fighter = alive[_rng.randi_range(0, alive.size() - 1)]
@@ -96,7 +98,8 @@ func _coconuts(sim: RoundSim) -> void:
 			var away := Vector2(f.pos.x, f.pos.z) - at
 			if away.length() > Rules.COCONUT_RADIUS + f.stat("radius") or f.pos.y > Rules.SWING_MAX_HEIGHT_DIFF:
 				continue
-			var dir := away if away.length() > 0.05 else Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1))
+			# Dead centre: knocked off any which way.
+			var dir := away if not away.is_zero_approx() else Vector2.from_angle(_rng.randf() * TAU)
 			if f.apply_hit(dir, Rules.COCONUT_CHARGE, 1.0):
 				sim.events.append({"t": "hit", "by": 0, "to": f.id, "c": Rules.COCONUT_CHARGE, "twist": true})
 
@@ -105,13 +108,13 @@ func _quake(sim: RoundSim) -> void:
 	_quaked = true
 	sim.events.append({"t": "twist_fx", "k": "quake"})
 	for f: Fighter in _alive(sim):
-		if f.pos.y <= 0.05:
+		if f.pos.y <= Rules.TWIST_GROUND_Y and not f.is_untouchable():
 			f.drain_balance(Rules.QUAKE_DRAIN)
 
 
 func _peach(sim: RoundSim) -> void:
 	for f: Fighter in _alive(sim):
-		if f.pos.y > 0.5 or f.is_untouchable():
+		if f.pos.y > Rules.PEACH_MAX_Y or f.is_untouchable():
 			continue
 		if Vector2(f.pos.x, f.pos.z).distance_to(peach) <= f.stat("radius") + Rules.PEACH_REACH:
 			f.balance = Rules.BALANCE_MAX

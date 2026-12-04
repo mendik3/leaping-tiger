@@ -162,8 +162,8 @@ func _pick_arena() -> String:
 
 func _count_hits() -> void:
 	for ev: Dictionary in sim.events:
-		if String(ev.get("t", "")) != "hit":
-			continue
+		if String(ev.get("t", "")) != "hit" or bool(ev.get("twist", false)):
+			continue  # a coconut is nobody's hit
 		_add_hit(int(ev["by"]), "landed")
 		_add_hit(int(ev["to"]), "taken")
 

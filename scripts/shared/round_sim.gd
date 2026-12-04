@@ -128,11 +128,14 @@ const PARRIED := "parry"
 const STRUCK := "hit"
 
 
-## A swing or signature strike reaches o. A parry turns it back on f; else o
-## takes the hit. Returns PARRIED, STRUCK or "" (o could not be hit).
-func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain: float, lift: float, sig: bool) -> String:
+## A swing or signature strike reaches o. A parry turns it back on f, away
+## from o (back: that direction, if not simply -dir); else o takes the hit.
+## Returns PARRIED, STRUCK or "" (o could not be hit).
+func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain: float, lift: float, sig: bool,
+		back := Vector2.ZERO) -> String:
 	if o.is_parrying():
-		f.apply_hit(-dir, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER)
+		var push := back if back.length_squared() > 0.0 else -dir
+		f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * twists.knock_mult())
 		o.parry_succeeded()
 		events.append({"t": "parry", "by": o.id, "to": f.id, "x": o.pos.x, "z": o.pos.z})
 		return PARRIED
@@ -157,7 +160,8 @@ func _signature(f: Fighter) -> void:
 		events.append({"t": "sig", "id": f.id, "k": f.sig_kind()})
 	if f.state == Fighter.State.SIGNATURE and f.sig_kind() == "dash":
 		_dash_contacts(f)
-	if not f.sig_impact:
+	# A fighter that left the arena or was struck this very tick strikes nobody.
+	if not f.sig_impact or not f.is_in() or f.state == Fighter.State.KNOCKBACK:
 		return
 	var s := f.signature()
 	var c := float(s.get("charge", 0.0))
@@ -221,7 +225,8 @@ func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> vo
 			best_along = along
 			best = o
 	if best != null:
-		_strike(f, best, -f.facing, c, 1.0, drain, lift, true)
+		# Pulled in; a parry throws the frog back the way it faces from.
+		_strike(f, best, -f.facing, c, float(s["power"]), drain, lift, true, -f.facing)
 
 
 ## A dashing fighter strikes each fighter it runs into once per dash.
@@ -236,15 +241,16 @@ func _dash_contacts(f: Fighter) -> void:
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
 		if d.length() > f.stat("radius") + o.stat("radius") + Rules.SIGNATURE_STRIKE_PAD:
 			continue
-		struck[o.id] = true
 		var dir := f.facing
 		if bool(s.get("side", false)):
 			# Bowled aside: off to whichever side of the path they stood on.
 			var across := Vector2(-f.facing.y, f.facing.x)
 			if across.dot(d) < 0.0:
 				across = -across
-			dir = across + f.facing * 0.5
+			dir = across + f.facing * float(s["side_forward"])
 		var res := _strike(f, o, dir, float(s["charge"]), f.stat("power"), float(s["drain"]), float(s["lift"]), true)
+		if res != "":
+			struck[o.id] = true  # a dodged contact can still be struck later in the dash
 		if res == PARRIED:
 			return
 		if res == STRUCK and bool(s.get("stop", false)):
@@ -275,6 +281,10 @@ func _shove_apart() -> void:
 			var wb := b.shove_weight()
 			var push_a := overlap * wb / (wa + wb)
 			var push_b := overlap * wa / (wa + wb)
+			# A rooted Crane does not budge: the other fighter takes the whole push.
+			if a.is_rooted() != b.is_rooted():
+				push_a = 0.0 if a.is_rooted() else overlap
+				push_b = 0.0 if b.is_rooted() else overlap
 			a.pos.x -= n.x * push_a
 			a.pos.z -= n.y * push_a
 			b.pos.x += n.x * push_b
