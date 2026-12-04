@@ -177,6 +177,8 @@ func _init() -> void:
 		test_recovery_prediction_replay,
 		test_recovery_can_be_hit_during_it,
 		test_recovery_and_the_duck_glide,
+		test_duck_glide_is_untouchable,
+		test_duck_glides_back_from_off_the_stage,
 		test_bots_use_recovery,
 	]
 	tests.append_array(_hazard_tests())
@@ -3870,6 +3872,66 @@ func test_recovery_and_the_duck_glide() -> void:
 	e.apply_hit(Vector2(1, 0), 1.0, 1.0)
 	e.step(frame(Vector2(-1, 0), Vector2.ZERO, false, false, false, true), Rules.DT, 1000.0)
 	check(e.is_gliding() and e.recovery_time < 0.0, "a Glide alone leaves her Recovery ready")
+	done()
+
+
+func test_duck_glide_is_untouchable() -> void:
+	print("Umbrella Glide: nothing can hit Auntie Yaya while her umbrella is open")
+	var d := animal_fighter("duck", Vector3.ZERO)
+	d.step(frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true), Rules.DT, 1000.0)
+	for i in 10:
+		d.step(frame(), Rules.DT, 1000.0)
+	check(d.is_gliding() and d.is_untouchable(), "gliding and untouchable")
+	check(not d.apply_hit(Vector2(1, 0), 1.0, 1.0), "a full swing glances off")
+	check(not d.launch(Vector3(5, 5, 0)), "a hazard cannot launch her")
+	done()
+
+
+func test_duck_glides_back_from_off_the_stage() -> void:
+	print("Umbrella Glide: knocked off past the rim, she floats back; Smashed, she is gone")
+	var r := Rules.ARENA_RADIUS
+	var d := animal_fighter("duck", Vector3(r - 0.3, 0, 0))
+	d.balance = 50.0
+	d.dodge_cooldown = 5.0  # no Recovery: only the umbrella can save her
+	d.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	var lowest := 0.0
+	var opened := false
+	for i in 240:
+		var sig := not opened and d.pos.x > r + 0.3 and d.vel.y < 0.0 and d.state_time >= Rules.RECOVERY_HITSTUN
+		if sig:
+			opened = true
+		var steer := Vector2(-1, 0) if d.pos.x > r - 1.5 else Vector2.ZERO  # home: stop steering
+		d.step(frame(steer, Vector2.ZERO, false, false, false, sig), Rules.DT, r)
+		lowest = minf(lowest, d.pos.y)
+		if d.state == Fighter.State.FALLING:
+			break
+	check(opened, "opened her umbrella off the stage (lowest %.2f)" % lowest)
+	check(d.state != Fighter.State.FALLING and d.state != Fighter.State.OUT and d.over_arena(r),
+		"floated back onto the Arena (x %.2f, state %d)" % [d.pos.x, d.state])
+	# Already sunk 1.2 m below the rim, past a Recovery's reach: still not gone.
+	var b := animal_fighter("duck", Vector3(r - 0.3, 0, 0))
+	b.dodge_cooldown = 5.0
+	b.apply_hit(Vector2(1, 0), 0.5, 1.0)
+	b.pos = Vector3(r + 0.8, -1.2, 0)
+	b.vel = Vector3(3, -2, 0)
+	b.step(frame(Vector2(-1, 0)), Rules.DT, r)
+	check(b.state == Fighter.State.KNOCKBACK and b.can_glide_back(), "held in Knockback below the rim while the umbrella is ready")
+	b.step(frame(Vector2(-1, 0), Vector2.ZERO, false, false, false, true), Rules.DT, r)
+	for i in 180:
+		b.step(frame(Vector2(-1, 0) if b.pos.x > r - 1.5 else Vector2.ZERO), Rules.DT, r)
+		if b.state == Fighter.State.FALLING or b.state == Fighter.State.NORMAL:
+			break
+	check(b.state != Fighter.State.FALLING and b.over_arena(r) and b.pos.y >= 0.0,
+		"and floats back up onto it (x %.2f, y %.2f, state %d)" % [b.pos.x, b.pos.y, b.state])
+	var s := animal_fighter("duck", Vector3(r - 0.3, 0, 0))
+	s.balance = 0.0
+	s.dodge_cooldown = 5.0
+	s.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	for i in 240:
+		s.step(frame(Vector2(-1, 0)), Rules.DT, r)
+		if s.state == Fighter.State.FALLING:
+			break
+	check(s.state == Fighter.State.FALLING and not s.can_glide_back(), "a Smash still rings her out")
 	done()
 
 

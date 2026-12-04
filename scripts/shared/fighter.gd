@@ -139,6 +139,8 @@ func is_untouchable() -> bool:
 	var k := sig_kind()
 	if k == "burrow":
 		return is_burrowed()
+	if k == "flap":
+		return is_gliding()  # Auntie Yaya under her open umbrella: hits glance off it
 	return k == "clone" or (k == "leap" and bool(signature().get("untouchable", false)))
 
 
@@ -665,8 +667,9 @@ func _glide_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, 
 	_hit_solid(hz)
 	if pos.y > 0.0:
 		return true
-	if vel.y > 0.0 and pos.y >= Rules.RECOVERY_MIN_Y and not over_arena(arena_radius):
-		return true  # opened below the rim (a Recovery's reach): still rising
+	if not over_arena(arena_radius) and pos.y >= Rules.UMBRELLA_RECOVER_MIN_Y \
+			and (vel.y > 0.0 or (glide and is_gliding())):
+		return true  # below the rim, off the Arena: still rising, or floating back under the umbrella
 	pos.y = 0.0
 	sig_impact = true
 	end_signature()
@@ -813,6 +816,8 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 	if not over_arena(arena_radius):
 		if pos.y >= Rules.RECOVERY_MIN_Y and recovery_time < 0.0 and dodge_cooldown <= 0.0:
 			return  # just past the rim, a Recovery still in hand: not gone yet
+		if can_glide_back():
+			return  # Auntie Yaya can still open her umbrella and float back
 		_start_falling()
 		return
 	# Back over the Arena (from below the rim this is the Recovery's ledge climb).
@@ -831,6 +836,14 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 		flat = flat.normalized() * speed
 		vel.x = flat.x
 		vel.z = flat.y
+
+
+## Auntie Yaya, knocked off past the rim, can still open her Umbrella Glide
+## and float back: it is ready, she was not Smashed, and she has not sunk
+## below Rules.UMBRELLA_RECOVER_MIN_Y.
+func can_glide_back() -> bool:
+	return state == State.KNOCKBACK and sig_kind() == "flap" and bool(signature().get("glide", false)) \
+		and can_signature() and recovery_time < Rules.RECOVERY_SPENT and pos.y >= Rules.UMBRELLA_RECOVER_MIN_Y
 
 
 ## Recovery (glossary): mid-Knockback, past the hitstun, not yet used since it

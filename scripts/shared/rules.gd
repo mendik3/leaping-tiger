@@ -833,7 +833,7 @@ const SIGNATURES := {
 		"kind": "strike", "cooldown": 8.0, "time": 0.95,
 		"windup": 0.2, "range": 5.5, "arc": 0.0, "pull": true, "width": 0.6, "power": 1.0,
 		"charge": 1.0, "drain": 0.3, "lift": 0.4, "smash": true},
-	"duck": {"name": "Umbrella Glide", "about": "opens her umbrella and floats where you steer, even mid-knockback to save herself; lands with a scolding whack (press again to drop)",
+	"duck": {"name": "Umbrella Glide", "about": "opens her umbrella and floats where you steer, untouchable; even knocked off the stage she can float back; lands with a scolding whack (press again to drop)",
 		"kind": "flap", "cooldown": 8.0, "time": 1.8, "min_time": 0.3, "lift": 9.0, "steer": 4.0, "glide": true},
 }
 
@@ -932,6 +932,10 @@ const PADDLE_LIFT := 0.55
 # m/s; landing (umbrella open or closed) whacks every fighter within
 # UMBRELLA_WHACK_RANGE, a Signature strike, and her Shockwave follows.
 const UMBRELLA_SINK := 1.1
+## How far below the rim a knocked-off Auntie Yaya can still open her umbrella
+## and float back (deeper than a Recovery's RECOVERY_MIN_Y), and keeps floating
+## while it is open. She cannot be hit while gliding.
+const UMBRELLA_RECOVER_MIN_Y := -2.0
 const UMBRELLA_WHACK_RANGE := 1.9
 const UMBRELLA_WHACK_CHARGE := 0.55
 const UMBRELLA_WHACK_DRAIN := 0.8

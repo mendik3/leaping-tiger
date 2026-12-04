@@ -37,7 +37,7 @@ The Frog's Signature: his tongue pulls the first fighter in a lane in, and as th
 _Avoid_: Tongue Lash (the old move), grab
 
 **Umbrella Glide**:
-The Duck's Signature: she opens her umbrella and glides, falling slowly and steering, for up to about two seconds or until her player presses again to drop. It works mid-Knockback, so it can carry her back from a Ring-out. She lands with a scolding umbrella whack, a strike all round the landing point that a Parry turns back.
+The Duck's Signature: she opens her umbrella and glides, falling slowly and steering, for up to about two seconds or until her player presses again to drop. Nothing can hit her while the umbrella is open. It works mid-Knockback, even after she has been knocked off past the edge (unless it was a Smash), so it can float her back from a Ring-out. She lands with a scolding umbrella whack, a strike all round the landing point that a Parry turns back.
 _Avoid_: Flap (the old move), float
 
 **Bounce Bounce Pounce**:
