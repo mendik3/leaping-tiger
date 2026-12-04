@@ -491,5 +491,10 @@ func finish(view: Node3D) -> void:
 		var w := smoothstep(0.0, 1.0, 1.0 - _fade / _fade_len)
 		for n: Node3D in _from:
 			if is_instance_valid(n):
-				n.transform = (_from[n] as Transform3D).interpolate_with(n.transform, w)
+				var from := _from[n] as Transform3D
+				# A part scaled to zero (hidden) can't be decomposed into a
+				# rotation, so it snaps instead of blending.
+				if is_zero_approx(from.basis.determinant()) or is_zero_approx(n.transform.basis.determinant()):
+					continue
+				n.transform = from.interpolate_with(n.transform, w)
 		_fade -= dt
