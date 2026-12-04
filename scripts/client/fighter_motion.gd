@@ -498,11 +498,11 @@ func _fidget(view: Node3D, w: float) -> Array:
 			var e := _burst(7.0, 2.4)
 			rot.x += -0.07 * sin(t * 2.6) * e
 			rot.z += 0.03 * sin(t * 0.5)
-		"tiger":  # chin up, a cocky roll of the shoulders
-			var e := _burst(4.5, 1.4)
+		"tiger":  # can't stop bouncing on his tail, chin up, pleased with himself
+			var e := _burst(4.0, 1.5)
+			off.y += 0.1 * absf(sin(t * 8.0)) * e + 0.012 * absf(sin(t * 3.0))
 			rot.x += 0.07 * e
-			rot.y += 0.12 * sin(t * 5.0) * e
-			al += 0.25 * e
+			al += 0.6 * e
 		"monkey":  # can't keep still: hops and a scratch of the head
 			var e := _burst(4.0, 1.3)
 			off.y += 0.09 * absf(sin(t * 9.0)) * e
@@ -511,7 +511,7 @@ func _fidget(view: Node3D, w: float) -> Array:
 		"crane":  # a calm sway, like reeds
 			rot.z += 0.035 * sin(t * 0.7)
 			rot.x += 0.02 * sin(t * 0.45)
-		"kangaroo":  # a boxer on his toes, bobbing and weaving
+		"kangaroo":  # a kid boxer on his toes, bobbing and weaving
 			off.y += 0.03 * absf(sin(t * 5.0))
 			rot.y += 0.08 * sin(t * 2.5)
 			rot.z += 0.03 * sin(t * 2.5)
