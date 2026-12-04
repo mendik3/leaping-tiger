@@ -1,0 +1,127 @@
+{
+ "acc_tris": 1912,
+ "animal": "crane",
+ "club": {
+  "grip": [
+   0,
+   0,
+   0
+  ],
+  "kind": "rod",
+  "note": "line and bobber hang below (-Y) from the tip",
+  "reach": 1.9,
+  "tip_z": -1.9
+ },
+ "club_tris": 1608,
+ "materials": [
+  "cord_red",
+  "dark_wood",
+  "fan_silk",
+  "gold",
+  "jade",
+  "lotus_leaf",
+  "lotus_pod",
+  "petal_blush",
+  "petal_deep",
+  "petal_pink",
+  "silk_blue"
+ ],
+ "parts": {
+  "acc_anklet_r": {
+   "attach": "leg_r",
+   "materials": [
+    "gold",
+    "petal_pink"
+   ],
+   "note": "the standing leg in the select pose",
+   "pivot_pos": [
+    0.1925,
+    0.5562,
+    0.0
+   ],
+   "tris": 164
+  },
+  "acc_lotus_pin": {
+   "attach": "Body",
+   "materials": [
+    "gold",
+    "jade",
+    "lotus_pod",
+    "petal_blush",
+    "petal_pink"
+   ],
+   "note": "replaces the code lotus beside the crown",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 596
+  },
+  "acc_petal_skirt": {
+   "attach": "Body",
+   "materials": [
+    "petal_blush",
+    "petal_deep",
+    "petal_pink"
+   ],
+   "note": "below the slot-colour sash; the raised leg may brush the front petals",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 468
+  },
+  "acc_scarf": {
+   "attach": "Body",
+   "materials": [
+    "cord_red",
+    "gold",
+    "jade",
+    "silk_blue"
+   ],
+   "note": "replaces the code scarf ring and jade disc",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 644
+  },
+  "acc_scarf_tail": {
+   "attach": "wiggle_scarf",
+   "materials": [
+    "petal_deep",
+    "silk_blue"
+   ],
+   "note": "the code scarf trail's sway pivot",
+   "pivot_pos": [
+    0.0,
+    1.4341,
+    -0.1065
+   ],
+   "tris": 40
+  },
+  "prop_fan": {
+   "attach": "wing_r",
+   "materials": [
+    "cord_red",
+    "dark_wood",
+    "fan_silk",
+    "gold",
+    "lotus_leaf",
+    "petal_deep",
+    "petal_pink"
+   ],
+   "note": "select screen: Wing Fan, opens like a petal",
+   "pivot_pos": [
+    0.2475,
+    1.1541,
+    0.0275
+   ],
+   "tris": 278
+  }
+ },
+ "prop_tris": 278
+}
