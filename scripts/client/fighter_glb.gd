@@ -39,9 +39,30 @@ static func variant_for(opts: Dictionary, animal: String) -> String:
 		return ""
 	if not FileAccess.file_exists(_base(animal, want) + ".rig.json"):
 		return ""
-	if _scene(_base(animal, want) + ".glb") == null or _scene(club_path(animal)) == null:
+	if info(animal, want).is_empty():
+		return ""
+	if not _has_node(_base(animal, want) + ".glb", "Body") or not _has_node(club_path(animal), "Club"):
 		return ""
 	return want
+
+
+static var _nodes_ok: Dictionary = {}  ## "<path>#<node>" -> whether the .glb loads and has that node
+
+
+## Whether the .glb at path loads and has a node named under, once per run.
+static func _has_node(path: String, under: String) -> bool:
+	var key := path + "#" + under
+	if not _nodes_ok.has(key):
+		var ok := false
+		var ps := _scene(path)
+		if ps != null:
+			var inst := ps.instantiate()
+			ok = inst.find_child(under, true, false) != null
+			inst.free()
+			if not ok:
+				push_error("FighterGlb: no %s in %s; the code model stands in" % [under, path])
+		_nodes_ok[key] = ok
+	return _nodes_ok[key]
 
 
 static func _base(animal: String, variant: String) -> String:
@@ -70,7 +91,11 @@ static func _scene(path: String) -> PackedScene:
 static func info(animal: String, variant: String) -> Dictionary:
 	var base := _base(animal, variant)
 	if not _info.has(base):
-		_info[base] = JSON.parse_string(FileAccess.get_file_as_string(base + ".rig.json"))
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(base + ".rig.json"))
+		if not parsed is Dictionary:
+			push_error("FighterGlb: %s.rig.json is not a JSON object; the code model stands in" % base)
+			parsed = {}
+		_info[base] = parsed
 	return _info[base]
 
 
