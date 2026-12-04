@@ -46,6 +46,7 @@ def materials():
         "quilt": K.mat("jacket_quilt", "22605c", 0.85),
         "trim": K.mat("trim", "e3b44a", 0.5),
         "blush": K.mat("blush", "f4a0b5", 0.6),
+        "glasses": K.mat("glasses_plum", "6a2a5e", 0.45),
         "sash": K.mat("sash", "e8574b"),
         "sash_dark": K.mat("sash_dark", "ae4138"),
     }
@@ -265,6 +266,45 @@ def tail(m, body):
     return pivot, [K.blob("GEO-tail", build, voxel=0.01, smooth=3, faces=360, material=m["wing"])]
 
 
+def glasses(m, c, hr, spread, up, out, size, aim):
+    """Her cat-eye glasses (the code model's, the auntie's mark): a plum frame round
+    each of FighterFace's eyes, just in front of it and turned with it to the aim, the
+    outer top corners swept up, a bridge over the bill and short arms back into the
+    scarf. Still on the head; the eyes blink and look about behind them."""
+    bm = bmesh.new()
+    s_ = hr * size
+    rim = 0.016
+    centres = []
+    for side in (1, -1):
+        n = dir_(spread * side, up)
+        p = c + n * hr * out
+        en = (aim - p).normalized()
+        right = en.cross(Vector((0, 1, 0))).normalized()
+        upv = right.cross(en).normalized()
+        o = p + en * s_ * 0.62
+        pts = []
+        steps = 22
+        for i in range(steps):
+            a = 2 * math.pi * i / steps
+            x, y = math.cos(a), math.sin(a)
+            outer = max(0.0, x * side) * max(0.0, y)  # the swept-up outer top corner
+            rx, ry = s_ * (1.28 + 0.3 * outer), s_ * (1.12 + 0.45 * outer)
+            pts.append(o + right * (x * rx) + upv * (y * ry - 0.15 * s_ * max(0.0, -y)))
+        for i in range(steps):
+            K.tube(bm, pts[i], pts[(i + 1) % steps], rim, rim, sides=6)
+        centres.append((o, right, upv, s_))
+    (o1, r1, u1, _), (o2, r2, u2, _) = centres
+    a, b = o1 + (o2 - o1).normalized() * s_ * 1.28, o2 + (o1 - o2).normalized() * s_ * 1.28
+    mid = (a + b) * 0.5 + Vector((0, s_ * 0.18, -s_ * 0.05))
+    K.tube(bm, a, mid, rim, rim, sides=6)
+    K.tube(bm, mid, b, rim, rim, sides=6)
+    for o, right, upv, s in centres:
+        side = 1 if (o - c).x > 0 else -1
+        e = o + (o - c).normalized() * 0 + Vector((side * s * 1.45, s * 0.25, 0))
+        K.tube(bm, e, e + Vector((side * 0.03, 0.0, 0.2)), rim, rim, sides=6)
+    return K.obj_from_bm("GEO-glasses", bm, m["glasses"])
+
+
 def build(variant):
     m = materials()
     body = K.empty("Body", (0, 0, 0))
@@ -293,13 +333,13 @@ def build(variant):
     K.empty("socket_wrist_l", (-0.48, 0.4, 0.1), body)  # the wing tips (the handbag hangs on the left)
     K.empty("socket_wrist_r", (0.48, 0.4, 0.1), body)
     L.sockets(body, (0, 0.95, -0.3), g(C + Vector((0, HR * 0.95, 0.05))), {})
-    meshes = L.finish(body, still, on, H)
-
     c, hr = g(C), HR * GROW
     tree = K.bvh_of(h)
     spread, up = 0.4, 0.16
     p, _ = K.surface(tree, c, dir_(spread, up))
     out = ((p - c).length + 0.006) / hr
+    still.append(glasses(m, c, hr, spread, up, out, 0.225, Vector((0.0, 1.8, -6.0))))
+    meshes = L.finish(body, still, on, H)
     top = L.top_of(*[o for o in meshes if o.name == "GEO-scarf"])
     rig = {
         "animal": ANIMAL, "variant": variant,

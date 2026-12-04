@@ -243,7 +243,7 @@ def build(variant):
         "face": {"c": K.r3(fc), "hr": round(t.length, 4), "spread": round(t.x / t.length, 4),
                  "up": round(t.y / t.length, 4), "size": round(ER * size / t.length, 4), "out": 1.0,
                  "each": each,
-                 "look": [0.0, 0.0], "aim": [0.0, 1.8, -6.0], "round": 0.88, "glint": 1.4, "tilt": [0.2, -0.15], "brow_up": 0.15, "brow_w": 0.8,
+                 "look": [0.0, 0.0], "aim": [0.0, 1.8, -6.0], "round": 0.88, "glint": 1.4, "tilt": [0.2, -0.15], "brow_up": -0.45, "brow_w": 0.8,
                  "skin": "skin", "brow": "skin_spot", "iris": "e3b23a"},
         "mouth": {"p": K.r3(mp + mn * 0.004), "n": K.r3(mn), "w": 0.34,
                   "lip": "skin", "tongue": "e88a8a", "rest": "smile"},
