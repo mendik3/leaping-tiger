@@ -217,6 +217,15 @@ func _ready() -> void:
 	settings.apply_all()
 	settings.changed.connect(_on_setting_changed)
 	_on_setting_changed("video/quality")
+	# --perf-log PATH: frame times per screen, written on quit (debugging, tools/bench).
+	if opts.has("perf-log"):
+		var probe := PerfProbe.new()
+		probe.path = String(opts["perf-log"])
+		probe.quit_after = float(opts.get("perf-quit", -1.0))
+		probe.screen_of = func() -> String: return _screen
+		add_child(probe)
+		if opts.has("perf-no-vsync"):
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_flow = MatchFlow.new()
 	_flow.name = "MatchFlow"
 	add_child(_flow)
@@ -3727,8 +3736,7 @@ func _show(screen: String) -> void:
 	_hud.visible = screen == "match"
 	_world.visible = screen == "match"
 	_ink_backdrop.visible = screen != "match"
-	_ink_backdrop.sun_at = Vector2(0.5, 0.35) if screen == "title" else Vector2(0.68, 0.42)
-	_ink_backdrop.queue_redraw()
+	_ink_backdrop.sun_at = Vector2(0.5, 0.35) if screen == "title" else Vector2(0.68, 0.42)  # redraws its sky
 	if screen != "match":
 		_pause.close()
 	if screen == "title" and was != "title":

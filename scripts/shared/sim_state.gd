@@ -152,11 +152,15 @@ static func _dec_obj(data: Array, into: Object) -> Object:
 	for i in names.size():
 		var name: StringName = names[i]
 		var v: Variant = data[2 + i]
-		if _is_obj(v):
-			var cur: Variant = obj.get(name)
-			obj.set(name, _dec_obj(v, cur if cur is Object else null))
+		var t := typeof(v)
+		if t == TYPE_ARRAY or t == TYPE_DICTIONARY or t >= TYPE_PACKED_BYTE_ARRAY:
+			if _is_obj(v):
+				var cur: Variant = obj.get(name)
+				obj.set(name, _dec_obj(v, cur if cur is Object else null))
+			else:
+				obj.set(name, _dec(v))
 		else:
-			obj.set(name, _dec(v))
+			obj.set(name, v)  # numbers, strings, vectors: nothing to copy
 	return obj
 
 
