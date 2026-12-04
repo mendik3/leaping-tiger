@@ -23,6 +23,9 @@ const CRANE_CROSS := 26.0
 const SKY_HORIZON := Color("f2c28a")
 const MIST := Color(1, 0.97, 0.9)
 
+## Where the pale sun sits, as a share of the screen (the title tucks it
+## behind the logo's red sun).
+var sun_at := Vector2(0.68, 0.42)
 var _clock: float = 0.0
 var _peaks: Array[PackedVector2Array] = []  ## unit-space ridgelines, far to near
 var _leaves: Array[Vector3] = []            ## x, y (0..1) and spin phase
@@ -217,7 +220,7 @@ func _crane_flock(sz: Vector2) -> void:
 
 
 func _sun(sz: Vector2) -> Vector2:
-	return Vector2(sz.x * 0.68, sz.y * 0.42)
+	return sz * sun_at
 
 
 func _shade(layer: int) -> Color:

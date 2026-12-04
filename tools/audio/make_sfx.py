@@ -2011,6 +2011,42 @@ COMBO_EFFECTS = {
 # --- Registry, rendering, analysis -------------------------------------------------
 
 # name -> (function, fade_out seconds)
+def title_claw(rng: np.random.Generator) -> np.ndarray:
+    """The title's claw slash: four quick paper-and-ink tears 70 ms apart
+    (CLAW_TIMES, in step with the slashes on screen, TitleScreen), each a
+    bright 'shrrk' of band-passed noise falling from a high sheen, roughened
+    with paper-fibre crackle and panned along its slash from left to right;
+    then at 0.32 s, as the logo bursts through, a deep taiko and an opera gong
+    on D3 under a short cymbal splash, ringing out."""
+    total = 2.2
+    left = silence(total)
+    right = silence(total)
+    for i, at in enumerate(CLAW_TIMES):
+        tt = times(0.16)
+        centre = sweep(9500.0 - 600 * i, 2200.0, len(tt))
+        tear = fft_band(svf_bandpass(noise(rng, len(tt)), centre, q=2.6), 900, 15000)
+        grain = (rng.random(len(tt)) < 0.04).astype(float) * rng.uniform(-1, 1, len(tt))
+        tear = (tear + 0.5 * fft_band(grain, 1500, 12000)) * attack_decay(tt, 0.004, 0.045)
+        tear = saturate(tear * 2.0, 1.6) * 0.6
+        # The tear travels from upper left to lower right: pan it across.
+        k = np.linspace(-0.8, 0.8, len(tt))
+        place(left, tear * np.sqrt(0.5 * (1 - k)), at, 1.0)
+        place(right, tear * np.sqrt(0.5 * (1 + k)), at, 1.0)
+    boom = silence(total)
+    place(boom, taiko(rng, 52.0, 1.2, 0.32), 0.0, 1.1)
+    place(boom, click(rng, 0.006, 500, 4000), 0.0, 0.5)
+    g = opera_gong(pitch("D3"), total - 0.32, glide_from=1.06, glide_tc=0.2, tc=0.7)
+    g += 0.35 * opera_gong(pitch("A3"), total - 0.32, glide_from=1.04, glide_tc=0.2, tc=0.45)
+    place(boom, saturate(g, 1.8) * 0.55, 0.004)
+    place(boom, cymbal(rng, 0.9, 0.18) * 0.35, 0.002)
+    place(left, boom, 0.32, 0.8)
+    place(right, boom, 0.32, 0.8)
+    return stereo(left, right)
+
+
+CLAW_TIMES = (0.0, 0.07, 0.14, 0.21)  ## seconds each claw tear starts (TitleScreen.CLAW_TIMES)
+
+
 EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "swing_charge": (swing_charge, 0.0),  # loop: no fades, seamless by construction
     "swing_release": (swing_release, 0.03),
@@ -2023,6 +2059,7 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "flash_cut": (flash_cut, 0.06),
     "recovery": (recovery, 0.05),
     "slice": (slice_hit, 0.05),
+    "title_claw": (title_claw, 0.3),
     "knockback": (knockback, 0.05),
     "ring_out": (ring_out, 0.15),
     "edge_crumble": (edge_crumble, 0.15),

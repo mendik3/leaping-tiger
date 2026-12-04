@@ -1,5 +1,10 @@
 extends Node
-## The game client: menu, room lobby and the 3D view of a round.
+## The game client: title, menus, room lobby and the 3D view of a round.
+##
+## Screens (_show): "title", "menu" (MainMenu), "credits", "lobby" (the Room),
+## "match" and "rematch" (RematchPanel); the Settings and the match menu
+## (PauseMenu) are overlays. Getting into and out of Rooms goes through
+## MatchFlow, the one place that knows about servers.
 ##
 ## Netcode (ADR 0003): the client predicts only its own fighter by running the
 ## shared Fighter.step() on its inputs, and re-applies unacknowledged inputs on
@@ -38,7 +43,6 @@ var slot_colors: Array[Color] = UiStyle.SLOT_COLORS  ## the player slots' colour
 var my_id: int = 0
 var room: Dictionary = {}
 var in_match: bool = false
-var _pending: String = ""  ## "create" or "join", sent once connected
 var _bot_started: bool = false
 
 # Prediction of the own fighter
@@ -113,11 +117,17 @@ var _sfx: Sfx
 var _music: Music
 
 # UI
-var _menu: Control
-var _name_edit: LineEdit
-var _addr_edit: LineEdit
-var _code_edit: LineEdit
-var _status: Label
+var _flow: MatchFlow  ## hosting, joining, leaving and rematch votes
+var _screen: String = ""
+var _title: TitleScreen
+var _main_menu: MainMenu
+var _credits: CreditsScreen
+var _rematch: RematchPanel
+var _pause: PauseMenu
+var _settings_menu: SettingsMenu
+var _settings_from_pause := false  ## the Settings were opened from the match menu
+var _sun: DirectionalLight3D
+var _rematches_voted: int = 0  ## --bot-rematch N: rematches this bot has voted for
 var _lobby: Control
 var _lobby_title: Label
 var _lobby_players: Label
@@ -152,6 +162,11 @@ var _cam_fov: float = 50.0  ## the camera's field of view before kicks (a traile
 
 func _ready() -> void:
 	is_bot = opts.has("bot")
+	# --settings PATH: keep the settings there instead of user://settings.cfg (tests, screenshots).
+	if opts.has("settings"):
+		GameSettings.path_override = String(opts["settings"])
+	GameSettings.keep_window = opts.has("window-size")
+	MenuKit.ensure_actions()
 	# --window-size WxH: a plain window of that size, for checking layouts (debugging).
 	if opts.has("window-size"):
 		var wh := String(opts["window-size"]).split("x")
@@ -188,72 +203,109 @@ func _ready() -> void:
 	_music = Music.new()
 	_music.name = "Music"
 	add_child(_music)
+	MenuKit.sound = func(sound: String, db: float) -> void: _sfx.play(sound, db)
+	var settings := GameSettings.current()
+	settings.apply_all()
+	settings.changed.connect(_on_setting_changed)
+	_on_setting_changed("video/quality")
+	_flow = MatchFlow.new()
+	_flow.name = "MatchFlow"
+	add_child(_flow)
+	if opts.has("port"):
+		_flow.port_override = int(opts["port"])
+	if opts.has("local-port"):
+		_flow.local_port = int(opts["local-port"])  ## --local-port P: the quick match's own server
 	_build_ui()
+	_flow.status_changed.connect(_main_menu.set_status)
+	_flow.failed.connect(_on_flow_failed)
+	_flow.disconnected.connect(_on_server_disconnected)
 	Net.room_state_received.connect(_on_room_state)
 	Net.snapshot_received.connect(_on_snapshot)
 	Net.error_received.connect(_on_error)
-	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(_on_connection_failed)
-	multiplayer.server_disconnected.connect(_on_server_disconnected)
-	_show("menu")
 	if opts.has("trailer-shot") or opts.has("trailer-card"):
+		_show("menu")
 		_start_trailer()
 		return
 	if opts.has("anim-gallery"):
+		_show("menu")
 		_start_gallery()
 		return
 	if opts.has("select-gallery"):
+		_show("menu")
 		_select_gallery()
 		return
 	if opts.has("connect"):
-		_addr_edit.text = String(opts["connect"])
-	if opts.has("name"):
-		_name_edit.text = String(opts["name"])
+		_flow.address = String(opts["connect"])
+		_main_menu.set_address(_flow.address)
+	var player_name := String(opts["name"]) if opts.has("name") else settings.player_name()
+	_main_menu.set_player_name(player_name if player_name != "" else "Player%d" % _rng.randi_range(10, 99))
 	if is_bot:
+		_show("menu")
 		# --connect-delay S: stay on the menu a while first (debugging: to see or screenshot it).
 		if opts.has("connect-delay"):
 			await get_tree().create_timer(float(opts["connect-delay"])).timeout
 		if opts.has("join"):
-			_code_edit.text = String(opts["join"])
-			_connect("join")
+			_join_match(_main_menu.player_name(), _flow.address, String(opts["join"]))
 		else:
-			_connect("create")
+			_host_match(_main_menu.player_name(), _flow.address)
+		return
+	# --connect HOST: straight to the Play menu; --menu-screenshot: to the main menu.
+	if opts.has("connect"):
+		_show("menu")
+		_main_menu.show_page("play")
+	elif opts.has("menu-screenshot"):
+		_show("menu")
+	else:
+		_show("title")
+	# --menu-screenshot <dir>: save the main menu a few moments in (debugging).
+	if opts.has("menu-screenshot"):
+		for at: float in [0.4, 1.8, 5.0]:
+			get_tree().create_timer(at).timeout.connect(_save_shot.bind("zoon_menu_%dms" % int(at * 1000.0),
+				String(opts["menu-screenshot"])))
+	# --quick-match N: straight into a quick match against N bots (debugging).
+	if opts.has("quick-match"):
+		_title.skip()
+		_show("menu")
+		_quick_match(_main_menu.player_name(), int(opts["quick-match"]))
+	# --ui-tour <dir>: walk every menu screen and save each (debugging, docs).
+	if opts.has("ui-tour"):
+		_ui_tour(String(opts["ui-tour"]))
 
 
 # --- Connection ------------------------------------------------------------
 
-func _connect(action: String) -> void:
-	if action == "join" and _code_edit.text.strip_edges().length() != 4:
-		_status.text = "Enter the 4-letter room code."
+func _match_opts(player_name: String, address: String = "") -> Dictionary:
+	_remember_name(player_name)
+	return {"name": player_name, "animal": String(opts.get("animal", Rules.DEFAULT_ANIMAL)), "address": address}
+
+
+## A name typed on the Play page becomes the default next time.
+func _remember_name(player_name: String) -> void:
+	if is_bot or player_name.strip_edges() == "":
 		return
-	var address := _addr_edit.text.strip_edges()
-	var port := Rules.DEFAULT_PORT
-	if address.contains(":"):
-		port = int(address.get_slice(":", 1))
-		address = address.get_slice(":", 0)
-	if opts.has("port"):
-		port = int(opts["port"])
-	Net.leave()
-	var err := Net.join(address, port)
-	if err != OK:
-		_status.text = "Could not connect: %s" % error_string(err)
-		return
-	_pending = action
-	_status.text = "Connecting to %s:%d…" % [address, port]
+	var settings := GameSettings.current()
+	if settings.player_name() != player_name.strip_edges():
+		settings.set_value("gameplay/player_name", player_name)
 
 
-func _on_connected() -> void:
-	my_id = multiplayer.get_unique_id()
-	var animal := String(opts.get("animal", Rules.DEFAULT_ANIMAL))
-	if _pending == "create":
-		Net.create_room.rpc_id(1, _name_edit.text, animal)
-	else:
-		Net.join_room.rpc_id(1, _code_edit.text, _name_edit.text, animal)
-	_status.text = "Connected."
+func _host_match(player_name: String, address: String) -> void:
+	_flow.host_match(_match_opts(player_name, address))
 
 
-func _on_connection_failed() -> void:
-	_status.text = "Could not reach the server."
+func _join_match(player_name: String, address: String, code: String) -> void:
+	var err := _flow.join_match(code, _match_opts(player_name, address))
+	if err != "":
+		_main_menu.set_status(err)
+
+
+func _quick_match(player_name: String, bots: int) -> void:
+	var o := _match_opts(player_name)
+	o["bots"] = bots
+	_flow.quick_match(o)
+
+
+func _on_flow_failed(text: String) -> void:
+	_main_menu.set_status(text)
 	_bot_exit(1, "connection failed")
 
 
@@ -264,18 +316,22 @@ func _on_server_disconnected() -> void:
 
 func _on_error(text: String) -> void:
 	if room.is_empty():
-		Net.leave()
+		_flow.leave()
 		_show("menu")
-	_status.text = text
+	_main_menu.set_status(text)
 	print("[client] server says: %s" % text)
 
 
+## Leaves the Room (and its server) and goes back to the Play page.
 func _leave_to_menu(message: String) -> void:
-	Net.leave()
+	_flow.leave()
 	room = {}
 	_exit_match()
+	_pause.close()
+	_settings_menu.close()
 	_show("menu")
-	_status.text = message
+	_main_menu.show_page("play")
+	_main_menu.set_status(message)
 
 
 # --- Room ------------------------------------------------------------------
@@ -284,6 +340,7 @@ func _on_room_state(data: Dictionary) -> void:
 	var first := room.is_empty()
 	room = data
 	if first:
+		my_id = multiplayer.get_unique_id()
 		print("[client] joined room %s" % room["code"])
 		_apply_room_opts()
 	if String(data["phase"]) == "match":
@@ -297,8 +354,24 @@ func _on_room_state(data: Dictionary) -> void:
 		if is_bot and opts.has("quit-after-match"):
 			_bot_exit(0, "done")
 			return
-	_show("lobby")
+		if bool(data.get("ended_early", false)):
+			_show("lobby")  # someone took the Room back to fighter select (match menu)
+		else:
+			_rematch.reset()
+			_show("rematch")
+		# --bot-rematch N: a bot votes for up to N rematches (tests the vote).
+		if is_bot and _rematches_voted < int(opts.get("bot-rematch", 0)):
+			_rematches_voted += 1
+			get_tree().create_timer(3.0).timeout.connect(func() -> void: _flow.vote_rematch(true))
+		# --shot-rematch <dir>: save the Rematch screen a moment in (debugging).
+		if opts.has("shot-rematch"):
+			get_tree().create_timer(1.2).timeout.connect(_save_shot.bind("zoon_rematch_%d" % _rematches_voted,
+				String(opts["shot-rematch"])))
+	if _screen != "rematch":
+		_show("lobby")
 	_refresh_lobby()
+	if _screen == "rematch":
+		_rematch.show_room(room, my_id, _chip_colors())
 	if is_bot and opts.has("create") and not _bot_started:
 		if (room["players"] as Array).size() >= int(opts.get("wait", 2)):
 			_bot_started = true
@@ -317,10 +390,7 @@ func _refresh_lobby() -> void:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
 		lines.append("•  %s — %s%s" % [p["name"], Rules.title_of(String(p["animal"])), you])
 	_lobby_players.text = "\n".join(lines)
-	var chip_colors := {}
-	for p in room["players"]:
-		chip_colors[int(p["id"])] = _color_of(int(p["id"]))
-	_roster.set_players(room["players"], my_id, _teams_on(), chip_colors)
+	_roster.set_players(room["players"], my_id, _teams_on(), _chip_colors())
 	_refresh_room_buttons()
 	_arena_select.set_choice(String(room.get("arena", Rules.RANDOM_ARENA)))
 	_twists_check.set_pressed_no_signal(bool(room.get("twists", Rules.TWISTS_DEFAULT_ON)))
@@ -345,6 +415,13 @@ func _refresh_lobby() -> void:
 	_start_button.text = "Start match  ▶" if ready else (
 		"Both teams need a fighter" if count >= Rules.MIN_PLAYERS else "Waiting for players…")
 	_set_start_pulse(ready)
+
+
+func _chip_colors() -> Dictionary:
+	var chip_colors := {}
+	for p in room.get("players", []):
+		chip_colors[int(p["id"])] = _color_of(int(p["id"]))
+	return chip_colors
 
 
 func _player(id: int) -> Dictionary:
@@ -392,6 +469,10 @@ func _enter_match() -> void:
 	_cam_blend = 0.0
 	_clear_views()
 	_show("match")
+	# --shot-pause <dir>: in the first match, open the match menu and save it (debugging).
+	if opts.has("shot-pause") and not has_meta("pause_shot"):
+		set_meta("pause_shot", true)
+		_pause_tour(String(opts["shot-pause"]))
 
 
 func _exit_match() -> void:
@@ -714,6 +795,8 @@ func _combo_hit_fx(ev: Dictionary) -> void:
 
 ## The small Combo count floating up off the struck fighter's head (look only).
 func _combo_count(view: Node3D, text: String, tint: Color, big: bool) -> void:
+	if not GameSettings.current().combo_counter_on():
+		return
 	var label := Label3D.new()
 	label.text = text
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -752,7 +835,7 @@ func _parry_fx(at: Vector3, yours: bool) -> void:
 	_parry_cue.play(yours)
 	_shake = maxf(_shake, 0.45 if yours else 0.25)
 	_hitstop = maxf(_hitstop, 0.09 if yours else 0.06)
-	_edge_flash.play(1.0 if yours else 0.4)  # a gold rim, not a full-screen wash
+	_edge_flash.play((1.0 if yours else 0.4) * GameSettings.current().flash_scale())  # a gold rim, not a full-screen wash
 	_fov_kick = maxf(_fov_kick, 1.0 if yours else 0.5)
 	_fx.ring(at - Vector3(0, 0.9, 0), Color(1.0, 0.85, 0.3, 0.9), 2.8, 0.35, 0.16)
 	_fx.ring(at - Vector3(0, 0.9, 0), Color(1, 1, 1, 0.8), 1.6, 0.2, 0.1)
@@ -990,6 +1073,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _human_input(f: InputFrame) -> void:
+	if _pause.visible or _settings_menu.visible:
+		return  # the match menu is open: the fighter stands (the match goes on)
 	var mv := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 		mv.y -= 1.0
@@ -1036,14 +1121,6 @@ func _bot_exit(code: int, why: String) -> void:
 
 # --- Drawing ---------------------------------------------------------------
 
-## Esc in a match: back to fighter select (ends the match for the whole Room).
-func _unhandled_key_input(event: InputEvent) -> void:
-	var k := event as InputEventKey
-	if k != null and k.pressed and not k.echo and k.keycode == KEY_ESCAPE and in_match and not is_bot:
-		Net.end_match.rpc_id(1)
-		get_viewport().set_input_as_handled()
-
-
 func _process(delta: float) -> void:
 	if not _gallery.is_empty():
 		_gallery_step()
@@ -1054,6 +1131,8 @@ func _process(delta: float) -> void:
 	var target := newest - INTERP_DELAY_TICKS
 	# Hit-stop: after a parry everyone else freezes for a beat.
 	var anim_delta := delta
+	if not GameSettings.current().hitstop_on():
+		_hitstop = 0.0
 	if _hitstop > 0.0:
 		_hitstop -= delta
 		anim_delta = 0.0
@@ -1170,7 +1249,8 @@ func _process(delta: float) -> void:
 	_fx.update_twist(_twists)
 	# An earthquake rumbles before it strikes.
 	_rumble = 0.12 if _twists.kind == "quake" else 0.0
-	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * maxf(_shake, _rumble) * 0.6
+	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * maxf(_shake, _rumble) * 0.6 \
+		* GameSettings.current().shake()
 	# The camera eases in to frame the Round's winner while it dances, and back out.
 	var dancing := _victory_id != -1 and _views.has(_victory_id)
 	if dancing:
@@ -1188,7 +1268,7 @@ func _process(delta: float) -> void:
 	_camera.fov = _cam_fov - 6.0 * ease(_fov_kick, 2.0) + _mist.fov_offset()
 	_mist.drive_camera()
 	_flash = maxf(0.0, _flash - delta * 6.0)
-	_flash_rect.color.a = 0.35 * _flash
+	_flash_rect.color.a = 0.35 * _flash * GameSettings.current().flash_scale()
 	_update_hud()
 
 
@@ -1267,7 +1347,7 @@ func _start_trailer() -> void:
 		_director = TrailerDirector.new(self, String(opts["trailer-shot"]))
 		add_child(_director)
 	else:
-		_menu.visible = false
+		_main_menu.visible = false
 		var card := TrailerCard.new(String(opts["trailer-card"]), build_fighter_model)
 		_ink_backdrop.get_parent().add_child(card)  # over the menu's ink-wash valley
 
@@ -3416,8 +3496,9 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
 	sun.light_color = Color("fff0d8")  # a soft, warm dawn sun
-	sun.shadow_enabled = true
+	sun.shadow_enabled = true  # the graphics quality may turn it off (_on_setting_changed)
 	_world.add_child(sun)
+	_sun = sun
 
 	_camera = Camera3D.new()
 	_camera.fov = 50
@@ -3459,13 +3540,127 @@ func _build_world() -> void:
 # --- UI --------------------------------------------------------------------
 
 func _show(screen: String) -> void:
-	_menu.visible = screen == "menu"
+	var was := _screen
+	_screen = screen
+	_title.visible = screen == "title"
+	_main_menu.visible = screen == "menu"
+	_credits.visible = screen == "credits"
+	_rematch.visible = screen == "rematch"
 	_lobby.visible = screen == "lobby"
 	_hud.visible = screen == "match"
 	_world.visible = screen == "match"
 	_ink_backdrop.visible = screen != "match"
+	_ink_backdrop.sun_at = Vector2(0.5, 0.35) if screen == "title" else Vector2(0.68, 0.42)
+	_ink_backdrop.queue_redraw()
+	if screen != "match":
+		_pause.close()
+	if screen == "title" and was != "title":
+		_title.play()  # the title's 3D silhouettes live only while it shows
+	elif screen != "title":
+		_title.stop()
 	_fighter_select.set_active(screen == "lobby")  # the showcase's 3D lives only on the Room screen
-	_music.follow_screen(screen)  # main theme on the menu and in the Room, fades out for the Match
+	# The main theme plays on every menu screen and in the Room, and fades out for the Match.
+	_music.follow_screen("match" if screen == "match" else ("lobby" if screen == "lobby" else "menu"))
+	if screen == "menu":
+		_main_menu.focus_default()
+
+
+## A setting changed (GameSettings): the few that need more than a read.
+func _on_setting_changed(key: String) -> void:
+	if key == "video/quality" and _sun != null:
+		_sun.shadow_enabled = GameSettings.current().shadows_on()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Esc (or Start) in a match opens the match menu; it closes itself.
+	if _screen == "match" and not _pause.visible and not _settings_menu.visible \
+			and event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		MenuKit.click()
+		_pause.open(_flow.is_local())
+
+
+func _open_settings(from_pause: bool) -> void:
+	_settings_from_pause = from_pause
+	if from_pause:
+		_pause.close()
+	_main_menu.visible = false  # the Settings card stands alone over the backdrop
+	_settings_menu.open(from_pause)
+
+
+func _on_settings_closed() -> void:
+	if _settings_from_pause and _screen == "match":
+		_pause.open(_flow.is_local())
+	elif _screen == "menu":
+		_main_menu.visible = true
+		_main_menu.focus_default()
+	elif _screen == "rematch":
+		_rematch.reset_focus()
+
+
+func _save_shot(file: String, dir: String) -> void:
+	var path := "%s/%s.png" % [dir, file]
+	get_viewport().get_texture().get_image().save_png(path)
+	print("[client] screenshot saved to %s" % path)
+
+
+func _pause_tour(dir: String) -> void:
+	var wait := func(t: float) -> void: await get_tree().create_timer(t).timeout
+	await wait.call(7.0)
+	_pause.open(_flow.is_local())
+	await wait.call(0.5)
+	_save_shot("pause", dir)
+	_pause.call("_ask", true)
+	await wait.call(0.4)
+	_save_shot("pause_confirm", dir)
+	_pause.call("_ask", false)
+	_open_settings(true)
+	await wait.call(0.1)
+	_settings_menu.call("_select_tab", 2)
+	await wait.call(0.5)
+	_save_shot("pause_settings", dir)
+	_settings_menu.close()
+	await wait.call(0.3)
+	_pause.close()
+
+
+## --ui-tour <dir>: every menu screen in turn, saved as PNGs, then quits.
+func _ui_tour(dir: String) -> void:
+	var wait := func(t: float) -> void: await get_tree().create_timer(t).timeout
+	_title.accept_input = false
+	# The first launch's claw entrance, then (shown again) the ink entrance.
+	for at: float in [0.2, 0.36, 0.44, 0.52, 0.6, 0.75, 1.1, 2.4]:
+		await wait.call(at - _title._t)
+		_save_shot("title_claw_%04dms" % int(at * 1000.0), dir)
+	_show("menu")
+	await wait.call(0.3)
+	_show("title")
+	for at: float in [0.5, 1.2, 1.9, 2.6, 3.4, 4.5]:
+		await wait.call(at - _title._t)
+		_save_shot("title_ink_%04dms" % int(at * 1000.0), dir)
+	_show("menu")
+	_main_menu.show_page("main")
+	await wait.call(1.2)
+	_save_shot("menu_main", dir)
+	Input.warp_mouse(Vector2.ZERO)
+	for page: String in ["play", "join", "quick", "training", "tutorial"]:
+		_main_menu.show_page(page)
+		await wait.call(0.6)
+		_save_shot("menu_%s" % page, dir)
+	_main_menu.show_page("main")
+	_show("credits")
+	await wait.call(0.6)
+	_save_shot("credits", dir)
+	_show("menu")
+	_open_settings(false)
+	await wait.call(0.1)
+	for i in SettingsMenu.TABS.size():
+		_settings_menu.call("_select_tab", i)
+		await wait.call(0.5)
+		_save_shot("settings_%s" % SettingsMenu.TABS[i].to_lower(), dir)
+	_settings_menu.close()
+	print("[client] ui tour done")
+	get_tree().quit(0)
 
 
 func _build_ui() -> void:
@@ -3474,95 +3669,28 @@ func _build_ui() -> void:
 	_ink_backdrop = InkBackdrop.new()
 	layer.add_child(_ink_backdrop)
 
-	# The main menu: the logo is the hero, with the tagline under it, and
-	# beside it a paper card to make or join a Room.
-	_menu = Control.new()
-	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_menu.theme = UiStyle.panel_theme()
-	layer.add_child(_menu)
-	_menu.add_child(MenuVignette.new())
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_menu.add_child(center)
-	var stage := HBoxContainer.new()
-	stage.add_theme_constant_override("separation", 30)
-	center.add_child(stage)
-	var hero := VBoxContainer.new()
-	hero.alignment = BoxContainer.ALIGNMENT_CENTER
-	hero.add_theme_constant_override("separation", 2)
-	stage.add_child(hero)
-	hero.add_child(MenuLogo.new(680))
-	var tag_row := HBoxContainer.new()
-	tag_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	tag_row.add_theme_constant_override("separation", 16)
-	hero.add_child(tag_row)
-	var tag_font := FontVariation.new()
-	tag_font.base_font = UiStyle.display_font()
-	tag_font.spacing_glyph = 2
-	for side in 2:
-		var rule := Ornament.new()
-		rule.custom_minimum_size = Vector2(96, 26)
-		tag_row.add_child(rule)
-		if side == 0:
-			var tagline := _label(tag_row, "Prove your worth", 34)
-			tagline.add_theme_font_override("font", tag_font)
-			tagline.add_theme_color_override("font_color", UiStyle.CREAM)
-			tagline.add_theme_constant_override("outline_size", 10)
-			tagline.add_theme_color_override("font_outline_color", Color(UiStyle.INK, 0.85))
-	var card := PanelContainer.new()
-	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	stage.add_child(card)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(380, 0)
-	box.add_theme_constant_override("separation", 10)
-	card.add_child(box)
-	_title_row(box, "Play with friends", 32, "战")
-	box.add_child(Ornament.new())
-	_caption(box, "Your name")
-	_name_edit = LineEdit.new()
-	_name_edit.placeholder_text = "Your name"
-	_name_edit.text = "Player%d" % _rng.randi_range(10, 99)
-	box.add_child(_name_edit)
-	_caption(box, "Server")
-	_addr_edit = LineEdit.new()
-	_addr_edit.placeholder_text = "Server address"
-	_addr_edit.text = "127.0.0.1"
-	box.add_child(_addr_edit)
-	box.add_child(_gap(6))
-	var create := Button.new()
-	create.text = "Create room"
-	create.pressed.connect(func() -> void: _connect("create"))
-	UiStyle.style_hero_button(create, 30)
-	_juicy(create)
-	box.add_child(create)
-	box.add_child(Ornament.new("", "or join a friend"))
-	var join_row := HBoxContainer.new()
-	join_row.add_theme_constant_override("separation", 10)
-	box.add_child(join_row)
-	_code_edit = LineEdit.new()
-	_code_edit.placeholder_text = "Code"
-	_code_edit.max_length = 4
-	_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_code_edit.text_changed.connect(func(t: String) -> void:
-		_code_edit.text = t.to_upper()
-		_code_edit.caret_column = t.length())
-	join_row.add_child(_code_edit)
-	var join := Button.new()
-	join.text = "Join room"
-	join.pressed.connect(func() -> void: _connect("join"))
-	UiStyle.style_quiet_button(join)
-	_juicy(join)
-	join_row.add_child(join)
-	_status = _label(box, "", 18)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	# --menu-screenshot <dir>: save the main menu a few moments in (debugging).
-	if opts.has("menu-screenshot"):
-		for at: float in [0.4, 1.8, 5.0]:
-			get_tree().create_timer(at).timeout.connect(func() -> void:
-				var path := "%s/zoon_menu_%dms.png" % [String(opts["menu-screenshot"]), int(at * 1000.0)]
-				get_viewport().get_texture().get_image().save_png(path)
-				print("[client] screenshot saved to %s" % path))
+	# The title, the main menu and the credits (each its own Control).
+	_title = TitleScreen.new(func(a: String, c: Color) -> Node3D: return build_fighter_model(a, c))
+	layer.add_child(_title)
+	_title.proceed.connect(func() -> void:
+		_show("menu")
+		_main_menu.show_page("main"))
+	_main_menu = MainMenu.new()
+	layer.add_child(_main_menu)
+	_main_menu.host_requested.connect(_host_match)
+	_main_menu.join_requested.connect(_join_match)
+	_main_menu.quick_requested.connect(_quick_match)
+	_main_menu.settings_requested.connect(_open_settings.bind(false))
+	_main_menu.credits_requested.connect(func() -> void: _show("credits"))
+	_main_menu.title_requested.connect(func() -> void: _show("title"))
+	_main_menu.quit_requested.connect(func() -> void:
+		_flow.leave()
+		get_tree().quit(0))
+	_credits = CreditsScreen.new()
+	layer.add_child(_credits)
+	_credits.closed.connect(func() -> void:
+		_show("menu")
+		_main_menu.show_page("main"))
 
 	var lbox := _centered_box(layer)
 	_lobby = lbox.get_parent().get_parent() as Control
@@ -3696,8 +3824,9 @@ func _build_ui() -> void:
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help.text = "[center]%s[/center]" % "   ·   ".join(PackedStringArray([
 		_key_help("WASD", "move"), _key_help("hold left mouse", "charge a Swing, release to hit"),
-		_key_help("Space", "Dodge (full charge: Flash Cut)"),
-		_key_help("Shift / right mouse", "Parry"), _key_help("E / Q / middle mouse", "Signature")]))
+		_key_help("Space", "Dodge"),
+		_key_help("Shift / right mouse", "Parry"), _key_help("E / Q / middle mouse", "Signature"),
+		_key_help("Esc", "menu")]))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.offset_top = -36
 	help.offset_bottom = -8
@@ -3705,6 +3834,28 @@ func _build_ui() -> void:
 	help.offset_right = -12
 	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hud.add_child(help)
+
+	# After a match: Rematch, Change fighter, Leave.
+	_rematch = RematchPanel.new()
+	layer.add_child(_rematch)
+	_rematch.rematch_toggled.connect(func(on: bool) -> void: _flow.vote_rematch(on))
+	_rematch.change_fighter_requested.connect(func() -> void:
+		_flow.vote_rematch(false)
+		_show("lobby")
+		_refresh_lobby())
+	_rematch.leave_requested.connect(func() -> void: _leave_to_menu(""))
+	# The overlays, over everything: the match menu and the Settings.
+	_pause = PauseMenu.new()
+	layer.add_child(_pause)
+	_pause.resume_requested.connect(_pause.close)
+	_pause.settings_requested.connect(_open_settings.bind(true))
+	_pause.leave_confirmed.connect(func() -> void: _leave_to_menu(""))
+	_pause.fighter_select_requested.connect(func() -> void:
+		_pause.close()
+		_flow.end_match())
+	_settings_menu = SettingsMenu.new()
+	layer.add_child(_settings_menu)
+	_settings_menu.closed.connect(_on_settings_closed)
 
 
 func _rebuild_hud_rows() -> void:

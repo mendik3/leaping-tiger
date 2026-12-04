@@ -12,8 +12,10 @@ Requires [Godot 4.7](https://godotengine.org) (`brew install --cask godot` on Ma
 
 1. Start a server (see below) or use a friend's.
 2. Open the project in Godot and press Play (or run `godot --path .`).
-3. Type the server address, then **Create room** and share the 4-letter code. Friends type it in and **Join room**.
-4. Pick a fighter and press **Start match** once 2–4 players are in.
+3. Press any key on the title, then **Play**: type the server address and **Host match**, and share the 4-letter code. Friends choose **Join by code** and type it in. (**Quick match** starts a private server on your machine and fills the Room with bots.)
+4. Pick a fighter and press **Start match** once 2–4 players are in. In a match, **Esc** opens the match menu (the match keeps running); after it, everyone votes for a **Rematch** or goes back to fighter select.
+
+Settings (audio buses, window, quality, camera shake, flashing, hit-stop, combo counter, name) live in `user://settings.cfg`. Client flags: `--connect HOST[:PORT]` (straight to the Play menu), `--name`, `--settings PATH`, `--window-size WxH`, `--quick-match N`, and for screenshots `--ui-tour DIR`, `--shot-pause DIR`, `--shot-rematch DIR`, `--menu-screenshot DIR`, `--lobby-screenshot DIR`.
 
 Each fighter plays as its archetype, plus one small trait and its own signature move. The numbers are in `ANIMALS` and `SIGNATURES` in `scripts/shared/rules.gd`.
 
