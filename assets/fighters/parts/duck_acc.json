@@ -7,7 +7,7 @@
    "tris": 160
   },
   "canopy_blossoms": {
-   "material": "plum_pink",
+   "material": "umbrella_trim",
    "pivot": "canopy",
    "tris": 216
   },
@@ -17,17 +17,17 @@
    "tris": 60
   },
   "canopy_paper": {
-   "material": "umbrella_red",
+   "material": "umbrella_pink",
    "pivot": "canopy",
    "tris": 444
   },
   "canopy_ribs": {
-   "material": "umbrella_red_dark",
+   "material": "umbrella_pink_dark",
    "pivot": "canopy",
    "tris": 384
   },
   "canopy_rim": {
-   "material": "plum_pink",
+   "material": "umbrella_trim",
    "pivot": "canopy",
    "tris": 192
   },
@@ -67,7 +67,7 @@
    "tris": 60
   },
   "furled_blossoms": {
-   "material": "plum_pink",
+   "material": "umbrella_trim",
    "pivot": "furled",
    "tris": 216
   },
@@ -77,7 +77,7 @@
    "tris": 36
   },
   "furled_paper": {
-   "material": "umbrella_red",
+   "material": "umbrella_pink",
    "pivot": "furled",
    "tris": 444
   },
@@ -136,13 +136,14 @@
   "purse_red",
   "rice",
   "scarf_plum",
-  "umbrella_red",
-  "umbrella_red_dark"
+  "umbrella_pink",
+  "umbrella_pink_dark",
+  "umbrella_trim"
  ],
  "notes": {
   "canopy": "The open canopy hangs on the club pivot 'canopy' (z = -(reach - 0.3)), hidden until Umbrella Glide shows it, as today.",
   "club": "Grip (origin) on the red-thread binding below the hook; the gold crown tip ends at exactly -reach.",
-  "colour": "The umbrella moves from today's pink floral to red oil paper with plum-pink blossoms and rim (her element).",
+  "colour": "The umbrella stays today's pink (d8588a) with the pale trim (fbe7ee) on the rim and blossoms.",
   "furled": "The furled paper hangs on a new club pivot 'furled' at the grip. FOLLOW-UP (animation): hide 'furled' while 'canopy' is shown, or the folded paper shows under the open canopy.",
   "glasses": "The cat-eye glasses and their chain sit where the code model's are (the head isn't rebuilt here)."
  },

@@ -5,11 +5,11 @@ kiss-lock and an embroidered plum blossom, a steamed bun peeking out of it; her
 string of pearls with a jade bi pendant; cat-eye glasses with rhinestone tips on a
 gold chain; a cream cook's half-apron below the sash, hemmed in plum, wind-scroll
 embroidery on it and chopsticks in the pocket; a jade hairpin with a plum blossom
-and a red tassel through her headscarf. Her Club is a red oil-paper umbrella:
-bamboo hook handle bound in red thread, the paper furled in pleats with plum
-blossoms painted on it, and open (Umbrella Glide) a shallow ribbed canopy with a
-plum-pink rim, painted blossoms, bamboo ribs and stretchers underneath. Element:
-wind and red paper umbrellas.
+and a red tassel through her headscarf. Her Club keeps its pink floral
+umbrella (her look today), detailed oil-paper style: bamboo hook handle bound in
+red thread, the paper furled in pleats with pale blossoms painted on it, and open
+(Umbrella Glide) a shallow ribbed canopy with a pale pink rim, painted blossoms,
+bamboo ribs and stretchers underneath. Element: wind and paper umbrellas.
 
     blender -b --python art/blender/parts/duck/build_parts.py -- [--render <dir>]
 """
@@ -75,8 +75,9 @@ def materials():
         "scarf": A.mat("scarf_plum", "8e3d86", 0.8),
         "chopstick": A.mat("chopstick_wood", "dcbc8e", 0.7),
         "red": A.mat("cord_red", "d4352c", 0.7),
-        "paper": A.mat("umbrella_red", "c8384a", 0.6),
-        "paper_dark": A.mat("umbrella_red_dark", "8f2333", 0.6),
+        "paper": A.mat("umbrella_pink", "d8588a", 0.6),
+        "paper_dark": A.mat("umbrella_pink_dark", "a83a66", 0.6),
+        "trim": A.mat("umbrella_trim", "fbe7ee", 0.6),
         "bamboo": A.mat("bamboo_tan", "c9a66b", 0.6),
         "node": A.mat("bamboo_node_dark", "6b4a2e", 0.5),
         "porcelain": A.mat("porcelain", "f4f2ea", 0.25),
@@ -285,7 +286,7 @@ def accessories(m, ctx):
     ]
 
 
-# --- The Club: a red oil-paper umbrella, furled and open ------------------------------------------
+# --- The Club: her pink floral umbrella, oil-paper style, furled and open ------------------------------------------
 
 def furled_prof(t):
     if t < 0.12:
@@ -335,7 +336,7 @@ def club(m, ctx):
             z = FZ0 + (FZ1 - FZ0) * zt
             nrm = Vector((math.cos(a), math.sin(a), 0))
             A.slab(bm, A.flower_pts(0.032 * (1.2 - zt * 0.5), 5, 10), nrm * r + Vector((0, 0, z)), nrm, (0, 0, -1), thick=0.006)
-    furled.append(A.obj("furled_blossoms", blossoms, m["plum"]))
+    furled.append(A.obj("furled_blossoms", blossoms, m["trim"]))
     furled.append(A.obj("furled_runner", lambda bm: (A.rev(bm, (0, 0, -0.36), (0, 0, -0.42), lambda t: 0.065, sides=10, rings=1),),
                         m["bamboo"], smooth=True))
     furled.append(A.obj("furled_runner_thread", lambda bm: A.torus(bm, (0, 0, -0.39), (0, 0, 1), 0.067, 0.008, 10, 3), m["red"],
@@ -389,8 +390,8 @@ def canopy(m):
     bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.012)
     paper = K.obj_from_bm("canopy_paper", bm, m["paper"])
     paper.data.shade_flat()
-    # A plum-pink rim band: paint the faces past 84% of the radius.
-    K.paint(paper, lambda p: 1 if math.hypot(p.x, p.y) > RIM_R * 0.84 else 0, [m["paper"], m["plum"]])
+    # A pale frilled rim band (the code model's trim colour): paint the faces past 84% of the radius.
+    K.paint(paper, lambda p: 1 if math.hypot(p.x, p.y) > RIM_R * 0.84 else 0, [m["paper"], m["trim"]])
     parts = K.split_by_material(paper, prefix="canopy_paper")
     for o in parts:
         o.name = "canopy_paper" if o.data.materials[0] == m["paper"] else "canopy_rim"
@@ -409,7 +410,7 @@ def canopy(m):
                 aa = a
                 A.slab(bm, A.flower_pts(size, 5, 10), canopy_point(s, aa) + canopy_normal(s, aa) * 0.012, canopy_normal(s, aa),
                        (math.cos(aa), math.sin(aa), 0), thick=0.004)
-    parts.append(A.obj("canopy_blossoms", blossoms, m["plum"]))
+    parts.append(A.obj("canopy_blossoms", blossoms, m["trim"]))
 
     def bamboo(bm):  # underneath: the runner pushed up the shaft, and the stretchers to every other rib
         run = Vector((0, 0, RIM_Z + 0.22))
@@ -434,7 +435,7 @@ MANIFEST_NOTES = {
     "canopy": "The open canopy hangs on the club pivot 'canopy' (z = -(reach - 0.3)), hidden until Umbrella Glide shows it, as today.",
     "furled": "The furled paper hangs on a new club pivot 'furled' at the grip. FOLLOW-UP (animation): hide 'furled' while 'canopy' "
               "is shown, or the folded paper shows under the open canopy.",
-    "colour": "The umbrella moves from today's pink floral to red oil paper with plum-pink blossoms and rim (her element).",
+    "colour": "The umbrella stays today's pink (d8588a) with the pale trim (fbe7ee) on the rim and blossoms.",
     "glasses": "The cat-eye glasses and their chain sit where the code model's are (the head isn't rebuilt here).",
     "club": "Grip (origin) on the red-thread binding below the hook; the gold crown tip ends at exactly -reach.",
 }
