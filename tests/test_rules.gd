@@ -107,6 +107,7 @@ func _init() -> void:
 		test_shockwave_panda_bowls_and_mouse_trips,
 		test_shockwave_rabbit_mound_pops_up,
 		test_shockwave_start_waves,
+		test_round_mist_clears_before_the_fight,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -1840,3 +1841,14 @@ func team_sizes(room: Room) -> Array:
 	for id in room.players:
 		sizes[int(room.players[id]["team"])] += 1
 	return sizes
+
+
+func test_round_mist_clears_before_the_fight() -> void:
+	print("the Round-start mist (client look) is torn away and gone before fighters can act")
+	check(MistReveal.LIFE + 0.5 <= Rules.COUNTDOWN,
+		"mist gone %.2f s, at least 0.5 s before the fight (%.2f s)" % [MistReveal.LIFE, Rules.COUNTDOWN])
+	check(MistReveal.GUST_AT < MistReveal.FADE_FROM and MistReveal.FADE_FROM < MistReveal.LIFE, "gust, then fade, then gone")
+	check(MistReveal.reveal_radius(MistReveal.reveal_reaches(Rules.ARENA_RADIUS)) >= Rules.ARENA_RADIUS - 0.01,
+		"the torn edge reaches the arena's rim")
+	check(MistReveal.GUST_AT + MistReveal.reveal_reaches(Rules.ARENA_RADIUS) < 0.8, "the whole arena is clear within 0.8 s")
+	done()
