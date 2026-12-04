@@ -21,7 +21,7 @@ var _boing: float = 0.0  ## a squash on click, 1 -> 0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(0, 124)
+	custom_minimum_size = Vector2(0, 108)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tooltip_text = "Twists: random happenings mid-round (coconuts, quakes, peaches, the gong)"

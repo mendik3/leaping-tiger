@@ -25,7 +25,7 @@ func setup(animal: String, slot_colour: Color, name_text: String, win_count: int
 	wins = win_count
 	if ResourceLoader.exists(SPIRITS % animal):
 		_emblem = load(SPIRITS % animal) as Texture2D
-	custom_minimum_size = Vector2(SIZE + 24.0, SIZE + 44.0)
+	custom_minimum_size = Vector2(SIZE + 24.0, SIZE + 62.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -83,8 +83,15 @@ func _draw() -> void:
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, grey if _out else (Color.WHITE.lerp(hot, low * 0.6)))
 	# Name and round wins beneath.
 	var stars := "●".repeat(wins) + "○".repeat(maxi(0, Rules.WINS_TO_MATCH - wins))
-	var label := "%s %s" % [stars, player_name]
-	var ls := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
-	var lat := Vector2(size.x * 0.5 - ls.x * 0.5, SIZE + 30.0)
-	draw_string_outline(font, lat, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0, 0, 0, 0.85))
-	draw_string(font, lat, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, colour.lightened(0.25))
+	# Round-win dots, then the name on its own line, shrunk to fit the gauge's width.
+	var ss := font.get_string_size(stars, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
+	var sat := Vector2(size.x * 0.5 - ss.x * 0.5, SIZE + 28.0)
+	draw_string_outline(font, sat, stars, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(0, 0, 0, 0.85))
+	draw_string(font, sat, stars, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, colour.lightened(0.25))
+	var nfs := 18
+	while nfs > 11 and font.get_string_size(player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > size.x:
+		nfs -= 1
+	var ns := font.get_string_size(player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs)
+	var nat := Vector2(size.x * 0.5 - ns.x * 0.5, SIZE + 50.0)
+	draw_string_outline(font, nat, player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 6, Color(0, 0, 0, 0.85))
+	draw_string(font, nat, player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, colour.lightened(0.25))

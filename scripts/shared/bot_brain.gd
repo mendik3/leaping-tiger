@@ -1,0 +1,91 @@
+class_name BotBrain
+extends RefCounted
+## A bot's decisions: walk at the nearest opponent, swing when in reach, stay
+## off the edge, now and then dodge, parry or use the Signature. Shared so a
+## --bot client and the server's own bots (Room.add_bot) play the same way.
+## It only fills an InputFrame; the fighter still moves through Fighter.step(),
+## so nothing here touches prediction. It has its own RNG and is never run
+## inside Fighter.step().
+
+const EDGE_MARGIN := 1.5       ## steers back toward the middle this close to the edge
+const SWING_CHANCE := 0.15     ## per tick, when an opponent is in reach
+const DODGE_CHANCE := 0.01     ## per tick
+const SIG_RANGE := 4.0         ## uses the Signature only with an opponent this close
+const SIG_CHANCE := 0.02       ## per tick
+const PARRY_CHANCE := 0.06     ## per tick, against a nearby charging opponent
+
+var _hold: float = 0.0  ## seconds left to keep charging the current swing
+var _rng := RandomNumberGenerator.new()
+
+
+func _init(seed_value: int = 0) -> void:
+	if seed_value == 0:
+		_rng.randomize()
+	else:
+		_rng.seed = seed_value
+
+
+## Fills f for `me`. targets: [{"pos": Vector3, "state": int}, ...], the
+## opponents to chase (teammates already left out).
+func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame) -> void:
+	if me == null or not me.is_in():
+		return
+	# A launched duck flaps back toward the middle.
+	if me.state == Fighter.State.KNOCKBACK and me.sig_kind() == "flap" and me.can_signature():
+		f.move = Vector2(-me.pos.x, -me.pos.z).normalized()
+		f.signature = true
+		return
+	var best := INF
+	var target := Vector3.ZERO
+	var target_state: int = Fighter.State.NORMAL
+	for t: Dictionary in targets:
+		var st := int(t["state"])
+		if st == Fighter.State.FALLING or st == Fighter.State.OUT:
+			continue
+		var p: Vector3 = t["pos"]
+		var d := p.distance_to(me.pos)
+		if d < best:
+			best = d
+			target = p
+			target_state = st
+	if best == INF:
+		return
+	var to := Vector2(target.x - me.pos.x, target.z - me.pos.z)
+	f.aim = to.normalized()
+	var reach := me.stat("reach")
+	if to.length() > reach * 0.8:
+		f.move = to.normalized()
+	var from_center := Vector2(me.pos.x, me.pos.z)
+	if from_center.length() > arena_radius - EDGE_MARGIN:
+		f.move = (f.move - from_center.normalized() * EDGE_MARGIN).normalized()
+	if _hold > 0.0:
+		_hold -= Rules.DT
+		f.swing = _hold > 0.0
+	elif to.length() < reach + 0.5 and _rng.randf() < SWING_CHANCE:
+		_hold = _rng.randf_range(0.1, 1.0)
+		f.swing = true
+	f.dodge = _rng.randf() < DODGE_CHANCE
+	# Now and then, use the signature when an opponent is close.
+	if me.can_signature() and to.length() < SIG_RANGE and _rng.randf() < SIG_CHANCE:
+		f.signature = true
+		f.swing = false
+	# Guess the release of a nearby charging opponent's swing now and then.
+	if target_state == Fighter.State.CHARGING and to.length() < reach + 1.5 and _rng.randf() < PARRY_CHANCE:
+		f.parry = true
+		f.swing = false
+
+
+## Server side: the next input for fighter `id` of a running round.
+func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
+	var f := InputFrame.new()
+	var me: Fighter = sim.fighters.get(id)
+	if me == null:
+		return f
+	var targets: Array = []
+	for oid in sim.fighters:
+		var o: Fighter = sim.fighters[oid]
+		if o == me or sim.is_ally(me, o):
+			continue
+		targets.append({"pos": o.pos, "state": o.state})
+	think(me, targets, sim.arena_radius, f)
+	return f

@@ -11,6 +11,15 @@ const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 4
 const MIN_PLAYERS := 2
 const WINS_TO_MATCH := 3
+## Teams mode (glossary: Team): two teams of up to TEAM_SIZE, teammates cannot
+## strike each other. Team 0 is Red, team 1 is Jade.
+const TEAM_COUNT := 2
+const TEAM_SIZE := MAX_PLAYERS / TEAM_COUNT
+const TEAM_NAMES: Array[String] = ["Red", "Jade"]
+const NO_TEAM := -1
+## Server-side bots (Room.add_bot) get fighter ids counting down from here, so
+## they never clash with network peer ids (always positive).
+const BOT_ID_BASE := -1000
 
 # Round
 const ARENA_RADIUS := 9.0
@@ -391,6 +400,63 @@ const SIGNATURES := {
 		"lift": 8.0, "steer": 4.0},
 }
 
+# Shockwave (glossary: Shockwave): the weaker area shove a Signature gives
+# the fighters around it, on top of its own strike. Server only (RoundSim).
+# A shockwave is not a strike: a parry does not turn it back, but a fighter
+# inside its parry window, dodging, untouchable, airborne or already flying
+# from a hit shrugs it off. A rooted Crane only loses the balance. It never
+# Smashes, and the fighters the signature's own strike reached are left out.
+# Its knockback is `speed` m/s for a weight-1 fighter at full balance, at the
+# centre, fading to SHOCK_FALLOFF_EDGE of that at `range`; balance makes it
+# fly further, but only by SHOCK_LOW_BALANCE_BONUS (a hit's is
+# LOW_BALANCE_BONUS). Every speed is well under a full-charge swing's
+# KNOCKBACK_MAX (9), so a shockwave alone cannot ring out a steady fighter
+# that is not already near the edge.
+#   at      when it fires: "impact" (the strike lands / the leap lands / the
+#           burrow pops up), "start" (the move begins), "trample" (the dash
+#           stops on the fighter it struck), "roll" (every tick of a dash, to
+#           fighters brushed beside the path), "pass" (every tick of a ghost
+#           buff, to fighters slipped through). "roll" and "pass" shove each
+#           fighter at most once per move, aside off the path.
+#   range   reach from the centre to a fighter's edge, in m ("roll": how far
+#           beyond touching it still shoves).
+#   arc     degrees round facing (360 = all round). `width`: a lane instead,
+#           this many m either side of facing, out to `range`.
+#   pull    shoves toward the signature's fighter instead of away.
+#   speed, lift (share of speed thrown upward), drain (balance at the centre).
+const SHOCK_FALLOFF_EDGE := 0.35
+const SHOCK_LOW_BALANCE_BONUS := 1.0
+## Only fighters at most this high are on the ground and feel a shockwave.
+const SHOCK_MAX_HEIGHT := 0.3
+## A "roll" or "pass" shockwave shoves aside with this much of forward in it.
+const SHOCK_ASIDE_FORWARD := 0.3
+const SHOCKWAVES := {
+	# Rolling Ball: fighters brushed beside the roll are bowled aside too.
+	"panda": {"at": "roll", "range": 1.2, "arc": 360.0, "speed": 4.0, "lift": 0.35, "drain": 4.0},
+	# Salmon Slam: an aftershock rolls out past the slam itself, to 5 m.
+	"bear": {"at": "impact", "range": 5.0, "arc": 360.0, "speed": 5.0, "lift": 0.6, "drain": 6.0},
+	# Stampede: the rhino tramples on the spot it stops, scattering the rest.
+	"rhino": {"at": "trample", "range": 2.6, "arc": 360.0, "speed": 5.0, "lift": 0.5, "drain": 6.0},
+	# Trumpet: a wide gust behind the blast, further and weaker, no drain.
+	"elephant": {"at": "impact", "range": 7.0, "arc": 120.0, "speed": 4.5, "lift": 0.15, "drain": 0.0},
+	# Pounce: the landing shockwave reaches past the pounce's own strike.
+	"tiger": {"at": "impact", "range": 3.6, "arc": 360.0, "speed": 4.5, "lift": 0.5, "drain": 5.0},
+	# Backflip: the monkey kicks off whoever it flips away from.
+	"monkey": {"at": "start", "range": 2.2, "arc": 140.0, "speed": 4.0, "lift": 0.3, "drain": 3.0},
+	# Rooted Stance: a ripple of chi as the crane plants its foot; no drain.
+	"crane": {"at": "start", "range": 2.4, "arc": 360.0, "speed": 3.5, "lift": 0.2, "drain": 0.0},
+	# Tail Kick: a spray of dust carries on ahead of the kick.
+	"kangaroo": {"at": "impact", "range": 4.2, "arc": 60.0, "speed": 4.0, "lift": 0.2, "drain": 4.0},
+	# Burrow: the mound heaves, popping fighters near it up in the air.
+	"rabbit": {"at": "impact", "range": 3.0, "arc": 360.0, "speed": 2.0, "lift": 3.0, "drain": 4.0},
+	# Scurry: whoever the mouse slips through is tripped, losing balance.
+	"mouse": {"at": "pass", "range": 0.0, "arc": 360.0, "speed": 2.5, "lift": 0.1, "drain": 8.0},
+	# Tongue Lash: the lash's wind tugs the others in its lane toward the frog.
+	"frog": {"at": "impact", "range": 5.5, "width": 1.2, "pull": true, "speed": 3.5, "lift": 0.3, "drain": 3.0},
+	# Flap: the downdraft of the wings blows the fighters below away.
+	"duck": {"at": "start", "range": 2.4, "arc": 360.0, "speed": 3.5, "lift": 0.2, "drain": 0.0},
+}
+
 
 static func archetype(name: String) -> Dictionary:
 	return ARCHETYPES.get(name, ARCHETYPES["medium"])
@@ -423,6 +489,11 @@ static func trait_mod(animal_name: String, key: String) -> float:
 ## An animal's signature (see SIGNATURES); {} for an unknown animal.
 static func signature(animal_name: String) -> Dictionary:
 	return SIGNATURES.get(animal_name, {})
+
+
+## An animal's signature shockwave (see SHOCKWAVES); {} if it has none.
+static func shockwave(animal_name: String) -> Dictionary:
+	return SHOCKWAVES.get(animal_name, {})
 
 
 static func clean_arena(id: String) -> String:

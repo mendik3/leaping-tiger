@@ -50,7 +50,7 @@ func leave_room(peer: int) -> void:
 		return
 	var room: Room = rooms[code]
 	room.remove_player(peer)
-	if room.players.is_empty():
+	if room.human_count() <= 0:  # bots alone do not keep a Room open
 		rooms.erase(code)
 		print("[server] room %s closed" % code)
 	else:
@@ -73,6 +73,34 @@ func set_twists(peer: int, on: bool) -> void:
 	var room := _room_of(peer)
 	if room:
 		room.set_twists(on)
+
+
+func set_teams(peer: int, on: bool) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.set_teams(on)
+
+
+func set_team(peer: int, id: int, team: int) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.set_team(peer, id, team)
+
+
+func add_bot(peer: int) -> void:
+	var room := _room_of(peer)
+	if room:
+		var err := room.add_bot()
+		if err != "":
+			Net.send_error(peer, err)
+
+
+func remove_bot(peer: int) -> void:
+	var room := _room_of(peer)
+	if room:
+		var err := room.remove_bot()
+		if err != "":
+			Net.send_error(peer, err)
 
 
 func start_match(peer: int) -> void:

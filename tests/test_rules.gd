@@ -90,6 +90,23 @@ func _init() -> void:
 		test_snapshot_compatibility,
 		test_full_charge_spins_all_round_and_further,
 		test_every_backdrop_stays_clear_of_the_arena,
+		test_teammate_swing_does_nothing,
+		test_opponent_swing_still_lands,
+		test_teammate_signature_and_shockwave_spare_allies,
+		test_team_round_win,
+		test_room_bots_add_and_remove,
+		test_room_teams_balance_and_switch,
+		test_every_animal_has_a_shockwave_weaker_than_a_swing,
+		test_shockwave_bear_aftershock_falls_off,
+		test_shockwave_skips_the_fighter_the_strike_hit,
+		test_shockwave_parry_rooted_and_airborne,
+		test_shockwave_never_smashes,
+		test_shockwave_elephant_gust_is_a_cone,
+		test_shockwave_frog_lane_tugs_the_others,
+		test_shockwave_rhino_tramples_bystanders,
+		test_shockwave_panda_bowls_and_mouse_trips,
+		test_shockwave_rabbit_mound_pops_up,
+		test_shockwave_start_waves,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -875,7 +892,7 @@ func test_sig_bear_slam_hits_all_round() -> void:
 	(sim.fighters[1] as Fighter).pos = Vector3.ZERO
 	(sim.fighters[2] as Fighter).pos = Vector3(0, 0, -2)
 	(sim.fighters[3] as Fighter).pos = Vector3(0, 0, 2)
-	(sim.fighters[4] as Fighter).pos = Vector3(5, 0, 0)
+	(sim.fighters[4] as Fighter).pos = Vector3(6.5, 0, 0)  # past the slam and its aftershock
 	sim.phase = RoundSim.Phase.FIGHT
 	use_sig(sim)
 	run(sim, int(0.35 * Rules.TICK_RATE) + 1)
@@ -957,6 +974,7 @@ func test_sig_crane_stance_does_not_budge() -> void:
 	var c: Fighter = sim.fighters[2]
 	sim.step({2: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true)})
 	check(c.is_rooted(), "the crane is rooted")
+	run(sim, 10)  # the crane's ripple nudges the tiger back a little; let it settle
 	swing_at(sim, 20, Vector2(0, -1))
 	check(c.state == Fighter.State.SIGNATURE and is_equal_approx(c.pos.z, -1.5), "a full swing does not move it")
 	check(c.balance < Rules.BALANCE_MAX, "but it still drains balance (%.0f)" % c.balance)
@@ -1003,7 +1021,8 @@ func test_sig_mouse_scurry_is_fast_and_passes_through() -> void:
 	check(m.pos.x > (slow.fighters[1] as Fighter).pos.x + 2.0,
 		"scurrying covers more ground (%.1f vs %.1f)" % [m.pos.x, (slow.fighters[1] as Fighter).pos.x])
 	check(m.pos.x > 1.0, "it slipped straight through the rhino (x %.1f)" % m.pos.x)
-	check(is_equal_approx((fast.fighters[2] as Fighter).pos.x, 0.0), "without shoving it")
+	check(absf((fast.fighters[2] as Fighter).pos.x) < 0.5,
+		"without bulldozing it (only tripped aside: x %.2f)" % (fast.fighters[2] as Fighter).pos.x)
 	done()
 
 
@@ -1420,3 +1439,404 @@ func test_full_charge_spins_all_round_and_further() -> void:
 	swing_at(short, full - 6, Vector2(0, -1))
 	check((short.fighters[2] as Fighter).state == Fighter.State.NORMAL, "a swing short of full charge does not spin")
 	done()
+
+
+# --- Shockwaves (glossary: Shockwave) ----------------------------------------
+
+## A round in the FIGHT phase with these animals (ids 1, 2, ...) at these
+## spots, everyone facing -z.
+func brawl(animals: Array, spots: Array) -> RoundSim:
+	var sim := RoundSim.new()
+	var entries: Array = []
+	for i in animals.size():
+		entries.append({"id": i + 1, "animal": animals[i]})
+	sim.setup(entries)
+	for i in spots.size():
+		(sim.fighters[i + 1] as Fighter).pos = spots[i]
+		(sim.fighters[i + 1] as Fighter).facing = Vector2(0, -1)
+	sim.phase = RoundSim.Phase.FIGHT
+	return sim
+
+
+## The ids a shockwave shoved this tick.
+func shoved_ids(sim: RoundSim) -> Dictionary:
+	var out := {}
+	for ev in sim.events:
+		if String(ev["t"]) == "shove":
+			out[int(ev["to"])] = true
+	return out
+
+
+## Steps the round n ticks with no input, collecting who was shoved.
+func run_shoves(sim: RoundSim, n: int) -> Dictionary:
+	var shoved := {}
+	for i in n:
+		sim.step({})
+		shoved.merge(shoved_ids(sim))
+	return shoved
+
+
+func test_every_animal_has_a_shockwave_weaker_than_a_swing() -> void:
+	print("shockwave: every signature has one, and at point-blank it moves a steady fighter less than a full swing")
+	var all_ok := Rules.SHOCKWAVES.size() == Rules.ANIMALS.size()
+	var ats := ["impact", "start", "trample", "roll", "pass"]
+	var swing := knockback_distance(animal_fighter("rabbit", Vector3.ZERO), 1.0)
+	for n: String in Rules.ANIMALS:
+		var w := Rules.shockwave(n)
+		if w.is_empty() or not ats.has(String(w.get("at", ""))):
+			all_ok = false
+			printerr("    %s: bad shockwave %s" % [n, str(w)])
+			continue
+		var sim := duel(n, "rabbit", Vector3.ZERO, Vector3(0, 0, -1))
+		var light: Fighter = sim.fighters[2]
+		sim._shove(sim.fighters[1], light, Vector2(0, -1), 1.0, w)
+		var start := light.pos
+		for i in 300:
+			light.step(frame(), Rules.DT, 1000.0)
+			if light.state == Fighter.State.NORMAL:
+				break
+		var moved := flat(light.pos - start).length()
+		if moved >= swing * 0.75 or moved > 3.5 or light.balance < Rules.BALANCE_MAX - Rules.DRAIN_MIN - 0.01:
+			all_ok = false
+			printerr("    %s: shoves a light fighter %.2f m (full swing %.2f m), balance %.0f" % [n, moved, swing, light.balance])
+	check(all_ok, "12 shockwaves, each under 3/4 of a full swing's knockback (%.1f m) and 3.5 m, draining at most a light hit" % swing)
+	done()
+
+
+func test_shockwave_bear_aftershock_falls_off() -> void:
+	print("shockwave: Bear's aftershock shoves fighters past the slam, weaker further out, never the bear")
+	var sim := brawl(["bear", "tiger", "tiger", "tiger"],
+		[Vector3.ZERO, Vector3(0, 0, -3.8), Vector3(0, 0, 5.0), Vector3(6.5, 0, 0)])
+	use_sig(sim)
+	var shoved := run_shoves(sim, int(0.35 * Rules.TICK_RATE) + 1)
+	var bear: Fighter = sim.fighters[1]
+	var near: Fighter = sim.fighters[2]
+	var far: Fighter = sim.fighters[3]
+	check(shoved.has(2) and shoved.has(3), "both fighters past the slam's own reach are shoved")
+	check(near.vel.z < 0.0 and far.vel.z > 0.0, "each away from the bear")
+	check(flat(near.vel).length() > flat(far.vel).length() * 1.3,
+		"the nearer flies faster (%.1f vs %.1f m/s)" % [flat(near.vel).length(), flat(far.vel).length()])
+	check(near.balance < far.balance and far.balance < Rules.BALANCE_MAX,
+		"and loses more balance (%.1f vs %.1f)" % [near.balance, far.balance])
+	check(not shoved.has(4) and (sim.fighters[4] as Fighter).state == Fighter.State.NORMAL, "a fighter out of reach is untouched")
+	check(not shoved.has(1) and bear.balance == Rules.BALANCE_MAX and bear.state != Fighter.State.KNOCKBACK,
+		"the bear is not shoved by its own shockwave")
+	done()
+
+
+func test_shockwave_skips_the_fighter_the_strike_hit() -> void:
+	print("shockwave: a fighter the signature's strike reached is not shoved on top of it")
+	var sim := brawl(["bear", "tiger"], [Vector3.ZERO, Vector3(0, 0, -2)])
+	use_sig(sim)
+	var shoved := run_shoves(sim, int(0.35 * Rules.TICK_RATE) + 1)
+	var t: Fighter = sim.fighters[2]
+	var s := Rules.signature("bear")
+	var one_hit := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, float(s["charge"])) * float(s["drain"])
+	check(t.state == Fighter.State.KNOCKBACK and not shoved.has(2), "the tiger is struck, not shoved")
+	check(is_equal_approx(t.balance, Rules.BALANCE_MAX - one_hit), "it loses one hit's balance (%.1f)" % t.balance)
+	done()
+
+
+func test_shockwave_parry_rooted_and_airborne() -> void:
+	print("shockwave: a parrying fighter and an airborne one shrug it off, a rooted crane only wobbles")
+	var sim := brawl(["bear", "crane", "tiger", "duck"],
+		[Vector3.ZERO, Vector3(0, 0, -4.0), Vector3(4.0, 0, 0), Vector3(-4.0, 0, 0)])
+	var press := frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true)
+	var parry := frame(Vector2.ZERO, Vector2.ZERO, false, false, true)
+	sim.step({1: press, 2: press})
+	var shoved := {}
+	for i in int(0.35 * Rules.TICK_RATE) + 1:
+		var inputs := {}
+		if i == 4:
+			inputs[4] = press  # the duck hops: in the air when the slam lands
+		if i == 7:
+			inputs[3] = parry
+		sim.step(inputs)
+		shoved.merge(shoved_ids(sim))
+	var crane: Fighter = sim.fighters[2]
+	var tiger: Fighter = sim.fighters[3]
+	var duck: Fighter = sim.fighters[4]
+	check(crane.is_rooted() and crane.pos.is_equal_approx(Vector3(0, 0, -4.0)), "the rooted crane does not budge")
+	check(crane.balance < Rules.BALANCE_MAX, "but it loses balance (%.1f)" % crane.balance)
+	check(not shoved.has(3) and tiger.balance == Rules.BALANCE_MAX and tiger.state != Fighter.State.KNOCKBACK,
+		"the parrying tiger is untouched")
+	check((sim.fighters[1] as Fighter).state != Fighter.State.KNOCKBACK, "and nothing is turned back on the bear")
+	check(duck.pos.y > Rules.SHOCK_MAX_HEIGHT and not shoved.has(4) and duck.balance == Rules.BALANCE_MAX,
+		"the duck in the air is untouched (y %.2f)" % duck.pos.y)
+	done()
+
+
+func test_shockwave_never_smashes() -> void:
+	print("shockwave: never a Smash, and a shaky fighter flies only a little further")
+	var steady := duel("tiger", "tiger", Vector3.ZERO, Vector3(0, 0, -2))
+	var shaky := duel("tiger", "tiger", Vector3.ZERO, Vector3(0, 0, -2))
+	(shaky.fighters[2] as Fighter).balance = 0.0
+	var w := Rules.shockwave("bear")
+	steady._shove(steady.fighters[1], steady.fighters[2], Vector2(0, -1), 1.0, w)
+	shaky._shove(shaky.fighters[1], shaky.fighters[2], Vector2(0, -1), 1.0, w)
+	var a := flat((steady.fighters[2] as Fighter).vel).length()
+	var b := flat((shaky.fighters[2] as Fighter).vel).length()
+	check(is_equal_approx(b, a * (1.0 + Rules.SHOCK_LOW_BALANCE_BONUS)),
+		"at zero balance it is only %.1fx (%.1f vs %.1f m/s)" % [b / a, b, a])
+	var smash := false
+	for ev in shaky.events:
+		smash = smash or bool(ev.get("smash", false))
+	check(not smash and not (shaky.fighters[2] as Fighter).smashed, "no Smash")
+	done()
+
+
+func test_shockwave_elephant_gust_is_a_cone() -> void:
+	print("shockwave: Elephant's gust carries past the Trumpet in a cone, without draining balance")
+	var sim := brawl(["elephant", "tiger", "tiger"], [Vector3.ZERO, Vector3(1.5, 0, -6.0), Vector3(0, 0, 3.0)])
+	use_sig(sim)
+	var shoved := run_shoves(sim, int(0.4 * Rules.TICK_RATE) + 1)
+	var ahead: Fighter = sim.fighters[2]
+	check(shoved.has(2) and ahead.vel.z < 0.0, "a fighter 6 m ahead, off the blast's line, is blown away")
+	check(ahead.balance == Rules.BALANCE_MAX, "without losing balance")
+	check(not shoved.has(3), "a fighter behind the elephant is not")
+	done()
+
+
+func test_shockwave_frog_lane_tugs_the_others() -> void:
+	print("shockwave: Frog's lash tugs the others in its lane toward the frog")
+	var sim := brawl(["frog", "tiger", "tiger"], [Vector3.ZERO, Vector3(0, 0, -2.5), Vector3(0.9, 0, -4.5)])
+	use_sig(sim)
+	var shoved := run_shoves(sim, int(0.2 * Rules.TICK_RATE) + 1)
+	check((sim.fighters[2] as Fighter).state == Fighter.State.KNOCKBACK and not shoved.has(2),
+		"the first is caught by the tongue itself")
+	check(shoved.has(3) and (sim.fighters[3] as Fighter).vel.z > 0.0, "the one behind it is tugged toward the frog")
+	done()
+
+
+func test_shockwave_rhino_tramples_bystanders() -> void:
+	print("shockwave: Rhino's Stampede tramples the fighters around the one it hits")
+	var sim := brawl(["rhino", "tiger", "tiger"], [Vector3(0, 0, 4), Vector3.ZERO, Vector3(1.6, 0, 1.0)])
+	use_sig(sim)
+	var shoved := {}
+	for i in 20:
+		sim.step({})
+		shoved.merge(shoved_ids(sim))
+		if (sim.fighters[2] as Fighter).state == Fighter.State.KNOCKBACK:
+			break
+	check(not shoved.has(2), "the fighter it hit is struck, not shoved")
+	check(shoved.has(3) and (sim.fighters[3] as Fighter).vel.x > 0.0, "the bystander beside it is trampled aside")
+	done()
+
+
+func test_shockwave_panda_bowls_and_mouse_trips() -> void:
+	print("shockwave: Panda's roll bowls aside fighters beside its path; Mouse trips those it slips through")
+	var sim := brawl(["panda", "tiger"], [Vector3(0, 0, 3), Vector3(-1.9, 0, 0)])
+	var hits := 0
+	var shoved := {}
+	use_sig(sim)
+	for i in 15:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+		shoved.merge(shoved_ids(sim))
+		for ev in sim.events:
+			hits += int(String(ev["t"]) == "hit")
+	var t: Fighter = sim.fighters[2]
+	check(hits == 0 and shoved.has(2), "the tiger beside the path is bowled, not struck")
+	check(t.pos.x < -2.0, "aside, off its own side of the path (x %.2f)" % t.pos.x)
+	var m := brawl(["mouse", "rhino"], [Vector3(-3, 0, 0), Vector3.ZERO])
+	use_sig(m, Vector2(1, 0), Vector2(1, 0))
+	var trips := 0
+	for i in 30:
+		m.step({1: frame(Vector2(1, 0), Vector2(1, 0))})
+		trips += shoved_ids(m).size()
+	var rhino: Fighter = m.fighters[2]
+	check(trips == 1, "the rhino is tripped once (%d)" % trips)
+	check(rhino.balance < Rules.BALANCE_MAX - 5.0, "and loses balance (%.1f)" % rhino.balance)
+	done()
+
+
+func test_shockwave_rabbit_mound_pops_up() -> void:
+	print("shockwave: Rabbit's mound pops nearby fighters up into the air")
+	var sim := brawl(["rabbit", "tiger"], [Vector3.ZERO, Vector3(2.4, 0, 0)])
+	use_sig(sim)
+	var shoved := {}
+	for i in 40:
+		sim.step({})
+		shoved.merge(shoved_ids(sim))
+		if shoved.has(2):
+			break
+	var t: Fighter = sim.fighters[2]
+	check(shoved.has(2), "the tiger beside the mound is caught")
+	check(t.vel.y > flat(t.vel).length() * 2.0,
+		"it is popped up more than pushed (up %.1f, across %.1f)" % [t.vel.y, flat(t.vel).length()])
+	done()
+
+
+func test_shockwave_start_waves() -> void:
+	print("shockwave: Monkey's kick-off, Crane's ripple and Duck's downdraft fire as the move starts")
+	for n: String in ["monkey", "crane", "duck"]:
+		var sim := brawl([n, "tiger", "tiger"], [Vector3.ZERO, Vector3(0, 0, -1.6), Vector3(0, 0, 4.0)])
+		use_sig(sim)
+		var shoved := shoved_ids(sim)
+		check(shoved.has(2) and (sim.fighters[2] as Fighter).vel.z < 0.0, "%s: the fighter next to it is pushed away" % n)
+		check(not shoved.has(3) and not shoved.has(1), "%s: not a far fighter, nor itself" % n)
+	done()
+
+
+# --- Teams and bots -----------------------------------------------------------
+
+## Like fight(), with fighters 1 and 2 on the given teams (glossary: Team).
+func team_fight(p1: Vector3, p2: Vector3, team1: int, team2: int) -> RoundSim:
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "panda", "team": team1}, {"id": 2, "animal": "panda", "team": team2}])
+	(sim.fighters[1] as Fighter).pos = p1
+	(sim.fighters[2] as Fighter).pos = p2
+	sim.phase = RoundSim.Phase.FIGHT
+	return sim
+
+
+func event_kinds(sim: RoundSim) -> Array:
+	return sim.events.map(func(e: Dictionary) -> String: return String(e["t"]))
+
+
+func test_teammate_swing_does_nothing() -> void:
+	print("teams: a teammate's swing, even a full spin, passes through")
+	var sim := team_fight(Vector3.ZERO, Vector3(0, 0, -1.5), 0, 0)
+	var full := int(ceil(float(Rules.archetype("heavy")["charge_time"]) * Rules.TICK_RATE)) + 3
+	swing_at(sim, full, Vector2(0, -1))
+	var mate: Fighter = sim.fighters[2]
+	check(mate.state == Fighter.State.NORMAL, "the teammate is not launched")
+	check(is_equal_approx(mate.balance, Rules.BALANCE_MAX), "the teammate keeps all its balance")
+	check(not event_kinds(sim).has("hit"), "no hit is reported")
+	# A teammate who parries does not turn a teammate's swing back either.
+	var p := team_fight(Vector3.ZERO, Vector3(0, 0, -1.5), 1, 1)
+	for i in 12:
+		p.step({1: frame(Vector2.ZERO, Vector2(0, -1), true), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, i >= 10)})
+	p.step({1: frame(Vector2.ZERO, Vector2(0, -1), false), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
+	check((p.fighters[1] as Fighter).state != Fighter.State.KNOCKBACK and not event_kinds(p).has("parry"),
+		"a teammate's parry does not turn the swing back")
+	done()
+
+
+func test_opponent_swing_still_lands() -> void:
+	print("teams: a swing at the other team still lands")
+	var sim := team_fight(Vector3.ZERO, Vector3(0, 0, -1.5), 0, 1)
+	swing_at(sim, 10, Vector2(0, -1))
+	var o: Fighter = sim.fighters[2]
+	check(o.state == Fighter.State.KNOCKBACK and o.balance < Rules.BALANCE_MAX, "the opponent is launched and loses balance")
+	check(not sim.is_ally(sim.fighters[1], sim.fighters[2]) and not sim.is_ally(sim.fighters[1], sim.fighters[1]),
+		"opponents (and a fighter with itself) are not allies")
+	var ffa := fight(Vector3.ZERO, Vector3(0, 0, -1.5))
+	check(not ffa.is_ally(ffa.fighters[1], ffa.fighters[2]), "nobody is an ally in free-for-all")
+	done()
+
+
+func test_teammate_signature_and_shockwave_spare_allies() -> void:
+	print("teams: a Signature strike and its shockwave spare teammates, not opponents")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "bear", "team": 0}, {"id": 2, "animal": "tiger", "team": 0},
+		{"id": 3, "animal": "tiger", "team": 1}])
+	(sim.fighters[1] as Fighter).pos = Vector3.ZERO
+	(sim.fighters[2] as Fighter).pos = Vector3(0, 0, -2)
+	(sim.fighters[3] as Fighter).pos = Vector3(0, 0, 2)
+	sim.phase = RoundSim.Phase.FIGHT
+	use_sig(sim)
+	var touched := false
+	for i in int(0.6 * Rules.TICK_RATE):
+		sim.step({1: frame()})
+		for ev: Dictionary in sim.events:
+			if int(ev.get("to", 0)) == 2:
+				touched = true
+	var mate: Fighter = sim.fighters[2]
+	check(mate.state == Fighter.State.NORMAL and is_equal_approx(mate.balance, Rules.BALANCE_MAX) and not touched,
+		"the teammate is neither struck nor shoved")
+	check((sim.fighters[3] as Fighter).state == Fighter.State.KNOCKBACK, "the opponent behind is struck")
+	done()
+
+
+func test_team_round_win() -> void:
+	print("teams: a team wins the round when the whole other team is rung out")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "panda", "team": 0}, {"id": 2, "animal": "panda", "team": 0},
+		{"id": 3, "animal": "panda", "team": 1}, {"id": 4, "animal": "panda", "team": 1}])
+	sim.phase = RoundSim.Phase.FIGHT
+	sim.eliminate(1)
+	sim.eliminate(3)
+	for i in int(Rules.DRAW_WINDOW * Rules.TICK_RATE) + 2:
+		sim.step({})
+	check(sim.phase == RoundSim.Phase.FIGHT, "one fighter of each team left: the round goes on")
+	sim.eliminate(4)
+	for i in int(Rules.DRAW_WINDOW * Rules.TICK_RATE) + 2:
+		sim.step({})
+	check(sim.phase == RoundSim.Phase.OVER and not sim.is_draw, "the round is over")
+	check(sim.winner_team == 0 and sim.winner == 2, "Team Red wins, its last fighter standing dances")
+	var two := RoundSim.new()
+	two.setup([{"id": 1, "animal": "panda", "team": 0}, {"id": 2, "animal": "panda", "team": 0},
+		{"id": 3, "animal": "panda", "team": 1}])
+	two.phase = RoundSim.Phase.FIGHT
+	two.eliminate(3)
+	for i in int(Rules.DRAW_WINDOW * Rules.TICK_RATE) + 2:
+		two.step({})
+	check(two.phase == RoundSim.Phase.OVER and two.winner_team == 0, "two teammates still standing win together")
+	done()
+
+
+func test_room_bots_add_and_remove() -> void:
+	print("room: bots fill free slots with unused animals and leave newest first")
+	var room := Room.new("TEST")
+	# Pinned: no random arena, Twists or seeds, so the outcome never varies.
+	room._rng.seed = 7
+	room.arena_choice = "dojo"
+	room.twists = false
+	room.add_player(5, "Ana", "panda")
+	check(room.add_bot() == "" and room.add_bot() == "" and room.add_bot() == "", "three bots join")
+	check(room.players.size() == Rules.MAX_PLAYERS and room.add_bot() != "", "a full Room refuses another bot")
+	var animals := {}
+	for id in room.players:
+		animals[String(room.players[id]["animal"])] = true
+	check(animals.size() == Rules.MAX_PLAYERS, "every fighter has a different animal")
+	check(room.human_count() == 1, "the Room counts one person")
+	var ids: Array = room.players.keys()
+	var newest := int(ids.back())
+	check(newest < 0 and room.is_bot(newest), "bots get negative ids that never clash with peers")
+	room.remove_bot()
+	check(not room.players.has(newest) and room.players.size() == 3, "remove bot removes the newest bot")
+	check(room.start_match() == "" and room.in_match, "a person and two bots can start a match")
+	for i in int((Rules.COUNTDOWN + 2.0) * Rules.TICK_RATE):
+		room.tick()
+	var moved := false
+	for id in room.sim.fighters:
+		if room.is_bot(id) and (room.sim.fighters[id] as Fighter).pos.length() < Rules.SPAWN_RADIUS - 0.5:
+			moved = true
+	check(moved, "the server drives its bots: they walk in to fight")
+	check(room.remove_bot() != "", "bots cannot be removed mid-match")
+	done()
+
+
+func test_room_teams_balance_and_switch() -> void:
+	print("room: Teams mode deals players out evenly and limits team size")
+	var room := Room.new("TEST")
+	# Pinned: no random arena, Twists or seeds, so the outcome never varies.
+	room._rng.seed = 7
+	room.arena_choice = "dojo"
+	room.twists = false
+	room.add_player(5, "Ana", "panda")
+	room.add_bot()
+	room.add_bot()
+	room.set_teams(true)
+	check(team_sizes(room) == [2, 1], "three fighters are dealt 2 v 1")
+	room.add_bot()
+	check(team_sizes(room) == [2, 2], "the fourth joins the smaller team")
+	room.set_team(5, 5, 1)
+	check(int(room.players[5]["team"]) == 0, "cannot switch into a full team")
+	var bot := int(room.players.keys()[2])
+	room.set_team(5, bot, 1)
+	check(int(room.players[bot]["team"]) == 0, "nor move a bot into one")
+	room.remove_bot()
+	room.set_team(5, 5, 1)
+	check(int(room.players[5]["team"]) == 1, "a player can switch to a team with room")
+	for id in room.players:
+		room.players[id]["team"] = 0
+	check(room.start_match() != "", "a match needs a fighter on each team")
+	done()
+
+
+func team_sizes(room: Room) -> Array:
+	var sizes := [0, 0]
+	for id in room.players:
+		sizes[int(room.players[id]["team"])] += 1
+	return sizes

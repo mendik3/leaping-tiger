@@ -20,6 +20,10 @@ _Avoid_: Perk, ability, passive, special
 Each animal's own special move, on its own button with a cooldown, such as Rhino's Stampede or Frog's Tongue Lash. Unlike a trait it is a whole new move. A parry catches a signature's strike just like a swing.
 _Avoid_: Special, ultimate, super, ability, skill
 
+**Shockwave**:
+The weaker area shove a Signature gives the fighters around it on top of its own strike, such as Bear's aftershock or Elephant's gust: a little balance lost and a modest knockback that fades with distance. It is not a strike, so a Parry does not turn it back, but a fighter in its parry window, dodging or in the air shrugs it off, a rooted Crane only loses balance, and it never Smashes.
+_Avoid_: Splash, AoE, blast (in code and rules)
+
 **Arena**:
 A small floating platform that fighters fight on, with its own theme and one hazard. Falling off the edge is a ring-out.
 _Avoid_: Ring, map, level, stage, island
@@ -79,6 +83,14 @@ _Avoid_: Tie
 **Match**:
 A series of rounds among the same players. The first fighter to win 3 rounds wins the match.
 _Avoid_: Game, session, set
+
+**Team**:
+One of the two sides in a Room's Teams mode (2 vs 2): Team Red and Team Jade. Teammates cannot strike, Shockwave or drain each other's balance (swings, signatures, shockwaves, parries), though overlapping bodies still push apart (see ADR 0006), a team wins the round once every fighter of the other team has been rung out, and the match goes to the first team to win 3 rounds. The Room's other mode is Free-for-all.
+_Avoid_: Squad, side, alliance, party
+
+**Bot**:
+A fighter the server plays by itself, added to a Room with "Add bot" to fill a free place. It shows up in the Room and the HUD like a player's fighter.
+_Avoid_: AI, CPU, NPC
 
 **Room**:
 A private space on the server, joined with a short code, where a group of friends plays matches together.

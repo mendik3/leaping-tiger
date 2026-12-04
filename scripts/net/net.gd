@@ -109,6 +109,33 @@ func set_twists(on: bool) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func set_teams(on: bool) -> void:
+	if server:
+		server.set_teams(multiplayer.get_remote_sender_id(), on)
+
+
+## Moves fighter id (yourself, or a bot) to team 0 or 1 (glossary: Team).
+@rpc("any_peer", "call_remote", "reliable")
+func set_team(id: int, team: int) -> void:
+	if server:
+		server.set_team(multiplayer.get_remote_sender_id(), id, team)
+
+
+## A server-run bot fighter joins the Room (Room.add_bot).
+@rpc("any_peer", "call_remote", "reliable")
+func add_bot() -> void:
+	if server:
+		server.add_bot(multiplayer.get_remote_sender_id())
+
+
+## The most recently added bot leaves the Room.
+@rpc("any_peer", "call_remote", "reliable")
+func remove_bot() -> void:
+	if server:
+		server.remove_bot(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func start_match() -> void:
 	if server:
 		server.start_match(multiplayer.get_remote_sender_id())

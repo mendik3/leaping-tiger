@@ -18,11 +18,16 @@ var hazard: Hazard = Hazard.new()  ## this round's arena hazard; hazard.arena_id
 var twists: Twists = Twists.new()  ## random happenings; off unless the Room turns them on
 var winner: int = NO_WINNER
 var is_draw: bool = false
+## Teams mode (glossary: Team): int id -> team (0 or 1). Empty in free-for-all.
+## Teammates never strike, shove or drain each other (is_ally).
+var teams: Dictionary = {}
+var winner_team: int = Rules.NO_TEAM  ## in teams mode, the team that won the round
 ## What happened this tick, for client effects: {"t": "hit"|"swing"|"ringout"|...}
 var events: Array = []
 
 var _confirm_time: float = -1.0
 var _dash_struck: Dictionary = {}  ## dashing fighter id -> {struck id: true}, this dash
+var _sig_shoved: Dictionary = {}  ## fighter id -> {shoved id: true}, its "roll"/"pass" shockwave this move
 
 
 ## entries: [{"id": int, "animal": String}, ...]
@@ -34,6 +39,8 @@ func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA) -> void:
 		var f := Fighter.new()
 		f.id = int(e["id"])
 		f.set_animal(String(e["animal"]))
+		if int(e.get("team", Rules.NO_TEAM)) != Rules.NO_TEAM:
+			teams[f.id] = int(e["team"])
 		var ang := TAU * float(i) / float(n)
 		f.pos = Vector3(cos(ang), 0.0, sin(ang)) * Rules.SPAWN_RADIUS
 		f.facing = Vector2(-f.pos.x, -f.pos.z).normalized()
@@ -108,7 +115,7 @@ func _swing(f: Fighter) -> void:
 	var drain_mult := f.mod("full_charge_drain") if f.released_swing >= Rules.FULL_CHARGE else 1.0
 	for id in fighters:
 		var o: Fighter = fighters[id]
-		if o == f or not o.is_in():
+		if o == f or not o.is_in() or is_ally(f, o):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
 		var dist := d.length()
@@ -135,6 +142,8 @@ const STRUCK := "hit"
 ## Returns PARRIED, STRUCK or "" (o could not be hit).
 func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain: float, lift: float, sig: bool,
 		back := Vector2.ZERO) -> String:
+	if is_ally(f, o):
+		return ""  # a teammate's strike passes through: no hit, no parry
 	if o.is_parrying():
 		var push := back if back.length_squared() > 0.0 else -dir
 		f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * twists.knock_mult())
@@ -148,21 +157,37 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 	return ""
 
 
+## Whether a and b are teammates (glossary: Team). Every path by which one
+## fighter hits, shoves or drains another checks this first.
+func is_ally(a: Fighter, b: Fighter) -> bool:
+	return a != b and teams.has(a.id) and teams.has(b.id) and int(teams[a.id]) == int(teams[b.id])
+
+
 ## Whether o is a fair target for f's strike: in the round, touchable, at a
 ## similar height and not behind something solid.
 func _can_reach(f: Fighter, o: Fighter) -> bool:
-	return o != f and o.is_in() and not o.is_untouchable() \
+	return o != f and o.is_in() and not o.is_untouchable() and not is_ally(f, o) \
 		and absf(o.pos.y - f.pos.y) <= Rules.SWING_MAX_HEIGHT_DIFF \
 		and not hazard.blocks_swing(f.pos, o.pos)
 
 
 ## What a fighter's signature does to the others this tick (glossary: Signature).
 func _signature(f: Fighter) -> void:
+	var w := Rules.shockwave(f.animal)
+	var at := String(w.get("at", ""))
 	if f.sig_started:
 		_dash_struck[f.id] = {}
-		events.append({"t": "sig", "id": f.id, "k": f.sig_kind()})
+		_sig_shoved[f.id] = {}
+		events.append({"t": "sig", "id": f.id, "k": f.sig_kind(), "x": f.pos.x, "z": f.pos.z})
+		if at == "start" and f.is_in():
+			_sig_fx(f, "start", w)
+			_shockwave(f, w, {})
 	if f.state == Fighter.State.SIGNATURE and f.sig_kind() == "dash":
 		_dash_contacts(f)
+		if at == "roll" and f.state == Fighter.State.SIGNATURE:
+			_brush_past(f, w, f.stat("radius") + Rules.SIGNATURE_STRIKE_PAD + float(w["range"]))
+	if at == "pass" and f.is_ghost() and f.is_in():
+		_brush_past(f, w, f.stat("radius"))
 	# A fighter that left the arena or was struck this very tick strikes nobody.
 	if not f.sig_impact or not f.is_in() or f.state == Fighter.State.KNOCKBACK:
 		return
@@ -170,30 +195,47 @@ func _signature(f: Fighter) -> void:
 	var c := float(s.get("charge", 0.0))
 	var drain := float(s.get("drain", 1.0))
 	var lift := float(s.get("lift", 1.0))
+	var impact_wave: Dictionary = w if at == "impact" else {}
+	var struck: Dictionary = {}
 	match f.sig_kind():
 		"strike":
-			_sig_fx(f, "pull" if bool(s.get("pull", false)) else "strike")
+			_sig_fx(f, "pull" if bool(s.get("pull", false)) else "strike", impact_wave)
 			if bool(s.get("pull", false)):
-				_pull(f, s, c, drain, lift)
+				struck = _pull(f, s, c, drain, lift)
 			else:
-				_area(f, float(s["range"]), float(s["arc"]), c, drain, lift)
+				struck = _area(f, float(s["range"]), float(s["arc"]), c, drain, lift)
 		"leap":
-			if s.has("land_arc"):
-				_sig_fx(f, "land")
-				_area(f, float(s["land_range"]), float(s["land_arc"]), c, drain, lift)
+			if not s.has("land_arc"):
+				return
+			_sig_fx(f, "land", impact_wave)
+			struck = _area(f, float(s["land_range"]), float(s["land_arc"]), c, drain, lift)
 		"burrow":
-			_sig_fx(f, "pop")
-			_area(f, float(s["range"]), 360.0, c, drain, lift)
+			_sig_fx(f, "pop", impact_wave)
+			struck = _area(f, float(s["range"]), 360.0, c, drain, lift)
+		_:
+			return
+	# A strike turned back by a parry sends no shockwave after it.
+	if not impact_wave.is_empty() and f.state != Fighter.State.KNOCKBACK:
+		_shockwave(f, impact_wave, struck)
 
 
-## A client effect event for a signature's impact, where and which way.
-func _sig_fx(f: Fighter, kind: String) -> void:
-	events.append({"t": "sig_fx", "id": f.id, "k": kind, "x": f.pos.x, "z": f.pos.z,
-		"fx": f.facing.x, "fz": f.facing.y})
+## A client effect event for a signature's impact, where and which way. With a
+## shockwave w, also its reach (wr) and arc (wa) or lane width (ww), so the
+## client draws it where the server applied it.
+func _sig_fx(f: Fighter, kind: String, w: Dictionary = {}) -> void:
+	var ev := {"t": "sig_fx", "id": f.id, "k": kind, "x": f.pos.x, "z": f.pos.z,
+		"fx": f.facing.x, "fz": f.facing.y}
+	if not w.is_empty():
+		ev["wr"] = float(w["range"])
+		ev["wa"] = float(w.get("arc", 0.0))
+		ev["ww"] = float(w.get("width", 0.0))
+	events.append(ev)
 
 
 ## Strikes every fighter within reach and arc of f's facing, pushing them away.
-func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: float) -> void:
+## Returns the ids it reached ({id: true}), parried or not.
+func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: float) -> Dictionary:
+	var reached := {}
 	for id in fighters:
 		var o: Fighter = fighters[id]
 		if not _can_reach(f, o):
@@ -205,12 +247,15 @@ func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: f
 		if arc < 360.0 and dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > arc * 0.5:
 			continue
 		var dir := d if dist > 0.01 else f.facing
+		reached[o.id] = true
 		if _strike(f, o, dir, c, f.stat("power"), drain, lift, true) == PARRIED:
-			return
+			break
+	return reached
 
 
 ## Frog's Tongue Lash: the nearest fighter in a straight lane is pulled in.
-func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> void:
+## Returns {its id: true}, or {} if the lane was empty.
+func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> Dictionary:
 	var best: Fighter = null
 	var best_along := INF
 	for id in fighters:
@@ -227,9 +272,11 @@ func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> vo
 		if along < best_along:
 			best_along = along
 			best = o
-	if best != null:
-		# Pulled in; a parry throws the frog back the way it faces from.
-		_strike(f, best, -f.facing, c, float(s["power"]), drain, lift, true, -f.facing)
+	if best == null:
+		return {}
+	# Pulled in; a parry throws the frog back the way it faces from.
+	_strike(f, best, -f.facing, c, float(s["power"]), drain, lift, true, -f.facing)
+	return {best.id: true}
 
 
 ## A dashing fighter strikes each fighter it runs into once per dash.
@@ -258,7 +305,89 @@ func _dash_contacts(f: Fighter) -> void:
 			return
 		if res == STRUCK and bool(s.get("stop", false)):
 			f.end_signature()
+			var w := Rules.shockwave(f.animal)
+			if String(w.get("at", "")) == "trample":
+				_sig_fx(f, "trample", w)
+				_shockwave(f, w, {o.id: true})
 			return
+
+
+## f's signature shockwave w (glossary: Shockwave) from where f stands: every
+## other grounded fighter within its ring, cone or lane is shoved, weaker the
+## further out. skip: ids its strike already reached.
+func _shockwave(f: Fighter, w: Dictionary, skip: Dictionary) -> void:
+	var reach := float(w["range"])
+	var width := float(w.get("width", 0.0))
+	var arc := float(w.get("arc", 360.0))
+	var pull := bool(w.get("pull", false))
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if o == f or skip.has(o.id):
+			continue
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		var r := o.stat("radius")
+		var out := 0.0  # how far out: 0 at the centre, 1 at the edge of reach
+		if width > 0.0:
+			var along := d.dot(f.facing)
+			if along <= 0.0 or along > reach + r or absf(f.facing.cross(d)) > width + r:
+				continue
+			out = along / (reach + r)
+		else:
+			var dist := d.length()
+			if dist > reach + r:
+				continue
+			if arc < 360.0 and dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > arc * 0.5:
+				continue
+			out = dist / (reach + r)
+		var dir := d if d.length() > 0.01 else f.facing
+		if pull:
+			dir = -f.facing
+		_shove(f, o, dir, lerpf(1.0, Rules.SHOCK_FALLOFF_EDGE, clampf(out, 0.0, 1.0)), w)
+
+
+## A "roll" or "pass" shockwave: fighters within `contact` of f's centre (to
+## their edge) are shoved aside off its path, each once per move, at full
+## strength. A fighter the dash already struck is left alone.
+func _brush_past(f: Fighter, w: Dictionary, contact: float) -> void:
+	var shoved: Dictionary = _sig_shoved.get(f.id, {})
+	_sig_shoved[f.id] = shoved
+	var struck: Dictionary = _dash_struck.get(f.id, {})
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if o == f or shoved.has(o.id) or struck.has(o.id):
+			continue
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		if d.length() > contact + o.stat("radius"):
+			continue
+		var across := Vector2(-f.facing.y, f.facing.x)
+		if across.dot(d) < 0.0:
+			across = -across
+		if _shove(f, o, across + f.facing * Rules.SHOCK_ASIDE_FORWARD, 1.0, w):
+			shoved[o.id] = true
+
+
+## One fighter feels f's shockwave w at strength k (1 at the centre). Returns
+## whether it felt it. Not a strike: no parry turn-back and never a Smash.
+func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bool:
+	if is_ally(f, o):
+		return false
+	if not o.is_in() or o.is_untouchable() or o.is_parrying() or o.pos.y > Rules.SHOCK_MAX_HEIGHT:
+		return false
+	if o.state == Fighter.State.DODGE or o.state == Fighter.State.KNOCKBACK:
+		return false
+	if hazard.blocks_swing(f.pos, o.pos):
+		return false
+	# Knockback from the balance it had when the shockwave reached it, then the drain.
+	var speed := float(w["speed"]) * k * o.wobble(Rules.SHOCK_LOW_BALANCE_BONUS) * twists.knock_mult() / o.stat("weight")
+	if o.state == Fighter.State.CHARGING:
+		speed *= o.mod("charging_knockback")
+	speed = minf(speed, Rules.KNOCKBACK_SPEED_MAX)
+	o.drain_balance(float(w["drain"]) * k)
+	var n := dir.normalized()
+	# A rooted Crane only loses the balance: launch() will not move it.
+	o.launch(Vector3(n.x * speed, speed * float(w["lift"]), n.y * speed))
+	events.append({"t": "shove", "by": f.id, "to": o.id, "x": o.pos.x, "z": o.pos.z, "k": k})
+	return true
 
 
 ## Sumo shoving: overlapping fighters push each other apart, the heavier one
@@ -304,21 +433,26 @@ func _record_ringouts() -> void:
 
 ## The last fighter standing wins, but only once DRAW_WINDOW has passed: if they
 ## also ring out inside that window the round is a draw.
+## In teams mode the last team standing wins the same way; winner is then one
+## of its fighters still in (for the victory dance) and winner_team the team.
 func _check_end() -> void:
 	var alive: Array = []
+	var sides := {}  # the teams (or, without teams, the fighters) still in
 	for id in fighters:
 		if (fighters[id] as Fighter).is_in():
 			alive.append(id)
+			sides[teams.get(id, "f%d" % id)] = true
 	if alive.is_empty():
 		is_draw = true
 		_set_phase(Phase.OVER)
 		events.append({"t": "draw"})
-	elif alive.size() == 1:
+	elif sides.size() == 1:
 		_confirm_time = 0.0 if _confirm_time < 0.0 else _confirm_time + Rules.DT
 		if _confirm_time >= Rules.DRAW_WINDOW - 0.0001:
 			winner = int(alive[0])
+			winner_team = int(teams.get(winner, Rules.NO_TEAM))
 			_set_phase(Phase.OVER)
-			events.append({"t": "win", "id": winner})
+			events.append({"t": "win", "id": winner, "team": winner_team})
 
 
 func _set_phase(p: int) -> void:

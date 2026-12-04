@@ -69,7 +69,7 @@ var _match_time: float = 0.0
 var _shots_taken: int = 0
 
 # Bot brain
-var _bot_hold: float = 0.0
+var _brain := BotBrain.new()  ## --bot: the same brain the server's bots use
 var _rng := RandomNumberGenerator.new()
 
 # Scene
@@ -84,7 +84,9 @@ var _arena_id: String = ""
 var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict the own fighter
 var _views: Dictionary = {}  ## id -> Node3D
 var _fx: Fx
+var _sig_fx: SigFx  ## each Signature's look: glyph, Shockwave, dust, ink, trails
 var _sfx: Sfx
+var _music: Music
 
 # UI
 var _menu: Control
@@ -95,9 +97,12 @@ var _status: Label
 var _lobby: Control
 var _lobby_title: Label
 var _lobby_players: Label
+var _roster: RoomRoster  ## the clickable "In the room" list (team switching)
+var _add_bot_button: Button
+var _remove_bot_button: Button
+var _teams_button: Button  ## Free-for-all / Teams 2v2 (glossary: Team)
 var _fighter_select: FighterSelect
-var _arena_select: OptionButton
-var _arena_choices: Array[String] = []
+var _arena_select: ArenaPicker
 var _start_button: Button
 var _start_pulse: Tween
 var _hud: Control
@@ -123,9 +128,15 @@ func _ready() -> void:
 	_fx = Fx.new()
 	_fx.name = "Fx"
 	_world.add_child(_fx)
+	_sig_fx = SigFx.new()
+	_sig_fx.name = "SigFx"
+	_world.add_child(_sig_fx)
 	_sfx = Sfx.new()
 	_sfx.name = "Sfx"
 	add_child(_sfx)
+	_music = Music.new()
+	_music.name = "Music"
+	add_child(_music)
 	_build_ui()
 	Net.room_state_received.connect(_on_room_state)
 	Net.snapshot_received.connect(_on_snapshot)
@@ -214,6 +225,7 @@ func _on_room_state(data: Dictionary) -> void:
 	room = data
 	if first:
 		print("[client] joined room %s" % room["code"])
+		_apply_room_opts()
 	if String(data["phase"]) == "match":
 		if not in_match:
 			_enter_match()
@@ -242,14 +254,19 @@ func _refresh_lobby() -> void:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
 		lines.append("•  %s — %s%s" % [p["name"], String(p["animal"]).capitalize(), you])
 	_lobby_players.text = "\n".join(lines)
-	_arena_select.select(maxi(0, _arena_choices.find(String(room.get("arena", Rules.RANDOM_ARENA)))))
+	var chip_colors := {}
+	for p in room["players"]:
+		chip_colors[int(p["id"])] = _color_of(int(p["id"]))
+	_roster.set_players(room["players"], my_id, _teams_on(), chip_colors)
+	_refresh_room_buttons()
+	_arena_select.set_choice(String(room.get("arena", Rules.RANDOM_ARENA)))
 	_twists_check.set_pressed_no_signal(bool(room.get("twists", Rules.TWISTS_DEFAULT_ON)))
 	var mine := _player(my_id)
 	var picks := {}
 	for p in room["players"]:
 		var a := String(p["animal"])
 		var list: Array = picks.get(a, [])
-		list.append(slot_colors[_slot_of(int(p["id"])) % slot_colors.size()])
+		list.append(_color_of(int(p["id"])))
 		picks[a] = list
 	_fighter_select.set_picks(String(mine.get("animal", "")), picks)
 	# --lobby-screenshot <dir>: save the Room screen once, 4 s in (debugging).
@@ -260,9 +277,10 @@ func _refresh_lobby() -> void:
 			get_viewport().get_texture().get_image().save_png(path)
 			print("[client] screenshot saved to %s" % path))
 	var count := (room["players"] as Array).size()
-	var ready := count >= Rules.MIN_PLAYERS
+	var ready := count >= Rules.MIN_PLAYERS and _teams_ready()
 	_start_button.disabled = not ready
-	_start_button.text = "Start match  ▶" if ready else "Waiting for players…"
+	_start_button.text = "Start match  ▶" if ready else (
+		"Both teams need a fighter" if count >= Rules.MIN_PLAYERS else "Waiting for players…")
 	_set_start_pulse(ready)
 
 
@@ -395,8 +413,13 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			# Each animal's own call and move sound, else the generic cue.
 			var own := "%s_signature" % _animal_of(int(ev["id"]))
 			_sfx.play(own if _sfx.has(own) else "signature", 0.0 if mine else -5.0)
+			_signature_start_fx(ev)
 		"sig_fx":
 			_signature_fx(ev)
+		"shove":
+			# A Shockwave shoved a fighter: dust at its feet and a soft thump.
+			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), float(ev.get("k", 1.0))))
+			_sfx.play("impact_thud", -12.0, _rng.randf_range(1.1, 1.3))
 		"twist":
 			var k := String(ev["k"])
 			_twist_title = String(Rules.TWISTS.get(k, {}).get("title", k)).to_upper() + "!"
@@ -491,29 +514,46 @@ func _parry_fx(at: Vector3, yours: bool) -> void:
 	_fx.sparks(at, Color(1.0, 0.82, 0.35), 48, 11.0)
 
 
+## A signature's impact where the server applied it (the "sig_fx" event):
+## SigFx draws it and its Shockwave; the thump and the screen juice are here.
 func _signature_fx(ev: Dictionary) -> void:
 	var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
 	var facing := Vector2(float(ev["fx"]), float(ev["fz"]))
-	var s := Rules.signature(_animal_of(int(ev["id"])))
+	var animal := _animal_of(int(ev["id"]))
+	var s := Rules.signature(animal)
+	_juice(_sig_fx.impact(ev, animal))
 	match String(ev["k"]):
 		"pull":
 			_fx.tongue(at, facing, float(s.get("range", 5.0)))
-		"strike":
-			var reach := float(s.get("range", 2.0))
-			var centre := at
-			if float(s.get("arc", 360.0)) < 360.0:
-				centre += Vector3(facing.x, 0, facing.y) * reach * 0.5
-				reach *= 0.6
-			_fx.ring(centre, Color(1, 1, 1, 0.75), reach, 0.3)
-			_sfx.play("impact_thud", -3.0, _rng.randf_range(0.9, 1.1))
-			_shake = maxf(_shake, 0.25)
+		"strike", "trample":
+			_sfx.play("impact_thud", 0.0, _rng.randf_range(0.8, 0.95))
 		"land":
-			_fx.ring(at, Color(1.0, 0.6, 0.2, 0.8), float(s.get("land_range", 1.9)), 0.25)
-			_sfx.play("impact_thud", -6.0, 1.1)
+			_sfx.play("impact_thud", -3.0, 1.05)
 		"pop":
-			_fx.ring(at, Color(0.55, 0.38, 0.2, 0.85), float(s.get("range", 1.6)), 0.3)
-			_fx.sparks(at + Vector3(0, 0.3, 0), Color(0.5, 0.35, 0.2), 30, 7.0)
-			_sfx.play("impact_thud", -6.0, 1.25)
+			_sfx.play("impact_thud", -4.0, 1.25)
+
+
+## A signature starts (the "sig" event): its character flashes over the fighter.
+func _signature_start_fx(ev: Dictionary) -> void:
+	var id := int(ev["id"])
+	var view: Node3D = _views.get(id)
+	var at := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	var facing := Vector2(0, -1)
+	var head_top := 1.6
+	if view != null:
+		at = view.position if not ev.has("x") else at
+		facing = Vector2(-sin(view.rotation.y), -cos(view.rotation.y))
+		head_top = float(view.get_meta("head_top", head_top))
+	_juice(_sig_fx.start(_animal_of(id), at, facing, head_top))
+
+
+## Screen juice a signature effect asks for: shake, hit-stop, a camera punch-in
+## and a flash, each only ever raised.
+func _juice(j: Dictionary) -> void:
+	_shake = maxf(_shake, float(j.get("shake", 0.0)))
+	_hitstop = maxf(_hitstop, float(j.get("hitstop", 0.0)))
+	_fov_kick = maxf(_fov_kick, float(j.get("kick", 0.0)))
+	_flash = maxf(_flash, float(j.get("flash", 0.0)))
 
 
 func _twist_fx(ev: Dictionary) -> void:
@@ -622,55 +662,16 @@ func _human_input(f: InputFrame) -> void:
 		or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
 
 
-## Walk at the nearest opponent, swing when in reach, stay off the edge.
+## Plays by itself with the shared BotBrain, chasing the nearest opponent
+## (in Teams mode, only the other team).
 func _bot_input(f: InputFrame) -> void:
-	if me == null or not me.is_in():
-		return
-	# A launched duck flaps back toward the middle.
-	if me.state == Fighter.State.KNOCKBACK and me.sig_kind() == "flap" and me.can_signature():
-		f.move = Vector2(-me.pos.x, -me.pos.z).normalized()
-		f.signature = true
-		return
-	var best := INF
-	var target := Vector3.ZERO
-	var target_state: int = Fighter.State.NORMAL
+	var targets: Array = []
 	for a in latest["f"]:
-		if int(a[0]) == my_id:
+		var id := int(a[0])
+		if id == my_id or _is_teammate(id):
 			continue
-		var st := int(a[9])
-		if st == Fighter.State.FALLING or st == Fighter.State.OUT:
-			continue
-		var p := Vector3(float(a[1]), float(a[2]), float(a[3]))
-		var d := p.distance_to(me.pos)
-		if d < best:
-			best = d
-			target = p
-			target_state = st
-	if best == INF:
-		return
-	var to := Vector2(target.x - me.pos.x, target.z - me.pos.z)
-	f.aim = to.normalized()
-	var reach := me.stat("reach")
-	if to.length() > reach * 0.8:
-		f.move = to.normalized()
-	var from_center := Vector2(me.pos.x, me.pos.z)
-	if from_center.length() > float(latest["r"]) - 1.5:
-		f.move = (f.move - from_center.normalized() * 1.5).normalized()
-	if _bot_hold > 0.0:
-		_bot_hold -= Rules.DT
-		f.swing = _bot_hold > 0.0
-	elif to.length() < reach + 0.5 and _rng.randf() < 0.15:
-		_bot_hold = _rng.randf_range(0.1, 1.0)
-		f.swing = true
-	f.dodge = _rng.randf() < 0.01
-	# Now and then, use the signature when an opponent is close.
-	if me.can_signature() and to.length() < 4.0 and _rng.randf() < 0.02:
-		f.signature = true
-		f.swing = false
-	# Guess the release of a nearby charging opponent's swing now and then.
-	if target_state == Fighter.State.CHARGING and to.length() < reach + 1.5 and _rng.randf() < 0.06:
-		f.parry = true
-		f.swing = false
+		targets.append({"pos": Vector3(float(a[1]), float(a[2]), float(a[3])), "state": int(a[9])})
+	_brain.think(me, targets, float(latest["r"]), f)
 
 
 func _bot_exit(code: int, why: String) -> void:
@@ -732,6 +733,7 @@ func _process(delta: float) -> void:
 			var own_vt := _victory_time(id)
 			var own_facing := me.facing if own_vt < 0.0 else _victory_facing(_own_pos, me.facing, own_vt)
 			_dodge_sound(id, me.state)
+			_sig_fx.track(id, me.animal, _own_pos, me.state, me.sig_buff, delta)
 			_pose(view, _own_pos, own_facing, me.state, me.state_time, me.charge, me.parry_window(),
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt)
 			continue
@@ -750,6 +752,7 @@ func _process(delta: float) -> void:
 		if vt >= 0.0:
 			facing = _victory_facing(pos, facing, vt)
 		_dodge_sound(id, int(src[9]))
+		_sig_fx.track(id, _animal_of(id), pos, int(src[9]), float(src[18]) if src.size() > 18 else 0.0, delta)
 		_pose(view, pos, facing, int(src[9]), float(src[10]), float(src[11]), window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id),
 			Vector3(float(src[4]), float(src[5]), float(src[6])), vt)
@@ -812,9 +815,11 @@ func _maybe_victory_screenshot(t: float) -> void:
 
 ## --anim-gallery <dir> (debugging, needs a window): a still scene of fighters
 ## playing one animation, saved as a PNG per moment, then quits.
-##   --anim victory|signature|dodge   (default victory)
+##   --anim victory|signature|dodge|sigfx   (default victory)
 ##   --anim-animal <animal>           one fighter alone, through the victory camera
-##   --anim-times 0.2,0.5,...         seconds into a victory; fractions of a signature or dodge
+##                                    (sigfx: through the arena camera)
+##   --anim-times 0.2,0.5,...         seconds into a victory; fractions of a signature or dodge;
+##                                    sigfx: seconds after the signature's impact (SigFx.demo)
 ##   --arena <id>                     (default dojo)
 func _start_gallery() -> void:
 	var kind := String(opts.get("anim", "victory"))
@@ -825,6 +830,8 @@ func _start_gallery() -> void:
 	else:
 		animals.assign(ANIMAL_NAMES)
 	var default_times := "0.3,0.9,1.5,2.1,2.7,3.3" if kind == "victory" else "0.1,0.3,0.5,0.7,0.9"
+	if kind == "sigfx":
+		default_times = "0.0,0.08,0.2,0.35,0.55,0.8"
 	var times: Array[float] = []
 	for part in String(opts.get("anim-times", default_times)).split(","):
 		times.append(float(part))
@@ -852,7 +859,7 @@ func _start_gallery() -> void:
 	_show("match")
 	_hud.visible = false
 	_cam_focus = Vector3.ZERO
-	_cam_blend = 1.0 if animals.size() == 1 else 0.0
+	_cam_blend = 1.0 if animals.size() == 1 and kind != "sigfx" else 0.0
 	_gallery = {"kind": kind, "tag": only if only != "" else "all", "animals": animals, "views": views,
 		"spots": spots, "times": times, "i": 0, "frame": 0, "dir": String(opts["anim-gallery"])}
 
@@ -870,6 +877,11 @@ func _gallery_step() -> void:
 	var spots: Array = _gallery["spots"]
 	for j in animals.size():
 		_gallery_pose(views[j] as Node3D, String(animals[j]), spots[j] as Vector3, String(_gallery["kind"]), t)
+	if String(_gallery["kind"]) == "sigfx" and int(_gallery["frame"]) == 0:
+		_sig_fx.clear()
+		for j in animals.size():
+			var v := views[j] as Node3D
+			_sig_fx.demo(String(animals[j]), spots[j] as Vector3, Vector2(1, 0), t, float(v.get_meta("head_top")))
 	_place_camera(Vector3.ZERO)
 	_gallery["frame"] = int(_gallery["frame"]) + 1
 	if int(_gallery["frame"]) >= 4:  # let a few frames render first
@@ -912,6 +924,8 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 		"dodge":
 			_pose(view, spot, Vector2(0, 1), Fighter.State.DODGE, t * Rules.DODGE_TIME, 0.0, 0.0, animal, 0.0, false,
 				Vector3(Rules.DODGE_SPEED, 0, 0))
+		"sigfx":
+			_pose(view, spot, side, Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		_:
 			var sig := Rules.signature(animal)
 			var dur := float(sig.get("time", 0.5))
@@ -1017,8 +1031,10 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 ## A fighter is built from primitives: the animal's body, a sash in the
 ## player's slot colour, and the animal's club. Front is -Z.
 func _make_view(id: int) -> Node3D:
-	var color := slot_colors[_slot_of(id) % slot_colors.size()]
+	var color := _color_of(id)
 	var root := build_fighter_model(_animal_of(id), color)
+	if _teams_on():
+		root.add_child(TeamStyle.make_ring(float(Rules.archetype(Rules.archetype_of(_animal_of(id)))["radius"]), _team_of(id)))
 	var label := Label3D.new()
 	label.text = _name_of(id)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -2241,6 +2257,7 @@ func _show(screen: String) -> void:
 	_hud.visible = screen == "match"
 	_world.visible = screen == "match"
 	_ink_backdrop.visible = screen != "match"
+	_music.follow_screen(screen)  # main theme on the menu and in the Room, fades out for the Match
 
 
 func _build_ui() -> void:
@@ -2249,17 +2266,51 @@ func _build_ui() -> void:
 	_ink_backdrop = InkBackdrop.new()
 	layer.add_child(_ink_backdrop)
 
-	var box := _centered_box(layer)
-	box.custom_minimum_size = Vector2(440, 0)
-	box.add_theme_constant_override("separation", 12)
-	_menu = box.get_parent().get_parent() as Control
+	# The main menu: the logo is the hero, with the tagline under it, and
+	# beside it a paper card to make or join a Room.
+	_menu = Control.new()
+	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu.theme = UiStyle.panel_theme()
-	var title := _title_row(box, "Leaping Tiger", 64, "虎")
-	title.add_theme_constant_override("outline_size", 8)
-	title.add_theme_color_override("font_outline_color", UiStyle.GOLD)
+	layer.add_child(_menu)
+	_menu.add_child(MenuVignette.new())
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(center)
+	var stage := HBoxContainer.new()
+	stage.add_theme_constant_override("separation", 30)
+	center.add_child(stage)
+	var hero := VBoxContainer.new()
+	hero.alignment = BoxContainer.ALIGNMENT_CENTER
+	hero.add_theme_constant_override("separation", 2)
+	stage.add_child(hero)
+	hero.add_child(MenuLogo.new(680))
+	var tag_row := HBoxContainer.new()
+	tag_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tag_row.add_theme_constant_override("separation", 16)
+	hero.add_child(tag_row)
+	var tag_font := FontVariation.new()
+	tag_font.base_font = UiStyle.brush_font()
+	tag_font.spacing_glyph = 3
+	for side in 2:
+		var rule := Ornament.new()
+		rule.custom_minimum_size = Vector2(96, 26)
+		tag_row.add_child(rule)
+		if side == 0:
+			var tagline := _label(tag_row, "Prove your worth", 34)
+			tagline.add_theme_font_override("font", tag_font)
+			tagline.add_theme_color_override("font_color", UiStyle.CREAM)
+			tagline.add_theme_constant_override("outline_size", 10)
+			tagline.add_theme_color_override("font_outline_color", Color(UiStyle.INK, 0.85))
+	var card := PanelContainer.new()
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	stage.add_child(card)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(380, 0)
+	box.add_theme_constant_override("separation", 10)
+	card.add_child(box)
+	_title_row(box, "Play with friends", 32, "战")
 	box.add_child(Ornament.new())
-	var tagline := _label(box, "Knock your friends off the arena.", 23)
-	tagline.add_theme_color_override("font_color", Color(UiStyle.INK, 0.8))
 	_caption(box, "Your name")
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Your name"
@@ -2274,7 +2325,7 @@ func _build_ui() -> void:
 	var create := Button.new()
 	create.text = "Create room"
 	create.pressed.connect(func() -> void: _connect("create"))
-	UiStyle.style_hero_button(create, 28)
+	UiStyle.style_hero_button(create, 30)
 	_juicy(create)
 	box.add_child(create)
 	box.add_child(Ornament.new("", "or join a friend"))
@@ -2297,6 +2348,13 @@ func _build_ui() -> void:
 	join_row.add_child(join)
 	_status = _label(box, "", 18)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
+	# --menu-screenshot <dir>: save the main menu a few moments in (debugging).
+	if opts.has("menu-screenshot"):
+		for at: float in [0.4, 1.8, 5.0]:
+			get_tree().create_timer(at).timeout.connect(func() -> void:
+				var path := "%s/zoon_menu_%dms.png" % [String(opts["menu-screenshot"]), int(at * 1000.0)]
+				get_viewport().get_texture().get_image().save_png(path)
+				print("[client] screenshot saved to %s" % path))
 
 	var lbox := _centered_box(layer)
 	_lobby = lbox.get_parent().get_parent() as Control
@@ -2321,16 +2379,14 @@ func _build_ui() -> void:
 	_caption(lbox, "In the room")
 	_lobby_players = _label(lbox, "", 21)
 	_lobby_players.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_lobby_players.visible = false  # replaced by the roster; kept for its text
+	_build_room_extras(lbox)
 	lbox.add_child(Ornament.new())
 	_caption(lbox, "Settings")
-	_arena_select = OptionButton.new()
-	_arena_choices = [Rules.RANDOM_ARENA]
-	_arena_select.add_item("Arena: random each round")
-	for id: String in Rules.ARENAS:
-		_arena_choices.append(id)
-		_arena_select.add_item("Arena: %s" % Rules.ARENAS[id]["title"])
-	_arena_select.item_selected.connect(func(i: int) -> void:
-		Net.set_arena.rpc_id(1, _arena_choices[i]))
+	_arena_select = ArenaPicker.new()
+	_arena_select.chosen.connect(func(id: String) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_arena.rpc_id(1, id))
 	lbox.add_child(_arena_select)
 	_twists_check = WackoToggle.new()
 	_twists_check.button_pressed = Rules.TWISTS_DEFAULT_ON
@@ -2338,22 +2394,30 @@ func _build_ui() -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_twists.rpc_id(1, on))
 	lbox.add_child(_twists_check)
+	lbox.add_child(_teams_button)
 	# Start sits at the foot of the column, the one big gold thing on the screen.
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lbox.add_child(push)
-	_start_button = Button.new()
-	_start_button.custom_minimum_size = Vector2(0, 78)
-	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
-	UiStyle.style_hero_button(_start_button, 32)
-	_juicy(_start_button)
-	lbox.add_child(_start_button)
+	# Leave sits small beside Start, so the column fits short windows.
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	lbox.add_child(foot)
 	var leave := Button.new()
-	leave.text = "Leave room"
+	leave.text = "← Leave"
+	leave.tooltip_text = "Leave the Room"
+	leave.custom_minimum_size = Vector2(0, 78)
 	leave.pressed.connect(func() -> void: _leave_to_menu(""))
 	UiStyle.style_quiet_button(leave)
 	_juicy(leave)
-	lbox.add_child(leave)
+	foot.add_child(leave)
+	_start_button = Button.new()
+	_start_button.custom_minimum_size = Vector2(0, 78)
+	_start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
+	UiStyle.style_hero_button(_start_button, 32)
+	_juicy(_start_button)
+	foot.add_child(_start_button)
 
 	_hud = Control.new()
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2362,14 +2426,17 @@ func _build_ui() -> void:
 	layer.add_child(_hud)
 	_hud_rows = HBoxContainer.new()
 	_hud_rows.position = Vector2(12, 8)
-	_hud_rows.add_theme_constant_override("separation", 6)
+	_hud_rows.add_theme_constant_override("separation", 14)
 	_hud.add_child(_hud_rows)
 	_hud_top = _label(_hud, "", 30)
-	_hud_top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	# Top right, clear of the row of Balance gauges on the left.
+	_hud_top.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_hud_top.offset_top = 12
+	_hud_top.offset_right = -20
+	_hud_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hud_top.add_theme_constant_override("outline_size", 8)
 	_hud_top.add_theme_color_override("font_outline_color", UiStyle.INK)
-	_hud_top.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hud_top.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_hud_msg = _label(_hud, "", 64)
 	_hud_msg.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_hud_msg.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -2424,7 +2491,7 @@ func _rebuild_hud_rows() -> void:
 	for p in room["players"]:
 		var id := int(p["id"])
 		var gauge := BalanceGauge.new()
-		gauge.setup(String(p["animal"]), slot_colors[_slot_of(id) % slot_colors.size()], String(p["name"]),
+		gauge.setup(String(p["animal"]), _color_of(id), String(p["name"]),
 			int(p["wins"]))
 		_hud_rows.add_child(gauge)
 		_balance_bars[id] = gauge
@@ -2453,10 +2520,14 @@ func _update_hud() -> void:
 			if bool(latest["sd"]) and ft - Rules.SUDDEN_DEATH_AT < 2.0:
 				msg = "SUDDEN DEATH"
 		RoundSim.Phase.OVER:
-			if int(latest["mw"]) != RoundSim.NO_WINNER:
+			if int(latest.get("mt", Rules.NO_TEAM)) != Rules.NO_TEAM:
+				msg = "%s wins the match!" % TeamStyle.team_name(int(latest["mt"]))
+			elif int(latest["mw"]) != RoundSim.NO_WINNER:
 				msg = "%s wins the match!" % _name_of(int(latest["mw"]))
 			elif bool(latest["d"]):
 				msg = "Draw! Round replays"
+			elif int(latest.get("wt", Rules.NO_TEAM)) != Rules.NO_TEAM:
+				msg = "%s wins the round" % TeamStyle.team_name(int(latest["wt"]))
 			else:
 				msg = "%s wins the round" % _name_of(int(latest["w"]))
 	# A parry has its own cue (ParryCue); keep the middle clear while it plays.
@@ -2480,7 +2551,7 @@ func _smash_fx(victim: int) -> void:
 	_shake = maxf(_shake, 1.0)
 	_sfx.play("hit_full", 3.0)
 	var animal := _animal_of(victim)
-	var colour := slot_colors[_slot_of(victim) % slot_colors.size()]
+	var colour := _color_of(victim)
 	get_tree().create_timer(0.35).timeout.connect(func() -> void:
 		_splat_cue.play(animal, colour)
 		_sfx.play("impact_thud", 2.0)
@@ -2564,3 +2635,124 @@ func _label(parent: Node, text: String, size: int) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(l)
 	return l
+
+
+# --- Teams and bots (glossary: Team) -------------------------------------------
+
+func _teams_on() -> bool:
+	return bool(room.get("teams", false))
+
+
+func _team_of(id: int) -> int:
+	return int(_player(id).get("team", Rules.NO_TEAM))
+
+
+func _is_teammate(id: int) -> bool:
+	return _teams_on() and id != my_id and _team_of(id) == _team_of(my_id)
+
+
+## A fighter's colour on its sash, name tag, gauge and splat: its team's in
+## Teams mode, else its slot's.
+func _color_of(id: int) -> Color:
+	if _teams_on() and _team_of(id) != Rules.NO_TEAM:
+		return TeamStyle.color(_team_of(id))
+	return slot_colors[_slot_of(id) % slot_colors.size()]
+
+
+## Whether Start may be pressed as far as teams go: each team has a fighter.
+func _teams_ready() -> bool:
+	if not _teams_on():
+		return true
+	var seen := {}
+	for p in room.get("players", []):
+		seen[int(p.get("team", 0))] = true
+	return seen.size() >= Rules.TEAM_COUNT
+
+
+## The Room list (with team switching), Add bot / Remove bot and the Teams
+## mode switch, which _build_ui places beside Wacko mode.
+func _build_room_extras(parent: Control) -> void:
+	_roster = RoomRoster.new()
+	_roster.team_clicked.connect(func(id: int, team: int) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_team.rpc_id(1, id, team))
+	parent.add_child(_roster)
+	# Add bot / Remove bot sit on the "In the room" caption's line, to save height.
+	var caption := parent.get_child(_lobby_players.get_index() - 1) as Control
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	parent.move_child(row, caption.get_index())
+	caption.reparent(row)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_add_bot_button = Button.new()
+	_add_bot_button.text = "+ Add bot"
+	_add_bot_button.tooltip_text = "A computer fighter joins the Room"
+	_add_bot_button.pressed.connect(func() -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.add_bot.rpc_id(1))
+	_style_small_quiet(_add_bot_button)
+	_juicy(_add_bot_button)
+	row.add_child(_add_bot_button)
+	_remove_bot_button = Button.new()
+	_remove_bot_button.text = "− Remove bot"
+	_remove_bot_button.tooltip_text = "The last bot added leaves"
+	_remove_bot_button.pressed.connect(func() -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.remove_bot.rpc_id(1))
+	_style_small_quiet(_remove_bot_button)
+	_juicy(_remove_bot_button)
+	row.add_child(_remove_bot_button)
+	_teams_button = Button.new()
+	_teams_button.toggle_mode = true
+	_teams_button.tooltip_text = "Teams 2v2: Red against Jade, teammates cannot hit each other"
+	_teams_button.toggled.connect(func(on: bool) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_teams.rpc_id(1, on))
+	_style_small_quiet(_teams_button)
+	_juicy(_teams_button)
+
+
+## UiStyle's quiet button, a little smaller, faded out when disabled.
+func _style_small_quiet(b: Button) -> void:
+	UiStyle.style_quiet_button(b)
+	for state: String in ["normal", "hover", "pressed"]:
+		var box := (b.get_theme_stylebox(state) as StyleBoxFlat).duplicate() as StyleBoxFlat
+		box.content_margin_left = 12
+		box.content_margin_right = 12
+		box.content_margin_top = 2
+		box.content_margin_bottom = 2
+		b.add_theme_stylebox_override(state, box)
+	var off := StyleBoxFlat.new()
+	off.bg_color = Color(UiStyle.PAPER_EDGE, 0.12)
+	off.border_color = Color(UiStyle.PAPER_EDGE, 0.6)
+	off.set_border_width_all(2)
+	off.set_corner_radius_all(24)
+	off.content_margin_left = 12
+	off.content_margin_right = 12
+	off.content_margin_top = 2
+	off.content_margin_bottom = 2
+	off.anti_aliasing = true
+	b.add_theme_stylebox_override("disabled", off)
+	b.add_theme_color_override("font_disabled_color", Color(UiStyle.INK, 0.35))
+	b.add_theme_font_size_override("font_size", 16)
+
+
+func _refresh_room_buttons() -> void:
+	var players: Array = room.get("players", [])
+	var bots := players.filter(func(p: Dictionary) -> bool: return bool(p.get("bot", false))).size()
+	_add_bot_button.disabled = players.size() >= Rules.MAX_PLAYERS
+	_remove_bot_button.disabled = bots == 0
+	_teams_button.set_pressed_no_signal(_teams_on())
+	_teams_button.text = "Mode:  Teams 2v2  (Red vs Jade)" if _teams_on() else "Mode:  Free-for-all"
+
+
+## Dev and playtest flags, sent once on entering a Room: --add-bots N adds N
+## server bots, --teams turns Teams mode on.
+func _apply_room_opts() -> void:
+	for i in int(opts.get("add-bots", 0)):
+		Net.add_bot.rpc_id(1)
+	if opts.has("teams"):
+		Net.set_teams.rpc_id(1, true)
+

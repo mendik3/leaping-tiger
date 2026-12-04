@@ -202,14 +202,18 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 		_start_falling()
 
 
+## How much harder this fighter flies at its balance: 1 when steady, 1 + bonus
+## at zero, ramping up late (Rules.LOW_BALANCE_CURVE).
+func wobble(bonus := Rules.LOW_BALANCE_BONUS) -> float:
+	return 1.0 + bonus * pow(1.0 - balance / Rules.BALANCE_MAX, Rules.LOW_BALANCE_CURVE)
+
+
 ## A swing connected. Returns false if the fighter could not be hit.
 ## drain_mult and lift_mult come from the swinging fighter's trait.
 func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0) -> bool:
 	if state == State.DODGE or not is_in() or is_untouchable():
 		return false
-	# The lower the balance, the harder the fighter flies, ramping up late.
-	var wobble := 1.0 + Rules.LOW_BALANCE_BONUS * pow(1.0 - balance / Rules.BALANCE_MAX, Rules.LOW_BALANCE_CURVE)
-	var strength := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, swing_charge) * power * wobble / stat("weight")
+	var strength := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, swing_charge) * power * wobble() / stat("weight")
 	# A hit on a fighter already at zero balance is a Smash: it sends them flying.
 	smashed = balance <= 0.0 and not is_rooted()
 	if smashed:

@@ -9,9 +9,12 @@ const NO_ONE := -1
 
 var code: String
 var in_match: bool = false
-var players: Dictionary = {}  ## peer id -> {"name", "animal", "wins"}, join order
+var players: Dictionary = {}  ## fighter id -> {"name", "animal", "wins", "team", "bot"}, join order
 var arena_choice: String = Rules.RANDOM_ARENA  ## an arena id, or Rules.RANDOM_ARENA
 var twists: bool = Rules.TWISTS_DEFAULT_ON  ## random happenings mid-round (glossary: Twist)
+var teams: bool = false  ## Teams mode (glossary: Team): two teams, teammates cannot strike each other
+var team_wins: Array[int] = [0, 0]  ## rounds won by each team this match (teams mode)
+var match_team: int = Rules.NO_TEAM  ## the team that won the match (teams mode)
 var sim: RoundSim = null
 var round_number: int = 0
 var match_winner: int = NO_ONE
@@ -21,6 +24,8 @@ var _queues: Dictionary = {}  ## peer id -> InputQueue
 var _rng := RandomNumberGenerator.new()
 var _last_arena: String = ""
 var _hits: Dictionary = {}  ## fighter id -> {"landed", "taken"} this round, for PlaytestLog
+var _bots: Dictionary = {}  ## bot fighter id -> BotBrain, in the order they were added
+var _next_bot_id: int = Rules.BOT_ID_BASE
 
 
 func _init(room_code: String) -> void:
@@ -37,7 +42,8 @@ func add_player(peer: int, player_name: String, animal: String) -> String:
 	var clean := player_name.strip_edges().left(16)
 	if clean.is_empty():
 		clean = "Player %d" % (players.size() + 1)
-	players[peer] = {"name": clean, "animal": Rules.clean_animal(animal), "wins": 0}
+	players[peer] = {"name": clean, "animal": Rules.clean_animal(animal), "wins": 0,
+		"team": _smaller_team(), "bot": false}
 	_queues[peer] = InputQueue.new()
 	return ""
 
@@ -45,10 +51,55 @@ func add_player(peer: int, player_name: String, animal: String) -> String:
 func remove_player(peer: int) -> void:
 	players.erase(peer)
 	_queues.erase(peer)
+	_bots.erase(peer)
 	if in_match:
 		sim.eliminate(peer)
-		if players.size() < Rules.MIN_PLAYERS:
+		if players.size() < Rules.MIN_PLAYERS or (teams and _team_sizes().has(0)):
 			_end_match()
+
+
+## Adds a server-run bot fighter: a random animal nobody has picked yet and a
+## name after it. Returns an error message, or "" on success.
+func add_bot() -> String:
+	if in_match:
+		return "Room %s is in the middle of a match" % code
+	if players.size() >= Rules.MAX_PLAYERS:
+		return "Room %s is full" % code
+	var free: Array = Rules.ANIMALS.keys()
+	for id in players:
+		free.erase(String(players[id]["animal"]))
+	if free.is_empty():
+		free = Rules.ANIMALS.keys()
+	var animal := String(free[_rng.randi_range(0, free.size() - 1)])
+	var id := _next_bot_id
+	_next_bot_id -= 1
+	players[id] = {"name": "%s Bot" % animal.capitalize(), "animal": animal, "wins": 0,
+		"team": _smaller_team(), "bot": true}
+	_bots[id] = BotBrain.new(_rng.randi() | 1)
+	broadcast_state()
+	return ""
+
+
+## Removes the most recently added bot. Returns an error message, or "".
+func remove_bot() -> String:
+	if in_match:
+		return "Room %s is in the middle of a match" % code
+	if _bots.is_empty():
+		return "There is no bot to remove"
+	var id: int = _bots.keys().back()
+	_bots.erase(id)
+	players.erase(id)
+	broadcast_state()
+	return ""
+
+
+func is_bot(id: int) -> bool:
+	return _bots.has(id)
+
+
+## Players who are people, not bots. A Room with none left closes.
+func human_count() -> int:
+	return players.size() - _bots.size()
 
 
 func set_animal(peer: int, animal: String) -> void:
@@ -72,16 +123,61 @@ func set_twists(on: bool) -> void:
 	broadcast_state()
 
 
+## Teams mode on or off. Turning it on deals everyone out to the two teams in
+## join order, so the teams start as even as they can be.
+func set_teams(on: bool) -> void:
+	if in_match:
+		return
+	teams = on
+	if on:
+		var i := 0
+		for id in players:
+			players[id]["team"] = i % Rules.TEAM_COUNT
+			i += 1
+	broadcast_state()
+
+
+## Moves fighter id to the given team, if that team has room. A player may move
+## themselves or a bot, not another player.
+func set_team(by: int, id: int, team: int) -> void:
+	if in_match or not teams or not players.has(id) or team < 0 or team >= Rules.TEAM_COUNT:
+		return
+	if id != by and not is_bot(id):
+		return
+	if int(players[id]["team"]) != team and _team_sizes()[team] >= Rules.TEAM_SIZE:
+		return
+	players[id]["team"] = team
+	broadcast_state()
+
+
+func _team_sizes() -> Array[int]:
+	var sizes: Array[int] = []
+	sizes.resize(Rules.TEAM_COUNT)
+	for id in players:
+		sizes[int(players[id]["team"])] += 1
+	return sizes
+
+
+## The team a newcomer joins: the smaller one (Red on a tie).
+func _smaller_team() -> int:
+	var sizes := _team_sizes()
+	return 0 if sizes[0] <= sizes[1] else 1
+
+
 ## Returns an error message, or "" on success.
 func start_match() -> String:
 	if in_match:
 		return ""
 	if players.size() < Rules.MIN_PLAYERS:
 		return "Need at least %d players to start" % Rules.MIN_PLAYERS
+	if teams and _team_sizes().has(0):
+		return "Both teams need at least one fighter"
 	for id in players:
 		players[id]["wins"] = 0
+	team_wins = [0, 0]
 	in_match = true
 	match_winner = NO_ONE
+	match_team = Rules.NO_TEAM
 	round_number = 0
 	print("[room %s] match started with %d players" % [code, players.size()])
 	_start_round()
@@ -106,7 +202,10 @@ func tick() -> void:
 	_tick += 1
 	var inputs := {}
 	for id in players:
-		inputs[id] = (_queues[id] as InputQueue).pop()
+		if _bots.has(id):
+			inputs[id] = (_bots[id] as BotBrain).think_in_sim(sim, id)
+		else:
+			inputs[id] = (_queues[id] as InputQueue).pop()
 	var was_over := sim.phase == RoundSim.Phase.OVER
 	sim.step(inputs)
 	_count_hits()
@@ -127,11 +226,14 @@ func broadcast_state() -> void:
 	var list: Array = []
 	for id in players:
 		var p: Dictionary = players[id]
-		list.append({"id": id, "name": p["name"], "animal": p["animal"], "wins": p["wins"]})
+		list.append({"id": id, "name": p["name"], "animal": p["animal"], "wins": p["wins"],
+			"team": p["team"], "bot": p["bot"]})
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
-		"arena": arena_choice, "twists": twists}
+		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate()}
+	var net := _net()
 	for id in players:
-		Net.send_room_state(id, data)
+		if not _bots.has(id) and net != null:
+			net.call("send_room_state", id, data)
 
 
 func _start_round() -> void:
@@ -139,7 +241,13 @@ func _start_round() -> void:
 	_over_time = 0.0
 	var entries: Array = []
 	for id in players:
-		entries.append({"id": id, "animal": players[id]["animal"]})
+		var e := {"id": id, "animal": players[id]["animal"]}
+		if teams:
+			e["team"] = int(players[id]["team"])
+		entries.append(e)
+	if teams:
+		# Teammates spawn side by side, facing the other team across the arena.
+		entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["team"]) < int(b["team"]))
 	sim = RoundSim.new()
 	sim.setup(entries, _pick_arena())
 	sim.twists.enabled = twists
@@ -178,6 +286,17 @@ func _on_round_over() -> void:
 	PlaytestLog.append(PlaytestLog.round_record(code, round_number, sim, players, _hits))
 	if sim.is_draw:
 		print("[room %s] round %d: draw, replayed" % [code, round_number])
+	elif teams and sim.winner_team != Rules.NO_TEAM:
+		# A team's round: every member's "wins" shows the team's score.
+		var t := sim.winner_team
+		team_wins[t] += 1
+		for id in players:
+			if int(players[id]["team"]) == t:
+				players[id]["wins"] = team_wins[t]
+		print("[room %s] round %d won by Team %s (%d wins)" % [code, round_number, Rules.TEAM_NAMES[t], team_wins[t]])
+		if team_wins[t] >= Rules.WINS_TO_MATCH:
+			match_winner = sim.winner
+			match_team = t
 	elif players.has(sim.winner):
 		var p: Dictionary = players[sim.winner]
 		p["wins"] = int(p["wins"]) + 1
@@ -189,12 +308,21 @@ func _on_round_over() -> void:
 
 func _end_match() -> void:
 	var winner_name := "nobody"
-	if players.has(match_winner):
+	if match_team != Rules.NO_TEAM:
+		winner_name = "Team %s" % Rules.TEAM_NAMES[match_team]
+	elif players.has(match_winner):
 		winner_name = String(players[match_winner]["name"])
 	print("[room %s] match over, winner: %s" % [code, winner_name])
 	in_match = false
 	sim = null
 	broadcast_state()
+
+
+## The Net autoload, looked up at run time so a Room also runs without it
+## (the rule tests drive a Room under --script, where autoloads are absent).
+static func _net() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null("Net") if tree != null else null
 
 
 func _send_snapshots() -> void:
@@ -207,8 +335,13 @@ func _send_snapshots() -> void:
 		"w": sim.winner, "d": sim.is_draw, "mw": match_winner,
 		"f": fighters, "ev": sim.events.duplicate(true),
 		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(), "tw": sim.twists.to_array(),
+		"wt": sim.winner_team, "mt": match_team,
 	}
+	var net := _net()
 	for id in players:
+		if _bots.has(id):
+			continue
 		var snap := base.duplicate()
 		snap["ack"] = (_queues[id] as InputQueue).ack
-		Net.send_snapshot(id, snap)
+		if net != null:
+			net.call("send_snapshot", id, snap)
