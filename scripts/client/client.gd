@@ -139,6 +139,11 @@ var _balance_bars: Dictionary = {}  ## id -> BalanceGauge
 
 func _ready() -> void:
 	is_bot = opts.has("bot")
+	# --window-size WxH: a plain window of that size, for checking layouts (debugging).
+	if opts.has("window-size"):
+		var wh := String(opts["window-size"]).split("x")
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
 	_brain.cut_keen = float(opts.get("bot-cut-keen", "1"))  ## --bot-cut-keen N: how keen a --bot is on Flash Cuts (playtests)
 	_rng.randomize()
 	_build_world()
@@ -278,7 +283,7 @@ func _refresh_lobby() -> void:
 	var lines: Array[String] = []
 	for p in room["players"]:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
-		lines.append("•  %s — %s%s" % [p["name"], String(p["animal"]).capitalize(), you])
+		lines.append("•  %s — %s%s" % [p["name"], Rules.title_of(String(p["animal"])), you])
 	_lobby_players.text = "\n".join(lines)
 	var chip_colors := {}
 	for p in room["players"]:
@@ -1376,16 +1381,19 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 		(m as StandardMaterial3D).emission_enabled = true
 		(m as StandardMaterial3D).emission = Color.BLACK
 
-	# Kung fu sash in the player's colour.
-	var sash := CylinderMesh.new()
-	sash.top_radius = r * 1.04
-	sash.bottom_radius = r * 1.04
-	sash.height = 0.14
-	_part(body, sash, _mat(color), Vector3(0, h * 0.32, 0))
-	var knot := SphereMesh.new()
-	knot.radius = 0.1
-	knot.height = 0.2
-	_part(body, knot, _mat(color), Vector3(r * 0.5, h * 0.32, -r * 0.88))
+	# Kung fu sash in the player's colour: a belt knotted at the front-left, its two
+	# ends hanging and swaying. A builder can move it (body meta "sash": y, r).
+	var sash: Dictionary = body.get_meta("sash", {})
+	var sy := float(sash.get("y", h * 0.32))
+	var sr := float(sash.get("r", r * 1.04))
+	var cloth := _mat(color)
+	_part(body, _cyl(sr, sr, 0.15), cloth, Vector3(0, sy, 0))
+	_part(body, _torus(sr * 0.97, sr * 1.03), _mat(color.darkened(0.25)), Vector3(0, sy - 0.07, 0))
+	var knot := Vector3(-sr * 0.5, sy, -sr * 0.87)
+	_part(body, _sphere(0.1), cloth, knot, Vector3.ZERO, Vector3(1.1, 0.95, 0.8))
+	var ends := _wiggle(body, knot + Vector3(0, -0.04, -0.02), Vector3(0, 0, 1), 0.12, 1.7)
+	for k: float in [-1.0, 1.0]:
+		_part(ends, _box(Vector3(0.1, 0.32, 0.025)), cloth, Vector3(k * 0.05, -0.15, -0.02), Vector3(-0.12, 0, k * 0.25))
 
 	var club := Node3D.new()
 	club.name = "Club"
@@ -1442,103 +1450,547 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 
 
 ## Returns the height of the top of the head.
-## The old master: calm half-shut eyes in the patches and a monk's mala.
+## Master Bao, the dumpling-loving monk: a round belly over a low belt, a saffron robe over
+## one shoulder, a mala of beads, and a steamed bun he can't take his eyes off.
 func _build_panda(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var white := _mat(Color("f4f1ea"))
-	var black := _mat(Color("26262a"))
+	var white := _mat(Color("f7f4ec"))
+	var black := _mat(Color("2b2a30"))
+	var saffron := _mat(Color("e58a2a"))
 	fur.append(white)
 	fur.append(black)
-	var torso_h := h * 0.72
-	var torso := CapsuleMesh.new()
-	torso.radius = r
-	torso.height = torso_h
-	_part(body, torso, white, Vector3(0, torso_h * 0.5, 0))
-	# Black shoulders and arms.
-	var band := CylinderMesh.new()
-	band.top_radius = r * 0.92
-	band.bottom_radius = r * 1.02
-	band.height = h * 0.16
-	_part(body, band, black, Vector3(0, h * 0.56, 0))
-	_arms(body, r, h, black)
-	# Black legs.
-	var leg := SphereMesh.new()
-	leg.radius = r * 0.36
-	leg.height = r * 0.6
-	_legs(body, leg, black, Vector3(r * 0.5, r * 0.22, -r * 0.2), r * 0.6)
-	# Head.
-	var hr := r * 0.78
-	var hy := torso_h + hr * 0.55
-	var head := SphereMesh.new()
-	head.radius = hr
-	head.height = hr * 1.9
-	_part(body, head, white, Vector3(0, hy, 0))
-	var ear := SphereMesh.new()
-	ear.radius = hr * 0.32
-	ear.height = hr * 0.5
+	fur.append(saffron)
+	var torso_h := h * 0.62
+	_part(body, _capsule(r, torso_h), white, Vector3(0, torso_h * 0.5, 0))
+	# The belly, round and proud above the belt; the belt sits low, sumo style.
+	_part(body, _sphere(r * 0.8), white, Vector3(0, h * 0.37, -r * 0.3), Vector3.ZERO, Vector3(1.08, 1.0, 1.0))
+	_part(body, _sphere(r * 0.07), _mat(Color("d9d2c4")), Vector3(0, h * 0.34, -r * 1.08))  # navel
+	body.set_meta("sash", {"y": h * 0.17, "r": r * 1.04})
+	# Black yoke over the shoulders and black arms and legs: the panda's mark from above.
+	var yoke_c := Vector3(0, torso_h - r * 0.62, r * 0.04)
+	var yoke_s := Vector3(1.1, 0.66, 1.06)
+	_part(body, _sphere(r * 0.98), black, yoke_c, Vector3.ZERO, yoke_s)
+	var arms := _arms(body, r, h, black, 0.36)
+	_legs(body, _sphere(r * 0.38), black, Vector3(r * 0.5, r * 0.24, -r * 0.18), r * 0.6, Vector3.ZERO, Vector3(1, 0.8, 1.2))
+	# A saffron robe slung over the left shoulder and round under the right arm.
+	_part(body, _torus(r * 0.9, r * 1.04), saffron, Vector3(0, h * 0.43, -r * 0.04), Vector3(0.12, 0, 0.62), Vector3(1.04, 1.2, 1.1))
+	# A mala of dark beads, draped over the yoke, with a jade bead at the front.
+	_draped_beads(body, _mat(Color("6b3a1f")), _mat(Color("3f9a6c")), yoke_c, r * 0.98, yoke_s, 22, r * 0.065, 0.85, 1.12)
+	# Head: big, round and soft.
+	var hr := r * 0.86
+	var c := Vector3(0, torso_h + hr * 0.4, 0)
+	_part(body, _sphere(hr), white, c, Vector3.ZERO, Vector3(1.08, 0.96, 1.0))
+	_pair(body, _sphere(hr * 0.3), black, Vector3(hr * 0.74, c.y + hr * 0.68, 0.04), Vector3.ZERO, Vector3(1, 1, 0.65))
+	# Drooping eye patches, with big shining eyes looking down at the bun.
 	for side: float in [-1.0, 1.0]:
-		_part(body, ear, black, Vector3(side * hr * 0.68, hy + hr * 0.7, 0), Vector3(PI / 2, 0, 0))
-	# Drooping eye patches, the panda's mark, with calm half-shut eyes in them.
-	var patch := SphereMesh.new()
-	patch.radius = hr * 0.26
-	patch.height = hr * 0.36
+		_facing(body, _sphere(hr * 0.25), black, _on(c, hr * 0.97, side * 0.37, 0.05), _dir(side * 0.37, 0.05),
+			Vector3(1.0, 1.45, 0.45), side * 0.55)
+	_face(body, c, hr, 0.37, 0.08, 0.13, {"look": Vector2(-0.55, -0.5), "out": 1.0})
+	_pair(body, _sphere(hr * 0.12), _mat(Color("f2a0a0")), _on(c, hr * 0.96, 0.6, -0.25), Vector3.ZERO, Vector3(1, 0.6, 0.5))
+	var mc := _on(c, hr * 0.78, 0, -0.32)
+	var mr := hr * 0.33
+	_part(body, _sphere(mr), white, mc, Vector3.ZERO, Vector3(1.25, 0.85, 1.0))
+	_facing(body, _sphere(hr * 0.11), black, _on(mc, mr, 0, 0.42), _dir(0, 0.42), Vector3(1.3, 0.85, 0.8))
+	# A wide happy grin, mouth open (there's a bun coming).
+	_open_mouth(body, mc, mr * 1.0, -0.28, mr * 0.95, 0.55, white, _mat(Color("e9747f")))
+	# The bun, in the left paw.
+	var axis := Basis.from_euler(Vector3(0, 0, -0.3)) * Vector3.UP
+	var paw := -axis * (h * 0.36 + r * 0.18) + Vector3(0, r * 0.08, -r * 0.3)
+	var bun := _mat(Color("fbf3e2"))
+	_part(arms[0], _sphere(r * 0.27), bun, paw, Vector3.ZERO, Vector3(1, 0.78, 1))
+	_part(arms[0], _cyl(0.0, r * 0.13, r * 0.14), bun, paw + Vector3(0, r * 0.22, 0))
+	return c.y + hr * 0.98
+
+
+## Returns the height of the top of the cap.
+## Captain Salmon, the gruff old fisherman: a captain's cap, a scowl and a scar, a wicker creel
+## with a tail sticking out on his back, and rubber boots.
+func _build_bear(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var coat := _mat(Color("6a4127"))
+	var tan := _mat(Color("caa06e"))
+	var dark := _mat(Color("1c1412"))
+	fur.append(coat)
+	fur.append(tan)
+	var t := _trunk(body, r, h, coat, 0.7, 0.8)
+	var hr := t.y
+	var c := Vector3(0, t.x, 0)
+	# Grizzly shoulder hump and a pale belly.
+	_part(body, _sphere(r * 0.62), coat, Vector3(0, h * 0.6, r * 0.38), Vector3.ZERO, Vector3(1.35, 0.8, 1.0))
+	_part(body, _sphere(r * 0.62), tan, Vector3(0, h * 0.36, -r * 0.46), Vector3.ZERO, Vector3(1.0, 1.25, 0.85))
+	_arms(body, r, h, coat, 0.38)
+	# Rubber boots with a turned-down top.
+	var boot := _mat(Color("37503a"))
+	var hips := _legs(body, _cyl(r * 0.3, r * 0.32, r * 0.5), boot, Vector3(r * 0.48, r * 0.25, -r * 0.15), r * 0.6)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var foot := Vector3(side * r * 0.48, 0, -r * 0.15) - hips[i].position
+		_part(hips[i], _sphere(r * 0.32), boot, foot + Vector3(0, r * 0.08, -r * 0.14), Vector3.ZERO, Vector3(1, 0.5, 1.35))
+		_part(hips[i], _cyl(r * 0.35, r * 0.35, r * 0.1), _mat(Color("2a3c2c")), foot + Vector3(0, r * 0.5, 0))
+	# A rope over the shoulder, holding the creel on his back.
+	var rope := _mat(Color("c9b083"))
+	_part(body, _torus(r * 0.9, r * 1.0), rope, Vector3(0, h * 0.47, 0), Vector3(0, 0, -0.65), Vector3(1.05, 1.0, 1.12))
+	var wicker := _mat(Color("b88a4c"))
+	var weave := _mat(Color("8a6232"))
+	var creel := Vector3(0, h * 0.44, r * 1.02)
+	_part(body, _box(Vector3(r * 0.95, r * 0.8, r * 0.5)), wicker, creel)
+	for k: float in [-0.25, 0.05, 0.3]:
+		_part(body, _box(Vector3(r * 0.98, r * 0.06, r * 0.53)), weave, creel + Vector3(0, k * r, 0))
+	_part(body, _box(Vector3(r * 1.0, r * 0.08, r * 0.55)), weave, creel + Vector3(0, r * 0.42, 0))
+	# A fish tail sticking out of the creel.
+	var fish := _mat(Color("d7826a"))
+	_part(body, _sphere(r * 0.16), fish, creel + Vector3(r * 0.15, r * 0.5, 0), Vector3.ZERO, Vector3(0.6, 1.4, 0.6))
+	_pair(body, _box(Vector3(r * 0.05, r * 0.3, r * 0.2)), fish, creel + Vector3(r * 0.15, r * 0.78, 0), Vector3(0, 0, 0.5))
+	# Head: a long tan muzzle with a big nose, small grumpy eyes under heavy brows.
+	_pair(body, _sphere(hr * 0.28), coat, Vector3(hr * 0.78, c.y + hr * 0.55, 0.05))
+	_pair(body, _sphere(hr * 0.15), tan, Vector3(hr * 0.8, c.y + hr * 0.56, -hr * 0.12))
+	var mc := _on(c, hr * 0.62, 0, -0.32)
+	var mr := hr * 0.46
+	_part(body, _sphere(mr), tan, mc, Vector3.ZERO, Vector3(1.08, 0.82, 1.1))
+	_facing(body, _sphere(hr * 0.19), dark, _on(mc, mr * 1.05, 0, 0.42), _dir(0, 0.42), Vector3(1.3, 0.8, 0.9))
+	_stroke(body, dark, mc, mr * 1.04, -0.42, 0.42, -0.42, -0.16, 0.022, 0.03)
+	_face(body, c, hr, 0.36, 0.2, 0.11, {"brow": dark, "tilt": Vector2(0.55, 0.45), "brow_w": 1.6,
+		"lid": 0.4, "lid_mat": coat, "lid_roll": 0.25})
+	_scar(body, _mat(Color("e8c79d")), c, hr, Vector3(-0.4, 0.22, -0.88), hr * 0.75, 0.35)
+	# The captain's cap: a white crown over a navy band, a black peak and a gold anchor badge.
+	var navy := _mat(Color("1f2a44"))
+	var cap := c + Vector3(0, hr * 0.62, hr * 0.02)
+	_part(body, _cyl(hr * 0.8, hr * 0.8, hr * 0.32), navy, cap, Vector3(-0.12, 0, 0))
+	_part(body, _cyl(hr * 0.98, hr * 0.84, hr * 0.26), _mat(Color("f2efe6")), cap + Vector3(0, hr * 0.27, -hr * 0.04),
+		Vector3(-0.12, 0, 0), Vector3(1, 1, 1.05))
+	_part(body, _sphere(hr * 0.62), _mat(Color("15151a")), cap + Vector3(0, -hr * 0.12, -hr * 0.72), Vector3(-0.3, 0, 0),
+		Vector3(1.05, 0.12, 0.62))
+	var gold := _metal(Color("e3b44a"))
+	var badge := cap + Vector3(0, hr * 0.02, -hr * 0.82)
+	_part(body, _box(Vector3(hr * 0.05, hr * 0.24, 0.03)), gold, badge)
+	_part(body, _box(Vector3(hr * 0.2, hr * 0.05, 0.03)), gold, badge + Vector3(0, hr * 0.07, 0))
+	_part(body, _torus(hr * 0.07, hr * 0.11), gold, badge + Vector3(0, -hr * 0.1, 0), Vector3(PI / 2, 0, 0), Vector3(1, 1, 0.5))
+	return cap.y + hr * 0.45
+
+
+## Returns the height of the top of the plume.
+## Iron Horn, the armoured temple guard: an iron-banded horn, a bronze helmet with a red plume, a polished
+## heart-mirror on his chest, red lacquered pauldrons and skirt plates, a stern glare.
+func _build_rhino(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var hide := _mat(Color("8f877c"))
+	var fold := _mat(Color("78706a"))
+	var horn := _mat(Color("efe6d2"))
+	var dark := _mat(Color("1c1a18"))
+	var bronze := _metal(Color("b98a45"))
+	var lacquer := _mat(Color("a32c26"))
+	var gold := _metal(Color("e0b84e"))
+	fur.append(hide)
+	fur.append(fold)
+	fur.append(lacquer)
+	var torso_h := h * 0.68
+	_part(body, _capsule(r, torso_h), hide, Vector3(0, torso_h * 0.5, 0))
+	_arms(body, r, h, hide, 0.36)
+	_legs(body, _cyl(r * 0.3, r * 0.34, r * 0.5), fold, Vector3(r * 0.5, r * 0.25, -r * 0.2), r * 0.6)
+	# The heart-mirror: a round polished bronze plate on the chest, rimmed in gold.
+	var chest := Vector3(0, h * 0.47, -r * 0.92)
+	_part(body, _cyl(r * 0.36, r * 0.36, 0.06), bronze, chest, Vector3(PI / 2 + 0.12, 0, 0))
+	_part(body, _torus(r * 0.33, r * 0.4), gold, chest + Vector3(0, 0, -0.01), Vector3(PI / 2 + 0.12, 0, 0))
+	_part(body, _sphere(r * 0.08), gold, chest + Vector3(0, 0, -0.04))
+	# Red lacquered pauldrons studded with gold: wide shoulders from above.
+	_pair(body, _sphere(r * 0.46), lacquer, Vector3(r * 0.82, h * 0.6, 0), Vector3(0, 0, -0.35), Vector3(1, 0.55, 1.15))
+	_pair(body, _torus(r * 0.36, r * 0.44), gold, Vector3(r * 0.86, h * 0.6 - r * 0.02, 0), Vector3(0, 0, -0.35),
+		Vector3(1.1, 1, 1.25))
+	for dz: float in [-0.25, 0.0, 0.25]:
+		_pair(body, _sphere(r * 0.065), gold, Vector3(r * 0.9, h * 0.6 + r * 0.22, dz * r))
+	# Skirt plates hanging below the belt.
+	for i in 5:
+		var a := (float(i) - 2.0) * 0.55
+		var n := Vector3(sin(a), 0, -cos(a))
+		var at := n * r * 1.02 + Vector3(0, h * 0.2, 0)
+		_part(body, _box(Vector3(r * 0.44, h * 0.15, 0.06)), lacquer, at, Vector3(-0.18, -a, 0))
+		_part(body, _box(Vector3(r * 0.46, 0.03, 0.07)), gold, at - Vector3(0, h * 0.075, 0) + n * 0.012, Vector3(-0.18, -a, 0))
+	# Low, long head pushed forward, a big front horn and a small one behind it.
+	var hr := r * 0.62
+	var c := Vector3(0, torso_h * 0.92, -r * 0.75)
+	_part(body, _sphere(hr), hide, c, Vector3.ZERO, Vector3(0.95, 0.88, 1.45))
+	var tip := _horn(body, horn, c + Vector3(0, hr * 0.38, -hr * 1.05), hr * 0.32, hr * 1.35, -0.45)
+	var hd := Vector3(0, cos(-0.45), sin(-0.45))
+	for k: float in [0.12, 0.3]:
+		_part(body, _cyl(hr * 0.32 * (1.0 - k) + 0.012, hr * 0.32 * (1.0 - k) + 0.012, hr * 0.1), _metal(Color("5a5f68")),
+			c + Vector3(0, hr * 0.38, -hr * 1.05) + hd * hr * 1.35 * k, Vector3(-0.45, 0, 0))
+	_horn(body, horn, c + Vector3(0, hr * 0.68, -hr * 0.42), hr * 0.2, hr * 0.6, -0.2)
+	_pair(body, _sphere(hr * 0.08), _mat(Color("4a4440")), c + Vector3(hr * 0.24, -hr * 0.12, -hr * 1.36), Vector3.ZERO,
+		Vector3(1, 0.6, 0.6))
+	# Helmet over the back of the head, ears poking out, a red plume on top.
+	var helm := c + Vector3(0, hr * 0.32, hr * 0.45)
+	_part(body, _sphere(hr * 0.98), bronze, helm, Vector3.ZERO, Vector3(1.04, 0.78, 1.05))
+	_part(body, _torus(hr * 0.86, hr * 1.04), gold, helm + Vector3(0, -hr * 0.08, 0), Vector3(-0.15, 0, 0), Vector3(1.02, 1.4, 1.0))
+	_pair(body, _cyl(0.0, hr * 0.22, hr * 0.5), hide, Vector3(hr * 0.85, c.y + hr * 0.55, c.z + hr * 0.45), Vector3(0, 0, -0.9))
+	var plume := helm + Vector3(0, hr * 0.78, 0)
+	_part(body, _cyl(hr * 0.06, hr * 0.12, hr * 0.3), gold, plume)
+	var tassel := _wiggle(body, plume + Vector3(0, hr * 0.15, 0), Vector3(1, 0, 0), 0.12, 1.6)
+	var red := _mat(Color("d8332b"))
+	_part(tassel, _sphere(hr * 0.3), red, Vector3(0, hr * 0.12, hr * 0.06), Vector3(0.5, 0, 0), Vector3(1, 0.8, 1.4))
+	_part(tassel, _sphere(hr * 0.22), red, Vector3(0, hr * 0.02, hr * 0.42), Vector3(0.9, 0, 0), Vector3(0.9, 0.7, 1.6))
+	# Small eyes in a stern glare, and a grim set mouth.
+	_face(body, c + Vector3(0, 0, -hr * 0.45), hr, 0.62, 0.12, 0.13, {"brow": dark, "tilt": Vector2(0.6, 0.6),
+		"brow_w": 1.5, "lid": 0.35, "lid_mat": hide, "lid_roll": 0.3})
+	_pair(body, _box(Vector3(hr * 0.34, 0.03, 0.03)), dark, Vector3(hr * 0.24, c.y - hr * 0.48, c.z - hr * 1.25), Vector3(0, 0, 0.3))
+	return maxf(tip, plume.y + hr * 0.5)
+
+
+## Returns the height of the top of the hat.
+## Lao Heffalump, the wise old master: a straw hat, long drooping white brows over kind half-shut
+## eyes, a wisp of beard, gold-ringed tusks and a plain ochre robe.
+func _build_elephant(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var skin := _mat(Color("8f9aab"))
+	var pink := _mat(Color("dca6a6"))
+	var ivory := _mat(Color("f3eee0"))
+	var gold := _metal(Color("d9ad45"))
+	var robe := _mat(Color("b07a3c"))
+	var snow := _mat(Color("f7f5ef"))
+	fur.append(skin)
+	fur.append(pink)
+	fur.append(robe)
+	var t := _trunk(body, r, h, skin, 0.7, 0.8)
+	var hr := t.y
+	var c := Vector3(0, t.x, 0)
+	_arms(body, r, h, skin, 0.36)
+	_legs(body, _cyl(r * 0.3, r * 0.34, r * 0.5), skin, Vector3(r * 0.5, r * 0.25, -r * 0.2), r * 0.6)
+	# The robe: a long flared skirt and a crossed collar.
+	_part(body, _cyl(r * 1.02, r * 1.16, h * 0.36), robe, Vector3(0, h * 0.27, 0))
+	_part(body, _torus(r * 0.6, r * 0.78), robe, Vector3(0, h * 0.62, -r * 0.05), Vector3(-0.35, 0, 0), Vector3(1, 1.4, 1))
+	body.set_meta("sash", {"y": h * 0.38, "r": r * 1.07})
+	# Huge flat ears fanned out to the sides, the elephant's mark from above; they flap slowly.
+	var rad := hr * 0.98
 	for side: float in [-1.0, 1.0]:
-		_part(body, patch, black, Vector3(side * hr * 0.36, hy + hr * 0.08, -hr * 0.84),
-			Vector3(0, 0, side * -0.6), Vector3(1.0, 1.45, 0.7))
-	_face(body, hy, hr, 0.36, 0.1, 0.11, 0.0, Vector2.ZERO, null, 0.5, black, 1.03)
-	var snout := SphereMesh.new()
-	snout.radius = hr * 0.3
-	snout.height = hr * 0.45
-	_part(body, snout, white, Vector3(0, hy - hr * 0.28, -hr * 0.86))
-	var nose := SphereMesh.new()
-	nose.radius = hr * 0.1
-	nose.height = hr * 0.14
-	_part(body, nose, black, Vector3(0, hy - hr * 0.16, -hr * 1.1))
-	# A content little smile under the nose.
-	_part(body, _box(Vector3(hr * 0.22, 0.018, 0.02)), black, Vector3(0, hy - hr * 0.42, -hr * 1.13))
-	# A monk's mala of dark wooden beads with one big jade bead, draped below the black shoulders.
-	_beads(body, _mat(Color("6b3a1f")), h * 0.45, r * 1.02, 22, r * 0.09, r * 0.12, _mat(Color("3f8f68")))
-	return hy + hr
+		var ear := _wiggle(body, Vector3(side * hr * 0.55, c.y + hr * 0.05, hr * 0.1), Vector3(0, side, 0), 0.16, 1.4)
+		var rt := Vector3(PI / 2 - 0.4, -0.45 * side, 0)
+		var n := Basis.from_euler(rt) * Vector3.UP
+		var at := Vector3(side * hr * 0.6, 0, hr * 0.15)
+		_part(ear, _cyl(rad, rad, 0.06), skin, at, rt, Vector3(1, 1, 1.1))
+		_part(ear, _cyl(rad * 0.74, rad * 0.74, 0.02), pink, at - n * 0.035, rt, Vector3(1, 1, 1.1))
+	# Trunk curling forward, and two tusks ringed with gold.
+	var trunk_root := Vector3(0, c.y - hr * 0.1, -hr * 0.8)
+	var trunk := Node3D.new()
+	trunk.position = trunk_root
+	body.add_child(trunk)
+	_rig(body, "trunk", trunk)
+	var trunk_pts: Array[Vector3] = [trunk_root, Vector3(0, c.y - hr * 0.75, -hr * 1.12),
+		Vector3(0, c.y - hr * 1.3, -hr * 1.22), Vector3(0, c.y - hr * 1.55, -hr * 1.55)]
+	_chain(trunk, skin, _shift(trunk_pts, -trunk_root), hr * 0.26, hr * 0.15)
+	_part(trunk, _torus(hr * 0.1, hr * 0.17), _mat(Color("7d889a")), trunk_pts[3] - trunk_root, Vector3(-1.0, 0, 0))
+	var tusk_rot := Vector3(-2.3, 0, 0)
+	var tusk_at := Vector3(hr * 0.38, c.y - hr * 0.6, -hr * 1.0)
+	_pair(body, _cyl(0.0, hr * 0.09, hr * 0.7), ivory, tusk_at, tusk_rot)
+	var down := Basis.from_euler(tusk_rot) * Vector3.DOWN
+	_pair(body, _torus(hr * 0.06, hr * 0.11), gold, tusk_at + down * hr * 0.18, tusk_rot)
+	# Kind half-shut eyes under long white brows that droop past the face.
+	_face(body, c, hr, 0.42, 0.18, 0.12, {"lid": 0.5, "lid_mat": skin, "lid_roll": -0.2, "look": Vector2(0, -0.3)})
+	for side: float in [-1.0, 1.0]:
+		for k in 8:
+			var u := k / 7.0
+			var at := _on(c, hr * (1.0 + 0.03 * u), side * lerpf(0.2, 0.62, u), 0.44 - 0.28 * u * u) + Vector3(side * u * u * hr * 0.22, 0, 0)
+			_part(body, _sphere(hr * lerpf(0.11, 0.06, u)), snow, at, Vector3(0, 0, side * 0.6 * u), Vector3(1.3, 0.8, 0.85))
+	# A wisp of white beard below the trunk.
+	_part(body, _cyl(hr * 0.16, 0.0, hr * 0.6), snow, Vector3(0, c.y - hr * 0.95, -hr * 0.72), Vector3(-0.25, 0, 0))
+	return _straw_hat(body, Vector3(0, c.y + hr * 0.8, hr * 0.05), hr * 1.6, hr * 0.7)
 
 
 ## Returns the height of the top of the head (ears included).
-## The eager young disciple: one floppy ear, big shining eyes, a scarf.
-func _build_rabbit(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var coat := _mat(Color("d8c3a5"))
-	var cream := _mat(Color("f6eee0"))
-	var pink := _mat(Color("e8909a"))
+## Tig-Hu, the bouncy, boastful champion: a headband with streaming tails, a gold medal on his puffed
+## chest, a lopsided smirk with one fang out, one brow up.
+func _build_tiger(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var coat := _mat(Color("ec8a2a"))
+	var white := _mat(Color("f7f0e4"))
+	var black := _mat(Color("221c1a"))
+	var pink := _mat(Color("e98d98"))
+	fur.append(coat)
+	fur.append(white)
+	var t := _trunk(body, r, h, coat, 0.64, 0.88)
+	var hr := t.y
+	var c := Vector3(0, t.x, 0)
+	# A puffed-out chest.
+	_part(body, _sphere(r * 0.72), coat, Vector3(0, h * 0.48, -r * 0.2), Vector3.ZERO, Vector3(1.15, 0.9, 0.95))
+	_part(body, _sphere(r * 0.6), white, Vector3(0, h * 0.4, -r * 0.48), Vector3.ZERO, Vector3(1.0, 1.25, 0.78))
+	# Stripes wrapping round the back and sides (not the white front).
+	for st: Vector2 in [Vector2(0.19, 0.95), Vector2(0.41, 1.0), Vector2(0.5, 0.9)]:
+		_hoop(body, black, Vector3(0, st.x * h, 0), r * st.y, -1.75, 1.75, 0.045 * r, r * 0.07)
+	_arms(body, r, h, coat, 0.36)
+	_legs(body, _sphere(r * 0.36), coat, Vector3(r * 0.5, r * 0.2, -r * 0.25), r * 0.6, Vector3.ZERO, Vector3(1, 0.7, 1.3))
+	# The champion's medal on a red ribbon.
+	var ribbon := _mat(Color("c62e2e"))
+	var medal := Vector3(0, h * 0.44, -r * 1.02)
+	_limb(body, ribbon, medal + Vector3(-r * 0.05, r * 0.08, 0), Vector3(-r * 0.4, h * 0.6, -r * 0.62), r * 0.05)
+	_limb(body, ribbon, medal + Vector3(r * 0.05, r * 0.08, 0), Vector3(r * 0.4, h * 0.6, -r * 0.62), r * 0.05)
+	_part(body, _cyl(r * 0.17, r * 0.17, 0.04), _metal(Color("f0c34a")), medal, Vector3(PI / 2 - 0.25, 0, 0))
+	_part(body, _sphere(r * 0.07), _metal(Color("c99a2a")), medal + Vector3(0, 0, -0.025))
+	# Head: round ears, white cheek puffs, a pink nose, stripes on the cheeks and brow.
+	_pair(body, _sphere(hr * 0.28), coat, Vector3(hr * 0.66, c.y + hr * 0.72, 0.05), Vector3.ZERO, Vector3(1, 1, 0.6))
+	_pair(body, _sphere(hr * 0.16), white, Vector3(hr * 0.66, c.y + hr * 0.72, -0.03), Vector3.ZERO, Vector3(1, 1, 0.4))
+	_pair(body, _sphere(hr * 0.27), white, _on(c, hr * 0.78, 0.25, -0.34) - c + Vector3(0, c.y, 0), Vector3.ZERO,
+		Vector3(1.05, 0.85, 1))
+	_part(body, _sphere(hr * 0.24), white, _on(c, hr * 0.8, 0, -0.5))
+	_facing(body, _sphere(hr * 0.12), pink, _on(c, hr * 1.04, 0, -0.18), _dir(0, -0.18), Vector3(1.3, 0.85, 0.7))
+	for side: float in [-1.0, 1.0]:
+		for k: float in [0.0, 1.0]:
+			_stroke(body, black, c, hr * 1.0, side * (0.68 + 0.06 * k), side * 0.86, 0.02 - 0.2 * k, 0.0, 0.016)
+	for z: float in [0.0, 0.3, 0.55]:
+		var pts: Array[Vector3] = []
+		for i in 5:
+			var x := lerpf(-0.4, 0.4, i / 4.0) * (1.0 - 0.5 * z)
+			pts.append(c + Vector3(x, sqrt(maxf(0.0, 1.0 - x * x - z * z)), z) * hr * 1.0)
+		_chain(body, black, pts, 0.025, 0.025)
+	_face(body, c, hr, 0.38, 0.18, 0.13, {"brow": black, "tilt": Vector2(0.45, -0.35), "lid": 0.3, "lid_mat": coat,
+		"look": Vector2(0.3, 0)})
+	# The smirk: one corner up, one fang out.
+	_stroke(body, black, c, hr * 1.02, -0.26, 0.28, -0.55, 0.08, 0.02, 0.09)
+	_part(body, _cyl(hr * 0.05, 0.0, hr * 0.16), white, _on(c, hr * 0.97, 0.2, -0.58) + Vector3(0, -hr * 0.06, 0))
+	_headband(body, _mat(Color("fbf8f0")), c, hr, 0.62, hr * 1.5)
+	_part(body, _sphere(hr * 0.1), _mat(Color("d2312b")), _on(c, hr * 0.92, 0, 0.62), Vector3.ZERO, Vector3(1, 1, 0.4))
+	# Long tail with stripes and a black tip, swaying.
+	var root := Vector3(0, h * 0.25, r * 0.85)
+	var sway := _wiggle(body, root, Vector3(0, 1, 0), 0.35, 1.8)
+	var tail: Array[Vector3] = [Vector3(0, h * 0.25, r * 0.85), Vector3(0, h * 0.15, r * 1.6),
+		Vector3(0, h * 0.28, r * 2.2), Vector3(0, h * 0.42, r * 2.4)]
+	tail = _shift(tail, -root)
+	_chain(sway, coat, tail, 0.1, 0.08)
+	_part(sway, _sphere(0.11), black, tail[3])
+	_part(sway, _torus(0.08, 0.12), black, tail[1].lerp(tail[2], 0.5), Vector3(0.8, 0, 0))
+	return c.y + hr * 1.0
+
+
+## Returns the height of the top of the tuft.
+## Xiao Wukong, the little would-be Monkey King and trickster: a golden circlet, a red vest with gold trim, a wide cheeky grin
+## and sideways eyes, and a stolen peach curled in his tail.
+func _build_monkey(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var coat := _mat(Color("6e4a33"))
+	var face := _mat(Color("f0d0a8"))
+	var dark := _mat(Color("2a1a10"))
+	var vest := _mat(Color("b8322a"))
+	var gold := _metal(Color("e3b44a"))
+	fur.append(coat)
+	fur.append(face)
+	fur.append(vest)
+	var t := _trunk(body, r, h, coat, 0.64, 0.86)
+	var hr := t.y
+	var c := Vector3(0, t.x, 0)
+	# The vest over the shoulders, open down the front where the pale chest shows.
+	_part(body, _capsule(r * 1.04, h * 0.42), vest, Vector3(0, h * 0.48, r * 0.02))
+	_part(body, _sphere(r * 0.6), face, Vector3(0, h * 0.42, -r * 0.6), Vector3.ZERO, Vector3(0.75, 1.25, 0.7))
+	for side: float in [-1.0, 1.0]:
+		_limb(body, gold, Vector3(side * r * 0.42, h * 0.33, -r * 0.92), Vector3(side * r * 0.3, h * 0.6, -r * 0.82), r * 0.05)
+	_arms(body, r, h, coat, 0.46)
+	_legs(body, _sphere(r * 0.32), coat, Vector3(r * 0.5, r * 0.2, -r * 0.2), r * 0.6, Vector3.ZERO, Vector3(1, 0.7, 1.3))
+	# Pale heart-shaped face, side ears.
+	_part(body, _sphere(hr * 0.74), face, c + Vector3(0, -hr * 0.05, -hr * 0.42), Vector3.ZERO, Vector3(1.08, 0.95, 0.78))
+	var mc := c + Vector3(0, -hr * 0.36, -hr * 0.78)
+	var mr := hr * 0.4
+	_part(body, _sphere(mr), face, mc, Vector3.ZERO, Vector3(1.25, 0.85, 0.9))
+	_pair(body, _sphere(hr * 0.36), coat, Vector3(hr * 0.98, c.y + hr * 0.1, 0), Vector3.ZERO, Vector3(0.45, 1, 1))
+	_pair(body, _sphere(hr * 0.23), face, Vector3(hr * 1.06, c.y + hr * 0.1, -0.02), Vector3.ZERO, Vector3(0.4, 1, 1))
+	_pair(body, _sphere(hr * 0.06), dark, _on(mc, mr * 0.85, 0.16, 0.35) - mc + Vector3(0, mc.y, mc.z))
+	_face(body, c + Vector3(0, 0, -hr * 0.1), hr, 0.32, 0.14, 0.14, {"brow": dark, "tilt": Vector2(0.35, -0.55),
+		"look": Vector2(0.55, 0.1), "out": 0.98})
+	# The grin: wide open, teeth showing, pulled up on one side.
+	_open_mouth(body, mc, mr * 1.0, -0.22, mr * 1.05, 0.48, face, _mat(Color("d9666e")), 0.15, true)
+	# Sun Wukong's golden circlet, and a tuft of hair sticking up.
+	_part(body, _torus(hr * 0.9, hr * 1.02), gold, c + Vector3(0, hr * 0.42, 0), Vector3(0.1, 0, 0), Vector3(1, 1.5, 1))
+	_pair(body, _sphere(hr * 0.09), gold, _on(c, hr * 1.03, 0.15, 0.46) - c + Vector3(0, c.y, 0))
+	for k: float in [-1.0, 0.0, 1.0]:
+		_part(body, _cyl(0.0, hr * 0.13, hr * 0.42), coat, c + Vector3(k * hr * 0.14, hr * 1.05, hr * 0.05),
+			Vector3(-0.2, 0, -0.35 * k))
+	# A long curled tail with a stolen peach in its curl.
+	var root := Vector3(0, h * 0.18, r * 0.9)
+	var sway := _wiggle(body, root, Vector3(0, 1, 0), 0.25, 1.5)
+	var tail: Array[Vector3] = [Vector3(0, h * 0.18, r * 0.9), Vector3(r * 0.15, h * 0.12, r * 1.6), Vector3(r * 0.6, h * 0.16, r * 2.15),
+		Vector3(r * 1.2, h * 0.24, r * 2.1), Vector3(r * 1.4, h * 0.34, r * 1.6), Vector3(r * 1.05, h * 0.42, r * 1.38)]
+	_chain(sway, coat, _shift(tail, -root), 0.08, 0.065)
+	var peach := tail[5] - root + Vector3(-r * 0.05, r * 0.3, 0)
+	_part(sway, _sphere(r * 0.24), _mat(Color("f7a582")), peach)
+	_part(sway, _sphere(r * 0.15), _mat(Color("ee6f6c")), peach + Vector3(r * 0.12, 0, -r * 0.08))
+	_part(sway, _box(Vector3(r * 0.2, 0.02, r * 0.1)), _mat(Color("5c9a3a")), peach + Vector3(-r * 0.08, r * 0.23, 0), Vector3(0, 0.5, 0.4))
+	return c.y + hr * 1.4
+
+
+## Returns the height of the top of the plumes.
+## Lady Lotus, the graceful dancer-sage: serenely shut eyes with long lashes, white
+## brow feathers, a lotus flower pinned by her crest, a silk scarf with a jade disc.
+func _build_crane(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var white := _mat(Color("f4f4f0"))
+	var black := _mat(Color("25252b"))
+	var red := _mat(Color("d42a2a"))
+	var beak := _mat(Color("d9b54c"))
+	fur.append(white)
+	fur.append(black)
+	# Egg-shaped body on thin legs, wings folded at the sides, black bustle behind.
+	var by := h * 0.36
+	_part(body, _sphere(r), white, Vector3(0, by, 0), Vector3.ZERO, Vector3(1, 1.15, 1.05))
+	# Legs and wings hang on pivots (rig "leg_l"/"leg_r" at the hip, "wing_l"/"wing_r" at the shoulder).
+	for side: float in [-1.0, 1.0]:
+		var hip := Node3D.new()
+		hip.position = Vector3(side * r * 0.35, by * 0.75, 0)
+		body.add_child(hip)
+		_part(hip, _capsule(r * 0.08, by), black, Vector3(0, by * 0.3 - hip.position.y, 0))
+		_part(hip, _sphere(r * 0.12), black, Vector3(0, by * 0.42 - hip.position.y, 0))  # the knee
+		_part(hip, _sphere(r * 0.2), black, Vector3(0, 0.03 - hip.position.y, -r * 0.2), Vector3.ZERO, Vector3(0.8, 0.3, 1.6))
+		_rig(body, "leg_l" if side < 0.0 else "leg_r", hip)
+		var shoulder := Node3D.new()
+		shoulder.position = Vector3(side * r * 0.45, by + r * 0.75, r * 0.05)
+		body.add_child(shoulder)
+		_part(shoulder, _sphere(r * 0.62), white, Vector3(side * r * 0.68, by + r * 0.42, r * 0.15) - shoulder.position,
+			Vector3(0.3, 0, 0), Vector3(0.4, 0.68, 1.5))
+		# Black flight feathers at the wing's tip, which show when it spreads.
+		for k in 3:
+			_part(shoulder, _sphere(r * 0.3), black, Vector3(side * r * 0.7, by + r * (0.32 - 0.1 * k), r * (0.75 + 0.12 * k))
+				- shoulder.position, Vector3(0.3 + 0.15 * k, 0, 0), Vector3(0.3, 0.5, 1.3))
+		_rig(body, "wing_l" if side < 0.0 else "wing_r", shoulder)
+	_part(body, _sphere(r * 0.44), black, Vector3(0, by + r * 0.35, r * 0.95), Vector3(-0.4, 0, 0), Vector3(1.2, 0.7, 1.35))
+	# Long black neck reaching up and forward, small white head, red crown, long beak.
+	var hr := r * 0.38
+	var head := Vector3(0, h * 1.1, -r * 0.8)
+	var neck_base := Vector3(0, by + r * 0.85, -r * 0.35)
+	_chain(body, black, [neck_base, Vector3(0, h * 0.86, -r * 0.55), head + Vector3(0, -hr * 0.4, hr * 0.1)], 0.11, 0.08)
+	_part(body, _sphere(hr), white, head, Vector3.ZERO, Vector3(1, 0.95, 1.05))
+	_part(body, _sphere(hr * 0.55), red, head + Vector3(0, hr * 0.74, 0.02), Vector3.ZERO, Vector3(1.05, 0.5, 1.15))
+	_part(body, _cyl(0.0, hr * 0.3, hr * 2.5), beak, head + Vector3(0, -hr * 0.18, -hr * 2.0), Vector3(-PI / 2 - 0.08, 0, 0))
+	# Shut, serene eyes and long white brow feathers drooping back past the head.
+	_face(body, head, hr, 0.55, 0.15, 0.2, {"shut": 1.0, "out": 0.98})
+	var snow := _mat(Color("ffffff"))
+	for side: float in [-1.0, 1.0]:
+		var a := _on(head, hr * 1.02, side * 0.5, 0.42)
+		_chain(body, snow, [a, head + Vector3(side * hr * 0.9, hr * 0.35, hr * 0.1), head + Vector3(side * hr * 0.95, hr * 0.05, hr * 0.85),
+			head + Vector3(side * hr * 0.8, -hr * 0.45, hr * 1.4)], hr * 0.11, hr * 0.05)
+	# Lashes on the shut eyes, and a pink lotus pinned beside the crown.
+	for side: float in [-1.0, 1.0]:
+		var e := _on(head, hr * 1.02, side * 0.75, 0.1)
+		for k in 3:
+			_limb(body, black, e, e + Vector3(side * hr * (0.18 + 0.05 * k), -hr * (0.12 - 0.1 * k), hr * 0.05), hr * 0.025)
+	var lotus := head + Vector3(-hr * 0.7, hr * 0.6, hr * 0.15)
+	var petal := _mat(Color("f29abb"))
+	for k in 6:
+		var a := TAU * k / 6.0
+		_part(body, _sphere(hr * 0.2), petal, lotus + Vector3(cos(a), 0.35, sin(a)) * hr * 0.2, Vector3(sin(a) * 0.7, 0, -cos(a) * 0.7),
+			Vector3(0.6, 1.3, 0.35))
+	_part(body, _sphere(hr * 0.12), _mat(Color("f2d04a")), lotus + Vector3(0, hr * 0.08, 0))
+	# Three long crest plumes swept back from the crown, swaying.
+	var plumes := _wiggle(body, head + Vector3(0, hr * 0.45, hr * 0.5), Vector3(0, 1, 0), 0.2, 1.2)
+	for p: Vector3 in [Vector3(0, 0.12, 0.55), Vector3(0.1, 0.04, 0.44), Vector3(-0.1, 0.04, 0.44)]:
+		_limb(plumes, black, Vector3.ZERO, p, 0.02)
+	# A pale silk scarf round the neck with a jade disc, one end trailing back.
+	var silk := _mat(Color("a9c4dc"))
+	var scarf := neck_base.lerp(Vector3(0, h * 0.86, -r * 0.55), 0.4)
+	_ring(body, silk, scarf, 0.14, 0.08)
+	_part(body, _cyl(r * 0.14, r * 0.14, 0.03), _mat(Color("4fa07a")), scarf + Vector3(0, -0.12, -0.15), Vector3(PI / 2 - 0.3, 0, 0))
+	var trail := _wiggle(body, scarf + Vector3(0, 0, 0.13), Vector3(0, 1, 0), 0.3, 2.2)
+	_part(trail, _box(Vector3(0.12, 0.025, 0.6)), silk, Vector3(0, -0.13, 0.26), Vector3(0.45, 0, 0))
+	return head.y + hr * 1.0
+
+
+## Returns the height of the top of the head (ears included).
+## Roo-Roo, the bouncy kid boxer: wrapped fists up in guard, satin trunks a size
+## too big, a towel round the neck, big eager eyes and a mouthguard grin.
+func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var coat := _mat(Color("b96a3c"))
+	var cream := _mat(Color("eed5b2"))
 	var dark := _mat(Color("1d1a1a"))
+	var wrap := _mat(Color("f4efe4"))
+	var satin := _mat(Color("4a3a9a"))
 	fur.append(coat)
 	fur.append(cream)
-	var torso_h := h * 0.62
-	var torso := CapsuleMesh.new()
-	torso.radius = r
-	torso.height = torso_h
-	_part(body, torso, coat, Vector3(0, torso_h * 0.5, 0))
-	var belly := SphereMesh.new()
-	belly.radius = r * 0.7
-	belly.height = r * 1.6
-	_part(body, belly, cream, Vector3(0, torso_h * 0.42, -r * 0.42), Vector3.ZERO, Vector3(1.0, 1.0, 0.6))
+	fur.append(satin)
+	var t := _trunk(body, r, h, coat, 0.62, 0.74, Vector3(0.95, 0.92, 1.12))
+	var hr := t.y
+	var c := Vector3(0, t.x, 0)
+	# Pouch, strong thighs in satin trunks, huge feet pointing forward and a thick tail behind.
+	_part(body, _sphere(r * 0.55), cream, Vector3(0, h * 0.4, -r * 0.55), Vector3.ZERO, Vector3(1, 1.1, 0.7))
+	_part(body, _sphere(r * 1.0), satin, Vector3(0, h * 0.22, 0), Vector3.ZERO, Vector3(1.12, 0.62, 1.05))
+	_pair(body, _sphere(r * 0.46), satin, Vector3(r * 0.6, r * 0.62, 0.05), Vector3.ZERO, Vector3(0.85, 1.05, 1.15))
+	_pair(body, _torus(r * 0.36, r * 0.44), wrap, Vector3(r * 0.62, r * 0.38, 0.05), Vector3.ZERO, Vector3(0.95, 1.4, 1.2))
+	var feet := Node3D.new()  # rig "feet": both feet pivot at the heel, for kicks
+	feet.position = Vector3(0, r * 0.16, r * 0.1)
+	body.add_child(feet)
+	_pair(feet, _capsule(r * 0.21, r * 2.0), coat, Vector3(r * 0.42, 0, -r * 0.78), Vector3(PI / 2, 0, 0))
+	_rig(body, "feet", feet)
+	# A white towel slung round the neck.
+	_part(body, _torus(r * 0.5, r * 0.74), wrap, Vector3(0, h * 0.63, 0), Vector3(-0.2, 0, 0), Vector3(1, 1.6, 1))
+	_pair(body, _box(Vector3(r * 0.24, r * 0.5, 0.05)), wrap, Vector3(r * 0.32, h * 0.53, -r * 0.7), Vector3(-0.25, 0, 0.1))
+	# Forearms up in guard, the fists wrapped in cloth taped red at the wrist.
+	var tape := _mat(Color("d23a32"))
+	var arm_rot := Vector3(-0.7, 0, 0.2)
+	var arm_at := Vector3(r * 0.6, h * 0.5, -r * 0.62)
+	for side: float in [-1.0, 1.0]:
+		# Each forearm on an elbow pivot (rig "arm_l"/"arm_r") so it can punch.
+		var m := Vector3(side, 1, 1)
+		var rot := Vector3(arm_rot.x, 0, arm_rot.z * side)
+		var ax := Basis.from_euler(rot) * Vector3.UP
+		var elbow := Node3D.new()
+		elbow.position = arm_at * m - ax * h * 0.12
+		body.add_child(elbow)
+		_part(elbow, _capsule(r * 0.14, h * 0.24), coat, arm_at * m - elbow.position, rot)
+		_part(elbow, _cyl(r * 0.16, r * 0.16, h * 0.07), wrap, arm_at * m + ax * h * 0.05 - elbow.position, rot)
+		_part(elbow, _cyl(r * 0.17, r * 0.17, h * 0.02), tape, arm_at * m + ax * h * 0.02 - elbow.position, rot)
+		_part(elbow, _sphere(r * 0.22), wrap, arm_at * m + ax * h * 0.14 - elbow.position, Vector3.ZERO, Vector3(1, 0.9, 1.1))
+		_rig(body, "arm_l" if side < 0.0 else "arm_r", elbow)
+	_chain(body, coat, [Vector3(0, h * 0.3, r * 0.7), Vector3(0, h * 0.13, r * 1.7), Vector3(0, 0.08, r * 2.7)], 0.2, 0.08)
+	# Long snout, tall pointed ears that twitch now and then.
+	var mc := c + Vector3(0, -hr * 0.25, -hr * 0.98)
+	var mr := hr * 0.44
+	_part(body, _sphere(mr), cream, mc, Vector3.ZERO, Vector3(1, 0.82, 1.12))
+	_facing(body, _sphere(hr * 0.15), dark, _on(mc, mr * 1.1, 0, 0.35), _dir(0, 0.35), Vector3(1.3, 0.85, 0.8))
+	for side: float in [-1.0, 1.0]:
+		var rot := Vector3(0.1, 0, -0.25 * side)
+		var up := Basis.from_euler(rot) * Vector3.UP
+		var mid := Vector3(side * hr * 0.5, c.y + hr * 1.2, hr * 0.15)
+		var ear := _wiggle(body, mid - up * hr * 0.65, Vector3(1, 0, 0), 0.4, 0.9 + 0.3 * side, "twitch")
+		_part(ear, _cyl(0.0, hr * 0.32, hr * 1.3), coat, up * hr * 0.65, rot, Vector3(1, 1, 0.5))
+		_part(ear, _cyl(0.0, hr * 0.2, hr * 0.9), cream, up * hr * 0.55 + Vector3(0, 0, -hr * 0.06), rot, Vector3(1, 1, 0.3))
+	_face(body, c, hr, 0.4, 0.2, 0.18, {"brow": dark, "tilt": Vector2(-0.25, -0.25), "look": Vector2(0, 0.2),
+		"squash": Vector3(0.95, 0.92, 1.12)})
+	# A grin round a blue mouthguard.
+	_open_mouth(body, mc, mr * 1.0, -0.42, mr * 0.85, 0.5, cream, _mat(Color("49a6e0")), -0.12)
+	return c.y + hr * 1.85
+
+
+## Returns the height of the top of the ear.
+## Jade Rabbit, the rock star: star-struck shades, a swept-up quiff, a studded black vest and
+## a shout of a grin; one ear up, one flopped over.
+func _build_rabbit(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var coat := _mat(Color("dcc6a6"))
+	var cream := _mat(Color("f7efe2"))
+	var pink := _mat(Color("ea8f9b"))
+	var dark := _mat(Color("1d1a1a"))
+	var leather := _mat(Color("26232b"))
+	var silver := _metal(Color("d4d6dc"))
+	fur.append(coat)
+	fur.append(cream)
+	fur.append(leather)
+	var torso_h := h * 0.6
+	_part(body, _capsule(r, torso_h), coat, Vector3(0, torso_h * 0.5, 0))
+	_part(body, _sphere(r * 0.7), cream, Vector3(0, torso_h * 0.42, -r * 0.42), Vector3.ZERO, Vector3(1.0, 1.0, 0.6))
+	# The studded vest, open at the front.
+	_part(body, _capsule(r * 1.05, torso_h * 0.6), leather, Vector3(0, torso_h * 0.62, r * 0.03))
+	_part(body, _sphere(r * 0.5), cream, Vector3(0, torso_h * 0.55, -r * 0.68), Vector3.ZERO, Vector3(0.7, 1.2, 0.5))
+	for side: float in [-1.0, 1.0]:
+		for k in 3:
+			_part(body, _sphere(r * 0.06), silver, Vector3(side * r * (0.55 + 0.12 * k), torso_h * 0.86 - k * r * 0.05,
+				-r * (0.5 - 0.15 * k)))
+	var arms := _arms(body, r, h, coat, 0.3)
+	# A studded wristband on the left paw.
+	var axis := Basis.from_euler(Vector3(0, 0, -0.3)) * Vector3.UP
+	var cuff := -axis * h * 0.27
+	_part(arms[0], _cyl(r * 0.27, r * 0.27, r * 0.22), leather, cuff, Vector3(0, 0, -0.3))
+	for k in 4:
+		var a := TAU * k / 4.0
+		_part(arms[0], _sphere(r * 0.05), silver, cuff + Basis.from_euler(Vector3(0, 0, -0.3)) * Vector3(cos(a), 0, sin(a)) * r * 0.27)
 	# Big feet pointing forward, and a puffy tail.
 	var foot := CapsuleMesh.new()
-	foot.radius = r * 0.22
-	foot.height = r * 1.3
+	foot.radius = r * 0.23
+	foot.height = r * 1.35
 	_legs(body, foot, coat, Vector3(r * 0.45, r * 0.18, -r * 0.45), r * 0.55, Vector3(PI / 2, 0, 0))
-	var tail := SphereMesh.new()
-	tail.radius = r * 0.32
-	tail.height = r * 0.64
-	_part(body, tail, cream, Vector3(0, torso_h * 0.3, r * 0.98))
+	_part(body, _sphere(r * 0.34), cream, Vector3(0, torso_h * 0.3, r * 0.98))
 	# Head.
-	var hr := r * 0.82
-	var hy := torso_h + hr * 0.6
-	var head := SphereMesh.new()
-	head.radius = hr
-	head.height = hr * 1.9
-	_part(body, head, coat, Vector3(0, hy, 0))
+	var hr := r * 0.9
+	var c := Vector3(0, torso_h + hr * 0.55, 0)
+	_part(body, _sphere(hr), coat, c, Vector3.ZERO, Vector3(1.04, 0.98, 1))
 	# Ears: the left stands up and twitches, the right flops over halfway up.
-	var ear_len := h * 0.45
+	var ear_len := h * 0.42
 	for side: float in [-1.0, 1.0]:
-		var tilt := Vector3(-0.15, 0, side * -0.18)
-		var base := Vector3(side * hr * 0.38, hy + hr * 0.6, 0)
+		var tilt := Vector3(-0.15, 0, side * -0.2)
+		var base := Vector3(side * hr * 0.36, c.y + hr * 0.62, hr * 0.05)
 		var piv := _wiggle(body, base, Vector3(1, 0, 0), 0.3 if side < 0.0 else 0.08,
 			1.1 if side < 0.0 else 2.2, "twitch" if side < 0.0 else "sway", tilt)
 		var seg := ear_len if side < 0.0 else ear_len * 0.5
@@ -1551,389 +2003,139 @@ func _build_rabbit(body: Node3D, r: float, h: float, fur: Array) -> float:
 			piv.add_child(bend)
 			_part(bend, _capsule(hr * 0.24, seg), coat, Vector3(0, seg * 0.45, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.55))
 			_part(bend, _capsule(hr * 0.13, seg * 0.8), pink, Vector3(0, seg * 0.47, -hr * 0.1), Vector3.ZERO, Vector3(1.0, 1.0, 0.4))
-	_face(body, hy, hr, 0.42, 0.12, 0.17, 0.0, Vector2(-0.3, -0.3), _mat(Color("8f7253")))
-	var muzzle := SphereMesh.new()
-	muzzle.radius = hr * 0.3
-	muzzle.height = hr * 0.45
-	_part(body, muzzle, cream, Vector3(0, hy - hr * 0.3, -hr * 0.85))
-	var nose := SphereMesh.new()
-	nose.radius = hr * 0.11
-	nose.height = hr * 0.16
-	_part(body, nose, pink, Vector3(0, hy - hr * 0.12, -hr * 1.08))
-	_part(body, _box(Vector3(hr * 0.16, hr * 0.14, 0.02)), cream, Vector3(0, hy - hr * 0.5, -hr * 1.05))  # buck teeth
-	# A plum scarf with one end hanging down the front.
-	var plum := _mat(Color("7a3b69"))
-	var neck_y := torso_h - r * 0.1
-	_ring(body, plum, Vector3(0, neck_y, 0), r * 0.74, r * 0.14)
-	var end := _wiggle(body, Vector3(r * 0.35, neck_y, -r * 0.62), Vector3(0, 0, 1), 0.15, 2.0)
-	_part(end, _box(Vector3(r * 0.26, r * 0.7, 0.03)), plum, Vector3(0, -r * 0.35, -0.02), Vector3(-0.2, 0, 0.15))
-	return hy + hr * 0.6 + ear_len * 0.9
-
-
-## Returns the height of the top of the head (ears included).
-## The scarred mountain brawler: heavy scowl, an old scar, iron bracers.
-func _build_bear(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var coat := _mat(Color("5e3a22"))
-	var tan := _mat(Color("c69c6d"))
-	var dark := _mat(Color("1c1412"))
-	fur.append(coat)
-	fur.append(tan)
-	var t := _trunk(body, r, h, coat, 0.72, 0.74)
-	var hy := t.x
-	var hr := t.y
-	# Grizzly shoulder hump, the bear's mark from above.
-	_part(body, _sphere(r * 0.6), coat, Vector3(0, h * 0.62, r * 0.4), Vector3.ZERO, Vector3(1.3, 0.8, 1.0))
-	_part(body, _sphere(r * 0.6), tan, Vector3(0, h * 0.34, -r * 0.5), Vector3.ZERO, Vector3(1.0, 1.3, 0.85))
-	var arms := _arms(body, r, h, coat)
-	# Iron bracers with a brass rim on the forearms, riding on the arm pivots.
-	var iron := _mat(Color("3d4048"))
-	var brass := _mat(Color("c9a640"))
-	for i in 2:
-		var side := -1.0 if i == 0 else 1.0
-		var axis := Vector3(-sin(0.3) * side, cos(0.3), 0)
-		var cuff := Vector3(side * r * 0.95, h * 0.45, -r * 0.1) - axis * h * 0.08 - arms[i].position
-		_part(arms[i], _cyl(r * 0.28, r * 0.28, h * 0.12), iron, cuff, Vector3(0, 0, 0.3 * side))
-		_part(arms[i], _cyl(r * 0.3, r * 0.3, h * 0.025), brass, cuff + axis * h * 0.05, Vector3(0, 0, 0.3 * side))
-	_legs(body, _sphere(r * 0.36), coat, Vector3(r * 0.5, r * 0.22, -r * 0.2), r * 0.6, Vector3.ZERO, Vector3(1, 0.8, 1.2))
-	# Round ears, the right one notched by an old fight, and a long snout.
-	_pair(body, _sphere(hr * 0.3), coat, Vector3(hr * 0.62, hy + hr * 0.72, 0.05))
-	_pair(body, _sphere(hr * 0.16), tan, Vector3(hr * 0.62, hy + hr * 0.74, -hr * 0.16))
-	_part(body, _box(Vector3(hr * 0.18, hr * 0.18, hr * 0.5)), tan, Vector3(hr * 0.66, hy + hr * 0.98, 0.05), Vector3(0, 0, 0.8))
-	_part(body, _sphere(hr * 0.42), tan, Vector3(0, hy - hr * 0.22, -hr * 0.86), Vector3.ZERO, Vector3(1, 0.8, 1.2))
-	_part(body, _sphere(hr * 0.15), dark, Vector3(0, hy - hr * 0.08, -hr * 1.32))
-	_face(body, hy, hr, 0.36, 0.2, 0.12, 0.0, Vector2(0.45, 0.45), _mat(Color("24140a")))
-	_scar(body, _mat(Color("e2bf98")), Vector3(0, hy, 0), hr, Vector3(-0.38, 0.22, -0.9), hr * 0.8, 0.35)
-	return hy + hr * 1.02
-
-
-## Returns the height of the top of the horn.
-## The grumpy old general: a scowl and brass-studded iron pauldrons.
-func _build_rhino(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var hide := _mat(Color("8e8478"))
-	var plate := _mat(Color("6f665c"))
-	var horn := _mat(Color("efe6d2"))
-	var dark := _mat(Color("1c1a18"))
-	fur.append(hide)
-	fur.append(plate)
-	var torso_h := h * 0.68
-	_part(body, _capsule(r, torso_h), hide, Vector3(0, torso_h * 0.5, 0))
-	# Armour-plate folds across the shoulders.
-	_part(body, _cyl(r * 0.95, r * 1.02, h * 0.1), plate, Vector3(0, h * 0.5, 0))
-	_arms(body, r, h, hide)
-	_legs(body, _cyl(r * 0.3, r * 0.34, r * 0.5), plate, Vector3(r * 0.5, r * 0.25, -r * 0.2), r * 0.6)
-	# Iron pauldrons studded with brass, wide shoulders from above.
-	var iron := _mat(Color("4a4f58"))
-	var brass := _mat(Color("c9a640"))
-	_pair(body, _sphere(r * 0.44), iron, Vector3(r * 0.8, h * 0.6, 0), Vector3(0, 0, -0.35), Vector3(1, 0.55, 1.15))
-	for dz: float in [-0.25, 0.0, 0.25]:
-		_pair(body, _sphere(r * 0.065), brass, Vector3(r * 0.86, h * 0.6 + r * 0.22, dz * r))
-	# Low, long head pushed forward, a big front horn and a small one behind it.
-	var hr := r * 0.6
-	var hy := torso_h * 0.92
-	var hz := -r * 0.75
-	_part(body, _sphere(hr), hide, Vector3(0, hy, hz), Vector3.ZERO, Vector3(0.95, 0.88, 1.45))
-	var tip := _horn(body, horn, Vector3(0, hy + hr * 0.4, hz - hr * 1.0), hr * 0.32, hr * 1.3, -0.45)
-	_horn(body, horn, Vector3(0, hy + hr * 0.7, hz - hr * 0.35), hr * 0.2, hr * 0.6, -0.2)
-	_pair(body, _cyl(0.0, hr * 0.22, hr * 0.5), hide, Vector3(hr * 0.5, hy + hr * 0.95, hz + hr * 0.75), Vector3(0, 0, -0.3))
-	_face(body, hy, hr, 0.62, 0.12, 0.11, hz - hr * 0.45, Vector2(0.6, 0.6), _mat(Color("2c2824")), 0.3, hide)
-	# A grim, turned-down mouth.
-	_pair(body, _box(Vector3(hr * 0.3, 0.025, 0.025)), dark, Vector3(hr * 0.22, hy - hr * 0.5, hz - hr * 1.25), Vector3(0, 0, 0.35))
-	return maxf(tip, hy + hr * 1.2)
-
-
-## Returns the height of the top of the hat.
-## The wandering sage: a straw hat, bushy white brows, gold-ringed tusks, flapping ears.
-func _build_elephant(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var skin := _mat(Color("8d97a8"))
-	var pink := _mat(Color("d9a3a3"))
-	var ivory := _mat(Color("f3eee0"))
-	var gold := _mat(Color("d4a73c"))
-	fur.append(skin)
-	fur.append(pink)
-	var t := _trunk(body, r, h, skin, 0.7, 0.78)
-	var hy := t.x
-	var hr := t.y
-	_arms(body, r, h, skin)
-	_legs(body, _cyl(r * 0.3, r * 0.34, r * 0.5), skin, Vector3(r * 0.5, r * 0.25, -r * 0.2), r * 0.6)
-	# Huge flat ears fanned out to the sides, the elephant's mark from above; they flap slowly.
-	var rad := hr * 0.95
+			_part(bend, _torus(hr * 0.06, hr * 0.1), _metal(Color("3fae7a")), Vector3(hr * 0.2, seg * 0.3, 0), Vector3(0, 0, PI / 2))
+	# The quiff: a swoop of fur swept up and forward over the brow.
+	var quiff := _mat(Color("c7a67c"))
+	_part(body, _sphere(hr * 0.42), quiff, c + Vector3(0, hr * 0.78, -hr * 0.35), Vector3(-0.6, 0, 0), Vector3(0.9, 0.7, 1.5))
+	_part(body, _sphere(hr * 0.3), quiff, c + Vector3(0, hr * 0.85, -hr * 0.75), Vector3(-0.9, 0, 0), Vector3(0.8, 0.6, 1.3))
+	# Star-shaped shades with brows cocked up over them.
+	_face(body, c, hr, 0.36, 0.14, 0.16, {"brow": _mat(Color("8f7253")), "tilt": Vector2(-0.35, -0.35), "brow_up": 0.4})
+	var lens := _mat(Color("1b1622"))
+	lens.metallic = 0.4
+	lens.roughness = 0.2
+	var rim := _mat(Color("e83a7a"))
 	for side: float in [-1.0, 1.0]:
-		var ear := _wiggle(body, Vector3(side * hr * 0.55, hy + hr * 0.05, hr * 0.1), Vector3(0, side, 0), 0.16, 1.4)
-		var rt := Vector3(PI / 2 - 0.4, -0.45 * side, 0)
-		var n := Basis.from_euler(rt) * Vector3.UP
-		var at := Vector3(side * hr * 0.6, 0, hr * 0.15)
-		_part(ear, _cyl(rad, rad, 0.05), skin, at, rt)
-		_part(ear, _cyl(rad * 0.72, rad * 0.72, 0.02), pink, at - n * 0.03, rt)
-	# Trunk curling forward, and two tusks ringed with gold.
-	var trunk_root := Vector3(0, hy - hr * 0.1, -hr * 0.8)
-	var trunk := Node3D.new()
-	trunk.position = trunk_root
-	body.add_child(trunk)
-	_rig(body, "trunk", trunk)
-	var trunk_pts: Array[Vector3] = [trunk_root, Vector3(0, hy - hr * 0.75, -hr * 1.12),
-		Vector3(0, hy - hr * 1.3, -hr * 1.22), Vector3(0, hy - hr * 1.55, -hr * 1.55)]
-	_chain(trunk, skin, _shift(trunk_pts, -trunk_root), hr * 0.24, hr * 0.15)
-	var tusk_rot := Vector3(-2.3, 0, 0)
-	var tusk_at := Vector3(hr * 0.38, hy - hr * 0.6, -hr * 1.0)
-	_pair(body, _cyl(0.0, hr * 0.09, hr * 0.7), ivory, tusk_at, tusk_rot)
-	var down := Basis.from_euler(tusk_rot) * Vector3.DOWN
-	_pair(body, _torus(hr * 0.06, hr * 0.11), gold, tusk_at + down * hr * 0.18, tusk_rot)
-	_face(body, hy, hr, 0.45, 0.2, 0.11, 0.0, Vector2(-0.35, -0.35), _mat(Color("f4f1e8")), 0.45, skin)
-	return _straw_hat(body, Vector3(0, hy + hr * 0.8, hr * 0.05), hr * 1.55, hr * 0.7)
+		var n := _dir(side * 0.36, 0.14)
+		var at := c + n * hr * 1.06
+		_star(body, rim, at, n, hr * 0.3, hr * 0.07)
+		_facing(body, _sphere(hr * 0.21), lens, at + n * 0.01, n, Vector3(1, 1, 0.25))
+	_limb(body, rim, _on(c, hr * 1.1, -0.12, 0.16), _on(c, hr * 1.1, 0.12, 0.16), hr * 0.035)
+	# A muzzle, pink nose, and a shout of a grin with buck teeth.
+	var mc := _on(c, hr * 0.74, 0, -0.32)
+	var mr := hr * 0.32
+	_part(body, _sphere(mr), cream, mc, Vector3.ZERO, Vector3(1.25, 0.85, 0.9))
+	_facing(body, _sphere(hr * 0.11), pink, _on(mc, mr * 1.02, 0, 0.5), _dir(0, 0.5), Vector3(1.3, 0.9, 0.8))
+	_open_mouth(body, mc, mr * 1.0, -0.28, mr * 0.8, 0.75, cream, _mat(Color("e06f7c")), 0.0, true)
+	return c.y + hr * 0.62 + ear_len * 0.9
 
 
-## Returns the height of the top of the head (ears included).
-## The fierce champion: a white headband with streaming tails, a snarl and fangs.
-func _build_tiger(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var coat := _mat(Color("e5862a"))
-	var white := _mat(Color("f5efe4"))
-	var black := _mat(Color("1e1a18"))
-	var pink := _mat(Color("e8909a"))
-	fur.append(coat)
-	fur.append(white)
-	var torso_h := h * 0.66
-	var t := _trunk(body, r, h, coat, 0.66, 0.8)
-	var hy := t.x
-	var hr := t.y
-	_part(body, _sphere(r * 0.62), white, Vector3(0, h * 0.3, -r * 0.55), Vector3.ZERO, Vector3(1, 1.3, 0.8))
-	# Stripes: thin rings round the torso (clear of the sash), bands over the head ear to ear.
-	for f: float in [0.12, 0.22, 0.43, 0.49, 0.55, 0.61]:
-		var y := f * h
-		var cy := clampf(y, r, torso_h - r)
-		_band(body, black, Vector3(0, y, 0), sqrt(maxf(0.0, r * r - (y - cy) * (y - cy))))
-	for z: float in [-0.4, 0.15, 0.55]:
-		_band(body, black, Vector3(0, hy, z * hr), hr * sqrt(1.0 - z * z), Vector3(PI / 2, 0, 0))
-	_arms(body, r, h, coat)
-	_legs(body, _sphere(r * 0.34), coat, Vector3(r * 0.5, r * 0.2, -r * 0.25), r * 0.6, Vector3.ZERO, Vector3(1, 0.7, 1.3))
-	_pair(body, _sphere(hr * 0.26), coat, Vector3(hr * 0.66, hy + hr * 0.7, 0.05), Vector3.ZERO, Vector3(1, 1, 0.6))
-	_pair(body, _sphere(hr * 0.24), white, Vector3(hr * 0.26, hy - hr * 0.32, -hr * 0.82))
-	_part(body, _sphere(hr * 0.1), pink, Vector3(0, hy - hr * 0.12, -hr * 1.02))
-	_pair(body, _cyl(hr * 0.06, 0.0, hr * 0.2), white, Vector3(hr * 0.14, hy - hr * 0.6, -hr * 0.98))  # fangs
-	_face(body, hy, hr, 0.4, 0.16, 0.11, 0.0, Vector2(0.55, 0.55), black)
-	_headband(body, _mat(Color("fbf8f0")), Vector3(0, hy, 0), hr, 0.5, hr * 1.5)
-	# Long tail with a black tip, swaying.
-	var root := Vector3(0, h * 0.25, r * 0.85)
-	var sway := _wiggle(body, root, Vector3(0, 1, 0), 0.35, 1.8)
-	var tail: Array[Vector3] = [Vector3(0, h * 0.25, r * 0.85), Vector3(0, h * 0.15, r * 1.6),
-		Vector3(0, h * 0.28, r * 2.2), Vector3(0, h * 0.42, r * 2.4)]
-	tail = _shift(tail, -root)
-	_chain(sway, coat, tail, 0.09, 0.07)
-	_part(sway, _sphere(0.1), black, tail[3])
-	return hy + hr
-
-
-## Returns the height of the top of the topknot.
-## The trickster: a topknot tied with a ribbon, one brow cocked, a smirk.
-func _build_monkey(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var coat := _mat(Color("6e4a33"))
-	var face := _mat(Color("efcfa8"))
-	var dark := _mat(Color("2a1a10"))
-	fur.append(coat)
-	fur.append(face)
-	var t := _trunk(body, r, h, coat, 0.64, 0.8)
-	var hy := t.x
-	var hr := t.y
-	_part(body, _sphere(r * 0.55), face, Vector3(0, h * 0.34, -r * 0.55), Vector3.ZERO, Vector3(1, 1.2, 0.8))
-	_arms(body, r, h, coat, 0.46)
-	_legs(body, _sphere(r * 0.32), coat, Vector3(r * 0.5, r * 0.2, -r * 0.2), r * 0.6, Vector3.ZERO, Vector3(1, 0.7, 1.3))
-	# Pale face, side ears, and a long curled tail.
-	_part(body, _sphere(hr * 0.72), face, Vector3(0, hy - hr * 0.05, -hr * 0.5), Vector3.ZERO, Vector3(1.05, 0.95, 0.75))
-	_part(body, _sphere(hr * 0.36), face, Vector3(0, hy - hr * 0.35, -hr * 0.9), Vector3.ZERO, Vector3(1.2, 0.8, 0.9))
-	_pair(body, _sphere(hr * 0.34), coat, Vector3(hr * 0.98, hy + hr * 0.1, 0), Vector3.ZERO, Vector3(0.45, 1, 1))
-	_pair(body, _sphere(hr * 0.22), face, Vector3(hr * 1.06, hy + hr * 0.1, -0.02), Vector3.ZERO, Vector3(0.4, 1, 1))
-	_pair(body, _sphere(hr * 0.07), dark, Vector3(hr * 0.12, hy - hr * 0.3, -hr * 1.2))
-	_face(body, hy, hr, 0.32, 0.12, 0.12, -hr * 0.12, Vector2(0.35, -0.5), dark)
-	_part(body, _box(Vector3(hr * 0.4, 0.025, 0.025)), dark, Vector3(hr * 0.06, hy - hr * 0.52, -hr * 1.17), Vector3(0, 0, 0.3))
-	# Topknot tied with a purple ribbon whose ends flutter.
-	var purple := _mat(Color("6b3a8c"))
-	var knot := Vector3(0, hy + hr * 0.95, hr * 0.1)
-	_part(body, _sphere(hr * 0.3), dark, knot + Vector3(0, hr * 0.12, 0))
-	_ring(body, purple, knot - Vector3(0, hr * 0.06, 0), hr * 0.24, hr * 0.08)
-	var ends := _wiggle(body, knot + Vector3(0, -hr * 0.04, hr * 0.22), Vector3(0, 1, 0), 0.3, 2.6)
-	for side: float in [-1.0, 1.0]:
-		_part(ends, _box(Vector3(hr * 0.14, 0.02, hr * 0.7)), purple, Vector3(side * hr * 0.07, -hr * 0.18, hr * 0.3),
-			Vector3(0.55, side * 0.3, 0))
-	var root := Vector3(0, h * 0.18, r * 0.9)
-	var sway := _wiggle(body, root, Vector3(0, 1, 0), 0.25, 1.5)
-	var tail: Array[Vector3] = [Vector3(0, h * 0.18, r * 0.9), Vector3(r * 0.15, h * 0.12, r * 1.6), Vector3(r * 0.6, h * 0.16, r * 2.15),
-		Vector3(r * 1.2, h * 0.22, r * 2.1), Vector3(r * 1.4, h * 0.28, r * 1.6), Vector3(r * 1.05, h * 0.32, r * 1.35)]
-	_chain(sway, coat, _shift(tail, -root), 0.08, 0.065)
-	return knot.y + hr * 0.42
-
-
-## Returns the height of the top of the head.
-## The elegant swordmaster: swept-back crest plumes, keen eyes, a pale silk scarf.
-func _build_crane(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var white := _mat(Color("f3f3ef"))
-	var black := _mat(Color("222226"))
-	var red := _mat(Color("d42a2a"))
-	var beak := _mat(Color("d8b44a"))
-	fur.append(white)
-	fur.append(black)
-	# Egg-shaped body on thin legs, wings folded at the sides, black bustle behind.
-	var by := h * 0.36
-	_part(body, _sphere(r), white, Vector3(0, by, 0), Vector3.ZERO, Vector3(1, 1.15, 1))
-	# Legs and wings hang on pivots (rig "leg_l"/"leg_r" at the hip, "wing_l"/"wing_r" at the shoulder).
-	for side: float in [-1.0, 1.0]:
-		var hip := Node3D.new()
-		hip.position = Vector3(side * r * 0.35, by * 0.75, 0)
-		body.add_child(hip)
-		_part(hip, _capsule(r * 0.09, by), black, Vector3(0, by * 0.3 - hip.position.y, 0))
-		_part(hip, _sphere(r * 0.2), black, Vector3(0, 0.03 - hip.position.y, -r * 0.2), Vector3.ZERO, Vector3(0.8, 0.3, 1.6))
-		_rig(body, "leg_l" if side < 0.0 else "leg_r", hip)
-		var shoulder := Node3D.new()
-		shoulder.position = Vector3(side * r * 0.45, by + r * 0.75, r * 0.05)
-		body.add_child(shoulder)
-		_part(shoulder, _sphere(r * 0.6), white, Vector3(side * r * 0.66, by + r * 0.45, r * 0.15) - shoulder.position,
-			Vector3(0.3, 0, 0), Vector3(0.4, 0.65, 1.45))
-		# Black flight feathers at the wing's tip, which show when it spreads.
-		_part(shoulder, _sphere(r * 0.4), black, Vector3(side * r * 0.68, by + r * 0.3, r * 0.85) - shoulder.position,
-			Vector3(0.3, 0, 0), Vector3(0.3, 0.55, 1.2))
-		_rig(body, "wing_l" if side < 0.0 else "wing_r", shoulder)
-	_part(body, _sphere(r * 0.42), black, Vector3(0, by + r * 0.4, r * 0.95), Vector3(-0.4, 0, 0), Vector3(1.2, 0.7, 1.3))
-	# Long black neck reaching up and forward, small white head, red crown, long beak.
-	var hr := r * 0.34
-	var head := Vector3(0, h * 1.12, -r * 0.85)
-	var neck_base := Vector3(0, by + r * 0.85, -r * 0.35)
-	_chain(body, black, [neck_base, Vector3(0, h * 0.86, -r * 0.55), head], 0.1, 0.075)
-	_part(body, _sphere(hr), white, head)
-	_part(body, _sphere(hr * 0.55), red, head + Vector3(0, hr * 0.72, 0.02), Vector3.ZERO, Vector3(1, 0.5, 1.1))
-	_part(body, _cyl(0.0, hr * 0.32, hr * 2.6), beak, head + Vector3(0, -hr * 0.1, -hr * 2.1), Vector3(-PI / 2, 0, 0))
-	_face(body, head.y, hr, 0.55, 0.15, 0.17, head.z, Vector2(0.5, 0.5), black, 0.35, white)
-	# Three long crest plumes swept back from the crown, swaying.
-	var plumes := _wiggle(body, head + Vector3(0, hr * 0.45, hr * 0.5), Vector3(0, 1, 0), 0.2, 1.2)
-	for p: Vector3 in [Vector3(0, 0.1, 0.5), Vector3(0.09, 0.03, 0.4), Vector3(-0.09, 0.03, 0.4)]:
-		_limb(plumes, black, Vector3.ZERO, p, 0.018)
-	# An indigo scarf round the neck with a long end trailing back.
-	var silk := _mat(Color("a9c4dc"))
-	var scarf := neck_base.lerp(Vector3(0, h * 0.86, -r * 0.55), 0.45)
-	_ring(body, silk, scarf, 0.13, 0.07)
-	var trail := _wiggle(body, scarf + Vector3(0, 0, 0.13), Vector3(0, 1, 0), 0.3, 2.2)
-	_part(trail, _box(Vector3(0.12, 0.025, 0.6)), silk, Vector3(0, -0.13, 0.26), Vector3(0.45, 0, 0))
-	return head.y + hr
-
-
-## Returns the height of the top of the head (ears included).
-## The cocky boxer: wrapped fists up in guard, a smug cocked brow, twitching ears.
-func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var coat := _mat(Color("b5683c"))
-	var cream := _mat(Color("ecd3b0"))
-	var dark := _mat(Color("1d1a1a"))
-	var wrap := _mat(Color("f3eee2"))
-	fur.append(coat)
-	fur.append(cream)
-	var t := _trunk(body, r, h, coat, 0.64, 0.62, Vector3(0.9, 0.9, 1.25))
-	var hy := t.x
-	var hr := t.y
-	# Pouch, strong thighs, huge feet pointing forward and a thick tail behind.
-	_part(body, _sphere(r * 0.55), cream, Vector3(0, h * 0.26, -r * 0.6), Vector3.ZERO, Vector3(1, 1.1, 0.7))
-	_pair(body, _sphere(r * 0.45), coat, Vector3(r * 0.62, r * 0.6, 0.05), Vector3.ZERO, Vector3(0.8, 1.1, 1.2))
-	var feet := Node3D.new()  # rig "feet": both feet pivot at the heel, for kicks
-	feet.position = Vector3(0, r * 0.16, r * 0.1)
-	body.add_child(feet)
-	_pair(feet, _capsule(r * 0.2, r * 1.9), coat, Vector3(r * 0.42, 0, -r * 0.75), Vector3(PI / 2, 0, 0))
-	_rig(body, "feet", feet)
-	# Forearms up in guard, the fists wrapped in cloth.
-	var arm_rot := Vector3(-0.7, 0, 0.2)
-	var arm_at := Vector3(r * 0.6, h * 0.48, -r * 0.6)
-	for side: float in [-1.0, 1.0]:
-		# Each forearm on an elbow pivot (rig "arm_l"/"arm_r") so it can punch.
-		var m := Vector3(side, 1, 1)
-		var rot := Vector3(arm_rot.x, 0, arm_rot.z * side)
-		var ax := Basis.from_euler(rot) * Vector3.UP
-		var elbow := Node3D.new()
-		elbow.position = arm_at * m - ax * h * 0.12
-		body.add_child(elbow)
-		_part(elbow, _capsule(r * 0.13, h * 0.24), coat, arm_at * m - elbow.position, rot)
-		_part(elbow, _cyl(r * 0.15, r * 0.15, h * 0.07), wrap, arm_at * m + ax * h * 0.06 - elbow.position, rot)
-		_part(elbow, _sphere(r * 0.18), wrap, arm_at * m + ax * h * 0.13 - elbow.position)
-		_rig(body, "arm_l" if side < 0.0 else "arm_r", elbow)
-	_chain(body, coat, [Vector3(0, h * 0.3, r * 0.7), Vector3(0, h * 0.13, r * 1.7), Vector3(0, 0.08, r * 2.7)], 0.2, 0.08)
-	# Long snout and tall pointed ears that twitch now and then.
-	_part(body, _sphere(hr * 0.42), cream, Vector3(0, hy - hr * 0.25, -hr * 0.95), Vector3.ZERO, Vector3(1, 0.8, 1.1))
-	_part(body, _sphere(hr * 0.14), dark, Vector3(0, hy - hr * 0.1, -hr * 1.38))
-	for side: float in [-1.0, 1.0]:
-		var rot := Vector3(0.1, 0, -0.25 * side)
-		var up := Basis.from_euler(rot) * Vector3.UP
-		var mid := Vector3(side * hr * 0.5, hy + hr * 1.2, hr * 0.15)
-		var ear := _wiggle(body, mid - up * hr * 0.65, Vector3(1, 0, 0), 0.4, 0.9 + 0.3 * side, "twitch")
-		_part(ear, _cyl(0.0, hr * 0.32, hr * 1.3), coat, up * hr * 0.65, rot, Vector3(1, 1, 0.5))
-		_part(ear, _cyl(0.0, hr * 0.2, hr * 0.9), cream, up * hr * 0.55 + Vector3(0, 0, -hr * 0.06), rot, Vector3(1, 1, 0.3))
-	_face(body, hy, hr, 0.42, 0.22, 0.13, -hr * 0.1, Vector2(0.3, -0.45), dark, 0.25, coat)
-	_part(body, _box(Vector3(hr * 0.35, 0.025, 0.025)), dark, Vector3(-hr * 0.05, hy - hr * 0.55, -hr * 1.28), Vector3(0, 0, -0.25))
-	return hy + hr * 1.85
-
-
-## Returns the height of the top of the head (ears included).
-## The sneaky thief: a black mask over sly eyes, its ends trailing, a swishing tail.
+## Returns the height of the top of the ears.
+## Xiao Shu, the tiny, nervous ninja: a dark hood with only worried eyes showing, a red headband with
+## long tails, a shuriken on his back; big pink ears poke out of the hood.
 func _build_mouse(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var coat := _mat(Color("a3a5ad"))
-	var cream := _mat(Color("ece8e2"))
-	var pink := _mat(Color("f0a3b0"))
-	var dark := _mat(Color("1d1a1a"))
+	var coat := _mat(Color("a8aab2"))
+	var suit := _mat(Color("343c68"))
+	var pink := _mat(Color("f2a3b2"))
+	var dark := _mat(Color("15151a"))
+	var band := _mat(Color("d4352c"))
+	fur.append(suit)
 	fur.append(coat)
-	fur.append(cream)
-	var t := _trunk(body, r, h, coat, 0.6, 0.85)
-	var hy := t.x
+	var t := _trunk(body, r, h, suit, 0.6, 0.92)
 	var hr := t.y
-	_part(body, _sphere(r * 0.62), cream, Vector3(0, h * 0.3, -r * 0.5), Vector3.ZERO, Vector3(1, 1.2, 0.8))
+	var c := Vector3(0, t.x, 0)
+	_part(body, _sphere(r * 0.55), _mat(Color("3a4066")), Vector3(0, h * 0.4, -r * 0.5), Vector3.ZERO, Vector3(1, 1.2, 0.7))
+	_arms(body, r, h, suit, 0.3)
 	for side: float in [-1.0, 1.0]:
 		var foot := Node3D.new()  # rig "foot_l"/"foot_r", at the heel: the Scurry's patter
 		foot.position = Vector3(side * r * 0.42, r * 0.12, -r * 0.1)
 		body.add_child(foot)
-		_part(foot, _capsule(r * 0.16, r * 0.9), pink, Vector3(0, 0, -r * 0.4), Vector3(PI / 2, 0, 0))
+		_part(foot, _capsule(r * 0.17, r * 0.9), _mat(Color("1f2238")), Vector3(0, 0, -r * 0.4), Vector3(PI / 2, 0, 0))
 		_rig(body, "foot_l" if side < 0.0 else "foot_r", foot)
-	# Big round ears, a pointed snout with whiskers, and a long thin tail.
-	_disc_ears(body, pink, pink, Vector3(hr * 0.8, hy + hr * 0.9, 0), hr * 0.78, Vector3(PI / 2 - 0.55, -0.3, -0.3))
-	_part(body, _cyl(hr * 0.08, hr * 0.42, hr * 0.8), coat, Vector3(0, hy - hr * 0.2, -hr * 1.1), Vector3(-PI / 2, 0, 0))
-	_part(body, _sphere(hr * 0.13), pink, Vector3(0, hy - hr * 0.2, -hr * 1.52))
-	_pair(body, _box(Vector3(hr * 0.8, 0.012, 0.012)), dark, Vector3(hr * 0.4, hy - hr * 0.2, -hr * 1.3), Vector3(0, -0.2, 0))
-	# The thief's mask: a black band round the eyes, knotted behind with two ends.
-	var ink := _mat(Color("17171c"))
-	var my := 0.2
-	_part(body, _torus(hr * sqrt(1.0 - my * my) * 0.96, hr * sqrt(1.0 - my * my) * 1.1), ink,
-		Vector3(0, hy + hr * my, 0), Vector3.ZERO, Vector3(1, 3.0, 1))
-	var back := Vector3(0, hy + hr * my, hr * 1.02)
-	_part(body, _sphere(hr * 0.13), ink, back)
-	var ends := _wiggle(body, back, Vector3(0, 1, 0), 0.35, 3.2)
+	# Big round ears poking out of the hood.
+	_disc_ears(body, coat, pink, Vector3(hr * 0.78, c.y + hr * 0.88, 0.02), hr * 0.74, Vector3(PI / 2 - 0.5, -0.3, -0.3))
+	# The hood's eye slit shows a band of grey fur, with big determined eyes in it.
+	_facing(body, _sphere(hr * 0.6), coat, _on(c, hr * 0.62, 0, 0.16), _dir(0, 0.16), Vector3(1.45, 0.62, 0.75))
+	_face(body, c, hr, 0.34, 0.17, 0.17, {"brow": dark, "tilt": Vector2(-0.5, -0.5), "brow_up": -0.2,
+		"look": Vector2(0.5, 0.1), "out": 1.06})
+	var drop := _mat(Color("9fd8f5"))
+	drop.roughness = 0.15
+	var sweat := _on(c, hr * 1.02, -0.7, 0.2)
+	_part(body, _sphere(hr * 0.09), drop, sweat)
+	_part(body, _cyl(0.0, hr * 0.085, hr * 0.14), drop, sweat + Vector3(0, hr * 0.09, 0))
+	# The masked snout, the pink nose peeking out, whiskers.
+	var snout := _on(c, hr * 0.8, 0, -0.2)
+	_part(body, _cyl(hr * 0.1, hr * 0.42, hr * 0.7), suit, snout + Vector3(0, 0, -hr * 0.1), Vector3(-PI / 2, 0, 0))
+	_part(body, _sphere(hr * 0.14), pink, snout + Vector3(0, 0, -hr * 0.47))
 	for side: float in [-1.0, 1.0]:
-		_part(ends, _box(Vector3(hr * 0.16, 0.02, hr * 0.9)), ink, Vector3(side * hr * 0.09, -hr * 0.2, hr * 0.4),
-			Vector3(0.5, side * 0.3, 0))
-	_face(body, hy, hr, 0.4, 0.2, 0.14, 0.0, Vector2(0.4, 0.4), ink, 0.35, ink, 1.0)
+		for k: float in [-1.0, 1.0]:
+			_part(body, _box(Vector3(hr * 0.7, 0.012, 0.012)), dark, snout + Vector3(side * hr * 0.42, k * hr * 0.06, -hr * 0.2),
+				Vector3(0, -0.2 * side, 0.12 * k * side))
+	# The red headband, knotted behind with long tails that stream.
+	_headband(body, band, c, hr, 0.5, hr * 1.9)
+	# A shuriken on his back.
+	var star := Vector3(0, h * 0.42, r * 1.0)
+	var steel := _metal(Color("c9ccd4"))
+	for k in 2:
+		_part(body, _box(Vector3(r * 0.7, r * 0.12, 0.03)), steel, star, Vector3(0, 0, PI / 4 + k * PI / 2))
+	_part(body, _cyl(r * 0.08, r * 0.08, 0.05), dark, star + Vector3(0, 0, 0.01), Vector3(PI / 2, 0, 0))
 	var root := Vector3(0, h * 0.15, r * 0.9)
 	var sway := _wiggle(body, root, Vector3(0, 1, 0), 0.4, 2.4)
 	_rig(body, "tail", sway)
 	var tail: Array[Vector3] = [Vector3(0, h * 0.15, r * 0.9), Vector3(0, 0.06, r * 1.7), Vector3(r * 0.5, 0.05, r * 2.4),
 		Vector3(r * 1.1, 0.1, r * 2.7)]
 	_chain(sway, pink, _shift(tail, -root), 0.045, 0.03)
-	return hy + hr * 1.5
+	return c.y + hr * 1.55
 
 
 ## Returns the height of the top of the eyes.
-## The drunken master: sleepy lidded eyes, rosy cheeks, a wine gourd on the hip.
+## Lily-Za, the laid-back lily-pad ping-pong master: a lily pad on the back of his head, a sweatband, sleepy lidded eyes, a lazy grin
+## with a stalk of grass in it, wristbands, and a gourd of cold tea on the hip.
 func _build_frog(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var skin := _mat(Color("5aa83a"))
-	var belly := _mat(Color("dfe8a2"))
-	var white := _mat(Color("f5f5ea"))
+	var skin := _mat(Color("5fae3c"))
+	var belly := _mat(Color("e2eaa6"))
+	var white := _mat(Color("f7f7ec"))
 	var dark := _mat(Color("161a14"))
+	var terry := _mat(Color("f4f1e8"))
 	fur.append(skin)
 	fur.append(belly)
 	# Squat body, wide flat head and big eyes on top: the frog is the low one.
-	_part(body, _sphere(r), skin, Vector3(0, r * 1.1, 0), Vector3.ZERO, Vector3(1, 1.15, 1))
-	_part(body, _sphere(r * 0.7), belly, Vector3(0, r * 0.95, -r * 0.4), Vector3.ZERO, Vector3(1, 1.1, 0.8))
+	_part(body, _sphere(r), skin, Vector3(0, r * 1.1, 0), Vector3.ZERO, Vector3(1.05, 1.15, 1))
+	_part(body, _sphere(r * 0.72), belly, Vector3(0, r * 0.95, -r * 0.4), Vector3.ZERO, Vector3(1, 1.1, 0.8))
 	var hy := r * 2.35
-	_part(body, _sphere(r), skin, Vector3(0, hy, -r * 0.15), Vector3.ZERO, Vector3(1.4, 0.6, 1.15))
-	# A wide lazy grin, and rosy cheeks.
-	_part(body, _box(Vector3(r * 1.3, 0.03, 0.03)), dark, Vector3(0, hy - r * 0.18, -r * 1.25))
-	_pair(body, _box(Vector3(r * 0.2, 0.03, 0.03)), dark, Vector3(r * 0.7, hy - r * 0.12, -r * 1.1), Vector3(0, 0.5, 0.5))
-	_pair(body, _sphere(r * 0.16), _mat(Color("e98a8a")), Vector3(r * 0.85, hy - r * 0.02, -r * 1.02), Vector3(0, 0.4, 0),
+	var hc := Vector3(0, hy, -r * 0.15)
+	_part(body, _sphere(r), skin, hc, Vector3.ZERO, Vector3(1.45, 0.62, 1.18))
+	_part(body, _sphere(r * 0.85), belly, hc + Vector3(0, -r * 0.2, -r * 0.18), Vector3.ZERO, Vector3(1.5, 0.45, 1.1))
+	# A sweatband round the head, white with a red stripe.
+	_part(body, _torus(r * 0.9, r * 1.0), terry, hc + Vector3(0, r * 0.08, 0), Vector3.ZERO, Vector3(1.45, 1.8, 1.18))
+	_part(body, _torus(r * 0.96, r * 1.01), _mat(Color("d0362e")), hc + Vector3(0, r * 0.08, 0), Vector3.ZERO,
+		Vector3(1.45, 0.7, 1.18))
+	# A wide, lazy grin, rosy cheeks, and a stalk of grass hanging from one corner.
+	var grin: Array[Vector3] = []
+	for i in 9:
+		var k := lerpf(-1.0, 1.0, i / 8.0)
+		grin.append(hc + Vector3(k * r * 1.02, -r * 0.2 + r * 0.12 * k * k + 0.03 * k, -r * 1.13 * sqrt(1.0 - 0.55 * k * k)))
+	_chain(body, dark, grin, 0.022, 0.022)
+	_pair(body, _sphere(r * 0.17), _mat(Color("ec8f8a")), hc + Vector3(r * 0.95, -r * 0.08, -r * 0.82), Vector3(0, 0.6, 0),
 		Vector3(1, 0.6, 0.4))
+	var stalk := grin[7] + Vector3(0, 0.01, -0.02)
+	var tip := stalk + Vector3(r * 0.55, r * 0.25, -r * 0.45)
+	_limb(body, _mat(Color("8fae3a")), stalk, tip, 0.014)
+	_part(body, _sphere(r * 0.09), _mat(Color("d9c25a")), tip, Vector3(0, 0, -0.9), Vector3(0.6, 1.6, 0.6))
+	var pad := hc + Vector3(0, r * 0.55, r * 0.45)
+	_part(body, _cyl(r * 0.75, r * 0.75, 0.03), _mat(Color("3f8f3a")), pad, Vector3(0.35, 0, 0.1))
+	_part(body, _box(Vector3(r * 0.08, 0.035, r * 0.75)), _mat(Color("6fbf4a")), pad + Vector3(0, 0.005, r * 0.36), Vector3(0.35, 0, 0.1))
+	var bloom := pad + Vector3(r * 0.35, r * 0.1, r * 0.05)
+	for k in 5:
+		var a := TAU * k / 5.0
+		_part(body, _sphere(r * 0.12), _mat(Color("f7b6cf")), bloom + Vector3(cos(a), 0.4, sin(a)) * r * 0.1,
+			Vector3(sin(a) * 0.6, 0, -cos(a) * 0.6), Vector3(0.6, 1.3, 0.4))
+	_part(body, _sphere(r * 0.06), _mat(Color("f2d04a")), bloom + Vector3(0, r * 0.06, 0))
 	var eye := Vector3(r * 0.6, hy + r * 0.45, -r * 0.4)
-	_pair(body, _sphere(r * 0.34), skin, eye)
-	_pair(body, _sphere(r * 0.24), white, eye + Vector3(0.02, r * 0.1, -r * 0.14))
-	_pair(body, _sphere(r * 0.13), dark, eye + Vector3(0.03, r * 0.16, -r * 0.3))
-	# Heavy sleepy lids over the top half of each eye.
-	_pair(body, _sphere(r * 0.29), skin, eye + Vector3(0.02, r * 0.2, -r * 0.13), Vector3(-0.3, 0, 0), Vector3(1.05, 0.62, 1.08))
+	for side: float in [-1.0, 1.0]:
+		var e := Vector3(eye.x * side, eye.y, eye.z)
+		_part(body, _sphere(r * 0.36), skin, e)
+		_face(body, e, r * 0.36, 0.08 * side, 0.15, 0.68, {"lid": 0.55, "lid_mat": skin, "look": Vector2(0.25 * side, 0.3),
+			"out": 0.72, "one": true})
 	# Folded back legs at the sides and webbed feet.
 	var hips := _legs(body, _sphere(r * 0.5), skin, Vector3(r * 0.95, r * 0.35, r * 0.1), r * 0.55, Vector3.ZERO,
 		Vector3(0.6, 0.6, 1.4))
@@ -1941,84 +2143,253 @@ func _build_frog(body: Node3D, r: float, h: float, fur: Array) -> float:
 		var side := -1.0 if i == 0 else 1.0
 		_part(hips[i], _sphere(r * 0.32), skin, Vector3(side * r * 0.8, 0.04, -r * 0.6) - hips[i].position,
 			Vector3(0, -0.3 * side, 0), Vector3(1.3, 0.25, 1.2))
-	# A wine gourd hanging from the sash on the left hip, swinging.
+	# Little arms with sporty wristbands.
+	for side: float in [-1.0, 1.0]:
+		var a := Vector3(side * r * 0.85, r * 1.45, -r * 0.2)
+		var b := Vector3(side * r * 1.05, r * 0.85, -r * 0.55)
+		_limb(body, skin, a, b, r * 0.15)
+		_part(body, _torus(r * 0.12, r * 0.2), terry, a.lerp(b, 0.75), Vector3(0.6, 0, 0.3 * side), Vector3(1, 2.2, 1))
+	# A gourd of cold tea hanging from the belt on the left hip, swinging.
 	var hang := _wiggle(body, Vector3(-r * 1.0, h * 0.32, -r * 0.25), Vector3(1, 0, 0.4), 0.18, 2.0)
 	_rig(body, "gourd", hang)
 	_gourd(hang, Vector3(-r * 0.08, -r * 0.6, 0), r * 0.26)
-	return eye.y + r * 0.34
+	return eye.y + r * 0.36
 
 
-## Returns the height of the top of the cap.
-## The pompous scholar: a black scholar's cap with stiff side wings, round spectacles.
+## Returns the height of the top of the headscarf.
+## Auntie Yaya, the fussy auntie: a polka-dot headscarf knotted under the bill, cat-eye glasses
+## on a chain, a string of pearls, a handbag on one wing and a disapproving look.
 func _build_duck(body: Node3D, r: float, h: float, fur: Array) -> float:
-	var down := _mat(Color("f4cf3c"))
-	var wing := _mat(Color("d99a1e"))
-	var bill := _mat(Color("f08a24"))
+	var down := _mat(Color("f5d040"))
+	var wing := _mat(Color("dc9c22"))
+	var bill := _mat(Color("f28c26"))
 	var dark := _mat(Color("1d1a1a"))
+	var scarf := _mat(Color("8e3d86"))
+	var dot := _mat(Color("f6e6f0"))
 	fur.append(down)
 	fur.append(wing)
+	fur.append(scarf)
 	# Round body with folded wings and a perky tail that wags.
-	_part(body, _sphere(r), down, Vector3(0, r * 1.15, 0), Vector3.ZERO, Vector3(1, 1.1, 1))
+	_part(body, _sphere(r), down, Vector3(0, r * 1.15, 0), Vector3.ZERO, Vector3(1.05, 1.12, 1.05))
+	var shoulders: Array[Node3D] = []
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Node3D.new()  # rig "wing_l"/"wing_r", for the flap
 		shoulder.position = Vector3(side * r * 0.6, r * 1.6, r * 0.1)
 		body.add_child(shoulder)
-		_part(shoulder, _sphere(r * 0.55), wing, Vector3(side * r * 0.78, r * 1.2, r * 0.15) - shoulder.position,
+		_part(shoulder, _sphere(r * 0.55), wing, Vector3(side * r * 0.8, r * 1.2, r * 0.15) - shoulder.position,
 			Vector3(0.3, 0, 0), Vector3(0.4, 0.75, 1.4))
 		_rig(body, "wing_l" if side < 0.0 else "wing_r", shoulder)
+		shoulders.append(shoulder)
+	# Her handbag, hooked over the left wing.
+	var bag_at := Vector3(-r * 1.15, r * 0.95, -r * 0.05) - shoulders[0].position
+	var bag := _mat(Color("a23a3a"))
+	_part(shoulders[0], _box(Vector3(r * 0.16, r * 0.42, r * 0.55)), bag, bag_at, Vector3(0, 0, 0.1))
+	_part(shoulders[0], _torus(r * 0.15, r * 0.2), _metal(Color("e3b44a")), bag_at + Vector3(0, r * 0.3, 0),
+		Vector3(PI / 2, PI / 2, 0))
 	var wag := _wiggle(body, Vector3(0, r * 1.4, r * 0.85), Vector3(0, 1, 0), 0.3, 3.0)
 	_part(wag, _cyl(0.0, r * 0.4, r * 0.9), wing, Vector3(0, r * 0.15, r * 0.2), Vector3(1.0, 0, 0), Vector3(1.5, 1, 0.6))
 	_legs(body, _sphere(r * 0.3), bill, Vector3(r * 0.4, 0.03, -r * 0.45), r * 0.7, Vector3.ZERO, Vector3(1.1, 0.25, 1.5))
-	# Head with the wide flat bill sticking out in front.
-	var hr := r * 0.72
-	var hy := r * 2.35 + hr * 0.5
-	var hz := -r * 0.15
-	_part(body, _sphere(hr), down, Vector3(0, hy, hz))
-	_part(body, _sphere(0.5), bill, Vector3(0, hy - hr * 0.25, hz - hr * 1.15), Vector3.ZERO,
-		Vector3(hr * 0.95, hr * 0.28, hr * 1.25))
-	var ink := _mat(Color("15151a"))
-	_face(body, hy, hr, 0.45, 0.25, 0.12, hz, Vector2(-0.25, -0.25), dark, 0.3, down)
-	# Round wire spectacles.
-	var z := sqrt(1.0 - 0.45 * 0.45 - 0.25 * 0.25)
-	var s := hr * 0.12
+	# A string of pearls round the neck.
+	var pearl := _mat(Color("fbf7ef"))
+	pearl.roughness = 0.25
+	for i in 16:
+		var a := TAU * i / 16.0
+		_part(body, _sphere(r * 0.065), pearl, Vector3(sin(a) * r * 0.64, r * 1.95 - cos(a) * r * 0.1, -cos(a) * r * 0.64))
+	# Head with a short, pursed bill.
+	var hr := r * 0.78
+	var c := Vector3(0, r * 2.35 + hr * 0.5, -r * 0.15)
+	_part(body, _sphere(hr), down, c)
+	_part(body, _sphere(0.5), bill, c + Vector3(0, -hr * 0.28, -hr * 1.05), Vector3(0.12, 0, 0), Vector3(hr * 0.85, hr * 0.22, hr * 1.0))
+	_part(body, _sphere(0.5), _mat(Color("d9741a")), c + Vector3(0, -hr * 0.42, -hr * 0.95), Vector3(-0.1, 0, 0),
+		Vector3(hr * 0.62, hr * 0.16, hr * 0.7))
+	_pair(body, _sphere(hr * 0.15), _mat(Color("f3a0a0")), _on(c, hr * 0.96, 0.58, -0.12) - c + Vector3(0, c.y, c.z),
+		Vector3.ZERO, Vector3(1, 0.6, 0.5))
+	# Eyes narrowed in disapproval, brows raised high.
+	_face(body, c, hr, 0.4, 0.2, 0.14, {"brow": dark, "tilt": Vector2(-0.45, -0.45), "brow_up": 0.05, "lid": 0.45,
+		"lid_mat": down, "lid_roll": -0.25, "look": Vector2(0.4, 0)})
+	# Cat-eye glasses: round rims with upswept corners, on a chain.
+	var ink := _mat(Color("6a2a5e"))
 	for side: float in [-1.0, 1.0]:
-		var n := Vector3(0.45 * side, 0.25, -z)
-		_part(body, _torus(s * 1.35, s * 1.6), ink, Vector3(0, hy, hz) + n * (hr + s * 0.7),
-			Vector3(PI / 2, -side * 0.45, 0))
-	_part(body, _box(Vector3(hr * 0.3, 0.015, 0.015)), ink, Vector3(0, hy + hr * 0.28, hz - hr * 1.0))
-	# A black scholar's cap with two stiff wings sticking out behind.
-	var cap := Vector3(0, hy + hr * 0.78, hz + hr * 0.05)
-	_part(body, _cyl(hr * 0.5, hr * 0.62, hr * 0.5), ink, cap + Vector3(0, hr * 0.2, 0))
-	_part(body, _sphere(hr * 0.36), ink, cap + Vector3(0, hr * 0.42, hr * 0.18), Vector3.ZERO, Vector3(1, 0.8, 1))
-	_pair(body, _box(Vector3(hr * 0.95, 0.03, hr * 0.2)), ink, cap + Vector3(hr * 0.85, hr * 0.3, hr * 0.45),
-		Vector3(0, 0, 0.12))
-	return cap.y + hr * 0.75
+		var n := _dir(side * 0.4, 0.2)
+		var at := c + n * hr * 1.08
+		_facing(body, _torus(hr * 0.15, hr * 0.2), ink, at, n, Vector3.ONE, 0.0, true)
+		_part(body, _cyl(0.0, hr * 0.06, hr * 0.2), ink, at + Vector3(side * hr * 0.18, hr * 0.12, 0), Vector3(0, 0, -side * 0.9))
+		_chain(body, _metal(Color("e3b44a")), [at + Vector3(side * hr * 0.18, 0, hr * 0.05),
+			Vector3(side * hr * 0.75, c.y - hr * 0.7, c.z + hr * 0.1), Vector3(side * r * 0.5, r * 1.95, -r * 0.2)], 0.008, 0.008)
+	_limb(body, ink, _on(c, hr * 1.1, -0.1, 0.22), _on(c, hr * 1.1, 0.1, 0.22), hr * 0.03)
+	# The headscarf: a dotted dome over the head, knotted under the bill.
+	var cap := c + Vector3(0, hr * 0.28, hr * 0.26)
+	_part(body, _sphere(hr * 1.02), scarf, cap, Vector3(0.25, 0, 0), Vector3(1.04, 0.92, 1.02))
+	for i in 9:
+		var a := TAU * i / 9.0 + 0.3
+		var tilt := 0.5 if i % 2 == 0 else 1.0
+		var n := Vector3(sin(a) * sin(tilt), cos(tilt), cos(a) * sin(tilt))
+		if n.z < -0.55 and n.y < 0.75:
+			continue
+		_facing(body, _sphere(hr * 0.1), dot, cap + Basis.from_euler(Vector3(0.25, 0, 0)) * (n * hr * Vector3(1.04, 0.92, 1.02)),
+			n, Vector3(1, 1, 0.3))
+	_part(body, _sphere(hr * 0.09), dot, cap + Vector3(0, hr * 0.93, 0.0))
+	for side: float in [-1.0, 1.0]:
+		_limb(body, scarf, c + Vector3(side * hr * 0.92, -hr * 0.1, hr * 0.1), c + Vector3(side * hr * 0.32, -hr * 0.78, -hr * 0.45),
+			hr * 0.1)
+	_part(body, _sphere(hr * 0.15), scarf, c + Vector3(0, -hr * 0.82, -hr * 0.42))
+	_pair(body, _box(Vector3(hr * 0.16, hr * 0.38, 0.03)), scarf, c + Vector3(hr * 0.12, -hr * 1.05, -hr * 0.45), Vector3(0.2, 0, 0.35))
+	return cap.y + hr * 0.95
 
 
-## Expressive eyes on a head of radius hr centred at (0, hy, hz): whites, pupils,
-## a glint, and brows if brow_mat is given. spread and up place them as fractions
-## of hr, size is the eye's radius as one. brows: the tilt of the right and left
-## brow (positive frowns, inner end low; negative worries). lid: 0 open to 1 shut,
-## drawn in lid_mat. out: how far out from the centre the eyes sit, in hr.
-func _face(body: Node3D, hy: float, hr: float, spread: float, up: float, size: float, hz := 0.0,
-		brows := Vector2.ZERO, brow_mat: Material = null, lid := 0.0, lid_mat: Material = null, out := 0.9) -> void:
-	var white := _mat(Color("fbf8ef"))
-	var ink := _mat(Color("15120f"))
-	var z := sqrt(maxf(0.0, 1.0 - spread * spread - up * up))
+## Eyes on the front of a head of radius hr centred at c: oval whites, big pupils
+## with two glints, and optional lids and brows. spread and up place them as
+## fractions of hr, size is the eye's radius as a fraction of hr. Options (o):
+##   look: Vector2  where the pupils point (x right, y up), as a fraction of the eye
+##   brow: Material brows in this; tilt: Vector2 of the right and left brow's tilt
+##                  (positive frowns, inner end low; negative raised or worried);
+##                  brow_up: extra height, in eye sizes; brow_w: their length
+##   lid: 0 open to 1 shut, the top lid in lid_mat; lid_roll: slants the lid
+##                  (positive: inner end low, cross; negative: sleepy, outer end low)
+##   shut: draw shut eyes as arcs instead: 1 serene (a smile curve), -1 happy (^)
+##   out: how far out from the centre the eyes sit, in hr (default 0.93)
+##   squash: the head's scale, so the eyes sit on a stretched head
+##   one: a single eye at spread (its sign gives the side), for eyes on stalks
+func _face(body: Node3D, c: Vector3, hr: float, spread: float, up: float, size: float, o := {}) -> void:
+	var white := _mat(Color("fdfaf2"))
+	var ink := _mat(Color("17130f"))
+	var out := float(o.get("out", 0.93))
 	var s := hr * size
-	for side: float in [1.0, -1.0]:
-		var n := Vector3(spread * side, up, -z)
-		var p := Vector3(0, hy, hz) + n * hr * out
-		_part(body, _sphere(s), white, p, Vector3.ZERO, Vector3(1, 1.1, 0.8))
-		_part(body, _sphere(s * 0.58), ink, p + n * s * 0.5)
-		_part(body, _sphere(s * 0.2), white, p + n * s * 1.0 + Vector3(side * s * 0.15, s * 0.25, 0))
-		if lid > 0.0 and lid_mat != null:
-			_part(body, _sphere(s * 1.12), lid_mat, p + Vector3(0, s * (1.15 - lid * 1.1), 0) + n * s * 0.12,
-				Vector3.ZERO, Vector3(1.05, 0.75, 0.95))
-		if brow_mat != null:
-			var tilt := brows.x if side > 0.0 else brows.y
-			_part(body, _box(Vector3(s * 2.1, s * 0.42, s * 0.55)), brow_mat,
-				p + Vector3(0, s * 1.55, 0) + n * s * 0.35, Vector3(0, -side * spread, side * tilt))
+	var look: Vector2 = o.get("look", Vector2.ZERO)
+	var tilt: Vector2 = o.get("tilt", Vector2.ZERO)
+	var lid := float(o.get("lid", 0.0))
+	var lid_mat: Material = o.get("lid_mat", null)
+	var brow: Material = o.get("brow", null)
+	var squash: Vector3 = o.get("squash", Vector3.ONE)
+	var sides: Array[float] = [1.0, -1.0]
+	if bool(o.get("one", false)):
+		sides = [signf(spread)]
+		spread = absf(spread)
+	for side in sides:
+		var n := _dir(spread * side, up)
+		var p := c + n * hr * out * squash
+		var right := Vector3(1, 0, 0)
+		if o.has("shut"):
+			var k := float(o["shut"])
+			var pts: Array[Vector3] = []
+			for i in 7:
+				var t := lerpf(-1.0, 1.0, i / 6.0)
+				pts.append(p + n * s * 0.35 + right * t * s * 0.95 + Vector3.UP * k * s * 0.45 * (t * t - 0.4))
+			_chain(body, ink, pts, s * 0.16, s * 0.16)
+		else:
+			_facing(body, _sphere(s), white, p, n, Vector3(1.0, 1.18, 0.6))
+			var at := p + n * s * 0.36 + Vector3(look.x, look.y, 0) * s * 0.36
+			_facing(body, _sphere(s * 0.64), ink, at, n, Vector3(1.0, 1.12, 0.5))
+			_part(body, _sphere(s * 0.2), white, at + n * s * 0.32 + Vector3(s * 0.2, s * 0.26, 0))
+			_part(body, _sphere(s * 0.09), white, at + n * s * 0.3 + Vector3(-s * 0.18, -s * 0.22, 0))
+			if lid > 0.0 and lid_mat != null:
+				var roll := float(o.get("lid_roll", 0.0)) * side
+				var lp := p + Vector3(0, s * (1.22 - lid * 1.15), 0) + n * s * 0.12
+				_facing(body, _sphere(s * 1.14), lid_mat, lp, n, Vector3(1.06, 0.82, 0.72), roll)
+		if brow != null:
+			var t := tilt.x if side > 0.0 else tilt.y
+			var bw := float(o.get("brow_w", 1.0))
+			var by := up + size * (1.5 + float(o.get("brow_up", 0.0)) + 0.3 * lid)
+			var x0 := spread - size * 0.75 * bw
+			var x1 := spread + size * 0.95 * bw
+			var pts: Array[Vector3] = []
+			for i in 5:
+				var u := i / 4.0
+				var x := lerpf(x0, x1, u)
+				var y := by + (u - 0.5) * 2.0 * t * size * 0.75 - 0.25 * size * (2.0 * u - 1.0) * (2.0 * u - 1.0)
+				pts.append(c + _dir(x * side, y) * hr * (out + size * (0.3 + 0.6 * lid)) * squash)
+			_chain(body, brow, pts, s * 0.24, s * 0.2)
+
+
+## The direction from a sphere's centre to a point on its front (-Z): x right
+## and y up as fractions of its radius.
+func _dir(x: float, y: float) -> Vector3:
+	return Vector3(x, y, -sqrt(maxf(0.0, 1.0 - x * x - y * y)))
+
+
+## A point on the front of a sphere of radius rad centred at c (see _dir).
+func _on(c: Vector3, rad: float, x: float, y: float) -> Vector3:
+	return c + _dir(x, y) * rad
+
+
+## A part turned so its local -Z points along n (flat things on a curved face:
+## eyes, patches, lenses), then rolled about n. y_axis: the mesh's own axis is
+## Y (a torus or a disc), which is turned to n instead.
+func _facing(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, n: Vector3, scl := Vector3.ONE,
+		roll := 0.0, y_axis := false) -> MeshInstance3D:
+	var m := _part(parent, mesh, mat, pos)
+	var b := Basis.looking_at(n, Vector3.UP if absf(n.normalized().y) < 0.98 else Vector3.BACK)
+	b = b * Basis(Vector3.BACK, roll)
+	if y_axis:
+		b = b * Basis(Vector3.RIGHT, PI / 2)
+	m.basis = b * Basis.from_scale(scl)
+	return m
+
+
+## A curved stroke drawn on the front of a sphere (c, rad), for mouths and marks:
+## from x0 to x1 across at height y, bending by bend at the ends (positive curls
+## them up into a smile, negative down into a frown) and rising by skew to the right.
+func _stroke(body: Node3D, mat: Material, c: Vector3, rad: float, x0: float, x1: float, y: float, bend: float,
+		thick: float, skew := 0.0, segs := 6) -> void:
+	var pts: Array[Vector3] = []
+	for i in segs + 1:
+		var u := float(i) / segs
+		var t := lerpf(-1.0, 1.0, u)
+		pts.append(_on(c, rad, lerpf(x0, x1, u), y + bend * t * t + skew * t))
+	_chain(body, mat, pts, thick, thick)
+
+
+## An open grin on the front of a sphere (c, rad) at height y: a dark mouth w wide
+## and k times as tall, its top hidden under a lip in lip_mat so it reads as a
+## crescent; a tongue (or mouthguard) in inner_mat; skew tips it up to the right.
+func _open_mouth(body: Node3D, c: Vector3, rad: float, y: float, w: float, k: float, lip_mat: Material,
+		inner_mat: Material, skew := 0.0, teeth := false) -> void:
+	var n := _dir(0.0, y)
+	var p := c + n * rad
+	var roll := -skew
+	var up := (Basis(n, roll) * Vector3.UP).normalized()
+	_facing(body, _sphere(w * 0.5), _mat(Color("3a1416")), p, n, Vector3(1.0, k, 0.4), roll)
+	_facing(body, _sphere(w * 0.3), inner_mat, p - up * w * 0.16 * k + n * w * 0.04, n, Vector3(1.0, 0.55, 0.35), roll)
+	if teeth:
+		_facing(body, _box(Vector3(w * 0.5, w * 0.14, w * 0.06)), _mat(Color("fdfaf2")), p + up * w * 0.12 * k + n * w * 0.12,
+			n, Vector3.ONE, roll)
+	_facing(body, _sphere(w * 0.56), lip_mat, p + up * w * 0.36 * k + n * w * 0.05, n, Vector3(1.08, k * 0.62, 0.5), roll)
+
+
+## A stroke curving round a vertical axis at centre, radius rad: from angle a0
+## to a1 (0 is straight behind, +Z; positive turns to +X), wavering up and down by
+## wave. For stripes that wrap round the back and sides.
+func _hoop(body: Node3D, mat: Material, centre: Vector3, rad: float, a0: float, a1: float, thick: float, wave: float) -> void:
+	var pts: Array[Vector3] = []
+	for i in 11:
+		var a := lerpf(a0, a1, i / 10.0)
+		pts.append(centre + Vector3(sin(a) * rad, wave * sin(a * 3.0), cos(a) * rad))
+	_chain(body, mat, pts, thick, thick)
+
+
+## A five-pointed star outline of radius rad, in the plane facing along n.
+func _star(body: Node3D, mat: Material, at: Vector3, n: Vector3, rad: float, thick: float) -> void:
+	var b := Basis.looking_at(n, Vector3.UP)
+	var pts: Array[Vector3] = []
+	for i in 11:
+		var a := PI / 2.0 + TAU * i / 10.0
+		var d := rad if i % 2 == 0 else rad * 0.5
+		pts.append(at + b * Vector3(cos(a) * d, sin(a) * d, 0))
+	_chain(body, mat, pts, thick, thick)
+
+
+## A loop of beads draped over an ellipsoid (centre, radius rad, scale scl):
+## th_back and th_front are how far down from its top (radians) it lies behind and
+## in front, where a bigger bead in big_mat hangs.
+func _draped_beads(body: Node3D, mat: Material, big_mat: Material, centre: Vector3, rad: float, scl: Vector3,
+		count: int, bead: float, th_back: float, th_front: float) -> void:
+	for i in count:
+		var a := TAU * float(i) / float(count)
+		var th := lerpf(th_back, th_front, (cos(a) + 1.0) * 0.5)
+		var d := Vector3(sin(th) * sin(a), cos(th), -sin(th) * cos(a))
+		_part(body, _sphere(bead), mat, centre + d * scl * (rad + bead * 0.6))
+	var th := th_front + 0.16
+	_part(body, _sphere(bead * 1.8), big_mat, centre + Vector3(0, cos(th), -sin(th)) * scl * (rad + bead))
 
 
 ## A pivot for a part that moves on its own while the fighter stands about (look
@@ -2109,101 +2480,111 @@ func _gourd(parent: Node3D, pos: Vector3, size: float) -> void:
 	_part(parent, _cyl(size * 0.14, size * 0.18, size * 0.4), _mat(Color("6b4a2a")), pos + Vector3(0, size * 2.0, 0))
 
 
-## A green bamboo cane in segments, the panda's club.
+## A green bamboo cane in segments with a cloth-wrapped grip and a sprig of
+## leaves, the panda's club.
 func _build_bamboo(club: Node3D, reach: float) -> void:
-	var green := _mat(Color("7fae3e"))
-	var node_mat := _mat(Color("5c8a2a"))
-	var leaf_mat := _mat(Color("9ccc52"))
+	var green := _mat(Color("86b543"))
+	var node_mat := _mat(Color("5e8c2c"))
+	var leaf_mat := _mat(Color("a3d45a"))
 	var segments := 4
 	var seg_len := reach / segments
-	var seg := CylinderMesh.new()
-	seg.top_radius = 0.075
-	seg.bottom_radius = 0.075
-	seg.height = seg_len * 0.96
-	var ring := CylinderMesh.new()
-	ring.top_radius = 0.095
-	ring.bottom_radius = 0.095
-	ring.height = 0.05
 	for i in segments:
-		_part(club, seg, green, Vector3(0, 0, -seg_len * (i + 0.5)), Vector3(PI / 2, 0, 0))
-		_part(club, ring, node_mat, Vector3(0, 0, -seg_len * (i + 1)), Vector3(PI / 2, 0, 0))
-	var leaf := BoxMesh.new()
-	leaf.size = Vector3(0.09, 0.015, 0.36)
+		var rad := 0.085 - 0.006 * i
+		_rod(club, green, -seg_len * i, -seg_len * (i + 1) + 0.02, rad, rad - 0.004)
+		_rod(club, node_mat, -seg_len * (i + 1) + 0.03, -seg_len * (i + 1) - 0.03, rad + 0.015, rad + 0.015)
+	_rod(club, _mat(Color("e9dcc0")), 0.06, -0.3, 0.095, 0.095)
+	for z: float in [-0.04, -0.16, -0.28]:
+		_rod(club, _mat(Color("b5442e")), z + 0.012, z - 0.012, 0.1, 0.1)
 	for side: float in [-1.0, 1.0]:
-		_part(club, leaf, leaf_mat, Vector3(side * 0.14, 0, -seg_len * 3.0 + 0.12), Vector3(0, side * 0.7, 0))
+		_part(club, _sphere(0.1), leaf_mat, Vector3(side * 0.15, 0.02, -seg_len * 2.9 + 0.1), Vector3(0, side * 0.7, 0),
+			Vector3(0.45, 0.12, 2.0))
+	_part(club, _sphere(0.08), leaf_mat, Vector3(0.12, 0.06, -seg_len * 2.0 + 0.05), Vector3(0.3, 0.9, 0), Vector3(0.45, 0.12, 1.8))
 
 
-## An acoustic guitar held by the neck, the rabbit's club: the body does the hitting.
+## Jade Rabbit's jade-green electric guitar held by the neck, the rabbit's club: the body does the hitting.
 func _build_guitar(club: Node3D, reach: float) -> void:
-	var wood := _mat(Color("c2452d"))
-	var neck_mat := _mat(Color("5a3a20"))
-	var dark := _mat(Color("221510"))
+	var paint := _mat(Color("2fa36b"))
+	paint.roughness = 0.3
+	var neck_mat := _mat(Color("6a4524"))
+	var dark := _mat(Color("1d1514"))
+	var guard := _mat(Color("f6efe2"))
+	var chrome := _metal(Color("dadde2"))
 	var lower := 0.3
-	var upper := 0.22
+	var upper := 0.23
 	var lower_z := -(reach - lower)
-	var upper_z := lower_z + lower + upper * 0.55
+	var upper_z := lower_z + lower + upper * 0.5
 	var neck_len := -upper_z
-	var neck := BoxMesh.new()
-	neck.size = Vector3(0.09, 0.05, neck_len)
-	_part(club, neck, neck_mat, Vector3(0, 0, -neck_len * 0.5))
-	var headstock := BoxMesh.new()
-	headstock.size = Vector3(0.14, 0.05, 0.2)
-	_part(club, headstock, dark, Vector3(0, 0, 0.08))
-	var bout := CylinderMesh.new()
-	bout.top_radius = lower
-	bout.bottom_radius = lower
-	bout.height = 0.12
-	_part(club, bout, wood, Vector3(0, 0, lower_z))
-	var bout2 := CylinderMesh.new()
-	bout2.top_radius = upper
-	bout2.bottom_radius = upper
-	bout2.height = 0.12
-	_part(club, bout2, wood, Vector3(0, 0, upper_z))
-	var hole := CylinderMesh.new()
-	hole.top_radius = 0.08
-	hole.bottom_radius = 0.08
-	hole.height = 0.01
-	_part(club, hole, dark, Vector3(0, 0.062, (lower_z + upper_z) * 0.5 + 0.03))
-	var bridge := BoxMesh.new()
-	bridge.size = Vector3(0.18, 0.02, 0.04)
-	_part(club, bridge, dark, Vector3(0, 0.065, lower_z + 0.08))
+	_part(club, _box(Vector3(0.09, 0.05, neck_len)), neck_mat, Vector3(0, 0, -neck_len * 0.5))
+	for i in 5:
+		_part(club, _box(Vector3(0.092, 0.052, 0.012)), chrome, Vector3(0, 0, -0.18 - i * (neck_len - 0.25) / 5.0))
+	# Headstock with tuning pegs.
+	_part(club, _box(Vector3(0.15, 0.04, 0.24)), dark, Vector3(0, 0, 0.1), Vector3(0, 0.12, 0))
+	for k in 3:
+		_pair(club, _cyl(0.02, 0.02, 0.06), chrome, Vector3(0.1, 0, 0.02 + k * 0.07), Vector3(0, 0, PI / 2))
+	# The double-cutaway body, a white pickguard, two pickups, the bridge and knobs.
+	_part(club, _cyl(lower, lower, 0.1), paint, Vector3(0, 0, lower_z))
+	_part(club, _cyl(upper, upper, 0.1), paint, Vector3(0, 0, upper_z))
+	for side: float in [-1.0, 1.0]:
+		_part(club, _sphere(0.08), paint, Vector3(side * upper * 0.8, 0, upper_z - upper * 0.55), Vector3.ZERO, Vector3(1, 0.6, 1.6))
+	_part(club, _cyl(lower * 0.62, lower * 0.62, 0.01), guard, Vector3(lower * 0.25, 0.052, lower_z + 0.04))
+	for z: float in [lower_z + 0.15, lower_z + 0.02]:
+		_part(club, _box(Vector3(0.14, 0.02, 0.05)), dark, Vector3(0, 0.06, z))
+	_part(club, _box(Vector3(0.16, 0.02, 0.03)), chrome, Vector3(0, 0.06, lower_z - 0.12))
+	for k in 2:
+		_part(club, _cyl(0.025, 0.025, 0.03), chrome, Vector3(-0.17 + k * 0.07, 0.06, lower_z - 0.14 + k * 0.06))
+	for x: float in [-0.03, -0.01, 0.01, 0.03]:
+		_part(club, _box(Vector3(0.004, 0.004, neck_len + lower)), chrome, Vector3(x, 0.03, -(neck_len + lower) * 0.5 + 0.02))
 
 
 ## A frozen salmon held by the tail, the bear's club: the head is the far end.
 func _build_salmon(club: Node3D, reach: float) -> void:
-	var back := _mat(Color("d7826a"))
-	var belly := _mat(Color("e4ecef"))
-	var ice := _mat(Color("bfe6f7"))
+	var back := _mat(Color("d9806a"))
+	var belly := _mat(Color("eef1ef"))
+	var ice := _mat(Color("c8ecfa"))
 	var dark := _mat(Color("1e2226"))
 	var body_len := reach - 0.2
 	var bz := -(reach - body_len * 0.5)
 	_part(club, _sphere(0.5), back, Vector3(0, 0.03, bz), Vector3.ZERO, Vector3(0.32, 0.3, body_len))
 	_part(club, _sphere(0.5), belly, Vector3(0, -0.03, bz), Vector3.ZERO, Vector3(0.28, 0.26, body_len * 0.97))
-	# Forked tail fin at the grip, and a clear icy shell over the whole fish.
+	# Dark speckles along its back.
+	for i in 6:
+		_pair(club, _sphere(0.022), _mat(Color("8a3f34")), Vector3(0.1, 0.1, bz - body_len * 0.3 + i * body_len * 0.1))
+	# Forked tail fin at the grip, side fins, and a clear icy shell over the whole fish.
 	_pair(club, _box(Vector3(0.14, 0.03, 0.3)), back, Vector3(0.1, 0, -0.04), Vector3(0, -0.7, 0))
-	var shell := _mat(Color(0.8, 0.93, 1.0, 0.35))
+	_pair(club, _box(Vector3(0.12, 0.02, 0.16)), back, Vector3(0.15, -0.05, -reach + 0.55), Vector3(0, -0.6, -0.3))
+	var shell := _mat(Color(0.82, 0.94, 1.0, 0.3))
 	shell.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell.roughness = 0.1
 	_part(club, _sphere(0.5), shell, Vector3(0, 0.0, bz), Vector3.ZERO, Vector3(0.4, 0.38, body_len * 1.0))
 	_part(club, _box(Vector3(0.03, 0.1, 0.22)), back, Vector3(0, 0.17, bz + 0.1))
-	_pair(club, _sphere(0.035), dark, Vector3(0.11, 0.04, -reach + 0.2))
+	# A round, surprised eye and a gaping mouth at the far end.
+	_pair(club, _sphere(0.045), _mat(Color("fdfaf2")), Vector3(0.105, 0.05, -reach + 0.22))
+	_pair(club, _sphere(0.025), dark, Vector3(0.13, 0.05, -reach + 0.23))
+	_part(club, _sphere(0.06), _mat(Color("6a2a2a")), Vector3(0, -0.02, -reach + 0.06), Vector3.ZERO, Vector3(1, 0.6, 0.5))
 	# Frost crystals stuck to its back.
 	for i in 4:
 		var z := -0.5 - i * (reach - 0.8) / 3.0
 		_part(club, _box(Vector3(0.09, 0.05, 0.09)), ice, Vector3(0.05 * (i % 2 * 2 - 1), 0.17, z), Vector3(0.4, 0.8 * i, 0.3))
 
 
-## A stone column with a square capital at the far end, the rhino's club.
+## A temple column with a bronze-banded grip and a carved capital at the far end, the rhino's club.
 func _build_pillar(club: Node3D, reach: float) -> void:
-	var stone := _mat(Color("c3bcae"))
-	var groove := _mat(Color("8f887b"))
-	var cap := 0.18
-	_rod(club, stone, 0.05, -(reach - cap), 0.12, 0.12)
+	var stone := _mat(Color("cbc4b5"))
+	var groove := _mat(Color("958d80"))
+	var red := _mat(Color("a32c26"))
+	var bronze := _metal(Color("b98a45"))
+	var cap := 0.2
+	_rod(club, stone, 0.05, -(reach - cap), 0.12, 0.13)
 	for i in 6:
 		var a := TAU * i / 6.0
-		_rod(club, groove, -0.35, -(reach - cap - 0.1), 0.02, 0.02, Vector3(cos(a), sin(a), 0) * 0.112)
-	_part(club, _box(Vector3(0.38, 0.38, cap)), stone, Vector3(0, 0, -(reach - cap * 0.5)))
-	_rod(club, groove, -(reach - cap), -(reach - cap - 0.06), 0.17, 0.17)
-	_part(club, _box(Vector3(0.3, 0.3, 0.1)), stone, Vector3(0, 0, -0.28))
+		_rod(club, groove, -0.4, -(reach - cap - 0.1), 0.02, 0.02, Vector3(cos(a), sin(a), 0) * 0.118)
+	_rod(club, bronze, 0.06, -0.34, 0.135, 0.135)
+	_rod(club, red, -0.12, -0.2, 0.14, 0.14)
+	_part(club, _box(Vector3(0.4, 0.4, cap)), stone, Vector3(0, 0, -(reach - cap * 0.5)))
+	_part(club, _box(Vector3(0.44, 0.44, 0.05)), groove, Vector3(0, 0, -(reach - cap) + 0.02))
+	_rod(club, red, -(reach - cap) + 0.08, -(reach - cap), 0.16, 0.16)
+	for side: float in [-1.0, 1.0]:
+		_part(club, _sphere(0.08), stone, Vector3(side * 0.2, 0, -(reach - cap * 0.5)), Vector3(0, 0, 0), Vector3(0.6, 1, 1))
 
 
 ## A palm frond, the elephant's club: leaflets fan out along a stem.
@@ -2211,6 +2592,7 @@ func _build_frond(club: Node3D, reach: float) -> void:
 	var stem := _mat(Color("8a6a3a"))
 	var leaves: Array[StandardMaterial3D] = [_mat(Color("4f9a3a")), _mat(Color("6bb84a"))]
 	_rod(club, stem, 0.05, -reach, 0.05, 0.02)
+	_rod(club, _mat(Color("c9a36a")), 0.06, -0.25, 0.06, 0.06)
 	var n := 9
 	for i in n:
 		var t := float(i) / (n - 1)
@@ -2219,92 +2601,115 @@ func _build_frond(club: Node3D, reach: float) -> void:
 		var dir := Vector3(sin(0.55), 0, -cos(0.55))
 		for side: float in [-1.0, 1.0]:
 			var d := Vector3(dir.x * side, 0, dir.z)
-			_part(club, _box(Vector3(0.07, 0.012, len)), leaves[i % 2], Vector3(0, 0, z0) + d * len * 0.5,
-				Vector3(0, -0.55 * side, 0))
-	_part(club, _box(Vector3(0.07, 0.012, 0.3)), leaves[0], Vector3(0, 0, -reach + 0.15))
+			_part(club, _sphere(0.5), leaves[i % 2], Vector3(0, -0.02 * sin(PI * t), z0) + d * len * 0.5,
+				Vector3(0, -0.55 * side, 0), Vector3(0.09, 0.02, len))
+	_part(club, _sphere(0.5), leaves[0], Vector3(0, 0, -reach + 0.15), Vector3.ZERO, Vector3(0.09, 0.02, 0.32))
 
 
-## A classic golf driver, the tiger's club.
+## A champion's golf driver with a gold head, the tiger's club.
 func _build_driver(club: Node3D, reach: float) -> void:
 	var grip := _mat(Color("1f1f22"))
-	var steel := _mat(Color("c9ccd2"))
-	var head := _mat(Color("23262c"))
-	_rod(club, grip, 0.06, -0.26, 0.04, 0.035)
-	_rod(club, steel, -0.26, -(reach - 0.12), 0.026, 0.016)
-	_part(club, _sphere(0.5), head, Vector3(0.06, -0.02, -(reach - 0.11)), Vector3.ZERO, Vector3(0.4, 0.15, 0.22))
-	_part(club, _sphere(0.5), steel, Vector3(0.06, 0.035, -(reach - 0.12)), Vector3.ZERO, Vector3(0.24, 0.04, 0.1))
+	var steel := _metal(Color("d4d7dd"))
+	var gold := _metal(Color("f0c34a"))
+	_rod(club, grip, 0.06, -0.3, 0.045, 0.036)
+	for z: float in [-0.04, -0.14, -0.24]:
+		_rod(club, _mat(Color("c62e2e")), z + 0.01, z - 0.01, 0.047, 0.046)
+	_rod(club, steel, -0.3, -(reach - 0.12), 0.026, 0.016)
+	_part(club, _sphere(0.5), gold, Vector3(0.07, -0.02, -(reach - 0.11)), Vector3.ZERO, Vector3(0.46, 0.18, 0.26))
+	_part(club, _sphere(0.5), _metal(Color("2a2d33")), Vector3(0.07, 0.045, -(reach - 0.12)), Vector3.ZERO, Vector3(0.3, 0.05, 0.14))
 
 
 ## A red lacquered bo staff with gold bands, the monkey's club.
 func _build_staff(club: Node3D, reach: float) -> void:
-	var wood := _mat(Color("9b2c22"))
-	var gold := _mat(Color("d4a537"))
-	_rod(club, wood, 0.1, -reach, 0.055, 0.055)
-	for z: float in [0.04, -reach * 0.5 + 0.05, -reach * 0.5 - 0.05, -reach + 0.06]:
-		_rod(club, gold, z + 0.03, z - 0.03, 0.068, 0.068)
+	var wood := _mat(Color("a42e22"))
+	wood.roughness = 0.4
+	var gold := _metal(Color("e3b44a"))
+	_rod(club, wood, 0.1, -reach, 0.058, 0.058)
+	for z: float in [0.06, -reach * 0.5 + 0.05, -reach * 0.5 - 0.05, -reach + 0.08]:
+		_rod(club, gold, z + 0.04, z - 0.04, 0.072, 0.072)
 
 
 ## A fishing rod with a reel, line and bobber, the crane's club.
 func _build_rod(club: Node3D, reach: float) -> void:
 	var cork := _mat(Color("c8a070"))
 	var blank := _mat(Color("23324a"))
-	var metal := _mat(Color("b8bcc4"))
+	var metal := _metal(Color("c2c6ce"))
 	var red := _mat(Color("d42a2a"))
 	var white := _mat(Color("f3f3ef"))
-	_rod(club, cork, 0.08, -0.28, 0.045, 0.04)
-	_part(club, _cyl(0.07, 0.07, 0.05), metal, Vector3(0, -0.08, -0.2), Vector3(0, 0, PI / 2))
-	_rod(club, blank, -0.28, -reach, 0.03, 0.013)
+	_rod(club, cork, 0.08, -0.3, 0.05, 0.042)
+	_part(club, _cyl(0.08, 0.08, 0.06), metal, Vector3(0, -0.09, -0.2), Vector3(0, 0, PI / 2))
+	_part(club, _cyl(0.02, 0.02, 0.1), metal, Vector3(0.07, -0.09, -0.2), Vector3(0, 0, PI / 2))
+	_rod(club, blank, -0.3, -reach, 0.032, 0.013)
+	for k in 3:
+		_part(club, _torus(0.012, 0.022), metal, Vector3(0, -0.03, -0.6 - k * (reach - 0.8) / 3.0), Vector3(0, 0, 0))
 	# Line hangs from the tip to a red and white bobber.
 	_part(club, _cyl(0.005, 0.005, 0.35), white, Vector3(0, -0.175, -reach + 0.02))
-	_part(club, _sphere(0.07), red, Vector3(0, -0.36, -reach + 0.07), Vector3.ZERO, Vector3(1, 0.6, 1))
-	_part(club, _sphere(0.065), white, Vector3(0, -0.4, -reach + 0.07), Vector3.ZERO, Vector3(1, 0.6, 1))
+	_part(club, _sphere(0.085), red, Vector3(0, -0.37, -reach + 0.02), Vector3.ZERO, Vector3(1, 0.7, 1))
+	_part(club, _sphere(0.08), white, Vector3(0, -0.42, -reach + 0.02), Vector3.ZERO, Vector3(1, 0.7, 1))
 
 
-## A willow cricket bat with a rubber grip, the kangaroo's club.
+## A willow cricket bat with a taped grip, the kangaroo's club.
 func _build_cricket_bat(club: Node3D, reach: float) -> void:
 	var grip := _mat(Color("2a2a2e"))
-	var willow := _mat(Color("e6cf96"))
+	var willow := _mat(Color("ead49c"))
 	var sticker := _mat(Color("c0392b"))
-	_rod(club, grip, 0.08, -0.5, 0.038, 0.038)
+	_rod(club, grip, 0.08, -0.5, 0.042, 0.042)
+	for z: float in [-0.05, -0.2, -0.35]:
+		_rod(club, _mat(Color("f4efe4")), z + 0.015, z - 0.015, 0.045, 0.045)
 	var blade := reach - 0.48
-	_part(club, _box(Vector3(0.22, 0.07, blade)), willow, Vector3(0, 0, -(0.48 + blade * 0.5)))
-	_part(club, _box(Vector3(0.16, 0.01, 0.12)), sticker, Vector3(0, 0.04, -0.62))
+	_part(club, _box(Vector3(0.24, 0.07, blade - 0.1)), willow, Vector3(0, 0, -(0.48 + (blade - 0.1) * 0.5)))
+	_part(club, _cyl(0.12, 0.12, 0.07), willow, Vector3(0, 0, -(reach - 0.12)), Vector3.ZERO, Vector3(1, 1, 0.9))
+	_part(club, _box(Vector3(0.12, 0.09, 0.4)), _mat(Color("d6bd82")), Vector3(0, -0.02, -0.7))
+	_part(club, _box(Vector3(0.18, 0.01, 0.14)), sticker, Vector3(0, 0.04, -0.62))
+	_part(club, _box(Vector3(0.18, 0.01, 0.05)), _mat(Color("f4efe4")), Vector3(0, 0.04, -0.72))
 
 
-## A red lacquered chopstick with a bare wood tip, the mouse's club.
+## A red lacquered chopstick with a gold band and a bare wood tip, the mouse's club.
 func _build_chopstick(club: Node3D, reach: float) -> void:
-	var lacquer := _mat(Color("b02a2a"))
-	var gold := _mat(Color("d8b04a"))
-	var wood := _mat(Color("d9b88a"))
-	_rod(club, lacquer, 0.05, -reach * 0.8, 0.05, 0.032)
-	_rod(club, gold, -0.12, -0.18, 0.055, 0.054)
-	_rod(club, wood, -reach * 0.8, -reach, 0.032, 0.014)
+	var lacquer := _mat(Color("b82a2a"))
+	lacquer.roughness = 0.35
+	var gold := _metal(Color("e3b44a"))
+	var wood := _mat(Color("dcbc8e"))
+	_rod(club, lacquer, 0.05, -reach * 0.8, 0.055, 0.034)
+	_rod(club, gold, -0.12, -0.19, 0.06, 0.059)
+	_rod(club, gold, 0.05, 0.0, 0.058, 0.058)
+	_rod(club, wood, -reach * 0.8, -reach, 0.034, 0.014)
 
 
 ## A giant ping-pong paddle, the frog's club: the round blade does the hitting.
 func _build_paddle(club: Node3D, reach: float) -> void:
 	var wood := _mat(Color("c79a5b"))
-	var red := _mat(Color("c8282c"))
+	var red := _mat(Color("d02a2e"))
 	var black := _mat(Color("1d1d20"))
 	var br := (reach - 0.8) * 0.5
 	var bz := -(reach - br)
-	_part(club, _box(Vector3(0.09, 0.07, 0.9)), wood, Vector3(0, 0, -0.4))
-	_part(club, _cyl(br, br, 0.03), wood, Vector3(0, 0, bz))
-	_part(club, _cyl(br * 0.97, br * 0.97, 0.012), red, Vector3(0, 0.02, bz))
-	_part(club, _cyl(br * 0.97, br * 0.97, 0.012), black, Vector3(0, -0.02, bz))
+	_part(club, _box(Vector3(0.1, 0.08, 0.9)), wood, Vector3(0, 0, -0.4))
+	_part(club, _box(Vector3(0.11, 0.09, 0.1)), _mat(Color("8e6a3a")), Vector3(0, 0, -0.1))
+	_part(club, _cyl(br, br, 0.035), wood, Vector3(0, 0, bz))
+	_part(club, _cyl(br * 0.97, br * 0.97, 0.014), red, Vector3(0, 0.022, bz))
+	_part(club, _cyl(br * 0.97, br * 0.97, 0.014), black, Vector3(0, -0.022, bz))
+	_part(club, _cyl(br * 0.2, br * 0.2, 0.016), _mat(Color("f4efe4")), Vector3(br * 0.45, 0.026, bz - br * 0.3))
 
 
-## A closed umbrella held by its hooked handle, the duck's club.
+## A closed floral umbrella held by its hooked handle, the duck's club.
 func _build_umbrella(club: Node3D, reach: float) -> void:
-	var canopy := _mat(Color("2c4a9a"))
-	var strap := _mat(Color("e9e2d0"))
+	var canopy := _mat(Color("d8588a"))
+	var trim := _mat(Color("fbe7ee"))
+	var strap := _mat(Color("8e3d86"))
 	var wood := _mat(Color("6b4a2e"))
-	var metal := _mat(Color("c9ccd2"))
+	wood.roughness = 0.4
+	var metal := _metal(Color("c9ccd2"))
 	_chain(club, wood, [Vector3(0, 0, -0.15), Vector3(0, 0, 0.08), Vector3(0, -0.07, 0.17),
-		Vector3(0, -0.16, 0.15), Vector3(0, -0.2, 0.08)], 0.035, 0.03)
+		Vector3(0, -0.16, 0.15), Vector3(0, -0.2, 0.08)], 0.038, 0.032)
 	_rod(club, metal, -0.15, -0.45, 0.02, 0.02)
-	_rod(club, canopy, -0.4, -(reach - 0.12), 0.14, 0.025)
-	_rod(club, strap, -0.75, -0.8, 0.118, 0.115)
+	_rod(club, canopy, -0.4, -(reach - 0.12), 0.15, 0.026)
+	# Folded pleats, a frilly hem and a strap with a button.
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		_rod(club, trim, -0.42, -(reach - 0.2), 0.02, 0.006, Vector3(cos(a), sin(a), 0) * 0.08)
+	_rod(club, trim, -0.38, -0.43, 0.16, 0.155)
+	_rod(club, strap, -0.75, -0.82, 0.122, 0.118)
+	_part(club, _sphere(0.03), _metal(Color("e3b44a")), Vector3(0, 0.125, -0.785))
 	_rod(club, metal, -(reach - 0.12), -reach, 0.022, 0.006)
 
 
@@ -2323,6 +2728,20 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3,
 func _mat(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	m.roughness = 0.75
+	m.rim_enabled = true
+	m.rim = 0.35
+	m.rim_tint = 0.6
+	return m
+
+
+## A polished material: brass, bronze, gold, steel.
+func _metal(color: Color) -> StandardMaterial3D:
+	var m := _mat(color)
+	m.metallic = 0.6
+	m.roughness = 0.32
+	m.rim = 0.15
 	return m
 
 
@@ -2415,14 +2834,6 @@ func _rig(body: Node3D, rig_name: String, node: Node3D, hidden := false) -> void
 	if hidden:
 		node.visible = false
 		node.set_meta("rig_hidden", true)
-
-
-## Two round eyes on the front of a head of radius hr centred at (0, hy, hz);
-## spread and up are fractions of hr.
-func _eyes(body: Node3D, mat: Material, hy: float, hr: float, spread: float, up: float,
-		size: float, hz := 0.0) -> void:
-	var z := sqrt(maxf(0.0, 1.0 - spread * spread - up * up))
-	_pair(body, _sphere(hr * size), mat, Vector3(hr * spread, hy + hr * up, hz - hr * z * 0.96))
 
 
 ## Two flat round ears with a coloured inner face toward the front. pos and rot
@@ -2668,7 +3079,7 @@ func _build_ui() -> void:
 	columns.add_theme_constant_override("separation", 20)
 	lbox.add_child(columns)
 	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(260, 0)
+	side.custom_minimum_size = Vector2(320, 0)
 	side.add_theme_constant_override("separation", 10)
 	columns.add_child(side)
 	_fighter_select = FighterSelect.new()
@@ -2718,6 +3129,8 @@ func _build_ui() -> void:
 	foot.add_child(leave)
 	_start_button = Button.new()
 	_start_button.custom_minimum_size = Vector2(0, 78)
+	_start_button.clip_text = true  # a long "Waiting for players…" must not widen the column
+	_start_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
 	UiStyle.style_hero_button(_start_button, 32)
@@ -2986,6 +3399,17 @@ func _centered_box(parent: Node) -> VBoxContainer:
 	box.custom_minimum_size = Vector2(360, 0)
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
+	# Shrink the whole panel to fit a window too small for it (long fighter names,
+	# a short or narrow window), about its centre, rather than let it run off screen.
+	var fit := func() -> void:
+		var need := panel.size
+		if need.x <= 0.0 or need.y <= 0.0:
+			return
+		var k := minf(1.0, minf(center.size.x * 0.97 / need.x, center.size.y * 0.97 / need.y))
+		panel.pivot_offset = need * 0.5
+		panel.scale = Vector2(k, k)
+	center.resized.connect(fit)
+	panel.resized.connect(fit)
 	return box
 
 

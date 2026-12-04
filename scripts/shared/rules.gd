@@ -617,31 +617,32 @@ const TRAIT_MODS: Array[String] = [
 
 ## The animals players can pick, four per archetype, in the order the room screen lists them. The
 ## archetype sets every stat, the club is only how the swing looks, and the
-## trait (glossary: Trait) adjusts one rule through its mods.
+## trait (glossary: Trait) adjusts one rule through its mods. title: the
+## fighter's name as players see it (Rules.title_of), the one place to change it.
 const ANIMALS := {
-	"panda": {"archetype": "heavy", "club": "bamboo",
+	"panda": {"title": "Master Bao", "archetype": "heavy", "club": "bamboo",
 		"trait": "Longer parry window", "mods": {"parry_window": 1.4}},
-	"bear": {"archetype": "heavy", "club": "salmon",
+	"bear": {"title": "Captain Salmon", "archetype": "heavy", "club": "salmon",
 		"trait": "Fully charged swings drain more balance", "mods": {"full_charge_drain": 1.4}},
-	"rhino": {"archetype": "heavy", "club": "pillar",
+	"rhino": {"title": "Iron Horn", "archetype": "heavy", "club": "pillar",
 		"trait": "Hardest to shove in sumo contact", "mods": {"shove_weight": 1.6}},
-	"elephant": {"archetype": "heavy", "club": "frond",
+	"elephant": {"title": "Lao Heffalump", "archetype": "heavy", "club": "frond",
 		"trait": "Longest reach, slowest charge", "mods": {"reach": 1.18, "charge_time": 1.2}},
-	"tiger": {"archetype": "medium", "club": "driver",
+	"tiger": {"title": "Tig-Hu", "archetype": "medium", "club": "driver",
 		"trait": "No trait: the baseline fighter", "mods": {}},
-	"monkey": {"archetype": "medium", "club": "staff",
+	"monkey": {"title": "Xiao Wukong", "archetype": "medium", "club": "staff",
 		"trait": "Wider swing arc", "mods": {"swing_arc": 1.35}},
-	"crane": {"archetype": "medium", "club": "rod",
+	"crane": {"title": "Lady Lotus", "archetype": "medium", "club": "rod",
 		"trait": "Longer dodge", "mods": {"dodge_time": 1.4}},
-	"kangaroo": {"archetype": "medium", "club": "cricket_bat",
+	"kangaroo": {"title": "Roo-Roo", "archetype": "medium", "club": "cricket_bat",
 		"trait": "Knocks fighters lower and flatter", "mods": {"knockback_lift": 0.4}},
-	"rabbit": {"archetype": "light", "club": "guitar",
+	"rabbit": {"title": "Jade Rabbit", "archetype": "light", "club": "guitar",
 		"trait": "Shortest dodge cooldown", "mods": {"dodge_cooldown": 0.6}},
-	"mouse": {"archetype": "light", "club": "chopstick",
+	"mouse": {"title": "Xiao Shu", "archetype": "light", "club": "chopstick",
 		"trait": "Fastest charge", "mods": {"charge_time": 0.8}},
-	"frog": {"archetype": "light", "club": "paddle",
+	"frog": {"title": "Lily-Za", "archetype": "light", "club": "paddle",
 		"trait": "Stops sliding sooner after knockback", "mods": {"knockback_friction": 1.5}},
-	"duck": {"archetype": "light", "club": "umbrella",
+	"duck": {"title": "Auntie Yaya", "archetype": "light", "club": "umbrella",
 		"trait": "Takes less knockback while charging", "mods": {"charging_knockback": 0.7}},
 }
 const DEFAULT_ANIMAL := "panda"
@@ -778,6 +779,11 @@ static func clean_animal(name: String) -> String:
 
 static func animal(name: String) -> Dictionary:
 	return ANIMALS[clean_animal(name)]
+
+
+## The name players see for an animal's fighter (its "title" in ANIMALS).
+static func title_of(animal_name: String) -> String:
+	return String(animal(animal_name).get("title", animal_name.capitalize()))
 
 
 static func archetype_of(animal_name: String) -> String:

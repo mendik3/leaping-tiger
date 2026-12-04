@@ -30,10 +30,10 @@ func set_players(players: Array, my_id: int, teams: bool, colors: Dictionary) ->
 		row.add_child(chip)
 		var label := Label.new()
 		if bot:
-			label.text = String(p["name"])  # "Tiger Bot" says both
+			label.text = String(p["name"])  # "Tig-Hu (bot)" says both
 		else:
 			var tag := "  (you)" if id == my_id else ""
-			label.text = "%s — %s%s" % [p["name"], String(p["animal"]).capitalize(), tag]
+			label.text = "%s — %s%s" % [p["name"], Rules.title_of(String(p["animal"])), tag]
 		label.add_theme_font_size_override("font_size", 19)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.clip_text = true

@@ -73,7 +73,7 @@ func add_bot() -> String:
 	var animal := String(free[_rng.randi_range(0, free.size() - 1)])
 	var id := _next_bot_id
 	_next_bot_id -= 1
-	players[id] = {"name": "%s Bot" % animal.capitalize(), "animal": animal, "wins": 0,
+	players[id] = {"name": "%s (bot)" % Rules.title_of(animal), "animal": animal, "wins": 0,
 		"team": _smaller_team(), "bot": true}
 	_bots[id] = BotBrain.new(_rng.randi() | 1)
 	broadcast_state()
