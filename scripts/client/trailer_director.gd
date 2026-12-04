@@ -2,7 +2,7 @@ class_name TrailerDirector
 extends Node
 ## --trailer-shot <name> (a dev tool for making the trailer, tools/trailer/):
 ## plays one staged gameplay shot of TrailerShots with no server. A Room and
-## its RoundSim run right here in the client, every fighter's input comes from
+## its MatchSim run right here in the client, every fighter's input comes from
 ## the shot's script (a Swing held so long, a Combo tapped out, a Parry, a
 ## Signature at someone, or the shared BotBrain), and each tick's snapshot is
 ## handed to the client as if it had come over the network, so the Arena, the
@@ -12,20 +12,23 @@ extends Node
 ## (--write-movie), which runs at a fixed frame rate, so a shot plays out the
 ## same every time.
 ##
-## Client only, never part of a real match. The sim is the server's code
-## (scripts/shared, scripts/server) run unchanged.
+## Client only, never part of a real match. The sim is the game's code
+## (scripts/shared, scripts/server) run unchanged; the director steps the
+## Room's MatchSim itself, one tick per physics frame, with no rollback (every
+## input is known on time).
 
 const SPECTATOR_ID := 1  ## the client watches as nobody's fighter
 const FIRST_ID := 2
 
-## A Room that hands its state and snapshots straight to this client
-## instead of sending them over the network.
+## A Room that hands its state straight to this client instead of sending
+## it over the network.
 class DirectedRoom extends Room:
 	var director: TrailerDirector
 
 	func _init(d: TrailerDirector) -> void:
 		super("ZOOZ")
 		director = d
+		send = func(_peer: int, _kind: String, _data: Variant) -> void: pass  # nothing goes out
 
 	func broadcast_state() -> void:
 		var list: Array = []
@@ -36,14 +39,16 @@ class DirectedRoom extends Room:
 		director.client._on_room_state({"code": code, "phase": "match" if in_match else "lobby",
 			"players": list, "arena": arena_choice, "twists": twists, "teams": teams,
 			"team_wins": team_wins.duplicate()})
+		director.client.my_id = SPECTATOR_ID  # _on_room_state takes Net's id (none here)
 
-	## One Round per shot: when it is over, the winner keeps dancing (no next Round's run-in).
-	func _start_round() -> void:
-		if round_number == 0:
-			super()
+	## The shot's Match, stepped by the director.
+	func match_sim() -> MatchSim:
+		return session.match_sim
 
-	func _send_snapshots() -> void:
-		var snap := snapshot_for(SPECTATOR_ID)
+	## The current snapshot with this tick's events, as the client draws it.
+	func send_snapshot() -> void:
+		var m := match_sim()
+		var snap := m.snapshot(SPECTATOR_ID)
 		snap["ack"] = -1
 		director.on_snapshot(snap)
 
@@ -110,7 +115,7 @@ func _ready() -> void:
 	client._hud.add_child(_caption)
 	_hide_hud()
 	_note("start", {})
-	room._send_snapshots()  # the opening picture, before the first tick
+	room.send_snapshot()  # the opening picture, before the first tick
 
 
 ## The trailer shows the fight, not the controls: no gauges, plaque, charge
@@ -149,12 +154,17 @@ func _physics_process(_delta: float) -> void:
 				z.since_hit = 0.0  # no regaining Balance before the hit lands
 			"balance":
 				(sim.fighters[ids[int(a["who"])]] as Fighter).balance = float(a["value"])
+	var inputs := {}
 	for i in ids.size():
 		var f := _input_for(i)
 		f.seq = _seq
-		(room._queues[ids[i]] as InputQueue).push(f)
+		inputs[ids[i]] = f
 	_seq += 1
-	room.tick()
+	var m := room.match_sim()
+	m.step(inputs)
+	if m.sim.phase == RoundSim.Phase.OVER:
+		m.over_time = 0.0  # one Round per shot: the winner keeps dancing, no next Round's run-in
+	room.send_snapshot()
 	_t += Rules.DT
 	_ticks += 1
 	_time_scale()

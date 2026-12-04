@@ -157,12 +157,20 @@ One of the two sides in a Room's Teams mode (2 vs 2): Team Red and Team Jade. Te
 _Avoid_: Squad, side, alliance, party
 
 **Bot**:
-A fighter the server plays by itself, added to a Room with "Add bot" to fill a free place. It shows up in the Room and the HUD like a player's fighter.
+A fighter the Host plays by itself, added to a Room with "Add bot" to fill a free place. It shows up in the Room and the HUD like a player's fighter.
 _Avoid_: AI, CPU, NPC
 
 **Room**:
-A private space on the server, joined with a short code, where a group of friends plays matches together.
+A private space on a Host, joined by its address or a short code, where a group of friends plays matches together.
 _Avoid_: Lobby, server, session, party
+
+**Host**:
+Whatever runs a Room: the game of the player who hosts it, or a dedicated server. Every player's inputs go through the Host, which passes them on to everyone, keeps the Match's clock and has the last word when inputs come late or players' games disagree (ADR 0011).
+_Avoid_: Server (unless it is the dedicated one), owner, leader
+
+**Rollback**:
+How every player's game shows the Match without waiting for the others' inputs: it guesses them, and when the real ones arrive and differ it goes back to that moment and plays it forward again (ADR 0011).
+_Avoid_: Resim, rewind, prediction (prediction is the guessing part)
 
 **Spectator**:
 A player whose fighter has been rung out and is watching the rest of the round.

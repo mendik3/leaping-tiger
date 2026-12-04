@@ -1,0 +1,584 @@
+extends RefCounted
+## Rollback netcode (ADR 0011): determinism, save/restore, rollback and whole
+## Matches between peers over a lag simulator. Run by tests/test_rules.gd.
+
+var t: RuleTests
+
+const TICK_MS := 1000.0 / Rules.TICK_RATE
+
+
+# --- Helpers ------------------------------------------------------------------
+
+## A MatchSim of the given animals (ids 1.., one bot-id among them) on one arena.
+func make_match(animals: Array, arena: String, seed_value: int, twists := true, teams := false) -> MatchSim:
+	var entries: Array = []
+	for i in animals.size():
+		entries.append({"id": i + 1, "animal": animals[i], "team": i % 2})
+	var m := MatchSim.new()
+	m.setup(entries, arena, twists, teams, seed_value)
+	return m
+
+
+## Packed inputs from one seeded BotBrain per fighter, thinking in m's Round.
+func bot_inputs(m: MatchSim, brains: Dictionary) -> Dictionary:
+	var out := {}
+	for id: int in m.ids():
+		var b: BotBrain = brains[id]
+		out[id] = b.think_in_sim(m.sim, id).pack()
+	return out
+
+
+func frames_of(packed: Dictionary) -> Dictionary:
+	var out := {}
+	for id: int in packed:
+		out[id] = InputFrame.unpack(int(packed[id]))
+	return out
+
+
+func brains_for(m: MatchSim, seed_value: int) -> Dictionary:
+	var out := {}
+	for id: int in m.ids():
+		out[id] = BotBrain.new(seed_value * 31 + id + 1000)
+	return out
+
+
+func sum_of(m: MatchSim) -> int:
+	return SimState.checksum(SimState.capture(m))
+
+
+## A recorded game: packed inputs per tick for every fighter, made by bots.
+func record(m: MatchSim, ticks: int, seed_value: int) -> Array[Dictionary]:
+	var brains := brains_for(m, seed_value)
+	var out: Array[Dictionary] = []
+	for i in ticks:
+		var inp := bot_inputs(m, brains)
+		out.append(inp)
+		m.step(frames_of(inp))
+	return out
+
+
+# --- Input packing ---------------------------------------------------------------
+
+func test_input_pack_round_trip() -> void:
+	print("rollback: an input packs into one int and back, the same on every peer")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var stable := true
+	var close := true
+	for i in 500:
+		var f := InputFrame.new()
+		f.move = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)).limit_length(1.0)
+		f.aim = Vector2.from_angle(rng.randf() * TAU) if rng.randf() < 0.8 else Vector2.ZERO
+		f.swing = rng.randf() < 0.5
+		f.dodge = rng.randf() < 0.3
+		f.parry = rng.randf() < 0.3
+		f.signature = rng.randf() < 0.3
+		var v := f.pack()
+		var u := InputFrame.unpack(v)
+		stable = stable and u.pack() == v
+		close = close and u.move.distance_to(f.move) < 0.02 and u.aim.distance_to(f.aim) < 0.01 \
+			and u.swing == f.swing and u.dodge == f.dodge and u.parry == f.parry and u.signature == f.signature
+	t.check(stable, "unpacking and packing again gives the same int")
+	t.check(close, "the stick and aim survive to within a hair, the buttons exactly")
+	var q := InputFrame.new()
+	q.quit = true
+	t.check(InputFrame.unpack(q.pack()).quit and not InputFrame.unpack(0).quit, "the quit flag packs too")
+	var idle := InputFrame.unpack(InputFrame.NEUTRAL)
+	t.check(InputFrame.new().pack() == InputFrame.NEUTRAL and idle.move == Vector2.ZERO and idle.aim == Vector2.ZERO \
+		and not idle.swing, "0 is the idle frame (what a peer is predicted with before any input)")
+	t.check(InputFrame.unpack(-1).move.length() <= 1.0001, "any int is a valid input (a bad packet cannot break the rules)")
+	t.done()
+
+
+# --- Determinism and save/restore ------------------------------------------------
+
+## Every arena, every animal (four a Round, with Twists, bots throwing
+## Signatures and Combos): two simulations fed the same inputs agree tick by
+## tick, and a state saved mid-fight and restored (through the network form)
+## carries on exactly like the original.
+func test_determinism_every_arena_and_animal() -> void:
+	print("rollback: same inputs give the same checksum every tick, on every arena with all twelve animals")
+	var animals: Array = Rules.ANIMALS.keys()
+	var arenas: Array = Rules.ARENAS.keys()
+	var sigs := {}
+	var combos := {}
+	var differ := 0
+	var restored_ok := true
+	var ticks := 0
+	for ai in arenas.size():
+		var picks: Array = []
+		for k in 4:
+			picks.append(animals[(ai * 4 + k) % animals.size()])
+		var a := make_match(picks, arenas[ai], 100 + ai)
+		var b := make_match(picks, arenas[ai], 100 + ai)
+		var brains := brains_for(a, ai)
+		var saved: Array = []
+		var after_save: Array[int] = []
+		var replay: Array[Dictionary] = []
+		for i in 1500:
+			var inp := bot_inputs(a, brains)
+			if i == 500:
+				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			a.step(frames_of(inp))
+			b.step(frames_of(inp))
+			ticks += 1
+			if sum_of(a) != sum_of(b):
+				differ += 1
+			if i >= 500 and i < 600:
+				replay.append(inp)
+				after_save.append(sum_of(a))
+			for ev: Dictionary in a.events:
+				var id := int(ev.get("id", 0))
+				if id <= 0:
+					continue
+				var animal := String(a.roster[id - 1]["animal"])
+				if String(ev["t"]) == "sig":
+					sigs[animal] = int(sigs.get(animal, 0)) + 1
+				elif String(ev["t"]) == "combo":
+					combos[animal] = int(combos.get(animal, 0)) + 1
+		var c := SimState.restore(saved) as MatchSim
+		for i in replay.size():
+			c.step(frames_of(replay[i]))
+			if sum_of(c) != after_save[i]:
+				restored_ok = false
+	t.check(differ == 0, "%d ticks on %d arenas, checksums never differ (%d did)" % [ticks, arenas.size(), differ])
+	t.check(restored_ok, "a state restored from its saved bytes carries on exactly like the original")
+	t.check(sigs.size() == animals.size(), "all twelve Signatures were used (%s)" % str(sigs))
+	t.check(combos.size() == animals.size(), "all twelve Combos were thrown (%s)" % str(combos))
+	t.done()
+
+
+func test_restore_into_keeps_the_object() -> void:
+	print("rollback: restoring into the running MatchSim rewinds it in place")
+	var m := make_match(["panda", "monkey", "duck", "frog"], "lantern_raft", 7)
+	var inputs := record(m, 200, 3)
+	var at := SimState.capture(m)
+	var sum := sum_of(m)
+	var more := record(m, 120, 4)
+	t.check(sum_of(m) != sum, "the state moved on")
+	var keep := m
+	SimState.restore_into(m, at)
+	t.check(m == keep and sum_of(m) == sum, "restored in place to the saved checksum")
+	t.check(more.size() == 120 and inputs.size() == 200, "recorded the inputs")
+	t.done()
+
+
+# --- Rollback -----------------------------------------------------------------
+
+## One player's inputs arrive late and out of order; the session predicts,
+## rolls back and ends exactly where a session with every input on time does.
+func test_late_inputs_roll_back_to_the_on_time_result() -> void:
+	print("rollback: late inputs are rolled back to the same state as on-time inputs")
+	var animals := ["rhino", "mouse", "crane", "tiger"]
+	var rec := record(make_match(animals, "volcano_rim", 21), 900, 9)
+	var on_time := RollbackSession.new(make_match(animals, "volcano_rim", 21))
+	var late := RollbackSession.new(make_match(animals, "volcano_rim", 21))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var pending: Array = []  # [due tick, tick, value] for fighter 2
+	var sums_on := {}
+	var sums_late := {}
+	var fights := 0
+	var fights_on := 0
+	for i in rec.size():
+		for id: int in rec[i]:
+			on_time.add_canonical(id, i, int(rec[i][id]))
+			if id == 2:
+				pending.append([i + rng.randi_range(0, 7), i, int(rec[i][id])])
+			else:
+				late.add_canonical(id, i, int(rec[i][id]))
+		pending.shuffle()
+		for p: Array in pending.duplicate():
+			if int(p[0]) <= i:
+				late.add_canonical(2, int(p[1]), int(p[2]))
+				pending.erase(p)
+		on_time.advance()
+		late.advance()
+		sums_on.merge(on_time.checksums)
+		sums_late.merge(late.checksums)
+		for ev: Dictionary in late.take_ui_events():
+			fights += 1 if String(ev["t"]) == "fight" else 0
+		for ev: Dictionary in on_time.take_ui_events():
+			fights_on += 1 if String(ev["t"]) == "fight" else 0
+	for p: Array in pending:
+		late.add_canonical(2, int(p[1]), int(p[2]))
+	late.catch_up()
+	sums_late.merge(late.checksums)
+	var same := 0
+	var differ := 0
+	for k: int in sums_on:
+		if sums_late.has(k):
+			if int(sums_late[k]) == int(sums_on[k]):
+				same += 1
+			else:
+				differ += 1
+	t.check(late.rollbacks > 50, "the late session rolled back (%d times, %d ticks re-simulated, deepest %d)" % [
+		late.rollbacks, late.resim_ticks, late.max_depth])
+	t.check(same >= 25 and differ == 0, "every confirmed checksum matches the on-time session (%d same, %d differ)" % [same, differ])
+	t.check(sum_of(late.match_sim) == sum_of(on_time.match_sim), "and the final state is identical")
+	t.check(fights == fights_on and fights >= 1, "each Round's Hajime was shown once despite rollbacks (%d, %d on time)" % [fights, fights_on])
+	t.check(late.stalls == 0, "a delay within the window never makes it wait")
+	t.done()
+
+
+func test_session_waits_past_the_window() -> void:
+	print("rollback: a peer predicts at most the rollback window ahead, then waits")
+	var s := RollbackSession.new(make_match(["panda", "bear"], "dojo", 1, false))
+	var ran := 0
+	for i in 30:
+		s.add_canonical(1, i, 0)
+		if s.advance():
+			ran += 1
+	t.check(ran == Rules.NET_ROLLBACK_WINDOW, "with fighter 2's inputs missing it ran %d ticks, then waited" % ran)
+	for i in 30:
+		s.add_canonical(2, i, 0)
+	t.check(s.advance() and s.tick == ran + 1, "it goes on once they arrive")
+	t.done()
+
+
+# --- Peers over a lag simulator ---------------------------------------------------
+
+## Delivers messages after a latency with jitter; drops unreliable ones (and
+## ones overtaken by a newer one on the same line, like ENet's
+## unreliable_ordered). Each message goes through var_to_bytes as on the wire.
+class LagSim:
+	var now: float = 0.0  ## ms
+	var latency: float = 50.0  ## one way, ms
+	var jitter: float = 0.0  ## +- ms
+	var loss: float = 0.0
+	var rng := RandomNumberGenerator.new()
+	var sent: int = 0
+	var lost: int = 0
+	var bytes: int = 0
+	var _queue: Array = []  ## [due, n, line, seq, reliable, callable, data]
+	var _n: int = 0
+	var _seq: Dictionary = {}
+	var _rel_due: Dictionary = {}
+	var _newest: Dictionary = {}
+
+	func send(line: String, reliable: bool, cb: Callable, data: Variant) -> void:
+		sent += 1
+		var wire := var_to_bytes(data)
+		bytes += wire.size()
+		if not reliable and rng.randf() < loss:
+			lost += 1
+			return
+		var due := now + latency + rng.randf_range(-jitter, jitter)
+		var key := line + ("/r" if reliable else "/u")
+		if reliable:
+			due = maxf(due, float(_rel_due.get(key, 0.0)))
+			_rel_due[key] = due
+		var s := int(_seq.get(key, 0))
+		_seq[key] = s + 1
+		_queue.append([due, _n, key, s, reliable, cb, bytes_to_var(wire)])
+		_n += 1
+
+	func clear() -> void:
+		_queue.clear()
+
+	func update() -> void:
+		_queue.sort_custom(func(a: Array, b: Array) -> bool:
+			return float(a[0]) < float(b[0]) or (float(a[0]) == float(b[0]) and int(a[1]) < int(b[1])))
+		while not _queue.is_empty() and float(_queue[0][0]) <= now:
+			var m: Array = _queue.pop_front()
+			if not bool(m[4]):
+				if int(_newest.get(m[2], -1)) > int(m[3]):
+					continue  # overtaken: unreliable_ordered drops it
+				_newest[m[2]] = int(m[3])
+			(m[5] as Callable).call(m[6])
+
+
+## One joined player: a ClientLink played by a bot, wired to the host through the LagSim.
+class Peer:
+	var id: int
+	var link: ClientLink = null
+	var brain: BotBrain
+	var room: Room
+	var lag: LagSim
+	var sums: Dictionary = {}
+	var spoil_at: int = -1  ## tick (of this peer) at which to feed it a wrong input (a desync)
+	var spoiled_at: int = -1
+
+	func _init(peer_id: int, host: Room, sim_lag: LagSim) -> void:
+		id = peer_id
+		room = host
+		lag = sim_lag
+		brain = BotBrain.new(peer_id * 7 + 3)
+
+	func on_host(kind: String, data: Variant) -> void:
+		match kind:
+			"match_start":
+				link = ClientLink.new(Room.match_from(data), id, int(data["delay"]))
+				link.send = _to_host
+				var l := lag
+				link.clock = func() -> float: return l.now
+			"relay":
+				if link != null:
+					link.receive_relay(data)
+			"resync":
+				if link != null:
+					link.receive_resync(data)
+
+	func _to_host(kind: String, data: Variant) -> void:
+		var r := room
+		var me := id
+		if kind == "inputs":
+			lag.send("c%d" % me, false, func(x: Variant) -> void: r.receive_inputs(me, x), data)
+		else:
+			lag.send("c%d" % me, true, func(x: Variant) -> void: r.receive_checksum(me, int(x[0]), int(x[1])), data)
+
+	func tick() -> void:
+		if link == null:
+			return
+		var s := link.session
+		if spoil_at >= 0 and s.tick >= spoil_at and s.tick < spoil_at + 10:
+			# Everyone else's inputs, decided wrongly here for a few ticks (one
+			# alone may change nothing, on a fighter already out or stunned):
+			# this peer drifts out of step.
+			var bad := InputFrame.new()
+			bad.signature = true
+			bad.dodge = true
+			bad.move = Vector2(1, 0) if s.tick % 2 == 0 else Vector2(0, -1)
+			for other: int in s.ids():
+				if other != id and s.add_canonical(other, s.known(other) + 1, bad.pack()):
+					spoiled_at = maxi(spoiled_at, s.known(other))
+		link.set_input(brain.think_in_sim(s.match_sim.sim, id))
+		link.physics_tick()
+		sums.merge(s.checksums)
+
+
+## A whole run: a host Room (playing itself when `host_plays`, with `bots`
+## bots) and `joined` joined players, over a LagSim; `ticks` ticks or until
+## the Match ends. Returns the numbers.
+func run_peers(host_plays: bool, bots: int, joined: int, latency: float, jitter: float, loss: float,
+		ticks: int, seed_value: int, spoil := false) -> Dictionary:
+	var lag := LagSim.new()
+	lag.latency = latency
+	lag.jitter = jitter
+	lag.loss = loss
+	lag.rng.seed = seed_value
+	var room := Room.new("TEST")
+	room._rng.seed = seed_value
+	room.arena_choice = Rules.RANDOM_ARENA
+	room.twists = true
+	var animals: Array = Rules.ANIMALS.keys()
+	var peers: Dictionary = {}
+	room.clock = func() -> float: return lag.now
+	room.send = func(peer: int, kind: String, data: Variant) -> void:
+		if peers.has(peer):
+			var p: Peer = peers[peer]
+			lag.send("h%d" % peer, kind != "relay", func(x: Variant) -> void: p.on_host(kind, x), data)
+	var host_brain := BotBrain.new(seed_value + 1)
+	if host_plays:
+		room.local_id = 1
+		room.add_player(1, "Host", animals[seed_value % animals.size()])
+	for i in joined:
+		var id := 2 + i
+		room.add_player(id, "P%d" % id, animals[(seed_value + 3 * id) % animals.size()])
+		peers[id] = Peer.new(id, room, lag)
+	if spoil:
+		(peers[2] as Peer).spoil_at = 200
+	for i in bots:
+		room.add_bot()
+	room.start_match()
+	var host_sums := {}
+	var frame_ms: Array[float] = []
+	var n := 0
+	while n < ticks and room.in_match:
+		lag.now += TICK_MS
+		lag.update()
+		var t0 := Time.get_ticks_usec()
+		for id: int in peers:
+			(peers[id] as Peer).tick()
+		frame_ms.append((Time.get_ticks_usec() - t0) / 1000.0 / maxf(1.0, float(peers.size())))
+		if host_plays and room.session != null:
+			room.set_local_input(host_brain.think_in_sim(room.sim, 1))
+		if room.session != null:
+			host_sums.merge(room.session.checksums)
+		room.tick()
+		if room.session != null:
+			host_sums.merge(room.session.checksums)
+		n += 1
+	var same := 0
+	var differ := 0
+	var differ_after := 0  # after the spoiled peer's resync had time to land
+	var rollbacks := 0
+	var resim := 0
+	var deepest := 0
+	var stalls := 0
+	var waited := 0
+	var rtt := 0.0
+	var resyncs := 0
+	var settle := -1
+	for id: int in peers:
+		var p: Peer = peers[id]
+		if p.link == null:
+			continue
+		var s := p.link.session
+		rollbacks += s.rollbacks
+		resim += s.resim_ticks
+		deepest = maxi(deepest, s.max_depth)
+		stalls += s.stalls
+		waited += p.link.ticks_waited
+		rtt = maxf(rtt, p.link.rtt)
+		resyncs += s.resyncs
+		if p.spoiled_at >= 0:
+			settle = p.spoiled_at + 3 * Rules.TICK_RATE
+		for k: int in p.sums:
+			if host_sums.has(k):
+				if int(p.sums[k]) == int(host_sums[k]):
+					same += 1
+				else:
+					differ += 1
+					if settle >= 0 and k > settle:
+						differ_after += 1
+	frame_ms.sort()
+	room.send = Callable()  # the closures hold the peers, which hold the Room: let them go
+	room.clock = Callable()
+	var result := {"ticks": n, "same": same, "differ": differ, "differ_after": differ_after, "rollbacks": rollbacks,
+		"resim": resim, "deepest": deepest, "stalls": stalls, "waited": waited, "rtt_ticks": rtt,
+		"stand_ins": room.stand_ins, "resyncs_sent": room.resyncs_sent, "resyncs": resyncs,
+		"lost": lost_of(lag), "sent": lag.sent, "kb_per_s": lag.bytes / 1024.0 / (n * Rules.DT),
+		"host_rollbacks": room.session.rollbacks if room.session != null else -1,
+		"peer_ms_p50": frame_ms[frame_ms.size() / 2] if not frame_ms.is_empty() else 0.0,
+		"peer_ms_max": frame_ms.back() if not frame_ms.is_empty() else 0.0,
+		"match_over": not room.in_match}
+	for id: int in peers:  # break the Peer -> ClientLink -> send -> Peer cycles
+		var p: Peer = peers[id]
+		if p.link != null:
+			p.link.send = Callable()
+			p.link.clock = Callable()
+		p.room = null
+	peers.clear()
+	lag.clear()
+	return result
+
+
+func lost_of(lag: LagSim) -> int:
+	return lag.lost
+
+
+func report(label: String, r: Dictionary) -> String:
+	return "%s: %d ticks, %d checksums agree, %d differ; rollbacks %d (avg %.1f ticks, deepest %d), waits %d, " % [
+		label, r["ticks"], r["same"], r["differ"], r["rollbacks"],
+		float(r["resim"]) / maxf(1.0, float(r["rollbacks"])), r["deepest"], r["waited"]] \
+		+ "rtt %.1f ticks, stand-ins %d, resyncs %d, %d/%d packets lost, %.1f KiB/s, peer tick p50 %.2f ms max %.2f ms" % [
+		r["rtt_ticks"], r["stand_ins"], r["resyncs_sent"], r["lost"], r["sent"], r["kb_per_s"],
+		r["peer_ms_p50"], r["peer_ms_max"]]
+
+
+func test_peers_dedicated_host_two_players() -> void:
+	print("rollback: a dedicated host and two players, 40 ms each way, jitter and loss")
+	var r := run_peers(false, 0, 2, 40.0, 10.0, 0.02, 1500, 3)
+	print("  ", report("2 players", r))
+	t.check(r["same"] > 50 and r["differ"] == 0, "every peer's checksums match the host's")
+	t.check(int(r["resyncs_sent"]) == 0 and int(r["stand_ins"]) == 0, "no resync and no stand-in input was needed")
+	t.check(int(r["waited"]) <= 5, "the players hardly ever waited for inputs (%d ticks)" % r["waited"])
+	t.check(int(r["rollbacks"]) > 0, "the players rolled back")
+	t.done()
+
+
+func test_peers_player_host_bot_and_two_players() -> void:
+	print("rollback: a hosting player, a bot and two players, 80 ms each way, heavy jitter and 5% loss")
+	var r := run_peers(true, 1, 2, 80.0, 30.0, 0.05, 1500, 8)
+	print("  ", report("host+bot+2", r))
+	t.check(r["same"] > 50 and r["differ"] == 0, "every peer's checksums match the host's")
+	t.check(int(r["resyncs_sent"]) == 0, "no resync was needed")
+	t.check(int(r["deepest"]) <= Rules.NET_ROLLBACK_WINDOW, "no rollback deeper than the window")
+	t.check(int(r["waited"]) <= 30, "the players seldom waited for inputs (%d ticks)" % r["waited"])
+	t.done()
+
+
+func test_peers_four_players_bad_connection() -> void:
+	print("rollback: a hosting player and three players, 120 ms each way, jitter and 10% loss")
+	var r := run_peers(true, 0, 3, 120.0, 40.0, 0.10, 1500, 13)
+	print("  ", report("4 players", r))
+	t.check(r["same"] > 50 and r["differ"] == 0, "every peer's checksums match the host's")
+	t.check(int(r["resyncs_sent"]) == 0, "no resync was needed")
+	t.done()
+
+
+func test_peers_whole_match_ends_for_everyone() -> void:
+	print("rollback: a whole Match between a hosting player and a joined player ends with one result")
+	var r := run_peers(true, 0, 1, 30.0, 5.0, 0.01, 60 * 60 * Rules.TICK_RATE, 2)
+	print("  ", report("full match", r))
+	t.check(bool(r["match_over"]), "the Match ended")
+	t.check(r["differ"] == 0 and r["same"] > 50, "and every checksum on the way agreed")
+	t.done()
+
+
+func test_peers_desync_is_detected_and_resynced() -> void:
+	print("rollback: a peer that drifts out of step is caught by checksum and gets the host's state")
+	var r := run_peers(false, 1, 2, 40.0, 10.0, 0.02, 900, 5, true)
+	print("  ", report("desync", r))
+	t.check(int(r["differ"]) > 0, "the spoiled peer's checksum differed from the host's")
+	t.check(int(r["resyncs_sent"]) >= 1 and int(r["resyncs"]) >= 1, "the host sent its state and the peer took it")
+	t.check(int(r["differ_after"]) == 0, "after the resync its checksums agree again")
+	t.done()
+
+
+## Esc in a Match (Net.end_match): the host stops the Match for everyone, no
+## winner, back to fighter select; a new Match can start right away.
+func test_end_match_early_returns_everyone_to_the_lobby() -> void:
+	print("rollback: a player's Esc ends the Match for the whole Room, no winner")
+	var room := Room.new("TEST")
+	var sent: Array = []
+	room.send = func(peer: int, kind: String, data: Variant) -> void: sent.append([peer, kind, data])
+	room.local_id = 1
+	room.add_player(1, "Host", "panda")
+	room.add_player(2, "P2", "tiger")
+	room.add_bot()
+	room.start_match()
+	for i in 40:
+		room.tick()
+	sent.clear()
+	room.end_match_early()
+	room.tick()  # nothing to run, and no error
+	var lobby := sent.filter(func(m: Array) -> bool:
+		return String(m[1]) == "room_state" and String((m[2] as Dictionary)["phase"]) == "lobby")
+	t.check(not room.in_match and room.session == null and room.match_winner == Room.NO_ONE,
+		"the Match is over with no winner")
+	t.check(lobby.size() == 2, "both players were sent the lobby (%d)" % lobby.size())
+	t.check(room.start_match() == "" and room.in_match and room.session != null, "and a new Match starts")
+	room.send = Callable()
+	t.done()
+
+
+# --- Cost -----------------------------------------------------------------------
+
+func test_rollback_cost_fits_a_frame() -> void:
+	print("rollback: re-simulating the window with four fighters mid-fight fits easily in a 60 Hz frame")
+	var m := make_match(["panda", "rhino", "monkey", "duck"], "lantern_raft", 4)
+	var rec := record(m, 300, 6)  # well into the fight
+	var brains := brains_for(m, 77)
+	var window := Rules.NET_ROLLBACK_WINDOW
+	var inputs: Array[Dictionary] = []
+	for i in window:
+		inputs.append(bot_inputs(m, brains))
+	var at := SimState.capture(m)
+	var times: Array[float] = []
+	var step_only: Array[float] = []
+	for k in 60:
+		var t0 := Time.get_ticks_usec()
+		SimState.restore_into(m, at)
+		for i in window:
+			SimState.capture(m)  # a rollback saves every tick it re-simulates
+			m.step(frames_of(inputs[i]))
+		times.append((Time.get_ticks_usec() - t0) / 1000.0)
+		SimState.restore_into(m, at)
+		var t1 := Time.get_ticks_usec()
+		for i in window:
+			m.step(frames_of(inputs[i]))
+		step_only.append((Time.get_ticks_usec() - t1) / 1000.0 / window)
+	times.sort()
+	step_only.sort()
+	var median := times[times.size() / 2]
+	var cap := 0.0
+	for i in 50:
+		var t2 := Time.get_ticks_usec()
+		SimState.capture(m)
+		cap += (Time.get_ticks_usec() - t2) / 1000.0
+	print("  rollback of %d ticks, 4 fighters: median %.2f ms, worst %.2f ms; one tick %.3f ms, one save %.3f ms (%d recorded ticks)" % [
+		window, median, times.back(), step_only[step_only.size() / 2], cap / 50.0, rec.size()])
+	t.check(median < 8.0, "median %.2f ms, under half of a 16.7 ms frame" % median)
+	t.done()

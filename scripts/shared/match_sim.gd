@@ -1,0 +1,206 @@
+class_name MatchSim
+extends RefCounted
+## A whole Match as one deterministic simulation (ADR 0011): its Rounds one
+## after another, the arena each is fought on, who has won how many and when
+## the Match is over. Every peer runs it from the same seed and the same
+## inputs (RollbackSession), so it must only depend on those: no wall clock,
+## no unseeded randomness, nothing a single machine knows. SimState saves and
+## restores all of it for rollback.
+
+const NO_ONE := -1
+
+## [{"id": int, "animal": String, "team": int}, ...] in join order (team is
+## Rules.NO_TEAM outside Teams mode). Fixed for the Match.
+var roster: Array = []
+var arena_choice: String = Rules.RANDOM_ARENA
+var twists_on: bool = Rules.TWISTS_DEFAULT_ON
+var teams_on: bool = false
+var tick: int = 0  ## ticks stepped so far
+var round_number: int = 0
+var wins: Dictionary = {}  ## fighter id -> Rounds won (in Teams mode, the team's score)
+var team_wins: Array = [0, 0]
+var match_winner: int = NO_ONE
+var match_team: int = Rules.NO_TEAM
+var finished: bool = false  ## the Match is over and its last wait has passed
+var over_time: float = 0.0  ## seconds the current Round has been over
+var left: Dictionary = {}  ## fighter id -> the tick its player left the Match
+## Debug (--demo-smash on the host): the host's setting, so every peer plays it.
+var demo_smash: bool = false
+var sim: RoundSim = null
+## This tick's events: the Round's own (RoundSim.events) plus the Match's
+## ("round_over", "match_over", "left"). For effects, scoring and logs only.
+var events: Array = []
+
+var _rng := RandomNumberGenerator.new()
+var _last_arena: String = ""
+
+
+## entries: [{"id", "animal", "team"?}, ...]; seed: from the host.
+func setup(entries: Array, choice: String, twists: bool, teams: bool, seed_value: int) -> void:
+	roster.clear()
+	for e: Dictionary in entries:
+		roster.append({"id": int(e["id"]), "animal": Rules.clean_animal(String(e["animal"])),
+			"team": int(e.get("team", Rules.NO_TEAM)) if teams else Rules.NO_TEAM})
+		wins[int(e["id"])] = 0
+	arena_choice = Rules.clean_arena_choice(choice)
+	twists_on = twists
+	teams_on = teams
+	_rng.seed = seed_value
+	_start_round()
+
+
+## The fighter ids of the Match, in roster order (bots included).
+func ids() -> Array[int]:
+	var out: Array[int] = []
+	for e: Dictionary in roster:
+		out.append(int(e["id"]))
+	return out
+
+
+## inputs: fighter id -> InputFrame for this tick. A frame with `quit` set
+## means its player has left the Match: the fighter is eliminated.
+func step(inputs: Dictionary) -> void:
+	tick += 1
+	events = []
+	if finished:
+		return
+	var quitters: Array[int] = []
+	for id: int in inputs:
+		var f: InputFrame = inputs[id]
+		if f.quit and not left.has(id) and wins.has(id):
+			left[id] = tick
+			quitters.append(id)
+	var was_over := sim.phase == RoundSim.Phase.OVER
+	Rules.demo_smash = demo_smash  # RoundSim reads it; one Match per process
+	sim.step(inputs)
+	events = sim.events.duplicate()
+	for id in quitters:
+		events.append({"t": "left", "id": id})
+		var before := sim.events.size()
+		sim.eliminate(id)
+		events.append_array(sim.events.slice(before))
+	if not quitters.is_empty() and not _can_go_on():
+		_end(true)
+		return
+	if sim.phase != RoundSim.Phase.OVER:
+		return
+	if not was_over:
+		_on_round_over()
+	over_time += Rules.DT
+	var wait := Rules.MATCH_OVER_TIME if match_winner != NO_ONE else Rules.ROUND_OVER_TIME
+	if over_time >= wait - 0.0001:
+		if match_winner != NO_ONE:
+			_end(false)
+		else:
+			_start_round()
+
+
+## Whether enough players are left to play on (Room's old rule: at least
+## MIN_PLAYERS, and in Teams mode someone on each team).
+func _can_go_on() -> bool:
+	var count := 0
+	var sides := {}
+	for e: Dictionary in roster:
+		if not left.has(int(e["id"])):
+			count += 1
+			sides[int(e["team"])] = true
+	if count < Rules.MIN_PLAYERS:
+		return false
+	return not teams_on or sides.size() >= Rules.TEAM_COUNT
+
+
+func _end(abandoned: bool) -> void:
+	finished = true
+	if abandoned:
+		match_winner = NO_ONE
+		match_team = Rules.NO_TEAM
+	events.append({"t": "match_over", "w": match_winner, "team": match_team, "abandoned": abandoned})
+
+
+func _start_round() -> void:
+	round_number += 1
+	over_time = 0.0
+	var entries: Array = []
+	for e: Dictionary in roster:
+		if left.has(int(e["id"])):
+			continue  # a player who left does not come back next Round
+		var x := {"id": int(e["id"]), "animal": String(e["animal"])}
+		if teams_on:
+			x["team"] = int(e["team"])
+		entries.append(x)
+	if teams_on:
+		# Teammates spawn side by side, facing the other team across the arena.
+		# Sorted stably by team, keeping join order within a team.
+		var by_team: Array = []
+		for t in Rules.TEAM_COUNT:
+			for x: Dictionary in entries:
+				if int(x["team"]) == t:
+					by_team.append(x)
+		entries = by_team
+	sim = RoundSim.new()
+	sim.setup(entries, _pick_arena())
+	sim.twists.enabled = twists_on
+	sim.twists.seed_with(_rng.randi())
+	events.append({"t": "round_start", "rn": round_number, "a": sim.hazard.arena_id})
+
+
+## The chosen arena, or with "random" any arena but the last one played.
+func _pick_arena() -> String:
+	var arena := arena_choice
+	if arena == Rules.RANDOM_ARENA:
+		var pool: Array = Rules.ARENAS.keys()
+		if pool.size() > 1:
+			pool.erase(_last_arena)
+		arena = String(pool[_rng.randi_range(0, pool.size() - 1)])
+	_last_arena = arena
+	return arena
+
+
+func _on_round_over() -> void:
+	if sim.is_draw:
+		pass
+	elif teams_on and sim.winner_team != Rules.NO_TEAM:
+		# A team's Round: every member's wins show the team's score.
+		var t := sim.winner_team
+		team_wins[t] = int(team_wins[t]) + 1
+		for e: Dictionary in roster:
+			if int(e["team"]) == t:
+				wins[int(e["id"])] = int(team_wins[t])
+		if int(team_wins[t]) >= Rules.WINS_TO_MATCH:
+			match_winner = sim.winner
+			match_team = t
+	elif wins.has(sim.winner):
+		wins[sim.winner] = int(wins[sim.winner]) + 1
+		if int(wins[sim.winner]) >= Rules.WINS_TO_MATCH:
+			match_winner = sim.winner
+	events.append({"t": "round_over", "rn": round_number, "w": sim.winner, "team": sim.winner_team,
+		"d": sim.is_draw, "mw": match_winner})
+
+
+## What a player sees of this tick, in the snapshot format the client draws
+## (the dedicated server's old snapshot, see ADR 0011): ev holds `events`.
+## viewer: the fighter it is for; a Monkey hidden in its Hair Clone is shown to
+## the viewer's opponents on its decoy's spot (ADR 0008).
+func snapshot(viewer: int, ev: Array = events) -> Dictionary:
+	var fighters: Array = []
+	var hidden := false
+	for id in sim.fighters:
+		if (sim.fighters[id] as Fighter).is_hidden():
+			hidden = true
+	if hidden:
+		fighters = sim.fighters_seen_by(viewer)
+	else:
+		for id in sim.fighters:
+			fighters.append((sim.fighters[id] as Fighter).to_array())
+	var snap := {
+		"k": tick, "rn": round_number, "ph": sim.phase, "pt": sim.phase_time,
+		"ft": sim.fight_time, "r": sim.arena_radius, "sd": sim.sudden_death,
+		"w": sim.winner, "d": sim.is_draw, "mw": match_winner,
+		"f": fighters, "ev": ev,
+		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(), "tw": sim.twists.to_array(),
+		"wt": sim.winner_team, "mt": match_team, "cl": sim.clones_to_array(),
+		"ch": sim.cheese_to_array(), "wins": wins.duplicate(), "tws": team_wins.duplicate(),
+	}
+	if not sim.hazard.puddles.is_empty():
+		snap["pd"] = sim.hazard.puddles_to_packed()
+	return snap

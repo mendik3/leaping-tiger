@@ -1,52 +1,49 @@
 extends Node
-## The headless dedicated server (ADR 0002). Owns every room and steps every
-## running round at Rules.TICK_RATE. It has the final say on everything.
+## Hosts Rooms (ADR 0011): the headless dedicated server, with any number of
+## Rooms, or, in the game of a player who hosts (Net.host_match), just that
+## player's one Room. Each running Room is the host of its Match: it decides
+## and relays every input and keeps time, stepping at Rules.TICK_RATE.
 
 var rooms: Dictionary = {}      ## code -> Room
 var peer_room: Dictionary = {}  ## peer id -> room code
+## The peer id of the player whose game this server runs in (1, the ENet
+## server's own id), or 0 for the dedicated server.
+var local_peer: int = 0
 var _rng := RandomNumberGenerator.new()
 
 
-func start(port: int) -> void:
+func _ready() -> void:
+	process_physics_priority = 100  # after the client has read this tick's input
+
+
+## Starts listening (the dedicated server: --server). Returns whether it could.
+func start(port: int, max_clients: int = 64) -> bool:
 	Net.server = self
-	var err := Net.host(port)
+	var err := Net.host(port, max_clients)
 	if err != OK:
 		printerr("[server] cannot listen on port %d: %s" % [port, error_string(err)])
-		get_tree().quit(1)
-		return
+		return false
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	print("[server] listening on UDP port %d" % port)
-
-
-## Quits once process `pid` (the client that started this server) is gone.
-func watch_parent(pid: int) -> void:
-	var timer := Timer.new()
-	timer.wait_time = 2.0
-	timer.autostart = true
-	timer.timeout.connect(func() -> void:
-		if not _alive(pid):
-			print("[server] parent %d is gone, closing" % pid)
-			get_tree().quit(0))
-	add_child(timer)
-
-
-## OS.is_process_running only knows this process's own children, so on
-## macOS and Linux ask the system instead (kill -0 just checks the pid).
-static func _alive(pid: int) -> bool:
-	if OS.get_name() == "Windows":
-		return OS.is_process_running(pid)
-	return OS.execute("kill", ["-0", str(pid)]) == 0
+	return true
 
 
 func _physics_process(_delta: float) -> void:
 	for code in rooms.keys():
-		(rooms[code] as Room).tick()
+		if rooms.has(code):
+			(rooms[code] as Room).tick()
 
 
 func create_room(peer: int, player_name: String, animal: String) -> void:
 	leave_room(peer)
+	if local_peer != 0 and peer != local_peer:
+		Net.send_error(peer, "Only the host can make a Room here")
+		return
 	var room := Room.new(_new_code())
+	room.clock = func() -> float: return Time.get_ticks_msec() * Engine.time_scale
+	if peer == local_peer:
+		room.local_id = peer
 	rooms[room.code] = room
 	print("[server] room %s created" % room.code)
 	_join(peer, room, player_name, animal)
@@ -55,6 +52,8 @@ func create_room(peer: int, player_name: String, animal: String) -> void:
 func join_room(peer: int, code: String, player_name: String, animal: String) -> void:
 	leave_room(peer)
 	var clean := code.strip_edges().to_upper()
+	if clean.is_empty() and local_peer != 0 and rooms.size() == 1:
+		clean = String(rooms.keys()[0])  # joined by address: the host's one Room
 	if not rooms.has(clean):
 		Net.send_error(peer, "No room with code %s" % clean)
 		return
@@ -149,10 +148,28 @@ func leave_room_request(peer: int) -> void:
 	leave_room(peer)
 
 
-func receive_inputs(peer: int, frames: Array) -> void:
+func receive_inputs(peer: int, data: Dictionary) -> void:
 	var room := _room_of(peer)
 	if room:
-		room.receive_inputs(peer, frames)
+		room.receive_inputs(peer, data)
+
+
+func receive_checksum(peer: int, t: int, h: int) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.receive_checksum(peer, t, h)
+
+
+## The hosting player's input this tick (Net.push_input).
+func set_local_input(f: InputFrame) -> void:
+	var room := _room_of(local_peer)
+	if room:
+		room.set_local_input(f)
+
+
+## The Room the hosting player is in, or null.
+func local_room() -> Room:
+	return _room_of(local_peer)
 
 
 func _join(peer: int, room: Room, player_name: String, animal: String) -> void:

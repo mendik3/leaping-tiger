@@ -2,8 +2,9 @@ class_name MainMenu
 extends Control
 ## The main menu: the logo as the hero on the left and, beside it, a paper
 ## card whose page changes as you go: the main list (Play, Training, Tutorial,
-## Settings, Credits, Quit), Play (Host match, Join by code, Quick match vs
-## bots), the join code, the quick match's bots, and the "coming soon" stubs.
+## Settings, Credits, Quit), Play (Host match, Join, Quick match vs bots),
+## the join page (the host's address, and a Room code for a dedicated
+## server), the quick match's bots, and the "coming soon" stubs.
 ## It only asks; client.gd answers through MatchFlow. Client only.
 ##
 ## Keys, mouse and (later) a gamepad: focus moves with ui_up/ui_down, ui_accept
@@ -194,24 +195,24 @@ func _build_play() -> void:
 	box.add_child(_name_edit)
 	box.add_child(_spacer(4))
 	var host := _entry(box, "Host match", func() -> void:
-		host_requested.emit(player_name(), _addr_edit.text.strip_edges()), "make a Room and share its code", 28)
-	var join := _entry(box, "Join by code", func() -> void: show_page("join"), "a friend's 4-letter code", 28)
+		host_requested.emit(player_name(), ""), "your game hosts: friends join your address", 28)
+	var join := _entry(box, "Join", func() -> void: show_page("join"), "a friend's match, by their address", 28)
 	var quick := _entry(box, "Quick match", func() -> void: show_page("quick"), "you against bots, on this machine", 28)
-	box.add_child(_spacer(2))
-	_caption(box, "Server")
-	_addr_edit = LineEdit.new()
-	_addr_edit.placeholder_text = "Server address"
-	_addr_edit.text = "127.0.0.1"
-	box.add_child(_addr_edit)
 	var back := _back(box, "main")
-	MenuKit.chain_vertical([_name_edit, host, join, quick, _addr_edit, back])
+	MenuKit.chain_vertical([_name_edit, host, join, quick, back])
 	_first["play"] = host
 
 
 func _build_join() -> void:
 	var box := _page_box("join")
-	MenuKit.heading(box, "Join by code", "入", 36)
-	box.add_child(Ornament.new("", "ask your host for the Room code"))
+	MenuKit.heading(box, "Join", "入", 36)
+	box.add_child(Ornament.new("", "ask your host for their address"))
+	_addr_edit = LineEdit.new()
+	_addr_edit.placeholder_text = "Host's address"
+	_addr_edit.text = "127.0.0.1"
+	_addr_edit.text_submitted.connect(func(_t: String) -> void: _join())
+	box.add_child(_addr_edit)
+	_caption(box, "Room code (dedicated server only)")
 	_code_edit = LineEdit.new()
 	_code_edit.placeholder_text = "CODE"
 	_code_edit.max_length = 4
@@ -231,8 +232,8 @@ func _build_join() -> void:
 	go.pressed.connect(_join)
 	box.add_child(go)
 	var back := _back(box, "play")
-	MenuKit.chain_vertical([_code_edit, go, back])
-	_first["join"] = _code_edit
+	MenuKit.chain_vertical([_addr_edit, _code_edit, go, back])
+	_first["join"] = _addr_edit
 
 
 func _join() -> void:

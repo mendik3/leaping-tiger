@@ -1,11 +1,20 @@
 class_name Room
 extends RefCounted
-## A private space joined with a short code (glossary: Room). Holds the players,
-## runs their matches and sends each of them snapshots.
+## A private space joined with a short code (glossary: Room): its players, its
+## settings and, during a Match, the host's side of rollback (ADR 0011). The
+## Room is the Match's host: it decides every fighter's input (each player's
+## own, its bots', or a stand-in for one that came too late), relays them to
+## every player, keeps time and checks that everyone's simulation agrees. It
+## runs in the dedicated server, or in-process in the game of the player who
+## hosts (Net.host_match); every player, the host too, simulates the Match
+## itself from the inputs (RollbackSession).
 
 const CODE_CHARS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const NO_ONE := -1
-
+## A peer that keeps differing from the host gets its state at most this often (s).
+const RESYNC_GAP := 1.0
+## The most inputs of one fighter sent in one relay packet.
+const RELAY_MAX := 60
 
 var code: String
 var in_match: bool = false
@@ -15,20 +24,45 @@ var twists: bool = Rules.TWISTS_DEFAULT_ON  ## random happenings mid-round (glos
 var teams: bool = false  ## Teams mode (glossary: Team): two teams, teammates cannot strike each other
 var team_wins: Array[int] = [0, 0]  ## rounds won by each team this match (teams mode)
 var match_team: int = Rules.NO_TEAM  ## the team that won the match (teams mode)
-var sim: RoundSim = null
-var round_number: int = 0
 var match_winner: int = NO_ONE
+var round_number: int = 0
+## The host's own simulation of the running Match (null in the Room).
+var session: RollbackSession = null
+## The running Round of the host's simulation (null in the Room).
+var sim: RoundSim:
+	get:
+		return session.match_sim.sim if session != null else null
+## The fighter id of the player whose game hosts this Room (Net.host_match),
+## or 0 on the dedicated server. Its input comes from set_local_input().
+var local_id: int = 0
+## How the Room talks to its players: send.call(peer, kind, data), kind one
+## of "room_state", "error", "match_start", "relay", "resync". Defaults to
+## the Net autoload; tests put a lag simulator here.
+var send: Callable = Callable()
+## Input delay in ticks for this Room's Matches (Rules.NET_INPUT_DELAY).
+var input_delay: int = Rules.NET_INPUT_DELAY
+## Inputs the host decided for a player whose own came too late, and resyncs
+## sent, this Match (for logs and tests).
+var stand_ins: int = 0
+var resyncs_sent: int = 0
 var matches_played: int = 0  ## matches finished in this Room (after one, its players see the Rematch screen)
 var ended_early := false  ## the last match was stopped by a player (Room.end_match_early), not won
 var rematch: Dictionary = {}  ## player id -> true: the players who voted for a rematch since the last match
-var _tick: int = 0
-var _over_time: float = 0.0
-var _queues: Dictionary = {}  ## peer id -> InputQueue
 var _rng := RandomNumberGenerator.new()
-var _last_arena: String = ""
 var _hits: Dictionary = {}  ## fighter id -> {"landed", "taken"} this round, for PlaytestLog
 var _bots: Dictionary = {}  ## bot fighter id -> BotBrain, in the order they were added
 var _next_bot_id: int = Rules.BOT_ID_BASE
+var _local_input: int = InputFrame.NEUTRAL  ## the hosting player's latest input, packed
+var _gone: Dictionary = {}  ## fighter id -> true: its player left mid-Match
+var _acks: Dictionary = {}  ## peer -> {fighter id: last tick of its inputs the peer has}
+var _echo: Dictionary = {}  ## peer -> the peer's tick in its latest input packet
+var _checks: Dictionary = {}  ## peer -> {tick: checksum} waiting for the host's own
+var _resync_at: Dictionary = {}  ## peer -> host tick of its last resync
+## The host's clock in milliseconds of game time, for the stand-in deadline:
+## Server sets it (wall clock times Engine.time_scale), a test may put its lag
+## simulator's here. Unset, the deadline counts ticks only.
+var clock: Callable = Callable()
+var _ran_at: Dictionary = {}  ## tick -> clock() when the host first simulated it
 
 
 func _init(room_code: String) -> void:
@@ -47,21 +81,22 @@ func add_player(peer: int, player_name: String, animal: String) -> String:
 		clean = "Player %d" % (players.size() + 1)
 	players[peer] = {"name": clean, "animal": Rules.clean_animal(animal), "wins": 0,
 		"team": _smaller_team(), "bot": false}
-	_queues[peer] = InputQueue.new()
 	rematch.clear()  # a new face: everyone agrees again
 	return ""
 
 
+## A player leaves. Mid-Match their fighter is eliminated on every peer at the
+## same tick: from the next tick the host decides their input as "quit".
 func remove_player(peer: int) -> void:
 	players.erase(peer)
-	_queues.erase(peer)
 	_bots.erase(peer)
+	_acks.erase(peer)
+	_echo.erase(peer)
+	_checks.erase(peer)
+	if in_match and session != null and session.ids().has(peer):
+		_gone[peer] = true
 	rematch.erase(peer)
-	if in_match:
-		sim.eliminate(peer)
-		if players.size() < Rules.MIN_PLAYERS or (teams and _team_sizes().has(0)):
-			_end_match()
-	elif not rematch.is_empty() and rematch_ready() and can_start() == "":
+	if not in_match and not rematch.is_empty() and rematch_ready() and can_start() == "":
 		start_match()  # the one who left was all the others were waiting for
 
 
@@ -216,54 +251,268 @@ func start_match() -> String:
 		return why
 	rematch.clear()
 	ended_early = false
+	var entries: Array = []
 	for id in players:
 		players[id]["wins"] = 0
+		entries.append({"id": id, "animal": players[id]["animal"], "team": int(players[id]["team"])})
 	team_wins = [0, 0]
 	in_match = true
 	match_winner = NO_ONE
 	match_team = Rules.NO_TEAM
 	round_number = 0
+	stand_ins = 0
+	resyncs_sent = 0
+	_gone.clear()
+	_acks.clear()
+	_echo.clear()
+	_checks.clear()
+	_resync_at.clear()
+	_ran_at.clear()
+	_hits.clear()
+	var start := {"seed": _rng.randi(), "entries": entries, "arena": arena_choice, "twists": twists,
+		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash}
+	session = RollbackSession.new(match_from(start))
 	print("[room %s] match started with %d players" % [code, players.size()])
-	_start_round()
+	for id in players:
+		if not _bots.has(id):
+			_send(id, "match_start", start)
 	broadcast_state()
+	_log_round_start()
 	return ""
 
 
-func receive_inputs(peer: int, frames: Array) -> void:
-	if not _queues.has(peer):
+## The MatchSim a "match_start" message describes, as every peer builds it.
+static func match_from(start: Dictionary) -> MatchSim:
+	var m := MatchSim.new()
+	m.setup(start["entries"], String(start["arena"]), bool(start["twists"]), bool(start["teams"]), int(start["seed"]))
+	m.demo_smash = bool(start.get("demo_smash", false))
+	return m
+
+
+## The hosting player's input this tick (Net.push_input on the host).
+func set_local_input(f: InputFrame) -> void:
+	_local_input = f.pack()
+
+
+## A player's input packet: {"ct": their tick, "s": the tick of the first
+## input, "f": PackedInt64Array of packed inputs, "a": {fighter id: the last
+## tick of its inputs they have}}. Inputs for ticks the host has already
+## decided are ignored (too late: the host's stand-in stays).
+func receive_inputs(peer: int, data: Dictionary) -> void:
+	if not in_match or session == null or not players.has(peer) or _gone.has(peer) or _bots.has(peer):
 		return
-	var q: InputQueue = _queues[peer]
-	for a in frames.slice(0, 8):
-		if a is Array:
-			var f := InputFrame.from_array(a)
-			if f != null:
-				q.push(f)
+	_echo[peer] = int(data.get("ct", 0))
+	var acks: Dictionary = _acks.get(peer, {})
+	var a: Variant = data.get("a", {})
+	if a is Dictionary:
+		for id: Variant in a:
+			if typeof(id) == TYPE_INT and session.ids().has(int(id)):
+				acks[int(id)] = maxi(int(acks.get(int(id), -1)), int(a[id]))
+	_acks[peer] = acks
+	var f: Variant = data.get("f")
+	if not (f is PackedInt64Array):
+		return
+	var frames: PackedInt64Array = f
+	var s := int(data.get("s", 0))
+	var newest := session.tick + Rules.NET_MAX_AHEAD
+	for i in mini(frames.size(), RELAY_MAX):
+		var t := s + i
+		if t > newest:
+			break
+		session.add_canonical(peer, t, frames[i] & ~InputFrame.QUIT_BIT)  # only the host says who left
+
+
+## A player's checksum of their confirmed state after tick t (Rules.NET_CHECKSUM_EVERY).
+func receive_checksum(peer: int, t: int, h: int) -> void:
+	if not in_match or session == null or not players.has(peer):
+		return
+	var c: Dictionary = _checks.get(peer, {})
+	if c.size() < 64:
+		c[t] = h
+	_checks[peer] = c
 
 
 func tick() -> void:
+	if not in_match or session == null:
+		return
+	var at := session.tick + input_delay  # the inputs read now are simulated at this tick
+	if local_id != 0 and players.has(local_id) and session.ids().has(local_id):
+		_decide(local_id, at, _local_input)
+	for id: int in _bots:
+		if session.ids().has(id):
+			_decide(id, at, (_bots[id] as BotBrain).think_in_sim(sim, id).pack())
+	var quit := InputFrame.new()
+	quit.quit = true
+	for id: int in _gone:
+		_decide(id, at, quit.pack())
+	_stand_ins()
+	if session.advance() and clock.is_valid():
+		_ran_at[session.tick - 1] = float(clock.call())
+	_relay()  # first: the inputs that confirm a Match's end reach everyone too
+	_on_confirmed(session.take_confirmed_events())
 	if not in_match:
 		return
-	_tick += 1
-	var inputs := {}
-	for id in players:
-		if _bots.has(id):
-			inputs[id] = (_bots[id] as BotBrain).think_in_sim(sim, id)
-		else:
-			inputs[id] = (_queues[id] as InputQueue).pop()
-	var was_over := sim.phase == RoundSim.Phase.OVER
-	sim.step(inputs)
-	_count_hits()
-	if sim.phase == RoundSim.Phase.OVER:
-		if not was_over:
-			_on_round_over()
-		_over_time += Rules.DT
-		var wait := Rules.MATCH_OVER_TIME if match_winner != NO_ONE else Rules.ROUND_OVER_TIME
-		if _over_time >= wait:
-			if match_winner != NO_ONE:
+	_compare_checksums()
+
+
+## A player whose input for a tick is still missing NET_HOST_WAIT ticks after
+## the host simulated it, both by the tick count and by the clock, gets a
+## stand-in: a repeat of their last input, so the Match never waits long for
+## one connection. The clock matters after a hitch on the host (a slow frame
+## followed by several ticks at once): inputs still on their way are not
+## replaced, the host waits for them instead.
+func _stand_ins() -> void:
+	var now := float(clock.call()) if clock.is_valid() else INF
+	var wait_ms := Rules.NET_HOST_WAIT * Rules.DT * 1000.0
+	for id in session.ids():
+		while session.known(id) < session.tick - Rules.NET_HOST_WAIT:
+			var t := session.known(id) + 1
+			if now - float(_ran_at.get(t, -INF)) < wait_ms:
+				break
+			session.add_canonical(id, t, session.last_value(id))
+			stand_ins += 1
+	for t: int in _ran_at.keys():
+		if t < session.confirmed_tick() - 1:
+			_ran_at.erase(t)
+
+
+## Decides fighter id's input up to tick `at` (every tick since its last).
+func _decide(id: int, at: int, v: int) -> void:
+	for t in range(session.known(id) + 1, at + 1):
+		session.add_canonical(id, t, v)
+
+
+## Sends every player the inputs they do not have yet, with the host's tick
+## (for their clock) and their own latest tick back (for their round trip).
+func _relay() -> void:
+	var oldest := session.oldest_input()
+	for peer in players:
+		if _bots.has(peer) or peer == local_id:
+			continue
+		var acks: Dictionary = _acks.get(peer, {})
+		var out := {}
+		var lost := false
+		for id in session.ids():
+			var from := int(acks.get(id, -1)) + 1
+			var to := session.known(id)
+			if from < oldest and to >= oldest:
+				lost = true
+				from = oldest
+			if to >= from:
+				out[id] = [from, session.canonical_range(id, from, mini(to, from + RELAY_MAX - 1))]
+		_send(peer, "relay", {"ht": session.tick, "e": int(_echo.get(peer, -1)), "f": out})
+		if lost:
+			_resync(peer)
+
+
+## Compares players' checksums with the host's own; one that differs gets the
+## host's confirmed state.
+func _compare_checksums() -> void:
+	for peer: int in _checks.keys():
+		var c: Dictionary = _checks[peer]
+		for t: int in c.keys():
+			if session.checksums.has(t):
+				if int(session.checksums[t]) != int(c[t]):
+					print("[room %s] peer %d out of step at tick %d: resync" % [code, peer, t])
+					_resync(peer)
+				c.erase(t)
+			elif t < session.confirmed_tick() - 64 * Rules.NET_CHECKSUM_EVERY:
+				c.erase(t)
+
+
+func _resync(peer: int) -> void:
+	var last := float(_resync_at.get(peer, -1000000))
+	if session.tick - last < RESYNC_GAP * Rules.TICK_RATE:
+		return
+	_resync_at[peer] = session.tick
+	_checks.erase(peer)  # its older sums are from before the resync
+	resyncs_sent += 1
+	var st := session.confirmed_state()
+	_send(peer, "resync", {"t": st["t"], "in": st["in"], "s": SimState.to_bytes(st["s"])})
+
+
+## Scoring, logs and the end of the Match, from confirmed ticks only.
+func _on_confirmed(list: Array) -> void:
+	for item: Array in list:
+		var ev: Dictionary = item[1]
+		match String(ev.get("t", "")):
+			"hit":
+				if not bool(ev.get("twist", false)):  # a coconut is nobody's hit
+					_add_hit(int(ev["by"]), "landed")
+					_add_hit(int(ev["to"]), "taken")
+			"round_start":
+				round_number = int(ev["rn"])
+				_hits.clear()
+				_log_round_start()
+			"round_over":
+				_on_round_over(ev)
+			"match_over":
 				_end_match()
 				return
-			_start_round()
-	_send_snapshots()
+
+
+func _log_round_start() -> void:
+	print("[room %s] round %d on %s" % [code, session.match_sim.round_number, sim.hazard.arena_id])
+
+
+func _add_hit(id: int, key: String) -> void:
+	var h: Dictionary = _hits.get(id, {})
+	h[key] = int(h.get(key, 0)) + 1
+	_hits[id] = h
+
+
+func _on_round_over(ev: Dictionary) -> void:
+	var m := session.match_sim
+	PlaytestLog.append(PlaytestLog.round_record(code, int(ev["rn"]), m.sim, players, _hits))
+	for id in players:
+		players[id]["wins"] = int(m.wins.get(id, 0))
+	for t in Rules.TEAM_COUNT:
+		team_wins[t] = int(m.team_wins[t])
+	var w := int(ev["w"])
+	if bool(ev["d"]):
+		print("[room %s] round %d: draw, replayed" % [code, int(ev["rn"])])
+	elif m.teams_on and int(ev["team"]) != Rules.NO_TEAM:
+		var t := int(ev["team"])
+		print("[room %s] round %d won by Team %s (%d wins)" % [code, int(ev["rn"]), Rules.TEAM_NAMES[t], team_wins[t]])
+	elif players.has(w):
+		print("[room %s] round %d won by %s (%d wins)" % [code, int(ev["rn"]), players[w]["name"], players[w]["wins"]])
+	match_winner = int(ev["mw"])
+	if match_winner != NO_ONE and m.teams_on:
+		match_team = int(ev["team"])
+	broadcast_state()
+
+
+## A player went back to fighter select (Esc): a host decision, not part of
+## the simulation. The Match stops for everyone, no winner; every player drops
+## their session on the lobby room_state that follows.
+func end_match_early() -> void:
+	if not in_match:
+		return
+	ended_early = true
+	rematch.clear()
+	match_winner = NO_ONE
+	match_team = Rules.NO_TEAM
+	in_match = false
+	session = null
+	_gone.clear()
+	broadcast_state()
+
+
+func _end_match() -> void:
+	var winner_name := "nobody"
+	if match_team != Rules.NO_TEAM:
+		winner_name = "Team %s" % Rules.TEAM_NAMES[match_team]
+	elif players.has(match_winner):
+		winner_name = String(players[match_winner]["name"])
+	var s := session
+	print("[room %s] match over, winner: %s (rollbacks %d, deepest %d, stand-ins %d, resyncs %d)" % [
+		code, winner_name, s.rollbacks, s.max_depth, stand_ins, resyncs_sent])
+	in_match = false
+	matches_played += 1
+	rematch.clear()
+	session = null
+	_gone.clear()
+	broadcast_state()
 
 
 func broadcast_state() -> void:
@@ -275,106 +524,23 @@ func broadcast_state() -> void:
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
 		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
 		"played": matches_played, "match_winner": match_winner, "match_team": match_team,
-		"rematch": rematch.keys(), "ended_early": ended_early}
+		"rematch": rematch.keys(), "ended_early": ended_early, "host": local_id}
+	for id in players:
+		if not _bots.has(id):
+			_send(id, "room_state", data)
+
+
+func send_error(peer: int, text: String) -> void:
+	_send(peer, "error", text)
+
+
+func _send(peer: int, kind: String, data: Variant) -> void:
+	if send.is_valid():
+		send.call(peer, kind, data)
+		return
 	var net := _net()
-	for id in players:
-		if not _bots.has(id) and net != null:
-			net.call("send_room_state", id, data)
-
-
-func _start_round() -> void:
-	round_number += 1
-	_over_time = 0.0
-	var entries: Array = []
-	for id in players:
-		var e := {"id": id, "animal": players[id]["animal"]}
-		if teams:
-			e["team"] = int(players[id]["team"])
-		entries.append(e)
-	if teams:
-		# Teammates spawn side by side, facing the other team across the arena.
-		entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["team"]) < int(b["team"]))
-	sim = RoundSim.new()
-	sim.setup(entries, _pick_arena())
-	sim.twists.enabled = twists
-	sim.twists.seed_with(_rng.randi())
-	_hits.clear()
-	print("[room %s] round %d on %s" % [code, round_number, sim.hazard.arena_id])
-
-
-## The chosen arena, or with "random" any arena but the last one played.
-func _pick_arena() -> String:
-	var arena := arena_choice
-	if arena == Rules.RANDOM_ARENA:
-		var pool: Array = Rules.ARENAS.keys()
-		if pool.size() > 1:
-			pool.erase(_last_arena)
-		arena = String(pool[_rng.randi_range(0, pool.size() - 1)])
-	_last_arena = arena
-	return arena
-
-
-func _count_hits() -> void:
-	for ev: Dictionary in sim.events:
-		if String(ev.get("t", "")) != "hit" or bool(ev.get("twist", false)):
-			continue  # a coconut is nobody's hit
-		_add_hit(int(ev["by"]), "landed")
-		_add_hit(int(ev["to"]), "taken")
-
-
-func _add_hit(id: int, key: String) -> void:
-	var h: Dictionary = _hits.get(id, {})
-	h[key] = int(h.get(key, 0)) + 1
-	_hits[id] = h
-
-
-func _on_round_over() -> void:
-	PlaytestLog.append(PlaytestLog.round_record(code, round_number, sim, players, _hits))
-	if sim.is_draw:
-		print("[room %s] round %d: draw, replayed" % [code, round_number])
-	elif teams and sim.winner_team != Rules.NO_TEAM:
-		# A team's round: every member's "wins" shows the team's score.
-		var t := sim.winner_team
-		team_wins[t] += 1
-		for id in players:
-			if int(players[id]["team"]) == t:
-				players[id]["wins"] = team_wins[t]
-		print("[room %s] round %d won by Team %s (%d wins)" % [code, round_number, Rules.TEAM_NAMES[t], team_wins[t]])
-		if team_wins[t] >= Rules.WINS_TO_MATCH:
-			match_winner = sim.winner
-			match_team = t
-	elif players.has(sim.winner):
-		var p: Dictionary = players[sim.winner]
-		p["wins"] = int(p["wins"]) + 1
-		print("[room %s] round %d won by %s (%d wins)" % [code, round_number, p["name"], p["wins"]])
-		if int(p["wins"]) >= Rules.WINS_TO_MATCH:
-			match_winner = sim.winner
-	broadcast_state()
-
-
-## A player went back to fighter select: the match stops, no winner.
-func end_match_early() -> void:
-	ended_early = true
-	rematch.clear()
-	match_winner = NO_ONE
-	match_team = Rules.NO_TEAM
-	in_match = false
-	sim = null
-	broadcast_state()
-
-
-func _end_match() -> void:
-	var winner_name := "nobody"
-	if match_team != Rules.NO_TEAM:
-		winner_name = "Team %s" % Rules.TEAM_NAMES[match_team]
-	elif players.has(match_winner):
-		winner_name = String(players[match_winner]["name"])
-	print("[room %s] match over, winner: %s" % [code, winner_name])
-	in_match = false
-	matches_played += 1
-	rematch.clear()
-	sim = null
-	broadcast_state()
+	if net != null:
+		net.call("send_to", peer, kind, data)
 
 
 ## The Net autoload, looked up at run time so a Room also runs without it
@@ -384,44 +550,7 @@ static func _net() -> Node:
 	return tree.root.get_node_or_null("Net") if tree != null else null
 
 
-func _send_snapshots() -> void:
-	var base := _snapshot_base()
-	var net := _net()
-	for id in players:
-		if _bots.has(id):
-			continue
-		var snap := snapshot_for(id, base)
-		snap["ack"] = (_queues[id] as InputQueue).ack
-		if net != null:
-			net.call("send_snapshot", id, snap)
-
-
-## What every player's snapshot of this tick shares.
-func _snapshot_base() -> Dictionary:
-	var fighters: Array = []
-	for id in sim.fighters:
-		fighters.append((sim.fighters[id] as Fighter).to_array())
-	var base := {
-		"k": _tick, "rn": round_number, "ph": sim.phase, "pt": sim.phase_time,
-		"ft": sim.fight_time, "r": sim.arena_radius, "sd": sim.sudden_death,
-		"w": sim.winner, "d": sim.is_draw, "mw": match_winner,
-		"f": fighters, "ev": sim.events.duplicate(true),
-		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(), "tw": sim.twists.to_array(),
-		"wt": sim.winner_team, "mt": match_team, "cl": sim.clones_to_array(),
-		"ch": sim.cheese_to_array(),
-	}
-	if not sim.hazard.puddles.is_empty():
-		base["pd"] = sim.hazard.puddles_to_packed()  # Monsoon Trumpet's rain puddles, for prediction
-	return base
-
-
-## Player `id`'s snapshot (without its ack). A Monkey vanished in its Hair
-## Clone is not shown where it is to its opponents (ADR 0008), so while one is
-## hidden each player gets its own fighter list.
-func snapshot_for(id: int, base: Dictionary = {}) -> Dictionary:
-	var snap := (base if not base.is_empty() else _snapshot_base()).duplicate()
-	for fid in sim.fighters:
-		if (sim.fighters[fid] as Fighter).is_hidden():
-			snap["f"] = sim.fighters_seen_by(id)
-			break
-	return snap
+## Player `id`'s snapshot of the host's current simulation (MatchSim.snapshot),
+## without its events.
+func snapshot_for(id: int) -> Dictionary:
+	return session.match_sim.snapshot(id, [])
