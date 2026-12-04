@@ -98,6 +98,7 @@ var _views: Dictionary = {}  ## id -> Node3D
 var _fx: Fx
 var _sig_fx: SigFx  ## each Signature's look: glyph, Shockwave, dust, ink, trails
 var _cut_fx: FlashCutFx  ## the Flash Cut's look: afterimages, ink slash, sliced flashes
+var _hair_clone := HairCloneFx.new()  ## the Monkey's Hair Clone: decoys, and hiding it from opponents
 var _sfx: Sfx
 var _music: Music
 
@@ -152,6 +153,7 @@ func _ready() -> void:
 	_sig_fx = SigFx.new()
 	_sig_fx.name = "SigFx"
 	_world.add_child(_sig_fx)
+	_hair_clone.setup(_make_view, _pose)
 	_cut_fx = FlashCutFx.new()
 	_cut_fx.name = "FlashCutFx"
 	_world.add_child(_cut_fx)
@@ -454,6 +456,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			if not bool(ev.get("twist", false)):
 				_sfx.play_hit_note(int(ev["by"]), _round, int(data["k"]),
 					c >= Rules.FULL_CHARGE or bool(ev.get("sig", false)))
+		"flash_cut_burst":
+			_cut_fx.burst(Vector3(float(ev["x"]), 0.0, float(ev["z"])))
+			_sfx.play("slice", -3.0, 0.8)
+			_shake = maxf(_shake, 0.25)
 		"parry":
 			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))),
 				int(ev.get("by", -1)) == my_id or int(ev.get("to", -1)) == my_id)
@@ -466,6 +472,11 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_signature_start_fx(ev)
 		"sig_fx":
 			_signature_fx(ev)
+		"clone_pop":
+			# A Hair Clone's decoy popped in a puff of smoke.
+			_hair_clone.pop(int(ev["id"]))
+			_juice(_sig_fx.clone_puff(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
+			_sfx.play("monkey_clone_pop" if _sfx.has("monkey_clone_pop") else "impact_thud", -3.0, _rng.randf_range(0.95, 1.05))
 		"shove":
 			# A Shockwave shoved a fighter: dust at its feet and a soft thump.
 			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), float(ev.get("k", 1.0))))
@@ -624,6 +635,10 @@ func _signature_fx(ev: Dictionary) -> void:
 			_sfx.play("impact_thud", -3.0, 1.05)
 		"pop":
 			_sfx.play("impact_thud", -4.0, 1.25)
+		"spin":
+			# A Hair Clone's decoy spins as its fighter reappears.
+			_hair_clone.spin(int(ev["id"]))
+			_sfx.play("monkey_clone_spin" if _sfx.has("monkey_clone_spin") else "swing_release", 0.0)
 
 
 ## A signature starts (the "sig" event): its character flashes over the fighter.
@@ -849,6 +864,7 @@ func _process(delta: float) -> void:
 			_pose(view, _own_pos, own_facing, me.state, me.state_time, me.charge, me.parry_window(),
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt)
 			_flash_cut_look(id, view, me.state)
+			_hair_clone.look(id, view, me.state, me.animal, true)
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -879,6 +895,8 @@ func _process(delta: float) -> void:
 		_pose(view, pos, facing, int(src[9]), st, charge, window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt)
 		_flash_cut_look(id, view, int(src[9]))
+		_hair_clone.look(id, view, int(src[9]), _animal_of(id), _is_teammate(id))
+	_hair_clone.update(latest.get("cl", []), _animal_of, delta)
 	# Low Balance flushes the fur red (BalanceTint), over _pose's flashes.
 	for fa in latest["f"]:
 		var tv: Node3D = _views.get(int(fa[0]))
@@ -2901,6 +2919,7 @@ func _clear_views() -> void:
 	for id in _views:
 		(_views[id] as Node3D).queue_free()
 	_views.clear()
+	_hair_clone.clear()
 
 
 func _build_world() -> void:

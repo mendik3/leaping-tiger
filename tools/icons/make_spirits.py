@@ -528,11 +528,19 @@ def sig_tiger() -> list[str]:  # Pounce
     return out
 
 
-def sig_monkey() -> list[str]:  # Backflip, onto the somersault cloud
-    arc = "M -22 6 C -40 -18 -18 -44 6 -38 C 26 -32 32 -12 24 0"
-    return [cloud(0, 30, 0.5),
-            line(arc, INK, 14.0), line(arc, CREAM, 7.0),
-            fill("M 12 -6 L 36 -8 L 24 14 Z", GOLD, INK, 3.0)]
+def sig_monkey() -> list[str]:  # Hair Clone: the monkey and its dashed-ink double, a hair curling between
+    def figure(x: float) -> str:
+        return ("M {0} -40 C {1} -40 {2} -32 {2} -22 C {2} -14 {3} -10 {4} -8 C {5} -4 {6} 10 {6} 34 "
+                "L {7} 34 C {7} 10 {8} -4 {9} -8 C {10} -10 {11} -14 {11} -22 C {11} -32 {12} -40 {0} -40 Z").format(
+                    x, x + 8, x + 12, x + 9, x + 8, x + 16, x + 17, x - 17, x - 16, x - 8, x - 9, x - 12, x - 8)
+    def ears(x: float, colour: str, outline: str | None) -> list[str]:
+        return [circle(x - 13, -24, 6, colour, outline, 3.0), circle(x + 13, -24, 6, colour, outline, 3.0)]
+    double = (f'<path d="{figure(19)}" fill="{CREAM}" fill-opacity="0.35" stroke="{INK}" stroke-width="3.5" '
+              'stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round"/>')
+    return [*ears(19, CREAM, None), double,
+            line("M -2 30 C 8 30 10 18 4 16", INK, 4.0),
+            *ears(-17, CREAM, INK), fill(figure(-17), CREAM, INK, 4.5),
+            line("M -6 -36 C 0 -50 12 -50 16 -42", GOLD, 3.5), curl(-17, 10, 5, GOLD, 2.5)]
 
 
 def sig_crane() -> list[str]:  # Rooted Stance

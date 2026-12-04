@@ -30,6 +30,12 @@ var events: Array = []
 ## after the fighters step, before hazard.round_step(), so a hazard can see
 ## what was dashed through: see flash_cut_through(). Cleared every tick.
 var flash_cuts: Dictionary = {}
+## Hair Clone decoys (glossary: Hair Clone): owner fighter id -> {"pos": Vector3,
+## "facing": Vector2, "up": bool}, one per vanished fighter, from the tick it
+## vanishes until it reappears. "up" turns false when a strike pops the decoy;
+## the entry stays so the owner's vanish spot is still known. In the snapshot
+## as "cl" (clones_to_array).
+var clones: Dictionary = {}
 
 var _confirm_time: float = -1.0
 var _dash_struck: Dictionary = {}  ## dashing fighter id -> {struck id: true}, this dash
@@ -144,6 +150,7 @@ func _swing(f: Fighter) -> void:
 		# A parried swing is turned back on the attacker and stops there.
 		if _strike(f, o, dir, f.released_swing, f.stat("power"), drain_mult, f.mod("knockback_lift"), false) == PARRIED:
 			break
+	_hit_clones(f, reach, half_arc * 2.0)
 	# Then the club bites into whatever stood in its way (Bamboo Grove's stalks),
 	# so a cluster chopped by this swing still shielded whoever was behind it.
 	# A parried swing still bites: the club met the stalks before the parry.
@@ -171,6 +178,7 @@ func _flash_cut(f: Fighter) -> void:
 	_cut_struck[f.id] = struck
 	var a := Vector2(f.cut_from.x, f.cut_from.z)
 	var b := Vector2(f.pos.x, f.pos.z)
+	_hit_clones_on_path(f, a, b, f.stat("radius") + Rules.FLASH_CUT_PAD)
 	var hits: Array = []  # [distance along the path, fighter]
 	for id in fighters:
 		var o: Fighter = fighters[id]
@@ -193,13 +201,38 @@ func _flash_cut(f: Fighter) -> void:
 		if o.is_parrying():
 			f.flash_cut_caught()  # caught: the dash stops so the push-back lands
 		var res := _strike(f, o, across + dir * Rules.FLASH_CUT_FORWARD, Rules.FLASH_CUT_CHARGE,
-			f.stat("power"), Rules.FLASH_CUT_DRAIN, Rules.FLASH_CUT_LIFT, false, -dir)
+			f.stat("power") * Rules.FLASH_CUT_POWER, Rules.FLASH_CUT_DRAIN, Rules.FLASH_CUT_LIFT, false, -dir)
 		if res != "":
 			struck[o.id] = true  # a dodged fighter can still be sliced later in the dash
 		if res == PARRIED:
 			return
 		if res == STRUCK:
 			(events.back() as Dictionary)["cut"] = true
+	# The dash ended this tick (run its length or stopped at a solid): it bursts.
+	if f.state == Fighter.State.FLASH_CUT_RECOVERY:
+		_flash_cut_burst(f, dir, struck)
+
+
+## The burst at a Flash Cut's end: opponents near the end point that the slice
+## missed are struck away from it (Rules.FLASH_CUT_BURST_*). A Parry catches it
+## like any strike.
+func _flash_cut_burst(f: Fighter, dir: Vector2, struck: Dictionary) -> void:
+	var at := Vector2(f.pos.x, f.pos.z)
+	events.append({"t": "flash_cut_burst", "id": f.id, "x": f.pos.x, "z": f.pos.z})
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if o == f or struck.has(o.id) or not o.is_in() or o.is_untouchable() or is_ally(f, o):
+			continue
+		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
+			continue
+		var d := Vector2(o.pos.x, o.pos.z) - at
+		if d.length() > Rules.FLASH_CUT_BURST_RADIUS + o.stat("radius"):
+			continue
+		var away := d.normalized() if d.length() > 0.01 else dir
+		struck[o.id] = true
+		if _strike(f, o, away, Rules.FLASH_CUT_BURST_CHARGE, f.stat("power"),
+				Rules.FLASH_CUT_BURST_DRAIN, Rules.FLASH_CUT_BURST_LIFT, false, -away) == PARRIED:
+			return
 
 
 ## The fighters whose Flash Cut passed within `radius` of `at` this tick (to
@@ -262,6 +295,8 @@ func _signature(f: Fighter) -> void:
 		_dash_struck[f.id] = {}
 		_sig_shoved[f.id] = {}
 		events.append({"t": "sig", "id": f.id, "k": f.sig_kind(), "x": f.pos.x, "z": f.pos.z})
+		if f.sig_kind() == "clone":
+			clones[f.id] = {"pos": f.vanish_at, "facing": f.facing, "up": true}
 		if at == "start" and f.is_in():
 			_sig_fx(f, "start", w)
 			_shockwave(f, w, {})
@@ -271,6 +306,10 @@ func _signature(f: Fighter) -> void:
 			_brush_past(f, w, f.stat("radius") + Rules.SIGNATURE_STRIKE_PAD + float(w["range"]))
 	if at == "pass" and f.is_ghost() and f.is_in():
 		_brush_past(f, w, f.stat("radius"))
+	# A decoy whose fighter is back without reappearing (it walked off the
+	# Arena, say) just vanishes.
+	if clones.has(f.id) and not f.is_hidden() and not (f.sig_impact and f.is_in()):
+		_end_clone(f.id)
 	# A fighter that left the arena or was struck this very tick strikes nobody.
 	if not f.sig_impact or not f.is_in() or f.state == Fighter.State.KNOCKBACK:
 		return
@@ -283,6 +322,9 @@ func _signature(f: Fighter) -> void:
 	var cut_reach := 0.0  # the ground the strike itself swept, for hazard.swept()
 	var cut_arc := 0.0
 	match f.sig_kind():
+		"clone":
+			_clone_spin(f, impact_wave)
+			return
 		"strike":
 			_sig_fx(f, "pull" if bool(s.get("pull", false)) else "strike", impact_wave)
 			if bool(s.get("pull", false)):
@@ -344,6 +386,7 @@ func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: f
 		reached[o.id] = true
 		if _strike(f, o, dir, c, f.stat("power"), drain, lift, true) == PARRIED:
 			break
+	_hit_clones(f, reach, arc)
 	return reached
 
 
@@ -366,6 +409,7 @@ func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> Di
 		if along < best_along:
 			best_along = along
 			best = o
+	_hit_clones(f, float(s["range"]), 0.0, float(s["width"]))
 	if best == null:
 		return {}
 	# Pulled in; a parry throws the frog back the way it faces from.
@@ -378,6 +422,7 @@ func _dash_contacts(f: Fighter) -> void:
 	var s := f.signature()
 	var struck: Dictionary = _dash_struck.get(f.id, {})
 	_dash_struck[f.id] = struck
+	_hit_clones(f, f.stat("radius") + Rules.SIGNATURE_STRIKE_PAD, 360.0)
 	for id in fighters:
 		var o: Fighter = fighters[id]
 		if struck.has(o.id) or not _can_reach(f, o):
@@ -439,6 +484,7 @@ func _shockwave(f: Fighter, w: Dictionary, skip: Dictionary, cut_skip: Dictionar
 		if pull:
 			dir = -f.facing
 		_shove(f, o, dir, lerpf(1.0, Rules.SHOCK_FALLOFF_EDGE, clampf(out, 0.0, 1.0)), w)
+	_hit_clones(f, reach, arc, width)
 	# After the shoves, so a cluster it chops down still sheltered those behind it.
 	hazard.swept(self, f, reach, arc * 0.5, width, Rules.STALK_CUT_SHOCKWAVE, cut_skip)
 
@@ -486,6 +532,140 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 	o.launch(Vector3(n.x * speed, speed * float(w["lift"]), n.y * speed))
 	events.append({"t": "shove", "by": f.id, "to": o.id, "x": o.pos.x, "z": o.pos.z, "k": k})
 	return true
+
+
+# --- Hair Clone (glossary: Hair Clone, ADR 0008) ------------------------------
+
+## f reappears from its Hair Clone: a puff where it stands and, if its decoy is
+## still up, the decoy's spin: a Signature strike all round from the decoy's
+## spot (each fighter there struck once, knocked away from the decoy; a Parry
+## turns it back on f), then its Shockwave, then the decoy is gone.
+func _clone_spin(f: Fighter, w: Dictionary) -> void:
+	var c: Dictionary = clones.get(f.id, {})
+	clones.erase(f.id)
+	_sig_fx(f, "reappear")
+	if c.is_empty() or not bool(c["up"]):
+		return
+	var s := f.signature()
+	# Strike as if f stood on the decoy's spot, facing the way the decoy faces:
+	# every reach, height and cover check then runs from there. Only f's
+	# position is borrowed, and only within this call (server only).
+	var home := f.pos
+	var face := f.facing
+	f.pos = c["pos"]
+	f.facing = c["facing"]
+	_sig_fx(f, "spin", w)
+	var reach := float(s["range"])
+	var struck := _area(f, reach, 360.0, float(s["charge"]), float(s["drain"]), float(s["lift"]))
+	var cut := hazard.swept(self, f, reach, 180.0, 0.0, Rules.STALK_CUT_SIGNATURE)
+	var parried := f.state == Fighter.State.KNOCKBACK
+	if not w.is_empty() and not parried:
+		_shockwave(f, w, struck, cut)
+	f.pos = Vector3(home.x, f.pos.y, home.z)
+	f.facing = face
+
+
+## The decoy of fighter `id` vanishes without spinning.
+func _end_clone(id: int) -> void:
+	var c: Dictionary = clones.get(id, {})
+	clones.erase(id)
+	if not c.is_empty() and bool(c["up"]):
+		var at: Vector3 = c["pos"]
+		events.append({"t": "clone_pop", "id": id, "by": -1, "x": at.x, "z": at.z})
+
+
+## A strike, shove or sweep of f's reaches every opponent's decoy within reach
+## (to the decoy's edge) and arc of f's facing, or within a lane `width` either
+## side of it: each one it reaches pops in a puff of smoke, and its owner
+## comes to no harm.
+func _hit_clones(f: Fighter, reach: float, arc: float, width := 0.0) -> void:
+	for id: int in _clones_open_to(f):
+		var c: Dictionary = clones[id]
+		var at: Vector3 = c["pos"]
+		var d := Vector2(at.x - f.pos.x, at.z - f.pos.z)
+		var r := (fighters[id] as Fighter).stat("radius")
+		if width > 0.0:
+			var along := d.dot(f.facing)
+			if along <= 0.0 or along > reach + r or absf(f.facing.cross(d)) > width + r:
+				continue
+		else:
+			var dist := d.length()
+			if dist > reach + r:
+				continue
+			if arc < 360.0 and dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > arc * 0.5:
+				continue
+		_pop_clone(id, f.id)
+
+
+## f's Flash Cut dashed from a to b: every opponent's decoy whose edge is
+## within `pad` of the path pops.
+func _hit_clones_on_path(f: Fighter, a: Vector2, b: Vector2, pad: float) -> void:
+	for id: int in _clones_open_to(f):
+		var at: Vector3 = clones[id]["pos"]
+		var p := Vector2(at.x, at.z)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= pad + (fighters[id] as Fighter).stat("radius"):
+			_pop_clone(id, f.id)
+
+
+## The owners of the decoys still up that f can strike: not its own, not a
+## teammate's, at a similar height and not behind something solid.
+func _clones_open_to(f: Fighter) -> Array[int]:
+	var out: Array[int] = []
+	for id: int in clones:
+		var c: Dictionary = clones[id]
+		if id == f.id or not bool(c["up"]) or not fighters.has(id) or is_ally(f, fighters[id]):
+			continue
+		var at: Vector3 = c["pos"]
+		if absf(at.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF or hazard.blocks_swing(f.pos, at):
+			continue
+		out.append(id)
+	return out
+
+
+func _pop_clone(id: int, by: int) -> void:
+	var c: Dictionary = clones[id]
+	c["up"] = false
+	var at: Vector3 = c["pos"]
+	events.append({"t": "clone_pop", "id": id, "by": by, "x": at.x, "z": at.z})
+
+
+## The decoys still up, for the snapshot ("cl"): [[owner id, x, z, facing x,
+## facing z], ...].
+func clones_to_array() -> Array:
+	var out: Array = []
+	for id: int in clones:
+		var c: Dictionary = clones[id]
+		if bool(c["up"]):
+			var at: Vector3 = c["pos"]
+			var face: Vector2 = c["facing"]
+			out.append([id, at.x, at.z, face.x, face.y])
+	return out
+
+
+## Every fighter's snapshot array as fighter `viewer` may see it (ADR 0008): a
+## fighter vanished in a Hair Clone is shown to its opponents standing on its
+## decoy's spot, still and facing the decoy's way, so their clients never learn
+## where it really is. The viewer itself and its teammates get the truth.
+func fighters_seen_by(viewer: int) -> Array:
+	var me: Fighter = fighters.get(viewer)
+	var out: Array = []
+	for id in fighters:
+		var f: Fighter = fighters[id]
+		var a := f.to_array()
+		if f.is_hidden() and id != viewer and (me == null or not is_ally(me, f)):
+			var c: Dictionary = clones.get(id, {})
+			var at: Vector3 = c.get("pos", f.vanish_at)
+			var face: Vector2 = c.get("facing", f.facing)
+			a[1] = at.x
+			a[2] = at.y
+			a[3] = at.z
+			a[4] = 0.0
+			a[5] = 0.0
+			a[6] = 0.0
+			a[7] = face.x
+			a[8] = face.y
+		out.append(a)
+	return out
 
 
 ## Sumo shoving: overlapping fighters push each other apart, the heavier one

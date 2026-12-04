@@ -240,6 +240,22 @@ func _finish(from: Vector3, to: Vector3) -> void:
 	_live.append({"node": line, "age": 0.0, "life": SLASH_LIFE, "kind": "slash", "mat": mat, "alpha": 1.0})
 
 
+## The burst where a Flash Cut ends: ink flicked out all round its end point,
+## to Rules.FLASH_CUT_BURST_RADIUS, with a pale ring under it.
+func burst(at: Vector3) -> void:
+	var r := Rules.FLASH_CUT_BURST_RADIUS
+	for i in 10:
+		var a := TAU * (float(i) + 0.3 * sin(float(i) * 7.1)) / 10.0
+		var d := Vector3(cos(a), 0, sin(a))
+		_floor_stroke(at + d * r * 0.25, at + d * r * (0.85 + 0.2 * sin(float(i) * 3.7)), 0.35,
+			Color(UiStyle.INK, 0.8), INK_LIFE * 0.7)
+	for i in 12:
+		var a0 := TAU * float(i) / 12.0
+		var a1 := TAU * float(i + 1) / 12.0
+		_floor_stroke(at + Vector3(cos(a0), 0, sin(a0)) * r, at + Vector3(cos(a1), 0, sin(a1)) * r, 0.18,
+			Color(UiStyle.CREAM, 0.6), INK_LIFE * 0.4)
+
+
 ## A tapered brush stroke on the floor from a to b, width w.
 func _floor_stroke(a: Vector3, b: Vector3, w: float, color: Color, life: float) -> void:
 	var d := Vector3(b.x - a.x, 0, b.z - a.z)
