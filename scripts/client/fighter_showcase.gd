@@ -35,6 +35,8 @@ var _drag_yaw := 0.0
 var _dragging := false
 var _puff_age := 99.0
 var _shake := 0.0
+var _prev_animal := ""  ## the fighter shown before, its element dissolving as the new one sweeps in
+var _prev_t := 0.0  ## how long it had been on when it was replaced
 
 var _stage: Control
 var _view_rect: TextureRect
@@ -170,6 +172,9 @@ func show_fighter(animal: String, color: Color, mine: bool, quiet := false, repl
 		if _rim != null:
 			_rim.light_color = _color.lightened(0.25)
 	if animal != _animal or not _models.has(animal) or replay:
+		if _animal != "":
+			_prev_animal = _animal
+			_prev_t = _t
 		_animal = animal
 		_t = 0.0
 		_landed = false
@@ -191,6 +196,7 @@ func set_active(on: bool) -> void:
 		_build_world()
 		_show_model()
 		_t = 0.0
+		_prev_animal = ""
 		_landed = false
 		_quiet = true
 	else:
@@ -355,6 +361,18 @@ func capture() -> Image:
 	return img
 
 
+## The whole stage as it was last drawn on screen: the element, the 3D and
+## what is over it (the --select-gallery sheets).
+func capture_stage() -> Image:
+	var shot := get_viewport().get_texture().get_image()
+	var xf := get_viewport().get_final_transform() * _stage.get_global_transform_with_canvas()
+	var rect := Rect2i(Vector2i(xf.origin.round()), Vector2i((_stage.size * xf.get_scale()).round()))
+	rect = rect.intersection(Rect2i(Vector2i.ZERO, shot.get_size()))
+	var img := shot.get_region(rect)
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
 func _on_stage_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
@@ -413,12 +431,28 @@ func _draw_stage() -> void:
 	bg.corner_detail = 12
 	bg.anti_aliasing = true
 	_stage.draw_style_box(bg, Rect2(Vector2.ZERO, sz))
+	# The element's wash over the paper, and the sun in its colours: the old
+	# fighter's blending into the new one's over the entrance.
+	var k := _sweep()
+	var st := ElementStage.style(_animal) if _animal != "" else {}
+	var was := ElementStage.style(_prev_animal) if _prev_animal != "" and k < 1.0 else st
+	var sun_col := UiStyle.LACQUER_HOT
+	var sun_a := 0.88
+	var sun_r := 1.0
+	if not st.is_empty():
+		var wash := (was["wash"] as Color).lerp(st["wash"] as Color, k)
+		var wbox := bg.duplicate() as StyleBoxFlat
+		wbox.bg_color = wash
+		_stage.draw_style_box(wbox, Rect2(Vector2.ZERO, sz))
+		sun_col = (was["sun"] as Color).lerp(st["sun"] as Color, k)
+		sun_a = lerpf(float(was["sun_a"]), float(st["sun_a"]), k)
+		sun_r = lerpf(float(was["sun_r"]), float(st["sun_r"]), k)
 	var sun := Vector2(sz.x * 0.5, sz.y * 0.4)
-	var rad := sz.x * 0.36
+	var rad := sz.x * 0.36 * sun_r
 	for i in 6:
-		_stage.draw_circle(sun, rad * (1.0 + 0.09 * (i + 1)), Color(UiStyle.LACQUER_HOT, 0.045))
-	_stage.draw_circle(sun, rad, Color(UiStyle.LACQUER_HOT, 0.88))
-	_stage.draw_circle(sun + Vector2(-rad * 0.18, -rad * 0.2), rad * 0.62, Color(1.0, 0.55, 0.35, 0.12))
+		_stage.draw_circle(sun, rad * (1.0 + 0.09 * (i + 1)), Color(sun_col, 0.045 * sun_a / 0.88))
+	_stage.draw_circle(sun, rad, Color(sun_col, sun_a))
+	_stage.draw_circle(sun + Vector2(-rad * 0.18, -rad * 0.2), rad * 0.62, Color(1.0, 0.55, 0.35, 0.12 * sun_a / 0.88))
 	# Far hills in two washes of ink.
 	for layer in 2:
 		var pts := PackedVector2Array()
@@ -440,23 +474,48 @@ func _draw_stage() -> void:
 		band.bg_color = Color("f4e4c1", 0.75 - 0.15 * i)
 		band.set_corner_radius_all(6)
 		_stage.draw_style_box(band, Rect2(x, y, w, 7.0 - i))
+	# The fighter's element behind the model (ElementStage).
+	_draw_element(_stage, false)
 	# The player's colour, glowing on the ground under the pedestal.
 	var foot := Vector2(sz.x * 0.5, sz.y * 0.86)
 	for i in 5:
-		var k := 1.0 - i * 0.18
+		var g := 1.0 - i * 0.18
 		_stage.draw_set_transform(foot, 0.0, Vector2(1.0, 0.28))
-		_stage.draw_circle(Vector2.ZERO, sz.x * 0.42 * k, Color(_color, 0.07))
+		_stage.draw_circle(Vector2.ZERO, sz.x * 0.42 * g, Color(_color, 0.07))
 	_stage.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _animal != "":
 		UiStyle.draw_seal(_stage, Vector2(sz.x - 24, 24), 14.0, ARCH_GLYPH.get(Rules.archetype_of(_animal), "中"),
 			-6.0, 0.85)
 		if _mine:
+			var dark := bool(ElementStage.style(_animal).get("dark", false)) and k > 0.5
 			_stage.draw_string(UiStyle.body_font(), Vector2(14, 26), "YOUR FIGHTER", HORIZONTAL_ALIGNMENT_LEFT,
-				-1, 12, Color(UiStyle.INK, 0.55))
+				-1, 12, Color(UiStyle.CREAM, 0.8) if dark else Color(UiStyle.INK, 0.55))
 
 
-## Over the model: the entrance's dust puff on the pedestal.
+## How far the new fighter's element has swept in (0..1).
+func _sweep() -> float:
+	return clampf(_t / ElementStage.SWEEP, 0.0, 1.0)
+
+
+## The element layer behind (front false) or over the model: the new fighter's
+## sweeping in behind a brushy front, the old one's dissolving ahead of it.
+func _draw_element(on: CanvasItem, front: bool) -> void:
+	if _animal == "":
+		return
+	var sz := _stage.size
+	var k := _sweep()
+	if k >= 1.0:
+		ElementStage.draw(on, _animal, sz, _t, front)
+		return
+	var edge := ElementStage.wipe_front(k, sz.x)
+	if _prev_animal != "":
+		ElementStage.draw(on, _prev_animal, sz, _prev_t + _t, front, 1.0 - 0.5 * k, edge, -1)
+	ElementStage.draw(on, _animal, sz, _t, front, 1.0, edge, 1)
+
+
+## Over the model: the element's nearer bits, and the entrance's dust puff on the pedestal.
 func _draw_fx() -> void:
+	_draw_element(_fx, true)
 	if _puff_age >= PUFF_TIME or _cam == null:
 		return
 	var k := _puff_age / PUFF_TIME

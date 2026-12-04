@@ -102,6 +102,7 @@ func start(animal: String, at: Vector3, facing: Vector2, head_top: float) -> Dic
 	var ground := Vector3(at.x, 0.0, at.z)
 	var tint: Color = TINTS.get(animal, Color.WHITE)
 	_glyph(String(LIGHT_GLYPHS.get(animal, GLYPHS.get(animal, ""))), at + Vector3(0, head_top + 1.1, 0), tint)
+	ElementFx.sig_start(self, animal, at, facing)
 	if LIGHT_GLYPHS.has(animal):
 		return _light_start(animal, ground, at, facing)
 	var w := Rules.shockwave(animal)
@@ -166,6 +167,7 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 	var s := Rules.signature(animal)
 	var wr := float(ev.get("wr", 0.0))
 	var wa := float(ev.get("wa", 360.0))
+	ElementFx.sig_impact(self, animal, k, at, facing, wr)  # the animal's element joins in
 	if LIGHT_GLYPHS.has(animal):
 		return _light_impact(ev, animal, k, at, facing, wr)
 	match animal:
@@ -371,6 +373,7 @@ func _trail_bit(animal: String, last: Vector3, pos: Vector3) -> void:
 	var back := -step.normalized()
 	var tint: Color = TINTS.get(animal, Color.WHITE)
 	var feet := Vector3(pos.x, 0.0, pos.z)
+	ElementFx.trail(self, animal, pos, back)
 	match animal:
 		"panda":
 			_stroke_on_floor(Vector3(last.x, 0, last.z), feet, 0.55, 0.85)
@@ -1245,10 +1248,12 @@ func _update(e: Dictionary) -> bool:
 				+ Vector3(0, 0.35 * sin(age * 9.0 + float(e["phase"])), 0)
 			node.scale = Vector3.ONE * float(e["size"]) * ease(clampf(age / 0.12, 0.0, 1.0), 0.4)
 			mat.albedo_color.a = alpha * (1.0 - smoothstep(0.6, 1.0, p))
-		"puff", "chunk", "line", "feather":
+		"puff", "chunk", "line", "feather", "zap", "brolly":
 			_update_bits(e, age, p)
 			var kind := String(e["kind"])
-			if kind == "puff" or kind == "line":
+			if kind == "zap":
+				mat.albedo_color.a = alpha * (1.0 - p) * (0.55 + 0.45 * absf(sin(age * 47.0)))
+			elif kind == "puff" or kind == "line":
 				mat.albedo_color.a = alpha * (1.0 - p) * (1.0 - p)
 			else:
 				mat.albedo_color.a = alpha * (1.0 - smoothstep(0.7, 1.0, p))
@@ -1273,6 +1278,17 @@ func _update_bits(e: Dictionary, t: float, p: float) -> void:
 				pos = p0[i] + v[i] * (1.0 - exp(-drag * t)) / drag
 				pos.y = maxf(0.1, pos.y)
 				b = Basis.from_scale(Vector3.ONE * s[i] * lerpf(0.5, 1.7, sqrt(p)))
+			"zap":
+				# A still segment of a lightning bolt along v, s long.
+				pos = p0[i]
+				b = _axes(v[i], s[i], 0.045, 0.045)
+			"brolly":
+				# A tiny paper umbrella blown along, bobbing and rocking, canopy up.
+				var drag := 1.6
+				pos = p0[i] + v[i] * (1.0 - exp(-drag * t)) / drag + Vector3(0, -0.5 * g * t * t, 0) \
+					+ Vector3(0, 0.15 * sin(t * 7.0 + spin[i]), 0)
+				pos.y = maxf(0.1, pos.y)
+				b = Basis(Vector3(cos(spin[i]), 0, sin(spin[i])), 0.6 * sin(t * 5.0 + spin[i])).scaled(Vector3.ONE * s[i])
 			"chunk", "feather":
 				var drag := 0.5 if kind == "chunk" else 2.5
 				var fall := (1.0 - exp(-drag * t)) / drag
