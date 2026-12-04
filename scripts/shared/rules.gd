@@ -43,8 +43,18 @@ const SPIN_REACH_MULT := 1.3
 const KNOCKBACK_MIN := 3.0
 const KNOCKBACK_MAX := 9.0
 const KNOCKBACK_LIFT := 0.45
-## At zero balance, knockback is multiplied by (1 + this).
-const LOW_BALANCE_BONUS := 1.0
+## At zero balance, knockback is multiplied by (1 + this). In between it ramps
+## as (1 - balance)^LOW_BALANCE_CURVE: gentle while steady, steep when shaky,
+## so a fighter low on balance flies much further (like a fighting game's damage %).
+const LOW_BALANCE_BONUS := 2.0
+const LOW_BALANCE_CURVE := 1.6
+## A Smash: a hit landing on a fighter already at zero balance multiplies the
+## knockback by SMASH_MULT and its lift by SMASH_LIFT; it sends them off the Arena.
+const SMASH_MULT := 2.5
+const SMASH_LIFT := 1.6
+## Knockback launch speed never exceeds this (m/s), so a hard hit cannot carry
+## a fighter through a stalk in one tick; a Smash goes higher instead of faster.
+const KNOCKBACK_SPEED_MAX := 28.0
 
 # Balance
 const BALANCE_MAX := 100.0

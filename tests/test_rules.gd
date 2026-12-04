@@ -22,6 +22,7 @@ func _init() -> void:
 	var tests: Array[Callable] = [
 		test_walk_off_edge_is_ringout,
 		test_low_balance_flies_further,
+		test_hit_at_zero_balance_is_a_smash,
 		test_parry_turns_swing_back,
 		test_late_parry_gets_hit,
 		test_missed_parry_locks_then_cools_down,
@@ -236,6 +237,30 @@ func test_low_balance_flies_further() -> void:
 	var d1 := knockback_distance(steady, 1.0)
 	var d2 := knockback_distance(wobbly, 1.0)
 	check(d2 > d1 * 1.5, "balance 20 flies %.1fm vs %.1fm at full balance" % [d2, d1])
+	done()
+
+
+func test_hit_at_zero_balance_is_a_smash() -> void:
+	print("a hit at zero balance is a Smash: launched far, off the arena")
+	var shaky := fighter("medium", Vector3.ZERO)
+	shaky.balance = 1.0
+	shaky.apply_hit(Vector2(1, 0), 0.0, 1.0)
+	check(not shaky.smashed, "a hit at balance 1 is not a Smash")
+	var empty := fighter("medium", Vector3.ZERO)
+	empty.balance = 0.0
+	empty.apply_hit(Vector2(1, 0), 0.0, 1.0)
+	check(empty.smashed, "a hit at balance 0 is a Smash")
+	check(empty.vel.y > shaky.vel.y * 2.0, "a Smash launches much higher (%.1f vs %.1f m/s up)" % [empty.vel.y, shaky.vel.y])
+	# The hardest possible Smash: a full-charge heavy swing on a light fighter.
+	var light := fighter("light", Vector3.ZERO)
+	light.balance = 0.0
+	light.apply_hit(Vector2(1, 0), 1.0, float(Rules.archetype("heavy")["power"]))
+	var flat := Vector2(light.vel.x, light.vel.z).length()
+	check(flat <= Rules.KNOCKBACK_SPEED_MAX + 0.001, "the hardest Smash is capped at %.1f m/s (%.1f)" % [Rules.KNOCKBACK_SPEED_MAX, flat])
+	var fresh := fighter("medium", Vector3.ZERO)
+	fresh.balance = 0.0
+	var d := knockback_distance(fresh, 0.0)
+	check(d > Rules.ARENA_RADIUS * 2.0, "even the weakest Smash from the centre flies %.1fm, off the arena" % d)
 	done()
 
 

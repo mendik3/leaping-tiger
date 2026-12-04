@@ -139,10 +139,11 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		var push := back if back.length_squared() > 0.0 else -dir
 		f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * twists.knock_mult())
 		o.parry_succeeded()
-		events.append({"t": "parry", "by": o.id, "to": f.id, "x": o.pos.x, "z": o.pos.z})
+		# A swinger already at zero balance is Smashed by their own swing turned back.
+		events.append({"t": "parry", "by": o.id, "to": f.id, "x": o.pos.x, "z": o.pos.z, "smash": f.smashed})
 		return PARRIED
 	if o.apply_hit(dir, c, power * twists.knock_mult(), drain, lift):
-		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig})
+		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig, "smash": o.smashed})
 		return STRUCK
 	return ""
 

@@ -20,6 +20,9 @@ var state_time: float = 0.0
 var charge: float = 0.0
 var balance: float = Rules.BALANCE_MAX
 var since_hit: float = 999.0
+## Set by apply_hit(): true if that hit was a Smash (it landed at zero balance).
+## Server only, read right after the hit; not part of the snapshot.
+var smashed: bool = false
 var dodge_cooldown: float = 0.0
 var parry_cooldown: float = 0.0
 var prev_swing: bool = false
@@ -204,8 +207,15 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0) -> bool:
 	if state == State.DODGE or not is_in() or is_untouchable():
 		return false
-	var wobble := 1.0 + Rules.LOW_BALANCE_BONUS * (1.0 - balance / Rules.BALANCE_MAX)
+	# The lower the balance, the harder the fighter flies, ramping up late.
+	var wobble := 1.0 + Rules.LOW_BALANCE_BONUS * pow(1.0 - balance / Rules.BALANCE_MAX, Rules.LOW_BALANCE_CURVE)
 	var strength := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, swing_charge) * power * wobble / stat("weight")
+	# A hit on a fighter already at zero balance is a Smash: it sends them flying.
+	smashed = balance <= 0.0 and not is_rooted()
+	if smashed:
+		strength *= Rules.SMASH_MULT
+		lift_mult *= Rules.SMASH_LIFT
+	strength = minf(strength, Rules.KNOCKBACK_SPEED_MAX)
 	var drain := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, swing_charge) * drain_mult
 	if state == State.CHARGING:
 		strength *= mod("charging_knockback")

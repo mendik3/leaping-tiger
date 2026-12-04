@@ -227,8 +227,10 @@ func test_bamboo_head_on_knockback_is_pinned() -> void:
 
 func test_bamboo_no_knockback_skips_a_stalk_in_one_tick() -> void:
 	print("bamboo grove: the fastest knockback cannot skip past a stalk in one tick")
-	var fastest := Rules.KNOCKBACK_MAX * float(Rules.archetype("heavy")["power"]) \
-		* (1.0 + Rules.LOW_BALANCE_BONUS) / float(Rules.archetype("light")["weight"])
+	# Knockback speed is capped (a Smash would be far faster otherwise).
+	var fastest := minf(Rules.KNOCKBACK_MAX * float(Rules.archetype("heavy")["power"])
+		* (1.0 + Rules.LOW_BALANCE_BONUS) * Rules.SMASH_MULT / float(Rules.archetype("light")["weight"]),
+		Rules.KNOCKBACK_SPEED_MAX)
 	var per_tick := fastest * Rules.DT
 	var thinnest := 999.0
 	for r: float in Rules.STALK_RADII:

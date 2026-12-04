@@ -1,0 +1,90 @@
+class_name BalanceGauge
+extends Control
+## One player's Balance on the HUD (glossary: Balance), shown as a percentage:
+## the fighter's spirit emblem in a round frame, a ring in the player's colour
+## that empties as balance drops (turning hot red when low), and the number
+## big across the bottom. It shakes when the value drops and goes grey when
+## the fighter is out. Client only, look only.
+
+const SIZE := 96.0
+const SPIRITS := "res://assets/icons/spirits/%s.svg"
+
+var player_name: String = ""
+var wins: int = 0
+var colour: Color = Color.WHITE
+var _emblem: Texture2D
+var _value: float = 100.0  ## 0..100, shown
+var _out: bool = false
+var _shake: float = 0.0
+var _flash: float = 0.0
+
+
+func setup(animal: String, slot_colour: Color, name_text: String, win_count: int) -> void:
+	colour = slot_colour
+	player_name = name_text
+	wins = win_count
+	if ResourceLoader.exists(SPIRITS % animal):
+		_emblem = load(SPIRITS % animal) as Texture2D
+	custom_minimum_size = Vector2(SIZE + 24.0, SIZE + 44.0)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## balance: 0..Rules.BALANCE_MAX. out: fallen or rung out this Round.
+func set_value(balance: float, out: bool) -> void:
+	var v := clampf(balance / Rules.BALANCE_MAX * 100.0, 0.0, 100.0)
+	if v < _value - 0.5:
+		_shake = 1.0
+		_flash = 1.0
+	_value = v
+	_out = out
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _shake > 0.0 or _flash > 0.0 or (_value < 25.0 and not _out):
+		_shake = maxf(0.0, _shake - delta * 3.5)
+		_flash = maxf(0.0, _flash - delta * 4.0)
+		queue_redraw()
+
+
+func _draw() -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	var jolt := Vector2(sin(t * 70.0), cos(t * 53.0)) * 6.0 * _shake * _shake
+	var c := Vector2(size.x * 0.5, SIZE * 0.5 + 4.0) + jolt
+	var r := SIZE * 0.5
+	var low := 1.0 - _value / 100.0
+	var hot := colour.lerp(Color("ff3b2f"), clampf((low - 0.4) / 0.5, 0.0, 1.0))
+	var grey := Color(0.55, 0.55, 0.55)
+	# Backing disc and the emblem.
+	draw_circle(c, r, Color(0.06, 0.05, 0.04, 0.72))
+	if _emblem != null:
+		var e := r * 1.75
+		draw_texture_rect(_emblem, Rect2(c - Vector2(e, e) * 0.5, Vector2(e, e)), false,
+			Color(1, 1, 1, 0.35) if _out else Color.WHITE)
+	# The ring: full = all the way round; it drains anticlockwise from the top.
+	draw_arc(c, r - 3.0, 0.0, TAU, 64, Color(0, 0, 0, 0.55), 8.0, true)
+	if not _out and _value > 0.0:
+		var span := TAU * _value / 100.0
+		draw_arc(c, r - 3.0, -PI * 0.5, -PI * 0.5 + span, 64, hot, 8.0, true)
+	draw_arc(c, r + 1.5, 0.0, TAU, 64, Color(UiStyle.GOLD, 0.9), 2.0, true)
+	if _flash > 0.0:
+		draw_circle(c, r, Color(1, 1, 1, 0.35 * _flash))
+	# The number, big and outlined, across the lower part of the disc.
+	var font := UiStyle.brush_font()
+	var text := "OUT" if _out else "%d%%" % roundi(_value)
+	var fs := 34
+	var pulse := 1.0
+	if _value < 25.0 and not _out:
+		pulse = 1.0 + 0.08 * sin(t * 10.0)
+	var fsz := int(fs * pulse * (1.0 + 0.25 * _shake))
+	var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz)
+	var at := Vector2(c.x - ts.x * 0.5, c.y + r * 0.62)
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, 8, Color(0, 0, 0, 0.9))
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, grey if _out else (Color.WHITE.lerp(hot, low * 0.6)))
+	# Name and round wins beneath.
+	var stars := "●".repeat(wins) + "○".repeat(maxi(0, Rules.WINS_TO_MATCH - wins))
+	var label := "%s %s" % [stars, player_name]
+	var ls := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+	var lat := Vector2(size.x * 0.5 - ls.x * 0.5, SIZE + 30.0)
+	draw_string_outline(font, lat, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0, 0, 0, 0.85))
+	draw_string(font, lat, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, colour.lightened(0.25))

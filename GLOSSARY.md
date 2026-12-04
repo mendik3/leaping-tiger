@@ -57,8 +57,12 @@ The launch a fighter gets when a swing connects: a set arc with a direction and 
 _Avoid_: Ragdoll, push, launch (as a noun)
 
 **Balance**:
-How steady a fighter is on their feet. Hits drain it, it slowly recovers, and the lower it is the more knockback the fighter takes.
-_Avoid_: Health, HP, damage, percent, stamina
+How steady a fighter is on their feet. Hits drain it, it slowly recovers, and the lower it is the more knockback the fighter takes, ramping up steeply near zero. The HUD shows it as a percentage (100% is fully steady) on each player's round gauge.
+_Avoid_: Health, HP, damage, stamina (in code and rules; "%" is only how the HUD displays it)
+
+**Smash**:
+A hit that lands on a fighter whose balance is already at zero (a swing turned back by a Parry counts). It launches them far higher than any normal hit, off the arena, and the client plays the face-on-the-screen splat.
+_Avoid_: KO, finisher, fatality
 
 **Round**:
 One fight that ends when a single fighter is left in the arena.
