@@ -3,13 +3,16 @@ extends PanelContainer
 ## One fighter on the select screen: its emblem (the animal's spirit, a
 ## paper-cut over a splash of its own colour, from assets/icons/spirits/), a
 ## badge for its Signature, dots in the colours of the players who picked it,
-## its name and archetype. Client only. Emits `chosen` when clicked and `hovered` while
+## its name (its title, wrapped onto two lines and shrunk to fit, so every card
+## keeps the same width) and, under it, the animal and its archetype. Client only. Emits `chosen` when clicked and `hovered` while
 ## the mouse is on it.
 
 signal chosen(animal: String)
 signal hovered(animal: String, inside: bool)
 
-const PORTRAIT := 104
+const PORTRAIT := 96
+const WIDTH := 132  ## every card's width, whatever its name: twelve always fit the Room screen
+const NAME_SIZE := 20  ## the name's font size, shrunk if its longest word would not fit
 const SPIRITS := "res://assets/icons/spirits/%s.svg"
 
 var animal: String = ""
@@ -35,7 +38,9 @@ func setup(animal_name: String) -> void:
 	add_child(box)
 
 	_emblem = Control.new()
+	custom_minimum_size = Vector2(WIDTH, 0)
 	_emblem.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
+	_emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_emblem.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_emblem.draw.connect(_draw_emblem)
@@ -51,18 +56,26 @@ func setup(animal_name: String) -> void:
 	# The name sits in a rounded pill that turns lacquer red when chosen.
 	_name_pill = PanelContainer.new()
 	_name_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_name_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_name_pill.size_flags_horizontal = Control.SIZE_FILL
 	box.add_child(_name_pill)
 	_name_label = Label.new()
-	_name_label.text = animal.capitalize()
+	_name_label.text = Rules.title_of(animal)
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name_label.add_theme_font_size_override("font_size", 23)
+	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_name_label.max_lines_visible = 2
+	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var inner := WIDTH - 20 - 12
+	_name_label.custom_minimum_size = Vector2(inner, 0)
+	_name_label.add_theme_font_size_override("font_size", _fit_size(_name_label.text, inner))
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_pill.add_child(_name_label)
 	var arch := Label.new()
-	arch.text = Rules.archetype_of(animal).capitalize()
+	arch.text = "%s · %s" % [animal.capitalize(), Rules.archetype_of(animal).capitalize()]
 	arch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	arch.add_theme_font_size_override("font_size", 17)
+	arch.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	arch.custom_minimum_size = Vector2(WIDTH - 20, 0)
+	arch.add_theme_font_size_override("font_size", 13)
 	arch.add_theme_color_override("font_color", Color(UiStyle.INK, 0.75))
 	arch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(arch)
@@ -77,6 +90,20 @@ func setup(animal_name: String) -> void:
 		_restyle())
 	resized.connect(func() -> void: pivot_offset = size * 0.5)
 	_restyle()
+
+
+## The name's font size: NAME_SIZE, or smaller until its longest word fits in width.
+func _fit_size(text: String, width: float) -> int:
+	var font := get_theme_font("font", "Label")
+	var fs := NAME_SIZE
+	while fs > 12:
+		var widest := 0.0
+		for word in text.split(" "):
+			widest = maxf(widest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		if widest <= width:
+			break
+		fs -= 1
+	return fs
 
 
 func set_state(selected: bool, picked_by: Array[Color]) -> void:
@@ -132,8 +159,8 @@ func _restyle() -> void:
 		pill.bg_color = UiStyle.LACQUER if _selected else Color(UiStyle.GOLD, 0.28 if _hover else 0.0)
 		pill.set_corner_radius_all(16)
 		pill.anti_aliasing = true
-		pill.content_margin_left = 14
-		pill.content_margin_right = 14
+		pill.content_margin_left = 6
+		pill.content_margin_right = 6
 		pill.content_margin_top = 1
 		pill.content_margin_bottom = 3
 		_name_pill.add_theme_stylebox_override("panel", pill)

@@ -11,6 +11,8 @@ const ClientScript := preload("res://scripts/client/client.gd")
 
 func _ready() -> void:
 	var opts := parse_args(OS.get_cmdline_user_args())
+	if opts.has("demo-smash"):
+		Rules.demo_smash = true  # debug only: every landed hit is a Smash
 	if opts.has("speed"):
 		Engine.time_scale = float(opts["speed"])  # tests only: run rounds faster
 	var headless := DisplayServer.get_name() == "headless"

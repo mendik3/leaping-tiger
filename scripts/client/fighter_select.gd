@@ -103,7 +103,7 @@ func _show(animal: String) -> void:
 	var a := Rules.animal(animal)
 	var s := Rules.signature(animal)
 	_icon.animal = animal
-	_title.text = animal.capitalize()
+	_title.text = "%s  ·  %s" % [Rules.title_of(animal), animal.capitalize()]
 	_facts.text = "%s  ·  club: %s  ·  trait: %s" % [Rules.archetype_of(animal).capitalize(),
 		String(a["club"]).capitalize().replace("_", " "), String(a["trait"])]
 	_sig.text = "Signature — %s: %s" % [String(s.get("name", "")), String(s.get("about", ""))]

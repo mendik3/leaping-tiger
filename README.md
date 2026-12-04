@@ -17,20 +17,20 @@ Requires [Godot 4.7](https://godotengine.org) (`brew install --cask godot` on Ma
 
 Each fighter plays as its archetype, plus one small trait and its own signature move. The numbers are in `ANIMALS` and `SIGNATURES` in `scripts/shared/rules.gd`.
 
-| Fighter | Archetype | Club | Trait | Signature |
-|---|---|---|---|---|
-| Panda | Heavy | Bamboo cane | Longer parry window | Rolling Ball: curls up and rolls, bowling fighters aside |
-| Bear | Heavy | Frozen salmon | Fully charged swings drain more balance | Salmon Slam: a ground pound that strikes all round |
-| Rhino | Heavy | Stone pillar | Hardest to shove in sumo contact | Stampede: an unsteerable charge that launches the first fighter hit |
-| Elephant | Heavy | Palm frond | Longest reach, slowest charge | Trumpet: a long-range cone blast that pushes without draining balance |
-| Tiger | Medium | Golf driver | None: the baseline fighter | Pounce: leaps 4 m and strikes all round on landing |
-| Monkey | Medium | Bo staff | Wider swing arc | Backflip: jumps 4 m back, untouchable in the air |
-| Crane | Medium | Fishing rod | Longer dodge | Rooted Stance: 1.5 s where hits drain balance but cannot move it |
-| Kangaroo | Medium | Cricket bat | Knocks fighters lower and flatter | Tail Kick: a hard, flat kick in front |
-| Rabbit | Light | Guitar | Shortest dodge cooldown | Burrow: moves underground, untouchable, then pops up striking |
-| Mouse | Light | Chopstick | Fastest charge | Scurry: 2 s of speed, slipping through fighters |
-| Frog | Light | Ping-pong paddle | Stops sliding sooner after knockback | Tongue Lash: pulls the first fighter in a lane toward it |
-| Duck | Light | Umbrella | Takes less knockback while charging | Flap: a steerable hop that also works mid-knockback, to save itself |
+| Fighter | Name | Archetype | Club | Trait | Signature |
+|---|---|---|---|---|---|
+| Panda | Master Bao | Heavy | Bamboo cane | Longer parry window | Rolling Ball: curls up and rolls, bowling fighters aside |
+| Bear | Captain Salmon | Heavy | Frozen salmon | Fully charged swings drain more balance | Salmon Slam: a ground pound that strikes all round |
+| Rhino | Iron Horn | Heavy | Stone pillar | Hardest to shove in sumo contact | Stampede: an unsteerable charge that launches the first fighter hit |
+| Elephant | Lao Heffalump | Heavy | Palm frond | Longest reach, slowest charge | Trumpet: a long-range cone blast that pushes without draining balance |
+| Tiger | Tig-Hu | Medium | Golf driver | None: the baseline fighter | Pounce: leaps 4 m and strikes all round on landing |
+| Monkey | Xiao Wukong | Medium | Bo staff | Wider swing arc | Backflip: jumps 4 m back, untouchable in the air |
+| Crane | Lady Lotus | Medium | Fishing rod | Longer dodge | Rooted Stance: 1.5 s where hits drain balance but cannot move it |
+| Kangaroo | Roo-Roo | Medium | Cricket bat | Knocks fighters lower and flatter | Tail Kick: a hard, flat kick in front |
+| Rabbit | Jade Rabbit | Light | Guitar | Shortest dodge cooldown | Burrow: moves underground, untouchable, then pops up striking |
+| Mouse | Xiao Shu | Light | Chopstick | Fastest charge | Scurry: 2 s of speed, slipping through fighters |
+| Frog | Lily-Za | Light | Ping-pong paddle | Stops sliding sooner after knockback | Tongue Lash: pulls the first fighter in a lane toward it |
+| Duck | Auntie Yaya | Light | Umbrella | Takes less knockback while charging | Flap: a steerable hop that also works mid-knockback, to save itself |
 
 | Control | Action |
 |---|---|

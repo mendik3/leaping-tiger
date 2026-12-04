@@ -67,6 +67,9 @@ func step(inputs: Dictionary) -> void:
 	if phase == Phase.FIGHT:
 		fight_time += Rules.DT
 		_update_arena()
+		if Rules.demo_smash:
+			for id in fighters:
+				(fighters[id] as Fighter).balance = 0.0
 
 	var idle := InputFrame.new()
 	for id in fighters:

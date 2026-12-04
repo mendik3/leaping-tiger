@@ -1291,6 +1291,73 @@ def prop_awaken(rng: np.random.Generator) -> np.ndarray:
     shimmer = fft_band(noise(rng, len(tw)), 5000, 12000) * swell(tw, 0.18, 1.5, 0.15) * 0.18
     place(out, shimmer, 0.03, 1.0)
     return reverb(out, rng, 0.9, 0.25, wet=0.25, brightness=5000)
+# --- The Smash gag: launched into the sky, a twinkle, then splat on the screen ---
+
+def smash_whistle(rng: np.random.Generator) -> np.ndarray:
+    """Launched sky-high: a long cartoon slide whistle zipping up from D5 past
+    D7 with a wobbly vibrato, thinning and fading as the fighter shrinks away,
+    over a rush of air."""
+    t = times(1.05)
+    wob = 1 + 0.03 * np.sin(2 * np.pi * (9 + 6 * t) * t)
+    rise = np.clip(t / 0.9, 0, 1) ** 0.6
+    f = NOTE["D5"] * (NOTE["D6"] * 2.2 / NOTE["D5"]) ** rise * wob
+    tone = osc(f, len(t)) + 0.2 * osc(2 * f, len(t)) + 0.05 * osc(3 * f, len(t))
+    breath = fft_band(noise(rng, len(t)), 2500, 9000) * 0.08
+    away = np.clip(t / 0.02, 0, 1) * (1 - np.clip(t / 1.05, 0, 1)) ** 1.6
+    air = fft_band(noise(rng, len(t)), 600, 4000) * swell(t, 0.08, 1.0, 0.25) * 0.35
+    return (tone + breath) * away * 0.8 + air
+
+
+def smash_twinkle(rng: np.random.Generator) -> np.ndarray:
+    """The twinkle where the fighter vanishes into the sky: a bright little
+    "ping!" of chimes on D7 and A7, a glint of air and two quick sparkles."""
+    t = times(0.9)
+    out = np.zeros_like(t)
+    place(out, vx.chime(NOTE["D6"] * 2, 0.9, 0.28), 0.0, 0.8)
+    place(out, vx.chime(NOTE["A6"] * 2, 0.8, 0.22), 0.012, 0.55)
+    place(out, fft_band(noise(rng, len(t)), 7000, 15000) * attack_decay(t, 0.002, 0.05), 0.0, 0.25)
+    for at, note in [(0.09, "D6"), (0.16, "A6")]:
+        place(out, vx.chime(NOTE[note] * 4, 0.3, 0.06), at, 0.18)
+    return out
+
+
+def smash_splat(rng: np.random.Generator) -> np.ndarray:
+    """Face-first into the screen: a wet, rubbery slap (a squelch whose
+    formant drops), the dull thunk of thick glass and a short creak as the
+    cheeks spread."""
+    t = times(0.75)
+    out = np.zeros_like(t)
+    slap = fft_band(noise(rng, len(t)), 300, 6000) * attack_decay(t, 0.001, 0.025)
+    place(out, slap, 0.0, 1.4)
+    squelch = svf_bandpass(noise(rng, len(t)), sweep(1400, 320, len(t)), q=3.0) * attack_decay(t, 0.004, 0.09)
+    place(out, squelch, 0.0, 2.2)
+    place(out, body_thump(180.0, 70.0, 0.5, 0.08), 0.0, 1.2)
+    glass = np.zeros_like(t)
+    for f, g, tc in [(1180.0, 1.0, 0.09), (2730.0, 0.5, 0.05), (4410.0, 0.25, 0.03)]:
+        glass += g * osc(f, len(t)) * decay(t, tc)
+    place(out, glass * np.clip(t / 0.002, 0, 1), 0.003, 0.35)
+    tc_ = times(0.22)
+    creak = osc(sweep(620, 380, len(tc_)) * (1 + 0.08 * np.sign(np.sin(2 * np.pi * 34 * tc_))), len(tc_))
+    place(out, creak * swell(tc_, 0.05, 1.0, 0.07), 0.06, 0.25)
+    return saturate(out, 1.6)
+
+
+def smash_squeak(rng: np.random.Generator) -> np.ndarray:
+    """Sliding down the glass: a stick-slip rubbery squeal, slow then quicker,
+    its pitch sagging, ending in a soft unsticking pop."""
+    t = times(1.6)
+    rate = 18 + 22 * (t / 1.6) ** 2  # stick-slip catches speed up as it slides
+    catches = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(rate) / SR))
+    catches = fft_band(catches, high=400.0)
+    f = sweep(980, 560, len(t)) * (1 + 0.04 * np.sin(2 * np.pi * 5 * t))
+    tone = osc(f, len(t)) + 0.4 * osc(2.02 * f, len(t)) + 0.15 * osc(3.1 * f, len(t))
+    env = np.clip(t / 0.05, 0, 1) * np.clip((1.45 - t) / 0.15, 0, 1)
+    out = tone * (0.3 + 0.7 * np.clip(catches, 0, 1)) * env
+    out += fft_band(noise(rng, len(t)), 2000, 7000) * env * 0.05
+    tp = times(0.12)
+    pop = osc(sweep(300, 900, len(tp)), len(tp)) * attack_decay(tp, 0.002, 0.03)
+    place(out, pop, 1.45, 0.6)
+    return out
 
 
 # --- Registry, rendering, analysis -------------------------------------------------
@@ -1334,6 +1401,10 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "intro_rush": (intro_rush, 0.3),
     "intro_rush_short": (intro_rush_short, 0.25),
     "prop_awaken": (prop_awaken, 0.2),
+    "smash_whistle": (smash_whistle, 0.1),
+    "smash_twinkle": (smash_twinkle, 0.2),
+    "smash_splat": (smash_splat, 0.15),
+    "smash_squeak": (smash_squeak, 0.1),
 }
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)

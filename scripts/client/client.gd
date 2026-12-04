@@ -130,7 +130,6 @@ var _cut_hint: Label  ## "Space: Flash Cut" over the charge bar once the charge 
 var _flash_rect: ColorRect
 var _parry_cue: ParryCue
 var _hajime_cue: HajimeCue
-var _splat_cue: SplatCue
 var _twist_cue: TwistCue
 var _mist: MistReveal  ## the Round-start mist torn off the Arena
 var _ink_backdrop: InkBackdrop  ## the ink-wash valley behind the menu and Room
@@ -140,6 +139,11 @@ var _balance_bars: Dictionary = {}  ## id -> BalanceGauge
 
 func _ready() -> void:
 	is_bot = opts.has("bot")
+	# --window-size WxH: a plain window of that size, for checking layouts (debugging).
+	if opts.has("window-size"):
+		var wh := String(opts["window-size"]).split("x")
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
 	_brain.cut_keen = float(opts.get("bot-cut-keen", "1"))  ## --bot-cut-keen N: how keen a --bot is on Flash Cuts (playtests)
 	_rng.randomize()
 	_build_world()
@@ -279,7 +283,7 @@ func _refresh_lobby() -> void:
 	var lines: Array[String] = []
 	for p in room["players"]:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
-		lines.append("•  %s — %s%s" % [p["name"], String(p["animal"]).capitalize(), you])
+		lines.append("•  %s — %s%s" % [p["name"], Rules.title_of(String(p["animal"])), you])
 	_lobby_players.text = "\n".join(lines)
 	var chip_colors := {}
 	for p in room["players"]:
@@ -419,6 +423,9 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"ringout":
 			_sfx.play("ring_out", -6.0)
 			_sfx.play("%s_ring_out" % _animal_of(int(ev["id"])), -2.0)
+			# Knocked off by a really strong hit: the splat gag, as for a Smash.
+			if _launch_speed(int(ev["id"]), data) >= SplatCue.RINGOUT_SPEED:
+				_splat_fx(int(ev["id"]), data)
 		"swing":
 			if bool(ev.get("spin", false)):
 				_sfx.play("swing_release", 2.0, 0.8)
@@ -437,7 +444,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			if bool(ev.get("cut", false)):
 				_flash_cut_hit(ev)
 			if bool(ev.get("smash", false)):
-				_smash_fx(int(ev["to"]))
+				_smash_fx(int(ev["to"]), data)
 			# The tonal layer: the attacker's next note up the scale (not for a Twist's hits).
 			if not bool(ev.get("twist", false)):
 				_sfx.play_hit_note(int(ev["by"]), _round, int(data["k"]),
@@ -446,7 +453,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))),
 				int(ev.get("by", -1)) == my_id or int(ev.get("to", -1)) == my_id)
 			if bool(ev.get("smash", false)):
-				_smash_fx(int(ev["to"]))
+				_smash_fx(int(ev["to"]), data)
 		"sig":
 			# Each animal's own call and move sound, else the generic cue.
 			var own := "%s_signature" % _animal_of(int(ev["id"]))
@@ -876,6 +883,8 @@ func _process(delta: float) -> void:
 		if not seen.has(id):
 			(_views[id] as Node3D).queue_free()
 			_views.erase(id)
+		elif SplatCue.hiding(get_tree(), id):
+			(_views[id] as Node3D).visible = false  # away in the Smash gag
 
 	_match_time += delta
 	_maybe_screenshot()
@@ -950,6 +959,9 @@ func _maybe_victory_screenshot(t: float) -> void:
 ##                                    smoothing pre-rolled at 60 fps up to each moment): t is seconds
 ##                                    in; the fighter faces right and moves on a treadmill
 ##   --anim-speed <fraction>          walk: of the archetype's speed (default 0.45)
+##   --anim smash|smash_corner        the splat gag (SplatCue), big or in a corner, through the
+##                                    arena camera; t is seconds in. Without --anim-animal, each
+##                                    animal in turn (a row of the sheet each, at 3 moments)
 ##   --arena <id>                     (default dojo)
 func _start_gallery() -> void:
 	var kind := String(opts.get("anim", "victory"))
@@ -966,6 +978,10 @@ func _start_gallery() -> void:
 		default_times = "0.1,0.5,0.9,1.05,1.3,1.6,1.9,2.2,2.4" if not opts.has("mist-quick") else "0.05,0.2,0.36,0.5,0.8,1.1,1.36,1.5"
 		if only == "":
 			animals.resize(4)  # a Round's worth, on their spawn points
+	elif kind == "smash":
+		default_times = "0.12,0.35,0.7,1.12,1.6,1.72,1.8,2.1,2.5,3.0,3.5,3.9" if only != "" else "1.85,2.2,3.3"
+	elif kind == "smash_corner":
+		default_times = "0.1,0.3,0.55,0.75,1.1,1.25,1.4,1.7,2.0" if only != "" else "0.3,1.3,1.75"
 	elif GALLERY_SEQUENCES.has(kind):
 		default_times = String(GALLERY_SEQUENCES[kind])
 	_anim_still = not GALLERY_SEQUENCES.has(kind)
@@ -989,7 +1005,9 @@ func _start_gallery() -> void:
 		if kind == "mist":
 			var ang := TAU * i / animals.size() + PI / 4.0
 			spots.append(Vector3(cos(ang), 0.0, sin(ang)) * Rules.SPAWN_RADIUS)
-		elif animals.size() == 1:
+		elif kind == "smash_corner":
+			spots.append(Vector3(-4.0, 0.0, -3.0) if i % 2 == 0 else Vector3(4.0, 0.0, 3.0))
+		elif animals.size() == 1 or kind == "smash":
 			spots.append(Vector3.ZERO)
 		else:
 			spots.append(Vector3((i % 4 - 1.5) * 3.2, 0.0, (floorf(i / 4.0) - 1.0) * 4.4 + 0.6))
@@ -997,11 +1015,20 @@ func _start_gallery() -> void:
 	_arena.scale = Vector3(Rules.ARENA_RADIUS, 1.0, Rules.ARENA_RADIUS)
 	_arena_view.update_view(_hazard, 0.0, Rules.ARENA_RADIUS, 0.0)
 	_show("match")
-	_hud.visible = false
+	var splat := kind.begins_with("smash")
+	_hud.visible = splat
+	for c in _hud.get_children():
+		c.visible = false
+	var per := times.size()
+	if splat:
+		# One animal after another, each through all the moments.
+		var each := times.duplicate()
+		for k in animals.size() - 1:
+			times.append_array(each)
 	_cam_focus = Vector3.ZERO
-	_cam_blend = 1.0 if animals.size() == 1 and kind != "sigfx" and kind != "mist" else 0.0
+	_cam_blend = 1.0 if animals.size() == 1 and kind != "sigfx" and kind != "mist" and not splat else 0.0
 	_gallery = {"kind": kind, "tag": only if only != "" else "all", "animals": animals, "views": views,
-		"spots": spots, "times": times, "i": 0, "frame": 0, "dir": String(opts["anim-gallery"])}
+		"spots": spots, "times": times, "i": 0, "frame": 0, "dir": String(opts["anim-gallery"]), "per": per}
 
 
 func _gallery_step() -> void:
@@ -1023,6 +1050,22 @@ func _gallery_step() -> void:
 			var v := views[j] as Node3D
 			_sig_fx.demo(String(animals[j]), spots[j] as Vector3, Vector2(1, 0), t, float(v.get_meta("head_top")))
 	_place_camera(Vector3.ZERO)
+	if String(_gallery["kind"]).begins_with("smash"):
+		var k := i / int(_gallery["per"])
+		var splat := _gallery.get("splat") as SplatCue
+		if int(_gallery.get("splat_k", -1)) != k:
+			if splat != null:
+				splat.queue_free()
+			splat = SplatCue.new()
+			_hud.add_child(splat)
+			splat.launch(k, String(animals[k]), slot_colors[k % slot_colors.size()],
+				build_fighter_model(String(animals[k]), slot_colors[k % slot_colors.size()]),
+				(views[k] as Node3D).global_transform, _camera, String(_gallery["kind"]) == "smash")
+			_gallery["splat"] = splat
+			_gallery["splat_k"] = k
+		splat.seek(t)
+		for j in views.size():
+			(views[j] as Node3D).visible = j == k and not splat.hides(k)
 	if GALLERY_SEQUENCES.has(String(_gallery["kind"])) and animals.size() == 1:
 		# Close and from the side, so steps and swings read in profile.
 		var h := float((views[0] as Node3D).get_meta("h", 2.0))
@@ -1094,6 +1137,8 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 				Vector3(Rules.FLASH_CUT_DISTANCE / Rules.FLASH_CUT_TIME, 0, 0) if dashing else Vector3.ZERO)
 		"sigfx":
 			_pose(view, spot, side, Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
+		"smash", "smash_corner":
+			_pose(view, spot, Vector2(0.4, 1).normalized(), Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		"mist":
 			_pose(view, spot, Vector2(-spot.x, -spot.z).normalized(), Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		_:
@@ -1405,7 +1450,7 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 
 
 ## Returns the height of the top of the head.
-## The dumpling-loving monk: a round belly over a low belt, a saffron robe over
+## Master Bao, the dumpling-loving monk: a round belly over a low belt, a saffron robe over
 ## one shoulder, a mala of beads, and a steamed bun he can't take his eyes off.
 func _build_panda(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var white := _mat(Color("f7f4ec"))
@@ -1456,14 +1501,13 @@ func _build_panda(body: Node3D, r: float, h: float, fur: Array) -> float:
 	return c.y + hr * 0.98
 
 
-## Returns the height of the top of the bobble.
-## The gruff old fisherman: a knitted beanie, a scowl and a scar, a wicker creel
+## Returns the height of the top of the cap.
+## Captain Salmon, the gruff old fisherman: a captain's cap, a scowl and a scar, a wicker creel
 ## with a tail sticking out on his back, and rubber boots.
 func _build_bear(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var coat := _mat(Color("6a4127"))
 	var tan := _mat(Color("caa06e"))
 	var dark := _mat(Color("1c1412"))
-	var knit := _mat(Color("2f6e72"))
 	fur.append(coat)
 	fur.append(tan)
 	var t := _trunk(body, r, h, coat, 0.7, 0.8)
@@ -1506,17 +1550,24 @@ func _build_bear(body: Node3D, r: float, h: float, fur: Array) -> float:
 	_face(body, c, hr, 0.36, 0.2, 0.11, {"brow": dark, "tilt": Vector2(0.55, 0.45), "brow_w": 1.6,
 		"lid": 0.4, "lid_mat": coat, "lid_roll": 0.25})
 	_scar(body, _mat(Color("e8c79d")), c, hr, Vector3(-0.4, 0.22, -0.88), hr * 0.75, 0.35)
-	# The beanie: a knitted dome with a rolled cuff and a bobble on top.
-	var cap := c + Vector3(0, hr * 0.34, hr * 0.02)
-	_part(body, _sphere(hr * 0.9), knit, cap, Vector3.ZERO, Vector3(1.02, 0.84, 1.02))
-	_part(body, _torus(hr * 0.78, hr * 1.0), _mat(Color("245659")), c + Vector3(0, hr * 0.5, 0.0), Vector3(0.12, 0, 0),
-		Vector3(1, 1.7, 1))
-	_part(body, _sphere(hr * 0.24), _mat(Color("eae3d2")), cap + Vector3(0, hr * 0.78, 0))
-	return cap.y + hr * 0.98
+	# The captain's cap: a white crown over a navy band, a black peak and a gold anchor badge.
+	var navy := _mat(Color("1f2a44"))
+	var cap := c + Vector3(0, hr * 0.62, hr * 0.02)
+	_part(body, _cyl(hr * 0.8, hr * 0.8, hr * 0.32), navy, cap, Vector3(-0.12, 0, 0))
+	_part(body, _cyl(hr * 0.98, hr * 0.84, hr * 0.26), _mat(Color("f2efe6")), cap + Vector3(0, hr * 0.27, -hr * 0.04),
+		Vector3(-0.12, 0, 0), Vector3(1, 1, 1.05))
+	_part(body, _sphere(hr * 0.62), _mat(Color("15151a")), cap + Vector3(0, -hr * 0.12, -hr * 0.72), Vector3(-0.3, 0, 0),
+		Vector3(1.05, 0.12, 0.62))
+	var gold := _metal(Color("e3b44a"))
+	var badge := cap + Vector3(0, hr * 0.02, -hr * 0.82)
+	_part(body, _box(Vector3(hr * 0.05, hr * 0.24, 0.03)), gold, badge)
+	_part(body, _box(Vector3(hr * 0.2, hr * 0.05, 0.03)), gold, badge + Vector3(0, hr * 0.07, 0))
+	_part(body, _torus(hr * 0.07, hr * 0.11), gold, badge + Vector3(0, -hr * 0.1, 0), Vector3(PI / 2, 0, 0), Vector3(1, 1, 0.5))
+	return cap.y + hr * 0.45
 
 
 ## Returns the height of the top of the plume.
-## The armoured temple guard: a bronze helmet with a red plume, a polished
+## Iron Horn, the armoured temple guard: an iron-banded horn, a bronze helmet with a red plume, a polished
 ## heart-mirror on his chest, red lacquered pauldrons and skirt plates, a stern glare.
 func _build_rhino(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var hide := _mat(Color("8f877c"))
@@ -1556,6 +1607,10 @@ func _build_rhino(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var c := Vector3(0, torso_h * 0.92, -r * 0.75)
 	_part(body, _sphere(hr), hide, c, Vector3.ZERO, Vector3(0.95, 0.88, 1.45))
 	var tip := _horn(body, horn, c + Vector3(0, hr * 0.38, -hr * 1.05), hr * 0.32, hr * 1.35, -0.45)
+	var hd := Vector3(0, cos(-0.45), sin(-0.45))
+	for k: float in [0.12, 0.3]:
+		_part(body, _cyl(hr * 0.32 * (1.0 - k) + 0.012, hr * 0.32 * (1.0 - k) + 0.012, hr * 0.1), _metal(Color("5a5f68")),
+			c + Vector3(0, hr * 0.38, -hr * 1.05) + hd * hr * 1.35 * k, Vector3(-0.45, 0, 0))
 	_horn(body, horn, c + Vector3(0, hr * 0.68, -hr * 0.42), hr * 0.2, hr * 0.6, -0.2)
 	_pair(body, _sphere(hr * 0.08), _mat(Color("4a4440")), c + Vector3(hr * 0.24, -hr * 0.12, -hr * 1.36), Vector3.ZERO,
 		Vector3(1, 0.6, 0.6))
@@ -1578,7 +1633,7 @@ func _build_rhino(body: Node3D, r: float, h: float, fur: Array) -> float:
 
 
 ## Returns the height of the top of the hat.
-## The wise old master: a straw hat, long drooping white brows over kind half-shut
+## Lao Heffalump, the wise old master: a straw hat, long drooping white brows over kind half-shut
 ## eyes, a wisp of beard, gold-ringed tusks and a plain ochre robe.
 func _build_elephant(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var skin := _mat(Color("8f9aab"))
@@ -1626,17 +1681,17 @@ func _build_elephant(body: Node3D, r: float, h: float, fur: Array) -> float:
 	# Kind half-shut eyes under long white brows that droop past the face.
 	_face(body, c, hr, 0.42, 0.18, 0.12, {"lid": 0.5, "lid_mat": skin, "lid_roll": -0.2, "look": Vector2(0, -0.3)})
 	for side: float in [-1.0, 1.0]:
-		for k in 5:
-			var u := k / 4.0
+		for k in 8:
+			var u := k / 7.0
 			var at := _on(c, hr * (1.0 + 0.03 * u), side * lerpf(0.2, 0.62, u), 0.44 - 0.28 * u * u) + Vector3(side * u * u * hr * 0.22, 0, 0)
-			_part(body, _sphere(hr * lerpf(0.1, 0.065, u)), snow, at, Vector3(0, 0, side * 0.6 * u), Vector3(1.5, 0.75, 0.8))
+			_part(body, _sphere(hr * lerpf(0.11, 0.06, u)), snow, at, Vector3(0, 0, side * 0.6 * u), Vector3(1.3, 0.8, 0.85))
 	# A wisp of white beard below the trunk.
 	_part(body, _cyl(hr * 0.16, 0.0, hr * 0.6), snow, Vector3(0, c.y - hr * 0.95, -hr * 0.72), Vector3(-0.25, 0, 0))
 	return _straw_hat(body, Vector3(0, c.y + hr * 0.8, hr * 0.05), hr * 1.6, hr * 0.7)
 
 
 ## Returns the height of the top of the head (ears included).
-## The cocky champion: a headband with streaming tails, a gold medal on his puffed
+## Tig-Hu, the bouncy, boastful champion: a headband with streaming tails, a gold medal on his puffed
 ## chest, a lopsided smirk with one fang out, one brow up.
 func _build_tiger(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var coat := _mat(Color("ec8a2a"))
@@ -1699,7 +1754,7 @@ func _build_tiger(body: Node3D, r: float, h: float, fur: Array) -> float:
 
 
 ## Returns the height of the top of the tuft.
-## The trickster: a golden circlet, a red vest with gold trim, a wide cheeky grin
+## Xiao Wukong, the little would-be Monkey King and trickster: a golden circlet, a red vest with gold trim, a wide cheeky grin
 ## and sideways eyes, and a stolen peach curled in his tail.
 func _build_monkey(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var coat := _mat(Color("6e4a33"))
@@ -1752,8 +1807,8 @@ func _build_monkey(body: Node3D, r: float, h: float, fur: Array) -> float:
 
 
 ## Returns the height of the top of the plumes.
-## The calm sage: serenely shut eyes, long white brow feathers and a wisp of beard,
-## a silk scarf with a jade disc, crest plumes swept back.
+## Lady Lotus, the graceful dancer-sage: serenely shut eyes with long lashes, white
+## brow feathers, a lotus flower pinned by her crest, a silk scarf with a jade disc.
 func _build_crane(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var white := _mat(Color("f4f4f0"))
 	var black := _mat(Color("25252b"))
@@ -1799,8 +1854,18 @@ func _build_crane(body: Node3D, r: float, h: float, fur: Array) -> float:
 		var a := _on(head, hr * 1.02, side * 0.5, 0.42)
 		_chain(body, snow, [a, head + Vector3(side * hr * 0.9, hr * 0.35, hr * 0.1), head + Vector3(side * hr * 0.95, hr * 0.05, hr * 0.85),
 			head + Vector3(side * hr * 0.8, -hr * 0.45, hr * 1.4)], hr * 0.11, hr * 0.05)
-	# A wisp of beard under the beak.
-	_part(body, _cyl(hr * 0.16, 0.0, hr * 0.8), snow, head + Vector3(0, -hr * 0.95, -hr * 0.55), Vector3(0.3, 0, 0))
+	# Lashes on the shut eyes, and a pink lotus pinned beside the crown.
+	for side: float in [-1.0, 1.0]:
+		var e := _on(head, hr * 1.02, side * 0.75, 0.1)
+		for k in 3:
+			_limb(body, black, e, e + Vector3(side * hr * (0.18 + 0.05 * k), -hr * (0.12 - 0.1 * k), hr * 0.05), hr * 0.025)
+	var lotus := head + Vector3(-hr * 0.7, hr * 0.6, hr * 0.15)
+	var petal := _mat(Color("f29abb"))
+	for k in 6:
+		var a := TAU * k / 6.0
+		_part(body, _sphere(hr * 0.2), petal, lotus + Vector3(cos(a), 0.35, sin(a)) * hr * 0.2, Vector3(sin(a) * 0.7, 0, -cos(a) * 0.7),
+			Vector3(0.6, 1.3, 0.35))
+	_part(body, _sphere(hr * 0.12), _mat(Color("f2d04a")), lotus + Vector3(0, hr * 0.08, 0))
 	# Three long crest plumes swept back from the crown, swaying.
 	var plumes := _wiggle(body, head + Vector3(0, hr * 0.45, hr * 0.5), Vector3(0, 1, 0), 0.2, 1.2)
 	for p: Vector3 in [Vector3(0, 0.12, 0.55), Vector3(0.1, 0.04, 0.44), Vector3(-0.1, 0.04, 0.44)]:
@@ -1816,8 +1881,8 @@ func _build_crane(body: Node3D, r: float, h: float, fur: Array) -> float:
 
 
 ## Returns the height of the top of the head (ears included).
-## The boxer: wrapped fists up in guard, satin trunks, a towel round the neck,
-## a mouthguard grin and a cocky brow.
+## Roo-Roo, the bouncy kid boxer: wrapped fists up in guard, satin trunks a size
+## too big, a towel round the neck, big eager eyes and a mouthguard grin.
 func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var coat := _mat(Color("b96a3c"))
 	var cream := _mat(Color("eed5b2"))
@@ -1827,7 +1892,7 @@ func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
 	fur.append(coat)
 	fur.append(cream)
 	fur.append(satin)
-	var t := _trunk(body, r, h, coat, 0.64, 0.64, Vector3(0.9, 0.9, 1.2))
+	var t := _trunk(body, r, h, coat, 0.62, 0.74, Vector3(0.95, 0.92, 1.12))
 	var hr := t.y
 	var c := Vector3(0, t.x, 0)
 	# Pouch, strong thighs in satin trunks, huge feet pointing forward and a thick tail behind.
@@ -1873,15 +1938,15 @@ func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
 		var ear := _wiggle(body, mid - up * hr * 0.65, Vector3(1, 0, 0), 0.4, 0.9 + 0.3 * side, "twitch")
 		_part(ear, _cyl(0.0, hr * 0.32, hr * 1.3), coat, up * hr * 0.65, rot, Vector3(1, 1, 0.5))
 		_part(ear, _cyl(0.0, hr * 0.2, hr * 0.9), cream, up * hr * 0.55 + Vector3(0, 0, -hr * 0.06), rot, Vector3(1, 1, 0.3))
-	_face(body, c, hr, 0.42, 0.22, 0.15, {"brow": dark, "tilt": Vector2(0.4, -0.35), "lid": 0.3, "lid_mat": coat,
-		"look": Vector2(-0.2, 0), "squash": Vector3(0.9, 0.9, 1.2)})
+	_face(body, c, hr, 0.4, 0.2, 0.18, {"brow": dark, "tilt": Vector2(-0.25, -0.25), "look": Vector2(0, 0.2),
+		"squash": Vector3(0.95, 0.92, 1.12)})
 	# A grin round a blue mouthguard.
 	_open_mouth(body, mc, mr * 1.0, -0.42, mr * 0.85, 0.5, cream, _mat(Color("49a6e0")), -0.12)
 	return c.y + hr * 1.85
 
 
 ## Returns the height of the top of the ear.
-## The rock star: star-struck shades, a swept-up quiff, a studded black vest and
+## Jade Rabbit, the rock star: star-struck shades, a swept-up quiff, a studded black vest and
 ## a shout of a grin; one ear up, one flopped over.
 func _build_rabbit(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var coat := _mat(Color("dcc6a6"))
@@ -1938,7 +2003,7 @@ func _build_rabbit(body: Node3D, r: float, h: float, fur: Array) -> float:
 			piv.add_child(bend)
 			_part(bend, _capsule(hr * 0.24, seg), coat, Vector3(0, seg * 0.45, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.55))
 			_part(bend, _capsule(hr * 0.13, seg * 0.8), pink, Vector3(0, seg * 0.47, -hr * 0.1), Vector3.ZERO, Vector3(1.0, 1.0, 0.4))
-			_part(bend, _torus(hr * 0.06, hr * 0.1), _metal(Color("e3b44a")), Vector3(hr * 0.2, seg * 0.3, 0), Vector3(0, 0, PI / 2))
+			_part(bend, _torus(hr * 0.06, hr * 0.1), _metal(Color("3fae7a")), Vector3(hr * 0.2, seg * 0.3, 0), Vector3(0, 0, PI / 2))
 	# The quiff: a swoop of fur swept up and forward over the brow.
 	var quiff := _mat(Color("c7a67c"))
 	_part(body, _sphere(hr * 0.42), quiff, c + Vector3(0, hr * 0.78, -hr * 0.35), Vector3(-0.6, 0, 0), Vector3(0.9, 0.7, 1.5))
@@ -1965,7 +2030,7 @@ func _build_rabbit(body: Node3D, r: float, h: float, fur: Array) -> float:
 
 
 ## Returns the height of the top of the ears.
-## The tiny ninja: a dark hood with only the eyes showing, a red headband with
+## Xiao Shu, the tiny, nervous ninja: a dark hood with only worried eyes showing, a red headband with
 ## long tails, a shuriken on his back; big pink ears poke out of the hood.
 func _build_mouse(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var coat := _mat(Color("a8aab2"))
@@ -1990,8 +2055,13 @@ func _build_mouse(body: Node3D, r: float, h: float, fur: Array) -> float:
 	_disc_ears(body, coat, pink, Vector3(hr * 0.78, c.y + hr * 0.88, 0.02), hr * 0.74, Vector3(PI / 2 - 0.5, -0.3, -0.3))
 	# The hood's eye slit shows a band of grey fur, with big determined eyes in it.
 	_facing(body, _sphere(hr * 0.6), coat, _on(c, hr * 0.62, 0, 0.16), _dir(0, 0.16), Vector3(1.45, 0.62, 0.75))
-	_face(body, c, hr, 0.34, 0.17, 0.16, {"brow": dark, "tilt": Vector2(0.45, 0.45), "brow_up": -0.25,
-		"look": Vector2(0.2, 0), "out": 1.06})
+	_face(body, c, hr, 0.34, 0.17, 0.17, {"brow": dark, "tilt": Vector2(-0.5, -0.5), "brow_up": -0.2,
+		"look": Vector2(0.5, 0.1), "out": 1.06})
+	var drop := _mat(Color("9fd8f5"))
+	drop.roughness = 0.15
+	var sweat := _on(c, hr * 1.02, -0.7, 0.2)
+	_part(body, _sphere(hr * 0.09), drop, sweat)
+	_part(body, _cyl(0.0, hr * 0.085, hr * 0.14), drop, sweat + Vector3(0, hr * 0.09, 0))
 	# The masked snout, the pink nose peeking out, whiskers.
 	var snout := _on(c, hr * 0.8, 0, -0.2)
 	_part(body, _cyl(hr * 0.1, hr * 0.42, hr * 0.7), suit, snout + Vector3(0, 0, -hr * 0.1), Vector3(-PI / 2, 0, 0))
@@ -2018,7 +2088,7 @@ func _build_mouse(body: Node3D, r: float, h: float, fur: Array) -> float:
 
 
 ## Returns the height of the top of the eyes.
-## The laid-back ping-pong master: a sweatband, sleepy lidded eyes, a lazy grin
+## Lily-Za, the laid-back lily-pad ping-pong master: a lily pad on the back of his head, a sweatband, sleepy lidded eyes, a lazy grin
 ## with a stalk of grass in it, wristbands, and a gourd of cold tea on the hip.
 func _build_frog(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var skin := _mat(Color("5fae3c"))
@@ -2051,6 +2121,15 @@ func _build_frog(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var tip := stalk + Vector3(r * 0.55, r * 0.25, -r * 0.45)
 	_limb(body, _mat(Color("8fae3a")), stalk, tip, 0.014)
 	_part(body, _sphere(r * 0.09), _mat(Color("d9c25a")), tip, Vector3(0, 0, -0.9), Vector3(0.6, 1.6, 0.6))
+	var pad := hc + Vector3(0, r * 0.55, r * 0.45)
+	_part(body, _cyl(r * 0.75, r * 0.75, 0.03), _mat(Color("3f8f3a")), pad, Vector3(0.35, 0, 0.1))
+	_part(body, _box(Vector3(r * 0.08, 0.035, r * 0.75)), _mat(Color("6fbf4a")), pad + Vector3(0, 0.005, r * 0.36), Vector3(0.35, 0, 0.1))
+	var bloom := pad + Vector3(r * 0.35, r * 0.1, r * 0.05)
+	for k in 5:
+		var a := TAU * k / 5.0
+		_part(body, _sphere(r * 0.12), _mat(Color("f7b6cf")), bloom + Vector3(cos(a), 0.4, sin(a)) * r * 0.1,
+			Vector3(sin(a) * 0.6, 0, -cos(a) * 0.6), Vector3(0.6, 1.3, 0.4))
+	_part(body, _sphere(r * 0.06), _mat(Color("f2d04a")), bloom + Vector3(0, r * 0.06, 0))
 	var eye := Vector3(r * 0.6, hy + r * 0.45, -r * 0.4)
 	for side: float in [-1.0, 1.0]:
 		var e := Vector3(eye.x * side, eye.y, eye.z)
@@ -2078,7 +2157,7 @@ func _build_frog(body: Node3D, r: float, h: float, fur: Array) -> float:
 
 
 ## Returns the height of the top of the headscarf.
-## The fussy auntie: a polka-dot headscarf knotted under the bill, cat-eye glasses
+## Auntie Yaya, the fussy auntie: a polka-dot headscarf knotted under the bill, cat-eye glasses
 ## on a chain, a string of pearls, a handbag on one wing and a disapproving look.
 func _build_duck(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var down := _mat(Color("f5d040"))
@@ -2422,10 +2501,10 @@ func _build_bamboo(club: Node3D, reach: float) -> void:
 	_part(club, _sphere(0.08), leaf_mat, Vector3(0.12, 0.06, -seg_len * 2.0 + 0.05), Vector3(0.3, 0.9, 0), Vector3(0.45, 0.12, 1.8))
 
 
-## A red electric guitar held by the neck, the rabbit's club: the body does the hitting.
+## Jade Rabbit's jade-green electric guitar held by the neck, the rabbit's club: the body does the hitting.
 func _build_guitar(club: Node3D, reach: float) -> void:
-	var paint := _mat(Color("d6312c"))
-	paint.roughness = 0.35
+	var paint := _mat(Color("2fa36b"))
+	paint.roughness = 0.3
 	var neck_mat := _mat(Color("6a4524"))
 	var dark := _mat(Color("1d1514"))
 	var guard := _mat(Color("f6efe2"))
@@ -3000,7 +3079,7 @@ func _build_ui() -> void:
 	columns.add_theme_constant_override("separation", 20)
 	lbox.add_child(columns)
 	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(260, 0)
+	side.custom_minimum_size = Vector2(320, 0)
 	side.add_theme_constant_override("separation", 10)
 	columns.add_child(side)
 	_fighter_select = FighterSelect.new()
@@ -3050,6 +3129,8 @@ func _build_ui() -> void:
 	foot.add_child(leave)
 	_start_button = Button.new()
 	_start_button.custom_minimum_size = Vector2(0, 78)
+	_start_button.clip_text = true  # a long "Waiting for players…" must not widen the column
+	_start_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
 	UiStyle.style_hero_button(_start_button, 32)
@@ -3108,8 +3189,6 @@ func _build_ui() -> void:
 	_hud.add_child(_parry_cue)
 	_hajime_cue = HajimeCue.new()
 	_hud.add_child(_hajime_cue)
-	_splat_cue = SplatCue.new()
-	_hud.add_child(_splat_cue)
 	_twist_cue = TwistCue.new()
 	_hud.add_child(_twist_cue)
 	_cut_hint = _label(_hud, "SPACE  —  FLASH CUT", 21)
@@ -3199,17 +3278,59 @@ func _update_hud() -> void:
 		_sig_label.text = ""  # the hint sits where the Signature line does
 
 
-## A Smash: a huge jolt now, then the smashed fighter's face splats on the screen.
-func _smash_fx(victim: int) -> void:
+## A Smash: a huge jolt now, then the splat gag.
+func _smash_fx(victim: int, data: Dictionary) -> void:
 	_shake = maxf(_shake, 1.0)
 	_sfx.play("hit_full", 3.0)
+	_splat_fx(victim, data)
+
+
+## The splat gag (SplatCue), for a Smash or a Ring-out launched at
+## SplatCue.RINGOUT_SPEED or more: the fighter flies off into the sky and comes
+## back to smoosh against the screen. Big in the middle if it ends the Round
+## (no other side is left in), else smaller in a corner, so the fight stays
+## readable. Once per fighter at a time (a Smash's Ring-out does not replay it).
+func _splat_fx(victim: int, data: Dictionary) -> void:
+	if SplatCue.hiding(get_tree(), victim):
+		return
 	var animal := _animal_of(victim)
 	var colour := _color_of(victim)
-	get_tree().create_timer(0.35).timeout.connect(func() -> void:
-		_splat_cue.play(animal, colour, build_fighter_model(animal, colour))
-		_sfx.play("impact_thud", 2.0)
-		if _sfx.has(animal + "_ring_out"):
-			_sfx.play(animal + "_ring_out"))
+	var from := (_views[victim] as Node3D).global_transform if _views.has(victim) else Transform3D.IDENTITY
+	var splat := SplatCue.new()
+	_hud.add_child(splat)
+	splat.cue.connect(_on_splat_cue.bind(splat))
+	splat.launch(victim, animal, colour, build_fighter_model(animal, colour), from, _camera, _ends_round(victim, data))
+
+
+## Whether losing this fighter leaves at most one side (a fighter, or a team) in the Round.
+func _ends_round(victim: int, data: Dictionary) -> bool:
+	var sides := {}
+	for fa in data["f"]:
+		var id := int(fa[0])
+		var state := int(fa[9])
+		if id != victim and state != Fighter.State.FALLING and state != Fighter.State.OUT:
+			sides[_team_of(id) if _teams_on() else id] = true
+	return sides.size() <= 1
+
+
+## How fast a fighter is flying across the ground in this snapshot (m/s).
+func _launch_speed(id: int, data: Dictionary) -> float:
+	for fa in data["f"]:
+		if int(fa[0]) == id:
+			return Vector2(float(fa[4]), float(fa[6])).length()
+	return 0.0
+
+
+## A splat gag's sounds (the corner one quieter), and a jolt as the fighter hits the glass.
+func _on_splat_cue(sound: String, splat: SplatCue) -> void:
+	var db := 0.0 if splat.big else -5.0
+	_sfx.play(sound, db - (3.0 if sound == "smash_squeak" else 0.0))
+	if sound == "smash_splat":
+		_shake = maxf(_shake, 0.45 if splat.big else 0.15)
+		_sfx.play("impact_thud", db - 2.0)
+		var cry := _animal_of(splat.victim) + "_ring_out"
+		if splat.big and _sfx.has(cry):
+			_sfx.play(cry)
 
 
 ## A screen title: a red seal with `glyph` beside the title text. Returns the label.
@@ -3278,6 +3399,17 @@ func _centered_box(parent: Node) -> VBoxContainer:
 	box.custom_minimum_size = Vector2(360, 0)
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
+	# Shrink the whole panel to fit a window too small for it (long fighter names,
+	# a short or narrow window), about its centre, rather than let it run off screen.
+	var fit := func() -> void:
+		var need := panel.size
+		if need.x <= 0.0 or need.y <= 0.0:
+			return
+		var k := minf(1.0, minf(center.size.x * 0.97 / need.x, center.size.y * 0.97 / need.y))
+		panel.pivot_offset = need * 0.5
+		panel.scale = Vector2(k, k)
+	center.resized.connect(fit)
+	panel.resized.connect(fit)
 	return box
 
 
