@@ -1,0 +1,274 @@
+{
+ "animal": "duck",
+ "club": {
+  "canopy_bamboo": {
+   "material": "bamboo_tan",
+   "pivot": "canopy",
+   "tris": 160
+  },
+  "canopy_blossoms": {
+   "material": "umbrella_trim",
+   "pivot": "canopy",
+   "tris": 216
+  },
+  "canopy_crown": {
+   "material": "cord_red",
+   "pivot": "canopy",
+   "tris": 60
+  },
+  "canopy_paper": {
+   "material": "umbrella_pink",
+   "pivot": "canopy",
+   "tris": 444
+  },
+  "canopy_ribs": {
+   "material": "umbrella_pink_dark",
+   "pivot": "canopy",
+   "tris": 384
+  },
+  "canopy_rim": {
+   "material": "umbrella_trim",
+   "pivot": "canopy",
+   "tris": 192
+  },
+  "club_handle": {
+   "material": "bamboo_tan",
+   "pivot": "Club",
+   "tris": 384
+  },
+  "club_handle_nodes": {
+   "material": "bamboo_node_dark",
+   "pivot": "Club",
+   "tris": 96
+  },
+  "club_handle_thread": {
+   "material": "cord_red",
+   "pivot": "Club",
+   "tris": 240
+  },
+  "club_shaft": {
+   "material": "bamboo_tan",
+   "pivot": "Club",
+   "tris": 20
+  },
+  "club_tassel": {
+   "material": "scarf_plum",
+   "pivot": "Club",
+   "tris": 28
+  },
+  "club_tassel_knot": {
+   "material": "scarf_plum",
+   "pivot": "Club",
+   "tris": 100
+  },
+  "club_tip": {
+   "material": "metal_gold",
+   "pivot": "Club",
+   "tris": 60
+  },
+  "furled_blossoms": {
+   "material": "umbrella_trim",
+   "pivot": "furled",
+   "tris": 216
+  },
+  "furled_button": {
+   "material": "metal_gold",
+   "pivot": "furled",
+   "tris": 36
+  },
+  "furled_paper": {
+   "material": "umbrella_pink",
+   "pivot": "furled",
+   "tris": 444
+  },
+  "furled_runner": {
+   "material": "bamboo_tan",
+   "pivot": "furled",
+   "tris": 36
+  },
+  "furled_runner_thread": {
+   "material": "cord_red",
+   "pivot": "furled",
+   "tris": 60
+  },
+  "furled_strap": {
+   "material": "scarf_plum",
+   "pivot": "furled",
+   "tris": 24
+  }
+ },
+ "club_grip": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "club_pivots": {
+  "canopy": [
+   0.0,
+   0.0,
+   -1.3
+  ],
+  "furled": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "club_y": 0.873,
+ "h": 1.94,
+ "materials": [
+  "apron_cream",
+  "bamboo_node_dark",
+  "bamboo_tan",
+  "bun",
+  "chopstick_wood",
+  "cord_red",
+  "glasses_plum",
+  "ink_dark",
+  "jade",
+  "metal_gold",
+  "metal_silver",
+  "pearl",
+  "plum_pink",
+  "porcelain",
+  "porcelain_blue",
+  "purse_dark",
+  "purse_red",
+  "rice",
+  "scarf_plum",
+  "umbrella_pink",
+  "umbrella_pink_dark",
+  "umbrella_trim"
+ ],
+ "notes": {
+  "canopy": "The open canopy hangs on the club pivot 'canopy' (z = -(reach - 0.3)), hidden until Umbrella Glide shows it, as today.",
+  "club": "Grip (origin) on the red-thread binding below the hook; the gold crown tip ends at exactly -reach.",
+  "colour": "The umbrella stays today's pink (d8588a) with the pale trim (fbe7ee) on the rim and blossoms.",
+  "furled": "The furled paper hangs on a new club pivot 'furled' at the grip. FOLLOW-UP (animation): hide 'furled' while 'canopy' is shown, or the folded paper shows under the open canopy.",
+  "glasses": "The cat-eye glasses and their chain sit where the code model's are (the head isn't rebuilt here)."
+ },
+ "parts": {
+  "acc_apron": {
+   "materials": [
+    "apron_cream",
+    "chopstick_wood",
+    "scarf_plum"
+   ],
+   "meshes": [
+    "acc_apron",
+    "acc_apron_chopsticks",
+    "acc_apron_hem",
+    "acc_apron_pocket",
+    "acc_apron_trim"
+   ],
+   "pivot": "Body",
+   "trait": "A cream cook's half-apron below the sash, hemmed in plum, wind scrolls stitched on it and chopsticks in the pocket: 'Did you eat?'",
+   "tris": 634
+  },
+  "acc_glasses": {
+   "materials": [
+    "glasses_plum",
+    "metal_gold",
+    "metal_silver"
+   ],
+   "meshes": [
+    "acc_glasses",
+    "acc_glasses_chain",
+    "acc_glasses_stones"
+   ],
+   "pivot": "Body",
+   "trait": "Cat-eye glasses with rhinestone tips on a gold chain, for looking down her bill at you.",
+   "tris": 260
+  },
+  "acc_hairpin": {
+   "materials": [
+    "cord_red",
+    "jade",
+    "metal_gold",
+    "plum_pink"
+   ],
+   "meshes": [
+    "acc_hairpin",
+    "acc_hairpin_bloom",
+    "acc_hairpin_knot",
+    "acc_hairpin_tassel"
+   ],
+   "pivot": "Body",
+   "trait": "A jade hairpin through the headscarf with a plum blossom and a little red tassel: wind-swung and very proper.",
+   "tris": 252
+  },
+  "acc_pearls": {
+   "materials": [
+    "ink_dark",
+    "jade",
+    "metal_gold",
+    "pearl"
+   ],
+   "meshes": [
+    "acc_pearls",
+    "acc_pearls_bi",
+    "acc_pearls_bi_hole",
+    "acc_pearls_clasp"
+   ],
+   "pivot": "Body",
+   "trait": "Her string of pearls with a jade bi pendant: a proper auntie, dressed up even to fight.",
+   "tris": 540
+  },
+  "acc_purse": {
+   "materials": [
+    "bun",
+    "metal_gold",
+    "plum_pink",
+    "purse_dark",
+    "purse_red"
+   ],
+   "meshes": [
+    "acc_purse",
+    "acc_purse_bloom",
+    "acc_purse_bun",
+    "acc_purse_flap",
+    "acc_purse_gold"
+   ],
+   "pivot": "wing_l",
+   "trait": "Her handbag, now a structured red purse with a gold kiss-lock and an embroidered plum blossom, a steamed bun peeking out: she always has food for you.",
+   "tris": 342
+  },
+  "prop_rice_bowl": {
+   "materials": [
+    "chopstick_wood",
+    "porcelain",
+    "porcelain_blue",
+    "rice"
+   ],
+   "meshes": [
+    "prop_rice_bowl",
+    "prop_rice_bowl_band",
+    "prop_rice_bowl_chopsticks",
+    "prop_rice_bowl_rice"
+   ],
+   "pivot": "wing_l",
+   "select_only": true,
+   "trait": "Select screen only (optional): a blue-banded bowl heaped with rice, chopsticks stuck in, held out to whoever she's scolding.",
+   "tris": 300
+  }
+ },
+ "pivots": {
+  "wing_l": [
+   -0.27,
+   0.72,
+   0.045
+  ],
+  "wing_r": [
+   0.27,
+   0.72,
+   0.045
+  ]
+ },
+ "r": 0.45,
+ "reach": 1.6,
+ "tris": {
+  "accessories": 2028,
+  "club": 3200,
+  "props": 300
+ }
+}
