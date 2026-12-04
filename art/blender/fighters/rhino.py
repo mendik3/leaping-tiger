@@ -289,15 +289,16 @@ def build(variant="guard"):
     _tmps.clear()
 
     tree = K.bvh_of(h)
-    spread, up, size = 0.36, 0.17, 0.17
+    spread, up, size = 0.31, 0.17, 0.152
     p, _ = K.surface(tree, c2, dir_(spread, up))
-    out = ((p - c2).length + 0.006) / hr2
+    out = ((p - c2).length - size * hr2 * 0.22) / hr2  # set into the face, not bulging
     mn = dir_(0, -0.5)
     mp, _ = K.surface(tree, sc2, mn)
     rig = {
         "animal": ANIMAL, "variant": variant,
         "r": R, "h": H, "head_top": round(max(horn_top, plume_top), 4),
         "sash_built": True,
+        "no_shadow": ["GEO-horn"],
         "rig": ["arm_l", "arm_r", "leg_l", "leg_r"],
         "attach": ["torso", "head", "wrist_l", "wrist_r"],
         "wiggles": {"wiggle_sash": {"axis": [0, 0, 1], "amp": 0.12, "speed": 1.7, "kind": "sway"},
@@ -306,7 +307,7 @@ def build(variant="guard"):
                 if n in [x.name for x in K._mats.values()]],
         "flat": [],
         "face": {"c": K.r3(c2), "hr": round(hr2, 4), "spread": spread, "up": up, "size": size, "out": round(out, 4),
-                 "look": [0.0, 0.06], "aim": [0.0, 2.6, -6.0], "tilt": [0.26, 0.26], "brow_up": -0.1,
+                 "look": [0.0, 0.0], "aim": [0.0, 2.3, -6.0], "round": 0.88, "glint": 1.4, "tilt": [0.18, 0.18], "brow_up": -0.1,
                  "brow_w": 1.3, "lid": 0.0, "lid_roll": 0.1, "iris": "3f6e8c", "lid_mat": "hide",
                  "skin": "hide", "brow": "nail"},
         "mouth": {"p": K.r3(mp + mn * 0.004), "n": K.r3(mn), "w": round(0.26 * P.HEAD_K, 4),
