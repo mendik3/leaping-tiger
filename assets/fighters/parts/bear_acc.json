@@ -1,0 +1,155 @@
+{
+ "animal": "bear",
+ "fitted_to": "bear.glb",
+ "materials": [
+  "brass",
+  "float_glass",
+  "kerchief",
+  "leather",
+  "lure_red",
+  "rope",
+  "salmon_back",
+  "wave_white"
+ ],
+ "parts": {
+  "acc_cap_lure": {
+   "materials": [
+    "brass",
+    "kerchief",
+    "lure_red",
+    "wave_white"
+   ],
+   "note": "a fly hooked in his cap band: an old angler's trophy",
+   "pivot": "head",
+   "tris": 112
+  },
+  "acc_chest_patch": {
+   "materials": [
+    "brass",
+    "kerchief",
+    "salmon_back",
+    "wave_white"
+   ],
+   "note": "embroidered insignia: a salmon leaping a wave (element)",
+   "pivot": "torso",
+   "tris": 304
+  },
+  "acc_float": {
+   "materials": [
+    "float_glass",
+    "rope"
+   ],
+   "note": "a glass fishing float in rope netting: river water, the angler's luck",
+   "pivot": "torso",
+   "tris": 484
+  },
+  "acc_kerchief": {
+   "materials": [
+    "kerchief"
+   ],
+   "note": "a captain's neckerchief, river-blue with white wave crests (element: river)",
+   "pivot": "torso",
+   "tris": 304
+  },
+  "acc_kerchief_tails": {
+   "materials": [
+    "kerchief",
+    "wave_white"
+   ],
+   "note": "the neckerchief's tails, on a sway wiggle",
+   "pivot": "wiggle_kerchief",
+   "tris": 64
+  },
+  "acc_wrist_l": {
+   "materials": [
+    "leather",
+    "lure_red",
+    "rope"
+   ],
+   "note": "kung-fu bracers in a fisherman's leather and rope",
+   "pivot": "wrist_l",
+   "tris": 356
+  },
+  "acc_wrist_r": {
+   "materials": [
+    "brass",
+    "leather",
+    "rope"
+   ],
+   "note": "kung-fu bracers in a fisherman's leather and rope",
+   "pivot": "wrist_r",
+   "tris": 400
+  }
+ },
+ "pivots": {
+  "arm_l": {
+   "parent": "Body",
+   "pos": [
+    -0.5392,
+    1.3698,
+    -0.07
+   ]
+  },
+  "arm_r": {
+   "parent": "Body",
+   "pos": [
+    0.5392,
+    1.3698,
+    -0.07
+   ]
+  },
+  "head": {
+   "parent": "Body",
+   "pos": [
+    0.0,
+    1.66,
+    0.0
+   ]
+  },
+  "torso": {
+   "parent": "Body",
+   "pos": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "wiggle_kerchief": {
+   "parent": "torso",
+   "pos": [
+    0.0,
+    1.2038,
+    -0.6693
+   ]
+  },
+  "wrist_l": {
+   "parent": "arm_l",
+   "pos": [
+    -0.7216,
+    0.7802,
+    -0.07
+   ]
+  },
+  "wrist_r": {
+   "parent": "arm_r",
+   "pos": [
+    0.7216,
+    0.7802,
+    -0.07
+   ]
+  }
+ },
+ "tris": 2024,
+ "wiggles": {
+  "wiggle_kerchief": {
+   "amp": 0.14,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 2.1
+  }
+ }
+}

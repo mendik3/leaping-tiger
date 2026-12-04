@@ -76,6 +76,7 @@ var _cam_blend: float = 0.0  ## 0 the arena camera, 1 framing the winner
 var _cam_focus: Vector3 = Vector3.ZERO
 var _victory_shots: int = 0  ## --screenshot: frames saved of the current dance
 var _gallery: Dictionary = {}  ## --anim-gallery: the debug still scene (see _start_gallery)
+var _review: ModelReview = null  ## --model-review: the modeler's review stills (see ModelReview)
 var _anim_dt: float = 0.0  ## seconds of animation the fighter being posed moves on this frame (0 in hit-stop)
 var _anim_still: bool = false  ## pose without any smoothing (the gallery's stills)
 var _gallery_jobs: Array = []  ## --anim-gallery: [kind, animal] sheets still to make after this one
@@ -232,6 +233,10 @@ func _ready() -> void:
 	if opts.has("trailer-shot") or opts.has("trailer-card"):
 		_show("menu")
 		_start_trailer()
+		return
+	if opts.has("model-review"):
+		_review = ModelReview.new(self)
+		_review.run()
 		return
 	if opts.has("anim-gallery"):
 		_show("menu")
@@ -1437,6 +1442,10 @@ func _maybe_victory_screenshot(t: float) -> void:
 ##                                    arena camera; t is seconds in. Without --anim-animal, each
 ##                                    animal in turn (a row of the sheet each, at 3 moments)
 ##   --arena <id>                     (default dojo)
+## --model-variant <animal>:code|blender[_<variant>],... : build those fighters from their
+## code models, or another Blender variant, instead of the default Blender models
+## (FighterGlb, art/blender/), in every mode. "all:code" for every animal.
+## --model-review <dir> (debugging): in-engine review stills of one fighter (ModelReview).
 ## --select-gallery <dir> (debugging): the Room screen offline, in a pretend
 ## Room, with every fighter in turn on the showcase. Prints the Room panel's
 ## size and scale; with a window it also saves the whole screen
@@ -1496,6 +1505,7 @@ func _select_gallery() -> void:
 		var a := animals[i]
 		(room["players"][0] as Dictionary)["animal"] = a
 		_refresh_lobby()
+		sc.show_fighter(a, _color_of(my_id), true, false, true)  # (even while a card keeps the focus, as a pad's does)
 		for m in moments.size():
 			var t := moments[m] if moments[m] > 0.0 else ShowcasePose.landing_at(a) + 0.07
 			sc.seek(t)
@@ -2080,7 +2090,12 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 
 	var head_top := 0.0
 	var fur: Array = []
-	match animal:
+	# The Blender-built model (FighterGlb) unless asked for the code model
+	# (--model-variant <animal>:code) or its .glb is missing or won't load.
+	var glb := FighterGlb.variant_for(opts, animal)
+	match animal if glb == "" else "":
+		"":
+			head_top = FighterGlb.build_body(body, animal, glb, color, fur)
 		"rabbit":
 			head_top = _build_rabbit(body, r, h, fur)
 		"bear":
@@ -2112,24 +2127,28 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 
 	# Kung fu sash in the player's colour: a belt knotted at the front-left, its two
 	# ends hanging and swaying. A builder can move it (body meta "sash": y, r).
-	var sash: Dictionary = body.get_meta("sash", {})
-	var sy := float(sash.get("y", h * 0.32))
-	var sr := float(sash.get("r", r * 1.04))
-	var cloth := _mat(color)
-	_part(body, _cyl(sr, sr, 0.15), cloth, Vector3(0, sy, 0))
-	_part(body, _torus(sr * 0.97, sr * 1.03), _mat(color.darkened(0.25)), Vector3(0, sy - 0.07, 0))
-	var knot := Vector3(-sr * 0.5, sy, -sr * 0.87)
-	_part(body, _sphere(0.1), cloth, knot, Vector3.ZERO, Vector3(1.1, 0.95, 0.8))
-	var ends := _wiggle(body, knot + Vector3(0, -0.04, -0.02), Vector3(0, 0, 1), 0.12, 1.7)
-	for k: float in [-1.0, 1.0]:
-		_part(ends, _box(Vector3(0.1, 0.32, 0.025)), cloth, Vector3(k * 0.05, -0.15, -0.02), Vector3(-0.12, 0, k * 0.25))
+	# (A Blender model brings its own sash, in materials FighterGlb colours: body meta "sash_built".)
+	if not bool(body.get_meta("sash_built", false)):
+		var sash: Dictionary = body.get_meta("sash", {})
+		var sy := float(sash.get("y", h * 0.32))
+		var sr := float(sash.get("r", r * 1.04))
+		var cloth := _mat(color)
+		_part(body, _cyl(sr, sr, 0.15), cloth, Vector3(0, sy, 0))
+		_part(body, _torus(sr * 0.97, sr * 1.03), _mat(color.darkened(0.25)), Vector3(0, sy - 0.07, 0))
+		var knot := Vector3(-sr * 0.5, sy, -sr * 0.87)
+		_part(body, _sphere(0.1), cloth, knot, Vector3.ZERO, Vector3(1.1, 0.95, 0.8))
+		var ends := _wiggle(body, knot + Vector3(0, -0.04, -0.02), Vector3(0, 0, 1), 0.12, 1.7)
+		for k: float in [-1.0, 1.0]:
+			_part(ends, _box(Vector3(0.1, 0.32, 0.025)), cloth, Vector3(k * 0.05, -0.15, -0.02), Vector3(-0.12, 0, k * 0.25))
 
 	var club := Node3D.new()
 	club.name = "Club"
 	root.set_meta("club_y", h * 0.45)
 	club.position = Vector3(0, h * 0.45, 0)
 	root.add_child(club)
-	match String(Rules.animal(animal)["club"]):
+	match String(Rules.animal(animal)["club"]) if glb == "" else "":
+		"":
+			FighterGlb.build_club(club, animal, glb, reach)
 		"guitar":
 			_build_guitar(club, reach)
 		"salmon":
@@ -2154,9 +2173,10 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 			_build_umbrella(club, reach)
 		_:
 			_build_bamboo(club, reach)
-	FighterDetail.club(club, String(Rules.animal(animal)["club"]), reach)
-	if animal == "duck":
-		_umbrella_canopy(body, club, reach)
+	if glb == "":
+		FighterDetail.club(club, String(Rules.animal(animal)["club"]), reach)
+	if animal == "duck" and not (body.get_meta("rig", {}) as Dictionary).has("canopy"):
+		_umbrella_canopy(body, club, reach)  # (a Blender umbrella brings its own canopy)
 	if animal == "rabbit":
 		# The Burrow's mound of earth: on the root, so it stays up while the body sinks.
 		var mound := Node3D.new()
@@ -2183,7 +2203,7 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 	FighterFace.settle(body)
 	root.set_meta("face_rig", body.get_meta("face_rig", {}))
 	FighterFace.stars(root, head_top, r * 0.75)
-	ModelKit.merge(root, animal, h)
+	ModelKit.merge(root, animal if glb == "" else "%s:%s" % [animal, glb], h)  # each model its own bake cache
 	return root
 
 

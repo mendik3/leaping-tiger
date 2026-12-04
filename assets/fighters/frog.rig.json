@@ -1,0 +1,128 @@
+{
+ "animal": "frog",
+ "club": {
+  "reach": 1.6
+ },
+ "club_tris": 668,
+ "face": {
+  "aim": [
+   0.0,
+   1.8,
+   -6.0
+  ],
+  "brow": "skin_spot",
+  "brow_up": -0.45,
+  "brow_w": 0.8,
+  "c": [
+   0.0,
+   1.25,
+   0.0
+  ],
+  "each": [
+   {
+    "c": [
+     0.27,
+     1.27,
+     -0.2
+    ],
+    "hr": 0.21,
+    "out": 0.9975,
+    "size": 0.7,
+    "spread": 0.12,
+    "up": 0.2
+   },
+   {
+    "c": [
+     -0.27,
+     1.27,
+     -0.2
+    ],
+    "hr": 0.21,
+    "out": 0.9975,
+    "size": 0.7,
+    "spread": -0.12,
+    "up": 0.2
+   }
+  ],
+  "glint": 1.4,
+  "hr": 0.4634,
+  "iris": "e3b23a",
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 1.0,
+  "round": 0.88,
+  "size": 0.3172,
+  "skin": "skin",
+  "spread": 0.5827,
+  "tilt": [
+   0.2,
+   -0.15
+  ],
+  "up": 0.1511
+ },
+ "flat": [],
+ "fur": [
+  "skin",
+  "belly",
+  "skin_spot",
+  "terry",
+  "shorts"
+ ],
+ "h": 1.94,
+ "head_top": 1.474,
+ "mouth": {
+  "lip": "skin",
+  "n": [
+   -0.018,
+   -0.168,
+   -0.9856
+  ],
+  "p": [
+   -0.0001,
+   0.8834,
+   -0.5437
+  ],
+  "rest": "smile",
+  "tongue": "e88a8a",
+  "w": 0.34
+ },
+ "r": 0.45,
+ "rig": [
+  "leg_l",
+  "leg_r",
+  "gourd"
+ ],
+ "sash_built": true,
+ "sockets": [
+  "socket_torso",
+  "socket_head",
+  "socket_wrist_l",
+  "socket_wrist_r"
+ ],
+ "tris": 11131,
+ "variant": "champ",
+ "wiggles": {
+  "gourd": {
+   "amp": 0.18,
+   "axis": [
+    1,
+    0,
+    0.4
+   ],
+   "kind": "sway",
+   "speed": 2.0
+  },
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  }
+ }
+}

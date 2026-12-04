@@ -1,0 +1,234 @@
+{
+ "animal": "rabbit",
+ "club": {
+  "club_binding": {
+   "material": "neon_pink",
+   "pivot": "Club",
+   "tris": 236
+  },
+  "club_body": {
+   "material": "guitar_jade",
+   "pivot": "Club",
+   "tris": 236
+  },
+  "club_emblem": {
+   "material": "metal_gold",
+   "pivot": "Club",
+   "tris": 60
+  },
+  "club_fretboard": {
+   "material": "rosewood",
+   "pivot": "Club",
+   "tris": 12
+  },
+  "club_frets": {
+   "material": "metal_silver",
+   "pivot": "Club",
+   "tris": 132
+  },
+  "club_guard": {
+   "material": "patch_cream",
+   "pivot": "Club",
+   "tris": 48
+  },
+  "club_hardware": {
+   "material": "metal_silver",
+   "pivot": "Club",
+   "tris": 276
+  },
+  "club_headstock": {
+   "material": "lacquer_black",
+   "pivot": "Club",
+   "tris": 64
+  },
+  "club_inlays": {
+   "material": "neon_pink",
+   "pivot": "Club",
+   "tris": 144
+  },
+  "club_knobs": {
+   "material": "metal_gold",
+   "pivot": "Club",
+   "tris": 84
+  },
+  "club_neck": {
+   "material": "rosewood",
+   "pivot": "Club",
+   "tris": 44
+  },
+  "club_pickups": {
+   "material": "ink_dark",
+   "pivot": "Club",
+   "tris": 24
+  },
+  "club_star": {
+   "material": "neon_pink",
+   "pivot": "Club",
+   "tris": 36
+  },
+  "club_tassel": {
+   "material": "neon_pink",
+   "pivot": "Club",
+   "tris": 28
+  },
+  "club_tassel_knot": {
+   "material": "neon_pink",
+   "pivot": "Club",
+   "tris": 212
+  }
+ },
+ "club_grip": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "club_pivots": {},
+ "club_y": 0.873,
+ "h": 1.94,
+ "materials": [
+  "glint_white",
+  "guitar_jade",
+  "ink_dark",
+  "jade",
+  "lacquer_black",
+  "leather_black",
+  "lens_dark",
+  "metal_gold",
+  "metal_silver",
+  "neon_pink",
+  "patch_cream",
+  "rosewood",
+  "wrap_cream"
+ ],
+ "notes": {
+  "club": "Grip (origin) on the neck by the headstock; the lower bout's edge is the far tip at -reach.",
+  "shades": "acc_shades hangs on FighterFace's 'shades' extra (at the body origin), so they still slide down the nose."
+ },
+ "parts": {
+  "acc_back_patch": {
+   "materials": [
+    "jade",
+    "metal_gold",
+    "neon_pink",
+    "patch_cream"
+   ],
+   "meshes": [
+    "acc_back_patch",
+    "acc_back_patch_moon",
+    "acc_back_patch_rim",
+    "acc_back_patch_star"
+   ],
+   "pivot": "Body",
+   "trait": "A moon-and-star patch stitched on the vest's back, like a band's back patch: the jade moon, the neon star.",
+   "tris": 284
+  },
+  "acc_bracer_l": {
+   "materials": [
+    "jade",
+    "leather_black",
+    "metal_silver"
+   ],
+   "meshes": [
+    "acc_bracer_l",
+    "acc_bracer_l_edge",
+    "acc_bracer_l_studs"
+   ],
+   "pivot": "arm_l",
+   "trait": "A studded leather bracer on the fretting arm (the studded wristband she already wore), jade-edged.",
+   "tris": 216
+  },
+  "acc_clasp": {
+   "materials": [
+    "neon_pink"
+   ],
+   "meshes": [
+    "acc_clasp"
+   ],
+   "pivot": "Body",
+   "trait": "The neon-pink frog button (pankou) that fastens it: stage lights, her element.",
+   "tris": 180
+  },
+  "acc_collar": {
+   "materials": [
+    "jade",
+    "leather_black",
+    "metal_silver"
+   ],
+   "meshes": [
+    "acc_collar",
+    "acc_collar_piping",
+    "acc_collar_studs"
+   ],
+   "pivot": "Body",
+   "trait": "Rock-star swagger in kung-fu cut: a stand-up mandarin collar on the leather vest, studded, piped in jade.",
+   "tris": 368
+  },
+  "acc_pick_pendant": {
+   "materials": [
+    "ink_dark",
+    "jade",
+    "neon_pink"
+   ],
+   "meshes": [
+    "acc_pick_cord",
+    "acc_pick_pendant",
+    "acc_pick_star"
+   ],
+   "pivot": "Body",
+   "trait": "A jade guitar pick on a cord, a pink star inlaid: she is the Jade Rabbit of the moon, and a guitarist.",
+   "tris": 192
+  },
+  "acc_shades": {
+   "materials": [
+    "glint_white",
+    "lens_dark",
+    "neon_pink"
+   ],
+   "meshes": [
+    "acc_shades",
+    "acc_shades_arms",
+    "acc_shades_glint",
+    "acc_shades_lens"
+   ],
+   "pivot": "shades",
+   "trait": "Her signature star shades, now with a pink star rim, a star lens and a glint: the diva who won't do an encore.",
+   "tris": 264
+  },
+  "acc_wrap_r": {
+   "materials": [
+    "wrap_cream"
+   ],
+   "meshes": [
+    "acc_wrap_r",
+    "acc_wrap_r_tail"
+   ],
+   "pivot": "arm_r",
+   "trait": "Kung-fu cloth wraps on the strumming wrist, a loose end flicking: she plays hard and fights fast (shortest dodge cooldown).",
+   "tris": 200
+  }
+ },
+ "pivots": {
+  "arm_l": [
+   -0.3415,
+   1.1898,
+   -0.045
+  ],
+  "arm_r": [
+   0.3415,
+   1.1898,
+   -0.045
+  ],
+  "shades": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "r": 0.45,
+ "reach": 1.6,
+ "tris": {
+  "accessories": 1704,
+  "club": 1636,
+  "props": 0
+ }
+}

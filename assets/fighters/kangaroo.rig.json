@@ -1,0 +1,135 @@
+{
+ "animal": "kangaroo",
+ "attach": [
+  "torso",
+  "head",
+  "wrist_l",
+  "wrist_r"
+ ],
+ "club": {
+  "placeholder": true,
+  "reach": 1.9
+ },
+ "club_tris": 112,
+ "face": {
+  "aim": [
+   0.0,
+   2.4,
+   -6.0
+  ],
+  "brow": "fur_dark",
+  "brow_up": 0.55,
+  "brow_w": 0.9,
+  "c": [
+   0.0,
+   1.6,
+   -0.02
+  ],
+  "glint": 1.4,
+  "hr": 0.5152000000000001,
+  "iris": "6a4222",
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 0.9438,
+  "round": 0.88,
+  "size": 0.27,
+  "skin": "fur_coat",
+  "spread": 0.36,
+  "tilt": [
+   -0.18,
+   -0.18
+  ],
+  "up": 0.16
+ },
+ "flat": [],
+ "fur": [
+  "fur_coat",
+  "fur_cream",
+  "fur_pad",
+  "satin",
+  "waistband",
+  "wrap"
+ ],
+ "h": 2.06,
+ "head_top": 2.4137,
+ "mouth": {
+  "lip": "fur_cream",
+  "n": [
+   0.0,
+   -0.5,
+   -0.866
+  ],
+  "p": [
+   0.0,
+   1.2265,
+   -0.459
+  ],
+  "rest": "smile",
+  "tongue": "49a6e0",
+  "w": 0.1752
+ },
+ "placeholders": [],
+ "r": 0.55,
+ "rig": [
+  "arm_l",
+  "arm_r",
+  "feet"
+ ],
+ "rig_hidden": [
+  "glove_l",
+  "glove_r"
+ ],
+ "rig_meta": {
+  "glove_l": {
+   "from": [
+    0.2727,
+    -0.4222,
+    0.2206
+   ]
+  },
+  "glove_r": {
+   "from": [
+    -0.2727,
+    -0.4222,
+    0.2206
+   ]
+  }
+ },
+ "sash_built": true,
+ "tris": 14631,
+ "variant": "kungfu",
+ "wiggles": {
+  "wiggle_ear_l": {
+   "amp": 0.4,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "kind": "twitch",
+   "speed": 0.6
+  },
+  "wiggle_ear_r": {
+   "amp": 0.4,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "kind": "twitch",
+   "speed": 1.2
+  },
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  }
+ }
+}

@@ -1,0 +1,169 @@
+{
+ "acc_tris": 3112,
+ "animal": "kangaroo",
+ "club": {
+  "grip": [
+   0,
+   0,
+   0
+  ],
+  "kind": "cricket_bat",
+  "note": "face +Y (up, toward the match camera), spine -Y",
+  "reach": 1.9,
+  "tip_z": -1.9
+ },
+ "club_tris": 1072,
+ "materials": [
+  "cricket_ball",
+  "cuff_white",
+  "dust_ochre",
+  "glove_red",
+  "glove_red_dark",
+  "glove_shine",
+  "sun_gold",
+  "tape_red",
+  "towel_blue",
+  "wrap_cloth"
+ ],
+ "parts": {
+  "acc_foot_tape": {
+   "attach": "feet",
+   "materials": [
+    "dust_ochre",
+    "tape_red",
+    "wrap_cloth"
+   ],
+   "note": "on the feet pivot (kicks)",
+   "pivot_pos": [
+    0.0,
+    0.088,
+    0.055
+   ],
+   "tris": 344
+  },
+  "acc_glove_l": {
+   "attach": "glove_l",
+   "materials": [
+    "cuff_white",
+    "glove_red",
+    "glove_red_dark",
+    "glove_shine",
+    "sun_gold",
+    "wrap_cloth"
+   ],
+   "note": "hidden until Pouch Punch; replaces the code glove",
+   "pivot_pos": [
+    -0.2727,
+    1.2462,
+    -0.5231
+   ],
+   "tris": 606
+  },
+  "acc_glove_r": {
+   "attach": "glove_r",
+   "materials": [
+    "cuff_white",
+    "glove_red",
+    "glove_red_dark",
+    "glove_shine",
+    "sun_gold",
+    "wrap_cloth"
+   ],
+   "note": "hidden until Pouch Punch; replaces the code glove",
+   "pivot_pos": [
+    0.2727,
+    1.2462,
+    -0.5231
+   ],
+   "tris": 606
+  },
+  "acc_handwrap_l": {
+   "attach": "arm_l",
+   "materials": [
+    "tape_red",
+    "wrap_cloth"
+   ],
+   "note": "over the code wraps",
+   "pivot_pos": [
+    -0.3791,
+    0.8447,
+    -0.1849
+   ],
+   "tris": 290
+  },
+  "acc_handwrap_r": {
+   "attach": "arm_r",
+   "materials": [
+    "tape_red",
+    "wrap_cloth"
+   ],
+   "note": "over the code wraps",
+   "pivot_pos": [
+    0.3791,
+    0.8447,
+    -0.1849
+   ],
+   "tris": 290
+  },
+  "acc_sweatband": {
+   "attach": "Body",
+   "materials": [
+    "sun_gold",
+    "tape_red",
+    "wrap_cloth"
+   ],
+   "note": "sits above the brows; the ears rise through it",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 284
+  },
+  "acc_towel": {
+   "attach": "Body",
+   "materials": [
+    "sun_gold",
+    "towel_blue",
+    "wrap_cloth"
+   ],
+   "note": "replaces the code towel and its blue stripes",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 420
+  },
+  "acc_trunks": {
+   "attach": "Body",
+   "materials": [
+    "sun_gold",
+    "tape_red",
+    "wrap_cloth"
+   ],
+   "note": "on the code satin trunks, under the slot-colour sash",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 272
+  },
+  "prop_ball": {
+   "attach": "Body",
+   "materials": [
+    "cricket_ball",
+    "cuff_white"
+   ],
+   "note": "select screen: on the ground beside the right foot",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 192
+  }
+ },
+ "prop_tris": 192
+}

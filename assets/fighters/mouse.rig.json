@@ -1,0 +1,118 @@
+{
+ "animal": "mouse",
+ "club": {
+  "reach": 1.6
+ },
+ "club_tris": 320,
+ "extras": {
+  "sweat": "sweat"
+ },
+ "face": {
+  "aim": [
+   0.0,
+   1.8,
+   -6.0
+  ],
+  "brow": "suit_dark",
+  "brow_up": 0.1,
+  "brow_w": 0.9,
+  "c": [
+   0.0,
+   1.4448,
+   0.0
+  ],
+  "glint": 1.4,
+  "hr": 0.57,
+  "iris": "3d7fd0",
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 0.9484,
+  "round": 0.88,
+  "size": 0.21,
+  "skin": "fur_grey",
+  "spread": 0.34,
+  "tilt": [
+   0.12,
+   0.12
+  ],
+  "up": 0.12
+ },
+ "flat": [],
+ "fur": [
+  "fur_grey",
+  "fur_light",
+  "suit",
+  "suit_dark",
+  "wrap",
+  "headband"
+ ],
+ "h": 1.94,
+ "head_top": 2.2083,
+ "mouth": {
+  "lip": "fur_light",
+  "n": [
+   0.0,
+   -0.3,
+   -0.9539
+  ],
+  "p": [
+   0.0,
+   1.0529,
+   -0.356
+  ],
+  "rest": "smile",
+  "tongue": "e9747f",
+  "w": 0.171
+ },
+ "r": 0.45,
+ "rig": [
+  "arm_l",
+  "arm_r",
+  "foot_l",
+  "foot_r",
+  "tail"
+ ],
+ "sash_built": true,
+ "sockets": [
+  "socket_torso",
+  "socket_head",
+  "socket_wrist_l",
+  "socket_wrist_r"
+ ],
+ "tris": 14200,
+ "variant": "ninja",
+ "wiggles": {
+  "tail": {
+   "amp": 0.4,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 2.4
+  },
+  "wiggle_band": {
+   "amp": 0.35,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 3.0
+  },
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  }
+ }
+}

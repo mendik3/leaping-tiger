@@ -1,0 +1,123 @@
+{
+ "animal": "tiger",
+ "attach": [
+  "torso",
+  "head",
+  "wrist_l",
+  "wrist_r"
+ ],
+ "club": {
+  "placeholder": true,
+  "reach": 1.9
+ },
+ "club_tris": 428,
+ "face": {
+  "aim": [
+   0.0,
+   2.4,
+   -6.0
+  ],
+  "brow": "fur_stripe",
+  "brow_up": 0.0,
+  "brow_w": 0.9,
+  "c": [
+   0.0,
+   1.6,
+   0.0
+  ],
+  "glint": 1.4,
+  "hr": 0.6050000000000001,
+  "iris": "a8701c",
+  "lid": 0.0,
+  "lid_mat": "fur_coat",
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 0.9322,
+  "round": 0.88,
+  "size": 0.22,
+  "skin": "fur_coat",
+  "spread": 0.36,
+  "tilt": [
+   0.3,
+   -0.08
+  ],
+  "up": 0.13
+ },
+ "flat": [],
+ "fur": [
+  "fur_coat",
+  "fur_white",
+  "fur_stripe",
+  "vest",
+  "trim",
+  "pants",
+  "wrap",
+  "headband"
+ ],
+ "h": 2.06,
+ "head_top": 2.2313,
+ "mouth": {
+  "lip": "fur_white",
+  "n": [
+   0.0,
+   -0.33,
+   -0.944
+  ],
+  "p": [
+   0.0,
+   1.3195,
+   -0.5162
+  ],
+  "rest": "smile",
+  "tongue": "e9747f",
+  "w": 0.2057
+ },
+ "placeholders": [
+  "GEO-ph_medal",
+  "GEO-ph_medal_ribbon"
+ ],
+ "r": 0.55,
+ "rig": [
+  "arm_l",
+  "arm_r",
+  "leg_l",
+  "leg_r"
+ ],
+ "sash_built": true,
+ "tris": 16030,
+ "variant": "kungfu",
+ "wiggles": {
+  "wiggle_band": {
+   "amp": 0.35,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 3.0
+  },
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  },
+  "wiggle_tail": {
+   "amp": 0.35,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 1.8
+  }
+ }
+}

@@ -1,0 +1,117 @@
+{
+ "animal": "rabbit",
+ "club": {
+  "reach": 1.6
+ },
+ "club_tris": 1072,
+ "extras": {
+  "shades": "shades"
+ },
+ "face": {
+  "aim": [
+   0.0,
+   1.8,
+   -6.0
+  ],
+  "brow": "fur_quiff",
+  "brow_up": 0.0,
+  "brow_w": 0.9,
+  "c": [
+   0.0,
+   1.4748,
+   0.0
+  ],
+  "glint": 1.4,
+  "hr": 0.57,
+  "iris": "2f9e6a",
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 0.973,
+  "round": 0.88,
+  "size": 0.215,
+  "skin": "fur_coat",
+  "spread": 0.37,
+  "tilt": [
+   -0.3,
+   0.05
+  ],
+  "up": 0.1
+ },
+ "flat": [],
+ "fur": [
+  "fur_coat",
+  "fur_cream",
+  "fur_quiff",
+  "vest",
+  "trim",
+  "wrap"
+ ],
+ "h": 1.94,
+ "head_top": 2.8326,
+ "mouth": {
+  "lip": "fur_cream",
+  "n": [
+   0.0,
+   -0.3,
+   -0.9539
+  ],
+  "p": [
+   0.0,
+   1.1844,
+   -0.4789
+  ],
+  "rest": "smile",
+  "tongue": "e06f7c",
+  "w": 0.1824
+ },
+ "r": 0.45,
+ "rig": [
+  "arm_l",
+  "arm_r",
+  "leg_l",
+  "leg_r"
+ ],
+ "sash_built": true,
+ "sockets": [
+  "socket_torso",
+  "socket_head",
+  "socket_wrist_l",
+  "socket_wrist_r"
+ ],
+ "tris": 15524,
+ "variant": "rock",
+ "wiggles": {
+  "wiggle_ear_l": {
+   "amp": 0.3,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "kind": "twitch",
+   "speed": 1.1
+  },
+  "wiggle_ear_r": {
+   "amp": 0.08,
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "kind": "sway",
+   "speed": 2.2
+  },
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  }
+ }
+}

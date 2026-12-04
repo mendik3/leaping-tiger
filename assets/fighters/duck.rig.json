@@ -1,0 +1,92 @@
+{
+ "animal": "duck",
+ "club": {
+  "reach": 1.6
+ },
+ "club_tris": 1352,
+ "extras": {
+  "bill": "bill",
+  "blush": "blush",
+  "jaw": "jaw"
+ },
+ "face": {
+  "aim": [
+   0.0,
+   1.8,
+   -6.0
+  ],
+  "brow": "mouth",
+  "brow_up": 0.2,
+  "brow_w": 0.9,
+  "c": [
+   0.0,
+   1.302,
+   -0.06
+  ],
+  "glint": 1.4,
+  "hr": 0.4788,
+  "iris": "8a5a2a",
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 1.0105,
+  "round": 0.88,
+  "size": 0.225,
+  "skin": "down",
+  "spread": 0.4,
+  "tilt": [
+   -0.4,
+   0.1
+  ],
+  "up": 0.16
+ },
+ "flat": [],
+ "fur": [
+  "down",
+  "wing",
+  "wing_tip",
+  "scarf",
+  "jacket"
+ ],
+ "h": 1.94,
+ "head_top": 1.8164,
+ "r": 0.45,
+ "rig": [
+  "wing_l",
+  "wing_r",
+  "leg_l",
+  "leg_r"
+ ],
+ "sash_built": true,
+ "sockets": [
+  "socket_torso",
+  "socket_head",
+  "socket_wrist_l",
+  "socket_wrist_r"
+ ],
+ "tris": 16233,
+ "variant": "auntie",
+ "wiggles": {
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  },
+  "wiggle_tail": {
+   "amp": 0.3,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 3.0
+  }
+ }
+}

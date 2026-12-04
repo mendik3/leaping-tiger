@@ -1,0 +1,107 @@
+{
+ "animal": "crane",
+ "attach": [
+  "torso",
+  "head",
+  "wrist_l",
+  "wrist_r"
+ ],
+ "club": {
+  "placeholder": true,
+  "reach": 1.9
+ },
+ "club_tris": 188,
+ "face": {
+  "aim": [
+   0.0,
+   2.4,
+   -6.0
+  ],
+  "brow": "feather_black",
+  "brow_up": 0.4,
+  "brow_w": 0.75,
+  "c": [
+   0.0,
+   1.9,
+   -0.28
+  ],
+  "glint": 1.4,
+  "hr": 0.3808000000000001,
+  "iris": "3a2a22",
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 0.9578,
+  "round": 0.88,
+  "size": 0.32,
+  "skin": "feather_white",
+  "spread": 0.5,
+  "tilt": [
+   -0.12,
+   -0.12
+  ],
+  "up": 0.14
+ },
+ "face_extras": [
+  "blush"
+ ],
+ "flat": [],
+ "fur": [
+  "feather_white",
+  "feather_edge",
+  "feather_black",
+  "robe",
+  "robe_fold",
+  "trim"
+ ],
+ "h": 2.06,
+ "head_top": 2.306,
+ "placeholders": [
+  "GEO-ph_lotus",
+  "GEO-ph_lotus_heart",
+  "GEO-ph_jade"
+ ],
+ "r": 0.55,
+ "rig": [
+  "leg_l",
+  "leg_r",
+  "wing_l",
+  "wing_r"
+ ],
+ "sash_built": true,
+ "tris": 16444,
+ "variant": "kungfu",
+ "wiggles": {
+  "wiggle_plumes": {
+   "amp": 0.2,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 1.2
+  },
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  },
+  "wiggle_scarf": {
+   "amp": 0.3,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 2.2
+  }
+ }
+}

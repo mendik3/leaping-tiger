@@ -1,0 +1,215 @@
+{
+ "animal": "frog",
+ "club": {
+  "club_blade": {
+   "material": "paddle_wood",
+   "pivot": "Club",
+   "tris": 124
+  },
+  "club_edge_tape": {
+   "material": "lily_green",
+   "pivot": "Club",
+   "tris": 124
+  },
+  "club_handle": {
+   "material": "paddle_wood",
+   "pivot": "Club",
+   "tris": 176
+  },
+  "club_handle_bands": {
+   "material": "paddle_wood_dark",
+   "pivot": "Club",
+   "tris": 108
+  },
+  "club_handle_logo": {
+   "material": "lily_green",
+   "pivot": "Club",
+   "tris": 44
+  },
+  "club_logo": {
+   "material": "lily_green",
+   "pivot": "Club",
+   "tris": 60
+  },
+  "club_logo_bloom": {
+   "material": "lotus_pink",
+   "pivot": "Club",
+   "tris": 56
+  },
+  "club_ripples": {
+   "material": "rubber_red_dark",
+   "pivot": "Club",
+   "tris": 288
+  },
+  "club_rubber_black": {
+   "material": "rubber_black",
+   "pivot": "Club",
+   "tris": 124
+  },
+  "club_rubber_red": {
+   "material": "rubber_red",
+   "pivot": "Club",
+   "tris": 124
+  },
+  "club_tassel": {
+   "material": "lotus_gold",
+   "pivot": "Club",
+   "tris": 28
+  },
+  "club_tassel_knot": {
+   "material": "band_red",
+   "pivot": "Club",
+   "tris": 212
+  }
+ },
+ "club_grip": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "club_pivots": {},
+ "club_y": 0.873,
+ "h": 1.94,
+ "materials": [
+  "ball_orange",
+  "band_red",
+  "cord_dark_red",
+  "cork",
+  "gourd_shell",
+  "lily_green",
+  "lily_light",
+  "lotus_gold",
+  "lotus_pink",
+  "metal_gold",
+  "net_cord",
+  "paddle_wood",
+  "paddle_wood_dark",
+  "rubber_black",
+  "rubber_red",
+  "rubber_red_dark",
+  "terry_white",
+  "water_drop"
+ ],
+ "notes": {
+  "arms": "The code model's frog arms are static limbs on the body (no arm pivots), so the wristbands hang on Body.",
+  "club": "Grip (origin) at the flared handle end; the edge tape's far rim is at exactly -reach."
+ },
+ "parts": {
+  "acc_ball_net": {
+   "materials": [
+    "ball_orange",
+    "net_cord"
+   ],
+   "meshes": [
+    "acc_ball_net",
+    "acc_ball_net_cord"
+   ],
+   "pivot": "Body",
+   "trait": "A net of spare orange balls on the right hip: always ready for the next point (Ping. Pong. Gone.).",
+   "tris": 318
+  },
+  "acc_gourd": {
+   "materials": [
+    "cord_dark_red",
+    "cork",
+    "gourd_shell",
+    "lily_light"
+   ],
+   "meshes": [
+    "acc_gourd",
+    "acc_gourd_cord",
+    "acc_gourd_cork",
+    "acc_gourd_leaf"
+   ],
+   "pivot": "gourd",
+   "trait": "His gourd of cold tea, corked with a leaf and tied with red cord: the unhurried sip between rallies.",
+   "tris": 380
+  },
+  "acc_lilypad": {
+   "materials": [
+    "lily_green",
+    "lily_light",
+    "lotus_gold",
+    "lotus_pink",
+    "water_drop"
+   ],
+   "meshes": [
+    "acc_lilypad",
+    "acc_lilypad_drop",
+    "acc_lilypad_lotus",
+    "acc_lilypad_lotus_heart",
+    "acc_lilypad_veins"
+   ],
+   "pivot": "Body",
+   "trait": "His lily pad worn like a hat, veined, a lotus in bloom and a bead of pond water on it: laid-back and at home.",
+   "tris": 518
+  },
+  "acc_medal": {
+   "materials": [
+    "band_red",
+    "metal_gold"
+   ],
+   "meshes": [
+    "acc_medal",
+    "acc_medal_paddle",
+    "acc_medal_ribbon"
+   ],
+   "pivot": "Body",
+   "trait": "A champion's gold medal pinned under his belt on a red ribbon, a paddle embossed on it: he's the champ and he knows it.",
+   "tris": 204
+  },
+  "acc_sweatband": {
+   "materials": [
+    "band_red",
+    "terry_white"
+   ],
+   "meshes": [
+    "acc_sweatband",
+    "acc_sweatband_stripe"
+   ],
+   "pivot": "Body",
+   "trait": "A ribbed terry sweatband with a red stripe: the sporty champ, even if he barely breaks a sweat.",
+   "tris": 320
+  },
+  "acc_sweatband_badge": {
+   "materials": [
+    "lily_green",
+    "lotus_pink"
+   ],
+   "meshes": [
+    "acc_sweatband_badge",
+    "acc_sweatband_badge_bloom"
+   ],
+   "pivot": "Body",
+   "trait": "A lily-pad badge on its front: his pond, his brand.",
+   "tris": 96
+  },
+  "acc_wristbands": {
+   "materials": [
+    "band_red",
+    "terry_white"
+   ],
+   "meshes": [
+    "acc_wristbands",
+    "acc_wristbands_stripe"
+   ],
+   "pivot": "Body",
+   "trait": "Terry wristbands with red stripes: a ping-pong player's kit (the arms are on the body in the code model).",
+   "tris": 280
+  }
+ },
+ "pivots": {
+  "gourd": [
+   -0.45,
+   0.6208,
+   -0.1125
+  ]
+ },
+ "r": 0.45,
+ "reach": 1.6,
+ "tris": {
+  "accessories": 2116,
+  "club": 1468,
+  "props": 0
+ }
+}
