@@ -1,7 +1,7 @@
 class_name FighterAnim
 extends RefCounted
 ## Body animation for a Fighter's model, pure presentation (client only): the
-## Dodge roll, the Recovery's tucked push, the Flash Cut's lunge, each animal's Signature, the Mouse's Scurry and the victory
+## Dodge roll, the Recovery's tucked push, the Flash Cut's lunge, each animal's Combo hits and Signature, the Mouse's Scurry and the victory
 ## dance the winner of a Round plays while the "Round over" pause runs.
 ##
 ## It only moves the model built by client.gd's build_fighter_model: its Body,
@@ -560,6 +560,231 @@ static func pouch_punch(view: Node3D, st: float) -> void:
 		Vector3(-0.8 * jab_r + 0.25 * guard, 0, 0))
 	rig(view, "feet", Vector3(0, 0.05 * bob + 0.25 * kick, -0.45 * kick), Vector3(1.6 * kick - 0.3 * lean * (1.0 - kick), 0, 0))
 	hide_club(view)
+
+
+# --- Combo (glossary: Combo) --------------------------------------------------
+
+## The phases of Combo hit n st seconds in, from its numbers (Rules.COMBOS):
+## {"wind": 0..1 drawing back over the startup, "out": 0..1 the blow snapping
+## out at the strike and held over the active time, then easing back over the
+## recovery, "go": 0..1 straight through the startup and active (for sweeps),
+## "p": 0..1 through the whole hit}.
+static func combo_phase(animal: String, n: int, st: float) -> Dictionary:
+	var h := Rules.combo_hit(animal, n)
+	var su := float(h.get("startup", 0.1))
+	var ac := float(h.get("active", 0.07))
+	var rc := float(h.get("recovery", 0.1))
+	var snap := clampf((st - su) / 0.045, 0.0, 1.0)
+	var back := smoothstep(su + ac, su + ac + rc, st)
+	return {"wind": smoothstep(0.0, su, st) * (1.0 - snap), "out": ease(snap, 0.4) * (1.0 - back),
+		"go": clampf(st / (su + ac), 0.0, 1.0), "p": clampf(st / (su + ac + rc), 0.0, 1.0), "back": back}
+
+
+## Hit n (1, 2, or 3 the finisher) of an animal's Combo, st seconds in. Each
+## animal has its own three moves (Rules.COMBOS names them); hits 1 and 2 are
+## quick little blows, the finisher a big committed one.
+static func combo(view: Node3D, animal: String, n: int, st: float) -> void:
+	var ph := combo_phase(animal, n, st)
+	var w := float(ph["wind"])
+	var k := float(ph["out"])
+	var go := float(ph["go"])
+	var back := float(ph["back"])
+	var side := -1.0 if n == 2 else 1.0  # hit 1 leads with the left, hit 2 the right
+	var h := float(view.get_meta("h", 2.0))
+	match animal:
+		"panda":
+			if n < 3:
+				# Paw jab: a little twist back, then the paw punched straight out.
+				body(view, Vector3(0, 0, -0.1 * k), Vector3(-0.12 * k, side * (0.25 * w - 0.3 * k), 0))
+				var jab := 1.6 * k - 0.3 * w
+				arms(view, jab if n == 1 else 0.7, 0.1, jab if n == 2 else 0.7, 0.1)
+				club(view, -0.6, -1.5, 0.8)
+			else:
+				# Belly Bounce: leans back, arms flung wide, then the belly bumps out.
+				var pre := Vector3.ONE.lerp(Vector3(0.95, 1.05, 0.9), w)
+				body(view, Vector3(0, 0.06 * k, -0.35 * k), Vector3(0.3 * w + 0.32 * k, 0, 0),
+					pre.lerp(Vector3(1.2, 0.92, 1.32), k))
+				arms(view, 0.6 * w - 0.4 * k, 1.0 * w + 1.2 * k, 0.6 * w - 0.4 * k, 1.0 * w + 1.2 * k)
+				club(view, 0.4, -2.2, 0.9)
+		"bear":
+			if n < 3:
+				# Claw swipe: the paw cocked high and out, raked down across.
+				body(view, Vector3.ZERO, Vector3(-0.2 * k, side * (0.35 * w - 0.45 * k), 0))
+				var up := 2.4 * w + 1.3 * k
+				var across := 0.9 * w - 0.5 * k
+				arms(view, up if n == 1 else 0.5, across if n == 1 else 0.1, up if n == 2 else 0.5, across if n == 2 else 0.1)
+				club(view, -0.9, -2.0, 0.8)
+			else:
+				# Overhead slam: both paws and the salmon up high, then down hard.
+				body(view, Vector3(0, 0.12 * w - 0.08 * k, -0.15 * k), Vector3(0.35 * w - 0.5 * k, 0, 0),
+					Vector3(1.0 + 0.15 * k, 1.0 + 0.06 * w - 0.15 * k, 1.0 + 0.15 * k))
+				var arm := 2.9 * w + 1.1 * k
+				arms(view, arm, 0.2, arm, 0.2)
+				club(view, 1.5 * w - 0.7 * k, 0.0, 1.1)
+		"rhino":
+			match n:
+				1:
+					# Headbutt: rears back, then drives the horn forward.
+					body(view, Vector3(0, 0, -0.18 * k), Vector3(0.3 * w - 0.6 * k, 0, 0))
+					arms(view, 0.4, 0.3, 0.4, 0.3)
+				2:
+					# Horn uppercut: dips low, then hooks the horn up.
+					body(view, Vector3(0, -0.12 * h * w * 0.3 + 0.12 * k, -0.08 * k), Vector3(-0.45 * w + 0.45 * k, 0.15 * k, 0))
+					arms(view, 0.3 + 0.8 * k, 0.4, 0.3, 0.4)
+				_:
+					# Shoulder charge: turns side-on, head low, and barges through.
+					body(view, Vector3(0, 0.05 * sin(st * 30.0) * (1.0 - back), -0.2 * k), Vector3(-0.3 * go - 0.1 * k, 0.9 * go * (1.0 - back), 0),
+						Vector3(1.0, 1.0 - 0.06 * k, 1.0 + 0.1 * k))
+					arms(view, 0.3, -0.2, 0.3, -0.2)
+			club(view, -0.5, -2.2, 0.8)
+		"elephant":
+			if n < 3:
+				# Trunk slap: the trunk swung out to one side, then whipped across.
+				var swing := side * (-0.9 * w + 1.0 * k)
+				body(view, Vector3.ZERO, Vector3(-0.1 * k, 0.25 * swing, 0))
+				rig(view, "trunk", Vector3.ZERO, Vector3(0.8 + 0.4 * (w + k), 0, swing))
+			else:
+				# The wide sweep: trunk up and round to the right, then a half
+				# circle across the front to the left.
+				var a := lerpf(-1.4, 1.5, smoothstep(0.55, 1.0, go)) * (1.0 - back)
+				var lift := 1.2 * smoothstep(0.0, 0.5, go) * (1.0 - back)
+				body(view, Vector3(0, 0, 0), Vector3(-0.15 * k, 0.45 * a, 0.05 * a))
+				rig(view, "trunk", Vector3.ZERO, Vector3(0.6 + lift, 0, a))
+			arms(view, 0.4, 0.4, 0.4, 0.4)
+			club(view, -0.35, -1.5)
+		"tiger":
+			if n < 3:
+				# Claw rake: the paw raised high, then raked down across.
+				body(view, Vector3(0, 0, -0.1 * k), Vector3(-0.3 * k, side * (0.3 * w - 0.35 * k), 0))
+				var paw := 2.7 * w + 0.9 * k
+				var out := 0.6 * w - 0.4 * k
+				arms(view, paw if n == 1 else 0.5, out if n == 1 else 0.1, paw if n == 2 else 0.5, out if n == 2 else 0.1)
+				club(view, -0.7, -2.2, 0.8)
+			else:
+				# Spinning tail whip: a crouched full turn, the club trailing like a tail.
+				var spin := TAU * smoothstep(0.2, 1.0, go)
+				body_basis(view, Vector3(0, -0.1 * h * 0.2 * (1.0 - back), 0), Basis(Vector3.UP, -spin) * Basis(Vector3.RIGHT, -0.2 * (1.0 - back)),
+					Vector3(1.05, 0.92, 1.05), 0.0)
+				arms(view, 0.8, 0.5, 0.8, 0.5)
+				club(view, -0.1, PI * 0.9, 1.0)
+		"monkey":
+			match n:
+				1:
+					# Staff poke: both hands drive the staff straight ahead.
+					body(view, Vector3(0, 0, -0.15 * k), Vector3(-0.2 * k, 0.15 * w, 0))
+					arms(view, 1.2 + 0.4 * k, 0.1, 1.2 + 0.4 * k, 0.1)
+					club(view, 0.05, -0.15 * (1.0 - k), 1.0, true, 0.0, Vector3(0, 0, 0.3 * w - 0.45 * k))
+				2:
+					# Twirling sweep: low, the staff whirled round flat.
+					body(view, Vector3(0, -0.08 * h * 0.4 * (1.0 - back), 0), Vector3(-0.15, 0.4 * sin(PI * go), 0))
+					arms(view, 1.3, 0.4, 1.3, 0.4)
+					club(view, -0.1, -2.6 + 5.6 * go * (1.0 - back), 1.0, true, 0.6 * sin(go * TAU * 2.0))
+				_:
+					# Pole-vault kick: plants the staff ahead and swings up off it,
+					# both feet kicking out (Sun Wukong style).
+					var vault := sin(PI * clampf(go * 1.1, 0.0, 1.0)) * (1.0 - back)
+					body(view, Vector3(0, 0.55 * vault, -0.2 * k), Vector3(0.55 * vault, 0, 0), Vector3(1.0, 1.05 * (1.0 - 0.1 * w), 1.0))
+					arms(view, 1.9, 0.2, 1.9, 0.2)
+					rig(view, "leg_l", Vector3(0, 0.08 * vault, 0), Vector3(1.5 * k + 0.6 * w, 0, 0))
+					rig(view, "leg_r", Vector3(0, 0.08 * vault, 0), Vector3(1.5 * k + 0.6 * w, 0, 0))
+					club(view, -1.15 * (1.0 - back) - 0.35 * back, 0.0, 1.0, false, 0.0, Vector3(0, 0, -0.5 * (1.0 - back)))
+		"crane":
+			if n < 3:
+				# Wing slap: one wing swept back and out, then fanned forward.
+				var wing := "wing_l" if n == 1 else "wing_r"
+				var sgn := -1.0 if n == 1 else 1.0
+				wings(view, 0.15)
+				rig(view, wing, Vector3.ZERO, Vector3(0, sgn * (1.3 * w + 2.0 * k), sgn * (0.5 * w + 0.3 * k)), 1.0 + 0.5 * maxf(w, k))
+				body(view, Vector3.ZERO, Vector3(-0.1 * k, -sgn * (0.2 * w - 0.3 * k), 0))
+				club(view, -0.4, -1.2, 0.9)
+			else:
+				# The crane kick: up on one long leg, wings spread for balance,
+				# the other leg snapped out straight ahead.
+				var up := smoothstep(0.0, 0.6, go) * (1.0 - back)
+				body(view, Vector3(0, 0.15 * up, 0), Vector3(0.25 * up + 0.1 * k, 0, 0))
+				wings(view, 0.9 * up)
+				rig(view, "leg_l", Vector3(0, 0.15 * up, -0.05 * k), Vector3(-1.2 * w + 1.6 * k, 0, 0))
+				club(view, 0.3, -1.6, 1.0)
+		"kangaroo":
+			if n < 3:
+				# Bare-paw jab, left then right, bouncing on the toes.
+				var bob := absf(sin(st * 22.0))
+				body(view, Vector3(0, 0.05 * bob, -0.08 * k), Vector3(-0.15, side * 0.3 * k, 0))
+				var ja := k if n == 1 else 0.0
+				var jb := k if n == 2 else 0.0
+				rig(view, "arm_l", Vector3(0.08, 0.12, -0.7) * ja + Vector3(0, 0.05, 0.05) * (1.0 - ja), Vector3(-0.8 * ja + 0.25 * (1.0 - ja), 0, 0))
+				rig(view, "arm_r", Vector3(-0.08, 0.12, -0.7) * jb + Vector3(0, 0.05, 0.05) * (1.0 - jb), Vector3(-0.8 * jb + 0.25 * (1.0 - jb), 0, 0))
+			else:
+				# Leans back on the tail and kicks out with both feet.
+				var lean := maxf(w, k) if back < 1.0 else 0.0
+				lean = maxf(lean, 1.0 - back) * smoothstep(0.0, 0.5, go)
+				body(view, Vector3(0, 0.28 * lean, 0), Vector3(0.75 * lean + 0.1 * k, 0, 0))
+				rig(view, "feet", Vector3(0, 0.25 * k, -0.45 * k), Vector3(1.6 * k - 0.3 * w, 0, 0))
+				arms(view, 0.6, 0.5, 0.6, 0.5)
+			club(view, -0.8, -2.6, 0.9)
+		"rabbit":
+			if n < 3:
+				# Guitar-neck jab: the guitar held by its body, neck rammed forward.
+				body(view, Vector3(0, 0, -0.12 * k), Vector3(-0.2 * k, side * 0.15 * k, 0))
+				arms(view, 1.3 + 0.3 * k, 0.15, 1.3 + 0.3 * k, 0.15)
+				club(view, 0.1, side * 0.15 * (1.0 - k), 0.85, true, 0.0, Vector3(0, 0, 0.25 * w - 0.4 * k))
+			else:
+				# Power strum: the guitar swung across, a big downstroke with a head-bang.
+				var hit := k
+				body(view, Vector3(0, 0.1 * w, 0), Vector3(0.3 * w - 0.35 * hit, 0.3 * w, 0.06 * sin(st * 40.0) * hit),
+					Vector3(1.0 + 0.06 * hit, 1.0 - 0.08 * hit, 1.0 + 0.06 * hit))
+				rig(view, "leg_l", Vector3.ZERO, Vector3(0, 0, -0.4))
+				rig(view, "leg_r", Vector3.ZERO, Vector3(0, 0, 0.4))
+				arms(view, 1.3, 0.55, 0.9 + 1.2 * w - 0.6 * hit, 0.15 - 0.3 * hit)
+				club(view, -0.15 + 0.5 * w, PI * 0.42, 0.72, true, 0.25)
+		"mouse":
+			if n < 3:
+				# Lightning nibble: darts the head in for a bite and back.
+				body(view, Vector3(0, -0.03 * k, -0.18 * k), Vector3(-0.15 * w - 0.55 * k, side * 0.2 * k, 0))
+				arms(view, 1.0 + 0.4 * k, 0.2, 1.0 + 0.4 * k, 0.2)
+				club(view, 0.6, -0.3, 0.9)
+			elif back <= 0.0:
+				# Nibble Dash: down on all fours, scurrying straight through.
+				scurry(view, st)
+			else:
+				# Pops up on the far side with a cheeky little turn back.
+				body(view, Vector3(0, 0.08 * sin(PI * back), 0), Vector3(0.2 * (1.0 - back), 0.6 * sin(PI * back), 0))
+				club(view, 0.8 * (1.0 - back), -0.6, 1.0)
+		"frog":
+			if n < 3:
+				# Ping (forehand tap), pong (backhand tap): small and neat.
+				var yaw := lerpf(-0.9, 0.3, k) if n == 1 else lerpf(0.4, -1.4, k)
+				body(view, Vector3(0, 0, -0.06 * k), Vector3(-0.1 * k, 0.25 * yaw, 0))
+				club(view, 0.05, yaw - 0.3 * w * side, 0.95)
+				arms(view, 0.4, 0.2, 1.1 + 0.3 * k, 0.4 * w)
+			else:
+				# Forehand smash: drawn right back, then whipped through.
+				var sw := k
+				var yaw := lerpf(-2.5 * w, 0.9, ease(k, 0.35)) if k > 0.0 else -2.5 * w
+				yaw = lerpf(yaw, -0.87, back)
+				body(view, Vector3(0, 0.08 * w, -0.25 * k), Vector3(-0.3 * k, 0.6 * w - 0.6 * k, 0),
+					Vector3.ONE.lerp(Vector3(1.15, 0.85, 1.15), w).lerp(Vector3(0.95, 1.05, 1.15), sw))
+				club(view, -0.05 - 0.2 * back, yaw, 1.05)
+				arms(view, 0.4, 0.2, 1.2 + 0.4 * k, 0.6 * w)
+		"duck":
+			if n < 3:
+				# Umbrella poke (the second with a scolding head-wag and a wing raised).
+				var wag := 0.18 * sin(st * 38.0) * float(n == 2) * (1.0 - back)
+				body(view, Vector3(0, 0, -0.12 * k), Vector3(-0.15 * k + 0.15 * w, wag, 0))
+				wings(view, 0.2)
+				if n == 2:
+					rig(view, "wing_l", Vector3.ZERO, Vector3(0, -0.6, -1.4 * (1.0 - back)), 1.2)
+				club(view, 0.0, -0.1, 0.95, true, 0.0, Vector3(0, 0, 0.3 * w - 0.5 * k))
+			else:
+				# The full umbrella swing: wound back over the shoulder, swept across.
+				var yaw := lerpf(-2.3 * w, 1.4, ease(k, 0.4)) if k > 0.0 else -2.3 * w
+				yaw = lerpf(yaw, -0.87, back)
+				body(view, Vector3(0, 0.05 * k, -0.15 * k), Vector3(-0.2 * k + 0.2 * w, 0.5 * w - 0.55 * k, 0))
+				wings(view, 0.3 + 0.8 * k)
+				club(view, 0.2 * w + 0.05, yaw, 1.05)
+		_:
+			body(view, Vector3(0, 0, -0.1 * k), Vector3(-0.2 * k, 0, 0))
+			club(view, 0.0, lerpf(-1.5, 1.0, k), 1.0)
 
 
 # --- Victory ---------------------------------------------------------------

@@ -106,6 +106,8 @@ func step(inputs: Dictionary) -> void:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
 			_swing(f)
+		if f.combo_strike > 0:
+			_combo(f)
 	for id in fighters:
 		_flash_cut(fighters[id] as Fighter)
 	for id in fighters:
@@ -175,6 +177,90 @@ func _swing(f: Fighter) -> void:
 
 const PARRIED := "parry"
 const STRUCK := "hit"
+
+
+## A hit of f's Combo (glossary: Combo) strikes this tick (f.combo_strike):
+## every opponent within its range and arc of f's facing (a `pass` hit: within
+## `range` of the path f dashed along) is struck, away from f, or along facing
+## (`ahead`) or -facing (`back`), with the hit's knock, drain and lift. Like a
+## Swing: a Parry turns it back on f and ends the Combo, teammates are spared,
+## decoys pop, and it sweeps the Arena's props and stalks. A `pulse` hit then
+## sends its Shockwave on.
+func _combo(f: Fighter) -> void:
+	var n := f.combo_strike
+	var h := Rules.combo_hit(f.animal, n)
+	if h.is_empty() or not f.is_in() or f.state == Fighter.State.KNOCKBACK:
+		return  # struck (or off the edge) this very tick: the blow never lands
+	var finisher := n >= Rules.combo_hits(f.animal)
+	var dash := bool(h.get("pass", false))
+	var reach := float(h["range"])
+	var arc := float(h["arc"])
+	events.append({"t": "combo", "id": f.id, "n": n, "fin": finisher, "x": f.pos.x, "z": f.pos.z,
+		"fx": f.facing.x, "fz": f.facing.y})
+	# A Combo hit's knock is a launch speed like a Swing's: charge 0 scales it
+	# from KNOCKBACK_MIN, and the drain from DRAIN_MIN.
+	var power := float(h["knock"]) / Rules.KNOCKBACK_MIN * f.stat("power")
+	var drain := float(h["drain"]) / Rules.DRAIN_MIN
+	var lift := float(h["lift"]) * f.mod("knockback_lift")
+	var a := Vector2(f.combo_from.x, f.combo_from.z)
+	var b := Vector2(f.pos.x, f.pos.z)
+	var hits: Array = []  # [distance, fighter], nearest first
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if not _can_reach(f, o):
+			continue
+		var p := Vector2(o.pos.x, o.pos.z)
+		var d := p - b
+		if dash:
+			var near := Geometry2D.get_closest_point_to_segment(p, a, b)
+			if p.distance_to(near) > f.stat("radius") + o.stat("radius") + reach:
+				continue
+			hits.append([(p - a).length(), o])
+			continue
+		var dist := d.length()
+		if dist > reach + o.stat("radius"):
+			continue
+		if arc < 360.0 and dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > arc * 0.5:
+			continue
+		hits.append([dist, o])
+	hits.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	var struck := {}
+	var parried := false
+	for e: Array in hits:
+		var o: Fighter = e[1]
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		var dir := d if d.length() > 0.01 else f.facing
+		if bool(h.get("ahead", false)):
+			dir = f.facing
+		elif bool(h.get("back", false)):
+			dir = -f.facing
+		struck[o.id] = true
+		var res := _strike(f, o, dir, 0.0, power, drain, lift, false)
+		if res == STRUCK:
+			var ev: Dictionary = events.back()
+			ev["combo"] = n
+			ev["fin"] = finisher
+		elif res == PARRIED:
+			f.combo_end()
+			parried = true
+			break
+	# The blow sweeps the ground like a light Swing (a finisher like a stronger
+	# one): props, thin ice, boulders and stalks. A dash sweeps its lane.
+	f.released_swing = Rules.COMBO_FINISH_PROP_CHARGE if finisher else Rules.COMBO_PROP_CHARGE
+	var cut := {}
+	if dash:
+		var home := f.pos
+		_hit_clones_on_path(f, a, b, f.stat("radius") + reach)
+		f.pos = f.combo_from
+		cut = hazard.swept(self, f, a.distance_to(b) + reach, 0.0, f.stat("radius") + reach, Rules.STALK_CUT_SWING)
+		f.pos = home
+	else:
+		_hit_clones(f, reach, arc)
+		cut = hazard.swept(self, f, reach, arc * 0.5, 0.0, Rules.STALK_CUT_SWING)
+	f.released_swing = -1.0
+	var pulse: Dictionary = h.get("pulse", {})
+	if not pulse.is_empty() and not parried:
+		_shockwave(f, pulse, struck, cut)
 
 
 ## Flash Cut (glossary): records f's path this tick in flash_cuts and slices

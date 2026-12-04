@@ -381,7 +381,7 @@ func update(view: Node3D, animal: String, state: int, state_time: float, charge:
 				want = preset("focused")
 				if charge < 0.5:
 					want["mouth"] = "flat"
-			Fighter.State.SWING, Fighter.State.SIGNATURE, Fighter.State.FLASH_CUT:
+			Fighter.State.SWING, Fighter.State.SIGNATURE, Fighter.State.FLASH_CUT, Fighter.State.COMBO:
 				want = preset("focused")
 				want["mouth"] = "shout"  # a kiai
 				want["open"] = 1.0
