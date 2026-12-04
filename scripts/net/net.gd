@@ -141,6 +141,20 @@ func start_match() -> void:
 		server.start_match(multiplayer.get_remote_sender_id())
 
 
+## Votes for (or takes back) a rematch after a match (Room.vote_rematch).
+@rpc("any_peer", "call_remote", "reliable")
+func vote_rematch(on: bool) -> void:
+	if server:
+		server.vote_rematch(multiplayer.get_remote_sender_id(), on)
+
+
+## Leaves the current Room without disconnecting.
+@rpc("any_peer", "call_remote", "reliable")
+func leave_room() -> void:
+	if server:
+		server.leave_room_request(multiplayer.get_remote_sender_id())
+
+
 ## The last few input frames, oldest first, each from InputFrame.to_array().
 ## Frames are re-sent so one lost packet does not lose an input.
 @rpc("any_peer", "call_remote", "unreliable_ordered")

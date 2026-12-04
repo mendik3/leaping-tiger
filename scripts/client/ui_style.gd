@@ -304,6 +304,11 @@ static func style_quiet_button(b: Button) -> void:
 	b.add_theme_color_override("font_focus_color", LACQUER)
 
 
+## A rounded box in the game's style: fill, border, border width, corner radius.
+static func box(fill: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
+	return _box(fill, border, width, radius)
+
+
 static func _box(fill: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()
 	b.bg_color = fill

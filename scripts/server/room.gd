@@ -18,6 +18,8 @@ var match_team: int = Rules.NO_TEAM  ## the team that won the match (teams mode)
 var sim: RoundSim = null
 var round_number: int = 0
 var match_winner: int = NO_ONE
+var matches_played: int = 0  ## matches finished in this Room (after one, its players see the Rematch screen)
+var rematch: Dictionary = {}  ## player id -> true: the players who voted for a rematch since the last match
 var _tick: int = 0
 var _over_time: float = 0.0
 var _queues: Dictionary = {}  ## peer id -> InputQueue
@@ -45,6 +47,7 @@ func add_player(peer: int, player_name: String, animal: String) -> String:
 	players[peer] = {"name": clean, "animal": Rules.clean_animal(animal), "wins": 0,
 		"team": _smaller_team(), "bot": false}
 	_queues[peer] = InputQueue.new()
+	rematch.clear()  # a new face: everyone agrees again
 	return ""
 
 
@@ -52,10 +55,13 @@ func remove_player(peer: int) -> void:
 	players.erase(peer)
 	_queues.erase(peer)
 	_bots.erase(peer)
+	rematch.erase(peer)
 	if in_match:
 		sim.eliminate(peer)
 		if players.size() < Rules.MIN_PLAYERS or (teams and _team_sizes().has(0)):
 			_end_match()
+	elif not rematch.is_empty() and rematch_ready() and can_start() == "":
+		start_match()  # the one who left was all the others were waiting for
 
 
 ## Adds a server-run bot fighter: a random animal nobody has picked yet and a
@@ -164,14 +170,50 @@ func _smaller_team() -> int:
 	return 0 if sizes[0] <= sizes[1] else 1
 
 
-## Returns an error message, or "" on success.
-func start_match() -> String:
-	if in_match:
-		return ""
+## A player votes for (or takes back) a rematch with the same group and
+## settings. Once every person in the Room has voted (bots always agree) and
+## the Room can start, the match starts. Returns whether it started.
+func vote_rematch(peer: int, on: bool) -> bool:
+	if in_match or not players.has(peer) or is_bot(peer):
+		return false
+	if on:
+		rematch[peer] = true
+	else:
+		rematch.erase(peer)
+	if on and rematch_ready() and can_start() == "":
+		start_match()
+		return true
+	broadcast_state()
+	return false
+
+
+## Whether every person in the Room has voted for a rematch.
+func rematch_ready() -> bool:
+	if human_count() <= 0:
+		return false
+	for id in players:
+		if not is_bot(id) and not rematch.has(id):
+			return false
+	return true
+
+
+## Why a match cannot start now, or "" if it can.
+func can_start() -> String:
 	if players.size() < Rules.MIN_PLAYERS:
 		return "Need at least %d players to start" % Rules.MIN_PLAYERS
 	if teams and _team_sizes().has(0):
 		return "Both teams need at least one fighter"
+	return ""
+
+
+## Returns an error message, or "" on success.
+func start_match() -> String:
+	if in_match:
+		return ""
+	var why := can_start()
+	if why != "":
+		return why
+	rematch.clear()
 	for id in players:
 		players[id]["wins"] = 0
 	team_wins = [0, 0]
@@ -229,7 +271,9 @@ func broadcast_state() -> void:
 		list.append({"id": id, "name": p["name"], "animal": p["animal"], "wins": p["wins"],
 			"team": p["team"], "bot": p["bot"]})
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
-		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate()}
+		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
+		"played": matches_played, "match_winner": match_winner, "match_team": match_team,
+		"rematch": rematch.keys()}
 	var net := _net()
 	for id in players:
 		if not _bots.has(id) and net != null:
@@ -314,6 +358,8 @@ func _end_match() -> void:
 		winner_name = String(players[match_winner]["name"])
 	print("[room %s] match over, winner: %s" % [code, winner_name])
 	in_match = false
+	matches_played += 1
+	rematch.clear()
 	sim = null
 	broadcast_state()
 

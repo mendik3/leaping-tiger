@@ -76,7 +76,7 @@ func sparks(at: Vector3, color: Color, count := 40, speed := 9.0) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.amount = count
+	p.amount = maxi(1, int(count * GameSettings.particle_density()))  # the graphics quality preset
 	p.lifetime = 0.45
 	p.direction = Vector3.UP
 	p.spread = 180.0

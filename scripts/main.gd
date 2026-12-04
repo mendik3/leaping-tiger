@@ -3,6 +3,8 @@ extends Node
 ##   godot --headless -- --server [--port 7777]   dedicated server
 ##   godot                                         game client (menu)
 ##   godot --headless -- --bot --create|--join CODE  test bot client
+##   godot -- --connect HOST[:PORT]               client, straight to the Play menu
+##   godot -- --settings PATH                     client, settings kept in PATH (tests)
 ## Running headless without --bot starts the server.
 
 const ServerScript := preload("res://scripts/server/server.gd")
@@ -23,6 +25,10 @@ func _ready() -> void:
 		var server: Node = ServerScript.new()
 		add_child(server)
 		server.start(int(opts.get("port", Rules.DEFAULT_PORT)))
+		# --parent-pid P: a local server a client started for itself (MatchFlow's
+		# quick match) closes when that client is gone.
+		if opts.has("parent-pid"):
+			server.call("watch_parent", int(opts["parent-pid"]))
 	else:
 		if headless:
 			Engine.max_fps = 120
