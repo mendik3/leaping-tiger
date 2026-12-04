@@ -49,7 +49,7 @@ var _rng := RandomNumberGenerator.new()
 var _hits: Dictionary = {}  ## fighter id -> {"landed", "taken"} this round, for PlaytestLog
 var _bots: Dictionary = {}  ## bot fighter id -> BotBrain, in the order they were added
 var _next_bot_id: int = Rules.BOT_ID_BASE
-var _local_input: int = 0  ## the hosting player's latest input, packed
+var _local_input: int = InputFrame.NEUTRAL  ## the hosting player's latest input, packed
 var _gone: Dictionary = {}  ## fighter id -> true: its player left mid-Match
 var _acks: Dictionary = {}  ## peer -> {fighter id: last tick of its inputs the peer has}
 var _echo: Dictionary = {}  ## peer -> the peer's tick in its latest input packet
@@ -226,7 +226,7 @@ func start_match() -> String:
 	_ran_at.clear()
 	_hits.clear()
 	var start := {"seed": _rng.randi(), "entries": entries, "arena": arena_choice, "twists": twists,
-		"teams": teams, "delay": input_delay}
+		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash}
 	session = RollbackSession.new(match_from(start))
 	print("[room %s] match started with %d players" % [code, players.size()])
 	for id in players:
@@ -241,6 +241,7 @@ func start_match() -> String:
 static func match_from(start: Dictionary) -> MatchSim:
 	var m := MatchSim.new()
 	m.setup(start["entries"], String(start["arena"]), bool(start["twists"]), bool(start["teams"]), int(start["seed"]))
+	m.demo_smash = bool(start.get("demo_smash", false))
 	return m
 
 
@@ -274,7 +275,7 @@ func receive_inputs(peer: int, data: Dictionary) -> void:
 		var t := s + i
 		if t > newest:
 			break
-		session.add_canonical(peer, t, frames[i])
+		session.add_canonical(peer, t, frames[i] & ~InputFrame.QUIT_BIT)  # only the host says who left
 
 
 ## A player's checksum of their confirmed state after tick t (Rules.NET_CHECKSUM_EVERY).
@@ -303,10 +304,10 @@ func tick() -> void:
 	_stand_ins()
 	if session.advance() and clock.is_valid():
 		_ran_at[session.tick - 1] = float(clock.call())
+	_relay()  # first: the inputs that confirm a Match's end reach everyone too
 	_on_confirmed(session.take_confirmed_events())
 	if not in_match:
 		return
-	_relay()
 	_compare_checksums()
 
 
@@ -380,6 +381,7 @@ func _resync(peer: int) -> void:
 	if session.tick - last < RESYNC_GAP * Rules.TICK_RATE:
 		return
 	_resync_at[peer] = session.tick
+	_checks.erase(peer)  # its older sums are from before the resync
 	resyncs_sent += 1
 	var st := session.confirmed_state()
 	_send(peer, "resync", {"t": st["t"], "in": st["in"], "s": SimState.to_bytes(st["s"])})

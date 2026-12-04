@@ -21,6 +21,9 @@ extends RefCounted
 
 const OBJ := &"@o"
 const RNG := &"@rng"
+## Simulation scripts live here; restore() refuses any other (resync data
+## comes over the network).
+const SIM_SCRIPTS := "res://scripts/shared/"
 
 ## script path -> Array[StringName] of its script variables, in order.
 static var _props: Dictionary = {}
@@ -136,6 +139,9 @@ static func _dec_obj(data: Array, into: Object) -> Object:
 		return rng
 	var path := String(data[1])
 	var script: Script = _scripts.get(path)
+	if script == null and not path.begins_with(SIM_SCRIPTS):
+		push_error("SimState: %s is not a simulation script" % path)  # a resync from a bad host
+		return into
 	if script == null:
 		script = load(path) as Script
 		_scripts[path] = script

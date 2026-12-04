@@ -17,6 +17,8 @@ var quit: bool = false
 
 const AIM_STEPS := 4096  ## aim directions a packed frame tells apart
 const MOVE_STEPS := 127  ## stick steps either side of centre, per axis
+const NEUTRAL := 0  ## the packed idle frame: no stick, no aim, no buttons
+const QUIT_BIT := 16  ## pack()'s bit for `quit`
 
 
 func to_array() -> Array:
@@ -25,8 +27,8 @@ func to_array() -> Array:
 
 
 ## The frame as one int, as rollback stores and sends it (ADR 0011): buttons in
-## bits 0-4, "has aim" in bit 5, the stick in bits 8-23 (a byte per axis) and
-## the aim's angle in bits 24-35. Every peer simulates the unpacked frame, so
+## bits 0-4, "has aim" in bit 5, the stick in bits 8-23 (a signed byte per
+## axis) and the aim's angle in bits 24-35. 0 is the idle frame (NEUTRAL). Every peer simulates the unpacked frame, so
 ## a frame's packed value is what decides the simulation.
 func pack() -> int:
 	var buttons := int(swing) | (int(dodge) << 1) | (int(parry) << 2) | (int(signature) << 3) | (int(quit) << 4)
@@ -39,7 +41,7 @@ func pack() -> int:
 			mx -= signi(mx)
 		else:
 			my -= signi(my)
-	var v := buttons | ((mx + MOVE_STEPS) << 8) | ((my + MOVE_STEPS) << 16)
+	var v := buttons | ((mx & 0xFF) << 8) | ((my & 0xFF) << 16)
 	if aim.length_squared() > 0.0001:
 		var turn := fposmod(aim.angle() / TAU, 1.0)
 		v |= (1 << 5) | ((roundi(turn * AIM_STEPS) % AIM_STEPS) << 24)
@@ -55,14 +57,18 @@ static func unpack(v: int) -> InputFrame:
 	f.parry = v & 4 != 0
 	f.signature = v & 8 != 0
 	f.quit = v & 16 != 0
-	var mx := clampi((v >> 8) & 0xFF, 0, 2 * MOVE_STEPS) - MOVE_STEPS
-	var my := clampi((v >> 16) & 0xFF, 0, 2 * MOVE_STEPS) - MOVE_STEPS
+	var mx := _signed_byte((v >> 8) & 0xFF)
+	var my := _signed_byte((v >> 16) & 0xFF)
 	f.move = Vector2(float(mx), float(my)) / MOVE_STEPS
 	if mx * mx + my * my > MOVE_STEPS * MOVE_STEPS:
 		f.move = f.move.normalized()  # only from a hand-made int: pack() never gives one
 	if v & 32 != 0:
 		f.aim = Vector2.from_angle(float((v >> 24) & (AIM_STEPS - 1)) * TAU / AIM_STEPS)
 	return f
+
+
+static func _signed_byte(b: int) -> int:
+	return maxi(b - 256 if b > 127 else b, -MOVE_STEPS)
 
 
 ## The frame as every peer will simulate it: packed and unpacked again.

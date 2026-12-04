@@ -30,7 +30,13 @@ var skew: float = 0.0
 var ticks_run: int = 0
 var ticks_waited: int = 0
 
-var _input: int = 0  ## the player's latest input, packed
+## Milliseconds of game time, for measuring the round trip (wall clock times
+## Engine.time_scale; a test puts its lag simulator's clock here).
+var clock: Callable = func() -> float: return Time.get_ticks_msec() * Engine.time_scale
+
+var _input: int = InputFrame.NEUTRAL  ## the player's latest input, packed
+var _latch: int = 0  ## buttons pressed on physics ticks that recorded no input
+var _sent_at: Dictionary = {}  ## our tick -> clock() when a packet first went out with it
 var _next_input: int = 0  ## the first tick without a recorded own input
 var _own: Dictionary = {}  ## tick -> own packed input, until the host has it
 var _checked: int = -1  ## the last tick whose checksum was sent
@@ -64,6 +70,8 @@ func physics_tick() -> void:
 	if ran == 0:
 		session.catch_up()
 		ticks_waited += 1
+	if n == 0:
+		_latch |= _input & 0x0F  # a press on a tick that is skipped still counts
 	ticks_run += ran
 	_adapt_delay()
 	_send_inputs()
@@ -104,8 +112,10 @@ func _record_input(upto: int) -> void:
 	if not session.ids().has(my_id):
 		return
 	while _next_input <= upto:
-		_own[_next_input] = _input
-		session.add_local(my_id, _next_input, _input)
+		var v := _input | _latch
+		_latch = 0
+		_own[_next_input] = v
+		session.add_local(my_id, _next_input, v)
 		_next_input += 1
 
 
@@ -123,6 +133,8 @@ func _send_inputs() -> void:
 	var acks := {}
 	for id in session.ids():
 		acks[id] = session.known(id)
+	if not _sent_at.has(session.tick):
+		_sent_at[session.tick] = float(clock.call())
 	send.call("inputs", {"ct": session.tick, "s": from, "f": frames, "a": acks})
 
 
@@ -152,9 +164,13 @@ func receive_relay(data: Dictionary) -> void:
 			for i in list.size():
 				session.add_canonical(int(id), from + i, list[i])
 	var echo := int(data.get("e", -1))
-	if echo >= 0:
-		var sample := float(session.tick - echo)
+	if _sent_at.has(echo):
+		# Measured in time, not in our ticks (which stall and catch up).
+		var sample := (float(clock.call()) - float(_sent_at[echo])) / (Rules.DT * 1000.0)
 		rtt = sample if rtt < 0.0 else lerpf(rtt, sample, SYNC_EASE)
+		for k: int in _sent_at.keys():
+			if k < echo:
+				_sent_at.erase(k)
 	var host_now := float(int(data.get("ht", 0))) + maxf(rtt, 0.0) * 0.5
 	var ahead := float(session.tick) - host_now
 	if not _synced:

@@ -75,7 +75,7 @@ func _init(m: MatchSim) -> void:
 		_canon[id] = {}
 		_local[id] = {}
 		_known[id] = tick - 1
-		_last[id] = 0
+		_last[id] = InputFrame.NEUTRAL
 	_confirmed = tick - 1
 	_floor = tick
 	_queue_ui(tick - 1, m.events)  # the first Round's start
@@ -118,7 +118,7 @@ func canonical_range(id: int, from: int, to: int) -> PackedInt64Array:
 	var out := PackedInt64Array()
 	var c: Dictionary = _canon[id]
 	for t in range(from, to + 1):
-		out.append(int(c.get(t, 0)))
+		out.append(int(c.get(t, InputFrame.NEUTRAL)))
 	return out
 
 
@@ -237,10 +237,12 @@ func _confirm() -> void:
 	var upto := mini(confirmed_input_tick(), tick - 1)
 	while _confirmed < upto:
 		var t := _confirmed + 1
+		var seen := {}
 		for ev: Dictionary in _events.get(t, []):
 			_done.append([t, ev])
+			var key := _key(ev, seen)
 			if String(ev.get("t", "")) in CONFIRMED_ONLY:
-				_show(t, ev)
+				_show(t, ev, key)
 		if t % Rules.NET_CHECKSUM_EVERY == 0:
 			var st: Variant = _states.get(t + 1) if t + 1 < tick else SimState.capture(match_sim)
 			if st != null:
@@ -280,14 +282,24 @@ func _forget() -> void:
 # --- Events -------------------------------------------------------------------
 
 func _queue_ui(t: int, events: Array) -> void:
+	var seen := {}
 	for ev: Dictionary in events:
+		var key := _key(ev, seen)
 		if not String(ev.get("t", "")) in CONFIRMED_ONLY:
-			_show(t, ev)
+			_show(t, ev, key)
 
 
-func _show(t: int, ev: Dictionary) -> void:
+## Who did what to whom, and which of its kind it is in its tick (two coconuts
+## hitting the same fighter in one tick are two events).
+func _key(ev: Dictionary, seen: Dictionary) -> String:
 	var key := "%s|%s|%s|%s|%s|%s" % [ev.get("t", ""), ev.get("id", ""), ev.get("by", ""), ev.get("to", ""),
 		ev.get("k", ""), ev.get("n", "")]
+	var n := int(seen.get(key, 0))
+	seen[key] = n + 1
+	return "%s#%d" % [key, n]
+
+
+func _show(t: int, ev: Dictionary, key: String) -> void:
 	for dt in range(-EVENT_SLACK, EVENT_SLACK + 1):
 		if _shown.has("%s|%d" % [key, t + dt]):
 			return

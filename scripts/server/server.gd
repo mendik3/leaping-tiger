@@ -52,7 +52,7 @@ func create_room(peer: int, player_name: String, animal: String) -> void:
 func join_room(peer: int, code: String, player_name: String, animal: String) -> void:
 	leave_room(peer)
 	var clean := code.strip_edges().to_upper()
-	if clean.is_empty() and rooms.size() == 1:
+	if clean.is_empty() and local_peer != 0 and rooms.size() == 1:
 		clean = String(rooms.keys()[0])  # joined by address: the host's one Room
 	if not rooms.has(clean):
 		Net.send_error(peer, "No room with code %s" % clean)

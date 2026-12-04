@@ -21,10 +21,12 @@ const NET_INPUT_DELAY := 1
 const NET_INPUT_DELAY_MAX := 3
 ## A peer predicts at most this many ticks past its last confirmed tick, then
 ## waits for inputs: the deepest rollback.
-const NET_ROLLBACK_WINDOW := 8
+const NET_ROLLBACK_WINDOW := 10
 ## The host waits this long for a player's input, then decides it for them
 ## (a repeat of their last one), so one bad connection never stalls the Match.
-const NET_HOST_WAIT := NET_ROLLBACK_WINDOW
+## Well under the window, so the stand-in still reaches the other players
+## before they have to wait for it.
+const NET_HOST_WAIT := 6
 ## Peers compare a checksum of the confirmed state this often; a peer that
 ## differs from the host gets the host's state (a resync).
 const NET_CHECKSUM_EVERY := 30

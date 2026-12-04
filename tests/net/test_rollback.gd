@@ -83,6 +83,9 @@ func test_input_pack_round_trip() -> void:
 	var q := InputFrame.new()
 	q.quit = true
 	t.check(InputFrame.unpack(q.pack()).quit and not InputFrame.unpack(0).quit, "the quit flag packs too")
+	var idle := InputFrame.unpack(InputFrame.NEUTRAL)
+	t.check(InputFrame.new().pack() == InputFrame.NEUTRAL and idle.move == Vector2.ZERO and idle.aim == Vector2.ZERO \
+		and not idle.swing, "0 is the idle frame (what a peer is predicted with before any input)")
 	t.check(InputFrame.unpack(-1).move.length() <= 1.0001, "any int is a valid input (a bad packet cannot break the rules)")
 	t.done()
 
@@ -307,6 +310,8 @@ class Peer:
 			"match_start":
 				link = ClientLink.new(Room.match_from(data), id, int(data["delay"]))
 				link.send = _to_host
+				var l := lag
+				link.clock = func() -> float: return l.now
 			"relay":
 				if link != null:
 					link.receive_relay(data)
@@ -440,6 +445,7 @@ func run_peers(host_plays: bool, bots: int, joined: int, latency: float, jitter:
 		var p: Peer = peers[id]
 		if p.link != null:
 			p.link.send = Callable()
+			p.link.clock = Callable()
 		p.room = null
 	peers.clear()
 	lag.clear()
@@ -465,6 +471,7 @@ func test_peers_dedicated_host_two_players() -> void:
 	print("  ", report("2 players", r))
 	t.check(r["same"] > 50 and r["differ"] == 0, "every peer's checksums match the host's")
 	t.check(int(r["resyncs_sent"]) == 0 and int(r["stand_ins"]) == 0, "no resync and no stand-in input was needed")
+	t.check(int(r["waited"]) <= 5, "the players hardly ever waited for inputs (%d ticks)" % r["waited"])
 	t.check(int(r["rollbacks"]) > 0, "the players rolled back")
 	t.done()
 
@@ -476,6 +483,7 @@ func test_peers_player_host_bot_and_two_players() -> void:
 	t.check(r["same"] > 50 and r["differ"] == 0, "every peer's checksums match the host's")
 	t.check(int(r["resyncs_sent"]) == 0, "no resync was needed")
 	t.check(int(r["deepest"]) <= Rules.NET_ROLLBACK_WINDOW, "no rollback deeper than the window")
+	t.check(int(r["waited"]) <= 30, "the players seldom waited for inputs (%d ticks)" % r["waited"])
 	t.done()
 
 

@@ -24,6 +24,8 @@ var match_team: int = Rules.NO_TEAM
 var finished: bool = false  ## the Match is over and its last wait has passed
 var over_time: float = 0.0  ## seconds the current Round has been over
 var left: Dictionary = {}  ## fighter id -> the tick its player left the Match
+## Debug (--demo-smash on the host): the host's setting, so every peer plays it.
+var demo_smash: bool = false
 var sim: RoundSim = null
 ## This tick's events: the Round's own (RoundSim.events) plus the Match's
 ## ("round_over", "match_over", "left"). For effects, scoring and logs only.
@@ -69,6 +71,7 @@ func step(inputs: Dictionary) -> void:
 			left[id] = tick
 			quitters.append(id)
 	var was_over := sim.phase == RoundSim.Phase.OVER
+	Rules.demo_smash = demo_smash  # RoundSim reads it; one Match per process
 	sim.step(inputs)
 	events = sim.events.duplicate()
 	for id in quitters:
