@@ -144,8 +144,9 @@ func _ready() -> void:
 	_mist = MistReveal.new()
 	_mist.name = "MistReveal"
 	_world.add_child(_mist)
-	_mist.setup(_camera)
+	_mist.setup(_camera, _backdrop)
 	_mist.gust.connect(_on_mist_gust)
+	_mist.rush.connect(func(sound: String) -> void: _sfx.play(sound, -2.0))
 	_sfx = Sfx.new()
 	_sfx.name = "Sfx"
 	add_child(_sfx)
@@ -360,14 +361,17 @@ func _on_snapshot(data: Dictionary) -> void:
 		return
 	if int(data["rn"]) != _round:
 		# New round: everyone teleported to their spawn, so start fresh.
+		var first_round := _round == -1  # the first this client sees in the match: the long run-in
 		_round = int(data["rn"])
 		_snaps.clear()
 		me = null
 		_end_victory()
 		_render_tick = float(data["k"]) - INTERP_DELAY_TICKS
-		# The countdown opens on an Arena shrouded in mist, torn away well before Hajime.
+		# The countdown opens with a run through the bamboo, the mist torn away well before Hajime.
 		if int(data["ph"]) == RoundSim.Phase.COUNTDOWN:
-			_mist.play(float(data["pt"]))
+			_mist.play(float(data["pt"]), first_round)
+	if int(data["ph"]) == RoundSim.Phase.COUNTDOWN:
+		_mist.sync(float(data["pt"]))
 	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
@@ -839,6 +843,7 @@ func _process(delta: float) -> void:
 		_maybe_victory_screenshot(_victory_time(_victory_id))
 	_fov_kick = maxf(0.0, _fov_kick - delta * 4.0)
 	_camera.fov = 50.0 - 6.0 * ease(_fov_kick, 2.0) + _mist.fov_offset()
+	_mist.drive_camera()
 	_flash = maxf(0.0, _flash - delta * 6.0)
 	_flash_rect.color.a = 0.35 * _flash
 	_update_hud()
@@ -852,11 +857,10 @@ func _place_camera(jitter: Vector3) -> void:
 	_camera.look_at_from_position(at + jitter, look + jitter)
 
 
-## The Round-start mist is torn away: a jolt and the rush of the gust.
+## The Round-start forest splits and the mist is torn away: a jolt (the
+## gust's whoosh is in the run-in's own sound).
 func _on_mist_gust() -> void:
 	_shake = maxf(_shake, 0.35)
-	_sfx.play("swing_release", -1.0, 0.5)
-	_sfx.play("dodge", -6.0, 0.6)
 
 
 ## The Dodge's whoosh, once as a fighter rolls; softer for other fighters.
@@ -880,7 +884,8 @@ func _maybe_victory_screenshot(t: float) -> void:
 ## --anim-gallery <dir> (debugging, needs a window): a still scene of fighters
 ## playing one animation, saved as a PNG per moment, then quits.
 ##   --anim victory|signature|dodge|sigfx|mist   (default victory; mist: the Round-start
-##                                    MistReveal on four fighters at their spawns, through the arena camera)
+##                                    MistReveal on four fighters at their spawns, through the arena camera;
+##                                    add --mist-quick for the later Rounds' short run-in)
 ##   --anim-animal <animal>           one fighter alone, through the victory camera
 ##                                    (sigfx: through the arena camera)
 ##   --anim-times 0.2,0.5,...         seconds into a victory; fractions of a signature or dodge;
@@ -902,7 +907,7 @@ func _start_gallery() -> void:
 	if kind == "sigfx":
 		default_times = "0.0,0.08,0.2,0.35,0.55,0.8"
 	elif kind == "mist":
-		default_times = "0.0,0.3,0.6,0.9,1.2,1.6"
+		default_times = "0.1,0.5,0.9,1.05,1.3,1.6,1.9,2.2,2.4" if not opts.has("mist-quick") else "0.05,0.2,0.36,0.5,0.8,1.1,1.36,1.5"
 		if only == "":
 			animals.resize(4)  # a Round's worth, on their spawn points
 	elif GALLERY_SEQUENCES.has(kind):
@@ -967,8 +972,9 @@ func _gallery_step() -> void:
 		var h := float((views[0] as Node3D).get_meta("h", 2.0))
 		_camera.look_at_from_position(Vector3(0.6, h * 0.9, h * 2.4), Vector3(0, h * 0.45, 0))
 	if String(_gallery["kind"]) == "mist":
-		_mist.seek(t)
+		_mist.seek(t, not opts.has("mist-quick"))
 		_camera.fov = 50.0 + _mist.fov_offset()
+		_mist.drive_camera()
 	_gallery["frame"] = int(_gallery["frame"]) + 1
 	if int(_gallery["frame"]) >= 4:  # let a few frames render first
 		var shot := get_viewport().get_texture().get_image()

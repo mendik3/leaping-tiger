@@ -1179,6 +1179,60 @@ def lava_burst(rng: np.random.Generator) -> np.ndarray:
     return saturate(reverb(out, rng, 0.8, 0.2, wet=0.3, brightness=3000), 1.6)
 
 
+def _intro_rush(rng: np.random.Generator, gust: float, length: float) -> np.ndarray:
+    """The Round-start run through the bamboo (MistReveal): wind rising with the
+    camera's sprint, hollow bamboo knocks and leaf rustles as stalks whip past,
+    faster and faster, then at `gust` the forest splits: a big rising whoosh,
+    a clatter of stalks knocking together (pentatonic, tuned to the key), a
+    soft taiko thump, and the air settling."""
+    t = times(length)
+    n = len(t)
+    out = np.zeros(n)
+    run = np.clip(t / gust, 0, 1)
+    # Wind: a band of noise whose centre climbs with the speed.
+    centre = 350 + 2300 * run ** 1.6
+    wind = fft_band(svf_bandpass(noise(rng, n), centre, q=1.2), 150, 7000)
+    wind_env = (0.25 + 0.75 * run ** 1.5) * np.where(t < gust, 1.0, np.exp(-(t - gust) / 0.35))
+    place(out, wind * wind_env, 0.0, 0.55)
+    # Stalks whipping past: short swishes and hollow knocks, ever closer together.
+    knocks = ["D5", "F5", "G5", "A5", "C6", "D6"]
+    at = 0.04
+    while at < gust - 0.03:
+        k = at / gust
+        swish_t = times(0.12)
+        swish = fft_band(svf_bandpass(noise(rng, len(swish_t)), 900 + 2500 * swish_t / 0.12, q=2.0), 400, 8000)
+        place(out, swish * swell(swish_t, 0.05, 1.5, 0.03), at, 0.25 + 0.45 * k)
+        if rng.random() < 0.55:
+            place(out, wood_tok(NOTE[knocks[rng.integers(len(knocks))]], 0.12, 0.02), at + 0.03, 0.18 + 0.2 * k)
+        at += max(0.045, 0.2 * (1 - k) ** 1.3) + rng.uniform(0, 0.03)
+    # Leaves rustling: bursts of crackly high noise.
+    rustle = fft_band(noise(rng, n), 3000, 12000) * (rng.random(n) < 0.08)
+    rustle = fft_band(rustle, 2500, 11000) * (0.3 + 0.7 * run) * np.where(t < gust, 1.0, np.exp(-(t - gust) / 0.5))
+    place(out, rustle, 0.0, 0.5)
+    # The gust: a rising whoosh peaking on the split, then thrown wide.
+    wt = times(0.75)
+    wc = 500 + 3800 * np.sin(np.pi * np.clip(wt / 0.6, 0, 1)) ** 1.3
+    whoosh = fft_band(svf_bandpass(noise(rng, len(wt)), wc, q=1.6), 250, 9000) * swell(wt, 0.12, 1.6, 0.18)
+    place(out, whoosh, max(0.0, gust - 0.12), 1.1)
+    # The forest splits: a clatter of stalks knocking, rising up the pentatonic.
+    for i in range(7):
+        place(out, wood_tok(NOTE[knocks[min(i, 5)]], 0.2, 0.035), gust + 0.012 * i + rng.uniform(0, 0.01), 0.5 * 0.85 ** i)
+    place(out, taiko(rng, 70.0, 0.6, 0.16), gust, 0.6)
+    shimmer = fft_band(noise(rng, int(0.8 * SR)), 4000, 12000) * attack_decay(times(0.8), 0.01, 0.25)
+    place(out, shimmer, gust, 0.25)
+    return reverb(out, rng, 0.9, 0.25, wet=0.22, brightness=4000)
+
+
+def intro_rush(rng: np.random.Generator) -> np.ndarray:
+    """The first Round's long run-in (MistReveal.FULL: the gust at 1.0 s)."""
+    return _intro_rush(rng, 1.0, 2.1)
+
+
+def intro_rush_short(rng: np.random.Generator) -> np.ndarray:
+    """Later Rounds' quick dash (MistReveal.QUICK: the gust at 0.36 s)."""
+    return _intro_rush(rng, 0.36, 1.3)
+
+
 # --- Registry, rendering, analysis -------------------------------------------------
 
 # name -> (function, fade_out seconds)
@@ -1215,6 +1269,8 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "splash": (splash, 0.15),
     "tile_smash": (tile_smash, 0.08),
     "lava_burst": (lava_burst, 0.25),
+    "intro_rush": (intro_rush, 0.3),
+    "intro_rush_short": (intro_rush_short, 0.25),
 }
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)

@@ -1844,11 +1844,28 @@ func team_sizes(room: Room) -> Array:
 
 
 func test_round_mist_clears_before_the_fight() -> void:
-	print("the Round-start mist (client look) is torn away and gone before fighters can act")
-	check(MistReveal.LIFE + 0.5 <= Rules.COUNTDOWN,
-		"mist gone %.2f s, at least 0.5 s before the fight (%.2f s)" % [MistReveal.LIFE, Rules.COUNTDOWN])
-	check(MistReveal.GUST_AT < MistReveal.FADE_FROM and MistReveal.FADE_FROM < MistReveal.LIFE, "gust, then fade, then gone")
+	print("the Round-start run-in (client look) settles the camera and clears the mist before fighters can act")
+	for p: Dictionary in [MistReveal.FULL, MistReveal.QUICK]:
+		var life := float(p["life"])
+		check(life + 0.5 <= Rules.COUNTDOWN and life <= MistReveal.LIFE,
+			"run-in over at %.2f s, at least 0.5 s before the fight (%.2f s)" % [life, Rules.COUNTDOWN])
+		check(float(p["gust"]) < float(p["run_end"]) and float(p["run_end"]) < float(p["settle"])
+			and float(p["settle"]) < life, "gust, end of the run, camera settled, then clear")
+		check(float(p["gust"]) + MistReveal.reveal_reaches(Rules.ARENA_RADIUS) + MistReveal.PUFF_LIFE < float(p["settle"]),
+			"the mist over the arena is gone before the camera settles")
+	check(float(MistReveal.QUICK["life"]) < float(MistReveal.FULL["life"]) - 0.5, "later Rounds get a much shorter run-in")
 	check(MistReveal.reveal_radius(MistReveal.reveal_reaches(Rules.ARENA_RADIUS)) >= Rules.ARENA_RADIUS - 0.01,
 		"the torn edge reaches the arena's rim")
-	check(MistReveal.GUST_AT + MistReveal.reveal_reaches(Rules.ARENA_RADIUS) < 0.8, "the whole arena is clear within 0.8 s")
+	# The camera ends exactly where the client put it, whatever the length.
+	var mist := MistReveal.new()
+	var target := Transform3D(Basis.looking_at(Vector3(0, -17, -12.5)), Vector3(0, 17, 13))
+	for full in [true, false]:
+		mist.seek(0.0, full)
+		var settle := float((MistReveal.FULL if full else MistReveal.QUICK)["settle"])
+		var start := mist.camera_at(0.0, target)
+		check(start.origin.y < 3.0 and start.origin.z > 20.0, "the run starts low, back in the forest")
+		var end := mist.camera_at(settle, target)
+		check(end.origin.distance_to(target.origin) < 0.001 and end.basis.z.distance_to(target.basis.z) < 0.001,
+			"the camera is in its match framing at %.2f s" % settle)
+	mist.free()
 	done()

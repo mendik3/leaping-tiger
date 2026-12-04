@@ -571,6 +571,12 @@ func bamboo(parent: Node3D, pos: Vector3, n: int, h: float, spread := 1.2) -> vo
 			spray.scale = Vector3(c * 1.5, c * 1.3, c * 1.5)
 
 
+## The feathery spray of bamboo leaves bamboo() crowns its stalks with (a
+## metre across, blades drooping), for other bamboo drawn in the same style.
+func leaf_spray_mesh() -> ArrayMesh:
+	return _spray_mesh
+
+
 ## A plain material; energy > 0 makes it glow in emission.
 func mat(c: Color, emission := Color.BLACK, energy := 0.0, unshaded := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
