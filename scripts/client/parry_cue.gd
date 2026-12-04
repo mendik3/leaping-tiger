@@ -94,10 +94,10 @@ func _draw() -> void:
 	# 3. The red seal slams down at 0.06 s with an overshoot, slightly turned.
 	var st := clampf((_t - 0.06) / 0.14, 0.0, 1.0)
 	if _t >= 0.06:
-		var half := unit * 0.085 * UiStyle.slam(st)
+		var half := unit * 0.055 * UiStyle.slam(st)
 		var seal_centre := centre + Vector2(unit * 0.02, -unit * 0.01)
 		var alpha := fade * clampf(st * 3.0, 0.0, 1.0)
-		UiStyle.draw_seal(self, seal_centre, half, SEAL_GLYPH, -7.0, alpha)
+		UiStyle.draw_seal(self, seal_centre, half, SEAL_GLYPH, -7.0, alpha * 0.6)
 		var font := UiStyle.brush_font()
 		# A small brushed caption under the seal.
 		var cap := "PARRY"

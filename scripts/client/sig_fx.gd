@@ -28,7 +28,8 @@ const LEAF := Color(0.45, 0.68, 0.3)        ## leaves whirled up with them
 const PETAL := Color("f29abb")              ## Lotus Dance petals
 const PETAL_PALE := Color("fde3ec")
 const GLOVE := Color("e0242c")              ## Pouch Punch's boxing gloves
-const GLYPH_LIFE := 0.8
+const GLYPH_LIFE := 0.65
+const GLYPH_ALPHA := 0.55  ## the character stays a subtle accent, never covering the action
 const TRAIL_STEP := 1.0 / 30.0
 const FLOOR_Y := 0.06  ## ink and brush strokes sit just above the arena top
 
@@ -443,16 +444,16 @@ func demo(animal: String, at: Vector3, facing: Vector2, t: float, head_top: floa
 
 # --- Pieces ---------------------------------------------------------------
 
-## The move's character, slammed in big over the fighter, then floating up and fading.
+## The move's character, a small faint brush mark over the fighter, drifting up and fading.
 func _glyph(ch: String, at: Vector3, tint: Color) -> void:
 	if ch == "":
 		return
 	var label := Label3D.new()
 	label.text = ch
 	label.font = UiStyle.brush_font()
-	label.font_size = 200
+	label.font_size = 120
 	label.pixel_size = 0.013
-	label.outline_size = 34
+	label.outline_size = 14
 	label.modulate = UiStyle.INK
 	label.outline_modulate = tint.lerp(UiStyle.CREAM, 0.35)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -465,9 +466,9 @@ func _glyph(ch: String, at: Vector3, tint: Color) -> void:
 	var daub := Label3D.new()
 	daub.text = "●"
 	daub.font = UiStyle.brush_font()
-	daub.font_size = 260
+	daub.font_size = 150
 	daub.pixel_size = 0.013
-	daub.modulate = Color(UiStyle.LACQUER_HOT, 0.85)
+	daub.modulate = Color(UiStyle.LACQUER_HOT, 0.25)
 	daub.outline_size = 0
 	daub.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	daub.no_depth_test = true
@@ -734,13 +735,13 @@ func _update(e: Dictionary) -> bool:
 		"glyph":
 			var label := node as Label3D
 			var slam := clampf(age / 0.12, 0.0, 1.0)
-			var sc := lerpf(2.2, 1.0, ease(slam, 0.4)) * (1.0 + 0.06 * sin(age * 30.0) * (1.0 - slam))
+			var sc := lerpf(1.25, 1.0, ease(slam, 0.4))
 			label.scale = Vector3.ONE * sc
 			label.position = (e["base"] as Vector3) + Vector3(0, 0.5 * ease(p, 0.6), 0)
-			var fade := 1.0 - smoothstep(0.55, 1.0, p)
+			var fade := GLYPH_ALPHA * (1.0 - smoothstep(0.4, 1.0, p))
 			label.modulate.a = fade
-			label.outline_modulate.a = fade
-			(e["daub"] as Label3D).modulate.a = 0.85 * fade * minf(1.0, age / 0.06)
+			label.outline_modulate.a = fade * 0.6
+			(e["daub"] as Label3D).modulate.a = 0.25 * fade * minf(1.0, age / 0.06)
 		"wave":
 			node.scale = Vector3.ONE * maxf(0.05, float(e["radius"]) * ease(p, 0.3))
 			mat.albedo_color.a = alpha * pow(1.0 - p, 1.3)
