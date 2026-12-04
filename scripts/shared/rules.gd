@@ -630,9 +630,9 @@ const PEACH_SPAWN_FRAC := 0.6  ## spawns within this share of the arena radius
 const GONG_KNOCK_MULT := 1.35
 
 const ARCHETYPES := {
-	"heavy": {"weight": 1.4, "speed": 4.5, "reach": 2.3, "charge_time": 1.1, "radius": 0.7, "power": 1.05},
+	"heavy": {"weight": 1.4, "speed": 4.5, "reach": 2.3, "charge_time": 1.1, "radius": 0.7, "power": 1.1},
 	"medium": {"weight": 1.0, "speed": 5.5, "reach": 1.9, "charge_time": 0.9, "radius": 0.55, "power": 1.0},
-	"light": {"weight": 0.85, "speed": 6.8, "reach": 1.7, "charge_time": 0.7, "radius": 0.45, "power": 0.95},
+	"light": {"weight": 0.85, "speed": 6.8, "reach": 1.6, "charge_time": 0.7, "radius": 0.45, "power": 0.9},
 }
 
 
@@ -834,7 +834,7 @@ const SIGNATURES := {
 		"windup": 0.2, "range": 5.5, "arc": 0.0, "pull": true, "width": 0.6, "power": 1.0,
 		"charge": 1.0, "drain": 0.3, "lift": 0.4, "smash": true},
 	"duck": {"name": "Umbrella Glide", "about": "opens her umbrella and floats where you steer, untouchable; even knocked off the stage she can float back; lands with a scolding whack (press again to drop)",
-		"kind": "flap", "cooldown": 6.5, "time": 1.8, "min_time": 0.3, "lift": 9.0, "steer": 4.0, "glide": true},
+		"kind": "flap", "cooldown": 9.0, "time": 1.8, "min_time": 0.3, "lift": 9.0, "steer": 4.0, "glide": true},
 }
 
 # Shockwave (glossary: Shockwave): the weaker area shove a Signature gives
@@ -924,7 +924,7 @@ const CHEESE_MAX := 2            ## puddles one mouse can have down at once
 const PADDLE_REACH := 0.7
 const PADDLE_LATE_REACH := 1.8
 const PADDLE_LAST := 0.75
-const PADDLE_CHARGE := 1.0
+const PADDLE_CHARGE := 0.9
 const PADDLE_POWER := 1.15
 const PADDLE_DRAIN := 1.0
 const PADDLE_LIFT := 0.55
@@ -936,9 +936,9 @@ const UMBRELLA_SINK := 1.1
 ## and float back (deeper than a Recovery's RECOVERY_MIN_Y), and keeps floating
 ## while it is open. She cannot be hit while gliding.
 const UMBRELLA_RECOVER_MIN_Y := -2.0
-const UMBRELLA_WHACK_RANGE := 2.2
-const UMBRELLA_WHACK_CHARGE := 0.9
-const UMBRELLA_WHACK_DRAIN := 1.0
+const UMBRELLA_WHACK_RANGE := 1.9
+const UMBRELLA_WHACK_CHARGE := 0.55
+const UMBRELLA_WHACK_DRAIN := 0.8
 const UMBRELLA_WHACK_LIFT := 0.7
 
 # Combo (glossary: Combo): a Swing released as a tap (within COMBO_TAP_TIME of
@@ -993,9 +993,9 @@ const COMBOS := {
 		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.5, "arc": 70.0, "step": 0.1, "knock": 1.2, "drain": 6.0, "lift": 2.0},
 		{"startup": 0.233, "active": 0.1, "recovery": 0.333, "range": 1.4, "arc": 90.0, "step": 1.0, "knock": 5.6, "drain": 9.0, "lift": 0.4, "ahead": true}]},
 	"elephant": {"name": "Trunk Whip", "hits": [
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.1, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.1, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.267, "active": 0.1, "recovery": 0.333, "range": 2.3, "arc": 180.0, "step": 0.0, "knock": 4.6, "drain": 8.0, "lift": 0.6}]},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 7.5, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 7.5, "lift": 0.4},
+		{"startup": 0.267, "active": 0.1, "recovery": 0.333, "range": 2.3, "arc": 180.0, "step": 0.0, "knock": 5.6, "drain": 9.5, "lift": 0.6}]},
 	"tiger": {"name": "Claw Rake", "hits": [
 		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 6.0, "lift": 0.4},
 		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 6.0, "lift": 0.4},
