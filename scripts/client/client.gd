@@ -3716,8 +3716,7 @@ func _show(screen: String) -> void:
 	_hud.visible = screen == "match"
 	_world.visible = screen == "match"
 	_ink_backdrop.visible = screen != "match"
-	_ink_backdrop.sun_at = Vector2(0.5, 0.35) if screen == "title" else Vector2(0.68, 0.42)
-	_ink_backdrop.queue_redraw()
+	_ink_backdrop.sun_at = Vector2(0.5, 0.35) if screen == "title" else Vector2(0.68, 0.42)  # redraws its sky
 	if screen != "match":
 		_pause.close()
 	if screen == "title" and was != "title":
