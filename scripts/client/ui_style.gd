@@ -92,6 +92,28 @@ static func bar_back() -> StyleBoxFlat:
 	return _box(Color(0.08, 0.06, 0.05, 0.6), Color(GOLD, 0.6), 1, 4)
 
 
+## A seal stamp's scale as it slams down: big, then a little overshoot.
+## st runs 0..1 over the slam.
+static func slam(st: float) -> float:
+	return 1.0 + 1.3 * pow(1.0 - st, 3.0) - 0.12 * sin(st * PI) * (1.0 - st)
+
+
+## Draws a red seal stamp (a square with a cream border and one character)
+## of half-size `half` on a canvas item, turned by `turn_deg`.
+static func draw_seal(canvas: CanvasItem, centre: Vector2, half: float, glyph: String, turn_deg: float,
+		alpha: float) -> void:
+	canvas.draw_set_transform(centre, deg_to_rad(turn_deg), Vector2.ONE)
+	var seal := Rect2(-half, -half, half * 2.0, half * 2.0)
+	canvas.draw_rect(seal, Color(LACQUER, 0.95 * alpha))
+	canvas.draw_rect(seal.grow(-half * 0.1), Color(CREAM, 0.9 * alpha), false, maxf(2.0, half * 0.06))
+	var font := brush_font()
+	var fs := maxi(1, int(half * 1.35))
+	var size := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	canvas.draw_string(font, Vector2(-size.x * 0.5, fs * 0.36), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+		Color(CREAM, alpha))
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 static func _box(fill: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()
 	b.bg_color = fill

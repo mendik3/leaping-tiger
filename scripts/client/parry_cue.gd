@@ -91,20 +91,11 @@ func _draw() -> void:
 	# 3. The red seal slams down at 0.06 s with an overshoot, slightly turned.
 	var st := clampf((_t - 0.06) / 0.14, 0.0, 1.0)
 	if _t >= 0.06:
-		var slam := 1.0 + 1.3 * pow(1.0 - st, 3.0) - 0.12 * sin(st * PI) * (1.0 - st)
-		var half := unit * 0.085 * slam
+		var half := unit * 0.085 * UiStyle.slam(st)
 		var seal_centre := centre + Vector2(unit * 0.02, -unit * 0.01)
-		draw_set_transform(seal_centre, deg_to_rad(-7.0), Vector2.ONE)
 		var alpha := fade * clampf(st * 3.0, 0.0, 1.0)
-		var seal := Rect2(-half, -half, half * 2.0, half * 2.0)
-		draw_rect(seal, Color(UiStyle.LACQUER, 0.95 * alpha))
-		draw_rect(seal.grow(-half * 0.1), Color(UiStyle.CREAM, 0.9 * alpha), false, maxf(2.0, half * 0.06))
+		UiStyle.draw_seal(self, seal_centre, half, SEAL_GLYPH, -7.0, alpha)
 		var font := UiStyle.brush_font()
-		var fs := int(half * 1.35)
-		var glyph := font.get_string_size(SEAL_GLYPH, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		draw_string(font, Vector2(-glyph.x * 0.5, fs * 0.36), SEAL_GLYPH, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
-			Color(UiStyle.CREAM, alpha))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# A small brushed caption under the seal.
 		var cap := "PARRY"
 		var cs := int(unit * 0.038)

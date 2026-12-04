@@ -6,7 +6,9 @@ extends SceneTree
 var _out: String = "user://"
 var _frames: int = 0
 var _cue: ParryCue
-var _shots: Array = [[20, "menu"], [24, "cue_0.05"], [28, "cue_0.12"], [36, "cue_0.25"], [60, "cue_0.65"]]
+var _hajime: HajimeCue
+var _shots: Array = [[20, "menu"], [24, "cue_0.05"], [28, "cue_0.12"], [36, "cue_0.25"], [60, "cue_0.65"],
+	[150, "hajime_0.15"], [160, "hajime_0.3"], [178, "hajime_0.6"], [218, "hajime_1.3"]]
 
 
 func _init() -> void:
@@ -51,6 +53,8 @@ func _init() -> void:
 	box.add_child(check)
 	_cue = ParryCue.new()
 	layer.add_child(_cue)
+	_hajime = HajimeCue.new()
+	layer.add_child(_hajime)
 	process_frame.connect(_tick)
 
 
@@ -58,10 +62,12 @@ func _tick() -> void:
 	_frames += 1
 	if _frames == 21:
 		_cue.play(true)
+	if _frames == 141:
+		_hajime.play()
 	for s: Array in _shots:
 		if int(s[0]) == _frames:
 			var path := "%s/ui_%s.png" % [_out, String(s[1])]
 			root.get_texture().get_image().save_png(path)
 			print("saved ", path)
-	if _frames > 62:
+	if _frames > 220:
 		quit(0)

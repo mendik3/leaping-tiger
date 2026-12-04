@@ -92,6 +92,7 @@ var _charge_bar: ProgressBar
 var _sig_label: Label
 var _flash_rect: ColorRect
 var _parry_cue: ParryCue
+var _hajime_cue: HajimeCue
 var _ink_backdrop: InkBackdrop  ## the ink-wash valley behind the menu and Room
 var _twists_check: CheckBox
 var _balance_bars: Dictionary = {}  ## id -> ProgressBar
@@ -315,6 +316,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"fight":
 			# The gong and the referee's "Hajime!" (begin).
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start")
+			_hajime_cue.play()
 		"sudden_death":
 			_sfx.play("sudden_death")
 		"win":
@@ -1773,6 +1775,8 @@ func _build_ui() -> void:
 	_hud.add_child(_flash_rect)
 	_parry_cue = ParryCue.new()
 	_hud.add_child(_parry_cue)
+	_hajime_cue = HajimeCue.new()
+	_hud.add_child(_hajime_cue)
 	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift / right mouse: parry (tap just before a swing lands)  ·  E / Q / middle mouse: signature", 13)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	help.offset_left = 16
@@ -1831,9 +1835,7 @@ func _update_hud() -> void:
 		RoundSim.Phase.COUNTDOWN:
 			msg = str(ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.FIGHT:
-			if pt < 0.8:
-				msg = "HAJIME!"
-			elif bool(latest["sd"]) and ft - Rules.SUDDEN_DEATH_AT < 2.0:
+			if bool(latest["sd"]) and ft - Rules.SUDDEN_DEATH_AT < 2.0:
 				msg = "SUDDEN DEATH"
 		RoundSim.Phase.OVER:
 			if int(latest["mw"]) != RoundSim.NO_WINNER:
