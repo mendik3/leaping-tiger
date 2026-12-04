@@ -103,9 +103,9 @@ Rendered by `tools/audio/make_voice.py` to `assets/audio/voice/` (16-bit, 44.1 k
 
 | File | When it plays | Length | Playback note |
 |---|---|---|---|
-| `round_hajime.wav` | Countdown ends, Round begins. Plays **instead of** `sfx/round_start.wav` (keep that as an alternative) | 2.5 s | Stinger, stereo, not 3D. The gong strikes at 0, "Hajime!" starts at 0.45 s with the gong ducked about 9 dB under it (the voice sits about 16 dB over the gong), then the gong rings out |
+| `round_hajime.wav` | Countdown ends, Round begins. Plays **instead of** `sfx/round_start.wav` (keep that as an alternative) | 3.0 s | Stinger, stereo, not 3D, anime style: a rising whoosh and tone build for 0.5 s; then the gong, a taiko boom and a sword "shing" hit with the shout "HAJIMEEE!" (はじめーーっ！, pitched to climb about 5 st, doubled and overdriven); a second taiko lands on the cut-off; the shout echoes away ("…jime… me…"). The gong is ducked about 12 dB under the voice |
 | `gong.wav` | Not wired; the big temple gong on its own, for other moments (e.g. a Match start) | 2.5 s | Stereo. D2/D3 pair with slow beating and a slight pitch sag, a cloud of inharmonic partials that blooms after the strike, soft mallet thud |
-| `referee_hajime.wav` | Not wired; the dry-ish "Hajime!" on its own (already inside `round_hajime`) | 1.3 s | Mono, non-positional |
+| `referee_hajime.wav` | Not wired; the shout with its echo tail on its own (already inside `round_hajime`) | 2.2 s | Mono, non-positional |
 
 ### Fighter sounds
 

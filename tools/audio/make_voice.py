@@ -58,6 +58,16 @@ HAJIME_TEXT = "はじめっ！"       # the small っ cuts the last mora short, 
 # Pitch contour in semitones over the line: a little lifted on "ha-ji", falling
 # hard on "me" for authority. Averages about -3 st.
 HAJIME_PITCH = [(0.0, -2.0), (0.45, -2.5), (1.0, -4.0)]
+# The anime-style shout the Round start uses: "me" held long (ー), then cut off
+# (っ). Pitch sits low on "ha-ji" and climbs through the held vowel like a battle
+# cry building up: about +5 st over the line, against the voice's own fall.
+SHOUT_TEXT = "はじめーーっ！"
+SHOUT_RATE = 180
+SHOUT_PITCH = [(0.0, -1.5), (0.35, -1.0), (0.7, 2.0), (1.0, 5.0)]
+# Echo taps after the shout: (delay s, gain, high cut Hz, start of the line it
+# repeats as a fraction): "HAJIMEEE... jime... me..."
+SHOUT_ECHOES = [(0.34, 0.42, 6000, 0.0), (0.68, 0.28, 4200, 0.3), (1.02, 0.18, 3000, 0.55),
+                (1.36, 0.10, 2200, 0.7)]
 
 ARCHETYPE = {
     "panda": "Heavy", "bear": "Heavy", "rhino": "Heavy", "elephant": "Heavy",
@@ -896,28 +906,106 @@ def referee_line(text: str) -> np.ndarray:
     return room(x, np.random.default_rng(1964), 0.9, 0.22, 0.32, 4500, hall, 0.012)
 
 
+def _fit(x: np.ndarray, n: int) -> np.ndarray:
+    return np.pad(x, (0, max(0, n - len(x))))[:n]
+
+
+def referee_shout() -> np.ndarray:
+    """The anime "HAJIMEEEE!": the held line pitched into a rising battle cry,
+    doubled twice (slightly detuned and late, like a shouting chorus of one),
+    pushed with low weight and bite, driven hard into saturation and squashed."""
+    raw = trim(tts(SHOUT_TEXT, REFEREE_VOICE, SHOUT_RATE))
+    x = pitch_shift(raw, SHOUT_PITCH)
+    n = len(x)
+    dbl_a = _fit(np.concatenate([silence(0.011), pitch_shift(x, [(0, 0.2), (1, 0.2)])]), n)
+    dbl_b = _fit(np.concatenate([silence(0.019), pitch_shift(x, [(0, -0.25), (1, -0.25)])]), n)
+    sub = _fit(pitch_shift(x, [(0, -12.0), (1, -12.0)]), n)    # an octave-down shadow under "ha-ji"
+    body = x + 0.55 * dbl_a + 0.5 * dbl_b + 0.25 * sub * env([(0, 1), (0.5, 0.6), (1, 0)], n)
+    body = eq(body, low_shelf=(200, 6.0), peaks=[(2600, 7.0, 1.3), (450, -3.0, 1.0)], high_cut=10000, low_cut=60)
+    body = saturate(body, 3.2)                                    # strained, overdriven shout
+    body = compress(body, -24.0, 6.0, 0.002, 0.06)
+    return fade(body / np.max(np.abs(body)), 0.003, 0.03)
+
+
+def anime_echo(x: np.ndarray) -> np.ndarray:
+    """Repeats ever shorter tails of the line, each darker and quieter."""
+    out = np.concatenate([x, silence(SHOUT_ECHOES[-1][0] + 0.2)])
+    for delay, gain, cut, start in SHOUT_ECHOES:
+        part = fade(x[int(start * len(x)):], 0.01, 0.03)
+        place(out, fft_band(part, 180, cut), delay, gain)
+    hall = [(0.013, 0.3), (0.023, 0.24), (0.041, 0.16)]
+    return room(out, np.random.default_rng(1964), 1.6, 0.5, 0.3, 4500, hall, 0.015)
+
+
 def referee_hajime(rng: np.random.Generator) -> np.ndarray:
-    return fade(referee_line(HAJIME_TEXT), 0.003, 0.15)
+    return fade(anime_echo(referee_shout()), 0.003, 0.3)
+
+
+def _shing(rng: np.random.Generator) -> np.ndarray:
+    """A sword drawn and flashing (stereo): a bright scrape and three ringing,
+    inharmonic metal partials spread left and right."""
+    length = 1.4
+    n = n_of(length)
+    left, right = silence(length), silence(length)
+    scrape = whoosh(rng, 0.22, [(0, 3000), (0.22, 11000)], [(0, 0), (0.15, 1), (0.22, 0)], q=3.0)
+    place(left, scrape, 0.0, 0.5)
+    place(right, scrape, 0.0, 0.5)
+    for freq, side, gain in [(2637, -0.6, 0.35), (3951, 0.6, 0.3), (5588, 0.0, 0.22), (7459, -0.3, 0.12)]:
+        ring = chime(freq, 1.2, 0.4)
+        place(left, ring, 0.2, gain * np.cos((side + 1) * np.pi / 4))
+        place(right, ring, 0.2, gain * np.sin((side + 1) * np.pi / 4))
+    return stereo(left[:n], right[:n])
+
+
+def _taiko(rng: np.random.Generator, gain: float = 1.0) -> np.ndarray:
+    """A big taiko hit: a falling low body and a skin slap."""
+    out = thump(130, 46, 1.2, 0.3)
+    place(out, noise_burst(rng, 0.09, 70, 1500, 0.025), 0.0, 0.7)
+    return out * gain
 
 
 def round_hajime(rng: np.random.Generator) -> np.ndarray:
-    """Round start stinger: the gong at 0, "Hajime!" at 0.45 s over its ring, the
-    gong ducked about 9 dB under the voice."""
-    total = 2.5
-    g = gong(rng)[: n_of(total)]
-    g = g / np.max(np.abs(g))
+    """Round start stinger, anime style: a rising whoosh and tone build up, the
+    gong and a taiko boom hit together with the shout at 0.5 s, a sword shing
+    rings over it, a second taiko lands on the cut-off "っ", and the shout
+    echoes away ("...jime... me..."). The gong is ducked about 12 dB under the voice."""
+    at = 0.5
+    total = 3.0
     if have_say():
-        v = referee_line(HAJIME_TEXT)
+        v = referee_hajime(rng)
     else:
         v = read_wav(OUT_DIR / "referee_hajime.wav")[:, 0]
     v = v / np.max(np.abs(v))
+    shout_len = len(trim(v, -24.0, 0.0)) / SR if not have_say() else len(referee_shout()) / SR
     voice = silence(total)
-    place(voice, v, 0.45)
-    side = follower(fft_band(voice, 150, 4000), 0.02, 0.25)
+    place(voice, v, at)
+
+    g = gong(rng)
+    g = np.pad(g, ((n_of(at) - n_of(0.02), 0), (0, 0)))[: n_of(total)]
+    g = np.pad(g, ((0, n_of(total) - len(g)), (0, 0)))
+    g = g / np.max(np.abs(g))
+
+    build = silence(total)
+    riser = whoosh(rng, at, [(0, 250), (at, 7000)], [(0, 0), (at * 0.85, 1.0), (at, 0.3)], q=2.2)
+    place(build, riser, 0.0, 0.5)
+    tone_n = n_of(at)
+    tone = osc(curve([(0, 180), (at, 880)], tone_n, log=True), tone_n) * env([(0, 0), (at * 0.9, 1), (at, 0)], tone_n)
+    place(build, saturate(tone, 2.0), 0.0, 0.12)
+
+    hits = silence(total)
+    place(hits, _taiko(rng), at - 0.01, 1.0)
+    place(hits, _taiko(rng, 0.8), at + shout_len - 0.04, 1.0)
+
+    side = follower(fft_band(voice, 150, 4000), 0.01, 0.3)
     side /= np.max(side)
-    duck = 10 ** (-9.0 * np.clip(side * 1.6, 0, 1) / 20)
-    x = g * 0.62 * duck[:, None] + pan(voice, 0.0) * np.sqrt(2) * 0.95
-    return fade(x, 0.003, 0.4)
+    duck = 10 ** (-12.0 * np.clip(side * 1.6, 0, 1) / 20)
+    shing = np.zeros((n_of(total), 2))
+    s = _shing(rng)
+    shing[n_of(at): n_of(at) + len(s)] += s[: n_of(total) - n_of(at)]
+    x = (g * 0.5 * duck[:, None] + pan(voice, 0.0) * np.sqrt(2) * 1.0 + pan(build, 0.0) * 0.9
+         + pan(hits, 0.0) * 0.9 + shing * 0.55 * duck[:, None])
+    x = np.tanh(1.4 * x / np.max(np.abs(x))) / np.tanh(1.4)   # glue it all, a little hot
+    return fade(x, 0.003, 0.5)
 
 
 SPOKEN = {"referee_hajime", "round_hajime"}
@@ -1070,10 +1158,10 @@ def main(argv: list[str]) -> int:
               f"{r['centroid']:>9.0f}{r['clip']:>5}{r['dc']:>10.1e}{r['start']:>6}{r['end']:>5}")
 
     if "referee_hajime" in rendered and have_say():
-        raw = trim(tts(HAJIME_TEXT, REFEREE_VOICE, REFEREE_RATE))
+        raw = trim(tts(SHOUT_TEXT, REFEREE_VOICE, SHOUT_RATE))
         f0, v, a = yin_track(raw, 60, 400)
-        f1, v1, a1 = yin_track(rendered["referee_hajime"], 50, 400)
-        print(f"\nreferee: {REFEREE_VOICE}, rate {REFEREE_RATE}, text {HAJIME_TEXT}")
+        f1, v1, a1 = yin_track(pitch_shift(raw, SHOUT_PITCH), 50, 400)   # the shout's contour, before drive and echo
+        print(f"\nreferee: {REFEREE_VOICE}, rate {SHOUT_RATE}, text {SHOUT_TEXT}")
         print(f"  dry TTS : speech {len(raw) / SR:.2f} s, voiced {v}/{a} frames ({100 * v / max(a, 1):.0f}%), "
               f"f0 median {np.median(f0):.0f} Hz (range {np.min(f0):.0f}-{np.max(f0):.0f})")
         print(f"  rendered: voiced {v1}/{a1} frames ({100 * v1 / max(a1, 1):.0f}%), "
