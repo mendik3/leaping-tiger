@@ -88,6 +88,8 @@ var lag := Vector2.ZERO  ## secondary motion: how far loose parts trail (x: to t
 var lag_vel := Vector2.ZERO
 var _last_flat := Vector3.ZERO
 var _walked := false  ## body() posed this frame (no whole-body move owns the body)
+var _animal := ""  ## whose model this is, for its idle fidget
+var _fidget_at := -1.0  ## offsets this view's fidget clock, so fighters don't fidget in step
 
 
 static func of(view: Node3D) -> FighterMotion:
@@ -124,6 +126,7 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 	_walked = false
 	if gait.is_empty():
 		gait = gait_of(animal)
+		_animal = animal
 		max_speed = float(Rules.archetype(Rules.archetype_of(animal))["speed"]) * Rules.trait_mod(animal, "speed")
 		turn_time = TURN_TIME * float(TURN_SCALE.get(Rules.archetype_of(animal), 1.0))
 	var target_yaw := yaw
@@ -380,6 +383,15 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 	if move_w > 0.0:
 		_rig(view, "trunk", Vector3.ZERO, Vector3(0.12 * s, 0, 0.12 * c) * move_w)
 
+	# Each animal's own fidget while it stands about.
+	var still := idle_w * (1.0 - busy) * (1.0 if recover >= RECOVER_TIME else 0.0)
+	if still > 0.0:
+		var f := _fidget(view, still)
+		off += f[0] as Vector3
+		rot += f[1] as Vector3
+		arm_l += float(f[2])
+		arm_r += float(f[3])
+
 	# Fighting on top of it.
 	rot.y += twist
 	match state:
@@ -439,6 +451,80 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 	# The club rides with the body's bob.
 	var club := view.get_node("Club") as Node3D
 	club.position += Vector3(0, off.y, 0)
+
+
+## A short burst once every period seconds, dur long: 0, rising to 1 and back.
+func _burst(period: float, dur: float) -> float:
+	var k := fposmod(clock + _fidget_at, period)
+	return sin(PI * k / dur) if k < dur else 0.0
+
+
+## The idle personality of each animal, weighted by w (1 standing still, 0
+## moving or busy): [body offset, body rotation, left arm, right arm] to add.
+## Cheap little loops and bursts; the burst clock differs per view.
+func _fidget(view: Node3D, w: float) -> Array:
+	if _fidget_at < 0.0:
+		_fidget_at = float(view.get_instance_id() % 997) * 0.37
+	var t := clock
+	var off := Vector3.ZERO
+	var rot := Vector3.ZERO
+	var al := 0.0
+	var ar := 0.0
+	match _animal:
+		"panda":  # a contented little jiggle, now and then
+			var e := _burst(5.0, 1.1)
+			off.y += 0.035 * absf(sin(t * 13.0)) * e
+			rot.z += 0.05 * sin(t * 6.5) * e
+			al += 0.5 * e  # the bun comes up for a sniff
+		"bear":  # a grumpy hunch and a huff
+			var e := _burst(6.0, 1.2)
+			rot.x += -0.08 * e
+			off.y += -0.03 * e
+			al += -0.15 * e
+			ar += -0.15 * e
+		"rhino":  # stamps and snorts
+			var e := _burst(5.5, 0.8)
+			rot.x += -0.04 * absf(sin(t * 18.0)) * e
+			off.y += 0.02 * absf(sin(t * 18.0)) * e
+		"elephant":  # a slow, wise nod
+			var e := _burst(7.0, 2.4)
+			rot.x += -0.07 * sin(t * 2.6) * e
+			rot.z += 0.03 * sin(t * 0.5)
+		"tiger":  # chin up, a cocky roll of the shoulders
+			var e := _burst(4.5, 1.4)
+			rot.x += 0.07 * e
+			rot.y += 0.12 * sin(t * 5.0) * e
+			al += 0.25 * e
+		"monkey":  # can't keep still: hops and a scratch of the head
+			var e := _burst(4.0, 1.3)
+			off.y += 0.09 * absf(sin(t * 9.0)) * e
+			rot.z += 0.08 * sin(t * 4.5) * e
+			al += 2.4 * e
+		"crane":  # a calm sway, like reeds
+			rot.z += 0.035 * sin(t * 0.7)
+			rot.x += 0.02 * sin(t * 0.45)
+		"kangaroo":  # a boxer on his toes, bobbing and weaving
+			off.y += 0.03 * absf(sin(t * 5.0))
+			rot.y += 0.08 * sin(t * 2.5)
+			rot.z += 0.03 * sin(t * 2.5)
+		"rabbit":  # nodding to a beat in his head, and the odd head-bang
+			var e := _burst(5.0, 1.2)
+			rot.x += -0.025 * absf(sin(t * PI * 2.0)) - 0.12 * absf(sin(t * 12.0)) * e
+			off.y += 0.015 * absf(sin(t * PI * 2.0))
+			ar += 0.6 * e
+		"mouse":  # a nervous glance left, then right
+			var e := _burst(3.5, 1.0)
+			rot.y += 0.35 * sin(t * 2.0 * PI / 1.0) * e
+			off.y += -0.02 * e
+		"frog":  # a slow slouch and a big lazy breath
+			var e := _burst(8.0, 2.0)
+			rot.x += 0.04 + 0.04 * e
+			off.y += 0.03 * e
+		"duck":  # a fussy shake of the head and a flap
+			var e := _burst(4.5, 0.9)
+			rot.z += 0.07 * sin(t * 22.0) * e
+			FighterAnim.wings(view, 0.25 * e * w)
+	return [off * w, rot * w, al * w, ar * w]
 
 
 ## Alternating steps: each leg swings along the travel direction and lifts
