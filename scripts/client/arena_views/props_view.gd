@@ -7,9 +7,9 @@ extends Node3D
 ## Everything is read from the synced state, so a late joiner or a missed
 ## event still ends up right, and a new Round puts every prop back.
 ##
-## An awakened prop (LooseProps.is_awake, PropAwakening) glows gold with its
-## red seal character (AwakenMark, wake_glyph), trails golden sparks, and a
-## bucket worn on a head is drawn upside down on it.
+## An awakened prop (LooseProps.is_awake, PropAwakening) glows jade with its
+## rune burnt into its surface (AwakenMark, wake_glyph), trails cool motes, and
+## a bucket worn on a head is drawn upside down on it.
 
 const FALL_TIME := 1.1
 const FLASH_TIME := 0.25
@@ -36,10 +36,12 @@ var _marks: Array[AwakenMark] = []
 var _flip: Array[float] = []  ## 0..1: turned upside down (worn on a head)
 var _time := 0.0
 var _spark_time := 0.0
-var _spark_mat: StandardMaterial3D
 var _primed := false
-## The seal character an awakened prop shows (武 on the stone...).
+## The rune an awakened prop shows (武 on the stone...).
 var wake_glyph := "武"
+## How the rune is laid on the prop (AwakenMark.attach): toward the match
+## camera for round props, Vector3.UP for flat ones (tiles, crate lids).
+var wake_axis := AwakenMark.TOWARD_CAMERA
 
 
 ## maker(i) returns prop i's look, built around its centre.
@@ -66,12 +68,10 @@ func setup(count: int, spots: Array[Vector2], maker: Callable) -> void:
 		_flash.append(0.0)
 		_squash.append(0.0)
 		var mark := AwakenMark.make(wake_glyph, radius * 2.0)
-		holder.add_child(mark)
+		add_child(mark)
+		mark.attach(holder, wake_axis)
 		_marks.append(mark)
 		_flip.append(0.0)
-	_spark_mat = StandardMaterial3D.new()
-	_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_spark_mat.albedo_color = AwakenMark.GOLD.lightened(0.25)
 
 
 func _overlay(n: Node, mat: Material) -> void:
@@ -131,12 +131,11 @@ func update(props: LooseProps, delta: float) -> void:
 		var awake := on and props.is_awake(i)
 		_marks[i].set_power(1.0 if awake else 0.0, delta)
 		var k := _marks[i].power()
-		var white := Color(1, 1, 1, 0.75 * _flash[i] * _flash[i])
-		var gold := AwakenMark.overlay(k, _time)
-		_overlays[i].albedo_color = white if white.a >= gold.a else gold
-		if awake and sparks and debris != null and _spark_mat != null:
-			debris.burst(_shown[i] + Vector3(0, radius * 0.3, 0), -props.vel[i], 2, _spark_mat, Vector3(0.035, 0.035, 0.035),
-				Vector2(0.3, 1.2), Vector2(0.8, 2.2), Vector2(0.35, 0.6), "sphere", 1.5, 3.0, true)
+		_overlays[i].albedo_color = Color(1, 1, 1, 0.75 * _flash[i] * _flash[i])
+		if awake and k > 0.5 and sparks and debris != null and props.speed(i) > 1.0:
+			# A faint trail of jade motes while it acts.
+			debris.burst(_shown[i] + Vector3(0, radius * 0.3, 0), -props.vel[i], 1, AwakenMark.spark_mat(self),
+				Vector3(0.03, 0.03, 0.03), Vector2(0.2, 0.8), Vector2(0.6, 1.6), Vector2(0.3, 0.55), "sphere", 1.5, 3.0, true)
 		# Worn on a head: upside down (an upturned bucket).
 		var worn := on and props.wake_hat[i] > 0.0
 		_flip[i] = move_toward(_flip[i], 1.0 if worn else 0.0, delta / 0.15)
@@ -247,7 +246,8 @@ func react(ev: Dictionary) -> void:
 			if bool(ev.get("wake", false)):
 				_sound(["hit_full", -3.0, 0.9], 1.0)
 				if debris != null:
-					debris.ring(Vector3(_shown[i].x, 0.05, _shown[i].z), Color(AwakenMark.GOLD, 0.9), radius, radius * 4.0, 0.4, true)
+					debris.burst(at, Vector2.ZERO, 14, AwakenMark.spark_mat(self), Vector3(0.05, 0.05, 0.05),
+						Vector2(1.5, 4.0), Vector2(1.5, 3.5), Vector2(0.35, 0.7), "sphere", 1.0, 3.0, true)
 			if bool(ev.get("head", false)):
 				_sound(["hit_full", -6.0, 1.5], 1.0)
 			if view != null:

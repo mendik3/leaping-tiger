@@ -9,8 +9,8 @@ extends ArenaView
 ## water with a jagged rim and bobbing floes; a fighter that walks in comes
 ## out in a big splash.
 ##
-## A patch awakened by a dash (FrozenHazard.run_left) glows gold with a red 冻
-## (AwakenMark) while its golden frost crack races across the ice after the
+## A patch awakened by a dash (FrozenHazard.run_left) glows jade with its 冻 rune
+## (AwakenMark) while its jade frost crack races across the ice after the
 ## synced tip; the fighter it catches is frozen in a block of ice that bursts.
 
 const ICE_Y := 0.022            ## just above the platform top (0.015)
@@ -20,6 +20,78 @@ const ICE := Color("bfe4f4")
 const ICE_DEEP := Color("8fc6e2")
 const CRACK := Color("f4fbff")
 const REED := Color("8a7a52")
+## The pond's ice, with depth: darker toward the middle, a layer of trapped
+## bubbles and old cracks deep inside that shift against the surface as the
+## camera looks (parallax), skate scratches on top and frost at its edge.
+## World space, so the pattern holds still as sudden death shrinks the disc;
+## the frost follows the disc's own edge.
+const ICE_SHADER := """
+shader_type spatial;
+uniform vec4 ice : source_color;
+uniform vec4 deep : source_color;
+uniform float pond_radius = 4.5;
+varying vec3 world_pos;
+varying float local_r;
+vec2 hash2(vec2 p) {
+	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+	return fract(sin(p) * 43758.5453);
+}
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i).x, hash2(i + vec2(1, 0)).x, f.x), mix(hash2(i + vec2(0, 1)).x, hash2(i + vec2(1, 1)).x, f.x), f.y);
+}
+// Distance to the nearest cell edge (old cracks) and to the nearest cell point (bubbles).
+vec2 cells(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 o = vec2(float(x), float(y));
+			float d = length(o + hash2(i + o) - f);
+			if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+		}
+	}
+	return vec2(d2 - d1, d1);
+}
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	local_r = length(VERTEX.xz);
+}
+void fragment() {
+	vec2 p = world_pos.xz;
+	vec3 v = normalize(CAMERA_POSITION_WORLD - world_pos);
+	float r = length(p);
+	// Deeper toward the middle, with slow cloudy drift.
+	float depth = smoothstep(pond_radius * 0.95, pond_radius * 0.15, r);
+	vec3 c = mix(ice.rgb, deep.rgb, depth * 0.85 + (noise(p * 0.8) - 0.5) * 0.25);
+	// Deep layer, seen through the ice: offset by the view (parallax).
+	vec2 q = p - v.xz / max(v.y, 0.2) * 0.22;
+	vec2 cr = cells(q * 0.9);
+	float old_crack = (1.0 - smoothstep(0.0, 0.035, cr.x)) * smoothstep(0.35, 0.7, noise(q * 1.3));
+	c = mix(c, vec3(0.93, 0.98, 1.0), old_crack * 0.2);
+	vec2 bq = p - v.xz / max(v.y, 0.2) * 0.1;
+	vec2 b = cells(bq * 6.0);
+	float bubbles = smoothstep(0.12, 0.07, b.y) * step(0.72, hash2(floor(bq * 6.0)).y);
+	float bubble_rim = smoothstep(0.12, 0.09, b.y) - smoothstep(0.08, 0.05, b.y);
+	c = mix(c, vec3(0.97, 1.0, 1.0), bubbles * (0.25 + bubble_rim * 0.6));
+	// Skate scratches on the surface.
+	float s1 = abs(sin(dot(p, vec2(0.8, 0.6)) * 3.0 + noise(p * 2.0) * 6.0));
+	float scratch = (1.0 - smoothstep(0.0, 0.03, s1)) * smoothstep(0.55, 0.8, noise(p * 0.7 + 3.0));
+	c = mix(c, vec3(0.95, 0.98, 1.0), scratch * 0.4);
+	// Frost creeping in from the edge.
+	float edge = smoothstep(pond_radius - 0.7, pond_radius, local_r + (noise(p * 4.0) - 0.5) * 0.5);
+	c = mix(c, vec3(0.93, 0.96, 0.99), edge * 0.85);
+	ALBEDO = c;
+	ROUGHNESS = mix(0.05, 0.6, edge);
+	SPECULAR = 0.9;
+	CLEARCOAT = 1.0 - edge;
+	CLEARCOAT_ROUGHNESS = 0.03;
+}
+"""
 const REED_TIP := Color("5b4630")
 
 var _ice: Node3D            ## ice disc, deep centre and cracks; shrinks with the arena
@@ -47,8 +119,14 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 
 	_ice = Node3D.new()
 	add_child(_ice)
-	_ice.add_child(_disc(Rules.ICE_RADIUS, ICE_Y, _ice_mat(ICE)))
-	_ice.add_child(_disc(Rules.ICE_RADIUS * 0.62, ICE_Y + 0.003, _ice_mat(ICE_DEEP)))
+	var ice_mat := ShaderMaterial.new()
+	var ice_shader := Shader.new()
+	ice_shader.code = ICE_SHADER
+	ice_mat.shader = ice_shader
+	ice_mat.set_shader_parameter("ice", ICE)
+	ice_mat.set_shader_parameter("deep", ICE_DEEP)
+	ice_mat.set_shader_parameter("pond_radius", Rules.ICE_RADIUS)
+	_ice.add_child(_disc(Rules.ICE_RADIUS, ICE_Y, ice_mat))
 	_add_cracks()
 
 	var bank_mesh := TorusMesh.new()
@@ -80,14 +158,14 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_patches.append(_make_patch(i))
 		var c: Vector2 = Rules.ICE_THIN_SPOTS[i]
 		var mark := AwakenMark.make("冻", Rules.ICE_THIN_RADIUS * 1.4)
-		mark.position = Vector3(c.x, 0.45, c.y)
 		add_child(mark)
+		mark.attach(_patches[i]["ice"] as Node3D, Vector3.UP)
 		_marks.append(mark)
 		_tips.append(c)
 	_frost_mat = StandardMaterial3D.new()
 	_frost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_frost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_frost_mat.albedo_color = Color(1.0, 0.92, 0.6, 1.0)
+	_frost_mat.albedo_color = Color(AwakenMark.JADE.lightened(0.45), 1.0)
 	_block_mat = StandardMaterial3D.new()
 	_block_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_block_mat.albedo_color = Color(0.78, 0.92, 1.0, 0.55)
@@ -110,6 +188,35 @@ func paint_floor(art: FloorArt) -> void:
 	var a := deg_to_rad(112.0)
 	art.seal(Vector2(cos(a), sin(a)) * 7.7, 0.38, "梅", red, art.ink(Color.WHITE, 0.9), 0.1)
 	art.worn(Color("c4d6e8"), 0.3, 1.8, 31, 3.0)
+	# Drifts piled against the rim: soft crescents, lit on the windward side
+	# and shaded blue behind, with wind ripples.
+	art.rng.seed = 3307
+	for i in 22:
+		var da := art.rng.randf() * TAU
+		var c := Vector2.from_angle(da) * art.rng.randf_range(7.4, 8.4)
+		var len := art.rng.randf_range(0.7, 1.6)
+		art.blob(c + Vector2.from_angle(da) * 0.06, len * 0.5, Color(Color("a9c0d8"), 0.22), 0.2, 0.35, da + PI / 2.0)
+		art.blob(c, len * 0.48, Color(Color("ffffff"), 0.5), 0.2, 0.3, da + PI / 2.0)
+	for i in 120:
+		var wa := art.rng.randf() * TAU
+		var c := Vector2.from_angle(wa) * art.rng.randf_range(Rules.ICE_RADIUS + 0.6, 8.5)
+		var t := Vector2.from_angle(wa + PI / 2.0)
+		art.wavy(c - t * 0.25, c + t * 0.25, 0.03, 1.0, 0.012, Color(Color("b3c8dc"), 0.35), art.rng.randf() * TAU, 10)
+	# Frost feathers where the snow meets the ice.
+	for i in 220:
+		var fa := TAU * float(i) / 220.0 + art.rng.randf_range(-0.01, 0.01)
+		var root := Vector2.from_angle(fa) * (Rules.ICE_RADIUS + 0.28)
+		var tip := Vector2.from_angle(fa + art.rng.randf_range(-0.15, 0.15)) * (Rules.ICE_RADIUS + art.rng.randf_range(0.45, 0.9))
+		art.draw_line(art.px(root), art.px(tip), Color(Color("d8e8f4"), 0.6), art.m(0.02), true)
+	# Sparkle: tiny bright crystals and a few blue shadowed footprints.
+	art.speckle(Vector2.ZERO, 8.6, 1600, 0.012, [Color(1, 1, 1, 0.9), Color(Color("cfe4f6"), 0.8)])
+	for i in 18:
+		var pa := art.rng.randf() * TAU
+		var c := Vector2.from_angle(pa) * art.rng.randf_range(5.3, 7.0)
+		var step := Vector2.from_angle(pa + PI / 2.0 + art.rng.randf_range(-0.4, 0.4))
+		for k in 3:
+			var at := c + step * 0.35 * float(k) + Vector2(-step.y, step.x) * (0.08 if k % 2 == 0 else -0.08)
+			art.blob(at, 0.07, Color(Color("9fb6cf"), 0.3), 0.15, 1.6, step.angle() + PI / 2.0)
 	art.worn(Color("ffffff"), 0.25, 0.8, 32)
 
 
@@ -165,7 +272,7 @@ func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta:
 	_primed = true
 
 
-## Draws the golden frost crack on from where its tip was to `to`: a bright
+## Draws the jade frost crack on from where its tip was to `to`: a bright
 ## jagged line pressed into the ice, fading away.
 func _frost_trail(i: int, to: Vector2) -> void:
 	var from := _tips[i]

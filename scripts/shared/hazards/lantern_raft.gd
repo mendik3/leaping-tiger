@@ -14,7 +14,7 @@ extends Hazard
 ## deck tips, and a Swing can shove one overboard, leaving the deck heavier on
 ## the other side. They are moved by the server only and reach the client in
 ## the same snapshot array as the tilt. A fighter dashing through a crate
-## awakens it (LooseProps "roll", Rules.RAFT_CRATE_WAKE_*): a golden battering
+## awakens it (LooseProps "roll", Rules.RAFT_CRATE_WAKE_*): a jade-glowing battering
 ## ram that slides hard at the dasher's nearest opponent.
 
 ## Points at the deck's low side; length 0..1 (1 = fully tipped).
@@ -28,7 +28,7 @@ func _init() -> void:
 	crates.mass = Rules.RAFT_CRATE_MASS
 	crates.friction = Rules.RAFT_CRATE_FRICTION
 	crates.drift_mult = Rules.RAFT_CRATE_DRIFT
-	# Awakened by a dash through it: a golden battering ram.
+	# Awakened by a dash through it: a jade-glowing battering ram.
 	crates.wake_mode = "roll"
 	crates.wake_speed = Rules.RAFT_CRATE_WAKE_SPEED
 	crates.wake_turn = Rules.RAFT_CRATE_WAKE_TURN

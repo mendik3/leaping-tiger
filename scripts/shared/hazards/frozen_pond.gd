@@ -35,7 +35,7 @@ var _slid: Dictionary = {}
 var _dunked: Dictionary = {}
 
 # Awakened thin ice (PropAwakening, Rules.ICE_WAKE_*): a fighter dashing
-# across an unbroken patch sends a golden frost crack racing from it at the
+# across an unbroken patch sends a jade frost crack racing from it at the
 # dasher's nearest opponent; reaching them, it flash-freezes their feet (a
 # straight-up pop in a block of ice and balance lost). A launch, so server
 # only; the crack's tip rides in the snapshot for the client view.

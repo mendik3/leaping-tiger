@@ -22,6 +22,9 @@ var font: Font = UiStyle.brush_font()
 ## The floor colour under the art; fully transparent paints only the art.
 var base := Color(0, 0, 0, 0)
 var view: ArenaView = null
+## Paints instead of view.paint_floor when set: painter(art) (a second layer,
+## such as a glow map; see ArenaView._bake_floor_art).
+var painter := Callable()
 var rng := RandomNumberGenerator.new()
 ## Textures drawn this pass, held until the canvas has rendered them.
 var _keep: Array[Texture2D] = []
@@ -30,7 +33,9 @@ var _keep: Array[Texture2D] = []
 func _draw() -> void:
 	if base.a > 0.0:
 		draw_rect(Rect2(0, 0, SIZE, SIZE), base)
-	if view != null:
+	if painter.is_valid():
+		painter.call(self)
+	elif view != null:
 		view.paint_floor(self)
 
 
@@ -211,3 +216,101 @@ func worn(c: Color, a: float, feature: float, seed: int, stretch := 1.0) -> void
 	var tex := ImageTexture.create_from_image(img)
 	_keep.append(tex)
 	draw_texture_rect(tex, Rect2(0, 0, SIZE, SIZE), false, Color(c, a))
+
+
+# --- ground detail ------------------------------------------------------------
+# Helpers for the small things that make a floor read as a material: grain,
+# knots, cracks, stones, leaves, puddles. All in metres, like the rest.
+
+## A wavy line from a to b (wood grain, rake lines, ropy lava): it sways
+## sideways by amp metres, waves times along its length, starting at phase.
+func wavy(a: Vector2, b: Vector2, amp: float, waves: float, w: float, color: Color, phase := 0.0, steps := 24) -> void:
+	var d := b - a
+	var side := Vector2(-d.y, d.x).normalized()
+	var pts := PackedVector2Array()
+	for i in steps + 1:
+		var k := float(i) / steps
+		pts.append(px(a + d * k + side * amp * sin(phase + k * waves * TAU)))
+	draw_polyline(pts, color, maxf(1.0, m(w)), true)
+
+
+## A knot in wood: nested rings, squashed along the grain (x is across it).
+func knot(centre: Vector2, rx: float, rz: float, w: float, color: Color, rings := 3) -> void:
+	for k in rings:
+		var f := 1.0 - float(k) / float(rings)
+		var pts := PackedVector2Array()
+		for i in 25:
+			var a := TAU * float(i) / 24.0
+			pts.append(px(centre + Vector2(cos(a) * rx * f, sin(a) * rz * f)))
+		draw_polyline(pts, color, maxf(1.0, m(w)), true)
+	draw_circle(px(centre), m(rx * 0.25), color)
+
+
+## An irregular rounded blob (a puddle, a moss clump, a stain, a stone):
+## radius r, its outline wobbling by up to wobble of r.
+func blob(centre: Vector2, r: float, color: Color, wobble := 0.25, squash := 1.0, turn := 0.0) -> void:
+	var pts := PackedVector2Array()
+	var p1 := rng.randf() * TAU
+	var p2 := rng.randf() * TAU
+	var rot := Transform2D(turn, Vector2.ZERO)
+	for i in 28:
+		var a := TAU * float(i) / 28.0
+		var rr := r * (1.0 + wobble * (0.6 * sin(a * 2.0 + p1) + 0.4 * sin(a * 3.0 + p2)))
+		pts.append(px(centre + rot * Vector2(cos(a) * rr, sin(a) * rr * squash)))
+	draw_colored_polygon(pts, color)
+
+
+## A soft round spot fading out from its middle (wear, a stain, a glow).
+func soft_spot(centre: Vector2, r: float, color: Color, layers := 8) -> void:
+	for k in layers:
+		var f := 1.0 - float(k) / float(layers)
+		draw_circle(px(centre), m(r * f), Color(color, color.a / float(layers) * 1.6))
+
+
+## A pebble or a stepping stone: a blob with a shadow under it, a darker
+## rim and a lighter top, lit from the top left.
+func stone(centre: Vector2, r: float, color: Color, squash := 0.8, turn := 0.0) -> void:
+	var s := rng.randi()
+	rng.seed = s
+	blob(centre + Vector2(r * 0.12, r * 0.16), r * 1.04, Color(0, 0, 0, 0.18), 0.18, squash, turn)
+	rng.seed = s
+	blob(centre, r, color.darkened(0.18), 0.18, squash, turn)
+	rng.seed = s
+	blob(centre - Vector2(r * 0.08, r * 0.1), r * 0.78, color, 0.18, squash, turn)
+	draw_circle(px(centre - Vector2(r * 0.3, r * 0.3)), m(r * 0.18), Color(color.lightened(0.25), 0.6))
+
+
+## A jagged crack from start heading along angle for length metres, w wide
+## at the root and thinning, forking up to depth more times.
+func crack(start: Vector2, angle: float, length: float, w: float, color: Color, depth := 2) -> void:
+	var p := start
+	var a := angle
+	var left := length
+	var pts := PackedVector2Array([px(p)])
+	var widths: Array[float] = []
+	while left > 0.0:
+		var step := minf(left, rng.randf_range(0.12, 0.3))
+		a += rng.randf_range(-0.5, 0.5)
+		var q := p + Vector2.from_angle(a) * step
+		left -= step
+		var ww := w * (0.35 + 0.65 * left / length)
+		draw_line(px(p), px(q), color, maxf(1.0, m(ww)), true)
+		if depth > 0 and rng.randf() < 0.18:
+			crack(q, a + rng.randf_range(0.5, 1.1) * (1.0 if rng.randf() < 0.5 else -1.0),
+				left * rng.randf_range(0.3, 0.6), ww * 0.7, color, depth - 1)
+		p = q
+
+
+## A fallen leaf: an almond with a midrib, length metres long.
+func leaf(centre: Vector2, length: float, turn: float, color: Color) -> void:
+	var d := Vector2.from_angle(turn) * length * 0.5
+	petal(centre - d, centre + d, length * 0.38, color)
+	draw_line(px(centre - d * 1.15), px(centre + d * 0.8), color.darkened(0.25), maxf(1.0, m(length * 0.05)), true)
+
+
+## Speckle: count dots of r metres (give or take half) over the disc of
+## radius `within` round centre, in colours picked from colors.
+func speckle(centre: Vector2, within: float, count: int, r: float, colors: Array) -> void:
+	for i in count:
+		var p := centre + Vector2.from_angle(rng.randf() * TAU) * within * sqrt(rng.randf())
+		draw_circle(px(p), maxf(0.6, m(r * rng.randf_range(0.5, 1.5))), colors[rng.randi() % colors.size()])

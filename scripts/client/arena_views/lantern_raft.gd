@@ -51,10 +51,39 @@ var _lamps: Array[Node3D] = []  ## swing pivots under each post's arm
 var _shown := Vector2.ZERO      ## smoothed tilt, so 30 Hz snapshots look fluid
 var _radius := Rules.ARENA_RADIUS  ## the arena radius last drawn
 var _deck_art_mat: ShaderMaterial = null  ## the painted lotus, once baked
+var _foam: MeshInstance3D
+var _foam_mat: ShaderMaterial
 var _crates: PropsView
 var _debris: ArenaDebris
 var _splash_mat: StandardMaterial3D
 const CRATE_SIDE := 0.72
+## Broken white foam lapping round the raft on the water, drifting.
+const FOAM_SHADER := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float radius = 9.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+varying vec2 p;
+void vertex() {
+	p = VERTEX.xz;
+}
+void fragment() {
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	float band = smoothstep(radius - 0.3, radius + 0.05, r) * (1.0 - smoothstep(radius + 0.1, radius + 1.1, r));
+	float n = noise(vec2(a * 18.0 + TIME * 0.3, r * 3.0 - TIME * 0.8));
+	n = n * 0.7 + 0.3 * noise(vec2(a * 50.0 - TIME * 0.5, r * 8.0));
+	float foam = smoothstep(0.45, 0.75, n) * band;
+	ALBEDO = vec3(0.85, 0.92, 0.95);
+	ALPHA = foam * 0.4;
+}
+"""
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -167,6 +196,19 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_lamps.append(pivot)
 	_make_crates()
 	_bake_floor_art(Color(0, 0, 0, 0), _lay_deck_art)
+	_bake_floor_art(Color(0, 0, 0, 0), _lay_plank_detail, _paint_planks)
+	# Foam where the river laps round the raft.
+	_foam = MeshInstance3D.new()
+	var fm := PlaneMesh.new()
+	fm.size = Vector2(26.0, 26.0)
+	_foam_mat = ShaderMaterial.new()
+	var fs := Shader.new()
+	fs.code = FOAM_SHADER
+	_foam_mat.shader = fs
+	fm.material = _foam_mat
+	_foam.mesh = fm
+	_foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_foam)
 
 
 func _make_crates() -> void:
@@ -190,7 +232,8 @@ func _make_crates() -> void:
 	_crates.hit_sound = ["impact_thud", 0.0, 1.15]
 	_crates.fall_sound = ["splash", -2.0, 0.9]
 	_deck.add_child(_crates)
-	_crates.wake_glyph = "力"  # its seal when awakened (AwakenMark)
+	_crates.wake_glyph = "力"  # its rune when awakened (AwakenMark)
+	_crates.wake_axis = Vector3.UP
 	_crates.setup(Rules.RAFT_CRATE_SPOTS.size(), Rules.RAFT_CRATE_SPOTS, func(i: int) -> Node3D:
 		var c := Node3D.new()
 		c.rotation.y = 0.4 + float(i) * 0.9
@@ -268,23 +311,87 @@ func paint_floor(art: FloorArt) -> void:
 
 
 func _lay_deck_art(tex: Texture2D) -> void:
+	_deck_art_mat = _lay_plane(tex, DECK_ART_STRENGTH, 0.004, Material.RENDER_PRIORITY_MIN + 1)
+
+
+func _lay_plank_detail(tex: Texture2D) -> void:
+	_lay_plane(tex, 1.0, 0.003, Material.RENDER_PRIORITY_MIN)
+
+
+## A painted layer laid over the planks, in the deck's unit-radius space so it
+## leans and shrinks with them (sudden death), cut off at the deck's edge.
+func _lay_plane(tex: Texture2D, strength: float, y: float, priority: int) -> ShaderMaterial:
+	var span := FloorArt.SPAN / Rules.ARENA_RADIUS
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(FloorArt.SPAN, FloorArt.SPAN)
-	_deck_art_mat = ShaderMaterial.new()
+	plane.size = Vector2(span, span)
+	var mat := ShaderMaterial.new()
 	var shader := Shader.new()
 	shader.code = DECK_ART_SHADER
-	_deck_art_mat.shader = shader
-	_deck_art_mat.render_priority = Material.RENDER_PRIORITY_MIN
-	_deck_art_mat.set_shader_parameter("art", tex)
-	_deck_art_mat.set_shader_parameter("strength", DECK_ART_STRENGTH)
-	_deck_art_mat.set_shader_parameter("span", FloorArt.SPAN)
-	_deck_art_mat.set_shader_parameter("clip_radius", _radius * 0.95)
-	plane.material = _deck_art_mat
+	mat.shader = shader
+	mat.render_priority = priority
+	mat.set_shader_parameter("art", tex)
+	mat.set_shader_parameter("strength", strength)
+	mat.set_shader_parameter("span", span)
+	mat.set_shader_parameter("clip_radius", 0.95)
+	plane.material = mat
 	var art := MeshInstance3D.new()
 	art.mesh = plane
-	art.position.y = 0.004  # the planks' tops are at y = 0
+	art.position.y = y  # the planks' tops are at y = 0
 	art.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_deck.add_child(art)
+	_scaled.add_child(art)
+	return mat
+
+
+## The planks' own detail, painted over nothing (FloorArt, transparent): grain
+## and knots along every plank, nail heads over the battens beneath, rope
+## lashings across the seams near the rim, and the wet, darker wood where the
+## river splashes up.
+func _paint_planks(art: FloorArt) -> void:
+	art.rng.seed = 8101
+	var w := 2.0 / PLANKS * Rules.ARENA_RADIUS
+	var half := w * 0.45
+	var grain := Color(Color("3a2414"), 0.28)
+	var grain_lite := Color(Color("c89a64"), 0.18)
+	for i in PLANKS:
+		var x := (-1.0 + 2.0 / PLANKS * (i + 0.5)) * Rules.ARENA_RADIUS
+		var reach := sqrt(maxf(0.0, Rules.ARENA_RADIUS * Rules.ARENA_RADIUS - x * x))
+		for g in 8:
+			var gx := x - half + 0.06 + (half * 2.0 - 0.12) * (float(g) + art.rng.randf_range(0.0, 0.7)) / 8.0
+			art.wavy(Vector2(gx, -reach), Vector2(gx, reach), art.rng.randf_range(0.01, 0.03), art.rng.randf_range(1.5, 5.0),
+				0.014, grain if g % 2 == 0 else grain_lite, art.rng.randf() * TAU, 80)
+		for k in art.rng.randi_range(1, 3):
+			art.knot(Vector2(x + art.rng.randf_range(-half * 0.6, half * 0.6), art.rng.randf_range(-reach * 0.8, reach * 0.8)),
+				0.06, 0.13, 0.014, Color(Color("2e1a0e"), 0.45))
+		# Nails over the battens underneath, with a rust stain each.
+		for bz: float in [-6.0, -2.5, 2.5, 6.0]:
+			if absf(bz) > reach - 0.4:
+				continue
+			for nx: float in [-half * 0.55, half * 0.55]:
+				var at := Vector2(x + nx, bz + art.rng.randf_range(-0.03, 0.03))
+				art.soft_spot(at + Vector2(0, 0.05), 0.07, Color(Color("6a3a1a"), 0.35), 4)
+				art.draw_circle(art.px(at), art.m(0.03), Color(Color("2a2420"), 0.9))
+				art.draw_circle(art.px(at - Vector2(0.008, 0.008)), art.m(0.012), Color(Color("8a8a84"), 0.8))
+	# Rope lashings tying neighbouring planks together near the rim.
+	for i in PLANKS - 1:
+		var x := (-1.0 + 2.0 / PLANKS * (i + 1)) * Rules.ARENA_RADIUS
+		var reach := sqrt(maxf(0.0, Rules.ARENA_RADIUS * Rules.ARENA_RADIUS - x * x)) - 0.7
+		if reach < 0.5:
+			continue
+		for end: float in [-1.0, 1.0]:
+			var z := end * reach
+			for t in 5:
+				var zz := z - end * 0.07 * float(t)
+				art.draw_line(art.px(Vector2(x - 0.16, zz - 0.03)), art.px(Vector2(x + 0.16, zz + 0.03)),
+					Color(Color("c9a96a"), 0.95), art.m(0.045), true)
+				art.draw_line(art.px(Vector2(x - 0.16, zz - 0.03)), art.px(Vector2(x + 0.16, zz + 0.03)),
+					Color(Color("7a6238"), 0.5), art.m(0.012), true)
+	# Wet wood round the rim: dark soaked patches and drips.
+	for i in 60:
+		var a := art.rng.randf() * TAU
+		var r := art.rng.randf_range(6.8, 8.6)
+		art.blob(Vector2.from_angle(a) * r, art.rng.randf_range(0.2, 0.6), Color(Color("1a0f08"), art.rng.randf_range(0.12, 0.22)),
+			0.35, art.rng.randf_range(0.5, 1.0), art.rng.randf() * TAU)
+	art.speckle(Vector2.ZERO, 8.6, 500, 0.02, [Color(Color("1a0f08"), 0.2)])
 
 
 func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
@@ -297,8 +404,9 @@ func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: 
 	_scaled.scale = Vector3(arena_radius, 1.0, arena_radius)
 	_radius = arena_radius
 	_crates.update(hazard.get("crates") as LooseProps, delta)
-	if _deck_art_mat != null:
-		_deck_art_mat.set_shader_parameter("clip_radius", arena_radius * 0.95)
+	if _foam != null:
+		_foam.position.y = WATER_Y + 0.06 + sin(fight_time * 1.3) * 0.04
+		_foam_mat.set_shader_parameter("radius", arena_radius * 0.97)
 
 	var t := fight_time
 	_water.position.y = WATER_Y + sin(t * 1.3) * 0.04
