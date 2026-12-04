@@ -15,8 +15,8 @@ extends RefCounted
 ##
 ## Loose props (stone, buckets, crates, tiles) and thin ice let a dashing
 ## fighter pass straight through them as they wake (a Flash Cut is
-## untouchable, so it passes through every loose prop anyway). Solid props (Bamboo
-## Grove's stalks, Volcano Rim's boulders) stop the dash where it meets them,
+## untouchable, so it passes through every loose prop anyway). Solid props
+## (Bamboo Grove's stalks, Volcano Rim's boulders) stop the dash where it meets them,
 ## as before (that is a movement hook the client predicts), and wake from
 ## that touch: the stalks fall, the boulder breaks loose and rolls.
 
