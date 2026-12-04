@@ -1,0 +1,229 @@
+{
+ "animal": "mouse",
+ "club": {
+  "club_gold": {
+   "material": "metal_gold",
+   "pivot": "Club",
+   "tris": 114
+  },
+  "club_grip": {
+   "material": "bolt_yellow",
+   "pivot": "Club",
+   "tris": 120
+  },
+  "club_lacquer": {
+   "material": "lacquer_red",
+   "pivot": "Club",
+   "tris": 68
+  },
+  "club_tassel": {
+   "material": "bolt_yellow",
+   "pivot": "Club",
+   "tris": 28
+  },
+  "club_tassel_knot": {
+   "material": "cord_red",
+   "pivot": "Club",
+   "tris": 224
+  },
+  "club_tip": {
+   "material": "chopstick_wood",
+   "pivot": "Club",
+   "tris": 76
+  },
+  "club_tip_ring": {
+   "material": "lacquer_dark",
+   "pivot": "Club",
+   "tris": 36
+  }
+ },
+ "club_grip": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "club_pivots": {},
+ "club_y": 0.873,
+ "h": 1.94,
+ "materials": [
+  "bolt_yellow",
+  "bronze",
+  "bronze_dark",
+  "cheese",
+  "cheese_hole",
+  "chopstick_wood",
+  "cord_red",
+  "ink_dark",
+  "lacquer_dark",
+  "lacquer_red",
+  "metal_gold",
+  "pouch_tan",
+  "steel",
+  "strap_grey",
+  "wrap_grey"
+ ],
+ "notes": {
+  "acc_strap": "Fitted to the code model's capsule torso; it tucks under the slot sash's top edge.",
+  "club": "Grip (origin) on the yellow cord just below the gold end cap; the wooden tip ends at exactly -reach.",
+  "prop_cheese": "Select screen only (showcase_pose add_props builds a plain wedge there today); same place and turn."
+ },
+ "parts": {
+  "acc_ankle_l": {
+   "materials": [
+    "bolt_yellow",
+    "wrap_grey"
+   ],
+   "meshes": [
+    "acc_ankle_l",
+    "acc_ankle_l_flash"
+   ],
+   "pivot": "foot_l",
+   "trait": "Wrapped ankle and a lightning flash on the slipper: fastest feet in the zodiac (fastest charge).",
+   "tris": 144
+  },
+  "acc_ankle_r": {
+   "materials": [
+    "bolt_yellow",
+    "wrap_grey"
+   ],
+   "meshes": [
+    "acc_ankle_r",
+    "acc_ankle_r_flash"
+   ],
+   "pivot": "foot_r",
+   "trait": "The same on the right foot.",
+   "tris": 144
+  },
+  "acc_cheese_pouch": {
+   "materials": [
+    "bolt_yellow",
+    "cheese",
+    "pouch_tan"
+   ],
+   "meshes": [
+    "acc_cheese_pouch",
+    "acc_cheese_pouch_cheese",
+    "acc_cheese_pouch_cord"
+   ],
+   "pivot": "Body",
+   "trait": "A tan belt pouch with a wedge of cheese peeking out, tied with yellow cord: he never goes anywhere without a snack.",
+   "tris": 300
+  },
+  "acc_shuriken": {
+   "materials": [
+    "bolt_yellow",
+    "ink_dark",
+    "steel"
+   ],
+   "meshes": [
+    "acc_shuriken",
+    "acc_shuriken_hole",
+    "acc_shuriken_hub"
+   ],
+   "pivot": "Body",
+   "trait": "His throwing star, kept on his back by the strap, its hub a cash coin (zodiac again) bound in yellow cord.",
+   "tris": 156
+  },
+  "acc_strap": {
+   "materials": [
+    "bolt_yellow",
+    "strap_grey"
+   ],
+   "meshes": [
+    "acc_strap",
+    "acc_strap_stitch"
+   ],
+   "pivot": "Body",
+   "trait": "A cloth strap across the chest, stitched with a yellow lightning zigzag: the ninja-quick courier, his element.",
+   "tris": 442
+  },
+  "acc_wraps_l": {
+   "materials": [
+    "bolt_yellow",
+    "wrap_grey"
+   ],
+   "meshes": [
+    "acc_wraps_l",
+    "acc_wraps_l_bind"
+   ],
+   "pivot": "arm_l",
+   "trait": "Forearm wraps in grey with a yellow binding: a scrappy little fighter, hands taped for speed.",
+   "tris": 180
+  },
+  "acc_wraps_r": {
+   "materials": [
+    "bolt_yellow",
+    "wrap_grey"
+   ],
+   "meshes": [
+    "acc_wraps_r",
+    "acc_wraps_r_bind"
+   ],
+   "pivot": "arm_r",
+   "trait": "The same on the right arm.",
+   "tris": 180
+  },
+  "acc_zodiac_coin": {
+   "materials": [
+    "bolt_yellow",
+    "bronze",
+    "bronze_dark",
+    "cord_red",
+    "ink_dark"
+   ],
+   "meshes": [
+    "acc_zodiac_coin",
+    "acc_zodiac_coin_hole",
+    "acc_zodiac_coin_marks",
+    "acc_zodiac_coin_rat",
+    "acc_zodiac_cord"
+   ],
+   "pivot": "Body",
+   "trait": "A bronze zodiac coin on a red cord: first of the twelve, so the top mark (the rat's) is lit lightning-yellow.",
+   "tris": 428
+  },
+  "prop_cheese": {
+   "materials": [
+    "cheese",
+    "cheese_hole"
+   ],
+   "meshes": [
+    "prop_cheese",
+    "prop_cheese_holes"
+   ],
+   "pivot": "arm_l",
+   "select_only": true,
+   "trait": "Select screen only: the wedge he clutches (showcase_pose add_props), with its holes.",
+   "tris": 136
+  }
+ },
+ "pivots": {
+  "arm_l": [
+   -0.3415,
+   1.1898,
+   -0.045
+  ],
+  "arm_r": [
+   0.3415,
+   1.1898,
+   -0.045
+  ],
+  "foot_l": [
+   -0.189,
+   0.054,
+   -0.045
+  ],
+  "foot_r": [
+   0.189,
+   0.054,
+   -0.045
+  ]
+ },
+ "r": 0.45,
+ "reach": 1.6,
+ "tris": {
+  "accessories": 1974,
+  "club": 666,
+  "props": 136
+ }
+}
