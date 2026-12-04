@@ -933,15 +933,10 @@ func _maybe_victory_screenshot(t: float) -> void:
 
 ## --anim-gallery <dir> (debugging, needs a window): a still scene of fighters
 ## playing one animation, saved as a PNG per moment, then quits.
-<<<<<<< HEAD
 ##   --anim victory|signature|dodge|cut|sigfx|mist   (default victory; cut: the Flash Cut's dash
 ##                                    then recovery, times as fractions of both; mist: the Round-start
-##                                    MistReveal on four fighters at their spawns, through the arena camera)
-=======
-##   --anim victory|signature|dodge|sigfx|mist   (default victory; mist: the Round-start
 ##                                    MistReveal on four fighters at their spawns, through the arena camera;
 ##                                    add --mist-quick for the later Rounds' short run-in)
->>>>>>> mendik-intro
 ##   --anim-animal <animal>           one fighter alone, through the victory camera
 ##                                    (sigfx: through the arena camera)
 ##   --anim-times 0.2,0.5,...         seconds into a victory; fractions of a signature or dodge;
