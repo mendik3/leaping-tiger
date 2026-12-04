@@ -90,17 +90,66 @@ static func wings(view: Node3D, k: float) -> void:
 
 # --- Dodge -----------------------------------------------------------------
 
-## A forward roll along dir (in the model's own frame), p from 0 to 1.
-static func dodge(view: Node3D, p: float, dir: Vector3) -> void:
+## A Dodge along dir (in the model's own frame), p from 0 to 1: a quick dip,
+## then a tucked roll (knees to the chest, arms hugging them, the club held in
+## tight) and a stretch out of it onto the feet. Each fighter rolls its own way:
+## Lady Lotus pirouettes, Wukong cartwheels, Auntie Yaya flaps a hop, Xiao Shu
+## rolls twice as fast, Lily-Za flops through a lazy belly roll.
+static func dodge(view: Node3D, p: float, dir: Vector3, animal := "") -> void:
 	var d := Vector3(dir.x, 0, dir.z)
 	if d.length_squared() < 0.0001:
 		d = Vector3.FORWARD
-	var axis := Vector3.UP.cross(d.normalized()).normalized()
-	var curl := sin(PI * p)
-	body_basis(view, Vector3(0, 0.25 * curl, 0), Basis(axis, TAU * ease(p, -1.5)),
-		Vector3(1.0 - 0.1 * curl, 1.0 - 0.3 * curl, 1.0 - 0.1 * curl))
-	arms(view, 1.6 * curl, -0.2 * curl, 1.6 * curl, -0.2 * curl)
-	club(view, -0.2, -0.6, 0.8)
+	d = d.normalized()
+	var axis := Vector3.UP.cross(d).normalized()
+	var dip := 1.0 - smoothstep(0.0, 0.12, p)  # the push-off
+	var out := smoothstep(0.8, 1.0, p)  # unrolling onto the feet
+	var curl := sin(PI * clampf((p - 0.05) / 0.85, 0.0, 1.0))
+	var h := float(view.get_meta("h", 2.0))
+	match animal:
+		"crane":
+			# A pirouette away, wings swept out, on the tip of one foot.
+			var spin := TAU * ease(p, -1.8)
+			body_basis(view, Vector3(0, 0.15 * curl, 0), Basis(Vector3.UP, -spin) * Basis(axis, -0.25 * curl),
+				Vector3(1.0 - 0.06 * curl, 1.0 + 0.08 * curl, 1.0 - 0.06 * curl))
+			wings(view, 0.9 * curl)
+			rig(view, "leg_l", Vector3(0, 0.12 * curl, 0), Vector3(-1.1 * curl, 0, -0.2 * curl))
+			club(view, 0.2, -PI / 2, 1.0)
+			return
+		"monkey":
+			# A handspring cartwheel: over the hands, legs splayed wide.
+			var turn := Basis(axis, TAU * ease(p, -1.5))
+			body_basis(view, Vector3(0, 0.35 * curl, 0), turn, Vector3(1.0, 1.0 - 0.1 * curl, 1.0))
+			arms(view, 2.9 * curl, 0.6 * curl, 2.9 * curl, 0.6 * curl)
+			rig(view, "leg_l", Vector3.ZERO, Vector3(0, 0, -0.7 * curl))
+			rig(view, "leg_r", Vector3.ZERO, Vector3(0, 0, 0.7 * curl))
+			club(view, 1.2 * curl, -0.4, 0.9)
+			return
+		"duck":
+			# A flustered flapping hop, legs paddling.
+			var air := sin(PI * p)
+			var beat := absf(sin(p * 22.0))
+			body(view, Vector3(0, 0.45 * air, 0), Vector3(-0.3 * air, 0, 0), Vector3(1.0 - 0.1 * dip, 1.0 + 0.1 * air - 0.2 * dip, 1.0))
+			wings(view, 0.4 + 1.3 * beat * air)
+			rig(view, "leg_l", Vector3.ZERO, Vector3(0.6 * sin(p * 30.0) * air, 0, 0))
+			rig(view, "leg_r", Vector3.ZERO, Vector3(-0.6 * sin(p * 30.0) * air, 0, 0))
+			club(view, 0.4, -0.9, 1.0)
+			return
+	var turns := 2.0 if animal == "mouse" else 1.0
+	var q := clampf((p - 0.08) / 0.82, 0.0, 1.0)
+	var roll := TAU * turns * ease(q, -1.5)
+	if animal == "frog":
+		roll = TAU * smoothstep(0.0, 1.0, q)  # unhurried
+	body_basis(view, Vector3(0, 0.25 * curl - 0.05 * h * dip, 0), Basis(axis, roll),
+		Vector3(1.0 - 0.12 * curl + 0.12 * dip - 0.06 * out, 1.0 - 0.32 * curl - 0.15 * dip + 0.1 * out, 1.0 - 0.12 * curl + 0.12 * dip - 0.06 * out))
+	arms(view, 1.8 * curl, -0.35 * curl, 1.8 * curl, -0.35 * curl)
+	# Knees tucked up to the chest.
+	rig(view, "leg_l", Vector3(0, 0.15 * curl, -0.08 * curl), Vector3(1.4 * curl, 0, 0))
+	rig(view, "leg_r", Vector3(0, 0.15 * curl, -0.08 * curl), Vector3(1.4 * curl, 0, 0))
+	rig(view, "foot_l", Vector3(0, 0.15 * curl, -0.1 * curl), Vector3(0.8 * curl, 0, 0))
+	rig(view, "foot_r", Vector3(0, 0.15 * curl, -0.1 * curl), Vector3(0.8 * curl, 0, 0))
+	rig(view, "feet", Vector3(0, 0.1 * curl, 0), Vector3(1.0 * curl, 0, 0))
+	wings(view, 0.0)
+	club(view, -0.2 + 0.5 * curl, -0.6 - 0.5 * curl, 0.8)
 
 
 # --- Flash Cut ---------------------------------------------------------------
@@ -114,8 +163,9 @@ static func flash_cut(view: Node3D, dashing: bool, t: float) -> void:
 	if dashing:
 		var p := clampf(t / Rules.FLASH_CUT_TIME, 0.0, 1.0)
 		var low := smoothstep(0.0, 0.25, p)
+		var streak := sin(PI * p)  # stretched thin at full speed
 		body(view, Vector3(0, -0.12 * h * low, 0), Vector3(-0.6 * low, 0.35 * low, 0.05),
-			Vector3(0.95, 0.9, 1.18))
+			Vector3(0.95 - 0.08 * streak, 0.9 - 0.05 * streak, 1.18 + 0.2 * streak))
 		rig(view, "leg_l", Vector3.ZERO, Vector3(0.95 * low, 0, 0))
 		rig(view, "leg_r", Vector3.ZERO, Vector3(-0.95 * low, 0, 0))
 		rig(view, "foot_l", Vector3(0, 0, -0.1 * low), Vector3(0.6 * low, 0, 0))
@@ -124,14 +174,20 @@ static func flash_cut(view: Node3D, dashing: bool, t: float) -> void:
 		club(view, -0.08, deg_to_rad(-100.0), 0.75)
 		wings(view, 0.4)
 		return
-	var rise := smoothstep(0.35, 1.0, clampf(t / Rules.FLASH_CUT_RECOVERY, 0.0, 1.0))
+	var u := clampf(t / Rules.FLASH_CUT_RECOVERY, 0.0, 1.0)
+	var rise := smoothstep(0.35, 1.0, u)
 	var hold := 1.0 - rise
-	body(view, Vector3(0, -0.14 * h * hold, 0), Vector3(-0.35 * hold, -0.5 * hold, 0.0),
+	# The moment after the cut: frozen, a single shiver of the blade, then a twirl of
+	# the club as it is drawn back into the guard (a sword going home to its sheath).
+	var shiver := 0.04 * sin(t * 70.0) * (1.0 - smoothstep(0.0, 0.18, u))
+	var twirl := smoothstep(0.45, 0.9, u)
+	body(view, Vector3(0, -0.14 * h * hold, 0), Vector3(-0.35 * hold, -0.5 * hold, shiver),
 		Vector3(1.0 + 0.06 * hold, 1.0 - 0.1 * hold, 1.0))
-	rig(view, "leg_l", Vector3.ZERO, Vector3(0.8 * hold, 0, 0))
-	rig(view, "leg_r", Vector3.ZERO, Vector3(-0.8 * hold, 0, 0))
-	arms(view, 0.4 + 0.3 * hold, 0.1, 1.5 * hold + 0.3, 0.6 * hold)
-	club(view, -0.25 * hold - 0.35 * rise, deg_to_rad(lerpf(-25.0, -50.0, rise)), 0.8 + 0.2 * rise)
+	rig(view, "leg_l", Vector3(0, 0.05 * h * hold, 0), Vector3(0.8 * hold, 0, 0))
+	rig(view, "leg_r", Vector3(0, 0.05 * h * hold, 0), Vector3(-0.8 * hold, 0, 0))
+	arms(view, 0.4 + 0.3 * hold, 0.1, 1.5 * hold + 0.3 + 0.4 * sin(PI * twirl), 0.6 * hold)
+	club(view, -0.25 * hold - 0.35 * rise + shiver, deg_to_rad(lerpf(-25.0, -50.0, rise)) - TAU * ease(twirl, -2.0),
+		0.8 + 0.2 * rise)
 
 
 # --- Scurry (the Mouse's Signature) ----------------------------------------
