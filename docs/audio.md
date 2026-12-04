@@ -6,6 +6,7 @@ All music, sound effects and fighter voices are synthesised by the Python script
 python3 tools/audio/compose_menu_theme.py
 python3 tools/audio/compose_round_theme.py
 python3 tools/audio/make_sfx.py
+python3 tools/audio/make_picks.py
 python3 tools/audio/make_victory.py
 python3 tools/audio/make_voice.py   # referee lines need a Mac; elsewhere they are skipped
 ```
@@ -113,6 +114,31 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 | `twist_gong.wav` | The Gong of Fury Twist's title pops up | 1.8 s | Stinger, stereo, not 3D. Huge angry gong: the big temple gong (D2/D3) with a Peking-opera daluo sagging down from far sharp (D3 + A3, overdriven), a taiko and a cymbal crash; a growling formant roar rises "rrooaaAR" (78 → 160 Hz) under it to a second cymbal clash at 1.1 s |
 | `ui_click.wav` | Menu and Room button presses | 0.08 s | Soft muyu (temple wooden fish) tap on D6. Non-positional; the client plays it at -3 dB |
 | `ui_join.wav` | A friend joined the Room | 0.6 s | Two guzheng plucks, D5 then A5. Non-positional |
+
+### Pick calls
+
+Rendered by `tools/audio/make_picks.py` to `assets/audio/sfx/pick_<animal>.wav` (16-bit, 44.1 kHz, mono; seed per file, byte-identical between runs). Render some with `python3 tools/audio/make_picks.py tiger duck`; `--list` lists them. The voices reuse `make_voice.py` (formant voice, trumpet, squeak, croak, quack), the tail the guzheng and wood tok from `make_sfx.py`, and the levels the loudness meter and limiter from `make_victory.py`.
+
+**When:** the local player clicks an animal on the fighter-select screen (`_fighter_select.chosen` in `client.gd`); only their own click, never a choice arriving from Room state. Non-positional, played at 0 dB. If a `pick_<animal>` file is missing the client falls back to `ui_click` at -3 dB.
+
+Each is the animal's own call, sometimes with a tiny hint of its Signature, then a shared tail so the twelve sound like one set: a short guzheng pluck (no vibrato) in D minor pentatonic on the archetype's note, Heavy D4 (with a soft wood tick on A5 so it reads on small speakers), Medium A4, Light D5.
+
+**Levels:** all twelve are matched to -14.0 dB gated K-weighted loudness (the `make_victory.py` meter; the stingers measure -12.5, so these sit 1.5 dB under), then smoothly limited to -1 dBFS (at most 3.6 dB of reduction, on the frog's croak pulses). Tiger, mouse and duck reach the target before the ceiling and peak at -2.3 to -3.9 dBFS. 3 ms fade-in, 60 ms fade-out, DC removed after limiting, first and last samples exactly zero.
+
+| File | Animal | Length | Sound |
+|---|---|---|---|
+| `pick_panda.wav` | panda (Heavy) | 0.70 s | Happy chuff: two breathy "hmf-HMF!" grunts climbing 140 → 178 Hz, a little rolling bump (Rolling Ball) |
+| `pick_bear.wav` | bear (Heavy) | 0.80 s | Grunt-roar "hrrr-ROAR" (82 → 118 → 86 Hz, heavy flutter, saturated) with a ground thump at its peak (Salmon Slam) |
+| `pick_rhino.wav` | rhino (Heavy) | 0.72 s | One big nostril snort over a voiced 105 Hz rumble, then two hoof stomps da-DUM (Stampede) |
+| `pick_elephant.wav` | elephant (Heavy) | 0.82 s | Short brassy trumpet toot scooping D3 → A3 and holding, low whoomph under the onset |
+| `pick_tiger.wav` | tiger (Medium) | 0.80 s | Low growl rising into a gravelly "RRAAWR" (150 → 310 → 215 Hz), a pounce swish under the peak |
+| `pick_monkey.wav` | monkey (Medium) | 0.70 s | "Ook-ook-EEE!": two hoots (400-500 Hz) and a screech up to 1050 Hz with a flip swish (Backflip) |
+| `pick_crane.wav` | crane (Medium) | 0.78 s | Bugling "kr-KROO" (430 then 525 Hz) with the crane's rolling rattle, one wind chime on D6 (Rooted Stance) |
+| `pick_kangaroo.wav` | kangaroo (Medium) | 0.68 s | Jaw-harp spring "boyoyoing" (the hop), then a "hup!" grunt at 285 Hz with a leather smack (Tail Kick) |
+| `pick_rabbit.wav` | rabbit (Light) | 0.60 s | Two hind-foot thumps and a bright squeak 1350 → 1800 Hz |
+| `pick_mouse.wav` | mouse (Light) | 0.50 s | "Eek-EEK!": two tiny squeaks chirping up to 3450 Hz over five pattering steps (Scurry) |
+| `pick_frog.wav` | frog (Light) | 0.70 s | Pulsed "rib-BIT" croak (600 then 720 Hz) and a quick tongue "thwip" out and back (Tongue Lash) |
+| `pick_duck.wav` | duck (Light) | 0.62 s | "Quack-QUACK" (700-770 Hz) with two wing flaps (Flap) |
 
 ## Victory jingles
 
