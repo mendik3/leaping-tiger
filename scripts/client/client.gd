@@ -2733,7 +2733,7 @@ func _smash_fx(victim: int) -> void:
 	var animal := _animal_of(victim)
 	var colour := _color_of(victim)
 	get_tree().create_timer(0.35).timeout.connect(func() -> void:
-		_splat_cue.play(animal, colour)
+		_splat_cue.play(animal, colour, build_fighter_model(animal, colour))
 		_sfx.play("impact_thud", 2.0)
 		if _sfx.has(animal + "_ring_out"):
 			_sfx.play(animal + "_ring_out"))

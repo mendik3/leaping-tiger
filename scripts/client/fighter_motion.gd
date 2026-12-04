@@ -14,11 +14,15 @@ extends RefCounted
 ## The walk phase advances with the distance the fighter actually covers, not
 ## with time, so feet do not skate whatever the speed (charging, sand, ice).
 
-const TURN_TIME := 0.07       ## seconds the facing takes to catch up (critically damped)
+const TURN_TIME := 0.07       ## seconds the facing takes to catch up (critically damped), times the archetype's TURN_SCALE
+const TURN_SCALE := {"heavy": 1.35, "medium": 1.0, "light": 0.85}  ## heavies swing their bulk round a touch slower
 const SPEED_TIME := 0.09      ## seconds the gait's speed takes to follow the ground speed
 const SQUASH_FREQ := 3.4      ## Hz of the squash-and-stretch wobble
 const SQUASH_DAMP := 0.34     ## its damping ratio (below 1: it overshoots and settles)
 const RESET_JUMP := 2.0       ## metres moved in one frame that count as a teleport (new Round)
+const LAG_FREQ := 2.6         ## Hz of the secondary-motion spring (tails, ears, ribbons, club)
+const LAG_DAMP := 0.28        ## its damping ratio: loose, so they swing past and settle
+const RECOVER_TIME := 0.55    ## seconds of stagger after a Knockback ends on the feet
 
 ## Gait per archetype: [walk, run] pairs, blended by ground speed. stride: metres
 ## travelled per full cycle (two steps). bob: body rise per step. roll: side to
@@ -67,6 +71,7 @@ var squash_vel := 0.0
 var clock := 0.0
 var dt := 0.0
 var max_speed := 5.0
+var turn_time := TURN_TIME
 var gait: Dictionary = {}
 var _fresh := true
 var _last_pos := Vector3.ZERO
@@ -77,6 +82,12 @@ var _key := ""
 var _fade := 0.0
 var _fade_len := 0.0
 var _from: Dictionary = {}  ## Node3D -> Transform3D: the pose shown when the key changed
+var since := 0.0       ## seconds in the current state, by this view's own clock
+var recover := 9.0     ## seconds since a Knockback ended on the feet (the stagger)
+var lag := Vector2.ZERO  ## secondary motion: how far loose parts trail (x: to the side, y: back)
+var lag_vel := Vector2.ZERO
+var _last_flat := Vector3.ZERO
+var _walked := false  ## body() posed this frame (no whole-body move owns the body)
 
 
 static func of(view: Node3D) -> FighterMotion:
@@ -110,9 +121,11 @@ static func damp(value: float, target: float, vel: float, time: float, delta: fl
 func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vector3, state: int,
 		key: String, delta: float, still: bool) -> void:
 	dt = delta
+	_walked = false
 	if gait.is_empty():
 		gait = gait_of(animal)
 		max_speed = float(Rules.archetype(Rules.archetype_of(animal))["speed"]) * Rules.trait_mod(animal, "speed")
+		turn_time = TURN_TIME * float(TURN_SCALE.get(Rules.archetype_of(animal), 1.0))
 	var target_yaw := yaw
 	if facing.length_squared() > 0.0001:
 		target_yaw = atan2(-facing.x, -facing.y)
@@ -129,6 +142,11 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 		_airborne = false
 		_fade = 0.0
 		_from.clear()
+		since = 0.0
+		recover = 9.0
+		lag = Vector2.ZERO
+		lag_vel = Vector2.ZERO
+		_last_flat = flat
 		_key = key
 		_last_state = state
 		_last_pos = pos
@@ -139,9 +157,11 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 		view.rotation.y = yaw
 		return
 	clock += delta
+	since += delta
+	recover += delta
 	# Facing: turn the short way round, quickly but never in one jump.
 	var goal := yaw + wrapf(target_yaw - yaw, -PI, PI)
-	var y: Array = damp(yaw, goal, yaw_vel, TURN_TIME, delta)
+	var y: Array = damp(yaw, goal, yaw_vel, turn_time, delta)
 	yaw = wrapf(float(y[0]), -PI, PI)
 	yaw_vel = float(y[1])
 	view.rotation.y = yaw
@@ -172,8 +192,25 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 		kick(clampf(-_air_vy * 0.16, 0.5, 3.2))
 		_air_vy = 0.0
 	_last_pos = pos
+	# Secondary motion: loose parts are pushed the opposite way to the body's
+	# acceleration (and flung outward on turns), then spring back and settle.
+	var acc := (flat - _last_flat).rotated(Vector3.UP, -yaw) / delta
+	_last_flat = flat
+	var push := Vector2(-acc.x * 0.01 + yaw_vel * speed * 0.015, -acc.z * 0.01).limit_length(0.5)
+	var lk := pow(TAU * LAG_FREQ, 2.0)
+	var lc := 2.0 * LAG_DAMP * TAU * LAG_FREQ
+	var lleft := delta
+	while lleft > 0.0:
+		var lh := minf(lleft, 1.0 / 120.0)
+		lag_vel += (-lk * (lag - push) - lc * lag_vel) * lh
+		lag += lag_vel * lh
+		lleft -= lh
+	lag = lag.limit_length(0.6)
 	# Squash and stretch on the moments that deserve it.
 	if state != _last_state:
+		since = 0.0
+		if state == Fighter.State.NORMAL and (_last_state == Fighter.State.KNOCKBACK):
+			recover = 0.0
 		match state:
 			Fighter.State.KNOCKBACK:
 				kick(2.4)
@@ -181,6 +218,8 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 				kick(-1.6)
 			Fighter.State.PARRY:
 				kick(1.0)
+			Fighter.State.CHARGING:
+				kick(0.9)  # anticipation: a quick dip before the wind-up
 			Fighter.State.NORMAL:
 				if _last_state == Fighter.State.DODGE:
 					kick(1.2)
@@ -251,6 +290,7 @@ func _mix(key: String, run_w: float) -> float:
 ## twist (twist, rad), the parry's set, the knockback's recoil and the fall.
 ## squash_scl: the body's scale from charging or parrying.
 func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vector3) -> void:
+	_walked = true
 	var r := float(view.get_meta("r", 0.5))
 	var style := String(gait.get("style", "biped"))
 	var m := speed / maxf(0.1, max_speed)
@@ -344,7 +384,25 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 	rot.y += twist
 	match state:
 		Fighter.State.CHARGING:
-			rot.x += 0.06  # settles back onto the heels as it winds up
+			# Anticipation: settles back onto the heels and coils as it winds up, the
+			# club arm drawn back and the other reaching across; trembles when full.
+			var wind := clampf(-twist / 0.52, 0.0, 1.0)
+			rot.x += 0.06 + 0.1 * wind
+			off.z += 0.06 * wind * r
+			arm_r += -0.55 * wind
+			arm_l += 0.7 * wind
+			rot.z += 0.018 * sin(clock * 47.0) * smoothstep(0.85, 1.0, wind)
+		Fighter.State.SWING:
+			# The strike: a lunge forward through the hit, arms flung after the club,
+			# then the weight settles back.
+			var lunge := sin(PI * clampf(since / 0.22, 0.0, 1.0))
+			var after := smoothstep(0.08, 0.3, since)
+			rot.x += -0.2 * lunge + 0.05 * after
+			off.z += -0.18 * r * lunge
+			off.y += -0.03 * lunge
+			arm_l += 1.1 * lunge + 0.5 * after
+			arm_r += 1.3 * lunge + 0.3 * after
+			out += 0.2 * after
 		Fighter.State.PARRY:
 			rot.x += 0.1
 			arm_l += 0.5
@@ -367,6 +425,15 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 			_rig(view, "leg_r", Vector3.ZERO, Vector3(0.35 - 0.3 * flail, 0, 0) * up)
 			if state == Fighter.State.FALLING:
 				rot.x += 0.3
+	# Back on its feet after a Knockback: a dizzy stagger and windmilling arms that die away.
+	if state == Fighter.State.NORMAL and recover < RECOVER_TIME:
+		var k := 1.0 - recover / RECOVER_TIME
+		var e := k * k
+		rot.z += 0.14 * sin(recover * 17.0) * e
+		rot.x += 0.12 * e
+		arm_l += 1.4 * e * (0.6 + 0.4 * sin(recover * 24.0))
+		arm_r += 1.4 * e * (0.6 - 0.4 * sin(recover * 24.0))
+		out += 0.5 * e
 	FighterAnim.body(view, off, rot, scl, 0.0)
 	FighterAnim.arms(view, arm_l, out, arm_r, out)
 	# The club rides with the body's bob.
@@ -406,6 +473,20 @@ func finish(view: Node3D) -> void:
 		var s := Vector3(1.0 + 0.5 * q, 1.0 - q, 1.0 + 0.5 * q)
 		body.transform = Transform3D(Basis.from_scale(s), Vector3.ZERO) * body.transform
 		club.position.y *= s.y
+	# Secondary motion: tails, ears and ribbons trail the body's moves and bounce with
+	# its steps; the club lags a little behind turns and starts.
+	var move := smoothstep(0.05, 0.4, speed / maxf(0.1, max_speed)) if _walked else 0.0
+	var bounce := sin(2.0 * phase) * move
+	for w: Dictionary in view.get_meta("wiggles", []) as Array:
+		var n := w["node"] as Node3D
+		var axis := w["axis"] as Vector3
+		var amp := float(w["amp"])
+		var side := absf(axis.y) > absf(axis.x)
+		var k := (lag.x if side else lag.y) * 2.2 + bounce * 0.8
+		n.rotation += axis * clampf(k, -1.5, 1.5) * amp
+	if club.visible:
+		club.rotation.y += lag.x * 0.35
+		club.rotation.x += -lag.y * 0.25 + 0.04 * bounce
 	if _fade > 0.0 and _fade_len > 0.0:
 		var w := smoothstep(0.0, 1.0, 1.0 - _fade / _fade_len)
 		for n: Node3D in _from:
