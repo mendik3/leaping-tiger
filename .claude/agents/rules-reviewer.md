@@ -9,9 +9,9 @@ You review changes to Zoon, a Godot 4.7 networked party brawler. You do not edit
 
 Check, in this order:
 
-1. **Determinism and ownership.** `Fighter.step()` and anything it calls must be deterministic and touch only its own fighter. No `randf`, no wall-clock time, no reading other fighters, no node access. Anything involving two fighters goes in `RoundSim`, which runs on the server only.
-2. **Server authority (ADR 0002, 0003).** Clients predict only their own movement, dodge and swing charge. Hits, knockback, balance and ring-outs come only from the server. Flag client code that decides any of those.
-3. **Netcode shape.** A change to `Fighter.to_array()` / `apply_array()` or `InputFrame` must keep both sides in step. Every RPC stays in `scripts/net/net.gd`. Input coming from clients must be validated or clamped on the server.
+1. **Determinism and ownership (ADR 0011).** Every player's game simulates the whole Match from the same inputs, with rollback, so everything under `MatchSim` (`RoundSim`, `Fighter.step()`, Hazards, Twists) must be deterministic: no `randf`/`randi` (only a seeded `RandomNumberGenerator` held in simulation state), no wall-clock time, no Nodes, Resources or Callables in simulation state, nothing only one machine knows, no Dictionary iterated unless every peer fills it in the same order. `Fighter.step()` touches only its own fighter; anything involving two fighters goes in `RoundSim`.
+2. **Host authority (ADR 0011).** The Host (the `Room`) decides each input for good and relays it; scores, the playtest log and the end of a Match come only from confirmed ticks on the Host. Client code must not change simulation state directly; it only sends inputs. Effects for Ring-outs and results show only once confirmed.
+3. **Netcode shape.** A change to `InputFrame.pack()` / `unpack()` or the `match_start` message must keep every peer in step. Every RPC stays in `scripts/net/net.gd`. Anything coming from another peer must be validated or clamped where it is received.
 4. **Tunables.** Gameplay numbers belong in `scripts/shared/rules.gd`, not inline.
 5. **Glossary.** Code, comments and UI use `GLOSSARY.md` terms: Fighter, Arena, Club, Swing, Parry, Trait, Balance, Ring-out, Room, Round, Match. Flag "weapon", "map", "HP", "lobby" (as the room), "character" and similar.
 6. **GDScript.** Static typing everywhere (`:=` or explicit types). A new `class_name` needs `godot --headless --import`.
