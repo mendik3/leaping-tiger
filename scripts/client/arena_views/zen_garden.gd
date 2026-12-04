@@ -51,6 +51,17 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		var c: Vector2 = Rules.SAND_PATCH_CENTRES[i]
 		var r: float = Rules.SAND_PATCH_RADII[i]
 		_add_patch(Vector3(c.x, 0.0, c.y), r, sand_mat, rake_mat, i)
+	_bake_floor(top)
+
+
+## Floor art: a brushed enso circle holding 静 ("stillness"), set in front
+## of the middle sand patch, over moss that drifts from shade to sun.
+func paint_floor(art: FloorArt) -> void:
+	var ink := art.ink(Color("2f4a22"), 0.42)
+	art.enso(Vector2(0.0, 0.95), 2.0, 0.34, ink, -PI / 2.0 + 0.45, TAU - 0.8)
+	art.glyph("静", Vector2(0.0, 1.0), 2.1, ink)
+	art.worn(Color("56763a"), 0.25, 2.2, 21)
+	art.worn(Color("94ab62"), 0.18, 0.9, 22)
 
 
 func update_view(_hazard: Hazard, _fight_time: float, arena_radius: float, _delta: float) -> void:

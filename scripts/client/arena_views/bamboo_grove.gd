@@ -43,6 +43,15 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_clumps.append(clump)
 		_topple.append(0.0)
 	_scatter_leaves()
+	_bake_floor(top)
+
+
+## Floor art: a big pale-green 竹 ("bamboo") brushed across the middle of
+## the moss, which is darker in the shade of the clumps' rows.
+func paint_floor(art: FloorArt) -> void:
+	art.glyph("竹", Vector2(0.0, 0.1), 4.4, art.ink(Color("9cc45a"), 0.4))
+	art.worn(Color("223f1c"), 0.3, 2.2, 41)
+	art.worn(Color("4a7834"), 0.2, 0.9, 42)
 
 
 func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta: float) -> void:

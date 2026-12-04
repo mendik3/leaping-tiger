@@ -12,6 +12,31 @@ const LANTERNS := 8
 const WATER_Y := -0.75
 const WOOD := [Color("8a6239"), Color("7b5531"), Color("94693f")]
 const LANTERN_COLOURS := [Color("ff5a3c"), Color("ffb347")]
+## How strongly the painted lotus shows on the planks.
+const DECK_ART_STRENGTH := 0.32
+## The painted lotus, laid on the planks: art texture, faded, cut off at the
+## deck's current edge and drawn before other see-through things (effects).
+const DECK_ART_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, depth_draw_never;
+uniform sampler2D art : source_color, filter_linear_mipmap_anisotropic;
+uniform float strength = 0.4;
+uniform float clip_radius = 100.0;
+uniform float span = 18.0;
+varying vec2 local_xz;
+void vertex() {
+	local_xz = VERTEX.xz;
+}
+void fragment() {
+	if (length(local_xz) > clip_radius) {
+		discard;
+	}
+	vec4 c = texture(art, local_xz / span + 0.5);
+	ALBEDO = c.rgb / max(c.a, 0.001);
+	ALPHA = c.a * strength;
+	ROUGHNESS = 0.9;
+}
+"""
 
 var _deck: Node3D        ## leans with the tilt; origin = arena centre at deck level
 var _scaled: Node3D      ## child of _deck, scaled to the arena radius
@@ -20,6 +45,8 @@ var _ripples: Array[MeshInstance3D] = []
 var _posts: Array[Node3D] = []
 var _lamps: Array[Node3D] = []  ## swing pivots under each post's arm
 var _shown := Vector2.ZERO      ## smoothed tilt, so 30 Hz snapshots look fluid
+var _radius := Rules.ARENA_RADIUS  ## the arena radius last drawn
+var _deck_art_mat: ShaderMaterial = null  ## the painted lotus, once baked
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -130,6 +157,47 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_deck.add_child(post)
 		_posts.append(post)
 		_lamps.append(pivot)
+	_bake_floor_art(Color(0, 0, 0, 0), _lay_deck_art)
+
+
+## Floor art: a lotus (lian, purity rising from the water) painted in faded
+## rose and gold on the planks, on its pad, in the middle of the raft.
+func paint_floor(art: FloorArt) -> void:
+	const S := 1.5  # the lotus's scale; its root sits just in front of the centre
+	var root := Vector2(0.0, 1.6)
+	var pad := PackedVector2Array()
+	for i in 48:
+		var a := TAU * float(i) / 48.0
+		pad.append(art.px(root + Vector2(cos(a) * 2.5, 0.25 + sin(a) * 0.55) * S))
+	art.draw_colored_polygon(pad, Color("7d9a46"))
+	# Outer petals first, then the inner ones over them.
+	for p: Array in [[78.0, 1.5, Color("e6a0a8")], [52.0, 2.1, Color("e6a0a8")], [26.0, 2.5, Color("d9707e")],
+			[0.0, 2.7, Color("c8505f")]]:
+		for side: float in ([0.0] if float(p[0]) == 0.0 else [-1.0, 1.0]):
+			var a := deg_to_rad(float(p[0]) * side)
+			var tip := root + Vector2(sin(a), -cos(a)) * float(p[1]) * S
+			art.petal(root, tip, 0.95 * S, p[2])
+	art.draw_circle(art.px(root + Vector2(0, -0.35 * S)), art.m(0.35 * S), Color("e0b04a"))
+
+
+func _lay_deck_art(tex: Texture2D) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(FloorArt.SPAN, FloorArt.SPAN)
+	_deck_art_mat = ShaderMaterial.new()
+	var shader := Shader.new()
+	shader.code = DECK_ART_SHADER
+	_deck_art_mat.shader = shader
+	_deck_art_mat.render_priority = Material.RENDER_PRIORITY_MIN
+	_deck_art_mat.set_shader_parameter("art", tex)
+	_deck_art_mat.set_shader_parameter("strength", DECK_ART_STRENGTH)
+	_deck_art_mat.set_shader_parameter("span", FloorArt.SPAN)
+	_deck_art_mat.set_shader_parameter("clip_radius", _radius * 0.95)
+	plane.material = _deck_art_mat
+	var art := MeshInstance3D.new()
+	art.mesh = plane
+	art.position.y = 0.004  # the planks' tops are at y = 0
+	art.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_deck.add_child(art)
 
 
 func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
@@ -140,6 +208,9 @@ func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: 
 	# Low side toward +x: roll about z the negative way; toward +z: about x positively.
 	_deck.rotation = Vector3(_shown.y * lean, 0.0, -_shown.x * lean)
 	_scaled.scale = Vector3(arena_radius, 1.0, arena_radius)
+	_radius = arena_radius
+	if _deck_art_mat != null:
+		_deck_art_mat.set_shader_parameter("clip_radius", arena_radius * 0.95)
 
 	var t := fight_time
 	_water.position.y = WATER_Y + sin(t * 1.3) * 0.04

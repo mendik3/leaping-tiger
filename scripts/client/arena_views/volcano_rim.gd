@@ -70,6 +70,16 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_rim.position.y = -0.15
 	_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rim)
+	_bake_floor(top)
+
+
+## Floor art: 火 ("fire") scorched pale into the basalt round the crack
+## mouths, and the rock's own ashy blotches. Kept grey, so the glowing cracks
+## stay the only orange on the floor.
+func paint_floor(art: FloorArt) -> void:
+	art.glyph("火", Vector2(0.0, 0.2), 4.8, art.ink(Color("8a7a70"), 0.5))
+	art.worn(Color("1a1412"), 0.35, 1.8, 61)
+	art.worn(Color("443935"), 0.25, 0.7, 62)
 
 
 func update_view(_hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:

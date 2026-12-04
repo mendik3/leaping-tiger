@@ -49,6 +49,49 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	for ang_deg: float in [35.0, 150.0, 250.0, 320.0]:
 		var ang := deg_to_rad(ang_deg)
 		_add_reeds(Vector3(cos(ang), 0.0, sin(ang)) * (Rules.ICE_RADIUS + 0.45))
+	_bake_floor(top)
+
+
+## Floor art: winter plum (梅), blossoming through the cold, painted on the
+## snow round the pond: one spray front left with its red seal, a smaller
+## one back right. Wind drifts streak the snow faint blue.
+func paint_floor(art: FloorArt) -> void:
+	art.rng.seed = 3301
+	_plum(art, deg_to_rad(150.0), 7.6, -1.0, 1.35)
+	_plum(art, deg_to_rad(-35.0), 7.4, 1.0, 1.0)
+	var red := art.ink(Color("b8323a"), 0.55)
+	var a := deg_to_rad(112.0)
+	art.seal(Vector2(cos(a), sin(a)) * 7.7, 0.38, "梅", red, art.ink(Color.WHITE, 0.9), 0.1)
+	art.worn(Color("c4d6e8"), 0.3, 1.8, 31, 3.0)
+	art.worn(Color("ffffff"), 0.25, 0.8, 32)
+
+
+## A plum branch leaning along the snow band from the angle start (radians)
+## at radius r, growing the way of turn (+1/-1), with twigs and blossoms.
+func _plum(art: FloorArt, start: float, r: float, turn: float, size: float) -> void:
+	var branch := art.ink(Color("3a2e2a"), 0.55)
+	var petal := art.ink(Color("c23b48"), 0.55)
+	var bud := art.ink(Color("c23b48"), 0.55)
+	var heart := art.ink(Color("d9a441"), 0.5)
+	var pts := PackedVector2Array()
+	var span := 2.6 * size / r  # radians along the band
+	for i in 9:
+		var k := float(i) / 8.0
+		var a := start + turn * span * k
+		var rr := r - 0.5 * size * k + 0.18 * size * sin(k * 7.0)
+		pts.append(Vector2(cos(a), sin(a)) * rr)
+	art.stroke(pts, 0.2 * size, 0.05 * size, branch)
+	for t: int in [3, 5, 7]:
+		var from := pts[t]
+		var out := from.normalized() * (-1.0 if t == 5 else 1.0)
+		var along := (pts[t] - pts[t - 1]).normalized()
+		var tip := from + (along + out * 0.9).normalized() * 0.8 * size
+		art.stroke(PackedVector2Array([from, from.lerp(tip, 0.5) + out * 0.08, tip]), 0.08 * size, 0.03 * size, branch)
+		art.blossom(tip, 0.26 * size, petal, heart, art.rng.randf() * TAU)
+		art.blossom(from.lerp(tip, 0.45) - out * 0.15 * size, 0.2 * size, petal, heart, art.rng.randf() * TAU)
+		art.draw_circle(art.px(from.lerp(tip, 0.75) + out * 0.15 * size), art.m(0.07 * size), bud)
+	art.blossom(pts[8], 0.24 * size, petal, heart, 0.4)
+	art.blossom(pts[2] + pts[2].normalized() * -0.25 * size, 0.22 * size, petal, heart, 1.1)
 
 
 func update_view(_hazard: Hazard, _fight_time: float, arena_radius: float, _delta: float) -> void:

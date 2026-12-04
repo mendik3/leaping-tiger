@@ -93,6 +93,21 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 				add_child(chev)
 				_chevrons.append(chev)
 	_fit(Rules.ARENA_RADIUS)
+	_bake_floor(top)
+
+
+## Floor art: two gilt eave-tile roundels, 福 ("fortune") on the left half
+## and 壽 ("long life") on the right, set between the chevrons, and tiles
+## weathered by rain and lichen.
+func paint_floor(art: FloorArt) -> void:
+	var gold := art.ink(Color("d9a441"), 0.42)
+	for spot: Array in [[Vector2(-4.1, 2.25), "福"], [Vector2(4.1, -2.25), "壽"]]:
+		var c: Vector2 = spot[0]
+		art.ring(c, 1.15, 0.09, gold)
+		art.ring(c, 0.98, 0.03, gold)
+		art.glyph(String(spot[1]), c, 1.35, gold)
+	art.worn(Color("556b5a"), 0.25, 1.3, 51, 2.0)
+	art.worn(Color("262c36"), 0.22, 2.2, 52)
 
 
 func update_view(_hazard: Hazard, _fight_time: float, arena_radius: float, _delta: float) -> void:

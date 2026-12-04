@@ -31,6 +31,42 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	for i in Rules.HS_VENTS.size():
 		_vents.append(_make_vent(i))
 	_make_rocks()
+	_bake_floor(top)
+
+
+## Floor art: stone slabs laid in rings round the middle pool, and a border
+## of carved cloud scrolls (xiangyun), the steam's own sign, near the rim.
+func paint_floor(art: FloorArt) -> void:
+	art.rng.seed = 4401
+	var joint := art.ink(Color("6b5848"), 0.32)
+	var course := 1.2
+	var r := Rules.HS_VENT_RADIUS * 1.1
+	while r < FloorArt.SPAN * 0.5:
+		var n := maxi(6, int(TAU * (r + course * 0.5) / 1.4))
+		var off := art.rng.randf() * TAU
+		for i in n:
+			var a0 := off + TAU * float(i) / n
+			var a1 := off + TAU * float(i + 1) / n
+			var slab := PackedVector2Array()
+			for k in 9:
+				var a := lerpf(a0, a1, float(k) / 8.0)
+				slab.append(art.px(Vector2(cos(a), sin(a)) * r))
+			for k in 9:
+				var a := lerpf(a1, a0, float(k) / 8.0)
+				slab.append(art.px(Vector2(cos(a), sin(a)) * (r + course)))
+			var tone := Color("cdb59a") if art.rng.randf() < 0.5 else Color("8f7a66")
+			art.draw_colored_polygon(slab, art.ink(tone, art.rng.randf_range(0.1, 0.3)))
+			var d := Vector2(cos(a0), sin(a0))
+			art.draw_line(art.px(d * r), art.px(d * (r + course)), joint, art.m(0.035))
+		art.ring(Vector2.ZERO, r, 0.035, joint)
+		r += course
+	var carve := art.ink(Color("6e5a49"), 0.42)
+	for i in 8:
+		var a := TAU * (float(i) + 0.5) / 8.0
+		var c := Vector2(cos(a), sin(a)) * 7.55
+		art.cloud(c, 1.1, 0.09, carve, a + PI / 2.0, i % 2 == 1)
+	art.worn(Color("6f5c4c"), 0.18, 1.5, 71)
+	art.worn(Color("d8c6ae"), 0.14, 0.6, 72)
 
 
 func update_view(_hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
