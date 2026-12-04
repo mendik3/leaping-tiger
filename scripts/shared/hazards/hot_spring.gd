@@ -4,7 +4,12 @@ extends Hazard
 ## Lifting a fighter puts it in knockback, which only the server decides
 ## (ADR 0003), so it all happens in round_step(); the lifted fighter's
 ## knockback reaches clients through snapshots. The vents do not change how
-## anyone walks, so there are no movement hooks and nothing to sync.
+## anyone walks, so there are no movement hooks.
+##
+## Wooden buckets lie about the pool's edge (LooseProps, Rules.HS_BUCKET_*):
+## swing one into somebody, dribble it about, or leave it on a vent and the
+## eruption throws it high to come down on whoever is standing there. Their
+## positions are the only synced state, for the client view.
 ##
 ## The eruption schedule is a pure function of fight_time (the static helpers
 ## below), so the client view draws the same bubbling and steam from the
@@ -15,6 +20,16 @@ extends Hazard
 var _lifted: Dictionary = {}
 ## vent -> eruption number of its last "steam" event.
 var _announced: Dictionary = {}
+var buckets := LooseProps.new(Rules.HS_BUCKET_SPOTS)
+## bucket -> Vector2i(vent, eruption number) of its last pop.
+var _popped: Dictionary = {}
+
+
+func _init() -> void:
+	buckets.kind = "bucket"
+	buckets.radius = Rules.HS_BUCKET_RADIUS
+	buckets.mass = Rules.HS_BUCKET_MASS
+	buckets.friction = Rules.HS_BUCKET_FRICTION
 
 
 # --- Schedule (pure, shared with the client view) -------------------------
@@ -85,6 +100,26 @@ func round_step(sim: RoundSim) -> void:
 			if f.launch(_lift_velocity(f, sim.arena_radius)):
 				_lifted[id] = key
 				sim.events.append({"t": "steam_lift", "v": vent, "id": f.id})
+		for i in buckets.count():
+			if not buckets.is_on(i) or buckets.height[i] > 0.0 or _popped.get(i, Vector2i(-1, -1)) == key:
+				continue
+			if buckets.pos[i].distance_to(centre) <= Rules.HS_VENT_RADIUS:
+				_popped[i] = key
+				buckets.pop(sim, i, Rules.HS_BUCKET_POP)
+	buckets.step(sim, self)
+
+
+func swept(sim: RoundSim, by: Fighter, reach: float, half_arc_deg: float, width: float,
+		n: int, skip: Dictionary = {}) -> Dictionary:
+	return buckets.kick(sim, by, reach, half_arc_deg, width, n, skip)
+
+
+func to_array() -> Array:
+	return buckets.to_array()
+
+
+func apply_array(a: Array) -> void:
+	buckets.apply_array(a)
 
 
 ## Dodging fighters roll through the steam (as they roll through a swing), and

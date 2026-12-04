@@ -19,6 +19,16 @@ func _idle() -> InputFrame:
 	return t.frame()
 
 
+func _crates(sim: RoundSim) -> LooseProps:
+	return sim.hazard.get("crates") as LooseProps
+
+
+func _clear_crates(sim: RoundSim) -> void:
+	var c := _crates(sim)
+	for i in c.count():
+		c.state[i] = LooseProps.GONE
+
+
 func test_raft_tilts_toward_heavier_side_and_is_rate_limited() -> void:
 	print("lantern raft: the deck tips toward the heavier side, at a limited rate")
 	var sim := t.fight_on(ID, Vector3(6, 0, 0), Vector3(-6, 0, 0))
@@ -195,6 +205,9 @@ func test_raft_prediction_error_while_rocking() -> void:
 	print("lantern raft: prediction error while the deck rocks at full rate")
 	var ticks := 360
 	var sim := t.fight_on(ID, Vector3(1.5, 0, 0), Vector3(7, 0, 0))
+	# Only the deck's rocking here: the crates (shoved by the server, like a
+	# sumo shove, which no prediction foresees) go overboard first.
+	_clear_crates(sim)
 	var f1: Fighter = sim.fighters[1]
 	var f2: Fighter = sim.fighters[2]
 	var inputs: Array[InputFrame] = [t.frame()]

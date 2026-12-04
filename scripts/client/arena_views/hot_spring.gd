@@ -2,7 +2,9 @@ extends ArenaView
 ## Hot Spring: warm stone, steaming pools, and vents that bubble, hiss and
 ## then blast a column of steam. Everything is driven by the same pure
 ## schedule the server uses (hazards/hot_spring.gd), from the fight_time each
-## frame gets, so the view needs no hazard sync.
+## frame gets, so the vents need no hazard sync. The wooden buckets do: they
+## are drawn from the synced LooseProps (PropsView), slopping water when
+## struck and splashing down off the edge.
 
 const HotSpring := preload("res://scripts/shared/hazards/hot_spring.gd")
 
@@ -23,6 +25,11 @@ const LAYERS := 3
 var _vents: Array[Dictionary] = []  ## per vent: its nodes and materials
 var _rocks: Array[Node3D] = []
 var _time := 0.0
+var _buckets: PropsView
+var _debris: ArenaDebris
+var _water_drop: StandardMaterial3D
+
+const BUCKET_HEIGHT := 0.5
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -31,6 +38,7 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	for i in Rules.HS_VENTS.size():
 		_vents.append(_make_vent(i))
 	_make_rocks()
+	_make_buckets()
 	_bake_floor(top)
 
 
@@ -69,15 +77,31 @@ func paint_floor(art: FloorArt) -> void:
 	art.worn(Color("d8c6ae"), 0.14, 0.6, 72)
 
 
-func update_view(_hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
+func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
 	_time += delta
 	for i in _vents.size():
 		_update_vent(i, fight_time, arena_radius, delta)
 	for r in _rocks:
 		r.visible = Vector2(r.position.x, r.position.z).length() < arena_radius
+	_buckets.update(hazard.get("buckets") as LooseProps, delta)
 
 
 func on_event(ev: Dictionary) -> void:
+	_buckets.react(ev)
+	if str(ev.get("k", "")) == "bucket":
+		var i := int(ev["i"])
+		var at := _buckets.shown(i)
+		match String(ev["t"]):
+			"prop_kick", "prop_hit", "prop_bump":
+				# Water slops out of it.
+				_debris.burst(at + Vector3(0, 0.3, 0), Vector2(float(ev.get("dx", 0.0)), float(ev.get("dz", 0.0))),
+					10, _water_drop, Vector3(0.05, 0.05, 0.05), Vector2(1.0, 3.5), Vector2(2.0, 4.5), Vector2(0.5, 0.8), "sphere")
+			"prop_pop":
+				_debris.burst(at + Vector3(0, 0.2, 0), Vector2.ZERO, 16, _water_drop, Vector3(0.05, 0.05, 0.05),
+					Vector2(0.5, 2.0), Vector2(4.0, 8.0), Vector2(0.6, 1.0), "sphere")
+			"prop_fall":
+				_debris.burst(at, Vector2(float(ev.get("vx", 0.0)), float(ev.get("vz", 0.0))), 8, _water_drop,
+					Vector3(0.05, 0.05, 0.05), Vector2(1.0, 3.0), Vector2(1.0, 3.0), Vector2(0.5, 0.8), "sphere")
 	if String(ev["t"]) == "steam_lift":
 		var v := int(ev["v"])
 		if v >= 0 and v < _vents.size():
@@ -104,6 +128,74 @@ func _mesh(mesh: Mesh, mat: Material, parent: Node3D, pos := Vector3.ZERO) -> Me
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
+
+
+func _make_buckets() -> void:
+	var wood := _mat(Color("a8743f"))
+	var wood_dark := _mat(Color("7a5130"))
+	var band := _mat(Color("3a3a3e"))
+	band.metallic = 0.6
+	band.roughness = 0.4
+	var water := _mat(WATER.lightened(0.15))
+	_water_drop = _mat(Color(WATER_HOT, 0.9))
+	_debris = ArenaDebris.new()
+	add_child(_debris)
+	_buckets = PropsView.new()
+	_buckets.motion = "tumble"
+	_buckets.radius = Rules.HS_BUCKET_RADIUS
+	_buckets.lift = BUCKET_HEIGHT * 0.5
+	_buckets.kind = "bucket"
+	_buckets.view = self
+	_buckets.debris = _debris
+	_buckets.chip_mat = wood
+	_buckets.chip_size = Vector3(0.03, 0.12, 0.03)
+	_buckets.kick_sound = ["hit_2", -3.0, 0.75]
+	_buckets.hit_sound = ["impact_thud", -1.0, 1.6]
+	_buckets.fall_sound = ["edge_crumble", -10.0, 1.8]
+	add_child(_buckets)
+	_buckets.setup(Rules.HS_BUCKET_SPOTS.size(), Rules.HS_BUCKET_SPOTS, func(i: int) -> Node3D:
+		var b := Node3D.new()
+		b.rotation.y = float(i) * 1.7
+		var r := Rules.HS_BUCKET_RADIUS
+		var body := CylinderMesh.new()
+		body.top_radius = r
+		body.bottom_radius = r * 0.82
+		body.height = BUCKET_HEIGHT
+		body.radial_segments = 14
+		body.rings = 1
+		var shell := _mesh(body, wood, b)
+		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		# Staves: darker vertical strips round the outside.
+		for k in 7:
+			var a := TAU * float(k) / 7.0
+			var stave := BoxMesh.new()
+			stave.size = Vector3(0.035, BUCKET_HEIGHT * 0.96, 0.02)
+			var sm := _mesh(stave, wood_dark, b, Vector3(cos(a), 0.0, sin(a)) * r * 0.92)
+			sm.rotation.y = -a + PI / 2.0
+			sm.rotation.z = 0.08
+		for y in [-0.14, 0.14]:
+			var hoop := CylinderMesh.new()
+			hoop.top_radius = r * (0.95 if y > 0.0 else 0.88) + 0.015
+			hoop.bottom_radius = hoop.top_radius
+			hoop.height = 0.05
+			hoop.radial_segments = 14
+			hoop.rings = 1
+			_mesh(hoop, band, b, Vector3(0, y, 0))
+		var surface := CylinderMesh.new()
+		surface.top_radius = r * 0.9
+		surface.bottom_radius = r * 0.9
+		surface.height = 0.02
+		surface.radial_segments = 14
+		_mesh(surface, water, b, Vector3(0, BUCKET_HEIGHT * 0.5 - 0.06, 0))
+		# A rope handle arching over the top.
+		var handle := TorusMesh.new()
+		handle.inner_radius = r * 0.85
+		handle.outer_radius = r * 0.85 + 0.03
+		handle.rings = 16
+		var hm := _mesh(handle, band, b, Vector3(0, BUCKET_HEIGHT * 0.5, 0))
+		hm.rotation.x = PI / 2.0
+		hm.scale = Vector3(1.0, 1.0, 0.6)
+		return b)
 
 
 func _make_vent(i: int) -> Dictionary:

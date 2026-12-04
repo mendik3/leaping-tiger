@@ -261,7 +261,9 @@ func test_hot_spring_prediction_replay_matches_server() -> void:
 				lifts_total += 1
 			var a: Fighter = sim.fighters[1]
 			var b: Fighter = sim.fighters[2]
-			skip.append(reset or lifted or Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z).length() < 2.0)
+			# Bumping a bucket is a server-side shove too.
+			skip.append(reset or lifted or Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z).length() < 2.0
+				or _near_bucket(sim, a))
 			if sim.phase != RoundSim.Phase.FIGHT:
 				break
 		snaps.append((sim.fighters[1] as Fighter).to_array())
@@ -289,3 +291,12 @@ func test_hot_spring_prediction_replay_matches_server() -> void:
 	t.check(windows > 60, "plenty of replay windows (%d)" % windows)
 	t.check(ok, "every replay matches the server, landing from a lift included")
 	t.done()
+
+
+## Whether f touches (or nearly touches) one of the buckets.
+func _near_bucket(sim: RoundSim, f: Fighter) -> bool:
+	var b := sim.hazard.get("buckets") as LooseProps
+	for i in b.count():
+		if b.is_on(i) and b.pos[i].distance_to(Vector2(f.pos.x, f.pos.z)) < b.radius + f.stat("radius") + 0.3:
+			return true
+	return false

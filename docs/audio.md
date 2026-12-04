@@ -102,6 +102,10 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 | `knockback.wav` | Fighter starts Knockback | 0.38 s | Play with the hit; about -6 dB |
 | `ring_out.wav` | Fighter leaves the Arena (FALLING) | 1.5 s | A flicked grace note, then a buzzing dizi sliding down from A6 past D4 (about 0.9 s), then a distant plop and splash into the lake (rising bubble, gulp, droplets); about -6 dB. Plays together with the animal's `voice/<animal>_ring_out.wav` |
 | `edge_crumble.wav` | Arena edge crumbling during Sudden death | 1.1 s | Repeat every 1–2 s while the edge shrinks, random `pitch_scale` 0.9–1.1 |
+| `ice_crack.wav` | Frozen Pond: a thin-ice patch cracks, or breaks into a hole (lower `pitch_scale`) | 0.7 s | Sharp brittle snap with a high singing ring that falls away |
+| `splash.wav` | Water: a Fighter dunked through thin ice (or a patch breaking open, quieter), a raft crate going overboard | 0.9 s | Body plop and a spray of droplets |
+| `tile_smash.wav` | Tea House Roof: a loose tile breaks on a Fighter | 0.6 s | Terracotta crack with clattering shards |
+| `lava_burst.wav` | Volcano Rim: a cracked boulder bursts | 1.4 s | Deep rock crack and fiery whoomph with a hissing tail |
 | `round_start.wav` | Alternative Round start stinger (the game plays `voice/round_hajime.wav` instead) | 1.9 s | Stinger, stereo, not 3D. Kept as a wordless alternative |
 | `sudden_death.wav` | Sudden death begins | 2.9 s | Stinger, Peking-opera style: an accelerating bangu clapper-drum roll with taiko on the downbeats and a swelling cymbal cloud, dizi and guzheng climbing the call D5 F5 G5 A5 C6 to a held D6, landing on a big opera gong (daluo, pitch sagging down from D4) with a taiko. Duck the Round music under it |
 | `round_win.wav` | A Fighter wins the Round | 1.9 s | Stinger |

@@ -66,11 +66,21 @@ func blocks_swing(_from: Vector3, _to: Vector3) -> bool:
 ## by's Swing, Signature strike or Shockwave swept the ground within reach of
 ## it and half_arc_deg either side of its facing (or, with width > 0, a lane
 ## that wide either side, reach long). Anything breakable there takes cuts
-## (Bamboo Grove's stalks). Indices in skip were already cut by the same
-## move. Returns the indices it cut ({i: true}).
+## (Bamboo Grove's stalks, Frozen Pond's thin ice, Volcano Rim's boulders) and
+## loose props are knocked away (LooseProps). During a Swing by.released_swing
+## is its charge; otherwise cuts >= 2 is a Signature strike, 1 a Shockwave.
+## Indices in skip were already cut by the same move. Returns the indices it
+## cut ({i: true}).
 func swept(_sim: RoundSim, _by: Fighter, _reach: float, _half_arc_deg: float, _width: float,
 		_cuts: int, _skip: Dictionary = {}) -> Dictionary:
 	return {}
+
+
+## Which way (and how urgently: the length) a Bot standing here should step
+## to keep clear of something nasty, such as an open hole in the ice. Only
+## steers bots (BotBrain); never part of the rules.
+func bot_avoid(_pos: Vector3) -> Vector2:
+	return Vector2.ZERO
 
 
 ## Once per tick during the fight, after fighters step and shove. May launch

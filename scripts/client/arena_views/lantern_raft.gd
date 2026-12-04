@@ -6,6 +6,10 @@ extends ArenaView
 ## The client's platform disc is made invisible; this view draws its own deck
 ## and scales it to the arena radius every frame, so sudden death still shrinks
 ## what players see.
+##
+## Cargo crates ride on the deck (PropsView, from the synced LooseProps after
+## the tilt in the hazard array): they skid as the deck tips, jump when
+## struck and splash into the river when shoved overboard.
 
 const PLANKS := 17
 const LANTERNS := 8
@@ -47,6 +51,10 @@ var _lamps: Array[Node3D] = []  ## swing pivots under each post's arm
 var _shown := Vector2.ZERO      ## smoothed tilt, so 30 Hz snapshots look fluid
 var _radius := Rules.ARENA_RADIUS  ## the arena radius last drawn
 var _deck_art_mat: ShaderMaterial = null  ## the painted lotus, once baked
+var _crates: PropsView
+var _debris: ArenaDebris
+var _splash_mat: StandardMaterial3D
+const CRATE_SIDE := 0.72
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -157,7 +165,85 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_deck.add_child(post)
 		_posts.append(post)
 		_lamps.append(pivot)
+	_make_crates()
 	_bake_floor_art(Color(0, 0, 0, 0), _lay_deck_art)
+
+
+func _make_crates() -> void:
+	var plank := _mat(Color("b07d4a"), 0.1)
+	var frame := _mat(Color("6b4426"), 0.1)
+	var rope := _mat(Color("d6c08a"), 0.0)
+	var stamp := _mat(Color("c23a2a"), 0.2)
+	_splash_mat = _mat(Color("cfe9f2"), 0.6)
+	_debris = ArenaDebris.new()
+	add_child(_debris)
+	_crates = PropsView.new()
+	_crates.motion = "slide"
+	_crates.radius = Rules.RAFT_CRATE_RADIUS
+	_crates.lift = CRATE_SIDE * 0.5
+	_crates.kind = "crate"
+	_crates.view = self
+	_crates.debris = _debris
+	_crates.chip_mat = plank
+	_crates.chip_size = Vector3(0.05, 0.03, 0.18)
+	_crates.kick_sound = ["hit_3", -2.0, 0.65]
+	_crates.hit_sound = ["impact_thud", 0.0, 1.15]
+	_crates.fall_sound = ["splash", -2.0, 0.9]
+	_deck.add_child(_crates)
+	_crates.setup(Rules.RAFT_CRATE_SPOTS.size(), Rules.RAFT_CRATE_SPOTS, func(i: int) -> Node3D:
+		var c := Node3D.new()
+		c.rotation.y = 0.4 + float(i) * 0.9
+		var box := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3.ONE * CRATE_SIDE * 0.96
+		bm.material = plank
+		box.mesh = bm
+		c.add_child(box)
+		# Dark frame along the twelve edges.
+		var h := CRATE_SIDE * 0.5
+		for axis in 3:
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var edge := MeshInstance3D.new()
+					var em := BoxMesh.new()
+					var size := Vector3.ONE * 0.08
+					size[axis] = CRATE_SIDE
+					em.size = size
+					em.material = frame
+					edge.mesh = em
+					var p := Vector3(sx, sy, 0.0) * h
+					if axis == 0:
+						p = Vector3(0.0, sx * h, sy * h)
+					elif axis == 1:
+						p = Vector3(sx * h, 0.0, sy * h)
+					edge.position = p
+					c.add_child(edge)
+		# A diagonal brace and a red shipper's stamp on two faces.
+		for face in [Vector3(0, 0, 1), Vector3(1, 0, 0)]:
+			var brace := MeshInstance3D.new()
+			var br := BoxMesh.new()
+			br.size = Vector3(CRATE_SIDE * 1.25, 0.07, 0.03)
+			br.material = frame
+			brace.mesh = br
+			brace.position = face * (h + 0.01)
+			brace.basis = Basis.looking_at(-face, Vector3.UP) * Basis(Vector3.BACK, PI / 4.0)
+			c.add_child(brace)
+			var st := MeshInstance3D.new()
+			var sm := BoxMesh.new()
+			sm.size = Vector3(0.2, 0.2, 0.01)
+			sm.material = stamp
+			st.mesh = sm
+			st.position = face * (h + 0.025) + Vector3(0, 0.12, 0) + face.cross(Vector3.UP) * 0.12
+			st.basis = Basis.looking_at(-face, Vector3.UP)
+			c.add_child(st)
+		# Rope round the middle.
+		var band := MeshInstance3D.new()
+		var bandm := BoxMesh.new()
+		bandm.size = Vector3(CRATE_SIDE + 0.03, 0.05, CRATE_SIDE + 0.03)
+		bandm.material = rope
+		band.mesh = bandm
+		c.add_child(band)
+		return c)
 
 
 ## Floor art: a lotus (lian, purity rising from the water) painted in faded
@@ -209,6 +295,7 @@ func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: 
 	_deck.rotation = Vector3(_shown.y * lean, 0.0, -_shown.x * lean)
 	_scaled.scale = Vector3(arena_radius, 1.0, arena_radius)
 	_radius = arena_radius
+	_crates.update(hazard.get("crates") as LooseProps, delta)
 	if _deck_art_mat != null:
 		_deck_art_mat.set_shader_parameter("clip_radius", arena_radius * 0.95)
 
@@ -236,6 +323,22 @@ func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: 
 		# tree (the view-build test) global transforms are unavailable.
 		if pivot.is_inside_tree():
 			pivot.global_rotation = Vector3(swing.y, 0.0, -swing.x)
+
+
+func on_event(ev: Dictionary) -> void:
+	_crates.react(ev)
+	if str(ev.get("k", "")) == "crate" and String(ev["t"]) == "prop_fall":
+		# Overboard: a splash where it meets the river, a beat later.
+		var at := _crates.shown(int(ev["i"]))
+		var out := Vector2(at.x, at.z).normalized() * 0.8
+		var water := Vector3(at.x + out.x, WATER_Y + 0.1, at.z + out.y)
+		get_tree().create_timer(0.35).timeout.connect(func() -> void:
+			if not is_inside_tree():
+				return
+			_debris.burst(water, Vector2.ZERO, 22, _splash_mat, Vector3(0.07, 0.07, 0.07), Vector2(0.5, 2.5),
+				Vector2(3.0, 6.0), Vector2(0.6, 1.0), "sphere")
+			_debris.ring(water, Color(0.85, 0.95, 1.0, 0.8), 0.4, 2.2, 0.9)
+			_shake_camera(0.1))
 
 
 func _mat(c: Color, rough_less: float) -> StandardMaterial3D:

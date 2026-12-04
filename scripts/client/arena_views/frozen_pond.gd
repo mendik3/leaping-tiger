@@ -2,6 +2,12 @@ extends ArenaView
 ## Frozen Pond: a snowy platform with a glossy disc of pond ice in the middle,
 ## exactly Rules.ICE_RADIUS wide (the hazard's own region), a few cracks in the
 ## ice, a low snow bank around it and snow mounds and reeds at the rim.
+##
+## Patches of thin ice (darker, ringed in frost) crack with every blow the
+## synced cracks count (FrozenHazard.cracks): a flash, a shiver, flying
+## shards and a new web of cracks. The last one breaks it into a hole of black
+## water with a jagged rim and bobbing floes; a fighter that walks in comes
+## out in a big splash.
 
 const ICE_Y := 0.022            ## just above the platform top (0.015)
 const SNOW := Color("eef3f8")
@@ -16,6 +22,14 @@ var _ice: Node3D            ## ice disc, deep centre and cracks; shrinks with th
 var _bank: MeshInstance3D   ## snow bank along the pond edge
 var _rim: Array[Node3D] = []  ## decorations at the rim, hidden once the arena shrinks past them
 var _rim_dist: Array[float] = []
+## Per thin-ice patch: {"root", "ice", "webs": [Node3D per crack stage], "hole",
+## "floes": [Node3D], "seen", "shake", "flash_mat"}.
+var _patches: Array[Dictionary] = []
+var _debris: ArenaDebris
+var _shard_mat: StandardMaterial3D
+var _splash_mat: StandardMaterial3D
+var _primed := false
+var _time := 0.0
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -49,6 +63,13 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	for ang_deg: float in [35.0, 150.0, 250.0, 320.0]:
 		var ang := deg_to_rad(ang_deg)
 		_add_reeds(Vector3(cos(ang), 0.0, sin(ang)) * (Rules.ICE_RADIUS + 0.45))
+	_debris = ArenaDebris.new()
+	add_child(_debris)
+	_shard_mat = _ice_mat(Color("e8f6ff"))
+	_splash_mat = StandardMaterial3D.new()
+	_splash_mat.albedo_color = Color("dff3ff")
+	for i in Rules.ICE_THIN_SPOTS.size():
+		_patches.append(_make_patch(i))
 	_bake_floor(top)
 
 
@@ -94,7 +115,7 @@ func _plum(art: FloorArt, start: float, r: float, turn: float, size: float) -> v
 	art.blossom(pts[2] + pts[2].normalized() * -0.25 * size, 0.22 * size, petal, heart, 1.1)
 
 
-func update_view(_hazard: Hazard, _fight_time: float, arena_radius: float, _delta: float) -> void:
+func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta: float) -> void:
 	# The platform top is 0.95 of the arena radius; keep the ice on it.
 	var top_r := arena_radius * 0.95
 	var s := minf(1.0, top_r / Rules.ICE_RADIUS)
@@ -102,6 +123,162 @@ func update_view(_hazard: Hazard, _fight_time: float, arena_radius: float, _delt
 	_bank.visible = Rules.ICE_RADIUS + 0.3 <= top_r
 	for i in _rim.size():
 		_rim[i].visible = _rim_dist[i] <= top_r
+	_time += delta
+	var cracks: Array = hazard.get("cracks") if hazard.get("cracks") != null else []
+	for i in _patches.size():
+		_update_patch(i, int(cracks[i]) if i < cracks.size() else 0, delta)
+	_primed = true
+
+
+func on_event(ev: Dictionary) -> void:
+	match String(ev["t"]):
+		"ice_crack":
+			var i := int(ev["i"])
+			if i < 0 or i >= _patches.size():
+				return
+			var c: Vector2 = Rules.ICE_THIN_SPOTS[i]
+			var dir := Vector2(float(ev["dx"]), float(ev["dz"]))
+			var last := int(ev["left"]) == 0
+			_debris.burst(Vector3(c.x, 0.08, c.y), dir, 22 if last else 10, _shard_mat, Vector3(0.09, 0.02, 0.06),
+				Vector2(1.5, 4.0), Vector2(1.5, 4.0), Vector2(0.6, 1.0), "prism", 1.4)
+			_play("ice_crack", -2.0 if last else -5.0, randf_range(0.9, 1.1) * (0.85 if last else 1.0))
+			if last:
+				_debris.burst(Vector3(c.x, 0.05, c.y), Vector2.ZERO, 16, _splash_mat, Vector3(0.06, 0.06, 0.06),
+					Vector2(0.5, 2.0), Vector2(2.5, 5.0), Vector2(0.5, 0.9), "sphere")
+				_play("splash", -6.0, 1.2)
+				_shake_camera(0.12)
+		"dunk":
+			var at := Vector3(float(ev["x"]), 0.05, float(ev["z"]))
+			_debris.burst(at, Vector2.ZERO, 30, _splash_mat, Vector3(0.07, 0.07, 0.07), Vector2(0.5, 3.0),
+				Vector2(4.0, 9.0), Vector2(0.7, 1.2), "sphere")
+			_debris.ring(at, Color(0.9, 0.97, 1.0, 0.85), 0.5, 2.4, 0.8)
+			_play("splash", 0.0, randf_range(0.95, 1.05))
+			_shake_camera(0.18)
+
+
+# --- thin ice ----------------------------------------------------------------
+
+func _make_patch(i: int) -> Dictionary:
+	var c: Vector2 = Rules.ICE_THIN_SPOTS[i]
+	var r := Rules.ICE_THIN_RADIUS
+	var root := Node3D.new()
+	root.position = Vector3(c.x, 0.0, c.y)
+	add_child(root)
+	# Thin ice: darker (the water shows through), ringed in white frost.
+	var ice := Node3D.new()
+	root.add_child(ice)
+	var thin := _ice_mat(Color("7fb4d6"))
+	var flash := StandardMaterial3D.new()
+	flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flash.albedo_color = Color(1, 1, 1, 0)
+	var disc := _disc(r, ICE_Y + 0.006, thin)
+	disc.material_overlay = flash
+	ice.add_child(disc)
+	var frost := TorusMesh.new()
+	frost.inner_radius = r - 0.06
+	frost.outer_radius = r + 0.02
+	frost.rings = 40
+	frost.ring_segments = 4
+	frost.material = _snow_mat(Color("f2f8fc"))
+	var fm := MeshInstance3D.new()
+	fm.mesh = frost
+	fm.scale = Vector3(1.0, 0.12, 1.0)
+	fm.position.y = ICE_Y + 0.008
+	ice.add_child(fm)
+	# A web of cracks per stage, wider and denser each time.
+	var crack_mat := StandardMaterial3D.new()
+	crack_mat.albedo_color = Color("f8fdff")
+	crack_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 900 + i
+	var webs: Array[Node3D] = []
+	for stage in Rules.ICE_THIN_HITS - 1:
+		var web := Node3D.new()
+		web.visible = false
+		ice.add_child(web)
+		webs.append(web)
+		var arms := 4 + stage * 3
+		for k in arms:
+			var ang := TAU * float(k) / float(arms) + rng.randf_range(-0.3, 0.3) + stage * 0.4
+			var p := Vector2.ZERO
+			var reach := r * (0.55 + 0.4 * stage) * rng.randf_range(0.8, 1.0)
+			while p.length() < reach:
+				var step := Vector2.from_angle(ang + rng.randf_range(-0.5, 0.5)) * rng.randf_range(0.15, 0.3)
+				var q := p + step
+				var seg := BoxMesh.new()
+				seg.size = Vector3(step.length(), 0.004, 0.03 + 0.015 * stage)
+				seg.material = crack_mat
+				var mi := MeshInstance3D.new()
+				mi.mesh = seg
+				var mid := (p + q) * 0.5
+				mi.position = Vector3(mid.x, ICE_Y + 0.012, mid.y)
+				mi.rotation.y = -atan2(step.y, step.x)
+				web.add_child(mi)
+				p = q
+	# The hole: black water, a jagged white rim and a few floes.
+	var hole := Node3D.new()
+	hole.visible = false
+	root.add_child(hole)
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color("0e2a3d")
+	water.roughness = 0.05
+	water.metallic_specular = 1.0
+	hole.add_child(_disc(Rules.ICE_HOLE_RADIUS + 0.1, ICE_Y + 0.007, water))
+	var rim_mat := _ice_mat(Color("f0f9ff"))
+	for k in 14:
+		var ang := TAU * float(k) / 14.0 + rng.randf_range(-0.1, 0.1)
+		var shard := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(rng.randf_range(0.2, 0.34), rng.randf_range(0.08, 0.16), 0.08)
+		pm.material = rim_mat
+		shard.mesh = pm
+		var out := Vector3(cos(ang), 0.0, sin(ang))
+		shard.position = out * (Rules.ICE_HOLE_RADIUS + 0.1) + Vector3(0, 0.03, 0)
+		shard.basis = Basis.looking_at(out, Vector3.UP) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, -0.2))
+		hole.add_child(shard)
+	var floes: Array[Node3D] = []
+	for k in 3:
+		var floe := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(rng.randf_range(0.2, 0.32), 0.05, rng.randf_range(0.16, 0.26))
+		bm.material = rim_mat
+		floe.mesh = bm
+		var ang := TAU * float(k) / 3.0 + 0.5
+		floe.position = Vector3(cos(ang), 0.0, sin(ang)) * Rules.ICE_HOLE_RADIUS * 0.45 + Vector3(0, ICE_Y + 0.02, 0)
+		floe.rotation.y = rng.randf() * TAU
+		hole.add_child(floe)
+		floes.append(floe)
+	return {"root": root, "ice": ice, "webs": webs, "hole": hole, "floes": floes, "seen": 0, "shake": 0.0,
+		"flash": flash}
+
+
+## Brings patch i's look in line with its synced cracks: a new crack shivers
+## and flashes it, the last opens the hole, a new Round (0) heals it.
+func _update_patch(i: int, cracks: int, delta: float) -> void:
+	var p: Dictionary = _patches[i]
+	var seen := int(p["seen"])
+	if cracks != seen:
+		p["seen"] = cracks
+		if cracks > seen and _primed:
+			p["shake"] = 1.0
+	var hole := cracks >= Rules.ICE_THIN_HITS
+	var webs: Array = p["webs"]
+	for k in webs.size():
+		(webs[k] as Node3D).visible = cracks > k
+	(p["ice"] as Node3D).visible = not hole
+	(p["hole"] as Node3D).visible = hole
+	var shake := maxf(float(p["shake"]) - delta / 0.45, 0.0)
+	p["shake"] = shake
+	var wob := sin(shake * 40.0) * 0.06 * shake
+	(p["ice"] as Node3D).scale = Vector3(1.0 + wob, 1.0, 1.0 - wob)
+	(p["flash"] as StandardMaterial3D).albedo_color = Color(1, 1, 1, 0.7 * shake * shake)
+	if hole:
+		var floes: Array = p["floes"]
+		for k in floes.size():
+			var f := floes[k] as Node3D
+			f.position.y = ICE_Y + 0.02 + sin(_time * 2.2 + k * 2.0) * 0.015
+			f.rotation.y += delta * 0.25 * (1.0 if k % 2 == 0 else -1.0)
 
 
 # --- pieces ----------------------------------------------------------------

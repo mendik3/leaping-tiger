@@ -4,6 +4,10 @@ extends ArenaView
 ## its low edge, with pale chevrons pointing downhill. Every piece is re-fitted
 ## to the current arena radius each frame, so sudden death crumbles the roof
 ## from its edge without stretching the ridge.
+##
+## A few loose terracotta tiles (PropsView, from the synced LooseProps) sit
+## among the dark ones, rattling now and then. Knocked loose, one skids down
+## the slope spinning, and shatters on a fighter or sails off the eave.
 
 const TILE := Color("3d4656")
 const RIB := Color("5d6b80")
@@ -23,6 +27,10 @@ var _chevrons: Array[Node3D] = []
 var _ridge: MeshInstance3D
 var _caps: Array[Node3D] = []
 var _radius := -1.0
+var _tiles: PropsView
+var _debris: ArenaDebris
+var _shard_mat: StandardMaterial3D
+var _time := 0.0
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -58,6 +66,7 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_ridge.mesh = ridge_mesh
 	_ridge.position.y = 0.11
 	add_child(_ridge)
+	_make_tiles()
 
 	# Gilded upturned caps at both ends of the ridge.
 	var cap_mesh := BoxMesh.new()
@@ -110,9 +119,91 @@ func paint_floor(art: FloorArt) -> void:
 	art.worn(Color("262c36"), 0.22, 2.2, 52)
 
 
-func update_view(_hazard: Hazard, _fight_time: float, arena_radius: float, _delta: float) -> void:
+func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta: float) -> void:
 	if not is_equal_approx(arena_radius, _radius):
 		_fit(arena_radius)
+	var props := hazard.get("tiles") as LooseProps
+	_tiles.update(props, delta)
+	# A loose tile rattles in its row now and then, so players spot it.
+	_time += delta
+	if props != null:
+		for i in props.count():
+			var body := _tiles.body(i).get_child(0) as Node3D
+			var beat := fmod(_time + float(i) * 0.83, 3.2)
+			var rattle := sin(beat * 40.0) * 0.06 * maxf(0.0, 1.0 - beat * 3.0) if props.state[i] == LooseProps.REST else 0.0
+			body.rotation = Vector3(rattle, body.rotation.y, rattle * 0.5)
+
+
+func on_event(ev: Dictionary) -> void:
+	_tiles.react(ev)
+	if str(ev.get("k", "")) != "tile":
+		return
+	var i := int(ev["i"])
+	var at := _tiles.shown(i)
+	match String(ev["t"]):
+		"prop_hit":
+			_debris.burst(at + Vector3(0, 0.2, 0), Vector2.ZERO, 16, _shard_mat, Vector3(0.14, 0.03, 0.1),
+				Vector2(1.5, 4.5), Vector2(2.0, 5.0), Vector2(0.7, 1.1), "prism")
+			_play("tile_smash", -1.0, randf_range(0.95, 1.08))
+		"prop_fall":
+			get_tree().create_timer(0.45).timeout.connect(func() -> void:
+				if is_inside_tree():
+					_play("tile_smash", -9.0, randf_range(0.85, 0.95)))
+
+
+func _make_tiles() -> void:
+	var clay := _mat(Color("b4583a"))
+	var clay_light := _mat(Color("d27b55"))
+	var crack := _mat(Color("2a1a14"))
+	_shard_mat = clay
+	_debris = ArenaDebris.new()
+	add_child(_debris)
+	_tiles = PropsView.new()
+	_tiles.motion = "slide"
+	_tiles.radius = Rules.ROOF_TILE_RADIUS
+	_tiles.lift = 0.06
+	_tiles.kind = "tile"
+	_tiles.view = self
+	_tiles.debris = _debris
+	_tiles.chip_mat = clay_light
+	_tiles.chip_size = Vector3(0.06, 0.03, 0.06)
+	_tiles.kick_sound = ["hit_1", -3.0, 1.35]
+	_tiles.hit_sound = ["impact_thud", -3.0, 1.5]
+	add_child(_tiles)
+	_tiles.setup(Rules.ROOF_TILE_SPOTS.size(), Rules.ROOF_TILE_SPOTS, func(i: int) -> Node3D:
+		var holder := Node3D.new()
+		var t := Node3D.new()
+		t.rotation.y = 0.15 * float(i % 3 - 1)
+		holder.add_child(t)
+		var body := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.74, 0.08, 0.58)
+		bm.material = clay
+		body.mesh = bm
+		t.add_child(body)
+		# The rounded rib down its middle, like the roof's own.
+		var rib := MeshInstance3D.new()
+		var rm := CylinderMesh.new()
+		rm.top_radius = 0.09
+		rm.bottom_radius = 0.09
+		rm.height = 0.74
+		rm.radial_segments = 8
+		rm.rings = 1
+		rm.material = clay_light
+		rib.mesh = rm
+		rib.rotation_degrees = Vector3(0, 0, 90)
+		rib.position.y = 0.05
+		t.add_child(rib)
+		# A dark crack across it: it is already loose.
+		var c := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(0.025, 0.08, 0.32)
+		cm.material = crack
+		c.mesh = cm
+		c.position = Vector3(0.12, 0.012, 0.06)
+		c.rotation.y = 0.5
+		t.add_child(c)
+		return holder)
 
 
 ## Fits every piece inside the platform's tile disc at this arena radius.
