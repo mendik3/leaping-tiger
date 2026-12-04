@@ -48,6 +48,7 @@ var _twist_title: String = ""
 var _twists := Twists.new()     ## synced from snapshots, for drawing
 var _parry_miss_played: bool = false
 var _sig_was_ready: bool = true
+var _spin_at: Dictionary = {}  ## fighter id -> clock time (s) its spin started, for the pose
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
 var _shots_taken: int = 0
@@ -322,7 +323,12 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"ringout":
 			_sfx.play("ring_out", -6.0)
 		"swing":
-			_sfx.play("swing_release", linear_to_db(lerpf(0.5, 1.0, float(ev["c"]))), _rng.randf_range(0.95, 1.05))
+			if bool(ev.get("spin", false)):
+				_sfx.play("swing_release", 2.0, 0.8)
+				if int(ev["id"]) != my_id:
+					_start_spin(int(ev["id"]), Vector3(float(ev["x"]), 0.0, float(ev["z"])))
+			else:
+				_sfx.play("swing_release", linear_to_db(lerpf(0.5, 1.0, float(ev["c"]))), _rng.randf_range(0.95, 1.05))
 		"hit":
 			var c := float(ev["c"])
 			_shake = maxf(_shake, 0.15 + 0.35 * c)
@@ -345,6 +351,18 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sfx.play("twist")
 		"twist_fx":
 			_twist_fx(ev)
+
+
+## A fully charged swing: the fighter spins, and a ring shows its reach.
+func _start_spin(id: int, at: Vector3) -> void:
+	_spin_at[id] = Time.get_ticks_msec() / 1000.0
+	var animal := _animal_of(id)
+	var reach := float(Rules.archetype(Rules.archetype_of(animal))["reach"]) * Rules.trait_mod(animal, "reach")
+	_fx.ring(at, Color(1.0, 0.95, 0.75, 0.75), reach * Rules.SPIN_REACH_MULT, 0.25, 0.08)
+
+
+func _is_spinning(id: int) -> bool:
+	return _spin_at.has(id) and Time.get_ticks_msec() / 1000.0 - float(_spin_at[id]) < Rules.SWING_RECOVERY + 0.05
 
 
 ## A successful parry: freeze, flash, punch in, ring out and ring the bell.
@@ -463,6 +481,8 @@ func _physics_process(_delta: float) -> void:
 	Net.send_inputs.rpc_id(1, payload)
 	if me != null and int(latest["ph"]) != RoundSim.Phase.COUNTDOWN:
 		me.step(f, Rules.DT, float(latest["r"]), _hazard)
+		if me.released_swing >= Rules.FULL_CHARGE:
+			_start_spin(my_id, me.pos)  # the own spin shows at once, not a snapshot later
 
 
 func _human_input(f: InputFrame) -> void:
@@ -596,7 +616,7 @@ func _process(delta: float) -> void:
 			else:
 				_own_pos = _own_pos.lerp(me.pos, 1.0 - exp(-25.0 * delta))
 			_pose(view, _own_pos, me.facing, me.state, me.state_time, me.charge, me.parry_window(),
-				me.animal, me.sig_buff)
+				me.animal, me.sig_buff, _is_spinning(my_id))
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -610,7 +630,7 @@ func _process(delta: float) -> void:
 		var src: Array = pb if t > 0.5 else pa
 		var window := Rules.PARRY_WINDOW * Rules.trait_mod(_animal_of(id), "parry_window")
 		_pose(view, pos, facing, int(src[9]), float(src[10]), float(src[11]), window,
-			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0)
+			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id))
 	for id in _views.keys():
 		if not seen.has(id):
 			(_views[id] as Node3D).queue_free()
@@ -649,7 +669,7 @@ func _maybe_screenshot() -> void:
 ## parry_window: how long this fighter's parry is live (its trait included).
 ## animal and sig_buff: for how its signature looks.
 func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: float, charge: float, parry_window: float,
-		animal: String, sig_buff: float) -> void:
+		animal: String, sig_buff: float, spinning := false) -> void:
 	view.visible = state != Fighter.State.OUT
 	view.position = pos
 	if facing.length_squared() > 0.0001:
@@ -718,6 +738,10 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	elif state == Fighter.State.SWING:
 		var p := clampf(state_time / Rules.SWING_RECOVERY, 0.0, 1.0)
 		angle = lerpf(-150.0, 90.0, ease(p, 0.4))
+		if spinning:
+			# A full turn with the club held straight out.
+			angle = 60.0
+			view.rotation.y -= TAU * ease(p, 0.5)
 	var tilt := -0.35
 	if state == Fighter.State.PARRY:
 		# Club held up across the body while the window is open, then dropped.

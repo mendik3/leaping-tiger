@@ -35,6 +35,9 @@ const SWING_RECOVERY := 0.3
 const SWING_ARC_DEG := 110.0
 const SWING_MAX_HEIGHT_DIFF := 1.5
 const CHARGE_MOVE_MULT := 0.5
+## A fully charged swing (charge >= FULL_CHARGE) is a spin: it hits all the way
+## round, with this much more reach.
+const SPIN_REACH_MULT := 1.3
 
 # Knockback (horizontal launch speed, before modifiers)
 const KNOCKBACK_MIN := 3.0

@@ -100,9 +100,11 @@ func _update_arena() -> void:
 
 
 func _swing(f: Fighter) -> void:
-	events.append({"t": "swing", "id": f.id, "c": f.released_swing})
-	var reach := f.stat("reach")
-	var half_arc := Rules.SWING_ARC_DEG * f.mod("swing_arc") * 0.5
+	# A fully charged swing is a spin: all the way round, and further.
+	var spin := f.released_swing >= Rules.FULL_CHARGE
+	events.append({"t": "swing", "id": f.id, "c": f.released_swing, "spin": spin, "x": f.pos.x, "z": f.pos.z})
+	var reach := f.stat("reach") * (Rules.SPIN_REACH_MULT if spin else 1.0)
+	var half_arc := 180.0 if spin else Rules.SWING_ARC_DEG * f.mod("swing_arc") * 0.5
 	var drain_mult := f.mod("full_charge_drain") if f.released_swing >= Rules.FULL_CHARGE else 1.0
 	for id in fighters:
 		var o: Fighter = fighters[id]

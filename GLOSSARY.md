@@ -37,7 +37,7 @@ A fighter leaving the arena, which eliminates them from the round.
 _Avoid_: Death, KO, fall
 
 **Swing**:
-A charged, aimed hit that launches whatever it connects with, like a golf swing.
+A charged, aimed hit that launches whatever it connects with, like a golf swing. A fully charged swing becomes a spin that hits all the way round, with longer reach.
 _Avoid_: Shot, strike, attack (when meaning this specific move)
 
 **Club**:

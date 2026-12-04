@@ -87,6 +87,7 @@ func _init() -> void:
 		test_gong_scales_parry_push_too,
 		test_quake_spares_a_burrowing_rabbit,
 		test_snapshot_compatibility,
+		test_full_charge_spins_all_round_and_further,
 		test_every_backdrop_stays_clear_of_the_arena,
 	]
 	tests.append_array(_hazard_tests())
@@ -1373,3 +1374,24 @@ func _find_blockers(node: Node, xf: Transform3D, out: Array[String]) -> void:
 	var nearest := Vector2(clampf(0.0, box.position.x, box.end.x), clampf(0.0, box.position.z, box.end.z))
 	if nearest.length() < Backdrop.CLEAR_RADIUS:
 		out.append("%s/%s at %s" % [node.get_parent().name, node.name, box])
+
+
+func test_full_charge_spins_all_round_and_further() -> void:
+	print("a fully charged swing spins: it hits all round and reaches further")
+	var full := int(ceil(float(Rules.archetype("heavy")["charge_time"]) * Rules.TICK_RATE)) + 3
+	var behind := fight(Vector3.ZERO, Vector3(0, 0, 1.5))
+	swing_at(behind, full, Vector2(0, -1))
+	var b: Fighter = behind.fighters[2]
+	check(b.state == Fighter.State.KNOCKBACK and b.vel.z > 0.0, "a fighter behind is struck and flies away")
+	var spun := false
+	for ev in behind.events:
+		spun = spun or (String(ev["t"]) == "swing" and bool(ev["spin"]))
+	check(spun, "the swing is reported as a spin")
+	var normal_reach := float(Rules.archetype("heavy")["reach"]) + float(Rules.archetype("heavy")["radius"])
+	var far := fight(Vector3.ZERO, Vector3(0, 0, -(normal_reach + 0.4)))
+	swing_at(far, full, Vector2(0, -1))
+	check((far.fighters[2] as Fighter).state == Fighter.State.KNOCKBACK, "it reaches past a normal swing's range")
+	var short := fight(Vector3.ZERO, Vector3(0, 0, 1.5))
+	swing_at(short, full - 6, Vector2(0, -1))
+	check((short.fighters[2] as Fighter).state == Fighter.State.NORMAL, "a swing short of full charge does not spin")
+	done()
