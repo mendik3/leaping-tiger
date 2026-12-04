@@ -660,29 +660,29 @@ const TRAIT_MODS: Array[String] = [
 ## trait (glossary: Trait) adjusts one rule through its mods. title: the
 ## fighter's name as players see it (Rules.title_of), the one place to change it.
 const ANIMALS := {
-	"panda": {"title": "Master Bao", "archetype": "heavy", "club": "bamboo",
+	"panda": {"title": "Master Bao", "tagline": "Fight first. Snack after. Snack during.", "archetype": "heavy", "club": "bamboo",
 		"trait": "Longer parry window", "mods": {"parry_window": 1.4}},
-	"bear": {"title": "Captain Salmon", "archetype": "heavy", "club": "salmon",
+	"bear": {"title": "Captain Salmon", "tagline": "I've slapped bigger fish than you.", "archetype": "heavy", "club": "salmon",
 		"trait": "Fully charged swings drain more balance", "mods": {"full_charge_drain": 1.4}},
-	"rhino": {"title": "Iron Horn", "archetype": "heavy", "club": "pillar",
+	"rhino": {"title": "Iron Horn", "tagline": "Iron horn. Iron hide. Iron will.", "archetype": "heavy", "club": "pillar",
 		"trait": "Hardest to shove in sumo contact", "mods": {"shove_weight": 1.6}},
-	"elephant": {"title": "Lao Heffalump", "archetype": "heavy", "club": "frond",
+	"elephant": {"title": "Lao Heffalump", "tagline": "An elephant never forgets who pushed first.", "archetype": "heavy", "club": "frond",
 		"trait": "Longest reach, slowest charge", "mods": {"reach": 1.18, "charge_time": 1.2}},
-	"tiger": {"title": "Tig-Hu", "archetype": "medium", "club": "driver",
+	"tiger": {"title": "Tig-Hu", "tagline": "Cats have nine lives. You have one.", "archetype": "medium", "club": "driver",
 		"trait": "No trait: the baseline fighter", "mods": {}},
-	"monkey": {"title": "Xiao Wukong", "archetype": "medium", "club": "staff",
+	"monkey": {"title": "Xiao Wukong", "tagline": "Quit monkeying around, there are bananas on the line.", "archetype": "medium", "club": "staff",
 		"trait": "Wider swing arc", "mods": {"swing_arc": 1.35}},
-	"crane": {"title": "Lady Lotus", "archetype": "medium", "club": "rod",
+	"crane": {"title": "Lady Lotus", "tagline": "I need only one leg to beat you.", "archetype": "medium", "club": "rod",
 		"trait": "Longer dodge", "mods": {"dodge_time": 1.4}},
-	"kangaroo": {"title": "Roo-Roo", "archetype": "medium", "club": "cricket_bat",
+	"kangaroo": {"title": "Roo-Roo", "tagline": "You're about to go down under.", "archetype": "medium", "club": "cricket_bat",
 		"trait": "Knocks fighters lower and flatter", "mods": {"knockback_lift": 0.4}},
-	"rabbit": {"title": "Jade Rabbit", "archetype": "light", "club": "guitar",
+	"rabbit": {"title": "Jade Rabbit", "tagline": "You want an encore? Too bad.", "archetype": "light", "club": "guitar",
 		"trait": "Shortest dodge cooldown", "mods": {"dodge_cooldown": 0.6}},
-	"mouse": {"title": "Xiao Shu", "archetype": "light", "club": "chopstick",
+	"mouse": {"title": "Xiao Shu", "tagline": "First in the zodiac. First in the fight.", "archetype": "light", "club": "chopstick",
 		"trait": "Fastest charge", "mods": {"charge_time": 0.8}},
-	"frog": {"title": "Lily-Za", "archetype": "light", "club": "paddle",
+	"frog": {"title": "Lily-Za", "tagline": "Ping. Pong. Gone.", "archetype": "light", "club": "paddle",
 		"trait": "Stops sliding sooner after knockback", "mods": {"knockback_friction": 1.5}},
-	"duck": {"title": "Auntie Yaya", "archetype": "light", "club": "umbrella",
+	"duck": {"title": "Auntie Yaya", "tagline": "Did you eat? No? Then why are you fighting?", "archetype": "light", "club": "umbrella",
 		"trait": "Takes less knockback while charging", "mods": {"charging_knockback": 0.7}},
 }
 const DEFAULT_ANIMAL := "panda"
@@ -959,6 +959,11 @@ static func animal(name: String) -> Dictionary:
 
 
 ## The name players see for an animal's fighter (its "title" in ANIMALS).
+## The fighter's one-line boast, shown under its name on the select screen.
+static func tagline_of(animal_name: String) -> String:
+	return String(animal(animal_name).get("tagline", ""))
+
+
 static func title_of(animal_name: String) -> String:
 	return String(animal(animal_name).get("title", animal_name.capitalize()))
 

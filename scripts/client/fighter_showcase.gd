@@ -45,6 +45,7 @@ var _rim: DirectionalLight3D
 var _pivot: Node3D
 var _models: Dictionary = {}  ## animal -> model, built in _color while active
 var _name: Label
+var _tagline: Label  ## the fighter's boast (Rules.tagline_of)
 var _sub: Label
 var _stats: Control
 var _sig_icon: SigIcon
@@ -101,6 +102,15 @@ func setup(make_model: Callable) -> void:
 	_name.add_theme_color_override("font_color", UiStyle.LACQUER)
 	_name.add_theme_constant_override("outline_size", 0)
 	col.add_child(_name)
+	# The fighter's boast, small and quoted, under the name.
+	_tagline = Label.new()
+	_tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tagline.custom_minimum_size = Vector2(STAGE.x - 10, 0)
+	_tagline.add_theme_font_override("font", UiStyle.body_font())
+	_tagline.add_theme_font_size_override("font_size", 13)
+	_tagline.add_theme_color_override("font_color", Color(UiStyle.INK, 0.8))
+	col.add_child(_tagline)
 	_sub = Label.new()
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.theme_type_variation = &"NoteLabel"
@@ -362,6 +372,7 @@ func _fill_text() -> void:
 	var s := Rules.signature(_animal)
 	_name.text = Rules.title_of(_animal)
 	_name.add_theme_font_size_override("font_size", UiStyle.fit_size(UiStyle.display_font(), _name.text, 30, STAGE.x - 10, 18))
+	_tagline.text = "“%s”" % Rules.tagline_of(_animal)
 	_sub.text = "%s  ·  %s  ·  %s" % [_animal.capitalize(), Rules.archetype_of(_animal).capitalize(),
 		String(a["club"]).capitalize().replace("_", " ")]
 	_sig_icon.animal = _animal
