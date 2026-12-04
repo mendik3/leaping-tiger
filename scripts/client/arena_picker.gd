@@ -34,12 +34,9 @@ func _init() -> void:
 	_emblem.arena_id = choice
 	_emblem.size = Vector2(LOGO, LOGO)
 	add_child(_emblem)
-	mouse_entered.connect(func() -> void:
-		_hover = true
-		queue_redraw())
-	mouse_exited.connect(func() -> void:
-		_hover = false
-		queue_redraw())
+	MenuKit.tile_focus(self, func(on: bool) -> void:
+		_hover = on
+		queue_redraw(), open)
 	resized.connect(func() -> void: _emblem.position = Vector2(14.0, (size.y - LOGO) * 0.5))
 
 
@@ -74,11 +71,17 @@ func open() -> void:
 	var tw := create_tween().set_parallel()
 	tw.tween_property(_overlay, "modulate:a", 1.0, 0.14)
 	tw.tween_property(_sheet, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# Keys and a gamepad start on the Room's current choice.
+	for tile in _tiles:
+		if tile.arena_id == choice:
+			tile.grab_focus.call_deferred()
 
 
 func close() -> void:
-	if _overlay != null:
+	if _overlay != null and _overlay.visible:
 		_overlay.visible = false
+		if is_visible_in_tree():
+			grab_focus.call_deferred()  # back on the Arena tile it was opened from
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -201,6 +204,7 @@ func _build_overlay() -> void:
 	back.text = "Back to the Room"
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	UiStyle.style_quiet_button(back)
+	MenuKit.focus_ring(back)
 	back.pressed.connect(close)
 	box.add_child(back)
 

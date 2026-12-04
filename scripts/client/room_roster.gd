@@ -45,6 +45,7 @@ func set_players(players: Array, my_id: int, teams: bool, colors: Dictionary) ->
 		pill.text = Rules.TEAM_NAMES[clampi(team, 0, Rules.TEAM_COUNT - 1)]
 		pill.custom_minimum_size = Vector2(64, 0)
 		TeamStyle.style_team_pill(pill, team)
+		MenuKit.focus_ring(pill, 16)
 		var mine := id == my_id or bot
 		pill.disabled = not mine
 		pill.tooltip_text = "Click to switch team" if mine else "Only they can switch their team"

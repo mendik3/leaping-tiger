@@ -1,8 +1,9 @@
 class_name GameSettings
 extends RefCounted
-## The player's settings: audio volumes, video, gameplay comfort options and
-## their name, kept in user://settings.cfg (a ConfigFile, one section per
-## settings tab) and applied when the client starts. Client only.
+## The player's settings: audio volumes, video, gameplay comfort options,
+## their name and their controls, kept in user://settings.cfg (a ConfigFile,
+## one section per settings tab, plus "keys" and "pad" for the bindings, see
+## InputBindings) and applied when the client starts. Client only.
 ##
 ## One shared instance: GameSettings.current(), loaded on first use (from
 ## --settings PATH if the client was given one, for tests and screenshots).
@@ -50,7 +51,15 @@ const DEFAULTS := {
 	"gameplay/hitstop": true,
 	"gameplay/combo_counter": true,
 	"gameplay/player_name": "",
+	"controls/stick_deadzone": 0.2,
+	"controls/aim_deadzone": 0.3,
+	"controls/stick_response": 0.25,
+	"controls/aim_assist": true,
+	"controls/rumble": true,
 }
+## A stick's deadzone can be set this small and this large (a share of its travel).
+const DEADZONE_MIN := 0.05
+const DEADZONE_MAX := 0.6
 
 static var _current: GameSettings = null
 ## Set before the first current(): where the shared settings are kept.
@@ -61,6 +70,8 @@ static var keep_window := false
 
 var path: String = DEFAULT_PATH
 var _values: Dictionary = {}
+## Which keys and buttons do what (the Controls tab). Saved with the rest.
+var bindings := InputBindings.new()
 
 
 func _init(file_path: String = DEFAULT_PATH) -> void:
@@ -94,13 +105,22 @@ func load_file() -> void:
 			v = float(v)
 		if typeof(v) == typeof(want):
 			_values[key] = _clean(key, v)
+	bindings.load_from(cfg)
 
 
 func save_file() -> Error:
 	var cfg := ConfigFile.new()
 	for key: String in DEFAULTS:
 		cfg.set_value(key.get_slice("/", 0), key.get_slice("/", 1), _values[key])
+	bindings.save_to(cfg)
 	return cfg.save(path)
+
+
+## The bindings changed (the Controls tab): saves them and tells the listeners.
+func save_bindings() -> Error:
+	var err := save_file()
+	changed.emit("controls/bindings")
+	return err
 
 
 func get_value(key: String) -> Variant:
@@ -136,6 +156,10 @@ func _clean(key: String, v: Variant) -> Variant:
 			return clampi(v, 0, QUALITY.size() - 1)
 		"video/ui_scale":
 			return clampf(v, UI_SCALE_MIN, UI_SCALE_MAX)
+		"controls/stick_deadzone", "controls/aim_deadzone":
+			return clampf(v, DEADZONE_MIN, DEADZONE_MAX)
+		"controls/stick_response":
+			return clampf(v, 0.0, 1.0)
 		"gameplay/player_name":
 			return String(v).strip_edges().left(16)
 	return v
@@ -163,6 +187,30 @@ func combo_counter_on() -> bool:
 
 func player_name() -> String:
 	return String(get_value("gameplay/player_name"))
+
+
+## The move stick's deadzone, as a share of its travel.
+func stick_deadzone() -> float:
+	return float(get_value("controls/stick_deadzone"))
+
+
+## The aim stick's deadzone: under it the right stick is idle and the aim
+## falls back to the move direction and the aim assist (GamepadInput).
+func aim_deadzone() -> float:
+	return float(get_value("controls/aim_deadzone"))
+
+
+## How soft the move stick is near its centre: 0 linear .. 1 very soft.
+func stick_response() -> float:
+	return float(get_value("controls/stick_response"))
+
+
+func aim_assist_on() -> bool:
+	return bool(get_value("controls/aim_assist"))
+
+
+func rumble_on() -> bool:
+	return bool(get_value("controls/rumble"))
 
 
 func quality() -> Dictionary:

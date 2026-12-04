@@ -58,12 +58,9 @@ func setup(id: String) -> void:
 	blurb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(blurb)
 	tooltip_text = "%s: %s" % [_name_label.text, blurb.text] if blurb.text != "" else _name_label.text
-	mouse_entered.connect(func() -> void:
-		_hover = true
-		_restyle())
-	mouse_exited.connect(func() -> void:
-		_hover = false
-		_restyle())
+	MenuKit.tile_focus(self, func(on: bool) -> void:
+		_hover = on
+		_restyle(), func() -> void: chosen.emit(arena_id))
 	resized.connect(func() -> void: pivot_offset = size * 0.5)
 	_restyle()
 

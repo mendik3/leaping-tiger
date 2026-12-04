@@ -14,8 +14,8 @@ static var sound: Callable = Callable()
 
 
 ## Adds the menu actions the game needs beyond Godot's built-in ui_* ones:
-## "pause" (Esc, or Start on a pad) opens the match menu. Rebinding will
-## replace this.
+## "pause" (Esc, or Start on a pad) opens the match menu. The player's own
+## bindings then replace its events (InputBindings.apply_to_input_map).
 static func ensure_actions() -> void:
 	if InputMap.has_action("pause"):
 		return
@@ -92,6 +92,18 @@ static func note(parent: Node, text: String, size: int = 16, colour := Color(UiS
 ## Gives an ordinary themed button (lacquer, hero or quiet) a visible focus
 ## ring, makes hovering focus it and adds the UI sounds.
 static func focusable(b: Button, radius: int = 24) -> Button:
+	focus_ring(b, radius)
+	b.mouse_entered.connect(func() -> void:
+		if not b.disabled and b.is_visible_in_tree():
+			b.grab_focus())
+	b.focus_entered.connect(tick)
+	b.pressed.connect(click)
+	return b
+
+
+## Only the gold focus ring, for a button that has its own sounds and hover
+## (the Room's buttons): keys and a gamepad can see where they are.
+static func focus_ring(b: Button, radius: int = 24) -> void:
 	b.focus_mode = Control.FOCUS_ALL
 	var ring := StyleBoxFlat.new()
 	ring.draw_center = false
@@ -104,12 +116,26 @@ static func focusable(b: Button, radius: int = 24) -> Button:
 	ring.expand_margin_bottom = 4
 	ring.anti_aliasing = true
 	b.add_theme_stylebox_override("focus", ring)
-	b.mouse_entered.connect(func() -> void:
-		if not b.disabled and b.is_visible_in_tree():
-			b.grab_focus())
-	b.focus_entered.connect(tick)
-	b.pressed.connect(click)
-	return b
+
+
+## Makes a custom-drawn tile (a fighter card, an Arena tile, the Room's big
+## switches) reachable by keys and a gamepad: it takes focus, the mouse over
+## it focuses it and leaving lets go, so `lit` (focused: bool) is the one
+## place it learns it is hovered or focused; ui_accept calls `press`.
+static func tile_focus(c: Control, lit: Callable, press: Callable) -> void:
+	c.focus_mode = Control.FOCUS_ALL
+	c.mouse_entered.connect(func() -> void:
+		if c.is_visible_in_tree() and not c.has_focus():
+			c.grab_focus())
+	c.mouse_exited.connect(func() -> void:
+		if c.has_focus():
+			c.release_focus())
+	c.focus_entered.connect(func() -> void: lit.call(true))
+	c.focus_exited.connect(func() -> void: lit.call(false))
+	c.gui_input.connect(func(event: InputEvent) -> void:
+		if event.is_action_pressed("ui_accept"):
+			c.accept_event()
+			press.call())
 
 
 ## A lacquer button from the panel theme, with the focus ring.

@@ -25,12 +25,9 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tooltip_text = "Twists: random happenings mid-round (coconuts, quakes, peaches, the gong)"
-	mouse_entered.connect(func() -> void:
-		_hover = true
-		queue_redraw())
-	mouse_exited.connect(func() -> void:
-		_hover = false
-		queue_redraw())
+	MenuKit.tile_focus(self, func(on: bool) -> void:
+		_hover = on
+		queue_redraw(), _flip)
 
 
 func set_pressed_no_signal(on: bool) -> void:
@@ -40,10 +37,14 @@ func set_pressed_no_signal(on: bool) -> void:
 func _gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-		button_pressed = not button_pressed
-		_boing = 1.0
-		toggled.emit(button_pressed)
+		_flip()
 		accept_event()
+
+
+func _flip() -> void:
+	button_pressed = not button_pressed
+	_boing = 1.0
+	toggled.emit(button_pressed)
 
 
 func _process(delta: float) -> void:

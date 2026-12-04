@@ -58,6 +58,15 @@ func set_picks(mine: String, picks: Dictionary, color: Color = UiStyle.GOLD) -> 
 		showcase.show_fighter(mine, _color, true, false, changed)
 
 
+## Puts the focus on the local player's fighter (keys and a gamepad start there).
+func focus_default() -> void:
+	var card := _cards.get(_mine) as FighterCard
+	if card == null and not _cards.is_empty():
+		card = _cards.values()[0]
+	if card != null and card.is_visible_in_tree():
+		card.grab_focus()
+
+
 ## The Room screen shows or hides: the showcase makes or frees its 3D.
 func set_active(on: bool) -> void:
 	if not on:

@@ -132,6 +132,18 @@ func _init() -> void:
 		test_room_rematch_vote,
 		test_room_end_match_early_is_no_rematch,
 		test_settings_persist_and_clamp,
+		test_bindings_defaults_and_labels,
+		test_bindings_save_and_load,
+		test_bindings_conflict_and_replace,
+		test_bindings_reset,
+		test_bindings_drive_the_pause_action,
+		test_gamepad_stick_shaping,
+		test_gamepad_maps_to_sim_input,
+		test_gamepad_fallback_aim,
+		test_gamepad_read_from_device,
+		test_input_prompts_follow_the_device,
+		test_rumble_for_events,
+		test_controls_tab_rebinds,
 		test_every_animal_has_a_shockwave_weaker_than_a_swing,
 		test_shockwave_bear_aftershock_falls_off,
 		test_shockwave_skips_the_fighter_the_strike_hit,
@@ -4365,6 +4377,509 @@ func test_settings_persist_and_clamp() -> void:
 	GameSettings.ensure_buses()
 	for bus: String in GameSettings.BUSES:
 		check(AudioServer.get_bus_index(bus) >= 0, "bus %s exists" % bus)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	done()
+
+
+# --- Controls: bindings, gamepad, prompts ----------------------------------------
+
+func test_bindings_defaults_and_labels() -> void:
+	print("bindings: defaults for both devices, and how a binding reads")
+	var kb := InputBindings.Device.KEYBOARD
+	var pad := InputBindings.Device.GAMEPAD
+	var b := InputBindings.new()
+	check(b.get_binding(kb, "move_up", 0) == InputBindings.key(KEY_W) and b.get_binding(kb, "move_up", 1) == InputBindings.key(KEY_UP),
+		"W and Up move up")
+	check(Array(b.bindings_of(kb, "swing")) == [InputBindings.mouse(MOUSE_BUTTON_LEFT)], "left mouse swings, its second slot is empty")
+	check(b.get_binding(kb, "dodge", 0) == InputBindings.key(KEY_SPACE), "Space dodges")
+	check(b.get_binding(pad, "swing", 0) == InputBindings.pad_axis(JOY_AXIS_TRIGGER_RIGHT), "the right trigger swings")
+	check(b.get_binding(pad, "pause", 0) == InputBindings.pad_button(JOY_BUTTON_START), "Start opens the match menu")
+	for device: int in [kb, pad]:
+		var seen := {}
+		var clash := false
+		for action in InputBindings.actions(device):
+			check(InputBindings.TITLES.has(action), "%s has a title" % action)
+			for binding in b.bindings_of(device, action):
+				clash = clash or seen.has(binding)
+				seen[binding] = true
+				check(InputBindings.valid(device, binding), "default %s is a binding of its device" % binding)
+		check(not clash, "no default binding does two things")
+	check(InputBindings.label(InputBindings.key(KEY_W)) == "W" and InputBindings.label(InputBindings.key(KEY_SPACE)) == "Space"
+		and InputBindings.label(InputBindings.key(KEY_ESCAPE)) == "Esc", "keys read W, Space, Esc")
+	check(InputBindings.label(InputBindings.mouse(MOUSE_BUTTON_RIGHT)) == "Right mouse", "a mouse button reads Right mouse")
+	check(InputBindings.label(InputBindings.pad_button(JOY_BUTTON_A)) == "A"
+		and InputBindings.label(InputBindings.pad_axis(JOY_AXIS_TRIGGER_RIGHT)) == "RT", "pad: A and RT")
+	check(InputBindings.label(InputBindings.pad_button(JOY_BUTTON_A), "playstation") == "Cross"
+		and InputBindings.label(InputBindings.pad_axis(JOY_AXIS_TRIGGER_LEFT), "playstation") == "L2"
+		and InputBindings.label(InputBindings.pad_button(JOY_BUTTON_A), "nintendo") == "B", "other controllers name their own buttons")
+	check(InputBindings.label("") == "—", "an empty slot reads as a dash")
+	check(not InputBindings.valid(kb, InputBindings.pad_button(0)) and not InputBindings.valid(pad, InputBindings.key(KEY_W))
+		and not InputBindings.valid(kb, "k:x") and not InputBindings.valid(kb, "nonsense")
+		and not InputBindings.valid(kb, InputBindings.mouse(MOUSE_BUTTON_WHEEL_UP))
+		and not InputBindings.valid(pad, InputBindings.pad_axis(JOY_AXIS_LEFT_X)),
+		"a device refuses the other's bindings, the wheel, a stick axis and nonsense")
+	# Events: what a pressed key, button or trigger would bind.
+	var k := InputEventKey.new()
+	k.physical_keycode = KEY_F
+	k.pressed = true
+	check(InputBindings.from_event(kb, k) == InputBindings.key(KEY_F) and InputBindings.from_event(pad, k) == "",
+		"a key press binds on the keyboard page only")
+	k.echo = true
+	check(InputBindings.from_event(kb, k) == "", "a key repeat binds nothing")
+	var jm := InputEventJoypadMotion.new()
+	jm.axis = JOY_AXIS_TRIGGER_LEFT
+	jm.axis_value = 0.9
+	check(InputBindings.from_event(pad, jm) == InputBindings.pad_axis(JOY_AXIS_TRIGGER_LEFT), "a pulled trigger binds")
+	jm.axis = JOY_AXIS_LEFT_X
+	check(InputBindings.from_event(pad, jm) == "", "a stick binds nothing")
+	var ev := InputBindings.to_event(InputBindings.pad_button(JOY_BUTTON_Y)) as InputEventJoypadButton
+	check(ev != null and ev.button_index == JOY_BUTTON_Y, "a binding makes its InputMap event")
+	done()
+
+
+func test_bindings_save_and_load() -> void:
+	print("bindings: saved in the settings file with the rest and read back; a broken file falls back")
+	var kb := InputBindings.Device.KEYBOARD
+	var pad := InputBindings.Device.GAMEPAD
+	var path := "user://test_bindings_%d.cfg" % Time.get_ticks_usec()
+	var a := GameSettings.new(path)
+	check(a.bindings.assign(kb, "dodge", 0, InputBindings.key(KEY_F)) == "", "Dodge moves to F")
+	check(a.bindings.assign(kb, "swing", 1, InputBindings.mouse(MOUSE_BUTTON_XBUTTON1)) == "", "Swing gains Mouse 4")
+	check(a.bindings.assign(pad, "signature", 0, InputBindings.pad_button(JOY_BUTTON_DPAD_UP)) == "", "pad Signature moves to D-pad up")
+	check(a.bindings.clear(kb, "signature", 1), "Signature's second key is emptied")
+	a.set_value("controls/stick_deadzone", 0.35, false)
+	a.set_value("controls/rumble", false, false)
+	a.set_value("audio/music", 0.4, false)
+	check(a.save_bindings() == OK, "saves")
+	var b := GameSettings.new(path)
+	b.load_file()
+	check(b.bindings.get_binding(kb, "dodge", 0) == InputBindings.key(KEY_F), "Dodge on F comes back")
+	check(b.bindings.get_binding(kb, "swing", 1) == InputBindings.mouse(MOUSE_BUTTON_XBUTTON1), "Swing's Mouse 4 comes back")
+	check(b.bindings.get_binding(pad, "signature", 0) == InputBindings.pad_button(JOY_BUTTON_DPAD_UP), "the pad's Signature comes back")
+	check(b.bindings.get_binding(kb, "signature", 1) == "" and b.bindings.get_binding(kb, "signature", 0) == InputBindings.key(KEY_E),
+		"an emptied slot stays empty, its neighbour untouched")
+	check(b.bindings.get_binding(kb, "move_up", 0) == InputBindings.key(KEY_W), "untouched actions keep their defaults")
+	check(is_equal_approx(b.stick_deadzone(), 0.35) and not b.rumble_on(), "the deadzone and the rumble switch come back")
+	check(is_equal_approx(float(b.get_value("audio/music")), 0.4), "the other settings share the file")
+	b.set_value("audio/music", 0.6)  # any other setting saved must keep the bindings
+	var c := GameSettings.new(path)
+	c.load_file()
+	check(c.bindings.get_binding(kb, "dodge", 0) == InputBindings.key(KEY_F), "saving another setting keeps the bindings")
+	# A hand-edited file: nonsense, the other device's binding, one key on two actions, no menu button.
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("keys", "dodge", ["rubbish", InputBindings.pad_button(JOY_BUTTON_A)])
+	cfg.set_value("keys", "parry", [InputBindings.key(KEY_G), InputBindings.key(KEY_G), InputBindings.key(KEY_H)])
+	cfg.set_value("keys", "signature", [InputBindings.key(KEY_G), 7])
+	cfg.set_value("keys", "swing", "left")
+	cfg.set_value("keys", "pause", [])
+	cfg.set_value("keys", "move_up", [InputBindings.key(KEY_ESCAPE), ""])
+	cfg.set_value("controls", "stick_deadzone", 5.0)
+	cfg.erase_section_key("pad", "swing")
+	cfg.save(path)
+	var d := GameSettings.new(path)
+	d.load_file()
+	check(d.bindings.bindings_of(kb, "dodge").is_empty(), "nonsense and a pad button are dropped from the keyboard")
+	check(Array(d.bindings.bindings_of(kb, "parry")) == [InputBindings.key(KEY_G)], "a doubled key is kept once, a third slot ignored")
+	check(d.bindings.bindings_of(kb, "signature").is_empty(), "a key two actions claim stays with the first")
+	check(d.bindings.bindings_of(kb, "swing").is_empty(), "a value that is not a list binds nothing")
+	check(Array(d.bindings.bindings_of(kb, "pause")) == [InputBindings.key(KEY_ESCAPE)]
+		and d.bindings.bindings_of(kb, "move_up").is_empty(), "the match menu takes Esc back rather than have no key")
+	check(d.bindings.get_binding(pad, "swing", 0) == InputBindings.pad_axis(JOY_AXIS_TRIGGER_RIGHT), "an action missing from the file keeps its default")
+	check(is_equal_approx(d.stick_deadzone(), GameSettings.DEADZONE_MAX), "an out-of-range deadzone clamps")
+	var e := GameSettings.new("user://no_such_settings_%d.cfg" % Time.get_ticks_usec())
+	e.load_file()
+	check(e.bindings.is_default(kb) and e.bindings.is_default(pad), "no file: the defaults")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	done()
+
+
+func test_bindings_conflict_and_replace() -> void:
+	print("bindings: a key another action has is a conflict until it is taken over")
+	var kb := InputBindings.Device.KEYBOARD
+	var pad := InputBindings.Device.GAMEPAD
+	var b := InputBindings.new()
+	var fired := [0]
+	b.changed.connect(func() -> void: fired[0] += 1)
+	var space := InputBindings.key(KEY_SPACE)
+	check(b.conflict(kb, "parry", space) == "dodge", "Space is Dodge's")
+	check(b.conflict(kb, "dodge", space) == "" and b.conflict(kb, "parry", InputBindings.key(KEY_F)) == "",
+		"an action's own key, and a free key, are no conflict")
+	check(b.assign(kb, "parry", 0, space) == "dodge", "binding Space to Parry reports Dodge")
+	check(b.get_binding(kb, "parry", 0) == InputBindings.key(KEY_SHIFT) and b.get_binding(kb, "dodge", 0) == space and fired[0] == 0,
+		"and changes nothing")
+	check(b.assign(kb, "parry", 0, space, true) == "", "taking it over works")
+	check(b.get_binding(kb, "parry", 0) == space and b.bindings_of(kb, "dodge").is_empty() and fired[0] == 1,
+		"Parry has Space, Dodge lost it")
+	check(b.conflict(pad, "swing", InputBindings.pad_button(JOY_BUTTON_A)) == "dodge"
+		and b.conflict(kb, "swing", InputBindings.key(KEY_E)) == "signature", "each device has its own conflicts")
+	# The same binding in an action's other slot moves rather than doubles.
+	check(b.assign(kb, "move_up", 1, InputBindings.key(KEY_W)) == "" and Array(b.bindings_of(kb, "move_up")) == [InputBindings.key(KEY_W)]
+		and b.get_binding(kb, "move_up", 1) == InputBindings.key(KEY_W), "a key moved between an action's slots is kept once")
+	# The match menu keeps a binding.
+	var esc := InputBindings.key(KEY_ESCAPE)
+	check(not b.clear(kb, "pause", 0) and b.get_binding(kb, "pause", 0) == esc, "the match menu's only key cannot be emptied")
+	check(b.assign(kb, "dodge", 0, esc, true) == "pause" and b.get_binding(kb, "pause", 0) == esc
+		and b.bindings_of(kb, "dodge").is_empty(), "nor taken over by another action")
+	check(b.assign(kb, "pause", 1, InputBindings.key(KEY_P)) == "" and b.assign(kb, "dodge", 0, esc, true) == ""
+		and Array(b.bindings_of(kb, "pause")) == [InputBindings.key(KEY_P)], "with a second key it can be")
+	check(b.clear(kb, "dodge", 0) and b.clear(kb, "dodge", 1), "other actions can be left with nothing")
+	check(b.assign(kb, "swing", 0, InputBindings.pad_button(JOY_BUTTON_A)) != "" and b.assign(kb, "swing", 5, space) != ""
+		and b.assign(kb, "no_such", 0, space) != "" and b.assign(pad, "move_up", 0, InputBindings.pad_button(JOY_BUTTON_A)) != "",
+		"a wrong device, slot or action is refused")
+	done()
+
+
+func test_bindings_reset() -> void:
+	print("bindings: reset to defaults, one device at a time")
+	var kb := InputBindings.Device.KEYBOARD
+	var pad := InputBindings.Device.GAMEPAD
+	var b := InputBindings.new()
+	check(b.is_default(kb) and b.is_default(pad), "fresh bindings are the defaults")
+	b.assign(kb, "dodge", 0, InputBindings.key(KEY_F))
+	b.assign(kb, "parry", 0, InputBindings.key(KEY_SPACE), true)
+	b.assign(pad, "dodge", 0, InputBindings.pad_button(JOY_BUTTON_Y), true)
+	check(not b.is_default(kb) and not b.is_default(pad), "changed on both")
+	b.reset(kb)
+	check(b.is_default(kb) and b.get_binding(kb, "dodge", 0) == InputBindings.key(KEY_SPACE), "the keyboard is back to its defaults")
+	check(not b.is_default(pad) and b.get_binding(pad, "dodge", 0) == InputBindings.pad_button(JOY_BUTTON_Y), "the gamepad is left alone")
+	b.reset(pad)
+	check(b.is_default(pad), "then the gamepad too")
+	# A reset is saved like any change.
+	var path := "user://test_bindings_reset_%d.cfg" % Time.get_ticks_usec()
+	var a := GameSettings.new(path)
+	a.bindings.assign(kb, "dodge", 0, InputBindings.key(KEY_F))
+	a.save_bindings()
+	a.bindings.reset(kb)
+	a.save_bindings()
+	var c := GameSettings.new(path)
+	c.load_file()
+	check(c.bindings.is_default(kb), "a saved reset reads back as the defaults")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	done()
+
+
+func test_bindings_drive_the_pause_action() -> void:
+	print("bindings: the InputMap's pause action follows both devices' match menu bindings")
+	var b := InputBindings.new()
+	b.assign(InputBindings.Device.KEYBOARD, "pause", 1, InputBindings.key(KEY_P))
+	b.assign(InputBindings.Device.GAMEPAD, "pause", 1, InputBindings.pad_axis(JOY_AXIS_TRIGGER_LEFT), true)
+	b.apply_to_input_map()
+	var p := InputEventKey.new()
+	p.physical_keycode = KEY_P
+	p.pressed = true
+	var w := InputEventKey.new()
+	w.physical_keycode = KEY_W
+	w.pressed = true
+	var start := InputEventJoypadButton.new()
+	start.device = 3
+	start.button_index = JOY_BUTTON_START
+	start.pressed = true
+	var lt := InputEventJoypadMotion.new()
+	lt.axis = JOY_AXIS_TRIGGER_LEFT
+	lt.axis_value = 1.0
+	check(p.is_action_pressed("pause") and not w.is_action_pressed("pause"), "P opens the match menu, W does not")
+	check(start.is_action_pressed("pause") and lt.is_action("pause"), "Start on any pad, and the left trigger, do too")
+	InputBindings.new().apply_to_input_map()
+	check(not p.is_action_pressed("pause") and InputMap.action_get_events("pause").size() == 2, "back to Esc and Start")
+	done()
+
+
+func test_gamepad_stick_shaping() -> void:
+	print("gamepad: deadzone and response shape a stick")
+	check(GamepadInput.shape_stick(Vector2(0.15, 0.1), 0.2) == Vector2.ZERO, "inside the deadzone: nothing")
+	check(GamepadInput.shape_stick(Vector2(0.15, 0.1), 0.1) != Vector2.ZERO, "a smaller deadzone lets it through")
+	var just := GamepadInput.shape_stick(Vector2(0.21, 0.0), 0.2)
+	check(just.x > 0.0 and just.x < 0.05, "just past the deadzone starts from nearly nothing (no jump)")
+	check(is_equal_approx(GamepadInput.shape_stick(Vector2(1.0, 0.0), 0.2).x, 1.0)
+		and is_equal_approx(GamepadInput.shape_stick(Vector2(0.96, 0.0), 0.2).x, 1.0), "the rim is full, a worn stick's too")
+	check(GamepadInput.shape_stick(Vector2(1.0, 1.0), 0.2).length() <= 1.0001, "a corner is no faster than full")
+	var half := GamepadInput.shape_stick(Vector2(0.0, -0.6), 0.2)
+	var soft := GamepadInput.shape_stick(Vector2(0.0, -0.6), 0.2, 1.0)
+	check(half.x == 0.0 and half.y < 0.0 and soft.y < 0.0 and absf(soft.y) < absf(half.y), "a softer response gives less at half travel, same direction")
+	var dir := GamepadInput.shape_stick(Vector2(0.3, -0.4), 0.2, 0.5)
+	check(absf(dir.angle_to(Vector2(0.3, -0.4))) < 0.0001, "shaping keeps the stick's direction")
+	done()
+
+
+func test_gamepad_maps_to_sim_input() -> void:
+	print("gamepad: sticks and buttons become the same InputFrame the keyboard makes, packed the same on every peer")
+	var s := GameSettings.new("user://unused_%d.cfg" % Time.get_ticks_usec())
+	var f := InputFrame.new()
+	GamepadInput.fill(f, Vector2(1.0, 0.0), Vector2(0.0, -1.0), {"swing": true, "parry": true}, s)
+	check(f.move.is_equal_approx(Vector2(1, 0)), "left stick right: move along +x")
+	check(f.aim.is_equal_approx(Vector2(0, -1)), "right stick up: aim up the Arena (-z)")
+	check(f.swing and f.parry and not f.dodge and not f.signature and not f.quit, "held buttons, and only those")
+	# The same frame as a keyboard player pressing D and aiming up with the mouse.
+	var kf := frame(Vector2(1, 0), Vector2(0, -1), true, false, true)
+	check(f.pack() == kf.pack(), "it packs to the very int the keyboard's frame does")
+	var q := InputFrame.unpack(f.pack())
+	check(q.pack() == f.pack(), "and survives the trip to the other peers unchanged")
+	# Analogue: half a stick walks slower, and stays inside the packed range.
+	var g := InputFrame.new()
+	GamepadInput.fill(g, Vector2(0.0, 0.55), Vector2.ZERO, {"dodge": true, "signature": true}, s)
+	check(g.move.x == 0.0 and g.move.y > 0.2 and g.move.y < 0.8, "half a stick down: a slower walk toward +z")
+	check(g.dodge and g.signature and not g.swing and not g.parry, "Dodge and Signature held")
+	check(g.aim.is_equal_approx(Vector2(0, 1)), "right stick idle: the aim follows the move direction")
+	var gq := g.quantized()
+	check(absf(gq.move.y - g.move.y) <= 0.5 / InputFrame.MOVE_STEPS + 0.0001 and gq.dodge and gq.signature, "its packed form is the stick to within a step")
+	var idle := InputFrame.new()
+	GamepadInput.fill(idle, Vector2(0.05, -0.08), Vector2(0.1, 0.1), {}, s)
+	check(idle.pack() == InputFrame.NEUTRAL, "a drifting pad at rest is the idle frame")
+	# The settings reach the mapping.
+	s.set_value("controls/stick_deadzone", 0.6, false)
+	var dz := InputFrame.new()
+	GamepadInput.fill(dz, Vector2(0.0, 0.55), Vector2.ZERO, {}, s)
+	check(dz.move == Vector2.ZERO, "a bigger deadzone setting stills the same stick")
+	s.set_value("controls/aim_deadzone", 0.05, false)
+	GamepadInput.fill(dz, Vector2.ZERO, Vector2(0.1, 0.1), {}, s)
+	check(dz.aim.is_equal_approx(Vector2(1, 1).normalized()), "a smaller aim deadzone lets a light aim through")
+	# Two fighters driven by the same pad states stay in step tick for tick: one
+	# from the raw frames, one from their packed ints (what a remote peer simulates).
+	var s2 := GameSettings.new("user://unused_%d.cfg" % Time.get_ticks_usec())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var sim_a := fight(Vector3(-2, 0, 0), Vector3(2, 0, 0))
+	var sim_b := fight(Vector3(-2, 0, 0), Vector3(2, 0, 0))
+	var same := true
+	for i in 240:
+		var pf := InputFrame.new()
+		GamepadInput.fill(pf, Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)),
+			Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)),
+			{"swing": rng.randf() < 0.5, "dodge": rng.randf() < 0.05, "parry": rng.randf() < 0.1}, s2,
+			Vector2((sim_a.fighters[1] as Fighter).pos.x, (sim_a.fighters[1] as Fighter).pos.z), [Vector2(2, 0)] as Array[Vector2])
+		var packed := pf.pack()
+		sim_a.step({1: InputFrame.unpack(packed), 2: InputFrame.new()})
+		sim_b.step({1: InputFrame.unpack(InputFrame.unpack(packed).pack()), 2: InputFrame.new()})
+		same = same and (sim_a.fighters[1] as Fighter).to_array() == (sim_b.fighters[1] as Fighter).to_array()
+	check(same, "240 ticks of gamepad input simulate identically from the packed frames")
+	done()
+
+
+func test_gamepad_fallback_aim() -> void:
+	print("gamepad: with the right stick idle the aim follows the move stick, and aim assist finds a near opponent")
+	var none: Array[Vector2] = []
+	check(GamepadInput.fallback_aim(Vector2.ZERO, Vector2.ZERO, none, true) == Vector2.ZERO, "standing with nobody near: keep facing")
+	check(GamepadInput.fallback_aim(Vector2(0, -0.8), Vector2.ZERO, none, true).is_equal_approx(Vector2(0, -1)), "moving: face the way it goes")
+	check(GamepadInput.fallback_aim(Vector2(0.1, 0), Vector2.ZERO, none, true) == Vector2.ZERO, "a creeping stick does not turn the fighter")
+	var foes: Array[Vector2] = [Vector2(3, 0.5), Vector2(-2, 0)]
+	var ahead := GamepadInput.fallback_aim(Vector2(1, 0), Vector2.ZERO, foes, true)
+	check(ahead.is_equal_approx(Vector2(3, 0.5).normalized()), "moving right: the aim settles on the opponent ahead, not the nearer one behind")
+	check(GamepadInput.fallback_aim(Vector2(0, 1), Vector2.ZERO, foes, true).is_equal_approx(Vector2(0, 1)),
+		"moving where nobody is: the plain move direction")
+	check(GamepadInput.fallback_aim(Vector2.ZERO, Vector2.ZERO, foes, true).is_equal_approx(Vector2(-1, 0)), "standing still: the nearest opponent, wherever it is")
+	check(GamepadInput.fallback_aim(Vector2(1, 0), Vector2.ZERO, foes, false).is_equal_approx(Vector2(1, 0))
+		and GamepadInput.fallback_aim(Vector2.ZERO, Vector2.ZERO, foes, false) == Vector2.ZERO, "assist off: only the move direction")
+	var far: Array[Vector2] = [Vector2(GamepadInput.ASSIST_RANGE + 1.0, 0)]
+	check(GamepadInput.fallback_aim(Vector2.ZERO, Vector2.ZERO, far, true) == Vector2.ZERO, "an opponent out of range is left alone")
+	check(GamepadInput.fallback_aim(Vector2.ZERO, Vector2(5, 5), [Vector2(5, 3)] as Array[Vector2], true).is_equal_approx(Vector2(0, -1)),
+		"the aim is measured from the fighter's own spot")
+	# The right stick always wins over the assist.
+	var s := GameSettings.new("user://unused_%d.cfg" % Time.get_ticks_usec())
+	var f := InputFrame.new()
+	GamepadInput.fill(f, Vector2(1, 0), Vector2(0, 1), {}, s, Vector2.ZERO, foes)
+	check(f.aim.is_equal_approx(Vector2(0, 1)), "a pushed right stick is the aim, whoever is near")
+	GamepadInput.fill(f, Vector2(1, 0), Vector2.ZERO, {}, s, Vector2.ZERO, foes)
+	check(f.aim.is_equal_approx(Vector2(3, 0.5).normalized()), "let go, the assist takes over")
+	s.set_value("controls/aim_assist", false, false)
+	GamepadInput.fill(f, Vector2(1, 0), Vector2.ZERO, {}, s, Vector2.ZERO, foes)
+	check(f.aim.is_equal_approx(Vector2(1, 0)), "the setting turns the assist off")
+	done()
+
+
+func test_gamepad_read_from_device() -> void:
+	print("gamepad: read from Godot's Input through the player's bindings")
+	var pad := 6  # a device id nothing real has
+	var s := GameSettings.new("user://unused_%d.cfg" % Time.get_ticks_usec())
+	var send := func(axis: int, value: float) -> void:
+		var m := InputEventJoypadMotion.new()
+		m.device = pad
+		m.axis = axis as JoyAxis
+		m.axis_value = value
+		Input.parse_input_event(m)
+	var press := func(button: int, on: bool) -> void:
+		var e := InputEventJoypadButton.new()
+		e.device = pad
+		e.button_index = button as JoyButton
+		e.pressed = on
+		Input.parse_input_event(e)
+	send.call(JOY_AXIS_LEFT_X, -1.0)
+	send.call(JOY_AXIS_RIGHT_Y, 1.0)
+	send.call(JOY_AXIS_TRIGGER_RIGHT, 0.9)
+	press.call(JOY_BUTTON_A, true)
+	Input.flush_buffered_events()
+	var f := InputFrame.new()
+	GamepadInput.read(f, pad, s, Vector2.ZERO, [] as Array[Vector2])
+	check(f.move.is_equal_approx(Vector2(-1, 0)) and f.aim.is_equal_approx(Vector2(0, 1)), "the sticks arrive: move left, aim down")
+	check(f.swing and f.dodge and not f.parry and not f.signature, "RT swings and A dodges by default")
+	check(s.bindings.held(InputBindings.Device.GAMEPAD, "swing", pad) and not s.bindings.held(InputBindings.Device.GAMEPAD, "swing", pad + 1),
+		"only that pad is read")
+	# Rebound: A now parries, Dodge keeps LB.
+	s.bindings.assign(InputBindings.Device.GAMEPAD, "parry", 0, InputBindings.pad_button(JOY_BUTTON_A), true)
+	var g := InputFrame.new()
+	GamepadInput.read(g, pad, s, Vector2.ZERO, [] as Array[Vector2])
+	check(g.parry and not g.dodge and g.swing, "after rebinding A to Parry the same press parries")
+	send.call(JOY_AXIS_TRIGGER_RIGHT, 0.2)
+	press.call(JOY_BUTTON_A, false)
+	send.call(JOY_AXIS_LEFT_X, 0.0)
+	send.call(JOY_AXIS_RIGHT_Y, 0.0)
+	Input.flush_buffered_events()
+	var h := InputFrame.new()
+	GamepadInput.read(h, pad, s, Vector2.ZERO, [] as Array[Vector2])
+	check(h.pack() == InputFrame.NEUTRAL, "let go (a trigger barely touched): the idle frame")
+	done()
+
+
+func test_input_prompts_follow_the_device() -> void:
+	print("prompts: button names follow the device used last and the player's bindings")
+	var kept := GameSettings._current
+	var kept_pad := InputPrompts.gamepad
+	GameSettings._current = GameSettings.new("user://unused_%d.cfg" % Time.get_ticks_usec())
+	InputPrompts.use_keyboard()
+	check(InputPrompts.label("dodge") == "Space" and InputPrompts.label("swing") == "Left mouse", "keyboard: Space and Left mouse")
+	check(InputPrompts.label("move") == "WASD" and InputPrompts.label("aim") == "Mouse", "WASD to move, the mouse to aim")
+	check(InputPrompts.labels("signature") == "E / Q" and InputPrompts.label("accept") == "Enter" and InputPrompts.label("back") == "Esc",
+		"both Signature keys, and the menu keys")
+	var rev := InputPrompts.revision
+	var stick := InputEventJoypadMotion.new()
+	stick.device = 0
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.2
+	InputPrompts.note_event(stick)
+	check(not InputPrompts.gamepad and InputPrompts.revision == rev, "a drifting stick is not using the gamepad")
+	var press := InputEventJoypadButton.new()
+	press.device = 0
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	InputPrompts.note_event(press)
+	check(InputPrompts.gamepad and InputPrompts.revision == rev + 1, "a pad button is")
+	InputPrompts.pad_style = "xbox"
+	check(InputPrompts.label("dodge") == "A" and InputPrompts.label("swing") == "RT" and InputPrompts.labels("parry") == "LT / B",
+		"gamepad: A, RT, LT / B")
+	check(InputPrompts.label("move") == "Left stick" and InputPrompts.label("aim") == "Right stick"
+		and InputPrompts.label("accept") == "A" and InputPrompts.label("back") == "B" and InputPrompts.label("pause") == "Menu",
+		"sticks, and the menu buttons")
+	check(InputPrompts.label_on(InputBindings.Device.KEYBOARD, "dodge") == "Space", "another device's names can still be asked for")
+	InputPrompts.note_event(press)
+	check(InputPrompts.revision == rev + 1, "the same device again changes nothing")
+	var nudge := InputEventMouseMotion.new()
+	nudge.relative = Vector2(1, 1)
+	InputPrompts.note_event(nudge)
+	check(InputPrompts.gamepad, "a nudged mouse is not using the mouse")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_W
+	key.pressed = true
+	InputPrompts.note_event(key)
+	check(not InputPrompts.gamepad and InputPrompts.revision == rev + 2, "a key press is back on the keyboard")
+	# Rebinding changes the prompt.
+	GameSettings._current.bindings.assign(InputBindings.Device.KEYBOARD, "dodge", 0, InputBindings.key(KEY_F))
+	GameSettings._current.bindings.assign(InputBindings.Device.KEYBOARD, "move_up", 0, InputBindings.key(KEY_UP))
+	check(InputPrompts.label("dodge") == "F" and InputPrompts.label("move") == "Up A S D", "rebound keys show at once")
+	check(InputPrompts.style_of("PS5 Controller") == "playstation" and InputPrompts.style_of("Nintendo Switch Pro Controller") == "nintendo"
+		and InputPrompts.style_of("Xbox Series Controller") == "xbox" and InputPrompts.style_of("") == "xbox", "controller families by name")
+	GameSettings._current = kept
+	InputPrompts.gamepad = kept_pad
+	done()
+
+
+func test_rumble_for_events() -> void:
+	print("rumble: hits, Parries, Smashes and the own Ring-out, only for the local fighter")
+	var given := GamepadInput.rumble_for({"t": "hit", "by": 1, "to": 2, "c": 0.5}, 1)
+	var taken := GamepadInput.rumble_for({"t": "hit", "by": 1, "to": 2, "c": 0.5}, 2)
+	var smashed := GamepadInput.rumble_for({"t": "hit", "by": 1, "to": 2, "c": 1.0, "smash": true}, 2)
+	var smasher := GamepadInput.rumble_for({"t": "hit", "by": 1, "to": 2, "c": 1.0, "smash": true}, 1)
+	check(given.size() == 3 and taken.size() == 3, "a hit rumbles both the one who lands it and the one who takes it")
+	check(float(taken[1]) > float(given[1]), "taking a hit is the heavier")
+	check(float(smashed[0]) + float(smashed[1]) > float(taken[0]) + float(taken[1]) and float(smashed[2]) > float(taken[2]),
+		"a Smash is stronger and longer than a hit")
+	check(float(smasher[1]) > float(given[1]), "landing a Smash is felt too")
+	check(GamepadInput.rumble_for({"t": "hit", "by": 1, "to": 2, "c": 1.0, "smash": true}, 3).is_empty(), "someone else's hit: nothing")
+	check(not GamepadInput.rumble_for({"t": "parry", "by": 2, "to": 1}, 1).is_empty()
+		and GamepadInput.rumble_for({"t": "parry", "by": 2, "to": 1}, 3).is_empty(), "a Parry, for the two in it")
+	check(GamepadInput.rumble_for({"t": "parry", "by": 2, "to": 1, "smash": true}, 1) == GamepadInput.RUMBLE_SMASH_TAKEN,
+		"a Smash off a Parry is a Smash")
+	check(not GamepadInput.rumble_for({"t": "ringout", "id": 1}, 1).is_empty() and GamepadInput.rumble_for({"t": "ringout", "id": 2}, 1).is_empty(),
+		"the own Ring-out only")
+	check(GamepadInput.rumble_for({"t": "swing", "id": 1}, 1).is_empty(), "other events: nothing")
+	for r: Array in [given, taken, smashed, smasher]:
+		check(float(r[0]) <= 1.0 and float(r[1]) <= 1.0 and float(r[2]) > 0.0 and float(r[2]) < 1.0, "motor strengths within 0..1, a short burst")
+	# The setting and the device gate it (no pad is rumbled in this test either way).
+	var kept := GameSettings._current
+	var kept_pad := InputPrompts.gamepad
+	GameSettings._current = GameSettings.new("user://unused_%d.cfg" % Time.get_ticks_usec())
+	check(GameSettings._current.rumble_on(), "rumble is on by default")
+	GameSettings._current.set_value("controls/rumble", false, false)
+	check(not GameSettings._current.rumble_on(), "and can be switched off")
+	InputPrompts.gamepad = false
+	GamepadInput.rumble_event({"t": "hit", "by": 1, "to": 2, "c": 1.0, "smash": true}, 2)  # must simply not fail
+	GameSettings._current = kept
+	InputPrompts.gamepad = kept_pad
+	done()
+
+
+func test_controls_tab_rebinds() -> void:
+	print("controls tab: listening for a key, a conflict asks twice, reset, all saved to the settings file")
+	var kb := InputBindings.Device.KEYBOARD
+	var kept := GameSettings._current
+	var kept_pad := InputPrompts.gamepad
+	var path := "user://test_controls_tab_%d.cfg" % Time.get_ticks_usec()
+	GameSettings._current = GameSettings.new(path)
+	InputPrompts.gamepad = false
+	var tab := ControlsTab.new()
+	tab._ready()  # built by hand: no scene tree runs during the tests
+	var slot := tab._slots[ControlsTab._slot_key(kb, "dodge", 0)] as Button
+	var pad_slot := tab._slots[ControlsTab._slot_key(InputBindings.Device.GAMEPAD, "dodge", 0)] as Button
+	check(slot != null and slot.text == "Space" and pad_slot.text == "A", "the slots show the bindings")
+	check(tab._pages[kb].visible and not tab._pages[InputBindings.Device.GAMEPAD].visible, "it opens on the device in hand")
+	slot.pressed.emit()
+	check(tab.is_listening() and slot.text == "Press a key…", "choosing a slot listens")
+	tab.take(InputBindings.key(KEY_F))
+	check(not tab.is_listening() and slot.text == "F", "a free key is bound at once")
+	var saved := GameSettings.new(path)
+	saved.load_file()
+	check(saved.bindings.get_binding(kb, "dodge", 0) == InputBindings.key(KEY_F), "and saved to the settings file")
+	# A conflict: E is the Signature's.
+	slot.pressed.emit()
+	tab.take(InputBindings.key(KEY_E))
+	check(tab.is_listening() and tab._status.text.contains("Signature")
+		and GameSettings._current.bindings.get_binding(kb, "dodge", 0) == InputBindings.key(KEY_F), "a key in use is named and nothing changes")
+	tab.take(InputBindings.key(KEY_E))
+	var sig_slot := tab._slots[ControlsTab._slot_key(kb, "signature", 0)] as Button
+	check(not tab.is_listening() and slot.text == "E" and sig_slot.text == "—", "pressed again, it moves over")
+	# A key event while listening is taken and goes no further.
+	slot.pressed.emit()
+	var k := InputEventKey.new()
+	k.physical_keycode = KEY_G
+	k.pressed = true
+	tab.handle_event(k)
+	check(slot.text == "G" and not tab.is_listening(), "a key press while listening binds it")
+	slot.pressed.emit()
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	tab.handle_event(esc)
+	check(not tab.is_listening() and slot.text == "G", "Esc cancels the listening")
+	slot.pressed.emit()
+	var del := InputEventKey.new()
+	del.physical_keycode = KEY_BACKSPACE
+	del.pressed = true
+	tab.handle_event(del)
+	check(slot.text == "—" and GameSettings._current.bindings.bindings_of(kb, "dodge").is_empty(), "Backspace empties the slot")
+	var pause_slot := tab._slots[ControlsTab._slot_key(kb, "pause", 0)] as Button
+	pause_slot.pressed.emit()
+	tab.handle_event(del)
+	check(pause_slot.text == "Esc" and not tab.is_listening(), "but not the match menu's only key")
+	pause_slot.pressed.emit()
+	tab.handle_event(esc)
+	check(pause_slot.text == "Esc" and not tab.is_listening(), "and Esc can be bound to the match menu")
+	tab._reset(kb)
+	check(slot.text == "Space" and sig_slot.text == "E" and GameSettings._current.bindings.is_default(kb), "reset puts the defaults back")
+	saved = GameSettings.new(path)
+	saved.load_file()
+	check(saved.bindings.is_default(kb), "and saves them")
+	tab.free()
+	GameSettings._current = kept
+	InputPrompts.gamepad = kept_pad
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	done()
 

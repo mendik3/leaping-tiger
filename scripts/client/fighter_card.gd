@@ -4,8 +4,8 @@ extends PanelContainer
 ## paper-cut over a splash of its own colour, from assets/icons/spirits/), a
 ## badge for its Signature, dots in the colours of the players who picked it,
 ## its name (its title, wrapped onto two lines and shrunk to fit, so every card
-## keeps the same width) and, under it, the animal and its archetype. Client only. Emits `chosen` when clicked and `hovered` while
-## the mouse is on it.
+## keeps the same width) and, under it, the animal and its archetype. Client only. Emits `chosen` when clicked
+## (or ui_accept on it) and `hovered` while the mouse is on it or it has the focus.
 
 signal chosen(animal: String)
 signal hovered(animal: String, inside: bool)
@@ -84,14 +84,11 @@ func setup(animal_name: String) -> void:
 	arch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(arch)
 
-	mouse_entered.connect(func() -> void:
-		_hover = true
-		hovered.emit(animal, true)
-		_restyle())
-	mouse_exited.connect(func() -> void:
-		_hover = false
-		hovered.emit(animal, false)
-		_restyle())
+	# Hovered or focused (keys, gamepad) is one thing: lit.
+	MenuKit.tile_focus(self, func(on: bool) -> void:
+		_hover = on
+		hovered.emit(animal, on)
+		_restyle(), func() -> void: chosen.emit(animal))
 	resized.connect(func() -> void: pivot_offset = size * 0.5)
 	_restyle()
 

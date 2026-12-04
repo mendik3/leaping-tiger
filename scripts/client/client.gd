@@ -139,6 +139,10 @@ var _teams_button: Button  ## Free-for-all / Teams 2v2 (glossary: Team)
 var _fighter_select: FighterSelect
 var _arena_select: ArenaPicker
 var _start_button: Button
+var _leave_button: Button
+var _help: RichTextLabel  ## the controls along the foot of the HUD
+var _prompt_revision: int = -1  ## InputPrompts.revision the HUD's button names were last written for
+var _stale_held: Dictionary = {}  ## action -> true: held since a menu was open, ignored until let go
 var _start_pulse: Tween
 var _hud: Control
 var _hud_rows: HBoxContainer  ## one BalanceGauge per player
@@ -169,6 +173,7 @@ func _ready() -> void:
 		GameSettings.path_override = String(opts["settings"])
 	GameSettings.keep_window = opts.has("window-size")
 	MenuKit.ensure_actions()
+	GameSettings.current().bindings.apply_to_input_map()  # the player's own match menu button
 	# --window-size WxH: a plain window of that size, for checking layouts (debugging).
 	if opts.has("window-size"):
 		var wh := String(opts["window-size"]).split("x")
@@ -536,6 +541,8 @@ func _on_snapshot(data: Dictionary) -> void:
 ## Effects and sounds for one event of the round (RoundSim.events).
 func _on_event(ev: Dictionary, data: Dictionary) -> void:
 	var mine := int(ev.get("id", ev.get("by", -1))) == my_id
+	if not is_bot and _director == null:
+		GamepadInput.rumble_event(ev, my_id)  # hits, Parries, Smashes and the own Ring-out
 	match String(ev["t"]):
 		"fight":
 			# The gong and the referee's "Hajime!" (begin).
@@ -1069,7 +1076,9 @@ func _physics_process(_delta: float) -> void:
 	var f := InputFrame.new()
 	f.seq = _seq
 	_seq += 1
-	if is_bot:
+	if is_bot and opts.has("pad-bot"):
+		_pad_bot_input(f)
+	elif is_bot:
 		if not opts.has("idle"):  # --idle: a training dummy that just stands there
 			_bot_input(f)
 	else:
@@ -1086,17 +1095,39 @@ func _pull_snapshot() -> void:
 	_on_snapshot(s.snapshot(my_id))
 
 
+## The player's own input for this tick, from the device used last
+## (InputPrompts): the keyboard and mouse, or a gamepad (GamepadInput), each
+## through the player's bindings. Either way it is one InputFrame.
 func _human_input(f: InputFrame) -> void:
 	if _pause.visible or _settings_menu.visible:
-		return  # the match menu is open: the fighter stands (the match goes on)
+		# The match menu is open: the fighter stands (the match goes on), and what
+		# is held when it closes (the button that closed it) waits to be let go.
+		for action: String in ["swing", "dodge", "parry", "signature"]:
+			_stale_held[action] = true
+		return
+	var settings := GameSettings.current()
+	if InputPrompts.gamepad:
+		GamepadInput.read(f, InputPrompts.pad_id, settings, Vector2(_own_pos.x, _own_pos.z), _aim_targets())
+	else:
+		_keyboard_input(f, settings.bindings)
+	if not _stale_held.is_empty():
+		for action: String in _stale_held.keys():
+			if bool(f.get(action)):
+				f.set(action, false)
+			else:
+				_stale_held.erase(action)
+
+
+func _keyboard_input(f: InputFrame, b: InputBindings) -> void:
+	var kb := InputBindings.Device.KEYBOARD
 	var mv := Vector2.ZERO
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+	if b.held(kb, "move_up"):
 		mv.y -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+	if b.held(kb, "move_down"):
 		mv.y += 1.0
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+	if b.held(kb, "move_left"):
 		mv.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+	if b.held(kb, "move_right"):
 		mv.x += 1.0
 	f.move = mv.normalized()
 	var mouse := get_viewport().get_mouse_position()
@@ -1107,11 +1138,25 @@ func _human_input(f: InputFrame) -> void:
 		var aim := Vector2(h.x - _own_pos.x, h.z - _own_pos.z)
 		if aim.length() > 0.1:
 			f.aim = aim.normalized()
-	f.swing = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	f.dodge = Input.is_key_pressed(KEY_SPACE)
-	f.parry = Input.is_key_pressed(KEY_SHIFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	f.signature = Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_Q) \
-		or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
+	f.swing = b.held(kb, "swing")
+	f.dodge = b.held(kb, "dodge")
+	f.parry = b.held(kb, "parry")
+	f.signature = b.held(kb, "signature")
+
+
+## Where the opponents the player can see stand (x, z), for the gamepad's aim
+## assist: not teammates, not fighters out of the Round, not a vanished Monkey.
+func _aim_targets() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for fa: Array in latest.get("f", []):
+		var id := int(fa[0])
+		var state := int(fa[9])
+		if id == my_id or _is_teammate(id) or state == Fighter.State.FALLING or state == Fighter.State.OUT:
+			continue
+		if state == Fighter.State.SIGNATURE and String(Rules.signature(_animal_of(id)).get("kind", "")) == "clone":
+			continue
+		out.append(Vector2(float(fa[1]), float(fa[3])))
+	return out
 
 
 ## Plays by itself with the shared BotBrain, chasing the nearest opponent
@@ -1124,6 +1169,40 @@ func _bot_input(f: InputFrame) -> void:
 	f.dodge = b.dodge
 	f.parry = b.parry
 	f.signature = b.signature
+
+
+## --pad-bot (with --bot; tests): the bot plays through a pretend gamepad. Its
+## brain's frame is fed to Godot's Input as stick, trigger and button events
+## of device PAD_BOT, then read back the way a player's gamepad is
+## (_human_input), so a headless Match exercises the whole gamepad path.
+const PAD_BOT := 7
+
+func _pad_bot_input(f: InputFrame) -> void:
+	var want := InputFrame.new()
+	_bot_input(want)
+	var axes := {JOY_AXIS_LEFT_X: want.move.x, JOY_AXIS_LEFT_Y: want.move.y, JOY_AXIS_RIGHT_X: want.aim.x,
+		JOY_AXIS_RIGHT_Y: want.aim.y, JOY_AXIS_TRIGGER_RIGHT: 1.0 if want.swing else 0.0,
+		JOY_AXIS_TRIGGER_LEFT: 1.0 if want.parry else 0.0}
+	for axis: int in axes:
+		var m := InputEventJoypadMotion.new()
+		m.device = PAD_BOT
+		m.axis = axis as JoyAxis
+		m.axis_value = float(axes[axis])
+		Input.parse_input_event(m)
+	var buttons := {JOY_BUTTON_A: want.dodge, JOY_BUTTON_RIGHT_SHOULDER: want.signature}
+	for button: int in buttons:
+		var e := InputEventJoypadButton.new()
+		e.device = PAD_BOT
+		e.button_index = button as JoyButton
+		e.pressed = bool(buttons[button])
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	InputPrompts.use_gamepad(PAD_BOT)
+	_human_input(f)
+	if opts.has("pad-bot-log") and (f.swing != want.swing or f.dodge != want.dodge or f.parry != want.parry
+			or f.signature != want.signature or (want.aim != Vector2.ZERO and f.aim.dot(want.aim) < 0.99)
+			or f.move.distance_to(want.move) > 0.3):
+		print("[client] pad-bot mismatch: wanted %s got %s" % [want.to_array(), f.to_array()])
 
 
 func _bot_exit(code: int, why: String) -> void:
@@ -3630,12 +3709,45 @@ func _show(screen: String) -> void:
 		_music.follow_screen("match" if screen == "match" else ("lobby" if screen == "lobby" else "menu"))
 	if screen == "menu":
 		_main_menu.focus_default()
+	elif screen == "lobby" and was != "lobby":
+		_fighter_select.focus_default.call_deferred()
 
 
 ## A setting changed (GameSettings): the few that need more than a read.
 func _on_setting_changed(key: String) -> void:
+	if key == "controls/bindings":
+		GameSettings.current().bindings.apply_to_input_map()
+		InputPrompts.bindings_changed()
 	if key == "video/quality" and _sun != null:
 		_sun.shadow_enabled = GameSettings.current().shadows_on()
+
+
+## Every input event passes here first: it says which device is in hand
+## (InputPrompts), and on the screens whose focus the mouse can take away
+## (hovering off a card lets go of it) a menu key or pad button with nothing
+## focused picks the focus back up rather than doing nothing.
+func _input(event: InputEvent) -> void:
+	InputPrompts.note_event(event)
+	if _settings_menu == null or _settings_menu.visible or not _screen in ["lobby", "menu", "rematch"]:
+		return
+	if _screen == "lobby" and event.is_action_pressed("ui_cancel"):
+		# Back in the Room: onto Leave, which still has to be pressed.
+		get_viewport().set_input_as_handled()
+		_leave_button.grab_focus()
+		return
+	if get_viewport().gui_get_focus_owner() != null:
+		return
+	for action: String in ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept", "ui_focus_next", "ui_focus_prev"]:
+		if event.is_action_pressed(action):
+			get_viewport().set_input_as_handled()
+			match _screen:
+				"lobby":
+					_fighter_select.focus_default()
+				"menu":
+					_main_menu.focus_default()
+				"rematch":
+					_rematch.reset_focus()
+			return
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -3725,6 +3837,12 @@ func _ui_tour(dir: String) -> void:
 		_settings_menu.call("_select_tab", i)
 		await wait.call(0.5)
 		_save_shot("settings_%s" % SettingsMenu.TABS[i].to_lower(), dir)
+	# The Controls tab's other page, and a slot listening for a button.
+	var controls := _settings_menu.get("_controls") as ControlsTab
+	controls.call("_show_device", InputBindings.Device.GAMEPAD)
+	controls.call("_listen", InputBindings.Device.GAMEPAD, "dodge", 0)
+	await wait.call(0.5)
+	_save_shot("settings_controls_gamepad", dir)
 	_settings_menu.close()
 	print("[client] ui tour done")
 	get_tree().quit(0)
@@ -3814,6 +3932,7 @@ func _build_ui() -> void:
 	foot.add_theme_constant_override("separation", 8)
 	lbox.add_child(foot)
 	var leave := Button.new()
+	_leave_button = leave
 	leave.text = "← Leave"
 	leave.tooltip_text = "Leave the Room"
 	leave.custom_minimum_size = Vector2(0, 78)
@@ -3875,7 +3994,7 @@ func _build_ui() -> void:
 	_hud.add_child(_hajime_cue)
 	_twist_cue = TwistCue.new()
 	_hud.add_child(_twist_cue)
-	_cut_hint = _label(_hud, "SPACE  ·  FLASH CUT", 22)
+	_cut_hint = _label(_hud, "", 22)
 	_cut_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_cut_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_cut_hint.offset_top = -100
@@ -3885,15 +4004,11 @@ func _build_ui() -> void:
 	_cut_hint.visible = false
 	# The controls along the foot: keys in gold, what they do in cream (body face).
 	var help := RichTextLabel.new()
+	_help = help
 	help.bbcode_enabled = true
 	help.fit_content = true
 	help.scroll_active = false
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	help.text = "[center]%s[/center]" % "   ·   ".join(PackedStringArray([
-		_key_help("WASD", "move"), _key_help("hold left mouse", "charge a Swing, release to hit"),
-		_key_help("Space", "Dodge"),
-		_key_help("Shift / right mouse", "Parry"), _key_help("E / Q / middle mouse", "Signature"),
-		_key_help("Esc", "menu")]))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.offset_top = -36
 	help.offset_bottom = -8
@@ -3901,6 +4016,7 @@ func _build_ui() -> void:
 	help.offset_right = -12
 	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hud.add_child(help)
+	_refresh_prompts()
 
 	# After a match: Rematch, Change fighter, Leave.
 	_rematch = RematchPanel.new()
@@ -3939,6 +4055,8 @@ func _rebuild_hud_rows() -> void:
 
 
 func _update_hud() -> void:
+	if _prompt_revision != InputPrompts.revision:
+		_refresh_prompts()
 	for fa in latest["f"]:
 		var id := int(fa[0])
 		if _balance_bars.has(id):
@@ -3985,8 +4103,9 @@ func _update_hud() -> void:
 	_maybe_text_shot(ph, ft, rn)
 	if me != null and not me.signature().is_empty():
 		var sig_name := String(me.signature()["name"])
-		_sig_label.text = "E  ·  %s" % sig_name if me.can_signature() \
-			else "E  ·  %s  %.1fs" % [sig_name, me.sig_cooldown]
+		var sig_key := InputPrompts.label("signature")
+		_sig_label.text = "%s  ·  %s" % [sig_key, sig_name] if me.can_signature() \
+			else "%s  ·  %s  %.1fs" % [sig_key, sig_name, me.sig_cooldown]
 		_sig_label.add_theme_color_override("font_color", UiStyle.JADE_LIGHT if me.can_signature() else UiStyle.CREAM)
 		_sig_label.modulate = Color.WHITE if me.can_signature() else Color(1, 1, 1, 0.6)
 	else:
@@ -3998,7 +4117,8 @@ func _update_hud() -> void:
 	_cut_hint.visible = _charge_bar.visible and me.charge >= Rules.FULL_CHARGE
 	if _cut_hint.visible:
 		var ready := me.dodge_cooldown <= 0.0
-		_cut_hint.text = "SPACE  ·  FLASH CUT" if ready else "FLASH CUT  %.1fs" % me.dodge_cooldown
+		_cut_hint.text = "%s  ·  FLASH CUT" % InputPrompts.label("dodge").to_upper() if ready \
+			else "FLASH CUT  %.1fs" % me.dodge_cooldown
 		_cut_hint.modulate = Color(1, 1, 1, 0.75 + 0.25 * sin(_match_time * 14.0)) if ready else Color(1, 1, 1, 0.5)
 		_sig_label.text = ""  # the hint sits where the Signature line does
 
@@ -4109,6 +4229,22 @@ func _update_name_tags() -> void:
 		done.append([item[0], Vector2(pos.x, y), half])
 
 
+## The controls along the foot of the HUD, named for the device in hand and
+## the player's bindings (InputPrompts).
+func _refresh_prompts() -> void:
+	_prompt_revision = InputPrompts.revision
+	var entries := PackedStringArray([_key_help(InputPrompts.label("move"), "move")])
+	if InputPrompts.gamepad:
+		entries.append(_key_help(InputPrompts.label("aim"), "aim"))
+	entries.append_array([
+		_key_help("hold %s" % InputPrompts.labels("swing"), "charge a Swing, release to hit"),
+		_key_help(InputPrompts.labels("dodge"), "Dodge"),
+		_key_help(InputPrompts.labels("parry"), "Parry"),
+		_key_help(InputPrompts.labels("signature"), "Signature"),
+		_key_help(InputPrompts.label("pause"), "menu")])
+	_help.text = "[center]%s[/center]" % "   ·   ".join(entries)
+
+
 ## One entry of the controls help: the key in gold, what it does in cream.
 func _key_help(key: String, does: String) -> String:
 	return "[color=#%s]%s[/color] %s" % [UiStyle.GOLD_LIGHT.to_html(false), key, does]
@@ -4212,6 +4348,10 @@ func _juicy(b: Button) -> void:
 		t.tween_property(b, "scale", Vector2.ONE * target, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	b.mouse_entered.connect(to.bind(1.04))
 	b.mouse_exited.connect(to.bind(1.0))
+	# Keys and a gamepad: a gold ring, and the same lift, on the focused button.
+	MenuKit.focus_ring(b)
+	b.focus_entered.connect(to.bind(1.04))
+	b.focus_exited.connect(to.bind(1.0))
 	b.button_down.connect(to.bind(0.97))
 	b.button_up.connect(to.bind(1.04))
 
