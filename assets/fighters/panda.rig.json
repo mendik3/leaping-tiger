@@ -1,0 +1,86 @@
+{
+ "animal": "panda",
+ "club": {
+  "reach": 2.3
+ },
+ "club_tris": 2032,
+ "face": {
+  "aim": [
+   0.0,
+   1.5,
+   -6.0
+  ],
+  "brow": "fur_black",
+  "brow_up": 1.25,
+  "brow_w": 0.85,
+  "c": [
+   0.0,
+   1.68,
+   0.0
+  ],
+  "hr": 0.665,
+  "iris": "6b4426",
+  "look": [
+   0.0,
+   -0.05
+  ],
+  "out": 1.0324,
+  "size": 0.12,
+  "skin": "fur_black",
+  "spread": 0.37,
+  "tilt": [
+   0.14,
+   0.14
+  ],
+  "up": 0.08
+ },
+ "flat": [],
+ "fur": [
+  "fur_white",
+  "fur_black",
+  "fur_pad",
+  "robe",
+  "robe_hem",
+  "wrap"
+ ],
+ "h": 2.2399999999999998,
+ "head_top": 2.3971,
+ "mouth": {
+  "lip": "fur_white",
+  "n": [
+   0.0,
+   -0.3,
+   -0.9539
+  ],
+  "p": [
+   -0.0002,
+   1.4418,
+   -0.7163
+  ],
+  "rest": "grin",
+  "tongue": "e9747f",
+  "w": 0.266
+ },
+ "r": 0.7,
+ "rig": [
+  "arm_l",
+  "arm_r",
+  "leg_l",
+  "leg_r"
+ ],
+ "sash_built": true,
+ "tris": 14749,
+ "variant": "classic",
+ "wiggles": {
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  }
+ }
+}
