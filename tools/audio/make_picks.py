@@ -187,7 +187,7 @@ def tiger(rng: np.random.Generator) -> np.ndarray:
 
 def monkey(rng: np.random.Generator) -> np.ndarray:
     """Chatter-screech: "ook-ook-EEE!" two quick hoots (420, 480 Hz) and a
-    screech up to 1050 Hz, a flip swish on the last (Backflip)."""
+    screech up to 1050 Hz, a staff swish on the last."""
     total = 0.7
     call = silence(total)
     for at, length, fa, fb in [(0.0, 0.07, 400, 440), (0.09, 0.07, 460, 500)]:

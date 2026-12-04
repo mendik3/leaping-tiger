@@ -326,22 +326,39 @@ static func _net() -> Node:
 
 
 func _send_snapshots() -> void:
+	var base := _snapshot_base()
+	var net := _net()
+	for id in players:
+		if _bots.has(id):
+			continue
+		var snap := snapshot_for(id, base)
+		snap["ack"] = (_queues[id] as InputQueue).ack
+		if net != null:
+			net.call("send_snapshot", id, snap)
+
+
+## What every player's snapshot of this tick shares.
+func _snapshot_base() -> Dictionary:
 	var fighters: Array = []
 	for id in sim.fighters:
 		fighters.append((sim.fighters[id] as Fighter).to_array())
-	var base := {
+	return {
 		"k": _tick, "rn": round_number, "ph": sim.phase, "pt": sim.phase_time,
 		"ft": sim.fight_time, "r": sim.arena_radius, "sd": sim.sudden_death,
 		"w": sim.winner, "d": sim.is_draw, "mw": match_winner,
 		"f": fighters, "ev": sim.events.duplicate(true),
 		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(), "tw": sim.twists.to_array(),
-		"wt": sim.winner_team, "mt": match_team,
+		"wt": sim.winner_team, "mt": match_team, "cl": sim.clones_to_array(),
 	}
-	var net := _net()
-	for id in players:
-		if _bots.has(id):
-			continue
-		var snap := base.duplicate()
-		snap["ack"] = (_queues[id] as InputQueue).ack
-		if net != null:
-			net.call("send_snapshot", id, snap)
+
+
+## Player `id`'s snapshot (without its ack). A Monkey vanished in its Hair
+## Clone is not shown where it is to its opponents (ADR 0008), so while one is
+## hidden each player gets its own fighter list.
+func snapshot_for(id: int, base: Dictionary = {}) -> Dictionary:
+	var snap := (base if not base.is_empty() else _snapshot_base()).duplicate()
+	for fid in sim.fighters:
+		if (sim.fighters[fid] as Fighter).is_hidden():
+			snap["f"] = sim.fighters_seen_by(id)
+			break
+	return snap

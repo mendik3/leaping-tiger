@@ -202,12 +202,13 @@ static func signature(view: Node3D, animal: String, st: float) -> void:
 			arms(view, lerpf(0.4, 1.8, 1.0 - crouch) - 0.6 * land, 0.15, lerpf(0.4, 1.8, 1.0 - crouch) - 0.6 * land, 0.15)
 			club(view, 0.3 - 0.6 * land, -0.4, 1.0)
 		"monkey":
-			# Backflip: a real tucked backflip, staff held tight.
-			var air := sin(PI * p)
-			body(view, Vector3(0, 0.7 * air, 0), Vector3(TAU * ease(p, -1.6), 0, 0),
-				Vector3(1.0 - 0.1 * air, 1.0 - 0.2 * air, 1.0 - 0.1 * air))
-			arms(view, 2.6 * air, 0.3, 2.6 * air, 0.3)
-			club(view, 1.3 * air, -0.5)
+			# Hair Clone: vanished (only its own side sees this ghost), it
+			# tiptoes low and quick, staff tucked along its back, grinning.
+			var tip := absf(sin(st * 13.0))
+			body(view, Vector3(0, 0.05 * tip, 0), Vector3(-0.32, 0, 0.08 * sin(st * 13.0)),
+				Vector3(1.05, 0.86 + 0.04 * tip, 1.05))
+			arms(view, 0.5 + 0.5 * sin(st * 13.0), 0.35, 0.5 - 0.5 * sin(st * 13.0), 0.35)
+			club(view, 0.25, PI * 0.92, 1.0)
 		"crane":
 			# Rooted Stance: on one leg, wings spread wide, utterly still.
 			var k := smoothstep(0.0, 0.15, st)

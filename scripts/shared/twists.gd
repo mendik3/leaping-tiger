@@ -72,7 +72,9 @@ func _start(sim: RoundSim) -> void:
 				# Some coconuts fall where a fighter stands, so nobody can ignore the storm.
 				if not alive.is_empty() and _rng.randf() < Rules.COCONUT_AIMED:
 					var f: Fighter = alive[_rng.randi_range(0, alive.size() - 1)]
-					spot = Vector2(f.pos.x, f.pos.z)
+					# A vanished Monkey is aimed at where its decoy stands, not given away.
+					var at := f.vanish_at if f.is_hidden() else f.pos
+					spot = Vector2(at.x, at.z)
 				drops.append([spot.x, spot.y, Rules.COCONUT_WARN + i * Rules.COCONUT_SPACING])
 		"peach":
 			peach = _random_spot(sim.arena_radius * Rules.PEACH_SPAWN_FRAC)

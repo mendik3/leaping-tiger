@@ -63,7 +63,17 @@ func _init() -> void:
 		test_sig_rhino_stampede_stops_at_first_hit,
 		test_sig_elephant_trumpet_pushes_without_drain,
 		test_sig_tiger_pounce_lands_and_strikes,
-		test_sig_monkey_backflip_is_untouchable,
+		test_sig_monkey_hair_clone_vanishes_untouchable,
+		test_sig_monkey_decoy_pops_without_hurting_the_monkey,
+		test_sig_monkey_decoy_spins_on_reappear,
+		test_sig_monkey_decoy_spins_when_time_is_up,
+		test_sig_monkey_decoy_spin_is_parried,
+		test_sig_monkey_decoy_spares_teammates,
+		test_sig_monkey_hidden_from_opponents_in_snapshot,
+		test_sig_monkey_room_snapshot_hides_it,
+		test_sig_monkey_prediction_replay,
+		test_sig_monkey_walks_off_hidden_is_ringout,
+		test_sig_monkey_bots_are_fooled_and_use_it,
 		test_sig_crane_stance_does_not_budge,
 		test_sig_kangaroo_kick_is_flat,
 		test_sig_rabbit_burrow_moves_hidden_and_pops,
@@ -838,7 +848,7 @@ func flat(v: Vector3) -> Vector2:
 
 func test_every_animal_has_a_signature() -> void:
 	print("every animal has a named signature of a known kind")
-	var kinds := ["dash", "leap", "strike", "stance", "burrow", "buff", "flap"]
+	var kinds := ["dash", "leap", "strike", "stance", "burrow", "buff", "flap", "clone"]
 	var all_ok := Rules.SIGNATURES.size() == Rules.ANIMALS.size()
 	var names := {}
 	for n: String in Rules.ANIMALS:
@@ -962,22 +972,282 @@ func test_sig_tiger_pounce_lands_and_strikes() -> void:
 	done()
 
 
-func test_sig_monkey_backflip_is_untouchable() -> void:
-	print("signature: Monkey's Backflip jumps back out of reach of swings")
-	var sim := duel("monkey", "tiger", Vector3(0, 0, -1.5), Vector3.ZERO)
-	var m: Fighter = sim.fighters[1]
+func hits_by(sim: RoundSim, by: int) -> Array:
+	return sim.events.filter(func(e: Dictionary) -> bool: return String(e["t"]) == "hit" and int(e["by"]) == by)
+
+
+func has_event(sim: RoundSim, kind: String) -> bool:
+	return event_kinds(sim).has(kind)
+
+
+## Monkey (id 1) vanishes at its spot this tick, aiming -z.
+func vanish(sim: RoundSim) -> Fighter:
+	use_sig(sim)
+	return sim.fighters[1]
+
+
+## Ticks until a vanished Monkey may reappear early.
+func min_ticks() -> int:
+	return int(ceil(float(Rules.signature("monkey")["min_time"]) * Rules.TICK_RATE)) + 1
+
+
+func test_sig_monkey_hair_clone_vanishes_untouchable() -> void:
+	print("signature: Monkey's Hair Clone vanishes (untouchable, faster), leaving a decoy, on a cooldown")
+	var s := Rules.signature("monkey")
+	var sim := duel("monkey", "tiger", Vector3.ZERO, Vector3(0, 0, -5))
+	var m := vanish(sim)
+	check(m.state == Fighter.State.SIGNATURE and m.is_hidden() and m.is_untouchable(), "the monkey vanishes, untouchable")
+	check(sim.clones.has(1) and (sim.clones[1]["pos"] as Vector3).is_equal_approx(Vector3.ZERO), "a decoy stands where it was")
+	check(is_equal_approx(m.sig_cooldown, float(s["cooldown"])), "the cooldown starts with the move (%.1f s)" % m.sig_cooldown)
+	# It walks away faster than it walks.
+	run(sim, 6, Vector2(1, 0))
+	var walk := m.stat("speed") * 6 * Rules.DT
+	check(m.pos.x > walk * 1.15, "it walks off faster than usual (%.2f m vs %.2f)" % [m.pos.x, walk])
+	# A tiger right beside it swings at it: nothing.
 	var t: Fighter = sim.fighters[2]
-	t.facing = Vector2(0, -1)
-	# The tiger charges; the monkey flips just as the swing is released.
+	t.pos = m.pos + Vector3(0, 0, -1.2)
 	for i in 12:
-		sim.step({2: frame(Vector2.ZERO, Vector2(0, -1), true)})
-	sim.step({1: frame(Vector2.ZERO, Vector2(0, 1), false, false, false, true), 2: frame(Vector2.ZERO, Vector2(0, -1), false)})
-	check(m.state == Fighter.State.SIGNATURE, "the monkey is mid-flip")
-	check(m.is_untouchable(), "and untouchable")
-	for i in 30:
+		sim.step({1: frame(), 2: frame(Vector2.ZERO, Vector2(0, 1), true)})
+	sim.step({1: frame(), 2: frame(Vector2.ZERO, Vector2(0, 1), false)})
+	check(m.balance == Rules.BALANCE_MAX and m.is_hidden(), "a swing right at it passes through")
+	run(sim, int(float(s["time"]) * Rules.TICK_RATE))
+	check(m.state == Fighter.State.NORMAL and not sim.clones.has(1), "it reappears once its time is up")
+	use_sig(sim)
+	check(not m.is_hidden(), "pressing again during the cooldown does nothing")
+	done()
+
+
+func test_sig_monkey_decoy_pops_without_hurting_the_monkey() -> void:
+	print("signature: a strike on the decoy pops it; the monkey is not hurt and nothing spins later")
+	var sim := duel("monkey", "tiger", Vector3.ZERO, Vector3(0, 0, -1.5))
+	var t: Fighter = sim.fighters[2]
+	t.facing = Vector2(0, 1)
+	var m := vanish(sim)
+	run(sim, 3, Vector2(-1, 0))
+	for i in 6:
+		sim.step({1: frame(Vector2(-1, 0)), 2: frame(Vector2.ZERO, Vector2(0, 1), true)})
+	sim.step({1: frame(Vector2(-1, 0)), 2: frame(Vector2.ZERO, Vector2(0, 1), false)})
+	check(has_event(sim, "clone_pop"), "the swing pops the decoy")
+	check(not bool(sim.clones[1]["up"]) and sim.clones_to_array().is_empty(), "the decoy is gone from the snapshot")
+	check(m.balance == Rules.BALANCE_MAX and m.is_hidden(), "the monkey is not hurt and stays hidden")
+	var spun := false
+	for i in 60:
 		sim.step({})
-	check(m.balance == Rules.BALANCE_MAX, "the swing missed the flipping monkey")
-	check(m.pos.z < -4.5, "it landed about 4 m back (z %.2f)" % m.pos.z)
+		spun = spun or not hits_by(sim, 1).is_empty()
+	check(not m.is_hidden() and not spun, "it reappears later, and no decoy spins")
+	done()
+
+
+func test_sig_monkey_decoy_spins_on_reappear() -> void:
+	print("signature: pressing again reappears early; the decoy spins once, all round, away from itself")
+	var sim := brawl(["monkey", "tiger", "tiger", "tiger", "tiger"],
+		[Vector3.ZERO, Vector3(0, 0, -2.0), Vector3(1.4, 0, 1.4), Vector3(0, 0, 3.2), Vector3(-6.5, 0, 0)])
+	var m := vanish(sim)
+	run(sim, min_ticks(), Vector2(1, 0))
+	var walked := m.pos
+	var hits: Array = []
+	var shoved := {}
+	sim.step({1: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true)})
+	hits.append_array(hits_by(sim, 1))
+	shoved.merge(shoved_ids(sim))
+	check(m.state == Fighter.State.NORMAL and m.pos.distance_to(walked) < 0.01, "the monkey reappears where it walked to")
+	check(not sim.clones.has(1), "the decoy is gone")
+	var front: Fighter = sim.fighters[2]
+	var side: Fighter = sim.fighters[3]
+	check(front.state == Fighter.State.KNOCKBACK and front.vel.z < 0.0, "the fighter in front of the decoy flies away from it")
+	check(side.state == Fighter.State.KNOCKBACK and side.vel.x > 0.0 and side.vel.z > 0.0, "and the one behind-right too")
+	check(front.balance < Rules.BALANCE_MAX, "the spin drains balance")
+	check(shoved.has(4) and not shoved.has(2), "the golden swirl shoves a fighter past the spin, not the struck")
+	check((sim.fighters[5] as Fighter).state == Fighter.State.NORMAL, "a far fighter is untouched")
+	for i in 40:
+		sim.step({})
+		hits.append_array(hits_by(sim, 1))
+	var per := {}
+	for e: Dictionary in hits:
+		per[int(e["to"])] = int(per.get(int(e["to"]), 0)) + 1
+		check(bool(e["sig"]), "a Signature strike")
+	check(per.size() == 2 and int(per.get(2, 0)) == 1 and int(per.get(3, 0)) == 1, "each fighter near the decoy is struck exactly once (%s)" % str(per))
+	var early := brawl(["monkey"], [Vector3.ZERO])
+	var em := vanish(early)
+	early.step({1: frame()})
+	early.step({1: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true)})
+	check(em.is_hidden(), "pressed again before min_time, it stays hidden")
+	done()
+
+
+func test_sig_monkey_decoy_spins_when_time_is_up() -> void:
+	print("signature: left alone, the monkey reappears when its time is up and the decoy spins")
+	var sim := duel("monkey", "rabbit", Vector3.ZERO, Vector3(1.8, 0, 0))
+	var m := vanish(sim)
+	var r: Fighter = sim.fighters[2]
+	var ticks := 0
+	while m.is_hidden() and ticks < 100:
+		run(sim, 1, Vector2(0, 1))
+		ticks += 1
+	check(absf(ticks * Rules.DT - float(Rules.signature("monkey")["time"])) < 0.05, "after %.2f s" % (ticks * Rules.DT))
+	check(r.state == Fighter.State.KNOCKBACK and r.vel.x > 0.0, "the rabbit by the decoy is struck away from it")
+	done()
+
+
+func test_sig_monkey_decoy_spin_is_parried() -> void:
+	print("signature: a parry catches the decoy's spin and turns it back on the monkey")
+	var sim := duel("monkey", "panda", Vector3.ZERO, Vector3(0, 0, -1.8))
+	var m := vanish(sim)
+	var p: Fighter = sim.fighters[2]
+	run(sim, min_ticks(), Vector2(1, 0))
+	sim.step({1: frame(Vector2(1, 0)), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
+	sim.step({1: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true), 2: frame()})
+	check(has_event(sim, "parry"), "a parry event is reported")
+	check(p.balance == Rules.BALANCE_MAX and p.state != Fighter.State.KNOCKBACK, "the parrying panda is untouched")
+	check(m.state == Fighter.State.KNOCKBACK, "the monkey is thrown back")
+	check(not shoved_ids(sim).has(2), "a parried spin sends no swirl")
+	done()
+
+
+func test_sig_monkey_decoy_spares_teammates() -> void:
+	print("signature: a teammate's decoy spin passes through; a teammate's swing does not pop it")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "monkey", "team": 0}, {"id": 2, "animal": "tiger", "team": 0},
+		{"id": 3, "animal": "tiger", "team": 1}])
+	(sim.fighters[1] as Fighter).pos = Vector3.ZERO
+	(sim.fighters[2] as Fighter).pos = Vector3(0, 0, -1.5)
+	(sim.fighters[2] as Fighter).facing = Vector2(0, 1)
+	(sim.fighters[3] as Fighter).pos = Vector3(0, 0, 2.0)
+	sim.phase = RoundSim.Phase.FIGHT
+	vanish(sim)
+	for i in 8:
+		sim.step({2: frame(Vector2.ZERO, Vector2(0, 1), true)})
+	sim.step({2: frame(Vector2.ZERO, Vector2(0, 1), false)})
+	check(bool(sim.clones[1]["up"]), "the teammate's swing leaves the decoy standing")
+	sim.step({1: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true)})
+	var mate: Fighter = sim.fighters[2]
+	check(mate.state != Fighter.State.KNOCKBACK and mate.balance == Rules.BALANCE_MAX, "the teammate is spared")
+	check((sim.fighters[3] as Fighter).state == Fighter.State.KNOCKBACK, "the opponent is struck")
+	done()
+
+
+func test_sig_monkey_hidden_from_opponents_in_snapshot() -> void:
+	print("signature: the snapshot carries the decoy; opponents see the monkey on it, itself and teammates the truth")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "monkey", "team": 0}, {"id": 2, "animal": "tiger", "team": 0},
+		{"id": 3, "animal": "tiger", "team": 1}])
+	(sim.fighters[1] as Fighter).pos = Vector3(1, 0, 1)
+	(sim.fighters[3] as Fighter).pos = Vector3(-6, 0, 0)
+	sim.phase = RoundSim.Phase.FIGHT
+	var m := vanish(sim)
+	run(sim, 8, Vector2(0, -1))
+	var cl := sim.clones_to_array()
+	check(cl.size() == 1 and int(cl[0][0]) == 1 and is_equal_approx(float(cl[0][1]), 1.0) and is_equal_approx(float(cl[0][2]), 1.0),
+		"the decoy is in the snapshot at its spot (%s)" % str(cl))
+	var seen := {}
+	for viewer in [1, 2, 3]:
+		for a: Array in sim.fighters_seen_by(viewer):
+			if int(a[0]) == 1:
+				seen[viewer] = a
+	var g := Fighter.new()
+	g.set_animal("monkey")
+	g.apply_array(seen[3])
+	check(g.pos.is_equal_approx(Vector3(1, 0, 1)) and g.vel == Vector3.ZERO and g.is_hidden(),
+		"the opponent sees it hidden on the decoy (%s), not where it is (%s)" % [str(g.pos), str(m.pos)])
+	g.apply_array(seen[2])
+	check(g.pos.is_equal_approx(m.pos), "the teammate sees where it really is")
+	g.apply_array(seen[1])
+	check(g.pos.is_equal_approx(m.pos), "and so does its own player")
+	sim.step({1: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true)})
+	g.apply_array((sim.fighters_seen_by(3) as Array).filter(func(a: Array) -> bool: return int(a[0]) == 1)[0])
+	check(g.pos.is_equal_approx(m.pos) and sim.clones_to_array().is_empty(), "once it reappears everyone sees it")
+	done()
+
+
+func test_sig_monkey_room_snapshot_hides_it() -> void:
+	print("signature: a Room's snapshots hide a vanished monkey from an opponent's client")
+	var room := Room.new("TEST")
+	room._rng.seed = 3
+	room.arena_choice = "dojo"
+	room.twists = false
+	room.add_player(5, "Ana", "monkey")
+	room.add_player(6, "Bo", "tiger")
+	room.start_match()
+	room.sim.phase = RoundSim.Phase.FIGHT
+	room.sim.step({5: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true)})
+	for i in 6:
+		room.sim.step({5: frame(Vector2(1, 0))})
+	var m: Fighter = room.sim.fighters[5]
+	var entry := func(snap: Dictionary) -> Array:
+		return (snap["f"] as Array).filter(func(a: Array) -> bool: return int(a[0]) == 5)[0]
+	var theirs: Array = entry.call(room.snapshot_for(6))
+	var own: Array = entry.call(room.snapshot_for(5))
+	check(m.is_hidden() and not Vector3(float(theirs[1]), float(theirs[2]), float(theirs[3])).is_equal_approx(m.pos),
+		"the opponent's snapshot does not give its position away")
+	check(Vector3(float(own[1]), float(own[2]), float(own[3])).is_equal_approx(m.pos), "its own player's does")
+	check((room.snapshot_for(6)["cl"] as Array).size() == 1, "the decoy is in the snapshot")
+	done()
+
+
+func test_sig_monkey_prediction_replay() -> void:
+	print("signature: client replay matches the server through a Hair Clone, early reappearance included")
+	var inputs: Array[InputFrame] = []
+	for i in 70:
+		var f := frame(Vector2(cos(i * 0.2), sin(i * 0.3)).limit_length(1.0), Vector2(1, 0))
+		f.signature = i == 10 or i == 30
+		inputs.append(f)
+	var server := animal_fighter("monkey", Vector3.ZERO)
+	var snapshot: Array = []
+	var ended_at := -1
+	for i in inputs.size():
+		server.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS)
+		if i == 20:
+			snapshot = server.to_array()
+		if ended_at < 0 and i > 10 and not server.is_hidden():
+			ended_at = i
+	check(ended_at == 30, "the second press reappears it early (tick %d)" % ended_at)
+	var client := Fighter.new()
+	client.set_animal("monkey")
+	client.apply_array(snapshot)
+	check(client.is_hidden(), "the snapshot is taken while it is hidden")
+	for i in range(21, inputs.size()):
+		client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS)
+	check(client.pos.is_equal_approx(server.pos) and client.state == server.state
+		and is_equal_approx(client.sig_cooldown, server.sig_cooldown), "the replay equals the server")
+	done()
+
+
+func test_sig_monkey_walks_off_hidden_is_ringout() -> void:
+	print("signature: walking off the edge while hidden is a ring-out; the decoy just vanishes")
+	var sim := duel("monkey", "tiger", Vector3(7.5, 0, 0), Vector3(-5, 0, 0))
+	vanish(sim)
+	var popped := false
+	for i in 40:
+		run(sim, 1, Vector2(1, 0))
+		popped = popped or has_event(sim, "clone_pop")
+	check(sim.ringout_times.has(1), "the monkey is rung out")
+	check(popped and sim.clones.is_empty(), "its decoy vanishes")
+	done()
+
+
+func test_sig_monkey_bots_are_fooled_and_use_it() -> void:
+	print("signature: an opponent's bot chases the decoy; the monkey's bot springs the spin on it")
+	var sim := duel("monkey", "tiger", Vector3.ZERO, Vector3(0, 0, -3))
+	var m := vanish(sim)
+	run(sim, 6, Vector2(1, 0))
+	var brain := BotBrain.new(5)
+	var t: Fighter = sim.fighters[2]
+	var f := brain.think_in_sim(sim, 2)
+	var to_decoy := Vector2(-t.pos.x, -t.pos.z).normalized()
+	var to_monkey := Vector2(m.pos.x - t.pos.x, m.pos.z - t.pos.z).normalized()
+	check(f.aim.dot(to_decoy) > 0.99 and f.aim.dot(to_monkey) < 0.99, "the tiger's bot aims at the decoy")
+	# The monkey's bot: once the tiger stands by the decoy, it reappears.
+	t.pos = Vector3(0, 0, -1.6)
+	var mb := BotBrain.new(9)
+	var pressed := false
+	for i in 20:
+		var mf := mb.think_in_sim(sim, 1)
+		pressed = pressed or mf.signature
+		sim.step({1: mf})
+		if not m.is_hidden():
+			break
+	check(pressed and not m.is_hidden(), "the monkey's bot reappears")
+	check(t.state == Fighter.State.KNOCKBACK, "and its decoy's spin strikes the tiger")
 	done()
 
 
@@ -1680,8 +1950,8 @@ func test_shockwave_rabbit_mound_pops_up() -> void:
 
 
 func test_shockwave_start_waves() -> void:
-	print("shockwave: Monkey's kick-off, Crane's ripple and Duck's downdraft fire as the move starts")
-	for n: String in ["monkey", "crane", "duck"]:
+	print("shockwave: Crane's ripple and Duck's downdraft fire as the move starts")
+	for n: String in ["crane", "duck"]:
 		var sim := brawl([n, "tiger", "tiger"], [Vector3.ZERO, Vector3(0, 0, -1.6), Vector3(0, 0, 4.0)])
 		use_sig(sim)
 		var shoved := shoved_ids(sim)

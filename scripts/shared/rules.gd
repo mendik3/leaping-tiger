@@ -676,6 +676,13 @@ const DEFAULT_ANIMAL := "panda"
 #           fighters (no sumo shove).
 #   flap    a hop of `lift` m/s up that steers at `steer` m/s; also works
 #           mid-knockback, where it kills most of the launch.
+#   clone   vanishes for `time`, leaving a decoy of itself where it stood
+#           (RoundSim.clones, glossary: Hair Clone). While hidden it is
+#           untouchable, walks at `speed_mult` of its speed and opponents'
+#           clients are not told where it is (ADR 0008). Pressing the
+#           signature again after `min_time` reappears early. As it reappears
+#           the decoy, if nothing popped it, spins once, striking every
+#           fighter within `range` of the decoy, then vanishes.
 # Strike strength is given like a swing: `charge` (0..1), `drain` (balance
 # drain multiplier) and `lift` (knockback lift multiplier). A Parry catches a
 # signature strike just like a swing and turns it back on the attacker.
@@ -696,8 +703,9 @@ const SIGNATURES := {
 		"windup": 0.4, "range": 5.0, "arc": 70.0, "charge": 0.5, "drain": 0.0, "lift": 0.5},
 	"tiger": {"name": "Pounce", "about": "leaps 4 m and strikes all round on landing", "kind": "leap", "cooldown": 6.0, "time": 0.5,
 		"distance": 4.0, "land_arc": 360.0, "land_range": 2.0, "charge": 0.7, "drain": 1.0, "lift": 1.0},
-	"monkey": {"name": "Backflip", "about": "jumps 4 m back, untouchable in the air", "kind": "leap", "cooldown": 6.0, "time": 0.55,
-		"distance": -4.0, "untouchable": true},
+	"monkey": {"name": "Hair Clone", "about": "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins",
+		"kind": "clone", "cooldown": 7.0, "time": 1.3, "min_time": 0.3, "speed_mult": 1.25,
+		"range": 2.5, "charge": 0.8, "drain": 1.0, "lift": 0.9},
 	"crane": {"name": "Rooted Stance", "about": "1.5 s where hits drain balance but cannot move you", "kind": "stance", "cooldown": 9.0, "time": 1.5},
 	"kangaroo": {"name": "Tail Kick", "about": "a hard, flat kick in front", "kind": "strike", "cooldown": 6.0, "time": 0.5,
 		"windup": 0.25, "range": 2.4, "arc": 100.0, "charge": 0.85, "drain": 0.8, "lift": 0.3},
@@ -753,8 +761,8 @@ const SHOCKWAVES := {
 	"elephant": {"at": "impact", "range": 7.0, "arc": 120.0, "speed": 4.5, "lift": 0.15, "drain": 0.0},
 	# Pounce: the landing shockwave reaches past the pounce's own strike.
 	"tiger": {"at": "impact", "range": 3.6, "arc": 360.0, "speed": 4.5, "lift": 0.5, "drain": 5.0},
-	# Backflip: the monkey kicks off whoever it flips away from.
-	"monkey": {"at": "start", "range": 2.2, "arc": 140.0, "speed": 4.0, "lift": 0.3, "drain": 3.0},
+	# Hair Clone: the decoy's spin throws off a golden swirl past its club.
+	"monkey": {"at": "impact", "range": 3.8, "arc": 360.0, "speed": 3.5, "lift": 0.3, "drain": 4.0},
 	# Rooted Stance: a ripple of chi as the crane plants its foot; no drain.
 	"crane": {"at": "start", "range": 2.4, "arc": 360.0, "speed": 3.5, "lift": 0.2, "drain": 0.0},
 	# Tail Kick: a spray of dust carries on ahead of the kick.

@@ -51,6 +51,9 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 		f.move = Vector2(-me.pos.x, -me.pos.z).normalized()
 		f.signature = true
 		return
+	if me.is_hidden():
+		_while_hidden(me, targets, arena_radius, f)
+		return
 	var best := INF
 	var target := Vector3.ZERO
 	var target_state: int = Fighter.State.NORMAL
@@ -149,6 +152,47 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 		var o: Fighter = sim.fighters[oid]
 		if o == me or sim.is_ally(me, o):
 			continue
+		if o.is_hidden():
+			# Fooled like a player: a vanished Monkey is where its decoy stands
+			# (ADR 0008), and lost track of once the decoy pops.
+			var c: Dictionary = sim.clones.get(oid, {})
+			if not c.is_empty() and bool(c["up"]):
+				targets.append({"pos": c["pos"], "state": Fighter.State.NORMAL})
+			continue
 		targets.append({"pos": o.pos, "state": o.state})
 	think(me, targets, sim.arena_radius, f, sim.hazard)
 	return f
+
+
+## Vanished in its Hair Clone: slip round to the far side of the opponent
+## nearest the decoy, and reappear (so the decoy spins) as soon as that
+## opponent stands within the decoy's spin, or when it is in place behind them.
+func _while_hidden(me: Fighter, targets: Array, arena_radius: float, f: InputFrame) -> void:
+	var decoy := Vector2(me.vanish_at.x, me.vanish_at.z)
+	var best := INF
+	var target := Vector2.ZERO
+	for t: Dictionary in targets:
+		var st := int(t["state"])
+		if st == Fighter.State.FALLING or st == Fighter.State.OUT:
+			continue
+		var p: Vector3 = t["pos"]
+		var d := Vector2(p.x, p.z).distance_to(decoy)
+		if d < best:
+			best = d
+			target = Vector2(p.x, p.z)
+	if best == INF:
+		return
+	var away := target - decoy
+	var behind := target + (away.normalized() if away.length() > 0.01 else Vector2(1, 0)) * me.stat("reach") * 0.8
+	if behind.length() > arena_radius - EDGE_MARGIN:
+		behind = behind.normalized() * (arena_radius - EDGE_MARGIN)
+	var me2 := Vector2(me.pos.x, me.pos.z)
+	if me2.distance_to(behind) > 0.3:
+		f.move = (behind - me2).normalized()
+	if me2.distance_to(target) > 0.01:
+		f.aim = (target - me2).normalized()
+	var spin_reach := me.sig_value("range")
+	var early := me.state_time >= me.sig_value("min_time")
+	if early and (best < spin_reach or me2.distance_to(behind) < 0.5):
+		f.signature = true
+
