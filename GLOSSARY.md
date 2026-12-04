@@ -17,12 +17,28 @@ The one small rule that sets an animal apart from the others in its archetype, s
 _Avoid_: Perk, ability, passive, special
 
 **Signature**:
-Each animal's own special move, on its own button with a cooldown, such as Rhino's Stampede or Frog's Tongue Lash. Unlike a trait it is a whole new move. A parry catches a signature's strike just like a swing.
+Each animal's own special move, on its own button with a cooldown, such as Rhino's Stampede or Frog's Ping-Pong Smash. Unlike a trait it is a whole new move. A parry catches a signature's strike just like a swing.
 _Avoid_: Special, ultimate, super, ability, skill
 
 **Hair Clone**:
 The Monkey's Signature: like the Monkey King plucking a hair and blowing it into a double, it vanishes for a moment and leaves a decoy of itself where it stood. While vanished it cannot be touched and its opponents cannot see it; the decoy can be struck, and a strike pops it in a puff of smoke without hurting the Monkey. When the Monkey reappears (its time runs out, or its player presses the Signature again), a decoy still standing spins once, striking all round like a spin, and vanishes. Its spin is a Signature strike, so a Parry turns it back on the Monkey.
 _Avoid_: Shadow clone, illusion, invisibility (the move); in code the decoy is a "clone"
+
+**Power Chord**:
+The Rabbit's Signature: she burrows, untouchable, moving underground, then pops up striking and slams a chord on her guitar. Three sound pulses ring out from where she popped up, each one reaching further and pushing harder. The pulses are Shockwaves, not strikes; a strike on her cuts the chord short, and a parried pop-up plays no chord.
+_Avoid_: Sonic boom, burrow (the whole move)
+
+**Cheese Puddle**:
+What the Mouse's Signature, Cheesy Scurry, leaves where it started: a puddle that lasts a few seconds and slows any opponent who steps in it for a moment after. It never slows the Mouse or his teammates, nor a fighter dodging, in the air or untouchable. It is not a strike.
+_Avoid_: Trap, slow field; in code "cheese"
+
+**Ping-Pong Smash**:
+The Frog's Signature: his tongue pulls the first fighter in a lane in, and as they arrive his paddle smacks them back out along the pull line. The smack is a Signature strike, so a Parry turns it back on the Frog, and it never hits a teammate.
+_Avoid_: Tongue Lash (the old move), grab
+
+**Umbrella Glide**:
+The Duck's Signature: she opens her umbrella and glides, falling slowly and steering, for up to about two seconds or until her player presses again to drop. It works mid-Knockback, so it can carry her back from a Ring-out. She lands with a scolding umbrella whack, a strike all round the landing point that a Parry turns back.
+_Avoid_: Flap (the old move), float
 
 **Shockwave**:
 The weaker area shove a Signature gives the fighters around it on top of its own strike, such as Bear's aftershock or Elephant's gust: a little balance lost and a modest knockback that fades with distance. It is not a strike, so a Parry does not turn it back, but a fighter in its parry window, dodging or in the air shrugs it off, a rooted Crane only loses balance, and it never Smashes.

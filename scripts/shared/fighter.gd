@@ -34,12 +34,19 @@ var prev_parry: bool = false
 var prev_signature: bool = false
 var sig_cooldown: float = 0.0  ## seconds until the signature can be used again
 var sig_buff: float = 0.0      ## seconds left of a "buff" signature (Mouse's Scurry)
+## Seconds left of being slowed by cheese stuck to its feet (Xiao Shu's Cheesy
+## Scurry, Rules.CHEESE_*): set by RoundSim on the server, synced in the
+## snapshot, and applied and counted down here so prediction agrees.
+var slow_time: float = 0.0
 
 # Outputs of the last step(), read by RoundSim.
 var released_swing: float = -1.0  ## charge of a swing released this tick, or -1
 var just_fell: bool = false       ## left the arena this tick (a ring-out)
 var sig_started: bool = false     ## started its signature this tick
 var sig_impact: bool = false      ## its signature strikes (or lands) this tick
+## Power Chord (Jade Rabbit): the number (1, 2...) of the chord's later pulse
+## that rings out this tick, or 0. The first pulse is the pop-up's sig_impact.
+var sig_pulse: int = 0
 ## Flash Cut (glossary): `cutting` is true on every tick its fighter is in the
 ## dash, from cut_from to pos (cut_from == pos on the tick it starts);
 ## cut_started only on that first tick. RoundSim reads them to slice fighters
@@ -120,7 +127,14 @@ func is_untouchable() -> bool:
 	if state != State.SIGNATURE:
 		return false
 	var k := sig_kind()
-	return k == "burrow" or k == "clone" or (k == "leap" and bool(signature().get("untouchable", false)))
+	if k == "burrow":
+		return is_burrowed()
+	return k == "clone" or (k == "leap" and bool(signature().get("untouchable", false)))
+
+
+## Underground in a burrow (not yet popped up into its Power Chord).
+func is_burrowed() -> bool:
+	return state == State.SIGNATURE and sig_kind() == "burrow" and state_time < sig_value("time") - 0.0001
 
 
 ## Vanished in a Hair Clone: untouchable, and opponents are not told where it
@@ -176,6 +190,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	just_fell = false
 	sig_started = false
 	sig_impact = false
+	sig_pulse = 0
 	cutting = false
 	cut_started = false
 	var swing_pressed := input.swing and not prev_swing
@@ -192,6 +207,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	parry_cooldown = maxf(0.0, parry_cooldown - dt)
 	sig_cooldown = maxf(0.0, sig_cooldown - dt)
 	sig_buff = maxf(0.0, sig_buff - dt)
+	slow_time = maxf(0.0, slow_time - dt)
 	if is_in() and since_hit >= Rules.BALANCE_REGEN_DELAY:
 		balance = minf(Rules.BALANCE_MAX, balance + Rules.BALANCE_REGEN * dt)
 
@@ -316,7 +332,7 @@ func to_array() -> Array:
 	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2) | (int(prev_signature) << 3)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
 		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
-		sig_cooldown, sig_buff]
+		sig_cooldown, sig_buff, slow_time]
 
 
 func apply_array(a: Array) -> void:
@@ -338,6 +354,7 @@ func apply_array(a: Array) -> void:
 	parry_cooldown = float(a[16])
 	sig_cooldown = float(a[17]) if a.size() > 17 else 0.0
 	sig_buff = float(a[18]) if a.size() > 18 else 0.0
+	slow_time = float(a[19]) if a.size() > 19 else 0.0
 
 
 func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool, sig_pressed: bool, hz: Hazard) -> void:
@@ -374,6 +391,8 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 	var speed := stat("speed") * hz.move_mult(pos)
 	if sig_buff > 0.0:
 		speed *= sig_value("speed_mult", 1.0)
+	if slow_time > 0.0:
+		speed *= Rules.CHEESE_SLOW_MULT  # cheese stuck to its feet
 	if state == State.CHARGING:
 		speed *= Rules.CHARGE_MOVE_MULT
 	var mv := input.move.limit_length(1.0)
@@ -436,11 +455,9 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 			_hit_solid(hz)
 			if state_time >= t:
 				end_signature()
-		"leap", "flap":
-			if sig_kind() == "flap":
-				var steer := input.move.limit_length(1.0) * sig_value("steer")
-				vel.x = move_toward(vel.x, steer.x, Rules.FLAP_STEER_ACCEL * dt)
-				vel.z = move_toward(vel.z, steer.y, Rules.FLAP_STEER_ACCEL * dt)
+		"flap":
+			return _glide_step(input, dt, arena_radius, hz, sig_pressed)
+		"leap":
 			vel.y -= Rules.GRAVITY * dt
 			pos += vel * dt
 			_hit_solid(hz)
@@ -479,18 +496,74 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 				sig_impact = true
 				end_signature()
 		"burrow":
-			if input.aim.length_squared() > 0.0001:
-				facing = input.aim.normalized()
-			var mv := input.move.limit_length(1.0) * sig_value("speed")
-			pos.x += mv.x * dt
-			pos.z += mv.y * dt
-			pos = hz.resolve_solid(pos, stat("radius"))
-			if state_time >= t:
-				sig_impact = true
-				end_signature()
+			_burrow_step(input, dt, hz)
 		_:
 			end_signature()
 	return false
+
+
+## Jade Rabbit's Power Chord (a "burrow" signature): underground for `time`,
+## walking at `speed`, then it pops up (sig_impact) and, with `chord_time`,
+## stands playing for that long while its later pulses ring out (sig_pulse).
+func _burrow_step(input: InputFrame, dt: float, hz: Hazard) -> void:
+	var t := sig_value("time")
+	if state_time - dt < t - 0.0001:
+		if input.aim.length_squared() > 0.0001:
+			facing = input.aim.normalized()
+		var mv := input.move.limit_length(1.0) * sig_value("speed")
+		pos.x += mv.x * dt
+		pos.z += mv.y * dt
+		pos = hz.resolve_solid(pos, stat("radius"))
+		if state_time >= t - 0.0001:
+			sig_impact = true
+			if sig_value("chord_time") <= 0.0:
+				end_signature()
+		return
+	# Popped up: planted, playing the chord.
+	_drift_only(dt, hz)
+	var since := state_time - t
+	var gap := sig_value("pulse_gap")
+	for k in range(1, int(sig_value("pulses"))):
+		var at := gap * k - 0.0001
+		if since >= at and since - dt < at:
+			sig_pulse = k
+	if since >= sig_value("chord_time") - 0.0001:
+		end_signature()
+
+
+## Auntie Yaya's Umbrella Glide (a "flap" signature): a hop that steers toward
+## the move stick; with `glide` the open umbrella then holds the fall to
+## Rules.UMBRELLA_SINK until `time` runs out or the signature is pressed again
+## after `min_time` (that jumps the clock to `time`, so the closed umbrella is
+## in the synced state_time). Landing is its impact (the whack, RoundSim).
+## Returns true: it handles the edge itself, like a leap.
+func _glide_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, sig_pressed: bool) -> bool:
+	var t := sig_value("time")
+	var glide := bool(signature().get("glide", false))
+	if glide and sig_pressed and state_time < t and state_time >= sig_value("min_time") - 0.0001:
+		state_time = t  # the umbrella snaps shut: she drops
+	var steer := input.move.limit_length(1.0) * sig_value("steer")
+	vel.x = move_toward(vel.x, steer.x, Rules.FLAP_STEER_ACCEL * dt)
+	vel.z = move_toward(vel.z, steer.y, Rules.FLAP_STEER_ACCEL * dt)
+	vel.y -= Rules.GRAVITY * dt
+	if glide and is_gliding():
+		vel.y = maxf(vel.y, -Rules.UMBRELLA_SINK)
+	pos += vel * dt
+	_hit_solid(hz)
+	if pos.y > 0.0:
+		return true
+	pos.y = 0.0
+	sig_impact = true
+	end_signature()
+	if not over_arena(arena_radius):
+		_start_falling()
+	return true
+
+
+## Floating under Auntie Yaya's open umbrella (Umbrella Glide).
+func is_gliding() -> bool:
+	return state == State.SIGNATURE and sig_kind() == "flap" and bool(signature().get("glide", false)) \
+		and state_time < sig_value("time") - 0.0001
 
 
 ## Standing still: only a slope's drift moves the fighter.

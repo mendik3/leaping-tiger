@@ -27,10 +27,10 @@ Each fighter plays as its archetype, plus one small trait and its own signature 
 | Monkey | Xiao Wukong | Medium | Bo staff | Wider swing arc | Hair Clone: vanishes for 1.3 s, leaving a decoy that pops if hit; when it reappears (or E again) the decoy spins all round |
 | Crane | Lady Lotus | Medium | Fishing rod | Longer dodge | Rooted Stance: 1.5 s where hits drain balance but cannot move it |
 | Kangaroo | Roo-Roo | Medium | Cricket bat | Knocks fighters lower and flatter | Tail Kick: a hard, flat kick in front |
-| Rabbit | Jade Rabbit | Light | Guitar | Shortest dodge cooldown | Burrow: moves underground, untouchable, then pops up striking |
-| Mouse | Xiao Shu | Light | Chopstick | Fastest charge | Scurry: 2 s of speed, slipping through fighters |
-| Frog | Lily-Za | Light | Ping-pong paddle | Stops sliding sooner after knockback | Tongue Lash: pulls the first fighter in a lane toward it |
-| Duck | Auntie Yaya | Light | Umbrella | Takes less knockback while charging | Flap: a steerable hop that also works mid-knockback, to save itself |
+| Rabbit | Jade Rabbit | Light | Guitar | Shortest dodge cooldown | Power Chord: burrows (untouchable, moving), pops up striking, then slams a chord whose three sound pulses push ever further |
+| Mouse | Xiao Shu | Light | Chopstick | Fastest charge | Cheesy Scurry: 2 s of speed, slipping through fighters, leaving a cheese puddle that slows opponents |
+| Frog | Lily-Za | Light | Ping-pong paddle | Stops sliding sooner after knockback | Ping-Pong Smash: the tongue pulls the first fighter in a lane in, then the paddle smacks them back out along the line |
+| Duck | Auntie Yaya | Light | Umbrella | Takes less knockback while charging | Umbrella Glide: a long steerable glide that also works mid-knockback (it can save her from a Ring-out), landing with a scolding umbrella whack |
 
 | Control | Action |
 |---|---|

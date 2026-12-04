@@ -613,19 +613,27 @@ def rabbit_signature(rng: np.random.Generator) -> Stems:
 
 
 def mouse_signature(rng: np.random.Generator) -> Stems:
-    """Scurry: rapid tiny squeaks (f0 2600-3300 Hz, chirping up) over very fast,
-    very light pattering feet."""
-    total = 0.8
+    """Cheesy Scurry: a startled "eek!" and rapid panicky squeaks (f0 2600-3400
+    Hz) over 2 s of tiny, frantic pattering feet that stumble now and then and
+    trail off as the scurry ends (the client plays it as the scurry starts)."""
+    total = 2.1
     voice = silence(total)
-    for at, length, fa, fb in [(0.0, 0.05, 2600, 3200), (0.08, 0.045, 2800, 3300),
-                               (0.16, 0.05, 2700, 3100), (0.3, 0.07, 2900, 3300)]:
-        place(voice, _squeak(rng, length, [(0, fa), (length, fb)], 4.5), at, 0.9)
+    for at, length, fa, fb, g in [(0.0, 0.07, 2700, 3400, 1.0), (0.1, 0.045, 2800, 3300, 0.8),
+                                  (0.17, 0.05, 2700, 3100, 0.8), (0.3, 0.06, 2900, 3300, 0.7),
+                                  (0.82, 0.05, 2900, 3400, 0.55), (0.9, 0.04, 2800, 3200, 0.5),
+                                  (1.42, 0.06, 3000, 3400, 0.45)]:
+        place(voice, _squeak(rng, length, [(0, fa), (length, fb)], 4.5), at, g)
     move = silence(total)
-    at = 0.08
-    while at < 0.78:
-        place(move, noise_burst(rng, 0.012, 2500, 9000, 0.0018), at, 0.35 + 0.2 * rng.random())
-        place(move, thump(900, 500, 0.02, 0.004), at, 0.15)
-        at += 0.022 + 0.008 * rng.random()
+    at = 0.06
+    k = 0
+    while at < 2.0:
+        fade_out = min(1.0, (2.0 - at) / 0.45)
+        place(move, noise_burst(rng, 0.012, 2500, 9000, 0.0018), at, (0.35 + 0.2 * rng.random()) * fade_out)
+        place(move, thump(900, 500, 0.02, 0.004), at, 0.15 * fade_out)
+        at += 0.021 + 0.008 * rng.random()
+        k += 1
+        if k % 17 == 0:
+            at += 0.05  # a stumble
     return {"voice": voice, "move": move}
 
 
@@ -672,17 +680,46 @@ def _quack(rng: np.random.Generator, length: float, pts: list[tuple[float, float
 
 
 def duck_signature(rng: np.random.Generator) -> Stems:
-    """Flap: a loud quack (f0 ~720 Hz) and five busy wing flaps lifting off."""
-    total = 0.75
+    """Umbrella Glide: a loud, indignant quack (f0 ~720 Hz), the umbrella
+    snapping open ("fwump": a cloth swell and a pop), two flaps as she lifts, and
+    an airy floating whistle sliding gently D6 -> A5."""
+    total = 1.0
     voice = silence(total)
-    place(voice, _quack(rng, 0.17, [(0, 700), (0.17, 740)]), 0.0)
-    place(voice, _quack(rng, 0.11, [(0, 760), (0.11, 720)]), 0.42, 0.6)
+    place(voice, _quack(rng, 0.17, [(0, 700), (0.17, 750)]), 0.0)
     move = silence(total)
-    for k, at in enumerate([0.15, 0.25, 0.35, 0.46, 0.57]):
-        flap = noise_burst(rng, 0.09, 400, 3500, 0.025, attack=0.02)
-        place(flap, noise_burst(rng, 0.05, 200, 1200, 0.012, attack=0.004), 0.0, 0.5)
-        place(move, flap, at, 0.8 - 0.08 * k)
+    n = n_of(0.16)
+    fwump = svf(noise(rng, n), curve([(0, 300), (0.16, 1400)], n, log=True), 1.2) * env([(0, 0), (0.12, 1), (0.16, 0)], n)
+    place(move, fwump, 0.12, 0.9)
+    place(move, noise_burst(rng, 0.03, 300, 2500, 0.008), 0.28, 0.9)
+    place(move, thump(220, 140, 0.08, 0.02), 0.28, 0.4)
+    for k, at in enumerate([0.32, 0.43]):
+        place(move, noise_burst(rng, 0.09, 400, 3500, 0.025, attack=0.02), at, 0.5 - 0.1 * k)
+    m = n_of(0.6)
+    whistle = osc(curve([(0, 1174.7), (0.6, 880.0)], m, log=True), m) * env([(0, 0), (0.15, 1), (0.6, 0)], m)
+    place(move, whistle + 0.3 * whoosh(rng, 0.6, [(0, 1500), (0.6, 900)], [(0, 0), (0.2, 1), (0.6, 0)], q=2.0),
+          0.38, 0.12)
     return {"voice": voice, "move": move}
+
+
+def duck_scold(rng: np.random.Generator) -> Stems:
+    """Umbrella Glide's landing whack: Auntie Yaya scolds, a sharp "QUACK!" and
+    a lower, tutting "quack-quack" (f0 680-800 Hz)."""
+    total = 0.62
+    voice = silence(total)
+    place(voice, _quack(rng, 0.16, [(0, 800), (0.06, 860), (0.16, 760)]), 0.0)
+    place(voice, _quack(rng, 0.08, [(0, 700), (0.08, 660)]), 0.3, 0.75)
+    place(voice, _quack(rng, 0.09, [(0, 690), (0.09, 640)]), 0.42, 0.7)
+    return {"voice": voice, "move": silence(total)}
+
+
+def frog_smash(rng: np.random.Generator) -> Stems:
+    """Ping-Pong Smash: Lily-Za's croaky "hup-HA!" (pulsed, f0 ~650-820 Hz) as
+    the paddle swings (the ball's 'pok' is the sfx pingpong_pok)."""
+    total = 0.34
+    voice = silence(total)
+    place(voice, _croak(rng, 0.05, [(0, 650), (0.05, 690)], 50.0), 0.0, 0.6)
+    place(voice, _croak(rng, 0.14, [(0, 760), (0.04, 820), (0.14, 700)], 38.0), 0.08)
+    return {"voice": voice, "move": silence(total)}
 
 
 # --- Ring-out cries -----------------------------------------------------------------
@@ -851,6 +888,8 @@ for _a in ANIMALS:
     ANIMAL_SOUNDS[f"{_a}_ring_out"] = globals()[f"{_a}_ring_out"]
 ANIMAL_SOUNDS["monkey_clone_spin"] = monkey_clone_spin
 ANIMAL_SOUNDS["monkey_clone_pop"] = monkey_clone_pop
+ANIMAL_SOUNDS["duck_scold"] = duck_scold
+ANIMAL_SOUNDS["frog_smash"] = frog_smash
 
 
 # --- Gong ---------------------------------------------------------------------------
