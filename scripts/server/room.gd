@@ -349,6 +349,7 @@ func _snapshot_base() -> Dictionary:
 		"f": fighters, "ev": sim.events.duplicate(true),
 		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(), "tw": sim.twists.to_array(),
 		"wt": sim.winner_team, "mt": match_team, "cl": sim.clones_to_array(),
+		"ch": sim.cheese_to_array(),
 	}
 
 

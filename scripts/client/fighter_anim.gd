@@ -192,16 +192,20 @@ static func flash_cut(view: Node3D, dashing: bool, t: float) -> void:
 
 # --- Scurry (the Mouse's Signature) ----------------------------------------
 
-## Down on all fours, body low and level, feet pattering, tail streaming. t: a clock.
+## Cheesy Scurry: down on all fours, body low and level, feet a frantic blur,
+## head darting about in a panic, arms clutching the chopstick, tail streaming.
+## t: a clock.
 static func scurry(view: Node3D, t: float) -> void:
 	var r := float(view.get_meta("r", 0.4))
-	var step := sin(t * 38.0)
-	body(view, Vector3(0, r * 0.75 + 0.05 * absf(step), 0), Vector3(-1.2, 0, 0.06 * step),
-		Vector3(1.0, 0.92, 1.0), 0.0)
-	rig(view, "foot_l", Vector3(0, 0.06 * maxf(0.0, step), 0), Vector3(0.9 * step, 0, 0))
-	rig(view, "foot_r", Vector3(0, 0.06 * maxf(0.0, -step), 0), Vector3(-0.9 * step, 0, 0))
-	rig(view, "tail", Vector3.ZERO, Vector3(1.0, 0.15 * sin(t * 25.0), 0))
-	club(view, 1.2, -0.2, 0.9)
+	var step := sin(t * 46.0)
+	var dart := sin(t * 9.0) * 0.6 + sin(t * 23.0) * 0.4  # glancing back over its shoulder
+	body(view, Vector3(0.04 * sin(t * 13.0), r * 0.75 + 0.06 * absf(step), 0), Vector3(-1.2 + 0.05 * absf(step), 0.18 * dart, 0.08 * step),
+		Vector3(1.0, 0.9 + 0.04 * absf(step), 1.04), 0.0)
+	rig(view, "foot_l", Vector3(0, 0.07 * maxf(0.0, step), 0), Vector3(1.1 * step, 0, 0))
+	rig(view, "foot_r", Vector3(0, 0.07 * maxf(0.0, -step), 0), Vector3(-1.1 * step, 0, 0))
+	arms(view, 1.3 + 0.5 * step, 0.2, 1.3 - 0.5 * step, 0.2)
+	rig(view, "tail", Vector3.ZERO, Vector3(1.1, 0.25 * sin(t * 31.0), 0))
+	club(view, 1.2, -0.2 + 0.1 * dart, 0.9)
 
 
 # --- Signatures ------------------------------------------------------------
@@ -261,7 +265,10 @@ static func signature(view: Node3D, animal: String, st: float) -> void:
 		"kangaroo":
 			pouch_punch(view, st)
 		"rabbit":
-			# Burrow: dives into the earth, a mound of soil tunnels along, then it pops out.
+			if st >= dur:
+				_power_chord(view, st - dur, sig)
+				return
+			# Power Chord: dives into the earth, a mound of soil tunnels along, then she pops out.
 			var dive := smoothstep(0.0, 0.14, st)
 			var rise := clampf((st - (dur - 0.12)) / 0.12, 0.0, 1.0)
 			var depth := dive * (1.0 - rise)
@@ -278,20 +285,91 @@ static func signature(view: Node3D, animal: String, st: float) -> void:
 			else:
 				club(view, -0.35, -0.87)
 		"frog":
-			# Tongue Lash: crouches low, then lunges head first as the tongue shoots out.
-			var coil := smoothstep(0.0, 1.0, st / w)
-			var lash := clampf((st - w) / 0.06, 0.0, 1.0)
-			var back := smoothstep(0.0, 1.0, clampf((st - w - 0.1) / maxf(0.01, dur - w - 0.1), 0.0, 1.0))
-			var scl := Vector3.ONE.lerp(Vector3(1.25, 0.7, 1.25), coil * (1.0 - lash))
-			scl = scl.lerp(Vector3(0.9, 1.05, 1.25), lash * (1.0 - back))
-			body(view, Vector3(0, 0, -0.3 * lash * (1.0 - back)), Vector3(lerpf(0.15 * coil, -0.4, lash) * (1.0 - back), 0, 0), scl)
-			club(view, -0.35, -0.87)
+			_ping_pong_smash(view, st, w, dur)
 		"duck":
-			# Flap: wings beating hard.
-			var beat := absf(sin(st * 28.0))
-			wings(view, 0.3 + 1.6 * beat)
-			body(view, Vector3.ZERO, Vector3(-0.15, 0, 0), Vector3(1.0, 1.0 + 0.08 * beat, 1.0))
-			club(view, -0.35, -0.87)
+			_umbrella_glide(view, st, float(sig.get("time", 1.8)))
+
+
+# --- The Light Signatures ---------------------------------------------------
+
+## Jade Rabbit's Power Chord, c seconds after she pops up: she springs out of
+## the ground and plants a wide rock stance, leaning back, the jade guitar slung
+## across her body. Each pulse is a hard downstroke with a head-bang; on the
+## last she leaps, neck of the guitar thrown up high.
+static func _power_chord(view: Node3D, c: float, sig: Dictionary) -> void:
+	var gap := maxf(0.05, float(sig.get("pulse_gap", 0.4)))
+	var pulses := int(sig.get("pulses", 3))
+	var spring := 1.0 - smoothstep(0.0, 0.14, c)  # just out of the ground: stretched tall
+	var k := mini(int(c / gap), pulses - 1)
+	var since := c - k * gap
+	var hit := exp(-since * 14.0)  # each downstroke, dying away
+	var last := smoothstep((pulses - 1) * gap - 0.04, (pulses - 1) * gap + 0.08, c)
+	var jump := sin(PI * clampf((c - (pulses - 1) * gap) / 0.32, 0.0, 1.0)) * last
+	body(view, Vector3(0, 0.3 * spring + 0.45 * jump, 0),
+		Vector3(0.3 - 0.45 * hit * (1.0 - last) + 0.2 * last, 0.25 * (1.0 - last), 0.08 * sin(c * 20.0) * hit),
+		Vector3(1.0 - 0.1 * spring + 0.06 * hit, 1.0 + 0.25 * spring - 0.08 * hit, 1.0 - 0.1 * spring + 0.06 * hit))
+	rig(view, "leg_l", Vector3.ZERO, Vector3(0, 0, -0.45))
+	rig(view, "leg_r", Vector3.ZERO, Vector3(0, 0, 0.45))
+	rig(view, "foot_l", Vector3(-0.06, 0, 0), Vector3.ZERO)
+	rig(view, "foot_r", Vector3(0.06, 0, 0), Vector3.ZERO)
+	# Left paw up the neck, right paw strumming: down on the hit, back up between.
+	arms(view, 1.3 + 0.5 * last, 0.55, 0.9 + 0.7 * (1.0 - hit), 0.15 - 0.3 * hit)
+	club(view, -0.15 + 1.05 * last, PI * 0.42, 0.72, true, 0.25 - 0.2 * last)
+	var r: Dictionary = view.get_meta("rig", {})
+	if r.has("mound"):
+		var mound := (r["mound"] as Array)[0] as Node3D
+		mound.scale = Vector3.ONE * maxf(0.0, 1.0 - c / 0.2)
+		mound.visible = c < 0.2
+
+
+## Lily-Za's Ping-Pong Smash, st seconds in: crouches, lunges as the tongue
+## shoots out (at the windup w), then hops back with the paddle drawn back
+## behind him, waiting; when the server says the pulled fighter arrived (the
+## view's "sig_moment": seconds since the smack or the whiff) he whips the
+## paddle through in a big forehand smash and follows through.
+static func _ping_pong_smash(view: Node3D, st: float, w: float, dur: float) -> void:
+	var coil := smoothstep(0.0, 1.0, st / w)
+	var lash := clampf((st - w) / 0.06, 0.0, 1.0)
+	var back := smoothstep(w + 0.06, w + 0.22, st)  # tongue in, paddle drawn back
+	var sm := float(view.get_meta("sig_moment", -1.0)) if view.has_meta("sig_moment") else st - 0.5
+	var swing := clampf(sm / 0.09, 0.0, 1.0) if sm >= 0.0 and sm <= st else 0.0
+	var settle := smoothstep(0.15, 0.4, sm) if swing > 0.0 else smoothstep(dur - 0.15, dur, st)
+	var scl := Vector3.ONE.lerp(Vector3(1.25, 0.7, 1.25), coil * (1.0 - lash))
+	scl = scl.lerp(Vector3(0.9, 1.05, 1.25), lash * (1.0 - back))
+	var twist := lerpf(0.7 * back, -0.6, ease(swing, 0.4)) * (1.0 - settle)
+	body(view, Vector3(0, 0.08 * back * (1.0 - swing), -0.3 * lash * (1.0 - back) - 0.25 * swing * (1.0 - settle)),
+		Vector3(lerpf(0.15 * coil, -0.4, lash) * (1.0 - back) - 0.3 * swing * (1.0 - settle), twist, 0), scl)
+	var yaw := lerpf(-0.87, -2.5, back * (1.0 - swing)) if swing <= 0.0 else lerpf(-2.5, 0.9, ease(swing, 0.35))
+	yaw = lerpf(yaw, -0.87, settle)
+	club(view, -0.05 - 0.3 * settle, yaw, 1.0 + 0.1 * back)
+	arms(view, 0.4, 0.2, 1.2 + 0.4 * swing * (1.0 - settle), 0.6 * back)
+
+
+## Auntie Yaya's Umbrella Glide, st seconds in (`time` the most the umbrella
+## stays open): the umbrella pops open overhead and she floats beneath it,
+## dangling, feet paddling primly; closed (time up, or pressed again) she drops
+## with it raised high behind her head, ready to whack whoever she lands on.
+static func _umbrella_glide(view: Node3D, st: float, time: float) -> void:
+	var open := st < time - 0.0001
+	var r: Dictionary = view.get_meta("rig", {})
+	if open:
+		var pop := smoothstep(0.0, 0.14, st)
+		var sway := sin(st * 3.2)
+		var paddle := sin(st * 7.0)
+		body(view, Vector3(0, -0.05 * pop, 0), Vector3(0.12 * pop, 0, 0.12 * sway),
+			Vector3(1.0 - 0.05 * pop, 1.0 + 0.1 * pop, 1.0 - 0.05 * pop))
+		wings(view, 0.6 * pop + 0.08 * sway)
+		rig(view, "leg_l", Vector3.ZERO, Vector3(0.5 * paddle, 0, 0))
+		rig(view, "leg_r", Vector3.ZERO, Vector3(-0.5 * paddle, 0, 0))
+		club(view, lerpf(-0.35, PI * 0.5 - 0.05, pop), lerpf(-0.87, 0.0, pop), lerpf(1.0, 1.35, pop), true,
+			0.06 * sway)
+		if r.has("canopy"):
+			rig(view, "canopy", Vector3.ZERO, Vector3.ZERO, maxf(0.05, ease(pop, 0.4)))
+		return
+	# Closed: raised high behind her head, wings flung up, ready to whack.
+	body(view, Vector3.ZERO, Vector3(0.35, 0, 0), Vector3(0.95, 1.08, 0.95))
+	wings(view, 1.1)
+	club(view, PI * 0.8, 0.0, 1.25)
 
 
 # --- Bounce Bounce Pounce (Tig-Hu) -------------------------------------------

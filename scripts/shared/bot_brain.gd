@@ -24,6 +24,8 @@ const WAKE_TARGET_RANGE := 9.0 ## and at most this far away
 const CUT_SETUP_CHANCE := 0.012  ## per tick, with an opponent in Flash Cut range: start a full charge for one
 const CUT_CHANCE := 0.12       ## per tick, fully charged with an opponent in range: Flash Cut
 const CUT_EDGE_MARGIN := 1.0   ## never Flash Cuts toward a spot this close to the edge
+const LIGHT_SIG_FAR := 7.0     ## Jade Rabbit burrows over to an opponent at most this far away
+const LIGHT_SIG_KEEN := 1.5    ## the Light Signatures' chance per tick, in SIG_CHANCEs, when in their range
 const BOUNCE_EDGE := 3.0       ## Bounce Bounce Pounce: no bouncing from this close to the edge, and steers in mid-chain
 const BOUNCE_MIN := 1.2        ## nor at an opponent closer than this (it would hop past them)
 const DANCE_CHANCE := 0.08     ## per tick, Lotus Dance against a nearby charging opponent
@@ -123,6 +125,7 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 	if me.can_signature() and to.length() < SIG_RANGE and _rng.randf() < SIG_CHANCE:
 		f.signature = true
 		f.swing = false
+	_light_signature(me, to, arena_radius, f)
 	# Guess the release of a nearby charging opponent's swing now and then.
 	if target_state == Fighter.State.CHARGING and to.length() < reach + 1.5 and _rng.randf() < PARRY_CHANCE:
 		f.parry = true
@@ -200,6 +203,37 @@ func _while_hidden(me: Fighter, targets: Array, arena_radius: float, f: InputFra
 	var early := me.state_time >= me.sig_value("min_time")
 	if early and (best < spin_reach or me2.distance_to(behind) < 0.5):
 		f.signature = true
+
+
+## The Light archetype's Signatures, each used where it works best (for these
+## four animals this replaces the plain "an opponent is close" chance above).
+## to: from me to the nearest opponent.
+func _light_signature(me: Fighter, to: Vector2, arena_radius: float, f: InputFrame) -> void:
+	var d := to.length()
+	if me.is_gliding():
+		# Umbrella Glide: float over them (back over the Arena first) and drop
+		# for the whack once right above them.
+		var at := Vector2(me.pos.x, me.pos.z)
+		if at.length() > arena_radius - EDGE_MARGIN:
+			f.move = -at.normalized()
+		elif d < 0.9 and me.state_time >= me.sig_value("min_time"):
+			f.signature = true
+		return
+	var want := false
+	match me.animal:
+		"rabbit":
+			want = d > 2.5 and d < LIGHT_SIG_FAR  # Power Chord: tunnel over and pop up beside them
+		"mouse":
+			want = d < 2.0  # Cheesy Scurry: cheese right under them, then slip through
+		"frog":
+			want = d > 2.2 and d < float(Rules.signature("frog")["range"])  # Ping-Pong Smash: lash them in from range
+		"duck":
+			want = d > 2.0 and d < 5.0  # Umbrella Glide: float over onto them
+		_:
+			return
+	f.signature = me.can_signature() and want and _rng.randf() < SIG_CHANCE * LIGHT_SIG_KEEN
+	if f.signature:
+		f.swing = false
 
 
 ## Tig-Hu, Lady Lotus and Roo-Roo pick their own moment for their Signature,
