@@ -9,7 +9,9 @@ extends Node
 ##
 ## With --bot the client plays by itself (used by tests/smoke.sh).
 
-const INTERP_DELAY_TICKS := 3.0
+## Remote fighters are drawn between the last two simulated ticks (rollback,
+## ADR 0011: the simulation is already as current as it can be).
+const INTERP_DELAY_TICKS := 1.0
 ## --anim-gallery sequences (see _start_gallery) and their default moments.
 const GALLERY_SEQUENCES := {
 	"walk": "0.80,0.87,0.94,1.01,1.08,1.15", "run": "0.80,0.86,0.92,0.98,1.04,1.10",
@@ -17,7 +19,6 @@ const GALLERY_SEQUENCES := {
 	"swing": "0.3,0.62,0.7,0.8,0.95,1.1", "hit": "0.22,0.3,0.45,0.7,0.88,1.0",
 	"strafe": "0.80,0.88,0.96,1.04,1.12,1.20", "backpedal": "0.80,0.88,0.96,1.04,1.12,1.20",
 	"stance": "1.0,1.6,2.2,2.6,3.0,3.4", "charge": "0.1,0.3,0.5,0.7,0.9,1.1"}
-const SEND_REDUNDANCY := 4
 const ANIMAL_NAMES: Array[String] = ["panda", "bear", "rhino", "elephant", "tiger", "monkey", "crane", "kangaroo",
 	"rabbit", "mouse", "frog", "duck"]
 const CAMERA_POS := Vector3(0, 17, 13)
@@ -38,13 +39,12 @@ var slot_colors: Array[Color] = UiStyle.SLOT_COLORS  ## the player slots' colour
 var my_id: int = 0
 var room: Dictionary = {}
 var in_match: bool = false
-var _pending: String = ""  ## "create" or "join", sent once connected
 var _bot_started: bool = false
 
 # Prediction of the own fighter
 var me: Fighter = null
 var _seq: int = 0
-var _history: Array[InputFrame] = []  ## inputs the server has not acknowledged yet
+var _drawn_tick: int = -1  ## the session tick last turned into a snapshot
 
 # Snapshots of everyone
 var _snaps: Array[Dictionary] = []
@@ -150,6 +150,7 @@ var _balance_bars: Dictionary = {}  ## id -> BalanceGauge
 
 func _ready() -> void:
 	is_bot = opts.has("bot")
+	Net.debug = opts.has("net-debug")
 	# --window-size WxH: a plain window of that size, for checking layouts (debugging).
 	if opts.has("window-size"):
 		var wh := String(opts["window-size"]).split("x")
@@ -188,11 +189,9 @@ func _ready() -> void:
 	add_child(_music)
 	_build_ui()
 	Net.room_state_received.connect(_on_room_state)
-	Net.snapshot_received.connect(_on_snapshot)
 	Net.error_received.connect(_on_error)
-	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(_on_connection_failed)
-	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	Net.connected.connect(_on_connected)
+	Net.disconnected.connect(_on_disconnected)
 	_show("menu")
 	if opts.has("anim-gallery"):
 		_start_gallery()
@@ -208,7 +207,11 @@ func _ready() -> void:
 		# --connect-delay S: stay on the menu a while first (debugging: to see or screenshot it).
 		if opts.has("connect-delay"):
 			await get_tree().create_timer(float(opts["connect-delay"])).timeout
-		if opts.has("join"):
+		if opts.has("host"):
+			_connect("host")
+		elif opts.has("join-host"):
+			_connect("join")
+		elif opts.has("join"):
 			_code_edit.text = String(opts["join"])
 			_connect("join")
 		else:
@@ -217,44 +220,40 @@ func _ready() -> void:
 
 # --- Connection ------------------------------------------------------------
 
+## action: "host" (host a Room in this game, Net.host_match), "join" (the
+## address field, with the code if one is typed: a Room on a dedicated
+## server) or "create" (a new Room on the dedicated server at the address).
 func _connect(action: String) -> void:
-	if action == "join" and _code_edit.text.strip_edges().length() != 4:
-		_status.text = "Enter the 4-letter room code."
-		return
 	var address := _addr_edit.text.strip_edges()
-	var port := Rules.DEFAULT_PORT
-	if address.contains(":"):
-		port = int(address.get_slice(":", 1))
-		address = address.get_slice(":", 0)
+	var code := _code_edit.text.strip_edges()
+	var o := {"name": _name_edit.text, "animal": String(opts.get("animal", Rules.DEFAULT_ANIMAL))}
 	if opts.has("port"):
-		port = int(opts["port"])
-	Net.leave()
-	var err := Net.join(address, port)
-	if err != OK:
-		_status.text = "Could not connect: %s" % error_string(err)
+		o["port"] = int(opts["port"])
+	if action != "host" and address.is_empty():
+		_status.text = "Enter the host's address."
 		return
-	_pending = action
-	_status.text = "Connecting to %s:%d…" % [address, port]
+	var err := OK
+	match action:
+		"host":
+			err = Net.host_match(o)
+		"create":
+			err = Net.create_room_on(address, o)
+		_:
+			err = Net.join_match("%s@%s" % [code, address] if not code.is_empty() else address, o)
+	if err != OK:
+		_status.text = "Could not %s: %s" % ["host" if action == "host" else "connect", error_string(err)]
+		_bot_exit(1, "could not connect")
+		return
+	_status.text = "Hosting…" if action == "host" else "Connecting to %s…" % address
 
 
 func _on_connected() -> void:
-	my_id = multiplayer.get_unique_id()
-	var animal := String(opts.get("animal", Rules.DEFAULT_ANIMAL))
-	if _pending == "create":
-		Net.create_room.rpc_id(1, _name_edit.text, animal)
-	else:
-		Net.join_room.rpc_id(1, _code_edit.text, _name_edit.text, animal)
 	_status.text = "Connected."
 
 
-func _on_connection_failed() -> void:
-	_status.text = "Could not reach the server."
-	_bot_exit(1, "connection failed")
-
-
-func _on_server_disconnected() -> void:
-	_leave_to_menu("Lost connection to the server.")
-	_bot_exit(1, "server disconnected")
+func _on_disconnected(text: String) -> void:
+	_leave_to_menu(text)
+	_bot_exit(1, "disconnected")
 
 
 func _on_error(text: String) -> void:
@@ -276,6 +275,7 @@ func _leave_to_menu(message: String) -> void:
 # --- Room ------------------------------------------------------------------
 
 func _on_room_state(data: Dictionary) -> void:
+	my_id = Net.my_id
 	var first := room.is_empty()
 	room = data
 	if first:
@@ -294,15 +294,15 @@ func _on_room_state(data: Dictionary) -> void:
 			return
 	_show("lobby")
 	_refresh_lobby()
-	if is_bot and opts.has("create") and not _bot_started:
+	if is_bot and (opts.has("create") or opts.has("host")) and not _bot_started:
 		if (room["players"] as Array).size() >= int(opts.get("wait", 2)):
 			_bot_started = true
 			if opts.has("arena"):
-				Net.set_arena.rpc_id(1, String(opts["arena"]))
+				Net.set_arena(String(opts["arena"]))
 			# --start-delay S: linger in the Room first (debugging: to see or screenshot it).
 			if opts.has("start-delay"):
 				await get_tree().create_timer(float(opts["start-delay"])).timeout
-			Net.start_match.rpc_id(1)
+			Net.start_match()
 
 
 func _refresh_lobby() -> void:
@@ -457,8 +457,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"swing":
 			if bool(ev.get("spin", false)):
 				_sfx.play("swing_release", 2.0, 0.8)
-				if int(ev["id"]) != my_id:
-					_start_spin(int(ev["id"]), Vector3(float(ev["x"]), 0.0, float(ev["z"])))
+				_start_spin(int(ev["id"]), Vector3(float(ev["x"]), 0.0, float(ev["z"])))
 			else:
 				_sfx.play("swing_release", linear_to_db(lerpf(0.5, 1.0, float(ev["c"]))), _rng.randf_range(0.95, 1.05))
 		"combo":
@@ -908,8 +907,8 @@ func _twist_fx(ev: Dictionary) -> void:
 			_sfx.play("signature_ready", 0.0 if int(ev["id"]) == my_id else -6.0)
 
 
-## Take the server's word for the own fighter, then re-apply the inputs it has
-## not seen yet.
+## The own fighter as the local simulation has it this tick (ADR 0011: it
+## already includes this player's own inputs, so there is nothing to replay).
 func _reconcile(data: Dictionary) -> void:
 	var mine := _fighter_array(data, my_id)
 	if mine.is_empty():
@@ -919,10 +918,10 @@ func _reconcile(data: Dictionary) -> void:
 	if fresh:
 		me = Fighter.new()
 		me.set_animal(_animal_of(my_id))
-	var predicted := me.pos
+	var before := me.pos
 	me.apply_array(mine)
-	# The server's word on the own fighter: a parry still held past its window
-	# caught nothing (a caught one would be back to normal).
+	# A parry still held past its window caught nothing (a caught one would be
+	# back to normal).
 	if me.state == Fighter.State.PARRY and me.state_time > me.parry_window():
 		if not _parry_miss_played:
 			_parry_miss_played = true
@@ -933,22 +932,12 @@ func _reconcile(data: Dictionary) -> void:
 	if ready and not _sig_was_ready and not fresh:
 		_sfx.play("signature_ready", -12.0)
 	_sig_was_ready = ready
-	var ack := int(data["ack"])
-	while not _history.is_empty() and _history[0].seq <= ack:
-		_history.pop_front()
-	if int(data["ph"]) != RoundSim.Phase.COUNTDOWN:
-		for f in _history:
-			me.step(f, Rules.DT, float(data["r"]), _hazard)
 	if fresh:
 		_own_pos = me.pos
 		_own_prev = me.pos
 		_own_err = Vector3.ZERO
 	else:
-		# A small correction is eased away on screen (see _process) instead of jumping.
-		var fix := me.pos - predicted
-		_own_prev += fix
-		if fix.length() < 3.0:
-			_own_err -= fix
+		_own_prev = before  # drawn from here to the new position over the tick (see _process)
 
 
 func _fighter_array(data: Dictionary, id: int) -> Array:
@@ -959,7 +948,7 @@ func _fighter_array(data: Dictionary, id: int) -> Array:
 
 
 func _physics_process(_delta: float) -> void:
-	if not in_match or latest.is_empty():
+	if not in_match or Net.session == null:
 		return
 	var f := InputFrame.new()
 	f.seq = _seq
@@ -968,19 +957,16 @@ func _physics_process(_delta: float) -> void:
 		_bot_input(f)
 	else:
 		_human_input(f)
-	_history.append(f)
-	if _history.size() > 90:
-		_history.pop_front()
-	var payload: Array = []
-	for i in range(maxi(0, _history.size() - SEND_REDUNDANCY), _history.size()):
-		payload.append(_history[i].to_array())
-	Net.send_inputs.rpc_id(1, payload)
-	if me != null:
-		_own_prev = me.pos  # drawn between this and the stepped position (see _process)
-	if me != null and int(latest["ph"]) != RoundSim.Phase.COUNTDOWN:
-		me.step(f, Rules.DT, float(latest["r"]), _hazard)
-		if me.released_swing >= Rules.FULL_CHARGE:
-			_start_spin(my_id, me.pos)  # the own spin shows at once, not a snapshot later
+	Net.push_input(f)  # simulated Rules.NET_INPUT_DELAY ticks from now, on every peer
+
+
+## The local simulation's newest tick as a snapshot, once per tick.
+func _pull_snapshot() -> void:
+	var s := Net.session
+	if not in_match or s == null or s.tick == _drawn_tick:
+		return
+	_drawn_tick = s.tick
+	_on_snapshot(s.snapshot(my_id))
 
 
 func _human_input(f: InputFrame) -> void:
@@ -1010,15 +996,15 @@ func _human_input(f: InputFrame) -> void:
 
 
 ## Plays by itself with the shared BotBrain, chasing the nearest opponent
-## (in Teams mode, only the other team).
+## (in Teams mode, only the other team), from the local simulation.
 func _bot_input(f: InputFrame) -> void:
-	var targets: Array = []
-	for a in latest["f"]:
-		var id := int(a[0])
-		if id == my_id or _is_teammate(id):
-			continue
-		targets.append({"pos": Vector3(float(a[1]), float(a[2]), float(a[3])), "state": int(a[9])})
-	_brain.think(me, targets, float(latest["r"]), f, _hazard)
+	var b := _brain.think_in_sim(Net.session.match_sim.sim, my_id)
+	f.move = b.move
+	f.aim = b.aim
+	f.swing = b.swing
+	f.dodge = b.dodge
+	f.parry = b.parry
+	f.signature = b.signature
 
 
 func _bot_exit(code: int, why: String) -> void:
@@ -1034,6 +1020,7 @@ func _process(delta: float) -> void:
 	if not _gallery.is_empty():
 		_gallery_step()
 		return
+	_pull_snapshot()
 	if not in_match or _snaps.is_empty():
 		return
 	var newest := float(_snaps.back()["k"])
@@ -3488,15 +3475,10 @@ func _build_ui() -> void:
 	_name_edit.placeholder_text = "Your name"
 	_name_edit.text = "Player%d" % _rng.randi_range(10, 99)
 	box.add_child(_name_edit)
-	_caption(box, "Server")
-	_addr_edit = LineEdit.new()
-	_addr_edit.placeholder_text = "Server address"
-	_addr_edit.text = "127.0.0.1"
-	box.add_child(_addr_edit)
 	box.add_child(_gap(6))
 	var create := Button.new()
-	create.text = "Create room"
-	create.pressed.connect(func() -> void: _connect("create"))
+	create.text = "Host a match"
+	create.pressed.connect(func() -> void: _connect("host"))
 	UiStyle.style_hero_button(create, 30)
 	_juicy(create)
 	box.add_child(create)
@@ -3505,13 +3487,19 @@ func _build_ui() -> void:
 	join_row.add_theme_constant_override("separation", 10)
 	box.add_child(join_row)
 	_code_edit = LineEdit.new()
-	_code_edit.placeholder_text = "Code"
+	_code_edit.placeholder_text = "Code (server)"
 	_code_edit.max_length = 4
 	_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code_edit.text_changed.connect(func(t: String) -> void:
 		_code_edit.text = t.to_upper()
 		_code_edit.caret_column = t.length())
 	join_row.add_child(_code_edit)
+	_addr_edit = LineEdit.new()
+	_addr_edit.placeholder_text = "Host's address"
+	_addr_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_addr_edit.size_flags_stretch_ratio = 2.0
+	join_row.add_child(_addr_edit)
+	join_row.move_child(_addr_edit, 0)
 	var join := Button.new()
 	join.text = "Join room"
 	join.pressed.connect(func() -> void: _connect("join"))
@@ -3553,7 +3541,7 @@ func _build_ui() -> void:
 			_sfx.play("pick_" + a)  # the animal answers (docs/audio.md, pick calls)
 		else:
 			_sfx.play("ui_click", -3.0)
-		Net.set_animal.rpc_id(1, a))
+		Net.set_animal(a))
 	lbox = side
 	_caption(lbox, "In the room")
 	_lobby_players = _label(lbox, "", 21)
@@ -3565,13 +3553,13 @@ func _build_ui() -> void:
 	_arena_select = ArenaPicker.new()
 	_arena_select.chosen.connect(func(id: String) -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.set_arena.rpc_id(1, id))
+		Net.set_arena(id))
 	lbox.add_child(_arena_select)
 	_twists_check = WackoToggle.new()
 	_twists_check.button_pressed = Rules.TWISTS_DEFAULT_ON
 	_twists_check.toggled.connect(func(on: bool) -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.set_twists.rpc_id(1, on))
+		Net.set_twists(on))
 	lbox.add_child(_twists_check)
 	lbox.add_child(_teams_button)
 	# Start sits at the foot of the column, the one big gold thing on the screen.
@@ -3595,7 +3583,7 @@ func _build_ui() -> void:
 	_start_button.clip_text = true  # a long "Waiting for players…" must not widen the column
 	_start_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
+	_start_button.pressed.connect(func() -> void: Net.start_match())
 	UiStyle.style_hero_button(_start_button, 26)
 	_juicy(_start_button)
 	foot.add_child(_start_button)
@@ -4050,7 +4038,7 @@ func _build_room_extras(parent: Control) -> void:
 	_roster = RoomRoster.new()
 	_roster.team_clicked.connect(func(id: int, team: int) -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.set_team.rpc_id(1, id, team))
+		Net.set_team(id, team))
 	parent.add_child(_roster)
 	# Add bot / Remove bot sit on the "In the room" caption's line, to save height.
 	var caption := parent.get_child(_lobby_players.get_index() - 1) as Control
@@ -4066,7 +4054,7 @@ func _build_room_extras(parent: Control) -> void:
 	_add_bot_button.tooltip_text = "A computer fighter joins the Room"
 	_add_bot_button.pressed.connect(func() -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.add_bot.rpc_id(1))
+		Net.add_bot())
 	_style_small_quiet(_add_bot_button)
 	_juicy(_add_bot_button)
 	row.add_child(_add_bot_button)
@@ -4075,7 +4063,7 @@ func _build_room_extras(parent: Control) -> void:
 	_remove_bot_button.tooltip_text = "The last bot added leaves"
 	_remove_bot_button.pressed.connect(func() -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.remove_bot.rpc_id(1))
+		Net.remove_bot())
 	_style_small_quiet(_remove_bot_button)
 	_juicy(_remove_bot_button)
 	row.add_child(_remove_bot_button)
@@ -4084,7 +4072,7 @@ func _build_room_extras(parent: Control) -> void:
 	_teams_button.tooltip_text = "Teams 2v2: Red against Jade, teammates cannot hit each other"
 	_teams_button.toggled.connect(func(on: bool) -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.set_teams.rpc_id(1, on))
+		Net.set_teams(on))
 	_style_small_quiet(_teams_button)
 	_juicy(_teams_button)
 
@@ -4127,7 +4115,7 @@ func _refresh_room_buttons() -> void:
 ## server bots, --teams turns Teams mode on.
 func _apply_room_opts() -> void:
 	for i in int(opts.get("add-bots", 0)):
-		Net.add_bot.rpc_id(1)
+		Net.add_bot()
 	if opts.has("teams"):
-		Net.set_teams.rpc_id(1, true)
+		Net.set_teams(true)
 

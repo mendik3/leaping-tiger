@@ -9,6 +9,8 @@ extends SceneTree
 ## and must call t.done() at the end of every test.
 
 const HAZARD_TESTS := "res://tests/hazards"
+## Rollback netcode tests (ADR 0011), run the same way as the hazard suites.
+const NET_TESTS := "res://tests/net"
 
 ## Keeps hazard suites alive: a Callable alone does not hold its object.
 var _suites: Array[Object] = []
@@ -49,7 +51,6 @@ func _init() -> void:
 		test_trait_duck_charging_knockback,
 		test_prediction_replay_every_animal,
 		test_prediction_replay_matches_server,
-		test_input_queue_order_gaps_and_repeat,
 		test_plain_arena_changes_nothing,
 		test_prediction_replay_on_every_arena,
 		test_hazard_can_block_a_swing,
@@ -219,17 +220,24 @@ func done() -> void:
 	_done += 1
 
 
-## Every test_* method of every script in tests/hazards/.
+## Every test_* method of every script in tests/hazards/ and tests/net/.
 func _hazard_tests() -> Array[Callable]:
 	var out: Array[Callable] = []
-	if not DirAccess.dir_exists_absolute(HAZARD_TESTS):
+	for dir: String in [HAZARD_TESTS, NET_TESTS]:
+		out.append_array(_suite_tests(dir))
+	return out
+
+
+func _suite_tests(dir: String) -> Array[Callable]:
+	var out: Array[Callable] = []
+	if not DirAccess.dir_exists_absolute(dir):
 		return out
-	var files := Array(DirAccess.get_files_at(HAZARD_TESTS))
+	var files := Array(DirAccess.get_files_at(dir))
 	files.sort()
 	for file: String in files:
 		if not file.ends_with(".gd"):
 			continue
-		var script := load("%s/%s" % [HAZARD_TESTS, file]) as GDScript
+		var script := load("%s/%s" % [dir, file]) as GDScript
 		if script == null or not script.can_instantiate():
 			_failures += 1
 			printerr("  FAIL %s does not load (parse error above?)" % file)
@@ -793,26 +801,6 @@ func test_prediction_replay_matches_server() -> void:
 		client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS)
 	check(client.pos.is_equal_approx(server.pos) and client.state == server.state,
 		"replayed state equals server state")
-	done()
-
-
-func test_input_queue_order_gaps_and_repeat() -> void:
-	print("server input queue")
-	var q := InputQueue.new()
-	for s in [5, 6, 7]:
-		var f := InputFrame.new()
-		f.seq = s
-		q.push(f)
-	check(q.pop().seq == 5 and q.pop().seq == 6, "frames come out in order")
-	var dup := InputFrame.new()
-	dup.seq = 6
-	q.push(dup)
-	check(q.pop().seq == 7, "re-sent old frames are ignored")
-	check(q.pop().seq == 7 and q.ack == 7, "nothing new: last frame repeats, ack unchanged")
-	var later := InputFrame.new()
-	later.seq = 10
-	q.push(later)
-	check(q.pop().seq == 10 and q.ack == 10, "lost frames are skipped")
 	done()
 
 
