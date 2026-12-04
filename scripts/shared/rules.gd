@@ -1,5 +1,10 @@
 class_name Rules
 extends RefCounted
+
+## Debug only (`-- --demo-smash` on the server): every Fighter's Balance is held
+## at 0 during the fight, so every hit that lands is a Smash. For showing the
+## Smash splat; never set in a real match.
+static var demo_smash := false
 ## Every tunable number of the game in one place. Server and client both read
 ## these, so a change here changes the rules for everyone in the next build.
 
