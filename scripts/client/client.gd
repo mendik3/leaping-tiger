@@ -130,7 +130,6 @@ var _cut_hint: Label  ## "Space: Flash Cut" over the charge bar once the charge 
 var _flash_rect: ColorRect
 var _parry_cue: ParryCue
 var _hajime_cue: HajimeCue
-var _splat_cue: SplatCue
 var _twist_cue: TwistCue
 var _mist: MistReveal  ## the Round-start mist torn off the Arena
 var _ink_backdrop: InkBackdrop  ## the ink-wash valley behind the menu and Room
@@ -419,6 +418,9 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"ringout":
 			_sfx.play("ring_out", -6.0)
 			_sfx.play("%s_ring_out" % _animal_of(int(ev["id"])), -2.0)
+			# Knocked off by a really strong hit: the splat gag, as for a Smash.
+			if _launch_speed(int(ev["id"]), data) >= SplatCue.RINGOUT_SPEED:
+				_splat_fx(int(ev["id"]), data)
 		"swing":
 			if bool(ev.get("spin", false)):
 				_sfx.play("swing_release", 2.0, 0.8)
@@ -437,7 +439,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			if bool(ev.get("cut", false)):
 				_flash_cut_hit(ev)
 			if bool(ev.get("smash", false)):
-				_smash_fx(int(ev["to"]))
+				_smash_fx(int(ev["to"]), data)
 			# The tonal layer: the attacker's next note up the scale (not for a Twist's hits).
 			if not bool(ev.get("twist", false)):
 				_sfx.play_hit_note(int(ev["by"]), _round, int(data["k"]),
@@ -446,7 +448,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))),
 				int(ev.get("by", -1)) == my_id or int(ev.get("to", -1)) == my_id)
 			if bool(ev.get("smash", false)):
-				_smash_fx(int(ev["to"]))
+				_smash_fx(int(ev["to"]), data)
 		"sig":
 			# Each animal's own call and move sound, else the generic cue.
 			var own := "%s_signature" % _animal_of(int(ev["id"]))
@@ -876,6 +878,8 @@ func _process(delta: float) -> void:
 		if not seen.has(id):
 			(_views[id] as Node3D).queue_free()
 			_views.erase(id)
+		elif SplatCue.hiding(get_tree(), id):
+			(_views[id] as Node3D).visible = false  # away in the Smash gag
 
 	_match_time += delta
 	_maybe_screenshot()
@@ -950,6 +954,9 @@ func _maybe_victory_screenshot(t: float) -> void:
 ##                                    smoothing pre-rolled at 60 fps up to each moment): t is seconds
 ##                                    in; the fighter faces right and moves on a treadmill
 ##   --anim-speed <fraction>          walk: of the archetype's speed (default 0.45)
+##   --anim smash|smash_corner        the splat gag (SplatCue), big or in a corner, through the
+##                                    arena camera; t is seconds in. Without --anim-animal, each
+##                                    animal in turn (a row of the sheet each, at 3 moments)
 ##   --arena <id>                     (default dojo)
 func _start_gallery() -> void:
 	var kind := String(opts.get("anim", "victory"))
@@ -966,6 +973,10 @@ func _start_gallery() -> void:
 		default_times = "0.1,0.5,0.9,1.05,1.3,1.6,1.9,2.2,2.4" if not opts.has("mist-quick") else "0.05,0.2,0.36,0.5,0.8,1.1,1.36,1.5"
 		if only == "":
 			animals.resize(4)  # a Round's worth, on their spawn points
+	elif kind == "smash":
+		default_times = "0.12,0.35,0.7,1.12,1.6,1.72,1.8,2.1,2.5,3.0,3.5,3.9" if only != "" else "1.85,2.2,3.3"
+	elif kind == "smash_corner":
+		default_times = "0.1,0.3,0.55,0.75,1.1,1.25,1.4,1.7,2.0" if only != "" else "0.3,1.3,1.75"
 	elif GALLERY_SEQUENCES.has(kind):
 		default_times = String(GALLERY_SEQUENCES[kind])
 	_anim_still = not GALLERY_SEQUENCES.has(kind)
@@ -989,7 +1000,9 @@ func _start_gallery() -> void:
 		if kind == "mist":
 			var ang := TAU * i / animals.size() + PI / 4.0
 			spots.append(Vector3(cos(ang), 0.0, sin(ang)) * Rules.SPAWN_RADIUS)
-		elif animals.size() == 1:
+		elif kind == "smash_corner":
+			spots.append(Vector3(-4.0, 0.0, -3.0) if i % 2 == 0 else Vector3(4.0, 0.0, 3.0))
+		elif animals.size() == 1 or kind == "smash":
 			spots.append(Vector3.ZERO)
 		else:
 			spots.append(Vector3((i % 4 - 1.5) * 3.2, 0.0, (floorf(i / 4.0) - 1.0) * 4.4 + 0.6))
@@ -997,11 +1010,20 @@ func _start_gallery() -> void:
 	_arena.scale = Vector3(Rules.ARENA_RADIUS, 1.0, Rules.ARENA_RADIUS)
 	_arena_view.update_view(_hazard, 0.0, Rules.ARENA_RADIUS, 0.0)
 	_show("match")
-	_hud.visible = false
+	var splat := kind.begins_with("smash")
+	_hud.visible = splat
+	for c in _hud.get_children():
+		c.visible = false
+	var per := times.size()
+	if splat:
+		# One animal after another, each through all the moments.
+		var each := times.duplicate()
+		for k in animals.size() - 1:
+			times.append_array(each)
 	_cam_focus = Vector3.ZERO
-	_cam_blend = 1.0 if animals.size() == 1 and kind != "sigfx" and kind != "mist" else 0.0
+	_cam_blend = 1.0 if animals.size() == 1 and kind != "sigfx" and kind != "mist" and not splat else 0.0
 	_gallery = {"kind": kind, "tag": only if only != "" else "all", "animals": animals, "views": views,
-		"spots": spots, "times": times, "i": 0, "frame": 0, "dir": String(opts["anim-gallery"])}
+		"spots": spots, "times": times, "i": 0, "frame": 0, "dir": String(opts["anim-gallery"]), "per": per}
 
 
 func _gallery_step() -> void:
@@ -1023,6 +1045,22 @@ func _gallery_step() -> void:
 			var v := views[j] as Node3D
 			_sig_fx.demo(String(animals[j]), spots[j] as Vector3, Vector2(1, 0), t, float(v.get_meta("head_top")))
 	_place_camera(Vector3.ZERO)
+	if String(_gallery["kind"]).begins_with("smash"):
+		var k := i / int(_gallery["per"])
+		var splat := _gallery.get("splat") as SplatCue
+		if int(_gallery.get("splat_k", -1)) != k:
+			if splat != null:
+				splat.queue_free()
+			splat = SplatCue.new()
+			_hud.add_child(splat)
+			splat.launch(k, String(animals[k]), slot_colors[k % slot_colors.size()],
+				build_fighter_model(String(animals[k]), slot_colors[k % slot_colors.size()]),
+				(views[k] as Node3D).global_transform, _camera, String(_gallery["kind"]) == "smash")
+			_gallery["splat"] = splat
+			_gallery["splat_k"] = k
+		splat.seek(t)
+		for j in views.size():
+			(views[j] as Node3D).visible = j == k and not splat.hides(k)
 	if GALLERY_SEQUENCES.has(String(_gallery["kind"])) and animals.size() == 1:
 		# Close and from the side, so steps and swings read in profile.
 		var h := float((views[0] as Node3D).get_meta("h", 2.0))
@@ -1094,6 +1132,8 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 				Vector3(Rules.FLASH_CUT_DISTANCE / Rules.FLASH_CUT_TIME, 0, 0) if dashing else Vector3.ZERO)
 		"sigfx":
 			_pose(view, spot, side, Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
+		"smash", "smash_corner":
+			_pose(view, spot, Vector2(0.4, 1).normalized(), Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		"mist":
 			_pose(view, spot, Vector2(-spot.x, -spot.z).normalized(), Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		_:
@@ -2736,8 +2776,6 @@ func _build_ui() -> void:
 	_hud.add_child(_parry_cue)
 	_hajime_cue = HajimeCue.new()
 	_hud.add_child(_hajime_cue)
-	_splat_cue = SplatCue.new()
-	_hud.add_child(_splat_cue)
 	_twist_cue = TwistCue.new()
 	_hud.add_child(_twist_cue)
 	_cut_hint = _label(_hud, "SPACE  —  FLASH CUT", 21)
@@ -2827,17 +2865,59 @@ func _update_hud() -> void:
 		_sig_label.text = ""  # the hint sits where the Signature line does
 
 
-## A Smash: a huge jolt now, then the smashed fighter's face splats on the screen.
-func _smash_fx(victim: int) -> void:
+## A Smash: a huge jolt now, then the splat gag.
+func _smash_fx(victim: int, data: Dictionary) -> void:
 	_shake = maxf(_shake, 1.0)
 	_sfx.play("hit_full", 3.0)
+	_splat_fx(victim, data)
+
+
+## The splat gag (SplatCue), for a Smash or a Ring-out launched at
+## SplatCue.RINGOUT_SPEED or more: the fighter flies off into the sky and comes
+## back to smoosh against the screen. Big in the middle if it ends the Round
+## (no other side is left in), else smaller in a corner, so the fight stays
+## readable. Once per fighter at a time (a Smash's Ring-out does not replay it).
+func _splat_fx(victim: int, data: Dictionary) -> void:
+	if SplatCue.hiding(get_tree(), victim):
+		return
 	var animal := _animal_of(victim)
 	var colour := _color_of(victim)
-	get_tree().create_timer(0.35).timeout.connect(func() -> void:
-		_splat_cue.play(animal, colour, build_fighter_model(animal, colour))
-		_sfx.play("impact_thud", 2.0)
-		if _sfx.has(animal + "_ring_out"):
-			_sfx.play(animal + "_ring_out"))
+	var from := (_views[victim] as Node3D).global_transform if _views.has(victim) else Transform3D.IDENTITY
+	var splat := SplatCue.new()
+	_hud.add_child(splat)
+	splat.cue.connect(_on_splat_cue.bind(splat))
+	splat.launch(victim, animal, colour, build_fighter_model(animal, colour), from, _camera, _ends_round(victim, data))
+
+
+## Whether losing this fighter leaves at most one side (a fighter, or a team) in the Round.
+func _ends_round(victim: int, data: Dictionary) -> bool:
+	var sides := {}
+	for fa in data["f"]:
+		var id := int(fa[0])
+		var state := int(fa[9])
+		if id != victim and state != Fighter.State.FALLING and state != Fighter.State.OUT:
+			sides[_team_of(id) if _teams_on() else id] = true
+	return sides.size() <= 1
+
+
+## How fast a fighter is flying across the ground in this snapshot (m/s).
+func _launch_speed(id: int, data: Dictionary) -> float:
+	for fa in data["f"]:
+		if int(fa[0]) == id:
+			return Vector2(float(fa[4]), float(fa[6])).length()
+	return 0.0
+
+
+## A splat gag's sounds (the corner one quieter), and a jolt as the fighter hits the glass.
+func _on_splat_cue(sound: String, splat: SplatCue) -> void:
+	var db := 0.0 if splat.big else -5.0
+	_sfx.play(sound, db - (3.0 if sound == "smash_squeak" else 0.0))
+	if sound == "smash_splat":
+		_shake = maxf(_shake, 0.45 if splat.big else 0.15)
+		_sfx.play("impact_thud", db - 2.0)
+		var cry := _animal_of(splat.victim) + "_ring_out"
+		if splat.big and _sfx.has(cry):
+			_sfx.play(cry)
 
 
 ## A screen title: a red seal with `glyph` beside the title text. Returns the label.

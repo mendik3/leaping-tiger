@@ -77,7 +77,7 @@ How steady a fighter is on their feet. Hits drain it, it slowly recovers, and th
 _Avoid_: Health, HP, damage, stamina (in code and rules; "%" is only how the HUD displays it)
 
 **Smash**:
-A hit that lands on a fighter whose balance is already at zero (a swing turned back by a Parry counts). It launches them far higher than any normal hit, off the arena, and the client plays the face-on-the-screen splat.
+A hit that lands on a fighter whose balance is already at zero (a swing turned back by a Parry counts). It launches them far higher than any normal hit, off the arena, and the client plays the splat gag: the fighter flies off into the sky with a twinkle, then comes back and smooshes face first against the screen. A Ring-out launched off the arena fast enough (a really strong hit) plays the gag too. If it ends the Round (no other side is left in) the smoosh is big in the middle of the screen; otherwise it is a quicker, smaller one in the screen corner nearest where the fighter flew off, so the fight stays readable.
 _Avoid_: KO, finisher, fatality
 
 **Round**:
