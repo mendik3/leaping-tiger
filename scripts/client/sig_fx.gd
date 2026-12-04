@@ -730,9 +730,9 @@ func _mini_glyph(ch: String, at: Vector3, tint: Color, delay := 0.0) -> void:
 	var label := Label3D.new()
 	label.text = ch
 	label.font = UiStyle.brush_font()
-	label.font_size = 150
+	label.font_size = 95
 	label.pixel_size = 0.011
-	label.outline_size = 28
+	label.outline_size = 12
 	label.modulate = UiStyle.INK
 	label.outline_modulate = tint.lerp(UiStyle.CREAM, 0.4)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -809,11 +809,11 @@ func _update_light(e: Dictionary, age: float, p: float) -> void:
 		"light_glyph":
 			var label := node as Label3D
 			var slam := clampf(age / 0.08, 0.0, 1.0)
-			label.scale = Vector3.ONE * lerpf(2.0, 1.0, ease(slam, 0.4))
+			label.scale = Vector3.ONE * lerpf(1.25, 1.0, ease(slam, 0.4))
 			label.position = (e["base"] as Vector3) + Vector3(0, 0.4 * ease(p, 0.6), 0)
-			var fade := 1.0 - smoothstep(0.5, 1.0, p)
+			var fade := GLYPH_ALPHA * (1.0 - smoothstep(0.4, 1.0, p))
 			label.modulate.a = fade
-			label.outline_modulate.a = fade
+			label.outline_modulate.a = fade * 0.6
 		"light_ghost":
 			mat.albedo_color.a = alpha * (1.0 - p) * (1.0 - p)
 
