@@ -2,9 +2,10 @@
 
 Scripted, reproducible Blender builds of the Fighters and their Clubs. Nothing is
 modelled by hand: each fighter is a Python script, so a change is a diff and a
-rebuild gives the same model every time. The game keeps its code models
-(`client.gd` `build_fighter_model`) as the default and loads these only when
-asked with `--model-variant <animal>:blender[_<variant>]`.
+rebuild gives the same model every time. The game builds every Fighter from
+these by default (FighterGlb). The code models (`client.gd` `build_fighter_model`)
+stay as the fallback: an animal whose .glb is missing or fails to load gets its
+code model, and `--model-variant <animal>:code` (or `all:code`) asks for it.
 
 ```
 art/blender/
@@ -16,7 +17,8 @@ art/blender/
 assets/fighters/
   <animal>.glb, <animal>_<variant>.glb   the body (first variant has no suffix)
   <animal>[_<variant>].rig.json          face anchors, wiggles, fur materials, head top, tri count
-  <animal>_club.glb                      the Club
+  <animal>_club.glb                      a stand-in Club
+  parts/<animal>_club.glb                the detailed Club (art/blender/parts/), preferred when present
 scripts/client/fighter_glb.gd            the loader (FighterGlb)
 ```
 
@@ -27,11 +29,14 @@ blender -b --python art/blender/build_fighter.py -- panda                      #
 blender -b --python art/blender/build_fighter.py -- panda --variants gi --render /tmp/r   # + EEVEE renders
 godot --headless --path . --import                                           # after a new .glb
 godot --headless --path . -s res://tools/model_probe.gd -- panda blender     # rig, pivots, tris, club length
-godot --path . -- --model-variant panda:blender                              # play with it
+godot --headless --path . -s res://tools/roster_probe.gd                     # every animal: code vs Blender parity, tris, surfaces
+godot --headless --path . -s res://tools/roster_export.gd -- /tmp/rv && \
+  blender -b --python art/blender/review_render.py -- /tmp/rv/manifest.json  # roster review sheets, headless
+godot --path . -- --model-variant panda:blender_gi                           # play with another variant
 ```
 
-`--model-variant` takes a comma list (`panda:blender_gi,bear:blender`, or
-`all:blender`) and works in every mode that builds fighters: matches, the
+`--model-variant` takes a comma list (`panda:blender_gi,bear:code`, or
+`all:code`) and works in every mode that builds fighters: matches, the
 fighter select, `--anim-gallery`, `--select-gallery`, trailers, `--model-review`.
 
 ## Modelling the next fighter
