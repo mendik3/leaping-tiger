@@ -580,7 +580,9 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 					_sfx.play("hit_full")
 				else:
 					_sfx.play("hit_%d" % _rng.randi_range(1, 3), 0.0, _rng.randf_range(0.95, 1.05))
-			if combo_n == 0 or bool(ev.get("fin", false)):
+			if bool(ev.get("armor", false)):
+				pass  # it took the hit on its Armor: no knockback whoosh
+			elif combo_n == 0 or bool(ev.get("fin", false)):
 				_sfx.play("knockback", -6.0)
 			if bool(ev.get("cut", false)):
 				_flash_cut_hit(ev)
@@ -1878,6 +1880,12 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		flash = Color(0.55, 0.55, 0.55)
 	elif state == Fighter.State.PARRY and state_time <= parry_window:
 		flash = Color(0.6, 0.5, 0.1)  # gold glow: the parry window is open
+	elif state == Fighter.State.SIGNATURE and state_time < Rules.sig_iframes(animal):
+		# Untouchable start-up: a quick pale-jade shimmer that fades into the signature's glow.
+		var k := 1.0 - state_time / maxf(0.01, Rules.sig_iframes(animal))
+		flash = Color(0.1, 0.35, 0.55).lerp(Color(0.55, 0.75, 0.65), k * (0.75 + 0.25 * sin(state_time * 90.0)))
+	elif state == Fighter.State.SIGNATURE and state_time <= Rules.sig_armor_until(animal):
+		flash = Color(0.2, 0.38, 0.55)  # Armor: the signature's blue glow, a touch brighter
 	elif state == Fighter.State.SIGNATURE:
 		flash = Color(0.1, 0.35, 0.55)  # blue glow: a signature
 	elif sig_buff > 0.0:

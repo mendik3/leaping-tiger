@@ -366,13 +366,16 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		return _lotus_counter(f, o)
 	if o.is_parrying():
 		var push := back if back.length_squared() > 0.0 else -dir
-		f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * twists.knock_mult())
+		f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * twists.knock_mult(),
+			1.0, 1.0, true)  # turned back: a Signature's Armor does not hold
 		o.parry_succeeded()
 		# A swinger already at zero balance is Smashed by their own swing turned back.
 		events.append({"t": "parry", "by": o.id, "to": f.id, "x": o.pos.x, "z": o.pos.z, "smash": f.smashed})
 		return PARRIED
 	if o.apply_hit(dir, c, power * twists.knock_mult(), drain, lift):
 		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig, "smash": o.smashed})
+		if o.is_armored():
+			(events.back() as Dictionary)["armor"] = true  # it took the hit and carried on
 		return STRUCK
 	return ""
 
@@ -665,9 +668,9 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 	if o.state == Fighter.State.CHARGING:
 		speed *= o.mod("charging_knockback")
 	speed = minf(speed, Rules.KNOCKBACK_SPEED_MAX)
-	o.drain_balance(float(w["drain"]) * k)
+	o.drain_balance(float(w["drain"]) * k * (Rules.SIG_ARMOR_DRAIN_MULT if o.is_armored() else 1.0))
 	var n := dir.normalized()
-	# A rooted Crane only loses the balance: launch() will not move it.
+	# A rooted Crane, or a Signature with Armor, only loses the balance: launch() will not move it.
 	o.launch(Vector3(n.x * speed, speed * float(w["lift"]), n.y * speed))
 	events.append({"t": "shove", "by": f.id, "to": o.id, "x": o.pos.x, "z": o.pos.z, "k": k})
 	return true
@@ -1041,7 +1044,7 @@ func _lotus_counter(f: Fighter, o: Fighter) -> String:
 	if f.is_flash_cutting():
 		f.flash_cut_caught()  # caught mid-dash, so the fling can land
 	f.apply_hit(away, float(s.get("charge", 0.5)), float(s.get("power", 1.0)) * twists.knock_mult(),
-		float(s.get("drain", 1.0)), float(s.get("lift", 1.0)))
+		float(s.get("drain", 1.0)), float(s.get("lift", 1.0)), true)
 	events.append({"t": "lotus", "by": o.id, "to": f.id, "x": f.pos.x, "z": f.pos.z,
 		"lx": o.pos.x, "lz": o.pos.z, "smash": f.smashed})
 	return PARRIED

@@ -774,6 +774,20 @@ const DEFAULT_ANIMAL := "panda"
 # signature strike just like a swing and turns it back on the attacker.
 # `about` is the line the Room's fighter select shows for it. `bot_range`: a
 # Bot uses it only with an opponent this close (BotBrain.SIG_RANGE if unset).
+# Signature start-up and Armor (glossary: Armor). For its first SIG_IFRAMES
+# seconds every Signature is untouchable, like a Dodge: strikes, Shockwaves and
+# hazard launches pass through. After that, until `armor_until` seconds into
+# the move (by kind: a strike's `windup`, a flurry's last blow, the whole of a
+# dash, bounce or leap; burrow, clone, flap, dance and stance have none: they
+# are untouchable or rooted already), it has Armor: a strike still lands and
+# drains SIG_ARMOR_DRAIN_MULT of its Balance, but neither knocks it back nor
+# stops the move, and a Shockwave or a hazard cannot launch it. A strike on a
+# fighter already at zero Balance is still a Smash and launches it. A Parry
+# (or a Lotus Dance) still turns a Signature's strike back and ends it, armor
+# or not. What is left of the move after `armor_until` (its end-lag) is open.
+# Per Signature overrides: `iframes` (s), `armor_until` (s; 0 = no Armor).
+const SIG_IFRAMES := 0.25
+const SIG_ARMOR_DRAIN_MULT := 0.75
 const SIGNATURE_STRIKE_PAD := 0.2  ## extra contact distance for dash strikes
 ## Share of a knockback's speed that Duck's Flap keeps, and how fast (m/s per
 ## second) the flap steers toward the move stick.
@@ -831,7 +845,7 @@ const SIGNATURES := {
 		"kind": "strike", "cooldown": 8.0, "time": 0.75, "windup": 0.4, "range": 5.0, "arc": 70.0,
 		"charge": 0.75, "drain": 0.0, "lift": 0.55, "puddle_at": 3.8, "puddle_radius": 2.2, "puddle_time": 4.0, "bot_range": 5.0},
 	"tiger": {"name": "Bounce Bounce Pounce", "about": "three steerable bounces, each landing striking all round; the last is the big one",
-		"kind": "bounce", "cooldown": 7.0, "time": 1.35, "hops": [
+		"kind": "bounce", "cooldown": 8.0, "armor_until": 0.8, "time": 1.35, "hops": [
 			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
 			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
 			{"time": 0.55, "distance": 2.8, "range": 2.2, "charge": 0.8, "drain": 1.0, "lift": 1.1}]},
@@ -839,7 +853,7 @@ const SIGNATURES := {
 		"kind": "clone", "cooldown": 7.0, "time": 1.3, "min_time": 0.3, "speed_mult": 1.25,
 		"range": 2.5, "charge": 0.8, "drain": 1.0, "lift": 0.9},
 	"crane": {"name": "Lotus Dance", "about": "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung",
-		"kind": "dance", "cooldown": 10.0, "time": 2.0, "speed_mult": 0.3,
+		"kind": "dance", "cooldown": 10.0, "time": 2.0, "speed_mult": 0.3, "iframes": 0.0,
 		"charge": 0.75, "power": 1.2, "drain": 1.0, "lift": 1.4, "swirl": 50.0},
 	"kangaroo": {"name": "Pouch Punch", "about": "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches",
 		"kind": "flurry", "cooldown": 6.5, "time": 0.95, "step": 3.0, "plant": 0.55, "blows": [
@@ -848,13 +862,13 @@ const SIGNATURES := {
 			{"at": 0.42, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
 			{"at": 0.66, "range": 2.1, "arc": 110.0, "charge": 0.85, "power": 1.0, "drain": 0.9, "lift": 0.75}]},
 	"rabbit": {"name": "Power Chord", "about": "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further",
-		"kind": "burrow", "cooldown": 6.5, "time": 0.9, "speed": 8.0, "range": 1.6, "charge": 0.6, "drain": 0.7, "lift": 1.2,
+		"kind": "burrow", "cooldown": 6.0, "time": 0.9, "speed": 8.0, "range": 1.6, "charge": 0.6, "drain": 0.7, "lift": 1.2,
 		"chord_time": 0.95, "pulses": 3, "pulse_gap": 0.4},
 	"mouse": {"name": "Cheesy Scurry", "about": "2 s of speed, slipping straight through fighters, leaving a gooey cheese puddle that slows opponents",
-		"kind": "buff", "cooldown": 5.5, "time": 2.0, "speed_mult": 1.6, "ghost": true, "cheese": true},
+		"kind": "buff", "cooldown": 4.5, "time": 2.0, "speed_mult": 1.6, "ghost": true, "cheese": true},
 	"frog": {"name": "Ping-Pong Smash", "about": "the tongue pulls the first fighter in a lane in, then the paddle smacks them back the way they came",
 		"kind": "strike", "cooldown": 6.5, "time": 0.95,
-		"windup": 0.2, "range": 5.5, "arc": 0.0, "pull": true, "width": 0.6, "power": 1.0,
+		"windup": 0.2, "range": 5.5, "arc": 0.0, "pull": true, "width": 0.6, "power": 1.0, "armor_until": 0.6,
 		"charge": 1.0, "drain": 0.3, "lift": 0.4, "smash": true},
 	"duck": {"name": "Umbrella Glide", "about": "opens her umbrella and floats where you steer, untouchable; even knocked off the stage she can float back; lands with a scolding whack (press again to drop)",
 		"kind": "flap", "cooldown": 9.0, "time": 1.8, "min_time": 0.3, "lift": 9.0, "steer": 4.0, "glide": true},
@@ -864,7 +878,8 @@ const SIGNATURES := {
 # the fighters around it, on top of its own strike. Server only (RoundSim).
 # A shockwave is not a strike: a parry does not turn it back, but a fighter
 # inside its parry window, dodging, untouchable, airborne or already flying
-# from a hit shrugs it off. A rooted Crane only loses the balance. It never
+# from a hit shrugs it off. A rooted Crane, or a Signature with Armor, only
+# loses the balance (an armored one SIG_ARMOR_DRAIN_MULT of it). It never
 # Smashes, and the fighters the signature's own strike reached are left out.
 # Its knockback is `speed` m/s for a weight-1 fighter at full balance, at the
 # centre, fading to SHOCK_FALLOFF_EDGE of that at `range`; balance makes it
@@ -1097,6 +1112,32 @@ static func trait_mod(animal_name: String, key: String) -> float:
 ## An animal's signature (see SIGNATURES); {} for an unknown animal.
 static func signature(animal_name: String) -> Dictionary:
 	return SIGNATURES.get(animal_name, {})
+
+
+## Seconds of start-up invincibility of an animal's Signature (SIG_IFRAMES,
+## or its own `iframes`); 0 without a Signature or for a "buff".
+static func sig_iframes(animal_name: String) -> float:
+	var s := signature(animal_name)
+	if s.is_empty() or String(s.get("kind", "")) == "buff":
+		return 0.0
+	return float(s.get("iframes", SIG_IFRAMES))
+
+
+## Seconds into an animal's Signature until which it has Armor (see
+## SIG_ARMOR_DRAIN_MULT): its own `armor_until`, or by kind. 0 = none.
+static func sig_armor_until(animal_name: String) -> float:
+	var s := signature(animal_name)
+	if s.has("armor_until"):
+		return float(s["armor_until"])
+	match String(s.get("kind", "")):
+		"strike":
+			return float(s.get("windup", 0.0))
+		"flurry":
+			var blows: Array = s.get("blows", [])
+			return float((blows.back() as Dictionary)["at"]) if not blows.is_empty() else 0.0
+		"dash", "bounce", "leap":
+			return float(s.get("time", 0.0))
+	return 0.0
 
 
 ## An animal's signature shockwave (see SHOCKWAVES); {} if it has none.

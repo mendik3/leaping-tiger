@@ -148,18 +148,36 @@ func can_signature() -> bool:
 
 
 ## Mid-signature and out of reach: nothing can hit or launch it (a burrowing
-## Rabbit, a vanished Monkey, a fighter dashing in its Flash Cut).
+## Rabbit, a vanished Monkey, a fighter dashing in its Flash Cut, any
+## Signature in its start-up, Rules.SIG_IFRAMES).
 func is_untouchable() -> bool:
 	if state == State.FLASH_CUT:
 		return true  # mid Flash Cut: everything passes through it
 	if state != State.SIGNATURE:
 		return false
+	if is_sig_starting():
+		return true
 	var k := sig_kind()
 	if k == "burrow":
 		return is_burrowed()
 	if k == "flap":
 		return is_gliding()  # Auntie Yaya under her open umbrella: hits glance off it
 	return k == "clone" or (k == "leap" and bool(signature().get("untouchable", false)))
+
+
+## In the start-up of its Signature (Rules.SIG_IFRAMES): untouchable, like a
+## Dodge. Worked out from the synced state_time, so prediction agrees.
+func is_sig_starting() -> bool:
+	return state == State.SIGNATURE and state_time < Rules.sig_iframes(animal) - 0.0001
+
+
+## Armor (glossary): past its start-up, in the part of its Signature that has
+## Armor (Rules.sig_armor_until). A strike drains its Balance but neither
+## knocks it back nor stops the move, unless it is a Smash; a Shockwave or a
+## hazard cannot launch it.
+func is_armored() -> bool:
+	return state == State.SIGNATURE and not is_sig_starting() and not is_rooted() \
+		and state_time <= Rules.sig_armor_until(animal) + 0.0001
 
 
 ## Underground in a burrow (not yet popped up into its Power Chord).
@@ -348,8 +366,13 @@ func wobble(bonus := Rules.LOW_BALANCE_BONUS) -> float:
 
 ## A swing connected. Returns false if the fighter could not be hit.
 ## drain_mult and lift_mult come from the swinging fighter's trait.
-func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0) -> bool:
-	if state == State.DODGE or not is_in() or is_untouchable():
+## turned_back: its own strike turned back on it (a Parry's push-back, a Lotus
+## Dance's fling), which neither a Signature's start-up nor its Armor stops.
+func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0,
+		turned_back := false) -> bool:
+	if state == State.DODGE or not is_in():
+		return false
+	if is_untouchable() and not (turned_back and is_sig_starting()):
 		return false
 	var strength := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, swing_charge) * power * wobble() / stat("weight")
 	# A hit on a fighter already at zero balance is a Smash: it sends them flying.
@@ -362,6 +385,11 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 	var drain := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, swing_charge) * drain_mult
 	if state == State.CHARGING:
 		strength *= mod("charging_knockback")
+	if is_armored() and not smashed and not turned_back:
+		# Armor: it takes the hit (a little less of it) and carries on with its move.
+		balance = maxf(0.0, balance - drain * Rules.SIG_ARMOR_DRAIN_MULT)
+		since_hit = 0.0
+		return true
 	balance = maxf(0.0, balance - drain)
 	since_hit = 0.0
 	if is_rooted():
@@ -377,7 +405,7 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 ## Launched by a hazard (a steam vent, say) with this velocity. Server only,
 ## from Hazard.round_step(). Returns false if the fighter could not be moved.
 func launch(velocity: Vector3) -> bool:
-	if not is_in() or is_untouchable() or is_rooted():
+	if not is_in() or is_untouchable() or is_rooted() or is_armored():
 		return false
 	charge = 0.0
 	vel = velocity

@@ -17,8 +17,12 @@ The one small rule that sets an animal apart from the others in its archetype, s
 _Avoid_: Perk, ability, passive, special
 
 **Signature**:
-Each animal's own special move, on its own button with a cooldown, such as Rhino's Iron Wall Charge or Frog's Ping-Pong Smash. Unlike a trait it is a whole new move. A parry catches a signature's strike just like a swing.
+Each animal's own special move, on its own button with a cooldown, such as Rhino's Iron Wall Charge or Frog's Ping-Pong Smash. Unlike a trait it is a whole new move. A parry catches a signature's strike just like a swing. Every Signature starts with a brief moment in which the fighter cannot be touched (strikes, Shockwaves and hazards pass through it, as through a Dodge), and most then have Armor until their last strike; what is left of the move after that is open.
 _Avoid_: Special, ultimate, super, ability, skill
+
+**Armor**:
+What a Signature has after its untouchable start-up, until its last strike lands (a dash, a bounce chain, a cast, a flurry; not a burrow, a Hair Clone, an Umbrella Glide or a Lotus Dance, which are untouchable or rooted already): a strike still lands and drains some Balance, but it neither knocks the fighter back nor stops the move, and a Shockwave or a hazard cannot launch it. A strike on a fighter already at zero Balance is still a Smash and launches it, and a Parry (or a Lotus Dance) still turns the Signature's strike back and ends it.
+_Avoid_: Super armor, hyper armor, poise, invincibility (the start-up is "untouchable")
 
 **Hair Clone**:
 The Monkey's Signature: like the Monkey King plucking a hair and blowing it into a double, it vanishes for a moment and leaves a decoy of itself where it stood. While vanished it cannot be touched and its opponents cannot see it; the decoy can be struck, and a strike pops it in a puff of smoke without hurting the Monkey. When the Monkey reappears (its time runs out, or its player presses the Signature again), a decoy still standing spins once, striking all round like a spin, and vanishes. Its spin is a Signature strike, so a Parry turns it back on the Monkey.
@@ -41,7 +45,7 @@ The Duck's Signature: she opens her umbrella and glides, falling slowly and stee
 _Avoid_: Flap (the old move), float
 
 **Bounce Bounce Pounce**:
-The Tiger's Signature: three chained bounces, steered with the aim as it flies, like a boastful Tigger. Each landing strikes every fighter around it, the third (the pounce) the hardest and with the Tiger's Shockwave. Struck or Parried mid-chain, it stops; a landing off the Arena is a Ring-out.
+The Tiger's Signature: three chained bounces, steered with the aim as it flies, like a boastful Tigger. Each landing strikes every fighter around it, the third (the pounce) the hardest and with the Tiger's Shockwave. Through its first two bounces it has Armor, so a strike then only costs Balance (a Smash still launches); struck in the last, big hop, or Parried, it stops; a landing off the Arena is a Ring-out.
 _Avoid_: Pounce (the move it replaced), jump, hop (as the move's name)
 
 **Lotus Dance**:
@@ -53,7 +57,7 @@ The Kangaroo's Signature: big boxing gloves pop out of its pouch for a flurry of
 _Avoid_: Tail Kick (the move it replaced), combo
 
 **Shockwave**:
-The weaker area shove a Signature gives the fighters around it on top of its own strike, such as Rhino's tremor or Elephant's gust: a little balance lost and a modest knockback that fades with distance. It is not a strike, so a Parry does not turn it back, but a fighter in its parry window, dodging or in the air shrugs it off, a rooted Crane only loses balance, and it never Smashes.
+The weaker area shove a Signature gives the fighters around it on top of its own strike, such as Rhino's tremor or Elephant's gust: a little balance lost and a modest knockback that fades with distance. It is not a strike, so a Parry does not turn it back, but a fighter in its parry window, dodging or in the air shrugs it off, a rooted Crane or a Signature with Armor only loses balance, and it never Smashes.
 _Avoid_: Splash, AoE, blast (in code and rules)
 
 **Dumpling Avalanche**:

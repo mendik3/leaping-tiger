@@ -197,6 +197,13 @@ func _init() -> void:
 		test_combo_prediction_replay,
 		test_combo_snapshot_round_trip,
 		test_combo_bots_use_it,
+		test_sig_armor_numbers,
+		test_sig_startup_is_untouchable,
+		test_sig_armor_drains_but_holds,
+		test_sig_armor_smash_still_launches,
+		test_sig_parry_turns_back_through_iframes_and_armor,
+		test_sig_end_lag_is_open,
+		test_sig_armor_holds_in_the_round,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -4359,4 +4366,165 @@ func test_settings_persist_and_clamp() -> void:
 	for bus: String in GameSettings.BUSES:
 		check(AudioServer.get_bus_index(bus) >= 0, "bus %s exists" % bus)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	done()
+
+
+# --- Signature start-up and Armor (glossary: Armor) -----------------------------
+
+## A fighter of the given animal that has just started its Signature and run
+## it on for `secs` seconds (a grounded fighter on a wide plain Arena).
+func sig_fighter(animal_name: String, secs: float) -> Fighter:
+	var f := animal_fighter(animal_name, Vector3.ZERO)
+	f.step(frame(Vector2.ZERO, Vector2(0, -1), false, false, false, true), Rules.DT, 100.0)
+	for i in int(round(secs * Rules.TICK_RATE)):
+		f.step(frame(Vector2.ZERO, Vector2(0, -1)), Rules.DT, 100.0)
+	return f
+
+
+func test_sig_armor_numbers() -> void:
+	print("signature armor: start-up and Armor windows by kind")
+	check(Rules.sig_iframes("kangaroo") == Rules.SIG_IFRAMES and Rules.sig_iframes("rhino") == Rules.SIG_IFRAMES,
+		"a Signature starts untouchable for SIG_IFRAMES")
+	check(Rules.sig_iframes("crane") == 0.0, "the Lotus Dance has no start-up: it turns strikes back instead")
+	check(Rules.sig_iframes("mouse") == 0.0, "a buff has no start-up")
+	var none := ["rabbit", "monkey", "duck", "crane", "mouse"]
+	var ok := true
+	for a: String in none:
+		ok = ok and Rules.sig_armor_until(a) == 0.0
+	check(ok, "burrow, clone, glide, dance and buff have no Armor (untouchable or rooted already)")
+	check(is_equal_approx(Rules.sig_armor_until("bear"), float(Rules.signature("bear")["windup"])),
+		"a strike's Armor lasts to its strike")
+	check(is_equal_approx(Rules.sig_armor_until("kangaroo"), 0.66), "a flurry's Armor lasts to its last blow")
+	check(is_equal_approx(Rules.sig_armor_until("rhino"), float(Rules.signature("rhino")["time"])),
+		"a dash's Armor lasts the whole dash (the stomp's stand after it is open)")
+	ok = true
+	for a: String in Rules.ANIMALS:
+		var s := Rules.signature(a)
+		if Rules.sig_armor_until(a) > float(s.get("time", 0.0)) + 0.0001:
+			ok = false
+	check(ok, "no Armor outlasts its move")
+	done()
+
+
+func test_sig_startup_is_untouchable() -> void:
+	print("signature armor: a hit or a launch in a Signature's start-up passes through")
+	var k := sig_fighter("kangaroo", 0.1)
+	check(k.state == Fighter.State.SIGNATURE and k.is_sig_starting() and k.is_untouchable(), "in its start-up")
+	var at := k.pos
+	check(not k.apply_hit(Vector2(1, 0), 1.0, 1.0), "a full-charge hit passes through")
+	check(not k.launch(Vector3(5, 5, 0)), "a hazard cannot launch it")
+	check(k.balance == Rules.BALANCE_MAX and k.state == Fighter.State.SIGNATURE and flat(k.pos - at).length() < 0.01,
+		"no Balance lost, still in its move")
+	k.balance = 0.0
+	check(not k.apply_hit(Vector2(1, 0), 1.0, 1.0), "even a would-be Smash passes through, like a Dodge")
+	done()
+
+
+func test_sig_armor_drains_but_holds() -> void:
+	print("signature armor: after the start-up a hit drains Balance but neither knocks back nor stops the move")
+	var k := sig_fighter("kangaroo", 0.3)
+	check(k.is_armored() and not k.is_untouchable(), "armored, and touchable")
+	var vel := k.vel
+	check(k.apply_hit(Vector2(1, 0), 1.0, 1.0), "the hit lands")
+	check(is_equal_approx(k.balance, Rules.BALANCE_MAX - Rules.DRAIN_MAX * Rules.SIG_ARMOR_DRAIN_MULT),
+		"it drains SIG_ARMOR_DRAIN_MULT of the Balance (%.1f)" % k.balance)
+	check(k.state == Fighter.State.SIGNATURE and k.vel.is_equal_approx(vel) and not k.smashed,
+		"no Knockback: the flurry carries on")
+	check(not k.launch(Vector3(5, 5, 0)), "a hazard or Shockwave cannot launch it either")
+	var kicked := false
+	for i in 20:
+		k.step(frame(Vector2.ZERO, Vector2(0, -1)), Rules.DT, 100.0)
+		kicked = kicked or k.flurry_blow == 3
+	check(kicked, "the double kick still comes")
+	done()
+
+
+func test_sig_armor_smash_still_launches() -> void:
+	print("signature armor: a hit at zero Balance is still a Smash and launches")
+	var k := sig_fighter("kangaroo", 0.3)
+	k.balance = 0.0
+	check(k.apply_hit(Vector2(1, 0), 0.5, 1.0) and k.smashed, "a Smash")
+	check(k.state == Fighter.State.KNOCKBACK and k.vel.x > 0.0, "launched out of its Signature")
+	var r := sig_fighter("rhino", 0.3)
+	r.balance = 2.0
+	r.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	check(r.state == Fighter.State.SIGNATURE and r.balance == 0.0, "a hit that empties the Balance is held")
+	r.apply_hit(Vector2(1, 0), 0.0, 1.0)
+	check(r.state == Fighter.State.KNOCKBACK and r.smashed, "the next one Smashes")
+	done()
+
+
+## Fighter 1 (a Kangaroo) runs its Pouch Punch at fighter 2 (a Tiger) standing
+## just ahead, who opens a Parry the tick before blow `blow` lands.
+func parried_blow(blow: int) -> RoundSim:
+	var sim := duel("kangaroo", "tiger", Vector3(0, 0, 0), Vector3(0, 0, -1.6))
+	var k: Fighter = sim.fighters[1]
+	var t: Fighter = sim.fighters[2]
+	var at := float((Rules.signature("kangaroo")["blows"] as Array)[blow]["at"])
+	use_sig(sim)
+	for i in 40:
+		t.pos = k.pos + Vector3(0, 0, -1.6)  # keeps just ahead as the kangaroo steps in
+		if k.state_time + Rules.DT >= at - 0.0001:
+			t.state = Fighter.State.PARRY
+			t.state_time = 0.0
+			sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+			return sim
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	return sim
+
+
+func test_sig_parry_turns_back_through_iframes_and_armor() -> void:
+	print("signature armor: a Parry still turns a Signature's strike back, in its start-up or with Armor")
+	var sim := parried_blow(0)
+	var k: Fighter = sim.fighters[1]
+	check(has_event(sim, "parry"), "the first jab (in the start-up) is parried")
+	check(k.state == Fighter.State.KNOCKBACK, "and the kangaroo is thrown back, its flurry over")
+	sim = parried_blow(3)
+	k = sim.fighters[1]
+	check(has_event(sim, "parry"), "the double kick (with Armor) is parried")
+	check(k.state == Fighter.State.KNOCKBACK and k.vel.z > 0.0, "and the kangaroo is thrown back all the same")
+	done()
+
+
+func test_sig_end_lag_is_open() -> void:
+	print("signature armor: the end-lag after a Signature's last strike stays open")
+	var k := sig_fighter("kangaroo", 0.8)
+	check(k.state == Fighter.State.SIGNATURE and not k.is_armored(), "past the kick, no Armor")
+	check(k.apply_hit(Vector2(1, 0), 0.5, 1.0) and k.state == Fighter.State.KNOCKBACK, "a hit knocks it back")
+	var b := sig_fighter("bear", 1.0)
+	check(b.state == Fighter.State.SIGNATURE and not b.is_armored(), "the bear after its slap has no Armor")
+	b.apply_hit(Vector2(1, 0), 0.5, 1.0)
+	check(b.state == Fighter.State.KNOCKBACK, "and is knocked back")
+	var sim := duel("rhino", "tiger", Vector3.ZERO, Vector3(8, 0, 0))
+	rhino_stomp(sim)
+	var r: Fighter = sim.fighters[1]
+	run(sim, 2)
+	check(r.is_stomping() and not r.is_armored(), "standing after its stomp, the rhino has no Armor")
+	r.apply_hit(Vector2(1, 0), 0.5, 1.0)
+	check(r.state == Fighter.State.KNOCKBACK, "and is knocked back")
+	done()
+
+
+func test_sig_armor_holds_in_the_round() -> void:
+	print("signature armor: in a round, a swing on an armored Rhino drains it and the charge plows on")
+	var sim := duel("rhino", "bear", Vector3(0, 0, 3), Vector3(0, 0, 4.5))
+	var r: Fighter = sim.fighters[1]
+	var b: Fighter = sim.fighters[2]
+	r.facing = Vector2(-1, 0)
+	use_sig(sim, Vector2(-1, 0))
+	for i in int(Rules.SIG_IFRAMES * Rules.TICK_RATE) + 1:
+		sim.step({1: frame(Vector2.ZERO, Vector2(-1, 0))})
+	b.pos = r.pos + Vector3(0, 0, 1.4)
+	b.facing = Vector2(0, -1)
+	check(r.is_armored(), "past its start-up, armored")
+	# The bear releases a half-charged swing at the rhino.
+	b.state = Fighter.State.CHARGING
+	b.charge = 0.5
+	b.state_time = 1.0
+	b.prev_swing = true
+	sim.step({1: frame(Vector2.ZERO, Vector2(-1, 0)), 2: frame(Vector2.ZERO, Vector2(0, -1), false)})
+	var hits := hits_by(sim, 2)
+	check(hits.size() == 1 and bool((hits[0] as Dictionary).get("armor", false)), "the swing lands, reported as armored")
+	check(r.state == Fighter.State.SIGNATURE and r.balance < Rules.BALANCE_MAX and r.vel.x < -1.0,
+		"the rhino loses Balance but charges on")
 	done()
