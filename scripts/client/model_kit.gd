@@ -10,6 +10,8 @@ extends RefCounted
 ## Geometry baked by merge(), per model key and container: built once per animal,
 ## shared by every later model of it (each keeps its own materials).
 static var _baked: Dictionary = {}
+## Primitive mesh arrays read back once a run, by shape (mesh_arrays).
+static var _arrays: Dictionary = {}
 
 
 # --- Materials --------------------------------------------------------------
@@ -285,16 +287,119 @@ static func _merge_node(node: Node3D, key: String, to_root: Transform3D, height:
 	node.add_child(out)
 
 
+## A mesh's [vertices, normals, indices], as surface_get_arrays(0) gives them.
+## Reading a mesh back from the renderer waits for the GPU (about half a
+## millisecond each, and a model has a couple of hundred parts), so each
+## primitive shape is read once a run (_arrays), and a sphere, capsule or box is
+## made from the one of size 1 with its segments: scaled, and a capsule's
+## halves and middle moved into place, with the same float steps as Godot's
+## own generator, so the result is the same to the bit.
+static func mesh_arrays(mesh: Mesh) -> Array:
+	var prim := mesh as PrimitiveMesh
+	if prim == null or prim.flip_faces or prim.add_uv2:
+		return _read_back(mesh)
+	if mesh is SphereMesh:
+		var s := mesh as SphereMesh
+		if not s.is_hemisphere and s.height == s.radius * 2.0:
+			var unit := _unit_arrays("s/%d/%d" % [s.radial_segments, s.rings], func() -> Mesh:
+				var m := SphereMesh.new()
+				m.radius = 1.0
+				m.height = 2.0
+				m.radial_segments = s.radial_segments
+				m.rings = s.rings
+				return m)
+			var scale := Transform3D(Basis.from_scale(Vector3.ONE * s.radius), Vector3.ZERO)
+			return [scale * (unit[0] as PackedVector3Array), unit[1], unit[2]]
+	elif mesh is CapsuleMesh:
+		return _capsule_arrays(mesh as CapsuleMesh)
+	elif mesh is BoxMesh:
+		var b := mesh as BoxMesh
+		if b.subdivide_width == 0 and b.subdivide_height == 0 and b.subdivide_depth == 0:
+			# Every corner of an undivided box is at +-size / 2.
+			var unit := _unit_arrays("b", func() -> Mesh: return box(Vector3.ONE))
+			var scale := Transform3D(Basis.from_scale(b.size), Vector3.ZERO)
+			return [scale * (unit[0] as PackedVector3Array), unit[1], unit[2]]
+	var key := _shape_key(mesh)
+	if key == "":
+		return _read_back(mesh)
+	var got: Variant = _arrays.get(key)
+	if got == null:
+		got = _read_back(mesh)
+		_arrays[key] = got
+	return got
+
+
+## Capsule: top half-sphere, middle, bottom half-sphere, each (rings + 2) rows
+## of (radial_segments + 1) points (CapsuleMesh.create_mesh_array). The unit
+## capsule (radius 1, height 2) has every point of a half at p and the middle at
+## (x, 0, -z), so each part is that times the radius, moved up or down.
+static func _capsule_arrays(c: CapsuleMesh) -> Array:
+	var unit := _unit_arrays("c/%d/%d" % [c.radial_segments, c.rings], func() -> Mesh:
+		var m := CapsuleMesh.new()
+		m.radius = 1.0
+		m.height = 2.0
+		m.radial_segments = c.radial_segments
+		m.rings = c.rings
+		return m)
+	var uv: PackedVector3Array = unit[0]
+	var row := c.radial_segments + 1
+	var n := (c.rings + 2) * row
+	if uv.size() != 3 * n:
+		return _read_back(c)
+	var r := c.radius
+	var h := c.height
+	var basis := Basis.from_scale(Vector3.ONE * r)
+	var out := Transform3D(basis, Vector3(0.0, 0.5 * h - r, 0.0)) * uv.slice(0, n)
+	var mid := uv.slice(n, 2 * n)
+	for j in c.rings + 2:
+		# The generator's floats: v and the row's y are rounded to 32 bits (Vector3).
+		var v := Vector3(float(j) / float(c.rings + 1), 0, 0).x
+		var y := Vector3((h - 2.0 * r) * v, 0, 0).x
+		y = (0.5 * h - r) - y
+		out.append_array(Transform3D(basis, Vector3(0.0, y, 0.0)) * mid.slice(j * row, (j + 1) * row))
+	out.append_array(Transform3D(basis, Vector3(0.0, -0.5 * h + r, 0.0)) * uv.slice(2 * n))
+	return [out, unit[1], unit[2]]
+
+
+static func _unit_arrays(key: String, make: Callable) -> Array:
+	var got: Variant = _arrays.get(key)
+	if got == null:
+		got = _read_back(make.call() as Mesh)
+		_arrays[key] = got
+	return got
+
+
+## The primitive's shape as a key (equal keys, equal arrays), or "" for a mesh
+## that is not a plain primitive.
+static func _shape_key(mesh: Mesh) -> String:
+	if mesh is CylinderMesh:
+		var y := mesh as CylinderMesh
+		return "y/%s/%s/%s/%d/%d/%s/%s" % [var_to_str(y.top_radius), var_to_str(y.bottom_radius),
+			var_to_str(y.height), y.radial_segments, y.rings, y.cap_top, y.cap_bottom]
+	if mesh is BoxMesh:
+		var b := mesh as BoxMesh
+		return "b/%s/%d/%d/%d" % [var_to_str(b.size), b.subdivide_width, b.subdivide_height, b.subdivide_depth]
+	if mesh is TorusMesh:
+		var t := mesh as TorusMesh
+		return "t/%s/%s/%d/%d" % [var_to_str(t.inner_radius), var_to_str(t.outer_radius), t.rings, t.ring_segments]
+	return ""
+
+
+static func _read_back(mesh: Mesh) -> Array:
+	var arr := mesh.surface_get_arrays(0)
+	return [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX]]
+
+
 static func _bake(parts: Array, to_root: Transform3D, height: float, plain: bool) -> Array:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
 	for mi: MeshInstance3D in parts:
-		var arr := mi.mesh.surface_get_arrays(0)
-		var v := arr[Mesh.ARRAY_VERTEX] as PackedVector3Array
-		var n := arr[Mesh.ARRAY_NORMAL] as PackedVector3Array
-		var ix := arr[Mesh.ARRAY_INDEX] as PackedInt32Array
+		var arr := mesh_arrays(mi.mesh)
+		var v := arr[0] as PackedVector3Array
+		var n := arr[1] as PackedVector3Array
+		var ix := arr[2] as PackedInt32Array
 		var xf := mi.transform
 		var nb := Transform3D(xf.basis.inverse().transposed(), Vector3.ZERO)
 		var tv := xf * v
