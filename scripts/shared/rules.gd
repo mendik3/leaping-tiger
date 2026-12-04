@@ -630,9 +630,9 @@ const PEACH_SPAWN_FRAC := 0.6  ## spawns within this share of the arena radius
 const GONG_KNOCK_MULT := 1.35
 
 const ARCHETYPES := {
-	"heavy": {"weight": 1.4, "speed": 4.5, "reach": 2.3, "charge_time": 1.1, "radius": 0.7, "power": 1.15},
+	"heavy": {"weight": 1.4, "speed": 4.5, "reach": 2.3, "charge_time": 1.1, "radius": 0.7, "power": 1.05},
 	"medium": {"weight": 1.0, "speed": 5.5, "reach": 1.9, "charge_time": 0.9, "radius": 0.55, "power": 1.0},
-	"light": {"weight": 0.75, "speed": 6.5, "reach": 1.6, "charge_time": 0.7, "radius": 0.45, "power": 0.9},
+	"light": {"weight": 0.85, "speed": 6.8, "reach": 1.7, "charge_time": 0.7, "radius": 0.45, "power": 0.95},
 }
 
 
@@ -661,13 +661,13 @@ const TRAIT_MODS: Array[String] = [
 ## fighter's name as players see it (Rules.title_of), the one place to change it.
 const ANIMALS := {
 	"panda": {"title": "Master Bao", "archetype": "heavy", "club": "bamboo",
-		"trait": "Longer parry window", "mods": {"parry_window": 1.4}},
+		"trait": "Longer parry window", "mods": {"parry_window": 1.2}},
 	"bear": {"title": "Captain Salmon", "archetype": "heavy", "club": "salmon",
 		"trait": "Fully charged swings drain more balance", "mods": {"full_charge_drain": 1.4}},
 	"rhino": {"title": "Iron Horn", "archetype": "heavy", "club": "pillar",
 		"trait": "Hardest to shove in sumo contact", "mods": {"shove_weight": 1.6}},
 	"elephant": {"title": "Lao Heffalump", "archetype": "heavy", "club": "frond",
-		"trait": "Longest reach, slowest charge", "mods": {"reach": 1.18, "charge_time": 1.2}},
+		"trait": "Longest reach, slowest charge", "mods": {"reach": 1.18, "charge_time": 1.05}},
 	"tiger": {"title": "Tig-Hu", "archetype": "medium", "club": "driver",
 		"trait": "No trait: the baseline fighter", "mods": {}},
 	"monkey": {"title": "Xiao Wukong", "archetype": "medium", "club": "staff",
@@ -679,7 +679,7 @@ const ANIMALS := {
 	"rabbit": {"title": "Jade Rabbit", "archetype": "light", "club": "guitar",
 		"trait": "Shortest dodge cooldown", "mods": {"dodge_cooldown": 0.6}},
 	"mouse": {"title": "Xiao Shu", "archetype": "light", "club": "chopstick",
-		"trait": "Fastest charge", "mods": {"charge_time": 0.8}},
+		"trait": "Fastest charge", "mods": {"charge_time": 0.7}},
 	"frog": {"title": "Lily-Za", "archetype": "light", "club": "paddle",
 		"trait": "Stops sliding sooner after knockback", "mods": {"knockback_friction": 1.5}},
 	"duck": {"title": "Auntie Yaya", "archetype": "light", "club": "umbrella",
@@ -779,8 +779,8 @@ const SIGNATURES := {
 	# Arena's edge, a solid, or at the end of its time) and flings them on
 	# (fling_charge, fling_drain, fling_lift). See ROLL_*.
 	"panda": {"name": "Dumpling Avalanche", "about": "curls up and rolls where you aim, growing as it rolls; whoever it hits sticks to the ball until it bounces and flings them",
-		"kind": "dash", "cooldown": 8.0, "time": 1.0, "speed": 9.0, "steer": true, "carry": true, "grow": 1.8, "bounce": 4.0,
-		"charge": 0.2, "drain": 0.4, "lift": 0.3, "fling_charge": 0.7, "fling_drain": 0.8, "fling_lift": 1.1, "bot_range": 6.0},
+		"kind": "dash", "cooldown": 11.0, "time": 0.45, "speed": 7.5, "steer": true, "carry": true, "grow": 1.5, "bounce": 4.0,
+		"charge": 0.2, "drain": 0.4, "lift": 0.3, "fling_charge": 0.3, "fling_drain": 0.8, "fling_lift": 1.1, "bot_range": 6.0},
 	# Catch of the Day: a strike whose `windup` is the salmon slap (range, arc,
 	# charge, drain, lift). Before it, at `cast_at` the line flies out along the
 	# facing at `line_speed` up to `line_range`; the first opponent within
@@ -806,7 +806,7 @@ const SIGNATURES := {
 	# every fighter slides (Rules.PUDDLE_*, Hazard.slippery()).
 	"elephant": {"name": "Monsoon Trumpet", "about": "a long cone blast of music that pushes without draining balance and leaves a slippery rain puddle where it lands",
 		"kind": "strike", "cooldown": 8.0, "time": 0.75, "windup": 0.4, "range": 5.0, "arc": 70.0,
-		"charge": 0.62, "drain": 0.0, "lift": 0.55, "puddle_at": 3.8, "puddle_radius": 2.2, "puddle_time": 4.0, "bot_range": 5.0},
+		"charge": 0.75, "drain": 0.0, "lift": 0.55, "puddle_at": 3.8, "puddle_radius": 2.2, "puddle_time": 4.0, "bot_range": 5.0},
 	"tiger": {"name": "Bounce Bounce Pounce", "about": "three steerable bounces, each landing striking all round; the last is the big one",
 		"kind": "bounce", "cooldown": 7.0, "time": 1.35, "hops": [
 			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
@@ -816,7 +816,7 @@ const SIGNATURES := {
 		"kind": "clone", "cooldown": 7.0, "time": 1.3, "min_time": 0.3, "speed_mult": 1.25,
 		"range": 2.5, "charge": 0.8, "drain": 1.0, "lift": 0.9},
 	"crane": {"name": "Lotus Dance", "about": "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung",
-		"kind": "dance", "cooldown": 9.0, "time": 2.0, "speed_mult": 0.3,
+		"kind": "dance", "cooldown": 10.0, "time": 2.0, "speed_mult": 0.3,
 		"charge": 0.75, "power": 1.2, "drain": 1.0, "lift": 1.4, "swirl": 50.0},
 	"kangaroo": {"name": "Pouch Punch", "about": "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches",
 		"kind": "flurry", "cooldown": 6.5, "time": 0.95, "step": 3.0, "plant": 0.55, "blows": [
@@ -825,16 +825,16 @@ const SIGNATURES := {
 			{"at": 0.42, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
 			{"at": 0.66, "range": 2.1, "arc": 110.0, "charge": 0.85, "power": 1.0, "drain": 0.9, "lift": 0.75}]},
 	"rabbit": {"name": "Power Chord", "about": "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further",
-		"kind": "burrow", "cooldown": 8.0, "time": 0.9, "speed": 8.0, "range": 1.6, "charge": 0.35, "drain": 0.5, "lift": 1.2,
+		"kind": "burrow", "cooldown": 6.5, "time": 0.9, "speed": 8.0, "range": 1.6, "charge": 0.6, "drain": 0.7, "lift": 1.2,
 		"chord_time": 0.95, "pulses": 3, "pulse_gap": 0.4},
 	"mouse": {"name": "Cheesy Scurry", "about": "2 s of speed, slipping straight through fighters, leaving a gooey cheese puddle that slows opponents",
-		"kind": "buff", "cooldown": 8.0, "time": 2.0, "speed_mult": 1.6, "ghost": true, "cheese": true},
+		"kind": "buff", "cooldown": 5.5, "time": 2.0, "speed_mult": 1.6, "ghost": true, "cheese": true},
 	"frog": {"name": "Ping-Pong Smash", "about": "the tongue pulls the first fighter in a lane in, then the paddle smacks them back the way they came",
-		"kind": "strike", "cooldown": 8.0, "time": 0.95,
+		"kind": "strike", "cooldown": 6.5, "time": 0.95,
 		"windup": 0.2, "range": 5.5, "arc": 0.0, "pull": true, "width": 0.6, "power": 1.0,
 		"charge": 1.0, "drain": 0.3, "lift": 0.4, "smash": true},
 	"duck": {"name": "Umbrella Glide", "about": "opens her umbrella and floats where you steer, even mid-knockback to save herself; lands with a scolding whack (press again to drop)",
-		"kind": "flap", "cooldown": 8.0, "time": 1.8, "min_time": 0.3, "lift": 9.0, "steer": 4.0, "glide": true},
+		"kind": "flap", "cooldown": 6.5, "time": 1.8, "min_time": 0.3, "lift": 9.0, "steer": 4.0, "glide": true},
 }
 
 # Shockwave (glossary: Shockwave): the weaker area shove a Signature gives
@@ -889,7 +889,7 @@ const SHOCKWAVES := {
 	# later, stronger pulses are POWER_CHORD_*).
 	"rabbit": {"at": "impact", "range": 2.6, "arc": 360.0, "speed": 4.0, "lift": 0.25, "drain": 3.0},
 	# Cheesy Scurry: whoever the mouse slips through is tripped, losing balance.
-	"mouse": {"at": "pass", "range": 0.0, "arc": 360.0, "speed": 2.5, "lift": 0.1, "drain": 8.0},
+	"mouse": {"at": "pass", "range": 0.0, "arc": 360.0, "speed": 5.0, "lift": 0.1, "drain": 8.0},
 	# Ping-Pong Smash: the lash's wind tugs the others in its lane toward the frog.
 	"frog": {"at": "impact", "range": 5.5, "width": 1.2, "pull": true, "speed": 3.5, "lift": 0.3, "drain": 3.0},
 	# Umbrella Glide: the gust of the umbrella's landing whack.
@@ -904,7 +904,7 @@ const SHOCKWAVES := {
 # if she is knocked out of her chord. pulse_gap leaves a fighter shoved by one
 # pulse time to land before the next.
 const POWER_CHORD_RANGE_STEP := 1.2
-const POWER_CHORD_SPEED_STEP := 1.0
+const POWER_CHORD_SPEED_STEP := 1.25
 const POWER_CHORD_FALLOFF_EDGE := 0.7  ## a pulse's strength at its edge (1 at her feet)
 # Cheesy Scurry (Xiao Shu): a puddle of gooey cheese where the scurry starts.
 # An opponent whose feet touch it (on the ground, not dodging or untouchable)
@@ -924,7 +924,7 @@ const CHEESE_MAX := 2            ## puddles one mouse can have down at once
 const PADDLE_REACH := 0.7
 const PADDLE_LATE_REACH := 1.8
 const PADDLE_LAST := 0.75
-const PADDLE_CHARGE := 0.9
+const PADDLE_CHARGE := 1.0
 const PADDLE_POWER := 1.15
 const PADDLE_DRAIN := 1.0
 const PADDLE_LIFT := 0.55
@@ -932,9 +932,9 @@ const PADDLE_LIFT := 0.55
 # m/s; landing (umbrella open or closed) whacks every fighter within
 # UMBRELLA_WHACK_RANGE, a Signature strike, and her Shockwave follows.
 const UMBRELLA_SINK := 1.1
-const UMBRELLA_WHACK_RANGE := 1.9
-const UMBRELLA_WHACK_CHARGE := 0.55
-const UMBRELLA_WHACK_DRAIN := 0.8
+const UMBRELLA_WHACK_RANGE := 2.2
+const UMBRELLA_WHACK_CHARGE := 0.9
+const UMBRELLA_WHACK_DRAIN := 1.0
 const UMBRELLA_WHACK_LIFT := 0.7
 
 
