@@ -163,6 +163,7 @@ func backdrop_palette() -> Dictionary:
 		"rock_top": Color("3a2a24"),
 		"leaf": Color("7a6a40"),
 		"glow": Color("ff6a1a"),
+		"lake": false,  # the valley glows with lava, not water
 	}
 
 

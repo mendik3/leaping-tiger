@@ -8,7 +8,12 @@ extends Node3D
 ## deeper tier paler in the mist; slender limestone karst peaks further out,
 ## some crowned by a red-and-gold pagoda; bands of mist drifting between the
 ## tiers at their own speeds; and bamboo leaves tumbling down around the arena.
-## A warm sky gradient and distance and height fog tie it together.
+## The valley is flooded: a still jade lake, its surface rippling and
+## shimmering, mirrors the bamboo and peaks that stand in it, mist lies on the
+## water and rises off it, and waterfalls pour off far karst cliffs. An arena
+## whose palette turns the lake off (lake: false) sees the old misty depths and
+## valley floor instead. A warm sky gradient and distance and height fog tie it
+## together.
 ##
 ## Each ArenaView tints it with backdrop_palette() and adds its own themed
 ## props with build_backdrop(), using the helpers below (crag(), karst(),
@@ -21,10 +26,22 @@ const CLEAR_RADIUS := 14.0
 const FLOOR_Y := -125.0
 const LAYER_SIZE := 520.0
 ## The bamboo forest tiers: ground height, inner and outer radius, clumps.
-const TIERS: Array[Vector4] = [Vector4(-36, 20, 62, 70), Vector4(-60, 42, 105, 110), Vector4(-88, 70, 175, 150)]
-## Mist bands: height, alpha, drift speed.
+## The lake's surface height, well below the platform.
+const LAKE_Y := -44.0
+## The ground is the lake's surface, so the stalks stand in the water and meet
+## their reflections there. Open water is left round the arena.
+const TIERS: Array[Vector4] = [Vector4(LAKE_Y, 34, 62, 26), Vector4(LAKE_Y, 52, 105, 70), Vector4(LAKE_Y, 80, 175, 120)]
+## Mist bands: height, alpha, drift speed. Bands below LAKE_Y only show when
+## the lake is off.
 const MIST_BANDS: Array[Vector3] = [Vector3(-24, 0.4, 1.2), Vector3(-48, 0.5, 0.8), Vector3(-74, 0.6, 0.5),
 	Vector3(-102, 0.7, 0.3)]
+## Mist lying on the lake: height, alpha, drift speed.
+const LAKE_MIST: Array[Vector3] = [Vector3(LAKE_Y + 1.0, 0.35, 0.5), Vector3(LAKE_Y + 5.5, 0.25, 0.9)]
+## Puffs of mist rising slowly off the water around the arena.
+const LAKE_PUFFS := 48
+## Waterfalls off karst cliffs on the far side: x, cliff top y, z, cliff radius.
+## Placed where the steep camera sees them, clear of every arena's own props.
+const WATERFALLS: Array[Vector4] = [Vector4(15, -29, -66, 6.0), Vector4(-56, -28, -44, 6.5)]
 const KARSTS := 14
 const WISPS := 6
 const LEAVES := 160
@@ -62,20 +79,8 @@ const DEFAULT_PALETTE := {
 	"depths": true,
 }
 
-const MIST_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-uniform vec4 light_col : source_color = vec4(1.0);
-uniform vec4 shade_col : source_color = vec4(0.5, 0.5, 0.6, 1.0);
-uniform vec4 glow_col : source_color = vec4(0.0, 0.0, 0.0, 1.0);
-uniform float energy = 1.0;
-uniform float coverage = 0.45;
-uniform float softness = 0.2;
-uniform float alpha_max = 1.0;
-uniform float noise_scale = 0.03;
-uniform vec2 drift = vec2(0.6, 0.25);
-uniform float edge_fade = 0.35;
-varying vec3 wpos;
+## Value noise and fbm shared by the shaders below.
+const NOISE_LIB := """
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
@@ -98,6 +103,82 @@ float fbm(vec2 p) {
 	}
 	return v;
 }
+"""
+
+## The lake: deep water seen straight down, the sky's glow where it is seen
+## at a low angle, slow crossing ripples, short glinting ripple dashes, and
+## translucent enough that the mirrored valley below shows as a reflection.
+const LAKE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 deep_col : source_color = vec4(0.15, 0.25, 0.22, 1.0);
+uniform vec4 sky_col : source_color = vec4(0.85, 0.8, 0.7, 1.0);
+uniform vec4 glint_col : source_color = vec4(1.0, 0.95, 0.85, 1.0);
+uniform float energy = 1.0;
+uniform float clarity = 0.5;
+uniform vec4 haze_col : source_color = vec4(0.66, 0.58, 0.47, 1.0);
+varying vec3 wpos;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = wpos.xz;
+	float t = TIME;
+	float rip = fbm(p * 0.07 + vec2(t * 0.04, t * 0.015)) - fbm(p * 0.13 + vec2(-t * 0.025, t * 0.05));
+	vec3 view = normalize(CAMERA_POSITION_WORLD - wpos);
+	float fres = pow(1.0 - clamp(view.y + rip * 0.25, 0.0, 1.0), 2.5);
+	float sheen = clamp(fres + 0.12 + rip * 0.35, 0.0, 1.0);
+	vec3 col = mix(deep_col.rgb, sky_col.rgb, sheen);
+	// Short glinting ripple dashes drifting across the water, in patches
+	// that come and go.
+	vec2 q = vec2(p.x * 0.7, p.y * 2.2) + vec2(t * 0.2, t * 0.6) + rip * 4.0;
+	float dash = noise(q) * noise(q * 0.5 + vec2(5.2, 1.3));
+	float patch = smoothstep(0.42, 0.62, fbm(p * 0.02 + vec2(t * 0.012, 3.0)));
+	float glint = smoothstep(0.48, 0.64, dash) * patch;
+	col += glint_col.rgb * glint * 0.55;
+	// Its own, lighter fog: the scene's height fog would wash the water out.
+	float far = smoothstep(50.0, 230.0, length(CAMERA_POSITION_WORLD - wpos));
+	col = mix(col, haze_col.rgb, far * 0.85);
+	ALBEDO = col * energy;
+	// Far off the reflections fade into the water and the haze.
+	ALPHA = clamp(mix(1.0 - clarity, 1.0, sheen) + glint * 0.3 + far, 0.0, 1.0);
+}
+""" % NOISE_LIB
+
+## A waterfall: pale streaks pouring down, soft at the sides and thinning into
+## spray at the foot. UV y runs from the top (0) to the foot (1).
+const FALL_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 water_col : source_color = vec4(0.6, 0.7, 0.7, 1.0);
+uniform vec4 foam_col : source_color = vec4(1.0);
+%s
+void fragment() {
+	float s = fbm(vec2(UV.x * 7.0, UV.y * 2.0 - TIME * 1.4));
+	float streak = smoothstep(0.38, 0.7, s);
+	float sides = smoothstep(0.0, 0.25, UV.x) * smoothstep(1.0, 0.75, UV.x);
+	float top = smoothstep(0.0, 0.04, UV.y);
+	ALBEDO = mix(water_col.rgb, foam_col.rgb, streak);
+	ALPHA = sides * top * (0.5 + 0.45 * streak) * mix(1.0, 0.45, UV.y);
+}
+""" % NOISE_LIB
+
+const MIST_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 light_col : source_color = vec4(1.0);
+uniform vec4 shade_col : source_color = vec4(0.5, 0.5, 0.6, 1.0);
+uniform vec4 glow_col : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float energy = 1.0;
+uniform float coverage = 0.45;
+uniform float softness = 0.2;
+uniform float alpha_max = 1.0;
+uniform float noise_scale = 0.03;
+uniform vec2 drift = vec2(0.6, 0.25);
+uniform float edge_fade = 0.35;
+varying vec3 wpos;
+%s
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -112,7 +193,7 @@ void fragment() {
 	float r = length(UV - vec2(0.5)) * 2.0;
 	ALPHA = body * alpha_max * (1.0 - smoothstep(1.0 - edge_fade, 1.0, r));
 }
-"""
+""" % NOISE_LIB
 
 var palette: Dictionary = DEFAULT_PALETTE.duplicate()
 ## Themed props of the current arena; freed and rebuilt by apply().
@@ -121,6 +202,17 @@ var layer: Node3D
 var _env: Environment
 var _sky_mat := ProceduralSkyMaterial.new()
 var _mist_shader := Shader.new()
+var _lake_shader := Shader.new()
+var _fall_shader := Shader.new()
+var _lake_mat := ShaderMaterial.new()
+var _fall_mat := ShaderMaterial.new()
+var _lake_mist_mats: Array[ShaderMaterial] = []
+var _puff_mat: StandardMaterial3D  ## the mist rising off the lake
+## The reflections are soft dark silhouettes, as in an ink painting: unlit and
+## unfogged, so the scene's fog does not wash them out under the water.
+var _mirror_leaf_mat := StandardMaterial3D.new()
+var _mirror_stalk_mat := StandardMaterial3D.new()
+var _mirror_karst_mat := StandardMaterial3D.new()
 var _floor_mat: ShaderMaterial
 var _band_mats: Array[ShaderMaterial] = []
 var _wisp_mat: ShaderMaterial
@@ -135,6 +227,9 @@ var _tile_mat := StandardMaterial3D.new()
 var _stalk_mat := StandardMaterial3D.new()
 var _canopy_mat := StandardMaterial3D.new()
 var _depths: Node3D       ## the shared valley
+var _lake: Node3D         ## the lake, its mist and waterfalls
+var _mirror: Node3D       ## the valley upside down under the lake: its reflection
+var _abyss: Node3D        ## the deep mist bands and valley floor, for arenas without the lake
 var _underside: Node3D    ## the platform's rocky underside
 var _platform: Node3D     ## the client's platform disc; its scale is the arena radius
 var _leaves: CPUParticles3D
@@ -167,6 +262,8 @@ func setup(env: Environment, platform: Node3D = null) -> void:
 	_platform = platform
 	_rng.seed = SEED
 	_mist_shader.code = MIST_SHADER
+	_lake_shader.code = LAKE_SHADER
+	_fall_shader.code = FALL_SHADER
 
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
@@ -186,7 +283,7 @@ func setup(env: Environment, platform: Node3D = null) -> void:
 	env.fog_density = 0.85
 	env.fog_sky_affect = 0.35
 	env.fog_height = -6.0
-	env.fog_height_density = 0.022
+	env.fog_height_density = 0.013
 	env.fog_sun_scatter = 0.0
 	# A soft glow, only on emissive things far brighter than any lit surface.
 	env.glow_enabled = true
@@ -482,6 +579,11 @@ func _build_resources() -> void:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
 	g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.6), Color(1, 1, 1, 0)])
+	for m: StandardMaterial3D in [_mirror_leaf_mat, _mirror_stalk_mat, _mirror_karst_mat]:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.disable_fog = true
+	_mirror_leaf_mat.vertex_color_use_as_albedo = true
+	_mirror_stalk_mat.vertex_color_use_as_albedo = true
 	_puff = GradientTexture2D.new()
 	_puff.gradient = g
 	_puff.fill = GradientTexture2D.FILL_RADIAL
@@ -494,17 +596,27 @@ func _build_resources() -> void:
 func _build_valley() -> void:
 	# The valley floor, then mist bands at several depths, each drifting at its
 	# own speed so the layers slide past each other.
+	_abyss = Node3D.new()
+	_depths.add_child(_abyss)
+	_lake = Node3D.new()
+	_depths.add_child(_lake)
+	# Mirrors y about the lake's surface; Godot flips the winding for a
+	# negative-determinant transform, so the copies under it render correctly.
+	_mirror = Node3D.new()
+	_mirror.transform = Transform3D(Basis.from_scale(Vector3(1, -1, 1)), Vector3(0, 2.0 * LAKE_Y, 0))
+	_depths.add_child(_mirror)
 	_floor_mat = _sheet_mat(Color.WHITE, Color.GRAY, 0.0, 0.2, 1.0, 0.02, Vector2(0.1, 0.05))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(LAYER_SIZE, LAYER_SIZE)
-	part(_depths, plane, _floor_mat, Vector3(0, FLOOR_Y, 0))
+	part(_abyss, plane, _floor_mat, Vector3(0, FLOOR_Y, 0))
 	for b in MIST_BANDS:
 		var m := _sheet_mat(Color.WHITE, Color.GRAY, 0.5, 0.22, b.y, 0.028, Vector2(b.z, b.z * 0.35))
 		_band_mats.append(m)
 		var sheet := PlaneMesh.new()
 		var size := LAYER_SIZE * clampf(-b.x / 70.0, 0.35, 1.0)
 		sheet.size = Vector2(size, size)
-		part(_depths, sheet, m, Vector3(0, b.x, 0))
+		part(_depths if b.x > LAKE_Y else _abyss, sheet, m, Vector3(0, b.x, 0))
+	_build_lake()
 
 	# Bamboo forest tiers stepping down into the valley.
 	for k in TIERS.size():
@@ -521,9 +633,16 @@ func _build_valley() -> void:
 		# about 29 degrees down from the camera at (0, 17, 13).
 		var dist := Vector2(at.x, at.z - 13.0).length()
 		at.y = 17.0 - dist * 0.55 - rand(6.0, 22.0)
-		var crown := karst(at, FLOOR_Y - 5.0, rand(4.0, 9.0) * (0.6 + d / 150.0), karsts)
+		var kr := rand(4.0, 9.0) * (0.6 + d / 150.0)
+		var crown := karst(at, _karst_foot(kr), kr, karsts)
 		if i % 5 == 1:
 			pagoda(crown, Vector3.ZERO, 3 + i % 2, 0.9 + d / 100.0)
+	_build_waterfalls(karsts)
+	# Their reflections: the same meshes, shared, under the mirror.
+	var mirrored := karsts.duplicate()
+	_mirror.add_child(mirrored)
+	for mi in mirrored.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = _mirror_karst_mat
 
 	# Mist wisps drifting just below the platform, in the band the camera sees.
 	var wisps := Node3D.new()
@@ -582,11 +701,12 @@ func _build_tier(k: int) -> void:
 		m.roughness = 1.0
 		m.vertex_color_use_as_albedo = true
 		_tier_mats.append(m)
-	_multi(_canopy_mesh, _tier_mats[k * 2], tops)
-	_multi(_stalk_mesh, _tier_mats[k * 2 + 1], stalks)
+	_multi(_canopy_mesh, _tier_mats[k * 2], tops, _mirror_leaf_mat)
+	_multi(_stalk_mesh, _tier_mats[k * 2 + 1], stalks, _mirror_stalk_mat)
 
 
-func _multi(mesh: Mesh, m: Material, xforms: Array[Transform3D]) -> void:
+## Draws mesh at every transform in one call, and its reflection with mirror_m.
+func _multi(mesh: Mesh, m: Material, xforms: Array[Transform3D], mirror_m: Material) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -596,11 +716,73 @@ func _multi(mesh: Mesh, m: Material, xforms: Array[Transform3D]) -> void:
 		mm.set_instance_transform(i, xforms[i])
 		var v := rand(0.78, 1.08)
 		mm.set_instance_color(i, Color(v, v, v))
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_depths.add_child(mi)
+	for k in 2:
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = m if k == 0 else mirror_m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(_depths if k == 0 else _mirror).add_child(mi)
+
+
+## The base_y for a karst of radius r whose foot is at the lake's surface, so
+## its reflection does not poke up through the water.
+func _karst_foot(r: float) -> float:
+	return LAKE_Y + r * 0.3
+
+
+## The lake surface, mist lying on it and puffs of mist rising off it.
+func _build_lake() -> void:
+	_lake_mat.shader = _lake_shader
+	var water := PlaneMesh.new()
+	water.size = Vector2(LAYER_SIZE, LAYER_SIZE)
+	part(_lake, water, _lake_mat, Vector3(0, LAKE_Y, 0))
+	for b in LAKE_MIST:
+		var m := _sheet_mat(Color.WHITE, Color.GRAY, 0.6, 0.25, b.y, 0.04, Vector2(b.z, b.z * 0.3))
+		m.set_shader_parameter("edge_fade", 0.6)
+		_lake_mist_mats.append(m)
+		var sheet := PlaneMesh.new()
+		sheet.size = Vector2(LAYER_SIZE * 0.6, LAYER_SIZE * 0.6)
+		part(_lake, sheet, m, Vector3(0, b.x, 0))
+
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_radius = 70.0
+	pm.emission_ring_inner_radius = CLEAR_RADIUS + 4.0
+	pm.emission_ring_height = 1.0
+	pm.direction = Vector3(0.3, 1.0, 0.1)
+	pm.spread = 30.0
+	pm.initial_velocity_min = 0.3
+	pm.initial_velocity_max = 0.7
+	pm.gravity = Vector3(0.05, 0.02, 0.0)
+	pm.scale_min = 0.7
+	pm.scale_max = 1.3
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.5))
+	grow.add_point(Vector2(1.0, 1.2))
+	var grow_tex := CurveTexture.new()
+	grow_tex.curve = grow
+	pm.scale_curve = grow_tex
+	pm.color_ramp = fade_ramp(Color(1, 1, 1, 0.3), 0.4)
+	var puffs := particles(Vector3(0, LAKE_Y + 0.5, 0), LAKE_PUFFS, 16.0, pm, 12.0, Color.WHITE, false, _lake)
+	_puff_mat = (puffs.draw_pass_1 as QuadMesh).material as StandardMaterial3D
+
+
+## Waterfalls pouring off karst cliffs into the lake, with spray at the foot.
+func _build_waterfalls(karsts: Node3D) -> void:
+	_fall_mat.shader = _fall_shader
+	var spray := plume(Color(1, 1, 1, 0.45), 1.2, 1.5)
+	for f in WATERFALLS:
+		karst(Vector3(f.x, f.y, f.z), _karst_foot(f.w), f.w, karsts)
+		var h := f.y - LAKE_Y
+		var quad := QuadMesh.new()
+		quad.size = Vector2(f.w * 0.45, h)
+		# On the cliff's face toward the arena, facing it.
+		var toward := Vector3(-f.x, 0, -f.z).normalized()
+		var at := Vector3(f.x, f.y - h * 0.5 - f.w * 0.2, f.z) + toward * f.w * 0.85
+		var fall := part(_lake, quad, _fall_mat, at)
+		fall.rotation.y = atan2(toward.x, toward.z)
+		particles(Vector3(at.x, LAKE_Y + 0.5, at.z) + toward * 0.5, 22, 7.0, spray, 5.0, Color.WHITE, false, _lake)
 
 
 ## Bamboo leaves tumbling down all round the arena, never over it.
@@ -675,7 +857,7 @@ func _apply_palette() -> void:
 	_floor_mat.set_shader_parameter("light_col", colour("floor"))
 	_floor_mat.set_shader_parameter("shade_col", colour("floor_shade"))
 	_floor_mat.set_shader_parameter("energy", float(palette.get("floor_energy", 1.0)))
-	for m: ShaderMaterial in _band_mats + [_wisp_mat]:
+	for m: ShaderMaterial in _band_mats + _lake_mist_mats + [_wisp_mat]:
 		m.set_shader_parameter("light_col", mist)
 		m.set_shader_parameter("shade_col", colour("mist_shade"))
 		m.set_shader_parameter("glow_col", colour("glow"))
@@ -697,3 +879,21 @@ func _apply_palette() -> void:
 	var depths := bool(palette.get("depths", true))
 	_depths.visible = depths
 	_underside.visible = depths
+	# The lake takes its colours from the palette unless an arena sets them:
+	# water is its deep body, water_sky what it mirrors at a low angle.
+	var lake := bool(palette.get("lake", true))
+	_lake.visible = lake
+	_mirror.visible = lake
+	_abyss.visible = not lake
+	var water: Color = palette.get("water", colour("deep").lerp(colour("canopy"), 0.3).lerp(haze, 0.3))
+	var water_sky: Color = palette.get("water_sky", mist.lerp(colour("sky_horizon"), 0.35).lerp(haze, 0.2))
+	_lake_mat.set_shader_parameter("deep_col", water)
+	_lake_mat.set_shader_parameter("sky_col", water_sky)
+	_lake_mat.set_shader_parameter("haze_col", haze)
+	_lake_mat.set_shader_parameter("glint_col", colour("sky_horizon").lerp(Color.WHITE, 0.5))
+	_fall_mat.set_shader_parameter("water_col", water.lerp(mist, 0.5))
+	_fall_mat.set_shader_parameter("foam_col", mist.lerp(Color.WHITE, 0.5))
+	_puff_mat.albedo_color = mist
+	_mirror_leaf_mat.albedo_color = colour("canopy").lerp(water, 0.35).darkened(0.25)
+	_mirror_stalk_mat.albedo_color = colour("bamboo").lerp(water, 0.35).darkened(0.25)
+	_mirror_karst_mat.albedo_color = colour("karst").lerp(water, 0.45).darkened(0.2)
