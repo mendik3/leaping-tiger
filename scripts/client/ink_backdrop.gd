@@ -3,8 +3,10 @@ extends Control
 ## The menu and Room backdrop: an ink-wash valley at dawn. A warm sky, a pale
 ## sun, layered misty peaks standing in a still lake that mirrors them, the sun
 ## and a few bamboo clumps, glinting ripples, mist drifting low over the water,
-## bamboo stalks framing both sides and a few leaves drifting down. Drawn with
-## 2D primitives only (client only, look only).
+## bamboo stalks framing both sides and a few leaves drifting down. A pagoda
+## stands on a far peak, paper sky lanterns rise slowly through the dawn, and
+## now and then a few cranes fly across. Drawn with 2D primitives only (client
+## only, look only).
 
 const LEAVES := 18
 ## The lake's shoreline, as a share of the height from the top.
@@ -13,6 +15,11 @@ const RIPPLES := 56
 const MIST_PUFFS := 20
 ## Small bamboo clumps standing in the water: x (0..1), stalks, height share.
 const SHORE_BAMBOO: Array[Vector3] = [Vector3(0.2, 3, 0.2), Vector3(0.355, 2, 0.15), Vector3(0.84, 3, 0.18)]
+const SKY_LANTERNS := 7
+const CRANES := 5
+## Seconds between crane flocks, and how long one takes to cross.
+const CRANE_GAP := Vector2(9.0, 18.0)
+const CRANE_CROSS := 26.0
 const SKY_HORIZON := Color("f2c28a")
 const MIST := Color(1, 0.97, 0.9)
 
@@ -21,6 +28,12 @@ var _peaks: Array[PackedVector2Array] = []  ## unit-space ridgelines, far to nea
 var _leaves: Array[Vector3] = []            ## x, y (0..1) and spin phase
 var _ripples: Array[Vector3] = []           ## x, depth below the shore (0..1), phase
 var _puffs: Array[Vector4] = []             ## x, y (0..1), width share, drift speed
+var _lanterns: Array[Vector4] = []          ## x, y (0..1), rise speed, sway phase
+var _pagoda := Vector2.ZERO                 ## its foot on the farthest layer of peaks (unit space)
+var _cranes := -1.0                         ## how far the flock has crossed (0..1), < 0 when none
+var _crane_wait := 2.0
+var _crane_y := 0.2
+var _crane_dir := 1.0
 var _rng := RandomNumberGenerator.new()
 var _soft := GradientTexture2D.new()        ## a soft round dot for the mist puffs
 
@@ -53,6 +66,16 @@ func _ready() -> void:
 			x += w * _rng.randf_range(0.7, 1.0)
 		pts.append(Vector2(1.1, 1.0))
 		_peaks.append(pts)
+	# The pagoda crowns the highest far peak between the logo and the menu.
+	# Each peak is 7 points after the first; its summit is the middle one.
+	_pagoda = Vector2(0.57, 1.0)
+	var ridge := _peaks[0]
+	for j in range(4, ridge.size() - 1, 7):
+		if ridge[j].x > 0.45 and ridge[j].x < 0.58 and ridge[j].y < _pagoda.y:
+			_pagoda = ridge[j]
+	for i in SKY_LANTERNS:
+		_lanterns.append(Vector4(_rng.randf_range(0.05, 0.95), _rng.randf_range(0.1, 0.8),
+			_rng.randf_range(0.006, 0.012), _rng.randf() * TAU))
 	for i in LEAVES:
 		_leaves.append(Vector3(_rng.randf(), _rng.randf(), _rng.randf() * TAU))
 	for i in RIPPLES:
@@ -74,6 +97,23 @@ func _process(delta: float) -> void:
 		if l.y > 1.05:
 			l = Vector3(_rng.randf(), -0.05, _rng.randf() * TAU)
 		_leaves[i] = l
+	for i in _lanterns.size():
+		var k := _lanterns[i]
+		k.y -= delta * k.z
+		if k.y < 0.05:
+			k = Vector4(_rng.randf_range(0.05, 0.95), 0.8, _rng.randf_range(0.006, 0.012), _rng.randf() * TAU)
+		_lanterns[i] = k
+	if _cranes < 0.0:
+		_crane_wait -= delta
+		if _crane_wait <= 0.0:
+			_cranes = 0.0
+			_crane_y = _rng.randf_range(0.12, 0.32)
+			_crane_dir = 1.0 if _rng.randf() < 0.5 else -1.0
+	else:
+		_cranes += delta / CRANE_CROSS
+		if _cranes > 1.0:
+			_cranes = -1.0
+			_crane_wait = _rng.randf_range(CRANE_GAP.x, CRANE_GAP.y)
 	queue_redraw()
 
 
@@ -89,9 +129,13 @@ func _draw() -> void:
 	# A pale sun behind the peaks.
 	draw_circle(_sun(sz), sz.y * 0.09, Color(1.0, 0.93, 0.78, 0.85))
 	draw_circle(_sun(sz), sz.y * 0.13, Color(1.0, 0.9, 0.7, 0.18))
+	_sky_lanterns(sz)
+	_crane_flock(sz)
 	# Peaks fade from misty blue-green (far) to deep ink-green (near).
 	for layer in _peaks.size():
 		draw_colored_polygon(_peak_poly(layer, sz, false), _shade(layer))
+		if layer == 0:
+			_draw_pagoda(sz)
 		# Soft mist settling in front of the far layers.
 		if layer < 2:
 			var top := (0.6 + 0.1 * layer) * sz.y
@@ -114,6 +158,62 @@ func _draw() -> void:
 		var dir := Vector2(cos(ang), sin(ang)) * 9.0
 		var side := Vector2(-dir.y, dir.x) * 0.3
 		draw_colored_polygon(PackedVector2Array([at - dir, at + side, at + dir, at - side]), Color("3d7a4f", 0.85))
+
+
+## A pagoda in silhouette on its far peak, in the peak's own misty ink, with
+## a warm window glow at each storey.
+func _draw_pagoda(sz: Vector2) -> void:
+	var drift := sin(_clock * 0.05) * 0.004
+	var foot := Vector2((_pagoda.x + drift) * sz.x, _pagoda.y * sz.y + sz.y * 0.01)
+	var u := sz.y * 0.009
+	var ink := _shade(0).darkened(0.3)
+	ink.a = 1.0
+	var y := foot.y
+	for t in 5:
+		var w := u * (2.2 - 0.3 * t)
+		draw_rect(Rect2(foot.x - w * 0.6, y - u * 1.2, w * 1.2, u * 1.2), ink)
+		draw_circle(Vector2(foot.x, y - u * 0.6), u * 0.22, Color(1.0, 0.7, 0.4, 0.55))
+		y -= u * 1.2
+		# A roof whose eaves sweep up at the tips.
+		draw_colored_polygon(PackedVector2Array([Vector2(foot.x - w * 1.25, y - u * 0.35), Vector2(foot.x - w * 0.7, y),
+			Vector2(foot.x + w * 0.7, y), Vector2(foot.x + w * 1.25, y - u * 0.35), Vector2(foot.x + w * 0.5, y - u * 0.45),
+			Vector2(foot.x - w * 0.5, y - u * 0.45)]), ink)
+		y -= u * 0.45
+	draw_line(Vector2(foot.x, y), Vector2(foot.x, y - u * 1.4), ink, 2.0)
+
+
+## Sky lanterns rising slowly through the dawn, each a small warm paper
+## lantern in a soft glow, fading in at the bottom and out near the top.
+func _sky_lanterns(sz: Vector2) -> void:
+	for k in _lanterns:
+		var a := smoothstep(0.8, 0.65, k.y) * smoothstep(0.05, 0.25, k.y)
+		var at := Vector2((k.x + sin(_clock * 0.3 + k.w) * 0.006) * sz.x, k.y * sz.y)
+		var s := sz.y * 0.009 * (0.7 + k.z * 40.0)
+		draw_texture_rect(_soft, Rect2(at - Vector2(s, s) * 2.5, Vector2(s, s) * 5.0), false, Color(1.0, 0.7, 0.35, 0.3 * a))
+		draw_rect(Rect2(at - Vector2(s * 0.55, s * 0.75), Vector2(s * 1.1, s * 1.5)), Color(1.0, 0.62, 0.3, 0.85 * a))
+		draw_rect(Rect2(at - Vector2(s * 0.55, s * 0.75), Vector2(s * 1.1, s * 0.3)), Color(0.75, 0.3, 0.15, 0.85 * a))
+
+
+## A few cranes crossing the sky in a loose V on slow wingbeats.
+func _crane_flock(sz: Vector2) -> void:
+	if _cranes < 0.0:
+		return
+	var x0 := lerpf(-0.1, 1.1, _cranes)
+	if _crane_dir < 0.0:
+		x0 = 1.0 - x0
+	var span := sz.y * 0.022
+	for i in CRANES:
+		var k := floorf((i + 1) / 2.0)
+		var lr := 1.0 if i % 2 == 1 else -1.0
+		var at := Vector2((x0 - _crane_dir * k * 0.025) * sz.x, (_crane_y + lr * k * 0.02) * sz.y)
+		at.y += sin(_clock * 0.8 + i) * sz.y * 0.004
+		var flap := sin(_clock * 2.4 + i * 0.9)
+		var tip := Vector2(span, -span * 0.6 * flap)
+		var ink := Color("2a3a36", 0.75)
+		var body := Vector2(_crane_dir * span * 0.55, 0)
+		draw_line(at - body, at + body, ink, 2.0)
+		draw_polyline(PackedVector2Array([at + Vector2(-tip.x, tip.y), at + Vector2(-span * 0.4, -span * 0.15 * flap), at]), ink, 2.0)
+		draw_polyline(PackedVector2Array([at + tip, at + Vector2(span * 0.4, -span * 0.15 * flap), at]), ink, 2.0)
 
 
 func _sun(sz: Vector2) -> Vector2:

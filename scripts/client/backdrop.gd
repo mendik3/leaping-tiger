@@ -15,6 +15,13 @@ extends Node3D
 ## valley floor instead. A warm sky gradient and distance and height fog tie it
 ## together.
 ##
+## It is painted rather than modelled: karsts are shaded like ink wash (dark
+## crowns, brush streaks, darker outlines, feet fading into the mist), bamboo
+## leaves are feathery sprays of blades, and a ring of ink-wash ridges, layer
+## behind paler layer, closes the horizon (seen when the camera comes down for
+## the winner). BackdropScenery adds each arena's set pieces, flowing water and
+## ambient life (lanterns, birds, petals) on top of the ArenaView's own props.
+##
 ## Each ArenaView tints it with backdrop_palette() and adds its own themed
 ## props with build_backdrop(), using the helpers below (crag(), karst(),
 ## pagoda(), bamboo(), part(), particles(), bob(), orbit()). Nothing may rise
@@ -58,9 +65,9 @@ const SEED := 20261204
 const DEFAULT_PALETTE := {
 	"sky_top": Color("3f7f7a"),
 	"sky_horizon": Color("f2c48a"),
-	"haze": Color("a89377"),
+	"haze": Color("b59570"),
 	"deep": Color("2a3a2e"),
-	"mist": Color("f1e4c8"),
+	"mist": Color("f6e2bc"),
 	"mist_shade": Color("b4ab92"),
 	"canopy": Color("4f8048"),
 	"bamboo": Color("7ea052"),
@@ -80,6 +87,9 @@ const DEFAULT_PALETTE := {
 }
 
 ## Value noise and fbm shared by the shaders below.
+## The horizon ring of painted ridges: radius and height range.
+const RIDGE_RADIUS := 230.0
+const RIDGE_TOP := -0.5
 const NOISE_LIB := """
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -164,6 +174,98 @@ void fragment() {
 }
 """ % NOISE_LIB
 
+## Rock painted in ink wash: lit only by a fixed painterly light, streaked
+## with vertical brush marks, darker where it turns away (an ink outline) and
+## fading into the mist toward its foot.
+const INK_ROCK_SHADER := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+uniform vec4 ink : source_color = vec4(0.5, 0.5, 0.5, 1.0);
+uniform vec4 wash : source_color = vec4(0.85, 0.8, 0.7, 1.0);
+uniform float foot_y = -44.0;
+uniform float fade_h = 26.0;
+uniform float wash_max = 0.8;
+varying vec3 wpos;
+varying vec3 wnorm;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnorm = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+}
+void fragment() {
+	vec3 n = normalize(wnorm);
+	float lit = clamp(dot(n, normalize(vec3(-0.4, 0.8, 0.45))), 0.0, 1.0);
+	float streak = fbm(vec2((wpos.x - wpos.z) * 0.35, wpos.y * 0.05));
+	vec3 col = ink.rgb * (0.6 + 0.55 * lit) * (0.8 + 0.35 * streak);
+	float rim = 1.0 - abs(dot(normalize(CAMERA_POSITION_WORLD - wpos), n));
+	col *= 1.0 - 0.45 * smoothstep(0.6, 0.97, rim);
+	float foot = 1.0 - smoothstep(foot_y, foot_y + fade_h, wpos.y);
+	ALBEDO = mix(col, wash.rgb, foot * wash_max);
+}
+""" % NOISE_LIB
+
+## The horizon: four layers of karst ridges round the whole valley, far ones
+## pale and high, near ones darker and lower, each darkest along its ridgeline
+## and paling into mist below it, as in a hanging-scroll landscape.
+const RIDGE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec4 far_col : source_color = vec4(0.7, 0.7, 0.7, 1.0);
+uniform vec4 near_col : source_color = vec4(0.3, 0.35, 0.3, 1.0);
+uniform vec4 haze_col : source_color = vec4(0.8, 0.75, 0.65, 1.0);
+uniform float y0 = -44.0;
+uniform float y1 = -0.5;
+varying vec3 wpos;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float a = atan(wpos.z, wpos.x);
+	float h = (wpos.y - y0) / (y1 - y0);
+	vec3 col = vec3(0.0);
+	float hit = 0.0;
+	for (int i = 0; i < 4; i++) {
+		float k = float(i) / 3.0;
+		vec2 q = vec2(cos(a), sin(a)) * mix(2.2, 4.5, k) + vec2(float(i) * 3.7, float(i) * 1.3);
+		float top = mix(0.5, 0.1, k) + pow(fbm(q), 2.4) * mix(1.3, 0.9, k);
+		if (h < top) {
+			vec3 c = mix(far_col.rgb, near_col.rgb, k);
+			c = mix(c, haze_col.rgb, smoothstep(0.0, mix(0.3, 0.22, k), top - h) * 0.7);
+			col = c;
+			hit = 1.0;
+		}
+	}
+	if (hit < 0.5) {
+		discard;
+	}
+	ALBEDO = mix(haze_col.rgb, col, smoothstep(0.0, 0.12, h));
+}
+""" % NOISE_LIB
+
+## A painted frame over the whole view, drawn last: the corners darken a
+## little into warm ink, and a band of haze hangs across the top of the screen
+## (the far distance), so the eye settles on the arena in the middle. The
+## middle of the screen is left untouched.
+const VEIL_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 edge_col : source_color = vec4(0.2, 0.12, 0.08, 1.0);
+uniform vec4 top_col : source_color = vec4(0.9, 0.85, 0.75, 1.0);
+uniform float edge_strength = 0.35;
+uniform float top_strength = 0.3;
+void vertex() {
+	POSITION = vec4(VERTEX.x * 2.0, VERTEX.y * 2.0, 0.5, 1.0);
+}
+void fragment() {
+	vec2 p = SCREEN_UV * 2.0 - 1.0;
+	float edge = smoothstep(0.85, 1.6, length(p * vec2(0.85, 1.0))) * edge_strength;
+	float top = smoothstep(0.55, 1.0, -p.y) * top_strength;
+	ALBEDO = mix(edge_col.rgb, top_col.rgb, top / max(top + edge, 0.001));
+	ALPHA = clamp(top + edge, 0.0, 1.0);
+}
+"""
+
 const MIST_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
@@ -219,8 +321,11 @@ var _wisp_mat: ShaderMaterial
 var _tier_mats: Array[StandardMaterial3D] = []  ## per tier: canopy, bamboo
 var _rock_mat := StandardMaterial3D.new()
 var _top_mat := StandardMaterial3D.new()
-var _karst_mat := StandardMaterial3D.new()
-var _karst_top_mat := StandardMaterial3D.new()
+var _ink_shader := Shader.new()
+var _karst_mat := ShaderMaterial.new()
+var _karst_top_mat := ShaderMaterial.new()
+var _ridge_mat := ShaderMaterial.new()
+var _veil_mat := ShaderMaterial.new()
 var _lacquer_mat := StandardMaterial3D.new()
 var _gold_mat := StandardMaterial3D.new()
 var _tile_mat := StandardMaterial3D.new()
@@ -239,6 +344,7 @@ var _crag_rock: CylinderMesh
 var _crag_knob: CylinderMesh
 var _stalk_mesh: CylinderMesh
 var _canopy_mesh := SphereMesh.new()
+var _spray_mesh: ArrayMesh  ## a feathery spray of bamboo leaves
 var _puff: GradientTexture2D  ## a soft round dot, so particles are not squares
 var _rng := RandomNumberGenerator.new()
 var _time := 0.0
@@ -253,6 +359,15 @@ var _orbit_nodes: Array[Node3D] = []
 var _orbit_speed: PackedFloat32Array = []
 var _generic_bobs := 0
 var _generic_orbits := 0
+# Swaying nodes (hanging lanterns) and glowing materials that breathe softly.
+var _sway_nodes: Array[Node3D] = []
+var _sway_amp: PackedFloat32Array = []
+var _sway_speed: PackedFloat32Array = []
+var _sway_phase: PackedFloat32Array = []
+var _glow_mats: Array[StandardMaterial3D] = []
+var _glow_base: PackedFloat32Array = []
+## The current arena's id (from its ArenaView's script), for BackdropScenery.
+var arena_id := Rules.DEFAULT_ARENA
 
 
 ## Builds the shared layers and takes over env's background and fog. platform,
@@ -264,6 +379,7 @@ func setup(env: Environment, platform: Node3D = null) -> void:
 	_mist_shader.code = MIST_SHADER
 	_lake_shader.code = LAKE_SHADER
 	_fall_shader.code = FALL_SHADER
+	_ink_shader.code = INK_ROCK_SHADER
 
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
@@ -297,6 +413,8 @@ func setup(env: Environment, platform: Node3D = null) -> void:
 	add_child(_depths)
 	_build_valley()
 	_build_leaves()
+	_build_ridges()
+	_build_veil()
 	_generic_bobs = _bob_nodes.size()
 	_generic_orbits = _orbit_nodes.size()
 	layer = Node3D.new()
@@ -318,14 +436,30 @@ func apply(view: ArenaView) -> void:
 	_bob_phase.resize(_generic_bobs)
 	_orbit_nodes.resize(_generic_orbits)
 	_orbit_speed.resize(_generic_orbits)
+	_sway_nodes.clear()
+	_sway_amp.clear()
+	_sway_speed.clear()
+	_sway_phase.clear()
+	_glow_mats.clear()
+	_glow_base.clear()
 	remove_child(layer)
 	layer.free()
 	layer = Node3D.new()
 	layer.name = "Themed"
 	add_child(layer)
 	_rng.seed = SEED + 1
+	arena_id = _arena_id(view)
 	if view != null:
 		view.build_backdrop(self)
+	BackdropScenery.build(self, arena_id)
+
+
+## The arena an ArenaView shows: its script's file name, or the dojo for the
+## plain base class.
+static func _arena_id(view: ArenaView) -> String:
+	if view == null or view.get_script() == null:
+		return Rules.DEFAULT_ARENA
+	return Rules.clean_arena((view.get_script() as Script).resource_path.get_file().get_basename())
 
 
 func _process(delta: float) -> void:
@@ -336,6 +470,12 @@ func _process(delta: float) -> void:
 		_bob_nodes[i].position.y = _bob_base[i] + _bob_amp[i] * sin(_time * _bob_speed[i] + _bob_phase[i])
 	for i in _orbit_nodes.size():
 		_orbit_nodes[i].rotation.y += _orbit_speed[i] * delta
+	for i in _sway_nodes.size():
+		var w := _time * _sway_speed[i] + _sway_phase[i]
+		_sway_nodes[i].rotation.x = _sway_amp[i] * sin(w)
+		_sway_nodes[i].rotation.z = _sway_amp[i] * 0.6 * sin(w * 0.73 + 1.3)
+	for i in _glow_mats.size():
+		_glow_mats[i].emission_energy_multiplier = _glow_base[i] * (0.92 + 0.08 * sin(_time * 0.6 + i * 1.7))
 	if _platform != null and _underside.visible:
 		var s := _platform.scale.x
 		_underside.scale = Vector3(s, s, s)
@@ -426,9 +566,9 @@ func bamboo(parent: Node3D, pos: Vector3, n: int, h: float, spread := 1.2) -> vo
 		# Feathery sprays of leaves near the top, each leaning off the stalk.
 		for f in 3:
 			var c := h * 0.09 * (1.0 - 0.2 * f)
-			var spray := part(stalk, _canopy_mesh, _canopy_mat, Vector3(rand(-0.5, 0.5) * c, hh * (1.0 - 0.13 * f), rand(-0.5, 0.5) * c),
-				Vector3(rand(-0.4, 0.4), rand(0.0, TAU), rand(-0.4, 0.4)))
-			spray.scale = Vector3(c * 1.6, c * 0.35, c * 0.7)
+			var spray := part(stalk, _spray_mesh, _canopy_mat, Vector3(rand(-0.5, 0.5) * c, hh * (1.0 - 0.13 * f), rand(-0.5, 0.5) * c),
+				Vector3(rand(-0.3, 0.3), rand(0.0, TAU), rand(-0.3, 0.3)))
+			spray.scale = Vector3(c * 1.5, c * 1.3, c * 1.5)
 
 
 ## A plain material; energy > 0 makes it glow in emission.
@@ -560,6 +700,29 @@ func orbit(node: Node3D, speed: float) -> void:
 	_orbit_speed.append(speed)
 
 
+## Swings node gently about its own origin (a hanging lantern from its hook),
+## up to amp radians.
+func sway(node: Node3D, amp: float, speed: float) -> void:
+	_sway_nodes.append(node)
+	_sway_amp.append(amp)
+	_sway_speed.append(speed)
+	_sway_phase.append(rand(0.0, TAU))
+
+
+## A glowing paper material (lanterns) of colour c whose glow breathes very
+## slowly around energy, never flashing.
+func glow_mat(c: Color, energy: float) -> StandardMaterial3D:
+	var m := mat(c, c, energy)
+	_glow_mats.append(m)
+	_glow_base.append(energy)
+	return m
+
+
+## A soft round dot texture, for billboards.
+func soft_dot() -> Texture2D:
+	return _puff
+
+
 # --- The shared valley -----------------------------------------------------
 
 func _build_resources() -> void:
@@ -571,8 +734,13 @@ func _build_resources() -> void:
 	_canopy_mesh.height = 2.0
 	_canopy_mesh.radial_segments = 8
 	_canopy_mesh.rings = 4
-	for m: StandardMaterial3D in [_rock_mat, _top_mat, _karst_mat, _karst_top_mat, _tile_mat, _stalk_mat, _canopy_mat]:
+	_spray_mesh = _leaf_spray()
+	for m: StandardMaterial3D in [_rock_mat, _top_mat, _tile_mat, _stalk_mat, _canopy_mat]:
 		m.roughness = 1.0
+	_canopy_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_karst_mat.shader = _ink_shader
+	_karst_top_mat.shader = _ink_shader
+	_karst_top_mat.set_shader_parameter("wash_max", 0.6)
 	_lacquer_mat.roughness = 0.45
 	_gold_mat.metallic = 0.7
 	_gold_mat.roughness = 0.35
@@ -582,6 +750,7 @@ func _build_resources() -> void:
 	for m: StandardMaterial3D in [_mirror_leaf_mat, _mirror_stalk_mat, _mirror_karst_mat]:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.disable_fog = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mirror_leaf_mat.vertex_color_use_as_albedo = true
 	_mirror_stalk_mat.vertex_color_use_as_albedo = true
 	_puff = GradientTexture2D.new()
@@ -695,13 +864,14 @@ func _build_tier(k: int) -> void:
 				var at := base + up * h * (1.0 - 0.13 * f)
 				var side := Vector3(rand(-1.0, 1.0), 0, rand(-1.0, 1.0)) * c * 0.6
 				var b := Basis.from_euler(Vector3(rand(-0.4, 0.4), rand(0.0, TAU), rand(-0.4, 0.4)))
-				tops.append(Transform3D(b * Basis.from_scale(Vector3(c * 1.6, c * 0.35, c * 0.7)), at + side))
+				tops.append(Transform3D(b * Basis.from_scale(Vector3(c * 1.5, c * 1.3, c * 1.5)), at + side))
 	for j in 2:
 		var m := StandardMaterial3D.new()
 		m.roughness = 1.0
 		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_tier_mats.append(m)
-	_multi(_canopy_mesh, _tier_mats[k * 2], tops, _mirror_leaf_mat)
+	_multi(_spray_mesh, _tier_mats[k * 2], tops, _mirror_leaf_mat)
 	_multi(_stalk_mesh, _tier_mats[k * 2 + 1], stalks, _mirror_stalk_mat)
 
 
@@ -832,6 +1002,60 @@ func _build_leaves() -> void:
 	add_child(_leaves)
 
 
+## A spray of bamboo leaves about a metre across: seven slim blades fanning
+## out from the twig and drooping at their tips, like brush strokes.
+func _leaf_spray() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var blades := 7
+	for k in blades:
+		var a := TAU * (float(k) + rand(-0.25, 0.25)) / blades
+		var d := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-d.z, 0, d.x)
+		var length := rand(0.75, 1.05)
+		var w := 0.09
+		var root := Vector3(0, 0.05, 0)
+		var mid := d * length * 0.45 + Vector3(0, 0.02, 0)
+		var tip := d * length + Vector3(0, -0.35 * length, 0)
+		for p: Vector3 in [root, mid - side * w, mid + side * w, mid - side * w, tip, mid + side * w]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(p)
+	return st.commit()
+
+
+## The horizon ring of painted ridges, beyond the lake and the valley.
+func _build_ridges() -> void:
+	var sh := Shader.new()
+	sh.code = RIDGE_SHADER
+	_ridge_mat.shader = sh
+	var ring := CylinderMesh.new()
+	ring.top_radius = RIDGE_RADIUS
+	ring.bottom_radius = RIDGE_RADIUS
+	ring.height = RIDGE_TOP - LAKE_Y
+	ring.cap_top = false
+	ring.cap_bottom = false
+	ring.radial_segments = 96
+	ring.rings = 1
+	_ridge_mat.set_shader_parameter("y0", LAKE_Y)
+	_ridge_mat.set_shader_parameter("y1", RIDGE_TOP)
+	var mi := part(self, ring, _ridge_mat, Vector3(0, (RIDGE_TOP + LAKE_Y) * 0.5, 0))
+	mi.name = "Ridges"
+
+
+## The painted frame (VEIL_SHADER): a quad its shader stretches over the
+## whole screen, kept far below the arena so it never counts as in the way.
+func _build_veil() -> void:
+	var sh := Shader.new()
+	sh.code = VEIL_SHADER
+	_veil_mat.shader = sh
+	_veil_mat.render_priority = Material.RENDER_PRIORITY_MAX
+	var quad := QuadMesh.new()
+	var mi := part(self, quad, _veil_mat, Vector3(0, FLOOR_Y, 0))
+	mi.name = "Veil"
+	mi.extra_cull_margin = 16384.0
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+
+
 func _sheet_mat(light: Color, shade: Color, coverage: float, softness: float, alpha_max: float,
 		noise_scale: float, drift: Vector2) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -868,8 +1092,17 @@ func _apply_palette() -> void:
 			_tier_mats[k * 2 + j].albedo_color = colour(keys[j]).lerp(haze, 0.2 * k)
 	_rock_mat.albedo_color = colour("rock")
 	_top_mat.albedo_color = colour("rock_top")
-	_karst_mat.albedo_color = colour("karst")
-	_karst_top_mat.albedo_color = colour("karst_top")
+	var wash := mist.lerp(haze, 0.55)
+	_karst_mat.set_shader_parameter("ink", colour("karst").darkened(0.12))
+	_karst_top_mat.set_shader_parameter("ink", colour("karst_top"))
+	for m: ShaderMaterial in [_karst_mat, _karst_top_mat]:
+		m.set_shader_parameter("wash", wash)
+		m.set_shader_parameter("foot_y", LAKE_Y if bool(palette.get("lake", true)) else LAKE_Y - 20.0)
+	_veil_mat.set_shader_parameter("edge_col", colour("deep").lerp(Color("2a160c"), 0.5))
+	_veil_mat.set_shader_parameter("top_col", haze.lerp(colour("sky_horizon"), 0.45))
+	_ridge_mat.set_shader_parameter("haze_col", haze.lerp(colour("sky_horizon"), 0.35))
+	_ridge_mat.set_shader_parameter("far_col", haze.lerp(colour("karst"), 0.35).lerp(colour("sky_horizon"), 0.15))
+	_ridge_mat.set_shader_parameter("near_col", colour("karst").lerp(colour("karst_top"), 0.35).darkened(0.35).lerp(haze, 0.15))
 	_lacquer_mat.albedo_color = colour("lacquer")
 	_gold_mat.albedo_color = colour("gold")
 	_tile_mat.albedo_color = colour("tile")
