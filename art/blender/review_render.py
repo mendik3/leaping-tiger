@@ -171,6 +171,24 @@ def main():
         for s in shots:
             shoot(cam, s)
     title = man["title"]
+    if "sheets" in man:  # a manifest that lays out its own sheets (tools/roster_export.gd)
+        by_name = {}
+        for s in man["shots"]:
+            by_name.setdefault(s["sheet"], []).append(s)
+        outs = []
+        for sp in man["sheets"]:
+            cells = []
+            for name in sp["from"]:
+                cells += [{"img": c["png"], "label": c["label"]} for c in by_name.get(name, [])]
+            spec = {"out": os.path.join(out, sp["name"] + ".png"), "title": sp["title"], "cols": sp["cols"],
+                    "cell": sp["cell"], "note": sp.get("note", "rendered from the game's own scene, headless"),
+                    "cells": cells}
+            RS.sheet(spec)
+            outs.append(spec["out"])
+        if man.get("index", True):
+            RS.sheet({"out": os.path.join(out, "index.png"), "title": f"{title}", "cols": 1, "cell": [1500, 700],
+                      "cells": [{"img": p, "label": os.path.basename(p)} for p in outs]})
+        return
     groups = {}
     for s in man["shots"]:
         groups.setdefault(s["sheet"], []).append(s)
