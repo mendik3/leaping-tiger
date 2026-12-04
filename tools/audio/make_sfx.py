@@ -1357,6 +1357,150 @@ def smash_squeak(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+# --- The Light Signatures' sounds ---------------------------------------------------
+
+def electric_pipa(freq: float, duration: float, rng: np.random.Generator, tau: float = 1.1) -> np.ndarray:
+    """One string of Jade Rabbit's jade guitar: a pipa's hard, nasal pluck near
+    the bridge with a long electric sustain (it is distorted later, as a whole)."""
+    return string_pluck(freq, duration, rng, pluck_pos=0.11, rolloff=1.0, inharmonicity=6e-5,
+                        tau_fund=tau, tau_5k=0.12, bend=0.01, bend_tc=0.015,
+                        vibrato_cents=0.0, vibrato_delay=0.0, detune_hz=0.4,
+                        pick_noise=0.5, pick_band=(1500.0, 7000.0), body=PIPA_BODY, body_wet=0.35)
+
+
+def amp(x: np.ndarray, drive: float, rng: np.random.Generator) -> np.ndarray:
+    """A small valve amp and its speaker: a little low-end tightening, asymmetric
+    tube-ish clipping, then the cabinet (no fizz above ~5 kHz, a 2 kHz bite)."""
+    x = fft_band(x, low=90.0)
+    y = np.tanh(drive * (x + 0.12 * x * x))
+    y = fft_band(y, 80.0, 5200.0, slope=2.0)
+    bite = fft_band(y, 1500.0, 2800.0)
+    return reverb(y + 0.5 * bite, rng, length=0.5, time_constant=0.09, wet=0.12, brightness=4000.0)
+
+
+def power_chord(root: str, duration: float, rng: np.random.Generator, octave_up: bool = True) -> np.ndarray:
+    """Root, fifth and octave struck together (the pentatonic's power chords:
+    D5 = D A D, F5 = F C F, G5 = G D G), a hair apart like a downstroke."""
+    f = pitch(root)
+    notes = [f, f * 1.5] + ([f * 2.0] if octave_up else [])
+    out = silence(duration)
+    for k, fk in enumerate(notes):
+        place(out, electric_pipa(fk, duration - 0.004 * k, rng), 0.004 * k, 1.0 - 0.12 * k)
+    return out
+
+
+def rabbit_riff(rng: np.random.Generator) -> np.ndarray:
+    """Jade Rabbit's Power Chord: a pentatonic rock riff on her jade guitar
+    (a distorted pipa-meets-electric), 150 BPM, timed to the pulses (0.0, 0.4,
+    0.8 s): D5 power chord, a flick up F4 G4; F5 chord, A4 C5 bent up to D5;
+    then a big high D5 chord (D4 A4 D5 over D3) that rings with a whammy
+    vibrato and slides off. A taiko under each chord, a cymbal on the last."""
+    total = 1.9
+    gtr = silence(total)
+    place(gtr, power_chord("D3", 0.42, rng), 0.0, 1.0)
+    for note, at in [("F4", 0.13), ("G4", 0.265)]:
+        place(gtr, electric_pipa(pitch(note), 0.16, rng, tau=0.3), at, 0.75)
+    place(gtr, power_chord("F3", 0.42, rng), 0.4, 1.0)
+    place(gtr, electric_pipa(pitch("A4"), 0.14, rng, tau=0.3), 0.53, 0.75)
+    # C5 picked, then bent up a whole tone to D5 (resampled along a pitch curve).
+    bend = electric_pipa(pitch("C5"), 0.16, rng, tau=0.5)
+    tb = times(0.16)
+    ratio = 1.0 + (2 ** (2 / 12) - 1) * np.clip((tb - 0.03) / 0.08, 0, 1)
+    idx = np.cumsum(ratio)
+    idx = idx[idx < len(bend) - 1]
+    bend = np.interp(idx, np.arange(len(bend)), bend)
+    place(gtr, bend, 0.645, 0.8)
+    # The big last chord: D3 under a high D5 chord, a whammy vibrato that widens.
+    last = power_chord("D4", 1.1, rng) + 0.8 * electric_pipa(pitch("D3"), 1.1, rng, tau=1.4)
+    tl = times(1.1)
+    vib = 1 + 0.012 * np.clip((tl - 0.25) / 0.4, 0, 1) * np.sin(2 * np.pi * 6.2 * tl)
+    idx = np.cumsum(vib)
+    idx = idx[idx < len(last) - 1]
+    last = np.interp(idx, np.arange(len(last)), last)
+    last *= np.clip(1.0 - (tl[: len(last)] - 0.75) / 0.35, 0, 1) ** 1.5
+    place(gtr, last, 0.8, 1.1)
+    # Pick slide off the strings as it dies.
+    ns = len(times(0.35))
+    slide = svf_bandpass(noise(rng, ns), np.geomspace(3200, 500, ns), 6.0) * np.linspace(0.6, 0, ns)
+    place(gtr, slide, 1.45, 0.35)
+    out = amp(gtr, 3.2, rng)
+    out /= np.max(np.abs(out)) + 1e-12
+    for at, f, g in [(0.0, 80.0, 0.6), (0.4, 76.0, 0.55), (0.8, 72.0, 0.75)]:
+        place(out, taiko(rng, f, 0.5, 0.14, 0.4), at, g)
+    place(out, cymbal(rng, 1.0, 0.35, 3500.0), 0.8, 0.22)
+    return out
+
+
+def cheese_splat(rng: np.random.Generator) -> np.ndarray:
+    """Xiao Shu's cheese puddle lands: a gooey 'blorp' (a wet slap and a falling,
+    wobbling bubble), then a few small bubbles popping in the goo."""
+    total = 0.6
+    out = silence(total)
+    t = times(0.22)
+    blorp = osc(330 * np.exp(-t / 0.08) + 110, len(t)) * attack_decay(t, 0.004, 0.07)
+    blorp *= 1 + 0.5 * np.sin(2 * np.pi * 38 * t)
+    place(out, blorp, 0.0, 0.9)
+    place(out, fft_band(noise(rng, len(times(0.06))), 300, 2500) * decay(times(0.06), 0.012), 0.0, 0.6)
+    for at, f0, g in [(0.16, 520, 0.35), (0.27, 700, 0.25), (0.36, 610, 0.2), (0.47, 820, 0.14)]:
+        tb = times(0.05)
+        bub = osc(f0 * (1 + 1.2 * tb / 0.05), len(tb)) * attack_decay(tb, 0.002, 0.012)
+        place(out, bub, at, g)
+    return out
+
+
+def cheese_squelch(rng: np.random.Generator) -> np.ndarray:
+    """A fighter steps in the cheese: a sticky, stretchy squelch (a resonant
+    filter sweeping up and back through wet noise) and a soft 'plip' as it lets go."""
+    total = 0.4
+    out = silence(total)
+    n = len(times(0.28))
+    centre = np.interp(np.linspace(0, 1, n), [0, 0.45, 1], [380, 1300, 620])
+    sq = svf_bandpass(noise(rng, n), centre, 7.0)
+    sq *= np.interp(np.linspace(0, 1, n), [0, 0.1, 0.7, 1], [0, 1, 0.6, 0])
+    place(out, sq, 0.0, 1.0)
+    tp = times(0.04)
+    place(out, osc(900 * (1 + 0.8 * tp / 0.04), len(tp)) * attack_decay(tp, 0.002, 0.01), 0.3, 0.4)
+    return out
+
+
+def pingpong_pok(rng: np.random.Generator) -> np.ndarray:
+    """Lily-Za's paddle smacks the pulled fighter: a crisp ping-pong 'POK' (a
+    dry rubber-and-wood click and the celluloid ball's hollow ring), a quick
+    swish, then the ball bouncing away on the table, tik tik-tik."""
+    total = 0.7
+    out = silence(total)
+    place(out, click(rng, 0.004, 1500, 9000), 0.0, 0.8)
+    t = times(0.09)
+    ball = osc(2650, len(t)) * decay(t, 0.012) + 0.6 * osc(1320, len(t)) * decay(t, 0.02)
+    ball += 0.35 * osc(4100, len(t)) * decay(t, 0.006)
+    place(out, ball * np.clip(t / 0.0006, 0, 1), 0.0, 1.0)
+    place(out, wood_tok(pitch("D5"), 0.08, 0.012), 0.0, 0.35)
+    place(out, body_thump(240, 120, 0.12, 0.03), 0.0, 0.5)
+    ns = len(times(0.12))
+    place(out, svf_bandpass(noise(rng, ns), np.geomspace(1200, 4000, ns), 2.5) * np.hanning(ns), 0.02, 0.25)
+    for at, g, f in [(0.27, 0.45, 2900), (0.41, 0.3, 3000), (0.5, 0.2, 3100), (0.56, 0.12, 3150)]:
+        tb = times(0.04)
+        place(out, osc(f, len(tb)) * decay(tb, 0.006), at, g)
+        place(out, click(rng, 0.003, 2500, 9000), at, 0.5 * g)
+    return out
+
+
+def umbrella_whack(rng: np.random.Generator) -> np.ndarray:
+    """Auntie Yaya's landing whack: the umbrella's cloth 'FWAP', the hollow
+    'tok' of its wooden shaft on a head, and a little cartoon 'boing'."""
+    total = 0.55
+    out = silence(total)
+    nf = len(times(0.09))
+    fwap = fft_band(noise(rng, nf), 250, 4000) * attack_decay(times(0.09), 0.006, 0.025)
+    place(out, fwap, 0.0, 1.0)
+    place(out, wood_tok(pitch("D4") * 1.5, 0.15, 0.03), 0.01, 0.7)
+    place(out, body_thump(180, 90, 0.18, 0.04), 0.01, 0.6)
+    tb = times(0.4)
+    boing = osc(pitch("A4") * (1 + 0.06 * np.sin(2 * np.pi * 14 * tb)) * (1 - 0.25 * tb / 0.4), len(tb))
+    place(out, boing * attack_decay(tb, 0.01, 0.12), 0.07, 0.28)
+    return out
+
+
 # --- Registry, rendering, analysis -------------------------------------------------
 
 # name -> (function, fade_out seconds)
@@ -1402,6 +1546,11 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "smash_twinkle": (smash_twinkle, 0.2),
     "smash_splat": (smash_splat, 0.15),
     "smash_squeak": (smash_squeak, 0.1),
+    "rabbit_riff": (rabbit_riff, 0.15),
+    "cheese_splat": (cheese_splat, 0.08),
+    "cheese_squelch": (cheese_squelch, 0.05),
+    "pingpong_pok": (pingpong_pok, 0.06),
+    "umbrella_whack": (umbrella_whack, 0.08),
 }
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)

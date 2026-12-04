@@ -683,11 +683,37 @@ const DEFAULT_ANIMAL := "panda"
 #   stance  rooted for `time`: hits drain balance but give no knockback;
 #           hazards cannot launch it and sumo shoves cannot move it.
 #   burrow  underground for `time`: untouchable, walks at `speed`, then pops
-#           up striking every fighter within `range`.
+#           up striking every fighter within `range`. With `chord_time` it
+#           then stands playing for that long (touchable), and `pulses`
+#           Shockwaves ring out from the pop-up spot, `pulse_gap` s apart
+#           (Jade Rabbit's Power Chord, POWER_CHORD_*).
 #   buff    `time` of `speed_mult` walking speed; `ghost`: passes through
-#           fighters (no sumo shove).
+#           fighters (no sumo shove). `cheese`: leaves a cheese puddle where
+#           it starts (CHEESE_*).
 #   flap    a hop of `lift` m/s up that steers at `steer` m/s; also works
-#           mid-knockback, where it kills most of the launch.
+#           mid-knockback, where it kills most of the launch. `glide`: an
+#           umbrella then holds the fall to UMBRELLA_SINK m/s for up to
+#           `time` (pressing the signature again after `min_time` closes
+#           it), and it lands with a whack (UMBRELLA_WHACK_*).
+#   A pull strike with `smash` smacks the pulled fighter back out along the
+#   lane as it arrives (Lily-Za's Ping-Pong Smash, PADDLE_*).
+#   bounce  Tiger's Bounce Bounce Pounce: `hops`, chained leaps, each
+#           `distance` m over `time` s along facing, which follows the aim
+#           (steerable). Each landing strikes every fighter within its `range`
+#           all round with its own charge, drain and lift; the Shockwave
+#           comes only with the last. Struck or parried mid-chain, it stops.
+#   dance   Crane's Lotus Dance: `time` on one leg, gliding at `speed_mult`
+#           of its speed. Rooted like a stance (no knockback, no hazard
+#           launch, no sumo shove; a Shockwave only drains), and every strike
+#           that reaches it is turned back like a Parry: the striker is
+#           struck away from it, `swirl` degrees round in the spin, with
+#           `charge`, fixed `power`, `drain` and `lift`; the crane loses nothing.
+#   flurry  Kangaroo's Pouch Punch: `blows` land `at` seconds in, each a
+#           strike within `range` and `arc` of facing with its own charge,
+#           fixed `power` (a jab barely moves anyone), drain and lift. Until
+#           `plant` it steps forward at `step` m/s, facing the aim; then it
+#           stands on its tail for the kick (the last blow, which brings the
+#           Shockwave). A parried blow stops the flurry.
 #   clone   vanishes for `time`, leaving a decoy of itself where it stood
 #           (RoundSim.clones, glossary: Hair Clone). While hidden it is
 #           untouchable, walks at `speed_mult` of its speed and opponents'
@@ -756,23 +782,34 @@ const SIGNATURES := {
 	"elephant": {"name": "Monsoon Trumpet", "about": "a long cone blast of music that pushes without draining balance and leaves a slippery rain puddle where it lands",
 		"kind": "strike", "cooldown": 8.0, "time": 0.75, "windup": 0.4, "range": 5.0, "arc": 70.0,
 		"charge": 0.62, "drain": 0.0, "lift": 0.55, "puddle_at": 3.8, "puddle_radius": 2.2, "puddle_time": 4.0, "bot_range": 5.0},
-	"tiger": {"name": "Pounce", "about": "leaps 4 m and strikes all round on landing", "kind": "leap", "cooldown": 6.0, "time": 0.5,
-		"distance": 4.0, "land_arc": 360.0, "land_range": 2.0, "charge": 0.7, "drain": 1.0, "lift": 1.0},
+	"tiger": {"name": "Bounce Bounce Pounce", "about": "three steerable bounces, each landing striking all round; the last is the big one",
+		"kind": "bounce", "cooldown": 7.0, "time": 1.35, "hops": [
+			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
+			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
+			{"time": 0.55, "distance": 2.8, "range": 2.2, "charge": 0.8, "drain": 1.0, "lift": 1.1}]},
 	"monkey": {"name": "Hair Clone", "about": "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins",
 		"kind": "clone", "cooldown": 7.0, "time": 1.3, "min_time": 0.3, "speed_mult": 1.25,
 		"range": 2.5, "charge": 0.8, "drain": 1.0, "lift": 0.9},
-	"crane": {"name": "Rooted Stance", "about": "1.5 s where hits drain balance but cannot move you", "kind": "stance", "cooldown": 9.0, "time": 1.5},
-	"kangaroo": {"name": "Tail Kick", "about": "a hard, flat kick in front", "kind": "strike", "cooldown": 6.0, "time": 0.5,
-		"windup": 0.25, "range": 2.4, "arc": 100.0, "charge": 0.85, "drain": 0.8, "lift": 0.3},
-	"rabbit": {"name": "Burrow", "about": "moves underground, untouchable, then pops up striking", "kind": "burrow", "cooldown": 7.0, "time": 0.9,
-		"speed": 8.0, "range": 1.6, "charge": 0.35, "drain": 0.5, "lift": 2.0},
-	"mouse": {"name": "Scurry", "about": "2 s of speed, slipping straight through fighters", "kind": "buff", "cooldown": 8.0, "time": 2.0,
-		"speed_mult": 1.6, "ghost": true},
-	"frog": {"name": "Tongue Lash", "about": "pulls the first fighter in a lane toward you", "kind": "strike", "cooldown": 7.0, "time": 0.45,
+	"crane": {"name": "Lotus Dance", "about": "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung",
+		"kind": "dance", "cooldown": 9.0, "time": 2.0, "speed_mult": 0.3,
+		"charge": 0.75, "power": 1.2, "drain": 1.0, "lift": 1.4, "swirl": 50.0},
+	"kangaroo": {"name": "Pouch Punch", "about": "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches",
+		"kind": "flurry", "cooldown": 6.5, "time": 0.95, "step": 3.0, "plant": 0.55, "blows": [
+			{"at": 0.12, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 0.27, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 0.42, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 0.66, "range": 2.1, "arc": 110.0, "charge": 0.85, "power": 1.0, "drain": 0.9, "lift": 0.75}]},
+	"rabbit": {"name": "Power Chord", "about": "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further",
+		"kind": "burrow", "cooldown": 8.0, "time": 0.9, "speed": 8.0, "range": 1.6, "charge": 0.35, "drain": 0.5, "lift": 1.2,
+		"chord_time": 0.95, "pulses": 3, "pulse_gap": 0.4},
+	"mouse": {"name": "Cheesy Scurry", "about": "2 s of speed, slipping straight through fighters, leaving a gooey cheese puddle that slows opponents",
+		"kind": "buff", "cooldown": 8.0, "time": 2.0, "speed_mult": 1.6, "ghost": true, "cheese": true},
+	"frog": {"name": "Ping-Pong Smash", "about": "the tongue pulls the first fighter in a lane in, then the paddle smacks them back the way they came",
+		"kind": "strike", "cooldown": 8.0, "time": 0.95,
 		"windup": 0.2, "range": 5.5, "arc": 0.0, "pull": true, "width": 0.6, "power": 1.0,
-		"charge": 1.0, "drain": 0.3, "lift": 0.4},
-	"duck": {"name": "Flap", "about": "a steerable hop that also works mid-knockback, to save yourself", "kind": "flap", "cooldown": 7.0, "time": 0.0,
-		"lift": 8.0, "steer": 4.0},
+		"charge": 1.0, "drain": 0.3, "lift": 0.4, "smash": true},
+	"duck": {"name": "Umbrella Glide", "about": "opens her umbrella and floats where you steer, even mid-knockback to save herself; lands with a scolding whack (press again to drop)",
+		"kind": "flap", "cooldown": 8.0, "time": 1.8, "min_time": 0.3, "lift": 9.0, "steer": 4.0, "glide": true},
 }
 
 # Shockwave (glossary: Shockwave): the weaker area shove a Signature gives
@@ -788,7 +825,7 @@ const SIGNATURES := {
 # KNOCKBACK_MAX (9), so a shockwave alone cannot ring out a steady fighter
 # that is not already near the edge.
 #   at      when it fires: "impact" (the strike lands / the leap lands / the
-#           burrow pops up / Rhino's stomp), "bounce" (Panda's ball bounces), "start" (the move begins), "trample" (the dash
+#           burrow pops up / Rhino's stomp), "fling" (Panda's ball bounces, flinging its riders), "start" (the move begins), "trample" (the dash
 #           stops on the fighter it struck), "roll" (every tick of a dash, to
 #           fighters brushed beside the path), "pass" (every tick of a ghost
 #           buff, to fighters slipped through). "roll" and "pass" shove each
@@ -808,30 +845,72 @@ const SHOCK_ASIDE_FORWARD := 0.3
 const SHOCKWAVES := {
 	# Dumpling Avalanche: as the ball bounces, a puff of flour and steam
 	# bursts off it, shoving the fighters around (not those it flings).
-	"panda": {"at": "bounce", "range": 3.0, "arc": 360.0, "speed": 4.5, "lift": 0.4, "drain": 4.0},
+	"panda": {"at": "fling", "range": 3.0, "arc": 360.0, "speed": 4.5, "lift": 0.4, "drain": 4.0},
 	# Catch of the Day: the slap sprays river water all round, to 4.5 m.
 	"bear": {"at": "impact", "range": 4.5, "arc": 360.0, "speed": 5.0, "lift": 0.5, "drain": 6.0},
 	# Iron Wall Charge: the stomp's tremor rolls out past the stomp itself.
 	"rhino": {"at": "impact", "range": 4.0, "arc": 360.0, "speed": 5.0, "lift": 0.5, "drain": 6.0},
 	# Monsoon Trumpet: a wide gust behind the blast, further and weaker, no drain.
 	"elephant": {"at": "impact", "range": 7.0, "arc": 120.0, "speed": 4.5, "lift": 0.15, "drain": 0.0},
-	# Pounce: the landing shockwave reaches past the pounce's own strike.
+	# Bounce Bounce Pounce: the last, biggest landing thumps out past its strike.
 	"tiger": {"at": "impact", "range": 3.6, "arc": 360.0, "speed": 4.5, "lift": 0.5, "drain": 5.0},
 	# Hair Clone: the decoy's spin throws off a golden swirl past its club.
 	"monkey": {"at": "impact", "range": 3.8, "arc": 360.0, "speed": 3.5, "lift": 0.3, "drain": 4.0},
-	# Rooted Stance: a ripple of chi as the crane plants its foot; no drain.
+	# Lotus Dance: a ripple of petals as the crane rises onto one leg; no drain.
 	"crane": {"at": "start", "range": 2.4, "arc": 360.0, "speed": 3.5, "lift": 0.2, "drain": 0.0},
-	# Tail Kick: a spray of dust carries on ahead of the kick.
+	# Pouch Punch: a spray of dust carries on ahead of the double kick.
 	"kangaroo": {"at": "impact", "range": 4.2, "arc": 60.0, "speed": 4.0, "lift": 0.2, "drain": 4.0},
-	# Burrow: the mound heaves, popping fighters near it up in the air.
-	"rabbit": {"at": "impact", "range": 3.0, "arc": 360.0, "speed": 2.0, "lift": 3.0, "drain": 4.0},
-	# Scurry: whoever the mouse slips through is tripped, losing balance.
+	# Power Chord: the first pulse of sound from the amp as she pops up (the
+	# later, stronger pulses are POWER_CHORD_*).
+	"rabbit": {"at": "impact", "range": 2.6, "arc": 360.0, "speed": 4.0, "lift": 0.25, "drain": 3.0},
+	# Cheesy Scurry: whoever the mouse slips through is tripped, losing balance.
 	"mouse": {"at": "pass", "range": 0.0, "arc": 360.0, "speed": 2.5, "lift": 0.1, "drain": 8.0},
-	# Tongue Lash: the lash's wind tugs the others in its lane toward the frog.
+	# Ping-Pong Smash: the lash's wind tugs the others in its lane toward the frog.
 	"frog": {"at": "impact", "range": 5.5, "width": 1.2, "pull": true, "speed": 3.5, "lift": 0.3, "drain": 3.0},
-	# Flap: the downdraft of the wings blows the fighters below away.
-	"duck": {"at": "start", "range": 2.4, "arc": 360.0, "speed": 3.5, "lift": 0.2, "drain": 0.0},
+	# Umbrella Glide: the gust of the umbrella's landing whack.
+	"duck": {"at": "impact", "range": 3.2, "arc": 360.0, "speed": 3.5, "lift": 0.25, "drain": 3.0},
 }
+
+# --- The Light Signatures' own rules ------------------------------------------
+# Power Chord (Jade Rabbit): after the first pulse (her Shockwave above, at the
+# pop-up), each later pulse reaches this much further and shoves this much
+# harder (m and m/s), so the sound pushes fighters further and further out.
+# A pulse is a Shockwave (no parry turn-back, never a Smash); the pulses stop
+# if she is knocked out of her chord. pulse_gap leaves a fighter shoved by one
+# pulse time to land before the next.
+const POWER_CHORD_RANGE_STEP := 1.2
+const POWER_CHORD_SPEED_STEP := 1.0
+const POWER_CHORD_FALLOFF_EDGE := 0.7  ## a pulse's strength at its edge (1 at her feet)
+# Cheesy Scurry (Xiao Shu): a puddle of gooey cheese where the scurry starts.
+# An opponent whose feet touch it (on the ground, not dodging or untouchable)
+# walks at CHEESE_SLOW_MULT of its speed until CHEESE_SLOW_TIME after it last
+# touched it. The mouse and its teammates are never slowed. The slow is the
+# fighter's own synced state (Fighter.slow_time), applied in Fighter.step().
+const CHEESE_RADIUS := 1.7       ## m, to the edge of a fighter's feet
+const CHEESE_TIME := 5.0         ## seconds the puddle lasts
+const CHEESE_SLOW_TIME := 2.0    ## seconds a touch keeps a fighter slowed
+const CHEESE_SLOW_MULT := 0.5    ## walking speed while slowed
+const CHEESE_MAX := 2            ## puddles one mouse can have down at once
+# Ping-Pong Smash (Lily-Za): once the tongue has a fighter, the paddle smacks
+# it back out along the lane (the way it came) as soon as its edge comes within
+# PADDLE_REACH of the frog's, or, at PADDLE_LAST into the move, if it is within
+# PADDLE_LATE_REACH by then; else the paddle swings at air. The smack is a
+# Signature strike: a Parry turns it back on the frog.
+const PADDLE_REACH := 0.7
+const PADDLE_LATE_REACH := 1.8
+const PADDLE_LAST := 0.75
+const PADDLE_CHARGE := 0.9
+const PADDLE_POWER := 1.15
+const PADDLE_DRAIN := 1.0
+const PADDLE_LIFT := 0.55
+# Umbrella Glide (Auntie Yaya): open, the umbrella holds her fall to this many
+# m/s; landing (umbrella open or closed) whacks every fighter within
+# UMBRELLA_WHACK_RANGE, a Signature strike, and her Shockwave follows.
+const UMBRELLA_SINK := 1.1
+const UMBRELLA_WHACK_RANGE := 1.9
+const UMBRELLA_WHACK_CHARGE := 0.55
+const UMBRELLA_WHACK_DRAIN := 0.8
+const UMBRELLA_WHACK_LIFT := 0.7
 
 
 static func archetype(name: String) -> Dictionary:

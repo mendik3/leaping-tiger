@@ -36,6 +36,10 @@ var flash_cuts: Dictionary = {}
 ## the entry stays so the owner's vanish spot is still known. In the snapshot
 ## as "cl" (clones_to_array).
 var clones: Dictionary = {}
+## Cheese puddles from Xiao Shu's Cheesy Scurry (Rules.CHEESE_*): each
+## {"owner": fighter id, "pos": Vector3, "left": seconds}. An opponent of the
+## owner touching one gets Fighter.slow_time. In the snapshot as "ch".
+var cheese: Array[Dictionary] = []
 
 var _confirm_time: float = -1.0
 var _dash_struck: Dictionary = {}  ## dashing fighter id -> {struck id: true}, this dash
@@ -50,6 +54,7 @@ var _carried: Dictionary = {}
 ## placed}, while it is reeled in.
 var _hooked: Dictionary = {}
 var _cast_reach: Dictionary = {}  ## Bear id -> how far its line had flown out by last tick
+var _lashed: Dictionary = {}  ## frog id -> id of the fighter its tongue caught, until the paddle smacks it
 
 
 ## entries: [{"id": int, "animal": String}, ...]
@@ -105,6 +110,7 @@ func step(inputs: Dictionary) -> void:
 		_flash_cut(fighters[id] as Fighter)
 	for id in fighters:
 		_signature(fighters[id] as Fighter)
+	_cheese_step()
 
 	if phase != Phase.FIGHT:
 		return
@@ -270,6 +276,8 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		back := Vector2.ZERO) -> String:
 	if is_ally(f, o):
 		return ""  # a teammate's strike passes through: no hit, no parry
+	if o.is_dancing():
+		return _lotus_counter(f, o)
 	if o.is_parrying():
 		var push := back if back.length_squared() > 0.0 else -dir
 		f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * twists.knock_mult())
@@ -309,6 +317,8 @@ func _signature(f: Fighter) -> void:
 			clones[f.id] = {"pos": f.vanish_at, "facing": f.facing, "up": true}
 		if bool(f.signature().get("carry", false)):
 			_carried[f.id] = {}
+		if bool(f.signature().get("cheese", false)) and f.is_in():
+			_drop_cheese(f)
 		if at == "start" and f.is_in():
 			_sig_fx(f, "start", w)
 			_shockwave(f, w, {})
@@ -325,6 +335,10 @@ func _signature(f: Fighter) -> void:
 	# Arena, say) just vanishes.
 	if clones.has(f.id) and not f.is_hidden() and not (f.sig_impact and f.is_in()):
 		_end_clone(f.id)
+	if _lashed.has(f.id):
+		_paddle(f)
+	if f.sig_pulse > 0 and f.is_in() and f.state == Fighter.State.SIGNATURE:
+		_chord_pulse(f, f.sig_pulse)
 	# A fighter that left the arena or was struck this very tick strikes nobody.
 	if not f.sig_impact or not f.is_in() or f.state == Fighter.State.KNOCKBACK:
 		return
@@ -339,6 +353,12 @@ func _signature(f: Fighter) -> void:
 	match f.sig_kind():
 		"clone":
 			_clone_spin(f, impact_wave)
+			return
+		"bounce":
+			_bounce_landing(f, impact_wave)
+			return
+		"flurry":
+			_flurry_strike(f, impact_wave)
 			return
 		"strike":
 			_sig_fx(f, "pull" if bool(s.get("pull", false)) else "strike", impact_wave)
@@ -356,6 +376,8 @@ func _signature(f: Fighter) -> void:
 			cut_reach = float(s["land_range"])
 			cut_arc = float(s["land_arc"])
 		"burrow":
+			if s.has("chord_time"):
+				impact_wave = {}  # her Shockwave is the chord's first pulse, below
 			_sig_fx(f, "pop", impact_wave)
 			struck = _area(f, float(s["range"]), 360.0, c, drain, lift)
 			cut_reach = float(s["range"])
@@ -364,6 +386,12 @@ func _signature(f: Fighter) -> void:
 			if s.has("stomp_range"):
 				_stomp(f, s, impact_wave)
 			return
+		"flap":
+			if not bool(s.get("glide", false)):
+				return
+			struck = _umbrella_whack(f, impact_wave)
+			cut_reach = Rules.UMBRELLA_WHACK_RANGE
+			cut_arc = 360.0
 		_:
 			return
 	if s.has("puddle_at") and f.state != Fighter.State.KNOCKBACK:
@@ -374,6 +402,8 @@ func _signature(f: Fighter) -> void:
 	# A strike turned back by a parry sends no shockwave after it.
 	if not impact_wave.is_empty() and f.state != Fighter.State.KNOCKBACK:
 		_shockwave(f, impact_wave, struck, cut)
+	if f.sig_kind() == "burrow" and s.has("chord_time") and f.state != Fighter.State.KNOCKBACK:
+		_chord_pulse(f, 0, struck, cut)
 
 
 ## A client effect event for a signature's impact, where and which way. With a
@@ -434,7 +464,9 @@ func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> Di
 	if best == null:
 		return {}
 	# Pulled in; a parry throws the frog back the way it faces from.
-	_strike(f, best, -f.facing, c, float(s["power"]), drain, lift, true, -f.facing)
+	if _strike(f, best, -f.facing, c, float(s["power"]), drain, lift, true, -f.facing) == STRUCK \
+			and bool(s.get("smash", false)):
+		_lashed[f.id] = best.id  # the paddle waits for it (_paddle)
 	return {best.id: true}
 
 
@@ -625,8 +657,8 @@ func _scoop(f: Fighter, riders: Dictionary) -> void:
 ## out from where it rode), a Signature strike; then the bounce's Shockwave.
 func _fling(f: Fighter, riders: Dictionary, w: Dictionary) -> void:
 	var s := f.signature()
-	var bounce_w: Dictionary = w if String(w.get("at", "")) == "bounce" else {}
-	_sig_fx(f, "bounce", bounce_w)
+	var bounce_w: Dictionary = w if String(w.get("at", "")) == "fling" else {}
+	_sig_fx(f, "fling", bounce_w)
 	var flung := {}
 	for id: int in riders:
 		var o: Fighter = fighters.get(id)
@@ -767,6 +799,206 @@ func _lay_puddle(f: Fighter, s: Dictionary) -> void:
 func _dry_puddles() -> void:
 	if not hazard.puddles.is_empty():
 		hazard.puddles = hazard.puddles.filter(func(p: Array) -> bool: return float(p[3]) > fight_time)
+
+
+# --- The Light Signatures: Power Chord, Cheesy Scurry, Ping-Pong Smash, Umbrella Glide
+
+## Jade Rabbit's Power Chord: pulse n of her chord rings out from where she
+## stands playing (her pop-up spot). Pulse 0 goes off as she pops up (skip: the
+## fighters her pop-up strike reached, cut_skip: what it cut), the later ones
+## Rules.signature("rabbit").pulse_gap apart. Each is her Shockwave, reaching
+## Rules.POWER_CHORD_RANGE_STEP further and shoving POWER_CHORD_SPEED_STEP
+## harder than the one before and fading only to POWER_CHORD_FALLOFF_EDGE at
+## its edge, so the same fighters are pushed further and further out.
+func _chord_pulse(f: Fighter, n: int, skip: Dictionary = {}, cut_skip: Dictionary = {}) -> void:
+	var w := Rules.shockwave(f.animal).duplicate()
+	if w.is_empty():
+		return
+	var reach := float(w["range"]) + Rules.POWER_CHORD_RANGE_STEP * n
+	w["range"] = reach
+	w["speed"] = float(w["speed"]) + Rules.POWER_CHORD_SPEED_STEP * n
+	_sig_fx(f, "pulse", w)
+	(events.back() as Dictionary)["n"] = n
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if o == f or skip.has(o.id):
+			continue
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		var r := o.stat("radius")
+		if d.length() > reach + r:
+			continue
+		var out := clampf(d.length() / (reach + r), 0.0, 1.0)
+		_shove(f, o, d if d.length() > 0.01 else f.facing, lerpf(1.0, Rules.POWER_CHORD_FALLOFF_EDGE, out), w)
+	_hit_clones(f, reach, 360.0)
+	hazard.swept(self, f, reach, 180.0, 0.0, Rules.STALK_CUT_SHOCKWAVE, cut_skip)
+
+
+## Xiao Shu's Cheesy Scurry: a puddle of cheese where f starts scurrying. A
+## mouse already at Rules.CHEESE_MAX puddles loses its oldest.
+func _drop_cheese(f: Fighter) -> void:
+	var mine: Array[int] = []  # indexes of f's puddles, oldest first
+	for i in cheese.size():
+		if int(cheese[i]["owner"]) == f.id:
+			mine.append(i)
+	if mine.size() >= Rules.CHEESE_MAX:
+		cheese.remove_at(mine[0])
+	var at := Vector3(f.pos.x, 0.0, f.pos.z)
+	cheese.append({"owner": f.id, "pos": at, "left": Rules.CHEESE_TIME})
+	events.append({"t": "cheese", "id": f.id, "x": at.x, "z": at.z})
+
+
+## The puddles dry up, and every opponent of a puddle's mouse standing in it
+## (feet on the ground, not dodging or untouchable) is slowed for
+## Rules.CHEESE_SLOW_TIME from now: Fighter.slow_time, which its own step()
+## applies. Teammates (ADR 0006) and the mouse itself walk through unharmed.
+func _cheese_step() -> void:
+	for i in range(cheese.size() - 1, -1, -1):
+		var c: Dictionary = cheese[i]
+		c["left"] = float(c["left"]) - Rules.DT
+		if float(c["left"]) <= 0.0:
+			cheese.remove_at(i)
+	for c: Dictionary in cheese:
+		var owner: Fighter = fighters.get(int(c["owner"]))
+		var at: Vector3 = c["pos"]
+		for id in fighters:
+			var o: Fighter = fighters[id]
+			if o == owner or (owner != null and is_ally(owner, o)):
+				continue
+			if not o.is_in() or o.is_untouchable() or o.state == Fighter.State.DODGE or o.pos.y > Rules.SHOCK_MAX_HEIGHT:
+				continue
+			if Vector2(o.pos.x - at.x, o.pos.z - at.z).length() > Rules.CHEESE_RADIUS + o.stat("radius") * 0.5:
+				continue
+			if o.slow_time <= 0.0:
+				events.append({"t": "cheese_stuck", "id": o.id, "by": int(c["owner"]), "x": o.pos.x, "z": o.pos.z})
+			o.slow_time = Rules.CHEESE_SLOW_TIME
+
+
+## The puddles for the snapshot ("ch"): [[owner id, x, z, seconds left], ...].
+func cheese_to_array() -> Array:
+	var out: Array = []
+	for c: Dictionary in cheese:
+		var at: Vector3 = c["pos"]
+		out.append([int(c["owner"]), at.x, at.z, float(c["left"])])
+	return out
+
+
+## Lily-Za's Ping-Pong Smash: the fighter his tongue caught (_lashed) is
+## smacked by the paddle back out along the lane, the way it came, as soon as
+## it is close enough (Rules.PADDLE_*); a Parry turns the smack back on the
+## frog. If the frog is struck or the move ends first, the paddle misses.
+func _paddle(f: Fighter) -> void:
+	var o: Fighter = fighters.get(int(_lashed[f.id]))
+	if f.state != Fighter.State.SIGNATURE or not f.is_in() or o == null or not o.is_in():
+		_lashed.erase(f.id)
+		return
+	var edge := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z).length() - f.stat("radius") - o.stat("radius")
+	var late := f.state_time >= Rules.PADDLE_LAST - 0.0001
+	var reach := Rules.PADDLE_LATE_REACH if late else Rules.PADDLE_REACH
+	if edge <= reach and _can_reach(f, o):
+		_lashed.erase(f.id)
+		_sig_fx(f, "smack")
+		var ev: Dictionary = events.back()
+		ev["tx"] = o.pos.x
+		ev["tz"] = o.pos.z
+		_strike(f, o, f.facing, Rules.PADDLE_CHARGE, f.stat("power") * Rules.PADDLE_POWER,
+			Rules.PADDLE_DRAIN, Rules.PADDLE_LIFT, true, -f.facing)
+	elif late:
+		_lashed.erase(f.id)
+		_sig_fx(f, "whiff")
+
+
+## Auntie Yaya lands from her Umbrella Glide: a scolding whack all round her
+## landing spot, a Signature strike (each fighter there knocked away from her;
+## a Parry turns it back). Returns the ids it reached.
+func _umbrella_whack(f: Fighter, w: Dictionary) -> Dictionary:
+	_sig_fx(f, "whack", w)
+	return _area(f, Rules.UMBRELLA_WHACK_RANGE, 360.0, Rules.UMBRELLA_WHACK_CHARGE,
+		Rules.UMBRELLA_WHACK_DRAIN, Rules.UMBRELLA_WHACK_LIFT)
+
+
+# --- Bounce Bounce Pounce (Tiger) ---------------------------------------------
+
+## A hop of f's Bounce Bounce Pounce landed (f.bounce_landed): every fighter
+## within that hop's range all round is struck away from it, with that hop's
+## charge, drain and lift (a Parry turns it back, which ends the chain). Only
+## the last landing, the big one, brings the Shockwave w.
+func _bounce_landing(f: Fighter, w: Dictionary) -> void:
+	var hops: Array = f.signature().get("hops", [])
+	var i := f.bounce_landed
+	if i < 0 or i >= hops.size():
+		return
+	var h: Dictionary = hops[i]
+	var last := i == hops.size() - 1
+	var wave: Dictionary = w if last else {}
+	_sig_fx(f, "pounce" if last else "bounce", wave)
+	(events.back() as Dictionary)["n"] = i
+	var reach := float(h["range"])
+	var struck := _area(f, reach, 360.0, float(h["charge"]), float(h["drain"]), float(h["lift"]))
+	var cut := hazard.swept(self, f, reach, 180.0, 0.0, Rules.STALK_CUT_SIGNATURE if last else Rules.STALK_CUT_SWING)
+	if not wave.is_empty() and f.state != Fighter.State.KNOCKBACK:
+		_shockwave(f, wave, struck, cut)
+
+
+# --- Lotus Dance (Crane) ------------------------------------------------------
+
+## f's strike reached o in its Lotus Dance (glossary): turned back like a
+## Parry, but for the whole dance and without ending it. f is spun round and
+## flung away from o, `swirl` degrees round in the turn of the dance, with the
+## dance's own charge, power, drain and lift (a Smash at zero balance, like a
+## parry's push-back); o loses nothing. Returns PARRIED.
+func _lotus_counter(f: Fighter, o: Fighter) -> String:
+	var s := o.signature()
+	var away := Vector2(f.pos.x - o.pos.x, f.pos.z - o.pos.z)
+	if away.length() < 0.01:
+		away = -f.facing
+	away = away.normalized().rotated(deg_to_rad(float(s.get("swirl", 0.0))))
+	if f.is_flash_cutting():
+		f.flash_cut_caught()  # caught mid-dash, so the fling can land
+	f.apply_hit(away, float(s.get("charge", 0.5)), float(s.get("power", 1.0)) * twists.knock_mult(),
+		float(s.get("drain", 1.0)), float(s.get("lift", 1.0)))
+	events.append({"t": "lotus", "by": o.id, "to": f.id, "x": f.pos.x, "z": f.pos.z,
+		"lx": o.pos.x, "lz": o.pos.z, "smash": f.smashed})
+	return PARRIED
+
+
+# --- Pouch Punch (Kangaroo) ---------------------------------------------------
+
+## A blow of f's Pouch Punch lands (f.flurry_blow): every fighter within its
+## range and arc of f's facing is struck away from f, with the blow's charge,
+## fixed power, drain and lift. The jabs barely move anyone, so the next one
+## still reaches; the last blow is the double kick, which launches and brings
+## the Shockwave w. A Parry turns a blow back, which ends the flurry.
+func _flurry_strike(f: Fighter, w: Dictionary) -> void:
+	var blows: Array = f.signature().get("blows", [])
+	var i := f.flurry_blow
+	if i < 0 or i >= blows.size():
+		return
+	var b: Dictionary = blows[i]
+	var kick := i == blows.size() - 1
+	var wave: Dictionary = w if kick else {}
+	_sig_fx(f, "kick" if kick else "punch", wave)
+	(events.back() as Dictionary)["n"] = i
+	var reach := float(b["range"])
+	var arc := float(b["arc"])
+	var struck := {}
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if not _can_reach(f, o):
+			continue
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		var dist := d.length()
+		if dist > reach + o.stat("radius"):
+			continue
+		if dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > arc * 0.5:
+			continue
+		struck[o.id] = true
+		if _strike(f, o, d if dist > 0.01 else f.facing, float(b["charge"]), float(b["power"]) * f.stat("power"),
+				float(b["drain"]), float(b["lift"]), true) == PARRIED:
+			break
+	_hit_clones(f, reach, arc)
+	var cut := hazard.swept(self, f, reach, arc * 0.5, 0.0, Rules.STALK_CUT_SIGNATURE if kick else Rules.STALK_CUT_SWING)
+	if not wave.is_empty() and f.state != Fighter.State.KNOCKBACK:
+		_shockwave(f, wave, struck, cut)
 
 
 # --- Hair Clone (glossary: Hair Clone, ADR 0008) ------------------------------

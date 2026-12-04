@@ -532,10 +532,13 @@ def sig_elephant() -> list[str]:  # Monsoon Trumpet: the blast with music notes 
             line("M -2 34 L -6 42 M 10 32 L 6 40 M 40 28 L 36 36", "#9fd3ff", 3.0)]
 
 
-def sig_tiger() -> list[str]:  # Pounce
-    out = []
-    for x, sc in ((-20, 0.9), (0, 1.05), (20, 0.9)):
-        out.append(group(x, -4, [fill("M -12 -36 Q 14 0 8 36 Q -2 0 -12 -36 Z", CREAM, INK, 3.5)], sc, 0))
+def sig_tiger() -> list[str]:  # Bounce Bounce Pounce: two little hops, a big one, and the claws of the pounce
+    path = "M -46 22 Q -39 2 -32 22 Q -25 2 -18 22 Q -4 -40 10 16"
+    out = [line(path, INK, 11.0), line(path, CREAM, 5.5)]
+    for x in (-32, -18):
+        out.append(ellipse(x, 25, 6, 2.5, GOLD, INK, 2.0))
+    for i in range(3):
+        out.append(group(22 + 10 * i, 6, [fill("M -6 -20 Q 10 0 2 20 Q -2 0 -6 -20 Z", CREAM, INK, 2.5)], 1.0, -20))
     return out
 
 
@@ -554,50 +557,73 @@ def sig_monkey() -> list[str]:  # Hair Clone: the monkey and its dashed-ink doub
             line("M -6 -36 C 0 -50 12 -50 16 -42", GOLD, 3.5), curl(-17, 10, 5, GOLD, 2.5)]
 
 
-def sig_crane() -> list[str]:  # Rooted Stance
-    return [line("M 0 -14 L 4 8 L 0 26", INK, 6.0),
-            line("M 0 26 C -6 32 -16 34 -26 34 M 0 26 L 0 40 M 0 26 C 6 32 16 34 26 34", INK, 5.0),
-            curl(-30, 34, 5, GOLD, 3.0, True), curl(30, 34, 5, GOLD, 3.0),
-            line("M 4 8 L 16 2 L 10 -8", INK, 4.5),
-            circle(0, -24, 14), circle(-2, -32, 6, "#8c0f22", None),
-            fill("M 10 -26 L 36 -20 L 10 -18 Z", GOLD, INK, 2.5),
-            circle(4, -24, 2.6, INK, None)]
+def sig_crane() -> list[str]:  # Lotus Dance: a lotus opening in a swirl of the dance
+    petal = "M 0 6 C -10 -6 -8 -26 0 -36 C 8 -26 10 -6 0 6 Z"
+    out = [line("M -34 20 C -46 2 -38 -24 -16 -36", GOLD, 4.0),
+           line("M 34 20 C 46 2 38 -24 16 -36", GOLD, 4.0),
+           curl(-16, -36, 4, GOLD, 2.5), curl(16, -36, 4, GOLD, 2.5, True)]
+    for rot in (-62, 62, -32, 32):
+        out.append(group(0, 18, [fill(petal, SHADE, INK, 3.5)], 0.95, rot))
+    out.append(group(0, 18, [fill(petal, CREAM, INK, 3.5)], 1.05, 0))
+    out.append(fill("M -30 22 C -16 32 16 32 30 22 C 18 30 -18 30 -30 22 Z", CREAM, INK, 3.0))
+    return out
 
 
-def sig_kangaroo() -> list[str]:  # Tail Kick
-    star = "M 22 -38 L 28 -24 L 42 -28 L 33 -16 L 44 -6 L 29 -8 L 24 6 L 18 -6 L 2 -4 L 13 -16 L 4 -28 L 18 -24 Z"
+def sig_kangaroo() -> list[str]:  # Pouch Punch: a big boxing glove punching into a pow-star
+    star = "M 26 -40 L 31 -26 L 45 -30 L 37 -18 L 47 -8 L 32 -10 L 28 4 L 21 -8 L 6 -6 L 16 -18 L 8 -30 L 21 -26 Z"
+    glove = ("M -6 -24 C 10 -30 24 -18 22 -2 C 20 14 6 22 -8 20 L -14 18 C -22 14 -24 4 -20 -4 "
+             "C -26 -6 -28 -16 -20 -20 C -16 -22 -10 -22 -6 -24 Z")
     return [fill(star, GOLD, INK, 3.0),
-            fill("M -40 28 L -2 2 L 14 -12 C 22 -16 26 -6 20 -2 L 4 12 L -32 38 Z", CREAM, INK, 4.5),
-            line("M -14 16 L -6 26", INK, 3.0)]
+            line("M -44 20 L -26 10 M -46 4 L -30 0", CREAM, 4.0),
+            fill("M -30 34 L -20 14 L -6 22 L -16 40 Z", CREAM, INK, 4.0),
+            fill(glove, RED, INK, 4.5),
+            line("M -18 -8 C -12 -10 -8 -6 -8 0", INK, 3.0),
+            ellipse(6, -14, 6, 3, CREAM, None, rot=-30)]
 
 
-def sig_rabbit() -> list[str]:  # Burrow, under the rabbit's moon
-    colour = COLOURS["rabbit"][0]
-    return [circle(24, -24, 13, GOLD, None), circle(30, -29, 11, colour, None),
-            fill("M -38 30 C -34 4 -16 -6 0 -6 C 16 -6 34 4 38 30 Z", CREAM, INK, 4.5),
-            line("M -20 18 C -12 12 -4 14 4 10 M 6 22 C 14 18 20 20 26 16", INK, 3.0),
-            circle(-30, -16, 5, CREAM, INK, 2.5), circle(-16, -30, 4.5, CREAM, INK, 2.5),
-            circle(-2, -20, 4, CREAM, INK, 2.5)]
+def sig_rabbit() -> list[str]:  # Power Chord: a jade guitar bursting from the earth, sound rings and a note
+    jade = "#2fa36b"
+    body = ("M -30 34 C -44 30 -46 12 -34 4 C -30 0 -30 -6 -24 -8 C -16 -10 -12 -4 -8 -8 "
+            "C 0 -14 10 -6 6 6 C 4 14 10 18 4 26 C -4 36 -20 38 -30 34 Z")
+    return [line("M 14 -4 A 22 22 0 0 1 14 30", CREAM, 5.0), line("M 26 -14 A 34 34 0 0 1 26 38", CREAM, 5.0),
+            line("M 38 -22 A 46 46 0 0 1 38 42", GOLD, 4.0),
+            line("M -14 4 L 22 -38", INK, 10.0), line("M -14 4 L 22 -38", "#b98a52", 5.0),
+            fill("M 18 -40 L 28 -50 L 34 -44 L 24 -34 Z", INK, INK, 2.0),
+            fill(body, jade, INK, 4.5), fill("M -26 22 C -30 14 -22 8 -16 12 C -12 18 -18 26 -26 22 Z", CREAM, None),
+            line("M -24 16 L -10 2", INK, 3.0),
+            fill("M -42 40 C -34 30 -14 28 0 36 C 10 40 20 38 26 42 Z", SHADE, INK, 3.5),
+            line("M -2 -34 L -2 -16", INK, 3.5), ellipse(-7, -15, 6, 4.5, INK, None, rot=-20),
+            line("M -2 -34 L 8 -30", INK, 3.5)]
 
 
-def sig_mouse() -> list[str]:  # Scurry
-    return [line("M -48 -12 L -18 -12 M -52 2 L -16 2 M -48 16 L -20 16", CREAM, 5.0),
-            line("M -4 6 C -18 18 -26 30 -14 36 C -6 40 0 32 -6 28", INK, 4.0),
-            fill("M -8 4 C -8 -12 10 -18 26 -10 L 40 2 L 26 12 C 10 18 -8 16 -8 4 Z"),
-            circle(10, -14, 9), circle(10, -14, 4.5, SHADE, None),
-            circle(40, 2, 3.5, INK, None), circle(24, -3, 2.8, INK, None)]
+def sig_mouse() -> list[str]:  # Cheesy Scurry: the running mouse over its cheese puddle
+    return [fill("M -46 30 C -50 20 -30 16 -14 20 C 2 16 18 20 22 28 C 26 36 8 40 -6 38 "
+                 "C -20 42 -42 40 -46 30 Z", GOLD, INK, 3.5),
+            circle(-30, 28, 3.5, "#c9922a", None), circle(-8, 30, 4.5, "#c9922a", None), circle(10, 28, 3, "#c9922a", None),
+            line("M -52 -14 L -26 -14 M -54 0 L -24 0", CREAM, 5.0),
+            line("M -4 2 C -18 10 -24 18 -18 22", INK, 4.0),
+            fill("M -8 0 C -8 -16 10 -22 26 -14 L 40 -2 L 26 8 C 10 14 -8 12 -8 0 Z"),
+            circle(10, -18, 9), circle(10, -18, 4.5, SHADE, None),
+            circle(40, -2, 3.5, INK, None), circle(24, -7, 2.8, INK, None)]
 
 
-def sig_frog() -> list[str]:  # Tongue Lash
-    tongue = "M -36 20 C -40 -10 -10 -32 14 -20 C 30 -12 30 8 16 10 C 6 12 4 0 12 -2"
-    return [line(tongue, INK, 14.0), line(tongue, "#ff8fa3", 7.0),
-            circle(-36, 24, 10, CREAM, INK, 4.0), curl(34, 26, 6, GOLD, 3.0)]
+def sig_frog() -> list[str]:  # Ping-Pong Smash: the paddle smacks the ball back down the tongue's lane
+    return [line("M -44 30 C -30 18 -22 18 -10 12", "#ff8fa3", 6.0),
+            line("M 8 -6 L 30 34", INK, 12.0), line("M 8 -6 L 30 34", "#c79a5b", 6.0),
+            circle(-2, -20, 22, "#d02a2e", INK, 4.5), circle(-8, -26, 6, CREAM, None),
+            line("M 26 -24 C 32 -18 34 -12 32 -4 M 36 -30 C 44 -20 46 -8 42 2", CREAM, 3.5),
+            circle(28, -36, 7, CREAM, INK, 3.0)]
 
 
-def sig_duck() -> list[str]:  # Flap
-    return [feather_fan(-10, 32, [-62, -40, -18], 58),
-            line("M 28 34 L 28 -20", INK, 10.0), line("M 28 34 L 28 -20", GOLD, 5.0),
-            fill("M 28 -42 L 44 -16 L 12 -16 Z", GOLD, INK, 3.0)]
+def sig_duck() -> list[str]:  # Umbrella Glide: the open umbrella floating down, a hooked handle and drift lines
+    canopy = ("M -44 -2 C -40 -30 -18 -44 0 -44 C 18 -44 40 -30 44 -2 "
+              "C 36 -8 26 -8 22 -2 C 16 -8 6 -8 0 -2 C -6 -8 -16 -8 -22 -2 C -26 -8 -36 -8 -44 -2 Z")
+    return [line("M -34 16 L -34 30 M -22 22 L -22 38 M 34 16 L 34 30", CREAM, 4.0),
+            line("M 0 -44 L 0 28 C 0 38 -12 38 -12 30", INK, 8.0),
+            line("M 0 -44 L 0 28 C 0 38 -12 38 -12 30", "#8e6a3a", 4.0),
+            fill(canopy, "#d8588a", INK, 4.5),
+            line("M 0 -44 L -22 -2 M 0 -44 L 22 -2", "#fbe7ee", 2.5),
+            circle(0, -46, 3.5, GOLD, INK, 2.0)]
 
 
 SIGNATURES = {

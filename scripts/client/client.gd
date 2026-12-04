@@ -61,6 +61,7 @@ var _twists := Twists.new()     ## synced from snapshots, for drawing
 var _parry_miss_played: bool = false
 var _sig_was_ready: bool = true
 var _spin_at: Dictionary = {}  ## fighter id -> clock time (s) its spin started, for the pose
+const LOTUS_SPIN_TIME := 0.7  ## seconds a fighter flung by the Lotus Dance spins round (look only)
 var _last_state: Dictionary = {}  ## fighter id -> the state it was last drawn in (for the Dodge sound)
 var _victory_id: int = -1  ## the Round's winner while its victory dance plays, else -1
 var _victory_at: float = 0.0  ## clock time (s) the dance started
@@ -491,6 +492,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_hair_clone.pop(int(ev["id"]))
 			_juice(_sig_fx.clone_puff(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
 			_sfx.play("monkey_clone_pop" if _sfx.has("monkey_clone_pop") else "impact_thud", -3.0, _rng.randf_range(0.95, 1.05))
+		"cheese", "cheese_stuck":
+			_cheese_event(ev)
+		"lotus":
+			_lotus_fx(ev, data)
 		"shove":
 			# A Shockwave shoved a fighter: dust at its feet and a soft thump.
 			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), float(ev.get("k", 1.0))))
@@ -650,7 +655,7 @@ func _signature_fx(ev: Dictionary) -> void:
 		"stomp":
 			# Iron Wall Charge ends in a stomp.
 			_sfx.play("rhino_stomp" if _sfx.has("rhino_stomp") else "impact_thud", 0.0, _rng.randf_range(0.95, 1.05))
-		"bounce":
+		"fling":
 			# Dumpling Avalanche bounces, flinging its riders.
 			_sfx.play("panda_bounce" if _sfx.has("panda_bounce") else "impact_thud", 0.0, _rng.randf_range(0.95, 1.05))
 		"scoop":
@@ -666,6 +671,85 @@ func _signature_fx(ev: Dictionary) -> void:
 			# A Hair Clone's decoy spins as its fighter reappears.
 			_hair_clone.spin(int(ev["id"]))
 			_sfx.play("monkey_clone_spin" if _sfx.has("monkey_clone_spin") else "swing_release", 0.0)
+		"bounce":
+			# Bounce Bounce Pounce: a springy boing on each landing, higher each time.
+			_sfx.play("tiger_bounce" if _sfx.has("tiger_bounce") else "impact_thud", -2.0, 1.0 + 0.12 * float(ev.get("n", 0)))
+		"pounce":
+			_sfx.play("tiger_pounce" if _sfx.has("tiger_pounce") else "impact_thud", 0.0)
+			_sfx.play("impact_thud", -2.0, _rng.randf_range(0.8, 0.9))
+		"punch":
+			# Pouch Punch: a glove's thwack per jab.
+			_sfx.play("kangaroo_punch" if _sfx.has("kangaroo_punch") else "impact_thud", -1.0,
+				float([1.0, 1.08, 0.94][clampi(int(ev.get("n", 0)), 0, 2)]) * _rng.randf_range(0.97, 1.03))
+		"kick":
+			_sfx.play("kangaroo_kick" if _sfx.has("kangaroo_kick") else "impact_thud", 0.0)
+	_light_sig_fx(ev, animal)
+
+
+## The Light Signatures' sounds and moments (their look is SigFx's): Jade
+## Rabbit's riff as she pops up, Lily-Za's paddle "pok", Auntie Yaya's scolding
+## whack. Lily-Za's smack (or whiff) also marks the view's "sig_moment_at", so
+## FighterAnim swings the paddle when the server says it hit.
+func _light_sig_fx(ev: Dictionary, animal: String) -> void:
+	var id := int(ev["id"])
+	var db := 0.0 if id == my_id else -4.0
+	match String(ev["k"]):
+		"pop":
+			if animal == "rabbit":
+				_sfx.play("rabbit_riff", db)
+		"smack", "whiff":
+			var view: Node3D = _views.get(id)
+			if view != null:
+				view.set_meta("sig_moment_at", Time.get_ticks_msec() * 0.001)
+			if String(ev["k"]) == "smack":
+				_sfx.play("pingpong_pok", db + 2.0)
+				_sfx.play("frog_smash", db - 2.0)
+			else:
+				_sfx.play("swing_release", db - 4.0, 1.2)
+		"whack":
+			_sfx.play("umbrella_whack", db, _rng.randf_range(0.97, 1.03))
+			_sfx.play("duck_scold", db - 1.0)
+
+
+## Xiao Shu's cheese: a puddle lands ("cheese"), or an opponent steps in one
+## and is stuck ("cheese_stuck").
+func _cheese_event(ev: Dictionary) -> void:
+	var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+	if String(ev["t"]) == "cheese":
+		_juice(_sig_fx.cheese_splat(at))
+		_sfx.play("cheese_splat", -2.0, _rng.randf_range(0.95, 1.05))
+	else:
+		_juice(_sig_fx.cheese_stuck(at))
+		_sfx.play("cheese_squelch", 0.0 if int(ev["id"]) == my_id else -4.0, _rng.randf_range(0.92, 1.08))
+
+
+## The Lotus Dance turned a strike back (the "lotus" event): the striker is
+## spun round as it is flung (its view turns, FighterAnim-free: see _pose),
+## lotus petals burst round it, a chime rings, and a big hit if it was a Smash.
+func _lotus_fx(ev: Dictionary, data: Dictionary) -> void:
+	var to := int(ev["to"])
+	var view: Node3D = _views.get(to)
+	if view != null:
+		view.set_meta("lotus_at", Time.get_ticks_msec() / 1000.0)
+	var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+	var from := Vector3(float(ev.get("lx", at.x)), 0.0, float(ev.get("lz", at.z)))
+	_juice(_sig_fx.lotus_counter(from, at, int(ev["by"]) == my_id or to == my_id))
+	_sfx.play("crane_lotus_counter" if _sfx.has("crane_lotus_counter") else "parry", 0.0)
+	_sfx.play("knockback", -6.0)
+	if bool(ev.get("smash", false)):
+		_smash_fx(to, data)
+
+
+## How far a view is turned by the Lotus Dance's fling (two quick turns, easing
+## out), 0 when none is running.
+func _lotus_spin(view: Node3D) -> float:
+	if not view.has_meta("lotus_at"):
+		return 0.0
+	var a := (Time.get_ticks_msec() / 1000.0 - float(view.get_meta("lotus_at"))) / LOTUS_SPIN_TIME
+	if a >= 1.0:
+		view.remove_meta("lotus_at")
+		return 0.0
+	return TAU * 2.0 * ease(clampf(a, 0.0, 1.0), 0.4)
 
 
 ## A signature starts (the "sig" event): its character flashes over the fighter.
@@ -893,6 +977,7 @@ func _process(delta: float) -> void:
 			_flash_cut_look(id, view, me.state)
 			_hair_clone.look(id, view, me.state, me.animal, true)
 			_fishing_line.look(id, view, me.state, me.state_time, me.animal, _views)
+			_sig_fx.light_look(id, view, me.animal, me.sig_buff, me.slow_time, delta)
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -925,9 +1010,12 @@ func _process(delta: float) -> void:
 		_flash_cut_look(id, view, int(src[9]))
 		_hair_clone.look(id, view, int(src[9]), _animal_of(id), _is_teammate(id))
 		_fishing_line.look(id, view, int(src[9]), st, _animal_of(id), _views)
+		_sig_fx.light_look(id, view, _animal_of(id), float(src[18]) if src.size() > 18 else 0.0,
+			float(src[19]) if src.size() > 19 else 0.0, delta)
 	_hair_clone.update(latest.get("cl", []), _animal_of, delta)
 	_fishing_line.finish()
 	_puddle_fx.update(_hazard.puddles, lerpf(float(a["ft"]), float(b["ft"]), t), delta)
+	_sig_fx.cheese(latest.get("ch", []), delta)
 	# Low Balance flushes the fur red (BalanceTint), over _pose's flashes.
 	for fa in latest["f"]:
 		var tv: Node3D = _views.get(int(fa[0]))
@@ -1254,9 +1342,13 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 				"buff":
 					_pose(view, spot, side, Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, dur * (1.0 - t))
 					return
+				"burrow":
+					dur += float(sig.get("chord_time", 0.0))  # Power Chord: the burrow, then the chord
 				"leap":
 					var st := t * dur
 					pos.y = Rules.GRAVITY * dur * 0.5 * st - Rules.GRAVITY * st * st * 0.5
+				"bounce":
+					pos.y = FighterAnim.bounce_height(animal, t * dur)
 				"flap":
 					dur = 2.0 * float(sig.get("lift", 8.0)) / Rules.GRAVITY
 					var st := t * dur
@@ -1374,6 +1466,8 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	body.scale = squash
 	# Idle personality (look only): tails sway, ears twitch, ribbons flutter.
 	var now := Time.get_ticks_msec() * 0.001
+	if view.has_meta("sig_moment_at"):  # seconds since a server-timed Signature moment (Lily-Za's smack)
+		view.set_meta("sig_moment", now - float(view.get_meta("sig_moment_at")))
 	for w: Dictionary in view.get_meta("wiggles", []) as Array:
 		var ph := now * float(w["speed"]) + float(w["phase"])
 		var k := sin(ph) if String(w["kind"]) == "sway" else pow(maxf(0.0, sin(ph)), 16.0)
@@ -1437,6 +1531,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		# Walk, run and breathe; lean into the swing, set for the parry, recoil from a hit.
 		motion.body(view, state, vel, twist, squash)
 	motion.finish(view)
+	view.rotation.y += _lotus_spin(view)
 	FighterFace.of(view).update(view, animal, state, state_time, charge, victory_t, _anim_dt, _anim_still)
 
 
@@ -1557,6 +1652,8 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 		_:
 			_build_bamboo(club, reach)
 	FighterDetail.club(club, String(Rules.animal(animal)["club"]), reach)
+	if animal == "duck":
+		_umbrella_canopy(body, club, reach)
 	if animal == "rabbit":
 		# The Burrow's mound of earth: on the root, so it stays up while the body sinks.
 		var mound := Node3D.new()
@@ -2086,6 +2183,8 @@ func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
 		_part(elbow, _cyl(r * 0.17, r * 0.17, h * 0.02), tape, arm_at * m + ax * h * 0.02 - elbow.position, rot)
 		_part(elbow, _sphere(r * 0.22), wrap, arm_at * m + ax * h * 0.14 - elbow.position, Vector3.ZERO, Vector3(1, 0.9, 1.1))
 		_rig(body, "arm_l" if side < 0.0 else "arm_r", elbow)
+		_boxing_glove(body, elbow, arm_at * m + ax * h * 0.14 - elbow.position, rot, ax, side, r,
+			Vector3(0, h * 0.4, -r * 0.55) - (arm_at * m + ax * h * 0.14))
 	_chain(body, coat, [Vector3(0, h * 0.3, r * 0.7), Vector3(0, h * 0.13, r * 1.7), Vector3(0, 0.08, r * 2.7)], 0.2, 0.08)
 	# Long snout, tall pointed ears that twitch now and then.
 	var mc := c + Vector3(0, -hr * 0.25, -hr * 0.98)
@@ -2107,6 +2206,28 @@ func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
 	_open_mouth(mouth, mc, mr * 1.0, -0.42, mr * 0.85, 0.5, cream, guard, -0.12)
 	FighterDetail.kangaroo(body, r, h, {"c": c, "hr": hr, "coat": coat, "cream": cream})
 	return c.y + hr * 1.85
+
+
+## Pouch Punch's big red cartoon boxing glove over one fist (rig "glove_l" /
+## "glove_r", hidden until FighterAnim pops it out of the pouch): a fat padded
+## mitt with a thumb, a shine and a white cuff along the forearm. at: the fist's
+## centre in the elbow's frame; from_pouch: from there to the pouch (meta
+## "from", where FighterAnim starts it).
+func _boxing_glove(body: Node3D, elbow: Node3D, at: Vector3, rot: Vector3, ax: Vector3, side: float, r: float,
+		from_pouch: Vector3) -> void:
+	var red := _mat(Color("e0242c"))
+	var shine := _mat(Color("ff7a72"))
+	var cuff := _mat(Color("f7f2e8"))
+	var glove := Node3D.new()
+	glove.position = at
+	elbow.add_child(glove)
+	_part(glove, _sphere(r * 0.62), red, Vector3(0, r * 0.04, -r * 0.08), Vector3.ZERO, Vector3(1.0, 0.92, 1.12))
+	_part(glove, _sphere(r * 0.27), red, Vector3(-side * r * 0.5, r * 0.08, -r * 0.18), Vector3.ZERO, Vector3(0.8, 1.1, 1.0))
+	_part(glove, _sphere(r * 0.17), shine, Vector3(side * r * 0.16, r * 0.42, -r * 0.4), Vector3.ZERO, Vector3(1.2, 0.6, 0.8))
+	_part(glove, _cyl(r * 0.34, r * 0.38, r * 0.28), cuff, -ax * r * 0.56, rot)
+	_part(glove, _cyl(r * 0.39, r * 0.39, r * 0.06), red, -ax * r * 0.68, rot)
+	glove.set_meta("from", from_pouch)
+	_rig(body, "glove_l" if side < 0.0 else "glove_r", glove, true)
 
 
 ## Returns the height of the top of the ear.
@@ -2793,6 +2914,33 @@ func _build_paddle(club: Node3D, reach: float) -> void:
 	_part(club, _cyl(br * 0.97, br * 0.97, 0.014), red, Vector3(0, 0.022, bz))
 	_part(club, _cyl(br * 0.97, br * 0.97, 0.014), black, Vector3(0, -0.022, bz))
 	_part(club, _cyl(br * 0.2, br * 0.2, 0.016), _mat(Color("f4efe4")), Vector3(br * 0.45, 0.026, bz - br * 0.3))
+
+
+## The open canopy of the duck's umbrella, for her Umbrella Glide: a pink
+## dome at the club's tip (its top along the club, -Z) with a frilled hem and
+## gold rib tips. Hidden until FighterAnim opens it (rig "canopy").
+func _umbrella_canopy(body: Node3D, club: Node3D, reach: float) -> void:
+	var canopy := _rig_node(club, Vector3(0, 0, -(reach - 0.3)))
+	var cloth := _mat(Color("d8588a"))
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var trim := _mat(Color("fbe7ee"))
+	trim.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var dome := SphereMesh.new()
+	dome.radius = 0.85
+	dome.height = 0.85
+	dome.is_hemisphere = true
+	dome.radial_segments = 16
+	dome.rings = 6
+	_part(canopy, dome, cloth, Vector3(0, 0, 0.25), Vector3(-PI / 2, 0, 0), Vector3(1, 0.55, 1))
+	var hem := TorusMesh.new()
+	hem.inner_radius = 0.8
+	hem.outer_radius = 0.88
+	_part(canopy, hem, trim, Vector3(0, 0, 0.25), Vector3(PI / 2, 0, 0))
+	for k in 8:
+		var a := TAU * k / 8.0
+		_part(canopy, _sphere(0.045), _metal(Color("e3b44a")), Vector3(cos(a) * 0.86, sin(a) * 0.86, 0.25))
+	_part(canopy, _sphere(0.06), _metal(Color("e3b44a")), Vector3(0, 0, -0.24))
+	_rig(body, "canopy", canopy, true)
 
 
 ## A closed floral umbrella held by its hooked handle, the duck's club.

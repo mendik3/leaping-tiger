@@ -158,8 +158,8 @@ func _process(delta: float) -> void:
 				mat.albedo_color.a = alpha * (1.0 - smoothstep(0.4, 1.0, p))
 			"glyph":
 				var label := node as Label3D
-				label.scale = Vector3.ONE * lerpf(1.8, 1.0, ease(clampf(float(e["age"]) / 0.1, 0.0, 1.0), 0.4))
-				label.modulate.a = 1.0 - smoothstep(0.5, 1.0, p)
+				label.scale = Vector3.ONE * lerpf(1.2, 1.0, ease(clampf(float(e["age"]) / 0.1, 0.0, 1.0), 0.4))
+				label.modulate.a = alpha * (1.0 - smoothstep(0.4, 1.0, p))
 				label.outline_modulate.a = label.modulate.a
 			"drop":
 				var t := float(e["age"])
@@ -177,9 +177,9 @@ func _start(view: Node3D) -> void:
 	var label := Label3D.new()
 	label.text = GLYPH
 	label.font = UiStyle.brush_font()
-	label.font_size = 170
+	label.font_size = 100
 	label.pixel_size = 0.013
-	label.outline_size = 30
+	label.outline_size = 12
 	label.modulate = UiStyle.INK
 	label.outline_modulate = Color(0.92, 0.97, 1.0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -188,7 +188,7 @@ func _start(view: Node3D) -> void:
 	label.outline_render_priority = 9
 	add_child(label)
 	label.position = view.position + Vector3(0, float(view.get_meta("head_top", 1.6)) + 0.9, 0)
-	_live.append({"node": label, "age": 0.0, "life": 0.6, "kind": "glyph", "mat": StandardMaterial3D.new(), "alpha": 1.0})
+	_live.append({"node": label, "age": 0.0, "life": 0.6, "kind": "glyph", "mat": StandardMaterial3D.new(), "alpha": 0.55})
 
 
 ## An afterimage: a pale, fading copy of the fighter's body and club as posed now.

@@ -77,7 +77,9 @@ func setup(animal_name: String) -> void:
 	arch.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	arch.custom_minimum_size = Vector2(WIDTH - 20, 0)
 	arch.theme_type_variation = &"NoteLabel"
-	arch.add_theme_font_size_override("font_size", 13)
+	# Shrunk to fit rather than cut short ("Kangaroo · Medium" is the longest).
+	arch.add_theme_font_size_override("font_size",
+		UiStyle.fit_size(UiStyle.body_font(), arch.text, 13, WIDTH - 28, 9))
 	arch.add_theme_color_override("font_color", Color(UiStyle.INK, 0.75))
 	arch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(arch)

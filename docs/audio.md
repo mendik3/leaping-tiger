@@ -125,6 +125,11 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 | `twist_coconuts.wav` | The Coconut Storm Twist's title pops up | 1.25 s | Stinger, stereo, not 3D. Clip-clop of hollow coconut shells (D5 A4 D5 A4, G5 pickup), a slide-whistle falling D7 → D5 as the coconut drops, a cartoon "bonk" at 0.94 s with a small boing |
 | `twist_quake.wav` | The Earthquake Twist's title pops up | 1.5 s | Stinger, stereo, not 3D. A first stone crack, then a deep sub rumble (D1/D2 under shaken low noise, driven so small speakers hear it) swells and shudders at 7 Hz while stone cracks thicken, peaking at 0.9 s on a big crack and taiko boom, then it settles. Deliberately quieter (about 2.5 dB under the other Twist stingers) and almost nothing in 1-5 kHz, so the Round still reads |
 | `twist_gong.wav` | The Gong of Fury Twist's title pops up | 1.8 s | Stinger, stereo, not 3D. Huge angry gong: the big temple gong (D2/D3) with a Peking-opera daluo sagging down from far sharp (D3 + A3, overdriven), a taiko and a cymbal crash; a growling formant roar rises "rrooaaAR" (78 → 160 Hz) under it to a second cymbal clash at 1.1 s |
+| `rabbit_riff.wav` | Jade Rabbit's Power Chord: the chord as she pops up (`sig_fx` "pop") | 1.9 s | Distorted electric-pipa riff on the pentatonic: a D5 power chord at 0, F4 G4 licks, an F5 chord on the second pulse (0.4 s), A4 then C5 bent up to D5, a high D chord on the third pulse (0.8 s) ringing out with whammy vibrato; a taiko under each chord and a cymbal. The chords line up with `Rules.SIGNATURES.rabbit.pulse_gap` |
+| `cheese_splat.wav` | Xiao Shu's cheese puddle lands (`cheese` event) | 0.6 s | Gooey "blorp": a wet slap and a falling, wobbling bubble, then small bubbles popping |
+| `cheese_squelch.wav` | A fighter steps in the cheese and is slowed (`cheese_stuck` event) | 0.4 s | Sticky stretchy squelch (a resonant filter sweeping up and back through wet noise) and a soft "plip" as it lets go |
+| `pingpong_pok.wav` | Lily-Za's paddle smacks the pulled fighter (`sig_fx` "smack") | 0.7 s | Crisp ping-pong "POK", a swish, then the ball bouncing away on the table, tik tik-tik |
+| `umbrella_whack.wav` | Auntie Yaya lands from her Umbrella Glide (`sig_fx` "whack") | 0.55 s | The umbrella cloth's "FWAP", the hollow "tok" of the wooden shaft and a little cartoon "boing" |
 | `ui_click.wav` | Menu and Room button presses | 0.08 s | Soft muyu (temple wooden fish) tap on D6. Non-positional; the client plays it at -3 dB |
 | `ui_join.wav` | A friend joined the Room | 0.6 s | Two guzheng plucks, D5 then A5. Non-positional |
 
@@ -146,8 +151,8 @@ Each is the animal's own call, sometimes with a tiny hint of its Signature, then
 | `pick_elephant.wav` | elephant (Heavy) | 0.82 s | Short brassy trumpet toot scooping D3 → A3 and holding, low whoomph under the onset |
 | `pick_tiger.wav` | tiger (Medium) | 0.80 s | Low growl rising into a gravelly "RRAAWR" (150 → 310 → 215 Hz), a pounce swish under the peak |
 | `pick_monkey.wav` | monkey (Medium) | 0.70 s | "Ook-ook-EEE!": two hoots (400-500 Hz) and a screech up to 1050 Hz with a staff swish |
-| `pick_crane.wav` | crane (Medium) | 0.78 s | Bugling "kr-KROO" (430 then 525 Hz) with the crane's rolling rattle, one wind chime on D6 (Rooted Stance) |
-| `pick_kangaroo.wav` | kangaroo (Medium) | 0.68 s | Jaw-harp spring "boyoyoing" (the hop), then a "hup!" grunt at 285 Hz with a leather smack (Tail Kick) |
+| `pick_crane.wav` | crane (Medium) | 0.78 s | Bugling "kr-KROO" (430 then 525 Hz) with the crane's rolling rattle, one wind chime on D6 |
+| `pick_kangaroo.wav` | kangaroo (Medium) | 0.68 s | Jaw-harp spring "boyoyoing" (the hop), then a "hup!" grunt at 285 Hz with a leather smack |
 | `pick_rabbit.wav` | rabbit (Light) | 0.60 s | Two hind-foot thumps and a bright squeak 1350 → 1800 Hz |
 | `pick_mouse.wav` | mouse (Light) | 0.50 s | "Eek-EEK!": two tiny squeaks chirping up to 3450 Hz over five pattering steps (Scurry) |
 | `pick_frog.wav` | frog (Light) | 0.70 s | Pulsed "rib-BIT" croak (600 then 720 Hz) and a quick tongue "thwip" out and back (Tongue Lash) |
@@ -202,10 +207,17 @@ Two files per animal; both are mono and positional (play them at the Fighter):
 - **`<animal>_signature.wav`** plays when that animal starts its Signature, **in place of** the generic `sfx/signature.wav`.
 - **`monkey_clone_spin.wav`** (0.70 s): the Hair Clone's decoy spins as the Monkey reappears: a "ha!" (~470 Hz), a one-turn staff whoosh with a golden D6/A6 chime shimmer, and the decoy's poof. Plays on the `sig_fx` "spin" event.
 - **`monkey_clone_pop.wav`** (0.40 s): a strike popped the decoy: a soft poof with a tiny tick of scattering hairs. Plays on the `clone_pop` event.
-- **`panda_bounce.wav`** (0.70 s): the Dumpling Avalanche's ball bounces and flings its riders: a rubbery "boi-oing" (90 → 230 → 120 Hz), a puff of flour and a happy "hup!" (150 Hz). Plays on the `sig_fx` "bounce" event.
+- **`panda_bounce.wav`** (0.70 s): the Dumpling Avalanche's ball bounces and flings its riders: a rubbery "boi-oing" (90 → 230 → 120 Hz), a puff of flour and a happy "hup!" (150 Hz). Plays on the `sig_fx` "fling" event.
 - **`bear_hook.wav`** (0.60 s): Catch of the Day's hook bites: the line snaps taut, a small splash, then the reel's ratchet cranking in, slowing. Plays on the `sig_fx` "hook" event.
 - **`bear_slap.wav`** (0.60 s): the salmon slap: a gruff "HAH!" (~95 Hz), a wet smack of fish over a dull thump and a spray of droplets. Plays with the `sig_fx` "strike" event's thud for the bear.
 - **`rhino_stomp.wav`** (0.90 s): the Iron Wall Charge's closing stomp: a stern "hmph!", a huge low stomp, an iron clang on D3 and crumbling ground. Plays on the `sig_fx` "stomp" event.
+- **`duck_scold.wav`** (0.62 s): Auntie Yaya lands from the Umbrella Glide and whacks: a sharp "QUACK!" and a lower, tutting "quack-quack" (680-800 Hz). Plays with `sfx/umbrella_whack` on the `sig_fx` "whack" event.
+- **`frog_smash.wav`** (0.34 s): Lily-Za's croaky "hup-HA!" (pulsed, 650-820 Hz) as the paddle swings. Plays with `sfx/pingpong_pok` on the `sig_fx` "smack" event.
+- **`tiger_bounce.wav`** (0.40 s): a Bounce Bounce Pounce landing between hops: a soft paw thump and a cartoon spring boing as the tiger springs off again. Plays on the `sig_fx` "bounce" event, pitched up 12 % more each bounce.
+- **`tiger_pounce.wav`** (0.80 s): the last, biggest landing: a heavy paw slam with gravel and a show-off "RAWR-ha!" (250-330 Hz, then a 400 Hz "ha"). Plays on the `sig_fx` "pounce" event, over `impact_thud`.
+- **`crane_lotus_counter.wav`** (0.75 s): the Lotus Dance turns a strike back: a whirling swirl of air, a bell ping on A5 with a D6 shimmer, a light "hah" (~440 Hz) and a falling whistle as the striker is flung. Plays on the `lotus` event.
+- **`kangaroo_punch.wav`** (0.32 s): one Pouch Punch jab: a swish, a padded glove thwack and a tiny "hup" (~380 Hz). Plays on the `sig_fx` "punch" event, pitched 1.0 / 1.08 / 0.94 for the three jabs.
+- **`kangaroo_kick.wav`** (0.70 s): the double kick that ends Pouch Punch: a tail boing, "hi-YAH!" (340-440 Hz) and two hard foot thumps. Plays on the `sig_fx` "kick" event.
 - **`<animal>_ring_out.wav`** plays **together with** the generic `sfx/ring_out.wav` when that animal is rung out (the cry rides over the falling whistle). It fades and darkens as if falling away, so do not attenuate it by distance as well.
 
 | Animal | Archetype | `<animal>_signature` (Signature) | Length | `<animal>_ring_out` | Length |
@@ -214,11 +226,11 @@ Two files per animal; both are mono and positional (play them at the Fighter):
 | bear | Heavy | Catch of the Day: a gruff "hrmph" (~85 Hz), the cast's whip of air and the reel screaming out | 0.85 s | Groaning, wobbling "rrroooar?" 105 → 55 Hz | 0.90 s |
 | rhino | Heavy | Iron Wall Charge: stern double nostril snort, an iron clang (G3) as the horn lowers, galloping hoof stomps (da-da-DUM ×2) | 0.85 s | Startled snort, then a honking "hwoooo" 130 → 60 Hz | 0.90 s |
 | elephant | Heavy | Monsoon Trumpet: the trumpet plays the rising half of the Zoon call (D3 F3 G3, then a held A3 with a serene vibrato), a low whoomph, then a patter of rain and a wind chime (D6, A5) | 1.30 s | Deflating trumpet sagging 220 → 105 Hz, sad-trombone wobble | 0.95 s |
-| tiger | Medium | Pounce: short gravelly roar, pounce whoosh, soft paw landing | 0.62 s | Yowling "rawr-ooow" 350 → 190 Hz | 0.85 s |
+| tiger | Medium | Bounce Bounce Pounce: a boastful whoop "hoo-hoo-HOO!" climbing 300 → 420 Hz over a springy boing | 0.85 s | Yowling "rawr-ooow" 350 → 190 Hz | 0.85 s |
 | monkey | Medium | Hair Clone: a hair plucked and blown (breathy upward whistle), a cheeky "hee-hee-hee" (430-520 Hz) and the poof as it vanishes | 0.80 s | Two hoots, then a screechy "eeaaah!" 560 → 230 Hz | 0.95 s |
-| crane | Medium | Rooted Stance: bugling crane cry with its rolling rattle, settling wind chime D6 A5 F5 D5 | 0.88 s | Long rattling "krroooo" 460 → 230 Hz | 0.90 s |
-| kangaroo | Medium | Tail Kick: "hnh-HAH!" grunt, air swish, leather smack and thump | 0.55 s | Bouncy "hoh! whoa-oa-oaaa" stepping down 345 → 190 Hz, a tail "boing" between steps | 0.95 s |
-| rabbit | Light | Burrow: sharp squeak, frantic dirt-dig scrabble that sinks out of earshot | 0.62 s | Thin "eeeeee!" squeal 1800 → 750 Hz | 0.80 s |
-| mouse | Light | Scurry: four rapid tiny squeaks over very fast pattering feet | 0.80 s | "Eek-eeeee", fast-wobbling squeal 3400 → 1500 Hz | 0.75 s |
-| frog | Light | Tongue Lash: pulsed "ribb-it" croak, rubbery tongue zip out, wet smack, snap back | 0.72 s | "Ribbiiiit" sagging 860 → 420 Hz, pulses slowing like a wind-up toy running down | 0.85 s |
-| duck | Light | Flap: loud quack, five wing flaps lifting off, a second quack | 0.75 s | Three panicked quacks sliding 860 → 420 Hz over frantic flapping | 0.95 s |
+| crane | Medium | Lotus Dance: a soft, flute-like "hoo-ooh" (400-460 Hz, vibrato), a pirouette's swirl of air, wind chimes climbing D5 F5 A5 D6 | 0.95 s | Long rattling "krroooo" 460 → 230 Hz | 0.90 s |
+| kangaroo | Medium | Pouch Punch: two pops as the gloves spring out of the pouch, a glove bump, an eager kid's "yeah-ha!" (330-450 Hz) | 0.75 s | Bouncy "hoh! whoa-oa-oaaa" stepping down 345 → 190 Hz, a tail "boing" between steps | 0.95 s |
+| rabbit | Light | Power Chord (the burrow; the chord is `sfx/rabbit_riff`): sharp squeak, frantic dirt-dig scrabble that sinks out of earshot | 0.62 s | Thin "eeeeee!" squeal 1800 → 750 Hz | 0.80 s |
+| mouse | Light | Cheesy Scurry: a startled "eek!", then panicky squeaks (2600-3400 Hz) over very fast pattering feet, trailing off as the scurry ends | 2.1 s | "Eek-eeeee", fast-wobbling squeal 3400 → 1500 Hz | 0.75 s |
+| frog | Light | Ping-Pong Smash (the pull; the smack is `frog_smash`): pulsed "ribb-it" croak, rubbery tongue zip out, wet smack, snap back | 0.72 s | "Ribbiiiit" sagging 860 → 420 Hz, pulses slowing like a wind-up toy running down | 0.85 s |
+| duck | Light | Umbrella Glide: a loud indignant quack, the umbrella opening with a fwump, a few flaps, an airy whistle sliding D6 → A5 | 1.0 s | Three panicked quacks sliding 860 → 420 Hz over frantic flapping | 0.95 s |
