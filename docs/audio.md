@@ -18,7 +18,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Main motif ("the Zoon call")**, in beats:
   `D5 ½ · F5 ½ · G5 1 · A5 ½ · C6 ½ · A5 1 | G5 ½ · F5 ½ · D5 2`
   Two bars of 4/4: a rising call and a falling answer. Every track quotes it, varies it or plays it in a different rhythm.
-- **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish).
+- **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The main theme and the victory jingles are played on these Chinese instruments (plus erhu, yangqin and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Tempos:** menu and Room 96 BPM, Round 132 BPM.
 
@@ -27,20 +27,23 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 ### Main theme (`menu_theme`)
 
 - **File:** `assets/audio/music/menu_theme.wav` (16-bit PCM, 44.1 kHz, stereo, ~8.8 MB)
-- **Script:** `tools/audio/compose_menu_theme.py` (seed 1996, byte-identical output)
-- **Plays:** main menu and the Room while friends wait. Loops seamlessly.
+- **Script:** `tools/audio/compose_menu_theme.py` (seed 1996, byte-identical output). It imports the guzheng, pipa and dizi from `make_sfx.py` and the erhu, bell, legato contours and loudness meter from `make_victory.py`, so it sounds like the jingles and the effects.
+- **Plays:** main menu and the Room while friends wait; fades out (1.2 s) when the Match starts. Played by `Music` (`scripts/client/music.gd`) from `Client._show()`, on the `Music` audio bus at -10 dB (`Music.MENU_THEME_DB`), fading in over 1.5 s. Volume or mute: set the `Music` bus (created at start-up if the bus layout has none).
+- **Character:** light, calm but inviting; a bed under the menu UI and its muyu clicks. Long notes, no swing, no big drums.
 - **Key / tempo:** D minor pentatonic (E as a passing note only), 96 BPM, 4/4
-- **Loop:** 20 bars = 80 beats = 50.000 s = 2,205,000 samples (110,250 samples per bar)
+- **Loop:** 20 bars = 80 beats = 50.000 s = 2,205,000 samples (110,250 samples per bar). Note tails, the echo and the reverb are folded back onto the start, so the whole file loops; the `.import` sets `edit/loop_mode=2` (Forward), `loop_begin=0`, `loop_end=2205000`, and `Music` turns looping on in code if an import ever loses it.
+- **Levels:** peak -1 dBFS, RMS -13.7 dBFS, gated K-weighted loudness -10.4 dB in the file (the stingers on the same meter: `round_win` -12.5, `match_win` -14.0, victory jingles -12.5, `ui_click` -9.6). Played at -10 dB it sits at about -20, roughly 8-10 dB under the stingers and the clicks (`ui_click` plays at -3 dB). A -4 dB master dip around 3.2 kHz leaves 2-5 kHz to the effects: 0.9 % of its energy is there (`round_win` 3.3 %).
 - **Form:** Intro (bars 1-2) · A (3-10) · B (11-16) · A' (17-20)
 - **Chords:** Dm7 Csus2 | Dm7 Dm7 Csus2 Dm7 Dm7 F6 Gsus Am7 | F6 Csus2 Gsus Dm7 F6 Am7 | Dm7 Dm7 F6 Gsus
-- **Instruments:** bamboo flute (lead, ping-pong echo), koto (lead and arpeggios/strums), bouncy bass, taiko, shime drum, wood blocks
+- **Instruments:** dizi (lead in A and A', light membrane buzz, soft dotted-quarter echo), erhu (lead in B), guzheng (answers, doubling, and open-string glissandi into bars 3, 11, 17 and across the seam into bar 1), yangqin (rolling 8th-note arpeggios; a tremolo swell in B), pipa (soft rolled chords in B), sheng (a quiet reed pad in B and A'), low guzheng strings as the bass, muyu on D5 and A4, a soft tanggu-like small drum, a hand bell on D6 at each section start
 - **Motif:**
-  - bars 3-4: the Zoon call exactly, on bamboo flute: `D5 ½ · F5 ½ · G5 1 · A5 ½ · C6 ½ · A5 1 | G5 ½ · F5 ½ · D5 2`
-  - bars 5-6: koto answers with the call's rhythm, lower: `A4 ½ · C5 ½ · D5 1 · F5 ½ · G5 ½ · F5 1 | D5 ½ · C5 ½ · D5 2`
-  - bars 7-8: flute calls again, the rising call peaking on D6: `D5 F5 G5 A5 C6 D6 | C6 A5 G5 A5`
-  - bars 11-12 (B): koto plays the call's rhythm moved onto F: `F5 ½ · A5 ½ · C6 1 · D6 ½ · C6 ½ · A5 1`
-  - bars 17-18: flute and koto play the call together, koto an octave below
-  - bars 19-20: rising run to D6, then the falling answer `C6 A5 G5 D5`
+  - bars 3-4: the Zoon call exactly, on dizi: `D5 ½ · F5 ½ · G5 1 · A5 ½ · C6 ½ · A5 1 | G5 ½ · F5 ½ · D5 2`
+  - bars 5-6: the guzheng answers with the call's rhythm, lower: `A4 ½ · C5 ½ · D5 1 · F5 ½ · G5 ½ · F5 1 | D5 ½ · C5 ½ · D5 2`
+  - bars 7-8: the dizi calls again, the rising call peaking on D6: `D5 F5 G5 A5 C6 D6 | C6 A5 G5 A5`
+  - bars 9-10: a gentle cadence on dizi: `G5 A5 G5 F5 D5 F5 G5 | A5 C6 A5 G5`
+  - bars 11-12 (B): the erhu plays the call's rhythm moved onto F, with slides: `F5 ½ · A5 ½ · C6 1 · D6 ½ · C6 ½ · A5 1`
+  - bars 17-18: dizi and guzheng play the call together, the guzheng an octave below
+  - bars 19-20: rising run to D6, then the falling answer `C6 A5 G5 D5`, and a guzheng glissando back into bar 1
 
 ### Round theme
 
