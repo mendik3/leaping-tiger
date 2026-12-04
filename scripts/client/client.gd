@@ -813,6 +813,10 @@ func _process(delta: float) -> void:
 		_sig_fx.track(id, _animal_of(id), pos, int(src[9]), float(src[18]) if src.size() > 18 else 0.0, delta)
 		_pose(view, pos, facing, int(src[9]), st, charge, window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt)
+	# Low Balance flushes the fur red (BalanceTint), over _pose's flashes.
+	for fa in latest["f"]:
+		var tv: Node3D = _views.get(int(fa[0]))
+		BalanceTint.of(tv).update(tv, float(fa[12]), _round, delta)
 	for id in _views.keys():
 		if not seen.has(id):
 			(_views[id] as Node3D).queue_free()
