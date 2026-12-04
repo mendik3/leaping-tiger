@@ -76,6 +76,9 @@ var _own_err: Vector3 = Vector3.ZERO  ## a server correction of the own fighter,
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
 var _shots_taken: int = 0
+## --screenshot: frames saved of awakened props (zoon_wake_N.png), and when the next is due.
+var _wake_shots: int = 0
+var _wake_shot_at: float = -1.0
 var _cut_shots: Array[float] = []  ## --screenshot: _match_time of each Flash Cut frame still to save
 var _cut_shots_taken: int = 0
 
@@ -394,6 +397,8 @@ func _on_snapshot(data: Dictionary) -> void:
 		if _arena_view != null:
 			_arena_view.on_event(ev)
 		_on_event(ev, data)
+		if String(ev["t"]) == "prop_wake" and opts.has("screenshot") and _wake_shot_at < 0.0 and _wake_shots < 6:
+			_wake_shot_at = _match_time + 0.35  # a moment after an awakened prop starts its effect
 
 
 ## Effects and sounds for one event of the round (RoundSim.events).
@@ -1145,6 +1150,12 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 
 ## --screenshot <dir>: save a frame 2s, 6s and 12s into each match (debugging).
 func _maybe_screenshot() -> void:
+	if opts.has("screenshot") and _wake_shot_at >= 0.0 and _match_time >= _wake_shot_at:
+		_wake_shot_at = -1.0
+		_wake_shots += 1
+		var wake_path := "%s/zoon_wake_%d.png" % [String(opts["screenshot"]), _wake_shots]
+		get_viewport().get_texture().get_image().save_png(wake_path)
+		print("[client] screenshot saved to %s" % wake_path)
 	if opts.has("screenshot") and not _cut_shots.is_empty() and _match_time >= _cut_shots[0]:
 		_cut_shots.pop_front()
 		_cut_shots_taken += 1

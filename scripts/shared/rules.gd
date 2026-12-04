@@ -200,6 +200,24 @@ const PROP_REST_SPEED := 0.15
 ## A prop bouncing off the ground keeps this share of its fall speed.
 const PROP_GROUND_BOUNCE := 0.35
 
+# Awakened props (PropAwakening, scripts/shared/hazards/prop_awakening.gd): a
+# fighter that dashes through a prop (a Dodge, a "dash" Signature) wakes it.
+# For a few seconds it glows gold with a red seal character and works for the
+# dasher against the nearest opponent; it never touches the dasher or the
+# dasher's teammates. Each arena's section says what its props do awake.
+## Extra slack (m) on top of the prop's and the fighter's radii for a dash to
+## count as passing through. The dash's whole path this tick is swept.
+const WAKE_PAD := 0.15
+## After an awakening ends, the same prop cannot wake again for this long.
+const WAKE_COOLDOWN := 6.0
+## A rolling awakened prop (the stone, a crate, a tile, a boulder) speeds up
+## toward its top speed at this rate (m/s^2).
+const WAKE_ACCEL := 18.0
+## Upward share of an awakened prop's knockback on an opponent it runs into.
+const WAKE_BONK_LIFT := 0.45
+## What a prop keeps of its speed after an awakened bonk (it bowls on through).
+const WAKE_BOWL_KEEP := 0.35
+
 # Zen Garden: raked sand
 ## Centres (x, z) of the raked sand patches. Fixed layout: four patches on a
 ## ring of 5.5 m at 45, 150, 210 and 315 degrees (clear of every spawn point
@@ -226,6 +244,16 @@ const ZEN_STONE_KICK_MULT := 1.0
 ## Ground deceleration (m/s^2); sand multiplies it by ZEN_STONE_SAND_MULT.
 const ZEN_STONE_FRICTION := 3.0
 const ZEN_STONE_SAND_MULT := 2.5
+## Awakened (dashed through): the stone glows gold with 武 and rolls at the
+## dasher's nearest opponent, turning toward them at most ZEN_STONE_WAKE_TURN
+## rad/s (a sidestep beats it), ignoring sand, for ZEN_STONE_WAKE_TIME seconds
+## or until it bowls an opponent over (ZEN_STONE_WAKE_KNOCK m/s knockback for
+## a medium fighter, ZEN_STONE_WAKE_DRAIN balance).
+const ZEN_STONE_WAKE_SPEED := 7.5
+const ZEN_STONE_WAKE_TURN := 2.2
+const ZEN_STONE_WAKE_TIME := 4.0
+const ZEN_STONE_WAKE_KNOCK := 10.0
+const ZEN_STONE_WAKE_DRAIN := 25.0
 
 # Frozen Pond: ice
 ## The pond is a disc of this radius at the arena centre; the rim is snow.
@@ -264,6 +292,19 @@ const ICE_DUNK_DRAIN := 35.0
 const ICE_DUNK_MAX_HEIGHT := 0.05
 ## A fighter is dunked at most once in this many seconds.
 const ICE_DUNK_COOLDOWN := 1.0
+## Awakened thin ice: a fighter dashing across an unbroken patch sends a
+## golden frost crack racing from it (ICE_WAKE_SPEED m/s, turning at most
+## ICE_WAKE_TURN rad/s) at the dasher's nearest opponent. If it reaches them
+## within ICE_WAKE_TIME seconds, it flash-freezes their feet: they are popped
+## up in a block of ice (ICE_WAKE_LIFT m/s straight up, no slide) and lose
+## ICE_WAKE_DRAIN balance. The patch then rests for WAKE_COOLDOWN.
+const ICE_WAKE_SPEED := 9.0
+const ICE_WAKE_TURN := 4.0
+const ICE_WAKE_TIME := 1.6
+## The crack catches a fighter whose centre is this close to its tip.
+const ICE_WAKE_REACH := 0.55
+const ICE_WAKE_LIFT := 7.0
+const ICE_WAKE_DRAIN := 22.0
 
 # Bamboo Grove: stalks
 ## Centres (x, z) of the solid bamboo clusters. Four outer clusters sit in the
@@ -290,6 +331,17 @@ const STALK_CUT_SWING := 1
 const STALK_CUT_SPIN := 2
 const STALK_CUT_SIGNATURE := 2
 const STALK_CUT_SHOCKWAVE := 1
+## Awakened: a fighter dashing into a standing cluster (the dash stops against
+## it, as always) fells it at once, toppling toward the dasher's nearest
+## opponent. STALK_WAKE_DELAY seconds later the stalks land along a lane
+## STALK_WAKE_REACH long and STALK_WAKE_WIDTH either side: each of the dasher's
+## opponents on the ground there is whacked flat (STALK_WAKE_KNOCK m/s along
+## the fall for a medium fighter, STALK_WAKE_DRAIN balance).
+const STALK_WAKE_DELAY := 0.4
+const STALK_WAKE_REACH := 3.4
+const STALK_WAKE_WIDTH := 0.6
+const STALK_WAKE_KNOCK := 8.0
+const STALK_WAKE_DRAIN := 22.0
 
 # Tea House Roof: sloped tiles
 ## A gable roof: the ridge runs front to back along the z axis through the
@@ -318,6 +370,19 @@ const ROOF_TILE_RADIUS := 0.35
 const ROOF_TILE_MASS := 0.8
 const ROOF_TILE_FRICTION := 2.5
 const ROOF_TILE_SLOPE_ACCEL := 7.0
+## Awakened: dashing over a tile wakes it and up to ROOF_TILE_WAKE_VOLLEY - 1
+## more resting tiles within ROOF_TILE_WAKE_RADIUS of it. They fan out
+## (ROOF_TILE_WAKE_FAN_DEG apart) skidding at the dasher's opponents, nearest
+## first, ignoring the slope for ROOF_TILE_WAKE_TIME seconds, and shatter on
+## whoever they meet.
+const ROOF_TILE_WAKE_VOLLEY := 3
+const ROOF_TILE_WAKE_RADIUS := 4.5
+const ROOF_TILE_WAKE_FAN_DEG := 12.0
+const ROOF_TILE_WAKE_SPEED := 12.0
+const ROOF_TILE_WAKE_TURN := 1.5
+const ROOF_TILE_WAKE_TIME := 1.5
+const ROOF_TILE_WAKE_KNOCK := 8.0
+const ROOF_TILE_WAKE_DRAIN := 12.0
 
 # Hot Spring: steam vents
 ## Vent centres (x, z), listed in firing order. One sits in the middle; the
@@ -360,6 +425,26 @@ const HS_BUCKET_RADIUS := 0.35
 const HS_BUCKET_MASS := 0.6
 const HS_BUCKET_FRICTION := 7.0
 const HS_BUCKET_POP := 13.0
+## Awakened: a dashed-through bucket hops up (HS_BUCKET_WAKE_UP m/s) and
+## steers in the air onto the dasher's nearest opponent's head. It lands
+## upside down (福, luck has arrived) on whoever of the dasher's opponents it
+## comes down on (a dodge rolls clear, a parry sends it back for the
+## parrier): they are knocked dizzy (an HS_BUCKET_WAKE_DAZE m/s hop straight
+## up), lose HS_BUCKET_WAKE_DRAIN balance, and scalding water keeps dripping
+## on them for HS_BUCKET_WAKE_HAT_TIME seconds (HS_BUCKET_WAKE_DRIP balance a
+## second) before it falls off. A bucket that misses just lands.
+const HS_BUCKET_WAKE_UP := 10.0
+## Its fastest flight across (m/s), and how hard it steers toward the head
+## (share of the needed change per tick).
+const HS_BUCKET_WAKE_REACH_SPEED := 14.0
+const HS_BUCKET_WAKE_STEER := 0.25
+## Height of a head above a fighter's feet, for catching and wearing it.
+const HS_BUCKET_WAKE_HEAD_Y := 1.0
+const HS_BUCKET_WAKE_TIME := 2.0
+const HS_BUCKET_WAKE_HAT_TIME := 1.6
+const HS_BUCKET_WAKE_DAZE := 6.0
+const HS_BUCKET_WAKE_DRAIN := 12.0
+const HS_BUCKET_WAKE_DRIP := 10.0
 
 # Volcano Rim: lava cracks
 ## Glowing cracks across the disc, each a jagged polyline of (x, z) points in
@@ -410,6 +495,15 @@ const VOLCANO_BURST_EDGE := 0.4
 const VOLCANO_BURST_LIFT := 0.6
 const VOLCANO_BURST_DRAIN := 22.0
 const VOLCANO_POOL_RADIUS := 1.0
+## Awakened: a fighter dashing into a standing boulder (the dash stops against
+## it) lights its fuse and knocks it loose. It stops being solid and rolls at
+## the dasher's nearest opponent (VOLCANO_ROCK_WAKE_SPEED m/s, turning at most
+## VOLCANO_ROCK_WAKE_TURN rad/s) and bursts when it reaches one of them or
+## after VOLCANO_ROCK_WAKE_FUSE seconds, wherever it is; the lava pool is left
+## there. An awakened burst spares the dasher and its teammates.
+const VOLCANO_ROCK_WAKE_SPEED := 6.5
+const VOLCANO_ROCK_WAKE_TURN := 2.0
+const VOLCANO_ROCK_WAKE_FUSE := 2.5
 
 # Lantern Raft: rocking deck
 # The deck's tilt is a vector (x, z) of length 0..1 pointing at its low side.
@@ -446,6 +540,14 @@ const RAFT_CRATE_WEIGHT := 0.6
 const RAFT_CRATE_FRICTION := 8.0
 ## Crates slide downhill at this share of a fighter's drift.
 const RAFT_CRATE_DRIFT := 1.0
+## Awakened: a dashed-through crate becomes a golden battering ram (力) that
+## slides hard at the dasher's nearest opponent, steering only a little, for
+## RAFT_CRATE_WAKE_TIME seconds or until it rams an opponent.
+const RAFT_CRATE_WAKE_SPEED := 10.0
+const RAFT_CRATE_WAKE_TURN := 1.2
+const RAFT_CRATE_WAKE_TIME := 2.0
+const RAFT_CRATE_WAKE_KNOCK := 11.0
+const RAFT_CRATE_WAKE_DRAIN := 20.0
 
 # (end of hazard tunables)
 

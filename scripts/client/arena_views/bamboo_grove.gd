@@ -10,6 +10,9 @@ extends ArenaView
 ## of cut stumps stays. All of it is read from the synced cuts, so a missed
 ## event or a late snapshot still ends in the right look, and the next
 ## Round's fresh hazard stands every clump up again.
+##
+## A clump felled by a dash (a "prop_wake" event) glows gold with a red 斩
+## (AwakenMark) as it topples toward its target, and lands with a whack.
 
 const BambooHazard := preload("res://scripts/shared/hazards/bamboo_grove.gd")
 
@@ -54,6 +57,9 @@ var _node_mat: StandardMaterial3D
 var _leaf_mat: StandardMaterial3D
 var _moss_mat: StandardMaterial3D
 var _ground_leaf_mats: Array[StandardMaterial3D] = []
+var _marks: Array[AwakenMark] = []
+var _wake_t: Array[float] = []  ## seconds the clump keeps its golden glow
+var _rings: ArenaDebris
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -86,6 +92,13 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_hit_dir.append(-c.normalized() if c.length() > 0.01 else Vector2(1, 0))
 		_shake.append(0.0)
 		_felled.append(-1.0)
+		var mark := AwakenMark.make("斩", 1.6)
+		mark.position = Vector3(c.x, 1.4, c.y)
+		add_child(mark)
+		_marks.append(mark)
+		_wake_t.append(0.0)
+	_rings = ArenaDebris.new()
+	add_child(_rings)
 	_scatter_leaves()
 	_bake_floor(top)
 
@@ -99,7 +112,23 @@ func paint_floor(art: FloorArt) -> void:
 
 
 func on_event(ev: Dictionary) -> void:
-	if String(ev["t"]) != "stalk_hit":
+	var what := String(ev["t"])
+	if what == "prop_wake" and String(ev.get("k", "")) == "stalk":
+		var w := int(ev["i"])
+		if w >= 0 and w < _wake_t.size():
+			_wake_t[w] = Rules.STALK_WAKE_DELAY + 0.7
+			AwakenMark.ring(self, _rings, Vector3(float(ev["x"]), 0.0, float(ev["z"])), 1.6)
+		return
+	if what == "stalk_land":
+		_play("impact_thud", -2.0, 0.8)
+		_shake_camera(0.12)
+		var at := Vector3(float(ev["x"]), 0.05, float(ev["z"])) + Vector3(float(ev["dx"]), 0.0, float(ev["dz"])) * 2.0
+		_rings.ring(at, Color(AwakenMark.GOLD, 0.7), 0.4, 2.0, 0.4, true)
+		return
+	if what == "stalk_whack":
+		_play("hit_full", -3.0, 0.8)
+		return
+	if what != "stalk_hit":
 		return
 	var i := int(ev["i"])
 	if i >= 0 and i < _hit_dir.size():
@@ -110,6 +139,9 @@ func on_event(ev: Dictionary) -> void:
 
 func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta: float) -> void:
 	var bamboo := hazard as BambooHazard
+	for i in _marks.size():
+		_wake_t[i] = maxf(_wake_t[i] - delta, 0.0)
+		_marks[i].set_power(1.0 if _wake_t[i] > 0.0 else 0.0, delta)
 	for i in _clumps.size():
 		var clump := _clumps[i]
 		var c: Vector2 = Rules.STALK_SPOTS[i]

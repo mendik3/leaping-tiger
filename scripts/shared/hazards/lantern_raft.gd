@@ -13,7 +13,9 @@ extends Hazard
 ## balanced, count toward the tilt like light fighters, slide downhill once the
 ## deck tips, and a Swing can shove one overboard, leaving the deck heavier on
 ## the other side. They are moved by the server only and reach the client in
-## the same snapshot array as the tilt.
+## the same snapshot array as the tilt. A fighter dashing through a crate
+## awakens it (LooseProps "roll", Rules.RAFT_CRATE_WAKE_*): a golden battering
+## ram that slides hard at the dasher's nearest opponent.
 
 ## Points at the deck's low side; length 0..1 (1 = fully tipped).
 var tilt: Vector2 = Vector2.ZERO
@@ -26,6 +28,13 @@ func _init() -> void:
 	crates.mass = Rules.RAFT_CRATE_MASS
 	crates.friction = Rules.RAFT_CRATE_FRICTION
 	crates.drift_mult = Rules.RAFT_CRATE_DRIFT
+	# Awakened by a dash through it: a golden battering ram.
+	crates.wake_mode = "roll"
+	crates.wake_speed = Rules.RAFT_CRATE_WAKE_SPEED
+	crates.wake_turn = Rules.RAFT_CRATE_WAKE_TURN
+	crates.wake_time = Rules.RAFT_CRATE_WAKE_TIME
+	crates.wake_knock = Rules.RAFT_CRATE_WAKE_KNOCK
+	crates.wake_drain = Rules.RAFT_CRATE_WAKE_DRAIN
 
 
 ## Slide downhill, the same everywhere on the deck. Fighters keep their footing
@@ -41,6 +50,10 @@ func drift(_pos: Vector3) -> Vector2:
 func round_step(sim: RoundSim) -> void:
 	crates.step(sim, self)
 	tilt = tilt.move_toward(target_tilt(sim), Rules.RAFT_TILT_RATE * Rules.DT)
+
+
+func wake_spots() -> Array[Vector2]:
+	return crates.wake_spots()
 
 
 func swept(sim: RoundSim, by: Fighter, reach: float, half_arc_deg: float, width: float,

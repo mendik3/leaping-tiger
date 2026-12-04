@@ -153,6 +153,7 @@ func _make_buckets() -> void:
 	_buckets.hit_sound = ["impact_thud", -1.0, 1.6]
 	_buckets.fall_sound = ["edge_crumble", -10.0, 1.8]
 	add_child(_buckets)
+	_buckets.wake_glyph = "福"  # its seal when awakened (AwakenMark)
 	_buckets.setup(Rules.HS_BUCKET_SPOTS.size(), Rules.HS_BUCKET_SPOTS, func(i: int) -> Node3D:
 		var b := Node3D.new()
 		b.rotation.y = float(i) * 1.7

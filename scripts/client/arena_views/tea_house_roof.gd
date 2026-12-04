@@ -170,6 +170,7 @@ func _make_tiles() -> void:
 	_tiles.kick_sound = ["hit_1", -3.0, 1.35]
 	_tiles.hit_sound = ["impact_thud", -3.0, 1.5]
 	add_child(_tiles)
+	_tiles.wake_glyph = "飞"  # its seal when awakened (AwakenMark)
 	_tiles.setup(Rules.ROOF_TILE_SPOTS.size(), Rules.ROOF_TILE_SPOTS, func(i: int) -> Node3D:
 		var holder := Node3D.new()
 		var t := Node3D.new()

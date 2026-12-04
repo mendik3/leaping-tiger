@@ -1276,6 +1276,21 @@ def intro_rush(rng: np.random.Generator) -> np.ndarray:
 def intro_rush_short(rng: np.random.Generator) -> np.ndarray:
     """Later Rounds' quick dash (MistReveal.QUICK: the gust at 0.36 s)."""
     return _intro_rush(rng, 0.36, 1.3)
+def prop_awaken(rng: np.random.Generator) -> np.ndarray:
+    """A prop awakened by a dash (it glows gold): a bright Peking-opera small
+    gong (xiaoluo) sliding up into A5 over a small gong on D4, then a quick
+    sparkle of chimes climbing D6 A6 D7, with a breath of shimmer; some room."""
+    t = times(1.5)
+    out = np.zeros_like(t)
+    place(out, click(rng, 0.004, 1500, 9000), 0.0, 0.5)
+    place(out, opera_gong(NOTE["A5"], 1.4, 0.86, 0.06, 0.45), 0.0, 0.75)
+    place(out, gong(NOTE["D4"], 1.4), 0.0, 0.35)
+    for k, (f, at) in enumerate([(NOTE["D6"], 0.07), (NOTE["A6"], 0.13), (NOTE["D6"] * 2, 0.19)]):
+        place(out, _chime(f, 0.9, 0.25 - 0.04 * k), at, 0.42 - 0.06 * k)
+    tw = times(0.6)
+    shimmer = fft_band(noise(rng, len(tw)), 5000, 12000) * swell(tw, 0.18, 1.5, 0.15) * 0.18
+    place(out, shimmer, 0.03, 1.0)
+    return reverb(out, rng, 0.9, 0.25, wet=0.25, brightness=5000)
 
 
 # --- Registry, rendering, analysis -------------------------------------------------
@@ -1318,6 +1333,7 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "lava_burst": (lava_burst, 0.25),
     "intro_rush": (intro_rush, 0.3),
     "intro_rush_short": (intro_rush_short, 0.25),
+    "prop_awaken": (prop_awaken, 0.2),
 }
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
