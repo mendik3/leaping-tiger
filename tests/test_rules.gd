@@ -216,6 +216,7 @@ func _init() -> void:
 		test_sig_parry_turns_back_through_iframes_and_armor,
 		test_sig_end_lag_is_open,
 		test_sig_armor_holds_in_the_round,
+		test_no_lambda_in_a_static_var,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -901,6 +902,46 @@ func test_every_arena_view_builds() -> void:
 		check(view.get_script() != null, "%s: view built (%d nodes)" % [id, view.get_child_count()])
 		holder.free()
 	done()
+
+
+# --- Quitting cleanly -----------------------------------------------------------
+
+## A lambda kept in a static var is freed only when GDScript shuts down, which
+## aborts the game at quit (exit 134, "quit unexpectedly" on a Mac). A method
+## Callable (`node.method`) is fine.
+func test_no_lambda_in_a_static_var() -> void:
+	print("no static var holds a lambda (it would crash the game at quit)")
+	var files := _gd_files("res://scripts")
+	var decl := RegEx.create_from_string("(?m)^\\s*static var (\\w+)\\s*(?::\\s*(\\w+))?[^\\n]*")
+	var names: Array[String] = []
+	var bad: Array[String] = []
+	var texts: Dictionary = {}
+	for path in files:
+		var text := FileAccess.get_file_as_string(path)
+		texts[path] = text
+		for m in decl.search_all(text):
+			if m.get_string().contains("= func"):
+				bad.append("%s: %s" % [path, m.get_string().strip_edges()])
+			elif m.get_string(2) == "Callable":
+				names.append(m.get_string(1))
+	for n in names:
+		var assign := RegEx.create_from_string("\\b%s\\s*=\\s*func\\b" % n)
+		for path: String in texts:
+			if assign.search(String(texts[path])) != null:
+				bad.append("%s: a lambda is assigned to the static var %s" % [path, n])
+	check(files.size() > 20, "scanned %d scripts, %d static Callables" % [files.size(), names.size()])
+	check(bad.is_empty(), "no lambda in a static var" if bad.is_empty() else "lambda in a static var: %s" % ", ".join(bad))
+	done()
+
+
+func _gd_files(dir: String) -> Array[String]:
+	var out: Array[String] = []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_gd_files(dir.path_join(d)))
+	return out
 
 
 # --- Signatures ---------------------------------------------------------------

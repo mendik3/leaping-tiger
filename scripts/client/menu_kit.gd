@@ -10,6 +10,10 @@ extends RefCounted
 ## works once its buttons are bound to those actions.
 
 ## Plays a UI sound: (name, volume_db). The client sets it to its Sfx.
+## Must be a method Callable (`_sfx.play`), never a lambda: a static var is only
+## let go when GDScript itself shuts down, and a lambda freed that late locks a
+## mutex that is already gone, so the game aborts at quit ("recursive_mutex lock
+## failed", exit 134; macOS shows "quit unexpectedly"). Same for any static var.
 static var sound: Callable = Callable()
 
 

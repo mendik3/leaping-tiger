@@ -212,7 +212,9 @@ func _ready() -> void:
 	_music = MusicPlayer.new()
 	_music.name = "MusicPlayer"
 	add_child(_music)
-	MenuKit.sound = func(sound: String, db: float) -> void: _sfx.play(sound, db)
+	# A method, not a lambda: a lambda kept in a static var outlives the scene and
+	# aborts the process at quit (see MenuKit.sound).
+	MenuKit.sound = _sfx.play
 	var settings := GameSettings.current()
 	settings.apply_all()
 	settings.changed.connect(_on_setting_changed)

@@ -9,6 +9,8 @@ var peer_room: Dictionary = {}  ## peer id -> room code
 ## The peer id of the player whose game this server runs in (1, the ENet
 ## server's own id), or 0 for the dedicated server.
 var local_peer: int = 0
+## --quit-when-empty (tests): the dedicated server quits once its last Room closes.
+var quit_when_empty: bool = false
 var _rng := RandomNumberGenerator.new()
 
 
@@ -72,6 +74,9 @@ func leave_room(peer: int) -> void:
 	if room.human_count() <= 0:  # bots alone do not keep a Room open
 		rooms.erase(code)
 		print("[server] room %s closed" % code)
+		if quit_when_empty and rooms.is_empty() and local_peer == 0:
+			print("[server] no rooms left, quitting")
+			get_tree().quit(0)
 	else:
 		room.broadcast_state()
 

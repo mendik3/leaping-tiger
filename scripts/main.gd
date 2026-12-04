@@ -1,6 +1,7 @@
 extends Node
 ## Entry point. One build is both server and client:
 ##   godot --headless -- --server [--port 7777]   dedicated server
+##   godot --headless -- --server --quit-when-empty  ... that quits when its last Room closes (tests)
 ##   godot                                         game client (menu)
 ##   godot --headless -- --bot --create|--join CODE  test bot client (on a dedicated server)
 ##   godot --headless -- --bot --host [--port N]     test bot that hosts a Match itself
@@ -26,6 +27,7 @@ func _ready() -> void:
 	if opts.has("server") or (headless and not opts.has("bot")):
 		Engine.max_fps = 120  # don't spin the CPU between ticks
 		var server: Node = ServerScript.new()
+		server.set("quit_when_empty", opts.has("quit-when-empty"))
 		add_child(server)
 		if not server.start(int(opts.get("port", Rules.DEFAULT_PORT))):
 			get_tree().quit(1)
