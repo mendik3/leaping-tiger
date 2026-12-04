@@ -11,8 +11,8 @@ extends Node3D
 ## (the --anim-gallery "sigfx" stills use demo()). Ground is y = 0.
 
 ## The character that flashes over the fighter as its signature starts.
-const GLYPHS := {"panda": "滾", "bear": "震", "rhino": "衝", "elephant": "吼", "tiger": "虎",
-	"monkey": "分", "crane": "定", "kangaroo": "踢", "rabbit": "遁", "mouse": "疾", "frog": "舌", "duck": "飛"}
+const GLYPHS := {"panda": "滾", "bear": "震", "rhino": "衝", "elephant": "吼", "tiger": "蹦",
+	"monkey": "分", "crane": "蓮", "kangaroo": "拳", "rabbit": "遁", "mouse": "疾", "frog": "舌", "duck": "飛"}
 ## Each animal's accent for its rings, streaks and glyph edge.
 const TINTS := {"panda": Color("f4f1e6"), "bear": Color("ff8a3d"), "rhino": Color("ffcf6b"),
 	"elephant": Color("bfe8ff"), "tiger": Color("ff9a2e"), "monkey": Color("ffd84a"),
@@ -36,6 +36,9 @@ const PADDLE_RED := Color("e0383c")        ## Lily-Za's paddle
 const BALL := Color("fff6e8")              ## the ping-pong ball
 const CANOPY := Color("e86a9a")            ## Auntie Yaya's umbrella
 const GHOST_TINT := Color(0.86, 0.82, 1.0, 0.4)  ## Xiao Shu's afterimages
+const PETAL := Color("f29abb")              ## Lotus Dance petals
+const PETAL_PALE := Color("fde3ec")
+const GLOVE := Color("e0242c")              ## Pouch Punch's boxing gloves
 const GLYPH_LIFE := 0.8
 const TRAIL_STEP := 1.0 / 30.0
 const FLOOR_Y := 0.06  ## ink and brush strokes sit just above the arena top
@@ -104,8 +107,10 @@ func start(animal: String, at: Vector3, facing: Vector2, head_top: float) -> Dic
 			_lines(ground + Vector3(0, 0.6, 0), -_v3(facing), 6, 1.6, 0.8, 0.25, tint)
 			return _juice(0.25, 0.0, 0.25)
 		"tiger":
+			# Springs off showing off: a puff of dust, ink flicked back, a springy ring.
 			_dust(ground, 12, 3.0, DUST, 0.8, 0.5, 0.4)
 			_ink(ground, -facing, 5, 1.3, 120.0, 1.0)
+			_wave(ground, facing, 1.0, 360.0, tint, 0.3, 0.3)
 			return _juice(0.15, 0.0, 0.2)
 		"monkey":
 			# Hair Clone: it plucks a hair, blows, and is gone in a puff; the
@@ -114,11 +119,22 @@ func start(animal: String, at: Vector3, facing: Vector2, head_top: float) -> Dic
 			_feathers(at + Vector3(0, 1.0, 0), 8, LEAF, 0.2)
 			return _juice(0.15, 0.0, 0.15)
 		"crane":
-			# A ripple of chi rings and an ink enso brushed round its foot.
+			# Lotus Dance: rising onto one leg, a ripple of petals rolls out, an
+			# ink enso is brushed round its foot and a lotus opens beneath it.
 			for k in 3:
-				_wave(ground, facing, float(w["range"]) * (1.0 - 0.18 * k), 360.0, tint, 0.55, 0.22, 0.1 * k)
+				_wave(ground, facing, float(w["range"]) * (1.0 - 0.18 * k), 360.0, PETAL.lerp(tint, 0.3 * k), 0.55, 0.22, 0.1 * k)
 			_enso(ground, 1.1)
+			_lotus_bloom(ground, 1.2)
+			_petals(at + Vector3(0, 0.9, 0), 14, 2.5)
 			return _juice(0.2, 0.0, 0.25)
+		"kangaroo":
+			# Pouch Punch: the gloves pop out of the pouch with a puff and a sparkle.
+			var pouch := at + Vector3(facing.x * 0.35, 0.9, facing.y * 0.35)
+			_dust(pouch, 8, 1.6, Color(1, 1, 1, 0.9), 0.4, 0.35, 0.22)
+			_burst("chunk", _box_mesh(), GLOVE, 0.35, PackedVector3Array([pouch, pouch]),
+				PackedVector3Array([Vector3(-facing.y, 2.0, facing.x) * 1.5, Vector3(facing.y, 2.0, -facing.x) * 1.5]),
+				PackedFloat32Array([0.18, 0.18]), 10.0, false)
+			return _juice(0.1, 0.0, 0.15)
 	return _juice(0.1, 0.0, 0.1)
 
 
@@ -165,18 +181,42 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 			_dust(at + _v3(facing) * 1.5, 16, 4.0, DUST, 0.2, 0.6, 0.45)
 			return _juice(0.4, 0.03, 0.45)
 		"tiger":
-			_wave(at, facing, float(s["land_range"]), 360.0, Color(1, 1, 1, 0.95), 0.28, 0.22)
+			# Bounce Bounce Pounce: each bounce a springy ring and a puff, the
+			# pounce the full landing with claw rakes and its Shockwave.
+			var hops: Array = s.get("hops", [])
+			var hop: Dictionary = hops[clampi(int(ev.get("n", hops.size() - 1)), 0, hops.size() - 1)] if not hops.is_empty() else {}
+			var reach := float(hop.get("range", 2.0))
+			if k == "bounce":
+				_wave(at, facing, reach, 360.0, Color(1, 1, 1, 0.9), 0.22, 0.25)
+				_wave(at, facing, reach * 0.7, 360.0, tint, 0.3, 0.2, 0.03)
+				_dust(at, 12, 3.5, DUST, 0.4, 0.45, 0.4)
+				_ink(at, facing, 4, 1.0, 360.0, 0.8)
+				return _juice(0.25, 0.02, 0.25)
+			_wave(at, facing, reach, 360.0, Color(1, 1, 1, 0.95), 0.28, 0.22)
 			_wave(at, facing, wr, 360.0, tint, 0.5, 0.14, 0.04)
 			_claws(at, facing)
 			_dust(at, 24, 5.5, DUST, 0.5, 0.6, 0.5)
-			return _juice(0.55, 0.05, 0.55)
+			_chunks(at, 8, 5.0, STONE, 0.7)
+			return _juice(0.6, 0.06, 0.6)
 		"kangaroo":
-			_wave(at, facing, float(s["range"]), float(s["arc"]), Color(1, 1, 1, 0.9), 0.28, 0.3)
+			# Pouch Punch: each jab a white pow-star of streaks and a red glove
+			# flash just ahead; the kick the full dust spray and its Shockwave.
+			var blows: Array = s.get("blows", [])
+			var blow: Dictionary = blows[clampi(int(ev.get("n", blows.size() - 1)), 0, blows.size() - 1)] if not blows.is_empty() else {}
+			var reach := float(blow.get("range", 2.0))
+			var arc := float(blow.get("arc", 100.0))
+			if k == "punch":
+				var pow := at + _v3(facing) * reach * 0.75 + Vector3(0, 0.9, 0)
+				_lines(pow, _v3(facing), 5, 0.6, 0.35, 0.16, Color(1, 1, 1, 0.95))
+				_lines(pow, -_v3(facing), 3, 0.4, 0.3, 0.12, GLOVE)
+				_wave(at, facing, reach, arc, Color(1, 1, 1, 0.85), 0.18, 0.3)
+				return _juice(0.18, 0.025, 0.12)
+			_wave(at, facing, reach, arc, Color(1, 1, 1, 0.9), 0.28, 0.3)
 			_wave(at, facing, wr, wa, Color("fff0c8"), 0.45, 0.3, 0.05)
 			_gust(at, facing, wr, wa, 8, tint)
 			_spray(at, facing, 18, wa, DUST)
 			_ink(at, facing, 5, 1.8, wa, 0.9)
-			return _juice(0.45, 0.05, 0.35)
+			return _juice(0.5, 0.06, 0.4)
 		"monkey":
 			if k == "reappear":
 				clone_puff(at + Vector3(0, 0.0, 0), 0.9)
@@ -204,6 +244,56 @@ func clone_puff(at: Vector3, size := 1.0) -> Dictionary:
 	_dust(ground, int(10 * size), 3.0 * size, SMOKE.darkened(0.15), 0.3, 0.5, 0.4 * size)
 	_hairs(ground + Vector3(0, 0.9, 0), int(14 * size))
 	return _juice(0.12 * size, 0.0, 0.0)
+
+
+## The Lotus Dance turned a strike back (the server's "lotus" event): a swirl
+## of lotus petals spins round the flung striker at `at`, a pink ring blooms
+## round the dancer at `from`, and the turn's character flashes over the striker.
+## yours: the local player was in it (a bigger cue).
+func lotus_counter(from: Vector3, at: Vector3, yours: bool) -> Dictionary:
+	var ground := Vector3(at.x, 0.0, at.z)
+	var d := Vector2(at.x - from.x, at.z - from.z)
+	var facing := d.normalized() if d.length() > 0.01 else Vector2(0, -1)
+	_wave(Vector3(from.x, 0, from.z), facing, 2.0, 360.0, PETAL, 0.45, 0.2)
+	_wave(Vector3(from.x, 0, from.z), facing, 1.2, 360.0, Color(1, 1, 1, 0.9), 0.25, 0.25)
+	_lotus_bloom(Vector3(from.x, 0, from.z), 0.9)
+	_petals(ground + Vector3(0, 0.9, 0), 22, 4.5, true)
+	_petals(Vector3(from.x, 1.2, from.z), 10, 2.0)
+	_glyph("轉", at + Vector3(0, 2.4, 0), PETAL)
+	return _juice(0.4 if yours else 0.25, 0.07 if yours else 0.04, 0.6 if yours else 0.3, 0.1 if yours else 0.0)
+
+
+## Lotus petals thrown out from at, fluttering down; swirl: whirled round as
+## they fly (the Lotus Dance's fling).
+func _petals(at: Vector3, n: int, speed: float, swirl := false) -> void:
+	var p0 := PackedVector3Array()
+	var v := PackedVector3Array()
+	var s := PackedFloat32Array()
+	for i in n:
+		var ang := _rng.randf() * TAU
+		var out := Vector3(cos(ang), 0, sin(ang))
+		var sp := speed * _rng.randf_range(0.4, 1.0)
+		var vel := out * sp + Vector3(0, _rng.randf_range(0.8, 2.8), 0)
+		if swirl:
+			vel += Vector3(-out.z, 0, out.x) * sp * 1.2  # round in the turn of the dance
+		p0.append(at + out * _rng.randf_range(0.1, 0.4))
+		v.append(vel)
+		s.append(_rng.randf_range(0.14, 0.24))
+	var pale := int(n / 3.0)
+	_burst("feather", _box_mesh(), PETAL, 1.1, p0.slice(pale), v.slice(pale), s.slice(pale), 2.5, false)
+	if pale > 0:
+		_burst("feather", _box_mesh(), PETAL_PALE, 1.1, p0.slice(0, pale), v.slice(0, pale), s.slice(0, pale), 2.5, false)
+
+
+## A flat pink lotus opening on the floor under the dancer: eight petals
+## brushed out from the centre, then fading.
+func _lotus_bloom(at: Vector3, radius: float) -> void:
+	var items: Array[Dictionary] = []
+	for i in 8:
+		var a := TAU * i / 8.0
+		var d := Vector3(cos(a), 0, sin(a))
+		items.append({"p": Vector3(at.x, FLOOR_Y, at.z) + d * 0.1, "d": d, "len": radius, "w": radius * 0.45})
+	_strokes(items, Color(PETAL, 0.55), 1.2, true)
 
 
 ## A fighter was shoved by a Shockwave (the server's "shove" event), k its
@@ -234,6 +324,8 @@ func track(id: int, animal: String, pos: Vector3, state: int, sig_buff: float, d
 	tr["acc"] = 0.0
 	var last: Vector3 = tr["pos"]
 	tr["pos"] = pos
+	if kind == "dance" and state == Fighter.State.SIGNATURE and _rng.randf() < 0.35:
+		_petals(pos + Vector3(0, 0.8, 0), 1, 1.6, true)  # the Lotus Dance sheds petals as it turns
 	_trail_bit(animal, last, pos)
 
 
@@ -278,6 +370,15 @@ func demo(animal: String, at: Vector3, facing: Vector2, t: float, head_top: floa
 		"leap", "burrow":
 			lead = dur
 			from = at - d3 * float(s.get("distance", 3.0))
+		"bounce":
+			lead = dur
+			var span := 0.0
+			for h: Dictionary in s.get("hops", []):
+				span += float(h["distance"])
+			from = at - d3 * span
+		"flurry":
+			var blows: Array = s.get("blows", [])
+			lead = float(blows[blows.size() - 1]["at"]) if not blows.is_empty() else 0.6
 		"dash":
 			lead = dur * 0.8
 			from = at - d3 * float(s.get("speed", 10.0)) * lead
@@ -299,6 +400,8 @@ func demo(animal: String, at: Vector3, facing: Vector2, t: float, head_top: floa
 		var pos := from.lerp(at, u)
 		if kind == "leap":
 			pos.y = 4.0 * u * (1.0 - u) * 1.6
+		elif kind == "bounce":
+			pos.y = FighterAnim.bounce_height(animal, clock)
 		var moving := clock < lead or (kind == "buff" and clock < float(s.get("time", 2.0)))
 		track(id, animal, pos, Fighter.State.SIGNATURE if moving else Fighter.State.NORMAL,
 			1.0 if moving and kind == "buff" else 0.0, TRAIL_STEP)
@@ -306,7 +409,8 @@ func demo(animal: String, at: Vector3, facing: Vector2, t: float, head_top: floa
 			fired = true
 			match String(w.get("at", "")):
 				"impact":
-					impact_ev["k"] = {"strike": "strike", "leap": "land", "burrow": "pop"}.get(kind, "strike")
+					impact_ev["k"] = {"strike": "strike", "leap": "land", "burrow": "pop", "bounce": "pounce",
+							"flurry": "kick"}.get(kind, "strike")
 					impact(impact_ev, animal)
 				"trample":
 					impact_ev["k"] = "trample"

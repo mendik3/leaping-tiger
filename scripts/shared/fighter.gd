@@ -58,6 +58,12 @@ var cut_from: Vector3 = Vector3.ZERO
 ## the spot its decoy was left on. Set by its own step (so a predicting client
 ## has it too); not part of the snapshot. RoundSim keeps the decoy itself.
 var vanish_at: Vector3 = Vector3.ZERO
+## Bounce Bounce Pounce (a "bounce" signature): the hop (0-based) whose landing
+## strikes this tick, or -1. Output of step(), read by RoundSim.
+var bounce_landed: int = -1
+## Pouch Punch (a "flurry" signature): the blow (0-based) that lands this
+## tick, or -1. Output of step(), read by RoundSim.
+var flurry_blow: int = -1
 
 static var _no_hazard: Hazard = null
 
@@ -145,7 +151,13 @@ func is_hidden() -> bool:
 
 ## Rooted in a stance: hits drain balance but give no knockback (Crane).
 func is_rooted() -> bool:
-	return state == State.SIGNATURE and sig_kind() == "stance"
+	return state == State.SIGNATURE and (sig_kind() == "stance" or sig_kind() == "dance")
+
+
+## In the Lotus Dance (glossary): rooted, and every strike that reaches it is
+## turned back on the striker (RoundSim._lotus_counter).
+func is_dancing() -> bool:
+	return state == State.SIGNATURE and sig_kind() == "dance"
 
 
 ## Passes through other fighters: no sumo shove (Mouse's Scurry).
@@ -193,6 +205,8 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	sig_pulse = 0
 	cutting = false
 	cut_started = false
+	bounce_landed = -1
+	flurry_blow = -1
 	var swing_pressed := input.swing and not prev_swing
 	var dodge_pressed := input.dodge and not prev_dodge
 	var parry_pressed := input.parry and not prev_parry
@@ -432,6 +446,8 @@ func _start_signature(input: InputFrame) -> void:
 		"clone":
 			vel = Vector3.ZERO
 			vanish_at = pos
+		"bounce":
+			_bounce_vel(0, 0.0)
 		"flap":
 			# Keep a little of any launch, steer with the move stick, hop up.
 			var steer := input.move.limit_length(1.0) * sig_value("steer")
@@ -495,6 +511,12 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 			if state_time >= t - 0.0001 or (sig_pressed and state_time >= sig_value("min_time") - 0.0001):
 				sig_impact = true
 				end_signature()
+		"bounce":
+			return _bounce_step(input, dt, arena_radius, hz)
+		"dance":
+			_dance_step(input, dt, hz)
+		"flurry":
+			_flurry_step(input, dt, hz)
 		"burrow":
 			_burrow_step(input, dt, hz)
 		_:
@@ -564,6 +586,121 @@ func _glide_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, 
 func is_gliding() -> bool:
 	return state == State.SIGNATURE and sig_kind() == "flap" and bool(signature().get("glide", false)) \
 		and state_time < sig_value("time") - 0.0001
+
+
+# --- Bounce Bounce Pounce (Tiger) ---------------------------------------------
+
+## The hops of a "bounce" signature (Rules.SIGNATURES).
+func _bounce_hops() -> Array:
+	return signature().get("hops", [])
+
+
+## Which hop is in the air at t seconds into the move (the last once all are done).
+func _bounce_hop_at(t: float) -> int:
+	var hops := _bounce_hops()
+	var end := 0.0
+	for i in hops.size():
+		end += float(hops[i]["time"])
+		if t < end - 0.0001:
+			return i
+	return hops.size() - 1
+
+
+## Seconds into the move at which hop i lands.
+func _bounce_end(i: int) -> float:
+	var hops := _bounce_hops()
+	var end := 0.0
+	for k in i + 1:
+		end += float(hops[k]["time"])
+	return end
+
+
+## The velocity of hop i, tau seconds after it left the ground (for the look:
+## the height itself is worked out exactly from the clock).
+func _bounce_vel(i: int, tau: float) -> void:
+	var h: Dictionary = _bounce_hops()[i]
+	var t := float(h["time"])
+	var across := float(h["distance"]) / t
+	vel = Vector3(facing.x * across, Rules.GRAVITY * (t * 0.5 - tau), facing.y * across)
+
+
+## One tick of Bounce Bounce Pounce: chained hops along facing, which follows
+## the aim. Each hop's height comes straight from the clock (a parabola that
+## lands exactly when its time is up), so a replay from any snapshot agrees.
+## On the tick a hop lands, bounce_landed names it (RoundSim strikes); the next
+## hop springs off at once, and the last one ends the move. Always handles the
+## edge itself: only a landing can leave the Arena.
+func _bounce_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard) -> bool:
+	if input.aim.length_squared() > 0.0001:
+		facing = input.aim.normalized()
+	var hops := _bounce_hops()
+	var i := _bounce_hop_at(state_time - dt)
+	var h: Dictionary = hops[i]
+	var t := float(h["time"])
+	var across := float(h["distance"]) / t
+	pos.x += facing.x * across * dt
+	pos.z += facing.y * across * dt
+	var end := _bounce_end(i)
+	if state_time < end - 0.0001:
+		var tau := state_time - (end - t)
+		pos.y = 0.5 * Rules.GRAVITY * tau * (t - tau)
+		_bounce_vel(i, tau)
+		_hit_solid(hz)
+		return true
+	pos.y = 0.0
+	_hit_solid(hz)
+	bounce_landed = i
+	sig_impact = true
+	if i == hops.size() - 1 or not over_arena(arena_radius):
+		end_signature()
+		if not over_arena(arena_radius):
+			_start_falling()
+	else:
+		_bounce_vel(i + 1, state_time - end)
+	return true
+
+
+# --- Lotus Dance (Crane) ------------------------------------------------------
+
+## One tick of the Lotus Dance: on one leg, gliding slowly with the move stick
+## (a slope still drifts it), until the time is up.
+func _dance_step(input: InputFrame, dt: float, hz: Hazard) -> void:
+	if input.aim.length_squared() > 0.0001:
+		facing = input.aim.normalized()
+	var speed := stat("speed") * sig_value("speed_mult") * hz.move_mult(pos)
+	var mv := input.move.limit_length(1.0)
+	var drift := hz.drift(pos)
+	pos.x += (mv.x * speed + drift.x) * dt
+	pos.z += (mv.y * speed + drift.y) * dt
+	pos = hz.resolve_solid(pos, stat("radius"))
+	if state_time >= sig_value("time") - 0.0001:
+		end_signature()
+
+
+# --- Pouch Punch (Kangaroo) ---------------------------------------------------
+
+## One tick of Pouch Punch: steps forward along facing (which follows the aim)
+## until `plant`, then stands on its tail for the kick. flurry_blow names the
+## blow landing this tick (RoundSim strikes); the move ends at its time.
+func _flurry_step(input: InputFrame, dt: float, hz: Hazard) -> void:
+	if state_time < sig_value("plant") - 0.0001:
+		if input.aim.length_squared() > 0.0001:
+			facing = input.aim.normalized()
+		vel = Vector3(facing.x, 0.0, facing.y) * sig_value("step")
+		pos.x += vel.x * dt
+		pos.z += vel.z * dt
+		_hit_solid(hz)
+	else:
+		vel = Vector3.ZERO
+		_drift_only(dt, hz)
+	var blows: Array = signature().get("blows", [])
+	for b in blows.size():
+		var at := float(blows[b]["at"])
+		if state_time >= at - 0.0001 and state_time - dt < at - 0.0001:
+			flurry_blow = b
+			sig_impact = true
+	if state_time >= sig_value("time") - 0.0001:
+		end_signature()
 
 
 ## Standing still: only a slope's drift moves the fighter.

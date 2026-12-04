@@ -40,8 +40,20 @@ _Avoid_: Tongue Lash (the old move), grab
 The Duck's Signature: she opens her umbrella and glides, falling slowly and steering, for up to about two seconds or until her player presses again to drop. It works mid-Knockback, so it can carry her back from a Ring-out. She lands with a scolding umbrella whack, a strike all round the landing point that a Parry turns back.
 _Avoid_: Flap (the old move), float
 
+**Bounce Bounce Pounce**:
+The Tiger's Signature: three chained bounces, steered with the aim as it flies, like a boastful Tigger. Each landing strikes every fighter around it, the third (the pounce) the hardest and with the Tiger's Shockwave. Struck or Parried mid-chain, it stops; a landing off the Arena is a Ring-out.
+_Avoid_: Pounce (the move it replaced), jump, hop (as the move's name)
+
+**Lotus Dance**:
+The Crane's Signature: a spinning dance on one leg, in which nothing can move the Crane (no knockback, no hazard launch, no sumo shove; a Shockwave only costs it Balance) and every strike that reaches it, a Signature's or a Flash Cut's too, is turned back like a Parry for the whole dance: the striker is spun round and flung, and the Crane loses nothing. A teammate's strike just passes, as always.
+_Avoid_: Rooted Stance (the move it replaced), counter, stance
+
+**Pouch Punch**:
+The Kangaroo's Signature: big boxing gloves pop out of its pouch for a flurry of three quick jabs as it steps in (each barely moves anyone, so the next one still lands), then it rocks back on its tail for a double kick that launches, with the Kangaroo's Shockwave. A Parry on any blow turns it back and ends the flurry.
+_Avoid_: Tail Kick (the move it replaced), combo
+
 **Shockwave**:
-The weaker area shove a Signature gives the fighters around it on top of its own strike, such as Bear's aftershock or Elephant's gust: a little balance lost and a modest knockback that fades with distance. It is not a strike, so a Parry does not turn it back, but a fighter in its parry window, dodging or in the air shrugs it off, a rooted Crane only loses balance, and it never Smashes.
+The weaker area shove a Signature gives the fighters around it on top of its own strike, such as Bear's aftershock or Elephant's gust: a little balance lost and a modest knockback that fades with distance. It is not a strike, so a Parry does not turn it back, but a fighter in its parry window, dodging or in the air shrugs it off, a Crane in its Lotus Dance only loses balance, and it never Smashes.
 _Avoid_: Splash, AoE, blast (in code and rules)
 
 **Arena**:
