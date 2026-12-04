@@ -647,7 +647,8 @@ func _recovery_look(id: int, view: Node3D, state: int, rt: float, facing: Vector
 ## A Combo hit (glossary: Combo) is thrown, landing or not (the "combo"
 ## event, on its strike tick): the animal's own sound for that hit, a little
 ## whoosh, and the finisher's flourish (the Rabbit's sound pulse, the Elephant's
-## half-circle sweep, the Mouse's dust as he scurries through).
+## half-circle sweep, the Mouse's dust as he scurries through) and its
+## element's accent (ElementFx).
 func _combo_fx(ev: Dictionary) -> void:
 	var id := int(ev["id"])
 	var animal := _animal_of(id)
@@ -664,6 +665,9 @@ func _combo_fx(ev: Dictionary) -> void:
 	elif animal == "mouse" and not fin:
 		db -= 3.0
 	_sfx.play(own if _sfx.has(own) else "swing_release", db if _sfx.has(own) else db - 6.0, pitch)
+	# The animal's element on the hit (ElementFx), bigger on the finisher.
+	ElementFx.combo(_sig_fx, animal, n, fin, Vector3(float(ev["x"]), 0.0, float(ev["z"])),
+		Vector2(float(ev["fx"]), float(ev["fz"])), float(Rules.combo_hit(animal, n).get("range", 1.5)))
 	if not fin:
 		_sfx.play("swing_release", db - 9.0, _rng.randf_range(1.35, 1.5))
 		return
@@ -705,6 +709,7 @@ func _combo_hit_fx(ev: Dictionary) -> void:
 	var at := view.position + Vector3(0, float(view.get_meta("h", 1.8)) * 0.55, 0)
 	var tint := _color_of(by).lerp(Color(1.0, 0.95, 0.8), 0.55)
 	_fx.sparks(at, tint, 26 if fin else 9, 7.5 if fin else 4.0)
+	ElementFx.combo_hit(_sig_fx, _animal_of(by), at, fin)
 	if fin:
 		_fx.ring(at - Vector3(0, 0.4, 0), Color(tint, 0.7), 1.2, 0.22, 0.07)
 	if n >= 2:
@@ -1226,8 +1231,10 @@ func _maybe_victory_screenshot(t: float) -> void:
 
 ## --anim-gallery <dir> (debugging, needs a window): a still scene of fighters
 ## playing one animation, saved as a PNG per moment, then quits.
-##   --anim victory|signature|combo|dodge|recovery|cut|sigfx|mist   (default victory; combo: the
-##                                    three Combo hits back to back, times as fractions of them all; cut: the Flash Cut's dash
+##   --anim victory|signature|combo|combofx|dodge|recovery|cut|sigfx|mist   (default victory; combo: the
+##                                    three Combo hits back to back, times as fractions of them all, with
+##                                    their element accents (ElementFx); combofx: the same through the
+##                                    arena camera; cut: the Flash Cut's dash
 ##                                    then recovery, times as fractions of both; mist: the Round-start
 ##                                    MistReveal on four fighters at their spawns, through the arena camera;
 ##                                    add --mist-quick for the later Rounds' short run-in)
@@ -1252,8 +1259,8 @@ func _maybe_victory_screenshot(t: float) -> void:
 ## Room, with every fighter in turn on the showcase. Prints the Room panel's
 ## size and scale; with a window it also saves the whole screen
 ## (zoon_select.png) and sheets of each fighter's entrance, landing, pose and
-## flourish (zoon_select_sheet_1.png, _2: six fighters a row each, five
-## moments across), then quits. --select-only <animals> limits the sheets.
+## flourish with its element (zoon_select_sheet_1.png, _2: six fighters a row
+## each, five moments across; zoon_select_<animal>.png: one row), then quits. --select-only <animals> limits the sheets.
 ## --trailer-shot <name> / --trailer-card <name> (dev tools for the trailer,
 ## see tools/trailer/): a staged gameplay shot (TrailerDirector) or a card
 ## (TrailerCard), meant to be recorded with --write-movie. The UI keeps the
@@ -1295,9 +1302,8 @@ func _select_gallery() -> void:
 		return
 	await shot.call("zoon_select.png")
 	var sc := _fighter_select.showcase
-	sc.capture_px = Vector2i(450, 477)
 	var moments: Array[float] = [0.16, 0.0, 1.3, 2.0, 2.4]
-	var cell := Vector2i(300, 318)
+	var cell := Vector2i(400, 424)
 	var animals: Array[String] = []
 	animals.assign(ANIMAL_NAMES if not opts.has("select-only") else Array(String(opts["select-only"]).split(",")))
 	var sheet: Image = null
@@ -1314,10 +1320,12 @@ func _select_gallery() -> void:
 			await RenderingServer.frame_post_draw
 			sc.seek(t)
 			await RenderingServer.frame_post_draw
-			var img := sc.capture()
+			var img := sc.capture_stage()
 			img.resize(cell.x, cell.y, Image.INTERPOLATE_BILINEAR)
 			var at := Vector2i(m * cell.x, (i % 6) * cell.y)
 			sheet.blend_rect(img, Rect2i(Vector2i.ZERO, cell), at)
+		# Each fighter's row on its own too (zoon_select_<animal>.png), to look at closely.
+		sheet.get_region(Rect2i(0, (i % 6) * cell.y, cell.x * moments.size(), cell.y)).save_png("%s/zoon_select_%s.png" % [dir, a])
 		if i % 6 == 5 or i == animals.size() - 1:
 			var path := "%s/zoon_select_sheet_%d.png" % [dir, i / 6 + 1]
 			sheet.save_png(path)
@@ -1401,7 +1409,7 @@ func _start_gallery() -> void:
 		for k in animals.size() - 1:
 			times.append_array(each)
 	_cam_focus = Vector3.ZERO
-	_cam_blend = 1.0 if animals.size() == 1 and kind != "sigfx" and kind != "mist" and not splat else 0.0
+	_cam_blend = 1.0 if animals.size() == 1 and kind not in ["sigfx", "combofx", "mist"] and not splat else 0.0
 	_gallery = {"kind": kind, "tag": only if only != "" else "all", "animals": animals, "views": views,
 		"spots": spots, "times": times, "i": 0, "frame": 0, "dir": String(opts["anim-gallery"]), "per": per}
 
@@ -1429,6 +1437,8 @@ func _gallery_step() -> void:
 		for j in animals.size():
 			var v := views[j] as Node3D
 			_sig_fx.demo(String(animals[j]), spots[j] as Vector3, Vector2(1, 0), t, float(v.get_meta("head_top")))
+	if String(_gallery["kind"]) in ["combo", "combofx"] and int(_gallery["frame"]) == 0:
+		_gallery_combo_fx(animals, spots, t)
 	_place_camera(Vector3.ZERO)
 	if String(_gallery["kind"]).begins_with("smash"):
 		var k := i / int(_gallery["per"])
@@ -1479,6 +1489,45 @@ func _gallery_step() -> void:
 		_gallery["shots"] = shots
 		_gallery["i"] = i + 1
 		_gallery["frame"] = 0
+
+
+## The gallery's Combo stills: each fighter's element accents (ElementFx) as
+## its hits would have thrown them up to fraction t of the whole Combo, aged
+## to that moment.
+func _gallery_combo_fx(animals: Array, spots: Array, t: float) -> void:
+	_sig_fx.clear()
+	_sig_fx.frozen = true
+	var step := 1.0 / 30.0
+	# Every fighter's strikes on one shared clock (advance() ages everything).
+	var plans: Array[Dictionary] = []
+	var until := 0.0
+	for j in animals.size():
+		var hits: Array = Rules.combo(String(animals[j])).get("hits", [])
+		var strikes: Array[float] = []
+		var total := 0.0
+		for h: Dictionary in hits:
+			strikes.append(total + float(h["startup"]))
+			total += float(h["startup"]) + float(h["active"]) + float(h["recovery"])
+		plans.append({"hits": hits, "strikes": strikes, "until": t * total, "fired": 0})
+		until = maxf(until, t * total)
+	var clock := 0.0
+	while clock <= until + 0.0001:
+		for j in animals.size():
+			var plan := plans[j]
+			var start := float(plan["until"]) - until  # each fighter's combo ends its moment together
+			var hits: Array = plan["hits"]
+			var strikes: Array[float] = plan["strikes"]
+			var fired := int(plan["fired"])
+			while fired < strikes.size() and strikes[fired] - start <= clock and strikes[fired] <= float(plan["until"]):
+				var n := fired + 1
+				var reach := float((hits[fired] as Dictionary)["range"])
+				var spot := spots[j] as Vector3
+				ElementFx.combo(_sig_fx, String(animals[j]), n, n == hits.size(), spot, Vector2(1, 0), reach)
+				ElementFx.combo_hit(_sig_fx, String(animals[j]), spot + Vector3(reach + 0.3, 1.0, 0), n == hits.size())
+				fired += 1
+			plan["fired"] = fired
+		_sig_fx.advance(step)
+		clock += step
 
 
 ## --anim-dump: each gallery fighter's feet (in its own frame) and body, printed
@@ -1555,7 +1604,7 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 			if t <= 0.0 and not view.has_meta("recovery_puffed"):
 				view.set_meta("recovery_puffed", true)
 				_fx.air_burst(at + Vector3(0, float(view.get_meta("h", 2.0)) * 0.45, 0), Vector3(side.x, 0, side.y))
-		"combo":
+		"combo", "combofx":
 			# t: a fraction of the whole Combo, its three hits back to back.
 			var hits: Array = Rules.combo(animal).get("hits", [])
 			var total := 0.0
