@@ -217,6 +217,7 @@ func _init() -> void:
 		test_sig_end_lag_is_open,
 		test_sig_armor_holds_in_the_round,
 		test_no_lambda_in_a_static_var,
+		test_version_is_set,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -905,6 +906,14 @@ func test_every_arena_view_builds() -> void:
 
 
 # --- Quitting cleanly -----------------------------------------------------------
+
+func test_version_is_set() -> void:
+	print("the game has a version, shown in the menu")
+	var re := RegEx.create_from_string("^v\\d+\\.\\d+\\.\\d+")
+	check(re.search(MenuKit.version_text()) != null,
+		"application/config/version reads as %s" % MenuKit.version_text())
+	done()
+
 
 ## A lambda kept in a static var is freed only when GDScript shuts down, which
 ## aborts the game at quit (exit 134, "quit unexpectedly" on a Mac). A method

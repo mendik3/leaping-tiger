@@ -71,12 +71,16 @@ python3 tools/balance_report.py playtest_log.jsonl
 
 The log goes to `user://playtest_log.jsonl`: `~/Library/Application Support/Godot/app_userdata/Zoon/` on a Mac and `~/.local/share/godot/app_userdata/Zoon/` on Linux. Start the server with `--playtest-log PATH` to write it somewhere else, or `--playtest-log off` to turn it off. In Docker, keep the log across restarts with a volume: add `-v zoon-logs:/home/zoon/.local/share/godot` to `docker run`.
 
+## Release
+
+`tools/release/build.sh` exports the macOS, Windows and Linux games and a headless Linux server into `build/release/<version>/` (the version is `config/version` in `project.godot`, shown in the main menu), and `tools/release/itch_push.sh` uploads them to itch.io. The steps and the itch.io page text are in [docs/release.md](docs/release.md).
+
 ## Test
 
 ```sh
 godot --headless --import                                    # once, and after adding a class_name script
 godot --headless --path . --script res://tests/test_rules.gd # rule tests
-tests/smoke.sh                                               # over real ENet: a dedicated server + 2 bots, then a hosting bot + a joining bot
+tests/smoke.sh                                               # over real ENet: a dedicated server + 2 bots, then a hosting bot + a joining bot; every game must also quit with exit code 0
 ```
 
 ## Debug options

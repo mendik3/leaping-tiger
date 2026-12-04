@@ -17,6 +17,13 @@ extends RefCounted
 static var sound: Callable = Callable()
 
 
+## The game's version as the menu shows it ("v0.1.0"): application/config/version
+## in project.godot, which the release builds are named after (docs/release.md).
+static func version_text() -> String:
+	var v := String(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+	return "v" + v if v != "" else "dev build"
+
+
 ## Adds the menu actions the game needs beyond Godot's built-in ui_* ones:
 ## "pause" (Esc, or Start on a pad) opens the match menu. The player's own
 ## bindings then replace its events (InputBindings.apply_to_input_map).

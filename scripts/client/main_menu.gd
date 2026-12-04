@@ -21,6 +21,7 @@ signal quit_requested
 const CARD_W := 400.0
 
 var logo: MenuLogo
+var version_label: Label  ## "v0.1.0" in the corner (MenuKit.version_text)
 var _card: VBoxContainer
 var _pages: Dictionary = {}  ## page name -> its Control
 var _page := ""
@@ -84,6 +85,14 @@ func _ready() -> void:
 	_build_stub("tutorial", "Tutorial", "学", "Master Bao walks you through moving, charging a Swing, Dodging and Parrying.")
 	_status = MenuKit.note(_card, "", 16, UiStyle.LACQUER)
 	_status.visible = false
+	# The version, small in the bottom right corner.
+	version_label = MenuKit.label(self, MenuKit.version_text(), 15, Color(UiStyle.CREAM, 0.7))
+	version_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	version_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version_label.offset_right = -18
+	version_label.offset_bottom = -12
+	version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	show_page("main")
 
 
