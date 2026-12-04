@@ -246,6 +246,144 @@ def gong(freq: float, duration: float) -> np.ndarray:
     return out * np.clip(t / 0.004, 0, 1)
 
 
+def pitch(name: str) -> float:
+    """Equal-tempered frequency of a note name such as 'D4' or 'C6' (A4 = 440 Hz)."""
+    semis = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+    midi = 12 * (int(name[1:]) + 1) + semis[name[0]]
+    return 440.0 * 2 ** ((midi - 69) / 12)
+
+
+def body_resonate(x: np.ndarray, modes: list[tuple[float, float]], wet: float) -> np.ndarray:
+    """Pass a string through an instrument body: convolve with a short impulse
+    response made of damped sine modes (frequency Hz, time constant s) and mix
+    it under the dry string."""
+    t = times(max(tc for _, tc in modes) * 6)
+    ir = np.zeros_like(t)
+    for f, tc in modes:
+        ir += osc(f, len(t)) * decay(t, tc)
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-12
+    n = len(x) + len(ir)
+    body = np.fft.irfft(np.fft.rfft(x, n) * np.fft.rfft(ir, n), n)[: len(x)]
+    body *= np.max(np.abs(x)) / (np.max(np.abs(body)) + 1e-12)
+    return x + wet * body
+
+
+def string_pluck(freq: float, duration: float, rng: np.random.Generator, *, pluck_pos: float,
+                 rolloff: float, inharmonicity: float, tau_fund: float, tau_5k: float,
+                 bend: float, bend_tc: float, vibrato_cents: float, vibrato_delay: float,
+                 detune_hz: float, pick_noise: float, pick_band: tuple[float, float],
+                 body: list[tuple[float, float]], body_wet: float, max_freq: float = 13000.0) -> np.ndarray:
+    """Modal model of a plucked string.
+
+    - Partials sit at k*f*sqrt(1 + B*k^2) (stiff-string inharmonicity B).
+    - Their amplitudes follow the pluck: sin(k*pi*pluck_pos) / k^rolloff, so a
+      pluck near the bridge (small pluck_pos) is bright and nasal.
+    - Each decays at 1/tau = b1 + b3*f^2 (losses grow with frequency), fitted so
+      the fundamental lasts `tau_fund` and 5 kHz lasts `tau_5k`.
+    - Two polarisations a fraction of a hertz apart give slow beating and a
+      two-stage decay.
+    - The pitch starts `bend` sharp and settles (tension modulation of a hard
+      pluck), then a left-hand vibrato of `vibrato_cents` fades in after
+      `vibrato_delay`.
+    - A short band-passed noise burst is the nail or plectrum leaving the
+      string, and the result is coloured by the instrument body's modes.
+    """
+    t = times(duration)
+    n = len(t)
+    contour = 1.0 + bend * np.exp(-t / bend_tc)
+    if vibrato_cents:
+        depth = vibrato_cents / 1200 * np.clip((t - vibrato_delay) / 0.15, 0, 1)
+        contour *= 2 ** (depth * np.sin(2 * np.pi * 5.6 * t))
+    phase = 2 * np.pi * np.cumsum(contour) / SR  # radians per Hz of partial frequency
+    b3 = (1 / tau_5k - 1 / tau_fund) / (5000.0 ** 2 - freq ** 2)
+    b1 = 1 / tau_fund - b3 * freq ** 2
+    out = np.zeros(n)
+    k = 1
+    while True:
+        fk = k * freq * np.sqrt(1 + inharmonicity * k * k)
+        if fk > max_freq:
+            break
+        amp = np.sin(k * np.pi * pluck_pos) / k ** rolloff
+        rate = b1 + b3 * fk ** 2
+        ph = rng.uniform(-0.3, 0.3)
+        out += amp * (0.62 * np.sin(fk * phase + ph) * np.exp(-rate * t)
+                      + 0.38 * np.sin((fk + detune_hz) * phase + ph) * np.exp(-rate * 0.55 * t))
+        k += 1
+    out /= np.max(np.abs(out)) + 1e-12
+    burst = fft_band(noise(rng, n), *pick_band) * decay(t, 0.0025)
+    out += pick_noise * burst / (np.max(np.abs(burst)) + 1e-12)
+    out *= np.clip(t / 0.0008, 0, 1)  # the pick lets go of the string over ~1 ms
+    return body_resonate(out, body, body_wet)
+
+
+GUZHENG_BODY = [(98.0, 0.08), (196.0, 0.06), (330.0, 0.05), (520.0, 0.035), (880.0, 0.02),
+                (1450.0, 0.012), (2600.0, 0.006)]  # long box zither: low, warm modes
+PIPA_BODY = [(185.0, 0.03), (420.0, 0.025), (760.0, 0.018), (1250.0, 0.012), (2100.0, 0.008),
+             (3300.0, 0.005)]  # small pear-shaped lute: higher, tighter modes
+
+
+def guzheng(freq: float, duration: float, rng: np.random.Generator, tau: float = 0.55,
+            vibrato_cents: float = 12.0) -> np.ndarray:
+    """Guzheng: steel string plucked near the bridge with a fingerpick (a bright
+    'ting'), a long shimmering ring with the left hand's vibrato, warm long box."""
+    return string_pluck(freq, duration, rng, pluck_pos=0.13, rolloff=1.15, inharmonicity=4e-5,
+                        tau_fund=tau, tau_5k=0.05, bend=0.008, bend_tc=0.04,
+                        vibrato_cents=vibrato_cents, vibrato_delay=0.12, detune_hz=0.6,
+                        pick_noise=0.35, pick_band=(2500.0, 10000.0), body=GUZHENG_BODY, body_wet=0.45)
+
+
+def pipa(freq: float, duration: float, rng: np.random.Generator, tau: float = 0.28) -> np.ndarray:
+    """Pipa: plucked very near the bridge with a hard plectrum, so it is nasal
+    and twangy with a woody 'tak'; shorter ring, a quicker pitch settle."""
+    return string_pluck(freq, duration, rng, pluck_pos=0.09, rolloff=0.95, inharmonicity=1.5e-4,
+                        tau_fund=tau, tau_5k=0.03, bend=0.012, bend_tc=0.02,
+                        vibrato_cents=0.0, vibrato_delay=0.0, detune_hz=0.3,
+                        pick_noise=0.6, pick_band=(1200.0, 7000.0), body=PIPA_BODY, body_wet=0.6)
+
+
+def dizi(freq: np.ndarray | float, duration: float, rng: np.random.Generator, buzz: float = 0.5) -> np.ndarray:
+    """Dizi (bamboo flute with a buzzing membrane): a breathy tone whose dimo
+    membrane adds a reedy, bright edge (odd-heavy upper harmonics)."""
+    t = times(duration)
+    n = len(t)
+    f = np.broadcast_to(np.asarray(freq, dtype=float), (n,))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = np.sin(ph) + 0.3 * np.sin(2 * ph) + 0.12 * np.sin(3 * ph)
+    membrane = np.tanh(3.0 * np.sin(ph)) - np.sin(ph) * 0.9  # bright odd harmonics
+    breath = fft_band(noise(rng, n), 1500, 7000) * 0.12
+    return tone + buzz * membrane + breath
+
+
+def opera_gong(freq: float, duration: float, glide_from: float, glide_tc: float, tc: float = 0.5) -> np.ndarray:
+    """Peking-opera gong: the small gong (xiaoluo) slides UP into its pitch after
+    the strike (glide_from < 1), the big gong (daluo) sags DOWN (glide_from > 1)."""
+    t = times(duration)
+    contour = 1.0 + (glide_from - 1.0) * np.exp(-t / glide_tc)
+    partials = [(1.0, 1.0, 1.0), (1.52, 0.35, 0.5), (2.03, 0.3, 0.45), (2.68, 0.18, 0.3), (3.4, 0.12, 0.2)]
+    out = np.zeros_like(t)
+    for ratio, amp, tc_mult in partials:
+        out += amp * osc(freq * ratio * contour, len(t)) * decay(t, tc * tc_mult)
+    return out * np.clip(t / 0.002, 0, 1)
+
+
+def cymbal(rng: np.random.Generator, duration: float, tc: float, low: float = 3000.0) -> np.ndarray:
+    """Small Chinese cymbals (bo / nao): a dense cloud of inharmonic metal
+    partials over high noise."""
+    t = times(duration)
+    out = fft_band(noise(rng, len(t)), low, 14000) * 0.6
+    for f in rng.uniform(low, low * 3.2, 40):
+        out += 0.08 * osc(f, len(t), rng.uniform(0, 2 * np.pi))
+    return out * decay(t, tc) * np.clip(t / 0.001, 0, 1)
+
+
+def bangu(rng: np.random.Generator) -> np.ndarray:
+    """Bangu, the opera's small clapper drum: a dry, high, tight crack."""
+    t = times(0.08)
+    skin = osc(640.0 * (1 + 0.3 * np.exp(-t / 0.004)), len(t)) * decay(t, 0.014)
+    crack = fft_band(noise(rng, len(t)), 1200, 7000) * decay(t, 0.004)
+    return (skin + crack * 0.8) * np.clip(t / 0.0005, 0, 1)
+
+
 def play_phrase(notes: list[tuple[str, float]], beat: float, voice: Callable[[float, float], np.ndarray],
                 total: float, start: float = 0.0, gain: float = 1.0) -> np.ndarray:
     """Render a list of (note, beats) with `voice(freq, length_seconds)`."""
@@ -277,13 +415,16 @@ def swing_charge(rng: np.random.Generator) -> np.ndarray:
 
 
 def swing_release(rng: np.random.Generator) -> np.ndarray:
-    """Club whoosh: noise through a band-pass sweeping up then down, in about
-    the Swing recovery time (0.3 s)."""
+    """Club whoosh like a wushu staff: noise through a band-pass sweeping up then
+    down, in about the Swing recovery time (0.3 s), plus a narrow hollow
+    'whoo' riding an octave under the sweep, the air whistling past bamboo."""
     t = times(0.32)
     centre = 700 + 2600 * np.sin(np.pi * np.clip(t / 0.26, 0, 1)) ** 1.5
     body = fft_band(svf_bandpass(noise(rng, len(t)), centre, q=2.2), 300, 5500)
+    hollow = svf_bandpass(noise(rng, len(t)), centre * 0.5, q=14.0)
+    hollow *= np.max(np.abs(body)) / (np.max(np.abs(hollow)) + 1e-12)
     env = swell(t, 0.11, rise_power=2.0, fall_tc=0.05)
-    return body * env
+    return (body + 0.4 * hollow) * env
 
 
 def _hit(rng: np.random.Generator, tok_note: str, thump_hz: float, tok_tc: float) -> np.ndarray:
@@ -328,6 +469,54 @@ def hit_full(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+# Hit notes: the tonal layer over hit_N. The key's pentatonic (D minor
+# pentatonic = the F-gong scale gong-shang-jiao-zhi-yu, F G A C D, starting on
+# yu) from D3; the hit notes climb D4 .. D6, two octaves. The lower octave is
+# only used under the glissandos.
+PENTATONIC = ["D3", "F3", "G3", "A3", "C4",
+              "D4", "F4", "G4", "A4", "C5",
+              "D5", "F5", "G5", "A5", "C6", "D6"]
+HIT_NOTE_FIRST = PENTATONIC.index("D4")
+HIT_NOTE_COUNT = len(PENTATONIC) - HIT_NOTE_FIRST  # 11: hit_note_0 (D4) .. hit_note_10 (D6)
+HIT_NOTE_SECONDS = 0.8
+HIT_GLISS_SECONDS = 1.05
+GLISS_STRINGS = 7        # open strings swept on the way up to the note
+GLISS_STEP = 0.022       # seconds between strings
+STRUM_STEP = 0.012       # seconds between the pipa's strings in a strum
+
+
+def hit_note_name(index: int) -> str:
+    return PENTATONIC[HIT_NOTE_FIRST + index]
+
+
+def hit_note(index: int, rng: np.random.Generator) -> np.ndarray:
+    """One guzheng pluck on step `index` of the climbing scale: bright fingerpick
+    attack, ringing steel string with a little vibrato, warm box."""
+    return guzheng(pitch(hit_note_name(index)), HIT_NOTE_SECONDS, rng)
+
+
+def hit_gliss(index: int, rng: np.random.Generator) -> np.ndarray:
+    """Fully charged Swing (spin) or Signature hit on step `index`: a pipa strum
+    of open fourths on the impact, then a guzheng glissando sweeping the open
+    pentatonic strings up to the note, which rings with an octave under it."""
+    out = silence(HIT_GLISS_SECONDS)
+    top = HIT_NOTE_FIRST + index
+    # pipa 'sao' strum, low to high, on the impact: notes 5, 3 and 2 steps under
+    # the target (an octave, a fifth-ish and a fourth-ish below: open, quartal)
+    for i, step in enumerate((5, 3, 2)):
+        place(out, pipa(pitch(PENTATONIC[top - step]), 0.6, rng), i * STRUM_STEP, 0.55 - 0.08 * i)
+    # guzheng gliss: the strings under the target, softer and shorter, growing
+    lowest = max(0, top - GLISS_STRINGS)
+    start = 0.03
+    for i, s in enumerate(range(lowest, top)):
+        gain = 0.18 + 0.32 * i / max(1, top - lowest - 1)
+        place(out, guzheng(pitch(PENTATONIC[s]), 0.45, rng, tau=0.2, vibrato_cents=0.0), start + i * GLISS_STEP, gain)
+    land = start + (top - lowest) * GLISS_STEP
+    place(out, guzheng(pitch(PENTATONIC[top]), HIT_GLISS_SECONDS - land, rng, tau=0.6, vibrato_cents=16.0), land, 1.0)
+    place(out, guzheng(pitch(PENTATONIC[top - 5]), HIT_GLISS_SECONDS - land, rng, tau=0.6), land, 0.4)
+    return out
+
+
 def brace(rng: np.random.Generator) -> np.ndarray:
     """Legacy, unused in game (Brace was replaced by Parry). Sumo stomp:
     foot slap, deep floor thud and a puff of dust."""
@@ -343,14 +532,17 @@ def brace(rng: np.random.Generator) -> np.ndarray:
 
 
 def dodge(rng: np.random.Generator) -> np.ndarray:
-    """Cloth swish over the Dodge time (0.25 s): two quick band-passed noise
-    flutters, rising then settling."""
+    """Silk robe swish over the Dodge time (0.25 s): a band-passed noise
+    flutter rising then settling, and the sleeve snapping taut at the end."""
     t = times(0.28)
     centre = 1800 + 2200 * np.sin(np.pi * np.clip(t / 0.24, 0, 1))
     flutter = 0.75 + 0.25 * np.sin(2 * np.pi * 38 * t)  # fabric flap
     swish = fft_band(svf_bandpass(noise(rng, len(t)), centre, q=1.4), 500, 6000) * flutter
     env = swell(t, 0.07, rise_power=1.5, fall_tc=0.06)
-    return swish * env
+    out = swish * env
+    snap = fft_band(noise(rng, len(t)), 1500, 6000) * attack_decay(t, 0.001, 0.008)
+    place(out, snap, 0.15, 0.35 * np.max(np.abs(out)) / (np.max(np.abs(snap)) + 1e-12))
+    return out
 
 
 def knockback(rng: np.random.Generator) -> np.ndarray:
@@ -364,22 +556,33 @@ def knockback(rng: np.random.Generator) -> np.ndarray:
 
 
 def ring_out(rng: np.random.Generator) -> np.ndarray:
-    """Falling whistle from D6 down past D4 (about the 0.9 s fall), then a
-    distant soft splash/poof."""
+    """Falling dizi: a quick grace flick up to A6, then the buzzing bamboo flute
+    slides down from A6 past D4 (about the 0.9 s fall), darkening as it goes;
+    then a distant plop and splash in the lake under the Arena."""
     t = times(1.5)
     out = np.zeros_like(t)
     fall_len = 0.9
     tf = times(fall_len)
-    f = sweep(NOTE["D6"] * 1.5, NOTE["D4"] * 0.9, len(tf)) * (1 + 0.012 * np.sin(2 * np.pi * 7 * tf))
+    grace = 1 + 0.12 * np.exp(-tf / 0.025)  # a flicked upper grace note into the fall
+    f = sweep(NOTE["D6"] * 1.5, NOTE["D4"] * 0.9, len(tf)) * grace * (1 + 0.012 * np.sin(2 * np.pi * 7 * tf))
     env = np.clip(tf / 0.03, 0, 1) * (1 - 0.6 * tf / fall_len)
-    whistle = (osc(f, len(tf)) + 0.1 * osc(2 * f, len(tf))) * env
+    whistle = dizi(f, fall_len, rng, buzz=0.35) * env
+    whistle = fft_band(whistle, 200, 7000)
     whistle[-int(0.04 * SR):] *= np.linspace(1, 0, int(0.04 * SR))
-    place(out, whistle, 0.0, 0.8)
+    place(out, whistle / np.max(np.abs(whistle)), 0.0, 0.8)
+    # the plop: a bubble's pitch rising as it closes, a low gulp and a splash
     tp = times(0.6)
-    poof = fft_band(noise(rng, len(tp)), 150, 1800) * attack_decay(tp, 0.015, 0.12)
-    poof += body_thump(110.0, 60.0, 0.6, 0.08) * 0.6
-    splash = fft_band(noise(rng, len(tp)), 1500, 5000) * attack_decay(tp, 0.01, 0.07) * 0.35
-    place(out, reverb(poof + splash, rng, 0.6, 0.15, wet=0.6, brightness=2500), 0.9, 0.55)
+    bubble = osc(sweep(420.0, 1150.0, len(tp)), len(tp)) * attack_decay(tp, 0.003, 0.035)
+    gulp = body_thump(140.0, 70.0, 0.6, 0.06)
+    splash = fft_band(noise(rng, len(tp)), 1200, 6000) * attack_decay(tp, 0.012, 0.09)
+    drops = silence(0.6)
+    for i in range(6):  # droplets falling back
+        at = 0.08 + 0.05 * i + rng.uniform(0, 0.03)
+        f0 = rng.uniform(1400, 2600)
+        td = times(0.04)
+        place(drops, osc(sweep(f0, f0 * 1.6, len(td)), len(td)) * decay(td, 0.008), at, 0.25 * 0.8 ** i)
+    plop = 0.7 * bubble + 0.6 * gulp + 0.45 * splash + drops
+    place(out, reverb(plop, rng, 0.6, 0.15, wet=0.5, brightness=3000), 0.9, 0.5)
     return out
 
 
@@ -405,9 +608,10 @@ PARRY_DRIVE = 2.2  # how hard the parry is pushed into saturation
 def parry(rng: np.random.Generator) -> np.ndarray:
     """Successful Parry: the reward sound. A hard broadband crack, a bright
     inharmonic blade 'shing' (bell partials on A6 plus a falling noise sheen),
-    a low body thump, a short ring tail tuned to A5 + D6, and a quick whoosh of
-    the Swing being thrown back at the attacker."""
-    total = 0.62
+    a splash of small cymbals, a low body thump, a ring tail from a Peking-opera
+    small gong sliding up into A5 (with D6), and a quick whoosh of the Swing
+    being thrown back at the attacker."""
+    total = 0.7
     t = times(total)
     out = np.zeros_like(t)
     # hard transient: two stacked clicks, the second brighter
@@ -427,12 +631,13 @@ def parry(rng: np.random.Generator) -> np.ndarray:
     place(out, sheen, 0.0, 1.1)
     # low body thump so it has weight under the brightness
     place(out, body_thump(190.0, 75.0, 0.3, 0.06), 0.001, 0.8)
-    # bright ring tail in key: A5 and D6, a touch of octave, slow beat for shimmer
-    ring = np.zeros_like(t)
-    for note, amp in (("A5", 0.55), ("D6", 0.45)):
-        f = NOTE[note]
-        ring += amp * (osc(f, len(t)) + 0.25 * osc(2 * f * 1.001, len(t))) * attack_decay(t, 0.004, 0.16)
-    place(out, ring * (1 + 0.15 * np.sin(2 * np.pi * 7.0 * t)), 0.0, 0.6)
+    # small cymbals (bo) clashing with the blade: a short bright metal splash
+    place(out, cymbal(rng, total, 0.07, low=3500.0), 0.0, 0.45)
+    # ring tail in key: a Peking-opera small gong (xiaoluo) that slides UP into
+    # A5 after the strike, the opera's 'jing!', with a quieter D6 over it
+    luo = opera_gong(NOTE["A5"], total, glide_from=0.86, glide_tc=0.06, tc=0.22)
+    luo += 0.4 * opera_gong(NOTE["D6"], total, glide_from=0.9, glide_tc=0.05, tc=0.16)
+    place(out, luo * (1 + 0.12 * np.sin(2 * np.pi * 7.0 * t)), 0.0, 0.6)
     # whoosh of the Swing being thrown back: band-pass sweeping up then away
     tw = times(0.26)
     centre = 900 + 3200 * np.sin(np.pi * np.clip(tw / 0.24, 0, 1)) ** 1.2
@@ -538,28 +743,47 @@ def round_start(rng: np.random.Generator) -> np.ndarray:
 
 
 def sudden_death(rng: np.random.Generator) -> np.ndarray:
-    """Sudden death: accelerating taiko roll that swells like an alarm, under
-    the whole rising call climbing to a held D6, ending on a big taiko hit."""
+    """Sudden death, Peking-opera style: the bangu clapper drum rolls and
+    accelerates like an alarm, small cymbals (bo) build under it with taiko
+    pushing the downbeats, while dizi and guzheng climb the whole rising call to
+    a held D6; it lands on a big opera gong (daluo) sagging down, with a taiko."""
     total = 2.9
     left = silence(total)
     right = silence(total)
     at, gap, i = 0.0, 0.2, 0
     while at < 1.9:
-        gain = 0.35 + 0.5 * at / 1.9
-        drum = taiko(rng, 80.0 if i % 2 == 0 else 95.0, 0.4, 0.12)
-        place(left if i % 2 == 0 else right, drum, at, gain)
-        place(right if i % 2 == 0 else left, drum, at, gain * 0.5)
+        gain = 0.3 + 0.55 * at / 1.9
+        place(left if i % 2 == 0 else right, bangu(rng), at, gain)
+        place(right if i % 2 == 0 else left, bangu(rng), at, gain * 0.45)
+        if i % 4 == 0:
+            drum = taiko(rng, 80.0, 0.4, 0.12)
+            place(left, drum, at, gain * 0.8)
+            place(right, drum, at, gain * 0.8)
         at += gap
-        gap = max(0.07, gap * 0.9)
+        gap = max(0.06, gap * 0.9)
         i += 1
-    big = taiko(rng, 62.0, 1.0, 0.3) * 1.3 + gong(NOTE["D3"], 1.0) * 0.3
+    swell_len = 1.9
+    ts = times(swell_len)
+    rise = (ts / swell_len) ** 2.5 * 0.35
+    place(left, cymbal(rng, swell_len, 10.0, low=3000.0) * rise, 0.05)
+    place(right, cymbal(rng, swell_len, 10.0, low=3200.0) * rise, 0.05)  # its own cloud, for width
+    big = taiko(rng, 62.0, 1.0, 0.3) * 1.2
+    big += opera_gong(NOTE["D3"] * 2, 1.0, glide_from=1.06, glide_tc=0.25, tc=0.45) * 0.55
+    big += cymbal(rng, 1.0, 0.25, low=2500.0) * 0.35
     place(left, big, 1.95)
-    place(right, big, 1.95)
+    place(right, big, 1.95, 0.95)
     beat = 0.24
     call = [("D5", 1), ("F5", 1), ("G5", 1), ("A5", 1), ("C6", 1), ("D6", 3)]
-    flute_line = play_phrase(call, beat, lambda f, d: flute(f * 0.5, d, rng, 0.012), total, start=0.5)
-    koto_line = play_phrase(call, beat, lambda f, d: koto(f, 0.8, 0.8, 0.3), total, start=0.5)
-    mix = stereo(left, right) + pan(flute_line, 0.25) * 0.35 + pan(koto_line, -0.3) * 0.4
+
+    def dizi_note(f: float, d: float) -> np.ndarray:
+        tn = times(d)
+        vib = 1 + 0.012 * np.clip((tn - 0.15) / 0.15, 0, 1) * np.sin(2 * np.pi * 5.5 * tn)
+        env = np.clip(tn / 0.03, 0, 1) * np.clip((d - tn) / 0.06, 0, 1)
+        return dizi(f * vib, d, rng, buzz=0.3) * env
+
+    flute_line = play_phrase(call, beat, dizi_note, total, start=0.5)
+    zheng_line = play_phrase(call, beat, lambda f, d: guzheng(f, 0.8, rng, tau=0.4), total, start=0.5)
+    mix = stereo(left, right) + pan(flute_line, 0.25) * 0.22 + pan(zheng_line, -0.3) * 0.45
     return np.stack([reverb(mix[:, c], rng, 1.0, 0.25, 0.22) for c in range(2)], axis=1)
 
 
@@ -648,18 +872,24 @@ def twist(rng: np.random.Generator) -> np.ndarray:
 # --- UI (mono) ------------------------------------------------------------------
 
 def ui_click(rng: np.random.Generator) -> np.ndarray:
-    """Menu click: a tiny high wood block on A6 with a crisp transient."""
-    out = wood_tok(NOTE["A6"], 0.07, 0.008)
-    place(out, click(rng, 0.004, 3000, 9000), 0.0, 0.5)
+    """Menu click: a soft muyu (temple wooden fish) tap on D6: a hollow
+    cavity tone that drops a hair in pitch, a faint upper shell mode and a
+    rounded (not crisp) mallet transient."""
+    t = times(0.08)
+    f = NOTE["D6"] * (1 + 0.03 * np.exp(-t / 0.004))
+    hollow = osc(f, len(t)) * attack_decay(t, 0.0015, 0.018)
+    shell = 0.22 * osc(f * 2.42, len(t)) * decay(t, 0.006) + 0.1 * osc(f * 3.9, len(t)) * decay(t, 0.003)
+    out = hollow + shell
+    place(out, fft_band(click(rng, 0.004, 800, 5000), high=5000), 0.0, 0.25)
     return out
 
 
 def ui_join(rng: np.random.Generator) -> np.ndarray:
-    """A friend joined the Room: two bright koto plucks, D5 then A5."""
+    """A friend joined the Room: two bright guzheng plucks, D5 then A5."""
     total = 0.6
     out = silence(total)
-    place(out, koto(NOTE["D5"], 0.6, 0.75, 0.2), 0.0)
-    place(out, koto(NOTE["A5"], 0.5, 0.75, 0.2), 0.1)
+    place(out, guzheng(NOTE["D5"], 0.6, rng, tau=0.3, vibrato_cents=0.0), 0.0)
+    place(out, guzheng(NOTE["A5"], 0.5, rng, tau=0.3), 0.1)
     place(out, wood_tok(NOTE["D6"] * 2, 0.05, 0.01), 0.1, 0.15)
     return out
 
@@ -693,7 +923,39 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "ui_click": (ui_click, 0.02),
     "ui_join": (ui_join, 0.1),
 }
+for _i in range(HIT_NOTE_COUNT):
+    EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
+for _i in range(HIT_NOTE_COUNT):
+    EFFECTS[f"hit_gliss_{_i}"] = ((lambda i: lambda rng: hit_gliss(i, rng))(_i), 0.2)
 LOOPS = {"swing_charge"}
+
+
+# The hit notes play one after another in a run, so they are matched by
+# loudness instead of by peak: each is scaled to the same weighted RMS, then any
+# pick transient over the ceiling is soft-limited. Peaks land at or a few dB
+# under -1 dBFS, depending on how spiky the note's attack is.
+LEVELLED_PREFIXES = ("hit_note_", "hit_gliss_")
+LEVELLED_LOUDNESS_DB = -14.5    # weighted RMS over the first LOUDNESS_WINDOW
+LOUDNESS_WINDOW = 0.3
+LIMIT_KNEE = 0.55               # fraction of the ceiling where the soft limiter starts
+
+
+def loudness_db(x: np.ndarray) -> float:
+    """Rough perceived loudness: RMS after a gentle high-pass at 500 Hz (the ear
+    hears low notes as quieter, like A-weighting) over the start of the sound."""
+    head = x[: int(LOUDNESS_WINDOW * SR)]
+    return float(20 * np.log10(np.sqrt(np.mean(fft_band(head, low=500.0, slope=1.0) ** 2)) + 1e-12))
+
+
+def soft_limit(x: np.ndarray, ceiling: float, knee: float) -> np.ndarray:
+    """Leave samples under knee*ceiling alone; bend everything above smoothly so
+    nothing exceeds the ceiling."""
+    th = knee * ceiling
+    mag = np.abs(x)
+    over = mag > th
+    y = x.copy()
+    y[over] = np.sign(x[over]) * (th + (ceiling - th) * np.tanh((mag[over] - th) / (ceiling - th)))
+    return y
 
 
 def render(name: str) -> np.ndarray:
@@ -705,7 +967,11 @@ def render(name: str) -> np.ndarray:
             x = fade(x, 0.003, fade_out)
         else:
             x = np.stack([fade(x[:, c], 0.003, fade_out) for c in range(x.shape[1])], axis=1)
-    x *= 10 ** (PEAK_DBFS / 20) / np.max(np.abs(x))
+    ceiling = 10 ** (PEAK_DBFS / 20)
+    if name.startswith(LEVELLED_PREFIXES):
+        x *= 10 ** ((LEVELLED_LOUDNESS_DB - loudness_db(x)) / 20)
+        return soft_limit(x, ceiling, LIMIT_KNEE)
+    x *= ceiling / np.max(np.abs(x))
     return x
 
 
@@ -740,6 +1006,7 @@ def analyse(name: str, path: Path) -> dict:
         "name": name,
         "ch": raw.shape[1],
         "dur": len(raw) / SR,
+        "loud": loudness_db(mono),
         "peak": 20 * np.log10(peak),
         "rms": 20 * np.log10(rms),
         "attack": np.argmax(np.abs(raw).max(axis=1)) / SR * 1000,
@@ -752,6 +1019,41 @@ def analyse(name: str, path: Path) -> dict:
         # loop seam: percentile of the last->first jump among all sample steps
         "seam": float((np.abs(np.diff(raw, axis=0)).max(axis=1) < np.abs(raw[0] - raw[-1]).max()).mean() * 100),
     }
+
+
+def estimate_f0(path: Path, start: float, end: float, low: float = 150.0, high: float = 1500.0) -> float:
+    """Fundamental by harmonic product spectrum over [start, end] s, refined by
+    parabolic interpolation on the plain spectrum."""
+    mono = read_wav(path).mean(axis=1)[int(start * SR):int(end * SR)]
+    n = 1 << 19
+    spec = np.abs(np.fft.rfft(mono * np.hanning(len(mono)), n))
+    freqs = np.fft.rfftfreq(n, 1 / SR)
+    hps = spec.copy()
+    for h in (2, 3, 4):
+        hps[: len(spec) // h] *= spec[::h][: len(spec) // h]
+    band = (freqs >= low) & (freqs <= high)
+    i = int(np.flatnonzero(band)[np.argmax(hps[band])])
+    a, b, c = np.log(spec[i - 1: i + 2] + 1e-12)
+    return float(freqs[i] + (a - c) / (2 * (a - 2 * b + c)) * (freqs[1] - freqs[0]))
+
+
+def pitch_report(names: list[str]) -> None:
+    """Check each hit note (and the landing note of each glissando) sits on the scale."""
+    rows = [n for n in names if n.startswith(("hit_note_", "hit_gliss_"))]
+    if not rows:
+        return
+    print("\nhit-note pitch check (cents off the target; |c| < 15 passes)")
+    print(f"{'file':<14}{'target':>7}{'want Hz':>9}{'got Hz':>9}{'cents':>7}  ok")
+    for name in rows:
+        index = int(name.rsplit("_", 1)[1])
+        target = hit_note_name(index)
+        want = pitch(target)
+        if name.startswith("hit_note_"):
+            got = estimate_f0(OUT_DIR / f"{name}.wav", 0.04, 0.45)
+        else:  # after the landing, near the target only (the chord rings under it)
+            got = estimate_f0(OUT_DIR / f"{name}.wav", 0.35, 0.9, want * 0.94, want * 1.06)
+        cents = 1200 * np.log2(got / want)
+        print(f"{name:<14}{target:>7}{want:>9.1f}{got:>9.1f}{cents:>7.1f}  {'yes' if abs(cents) < 15 else 'NO'}")
 
 
 def main(argv: list[str]) -> int:
@@ -768,13 +1070,14 @@ def main(argv: list[str]) -> int:
         path = OUT_DIR / f"{name}.wav"
         write_wav(path, render(name))
         rows.append(analyse(name, path))
-    print(f"{'file':<14}{'ch':>3}{'dur s':>7}{'peak':>7}{'rms':>7}{'atk ms':>8}{'centr Hz':>9}"
-          f"{'1-5k %':>7}{'clip':>5}{'dc':>9}{'start':>6}{'end':>5}{'seam':>6}")
+    print(f"{'file':<15}{'ch':>3}{'dur s':>7}{'peak':>7}{'rms':>7}{'atk ms':>8}{'centr Hz':>9}"
+          f"{'1-5k %':>7}{'loud':>6}{'clip':>5}{'dc':>9}{'start':>6}{'end':>5}{'seam':>6}")
     print("(seam = percentile of the end->start jump among sample steps; under ~99 means no click when looped)")
     for r in rows:
-        print(f"{r['name']:<14}{r['ch']:>3}{r['dur']:>7.3f}{r['peak']:>7.1f}{r['rms']:>7.1f}{r['attack']:>8.1f}"
-              f"{r['centroid']:>9.0f}{r['band']:>7.0f}{r['clip']:>5}{r['dc']:>9.1e}{r['start']:>6}{r['end']:>5}"
+        print(f"{r['name']:<15}{r['ch']:>3}{r['dur']:>7.3f}{r['peak']:>7.1f}{r['rms']:>7.1f}{r['attack']:>8.1f}"
+              f"{r['centroid']:>9.0f}{r['band']:>7.0f}{r['loud']:>6.1f}{r['clip']:>5}{r['dc']:>9.1e}{r['start']:>6}{r['end']:>5}"
               f"{r['seam']:>6.0f}")
+    pitch_report(names)
     return 0
 
 

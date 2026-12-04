@@ -17,7 +17,8 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Main motif ("the Zoon call")**, in beats:
   `D5 ½ · F5 ½ · G5 1 · A5 ½ · C6 ½ · A5 1 | G5 ½ · F5 ½ · D5 2`
   Two bars of 4/4: a rising call and a falling answer. Every track quotes it, varies it or plays it in a different rhythm.
-- **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass.
+- **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish).
+- **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Tempos:** menu and Room 96 BPM, Round 132 BPM.
 
 ## Music
@@ -63,32 +64,45 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 
 ## Sound effects
 
-Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Every file peaks at -1 dBFS, so balance loudness on the bus or per player.
+Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Every file peaks at -1 dBFS, so balance loudness on the bus or per player. The exception is the hit notes: they play in a run, so they are matched by loudness instead (the same weighted RMS, -14.5 dB) and peak between -1 and -4 dBFS. The script prints an analysis table and a pitch check of every hit note against the scale.
+
+### Hit notes
+
+Every Swing a Fighter lands (and every Signature hit) plucks a note on top of the hit's impact body (`hit_N` or `hit_full`), and each further hit by the same attacker plucks the next note up the pentatonic, so a flurry climbs:
+
+`hit_note_0` D4 · F4 · G4 · A4 · C5 · D5 · F5 · G5 · A5 · C6 · `hit_note_10` D6 (two octaves; the top note repeats).
+
+- **The run** is counted per attacker in the client (`Sfx.play_hit_note`, `scripts/client/sfx.gd`). It steps up once per hit, starts again at the bottom after 2 s (`Sfx.HIT_RUN_RESET`) without landing a hit or in a new Round, and several hits by one attacker on the same tick (a spin catching two Fighters) share one note. A Twist's hits (falling coconuts) have no attacker and play no note.
+- **Normal hit:** `hit_note_N`, a guzheng pluck at -6 dB under the impact.
+- **Big hit** (fully charged spin, or a Signature hit): `hit_gliss_N` at -5 dB instead, a pipa strum on the impact, then a guzheng glissando up the open strings landing on the note about 0.18 s later.
+- No pitch randomisation on these: they are tuned to the key.
 
 | File | When it plays | Length | Playback note |
 |---|---|---|---|
 | `swing_charge.wav` | While a Fighter charges a Swing | 1.0 s | Loop. Client sets `pitch_scale` from charge, e.g. `lerp(0.8, 1.6, charge)`; stop on release or Dodge |
-| `swing_release.wav` | Swing released (CHARGING → SWING) | 0.32 s | Optionally scale volume with released charge |
-| `hit_1.wav`, `hit_2.wav`, `hit_3.wav` | A Swing connects | 0.32 s | Pick a random variant; small random `pitch_scale` (0.95–1.05) |
-| `hit_full.wav` | A fully charged Swing (charge ≥ `Rules.FULL_CHARGE` = 0.999) connects | 0.55 s | Use instead of `hit_N` |
-| `parry.wav` | A Parry succeeds: a Swing lands inside the Parry window and is turned back on the attacker | 0.62 s | The loudest-feeling gameplay sound (bright metal clang + thump + A5/D6 ring + throw-back whoosh); play at full volume, no pitch randomisation (the ring is tuned to the key) |
+| `swing_release.wav` | Swing released (CHARGING → SWING) | 0.32 s | Wushu-staff whoosh: a sweeping band-passed rush plus a narrow hollow "whoo" an octave under it. Optionally scale volume with released charge |
+| `hit_1.wav`, `hit_2.wav`, `hit_3.wav` | A Swing connects | 0.32 s | The impact body (wood tok + thump). Pick a random variant; small random `pitch_scale` (0.95–1.05). The hit note plays on top |
+| `hit_full.wav` | A fully charged Swing (charge ≥ `Rules.FULL_CHARGE` = 0.999) connects | 0.55 s | Use instead of `hit_N`; `hit_gliss_N` plays on top |
+| `hit_note_0.wav` … `hit_note_10.wav` | The tonal layer of a landed hit: the attacker's Nth hit in a run (see [Hit notes](#hit-notes)) | 0.8 s | Guzheng pluck on D4 … D6: fingerpick 'ting', steel string with a slight pitch settle and a delayed left-hand vibrato, warm long box. Play at -6 dB, no pitch randomisation |
+| `hit_gliss_0.wav` … `hit_gliss_10.wav` | A spin or Signature hit, in place of `hit_note_N` | 1.05 s | Pipa strum of open fourths under the note on the impact, then a guzheng glissando of up to 7 open strings landing on note N with its octave below. Play at -5 dB |
+| `parry.wav` | A Parry succeeds: a Swing lands inside the Parry window and is turned back on the attacker | 0.70 s | The loudest-feeling gameplay sound: bright blade clang and "shing", a splash of small cymbals (bo), a thump, a Peking-opera small gong (xiaoluo) whose ring slides up into A5 (with D6), and the throw-back whoosh. Play at full volume, no pitch randomisation (the ring is tuned to the key) |
 | `parry_miss.wav` | A Parry window closes without catching a Swing (the Fighter is briefly open) | 0.25 s | Quiet character: play about -8 dB; small random `pitch_scale` (0.95–1.05) |
 | `signature.wav` | A Fighter uses their Signature move | 0.42 s | Generic fallback: the animal's own `voice/<animal>_signature.wav` plays in its place (see [Voice](#voice)); rising whoosh lands on a taiko + koto D at 0.07 s |
 | `signature_ready.wav` | A Fighter's Signature cooldown finishes | 0.30 s | Soft D6 → A6 chime; play about -12 dB, only to the owning player (non-positional) |
 | `impact_thud.wav` | Heavy ground slam: dropped objects (e.g. a Twist's falling coconuts) and ground-pound shockwaves | 0.60 s | Random `pitch_scale` 0.85–1.1 for size; can play with `hit_N` |
 | `brace.wav` | Unused (legacy): Brace was replaced by Parry | 0.45 s | Kept for now; not played. Could be reused as a sumo stomp |
-| `dodge.wav` | Fighter starts a Dodge | 0.28 s | Small random `pitch_scale` |
+| `dodge.wav` | Fighter starts a Dodge (not wired yet: the round reports no dodge event) | 0.28 s | Silk robe swish ending in the sleeve snapping taut. Small random `pitch_scale` |
 | `knockback.wav` | Fighter starts Knockback | 0.38 s | Play with the hit; about -6 dB |
-| `ring_out.wav` | Fighter leaves the Arena (FALLING) | 1.5 s | Falling whistle about 0.9 s, then a distant poof; about -6 dB. Plays together with the animal's `voice/<animal>_ring_out.wav` |
+| `ring_out.wav` | Fighter leaves the Arena (FALLING) | 1.5 s | A flicked grace note, then a buzzing dizi sliding down from A6 past D4 (about 0.9 s), then a distant plop and splash into the lake (rising bubble, gulp, droplets); about -6 dB. Plays together with the animal's `voice/<animal>_ring_out.wav` |
 | `edge_crumble.wav` | Arena edge crumbling during Sudden death | 1.1 s | Repeat every 1–2 s while the edge shrinks, random `pitch_scale` 0.9–1.1 |
 | `round_start.wav` | Alternative Round start stinger (the game plays `voice/round_hajime.wav` instead) | 1.9 s | Stinger, stereo, not 3D. Kept as a wordless alternative |
-| `sudden_death.wav` | Sudden death begins | 2.9 s | Stinger; duck the Round music under it |
+| `sudden_death.wav` | Sudden death begins | 2.9 s | Stinger, Peking-opera style: an accelerating bangu clapper-drum roll with taiko on the downbeats and a swelling cymbal cloud, dizi and guzheng climbing the call D5 F5 G5 A5 C6 to a held D6, landing on a big opera gong (daluo, pitch sagging down from D4) with a taiko. Duck the Round music under it |
 | `round_win.wav` | A Fighter wins the Round | 1.9 s | Stinger |
 | `match_win.wav` | A Fighter wins the Match | 3.0 s | Stinger: the full Zoon call; stop the music first |
 | `draw.wav` | Round ends in a Draw | 1.4 s | Stinger |
 | `twist.wav` | A Twist begins (a random happening mid-Round, such as falling coconuts or an earthquake) | 1.5 s | Stinger, stereo, not 3D: big low gong (D2 + D3) and taiko, then the rising call fragment D5 F5 G5 A5 on flute; duck the Round music about 4 dB under it |
-| `ui_click.wav` | Menu and Room button presses | 0.07 s | Non-positional |
-| `ui_join.wav` | A friend joined the Room | 0.6 s | Non-positional |
+| `ui_click.wav` | Menu and Room button presses | 0.08 s | Soft muyu (temple wooden fish) tap on D6. Non-positional; the client plays it at -3 dB |
+| `ui_join.wav` | A friend joined the Room | 0.6 s | Two guzheng plucks, D5 then A5. Non-positional |
 
 ## Voice
 

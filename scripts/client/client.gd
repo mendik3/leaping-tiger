@@ -356,6 +356,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			else:
 				_sfx.play("hit_%d" % _rng.randi_range(1, 3), 0.0, _rng.randf_range(0.95, 1.05))
 			_sfx.play("knockback", -6.0)
+			# The tonal layer: the attacker's next note up the scale (not for a Twist's hits).
+			if not bool(ev.get("twist", false)):
+				_sfx.play_hit_note(int(ev["by"]), _round, int(data["k"]),
+					c >= Rules.FULL_CHARGE or bool(ev.get("sig", false)))
 		"parry":
 			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))),
 				int(ev.get("by", -1)) == my_id or int(ev.get("to", -1)) == my_id)
@@ -1934,7 +1938,7 @@ func _build_ui() -> void:
 	box.add_theme_constant_override("separation", 12)
 	_menu = box.get_parent().get_parent() as Control
 	_menu.theme = UiStyle.panel_theme()
-	var title := _title_row(box, "ZOON", 88, "斗")
+	var title := _title_row(box, "Leaping Tiger", 64, "虎")
 	title.add_theme_constant_override("outline_size", 8)
 	title.add_theme_color_override("font_outline_color", UiStyle.GOLD)
 	box.add_child(Ornament.new())
@@ -1995,7 +1999,7 @@ func _build_ui() -> void:
 	columns.add_child(_fighter_select)
 	_fighter_select.setup(ANIMAL_NAMES, func(a: String) -> Node3D: return build_fighter_model(a, UiStyle.GOLD))
 	_fighter_select.chosen.connect(func(a: String) -> void:
-		_sfx.play("ui_click")
+		_sfx.play("ui_click", -3.0)
 		Net.set_animal.rpc_id(1, a))
 	lbox = side
 	_caption(lbox, "In the room")
@@ -2015,7 +2019,7 @@ func _build_ui() -> void:
 	_twists_check = WackoToggle.new()
 	_twists_check.button_pressed = Rules.TWISTS_DEFAULT_ON
 	_twists_check.toggled.connect(func(on: bool) -> void:
-		_sfx.play("ui_click")
+		_sfx.play("ui_click", -3.0)
 		Net.set_twists.rpc_id(1, on))
 	lbox.add_child(_twists_check)
 	# Start sits at the foot of the column, the one big gold thing on the screen.
