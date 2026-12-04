@@ -14,7 +14,9 @@ const INTERP_DELAY_TICKS := 3.0
 const GALLERY_SEQUENCES := {
 	"walk": "0.80,0.87,0.94,1.01,1.08,1.15", "run": "0.80,0.86,0.92,0.98,1.04,1.10",
 	"stop": "0.5,0.62,0.7,0.78,0.9,1.2", "turn": "0.45,0.52,0.58,0.65,0.75,0.9",
-	"swing": "0.3,0.62,0.7,0.8,0.95,1.1", "hit": "0.22,0.3,0.45,0.7,0.88,1.0"}
+	"swing": "0.3,0.62,0.7,0.8,0.95,1.1", "hit": "0.22,0.3,0.45,0.7,0.88,1.0",
+	"strafe": "0.80,0.88,0.96,1.04,1.12,1.20", "backpedal": "0.80,0.88,0.96,1.04,1.12,1.20",
+	"stance": "1.0,1.6,2.2,2.6,3.0,3.4", "charge": "0.1,0.3,0.5,0.7,0.9,1.1"}
 const SEND_REDUNDANCY := 4
 const ANIMAL_NAMES: Array[String] = ["panda", "bear", "rhino", "elephant", "tiger", "monkey", "crane", "kangaroo",
 	"rabbit", "mouse", "frog", "duck"]
@@ -71,6 +73,8 @@ var _victory_shots: int = 0  ## --screenshot: frames saved of the current dance
 var _gallery: Dictionary = {}  ## --anim-gallery: the debug still scene (see _start_gallery)
 var _anim_dt: float = 0.0  ## seconds of animation the fighter being posed moves on this frame (0 in hit-stop)
 var _anim_still: bool = false  ## pose without any smoothing (the gallery's stills)
+var _gallery_jobs: Array = []  ## --anim-gallery: [kind, animal] sheets still to make after this one
+var _gallery_near: float = 99.0  ## --anim-gallery: how far the pretend nearest opponent is (FighterMotion.near)
 var _own_prev: Vector3 = Vector3.ZERO  ## the own fighter's predicted position before the last physics tick
 var _own_err: Vector3 = Vector3.ZERO  ## a server correction of the own fighter, eased away rather than snapped
 var _own_pos: Vector3 = Vector3.ZERO
@@ -955,17 +959,35 @@ func _maybe_victory_screenshot(t: float) -> void:
 ##                                    (sigfx: through the arena camera)
 ##   --anim-times 0.2,0.5,...         seconds into a victory; fractions of a signature or dodge;
 ##                                    sigfx: seconds after the signature's impact (SigFx.demo)
-##   --anim walk|run|stop|turn|swing|hit  short sequences played through FighterMotion (its
-##                                    smoothing pre-rolled at 60 fps up to each moment): t is seconds
-##                                    in; the fighter faces right and moves on a treadmill
+##   --anim walk|run|stop|turn|swing|hit|charge|strafe|backpedal|stance  short sequences played
+##                                    through FighterMotion (its smoothing pre-rolled at 60 fps up to
+##                                    each moment): t is seconds in; the fighter faces right (strafe,
+##                                    backpedal: faces the camera; stance: an opponent steps close at
+##                                    2 s) and moves on a treadmill
+##   --anim and --anim-animal take comma lists (each: every animal alone; all: the roster at
+##                                    once; --anim strafe=each+all,swing=panda gives a kind its own
+##                                    animals), making a sheet for every pair in one run
 ##   --anim-speed <fraction>          walk: of the archetype's speed (default 0.45)
 ##   --anim smash|smash_corner        the splat gag (SplatCue), big or in a corner, through the
 ##                                    arena camera; t is seconds in. Without --anim-animal, each
 ##                                    animal in turn (a row of the sheet each, at 3 moments)
 ##   --arena <id>                     (default dojo)
 func _start_gallery() -> void:
-	var kind := String(opts.get("anim", "victory"))
-	var only := String(opts.get("anim-animal", ""))
+	if _gallery_jobs.is_empty():
+		# --anim and --anim-animal may each list several (comma separated; "each" is every
+		# animal alone, "all" the whole roster at once; kind=who gives one kind its own
+		# animals): one window run makes a sheet for every pair, one after another.
+		for k in String(opts.get("anim", "victory")).split(","):
+			var who := String(opts.get("anim-animal", "")) if not k.contains("=") else k.get_slice("=", 1)
+			for token in who.replace("+", ",").split(","):
+				if token == "each":
+					for a in ANIMAL_NAMES:
+						_gallery_jobs.append([k.get_slice("=", 0), a])
+				else:
+					_gallery_jobs.append([k.get_slice("=", 0), "" if token == "all" else token])
+	var job: Array = _gallery_jobs.pop_front()
+	var kind := String(job[0])
+	var only := String(job[1])
 	var animals: Array[String] = []
 	if only != "":
 		animals.append(only)
@@ -1036,6 +1058,11 @@ func _gallery_step() -> void:
 	var i := int(_gallery["i"])
 	if i >= times.size():
 		_gallery_sheet()
+		if not _gallery_jobs.is_empty():
+			for v: Node3D in _gallery["views"]:
+				v.queue_free()
+			_start_gallery()
+			return
 		get_tree().quit()
 		return
 	var t := float(times[i])
@@ -1066,10 +1093,18 @@ func _gallery_step() -> void:
 		splat.seek(t)
 		for j in views.size():
 			(views[j] as Node3D).visible = j == k and not splat.hides(k)
+	var facing_cam := String(_gallery["kind"]) in ["strafe", "backpedal", "stance"]
 	if GALLERY_SEQUENCES.has(String(_gallery["kind"])) and animals.size() == 1:
-		# Close and from the side, so steps and swings read in profile.
 		var h := float((views[0] as Node3D).get_meta("h", 2.0))
-		_camera.look_at_from_position(Vector3(0.6, h * 0.9, h * 2.4), Vector3(0, h * 0.45, 0))
+		if facing_cam:
+			# From the front and a little above, so crossing feet and the stance read.
+			_camera.look_at_from_position(Vector3(h * 0.35, h * 0.7, h * 2.0), Vector3(0, h * 0.3, 0))
+		else:
+			# Close and from the side, so steps and swings read in profile.
+			_camera.look_at_from_position(Vector3(0.6, h * 0.9, h * 2.4), Vector3(0, h * 0.45, 0))
+	elif GALLERY_SEQUENCES.has(String(_gallery["kind"])):
+		# The whole roster, low from the front.
+		_camera.look_at_from_position(Vector3(0, 7.5, 15.0), Vector3(0, 0.8, 0.6))
 	if String(_gallery["kind"]) == "mist":
 		_mist.seek(t, not opts.has("mist-quick"))
 		_camera.fov = 50.0 + _mist.fov_offset()
@@ -1077,6 +1112,10 @@ func _gallery_step() -> void:
 	_gallery["frame"] = int(_gallery["frame"]) + 1
 	if int(_gallery["frame"]) >= 4:  # let a few frames render first
 		var shot := get_viewport().get_texture().get_image()
+		if shot == null:  # headless: no pixels, but the posing still runs (and --anim-dump prints)
+			shot = Image.create(8, 8, false, Image.FORMAT_RGB8)
+		if opts.has("anim-dump"):
+			_gallery_dump(t)
 		shot.convert(Image.FORMAT_RGB8)
 		if String(_gallery["kind"]) == "mist":
 			var one := "%s/mist_%s_%dms.png" % [_gallery["dir"], _arena_id, int(t * 1000.0)]
@@ -1089,14 +1128,32 @@ func _gallery_step() -> void:
 		_gallery["frame"] = 0
 
 
+## --anim-dump: each gallery fighter's feet (in its own frame) and body, printed
+## (to check stepping and stances without a window).
+func _gallery_dump(t: float) -> void:
+	for j in (_gallery["views"] as Array).size():
+		var v := (_gallery["views"] as Array)[j] as Node3D
+		var rig: Dictionary = v.get_meta("rig", {})
+		var line := "[dump] %s %s t=%.2f" % [_gallery["kind"], (_gallery["animals"] as Array)[j], t]
+		for part: String in ["leg_l", "leg_r", "foot_l", "foot_r"]:
+			if rig.has(part):
+				var n := (rig[part] as Array)[0] as Node3D
+				var at := v.global_transform.affine_inverse() * n.global_transform * Vector3(0, -0.2, 0)
+				line += " %s(%.2f,%.2f,%.2f)" % [part, at.x, at.y, at.z]
+		var b := (v.get_node("Body") as Node3D).transform
+		line += " body(%.2f,%.2f,%.2f)" % [b.origin.x, b.origin.y, b.origin.z]
+		print(line)
+
+
 ## The gallery's moments side by side (a row of up to 3, wrapping), saved as one PNG.
 func _gallery_sheet() -> void:
 	var shots: Array = _gallery.get("shots", [])
 	if shots.is_empty():
 		return
 	var first := shots[0] as Image
-	var w := first.get_width() / 2
-	var h := first.get_height() / 2
+	var half := first.get_width() > 1000  # a small window's shots stay full size
+	var w := first.get_width() / 2 if half else first.get_width()
+	var h := first.get_height() / 2 if half else first.get_height()
 	var cols := mini(3, shots.size())
 	var rows := ceili(shots.size() / float(cols))
 	var sheet := Image.create(w * cols, h * rows, false, Image.FORMAT_RGB8)
@@ -1118,6 +1175,7 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 		_anim_dt = 1.0 / 60.0
 		for i in int(round(t * 60.0)) + 1:
 			var m := _gallery_moment(animal, kind, i / 60.0)
+			_gallery_near = float(m["near"])
 			_pose(view, spot + Vector3(0, float(m["y"]), 0), m["facing"] as Vector2, int(m["state"]), float(m["st"]),
 				float(m["charge"]), Rules.PARRY_WINDOW, animal, 0.0, false, m["vel"] as Vector3)
 		return
@@ -1162,7 +1220,8 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 ## A gallery sequence at time t: the state, clock, charge, velocity, facing and height a match would give.
 func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 	var top := float(Rules.archetype(Rules.archetype_of(animal))["speed"]) * Rules.trait_mod(animal, "speed")
-	var m := {"state": Fighter.State.NORMAL, "st": t, "charge": 0.0, "vel": Vector3.ZERO, "facing": Vector2(1, 0), "y": 0.0}
+	var m := {"state": Fighter.State.NORMAL, "st": t, "charge": 0.0, "vel": Vector3.ZERO, "facing": Vector2(1, 0), "y": 0.0,
+		"near": 99.0}
 	match kind:
 		"walk":
 			m["vel"] = Vector3(top * float(opts.get("anim-speed", "0.45")) * smoothstep(0.0, 0.3, t), 0, 0)
@@ -1183,6 +1242,21 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 				m["st"] = t - 0.6
 			else:
 				m["st"] = t - 0.6 - Rules.SWING_RECOVERY
+		"strafe":
+			# Facing the camera and sidestepping across it, as when circling an opponent.
+			m["facing"] = Vector2(0, 1)
+			m["vel"] = Vector3(top * float(opts.get("anim-speed", "0.45")) * smoothstep(0.0, 0.3, t), 0, 0)
+		"backpedal":
+			m["facing"] = Vector2(0, 1)
+			m["vel"] = Vector3(0, 0, -top * float(opts.get("anim-speed", "0.45")) * smoothstep(0.0, 0.3, t))
+		"stance":
+			# Standing about calm (it fidgets), then an opponent steps in close at 2 s.
+			m["facing"] = Vector2(0.5, 1).normalized()
+			m["near"] = 9.0 if t < 2.0 else 1.5
+		"charge":
+			# A full wind-up, held.
+			m["state"] = Fighter.State.CHARGING
+			m["charge"] = minf(1.0, t / 0.9)
 		"hit":
 			if t >= 0.25 and t < 0.85:
 				var k := (t - 0.25) / 0.6
@@ -1240,6 +1314,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	elif scurrying:
 		pose_key += ":scurry"
 	var motion := FighterMotion.of(view)
+	motion.near = _gallery_near if not _gallery.is_empty() else _nearest_opponent(view)
 	motion.begin(view, animal, pos, facing, vel, state, pose_key, _anim_dt, _anim_still)
 	var body: Node3D = view.get_node("Body")
 	FighterAnim.reset(view)
@@ -1308,7 +1383,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		FighterAnim.flash_cut(view, state == Fighter.State.FLASH_CUT, state_time)
 	elif state == Fighter.State.DODGE:
 		var p := clampf(state_time / (Rules.DODGE_TIME * Rules.trait_mod(animal, "dodge_time")), 0.0, 1.0)
-		FighterAnim.dodge(view, p, view.transform.basis.inverse() * Vector3(vel.x, 0.0, vel.z))
+		FighterAnim.dodge(view, p, view.transform.basis.inverse() * Vector3(vel.x, 0.0, vel.z), animal)
 	elif scurrying:
 		FighterAnim.scurry(view, now)
 	else:
@@ -1317,11 +1392,25 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	motion.finish(view)
 
 
+## Metres from view to the nearest fighter on another side (its stance tightens
+## as they close in; FighterMotion.near). Cheap: a handful of views, no allocation.
+func _nearest_opponent(view: Node3D) -> float:
+	var best := 99.0
+	var side := int(view.get_meta("side", -1))
+	for id: int in _views:
+		var o := _views[id] as Node3D
+		if o == view or not o.visible or int(o.get_meta("side", -2)) == side:
+			continue
+		best = minf(best, Vector2(o.position.x - view.position.x, o.position.z - view.position.z).length())
+	return best
+
+
 ## A fighter is built from primitives: the animal's body, a sash in the
 ## player's slot colour, and the animal's club. Front is -Z.
 func _make_view(id: int) -> Node3D:
 	var color := _color_of(id)
 	var root := build_fighter_model(_animal_of(id), color)
+	root.set_meta("side", _team_of(id) if _teams_on() else id)
 	if _teams_on():
 		root.add_child(TeamStyle.make_ring(float(Rules.archetype(Rules.archetype_of(_animal_of(id)))["radius"]), _team_of(id)))
 	var label := Label3D.new()
