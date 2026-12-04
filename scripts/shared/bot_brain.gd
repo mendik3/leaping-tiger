@@ -13,6 +13,7 @@ const DODGE_CHANCE := 0.01     ## per tick
 const SIG_RANGE := 4.0         ## uses the Signature only with an opponent this close
 const SIG_CHANCE := 0.02       ## per tick
 const PARRY_CHANCE := 0.06     ## per tick, against a nearby charging opponent
+const AVOID_WEIGHT := 2.0      ## how hard Hazard.bot_avoid() steers, per metre of it
 
 var _hold: float = 0.0  ## seconds left to keep charging the current swing
 var _rng := RandomNumberGenerator.new()
@@ -26,8 +27,9 @@ func _init(seed_value: int = 0) -> void:
 
 
 ## Fills f for `me`. targets: [{"pos": Vector3, "state": int}, ...], the
-## opponents to chase (teammates already left out).
-func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame) -> void:
+## opponents to chase (teammates already left out). hazard, if given, steers
+## it clear of the arena's nasty spots (Hazard.bot_avoid).
+func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, hazard: Hazard = null) -> void:
 	if me == null or not me.is_in():
 		return
 	# A launched duck flaps back toward the middle.
@@ -58,6 +60,10 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame) -> v
 	var from_center := Vector2(me.pos.x, me.pos.z)
 	if from_center.length() > arena_radius - EDGE_MARGIN:
 		f.move = (f.move - from_center.normalized() * EDGE_MARGIN).normalized()
+	if hazard != null:
+		var away := hazard.bot_avoid(me.pos)
+		if away.length_squared() > 0.0001:
+			f.move = (f.move + away * AVOID_WEIGHT).normalized()
 	if _hold > 0.0:
 		_hold -= Rules.DT
 		f.swing = _hold > 0.0
@@ -87,5 +93,5 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 		if o == me or sim.is_ally(me, o):
 			continue
 		targets.append({"pos": o.pos, "state": o.state})
-	think(me, targets, sim.arena_radius, f)
+	think(me, targets, sim.arena_radius, f, sim.hazard)
 	return f

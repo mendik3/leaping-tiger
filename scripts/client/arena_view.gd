@@ -12,6 +12,9 @@ extends Node3D
 const DIR := "res://scripts/client/arena_views/%s.gd"
 
 var _rim_line: MeshInstance3D  ## the dojo's gold rim, scaled with the arena
+## The client's sound player, so a view can sound its own props (null in tests).
+var sfx: Sfx = null
+var _shake_request := 0.0
 ## The floor art being painted (see _bake_floor_art), until it is baked.
 var _floor_vp: SubViewport = null
 var _floor_done: Callable
@@ -64,6 +67,23 @@ func update_view(_hazard: Hazard, _fight_time: float, arena_radius: float, _delt
 ## A snapshot event, including the hazard's own events from round_step().
 func on_event(_ev: Dictionary) -> void:
 	pass
+
+
+## How hard the camera should shake for this view's own effects since the
+## last call (the client takes it every frame).
+func take_shake() -> float:
+	var s := _shake_request
+	_shake_request = 0.0
+	return s
+
+
+func _shake_camera(amount: float) -> void:
+	_shake_request = maxf(_shake_request, amount)
+
+
+func _play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
+	if sfx != null:
+		sfx.play(sound, volume_db, pitch)
 
 
 ## Paints this arena's floor art into art (FloorArt's helpers, in metres;

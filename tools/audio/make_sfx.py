@@ -1094,6 +1094,91 @@ def ui_join(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+# --- Arena props --------------------------------------------------------------
+
+def ice_crack(rng: np.random.Generator) -> np.ndarray:
+    """Frozen Pond's thin ice cracking: a sharp crystalline snap, the glassy
+    'pew' of a crack racing through a frozen sheet (a fast falling sine
+    chirp, the sound real lake ice makes) and tiny tinkles of ice settling."""
+    t = times(0.7)
+    out = np.zeros_like(t)
+    place(out, click(rng, 0.004, 2500, 14000), 0.0, 1.4)
+    snap = fft_band(noise(rng, len(t)), 2000, 9000) * decay(t, 0.012)
+    place(out, snap, 0.0, 1.2)
+    for k, (f0, at) in enumerate([(5200.0, 0.004), (3800.0, 0.05), (2600.0, 0.11)]):
+        tc = times(0.32)
+        chirp = osc(sweep(f0, f0 * 0.18, len(tc)), len(tc)) * attack_decay(tc, 0.002, 0.07)
+        place(out, chirp, at, 0.55 * 0.8 ** k)
+    place(out, body_thump(220.0, 90.0, 0.3, 0.05), 0.0, 0.5)
+    at = 0.12
+    while at < 0.5:
+        f0 = rng.uniform(3000, 7000)
+        td = times(0.05)
+        place(out, osc(f0, len(td)) * decay(td, 0.01), at, 0.15 * (1 - at / 0.6))
+        at += rng.exponential(0.04) + 0.015
+    return reverb(out, rng, 0.5, 0.1, wet=0.25, brightness=6000)
+
+
+def splash(rng: np.random.Generator) -> np.ndarray:
+    """Something big into cold water (a fighter dunked through the ice, a crate
+    overboard): a hollow plunge, a broad white-noise splash and droplets."""
+    t = times(0.9)
+    out = np.zeros_like(t)
+    place(out, body_thump(180.0, 60.0, 0.5, 0.08), 0.0, 1.0)
+    tb = times(0.15)
+    place(out, osc(sweep(300.0, 900.0, len(tb)), len(tb)) * attack_decay(tb, 0.003, 0.04), 0.0, 0.6)
+    wash = fft_band(noise(rng, len(t)), 700, 7000) * attack_decay(t, 0.015, 0.16)
+    place(out, wash, 0.0, 1.4)
+    for i in range(12):
+        at = 0.12 + 0.045 * i + rng.uniform(0, 0.03)
+        f0 = rng.uniform(1200, 3000)
+        td = times(0.05)
+        place(out, osc(sweep(f0, f0 * 1.7, len(td)), len(td)) * decay(td, 0.01), at, 0.3 * 0.86 ** i)
+    return reverb(out, rng, 0.6, 0.15, wet=0.3, brightness=4000)
+
+
+def tile_smash(rng: np.random.Generator) -> np.ndarray:
+    """A clay roof tile shattering: a bright ceramic clack (inharmonic, like a
+    struck flowerpot), a crash of shards and a short skitter of pieces."""
+    t = times(0.6)
+    out = np.zeros_like(t)
+    place(out, click(rng, 0.005, 2000, 12000), 0.0, 1.3)
+    tc = times(0.25)
+    clack = sum(osc(f, len(tc)) * decay(tc, 0.03 / (1 + k)) for k, f in enumerate([1180.0, 2470.0, 3890.0, 5230.0]))
+    place(out, clack, 0.0, 0.5)
+    crash = fft_band(noise(rng, len(t)), 1500, 10000) * attack_decay(t, 0.002, 0.06)
+    place(out, crash, 0.0, 1.1)
+    at = 0.03
+    while at < 0.4:
+        piece = wood_tok(rng.uniform(1800, 5000), 0.04, 0.004) * 0.6
+        place(piece, click(rng, 0.005, 2500, 9000), 0.0, 0.8)
+        place(out, piece, at, rng.uniform(0.2, 0.7) * (1 - at / 0.5))
+        at += rng.exponential(0.03) + 0.008
+    return out
+
+
+def lava_burst(rng: np.random.Generator) -> np.ndarray:
+    """Volcano Rim's boulder bursting: a deep thudding boom, a rock-crack, a
+    roaring hiss of lava and steam, and the rattle of falling stones."""
+    t = times(1.4)
+    out = np.zeros_like(t)
+    place(out, click(rng, 0.01, 400, 6000), 0.0, 1.4)
+    place(out, body_thump(110.0, 32.0, 1.0, 0.25), 0.0, 2.0)
+    boom = fft_band(noise(rng, len(t)), 25, 180) * attack_decay(t, 0.008, 0.3)
+    place(out, boom, 0.0, 2.2)
+    crack = fft_band(noise(rng, len(t)), 800, 5000) * decay(t, 0.04)
+    place(out, crack, 0.0, 1.6)
+    hiss = fft_band(noise(rng, len(t)), 2500, 11000) * swell(t, 0.12, 1.5, 0.35)
+    place(out, hiss, 0.02, 0.7)
+    at = 0.25
+    while at < 1.1:
+        stone = wood_tok(rng.uniform(700, 2600), 0.05, 0.006) * 0.6
+        place(stone, click(rng, 0.008, 1000, 6000), 0.0, 0.8)
+        place(out, stone, at, rng.uniform(0.25, 0.8) * (1 - at / 1.3))
+        at += rng.exponential(0.05) + 0.015
+    return saturate(reverb(out, rng, 0.8, 0.2, wet=0.3, brightness=3000), 1.6)
+
+
 # --- Registry, rendering, analysis -------------------------------------------------
 
 # name -> (function, fade_out seconds)
@@ -1126,6 +1211,10 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "twist_gong": (twist_gong, 0.4),
     "ui_click": (ui_click, 0.02),
     "ui_join": (ui_join, 0.1),
+    "ice_crack": (ice_crack, 0.1),
+    "splash": (splash, 0.15),
+    "tile_smash": (tile_smash, 0.08),
+    "lava_burst": (lava_burst, 0.25),
 }
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)

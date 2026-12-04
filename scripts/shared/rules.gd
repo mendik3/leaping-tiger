@@ -107,6 +107,66 @@ const RANDOM_ARENA := "random"
 # Hazard tunables, one section per arena. Keep each arena's numbers in its own
 # section.
 
+# Loose props (LooseProps, scripts/shared/hazards/loose_props.gd): small things
+# lying about an arena (Hot Spring's buckets, Lantern Raft's crates, Zen
+# Garden's stone, Tea House Roof's loose tiles). Server only: they never touch
+# Fighter.step(), so prediction is unchanged; fighters reach them through the
+# server, like sumo shoving. A Swing knocks a prop away from the swinger, faster
+# the more it was charged; a Signature strike or a Shockwave that sweeps over
+# one does too. A prop moving fast enough bonks the fighter it runs into: a
+# knockback in its direction and a little balance lost. Walking into a resting
+# prop pushes it along (heavier props push back), and a fighter flying from a
+# hit knocks one it slams into. A prop past the edge falls off for the rest of
+# the Round; the next Round puts every prop back.
+## Launch speed (m/s, for a prop of mass 1) from a Swing of no charge and of
+## full charge; multiplied by the swinger's power, divided by the prop's mass.
+const PROP_KICK_MIN := 6.0
+const PROP_KICK_MAX := 12.0
+## A fully charged spin, a Signature strike and a Shockwave.
+const PROP_KICK_SPIN := 14.0
+const PROP_KICK_SIGNATURE := 13.0
+const PROP_KICK_SHOCKWAVE := 8.0
+## Upward speed of a kicked prop, as a share of its launch speed (a little hop).
+const PROP_KICK_LIFT := 0.25
+## Fastest a prop ever moves (m/s). With the smallest prop and fighter this is
+## under one tick's worth of their radii, so a prop cannot skip past a fighter.
+const PROP_SPEED_MAX := 16.0
+## A prop moving at least this fast (m/s, toward the fighter) bonks it.
+const PROP_BONK_SPEED := 3.5
+## Bonk knockback speed = closing speed * prop mass / fighter weight * this,
+## capped at PROP_BONK_MAX. Balance lost: PROP_BONK_DRAIN * prop mass, at most
+## PROP_BONK_DRAIN_MAX.
+const PROP_BONK_MULT := 1.0
+const PROP_BONK_MAX := 11.0
+const PROP_BONK_LIFT := 0.35
+const PROP_BONK_DRAIN := 9.0
+const PROP_BONK_DRAIN_MAX := 20.0
+## A bonking prop keeps this share of its speed, bouncing back off the fighter.
+const PROP_BOUNCE := 0.2
+## A parry sends a bonking prop straight back this many times as fast, now
+## counted as the parrying fighter's.
+const PROP_PARRY_BOUNCE := 1.2
+## For this long after a fighter kicks a prop, it cannot bonk that fighter.
+const PROP_OWNER_GRACE := 0.35
+## A fighter at least this fast (m/s, toward the prop: a dodge, a dash, a
+## knockback) knocks it on with an elastic bump instead of just pushing it.
+const PROP_BODY_KNOCK_SPEED := 7.0
+## A walking fighter's push carries on as a short slide at this share of the
+## pushing speed, so a nudged prop rolls on a little.
+const PROP_DRIBBLE := 0.6
+## Fighters and props more than this far apart in height do not touch.
+const PROP_CONTACT_HEIGHT := 0.5
+## A prop dropping at least this fast (m/s down) onto a fighter, no higher
+## than PROP_HEAD_HEIGHT above its feet, bonks it on the head.
+const PROP_LAND_BONK_SPEED := 6.0
+const PROP_HEAD_HEIGHT := 1.6
+## Balance a bonk on the head costs (it rings).
+const PROP_HEAD_DRAIN := 15.0
+## Below this speed (m/s) a prop on the ground stops.
+const PROP_REST_SPEED := 0.15
+## A prop bouncing off the ground keeps this share of its fall speed.
+const PROP_GROUND_BOUNCE := 0.35
+
 # Zen Garden: raked sand
 ## Centres (x, z) of the raked sand patches. Fixed layout: four patches on a
 ## ring of 5.5 m at 45, 150, 210 and 315 degrees (clear of every spawn point
@@ -121,6 +181,18 @@ const SAND_PATCH_RADII: Array[float] = [1.8, 1.4, 1.6, 1.5, 1.2]
 const SAND_MOVE_MULT := 0.55
 ## Knockback slides in sand lose speed this much faster (sand grips).
 const SAND_FRICTION_MULT := 1.3
+## The garden's big round stone (LooseProps): heavy cover that stops a swing
+## behind it, rolls when a Signature or a spin hits it, ploughs to a stop in
+## sand and bowls over whoever it rolls into. Walking into it shoves it slowly,
+## sumo style. At (x, z), clear of every spawn lane.
+const ZEN_STONE_SPOTS: Array[Vector2] = [Vector2(1.6, 1.6)]
+const ZEN_STONE_RADIUS := 0.7
+const ZEN_STONE_MASS := 3.0
+## Kicks move the stone this many times as fast as their speed / mass says.
+const ZEN_STONE_KICK_MULT := 1.0
+## Ground deceleration (m/s^2); sand multiplies it by ZEN_STONE_SAND_MULT.
+const ZEN_STONE_FRICTION := 3.0
+const ZEN_STONE_SAND_MULT := 2.5
 
 # Frozen Pond: ice
 ## The pond is a disc of this radius at the arena centre; the rim is snow.
@@ -130,6 +202,35 @@ const ICE_RADIUS := 4.5
 const ICE_FRICTION_MULT := 0.25
 ## Walking speed on ice (skating), as a share of normal.
 const ICE_MOVE_MULT := 1.1
+## Thin ice (frozen_pond.gd): patches on the pond that crack when a Swing, a
+## Signature strike or a Shockwave sweeps over them, or a fighter slides
+## across in knockback. After ICE_THIN_HITS cracks a patch breaks into a hole
+## of open water for the rest of the Round. A fighter standing or walking into
+## a hole is dunked: it pops straight back out (ICE_DUNK_LIFT up, ICE_DUNK_PUSH
+## away from the hole) shivering, with ICE_DUNK_DRAIN balance lost. Dodging
+## or airborne fighters skim over. Server only; nothing about it touches
+## movement, so prediction is unchanged.
+const ICE_THIN_SPOTS: Array[Vector2] = [
+	Vector2(1.84, 1.84), Vector2(-1.84, 1.84), Vector2(-1.84, -1.84), Vector2(1.84, -1.84),
+]
+const ICE_THIN_RADIUS := 0.95
+const ICE_THIN_HITS := 4
+## Cracks dealt by a Swing, a fully charged spin, a Signature strike, a
+## Shockwave and a knockback slide across the patch.
+const ICE_CRACK_SWING := 1
+const ICE_CRACK_SPIN := 2
+const ICE_CRACK_SIGNATURE := 2
+const ICE_CRACK_SHOCKWAVE := 1
+const ICE_CRACK_BODY := 1
+## A fighter whose centre is this close to a hole's centre falls in.
+const ICE_HOLE_RADIUS := 0.8
+const ICE_DUNK_LIFT := 10.0
+const ICE_DUNK_PUSH := 3.0
+const ICE_DUNK_DRAIN := 35.0
+## Only fighters at most this high are dunked (on the ice, not jumping over).
+const ICE_DUNK_MAX_HEIGHT := 0.05
+## A fighter is dunked at most once in this many seconds.
+const ICE_DUNK_COOLDOWN := 1.0
 
 # Bamboo Grove: stalks
 ## Centres (x, z) of the solid bamboo clusters. Four outer clusters sit in the
@@ -171,6 +272,19 @@ const ROOF_DRIFT_RAMP := 1.2
 ## Look only: spacing of the tile rows and size of a tile rib.
 const ROOF_TILE_ROW_SPACING := 0.6
 const ROOF_TILE_RIB_RADIUS := 0.1
+## Loose roof tiles (LooseProps): flat tiles fighters walk over until a
+## Swing, Signature or Shockwave knocks one loose, or a fighter skids across
+## it in knockback. A loose tile skids, picking up speed down the slope (the
+## roof's drift times ROOF_TILE_SLOPE_ACCEL / ROOF_DRIFT, in m/s^2), bonks
+## whoever it meets and shatters, or sails off the eave.
+const ROOF_TILE_SPOTS: Array[Vector2] = [
+	Vector2(2.0, 2.6), Vector2(-2.0, 2.6), Vector2(2.0, -2.6), Vector2(-2.0, -2.6),
+	Vector2(3.4, 0.0), Vector2(-3.4, 0.0),
+]
+const ROOF_TILE_RADIUS := 0.35
+const ROOF_TILE_MASS := 0.8
+const ROOF_TILE_FRICTION := 2.5
+const ROOF_TILE_SLOPE_ACCEL := 7.0
 
 # Hot Spring: steam vents
 ## Vent centres (x, z), listed in firing order. One sits in the middle; the
@@ -204,6 +318,15 @@ const HS_LIFT := 11.0
 const HS_PUSH := 2.7
 ## A fighter higher than this is flying over the vent and is not lifted again.
 const HS_MAX_HEIGHT := 0.3
+## Wooden buckets (LooseProps): light, so a Swing sends one flying into
+## whoever stands beyond, and fighters dribble them about. An erupting vent
+## under a bucket throws it high (HS_BUCKET_POP m/s up); it comes down on
+## whoever is standing there.
+const HS_BUCKET_SPOTS: Array[Vector2] = [Vector2(2.4, 1.1), Vector2(-1.4, -2.4), Vector2(-1.5, 2.3)]
+const HS_BUCKET_RADIUS := 0.35
+const HS_BUCKET_MASS := 0.6
+const HS_BUCKET_FRICTION := 7.0
+const HS_BUCKET_POP := 13.0
 
 # Volcano Rim: lava cracks
 ## Glowing cracks across the disc, each a jagged polyline of (x, z) points in
@@ -227,6 +350,33 @@ const VOLCANO_GROUND_HEIGHT := 0.05
 const VOLCANO_PULSE_PERIOD := 8.0
 const VOLCANO_PULSE_TIME := 2.0
 const VOLCANO_PULSE_MULT := 1.5
+## Boulders: solid like Bamboo Grove's stalks (fighters stop against them, a
+## swing cannot pass) at fixed spots clear of the spawn lanes and the cracks.
+## A Swing, a Signature strike or a Shockwave sweeping over one cracks it, and
+## so does a fighter slammed into it in knockback. After VOLCANO_ROCK_HITS
+## cracks it glows and rumbles for VOLCANO_ROCK_FUSE seconds, then bursts:
+## every fighter within VOLCANO_BURST_RADIUS of it is thrown outward and loses
+## VOLCANO_BURST_DRAIN balance, and it leaves a lava pool of
+## VOLCANO_POOL_RADIUS that drains like a crack for the rest of the Round.
+const VOLCANO_ROCK_SPOTS: Array[Vector2] = [Vector2(2.35, 4.07), Vector2(-3.03, -1.75), Vector2(3.55, -2.05)]
+const VOLCANO_ROCK_RADIUS := 0.6
+const VOLCANO_ROCK_HITS := 4
+const VOLCANO_ROCK_CRACK_SWING := 1
+const VOLCANO_ROCK_CRACK_SPIN := 2
+const VOLCANO_ROCK_CRACK_SIGNATURE := 2
+const VOLCANO_ROCK_CRACK_SHOCKWAVE := 1
+const VOLCANO_ROCK_CRACK_BODY := 1
+## A fighter in knockback at least this fast (m/s) cracks a boulder it hits.
+const VOLCANO_ROCK_BODY_SPEED := 4.0
+const VOLCANO_ROCK_FUSE := 1.0
+const VOLCANO_BURST_RADIUS := 2.6
+## Outward launch speed (m/s) for a medium fighter at the boulder, divided by
+## weight, fading to VOLCANO_BURST_EDGE of that at the burst's edge.
+const VOLCANO_BURST_SPEED := 9.0
+const VOLCANO_BURST_EDGE := 0.4
+const VOLCANO_BURST_LIFT := 0.6
+const VOLCANO_BURST_DRAIN := 22.0
+const VOLCANO_POOL_RADIUS := 1.0
 
 # Lantern Raft: rocking deck
 # The deck's tilt is a vector (x, z) of length 0..1 pointing at its low side.
@@ -252,6 +402,17 @@ const RAFT_SWAY_Z_PHASE := 1.0
 const RAFT_GROUNDED_Y := 0.05
 ## How far the drawn deck leans at full tilt, in degrees (look only).
 const RAFT_VIEW_TILT_DEG := 2.5
+## Cargo crates (LooseProps) on the deck: their weight counts toward the
+## tilt like a fighter's of RAFT_CRATE_WEIGHT (they start balanced), they slide
+## downhill once the deck tips past RAFT_GRIP, and a Swing can shove one
+## overboard, which tips the deck the other way.
+const RAFT_CRATE_SPOTS: Array[Vector2] = [Vector2(2.4, 2.4), Vector2(-3.28, 0.88), Vector2(0.88, -3.28)]
+const RAFT_CRATE_RADIUS := 0.45
+const RAFT_CRATE_MASS := 1.2
+const RAFT_CRATE_WEIGHT := 0.6
+const RAFT_CRATE_FRICTION := 8.0
+## Crates slide downhill at this share of a fighter's drift.
+const RAFT_CRATE_DRIFT := 1.0
 
 # (end of hazard tunables)
 

@@ -711,7 +711,7 @@ func _bot_input(f: InputFrame) -> void:
 		if id == my_id or _is_teammate(id):
 			continue
 		targets.append({"pos": Vector3(float(a[1]), float(a[2]), float(a[3])), "state": int(a[9])})
-	_brain.think(me, targets, float(latest["r"]), f)
+	_brain.think(me, targets, float(latest["r"]), f, _hazard)
 
 
 func _bot_exit(code: int, why: String) -> void:
@@ -759,6 +759,7 @@ func _process(delta: float) -> void:
 	_arena.scale = Vector3(radius, 1.0, radius)
 	if _arena_view != null:
 		_arena_view.update_view(_hazard, lerpf(float(a["ft"]), float(b["ft"]), t), radius, delta)
+		_shake = maxf(_shake, _arena_view.take_shake())
 
 	var seen := {}
 	for fa in latest["f"]:
@@ -2360,6 +2361,7 @@ func _set_arena(id: String) -> void:
 	_arena_edge_mesh.material = edge_mat
 	_arena_view = ArenaView.make(_arena_id)
 	_arena_view.name = "ArenaView"
+	_arena_view.sfx = _sfx
 	_world.add_child(_arena_view)
 	_arena_view.build(top_mat, edge_mat)
 	_backdrop.apply(_arena_view)

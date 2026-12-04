@@ -3,6 +3,12 @@ extends ArenaView
 ## with glowing lava cracks (Rules.VOLCANO_CRACKS) that flare when they drain
 ## harder. Crack pieces
 ## beyond the shrinking sudden-death edge are hidden.
+##
+## Basalt boulders stand where Rules.VOLCANO_ROCK_SPOTS makes them solid. Each
+## crack the synced hazard counts splits one open with a glowing seam and a
+## spray of grit; the last sets it glowing, shaking and spitting embers until
+## it bursts in a ring of fire and flying rock, leaving a lava pool. A
+## boulder the crumbling edge passes tips off the arena.
 
 const VolcanoRim := preload("res://scripts/shared/hazards/volcano_rim.gd")
 
@@ -23,6 +29,15 @@ var _piece_reach: Array[float] = []  ## farthest distance from centre of each pi
 var _rim: MeshInstance3D
 var _time := 0.0
 var _glow := GLOW_CALM
+## Per boulder: {"root", "rock", "seams": [Node3D per stage], "pool", "seen",
+## "shake", "glow_mat", "gone", "drop"}.
+var _boulders: Array[Dictionary] = []
+var _debris: ArenaDebris
+var _grit_mat: StandardMaterial3D
+var _ember_mat: StandardMaterial3D
+var _basalt_mat: StandardMaterial3D
+var _ember_time := 0.0
+var _primed := false
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -70,6 +85,18 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_rim.position.y = -0.15
 	_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rim)
+	_debris = ArenaDebris.new()
+	add_child(_debris)
+	_grit_mat = StandardMaterial3D.new()
+	_grit_mat.albedo_color = Color("3a3230")
+	_basalt_mat = StandardMaterial3D.new()
+	_basalt_mat.albedo_color = Color("5e524c")
+	_basalt_mat.roughness = 0.9
+	_ember_mat = StandardMaterial3D.new()
+	_ember_mat.albedo_color = Color("ffb347")
+	_ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in Rules.VOLCANO_ROCK_SPOTS.size():
+		_boulders.append(_make_boulder(i))
 	_bake_floor(top)
 
 
@@ -82,8 +109,9 @@ func paint_floor(art: FloorArt) -> void:
 	art.worn(Color("443935"), 0.25, 0.7, 62)
 
 
-func update_view(_hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
+func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
 	_time += delta
+	_update_boulders(hazard, fight_time, arena_radius, delta)
 	var flicker := 0.15 * sin(_time * 7.0) + 0.1 * sin(_time * 2.3)
 	var glow := GLOW_FLARE if VolcanoRim.is_pulsing(fight_time) else GLOW_CALM
 	_glow = lerpf(_glow, glow, minf(1.0, delta * 8.0))
@@ -97,8 +125,36 @@ func update_view(_hazard: Hazard, fight_time: float, arena_radius: float, delta:
 
 
 func on_event(ev: Dictionary) -> void:
-	if ev.get("t", "") != "lava":
-		return
+	match String(ev.get("t", "")):
+		"rock_crack":
+			var i := int(ev["i"])
+			var c: Vector2 = Rules.VOLCANO_ROCK_SPOTS[i]
+			var dir := Vector2(float(ev["dx"]), float(ev["dz"]))
+			_debris.burst(Vector3(c.x, 0.6, c.y) - Vector3(dir.x, 0, dir.y) * 0.5, -dir, 12, _grit_mat,
+				Vector3(0.08, 0.07, 0.08), Vector2(1.5, 4.0), Vector2(1.5, 4.0), Vector2(0.6, 1.0), "box", 1.2)
+			_debris.burst(Vector3(c.x, 0.6, c.y), -dir, 6, _ember_mat, Vector3(0.04, 0.04, 0.04),
+				Vector2(1.0, 3.0), Vector2(2.0, 4.0), Vector2(0.4, 0.8), "sphere")
+			_play("hit_3", -3.0, 0.6)
+			if int(ev["left"]) == 0:
+				_play("edge_crumble", -2.0, 0.6)
+				_shake_camera(0.1)
+			return
+		"rock_burst":
+			var c: Vector2 = Rules.VOLCANO_ROCK_SPOTS[int(ev["i"])]
+			var at := Vector3(c.x, 0.4, c.y)
+			_debris.burst(at, Vector2.ZERO, 26, _basalt_mat, Vector3(0.22, 0.18, 0.2), Vector2(3.0, 8.0),
+				Vector2(3.0, 8.0), Vector2(0.9, 1.4), "box")
+			_debris.burst(at, Vector2.ZERO, 30, _ember_mat, Vector3(0.06, 0.06, 0.06), Vector2(2.0, 7.0),
+				Vector2(4.0, 10.0), Vector2(0.6, 1.2), "sphere")
+			_debris.ring(Vector3(c.x, 0.08, c.y), Color(1.0, 0.55, 0.15, 0.95), 0.6, Rules.VOLCANO_BURST_RADIUS, 0.45, true)
+			_debris.ring(Vector3(c.x, 0.06, c.y), Color(0.15, 0.1, 0.08, 0.7), 0.4, Rules.VOLCANO_BURST_RADIUS * 1.2, 0.8)
+			_play("lava_burst", 0.0, randf_range(0.95, 1.05))
+			_shake_camera(0.4)
+			return
+		"lava":
+			pass
+		_:
+			return
 	# A puff of smoke where a fighter stepped onto a crack.
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.25, 0.22, 0.2, 0.7)
@@ -118,6 +174,169 @@ func on_event(ev: Dictionary) -> void:
 	tw.tween_property(puff, "scale", Vector3.ONE * 2.2, 0.8)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.8)
 	tw.chain().tween_callback(puff.queue_free)
+
+
+# --- boulders ----------------------------------------------------------------
+
+func _make_boulder(i: int) -> Dictionary:
+	var c: Vector2 = Rules.VOLCANO_ROCK_SPOTS[i]
+	var r := Rules.VOLCANO_ROCK_RADIUS
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6100 + i
+	var root := Node3D.new()
+	root.position = Vector3(c.x, 0.0, c.y)
+	add_child(root)
+	var rock := Node3D.new()
+	root.add_child(rock)
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.albedo_color = Color(1.0, 0.45, 0.1, 0.0)
+	# A heap of two or three lumps, the main one as wide as the solid part.
+	var lumps: Array[Vector4] = [Vector4(0.0, r * 0.75, 0.0, r), Vector4(r * 0.45, r * 1.35, -r * 0.1, r * 0.55),
+		Vector4(-r * 0.35, r * 0.45, r * 0.4, r * 0.5)]
+	for l in lumps:
+		var m := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = l.w
+		sm.height = l.w * 1.9
+		sm.radial_segments = 9
+		sm.rings = 5
+		sm.material = _basalt_mat
+		m.mesh = sm
+		m.position = Vector3(l.x, l.y, l.z)
+		m.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
+		m.material_overlay = glow
+		rock.add_child(m)
+	# Glowing seams, one set per crack: hidden until that crack lands.
+	var seam_mat := StandardMaterial3D.new()
+	seam_mat.albedo_color = Color("ffb347")
+	seam_mat.emission_enabled = true
+	seam_mat.emission = Color("ff6a10")
+	seam_mat.emission_energy_multiplier = 3.0
+	seam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var seams: Array[Node3D] = []
+	for stage in Rules.VOLCANO_ROCK_HITS:
+		var group := Node3D.new()
+		group.visible = false
+		rock.add_child(group)
+		seams.append(group)
+		for k in 3 + stage:
+			var ang := rng.randf() * TAU
+			var up := rng.randf_range(0.2, 0.9)
+			var n := Vector3(cos(ang) * (1.0 - up * 0.5), up, sin(ang) * (1.0 - up * 0.5)).normalized()
+			var seg := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.05 + 0.02 * stage, rng.randf_range(0.25, 0.45), 0.02)
+			bm.material = seam_mat
+			seg.mesh = bm
+			seg.position = Vector3(0, r * 0.75, 0) + n * r * 0.98
+			seg.basis = Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.95 else Vector3.RIGHT) \
+				* Basis(Vector3.BACK, rng.randf_range(-0.8, 0.8))
+			group.add_child(seg)
+	# The lava pool it leaves: a bright disc with a dark crust ring.
+	var pool := Node3D.new()
+	pool.visible = false
+	root.add_child(pool)
+	var lava := StandardMaterial3D.new()
+	lava.albedo_color = Color("ff7a1a")
+	lava.emission_enabled = true
+	lava.emission = Color("ff4a00")
+	lava.emission_energy_multiplier = 2.5
+	lava.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var disc := CylinderMesh.new()
+	disc.top_radius = Rules.VOLCANO_POOL_RADIUS
+	disc.bottom_radius = Rules.VOLCANO_POOL_RADIUS
+	disc.height = 0.02
+	disc.radial_segments = 32
+	disc.material = lava
+	var dm := MeshInstance3D.new()
+	dm.mesh = disc
+	dm.position.y = CRACK_Y
+	pool.add_child(dm)
+	var core := CylinderMesh.new()
+	core.top_radius = Rules.VOLCANO_POOL_RADIUS * 0.55
+	core.bottom_radius = core.top_radius
+	core.height = 0.02
+	core.radial_segments = 24
+	core.material = _core_mat
+	var cm := MeshInstance3D.new()
+	cm.mesh = core
+	cm.position.y = CRACK_Y + 0.006
+	pool.add_child(cm)
+	var crust := TorusMesh.new()
+	crust.inner_radius = Rules.VOLCANO_POOL_RADIUS - 0.05
+	crust.outer_radius = Rules.VOLCANO_POOL_RADIUS + 0.12
+	crust.rings = 32
+	crust.ring_segments = 6
+	crust.material = _basalt_mat
+	var crm := MeshInstance3D.new()
+	crm.mesh = crust
+	crm.scale = Vector3(1, 0.4, 1)
+	crm.position.y = 0.02
+	pool.add_child(crm)
+	return {"root": root, "rock": rock, "seams": seams, "pool": pool, "seen": 0, "shake": 0.0,
+		"glow": glow, "lava": lava, "drop": -1.0}
+
+
+func _update_boulders(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
+	var cracks: Array = hazard.get("cracks") if hazard.get("cracks") != null else []
+	var fuse: Array = hazard.get("fuse_at") if hazard.get("fuse_at") != null else []
+	var mask := int(hazard.get("burst_mask")) if hazard.get("burst_mask") != null else 0
+	_ember_time -= delta
+	var embers := _ember_time <= 0.0
+	if embers:
+		_ember_time = 0.08
+	for i in _boulders.size():
+		var b: Dictionary = _boulders[i]
+		var c: Vector2 = Rules.VOLCANO_ROCK_SPOTS[i]
+		var n := int(cracks[i]) if i < cracks.size() else 0
+		var seen := int(b["seen"])
+		if n != seen:
+			b["seen"] = n
+			if n > seen and _primed:
+				b["shake"] = 1.0
+		var seams: Array = b["seams"]
+		for k in seams.size():
+			(seams[k] as Node3D).visible = n > k
+		var burst := mask & (1 << i) != 0
+		var off_edge := c.length() > arena_radius - 0.2
+		var rock := b["rock"] as Node3D
+		var pool := b["pool"] as Node3D
+		pool.visible = burst and not off_edge
+		(b["lava"] as StandardMaterial3D).emission_energy_multiplier = 2.2 + 0.5 * sin(_time * 3.0 + i)
+		if burst and off_edge and _primed:
+			# Over the edge with the crumbling rim: tip and drop.
+			b["drop"] = float(b["drop"]) + delta if float(b["drop"]) >= 0.0 else 0.0
+			var k := clampf(float(b["drop"]) / 1.0, 0.0, 1.0)
+			var out := c.normalized()
+			rock.basis = Basis(Vector3(-out.y, 0.0, out.x), -k * k * 1.2)
+			rock.position = Vector3(out.x, -6.0 * k * k, out.y) * Vector3(k, 1.0, k)
+			rock.visible = k < 1.0
+			continue
+		b["drop"] = -1.0
+		rock.visible = not burst
+		rock.basis = Basis.IDENTITY
+		rock.position = Vector3.ZERO
+		if burst:
+			continue
+		var shake := maxf(float(b["shake"]) - delta / 0.4, 0.0)
+		b["shake"] = shake
+		var heat := 0.0
+		var f := float(fuse[i]) if i < fuse.size() else -1.0
+		if f >= 0.0:
+			# Fusing: glows hotter, rumbles harder and spits embers.
+			heat = clampf((fight_time - f) / Rules.VOLCANO_ROCK_FUSE, 0.0, 1.0)
+			shake = maxf(shake, 0.3 + 0.7 * heat)
+			if embers:
+				_debris.burst(Vector3(c.x, 1.0, c.y), Vector2.ZERO, 2, _ember_mat, Vector3(0.04, 0.04, 0.04),
+					Vector2(0.2, 1.0), Vector2(1.5, 3.5), Vector2(0.5, 0.9), "sphere", 1.0, 2.0, true)
+		var pulse := 0.5 + 0.5 * sin(_time * (10.0 + 20.0 * heat))
+		(b["glow"] as StandardMaterial3D).albedo_color = Color(1.0, 0.45 + 0.3 * heat, 0.1, heat * (0.35 + 0.4 * pulse))
+		var j := sin(_time * 47.0 + i) * 0.05 * shake
+		rock.position = Vector3(j, 0.0, sin(_time * 39.0 + i * 2.0) * 0.05 * shake)
+		rock.scale = Vector3.ONE * (1.0 + 0.06 * heat * pulse)
+	_primed = true
 
 
 func _add_piece(p0: Vector2, p1: Vector2, width: float, mat: StandardMaterial3D, y: float) -> void:
