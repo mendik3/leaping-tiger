@@ -85,7 +85,7 @@ func look(id: int, view: Node3D, state: int, animal: String, see_through: bool) 
 		view.visible = false
 		return
 	_ghosts[id] = true
-	var shimmer := GHOST_SHIMMER * sin(Time.get_ticks_msec() * 0.018 + float(id))
+	var shimmer := GHOST_SHIMMER * sin(LookTime.now() * 18.0 + float(id))
 	_set_alpha(view, 1.0 - GHOST_ALPHA + shimmer)
 
 

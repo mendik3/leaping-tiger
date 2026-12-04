@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 		return
 	_s += float(_cfg["speed"]) * delta
 	var span := float(_cfg["span"])
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := LookTime.now()
 	# The path bows gently and rises and falls a little along its length.
 	var u := _s / PATH_HALF
 	var side := _dir.cross(Vector3.UP)
