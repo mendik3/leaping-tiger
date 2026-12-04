@@ -30,6 +30,7 @@ const BOUNCE_EDGE := 3.0       ## Bounce Bounce Pounce: no bouncing from this cl
 const BOUNCE_MIN := 1.2        ## nor at an opponent closer than this (it would hop past them)
 const DANCE_CHANCE := 0.08     ## per tick, Lotus Dance against a nearby charging opponent
 const FLURRY_RANGE := 2.6      ## Pouch Punch only with an opponent this close
+const RESCUE_MARGIN := 0.5     ## Umbrella Glide out of a knockback that would end this close to the edge or past it
 
 ## How keen the bot is on Flash Cuts (0 never; 1 normal), so a difficulty
 ## setting can scale them.
@@ -52,8 +53,11 @@ func _init(seed_value: int = 0) -> void:
 func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, hazard: Hazard = null) -> void:
 	if me == null or not me.is_in():
 		return
-	# A launched duck flaps back toward the middle.
-	if me.state == Fighter.State.KNOCKBACK and me.sig_kind() == "flap" and me.can_signature():
+	# A launched duck opens her umbrella back toward the middle, but only when
+	# the launch would carry her off: spent on every little knock, it would be
+	# on cooldown when a real one comes.
+	if me.state == Fighter.State.KNOCKBACK and me.sig_kind() == "flap" and me.can_signature() \
+			and _flying_off(me, arena_radius):
 		f.move = Vector2(-me.pos.x, -me.pos.z).normalized()
 		f.signature = true
 		return
@@ -131,6 +135,18 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 		f.parry = true
 		f.swing = false
 	_medium_signature(me, to, target_state, arena_radius, f)
+
+
+## Whether a fighter in knockback will land (and slide to a stop) past
+## RESCUE_MARGIN inside the edge, judged from its velocity on flat ground.
+func _flying_off(me: Fighter, arena_radius: float) -> bool:
+	var flat := Vector2(me.vel.x, me.vel.z)
+	var v := flat.length()
+	var y := maxf(me.pos.y, 0.0)
+	var air := (me.vel.y + sqrt(me.vel.y * me.vel.y + 2.0 * Rules.GRAVITY * y)) / Rules.GRAVITY
+	var slide := v * v / (2.0 * Rules.GROUND_FRICTION * me.mod("knockback_friction"))
+	var land := Vector2(me.pos.x, me.pos.z) + (flat.normalized() if v > 0.01 else Vector2.ZERO) * (v * air + slide)
+	return land.length() > arena_radius - RESCUE_MARGIN
 
 
 ## A prop spot (Hazard.wake_spots) within dash range of me with the opponent
@@ -222,11 +238,11 @@ func _light_signature(me: Fighter, to: Vector2, arena_radius: float, f: InputFra
 	var want := false
 	match me.animal:
 		"rabbit":
-			want = d > 2.5 and d < LIGHT_SIG_FAR  # Power Chord: tunnel over and pop up beside them
+			want = d > 1.2 and d < LIGHT_SIG_FAR  # Power Chord: tunnel over and pop up beside them
 		"mouse":
 			want = d < 2.0  # Cheesy Scurry: cheese right under them, then slip through
 		"frog":
-			want = d > 2.2 and d < float(Rules.signature("frog")["range"])  # Ping-Pong Smash: lash them in from range
+			want = d > 1.5 and d < float(Rules.signature("frog")["range"])  # Ping-Pong Smash: lash them in from range
 		"duck":
 			want = d > 2.0 and d < 5.0  # Umbrella Glide: float over onto them
 		_:
