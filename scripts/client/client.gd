@@ -451,6 +451,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			if not bool(ev.get("twist", false)):
 				_sfx.play_hit_note(int(ev["by"]), _round, int(data["k"]),
 					c >= Rules.FULL_CHARGE or bool(ev.get("sig", false)))
+		"flash_cut_burst":
+			_cut_fx.burst(Vector3(float(ev["x"]), 0.0, float(ev["z"])))
+			_sfx.play("slice", -3.0, 0.8)
+			_shake = maxf(_shake, 0.25)
 		"parry":
 			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))),
 				int(ev.get("by", -1)) == my_id or int(ev.get("to", -1)) == my_id)

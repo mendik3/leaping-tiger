@@ -122,6 +122,7 @@ func _init() -> void:
 		test_flash_cut_dash_recovery_and_cooldown,
 		test_flash_cut_is_untouchable_while_dashing,
 		test_flash_cut_slices_each_once_sideways,
+		test_flash_cut_bursts_at_its_end,
 		test_flash_cut_is_weaker_than_a_spin_but_smashes,
 		test_flash_cut_caught_by_a_parry,
 		test_flash_cut_stops_at_a_stalk,
@@ -2300,6 +2301,31 @@ func test_flash_cut_slices_each_once_sideways() -> void:
 	check(vr.y < 0.0 and vl.y < 0.0, "with a little of the dash's forward in it")
 	check(sim2.fighters[1].pos.z < 3.0 - Rules.FLASH_CUT_DISTANCE + 0.1,
 		"the cutter passed straight through them (z %.2f)" % (sim2.fighters[1] as Fighter).pos.z)
+	done()
+
+
+func test_flash_cut_bursts_at_its_end() -> void:
+	print("flash cut: where the dash ends it bursts, striking a fighter the slice missed away from the end")
+	var end_z := 3.0 - Rules.FLASH_CUT_DISTANCE
+	var sim := crowd(["tiger", "panda", "rabbit"],
+		[Vector3(0, 0, 3), Vector3(1.6, 0, end_z - 0.3), Vector3(-3.5, 0, 0)])
+	flash_cut(sim, Vector2(0, -1))
+	var bursts := 0
+	var burst_hits := {}
+	var v := Vector2.ZERO
+	for i in 12:
+		sim.step({})
+		for ev in sim.events:
+			if String(ev["t"]) == "flash_cut_burst":
+				bursts += 1
+			if String(ev["t"]) == "hit" and not bool(ev.get("cut", false)):
+				burst_hits[int(ev["to"])] = true
+		var near: Fighter = sim.fighters[2]
+		if v == Vector2.ZERO and near.state == Fighter.State.KNOCKBACK:
+			v = flat(near.vel)
+	check(bursts == 1, "one burst per cut (%d)" % bursts)
+	check(burst_hits.has(2) and not burst_hits.has(3), "the fighter by the end is struck, the far one isn't (%s)" % str(burst_hits))
+	check(v.x > 0.0, "and knocked away from the end point (%s)" % str(v))
 	done()
 
 

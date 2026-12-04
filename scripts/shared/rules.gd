@@ -124,6 +124,16 @@ const FLASH_CUT_LIFT := 0.5
 ## A sliced fighter is knocked sideways, off the cutter's line, with this much
 ## of the dash's forward direction in it.
 const FLASH_CUT_FORWARD := 0.25
+## Knockback multiplier on a slice, on top of the cutter's power: a Flash Cut
+## throws fighters well clear of its line, harder than a Swing of its charge.
+const FLASH_CUT_POWER := 1.5
+## Where the dash ends (not when a Parry caught it) the cut bursts: every
+## opponent within this many metres of the end point (to their edge) that the
+## slice missed is struck away from it, like a small Swing of BURST_CHARGE.
+const FLASH_CUT_BURST_RADIUS := 1.8
+const FLASH_CUT_BURST_CHARGE := 0.45
+const FLASH_CUT_BURST_DRAIN := 0.6
+const FLASH_CUT_BURST_LIFT := 0.8
 
 # Arenas. Every arena is a disc of ARENA_RADIUS with one hazard, coded in
 # scripts/shared/hazards/<id>.gd and drawn by scripts/client/arena_views/<id>.gd.

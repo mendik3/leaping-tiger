@@ -201,13 +201,38 @@ func _flash_cut(f: Fighter) -> void:
 		if o.is_parrying():
 			f.flash_cut_caught()  # caught: the dash stops so the push-back lands
 		var res := _strike(f, o, across + dir * Rules.FLASH_CUT_FORWARD, Rules.FLASH_CUT_CHARGE,
-			f.stat("power"), Rules.FLASH_CUT_DRAIN, Rules.FLASH_CUT_LIFT, false, -dir)
+			f.stat("power") * Rules.FLASH_CUT_POWER, Rules.FLASH_CUT_DRAIN, Rules.FLASH_CUT_LIFT, false, -dir)
 		if res != "":
 			struck[o.id] = true  # a dodged fighter can still be sliced later in the dash
 		if res == PARRIED:
 			return
 		if res == STRUCK:
 			(events.back() as Dictionary)["cut"] = true
+	# The dash ended this tick (run its length or stopped at a solid): it bursts.
+	if f.state == Fighter.State.FLASH_CUT_RECOVERY:
+		_flash_cut_burst(f, dir, struck)
+
+
+## The burst at a Flash Cut's end: opponents near the end point that the slice
+## missed are struck away from it (Rules.FLASH_CUT_BURST_*). A Parry catches it
+## like any strike.
+func _flash_cut_burst(f: Fighter, dir: Vector2, struck: Dictionary) -> void:
+	var at := Vector2(f.pos.x, f.pos.z)
+	events.append({"t": "flash_cut_burst", "id": f.id, "x": f.pos.x, "z": f.pos.z})
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if o == f or struck.has(o.id) or not o.is_in() or o.is_untouchable() or is_ally(f, o):
+			continue
+		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
+			continue
+		var d := Vector2(o.pos.x, o.pos.z) - at
+		if d.length() > Rules.FLASH_CUT_BURST_RADIUS + o.stat("radius"):
+			continue
+		var away := d.normalized() if d.length() > 0.01 else dir
+		struck[o.id] = true
+		if _strike(f, o, away, Rules.FLASH_CUT_BURST_CHARGE, f.stat("power"),
+				Rules.FLASH_CUT_BURST_DRAIN, Rules.FLASH_CUT_BURST_LIFT, false, -away) == PARRIED:
+			return
 
 
 ## The fighters whose Flash Cut passed within `radius` of `at` this tick (to
