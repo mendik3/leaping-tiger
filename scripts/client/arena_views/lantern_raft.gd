@@ -174,68 +174,61 @@ func _mat(c: Color, rough_less: float) -> StandardMaterial3D:
 	return m
 
 
-## Backdrop: a deep blue night. The raft has its own water, so the cloud
-## depths are hidden.
+## Backdrop: dusk on a river in the valley. The raft has its own water, so
+## the valley below is hidden; karst peaks and bamboo rise from the water.
 func backdrop_palette() -> Dictionary:
 	return {
-		"sky_top": Color("0b1230"),
-		"sky_horizon": Color("3b4a7a"),
-		"haze": Color("1f2d4a"),
-		"deep": Color("0a1020"),
-		"cloud": Color("3a4670"),
-		"cloud_shade": Color("1a2240"),
-		"mist": Color("56658f"),
-		"rock": Color("1d2330"),
-		"rock_top": Color("2a3a35"),
+		"sky_top": Color("1f4250"),
+		"sky_horizon": Color("e8a27a"),
+		"haze": Color("3e4e58"),
+		"deep": Color("0e1a20"),
+		"mist": Color("8a9cb0"),
+		"mist_shade": Color("3e4e60"),
+		"karst": Color("4a5452"),
+		"karst_top": Color("2f4a34"),
+		"canopy": Color("2f5a34"),
+		"bamboo": Color("4a6a3a"),
+		"leaf": Color("6f9a4a"),
 		"depths": false,
 	}
 
 
-## Backdrop props: paper lanterns drifting on the water round the raft, each
-## with its glow reflected below it; sky lanterns rising far off; dark rocks
-## standing out of the water; and low mist on the water.
+## Backdrop props: red paper lanterns drifting on the water round the raft,
+## each with its glow on the water; karst peaks and bamboo standing in the
+## river; and low mist on the water.
 func build_backdrop(bd: Backdrop) -> void:
 	var drift := Node3D.new()
 	bd.layer.add_child(drift)
 	bd.orbit(drift, 0.025)
 	var floor_y := WATER_Y + 0.05
+	var red := Color("e8402a")
+	var paper := bd.mat(red, red, 2.4)
+	var base := bd.mat(Color("3a2a1e"))
+	var gold := bd.mat(Color("d9a441"))
+	var pool := bd.mat(red * 0.3, Color.BLACK, 0.0, true)
+	pool.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pool.disable_fog = true
 	for i in 18:
 		var a := TAU * (float(i) + bd.rand(0.0, 0.7)) / 18.0
-		var d := bd.rand(Backdrop.CLEAR_RADIUS + 1.0, 36.0)
-		var colour: Color = LANTERN_COLOURS[i % LANTERN_COLOURS.size()]
+		var d := bd.rand(Backdrop.CLEAR_RADIUS + 1.0, 34.0)
 		var lantern := Node3D.new()
 		lantern.position = Vector3(cos(a) * d, floor_y, sin(a) * d)
 		drift.add_child(lantern)
 		bd.bob(lantern, 0.05, bd.rand(0.8, 1.4))
-		bd.part(lantern, bd.cyl(0.32, 0.32, 0.06, 8), bd.mat(Color("3a2a1e")), Vector3(0, 0.03, 0))
-		bd.part(lantern, bd.cyl(0.18, 0.22, 0.42, 8), bd.mat(colour, colour, 2.4), Vector3(0, 0.27, 0))
+		bd.part(lantern, bd.cyl(0.32, 0.32, 0.06, 8), base, Vector3(0, 0.03, 0))
+		bd.part(lantern, SphereMesh.new(), paper, Vector3(0, 0.3, 0)).scale = Vector3(0.42, 0.5, 0.42)
+		bd.part(lantern, bd.cyl(0.12, 0.12, 0.06, 8), gold, Vector3(0, 0.56, 0))
 		# Its glow on the water: a soft additive pool.
-		var pool := bd.mat(colour * 0.3, Color.BLACK, 0.0, true)
-		pool.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		pool.disable_fog = true
 		bd.part(lantern, SphereMesh.new(), pool, Vector3.ZERO).scale = Vector3(1.4, 0.02, 1.4)
 
-	var rock := bd.mat(Color("2b3346"))
-	for i in 7:
-		var a := TAU * (float(i) + bd.rand(0.0, 0.6)) / 7.0
-		var d := bd.rand(18.0, 34.0)
-		var h := bd.rand(1.0, 2.5)
-		bd.part(bd.layer, bd.cyl(bd.rand(0.3, 0.8), bd.rand(1.5, 3.0), h, 7), rock,
-			Vector3(cos(a) * d, WATER_Y + h * 0.5 - 0.3, sin(a) * d))
-
-	var rise := ParticleProcessMaterial.new()
-	rise.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
-	rise.emission_ring_axis = Vector3.UP
-	rise.emission_ring_radius = 50.0
-	rise.emission_ring_inner_radius = 22.0
-	rise.emission_ring_height = 1.0
-	rise.direction = Vector3.UP
-	rise.spread = 6.0
-	rise.initial_velocity_min = 0.5
-	rise.initial_velocity_max = 0.8
-	rise.gravity = Vector3.ZERO
-	rise.color_ramp = bd.fade_ramp(Color(1.0, 0.6, 0.3, 1.0), 0.1)
-	bd.particles(Vector3(0, WATER_Y, 0), 24, 18.0, rise, 0.45, Color.WHITE, true)
+	# Placed where the camera sees them: to the sides and the far corners.
+	var peaks: Array[Vector3] = [Vector3(-17, 3.5, -10), Vector3(18, 4.0, -5), Vector3(-18.5, 2.5, 7),
+		Vector3(17, 3.0, 10), Vector3(-7, 3.0, -19)]
+	for p in peaks:
+		bd.karst(Vector3(p.x, WATER_Y + p.y, p.z), WATER_Y - 1.0, bd.rand(2.2, 3.2))
+	var groves: Array[Vector3] = [Vector3(-18, 0, -2), Vector3(16, 0, -14), Vector3(19, 0, 3), Vector3(8, 0, -19)]
+	for g in groves:
+		bd.bamboo(bd.layer, g + Vector3(0, WATER_Y, 0), 6, 5.0, 1.5)
 
 	bd.noise_sheet(Vector3(0, WATER_Y + 0.35, 0), 90.0, Color("8a9cc8"), bd.colour("mist"),
 		0.3, 0.3, Vector2(0.8, 0.2))

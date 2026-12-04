@@ -177,37 +177,29 @@ func _add_reeds(at: Vector3) -> void:
 	_rim_dist.append(Vector2(at.x, at.z).length() + 0.25)
 
 
-## Backdrop: a cold clear day over icy cloud.
+## Backdrop: a cold dawn; snow lies on the bamboo and on the karst crowns.
 func backdrop_palette() -> Dictionary:
 	return {
-		"sky_top": Color("4f7fb5"),
-		"sky_horizon": Color("d6e6f5"),
-		"haze": Color("8aa8c8"),
-		"deep": Color("1d2d46"),
-		"cloud": Color("f2f7fd"),
-		"cloud_shade": Color("8ea8c6"),
-		"mist": Color("f6f9fd"),
+		"sky_top": Color("4f8fa8"),
+		"sky_horizon": Color("f4d2b0"),
+		"haze": Color("98a8b8"),
+		"deep": Color("26323e"),
+		"mist": Color("f2f6fb"),
+		"mist_shade": Color("a3b3c6"),
+		"canopy": Color("dfe8ef"),
+		"bamboo": Color("8fa79a"),
+		"floor": Color("cfd9e3"),
+		"floor_shade": Color("8b9aac"),
+		"karst": Color("8a929c"),
+		"karst_top": SNOW,
 		"rock": Color("4a5566"),
 		"rock_top": SNOW,
+		"leaf": Color("f4f8fc"),
 	}
 
 
-## Backdrop props: snow-capped peaks rising out of the clouds, and snow
-## falling all around (never over the arena).
+## Backdrop props: snow falling all around (never over the arena).
 func build_backdrop(bd: Backdrop) -> void:
-	var rock := bd.mat(Color("56627a"))
-	var snow := bd.mat(SNOW)
-	var peaks: Array[Vector4] = [  # x, z, top y, base radius
-		Vector4(-60, -62, -14, 16), Vector4(-28, -90, -18, 18), Vector4(52, -70, -16, 16),
-		Vector4(78, -28, -22, 15), Vector4(-82, -10, -24, 15), Vector4(20, -105, -26, 18)]
-	var foot := Backdrop.SEA_Y - 8.0
-	for p in peaks:
-		var h := p.z - foot
-		bd.part(bd.layer, bd.cyl(0.0, p.w * 0.75, h, 7), rock, Vector3(p.x, foot + h * 0.5, p.y))
-		var cap_h := h * 0.45
-		var cap := bd.part(bd.layer, bd.cyl(0.0, p.w * 0.75 * 0.45, cap_h, 7), snow, Vector3(p.x, p.z - cap_h * 0.5 + 0.05, p.y))
-		cap.scale = Vector3(1.05, 1.0, 1.05)
-
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
 	pm.emission_ring_axis = Vector3.UP

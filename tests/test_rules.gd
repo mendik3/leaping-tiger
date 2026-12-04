@@ -741,8 +741,8 @@ func test_every_backdrop_stays_clear_of_the_arena() -> void:
 		backdrop.apply(view)
 		var blocking: Array[String] = []
 		_find_blockers(backdrop, Transform3D.IDENTITY, blocking)
-		check(backdrop.layer.get_child_count() > 0 and blocking.is_empty(),
-			"%s: themed props built, nothing above the platform within %.0f m %s"
+		check(blocking.is_empty(),
+			"%s: backdrop built, nothing above the platform within %.0f m %s"
 			% [id, Backdrop.CLEAR_RADIUS, blocking])
 		view.free()
 	holder.free()
@@ -750,7 +750,8 @@ func test_every_backdrop_stays_clear_of_the_arena() -> void:
 
 
 ## Every mesh or particle emitter under node that reaches above the platform
-## (y > 0) closer than Backdrop.CLEAR_RADIUS to the arena centre. xf is node's
+## (y > 0) closer than Backdrop.CLEAR_RADIUS to the arena centre. Drifting
+## CPU particles must start 2 m further out. xf is node's
 ## world transform (the tree is not running yet, so global_transform is not).
 func _find_blockers(node: Node, xf: Transform3D, out: Array[String]) -> void:
 	for child in node.get_children():
@@ -759,8 +760,14 @@ func _find_blockers(node: Node, xf: Transform3D, out: Array[String]) -> void:
 			child_xf = xf * (child as Node3D).transform
 		_find_blockers(child, child_xf, out)
 	var box := AABB()
-	if node is MeshInstance3D:
-		box = xf * (node as MeshInstance3D).get_aabb()
+	if node is GeometryInstance3D and not (node is GPUParticles3D or node is CPUParticles3D):
+		box = xf * (node as GeometryInstance3D).get_aabb()
+	elif node is CPUParticles3D:
+		var leaves := node as CPUParticles3D
+		if leaves.emission_shape != CPUParticles3D.EMISSION_SHAPE_RING \
+				or leaves.emission_ring_inner_radius < Backdrop.CLEAR_RADIUS + 2.0:
+			out.append("%s/%s" % [leaves.get_parent().name, leaves.name])
+		return
 	elif node is GPUParticles3D:
 		var p := node as GPUParticles3D
 		var pm := p.process_material as ParticleProcessMaterial

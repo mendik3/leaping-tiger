@@ -180,43 +180,23 @@ func _mat(color: Color) -> StandardMaterial3D:
 	return m
 
 
-## Backdrop: a damp green dusk.
+## Backdrop: the deepest green of the valley, thick with mist.
 func backdrop_palette() -> Dictionary:
 	return {
-		"sky_top": Color("3f5e4a"),
-		"sky_horizon": Color("b7cbb0"),
-		"haze": Color("5f7c5c"),
-		"deep": Color("142219"),
-		"cloud": Color("cbdac1"),
-		"cloud_shade": Color("62795b"),
-		"mist": Color("dbe7d3"),
-		"rock": Color("4d4a3c"),
+		"haze": Color("7f8f70"),
+		"deep": Color("17261b"),
+		"mist": Color("e2e9d4"),
+		"mist_shade": Color("8e9e82"),
+		"canopy": Color("3f7a3a"),
+		"bamboo": Color("6f9a3e"),
 		"rock_top": Color("3f6a33"),
 	}
 
 
-## Backdrop props: islands crowded with tall bamboo, turning very slowly.
+## Backdrop props: islands crowded with tall bamboo, close below the arena.
 func build_backdrop(bd: Backdrop) -> void:
-	var greens: Array[StandardMaterial3D] = [bd.mat(Color("6f9a3e")), bd.mat(Color("587f33")), bd.mat(Color("80a84a"))]
-	var node_mat := bd.mat(Color("3f5f26"))
-	var leaf := bd.mat(Color("4d7a2e"))
-	var spots: Array[Vector4] = [Vector4(-30, -22, -36, 3.6), Vector4(34, -24, -34, 4.0),
-		Vector4(-52, -28, 2, 3.2), Vector4(50, -27, -4, 3.0)]
+	var spots: Array[Vector4] = [Vector4(-30, -16, -34, 3.6), Vector4(34, -18, -32, 4.0),
+		Vector4(-48, -22, 2, 3.2), Vector4(46, -21, -4, 3.0)]
 	for spot in spots:
 		var top := bd.island(Vector3(spot.x, spot.y, spot.z), spot.w)
-		var grove := Node3D.new()
-		top.add_child(grove)
-		bd.orbit(grove, bd.rand(-0.02, 0.02))
-		for i in 11:
-			var a := bd.rand(0.0, TAU)
-			var d := bd.rand(0.2, spot.w * 0.8)
-			var h := bd.rand(4.5, 8.0)
-			var r := bd.rand(0.1, 0.16)
-			var stalk := Node3D.new()
-			stalk.position = Vector3(cos(a) * d, 0, sin(a) * d)
-			stalk.rotation = Vector3(bd.rand(-0.08, 0.08), 0, bd.rand(-0.08, 0.08))
-			grove.add_child(stalk)
-			bd.part(stalk, bd.cyl(r * 0.8, r, h, 6), greens[i % greens.size()], Vector3(0, h * 0.5, 0))
-			for k in 3:
-				bd.part(stalk, bd.cyl(r * 1.2, r * 1.2, 0.12, 6), node_mat, Vector3(0, h * (0.3 + 0.25 * k), 0))
-			bd.part(stalk, SphereMesh.new(), leaf, Vector3(0, h, 0)).scale = Vector3(0.9, 0.5, 0.9)
+		bd.bamboo(top, Vector3.ZERO, 12, 7.0, spot.w * 0.75)

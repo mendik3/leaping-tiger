@@ -126,41 +126,47 @@ func _add_patch(centre: Vector3, radius: float, sand_mat: ShaderMaterial, rake_m
 		_stones.append(pebble)
 
 
-## Backdrop: a still morning, sage haze over pale cloud.
+## Backdrop: a still, pale-green morning in the valley.
 func backdrop_palette() -> Dictionary:
 	return {
-		"sky_top": Color("5d7f86"),
-		"sky_horizon": Color("c9d6c8"),
-		"haze": Color("7d9a90"),
-		"deep": Color("24362f"),
-		"cloud": Color("e3e9dc"),
-		"cloud_shade": Color("7f958a"),
-		"mist": Color("eef2e8"),
-		"rock": Color("6b665c"),
+		"haze": Color("9da58a"),
+		"mist": Color("eef0e0"),
+		"mist_shade": Color("a9b39a"),
 		"rock_top": MOSS,
 	}
 
 
-## Backdrop props: raked-gravel islands with a stone each, and a vermilion
-## torii on its own island.
+## Backdrop props: a white garden wall with a round moon gate under a dark tile
+## cap, and stone lanterns, on islands among the bamboo.
 func build_backdrop(bd: Backdrop) -> void:
-	var sand := bd.mat(SAND)
-	var rake := bd.mat(RAKE)
+	var plaster := bd.mat(Color("ece6d6"))
+	var tile := bd.mat(Color("2f3b3a"))
 	var stone := bd.mat(STONE)
-	for spot: Vector3 in [Vector3(-34, -14, -24), Vector3(6, -24, -50), Vector3(-48, -24, 6)]:
-		var top := bd.island(spot, 3.6)
-		bd.part(top, bd.cyl(3.0, 3.0, 0.06, 24), sand, Vector3(0, 0.03, 0))
-		for k in 3:
-			var ring := TorusMesh.new()
-			ring.inner_radius = 0.8 + 0.7 * k
-			ring.outer_radius = ring.inner_radius + 0.12
-			bd.part(top, ring, rake, Vector3(0.4, 0.07, 0.2)).scale = Vector3(1.0, 0.3, 1.0)
-		bd.part(top, SphereMesh.new(), stone, Vector3(0.4, 0.15, 0.2)).scale = Vector3(1.1, 0.6, 0.9)
+	var stone_dark := bd.mat(STONE_DARK)
 
-	var red := bd.mat(Color("c8361f"))
-	var black := bd.mat(Color("23201e"))
-	var gate := bd.island(Vector3(36, -16, -24), 4.0)
-	for x: float in [-1.7, 1.7]:
-		bd.part(gate, bd.cyl(0.22, 0.26, 5.0, 10), red, Vector3(x, 2.5, 0))
-	bd.part(gate, BoxMesh.new(), red, Vector3(0, 4.3, 0)).scale = Vector3(4.4, 0.3, 0.32)
-	bd.part(gate, BoxMesh.new(), black, Vector3(0, 5.1, 0)).scale = Vector3(5.4, 0.35, 0.5)
+	var garden := bd.island(Vector3(30, -17, -28), 6.0)
+	var wall := Node3D.new()
+	wall.rotation.y = 0.5
+	garden.add_child(wall)
+	const R := 1.7  # the gate's opening
+	const CY := 2.1
+	for x: float in [-1.0, 1.0]:  # wall either side of the opening
+		bd.part(wall, BoxMesh.new(), plaster, Vector3(x * (R + 1.4), 2.1, 0)).scale = Vector3(2.8, 4.2, 0.4)
+	bd.part(wall, BoxMesh.new(), plaster, Vector3(0, CY + R + 0.25, 0)).scale = Vector3(R * 2.0 + 0.2, 0.5, 0.4)
+	bd.part(wall, BoxMesh.new(), plaster, Vector3(0, 0.2, 0)).scale = Vector3(R * 2.0 + 0.2, 0.4, 0.4)
+	var ring := TorusMesh.new()
+	ring.inner_radius = R
+	ring.outer_radius = R + 0.3
+	bd.part(wall, ring, stone_dark, Vector3(0, CY, 0), Vector3(PI / 2, 0, 0)).scale = Vector3(1.0, 0.7, 1.0)
+	bd.part(wall, BoxMesh.new(), tile, Vector3(0, 4.45, 0)).scale = Vector3(9.0, 0.3, 0.9)
+	bd.bamboo(garden, Vector3(-3.5, 0, 2.5), 5, 6.0)
+	bd.bamboo(garden, Vector3(3.8, 0, -2.5), 4, 5.0)
+
+	var spots: Array[Vector3] = [Vector3(-34, -14, -24), Vector3(-48, -24, 8), Vector3(6, -24, -50)]
+	for spot in spots:
+		var top := bd.island(spot, 2.6)
+		bd.part(top, bd.cyl(0.6, 0.7, 0.3, 6), stone, Vector3(0, 0.15, 0))
+		bd.part(top, bd.cyl(0.18, 0.22, 1.2, 6), stone, Vector3(0, 0.9, 0))
+		bd.part(top, bd.cyl(0.4, 0.4, 0.55, 6), stone_dark, Vector3(0, 1.75, 0))
+		bd.part(top, bd.cyl(0.08, 0.75, 0.45, 6), stone, Vector3(0, 2.25, 0))
+		bd.bamboo(top, Vector3(1.4, 0, 0.6), 3, 4.0, 0.6)

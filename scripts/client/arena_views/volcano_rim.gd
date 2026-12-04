@@ -142,55 +142,36 @@ func _add_joint(p: Vector2, width: float, mat: StandardMaterial3D, y: float) -> 
 	_piece_reach.append(p.length() + width * 0.5)
 
 
-## Backdrop: smoky red air over ash clouds lit from below by lava.
+## Backdrop: the same valley, but smoky red, with lava glowing far below and
+## lighting the mist from underneath.
 func backdrop_palette() -> Dictionary:
 	return {
-		"sky_top": Color("2a1410"),
-		"sky_horizon": Color("8a3a1e"),
-		"haze": Color("4a2219"),
+		"sky_top": Color("3a2a26"),
+		"sky_horizon": Color("c2602e"),
+		"haze": Color("5a2c20"),
 		"deep": Color("1a0805"),
-		"cloud": Color("6a5650"),
-		"cloud_shade": Color("2a201e"),
-		"mist": Color("7a5a50"),
+		"mist": Color("8a6a5c"),
+		"mist_shade": Color("3a2824"),
+		"canopy": Color("3d4a2a"),
+		"bamboo": Color("5a5a34"),
+		"floor": Color("ffb347"),
+		"floor_shade": Color("b3250a"),
+		"floor_energy": 1.3,
+		"karst": Color("4a3a34"),
+		"karst_top": Color("3a3a26"),
 		"rock": Color("2a2220"),
 		"rock_top": Color("3a2a24"),
+		"leaf": Color("7a6a40"),
 		"glow": Color("ff6a1a"),
-		"cloud_cover": 0.55,
 	}
 
 
-## Backdrop props: a lava sea under the ash clouds, smoking volcanic cones
-## with glowing craters, and embers drifting up (never over the arena).
+## Backdrop props: ash plumes rising out of the valley, and embers drifting up
+## (never over the arena).
 func build_backdrop(bd: Backdrop) -> void:
-	bd.noise_sheet(Vector3(0, Backdrop.SEA_Y - 10.0, 0), Backdrop.LAYER_SIZE, Color("ffb347"), Color("b3250a"),
-		0.0, 1.0, Vector2(0.3, 0.1), 1.25)
-
-	var rock := bd.mat(Color("241c1a"))
-	var crater := bd.mat(Color("ff7a1a"), Color("ff5a0a"), 3.0, true)
-	var ash := ParticleProcessMaterial.new()
-	ash.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	ash.emission_sphere_radius = 1.0
-	ash.direction = Vector3.UP
-	ash.spread = 14.0
-	ash.initial_velocity_min = 2.0
-	ash.initial_velocity_max = 3.0
-	ash.gravity = Vector3(0.35, -0.1, 0.1)
-	ash.scale_min = 0.8
-	ash.scale_max = 1.4
-	var grow := Curve.new()
-	grow.add_point(Vector2(0.0, 0.35))
-	grow.add_point(Vector2(1.0, 1.0))
-	var grow_tex := CurveTexture.new()
-	grow_tex.curve = grow
-	ash.scale_curve = grow_tex
-	ash.color_ramp = bd.fade_ramp(Color(0.2, 0.16, 0.15, 0.8), 0.15)
-	var foot := Backdrop.SEA_Y - 10.0
-	var cones: Array[Vector4] = [Vector4(-62, -56, -22, 18), Vector4(64, -44, -26, 16), Vector4(-6, -100, -30, 20)]
-	for c in cones:  # x, z, top y, base radius
-		var h := c.z - foot
-		bd.part(bd.layer, bd.cyl(c.w * 0.18, c.w, h, 9), rock, Vector3(c.x, foot + h * 0.5, c.y))
-		bd.part(bd.layer, bd.cyl(c.w * 0.15, c.w * 0.15, 0.2, 9), crater, Vector3(c.x, c.z + 0.05, c.y))
-		bd.particles(Vector3(c.x, c.z + 0.5, c.y), 32, 8.0, ash, 4.0, Color.WHITE)
+	var ash := bd.plume(Color(0.2, 0.16, 0.15, 0.8), 3.0, 1.4)
+	for at: Vector3 in [Vector3(-62, -60, -56), Vector3(64, -64, -44), Vector3(-6, -70, -100), Vector3(40, -55, -90)]:
+		bd.particles(at, 34, 12.0, ash, 8.0, Color.WHITE)
 
 	var embers := ParticleProcessMaterial.new()
 	embers.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING

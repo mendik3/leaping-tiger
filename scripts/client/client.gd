@@ -54,7 +54,7 @@ var _arena: Node3D  ## the platform disc, scaled to the arena radius
 var _arena_top_mesh: CylinderMesh
 var _arena_edge_mesh: CylinderMesh
 var _arena_view: ArenaView = null
-var _backdrop: Backdrop  ## sky, fog, clouds and distant props around the arena
+var _backdrop: Backdrop  ## sky, fog and the misty bamboo valley around the arena
 var _arena_id: String = ""
 var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict the own fighter
 var _views: Dictionary = {}  ## id -> Node3D
@@ -1372,6 +1372,7 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
+	sun.light_color = Color("fff0d8")  # a soft, warm dawn sun
 	sun.shadow_enabled = true
 	_world.add_child(sun)
 
