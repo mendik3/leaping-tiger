@@ -313,7 +313,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 	var mine := int(ev.get("id", ev.get("by", -1))) == my_id
 	match String(ev["t"]):
 		"fight":
-			_sfx.play("round_start")
+			# The gong and the referee's "Hajime!" (begin).
+			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start")
 		"sudden_death":
 			_sfx.play("sudden_death")
 		"win":
@@ -322,6 +323,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sfx.play("draw")
 		"ringout":
 			_sfx.play("ring_out", -6.0)
+			_sfx.play("%s_ring_out" % _animal_of(int(ev["id"])), -2.0)
 		"swing":
 			if bool(ev.get("spin", false)):
 				_sfx.play("swing_release", 2.0, 0.8)
@@ -341,7 +343,9 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))),
 				int(ev.get("by", -1)) == my_id or int(ev.get("to", -1)) == my_id)
 		"sig":
-			_sfx.play("signature", 0.0 if mine else -5.0)
+			# Each animal's own call and move sound, else the generic cue.
+			var own := "%s_signature" % _animal_of(int(ev["id"]))
+			_sfx.play(own if _sfx.has(own) else "signature", 0.0 if mine else -5.0)
 		"sig_fx":
 			_signature_fx(ev)
 		"twist":
@@ -1828,7 +1832,7 @@ func _update_hud() -> void:
 			msg = str(ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.FIGHT:
 			if pt < 0.8:
-				msg = "FIGHT!"
+				msg = "HAJIME!"
 			elif bool(latest["sd"]) and ft - Rules.SUDDEN_DEATH_AT < 2.0:
 				msg = "SUDDEN DEATH"
 		RoundSim.Phase.OVER:

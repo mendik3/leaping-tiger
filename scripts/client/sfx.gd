@@ -1,10 +1,10 @@
 class_name Sfx
 extends Node
-## Plays the sound effects in assets/audio/sfx/ (see docs/audio.md) on a small
-## pool of players, so effects overlap instead of cutting each other off.
-## Client only.
+## Plays the sound effects in assets/audio/sfx/ and the voices in
+## assets/audio/voice/ (see docs/audio.md) on a small pool of players, so
+## sounds overlap instead of cutting each other off. Client only.
 
-const DIR := "res://assets/audio/sfx/%s.wav"
+const DIRS: Array[String] = ["res://assets/audio/sfx/%s.wav", "res://assets/audio/voice/%s.wav"]
 const VOICES := 16
 
 var _streams: Dictionary = {}  ## name -> AudioStream, loaded on first use
@@ -19,20 +19,33 @@ func _ready() -> void:
 		_players.append(p)
 
 
-## Plays one effect. A name without a file is ignored.
+## Whether a sound of this name exists.
+func has(sound: String) -> bool:
+	return _stream(sound) != null
+
+
+## Plays one sound. A name without a file is ignored.
 func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 	if _players.is_empty():
 		return
-	var stream: AudioStream = _streams.get(sound)
+	var stream := _stream(sound)
 	if stream == null:
-		var path := DIR % sound
-		if not ResourceLoader.exists(path):
-			return
-		stream = load(path) as AudioStream
-		_streams[sound] = stream
+		return
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
 	p.play()
+
+
+func _stream(sound: String) -> AudioStream:
+	if _streams.has(sound):
+		return _streams[sound]
+	var stream: AudioStream = null
+	for dir in DIRS:
+		if ResourceLoader.exists(dir % sound):
+			stream = load(dir % sound) as AudioStream
+			break
+	_streams[sound] = stream  # a miss is remembered too
+	return stream
