@@ -547,6 +547,51 @@ def dodge(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+def flash_cut(rng: np.random.Generator) -> np.ndarray:
+    """Flash Cut starts: the iai draw. A short steel 'shhk' of the club leaving
+    its grip (a bright noise sheen sliding up), then a tight, fast tearing
+    whoosh over the dash time (0.2 s) with a thin whistle riding it, and a
+    sharp blade ring on A6 / D7 tailing away under it."""
+    total = 0.5
+    t = times(total)
+    out = np.zeros_like(t)
+    tw = times(0.07)
+    draw_centre = sweep(3500.0, 9000.0, len(tw))
+    draw = fft_band(svf_bandpass(noise(rng, len(tw)), draw_centre, q=4.0), 2500, 14000) * attack_decay(tw, 0.004, 0.02)
+    place(out, draw, 0.0, 0.9)
+    td = times(0.26)
+    centre = 1200 + 5200 * np.sin(np.pi * np.clip(td / 0.22, 0, 1)) ** 0.8
+    tear = fft_band(svf_bandpass(noise(rng, len(td)), centre, q=3.2), 600, 11000) * swell(td, 0.06, 1.2, 0.05)
+    place(out, tear, 0.03, 1.2)
+    whistle = osc(centre * 0.5, len(td)) * swell(td, 0.08, 1.5, 0.04)
+    place(out, whistle, 0.03, 0.12)
+    ring = osc(NOTE["A6"] * (1 + 0.003 * np.exp(-t / 0.02)), len(t)) * decay(t, 0.12)
+    ring += 0.5 * osc(NOTE["A6"] * 2.0 * 1.0008, len(t)) * decay(t, 0.08)  # D7-ish shimmer an octave up
+    ring += 0.35 * osc(NOTE["D6"], len(t)) * decay(t, 0.16)
+    place(out, ring, 0.012, 0.32)
+    return out
+
+
+def slice_hit(rng: np.random.Generator) -> np.ndarray:
+    """A Flash Cut slices a Fighter: a dry, crisp cut ('tsk!') with a bright
+    falling blade sheen, a soft cloth-and-fur rip and a small hollow body thock
+    on D4, then a high ring (D6 over A6) that cuts off quickly."""
+    total = 0.42
+    t = times(total)
+    out = np.zeros_like(t)
+    place(out, click(rng, 0.003, 3000, 15000), 0.0, 1.2)
+    sheen_centre = sweep(11000.0, 3800.0, len(t))
+    sheen = fft_band(svf_bandpass(noise(rng, len(t)), sheen_centre, q=3.5), 2500, 15000) * attack_decay(t, 0.0008, 0.035)
+    place(out, sheen, 0.0, 0.9)
+    rip = fft_band(noise(rng, len(t)), 900, 5000) * (0.6 + 0.4 * np.sin(2 * np.pi * 90 * t)) * attack_decay(t, 0.002, 0.03)
+    place(out, rip, 0.004, 0.5)
+    place(out, wood_tok(NOTE["D4"], 0.1, 0.018), 0.002, 0.9)
+    place(out, body_thump(220.0, 110.0, 0.15, 0.03), 0.002, 0.7)
+    ring = osc(NOTE["D6"], len(t)) * decay(t, 0.07) + 0.6 * osc(NOTE["A6"], len(t)) * decay(t, 0.05)
+    place(out, ring, 0.006, 0.3)
+    return out
+
+
 def knockback(rng: np.random.Generator) -> np.ndarray:
     """Cartoon launch: a slide-whistle zip up from D6 to just past D7 with a wobble,
     over a short air whoosh."""
@@ -1260,6 +1305,8 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "hit_full": (hit_full, 0.08),
     "brace": (brace, 0.06),
     "dodge": (dodge, 0.04),
+    "flash_cut": (flash_cut, 0.06),
+    "slice": (slice_hit, 0.05),
     "knockback": (knockback, 0.05),
     "ring_out": (ring_out, 0.15),
     "edge_crumble": (edge_crumble, 0.15),

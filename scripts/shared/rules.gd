@@ -87,6 +87,39 @@ const DODGE_TIME := 0.25
 const DODGE_SPEED := 14.0
 const DODGE_COOLDOWN := 0.7
 
+# Flash Cut (glossary: Flash Cut, ADR 0007): pressing Dodge while holding a
+# fully charged Swing (charge >= FULL_CHARGE, when releasing would spin) spends
+# the charge on a straight slicing dash along the aim instead. The fighter's own
+# dash runs in Fighter.step() (predicted); slicing the fighters it passes
+# through is RoundSim's (server). While dashing it is untouchable: swings,
+# Signatures, Shockwaves and hazards pass through it, and it passes through
+# fighters (no sumo shove). It stops dead at anything solid (Bamboo Grove's
+# stalks, Volcano Rim's boulders), but not at the edge: aimed off the Arena it
+# rings its fighter out, like a Dodge or a dash Signature. Then it stands open
+# for FLASH_CUT_RECOVERY.
+## Seconds of the dash and the ground it covers (speed = distance / time). At
+## 27.5 m/s a tick moves 0.92 m, under KNOCKBACK_SPEED_MAX's, so a stalk
+## (solid radius + fighter radius >= 1.0 m) still stops it.
+const FLASH_CUT_TIME := 0.2
+const FLASH_CUT_DISTANCE := 5.5
+## Seconds of the stand-still after the dash, open to any hit.
+const FLASH_CUT_RECOVERY := 0.35
+## The Dodge's cooldown it sets as it starts (it shares the Dodge's): no Dodge
+## and no other Flash Cut for this long.
+const FLASH_CUT_COOLDOWN := 2.5
+## A fighter whose edge comes this close to the cutter's path (centre line,
+## plus the cutter's radius) is sliced, once per Flash Cut.
+const FLASH_CUT_PAD := 0.15
+## Each slice strikes like a Swing of this charge (a full spin is 1.0), with this
+## balance drain multiplier and lift multiplier. It Smashes at zero balance, and
+## a Parry catches it like a swing: the cutter is stopped and thrown back.
+const FLASH_CUT_CHARGE := 0.55
+const FLASH_CUT_DRAIN := 0.9
+const FLASH_CUT_LIFT := 0.5
+## A sliced fighter is knocked sideways, off the cutter's line, with this much
+## of the dash's forward direction in it.
+const FLASH_CUT_FORWARD := 0.25
+
 # Arenas. Every arena is a disc of ARENA_RADIUS with one hazard, coded in
 # scripts/shared/hazards/<id>.gd and drawn by scripts/client/arena_views/<id>.gd.
 # An arena without those files plays as the plain dojo.
