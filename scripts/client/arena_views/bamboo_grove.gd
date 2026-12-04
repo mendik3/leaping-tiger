@@ -178,3 +178,25 @@ func _mat(color: Color) -> StandardMaterial3D:
 	m.albedo_color = color
 	m.roughness = 0.85
 	return m
+
+
+## Backdrop: the deepest green of the valley, thick with mist.
+func backdrop_palette() -> Dictionary:
+	return {
+		"haze": Color("7f8f70"),
+		"deep": Color("17261b"),
+		"mist": Color("e2e9d4"),
+		"mist_shade": Color("8e9e82"),
+		"canopy": Color("3f7a3a"),
+		"bamboo": Color("6f9a3e"),
+		"rock_top": Color("3f6a33"),
+	}
+
+
+## Backdrop props: crags crowded with tall bamboo, close below the arena.
+func build_backdrop(bd: Backdrop) -> void:
+	var spots: Array[Vector4] = [Vector4(-30, -16, -34, 3.6), Vector4(34, -18, -32, 4.0),
+		Vector4(-48, -22, 2, 3.2), Vector4(46, -21, -4, 3.0)]
+	for spot in spots:
+		var top := bd.crag(Vector3(spot.x, spot.y, spot.z), spot.w)
+		bd.bamboo(top, Vector3.ZERO, 12, 7.0, spot.w * 0.75)

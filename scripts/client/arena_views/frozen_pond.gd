@@ -175,3 +175,41 @@ func _add_reeds(at: Vector3) -> void:
 	add_child(clump)
 	_rim.append(clump)
 	_rim_dist.append(Vector2(at.x, at.z).length() + 0.25)
+
+
+## Backdrop: a cold dawn; snow lies on the bamboo and on the karst crowns.
+func backdrop_palette() -> Dictionary:
+	return {
+		"sky_top": Color("4f8fa8"),
+		"sky_horizon": Color("f4d2b0"),
+		"haze": Color("98a8b8"),
+		"deep": Color("26323e"),
+		"mist": Color("f2f6fb"),
+		"mist_shade": Color("a3b3c6"),
+		"canopy": Color("dfe8ef"),
+		"bamboo": Color("8fa79a"),
+		"floor": Color("cfd9e3"),
+		"floor_shade": Color("8b9aac"),
+		"karst": Color("8a929c"),
+		"karst_top": SNOW,
+		"rock": Color("4a5566"),
+		"rock_top": SNOW,
+		"leaf": Color("f4f8fc"),
+	}
+
+
+## Backdrop props: snow falling all around (never over the arena).
+func build_backdrop(bd: Backdrop) -> void:
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_radius = 48.0
+	pm.emission_ring_inner_radius = Backdrop.CLEAR_RADIUS + 2.0
+	pm.emission_ring_height = 30.0
+	pm.direction = Vector3(0, -1, 0)
+	pm.spread = 8.0
+	pm.initial_velocity_min = 1.2
+	pm.initial_velocity_max = 2.0
+	pm.gravity = Vector3(0, -0.2, 0)
+	pm.color_ramp = bd.fade_ramp(Color(1, 1, 1, 0.9), 0.1)
+	bd.particles(Vector3(0, -8, 0), 360, 14.0, pm, 0.16, Color.WHITE)

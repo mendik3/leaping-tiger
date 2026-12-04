@@ -1,11 +1,12 @@
 extends ArenaView
-## Volcano Rim: a dark basalt disc over a lava lake, with glowing lava cracks
-## (Rules.VOLCANO_CRACKS) that flare when they drain harder. Crack pieces
+## Volcano Rim: a dark basalt disc high over a lava sea (see build_backdrop),
+## with glowing lava cracks (Rules.VOLCANO_CRACKS) that flare when they drain
+## harder. Crack pieces
 ## beyond the shrinking sudden-death edge are hidden.
 
 const VolcanoRim := preload("res://scripts/shared/hazards/volcano_rim.gd")
 
-## Visual tuning only (no rules): crack piece length, glow, lava lake depth.
+## Visual tuning only (no rules): crack piece length and glow.
 const PIECE_LEN := 0.35
 const CRACK_Y := 0.025
 const CORE_FRACTION := 0.3
@@ -13,8 +14,6 @@ const CORE_CALM := Color("ffb347")
 const CORE_FLARE := Color("fff3b0")
 const GLOW_CALM := 2.2
 const GLOW_FLARE := 5.0
-const LAKE_Y := -9.0
-const LAKE_RADIUS := 40.0
 
 var _crack_mat := StandardMaterial3D.new()
 var _core_mat := StandardMaterial3D.new()
@@ -71,21 +70,6 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_rim.position.y = -0.15
 	_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rim)
-
-	# The lava lake far below the arena.
-	var lake_mat := StandardMaterial3D.new()
-	lake_mat.albedo_color = Color("2a0a04")
-	lake_mat.emission_enabled = true
-	lake_mat.emission = Color("6a1806")
-	lake_mat.emission_energy_multiplier = 0.7
-	var lake_mesh := PlaneMesh.new()
-	lake_mesh.size = Vector2(LAKE_RADIUS, LAKE_RADIUS) * 2.0
-	lake_mesh.material = lake_mat
-	var lake := MeshInstance3D.new()
-	lake.mesh = lake_mesh
-	lake.position.y = LAKE_Y
-	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(lake)
 
 
 func update_view(_hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
@@ -156,3 +140,49 @@ func _add_joint(p: Vector2, width: float, mat: StandardMaterial3D, y: float) -> 
 	add_child(m)
 	_pieces.append(m)
 	_piece_reach.append(p.length() + width * 0.5)
+
+
+## Backdrop: the same valley, but smoky red, with lava glowing far below and
+## lighting the mist from underneath.
+func backdrop_palette() -> Dictionary:
+	return {
+		"sky_top": Color("3a2a26"),
+		"sky_horizon": Color("c2602e"),
+		"haze": Color("5a2c20"),
+		"deep": Color("1a0805"),
+		"mist": Color("8a6a5c"),
+		"mist_shade": Color("3a2824"),
+		"canopy": Color("3d4a2a"),
+		"bamboo": Color("5a5a34"),
+		"floor": Color("ffb347"),
+		"floor_shade": Color("b3250a"),
+		"floor_energy": 1.3,
+		"karst": Color("4a3a34"),
+		"karst_top": Color("3a3a26"),
+		"rock": Color("2a2220"),
+		"rock_top": Color("3a2a24"),
+		"leaf": Color("7a6a40"),
+		"glow": Color("ff6a1a"),
+	}
+
+
+## Backdrop props: ash plumes rising out of the valley, and embers drifting up
+## (never over the arena).
+func build_backdrop(bd: Backdrop) -> void:
+	var ash := bd.plume(Color(0.2, 0.16, 0.15, 0.8), 3.0, 1.4)
+	for at: Vector3 in [Vector3(-62, -60, -56), Vector3(64, -64, -44), Vector3(-6, -70, -100), Vector3(40, -55, -90)]:
+		bd.particles(at, 34, 12.0, ash, 8.0, Color.WHITE)
+
+	var embers := ParticleProcessMaterial.new()
+	embers.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	embers.emission_ring_axis = Vector3.UP
+	embers.emission_ring_radius = 45.0
+	embers.emission_ring_inner_radius = Backdrop.CLEAR_RADIUS + 2.0
+	embers.emission_ring_height = 20.0
+	embers.direction = Vector3.UP
+	embers.spread = 20.0
+	embers.initial_velocity_min = 1.0
+	embers.initial_velocity_max = 2.2
+	embers.gravity = Vector3.ZERO
+	embers.color_ramp = bd.fade_ramp(Color(1.0, 0.55, 0.15, 1.0), 0.3)
+	bd.particles(Vector3(0, -22, 0), 90, 9.0, embers, 0.14, Color.WHITE, true)

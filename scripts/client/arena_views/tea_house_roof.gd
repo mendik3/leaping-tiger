@@ -127,3 +127,35 @@ func _mat(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	return m
+
+
+## Backdrop: a golden sunset over the valley.
+func backdrop_palette() -> Dictionary:
+	return {
+		"sky_top": Color("4b6f78"),
+		"sky_horizon": Color("f5b36e"),
+		"haze": Color("b58a68"),
+		"deep": Color("2c2420"),
+		"mist": Color("f8dcb8"),
+		"mist_shade": Color("b98d78"),
+		"tile": TILE,
+	}
+
+
+## Backdrop props: more pagodas, on crags and karst crowns all round, and a
+## long temple hall on its own crag.
+func build_backdrop(bd: Backdrop) -> void:
+	var spots: Array[Vector4] = [Vector4(30, -16, -28, 5), Vector4(-40, -22, -26, 4), Vector4(-54, -28, 10, 3),
+		Vector4(52, -30, 6, 3)]
+	for spot in spots:
+		var top := bd.crag(Vector3(spot.x, spot.y, spot.z), 3.8)
+		bd.pagoda(top, Vector3.ZERO, int(spot.w), 1.0)
+		bd.bamboo(top, Vector3(2.6, 0, 1.0), 3, 4.0, 0.5)
+	for k: Vector4 in [Vector4(-20, -38, -56, 6), Vector4(66, -40, -40, 7)]:
+		var crown := bd.karst(Vector3(k.x, k.y, k.z), Backdrop.FLOOR_Y, k.w)
+		bd.pagoda(crown, Vector3.ZERO, 3, 1.3)
+
+	var hall := bd.crag(Vector3(-6, -30, -48), 5.0)
+	bd.part(hall, BoxMesh.new(), bd.mat(Color("a8281c")), Vector3(0, 0.9, 0)).scale = Vector3(6.0, 1.8, 3.4)
+	bd.part(hall, bd.cyl(0.5, 4.6, 1.6, 4), bd.mat(TILE), Vector3(0, 2.5, 0), Vector3(0, PI / 4, 0)).scale = Vector3(1.4, 1.0, 0.8)
+	bd.part(hall, BoxMesh.new(), bd.mat(RIDGE_CAP), Vector3(0, 3.35, 0)).scale = Vector3(3.2, 0.15, 0.15)

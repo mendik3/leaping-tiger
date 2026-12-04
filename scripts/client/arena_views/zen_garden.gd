@@ -124,3 +124,49 @@ func _add_patch(centre: Vector3, radius: float, sand_mat: ShaderMaterial, rake_m
 		pebble.scale = Vector3(1.0, 0.5, 1.0)
 		add_child(pebble)
 		_stones.append(pebble)
+
+
+## Backdrop: a still, pale-green morning in the valley.
+func backdrop_palette() -> Dictionary:
+	return {
+		"haze": Color("9da58a"),
+		"mist": Color("eef0e0"),
+		"mist_shade": Color("a9b39a"),
+		"rock_top": MOSS,
+	}
+
+
+## Backdrop props: a white garden wall with a round moon gate under a dark tile
+## cap, and stone lanterns, on crags among the bamboo.
+func build_backdrop(bd: Backdrop) -> void:
+	var plaster := bd.mat(Color("ece6d6"))
+	var tile := bd.mat(Color("2f3b3a"))
+	var stone := bd.mat(STONE)
+	var stone_dark := bd.mat(STONE_DARK)
+
+	var garden := bd.crag(Vector3(30, -17, -28), 6.0)
+	var wall := Node3D.new()
+	wall.rotation.y = 0.5
+	garden.add_child(wall)
+	const R := 1.7  # the gate's opening
+	const CY := 2.1
+	for x: float in [-1.0, 1.0]:  # wall either side of the opening
+		bd.part(wall, BoxMesh.new(), plaster, Vector3(x * (R + 1.4), 2.1, 0)).scale = Vector3(2.8, 4.2, 0.4)
+	bd.part(wall, BoxMesh.new(), plaster, Vector3(0, CY + R + 0.25, 0)).scale = Vector3(R * 2.0 + 0.2, 0.5, 0.4)
+	bd.part(wall, BoxMesh.new(), plaster, Vector3(0, 0.2, 0)).scale = Vector3(R * 2.0 + 0.2, 0.4, 0.4)
+	var ring := TorusMesh.new()
+	ring.inner_radius = R
+	ring.outer_radius = R + 0.3
+	bd.part(wall, ring, stone_dark, Vector3(0, CY, 0), Vector3(PI / 2, 0, 0)).scale = Vector3(1.0, 0.7, 1.0)
+	bd.part(wall, BoxMesh.new(), tile, Vector3(0, 4.45, 0)).scale = Vector3(9.0, 0.3, 0.9)
+	bd.bamboo(garden, Vector3(-3.5, 0, 2.5), 5, 6.0)
+	bd.bamboo(garden, Vector3(3.8, 0, -2.5), 4, 5.0)
+
+	var spots: Array[Vector3] = [Vector3(-34, -14, -24), Vector3(-48, -24, 8), Vector3(6, -24, -50)]
+	for spot in spots:
+		var top := bd.crag(spot, 2.6)
+		bd.part(top, bd.cyl(0.6, 0.7, 0.3, 6), stone, Vector3(0, 0.15, 0))
+		bd.part(top, bd.cyl(0.18, 0.22, 1.2, 6), stone, Vector3(0, 0.9, 0))
+		bd.part(top, bd.cyl(0.4, 0.4, 0.55, 6), stone_dark, Vector3(0, 1.75, 0))
+		bd.part(top, bd.cyl(0.08, 0.75, 0.45, 6), stone, Vector3(0, 2.25, 0))
+		bd.bamboo(top, Vector3(1.4, 0, 0.6), 3, 4.0, 0.6)

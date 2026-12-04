@@ -224,3 +224,32 @@ func _update_vent(i: int, fight_time: float, arena_radius: float, delta: float) 
 		var spread := Rules.HS_VENT_RADIUS * (0.3 + 0.7 * ph)
 		p.position = Vector3(cos(ang) * spread, 0.3 + ph * height, sin(ang) * spread)
 		p.scale = Vector3.ONE * (0.6 + 1.2 * ph)
+
+
+## Backdrop: a hazy rose dawn, thick with warm vapour.
+func backdrop_palette() -> Dictionary:
+	return {
+		"sky_horizon": Color("f2bfa8"),
+		"haze": Color("a68f8c"),
+		"mist": Color("f6ecee"),
+		"mist_shade": Color("b5a2a8"),
+	}
+
+
+## Backdrop props: hot pools on crags among the bamboo, each sending up a
+## slow column of steam, and more steam rising out of the forest below.
+func build_backdrop(bd: Backdrop) -> void:
+	var water := bd.mat(WATER)
+	var rim := bd.mat(RIM)
+	var steam := bd.plume(Color(1, 1, 1, 0.75), 1.6)
+	var spots: Array[Vector3] = [Vector3(-32, -16, -28), Vector3(40, -20, -18), Vector3(-48, -25, 10), Vector3(18, -26, -46)]
+	for spot in spots:
+		var top := bd.crag(spot, 3.6)
+		bd.part(top, bd.cyl(1.9, 1.9, 0.1, 16), rim, Vector3(0, 0.05, 0))
+		bd.part(top, bd.cyl(1.6, 1.6, 0.1, 16), water, Vector3(0, 0.1, 0))
+		bd.bamboo(top, Vector3(-2.4, 0, 1.6), 4, 5.0, 0.6)
+		bd.bamboo(top, Vector3(2.2, 0, -1.8), 3, 4.0, 0.5)
+		bd.particles(Vector3(0, 0.4, 0), 30, 9.0, steam, 4.5, Color(0.96, 0.94, 0.97), false, top)
+	var deep_steam := bd.plume(Color(1, 1, 1, 0.6), 2.5, 1.6)
+	for at: Vector3 in [Vector3(-60, -40, -40), Vector3(58, -44, -52), Vector3(0, -45, -80)]:
+		bd.particles(at, 26, 10.0, deep_steam, 9.0, Color(0.96, 0.94, 0.97))

@@ -63,6 +63,7 @@ var _arena: Node3D  ## the platform disc, scaled to the arena radius
 var _arena_top_mesh: CylinderMesh
 var _arena_edge_mesh: CylinderMesh
 var _arena_view: ArenaView = null
+var _backdrop: Backdrop  ## sky, fog and the misty bamboo valley around the arena
 var _arena_id: String = ""
 var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict the own fighter
 var _views: Dictionary = {}  ## id -> Node3D
@@ -1543,6 +1544,7 @@ func _set_arena(id: String) -> void:
 	_arena_view.name = "ArenaView"
 	_world.add_child(_arena_view)
 	_arena_view.build(top_mat, edge_mat)
+	_backdrop.apply(_arena_view)
 
 
 func _clear_views() -> void:
@@ -1556,8 +1558,6 @@ func _build_world() -> void:
 	add_child(_world)
 
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("1b2430")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.65, 0.7, 0.8)
 	env.ambient_light_energy = 0.7
@@ -1567,6 +1567,7 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
+	sun.light_color = Color("fff0d8")  # a soft, warm dawn sun
 	sun.shadow_enabled = true
 	_world.add_child(sun)
 
@@ -1599,6 +1600,10 @@ func _build_world() -> void:
 	top.mesh = top_mesh
 	top.position.y = 0.005
 	_arena.add_child(top)
+	_backdrop = Backdrop.new()
+	_backdrop.name = "Backdrop"
+	_world.add_child(_backdrop)
+	_backdrop.setup(env, _arena)
 	_set_arena(Rules.DEFAULT_ARENA)
 	_world.visible = false
 
