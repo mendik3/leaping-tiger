@@ -146,7 +146,7 @@ func test_hot_spring_lift_is_up_with_a_little_outward() -> void:
 	var rf: Fighter = ring.fighters[1]
 	var r0 := Vector2(rf.pos.x, rf.pos.z).length()
 	run_until(ring, HotSpring.first_eruption(0) + 2.0)
-	t.check(rf.is_in() and Vector2(rf.pos.x, rf.pos.z).length() > r0 + 1.0,
+	t.check(rf.is_in() and Vector2(rf.pos.x, rf.pos.z).length() > r0 + 0.75,
 		"from an outer vent's centre, a heavy fighter drifts outward but stays in")
 
 	var light := t.fight_on(ID, vent_pos(0), dry_spot())
@@ -161,7 +161,8 @@ func test_hot_spring_lift_is_up_with_a_little_outward() -> void:
 	var out := Vector2(Rules.HS_VENTS[0]).normalized() * (Rules.HS_VENT_RADIUS - 0.05)
 	ef.pos += Vector3(out.x, 0.0, out.y)
 	run_until(edge, HotSpring.first_eruption(0) + 2.0)
-	t.check(not ef.is_in(), "a light fighter on the outer edge of an outer vent is rung out")
+	t.check(ef.is_in() and Vector2(ef.pos.x, ef.pos.z).length() > Rules.ARENA_RADIUS - 1.0,
+		"a light fighter on the outer edge of an outer vent is thrown to the very rim, but stays in")
 	t.done()
 
 

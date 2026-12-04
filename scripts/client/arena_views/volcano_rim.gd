@@ -9,8 +9,8 @@ extends ArenaView
 ## spray of grit; the last sets it glowing, shaking and spitting embers until
 ## it bursts in a ring of fire and flying rock, leaving a lava pool. A
 ## boulder the crumbling edge passes tips off the arena. A boulder awakened
-## by a dash (VolcanoRim.roll_mask) breaks loose: it glows gold with a red
-## 爆 (AwakenMark), rolls where the synced rock_pos says, and bursts there.
+## by a dash (VolcanoRim.roll_mask) breaks loose: it glows jade with its
+## 爆 rune (AwakenMark), rolls where the synced rock_pos says, and bursts there.
 
 const VolcanoRim := preload("res://scripts/shared/hazards/volcano_rim.gd")
 
@@ -100,15 +100,102 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	for i in Rules.VOLCANO_ROCK_SPOTS.size():
 		_boulders.append(_make_boulder(i))
 	_bake_floor(top)
+	_bake_floor_art(Color.BLACK, func(tex: Texture2D) -> void:
+		top.emission_enabled = true
+		top.emission = Color.BLACK  # added to the map (EMISSION_OP_ADD): the map alone
+		top.emission_texture = tex
+		top.emission_energy_multiplier = 0.9, _paint_embers)
 
 
 ## Floor art: 火 ("fire") scorched pale into the basalt round the crack
-## mouths, and the rock's own ashy blotches. Kept grey, so the glowing cracks
-## stay the only orange on the floor.
+## mouths, over cracked basalt: the tops of hexagonal columns, cooled lava
+## lying in ropy ripples, and drifts of pale ash. Kept grey, so the glowing
+## cracks stay the brightest thing on the floor; only the column joints right
+## beside them smoulder a dim red (_paint_embers, an emission map).
 func paint_floor(art: FloorArt) -> void:
-	art.glyph("火", Vector2(0.0, 0.2), 4.8, art.ink(Color("8a7a70"), 0.5))
+	art.rng.seed = 6101
 	art.worn(Color("1a1412"), 0.35, 1.8, 61)
+	var joint := art.ink(Color("120d0b"), 0.7)
+	for hex: PackedVector2Array in _hexes():
+		var pts := PackedVector2Array()
+		for p in hex:
+			pts.append(art.px(p))
+		art.draw_colored_polygon(pts, art.ink(Color("3a322e") if art.rng.randf() < 0.5 else Color("221c1a"), art.rng.randf_range(0.1, 0.35)))
+		pts.append(pts[0])
+		art.draw_polyline(pts, joint, art.m(0.035), true)
+	# Ropy cooled lava (pahoehoe): bands of bowed ripples in a few flows.
+	for f in 7:
+		var c := Vector2.from_angle(art.rng.randf() * TAU) * art.rng.randf_range(2.0, 7.5)
+		var dir := art.rng.randf() * TAU
+		var fwd := Vector2.from_angle(dir)
+		var side := Vector2(-fwd.y, fwd.x)
+		for k in 9:
+			var mid := c + fwd * (float(k) * 0.14 - 0.6)
+			var pts := PackedVector2Array()
+			for j in 13:
+				var t := float(j) / 12.0 * 2.0 - 1.0
+				pts.append(art.px(mid + side * t * 0.9 + fwd * (0.25 * (1.0 - t * t)) + fwd * 0.03 * sin(t * 9.0 + k)))
+			art.draw_polyline(pts, art.ink(Color("4a403b") if k % 2 == 0 else Color("161110"), 0.4), art.m(0.04), true)
+	# Ash: pale drifts and grit.
+	for i in 30:
+		var c := Vector2.from_angle(art.rng.randf() * TAU) * 8.5 * sqrt(art.rng.randf())
+		art.blob(c, art.rng.randf_range(0.3, 0.9), Color(Color("8a817b"), art.rng.randf_range(0.08, 0.16)), 0.4,
+			art.rng.randf_range(0.4, 0.8), art.rng.randf() * TAU)
+	art.speckle(Vector2.ZERO, 8.7, 2600, 0.014, [Color(Color("9a908a"), 0.5), Color(Color("0e0a09"), 0.6)])
+	# Scorch round the crack mouths.
+	for crack: Array in Rules.VOLCANO_CRACKS:
+		for p: Vector2 in crack:
+			art.soft_spot(p, 0.9, Color(Color("0c0807"), 0.35))
+	art.glyph("火", Vector2(0.0, 0.2), 4.8, art.ink(Color("8a7a70"), 0.5))
 	art.worn(Color("443935"), 0.25, 0.7, 62)
+
+
+## The floor's glow (emission map): column joints beside the lava cracks
+## smoulder, fading with distance from them; black elsewhere.
+func _paint_embers(art: FloorArt) -> void:
+	art.draw_rect(Rect2(0, 0, FloorArt.SIZE, FloorArt.SIZE), Color.BLACK)
+	for hex: PackedVector2Array in _hexes():
+		for i in hex.size():
+			var a := hex[i]
+			var b := hex[(i + 1) % hex.size()]
+			var heat := 1.0 - smoothstep(0.2, 1.4, _crack_dist((a + b) * 0.5))
+			if heat <= 0.0:
+				continue
+			art.draw_line(art.px(a), art.px(b), Color(0.9, 0.22, 0.04) * heat, art.m(0.03), true)
+
+
+## How far p is from the nearest lava crack's line.
+func _crack_dist(p: Vector2) -> float:
+	var best := 1e9
+	for crack: Array in Rules.VOLCANO_CRACKS:
+		for i in crack.size() - 1:
+			var a: Vector2 = crack[i]
+			var b: Vector2 = crack[i + 1]
+			var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+			best = minf(best, p.distance_to(a + (b - a) * t))
+	return best
+
+
+## Outlines of the basalt column tops: a hexagon grid whose corners are
+## jittered (the same for every hexagon sharing one), over the whole floor.
+func _hexes() -> Array[PackedVector2Array]:
+	const SIZE := 0.55
+	var out: Array[PackedVector2Array] = []
+	var w := sqrt(3.0) * SIZE
+	var n := int(FloorArt.SPAN * 0.5 / w) + 2
+	for row in range(-n * 2, n * 2):
+		for col in range(-n, n + 1):
+			var c := Vector2(float(col) * w + (w * 0.5 if row % 2 != 0 else 0.0), float(row) * SIZE * 1.5)
+			if c.length() > FloorArt.SPAN * 0.5 + 0.6:
+				continue
+			var hex := PackedVector2Array()
+			for k in 6:
+				var v := c + Vector2.from_angle(PI / 6.0 + TAU * float(k) / 6.0) * SIZE
+				var key := Vector2i(roundi(v.x * 100.0), roundi(v.y * 100.0))
+				var h := absi(hash(key))
+				hex.append(v + Vector2(float(h % 1000) / 1000.0 - 0.5, float((h / 1000) % 1000) / 1000.0 - 0.5) * SIZE * 0.35)
+			out.append(hex)
+	return out
 
 
 func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
@@ -285,8 +372,8 @@ func _make_boulder(i: int) -> Dictionary:
 	crm.position.y = 0.02
 	pool.add_child(crm)
 	var mark := AwakenMark.make("爆", r * 2.0)
-	mark.position = Vector3(0, r * 0.8, 0)
 	root.add_child(mark)
+	mark.attach(rock, AwakenMark.TOWARD_CAMERA, Vector3(0, r * 0.75, 0))
 	return {"root": root, "rock": rock, "seams": seams, "pool": pool, "seen": 0, "shake": 0.0,
 		"glow": glow, "lava": lava, "drop": -1.0, "mark": mark, "spin": Basis.IDENTITY,
 		"at": Vector3(c.x, 0.0, c.y)}

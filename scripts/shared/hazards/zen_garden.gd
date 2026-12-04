@@ -27,7 +27,7 @@ func friction_mult(pos: Vector3) -> float:
 # Heavy cover: a swing cannot pass it, a plain swing barely rocks it, a spin or
 # a Signature sends it rolling into whoever stands beyond, and sand stops it.
 # Fighters shove it about sumo style. A fighter dashing through it awakens it
-# (LooseProps "roll", Rules.ZEN_STONE_WAKE_*): it glows gold with a red 武
+# (LooseProps "roll", Rules.ZEN_STONE_WAKE_*): it glows jade with a 武 rune
 # and rolls after the dasher's nearest opponent, ignoring sand, until it
 # bowls one over or its time runs out. Its state is the only synced state.
 
