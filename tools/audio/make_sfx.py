@@ -24,6 +24,8 @@ from typing import Callable
 
 import numpy as np
 
+import make_voice as vx  # formant voice, temple gong and wind chimes (it does not import this file)
+
 SR = 44100
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "assets" / "audio" / "sfx"
@@ -869,7 +871,205 @@ def twist(rng: np.random.Generator) -> np.ndarray:
     return np.stack([reverb(mix[:, c], rng, 1.1, 0.28, 0.3) for c in range(2)], axis=1)
 
 
-# --- UI (mono) ------------------------------------------------------------------
+# --- Twist announcements (stereo) ----------------------------------------------------
+# One per Twist id in Rules.TWISTS, played as its title pops up ("twist_" + id).
+
+def pentatonic_run(low: str, high: str) -> list[float]:
+    """Every D minor pentatonic note (D F G A C) from `low` up to `high`, in Hz."""
+    names = [f"{p}{o}" for o in range(1, 9) for p in "CDFGA"]
+    freqs = [pitch(n) for n in names]
+    return [f for f in freqs if pitch(low) - 0.1 <= f <= pitch(high) + 0.1]
+
+
+def stereo_reverb(mix: np.ndarray, rng: np.random.Generator, length: float, tc: float, wet: float,
+                  brightness: float = 5000.0) -> np.ndarray:
+    """reverb() on each channel with its own tail, for width."""
+    return np.stack([reverb(mix[:, c], rng, length, tc, wet, brightness) for c in range(mix.shape[1])], axis=1)
+
+
+# Golden Peach choir: (note, gain, pan). An F6 / Dm7 sonority, all on the pentatonic.
+PEACH_CHOIR = [("D4", 0.55, -0.1), ("A4", 0.75, 0.35), ("C5", 0.55, -0.45),
+               ("D5", 0.9, 0.15), ("F5", 0.75, -0.25), ("A5", 0.5, 0.5)]
+PEACH_SCOOP_CENTS = -140.0  # each singer slides up into the note: the comic "aaAAAH"
+# A soprano-ish "a": (centre Hz, bandwidth Hz, gain); the last is the singer's formant.
+CHOIR_A = [(850.0, 130.0, 1.0), (1250.0, 160.0, 0.6), (2800.0, 260.0, 0.32), (3300.0, 500.0, 0.18)]
+
+
+def choir_voice(freq: float, duration: float, rng: np.random.Generator, detune_cents: float) -> np.ndarray:
+    """One choir singer on the vowel "a": a formant-filtered buzz that scoops up
+    into the note, then a delayed, slightly irregular vibrato."""
+    t = times(duration)
+    scoop = 2 ** ((PEACH_SCOOP_CENTS * np.exp(-t / 0.07) + detune_cents) / 1200)
+    rate = rng.uniform(5.0, 5.8)
+    vib = 2 ** (18.0 / 1200 * np.clip((t - 0.3) / 0.3, 0, 1) * np.sin(2 * np.pi * rate * t + rng.uniform(0, 6.28)))
+    return vx.formant_voice(freq * scoop * vib, CHOIR_A, rng, tilt=1.25, jitter=0.004)
+
+
+def twist_peach(rng: np.random.Generator) -> np.ndarray:
+    """Golden Peach: a heavenly choir 'aaaaah' swelling on a D minor pentatonic
+    chord (six notes, two singers each), a sparkle glissando of chimes running up
+    to A7, a shimmer of high sines and air on top, and chimes twinkling as it rings."""
+    total = 1.9
+    t = times(total)
+    left, right = silence(total), silence(total)
+    sing = np.clip(t / 0.5, 0, 1) ** 1.6 * np.clip((1.75 - t) / 0.6, 0, 1)
+    for name, gain, position in PEACH_CHOIR:
+        for detune in (-7.0, 6.0):
+            voice = choir_voice(pitch(name), total, rng, detune) * sing
+            voice /= np.max(np.abs(voice)) + 1e-12
+            lr = pan(voice, np.clip(position + detune / 40, -1, 1))
+            left += gain * lr[:, 0]
+            right += gain * lr[:, 1]
+    air = fft_band(noise(rng, len(t)), 2500, 9000) * sing * 0.05  # breath of the choir
+    left += air
+    right += np.roll(air, 300)
+
+    top = silence(total)  # shimmer: high sines with a fast tremolo
+    shine = swell(t, 0.7, 1.5, 0.5)
+    for i, f in enumerate(pentatonic_run("D6", "D7")[::2]):
+        top += osc(f, len(t), i) * (0.7 + 0.3 * np.sin(2 * np.pi * (8.0 + i) * t)) * shine * 0.06
+    top += fft_band(noise(rng, len(t)), 7000, 15000) * shine * 0.06  # golden glint
+    sparkle = silence(total)
+    for note, gain in [("D7", 0.55), ("A6", 0.45), ("D6", 0.35)]:  # the "ting!" as the title pops up
+        place(sparkle, vx.chime(pitch(note), 1.2, 0.35), 0.0, gain)
+    for i, f in enumerate(pentatonic_run("D6", "A7")):  # the glissando up
+        place(sparkle, vx.chime(f, 0.6, 0.18), 0.06 + i * 0.028, 0.22)
+    for _ in range(9):  # twinkles while it rings
+        f = rng.choice(pentatonic_run("A6", "D8"))
+        place(sparkle, vx.chime(f, 0.4, 0.12), rng.uniform(0.55, 1.45), rng.uniform(0.08, 0.16))
+    mix = stereo(left, right) * 0.22 + pan(top, 0.0) + pan(sparkle, 0.35) * 0.9
+    return stereo_reverb(mix, rng, 1.6, 0.45, 0.35, 7000.0)
+
+
+def coconut_knock(freq: float, rng: np.random.Generator) -> np.ndarray:
+    """A hollow coconut shell knocked: a short, woody shell mode over the air
+    cavity ringing an octave down, with a dry knuckle click."""
+    t = times(0.12)
+    shell = wood_tok(freq, 0.12, 0.014)
+    cavity = osc(freq * 0.5 * (1 + 0.04 * np.exp(-t / 0.01)), len(t)) * attack_decay(t, 0.001, 0.03)
+    out = shell + 0.8 * cavity
+    place(out, click(rng, 0.004, 1500, 7000), 0.0, 0.5)
+    return out
+
+
+COCONUT_DRIVE = 1.5  # rounds off the knocks' peaks so the whistle carries
+
+
+def twist_coconuts(rng: np.random.Generator) -> np.ndarray:
+    """Coconut Storm: a clip-clop of hollow coconut shells (tuned to D5/A4 with a
+    G5 pickup), a slide-whistle falling from D7 to D5 as the coconut drops, and a
+    cartoon 'bonk' on landing with a small boing."""
+    total = 1.25
+    t = times(total)
+    knocks, whistle, bonk = silence(total), silence(total), silence(total)
+    for at, note, gain in [(0.0, "D5", 1.0), (0.1, "A4", 0.8), (0.24, "D5", 0.9), (0.34, "A4", 0.75),
+                           (0.42, "G5", 0.6)]:
+        place(knocks, coconut_knock(pitch(note), rng), at, gain)
+    fall_at, fall_len = 0.42, 0.52
+    tf = times(fall_len)
+    f = pitch("D7") * (pitch("D5") / pitch("D7")) ** ((tf / fall_len) ** 1.4)  # slow at first, then plunging
+    f *= 1 + 0.008 * np.sin(2 * np.pi * 6.5 * tf)
+    tone = osc(f, len(tf)) + 0.12 * osc(2 * f, len(tf))
+    breath = fft_band(noise(rng, len(tf)), 1500, 6000) * 0.08
+    place(whistle, (tone + breath) * np.clip(tf / 0.03, 0, 1) * np.clip((fall_len - tf) / 0.02, 0, 1), fall_at)
+    land = fall_at + fall_len
+    hit = coconut_knock(pitch("D4") * 0.9, rng) * 1.2
+    place(hit, body_thump(260.0, 110.0, 0.3, 0.06), 0.0, 1.0)
+    place(hit, click(rng, 0.006, 800, 5000), 0.0, 0.8)
+    place(bonk, hit, land)
+    tb = times(0.3)
+    boing = osc(pitch("A3") * (1 + 0.06 * np.sin(2 * np.pi * 16 * tb) * np.exp(-tb / 0.12)), len(tb))
+    place(bonk, boing * attack_decay(tb, 0.01, 0.08), land + 0.02, 0.35)
+    mix = pan(knocks, -0.3) * 0.9 + pan(whistle, 0.25) * 0.4 + pan(bonk, 0.0) * 1.1
+    mix = np.stack([saturate(mix[:, c], COCONUT_DRIVE) for c in range(2)], axis=1)
+    return stereo_reverb(mix, rng, 0.6, 0.15, 0.18)
+
+
+def stone_crack(rng: np.random.Generator, size: float) -> np.ndarray:
+    """A stone cracking: a sharp grainy snap with a woody knock and a bit of grit."""
+    t = times(0.08)
+    snap = fft_band(noise(rng, len(t)), 900, 7000) * decay(t, 0.006 + 0.01 * size)
+    knock = wood_tok(rng.uniform(700, 1800) / (0.6 + size), 0.08, 0.006 + 0.006 * size) * 0.5
+    return snap + knock
+
+
+QUAKE_DRIVE = 3.0  # overtones on the sub rumble, so laptop speakers hear it too
+
+
+def twist_quake(rng: np.random.Generator) -> np.ndarray:
+    """Earthquake: a deep sub rumble swelling and shuddering (D1/D2 under shaken
+    low noise), stone cracks thickening as it grows, a big crack and a taiko boom
+    at the peak, then it settles. Short and low, so the Round still reads."""
+    total = 1.5
+    t = times(total)
+    peak = 0.9
+    grow = swell(t, peak, 1.6, 0.22)
+    shake = 1 + 0.45 * np.sin(2 * np.pi * 7.0 * t) * np.clip(t / 0.4, 0, 1)
+    sub = (osc(pitch("D1") * (1 + 0.03 * np.sin(2 * np.pi * 3.1 * t)), len(t)) * 0.8
+           + osc(pitch("D2"), len(t)) * 0.35)
+    chans = []
+    for c in range(2):
+        rumble = fft_band(noise(rng, len(t)), 28, 120) * 3.0 + fft_band(noise(rng, len(t)), 120, 450) * 1.5
+        chans.append(saturate((rumble + sub) * grow * shake, QUAKE_DRIVE))
+    left, right = chans
+    cracks = [silence(total), silence(total)]
+    place(cracks[0], stone_crack(rng, 0.6), 0.0, 0.45)  # a first crack as the title pops up
+    place(cracks[1], stone_crack(rng, 0.6), 0.006, 0.3)
+    at = 0.25
+    while at < 1.05:  # cracks come faster and bigger towards the peak
+        size = min(1.0, at / peak)
+        side = rng.integers(2)
+        place(cracks[side], stone_crack(rng, size), at, 0.2 + 0.5 * size)
+        place(cracks[1 - side], stone_crack(rng, size), at + 0.007, 0.1 + 0.2 * size)
+        at += rng.uniform(0.04, 0.16) * (1.2 - size)
+    boom = taiko(rng, 52.0, 0.6, 0.22, slap=0.25) * 1.1
+    place(boom, fft_band(noise(rng, len(times(0.12))), 300, 4000) * decay(times(0.12), 0.03), 0.0, 0.8)
+    place(boom, stone_crack(rng, 1.0), 0.0, 0.8)
+    for side in cracks:
+        place(side, boom, peak - 0.01)
+    mix = stereo(left + 0.7 * cracks[0], right + 0.7 * cracks[1])
+    return stereo_reverb(mix, rng, 0.7, 0.18, 0.15, 3000.0)
+
+
+GONG_DRIVE = 1.4
+
+
+def twist_gong(rng: np.random.Generator) -> np.ndarray:
+    """Gong of Fury: a huge angry gong crash (the big temple gong with a
+    Peking-opera daluo sagging down from far sharp, driven hard), a taiko and a
+    crash of cymbals; under it a growling roar rises 'rrooaaAR' to a second
+    cymbal clash at 1.1 s."""
+    total = 1.8
+    n = len(times(total))
+    big = vx.gong(rng)[:n] * 0.9
+    daluo = opera_gong(pitch("D3"), total, glide_from=1.12, glide_tc=0.35, tc=0.8)
+    daluo += opera_gong(pitch("A3"), total, glide_from=1.1, glide_tc=0.3, tc=0.5) * 0.4
+    daluo = saturate(daluo, 2.5) * 0.7
+    drum = silence(total)
+    place(drum, taiko(rng, 56.0, 1.0, 0.3), 0.0)
+    place(drum, click(rng, 0.008, 600, 5000), 0.0, 0.6)
+    roar_n = len(times(1.4))
+    tr = times(1.4)
+    f0 = vx.curve([(0.0, 78.0), (0.9, 150.0), (1.1, 160.0), (1.4, 120.0)], roar_n, log=True)
+    roar = vx.formant_voice(f0, vx.vowel_track([(0.0, "o"), (0.7, "a"), (1.4, "a")], roar_n, 0.95),
+                            rng, tilt=0.8, jitter=0.03, growl=0.8, growl_rate=40.0)
+    roar /= np.max(np.abs(roar)) + 1e-12
+    roar += fft_band(noise(rng, roar_n), 300, 2500) * 0.25  # rough breath
+    roar *= np.clip(tr / 1.0, 0, 1) ** 1.8 * np.clip((1.4 - tr) / 0.3, 0, 1)
+    roar = saturate(roar, 2.0)
+    chans = []
+    for c in range(2):
+        out = big[:, c] + daluo + drum * 0.9
+        place(out, cymbal(rng, total, 0.45, low=2500.0 + 300 * c), 0.0, 0.55)
+        place(out, cymbal(rng, 0.7, 0.2, low=3000.0 + 300 * c), 1.1, 0.35)
+        place(out, roar, 0.15, 0.4)
+        chans.append(out)
+    peak = max(np.max(np.abs(ch)) for ch in chans)
+    chans = [np.tanh(GONG_DRIVE * ch / peak) for ch in chans]  # one drive for both sides keeps the image
+    return stereo_reverb(stereo(*chans), rng, 1.3, 0.35, 0.25)
+
+
+# --- UI (mono)------------------------------------------------------------------
 
 def ui_click(rng: np.random.Generator) -> np.ndarray:
     """Menu click: a soft muyu (temple wooden fish) tap on D6: a hollow
@@ -920,6 +1120,10 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "match_win": (match_win, 0.4),
     "draw": (draw, 0.25),
     "twist": (twist, 0.3),
+    "twist_peach": (twist_peach, 0.35),
+    "twist_coconuts": (twist_coconuts, 0.15),
+    "twist_quake": (twist_quake, 0.3),
+    "twist_gong": (twist_gong, 0.4),
     "ui_click": (ui_click, 0.02),
     "ui_join": (ui_join, 0.1),
 }

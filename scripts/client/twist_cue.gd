@@ -1,0 +1,220 @@
+class_name TwistCue
+extends Control
+## The announcement when a Twist starts (glossary: Twist): its title slams in
+## with its own look, instead of plain text. Client only, look only.
+##   peach     gold sunrays, a halo and a glowing peach; gold lettering; 仙桃
+##   coconuts  a wooden sign that shakes, coconuts bouncing round it; 椰子
+##   quake     stone-grey letters that shudder, cracks running out; 地震
+##   gong      a bronze gong with ripples behind red lettering; 怒
+## Call play(kind, title).
+
+const LIFE := 2.2
+const GLYPHS := {"peach": "仙桃", "coconuts": "椰子", "quake": "地震", "gong": "怒"}
+
+var _t: float = LIFE
+var _kind: String = ""
+var _title: String = ""
+var _rng := RandomNumberGenerator.new()
+var _cracks: Array[PackedVector2Array] = []
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func play(kind: String, title: String) -> void:
+	_kind = kind
+	_title = title
+	_t = 0.0
+	_rng.randomize()
+	_cracks.clear()
+	for i in 9:
+		var line := PackedVector2Array([Vector2.ZERO])
+		var ang := TAU * i / 9.0 + _rng.randf_range(-0.25, 0.25)
+		var p := Vector2.ZERO
+		for k in 5:
+			ang += _rng.randf_range(-0.45, 0.45)
+			p += Vector2(cos(ang), sin(ang) * 0.45) * _rng.randf_range(40.0, 90.0)
+			line.append(p)
+		_cracks.append(line)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _t < LIFE:
+		_t += delta
+		queue_redraw()
+
+
+func _draw() -> void:
+	if _t >= LIFE:
+		return
+	var c := Vector2(size.x * 0.5, size.y * 0.3)
+	var unit := minf(size.x, size.y)
+	var fade := 1.0 - clampf((_t - (LIFE - 0.45)) / 0.45, 0.0, 1.0)
+	var st := clampf(_t / 0.28, 0.0, 1.0)
+	var scale_in := UiStyle.slam(st)
+	match _kind:
+		"peach":
+			_draw_peach(c, unit, fade)
+		"coconuts":
+			_draw_coconuts(c, unit, fade)
+		"quake":
+			_draw_quake(c, unit, fade)
+		"gong":
+			_draw_gong(c, unit, fade)
+	_draw_title(c, unit, scale_in, fade)
+
+
+func _draw_title(c: Vector2, unit: float, s: float, fade: float) -> void:
+	var font := UiStyle.brush_font()
+	var fs := int(unit * 0.085 * s)
+	var jolt := Vector2.ZERO
+	var fill := Color.WHITE
+	var edge := Color.BLACK
+	match _kind:
+		"peach":
+			fill = Color("ffe27a").lerp(Color("fff7d6"), 0.5 + 0.5 * sin(_t * 9.0))
+			edge = Color("8a4b00")
+		"coconuts":
+			fill = Color("fff1d0")
+			edge = Color("4a2a12")
+			jolt = Vector2(sin(_t * 40.0), 0.0) * 4.0 * maxf(0.0, 1.0 - _t)
+		"quake":
+			fill = Color("d9d2c4")
+			edge = Color("2b2620")
+			var shake := maxf(0.0, 1.2 - _t)
+			jolt = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 9.0 * shake
+		"gong":
+			fill = Color("ff5a3c").lerp(Color("ffd0a0"), 0.3 + 0.3 * sin(_t * 12.0))
+			edge = Color("3a0b05")
+	var size_t := font.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var at := c + jolt + Vector2(-size_t.x * 0.5, fs * 0.35)
+	draw_string_outline(font, at, _title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(6, fs / 7), Color(edge, fade))
+	draw_string(font, at, _title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(fill, fade))
+	# The characters underneath, in a red seal that stretches to fit them.
+	if GLYPHS.has(_kind):
+		_seal(c + Vector2(0, fs * 0.35 + unit * 0.085), unit * 0.045, String(GLYPHS[_kind]), fade)
+
+
+## A lacquer seal sized to its characters, a little askew, clear of the title.
+func _seal(centre: Vector2, glyph_size: float, glyph: String, alpha: float) -> void:
+	var font := UiStyle.brush_font()
+	var fs := maxi(1, int(glyph_size * 1.5))
+	var ts := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var pad := glyph_size * 0.45
+	var box := Rect2(-ts.x * 0.5 - pad, -fs * 0.5 - pad, ts.x + pad * 2.0, fs + pad * 2.0)
+	draw_set_transform(centre, deg_to_rad(-4.0), Vector2.ONE)
+	draw_rect(box, Color(UiStyle.LACQUER, 0.95 * alpha))
+	draw_rect(box.grow(-pad * 0.3), Color(UiStyle.CREAM, 0.9 * alpha), false, maxf(2.0, pad * 0.15))
+	draw_string(font, Vector2(-ts.x * 0.5, fs * 0.36), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UiStyle.CREAM, alpha))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_peach(c: Vector2, unit: float, fade: float) -> void:
+	var r := unit * 0.2
+	var spin := _t * 0.6
+	var grow := clampf(_t / 0.35, 0.0, 1.0)
+	# Sunrays: alternating gold wedges, turning slowly.
+	for i in 16:
+		var a := spin + TAU * i / 16.0
+		var w := 0.09
+		var reach := r * (1.6 + 0.25 * sin(_t * 3.0 + i)) * grow
+		draw_colored_polygon(PackedVector2Array([c, c + Vector2(cos(a - w), sin(a - w)) * reach,
+			c + Vector2(cos(a + w), sin(a + w)) * reach]), Color(1.0, 0.82, 0.3, (0.45 if i % 2 == 0 else 0.25) * fade))
+	# Halo and glow.
+	for k in 4:
+		draw_circle(c, r * (1.0 - k * 0.18) * grow, Color(1.0, 0.9, 0.5, 0.12 * fade))
+	draw_arc(c, r * 0.95 * grow, 0.0, TAU, 64, Color(1.0, 0.85, 0.35, 0.9 * fade), 4.0, true)
+	# The peach itself, above the title: a blushing round fruit with a cleft and a leaf.
+	var p := c + Vector2(0, -r * 0.78)
+	var pr := r * 0.32 * grow * (1.0 + 0.05 * sin(_t * 8.0))
+	draw_circle(p, pr, Color("ffb48a", fade))
+	draw_circle(p + Vector2(pr * 0.25, pr * 0.2), pr * 0.75, Color("ff8a7a", 0.8 * fade))
+	draw_circle(p + Vector2(-pr * 0.35, -pr * 0.35), pr * 0.28, Color(1, 1, 1, 0.55 * fade))
+	draw_line(p + Vector2(0, -pr), p + Vector2(pr * 0.1, pr * 0.3), Color("c0584a", fade), 2.0, true)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -pr), p + Vector2(pr * 0.9, -pr * 1.45),
+		p + Vector2(pr * 0.35, -pr * 0.8)]), Color("5aa84a", fade))
+	# Sparkles twinkling round it.
+	for i in 10:
+		var a := TAU * i / 10.0 + _t * 0.8
+		var d := r * (1.05 + 0.35 * sin(_t * 2.0 + i * 1.7))
+		var tw := 0.5 + 0.5 * sin(_t * 9.0 + i * 2.3)
+		_sparkle(c + Vector2(cos(a), sin(a) * 0.8) * d, unit * 0.012 * (0.6 + tw), Color(1.0, 0.95, 0.7, tw * fade))
+
+
+func _draw_coconuts(c: Vector2, unit: float, fade: float) -> void:
+	# A wooden sign behind the title.
+	var w := unit * 0.84  # wide enough for "COCONUT STORM!"
+	var h := unit * 0.16
+	var tilt := sin(_t * 18.0) * 0.04 * maxf(0.0, 1.0 - _t)
+	draw_set_transform(c, tilt, Vector2.ONE)
+	var plank := StyleBoxFlat.new()
+	plank.bg_color = Color("8a5a2b", 0.92 * fade)
+	plank.border_color = Color("4a2a12", fade)
+	plank.set_border_width_all(5)
+	plank.set_corner_radius_all(14)
+	draw_style_box(plank, Rect2(-w * 0.5, -h * 0.55, w, h * 1.1))
+	for k in 3:
+		var y := -h * 0.25 + k * h * 0.25
+		draw_line(Vector2(-w * 0.45, y), Vector2(w * 0.45, y), Color("6e4420", 0.6 * fade), 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Coconuts falling and bouncing round the sign.
+	for i in 5:
+		var x := c.x + (i - 2) * w * 0.27
+		var t0 := i * 0.12
+		var tt := maxf(0.0, _t - t0)
+		var floor_y := c.y + h * 0.9
+		var y := c.y - unit * 0.4 + 900.0 * tt * tt
+		if y > floor_y:
+			# A damped bounce on the sign's top edge.
+			var after := tt - sqrt((floor_y - (c.y - unit * 0.4)) / 900.0)
+			y = floor_y - absf(sin(after * 9.0)) * unit * 0.08 * exp(-after * 3.0)
+		var cr := unit * 0.03
+		var at := Vector2(x, y - h * 1.3)
+		draw_circle(at, cr, Color("5a3418", fade))
+		draw_circle(at + Vector2(-cr * 0.3, -cr * 0.3), cr * 0.35, Color("7d4d26", fade))
+		for e in 3:
+			draw_circle(at + Vector2(cos(e * 2.1) * cr * 0.35, sin(e * 2.1) * cr * 0.35 + cr * 0.2), cr * 0.09,
+				Color("2a160a", fade))
+
+
+func _draw_quake(c: Vector2, unit: float, fade: float) -> void:
+	var grow := clampf(_t / 0.4, 0.0, 1.0)
+	for line in _cracks:
+		var pts := PackedVector2Array()
+		var n := maxi(2, int(line.size() * grow))
+		for k in n:
+			pts.append(c + line[k] * (unit / 720.0))
+		draw_polyline(pts, Color("1a1612", 0.85 * fade), 5.0, true)
+		draw_polyline(pts, Color("c9bba3", 0.5 * fade), 1.5, true)
+	# Dust puffs kicked up along the bottom.
+	for i in 8:
+		var x := c.x + (i - 3.5) * unit * 0.09
+		var rise := _t * unit * 0.05
+		draw_circle(Vector2(x, c.y + unit * 0.11 - rise), unit * (0.025 + 0.02 * _t), Color(0.75, 0.7, 0.6, 0.35 * fade))
+
+
+func _draw_gong(c: Vector2, unit: float, fade: float) -> void:
+	var r := unit * 0.2
+	var grow := UiStyle.slam(clampf(_t / 0.3, 0.0, 1.0))
+	# Ripples expanding out from the strike.
+	for k in 4:
+		var age := fmod(_t * 1.6 + k * 0.25, 1.0)
+		draw_arc(c, r * (1.0 + age * 1.6), 0.0, TAU, 64, Color(1.0, 0.55, 0.25, (1.0 - age) * 0.6 * fade), 4.0, true)
+	# The gong: a bronze disc with a raised boss and concentric hammer rings.
+	var gr := r * grow
+	var wob := Vector2(sin(_t * 30.0), 0) * 4.0 * maxf(0.0, 1.0 - _t)
+	# Behind the title, so a little see-through: the lettering must read over it.
+	draw_circle(c + wob, gr, Color("6e3a12", 0.7 * fade))
+	draw_circle(c + wob, gr * 0.92, Color("b8741f", 0.6 * fade))
+	for k in 3:
+		draw_arc(c + wob, gr * (0.35 + k * 0.18), 0.0, TAU, 48, Color("8a4e15", 0.6 * fade), 2.0, true)
+	draw_circle(c + wob, gr * 0.28, Color("d99a3a", 0.7 * fade))
+
+
+func _sparkle(at: Vector2, s: float, col: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -s * 2.2), at + Vector2(s * 0.4, -s * 0.4),
+		at + Vector2(s * 2.2, 0), at + Vector2(s * 0.4, s * 0.4), at + Vector2(0, s * 2.2),
+		at + Vector2(-s * 0.4, s * 0.4), at + Vector2(-s * 2.2, 0), at + Vector2(-s * 0.4, -s * 0.4)]), col)

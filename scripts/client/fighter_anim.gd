@@ -1,0 +1,441 @@
+class_name FighterAnim
+extends RefCounted
+## Body animation for a Fighter's model, pure presentation (client only): the
+## Dodge roll, each animal's Signature, the Mouse's Scurry and the victory
+## dance the winner of a Round plays while the "Round over" pause runs.
+##
+## It only moves the model built by client.gd's build_fighter_model: its Body,
+## its Club and the named rig pivots ("arm_l", "trunk", "wing_r", ...). It never
+## reads or writes simulation state, so prediction (ADR 0003) is untouched.
+## Every function is a pure function of the time it is given.
+##
+## Axes: the model's front is -Z. Body rotation.x < 0 leans forward, > 0 back.
+## An arm's rotation.x swings it forward and up (PI/2 points it ahead, PI up).
+
+const VICTORY_TIME := 3.2  ## seconds of each victory dance, after which it loops a short flourish
+
+
+## Puts the model back at rest: body upright on its feet, every rig pivot as built.
+static func reset(view: Node3D) -> void:
+	(view.get_node("Body") as Node3D).transform = Transform3D.IDENTITY
+	var rig: Dictionary = view.get_meta("rig", {})
+	for k: String in rig:
+		var e: Array = rig[k]
+		var n := e[0] as Node3D
+		n.transform = e[1]
+		n.visible = bool(e[2])
+
+
+## Sets the body: offset, then rotation about a point pivot metres up (default
+## the middle of the body), and scale about the feet.
+static func body(view: Node3D, off: Vector3, rot: Vector3, scl := Vector3.ONE, pivot := -1.0) -> void:
+	body_basis(view, off, Basis.from_euler(rot), scl, pivot)
+
+
+static func body_basis(view: Node3D, off: Vector3, turn: Basis, scl := Vector3.ONE, pivot := -1.0) -> void:
+	var py := pivot if pivot >= 0.0 else float(view.get_meta("h", 2.0)) * 0.42
+	var t := Transform3D(Basis.IDENTITY, off + Vector3(0, py, 0))
+	t = t * Transform3D(turn, Vector3.ZERO)
+	t = t * Transform3D(Basis.IDENTITY, Vector3(0, -py, 0))
+	t = t * Transform3D(Basis.from_scale(scl), Vector3.ZERO)
+	(view.get_node("Body") as Node3D).transform = t
+
+
+## Poses the club: tilt up (+) or down (-), yaw (0 straight ahead, negative to
+## the right), at height times its usual grip height. follow: carried along
+## with the body's offset and rotation (not its squash).
+static func club(view: Node3D, tilt: float, yaw: float, height := 1.0, follow := true, roll := 0.0,
+		shift := Vector3.ZERO) -> void:
+	var c := view.get_node("Club") as Node3D
+	var local := Transform3D(Basis.from_euler(Vector3(tilt, yaw, roll)),
+		Vector3(0, float(view.get_meta("club_y", 1.0)) * height, 0) + shift)
+	if follow:
+		var b := (view.get_node("Body") as Node3D).transform
+		local = Transform3D(b.basis.orthonormalized(), b.origin) * local
+	c.transform = local
+	c.visible = true
+
+
+static func hide_club(view: Node3D) -> void:
+	(view.get_node("Club") as Node3D).visible = false
+
+
+## Moves a rig pivot from its rest pose: shifted by dpos, turned by drot (in the
+## body's frame). Missing pivots are ignored, so any animal can be asked.
+static func rig(view: Node3D, part: String, dpos: Vector3, drot := Vector3.ZERO, scl := 1.0) -> void:
+	var r: Dictionary = view.get_meta("rig", {})
+	if not r.has(part):
+		return
+	var e: Array = r[part]
+	var n := e[0] as Node3D
+	var rest: Transform3D = e[1]
+	n.transform = Transform3D(Basis.from_euler(drot) * rest.basis.scaled(Vector3.ONE * scl), rest.origin + dpos)
+	n.visible = true
+
+
+## Both arms: fwd swings each forward and up, out lifts it out to the side.
+static func arms(view: Node3D, fwd_l: float, out_l: float, fwd_r: float, out_r: float) -> void:
+	rig(view, "arm_l", Vector3.ZERO, Vector3(fwd_l, 0, -out_l))
+	rig(view, "arm_r", Vector3.ZERO, Vector3(fwd_r, 0, out_r))
+
+
+## Both wings spread by k (0 folded at the sides, 1 swung straight out and
+## raised a little, a size bigger so they read from above; past 1 they beat up).
+static func wings(view: Node3D, k: float) -> void:
+	var out := 1.35 * clampf(k, 0.0, 1.0)
+	var up := 0.7 * k
+	rig(view, "wing_l", Vector3.ZERO, Vector3(0, -out, -up), 1.0 + 0.5 * clampf(k, 0.0, 1.0))
+	rig(view, "wing_r", Vector3.ZERO, Vector3(0, out, up), 1.0 + 0.5 * clampf(k, 0.0, 1.0))
+
+
+# --- Dodge -----------------------------------------------------------------
+
+## A forward roll along dir (in the model's own frame), p from 0 to 1.
+static func dodge(view: Node3D, p: float, dir: Vector3) -> void:
+	var d := Vector3(dir.x, 0, dir.z)
+	if d.length_squared() < 0.0001:
+		d = Vector3.FORWARD
+	var axis := Vector3.UP.cross(d.normalized()).normalized()
+	var curl := sin(PI * p)
+	body_basis(view, Vector3(0, 0.25 * curl, 0), Basis(axis, TAU * ease(p, -1.5)),
+		Vector3(1.0 - 0.1 * curl, 1.0 - 0.3 * curl, 1.0 - 0.1 * curl))
+	arms(view, 1.6 * curl, -0.2 * curl, 1.6 * curl, -0.2 * curl)
+	club(view, -0.2, -0.6, 0.8)
+
+
+# --- Scurry (the Mouse's Signature) ----------------------------------------
+
+## Down on all fours, body low and level, feet pattering, tail streaming. t: a clock.
+static func scurry(view: Node3D, t: float) -> void:
+	var r := float(view.get_meta("r", 0.4))
+	var step := sin(t * 38.0)
+	body(view, Vector3(0, r * 0.75 + 0.05 * absf(step), 0), Vector3(-1.2, 0, 0.06 * step),
+		Vector3(1.0, 0.92, 1.0), 0.0)
+	rig(view, "foot_l", Vector3(0, 0.06 * maxf(0.0, step), 0), Vector3(0.9 * step, 0, 0))
+	rig(view, "foot_r", Vector3(0, 0.06 * maxf(0.0, -step), 0), Vector3(-0.9 * step, 0, 0))
+	rig(view, "tail", Vector3.ZERO, Vector3(1.0, 0.15 * sin(t * 25.0), 0))
+	club(view, 1.2, -0.2, 0.9)
+
+
+# --- Signatures ------------------------------------------------------------
+
+## The look of each animal's Signature while its state runs. st: seconds into it.
+static func signature(view: Node3D, animal: String, st: float) -> void:
+	var sig := Rules.signature(animal)
+	var dur := maxf(0.01, float(sig.get("time", 0.5)))
+	var p := clampf(st / dur, 0.0, 1.0)
+	var w := float(sig.get("windup", 0.2))
+	var h := float(view.get_meta("h", 2.0))
+	match animal:
+		"panda":
+			# Rolling Ball: curled tight into a ball, rolling end over end.
+			body(view, Vector3(0, 0.08 * absf(sin(st * 16.0)), 0), Vector3(-st * 17.0, 0, 0),
+				Vector3(1.15, 0.8, 1.15), h * 0.35)
+			arms(view, 1.9, -0.4, 1.9, -0.4)
+			hide_club(view)
+		"bear":
+			# Salmon Slam: rears up with the salmon overhead, then slams it down.
+			var up := smoothstep(0.0, 1.0, st / w)
+			var down := clampf((st - w) / 0.1, 0.0, 1.0)
+			var sq := sin(PI * clampf((st - w) / 0.3, 0.0, 1.0))
+			body(view, Vector3(0, 0.4 * up * (1.0 - down), 0), Vector3(lerpf(0.4 * up, -0.45, down), 0, 0),
+				Vector3(1.0 + 0.25 * sq, 1.0 + 0.1 * up * (1.0 - down) - 0.3 * sq, 1.0 + 0.25 * sq))
+			var arm := lerpf(2.9 * up, 1.1, down)
+			arms(view, arm, 0.2, arm, 0.2)
+			club(view, lerpf(1.45 * up, 0.05, down), 0.0, lerpf(1.25, 1.0, down))
+		"rhino":
+			# Stampede: head down, a hard galloping charge.
+			var g := sin(st * 24.0)
+			body(view, Vector3(0, 0.2 * absf(g), 0), Vector3(-0.5 + 0.08 * g, 0, 0.06 * g), Vector3(0.95, 0.9, 1.15))
+			arms(view, 0.9 + 0.6 * g, 0.1, 0.9 - 0.6 * g, 0.1)
+			club(view, -0.1, 0.0, 0.8)
+		"elephant":
+			# Trumpet: trunk thrown up high, then blasted forward.
+			var up := smoothstep(0.0, 1.0, st / w)
+			var blast := clampf((st - w) / 0.08, 0.0, 1.0)
+			var puff := sin(PI * clampf((st - w) / (dur - w), 0.0, 1.0))
+			body(view, Vector3(0, 0.15 * up * (1.0 - blast), 0), Vector3(lerpf(0.3 * up, -0.25, blast), 0, 0),
+				Vector3(1.0 + 0.12 * puff, 1.0, 1.0 + 0.12 * puff))
+			rig(view, "trunk", Vector3.ZERO, Vector3(lerpf(2.6 * up, 1.55, blast) + 0.08 * puff * sin(st * 60.0), 0, 0))
+			arms(view, 0.6 * up, 0.5, 0.6 * up, 0.5)
+			club(view, -0.35, -0.87)
+		"tiger":
+			# Pounce: a coiled crouch, then a high arc with the paws thrown forward, a squashing landing.
+			var crouch := 1.0 - smoothstep(0.0, 0.18, p)
+			var land := smoothstep(0.85, 1.0, p)
+			var air := sin(PI * p)
+			var stretch := (1.0 - crouch) * (1.0 - land)
+			var scl := Vector3.ONE.lerp(Vector3(1.2, 0.68, 1.2), crouch)
+			scl = scl.lerp(Vector3(0.85, 1.25, 1.1), stretch).lerp(Vector3(1.25, 0.7, 1.25), land)
+			body(view, Vector3(0, 1.3 * air, -0.2 * air), Vector3(lerpf(-0.75, 0.35, p) * (1.0 - land) - 0.3 * crouch, 0, 0), scl)
+			arms(view, lerpf(0.4, 1.8, 1.0 - crouch) - 0.6 * land, 0.15, lerpf(0.4, 1.8, 1.0 - crouch) - 0.6 * land, 0.15)
+			club(view, 0.3 - 0.6 * land, -0.4, 1.0)
+		"monkey":
+			# Backflip: a real tucked backflip, staff held tight.
+			var air := sin(PI * p)
+			body(view, Vector3(0, 0.7 * air, 0), Vector3(TAU * ease(p, -1.6), 0, 0),
+				Vector3(1.0 - 0.1 * air, 1.0 - 0.2 * air, 1.0 - 0.1 * air))
+			arms(view, 2.6 * air, 0.3, 2.6 * air, 0.3)
+			club(view, 1.3 * air, -0.5)
+		"crane":
+			# Rooted Stance: on one leg, wings spread wide, utterly still.
+			var k := smoothstep(0.0, 0.15, st)
+			body(view, Vector3(0, 0.1 * k, 0), Vector3(0.05 * k, 0, 0))
+			wings(view, k + 0.03 * sin(st * 9.0))
+			rig(view, "leg_l", Vector3(0, 0.12 * k, 0), Vector3(-1.3 * k, 0, -0.25 * k))
+			club(view, 0.15, -PI / 2 * k - 0.87 * (1.0 - k), 1.15)
+		"kangaroo":
+			# Tail Kick: leans back onto the tail, both feet cocked, then a hard double kick.
+			var lean := smoothstep(0.0, 1.0, st / w)
+			var kick := clampf((st - w) / 0.07, 0.0, 1.0)
+			var back := smoothstep(0.0, 1.0, clampf((st - w - 0.12) / (dur - w - 0.12), 0.0, 1.0))
+			var foot := lerpf(-0.4 * lean, 1.5, kick) * (1.0 - 0.6 * back)
+			body(view, Vector3(0, 0.3 * lean, 0), Vector3(lerpf(0.55 * lean, 0.8, kick) * (1.0 - 0.4 * back), 0, 0))
+			rig(view, "feet", Vector3(0, 0.2 * kick, -0.4 * kick) * (1.0 - back), Vector3(foot, 0, 0))
+			rig(view, "arm_l", Vector3(0, 0, 0.1 * lean), Vector3.ZERO)
+			rig(view, "arm_r", Vector3(0, 0, 0.1 * lean), Vector3.ZERO)
+			club(view, -0.35, -0.87)
+		"rabbit":
+			# Burrow: dives into the earth, a mound of soil tunnels along, then it pops out.
+			var dive := smoothstep(0.0, 0.14, st)
+			var rise := clampf((st - (dur - 0.12)) / 0.12, 0.0, 1.0)
+			var depth := dive * (1.0 - rise)
+			body(view, Vector3(0, -h * 1.1 * depth, 0), Vector3(-0.5 * dive * (1.0 - rise), 0, 0),
+				Vector3(1.0, 1.0 + 0.3 * rise, 1.0))
+			var wob := sin(st * 30.0)
+			var m := clampf(depth * 1.5, 0.0, 1.0)
+			rig(view, "mound", Vector3(0, -0.05 + 0.05 * absf(wob), 0), Vector3(0, st * 4.0, 0.08 * wob))
+			var mound := (view.get_meta("rig") as Dictionary)["mound"][0] as Node3D
+			mound.scale = Vector3(m, m * (1.0 + 0.15 * wob), m)
+			mound.visible = m > 0.02
+			if depth > 0.4:
+				hide_club(view)
+			else:
+				club(view, -0.35, -0.87)
+		"frog":
+			# Tongue Lash: crouches low, then lunges head first as the tongue shoots out.
+			var coil := smoothstep(0.0, 1.0, st / w)
+			var lash := clampf((st - w) / 0.06, 0.0, 1.0)
+			var back := smoothstep(0.0, 1.0, clampf((st - w - 0.1) / maxf(0.01, dur - w - 0.1), 0.0, 1.0))
+			var scl := Vector3.ONE.lerp(Vector3(1.25, 0.7, 1.25), coil * (1.0 - lash))
+			scl = scl.lerp(Vector3(0.9, 1.05, 1.25), lash * (1.0 - back))
+			body(view, Vector3(0, 0, -0.3 * lash * (1.0 - back)), Vector3(lerpf(0.15 * coil, -0.4, lash) * (1.0 - back), 0, 0), scl)
+			club(view, -0.35, -0.87)
+		"duck":
+			# Flap: wings beating hard.
+			var beat := absf(sin(st * 28.0))
+			wings(view, 0.3 + 1.6 * beat)
+			body(view, Vector3.ZERO, Vector3(-0.15, 0, 0), Vector3(1.0, 1.0 + 0.08 * beat, 1.0))
+			club(view, -0.35, -0.87)
+
+
+# --- Victory ---------------------------------------------------------------
+
+## Moments in a victory dance that the client marks with an effect:
+## [seconds in, kind] with kind "thud" (dust ring, thump, a little shake),
+## "puff" (a snort of breath), "sparkle" (a burst of gold) or "splash".
+static func victory_cues(animal: String) -> Array:
+	match animal:
+		"tiger":
+			return [[1.45, "thud"], [1.9, "sparkle"]]
+		"panda":
+			return [[2.3, "sparkle"]]
+		"bear":
+			return [[0.35, "puff"], [0.7, "puff"], [1.05, "puff"], [2.3, "thud"]]
+		"rhino":
+			return [[0.2, "puff"], [0.55, "puff"], [1.85, "thud"], [2.35, "thud"], [2.85, "thud"]]
+		"elephant":
+			return [[0.75, "sparkle"]]
+		"monkey":
+			return [[1.0, "thud"], [1.6, "sparkle"]]
+		"crane":
+			return [[2.6, "sparkle"]]
+		"kangaroo":
+			return [[0.25, "puff"], [0.5, "puff"], [0.75, "puff"], [1.15, "sparkle"], [2.05, "thud"], [2.65, "thud"]]
+		"rabbit":
+			return [[2.95, "sparkle"]]
+		"mouse":
+			return [[2.25, "sparkle"]]
+		"frog":
+			return [[1.9, "thud"], [2.4, "splash"]]
+		"duck":
+			return [[2.0, "puff"], [2.9, "sparkle"]]
+	return []
+
+
+## The winner's victory dance, t seconds in. The client turns the fighter to
+## face the camera; this poses it. After VICTORY_TIME it loops a flourish.
+static func victory(view: Node3D, animal: String, t: float) -> void:
+	var h := float(view.get_meta("h", 2.0))
+	var r := float(view.get_meta("r", 0.4))
+	var loop := maxf(0.0, t - VICTORY_TIME)
+	var bob := sin(loop * 5.0)
+	match animal:
+		"tiger":
+			# A low crouch, a big pounce toward the camera, then rears up and roars.
+			var crouch := smoothstep(0.0, 0.5, t) * (1.0 - smoothstep(0.6, 0.7, t))
+			var air := clampf((t - 0.65) / 0.8, 0.0, 1.0)
+			var land := sin(PI * clampf((t - 1.45) / 0.3, 0.0, 1.0))
+			var roar := smoothstep(1.75, 2.1, t)
+			var shudder := 0.03 * sin(t * 45.0) * roar * (1.0 - smoothstep(2.9, 3.1, t))
+			if air <= 0.0:
+				body(view, Vector3.ZERO, Vector3(-0.4 * crouch, 0, 0), Vector3.ONE.lerp(Vector3(1.2, 0.68, 1.2), crouch))
+				arms(view, 0.6 * crouch, 0.1, 0.6 * crouch, 0.1)
+				club(view, -0.5, -0.9, 1.0)
+			elif air < 1.0:
+				body(view, Vector3(0, 1.9 * sin(PI * air), -1.2 * air), Vector3(lerpf(-0.7, 0.35, air), 0, 0),
+					Vector3(0.85, 1.25, 1.1))
+				arms(view, 1.8, 0.2, 1.8, 0.2)
+				club(view, 0.2, -0.6, 1.0)
+			else:
+				body(view, Vector3(0, 0.05 * bob, -1.2), Vector3(0.3 * roar + shudder, 0, shudder),
+					Vector3(1.0 + 0.2 * land, (1.0 - 0.28 * land) * (1.0 + 0.08 * roar), 1.0 + 0.2 * land))
+				var paw := lerpf(1.2, 2.7, roar) + 0.15 * bob
+				arms(view, paw, 0.75 * roar, paw, 0.75 * roar)
+				club(view, lerpf(0.0, 1.3, roar), lerpf(-0.6, -0.4, roar), 1.25)
+		"panda":
+			# Flops onto its back for a contented belly-roll, sits up and nibbles its bamboo.
+			var lie := smoothstep(0.0, 0.35, t) * (1.0 - smoothstep(1.4, 1.9, t))
+			var sit := smoothstep(1.4, 1.9, t)
+			var roll := sin(t * 7.0) * smoothstep(0.3, 0.5, t) * (1.0 - sit)
+			body(view, Vector3(0, r * 0.9 * lie, 0), Vector3(1.45 * lie + 0.2 * sit, 0, 0.55 * roll),
+				Vector3(1.0 + 0.1 * sit, 1.0 - 0.14 * sit, 1.0 + 0.1 * sit), r)
+			var nib := absf(sin(t * 14.0)) * smoothstep(1.9, 2.1, t)
+			var paw := 1.4 + 0.5 * sin(t * 9.0) * lie
+			arms(view, lerpf(paw, 1.3 + 0.12 * nib, sit), 0.1, lerpf(paw, 1.3 + 0.12 * nib, sit), 0.1)
+			if sit > 0.0:
+				club(view, 1.05, 0.6, lerpf(1.0, 1.75, sit) + 0.05 * nib, true, 0.0, Vector3(0.1, 0, -r * 1.0 * sit))
+			else:
+				club(view, 0.2, -1.3, 0.9)
+		"bear":
+			# Rears up, thumps its chest, raises both fists high and slams the ground.
+			var rear := smoothstep(0.0, 0.3, t)
+			var thump := absf(sin(t * 9.0)) * (1.0 - smoothstep(1.4, 1.6, t))
+			var lift := smoothstep(1.5, 2.1, t)
+			var slam := smoothstep(2.15, 2.3, t)
+			var sq := sin(PI * clampf((t - 2.25) / 0.35, 0.0, 1.0))
+			var tilt := 0.2 * rear * (1.0 - lift) + 0.35 * lift * (1.0 - slam) - 0.45 * slam * (1.0 - smoothstep(2.8, 3.2, t))
+			body(view, Vector3(0, 0.2 * lift * (1.0 - slam) + 0.04 * bob, 0), Vector3(tilt, 0, 0),
+				Vector3(1.0 + 0.25 * sq + 0.04 * thump, 1.0 + 0.08 * rear - 0.3 * sq, 1.0 + 0.25 * sq + 0.08 * thump))
+			var l := 1.3 + 0.5 * absf(sin(t * 9.0)) * (1.0 - lift)
+			var rr := 1.3 + 0.5 * absf(cos(t * 9.0)) * (1.0 - lift)
+			var up := lerpf(1.0, 2.9, lift)
+			var fist_l := lerpf(l, up, lift) - 1.8 * slam
+			var fist_r := lerpf(rr, up, lift) - 1.8 * slam
+			arms(view, fist_l, -0.35 * (1.0 - lift), fist_r, -0.35 * (1.0 - lift))
+			club(view, lerpf(-0.7, 1.4, lift) - 1.9 * slam + 1.3 * smoothstep(2.8, 3.2, t), lerpf(-2.4, -0.3, lift), 1.2)
+		"rhino":
+			# Two snorts, a proud head toss, then three heavy stomps.
+			var snort := absf(sin(t * 9.0)) * (1.0 - smoothstep(0.7, 0.8, t))
+			var toss := sin(PI * clampf((t - 0.8) / 0.8, 0.0, 1.0))
+			var stomp_t := fmod(maxf(0.0, t - 1.6), 0.5)
+			var stomping := t > 1.6 and t < 3.1
+			var hop := sin(PI * clampf(stomp_t / 0.25, 0.0, 1.0)) if stomping else 0.0
+			var sq := sin(PI * clampf((stomp_t - 0.25) / 0.2, 0.0, 1.0)) if stomping else 0.0
+			var side := 1.0 if int((t - 1.6) / 0.5) % 2 == 0 else -1.0
+			body(view, Vector3(0, 0.3 * hop + 0.03 * bob, 0),
+				Vector3(-0.15 * snort - 0.2 * (1.0 - toss) * float(t < 0.8) + 0.5 * toss + 0.1 * float(t >= 1.6), 0,
+					0.15 * hop * side + 0.2 * toss * sin(t * 6.0)),
+				Vector3(1.0 + 0.15 * sq, 1.0 + 0.05 * snort - 0.2 * sq, 1.0 + 0.15 * sq + 0.06 * snort))
+			arms(view, 0.6 * hop, 0.4, 0.6 * hop, 0.4)
+			club(view, 1.2 * toss + 0.9 * float(t >= 1.6), -0.4, 1.2)
+		"elephant":
+			# The trunk swings up high and it sways to its own trumpet.
+			var up := smoothstep(0.0, 0.7, t)
+			var sway := sin(t * 4.0) * smoothstep(0.6, 0.9, t)
+			body(view, Vector3(0, 0.12 * up, 0), Vector3(0.22 * up, 0, 0.18 * sway), Vector3(1.0, 1.0 + 0.04 * up, 1.0))
+			rig(view, "trunk", Vector3.ZERO, Vector3(2.7 * up + 0.2 * sin(t * 8.0) * up, 0, 0.3 * sway))
+			arms(view, 0.4 + 1.4 * up * maxf(0.0, sway), 0.4, 0.4 + 1.4 * up * maxf(0.0, -sway), 0.4)
+			club(view, 1.1 * up, -0.4 + 0.3 * sway, 1.2)
+		"monkey":
+			# A backflip, then twirls its staff overhead.
+			var crouch := smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.2, 0.3, t))
+			var flip := clampf((t - 0.3) / 0.7, 0.0, 1.0)
+			var land := sin(PI * clampf((t - 1.0) / 0.25, 0.0, 1.0))
+			var air := sin(PI * flip)
+			body(view, Vector3(0, 1.8 * air + 0.06 * absf(sin(t * 6.0)) * float(t > 1.3), 0),
+				Vector3(TAU * ease(flip, -1.6), 0, 0),
+				Vector3(1.0 + 0.15 * (crouch + land) - 0.1 * air, 1.0 - 0.25 * (crouch + land) - 0.15 * air, 1.0 + 0.15 * (crouch + land)))
+			var twirl := smoothstep(1.1, 1.3, t)
+			arms(view, 2.6 * air + 2.9 * twirl, 0.3 * air, 2.6 * air + 0.5 * twirl, 0.5 * twirl)
+			if twirl > 0.0:
+				club(view, 0.0, t * 16.0, lerpf(1.0, 2.1, twirl), false, 0.0, Vector3(r * 0.4, 0, 0))
+			else:
+				club(view, 1.4 * air, -0.5)
+		"crane":
+			# Wings spread wide, then a pirouette on one leg.
+			var spread := smoothstep(0.0, 0.6, t)
+			var spin := clampf((t - 0.8) / 1.8, 0.0, 1.0)
+			var leg := smoothstep(0.6, 0.8, t)
+			body(view, Vector3(0, 0.12 * leg, 0), Vector3(0.1 * spread - 0.25 * smoothstep(2.7, 3.0, t), TAU * 2.0 * ease(spin, -2.0), 0))
+			wings(view, spread + 0.1 * sin(t * 8.0) * spread)
+			rig(view, "leg_l", Vector3(0, 0.12 * leg, 0), Vector3(-1.3 * leg, 0, -0.3 * leg))
+			club(view, 0.6 * spread, -PI / 2, 1.2)
+		"kangaroo":
+			# A boxing combo, then leans back on its tail for two big kicks.
+			var combo := t < 1.6
+			var punch_l := 0.0
+			var punch_r := 0.0
+			for at: float in [0.15, 0.65]:
+				punch_l = maxf(punch_l, sin(PI * clampf((t - at) / 0.2, 0.0, 1.0)))
+			for at: float in [0.4, 0.95]:
+				punch_r = maxf(punch_r, sin(PI * clampf((t - at) / 0.3, 0.0, 1.0)))
+			var lean := smoothstep(1.6, 1.85, t)
+			var kick := maxf(sin(PI * clampf((t - 1.95) / 0.3, 0.0, 1.0)), sin(PI * clampf((t - 2.55) / 0.3, 0.0, 1.0)))
+			var twist := 0.25 * (punch_l - punch_r) if combo else 0.0
+			body(view, Vector3(0, 0.07 * absf(sin(t * 10.0)) * float(combo) + 0.3 * lean, 0),
+				Vector3(-0.1 * float(combo) + 0.6 * lean * (1.0 - smoothstep(3.0, 3.2, t)) + 0.15 * kick, twist, 0))
+			rig(view, "arm_l", Vector3(0.1, 0.1, -0.75) * punch_l, Vector3(-0.9 * punch_l, 0, 0))
+			rig(view, "arm_r", Vector3(-0.1, 0.1, -0.75) * punch_r, Vector3(-0.9 * punch_r, 0, 0))
+			rig(view, "feet", Vector3(0, 0.25, -0.4) * kick, Vector3(1.5 * kick - 0.3 * lean * (1.0 - kick), 0, 0))
+			club(view, lerpf(-0.6, 0.8, smoothstep(2.9, 3.2, t)), lerpf(-2.6, -0.6, smoothstep(2.9, 3.2, t)), 1.1)
+		"rabbit":
+			# Excited hops round in a circle, ears and all.
+			var rad := 0.7
+			var a := TAU * clampf(t / 2.8, 0.0, 1.0)
+			var hop := absf(sin(PI * 6.0 * clampf(t / 2.8, 0.0, 1.0)))
+			var big := sin(PI * clampf((t - 2.8) / 0.45, 0.0, 1.0))
+			body(view, Vector3(sin(a) * rad, 0.55 * hop + 0.9 * big + 0.15 * absf(sin(loop * 6.0)), (cos(a) - 1.0) * rad),
+				Vector3(-0.15 * hop, a, 0), Vector3(1.0 - 0.08 * hop, 1.0 + 0.12 * hop, 1.0 - 0.08 * hop))
+			club(view, 0.4 + 0.9 * big, -0.7, 1.1)
+		"mouse":
+			# Tiptoes sneakily, glancing about, then sweeps its chopstick up and bows.
+			var sneak := 1.0 - smoothstep(1.5, 1.7, t)
+			var flourish := smoothstep(1.6, 2.2, t)
+			var bow := smoothstep(2.2, 2.5, t) * (1.0 - smoothstep(2.9, 3.2, t))
+			body(view, Vector3(0.35 * sin(t * 3.0) * sneak, 0.08 * absf(sin(t * 6.0)) * sneak, 0),
+				Vector3(-0.25 * sneak - 0.75 * bow, 0.45 * sin(t * 2.2) * sneak, 0.08 * sin(t * 6.0) * sneak),
+				Vector3(1.0, 1.0 - 0.15 * sneak, 1.0))
+			rig(view, "foot_l", Vector3(0, 0.05 * maxf(0.0, sin(t * 6.0)) * sneak, 0), Vector3.ZERO)
+			rig(view, "foot_r", Vector3(0, 0.05 * maxf(0.0, -sin(t * 6.0)) * sneak, 0), Vector3.ZERO)
+			if t < 1.6:
+				club(view, -0.9, -2.6, 0.8)
+			else:
+				club(view, lerpf(-0.9, 0.9, flourish) - 0.9 * bow, lerpf(-2.6, PI / 2, flourish), 1.1)
+		"frog":
+			# A tipsy wobble, a hop, then a long swig from the wine gourd and a hiccup.
+			var tipsy := 1.0 - smoothstep(1.1, 1.25, t)
+			var hop := sin(PI * clampf((t - 1.2) / 0.7, 0.0, 1.0))
+			var swig := smoothstep(1.95, 2.2, t)
+			var hic := sin(PI * clampf((t - 2.95) / 0.2, 0.0, 1.0))
+			body(view, Vector3(0.2 * sin(t * 2.5) * tipsy, 1.1 * hop + 0.3 * hic, 0),
+				Vector3(0.15 * sin(t * 3.3) * tipsy - 0.3 * hop + 0.4 * swig + 0.08 * sin(loop * 2.0),
+					0, 0.3 * sin(t * 5.0) * tipsy + 0.1 * sin(loop * 3.0)),
+				Vector3(1.0 - 0.1 * hop, 1.0 + 0.2 * hop + 0.1 * hic, 1.0 - 0.1 * hop), r)
+			rig(view, "gourd", Vector3(r * 0.8, r * 1.8 - h * 0.32, -r * 1.05) * swig, Vector3(2.2 * swig, 0, -0.4 * swig))
+			club(view, -0.35, -0.87 - 0.6 * swig)
+		"duck":
+			# A pompous strut, chest out, then a grand flap.
+			var strut := 1.0 - smoothstep(1.7, 1.9, t)
+			var flap := clampf((t - 1.8) / 1.4, 0.0, 1.0)
+			var step := sin(t * 7.0)
+			var rise := sin(PI * flap)
+			body(view, Vector3(0.5 * sin(t * 1.75) * strut, 0.06 * absf(step) * strut + 0.6 * rise, 0),
+				Vector3(0.3 * strut + 0.15 * rise, 0.35 * cos(t * 1.75) * strut, 0.15 * step * strut),
+				Vector3(1.0 + 0.06 * strut, 1.0, 1.0 + 0.06 * strut))
+			var beat := absf(sin(t * 20.0)) * rise
+			wings(view, 0.2 * strut + 1.6 * beat + 0.5 * smoothstep(3.0, 3.2, t) + 0.05 * bob)
+			club(view, -0.6 * strut + 0.9 * (1.0 - strut), -1.2, 1.0)
+		_:
+			body(view, Vector3(0, 0.3 * absf(sin(t * 6.0)), 0), Vector3.ZERO)
+			club(view, 1.3, -0.4, 1.2)

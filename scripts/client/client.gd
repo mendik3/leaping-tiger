@@ -14,6 +14,13 @@ const SEND_REDUNDANCY := 4
 const ANIMAL_NAMES: Array[String] = ["panda", "bear", "rhino", "elephant", "tiger", "monkey", "crane", "kangaroo",
 	"rabbit", "mouse", "frog", "duck"]
 const CAMERA_POS := Vector3(0, 17, 13)
+const CAMERA_LOOK := Vector3(0, 0, 0.5)
+## The victory camera: where it sits relative to the Round's winner, what it
+## looks at, and how long it takes to ease in (and back out).
+const VICTORY_CAM_OFFSET := Vector3(0, 5.4, 6.8)
+const VICTORY_CAM_LOOK := Vector3(0, 2.3, 0)  ## above the winner, so it stands below the HUD message
+const VICTORY_CAM_EASE := 0.9
+const VICTORY_TURN := 0.45  ## the winner turns to face the camera this far off square, so its moves read in profile
 
 var opts: Dictionary = {}
 var is_bot: bool = false
@@ -49,6 +56,14 @@ var _twists := Twists.new()     ## synced from snapshots, for drawing
 var _parry_miss_played: bool = false
 var _sig_was_ready: bool = true
 var _spin_at: Dictionary = {}  ## fighter id -> clock time (s) its spin started, for the pose
+var _last_state: Dictionary = {}  ## fighter id -> the state it was last drawn in (for the Dodge sound)
+var _victory_id: int = -1  ## the Round's winner while its victory dance plays, else -1
+var _victory_at: float = 0.0  ## clock time (s) the dance started
+var _victory_cue: int = 0  ## next FighterAnim.victory_cues entry to fire
+var _cam_blend: float = 0.0  ## 0 the arena camera, 1 framing the winner
+var _cam_focus: Vector3 = Vector3.ZERO
+var _victory_shots: int = 0  ## --screenshot: frames saved of the current dance
+var _gallery: Dictionary = {}  ## --anim-gallery: the debug still scene (see _start_gallery)
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
 var _shots_taken: int = 0
@@ -86,7 +101,7 @@ var _arena_choices: Array[String] = []
 var _start_button: Button
 var _start_pulse: Tween
 var _hud: Control
-var _hud_rows: VBoxContainer
+var _hud_rows: HBoxContainer  ## one BalanceGauge per player
 var _hud_top: Label
 var _hud_msg: Label
 var _charge_bar: ProgressBar
@@ -94,9 +109,11 @@ var _sig_label: Label
 var _flash_rect: ColorRect
 var _parry_cue: ParryCue
 var _hajime_cue: HajimeCue
+var _splat_cue: SplatCue
+var _twist_cue: TwistCue
 var _ink_backdrop: InkBackdrop  ## the ink-wash valley behind the menu and Room
 var _twists_check: WackoToggle  ## Wacko mode: Twists on or off
-var _balance_bars: Dictionary = {}  ## id -> ProgressBar
+var _balance_bars: Dictionary = {}  ## id -> BalanceGauge
 
 
 func _ready() -> void:
@@ -117,6 +134,9 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	_show("menu")
+	if opts.has("anim-gallery"):
+		_start_gallery()
+		return
 	if opts.has("connect"):
 		_addr_edit.text = String(opts["connect"])
 	if opts.has("name"):
@@ -287,6 +307,8 @@ func _enter_match() -> void:
 	latest = {}
 	me = null
 	_round = -1
+	_end_victory()
+	_cam_blend = 0.0
 	_clear_views()
 	_show("match")
 
@@ -307,6 +329,7 @@ func _on_snapshot(data: Dictionary) -> void:
 		_round = int(data["rn"])
 		_snaps.clear()
 		me = null
+		_end_victory()
 		_render_tick = float(data["k"]) - INTERP_DELAY_TICKS
 	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
 	if arena_id != _arena_id:
@@ -336,6 +359,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sfx.play("sudden_death")
 		"win":
 			_sfx.play("match_win" if int(data["mw"]) != RoundSim.NO_WINNER else "round_win")
+			_start_victory(int(ev["id"]))
 		"draw":
 			_sfx.play("draw")
 		"ringout":
@@ -356,6 +380,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			else:
 				_sfx.play("hit_%d" % _rng.randi_range(1, 3), 0.0, _rng.randf_range(0.95, 1.05))
 			_sfx.play("knockback", -6.0)
+			if bool(ev.get("smash", false)):
+				_smash_fx(int(ev["to"]))
 			# The tonal layer: the attacker's next note up the scale (not for a Twist's hits).
 			if not bool(ev.get("twist", false)):
 				_sfx.play_hit_note(int(ev["by"]), _round, int(data["k"]),
@@ -363,6 +389,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"parry":
 			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))),
 				int(ev.get("by", -1)) == my_id or int(ev.get("to", -1)) == my_id)
+			if bool(ev.get("smash", false)):
+				_smash_fx(int(ev["to"]))
 		"sig":
 			# Each animal's own call and move sound, else the generic cue.
 			var own := "%s_signature" % _animal_of(int(ev["id"]))
@@ -372,10 +400,68 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"twist":
 			var k := String(ev["k"])
 			_twist_title = String(Rules.TWISTS.get(k, {}).get("title", k)).to_upper() + "!"
-			_twist_banner = 2.0
-			_sfx.play("twist")
+			_twist_cue.play(k, _twist_title)  # its own look replaces the plain banner
+			_sfx.play("twist_" + k if _sfx.has("twist_" + k) else "twist")
 		"twist_fx":
 			_twist_fx(ev)
+
+
+## The Round's winner starts its victory dance and its jingle (look and sound only).
+func _start_victory(id: int) -> void:
+	if id == _victory_id:
+		return
+	_victory_id = id
+	_victory_at = Time.get_ticks_msec() / 1000.0
+	_victory_cue = 0
+	_victory_shots = 0
+	var jingle := "victory_" + _animal_of(id)
+	if _sfx.has(jingle):
+		_sfx.play(jingle)
+
+
+func _end_victory() -> void:
+	_victory_id = -1
+	_last_state.clear()
+
+
+## Seconds into the winner's dance for fighter id, or -1 if it is not dancing.
+func _victory_time(id: int) -> float:
+	if id != _victory_id:
+		return -1.0
+	return Time.get_ticks_msec() / 1000.0 - _victory_at
+
+
+## The winner faces the camera (turned a little), easing round from facing.
+func _victory_facing(pos: Vector3, facing: Vector2, t: float) -> Vector2:
+	var to_cam := Vector2(_camera.position.x - pos.x, _camera.position.z - pos.z)
+	if to_cam.length_squared() < 0.0001:
+		to_cam = Vector2(0, 1)
+	var want := to_cam.normalized().rotated(VICTORY_TURN)
+	var from := facing.normalized() if facing.length_squared() > 0.0001 else want
+	return from.slerp(want, smoothstep(0.0, 0.35, t))
+
+
+## Fires the victory dance's marked moments (dust, breath, sparkle) as they pass.
+func _victory_cues(view: Node3D, animal: String, t: float) -> void:
+	var cues := FighterAnim.victory_cues(animal)
+	while _victory_cue < cues.size() and t >= float(cues[_victory_cue][0]):
+		var kind := String(cues[_victory_cue][1])
+		_victory_cue += 1
+		var body := view.get_node("Body") as Node3D
+		var at := view.to_global(body.position * Vector3(1, 0, 1))
+		var head := view.to_global(body.transform * Vector3(0, float(view.get_meta("head_top")) * 0.85, -0.3))
+		match kind:
+			"thud":
+				_fx.ring(at + Vector3(0, 0.05, 0), Color(0.9, 0.8, 0.6, 0.85), 1.8, 0.35, 0.12)
+				_fx.sparks(at + Vector3(0, 0.2, 0), Color(0.75, 0.62, 0.45), 18, 5.0)
+				_sfx.play("impact_thud", -8.0, _rng.randf_range(0.9, 1.05))
+				_shake = maxf(_shake, 0.12)
+			"puff":
+				_fx.sparks(head, Color(0.95, 0.95, 0.95), 10, 3.0)
+			"sparkle":
+				_fx.sparks(head + Vector3(0, 0.3, 0), Color(1.0, 0.82, 0.35), 36, 6.0)
+			"splash":
+				_fx.sparks(head, Color(0.85, 0.3, 0.35), 14, 3.5)
 
 
 ## A fully charged swing: the fighter spins, and a ring shows its reach.
@@ -597,6 +683,9 @@ func _bot_exit(code: int, why: String) -> void:
 # --- Drawing ---------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if not _gallery.is_empty():
+		_gallery_step()
+		return
 	if not in_match or _snaps.is_empty():
 		return
 	var newest := float(_snaps.back()["k"])
@@ -640,8 +729,11 @@ func _process(delta: float) -> void:
 				_own_pos = me.pos
 			else:
 				_own_pos = _own_pos.lerp(me.pos, 1.0 - exp(-25.0 * delta))
-			_pose(view, _own_pos, me.facing, me.state, me.state_time, me.charge, me.parry_window(),
-				me.animal, me.sig_buff, _is_spinning(my_id))
+			var own_vt := _victory_time(id)
+			var own_facing := me.facing if own_vt < 0.0 else _victory_facing(_own_pos, me.facing, own_vt)
+			_dodge_sound(id, me.state)
+			_pose(view, _own_pos, own_facing, me.state, me.state_time, me.charge, me.parry_window(),
+				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt)
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -654,8 +746,13 @@ func _process(delta: float) -> void:
 		var facing := Vector2(float(pa[7]), float(pa[8])).slerp(Vector2(float(pb[7]), float(pb[8])), t)
 		var src: Array = pb if t > 0.5 else pa
 		var window := Rules.PARRY_WINDOW * Rules.trait_mod(_animal_of(id), "parry_window")
+		var vt := _victory_time(id)
+		if vt >= 0.0:
+			facing = _victory_facing(pos, facing, vt)
+		_dodge_sound(id, int(src[9]))
 		_pose(view, pos, facing, int(src[9]), float(src[10]), float(src[11]), window,
-			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id))
+			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id),
+			Vector3(float(src[4]), float(src[5]), float(src[6])), vt)
 	for id in _views.keys():
 		if not seen.has(id):
 			(_views[id] as Node3D).queue_free()
@@ -670,12 +767,167 @@ func _process(delta: float) -> void:
 	# An earthquake rumbles before it strikes.
 	_rumble = 0.12 if _twists.kind == "quake" else 0.0
 	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * maxf(_shake, _rumble) * 0.6
-	_camera.position = CAMERA_POS + jitter
+	# The camera eases in to frame the Round's winner while it dances, and back out.
+	var dancing := _victory_id != -1 and _views.has(_victory_id)
+	if dancing:
+		var winner_view: Node3D = _views[_victory_id]
+		_cam_focus = Vector3(winner_view.position.x, 0.0, winner_view.position.z)
+		_victory_cues(winner_view, _animal_of(_victory_id), _victory_time(_victory_id))
+	_cam_blend = move_toward(_cam_blend, 1.0 if dancing else 0.0, delta / VICTORY_CAM_EASE)
+	_place_camera(jitter)
+	if dancing:
+		_maybe_victory_screenshot(_victory_time(_victory_id))
 	_fov_kick = maxf(0.0, _fov_kick - delta * 4.0)
 	_camera.fov = 50.0 - 6.0 * ease(_fov_kick, 2.0)
 	_flash = maxf(0.0, _flash - delta * 6.0)
 	_flash_rect.color.a = 0.35 * _flash
 	_update_hud()
+
+
+## The camera between its arena spot and framing the winner (_cam_blend), shaken by jitter.
+func _place_camera(jitter: Vector3) -> void:
+	var b := smoothstep(0.0, 1.0, _cam_blend)
+	var at := CAMERA_POS.lerp(_cam_focus + VICTORY_CAM_OFFSET, b)
+	var look := CAMERA_LOOK.lerp(_cam_focus + VICTORY_CAM_LOOK, b)
+	_camera.look_at_from_position(at + jitter, look + jitter)
+
+
+## The Dodge's whoosh, once as a fighter rolls; softer for other fighters.
+func _dodge_sound(id: int, state: int) -> void:
+	if state == Fighter.State.DODGE and int(_last_state.get(id, -1)) != Fighter.State.DODGE:
+		_sfx.play("dodge", 0.0 if id == my_id else -6.0, _rng.randf_range(0.95, 1.08))
+	_last_state[id] = state
+
+
+## --screenshot <dir>: also save the winner's victory dance at a few moments.
+func _maybe_victory_screenshot(t: float) -> void:
+	var due: Array[float] = [0.4, 1.0, 1.6, 2.2, 2.8]
+	if not opts.has("screenshot") or _victory_shots >= due.size() or t < due[_victory_shots]:
+		return
+	_victory_shots += 1
+	var path := "%s/zoon_victory_r%d_%d.png" % [String(opts["screenshot"]), _round, _victory_shots]
+	get_viewport().get_texture().get_image().save_png(path)
+	print("[client] screenshot saved to %s" % path)
+
+
+## --anim-gallery <dir> (debugging, needs a window): a still scene of fighters
+## playing one animation, saved as a PNG per moment, then quits.
+##   --anim victory|signature|dodge   (default victory)
+##   --anim-animal <animal>           one fighter alone, through the victory camera
+##   --anim-times 0.2,0.5,...         seconds into a victory; fractions of a signature or dodge
+##   --arena <id>                     (default dojo)
+func _start_gallery() -> void:
+	var kind := String(opts.get("anim", "victory"))
+	var only := String(opts.get("anim-animal", ""))
+	var animals: Array[String] = []
+	if only != "":
+		animals.append(only)
+	else:
+		animals.assign(ANIMAL_NAMES)
+	var default_times := "0.3,0.9,1.5,2.1,2.7,3.3" if kind == "victory" else "0.1,0.3,0.5,0.7,0.9"
+	var times: Array[float] = []
+	for part in String(opts.get("anim-times", default_times)).split(","):
+		times.append(float(part))
+	var views: Array[Node3D] = []
+	var spots: Array[Vector3] = []
+	for i in animals.size():
+		var v := build_fighter_model(animals[i], slot_colors[i % slot_colors.size()])
+		var label := Label3D.new()
+		label.text = animals[i]
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.position.y = float(v.get_meta("head_top")) + 0.5
+		label.font_size = 56
+		label.pixel_size = 0.012
+		label.outline_size = 12
+		v.add_child(label)
+		_world.add_child(v)
+		views.append(v)
+		if animals.size() == 1:
+			spots.append(Vector3.ZERO)
+		else:
+			spots.append(Vector3((i % 4 - 1.5) * 3.2, 0.0, (floorf(i / 4.0) - 1.0) * 4.4 + 0.6))
+	_set_arena(String(opts.get("arena", "dojo")))
+	_arena.scale = Vector3(Rules.ARENA_RADIUS, 1.0, Rules.ARENA_RADIUS)
+	_arena_view.update_view(_hazard, 0.0, Rules.ARENA_RADIUS, 0.0)
+	_show("match")
+	_hud.visible = false
+	_cam_focus = Vector3.ZERO
+	_cam_blend = 1.0 if animals.size() == 1 else 0.0
+	_gallery = {"kind": kind, "tag": only if only != "" else "all", "animals": animals, "views": views,
+		"spots": spots, "times": times, "i": 0, "frame": 0, "dir": String(opts["anim-gallery"])}
+
+
+func _gallery_step() -> void:
+	var times: Array = _gallery["times"]
+	var i := int(_gallery["i"])
+	if i >= times.size():
+		_gallery_sheet()
+		get_tree().quit()
+		return
+	var t := float(times[i])
+	var animals: Array = _gallery["animals"]
+	var views: Array = _gallery["views"]
+	var spots: Array = _gallery["spots"]
+	for j in animals.size():
+		_gallery_pose(views[j] as Node3D, String(animals[j]), spots[j] as Vector3, String(_gallery["kind"]), t)
+	_place_camera(Vector3.ZERO)
+	_gallery["frame"] = int(_gallery["frame"]) + 1
+	if int(_gallery["frame"]) >= 4:  # let a few frames render first
+		var shot := get_viewport().get_texture().get_image()
+		shot.convert(Image.FORMAT_RGB8)
+		var shots: Array = _gallery.get("shots", [])
+		shots.append(shot)
+		_gallery["shots"] = shots
+		_gallery["i"] = i + 1
+		_gallery["frame"] = 0
+
+
+## The gallery's moments side by side (a row of up to 3, wrapping), saved as one PNG.
+func _gallery_sheet() -> void:
+	var shots: Array = _gallery.get("shots", [])
+	if shots.is_empty():
+		return
+	var first := shots[0] as Image
+	var w := first.get_width() / 2
+	var h := first.get_height() / 2
+	var cols := mini(3, shots.size())
+	var rows := ceili(shots.size() / float(cols))
+	var sheet := Image.create(w * cols, h * rows, false, Image.FORMAT_RGB8)
+	for n in shots.size():
+		var img := shots[n] as Image
+		img.resize(w, h, Image.INTERPOLATE_BILINEAR)
+		sheet.blit_rect(img, Rect2i(0, 0, w, h), Vector2i((n % cols) * w, (n / cols) * h))
+	var path := "%s/%s_%s.png" % [_gallery["dir"], _gallery["kind"], _gallery["tag"]]
+	sheet.save_png(path)
+	print("[client] screenshot saved to %s" % path)
+
+
+## One gallery fighter at moment t, with the height the simulation would give a leap or flap.
+func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t: float) -> void:
+	var side := Vector2(1, 0)  # face right, so leaps and rolls show in profile
+	match kind:
+		"victory":
+			_pose(view, spot, _victory_facing(spot, Vector2(0, 1), 1.0), Fighter.State.NORMAL, 0.0, 0.0, 0.0,
+				animal, 0.0, false, Vector3.ZERO, t)
+		"dodge":
+			_pose(view, spot, Vector2(0, 1), Fighter.State.DODGE, t * Rules.DODGE_TIME, 0.0, 0.0, animal, 0.0, false,
+				Vector3(Rules.DODGE_SPEED, 0, 0))
+		_:
+			var sig := Rules.signature(animal)
+			var dur := float(sig.get("time", 0.5))
+			var pos := spot
+			match String(sig.get("kind", "")):
+				"buff":
+					_pose(view, spot, side, Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, dur * (1.0 - t))
+					return
+				"leap":
+					var st := t * dur
+					pos.y = Rules.GRAVITY * dur * 0.5 * st - Rules.GRAVITY * st * st * 0.5
+				"flap":
+					dur = 2.0 * float(sig.get("lift", 8.0)) / Rules.GRAVITY
+					var st := t * dur
+					pos.y = maxf(0.0, float(sig.get("lift", 8.0)) * st - Rules.GRAVITY * st * st * 0.5)
+			_pose(view, pos, side, Fighter.State.SIGNATURE, t * dur, 0.0, 0.0, animal, 0.0)
 
 
 ## --screenshot <dir>: save a frame 2s, 6s and 12s into each match (debugging).
@@ -692,56 +944,23 @@ func _maybe_screenshot() -> void:
 
 
 ## parry_window: how long this fighter's parry is live (its trait included).
-## animal and sig_buff: for how its signature looks.
+## animal and sig_buff: for how its signature looks. vel: its velocity, for the
+## Dodge roll's direction. victory_t: seconds into its victory dance, or < 0.
+## Body animation beyond squash and the club is FighterAnim's (look only).
 func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: float, charge: float, parry_window: float,
-		animal: String, sig_buff: float, spinning := false) -> void:
+		animal: String, sig_buff: float, spinning := false, vel := Vector3.ZERO, victory_t := -1.0) -> void:
 	view.visible = state != Fighter.State.OUT
 	view.position = pos
 	if facing.length_squared() > 0.0001:
 		view.rotation.y = atan2(-facing.x, -facing.y)
 	var body: Node3D = view.get_node("Body")
+	FighterAnim.reset(view)
 	var squash := Vector3.ONE
 	match state:
 		Fighter.State.PARRY:
 			squash = Vector3(1.1, 0.9, 1.1)
-		Fighter.State.DODGE:
-			squash = Vector3(0.85, 0.6, 0.85)
 		Fighter.State.CHARGING:
 			squash = Vector3(1.0 + 0.12 * charge, 1.0 - 0.12 * charge, 1.0 + 0.12 * charge)
-	body.rotation = Vector3.ZERO
-	var club_shown := true
-	if state == Fighter.State.SIGNATURE:
-		var sig := Rules.signature(animal)
-		var p := clampf(state_time / maxf(0.01, float(sig.get("time", 0.5))), 0.0, 1.0)
-		match String(sig.get("kind", "")):
-			"dash":
-				if bool(sig.get("side", false)):
-					squash = Vector3(1.15, 0.85, 1.15)  # curled into a ball, rolling
-					body.rotation.x = -state_time * 22.0
-					club_shown = false
-				else:
-					squash = Vector3(0.95, 0.9, 1.2)    # head down, charging
-					body.rotation.x = -0.4
-			"leap":
-				if float(sig.get("distance", 0.0)) < 0.0:
-					body.rotation.x = TAU * ease(p, -1.6)  # a backflip
-				else:
-					squash = Vector3(0.85, 1.2, 0.85)
-					body.rotation.x = -0.5
-			"strike":
-				var w := float(sig.get("windup", 0.2))
-				if state_time < w:
-					var k := state_time / w
-					squash = Vector3(1.0 + 0.2 * k, 1.0 - 0.2 * k, 1.0 + 0.2 * k)
-				else:
-					squash = Vector3(0.9, 1.15, 0.9)
-			"stance":
-				squash = Vector3(0.8, 1.3, 0.8)
-			"burrow":
-				squash = Vector3(1.3, 0.12, 1.3)    # a moving mound of earth
-				club_shown = false
-			"flap":
-				squash = Vector3(1.0 + 0.15 * sin(state_time * 40.0), 1.0, 1.0 + 0.15 * sin(state_time * 40.0))
 	body.scale = squash
 	# Idle personality (look only): tails sway, ears twitch, ribbons flutter.
 	var now := Time.get_ticks_msec() * 0.001
@@ -779,9 +998,20 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		angle = 0.0
 		tilt = 1.1 if state_time <= parry_window else -0.9
 	var club: Node3D = view.get_node("Club")
-	club.visible = club_shown
+	club.visible = true
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
-	club.position.y = float(view.get_meta("club_y")) * squash.y
+	club.position = Vector3(0, float(view.get_meta("club_y")) * squash.y, 0)
+
+	# Whole-body moves: the victory dance, a Signature, the Dodge roll, the Scurry.
+	if victory_t >= 0.0:
+		FighterAnim.victory(view, animal, victory_t)
+	elif state == Fighter.State.SIGNATURE:
+		FighterAnim.signature(view, animal, state_time)
+	elif state == Fighter.State.DODGE:
+		var p := clampf(state_time / (Rules.DODGE_TIME * Rules.trait_mod(animal, "dodge_time")), 0.0, 1.0)
+		FighterAnim.dodge(view, p, view.transform.basis.inverse() * Vector3(vel.x, 0.0, vel.z))
+	elif sig_buff > 0.0 and state == Fighter.State.NORMAL and String(Rules.signature(animal).get("kind", "")) == "buff":
+		FighterAnim.scurry(view, now)
 
 
 ## A fighter is built from primitives: the animal's body, a sash in the
@@ -887,8 +1117,27 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 			_build_umbrella(club, reach)
 		_:
 			_build_bamboo(club, reach)
+	if animal == "rabbit":
+		# The Burrow's mound of earth: on the root, so it stays up while the body sinks.
+		var mound := Node3D.new()
+		root.add_child(mound)
+		var earth := _mat(Color("7a5634"))
+		_part(mound, _sphere(r * 1.6), earth, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.5, 1))
+		for i in 5:
+			var a := TAU * i / 5.0
+			_part(mound, _sphere(r * 0.38), _mat(Color("5e4026")), Vector3(cos(a), 0.15, sin(a)) * r * 1.4)
+		_rig(body, "mound", mound, true)
 	root.set_meta("head_top", head_top)
+	root.set_meta("h", h)
+	root.set_meta("r", r)
 	root.set_meta("wiggles", body.get_meta("wiggles", []))
+	# Rig pivots with their rest pose: [node, rest transform, shown at rest].
+	var rig := {}
+	var named: Dictionary = body.get_meta("rig", {})
+	for k: String in named:
+		var n: Node3D = named[k]
+		rig[k] = [n, n.transform, not n.has_meta("rig_hidden")]
+	root.set_meta("rig", rig)
 	return root
 
 
@@ -910,11 +1159,7 @@ func _build_panda(body: Node3D, r: float, h: float, fur: Array) -> float:
 	band.bottom_radius = r * 1.02
 	band.height = h * 0.16
 	_part(body, band, black, Vector3(0, h * 0.56, 0))
-	var arm := CapsuleMesh.new()
-	arm.radius = r * 0.24
-	arm.height = h * 0.34
-	for side: float in [-1.0, 1.0]:
-		_part(body, arm, black, Vector3(side * r * 0.95, h * 0.45, -r * 0.1), Vector3(0, 0, side * 0.3))
+	_arms(body, r, h, black)
 	# Black legs.
 	var leg := SphereMesh.new()
 	leg.radius = r * 0.36
@@ -1041,14 +1286,16 @@ func _build_bear(body: Node3D, r: float, h: float, fur: Array) -> float:
 	# Grizzly shoulder hump, the bear's mark from above.
 	_part(body, _sphere(r * 0.6), coat, Vector3(0, h * 0.62, r * 0.4), Vector3.ZERO, Vector3(1.3, 0.8, 1.0))
 	_part(body, _sphere(r * 0.6), tan, Vector3(0, h * 0.34, -r * 0.5), Vector3.ZERO, Vector3(1.0, 1.3, 0.85))
-	_arms(body, r, h, coat)
-	# Iron bracers with a brass rim on the forearms.
+	var arms := _arms(body, r, h, coat)
+	# Iron bracers with a brass rim on the forearms, riding on the arm pivots.
 	var iron := _mat(Color("3d4048"))
 	var brass := _mat(Color("c9a640"))
-	var axis := Vector3(-sin(0.3), cos(0.3), 0)
-	var cuff := Vector3(r * 0.95, h * 0.45, -r * 0.1) - axis * h * 0.08
-	_pair(body, _cyl(r * 0.28, r * 0.28, h * 0.12), iron, cuff, Vector3(0, 0, 0.3))
-	_pair(body, _cyl(r * 0.3, r * 0.3, h * 0.025), brass, cuff + axis * h * 0.05, Vector3(0, 0, 0.3))
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var axis := Vector3(-sin(0.3) * side, cos(0.3), 0)
+		var cuff := Vector3(side * r * 0.95, h * 0.45, -r * 0.1) - axis * h * 0.08 - arms[i].position
+		_part(arms[i], _cyl(r * 0.28, r * 0.28, h * 0.12), iron, cuff, Vector3(0, 0, 0.3 * side))
+		_part(arms[i], _cyl(r * 0.3, r * 0.3, h * 0.025), brass, cuff + axis * h * 0.05, Vector3(0, 0, 0.3 * side))
 	_pair(body, _sphere(r * 0.36), coat, Vector3(r * 0.5, r * 0.22, -r * 0.2), Vector3.ZERO, Vector3(1, 0.8, 1.2))
 	# Round ears, the right one notched by an old fight, and a long snout.
 	_pair(body, _sphere(hr * 0.3), coat, Vector3(hr * 0.62, hy + hr * 0.72, 0.05))
@@ -1120,8 +1367,14 @@ func _build_elephant(body: Node3D, r: float, h: float, fur: Array) -> float:
 		_part(ear, _cyl(rad, rad, 0.05), skin, at, rt)
 		_part(ear, _cyl(rad * 0.72, rad * 0.72, 0.02), pink, at - n * 0.03, rt)
 	# Trunk curling forward, and two tusks ringed with gold.
-	_chain(body, skin, [Vector3(0, hy - hr * 0.1, -hr * 0.8), Vector3(0, hy - hr * 0.75, -hr * 1.12),
-		Vector3(0, hy - hr * 1.3, -hr * 1.22), Vector3(0, hy - hr * 1.55, -hr * 1.55)], hr * 0.24, hr * 0.15)
+	var trunk_root := Vector3(0, hy - hr * 0.1, -hr * 0.8)
+	var trunk := Node3D.new()
+	trunk.position = trunk_root
+	body.add_child(trunk)
+	_rig(body, "trunk", trunk)
+	var trunk_pts: Array[Vector3] = [trunk_root, Vector3(0, hy - hr * 0.75, -hr * 1.12),
+		Vector3(0, hy - hr * 1.3, -hr * 1.22), Vector3(0, hy - hr * 1.55, -hr * 1.55)]
+	_chain(trunk, skin, _shift(trunk_pts, -trunk_root), hr * 0.24, hr * 0.15)
 	var tusk_rot := Vector3(-2.3, 0, 0)
 	var tusk_at := Vector3(hr * 0.38, hy - hr * 0.6, -hr * 1.0)
 	_pair(body, _cyl(0.0, hr * 0.09, hr * 0.7), ivory, tusk_at, tusk_rot)
@@ -1222,9 +1475,23 @@ func _build_crane(body: Node3D, r: float, h: float, fur: Array) -> float:
 	# Egg-shaped body on thin legs, wings folded at the sides, black bustle behind.
 	var by := h * 0.36
 	_part(body, _sphere(r), white, Vector3(0, by, 0), Vector3.ZERO, Vector3(1, 1.15, 1))
-	_pair(body, _capsule(r * 0.09, by), black, Vector3(r * 0.35, by * 0.3, 0))
-	_pair(body, _sphere(r * 0.2), black, Vector3(r * 0.35, 0.03, -r * 0.2), Vector3.ZERO, Vector3(0.8, 0.3, 1.6))
-	_pair(body, _sphere(r * 0.6), white, Vector3(r * 0.66, by + r * 0.45, r * 0.15), Vector3(0.3, 0, 0), Vector3(0.4, 0.65, 1.45))
+	# Legs and wings hang on pivots (rig "leg_l"/"leg_r" at the hip, "wing_l"/"wing_r" at the shoulder).
+	for side: float in [-1.0, 1.0]:
+		var hip := Node3D.new()
+		hip.position = Vector3(side * r * 0.35, by * 0.75, 0)
+		body.add_child(hip)
+		_part(hip, _capsule(r * 0.09, by), black, Vector3(0, by * 0.3 - hip.position.y, 0))
+		_part(hip, _sphere(r * 0.2), black, Vector3(0, 0.03 - hip.position.y, -r * 0.2), Vector3.ZERO, Vector3(0.8, 0.3, 1.6))
+		_rig(body, "leg_l" if side < 0.0 else "leg_r", hip)
+		var shoulder := Node3D.new()
+		shoulder.position = Vector3(side * r * 0.45, by + r * 0.75, r * 0.05)
+		body.add_child(shoulder)
+		_part(shoulder, _sphere(r * 0.6), white, Vector3(side * r * 0.66, by + r * 0.45, r * 0.15) - shoulder.position,
+			Vector3(0.3, 0, 0), Vector3(0.4, 0.65, 1.45))
+		# Black flight feathers at the wing's tip, which show when it spreads.
+		_part(shoulder, _sphere(r * 0.4), black, Vector3(side * r * 0.68, by + r * 0.3, r * 0.85) - shoulder.position,
+			Vector3(0.3, 0, 0), Vector3(0.3, 0.55, 1.2))
+		_rig(body, "wing_l" if side < 0.0 else "wing_r", shoulder)
 	_part(body, _sphere(r * 0.42), black, Vector3(0, by + r * 0.4, r * 0.95), Vector3(-0.4, 0, 0), Vector3(1.2, 0.7, 1.3))
 	# Long black neck reaching up and forward, small white head, red crown, long beak.
 	var hr := r * 0.34
@@ -1263,14 +1530,26 @@ func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
 	# Pouch, strong thighs, huge feet pointing forward and a thick tail behind.
 	_part(body, _sphere(r * 0.55), cream, Vector3(0, h * 0.26, -r * 0.6), Vector3.ZERO, Vector3(1, 1.1, 0.7))
 	_pair(body, _sphere(r * 0.45), coat, Vector3(r * 0.62, r * 0.6, 0.05), Vector3.ZERO, Vector3(0.8, 1.1, 1.2))
-	_pair(body, _capsule(r * 0.2, r * 1.9), coat, Vector3(r * 0.42, r * 0.16, -r * 0.65), Vector3(PI / 2, 0, 0))
+	var feet := Node3D.new()  # rig "feet": both feet pivot at the heel, for kicks
+	feet.position = Vector3(0, r * 0.16, r * 0.1)
+	body.add_child(feet)
+	_pair(feet, _capsule(r * 0.2, r * 1.9), coat, Vector3(r * 0.42, 0, -r * 0.75), Vector3(PI / 2, 0, 0))
+	_rig(body, "feet", feet)
 	# Forearms up in guard, the fists wrapped in cloth.
 	var arm_rot := Vector3(-0.7, 0, 0.2)
 	var arm_at := Vector3(r * 0.6, h * 0.48, -r * 0.6)
-	var axis := Basis.from_euler(arm_rot) * Vector3.UP
-	_pair(body, _capsule(r * 0.13, h * 0.24), coat, arm_at, arm_rot)
-	_pair(body, _cyl(r * 0.15, r * 0.15, h * 0.07), wrap, arm_at + axis * h * 0.06, arm_rot)
-	_pair(body, _sphere(r * 0.18), wrap, arm_at + axis * h * 0.13)
+	for side: float in [-1.0, 1.0]:
+		# Each forearm on an elbow pivot (rig "arm_l"/"arm_r") so it can punch.
+		var m := Vector3(side, 1, 1)
+		var rot := Vector3(arm_rot.x, 0, arm_rot.z * side)
+		var ax := Basis.from_euler(rot) * Vector3.UP
+		var elbow := Node3D.new()
+		elbow.position = arm_at * m - ax * h * 0.12
+		body.add_child(elbow)
+		_part(elbow, _capsule(r * 0.13, h * 0.24), coat, arm_at * m - elbow.position, rot)
+		_part(elbow, _cyl(r * 0.15, r * 0.15, h * 0.07), wrap, arm_at * m + ax * h * 0.06 - elbow.position, rot)
+		_part(elbow, _sphere(r * 0.18), wrap, arm_at * m + ax * h * 0.13 - elbow.position)
+		_rig(body, "arm_l" if side < 0.0 else "arm_r", elbow)
 	_chain(body, coat, [Vector3(0, h * 0.3, r * 0.7), Vector3(0, h * 0.13, r * 1.7), Vector3(0, 0.08, r * 2.7)], 0.2, 0.08)
 	# Long snout and tall pointed ears that twitch now and then.
 	_part(body, _sphere(hr * 0.42), cream, Vector3(0, hy - hr * 0.25, -hr * 0.95), Vector3.ZERO, Vector3(1, 0.8, 1.1))
@@ -1300,7 +1579,12 @@ func _build_mouse(body: Node3D, r: float, h: float, fur: Array) -> float:
 	var hy := t.x
 	var hr := t.y
 	_part(body, _sphere(r * 0.62), cream, Vector3(0, h * 0.3, -r * 0.5), Vector3.ZERO, Vector3(1, 1.2, 0.8))
-	_pair(body, _capsule(r * 0.16, r * 0.9), pink, Vector3(r * 0.42, r * 0.12, -r * 0.5), Vector3(PI / 2, 0, 0))
+	for side: float in [-1.0, 1.0]:
+		var foot := Node3D.new()  # rig "foot_l"/"foot_r", at the heel: the Scurry's patter
+		foot.position = Vector3(side * r * 0.42, r * 0.12, -r * 0.1)
+		body.add_child(foot)
+		_part(foot, _capsule(r * 0.16, r * 0.9), pink, Vector3(0, 0, -r * 0.4), Vector3(PI / 2, 0, 0))
+		_rig(body, "foot_l" if side < 0.0 else "foot_r", foot)
 	# Big round ears, a pointed snout with whiskers, and a long thin tail.
 	_disc_ears(body, pink, pink, Vector3(hr * 0.8, hy + hr * 0.9, 0), hr * 0.78, Vector3(PI / 2 - 0.55, -0.3, -0.3))
 	_part(body, _cyl(hr * 0.08, hr * 0.42, hr * 0.8), coat, Vector3(0, hy - hr * 0.2, -hr * 1.1), Vector3(-PI / 2, 0, 0))
@@ -1320,6 +1604,7 @@ func _build_mouse(body: Node3D, r: float, h: float, fur: Array) -> float:
 	_face(body, hy, hr, 0.4, 0.2, 0.14, 0.0, Vector2(0.4, 0.4), ink, 0.35, ink, 1.0)
 	var root := Vector3(0, h * 0.15, r * 0.9)
 	var sway := _wiggle(body, root, Vector3(0, 1, 0), 0.4, 2.4)
+	_rig(body, "tail", sway)
 	var tail: Array[Vector3] = [Vector3(0, h * 0.15, r * 0.9), Vector3(0, 0.06, r * 1.7), Vector3(r * 0.5, 0.05, r * 2.4),
 		Vector3(r * 1.1, 0.1, r * 2.7)]
 	_chain(sway, pink, _shift(tail, -root), 0.045, 0.03)
@@ -1356,6 +1641,7 @@ func _build_frog(body: Node3D, r: float, h: float, fur: Array) -> float:
 	_pair(body, _sphere(r * 0.32), skin, Vector3(r * 0.8, 0.04, -r * 0.6), Vector3(0, -0.3, 0), Vector3(1.3, 0.25, 1.2))
 	# A wine gourd hanging from the sash on the left hip, swinging.
 	var hang := _wiggle(body, Vector3(-r * 1.0, h * 0.32, -r * 0.25), Vector3(1, 0, 0.4), 0.18, 2.0)
+	_rig(body, "gourd", hang)
 	_gourd(hang, Vector3(-r * 0.08, -r * 0.6, 0), r * 0.26)
 	return eye.y + r * 0.34
 
@@ -1371,7 +1657,13 @@ func _build_duck(body: Node3D, r: float, h: float, fur: Array) -> float:
 	fur.append(wing)
 	# Round body with folded wings and a perky tail that wags.
 	_part(body, _sphere(r), down, Vector3(0, r * 1.15, 0), Vector3.ZERO, Vector3(1, 1.1, 1))
-	_pair(body, _sphere(r * 0.55), wing, Vector3(r * 0.78, r * 1.2, r * 0.15), Vector3(0.3, 0, 0), Vector3(0.4, 0.75, 1.4))
+	for side: float in [-1.0, 1.0]:
+		var shoulder := Node3D.new()  # rig "wing_l"/"wing_r", for the flap
+		shoulder.position = Vector3(side * r * 0.6, r * 1.6, r * 0.1)
+		body.add_child(shoulder)
+		_part(shoulder, _sphere(r * 0.55), wing, Vector3(side * r * 0.78, r * 1.2, r * 0.15) - shoulder.position,
+			Vector3(0.3, 0, 0), Vector3(0.4, 0.75, 1.4))
+		_rig(body, "wing_l" if side < 0.0 else "wing_r", shoulder)
 	var wag := _wiggle(body, Vector3(0, r * 1.4, r * 0.85), Vector3(0, 1, 0), 0.3, 3.0)
 	_part(wag, _cyl(0.0, r * 0.4, r * 0.9), wing, Vector3(0, r * 0.15, r * 0.2), Vector3(1.0, 0, 0), Vector3(1.5, 1, 0.6))
 	_pair(body, _sphere(r * 0.3), bill, Vector3(r * 0.4, 0.03, -r * 0.45), Vector3.ZERO, Vector3(1.1, 0.25, 1.5))
@@ -1779,9 +2071,33 @@ func _trunk(body: Node3D, r: float, h: float, coat: Material, torso_frac: float,
 	return Vector2(hy, hr)
 
 
-## Panda-style arms hanging at the sides.
-func _arms(body: Node3D, r: float, h: float, mat: Material, length := 0.34) -> void:
-	_pair(body, _capsule(r * 0.24, h * length), mat, Vector3(r * 0.95, h * (0.62 - length * 0.5), -r * 0.1), Vector3(0, 0, 0.3))
+## Panda-style arms hanging at the sides, each on a shoulder pivot (rig "arm_l"
+## and "arm_r", for FighterAnim). Returns [left pivot, right pivot].
+func _arms(body: Node3D, r: float, h: float, mat: Material, length := 0.34) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var half := h * length * 0.5
+	for side: float in [-1.0, 1.0]:
+		var rot := Vector3(0, 0, 0.3 * side)
+		var axis := Basis.from_euler(rot) * Vector3.UP
+		var centre := Vector3(side * r * 0.95, h * (0.62 - length * 0.5), -r * 0.1)
+		var pivot := Node3D.new()
+		pivot.position = centre + axis * half
+		body.add_child(pivot)
+		_part(pivot, _capsule(r * 0.24, h * length), mat, -axis * half, rot)
+		_rig(body, "arm_l" if side < 0.0 else "arm_r", pivot)
+		out.append(pivot)
+	return out
+
+
+## Names a pivot for FighterAnim to move (victory dances, Signatures). Its
+## built transform is its rest pose. hidden: shown only while animated.
+func _rig(body: Node3D, rig_name: String, node: Node3D, hidden := false) -> void:
+	var rig: Dictionary = body.get_meta("rig", {})
+	rig[rig_name] = node
+	body.set_meta("rig", rig)
+	if hidden:
+		node.visible = false
+		node.set_meta("rig_hidden", true)
 
 
 ## Two round eyes on the front of a head of radius hr centred at (0, hy, hz);
@@ -1884,7 +2200,7 @@ func _build_world() -> void:
 	_camera.fov = 50
 	_world.add_child(_camera)
 	_camera.position = CAMERA_POS
-	_camera.look_at(Vector3(0, 0, 0.5))
+	_camera.look_at(CAMERA_LOOK)
 
 	# The arena is a unit-radius disc scaled to the current radius each frame.
 	_arena = Node3D.new()
@@ -2044,8 +2360,9 @@ func _build_ui() -> void:
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.theme = UiStyle.hud_theme()
 	layer.add_child(_hud)
-	_hud_rows = VBoxContainer.new()
-	_hud_rows.position = Vector2(16, 16)
+	_hud_rows = HBoxContainer.new()
+	_hud_rows.position = Vector2(12, 8)
+	_hud_rows.add_theme_constant_override("separation", 6)
 	_hud.add_child(_hud_rows)
 	_hud_top = _label(_hud, "", 30)
 	_hud_top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -2087,6 +2404,10 @@ func _build_ui() -> void:
 	_hud.add_child(_parry_cue)
 	_hajime_cue = HajimeCue.new()
 	_hud.add_child(_hajime_cue)
+	_splat_cue = SplatCue.new()
+	_hud.add_child(_splat_cue)
+	_twist_cue = TwistCue.new()
+	_hud.add_child(_twist_cue)
 	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift / right mouse: parry (tap just before a swing lands)  ·  E / Q / middle mouse: signature", 17)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.offset_top = -36
@@ -2102,38 +2423,20 @@ func _rebuild_hud_rows() -> void:
 	_balance_bars.clear()
 	for p in room["players"]:
 		var id := int(p["id"])
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var swatch := ColorRect.new()
-		swatch.color = slot_colors[_slot_of(id) % slot_colors.size()]
-		swatch.custom_minimum_size = Vector2(18, 18)
-		row.add_child(swatch)
-		var stars := "●".repeat(int(p["wins"])) + "○".repeat(maxi(0, Rules.WINS_TO_MATCH - int(p["wins"])))
-		var name_label := Label.new()
-		name_label.text = "%s  %s" % [stars, p["name"]]
-		name_label.custom_minimum_size = Vector2(230, 0)
-		row.add_child(name_label)
-		var bar := ProgressBar.new()
-		bar.max_value = Rules.BALANCE_MAX
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(190, 16)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = swatch.color
-		fill.set_corner_radius_all(4)
-		bar.add_theme_stylebox_override("fill", fill)
-		row.add_child(bar)
-		_balance_bars[id] = bar
-		_hud_rows.add_child(row)
+		var gauge := BalanceGauge.new()
+		gauge.setup(String(p["animal"]), slot_colors[_slot_of(id) % slot_colors.size()], String(p["name"]),
+			int(p["wins"]))
+		_hud_rows.add_child(gauge)
+		_balance_bars[id] = gauge
 
 
 func _update_hud() -> void:
 	for fa in latest["f"]:
 		var id := int(fa[0])
 		if _balance_bars.has(id):
-			var bar: ProgressBar = _balance_bars[id]
+			var gauge: BalanceGauge = _balance_bars[id]
 			var out := int(fa[9]) == Fighter.State.FALLING or int(fa[9]) == Fighter.State.OUT
-			bar.value = 0.0 if out else float(fa[12])
+			gauge.set_value(float(fa[12]), out)
 	var ph := int(latest["ph"])
 	var pt := float(latest["pt"])
 	var ft := float(latest["ft"])
@@ -2170,6 +2473,19 @@ func _update_hud() -> void:
 	_charge_bar.visible = me != null and me.state == Fighter.State.CHARGING
 	if me != null:
 		_charge_bar.value = me.charge
+
+
+## A Smash: a huge jolt now, then the smashed fighter's face splats on the screen.
+func _smash_fx(victim: int) -> void:
+	_shake = maxf(_shake, 1.0)
+	_sfx.play("hit_full", 3.0)
+	var animal := _animal_of(victim)
+	var colour := slot_colors[_slot_of(victim) % slot_colors.size()]
+	get_tree().create_timer(0.35).timeout.connect(func() -> void:
+		_splat_cue.play(animal, colour)
+		_sfx.play("impact_thud", 2.0)
+		if _sfx.has(animal + "_ring_out"):
+			_sfx.play(animal + "_ring_out"))
 
 
 ## A screen title: a red seal with `glyph` beside the title text. Returns the label.

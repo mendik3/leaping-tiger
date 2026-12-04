@@ -65,7 +65,9 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 
 ## Sound effects
 
-Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Every file peaks at -1 dBFS, so balance loudness on the bus or per player. The exception is the hit notes: they play in a run, so they are matched by loudness instead (the same weighted RMS, -14.5 dB) and peak between -1 and -4 dBFS. The script prints an analysis table and a pitch check of every hit note against the scale.
+Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Every file peaks at -1 dBFS, so balance loudness on the bus or per player. The exception is the hit notes: they play in a run, so they are matched by loudness instead (the same weighted RMS, -14.5 dB) and peak between -1 and -4 dBFS. The script prints an analysis table and a pitch check of every hit note against the scale. A few effects reuse helpers from `make_voice.py` (formant voice, temple gong, wind chimes).
+
+**Twist stingers** (`twist_<id>`, one per Twist in `Rules.TWISTS`) play as the Twist's title pops up, instead of the generic `twist.wav`. Like the other stingers they peak at -1 dBFS and start and end on a zero sample; on the gated K-weighted meter used for the victory jingles they sit with `twist` (-12.2) and `round_win` (-12.5): peach -11.6, coconuts -12.7, gong -11.4, quake -15.0 (kept lower on purpose). Play them non-positional at 0 dB and duck the Round music about 4 dB under them, as for `twist`.
 
 ### Hit notes
 
@@ -101,7 +103,11 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 | `round_win.wav` | A Fighter wins the Round | 1.9 s | Stinger |
 | `match_win.wav` | A Fighter wins the Match | 3.0 s | Stinger: the full Zoon call; stop the music first |
 | `draw.wav` | Round ends in a Draw | 1.4 s | Stinger |
-| `twist.wav` | A Twist begins (a random happening mid-Round, such as falling coconuts or an earthquake) | 1.5 s | Stinger, stereo, not 3D: big low gong (D2 + D3) and taiko, then the rising call fragment D5 F5 G5 A5 on flute; duck the Round music about 4 dB under it |
+| `twist.wav` | Generic Twist announcement: fallback for a Twist without its own `twist_<id>` stinger | 1.5 s | Stinger, stereo, not 3D: big low gong (D2 + D3) and taiko, then the rising call fragment D5 F5 G5 A5 on flute; duck the Round music about 4 dB under it |
+| `twist_peach.wav` | The Golden Peach Twist's title pops up (`twist_` + id, ids from `Rules.TWISTS`) | 1.9 s | Stinger, stereo, not 3D. Heavenly, golden, a bit silly: a chime "ting!" (D7 A6 D6), a sparkle glissando of chimes up the pentatonic to A7, then a choir "aaaaah" (formant-synthesised vowel "a", six notes D4 A4 C5 D5 F5 A5, two singers each, every singer scooping up into the note) swelling to 0.5 s over a shimmer of high sines, a golden glint of air and twinkling chimes; big reverb |
+| `twist_coconuts.wav` | The Coconut Storm Twist's title pops up | 1.25 s | Stinger, stereo, not 3D. Clip-clop of hollow coconut shells (D5 A4 D5 A4, G5 pickup), a slide-whistle falling D7 → D5 as the coconut drops, a cartoon "bonk" at 0.94 s with a small boing |
+| `twist_quake.wav` | The Earthquake Twist's title pops up | 1.5 s | Stinger, stereo, not 3D. A first stone crack, then a deep sub rumble (D1/D2 under shaken low noise, driven so small speakers hear it) swells and shudders at 7 Hz while stone cracks thicken, peaking at 0.9 s on a big crack and taiko boom, then it settles. Deliberately quieter (about 2.5 dB under the other Twist stingers) and almost nothing in 1-5 kHz, so the Round still reads |
+| `twist_gong.wav` | The Gong of Fury Twist's title pops up | 1.8 s | Stinger, stereo, not 3D. Huge angry gong: the big temple gong (D2/D3) with a Peking-opera daluo sagging down from far sharp (D3 + A3, overdriven), a taiko and a cymbal crash; a growling formant roar rises "rrooaaAR" (78 → 160 Hz) under it to a second cymbal clash at 1.1 s |
 | `ui_click.wav` | Menu and Room button presses | 0.08 s | Soft muyu (temple wooden fish) tap on D6. Non-positional; the client plays it at -3 dB |
 | `ui_join.wav` | A friend joined the Room | 0.6 s | Two guzheng plucks, D5 then A5. Non-positional |
 
