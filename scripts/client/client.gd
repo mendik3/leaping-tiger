@@ -61,6 +61,7 @@ var _twists := Twists.new()     ## synced from snapshots, for drawing
 var _parry_miss_played: bool = false
 var _sig_was_ready: bool = true
 var _spin_at: Dictionary = {}  ## fighter id -> clock time (s) its spin started, for the pose
+const LOTUS_SPIN_TIME := 0.7  ## seconds a fighter flung by the Lotus Dance spins round (look only)
 var _last_state: Dictionary = {}  ## fighter id -> the state it was last drawn in (for the Dodge sound)
 var _victory_id: int = -1  ## the Round's winner while its victory dance plays, else -1
 var _victory_at: float = 0.0  ## clock time (s) the dance started
@@ -482,6 +483,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_hair_clone.pop(int(ev["id"]))
 			_juice(_sig_fx.clone_puff(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
 			_sfx.play("monkey_clone_pop" if _sfx.has("monkey_clone_pop") else "impact_thud", -3.0, _rng.randf_range(0.95, 1.05))
+		"lotus":
+			_lotus_fx(ev, data)
 		"shove":
 			# A Shockwave shoved a fighter: dust at its feet and a soft thump.
 			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), float(ev.get("k", 1.0))))
@@ -644,6 +647,47 @@ func _signature_fx(ev: Dictionary) -> void:
 			# A Hair Clone's decoy spins as its fighter reappears.
 			_hair_clone.spin(int(ev["id"]))
 			_sfx.play("monkey_clone_spin" if _sfx.has("monkey_clone_spin") else "swing_release", 0.0)
+		"bounce":
+			# Bounce Bounce Pounce: a springy boing on each landing, higher each time.
+			_sfx.play("tiger_bounce" if _sfx.has("tiger_bounce") else "impact_thud", -2.0, 1.0 + 0.12 * float(ev.get("n", 0)))
+		"pounce":
+			_sfx.play("tiger_pounce" if _sfx.has("tiger_pounce") else "impact_thud", 0.0)
+			_sfx.play("impact_thud", -2.0, _rng.randf_range(0.8, 0.9))
+		"punch":
+			# Pouch Punch: a glove's thwack per jab.
+			_sfx.play("kangaroo_punch" if _sfx.has("kangaroo_punch") else "impact_thud", -1.0,
+				float([1.0, 1.08, 0.94][clampi(int(ev.get("n", 0)), 0, 2)]) * _rng.randf_range(0.97, 1.03))
+		"kick":
+			_sfx.play("kangaroo_kick" if _sfx.has("kangaroo_kick") else "impact_thud", 0.0)
+
+
+## The Lotus Dance turned a strike back (the "lotus" event): the striker is
+## spun round as it is flung (its view turns, FighterAnim-free: see _pose),
+## lotus petals burst round it, a chime rings, and a big hit if it was a Smash.
+func _lotus_fx(ev: Dictionary, data: Dictionary) -> void:
+	var to := int(ev["to"])
+	var view: Node3D = _views.get(to)
+	if view != null:
+		view.set_meta("lotus_at", Time.get_ticks_msec() / 1000.0)
+	var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+	var from := Vector3(float(ev.get("lx", at.x)), 0.0, float(ev.get("lz", at.z)))
+	_juice(_sig_fx.lotus_counter(from, at, int(ev["by"]) == my_id or to == my_id))
+	_sfx.play("crane_lotus_counter" if _sfx.has("crane_lotus_counter") else "parry", 0.0)
+	_sfx.play("knockback", -6.0)
+	if bool(ev.get("smash", false)):
+		_smash_fx(to, data)
+
+
+## How far a view is turned by the Lotus Dance's fling (two quick turns, easing
+## out), 0 when none is running.
+func _lotus_spin(view: Node3D) -> float:
+	if not view.has_meta("lotus_at"):
+		return 0.0
+	var a := (Time.get_ticks_msec() / 1000.0 - float(view.get_meta("lotus_at"))) / LOTUS_SPIN_TIME
+	if a >= 1.0:
+		view.remove_meta("lotus_at")
+		return 0.0
+	return TAU * 2.0 * ease(clampf(a, 0.0, 1.0), 0.4)
 
 
 ## A signature starts (the "sig" event): its character flashes over the fighter.
@@ -1231,6 +1275,8 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 				"leap":
 					var st := t * dur
 					pos.y = Rules.GRAVITY * dur * 0.5 * st - Rules.GRAVITY * st * st * 0.5
+				"bounce":
+					pos.y = FighterAnim.bounce_height(animal, t * dur)
 				"flap":
 					dur = 2.0 * float(sig.get("lift", 8.0)) / Rules.GRAVITY
 					var st := t * dur
@@ -1411,6 +1457,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		# Walk, run and breathe; lean into the swing, set for the parry, recoil from a hit.
 		motion.body(view, state, vel, twist, squash)
 	motion.finish(view)
+	view.rotation.y += _lotus_spin(view)
 	FighterFace.of(view).update(view, animal, state, state_time, charge, victory_t, _anim_dt, _anim_still)
 
 
@@ -2060,6 +2107,8 @@ func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
 		_part(elbow, _cyl(r * 0.17, r * 0.17, h * 0.02), tape, arm_at * m + ax * h * 0.02 - elbow.position, rot)
 		_part(elbow, _sphere(r * 0.22), wrap, arm_at * m + ax * h * 0.14 - elbow.position, Vector3.ZERO, Vector3(1, 0.9, 1.1))
 		_rig(body, "arm_l" if side < 0.0 else "arm_r", elbow)
+		_boxing_glove(body, elbow, arm_at * m + ax * h * 0.14 - elbow.position, rot, ax, side, r,
+			Vector3(0, h * 0.4, -r * 0.55) - (arm_at * m + ax * h * 0.14))
 	_chain(body, coat, [Vector3(0, h * 0.3, r * 0.7), Vector3(0, h * 0.13, r * 1.7), Vector3(0, 0.08, r * 2.7)], 0.2, 0.08)
 	# Long snout, tall pointed ears that twitch now and then.
 	var mc := c + Vector3(0, -hr * 0.25, -hr * 0.98)
@@ -2081,6 +2130,28 @@ func _build_kangaroo(body: Node3D, r: float, h: float, fur: Array) -> float:
 	_open_mouth(mouth, mc, mr * 1.0, -0.42, mr * 0.85, 0.5, cream, guard, -0.12)
 	FighterDetail.kangaroo(body, r, h, {"c": c, "hr": hr, "coat": coat, "cream": cream})
 	return c.y + hr * 1.85
+
+
+## Pouch Punch's big red cartoon boxing glove over one fist (rig "glove_l" /
+## "glove_r", hidden until FighterAnim pops it out of the pouch): a fat padded
+## mitt with a thumb, a shine and a white cuff along the forearm. at: the fist's
+## centre in the elbow's frame; from_pouch: from there to the pouch (meta
+## "from", where FighterAnim starts it).
+func _boxing_glove(body: Node3D, elbow: Node3D, at: Vector3, rot: Vector3, ax: Vector3, side: float, r: float,
+		from_pouch: Vector3) -> void:
+	var red := _mat(Color("e0242c"))
+	var shine := _mat(Color("ff7a72"))
+	var cuff := _mat(Color("f7f2e8"))
+	var glove := Node3D.new()
+	glove.position = at
+	elbow.add_child(glove)
+	_part(glove, _sphere(r * 0.62), red, Vector3(0, r * 0.04, -r * 0.08), Vector3.ZERO, Vector3(1.0, 0.92, 1.12))
+	_part(glove, _sphere(r * 0.27), red, Vector3(-side * r * 0.5, r * 0.08, -r * 0.18), Vector3.ZERO, Vector3(0.8, 1.1, 1.0))
+	_part(glove, _sphere(r * 0.17), shine, Vector3(side * r * 0.16, r * 0.42, -r * 0.4), Vector3.ZERO, Vector3(1.2, 0.6, 0.8))
+	_part(glove, _cyl(r * 0.34, r * 0.38, r * 0.28), cuff, -ax * r * 0.56, rot)
+	_part(glove, _cyl(r * 0.39, r * 0.39, r * 0.06), red, -ax * r * 0.68, rot)
+	glove.set_meta("from", from_pouch)
+	_rig(body, "glove_l" if side < 0.0 else "glove_r", glove, true)
 
 
 ## Returns the height of the top of the ear.

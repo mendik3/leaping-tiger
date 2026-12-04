@@ -24,6 +24,10 @@ const WAKE_TARGET_RANGE := 9.0 ## and at most this far away
 const CUT_SETUP_CHANCE := 0.012  ## per tick, with an opponent in Flash Cut range: start a full charge for one
 const CUT_CHANCE := 0.12       ## per tick, fully charged with an opponent in range: Flash Cut
 const CUT_EDGE_MARGIN := 1.0   ## never Flash Cuts toward a spot this close to the edge
+const BOUNCE_EDGE := 3.0       ## Bounce Bounce Pounce: no bouncing from this close to the edge, and steers in mid-chain
+const BOUNCE_MIN := 1.2        ## nor at an opponent closer than this (it would hop past them)
+const DANCE_CHANCE := 0.08     ## per tick, Lotus Dance against a nearby charging opponent
+const FLURRY_RANGE := 2.6      ## Pouch Punch only with an opponent this close
 
 ## How keen the bot is on Flash Cuts (0 never; 1 normal), so a difficulty
 ## setting can scale them.
@@ -123,6 +127,7 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 	if target_state == Fighter.State.CHARGING and to.length() < reach + 1.5 and _rng.randf() < PARRY_CHANCE:
 		f.parry = true
 		f.swing = false
+	_medium_signature(me, to, target_state, arena_radius, f)
 
 
 ## A prop spot (Hazard.wake_spots) within dash range of me with the opponent
@@ -196,3 +201,29 @@ func _while_hidden(me: Fighter, targets: Array, arena_radius: float, f: InputFra
 	if early and (best < spin_reach or me2.distance_to(behind) < 0.5):
 		f.signature = true
 
+
+## Tig-Hu, Lady Lotus and Roo-Roo pick their own moment for their Signature,
+## in place of the plain "now and then when close" above. Bounce Bounce Pounce:
+## not from near the edge nor at an opponent right on top of it, and mid-chain
+## each hop steers at the opponent but turns back in near the edge. Lotus
+## Dance: as an opponent close by charges its swing (it turns the swing back,
+## like a Parry). Pouch Punch: only with an opponent in jabbing range.
+func _medium_signature(me: Fighter, to: Vector2, target_state: int, arena_radius: float, f: InputFrame) -> void:
+	var at := Vector2(me.pos.x, me.pos.z)
+	match me.sig_kind():
+		"bounce":
+			if me.state == Fighter.State.SIGNATURE:
+				if at.length() > arena_radius - BOUNCE_EDGE:
+					f.aim = (f.aim - at.normalized() * 2.0).normalized()
+				return
+			if at.length() > arena_radius - BOUNCE_EDGE or to.length() < BOUNCE_MIN:
+				f.signature = false
+		"dance":
+			f.signature = me.can_signature() and target_state == Fighter.State.CHARGING \
+				and to.length() < me.stat("reach") + 1.5 and _rng.randf() < DANCE_CHANCE
+			if f.signature:
+				f.swing = false
+				f.parry = false
+		"flurry":
+			if to.length() > FLURRY_RANGE:
+				f.signature = false

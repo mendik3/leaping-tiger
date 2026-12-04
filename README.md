@@ -23,10 +23,10 @@ Each fighter plays as its archetype, plus one small trait and its own signature 
 | Bear | Captain Salmon | Heavy | Frozen salmon | Fully charged swings drain more balance | Salmon Slam: a ground pound that strikes all round |
 | Rhino | Iron Horn | Heavy | Stone pillar | Hardest to shove in sumo contact | Stampede: an unsteerable charge that launches the first fighter hit |
 | Elephant | Lao Heffalump | Heavy | Palm frond | Longest reach, slowest charge | Trumpet: a long-range cone blast that pushes without draining balance |
-| Tiger | Tig-Hu | Medium | Golf driver | None: the baseline fighter | Pounce: leaps 4 m and strikes all round on landing |
+| Tiger | Tig-Hu | Medium | Golf driver | None: the baseline fighter | Bounce Bounce Pounce: three steerable bounces (E, then aim); each landing strikes all round, the last one biggest |
 | Monkey | Xiao Wukong | Medium | Bo staff | Wider swing arc | Hair Clone: vanishes for 1.3 s, leaving a decoy that pops if hit; when it reappears (or E again) the decoy spins all round |
-| Crane | Lady Lotus | Medium | Fishing rod | Longer dodge | Rooted Stance: 1.5 s where hits drain balance but cannot move it |
-| Kangaroo | Roo-Roo | Medium | Cricket bat | Knocks fighters lower and flatter | Tail Kick: a hard, flat kick in front |
+| Crane | Lady Lotus | Medium | Fishing rod | Longer dodge | Lotus Dance: 2 s spinning on one leg, unmovable; whoever strikes it is spun round and flung |
+| Kangaroo | Roo-Roo | Medium | Cricket bat | Knocks fighters lower and flatter | Pouch Punch: big boxing gloves pop out for a three-jab flurry stepping in, then a double kick that launches |
 | Rabbit | Jade Rabbit | Light | Guitar | Shortest dodge cooldown | Burrow: moves underground, untouchable, then pops up striking |
 | Mouse | Xiao Shu | Light | Chopstick | Fastest charge | Scurry: 2 s of speed, slipping through fighters |
 | Frog | Lily-Za | Light | Ping-pong paddle | Stops sliding sooner after knockback | Tongue Lash: pulls the first fighter in a lane toward it |

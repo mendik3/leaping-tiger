@@ -686,6 +686,23 @@ const DEFAULT_ANIMAL := "panda"
 #           fighters (no sumo shove).
 #   flap    a hop of `lift` m/s up that steers at `steer` m/s; also works
 #           mid-knockback, where it kills most of the launch.
+#   bounce  Tiger's Bounce Bounce Pounce: `hops`, chained leaps, each
+#           `distance` m over `time` s along facing, which follows the aim
+#           (steerable). Each landing strikes every fighter within its `range`
+#           all round with its own charge, drain and lift; the Shockwave
+#           comes only with the last. Struck or parried mid-chain, it stops.
+#   dance   Crane's Lotus Dance: `time` on one leg, gliding at `speed_mult`
+#           of its speed. Rooted like a stance (no knockback, no hazard
+#           launch, no sumo shove; a Shockwave only drains), and every strike
+#           that reaches it is turned back like a Parry: the striker is
+#           struck away from it, `swirl` degrees round in the spin, with
+#           `charge`, fixed `power`, `drain` and `lift`; the crane loses nothing.
+#   flurry  Kangaroo's Pouch Punch: `blows` land `at` seconds in, each a
+#           strike within `range` and `arc` of facing with its own charge,
+#           fixed `power` (a jab barely moves anyone), drain and lift. Until
+#           `plant` it steps forward at `step` m/s, facing the aim; then it
+#           stands on its tail for the kick (the last blow, which brings the
+#           Shockwave). A parried blow stops the flurry.
 #   clone   vanishes for `time`, leaving a decoy of itself where it stood
 #           (RoundSim.clones, glossary: Hair Clone). While hidden it is
 #           untouchable, walks at `speed_mult` of its speed and opponents'
@@ -711,14 +728,23 @@ const SIGNATURES := {
 		"speed": 13.0, "steer": false, "stop": true, "charge": 1.0, "drain": 1.0, "lift": 1.0},
 	"elephant": {"name": "Trumpet", "about": "a long-range cone blast that pushes without draining balance", "kind": "strike", "cooldown": 7.0, "time": 0.75,
 		"windup": 0.4, "range": 5.0, "arc": 70.0, "charge": 0.5, "drain": 0.0, "lift": 0.5},
-	"tiger": {"name": "Pounce", "about": "leaps 4 m and strikes all round on landing", "kind": "leap", "cooldown": 6.0, "time": 0.5,
-		"distance": 4.0, "land_arc": 360.0, "land_range": 2.0, "charge": 0.7, "drain": 1.0, "lift": 1.0},
+	"tiger": {"name": "Bounce Bounce Pounce", "about": "three steerable bounces, each landing striking all round; the last is the big one",
+		"kind": "bounce", "cooldown": 7.0, "time": 1.35, "hops": [
+			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
+			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
+			{"time": 0.55, "distance": 2.8, "range": 2.2, "charge": 0.8, "drain": 1.0, "lift": 1.1}]},
 	"monkey": {"name": "Hair Clone", "about": "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins",
 		"kind": "clone", "cooldown": 7.0, "time": 1.3, "min_time": 0.3, "speed_mult": 1.25,
 		"range": 2.5, "charge": 0.8, "drain": 1.0, "lift": 0.9},
-	"crane": {"name": "Rooted Stance", "about": "1.5 s where hits drain balance but cannot move you", "kind": "stance", "cooldown": 9.0, "time": 1.5},
-	"kangaroo": {"name": "Tail Kick", "about": "a hard, flat kick in front", "kind": "strike", "cooldown": 6.0, "time": 0.5,
-		"windup": 0.25, "range": 2.4, "arc": 100.0, "charge": 0.85, "drain": 0.8, "lift": 0.3},
+	"crane": {"name": "Lotus Dance", "about": "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung",
+		"kind": "dance", "cooldown": 9.0, "time": 2.0, "speed_mult": 0.3,
+		"charge": 0.75, "power": 1.2, "drain": 1.0, "lift": 1.4, "swirl": 50.0},
+	"kangaroo": {"name": "Pouch Punch", "about": "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches",
+		"kind": "flurry", "cooldown": 6.5, "time": 0.95, "step": 3.0, "plant": 0.55, "blows": [
+			{"at": 0.12, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 0.27, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 0.42, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 0.66, "range": 2.1, "arc": 110.0, "charge": 0.85, "power": 1.0, "drain": 0.9, "lift": 0.75}]},
 	"rabbit": {"name": "Burrow", "about": "moves underground, untouchable, then pops up striking", "kind": "burrow", "cooldown": 7.0, "time": 0.9,
 		"speed": 8.0, "range": 1.6, "charge": 0.35, "drain": 0.5, "lift": 2.0},
 	"mouse": {"name": "Scurry", "about": "2 s of speed, slipping straight through fighters", "kind": "buff", "cooldown": 8.0, "time": 2.0,
@@ -769,13 +795,13 @@ const SHOCKWAVES := {
 	"rhino": {"at": "trample", "range": 2.6, "arc": 360.0, "speed": 5.0, "lift": 0.5, "drain": 6.0},
 	# Trumpet: a wide gust behind the blast, further and weaker, no drain.
 	"elephant": {"at": "impact", "range": 7.0, "arc": 120.0, "speed": 4.5, "lift": 0.15, "drain": 0.0},
-	# Pounce: the landing shockwave reaches past the pounce's own strike.
+	# Bounce Bounce Pounce: the last, biggest landing thumps out past its strike.
 	"tiger": {"at": "impact", "range": 3.6, "arc": 360.0, "speed": 4.5, "lift": 0.5, "drain": 5.0},
 	# Hair Clone: the decoy's spin throws off a golden swirl past its club.
 	"monkey": {"at": "impact", "range": 3.8, "arc": 360.0, "speed": 3.5, "lift": 0.3, "drain": 4.0},
-	# Rooted Stance: a ripple of chi as the crane plants its foot; no drain.
+	# Lotus Dance: a ripple of petals as the crane rises onto one leg; no drain.
 	"crane": {"at": "start", "range": 2.4, "arc": 360.0, "speed": 3.5, "lift": 0.2, "drain": 0.0},
-	# Tail Kick: a spray of dust carries on ahead of the kick.
+	# Pouch Punch: a spray of dust carries on ahead of the double kick.
 	"kangaroo": {"at": "impact", "range": 4.2, "arc": 60.0, "speed": 4.0, "lift": 0.2, "drain": 4.0},
 	# Burrow: the mound heaves, popping fighters near it up in the air.
 	"rabbit": {"at": "impact", "range": 3.0, "arc": 360.0, "speed": 2.0, "lift": 3.0, "drain": 4.0},
