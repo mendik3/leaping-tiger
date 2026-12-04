@@ -2,13 +2,15 @@ class_name PauseMenu
 extends Control
 ## The match menu (Esc, or Start on a pad): a paper card docked at the left
 ## edge, clear of the Arena in the middle, with Resume, Settings and Leave
-## match (which asks first). It does not pause anything: the match is online
+## match (which asks first), plus Fighter select, which ends the match for
+## the whole Room and takes everyone back to the Room's fighter select. It does not pause anything: the match is online
 ## and keeps running, and while the menu is open your fighter just stands
 ## (client.gd sends it no input). Client only.
 
 signal resume_requested
 signal settings_requested
 signal leave_confirmed
+signal fighter_select_requested  ## end the match for the whole Room, back to fighter select
 
 var _shade: Control
 var _panel: PanelContainer
@@ -37,6 +39,7 @@ func _ready() -> void:
 	MenuKit.heading(col, "Match menu", "停", 30)
 	col.add_child(Ornament.new())
 	_note = MenuKit.note(col, "", 15, UiStyle.LACQUER)
+	_note.custom_minimum_size = Vector2(320, 0)
 
 	_main = VBoxContainer.new()
 	_main.add_theme_constant_override("separation", 2)
@@ -47,17 +50,22 @@ func _ready() -> void:
 	var settings := InkMenuButton.new("Settings", 28)
 	settings.pressed.connect(func() -> void: settings_requested.emit())
 	_main.add_child(settings)
+	var select := InkMenuButton.new("Fighter select", 28)
+	select.note = "ends this match for everyone"
+	select.pressed.connect(func() -> void: fighter_select_requested.emit())
+	_main.add_child(select)
 	var leave := InkMenuButton.new("Leave match", 28)
 	leave.pressed.connect(func() -> void: _ask(true))
 	_main.add_child(leave)
-	MenuKit.chain_vertical([_resume, settings, leave])
+	MenuKit.chain_vertical([_resume, settings, select, leave])
 
 	_confirm = VBoxContainer.new()
 	_confirm.add_theme_constant_override("separation", 8)
 	col.add_child(_confirm)
 	MenuKit.label(_confirm, "Leave the match?", 26, UiStyle.LACQUER).add_theme_font_override(
 		"font", UiStyle.display_font())
-	MenuKit.note(_confirm, "Your fighter drops out and you go back to the main menu. The others play on.", 15)
+	MenuKit.note(_confirm, "Your fighter drops out and you go back to the main menu. The others play on.", 15) \
+		.custom_minimum_size = Vector2(320, 0)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
@@ -74,6 +82,7 @@ func _ready() -> void:
 	row.add_child(_stay)
 	resized.connect(_layout)
 	_panel.resized.connect(_layout)
+	_panel.minimum_size_changed.connect(_layout)
 	visible = false
 
 

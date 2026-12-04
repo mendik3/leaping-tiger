@@ -67,7 +67,7 @@ func _ready() -> void:
 		_tab_buttons.append(b)
 	box.add_child(Ornament.new())
 	var pages := Control.new()
-	pages.custom_minimum_size = Vector2(CARD_W, 330)
+	pages.custom_minimum_size = Vector2(CARD_W, 350)
 	box.add_child(pages)
 	for i in TABS.size():
 		var page := VBoxContainer.new()
@@ -85,6 +85,7 @@ func _ready() -> void:
 	_back.custom_minimum_size = Vector2(200, 46)
 	resized.connect(_layout)
 	_panel.resized.connect(_layout)
+	_panel.minimum_size_changed.connect(_layout)
 	_select_tab(0)
 	visible = false
 
@@ -136,6 +137,10 @@ func _layout() -> void:
 
 func _select_tab(i: int) -> void:
 	_tab = i
+	# Keys on the tab row: the focus follows the chosen tab.
+	var focus := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if focus is InkMenuButton and _tab_buttons.has(focus) and focus != _tab_buttons[i]:
+		_tab_buttons[i].grab_focus()
 	for j in _tab_pages.size():
 		_tab_pages[j].visible = j == i
 		_tab_buttons[j].set_pressed_no_signal(j == i)

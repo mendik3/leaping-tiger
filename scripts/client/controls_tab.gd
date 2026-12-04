@@ -20,25 +20,24 @@ const MENU: Array[Array] = [
 	["ui_accept", "Choose"],
 	["ui_cancel", "Back"],
 	["pause", "Match menu"],
-	["ui_up", "Up"],
-	["ui_down", "Down"],
 ]
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 4)
+	add_theme_constant_override("separation", 1)
 	_section("In a match")
 	for row in FIGHT:
 		_row(String(row[0]), String(row[1]))
 	_section("Menus")
 	for row in MENU:
 		_row(String(row[1]), _keys_of(String(row[0])))
-	add_child(_gap(6))
+	_row("Move between", "arrow keys  /  pad d-pad  /  mouse")
+	add_child(_gap(2))
 	MenuKit.note(self, "Rebinding keys and gamepad controls are coming in a later update.", 15)
 
 
 func _section(text: String) -> void:
-	add_child(_gap(4))
+	add_child(_gap(2))
 	var l := MenuKit.label(self, text.to_upper(), UiStyle.SIZE_CAPTION)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.theme_type_variation = &"CaptionLabel"
@@ -48,10 +47,10 @@ func _row(what: String, keys: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	add_child(row)
-	var a := MenuKit.label(row, what, 18, UiStyle.INK)
+	var a := MenuKit.label(row, what, 17, UiStyle.INK)
 	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	a.custom_minimum_size = Vector2(150, 0)
-	var b := MenuKit.label(row, keys, 16, Color(UiStyle.INK, 0.75))
+	var b := MenuKit.label(row, keys, 15, Color(UiStyle.INK, 0.75))
 	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

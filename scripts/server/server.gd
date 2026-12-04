@@ -22,13 +22,21 @@ func start(port: int) -> void:
 ## Quits once process `pid` (the client that started this server) is gone.
 func watch_parent(pid: int) -> void:
 	var timer := Timer.new()
-	timer.wait_time = 1.0
+	timer.wait_time = 2.0
 	timer.autostart = true
 	timer.timeout.connect(func() -> void:
-		if not OS.is_process_running(pid):
+		if not _alive(pid):
 			print("[server] parent %d is gone, closing" % pid)
 			get_tree().quit(0))
 	add_child(timer)
+
+
+## OS.is_process_running only knows this process's own children, so on
+## macOS and Linux ask the system instead (kill -0 just checks the pid).
+static func _alive(pid: int) -> bool:
+	if OS.get_name() == "Windows":
+		return OS.is_process_running(pid)
+	return OS.execute("kill", ["-0", str(pid)]) == 0
 
 
 func _physics_process(_delta: float) -> void:

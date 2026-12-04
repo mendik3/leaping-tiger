@@ -35,7 +35,7 @@ func _init(label: String = "", font_size: int = 30) -> void:
 
 
 func _ready() -> void:
-	custom_minimum_size.y = maxf(custom_minimum_size.y, size_px * 1.75 + (16.0 if note != "" else 0.0))
+	custom_minimum_size.y = maxf(custom_minimum_size.y, size_px * 1.75 + (24.0 if note != "" else 0.0))
 	mouse_entered.connect(func() -> void:
 		if not disabled:
 			grab_focus())
@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var font := UiStyle.display_font()
 	var fs := UiStyle.fit_size(font, text, size_px, size.x - 40.0, 12)
-	var mid := Vector2(size.x * 0.5, size.y * 0.5 - (8.0 if note != "" else 0.0))
+	var mid := Vector2(size.x * 0.5, size.y * 0.5 - (11.0 if note != "" else 0.0))
 	if tab and button_pressed:
 		# The chosen tab: a gold stroke under its name.
 		var w := minf(size.x - 10.0, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 30.0)
@@ -64,7 +64,7 @@ func _draw() -> void:
 	if _paint > 0.0:
 		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var w := minf(size.x - 30.0, tw + fs * 2.4)
-		var h := minf(size.y * 1.9, fs * 2.7)
+		var h := minf(size.y * 1.9, fs * (2.1 if note != "" else 2.7))
 		_band(Rect2(mid.x - w * 0.5, mid.y - h * 0.5, w, h), Color(UiStyle.LACQUER, 1.0), _paint)
 		# Gold diamonds either side, landing as the stroke finishes.
 		var a := clampf((_paint - 0.6) / 0.4, 0.0, 1.0)
@@ -82,8 +82,8 @@ func _draw() -> void:
 	UiStyle.draw_centred(self, font, mid, text, fs, colour)
 	if note != "":
 		var nf := UiStyle.body_font()
-		var nc := Color(UiStyle.INK, 0.55).lerp(Color(UiStyle.CREAM, 0.85), clampf(_paint * 1.6, 0.0, 1.0))
-		UiStyle.draw_centred(self, nf, Vector2(mid.x, size.y - 12.0), note, 13, nc)
+		var nc := Color(UiStyle.INK, 0.55).lerp(Color(UiStyle.LACQUER_DARK, 0.95), clampf(_paint * 1.6, 0.0, 1.0))
+		UiStyle.draw_centred(self, nf, Vector2(mid.x, size.y - 9.0), note, 13, nc)
 
 
 ## A band of ink behind the label: the brush stroke painted left to right,

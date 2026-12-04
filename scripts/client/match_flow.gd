@@ -12,7 +12,8 @@ extends Node
 ##   and fill it with server-run bots;
 ## - leave: disconnect (the server drops us from our Room; a local server is
 ##   stopped);
-## - vote_rematch: after a match, ask for another with the same group.
+## - vote_rematch: after a match, ask for another with the same group;
+## - end_match: stop the running match for the whole Room (back to fighter select).
 ##
 ## Once in a Room the client hears about it through Net.room_state_received
 ## as before; Room settings (fighter, Arena, bots, Start) still go straight
@@ -98,6 +99,12 @@ func leave() -> void:
 func vote_rematch(on: bool) -> void:
 	if _connected():
 		Net.vote_rematch.rpc_id(1, on)
+
+
+## Ends the running match for the whole Room, back to fighter select.
+func end_match() -> void:
+	if _connected():
+		Net.end_match.rpc_id(1)
 
 
 ## Whether this is a quick match on this machine (no code to share).

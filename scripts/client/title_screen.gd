@@ -5,14 +5,25 @@ extends Control
 ## the red sun, ink silhouettes of fighters spar on the slopes below
 ## (TitleVignette), mist drifts across, paper lanterns sway at the top and
 ## "Press any key" breathes at the foot. Any key, click or pad button goes on
-## to the main menu; pressed while the logo is still inking in, it finishes
-## the entrance first. Client only, look only.
+## to the main menu; pressed during the entrance, it finishes the entrance
+## first. Client only, look only.
+##
+## The first time it shows in a run, the entrance is the claw slash instead:
+## out of the dark, four claw tears rip down across the screen (ClawSlash,
+## with the "title_claw" rip and drum-and-gong), the screen jolts, and on the
+## drum the logo bursts through in full colour; the marks fade to a faint scar
+## behind it. Coming back to the title later, the logo inks itself in.
 
 signal proceed
 
 const PAINT_TIME := 2.3
 const COLOUR_TIME := 1.5
-const PROMPT_AT := 3.6  ## seconds until "Press any key" comes up
+const PROMPT_AT := 3.6  ## seconds until "Press any key" comes up (the ink entrance)
+## The claw entrance: a moment of dark, the tears, then the drum and the logo.
+const CLAW_START := 0.3  ## seconds of dark before the first tear
+const CLAW_BOOM := CLAW_START + 0.32  ## the drum (title_claw's boom): the logo bursts through
+const CLAW_PROMPT_AT := CLAW_BOOM + 1.5
+const VEIL_FADE := 0.55  ## seconds the dark takes to lift after the drum
 const MIST_PUFFS := 16
 ## Hanging lanterns: x (share of width), cord length (share of height), size.
 const LANTERNS: Array[Vector3] = [Vector3(0.07, 0.15, 1.0), Vector3(0.15, 0.07, 0.75), Vector3(0.88, 0.11, 0.9),
@@ -31,6 +42,13 @@ var _glow := GradientTexture2D.new()
 var _prompt: Control
 var _fg: Control  ## mist and lanterns, drawn over the silhouettes
 var _rng := RandomNumberGenerator.new()
+var _claw: ClawSlash
+var _veil: ColorRect  ## the dark the claws rip through
+var _flash: ColorRect
+var _clawing := false  ## this entrance is the claw slash
+var _boomed := false
+var _prompt_at := PROMPT_AT
+static var _claw_done := false  ## the claw entrance plays once per run
 
 
 func _init(make_model: Callable) -> void:
@@ -72,6 +90,13 @@ func _ready() -> void:
 	_fg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fg.draw.connect(_draw_fg)
 	add_child(_fg)
+	_veil = ColorRect.new()
+	_veil.color = Color(UiStyle.INK, 0.0)
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_veil)
+	_claw = ClawSlash.new()
+	add_child(_claw)
 	logo = MenuLogo.new(760)
 	logo.set_anchors_preset(Control.PRESET_CENTER)
 	add_child(logo)
@@ -80,6 +105,11 @@ func _ready() -> void:
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_prompt.draw.connect(_draw_prompt)
 	add_child(_prompt)
+	_flash = ColorRect.new()
+	_flash.color = Color(1, 0.95, 0.82, 0.0)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_flash)
 	resized.connect(_layout)
 	_layout()
 
@@ -100,12 +130,30 @@ func play() -> void:
 	vignette.set_active(true)
 	if _intro != null:
 		_intro.kill()
-	_intro = logo.ink_intro(PAINT_TIME, COLOUR_TIME)
-	MenuKit.sound_named("intro_rush_short", -14.0)
+	_clawing = not _claw_done
+	_claw_done = true
+	_boomed = false
+	if _clawing:
+		_prompt_at = CLAW_PROMPT_AT
+		_veil.color.a = 0.93
+		logo.modulate.a = 0.0
+		logo.finish_intro()
+		_intro = create_tween()
+		_intro.tween_interval(CLAW_START)
+		_intro.tween_callback(func() -> void:
+			_claw.start()
+			MenuKit.sound_named("title_claw", -2.0))
+	else:
+		_prompt_at = PROMPT_AT
+		_veil.color.a = 0.0
+		logo.modulate.a = 1.0
+		_intro = logo.ink_intro(PAINT_TIME, COLOUR_TIME)
+		MenuKit.sound_named("intro_rush_short", -14.0)
 
 
 func stop() -> void:
 	vignette.set_active(false)
+	position = Vector2.ZERO
 
 
 ## Jumps to the end of the entrance.
@@ -113,7 +161,14 @@ func skip() -> void:
 	if _intro != null:
 		_intro.kill()
 	logo.finish_intro()
-	_t = maxf(_t, PROMPT_AT)
+	logo.modulate.a = 1.0
+	_veil.color.a = 0.0
+	_flash.color.a = 0.0
+	position = Vector2.ZERO
+	if _claw.started() or _clawing:
+		_claw.finish()
+	_boomed = true
+	_t = maxf(_t, _prompt_at)
 	_ready_to_go = true
 
 
@@ -128,15 +183,42 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_t += delta
-	if _t >= PROMPT_AT:
+	if _t >= _prompt_at:
 		_ready_to_go = true
-	vignette.fade = smoothstep(0.8, 3.2, _t)
+	if _clawing:
+		_claw_step(delta)
+		vignette.fade = smoothstep(CLAW_BOOM, CLAW_BOOM + 2.0, _t)
+	else:
+		vignette.fade = smoothstep(0.8, 3.2, _t)
 	for i in _puffs.size():
 		var p := _puffs[i]
 		p.x = fposmod(p.x + p.w * delta, 1.4)
 		_puffs[i] = p
 	_fg.queue_redraw()
 	_prompt.queue_redraw()
+
+
+## The claw entrance after its tears start: jolts on each tear, the drum, the
+## logo bursting through, the dark lifting.
+func _claw_step(delta: float) -> void:
+	var k := _t - CLAW_START
+	var jolt := 0.0
+	for at: float in ClawSlash.SLASH_AT:
+		if k >= at and k < at + 0.12:
+			jolt = maxf(jolt, 5.0 * (1.0 - (k - at) / 0.12))
+	if not _boomed and _t >= CLAW_BOOM:
+		_boomed = true
+		logo.modulate.a = 1.0
+		logo.intro()
+		_claw.settle()
+		_flash.color.a = 0.5 * GameSettings.current().flash_scale()
+	if _boomed:
+		var since := _t - CLAW_BOOM
+		jolt = maxf(jolt, 14.0 * maxf(0.0, 1.0 - since / 0.35))
+		_veil.color.a = 0.93 * (1.0 - smoothstep(0.0, VEIL_FADE, since))
+		_flash.color.a = maxf(0.0, _flash.color.a - delta * 2.5)
+	jolt *= GameSettings.current().shake()
+	position = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * jolt * size.y / 720.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -167,7 +249,7 @@ func _gui_input(event: InputEvent) -> void:
 func _draw_fg() -> void:
 	var sz := size
 	# Mist drifting low across the slopes, over the silhouettes' feet.
-	var rise := smoothstep(0.0, 2.0, _t)
+	var rise := smoothstep(0.0, 2.0, _t - (CLAW_BOOM if _clawing else 0.0))
 	for p in _puffs:
 		var w := sz.x * p.z
 		var at := Vector2((p.x - 0.2) * sz.x, sz.y * p.y)
@@ -185,7 +267,7 @@ func _draw_fg() -> void:
 
 ## A red paper lantern hanging on a cord from `top`, swaying.
 func _lantern(top: Vector2, cord: float, k: float) -> void:
-	var drop := smoothstep(0.0, 1.4, _t - top.x * 0.0005)
+	var drop := smoothstep(0.0, 1.4, _t - top.x * 0.0005 - (CLAW_BOOM if _clawing else 0.0))
 	var swing := sin(_t * 0.9 + top.x * 0.01) * 0.06
 	var dir := Vector2(sin(swing), cos(swing))
 	var body := top + dir * cord * drop
@@ -215,9 +297,9 @@ func _lantern(top: Vector2, cord: float, k: float) -> void:
 
 
 func _draw_prompt() -> void:
-	if _t < PROMPT_AT - 0.4:
+	if _t < _prompt_at - 0.4:
 		return
-	var a := smoothstep(PROMPT_AT - 0.4, PROMPT_AT + 0.4, _t) * (0.62 + 0.38 * sin((_t - PROMPT_AT) * 2.6))
+	var a := smoothstep(_prompt_at - 0.4, _prompt_at + 0.4, _t) * (0.62 + 0.38 * sin((_t - _prompt_at) * 2.6))
 	var font := UiStyle.display_font()
 	var fs := int(clampf(size.y * 0.04, 20.0, 44.0))
 	var at := Vector2(size.x * 0.5, size.y * 0.86)

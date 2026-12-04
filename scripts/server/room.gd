@@ -19,6 +19,7 @@ var sim: RoundSim = null
 var round_number: int = 0
 var match_winner: int = NO_ONE
 var matches_played: int = 0  ## matches finished in this Room (after one, its players see the Rematch screen)
+var ended_early := false  ## the last match was stopped by a player (Room.end_match_early), not won
 var rematch: Dictionary = {}  ## player id -> true: the players who voted for a rematch since the last match
 var _tick: int = 0
 var _over_time: float = 0.0
@@ -214,6 +215,7 @@ func start_match() -> String:
 	if why != "":
 		return why
 	rematch.clear()
+	ended_early = false
 	for id in players:
 		players[id]["wins"] = 0
 	team_wins = [0, 0]
@@ -273,7 +275,7 @@ func broadcast_state() -> void:
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
 		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
 		"played": matches_played, "match_winner": match_winner, "match_team": match_team,
-		"rematch": rematch.keys()}
+		"rematch": rematch.keys(), "ended_early": ended_early}
 	var net := _net()
 	for id in players:
 		if not _bots.has(id) and net != null:
@@ -352,6 +354,8 @@ func _on_round_over() -> void:
 
 ## A player went back to fighter select: the match stops, no winner.
 func end_match_early() -> void:
+	ended_early = true
+	rematch.clear()
 	match_winner = NO_ONE
 	match_team = Rules.NO_TEAM
 	in_match = false

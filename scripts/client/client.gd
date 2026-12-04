@@ -256,6 +256,11 @@ func _ready() -> void:
 		for at: float in [0.4, 1.8, 5.0]:
 			get_tree().create_timer(at).timeout.connect(_save_shot.bind("zoon_menu_%dms" % int(at * 1000.0),
 				String(opts["menu-screenshot"])))
+	# --quick-match N: straight into a quick match against N bots (debugging).
+	if opts.has("quick-match"):
+		_title.skip()
+		_show("menu")
+		_quick_match(_main_menu.player_name(), int(opts["quick-match"]))
 	# --ui-tour <dir>: walk every menu screen and save each (debugging, docs).
 	if opts.has("ui-tour"):
 		_ui_tour(String(opts["ui-tour"]))
@@ -343,12 +348,15 @@ func _on_room_state(data: Dictionary) -> void:
 		if is_bot and opts.has("quit-after-match"):
 			_bot_exit(0, "done")
 			return
-		_rematch.reset()
-		_show("rematch")
+		if bool(data.get("ended_early", false)):
+			_show("lobby")  # someone took the Room back to fighter select (match menu)
+		else:
+			_rematch.reset()
+			_show("rematch")
 		# --bot-rematch N: a bot votes for up to N rematches (tests the vote).
 		if is_bot and _rematches_voted < int(opts.get("bot-rematch", 0)):
 			_rematches_voted += 1
-			get_tree().create_timer(1.0).timeout.connect(func() -> void: _flow.vote_rematch(true))
+			get_tree().create_timer(3.0).timeout.connect(func() -> void: _flow.vote_rematch(true))
 		# --shot-rematch <dir>: save the Rematch screen a moment in (debugging).
 		if opts.has("shot-rematch"):
 			get_tree().create_timer(1.2).timeout.connect(_save_shot.bind("zoon_rematch_%d" % _rematches_voted,
@@ -455,6 +463,10 @@ func _enter_match() -> void:
 	_cam_blend = 0.0
 	_clear_views()
 	_show("match")
+	# --shot-pause <dir>: in the first match, open the match menu and save it (debugging).
+	if opts.has("shot-pause") and not has_meta("pause_shot"):
+		set_meta("pause_shot", true)
+		_pause_tour(String(opts["shot-pause"]))
 
 
 func _exit_match() -> void:
@@ -1102,14 +1114,6 @@ func _bot_exit(code: int, why: String) -> void:
 
 
 # --- Drawing ---------------------------------------------------------------
-
-## Esc in a match: back to fighter select (ends the match for the whole Room).
-func _unhandled_key_input(event: InputEvent) -> void:
-	var k := event as InputEventKey
-	if k != null and k.pressed and not k.echo and k.keycode == KEY_ESCAPE and in_match and not is_bot:
-		Net.end_match.rpc_id(1)
-		get_viewport().set_input_as_handled()
-
 
 func _process(delta: float) -> void:
 	if not _gallery.is_empty():
@@ -3572,13 +3576,40 @@ func _save_shot(file: String, dir: String) -> void:
 	print("[client] screenshot saved to %s" % path)
 
 
+func _pause_tour(dir: String) -> void:
+	var wait := func(t: float) -> void: await get_tree().create_timer(t).timeout
+	await wait.call(7.0)
+	_pause.open(_flow.is_local())
+	await wait.call(0.5)
+	_save_shot("pause", dir)
+	_pause.call("_ask", true)
+	await wait.call(0.4)
+	_save_shot("pause_confirm", dir)
+	_pause.call("_ask", false)
+	_open_settings(true)
+	await wait.call(0.1)
+	_settings_menu.call("_select_tab", 2)
+	await wait.call(0.5)
+	_save_shot("pause_settings", dir)
+	_settings_menu.close()
+	await wait.call(0.3)
+	_pause.close()
+
+
 ## --ui-tour <dir>: every menu screen in turn, saved as PNGs, then quits.
 func _ui_tour(dir: String) -> void:
 	var wait := func(t: float) -> void: await get_tree().create_timer(t).timeout
 	_title.accept_input = false
-	for at: float in [0.3, 0.9, 1.6, 2.3, 3.0, 3.8, 5.5]:
-		await wait.call(at - (_title._t if _title != null else 0.0))
-		_save_shot("title_%04dms" % int(at * 1000.0), dir)
+	# The first launch's claw entrance, then (shown again) the ink entrance.
+	for at: float in [0.2, 0.36, 0.44, 0.52, 0.6, 0.75, 1.1, 2.4]:
+		await wait.call(at - _title._t)
+		_save_shot("title_claw_%04dms" % int(at * 1000.0), dir)
+	_show("menu")
+	await wait.call(0.3)
+	_show("title")
+	for at: float in [0.5, 1.2, 1.9, 2.6, 3.4, 4.5]:
+		await wait.call(at - _title._t)
+		_save_shot("title_ink_%04dms" % int(at * 1000.0), dir)
 	_show("menu")
 	_main_menu.show_page("main")
 	await wait.call(1.2)
@@ -3594,6 +3625,7 @@ func _ui_tour(dir: String) -> void:
 	_save_shot("credits", dir)
 	_show("menu")
 	_open_settings(false)
+	await wait.call(0.1)
 	for i in SettingsMenu.TABS.size():
 		_settings_menu.call("_select_tab", i)
 		await wait.call(0.5)
@@ -3764,7 +3796,7 @@ func _build_ui() -> void:
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help.text = "[center]%s[/center]" % "   ·   ".join(PackedStringArray([
 		_key_help("WASD", "move"), _key_help("hold left mouse", "charge a Swing, release to hit"),
-		_key_help("Space", "Dodge (full charge: Flash Cut)"),
+		_key_help("Space", "Dodge"),
 		_key_help("Shift / right mouse", "Parry"), _key_help("E / Q / middle mouse", "Signature"),
 		_key_help("Esc", "menu")]))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -3790,6 +3822,9 @@ func _build_ui() -> void:
 	_pause.resume_requested.connect(_pause.close)
 	_pause.settings_requested.connect(_open_settings.bind(true))
 	_pause.leave_confirmed.connect(func() -> void: _leave_to_menu(""))
+	_pause.fighter_select_requested.connect(func() -> void:
+		_pause.close()
+		_flow.end_match())
 	_settings_menu = SettingsMenu.new()
 	layer.add_child(_settings_menu)
 	_settings_menu.closed.connect(_on_settings_closed)

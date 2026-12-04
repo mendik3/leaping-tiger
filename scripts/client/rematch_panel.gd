@@ -65,6 +65,7 @@ func _ready() -> void:
 		b.focus_neighbor_bottom = b.get_path_to(_rematch)
 	holder.resized.connect(func() -> void: _layout(holder))
 	_panel.resized.connect(func() -> void: _layout(holder))
+	_panel.minimum_size_changed.connect(func() -> void: _layout(holder))
 
 
 func _quiet(parent: Node, text: String, on_press: Callable) -> Button:

@@ -61,6 +61,7 @@ func _ready() -> void:
 		_panel.position = ((holder.size - need * k) * 0.5).floor()
 	holder.resized.connect(fit)
 	_panel.resized.connect(fit)
+	_panel.minimum_size_changed.connect(fit)
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
 			_back.grab_focus.call_deferred())
