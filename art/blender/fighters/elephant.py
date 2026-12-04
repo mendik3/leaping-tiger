@@ -29,7 +29,7 @@ REACH = 2.714  # the heavy reach x his "longest reach" trait
 ARM_LEN = 0.36
 C = Vector((0.0, 1.62, -0.04))   # head centre
 HR = 0.62
-TRUNK = Vector((0.0, C.y - 0.14, C.z - 0.5))  # the trunk pivot
+TRUNK = Vector((0.0, C.y - 0.06, C.z - 0.52))  # the trunk pivot
 CHIN = Vector((0.0, C.y - 0.38, C.z - 0.36))
 
 
@@ -67,18 +67,18 @@ def head(m):
         for s in (-1, 1):
             K.ellipsoid(bm, C + Vector((s * 0.33, -0.22, -0.22)), (0.29, 0.27, 0.27))   # round cheeks
         K.ellipsoid(bm, C + Vector((0, 0.22, -0.18)), (0.42, 0.3, 0.4))                 # a high, wise dome
-        K.ellipsoid(bm, TRUNK + Vector((0, 0.02, 0.1)), (0.2, 0.2, 0.16))               # the trunk's root
+        K.ellipsoid(bm, TRUNK + Vector((0, 0.02, 0.1)), (0.17, 0.18, 0.14))               # the trunk's root
         K.ellipsoid(bm, CHIN, (0.26, 0.13, 0.16))                                       # a soft chin for the smile
     return K.blob("GEO-head", build, voxel=0.016, smooth=8, faces=1400, material=m["skin"])
 
 
 def trunk(m, body):
     pivot = K.empty("trunk", TRUNK, body)
-    pts = [TRUNK + Vector(v) for v in ((0, 0.02, 0.05), (0, -0.16, -0.16), (0, -0.36, -0.24), (0, -0.53, -0.3),
-                                        (0, -0.61, -0.42), (0, -0.55, -0.53))]
+    pts = [TRUNK + Vector(v) for v in ((0, 0.02, 0.05), (0.02, -0.15, -0.18), (0.07, -0.31, -0.3), (0.12, -0.44, -0.4),
+                                        (0.15, -0.5, -0.53), (0.14, -0.43, -0.63))]  # curling to his right
 
     def build(bm):
-        K.chain(bm, pts, [0.19, 0.17, 0.15, 0.135, 0.12, 0.11], step=0.3, segs=14, rings=8)
+        K.chain(bm, pts, [0.16, 0.145, 0.13, 0.115, 0.105, 0.1], step=0.3, segs=14, rings=8)
     ob = K.blob("GEO-trunk", build, voxel=0.014, smooth=6, faces=500, material=m["skin"])
     # Soft rings round it and a pink tip.
     rings = []
@@ -245,9 +245,9 @@ def build(variant="elder"):
     P.finish(body, still, on, H)
 
     tree = K.bvh_of(h)
-    spread, up, size = 0.37, 0.18, 0.175
+    spread, up, size = 0.32, 0.18, 0.155
     p, _ = K.surface(tree, c2, dir_(spread, up))
-    out = ((p - c2).length + 0.006) / hr2
+    out = ((p - c2).length - size * hr2 * 0.22) / hr2  # set into the face, not bulging
     mn = Vector((0, -0.25, -1)).normalized()
     mp, _ = K.surface(tree, chin2, mn)
     rig = {
@@ -262,7 +262,7 @@ def build(variant="elder"):
         "fur": [n for n in ("skin", "skin_pink", "skin_pad", "robe", "snow") if n in [x.name for x in K._mats.values()]],
         "flat": [],
         "face": {"c": K.r3(c2), "hr": round(hr2, 4), "spread": spread, "up": up, "size": size, "out": round(out, 4),
-                 "look": [0.0, 0.06], "aim": [0.0, 2.6, -6.0], "tilt": [-0.22, -0.22], "brow_up": 0.15,
+                 "look": [0.0, 0.0], "aim": [0.0, 2.3, -6.0], "round": 0.88, "glint": 1.4, "tilt": [-0.22, -0.22], "brow_up": 0.15,
                  "brow_w": 1.7, "lid": 0.0, "lid_roll": -0.1, "lid_mat": "skin", "iris": "6b4a2e",
                  "skin": "skin", "brow": "snow"},
         "mouth": {"p": K.r3(mp + mn * 0.004), "n": K.r3(mn), "w": round(0.46 * P.HEAD_K, 4),
