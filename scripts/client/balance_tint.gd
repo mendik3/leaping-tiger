@@ -64,7 +64,7 @@ func update(view: Node3D, bal: float, rn: int, dt: float) -> void:
 	balance = bal
 	shown += (target - shown) * (1.0 - exp(-(EASE_DOWN if target > shown else EASE_UP) * dt))
 	flare = maxf(0.0, flare - dt)
-	var now := Time.get_ticks_msec() * 0.001
+	var now := LookTime.now()
 	var throb := 1.0
 	var f := clampf(bal / Rules.BALANCE_MAX, 0.0, 1.0)
 	if f < THROB_BELOW:

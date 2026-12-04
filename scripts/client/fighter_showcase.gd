@@ -326,7 +326,7 @@ func _process(delta: float) -> void:
 	_pivot.transform = Transform3D(Basis(Vector3.UP, yaw) * ent.basis, ent.origin)
 	FighterAnim.reset(model)
 	ShowcasePose.idle(model, _animal, _t)
-	var now := Time.get_ticks_msec() * 0.001
+	var now := LookTime.now()
 	for w: Dictionary in model.get_meta("wiggles", []) as Array:
 		var ph := now * float(w["speed"]) + float(w["phase"])
 		var k := sin(ph) if String(w["kind"]) == "sway" else pow(maxf(0.0, sin(ph)), 16.0)

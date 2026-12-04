@@ -146,6 +146,8 @@ var _mist: MistReveal  ## the Round-start mist torn off the Arena
 var _ink_backdrop: InkBackdrop  ## the ink-wash valley behind the menu and Room
 var _twists_check: WackoToggle  ## Wacko mode: Twists on or off
 var _balance_bars: Dictionary = {}  ## id -> BalanceGauge
+var _director: TrailerDirector = null  ## --trailer-shot: a staged shot for the trailer, no server
+var _cam_fov: float = 50.0  ## the camera's field of view before kicks (a trailer shot sets its own)
 
 
 func _ready() -> void:
@@ -194,6 +196,9 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	_show("menu")
+	if opts.has("trailer-shot") or opts.has("trailer-card"):
+		_start_trailer()
+		return
 	if opts.has("anim-gallery"):
 		_start_gallery()
 		return
@@ -537,7 +542,7 @@ func _start_victory(id: int) -> void:
 	if id == _victory_id:
 		return
 	_victory_id = id
-	_victory_at = Time.get_ticks_msec() / 1000.0
+	_victory_at = LookTime.now()
 	_victory_cue = 0
 	_victory_shots = 0
 	var jingle := "victory_" + _animal_of(id)
@@ -554,7 +559,7 @@ func _end_victory() -> void:
 func _victory_time(id: int) -> float:
 	if id != _victory_id:
 		return -1.0
-	return Time.get_ticks_msec() / 1000.0 - _victory_at
+	return LookTime.now() - _victory_at
 
 
 ## The winner faces the camera (turned a little), easing round from facing.
@@ -730,14 +735,14 @@ func _combo_count(view: Node3D, text: String, tint: Color, big: bool) -> void:
 
 ## A fully charged swing: the fighter spins, and a ring shows its reach.
 func _start_spin(id: int, at: Vector3) -> void:
-	_spin_at[id] = Time.get_ticks_msec() / 1000.0
+	_spin_at[id] = LookTime.now()
 	var animal := _animal_of(id)
 	var reach := float(Rules.archetype(Rules.archetype_of(animal))["reach"]) * Rules.trait_mod(animal, "reach")
 	_fx.ring(at, Color(1.0, 0.95, 0.75, 0.75), reach * Rules.SPIN_REACH_MULT, 0.25, 0.08)
 
 
 func _is_spinning(id: int) -> bool:
-	return _spin_at.has(id) and Time.get_ticks_msec() / 1000.0 - float(_spin_at[id]) < Rules.SWING_RECOVERY + 0.05
+	return _spin_at.has(id) and LookTime.now() - float(_spin_at[id]) < Rules.SWING_RECOVERY + 0.05
 
 
 ## A successful parry: freeze, flash, punch in, ring out and ring the bell.
@@ -817,7 +822,7 @@ func _light_sig_fx(ev: Dictionary, animal: String) -> void:
 		"smack", "whiff":
 			var view: Node3D = _views.get(id)
 			if view != null:
-				view.set_meta("sig_moment_at", Time.get_ticks_msec() * 0.001)
+				view.set_meta("sig_moment_at", LookTime.now())
 			if String(ev["k"]) == "smack":
 				_sfx.play("pingpong_pok", db + 2.0)
 				_sfx.play("frog_smash", db - 2.0)
@@ -847,7 +852,7 @@ func _lotus_fx(ev: Dictionary, data: Dictionary) -> void:
 	var to := int(ev["to"])
 	var view: Node3D = _views.get(to)
 	if view != null:
-		view.set_meta("lotus_at", Time.get_ticks_msec() / 1000.0)
+		view.set_meta("lotus_at", LookTime.now())
 	var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
 	var from := Vector3(float(ev.get("lx", at.x)), 0.0, float(ev.get("lz", at.z)))
 	_juice(_sig_fx.lotus_counter(from, at, int(ev["by"]) == my_id or to == my_id))
@@ -862,7 +867,7 @@ func _lotus_fx(ev: Dictionary, data: Dictionary) -> void:
 func _lotus_spin(view: Node3D) -> float:
 	if not view.has_meta("lotus_at"):
 		return 0.0
-	var a := (Time.get_ticks_msec() / 1000.0 - float(view.get_meta("lotus_at"))) / LOTUS_SPIN_TIME
+	var a := (LookTime.now() - float(view.get_meta("lotus_at"))) / LOTUS_SPIN_TIME
 	if a >= 1.0:
 		view.remove_meta("lotus_at")
 		return 0.0
@@ -959,7 +964,7 @@ func _fighter_array(data: Dictionary, id: int) -> Array:
 
 
 func _physics_process(_delta: float) -> void:
-	if not in_match or latest.is_empty():
+	if not in_match or latest.is_empty() or _director != null:
 		return
 	var f := InputFrame.new()
 	f.seq = _seq
@@ -1173,11 +1178,14 @@ func _process(delta: float) -> void:
 		_cam_focus = Vector3(winner_view.position.x, 0.0, winner_view.position.z)
 		_victory_cues(winner_view, _animal_of(_victory_id), _victory_time(_victory_id))
 	_cam_blend = move_toward(_cam_blend, 1.0 if dancing else 0.0, delta / VICTORY_CAM_EASE)
-	_place_camera(jitter)
+	if _director != null:
+		_cam_fov = _director.place_camera(_camera, jitter, delta)
+	else:
+		_place_camera(jitter)
 	if dancing:
 		_maybe_victory_screenshot(_victory_time(_victory_id))
 	_fov_kick = maxf(0.0, _fov_kick - delta * 4.0)
-	_camera.fov = 50.0 - 6.0 * ease(_fov_kick, 2.0) + _mist.fov_offset()
+	_camera.fov = _cam_fov - 6.0 * ease(_fov_kick, 2.0) + _mist.fov_offset()
 	_mist.drive_camera()
 	_flash = maxf(0.0, _flash - delta * 6.0)
 	_flash_rect.color.a = 0.35 * _flash
@@ -1246,6 +1254,24 @@ func _maybe_victory_screenshot(t: float) -> void:
 ## (zoon_select.png) and sheets of each fighter's entrance, landing, pose and
 ## flourish (zoon_select_sheet_1.png, _2: six fighters a row each, five
 ## moments across), then quits. --select-only <animals> limits the sheets.
+## --trailer-shot <name> / --trailer-card <name> (dev tools for the trailer,
+## see tools/trailer/): a staged gameplay shot (TrailerDirector) or a card
+## (TrailerCard), meant to be recorded with --write-movie. The UI keeps the
+## proportions it has in the usual 1280x720 window at any recording size.
+func _start_trailer() -> void:
+	get_tree().root.content_scale_size = Vector2i(1280, 720)
+	var music_bus := AudioServer.get_bus_index(Music.BUS)
+	if music_bus >= 0:
+		AudioServer.set_bus_mute(music_bus, true)  # the trailer has its own music; the recording keeps the game's sounds
+	if opts.has("trailer-shot"):
+		_director = TrailerDirector.new(self, String(opts["trailer-shot"]))
+		add_child(_director)
+	else:
+		_menu.visible = false
+		var card := TrailerCard.new(String(opts["trailer-card"]), build_fighter_model)
+		_ink_backdrop.get_parent().add_child(card)  # over the menu's ink-wash valley
+
+
 func _select_gallery() -> void:
 	var dir := String(opts["select-gallery"])
 	my_id = 1
@@ -1702,7 +1728,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 			squash = Vector3(1.0 + 0.12 * charge, 1.0 - 0.12 * charge, 1.0 + 0.12 * charge)
 	body.scale = squash
 	# Idle personality (look only): tails sway, ears twitch, ribbons flutter.
-	var now := Time.get_ticks_msec() * 0.001
+	var now := LookTime.now()
 	if view.has_meta("sig_moment_at"):  # seconds since a server-timed Signature moment (Lily-Za's smack)
 		view.set_meta("sig_moment", now - float(view.get_meta("sig_moment_at")))
 	for w: Dictionary in view.get_meta("wiggles", []) as Array:
@@ -1798,6 +1824,7 @@ func _make_view(id: int) -> Node3D:
 	var tag := NameTag.new()
 	root.add_child(tag)
 	tag.setup(_tag_name(id), Rules.title_of(_animal_of(id)), color, float(root.get_meta("head_top")), _slot_of(id))
+	tag.visible = _director == null  # a trailer shot shows no name tags
 	_world.add_child(root)
 	return root
 
@@ -3840,7 +3867,7 @@ func _update_name_tags() -> void:
 			continue
 		var st := int(fa[9])
 		tag.set_state(st == Fighter.State.FALLING or st == Fighter.State.OUT, id == lead)
-		tag.visible = showing
+		tag.visible = showing and _director == null  # a trailer shot shows no name tags
 		var at := tag.anchor()
 		if not showing or _camera.is_position_behind(at):
 			tag.set_stack(0.0)
@@ -3916,6 +3943,8 @@ func _launch_speed(id: int, data: Dictionary) -> float:
 
 ## A splat gag's sounds (the corner one quieter), and a jolt as the fighter hits the glass.
 func _on_splat_cue(sound: String, splat: SplatCue) -> void:
+	if _director != null:
+		_director.note_cue(sound, splat.big)  # the trailer's music lands on the splat
 	var db := 0.0 if splat.big else -5.0
 	_sfx.play(sound, db - (3.0 if sound == "smash_squeak" else 0.0))
 	if sound == "smash_splat":
