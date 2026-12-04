@@ -138,7 +138,7 @@ Each is the animal's own call, sometimes with a tiny hint of its Signature, then
 | `pick_rhino.wav` | rhino (Heavy) | 0.72 s | One big nostril snort over a voiced 105 Hz rumble, then two hoof stomps da-DUM (Stampede) |
 | `pick_elephant.wav` | elephant (Heavy) | 0.82 s | Short brassy trumpet toot scooping D3 → A3 and holding, low whoomph under the onset |
 | `pick_tiger.wav` | tiger (Medium) | 0.80 s | Low growl rising into a gravelly "RRAAWR" (150 → 310 → 215 Hz), a pounce swish under the peak |
-| `pick_monkey.wav` | monkey (Medium) | 0.70 s | "Ook-ook-EEE!": two hoots (400-500 Hz) and a screech up to 1050 Hz with a flip swish (Backflip) |
+| `pick_monkey.wav` | monkey (Medium) | 0.70 s | "Ook-ook-EEE!": two hoots (400-500 Hz) and a screech up to 1050 Hz with a staff swish |
 | `pick_crane.wav` | crane (Medium) | 0.78 s | Bugling "kr-KROO" (430 then 525 Hz) with the crane's rolling rattle, one wind chime on D6 (Rooted Stance) |
 | `pick_kangaroo.wav` | kangaroo (Medium) | 0.68 s | Jaw-harp spring "boyoyoing" (the hop), then a "hup!" grunt at 285 Hz with a leather smack (Tail Kick) |
 | `pick_rabbit.wav` | rabbit (Light) | 0.60 s | Two hind-foot thumps and a bright squeak 1350 → 1800 Hz |
@@ -193,6 +193,8 @@ Pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and s
 Two files per animal; both are mono and positional (play them at the Fighter):
 
 - **`<animal>_signature.wav`** plays when that animal starts its Signature, **in place of** the generic `sfx/signature.wav`.
+- **`monkey_clone_spin.wav`** (0.70 s): the Hair Clone's decoy spins as the Monkey reappears: a "ha!" (~470 Hz), a one-turn staff whoosh with a golden D6/A6 chime shimmer, and the decoy's poof. Plays on the `sig_fx` "spin" event.
+- **`monkey_clone_pop.wav`** (0.40 s): a strike popped the decoy: a soft poof with a tiny tick of scattering hairs. Plays on the `clone_pop` event.
 - **`<animal>_ring_out.wav`** plays **together with** the generic `sfx/ring_out.wav` when that animal is rung out (the cry rides over the falling whistle). It fades and darkens as if falling away, so do not attenuate it by distance as well.
 
 | Animal | Archetype | `<animal>_signature` (Signature) | Length | `<animal>_ring_out` | Length |
@@ -202,7 +204,7 @@ Two files per animal; both are mono and positional (play them at the Fighter):
 | rhino | Heavy | Stampede: double nostril snort, galloping hoof stomps (da-da-DUM ×2) | 0.85 s | Startled snort, then a honking "hwoooo" 130 → 60 Hz | 0.90 s |
 | elephant | Heavy | Trumpet: brassy trumpet blast scooping D3 → G3, low whoomph under it | 0.90 s | Deflating trumpet sagging 220 → 105 Hz, sad-trombone wobble | 0.95 s |
 | tiger | Medium | Pounce: short gravelly roar, pounce whoosh, soft paw landing | 0.62 s | Yowling "rawr-ooow" 350 → 190 Hz | 0.85 s |
-| monkey | Medium | Backflip: "ooh-ah! ah-ah!" chatter, two-turn flip whoosh | 0.78 s | Two hoots, then a screechy "eeaaah!" 560 → 230 Hz | 0.95 s |
+| monkey | Medium | Hair Clone: a hair plucked and blown (breathy upward whistle), a cheeky "hee-hee-hee" (430-520 Hz) and the poof as it vanishes | 0.80 s | Two hoots, then a screechy "eeaaah!" 560 → 230 Hz | 0.95 s |
 | crane | Medium | Rooted Stance: bugling crane cry with its rolling rattle, settling wind chime D6 A5 F5 D5 | 0.88 s | Long rattling "krroooo" 460 → 230 Hz | 0.90 s |
 | kangaroo | Medium | Tail Kick: "hnh-HAH!" grunt, air swish, leather smack and thump | 0.55 s | Bouncy "hoh! whoa-oa-oaaa" stepping down 345 → 190 Hz, a tail "boing" between steps | 0.95 s |
 | rabbit | Light | Burrow: sharp squeak, frantic dirt-dig scrabble that sinks out of earshot | 0.62 s | Thin "eeeeee!" squeal 1800 → 750 Hz | 0.80 s |

@@ -12,7 +12,7 @@ extends Node3D
 
 ## The character that flashes over the fighter as its signature starts.
 const GLYPHS := {"panda": "滾", "bear": "震", "rhino": "衝", "elephant": "吼", "tiger": "虎",
-	"monkey": "翻", "crane": "定", "kangaroo": "踢", "rabbit": "遁", "mouse": "疾", "frog": "舌", "duck": "飛"}
+	"monkey": "分", "crane": "定", "kangaroo": "踢", "rabbit": "遁", "mouse": "疾", "frog": "舌", "duck": "飛"}
 ## Each animal's accent for its rings, streaks and glyph edge.
 const TINTS := {"panda": Color("f4f1e6"), "bear": Color("ff8a3d"), "rhino": Color("ffcf6b"),
 	"elephant": Color("bfe8ff"), "tiger": Color("ff9a2e"), "monkey": Color("ffd84a"),
@@ -22,6 +22,9 @@ const INK := Color(0.06, 0.045, 0.035)
 const DUST := Color(0.88, 0.79, 0.63)
 const DIRT := Color(0.45, 0.31, 0.18)
 const STONE := Color(0.5, 0.46, 0.42)
+const SMOKE := Color(0.86, 0.84, 0.9)       ## the Hair Clone's puffs of smoke
+const HAIR := Color(1.0, 0.8, 0.25)         ## golden monkey hairs
+const LEAF := Color(0.45, 0.68, 0.3)        ## leaves whirled up with them
 const GLYPH_LIFE := 0.8
 const TRAIL_STEP := 1.0 / 30.0
 const FLOOR_Y := 0.06  ## ink and brush strokes sit just above the arena top
@@ -69,7 +72,8 @@ func clear() -> void:
 # --- What each signature looks like -----------------------------------------
 
 ## A signature starts: its character over the fighter, plus the burst of a
-## start Shockwave (Monkey, Crane, Duck) or a launch (Rhino, Tiger, Rabbit).
+## start Shockwave (Crane, Duck), a launch (Rhino, Tiger, Rabbit) or the Monkey
+## vanishing in a puff of smoke, hairs and leaves.
 func start(animal: String, at: Vector3, facing: Vector2, head_top: float) -> Dictionary:
 	var ground := Vector3(at.x, 0.0, at.z)
 	var tint: Color = TINTS.get(animal, Color.WHITE)
@@ -88,10 +92,11 @@ func start(animal: String, at: Vector3, facing: Vector2, head_top: float) -> Dic
 			_ink(ground, -facing, 5, 1.3, 120.0, 1.0)
 			return _juice(0.15, 0.0, 0.2)
 		"monkey":
-			_wave(ground, facing, float(w["range"]), float(w["arc"]), tint, 0.4, 0.3)
-			_dust(ground, 12, 3.0, DUST, 0.7, 0.45, 0.4)
-			_lines(ground + Vector3(0, 0.5, 0), _v3(facing), 5, 1.2, 0.9, 0.22, tint)
-			return _juice(0.25, 0.0, 0.2)
+			# Hair Clone: it plucks a hair, blows, and is gone in a puff; the
+			# decoy is left standing in the smoke.
+			clone_puff(at, 1.4)
+			_feathers(at + Vector3(0, 1.0, 0), 8, LEAF, 0.2)
+			return _juice(0.15, 0.0, 0.15)
 		"crane":
 			# A ripple of chi rings and an ink enso brushed round its foot.
 			for k in 3:
@@ -177,6 +182,20 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 			_dust(at, 24, 4.5, DIRT.lightened(0.35), 1.2, 0.7, 0.5)
 			_ink(at, facing, 7, 1.4, 360.0, 0.9)
 			return _juice(0.45, 0.04, 0.35)
+		"monkey":
+			if k == "reappear":
+				clone_puff(at + Vector3(0, 0.0, 0), 0.9)
+				return _juice(0.1, 0.0, 0.1)
+			# The decoy's spin: a golden swirl at its club's reach, the swirl's
+			# Shockwave rolling out past it, then the decoy goes up in smoke.
+			var reach := float(s["range"])
+			for i in 4:
+				_wave(at, facing.rotated(PI * 0.5 * i), reach * (0.55 + 0.15 * i), 250.0, tint, 0.4, 0.2, 0.035 * i)
+			_wave(at, facing, reach, 360.0, Color(1, 1, 1, 0.9), 0.28, 0.22)
+			_wave(at, facing, wr, 360.0, HAIR.lightened(0.3), 0.55, 0.12, 0.06)
+			_gust(at, facing.rotated(PI * 0.5), reach, 360.0, 12, tint)
+			clone_puff(at, 1.1)
+			return _juice(0.45, 0.04, 0.4)
 		"frog":
 			# The lash's wind: streaks racing back down the lane toward the frog.
 			var ww := float(ev.get("ww", 1.0))
@@ -186,6 +205,16 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 	if wr > 0.0:
 		_wave(at, facing, wr, wa, tint, 0.45, 0.2)
 	return _juice(0.2, 0.0, 0.15)
+
+
+## A Hair Clone puff (vanishing, reappearing, or a decoy popped by a hit): a
+## ball of smoke with golden hairs flying out of it. size scales it.
+func clone_puff(at: Vector3, size := 1.0) -> Dictionary:
+	var ground := Vector3(at.x, 0.0, at.z)
+	_dust(ground + Vector3(0, 0.5, 0), int(18 * size), 2.2 * size, SMOKE, 1.1, 0.6, 0.55 * size)
+	_dust(ground, int(10 * size), 3.0 * size, SMOKE.darkened(0.15), 0.3, 0.5, 0.4 * size)
+	_hairs(ground + Vector3(0, 0.9, 0), int(14 * size))
+	return _juice(0.12 * size, 0.0, 0.0)
 
 
 ## A fighter was shoved by a Shockwave (the server's "shove" event), k its
@@ -200,7 +229,8 @@ func shove(at: Vector3, k: float) -> Dictionary:
 ## sig_buff: seconds left of a buff signature (Mouse's Scurry).
 func track(id: int, animal: String, pos: Vector3, state: int, sig_buff: float, delta: float) -> void:
 	var kind := String(Rules.signature(animal).get("kind", ""))
-	var running := (state == Fighter.State.SIGNATURE and kind != "stance" and kind != "strike") \
+	# A vanished Monkey (kind "clone") leaves no trail: that would give it away.
+	var running := (state == Fighter.State.SIGNATURE and kind != "stance" and kind != "strike" and kind != "clone") \
 		or (kind == "buff" and sig_buff > 0.0)
 	if not running:
 		_trails.erase(id)
@@ -536,8 +566,22 @@ func _lines(at: Vector3, dir: Vector3, n: int, length: float, spread: float, lif
 	_burst("line", _box_mesh(), Color(tint, 0.8), life, p0, v, s, 0.0)
 
 
-## White feathers fluttering down.
-func _feathers(at: Vector3, n: int) -> void:
+## Golden hairs flung out of a puff, spinning as they fly.
+func _hairs(at: Vector3, n: int) -> void:
+	var p0 := PackedVector3Array()
+	var v := PackedVector3Array()
+	var s := PackedFloat32Array()
+	for i in n:
+		var ang := _rng.randf() * TAU
+		var sp := _rng.randf_range(1.5, 4.0)
+		p0.append(at + Vector3(cos(ang), 0, sin(ang)) * 0.2)
+		v.append(Vector3(cos(ang) * sp, _rng.randf_range(0.5, 3.5), sin(ang) * sp))
+		s.append(_rng.randf_range(0.25, 0.45))
+	_burst("line", _box_mesh(), HAIR, 0.6, p0, v, s, 4.0)
+
+
+## White feathers (or, given a colour, leaves) fluttering down.
+func _feathers(at: Vector3, n: int, color := Color(1, 1, 0.97, 0.95), size := 0.16) -> void:
 	var p0 := PackedVector3Array()
 	var v := PackedVector3Array()
 	var s := PackedFloat32Array()
@@ -545,8 +589,8 @@ func _feathers(at: Vector3, n: int) -> void:
 		var ang := _rng.randf() * TAU
 		p0.append(at)
 		v.append(Vector3(cos(ang) * _rng.randf_range(1.0, 3.0), _rng.randf_range(1.0, 3.0), sin(ang) * _rng.randf_range(1.0, 3.0)))
-		s.append(_rng.randf_range(0.12, 0.2))
-	_burst("feather", _box_mesh(), Color(1, 1, 0.97, 0.95), 0.9, p0, v, s, 3.0, false)
+		s.append(size * _rng.randf_range(0.75, 1.25))
+	_burst("feather", _box_mesh(), color, 0.9, p0, v, s, 3.0, false)
 
 
 ## A set of moving bits drawn as one MultiMesh. g: gravity (m/s²).

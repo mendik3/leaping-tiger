@@ -20,6 +20,10 @@ _Avoid_: Perk, ability, passive, special
 Each animal's own special move, on its own button with a cooldown, such as Rhino's Stampede or Frog's Tongue Lash. Unlike a trait it is a whole new move. A parry catches a signature's strike just like a swing.
 _Avoid_: Special, ultimate, super, ability, skill
 
+**Hair Clone**:
+The Monkey's Signature: like the Monkey King plucking a hair and blowing it into a double, it vanishes for a moment and leaves a decoy of itself where it stood. While vanished it cannot be touched and its opponents cannot see it; the decoy can be struck, and a strike pops it in a puff of smoke without hurting the Monkey. When the Monkey reappears (its time runs out, or its player presses the Signature again), a decoy still standing spins once, striking all round like a spin, and vanishes. Its spin is a Signature strike, so a Parry turns it back on the Monkey.
+_Avoid_: Shadow clone, illusion, invisibility (the move); in code the decoy is a "clone"
+
 **Shockwave**:
 The weaker area shove a Signature gives the fighters around it on top of its own strike, such as Bear's aftershock or Elephant's gust: a little balance lost and a modest knockback that fades with distance. It is not a strike, so a Parry does not turn it back, but a fighter in its parry window, dodging or in the air shrugs it off, a rooted Crane only loses balance, and it never Smashes.
 _Avoid_: Splash, AoE, blast (in code and rules)

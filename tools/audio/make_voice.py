@@ -485,25 +485,67 @@ def tiger_signature(rng: np.random.Generator) -> Stems:
     return {"voice": voice, "move": move}
 
 
-def monkey_signature(rng: np.random.Generator) -> Stems:
-    """Backflip: an "ooh-ah! ah-ah!" chatter (f0 380-560 Hz, vowel glides u -> a)
-    and a two-turn flip whoosh."""
-    total = 0.78
-    voice = silence(total)
-    calls = [(0.0, 0.13, "u", "u", 380, 430), (0.14, 0.17, "u", "a", 470, 540),
-             (0.33, 0.07, "a", "a", 560, 520), (0.42, 0.08, "a", "a", 560, 500)]
-    for at, length, v1, v2, fa, fb in calls:
+def _giggle(rng: np.random.Generator, at: float, dest: np.ndarray, pts: list[tuple[float, float]],
+            gap: float = 0.075, length: float = 0.06) -> None:
+    """A cheeky "hee-hee-hee": short "i" calls stepping along f0 pts (Hz)."""
+    for i, (_, f) in enumerate(pts):
         m = n_of(length)
-        f0 = curve([(0, fa), (length, fb)], m, log=True)
-        call = formant_voice(f0, vowel_track([(0, v1), (length, v2)], m, 1.15), rng, tilt=0.9, jitter=0.02, breath=0.15)
-        place(voice, call * env([(0, 0), (0.01, 1), (length * 0.7, 0.8), (length, 0)], m), at)
+        f0 = curve([(0, f * 1.06), (length, f * 0.94)], m, log=True)
+        call = formant_voice(f0, vowel_track([(0, "i"), (length, "e")], m, 1.15), rng, tilt=0.9, jitter=0.02,
+                             breath=0.3)
+        place(dest, call * env([(0, 0), (0.008, 1), (length * 0.6, 0.7), (length, 0)], m), at + i * gap)
+
+
+def _poof(rng: np.random.Generator, length: float, gain: float = 1.0) -> np.ndarray:
+    """A puff of smoke: a soft, breathy low-passed burst over a small thump."""
+    n = n_of(length)
+    puff = svf(noise(rng, n), curve([(0, 2400), (length, 500)], n, log=True), 0.8, "lp")
+    puff *= env([(0, 0), (0.012, 1.0), (length * 0.35, 0.45), (length, 0)], n)
+    out = puff * 1.1 + 0.5 * np.pad(thump(150, 80, 0.12, 0.04), (0, max(0, n - n_of(0.12))))[:n]
+    return out * gain
+
+
+def monkey_signature(rng: np.random.Generator) -> Stems:
+    """Hair Clone: a hair plucked ("tik") and blown ("fffoo", a breathy upward
+    whistle), a cheeky "hee-hee-hee" (f0 430-520 Hz) and the poof as it vanishes."""
+    total = 0.8
+    voice = silence(total)
+    _giggle(rng, 0.36, voice, [(0, 470), (0, 500), (0, 440)])
     move = silence(total)
-    m = n_of(0.45)
-    t = times(0.45)
-    spin = 1000 * 2 ** (1.2 * np.sin(2 * np.pi * 2 * t / 0.45 - np.pi / 2))     # two turns
-    flip = svf(noise(rng, m), spin, 1.8) * (0.5 + 0.5 * np.sin(2 * np.pi * 2 * t / 0.45 - np.pi / 2) ** 2)
-    place(move, flip * env([(0, 0), (0.08, 1), (0.35, 0.8), (0.45, 0)], m), 0.3, 1.2)
+    place(move, noise_burst(rng, 0.03, 3000, 9000, 0.006), 0.0, 0.5)                      # the hair plucked
+    place(move, whoosh(rng, 0.22, [(0, 900), (0.22, 2600)], [(0, 0), (0.12, 1), (0.22, 0)], q=3.0), 0.05, 0.7)
+    place(move, _poof(rng, 0.4), 0.22, 1.2)
     return {"voice": voice, "move": move}
+
+
+def monkey_clone_spin(rng: np.random.Generator) -> Stems:
+    """The decoy's spin as the Monkey reappears: a "ha!" (f0 470 Hz), a one-turn
+    staff whoosh with a bright golden shimmer (D6 A6 chimes), then the decoy's poof."""
+    total = 0.7
+    voice = silence(total)
+    m = n_of(0.12)
+    ha = formant_voice(curve([(0, 500), (0.12, 440)], m, log=True), vowel_track([(0, "a"), (0.12, "a")], m, 1.15),
+                       rng, tilt=0.8, jitter=0.02, breath=0.2)
+    place(voice, ha * env([(0, 0), (0.01, 1), (0.08, 0.7), (0.12, 0)], m), 0.0)
+    move = silence(total)
+    mm = n_of(0.34)
+    t = times(0.34)
+    sweep = 900 * 2 ** (1.3 * np.sin(np.pi * t / 0.34))
+    swish = svf(noise(rng, mm), sweep, 2.0) * env([(0, 0), (0.1, 1), (0.25, 0.8), (0.34, 0)], mm)
+    place(move, swish, 0.03, 1.3)
+    place(move, chime(1174.7, 0.5, 0.18), 0.12, 0.18)
+    place(move, chime(1760.0, 0.45, 0.15), 0.17, 0.14)
+    place(move, _poof(rng, 0.3, 0.8), 0.36)
+    return {"voice": voice, "move": move}
+
+
+def monkey_clone_pop(rng: np.random.Generator) -> Stems:
+    """A decoy popped by a hit: a soft poof with a tiny "tik" of hairs scattering."""
+    total = 0.4
+    move = silence(total)
+    place(move, noise_burst(rng, 0.02, 2500, 8000, 0.005), 0.0, 0.4)
+    place(move, _poof(rng, 0.35), 0.01)
+    return {"voice": silence(total), "move": move}
 
 
 def crane_signature(rng: np.random.Generator) -> Stems:
@@ -807,6 +849,8 @@ ANIMAL_SOUNDS: dict[str, Callable[[np.random.Generator], Stems]] = {}
 for _a in ANIMALS:
     ANIMAL_SOUNDS[f"{_a}_signature"] = globals()[f"{_a}_signature"]
     ANIMAL_SOUNDS[f"{_a}_ring_out"] = globals()[f"{_a}_ring_out"]
+ANIMAL_SOUNDS["monkey_clone_spin"] = monkey_clone_spin
+ANIMAL_SOUNDS["monkey_clone_pop"] = monkey_clone_pop
 
 
 # --- Gong ---------------------------------------------------------------------------

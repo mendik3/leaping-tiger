@@ -47,6 +47,10 @@ var sig_impact: bool = false      ## its signature strikes (or lands) this tick
 var cutting: bool = false
 var cut_started: bool = false
 var cut_from: Vector3 = Vector3.ZERO
+## Hair Clone (a "clone" signature): where this fighter stood as it vanished,
+## the spot its decoy was left on. Set by its own step (so a predicting client
+## has it too); not part of the snapshot. RoundSim keeps the decoy itself.
+var vanish_at: Vector3 = Vector3.ZERO
 
 static var _no_hazard: Hazard = null
 
@@ -109,14 +113,20 @@ func can_signature() -> bool:
 
 
 ## Mid-signature and out of reach: nothing can hit or launch it (a burrowing
-## Rabbit, a backflipping Monkey, a fighter dashing in its Flash Cut).
+## Rabbit, a vanished Monkey, a fighter dashing in its Flash Cut).
 func is_untouchable() -> bool:
 	if state == State.FLASH_CUT:
 		return true  # mid Flash Cut: everything passes through it
 	if state != State.SIGNATURE:
 		return false
 	var k := sig_kind()
-	return k == "burrow" or (k == "leap" and bool(signature().get("untouchable", false)))
+	return k == "burrow" or k == "clone" or (k == "leap" and bool(signature().get("untouchable", false)))
+
+
+## Vanished in a Hair Clone: untouchable, and opponents are not told where it
+## is (ADR 0008); its decoy stands at vanish_at.
+func is_hidden() -> bool:
+	return state == State.SIGNATURE and sig_kind() == "clone"
 
 
 ## Rooted in a stance: hits drain balance but give no knockback (Crane).
@@ -207,7 +217,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				dodge_cooldown = Rules.DODGE_COOLDOWN * mod("dodge_cooldown")
 				_enter(State.NORMAL)
 		State.SIGNATURE:
-			if _signature_step(input, dt, arena_radius, hz):
+			if _signature_step(input, dt, arena_radius, hz, sig_pressed):
 				return
 		State.FLASH_CUT:
 			# Straight on, ignoring slopes and sand; a solid stops it dead.
@@ -400,6 +410,9 @@ func _start_signature(input: InputFrame) -> void:
 			var t := sig_value("time")
 			var across := sig_value("distance") / t
 			vel = Vector3(facing.x * across, Rules.GRAVITY * t * 0.5, facing.y * across)
+		"clone":
+			vel = Vector3.ZERO
+			vanish_at = pos
 		"flap":
 			# Keep a little of any launch, steer with the move stick, hop up.
 			var steer := input.move.limit_length(1.0) * sig_value("steer")
@@ -412,7 +425,7 @@ func _start_signature(input: InputFrame) -> void:
 
 ## One tick of a running signature. Returns true when it already handled the
 ## edge (an airborne fighter is not over the arena or off it until it lands).
-func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard) -> bool:
+func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, sig_pressed := false) -> bool:
 	var t := sig_value("time")
 	match sig_kind():
 		"dash":
@@ -449,6 +462,21 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 		"stance":
 			_drift_only(dt, hz)
 			if state_time >= t:
+				end_signature()
+		"clone":
+			# Vanished: walks freely (a little faster), then reappears when the
+			# time is up or the signature is pressed again; that is the tick the
+			# decoy spins (sig_impact, RoundSim).
+			if input.aim.length_squared() > 0.0001:
+				facing = input.aim.normalized()
+			var speed := stat("speed") * sig_value("speed_mult", 1.0) * hz.move_mult(pos)
+			var mv := input.move.limit_length(1.0)
+			var drift := hz.drift(pos)
+			pos.x += (mv.x * speed + drift.x) * dt
+			pos.z += (mv.y * speed + drift.y) * dt
+			pos = hz.resolve_solid(pos, stat("radius"))
+			if state_time >= t - 0.0001 or (sig_pressed and state_time >= sig_value("min_time") - 0.0001):
+				sig_impact = true
 				end_signature()
 		"burrow":
 			if input.aim.length_squared() > 0.0001:
