@@ -1,10 +1,15 @@
 class_name SplatCue
 extends Control
-## The Smash gag (glossary: Smash), client only, look only, in two beats:
+## The splat gag, client only, look only: played for a Smash (glossary) and for
+## any Ring-out launched off the Arena at RINGOUT_SPEED or more. Two sizes: if
+## the launch ends the Round (the client checks no other side is left in), the
+## big smoosh in the middle of the screen; otherwise a quicker, smaller one in
+## the screen corner nearest where the fighter flew off, so the fight stays
+## readable, and several can overlap. Either way, in two beats:
 ##
 ## 1. Into the sky: the smashed fighter (a fresh copy of its model from
 ##    client.gd's build_fighter_model, while the client hides the real one, see
-##    hides()) tumbles up and away from where it was hit, flailing and shrinking
+##    hiding()) tumbles up and away from where it was hit, flailing and shrinking
 ##    into the distance, and vanishes with a twinkling star "ping".
 ## 2. Onto the screen: a beat later it comes rushing back at the camera from
 ##    that spot and smooshes face-first against the screen glass: the real lit
@@ -18,18 +23,24 @@ extends Control
 ## size of the screen, drawn over the game): while it flies off, that world's
 ## camera copies the game camera, so the copy sits exactly where the fighter was;
 ## for the smoosh its camera sits at the origin looking down -Z, the glass a
-## plane in front of it. Call launch(); the model is freed when the gag ends.
+## plane in front of it. Make one per gag and call launch(); it frees itself
+## (and the model) when the gag ends.
 
 signal cue(sound: String)  ## a sound to play now: smash_whistle, smash_twinkle, smash_splat, smash_squeak
 
-const FLY := 1.05      ## flying off into the sky
+## The big gag's beats (s): flying off into the sky, when it comes rushing
+## back, falling at the screen, stuck to the glass wobbling, sliding down and
+## peeling off. The corner gag runs quicker (SMALL_BEATS).
+const BIG_BEATS := {"fly": 1.05, "rush_at": 1.4, "rush": 0.3, "hold": 0.6, "slide": 1.7}
+const SMALL_BEATS := {"fly": 0.7, "rush_at": 0.95, "rush": 0.22, "hold": 0.3, "slide": 0.95}
 const TWINKLE := 0.5   ## the star where it vanished
-const RUSH_AT := 1.4   ## when it comes rushing back
-const RUSH := 0.3      ## falling at the screen
-const HIT_AT := RUSH_AT + RUSH
-const HOLD := 0.6      ## stuck to the glass, wobbling
-const SLIDE := 1.7     ## sliding down and peeling off
-const LIFE := HIT_AT + HOLD + SLIDE
+## A Ring-out leaving the Arena at least this fast (m/s, across the ground) was a
+## really strong hit, worth the gag even without a Smash.
+const RINGOUT_SPEED := 14.0
+## How much of the screen's height the head fills on the glass: big, corner.
+const BIG_FILL := 1.15
+const SMALL_FILL := 0.42
+const GROUP := "splat_cue"
 const FOV := 50.0      ## the smoosh camera's
 const SKY_DIST := 75.0  ## how far off (m) it vanishes
 const OFF := 1.0e6     ## the glass when there is none: nothing is ever past it
@@ -80,8 +91,18 @@ void fragment() {
 }
 """
 
-var victim: int = -1  ## the id of the fighter away in the gag, for hides()
-var _t: float = LIFE
+var victim: int = -1  ## the id of the fighter away in the gag, for hiding()
+var big := true  ## the big centre-screen smoosh, else the quicker, smaller one in a corner
+var _fly: float = BIG_BEATS["fly"]
+var _rush_at: float = BIG_BEATS["rush_at"]
+var _rush: float = BIG_BEATS["rush"]
+var _hit_at: float = _rush_at + _rush
+var _hold: float = BIG_BEATS["hold"]
+var _slide: float = BIG_BEATS["slide"]
+var _life: float = _hit_at + _hold + _slide
+var _t: float = 0.0
+var _started := false
+var _corner := Vector2(1, 1)  ## the corner gag's: x -1 left / 1 right, y 1 top / -1 bottom
 var _frozen := false  ## seek() drives the clock instead of the frame time
 var _colour: Color = Color.WHITE  ## the fighter's (sash) colour, for the ink
 var _fur: Color = Color.WHITE     ## its main fur colour, for the smear
@@ -175,10 +196,25 @@ func _layer(draw_fn: Callable) -> Control:
 
 ## Starts the gag for fighter id (an animal in colour). model: a fresh model
 ## from build_fighter_model, which SplatCue takes over and frees; from: the
-## fighter's place and facing when smashed; world_cam: the game's camera.
-func launch(id: int, animal: String, colour: Color, model: Node3D, from: Transform3D, world_cam: Camera3D) -> void:
+## fighter's place and facing when launched; world_cam: the game's camera.
+## big_gag: the big smoosh in the middle of the screen (for a Round ender),
+## else the quicker, smaller one in the corner nearest where it flew off.
+## Each gag is its own SplatCue; it frees itself when done, so several can overlap.
+func launch(id: int, animal: String, colour: Color, model: Node3D, from: Transform3D, world_cam: Camera3D,
+		big_gag := true) -> void:
 	_set_model(null)
+	add_to_group(GROUP)
+	_started = true
 	victim = id
+	big = big_gag
+	var beats: Dictionary = BIG_BEATS if big else SMALL_BEATS
+	_fly = beats["fly"]
+	_rush_at = beats["rush_at"]
+	_rush = beats["rush"]
+	_hit_at = _rush_at + _rush
+	_hold = beats["hold"]
+	_slide = beats["slide"]
+	_life = _hit_at + _hold + _slide
 	_animal = animal
 	_colour = colour
 	_world_cam = world_cam
@@ -189,23 +225,36 @@ func launch(id: int, animal: String, colour: Color, model: Node3D, from: Transfo
 	_side = -1.0 if _rng.randf() < 0.5 else 1.0
 	_spin_axis = Vector3(_rng.randf_range(0.6, 1.0), _rng.randf_range(-0.3, 0.3), _side * _rng.randf_range(0.5, 1.0)).normalized()
 	_trail.clear()
+	# Where it vanishes: high on the screen, drifting off to one side, far away.
+	# The corner gag comes back in the corner nearest where it was launched.
+	var start := Vector2(0.5, 0.5)
+	if is_instance_valid(_world_cam):
+		var screen := _world_cam.get_viewport().get_visible_rect().size
+		start = _world_cam.unproject_position(from.origin) / screen
+		if not big:
+			_side = -1.0 if start.x < 0.5 else 1.0
+		var sx := clampf(start.x + _side * _rng.randf_range(0.08, 0.2), 0.3, 0.8)  # clear of the gauges top left
+		_sky_at = _world_cam.project_position(Vector2(sx, _rng.randf_range(0.17, 0.23)) * screen, SKY_DIST)
+	_corner = Vector2(_side, 1.0 if start.y < 0.55 else -1.0)
+	_land = Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.02, 0.06))
 	_make_splat()
 	_fit_viewport()
 	_set_model(model)
-	# Where it vanishes: high on the screen, drifting off to one side, far away.
-	if is_instance_valid(_world_cam):
-		var screen := _world_cam.get_viewport().get_visible_rect().size
-		var start := _world_cam.unproject_position(from.origin) / screen
-		var sx := clampf(start.x + _side * _rng.randf_range(0.08, 0.2), 0.3, 0.8)  # clear of the gauges top left
-		_sky_at = _world_cam.project_position(Vector2(sx, _rng.randf_range(0.17, 0.23)) * screen, SKY_DIST)
-	_land = Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.02, 0.06))
 	_advance(0.0)
 	cue.emit("smash_whistle")
 
 
 ## Whether the fighter with this id is away in the gag (the client hides its own model of it).
 func hides(id: int) -> bool:
-	return id == victim and _t < LIFE
+	return _started and id == victim and _t < _life
+
+
+## Whether any running gag has the fighter with this id away.
+static func hiding(tree: SceneTree, id: int) -> bool:
+	for n in tree.get_nodes_in_group(GROUP):
+		if (n as SplatCue).hides(id):
+			return true
+	return false
 
 
 ## Freezes the gag at t seconds in (for screenshots).
@@ -215,19 +264,21 @@ func seek(t: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if _t < LIFE and not _frozen:
+	if _started and _t < _life and not _frozen:
 		_advance(_t + delta)
 
 
 func _advance(t: float) -> void:
 	var was := _t
 	_t = t
-	for c: Array in [[FLY, "smash_twinkle"], [HIT_AT, "smash_splat"], [HIT_AT + HOLD, "smash_squeak"]]:
+	for c: Array in [[_fly, "smash_twinkle"], [_hit_at, "smash_splat"], [_hit_at + _hold, "smash_squeak"]]:
 		if was < float(c[0]) and t >= float(c[0]):
 			cue.emit(String(c[1]))
-	if _t >= LIFE:
+	if _t >= _life:
 		_set_model(null)
 		victim = -1
+		if not _frozen:
+			queue_free()
 	else:
 		_update()
 	queue_redraw()
@@ -260,8 +311,9 @@ func _make_splat() -> void:
 func _fit_viewport() -> void:
 	var px := size * get_viewport().get_final_transform().get_scale()
 	var s := Vector2i(maxi(64, int(px.x)), maxi(64, int(px.y)))
-	if s.x > 2560:
-		s = Vector2i(2560, int(2560.0 * s.y / s.x))
+	var cap := 2560 if big else 1600  # the corner gag is small: a cheaper picture is enough
+	if s.x > cap:
+		s = Vector2i(cap, int(float(cap) * s.y / s.x))
 	_vp.size = s
 
 
@@ -369,16 +421,16 @@ func _frame_smoosh() -> void:
 	if _animal in ["crane", "rhino", "elephant"]:
 		_press = clampf(_front * 0.4, 0.15, 0.4)  # beak, horn and trunk would spread too far
 	# The head (before it spreads) fills over half the screen's height.
-	_glass = _head_size / (1.15 * tan(deg_to_rad(FOV * 0.5)))
+	_glass = _head_size / ((BIG_FILL if big else SMALL_FILL) * tan(deg_to_rad(FOV * 0.5)))
 	FighterAnim.reset(_model)
 
 
 func _update() -> void:
 	if _model == null:
 		return
-	if _t < FLY:
-		_fly(_t / FLY)
-	elif _t < RUSH_AT:
+	if _t < _fly:
+		_fly_off(_t / _fly)
+	elif _t < _rush_at:
 		_model.visible = false
 		_set_glass(OFF, Vector2.ZERO, 0.0)
 	else:
@@ -387,7 +439,7 @@ func _update() -> void:
 
 
 ## Flying off: up from where it was hit and away into the distance, tumbling and flailing.
-func _fly(f: float) -> void:
+func _fly_off(f: float) -> void:
 	if is_instance_valid(_world_cam):
 		_cam.global_transform = _world_cam.global_transform
 		_cam.fov = _world_cam.fov
@@ -471,12 +523,17 @@ func _smoosh() -> void:
 	var half := _glass * tan(deg_to_rad(FOV * 0.5))
 	# Where the head's centre sits when the face is pressed in by _press.
 	var land := Vector3(_land.x * half * 2.0, _land.y * half * 2.0, -_glass + _press - _front)
+	if not big:
+		# Tucked into a corner, clear of the middle of the play area (and below the gauges at the top).
+		var half_w := half * size.x / maxf(1.0, size.y)
+		land.x = _corner.x * (half_w - _head_size * 0.9)
+		land.y = _corner.y * (half - _head_size * (1.7 if _corner.y > 0.0 else 1.4))
 	var hit_r := _head_size * 0.5 * size.y / (2.0 * half)
 	_hit_px = _cam.unproject_position(Vector3(land.x, land.y, -_glass)) * _px_scale()
 	_hit_r = hit_r
-	if _t < HIT_AT:
+	if _t < _hit_at:
 		# Falling back from where it vanished, tumbling, growing fast.
-		var f := (_t - RUSH_AT) / RUSH
+		var f := (_t - _rush_at) / _rush
 		var far := _cam.project_position(_sky_px / _px_scale(), 60.0)
 		var head_at := far.lerp(land - Vector3(0, 0, _press + 0.02), f * f * f)
 		_pose_smoosh(sin(_t * 50.0), 0.0)
@@ -487,8 +544,8 @@ func _smoosh() -> void:
 		_flash(0.0)
 		_face_px = _cam.unproject_position(head_at) * _px_scale()
 		return
-	var stuck := _t - HIT_AT
-	var sf := clampf((stuck - HOLD) / SLIDE, 0.0, 1.0)
+	var stuck := _t - _hit_at
+	var sf := clampf((stuck - _hold) / _slide, 0.0, 1.0)
 	var wob := exp(-stuck * 6.0) * cos(stuck * 34.0)
 	var drag := smoothstep(0.0, 0.5, sf)
 	_pose_smoosh(wob, drag)
@@ -520,17 +577,17 @@ func _flash(k: float) -> void:
 
 ## Behind the fighter: its whoosh trail flying off, then the ink splat and the smear it leaves sliding down.
 func _draw() -> void:
-	if _t >= LIFE:
+	if _t >= _life:
 		return
-	if _t < FLY:
+	if _t < _fly:
 		for i in range(1, _trail.size()):
 			var k := float(i) / _trail.size()
-			draw_line(_trail[i - 1], _trail[i], Color(1, 1, 1, 0.55 * k), 2.0 + 12.0 * k * (1.0 - _t / FLY), true)
+			draw_line(_trail[i - 1], _trail[i], Color(1, 1, 1, 0.55 * k), 2.0 + 12.0 * k * (1.0 - _t / _fly), true)
 		return
-	if _t < HIT_AT:
+	if _t < _hit_at:
 		return
-	var stuck := _t - HIT_AT
-	var sf := clampf((stuck - HOLD) / SLIDE, 0.0, 1.0)
+	var stuck := _t - _hit_at
+	var sf := clampf((stuck - _hold) / _slide, 0.0, 1.0)
 	var fade := 1.0 - smoothstep(0.75, 1.0, sf)
 	var r := _hit_r
 	var c := _hit_px
@@ -561,27 +618,27 @@ func _draw() -> void:
 
 ## The fighter: the overlay world, over the whole screen.
 func _draw_model() -> void:
-	if _t >= LIFE or _model == null:
+	if _t >= _life or _model == null:
 		return
 	_model_layer.draw_texture_rect(_vp.get_texture(), Rect2(Vector2.ZERO, size), false)
 
 
 ## In front of the fighter: the twinkle where it vanished, then cracks in the glass and a streak of shine.
 func _draw_glass() -> void:
-	if _t >= LIFE:
+	if _t >= _life:
 		return
 	var g := _glass_layer
-	var tw := (_t - FLY) / TWINKLE
+	var tw := (_t - _fly) / TWINKLE
 	if tw >= 0.0 and tw < 1.0:
 		var pop := smoothstep(0.0, 0.15, tw) * (1.0 - smoothstep(0.3, 1.0, tw))
-		var s := 46.0 * pop
+		var s := (46.0 if big else 34.0) * pop
 		_star(g, _sky_px, s, _t * 5.0, Color(1, 0.95, 0.6, pop))
 		_star(g, _sky_px, s * 0.55, -_t * 7.0 + 0.4, Color(1, 1, 1, pop))
 		g.draw_circle(_sky_px, s * 0.2, Color(1, 1, 1, pop))
-	if _t < HIT_AT:
+	if _t < _hit_at:
 		return
-	var stuck := _t - HIT_AT
-	var k := 1.0 - smoothstep(0.75, 1.0, clampf((stuck - HOLD) / SLIDE, 0.0, 1.0))
+	var stuck := _t - _hit_at
+	var k := 1.0 - smoothstep(0.75, 1.0, clampf((stuck - _hold) / _slide, 0.0, 1.0))
 	var r := _hit_r
 	for line in _cracks:
 		var pts := PackedVector2Array()
