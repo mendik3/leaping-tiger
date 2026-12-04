@@ -65,7 +65,6 @@ func _draw() -> void:
 	var b := centre + Vector2(unit * 0.55, -unit * 0.14)
 	var along := (b - a)
 	var n := along.normalized().orthogonal()
-	var stroke := PackedVector2Array()
 	var steps := 20
 	var thick := unit * 0.045
 	var upper := PackedVector2Array()
@@ -77,10 +76,11 @@ func _draw() -> void:
 		var p := a + along * s
 		upper.append(p + n * w)
 		lower.append(p - n * w * 0.7)
-	stroke.append_array(upper)
+	# Skip a frame whose stroke is still too thin to be a polygon.
+	var stroke := upper.duplicate()
 	lower.reverse()
 	stroke.append_array(lower)
-	if stroke.size() >= 3:
+	if not Geometry2D.triangulate_polygon(stroke).is_empty():
 		draw_colored_polygon(stroke, Color(UiStyle.INK, 0.92 * fade))
 	for d in _splat:
 		if d.x > draw_in:

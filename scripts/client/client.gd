@@ -91,7 +91,7 @@ var _charge_bar: ProgressBar
 var _sig_label: Label
 var _flash_rect: ColorRect
 var _parry_cue: ParryCue
-var _backdrop: InkBackdrop
+var _ink_backdrop: InkBackdrop  ## the ink-wash valley behind the menu and Room
 var _twists_check: CheckBox
 var _balance_bars: Dictionary = {}  ## id -> ProgressBar
 
@@ -1615,14 +1615,14 @@ func _show(screen: String) -> void:
 	_lobby.visible = screen == "lobby"
 	_hud.visible = screen == "match"
 	_world.visible = screen == "match"
-	_backdrop.visible = screen != "match"
+	_ink_backdrop.visible = screen != "match"
 
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	_backdrop = InkBackdrop.new()
-	layer.add_child(_backdrop)
+	_ink_backdrop = InkBackdrop.new()
+	layer.add_child(_ink_backdrop)
 
 	var box := _centered_box(layer)
 	_menu = box.get_parent().get_parent() as Control
@@ -1734,8 +1734,8 @@ func _build_ui() -> void:
 	_sig_label = _label(_hud, "", 16)
 	_sig_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_sig_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_sig_label.offset_top = -40
-	_sig_label.offset_bottom = -34
+	_sig_label.offset_top = -96
+	_sig_label.offset_bottom = -70
 	_sig_label.add_theme_constant_override("outline_size", 6)
 	_sig_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_flash_rect = ColorRect.new()
