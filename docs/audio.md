@@ -106,6 +106,10 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 | `splash.wav` | Water: a Fighter dunked through thin ice (or a patch breaking open, quieter), a raft crate going overboard | 0.9 s | Body plop and a spray of droplets |
 | `tile_smash.wav` | Tea House Roof: a loose tile breaks on a Fighter | 0.6 s | Terracotta crack with clattering shards |
 | `lava_burst.wav` | Volcano Rim: a cracked boulder bursts | 1.4 s | Deep rock crack and fiery whoomph with a hissing tail |
+| `smash_whistle.wav` | A Smash: the fighter is launched into the sky (`SplatCue`) | 1.05 s | Long cartoon slide whistle zipping up from D5 past D7 with a wobbly vibrato, thinning and fading as it shrinks away, over a rush of air. Non-positional, 0 dB |
+| `smash_twinkle.wav` | A Smash: the fighter vanishes into the sky with a twinkling star | 0.9 s | Bright "ping!": chimes on D7 and A7, a glint of air, two quick sparkles. Non-positional, 0 dB |
+| `smash_splat.wav` | A Smash: the fighter smooshes face-first against the screen | 0.75 s | Wet rubbery slap (a squelch with a falling formant), the dull thunk of thick glass and a short creak. Plays with `impact_thud` (-2 dB) and the animal's `<animal>_ring_out` cry |
+| `smash_squeak.wav` | A Smash: the fighter slides down the screen glass | 1.6 s | Stick-slip rubbery squeal, catches speeding up, pitch sagging, ending in a soft unsticking pop. The client plays it at -3 dB |
 | `round_start.wav` | Alternative Round start stinger (the game plays `voice/round_hajime.wav` instead) | 1.9 s | Stinger, stereo, not 3D. Kept as a wordless alternative |
 | `sudden_death.wav` | Sudden death begins | 2.9 s | Stinger, Peking-opera style: an accelerating bangu clapper-drum roll with taiko on the downbeats and a swelling cymbal cloud, dizi and guzheng climbing the call D5 F5 G5 A5 C6 to a held D6, landing on a big opera gong (daluo, pitch sagging down from D4) with a taiko. Duck the Round music under it |
 | `round_win.wav` | A Fighter wins the Round | 1.9 s | Stinger |

@@ -817,6 +817,8 @@ func _process(delta: float) -> void:
 		if not seen.has(id):
 			(_views[id] as Node3D).queue_free()
 			_views.erase(id)
+		elif _splat_cue.hides(id):
+			(_views[id] as Node3D).visible = false  # away in the Smash gag
 
 	_match_time += delta
 	_maybe_screenshot()
@@ -889,6 +891,8 @@ func _maybe_victory_screenshot(t: float) -> void:
 ##                                    smoothing pre-rolled at 60 fps up to each moment): t is seconds
 ##                                    in; the fighter faces right and moves on a treadmill
 ##   --anim-speed <fraction>          walk: of the archetype's speed (default 0.45)
+##   --anim smash                     the Smash gag (SplatCue) on one fighter (default panda),
+##                                    through the arena camera; t is seconds in
 ##   --arena <id>                     (default dojo)
 func _start_gallery() -> void:
 	var kind := String(opts.get("anim", "victory"))
@@ -905,6 +909,9 @@ func _start_gallery() -> void:
 		default_times = "0.0,0.3,0.6,0.9,1.2,1.6"
 		if only == "":
 			animals.resize(4)  # a Round's worth, on their spawn points
+	elif kind == "smash":
+		default_times = "0.12,0.35,0.7,1.12,1.6,1.72,1.8,2.1,2.5,3.0,3.5,3.9"
+		animals.resize(1)
 	elif GALLERY_SEQUENCES.has(kind):
 		default_times = String(GALLERY_SEQUENCES[kind])
 	_anim_still = not GALLERY_SEQUENCES.has(kind)
@@ -936,9 +943,11 @@ func _start_gallery() -> void:
 	_arena.scale = Vector3(Rules.ARENA_RADIUS, 1.0, Rules.ARENA_RADIUS)
 	_arena_view.update_view(_hazard, 0.0, Rules.ARENA_RADIUS, 0.0)
 	_show("match")
-	_hud.visible = false
+	_hud.visible = kind == "smash"
+	for c in _hud.get_children():
+		c.visible = c == _splat_cue
 	_cam_focus = Vector3.ZERO
-	_cam_blend = 1.0 if animals.size() == 1 and kind != "sigfx" and kind != "mist" else 0.0
+	_cam_blend = 1.0 if animals.size() == 1 and kind != "sigfx" and kind != "mist" and kind != "smash" else 0.0
 	_gallery = {"kind": kind, "tag": only if only != "" else "all", "animals": animals, "views": views,
 		"spots": spots, "times": times, "i": 0, "frame": 0, "dir": String(opts["anim-gallery"])}
 
@@ -962,6 +971,12 @@ func _gallery_step() -> void:
 			var v := views[j] as Node3D
 			_sig_fx.demo(String(animals[j]), spots[j] as Vector3, Vector2(1, 0), t, float(v.get_meta("head_top")))
 	_place_camera(Vector3.ZERO)
+	if String(_gallery["kind"]) == "smash":
+		if _splat_cue.victim == -1:
+			_splat_cue.launch(0, String(animals[0]), slot_colors[0], build_fighter_model(String(animals[0]), slot_colors[0]),
+				(views[0] as Node3D).global_transform, _camera)
+		_splat_cue.seek(t)
+		(views[0] as Node3D).visible = not _splat_cue.hides(0)
 	if GALLERY_SEQUENCES.has(String(_gallery["kind"])) and animals.size() == 1:
 		# Close and from the side, so steps and swings read in profile.
 		var h := float((views[0] as Node3D).get_meta("h", 2.0))
@@ -1025,6 +1040,8 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 				Vector3(Rules.DODGE_SPEED, 0, 0))
 		"sigfx":
 			_pose(view, spot, side, Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
+		"smash":
+			_pose(view, spot, Vector2(0.4, 1).normalized(), Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		"mist":
 			_pose(view, spot, Vector2(-spot.x, -spot.z).normalized(), Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		_:
@@ -2654,6 +2671,7 @@ func _build_ui() -> void:
 	_hajime_cue = HajimeCue.new()
 	_hud.add_child(_hajime_cue)
 	_splat_cue = SplatCue.new()
+	_splat_cue.cue.connect(_on_splat_cue)
 	_hud.add_child(_splat_cue)
 	_twist_cue = TwistCue.new()
 	_hud.add_child(_twist_cue)
@@ -2728,17 +2746,26 @@ func _update_hud() -> void:
 		_charge_bar.value = me.charge
 
 
-## A Smash: a huge jolt now, then the smashed fighter's face splats on the screen.
+## A Smash: a huge jolt now, then the smashed fighter flies off into the sky
+## and comes back to smoosh against the screen (SplatCue).
 func _smash_fx(victim: int) -> void:
 	_shake = maxf(_shake, 1.0)
 	_sfx.play("hit_full", 3.0)
 	var animal := _animal_of(victim)
 	var colour := _color_of(victim)
-	get_tree().create_timer(0.35).timeout.connect(func() -> void:
-		_splat_cue.play(animal, colour, build_fighter_model(animal, colour))
-		_sfx.play("impact_thud", 2.0)
-		if _sfx.has(animal + "_ring_out"):
-			_sfx.play(animal + "_ring_out"))
+	var from := (_views[victim] as Node3D).global_transform if _views.has(victim) else Transform3D.IDENTITY
+	_splat_cue.launch(victim, animal, colour, build_fighter_model(animal, colour), from, _camera)
+
+
+## SplatCue's sounds, and a jolt as the fighter hits the glass.
+func _on_splat_cue(sound: String) -> void:
+	_sfx.play(sound, -3.0 if sound == "smash_squeak" else 0.0)
+	if sound == "smash_splat":
+		_shake = maxf(_shake, 0.45)
+		_sfx.play("impact_thud", -2.0)
+		var cry := _animal_of(_splat_cue.victim) + "_ring_out"
+		if _sfx.has(cry):
+			_sfx.play(cry)
 
 
 ## A screen title: a red seal with `glyph` beside the title text. Returns the label.
