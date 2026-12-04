@@ -197,6 +197,9 @@ func _ready() -> void:
 	if opts.has("anim-gallery"):
 		_start_gallery()
 		return
+	if opts.has("select-gallery"):
+		_select_gallery()
+		return
 	if opts.has("connect"):
 		_addr_edit.text = String(opts["connect"])
 	if opts.has("name"):
@@ -323,7 +326,7 @@ func _refresh_lobby() -> void:
 		var list: Array = picks.get(a, [])
 		list.append(_color_of(int(p["id"])))
 		picks[a] = list
-	_fighter_select.set_picks(String(mine.get("animal", "")), picks)
+	_fighter_select.set_picks(String(mine.get("animal", "")), picks, _color_of(my_id))
 	# --lobby-screenshot <dir>: save the Room screen once, 4 s in (debugging).
 	if opts.has("lobby-screenshot") and not has_meta("lobby_shot"):
 		set_meta("lobby_shot", true)
@@ -1130,6 +1133,65 @@ func _maybe_victory_screenshot(t: float) -> void:
 ##                                    arena camera; t is seconds in. Without --anim-animal, each
 ##                                    animal in turn (a row of the sheet each, at 3 moments)
 ##   --arena <id>                     (default dojo)
+## --select-gallery <dir> (debugging): the Room screen offline, in a pretend
+## Room, with every fighter in turn on the showcase. Prints the Room panel's
+## size and scale; with a window it also saves the whole screen
+## (zoon_select.png) and sheets of each fighter's entrance, landing, pose and
+## flourish (zoon_select_sheet_1.png, _2: six fighters a row each, five
+## moments across), then quits. --select-only <animals> limits the sheets.
+func _select_gallery() -> void:
+	var dir := String(opts["select-gallery"])
+	my_id = 1
+	room = {"code": "ZOOZ", "phase": "lobby", "arena": Rules.RANDOM_ARENA, "twists": true, "teams": false,
+		"players": [{"id": 1, "name": "You", "animal": "panda", "team": 0, "wins": 0},
+			{"id": 2, "name": "Tig-Hu (bot)", "animal": "tiger", "bot": true, "team": 1, "wins": 0}]}
+	_show("lobby")
+	_refresh_lobby()
+	var shot := func(name: String) -> void:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s" % [dir, name])
+		print("[client] screenshot saved to %s/%s" % [dir, name])
+	await get_tree().create_timer(1.4).timeout
+	var panel := _lobby.get_child(0) as Control
+	print("[client] room panel needs %s, scaled %.2f, window %s" % [panel.get_combined_minimum_size(),
+		panel.scale.x, get_viewport().get_visible_rect().size])
+	print("[client] select %s, showcase %s, side %s" % [_fighter_select.get_combined_minimum_size(),
+		_fighter_select.showcase.get_combined_minimum_size(), (_fighter_select.get_parent().get_child(0) as Control).get_combined_minimum_size()])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()
+		return
+	await shot.call("zoon_select.png")
+	var sc := _fighter_select.showcase
+	sc.capture_px = Vector2i(450, 477)
+	var moments: Array[float] = [0.16, 0.0, 1.3, 2.0, 2.4]
+	var cell := Vector2i(300, 318)
+	var animals: Array[String] = []
+	animals.assign(ANIMAL_NAMES if not opts.has("select-only") else Array(String(opts["select-only"]).split(",")))
+	var sheet: Image = null
+	for i in animals.size():
+		if i % 6 == 0:
+			sheet = Image.create(cell.x * moments.size(), cell.y * mini(6, animals.size() - i), false, Image.FORMAT_RGBA8)
+			sheet.fill(Color("f4e4c1"))
+		var a := animals[i]
+		(room["players"][0] as Dictionary)["animal"] = a
+		_refresh_lobby()
+		for m in moments.size():
+			var t := moments[m] if moments[m] > 0.0 else ShowcasePose.landing_at(a) + 0.07
+			sc.seek(t)
+			await RenderingServer.frame_post_draw
+			sc.seek(t)
+			await RenderingServer.frame_post_draw
+			var img := sc.capture()
+			img.resize(cell.x, cell.y, Image.INTERPOLATE_BILINEAR)
+			var at := Vector2i(m * cell.x, (i % 6) * cell.y)
+			sheet.blend_rect(img, Rect2i(Vector2i.ZERO, cell), at)
+		if i % 6 == 5 or i == animals.size() - 1:
+			var path := "%s/zoon_select_sheet_%d.png" % [dir, i / 6 + 1]
+			sheet.save_png(path)
+			print("[client] sheet saved to %s (%s)" % [path, ", ".join(animals.slice(i - i % 6, i + 1))])
+	get_tree().quit()
+
+
 func _start_gallery() -> void:
 	if _gallery_jobs.is_empty():
 		# --anim and --anim-animal may each list several (comma separated; "each" is every
@@ -3249,6 +3311,7 @@ func _show(screen: String) -> void:
 	_hud.visible = screen == "match"
 	_world.visible = screen == "match"
 	_ink_backdrop.visible = screen != "match"
+	_fighter_select.set_active(screen == "lobby")  # the showcase's 3D lives only on the Room screen
 	_music.follow_screen(screen)  # main theme on the menu and in the Room, fades out for the Match
 
 
@@ -3363,7 +3426,11 @@ func _build_ui() -> void:
 	columns.add_child(side)
 	_fighter_select = FighterSelect.new()
 	columns.add_child(_fighter_select)
-	_fighter_select.setup(ANIMAL_NAMES, func(a: String) -> Node3D: return build_fighter_model(a, UiStyle.GOLD))
+	_fighter_select.setup(ANIMAL_NAMES, func(a: String, c: Color) -> Node3D: return build_fighter_model(a, c))
+	_fighter_select.landed.connect(func(a: String) -> void:
+		# The showcase's entrance lands: a soft thud, deeper for the heavies.
+		var pitch := {"heavy": 0.8, "medium": 1.0, "light": 1.25}.get(Rules.archetype_of(a), 1.0) as float
+		_sfx.play("impact_thud", -14.0, pitch))
 	_fighter_select.chosen.connect(func(a: String) -> void:
 		if _sfx.has("pick_" + a):
 			_sfx.play("pick_" + a)  # the animal answers (docs/audio.md, pick calls)

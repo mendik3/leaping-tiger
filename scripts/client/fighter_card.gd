@@ -129,7 +129,7 @@ func _process(delta: float) -> void:
 	var target := 1.0 if (_hover or _selected) else 0.0
 	if is_equal_approx(_glow, target) and target == 0.0:
 		return
-	_glow = move_toward(_glow, target, delta * 4.0)
+	_glow = move_toward(_glow, target, delta * 8.0)
 	_time += delta
 	_emblem.queue_redraw()
 
@@ -175,7 +175,7 @@ func _restyle() -> void:
 		if _lift != null:
 			_lift.kill()
 		_lift = create_tween()
-		_lift.tween_property(self, "scale", target, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_lift.tween_property(self, "scale", target, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	elif not is_inside_tree():
 		scale = target
 
