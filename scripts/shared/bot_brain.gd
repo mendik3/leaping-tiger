@@ -126,7 +126,8 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 			f.swing = true  # still holding the charge as Dodge goes in
 			_hold = 0.0
 	# Now and then, use the signature when an opponent is close.
-	if me.can_signature() and to.length() < SIG_RANGE and _rng.randf() < SIG_CHANCE:
+	if me.can_signature() and to.length() < me.sig_value("bot_range", SIG_RANGE) and _sig_sensible(me, to, arena_radius) \
+			and _rng.randf() < SIG_CHANCE:
 		f.signature = true
 		f.swing = false
 	_light_signature(me, to, arena_radius, f)
@@ -147,6 +148,19 @@ func _flying_off(me: Fighter, arena_radius: float) -> bool:
 	var slide := v * v / (2.0 * Rules.GROUND_FRICTION * me.mod("knockback_friction"))
 	var land := Vector2(me.pos.x, me.pos.z) + (flat.normalized() if v > 0.01 else Vector2.ZERO) * (v * air + slide)
 	return land.length() > arena_radius - RESCUE_MARGIN
+
+
+## Whether the Signature makes sense now, toward an opponent at `to`: the
+## Bear casts only with the opponent near its line's aim; the Rhino charges
+## only where the charge will not carry it off the edge.
+func _sig_sensible(me: Fighter, to: Vector2, arena_radius: float) -> bool:
+	var s := me.signature()
+	if s.has("line_range"):
+		return to.length() < float(s["line_range"]) and to.length() > me.stat("reach") * 0.6
+	if s.has("stomp_time"):
+		var end := Vector2(me.pos.x, me.pos.z) + to.normalized() * float(s["speed"]) * float(s["time"])
+		return end.length() < arena_radius - EDGE_MARGIN
+	return true
 
 
 ## A prop spot (Hazard.wake_spots) within dash range of me with the opponent

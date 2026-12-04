@@ -11,7 +11,7 @@ extends Node3D
 ## (the --anim-gallery "sigfx" stills use demo()). Ground is y = 0.
 
 ## The character that flashes over the fighter as its signature starts.
-const GLYPHS := {"panda": "滾", "bear": "震", "rhino": "衝", "elephant": "吼", "tiger": "蹦",
+const GLYPHS := {"panda": "崩", "bear": "釣", "rhino": "鐵", "elephant": "雨", "tiger": "蹦",
 	"monkey": "分", "crane": "蓮", "kangaroo": "拳", "rabbit": "遁", "mouse": "疾", "frog": "舌", "duck": "飛"}
 ## Each animal's accent for its rings, streaks and glyph edge.
 const TINTS := {"panda": Color("f4f1e6"), "bear": Color("ff8a3d"), "rhino": Color("ffcf6b"),
@@ -25,6 +25,12 @@ const STONE := Color(0.5, 0.46, 0.42)
 const SMOKE := Color(0.86, 0.84, 0.9)       ## the Hair Clone's puffs of smoke
 const HAIR := Color(1.0, 0.8, 0.25)         ## golden monkey hairs
 const LEAF := Color(0.45, 0.68, 0.3)        ## leaves whirled up with them
+const FLOUR := Color(1.0, 0.98, 0.92, 0.92) ## Dumpling Avalanche's puffs of flour and steam
+const WATER := Color(0.55, 0.8, 0.98, 0.9)  ## river water and rain
+## Monsoon Trumpet's music notes riding the blast: ink, gold, cream, rain blue.
+const NOTE_COLOURS: Array[Color] = [Color(0.06, 0.045, 0.035), Color(0.95, 0.75, 0.24), Color(1.0, 0.96, 0.86),
+	Color(0.55, 0.8, 0.98)]
+const NOTE_LIFE := 1.0
 ## The Light Signatures' own characters, over GLYPHS: 奏 "play" (Power Chord),
 ## 酪 "cheese" (Cheesy Scurry), 乒 "ping" (Ping-Pong Smash), 伞 "umbrella".
 const LIGHT_GLYPHS := {"rabbit": "奏", "mouse": "酪", "frog": "乒", "duck": "伞"}
@@ -101,8 +107,14 @@ func start(animal: String, at: Vector3, facing: Vector2, head_top: float) -> Dic
 	var w := Rules.shockwave(animal)
 	match animal:
 		"panda":
+			# Dumpling Avalanche: he curls up in a puff of flour and steam.
 			_dust(ground, 14, 3.0, DUST, 0.5, 0.55, 0.45)
+			_dust(ground + Vector3(0, 0.4, 0), 10, 1.8, FLOUR, 1.0, 0.6, 0.4)
 			return _juice(0.15, 0.0, 0.2)
+		"bear":
+			# Catch of the Day: the salmon is swung back to cast, flicking water.
+			_spray(ground + Vector3(0, 1.2, 0), -facing, 10, 70.0, WATER)
+			return _juice(0.1, 0.0, 0.1)
 		"rhino":
 			_dust(ground - _v3(facing) * 0.4, 18, 3.5, DUST, 0.6, 0.6, 0.5)
 			_lines(ground + Vector3(0, 0.6, 0), -_v3(facing), 6, 1.6, 0.8, 0.25, tint)
@@ -157,29 +169,50 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 	if LIGHT_GLYPHS.has(animal):
 		return _light_impact(ev, animal, k, at, facing, wr)
 	match animal:
+		"panda":
+			if k == "scoop":
+				# Picked up: a puff of flour where the ball scooped them.
+				_dust(at + Vector3(0, 0.5, 0), 10, 2.0, FLOUR, 0.8, 0.45, 0.35)
+				return _juice(0.2, 0.03, 0.2)
+			# The bounce: flour and steam burst off the ball, flinging its riders.
+			_wave(at, facing, wr, 360.0, Color(1, 1, 1, 0.9), 0.4, 0.22)
+			_wave(at, facing, wr * 0.7, 360.0, FLOUR, 0.5, 0.3, 0.06)
+			_dust(at + Vector3(0, 0.4, 0), 26, 5.0, FLOUR, 1.4, 0.8, 0.6)
+			_dust(at, 16, 4.0, DUST, 0.4, 0.6, 0.45)
+			_ink(at, facing, 8, 1.6, 360.0, 1.0)
+			return _juice(0.6, 0.06, 0.6, 0.15)
 		"bear":
-			# The slam: a white ring at its reach, the aftershock rolling out past it.
-			_wave(at, facing, float(s["range"]), 360.0, Color(1, 1, 1, 0.95), 0.3, 0.2)
-			_wave(at, facing, wr, 360.0, tint, 0.6, 0.12, 0.05)
-			_wave(at, facing, wr * 0.75, 360.0, DUST, 0.6, 0.3, 0.1)
-			_ink(at, facing, 12, 2.2, 360.0, 1.2)
-			_dust(at, 30, 6.5, DUST, 0.6, 0.7, 0.6)
-			_chunks(at, 18, 7.0, STONE, 0.9)
-			return _juice(0.8, 0.08, 0.8, 0.25)
+			if k == "hook":
+				# The hook bites: a splash and a ring where it caught them.
+				_wave(at, facing, 0.9, 360.0, Color(1, 1, 1, 0.9), 0.25, 0.3)
+				_spray(at + Vector3(0, 0.6, 0), -facing, 12, 120.0, WATER)
+				return _juice(0.25, 0.04, 0.25)
+			# The salmon slap: a wet smack in front, river water sprayed all round.
+			_wave(at, facing, float(s["range"]), float(s["arc"]), Color(1, 1, 1, 0.95), 0.25, 0.3)
+			_wave(at, facing, wr, 360.0, WATER, 0.6, 0.14, 0.04)
+			_spray(at + _v3(facing) * 1.2 + Vector3(0, 0.7, 0), facing, 26, 100.0, WATER)
+			_spray(at + Vector3(0, 0.4, 0), -facing, 14, 300.0, WATER.lightened(0.3))
+			_ink(at, facing, 7, 1.8, float(s["arc"]), 0.9)
+			return _juice(0.7, 0.08, 0.7, 0.2)
 		"rhino":
 			_wave(at, facing, wr, 360.0, tint, 0.45, 0.25)
-			_wave(at, facing, wr * 0.6, 360.0, Color(1, 1, 1, 0.9), 0.25, 0.2)
+			_wave(at, facing, float(s.get("stomp_range", wr * 0.6)), 360.0, Color(1, 1, 1, 0.9), 0.25, 0.2)
 			_ink(at, facing, 8, 1.8, 360.0, 1.0)
 			_dust(at, 26, 6.0, DUST, 0.6, 0.65, 0.55)
 			_chunks(at, 14, 6.5, STONE, 0.8)
 			return _juice(0.7, 0.07, 0.7, 0.2)
 		"elephant":
-			# Trumpet blast in its cone, the gust's wider cone and wind streaks.
+			# Monsoon Trumpet: the blast in its cone, the gust's wider cone and
+			# wind streaks, music notes riding out on it, and the rain it
+			# carries splashing down where the puddle lands.
 			for i in 3:
 				_wave(at, facing, wr * (0.55 + 0.22 * i), wa, tint, 0.5, 0.18, 0.07 * i)
 			_wave(at, facing, float(s["range"]), float(s["arc"]), Color(1, 1, 1, 0.9), 0.3, 0.3)
 			_gust(at, facing, wr, wa, 14, tint)
-			_dust(at + _v3(facing) * 1.5, 16, 4.0, DUST, 0.2, 0.6, 0.45)
+			_notes(at, facing, float(s["range"]), float(s["arc"]), 11)
+			var wet := at + _v3(facing) * float(s.get("puddle_at", 3.5))
+			_spray(wet + Vector3(0, 0.3, 0), facing, 18, 360.0, WATER)
+			_wave(wet, facing, float(s.get("puddle_radius", 2.0)), 360.0, WATER, 0.6, 0.25, 0.15)
 			return _juice(0.4, 0.03, 0.45)
 		"tiger":
 			# Bounce Bounce Pounce: each bounce a springy ring and a puff, the
@@ -415,6 +448,9 @@ func demo(animal: String, at: Vector3, facing: Vector2, t: float, head_top: floa
 					impact(impact_ev, animal)
 				"trample":
 					impact_ev["k"] = "trample"
+					impact(impact_ev, animal)
+				"fling":
+					impact_ev["k"] = "fling"
 					impact(impact_ev, animal)
 				"roll", "pass":
 					shove(at_ground + Vector3(-d3.z, 0, d3.x) * 1.3, 1.0)
@@ -1074,6 +1110,71 @@ func _feathers(at: Vector3, n: int, color := Color(1, 1, 0.97, 0.95), size := 0.
 	_burst("feather", _box_mesh(), color, 0.9, p0, v, s, 3.0, false)
 
 
+## Monsoon Trumpet's music notes: n of them (♪ and ♫) fly out through the
+## cone from the trunk, bobbing, facing the camera.
+func _notes(at: Vector3, facing: Vector2, reach: float, arc: float, n: int) -> void:
+	var base := atan2(facing.y, facing.x)
+	for i in n:
+		var ang := base + deg_to_rad(_rng.randf_range(-arc * 0.5, arc * 0.5))
+		var d := Vector3(cos(ang), 0, sin(ang))
+		var node := MeshInstance3D.new()
+		node.mesh = _note_mesh(i % 3 == 0)
+		var mat := _unshaded(NOTE_COLOURS[i % NOTE_COLOURS.size()])
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.no_depth_test = true
+		mat.render_priority = 6
+		node.material_override = mat
+		var p0 := at + d * 0.9 + Vector3(0, _rng.randf_range(1.0, 2.0), 0)
+		node.position = p0
+		add_child(node)
+		var e := {"node": node, "age": -0.03 * i, "life": NOTE_LIFE, "kind": "note", "mat": mat, "alpha": 1.0,
+			"p0": p0, "v": d * reach * _rng.randf_range(1.6, 2.3), "size": _rng.randf_range(0.7, 1.1),
+			"phase": _rng.randf() * TAU}
+		_live.append(e)
+		_update(e)
+
+
+## A music note in the xy plane (for a billboard), about 0.7 m tall: ♪ with a
+## flag, or (double) ♫, two heads under a beam. Cached.
+func _note_mesh(double: bool) -> ArrayMesh:
+	var key := "note2" if double else "note1"
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var heads: Array[float] = [0.0]
+	if double:
+		heads.append(0.42)
+	for hx in heads:
+		var hy := 0.06 if hx > 0.0 else 0.0
+		_note_head(st, Vector2(hx, hy))
+		_note_quad(st, Vector2(hx + 0.12, hy), Vector2(hx + 0.17, hy), Vector2(hx + 0.17, hy + 0.62), Vector2(hx + 0.12, hy + 0.62))
+	if double:
+		_note_quad(st, Vector2(0.12, 0.54), Vector2(0.59, 0.6), Vector2(0.59, 0.7), Vector2(0.12, 0.64))
+	else:
+		_note_quad(st, Vector2(0.12, 0.62), Vector2(0.17, 0.62), Vector2(0.36, 0.34), Vector2(0.32, 0.4))
+	var mesh := st.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+func _note_head(st: SurfaceTool, c: Vector2) -> void:
+	var n := 12
+	for i in n:
+		var a0 := TAU * i / n
+		var a1 := TAU * (i + 1) / n
+		var p0 := Vector2(cos(a0) * 0.16, sin(a0) * 0.11).rotated(0.4) + c
+		var p1 := Vector2(cos(a1) * 0.16, sin(a1) * 0.11).rotated(0.4) + c
+		st.add_vertex(Vector3(c.x, c.y, 0))
+		st.add_vertex(Vector3(p0.x, p0.y, 0))
+		st.add_vertex(Vector3(p1.x, p1.y, 0))
+
+
+func _note_quad(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> void:
+	for v in [a, b, c, a, c, d]:
+		st.add_vertex(Vector3((v as Vector2).x, (v as Vector2).y, 0))
+
+
 ## A set of moving bits drawn as one MultiMesh. g: gravity (m/s²).
 func _burst(kind: String, mesh: Mesh, color: Color, life: float, p0: PackedVector3Array, v: PackedVector3Array,
 		s: PackedFloat32Array, g: float, unshaded := true) -> void:
@@ -1136,6 +1237,14 @@ func _update(e: Dictionary) -> bool:
 				var sz := sizes[i]
 				mm.set_instance_transform(i, Transform3D(_axes(dirs[i], sz.x * grow, 1.0, sz.y), p0[i]))
 			mat.albedo_color.a = alpha * (1.0 - smoothstep(0.45, 1.0, p))
+		"note":
+			# Rides out along the blast, bobbing like a tune, then fades.
+			var drag := 2.2
+			var fly := (1.0 - exp(-drag * age)) / drag
+			node.position = (e["p0"] as Vector3) + (e["v"] as Vector3) * fly \
+				+ Vector3(0, 0.35 * sin(age * 9.0 + float(e["phase"])), 0)
+			node.scale = Vector3.ONE * float(e["size"]) * ease(clampf(age / 0.12, 0.0, 1.0), 0.4)
+			mat.albedo_color.a = alpha * (1.0 - smoothstep(0.6, 1.0, p))
 		"puff", "chunk", "line", "feather":
 			_update_bits(e, age, p)
 			var kind := String(e["kind"])

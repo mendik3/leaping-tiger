@@ -19,10 +19,10 @@ Each fighter plays as its archetype, plus one small trait and its own signature 
 
 | Fighter | Name | Archetype | Club | Trait | Signature |
 |---|---|---|---|---|---|
-| Panda | Master Bao | Heavy | Bamboo cane | Longer parry window | Rolling Ball: curls up and rolls, bowling fighters aside |
-| Bear | Captain Salmon | Heavy | Frozen salmon | Fully charged swings drain more balance | Salmon Slam: a ground pound that strikes all round |
-| Rhino | Iron Horn | Heavy | Stone pillar | Hardest to shove in sumo contact | Stampede: an unsteerable charge that launches the first fighter hit |
-| Elephant | Lao Heffalump | Heavy | Palm frond | Longest reach, slowest charge | Trumpet: a long-range cone blast that pushes without draining balance |
+| Panda | Master Bao | Heavy | Bamboo cane | Longer parry window | Dumpling Avalanche: curls up and rolls where you aim, growing; fighters it hits stick to the ball until it bounces and flings them |
+| Bear | Captain Salmon | Heavy | Frozen salmon | Fully charged swings drain more balance | Catch of the Day: casts a fishing line, hooks the first fighter it reaches, reels them in and slaps them with the salmon |
+| Rhino | Iron Horn | Heavy | Stone pillar | Hardest to shove in sumo contact | Iron Wall Charge: an unsteerable charge that plows through everyone in the way, ending in a stomp all round |
+| Elephant | Lao Heffalump | Heavy | Palm frond | Longest reach, slowest charge | Monsoon Trumpet: a cone blast of music notes that pushes without draining balance and leaves a slippery rain puddle |
 | Tiger | Tig-Hu | Medium | Golf driver | None: the baseline fighter | Bounce Bounce Pounce: three steerable bounces (E, then aim); each landing strikes all round, the last one biggest |
 | Monkey | Xiao Wukong | Medium | Bo staff | Wider swing arc | Hair Clone: vanishes for 1.3 s, leaving a decoy that pops if hit; when it reappears (or E again) the decoy spins all round |
 | Crane | Lady Lotus | Medium | Fishing rod | Longer dodge | Lotus Dance: 2 s spinning on one leg, unmovable; whoever strikes it is spun round and flung |

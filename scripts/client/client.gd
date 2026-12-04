@@ -84,6 +84,8 @@ var _wake_shots: int = 0
 var _wake_shot_at: float = -1.0
 var _cut_shots: Array[float] = []  ## --screenshot: _match_time of each Flash Cut frame still to save
 var _cut_shots_taken: int = 0
+var _burst_taken: int = 0  ## --shot-burst: frames saved so far
+var _burst_next: float = -1.0  ## --shot-burst: _match_time of the next frame
 
 # Bot brain
 var _brain := BotBrain.new()  ## --bot: the same brain the server's bots use
@@ -104,6 +106,8 @@ var _fx: Fx
 var _sig_fx: SigFx  ## each Signature's look: glyph, Shockwave, dust, ink, trails
 var _cut_fx: FlashCutFx  ## the Flash Cut's look: afterimages, ink slash, sliced flashes
 var _hair_clone := HairCloneFx.new()  ## the Monkey's Hair Clone: decoys, and hiding it from opponents
+var _fishing_line: FishingLineFx  ## the Bear's Catch of the Day: its line and float
+var _puddle_fx: PuddleFx  ## the Elephant's Monsoon Trumpet: rain puddles ("pd")
 var _sfx: Sfx
 var _music: Music
 
@@ -160,6 +164,12 @@ func _ready() -> void:
 	_sig_fx.name = "SigFx"
 	_world.add_child(_sig_fx)
 	_hair_clone.setup(_make_view, _pose)
+	_fishing_line = FishingLineFx.new()
+	_fishing_line.name = "FishingLineFx"
+	_world.add_child(_fishing_line)
+	_puddle_fx = PuddleFx.new()
+	_puddle_fx.name = "PuddleFx"
+	_world.add_child(_puddle_fx)
 	_cut_fx = FlashCutFx.new()
 	_cut_fx.name = "FlashCutFx"
 	_world.add_child(_cut_fx)
@@ -404,6 +414,7 @@ func _on_snapshot(data: Dictionary) -> void:
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
 	_hazard.apply_array(data.get("hz", []))
+	_hazard.apply_puddles(data.get("pd", PackedFloat32Array()))  # rain puddles: the own prediction slides too
 	_twists.apply_array(data.get("tw", []))
 	latest = data
 	_snaps.append(data)
@@ -641,6 +652,19 @@ func _signature_fx(ev: Dictionary) -> void:
 			_fx.tongue(at, facing, float(s.get("range", 5.0)))
 		"strike", "trample":
 			_sfx.play("impact_thud", 0.0, _rng.randf_range(0.8, 0.95))
+			if animal == "bear" and _sfx.has("bear_slap"):
+				_sfx.play("bear_slap", 0.0, _rng.randf_range(0.97, 1.03))  # Catch of the Day's salmon slap
+		"stomp":
+			# Iron Wall Charge ends in a stomp.
+			_sfx.play("rhino_stomp" if _sfx.has("rhino_stomp") else "impact_thud", 0.0, _rng.randf_range(0.95, 1.05))
+		"fling":
+			# Dumpling Avalanche bounces, flinging its riders.
+			_sfx.play("panda_bounce" if _sfx.has("panda_bounce") else "impact_thud", 0.0, _rng.randf_range(0.95, 1.05))
+		"scoop":
+			_sfx.play("impact_thud", -6.0, _rng.randf_range(1.2, 1.35))
+		"hook":
+			_fishing_line.hook(int(ev["id"]), int(ev["to"]))
+			_sfx.play("bear_hook" if _sfx.has("bear_hook") else "impact_thud", -2.0, _rng.randf_range(0.97, 1.03))
 		"land":
 			_sfx.play("impact_thud", -3.0, 1.05)
 		"pop":
@@ -954,6 +978,7 @@ func _process(delta: float) -> void:
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt)
 			_flash_cut_look(id, view, me.state)
 			_hair_clone.look(id, view, me.state, me.animal, true)
+			_fishing_line.look(id, view, me.state, me.state_time, me.animal, _views)
 			_sig_fx.light_look(id, view, me.animal, me.sig_buff, me.slow_time, delta)
 			continue
 		var pa := _fighter_array(a, id)
@@ -986,9 +1011,12 @@ func _process(delta: float) -> void:
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt)
 		_flash_cut_look(id, view, int(src[9]))
 		_hair_clone.look(id, view, int(src[9]), _animal_of(id), _is_teammate(id))
+		_fishing_line.look(id, view, int(src[9]), st, _animal_of(id), _views)
 		_sig_fx.light_look(id, view, _animal_of(id), float(src[18]) if src.size() > 18 else 0.0,
 			float(src[19]) if src.size() > 19 else 0.0, delta)
 	_hair_clone.update(latest.get("cl", []), _animal_of, delta)
+	_fishing_line.finish()
+	_puddle_fx.update(_hazard.puddles, lerpf(float(a["ft"]), float(b["ft"]), t), delta)
 	_sig_fx.cheese(latest.get("ch", []), delta)
 	# Low Balance flushes the fur red (BalanceTint), over _pose's flashes.
 	for fa in latest["f"]:
@@ -1310,7 +1338,7 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 			_pose(view, spot, Vector2(-spot.x, -spot.z).normalized(), Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		_:
 			var sig := Rules.signature(animal)
-			var dur := float(sig.get("time", 0.5))
+			var dur := float(sig.get("time", 0.5)) + float(sig.get("stomp_time", 0.0))
 			var pos := spot
 			match String(sig.get("kind", "")):
 				"buff":
@@ -1381,7 +1409,26 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 
 
 ## --screenshot <dir>: save a frame 2s, 6s and 12s into each match (debugging).
+## --shot-burst T[,N]: instead, N frames (default 8) a fifteenth of a second apart
+## from T seconds in, once a fighter is on the move (fighters walking through the
+## match camera), then quit.
 func _maybe_screenshot() -> void:
+	if opts.has("screenshot") and opts.has("shot-burst"):
+		var spec := String(opts["shot-burst"]).split(",")
+		if _burst_next < 0.0:
+			_burst_next = float(spec[0])
+		var walking := _burst_taken > 0
+		for id: int in _views:
+			walking = walking or FighterMotion.of(_views[id] as Node3D).speed > 2.0
+		if _match_time >= _burst_next and walking:
+			_burst_taken += 1
+			_burst_next = _match_time + 1.0 / 15.0
+			var bpath := "%s/zoon_walk_%d.png" % [String(opts["screenshot"]), _burst_taken]
+			get_viewport().get_texture().get_image().save_png(bpath)
+			print("[client] screenshot saved to %s" % bpath)
+			if _burst_taken >= (int(spec[1]) if spec.size() > 1 else 8):
+				get_tree().quit()
+		return
 	if opts.has("screenshot") and _wake_shot_at >= 0.0 and _match_time >= _wake_shot_at:
 		_wake_shot_at = -1.0
 		_wake_shots += 1
@@ -3104,6 +3151,9 @@ func _clear_views() -> void:
 		(_views[id] as Node3D).queue_free()
 	_views.clear()
 	_hair_clone.clear()
+	if _fishing_line != null:
+		_fishing_line.clear()
+		_puddle_fx.clear()
 
 
 func _build_world() -> void:

@@ -671,6 +671,8 @@ const DEFAULT_ANIMAL := "panda"
 #           touches take a strike. `steer`: facing follows the aim. `stop`:
 #           the dash ends at the first fighter it strikes. `side`: knocks them
 #           aside rather than straight ahead, with `side_forward` of forward in it.
+#           `carry` (Panda): grows, carries whoever it strikes, bounces and
+#           flings them. `stomp_time` (Rhino): ends standing in a stomp.
 #   leap    a jump `distance` metres along facing (negative = backwards) that
 #           lands after `time`. `untouchable` while airborne. With `land_arc`,
 #           strikes fighters in front within `land_range` on landing.
@@ -722,21 +724,64 @@ const DEFAULT_ANIMAL := "panda"
 # Strike strength is given like a swing: `charge` (0..1), `drain` (balance
 # drain multiplier) and `lift` (knockback lift multiplier). A Parry catches a
 # signature strike just like a swing and turns it back on the attacker.
-# `about` is the line the Room's fighter select shows for it.
+# `about` is the line the Room's fighter select shows for it. `bot_range`: a
+# Bot uses it only with an opponent this close (BotBrain.SIG_RANGE if unset).
 const SIGNATURE_STRIKE_PAD := 0.2  ## extra contact distance for dash strikes
 ## Share of a knockback's speed that Duck's Flap keeps, and how fast (m/s per
 ## second) the flap steers toward the move stick.
 const FLAP_KEEP := 0.25
 const FLAP_STEER_ACCEL := 20.0
+## Dumpling Avalanche (Panda): the riders are held this far out from the
+## ball's edge, and the ball's bounce throws it this much up (share of
+## `bounce`). A ball whose edge reaches the Arena's edge bounces back in.
+const ROLL_RIDE_GAP := 0.05
+const ROLL_BOUNCE_LIFT := 0.9
+## Catch of the Day (Bear): how high (m) a hooked fighter swings as it is reeled in.
+const REEL_ARC := 0.6
+## Monsoon Trumpet's rain puddle (Elephant): in it a fighter's walking speed
+## changes by at most PUDDLE_GRIP m/s per second (it slides on, like ice), and
+## knockback slides with PUDDLE_FRICTION_MULT of the usual friction. It is
+## terrain: every fighter slides in it, the elephant and its teammates too. At
+## most PUDDLE_MAX lie on the Arena at once (the oldest dries up first).
+const PUDDLE_GRIP := 7.0
+const PUDDLE_FRICTION_MULT := 0.2
+const PUDDLE_MAX := 4
 const SIGNATURES := {
-	"panda": {"name": "Rolling Ball", "about": "curls up and rolls where you aim, bowling fighters aside", "kind": "dash", "cooldown": 7.0, "time": 0.6,
-		"speed": 10.0, "steer": true, "side": true, "side_forward": 0.5, "charge": 0.55, "drain": 0.6, "lift": 0.6},
-	"bear": {"name": "Salmon Slam", "about": "a ground pound that strikes everyone all round", "kind": "strike", "cooldown": 8.0, "time": 0.7,
-		"windup": 0.35, "range": 3.0, "arc": 360.0, "charge": 0.55, "drain": 1.0, "lift": 1.4},
-	"rhino": {"name": "Stampede", "about": "an unsteerable charge that launches the first fighter it hits", "kind": "dash", "cooldown": 8.0, "time": 0.75,
-		"speed": 13.0, "steer": false, "stop": true, "charge": 1.0, "drain": 1.0, "lift": 1.0},
-	"elephant": {"name": "Trumpet", "about": "a long-range cone blast that pushes without draining balance", "kind": "strike", "cooldown": 7.0, "time": 0.75,
-		"windup": 0.4, "range": 5.0, "arc": 70.0, "charge": 0.5, "drain": 0.0, "lift": 0.5},
+	# Dumpling Avalanche: a steerable roll that grows (`grow`: its size at the end,
+	# 1 = the panda's own), picking up every fighter it touches (`carry`): the
+	# pick-up is a light Signature strike (charge, drain, lift), after which they
+	# ride stuck to the ball until it bounces (`bounce`: m/s it hops back off the
+	# Arena's edge, a solid, or at the end of its time) and flings them on
+	# (fling_charge, fling_drain, fling_lift). See ROLL_*.
+	"panda": {"name": "Dumpling Avalanche", "about": "curls up and rolls where you aim, growing as it rolls; whoever it hits sticks to the ball until it bounces and flings them",
+		"kind": "dash", "cooldown": 8.0, "time": 1.0, "speed": 9.0, "steer": true, "carry": true, "grow": 1.8, "bounce": 4.0,
+		"charge": 0.2, "drain": 0.4, "lift": 0.3, "fling_charge": 0.7, "fling_drain": 0.8, "fling_lift": 1.1, "bot_range": 6.0},
+	# Catch of the Day: a strike whose `windup` is the salmon slap (range, arc,
+	# charge, drain, lift). Before it, at `cast_at` the line flies out along the
+	# facing at `line_speed` up to `line_range`; the first opponent within
+	# `line_width` of it is hooked (a light Signature strike: hook_charge,
+	# hook_drain, hook_lift; a Parry catches it) and reeled in to stand
+	# `reel_gap` m in front of the bear just as the slap lands.
+	"bear": {"name": "Catch of the Day", "about": "casts a fishing line where you aim, hooks the first fighter it reaches, reels them in and slaps them with the salmon",
+		"kind": "strike", "cooldown": 8.0, "time": 1.15, "windup": 0.85, "range": 2.2, "arc": 120.0,
+		"charge": 0.8, "drain": 1.0, "lift": 1.0, "cast_at": 0.2, "line_speed": 28.0, "line_range": 7.0, "line_width": 0.5,
+		"hook_charge": 0.15, "hook_drain": 0.3, "hook_lift": 0.0, "reel_gap": 0.35, "bot_range": 6.5},
+	# Iron Wall Charge: an unsteerable dash that plows through (`side` with a
+	# strong `side_forward`, no `stop`): each fighter in the way is struck once
+	# and shoved aside and forward. When the charge ends (its time is up or a
+	# solid stops it) the rhino stands `stomp_time` and stomps, striking every
+	# opponent within `stomp_range` all round (stomp_charge, stomp_drain,
+	# stomp_lift) that the charge did not already plow.
+	"rhino": {"name": "Iron Wall Charge", "about": "an unsteerable charge that plows through everyone in its way, then a stomp that knocks back everyone around",
+		"kind": "dash", "cooldown": 8.0, "time": 0.55, "speed": 12.0, "steer": false, "side": true, "side_forward": 1.2,
+		"charge": 0.7, "drain": 0.8, "lift": 0.8, "stomp_time": 0.3, "stomp_range": 2.4,
+		"stomp_charge": 0.6, "stomp_drain": 0.8, "stomp_lift": 1.2, "bot_range": 6.0},
+	# Monsoon Trumpet: a cone strike that drains no balance, then a rain puddle
+	# (`puddle_radius` m) lands `puddle_at` m ahead for `puddle_time` s. In it
+	# every fighter slides (Rules.PUDDLE_*, Hazard.slippery()).
+	"elephant": {"name": "Monsoon Trumpet", "about": "a long cone blast of music that pushes without draining balance and leaves a slippery rain puddle where it lands",
+		"kind": "strike", "cooldown": 8.0, "time": 0.75, "windup": 0.4, "range": 5.0, "arc": 70.0,
+		"charge": 0.62, "drain": 0.0, "lift": 0.55, "puddle_at": 3.8, "puddle_radius": 2.2, "puddle_time": 4.0, "bot_range": 5.0},
 	"tiger": {"name": "Bounce Bounce Pounce", "about": "three steerable bounces, each landing striking all round; the last is the big one",
 		"kind": "bounce", "cooldown": 7.0, "time": 1.35, "hops": [
 			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
@@ -780,7 +825,7 @@ const SIGNATURES := {
 # KNOCKBACK_MAX (9), so a shockwave alone cannot ring out a steady fighter
 # that is not already near the edge.
 #   at      when it fires: "impact" (the strike lands / the leap lands / the
-#           burrow pops up), "start" (the move begins), "trample" (the dash
+#           burrow pops up / Rhino's stomp), "fling" (Panda's ball bounces, flinging its riders), "start" (the move begins), "trample" (the dash
 #           stops on the fighter it struck), "roll" (every tick of a dash, to
 #           fighters brushed beside the path), "pass" (every tick of a ghost
 #           buff, to fighters slipped through). "roll" and "pass" shove each
@@ -798,13 +843,14 @@ const SHOCK_MAX_HEIGHT := 0.3
 ## A "roll" or "pass" shockwave shoves aside with this much of forward in it.
 const SHOCK_ASIDE_FORWARD := 0.3
 const SHOCKWAVES := {
-	# Rolling Ball: fighters brushed beside the roll are bowled aside too.
-	"panda": {"at": "roll", "range": 1.2, "arc": 360.0, "speed": 4.0, "lift": 0.35, "drain": 4.0},
-	# Salmon Slam: an aftershock rolls out past the slam itself, to 5 m.
-	"bear": {"at": "impact", "range": 5.0, "arc": 360.0, "speed": 5.0, "lift": 0.6, "drain": 6.0},
-	# Stampede: the rhino tramples on the spot it stops, scattering the rest.
-	"rhino": {"at": "trample", "range": 2.6, "arc": 360.0, "speed": 5.0, "lift": 0.5, "drain": 6.0},
-	# Trumpet: a wide gust behind the blast, further and weaker, no drain.
+	# Dumpling Avalanche: as the ball bounces, a puff of flour and steam
+	# bursts off it, shoving the fighters around (not those it flings).
+	"panda": {"at": "fling", "range": 3.0, "arc": 360.0, "speed": 4.5, "lift": 0.4, "drain": 4.0},
+	# Catch of the Day: the slap sprays river water all round, to 4.5 m.
+	"bear": {"at": "impact", "range": 4.5, "arc": 360.0, "speed": 5.0, "lift": 0.5, "drain": 6.0},
+	# Iron Wall Charge: the stomp's tremor rolls out past the stomp itself.
+	"rhino": {"at": "impact", "range": 4.0, "arc": 360.0, "speed": 5.0, "lift": 0.5, "drain": 6.0},
+	# Monsoon Trumpet: a wide gust behind the blast, further and weaker, no drain.
 	"elephant": {"at": "impact", "range": 7.0, "arc": 120.0, "speed": 4.5, "lift": 0.15, "drain": 0.0},
 	# Bounce Bounce Pounce: the last, biggest landing thumps out past its strike.
 	"tiger": {"at": "impact", "range": 3.6, "arc": 360.0, "speed": 4.5, "lift": 0.5, "drain": 5.0},

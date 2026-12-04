@@ -73,23 +73,22 @@ func test_swings_crack_the_ice_into_a_hole() -> void:
 
 
 func test_spin_and_signature_crack_deeper() -> void:
-	print("frozen pond thin ice: a spin cracks %d, a Bear's slam %d" % [Rules.ICE_CRACK_SPIN, Rules.ICE_CRACK_SIGNATURE])
+	print("frozen pond thin ice: a spin cracks %d, a Rhino's stomp %d" % [Rules.ICE_CRACK_SPIN, Rules.ICE_CRACK_SIGNATURE])
 	var sim := _at_patch(1)
 	var full := int(ceilf((sim.fighters[1] as Fighter).stat("charge_time") * Rules.TICK_RATE)) + 2
 	t.swing_at(sim, full, _spot(1).normalized())
 	t.check(_cracks(sim.hazard, 1) == Rules.ICE_CRACK_SPIN, "spin: %d" % _cracks(sim.hazard, 1))
-	var bear := RoundSim.new()
-	bear.setup([{"id": 1, "animal": "bear"}, {"id": 2, "animal": "tiger"}], ID)
-	(bear.fighters[1] as Fighter).pos = Vector3.ZERO
-	(bear.fighters[2] as Fighter).pos = Vector3(0, 0, 7)
-	bear.phase = RoundSim.Phase.FIGHT
-	t.use_sig(bear)
-	t.run(bear, int(float(Rules.signature("bear")["windup"]) * Rules.TICK_RATE) + 1)
+	var stomp := RoundSim.new()
+	stomp.setup([{"id": 1, "animal": "rhino"}, {"id": 2, "animal": "tiger"}], ID)
+	(stomp.fighters[1] as Fighter).pos = Vector3.ZERO
+	(stomp.fighters[2] as Fighter).pos = Vector3(0, 0, 7)
+	stomp.phase = RoundSim.Phase.FIGHT
+	t.rhino_stomp(stomp)
 	var all := true
 	for i in Rules.ICE_THIN_SPOTS.size():
-		if _cracks(bear.hazard, i) != Rules.ICE_CRACK_SIGNATURE:
+		if _cracks(stomp.hazard, i) != Rules.ICE_CRACK_SIGNATURE:
 			all = false
-	t.check(all, "the slam from the middle cracks every patch by %d (not again by its aftershock)" % Rules.ICE_CRACK_SIGNATURE)
+	t.check(all, "the stomp in the middle cracks every patch by %d (not again by its tremor)" % Rules.ICE_CRACK_SIGNATURE)
 	t.done()
 
 
