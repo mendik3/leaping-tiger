@@ -144,6 +144,16 @@ static func build_body(body: Node3D, animal: String, variant: String, color: Col
 		if n != null:
 			n.visible = false
 			FighterFace.extra(body, k, n)
+	# Face extras FighterFace moves or shows ("shades", "sweat", "bill", "jaw", "blush"):
+	# .rig.json "extras" maps each to the name of its node in the .glb.
+	var ex: Dictionary = inf.get("extras", {})
+	for k: String in ex:
+		var n := body.find_child(String(ex[k]), true, false) as Node3D
+		if n == null:
+			continue
+		if k == "sweat" or k == "blush":
+			n.visible = false
+		FighterFace.extra(body, k, n)
 	return float(inf["head_top"])
 
 
