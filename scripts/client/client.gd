@@ -103,6 +103,8 @@ var _fx: Fx
 var _sig_fx: SigFx  ## each Signature's look: glyph, Shockwave, dust, ink, trails
 var _cut_fx: FlashCutFx  ## the Flash Cut's look: afterimages, ink slash, sliced flashes
 var _hair_clone := HairCloneFx.new()  ## the Monkey's Hair Clone: decoys, and hiding it from opponents
+var _fishing_line: FishingLineFx  ## the Bear's Catch of the Day: its line and float
+var _puddle_fx: PuddleFx  ## the Elephant's Monsoon Trumpet: rain puddles ("pd")
 var _sfx: Sfx
 var _music: Music
 
@@ -159,6 +161,12 @@ func _ready() -> void:
 	_sig_fx.name = "SigFx"
 	_world.add_child(_sig_fx)
 	_hair_clone.setup(_make_view, _pose)
+	_fishing_line = FishingLineFx.new()
+	_fishing_line.name = "FishingLineFx"
+	_world.add_child(_fishing_line)
+	_puddle_fx = PuddleFx.new()
+	_puddle_fx.name = "PuddleFx"
+	_world.add_child(_puddle_fx)
 	_cut_fx = FlashCutFx.new()
 	_cut_fx.name = "FlashCutFx"
 	_world.add_child(_cut_fx)
@@ -403,6 +411,7 @@ func _on_snapshot(data: Dictionary) -> void:
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
 	_hazard.apply_array(data.get("hz", []))
+	_hazard.apply_puddles(data.get("pd", PackedFloat32Array()))  # rain puddles: the own prediction slides too
 	_twists.apply_array(data.get("tw", []))
 	latest = data
 	_snaps.append(data)
@@ -636,6 +645,19 @@ func _signature_fx(ev: Dictionary) -> void:
 			_fx.tongue(at, facing, float(s.get("range", 5.0)))
 		"strike", "trample":
 			_sfx.play("impact_thud", 0.0, _rng.randf_range(0.8, 0.95))
+			if animal == "bear" and _sfx.has("bear_slap"):
+				_sfx.play("bear_slap", 0.0, _rng.randf_range(0.97, 1.03))  # Catch of the Day's salmon slap
+		"stomp":
+			# Iron Wall Charge ends in a stomp.
+			_sfx.play("rhino_stomp" if _sfx.has("rhino_stomp") else "impact_thud", 0.0, _rng.randf_range(0.95, 1.05))
+		"bounce":
+			# Dumpling Avalanche bounces, flinging its riders.
+			_sfx.play("panda_bounce" if _sfx.has("panda_bounce") else "impact_thud", 0.0, _rng.randf_range(0.95, 1.05))
+		"scoop":
+			_sfx.play("impact_thud", -6.0, _rng.randf_range(1.2, 1.35))
+		"hook":
+			_fishing_line.hook(int(ev["id"]), int(ev["to"]))
+			_sfx.play("bear_hook" if _sfx.has("bear_hook") else "impact_thud", -2.0, _rng.randf_range(0.97, 1.03))
 		"land":
 			_sfx.play("impact_thud", -3.0, 1.05)
 		"pop":
@@ -870,6 +892,7 @@ func _process(delta: float) -> void:
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt)
 			_flash_cut_look(id, view, me.state)
 			_hair_clone.look(id, view, me.state, me.animal, true)
+			_fishing_line.look(id, view, me.state, me.state_time, me.animal, _views)
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -901,7 +924,10 @@ func _process(delta: float) -> void:
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt)
 		_flash_cut_look(id, view, int(src[9]))
 		_hair_clone.look(id, view, int(src[9]), _animal_of(id), _is_teammate(id))
+		_fishing_line.look(id, view, int(src[9]), st, _animal_of(id), _views)
 	_hair_clone.update(latest.get("cl", []), _animal_of, delta)
+	_fishing_line.finish()
+	_puddle_fx.update(_hazard.puddles, lerpf(float(a["ft"]), float(b["ft"]), t), delta)
 	# Low Balance flushes the fur red (BalanceTint), over _pose's flashes.
 	for fa in latest["f"]:
 		var tv: Node3D = _views.get(int(fa[0]))
@@ -1222,7 +1248,7 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 			_pose(view, spot, Vector2(-spot.x, -spot.z).normalized(), Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		_:
 			var sig := Rules.signature(animal)
-			var dur := float(sig.get("time", 0.5))
+			var dur := float(sig.get("time", 0.5)) + float(sig.get("stomp_time", 0.0))
 			var pos := spot
 			match String(sig.get("kind", "")):
 				"buff":
@@ -2956,6 +2982,9 @@ func _clear_views() -> void:
 		(_views[id] as Node3D).queue_free()
 	_views.clear()
 	_hair_clone.clear()
+	if _fishing_line != null:
+		_fishing_line.clear()
+		_puddle_fx.clear()
 
 
 func _build_world() -> void:

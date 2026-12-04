@@ -19,6 +19,11 @@ extends RefCounted
 const DIR := "res://scripts/shared/hazards/%s.gd"
 
 var arena_id: String = Rules.DEFAULT_ARENA
+## Rain puddles left by Elephant's Monsoon Trumpet (Rules.PUDDLE_*), on any
+## arena: [[x, z, radius, fight_time it dries up], ...]. RoundSim lays and dries
+## them on the server; clients get them in the snapshot ("pd") so slippery()
+## predicts the same as the server. Gone with the hazard at the end of a Round.
+var puddles: Array = []
 
 
 ## The hazard for an arena id: its own subclass if there is one, else no hazard.
@@ -49,6 +54,34 @@ func friction_mult(_pos: Vector3) -> float:
 ## Ground drift in m/s (x, z) added while standing or walking here (a slope).
 func drift(_pos: Vector3) -> Vector2:
 	return Vector2.ZERO
+
+
+## The puddles for the snapshot ("pd"): flat [x, z, radius, dries, ...], 16
+## bytes each.
+func puddles_to_packed() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for p: Array in puddles:
+		out.append_array(PackedFloat32Array([float(p[0]), float(p[1]), float(p[2]), float(p[3])]))
+	return out
+
+
+## The snapshot's puddles ("pd", see puddles_to_packed), on a client.
+func apply_puddles(packed: PackedFloat32Array) -> void:
+	puddles.clear()
+	for i in range(0, packed.size() - 3, 4):
+		puddles.append([packed[i], packed[i + 1], packed[i + 2], packed[i + 3]])
+
+
+## Whether this spot is in a rain puddle (see puddles): Fighter.step() makes a
+## fighter there slide. A movement hook, but on the base class, so subclasses
+## need not call it.
+func slippery(pos: Vector3) -> bool:
+	for p: Array in puddles:
+		var dx := pos.x - float(p[0])
+		var dz := pos.z - float(p[1])
+		if dx * dx + dz * dz <= float(p[2]) * float(p[2]):
+			return true
+	return false
 
 
 ## Pushes a fighter of this radius out of anything solid; returns the new spot.

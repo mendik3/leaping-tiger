@@ -317,21 +317,20 @@ func test_bamboo_spins_and_signatures_cut_deeper() -> void:
 	var full := int(ceilf((spin.fighters[1] as Fighter).stat("charge_time") * Rules.TICK_RATE)) + 2
 	_chop(spin, Vector2(1, 0), full)
 	t.check(_cuts(spin.hazard, 4) == Rules.STALK_CUT_SPIN, "a full-charge spin cuts %d" % _cuts(spin.hazard, 4))
-	# Bear's Salmon Slam: its strike cuts what it reaches, its aftershock
-	# chips what lies beyond, and no cluster is cut by both.
+	# Rhino's stomp: its strike cuts what it reaches, its tremor chips what
+	# lies beyond, and no cluster is cut by both.
 	var sim := RoundSim.new()
-	sim.setup([{"id": 1, "animal": "bear"}, {"id": 2, "animal": "tiger"}], ARENA)
-	var bear: Fighter = sim.fighters[1]
-	bear.pos = Vector3(0.5, 0, 0)
-	(sim.fighters[2] as Fighter).pos = Vector3(-6.5, 0, 0)
+	sim.setup([{"id": 1, "animal": "rhino"}, {"id": 2, "animal": "tiger"}], ARENA)
+	var rhino: Fighter = sim.fighters[1]
+	rhino.pos = Vector3(2.0, 0, -1.5)
+	(sim.fighters[2] as Fighter).pos = Vector3(-6.5, 0, 6.0)
 	sim.phase = RoundSim.Phase.FIGHT
-	t.use_sig(sim)
-	t.run(sim, int(float(Rules.signature("bear")["windup"]) * Rules.TICK_RATE) + 1)
-	var slam := float(Rules.signature("bear")["range"])
-	var wave := float(Rules.shockwave("bear")["range"])
+	t.rhino_stomp(sim)
+	var slam := float(Rules.signature("rhino")["stomp_range"])
+	var wave := float(Rules.shockwave("rhino")["range"])
 	var seen := {Rules.STALK_CUT_SIGNATURE: 0, Rules.STALK_CUT_SHOCKWAVE: 0}
 	for i in Rules.STALK_SPOTS.size():
-		var d := Vector2(bear.pos.x, bear.pos.z).distance_to(_spot(i))
+		var d := Vector2(rhino.pos.x, rhino.pos.z).distance_to(_spot(i))
 		var want := 0
 		if d < slam + _radius(i):
 			want = Rules.STALK_CUT_SIGNATURE
@@ -341,7 +340,7 @@ func test_bamboo_spins_and_signatures_cut_deeper() -> void:
 			seen[want] = int(seen[want]) + 1
 		t.check(_cuts(sim.hazard, i) == want, "cluster %d, %.1fm away: %d cut(s), want %d" % [i, d, _cuts(sim.hazard, i), want])
 	t.check(int(seen[Rules.STALK_CUT_SIGNATURE]) > 0 and int(seen[Rules.STALK_CUT_SHOCKWAVE]) > 0,
-		"the slam reached some clusters and the aftershock others")
+		"the stomp reached some clusters and the tremor others")
 	t.done()
 
 

@@ -58,10 +58,21 @@ func _init() -> void:
 		test_every_animal_has_a_signature,
 		test_signature_cooldown,
 		test_signature_cancels_charge,
-		test_sig_panda_rolls_fighters_aside,
-		test_sig_bear_slam_hits_all_round,
-		test_sig_rhino_stampede_stops_at_first_hit,
-		test_sig_elephant_trumpet_pushes_without_drain,
+		test_sig_panda_avalanche_carries_then_flings,
+		test_sig_panda_avalanche_bounces_off_the_edge,
+		test_sig_panda_avalanche_is_parried,
+		test_sig_panda_avalanche_spares_teammates,
+		test_sig_bear_catch_hooks_reels_and_slaps,
+		test_sig_bear_line_misses_off_its_aim,
+		test_sig_bear_hook_is_parried,
+		test_sig_bear_line_passes_teammates,
+		test_sig_rhino_iron_wall_plows_through_and_stomps,
+		test_sig_rhino_solid_cuts_the_charge_to_a_stomp,
+		test_sig_rhino_charge_spares_teammates,
+		test_sig_elephant_monsoon_pushes_and_lays_a_puddle,
+		test_puddle_makes_fighters_slide,
+		test_puddle_sync_and_prediction_replay,
+		test_heavy_signature_bots,
 		test_sig_tiger_pounce_lands_and_strikes,
 		test_sig_monkey_hair_clone_vanishes_untouchable,
 		test_sig_monkey_decoy_pops_without_hurting_the_monkey,
@@ -113,8 +124,8 @@ func _init() -> void:
 		test_shockwave_never_smashes,
 		test_shockwave_elephant_gust_is_a_cone,
 		test_shockwave_frog_lane_tugs_the_others,
-		test_shockwave_rhino_tramples_bystanders,
-		test_shockwave_panda_bowls_and_mouse_trips,
+		test_shockwave_rhino_stomp_tremor,
+		test_shockwave_panda_bounce_and_mouse_trips,
 		test_shockwave_rabbit_mound_pops_up,
 		test_shockwave_start_waves,
 		test_round_mist_clears_before_the_fight,
@@ -837,6 +848,18 @@ func use_sig(sim: RoundSim, aim := Vector2(0, -1), move := Vector2.ZERO) -> void
 	sim.step({1: frame(move, aim, false, false, false, true)})
 
 
+## Fighter 1, a Rhino, stomps where it stands this tick: its Iron Wall Charge
+## starts and is cut short at once, as if a solid had stopped it.
+func rhino_stomp(sim: RoundSim) -> void:
+	var r: Fighter = sim.fighters[1]
+	var at := r.pos
+	use_sig(sim)
+	r.pos = at
+	r.vel = Vector3.ZERO
+	r.state_time = float(Rules.signature("rhino")["time"]) - Rules.DT * 0.5
+	sim.step({})
+
+
 ## Steps the round n ticks with fighter 1 holding the given move and aim.
 func run(sim: RoundSim, n: int, move := Vector2.ZERO, aim := Vector2.ZERO) -> void:
 	for i in n:
@@ -872,7 +895,7 @@ func test_signature_cooldown() -> void:
 	use_sig(sim)
 	check(bear.state == Fighter.State.SIGNATURE, "bear starts its signature")
 	check(is_equal_approx(bear.sig_cooldown, float(Rules.signature("bear")["cooldown"])), "cooldown starts with the move")
-	run(sim, 30)
+	run(sim, int(float(Rules.signature("bear")["time"]) * Rules.TICK_RATE) + 2)
 	use_sig(sim)
 	check(bear.state != Fighter.State.SIGNATURE, "pressing again during the cooldown does nothing")
 	run(sim, int(float(Rules.signature("bear")["cooldown"]) * Rules.TICK_RATE))
@@ -893,65 +916,388 @@ func test_signature_cancels_charge() -> void:
 	done()
 
 
-func test_sig_panda_rolls_fighters_aside() -> void:
-	print("signature: Panda's Rolling Ball bowls fighters aside")
-	var sim := duel("panda", "tiger", Vector3(0, 0, 3), Vector3(0.4, 0, 0))
+# --- Heavy Signatures: Dumpling Avalanche, Catch of the Day, Iron Wall Charge, Monsoon Trumpet
+
+## Steps sim one tick with fighter 1 aiming `aim` (and the given extra inputs);
+## returns the hit events fighter 1 dealt this tick.
+func tick_hits(sim: RoundSim, aim := Vector2(0, -1), more := {}) -> Array:
+	var inputs := {1: frame(Vector2.ZERO, aim)}
+	inputs.merge(more, true)
+	sim.step(inputs)
+	return hits_by(sim, 1)
+
+
+func sig_fx_of(sim: RoundSim, kind: String) -> Array:
+	return sim.events.filter(func(e: Dictionary) -> bool: return String(e["t"]) == "sig_fx" and String(e["k"]) == kind)
+
+
+func test_sig_panda_avalanche_carries_then_flings() -> void:
+	print("signature: Panda's Dumpling Avalanche grows, carries who it hits, then bounces and flings them")
+	var sim := duel("panda", "tiger", Vector3(0, 0, 4), Vector3(0.3, 0, 1.5))
+	var p: Fighter = sim.fighters[1]
 	var t: Fighter = sim.fighters[2]
 	use_sig(sim)
-	var struck := false
-	for i in 10:
-		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
-		if t.state == Fighter.State.KNOCKBACK and not struck:
-			struck = true
-			check(t.vel.x > absf(t.vel.z) * 1.2, "knocked off to the side it stood on (vel %s)" % str(t.vel))
-	check(struck, "the tiger in its path is struck")
-	check((sim.fighters[1] as Fighter).pos.z < 0.0, "the panda rolls on through")
+	var picked := -1
+	var stuck := true
+	var grew := false
+	var bounced := false
+	for i in 60:
+		tick_hits(sim)
+		if picked < 0 and t.state == Fighter.State.KNOCKBACK:
+			picked = i
+		if p.state == Fighter.State.SIGNATURE and picked >= 0:
+			var gap := flat(t.pos - p.pos).length() - p.stat("radius") * p.roll_size() - t.stat("radius")
+			stuck = stuck and t.state == Fighter.State.KNOCKBACK and absf(gap - Rules.ROLL_RIDE_GAP) < 0.05 \
+				and absf(t.vel.z - p.vel.z) < 0.01
+			grew = grew or p.roll_size() > 1.4
+		if not sig_fx_of(sim, "bounce").is_empty():
+			bounced = true
+			check(t.vel.z < -6.0, "the rider is flung on the way the ball rolled (vel z %.1f)" % t.vel.z)
+			check(p.state == Fighter.State.KNOCKBACK and p.vel.z > 0.0, "the panda hops back off its bounce")
+			break
+	check(picked >= 0 and picked < 8, "the tiger in its path is picked up (tick %d)" % picked)
+	check(stuck, "and rides stuck to the ball's edge, moving with it")
+	check(grew, "the ball grows as it rolls")
+	check(bounced, "its time up, the ball bounces")
+	check(t.balance < Rules.BALANCE_MAX - 15.0, "the pick-up and the fling cost balance (%.1f)" % t.balance)
+	run(sim, 60)
+	check(p.state == Fighter.State.NORMAL and p.is_in(), "the panda lands on its feet")
 	done()
 
 
-func test_sig_bear_slam_hits_all_round() -> void:
-	print("signature: Bear's Salmon Slam strikes all round")
+func test_sig_panda_avalanche_bounces_off_the_edge() -> void:
+	print("signature: the ball bounces back off the Arena's edge, flinging its rider over it")
+	var sim := duel("panda", "tiger", Vector3(0, 0, -3), Vector3(0, 0, -5))
+	var p: Fighter = sim.fighters[1]
+	use_sig(sim)
+	for i in 120:
+		tick_hits(sim)
+	check(sim.ringout_times.has(2), "the rider goes over the edge")
+	check(not sim.ringout_times.has(1) and p.is_in() and flat(p.pos).length() < Rules.ARENA_RADIUS - 0.5,
+		"the panda bounced back in (at %.1f m)" % flat(p.pos).length())
+	done()
+
+
+func test_sig_panda_avalanche_is_parried() -> void:
+	print("signature: a Parry stops the ball and throws the panda back")
+	var sim := duel("panda", "tiger", Vector3(0, 0, 4), Vector3(0, 0, 1.5))
+	var p: Fighter = sim.fighters[1]
+	var t: Fighter = sim.fighters[2]
+	use_sig(sim)
+	tick_hits(sim, Vector2(0, -1), {2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
+	var parried := false
+	for i in 10:
+		tick_hits(sim)
+		parried = parried or has_event(sim, "parry")
+	check(parried and p.state == Fighter.State.KNOCKBACK and p.vel.z > 0.0, "the panda is thrown back")
+	check(t.balance == Rules.BALANCE_MAX and t.state != Fighter.State.KNOCKBACK, "the parrying tiger is untouched")
+	done()
+
+
+func test_sig_panda_avalanche_spares_teammates() -> void:
+	print("teams: the ball rolls past a teammate beside its path and picks up the opponent")
 	var sim := RoundSim.new()
-	sim.setup([{"id": 1, "animal": "bear"}, {"id": 2, "animal": "tiger"}, {"id": 3, "animal": "tiger"}, {"id": 4, "animal": "tiger"}])
-	(sim.fighters[1] as Fighter).pos = Vector3.ZERO
-	(sim.fighters[2] as Fighter).pos = Vector3(0, 0, -2)
-	(sim.fighters[3] as Fighter).pos = Vector3(0, 0, 2)
-	(sim.fighters[4] as Fighter).pos = Vector3(6.5, 0, 0)  # past the slam and its aftershock
+	sim.setup([{"id": 1, "animal": "panda", "team": 0}, {"id": 2, "animal": "tiger", "team": 0},
+		{"id": 3, "animal": "tiger", "team": 1}])
+	(sim.fighters[1] as Fighter).pos = Vector3(0, 0, 4)
+	(sim.fighters[2] as Fighter).pos = Vector3(1.2, 0, 1.5)
+	(sim.fighters[3] as Fighter).pos = Vector3(0, 0, -1.0)
 	sim.phase = RoundSim.Phase.FIGHT
 	use_sig(sim)
-	run(sim, int(0.35 * Rules.TICK_RATE) + 1)
-	var front: Fighter = sim.fighters[2]
-	var back: Fighter = sim.fighters[3]
-	check(front.state == Fighter.State.KNOCKBACK and front.vel.z < 0.0, "the fighter in front flies forward")
-	check(back.state == Fighter.State.KNOCKBACK and back.vel.z > 0.0, "the fighter behind flies backward")
-	check((sim.fighters[4] as Fighter).state == Fighter.State.NORMAL, "a fighter out of range is untouched")
+	var carried_opp := false
+	for i in 20:
+		tick_hits(sim)
+		carried_opp = carried_opp or (sim.fighters[3] as Fighter).state == Fighter.State.KNOCKBACK
+	var mate: Fighter = sim.fighters[2]
+	check(mate.balance == Rules.BALANCE_MAX and mate.state != Fighter.State.KNOCKBACK, "the teammate is not picked up")
+	check(carried_opp, "the opponent is")
 	done()
 
 
-func test_sig_rhino_stampede_stops_at_first_hit() -> void:
-	print("signature: Rhino's Stampede launches the first fighter and stops")
-	var sim := duel("rhino", "tiger", Vector3(0, 0, 4), Vector3(0, 0, 0))
-	var rhino: Fighter = sim.fighters[1]
+func test_sig_bear_catch_hooks_reels_and_slaps() -> void:
+	print("signature: Bear's Catch of the Day hooks the first fighter on its line, reels it in and slaps it")
+	var sim := brawl(["bear", "tiger", "tiger"], [Vector3.ZERO, Vector3(0, 0, -5), Vector3(0.2, 0, -6.5)])
+	var bear: Fighter = sim.fighters[1]
+	var a: Fighter = sim.fighters[2]
+	var b: Fighter = sim.fighters[3]
+	var s := Rules.signature("bear")
+	use_sig(sim)
+	var hooked_at := -1
+	var mid_reel := false
+	var slapped := false
+	var b_touched := false
+	for i in int(float(s["time"]) * Rules.TICK_RATE) + 2:
+		tick_hits(sim)
+		if hooked_at < 0 and not sig_fx_of(sim, "hook").is_empty():
+			hooked_at = i
+			check(int(sig_fx_of(sim, "hook")[0]["to"]) == 2, "the nearer tiger is the one hooked")
+		if hooked_at >= 0 and not slapped and a.pos.z < -2.5 and a.pos.z > -4.5 and a.pos.y > 0.1:
+			mid_reel = true
+		for ev: Dictionary in sim.events:
+			if int(ev.get("to", 0)) == 3:
+				b_touched = true
+		if not sig_fx_of(sim, "strike").is_empty():
+			slapped = true
+			var gap := flat(a.pos - bear.pos).length()
+			check(gap < bear.stat("radius") + a.stat("radius") + float(s["reel_gap"]) + 0.6,
+				"reeled in to stand right in front of the bear (%.2f m)" % gap)
+	check(hooked_at > 0, "the tiger 5 m ahead is hooked (tick %d)" % hooked_at)
+	check(mid_reel, "and swings in along a low arc")
+	check(slapped and a.state == Fighter.State.KNOCKBACK and a.vel.z < -5.0, "then slapped back out (vel z %.1f)" % a.vel.z)
+	var hook := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, float(s["hook_charge"])) * float(s["hook_drain"])
+	var slap := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, float(s["charge"])) * float(s["drain"])
+	check(is_equal_approx(a.balance, Rules.BALANCE_MAX - hook - slap), "the hook and the slap drain balance (%.1f)" % a.balance)
+	check(not b_touched and b.state == Fighter.State.NORMAL, "the tiger behind it is left alone")
+	check(bear.pos.is_equal_approx(Vector3.ZERO), "the bear stands its ground")
+	done()
+
+
+func test_sig_bear_line_misses_off_its_aim() -> void:
+	print("signature: the line flies only where the bear aims")
+	var sim := brawl(["bear", "tiger"], [Vector3.ZERO, Vector3(3.5, 0, -2.0)])
+	use_sig(sim)
+	var hooked := false
+	for i in int(float(Rules.signature("bear")["time"]) * Rules.TICK_RATE) + 2:
+		tick_hits(sim)
+		hooked = hooked or not sig_fx_of(sim, "hook").is_empty() or not hits_by(sim, 1).is_empty()
+	check(not hooked, "a fighter off the line is neither hooked nor slapped")
+	done()
+
+
+func test_sig_bear_hook_is_parried() -> void:
+	print("signature: a Parry catches the hook and throws the bear back; no slap follows")
+	var sim := brawl(["bear", "tiger"], [Vector3.ZERO, Vector3(0, 0, -4)])
+	var bear: Fighter = sim.fighters[1]
 	var t: Fighter = sim.fighters[2]
 	use_sig(sim)
-	for i in 20:
-		sim.step({1: frame(Vector2.ZERO, Vector2(1, 0))})  # aiming away: a stampede does not steer
-		if t.state == Fighter.State.KNOCKBACK:
-			break
-	check(t.state == Fighter.State.KNOCKBACK, "the tiger is struck")
-	check(t.vel.z < -8.0, "launched hard straight ahead (vel z %.1f)" % t.vel.z)
-	check(rhino.state == Fighter.State.NORMAL, "the rhino stops at the hit")
+	var parried := false
+	var thrown := false
+	for i in int(float(Rules.signature("bear")["time"]) * Rules.TICK_RATE) + 2:
+		var more := {}
+		if i == 5:
+			more[2] = frame(Vector2.ZERO, Vector2.ZERO, false, false, true)
+		tick_hits(sim, Vector2(0, -1), more)
+		if has_event(sim, "parry"):
+			parried = true
+			thrown = bear.state == Fighter.State.KNOCKBACK and bear.vel.z > 0.0
+	check(parried and thrown, "the bear is thrown back")
+	check(t.balance == Rules.BALANCE_MAX, "the parrying tiger is untouched (%.1f)" % t.balance)
 	done()
 
 
-func test_sig_elephant_trumpet_pushes_without_drain() -> void:
-	print("signature: Elephant's Trumpet pushes from range without draining balance")
+func test_sig_bear_line_passes_teammates() -> void:
+	print("teams: the line passes a teammate and hooks the opponent beyond")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "bear", "team": 0}, {"id": 2, "animal": "tiger", "team": 0},
+		{"id": 3, "animal": "tiger", "team": 1}])
+	(sim.fighters[1] as Fighter).pos = Vector3.ZERO
+	(sim.fighters[2] as Fighter).pos = Vector3(0, 0, -3)
+	(sim.fighters[3] as Fighter).pos = Vector3(0, 0, -5.5)
+	sim.phase = RoundSim.Phase.FIGHT
+	use_sig(sim)
+	var hooked := -1
+	var mate_touched := false
+	for i in int(float(Rules.signature("bear")["time"]) * Rules.TICK_RATE) + 2:
+		tick_hits(sim)
+		for ev: Dictionary in sim.events:
+			if String(ev["t"]) == "sig_fx" and String(ev["k"]) == "hook":
+				hooked = int(ev["to"])
+			if int(ev.get("to", 0)) == 2 and String(ev["t"]) != "sig_fx":
+				mate_touched = true
+	var mate: Fighter = sim.fighters[2]
+	check(hooked == 3, "the opponent is hooked (%d)" % hooked)
+	check(not mate_touched and mate.balance == Rules.BALANCE_MAX, "the teammate is not touched")
+	done()
+
+
+func test_sig_rhino_iron_wall_plows_through_and_stomps() -> void:
+	print("signature: Rhino's Iron Wall Charge plows through everyone in its way, then stomps")
+	var sim := brawl(["rhino", "tiger", "tiger", "tiger"],
+		[Vector3(0, 0, 4), Vector3(0.3, 0, 2), Vector3(-0.3, 0, -0.5), Vector3(1.9, 0, -2.6)])
+	var rhino: Fighter = sim.fighters[1]
+	var s := Rules.signature("rhino")
+	use_sig(sim)
+	var hits := {}
+	var stomped := false
+	var stomp_state := -1
+	for i in 40:
+		for ev: Dictionary in tick_hits(sim, Vector2(1, 0)):  # aiming away: the charge does not steer
+			hits[int(ev["to"])] = int(hits.get(int(ev["to"]), 0)) + 1
+		if not sig_fx_of(sim, "stomp").is_empty():
+			stomped = true
+			stomp_state = rhino.state
+			check(rhino.pos.z < -2.0, "the rhino plowed on to the end of its charge (z %.2f)" % rhino.pos.z)
+	check(int(hits.get(2, 0)) == 1 and int(hits.get(3, 0)) == 1, "each fighter in the way is struck once (%s)" % str(hits))
+	var a: Fighter = sim.fighters[2]
+	check(stomped and stomp_state == Fighter.State.SIGNATURE, "the charge ends in a stomp, standing")
+	var c: Fighter = sim.fighters[4]
+	check(int(hits.get(4, 0)) == 1 and c.pos.x > 1.9, "the stomp knocks back the fighter beside it (x %.2f)" % c.pos.x)
+	check(a.pos.x > 0.3 or a.vel.x > 0.0, "a plowed fighter is shoved aside off its own side")
+	check(rhino.state == Fighter.State.NORMAL, "then the rhino is free again")
+	check(float(s["speed"]) * float(s["time"]) < Rules.ARENA_RADIUS, "the charge is shorter than the Arena's radius")
+	done()
+
+
+func test_sig_rhino_solid_cuts_the_charge_to_a_stomp() -> void:
+	print("signature: a solid stops the charge, and the stomp comes at once")
+	var hz := Hazard.make("bamboo_grove")
+	var spot: Vector2 = Rules.STALK_SPOTS[4]
+	var r := animal_fighter("rhino", Vector3(spot.x, 0, spot.y + 4.0))
+	var press := frame(Vector2.ZERO, Vector2(0, -1), false, false, false, true)
+	r.step(press, Rules.DT, Rules.ARENA_RADIUS, hz)
+	var impact_at := -1
+	for i in 20:
+		r.step(frame(), Rules.DT, Rules.ARENA_RADIUS, hz)
+		if r.sig_impact:
+			impact_at = i
+			break
+	check(impact_at >= 0 and impact_at < 10, "it stomps where the stalks stopped it (tick %d)" % impact_at)
+	check(r.is_stomping() and r.pos.z > spot.y, "stood in front of them (z %.2f)" % r.pos.z)
+	done()
+
+
+func test_sig_rhino_charge_spares_teammates() -> void:
+	print("teams: the charge passes through a teammate and plows the opponent")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "rhino", "team": 0}, {"id": 2, "animal": "tiger", "team": 0},
+		{"id": 3, "animal": "tiger", "team": 1}])
+	(sim.fighters[1] as Fighter).pos = Vector3(0, 0, 4)
+	(sim.fighters[2] as Fighter).pos = Vector3(0, 0, 2.5)
+	(sim.fighters[3] as Fighter).pos = Vector3(0, 0, 0)
+	sim.phase = RoundSim.Phase.FIGHT
+	use_sig(sim)
+	var touched := false
+	for i in 30:
+		tick_hits(sim)
+		for ev: Dictionary in sim.events:
+			if int(ev.get("to", 0)) == 2:
+				touched = true
+	check(not touched and (sim.fighters[2] as Fighter).balance == Rules.BALANCE_MAX, "the teammate is not struck")
+	check((sim.fighters[3] as Fighter).balance < Rules.BALANCE_MAX, "the opponent is")
+	done()
+
+
+func test_sig_elephant_monsoon_pushes_and_lays_a_puddle() -> void:
+	print("signature: Elephant's Monsoon Trumpet pushes harder without draining, and leaves a rain puddle")
 	var sim := duel("elephant", "tiger", Vector3.ZERO, Vector3(0, 0, -4.5))
 	var t: Fighter = sim.fighters[2]
+	var s := Rules.signature("elephant")
 	use_sig(sim)
-	run(sim, int(0.4 * Rules.TICK_RATE) + 1)
+	run(sim, int(float(s["windup"]) * Rules.TICK_RATE) + 1)
 	check(t.state == Fighter.State.KNOCKBACK and t.vel.z < 0.0, "a fighter 4.5 m ahead is pushed away")
+	var old := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, 0.5) * float(Rules.archetype("heavy")["power"])
+	check(flat(t.vel).length() > old + 0.5, "harder than the old Trumpet (%.1f vs %.1f m/s)" % [flat(t.vel).length(), old])
 	check(is_equal_approx(t.balance, Rules.BALANCE_MAX), "its balance is untouched")
+	var pd: Array = sim.hazard.puddles
+	check(pd.size() == 1 and Vector2(float(pd[0][0]), float(pd[0][1])).is_equal_approx(Vector2(0, -float(s["puddle_at"])))
+		and is_equal_approx(float(pd[0][2]), float(s["puddle_radius"])), "a puddle lies where the blast lands (%s)" % str(pd))
+	check(sim.hazard.slippery(Vector3(0, 0, -float(s["puddle_at"]))) and not sim.hazard.slippery(Vector3(0, 0, 3)),
+		"slippery in it, not elsewhere")
+	run(sim, int(float(s["puddle_time"]) * Rules.TICK_RATE) + 1)
+	check(sim.hazard.puddles.is_empty(), "it dries up after %.0f s" % float(s["puddle_time"]))
+	done()
+
+
+func test_puddle_makes_fighters_slide() -> void:
+	print("signature: in a rain puddle a fighter slides on when it stops walking, and knockback slides further")
+	var wet := Hazard.new()
+	wet.puddles = [[0.0, 0.0, 6.0, 999.0]]
+	var dry := Hazard.new()
+	var moved := {}
+	for k in ["wet", "dry"]:
+		var hz: Hazard = wet if k == "wet" else dry
+		var f := animal_fighter("tiger", Vector3(-2, 0, 0))
+		for i in 15:
+			f.step(frame(Vector2(1, 0)), Rules.DT, Rules.ARENA_RADIUS, hz)
+		var at := f.pos
+		for i in 10:
+			f.step(frame(), Rules.DT, Rules.ARENA_RADIUS, hz)
+		moved[k] = f.pos.x - at.x
+	check(float(moved["wet"]) > 0.5 and is_zero_approx(float(moved["dry"])),
+		"after letting go it slides %.2f m in the puddle, %.2f m out of it" % [moved["wet"], moved["dry"]])
+	var f2 := animal_fighter("tiger", Vector3(-3, 0, 0))
+	f2.step(frame(Vector2(1, 0)), Rules.DT, Rules.ARENA_RADIUS, wet)
+	f2.step(frame(Vector2(-1, 0)), Rules.DT, Rules.ARENA_RADIUS, wet)
+	check(f2.vel.x > 0.0, "turning round, it keeps sliding the old way for a moment (vel x %.2f)" % f2.vel.x)
+	var a := animal_fighter("tiger", Vector3(-2, 0, 0))
+	var b := animal_fighter("tiger", Vector3(-2, 0, 0))
+	a.apply_hit(Vector2(1, 0), 0.3, 1.0)
+	b.apply_hit(Vector2(1, 0), 0.3, 1.0)
+	for i in 60:
+		a.step(frame(), Rules.DT, 1000.0, wet)
+		b.step(frame(), Rules.DT, 1000.0, dry)
+	check(a.pos.x > b.pos.x + 1.0, "a knockback slides further in it (%.1f vs %.1f m)" % [a.pos.x + 2.0, b.pos.x + 2.0])
+	done()
+
+
+func test_puddle_sync_and_prediction_replay() -> void:
+	print("signature: puddles reach clients in the snapshot, and own-fighter replay through one matches")
+	var room := Room.new("TEST")
+	room._rng.seed = 3
+	room.arena_choice = "dojo"
+	room.twists = false
+	room.add_player(5, "Ana", "elephant")
+	room.add_player(6, "Bo", "tiger")
+	room.start_match()
+	room.sim.phase = RoundSim.Phase.FIGHT
+	(room.sim.fighters[5] as Fighter).pos = Vector3.ZERO
+	(room.sim.fighters[6] as Fighter).pos = Vector3(6, 0, 6)
+	room.sim.step({5: frame(Vector2.ZERO, Vector2(0, -1), false, false, false, true)})
+	for i in int(float(Rules.signature("elephant")["windup"]) * Rules.TICK_RATE) + 1:
+		room.sim.step({})
+	var snap := room.snapshot_for(6)
+	var client_hz := Hazard.make(String(snap["a"]))
+	client_hz.apply_array(snap["hz"])
+	client_hz.apply_puddles(snap["pd"])
+	check(client_hz.puddles.size() == 1 and client_hz.puddles == room.sim.hazard.puddles, "the puddle is in the snapshot, exactly")
+	# The tiger (id 6) walks through the puddle: the server and its replaying client agree.
+	var inputs := random_inputs(80, 19)
+	for i in inputs.size():
+		inputs[i].move = Vector2(-2, -2.8).normalized() if i < 50 else inputs[i].move
+		inputs[i].dodge = false
+	var server := animal_fighter("tiger", Vector3(2, 0, -1))
+	var snapshot: Array = []
+	var slid := false
+	for i in inputs.size():
+		server.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS, room.sim.hazard)
+		slid = slid or (room.sim.hazard.slippery(server.pos) and server.state == Fighter.State.NORMAL)
+		if i == 29:
+			snapshot = server.to_array()
+	var client := Fighter.new()
+	client.set_animal("tiger")
+	client.apply_array(snapshot)
+	for i in range(30, inputs.size()):
+		client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS, client_hz)
+	check(slid, "the fighter walked through the puddle")
+	check(client.pos.is_equal_approx(server.pos) and client.state == server.state, "the replay equals the server")
+	done()
+
+
+func test_heavy_signature_bots() -> void:
+	print("bots: the bear casts at an opponent down its line, the rhino never charges off the edge")
+	var bear := animal_fighter("bear", Vector3.ZERO)
+	var brain := BotBrain.new(4)
+	var cast := false
+	for i in 400:
+		var f := InputFrame.new()
+		brain.think(bear, [{"pos": Vector3(0, 0, -5.5), "state": Fighter.State.NORMAL}], Rules.ARENA_RADIUS, f)
+		cast = cast or (f.signature and f.aim.dot(Vector2(0, -1)) > 0.99)
+	check(cast, "the bear's bot casts at a fighter 5.5 m away")
+	var rhino := animal_fighter("rhino", Vector3(5.0, 0, 0))
+	var edge := BotBrain.new(4)
+	var charged := false
+	for i in 400:
+		var f := InputFrame.new()
+		edge.think(rhino, [{"pos": Vector3(7.5, 0, 0), "state": Fighter.State.NORMAL}], Rules.ARENA_RADIUS, f)
+		charged = charged or f.signature
+	check(not charged, "the rhino's bot does not charge toward the edge")
+	var mid := animal_fighter("rhino", Vector3(-3.0, 0, 0))
+	var go := false
+	for i in 400:
+		var f := InputFrame.new()
+		edge.think(mid, [{"pos": Vector3(0.5, 0, 0), "state": Fighter.State.NORMAL}], Rules.ARENA_RADIUS, f)
+		go = go or f.signature
+	check(go, "but does charge across the middle")
 	done()
 
 
@@ -1763,7 +2109,7 @@ func run_shoves(sim: RoundSim, n: int) -> Dictionary:
 func test_every_animal_has_a_shockwave_weaker_than_a_swing() -> void:
 	print("shockwave: every signature has one, and at point-blank it moves a steady fighter less than a full swing")
 	var all_ok := Rules.SHOCKWAVES.size() == Rules.ANIMALS.size()
-	var ats := ["impact", "start", "trample", "roll", "pass"]
+	var ats := ["impact", "start", "trample", "roll", "pass", "bounce"]
 	var swing := knockback_distance(animal_fighter("rabbit", Vector3.ZERO), 1.0)
 	for n: String in Rules.ANIMALS:
 		var w := Rules.shockwave(n)
@@ -1788,16 +2134,16 @@ func test_every_animal_has_a_shockwave_weaker_than_a_swing() -> void:
 
 
 func test_shockwave_bear_aftershock_falls_off() -> void:
-	print("shockwave: Bear's aftershock shoves fighters past the slam, weaker further out, never the bear")
+	print("shockwave: Bear's slap sprays water all round, past the slap, weaker further out, never the bear")
 	var sim := brawl(["bear", "tiger", "tiger", "tiger"],
-		[Vector3.ZERO, Vector3(0, 0, -3.8), Vector3(0, 0, 5.0), Vector3(6.5, 0, 0)])
+		[Vector3.ZERO, Vector3(2.9, 0, 0), Vector3(0, 0, 4.2), Vector3(-6.5, 0, 0)])
 	use_sig(sim)
-	var shoved := run_shoves(sim, int(0.35 * Rules.TICK_RATE) + 1)
+	var shoved := run_shoves(sim, int(float(Rules.signature("bear")["windup"]) * Rules.TICK_RATE) + 1)
 	var bear: Fighter = sim.fighters[1]
 	var near: Fighter = sim.fighters[2]
 	var far: Fighter = sim.fighters[3]
-	check(shoved.has(2) and shoved.has(3), "both fighters past the slam's own reach are shoved")
-	check(near.vel.z < 0.0 and far.vel.z > 0.0, "each away from the bear")
+	check(shoved.has(2) and shoved.has(3), "both fighters past the slap's own reach are shoved")
+	check(near.vel.x > 0.0 and far.vel.z > 0.0, "each away from the bear")
 	check(flat(near.vel).length() > flat(far.vel).length() * 1.3,
 		"the nearer flies faster (%.1f vs %.1f m/s)" % [flat(near.vel).length(), flat(far.vel).length()])
 	check(near.balance < far.balance and far.balance < Rules.BALANCE_MAX,
@@ -1812,12 +2158,13 @@ func test_shockwave_skips_the_fighter_the_strike_hit() -> void:
 	print("shockwave: a fighter the signature's strike reached is not shoved on top of it")
 	var sim := brawl(["bear", "tiger"], [Vector3.ZERO, Vector3(0, 0, -2)])
 	use_sig(sim)
-	var shoved := run_shoves(sim, int(0.35 * Rules.TICK_RATE) + 1)
-	var t: Fighter = sim.fighters[2]
 	var s := Rules.signature("bear")
-	var one_hit := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, float(s["charge"])) * float(s["drain"])
+	var shoved := run_shoves(sim, int(float(s["windup"]) * Rules.TICK_RATE) + 1)
+	var t: Fighter = sim.fighters[2]
+	var hook := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, float(s["hook_charge"])) * float(s["hook_drain"])
+	var slap := lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, float(s["charge"])) * float(s["drain"])
 	check(t.state == Fighter.State.KNOCKBACK and not shoved.has(2), "the tiger is struck, not shoved")
-	check(is_equal_approx(t.balance, Rules.BALANCE_MAX - one_hit), "it loses one hit's balance (%.1f)" % t.balance)
+	check(is_equal_approx(t.balance, Rules.BALANCE_MAX - hook - slap), "it loses the hook's and the slap's balance only (%.1f)" % t.balance)
 	done()
 
 
@@ -1829,11 +2176,12 @@ func test_shockwave_parry_rooted_and_airborne() -> void:
 	var parry := frame(Vector2.ZERO, Vector2.ZERO, false, false, true)
 	sim.step({1: press, 2: press})
 	var shoved := {}
-	for i in int(0.35 * Rules.TICK_RATE) + 1:
+	var slap := int(float(Rules.signature("bear")["windup"]) * Rules.TICK_RATE)
+	for i in slap + 1:
 		var inputs := {}
-		if i == 4:
-			inputs[4] = press  # the duck hops: in the air when the slam lands
-		if i == 7:
+		if i == slap - 3:
+			inputs[4] = press  # the duck hops: in the air when the slap lands
+		if i == slap - 3:
 			inputs[3] = parry
 		sim.step(inputs)
 		shoved.merge(shoved_ids(sim))
@@ -1892,35 +2240,31 @@ func test_shockwave_frog_lane_tugs_the_others() -> void:
 	done()
 
 
-func test_shockwave_rhino_tramples_bystanders() -> void:
-	print("shockwave: Rhino's Stampede tramples the fighters around the one it hits")
-	var sim := brawl(["rhino", "tiger", "tiger"], [Vector3(0, 0, 4), Vector3.ZERO, Vector3(1.6, 0, 1.0)])
+func test_shockwave_rhino_stomp_tremor() -> void:
+	print("shockwave: Rhino's stomp sends a tremor past its own reach; the fighters it struck are not shoved too")
+	var sim := brawl(["rhino", "tiger", "tiger"], [Vector3(0, 0, 4), Vector3(0, 0, 1.0), Vector3(3.3, 0, -2.6)])
 	use_sig(sim)
 	var shoved := {}
-	for i in 20:
+	for i in 30:
 		sim.step({})
 		shoved.merge(shoved_ids(sim))
-		if (sim.fighters[2] as Fighter).state == Fighter.State.KNOCKBACK:
-			break
-	check(not shoved.has(2), "the fighter it hit is struck, not shoved")
-	check(shoved.has(3) and (sim.fighters[3] as Fighter).vel.x > 0.0, "the bystander beside it is trampled aside")
+	check(not shoved.has(2) and (sim.fighters[2] as Fighter).balance < Rules.BALANCE_MAX, "the fighter it plowed is struck, not shoved")
+	check(shoved.has(3) and (sim.fighters[3] as Fighter).pos.x > 3.4, "the bystander past the stomp is shaken away")
 	done()
 
 
-func test_shockwave_panda_bowls_and_mouse_trips() -> void:
-	print("shockwave: Panda's roll bowls aside fighters beside its path; Mouse trips those it slips through")
-	var sim := brawl(["panda", "tiger"], [Vector3(0, 0, 3), Vector3(-1.9, 0, 0)])
-	var hits := 0
+func test_shockwave_panda_bounce_and_mouse_trips() -> void:
+	print("shockwave: Panda's ball puffs out as it bounces, past its rider; Mouse trips those it slips through")
+	var s := Rules.signature("panda")
+	var end := 4.0 - float(s["speed"]) * float(s["time"])
+	var sim := brawl(["panda", "tiger", "tiger"], [Vector3(0, 0, 4), Vector3(0, 0, 2), Vector3(-2.6, 0, end)])
 	var shoved := {}
 	use_sig(sim)
-	for i in 15:
+	for i in 40:
 		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
 		shoved.merge(shoved_ids(sim))
-		for ev in sim.events:
-			hits += int(String(ev["t"]) == "hit")
-	var t: Fighter = sim.fighters[2]
-	check(hits == 0 and shoved.has(2), "the tiger beside the path is bowled, not struck")
-	check(t.pos.x < -2.0, "aside, off its own side of the path (x %.2f)" % t.pos.x)
+	check(not shoved.has(2) and (sim.fighters[2] as Fighter).balance < Rules.BALANCE_MAX - 10.0, "the rider is flung, not shoved")
+	check(shoved.has(3) and (sim.fighters[3] as Fighter).pos.x < -2.6, "a fighter beside the bounce is puffed away")
 	var m := brawl(["mouse", "rhino"], [Vector3(-3, 0, 0), Vector3.ZERO])
 	use_sig(m, Vector2(1, 0), Vector2(1, 0))
 	var trips := 0
@@ -2020,15 +2364,18 @@ func test_teammate_signature_and_shockwave_spare_allies() -> void:
 	sim.phase = RoundSim.Phase.FIGHT
 	use_sig(sim)
 	var touched := false
-	for i in int(0.6 * Rules.TICK_RATE):
+	var opponent := false
+	for i in int(float(Rules.signature("bear")["windup"]) * Rules.TICK_RATE) + 2:
 		sim.step({1: frame()})
 		for ev: Dictionary in sim.events:
 			if int(ev.get("to", 0)) == 2:
 				touched = true
+			if int(ev.get("to", 0)) == 3 and String(ev["t"]) in ["hit", "shove"]:
+				opponent = true
 	var mate: Fighter = sim.fighters[2]
 	check(mate.state == Fighter.State.NORMAL and is_equal_approx(mate.balance, Rules.BALANCE_MAX) and not touched,
 		"the teammate is neither struck nor shoved")
-	check((sim.fighters[3] as Fighter).state == Fighter.State.KNOCKBACK, "the opponent behind is struck")
+	check(opponent and (sim.fighters[3] as Fighter).balance < Rules.BALANCE_MAX, "the opponent behind is shoved")
 	done()
 
 

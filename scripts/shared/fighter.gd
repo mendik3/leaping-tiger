@@ -139,7 +139,7 @@ func is_ghost() -> bool:
 	return sig_buff > 0.0 and bool(signature().get("ghost", false))
 
 
-## The signature stops early (a Rhino's Stampede struck someone). Server only.
+## The signature stops early (a stop-dash struck someone). Server only.
 func end_signature() -> void:
 	if state == State.SIGNATURE:
 		vel = Vector3.ZERO
@@ -378,9 +378,27 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 		speed *= Rules.CHARGE_MOVE_MULT
 	var mv := input.move.limit_length(1.0)
 	var drift := hz.drift(pos)
-	pos.x += (mv.x * speed + drift.x) * dt
-	pos.z += (mv.y * speed + drift.y) * dt
+	var walk := _slip(mv * speed, dt, hz)
+	pos.x += (walk.x + drift.x) * dt
+	pos.z += (walk.y + drift.y) * dt
 	pos = hz.resolve_solid(pos, stat("radius"))
+
+
+## Walking in a rain puddle (Elephant's Monsoon Trumpet, Hazard.slippery): the
+## fighter's speed only follows the stick by Rules.PUDDLE_GRIP m/s per second,
+## kept in vel, so it slides on, like on ice. From a standstill it sets off at
+## once. Off a puddle vel stays zero and walking is `want` as ever. Returns the
+## walking velocity to move by.
+func _slip(want: Vector2, dt: float, hz: Hazard) -> Vector2:
+	if not hz.slippery(pos):
+		vel.x = 0.0
+		vel.z = 0.0
+		return want
+	var cur := Vector2(vel.x, vel.z)
+	cur = want if cur.length_squared() < 0.0001 else cur.move_toward(want, Rules.PUDDLE_GRIP * dt)
+	vel.x = cur.x
+	vel.z = cur.y
+	return cur
 
 
 ## Flash Cut: a straight dash along facing (the aim), spending the charge.
@@ -429,6 +447,12 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 	var t := sig_value("time")
 	match sig_kind():
 		"dash":
+			if bool(signature().get("carry", false)):
+				_avalanche_step(input, dt, arena_radius, hz)
+				return false
+			if sig_value("stomp_time") > 0.0:
+				_charge_step(dt, hz)
+				return false
 			if bool(signature().get("steer", false)) and input.aim.length_squared() > 0.0001:
 				facing = input.aim.normalized()
 				vel = Vector3(facing.x, 0.0, facing.y) * sig_value("speed")
@@ -493,6 +517,64 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 	return false
 
 
+## Dumpling Avalanche (Panda, a "dash" with `carry`): rolls where it aims,
+## growing (roll_size), until it bounces: its edge reaches the Arena's edge, it
+## runs into a solid, or its time is up. Bouncing ends the roll as a little
+## hop back (KNOCKBACK) and is its sig_impact: RoundSim flings the riders then.
+func _avalanche_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard) -> void:
+	if input.aim.length_squared() > 0.0001:
+		facing = input.aim.normalized()
+	vel = Vector3(facing.x, 0.0, facing.y) * sig_value("speed")
+	pos += vel * dt
+	var at := Vector2(pos.x, pos.z)
+	if _hit_solid(hz):
+		_bounce(-facing)
+	elif at.length() + stat("radius") * roll_size() >= arena_radius:
+		_bounce(-at.normalized() if at.length() > 0.01 else -facing)
+	elif state_time >= sig_value("time") - 0.0001:
+		_bounce(-facing)
+
+
+## The rolling ball's size now, as a multiple of the fighter's own (1 at the
+## start, the signature's `grow` at the end of its time). 1 when not rolling.
+func roll_size() -> float:
+	if state != State.SIGNATURE or not bool(signature().get("carry", false)):
+		return 1.0
+	return lerpf(1.0, sig_value("grow", 1.0), clampf(state_time / maxf(0.01, sig_value("time")), 0.0, 1.0))
+
+
+func _bounce(away: Vector2) -> void:
+	var b := sig_value("bounce")
+	var d := away.normalized()
+	vel = Vector3(d.x * b, b * Rules.ROLL_BOUNCE_LIFT, d.y * b)
+	sig_impact = true
+	_enter(State.KNOCKBACK)
+
+
+## Iron Wall Charge (Rhino, a "dash" with `stomp_time`): straight on for its
+## time, or until a solid stops it, then it stands and stomps (sig_impact on
+## the tick the charge ends; RoundSim strikes all round) for `stomp_time`. A
+## solid jumps the clock to the stomp, so the stomp phase is always
+## state_time >= time (is_stomping), which a snapshot carries.
+func _charge_step(dt: float, hz: Hazard) -> void:
+	var t := sig_value("time")
+	if state_time - dt < t - 0.0001:
+		pos += vel * dt
+		if _hit_solid(hz) or state_time >= t - 0.0001:
+			vel = Vector3.ZERO
+			state_time = maxf(state_time, t)
+			sig_impact = true
+		return
+	_drift_only(dt, hz)
+	if state_time >= t + sig_value("stomp_time") - 0.0001:
+		end_signature()
+
+
+## In the stomp at the end of an Iron Wall Charge (from the tick it lands).
+func is_stomping() -> bool:
+	return state == State.SIGNATURE and sig_value("stomp_time") > 0.0 and state_time >= sig_value("time") - 0.0001
+
+
 ## Standing still: only a slope's drift moves the fighter.
 func _drift_only(dt: float, hz: Hazard) -> void:
 	var drift := hz.drift(pos)
@@ -513,7 +595,10 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 	pos.y = 0.0
 	vel.y = 0.0
 	var flat := Vector2(vel.x, vel.z)
-	var speed := maxf(0.0, flat.length() - Rules.GROUND_FRICTION * mod("knockback_friction") * hz.friction_mult(pos) * dt)
+	var friction := Rules.GROUND_FRICTION * mod("knockback_friction") * hz.friction_mult(pos)
+	if hz.slippery(pos):
+		friction *= Rules.PUDDLE_FRICTION_MULT  # a rain puddle: it slides on, like ice
+	var speed := maxf(0.0, flat.length() - friction * dt)
 	if speed < Rules.KNOCKBACK_END_SPEED:
 		vel = Vector3.ZERO
 		_enter(State.NORMAL)

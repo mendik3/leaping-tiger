@@ -215,36 +215,67 @@ static func signature(view: Node3D, animal: String, st: float) -> void:
 	var h := float(view.get_meta("h", 2.0))
 	match animal:
 		"panda":
-			# Rolling Ball: curled tight into a ball, rolling end over end.
-			body(view, Vector3(0, 0.08 * absf(sin(st * 16.0)), 0), Vector3(-st * 17.0, 0, 0),
-				Vector3(1.15, 0.8, 1.15), h * 0.35)
+			# Dumpling Avalanche: curled into a ball that swells as it rolls,
+			# tumbling end over end with a jolly bounce, paws hugging his knees.
+			var size := lerpf(1.0, float(sig.get("grow", 1.0)), p)
+			var hop := 0.1 * size * absf(sin(st * 14.0))
+			body(view, Vector3(0, hop, 0), Vector3(-st * 15.0, 0, 0.12 * sin(st * 7.0)),
+				Vector3(1.15, 0.85, 1.15) * size, h * 0.35 * size)
 			arms(view, 1.9, -0.4, 1.9, -0.4)
 			hide_club(view)
 		"bear":
-			# Salmon Slam: rears up with the salmon overhead, then slams it down.
-			var up := smoothstep(0.0, 1.0, st / w)
-			var down := clampf((st - w) / 0.1, 0.0, 1.0)
-			var sq := sin(PI * clampf((st - w) / 0.3, 0.0, 1.0))
-			body(view, Vector3(0, 0.4 * up * (1.0 - down), 0), Vector3(lerpf(0.4 * up, -0.45, down), 0, 0),
-				Vector3(1.0 + 0.25 * sq, 1.0 + 0.1 * up * (1.0 - down) - 0.3 * sq, 1.0 + 0.25 * sq))
-			var arm := lerpf(2.9 * up, 1.1, down)
-			arms(view, arm, 0.2, arm, 0.2)
-			club(view, lerpf(1.45 * up, 0.05, down), 0.0, lerpf(1.25, 1.0, down))
+			# Catch of the Day: gruffly swings the salmon back over his shoulder,
+			# whips it forward to cast, cranks the line in hand over hand, then
+			# slaps the catch with a big flat sweep of the salmon.
+			var cast_at := float(sig.get("cast_at", 0.2))
+			var back := smoothstep(0.0, cast_at, st)
+			var whip := smoothstep(cast_at, cast_at + 0.08, st)
+			var crank := clampf((st - cast_at - 0.1) / maxf(0.01, w - cast_at - 0.25), 0.0, 1.0)
+			var wind := clampf((st - (w - 0.14)) / 0.14, 0.0, 1.0)
+			var slap := clampf((st - w) / 0.09, 0.0, 1.0)
+			var rest := smoothstep(w + 0.1, dur, st)
+			var lean := lerpf(0.25 * back, -0.2, whip) * (1.0 - wind) + lerpf(0.0, -0.35, slap) * (1.0 - rest)
+			var twist := 0.6 * wind * (1.0 - slap) - 0.7 * slap * (1.0 - rest)
+			body(view, Vector3(0, 0.05 * sin(st * 18.0) * crank * (1.0 - wind), 0), Vector3(lean, twist, 0))
+			if st < w - 0.14:
+				# Cast and crank: the salmon held out like a rod, the paw reeling.
+				var reel := sin(st * 26.0) * crank
+				arms(view, lerpf(2.8 * back, 1.3, whip) + 0.25 * reel, 0.2, lerpf(2.6 * back, 1.1, whip) - 0.25 * reel, 0.3)
+				club(view, lerpf(1.5 * back, 0.35, whip), lerpf(0.4 * back, 0.0, whip), 1.1)
+			else:
+				# The slap: wound round to the right, then swept flat across.
+				arms(view, 1.2, 0.6 * wind, 1.2, 0.2)
+				club(view, 0.1, lerpf(lerpf(0.0, -1.7, wind), 1.4, ease(slap, 0.5)) * (1.0 - rest) - 0.87 * rest, 1.0)
 		"rhino":
-			# Stampede: head down, a hard galloping charge.
-			var g := sin(st * 24.0)
-			body(view, Vector3(0, 0.2 * absf(g), 0), Vector3(-0.5 + 0.08 * g, 0, 0.06 * g), Vector3(0.95, 0.9, 1.15))
-			arms(view, 0.9 + 0.6 * g, 0.1, 0.9 - 0.6 * g, 0.1)
-			club(view, -0.1, 0.0, 0.8)
+			# Iron Wall Charge: head down, a hard galloping charge; then he
+			# rears up stern and stamps down with his whole weight.
+			var t := float(sig.get("time", 0.6))
+			if st < t:
+				var g := sin(st * 24.0)
+				body(view, Vector3(0, 0.2 * absf(g), 0), Vector3(-0.5 + 0.08 * g, 0, 0.06 * g), Vector3(0.95, 0.9, 1.15))
+				arms(view, 0.9 + 0.6 * g, 0.1, 0.9 - 0.6 * g, 0.1)
+				club(view, -0.1, 0.0, 0.8)
+			else:
+				var k := clampf((st - t) / maxf(0.01, float(sig.get("stomp_time", 0.3))), 0.0, 1.0)
+				var rear := sin(PI * clampf(k / 0.45, 0.0, 1.0)) if k < 0.45 else 0.0
+				var land := clampf((k - 0.45) / 0.1, 0.0, 1.0)
+				var sq := sin(PI * clampf((k - 0.45) / 0.4, 0.0, 1.0))
+				body(view, Vector3(0, 0.45 * rear, 0), Vector3(0.45 * rear - 0.15 * land * (1.0 - k), 0, 0),
+					Vector3(1.0 + 0.2 * sq, 1.0 + 0.08 * rear - 0.25 * sq, 1.0 + 0.2 * sq))
+				arms(view, 2.2 * rear + 0.6 * land, 0.3, 2.2 * rear + 0.6 * land, 0.3)
+				rig(view, "leg_l", Vector3(0, 0.25 * rear, 0), Vector3(-0.9 * rear, 0, 0))
+				club(view, lerpf(-0.1, 0.9, rear) - 0.5 * land, 0.0, 0.9)
 		"elephant":
-			# Trumpet: trunk thrown up high, then blasted forward.
+			# Monsoon Trumpet: serenely draws the trunk up high, eyes on the
+			# sky, then plays the blast forward and sways gently with the tune.
 			var up := smoothstep(0.0, 1.0, st / w)
 			var blast := clampf((st - w) / 0.08, 0.0, 1.0)
 			var puff := sin(PI * clampf((st - w) / (dur - w), 0.0, 1.0))
-			body(view, Vector3(0, 0.15 * up * (1.0 - blast), 0), Vector3(lerpf(0.3 * up, -0.25, blast), 0, 0),
+			var sway := 0.08 * sin(st * 9.0) * blast
+			body(view, Vector3(0, 0.15 * up * (1.0 - blast), 0), Vector3(lerpf(0.3 * up, -0.2, blast), 0, sway),
 				Vector3(1.0 + 0.12 * puff, 1.0, 1.0 + 0.12 * puff))
-			rig(view, "trunk", Vector3.ZERO, Vector3(lerpf(2.6 * up, 1.55, blast) + 0.08 * puff * sin(st * 60.0), 0, 0))
-			arms(view, 0.6 * up, 0.5, 0.6 * up, 0.5)
+			rig(view, "trunk", Vector3.ZERO, Vector3(lerpf(2.6 * up, 1.55, blast) + 0.08 * puff * sin(st * 60.0), 0, 0.2 * sway))
+			arms(view, 0.6 * up + 0.3 * puff, 0.5 + 0.3 * puff, 0.6 * up + 0.3 * puff, 0.5 + 0.3 * puff)
 			club(view, -0.35, -0.87)
 		"tiger":
 			# Pounce: a coiled crouch, then a high arc with the paws thrown forward, a squashing landing.

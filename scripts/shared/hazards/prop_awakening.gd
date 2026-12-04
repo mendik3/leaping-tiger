@@ -28,7 +28,7 @@ var _last: Dictionary = {}
 
 
 ## Whether f is dashing this tick: a Dodge roll, a "dash" Signature (Panda's
-## Rolling Ball, Rhino's Stampede) or a Flash Cut. A Flash Cut that a solid
+## Dumpling Avalanche, Rhino's Iron Wall Charge) or a Flash Cut. A Flash Cut that a solid
 ## stopped this very tick is already in its recovery, so its `cutting` flag
 ## (set for every tick it moved) counts too. This is the one place to add a
 ## new kind of dash.

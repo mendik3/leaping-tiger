@@ -342,7 +342,7 @@ func _snapshot_base() -> Dictionary:
 	var fighters: Array = []
 	for id in sim.fighters:
 		fighters.append((sim.fighters[id] as Fighter).to_array())
-	return {
+	var base := {
 		"k": _tick, "rn": round_number, "ph": sim.phase, "pt": sim.phase_time,
 		"ft": sim.fight_time, "r": sim.arena_radius, "sd": sim.sudden_death,
 		"w": sim.winner, "d": sim.is_draw, "mw": match_winner,
@@ -350,6 +350,9 @@ func _snapshot_base() -> Dictionary:
 		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(), "tw": sim.twists.to_array(),
 		"wt": sim.winner_team, "mt": match_team, "cl": sim.clones_to_array(),
 	}
+	if not sim.hazard.puddles.is_empty():
+		base["pd"] = sim.hazard.puddles_to_packed()  # Monsoon Trumpet's rain puddles, for prediction
+	return base
 
 
 ## Player `id`'s snapshot (without its ack). A Monkey vanished in its Hair

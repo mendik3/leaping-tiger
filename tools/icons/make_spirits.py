@@ -491,34 +491,45 @@ def curl(x: float, y: float, r: float, colour: str = GOLD, w: float = 2.5, flip:
     return spiral(x, y, r, colour, w, flip)
 
 
-def sig_panda() -> list[str]:  # Rolling Ball
-    return [line("M -44 -14 L -18 -14 M -48 0 L -16 0 M -44 14 L -18 14", CREAM, 6.0),
-            circle(8, 0, 26), ellipse(-2, -10, 7, 9, INK, None, rot=-30), ellipse(18, -10, 7, 9, INK, None, rot=30),
-            spiral(8, 6, 12, INK, 4.0)]
+def sig_panda() -> list[str]:  # Dumpling Avalanche: a big rolling ball with a rider stuck on, puffs of flour behind
+    return [line("M -46 -8 L -30 -8 M -50 8 L -32 8", CREAM, 6.0),
+            circle(-38, 26, 7, CREAM, INK, 3.0), circle(-28, 32, 5, CREAM, INK, 2.5),
+            circle(4, 4, 32), spiral(4, 8, 18, INK, 4.5),
+            ellipse(-8, -14, 6, 8, INK, None, rot=-30), ellipse(14, -14, 6, 8, INK, None, rot=30),
+            group(30, -30, [circle(0, 0, 11, GOLD, INK, 3.5), line("M -5 -1 L 5 -1 M -4 5 C 0 8 4 5 4 5", INK, 2.5)])]
 
 
-def sig_bear() -> list[str]:  # Salmon Slam
-    return [line("M -38 30 L 38 30", INK, 9.0), line("M -38 30 L 38 30", CREAM, 4.0),
-            fill("M -30 24 L -42 6 L -20 20 Z M 30 24 L 42 6 L 20 20 Z M -12 22 L -18 0 L -4 18 Z "
-                 "M 12 22 L 18 0 L 4 18 Z", GOLD, INK, 2.5),
-            fill("M 0 22 C 14 4 14 -16 0 -32 C -14 -16 -14 4 0 22 Z"),
-            fill("M 0 -28 L 14 -44 L 0 -38 L -14 -44 Z", GOLD, INK, 3.0),
-            line("M -8 -4 C -2 0 2 0 8 -4 M -7 -14 C -2 -10 2 -10 7 -14", INK, 3.0),
-            circle(0, 10, 2.8, INK, None)]
+def sig_bear() -> list[str]:  # Catch of the Day: a salmon rod, the line and a hook with a float
+    return [line("M -30 30 C -10 -10 16 -36 40 -40", INK, 3.0),
+            line("M 30 -30 C 34 -6 34 14 30 26", CREAM, 3.5),
+            line("M 30 26 C 30 34 22 36 20 28", INK, 4.0),
+            circle(31, -2, 5.5, "#d81e3c", INK, 2.5), circle(31, 4, 4, CREAM, INK, 2.0),
+            group(-12, 6, [fill("M 0 22 C 14 4 14 -16 0 -32 C -14 -16 -14 4 0 22 Z"),
+                           fill("M 0 -28 L 14 -44 L 0 -38 L -14 -44 Z", GOLD, INK, 3.0),
+                           line("M -8 -4 C -2 0 2 0 8 -4 M -7 -14 C -2 -10 2 -10 7 -14", INK, 3.0),
+                           circle(0, 10, 2.8, INK, None)], 0.9, 40)]
 
 
-def sig_rhino() -> list[str]:  # Stampede
-    return [line("M -46 -14 L -20 -14 M -50 2 L -18 2 M -46 18 L -20 18", CREAM, 6.0),
-            fill("M -20 30 L 34 30 C 40 6 36 -18 22 -40 C 16 -10 0 14 -20 30 Z", CREAM, INK, 4.5),
-            fill("M 6 24 L 26 24 C 28 10 26 -2 22 -14 C 18 2 12 14 6 24 Z", GOLD, None)]
+def sig_rhino() -> list[str]:  # Iron Wall Charge: the horn bursting through a wall, bricks flying
+    bricks = ("M 22 -42 L 38 -36 L 34 -24 L 18 -30 Z M 34 -14 L 48 -12 L 46 0 L 32 -2 Z "
+              "M 30 10 L 46 12 L 44 24 L 28 22 Z M 16 28 L 32 32 L 30 42 L 14 38 Z")
+    return [fill(bricks, CREAM, INK, 3.0),
+            line("M -52 -10 L -40 -10 M -54 6 L -40 6", CREAM, 5.0),
+            fill("M -38 30 L 16 30 C 22 6 18 -18 4 -40 C -2 -10 -18 14 -38 30 Z", CREAM, INK, 4.5),
+            fill("M -12 24 L 8 24 C 10 10 8 -2 4 -14 C 0 2 -6 14 -12 24 Z", GOLD, None),
+            line("M 22 -6 L 28 -6 M 20 4 L 26 6", GOLD, 3.0)]
 
 
-def sig_elephant() -> list[str]:  # Trumpet
-    return [line("M -10 -24 A 30 30 0 0 1 -10 24", CREAM, 6.0),
-            line("M 2 -34 A 42 42 0 0 1 2 34", CREAM, 6.0),
-            line("M 16 -40 A 52 52 0 0 1 16 40", GOLD, 5.0),
+def sig_elephant() -> list[str]:  # Monsoon Trumpet: the blast with music notes riding it, rain falling
+    def note(x: float, y: float, s: float) -> str:
+        return group(x, y, [ellipse(0, 0, 6, 4.5, CREAM, INK, 2.5, rot=-20),
+                            line("M 5 -1 L 5 -20 C 9 -16 13 -14 13 -8", INK, 3.0)], s)
+    return [line("M -10 -24 A 30 30 0 0 1 -10 24", CREAM, 5.0),
+            line("M 16 -40 A 52 52 0 0 1 16 40", GOLD, 4.0),
             fill("M -46 -8 L -18 -24 L -18 24 L -46 8 Z", CREAM, INK, 4.5),
-            line("M -36 -4 L -24 -10 M -36 4 L -24 10", INK, 3.0)]
+            line("M -36 -4 L -24 -10 M -36 4 L -24 10", INK, 3.0),
+            note(4, -4, 1.1), note(26, -18, 0.9), note(24, 20, 0.85),
+            line("M -2 34 L -6 42 M 10 32 L 6 40 M 40 28 L 36 36", "#9fd3ff", 3.0)]
 
 
 def sig_tiger() -> list[str]:  # Pounce

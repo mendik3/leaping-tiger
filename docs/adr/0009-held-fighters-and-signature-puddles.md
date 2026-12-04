@@ -1,0 +1,14 @@
+# Held fighters ride in knockback; a Signature's puddle is synced ground that Fighter.step reads
+
+Two of the heavy Signatures move other fighters for a while instead of striking them once: the Panda's Dumpling Avalanche carries the fighters it picks up stuck to its ball, and the Bear's Catch of the Day reels a hooked fighter in. A third, the Elephant's Monsoon Trumpet, leaves a rain puddle that changes how every fighter in it moves. Both follow ADR 0003 and 0004.
+
+- **A held fighter is in KNOCKBACK, placed by the server.** The pick-up and the hook are light Signature strikes (`RoundSim._strike`), so a Parry, a Dodge, untouchability, teammates (ADR 0006) and the Smash all work as for any strike, and a fighter they reach is knocked back. While it is held, `RoundSim` sets its position and velocity every tick after the fighters step (`_carry_riders`, `_reel`); its velocity is the one it is moved at, so its own client, predicting its knockback, follows it between snapshots. Nothing new goes in the snapshot or in `Fighter`. A held fighter is let go when anything else strikes or launches it (its knockback clock starts again), when it leaves the Arena, or when its holder's move ends; the Panda's riders are flung only when the ball bounces (a Signature strike), not when the Panda is struck.
+- **The puddle is ground, not a strike.** It lives in `Hazard.puddles` on the base class (every Arena has it), is laid and dried by `RoundSim` on the server, and goes to clients in the snapshot as `"pd"` (only while there is one, packed as 32-bit floats, 16 bytes a puddle; the server rounds each value to 32 bits when it lays the puddle, so both sides read the same numbers). `Fighter.step()` asks `Hazard.slippery()` and slides: walking speed only follows the stick by `Rules.PUDDLE_GRIP`, kept in `vel`, and knockback slides with `PUDDLE_FRICTION_MULT` of the friction. So the owner's prediction slides exactly as the server does. It affects every fighter, its Elephant and teammates too: `Fighter.step()` knows nothing of teams, and ground that picks sides would read as a strike.
+
+What is accepted: a puddle dries on the server's clock, so a client replaying inputs across the tick it dries may slide one tick too long and be corrected by the next snapshot; and a rider carried past the Arena's edge falls before the ball bounces.
+
+## Considered Options
+
+- **A "held" state on Fighter**, synced in `to_array()`: clearer on the client, but a new state every rule would have to learn to skip, and a snapshot change, for something KNOCKBACK already behaves like.
+- **The puddle as an Arena Hazard**: a Hazard belongs to one Arena (glossary); the puddle can land on any of them.
+- **The puddle applied by the server only** (a launch or a drain): the fighter's own movement would differ from its prediction and rubber-band (the arena-builder rule).

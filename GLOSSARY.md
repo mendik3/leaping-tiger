@@ -17,7 +17,7 @@ The one small rule that sets an animal apart from the others in its archetype, s
 _Avoid_: Perk, ability, passive, special
 
 **Signature**:
-Each animal's own special move, on its own button with a cooldown, such as Rhino's Stampede or Frog's Tongue Lash. Unlike a trait it is a whole new move. A parry catches a signature's strike just like a swing.
+Each animal's own special move, on its own button with a cooldown, such as Rhino's Iron Wall Charge or Frog's Tongue Lash. Unlike a trait it is a whole new move. A parry catches a signature's strike just like a swing.
 _Avoid_: Special, ultimate, super, ability, skill
 
 **Hair Clone**:
@@ -25,8 +25,24 @@ The Monkey's Signature: like the Monkey King plucking a hair and blowing it into
 _Avoid_: Shadow clone, illusion, invisibility (the move); in code the decoy is a "clone"
 
 **Shockwave**:
-The weaker area shove a Signature gives the fighters around it on top of its own strike, such as Bear's aftershock or Elephant's gust: a little balance lost and a modest knockback that fades with distance. It is not a strike, so a Parry does not turn it back, but a fighter in its parry window, dodging or in the air shrugs it off, a rooted Crane only loses balance, and it never Smashes.
+The weaker area shove a Signature gives the fighters around it on top of its own strike, such as Rhino's tremor or Elephant's gust: a little balance lost and a modest knockback that fades with distance. It is not a strike, so a Parry does not turn it back, but a fighter in its parry window, dodging or in the air shrugs it off, a rooted Crane only loses balance, and it never Smashes.
 _Avoid_: Splash, AoE, blast (in code and rules)
+
+**Dumpling Avalanche**:
+The Panda's Signature: Master Bao curls into a ball and rolls where his player aims, growing as he rolls. Every opponent the ball touches is struck lightly and sticks to it, carried along, until the ball bounces (off the Arena's edge, off something solid, or when its time is up) and flings them on. The ball bounces back off the edge rather than rolling over it. The pick-up and the fling are Signature strikes, so a Parry stops the ball and throws the Panda back.
+_Avoid_: Rolling Ball (its old name), snowball; in code the carried fighters are "riders"
+
+**Catch of the Day**:
+The Bear's Signature: Captain Salmon casts a fishing line along his aim, hooks the first opponent it reaches, reels them in and slaps them with his salmon. The hook and the slap are Signature strikes: a Parry catches the hook, and the line snaps with the Bear thrown back.
+_Avoid_: Salmon Slam (its old move), grapple, pull
+
+**Iron Wall Charge**:
+The Rhino's Signature: an unsteerable charge that plows through every opponent in its way (each struck once, shoved aside and forward), then ends in a stomp that strikes everyone around him, with a tremor (its Shockwave) beyond.
+_Avoid_: Stampede (its old move)
+
+**Monsoon Trumpet**:
+The Elephant's Signature: a cone blast of music that pushes without draining balance and leaves a rain puddle where it lands. For a few seconds every fighter in the puddle slides, as on ice (the Elephant and its teammates too: the puddle is ground, not a strike).
+_Avoid_: Trumpet (its old move), water hazard (a Hazard belongs to an Arena; the puddle comes from a Signature)
 
 **Arena**:
 A small floating platform that fighters fight on, with its own theme and one hazard. Falling off the edge is a ring-out.
@@ -66,7 +82,7 @@ _Avoid_: Roll, evade, dash
 
 **Flash Cut**:
 The move a fully charged Swing can turn into: holding the charge at full (where releasing would spin) and pressing Dodge spends it on a straight slicing dash along the aim instead. The fighter cannot be touched while it dashes and slices each opponent it passes through once, knocking them sideways off its line (weaker than a spin, but it can Smash). It stops at anything solid, can carry its own fighter off the edge, and leaves it open for a moment after. A Parry catches it like a swing. It is not a Dodge: a dodge avoids, a Flash Cut attacks.
-_Avoid_: Dash, slash dash, dash attack (a "dash" is a Signature kind, such as Rhino's Stampede)
+_Avoid_: Dash, slash dash, dash attack (a "dash" is a Signature kind, such as Rhino's Iron Wall Charge)
 
 **Parry**:
 A timed tap that, if a swing lands within its short window, turns that swing back on the attacker and knocks them back. A missed parry leaves the fighter briefly open.
