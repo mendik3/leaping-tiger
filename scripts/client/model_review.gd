@@ -48,10 +48,7 @@ func _look(from: Vector3, at: Vector3, fov := 30.0) -> void:
 
 ## Builds a model of a (variant v), in the world at pos facing facing (x, z).
 func _model(a: String, v: String) -> Node3D:
-	if v == "":
-		client.opts.erase("model-variant")
-	else:
-		client.opts["model-variant"] = "%s:%s" % [a, v]
+	client.opts["model-variant"] = "%s:%s" % [a, v if v != "" else "code"]
 	var m: Node3D = client.build_fighter_model(a, UiStyle.SLOT_COLORS[0])
 	client._world.add_child(m)
 	return m

@@ -151,7 +151,7 @@ func _clear() -> void:
 
 
 func _build(animal: String, after: bool) -> Node3D:
-	_client.set("opts", {"model-variant": "%s:%s" % [animal, _variant]} if after else {})
+	_client.set("opts", {"model-variant": "%s:%s" % [animal, _variant if after else "code"]})
 	var v: Node3D = _client.call("build_fighter_model", animal, Color("e8574b"))
 	v.set_meta("model", true)
 	_world.add_child(v)

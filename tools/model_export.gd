@@ -47,7 +47,7 @@ func _initialize() -> void:
 
 func _model(variant: String, animal := "") -> Node3D:
 	var a := _animal if animal == "" else animal
-	_client.set("opts", {"model-variant": "%s:%s" % [a, variant]} if variant != "" else {})
+	_client.set("opts", {"model-variant": "%s:%s" % [a, variant if variant != "" else "code"]})
 	var v: Node3D = _client.call("build_fighter_model", a, Color("e8574b"))
 	root.add_child(v)
 	return v

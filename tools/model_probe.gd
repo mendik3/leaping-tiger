@@ -5,7 +5,7 @@ func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	var animal := a[0] if a.size() > 0 else "panda"
 	var client: Node = load("res://scripts/client/client.gd").new()
-	client.opts = {"model-variant": "%s:%s" % [animal, a[1]]} if a.size() > 1 else {}
+	client.opts = {"model-variant": "%s:%s" % [animal, a[1] if a.size() > 1 else "code"]}
 	var m: Node3D = client.build_fighter_model(animal, Color("e8574b"))
 	var tris := 0
 	var meshes := 0

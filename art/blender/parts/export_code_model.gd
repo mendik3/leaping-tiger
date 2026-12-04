@@ -18,6 +18,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	var client: Node = (load("res://scripts/client/client.gd") as GDScript).new()
 	for a in animals:
+		client.set("opts", {"model-variant": "%s:code" % a})
 		var m: Node3D = client.call("build_fighter_model", a, Color("8a8a8a"))
 		get_root().add_child(m)
 		var body := m.get_node("Body") as Node3D

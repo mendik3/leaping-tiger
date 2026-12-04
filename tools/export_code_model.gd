@@ -21,6 +21,7 @@ func _run() -> void:
 
 
 func _export(client: Node, animal: String, out: String) -> void:
+	client.opts = {"model-variant": "%s:code" % animal}
 	var m: Node3D = client.build_fighter_model(animal, Color("e8574b"))
 	m.name = "Fighter"
 	var body := m.get_node("Body") as Node3D

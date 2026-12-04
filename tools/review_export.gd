@@ -99,7 +99,7 @@ func _run() -> void:
 ## the way the Blender renders' yaw 0 looks at it).
 func _build(animal: String, after: bool, pos: Vector3, state := Fighter.State.NORMAL, st := 0.0, charge := 0.0,
 		victory := -1.0, facing := Vector2(0, -1)) -> Node3D:
-	_client.set("opts", {"model-variant": "%s:%s" % [animal, _variant]} if after else {})
+	_client.set("opts", {"model-variant": "%s:%s" % [animal, _variant if after else "code"]})
 	var v: Node3D = _client.call("build_fighter_model", animal, Color("e8574b"))
 	root.add_child(v)
 	_client.set("_anim_still", true)

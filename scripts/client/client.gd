@@ -1442,8 +1442,9 @@ func _maybe_victory_screenshot(t: float) -> void:
 ##                                    arena camera; t is seconds in. Without --anim-animal, each
 ##                                    animal in turn (a row of the sheet each, at 3 moments)
 ##   --arena <id>                     (default dojo)
-## --model-variant <animal>:blender[_<variant>],... : build those fighters from their Blender
-## models (FighterGlb, art/blender/) instead of the code models, in every mode.
+## --model-variant <animal>:code|blender[_<variant>],... : build those fighters from their
+## code models, or another Blender variant, instead of the default Blender models
+## (FighterGlb, art/blender/), in every mode. "all:code" for every animal.
 ## --model-review <dir> (debugging): in-engine review stills of one fighter (ModelReview).
 ## --select-gallery <dir> (debugging): the Room screen offline, in a pretend
 ## Room, with every fighter in turn on the showcase. Prints the Room panel's
@@ -2088,7 +2089,8 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 
 	var head_top := 0.0
 	var fur: Array = []
-	# --model-variant <animal>:blender[_<variant>]: the Blender-built model (FighterGlb) instead.
+	# The Blender-built model (FighterGlb) unless asked for the code model
+	# (--model-variant <animal>:code) or its .glb is missing or won't load.
 	var glb := FighterGlb.variant_for(opts, animal)
 	match animal if glb == "" else "":
 		"":
@@ -2172,8 +2174,8 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 			_build_bamboo(club, reach)
 	if glb == "":
 		FighterDetail.club(club, String(Rules.animal(animal)["club"]), reach)
-	if animal == "duck":
-		_umbrella_canopy(body, club, reach)
+	if animal == "duck" and not (body.get_meta("rig", {}) as Dictionary).has("canopy"):
+		_umbrella_canopy(body, club, reach)  # (a Blender umbrella brings its own canopy)
 	if animal == "rabbit":
 		# The Burrow's mound of earth: on the root, so it stays up while the body sinks.
 		var mound := Node3D.new()
