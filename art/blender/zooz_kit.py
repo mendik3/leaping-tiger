@@ -550,8 +550,9 @@ def face_preview(rig):
     ink = mat("_eye_ink", "17130f", 0.4)
     brow = _mats.get(f.get("brow", ""), ink)
     dark = mat("_mouth", "3a1416", 0.6)
-    tongue = mat("_tongue", rig["mouth"].get("tongue", "e9747f"), 0.6)
-    lip = _mats.get(rig["mouth"].get("lip", ""), white)
+    mo = rig.get("mouth", {})  # a beak has no mouth (Lady Lotus)
+    tongue = mat("_tongue", mo.get("tongue", "e9747f"), 0.6)
+    lip = _mats.get(mo.get("lip", ""), white)
     out = []
     bw, bi, bb = bmesh.new(), bmesh.new(), bmesh.new()
 
@@ -594,23 +595,24 @@ def face_preview(rig):
             y = by + (u - 0.5) * 2 * t * f["size"] * 0.75 - 0.25 * f["size"] * (2 * u - 1) ** 2
             pts.append(c + dir_(x * side, y) * hr * (f["out"] + f["size"] * 0.3))
         chain(bb, pts, [s_ * 0.24, s_ * 0.2], step=0.5, segs=8, rings=5)
-    m = rig["mouth"]
-    mp, mn, w = gv(m["p"]), gv(m["n"]).normalized(), m["w"]
-    right = mn.cross(Vector((0, 1, 0))).normalized()
-    up = right.cross(mn).normalized()
     bm_d, bm_t, bm_l = bmesh.new(), bmesh.new(), bmesh.new()
-    # The resting grin: a crescent under a smiling top edge, a tongue in it.
-    hw, k = w * 0.48, 0.55
-    pts = []
-    for i in range(13):
-        t = -1 + 2 * i / 12
-        pts.append((t * hw, w * (0.1 * t * t - 0.03)))
-    for i in range(11, 0, -1):
-        t = -1 + 2 * i / 12
-        pts.append((t * hw * 0.97, w * (0.1 * t * t - 0.03) - k * hw * math.sqrt(max(0.0, 1 - t * t))))
-    vs = [bm_d.verts.new(mp + (right * x + up * y) + mn * 0.006) for x, y in pts]
-    bm_d.faces.new(vs)
-    disc(bm_t, mp - up * w * 0.2 + mn * 0.004, mn, (w * 0.2, w * 0.09, 0.012), 12, 6)
+    if mo:
+        m = mo
+        mp, mn, w = gv(m["p"]), gv(m["n"]).normalized(), m["w"]
+        right = mn.cross(Vector((0, 1, 0))).normalized()
+        up = right.cross(mn).normalized()
+        # The resting grin: a crescent under a smiling top edge, a tongue in it.
+        hw, k = w * 0.48, 0.55
+        pts = []
+        for i in range(13):
+            t = -1 + 2 * i / 12
+            pts.append((t * hw, w * (0.1 * t * t - 0.03)))
+        for i in range(11, 0, -1):
+            t = -1 + 2 * i / 12
+            pts.append((t * hw * 0.97, w * (0.1 * t * t - 0.03) - k * hw * math.sqrt(max(0.0, 1 - t * t))))
+        vs = [bm_d.verts.new(mp + (right * x + up * y) + mn * 0.006) for x, y in pts]
+        bm_d.faces.new(vs)
+        disc(bm_t, mp - up * w * 0.2 + mn * 0.004, mn, (w * 0.2, w * 0.09, 0.012), 12, 6)
     bm_l.free()
     for name, bmx, mt in (("_eyes", bw, white), ("_pupils", bi, ink), ("_brows", bb, brow), ("_mouth", bm_d, dark),
                           ("_tongue", bm_t, tongue)):

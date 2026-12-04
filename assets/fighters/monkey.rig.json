@@ -1,0 +1,112 @@
+{
+ "animal": "monkey",
+ "attach": [
+  "torso",
+  "head",
+  "wrist_l",
+  "wrist_r"
+ ],
+ "club": {
+  "placeholder": true,
+  "reach": 1.9
+ },
+ "club_tris": 200,
+ "face": {
+  "aim": [
+   0.0,
+   2.4,
+   -6.0
+  ],
+  "brow": "fur_dark",
+  "brow_up": 0.3,
+  "brow_w": 0.9,
+  "c": [
+   0.0,
+   1.58,
+   -0.02
+  ],
+  "glint": 1.4,
+  "hr": 0.6048000000000001,
+  "iris": "8a5a1e",
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 0.9412,
+  "round": 0.88,
+  "size": 0.23,
+  "skin": "skin_face",
+  "spread": 0.3,
+  "tilt": [
+   0.15,
+   -0.3
+  ],
+  "up": 0.12
+ },
+ "flat": [],
+ "fur": [
+  "fur_coat",
+  "skin_face",
+  "vest",
+  "trim",
+  "pants",
+  "wrap"
+ ],
+ "h": 2.06,
+ "head_top": 2.462,
+ "mouth": {
+  "lip": "skin_face",
+  "n": [
+   0.0,
+   -0.33,
+   -0.944
+  ],
+  "p": [
+   0.0,
+   1.2401,
+   -0.6491
+  ],
+  "rest": "smile",
+  "tongue": "d9666e",
+  "w": 0.2177
+ },
+ "placeholders": [
+  "GEO-ph_circlet",
+  "GEO-ph_circlet_studs",
+  "GEO-ph_peach",
+  "GEO-ph_peach_blush",
+  "GEO-ph_peach_leaf"
+ ],
+ "r": 0.55,
+ "rig": [
+  "arm_l",
+  "arm_r",
+  "leg_l",
+  "leg_r"
+ ],
+ "sash_built": true,
+ "tris": 12927,
+ "variant": "kungfu",
+ "wiggles": {
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  },
+  "wiggle_tail": {
+   "amp": 0.25,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 1.5
+  }
+ }
+}

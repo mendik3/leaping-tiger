@@ -110,6 +110,22 @@ static func build_body(body: Node3D, animal: String, variant: String, color: Col
 		var n := body.find_child(k, true, false) as Node3D
 		if n != null:
 			rig[k] = n
+	# Pivots shown only while animated (Roo-Roo's gloves), and metas the animation reads off
+	# a pivot (a glove's "from": where it starts, in the pouch).
+	for k: String in inf.get("rig_hidden", []):
+		var n := body.find_child(k, true, false) as Node3D
+		if n != null:
+			rig[k] = n
+			n.visible = false
+			n.set_meta("rig_hidden", true)
+	var rm: Dictionary = inf.get("rig_meta", {})
+	for k: String in rm:
+		var n := body.find_child(k, true, false) as Node3D
+		if n == null:
+			continue
+		for mk: String in rm[k]:
+			var v: Variant = rm[k][mk]
+			n.set_meta(mk, _v3(v) if v is Array and (v as Array).size() == 3 else v)
 	body.set_meta("rig", rig)
 	var wig: Array = body.get_meta("wiggles", [])
 	var wd: Dictionary = inf.get("wiggles", {})
@@ -122,6 +138,12 @@ static func build_body(body: Node3D, animal: String, variant: String, color: Col
 			"kind": String(w.get("kind", "sway")), "rot": n.rotation, "phase": randf() * TAU})
 	body.set_meta("wiggles", wig)
 	_face(body, inf, mats)
+	# Face extras FighterFace shows on cue (Lady Lotus's blush): hidden at rest.
+	for k: String in inf.get("face_extras", []):
+		var n := body.find_child(k, true, false) as Node3D
+		if n != null:
+			n.visible = false
+			FighterFace.extra(body, k, n)
 	return float(inf["head_top"])
 
 
