@@ -216,6 +216,15 @@ func _ready() -> void:
 	settings.apply_all()
 	settings.changed.connect(_on_setting_changed)
 	_on_setting_changed("video/quality")
+	# --perf-log PATH: frame times per screen, written on quit (debugging, tools/bench).
+	if opts.has("perf-log"):
+		var probe := PerfProbe.new()
+		probe.path = String(opts["perf-log"])
+		probe.quit_after = float(opts.get("perf-quit", -1.0))
+		probe.screen_of = func() -> String: return _screen
+		add_child(probe)
+		if opts.has("perf-no-vsync"):
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_flow = MatchFlow.new()
 	_flow.name = "MatchFlow"
 	add_child(_flow)
