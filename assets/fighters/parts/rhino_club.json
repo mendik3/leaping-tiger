@@ -1,0 +1,61 @@
+{
+ "animal": "rhino",
+ "club": "pillar",
+ "materials": [
+  "ember",
+  "gold",
+  "iron",
+  "iron_dark",
+  "lacquer",
+  "leather",
+  "rivet",
+  "stone"
+ ],
+ "parts": {
+  "GEO-pillar_bands": {
+   "materials": [
+    "gold",
+    "lacquer"
+   ],
+   "note": "a gold cloud band and a red lacquer band up the shaft",
+   "pivot": "Club",
+   "tris": 384
+  },
+  "GEO-pillar_capital": {
+   "materials": [
+    "ember",
+    "iron",
+    "iron_dark",
+    "lacquer",
+    "stone"
+   ],
+   "note": "the capital: stone block, iron shoes, red band, ember crack",
+   "pivot": "Club",
+   "tris": 364
+  },
+  "GEO-pillar_grip": {
+   "materials": [
+    "iron",
+    "iron_dark",
+    "leather",
+    "rivet"
+   ],
+   "note": "leather grip between iron bands, rivets, an iron butt cap",
+   "pivot": "Club",
+   "tris": 960
+  },
+  "GEO-pillar_shaft": {
+   "materials": [
+    "stone"
+   ],
+   "note": "fluted stone shaft",
+   "pivot": "Club",
+   "tris": 544
+  }
+ },
+ "pivots": {},
+ "reach": 2.3,
+ "tris": 2252,
+ "z_max": 0.1262,
+ "z_min": -2.3
+}

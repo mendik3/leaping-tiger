@@ -1,0 +1,71 @@
+{
+ "animal": "bear",
+ "club": "salmon",
+ "materials": [
+  "brass",
+  "ice",
+  "ink",
+  "lure_red",
+  "rope",
+  "salmon_back",
+  "salmon_belly",
+  "salmon_fin",
+  "salmon_spot",
+  "wave_white"
+ ],
+ "parts": {
+  "GEO-frost": {
+   "materials": [
+    "ice"
+   ],
+   "note": "frozen solid: rime patches and a few ice crystals",
+   "pivot": "Club",
+   "tris": 248
+  },
+  "GEO-grip": {
+   "materials": [
+    "lure_red",
+    "rope"
+   ],
+   "note": "rope-lashed tail grip with red bands",
+   "pivot": "Club",
+   "tris": 432
+  },
+  "GEO-salmon": {
+   "materials": [
+    "salmon_back",
+    "salmon_belly",
+    "salmon_spot"
+   ],
+   "note": "the frozen salmon, held by the tail: pink back, silver belly",
+   "pivot": "Club",
+   "tris": 976
+  },
+  "GEO-salmon_fins": {
+   "materials": [
+    "salmon_fin"
+   ],
+   "note": "fins, and the forked tail beyond the fist",
+   "pivot": "Club",
+   "tris": 92
+  },
+  "GEO-salmon_head": {
+   "materials": [
+    "brass",
+    "ink",
+    "salmon_back",
+    "salmon_belly",
+    "salmon_fin",
+    "wave_white"
+   ],
+   "note": "a round, surprised eye and a gaping mouth: 'caught!'",
+   "pivot": "Club",
+   "tris": 628
+  }
+ },
+ "pivots": {},
+ "reach": 2.3,
+ "tris": 2376,
+ "z_max": 0.1999,
+ "z_min": -2.3
+}

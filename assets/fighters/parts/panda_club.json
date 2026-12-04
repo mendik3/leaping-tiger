@@ -1,0 +1,56 @@
+{
+ "animal": "panda",
+ "club": "bamboo",
+ "materials": [
+  "bamboo",
+  "bamboo_node",
+  "bun",
+  "grip",
+  "grip_band",
+  "leaf",
+  "wind_ribbon"
+ ],
+ "parts": {
+  "GEO-bamboo": {
+   "materials": [
+    "bamboo",
+    "bamboo_node"
+   ],
+   "note": "four culms with swelling nodes and a cut tip",
+   "pivot": "Club",
+   "tris": 888
+  },
+  "GEO-bamboo_grip": {
+   "materials": [
+    "bun",
+    "grip",
+    "grip_band"
+   ],
+   "note": "cloth-wrapped grip, red bands, tassel and dumpling charm",
+   "pivot": "Club",
+   "tris": 836
+  },
+  "GEO-bamboo_leaves": {
+   "materials": [
+    "bamboo_node",
+    "leaf"
+   ],
+   "note": "sprigs of leaves off two nodes",
+   "pivot": "Club",
+   "tris": 352
+  },
+  "GEO-wind_ribbon": {
+   "materials": [
+    "wind_ribbon"
+   ],
+   "note": "a pale ribbon tied near the tip, streaming back: wind (element)",
+   "pivot": "Club",
+   "tris": 176
+  }
+ },
+ "pivots": {},
+ "reach": 2.3,
+ "tris": 2252,
+ "z_max": 0.0976,
+ "z_min": -2.3
+}

@@ -1,0 +1,118 @@
+{
+ "animal": "elephant",
+ "fitted_to": "elephant_code.glb",
+ "materials": [
+  "bamboo",
+  "bamboo_node",
+  "bead_wood",
+  "bronze",
+  "cord_indigo",
+  "ink",
+  "rain_deep",
+  "rain_glass",
+  "tassel_red"
+ ],
+ "parts": {
+  "acc_beads_l": {
+   "materials": [
+    "bead_wood",
+    "rain_glass"
+   ],
+   "note": "wooden prayer-bead bracelets with a raindrop bead: the serene elder",
+   "pivot": "wrist_l",
+   "tris": 460
+  },
+  "acc_beads_r": {
+   "materials": [
+    "bead_wood",
+    "rain_glass"
+   ],
+   "note": "wooden prayer-bead bracelets with a raindrop bead: the serene elder",
+   "pivot": "wrist_r",
+   "tris": 460
+  },
+  "acc_flute": {
+   "materials": [
+    "bamboo",
+    "bamboo_node",
+    "ink",
+    "tassel_red"
+   ],
+   "note": "a bamboo flute tucked in the sash, red tassel: the music-lover",
+   "pivot": "torso",
+   "tris": 456
+  },
+  "acc_hat_rain": {
+   "materials": [
+    "cord_indigo",
+    "rain_deep",
+    "rain_glass"
+   ],
+   "note": "raindrop charms on cords round the hat brim: the monsoon (element)",
+   "pivot": "head",
+   "tris": 848
+  },
+  "acc_rain_chime": {
+   "materials": [
+    "bronze",
+    "cord_indigo",
+    "rain_glass"
+   ],
+   "note": "a bronze bell with raindrop pendants: music and monsoon together",
+   "pivot": "torso",
+   "tris": 384
+  }
+ },
+ "pivots": {
+  "arm_l": {
+   "parent": "Body",
+   "pos": [
+    -0.5458,
+    1.3708,
+    -0.07
+   ]
+  },
+  "arm_r": {
+   "parent": "Body",
+   "pos": [
+    0.5458,
+    1.3708,
+    -0.07
+   ]
+  },
+  "head": {
+   "parent": "Body",
+   "pos": [
+    0.0,
+    1.876,
+    0.0
+   ]
+  },
+  "torso": {
+   "parent": "Body",
+   "pos": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "wrist_l": {
+   "parent": "arm_l",
+   "pos": [
+    -0.7155,
+    0.8223,
+    -0.07
+   ]
+  },
+  "wrist_r": {
+   "parent": "arm_r",
+   "pos": [
+    0.7155,
+    0.8223,
+    -0.07
+   ]
+  }
+ },
+ "tris": 2608,
+ "wiggles": {}
+}
