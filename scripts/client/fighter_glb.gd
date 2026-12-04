@@ -101,6 +101,10 @@ static func build_body(body: Node3D, animal: String, variant: String, color: Col
 		if mats.has(k):
 			fur.append(mats[k])
 	body.set_meta("sash_built", bool(inf.get("sash_built", false)))
+	# Parts named in "no_shadow" (name prefixes) cast no shadow: a rhino's horn over his own face.
+	for pre: String in inf.get("no_shadow", []):
+		for n in body.find_children(pre + "*", "GeometryInstance3D", true, false):
+			(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rig: Dictionary = body.get_meta("rig", {})
 	for k: String in inf.get("rig", []):
 		var n := body.find_child(k, true, false) as Node3D
