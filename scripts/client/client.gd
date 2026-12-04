@@ -1505,6 +1505,7 @@ func _select_gallery() -> void:
 		var a := animals[i]
 		(room["players"][0] as Dictionary)["animal"] = a
 		_refresh_lobby()
+		sc.show_fighter(a, _color_of(my_id), true, false, true)  # (even while a card keeps the focus, as a pad's does)
 		for m in moments.size():
 			var t := moments[m] if moments[m] > 0.0 else ShowcasePose.landing_at(a) + 0.07
 			sc.seek(t)
