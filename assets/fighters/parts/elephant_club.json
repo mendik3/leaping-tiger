@@ -1,0 +1,55 @@
+{
+ "animal": "elephant",
+ "club": "frond",
+ "materials": [
+  "cord_indigo",
+  "frond_fibre",
+  "frond_stem",
+  "leaf",
+  "leaf_light",
+  "midrib",
+  "rain_glass"
+ ],
+ "parts": {
+  "GEO-frond_grip": {
+   "materials": [
+    "cord_indigo",
+    "frond_fibre"
+   ],
+   "note": "fibre-wrapped grip with an indigo cord",
+   "pivot": "Club",
+   "tris": 220
+  },
+  "GEO-frond_leaves": {
+   "materials": [
+    "leaf",
+    "leaf_light",
+    "midrib"
+   ],
+   "note": "leaflets with midribs, alternating shades",
+   "pivot": "Club",
+   "tris": 1972
+  },
+  "GEO-frond_rain": {
+   "materials": [
+    "rain_glass"
+   ],
+   "note": "raindrops beaded on the leaflets (monsoon)",
+   "pivot": "Club",
+   "tris": 448
+  },
+  "GEO-frond_stem": {
+   "materials": [
+    "frond_stem"
+   ],
+   "note": "the frond's stem, arching a little",
+   "pivot": "Club",
+   "tris": 144
+  }
+ },
+ "pivots": {},
+ "reach": 2.7139999999999995,
+ "tris": 2784,
+ "z_max": 0.0694,
+ "z_min": -2.714
+}

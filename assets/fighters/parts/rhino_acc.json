@@ -1,0 +1,117 @@
+{
+ "animal": "rhino",
+ "fitted_to": "rhino.glb",
+ "materials": [
+  "ember",
+  "gold",
+  "iron",
+  "iron_dark",
+  "lacquer",
+  "rivet",
+  "wood"
+ ],
+ "parts": {
+  "acc_bracer_l": {
+   "materials": [
+    "ember",
+    "iron",
+    "lacquer",
+    "rivet"
+   ],
+   "note": "riveted iron bracers with an ember inlay: iron hide, forge",
+   "pivot": "wrist_l",
+   "tris": 456
+  },
+  "acc_bracer_r": {
+   "materials": [
+    "ember",
+    "iron",
+    "lacquer",
+    "rivet"
+   ],
+   "note": "riveted iron bracers with an ember inlay: iron hide, forge",
+   "pivot": "wrist_r",
+   "tris": 456
+  },
+  "acc_chain": {
+   "materials": [
+    "iron",
+    "iron_dark",
+    "wood"
+   ],
+   "note": "a heavy iron chain slung over the skirt: weight and iron will",
+   "pivot": "torso",
+   "tris": 592
+  },
+  "acc_helm_crest": {
+   "materials": [
+    "ember",
+    "gold"
+   ],
+   "note": "a gold brow crest with an ember stone (forge spark)",
+   "pivot": "head",
+   "tris": 84
+  },
+  "acc_mirror_flame": {
+   "materials": [
+    "ember",
+    "gold"
+   ],
+   "note": "a forge flame and sparks raised on the heart-mirror (element)",
+   "pivot": "torso",
+   "tris": 152
+  }
+ },
+ "pivots": {
+  "arm_l": {
+   "parent": "Body",
+   "pos": [
+    -0.5458,
+    1.3708,
+    -0.07
+   ]
+  },
+  "arm_r": {
+   "parent": "Body",
+   "pos": [
+    0.5458,
+    1.3708,
+    -0.07
+   ]
+  },
+  "head": {
+   "parent": "Body",
+   "pos": [
+    0.0,
+    1.6,
+    -0.1
+   ]
+  },
+  "torso": {
+   "parent": "Body",
+   "pos": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  "wrist_l": {
+   "parent": "arm_l",
+   "pos": [
+    -0.7155,
+    0.8223,
+    -0.07
+   ]
+  },
+  "wrist_r": {
+   "parent": "arm_r",
+   "pos": [
+    0.7155,
+    0.8223,
+    -0.07
+   ]
+  }
+ },
+ "tris": 1740,
+ "wiggles": {}
+}
