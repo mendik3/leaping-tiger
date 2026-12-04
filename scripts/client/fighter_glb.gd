@@ -140,6 +140,11 @@ static func _face(body: Node3D, inf: Dictionary, mats: Dictionary) -> void:
 			o[k] = mats[String(f[k])]
 	var c := _v3(f["c"])
 	FighterFace.eyes(body, c, float(f["hr"]), float(f["spread"]), float(f["up"]), float(f["size"]), o)
+	# The top lids cast no shadow: under a low sun a lid's shadow streaks down a long muzzle.
+	for e: Dictionary in (body.get_meta("face_rig") as Dictionary)["eyes"]:
+		if e.has("lid"):
+			for mi in (e["lid"] as Node3D).find_children("*", "GeometryInstance3D", true, false):
+				(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if f.has("aim"):
 		# Both eyes turned to look at one point ahead, rather than each straight out of
 		# the curve of the face (which reads wall-eyed on a round head).

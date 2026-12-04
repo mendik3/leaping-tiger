@@ -91,10 +91,24 @@ func run() -> void:
 			await _shot("engine_%s_%s" % [tag, t[0]], Vector2i(560, 640))
 		# Faces.
 		var top := float(m.get_meta("head_top", h))
+		# Framed on the eyes (a hat or a plume can put the head's top well above the face),
+		# with the Club out of the way.
+		var fc := Vector3(0, top - 0.55, 0)
+		var eyes: Array = (m.get_meta("face_rig", {}) as Dictionary).get("eyes", [])
+		if not eyes.is_empty():
+			fc = Vector3.ZERO
+			for e: Dictionary in eyes:
+				fc += (e["pivot"] as Node3D).global_position
+			fc = fc / eyes.size() - Vector3(0, 0.12, 0)
+		var club := m.get_node_or_null("Club") as Node3D
+		if club != null:
+			club.visible = false
 		for e: String in FACES:
 			face.preview(m, e)
-			_look(Vector3(0.35, top - 0.35, -2.6), Vector3(0, top - 0.55, 0), 24.0)
+			_look(fc + Vector3(0.35, 0.2, -2.6), fc, 24.0)
 			await _shot("engine_%s_face_%s" % [tag, e], Vector2i(420, 420))
+		if club != null:
+			club.visible = true
 		# Key poses, posed as a match shows them (client.gd _gallery_pose / ShowcasePose).
 		var poses := [["idle_select", "select", 1.3], ["select_flourish", "select", 2.15], ["swing", "swing", 0.7],
 			["belly_bounce", "combo", 0.86], ["avalanche_roll", "signature", 0.45], ["victory_roll", "victory", 0.8],
