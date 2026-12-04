@@ -130,7 +130,11 @@ func _swing(f: Fighter) -> void:
 		var dir := d if dist > 0.01 else f.facing
 		# A parried swing is turned back on the attacker and stops there.
 		if _strike(f, o, dir, f.released_swing, f.stat("power"), drain_mult, f.mod("knockback_lift"), false) == PARRIED:
-			return
+			break
+	# Then the club bites into whatever stood in its way (Bamboo Grove's stalks),
+	# so a cluster chopped by this swing still shielded whoever was behind it.
+	# A parried swing still bites: the club met the stalks before the parry.
+	hazard.swept(self, f, reach, half_arc, 0.0, Rules.STALK_CUT_SPIN if spin else Rules.STALK_CUT_SWING)
 
 
 const PARRIED := "parry"
@@ -197,6 +201,8 @@ func _signature(f: Fighter) -> void:
 	var lift := float(s.get("lift", 1.0))
 	var impact_wave: Dictionary = w if at == "impact" else {}
 	var struck: Dictionary = {}
+	var cut_reach := 0.0  # the ground the strike itself swept, for hazard.swept()
+	var cut_arc := 0.0
 	match f.sig_kind():
 		"strike":
 			_sig_fx(f, "pull" if bool(s.get("pull", false)) else "strike", impact_wave)
@@ -204,19 +210,28 @@ func _signature(f: Fighter) -> void:
 				struck = _pull(f, s, c, drain, lift)
 			else:
 				struck = _area(f, float(s["range"]), float(s["arc"]), c, drain, lift)
+				cut_reach = float(s["range"])
+				cut_arc = float(s["arc"])
 		"leap":
 			if not s.has("land_arc"):
 				return
 			_sig_fx(f, "land", impact_wave)
 			struck = _area(f, float(s["land_range"]), float(s["land_arc"]), c, drain, lift)
+			cut_reach = float(s["land_range"])
+			cut_arc = float(s["land_arc"])
 		"burrow":
 			_sig_fx(f, "pop", impact_wave)
 			struck = _area(f, float(s["range"]), 360.0, c, drain, lift)
+			cut_reach = float(s["range"])
+			cut_arc = 360.0
 		_:
 			return
+	var cut: Dictionary = {}
+	if cut_reach > 0.0:
+		cut = hazard.swept(self, f, cut_reach, cut_arc * 0.5, 0.0, Rules.STALK_CUT_SIGNATURE)
 	# A strike turned back by a parry sends no shockwave after it.
 	if not impact_wave.is_empty() and f.state != Fighter.State.KNOCKBACK:
-		_shockwave(f, impact_wave, struck)
+		_shockwave(f, impact_wave, struck, cut)
 
 
 ## A client effect event for a signature's impact, where and which way. With a
@@ -314,8 +329,10 @@ func _dash_contacts(f: Fighter) -> void:
 
 ## f's signature shockwave w (glossary: Shockwave) from where f stands: every
 ## other grounded fighter within its ring, cone or lane is shoved, weaker the
-## further out. skip: ids its strike already reached.
-func _shockwave(f: Fighter, w: Dictionary, skip: Dictionary) -> void:
+## further out. skip: ids its strike already reached. It also cuts what it
+## sweeps over (hazard.swept), except the hazard parts in cut_skip, which the
+## strike itself already cut.
+func _shockwave(f: Fighter, w: Dictionary, skip: Dictionary, cut_skip: Dictionary = {}) -> void:
 	var reach := float(w["range"])
 	var width := float(w.get("width", 0.0))
 	var arc := float(w.get("arc", 360.0))
@@ -343,6 +360,8 @@ func _shockwave(f: Fighter, w: Dictionary, skip: Dictionary) -> void:
 		if pull:
 			dir = -f.facing
 		_shove(f, o, dir, lerpf(1.0, Rules.SHOCK_FALLOFF_EDGE, clampf(out, 0.0, 1.0)), w)
+	# After the shoves, so a cluster it chops down still sheltered those behind it.
+	hazard.swept(self, f, reach, arc * 0.5, width, Rules.STALK_CUT_SHOCKWAVE, cut_skip)
 
 
 ## A "roll" or "pass" shockwave: fighters within `contact` of f's centre (to

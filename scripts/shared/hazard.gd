@@ -63,6 +63,16 @@ func blocks_swing(_from: Vector3, _to: Vector3) -> bool:
 	return false
 
 
+## by's Swing, Signature strike or Shockwave swept the ground within reach of
+## it and half_arc_deg either side of its facing (or, with width > 0, a lane
+## that wide either side, reach long). Anything breakable there takes cuts
+## (Bamboo Grove's stalks). Indices in skip were already cut by the same
+## move. Returns the indices it cut ({i: true}).
+func swept(_sim: RoundSim, _by: Fighter, _reach: float, _half_arc_deg: float, _width: float,
+		_cuts: int, _skip: Dictionary = {}) -> Dictionary:
+	return {}
+
+
 ## Once per tick during the fight, after fighters step and shove. May launch
 ## fighters (Fighter.launch), drain balance (Fighter.drain_balance) and add
 ## client effect events to sim.events.

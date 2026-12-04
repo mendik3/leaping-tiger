@@ -241,3 +241,186 @@ func test_bamboo_no_knockback_skips_a_stalk_in_one_tick() -> void:
 	t.check(per_tick < thinnest + smallest_fighter,
 		"fastest knockback moves %.2fm a tick, thinnest stalk plus fighter is %.2fm" % [per_tick, thinnest + smallest_fighter])
 	t.done()
+
+
+# --- Chopping ---------------------------------------------------------------
+
+## Fighter 1 swings at aim with a short (not full) charge, then recovers.
+func _chop(sim: RoundSim, aim: Vector2, hold_ticks := 10) -> void:
+	t.swing_at(sim, hold_ticks, aim)
+	t.run(sim, int(Rules.SWING_RECOVERY * Rules.TICK_RATE) + 2)
+
+
+func _cuts(hz: Hazard, i: int) -> int:
+	return Rules.STALK_HITS - int(hz.call("hits_left", i))
+
+
+func test_bamboo_swings_chop_a_cluster_down() -> void:
+	print("bamboo grove: %d swings chop a cluster down, then it blocks nothing" % Rules.STALK_HITS)
+	var c := _spot(4)
+	var sim := t.fight_on(ARENA, Vector3(c.x - 1.3, 0, c.y), Vector3(c.x + 1.3, 0, c.y))
+	var hz := sim.hazard
+	var target: Fighter = sim.fighters[2]
+	var events := 0
+	for k in Rules.STALK_HITS - 1:
+		_chop(sim, Vector2(1, 0))
+		t.check(hz.call("is_standing", 4) and _cuts(hz, 4) == k + 1, "swing %d: cut %d, still standing" % [k + 1, k + 1])
+		t.check(target.state == Fighter.State.NORMAL, "swing %d: the fighter behind is sheltered" % [k + 1])
+	t.swing_at(sim, 10, Vector2(1, 0))
+	for ev: Dictionary in sim.events:
+		if String(ev["t"]) == "stalk_hit" and int(ev["i"]) == 4:
+			events += 1
+			t.check(int(ev["left"]) == 0, "the last cut is reported with none left")
+	t.check(events == 1, "the chopping blow is an event for the client")
+	t.check(not hz.call("is_standing", 4) and hz.call("is_chopped", 4), "swing %d chops it down" % Rules.STALK_HITS)
+	t.check(target.state == Fighter.State.NORMAL, "the chopping swing itself was still stopped by the stalks")
+	t.run(sim, int(Rules.SWING_RECOVERY * Rules.TICK_RATE) + 2)
+	# No longer solid: not for swings, not for feet.
+	t.check(not hz.blocks_swing((sim.fighters[1] as Fighter).pos, target.pos), "the stump does not stop a swing")
+	t.swing_at(sim, 10, Vector2(1, 0))
+	t.check(target.state == Fighter.State.KNOCKBACK, "the next swing reaches the fighter behind")
+	var inside := Vector3(c.x, 0, c.y)
+	t.check(hz.resolve_solid(inside, 0.5) == inside, "a fighter can stand where the cluster was")
+	var walker := t.fighter("heavy", Vector3(c.x - 3.0, 0, c.y))
+	for k in 30:
+		walker.step(t.frame(Vector2(1, 0)), Rules.DT, Rules.ARENA_RADIUS, hz)
+	t.check(walker.pos.x > c.x + 1.0, "and walk straight through it (x %.2f)" % walker.pos.x)
+	t.check(hz.call("is_standing", 5), "the other clusters still stand")
+	t.done()
+
+
+func test_bamboo_only_swept_clusters_are_cut() -> void:
+	print("bamboo grove: a swing cuts only the clusters in its reach and arc")
+	var c := _spot(4)
+	var away := t.fight_on(ARENA, Vector3(c.x - 1.3, 0, c.y), Vector3(c.x - 1.3, 0, c.y - 3.0))
+	_chop(away, Vector2(-1, 0))
+	t.check(_cuts(away.hazard, 4) == 0, "a swing facing away leaves the cluster behind alone")
+	var far := t.fight_on(ARENA, Vector3(c.x - 4.0, 0, c.y), Vector3(c.x - 4.0, 0, c.y - 3.0))
+	_chop(far, Vector2(1, 0))
+	t.check(_cuts(far.hazard, 4) == 0, "a swing out of reach does not cut it")
+	# The edge of the arc catching the edge of the cluster is enough.
+	var edge := t.fight_on(ARENA, Vector3(c.x - 1.3, 0, c.y - 1.0), Vector3(c.x - 1.3, 0, c.y - 4.0))
+	_chop(edge, Vector2(1, -0.3).normalized())
+	t.check(_cuts(edge.hazard, 4) == 1, "a swing whose arc clips the cluster cuts it")
+	var cut_any := false
+	for i in Rules.STALK_SPOTS.size():
+		if i != 4 and _cuts(edge.hazard, i) > 0:
+			cut_any = true
+	t.check(not cut_any, "and no other cluster")
+	t.done()
+
+
+func test_bamboo_spins_and_signatures_cut_deeper() -> void:
+	print("bamboo grove: a spin or a Signature cuts %d, a Shockwave %d" % [Rules.STALK_CUT_SPIN, Rules.STALK_CUT_SHOCKWAVE])
+	var c := _spot(4)
+	var spin := t.fight_on(ARENA, Vector3(c.x - 1.3, 0, c.y), Vector3(c.x - 1.3, 0, c.y - 4.0))
+	var full := int(ceilf((spin.fighters[1] as Fighter).stat("charge_time") * Rules.TICK_RATE)) + 2
+	_chop(spin, Vector2(1, 0), full)
+	t.check(_cuts(spin.hazard, 4) == Rules.STALK_CUT_SPIN, "a full-charge spin cuts %d" % _cuts(spin.hazard, 4))
+	# Bear's Salmon Slam: its strike cuts what it reaches, its aftershock
+	# chips what lies beyond, and no cluster is cut by both.
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "bear"}, {"id": 2, "animal": "tiger"}], ARENA)
+	var bear: Fighter = sim.fighters[1]
+	bear.pos = Vector3(0.5, 0, 0)
+	(sim.fighters[2] as Fighter).pos = Vector3(-6.5, 0, 0)
+	sim.phase = RoundSim.Phase.FIGHT
+	t.use_sig(sim)
+	t.run(sim, int(float(Rules.signature("bear")["windup"]) * Rules.TICK_RATE) + 1)
+	var slam := float(Rules.signature("bear")["range"])
+	var wave := float(Rules.shockwave("bear")["range"])
+	var seen := {Rules.STALK_CUT_SIGNATURE: 0, Rules.STALK_CUT_SHOCKWAVE: 0}
+	for i in Rules.STALK_SPOTS.size():
+		var d := Vector2(bear.pos.x, bear.pos.z).distance_to(_spot(i))
+		var want := 0
+		if d < slam + _radius(i):
+			want = Rules.STALK_CUT_SIGNATURE
+		elif d < wave + _radius(i):
+			want = Rules.STALK_CUT_SHOCKWAVE
+		if seen.has(want):
+			seen[want] = int(seen[want]) + 1
+		t.check(_cuts(sim.hazard, i) == want, "cluster %d, %.1fm away: %d cut(s), want %d" % [i, d, _cuts(sim.hazard, i), want])
+	t.check(int(seen[Rules.STALK_CUT_SIGNATURE]) > 0 and int(seen[Rules.STALK_CUT_SHOCKWAVE]) > 0,
+		"the slam reached some clusters and the aftershock others")
+	t.done()
+
+
+func test_bamboo_chopped_cluster_stands_again_next_round() -> void:
+	print("bamboo grove: a chopped cluster stands again in the next Round")
+	var c := _spot(4)
+	var sim := t.fight_on(ARENA, Vector3(c.x - 1.3, 0, c.y), Vector3(c.x - 1.3, 0, c.y - 4.0))
+	for k in Rules.STALK_HITS:
+		_chop(sim, Vector2(1, 0))
+	t.check(sim.hazard.call("is_chopped", 4), "chopped this Round")
+	# The client has seen it go down.
+	var client := Hazard.make(ARENA)
+	client.apply_array(sim.hazard.to_array())
+	t.check(not client.call("is_standing", 4), "the client learns it is down")
+	# The next Round is a new RoundSim with a new hazard.
+	var next := t.fight_on(ARENA, Vector3(c.x - 1.3, 0, c.y), Vector3(c.x - 1.3, 0, c.y - 4.0))
+	var all_up := true
+	for i in Rules.STALK_SPOTS.size():
+		if not next.hazard.call("is_standing", i) or _cuts(next.hazard, i) != 0:
+			all_up = false
+	t.check(all_up, "every cluster stands uncut in the next Round")
+	client.apply_array(next.hazard.to_array())
+	t.check(client.call("is_standing", 4) and _cuts(client, 4) == 0, "and the client's first snapshot puts it back")
+	t.check(client.resolve_solid(Vector3(c.x, 0, c.y), 0.5) != Vector3(c.x, 0, c.y), "solid again for prediction")
+	t.done()
+
+
+func test_bamboo_cuts_are_server_only_and_deterministic() -> void:
+	print("bamboo grove: only the server cuts stalks, the same way every time")
+	var c := _spot(4)
+	# Fighter.step (the part the client replays) never cuts, swing or not.
+	var hz := _hz()
+	var f := t.fighter("heavy", Vector3(c.x - 1.3, 0, c.y))
+	for k in 3:
+		for i in 10:
+			f.step(t.frame(Vector2.ZERO, Vector2(1, 0), true), Rules.DT, Rules.ARENA_RADIUS, hz)
+		f.step(t.frame(Vector2.ZERO, Vector2(1, 0), false), Rules.DT, Rules.ARENA_RADIUS, hz)
+	t.check(_cuts(hz, 4) == 0, "stepping a fighter alone cuts nothing")
+	# Two servers fed the same inputs end with the same stalks.
+	var states: Array = []
+	for run_no in 2:
+		var sim := t.fight_on(ARENA, Vector3(c.x - 1.3, 0, c.y), Vector3(c.x + 1.3, 0, c.y))
+		var inputs := t.random_inputs(240, 11)
+		for frame: InputFrame in inputs:
+			sim.step({1: frame})
+		states.append(sim.hazard.to_array())
+	t.check(states[0] == states[1], "same inputs, same cuts: %s" % str(states[0]))
+	t.check(states[0].slice(1).max() > 0, "and the random swings did cut something")
+	t.done()
+
+
+func test_bamboo_prediction_replay_through_chopped_cluster() -> void:
+	print("bamboo grove: client replay matches the server walking through a chopped cluster")
+	var c := _spot(4)
+	var sim := t.fight_on(ARENA, Vector3(c.x - 1.3, 0, c.y), Vector3(c.x - 1.3, 0, c.y - 4.0))
+	for k in Rules.STALK_HITS:
+		_chop(sim, Vector2(1, 0))
+	var hz := sim.hazard
+	for seed_value in [4, 5, 6]:
+		var inputs := t.random_inputs(150, seed_value)
+		# Walk straight through first, then wander about the stump.
+		for i in 40:
+			inputs[i] = t.frame(Vector2(1, 0))
+		var server := t.fighter("heavy", Vector3(c.x - 2.0, 0, c.y))
+		var snapshot: Array = []
+		var crossed := false
+		for i in inputs.size():
+			server.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS, hz)
+			if _flat_dist(server.pos, c) < _radius(4):
+				crossed = true
+			if i == 19:
+				snapshot = server.to_array()
+		var client := Fighter.new()
+		client.archetype = "heavy"
+		client.apply_array(snapshot)
+		var client_hz := Hazard.make(ARENA)
+		client_hz.apply_array(hz.to_array())
+		for i in range(20, inputs.size()):
+			client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS, client_hz)
+		t.check(client.pos.is_equal_approx(server.pos) and client.state == server.state,
+			"seed %d: replayed state equals server state (crossed the stump: %s)" % [seed_value, crossed])
+	t.done()

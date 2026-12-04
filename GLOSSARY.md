@@ -33,7 +33,7 @@ A random happening during a round that every fighter has to deal with, such as a
 _Avoid_: Event (in code, events are what the round reports to clients), random event, modifier
 
 **Hazard**:
-An area of the arena that changes how fighters move or fight there, such as sand that slows them down.
+An area of the arena that changes how fighters move or fight there, such as sand that slows them down. Some can be cut down mid-Round, like the Bamboo Grove's stalks, which fall after a few cuts and stand again next Round.
 _Avoid_: Trap, obstacle
 
 **Ring-out**:

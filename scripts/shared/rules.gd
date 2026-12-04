@@ -146,6 +146,16 @@ const STALK_RADII: Array[float] = [0.75, 0.75, 0.75, 0.75, 0.55, 0.55]
 const STALK_HEIGHT := 2.6
 ## Least gap between a cluster's edge and a spawn point.
 const STALK_SPAWN_CLEARANCE := 1.5
+## Cuts a cluster takes before it is chopped down. A chopped cluster stops
+## being solid for the rest of the Round and stands again in the next one.
+const STALK_HITS := 3
+## Cuts dealt to every cluster a strike's reach and arc sweeps over: a Swing,
+## a fully charged one (the spin), a Signature's own strike and a Shockwave.
+## A plain Swing needs three, a spin or a Signature two.
+const STALK_CUT_SWING := 1
+const STALK_CUT_SPIN := 2
+const STALK_CUT_SIGNATURE := 2
+const STALK_CUT_SHOCKWAVE := 1
 
 # Tea House Roof: sloped tiles
 ## A gable roof: the ridge runs front to back along the z axis through the
