@@ -45,6 +45,9 @@ var input_delay: int = Rules.NET_INPUT_DELAY
 ## sent, this Match (for logs and tests).
 var stand_ins: int = 0
 var resyncs_sent: int = 0
+var matches_played: int = 0  ## matches finished in this Room (after one, its players see the Rematch screen)
+var ended_early := false  ## the last match was stopped by a player (Room.end_match_early), not won
+var rematch: Dictionary = {}  ## player id -> true: the players who voted for a rematch since the last match
 var _rng := RandomNumberGenerator.new()
 var _hits: Dictionary = {}  ## fighter id -> {"landed", "taken"} this round, for PlaytestLog
 var _bots: Dictionary = {}  ## bot fighter id -> BotBrain, in the order they were added
@@ -78,6 +81,7 @@ func add_player(peer: int, player_name: String, animal: String) -> String:
 		clean = "Player %d" % (players.size() + 1)
 	players[peer] = {"name": clean, "animal": Rules.clean_animal(animal), "wins": 0,
 		"team": _smaller_team(), "bot": false}
+	rematch.clear()  # a new face: everyone agrees again
 	return ""
 
 
@@ -91,6 +95,9 @@ func remove_player(peer: int) -> void:
 	_checks.erase(peer)
 	if in_match and session != null and session.ids().has(peer):
 		_gone[peer] = true
+	rematch.erase(peer)
+	if not in_match and not rematch.is_empty() and rematch_ready() and can_start() == "":
+		start_match()  # the one who left was all the others were waiting for
 
 
 ## Adds a server-run bot fighter: a random animal nobody has picked yet and a
@@ -199,14 +206,51 @@ func _smaller_team() -> int:
 	return 0 if sizes[0] <= sizes[1] else 1
 
 
-## Returns an error message, or "" on success.
-func start_match() -> String:
-	if in_match:
-		return ""
+## A player votes for (or takes back) a rematch with the same group and
+## settings. Once every person in the Room has voted (bots always agree) and
+## the Room can start, the match starts. Returns whether it started.
+func vote_rematch(peer: int, on: bool) -> bool:
+	if in_match or not players.has(peer) or is_bot(peer):
+		return false
+	if on:
+		rematch[peer] = true
+	else:
+		rematch.erase(peer)
+	if on and rematch_ready() and can_start() == "":
+		start_match()
+		return true
+	broadcast_state()
+	return false
+
+
+## Whether every person in the Room has voted for a rematch.
+func rematch_ready() -> bool:
+	if human_count() <= 0:
+		return false
+	for id in players:
+		if not is_bot(id) and not rematch.has(id):
+			return false
+	return true
+
+
+## Why a match cannot start now, or "" if it can.
+func can_start() -> String:
 	if players.size() < Rules.MIN_PLAYERS:
 		return "Need at least %d players to start" % Rules.MIN_PLAYERS
 	if teams and _team_sizes().has(0):
 		return "Both teams need at least one fighter"
+	return ""
+
+
+## Returns an error message, or "" on success.
+func start_match() -> String:
+	if in_match:
+		return ""
+	var why := can_start()
+	if why != "":
+		return why
+	rematch.clear()
+	ended_early = false
 	var entries: Array = []
 	for id in players:
 		players[id]["wins"] = 0
@@ -444,6 +488,8 @@ func _on_round_over(ev: Dictionary) -> void:
 func end_match_early() -> void:
 	if not in_match:
 		return
+	ended_early = true
+	rematch.clear()
 	match_winner = NO_ONE
 	match_team = Rules.NO_TEAM
 	in_match = false
@@ -462,6 +508,8 @@ func _end_match() -> void:
 	print("[room %s] match over, winner: %s (rollbacks %d, deepest %d, stand-ins %d, resyncs %d)" % [
 		code, winner_name, s.rollbacks, s.max_depth, stand_ins, resyncs_sent])
 	in_match = false
+	matches_played += 1
+	rematch.clear()
 	session = null
 	_gone.clear()
 	broadcast_state()
@@ -475,7 +523,8 @@ func broadcast_state() -> void:
 			"team": p["team"], "bot": p["bot"]})
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
 		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
-		"host": local_id}
+		"played": matches_played, "match_winner": match_winner, "match_team": match_team,
+		"rematch": rematch.keys(), "ended_early": ended_early, "host": local_id}
 	for id in players:
 		if not _bots.has(id):
 			_send(id, "room_state", data)

@@ -11,8 +11,10 @@ A 3D party brawler for our friend group: animal fighters knock each other off a 
 Requires [Godot 4.7](https://godotengine.org) (`brew install --cask godot` on Mac).
 
 1. Open the project in Godot and press Play (or run `godot --path .`).
-2. One player presses **Host a match**: their game hosts the Room (UDP port 7777; open or forward it if friends play over the internet). The others type the host's address and press **Join room**. To join a Room on a dedicated server instead, type its address and the Room's 4-letter code.
-3. Pick a fighter and press **Start match** once 2–4 fighters are in (add bots to fill places).
+2. Press any key on the title, then **Play**. One player chooses **Host match**: their game hosts the Room (UDP port 7777; open or forward it if friends play over the internet). The others choose **Join** and type the host's address. To join a Room on a dedicated server instead (see below), type its address and the Room's 4-letter code. **Quick match** hosts a Room in your game and fills it with bots.
+3. Pick a fighter and press **Start match** once 2–4 fighters are in (add bots to fill places). In a match, **Esc** opens the match menu (the match keeps running; **Fighter select** ends it for everyone); after it, everyone votes for a **Rematch** or goes back to fighter select.
+
+Settings (audio buses, window, quality, camera shake, flashing, hit-stop, combo counter, name) live in `user://settings.cfg`. Client flags: `--connect HOST[:PORT]` (straight to the Play menu), `--name`, `--port N` (host on, and join, port N), `--local-port N` (the quick match's port, 7787), `--settings PATH`, `--window-size WxH`, `--quick-match N`, and for screenshots `--ui-tour DIR`, `--shot-pause DIR`, `--shot-rematch DIR`, `--menu-screenshot DIR`, `--lobby-screenshot DIR`.
 
 Each fighter plays as its archetype, plus one small trait and its own signature move. The numbers are in `ANIMALS` and `SIGNATURES` in `scripts/shared/rules.gd`.
 

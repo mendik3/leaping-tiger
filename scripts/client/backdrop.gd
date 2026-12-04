@@ -632,7 +632,7 @@ func noise_sheet(pos: Vector3, size: float, light: Color, shade: Color, coverage
 func particles(pos: Vector3, amount: int, lifetime: float, process: ParticleProcessMaterial,
 		size: float, c: Color, emissive := false, parent: Node3D = null) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
-	p.amount = amount
+	p.amount = maxi(1, int(amount * GameSettings.particle_density()))  # the graphics quality preset
 	p.lifetime = lifetime
 	p.preprocess = lifetime
 	p.process_material = process

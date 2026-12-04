@@ -5,6 +5,8 @@ extends Node
 ##   godot --headless -- --bot --create|--join CODE  test bot client (on a dedicated server)
 ##   godot --headless -- --bot --host [--port N]     test bot that hosts a Match itself
 ##   godot --headless -- --bot --connect IP --join-host  test bot joining a hosting bot
+##   godot -- --connect HOST[:PORT]               client, straight to the Play menu
+##   godot -- --settings PATH                     client, settings kept in PATH (tests)
 ## Running headless without --bot starts the server.
 
 const ServerScript := preload("res://scripts/server/server.gd")

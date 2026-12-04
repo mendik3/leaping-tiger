@@ -137,6 +137,17 @@ func start_match(peer: int) -> void:
 			Net.send_error(peer, err)
 
 
+func vote_rematch(peer: int, on: bool) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.vote_rematch(peer, on)
+
+
+## A player goes back to the menu but stays connected: they leave their Room.
+func leave_room_request(peer: int) -> void:
+	leave_room(peer)
+
+
 func receive_inputs(peer: int, data: Dictionary) -> void:
 	var room := _room_of(peer)
 	if room:

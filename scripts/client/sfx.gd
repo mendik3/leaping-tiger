@@ -3,8 +3,12 @@ extends Node
 ## Plays the sound effects in assets/audio/sfx/ and the voices in
 ## assets/audio/voice/ (see docs/audio.md) on a small pool of players, so
 ## sounds overlap instead of cutting each other off. Client only.
+##
+## Sound effects play on the "SFX" audio bus and voices on "Voice", so the
+## settings' volume sliders reach them (GameSettings).
 
 const DIRS: Array[String] = ["res://assets/audio/sfx/%s.wav", "res://assets/audio/voice/%s.wav"]
+const DIR_BUSES: Array[StringName] = [&"SFX", &"Voice"]  ## the bus of each of DIRS
 const VOICES := 16
 
 ## Hit notes: each Swing a Fighter lands plucks the next note up the key's
@@ -16,12 +20,14 @@ const HIT_NOTE_DB := -6.0   ## under the hit's impact body
 const HIT_GLISS_DB := -5.0
 
 var _streams: Dictionary = {}  ## name -> AudioStream, loaded on first use
+var _buses: Dictionary = {}  ## name -> the bus it plays on
 var _players: Array[AudioStreamPlayer] = []
 var _next: int = 0
 var _hit_runs: Dictionary = {}  ## attacker id -> {"n": note index, "k": tick of the last hit, "rn": round}
 
 
 func _ready() -> void:
+	GameSettings.ensure_buses()
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -43,6 +49,7 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = stream
+	p.bus = _buses.get(sound, &"SFX")
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
 	p.play()
@@ -73,9 +80,10 @@ func _stream(sound: String) -> AudioStream:
 	if _streams.has(sound):
 		return _streams[sound]
 	var stream: AudioStream = null
-	for dir in DIRS:
-		if ResourceLoader.exists(dir % sound):
-			stream = load(dir % sound) as AudioStream
+	for i in DIRS.size():
+		if ResourceLoader.exists(DIRS[i] % sound):
+			stream = load(DIRS[i] % sound) as AudioStream
+			_buses[sound] = DIR_BUSES[i]
 			break
 	_streams[sound] = stream  # a miss is remembered too
 	return stream

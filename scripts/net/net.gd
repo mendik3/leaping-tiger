@@ -8,7 +8,8 @@ extends Node
 ##   Net.create_room_on("1.2.3.4[:port]", {"name", "animal"})  a Room on a dedicated server
 ##   Net.leave()
 ##   Net.set_animal(a), set_arena(a), set_twists(on), set_teams(on),
-##   set_team(id, team), add_bot(), remove_bot(), start_match()   (Room settings)
+##   set_team(id, team), add_bot(), remove_bot(), start_match(),
+##   end_match(), vote_rematch(on), leave_room()                  (Room requests)
 ## and listens to room_state_received, error_received, match_started and
 ## disconnected. During a Match it calls Net.push_input(frame) every physics
 ## tick and draws Net.session (a RollbackSession) as Net.my_id.
@@ -146,6 +147,18 @@ func remove_bot() -> void:
 
 func start_match() -> void:
 	_request("start_match", [])
+
+
+## After a Match: votes for (or takes back) a rematch with the same group
+## and settings (Room.vote_rematch).
+func vote_rematch(on: bool) -> void:
+	_request("vote_rematch", [on])
+
+
+## Leaves the Room but stays connected to its server (a dedicated server's
+## other Rooms stay open to join).
+func leave_room() -> void:
+	_request("leave_room_request", [])
 
 
 ## The player's input this physics tick, during a Match.
@@ -361,7 +374,10 @@ func _dispatch(peer: int, method: String, args: Array) -> void:
 		"set_team":
 			if n == 2:
 				server.call("set_team", peer, int(args[0]), int(args[1]))
-		"add_bot", "remove_bot", "start_match", "end_match":
+		"vote_rematch":
+			if n == 1:
+				server.call("vote_rematch", peer, bool(args[0]))
+		"add_bot", "remove_bot", "start_match", "end_match", "leave_room_request":
 			server.call(method, peer)
 
 

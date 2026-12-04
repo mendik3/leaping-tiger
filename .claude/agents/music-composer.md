@@ -16,11 +16,11 @@ You compose music for Zoon, a Godot 4.7 party brawler: kung fu animals, sumo rul
 
 No samples, downloads or paid tools: everything is synthesised in code, so anyone can regenerate it.
 
-- Each track has a script in `tools/audio/` (Python 3 + numpy only, standard library otherwise) that writes `assets/audio/music/<name>.wav`: 16-bit PCM, 44.1 kHz, stereo. Fix the random seed so output is byte-identical between runs.
+- The soundtrack is one script, `tools/audio/make_music.py` (numpy; `soundfile` for the Ogg encoder): its toolkit has the instruments, the mix and the mastering, and each track is a function in it writing `assets/audio/music/<name>.ogg` (Ogg Vorbis, 44.1 kHz, stereo; Arena tracks also `<name>_sd.ogg`, the Sudden death layer). Add or change tracks there, keep seeds fixed, and see `docs/audio.md` (Music) for how it is built and played.
 - Build instruments from oscillators, envelopes, noise and simple filters (Karplus-Strong for plucks, filtered noise + pitch-dropping sine for drums, breathy sine + vibrato for flute). Keep the code readable: one function per instrument, the score as plain data (note names, beats), not magic numbers.
 - Looping tracks must loop seamlessly: exact bar length in samples, no click at the seam (render one extra bar and fold the tail back onto the start, or make sure the last bar decays to the first). Write the loop length in beats and seconds in the script's docstring.
 - Mix headroom: peak around -1 dBFS and no clipping. Music sits under the sound effects, so leave the 2-5 kHz range less busy than a standalone track would.
-- Keep each file under about 12 MB (30-60 s loops are plenty).
+- Keep the whole music folder under about 25 MB (60-80 s loops are plenty).
 
 ## Steps
 

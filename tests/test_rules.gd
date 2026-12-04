@@ -129,6 +129,9 @@ func _init() -> void:
 		test_team_round_win,
 		test_room_bots_add_and_remove,
 		test_room_teams_balance_and_switch,
+		test_room_rematch_vote,
+		test_room_end_match_early_is_no_rematch,
+		test_settings_persist_and_clamp,
 		test_every_animal_has_a_shockwave_weaker_than_a_swing,
 		test_shockwave_bear_aftershock_falls_off,
 		test_shockwave_skips_the_fighter_the_strike_hit,
@@ -4279,4 +4282,81 @@ func test_combo_bots_use_it() -> void:
 			if not me.is_in():
 				break
 	check(finishers.values().min() >= 2, "each bot threw whole Combos in 30 s at close range: %s" % str(finishers))
+	done()
+
+
+func test_room_rematch_vote() -> void:
+	print("room: a rematch starts once every person has voted; bots always agree")
+	var room := Room.new("TEST")
+	room.arena_choice = "dojo"
+	room.twists = false
+	room.add_player(5, "Ana", "panda")
+	room.add_player(6, "Bo", "tiger")
+	room.add_bot()
+	check(room.start_match() == "", "the first match starts")
+	room._end_match()
+	check(not room.in_match and room.matches_played == 1, "the match is over and counted")
+	check(not room.vote_rematch(5, true) and not room.in_match, "one vote of two people does not start it")
+	check(room.rematch.has(5), "the vote is kept")
+	room.vote_rematch(5, false)
+	check(not room.rematch.has(5), "a vote can be taken back")
+	room.vote_rematch(5, true)
+	check(not room.vote_rematch(-1000, true), "a bot cannot vote (it always agrees)")
+	check(room.vote_rematch(6, true) and room.in_match, "the last person's vote starts the rematch")
+	check(room.rematch.is_empty(), "votes clear when it starts")
+	room._end_match()
+	room.vote_rematch(5, true)
+	room.remove_player(6)
+	check(room.in_match, "the one everyone waited for leaving starts it for those left (with the bot)")
+	room._end_match()
+	room.remove_bot()
+	check(not room.vote_rematch(5, true) and not room.in_match, "alone in the Room, no rematch")
+	done()
+
+
+func test_room_end_match_early_is_no_rematch() -> void:
+	print("room: a match stopped from the match menu is flagged, so clients go to fighter select")
+	var room := Room.new("TEST")
+	room.arena_choice = "dojo"
+	room.add_player(5, "Ana", "panda")
+	room.add_bot()
+	room.start_match()
+	room.end_match_early()
+	check(not room.in_match and room.ended_early, "stopped early, flagged")
+	room.start_match()
+	check(not room.ended_early, "the flag clears with the next match")
+	done()
+
+
+func test_settings_persist_and_clamp() -> void:
+	print("settings: saved to a file and read back, clamped, unknown and mistyped values ignored")
+	var path := "user://test_settings_%d.cfg" % Time.get_ticks_usec()
+	var a := GameSettings.new(path)
+	check(is_equal_approx(float(a.get_value("audio/music")), 0.8), "defaults before any file")
+	a.set_value("audio/music", 0.25, false)
+	a.set_value("gameplay/shake", 3.0, false)
+	a.set_value("video/quality", 2, false)
+	a.set_value("gameplay/player_name", "  A very long player name indeed  ", false)
+	a.set_value("gameplay/hitstop", "no", false)
+	check(a.save_file() == OK, "saves")
+	var b := GameSettings.new(path)
+	b.load_file()
+	check(is_equal_approx(float(b.get_value("audio/music")), 0.25), "music volume comes back")
+	check(is_equal_approx(b.shake(), 1.0), "camera shake clamps to 100%")
+	check(int(b.get_value("video/quality")) == 2 and b.msaa() == Viewport.MSAA_4X, "High quality turns MSAA on")
+	check(b.player_name() == "A very long play", "the name is trimmed to 16 letters")
+	check(b.hitstop_on(), "a value of the wrong type is ignored")
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("audio", "sfx", 7)
+	cfg.set_value("video", "resolution", 99)
+	cfg.save(path)
+	var c := GameSettings.new(path)
+	c.load_file()
+	check(is_equal_approx(float(c.get_value("audio/sfx")), 1.0), "a hand-edited out-of-range volume clamps")
+	check(int(c.get_value("video/resolution")) == GameSettings.RESOLUTIONS.size() - 1, "an unknown resolution clamps")
+	GameSettings.ensure_buses()
+	for bus: String in GameSettings.BUSES:
+		check(AudioServer.get_bus_index(bus) >= 0, "bus %s exists" % bus)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	done()
