@@ -24,10 +24,17 @@ var teams: Dictionary = {}
 var winner_team: int = Rules.NO_TEAM  ## in teams mode, the team that won the round
 ## What happened this tick, for client effects: {"t": "hit"|"swing"|"ringout"|...}
 var events: Array = []
+## Every Flash Cut (glossary) running this tick: fighter id -> {"from": Vector3,
+## "to": Vector3, "dir": Vector2}, the stretch of path its fighter dashed this
+## tick (from == to on the tick it starts) and the dash's direction. Filled
+## after the fighters step, before hazard.round_step(), so a hazard can see
+## what was dashed through: see flash_cut_through(). Cleared every tick.
+var flash_cuts: Dictionary = {}
 
 var _confirm_time: float = -1.0
 var _dash_struck: Dictionary = {}  ## dashing fighter id -> {struck id: true}, this dash
 var _sig_shoved: Dictionary = {}  ## fighter id -> {shoved id: true}, its "roll"/"pass" shockwave this move
+var _cut_struck: Dictionary = {}  ## cutting fighter id -> {sliced id: true}, this Flash Cut
 
 
 ## entries: [{"id": int, "animal": String}, ...]
@@ -50,6 +57,7 @@ func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA) -> void:
 ## inputs: int id -> InputFrame. A missing id stands still.
 func step(inputs: Dictionary) -> void:
 	events.clear()
+	flash_cuts.clear()
 	phase_time += Rules.DT
 	if phase == Phase.COUNTDOWN:
 		if phase_time >= Rules.COUNTDOWN:
@@ -74,6 +82,8 @@ func step(inputs: Dictionary) -> void:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
 			_swing(f)
+	for id in fighters:
+		_flash_cut(fighters[id] as Fighter)
 	for id in fighters:
 		_signature(fighters[id] as Fighter)
 
@@ -139,6 +149,72 @@ func _swing(f: Fighter) -> void:
 
 const PARRIED := "parry"
 const STRUCK := "hit"
+
+
+## Flash Cut (glossary): records f's path this tick in flash_cuts and slices
+## every opponent it passed through, each once per cut, nearest first.
+func _flash_cut(f: Fighter) -> void:
+	if not f.cutting:
+		return
+	var dir := f.facing.normalized()
+	if f.cut_started:
+		_cut_struck[f.id] = {}
+		events.append({"t": "flash_cut", "id": f.id, "x": f.pos.x, "z": f.pos.z, "fx": dir.x, "fz": dir.y})
+	flash_cuts[f.id] = {"from": f.cut_from, "to": f.pos, "dir": dir}
+	# A cutter that ran off the Arena this tick slices nobody.
+	if not f.is_in():
+		return
+	var struck: Dictionary = _cut_struck.get(f.id, {})
+	_cut_struck[f.id] = struck
+	var a := Vector2(f.cut_from.x, f.cut_from.z)
+	var b := Vector2(f.pos.x, f.pos.z)
+	var hits: Array = []  # [distance along the path, fighter]
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if o == f or struck.has(o.id) or not o.is_in() or o.is_untouchable() or is_ally(f, o):
+			continue
+		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
+			continue
+		var p := Vector2(o.pos.x, o.pos.z)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) \
+				> f.stat("radius") + o.stat("radius") + Rules.FLASH_CUT_PAD:
+			continue
+		hits.append([(p - a).dot(dir), o])
+	hits.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	for h: Array in hits:
+		var o: Fighter = h[1]
+		# Sideways, off whichever side of the line it stood on (right if dead on it).
+		var across := Vector2(-dir.y, dir.x)
+		if across.dot(Vector2(o.pos.x - a.x, o.pos.z - a.y)) < 0.0:
+			across = -across
+		if o.is_parrying():
+			f.flash_cut_caught()  # caught: the dash stops so the push-back lands
+		var res := _strike(f, o, across + dir * Rules.FLASH_CUT_FORWARD, Rules.FLASH_CUT_CHARGE,
+			f.stat("power"), Rules.FLASH_CUT_DRAIN, Rules.FLASH_CUT_LIFT, false, -dir)
+		if res != "":
+			struck[o.id] = true  # a dodged fighter can still be sliced later in the dash
+		if res == PARRIED:
+			return
+		if res == STRUCK:
+			(events.back() as Dictionary)["cut"] = true
+
+
+## The fighters whose Flash Cut passed within `radius` of `at` this tick (to
+## their edge: the cutter's own radius counts), for hazards and loose props
+## that react to being dashed through. Server only; call it from
+## Hazard.round_step(), after the fighters have stepped.
+func flash_cut_through(at: Vector3, radius: float) -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	var p := Vector2(at.x, at.z)
+	for id: int in flash_cuts:
+		var c: Dictionary = flash_cuts[id]
+		var from: Vector3 = c["from"]
+		var to: Vector3 = c["to"]
+		var f: Fighter = fighters[id]
+		var near := Geometry2D.get_closest_point_to_segment(p, Vector2(from.x, from.z), Vector2(to.x, to.z))
+		if p.distance_to(near) <= radius + f.stat("radius"):
+			out.append(f)
+	return out
 
 
 ## A swing or signature strike reaches o. A parry turns it back on f, away

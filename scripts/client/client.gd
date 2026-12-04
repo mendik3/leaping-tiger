@@ -76,6 +76,8 @@ var _own_err: Vector3 = Vector3.ZERO  ## a server correction of the own fighter,
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
 var _shots_taken: int = 0
+var _cut_shots: Array[float] = []  ## --screenshot: _match_time of each Flash Cut frame still to save
+var _cut_shots_taken: int = 0
 
 # Bot brain
 var _brain := BotBrain.new()  ## --bot: the same brain the server's bots use
@@ -94,6 +96,7 @@ var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict th
 var _views: Dictionary = {}  ## id -> Node3D
 var _fx: Fx
 var _sig_fx: SigFx  ## each Signature's look: glyph, Shockwave, dust, ink, trails
+var _cut_fx: FlashCutFx  ## the Flash Cut's look: afterimages, ink slash, sliced flashes
 var _sfx: Sfx
 var _music: Music
 
@@ -120,6 +123,7 @@ var _hud_top: Label
 var _hud_msg: Label
 var _charge_bar: ProgressBar
 var _sig_label: Label
+var _cut_hint: Label  ## "Space: Flash Cut" over the charge bar once the charge is full
 var _flash_rect: ColorRect
 var _parry_cue: ParryCue
 var _hajime_cue: HajimeCue
@@ -133,6 +137,7 @@ var _balance_bars: Dictionary = {}  ## id -> BalanceGauge
 
 func _ready() -> void:
 	is_bot = opts.has("bot")
+	_brain.cut_keen = float(opts.get("bot-cut-keen", "1"))  ## --bot-cut-keen N: how keen a --bot is on Flash Cuts (playtests)
 	_rng.randomize()
 	_build_world()
 	_fx = Fx.new()
@@ -141,6 +146,9 @@ func _ready() -> void:
 	_sig_fx = SigFx.new()
 	_sig_fx.name = "SigFx"
 	_world.add_child(_sig_fx)
+	_cut_fx = FlashCutFx.new()
+	_cut_fx.name = "FlashCutFx"
+	_world.add_child(_cut_fx)
 	_mist = MistReveal.new()
 	_mist.name = "MistReveal"
 	_world.add_child(_mist)
@@ -417,6 +425,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			else:
 				_sfx.play("hit_%d" % _rng.randi_range(1, 3), 0.0, _rng.randf_range(0.95, 1.05))
 			_sfx.play("knockback", -6.0)
+			if bool(ev.get("cut", false)):
+				_flash_cut_hit(ev)
 			if bool(ev.get("smash", false)):
 				_smash_fx(int(ev["to"]))
 			# The tonal layer: the attacker's next note up the scale (not for a Twist's hits).
@@ -514,6 +524,40 @@ func _victory_cues(view: Node3D, animal: String, t: float) -> void:
 				_fx.sparks(head + Vector3(0, 0.3, 0), Color(1.0, 0.82, 0.35), 36, 6.0)
 			"splash":
 				_fx.sparks(head, Color(0.85, 0.3, 0.35), 14, 3.5)
+
+
+## A Flash Cut sliced a fighter: the slice rings out, the victim flashes white
+## and a beat of hit-stop sells the cut.
+func _flash_cut_hit(ev: Dictionary) -> void:
+	_sfx.play("slice", 0.0 if int(ev["by"]) == my_id or int(ev["to"]) == my_id else -3.0, _rng.randf_range(0.96, 1.04))
+	_hitstop = maxf(_hitstop, 0.05)
+	_shake = maxf(_shake, 0.3)
+	var victim: Node3D = _views.get(int(ev["to"]))
+	var cutter: Node3D = _views.get(int(ev["by"]))
+	if victim == null:
+		return
+	var across := Vector2(1, 0)
+	if cutter != null:
+		var d := Vector2(victim.position.x - cutter.position.x, victim.position.z - cutter.position.z)
+		var fwd := Vector2(-sin(cutter.rotation.y), -cos(cutter.rotation.y))
+		across = Vector2(-fwd.y, fwd.x)
+		if across.dot(d) < 0.0:
+			across = -across
+	_cut_fx.slice(int(ev["to"]), victim, across)
+
+
+## A fighter's Flash Cut look for this frame, after its pose: its afterimages
+## and slash, its glow, and the cut's sound as it starts (from the drawn state,
+## so the own predicted cut sounds at once).
+func _flash_cut_look(id: int, view: Node3D, state: int) -> void:
+	if _cut_fx.track(id, view, state):
+		_sfx.play("flash_cut", 0.0 if id == my_id else -5.0, _rng.randf_range(0.97, 1.03))
+		if id == my_id:
+			_shake = maxf(_shake, 0.15)
+		# --screenshot: also catch the first few Flash Cuts mid-dash, ending and after.
+		if opts.has("screenshot") and _cut_shots_taken + _cut_shots.size() < 9:
+			for after: float in [0.1, 0.3, 0.6]:
+				_cut_shots.append(_match_time + after)
 
 
 ## A fully charged swing: the fighter spins, and a ring shows its reach.
@@ -784,6 +828,7 @@ func _process(delta: float) -> void:
 			_sig_fx.track(id, me.animal, _own_pos, me.state, me.sig_buff, delta)
 			_pose(view, _own_pos, own_facing, me.state, me.state_time, me.charge, me.parry_window(),
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt)
+			_flash_cut_look(id, view, me.state)
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -813,6 +858,7 @@ func _process(delta: float) -> void:
 		_sig_fx.track(id, _animal_of(id), pos, int(src[9]), float(src[18]) if src.size() > 18 else 0.0, delta)
 		_pose(view, pos, facing, int(src[9]), st, charge, window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt)
+		_flash_cut_look(id, view, int(src[9]))
 	# Low Balance flushes the fur red (BalanceTint), over _pose's flashes.
 	for fa in latest["f"]:
 		var tv: Node3D = _views.get(int(fa[0]))
@@ -883,7 +929,8 @@ func _maybe_victory_screenshot(t: float) -> void:
 
 ## --anim-gallery <dir> (debugging, needs a window): a still scene of fighters
 ## playing one animation, saved as a PNG per moment, then quits.
-##   --anim victory|signature|dodge|sigfx|mist   (default victory; mist: the Round-start
+##   --anim victory|signature|dodge|cut|sigfx|mist   (default victory; cut: the Flash Cut's dash
+##                                    then recovery, times as fractions of both; mist: the Round-start
 ##                                    MistReveal on four fighters at their spawns, through the arena camera)
 ##   --anim-animal <animal>           one fighter alone, through the victory camera
 ##                                    (sigfx: through the arena camera)
@@ -1027,6 +1074,13 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 		"dodge":
 			_pose(view, spot, Vector2(0, 1), Fighter.State.DODGE, t * Rules.DODGE_TIME, 0.0, 0.0, animal, 0.0, false,
 				Vector3(Rules.DODGE_SPEED, 0, 0))
+		"cut":
+			# t: a fraction of the whole Flash Cut, the dash and then its recovery.
+			var st := t * (Rules.FLASH_CUT_TIME + Rules.FLASH_CUT_RECOVERY)
+			var dashing := st < Rules.FLASH_CUT_TIME
+			_pose(view, spot, side, Fighter.State.FLASH_CUT if dashing else Fighter.State.FLASH_CUT_RECOVERY,
+				st if dashing else st - Rules.FLASH_CUT_TIME, 0.0, 0.0, animal, 0.0, false,
+				Vector3(Rules.FLASH_CUT_DISTANCE / Rules.FLASH_CUT_TIME, 0, 0) if dashing else Vector3.ZERO)
 		"sigfx":
 			_pose(view, spot, side, Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		"mist":
@@ -1085,6 +1139,12 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 
 ## --screenshot <dir>: save a frame 2s, 6s and 12s into each match (debugging).
 func _maybe_screenshot() -> void:
+	if opts.has("screenshot") and not _cut_shots.is_empty() and _match_time >= _cut_shots[0]:
+		_cut_shots.pop_front()
+		_cut_shots_taken += 1
+		var cut_path := "%s/zoon_cut_%d.png" % [String(opts["screenshot"]), _cut_shots_taken]
+		get_viewport().get_texture().get_image().save_png(cut_path)
+		print("[client] screenshot saved to %s" % cut_path)
 	if not opts.has("screenshot") or _shots_taken >= 3:
 		return
 	var due: Array[float] = [2.0, 6.0, 12.0]
@@ -1182,6 +1242,8 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		FighterAnim.victory(view, animal, victory_t)
 	elif state == Fighter.State.SIGNATURE:
 		FighterAnim.signature(view, animal, state_time)
+	elif state == Fighter.State.FLASH_CUT or state == Fighter.State.FLASH_CUT_RECOVERY:
+		FighterAnim.flash_cut(view, state == Fighter.State.FLASH_CUT, state_time)
 	elif state == Fighter.State.DODGE:
 		var p := clampf(state_time / (Rules.DODGE_TIME * Rules.trait_mod(animal, "dodge_time")), 0.0, 1.0)
 		FighterAnim.dodge(view, p, view.transform.basis.inverse() * Vector3(vel.x, 0.0, vel.z))
@@ -2661,7 +2723,16 @@ func _build_ui() -> void:
 	_hud.add_child(_splat_cue)
 	_twist_cue = TwistCue.new()
 	_hud.add_child(_twist_cue)
-	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift / right mouse: parry (tap just before a swing lands)  ·  E / Q / middle mouse: signature", 17)
+	_cut_hint = _label(_hud, "SPACE  —  FLASH CUT", 21)
+	_cut_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_cut_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_cut_hint.offset_top = -100
+	_cut_hint.offset_bottom = -72
+	_cut_hint.add_theme_constant_override("outline_size", 6)
+	_cut_hint.add_theme_color_override("font_outline_color", Color.BLACK)
+	_cut_hint.add_theme_color_override("font_color", Color(0.92, 0.97, 1.0))
+	_cut_hint.visible = false
+	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge (at full charge: Flash Cut, a slicing dash)  ·  Shift / right mouse: parry (tap just before a swing lands)  ·  E / Q / middle mouse: signature", 17)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.offset_top = -36
 	help.offset_bottom = -10
@@ -2730,6 +2801,13 @@ func _update_hud() -> void:
 	_charge_bar.visible = me != null and me.state == Fighter.State.CHARGING
 	if me != null:
 		_charge_bar.value = me.charge
+	# Fully charged: Space now Flash Cuts instead of dodging (if the dodge is ready).
+	_cut_hint.visible = _charge_bar.visible and me.charge >= Rules.FULL_CHARGE
+	if _cut_hint.visible:
+		var ready := me.dodge_cooldown <= 0.0
+		_cut_hint.text = "SPACE  —  FLASH CUT" if ready else "FLASH CUT  %.1fs" % me.dodge_cooldown
+		_cut_hint.modulate = Color(1, 1, 1, 0.75 + 0.25 * sin(_match_time * 14.0)) if ready else Color(1, 1, 1, 0.5)
+		_sig_label.text = ""  # the hint sits where the Signature line does
 
 
 ## A Smash: a huge jolt now, then the smashed fighter's face splats on the screen.
