@@ -110,7 +110,7 @@ var _hair_clone := HairCloneFx.new()  ## the Monkey's Hair Clone: decoys, and hi
 var _fishing_line: FishingLineFx  ## the Bear's Catch of the Day: its line and float
 var _puddle_fx: PuddleFx  ## the Elephant's Monsoon Trumpet: rain puddles ("pd")
 var _sfx: Sfx
-var _music: Music
+var _music: MusicPlayer
 
 # UI
 var _menu: Control
@@ -183,8 +183,8 @@ func _ready() -> void:
 	_sfx = Sfx.new()
 	_sfx.name = "Sfx"
 	add_child(_sfx)
-	_music = Music.new()
-	_music.name = "Music"
+	_music = MusicPlayer.new()
+	_music.name = "MusicPlayer"
 	add_child(_music)
 	_build_ui()
 	Net.room_state_received.connect(_on_room_state)
@@ -412,11 +412,13 @@ func _on_snapshot(data: Dictionary) -> void:
 		# The countdown opens with a run through the bamboo, the mist torn away well before Hajime.
 		if int(data["ph"]) == RoundSim.Phase.COUNTDOWN:
 			_mist.play(float(data["pt"]), first_round)
+			_music.duck(2.5, -5.0)  # under the run-in and the Round banner
 	if int(data["ph"]) == RoundSim.Phase.COUNTDOWN:
 		_mist.sync(float(data["pt"]))
 	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
+	_music.arena(arena_id, bool(data.get("sd", false)))  # the Arena's track, its Sudden death layer
 	_hazard.apply_array(data.get("hz", []))
 	_hazard.apply_puddles(data.get("pd", PackedFloat32Array()))  # rain puddles: the own prediction slides too
 	_twists.apply_array(data.get("tw", []))
@@ -441,13 +443,20 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			# The gong and the referee's "Hajime!" (begin).
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start")
 			_hajime_cue.play()
+			_music.duck(1.2)
 		"sudden_death":
 			_sfx.play("sudden_death")
+			_music.duck(2.5)
 		"win":
 			_sfx.play("match_win" if int(data["mw"]) != RoundSim.NO_WINNER else "round_win")
 			_start_victory(int(ev["id"]))
+			if int(data["mw"]) != RoundSim.NO_WINNER:
+				_music.victory()  # the fanfare, after the stinger and the winner's jingle
+			else:
+				_music.duck(3.0)
 		"draw":
 			_sfx.play("draw")
+			_music.duck(1.5)
 		"ringout":
 			_sfx.play("ring_out", -6.0)
 			_sfx.play("%s_ring_out" % _animal_of(int(ev["id"])), -2.0)
@@ -3429,7 +3438,7 @@ func _show(screen: String) -> void:
 	_world.visible = screen == "match"
 	_ink_backdrop.visible = screen != "match"
 	_fighter_select.set_active(screen == "lobby")  # the showcase's 3D lives only on the Room screen
-	_music.follow_screen(screen)  # main theme on the menu and in the Room, fades out for the Match
+	_music.follow_screen(screen)  # main theme on the menu, select loop in the Room; arena() in the Match
 
 
 func _build_ui() -> void:
@@ -3884,6 +3893,7 @@ func _splat_fx(victim: int, data: Dictionary) -> void:
 	var model := build_fighter_model(animal, colour)
 	FighterFace.of(model).preview(model, "pained")
 	splat.launch(victim, animal, colour, model, from, _camera, _ends_round(victim, data))
+	_music.duck(1.8, MusicPlayer.DUCK_DB if splat.big else MusicPlayer.DUCK_DB * 0.5)
 
 
 ## Whether losing this fighter leaves at most one side (a fighter, or a team) in the Round.
