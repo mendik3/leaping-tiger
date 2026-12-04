@@ -226,6 +226,10 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 			Fighter.State.NORMAL:
 				if _last_state == Fighter.State.DODGE:
 					kick(1.2)
+			Fighter.State.FLASH_CUT:
+				kick(-2.4)  # stretched long by the burst of speed
+			Fighter.State.FLASH_CUT_RECOVERY:
+				kick(1.8)  # lands into the low finishing stance
 		_last_state = state
 	var k := pow(TAU * SQUASH_FREQ, 2.0)
 	var c := 2.0 * SQUASH_DAMP * TAU * SQUASH_FREQ
@@ -254,6 +258,10 @@ static func fade_time(from: String, to: String) -> float:
 	var b := to.get_slice(":", 0)
 	if b == "victory" or a == "victory":
 		return 0.3
+	if b == str(Fighter.State.FLASH_CUT) or b == str(Fighter.State.FLASH_CUT_RECOVERY):
+		return 0.03  # the Flash Cut snaps into its lunge, then its finish
+	if a == str(Fighter.State.FLASH_CUT_RECOVERY):
+		return 0.2
 	if b == str(Fighter.State.SWING):
 		return 0.05  # the strike is fast; only smooth the hand-over
 	if a == str(Fighter.State.SWING):
