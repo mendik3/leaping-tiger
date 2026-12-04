@@ -38,7 +38,7 @@ func _init() -> void:
 	title.add_theme_color_override("font_outline_color", UiStyle.GOLD)
 	box.add_child(title)
 	var sub := Label.new()
-	sub.text = "Knock your friends off the arena."
+	sub.text = "Prove your worth"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	var edit := LineEdit.new()
