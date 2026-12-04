@@ -83,6 +83,8 @@ var _wake_shots: int = 0
 var _wake_shot_at: float = -1.0
 var _cut_shots: Array[float] = []  ## --screenshot: _match_time of each Flash Cut frame still to save
 var _cut_shots_taken: int = 0
+var _burst_taken: int = 0  ## --shot-burst: frames saved so far
+var _burst_next: float = -1.0  ## --shot-burst: _match_time of the next frame
 
 # Bot brain
 var _brain := BotBrain.new()  ## --bot: the same brain the server's bots use
@@ -1289,7 +1291,26 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 
 
 ## --screenshot <dir>: save a frame 2s, 6s and 12s into each match (debugging).
+## --shot-burst T[,N]: instead, N frames (default 8) a fifteenth of a second apart
+## from T seconds in, once a fighter is on the move (fighters walking through the
+## match camera), then quit.
 func _maybe_screenshot() -> void:
+	if opts.has("screenshot") and opts.has("shot-burst"):
+		var spec := String(opts["shot-burst"]).split(",")
+		if _burst_next < 0.0:
+			_burst_next = float(spec[0])
+		var walking := _burst_taken > 0
+		for id: int in _views:
+			walking = walking or FighterMotion.of(_views[id] as Node3D).speed > 2.0
+		if _match_time >= _burst_next and walking:
+			_burst_taken += 1
+			_burst_next = _match_time + 1.0 / 15.0
+			var bpath := "%s/zoon_walk_%d.png" % [String(opts["screenshot"]), _burst_taken]
+			get_viewport().get_texture().get_image().save_png(bpath)
+			print("[client] screenshot saved to %s" % bpath)
+			if _burst_taken >= (int(spec[1]) if spec.size() > 1 else 8):
+				get_tree().quit()
+		return
 	if opts.has("screenshot") and _wake_shot_at >= 0.0 and _match_time >= _wake_shot_at:
 		_wake_shot_at = -1.0
 		_wake_shots += 1
