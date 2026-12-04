@@ -85,7 +85,7 @@ func _draw() -> void:
 	var title := "WACKO MODE"
 	# As big as fits the tile, up to 34.
 	var room_w := size.x - x - 20.0
-	var title_size := 34
+	var title_size := 28
 	while title_size > 16 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > room_w:
 		title_size -= 1
 	var title_col := Color("fff6c8") if on else UiStyle.LACQUER
@@ -103,6 +103,7 @@ func _draw() -> void:
 	var sub := "ON · chaos!" if on else "OFF · tap for chaos"
 	# Shrinks to fit the tile, like the title.
 	var sub_size := 18
+	font = UiStyle.body_font()
 	while sub_size > 11 and font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x > room_w:
 		sub_size -= 1
 	draw_string(font, Vector2(x, size.y * 0.5 + 28.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size,

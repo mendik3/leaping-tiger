@@ -14,6 +14,7 @@ func _init(seal_glyph: String = "", text: String = "") -> void:
 	glyph = seal_glyph
 	caption = text
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	custom_minimum_size = Vector2(64, 64) if glyph != "" else Vector2(0, 26)
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
@@ -25,7 +26,7 @@ func _draw() -> void:
 	var mid := size * 0.5
 	var half_gap := 18.0
 	if caption != "":
-		var font := UiStyle.brush_font()
+		var font := UiStyle.body_font()
 		var text_size := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, caption_size)
 		half_gap = text_size.x * 0.5 + 14.0
 		draw_string(font, Vector2(mid.x - text_size.x * 0.5, mid.y + caption_size * 0.36), caption,

@@ -43,7 +43,8 @@ func setup(id: String) -> void:
 	_name_label = Label.new()
 	_name_label.text = ArenaEmblem.title_of(id)
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name_label.add_theme_font_size_override("font_size", 20)
+	_name_label.add_theme_font_override("font", UiStyle.display_font())
+	_name_label.add_theme_font_size_override("font_size", 18)
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_pill.add_child(_name_label)
 	var blurb := Label.new()
@@ -51,6 +52,7 @@ func setup(id: String) -> void:
 	blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.custom_minimum_size = Vector2(WIDTH - 24, 0)
+	blurb.theme_type_variation = &"NoteLabel"
 	blurb.add_theme_font_size_override("font_size", 14)
 	blurb.add_theme_color_override("font_color", Color(UiStyle.INK, 0.72))
 	blurb.mouse_filter = Control.MOUSE_FILTER_IGNORE

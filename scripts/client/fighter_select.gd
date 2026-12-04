@@ -66,8 +66,8 @@ func setup(animals: Array[String], _make_model: Callable = Callable()) -> void:
 	text.add_theme_constant_override("separation", 2)
 	details.add_child(text)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 30)
-	_title.add_theme_color_override("font_color", UiStyle.LACQUER)
+	_title.theme_type_variation = &"HeadingLabel"
+	_title.add_theme_font_size_override("font_size", 26)
 	text.add_child(_title)
 	_facts = Label.new()
 	_facts.add_theme_font_size_override("font_size", 19)

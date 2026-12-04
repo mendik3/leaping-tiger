@@ -653,44 +653,41 @@ PARRY_DRIVE = 2.2  # how hard the parry is pushed into saturation
 
 
 def parry(rng: np.random.Generator) -> np.ndarray:
-    """Successful Parry: the reward sound. A hard broadband crack, a bright
-    inharmonic blade 'shing' (bell partials on A6 plus a falling noise sheen),
-    a splash of small cymbals, a low body thump, a ring tail from a Peking-opera
-    small gong sliding up into A5 (with D6), and a quick whoosh of the Swing
-    being thrown back at the attacker."""
-    total = 0.7
+    """Successful Parry: the reward sound, crisp and bright. A short dry snap
+    (two stacked clicks and a tight wood crack), then a clean metallic 'ting':
+    a struck-bar tone on A6 with its bell partials (an octave-and-a-fifth D
+    over it), ringing about a third of a second, over a thin blade 'shing'
+    sheen; under it only a small body tick and a quick throw-back flick. No
+    gong wash or cymbal splash, so it reads instantly over the fight."""
+    total = 0.55
     t = times(total)
     out = np.zeros_like(t)
-    # hard transient: two stacked clicks, the second brighter
-    place(out, click(rng, 0.004, 1500, 12000), 0.0, 1.1)
-    place(out, click(rng, 0.010, 4000, 14000), 0.0, 0.7)
-    # metallic clang: inharmonic blade/bell partials above A6, fast and bright
-    blade_root = NOTE["A6"]
-    partials = [(1.0, 1.0, 0.09), (1.507, 0.7, 0.07), (2.17, 0.55, 0.05),
-                (2.76, 0.45, 0.04), (3.41, 0.3, 0.03), (4.53, 0.2, 0.022)]
-    clang = np.zeros_like(t)
+    # the snap: a hard broadband click, a brighter one, and a tight wood crack
+    place(out, click(rng, 0.003, 2000, 14000), 0.0, 1.2)
+    place(out, click(rng, 0.006, 5000, 15000), 0.002, 0.8)
+    place(out, wood_tok(2600.0, 0.03, 0.004), 0.0, 0.5)
+    # the 'ting': a clean bar tone on A6 with sparse bell partials (fast-dying
+    # upper ones, so the attack sparkles and the tail is a pure A6/D7)
+    root = NOTE["A6"]
+    partials = [(1.0, 1.0, 0.16), (2.0, 0.28, 0.07), (2.0 * 1.3348, 0.32, 0.11),
+                (4.07, 0.18, 0.025), (5.4, 0.12, 0.014)]
+    ting = np.zeros_like(t)
     for ratio, amp, tc in partials:
-        clang += amp * osc(blade_root * ratio * (1 + 0.004 * np.exp(-t / 0.01)), len(t)) * decay(t, tc)
-    place(out, clang, 0.0, 0.9)
-    # 'shing': high noise sheen sliding down like a blade scrape
-    sheen_centre = sweep(9000.0, 4500.0, len(t))
-    sheen = fft_band(svf_bandpass(noise(rng, len(t)), sheen_centre, q=3.0), 3000, 14000) * attack_decay(t, 0.001, 0.05)
-    place(out, sheen, 0.0, 1.1)
-    # low body thump so it has weight under the brightness
-    place(out, body_thump(190.0, 75.0, 0.3, 0.06), 0.001, 0.8)
-    # small cymbals (bo) clashing with the blade: a short bright metal splash
-    place(out, cymbal(rng, total, 0.07, low=3500.0), 0.0, 0.45)
-    # ring tail in key: a Peking-opera small gong (xiaoluo) that slides UP into
-    # A5 after the strike, the opera's 'jing!', with a quieter D6 over it
-    luo = opera_gong(NOTE["A5"], total, glide_from=0.86, glide_tc=0.06, tc=0.22)
-    luo += 0.4 * opera_gong(NOTE["D6"], total, glide_from=0.9, glide_tc=0.05, tc=0.16)
-    place(out, luo * (1 + 0.12 * np.sin(2 * np.pi * 7.0 * t)), 0.0, 0.6)
-    # whoosh of the Swing being thrown back: band-pass sweeping up then away
-    tw = times(0.26)
-    centre = 900 + 3200 * np.sin(np.pi * np.clip(tw / 0.24, 0, 1)) ** 1.2
-    whoosh = fft_band(svf_bandpass(noise(rng, len(tw)), centre, q=2.5), 500, 7000) * swell(tw, 0.08, 1.5, 0.05)
-    place(out, whoosh, 0.05, 0.6)
-    return saturate(out, PARRY_DRIVE)
+        ting += amp * osc(root * ratio * (1 + 0.003 * np.exp(-t / 0.006)), len(t)) * decay(t, tc)
+    ting *= np.clip(t / 0.0015, 0, 1)
+    place(out, ting, 0.0, 0.95)
+    # a thin, short blade sheen, sliding down
+    sheen_centre = sweep(11000.0, 6500.0, len(t))
+    sheen = fft_band(svf_bandpass(noise(rng, len(t)), sheen_centre, q=4.0), 5000, 15000) * attack_decay(t, 0.001, 0.025)
+    place(out, sheen, 0.0, 0.7)
+    # a small body tick so it is not all treble
+    place(out, body_thump(260.0, 120.0, 0.12, 0.025), 0.001, 0.45)
+    # a quick flick of the Swing thrown back
+    tw = times(0.14)
+    centre = 1500 + 4000 * np.sin(np.pi * np.clip(tw / 0.13, 0, 1))
+    flick = fft_band(svf_bandpass(noise(rng, len(tw)), centre, q=3.0), 900, 9000) * swell(tw, 0.04, 1.5, 0.03)
+    place(out, flick, 0.03, 0.3)
+    return saturate(out, PARRY_DRIVE * 0.6)
 
 
 def parry_miss(rng: np.random.Generator) -> np.ndarray:

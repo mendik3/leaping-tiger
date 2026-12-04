@@ -1,41 +1,161 @@
 class_name UiStyle
 extends RefCounted
-## The game's look for menus and HUD: rice paper, red lacquer, gold trim and a
-## brush-style font, for an ink-and-bamboo kung fu mood. Client only. Fonts are
-## the system's own (no font files ship with the game), tried in order.
+## The game's look for text, menus and HUD, all in one place: rice paper, ink,
+## cinnabar lacquer, imperial gold and jade, for an ink-and-bamboo kung fu mood.
+## Client only.
+##
+## Fonts (assets/fonts/, SIL OFL, see its README):
+## - display_font(): Shojumaru, a brushed Latin display face, for titles,
+##   buttons, Round numbers, banners, countdown and the name tags;
+## - glyph_font(): Ma Shan Zheng, a Chinese brush (kaishu) face, for the
+##   characters on seals and the CJK fallback of the other two;
+## - body_font(): Nunito ExtraBold, warm and rounded, for running text
+##   (captions, help, descriptions) where readability comes first.
+## Each falls back to Ma Shan Zheng, then to the system's kaishu/symbol fonts
+## (traditional 壽 閃 飛 滾 衝 and arrows are not in the shipped faces).
+##
+## Text art (assets/text_art/, made by tools/text_art/gen_text_art.py): a worn
+## seal, an ink brush stroke and an ink splash (white, tinted here) and a
+## paper scroll, for the Round banners and name tags.
 
-const PAPER := Color("f3e6c8")
+# Palette.
+const PAPER := Color("f3e6c8")  ## rice paper
 const PAPER_EDGE := Color("c9a66b")
-const INK := Color("1e1a16")
-const LACQUER := Color("a3271f")
+const CREAM := Color("fff4dc")  ## text on ink or lacquer
+const INK := Color("1e1a16")  ## ink black
+const INK_WASH := Color(0.07, 0.055, 0.045, 0.78)  ## translucent ink behind HUD text
+const LACQUER := Color("a3271f")  ## cinnabar red, seals and headings
 const LACQUER_HOT := Color("c4372b")
 const LACQUER_DARK := Color("6e1712")
-const GOLD := Color("e0b04a")
+const GOLD := Color("e0b04a")  ## imperial gold
+const GOLD_LIGHT := Color("ffd97a")  ## gold text on ink
 const JADE := Color("3f8f6b")
-const CREAM := Color("fff4dc")
+const JADE_LIGHT := Color("8fdcb4")  ## jade text on ink
+## The four player slots' colours (name tags, sashes, Balance rings): cinnabar,
+## lapis, gold and jade, bright enough to read on ink.
+const SLOT_COLORS: Array[Color] = [Color("e8574b"), Color("4f8fe6"), Color("f2c14e"), Color("4fc287")]
 
-## Brush (kaishu) faces first, then any CJK serif, then the default serif.
-const BRUSH_FONTS: PackedStringArray = ["Kaiti SC", "STKaiti", "KaiTi", "BiauKai", "AR PL UKai CN",
-	"AR PL UKai TW", "Noto Serif CJK SC", "Songti SC", "SimSun", "serif"]
+# Font sizes.
+const SIZE_TITLE := 46
+const SIZE_HEADING := 30
+const SIZE_BODY := 20
+const SIZE_CAPTION := 15
+const SIZE_HUD := 22
 
-static var _font: SystemFont = null
+const DISPLAY_FONT := "res://assets/fonts/shojumaru/Shojumaru-Regular.ttf"
+const GLYPH_FONT := "res://assets/fonts/mashanzheng/MaShanZheng-Regular.ttf"
+const BODY_FONT := "res://assets/fonts/nunito/Nunito-Variable.ttf"
+const BODY_WEIGHT := 800
+const TEXT_ART := "res://assets/text_art/%s.svg"
+## The system's fonts, last in every fallback chain: brush faces, then symbols.
+const SYSTEM_FALLBACK: PackedStringArray = ["Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", "AR PL UKai TW",
+	"Noto Serif CJK TC", "Noto Sans CJK TC", "Songti TC", "Apple Symbols", "Noto Sans Symbols2", "DejaVu Sans",
+	"sans-serif"]
+const NUMERALS := ["〇", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+
+static var _display: Font = null
+static var _glyph: Font = null
+static var _body: Font = null
+static var _art: Dictionary = {}
 
 
-## The brush font, made once.
-static func brush_font() -> SystemFont:
-	if _font == null:
-		_font = SystemFont.new()
-		_font.font_names = BRUSH_FONTS
-		_font.font_weight = 600
-		_font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-	return _font
+## The display face (Shojumaru), with brush CJK and system fallbacks.
+static func display_font() -> Font:
+	if _display == null:
+		var f := FontVariation.new()
+		f.base_font = load(DISPLAY_FONT) as FontFile
+		f.fallbacks = [glyph_font()]
+		_display = f
+	return _display
+
+
+## The Chinese brush face (Ma Shan Zheng) for seal characters.
+static func glyph_font() -> Font:
+	if _glyph == null:
+		var f := FontVariation.new()
+		f.base_font = load(GLYPH_FONT) as FontFile
+		var sys := SystemFont.new()
+		sys.font_names = SYSTEM_FALLBACK
+		sys.font_weight = 600
+		f.fallbacks = [sys]
+		_glyph = f
+	return _glyph
+
+
+## The body face (Nunito, extra bold), with the same fallbacks.
+static func body_font() -> Font:
+	if _body == null:
+		var f := FontVariation.new()
+		f.base_font = load(BODY_FONT) as FontFile
+		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): BODY_WEIGHT}
+		f.fallbacks = [glyph_font()]
+		_body = f
+	return _body
+
+
+## The font most drawn text uses (kept for its many callers): the display face.
+static func brush_font() -> Font:
+	return display_font()
+
+
+## One of the text-art textures by name: seal, brush, splash or scroll.
+static func art(name: String) -> Texture2D:
+	if not _art.has(name):
+		_art[name] = load(TEXT_ART % name) as Texture2D
+	return _art[name]
+
+
+## n in Chinese numerals (一, 二 … 十, 十一 … 九十九), for Round seals.
+static func numeral(n: int) -> String:
+	if n <= 10:
+		return NUMERALS[clampi(n, 0, 10)]
+	if n < 20:
+		return "十" + NUMERALS[n % 10]
+	n = mini(n, 99)
+	return NUMERALS[n / 10] + "十" + (NUMERALS[n % 10] if n % 10 != 0 else "")
+
+
+## The largest size up to `size` (down to `smallest`) at which text fits `width`.
+static func fit_size(font: Font, text: String, size: int, width: float, smallest: int = 10) -> int:
+	while size > smallest and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 1
+	return size
+
+
+## Draws text centred on `centre` (both ways), with an outline if `edge_w` > 0.
+static func draw_centred(canvas: CanvasItem, font: Font, centre: Vector2, text: String, size: int, fill: Color,
+		edge: Color = Color(0, 0, 0, 0), edge_w: int = 0) -> void:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var at := Vector2(centre.x - w * 0.5, centre.y + (font.get_ascent(size) - font.get_descent(size)) * 0.5)
+	if edge_w > 0 and edge.a > 0.0:
+		canvas.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge_w, edge)
+	canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, fill)
+
+
+## Draws one of the white text-art textures, tinted, centred and turned.
+static func draw_art(canvas: CanvasItem, name: String, centre: Vector2, size: Vector2, tint: Color,
+		turn_deg: float = 0.0) -> void:
+	canvas.draw_set_transform(centre, deg_to_rad(turn_deg), Vector2.ONE)
+	canvas.draw_texture_rect(art(name), Rect2(-size * 0.5, size), false, tint)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## An ink brush stroke painted left to right: `paint` 0..1 shows that share of
+## it, from the heavy landing to the dry tail.
+static func draw_brush(canvas: CanvasItem, rect: Rect2, tint: Color, paint: float = 1.0) -> void:
+	var tex := art("brush")
+	var p := clampf(paint, 0.0, 1.0)
+	if p <= 0.0:
+		return
+	var src := Rect2(0, 0, tex.get_width() * p, tex.get_height())
+	canvas.draw_texture_rect_region(tex, Rect2(rect.position, Vector2(rect.size.x * p, rect.size.y)), src, tint)
 
 
 ## The theme for the menu and Room screens: paper panels, lacquer buttons.
 static func panel_theme() -> Theme:
 	var t := Theme.new()
-	t.default_font = brush_font()
-	t.default_font_size = 21
+	t.default_font = body_font()
+	t.default_font_size = SIZE_BODY
 	var panel := _box(PAPER, PAPER_EDGE, 3, 30)
 	panel.corner_detail = 16
 	panel.content_margin_left = 28
@@ -46,7 +166,16 @@ static func panel_theme() -> Theme:
 	panel.shadow_size = 14
 	t.set_stylebox("panel", "PanelContainer", panel)
 	t.set_color("font_color", "Label", INK)
+	# Label variations: set a Label's theme_type_variation to one of these.
+	_variation(t, "TitleLabel", "Label", display_font(), SIZE_TITLE, LACQUER)
+	_variation(t, "HeadingLabel", "Label", display_font(), SIZE_HEADING, LACQUER)
+	var caption := FontVariation.new()
+	caption.base_font = body_font()
+	caption.spacing_glyph = 1
+	_variation(t, "CaptionLabel", "Label", caption, SIZE_CAPTION, Color(LACQUER, 0.85))
+	_variation(t, "NoteLabel", "Label", body_font(), 14, Color(INK, 0.72))
 	for kind: String in ["Button", "OptionButton"]:
+		t.set_font("font", kind, display_font())
 		t.set_stylebox("normal", kind, _box(LACQUER, GOLD, 2, 20))
 		t.set_stylebox("hover", kind, _box(LACQUER_HOT, GOLD, 2, 20))
 		t.set_stylebox("pressed", kind, _box(LACQUER_DARK, GOLD, 2, 20))
@@ -76,15 +205,30 @@ static func panel_theme() -> Theme:
 	return t
 
 
-## The HUD theme: the brush font, a size that reads over the Arena and a dark
-## outline on labels; HUD labels set their own colours.
+## The HUD theme: the display font, a size that reads over the Arena and an
+## ink outline on every label; HUD labels set their own colours. "HudNote" is
+## the body face for running text (the controls help).
 static func hud_theme() -> Theme:
 	var t := Theme.new()
-	t.default_font = brush_font()
-	t.default_font_size = 22
-	t.set_constant("outline_size", "Label", 6)
-	t.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.85))
+	t.default_font = display_font()
+	t.default_font_size = SIZE_HUD
+	t.set_color("font_color", "Label", CREAM)
+	t.set_constant("outline_size", "Label", 7)
+	t.set_color("font_outline_color", "Label", Color(INK, 0.92))
+	_variation(t, "HudNote", "Label", body_font(), 15, Color(CREAM, 0.88))
+	t.set_font("normal_font", "RichTextLabel", body_font())
+	t.set_font_size("normal_font_size", "RichTextLabel", 15)
+	t.set_color("default_color", "RichTextLabel", Color(CREAM, 0.9))
+	t.set_constant("outline_size", "RichTextLabel", 6)
+	t.set_color("font_outline_color", "RichTextLabel", Color(INK, 0.9))
 	return t
+
+
+static func _variation(t: Theme, name: String, base: String, font: Font, size: int, colour: Color) -> void:
+	t.set_type_variation(name, base)
+	t.set_font("font", name, font)
+	t.set_font_size("font_size", name, size)
+	t.set_color("font_color", name, colour)
 
 
 ## A gold-and-lacquer fill for bars (the charge bar).
@@ -103,19 +247,18 @@ static func slam(st: float) -> float:
 	return 1.0 + 1.3 * pow(1.0 - st, 3.0) - 0.12 * sin(st * PI) * (1.0 - st)
 
 
-## Draws a red seal stamp (a square with a cream border and one character)
+## Draws a red seal stamp (the worn cinnabar seal with one cream character)
 ## of half-size `half` on a canvas item, turned by `turn_deg`.
 static func draw_seal(canvas: CanvasItem, centre: Vector2, half: float, glyph: String, turn_deg: float,
-		alpha: float) -> void:
+		alpha: float, ink: Color = LACQUER, letter: Color = CREAM) -> void:
 	canvas.draw_set_transform(centre, deg_to_rad(turn_deg), Vector2.ONE)
-	var seal := Rect2(-half, -half, half * 2.0, half * 2.0)
-	canvas.draw_rect(seal, Color(LACQUER, 0.95 * alpha))
-	canvas.draw_rect(seal.grow(-half * 0.1), Color(CREAM, 0.9 * alpha), false, maxf(2.0, half * 0.06))
-	var font := brush_font()
-	var fs := maxi(1, int(half * 1.35))
-	var size := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	canvas.draw_string(font, Vector2(-size.x * 0.5, fs * 0.36), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
-		Color(CREAM, alpha))
+	canvas.draw_texture_rect(art("seal"), Rect2(-half, -half, half * 2.0, half * 2.0), false, Color(ink, 0.95 * alpha))
+	var font := glyph_font()
+	var chars := glyph.length()
+	var fs := maxi(1, int(half * (1.45 if chars <= 1 else 1.9 / chars)))
+	var w := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var at := Vector2(-w * 0.5, (font.get_ascent(fs) - font.get_descent(fs)) * 0.5 - half * 0.04)
+	canvas.draw_string(font, at, glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(letter, alpha))
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

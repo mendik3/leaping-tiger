@@ -50,8 +50,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if _t >= LIFE:
 		return
-	var c := Vector2(size.x * 0.5, size.y * 0.3)
-	var unit := minf(size.x, size.y)
+	# In the top band, not over the fight in the middle.
+	var c := Vector2(size.x * 0.5, size.y * 0.22)
+	var unit := minf(size.x, size.y) * 0.7
 	var fade := 1.0 - clampf((_t - (LIFE - 0.45)) / 0.45, 0.0, 1.0)
 	var st := clampf(_t / 0.28, 0.0, 1.0)
 	var scale_in := UiStyle.slam(st)
