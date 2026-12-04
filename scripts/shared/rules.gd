@@ -12,7 +12,28 @@ const TICK_RATE := 30
 const DT := 1.0 / TICK_RATE
 const DEFAULT_PORT := 7777
 
+# Rollback netcode (ADR 0011). In ticks of 1/TICK_RATE s.
+## A player's input is simulated this many ticks after it is read, so it has
+## time to reach the others before they need it (less rollback, a little lag).
+const NET_INPUT_DELAY := 1
+## A joined player far from the host gets more delay, up to this, so others
+## roll back less: about half its round trip, less one tick.
+const NET_INPUT_DELAY_MAX := 3
+## A peer predicts at most this many ticks past its last confirmed tick, then
+## waits for inputs: the deepest rollback.
+const NET_ROLLBACK_WINDOW := 8
+## The host waits this long for a player's input, then decides it for them
+## (a repeat of their last one), so one bad connection never stalls the Match.
+const NET_HOST_WAIT := NET_ROLLBACK_WINDOW
+## Peers compare a checksum of the confirmed state this often; a peer that
+## differs from the host gets the host's state (a resync).
+const NET_CHECKSUM_EVERY := 30
+## The host drops inputs for ticks further ahead than this.
+const NET_MAX_AHEAD := 60
+
 # Room and match
+## Up to this many fighters in a Room, bots included (a player-hosted Match
+## relays every input through the host, ADR 0011).
 const MAX_PLAYERS := 4
 const MIN_PLAYERS := 2
 const WINS_TO_MATCH := 3
