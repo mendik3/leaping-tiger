@@ -1,0 +1,100 @@
+{
+ "animal": "bear",
+ "attach": [
+  "torso",
+  "head",
+  "wrist_l",
+  "wrist_r"
+ ],
+ "club": {
+  "reach": 2.3
+ },
+ "club_tris": 944,
+ "face": {
+  "aim": [
+   0.0,
+   2.3,
+   -6.0
+  ],
+  "brow": "nose",
+  "brow_up": -0.2,
+  "brow_w": 1.35,
+  "c": [
+   0.0,
+   1.71,
+   0.0
+  ],
+  "glint": 1.4,
+  "hr": 0.682,
+  "iris": "7a4a22",
+  "lid": 0.0,
+  "lid_mat": "fur_coat",
+  "lid_roll": 0.1,
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 0.9298,
+  "round": 0.88,
+  "size": 0.158,
+  "skin": "fur_coat",
+  "spread": 0.3,
+  "tilt": [
+   0.06,
+   0.06
+  ],
+  "up": 0.14
+ },
+ "flat": [],
+ "fur": [
+  "fur_coat",
+  "fur_tan",
+  "fur_pad",
+  "vest",
+  "trim",
+  "cap",
+  "rope",
+  "wicker",
+  "wicker_weave"
+ ],
+ "h": 2.2399999999999998,
+ "head_top": 2.6202,
+ "mouth": {
+  "lip": "fur_tan",
+  "n": [
+   0.0,
+   -0.22,
+   -0.9755
+  ],
+  "p": [
+   0.0,
+   1.43,
+   -0.8162
+  ],
+  "rest": "smile",
+  "tongue": "e9747f",
+  "w": 0.242
+ },
+ "r": 0.7,
+ "rig": [
+  "arm_l",
+  "arm_r",
+  "leg_l",
+  "leg_r"
+ ],
+ "sash_built": true,
+ "tris": 15548,
+ "variant": "captain",
+ "wiggles": {
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  }
+ }
+}

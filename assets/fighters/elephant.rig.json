@@ -1,0 +1,117 @@
+{
+ "animal": "elephant",
+ "attach": [
+  "torso",
+  "head",
+  "wrist_l",
+  "wrist_r"
+ ],
+ "club": {
+  "reach": 2.714
+ },
+ "club_tris": 720,
+ "face": {
+  "aim": [
+   0.0,
+   2.3,
+   -6.0
+  ],
+  "brow": "snow",
+  "brow_up": 0.15,
+  "brow_w": 1.7,
+  "c": [
+   0.0,
+   1.67,
+   -0.04
+  ],
+  "glint": 1.4,
+  "hr": 0.682,
+  "iris": "6b4a2e",
+  "lid": 0.0,
+  "lid_mat": "skin",
+  "lid_roll": -0.1,
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 0.9316,
+  "round": 0.88,
+  "size": 0.155,
+  "skin": "skin",
+  "spread": 0.32,
+  "tilt": [
+   -0.22,
+   -0.22
+  ],
+  "up": 0.18
+ },
+ "flat": [],
+ "fur": [
+  "skin",
+  "skin_pink",
+  "skin_pad",
+  "robe",
+  "snow"
+ ],
+ "h": 2.2399999999999998,
+ "head_top": 2.6793,
+ "mouth": {
+  "lip": "skin",
+  "n": [
+   0.0,
+   -0.2425,
+   -0.9701
+  ],
+  "p": [
+   0.0,
+   1.2099,
+   -0.6043
+  ],
+  "rest": "smile",
+  "tongue": "e9747f",
+  "w": 0.506
+ },
+ "r": 0.7,
+ "rig": [
+  "arm_l",
+  "arm_r",
+  "leg_l",
+  "leg_r",
+  "trunk"
+ ],
+ "sash_built": true,
+ "tris": 17355,
+ "variant": "elder",
+ "wiggles": {
+  "wiggle_ear_l": {
+   "amp": 0.16,
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 1.4
+  },
+  "wiggle_ear_r": {
+   "amp": 0.16,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 1.4
+  },
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  }
+ }
+}
