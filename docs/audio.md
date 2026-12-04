@@ -6,6 +6,7 @@ All music, sound effects and fighter voices are synthesised by the Python script
 python3 tools/audio/compose_menu_theme.py
 python3 tools/audio/compose_round_theme.py
 python3 tools/audio/make_sfx.py
+python3 tools/audio/make_victory.py
 python3 tools/audio/make_voice.py   # referee lines need a Mac; elsewhere they are skipped
 ```
 
@@ -103,6 +104,29 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 | `twist.wav` | A Twist begins (a random happening mid-Round, such as falling coconuts or an earthquake) | 1.5 s | Stinger, stereo, not 3D: big low gong (D2 + D3) and taiko, then the rising call fragment D5 F5 G5 A5 on flute; duck the Round music about 4 dB under it |
 | `ui_click.wav` | Menu and Room button presses | 0.08 s | Soft muyu (temple wooden fish) tap on D6. Non-positional; the client plays it at -3 dB |
 | `ui_join.wav` | A friend joined the Room | 0.6 s | Two guzheng plucks, D5 then A5. Non-positional |
+
+## Victory jingles
+
+Each Fighter has its own short win theme that plays behind its victory animation: `assets/audio/sfx/victory_<animal>.wav`, played by name through `Sfx` (`"victory_<animal>"`). Rendered by `tools/audio/make_victory.py` (render some with `python3 tools/audio/make_victory.py tiger frog`; `--list` lists them). It reuses the instrument models in `make_sfx.py` (guzheng, pipa, dizi, taiko, gongs, cymbals, wood blocks, muyu) and `make_voice.py` (big temple gong, the duck's quack, formant voices) and adds a bowed erhu, a suona, a xiao, hand bells and a ring bell. Fixed seeds; byte-identical between runs.
+
+- **Format:** 16-bit PCM, 44.1 kHz, stereo, 2.8-3.5 s, about 0.5-0.6 MB each. Non-positional; play at 0 dB and duck the music under it (or stop it, like `match_win`).
+- **Musical language:** every jingle is a variation on the Zoon call in D minor pentatonic and ends with a cadence on D (the script checks the last second's fundamental). Notes below are in the order they play.
+- **Levels:** all twelve are matched to the same loudness, -12.5 dB gated K-weighted (about LUFS; `round_win` measures -12.5 and `match_win` -14 on the same meter), then a smooth limiter holds the peak at -1 dBFS (at most 5 dB of reduction, on pluck and drum transients). The sustained ones (panda, elephant, crane) peak just under, at -1.2 to -1.3 dBFS. A 3 dB dip around 3 kHz leaves room for the effects. The first and last samples are exactly zero, with a 0.35 s fade at the end.
+
+| File | Fighter | Length | Tempo | What it plays |
+|---|---|---|---|---|
+| `victory_panda.wav` | Panda, the old master | 3.4 s | 75 BPM | Serene guzheng with deep vibrato over a low D3 string: the call slowed down, `D5 F5 G5 A5 C6 A5 G5 F5`, then a falling glissando over the open strings (D6 to F4) settles on a D3-D4-A4-D5 chord with a soft gong |
+| `victory_bear.wav` | Bear, the scarred brawler | 3.3 s | 120 BPM | Low erhu on its inner string, doubled an octave down, growls the call low with slides, `D4 F4 G4 A4 G4 F4`, onto a long D4 with wide vibrato; heavy taiko on the beats, a double taiko hit and an odaiko boom on the last note |
+| `victory_rhino.wav` | Rhino, the grumpy general | 3.4 s | 140 BPM | March: a low, brassy suona barks the call in dotted march rhythm, `D4 D4 F4 G4 · A4 G4 A4 C5 · D5`, over a marching drum and bass drum, ending "ta-DUM" `A4 D4` with cymbals and a big opera gong (daluo) sagging down |
+| `victory_elephant.wav` | Elephant, the wandering sage | 3.5 s | about 60 BPM | Big temple gong, then a breathy low xiao (end-blown flute) sings the call's falling answer, `A4 C5 A4 G4 F4 D4`, over a deep D2 drone and slow low guzheng; a second gong and an odaiko as it lands on D4 (1.8 s) |
+| `victory_tiger.wav` | Tiger, the fierce champion | 3.3 s | 132 BPM | Pipa tremolo climbing `D4 F4 G4 A4 C5` over a swelling taiko roll; **the pounce lands at 1.0 s** (time the animation's landing to it) on a cymbal crash, big taiko and full D strum; the tremolo then sings `A5 C6 D6` and a low D strum closes it at 2.4 s |
+| `victory_monkey.wav` | Monkey, the trickster | 3.0 s | 150 BPM | Bouncy staccato pipa: `D5 F5 G5 A5 · (tok-tok) · C6 A5 · G5 A5 G5 F5 D5 · (tok-tok)`, with two wood blocks filling the cheeky rests and ticking the off-beats, a bouncing D/A bass, and a "shave-and-a-haircut" button `A4 D5+D6` with a taiko |
+| `victory_crane.wav` | Crane, the elegant swordmaster | 3.2 s | free, about 100 BPM | Dizi flourish: a grace note into D5, the call rising `D5 F5 G5 A5 C6` to a held D6, a quick trill around C6-A5, then `G5 A5 C6` up to a long D6 with vibrato; sparse guzheng chords, a falling wind chime and a faint sword shimmer at 2.2 s |
+| `victory_kangaroo.wav` | Kangaroo, the cocky boxer | 3.0 s | 140 BPM | Punchy, syncopated taiko kicks off the beat, glove smacks on 2 and 4, a bouncy bass; hand bells play the call pushed off the beat, `D5 F5 G5 · A5 C6 A5`, then the ring bell goes ding-ding and a last punch lands with a D5-A5-D6 bell chord (1.93 s) |
+| `victory_rabbit.wav` | Rabbit, the eager disciple | 2.9 s | 200 BPM | Bright, quick guzheng hopping up the call, each note flicked from the scale note below: `D5 F5 G5 A5 C6 A5 C6 D6 C6 A5 C6 A5 G5 A5 C6`, a hopping D4/A4 bass on every 8th and muyu ticks; lands on D5+D6 with a small taiko (1.8 s) and a sparkling glissando up to D7 |
+| `victory_mouse.wav` | Mouse, the sneaky thief | 2.8 s | about 100 BPM | Quiet, soft pizzicato tiptoe in 8ths with rests, `D4 F4 G4 A4 C5 A4 G4 F4`, with muffled muyu footsteps; a frozen pause, a quick scurry `G4 A4 C5 D5`, a hushed low D4+D5 at 1.88 s, and after a beat of silence a tiny high D7 "wink" at 2.28 s |
+| `victory_frog.wav` | Frog, the drunken master | 3.4 s | about 80 BPM, rubato | Tipsy erhu slurring the call with big sloppy slides and a pitch that wanders around each note: `D5 F5 G5 (overshoots) A5 C6 A5`; a "hic!" (with a wood tok) cuts it off at 1.6 s, then it slides down `G5 F5` onto a D5 that sags flat and pulls itself back up; a lazy, late guzheng and a drooping bass |
+| `victory_duck.wav` | Duck, the pompous scholar | 3.5 s | about 140 BPM, stately | Nasal suona puffs out the call in dotted rhythm, `D5 F5 G5 A5 (C6-D6 trill) C6 A5 G5 F5`, a small opera gong (xiaoluo) sliding up on the strong beats and bangu clapper ticks; a "QUACK" takes the downbeat at 2.31 s, then the suona holds the final D5 with smug vibrato over a taiko and gongs |
 
 ## Voice
 
