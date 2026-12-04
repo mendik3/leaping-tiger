@@ -350,6 +350,15 @@ func _on_round_over() -> void:
 	broadcast_state()
 
 
+## A player went back to fighter select: the match stops, no winner.
+func end_match_early() -> void:
+	match_winner = NO_ONE
+	match_team = Rules.NO_TEAM
+	in_match = false
+	sim = null
+	broadcast_state()
+
+
 func _end_match() -> void:
 	var winner_name := "nobody"
 	if match_team != Rules.NO_TEAM:

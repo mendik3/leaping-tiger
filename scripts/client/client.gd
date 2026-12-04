@@ -1035,7 +1035,8 @@ func _physics_process(_delta: float) -> void:
 	f.seq = _seq
 	_seq += 1
 	if is_bot:
-		_bot_input(f)
+		if not opts.has("idle"):  # --idle: a training dummy that just stands there
+			_bot_input(f)
 	else:
 		_human_input(f)
 	_history.append(f)
@@ -1101,6 +1102,14 @@ func _bot_exit(code: int, why: String) -> void:
 
 
 # --- Drawing ---------------------------------------------------------------
+
+## Esc in a match: back to fighter select (ends the match for the whole Room).
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k != null and k.pressed and not k.echo and k.keycode == KEY_ESCAPE and in_match and not is_bot:
+		Net.end_match.rpc_id(1)
+		get_viewport().set_input_as_handled()
+
 
 func _process(delta: float) -> void:
 	if not _gallery.is_empty():

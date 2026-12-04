@@ -115,6 +115,13 @@ func remove_bot(peer: int) -> void:
 			Net.send_error(peer, err)
 
 
+func end_match(peer: int) -> void:
+	var room := _room_of(peer)
+	if room and room.in_match:
+		print("[room %s] match ended early by a player" % room.code)
+		room.end_match_early()
+
+
 func start_match(peer: int) -> void:
 	var room := _room_of(peer)
 	if room:

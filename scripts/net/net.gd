@@ -135,6 +135,14 @@ func remove_bot() -> void:
 		server.remove_bot(multiplayer.get_remote_sender_id())
 
 
+## Ends the running match for the whole Room and returns everyone to fighter
+## select (a player pressed Esc in a match).
+@rpc("any_peer", "call_remote", "reliable")
+func end_match() -> void:
+	if server:
+		server.end_match(multiplayer.get_remote_sender_id())
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func start_match() -> void:
 	if server:
