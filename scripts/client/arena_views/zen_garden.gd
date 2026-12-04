@@ -124,3 +124,43 @@ func _add_patch(centre: Vector3, radius: float, sand_mat: ShaderMaterial, rake_m
 		pebble.scale = Vector3(1.0, 0.5, 1.0)
 		add_child(pebble)
 		_stones.append(pebble)
+
+
+## Backdrop: a still morning, sage haze over pale cloud.
+func backdrop_palette() -> Dictionary:
+	return {
+		"sky_top": Color("5d7f86"),
+		"sky_horizon": Color("c9d6c8"),
+		"haze": Color("7d9a90"),
+		"deep": Color("24362f"),
+		"cloud": Color("e3e9dc"),
+		"cloud_shade": Color("7f958a"),
+		"mist": Color("eef2e8"),
+		"rock": Color("6b665c"),
+		"rock_top": MOSS,
+	}
+
+
+## Backdrop props: raked-gravel islands with a stone each, and a vermilion
+## torii on its own island.
+func build_backdrop(bd: Backdrop) -> void:
+	var sand := bd.mat(SAND)
+	var rake := bd.mat(RAKE)
+	var stone := bd.mat(STONE)
+	for spot: Vector3 in [Vector3(-34, -14, -24), Vector3(6, -24, -50), Vector3(-48, -24, 6)]:
+		var top := bd.island(spot, 3.6)
+		bd.part(top, bd.cyl(3.0, 3.0, 0.06, 24), sand, Vector3(0, 0.03, 0))
+		for k in 3:
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.8 + 0.7 * k
+			ring.outer_radius = ring.inner_radius + 0.12
+			bd.part(top, ring, rake, Vector3(0.4, 0.07, 0.2)).scale = Vector3(1.0, 0.3, 1.0)
+		bd.part(top, SphereMesh.new(), stone, Vector3(0.4, 0.15, 0.2)).scale = Vector3(1.1, 0.6, 0.9)
+
+	var red := bd.mat(Color("c8361f"))
+	var black := bd.mat(Color("23201e"))
+	var gate := bd.island(Vector3(36, -16, -24), 4.0)
+	for x: float in [-1.7, 1.7]:
+		bd.part(gate, bd.cyl(0.22, 0.26, 5.0, 10), red, Vector3(x, 2.5, 0))
+	bd.part(gate, BoxMesh.new(), red, Vector3(0, 4.3, 0)).scale = Vector3(4.4, 0.3, 0.32)
+	bd.part(gate, BoxMesh.new(), black, Vector3(0, 5.1, 0)).scale = Vector3(5.4, 0.35, 0.5)

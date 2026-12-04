@@ -54,6 +54,7 @@ func _init() -> void:
 		test_hazard_can_block_a_swing,
 		test_hazard_launch_and_drain,
 		test_every_arena_view_builds,
+		test_every_backdrop_stays_clear_of_the_arena,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -724,3 +725,62 @@ func test_every_arena_view_builds() -> void:
 		check(view.get_script() != null, "%s: view built (%d nodes)" % [id, view.get_child_count()])
 		holder.free()
 	done()
+
+
+func test_every_backdrop_stays_clear_of_the_arena() -> void:
+	print("every arena's backdrop builds and keeps clear of the arena")
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var backdrop := Backdrop.new()
+	holder.add_child(backdrop)
+	backdrop.setup(Environment.new())
+	for id: String in Rules.ARENAS:
+		var view := ArenaView.make(id)
+		holder.add_child(view)
+		view.build(StandardMaterial3D.new(), StandardMaterial3D.new())
+		backdrop.apply(view)
+		var blocking: Array[String] = []
+		_find_blockers(backdrop, Transform3D.IDENTITY, blocking)
+		check(backdrop.layer.get_child_count() > 0 and blocking.is_empty(),
+			"%s: themed props built, nothing above the platform within %.0f m %s"
+			% [id, Backdrop.CLEAR_RADIUS, blocking])
+		view.free()
+	holder.free()
+	done()
+
+
+## Every mesh or particle emitter under node that reaches above the platform
+## (y > 0) closer than Backdrop.CLEAR_RADIUS to the arena centre. xf is node's
+## world transform (the tree is not running yet, so global_transform is not).
+func _find_blockers(node: Node, xf: Transform3D, out: Array[String]) -> void:
+	for child in node.get_children():
+		var child_xf := xf
+		if child is Node3D:
+			child_xf = xf * (child as Node3D).transform
+		_find_blockers(child, child_xf, out)
+	var box := AABB()
+	if node is MeshInstance3D:
+		box = xf * (node as MeshInstance3D).get_aabb()
+	elif node is GPUParticles3D:
+		var p := node as GPUParticles3D
+		var pm := p.process_material as ParticleProcessMaterial
+		var at := xf.origin
+		match pm.emission_shape:
+			ParticleProcessMaterial.EMISSION_SHAPE_RING:
+				# Ring emitters must leave the clear zone as a hole.
+				if pm.emission_ring_inner_radius < Backdrop.CLEAR_RADIUS and at.y + pm.emission_ring_height * 0.5 > 0.0:
+					out.append("%s/%s" % [p.get_parent().name, p.name])
+				return
+			ParticleProcessMaterial.EMISSION_SHAPE_SPHERE:
+				var r := pm.emission_sphere_radius
+				# Room for a plume to rise about 15 m.
+				box = AABB(at - Vector3(r, r, r), Vector3(r, r, r) * 2.0 + Vector3(0, 15, 0))
+			_:
+				box = AABB(at, Vector3.ZERO)
+	else:
+		return
+	if box.end.y <= 0.0:
+		return
+	var nearest := Vector2(clampf(0.0, box.position.x, box.end.x), clampf(0.0, box.position.z, box.end.z))
+	if nearest.length() < Backdrop.CLEAR_RADIUS:
+		out.append("%s/%s at %s" % [node.get_parent().name, node.name, box])

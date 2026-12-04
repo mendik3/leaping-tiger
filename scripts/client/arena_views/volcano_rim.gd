@@ -1,11 +1,12 @@
 extends ArenaView
-## Volcano Rim: a dark basalt disc over a lava lake, with glowing lava cracks
-## (Rules.VOLCANO_CRACKS) that flare when they drain harder. Crack pieces
+## Volcano Rim: a dark basalt disc high over a lava sea (see build_backdrop),
+## with glowing lava cracks (Rules.VOLCANO_CRACKS) that flare when they drain
+## harder. Crack pieces
 ## beyond the shrinking sudden-death edge are hidden.
 
 const VolcanoRim := preload("res://scripts/shared/hazards/volcano_rim.gd")
 
-## Visual tuning only (no rules): crack piece length, glow, lava lake depth.
+## Visual tuning only (no rules): crack piece length and glow.
 const PIECE_LEN := 0.35
 const CRACK_Y := 0.025
 const CORE_FRACTION := 0.3
@@ -13,8 +14,6 @@ const CORE_CALM := Color("ffb347")
 const CORE_FLARE := Color("fff3b0")
 const GLOW_CALM := 2.2
 const GLOW_FLARE := 5.0
-const LAKE_Y := -9.0
-const LAKE_RADIUS := 40.0
 
 var _crack_mat := StandardMaterial3D.new()
 var _core_mat := StandardMaterial3D.new()
@@ -71,21 +70,6 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_rim.position.y = -0.15
 	_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rim)
-
-	# The lava lake far below the arena.
-	var lake_mat := StandardMaterial3D.new()
-	lake_mat.albedo_color = Color("2a0a04")
-	lake_mat.emission_enabled = true
-	lake_mat.emission = Color("6a1806")
-	lake_mat.emission_energy_multiplier = 0.7
-	var lake_mesh := PlaneMesh.new()
-	lake_mesh.size = Vector2(LAKE_RADIUS, LAKE_RADIUS) * 2.0
-	lake_mesh.material = lake_mat
-	var lake := MeshInstance3D.new()
-	lake.mesh = lake_mesh
-	lake.position.y = LAKE_Y
-	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(lake)
 
 
 func update_view(_hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
@@ -156,3 +140,68 @@ func _add_joint(p: Vector2, width: float, mat: StandardMaterial3D, y: float) -> 
 	add_child(m)
 	_pieces.append(m)
 	_piece_reach.append(p.length() + width * 0.5)
+
+
+## Backdrop: smoky red air over ash clouds lit from below by lava.
+func backdrop_palette() -> Dictionary:
+	return {
+		"sky_top": Color("2a1410"),
+		"sky_horizon": Color("8a3a1e"),
+		"haze": Color("4a2219"),
+		"deep": Color("1a0805"),
+		"cloud": Color("6a5650"),
+		"cloud_shade": Color("2a201e"),
+		"mist": Color("7a5a50"),
+		"rock": Color("2a2220"),
+		"rock_top": Color("3a2a24"),
+		"glow": Color("ff6a1a"),
+		"cloud_cover": 0.55,
+	}
+
+
+## Backdrop props: a lava sea under the ash clouds, smoking volcanic cones
+## with glowing craters, and embers drifting up (never over the arena).
+func build_backdrop(bd: Backdrop) -> void:
+	bd.noise_sheet(Vector3(0, Backdrop.SEA_Y - 10.0, 0), Backdrop.LAYER_SIZE, Color("ffb347"), Color("b3250a"),
+		0.0, 1.0, Vector2(0.3, 0.1), 1.25)
+
+	var rock := bd.mat(Color("241c1a"))
+	var crater := bd.mat(Color("ff7a1a"), Color("ff5a0a"), 3.0, true)
+	var ash := ParticleProcessMaterial.new()
+	ash.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	ash.emission_sphere_radius = 1.0
+	ash.direction = Vector3.UP
+	ash.spread = 14.0
+	ash.initial_velocity_min = 2.0
+	ash.initial_velocity_max = 3.0
+	ash.gravity = Vector3(0.35, -0.1, 0.1)
+	ash.scale_min = 0.8
+	ash.scale_max = 1.4
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.35))
+	grow.add_point(Vector2(1.0, 1.0))
+	var grow_tex := CurveTexture.new()
+	grow_tex.curve = grow
+	ash.scale_curve = grow_tex
+	ash.color_ramp = bd.fade_ramp(Color(0.2, 0.16, 0.15, 0.8), 0.15)
+	var foot := Backdrop.SEA_Y - 10.0
+	var cones: Array[Vector4] = [Vector4(-62, -56, -22, 18), Vector4(64, -44, -26, 16), Vector4(-6, -100, -30, 20)]
+	for c in cones:  # x, z, top y, base radius
+		var h := c.z - foot
+		bd.part(bd.layer, bd.cyl(c.w * 0.18, c.w, h, 9), rock, Vector3(c.x, foot + h * 0.5, c.y))
+		bd.part(bd.layer, bd.cyl(c.w * 0.15, c.w * 0.15, 0.2, 9), crater, Vector3(c.x, c.z + 0.05, c.y))
+		bd.particles(Vector3(c.x, c.z + 0.5, c.y), 32, 8.0, ash, 4.0, Color.WHITE)
+
+	var embers := ParticleProcessMaterial.new()
+	embers.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	embers.emission_ring_axis = Vector3.UP
+	embers.emission_ring_radius = 45.0
+	embers.emission_ring_inner_radius = Backdrop.CLEAR_RADIUS + 2.0
+	embers.emission_ring_height = 20.0
+	embers.direction = Vector3.UP
+	embers.spread = 20.0
+	embers.initial_velocity_min = 1.0
+	embers.initial_velocity_max = 2.2
+	embers.gravity = Vector3.ZERO
+	embers.color_ramp = bd.fade_ramp(Color(1.0, 0.55, 0.15, 1.0), 0.3)
+	bd.particles(Vector3(0, -22, 0), 90, 9.0, embers, 0.14, Color.WHITE, true)

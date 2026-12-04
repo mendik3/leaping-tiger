@@ -224,3 +224,48 @@ func _update_vent(i: int, fight_time: float, arena_radius: float, delta: float) 
 		var spread := Rules.HS_VENT_RADIUS * (0.3 + 0.7 * ph)
 		p.position = Vector3(cos(ang) * spread, 0.3 + ph * height, sin(ang) * spread)
 		p.scale = Vector3.ONE * (0.6 + 1.2 * ph)
+
+
+## Backdrop: a lilac twilight, thick with warm vapour.
+func backdrop_palette() -> Dictionary:
+	return {
+		"sky_top": Color("4a4170"),
+		"sky_horizon": Color("e2bfc8"),
+		"haze": Color("8f7f98"),
+		"deep": Color("241d2e"),
+		"cloud": Color("ece2ec"),
+		"cloud_shade": Color("9282a3"),
+		"mist": Color("f4ecf4"),
+		"rock": Color("5b5550"),
+		"rock_top": Color("6e8a5a"),
+	}
+
+
+## Backdrop props: distant islands with their own hot pools, each sending up
+## a slow column of steam.
+func build_backdrop(bd: Backdrop) -> void:
+	var water := bd.mat(WATER)
+	var rim := bd.mat(RIM)
+	var steam := ParticleProcessMaterial.new()
+	steam.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	steam.emission_sphere_radius = 0.8
+	steam.direction = Vector3.UP
+	steam.spread = 10.0
+	steam.initial_velocity_min = 1.0
+	steam.initial_velocity_max = 1.6
+	steam.gravity = Vector3(0.12, 0.1, 0.0)
+	steam.scale_min = 0.8
+	steam.scale_max = 1.3
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.4))
+	grow.add_point(Vector2(1.0, 1.0))
+	var grow_tex := CurveTexture.new()
+	grow_tex.curve = grow
+	steam.scale_curve = grow_tex
+	steam.color_ramp = bd.fade_ramp(Color(1, 1, 1, 0.75), 0.2)
+	var spots: Array[Vector3] = [Vector3(-32, -16, -28), Vector3(40, -20, -18), Vector3(-48, -25, 10), Vector3(18, -26, -46)]
+	for spot in spots:
+		var top := bd.island(spot, 3.4)
+		bd.part(top, bd.cyl(1.9, 1.9, 0.1, 16), rim, Vector3(0, 0.05, 0))
+		bd.part(top, bd.cyl(1.6, 1.6, 0.1, 16), water, Vector3(0, 0.1, 0))
+		bd.particles(Vector3(0, 0.4, 0), 30, 9.0, steam, 4.5, Color(0.96, 0.94, 0.97), false, top)

@@ -127,3 +127,45 @@ func _mat(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	return m
+
+
+## Backdrop: a warm sunset over rose clouds.
+func backdrop_palette() -> Dictionary:
+	return {
+		"sky_top": Color("4b3c6b"),
+		"sky_horizon": Color("f0b27a"),
+		"haze": Color("b98266"),
+		"deep": Color("2c1b26"),
+		"cloud": Color("f6cfa6"),
+		"cloud_shade": Color("a86f7c"),
+		"mist": Color("f8dcc0"),
+		"rock": Color("5e4a44"),
+		"rock_top": Color("7d8f52"),
+	}
+
+
+## Backdrop props: pagodas on distant islands, tier on tier of tiled roofs,
+## and a lone gable roof drifting on the clouds.
+func build_backdrop(bd: Backdrop) -> void:
+	var tile := bd.mat(TILE)
+	var wall := bd.mat(Color("e9ddc3"))
+	var post := bd.mat(EAVE)
+	var gold := bd.mat(RIDGE_CAP)
+	var spots: Array[Vector4] = [Vector4(30, -16, -28, 5), Vector4(-40, -22, -26, 4), Vector4(-54, -28, 10, 3)]
+	for spot in spots:
+		var top := bd.island(Vector3(spot.x, spot.y, spot.z), 3.8)
+		var y := 0.0
+		for tier in int(spot.w):
+			var w := 2.2 - 0.3 * tier
+			bd.part(top, BoxMesh.new(), wall if tier == 0 else post, Vector3(0, y + 0.6, 0)).scale = Vector3(w, 1.2, w)
+			bd.part(top, bd.cyl(w * 0.3, w * 1.35, 0.5, 4), tile, Vector3(0, y + 1.45, 0), Vector3(0, PI / 4, 0))
+			y += 1.6
+		bd.part(top, bd.cyl(0.04, 0.12, 2.0, 6), gold, Vector3(0, y + 0.9, 0))
+
+	var gable := Node3D.new()
+	gable.position = Vector3(-6, -28, -46)
+	bd.layer.add_child(gable)
+	bd.bob(gable, 0.8, 0.2)
+	for side: float in [-1.0, 1.0]:
+		bd.part(gable, BoxMesh.new(), tile, Vector3(side * 2.0, 0, 0), Vector3(0, 0, side * -0.5)).scale = Vector3(4.6, 0.3, 7.0)
+	bd.part(gable, BoxMesh.new(), bd.mat(RIDGE), Vector3(0, 1.05, 0)).scale = Vector3(0.5, 0.4, 7.4)
