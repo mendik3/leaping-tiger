@@ -4832,7 +4832,7 @@ func test_controls_tab_rebinds() -> void:
 	check(slot != null and slot.text == "Space" and pad_slot.text == "A", "the slots show the bindings")
 	check(tab._pages[kb].visible and not tab._pages[InputBindings.Device.GAMEPAD].visible, "it opens on the device in hand")
 	slot.pressed.emit()
-	check(tab.is_listening() and slot.text == "Press a key…", "choosing a slot listens")
+	check(tab.is_listening() and slot.text == "Press…", "choosing a slot listens")
 	tab.take(InputBindings.key(KEY_F))
 	check(not tab.is_listening() and slot.text == "F", "a free key is bound at once")
 	var saved := GameSettings.new(path)

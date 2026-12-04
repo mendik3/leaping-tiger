@@ -228,9 +228,11 @@ func _refresh() -> void:
 				if b == null:
 					continue
 				if _listening and device == _listen_device and action == _listen_action and slot == _listen_slot:
-					b.text = "Press a button…" if device == InputBindings.Device.GAMEPAD else "Press a key…"
+					b.text = "Press…"
 				else:
 					b.text = InputBindings.label(_bindings.get_binding(device, action, slot), InputPrompts.pad_style)
+				# Long names ("Right mouse", "D-pad down") in a smaller size, so they fit the slot.
+				b.add_theme_font_size_override("font_size", 16 if b.text.length() <= 8 else 13)
 
 
 # --- Listening for a new binding ---------------------------------------------------
