@@ -572,6 +572,28 @@ def flash_cut(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+def recovery(rng: np.random.Generator) -> np.ndarray:
+    """Recovery (an air dash mid-Knockback): a sharp puff of air as the fighter
+    pushes off nothing (a soft low 'fff' burst), then a quick rising whoosh
+    that sweeps up as it flies back, with a hollow 'whoo' an octave under it
+    and a flick of the sleeves at the end. Lighter and airier than the Dodge's
+    robe swish."""
+    t = times(0.34)
+    out = np.zeros_like(t)
+    tp = times(0.08)
+    puff = fft_band(noise(rng, len(tp)), 180, 1600) * attack_decay(tp, 0.002, 0.018)
+    place(out, puff, 0.0, 1.6)
+    tw = times(0.3)
+    centre = sweep(700.0, 4200.0, len(tw)) * (1.0 + 0.15 * np.sin(np.pi * np.clip(tw / 0.3, 0, 1)))
+    rush = fft_band(svf_bandpass(noise(rng, len(tw)), centre, q=2.2), 300, 9000) * swell(tw, 0.09, 1.4, 0.06)
+    place(out, rush, 0.012, 1.0)
+    whoo = osc(centre * 0.25, len(tw)) * swell(tw, 0.1, 1.6, 0.05)
+    place(out, whoo, 0.012, 0.1)
+    flick = fft_band(noise(rng, len(t)), 2000, 7000) * attack_decay(t, 0.001, 0.007)
+    place(out, flick, 0.2, 0.25 * np.max(np.abs(out)) / (np.max(np.abs(flick)) + 1e-12))
+    return out
+
+
 def slice_hit(rng: np.random.Generator) -> np.ndarray:
     """A Flash Cut slices a Fighter: a dry, crisp cut ('tsk!') with a bright
     falling blade sheen, a soft cloth-and-fur rip and a small hollow body thock
@@ -1514,6 +1536,7 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "brace": (brace, 0.06),
     "dodge": (dodge, 0.04),
     "flash_cut": (flash_cut, 0.06),
+    "recovery": (recovery, 0.05),
     "slice": (slice_hit, 0.05),
     "knockback": (knockback, 0.05),
     "ring_out": (ring_out, 0.15),

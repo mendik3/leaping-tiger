@@ -63,6 +63,7 @@ var _sig_was_ready: bool = true
 var _spin_at: Dictionary = {}  ## fighter id -> clock time (s) its spin started, for the pose
 const LOTUS_SPIN_TIME := 0.7  ## seconds a fighter flung by the Lotus Dance spins round (look only)
 var _last_state: Dictionary = {}  ## fighter id -> the state it was last drawn in (for the Dodge sound)
+var _recovery_seen: Dictionary = {}  ## fighter id -> its recovery_time last drawn (a Recovery starting)
 var _victory_id: int = -1  ## the Round's winner while its victory dance plays, else -1
 var _victory_at: float = 0.0  ## clock time (s) the dance started
 var _victory_cue: int = 0  ## next FighterAnim.victory_cues entry to fire
@@ -613,6 +614,21 @@ func _flash_cut_look(id: int, view: Node3D, state: int) -> void:
 				_cut_shots.append(_match_time + after)
 
 
+## A Recovery (glossary): as it starts, a whoosh and a puff of air with ink
+## whoosh lines behind; then, over Rules.RECOVERY_POSE_TIME, the tucked push
+## pose drawn over the Knockback's (rt: the fighter's recovery_time).
+func _recovery_look(id: int, view: Node3D, state: int, rt: float, facing: Vector2) -> void:
+	var last := float(_recovery_seen.get(id, -1.0))
+	_recovery_seen[id] = rt
+	if state != Fighter.State.KNOCKBACK or rt < 0.0 or rt >= Rules.RECOVERY_POSE_TIME:
+		return
+	if last < 0.0 or last >= Rules.RECOVERY_POSE_TIME or rt < last - 0.0001:
+		_sfx.play("recovery", 0.0 if id == my_id else -5.0, _rng.randf_range(0.95, 1.06))
+		var h := float(view.get_meta("h", 2.0))
+		_fx.air_burst(view.position + Vector3(0, h * 0.45, 0), Vector3(facing.x, 0.0, facing.y))
+	FighterAnim.recovery(view, rt / Rules.RECOVERY_POSE_TIME)
+
+
 ## A fully charged swing: the fighter spins, and a ring shows its reach.
 func _start_spin(id: int, at: Vector3) -> void:
 	_spin_at[id] = Time.get_ticks_msec() / 1000.0
@@ -977,6 +993,7 @@ func _process(delta: float) -> void:
 			_pose(view, _own_pos, own_facing, me.state, me.state_time, me.charge, me.parry_window(),
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt)
 			_flash_cut_look(id, view, me.state)
+			_recovery_look(id, view, me.state, me.recovery_time, own_facing)
 			_hair_clone.look(id, view, me.state, me.animal, true)
 			_fishing_line.look(id, view, me.state, me.state_time, me.animal, _views)
 			_sig_fx.light_look(id, view, me.animal, me.sig_buff, me.slow_time, delta)
@@ -1010,6 +1027,10 @@ func _process(delta: float) -> void:
 		_pose(view, pos, facing, int(src[9]), st, charge, window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt)
 		_flash_cut_look(id, view, int(src[9]))
+		var rt := float(src[20]) if src.size() > 20 else -1.0
+		if pa != pb and pa.size() > 20 and pb.size() > 20 and float(pa[20]) >= 0.0 and float(pb[20]) >= float(pa[20]):
+			rt = lerpf(float(pa[20]), float(pb[20]), t)  # the pose glides between snapshots
+		_recovery_look(id, view, int(src[9]), rt, facing)
 		_hair_clone.look(id, view, int(src[9]), _animal_of(id), _is_teammate(id))
 		_fishing_line.look(id, view, int(src[9]), st, _animal_of(id), _views)
 		_sig_fx.light_look(id, view, _animal_of(id), float(src[18]) if src.size() > 18 else 0.0,
@@ -1088,7 +1109,7 @@ func _maybe_victory_screenshot(t: float) -> void:
 
 ## --anim-gallery <dir> (debugging, needs a window): a still scene of fighters
 ## playing one animation, saved as a PNG per moment, then quits.
-##   --anim victory|signature|dodge|cut|sigfx|mist   (default victory; cut: the Flash Cut's dash
+##   --anim victory|signature|dodge|recovery|cut|sigfx|mist   (default victory; cut: the Flash Cut's dash
 ##                                    then recovery, times as fractions of both; mist: the Round-start
 ##                                    MistReveal on four fighters at their spawns, through the arena camera;
 ##                                    add --mist-quick for the later Rounds' short run-in)
@@ -1330,6 +1351,15 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 			_pose(view, spot, side, Fighter.State.FLASH_CUT if dashing else Fighter.State.FLASH_CUT_RECOVERY,
 				st if dashing else st - Rules.FLASH_CUT_TIME, 0.0, 0.0, animal, 0.0, false,
 				Vector3(Rules.FLASH_CUT_DISTANCE / Rules.FLASH_CUT_TIME, 0, 0) if dashing else Vector3.ZERO)
+		"recovery":
+			# t: a fraction of the Recovery's pose, a metre up; its puff of air on the first moment.
+			var at := spot + Vector3(0, 1.0, 0)
+			_pose(view, at, side, Fighter.State.KNOCKBACK, Rules.RECOVERY_HITSTUN + t * Rules.RECOVERY_POSE_TIME,
+				0.0, 0.0, animal, 0.0, false, Vector3(Rules.RECOVERY_SPEED, Rules.RECOVERY_LIFT, 0))
+			FighterAnim.recovery(view, t)
+			if t <= 0.0 and not view.has_meta("recovery_puffed"):
+				view.set_meta("recovery_puffed", true)
+				_fx.air_burst(at + Vector3(0, float(view.get_meta("h", 2.0)) * 0.45, 0), Vector3(side.x, 0, side.y))
 		"sigfx":
 			_pose(view, spot, side, Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		"smash", "smash_corner":
