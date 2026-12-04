@@ -1,7 +1,8 @@
 extends ArenaView
 ## Zen Garden: a moss-green platform with pale raked-sand patches, drawn
-## exactly where Rules.SAND_PATCH_* puts them, each with concentric rake lines
-## and a low stone at its heart. Sand and lines are cut off at the arena edge,
+## exactly where Rules.SAND_PATCH_* puts them, raked in ripples round a low
+## stone at each heart, straight across the middle and along the rim; moss in
+## cushions, stepping stones and pebbles round them. Sand and lines are cut off at the arena edge,
 ## so they shrink with the platform in sudden death.
 ##
 ## The garden's big round stone (a sacred stone, roped with a shimenawa and
@@ -13,31 +14,65 @@ const ZenHazard := preload("res://scripts/shared/hazards/zen_garden.gd")
 const MOSS := Color("6f8f4e")
 const STONE_EDGE := Color("8a8a80")
 const SAND := Color("e8dfc8")
-const RAKE := Color("c9bc9c")
+const RAKE := Color("b8aa86")
 const STONE := Color("6b6a66")
 const STONE_DARK := Color("54534f")
-## Gap between rake lines, in metres.
-const RAKE_GAP := 0.3
 ## Top of the platform disc is at about y = 0.015.
 const SAND_Y := 0.02
 ## The platform's top disc is drawn at this share of the arena radius.
 const TOP_SHARE := 0.95
 
-const CLIP_SHADER := """
+## The sand: raked grooves drawn per pixel round the patch's stones (local
+## space: the patch centre is the origin), cut off at the arena edge.
+const SAND_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform vec4 albedo : source_color;
+uniform vec4 groove : source_color;
 uniform float clip_radius = 100.0;
+uniform float gap = 0.3;
+instance uniform float patch_radius = 1.5;
+instance uniform vec2 pebble = vec2(99.0);
+instance uniform float turn = 0.0;
 varying vec3 world_pos;
+varying vec2 local;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	local = VERTEX.xz;
 }
 void fragment() {
 	if (length(world_pos.xz) > clip_radius) {
 		discard;
 	}
-	ALBEDO = albedo.rgb;
+	float d = length(local);
+	float dp = length(local - pebble);
+	// Ripples round the stones, merging; straight rake lines elsewhere,
+	// and a few lines that follow the rim.
+	float ring_d = min(d - 0.38, dp - 0.2);
+	vec2 dir = vec2(cos(turn), sin(turn));
+	float straight = dot(local, dir);
+	float around = step(0.9, ring_d + 0.38);
+	float rim = step(patch_radius - 0.6, d);
+	float coord = mix(ring_d, straight, around);
+	coord = mix(coord, patch_radius - d, rim);
+	float w = fract(coord / gap);
+	float g = smoothstep(0.0, 0.25, w) * smoothstep(0.75, 0.5, w);  // ridge 1, groove 0
+	float grit = hash(floor(world_pos.xz * 90.0)) * 0.08;
+	vec3 c = mix(groove.rgb, albedo.rgb, 0.35 + 0.65 * g) * (0.96 + grit);
+	// The lip where sand meets moss is a little darker.
+	c *= mix(1.0, 0.9, smoothstep(patch_radius - 0.08, patch_radius, d));
+	ALBEDO = c;
 	ROUGHNESS = 1.0;
+	// Lit grooves: bump the normal by the ridge height (screen derivatives).
+	float h = g * 0.02;
+	vec3 dpdx = dFdx(VERTEX);
+	vec3 dpdy = dFdy(VERTEX);
+	vec3 r1 = cross(dpdy, NORMAL);
+	vec3 r2 = cross(NORMAL, dpdx);
+	float det = dot(dpdx, r1);
+	vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+	NORMAL = normalize(abs(det) * NORMAL - grad);
 }
 """
 
@@ -54,13 +89,13 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	top.albedo_color = MOSS
 	edge.albedo_color = STONE_EDGE
 	var shader := Shader.new()
-	shader.code = CLIP_SHADER
+	shader.code = SAND_SHADER
 	var sand_mat := _clip_mat(shader, SAND)
-	var rake_mat := _clip_mat(shader, RAKE)
+	sand_mat.set_shader_parameter("groove", RAKE)
 	for i in Rules.SAND_PATCH_CENTRES.size():
 		var c: Vector2 = Rules.SAND_PATCH_CENTRES[i]
 		var r: float = Rules.SAND_PATCH_RADII[i]
-		_add_patch(Vector3(c.x, 0.0, c.y), r, sand_mat, rake_mat, i)
+		_add_patch(Vector3(c.x, 0.0, c.y), r, sand_mat, i)
 	_make_big_stone()
 	_bake_floor(top)
 
@@ -96,7 +131,7 @@ func _make_big_stone() -> void:
 	_big.land_sound = ["impact_thud", -4.0, 0.7]
 	_big.fall_sound = ["edge_crumble", -4.0, 0.7]
 	add_child(_big)
-	_big.wake_glyph = "武"  # its seal when awakened (AwakenMark)
+	_big.wake_glyph = "武"  # its rune when awakened (AwakenMark)
 	_big.setup(Rules.ZEN_STONE_SPOTS.size(), Rules.ZEN_STONE_SPOTS, func(_i: int) -> Node3D:
 		var n := Node3D.new()
 		var r := Rules.ZEN_STONE_RADIUS
@@ -158,10 +193,36 @@ func _make_big_stone() -> void:
 ## Floor art: a brushed enso circle holding 静 ("stillness"), set in front
 ## of the middle sand patch, over moss that drifts from shade to sun.
 func paint_floor(art: FloorArt) -> void:
+	art.rng.seed = 2101
+	# Moss in cushions: many small clumps of slightly different greens, with
+	# darker hollows between them.
+	art.worn(Color("56763a"), 0.25, 2.2, 21)
+	for i in 1400:
+		var p := Vector2.from_angle(art.rng.randf() * TAU) * 8.6 * sqrt(art.rng.randf())
+		var c: Color = [Color("5f8242"), Color("7d9c58"), Color("688a48"), Color("8aa862")][art.rng.randi() % 4]
+		art.blob(p, art.rng.randf_range(0.08, 0.22), art.ink(c, art.rng.randf_range(0.25, 0.5)), 0.3)
+	# Stepping stones winding from the front edge round the middle to the back.
+	var path: Array[Vector2] = []
+	for i in 15:
+		var k := float(i) / 14.0
+		var a := lerpf(PI * 0.62, PI * 1.62, k)
+		path.append(Vector2.from_angle(a) * lerpf(7.6, 6.9, sin(k * PI)) + Vector2(0.0, 0.0))
+	for i in path.size():
+		art.stone(path[i], art.rng.randf_range(0.26, 0.34), art.ink(Color("9a988c"), 0.75), 0.75, art.rng.randf() * TAU)
+	# Pebbles and a few fallen pine needles in the moss.
+	for i in 90:
+		var p := Vector2.from_angle(art.rng.randf() * TAU) * 8.4 * sqrt(art.rng.randf())
+		art.stone(p, art.rng.randf_range(0.03, 0.07), art.ink(Color("a8a496"), 0.6), 0.8)
+	for i in 60:
+		var p := Vector2.from_angle(art.rng.randf() * TAU) * 8.4 * sqrt(art.rng.randf())
+		var a := art.rng.randf() * TAU
+		art.draw_line(art.px(p), art.px(p + Vector2.from_angle(a) * 0.12), art.ink(Color("8a6a3a"), 0.4), 1.2)
 	var ink := art.ink(Color("2f4a22"), 0.42)
 	art.enso(Vector2(0.0, 0.95), 2.0, 0.34, ink, -PI / 2.0 + 0.45, TAU - 0.8)
 	art.glyph("静", Vector2(0.0, 1.0), 2.1, ink)
-	art.worn(Color("56763a"), 0.25, 2.2, 21)
+	# A lip of darker moss and grit round every sand patch.
+	for i in Rules.SAND_PATCH_CENTRES.size():
+		art.ring(Rules.SAND_PATCH_CENTRES[i], Rules.SAND_PATCH_RADII[i] + 0.06, 0.12, art.ink(Color("4a5e34"), 0.4))
 	art.worn(Color("94ab62"), 0.18, 0.9, 22)
 
 
@@ -196,7 +257,7 @@ func _clip_mat(shader: Shader, color: Color) -> ShaderMaterial:
 	return m
 
 
-func _add_patch(centre: Vector3, radius: float, sand_mat: ShaderMaterial, rake_mat: ShaderMaterial, index: int) -> void:
+func _add_patch(centre: Vector3, radius: float, sand_mat: ShaderMaterial, index: int) -> void:
 	var sand := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = radius
@@ -208,21 +269,11 @@ func _add_patch(centre: Vector3, radius: float, sand_mat: ShaderMaterial, rake_m
 	sand.position = centre + Vector3(0, SAND_Y, 0)
 	add_child(sand)
 
-	# Rake lines: concentric grooves around the stone, as in a karesansui.
-	var ring_r := 0.45
-	while ring_r < radius - 0.08:
-		var line := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = ring_r - 0.025
-		torus.outer_radius = ring_r + 0.025
-		torus.rings = 64
-		torus.ring_segments = 4
-		torus.material = rake_mat
-		line.mesh = torus
-		line.position = centre + Vector3(0, SAND_Y + 0.005, 0)
-		line.scale = Vector3(1.0, 0.25, 1.0)
-		add_child(line)
-		ring_r += RAKE_GAP
+	# Rake lines (SAND_SHADER): ripples round the stones, straight lines
+	# across the middle, and lines following the patch's rim.
+	sand.set_instance_shader_parameter("patch_radius", radius)
+	sand.set_instance_shader_parameter("pebble", Vector2(0.32, 0.18) if radius >= 1.5 else Vector2(99.0, 99.0))
+	sand.set_instance_shader_parameter("turn", float(index) * 0.7)
 
 	# A low, flat stone at the heart of every patch; bigger patches get a
 	# companion pebble so they do not all look the same.

@@ -40,6 +40,10 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_make_rocks()
 	_make_buckets()
 	_bake_floor(top)
+	_bake_floor_art(Color(1, 1, 1, 1), func(tex: Texture2D) -> void:
+		top.roughness = 1.0
+		top.roughness_texture = tex
+		top.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED, _paint_wet)
 
 
 ## Floor art: stone slabs laid in rings round the middle pool, and a border
@@ -68,13 +72,73 @@ func paint_floor(art: FloorArt) -> void:
 			art.draw_line(art.px(d * r), art.px(d * (r + course)), joint, art.m(0.035))
 		art.ring(Vector2.ZERO, r, 0.035, joint)
 		r += course
+	# Each slab's own grain: speckle and a few hairline cracks.
+	art.rng.seed = 4409
+	art.speckle(Vector2.ZERO, 8.7, 5000, 0.012, [art.ink(Color("6f5c4c"), 0.35), art.ink(Color("e0cfb6"), 0.35)])
+	for i in 40:
+		var p := Vector2.from_angle(art.rng.randf() * TAU) * art.rng.randf_range(1.5, 8.3)
+		art.crack(p, art.rng.randf() * TAU, art.rng.randf_range(0.25, 0.6), 0.018, art.ink(Color("5e4c3e"), 0.4), 1)
+	# Mineral bloom round every vent: pale rings of crust the steam leaves.
+	for v: Vector2 in Rules.HS_VENTS:
+		for k in 4:
+			art.ring(v, Rules.HS_VENT_RADIUS + 0.15 + 0.22 * k + art.rng.randf_range(-0.04, 0.04), 0.06 - 0.01 * k,
+				Color(Color("efe6d2"), 0.32 - 0.06 * k))
+		art.soft_spot(v, Rules.HS_VENT_RADIUS + 1.1, Color(Color("e8dccb"), 0.22))
+		# Green-teal algae where the warm water runs off.
+		for k in 10:
+			var a := art.rng.randf() * TAU
+			art.blob(v + Vector2.from_angle(a) * (Rules.HS_VENT_RADIUS + art.rng.randf_range(0.1, 0.8)),
+				art.rng.randf_range(0.08, 0.22), art.ink(Color("4f7f62"), art.rng.randf_range(0.25, 0.4)), 0.35)
+	# Puddles in the hollows, each with the pale sky caught in it (and glossy:
+	# see _paint_wet).
+	for pd: Array in _puddles():
+		var c: Vector2 = pd[0]
+		var pr: float = pd[1]
+		var turn: float = pd[2]
+		art.rng.seed = int(pd[3])
+		art.blob(c, pr * 1.12, art.ink(Color("5e4c40"), 0.45), 0.3, 0.6, turn)
+		art.rng.seed = int(pd[3])
+		art.blob(c, pr, art.ink(Color("6f8a90"), 0.6), 0.3, 0.6, turn)
+		art.draw_line(art.px(c + Vector2(-pr * 0.5, -pr * 0.18)), art.px(c + Vector2(pr * 0.25, -pr * 0.3)),
+			Color(Color("e6f2f2"), 0.45), art.m(0.04), true)
 	var carve := art.ink(Color("6e5a49"), 0.42)
 	for i in 8:
 		var a := TAU * (float(i) + 0.5) / 8.0
 		var c := Vector2(cos(a), sin(a)) * 7.55
 		art.cloud(c, 1.1, 0.09, carve, a + PI / 2.0, i % 2 == 1)
 	art.worn(Color("6f5c4c"), 0.18, 1.5, 71)
+	art.worn(Color("4a3f36"), 0.16, 0.7, 73)  # damp, darker patches
 	art.worn(Color("d8c6ae"), 0.14, 0.6, 72)
+
+
+## Puddles on the slabs: [centre, radius, turn, outline seed], clear of the vents.
+func _puddles() -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4417
+	var out: Array = []
+	for i in 16:
+		var c := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.6, 8.0)
+		var r := rng.randf_range(0.25, 0.55)
+		var turn := rng.randf() * TAU
+		var seed_p := rng.randi()
+		var clear := true
+		for v: Vector2 in Rules.HS_VENTS:
+			clear = clear and c.distance_to(v) > Rules.HS_VENT_RADIUS + 0.4
+		if clear:
+			out.append([c, r, turn, seed_p])
+	return out
+
+
+## The slabs' roughness: wet (glossy, dark) in the puddles and round the
+## vents, damp in patches, dry elsewhere.
+func _paint_wet(art: FloorArt) -> void:
+	art.draw_rect(Rect2(0, 0, FloorArt.SIZE, FloorArt.SIZE), Color(0.85, 0.85, 0.85))
+	art.worn(Color(0.45, 0.45, 0.45), 0.5, 0.9, 74)
+	for v: Vector2 in Rules.HS_VENTS:
+		art.soft_spot(v, Rules.HS_VENT_RADIUS + 1.0, Color(0.2, 0.2, 0.2, 0.7))
+	for pd: Array in _puddles():
+		art.rng.seed = int(pd[3])
+		art.blob(pd[0], float(pd[1]), Color(0.06, 0.06, 0.06), 0.3, 0.6, float(pd[2]))
 
 
 func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
@@ -153,7 +217,7 @@ func _make_buckets() -> void:
 	_buckets.hit_sound = ["impact_thud", -1.0, 1.6]
 	_buckets.fall_sound = ["edge_crumble", -10.0, 1.8]
 	add_child(_buckets)
-	_buckets.wake_glyph = "福"  # its seal when awakened (AwakenMark)
+	_buckets.wake_glyph = "福"  # its rune when awakened (AwakenMark)
 	_buckets.setup(Rules.HS_BUCKET_SPOTS.size(), Rules.HS_BUCKET_SPOTS, func(i: int) -> Node3D:
 		var b := Node3D.new()
 		b.rotation.y = float(i) * 1.7

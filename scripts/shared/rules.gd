@@ -184,8 +184,8 @@ const PROP_BONK_SPEED := 3.5
 ## Bonk knockback speed = closing speed * prop mass / fighter weight * this,
 ## capped at PROP_BONK_MAX. Balance lost: PROP_BONK_DRAIN * prop mass, at most
 ## PROP_BONK_DRAIN_MAX.
-const PROP_BONK_MULT := 1.0
-const PROP_BONK_MAX := 11.0
+const PROP_BONK_MULT := 0.78
+const PROP_BONK_MAX := 8.5
 const PROP_BONK_LIFT := 0.35
 const PROP_BONK_DRAIN := 9.0
 const PROP_BONK_DRAIN_MAX := 20.0
@@ -217,7 +217,7 @@ const PROP_GROUND_BOUNCE := 0.35
 
 # Awakened props (PropAwakening, scripts/shared/hazards/prop_awakening.gd): a
 # fighter that dashes through a prop (a Dodge, a "dash" Signature) wakes it.
-# For a few seconds it glows gold with a red seal character and works for the
+# For a few seconds it glows jade with its rune character and works for the
 # dasher against the nearest opponent; it never touches the dasher or the
 # dasher's teammates. Each arena's section says what its props do awake.
 ## Extra slack (m) on top of the prop's and the fighter's radii for a dash to
@@ -259,7 +259,7 @@ const ZEN_STONE_KICK_MULT := 1.0
 ## Ground deceleration (m/s^2); sand multiplies it by ZEN_STONE_SAND_MULT.
 const ZEN_STONE_FRICTION := 3.0
 const ZEN_STONE_SAND_MULT := 2.5
-## Awakened (dashed through): the stone glows gold with 武 and rolls at the
+## Awakened (dashed through): the stone glows jade with 武 and rolls at the
 ## dasher's nearest opponent, turning toward them at most ZEN_STONE_WAKE_TURN
 ## rad/s (a sidestep beats it), ignoring sand, for ZEN_STONE_WAKE_TIME seconds
 ## or until it bowls an opponent over (ZEN_STONE_WAKE_KNOCK m/s knockback for
@@ -267,7 +267,7 @@ const ZEN_STONE_SAND_MULT := 2.5
 const ZEN_STONE_WAKE_SPEED := 7.5
 const ZEN_STONE_WAKE_TURN := 2.2
 const ZEN_STONE_WAKE_TIME := 4.0
-const ZEN_STONE_WAKE_KNOCK := 10.0
+const ZEN_STONE_WAKE_KNOCK := 7.8
 const ZEN_STONE_WAKE_DRAIN := 25.0
 
 # Frozen Pond: ice
@@ -300,15 +300,15 @@ const ICE_CRACK_SHOCKWAVE := 1
 const ICE_CRACK_BODY := 1
 ## A fighter whose centre is this close to a hole's centre falls in.
 const ICE_HOLE_RADIUS := 0.8
-const ICE_DUNK_LIFT := 10.0
-const ICE_DUNK_PUSH := 3.0
+const ICE_DUNK_LIFT := 7.8
+const ICE_DUNK_PUSH := 2.3
 const ICE_DUNK_DRAIN := 35.0
 ## Only fighters at most this high are dunked (on the ice, not jumping over).
 const ICE_DUNK_MAX_HEIGHT := 0.05
 ## A fighter is dunked at most once in this many seconds.
 const ICE_DUNK_COOLDOWN := 1.0
 ## Awakened thin ice: a fighter dashing across an unbroken patch sends a
-## golden frost crack racing from it (ICE_WAKE_SPEED m/s, turning at most
+## jade frost crack racing from it (ICE_WAKE_SPEED m/s, turning at most
 ## ICE_WAKE_TURN rad/s) at the dasher's nearest opponent. If it reaches them
 ## within ICE_WAKE_TIME seconds, it flash-freezes their feet: they are popped
 ## up in a block of ice (ICE_WAKE_LIFT m/s straight up, no slide) and lose
@@ -318,7 +318,7 @@ const ICE_WAKE_TURN := 4.0
 const ICE_WAKE_TIME := 1.6
 ## The crack catches a fighter whose centre is this close to its tip.
 const ICE_WAKE_REACH := 0.55
-const ICE_WAKE_LIFT := 7.0
+const ICE_WAKE_LIFT := 5.5
 const ICE_WAKE_DRAIN := 22.0
 
 # Bamboo Grove: stalks
@@ -355,7 +355,7 @@ const STALK_CUT_SHOCKWAVE := 1
 const STALK_WAKE_DELAY := 0.4
 const STALK_WAKE_REACH := 3.4
 const STALK_WAKE_WIDTH := 0.6
-const STALK_WAKE_KNOCK := 8.0
+const STALK_WAKE_KNOCK := 6.2
 const STALK_WAKE_DRAIN := 22.0
 
 # Tea House Roof: sloped tiles
@@ -396,7 +396,7 @@ const ROOF_TILE_WAKE_FAN_DEG := 12.0
 const ROOF_TILE_WAKE_SPEED := 12.0
 const ROOF_TILE_WAKE_TURN := 1.5
 const ROOF_TILE_WAKE_TIME := 1.5
-const ROOF_TILE_WAKE_KNOCK := 8.0
+const ROOF_TILE_WAKE_KNOCK := 6.2
 const ROOF_TILE_WAKE_DRAIN := 12.0
 
 # Hot Spring: steam vents
@@ -421,14 +421,14 @@ const HS_FIRST := 3.0
 const HS_WARN := 1.0
 ## How long an eruption lifts anyone who steps onto the vent.
 const HS_ERUPT := 0.6
-## Upward launch speed (m/s): about 2 m high and 0.7 s in the air.
-const HS_LIFT := 11.0
+## Upward launch speed (m/s): about 1.2 m high and 0.6 s in the air.
+const HS_LIFT := 8.6
 ## Outward speed (m/s, away from the arena centre) for a medium fighter,
 ## divided by the fighter's weight and scaled down as sudden death shrinks the
-## arena. About 2 m of drift for a medium fighter, 3 m for a light one: nobody
-## is rung out from a vent's centre, but a light fighter on the outer edge of
-## an outer vent is. The middle vent never rings anyone out.
-const HS_PUSH := 2.7
+## arena. About 1 m of drift for a heavy fighter, 2 m for a light one: nobody
+## is rung out by a vent on its own (a light fighter on the outer edge of an
+## outer vent lands at the very rim, one shove from going over).
+const HS_PUSH := 2.3
 ## A fighter higher than this is flying over the vent and is not lifted again.
 const HS_MAX_HEIGHT := 0.3
 ## Wooden buckets (LooseProps): light, so a Swing sends one flying into
@@ -457,7 +457,7 @@ const HS_BUCKET_WAKE_STEER := 0.25
 const HS_BUCKET_WAKE_HEAD_Y := 1.0
 const HS_BUCKET_WAKE_TIME := 2.0
 const HS_BUCKET_WAKE_HAT_TIME := 1.6
-const HS_BUCKET_WAKE_DAZE := 6.0
+const HS_BUCKET_WAKE_DAZE := 4.7
 const HS_BUCKET_WAKE_DRAIN := 12.0
 const HS_BUCKET_WAKE_DRIP := 10.0
 
@@ -505,7 +505,7 @@ const VOLCANO_ROCK_FUSE := 1.0
 const VOLCANO_BURST_RADIUS := 2.6
 ## Outward launch speed (m/s) for a medium fighter at the boulder, divided by
 ## weight, fading to VOLCANO_BURST_EDGE of that at the burst's edge.
-const VOLCANO_BURST_SPEED := 9.0
+const VOLCANO_BURST_SPEED := 7.0
 const VOLCANO_BURST_EDGE := 0.4
 const VOLCANO_BURST_LIFT := 0.6
 const VOLCANO_BURST_DRAIN := 22.0
@@ -555,13 +555,13 @@ const RAFT_CRATE_WEIGHT := 0.6
 const RAFT_CRATE_FRICTION := 8.0
 ## Crates slide downhill at this share of a fighter's drift.
 const RAFT_CRATE_DRIFT := 1.0
-## Awakened: a dashed-through crate becomes a golden battering ram (力) that
+## Awakened: a dashed-through crate becomes a jade-glowing battering ram (力) that
 ## slides hard at the dasher's nearest opponent, steering only a little, for
 ## RAFT_CRATE_WAKE_TIME seconds or until it rams an opponent.
 const RAFT_CRATE_WAKE_SPEED := 10.0
 const RAFT_CRATE_WAKE_TURN := 1.2
 const RAFT_CRATE_WAKE_TIME := 2.0
-const RAFT_CRATE_WAKE_KNOCK := 11.0
+const RAFT_CRATE_WAKE_KNOCK := 8.5
 const RAFT_CRATE_WAKE_DRAIN := 20.0
 
 # (end of hazard tunables)

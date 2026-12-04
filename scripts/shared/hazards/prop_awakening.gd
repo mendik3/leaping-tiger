@@ -4,7 +4,7 @@ extends RefCounted
 ## arena prop wakes it, and for a few seconds the prop works for that fighter:
 ## Zen Garden's stone rolls at the nearest opponent, a Hot Spring bucket hops
 ## onto an opponent's head, and so on (each hazard script says what its props
-## do). Every awakened prop glows gold with a red seal character in the client.
+## do). Every awakened prop glows jade with its rune character in the client.
 ##
 ## This is the shared part: what counts as a dash, the swept "passed through
 ## it this tick" test, and the nearest-opponent pick. Server only (it runs

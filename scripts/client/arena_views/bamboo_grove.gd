@@ -11,7 +11,7 @@ extends ArenaView
 ## event or a late snapshot still ends in the right look, and the next
 ## Round's fresh hazard stands every clump up again.
 ##
-## A clump felled by a dash (a "prop_wake" event) glows gold with a red 斩
+## A clump felled by a dash (a "prop_wake" event) glows jade with its 斩 rune
 ## (AwakenMark) as it topples toward its target, and lands with a whack.
 
 const BambooHazard := preload("res://scripts/shared/hazards/bamboo_grove.gd")
@@ -58,7 +58,7 @@ var _leaf_mat: StandardMaterial3D
 var _moss_mat: StandardMaterial3D
 var _ground_leaf_mats: Array[StandardMaterial3D] = []
 var _marks: Array[AwakenMark] = []
-var _wake_t: Array[float] = []  ## seconds the clump keeps its golden glow
+var _wake_t: Array[float] = []  ## seconds the clump keeps its jade glow
 var _rings: ArenaDebris
 
 
@@ -92,9 +92,11 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_hit_dir.append(-c.normalized() if c.length() > 0.01 else Vector2(1, 0))
 		_shake.append(0.0)
 		_felled.append(-1.0)
-		var mark := AwakenMark.make("斩", 1.6)
-		mark.position = Vector3(c.x, 1.4, c.y)
+		# The rune lies on the clump's moss footprint, where it reads from
+		# above; the stalks glow.
+		var mark := AwakenMark.make("斩", Rules.STALK_RADII[i] * 2.2)
 		add_child(mark)
+		mark.attach(clump, Vector3.UP, Vector3(0, 0.07, 0))
 		_marks.append(mark)
 		_wake_t.append(0.0)
 	_rings = ArenaDebris.new()
@@ -104,10 +106,50 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 
 
 ## Floor art: a big pale-green 竹 ("bamboo") brushed across the middle of
-## the moss, which is darker in the shade of the clumps' rows.
+## the floor: dark forest earth with moss, roots snaking out from the clumps,
+## fallen bamboo leaves and pebbles, darker in the shade of the clumps.
 func paint_floor(art: FloorArt) -> void:
-	art.glyph("竹", Vector2(0.0, 0.1), 4.4, art.ink(Color("9cc45a"), 0.4))
+	art.rng.seed = 4101
 	art.worn(Color("223f1c"), 0.3, 2.2, 41)
+	# Bare earth showing through the moss in worn patches.
+	for i in 26:
+		var p := Vector2.from_angle(art.rng.randf() * TAU) * 7.8 * sqrt(art.rng.randf())
+		art.blob(p, art.rng.randf_range(0.4, 1.1), art.ink(Color("4a3a24"), art.rng.randf_range(0.18, 0.32)), 0.35,
+			art.rng.randf_range(0.5, 1.0), art.rng.randf() * TAU)
+	# Moss cushions.
+	for i in 700:
+		var p := Vector2.from_angle(art.rng.randf() * TAU) * 8.6 * sqrt(art.rng.randf())
+		var c: Color = [Color("3c6a2c"), Color("2c5422"), Color("4f7c34")][art.rng.randi() % 3]
+		art.blob(p, art.rng.randf_range(0.06, 0.18), art.ink(c, art.rng.randf_range(0.25, 0.45)), 0.3)
+	# Roots snaking out from every clump, thinning as they go.
+	var root := art.ink(Color("5a4428"), 0.42)
+	for i in Rules.STALK_SPOTS.size():
+		var c: Vector2 = Rules.STALK_SPOTS[i]
+		for k in 6:
+			var a := TAU * float(k) / 6.0 + art.rng.randf_range(-0.3, 0.3)
+			var pts := PackedVector2Array()
+			var p := c + Vector2.from_angle(a) * Rules.STALK_RADII[i] * 0.8
+			var len := art.rng.randf_range(0.8, 1.8)
+			for j in 10:
+				pts.append(p)
+				a += art.rng.randf_range(-0.35, 0.35)
+				p += Vector2.from_angle(a) * len / 9.0
+			art.stroke(pts, 0.07, 0.015, root)
+	# Pebbles and fallen leaves, thickest round the clumps.
+	for i in 70:
+		var p := Vector2.from_angle(art.rng.randf() * TAU) * 8.4 * sqrt(art.rng.randf())
+		art.stone(p, art.rng.randf_range(0.03, 0.08), art.ink(Color("8a8670"), 0.55), 0.8)
+	var leaf_cols := [Color("b5a446"), Color("8a8a3a"), Color("6f8f34"), Color("a07a38"), Color("5c7a2c")]
+	for i in 520:
+		var p: Vector2
+		if i % 2 == 0:
+			var c: Vector2 = Rules.STALK_SPOTS[art.rng.randi() % Rules.STALK_SPOTS.size()]
+			p = c + Vector2.from_angle(art.rng.randf() * TAU) * art.rng.randf_range(0.6, 2.2)
+		else:
+			p = Vector2.from_angle(art.rng.randf() * TAU) * 8.5 * sqrt(art.rng.randf())
+		var col: Color = leaf_cols[art.rng.randi() % leaf_cols.size()]
+		art.leaf(p, art.rng.randf_range(0.16, 0.3), art.rng.randf() * TAU, art.ink(col, art.rng.randf_range(0.35, 0.6)))
+	art.glyph("竹", Vector2(0.0, 0.1), 4.4, art.ink(Color("9cc45a"), 0.4))
 	art.worn(Color("4a7834"), 0.2, 0.9, 42)
 
 
@@ -123,7 +165,8 @@ func on_event(ev: Dictionary) -> void:
 		_play("impact_thud", -2.0, 0.8)
 		_shake_camera(0.12)
 		var at := Vector3(float(ev["x"]), 0.05, float(ev["z"])) + Vector3(float(ev["dx"]), 0.0, float(ev["dz"])) * 2.0
-		_rings.ring(at, Color(AwakenMark.GOLD, 0.7), 0.4, 2.0, 0.4, true)
+		_rings.burst(at + Vector3(0, 0.2, 0), Vector2.ZERO, 12, AwakenMark.spark_mat(self), Vector3(0.04, 0.04, 0.04),
+			Vector2(1.0, 3.0), Vector2(1.0, 2.5), Vector2(0.3, 0.6), "sphere", 1.0, 3.0, true)
 		return
 	if what == "stalk_whack":
 		_play("hit_full", -3.0, 0.8)
