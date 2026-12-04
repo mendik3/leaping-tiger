@@ -1,30 +1,31 @@
 class_name FighterCard
 extends PanelContainer
-## One fighter on the select screen: its emblem (a portrait of the real
-## in-game model on a red lacquer disc), a badge for its Signature, dots in
-## the colours of the players who picked it, its name and archetype. Client
-## only. Emits `chosen` when clicked and `hovered` while the mouse is on it.
+## One fighter on the select screen: its emblem (the animal's spirit, a
+## paper-cut over a splash of its own colour, from assets/icons/spirits/), a
+## badge for its Signature, dots in the colours of the players who picked it,
+## its name and archetype. Client only. Emits `chosen` when clicked and `hovered` while
+## the mouse is on it.
 
 signal chosen(animal: String)
 signal hovered(animal: String, inside: bool)
 
 const PORTRAIT := 104
+const SPIRITS := "res://assets/icons/spirits/%s.svg"
 
 var animal: String = ""
-var _viewport: SubViewport
-var _model: Node3D
+var _spirit: Texture2D
 var _emblem: Control
 var _picked_by: Array[Color] = []
 var _selected: bool = false
 var _hover: bool = false
-var _spin: float = 0.0
+var _glow: float = 0.0  ## 0..1, eases in while hovered or chosen
+var _time: float = 0.0
 var _name_pill: PanelContainer
 var _name_label: Label
 var _lift: Tween
 
 
-## make_model: Callable(animal: String) -> Node3D, the fighter's model.
-func setup(animal_name: String, make_model: Callable) -> void:
+func setup(animal_name: String) -> void:
 	animal = animal_name
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -36,18 +37,15 @@ func setup(animal_name: String, make_model: Callable) -> void:
 	_emblem = Control.new()
 	_emblem.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
 	_emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_emblem.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_emblem.draw.connect(_draw_emblem)
 	box.add_child(_emblem)
-	var portrait := TextureRect.new()
-	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_emblem.add_child(portrait)
+	if ResourceLoader.exists(SPIRITS % animal):
+		_spirit = load(SPIRITS % animal) as Texture2D
 	var badge := SigIcon.new()
 	badge.animal = animal
-	badge.size = Vector2(38, 38)
-	badge.position = Vector2(PORTRAIT - 38, PORTRAIT - 38)
+	badge.size = Vector2(40, 40)
+	badge.position = Vector2(PORTRAIT - 36, PORTRAIT - 38)
 	_emblem.add_child(badge)
 
 	# The name sits in a rounded pill that turns lacquer red when chosen.
@@ -68,36 +66,6 @@ func setup(animal_name: String, make_model: Callable) -> void:
 	arch.add_theme_color_override("font_color", Color(UiStyle.INK, 0.75))
 	arch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(arch)
-
-	# The portrait: the fighter's own model, lit in its own little world.
-	_viewport = SubViewport.new()
-	_viewport.size = Vector2i(PORTRAIT * 2, PORTRAIT * 2)
-	_viewport.own_world_3d = true
-	_viewport.transparent_bg = true
-	_viewport.msaa_3d = Viewport.MSAA_4X
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(_viewport)
-	_model = make_model.call(animal) as Node3D
-	_model.rotation.y = PI + 0.45  # three-quarter view of its front
-	_viewport.add_child(_model)
-	var head := float(_model.get_meta("head_top", 2.0))
-	var cam := Camera3D.new()
-	cam.fov = 30.0
-	cam.position = Vector3(0.0, head * 0.72, 4.6)
-	_viewport.add_child(cam)
-	cam.look_at(Vector3(0.0, head * 0.58, 0.0))
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-40, 30, 0)
-	sun.light_energy = 1.2
-	_viewport.add_child(sun)
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_CLEAR_COLOR
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color(1.0, 0.92, 0.8)
-	env.environment.ambient_light_energy = 0.8
-	_viewport.add_child(env)
-	portrait.texture = _viewport.get_texture()
 
 	mouse_entered.connect(func() -> void:
 		_hover = true
@@ -126,20 +94,16 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	# The chosen or hovered fighter turns slowly on its emblem.
-	if _model == null or not (_selected or _hover):
+	# The spirit glows up while hovered or chosen, and breathes gently.
+	var target := 1.0 if (_hover or _selected) else 0.0
+	if is_equal_approx(_glow, target) and target == 0.0:
 		return
-	_spin += delta
-	_model.rotation.y = PI + 0.45 + sin(_spin * 1.2) * 0.6
+	_glow = move_toward(_glow, target, delta * 4.0)
+	_time += delta
+	_emblem.queue_redraw()
 
 
 func _restyle() -> void:
-	var live := _selected or _hover
-	if _viewport != null:
-		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_ONCE
-		if not live and _model != null:
-			_spin = 0.0
-			_model.rotation.y = PI + 0.45
 	# A soft, rounded tile: warm when hovered, glowing when chosen.
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("fbe3c0") if _selected else (Color("fcf1dc") if _hover else Color("f7ecd2"))
@@ -185,15 +149,22 @@ func _restyle() -> void:
 		scale = target
 
 
-## The emblem behind the portrait: a lacquer disc with a gold rim, and one dot
-## per player who picked this fighter, in their colour.
+## The emblem: the animal's spirit over its splash of colour, and one dot per
+## player who picked this fighter, in their colour. Hovered or chosen, a warm
+## halo breathes behind it and the spirit swells a touch; chosen, a lacquer
+## ring closes round it.
 func _draw_emblem() -> void:
 	var c := _emblem.size * 0.5
-	var r := minf(_emblem.size.x, _emblem.size.y) * 0.5 - 2.0
-	_emblem.draw_circle(c, r + 3.0, Color(UiStyle.GOLD, 0.25 if (_hover or _selected) else 0.0))
-	_emblem.draw_circle(c, r, UiStyle.GOLD)
-	_emblem.draw_circle(c, r - 4.0, UiStyle.LACQUER_DARK if not _selected else UiStyle.LACQUER)
-	_emblem.draw_arc(c, r - 10.0, 0.0, TAU, 48, Color(UiStyle.GOLD, 0.45), 1.5, true)
+	var r := minf(_emblem.size.x, _emblem.size.y) * 0.5
+	var pulse := 0.5 + 0.5 * sin(_time * 3.0)
+	if _glow > 0.0:
+		_emblem.draw_circle(c, r * (0.94 + 0.06 * pulse), Color(UiStyle.GOLD, 0.22 * _glow))
+	if _selected:
+		_emblem.draw_arc(c, r - 1.5, 0.0, TAU, 64, UiStyle.LACQUER, 3.0, true)
+	if _spirit != null:
+		var side := 2.0 * r * (1.0 + 0.05 * _glow * (0.5 + 0.5 * pulse))
+		var rect := Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side))
+		_emblem.draw_texture_rect(_spirit, rect, false, Color(1, 1, 1).lerp(Color(1.08, 1.06, 1.02), _glow))
 	for i in _picked_by.size():
 		var at := Vector2(12.0 + 18.0 * i, 12.0)
 		_emblem.draw_circle(at, 8.0, Color.WHITE)

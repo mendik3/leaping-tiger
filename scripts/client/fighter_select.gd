@@ -17,8 +17,9 @@ var _facts: Label
 var _sig: Label
 
 
-## animals: in display order. make_model: Callable(animal) -> Node3D.
-func setup(animals: Array[String], make_model: Callable) -> void:
+## animals: in display order. _make_model is unused: the cards show each
+## animal's spirit emblem, not its 3D model.
+func setup(animals: Array[String], _make_model: Callable = Callable()) -> void:
 	add_theme_constant_override("separation", 10)
 	var grid := GridContainer.new()
 	grid.columns = COLUMNS
@@ -28,7 +29,7 @@ func setup(animals: Array[String], make_model: Callable) -> void:
 	for a in animals:
 		var card := FighterCard.new()
 		grid.add_child(card)
-		card.setup(a, make_model)
+		card.setup(a)
 		card.chosen.connect(func(n: String) -> void: chosen.emit(n))
 		card.hovered.connect(_on_hover)
 		_cards[a] = card
