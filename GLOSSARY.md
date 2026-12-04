@@ -25,7 +25,7 @@ A small floating platform that fighters fight on, with its own theme and one haz
 _Avoid_: Ring, map, level, stage, island
 
 **Twist**:
-A random happening during a round that every fighter has to deal with, such as a storm of falling coconuts, an earthquake or a golden peach to grab. One runs at a time, none in sudden death, and a room can switch them off.
+A random happening during a round that every fighter has to deal with, such as a storm of falling coconuts, an earthquake or a golden peach to grab. One runs at a time, none in sudden death, and a room can switch them off: the Room's switch for them is called "Wacko mode".
 _Avoid_: Event (in code, events are what the round reports to clients), random event, modifier
 
 **Hazard**:

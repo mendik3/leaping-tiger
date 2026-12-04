@@ -84,6 +84,7 @@ var _fighter_select: FighterSelect
 var _arena_select: OptionButton
 var _arena_choices: Array[String] = []
 var _start_button: Button
+var _start_pulse: Tween
 var _hud: Control
 var _hud_rows: VBoxContainer
 var _hud_top: Label
@@ -94,7 +95,7 @@ var _flash_rect: ColorRect
 var _parry_cue: ParryCue
 var _hajime_cue: HajimeCue
 var _ink_backdrop: InkBackdrop  ## the ink-wash valley behind the menu and Room
-var _twists_check: CheckBox
+var _twists_check: WackoToggle  ## Wacko mode: Twists on or off
 var _balance_bars: Dictionary = {}  ## id -> ProgressBar
 
 
@@ -239,8 +240,10 @@ func _refresh_lobby() -> void:
 			get_viewport().get_texture().get_image().save_png(path)
 			print("[client] screenshot saved to %s" % path))
 	var count := (room["players"] as Array).size()
-	_start_button.disabled = count < Rules.MIN_PLAYERS
-	_start_button.text = "Start match" if count >= Rules.MIN_PLAYERS else "Waiting for players…"
+	var ready := count >= Rules.MIN_PLAYERS
+	_start_button.disabled = not ready
+	_start_button.text = "Start match  ▶" if ready else "Waiting for players…"
+	_set_start_pulse(ready)
 
 
 func _player(id: int) -> Dictionary:
@@ -1927,26 +1930,36 @@ func _build_ui() -> void:
 	layer.add_child(_ink_backdrop)
 
 	var box := _centered_box(layer)
+	box.custom_minimum_size = Vector2(440, 0)
+	box.add_theme_constant_override("separation", 12)
 	_menu = box.get_parent().get_parent() as Control
 	_menu.theme = UiStyle.panel_theme()
-	var title := _label(box, "ZOON", 72)
-	title.add_theme_color_override("font_color", UiStyle.LACQUER)
-	title.add_theme_constant_override("outline_size", 6)
+	var title := _title_row(box, "ZOON", 88, "斗")
+	title.add_theme_constant_override("outline_size", 8)
 	title.add_theme_color_override("font_outline_color", UiStyle.GOLD)
-	_label(box, "Knock your friends off the arena.", 22)
+	box.add_child(Ornament.new())
+	var tagline := _label(box, "Knock your friends off the arena.", 23)
+	tagline.add_theme_color_override("font_color", Color(UiStyle.INK, 0.8))
+	_caption(box, "Your name")
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Your name"
 	_name_edit.text = "Player%d" % _rng.randi_range(10, 99)
 	box.add_child(_name_edit)
+	_caption(box, "Server")
 	_addr_edit = LineEdit.new()
 	_addr_edit.placeholder_text = "Server address"
 	_addr_edit.text = "127.0.0.1"
 	box.add_child(_addr_edit)
+	box.add_child(_gap(6))
 	var create := Button.new()
 	create.text = "Create room"
 	create.pressed.connect(func() -> void: _connect("create"))
+	UiStyle.style_hero_button(create, 28)
+	_juicy(create)
 	box.add_child(create)
+	box.add_child(Ornament.new("", "or join a friend"))
 	var join_row := HBoxContainer.new()
+	join_row.add_theme_constant_override("separation", 10)
 	box.add_child(join_row)
 	_code_edit = LineEdit.new()
 	_code_edit.placeholder_text = "Code"
@@ -1959,6 +1972,8 @@ func _build_ui() -> void:
 	var join := Button.new()
 	join.text = "Join room"
 	join.pressed.connect(func() -> void: _connect("join"))
+	UiStyle.style_quiet_button(join)
+	_juicy(join)
 	join_row.add_child(join)
 	_status = _label(box, "", 18)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1966,9 +1981,8 @@ func _build_ui() -> void:
 	var lbox := _centered_box(layer)
 	_lobby = lbox.get_parent().get_parent() as Control
 	_lobby.theme = UiStyle.panel_theme()
-	_lobby_title = _label(lbox, "Room", 46)
-	_lobby_title.add_theme_color_override("font_color", UiStyle.LACQUER)
-	_label(lbox, "Share the code with friends: 2–4 players.", 19)
+	_lobby_title = _title_row(lbox, "Room", 46, "房")
+	lbox.add_child(Ornament.new("", "Share the code with friends: 2–4 players"))
 	# Two columns: the room's players and settings, and the fighter select.
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 20)
@@ -1984,8 +1998,11 @@ func _build_ui() -> void:
 		_sfx.play("ui_click")
 		Net.set_animal.rpc_id(1, a))
 	lbox = side
+	_caption(lbox, "In the room")
 	_lobby_players = _label(lbox, "", 21)
 	_lobby_players.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lbox.add_child(Ornament.new())
+	_caption(lbox, "Settings")
 	_arena_select = OptionButton.new()
 	_arena_choices = [Rules.RANDOM_ARENA]
 	_arena_select.add_item("Arena: random each round")
@@ -1995,17 +2012,27 @@ func _build_ui() -> void:
 	_arena_select.item_selected.connect(func(i: int) -> void:
 		Net.set_arena.rpc_id(1, _arena_choices[i]))
 	lbox.add_child(_arena_select)
-	_twists_check = CheckBox.new()
-	_twists_check.text = "Twists: random happenings mid-round"
+	_twists_check = WackoToggle.new()
 	_twists_check.button_pressed = Rules.TWISTS_DEFAULT_ON
-	_twists_check.toggled.connect(func(on: bool) -> void: Net.set_twists.rpc_id(1, on))
+	_twists_check.toggled.connect(func(on: bool) -> void:
+		_sfx.play("ui_click")
+		Net.set_twists.rpc_id(1, on))
 	lbox.add_child(_twists_check)
+	# Start sits at the foot of the column, the one big gold thing on the screen.
+	var push := Control.new()
+	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lbox.add_child(push)
 	_start_button = Button.new()
+	_start_button.custom_minimum_size = Vector2(0, 78)
 	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
+	UiStyle.style_hero_button(_start_button, 32)
+	_juicy(_start_button)
 	lbox.add_child(_start_button)
 	var leave := Button.new()
 	leave.text = "Leave room"
 	leave.pressed.connect(func() -> void: _leave_to_menu(""))
+	UiStyle.style_quiet_button(leave)
+	_juicy(leave)
 	lbox.add_child(leave)
 
 	_hud = Control.new()
@@ -2139,6 +2166,62 @@ func _update_hud() -> void:
 	_charge_bar.visible = me != null and me.state == Fighter.State.CHARGING
 	if me != null:
 		_charge_bar.value = me.charge
+
+
+## A screen title: a red seal with `glyph` beside the title text. Returns the label.
+func _title_row(parent: Node, text: String, size: int, glyph: String) -> Label:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	parent.add_child(row)
+	var seal := Ornament.new(glyph)
+	seal.custom_minimum_size = Vector2.ONE * (size * 0.8)
+	row.add_child(seal)
+	var l := _label(row, text, size)
+	l.add_theme_color_override("font_color", UiStyle.LACQUER)
+	return l
+
+
+## A small caption over a field or section.
+func _caption(parent: Node, text: String) -> Label:
+	var l := _label(parent, text, 16)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.add_theme_color_override("font_color", Color(UiStyle.LACQUER, 0.85))
+	return l
+
+
+func _gap(height: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, height)
+	return c
+
+
+## Buttons lift a little under the mouse and dip when pressed.
+func _juicy(b: Button) -> void:
+	b.resized.connect(func() -> void: b.pivot_offset = b.size * 0.5)
+	var to := func(target: float) -> void:
+		if b.disabled:
+			return
+		var t := b.create_tween()
+		t.tween_property(b, "scale", Vector2.ONE * target, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	b.mouse_entered.connect(to.bind(1.04))
+	b.mouse_exited.connect(to.bind(1.0))
+	b.button_down.connect(to.bind(0.97))
+	b.button_up.connect(to.bind(1.04))
+
+
+## While a match can start, the Start button breathes with a warm glow.
+func _set_start_pulse(on: bool) -> void:
+	if on == (_start_pulse != null):
+		return
+	if _start_pulse != null:
+		_start_pulse.kill()
+		_start_pulse = null
+		_start_button.self_modulate = Color.WHITE
+		return
+	_start_pulse = _start_button.create_tween().set_loops()
+	_start_pulse.tween_property(_start_button, "self_modulate", Color(1.18, 1.1, 0.95), 0.7).set_trans(Tween.TRANS_SINE)
+	_start_pulse.tween_property(_start_button, "self_modulate", Color.WHITE, 0.7).set_trans(Tween.TRANS_SINE)
 
 
 func _centered_box(parent: Node) -> VBoxContainer:

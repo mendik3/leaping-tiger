@@ -119,6 +119,48 @@ static func draw_seal(canvas: CanvasItem, centre: Vector2, half: float, glyph: S
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## The one button a screen is about (Create room, Start match): a big gold
+## pill with lacquer lettering and a warm glow. Disabled, it goes flat paper.
+static func style_hero_button(b: Button, font_size: int = 30) -> void:
+	var normal := _box(GOLD, LACQUER, 3, 36)
+	normal.shadow_color = Color(GOLD, 0.55)
+	normal.shadow_size = 14
+	var hover := _box(Color("f3cc6a"), LACQUER_HOT, 3, 36)
+	hover.shadow_color = Color(Color("ffd877"), 0.8)
+	hover.shadow_size = 22
+	var pressed := _box(Color("c9962f"), LACQUER_DARK, 3, 36)
+	pressed.shadow_color = Color(GOLD, 0.4)
+	pressed.shadow_size = 6
+	var disabled := _box(Color(PAPER_EDGE, 0.35), Color(PAPER_EDGE, 0.8), 2, 36)
+	for box: StyleBoxFlat in [normal, hover, pressed, disabled]:
+		box.content_margin_top = 12
+		box.content_margin_bottom = 14
+		box.corner_detail = 16
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 36))
+	b.add_theme_stylebox_override("disabled", disabled)
+	b.add_theme_color_override("font_color", LACQUER_DARK)
+	b.add_theme_color_override("font_hover_color", LACQUER)
+	b.add_theme_color_override("font_pressed_color", LACQUER_DARK)
+	b.add_theme_color_override("font_focus_color", LACQUER_DARK)
+	b.add_theme_color_override("font_disabled_color", Color(INK, 0.5))
+	b.add_theme_font_size_override("font_size", font_size)
+
+
+## A secondary button (Join, Leave room): a lacquer outline on the paper.
+static func style_quiet_button(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", _box(Color(LACQUER, 0.04), Color(LACQUER, 0.7), 2, 24))
+	b.add_theme_stylebox_override("hover", _box(Color(LACQUER, 0.12), LACQUER, 2, 24))
+	b.add_theme_stylebox_override("pressed", _box(Color(LACQUER, 0.2), LACQUER_DARK, 2, 24))
+	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 24))
+	b.add_theme_color_override("font_color", LACQUER)
+	b.add_theme_color_override("font_hover_color", LACQUER_HOT)
+	b.add_theme_color_override("font_pressed_color", LACQUER_DARK)
+	b.add_theme_color_override("font_focus_color", LACQUER)
+
+
 static func _box(fill: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()
 	b.bg_color = fill
