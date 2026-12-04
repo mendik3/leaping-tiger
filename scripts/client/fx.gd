@@ -1,7 +1,7 @@
 class_name Fx
 extends Node3D
 ## Short-lived effects in the arena (client only, look only): shockwave rings,
-## spark bursts, Frog's tongue, and the running Twist's coconuts and peach.
+## spark bursts, a Recovery's puff of air, Frog's tongue, and the running Twist's coconuts and peach.
 ## Positions are world units, ground at y = 0.
 
 const COCONUT_DROP_HEIGHT := 9.0
@@ -100,6 +100,77 @@ func sparks(at: Vector3, color: Color, count := 40, speed := 9.0) -> void:
 	_live.append({"node": p, "age": 0.0, "life": 1.0, "kind": "sparks"})
 
 
+## A Recovery's push off thin air at `at`, dashing along dir: a cream ring of
+## air blown out behind the fighter, a puff of little clouds, and a few ink
+## brush whoosh lines trailing back along the dash.
+func air_burst(at: Vector3, dir: Vector3) -> void:
+	var d := Vector3(dir.x, 0, dir.z)
+	d = d.normalized() if d.length_squared() > 0.0001 else Vector3.FORWARD
+	var side := d.cross(Vector3.UP).normalized()
+	# The ring: stood up across the dash, blown backwards as it grows.
+	var node := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.86
+	torus.outer_radius = 1.0
+	torus.rings = 40
+	torus.ring_segments = 6
+	node.mesh = torus
+	var mat := _unshaded(Color(UiStyle.CREAM, 0.85))
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	node.global_transform = Transform3D(Basis(side, d, Vector3.UP), at - d * 0.3)
+	_live.append({"node": node, "age": 0.0, "life": 0.3, "kind": "air_ring", "radius": 0.9, "mat": mat,
+		"alpha": 0.85, "from": at - d * 0.3, "dir": -d, "basis": node.global_transform.basis})
+	# Puffs: little cream clouds blown out behind.
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = 10
+	p.lifetime = 0.4
+	p.direction = -d
+	p.spread = 55.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 4.5
+	p.gravity = Vector3(0, 1.0, 0)
+	p.damping_min = 6.0
+	p.damping_max = 9.0
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.4
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.6))
+	curve.add_point(Vector2(0.3, 1.0))
+	curve.add_point(Vector2(1, 0.0))
+	p.scale_amount_curve = curve
+	var puff := SphereMesh.new()
+	puff.radius = 0.13
+	puff.height = 0.24
+	puff.radial_segments = 8
+	puff.rings = 4
+	puff.material = _unshaded(Color(UiStyle.CREAM, 0.8))
+	p.mesh = puff
+	p.position = at - d * 0.2
+	add_child(p)
+	p.emitting = true
+	_live.append({"node": p, "age": 0.0, "life": 0.8, "kind": "sparks"})
+	# Ink whoosh lines: thin dark strokes trailing back, tapering as they fade.
+	for i in 3:
+		var off := side * (0.32 * float(i - 1)) + Vector3(0, 0.25 * float(i % 2) - 0.1, 0)
+		var line := MeshInstance3D.new()
+		var bar := BoxMesh.new()
+		bar.size = Vector3(0.05, 0.035, 1.0)
+		line.mesh = bar
+		var lm := _unshaded(Color(UiStyle.INK, 0.75))
+		line.material_override = lm
+		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(line)
+		var length := 1.1 - 0.25 * absf(float(i - 1))
+		var from := at + off - d * 0.25
+		line.global_transform = Transform3D(Basis(side, Vector3.UP, -d), from)
+		_live.append({"node": line, "age": 0.0, "life": 0.32, "kind": "whoosh", "mat": lm, "alpha": 0.75,
+			"from": from, "dir": -d, "length": length})
+
+
 ## Frog's tongue: a pink lash shooting out along dir, then snapping back.
 func tongue(from: Vector3, dir: Vector2, length: float) -> void:
 	var node := MeshInstance3D.new()
@@ -153,6 +224,18 @@ func _process(delta: float) -> void:
 			"ring":
 				node.scale = Vector3.ONE * maxf(0.05, float(e["radius"]) * ease(p, 0.35))
 				(e["mat"] as StandardMaterial3D).albedo_color.a = float(e["alpha"]) * (1.0 - p)
+			"air_ring":
+				var r := maxf(0.05, float(e["radius"]) * ease(p, 0.4))
+				node.global_transform = Transform3D((e["basis"] as Basis).scaled_local(Vector3(r, 1.0, r)),
+					(e["from"] as Vector3) + (e["dir"] as Vector3) * 0.6 * p)
+				(e["mat"] as StandardMaterial3D).albedo_color.a = float(e["alpha"]) * (1.0 - p)
+			"whoosh":
+				# The stroke draws out back along the dash, then its head thins away.
+				var reach := float(e["length"]) * ease(minf(1.0, p * 2.5), 0.4)
+				var back: Vector3 = e["dir"]
+				node.scale = Vector3(1.0 - 0.7 * p, 1.0, maxf(0.01, reach))
+				node.global_position = (e["from"] as Vector3) + back * (reach * 0.5 + 0.8 * p)
+				(e["mat"] as StandardMaterial3D).albedo_color.a = float(e["alpha"]) * (1.0 - p * p)
 			"tongue":
 				var reach := float(e["length"]) * (1.0 - absf(1.0 - 2.0 * p))
 				var d: Vector3 = e["dir"]
