@@ -1,11 +1,12 @@
 # Zoon audio
 
-All music and sound effects are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy). Regenerate everything with:
+All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the referee's spoken calls use macOS text-to-speech (see [Voice](#voice)). Regenerate everything with:
 
 ```sh
 python3 tools/audio/compose_menu_theme.py
 python3 tools/audio/compose_round_theme.py
 python3 tools/audio/make_sfx.py
+python3 tools/audio/make_voice.py   # referee lines need a Mac; elsewhere they are skipped
 ```
 
 ## Musical brief
@@ -72,15 +73,15 @@ Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; 
 | `hit_full.wav` | A fully charged Swing (charge ≥ `Rules.FULL_CHARGE` = 0.999) connects | 0.55 s | Use instead of `hit_N` |
 | `parry.wav` | A Parry succeeds: a Swing lands inside the Parry window and is turned back on the attacker | 0.62 s | The loudest-feeling gameplay sound (bright metal clang + thump + A5/D6 ring + throw-back whoosh); play at full volume, no pitch randomisation (the ring is tuned to the key) |
 | `parry_miss.wav` | A Parry window closes without catching a Swing (the Fighter is briefly open) | 0.25 s | Quiet character: play about -8 dB; small random `pitch_scale` (0.95–1.05) |
-| `signature.wav` | A Fighter uses their Signature move | 0.42 s | Generic cue under any per-animal sound; rising whoosh lands on a taiko + koto D at 0.07 s |
+| `signature.wav` | A Fighter uses their Signature move | 0.42 s | Generic fallback: the animal's own `voice/<animal>_signature.wav` plays in its place (see [Voice](#voice)); rising whoosh lands on a taiko + koto D at 0.07 s |
 | `signature_ready.wav` | A Fighter's Signature cooldown finishes | 0.30 s | Soft D6 → A6 chime; play about -12 dB, only to the owning player (non-positional) |
 | `impact_thud.wav` | Heavy ground slam: dropped objects (e.g. a Twist's falling coconuts) and ground-pound shockwaves | 0.60 s | Random `pitch_scale` 0.85–1.1 for size; can play with `hit_N` |
 | `brace.wav` | Unused (legacy): Brace was replaced by Parry | 0.45 s | Kept for now; not played. Could be reused as a sumo stomp |
 | `dodge.wav` | Fighter starts a Dodge | 0.28 s | Small random `pitch_scale` |
 | `knockback.wav` | Fighter starts Knockback | 0.38 s | Play with the hit; about -6 dB |
-| `ring_out.wav` | Fighter leaves the Arena (FALLING) | 1.5 s | Falling whistle about 0.9 s, then a distant poof; about -6 dB |
+| `ring_out.wav` | Fighter leaves the Arena (FALLING) | 1.5 s | Falling whistle about 0.9 s, then a distant poof; about -6 dB. Plays together with the animal's `voice/<animal>_ring_out.wav` |
 | `edge_crumble.wav` | Arena edge crumbling during Sudden death | 1.1 s | Repeat every 1–2 s while the edge shrinks, random `pitch_scale` 0.9–1.1 |
-| `round_start.wav` | Countdown ends, Round begins | 1.9 s | Stinger, stereo, not 3D |
+| `round_start.wav` | Alternative Round start stinger (the game plays `voice/round_hajime.wav` instead) | 1.9 s | Stinger, stereo, not 3D. Kept as a wordless alternative |
 | `sudden_death.wav` | Sudden death begins | 2.9 s | Stinger; duck the Round music under it |
 | `round_win.wav` | A Fighter wins the Round | 1.9 s | Stinger |
 | `match_win.wav` | A Fighter wins the Match | 3.0 s | Stinger: the full Zoon call; stop the music first |
@@ -88,3 +89,44 @@ Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; 
 | `twist.wav` | A Twist begins (a random happening mid-Round, such as falling coconuts or an earthquake) | 1.5 s | Stinger, stereo, not 3D: big low gong (D2 + D3) and taiko, then the rising call fragment D5 F5 G5 A5 on flute; duck the Round music about 4 dB under it |
 | `ui_click.wav` | Menu and Room button presses | 0.07 s | Non-positional |
 | `ui_join.wav` | A friend joined the Room | 0.6 s | Non-positional |
+
+## Voice
+
+Rendered by `tools/audio/make_voice.py` to `assets/audio/voice/` (16-bit, 44.1 kHz; mono, except the gong and the `round_hajime` stinger, which are stereo). Render one with `python3 tools/audio/make_voice.py NAME`; `--list` lists them. The script prints an analysis table, the referee's voiced share and pitch track, and a Heavy / Medium / Light comparison of each animal call's fundamental and spectral centroid. Every file peaks at -1 dBFS and starts and ends on a zero sample.
+
+### The referee
+
+- **Voice:** macOS `say`, voice **Reed (Japanese (Japan))** at 210 words per minute, text `はじめっ！` (the small っ clips the end like a shout). Of the Japanese male voices (Rocko, Reed, Eddy, Grandpa), Reed had the most voiced, steadiest delivery (about 51% voiced frames, f0 about 91 Hz dry). Rocko is deeper (about 72 Hz) but only about a third voiced, and turns to mud once pitched down. Eddy (about 112 Hz) is lighter and Grandpa (about 83 Hz) wobbles.
+- **Shaping:** silence trimmed, pitched down by resampling along a contour (-2 st on "ha-ji", falling to -4 st on "me", for authority; f0 about 82 Hz after), a warm low shelf, a presence boost around 2.8 kHz, light saturation for grit, 4:1 compression, and a short dojo-hall reverb (wooden early reflections, about 0.7 s tail).
+- **Needs a Mac:** `say` and `afconvert` only exist on macOS, so the rendered WAVs are committed. On other systems the script skips `referee_hajime`, and builds `round_hajime` from the committed `referee_hajime.wav`.
+- **Licence:** macOS system voices are licensed for personal, non-commercial use. Zoon is a hobby game for a friend group, so that is fine. **Before Zoon is ever sold or published, these lines must be re-recorded by a person.**
+
+| File | When it plays | Length | Playback note |
+|---|---|---|---|
+| `round_hajime.wav` | Countdown ends, Round begins. Plays **instead of** `sfx/round_start.wav` (keep that as an alternative) | 2.5 s | Stinger, stereo, not 3D. The gong strikes at 0, "Hajime!" starts at 0.45 s with the gong ducked about 9 dB under it (the voice sits about 16 dB over the gong), then the gong rings out |
+| `gong.wav` | Not wired; the big temple gong on its own, for other moments (e.g. a Match start) | 2.5 s | Stereo. D2/D3 pair with slow beating and a slight pitch sag, a cloud of inharmonic partials that blooms after the strike, soft mallet thud |
+| `referee_hajime.wav` | Not wired; the dry-ish "Hajime!" on its own (already inside `round_hajime`) | 1.3 s | Mono, non-positional |
+
+### Fighter sounds
+
+Pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and squeaks, flutter for growls and roars), filtered noise for snorts and breath, an additive brass voice for the elephant, and short percussive layers for the move. Pitch follows the archetype: Heavy calls sit about 80-200 Hz, Medium about 230-480 Hz, Light about 590-2900 Hz.
+
+Two files per animal; both are mono and positional (play them at the Fighter):
+
+- **`<animal>_signature.wav`** plays when that animal starts its Signature, **in place of** the generic `sfx/signature.wav`.
+- **`<animal>_ring_out.wav`** plays **together with** the generic `sfx/ring_out.wav` when that animal is rung out (the cry rides over the falling whistle). It fades and darkens as if falling away, so do not attenuate it by distance as well.
+
+| Animal | Archetype | `<animal>_signature` (Signature) | Length | `<animal>_ring_out` | Length |
+|---|---|---|---|---|---|
+| panda | Heavy | Rolling Ball: effortful "hup!" grunt, then a rolling rumble with bumps | 0.75 s | Big "wooaah-oh" sliding 150 → 70 Hz | 0.90 s |
+| bear | Heavy | Salmon Slam: rough growl, wet salmon splash with droplets, deep ground thump | 0.85 s | Groaning, wobbling "rrroooar?" 105 → 55 Hz | 0.90 s |
+| rhino | Heavy | Stampede: double nostril snort, galloping hoof stomps (da-da-DUM ×2) | 0.85 s | Startled snort, then a honking "hwoooo" 130 → 60 Hz | 0.90 s |
+| elephant | Heavy | Trumpet: brassy trumpet blast scooping D3 → G3, low whoomph under it | 0.90 s | Deflating trumpet sagging 220 → 105 Hz, sad-trombone wobble | 0.95 s |
+| tiger | Medium | Pounce: short gravelly roar, pounce whoosh, soft paw landing | 0.62 s | Yowling "rawr-ooow" 350 → 190 Hz | 0.85 s |
+| monkey | Medium | Backflip: "ooh-ah! ah-ah!" chatter, two-turn flip whoosh | 0.78 s | Two hoots, then a screechy "eeaaah!" 560 → 230 Hz | 0.95 s |
+| crane | Medium | Rooted Stance: bugling crane cry with its rolling rattle, settling wind chime D6 A5 F5 D5 | 0.88 s | Long rattling "krroooo" 460 → 230 Hz | 0.90 s |
+| kangaroo | Medium | Tail Kick: "hnh-HAH!" grunt, air swish, leather smack and thump | 0.55 s | Bouncy "hoh! whoa-oa-oaaa" stepping down 345 → 190 Hz, a tail "boing" between steps | 0.95 s |
+| rabbit | Light | Burrow: sharp squeak, frantic dirt-dig scrabble that sinks out of earshot | 0.62 s | Thin "eeeeee!" squeal 1800 → 750 Hz | 0.80 s |
+| mouse | Light | Scurry: four rapid tiny squeaks over very fast pattering feet | 0.80 s | "Eek-eeeee", fast-wobbling squeal 3400 → 1500 Hz | 0.75 s |
+| frog | Light | Tongue Lash: pulsed "ribb-it" croak, rubbery tongue zip out, wet smack, snap back | 0.72 s | "Ribbiiiit" sagging 860 → 420 Hz, pulses slowing like a wind-up toy running down | 0.85 s |
+| duck | Light | Flap: loud quack, five wing flaps lifting off, a second quack | 0.75 s | Three panicked quacks sliding 860 → 420 Hz over frantic flapping | 0.95 s |
