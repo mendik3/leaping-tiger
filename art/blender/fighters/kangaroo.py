@@ -208,8 +208,10 @@ def feet(m, body):
 
 
 def trunks(m, t):
-    planes = [((0, y, 0), (0, 1, 0)) for y in (0.2, 0.56, 0.6, 0.62, 0.66)]
-    satin = K.shell(t, "GEO-trunks", lambda p: 0.2 < p.y < 0.56 and p.z > -0.3 * (0.56 - p.y) / 0.36 - 0.55, m["satin"],
+    planes = [((0, y, 0), (0, 1, 0)) for y in (0.2, 0.56, 0.6, 0.62, 0.66)] + [((0, 0, 0.44), (0, 0, 1))]
+    # (the tail comes out of the trunks bare: no satin past the seat, z > 0.44)
+    satin = K.shell(t, "GEO-trunks", lambda p: 0.2 < p.y < 0.56 and p.z > -0.3 * (0.56 - p.y) / 0.36 - 0.55
+                    and not (p.z > 0.44 and abs(p.x) < 0.24), m["satin"],
                     0.025, 0.035, planes)
     band = K.shell(t, "GEO-trunks_band", lambda p: 0.56 < p.y < 0.66 and not (0.6 < p.y < 0.62), m["band"], 0.03,
                    0.035, planes)

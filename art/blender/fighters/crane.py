@@ -16,7 +16,7 @@ no mouth for FighterFace: her face is her eyes and brows (as on the code model).
 import math
 
 import bmesh
-from mathutils import Vector, Euler
+from mathutils import Matrix, Vector, Euler
 
 import zooz_kit as K
 import medium as M
@@ -35,6 +35,7 @@ SHOULDER = Vector((R * 0.45, BY + R * 0.75, R * 0.05))   # wing pivots (code mod
 def materials():
     return {
         "white": K.mat("feather_white", "fbf8f1"),
+        "edge": K.mat("feather_edge", "b9c0cc", 0.8),
         "black": K.mat("feather_black", "2a2a33", 0.8),
         "red": K.mat("crown", "d83a32", 0.6),
         "beak": K.mat("beak", "d9b54c", 0.5),
@@ -123,11 +124,42 @@ def wing(m, side, body):
         for k in range(3):
             K.ellipsoid(bm, (side * 0.58, BY + 0.34 - 0.12 * k, 0.04 + 0.14 * k), (0.045, 0.1, 0.2), rot)
     ob = K.blob(f"GEO-{name}", build, voxel=0.014, smooth=5, faces=420, material=m["white"])
+    # Scalloped coverts on the outside of the wing: rows of round feather scales, each
+    # over a slightly bigger grey-blue one, so every scallop has a crisp rim that reads
+    # from the front and the match camera (round 1 was one soft white blob).
+    bw, be = bmesh.new(), bmesh.new()
+    tree = K.bvh_of(ob)
+
+    def feather(bm, at, nrm, across, along, thick):
+        # A rounded feather lying on the wing, its long axis pointing down and back.
+        down = Vector((0, -0.75, 0.65))
+        down = (down - nrm * down.dot(nrm)).normalized()
+        acr = down.cross(nrm).normalized()
+        mx = Matrix.Translation(at) @ Matrix((
+            (acr.x * across, down.x * along, nrm.x * thick, 0), (acr.y * across, down.y * along, nrm.y * thick, 0),
+            (acr.z * across, down.z * along, nrm.z * thick, 0), (0, 0, 0, 1)))
+        bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=4, radius=1.0, matrix=mx)
+        return down
+
+    for row, y in enumerate((BY + 0.42, BY + 0.30, BY + 0.18, BY + 0.06)):
+        lift = 0.012 * (4 - row)  # upper rows lie over the lower
+        for k in range(5):
+            z = -0.14 + 0.15 * k + (0.075 if row % 2 else 0.0)
+            hit = tree.ray_cast(Vector((side * 1.5, y, z)), Vector((-side, 0, 0)), 2.0)
+            if hit[0] is None:
+                continue
+            nrm = Vector(hit[1]).normalized()
+            at = Vector(hit[0])
+            d = feather(bw, at + nrm * (0.012 + lift), nrm, 0.07, 0.1, 0.018)
+            feather(be, at + nrm * (0.008 + lift) + d * 0.022, nrm, 0.076, 0.108, 0.016)
+    scales = K.obj_from_bm(f"GEO-{name}_coverts", bw, m["white"])
+    rims = K.obj_from_bm(f"GEO-{name}_covert_rims", be, m["edge"])
+    # Black flight feathers fanned out behind and below: long, pointed, five of them.
     bf = bmesh.new()
-    for k in range(4):
-        o = Vector((side * (0.58 + 0.01 * k), BY + 0.04 - 0.05 * k, 0.3 + 0.06 * k))
-        d = Vector((side * 0.05, -0.35 - 0.1 * k, 1.0)).normalized()
-        K.ribbon(bf, [o, o + d * 0.16, o + d * 0.3], [0.1, 0.1, 0.04], normal_hint=(side, 0.2, 0), thick=0.02)
+    for k in range(5):
+        o = Vector((side * (0.575 + 0.008 * k), BY + 0.06 - 0.045 * k, 0.26 + 0.07 * k))
+        d = Vector((side * (0.08 + 0.03 * k), -0.45 - 0.12 * k, 1.0)).normalized()
+        K.ribbon(bf, [o, o + d * 0.18, o + d * 0.36], [0.1, 0.09, 0.015], normal_hint=(side, 0.2, 0), thick=0.02)
     tips = K.obj_from_bm(f"GEO-{name}_tips", bf, m["black"])
     # A row of white secondaries above the black flight feathers, scalloped.
     bs = bmesh.new()
@@ -137,7 +169,7 @@ def wing(m, side, body):
         K.ribbon(bs, [o, o + d * 0.1, o + d * 0.2], [0.08, 0.08, 0.03], normal_hint=(side, 0.2, 0), thick=0.016)
     secs = K.obj_from_bm(f"GEO-{name}_secondaries", bs, m["white"])
     wrist = Vector((side * 0.6, BY - 0.08, 0.3))
-    return pivot, [ob, tips, secs], wrist
+    return pivot, [ob, scales, rims, tips, secs], wrist
 
 
 def leg(m, side, body):
@@ -331,7 +363,7 @@ def build(variant):
             "wiggle_plumes": {"axis": [0, 1, 0], "amp": 0.2, "speed": 1.2, "kind": "sway"},
             "wiggle_scarf": {"axis": [0, 1, 0], "amp": 0.3, "speed": 2.2, "kind": "sway"},
         },
-        "fur": ["feather_white", "feather_black", "robe", "robe_fold", "trim"],
+        "fur": ["feather_white", "feather_edge", "feather_black", "robe", "robe_fold", "trim"],
         "flat": [],
         "face": M.face_rig({"c": K.r3(C), "hr": HR, "spread": spread, "up": up, "size": size, "out": round(out, 4),
                             "iris": "3a2a22", "tilt": [-0.12, -0.12], "brow_up": 0.4, "brow_w": 0.75,
