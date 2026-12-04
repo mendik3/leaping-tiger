@@ -8,7 +8,7 @@ extends PanelContainer
 signal chosen(animal: String)
 signal hovered(animal: String, inside: bool)
 
-const PORTRAIT := 112
+const PORTRAIT := 104
 
 var animal: String = ""
 var _viewport: SubViewport
@@ -18,6 +18,9 @@ var _picked_by: Array[Color] = []
 var _selected: bool = false
 var _hover: bool = false
 var _spin: float = 0.0
+var _name_pill: PanelContainer
+var _name_label: Label
+var _lift: Tween
 
 
 ## make_model: Callable(animal: String) -> Node3D, the fighter's model.
@@ -47,12 +50,17 @@ func setup(animal_name: String, make_model: Callable) -> void:
 	badge.position = Vector2(PORTRAIT - 38, PORTRAIT - 38)
 	_emblem.add_child(badge)
 
-	var name_label := Label.new()
-	name_label.text = animal.capitalize()
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size", 23)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(name_label)
+	# The name sits in a rounded pill that turns lacquer red when chosen.
+	_name_pill = PanelContainer.new()
+	_name_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(_name_pill)
+	_name_label = Label.new()
+	_name_label.text = animal.capitalize()
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_label.add_theme_font_size_override("font_size", 23)
+	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_pill.add_child(_name_label)
 	var arch := Label.new()
 	arch.text = Rules.archetype_of(animal).capitalize()
 	arch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -99,6 +107,7 @@ func setup(animal_name: String, make_model: Callable) -> void:
 		_hover = false
 		hovered.emit(animal, false)
 		_restyle())
+	resized.connect(func() -> void: pivot_offset = size * 0.5)
 	_restyle()
 
 
@@ -131,19 +140,49 @@ func _restyle() -> void:
 		if not live and _model != null:
 			_spin = 0.0
 			_model.rotation.y = PI + 0.45
+	# A soft, rounded tile: warm when hovered, glowing when chosen.
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color("f7ecd2") if not _selected else Color("fbe3c0")
-	box.border_color = UiStyle.LACQUER if _selected else (UiStyle.GOLD if _hover else Color(UiStyle.PAPER_EDGE, 0.7))
-	box.set_border_width_all(4 if _selected else 2)
-	box.set_corner_radius_all(8)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 8
-	box.content_margin_bottom = 6
+	box.bg_color = Color("fbe3c0") if _selected else (Color("fcf1dc") if _hover else Color("f7ecd2"))
+	box.border_color = UiStyle.LACQUER if _selected else (UiStyle.GOLD if _hover else Color(UiStyle.PAPER_EDGE, 0.55))
+	box.set_border_width_all(4 if _selected else (3 if _hover else 2))
+	box.set_corner_radius_all(28)
+	box.corner_detail = 14
+	box.anti_aliasing = true
+	box.content_margin_left = 10
+	box.content_margin_right = 10
+	box.content_margin_top = 10
+	box.content_margin_bottom = 10
 	if _selected:
-		box.shadow_color = Color(UiStyle.LACQUER, 0.45)
-		box.shadow_size = 8
+		box.shadow_color = Color(UiStyle.LACQUER, 0.5)
+		box.shadow_size = 12
+	elif _hover:
+		box.shadow_color = Color(UiStyle.GOLD, 0.55)
+		box.shadow_size = 10
+	else:
+		box.shadow_color = Color(0, 0, 0, 0.12)
+		box.shadow_size = 4
+		box.shadow_offset = Vector2(0, 2)
 	add_theme_stylebox_override("panel", box)
+	if _name_pill != null:
+		var pill := StyleBoxFlat.new()
+		pill.bg_color = UiStyle.LACQUER if _selected else Color(UiStyle.GOLD, 0.28 if _hover else 0.0)
+		pill.set_corner_radius_all(16)
+		pill.anti_aliasing = true
+		pill.content_margin_left = 14
+		pill.content_margin_right = 14
+		pill.content_margin_top = 1
+		pill.content_margin_bottom = 3
+		_name_pill.add_theme_stylebox_override("panel", pill)
+		_name_label.add_theme_color_override("font_color", UiStyle.CREAM if _selected else UiStyle.INK)
+	# Lift: hovered cards grow a little, with a soft overshoot.
+	var target := Vector2.ONE * (1.06 if _hover else (1.03 if _selected else 1.0))
+	if is_inside_tree() and not scale.is_equal_approx(target):
+		if _lift != null:
+			_lift.kill()
+		_lift = create_tween()
+		_lift.tween_property(self, "scale", target, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	elif not is_inside_tree():
+		scale = target
 
 
 ## The emblem behind the portrait: a lacquer disc with a gold rim, and one dot
@@ -151,6 +190,7 @@ func _restyle() -> void:
 func _draw_emblem() -> void:
 	var c := _emblem.size * 0.5
 	var r := minf(_emblem.size.x, _emblem.size.y) * 0.5 - 2.0
+	_emblem.draw_circle(c, r + 3.0, Color(UiStyle.GOLD, 0.25 if (_hover or _selected) else 0.0))
 	_emblem.draw_circle(c, r, UiStyle.GOLD)
 	_emblem.draw_circle(c, r - 4.0, UiStyle.LACQUER_DARK if not _selected else UiStyle.LACQUER)
 	_emblem.draw_arc(c, r - 10.0, 0.0, TAU, 48, Color(UiStyle.GOLD, 0.45), 1.5, true)

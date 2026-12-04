@@ -1974,7 +1974,7 @@ func _build_ui() -> void:
 	columns.add_theme_constant_override("separation", 20)
 	lbox.add_child(columns)
 	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(290, 0)
+	side.custom_minimum_size = Vector2(260, 0)
 	side.add_theme_constant_override("separation", 10)
 	columns.add_child(side)
 	_fighter_select = FighterSelect.new()

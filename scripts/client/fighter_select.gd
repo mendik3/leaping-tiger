@@ -22,8 +22,8 @@ func setup(animals: Array[String], make_model: Callable) -> void:
 	add_theme_constant_override("separation", 10)
 	var grid := GridContainer.new()
 	grid.columns = COLUMNS
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 12)
 	add_child(grid)
 	for a in animals:
 		var card := FighterCard.new()
@@ -33,16 +33,35 @@ func setup(animals: Array[String], make_model: Callable) -> void:
 		card.hovered.connect(_on_hover)
 		_cards[a] = card
 
+	# The details sit on a soft rounded tray, the icon at its rounded end.
+	var tray := PanelContainer.new()
+	var tray_box := StyleBoxFlat.new()
+	tray_box.bg_color = Color("fcf3e0")
+	tray_box.border_color = Color(UiStyle.GOLD, 0.7)
+	tray_box.set_border_width_all(2)
+	tray_box.set_corner_radius_all(56)
+	tray_box.corner_detail = 16
+	tray_box.anti_aliasing = true
+	tray_box.content_margin_left = 8
+	tray_box.content_margin_right = 30
+	tray_box.content_margin_top = 8
+	tray_box.content_margin_bottom = 8
+	tray_box.shadow_color = Color(0, 0, 0, 0.1)
+	tray_box.shadow_size = 5
+	tray_box.shadow_offset = Vector2(0, 2)
+	tray.add_theme_stylebox_override("panel", tray_box)
+	add_child(tray)
 	var details := HBoxContainer.new()
-	details.add_theme_constant_override("separation", 14)
+	details.add_theme_constant_override("separation", 16)
 	details.custom_minimum_size = Vector2(0, 96)
-	add_child(details)
+	tray.add_child(details)
 	_icon = SigIcon.new()
 	_icon.custom_minimum_size = Vector2(84, 84)
 	_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	details.add_child(_icon)
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	text.add_theme_constant_override("separation", 2)
 	details.add_child(text)
 	_title = Label.new()

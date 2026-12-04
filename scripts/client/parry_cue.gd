@@ -56,6 +56,8 @@ func _draw() -> void:
 			var r0 := unit * (0.08 + 0.25 * ease(burst, 0.4))
 			var r1 := r0 + unit * 0.22 * (1.0 - burst)
 			var side := d.orthogonal() * unit * 0.012 * (1.0 - burst)
+			if side.length() < 0.3 or r1 - r0 < 0.5:
+				continue  # too thin to draw: a degenerate triangle fails to triangulate
 			draw_colored_polygon(PackedVector2Array([centre + d * r0 - side, centre + d * r1, centre + d * r0 + side]),
 				Color(1.0, 0.82, 0.32, 0.9 * (1.0 - burst)))
 
