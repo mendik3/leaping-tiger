@@ -7,7 +7,10 @@ extends RefCounted
 ## fighter. Anything involving other fighters (hits, shoves) lives in RoundSim
 ## and runs on the server only.
 
-enum State { NORMAL, CHARGING, SWING, DODGE, PARRY, KNOCKBACK, FALLING, OUT, SIGNATURE }
+## FLASH_CUT: the slicing dash of a Flash Cut (untouchable); FLASH_CUT_RECOVERY:
+## the open stand-still after it. Appended last so older state numbers hold.
+enum State { NORMAL, CHARGING, SWING, DODGE, PARRY, KNOCKBACK, FALLING, OUT, SIGNATURE,
+	FLASH_CUT, FLASH_CUT_RECOVERY }
 
 var id: int = 0
 var archetype: String = "medium"
@@ -37,6 +40,13 @@ var released_swing: float = -1.0  ## charge of a swing released this tick, or -1
 var just_fell: bool = false       ## left the arena this tick (a ring-out)
 var sig_started: bool = false     ## started its signature this tick
 var sig_impact: bool = false      ## its signature strikes (or lands) this tick
+## Flash Cut (glossary): `cutting` is true on every tick its fighter is in the
+## dash, from cut_from to pos (cut_from == pos on the tick it starts);
+## cut_started only on that first tick. RoundSim reads them to slice fighters
+## and publishes the path in RoundSim.flash_cuts for hazards.
+var cutting: bool = false
+var cut_started: bool = false
+var cut_from: Vector3 = Vector3.ZERO
 
 static var _no_hazard: Hazard = null
 
@@ -99,8 +109,10 @@ func can_signature() -> bool:
 
 
 ## Mid-signature and out of reach: nothing can hit or launch it (a burrowing
-## Rabbit, a backflipping Monkey).
+## Rabbit, a backflipping Monkey, a fighter dashing in its Flash Cut).
 func is_untouchable() -> bool:
+	if state == State.FLASH_CUT:
+		return true  # mid Flash Cut: everything passes through it
 	if state != State.SIGNATURE:
 		return false
 	var k := sig_kind()
@@ -124,6 +136,19 @@ func end_signature() -> void:
 		_enter(State.NORMAL)
 
 
+## In the dash of a Flash Cut (glossary): untouchable, slicing what it passes.
+func is_flash_cutting() -> bool:
+	return state == State.FLASH_CUT
+
+
+## A Parry caught this fighter's Flash Cut: the dash stops here, so the parry's
+## push-back can land (RoundSim applies it straight after). Server only.
+func flash_cut_caught() -> void:
+	if state == State.FLASH_CUT:
+		vel = Vector3.ZERO
+		_enter(State.NORMAL)
+
+
 ## This fighter's parry caught a swing: it is free to act straight away.
 func parry_succeeded() -> void:
 	parry_cooldown = 0.0
@@ -141,6 +166,8 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	just_fell = false
 	sig_started = false
 	sig_impact = false
+	cutting = false
+	cut_started = false
 	var swing_pressed := input.swing and not prev_swing
 	var dodge_pressed := input.dodge and not prev_dodge
 	var parry_pressed := input.parry and not prev_parry
@@ -182,6 +209,19 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 		State.SIGNATURE:
 			if _signature_step(input, dt, arena_radius, hz):
 				return
+		State.FLASH_CUT:
+			# Straight on, ignoring slopes and sand; a solid stops it dead.
+			cutting = true
+			cut_from = pos
+			pos += vel * dt
+			var blocked := _hit_solid(hz)
+			if blocked or state_time >= Rules.FLASH_CUT_TIME - 0.0001:
+				vel = Vector3.ZERO
+				_enter(State.FLASH_CUT_RECOVERY)
+		State.FLASH_CUT_RECOVERY:
+			_drift_only(dt, hz)
+			if state_time >= Rules.FLASH_CUT_RECOVERY - 0.0001:
+				_enter(State.NORMAL)
 		State.KNOCKBACK:
 			# Duck's Flap is the one signature that works mid-knockback.
 			if sig_pressed and can_signature() and sig_kind() == "flap":
@@ -292,6 +332,9 @@ func apply_array(a: Array) -> void:
 
 func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool, sig_pressed: bool, hz: Hazard) -> void:
 	if dodge_pressed and dodge_cooldown <= 0.0:
+		if state == State.CHARGING and charge >= Rules.FULL_CHARGE:
+			_start_flash_cut()  # the full charge goes into a Flash Cut, not a spin
+			return
 		var dir := input.move if input.move.length_squared() > 0.01 else facing
 		dir = dir.normalized()
 		vel = Vector3(dir.x, 0.0, dir.y) * Rules.DODGE_SPEED
@@ -328,6 +371,17 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 	pos.x += (mv.x * speed + drift.x) * dt
 	pos.z += (mv.y * speed + drift.y) * dt
 	pos = hz.resolve_solid(pos, stat("radius"))
+
+
+## Flash Cut: a straight dash along facing (the aim), spending the charge.
+func _start_flash_cut() -> void:
+	charge = 0.0
+	dodge_cooldown = Rules.FLASH_CUT_COOLDOWN
+	vel = Vector3(facing.x, 0.0, facing.y) * (Rules.FLASH_CUT_DISTANCE / Rules.FLASH_CUT_TIME)
+	cutting = true
+	cut_started = true
+	cut_from = pos
+	_enter(State.FLASH_CUT)
 
 
 func _start_signature(input: InputFrame) -> void:
@@ -443,18 +497,21 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 
 ## Pushes the fighter out of the hazard's solids and drops the part of its
 ## velocity aimed into them, so a flying fighter stops against a wall instead
-## of sliding round it.
-func _hit_solid(hz: Hazard) -> void:
+## of sliding round it. Returns true if it was moving into one (a Flash Cut
+## stops there).
+func _hit_solid(hz: Hazard) -> bool:
 	var pushed := hz.resolve_solid(pos, stat("radius"))
 	var n := Vector2(pushed.x - pos.x, pushed.z - pos.z)
 	pos = pushed
 	if n.length_squared() < 1e-8:
-		return
+		return false
 	n = n.normalized()
 	var into := vel.x * n.x + vel.z * n.y
 	if into < 0.0:
 		vel.x -= n.x * into
 		vel.z -= n.y * into
+		return true
+	return false
 
 
 func _start_falling() -> void:

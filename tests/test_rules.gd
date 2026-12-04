@@ -108,6 +108,18 @@ func _init() -> void:
 		test_shockwave_rabbit_mound_pops_up,
 		test_shockwave_start_waves,
 		test_round_mist_clears_before_the_fight,
+		test_flash_cut_needs_a_full_charge,
+		test_flash_cut_dash_recovery_and_cooldown,
+		test_flash_cut_is_untouchable_while_dashing,
+		test_flash_cut_slices_each_once_sideways,
+		test_flash_cut_is_weaker_than_a_spin_but_smashes,
+		test_flash_cut_caught_by_a_parry,
+		test_flash_cut_stops_at_a_stalk,
+		test_flash_cut_off_the_edge_is_ringout,
+		test_flash_cut_spares_a_teammate,
+		test_flash_cut_path_for_hazards,
+		test_flash_cut_prediction_replay,
+		test_bot_flash_cuts_but_not_off_the_edge,
 	]
 	tests.append_array(_hazard_tests())
 	for t in tests:
@@ -1851,4 +1863,317 @@ func test_round_mist_clears_before_the_fight() -> void:
 	check(MistReveal.reveal_radius(MistReveal.reveal_reaches(Rules.ARENA_RADIUS)) >= Rules.ARENA_RADIUS - 0.01,
 		"the torn edge reaches the arena's rim")
 	check(MistReveal.GUST_AT + MistReveal.reveal_reaches(Rules.ARENA_RADIUS) < 0.8, "the whole arena is clear within 0.8 s")
+	done()
+
+
+# --- Flash Cut ------------------------------------------------------------------
+
+## Ticks of holding Swing that fully charge this animal (with a margin).
+func full_charge_ticks(animal_name: String) -> int:
+	var f := animal_fighter(animal_name, Vector3.ZERO)
+	return int(ceil(f.stat("charge_time") * Rules.TICK_RATE)) + 3
+
+
+## Fighter 1 fully charges aiming at aim, then presses Dodge: a Flash Cut
+## starts. others: the other fighters' inputs on that last tick.
+func flash_cut(sim: RoundSim, aim: Vector2, others := {}) -> void:
+	for i in full_charge_ticks((sim.fighters[1] as Fighter).animal):
+		sim.step({1: frame(Vector2.ZERO, aim, true)})
+	var last := others.duplicate()
+	last[1] = frame(Vector2.ZERO, aim, true, true)
+	sim.step(last)
+
+
+## A round in the FIGHT phase with these animals at these spots (ids 1, 2, ...).
+func crowd(animals: Array, spots: Array) -> RoundSim:
+	var sim := RoundSim.new()
+	var entries: Array = []
+	for i in animals.size():
+		entries.append({"id": i + 1, "animal": animals[i]})
+	sim.setup(entries)
+	for i in spots.size():
+		(sim.fighters[i + 1] as Fighter).pos = spots[i]
+	sim.phase = RoundSim.Phase.FIGHT
+	return sim
+
+
+func test_flash_cut_needs_a_full_charge() -> void:
+	print("flash cut: Dodge at full charge cuts; Dodge before that is a plain dodge")
+	var f := animal_fighter("tiger", Vector3.ZERO)
+	for i in 5:
+		f.step(frame(Vector2.ZERO, Vector2(1, 0), true), Rules.DT, 100.0)
+	f.step(frame(Vector2.ZERO, Vector2(1, 0), true, true), Rules.DT, 100.0)
+	check(f.state == Fighter.State.DODGE and f.charge == 0.0, "half charged: a dodge, the charge dropped")
+	var g := animal_fighter("tiger", Vector3.ZERO)
+	for i in full_charge_ticks("tiger"):
+		g.step(frame(Vector2.ZERO, Vector2(1, 0), true), Rules.DT, 100.0)
+	check(g.charge >= Rules.FULL_CHARGE, "fully charged")
+	g.step(frame(Vector2(0, 1), Vector2(1, 0), true, true), Rules.DT, 100.0)
+	check(g.state == Fighter.State.FLASH_CUT and g.is_flash_cutting(), "full charge + Dodge: a Flash Cut")
+	check(g.cut_started and g.cutting and g.charge == 0.0 and g.released_swing < 0.0,
+		"the charge is spent on it: no spin")
+	check(g.vel.x > 0.0 and is_zero_approx(g.vel.z), "it goes along the aim, not the move stick")
+	done()
+
+
+func test_flash_cut_dash_recovery_and_cooldown() -> void:
+	print("flash cut: a fast dash, an open recovery, then the shared dodge cooldown")
+	var f := animal_fighter("tiger", Vector3.ZERO)
+	for i in full_charge_ticks("tiger"):
+		f.step(frame(Vector2.ZERO, Vector2(1, 0), true), Rules.DT, 100.0)
+	f.step(frame(Vector2.ZERO, Vector2(1, 0), true, true), Rules.DT, 100.0)
+	var dash_ticks := 0
+	while f.state == Fighter.State.FLASH_CUT and dash_ticks < 30:
+		f.step(frame(Vector2(0, 1), Vector2(0, 1)), Rules.DT, 100.0)
+		dash_ticks += 1
+	check(absf(dash_ticks * Rules.DT - Rules.FLASH_CUT_TIME) < 0.5 * Rules.DT,
+		"the dash lasts %.2f s (%d ticks)" % [Rules.FLASH_CUT_TIME, dash_ticks])
+	check(absf(f.pos.x - Rules.FLASH_CUT_DISTANCE) < 0.05 and absf(f.pos.z) < 0.001,
+		"it covers %.1f m straight along the aim (%.2f)" % [Rules.FLASH_CUT_DISTANCE, f.pos.x])
+	check(f.state == Fighter.State.FLASH_CUT_RECOVERY and not f.is_untouchable(), "then it stands open")
+	var at := f.pos
+	var rec_ticks := 0
+	while f.state == Fighter.State.FLASH_CUT_RECOVERY and rec_ticks < 60:
+		f.step(frame(Vector2(0, 1), Vector2(0, 1), true, true, true, true), Rules.DT, 100.0)
+		rec_ticks += 1
+	check(absf(rec_ticks * Rules.DT - Rules.FLASH_CUT_RECOVERY) < 0.5 * Rules.DT and f.pos.is_equal_approx(at),
+		"recovery: %d ticks rooted to the spot, every button ignored" % rec_ticks)
+	check(f.state == Fighter.State.NORMAL, "then it is back on its feet")
+	f.step(frame(Vector2(1, 0), Vector2(1, 0), false, true), Rules.DT, 100.0)
+	check(f.state == Fighter.State.NORMAL and f.dodge_cooldown > 0.0, "no dodge straight after: the cooldown is shared")
+	for i in int(Rules.FLASH_CUT_COOLDOWN * Rules.TICK_RATE):
+		f.step(frame(), Rules.DT, 100.0)
+	f.step(frame(Vector2(1, 0), Vector2(1, 0), false, true), Rules.DT, 100.0)
+	check(f.state == Fighter.State.DODGE, "after %.1f s it can dodge again" % Rules.FLASH_CUT_COOLDOWN)
+	done()
+
+
+func test_flash_cut_is_untouchable_while_dashing() -> void:
+	print("flash cut: swings, shockwaves and hazards pass through the dash")
+	var f := animal_fighter("tiger", Vector3.ZERO)
+	for i in full_charge_ticks("tiger"):
+		f.step(frame(Vector2.ZERO, Vector2(1, 0), true), Rules.DT, 100.0)
+	f.step(frame(Vector2.ZERO, Vector2(1, 0), true, true), Rules.DT, 100.0)
+	check(f.is_untouchable(), "untouchable while dashing")
+	check(not f.apply_hit(Vector2(1, 0), 1.0, 1.0) and not f.launch(Vector3(0, 10, 0)),
+		"a hit or a hazard's launch does nothing")
+	for i in 10:
+		f.step(frame(), Rules.DT, 100.0)
+	check(f.state == Fighter.State.FLASH_CUT_RECOVERY and f.apply_hit(Vector2(1, 0), 1.0, 1.0),
+		"in the recovery a hit lands")
+	# In a round: a spin released at the cutter as it starts, and a Shockwave.
+	var sim := duel("tiger", "panda", Vector3.ZERO, Vector3(0, 0, -1.8))
+	var cutter: Fighter = sim.fighters[1]
+	var panda: Fighter = sim.fighters[2]
+	for i in full_charge_ticks("panda"):  # both wind up to full (the panda takes longer)
+		sim.step({1: frame(Vector2.ZERO, Vector2(1, 0), true),
+			2: frame(Vector2.ZERO, Vector2(0, 1), true)})
+	sim.step({1: frame(Vector2.ZERO, Vector2(1, 0), true, true), 2: frame(Vector2.ZERO, Vector2(0, 1), false)})
+	check(cutter.state == Fighter.State.FLASH_CUT, "the tiger cuts away on the tick the panda spins")
+	check(event_kinds(sim).has("swing") and not event_kinds(sim).has("hit"), "the spin goes through it")
+	check(cutter.balance == Rules.BALANCE_MAX, "no balance lost")
+	check(not sim._shove(panda, cutter, Vector2(1, 0), 1.0, Rules.shockwave("bear")), "nor does a Shockwave move it")
+	done()
+
+
+func test_flash_cut_slices_each_once_sideways() -> void:
+	print("flash cut: every opponent passed through is sliced once, off to its side of the line")
+	var sim := crowd(["tiger", "panda", "rabbit", "monkey"],
+		[Vector3(0, 0, 3), Vector3(0.5, 0, 0.5), Vector3(-0.4, 0, -1.2), Vector3(3.0, 0, 0)])
+	flash_cut(sim, Vector2(0, -1))
+	var cuts := {}
+	for i in 12:
+		for ev in sim.events:
+			if String(ev["t"]) == "hit" and bool(ev.get("cut", false)):
+				cuts[int(ev["to"])] = int(cuts.get(int(ev["to"]), 0)) + 1
+		sim.step({})
+	var right: Fighter = sim.fighters[2]
+	var left: Fighter = sim.fighters[3]
+	var aside: Fighter = sim.fighters[4]
+	check(cuts.get(2, 0) == 1 and cuts.get(3, 0) == 1, "each fighter on the path is sliced exactly once (%s)" % str(cuts))
+	check(not cuts.has(4) and aside.state == Fighter.State.NORMAL and aside.balance == Rules.BALANCE_MAX,
+		"a fighter off the path is untouched")
+	check(right.balance < Rules.BALANCE_MAX and left.balance < Rules.BALANCE_MAX, "the sliced lose balance")
+	# Knocked sideways: compare the direction of their launches.
+	var sim2 := crowd(["tiger", "panda", "rabbit"],
+		[Vector3(0, 0, 3), Vector3(0.5, 0, 0.5), Vector3(-0.4, 0, -1.2)])
+	flash_cut(sim2, Vector2(0, -1))
+	var vr := Vector2.ZERO
+	var vl := Vector2.ZERO
+	for i in 8:
+		sim2.step({})
+		var r: Fighter = sim2.fighters[2]
+		var l: Fighter = sim2.fighters[3]
+		if vr == Vector2.ZERO and r.state == Fighter.State.KNOCKBACK:
+			vr = flat(r.vel)
+		if vl == Vector2.ZERO and l.state == Fighter.State.KNOCKBACK:
+			vl = flat(l.vel)
+	check(vr.x > 0.0 and absf(vr.x) > 2.0 * absf(vr.y), "the one right of the line flies right (%s)" % str(vr))
+	check(vl.x < 0.0 and absf(vl.x) > 2.0 * absf(vl.y), "the one left of the line flies left (%s)" % str(vl))
+	check(vr.y < 0.0 and vl.y < 0.0, "with a little of the dash's forward in it")
+	check(sim2.fighters[1].pos.z < 3.0 - Rules.FLASH_CUT_DISTANCE + 0.1,
+		"the cutter passed straight through them (z %.2f)" % (sim2.fighters[1] as Fighter).pos.z)
+	done()
+
+
+func test_flash_cut_is_weaker_than_a_spin_but_smashes() -> void:
+	print("flash cut: a slice drains less than a full spin, but Smashes at zero balance")
+	var sim := duel("tiger", "tiger", Vector3(0, 0, 3), Vector3(0.3, 0, 0))
+	flash_cut(sim, Vector2(0, -1))
+	run(sim, 8)
+	var lost := Rules.BALANCE_MAX - (sim.fighters[2] as Fighter).balance
+	check(lost > 5.0 and lost < Rules.DRAIN_MAX, "a slice drains %.1f (a spin %.0f)" % [lost, Rules.DRAIN_MAX])
+	var smash := duel("tiger", "tiger", Vector3(0, 0, 3), Vector3(0.3, 0, 0))
+	var victim: Fighter = smash.fighters[2]
+	victim.balance = 0.0
+	victim.since_hit = 0.0
+	var smashed := false
+	for i in full_charge_ticks("tiger"):
+		smash.step({1: frame(Vector2.ZERO, Vector2(0, -1), true)})
+		victim.balance = 0.0
+	smash.step({1: frame(Vector2.ZERO, Vector2(0, -1), true, true)})
+	for i in 8:
+		for ev in smash.events:
+			smashed = smashed or (String(ev["t"]) == "hit" and bool(ev.get("smash", false)) and bool(ev.get("cut", false)))
+		smash.step({})
+	check(smashed, "a slice at zero balance is a Smash")
+	done()
+
+
+func test_flash_cut_caught_by_a_parry() -> void:
+	print("flash cut: a parry timed against it catches it like a swing")
+	var sim := duel("tiger", "panda", Vector3(0, 0, 3), Vector3.ZERO)
+	var cutter: Fighter = sim.fighters[1]
+	var p: Fighter = sim.fighters[2]
+	flash_cut(sim, Vector2(0, -1), {2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
+	var parried := false
+	for i in 6:
+		for ev in sim.events:
+			parried = parried or String(ev["t"]) == "parry"
+		if cutter.state == Fighter.State.KNOCKBACK:
+			break
+		sim.step({2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
+	for ev in sim.events:
+		parried = parried or String(ev["t"]) == "parry"
+	check(parried, "a parry event is reported")
+	check(cutter.state == Fighter.State.KNOCKBACK and cutter.vel.z > 0.0, "the cutter is stopped and thrown back")
+	check(cutter.pos.z > p.pos.z, "it never got past the parrying fighter")
+	check(p.balance == Rules.BALANCE_MAX and p.state != Fighter.State.KNOCKBACK, "the parrying panda is untouched")
+	done()
+
+
+func test_flash_cut_stops_at_a_stalk() -> void:
+	print("flash cut: it stops dead at Bamboo Grove's stalks")
+	var c: Vector2 = Rules.STALK_SPOTS[4]
+	var r: float = Rules.STALK_RADII[4]
+	var sim := fight_on("bamboo_grove", Vector3(c.x, 0, c.y + 4.0), Vector3(-6, 0, 0))
+	var f: Fighter = sim.fighters[1]
+	flash_cut(sim, Vector2(0, -1))
+	run(sim, 10)
+	check(f.pos.z >= c.y + r + f.stat("radius") - 0.02, "it stops at the stalk's edge (z %.2f)" % f.pos.z)
+	check(f.pos.z < c.y + 4.0 - 1.0, "after dashing up to it")
+	check(absf(f.pos.x - c.x) < 0.01, "without sliding round it")
+	done()
+
+
+func test_flash_cut_off_the_edge_is_ringout() -> void:
+	print("flash cut: aimed off the edge it rings its own fighter out")
+	var sim := duel("tiger", "panda", Vector3(6, 0, 0), Vector3(-5, 0, 0))
+	flash_cut(sim, Vector2(1, 0))
+	run(sim, 40)
+	check(sim.ringout_times.has(1), "the cutter ran off the arena")
+	var safe := duel("tiger", "panda", Vector3(-2, 0, 0), Vector3(-5, 0, 4))
+	flash_cut(safe, Vector2(1, 0))
+	run(safe, 40)
+	check(not safe.ringout_times.has(1) and (safe.fighters[1] as Fighter).is_in(), "aimed inward it stays on")
+	done()
+
+
+func test_flash_cut_spares_a_teammate() -> void:
+	print("flash cut: it passes through a teammate without slicing")
+	var sim := team_fight(Vector3(0, 0, 3), Vector3(0, 0, 0.3), 0, 0)
+	flash_cut(sim, Vector2(0, -1))
+	run(sim, 10)
+	var mate: Fighter = sim.fighters[2]
+	check(mate.state == Fighter.State.NORMAL and mate.balance == Rules.BALANCE_MAX, "the teammate is untouched")
+	done()
+
+
+func test_flash_cut_path_for_hazards() -> void:
+	print("flash cut: hazards can see the path it dashed this tick")
+	var sim := duel("tiger", "panda", Vector3(0, 0, 3), Vector3(-6, 0, 0))
+	var f: Fighter = sim.fighters[1]
+	flash_cut(sim, Vector2(0, -1))
+	check(sim.flash_cuts.has(1) and event_kinds(sim).has("flash_cut"), "the start tick is reported")
+	sim.step({})
+	check(sim.flash_cuts.has(1), "the path is published while it dashes")
+	var c: Dictionary = sim.flash_cuts[1]
+	var mid: Vector3 = ((c["from"] as Vector3) + (c["to"] as Vector3)) * 0.5
+	check((c["from"] as Vector3).z > (c["to"] as Vector3).z and (c["dir"] as Vector2).is_equal_approx(Vector2(0, -1)),
+		"from, to and dir follow the dash")
+	check(sim.flash_cut_through(mid + Vector3(0.6, 0, 0), 0.2).has(f), "a prop beside the path is passed through")
+	check(sim.flash_cut_through(mid + Vector3(3.0, 0, 0), 0.2).is_empty(), "one 3 m off it is not")
+	run(sim, 10)
+	check(sim.flash_cuts.is_empty() and sim.flash_cut_through(mid, 1.0).is_empty(), "nothing once the dash is over")
+	done()
+
+
+func test_flash_cut_prediction_replay() -> void:
+	print("flash cut: client replay through charge, cut and recovery matches the server")
+	var all_ok := true
+	for arena: String in ["dojo", "bamboo_grove"]:
+		for n: String in Rules.ANIMALS:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 5
+			var aim := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+			var inputs: Array[InputFrame] = []
+			for i in 90:
+				var mv := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)).limit_length(1.0)
+				inputs.append(frame(mv, aim, i <= 45, i == 45))
+			for snap_at in [40, 47, 53]:
+				var hz := Hazard.make(arena)
+				var server := animal_fighter(n, Vector3(-1, 0, 2))
+				var snapshot: Array = []
+				var cut := false
+				for i in inputs.size():
+					server.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS, hz)
+					cut = cut or server.cut_started
+					if i == snap_at:
+						snapshot = server.to_array()
+				var client := Fighter.new()
+				client.set_animal(n)
+				client.apply_array(snapshot)
+				var client_hz := Hazard.make(arena)
+				for i in range(snap_at + 1, inputs.size()):
+					client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS, client_hz)
+				if not cut or not (client.pos.is_equal_approx(server.pos) and client.state == server.state):
+					all_ok = false
+					printerr("    %s on %s from tick %d: cut %s, client %s vs server %s" % [n, arena, snap_at,
+						str(cut), str(client.pos), str(server.pos)])
+	check(all_ok, "every animal Flash Cuts, and the replay equals the server, on the dojo and in the bamboo")
+	done()
+
+
+func test_bot_flash_cuts_but_not_off_the_edge() -> void:
+	print("bots: fully charged near an opponent they Flash Cut, never off the edge")
+	var brain := BotBrain.new(3)
+	var me := animal_fighter("tiger", Vector3.ZERO)
+	me.state = Fighter.State.CHARGING
+	me.charge = 1.0
+	var cut := false
+	for i in 120:
+		var f := InputFrame.new()
+		brain.think(me, [{"pos": Vector3(0, 0, -3), "state": Fighter.State.NORMAL}], Rules.ARENA_RADIUS, f)
+		cut = cut or (f.dodge and f.swing)
+	check(cut, "it presses Dodge while holding the full charge")
+	var edge := BotBrain.new(3)
+	var near_edge := animal_fighter("tiger", Vector3(6.5, 0, 0))
+	near_edge.state = Fighter.State.CHARGING
+	near_edge.charge = 1.0
+	var off := false
+	for i in 300:
+		var f := InputFrame.new()
+		edge.think(near_edge, [{"pos": Vector3(8.0, 0, 0), "state": Fighter.State.NORMAL}], Rules.ARENA_RADIUS, f)
+		off = off or f.dodge
+	check(not off, "it never cuts toward the edge")
 	done()

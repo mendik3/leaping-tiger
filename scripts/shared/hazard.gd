@@ -86,6 +86,9 @@ func bot_avoid(_pos: Vector3) -> Vector2:
 ## Once per tick during the fight, after fighters step and shove. May launch
 ## fighters (Fighter.launch), drain balance (Fighter.drain_balance) and add
 ## client effect events to sim.events.
+## A fighter dashing through in a Flash Cut is in sim.flash_cuts (its path this
+## tick); sim.flash_cut_through(at, radius) lists who passed within radius of a
+## spot, and Fighter.is_flash_cutting() / f.vel tell the dash itself.
 func round_step(_sim: RoundSim) -> void:
 	pass
 

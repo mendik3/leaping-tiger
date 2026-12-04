@@ -37,6 +37,7 @@ Each fighter plays as its archetype, plus one small trait and its own signature 
 | WASD | Move |
 | Hold left mouse, release | Charge a swing, then hit toward the cursor. Fully charged, it becomes a spin that hits all round with longer reach |
 | Space | Dodge (a short roll that avoids hits) |
+| Space while holding a full charge | Flash Cut: a slicing dash along the aim, untouchable while it dashes; slices everyone it passes through sideways |
 | Shift or right mouse (tap) | Parry: tap just before a swing or signature strike lands to knock the attacker back. A miss leaves you open for a moment |
 | E, Q or middle mouse | Signature: your animal's special move, then a cooldown (shown at the bottom of the screen) |
 
