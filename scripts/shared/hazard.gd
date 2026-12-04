@@ -83,6 +83,12 @@ func bot_avoid(_pos: Vector3) -> Vector2:
 	return Vector2.ZERO
 
 
+## Spots a Bot could dash through now to awaken a prop (PropAwakening): only
+## props that would wake. Only steers bots (BotBrain); never part of the rules.
+func wake_spots() -> Array[Vector2]:
+	return []
+
+
 ## Once per tick during the fight, after fighters step and shove. May launch
 ## fighters (Fighter.launch), drain balance (Fighter.drain_balance) and add
 ## client effect events to sim.events.

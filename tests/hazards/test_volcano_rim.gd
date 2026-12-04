@@ -142,21 +142,24 @@ func test_volcano_prediction_replay_matches_server() -> void:
 	print("volcano rim: client replay of its own fighter matches the server")
 	# The server runs the whole round (with lava drain); the client replays only
 	# its own fighter's inputs from a snapshot, as in ADR 0003.
+	# The hazard's synced state reaches the client in every snapshot, so it
+	# replays each tick with the boulders as they stood (one of them is dashed
+	# into and knocked loose during this run, so stops being solid).
 	var sim := t.fight_on(ID, _crack_spot(), AWAY)
 	var inputs := t.random_inputs(120, 31)
 	var snapshot: Array = []
-	var hz_state: Array = []
+	var hz_states: Array = []
 	for i in inputs.size():
+		hz_states.append(sim.hazard.to_array())
 		sim.step({1: inputs[i]})
 		if i == 49:
 			snapshot = (sim.fighters[1] as Fighter).to_array()
-			hz_state = sim.hazard.to_array()
 	var client := Fighter.new()
 	client.set_animal("panda")
 	client.apply_array(snapshot)
 	var client_hz := Hazard.make(ID)
-	client_hz.apply_array(hz_state)
 	for i in range(50, inputs.size()):
+		client_hz.apply_array(hz_states[i])
 		client.step(inputs[i], Rules.DT, Rules.ARENA_RADIUS, client_hz)
 	var server: Fighter = sim.fighters[1]
 	t.check(server.balance < Rules.BALANCE_MAX, "the server fighter lost balance to lava during the run")

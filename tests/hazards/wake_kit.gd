@@ -1,0 +1,63 @@
+extends RefCounted
+## Helpers for the awakened-prop tests (test_*_awaken.gd). Not a suite: it
+## has no test_* methods, so the runner only loads it.
+
+var t: RuleTests
+
+
+## A round in the FIGHT phase on arena `id`: fighter k + 1 at spots[k], of
+## animals[k] (panda by default). teams: {id: team}, empty for free-for-all.
+static func sim(id: String, spots: Array, animals: Array = [], teams: Dictionary = {}) -> RoundSim:
+	var entries: Array = []
+	for k in spots.size():
+		var e := {"id": k + 1, "animal": animals[k] if k < animals.size() else "panda"}
+		if teams.has(k + 1):
+			e["team"] = teams[k + 1]
+		entries.append(e)
+	var s := RoundSim.new()
+	s.setup(entries, id)
+	for k in spots.size():
+		var p: Vector3 = spots[k]
+		(s.fighters[k + 1] as Fighter).pos = p
+	s.phase = RoundSim.Phase.FIGHT
+	return s
+
+
+static func frame(move := Vector2.ZERO, aim := Vector2.ZERO, dodge := false, sig := false) -> InputFrame:
+	var f := InputFrame.new()
+	f.move = move
+	f.aim = aim
+	f.dodge = dodge
+	f.signature = sig
+	return f
+
+
+## Fighter `who` dodges along dir (one press), then everyone idles; n ticks in
+## all. Returns every event of those ticks.
+static func dodge(s: RoundSim, who: int, dir: Vector2, n: int) -> Array:
+	return run(s, {who: frame(dir, dir, true)}, n)
+
+
+## Fighter `who` faces dir and starts its Signature, then idles.
+static func signature(s: RoundSim, who: int, dir: Vector2, n: int) -> Array:
+	s.step({who: frame(Vector2.ZERO, dir)})
+	return run(s, {who: frame(Vector2.ZERO, dir, false, true)}, n)
+
+
+## Steps with `first` on the first tick and no input after; every event.
+static func run(s: RoundSim, first: Dictionary, n: int) -> Array:
+	var out: Array = []
+	for k in n:
+		s.step(first if k == 0 else {})
+		out.append_array(s.events)
+	return out
+
+
+## Events of type `type` (and kind k, if given) in evs.
+static func of(evs: Array, type: String, k := "") -> Array:
+	return evs.filter(func(ev: Dictionary) -> bool:
+		return String(ev["t"]) == type and (k == "" or String(ev.get("k", "")) == k))
+
+
+static func flat(f: Fighter) -> Vector2:
+	return Vector2(f.pos.x, f.pos.z)

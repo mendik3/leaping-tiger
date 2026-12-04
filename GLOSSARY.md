@@ -36,6 +36,14 @@ _Avoid_: Event (in code, events are what the round reports to clients), random e
 An area of the arena that changes how fighters move or fight there, such as sand that slows them down. Some can be cut down mid-Round, like the Bamboo Grove's stalks, which fall after a few cuts and stand again next Round.
 _Avoid_: Trap, obstacle
 
+**Prop**:
+A thing on an arena that fighters can knock about or break, part of its Hazard: Zen Garden's sacred stone, Hot Spring's buckets, Lantern Raft's crates, Tea House Roof's loose tiles, Frozen Pond's thin ice, Volcano Rim's boulders and Bamboo Grove's stalks.
+_Avoid_: Item, object, obstacle, pickup
+
+**Awaken**:
+What a fighter does to a Prop by dashing through it (a Dodge or a dash Signature): for a few seconds the prop glows gold with a red seal character and works against that fighter's nearest opponent, such as the stone rolling at them or a bucket landing on their head. It never touches the dasher or the dasher's teammates, and each prop rests a while before it can be awakened again.
+_Avoid_: Activate, trigger, power up, charge
+
 **Ring-out**:
 A fighter leaving the arena, which eliminates them from the round.
 _Avoid_: Death, KO, fall

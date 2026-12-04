@@ -106,6 +106,7 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 | `splash.wav` | Water: a Fighter dunked through thin ice (or a patch breaking open, quieter), a raft crate going overboard | 0.9 s | Body plop and a spray of droplets |
 | `tile_smash.wav` | Tea House Roof: a loose tile breaks on a Fighter | 0.6 s | Terracotta crack with clattering shards |
 | `lava_burst.wav` | Volcano Rim: a cracked boulder bursts | 1.4 s | Deep rock crack and fiery whoomph with a hissing tail |
+| `prop_awaken.wav` | A Fighter dashes through an arena prop and awakens it (it glows gold with a red seal character; see `PropAwakening`) | 1.5 s | A Peking-opera small gong (xiaoluo) sliding up into A5 over a small D4 gong, then chimes climbing D6 A6 D7 and a breath of shimmer. Played by `AwakenMark.ring()` at -2 dB, tiny random `pitch_scale` (0.97–1.03) |
 | `round_start.wav` | Alternative Round start stinger (the game plays `voice/round_hajime.wav` instead) | 1.9 s | Stinger, stereo, not 3D. Kept as a wordless alternative |
 | `sudden_death.wav` | Sudden death begins | 2.9 s | Stinger, Peking-opera style: an accelerating bangu clapper-drum roll with taiko on the downbeats and a swelling cymbal cloud, dizi and guzheng climbing the call D5 F5 G5 A5 C6 to a held D6, landing on a big opera gong (daluo, pitch sagging down from D4) with a taiko. Duck the Round music under it |
 | `round_win.wav` | A Fighter wins the Round | 1.9 s | Stinger |

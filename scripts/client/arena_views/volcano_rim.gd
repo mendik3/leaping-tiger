@@ -8,7 +8,9 @@ extends ArenaView
 ## crack the synced hazard counts splits one open with a glowing seam and a
 ## spray of grit; the last sets it glowing, shaking and spitting embers until
 ## it bursts in a ring of fire and flying rock, leaving a lava pool. A
-## boulder the crumbling edge passes tips off the arena.
+## boulder the crumbling edge passes tips off the arena. A boulder awakened
+## by a dash (VolcanoRim.roll_mask) breaks loose: it glows gold with a red
+## 爆 (AwakenMark), rolls where the synced rock_pos says, and bursts there.
 
 const VolcanoRim := preload("res://scripts/shared/hazards/volcano_rim.gd")
 
@@ -139,8 +141,15 @@ func on_event(ev: Dictionary) -> void:
 				_play("edge_crumble", -2.0, 0.6)
 				_shake_camera(0.1)
 			return
+		"prop_wake":
+			if String(ev.get("k", "")) == "rock":
+				AwakenMark.ring(self, _debris, Vector3(float(ev["x"]), 0.0, float(ev["z"])), Rules.VOLCANO_ROCK_RADIUS * 2.0)
+				_play("edge_crumble", -4.0, 0.8)
+			return
 		"rock_burst":
-			var c: Vector2 = Rules.VOLCANO_ROCK_SPOTS[int(ev["i"])]
+			var c := Vector2(float(ev.get("x", 0.0)), float(ev.get("z", 0.0)))
+			if not ev.has("x"):
+				c = Rules.VOLCANO_ROCK_SPOTS[int(ev["i"])]
 			var at := Vector3(c.x, 0.4, c.y)
 			_debris.burst(at, Vector2.ZERO, 26, _basalt_mat, Vector3(0.22, 0.18, 0.2), Vector2(3.0, 8.0),
 				Vector2(3.0, 8.0), Vector2(0.9, 1.4), "box")
@@ -275,21 +284,42 @@ func _make_boulder(i: int) -> Dictionary:
 	crm.scale = Vector3(1, 0.4, 1)
 	crm.position.y = 0.02
 	pool.add_child(crm)
+	var mark := AwakenMark.make("爆", r * 2.0)
+	mark.position = Vector3(0, r * 0.8, 0)
+	root.add_child(mark)
 	return {"root": root, "rock": rock, "seams": seams, "pool": pool, "seen": 0, "shake": 0.0,
-		"glow": glow, "lava": lava, "drop": -1.0}
+		"glow": glow, "lava": lava, "drop": -1.0, "mark": mark, "spin": Basis.IDENTITY,
+		"at": Vector3(c.x, 0.0, c.y)}
 
 
 func _update_boulders(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
 	var cracks: Array = hazard.get("cracks") if hazard.get("cracks") != null else []
 	var fuse: Array = hazard.get("fuse_at") if hazard.get("fuse_at") != null else []
 	var mask := int(hazard.get("burst_mask")) if hazard.get("burst_mask") != null else 0
+	var rolling := int(hazard.get("roll_mask")) if hazard.get("roll_mask") != null else 0
+	var spots: Array = hazard.get("rock_pos") if hazard.get("rock_pos") != null else []
 	_ember_time -= delta
 	var embers := _ember_time <= 0.0
 	if embers:
 		_ember_time = 0.08
 	for i in _boulders.size():
 		var b: Dictionary = _boulders[i]
-		var c: Vector2 = Rules.VOLCANO_ROCK_SPOTS[i]
+		var c: Vector2 = spots[i] if i < spots.size() else Rules.VOLCANO_ROCK_SPOTS[i]
+		var root := b["root"] as Node3D
+		var awake := rolling & (1 << i) != 0 and mask & (1 << i) == 0
+		(b["mark"] as AwakenMark).set_power(1.0 if awake else 0.0, delta)
+		# Rolling (awakened): follow the synced spot and turn as it rolls.
+		var to := Vector3(c.x, 0.0, c.y)
+		var was: Vector3 = b["at"]
+		var at := to if was.distance_to(to) > 2.5 or not _primed else was.lerp(to, 1.0 - exp(-22.0 * delta))
+		var moved := at - was
+		b["at"] = at
+		root.position = at
+		if moved.length() > 0.0005:
+			var axis := Vector3.UP.cross(moved.normalized()).normalized()
+			b["spin"] = (Basis(axis, moved.length() / Rules.VOLCANO_ROCK_RADIUS) * (b["spin"] as Basis)).orthonormalized()
+		elif not awake and mask & (1 << i) == 0:
+			b["spin"] = Basis.IDENTITY
 		var n := int(cracks[i]) if i < cracks.size() else 0
 		var seen := int(b["seen"])
 		if n != seen:
@@ -326,7 +356,8 @@ func _update_boulders(hazard: Hazard, fight_time: float, arena_radius: float, de
 		var f := float(fuse[i]) if i < fuse.size() else -1.0
 		if f >= 0.0:
 			# Fusing: glows hotter, rumbles harder and spits embers.
-			heat = clampf((fight_time - f) / Rules.VOLCANO_ROCK_FUSE, 0.0, 1.0)
+			var fuse_len := Rules.VOLCANO_ROCK_WAKE_FUSE if awake else Rules.VOLCANO_ROCK_FUSE
+			heat = clampf((fight_time - f) / fuse_len, 0.0, 1.0)
 			shake = maxf(shake, 0.3 + 0.7 * heat)
 			if embers:
 				_debris.burst(Vector3(c.x, 1.0, c.y), Vector2.ZERO, 2, _ember_mat, Vector3(0.04, 0.04, 0.04),
@@ -334,8 +365,9 @@ func _update_boulders(hazard: Hazard, fight_time: float, arena_radius: float, de
 		var pulse := 0.5 + 0.5 * sin(_time * (10.0 + 20.0 * heat))
 		(b["glow"] as StandardMaterial3D).albedo_color = Color(1.0, 0.45 + 0.3 * heat, 0.1, heat * (0.35 + 0.4 * pulse))
 		var j := sin(_time * 47.0 + i) * 0.05 * shake
-		rock.position = Vector3(j, 0.0, sin(_time * 39.0 + i * 2.0) * 0.05 * shake)
-		rock.scale = Vector3.ONE * (1.0 + 0.06 * heat * pulse)
+		var centre := Vector3(0, Rules.VOLCANO_ROCK_RADIUS * 0.75, 0)
+		var spin: Basis = (b["spin"] as Basis).scaled(Vector3.ONE * (1.0 + 0.06 * heat * pulse))
+		rock.transform = Transform3D(spin, centre - spin * centre + Vector3(j, 0.0, sin(_time * 39.0 + i * 2.0) * 0.05 * shake))
 	_primed = true
 
 

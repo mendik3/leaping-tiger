@@ -1,7 +1,9 @@
 class_name BotBrain
 extends RefCounted
 ## A bot's decisions: walk at the nearest opponent, swing when in reach, stay
-## off the edge, now and then dodge, parry or use the Signature. Shared so a
+## off the edge, now and then dodge, parry or use the Signature, and dash
+## through an arena prop lined up with an opponent to awaken it
+## (Hazard.wake_spots, PropAwakening). Shared so a
 ## --bot client and the server's own bots (Room.add_bot) play the same way.
 ## It only fills an InputFrame; the fighter still moves through Fighter.step(),
 ## so nothing here touches prediction. It has its own RNG and is never run
@@ -14,6 +16,10 @@ const SIG_RANGE := 4.0         ## uses the Signature only with an opponent this 
 const SIG_CHANCE := 0.02       ## per tick
 const PARRY_CHANCE := 0.06     ## per tick, against a nearby charging opponent
 const AVOID_WEIGHT := 2.0      ## how hard Hazard.bot_avoid() steers, per metre of it
+const WAKE_CHANCE := 0.2       ## per tick, with a prop to awaken lined up with an opponent
+const WAKE_RANGE := 3.2        ## dashes at a prop at most this far away (a dodge rolls 3.5 m)
+const WAKE_LINE_DEG := 30.0    ## the opponent must be within this angle beyond the prop
+const WAKE_TARGET_RANGE := 9.0 ## and at most this far away
 
 var _hold: float = 0.0  ## seconds left to keep charging the current swing
 var _rng := RandomNumberGenerator.new()
@@ -71,6 +77,19 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 		_hold = _rng.randf_range(0.1, 1.0)
 		f.swing = true
 	f.dodge = _rng.randf() < DODGE_CHANCE
+	# Now and then, dash through a prop that lies between it and the opponent,
+	# to wake it (a dodge, or a dash Signature if it has one ready).
+	if hazard != null and me.state == Fighter.State.NORMAL and _hold <= 0.0:
+		var spot := _wake_spot(me, target, hazard)
+		if spot.x < INF and _rng.randf() < WAKE_CHANCE:
+			var dir := (spot - Vector2(me.pos.x, me.pos.z)).normalized()
+			f.aim = dir
+			f.move = dir
+			f.swing = false
+			if me.sig_kind() == "dash" and me.can_signature() and _rng.randf() < 0.5:
+				f.signature = true
+			elif me.dodge_cooldown <= 0.0:
+				f.dodge = true
 	# Now and then, use the signature when an opponent is close.
 	if me.can_signature() and to.length() < SIG_RANGE and _rng.randf() < SIG_CHANCE:
 		f.signature = true
@@ -79,6 +98,22 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 	if target_state == Fighter.State.CHARGING and to.length() < reach + 1.5 and _rng.randf() < PARRY_CHANCE:
 		f.parry = true
 		f.swing = false
+
+
+## A prop spot (Hazard.wake_spots) within dash range of me with the opponent
+## at `target` lined up beyond it, or (INF, INF) if there is none.
+func _wake_spot(me: Fighter, target: Vector3, hazard: Hazard) -> Vector2:
+	var at := Vector2(me.pos.x, me.pos.z)
+	var to := Vector2(target.x, target.z) - at
+	if to.length() > WAKE_TARGET_RANGE or to.length() < 0.5:
+		return Vector2(INF, INF)
+	for spot in hazard.wake_spots():
+		var d := spot - at
+		if d.length() < 0.4 or d.length() > WAKE_RANGE or d.length() >= to.length():
+			continue
+		if absf(rad_to_deg(d.angle_to(to))) <= WAKE_LINE_DEG:
+			return spot
+	return Vector2(INF, INF)
 
 
 ## Server side: the next input for fighter `id` of a running round.

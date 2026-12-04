@@ -34,9 +34,32 @@ var _slid: Dictionary = {}
 ## Server only: fighter id -> fight_time it was last dunked.
 var _dunked: Dictionary = {}
 
+# Awakened thin ice (PropAwakening, Rules.ICE_WAKE_*): a fighter dashing
+# across an unbroken patch sends a golden frost crack racing from it at the
+# dasher's nearest opponent; reaching them, it flash-freezes their feet (a
+# straight-up pop in a block of ice and balance lost). A launch, so server
+# only; the crack's tip rides in the snapshot for the client view.
+## Seconds left of the frost crack racing from each patch (0: none).
+var run_left: Array[float] = []
+## Where each patch's frost crack has got to, and its velocity.
+var run_pos: Array[Vector2] = []
+var run_vel: Array[Vector2] = []
+var run_by: Array[int] = []
+var run_to: Array[int] = []
+## Server only: seconds before each patch can wake again.
+var wake_cd: Array[float] = []
+var _wake := PropAwakening.new()
+
 
 func _init() -> void:
-	cracks.resize(Rules.ICE_THIN_SPOTS.size())
+	var n := Rules.ICE_THIN_SPOTS.size()
+	cracks.resize(n)
+	run_left.resize(n)
+	run_pos.resize(n)
+	run_vel.resize(n)
+	run_by.resize(n)
+	run_to.resize(n)
+	wake_cd.resize(n)
 
 
 func is_hole(i: int) -> bool:
@@ -86,6 +109,9 @@ func _crack(sim: RoundSim, i: int, amount: int, by: int, dir: Vector2) -> void:
 
 
 func round_step(sim: RoundSim) -> void:
+	_wake_patches(sim)
+	_run_cracks(sim)
+	_wake.remember(sim)
 	for id in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		if not f.is_in():
@@ -124,6 +150,74 @@ func round_step(sim: RoundSim) -> void:
 			break
 
 
+## Wakes each unbroken, rested patch a fighter dashes across this tick.
+func _wake_patches(sim: RoundSim) -> void:
+	for i in cracks.size():
+		wake_cd[i] = maxf(0.0, wake_cd[i] - Rules.DT)
+		if is_hole(i) or run_left[i] > 0.0 or wake_cd[i] > 0.0:
+			continue
+		var c: Vector2 = Rules.ICE_THIN_SPOTS[i]
+		if c.length() > sim.arena_radius:
+			continue
+		var by := _wake.dasher_through(sim, c, Rules.ICE_THIN_RADIUS, 0.0, false)
+		if by == null:
+			continue
+		var to := PropAwakening.nearest_opponent(sim, by, c)
+		if to == null:
+			continue
+		run_left[i] = Rules.ICE_WAKE_TIME
+		run_pos[i] = c
+		var at := Vector2(to.pos.x, to.pos.z)
+		run_vel[i] = (at - c).normalized() * Rules.ICE_WAKE_SPEED if at.distance_to(c) > 0.01 else by.facing * Rules.ICE_WAKE_SPEED
+		run_by[i] = by.id
+		run_to[i] = to.id
+		sim.events.append({"t": "prop_wake", "k": "ice", "i": i, "by": by.id, "to": to.id, "x": c.x, "z": c.y})
+
+
+## Each racing frost crack homes on its target and freezes the first of the
+## dasher's opponents on the ground that its tip reaches.
+func _run_cracks(sim: RoundSim) -> void:
+	for i in cracks.size():
+		if run_left[i] <= 0.0:
+			continue
+		run_left[i] = maxf(0.0, run_left[i] - Rules.DT)
+		var by: Fighter = sim.fighters.get(run_by[i])
+		var to: Fighter = sim.fighters.get(run_to[i])
+		if by != null and not PropAwakening.is_opponent(sim, by, to):
+			to = PropAwakening.nearest_opponent(sim, by, run_pos[i])
+			run_to[i] = to.id if to != null else 0
+		if to != null:
+			run_vel[i] = PropAwakening.home(run_vel[i], run_pos[i], Vector2(to.pos.x, to.pos.z),
+				Rules.ICE_WAKE_TURN, Rules.ICE_WAKE_SPEED, 1000.0)
+		run_pos[i] += run_vel[i] * Rules.DT
+		if by != null:
+			for id in sim.fighters:
+				var f: Fighter = sim.fighters[id]
+				if not PropAwakening.is_opponent(sim, by, f) or f.state == Fighter.State.DODGE:
+					continue
+				if f.pos.y > Rules.SHOCK_MAX_HEIGHT:
+					continue  # jumped the crack
+				if Vector2(f.pos.x, f.pos.z).distance_to(run_pos[i]) > Rules.ICE_WAKE_REACH + f.stat("radius") * 0.5:
+					continue
+				f.drain_balance(Rules.ICE_WAKE_DRAIN)
+				f.launch(Vector3(0.0, Rules.ICE_WAKE_LIFT, 0.0))  # a rooted Crane is frozen all the same
+				sim.events.append({"t": "ice_freeze", "i": i, "id": f.id, "by": by.id, "x": f.pos.x, "z": f.pos.z})
+				run_left[i] = 0.0
+				break
+		if run_pos[i].length() > sim.arena_radius:
+			run_left[i] = 0.0
+		if run_left[i] <= 0.0:
+			wake_cd[i] = Rules.WAKE_COOLDOWN
+
+
+func wake_spots() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i in cracks.size():
+		if not is_hole(i) and run_left[i] <= 0.0 and wake_cd[i] <= 0.0:
+			out.append(Rules.ICE_THIN_SPOTS[i])
+	return out
+
+
 ## Steer bots clear of open holes.
 func bot_avoid(pos: Vector3) -> Vector2:
 	var away := Vector2.ZERO
@@ -138,10 +232,19 @@ func bot_avoid(pos: Vector3) -> Vector2:
 	return away
 
 
+## [cracks of each patch..., then per patch: frost crack seconds left, x, z]
 func to_array() -> Array:
-	return cracks.duplicate()
+	var a: Array = []
+	a.append_array(cracks)
+	for i in cracks.size():
+		a.append_array([run_left[i], run_pos[i].x, run_pos[i].y])
+	return a
 
 
 func apply_array(a: Array) -> void:
-	for i in cracks.size():
+	var n := cracks.size()
+	for i in n:
 		cracks[i] = int(a[i]) if a.size() > i else 0
+		var k := n + i * 3
+		run_left[i] = float(a[k]) if a.size() > k + 2 else 0.0
+		run_pos[i] = Vector2(float(a[k + 1]), float(a[k + 2])) if a.size() > k + 2 else Vector2.ZERO
