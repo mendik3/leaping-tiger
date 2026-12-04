@@ -5,10 +5,14 @@ extends SceneTree
 ## full rollback window (restore NET_ROLLBACK_WINDOW ticks back and simulate
 ## forward again, saving each tick as RollbackSession does). Also prints a hash
 ## of every tick's state checksum, so a change can be checked to leave the
-## simulation bit-identical.
+## simulation bit-identical. Last, a RollbackSession as a joined peer sees it:
+## its own input at once, everyone's canonical inputs LATE ticks late, so it
+## predicts and rolls back every tick (the time of each advance(), mean and
+## 99th percentile).
 ##   godot --headless --path . --script res://tools/bench/bench_sim.gd [-- --ticks N --reps R]
 
 const KEYS := ["step", "capture", "restore", "checksum", "snapshot", "window"]
+const LATE := 5
 
 var ticks := 1800
 var reps := 3
@@ -27,7 +31,9 @@ func _init() -> void:
 	for k: String in KEYS:
 		tot[k] = 0.0
 	var all_hash := 0
-	print("arena                step_us capt_us rest_us csum_us snap_us window_ms  hash")
+	print("arena                step_us capt_us rest_us csum_us snap_us window_ms sess_us sess_p99  hash")
+	var sess_tot := 0.0
+	var sess_p99_tot := 0.0
 	for ai in arenas.size():
 		var picks: Array = []
 		for k in 4:
@@ -91,16 +97,54 @@ func _init() -> void:
 			for k: String in KEYS:
 				var per: float = float(acc[k]) / (maxi(windows, 1) if k == "window" else ticks)
 				best[k] = minf(best[k], per)
+		var sess := _session(picks, arenas[ai], 100 + ai, inputs)
+		sess_tot += sess[0]
+		sess_p99_tot += sess[1]
+		h = hash([h, sess[2]])
 		all_hash = hash([all_hash, h])
-		print("%-20s %7.1f %7.1f %7.1f %7.1f %7.1f %9.3f  %d" % [arenas[ai], best["step"], best["capture"],
-			best["restore"], best["checksum"], best["snapshot"], best["window"] / 1000.0, h])
+		print("%-20s %7.1f %7.1f %7.1f %7.1f %7.1f %9.3f %7.1f %8.1f  %d" % [arenas[ai], best["step"], best["capture"],
+			best["restore"], best["checksum"], best["snapshot"], best["window"] / 1000.0, sess[0], sess[1], h])
 		for k: String in KEYS:
 			tot[k] += best[k]
 	var n := float(arenas.size())
-	print("%-20s %7.1f %7.1f %7.1f %7.1f %7.1f %9.3f" % ["MEAN", tot["step"] / n, tot["capture"] / n,
-		tot["restore"] / n, tot["checksum"] / n, tot["snapshot"] / n, tot["window"] / n / 1000.0])
+	print("%-20s %7.1f %7.1f %7.1f %7.1f %7.1f %9.3f %7.1f %8.1f" % ["MEAN", tot["step"] / n, tot["capture"] / n,
+		tot["restore"] / n, tot["checksum"] / n, tot["snapshot"] / n, tot["window"] / n / 1000.0, sess_tot / n,
+		sess_p99_tot / n])
 	print("STATE HASH ", all_hash)
 	quit(0)
+
+
+## [mean us, p99 us, checksum of the final state] of a peer's session.
+func _session(picks: Array, arena: String, seed_value: int, inputs: Array) -> Array:
+	var best_mean := INF
+	var best_p99 := INF
+	var sum := 0
+	for r in reps:
+		var m := _make(picks, arena, seed_value)
+		var s := RollbackSession.new(m)
+		var times := PackedFloat32Array()
+		for t in inputs.size() + LATE:
+			if t < inputs.size():
+				s.add_local(1, t, int((inputs[t] as Dictionary)[1]))
+			var late := t - LATE
+			if late >= 0 and late < inputs.size():
+				for id: int in (inputs[late] as Dictionary):
+					s.add_canonical(id, late, int((inputs[late] as Dictionary)[id]))
+			if t >= inputs.size():
+				s.catch_up()
+				continue
+			var t0 := Time.get_ticks_usec()
+			s.advance()
+			s.snapshot(1)
+			times.append(Time.get_ticks_usec() - t0)
+		var total := 0.0
+		for v in times:
+			total += v
+		times.sort()
+		best_mean = minf(best_mean, total / times.size())
+		best_p99 = minf(best_p99, times[int(times.size() * 0.99)])
+		sum = SimState.checksum(SimState.capture(m))
+	return [best_mean, best_p99, sum]
 
 
 func _make(picks: Array, arena: String, seed_value: int) -> MatchSim:
