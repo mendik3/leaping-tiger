@@ -119,10 +119,10 @@ func _draw() -> void:
 	var x := 14.0 + LOGO + 14.0
 	var chevron_w := 26.0
 	var room_w := size.x - x - chevron_w - 12.0
-	draw_string(font, Vector2(x, size.y * 0.5 - 14.0), "ARENA", HORIZONTAL_ALIGNMENT_LEFT, -1, 15,
-		Color(UiStyle.LACQUER, 0.85))
+	draw_string(UiStyle.body_font(), Vector2(x, size.y * 0.5 - 14.0), "ARENA", HORIZONTAL_ALIGNMENT_LEFT, -1,
+		UiStyle.SIZE_CAPTION, Color(UiStyle.LACQUER, 0.85))
 	var title := ArenaEmblem.title_of(choice)
-	var title_size := 28
+	var title_size := 24
 	while title_size > 15 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > room_w:
 		title_size -= 1
 	draw_string(font, Vector2(x, size.y * 0.5 + 18.0), title, HORIZONTAL_ALIGNMENT_LEFT, room_w, title_size,
@@ -174,8 +174,8 @@ func _build_overlay() -> void:
 	head.add_child(seal)
 	var title := Label.new()
 	title.text = "Choose the Arena"
+	title.theme_type_variation = &"TitleLabel"
 	title.add_theme_font_size_override("font_size", 38)
-	title.add_theme_color_override("font_color", UiStyle.LACQUER)
 	head.add_child(title)
 	box.add_child(Ornament.new("", "every Arena has its own Hazard"))
 

@@ -27,6 +27,7 @@ func setup(animal: String, slot_colour: Color, name_text: String, win_count: int
 		_emblem = load(SPIRITS % animal) as Texture2D
 	custom_minimum_size = Vector2(SIZE + 24.0, SIZE + 62.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 ## balance: 0..Rules.BALANCE_MAX. out: fallen or rung out this Round.
@@ -72,26 +73,30 @@ func _draw() -> void:
 	# The number, big and outlined, across the lower part of the disc.
 	var font := UiStyle.brush_font()
 	var text := "OUT" if _out else "%d%%" % roundi(_value)
-	var fs := 34
+	var fs := 30
 	var pulse := 1.0
 	if _value < 25.0 and not _out:
 		pulse = 1.0 + 0.08 * sin(t * 10.0)
 	var fsz := int(fs * pulse * (1.0 + 0.25 * _shake))
 	var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz)
 	var at := Vector2(c.x - ts.x * 0.5, c.y + r * 0.62)
-	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, 8, Color(0, 0, 0, 0.9))
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, 8, Color(UiStyle.INK, 0.95))
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, grey if _out else (Color.WHITE.lerp(hot, low * 0.6)))
-	# Name and round wins beneath.
-	var stars := "●".repeat(wins) + "○".repeat(maxi(0, Rules.WINS_TO_MATCH - wins))
-	# Round-win dots, then the name on its own line, shrunk to fit the gauge's width.
-	var ss := font.get_string_size(stars, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
-	var sat := Vector2(size.x * 0.5 - ss.x * 0.5, SIZE + 28.0)
-	draw_string_outline(font, sat, stars, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(0, 0, 0, 0.85))
-	draw_string(font, sat, stars, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, colour.lightened(0.25))
-	var nfs := 18
-	while nfs > 11 and font.get_string_size(player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > size.x:
-		nfs -= 1
-	var ns := font.get_string_size(player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs)
-	var nat := Vector2(size.x * 0.5 - ns.x * 0.5, SIZE + 50.0)
-	draw_string_outline(font, nat, player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, 6, Color(0, 0, 0, 0.85))
-	draw_string(font, nat, player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, colour.lightened(0.25))
+	# Round wins beneath: a row of small seals, cinnabar once won, empty
+	# outlines still to win; then the name on its own line, shrunk to fit.
+	var pip := 7.0
+	var gap := 6.0
+	var row_w := Rules.WINS_TO_MATCH * pip * 2.0 + (Rules.WINS_TO_MATCH - 1) * gap
+	for k in Rules.WINS_TO_MATCH:
+		var pc := Vector2(size.x * 0.5 - row_w * 0.5 + pip + k * (pip * 2.0 + gap), SIZE + 20.0)
+		if k < wins:
+			UiStyle.draw_art(self, "seal", pc, Vector2.ONE * pip * 2.4, Color(UiStyle.INK, 0.6), 0.0)
+			UiStyle.draw_art(self, "seal", pc, Vector2.ONE * pip * 2.0, UiStyle.LACQUER_HOT, -6.0 + 5.0 * k)
+		else:
+			var box := Rect2(pc - Vector2.ONE * pip * 0.8, Vector2.ONE * pip * 1.6)
+			draw_rect(box, Color(UiStyle.INK, 0.55))
+			draw_rect(box, Color(UiStyle.GOLD, 0.75), false, 1.5)
+	var nf := UiStyle.body_font()
+	var nfs := UiStyle.fit_size(nf, player_name, 17, size.x, 11)
+	UiStyle.draw_centred(self, nf, Vector2(size.x * 0.5, SIZE + 44.0), player_name, nfs,
+		Color(0.6, 0.6, 0.6) if _out else colour.lightened(0.25), Color(UiStyle.INK, 0.9), 6)

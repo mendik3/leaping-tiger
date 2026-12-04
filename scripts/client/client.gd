@@ -30,7 +30,7 @@ const VICTORY_TURN := 0.45  ## the winner turns to face the camera this far off 
 var opts: Dictionary = {}
 var is_bot: bool = false
 
-var slot_colors: Array[Color] = [Color("e8574b"), Color("4b8fe8"), Color("f2c14e"), Color("5cc27a")]
+var slot_colors: Array[Color] = UiStyle.SLOT_COLORS  ## the player slots' colours (UiStyle owns the palette)
 
 # Connection and room
 var my_id: int = 0
@@ -50,12 +50,10 @@ var latest: Dictionary = {}
 var _render_tick: float = 0.0
 var _round: int = -1
 var _shake: float = 0.0
-var _parry_banner: float = 0.0  ## seconds left to show "PARRY!"
 var _hitstop: float = 0.0       ## seconds the other fighters freeze after a parry
 var _flash: float = 0.0         ## screen flash strength (parry)
 var _fov_kick: float = 0.0      ## camera punch-in strength (parry)
 var _rumble: float = 0.0        ## low steady shake (an earthquake building)
-var _twist_banner: float = 0.0  ## seconds left to show the twist's title
 var _twist_title: String = ""
 var _twists := Twists.new()     ## synced from snapshots, for drawing
 var _parry_miss_played: bool = false
@@ -122,8 +120,9 @@ var _start_button: Button
 var _start_pulse: Tween
 var _hud: Control
 var _hud_rows: HBoxContainer  ## one BalanceGauge per player
-var _hud_top: Label
-var _hud_msg: Label
+var _plaque: HudPlaque
+var _banner: RoundBanner
+var _text_shots: Dictionary = {}  ## --text-shots: the banners and Rounds already saved
 var _charge_bar: ProgressBar
 var _sig_label: Label
 var _cut_hint: Label  ## "Space: Flash Cut" over the charge bar once the charge is full
@@ -184,6 +183,9 @@ func _ready() -> void:
 	if opts.has("name"):
 		_name_edit.text = String(opts["name"])
 	if is_bot:
+		# --connect-delay S: stay on the menu a while first (debugging: to see or screenshot it).
+		if opts.has("connect-delay"):
+			await get_tree().create_timer(float(opts["connect-delay"])).timeout
 		if opts.has("join"):
 			_code_edit.text = String(opts["join"])
 			_connect("join")
@@ -275,6 +277,9 @@ func _on_room_state(data: Dictionary) -> void:
 			_bot_started = true
 			if opts.has("arena"):
 				Net.set_arena.rpc_id(1, String(opts["arena"]))
+			# --start-delay S: linger in the Room first (debugging: to see or screenshot it).
+			if opts.has("start-delay"):
+				await get_tree().create_timer(float(opts["start-delay"])).timeout
 			Net.start_match.rpc_id(1)
 
 
@@ -594,7 +599,6 @@ func _parry_fx(at: Vector3, yours: bool) -> void:
 	_sfx.play("parry")
 	_parry_cue.play(yours)
 	_shake = maxf(_shake, 0.45)
-	_parry_banner = 0.8
 	_hitstop = 0.09
 	_flash = 1.0
 	_fov_kick = 1.0
@@ -889,8 +893,6 @@ func _process(delta: float) -> void:
 	_match_time += delta
 	_maybe_screenshot()
 	_shake = maxf(0.0, _shake - delta)
-	_parry_banner = maxf(0.0, _parry_banner - delta)
-	_twist_banner = maxf(0.0, _twist_banner - delta)
 	_fx.update_twist(_twists)
 	# An earthquake rumbles before it strikes.
 	_rumble = 0.12 if _twists.kind == "quake" else 0.0
@@ -1324,15 +1326,9 @@ func _make_view(id: int) -> Node3D:
 	var root := build_fighter_model(_animal_of(id), color)
 	if _teams_on():
 		root.add_child(TeamStyle.make_ring(float(Rules.archetype(Rules.archetype_of(_animal_of(id)))["radius"]), _team_of(id)))
-	var label := Label3D.new()
-	label.text = _name_of(id)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position.y = float(root.get_meta("head_top")) + 0.5
-	label.font_size = 64
-	label.pixel_size = 0.012
-	label.outline_size = 12
-	label.modulate = color.lightened(0.3)
-	root.add_child(label)
+	var tag := NameTag.new()
+	root.add_child(tag)
+	tag.setup(_tag_name(id), Rules.title_of(_animal_of(id)), color, float(root.get_meta("head_top")), _slot_of(id))
 	_world.add_child(root)
 	return root
 
@@ -3003,8 +2999,8 @@ func _build_ui() -> void:
 	tag_row.add_theme_constant_override("separation", 16)
 	hero.add_child(tag_row)
 	var tag_font := FontVariation.new()
-	tag_font.base_font = UiStyle.brush_font()
-	tag_font.spacing_glyph = 3
+	tag_font.base_font = UiStyle.display_font()
+	tag_font.spacing_glyph = 2
 	for side in 2:
 		var rule := Ornament.new()
 		rule.custom_minimum_size = Vector2(96, 26)
@@ -3133,7 +3129,7 @@ func _build_ui() -> void:
 	_start_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_start_button.pressed.connect(func() -> void: Net.start_match.rpc_id(1))
-	UiStyle.style_hero_button(_start_button, 32)
+	UiStyle.style_hero_button(_start_button, 26)
 	_juicy(_start_button)
 	foot.add_child(_start_button)
 
@@ -3146,21 +3142,11 @@ func _build_ui() -> void:
 	_hud_rows.position = Vector2(12, 8)
 	_hud_rows.add_theme_constant_override("separation", 14)
 	_hud.add_child(_hud_rows)
-	_hud_top = _label(_hud, "", 30)
-	# Top right, clear of the row of Balance gauges on the left.
-	_hud_top.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_hud_top.offset_top = 12
-	_hud_top.offset_right = -20
-	_hud_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hud_top.add_theme_constant_override("outline_size", 8)
-	_hud_top.add_theme_color_override("font_outline_color", UiStyle.INK)
-	_hud_top.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_hud_msg = _label(_hud, "", 64)
-	_hud_msg.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_hud_msg.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hud_msg.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_hud_msg.add_theme_constant_override("outline_size", 12)
-	_hud_msg.add_theme_color_override("font_outline_color", Color.BLACK)
+	# Top right, clear of the row of Balance gauges on the left: Round, Arena, clock.
+	_plaque = HudPlaque.new()
+	_hud.add_child(_plaque)
+	_banner = RoundBanner.new()
+	_hud.add_child(_banner)
 	_charge_bar = ProgressBar.new()
 	_charge_bar.max_value = 1.0
 	_charge_bar.show_percentage = false
@@ -3173,13 +3159,11 @@ func _build_ui() -> void:
 	_charge_bar.offset_left = -160
 	_charge_bar.offset_right = 160
 	_hud.add_child(_charge_bar)
-	_sig_label = _label(_hud, "", 23)
+	_sig_label = _label(_hud, "", 21)
 	_sig_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_sig_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_sig_label.offset_top = -112
 	_sig_label.offset_bottom = -78
-	_sig_label.add_theme_constant_override("outline_size", 6)
-	_sig_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_flash_rect = ColorRect.new()
 	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3191,22 +3175,31 @@ func _build_ui() -> void:
 	_hud.add_child(_hajime_cue)
 	_twist_cue = TwistCue.new()
 	_hud.add_child(_twist_cue)
-	_cut_hint = _label(_hud, "SPACE  —  FLASH CUT", 21)
+	_cut_hint = _label(_hud, "SPACE  ·  FLASH CUT", 22)
 	_cut_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_cut_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_cut_hint.offset_top = -100
 	_cut_hint.offset_bottom = -72
-	_cut_hint.add_theme_constant_override("outline_size", 6)
-	_cut_hint.add_theme_color_override("font_outline_color", Color.BLACK)
-	_cut_hint.add_theme_color_override("font_color", Color(0.92, 0.97, 1.0))
+	_cut_hint.add_theme_color_override("font_color", UiStyle.GOLD_LIGHT)
+	_cut_hint.add_theme_color_override("font_outline_color", UiStyle.LACQUER_DARK)
 	_cut_hint.visible = false
-	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge (at full charge: Flash Cut, a slicing dash)  ·  Shift / right mouse: parry (tap just before a swing lands)  ·  E / Q / middle mouse: signature", 17)
+	# The controls along the foot: keys in gold, what they do in cream (body face).
+	var help := RichTextLabel.new()
+	help.bbcode_enabled = true
+	help.fit_content = true
+	help.scroll_active = false
+	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	help.text = "[center]%s[/center]" % "   ·   ".join(PackedStringArray([
+		_key_help("WASD", "move"), _key_help("hold left mouse", "charge a Swing, release to hit"),
+		_key_help("Space", "Dodge (full charge: Flash Cut)"),
+		_key_help("Shift / right mouse", "Parry"), _key_help("E / Q / middle mouse", "Signature")]))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.offset_top = -36
-	help.offset_bottom = -10
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.offset_bottom = -8
+	help.offset_left = 12
+	help.offset_right = -12
 	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	help.modulate = Color(1, 1, 1, 0.85)
+	_hud.add_child(help)
 
 
 func _rebuild_hud_rows() -> void:
@@ -3216,7 +3209,7 @@ func _rebuild_hud_rows() -> void:
 	for p in room["players"]:
 		var id := int(p["id"])
 		var gauge := BalanceGauge.new()
-		gauge.setup(String(p["animal"]), _color_of(id), String(p["name"]),
+		gauge.setup(String(p["animal"]), _color_of(id), _tag_name(id),
 			int(p["wins"]))
 		_hud_rows.add_child(gauge)
 		_balance_bars[id] = gauge
@@ -3232,38 +3225,47 @@ func _update_hud() -> void:
 	var ph := int(latest["ph"])
 	var pt := float(latest["pt"])
 	var ft := float(latest["ft"])
-	var secs := int(ft)
-	_hud_top.text = "Round %d  ·  %s   %d:%02d" % [int(latest["rn"]),
-		Rules.ARENAS[Rules.clean_arena(_arena_id)]["title"], secs / 60, secs % 60]
+	var rn := int(latest["rn"])
+	var twist := ""
 	if _twists.kind != "":
-		_hud_top.text += "   ·   %s %ds" % [Rules.TWISTS[_twists.kind]["title"], ceili(_twists.time_left)]
-	var msg := ""
+		twist = "%s  %ds" % [Rules.TWISTS[_twists.kind]["title"], ceili(_twists.time_left)]
+	_plaque.set_info(rn, String(Rules.ARENAS[Rules.clean_arena(_arena_id)]["title"]), int(ft),
+		bool(latest["sd"]), twist)
 	match ph:
 		RoundSim.Phase.COUNTDOWN:
-			msg = str(ceili(Rules.COUNTDOWN - pt))
+			var point := _match_point()
+			var final := point.size() >= 2
+			_banner.show_round("FINAL ROUND" if final else "ROUND %d" % rn, "决" if final else UiStyle.numeral(rn),
+				"Match point: %s" % point[0] if point.size() == 1 else "", ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.FIGHT:
 			if bool(latest["sd"]) and ft - Rules.SUDDEN_DEATH_AT < 2.0:
-				msg = "SUDDEN DEATH"
-		RoundSim.Phase.OVER:
-			if int(latest.get("mt", Rules.NO_TEAM)) != Rules.NO_TEAM:
-				msg = "%s wins the match!" % TeamStyle.team_name(int(latest["mt"]))
-			elif int(latest["mw"]) != RoundSim.NO_WINNER:
-				msg = "%s wins the match!" % _name_of(int(latest["mw"]))
-			elif bool(latest["d"]):
-				msg = "Draw! Round replays"
-			elif int(latest.get("wt", Rules.NO_TEAM)) != Rules.NO_TEAM:
-				msg = "%s wins the round" % TeamStyle.team_name(int(latest["wt"]))
+				_banner.show_sudden_death()
 			else:
-				msg = "%s wins the round" % _name_of(int(latest["w"]))
-	# A parry has its own cue (ParryCue); keep the middle clear while it plays.
-	if msg == "" and _twist_banner > 0.0 and _parry_banner <= 0.0:
-		msg = _twist_title
-	_hud_msg.text = msg
+				_banner.clear()
+		RoundSim.Phase.OVER:
+			var mt := int(latest.get("mt", Rules.NO_TEAM))
+			var wt := int(latest.get("wt", Rules.NO_TEAM))
+			if mt != Rules.NO_TEAM:
+				_banner.show_result(TeamStyle.team_name(mt), TeamStyle.color(mt), "wins the match!", "冠", true,
+					_scoreline_pretty())
+			elif int(latest["mw"]) != RoundSim.NO_WINNER:
+				var mw := int(latest["mw"])
+				_banner.show_result(_tag_name(mw), _color_of(mw), "wins the match!", "冠", true, _scoreline_pretty())
+			elif bool(latest["d"]):
+				_banner.show_result("", Color.WHITE, "Draw! The Round replays", "平", false)
+			elif wt != Rules.NO_TEAM:
+				_banner.show_result(TeamStyle.team_name(wt), TeamStyle.color(wt), "wins the round", "胜", false)
+			else:
+				var w := int(latest["w"])
+				_banner.show_result(_tag_name(w), _color_of(w), "wins the round", "胜", false)
+	_update_name_tags()
+	_maybe_text_shot(ph, ft, rn)
 	if me != null and not me.signature().is_empty():
 		var sig_name := String(me.signature()["name"])
-		_sig_label.text = "E  %s  —  ready" % sig_name if me.can_signature() \
-			else "E  %s  —  %.1fs" % [sig_name, me.sig_cooldown]
-		_sig_label.modulate = Color(0.6, 0.9, 1.0) if me.can_signature() else Color(1, 1, 1, 0.55)
+		_sig_label.text = "E  ·  %s" % sig_name if me.can_signature() \
+			else "E  ·  %s  %.1fs" % [sig_name, me.sig_cooldown]
+		_sig_label.add_theme_color_override("font_color", UiStyle.JADE_LIGHT if me.can_signature() else UiStyle.CREAM)
+		_sig_label.modulate = Color.WHITE if me.can_signature() else Color(1, 1, 1, 0.6)
 	else:
 		_sig_label.text = ""
 	_charge_bar.visible = me != null and me.state == Fighter.State.CHARGING
@@ -3273,9 +3275,120 @@ func _update_hud() -> void:
 	_cut_hint.visible = _charge_bar.visible and me.charge >= Rules.FULL_CHARGE
 	if _cut_hint.visible:
 		var ready := me.dodge_cooldown <= 0.0
-		_cut_hint.text = "SPACE  —  FLASH CUT" if ready else "FLASH CUT  %.1fs" % me.dodge_cooldown
+		_cut_hint.text = "SPACE  ·  FLASH CUT" if ready else "FLASH CUT  %.1fs" % me.dodge_cooldown
 		_cut_hint.modulate = Color(1, 1, 1, 0.75 + 0.25 * sin(_match_time * 14.0)) if ready else Color(1, 1, 1, 0.5)
 		_sig_label.text = ""  # the hint sits where the Signature line does
+
+
+## --text-shots <dir> (debugging, needs a window): save each Round banner
+## (announcement, sudden death, result) a moment in, and each Round 5 s into
+## the fight, for checking the game's text by eye.
+func _maybe_text_shot(ph: int, ft: float, rn: int) -> void:
+	if not opts.has("text-shots"):
+		return
+	var key := ""
+	if _banner.key() != "" and _banner.age() >= 0.95:
+		key = _banner.key()
+	elif ph == RoundSim.Phase.FIGHT and ft >= 5.0:
+		key = "fight %d" % rn
+	if key == "" or _text_shots.has(key):
+		return
+	_text_shots[key] = true
+	var path := "%s/zoon_text_%02d.png" % [String(opts["text-shots"]), _text_shots.size()]
+	get_viewport().get_texture().get_image().save_png(path)
+	print("[client] screenshot saved to %s (%s)" % [path, key])
+
+
+## The name a fighter's tag and banners show: the player's name, without the
+## " (bot)" a Bot's carries (its name is already its fighter's title).
+func _tag_name(id: int) -> String:
+	var n := _name_of(id)
+	return n.trim_suffix(" (bot)") if bool(_player(id).get("bot", false)) else n
+
+
+## The sides one Round win from the Match (names), from the Room's tally.
+func _match_point() -> Array[String]:
+	var out: Array[String] = []
+	if _teams_on():
+		var tw: Array = room.get("team_wins", [])
+		for t in tw.size():
+			if int(tw[t]) == Rules.WINS_TO_MATCH - 1:
+				out.append(TeamStyle.team_name(t))
+		return out
+	for p in room.get("players", []):
+		if int(p["wins"]) == Rules.WINS_TO_MATCH - 1:
+			out.append(_tag_name(int(p["id"])))
+	return out
+
+
+## The Match's tally for its result: "Bao 3  ·  Lotus 1".
+func _scoreline_pretty() -> String:
+	var parts: PackedStringArray = []
+	if _teams_on():
+		var tw: Array = room.get("team_wins", [0, 0])
+		for t in tw.size():
+			parts.append("%s %d" % [TeamStyle.team_name(t), int(tw[t])])
+	else:
+		for p in room.get("players", []):
+			parts.append("%s %d" % [_tag_name(int(p["id"])), int(p["wins"])])
+	return "   ·   ".join(parts)
+
+
+## Each name tag's state: dimmed once its fighter is out, a gold seal on the
+## leader, hidden while a Round's result shows (the banner names the winner);
+## then tags that would overlap on screen are stacked apart.
+func _update_name_tags() -> void:
+	var lead := -1
+	var best := 0
+	var tie := false
+	for p in room.get("players", []):
+		var w := int(p["wins"])
+		if w > best:
+			best = w
+			lead = int(p["id"])
+			tie = false
+		elif w == best and w > 0:
+			tie = true
+	if tie or _teams_on():
+		lead = -1
+	var showing := int(latest["ph"]) != RoundSim.Phase.OVER
+	var placed: Array = []  # [tag, screen position, half size px, world per px]
+	for fa in latest["f"]:
+		var id := int(fa[0])
+		if not _views.has(id):
+			continue
+		var tag := (_views[id] as Node3D).get_node_or_null("NameTag") as NameTag
+		if tag == null:
+			continue
+		var st := int(fa[9])
+		tag.set_state(st == Fighter.State.FALLING or st == Fighter.State.OUT, id == lead)
+		tag.visible = showing
+		var at := tag.anchor()
+		if not showing or _camera.is_position_behind(at):
+			tag.set_stack(0.0)
+			continue
+		var per_px := 2.0 * _camera.global_position.distance_to(at) * tan(deg_to_rad(_camera.fov) * 0.5) \
+			/ maxf(1.0, get_viewport().get_visible_rect().size.y)
+		placed.append([tag, _camera.unproject_position(at), tag.extent() * 0.5 / per_px, per_px])
+	# Lowest on screen first (nearest the camera); each later tag rises above any it would cover.
+	placed.sort_custom(func(a: Array, b: Array) -> bool: return (a[1] as Vector2).y > (b[1] as Vector2).y)
+	var done: Array = []
+	for item: Array in placed:
+		var pos: Vector2 = item[1]
+		var half: Vector2 = item[2]
+		var y := pos.y
+		for other: Array in done:
+			var o_pos: Vector2 = other[1]
+			var o_half: Vector2 = other[2]
+			if absf(pos.x - o_pos.x) < half.x + o_half.x and absf(y - o_pos.y) < half.y + o_half.y:
+				y = minf(y, o_pos.y - (half.y + o_half.y))
+		(item[0] as NameTag).set_stack((pos.y - y) * float(item[3]))
+		done.append([item[0], Vector2(pos.x, y), half])
+
+
+## One entry of the controls help: the key in gold, what it does in cream.
+func _key_help(key: String, does: String) -> String:
+	return "[color=#%s]%s[/color] %s" % [UiStyle.GOLD_LIGHT.to_html(false), key, does]
 
 
 ## A Smash: a huge jolt now, then the splat gag.
@@ -3343,15 +3456,15 @@ func _title_row(parent: Node, text: String, size: int, glyph: String) -> Label:
 	seal.custom_minimum_size = Vector2.ONE * (size * 0.8)
 	row.add_child(seal)
 	var l := _label(row, text, size)
-	l.add_theme_color_override("font_color", UiStyle.LACQUER)
+	l.theme_type_variation = &"TitleLabel"
 	return l
 
 
 ## A small caption over a field or section.
 func _caption(parent: Node, text: String) -> Label:
-	var l := _label(parent, text, 16)
+	var l := _label(parent, text.to_upper(), UiStyle.SIZE_CAPTION)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	l.add_theme_color_override("font_color", Color(UiStyle.LACQUER, 0.85))
+	l.theme_type_variation = &"CaptionLabel"
 	return l
 
 
@@ -3390,8 +3503,11 @@ func _set_start_pulse(on: bool) -> void:
 
 
 func _centered_box(parent: Node) -> VBoxContainer:
-	var center := CenterContainer.new()
+	# A plain full-screen Control, not a CenterContainer: that would grow past
+	# the window to the panel's minimum size and so never shrink it.
+	var center := Control.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(center)
 	var panel := PanelContainer.new()
 	center.add_child(panel)
@@ -3400,15 +3516,18 @@ func _centered_box(parent: Node) -> VBoxContainer:
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 	# Shrink the whole panel to fit a window too small for it (long fighter names,
-	# a short or narrow window), about its centre, rather than let it run off screen.
+	# a short or narrow window), and centre it, rather than let it run off screen.
 	var fit := func() -> void:
-		var need := panel.size
-		if need.x <= 0.0 or need.y <= 0.0:
+		var need := panel.get_combined_minimum_size()
+		if need.x <= 0.0 or need.y <= 0.0 or center.size.x <= 0.0:
 			return
+		panel.size = need
 		var k := minf(1.0, minf(center.size.x * 0.97 / need.x, center.size.y * 0.97 / need.y))
-		panel.pivot_offset = need * 0.5
+		panel.pivot_offset = Vector2.ZERO
 		panel.scale = Vector2(k, k)
+		panel.position = ((center.size - need * k) * 0.5).floor()
 	center.resized.connect(fit)
+	panel.minimum_size_changed.connect(fit)
 	panel.resized.connect(fit)
 	return box
 

@@ -67,6 +67,7 @@ func setup(animal_name: String) -> void:
 	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var inner := WIDTH - 20 - 12
 	_name_label.custom_minimum_size = Vector2(inner, 0)
+	_name_label.add_theme_font_override("font", UiStyle.display_font())
 	_name_label.add_theme_font_size_override("font_size", _fit_size(_name_label.text, inner))
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_pill.add_child(_name_label)
@@ -75,6 +76,7 @@ func setup(animal_name: String) -> void:
 	arch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	arch.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	arch.custom_minimum_size = Vector2(WIDTH - 20, 0)
+	arch.theme_type_variation = &"NoteLabel"
 	arch.add_theme_font_size_override("font_size", 13)
 	arch.add_theme_color_override("font_color", Color(UiStyle.INK, 0.75))
 	arch.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -94,7 +96,7 @@ func setup(animal_name: String) -> void:
 
 ## The name's font size: NAME_SIZE, or smaller until its longest word fits in width.
 func _fit_size(text: String, width: float) -> int:
-	var font := get_theme_font("font", "Label")
+	var font := UiStyle.display_font()
 	var fs := NAME_SIZE
 	while fs > 12:
 		var widest := 0.0
