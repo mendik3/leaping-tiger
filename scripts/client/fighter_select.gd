@@ -1,0 +1,89 @@
+class_name FighterSelect
+extends VBoxContainer
+## The Room's fighter select: a card per animal (FighterCard) and, under it,
+## the details of the hovered or chosen one: archetype, club, trait and its
+## Signature with its icon. Client only. Emits `chosen` when a card is clicked.
+
+signal chosen(animal: String)
+
+const COLUMNS := 6
+
+var _cards: Dictionary = {}  ## animal -> FighterCard
+var _mine: String = ""
+var _hovered: String = ""
+var _icon: SigIcon
+var _title: Label
+var _facts: Label
+var _sig: Label
+
+
+## animals: in display order. make_model: Callable(animal) -> Node3D.
+func setup(animals: Array[String], make_model: Callable) -> void:
+	add_theme_constant_override("separation", 10)
+	var grid := GridContainer.new()
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	add_child(grid)
+	for a in animals:
+		var card := FighterCard.new()
+		grid.add_child(card)
+		card.setup(a, make_model)
+		card.chosen.connect(func(n: String) -> void: chosen.emit(n))
+		card.hovered.connect(_on_hover)
+		_cards[a] = card
+
+	var details := HBoxContainer.new()
+	details.add_theme_constant_override("separation", 14)
+	details.custom_minimum_size = Vector2(0, 96)
+	add_child(details)
+	_icon = SigIcon.new()
+	_icon.custom_minimum_size = Vector2(84, 84)
+	_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	details.add_child(_icon)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 2)
+	details.add_child(text)
+	_title = Label.new()
+	_title.add_theme_font_size_override("font_size", 26)
+	_title.add_theme_color_override("font_color", UiStyle.LACQUER)
+	text.add_child(_title)
+	_facts = Label.new()
+	_facts.add_theme_font_size_override("font_size", 15)
+	text.add_child(_facts)
+	_sig = Label.new()
+	_sig.add_theme_font_size_override("font_size", 15)
+	_sig.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sig.custom_minimum_size = Vector2(560, 0)
+	text.add_child(_sig)
+	_show(animals[0] if not animals.is_empty() else "")
+
+
+## mine: the local player's animal. picks: animal -> Array[Color] of the
+## players (their slot colours) who picked it.
+func set_picks(mine: String, picks: Dictionary) -> void:
+	_mine = mine
+	for a: String in _cards:
+		var colours: Array[Color] = []
+		colours.assign(picks.get(a, []))
+		(_cards[a] as FighterCard).set_state(a == mine, colours)
+	if _hovered == "":
+		_show(mine)
+
+
+func _on_hover(animal: String, inside: bool) -> void:
+	_hovered = animal if inside else ""
+	_show(animal if inside else _mine)
+
+
+func _show(animal: String) -> void:
+	if animal == "" or not Rules.ANIMALS.has(animal):
+		return
+	var a := Rules.animal(animal)
+	var s := Rules.signature(animal)
+	_icon.animal = animal
+	_title.text = animal.capitalize()
+	_facts.text = "%s  ·  club: %s  ·  trait: %s" % [Rules.archetype_of(animal).capitalize(),
+		String(a["club"]).capitalize().replace("_", " "), String(a["trait"])]
+	_sig.text = "Signature — %s: %s" % [String(s.get("name", "")), String(s.get("about", ""))]

@@ -80,7 +80,7 @@ var _status: Label
 var _lobby: Control
 var _lobby_title: Label
 var _lobby_players: Label
-var _animal_select: OptionButton
+var _fighter_select: FighterSelect
 var _arena_select: OptionButton
 var _arena_choices: Array[String] = []
 var _start_button: Button
@@ -224,8 +224,20 @@ func _refresh_lobby() -> void:
 	_arena_select.select(maxi(0, _arena_choices.find(String(room.get("arena", Rules.RANDOM_ARENA)))))
 	_twists_check.set_pressed_no_signal(bool(room.get("twists", Rules.TWISTS_DEFAULT_ON)))
 	var mine := _player(my_id)
-	if not mine.is_empty():
-		_animal_select.select(ANIMAL_NAMES.find(String(mine["animal"])))
+	var picks := {}
+	for p in room["players"]:
+		var a := String(p["animal"])
+		var list: Array = picks.get(a, [])
+		list.append(slot_colors[_slot_of(int(p["id"])) % slot_colors.size()])
+		picks[a] = list
+	_fighter_select.set_picks(String(mine.get("animal", "")), picks)
+	# --lobby-screenshot <dir>: save the Room screen once, 4 s in (debugging).
+	if opts.has("lobby-screenshot") and not has_meta("lobby_shot"):
+		set_meta("lobby_shot", true)
+		get_tree().create_timer(4.0).timeout.connect(func() -> void:
+			var path := "%s/zoon_room.png" % String(opts["lobby-screenshot"])
+			get_viewport().get_texture().get_image().save_png(path)
+			print("[client] screenshot saved to %s" % path))
 	var count := (room["players"] as Array).size()
 	_start_button.disabled = count < Rules.MIN_PLAYERS
 	_start_button.text = "Start match" if count >= Rules.MIN_PLAYERS else "Waiting for players…"
@@ -762,12 +774,28 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 ## A fighter is built from primitives: the animal's body, a sash in the
 ## player's slot colour, and the animal's club. Front is -Z.
 func _make_view(id: int) -> Node3D:
-	var animal := _animal_of(id)
+	var color := slot_colors[_slot_of(id) % slot_colors.size()]
+	var root := build_fighter_model(_animal_of(id), color)
+	var label := Label3D.new()
+	label.text = _name_of(id)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position.y = float(root.get_meta("head_top")) + 0.5
+	label.font_size = 64
+	label.pixel_size = 0.012
+	label.outline_size = 12
+	label.modulate = color.lightened(0.3)
+	root.add_child(label)
+	_world.add_child(root)
+	return root
+
+
+## A fighter's model: its animal's body, a sash in the given colour and its
+## club; not yet in any world. Also drawn as the portraits on the fighter select.
+func build_fighter_model(animal: String, color: Color) -> Node3D:
 	var arch := Rules.archetype(Rules.archetype_of(animal))
 	var r := float(arch["radius"])
 	var reach := float(arch["reach"]) * Rules.trait_mod(animal, "reach")
 	var h := 1.4 + r * 1.2
-	var color := slot_colors[_slot_of(id) % slot_colors.size()]
 	var root := Node3D.new()
 	var body := Node3D.new()
 	body.name = "Body"
@@ -846,18 +874,7 @@ func _make_view(id: int) -> Node3D:
 			_build_umbrella(club, reach)
 		_:
 			_build_bamboo(club, reach)
-
-	var label := Label3D.new()
-	label.text = _name_of(id)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position.y = head_top + 0.5
-	label.font_size = 64
-	label.pixel_size = 0.012
-	label.outline_size = 12
-	label.modulate = color.lightened(0.3)
-	root.add_child(label)
-
-	_world.add_child(root)
+	root.set_meta("head_top", head_top)
 	return root
 
 
@@ -1697,16 +1714,23 @@ func _build_ui() -> void:
 	_lobby_title = _label(lbox, "Room", 40)
 	_lobby_title.add_theme_color_override("font_color", UiStyle.LACQUER)
 	_label(lbox, "Share the code with friends: 2–4 players.", 14)
+	# Two columns: the room's players and settings, and the fighter select.
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 20)
+	lbox.add_child(columns)
+	var side := VBoxContainer.new()
+	side.custom_minimum_size = Vector2(260, 0)
+	side.add_theme_constant_override("separation", 10)
+	columns.add_child(side)
+	_fighter_select = FighterSelect.new()
+	columns.add_child(_fighter_select)
+	_fighter_select.setup(ANIMAL_NAMES, func(a: String) -> Node3D: return build_fighter_model(a, UiStyle.GOLD))
+	_fighter_select.chosen.connect(func(a: String) -> void:
+		_sfx.play("ui_click")
+		Net.set_animal.rpc_id(1, a))
+	lbox = side
 	_lobby_players = _label(lbox, "", 18)
-	_animal_select = OptionButton.new()
-	for n in ANIMAL_NAMES:
-		var arch := Rules.archetype_of(n)
-		_animal_select.add_item("%s  (%s, %s) — %s · Signature: %s" % [n.capitalize(), arch.capitalize(),
-			String(Rules.animal(n)["club"]).capitalize(), String(Rules.animal(n)["trait"]),
-			String(Rules.signature(n).get("name", "none"))])
-	_animal_select.item_selected.connect(func(i: int) -> void:
-		Net.set_animal.rpc_id(1, ANIMAL_NAMES[i]))
-	lbox.add_child(_animal_select)
+	_lobby_players.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_arena_select = OptionButton.new()
 	_arena_choices = [Rules.RANDOM_ARENA]
 	_arena_select.add_item("Arena: random each round")

@@ -348,35 +348,36 @@ const DEFAULT_ANIMAL := "panda"
 # Strike strength is given like a swing: `charge` (0..1), `drain` (balance
 # drain multiplier) and `lift` (knockback lift multiplier). A Parry catches a
 # signature strike just like a swing and turns it back on the attacker.
+# `about` is the line the Room's fighter select shows for it.
 const SIGNATURE_STRIKE_PAD := 0.2  ## extra contact distance for dash strikes
 ## Share of a knockback's speed that Duck's Flap keeps, and how fast (m/s per
 ## second) the flap steers toward the move stick.
 const FLAP_KEEP := 0.25
 const FLAP_STEER_ACCEL := 20.0
 const SIGNATURES := {
-	"panda": {"name": "Rolling Ball", "kind": "dash", "cooldown": 7.0, "time": 0.6,
+	"panda": {"name": "Rolling Ball", "about": "curls up and rolls where you aim, bowling fighters aside", "kind": "dash", "cooldown": 7.0, "time": 0.6,
 		"speed": 10.0, "steer": true, "side": true, "side_forward": 0.5, "charge": 0.55, "drain": 0.6, "lift": 0.6},
-	"bear": {"name": "Salmon Slam", "kind": "strike", "cooldown": 8.0, "time": 0.7,
+	"bear": {"name": "Salmon Slam", "about": "a ground pound that strikes everyone all round", "kind": "strike", "cooldown": 8.0, "time": 0.7,
 		"windup": 0.35, "range": 3.0, "arc": 360.0, "charge": 0.55, "drain": 1.0, "lift": 1.4},
-	"rhino": {"name": "Stampede", "kind": "dash", "cooldown": 8.0, "time": 0.75,
+	"rhino": {"name": "Stampede", "about": "an unsteerable charge that launches the first fighter it hits", "kind": "dash", "cooldown": 8.0, "time": 0.75,
 		"speed": 13.0, "steer": false, "stop": true, "charge": 1.0, "drain": 1.0, "lift": 1.0},
-	"elephant": {"name": "Trumpet", "kind": "strike", "cooldown": 7.0, "time": 0.75,
+	"elephant": {"name": "Trumpet", "about": "a long-range cone blast that pushes without draining balance", "kind": "strike", "cooldown": 7.0, "time": 0.75,
 		"windup": 0.4, "range": 5.0, "arc": 70.0, "charge": 0.5, "drain": 0.0, "lift": 0.5},
-	"tiger": {"name": "Pounce", "kind": "leap", "cooldown": 6.0, "time": 0.5,
+	"tiger": {"name": "Pounce", "about": "leaps 4 m and strikes all round on landing", "kind": "leap", "cooldown": 6.0, "time": 0.5,
 		"distance": 4.0, "land_arc": 360.0, "land_range": 2.0, "charge": 0.7, "drain": 1.0, "lift": 1.0},
-	"monkey": {"name": "Backflip", "kind": "leap", "cooldown": 6.0, "time": 0.55,
+	"monkey": {"name": "Backflip", "about": "jumps 4 m back, untouchable in the air", "kind": "leap", "cooldown": 6.0, "time": 0.55,
 		"distance": -4.0, "untouchable": true},
-	"crane": {"name": "Rooted Stance", "kind": "stance", "cooldown": 9.0, "time": 1.5},
-	"kangaroo": {"name": "Tail Kick", "kind": "strike", "cooldown": 6.0, "time": 0.5,
+	"crane": {"name": "Rooted Stance", "about": "1.5 s where hits drain balance but cannot move you", "kind": "stance", "cooldown": 9.0, "time": 1.5},
+	"kangaroo": {"name": "Tail Kick", "about": "a hard, flat kick in front", "kind": "strike", "cooldown": 6.0, "time": 0.5,
 		"windup": 0.25, "range": 2.4, "arc": 100.0, "charge": 0.85, "drain": 0.8, "lift": 0.3},
-	"rabbit": {"name": "Burrow", "kind": "burrow", "cooldown": 7.0, "time": 0.9,
+	"rabbit": {"name": "Burrow", "about": "moves underground, untouchable, then pops up striking", "kind": "burrow", "cooldown": 7.0, "time": 0.9,
 		"speed": 8.0, "range": 1.6, "charge": 0.35, "drain": 0.5, "lift": 2.0},
-	"mouse": {"name": "Scurry", "kind": "buff", "cooldown": 8.0, "time": 2.0,
+	"mouse": {"name": "Scurry", "about": "2 s of speed, slipping straight through fighters", "kind": "buff", "cooldown": 8.0, "time": 2.0,
 		"speed_mult": 1.6, "ghost": true},
-	"frog": {"name": "Tongue Lash", "kind": "strike", "cooldown": 7.0, "time": 0.45,
+	"frog": {"name": "Tongue Lash", "about": "pulls the first fighter in a lane toward you", "kind": "strike", "cooldown": 7.0, "time": 0.45,
 		"windup": 0.2, "range": 5.5, "arc": 0.0, "pull": true, "width": 0.6, "power": 1.0,
 		"charge": 1.0, "drain": 0.3, "lift": 0.4},
-	"duck": {"name": "Flap", "kind": "flap", "cooldown": 7.0, "time": 0.0,
+	"duck": {"name": "Flap", "about": "a steerable hop that also works mid-knockback, to save yourself", "kind": "flap", "cooldown": 7.0, "time": 0.0,
 		"lift": 8.0, "steer": 4.0},
 }
 
