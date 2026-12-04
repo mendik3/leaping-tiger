@@ -3,8 +3,7 @@
 All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the referee's spoken calls use macOS text-to-speech (see [Voice](#voice)). Regenerate everything with:
 
 ```sh
-python3 tools/audio/compose_menu_theme.py
-python3 tools/audio/compose_round_theme.py
+/usr/bin/python3 tools/audio/make_music.py   # the soundtrack; needs soundfile (Ogg) too, see Music
 python3 tools/audio/make_sfx.py
 python3 tools/audio/make_picks.py
 python3 tools/audio/make_victory.py
@@ -19,53 +18,74 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Main motif ("the Zoon call")**, in beats:
   `D5 ½ · F5 ½ · G5 1 · A5 ½ · C6 ½ · A5 1 | G5 ½ · F5 ½ · D5 2`
   Two bars of 4/4: a rising call and a falling answer. Every track quotes it, varies it or plays it in a different rhythm.
-- **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The main theme and the victory jingles are played on these Chinese instruments (plus erhu, yangqin and sheng).
+- **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
-- **Tempos:** menu and Room 96 BPM, Round 132 BPM.
+- **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
+- **Tempos:** see the [Music](#music) table (72-140 BPM).
 
 ## Music
 
-### Main theme (`menu_theme`)
+The whole soundtrack is rendered by one script, `tools/audio/make_music.py` (numpy, plus `soundfile` for the Ogg Vorbis encoder and Pillow for `--check` images; run it with `/usr/bin/python3`, which has all three):
 
-- **File:** `assets/audio/music/menu_theme.wav` (16-bit PCM, 44.1 kHz, stereo, ~8.8 MB)
-- **Script:** `tools/audio/compose_menu_theme.py` (seed 1996, byte-identical output). It imports the guzheng, pipa and dizi from `make_sfx.py` and the erhu, bell, legato contours and loudness meter from `make_victory.py`, so it sounds like the jingles and the effects.
-- **Plays:** main menu and the Room while friends wait; fades out (1.2 s) when the Match starts. Played by `Music` (`scripts/client/music.gd`) from `Client._show()`, on the `Music` audio bus at -10 dB (`Music.MENU_THEME_DB`), fading in over 1.5 s. Volume or mute: set the `Music` bus (created at start-up if the bus layout has none).
-- **Character:** light, calm but inviting; a bed under the menu UI and its muyu clicks. Long notes, no swing, no big drums.
-- **Key / tempo:** D minor pentatonic (E as a passing note only), 96 BPM, 4/4
-- **Loop:** 20 bars = 80 beats = 50.000 s = 2,205,000 samples (110,250 samples per bar). Note tails, the echo and the reverb are folded back onto the start, so the whole file loops; the `.import` sets `edit/loop_mode=2` (Forward), `loop_begin=0`, `loop_end=2205000`, and `Music` turns looping on in code if an import ever loses it.
-- **Levels:** peak -1 dBFS, RMS -13.7 dBFS, gated K-weighted loudness -10.4 dB in the file (the stingers on the same meter: `round_win` -12.5, `match_win` -14.0, victory jingles -12.5, `ui_click` -9.6). Played at -10 dB it sits at about -20, roughly 8-10 dB under the stingers and the clicks (`ui_click` plays at -3 dB). A -4 dB master dip around 3.2 kHz leaves 2-5 kHz to the effects: 0.9 % of its energy is there (`round_win` 3.3 %).
-- **Form:** Intro (bars 1-2) · A (3-10) · B (11-16) · A' (17-20)
-- **Chords:** Dm7 Csus2 | Dm7 Dm7 Csus2 Dm7 Dm7 F6 Gsus Am7 | F6 Csus2 Gsus Dm7 F6 Am7 | Dm7 Dm7 F6 Gsus
-- **Instruments:** dizi (lead in A and A', light membrane buzz, soft dotted-quarter echo), erhu (lead in B), guzheng (answers, doubling, and open-string glissandi into bars 3, 11, 17 and across the seam into bar 1), yangqin (rolling 8th-note arpeggios; a tremolo swell in B), pipa (soft rolled chords in B), sheng (a quiet reed pad in B and A'), low guzheng strings as the bass, muyu on D5 and A4, a soft tanggu-like small drum, a hand bell on D6 at each section start
-- **Motif:**
-  - bars 3-4: the Zoon call exactly, on dizi: `D5 ½ · F5 ½ · G5 1 · A5 ½ · C6 ½ · A5 1 | G5 ½ · F5 ½ · D5 2`
-  - bars 5-6: the guzheng answers with the call's rhythm, lower: `A4 ½ · C5 ½ · D5 1 · F5 ½ · G5 ½ · F5 1 | D5 ½ · C5 ½ · D5 2`
-  - bars 7-8: the dizi calls again, the rising call peaking on D6: `D5 F5 G5 A5 C6 D6 | C6 A5 G5 A5`
-  - bars 9-10: a gentle cadence on dizi: `G5 A5 G5 F5 D5 F5 G5 | A5 C6 A5 G5`
-  - bars 11-12 (B): the erhu plays the call's rhythm moved onto F, with slides: `F5 ½ · A5 ½ · C6 1 · D6 ½ · C6 ½ · A5 1`
-  - bars 17-18: dizi and guzheng play the call together, the guzheng an octave below
-  - bars 19-20: rising run to D6, then the falling answer `C6 A5 G5 D5`, and a guzheng glissando back into bar 1
+```sh
+/usr/bin/python3 tools/audio/make_music.py                 # every track (about 4 min on 6 cores)
+/usr/bin/python3 tools/audio/make_music.py dojo title      # only these
+/usr/bin/python3 tools/audio/make_music.py --list          # the tracks
+/usr/bin/python3 tools/audio/make_music.py --levels --check /tmp/music
+    # also print each stem's level and the limiter's work, and write a 25 s preview,
+    # a seam clip (last 3 s + first 3 s) and a spectrogram PNG per file to /tmp/music
+```
 
-### Round theme
+It prints an analysis of every file it wrote, decoded back from the Ogg: length, loudness, peak, the step across the loop seam against the 99.9th-percentile step inside the file, the share of energy in 2-5 kHz and below 120 Hz, the spectral centroid and the size.
 
-- **File:** `assets/audio/music/round_theme.wav` (16-bit PCM, 44.1 kHz, stereo, ~6.4 MB)
-- **Script:** `tools/audio/compose_round_theme.py` (writes this file and `round_sudden_death.wav`)
-- **Plays:** in the Arena while Fighters fight a Round, from the end of the countdown until Sudden death; loops.
-- **Key / tempo:** D minor pentatonic (E as a passing note), 132 BPM, 4/4.
-- **Loop:** 20 bars = 80 beats = 36.364 s = 1,603,636 samples (seamless; loop the whole file).
-- **Form:** A groove (bars 1-4) · Call (5-8) · B (9-12) · Echo (13-16) · Break (17-18) · Turn (19-20). Bar roots: D D C A | D F D C | F G A C | D C F A | D D G A.
-- **Instruments:** taiko, ka (rim), shime, wood block, bouncy bass, koto ostinato, bamboo flute.
-- **Motif:** the flute plays the Zoon call syncopated in bars 5-8, with the top pushed an 8th late, and leaps up to D6 the second time. The koto plays it straight an octave down in bars 13-14, and the flute answers in double time in bars 15-16. In the Break (17-18) the whole band hits it as dotted-8th stabs.
+### How it is made
 
-### Round theme: Sudden death
+- **Toolkit** (top half of the script). Plucked strings are Karplus-Strong, vectorised a period at a time, retuned exactly by a variable-rate read that also carries bends and vibrato: **guzheng** (bright fingerpick, long ring, pressed bends *an yin*, shaking tremolo *yao zhi*, glissandi along the open strings), **pipa** (hard plectrum near the bridge, short twangy ring, the *lunzhi* five-finger tremolo fed back into the ringing string), **yangqin** (hammered, two detuned strings per course) and **ruan** (round low bass). Bowed and blown leads are rendered a phrase at a time from a pitch contour (portamento between legato notes, slides, grace notes, trills, falls, delayed vibrato, a little human drift) and a bow or breath envelope (swells through long notes, a dip at each bow change or tongued note): **erhu** (additive saw-like spectrum with jittering upper harmonics, bow noise and a scratch at each new bow, snakeskin body formants around 750 Hz and 1.6 kHz in its EQ), **dizi** (breathy tone plus the buzzing *dimo* membrane's bright partials, chiff on tongued notes), **xiao** (soft, breathier, no membrane). Pads: **sheng** (free-reed mouth organ) and a soft string ensemble. Percussion: **dagu**/taiko (pitch-settling membrane with inharmonic modes, stick crack, skin slap), **tanggu**, **paigu** (small tuned drums), rim, **bangu** clapper, **muyu**, tuned bamboo knocks, **bo** small cymbals open and choked, **nao** crash, Peking-opera **xiaoluo** (slides up) and **daluo** (slides down), a big **chau gong** whose high partials bloom in, bell chimes, a singing bowl, rolls. Beds: wind gusts, water bubbles.
+- **Mix.** Each instrument plays into a stem with its own pan, zero-phase EQ, optional soft clip (the drums) and reverb send; one synthetic stereo hall per track (early reflections plus decorrelated noise decaying faster in the highs) is convolved with the sends. Everything wraps around the loop end and the reverb is a circular convolution, so note tails, gong decays and the reverb fold back onto the start and **every loop is seamless by construction** (the script's seam check confirms it on the decoded file).
+- **Master.** High-pass at 32 Hz, a -2.5 dB dip around 3 kHz (1.6 octaves) so the sound effects keep 2-5 kHz, a touch of air; gain to **-14 LUFS** (gated K-weighted loudness, BS.1770-style) and a look-ahead limiter (never lets a peak through) to -2.5 dBFS, so the decoded Ogg peaks at -1 dBFS or lower. Ogg Vorbis at libsndfile compression 0.66 (about 115 kbps).
+- **Music.** Every track uses the same five notes, the F-gong pentatonic (F G A C D), so the tuned sound effects (hit notes, stingers, jingles, all D minor pentatonic) always fit, but centres it on a different mode: **gong** F, **shang** G, **jue** A, **zhi** C or **yu** D. Each Arena track quotes the Zoon call, moved along the scale into its mode, in call-and-response between two instruments, with variations (ornaments, octave doublings, double time). Scores are plain data: `"D5:.5 F5:.5 G5 A5:.5 C6:.5 A5 | G5:.5 F5:.5 D5:2 -"`, note:beats with flags for slides, graces, trills, tremolo, bends and staccato. Fixed seeds: the same numpy renders the same audio (libsndfile may change the Ogg's bytes, not its sound).
 
-- **File:** `assets/audio/music/round_sudden_death.wav` (~6.4 MB)
-- **Script:** `tools/audio/compose_round_theme.py`
-- **Plays:** in place of the Round theme once Sudden death starts (`SUDDEN_DEATH_AT`); loops.
-- **Key / tempo / loop:** identical to the Round theme, and lines up bar for bar with `round_theme.wav`.
-- **What changes:** the same drums, koto and harmony, plus odaiko on every beat, shime 16ths, driving 8th-note bass, a koto tremolo climbing D5 → F5 → G5 → A5 across each 4-bar phrase and a taiko roll at each phrase end.
-- **Motif:** the flute plays the call an octave up (D6-C7) nearly every bar, often in double time, and the Break stabs are an octave up.
-- **Crossfade:** both files share one master gain. Start the Sudden death track at the Round theme's current playback position (same sample offset) and crossfade over 1-2 bars (1.8-3.6 s); never restart it from 0.
+### Tracks
+
+All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the whole file (`loop_begin` 0, loop end = end of file; the `.import` sets `loop=true`, `loop_offset=0` and the BPM/beat count, and `MusicPlayer` turns looping on in code too). Loudness is the gated K-weighted loudness of the decoded file, peak its decoded sample peak.
+
+| File | Plays | Mode, tempo, form | Length | Loudness, peak | Instruments and character | The Zoon call |
+|---|---|---|---|---|---|---|
+| `title.ogg` | Main menu (main/title theme) | D yu, 100 BPM, 32 bars: A (1-8) · B (9-16) · A' (17-24) · stab break (25-30) · roll and glissando back to the top (31-32) | 76.8 s | -14.0 LUFS, -1.7 dBFS | Heroic. Erhu and dizi in octaves over a dagu/tanggu march, pipa 8th-note ostinato, ruan bass, strings; B is a guzheng/dizi call-and-response over guzheng arpeggios; sheng and bo in A'; a big gong at bars 1 and 17 | Bars 1-2 exactly (`D5 F5 G5 A5 C6 A5 \| G5 F5 D5`), answered a step lower, then rising to F6; in B the guzheng plays it moved to F gong and C zhi; bars 25-28 the band hits its rhythm as stabs |
+| `select.ogg` | The Room (character select) | D yu, 112 BPM, 28 bars: intro · A · B · A' | 60.0 s | -14.1 LUFS, -1.4 dBFS | Light and bouncy, a bed under the UI: pipa ostinato, ruan bass, muyu 8ths, tanggu, rim; guzheng and dizi trade phrases | Guzheng plays it, dizi answers; the guzheng plays it again from G, the pipa doubles it in A' |
+| `victory.ogg` | Once, 3 s after a Match is won | F gong, 112 BPM, one-shot | 8.6 s | -14.0 LUFS, -1.8 dBFS | Fanfare: nao crash and dagu roll, dizi and erhu in octaves with pipa and a dagu hit per note, a big gong, guzheng glissando and sheng chord under the held top note; fades out by the end | Moved to F gong and lifted: `F5 G5 A5 C6 D6 C6 \| D6 F6 G6 F6` (held) |
+| `dojo.ogg` | Dojo | D yu, 108 BPM, 32 bars: groove (1-4) · A pipa (5-12) · B erhu (13-20) · A' pipa + dizi (21-28) · drill break (29-32) | 71.1 s | -14.1 LUFS, -1.3 dBFS | Disciplined: dagu/tanggu pattern with rim 8ths and muyu, crisp pipa lead with tremolo phrase ends, erhu answers, pipa tremolo dyads in B; the break is unison stabs and dagu rolls | Pipa plays it with repeated 8ths, the erhu answers each phrase end; the drill break is its rhythm |
+| `zen_garden.ogg` | Zen Garden | F gong, 72 BPM, 20 bars | 66.7 s | -14.1 LUFS, -2.0 dBFS | Calm and sparse: rolling guzheng arpeggios and glissandi, a soft xiao, guzheng solo with pressed bends and tremolo, a singing bowl every 8 bars, soft tanggu heartbeat, the odd muyu, wind in the pines | Guzheng solo, bars 13-16, in F gong (`F5 G5 A5 C6 D6 C6 \| A5 G5 F5`) |
+| `frozen_pond.ogg` | Frozen Pond | A jue, 84 BPM, 24 bars | 68.6 s | -14.0 LUFS, -2.0 dBFS | Crystalline and airy: yangqin 16th-note glitter high up, glassy bell chimes, a high sheng haze, high wind; dizi melody, a xiao coda; soft tanggu and a small bo | Yangqin, bars 13-16, in A jue (`A5 C6 D6 F6 G6 F6 \| D6 C6 A5`), guzheng an octave below |
+| `bamboo_grove.ogg` | Bamboo Grove | G shang, 96 BPM, 28 bars | 70.0 s | -14.1 LUFS, -2.2 dBFS | Flutes and wood: dizi calls and the xiao answers, tuned bamboo knocks in 3-3-2, muyu, soft tanggu, offbeat guzheng, ruan; wind gusts with clattering bamboo chimes every 4 bars | Dizi in G shang (`G5 A5 C6 D6 F6 D6 \| C6 A5 G5`), xiao answers below |
+| `tea_house_roof.ogg` | Tea House Roof | F gong, 126 BPM, 36 bars: intro · A pipa · B dizi + pipa licks · A' · chase | 68.6 s | -14.2 LUFS, -1.1 dBFS | Playful and jaunty: dotted, partly staccato pipa tune, dizi trills and graces, oom-pah ruan bass, offbeat guzheng chords, muyu off-beats, bangu clapper, choked bo on 2 and 4; a pipa/dizi chase at the end | Pipa in F gong with dotted rhythms; the chase tosses its fragments between pipa and dizi |
+| `hot_spring.ogg` | Hot Spring | C zhi, 88 BPM, 24 bars, swung 8ths | 65.5 s | -14.1 LUFS, -2.0 dBFS | Warm, relaxed groove: low warm erhu, lazy syncopated ruan bass, yangqin comping, soft tanggu and ghosted paigu, sheng cushion, bubbles | Guzheng, bars 13-16, in C zhi (`C5 D5 F5 G5 A5 G5 \| F5 D5 C5`) |
+| `volcano_rim.ogg` | Volcano Rim | D yu, 140 BPM, 40 bars: drums (1-4) · A low erhu · B · A' (erhu in octaves) · climb (29-36) · drums (37-40) | 68.6 s | -14.1 LUFS, -1.8 dBFS | Heavy and intense: low dagu and dagu war patterns, running paigu, chugging low pipa fifths, ruan 8ths, big gongs, a daluo opera gong sagging down and nao crashes; a growling low erhu that climbs to D6 near the end | The low erhu plays it on D4 (bars 9-10); the climb sequences it up by step |
+| `lantern_raft.ogg` | Lantern Raft | C zhi, 116 BPM, 32 bars: intro · A dizi · B erhu · A' · tag | 66.2 s | -14.0 LUFS, -2.1 dBFS | Festival night: lion-dance dagu and tanggu, choked bo on the off-beats, xiaoluo on the beats, big gongs every 8 bars, bright dizi tune with yangqin doubling, erhu and pipa tremolo in B, sheng, lantern bells | Dizi in C zhi an octave up (`C6 D6 F6 G6 A6 G6 \| F6 D6 C6`) |
+
+| Sudden death layer | Flavour | Loudness alone, peak |
+|---|---|---|
+| `dojo_sd.ogg` | drive | -15.6 LUFS, -2.2 dBFS |
+| `zen_garden_sd.ogg` | calm | -14.8 LUFS, -3.3 dBFS |
+| `frozen_pond_sd.ogg` | calm | -15.2 LUFS, -3.3 dBFS |
+| `bamboo_grove_sd.ogg` | drive | -15.2 LUFS, -2.2 dBFS |
+| `tea_house_roof_sd.ogg` | drive | -14.8 LUFS, -1.8 dBFS |
+| `hot_spring_sd.ogg` | calm, swung | -15.0 LUFS, -3.5 dBFS |
+| `volcano_rim_sd.ogg` | war | -15.8 LUFS, -3.1 dBFS |
+| `lantern_raft_sd.ogg` | drive | -16.5 LUFS, -2.8 dBFS |
+
+Total: 19 files, 18.7 MB.
+
+### Sudden death layers
+
+Every Arena track has a layer `<arena>_sd.ogg`, exactly as long, built on the same bar roots, so it plays in lockstep with its track (`MusicPlayer` puts both in one `AudioStreamSynchronized`) and fades in over 3 s when Sudden death starts (`LAYER_IN`), out over 1.5 s when the next Round starts. It is scaled so track + layer is **2.5 dB louder** than the track alone (`SD_LIFT`). What it adds: double-time dagu, running paigu 16ths, choked bo on the off-beats, a nao crash on each 4-bar phrase, a dagu roll into the next phrase, a tremolo (pipa, or yangqin in the calm Arenas) climbing a scale step every bar across each phrase, and a driving 8th-note ruan pulse on the root. Flavours: **calm** (Zen Garden, Frozen Pond, Hot Spring: tanggu instead of dagu, lighter patterns, yangqin tremolo, softer pulse; Hot Spring's is swung like its track), **war** (Volcano Rim: low dagu, busier pattern, a big gong every phrase), **drive** (the rest).
+
+### Playback (`MusicPlayer`, `scripts/client/music_player.gd`)
+
+- Plays on the **`Music`** bus (created at start-up if the bus layout has none; a settings menu only has to set that bus). Tracks play at **-8 dB** (`TRACK_DB`), so the -14 LUFS files sit about 8 dB under the stingers and hits; the victory fanfare at -5 dB (`VICTORY_DB`).
+- Two decks crossfade over 1.6 s (`CROSSFADE`). `Client._show()` calls `follow_screen()`: the **main menu** plays `title`, the **Room** plays `select`; in a **Match** every snapshot calls `arena(arena_id, sudden_death)`, which crossfades to the Arena's track (from `select`, or between Rounds if the Arena changes) and fades its Sudden death layer in or out with the snapshot's `sd` flag. The track keeps running across Rounds.
+- **Ducking** (`duck(seconds, dB)`, -8 dB by default, 0.12 s down, 0.9 s back): 2.5 s at -5 dB under each Round's run-in and banner, 1.2 s under Hajime, 2.5 s under the Sudden death stinger, 3 s under a Round win, 1.5 s under a Draw, and 1.8 s under the splat gag (half as deep for the small corner one).
+- **Match won:** the Arena track fades out over 0.6 s while `match_win` and the winner's victory jingle play; 3 s later (`VICTORY_DELAY`) the `victory` fanfare plays once. If the Room appears while it still plays, `select` starts when it ends; the Arena is ignored until the next Match starts.
 
 ## Sound effects
 
