@@ -49,6 +49,7 @@
  "flat": [],
  "fur": [
   "feather_white",
+  "feather_edge",
   "feather_black",
   "robe",
   "robe_fold",
@@ -69,7 +70,7 @@
   "wing_r"
  ],
  "sash_built": true,
- "tris": 12084,
+ "tris": 16444,
  "variant": "kungfu",
  "wiggles": {
   "wiggle_plumes": {
