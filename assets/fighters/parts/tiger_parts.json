@@ -1,0 +1,147 @@
+{
+ "acc_tris": 2252,
+ "animal": "tiger",
+ "club": {
+  "grip": [
+   0,
+   0,
+   0
+  ],
+  "kind": "driver",
+  "note": "gold head toe-out to +X, crown flame faces +Y (up)",
+  "reach": 1.9,
+  "tip_z": -1.9
+ },
+ "club_tris": 1128,
+ "materials": [
+  "cloth_cream",
+  "cloth_crimson",
+  "enamel_flame",
+  "gold",
+  "golf_ball",
+  "ink",
+  "leather_ivory"
+ ],
+ "parts": {
+  "acc_charm": {
+   "attach": "Body",
+   "materials": [
+    "cloth_crimson",
+    "gold",
+    "golf_ball"
+   ],
+   "note": "hangs off the slot-colour sash; the sash itself stays the game's",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 272
+  },
+  "acc_glove_l": {
+   "attach": "arm_l",
+   "materials": [
+    "cloth_crimson",
+    "gold",
+    "ink",
+    "leather_ivory"
+   ],
+   "note": "golf glove on the lead paw; claws poke through",
+   "pivot_pos": [
+    -0.4129,
+    1.2606,
+    -0.055
+   ],
+   "tris": 384
+  },
+  "acc_headband": {
+   "attach": "Body",
+   "materials": [
+    "cloth_cream",
+    "cloth_crimson",
+    "enamel_flame",
+    "gold"
+   ],
+   "note": "replaces the code headband and its red brow jewel",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 568
+  },
+  "acc_headband_tails": {
+   "attach": "wiggle_band",
+   "materials": [
+    "cloth_cream",
+    "cloth_crimson"
+   ],
+   "note": "sways like the code headband's tails",
+   "pivot_pos": [
+    0.0,
+    1.8847,
+    0.3871
+   ],
+   "tris": 80
+  },
+  "acc_medal": {
+   "attach": "Body",
+   "materials": [
+    "cloth_crimson",
+    "enamel_flame",
+    "gold"
+   ],
+   "note": "replaces the code medal and ribbon",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 432
+  },
+  "acc_tail_ring": {
+   "attach": "wiggle_tail",
+   "materials": [
+    "cloth_crimson",
+    "gold"
+   ],
+   "note": "the code tail's sway pivot",
+   "pivot_pos": [
+    0.0,
+    0.515,
+    0.4675
+   ],
+   "tris": 140
+  },
+  "acc_wrap_r": {
+   "attach": "arm_r",
+   "materials": [
+    "cloth_cream",
+    "cloth_crimson"
+   ],
+   "note": "replaces the code red wrist tape",
+   "pivot_pos": [
+    0.4129,
+    1.2606,
+    -0.055
+   ],
+   "tris": 376
+  },
+  "prop_tee": {
+   "attach": "Body",
+   "materials": [
+    "cloth_crimson",
+    "enamel_flame",
+    "golf_ball"
+   ],
+   "note": "select screen: sits on the ground in front of the crouch",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 208
+  }
+ },
+ "prop_tris": 208
+}

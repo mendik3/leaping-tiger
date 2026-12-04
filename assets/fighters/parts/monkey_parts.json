@@ -1,0 +1,128 @@
+{
+ "acc_tris": 2214,
+ "animal": "monkey",
+ "club": {
+  "grip": [
+   0,
+   0,
+   0
+  ],
+  "kind": "staff",
+  "note": "red tassel hangs below (-Y) from the butt cap",
+  "reach": 1.9,
+  "tip_z": -1.9
+ },
+ "club_tris": 1590,
+ "materials": [
+  "banana",
+  "banana_stem",
+  "cloth_cream",
+  "cloth_red",
+  "cloud_cream",
+  "gold",
+  "jewel_red"
+ ],
+ "parts": {
+  "acc_banana": {
+   "attach": "Body",
+   "materials": [
+    "banana",
+    "banana_stem"
+   ],
+   "note": "tucked under the slot-colour sash",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 104
+  },
+  "acc_bracer_l": {
+   "attach": "arm_l",
+   "materials": [
+    "cloth_cream",
+    "cloth_red",
+    "gold"
+   ],
+   "note": "over the code gold bracelet",
+   "pivot_pos": [
+    -0.3825,
+    1.256,
+    -0.055
+   ],
+   "tris": 362
+  },
+  "acc_bracer_r": {
+   "attach": "arm_r",
+   "materials": [
+    "cloth_cream",
+    "cloth_red",
+    "gold"
+   ],
+   "note": "over the code gold bracelet",
+   "pivot_pos": [
+    0.3825,
+    1.256,
+    -0.055
+   ],
+   "tris": 362
+  },
+  "acc_circlet": {
+   "attach": "Body",
+   "materials": [
+    "gold",
+    "jewel_red"
+   ],
+   "note": "replaces the code circlet torus and its temple studs",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 672
+  },
+  "acc_tail_ring": {
+   "attach": "wiggle_tail",
+   "materials": [
+    "cloth_red",
+    "gold"
+   ],
+   "note": "the code tail's sway pivot",
+   "pivot_pos": [
+    0.0,
+    0.3708,
+    0.495
+   ],
+   "tris": 140
+  },
+  "acc_vest_cloud": {
+   "attach": "Body",
+   "materials": [
+    "cloud_cream",
+    "gold"
+   ],
+   "note": "embroidery on the code vest's back",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 574
+  },
+  "prop_cloud": {
+   "attach": "Body",
+   "materials": [
+    "cloud_cream",
+    "gold"
+   ],
+   "note": "select screen: under the feet, the hop's landing",
+   "pivot_pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 568
+  }
+ },
+ "prop_tris": 568
+}
