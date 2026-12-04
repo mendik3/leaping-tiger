@@ -260,6 +260,8 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		back := Vector2.ZERO) -> String:
 	if is_ally(f, o):
 		return ""  # a teammate's strike passes through: no hit, no parry
+	if o.is_dancing():
+		return _lotus_counter(f, o)
 	if o.is_parrying():
 		var push := back if back.length_squared() > 0.0 else -dir
 		f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * twists.knock_mult())
@@ -324,6 +326,12 @@ func _signature(f: Fighter) -> void:
 	match f.sig_kind():
 		"clone":
 			_clone_spin(f, impact_wave)
+			return
+		"bounce":
+			_bounce_landing(f, impact_wave)
+			return
+		"flurry":
+			_flurry_strike(f, impact_wave)
 			return
 		"strike":
 			_sig_fx(f, "pull" if bool(s.get("pull", false)) else "strike", impact_wave)
@@ -532,6 +540,91 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 	o.launch(Vector3(n.x * speed, speed * float(w["lift"]), n.y * speed))
 	events.append({"t": "shove", "by": f.id, "to": o.id, "x": o.pos.x, "z": o.pos.z, "k": k})
 	return true
+
+
+# --- Bounce Bounce Pounce (Tiger) ---------------------------------------------
+
+## A hop of f's Bounce Bounce Pounce landed (f.bounce_landed): every fighter
+## within that hop's range all round is struck away from it, with that hop's
+## charge, drain and lift (a Parry turns it back, which ends the chain). Only
+## the last landing, the big one, brings the Shockwave w.
+func _bounce_landing(f: Fighter, w: Dictionary) -> void:
+	var hops: Array = f.signature().get("hops", [])
+	var i := f.bounce_landed
+	if i < 0 or i >= hops.size():
+		return
+	var h: Dictionary = hops[i]
+	var last := i == hops.size() - 1
+	var wave: Dictionary = w if last else {}
+	_sig_fx(f, "pounce" if last else "bounce", wave)
+	(events.back() as Dictionary)["n"] = i
+	var reach := float(h["range"])
+	var struck := _area(f, reach, 360.0, float(h["charge"]), float(h["drain"]), float(h["lift"]))
+	var cut := hazard.swept(self, f, reach, 180.0, 0.0, Rules.STALK_CUT_SIGNATURE if last else Rules.STALK_CUT_SWING)
+	if not wave.is_empty() and f.state != Fighter.State.KNOCKBACK:
+		_shockwave(f, wave, struck, cut)
+
+
+# --- Lotus Dance (Crane) ------------------------------------------------------
+
+## f's strike reached o in its Lotus Dance (glossary): turned back like a
+## Parry, but for the whole dance and without ending it. f is spun round and
+## flung away from o, `swirl` degrees round in the turn of the dance, with the
+## dance's own charge, power, drain and lift (a Smash at zero balance, like a
+## parry's push-back); o loses nothing. Returns PARRIED.
+func _lotus_counter(f: Fighter, o: Fighter) -> String:
+	var s := o.signature()
+	var away := Vector2(f.pos.x - o.pos.x, f.pos.z - o.pos.z)
+	if away.length() < 0.01:
+		away = -f.facing
+	away = away.normalized().rotated(deg_to_rad(float(s.get("swirl", 0.0))))
+	if f.is_flash_cutting():
+		f.flash_cut_caught()  # caught mid-dash, so the fling can land
+	f.apply_hit(away, float(s.get("charge", 0.5)), float(s.get("power", 1.0)) * twists.knock_mult(),
+		float(s.get("drain", 1.0)), float(s.get("lift", 1.0)))
+	events.append({"t": "lotus", "by": o.id, "to": f.id, "x": f.pos.x, "z": f.pos.z,
+		"lx": o.pos.x, "lz": o.pos.z, "smash": f.smashed})
+	return PARRIED
+
+
+# --- Pouch Punch (Kangaroo) ---------------------------------------------------
+
+## A blow of f's Pouch Punch lands (f.flurry_blow): every fighter within its
+## range and arc of f's facing is struck away from f, with the blow's charge,
+## fixed power, drain and lift. The jabs barely move anyone, so the next one
+## still reaches; the last blow is the double kick, which launches and brings
+## the Shockwave w. A Parry turns a blow back, which ends the flurry.
+func _flurry_strike(f: Fighter, w: Dictionary) -> void:
+	var blows: Array = f.signature().get("blows", [])
+	var i := f.flurry_blow
+	if i < 0 or i >= blows.size():
+		return
+	var b: Dictionary = blows[i]
+	var kick := i == blows.size() - 1
+	var wave: Dictionary = w if kick else {}
+	_sig_fx(f, "kick" if kick else "punch", wave)
+	(events.back() as Dictionary)["n"] = i
+	var reach := float(b["range"])
+	var arc := float(b["arc"])
+	var struck := {}
+	for id in fighters:
+		var o: Fighter = fighters[id]
+		if not _can_reach(f, o):
+			continue
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		var dist := d.length()
+		if dist > reach + o.stat("radius"):
+			continue
+		if dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > arc * 0.5:
+			continue
+		struck[o.id] = true
+		if _strike(f, o, d if dist > 0.01 else f.facing, float(b["charge"]), float(b["power"]) * f.stat("power"),
+				float(b["drain"]), float(b["lift"]), true) == PARRIED:
+			break
+	_hit_clones(f, reach, arc)
+	var cut := hazard.swept(self, f, reach, arc * 0.5, 0.0, Rules.STALK_CUT_SIGNATURE if kick else Rules.STALK_CUT_SWING)
+	if not wave.is_empty() and f.state != Fighter.State.KNOCKBACK:
+		_shockwave(f, wave, struck, cut)
 
 
 # --- Hair Clone (glossary: Hair Clone, ADR 0008) ------------------------------

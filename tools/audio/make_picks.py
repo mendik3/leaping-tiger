@@ -205,7 +205,7 @@ def monkey(rng: np.random.Generator) -> np.ndarray:
 
 def crane(rng: np.random.Generator) -> np.ndarray:
     """Crane call: a bugling "kr-KROO" pair (f0 430 then 520 Hz) with the crane's
-    rolling rattle, and a single wind-chime D6 (Rooted Stance)."""
+    rolling rattle, and a single wind-chime D6."""
     total = 0.78
     call = silence(total)
     for at, length, pts, gain in [(0.0, 0.1, [(0, 410), (0.1, 440)], 0.7),
@@ -223,7 +223,7 @@ def crane(rng: np.random.Generator) -> np.ndarray:
 
 def kangaroo(rng: np.random.Generator) -> np.ndarray:
     """Boing and grunt: a jaw-harp spring "boyoyoing" (the hop) and a punchy
-    "hup!" grunt at 270 Hz on the landing, with a leather smack (Tail Kick)."""
+    "hup!" grunt at 270 Hz on the landing, with a leather smack."""
     total = 0.68
     call = silence(total)
     place(call, boing(rng, 0.3), 0.0, 0.8)
