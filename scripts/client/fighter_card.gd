@@ -50,14 +50,14 @@ func setup(animal_name: String, make_model: Callable) -> void:
 	var name_label := Label.new()
 	name_label.text = animal.capitalize()
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size", 20)
+	name_label.add_theme_font_size_override("font_size", 23)
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(name_label)
 	var arch := Label.new()
 	arch.text = Rules.archetype_of(animal).capitalize()
 	arch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	arch.add_theme_font_size_override("font_size", 13)
-	arch.add_theme_color_override("font_color", Color(UiStyle.INK, 0.6))
+	arch.add_theme_font_size_override("font_size", 17)
+	arch.add_theme_color_override("font_color", Color(UiStyle.INK, 0.75))
 	arch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(arch)
 

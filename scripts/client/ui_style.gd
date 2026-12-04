@@ -35,7 +35,7 @@ static func brush_font() -> SystemFont:
 static func panel_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = brush_font()
-	t.default_font_size = 18
+	t.default_font_size = 21
 	var panel := _box(PAPER, PAPER_EDGE, 3, 10)
 	panel.content_margin_left = 28
 	panel.content_margin_right = 28
@@ -75,10 +75,14 @@ static func panel_theme() -> Theme:
 	return t
 
 
-## The HUD theme: the brush font only; HUD labels set their own colours.
+## The HUD theme: the brush font, a size that reads over the Arena and a dark
+## outline on labels; HUD labels set their own colours.
 static func hud_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = brush_font()
+	t.default_font_size = 22
+	t.set_constant("outline_size", "Label", 6)
+	t.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.85))
 	return t
 
 

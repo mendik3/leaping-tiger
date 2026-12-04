@@ -1678,7 +1678,7 @@ func _build_ui() -> void:
 	title.add_theme_color_override("font_color", UiStyle.LACQUER)
 	title.add_theme_constant_override("outline_size", 6)
 	title.add_theme_color_override("font_outline_color", UiStyle.GOLD)
-	_label(box, "Knock your friends off the arena.", 18)
+	_label(box, "Knock your friends off the arena.", 22)
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Your name"
 	_name_edit.text = "Player%d" % _rng.randi_range(10, 99)
@@ -1705,21 +1705,21 @@ func _build_ui() -> void:
 	join.text = "Join room"
 	join.pressed.connect(func() -> void: _connect("join"))
 	join_row.add_child(join)
-	_status = _label(box, "", 14)
+	_status = _label(box, "", 18)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
 
 	var lbox := _centered_box(layer)
 	_lobby = lbox.get_parent().get_parent() as Control
 	_lobby.theme = UiStyle.panel_theme()
-	_lobby_title = _label(lbox, "Room", 40)
+	_lobby_title = _label(lbox, "Room", 46)
 	_lobby_title.add_theme_color_override("font_color", UiStyle.LACQUER)
-	_label(lbox, "Share the code with friends: 2–4 players.", 14)
+	_label(lbox, "Share the code with friends: 2–4 players.", 19)
 	# Two columns: the room's players and settings, and the fighter select.
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 20)
 	lbox.add_child(columns)
 	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(260, 0)
+	side.custom_minimum_size = Vector2(290, 0)
 	side.add_theme_constant_override("separation", 10)
 	columns.add_child(side)
 	_fighter_select = FighterSelect.new()
@@ -1729,7 +1729,7 @@ func _build_ui() -> void:
 		_sfx.play("ui_click")
 		Net.set_animal.rpc_id(1, a))
 	lbox = side
-	_lobby_players = _label(lbox, "", 18)
+	_lobby_players = _label(lbox, "", 21)
 	_lobby_players.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_arena_select = OptionButton.new()
 	_arena_choices = [Rules.RANDOM_ARENA]
@@ -1761,13 +1761,13 @@ func _build_ui() -> void:
 	_hud_rows = VBoxContainer.new()
 	_hud_rows.position = Vector2(16, 16)
 	_hud.add_child(_hud_rows)
-	_hud_top = _label(_hud, "", 22)
+	_hud_top = _label(_hud, "", 30)
 	_hud_top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_hud_top.offset_top = 12
 	_hud_top.add_theme_constant_override("outline_size", 8)
 	_hud_top.add_theme_color_override("font_outline_color", UiStyle.INK)
 	_hud_top.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hud_msg = _label(_hud, "", 54)
+	_hud_msg = _label(_hud, "", 64)
 	_hud_msg.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_hud_msg.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hud_msg.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -1778,18 +1778,18 @@ func _build_ui() -> void:
 	_charge_bar.show_percentage = false
 	_charge_bar.add_theme_stylebox_override("fill", UiStyle.bar_fill(UiStyle.GOLD))
 	_charge_bar.add_theme_stylebox_override("background", UiStyle.bar_back())
-	_charge_bar.custom_minimum_size = Vector2(240, 14)
+	_charge_bar.custom_minimum_size = Vector2(320, 18)
 	_charge_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_charge_bar.offset_top = -60
-	_charge_bar.offset_bottom = -46
-	_charge_bar.offset_left = -120
-	_charge_bar.offset_right = 120
+	_charge_bar.offset_top = -70
+	_charge_bar.offset_bottom = -52
+	_charge_bar.offset_left = -160
+	_charge_bar.offset_right = 160
 	_hud.add_child(_charge_bar)
-	_sig_label = _label(_hud, "", 16)
+	_sig_label = _label(_hud, "", 23)
 	_sig_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_sig_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_sig_label.offset_top = -96
-	_sig_label.offset_bottom = -70
+	_sig_label.offset_top = -112
+	_sig_label.offset_bottom = -78
 	_sig_label.add_theme_constant_override("outline_size", 6)
 	_sig_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_flash_rect = ColorRect.new()
@@ -1801,11 +1801,13 @@ func _build_ui() -> void:
 	_hud.add_child(_parry_cue)
 	_hajime_cue = HajimeCue.new()
 	_hud.add_child(_hajime_cue)
-	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift / right mouse: parry (tap just before a swing lands)  ·  E / Q / middle mouse: signature", 13)
-	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	help.offset_left = 16
-	help.offset_top = -30
-	help.modulate = Color(1, 1, 1, 0.7)
+	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift / right mouse: parry (tap just before a swing lands)  ·  E / Q / middle mouse: signature", 17)
+	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	help.offset_top = -36
+	help.offset_bottom = -10
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	help.modulate = Color(1, 1, 1, 0.85)
 
 
 func _rebuild_hud_rows() -> void:
@@ -1818,17 +1820,17 @@ func _rebuild_hud_rows() -> void:
 		row.add_theme_constant_override("separation", 8)
 		var swatch := ColorRect.new()
 		swatch.color = slot_colors[_slot_of(id) % slot_colors.size()]
-		swatch.custom_minimum_size = Vector2(14, 14)
+		swatch.custom_minimum_size = Vector2(18, 18)
 		row.add_child(swatch)
 		var stars := "●".repeat(int(p["wins"])) + "○".repeat(maxi(0, Rules.WINS_TO_MATCH - int(p["wins"])))
 		var name_label := Label.new()
 		name_label.text = "%s  %s" % [stars, p["name"]]
-		name_label.custom_minimum_size = Vector2(170, 0)
+		name_label.custom_minimum_size = Vector2(230, 0)
 		row.add_child(name_label)
 		var bar := ProgressBar.new()
 		bar.max_value = Rules.BALANCE_MAX
 		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(140, 12)
+		bar.custom_minimum_size = Vector2(190, 16)
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var fill := StyleBoxFlat.new()
 		fill.bg_color = swatch.color
