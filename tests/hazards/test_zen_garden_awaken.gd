@@ -39,7 +39,13 @@ func test_what_counts_as_a_dash() -> void:
 	t.check(not PropAwakening.is_dashing(f), "Tiger's Pounce (a leap) is not")
 	f.state = Fighter.State.KNOCKBACK
 	t.check(not PropAwakening.is_dashing(f), "flying from a hit is not")
-	t.check(PropAwakening.EXTRA_DASH_STATES.size() > 0, "the hook for more dash states is there (%s)" % [PropAwakening.EXTRA_DASH_STATES])
+	f.state = Fighter.State.FLASH_CUT
+	t.check(PropAwakening.is_dashing(f), "a Flash Cut is")
+	f.state = Fighter.State.FLASH_CUT_RECOVERY
+	f.cutting = true
+	t.check(PropAwakening.is_dashing(f), "so is the tick a solid stopped the Flash Cut (cutting)")
+	f.cutting = false
+	t.check(not PropAwakening.is_dashing(f), "but not the recovery after it")
 	t.done()
 
 
@@ -246,12 +252,12 @@ func test_bots_dash_through_props_lined_up() -> void:
 	for seed_value in [11, 22, 33]:
 		var s := _lined(3.0)
 		var brain := BotBrain.new(seed_value)
-		for k in 45:
+		for k in 120:
 			s.step({1: brain.think_in_sim(s, 1)})
 			if not Kit.of(s.events, "prop_wake").is_empty():
 				woke += 1
 				break
-	t.check(woke >= 2, "%d of 3 bots woke the stone within 1.5 s" % woke)
+	t.check(woke >= 2, "%d of 3 bots woke the stone within 4 s" % woke)
 	var none := Kit.sim(ID, [Vector3(-4, 0, -4), Vector3(-4, 0, 1)])
 	var brain2 := BotBrain.new(5)
 	var ev: Array = []
@@ -259,4 +265,16 @@ func test_bots_dash_through_props_lined_up() -> void:
 		none.step({1: brain2.think_in_sim(none, 1)})
 		ev.append_array(none.events)
 	t.check(Kit.of(ev, "prop_wake").is_empty(), "with nothing lined up it just fights")
+	t.done()
+
+
+func test_flash_cut_through_wakes_the_stone() -> void:
+	print("zen garden stone: a Flash Cut slices straight through the stone and wakes it")
+	var s := _lined(0.0)
+	(s.fighters[2] as Fighter).pos = Vector3(-5, 0, -4)
+	var evs := Kit.flash_cut(s, 1, Vector2(1, 0), 10)
+	t.check(not Kit.of(evs, "flash_cut").is_empty(), "the Flash Cut ran")
+	var wakes := Kit.of(evs, "prop_wake", "stone")
+	t.check(wakes.size() == 1 and int(wakes[0]["by"]) == 1, "and woke the stone (%s)" % [wakes])
+	t.check((s.fighters[1] as Fighter).pos.x > _c().x + 1.0, "passing through it")
 	t.done()

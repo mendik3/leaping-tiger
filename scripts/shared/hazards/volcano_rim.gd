@@ -250,7 +250,7 @@ func _wake_rocks(sim: RoundSim) -> void:
 		if not is_solid(i) or is_fusing(i):
 			continue
 		var c: Vector2 = Rules.VOLCANO_ROCK_SPOTS[i]
-		var by := _wake.dasher_through(sim, c, Rules.VOLCANO_ROCK_RADIUS)
+		var by := _wake.dasher_through(sim, c, Rules.VOLCANO_ROCK_RADIUS, 0.0, true, true)
 		if by == null:
 			continue
 		var to := PropAwakening.nearest_opponent(sim, by, c)

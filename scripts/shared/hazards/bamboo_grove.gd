@@ -148,7 +148,7 @@ func _wake_stalks(sim: RoundSim) -> void:
 		if not is_standing(i):
 			continue
 		var c: Vector2 = Rules.STALK_SPOTS[i]
-		var by := _wake.dasher_through(sim, c, Rules.STALK_RADII[i])
+		var by := _wake.dasher_through(sim, c, Rules.STALK_RADII[i], 0.0, true, true)
 		if by == null:
 			continue
 		var to := PropAwakening.nearest_opponent(sim, by, c)

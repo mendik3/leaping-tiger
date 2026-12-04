@@ -49,7 +49,7 @@ A fighter leaving the arena, which eliminates them from the round.
 _Avoid_: Death, KO, fall
 
 **Swing**:
-A charged, aimed hit that launches whatever it connects with, like a golf swing. A fully charged swing becomes a spin that hits all the way round, with longer reach.
+A charged, aimed hit that launches whatever it connects with, like a golf swing. A fully charged swing becomes a spin that hits all the way round, with longer reach, or a Flash Cut if Dodge is pressed before it is released.
 _Avoid_: Shot, strike, attack (when meaning this specific move)
 
 **Club**:
@@ -57,8 +57,12 @@ The golf club a fighter swings. Each animal has its own themed club.
 _Avoid_: Weapon, stick, bat
 
 **Dodge**:
-A quick roll that avoids an incoming swing.
+A quick roll that avoids an incoming swing. Pressed at full charge it becomes a Flash Cut instead, which shares its cooldown.
 _Avoid_: Roll, evade, dash
+
+**Flash Cut**:
+The move a fully charged Swing can turn into: holding the charge at full (where releasing would spin) and pressing Dodge spends it on a straight slicing dash along the aim instead. The fighter cannot be touched while it dashes and slices each opponent it passes through once, knocking them sideways off its line (weaker than a spin, but it can Smash). It stops at anything solid, can carry its own fighter off the edge, and leaves it open for a moment after. A Parry catches it like a swing. It is not a Dodge: a dodge avoids, a Flash Cut attacks.
+_Avoid_: Dash, slash dash, dash attack (a "dash" is a Signature kind, such as Rhino's Stampede)
 
 **Parry**:
 A timed tap that, if a swing lands within its short window, turns that swing back on the attacker and knocks them back. A missed parry leaves the fighter briefly open.

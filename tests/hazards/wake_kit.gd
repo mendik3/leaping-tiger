@@ -61,3 +61,21 @@ static func of(evs: Array, type: String, k := "") -> Array:
 
 static func flat(f: Fighter) -> Vector2:
 	return Vector2(f.pos.x, f.pos.z)
+
+
+## Fighter `who` charges a full Swing facing dir, then presses Dodge with the
+## charge held: a Flash Cut. Charging runs first (its events are not
+## returned); then n ticks from the cut.
+static func flash_cut(s: RoundSim, who: int, dir: Vector2, n: int) -> Array:
+	var f: Fighter = s.fighters[who]
+	var hold := InputFrame.new()
+	hold.aim = dir
+	hold.swing = true
+	for k in int(ceilf(f.stat("charge_time") * Rules.TICK_RATE)) + 2:
+		s.step({who: hold})
+	var cut := InputFrame.new()
+	cut.aim = dir
+	cut.move = dir
+	cut.swing = true
+	cut.dodge = true
+	return run(s, {who: cut}, n)

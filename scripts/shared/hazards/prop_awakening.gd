@@ -14,39 +14,30 @@ extends RefCounted
 ## pick goes through RoundSim.is_ally()).
 ##
 ## Loose props (stone, buckets, crates, tiles) and thin ice let a dashing
-## fighter pass straight through them as they wake. Solid props (Bamboo
+## fighter pass straight through them as they wake (a Flash Cut is
+## untouchable, so it passes through every loose prop anyway). Solid props (Bamboo
 ## Grove's stalks, Volcano Rim's boulders) stop the dash where it meets them,
 ## as before (that is a movement hook the client predicts), and wake from
 ## that touch: the stalks fall, the boulder breaks loose and rolls.
 
-## Fighter.State names that count as dashing besides DODGE, looked up by name
-## so this file compiles whether or not they exist yet.
-##
-## MERGE HOOK for the charged slice-through dash (branch mendik-dash, Dodge
-## pressed at full Swing charge): if that move is its own Fighter.State, put
-## its name here (one word, e.g. "SLICE"). If it is a flag or a method on
-## Fighter instead, add that one check to is_dashing() below, where marked.
-const EXTRA_DASH_STATES: Array[String] = ["SLICE"]
+## Contact slack for solid props (passed()): just enough for rounding.
+const SOLID_PAD := 0.02
 
 ## Fighter id -> its flat position at the end of last tick (server only).
 var _last: Dictionary = {}
 
 
 ## Whether f is dashing this tick: a Dodge roll, a "dash" Signature (Panda's
-## Rolling Ball, Rhino's Stampede) or one of EXTRA_DASH_STATES.
+## Rolling Ball, Rhino's Stampede) or a Flash Cut. A Flash Cut that a solid
+## stopped this very tick is already in its recovery, so its `cutting` flag
+## (set for every tick it moved) counts too. This is the one place to add a
+## new kind of dash.
 static func is_dashing(f: Fighter) -> bool:
 	if f == null or not f.is_in():
 		return false
-	if f.state == Fighter.State.DODGE:
+	if f.state == Fighter.State.DODGE or f.cutting or f.is_flash_cutting():
 		return true
-	if f.state == Fighter.State.SIGNATURE and f.sig_kind() == "dash":
-		return true
-	for state_name in EXTRA_DASH_STATES:
-		if Fighter.State.has(state_name) and f.state == int(Fighter.State[state_name]):
-			return true
-	# MERGE HOOK: a flag-style slice dash goes here, e.g.
-	#   if f.slicing: return true
-	return false
+	return f.state == Fighter.State.SIGNATURE and f.sig_kind() == "dash"
 
 
 ## Call once per tick at the end of the owner's round_step(), after every
@@ -61,29 +52,39 @@ func remember(sim: RoundSim) -> void:
 ## where it stands now) came within r of c, plus Rules.WAKE_PAD and, with
 ## body, f's own radius. Sweeping the segment means a fast dash cannot skip
 ## past a prop between two ticks. A fighter moving away from c (a dodge that
-## starts next to a prop and rolls off) does not count; one that a solid prop
-## stopped dead (pressed against it, its dash speed lost into it) does.
-func passed(f: Fighter, c: Vector2, r: float, body := true) -> bool:
+## starts next to a prop and rolls off) does not count.
+##
+## With solid, c is something Fighter.step() stops fighters at (a boulder, a
+## bamboo cluster): it counts only once the dash is up against it and has
+## lost its speed into it, that is, once the client's own prediction has
+## stopped it there too. Waking it a tick early would let the server's dash
+## carry on through where the client's stopped.
+func passed(f: Fighter, c: Vector2, r: float, body := true, solid := false) -> bool:
 	var now := Vector2(f.pos.x, f.pos.z)
 	var was: Vector2 = _last.get(f.id, now)
-	var reach := r + Rules.WAKE_PAD + (f.stat("radius") if body else 0.0)
+	var own := f.stat("radius") if body else 0.0
+	if solid:
+		if now.distance_to(c) > r + own + SOLID_PAD:
+			return false
+		var into := Vector2(f.vel.x, f.vel.z).dot((c - now).normalized())
+		return into < 0.5 and ((now - was).dot(c - was) > 0.0001 or Vector2(f.vel.x, f.vel.z).length() < 1.0)
+	var reach := r + Rules.WAKE_PAD + own
 	if Geometry2D.get_closest_point_to_segment(c, was, now).distance_to(c) > reach:
 		return false
-	if (now - was).dot(c - was) > 0.0001:
-		return true
-	return Vector2(f.vel.x, f.vel.z).length() < 1.0 and now.distance_to(c) <= reach
+	return (now - was).dot(c - was) > 0.0001
 
 
 ## The first fighter (in spawn order) dashing through the disc of radius r at
 ## c this tick, low enough to touch it; null if none. With body false, the
 ## fighter's centre must cross the disc (crossing a patch of ice), not just
-## its edge.
-func dasher_through(sim: RoundSim, c: Vector2, r: float, ground := 0.0, body := true) -> Fighter:
+## its edge; with solid, see passed().
+func dasher_through(sim: RoundSim, c: Vector2, r: float, ground := 0.0, body := true,
+		solid := false) -> Fighter:
 	for id in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		if not is_dashing(f) or absf(f.pos.y - ground) > Rules.PROP_CONTACT_HEIGHT:
 			continue
-		if passed(f, c, r, body):
+		if passed(f, c, r, body, solid):
 			return f
 	return null
 

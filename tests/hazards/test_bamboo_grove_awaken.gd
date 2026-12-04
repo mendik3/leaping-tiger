@@ -74,3 +74,11 @@ func test_felled_cluster_syncs_for_prediction() -> void:
 	t.check(client.resolve_solid(at, 0.5) == at, "the client no longer sees it solid")
 	t.check(Hazard.make(ID).resolve_solid(at, 0.5) != at, "a new Round stands it up again")
 	t.done()
+
+
+func test_flash_cut_fells_stalks() -> void:
+	print("bamboo grove: a Flash Cut into a cluster stops there and fells it")
+	var s := _lined(3.0)
+	var evs := Kit.flash_cut(s, 1, Vector2(1, 0), 4)
+	t.check(Kit.of(evs, "prop_wake", "stalk").size() == 1 and not s.hazard.call("is_standing", INNER), "felled")
+	t.done()

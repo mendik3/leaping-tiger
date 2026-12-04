@@ -1,9 +1,10 @@
 class_name BotBrain
 extends RefCounted
 ## A bot's decisions: walk at the nearest opponent, swing when in reach, stay
-## off the edge, now and then dodge, parry or use the Signature, and dash
-## through an arena prop lined up with an opponent to awaken it
-## (Hazard.wake_spots, PropAwakening). Shared so a
+## off the edge, now and then dodge, parry, use the Signature or wind up a
+## full charge and Flash Cut through an opponent, and dash through an arena
+## prop lined up with an opponent to awaken it (Hazard.wake_spots,
+## PropAwakening). Shared so a
 ## --bot client and the server's own bots (Room.add_bot) play the same way.
 ## It only fills an InputFrame; the fighter still moves through Fighter.step(),
 ## so nothing here touches prediction. It has its own RNG and is never run
@@ -16,10 +17,17 @@ const SIG_RANGE := 4.0         ## uses the Signature only with an opponent this 
 const SIG_CHANCE := 0.02       ## per tick
 const PARRY_CHANCE := 0.06     ## per tick, against a nearby charging opponent
 const AVOID_WEIGHT := 2.0      ## how hard Hazard.bot_avoid() steers, per metre of it
-const WAKE_CHANCE := 0.2       ## per tick, with a prop to awaken lined up with an opponent
+const WAKE_CHANCE := 0.05      ## per tick, with a prop to awaken lined up with an opponent
 const WAKE_RANGE := 3.2        ## dashes at a prop at most this far away (a dodge rolls 3.5 m)
 const WAKE_LINE_DEG := 30.0    ## the opponent must be within this angle beyond the prop
 const WAKE_TARGET_RANGE := 9.0 ## and at most this far away
+const CUT_SETUP_CHANCE := 0.012  ## per tick, with an opponent in Flash Cut range: start a full charge for one
+const CUT_CHANCE := 0.12       ## per tick, fully charged with an opponent in range: Flash Cut
+const CUT_EDGE_MARGIN := 1.0   ## never Flash Cuts toward a spot this close to the edge
+
+## How keen the bot is on Flash Cuts (0 never; 1 normal), so a difficulty
+## setting can scale them.
+var cut_keen: float = 1.0
 
 var _hold: float = 0.0  ## seconds left to keep charging the current swing
 var _rng := RandomNumberGenerator.new()
@@ -70,11 +78,16 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 		var away := hazard.bot_avoid(me.pos)
 		if away.length_squared() > 0.0001:
 			f.move = (f.move + away * AVOID_WEIGHT).normalized()
+	var cut_range := Rules.FLASH_CUT_DISTANCE - 0.5
 	if _hold > 0.0:
 		_hold -= Rules.DT
 		f.swing = _hold > 0.0
 	elif to.length() < reach + 0.5 and _rng.randf() < SWING_CHANCE:
 		_hold = _rng.randf_range(0.1, 1.0)
+		f.swing = true
+	elif to.length() < cut_range and me.dodge_cooldown <= 0.0 and _rng.randf() < CUT_SETUP_CHANCE * cut_keen:
+		# Wind up a full charge to Flash Cut through them.
+		_hold = me.stat("charge_time") + 0.8
 		f.swing = true
 	f.dodge = _rng.randf() < DODGE_CHANCE
 	# Now and then, dash through a prop that lies between it and the opponent,
@@ -90,6 +103,15 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 				f.signature = true
 			elif me.dodge_cooldown <= 0.0:
 				f.dodge = true
+	# Fully charged with an opponent in range: now and then, Flash Cut through
+	# them, unless that would carry it off the edge.
+	if me.state == Fighter.State.CHARGING and me.charge >= Rules.FULL_CHARGE and to.length() < cut_range:
+		var end := Vector2(me.pos.x, me.pos.z) + f.aim * Rules.FLASH_CUT_DISTANCE
+		var safe := end.length() < arena_radius - CUT_EDGE_MARGIN
+		f.dodge = safe and _rng.randf() < CUT_CHANCE * cut_keen
+		if f.dodge:
+			f.swing = true  # still holding the charge as Dodge goes in
+			_hold = 0.0
 	# Now and then, use the signature when an opponent is close.
 	if me.can_signature() and to.length() < SIG_RANGE and _rng.randf() < SIG_CHANCE:
 		f.signature = true

@@ -77,3 +77,13 @@ func test_awakened_boulder_syncs_for_prediction() -> void:
 	var fresh := Hazard.make(ID)
 	t.check(fresh.resolve_solid(at, 0.5) != at, "a new Round stands it up, solid, again")
 	t.done()
+
+
+func test_flash_cut_into_a_boulder_wakes_it() -> void:
+	print("volcano rim boulder: a Flash Cut stops dead at a boulder and wakes it")
+	var s := _lined(4.5)
+	var f1: Fighter = s.fighters[1]
+	var evs := Kit.flash_cut(s, 1, Vector2(1, 0), 8)
+	t.check(Kit.of(evs, "prop_wake", "rock").size() == 1, "the boulder woke")
+	t.check(f1.pos.x < _c().x - Rules.VOLCANO_ROCK_RADIUS, "the cut stopped against it (x %.2f)" % f1.pos.x)
+	t.done()

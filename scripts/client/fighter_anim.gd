@@ -1,7 +1,7 @@
 class_name FighterAnim
 extends RefCounted
 ## Body animation for a Fighter's model, pure presentation (client only): the
-## Dodge roll, each animal's Signature, the Mouse's Scurry and the victory
+## Dodge roll, the Flash Cut's lunge, each animal's Signature, the Mouse's Scurry and the victory
 ## dance the winner of a Round plays while the "Round over" pause runs.
 ##
 ## It only moves the model built by client.gd's build_fighter_model: its Body,
@@ -101,6 +101,37 @@ static func dodge(view: Node3D, p: float, dir: Vector3) -> void:
 		Vector3(1.0 - 0.1 * curl, 1.0 - 0.3 * curl, 1.0 - 0.1 * curl))
 	arms(view, 1.6 * curl, -0.2 * curl, 1.6 * curl, -0.2 * curl)
 	club(view, -0.2, -0.6, 0.8)
+
+
+# --- Flash Cut ---------------------------------------------------------------
+
+## A Flash Cut (glossary). dashing: the slicing dash itself, t seconds in: a low
+## lunge, leaning hard into it, legs split, the club drawn and held straight out
+## to the side like a blade. Else the recovery, t seconds in: frozen in the
+## finishing stance (club extended forward past the cut), rising slowly out of it.
+static func flash_cut(view: Node3D, dashing: bool, t: float) -> void:
+	var h := float(view.get_meta("h", 2.0))
+	if dashing:
+		var p := clampf(t / Rules.FLASH_CUT_TIME, 0.0, 1.0)
+		var low := smoothstep(0.0, 0.25, p)
+		body(view, Vector3(0, -0.12 * h * low, 0), Vector3(-0.6 * low, 0.35 * low, 0.05),
+			Vector3(0.95, 0.9, 1.18))
+		rig(view, "leg_l", Vector3.ZERO, Vector3(0.95 * low, 0, 0))
+		rig(view, "leg_r", Vector3.ZERO, Vector3(-0.95 * low, 0, 0))
+		rig(view, "foot_l", Vector3(0, 0, -0.1 * low), Vector3(0.6 * low, 0, 0))
+		rig(view, "foot_r", Vector3(0, 0.05 * low, 0.12 * low), Vector3(-0.6 * low, 0, 0))
+		arms(view, 1.2, 0.2, 1.5, 1.2)
+		club(view, -0.08, deg_to_rad(-100.0), 0.75)
+		wings(view, 0.4)
+		return
+	var rise := smoothstep(0.35, 1.0, clampf(t / Rules.FLASH_CUT_RECOVERY, 0.0, 1.0))
+	var hold := 1.0 - rise
+	body(view, Vector3(0, -0.14 * h * hold, 0), Vector3(-0.35 * hold, -0.5 * hold, 0.0),
+		Vector3(1.0 + 0.06 * hold, 1.0 - 0.1 * hold, 1.0))
+	rig(view, "leg_l", Vector3.ZERO, Vector3(0.8 * hold, 0, 0))
+	rig(view, "leg_r", Vector3.ZERO, Vector3(-0.8 * hold, 0, 0))
+	arms(view, 0.4 + 0.3 * hold, 0.1, 1.5 * hold + 0.3, 0.6 * hold)
+	club(view, -0.25 * hold - 0.35 * rise, deg_to_rad(lerpf(-25.0, -50.0, rise)), 0.8 + 0.2 * rise)
 
 
 # --- Scurry (the Mouse's Signature) ----------------------------------------
