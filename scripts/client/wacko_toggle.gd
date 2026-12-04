@@ -100,8 +100,12 @@ func _draw() -> void:
 		draw_string(font, Vector2(pen, size.y * 0.5 - 6.0 + dy + bob * 0.3), ch, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			title_size, title_col)
 		pen += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
-	var sub := "ON  ·  chaos mid-round!" if on else "OFF  ·  click for chaos"
-	draw_string(font, Vector2(x, size.y * 0.5 + 28.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
+	var sub := "ON · chaos!" if on else "OFF · tap for chaos"
+	# Shrinks to fit the tile, like the title.
+	var sub_size := 18
+	while sub_size > 11 and font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x > room_w:
+		sub_size -= 1
+	draw_string(font, Vector2(x, size.y * 0.5 + 28.0), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size,
 		Color("d8ffe6") if on else Color(UiStyle.INK, 0.6))
 
 
