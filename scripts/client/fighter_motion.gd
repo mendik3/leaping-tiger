@@ -12,13 +12,24 @@ extends RefCounted
 ## fighting layer (when no whole-body move such as a Dodge or Signature owns the
 ## body), then finish() last.
 ##
+## Walking plants each foot for real (an IK-lite step cycle): while a foot is
+## down it is held still in the world (its spot rides an odometer of the ground
+## the fighter actually covers, so remote fighters' noisy velocity cannot make it
+## skate), and the leg pivot is re-aimed and stretched from the hip to it; then it
+## lifts (toe-off), swings ahead in an arc and lands heel first, half a step past
+## its home spot so it passes under the body as the body moves on. The cycle's
+## cadence comes from the ground speed and the stride, so stride, speed and
+## steps always agree. Steps reach past the body's round outline, so they read
+## from the match camera, and the body rides them: weight shift and roll onto the
+## planted foot, a dip and squash at each step-down, shoulders and arms
+## countering the legs, leaning into speed. Stopping takes a settling step or
+## two to bring the feet home; starting dips first.
+##
 ## Fighters face their aim, so they often move sideways or backwards. The gait
 ## blends by the angle between the travel direction and the facing: a forward
-## walk or run, a guarded backpedal, and a sneaky crossover sidestep (a
-## grapevine: the trailing foot crosses in front of the leading one, then behind
-## it, the hips kept square to the aim). The cycle advances with the distance
-## the fighter actually covers, and each planted foot slides back as fast as the
-## body moves on, so feet do not skate whatever the speed (charging, sand, ice).
+## walk or run, a guarded backpedal (shorter steps, landing toe first), and a
+## sneaky crossover sidestep (a grapevine: the trailing foot lands across in
+## front of the leading one, then behind it, the hips kept square to the aim).
 ##
 ## Nothing here allocates per frame: results go into member variables.
 
@@ -34,41 +45,66 @@ const RECOVER_TIME := 0.55    ## seconds of get-up and stagger after a Knockback
 const THREAT_NEAR := 2.5      ## metres: an opponent this close has the stance fully tight
 const THREAT_FAR := 6.5       ## metres: farther than this the fighter is calm (and fidgets)
 const THREAT_TIME := 0.35     ## seconds the stance takes to tighten or relax
-const BACK_STRIDE := 0.7      ## a backpedal's stride, times the forward one: short careful steps
-const SIDE_STRIDE := 0.8      ## a sidestep's stride, times the forward one
-const STEP_REACH := 0.95      ## farthest a foot travels in a step, times the body radius (forward and back)
-const SIDE_REACH := 1.05      ## the same for a sidestep, enough for the feet to cross
+const BACK_STRIDE := 0.7      ## a backpedal's step reach, times the forward one: short careful steps
+const SIDE_STRIDE := 0.85     ## a sidestep's step reach, times the forward one
+const POSE_FEET := Vector3(0.75, 1.0, 0.8)  ## how much of a pose's foot offset (stance, lunge) shows
+const SETTLE_TIME := 0.15     ## seconds of a settling step (stopping, or a foot left behind)
+const SETTLE_TOL := 0.12      ## a foot this far from its spot (times the radius) takes a settling step
+const STRETCH := Vector2(0.8, 1.45)  ## how far a leg squashes or stretches reaching from hip to foot
+const TOE_OFF := 0.6          ## rad the foot tips onto its toe as it leaves the ground
+const HEEL_STRIKE := 0.35     ## rad the toe is raised as the foot lands on its heel
+const TIP_FREQ := 2.2         ## Hz of the lean spring (into a start, back and then over on a stop)
+const TIP_DAMP := 0.4
 
-## Gait per archetype: [walk, run] pairs, blended by ground speed. stride: metres
-## travelled per full cycle (two steps), short enough that planted feet barely
-## slide. bob: body rise per step. roll: side to side weight shift. lean: forward
-## lean. lift: foot lift. arm: arm swing (rad). out: arms held out at a run.
-## twist: shoulder counter-turn. breath: idle breathing depth and rate (Hz).
+## Gait per archetype: [walk, run] pairs, blended by ground speed. reach: how far
+## ahead of its spot a foot lands (and behind it lifts), times the radius: past
+## the body's outline, so steps read from above. duty: the share of a cycle each
+## foot is down (above a half both are down between steps; below, a run's flight).
+## The stride (metres per cycle, two steps) follows: 2 reach / duty. lift: foot
+## lift (times radius). bob: the body's rise between step-downs (m). squash: the
+## squash at each step-down. shift: side to side weight shift (times radius) and
+## roll: its tilt (rad). lean: forward lean. arm: arm swing (rad). out: arms
+## held out at a run. twist: shoulder counter-turn. spread: feet set this much
+## wider than built. turn: toes turned out (rad). breath: idle breathing depth and rate (Hz).
 const GAITS := {
-	"heavy": {"stride": [1.3, 1.9], "bob": [0.03, 0.06], "roll": [0.08, 0.1], "lean": [0.05, 0.14],
-		"lift": [0.07, 0.12], "arm": [0.3, 0.55], "out": 0.22, "twist": [0.08, 0.1],
+	"heavy": {"reach": [0.72, 0.8], "duty": [0.62, 0.42], "lift": [0.3, 0.42], "bob": [0.04, 0.08],
+		"squash": [0.05, 0.09], "shift": [0.1, 0.08], "roll": [0.09, 0.11], "lean": [0.06, 0.16],
+		"arm": [0.5, 0.8], "out": 0.25, "twist": [0.14, 0.12], "spread": 1.2, "turn": 0.1,
 		"breath": [0.022, 0.3], "style": "biped"},
-	"medium": {"stride": [1.25, 1.9], "bob": [0.04, 0.09], "roll": [0.05, 0.05], "lean": [0.06, 0.2],
-		"lift": [0.08, 0.15], "arm": [0.4, 0.75], "out": 0.08, "twist": [0.07, 0.12],
+	"medium": {"reach": [0.8, 0.9], "duty": [0.6, 0.4], "lift": [0.36, 0.5], "bob": [0.05, 0.1],
+		"squash": [0.04, 0.08], "shift": [0.08, 0.06], "roll": [0.06, 0.07], "lean": [0.07, 0.22],
+		"arm": [0.6, 1.0], "out": 0.1, "twist": [0.12, 0.12], "spread": 1.15, "turn": 0.05,
 		"breath": [0.018, 0.38], "style": "biped"},
-	"light": {"stride": [1.0, 1.5], "bob": [0.06, 0.12], "roll": [0.05, 0.04], "lean": [0.06, 0.18],
-		"lift": [0.07, 0.12], "arm": [0.4, 0.7], "out": 0.05, "twist": [0.05, 0.08],
+	"light": {"reach": [0.85, 0.95], "duty": [0.58, 0.38], "lift": [0.36, 0.5], "bob": [0.06, 0.12],
+		"squash": [0.04, 0.08], "shift": [0.07, 0.05], "roll": [0.05, 0.05], "lean": [0.07, 0.2],
+		"arm": [0.6, 0.9], "out": 0.05, "twist": [0.1, 0.1], "spread": 1.15, "turn": 0.05,
 		"breath": [0.02, 0.5], "style": "biped"},
 }
 
 ## Animals whose gait differs from their archetype's: only the keys given change.
 const ANIMAL_GAITS := {
-	"panda": {"roll": [0.13, 0.14]},  # the roly-poly waddle
-	"elephant": {"stride": [1.4, 2.0], "roll": [0.08, 0.1]},
-	"rhino": {"lean": [0.1, 0.24]},  # head down, charging along
-	"kangaroo": {"style": "hop", "stride": [1.4, 2.6], "hop": [0.18, 0.45], "lean": [0.1, 0.22]},
-	"frog": {"style": "hop", "stride": [0.8, 1.3], "hop": [0.12, 0.28], "lean": [0.05, 0.12]},
-	"duck": {"style": "waddle", "stride": [0.8, 1.1], "roll": [0.2, 0.18], "bob": [0.03, 0.06],
-		"twist": [0.14, 0.16]},
-	"crane": {"style": "stalk", "stride": [1.7, 2.3], "lift": [0.18, 0.26], "bob": [0.05, 0.08], "lean": [0.08, 0.16]},
-	"monkey": {"style": "knuckle", "lean": [0.12, 0.38], "bob": [0.05, 0.12], "stride": [1.3, 1.9]},
-	"mouse": {"style": "scamper", "stride": [0.8, 1.2], "lean": [0.1, 0.3], "bob": [0.03, 0.06]},
-	"rabbit": {"style": "bound", "bob": [0.08, 0.2], "stride": [1.1, 1.6]},
+	"panda": {"roll": [0.15, 0.15], "shift": [0.15, 0.11], "spread": 1.3},  # the roly-poly waddle
+	"bear": {"roll": [0.1, 0.12], "shift": [0.12, 0.1], "squash": [0.06, 0.1]},  # a heavy, rolling plod
+	"elephant": {"reach": [0.68, 0.75], "squash": [0.07, 0.11], "bob": [0.03, 0.06]},  # slow, stately stomps
+	"rhino": {"lean": [0.1, 0.26], "squash": [0.06, 0.1]},  # head down, charging along
+	"tiger": {"bob": [0.07, 0.14], "squash": [0.05, 0.1]},  # a springy, cocky strut
+	# Roo-Roo bounds on both feet together: a long flight, a squat on landing.
+	"kangaroo": {"style": "hop", "duty": [0.4, 0.3], "reach": [1.0, 1.3], "hop": [0.2, 0.45], "lean": [0.1, 0.22]},
+	# Lily-Za's lazy hop-steps: a little flight between each step, a squash on every landing.
+	"frog": {"style": "skip", "duty": [0.42, 0.3], "reach": [0.75, 0.85], "bob": [0.1, 0.16], "squash": [0.08, 0.12],
+		"lean": [0.05, 0.12], "spread": 1.0},
+	# Auntie Yaya's waddle: short, quick steps, toes out, rocking side to side.
+	"duck": {"style": "waddle", "reach": [0.55, 0.65], "roll": [0.22, 0.2], "shift": [0.16, 0.12],
+		"twist": [0.18, 0.16], "turn": 0.4, "lift": [0.3, 0.36], "bob": [0.03, 0.06], "spread": 1.1},
+	# Lady Lotus prances: long reaching steps, knees high, toes pointed.
+	"crane": {"style": "stalk", "reach": [0.95, 1.1], "lift": [0.85, 1.0], "duty": [0.6, 0.45], "bob": [0.06, 0.1],
+		"lean": [0.08, 0.16], "spread": 1.0, "turn": 0.0},
+	"monkey": {"style": "knuckle", "lean": [0.12, 0.38], "bob": [0.05, 0.12]},
+	# Xiao Shu scurries: tiny, very quick steps, low and leaning in.
+	"mouse": {"style": "scamper", "reach": [0.6, 0.7], "duty": [0.55, 0.4], "lean": [0.1, 0.3], "bob": [0.03, 0.06],
+		"lift": [0.35, 0.45]},
+	# Jade Rabbit bounds along, springing off each foot.
+	"rabbit": {"style": "bound", "bob": [0.1, 0.22], "duty": [0.5, 0.32], "reach": [0.9, 1.05]},
 }
 
 ## Each fighter's personality in its fighting stance and timing. low: how far it
@@ -129,7 +165,7 @@ var speed_vel := 0.0
 var flat_speed := 0.0  ## this frame's ground speed, m/s
 var dir := Vector2(0, -1)  ## travel direction in the model's frame (y is z), smoothed
 var phase := 0.0      ## the gait cycle, advanced by distance
-var accel := 0.0      ## smoothed forward acceleration lean
+var accel := 0.0      ## the lean into speeding up (a loose spring: a stop tips back, then over)
 var accel_vel := 0.0
 var squash := 0.0     ## > 0 squashed, < 0 stretched; a spring
 var squash_vel := 0.0
@@ -166,6 +202,7 @@ var _dv := 0.0  ## _damp's new velocity
 var _tempo := 1.0
 var _spring := 1.0
 var _rigd: Dictionary = {}  ## the view's rig (meta "rig"), cached
+var _r := 0.5  ## the body's radius (meta "r")
 var _hip := [0.3, 0.3]  ## height of each leg's hip pivot (for turning a foot offset into a swing)
 var _foot_x := 0.2  ## how far each foot stands out from the middle at rest
 var _sink := 0.0  ## how far the body crouches this frame (a share of its height, as a squash)
@@ -173,6 +210,33 @@ var _fid_off := Vector3.ZERO  ## _fidget's results
 var _fid_rot := Vector3.ZERO
 var _fid_al := 0.0
 var _fid_ar := 0.0
+var _odo := Vector3.ZERO  ## the ground covered (an odometer of position, or velocity on a treadmill): planted feet hold still in it
+var _u_prev := 0.0  ## the cycle (0..1) before this frame's advance
+var _dcyc := 0.0  ## cycles advanced this frame
+var _still_t := 9.0  ## seconds stood still (for the start's anticipation dip)
+var _moved_t := 0.0  ## seconds on the move (for the stop's settle)
+# Planted feet (IK-lite). Per foot (left, right; one for a pair of feet on one pivot):
+var _fn: Array[Node3D] = []  ## the pivot
+var _fsole: Array[Vector3] = []  ## the sole's middle, in the pivot's frame
+var _fhome: Array[Vector3] = []  ## the sole at rest, in the model's frame (feet set a little wider)
+var _fhip: Array[Vector3] = []  ## the pivot's rest origin (the hip), in the body's frame
+var _fbasis: Array[Basis] = []  ## the pivot's rest turn
+var _flen: Array[float] = []  ## rest length hip to sole (0: a foot pivot, not a leg)
+var _flimb: Array[bool] = []  ## a long, thin leg up to the hip (it stretches; else a stubby foot under the body, which tilts)
+var _fhalf: Array[float] = []  ## half the foot's length (heel and toe pivots for its tilt)
+var _fw: Array[Vector3] = []  ## where the foot is, in odometer space (still while planted)
+var _ff: Array[Vector3] = []  ## where a swinging foot lifted off
+var _fs: Array[float] = []  ## swing progress 0..1, or < 0 while planted
+var _fset: Array[bool] = []  ## the swing is a settling step (timed, to its spot)
+var _fz: Array[float] = []  ## the sidestep's crossing offset chosen at lift-off
+var _fq: Array[float] = []  ## stance progress since landing (0..1 of its time down)
+var _fd: Array[Vector3] = []  ## this frame's sole target, in the model's frame
+var _fp: Array[float] = []  ## this frame's sole tilt (rad, > 0 toe up)
+var _fturn: Array[float] = []  ## this frame's toe-out (rad)
+var _feet_ok := false  ## feet planted and tracked (false: re-plant at home next time)
+var _anchored := false  ## this frame's feet are world-planted (else posed with the body)
+var _cross := 1.0  ## which way the next grapevine crossing goes (front, behind)
+var _foff: Array[float] = [0.0, 0.5]  ## each foot's lift-off point in the cycle
 # The feet this frame, in the body's frame: offset from rest (x, lift, z) and extra turn.
 var _lo := Vector3.ZERO
 var _ro := Vector3.ZERO
@@ -241,6 +305,7 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 				_foot_x = absf(((_rigd[leg] as Array)[1] as Transform3D).origin.x)
 			elif _rigd.has(foot):
 				_foot_x = absf(((_rigd[foot] as Array)[1] as Transform3D).origin.x)
+		_setup_feet(view)
 	var target_yaw := yaw
 	if facing.length_squared() > 0.0001:
 		target_yaw = atan2(-facing.x, -facing.y)
@@ -252,6 +317,7 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 		speed_vel = 0.0
 		flat_speed = speed
 		accel = 0.0
+		accel_vel = 0.0
 		squash = 0.0
 		squash_vel = 0.0
 		_airborne = false
@@ -265,6 +331,10 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 		threat_vel = 0.0
 		_wind = 0.0
 		_wind_vel = 0.0
+		_feet_ok = false
+		_still_t = 9.0
+		_moved_t = 0.0
+		_dcyc = 0.0
 		_last_flat = flat
 		_key = key
 		_last_state = state
@@ -286,23 +356,46 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 	# How close the fight is: the stance tightens as an opponent comes near.
 	threat = clampf(_damp(threat, _threat_target(), threat_vel, THREAT_TIME * _tempo, delta), 0.0, 1.0)
 	threat_vel = _dv
-	# Ground speed and direction in the model's own frame.
-	flat_speed = flat.length()
+	# Ground covered: the position's own change (smooth for remote fighters too, as
+	# they glide between snapshots), or the velocity when the model stands on a
+	# treadmill (the gallery). Speed, direction and the cycle all follow it.
+	var mv := Vector3(pos.x - _last_pos.x, 0.0, pos.z - _last_pos.z)
+	if mv.length_squared() < 1e-10:
+		mv = flat * delta
+	_odo += mv
+	flat_speed = mv.length() / delta
 	var old := speed
 	speed = maxf(0.0, _damp(speed, flat_speed, speed_vel, SPEED_TIME, delta))
 	speed_vel = _dv
 	if flat_speed > 0.3:
-		var local := flat.rotated(Vector3.UP, -yaw)
+		var local := mv.rotated(Vector3.UP, -yaw)
 		var want := Vector2(local.x, local.z).normalized()
 		var to := dir.lerp(want, 1.0 - exp(-14.0 * delta))
 		if to.length_squared() > 0.0001:
 			dir = to.normalized()
-	accel = _damp(accel, clampf((speed - old) / delta / 40.0, -0.25, 0.25), accel_vel, 0.12, delta)
-	accel_vel = _dv
+	# The lean into speed: a loose spring after the acceleration, so a hard stop
+	# rocks back on the heels and then tips over forward before it settles.
+	var want_tip := clampf((speed - old) / delta / 30.0, -0.25, 0.25)
+	var tk := pow(TAU * TIP_FREQ, 2.0)
+	accel_vel += (-tk * (accel - want_tip) - 2.0 * TIP_DAMP * TAU * TIP_FREQ * accel_vel) * delta
+	accel = clampf(accel + accel_vel * delta, -0.3, 0.3)
 	var run_w := smoothstep(0.45, 0.95, speed / max_speed)
-	var step := flat_speed * delta / _stride(run_w)
-	phase = fposmod(phase + TAU * step, TAU)
-	_cycles = fposmod(_cycles + step, 2.0)
+	# Setting off after standing still: a quick dip first, and the left foot leads.
+	if flat_speed > 0.5 and _still_t > 0.2:
+		kick(0.7)
+		phase = TAU * 0.98
+		var off := mv.rotated(Vector3.UP, -yaw)
+		dir = Vector2(off.x, off.z).normalized()  # no turning through other directions on the first step
+	if speed < 0.2:
+		_still_t += delta
+		_moved_t = 0.0
+	else:
+		_still_t = 0.0
+		_moved_t += delta
+	_u_prev = phase / TAU
+	_dcyc = minf(0.9, mv.length() / _stride(run_w))
+	phase = fposmod(phase + TAU * _dcyc, TAU)
+	_cycles = fposmod(_cycles + _dcyc, 2.0)
 	# Landings: a squash as big as the fall was fast.
 	var vy := (pos.y - _last_pos.y) / delta
 	if state == Fighter.State.FALLING or state == Fighter.State.OUT:
@@ -367,6 +460,80 @@ func begin(view: Node3D, animal: String, pos: Vector3, facing: Vector2, vel: Vec
 		_key = key
 
 
+## Finds the feet: each leg (or foot) pivot, its sole (the middle of the bottom of
+## its lowest part), its spot at rest and its hip.
+func _setup_feet(view: Node3D) -> void:
+	_r = float(view.get_meta("r", 0.5))
+	_fn.clear()
+	var parts: Array[String] = []
+	if String(gait.get("style", "")) == "hop" and _rigd.has("feet"):
+		parts = ["feet"]
+	else:
+		for i in 2:
+			var leg: String = "leg_l" if i == 0 else "leg_r"
+			var foot: String = "foot_l" if i == 0 else "foot_r"
+			if _rigd.has(leg):
+				parts.append(leg)
+			elif _rigd.has(foot):
+				parts.append(foot)
+		if parts.size() < 2:
+			parts.clear()
+			if _rigd.has("feet"):
+				parts = ["feet"]
+	_foff.assign([0.0] if parts.size() == 1 else [0.0, 0.5])
+	var spread := float(gait.get("spread", 1.0))
+	for part in parts:
+		var e: Array = _rigd[part]
+		var n := e[0] as Node3D
+		var rest: Transform3D = e[1]
+		# The lowest part's bottom middle, in the pivot's frame.
+		var lo := INF
+		var top := -INF
+		var depth := 0.0
+		var boxes: Array[AABB] = []
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			var to := Transform3D.IDENTITY
+			var at: Node = mi
+			while at != n and at != null:
+				to = (at as Node3D).transform * to
+				at = at.get_parent()
+			var b := to * mi.get_aabb()
+			boxes.append(b)
+			lo = minf(lo, b.position.y)
+			top = maxf(top, b.end.y)
+			depth = maxf(depth, b.size.z)
+		var sum := Vector3.ZERO
+		var count := 0
+		var half := _r * 0.2
+		for b in boxes:
+			if b.position.y < lo + 0.03:
+				sum += b.get_center()
+				half = maxf(half, b.size.z * 0.5)
+				count += 1
+		var sole := Vector3.ZERO if count == 0 else Vector3(sum.x / count, lo, sum.z / count)
+		var home := rest * sole
+		home.x *= spread
+		home.y = maxf(0.0, home.y)
+		_fn.append(n)
+		_fsole.append(sole)
+		_fhome.append(home)
+		_fhip.append(rest.origin)
+		_fbasis.append(rest.basis)
+		_flen.append(maxf(0.05, sole.length()) if part.begins_with("leg") else 0.0)
+		_flimb.append(top - lo > 0.6 * absf(sole.y) and top - lo > 1.2 * depth)  # long and thin, like the crane's
+		_fhalf.append(minf(half, _r * 0.5))
+		_fw.append(home)
+		_ff.append(home)
+		_fs.append(-1.0)
+		_fset.append(false)
+		_fz.append(0.0)
+		_fq.append(1.0)
+		_fd.append(home)
+		_fp.append(0.0)
+		_fturn.append(0.0)
+
+
 ## A push to the squash spring: > 0 squashes, < 0 stretches.
 func kick(amount: float) -> void:
 	squash_vel += amount
@@ -415,13 +582,21 @@ func _mix(key: String, run_w: float) -> float:
 	return float(v)
 
 
-## Metres per gait cycle for the current direction: shorter steps backwards and sideways.
-func _stride(run_w: float) -> float:
-	var f := _mix("stride", run_w)
+## How far ahead of its spot a foot lands, in metres, for the current direction
+## and speed: shorter backwards and sideways, and shorter steps when slow.
+func _reach(run_w: float) -> float:
 	var side := dir.x * dir.x
 	var back := maxf(0.0, dir.y)
 	back *= back
-	return f * (1.0 - side - back) + f * SIDE_STRIDE * side + f * BACK_STRIDE * back
+	var k := (1.0 - side - back) + SIDE_STRIDE * side + BACK_STRIDE * back
+	var slow := lerpf(0.6, 1.0, smoothstep(0.0, 0.45, speed / maxf(0.1, max_speed)))
+	return _mix("reach", run_w) * _r * k * slow
+
+
+## Metres per gait cycle (two steps): a planted foot passes from reach ahead to
+## reach behind its spot while the body covers the cycle's duty share of it.
+func _stride(run_w: float) -> float:
+	return 2.0 * _reach(run_w) / maxf(0.2, _mix("duty", run_w))
 
 
 func _p(key: String) -> float:
@@ -449,7 +624,6 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 	var idle_w := 1.0 - move_w
 	var normal := state == Fighter.State.NORMAL
 	var busy := 0.0 if normal else 1.0
-	var s := sin(phase)
 	var d := dir
 	var side_w := d.x * d.x  # how much of the travel is sideways
 	var back_w := maxf(0.0, d.y)
@@ -467,7 +641,7 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 	_ro = Vector3.ZERO
 	_lr = Vector3.ZERO
 	_rr = Vector3.ZERO
-	var plant := style != "hop"  # feet stay on the ground when the body sinks
+	var plant := true  # feet planted on the ground (false: knocked off them)
 	var calm := 1.0 - threat
 
 	# The fighting stance: each animal's own guard, tighter when an opponent is near,
@@ -490,7 +664,7 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 	if bounce_amp > 0.0:
 		var hz := _pa("bounce", 1) * (1.0 + 0.25 * threat)
 		var b := absf(sin(clock * PI * hz))
-		off.y += bounce_amp * b  # on its toes: the feet stay down (see plant) until the bounce outgrows them
+		off.y += bounce_amp * b  # on its toes: the feet stay planted, the legs stretch
 		_lr.x += 0.2 * b * bounce_amp / maxf(0.02, _pa("bounce", 0))
 		_rr.x += 0.2 * b * bounce_amp / maxf(0.02, _pa("bounce", 0))
 	rot.z += _p("sway") * sin(clock * 0.9 / _tempo) * idle_w
@@ -524,62 +698,75 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 	rot.z += -d.x * lean
 	rot.z += clampf(yaw_vel * speed * 0.012, -0.22, 0.22) * move_w
 
+	# The step cycle. u: 0..1 through a cycle (two steps); the left foot lifts at 0
+	# and lands at 1 - duty, the right half a cycle later. w: 0 at each step-down,
+	# rising to 1 by the next. lead: +1 with the left foot out in front (just
+	# landed), -1 the right. weight: +1 with the weight over the left foot.
+	var duty := _mix("duty", run_w)
+	var u := phase / TAU
+	var land := 1.0 - duty
+	var w := fposmod(2.0 * (u - land), 1.0)
+	var lead := cos(TAU * (u - land))
+	var weight := sin(TAU * (u - 1.0 + duty * 0.5 + 0.25))
 	var bob := _mix("bob", run_w) * move_w * (1.0 - 0.4 * side_w - 0.3 * back_w)
 	var roll := _mix("roll", run_w) * move_w
-	var lift := _mix("lift", run_w) * move_w
-	var arm := _mix("arm", run_w) * move_w * (1.0 - 0.75 * busy) * (fwd_w + 0.3 * back_w + 0.25 * side_w)
+	var shift := _mix("shift", run_w) * r * move_w * (1.0 - 0.6 * side_w)
+	var arm := _mix("arm", run_w) * move_w * (1.0 - 0.75 * busy) * (fwd_w + 0.35 * back_w + 0.3 * side_w)
+	var twist_k := _mix("twist", run_w) * move_w * (fwd_w + 0.4 * back_w + 0.2 * side_w)
+	var step_sq := _mix("squash", run_w) * move_w * _spring
 	match style:
 		"hop":
-			# Hops with both feet together: a crouch on landing, a stretch in the air.
-			var u := phase / TAU
-			var air_frac := 0.62
+			# Bounds on both feet together: a squat on landing, stretched long in the air,
+			# tipping forward into each bound and back for the landing.
 			var hop := _mix("hop", run_w) * move_w * (1.0 - 0.35 * side_w)
 			var sq := 0.0
-			if u < air_frac:
-				var k := sin(PI * u / air_frac)
+			if u < land:
+				var k := sin(PI * u / land)
 				off.y += hop * k
-				rot.x += 0.25 * cos(PI * u / air_frac) * move_w * -d.y
+				rot.x += 0.25 * cos(PI * u / land) * move_w * -d.y
 				rot.z += -0.15 * k * move_w * d.x
-				sq = -0.08 * k * move_w
-				var kick_back := 0.7 * k * move_w  # legs kick out behind the hop
-				_lr += Vector3(d.y * kick_back, 0, -d.x * kick_back)
-				_rr += Vector3(d.y * kick_back, 0, -d.x * kick_back)
-				_rig(view, "feet", Vector3.ZERO, Vector3(d.y * 0.6 * k * move_w, 0, -d.x * 0.4 * k * move_w))
+				sq = -0.1 * k * move_w
 			else:
-				sq = 0.16 * sin(PI * (u - air_frac) / (1.0 - air_frac)) * move_w
+				sq = (0.12 + step_sq) * sin(PI * (u - land) / duty) * move_w
 			scl *= Vector3(1.0 + 0.5 * sq, 1.0 - sq, 1.0 + 0.5 * sq)
-			arm_l += 0.3 * move_w * sin(PI * minf(u / air_frac, 1.0))
-			arm_r += 0.3 * move_w * sin(PI * minf(u / air_frac, 1.0))
+			arm_l += 0.5 * move_w * sin(PI * minf(u / land, 1.0))
+			arm_r += 0.5 * move_w * sin(PI * minf(u / land, 1.0))
 		_:
-			# Weight rides over the planted foot: up as it passes, down at each contact,
-			# and side to side onto whichever foot is down.
-			off.y += bob * (s * s if style != "bound" else pow(absf(s), 0.7))
-			rot.z += -roll * s
-			off.x += 0.25 * roll * r * s * (1.0 - side_w)
-			rot.y += _mix("twist", run_w) * move_w * s * (fwd_w + 0.4 * back_w)  # shoulders counter the hips
-			_steps(d, r, lift, move_w, run_w, side_w)
-			arm_l += -arm * s
-			arm_r += arm * s
+			# Weight rides over the planted foot: lowest just after each step-down (with a
+			# squash), highest as the other foot swings past (or in a run's flight), and
+			# side to side over whichever foot is down.
+			var rise := 0.5 - 0.5 * cos(TAU * (w - 0.15))
+			if style == "bound" or style == "skip":
+				rise = pow(rise, 0.6)  # springs up off each foot
+			off.y += bob * rise
+			var sq := step_sq * (sin(PI * w / 0.3) if w < 0.3 else 0.0)
+			scl *= Vector3(1.0 + 0.6 * sq, 1.0 - sq, 1.0 + 0.6 * sq)
+			rot.z += roll * weight
+			off.x += -shift * weight
+			rot.y += twist_k * lead  # shoulders counter the legs
+			arm_l += -arm * lead
+			arm_r += arm * lead
 			out += float(gait.get("out", 0.0)) * run_w * move_w * fwd_w
 			if style == "knuckle":
 				# A bounding knuckle-run: both long arms reach forward and plant together.
-				var gallop := 0.55 + 0.6 * s
-				arm_l += lerpf(0.0, gallop + arm * s, run_w * fwd_w) * move_w
-				arm_r += lerpf(0.0, gallop - arm * s, run_w * fwd_w) * move_w
+				var gallop := 0.55 + 0.6 * cos(TAU * w)
+				arm_l += lerpf(0.0, gallop + arm * lead, run_w * fwd_w) * move_w
+				arm_r += lerpf(0.0, gallop - arm * lead, run_w * fwd_w) * move_w
 			elif style == "stalk":
-				# The crane's deliberate stride: high knees, the body bobbing on and back.
-				off.z += -0.07 * cos(2.0 * phase) * move_w * fwd_w
-				rot.x += -0.05 * absf(s) * move_w
-				FighterAnim.wings(view, (0.18 * run_w + 0.12 * side_w) * move_w)
+				# Lady Lotus prances: the body glides on and back over each long step,
+				# chest up, wings lifting a little with every stride.
+				off.z += -0.07 * cos(TAU * w) * move_w * fwd_w
+				rot.x += 0.05 * move_w - 0.06 * rise * move_w
+				FighterAnim.wings(view, (0.18 * run_w + 0.12 * side_w + 0.1 * rise) * move_w)
 			elif style == "waddle":
-				FighterAnim.wings(view, (0.12 + 0.15 * run_w) * move_w + 0.05 * absf(s) * move_w)
+				FighterAnim.wings(view, (0.12 + 0.15 * run_w) * move_w + 0.08 * absf(weight) * move_w)
 			elif style == "scamper":
 				var tail := _rig_node("tail")
 				if tail != null:
 					tail.rotation.x += 0.8 * move_w
 	# Trunk swings with the stride.
 	if move_w > 0.0:
-		_rig(view, "trunk", Vector3.ZERO, Vector3(0.12 * s, 0, 0.12 * cos(phase)) * move_w)
+		_rig(view, "trunk", Vector3.ZERO, Vector3(0.14 * lead, 0, 0.14 * weight) * move_w)
 
 	# Each animal's own fidget while it stands about, only when no opponent is near.
 	var still := idle_w * (1.0 - busy) * (1.0 if recover >= RECOVER_TIME * _tempo else 0.0) * smoothstep(0.2, 0.8, calm)
@@ -690,12 +877,14 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 		_lo += Vector3(-0.15 * r * crouch, 0, 0)
 		_ro += Vector3(0.15 * r * crouch, 0, 0)
 		out += 0.5 * e * (1.0 - crouch)
-	# Keep planted feet on the ground however the body sinks or bobs.
-	if plant:
-		var comp := clampf(-off.y, -0.04 if style != "hop" else 0.0, 0.3)
-		_lo.y += comp
-		_ro.y += comp
-	_apply_feet(view)
+	# The feet: planted in the world and stepping (placed in finish(), once the body's
+	# squash is known), or, when knocked about, posed with the body.
+	_anchored = plant and not _fn.is_empty()
+	if _anchored:
+		_step_feet(state, move_w, run_w, side_w, back_w)
+	else:
+		_feet_ok = false
+		_apply_feet(view)
 	# Sinking into a crouch squashes the body down onto its feet (it never sinks into the floor).
 	var sink := clampf(_sink, 0.0, 0.3)
 	scl *= Vector3(1.0 + 0.45 * sink, 1.0 - sink, 1.0 + 0.45 * sink)
@@ -712,57 +901,168 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 	club.rotation.x += 0.5 * rot.x
 
 
-## The sneaky, planted stepping of both feet into _lo and _ro (body frame). Each
-## foot swings forward along the travel for half a cycle, lifting, then is
-## planted and slides back at the body's speed. Sideways, the feet draw closer
-## and step far enough to cross: the trailing foot over in front of the leading
-## one, then (next cycle) behind it, a grapevine, so the fighter circles sneakily.
-func _steps(d: Vector2, r: float, lift: float, move_w: float, run_w: float, side_w: float) -> void:
-	if move_w <= 0.0:
-		return
-	var u := phase / TAU
-	var reach := r * lerpf(STEP_REACH, SIDE_REACH, side_w)
-	# Sideways the steps are exaggerated a touch past planted, so the crossing reads.
-	var travel := minf(_stride(run_w) * 0.5, reach) * move_w * (1.0 + 0.3 * side_w)
-	var pl := _foot(u)
-	var pr := _foot(fposmod(u + 0.5, 1.0))
-	var ll := lift * maxf(0.0, sin(phase))
-	var lr := lift * maxf(0.0, -sin(phase))
-	_lo += Vector3(d.x * pl * travel, ll, d.y * pl * travel)
-	_ro += Vector3(d.x * pr * travel, lr, d.y * pr * travel)
-	# Knees lift the swinging foot forward a touch.
-	_lr.x += 0.5 * ll / maxf(0.05, _hip[0])
-	_rr.x += 0.5 * lr / maxf(0.05, _hip[1])
-	if side_w <= 0.01:
-		return
-	# Sidestep: feet closer together, and a crossing foot passes in front or behind.
-	var narrow := 0.75 * _foot_x * side_w * move_w
-	_lo.x += narrow
-	_ro.x -= narrow
-	var zc := 0.45 * r * move_w  # the crossing foot pokes out in front, so it reads from above
-	var right := smoothstep(0.1, 0.6, d.x)
-	var left := smoothstep(0.1, 0.6, -d.x)
-	if right > 0.0:
-		# Moving right the left foot trails: crossed at u = 0.5, apart at u = 0.
-		var k := 0.5 - 0.5 * cos(TAU * u)
-		var flip := 1.0 if int(_cycles) % 2 == 0 else -0.6
-		_lo += Vector3(0, 0.3 * ll, -zc * k * flip) * right
-		_ro += Vector3(0, 0, 0.6 * zc * k * flip) * right
-	if left > 0.0:
-		# Moving left the right foot trails: crossed at u = 0, apart at u = 0.5.
-		var k := 0.5 + 0.5 * cos(TAU * u)
-		var flip := 1.0 if int(_cycles + 0.5) % 2 == 0 else -0.6
-		_ro += Vector3(0, 0.3 * lr, -zc * k * flip) * left
-		_lo += Vector3(0, 0, 0.6 * zc * k * flip) * left
+## Steps the feet (into _fd, _fp and _fturn, the model's frame). A planted foot
+## holds still on the ground (in odometer space). At its point in the cycle it
+## lifts, toe last, swings in an arc and lands heel first reach ahead of its
+## spot, so it passes back under the body while planted: the cycle advances by
+## the ground covered, so the landing comes as the stride says. Sideways, the
+## trailing foot lands across the leading one, in front and then behind (the
+## grapevine). Standing, a foot left away from its spot takes a quick settling step.
+func _step_feet(state: int, move_w: float, run_w: float, side_w: float, back_w: float) -> void:
+	var n := _fn.size()
+	var rb := Basis(Vector3.UP, yaw)
+	var inv := rb.transposed()
+	if not _feet_ok:
+		for i in n:
+			_fw[i] = _odo + rb * _fhome[i]
+			_fs[i] = -1.0
+			_fq[i] = 1.0
+		_feet_ok = true
+	var style := String(gait.get("style", "biped"))
+	var duty := _mix("duty", run_w)
+	var reach := _reach(run_w)
+	var lift := _mix("lift", run_w) * _r * maxf(move_w, 0.5)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var moving := _dcyc > 0.0 and flat_speed > 0.15 and (state == Fighter.State.NORMAL or state == Fighter.State.CHARGING
+		or state == Fighter.State.PARRY)
+	var settle_ok := state == Fighter.State.NORMAL or state == Fighter.State.CHARGING
+	var narrow := 1.0 - 0.55 * side_w * move_w  # sidestepping, the feet draw in so they can cross
+	var cross := smoothstep(0.1, 0.6, absf(dir.x)) * move_w
+	var trail := 0 if dir.x > 0.0 else 1  # moving right, the left foot trails
+	var swinging := false
+	for i in n:
+		if _fs[i] >= 0.0:
+			swinging = true
+	# Lift-off at each foot's point in the cycle.
+	for i in n:
+		if moving and _fs[i] < 0.0 and fposmod(_foff[i] - _u_prev - 1e-6, 1.0) < _dcyc:
+			_lift_off(i, false)
+			swinging = true
+			_fz[i] = 0.0
+			if n == 2 and cross > 0.0:
+				if i == trail:
+					_cross = -_cross
+					_fz[i] = -0.5 * _r * _cross * cross
+				else:
+					_fz[i] = 0.3 * _r * _cross * cross
+	# A planted foot far from its spot: standing still, a settling step brings it home
+	# (one foot at a time); stretched out of reach (sliding on ice, a lunge), at once.
+	var worst := -1
+	var far := SETTLE_TOL * _r
+	for i in n:
+		if _fs[i] >= 0.0:
+			continue
+		var at := inv * (_fw[i] - _odo) - _fhome[i] * Vector3(narrow, 1.0, 1.0)
+		var dev := Vector2(at.x, at.z).length()
+		if dev > 2.4 * _r:
+			_lift_off(i, true)
+			swinging = true
+		elif not moving and settle_ok and not swinging and speed < 0.3 and dev > far:
+			far = dev
+			worst = i
+	if worst >= 0:
+		_lift_off(worst, true)
+	var turn := float(gait.get("turn", 0.0))
+	var hop := style == "hop"
+	for i in n:
+		var home := _fhome[i] * Vector3(narrow, 1.0, 1.0)
+		var h := 0.0
+		var pitch := 0.0
+		if _fs[i] >= 0.0:
+			var settle := _fset[i]
+			var aim := home + Vector3(0.0, 0.0, _fz[i])
+			if not settle:
+				aim += d3 * reach
+			var rate := dt / (SETTLE_TIME * clampf(_tempo, 0.7, 1.3)) if settle \
+				else maxf(_dcyc / maxf(0.1, 1.0 - duty), dt / 0.3)  # never left hanging when the body stops
+			var sp := minf(1.0, _fs[i] + rate)
+			_fs[i] = sp
+			var e := sp * sp * (3.0 - 2.0 * sp)
+			_fw[i] = _ff[i].lerp(_odo + rb * aim, e)
+			var arc := sin(PI * pow(sp, 0.75))  # the knee comes up early, the foot reaches down to land
+			h = arc * (lift * (0.45 if settle else 1.0))
+			if hop:
+				pitch = -0.5 * arc
+			elif style == "stalk":
+				pitch = -0.75 * arc + HEEL_STRIKE * 0.5 * smoothstep(0.8, 1.0, sp)  # toes pointed, a dancer's step
+			else:
+				pitch = -TOE_OFF * (1.0 - smoothstep(0.0, 0.4, sp)) + HEEL_STRIKE * smoothstep(0.5, 1.0, sp)
+			if settle:
+				pitch *= 0.4
+			if sp >= 1.0:
+				_fs[i] = -1.0
+				_fq[i] = 0.0
+				if settle and not hop:
+					kick(0.3)  # a little settle onto the foot
+		else:
+			_fq[i] = minf(1.0, _fq[i] + _dcyc / maxf(0.2, duty))
+			var q := _fq[i]
+			pitch = (HEEL_STRIKE * (1.0 - smoothstep(0.0, 0.3, q)) - TOE_OFF * 0.6 * smoothstep(0.7, 1.0, q)) * move_w
+		# Backwards a foot lands toe first and lifts heel last; sideways it stays flat.
+		pitch *= (1.0 - 2.0 * back_w) * (1.0 - 0.8 * side_w)
+		var pose := _lo if i == 0 else _ro
+		if n == 1:
+			pose = (_lo + _ro) * 0.5
+		_fd[i] = inv * (_fw[i] - _odo) + Vector3(0.0, h, 0.0) + pose * POSE_FEET
+		_fp[i] = pitch
+		_fturn[i] = (turn if i == 0 else -turn) if n == 2 else 0.0
 
 
-## Where a foot is along the travel at cycle point u (0..1), from -0.5 (behind)
-## to 0.5 (ahead): swings forward in the first half, planted and sliding back
-## evenly in the second.
-static func _foot(u: float) -> float:
-	if u < 0.5:
-		return -0.5 + smoothstep(0.0, 1.0, u * 2.0)
-	return 0.5 - (u - 0.5) * 2.0
+func _lift_off(i: int, settle: bool) -> void:
+	_fs[i] = 0.0
+	_fset[i] = settle
+	_ff[i] = _fw[i]
+	if settle:
+		_fz[i] = 0.0
+
+
+## Places each leg so its sole lands on _fd (the model's frame) whatever the body
+## does: the leg is aimed from its hip (as the body now holds it) to the foot and
+## stretched or squashed to reach, the sole tipped on its toe or heel (_fp) and
+## turned out (_fturn), then turned about the hip by the pose's extra turn
+## (_lr, _rr). body_t: the Body's final transform.
+func _place_feet(body_t: Transform3D) -> void:
+	var inv := body_t.affine_inverse()
+	for i in _fn.size():
+		var n := _fn[i]
+		var sole := _fsole[i]
+		var d := _fd[i]
+		var hip := body_t * _fhip[i]
+		var r0 := _fbasis[i]
+		var v := r0
+		if _flen[i] > 0.0:
+			# Aim the leg (sole to hip) from where it hangs at rest to where it must go.
+			var a0 := (-sole).normalized()
+			var to := hip - d
+			var k := clampf(to.length() / _flen[i], STRETCH.x, STRETCH.y)
+			var s := Basis(Vector3(1, 0, 0) + a0 * a0.x * (k - 1.0), Vector3(0, 1, 0) + a0 * a0.y * (k - 1.0),
+				Vector3(0, 0, 1) + a0 * a0.z * (k - 1.0))
+			var hang := (r0 * a0).normalized()
+			if not _flimb[i]:
+				# A foot hanging under a round body: it tilts after the step, it doesn't stretch.
+				if to.length_squared() > 0.0001:
+					v = Basis(Quaternion.IDENTITY.slerp(Quaternion(hang, to.normalized()), 0.45)) * r0
+			elif to.length_squared() > 0.0001:
+				v = Basis(Quaternion(hang, to.normalized())) * r0 * s
+			else:
+				v = r0 * s
+		if absf(_fturn[i]) > 0.001:
+			v = Basis(Vector3.UP, _fturn[i]) * v
+		var x := Transform3D(v, d - v * sole)
+		if absf(_fp[i]) > 0.001:
+			# Tip about the toe (lifting off) or the heel (landing).
+			var c := d + Vector3(0.0, 0.0, -_fhalf[i] if _fp[i] < 0.0 else _fhalf[i])
+			var tip := Basis(Vector3.RIGHT, _fp[i])
+			x = Transform3D(tip, c - tip * c) * x
+		var t := _lr if i == 0 else _rr
+		if _fn.size() == 1:
+			t = (_lr + _rr) * 0.5
+		if t.length_squared() > 0.000001:
+			var pivot := hip if _flen[i] > 0.0 else x.origin
+			var turn := Basis.from_euler(t)
+			x = Transform3D(turn, pivot - turn * pivot) * x
+		n.transform = inv * x
+		n.visible = true
 
 
 ## Puts the feet where _lo/_ro and _lr/_rr say: a hip pivot both shifts and
@@ -980,10 +1280,14 @@ func finish(view: Node3D) -> void:
 		var s := Vector3(1.0 + 0.5 * q, 1.0 - q, 1.0 + 0.5 * q)
 		body.transform = Transform3D(Basis.from_scale(s), Vector3.ZERO) * body.transform
 		club.position.y *= s.y
+	if _walked and _anchored:
+		_place_feet(body.transform)
+	elif not _walked:
+		_feet_ok = false  # a whole-body move has the legs: plant afresh after it
 	# Secondary motion: tails, ears and ribbons trail the body's moves and bounce with
 	# its steps; the club lags a little behind turns and starts.
 	var move := smoothstep(0.05, 0.4, speed / maxf(0.1, max_speed)) if _walked else 0.0
-	var bounce := sin(2.0 * phase) * move
+	var bounce := cos(TAU * fposmod(2.0 * (phase / TAU - 1.0 + _mix("duty", 0.5)), 1.0)) * move  # a jolt at each step-down
 	for w: Dictionary in view.get_meta("wiggles", []) as Array:
 		var n := w["node"] as Node3D
 		var axis := w["axis"] as Vector3
