@@ -303,7 +303,9 @@ func _draw_prompt() -> void:
 	var font := UiStyle.display_font()
 	var fs := int(clampf(size.y * 0.04, 20.0, 44.0))
 	var at := Vector2(size.x * 0.5, size.y * 0.86)
-	var text := "Press any key"
+	# A gamepad plugged in: it works too, so say "button".
+	var text := "Press any button" if InputPrompts.gamepad or not Input.get_connected_joypads().is_empty() \
+		else "Press any key"
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	UiStyle.draw_brush(_prompt, Rect2(at.x - w * 0.5 - fs * 1.4, at.y - fs * 0.85, w + fs * 2.8, fs * 1.7),
 		Color(UiStyle.INK, 0.55 * a))

@@ -174,6 +174,7 @@ func _ready() -> void:
 	GameSettings.keep_window = opts.has("window-size")
 	MenuKit.ensure_actions()
 	GameSettings.current().bindings.apply_to_input_map()  # the player's own match menu button
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	# --window-size WxH: a plain window of that size, for checking layouts (debugging).
 	if opts.has("window-size"):
 		var wh := String(opts["window-size"]).split("x")
@@ -1180,16 +1181,28 @@ const PAD_BOT := 7
 func _pad_bot_input(f: InputFrame) -> void:
 	var want := InputFrame.new()
 	_bot_input(want)
+	# The sticks, then each action on its first gamepad binding (the player's
+	# own, so a rebound pad is exercised too).
 	var axes := {JOY_AXIS_LEFT_X: want.move.x, JOY_AXIS_LEFT_Y: want.move.y, JOY_AXIS_RIGHT_X: want.aim.x,
-		JOY_AXIS_RIGHT_Y: want.aim.y, JOY_AXIS_TRIGGER_RIGHT: 1.0 if want.swing else 0.0,
-		JOY_AXIS_TRIGGER_LEFT: 1.0 if want.parry else 0.0}
+		JOY_AXIS_RIGHT_Y: want.aim.y}
+	var buttons := {}
+	var pad_bindings := GameSettings.current().bindings
+	for action: String in ["swing", "dodge", "parry", "signature"]:
+		var on := bool(want.get(action))
+		var list := pad_bindings.bindings_of(InputBindings.Device.GAMEPAD, action)
+		if list.is_empty():
+			continue
+		var code := InputBindings.code_of(list[0])
+		if InputBindings.kind_of(list[0]) == "a":
+			axes[code] = 1.0 if on else 0.0
+		else:
+			buttons[code] = on
 	for axis: int in axes:
 		var m := InputEventJoypadMotion.new()
 		m.device = PAD_BOT
 		m.axis = axis as JoyAxis
 		m.axis_value = float(axes[axis])
 		Input.parse_input_event(m)
-	var buttons := {JOY_BUTTON_A: want.dodge, JOY_BUTTON_RIGHT_SHOULDER: want.signature}
 	for button: int in buttons:
 		var e := InputEventJoypadButton.new()
 		e.device = PAD_BOT
@@ -3720,6 +3733,15 @@ func _on_setting_changed(key: String) -> void:
 		InputPrompts.bindings_changed()
 	if key == "video/quality" and _sun != null:
 		_sun.shadow_enabled = GameSettings.current().shadows_on()
+
+
+## A gamepad plugged in or out. Losing the one in hand mid-match opens the
+## match menu (the fighter stands) and hands the game to the keyboard.
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	var lost := not connected and InputPrompts.gamepad and device == InputPrompts.pad_id
+	InputPrompts.joy_connection_changed(device, connected)
+	if lost and _screen == "match" and not _pause.visible and not _settings_menu.visible and not is_bot:
+		_pause.open(_flow.is_local())
 
 
 ## Every input event passes here first: it says which device is in hand

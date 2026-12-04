@@ -2,7 +2,8 @@
 # End-to-end check over real ENet, sped up, in two parts (ADR 0011):
 #  1. a dedicated server and two bot clients play a whole match;
 #  2. a bot hosts a match in its own game (Net.host_match) and a second bot
-#     joins it by address.
+#     joins it by address. The hosting bot plays through a pretend gamepad
+#     (--pad-bot): sticks, triggers and buttons read back into its input.
 # Passes if both report a match winner with no script errors.
 #   tests/smoke.sh            (needs `godot` on PATH, or GODOT=/path/to/godot)
 #   PORT=N tests/smoke.sh     part 1 uses port N, part 2 port N+1
@@ -66,8 +67,8 @@ fi
 echo "playtest log: $ROUNDS rounds"
 
 # --- 2. A player-hosted match --------------------------------------------------------
-run --port "$HOST_PORT" --bot --host --wait 2 --name HostBot --animal monkey --quit-after-match \
-  --playtest-log off >"$LOGS/host.log" 2>&1 &
+run --port "$HOST_PORT" --bot --pad-bot --pad-bot-log --host --wait 2 --name HostBot --animal monkey \
+  --quit-after-match --playtest-log off >"$LOGS/host.log" 2>&1 &
 for _ in $(seq 40); do grep -q "joined room" "$LOGS/host.log" 2>/dev/null && break; sleep 0.5; done
 if ! grep -q "joined room" "$LOGS/host.log"; then
   echo "FAIL: the hosting bot never made its room"; cat "$LOGS/host.log"; exit 1
@@ -87,6 +88,9 @@ if [ -z "$DONE" ]; then
 fi
 grep "^\[room" "$LOGS/host.log"
 no_script_errors
+if grep -q "pad-bot mismatch" "$LOGS/host.log"; then
+  echo "FAIL: the gamepad path changed the bot's input:"; grep -m5 "pad-bot mismatch" "$LOGS/host.log"; exit 1
+fi
 if grep -q "resynced" "$LOGS"/*.log; then
   echo "note: a peer was resynced (see logs in $LOGS)"
 fi

@@ -179,3 +179,11 @@ _Avoid_: Resim, rewind, prediction (prediction is the guessing part)
 **Spectator**:
 A player whose fighter has been rung out and is watching the rest of the round.
 _Avoid_: Ghost, dead player
+
+**Binding**:
+A key, mouse button, gamepad button or trigger that does one action (Swing, Dodge, Parry, Signature, the match menu, and on the keyboard the four move directions). Each action has up to two per device (keyboard and mouse; gamepad), set on the Controls tab of the Settings. One binding does one action per device: giving it to a second action is a conflict until the player moves it. On a gamepad the sticks are not bindings: the left one moves, the right one aims.
+_Avoid_: Keymap, hotkey, mapping
+
+**Aim assist**:
+On a gamepad, the aim when the right stick is idle: the fighter faces the way it moves, turned to a near opponent roughly ahead (any side when standing still). A client setting; the simulation only sees the resulting aim.
+_Avoid_: Auto-aim, lock-on, targeting

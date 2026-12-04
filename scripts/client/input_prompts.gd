@@ -57,6 +57,14 @@ static func use_keyboard() -> void:
 	revision += 1
 
 
+## A gamepad was plugged in or out (Input.joy_connection_changed): losing
+## the one in use hands the game back to the keyboard and mouse, so a Match
+## does not keep reading a pad that is gone.
+static func joy_connection_changed(device: int, connected: bool) -> void:
+	if not connected and gamepad and device == pad_id:
+		use_keyboard()
+
+
 ## The bindings changed: every prompt on screen is stale.
 static func bindings_changed() -> void:
 	revision += 1
