@@ -13,15 +13,31 @@ extends Hazard
 ## Rules.STALK_HITS cuts it is down for the rest of the Round. Cuts are server
 ## state too, so they ride in the same snapshot array. A new Round makes a new
 ## hazard, so every cluster stands again.
+##
+## Awakened (PropAwakening, Rules.STALK_WAKE_*): a fighter dashing into a
+## standing cluster stops against it, as always, and fells it at once,
+## toppling toward the dasher's nearest opponent. The cluster stops being solid
+## that tick (it is chopped, synced like any chop); a moment later the stalks
+## land along a lane and whack the dasher's opponents there flat. Server only.
 
 ## Bit i set = cluster i has fallen with the crumbling edge.
 var fallen_mask: int = 0
 ## Cuts each cluster has taken this Round (Rules.STALK_HITS = chopped down).
 var cuts: Array[int] = []
+## Server only, per cluster felled by a dash: fight_time its stalks land
+## (-1: none falling), which way, and who felled it.
+var fall_at: Array[float] = []
+var fall_dir: Array[Vector2] = []
+var fall_by: Array[int] = []
+var _wake := PropAwakening.new()
 
 
 func _init() -> void:
 	cuts.resize(stalk_count())
+	fall_at.resize(stalk_count())
+	fall_at.fill(-1.0)
+	fall_dir.resize(stalk_count())
+	fall_by.resize(stalk_count())
 
 
 func stalk_count() -> int:
@@ -120,6 +136,71 @@ func round_step(sim: RoundSim) -> void:
 		if is_standing(i) and (Rules.STALK_SPOTS[i] as Vector2).length() > sim.arena_radius:
 			fallen_mask |= 1 << i
 			sim.events.append({"t": "stalk_fall", "i": i})
+	_wake_stalks(sim)
+	_land_stalks(sim)
+	_wake.remember(sim)
+
+
+## Fells each standing cluster a fighter dashes into this tick, toward that
+## fighter's nearest opponent (or the way it was dashing, with none).
+func _wake_stalks(sim: RoundSim) -> void:
+	for i in stalk_count():
+		if not is_standing(i):
+			continue
+		var c: Vector2 = Rules.STALK_SPOTS[i]
+		var by := _wake.dasher_through(sim, c, Rules.STALK_RADII[i], 0.0, true, true)
+		if by == null:
+			continue
+		var to := PropAwakening.nearest_opponent(sim, by, c)
+		var dir := by.facing.normalized()
+		if to != null and Vector2(to.pos.x, to.pos.z).distance_to(c) > 0.01:
+			dir = (Vector2(to.pos.x, to.pos.z) - c).normalized()
+		cuts[i] = Rules.STALK_HITS
+		fall_at[i] = sim.fight_time + Rules.STALK_WAKE_DELAY
+		fall_dir[i] = dir
+		fall_by[i] = by.id
+		sim.events.append({"t": "prop_wake", "k": "stalk", "i": i, "by": by.id, "to": to.id if to != null else 0,
+			"x": c.x, "z": c.y})
+		# The view fells a chopped cluster away from the blow: toward the target.
+		sim.events.append({"t": "stalk_hit", "i": i, "by": by.id, "left": 0, "dx": dir.x, "dz": dir.y, "wake": true})
+
+
+## Felled stalks hit the ground: the dasher's opponents along the lane are
+## whacked flat.
+func _land_stalks(sim: RoundSim) -> void:
+	for i in stalk_count():
+		if fall_at[i] < 0.0 or sim.fight_time < fall_at[i] - 0.0001:
+			continue
+		fall_at[i] = -1.0
+		var by: Fighter = sim.fighters.get(fall_by[i])
+		var c: Vector2 = Rules.STALK_SPOTS[i]
+		var dir := fall_dir[i]
+		sim.events.append({"t": "stalk_land", "i": i, "x": c.x, "z": c.y, "dx": dir.x, "dz": dir.y})
+		if by == null:
+			continue
+		for id in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			if not PropAwakening.is_opponent(sim, by, f) or f.state == Fighter.State.DODGE:
+				continue
+			if f.pos.y > Rules.SWING_MAX_HEIGHT_DIFF:
+				continue
+			var d := Vector2(f.pos.x, f.pos.z) - c
+			var r := f.stat("radius")
+			var along := d.dot(dir)
+			if along <= 0.0 or along > Rules.STALK_WAKE_REACH + r or absf(dir.cross(d)) > Rules.STALK_WAKE_WIDTH + r:
+				continue
+			var s := minf(Rules.STALK_WAKE_KNOCK * sim.twists.knock_mult() / f.stat("weight"), Rules.KNOCKBACK_SPEED_MAX)
+			f.drain_balance(Rules.STALK_WAKE_DRAIN)
+			f.launch(Vector3(dir.x * s, s * 0.4, dir.y * s))
+			sim.events.append({"t": "stalk_whack", "i": i, "id": f.id, "by": by.id, "x": f.pos.x, "z": f.pos.z})
+
+
+func wake_spots() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i in stalk_count():
+		if is_standing(i):
+			out.append(Rules.STALK_SPOTS[i])
+	return out
 
 
 # --- Sync -----------------------------------------------------------------

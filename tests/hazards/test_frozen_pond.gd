@@ -26,7 +26,10 @@ func test_ice_is_the_middle_snow_is_the_rim() -> void:
 	t.check(hz.friction_mult(Vector3(Rules.ICE_RADIUS + 0.01, 0, 0)) == 1.0, "just outside the pond is snow")
 	t.check(Rules.ICE_RADIUS < Rules.SPAWN_RADIUS, "fighters spawn on snow")
 	t.check(Rules.ICE_RADIUS > Rules.SUDDEN_DEATH_MIN_RADIUS, "sudden death leaves only ice")
-	t.check(hz.to_array() == [0, 0, 0, 0], "only the thin ice's cracks are synced, none at the start")
+	var n := Rules.ICE_THIN_SPOTS.size()
+	var empty := hz.to_array().slice(n).all(func(v: Variant) -> bool: return is_zero_approx(float(v)))
+	t.check(hz.to_array().slice(0, n) == [0, 0, 0, 0] and empty,
+		"only the thin ice's cracks and frost cracks are synced, none at the start")
 	t.done()
 
 

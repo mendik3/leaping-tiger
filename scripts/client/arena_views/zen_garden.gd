@@ -96,6 +96,7 @@ func _make_big_stone() -> void:
 	_big.land_sound = ["impact_thud", -4.0, 0.7]
 	_big.fall_sound = ["edge_crumble", -4.0, 0.7]
 	add_child(_big)
+	_big.wake_glyph = "武"  # its seal when awakened (AwakenMark)
 	_big.setup(Rules.ZEN_STONE_SPOTS.size(), Rules.ZEN_STONE_SPOTS, func(_i: int) -> Node3D:
 		var n := Node3D.new()
 		var r := Rules.ZEN_STONE_RADIUS

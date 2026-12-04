@@ -8,6 +8,10 @@ extends ArenaView
 ## shards and a new web of cracks. The last one breaks it into a hole of black
 ## water with a jagged rim and bobbing floes; a fighter that walks in comes
 ## out in a big splash.
+##
+## A patch awakened by a dash (FrozenHazard.run_left) glows gold with a red 冻
+## (AwakenMark) while its golden frost crack races across the ice after the
+## synced tip; the fighter it catches is frozen in a block of ice that bursts.
 
 const ICE_Y := 0.022            ## just above the platform top (0.015)
 const SNOW := Color("eef3f8")
@@ -30,6 +34,10 @@ var _shard_mat: StandardMaterial3D
 var _splash_mat: StandardMaterial3D
 var _primed := false
 var _time := 0.0
+var _marks: Array[AwakenMark] = []
+var _tips: Array[Vector2] = []  ## where each frost crack's tip was drawn last
+var _frost_mat: StandardMaterial3D
+var _block_mat: StandardMaterial3D
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -70,6 +78,24 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_splash_mat.albedo_color = Color("dff3ff")
 	for i in Rules.ICE_THIN_SPOTS.size():
 		_patches.append(_make_patch(i))
+		var c: Vector2 = Rules.ICE_THIN_SPOTS[i]
+		var mark := AwakenMark.make("冻", Rules.ICE_THIN_RADIUS * 1.4)
+		mark.position = Vector3(c.x, 0.45, c.y)
+		add_child(mark)
+		_marks.append(mark)
+		_tips.append(c)
+	_frost_mat = StandardMaterial3D.new()
+	_frost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_frost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_frost_mat.albedo_color = Color(1.0, 0.92, 0.6, 1.0)
+	_block_mat = StandardMaterial3D.new()
+	_block_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_block_mat.albedo_color = Color(0.78, 0.92, 1.0, 0.55)
+	_block_mat.roughness = 0.05
+	_block_mat.metallic_specular = 1.0
+	_block_mat.emission_enabled = true
+	_block_mat.emission = Color(0.45, 0.7, 0.95)
+	_block_mat.emission_energy_multiplier = 0.4
 	_bake_floor(top)
 
 
@@ -127,7 +153,70 @@ func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta:
 	var cracks: Array = hazard.get("cracks") if hazard.get("cracks") != null else []
 	for i in _patches.size():
 		_update_patch(i, int(cracks[i]) if i < cracks.size() else 0, delta)
+	var run_left: Array = hazard.get("run_left") if hazard.get("run_left") != null else []
+	var run_pos: Array = hazard.get("run_pos") if hazard.get("run_pos") != null else []
+	for i in _marks.size():
+		var racing := i < run_left.size() and float(run_left[i]) > 0.0
+		_marks[i].set_power(1.0 if racing else 0.0, delta)
+		if racing:
+			_frost_trail(i, run_pos[i])
+		else:
+			_tips[i] = Rules.ICE_THIN_SPOTS[i]
 	_primed = true
+
+
+## Draws the golden frost crack on from where its tip was to `to`: a bright
+## jagged line pressed into the ice, fading away.
+func _frost_trail(i: int, to: Vector2) -> void:
+	var from := _tips[i]
+	var d := from.distance_to(to)
+	if d < 0.12:
+		return
+	_tips[i] = to
+	if d > 3.0:
+		return  # a jump (a late snapshot): start drawing from here
+	var jag := Vector2(-(to - from).y, (to - from).x).normalized() * randf_range(-0.08, 0.08)
+	var mid := (from + to) * 0.5 + jag
+	for seg in [[from, mid], [mid, to]]:
+		var a: Vector2 = seg[0]
+		var b: Vector2 = seg[1]
+		var m := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(a.distance_to(b) + 0.04, 0.01, 0.07)
+		var mat := _frost_mat.duplicate() as StandardMaterial3D
+		box.material = mat
+		m.mesh = box
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.position = Vector3((a.x + b.x) * 0.5, ICE_Y + 0.012, (a.y + b.y) * 0.5)
+		m.rotation.y = -(b - a).angle()
+		add_child(m)
+		var tw := m.create_tween()
+		tw.tween_property(mat, "albedo_color", Color(0.85, 0.95, 1.0, 0.0), 1.4).set_delay(0.3)
+		tw.tween_callback(m.queue_free)
+	_debris.burst(Vector3(to.x, 0.06, to.y), Vector2.ZERO, 2, _shard_mat, Vector3(0.05, 0.015, 0.04),
+		Vector2(0.4, 1.4), Vector2(1.0, 2.5), Vector2(0.3, 0.6), "prism", 1.0)
+
+
+## A fighter frozen where it stood: a block of ice that cracks and bursts as
+## it is popped out.
+func _freeze_block(at: Vector3) -> void:
+	var block := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.2, 1.5, 1.2)
+	bm.material = _block_mat
+	block.mesh = bm
+	block.position = at + Vector3(0, 0.75, 0)
+	block.rotation.y = randf() * TAU
+	block.scale = Vector3(1.0, 0.05, 1.0)
+	add_child(block)
+	var tw := block.create_tween()
+	tw.tween_property(block, "scale", Vector3.ONE, 0.08).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.35)
+	tw.tween_callback(func() -> void:
+		_debris.burst(block.position, Vector2.ZERO, 26, _shard_mat, Vector3(0.12, 0.05, 0.1), Vector2(2.0, 5.0),
+			Vector2(2.0, 6.0), Vector2(0.6, 1.1), "prism", 1.4)
+		_play("ice_crack", -2.0, 0.75)
+		block.queue_free())
 
 
 func on_event(ev: Dictionary) -> void:
@@ -147,6 +236,16 @@ func on_event(ev: Dictionary) -> void:
 					Vector2(0.5, 2.0), Vector2(2.5, 5.0), Vector2(0.5, 0.9), "sphere")
 				_play("splash", -6.0, 1.2)
 				_shake_camera(0.12)
+		"prop_wake":
+			if String(ev.get("k", "")) == "ice":
+				AwakenMark.ring(self, _debris, Vector3(float(ev["x"]), 0.0, float(ev["z"])), Rules.ICE_THIN_RADIUS * 1.4)
+				_play("ice_crack", -6.0, 1.3)
+		"ice_freeze":
+			var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+			_freeze_block(at)
+			_play("ice_crack", 0.0, 0.6)
+			_debris.ring(at + Vector3(0, 0.05, 0), Color(0.85, 0.95, 1.0, 0.9), 0.4, 1.8, 0.5, true)
+			_shake_camera(0.15)
 		"dunk":
 			var at := Vector3(float(ev["x"]), 0.05, float(ev["z"]))
 			_debris.burst(at, Vector2.ZERO, 30, _splash_mat, Vector3(0.07, 0.07, 0.07), Vector2(0.5, 3.0),

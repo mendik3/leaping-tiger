@@ -6,6 +6,10 @@ extends Node3D
 ## builds each prop's look (a maker Callable) and plays the sounds and debris.
 ## Everything is read from the synced state, so a late joiner or a missed
 ## event still ends up right, and a new Round puts every prop back.
+##
+## An awakened prop (LooseProps.is_awake, PropAwakening) glows gold with its
+## red seal character (AwakenMark, wake_glyph), trails golden sparks, and a
+## bucket worn on a head is drawn upside down on it.
 
 const FALL_TIME := 1.1
 const FLASH_TIME := 0.25
@@ -28,7 +32,14 @@ var _fall_vel: Array[Vector3] = []
 var _flash: Array[float] = []
 var _squash: Array[float] = []
 var _overlays: Array[StandardMaterial3D] = []
+var _marks: Array[AwakenMark] = []
+var _flip: Array[float] = []  ## 0..1: turned upside down (worn on a head)
+var _time := 0.0
+var _spark_time := 0.0
+var _spark_mat: StandardMaterial3D
 var _primed := false
+## The seal character an awakened prop shows (武 on the stone...).
+var wake_glyph := "武"
 
 
 ## maker(i) returns prop i's look, built around its centre.
@@ -54,6 +65,13 @@ func setup(count: int, spots: Array[Vector2], maker: Callable) -> void:
 		_fall_vel.append(Vector3.ZERO)
 		_flash.append(0.0)
 		_squash.append(0.0)
+		var mark := AwakenMark.make(wake_glyph, radius * 2.0)
+		holder.add_child(mark)
+		_marks.append(mark)
+		_flip.append(0.0)
+	_spark_mat = StandardMaterial3D.new()
+	_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spark_mat.albedo_color = AwakenMark.GOLD.lightened(0.25)
 
 
 func _overlay(n: Node, mat: Material) -> void:
@@ -83,6 +101,11 @@ func flash(i: int, amount := 1.0) -> void:
 func update(props: LooseProps, delta: float) -> void:
 	if props == null:
 		return
+	_time += delta
+	_spark_time -= delta
+	var sparks := _spark_time <= 0.0
+	if sparks:
+		_spark_time = 0.05
 	for i in mini(props.count(), _bodies.size()):
 		var holder := _bodies[i]
 		var target := Vector3(props.pos[i].x, props.height[i] + lift, props.pos[i].y)
@@ -105,10 +128,24 @@ func update(props: LooseProps, delta: float) -> void:
 		else:
 			_drop(i, props, delta)
 		_flash[i] = maxf(_flash[i] - delta / FLASH_TIME, 0.0)
-		_overlays[i].albedo_color = Color(1, 1, 1, 0.75 * _flash[i] * _flash[i])
+		var awake := on and props.is_awake(i)
+		_marks[i].set_power(1.0 if awake else 0.0, delta)
+		var k := _marks[i].power()
+		var white := Color(1, 1, 1, 0.75 * _flash[i] * _flash[i])
+		var gold := AwakenMark.overlay(k, _time)
+		_overlays[i].albedo_color = white if white.a >= gold.a else gold
+		if awake and sparks and debris != null and _spark_mat != null:
+			debris.burst(_shown[i] + Vector3(0, radius * 0.3, 0), -props.vel[i], 2, _spark_mat, Vector3(0.035, 0.035, 0.035),
+				Vector2(0.3, 1.2), Vector2(0.8, 2.2), Vector2(0.35, 0.6), "sphere", 1.5, 3.0, true)
+		# Worn on a head: upside down (an upturned bucket).
+		var worn := on and props.wake_hat[i] > 0.0
+		_flip[i] = move_toward(_flip[i], 1.0 if worn else 0.0, delta / 0.15)
 		_squash[i] = maxf(_squash[i] - delta / SQUASH_TIME, 0.0)
 		var sq := sin(_squash[i] * PI) * _squash[i] * 0.3
-		holder.basis = _spin[i].scaled(Vector3(1.0 + sq * 0.5, 1.0 - sq, 1.0 + sq * 0.5))
+		var turn := _spin[i]
+		if _flip[i] > 0.0:
+			turn = Basis(Vector3.FORWARD, PI * _flip[i]) * Basis(Vector3.UP, _spin[i].get_euler().y)
+		holder.basis = turn.scaled(Vector3(1.0 + sq * 0.5, 1.0 - sq, 1.0 + sq * 0.5))
 	_primed = true
 
 
@@ -207,6 +244,10 @@ func react(ev: Dictionary) -> void:
 			flash(i, 1.0)
 			_chips(at, Vector2.ZERO, 14, Vector2(2.0, 5.5))
 			_sound(hit_sound, 1.0)
+			if bool(ev.get("wake", false)):
+				_sound(["hit_full", -3.0, 0.9], 1.0)
+				if debris != null:
+					debris.ring(Vector3(_shown[i].x, 0.05, _shown[i].z), Color(AwakenMark.GOLD, 0.9), radius, radius * 4.0, 0.4, true)
 			if bool(ev.get("head", false)):
 				_sound(["hit_full", -6.0, 1.5], 1.0)
 			if view != null:
@@ -221,6 +262,15 @@ func react(ev: Dictionary) -> void:
 			_sound(land_sound, 1.0)
 		"prop_fall":
 			_sound(fall_sound, 1.0)
+		"prop_wake":
+			flash(i, 1.0)
+			AwakenMark.ring(view, debris, _shown[i], radius * 2.0)
+		"prop_hat":
+			flash(i, 1.0)
+			_sound(["impact_thud", -2.0, 1.4], 1.0)
+			_sound(["splash", -4.0, 1.3], 1.0)
+			if view != null:
+				view._shake_camera(0.15)
 
 
 func _chips(at: Vector3, dir: Vector2, count: int, speed: Vector2) -> void:

@@ -190,6 +190,7 @@ func _make_crates() -> void:
 	_crates.hit_sound = ["impact_thud", 0.0, 1.15]
 	_crates.fall_sound = ["splash", -2.0, 0.9]
 	_deck.add_child(_crates)
+	_crates.wake_glyph = "力"  # its seal when awakened (AwakenMark)
 	_crates.setup(Rules.RAFT_CRATE_SPOTS.size(), Rules.RAFT_CRATE_SPOTS, func(i: int) -> Node3D:
 		var c := Node3D.new()
 		c.rotation.y = 0.4 + float(i) * 0.9
