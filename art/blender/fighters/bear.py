@@ -317,9 +317,9 @@ def build(variant="captain"):
     meshes = P.finish(body, still, on, H)
 
     tree = K.bvh_of(h)
-    spread, up, size = 0.34, 0.14, 0.18
+    spread, up, size = 0.3, 0.14, 0.158
     p, _ = K.surface(tree, c2, dir_(spread, up))
-    out = ((p - c2).length + 0.006) / hr2
+    out = ((p - c2).length - size * hr2 * 0.22) / hr2  # set into the face, not bulging
     mn = dir_(0, -0.22)
     mp, _ = K.surface(K.bvh_of(muz), mc2, mn)
     rig = {
@@ -333,7 +333,7 @@ def build(variant="captain"):
                             "wicker_weave") if n in [x.name for x in K._mats.values()]],
         "flat": [],
         "face": {"c": K.r3(c2), "hr": round(hr2, 4), "spread": spread, "up": up, "size": size, "out": round(out, 4),
-                 "look": [0.0, 0.06], "aim": [0.0, 2.6, -6.0], "tilt": [0.2, 0.2], "brow_up": -0.2,
+                 "look": [0.0, 0.0], "aim": [0.0, 2.3, -6.0], "round": 0.88, "glint": 1.4, "tilt": [0.06, 0.06], "brow_up": -0.2,
                  "brow_w": 1.35, "lid": 0.0, "lid_roll": 0.1, "iris": "7a4a22", "lid_mat": "fur_coat",
                  "skin": "fur_coat", "brow": "nose"},
         "mouth": {"p": K.r3(mp + mn * 0.004), "n": K.r3(mn), "w": round(0.22 * P.HEAD_K, 4),
