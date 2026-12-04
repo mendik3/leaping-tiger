@@ -1,4 +1,6 @@
-# Zoon
+# Leaping Tiger
+
+_(Codename: Zoon.)_
 
 A 3D party brawler for our friend group: animal fighters knock each other off a floating arena with charged golf swings. Kung fu animals meet sumo meets battle golf. Words used here are defined in [GLOSSARY.md](GLOSSARY.md), and the big decisions are recorded in [docs/adr/](docs/adr/).
 
