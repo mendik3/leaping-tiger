@@ -32,12 +32,17 @@ const DANCE_CHANCE := 0.08     ## per tick, Lotus Dance against a nearby chargin
 const FLURRY_RANGE := 2.6      ## Pouch Punch only with an opponent this close
 const RECOVER_CHANCE := 0.5    ## per tick, knocked toward a Ring-out with its Recovery ready (a beat of reaction)
 const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close to the edge as headed off
+const COMBO_CHANCE := 0.06     ## per tick, with an opponent within its Combo's first reach: tap out a Combo
+const COMBO_TAP_EVERY := 4     ## ticks between its Combo taps (held 2 of them)
+const COMBO_TAPS_TIME := 1.6   ## seconds it keeps tapping at most
 
 ## How keen the bot is on Flash Cuts (0 never; 1 normal), so a difficulty
 ## setting can scale them.
 var cut_keen: float = 1.0
 
 var _hold: float = 0.0  ## seconds left to keep charging the current swing
+var _combo_left: float = 0.0  ## seconds left of tapping out a Combo (glossary: Combo)
+var _combo_tick: int = 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -65,6 +70,7 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 	# Knocked toward a Ring-out: its Recovery, back toward the middle.
 	# (Nothing else works mid-Knockback, and a stray Dodge would spend it.)
 	if me.state == Fighter.State.KNOCKBACK:
+		_combo_left = 0.0  # struck: the Combo is over
 		if me.can_recover() and _headed_off(me, arena_radius) and _rng.randf() < RECOVER_CHANCE:
 			f.move = Vector2(-me.pos.x, -me.pos.z).normalized()
 			f.dodge = true
@@ -100,11 +106,28 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 		if away.length_squared() > 0.0001:
 			f.move = (f.move + away * AVOID_WEIGHT).normalized()
 	var cut_range := Rules.FLASH_CUT_DISTANCE - 0.5
-	if _hold > 0.0:
+	var combo_reach := float(Rules.combo_hit(me.animal, 1).get("range", 0.0))
+	if _combo_left > 0.0:
+		# Tapping out a Combo: quick presses until the finisher is under way.
+		_combo_left -= Rules.DT
+		_combo_tick += 1
+		f.swing = _combo_tick % COMBO_TAP_EVERY < 2
+		if me.state == Fighter.State.COMBO and me.combo_hit >= Rules.combo_hits(me.animal):
+			_combo_left = 0.0
+			f.swing = false
+		if f.move.length_squared() > 0.0 and to.length() < combo_reach:
+			f.move = Vector2.ZERO
+	elif _hold > 0.0:
 		_hold -= Rules.DT
 		f.swing = _hold > 0.0
+	elif me.state == Fighter.State.NORMAL and combo_reach > 0.0 and to.length() < combo_reach + 0.3 \
+			and _rng.randf() < COMBO_CHANCE:
+		_combo_left = COMBO_TAPS_TIME
+		_combo_tick = 0
+		f.swing = true
 	elif to.length() < reach + 0.5 and _rng.randf() < SWING_CHANCE:
-		_hold = _rng.randf_range(0.1, 1.0)
+		# A held swing (longer than a tap, which would be a Combo's first hit).
+		_hold = _rng.randf_range(Rules.COMBO_TAP_TIME + 0.1, 1.0)
 		f.swing = true
 	elif to.length() < cut_range and me.dodge_cooldown <= 0.0 and _rng.randf() < CUT_SETUP_CHANCE * cut_keen:
 		# Wind up a full charge to Flash Cut through them.
@@ -144,6 +167,12 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 		f.parry = true
 		f.swing = false
 	_medium_signature(me, to, target_state, arena_radius, f)
+	if _combo_left > 0.0:
+		# Mid-Combo it commits: a Dodge, Parry or Signature would end it.
+		f.dodge = false
+		f.parry = false
+		f.signature = false
+		f.swing = _combo_tick % COMBO_TAP_EVERY < 2
 
 
 ## Whether the Signature makes sense now, toward an opponent at `to`: the

@@ -1523,6 +1523,491 @@ def umbrella_whack(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+# --- Combo hits ----------------------------------------------------------------------
+# Every fighter's 3-hit Combo (tap Swing three times). They play ON TOP of the
+# generic hit body (hit_N), so hits 1-2 are small characterful layers and hit 3
+# (the finisher) is bigger. Pitched parts sit on D minor pentatonic.
+
+COMBO_LEAD = 0.05  # s of wind-up before a finisher's impact, so it still lands with the hit body
+COMBO_LIGHT_LOW = 450.0  # Hz: the hit body under a light already carries the low thump
+
+
+def _lift(x: np.ndarray) -> np.ndarray:
+    """Thin a light's lows out, so it sits as a layer over the hit body."""
+    return fft_band(x, low=COMBO_LIGHT_LOW, slope=1.0)
+
+
+def _norm(x: np.ndarray) -> np.ndarray:
+    """Scale a layer to peak 1, so the gains in `place` read as relative levels."""
+    return x / (np.max(np.abs(x)) + 1e-12)
+
+
+def _swish(rng: np.random.Generator, duration: float, low: float, high: float, q: float = 2.0,
+           peak_at: float = 0.5) -> np.ndarray:
+    """A quick swing through the air: noise through a band-pass that sweeps
+    low -> high -> back, loudest at `peak_at` of the way through."""
+    t = times(duration)
+    centre = low + (high - low) * np.sin(np.pi * np.clip(t / duration, 0, 1)) ** 1.5
+    whoosh = fft_band(svf_bandpass(noise(rng, len(t)), centre, q), 300, 9000)
+    return _norm(whoosh * swell(t, peak_at * duration, 1.5, duration * 0.22))
+
+
+def _rough(rng: np.random.Generator, n: int, rate: float) -> np.ndarray:
+    """A jittery 0..1 grain envelope (claws catching, fabric rustling)."""
+    g = fft_band(noise(rng, n), high=rate)
+    return np.clip(0.35 + g / (np.std(g) * 2.5 + 1e-12), 0, 1)
+
+
+def _scratch(rng: np.random.Generator, duration: float, f_start: float, f_end: float) -> np.ndarray:
+    """One claw scratch: grainy high noise whose band slides from f_start to f_end."""
+    t = times(duration)
+    n = len(t)
+    s = svf_bandpass(noise(rng, n), sweep(f_start, f_end, n), 2.5) * _rough(rng, n, 450.0)
+    return _norm(fft_band(s, 1200, 11000) * attack_decay(t, 0.002, duration * 0.35))
+
+
+def _slap(rng: np.random.Generator, duration: float, low: float, high: float, tc: float) -> np.ndarray:
+    t = times(duration)
+    return _norm(fft_band(noise(rng, len(t)), low, high) * attack_decay(t, 0.0008, tc))
+
+
+def _spring(duration: float, pts: list[tuple[float, float]], wobble: float, depth: float = 0.07,
+            harmonics: float = 0.5) -> np.ndarray:
+    """A cartoon spring 'boing': a pitch path through (time, Hz) points with a
+    decaying wobble, and twangy upper harmonics (jaw-harp-ish)."""
+    t = times(duration)
+    f = vx.curve(pts, len(t), log=True) * (1 + depth * np.sin(2 * np.pi * wobble * t) * np.exp(-t / (duration * 0.5)))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = np.sin(ph) + harmonics * (0.5 * np.sin(2 * ph) + 0.35 * np.sin(3 * ph) + 0.2 * np.sin(5 * ph))
+    return _norm(tone * attack_decay(t, 0.003, duration * 0.35))
+
+
+def combo_panda_1(rng: np.random.Generator) -> np.ndarray:
+    """Master Bao's paw jab: a soft furry pat (a muffled slap and a brush of fur)
+    over a low wood tok on D5 (A4 under it)."""
+    out = silence(0.18)
+    place(out, _slap(rng, 0.06, 300, 2800, 0.012), 0.0, 0.9)
+    place(out, fft_band(_slap(rng, 0.05, 1800, 6000, 0.01) * _rough(rng, len(times(0.05)), 600), 1500), 0.004, 0.35)
+    place(out, wood_tok(pitch("D5"), 0.12, 0.02), 0.002, 0.75)
+    place(out, wood_tok(pitch("A4"), 0.12, 0.018), 0.002, 0.35)
+    place(out, body_thump(220, 120, 0.12, 0.025), 0.002, 0.3)
+    return _lift(out)
+
+
+def combo_panda_3(rng: np.random.Generator) -> np.ndarray:
+    """Belly Bounce: a big rubbery 'BOI-OING' (a twangy spring leaping D3 -> D4
+    and settling on A3 with a wobble, through a 'boi-oing' mouth filter), a soft
+    belly thump and a rubbery slap."""
+    total = 0.55
+    out = silence(total)
+    boing = _spring(0.5, [(0, pitch("D3")), (0.04, pitch("D4")), (0.5, pitch("A3"))], wobble=13.0, depth=0.09,
+                    harmonics=1.0)
+    n = len(boing)
+    mouth = svf_bandpass(np.tanh(2.5 * boing), vx.curve([(0, 700), (0.06, 2200), (0.5, 900)], n, log=True), 3.0)
+    place(out, boing, 0.0, 0.6)
+    place(out, _norm(mouth), 0.0, 1.0)
+    place(out, body_thump(150, 60, 0.4, 0.08), 0.0, 0.6)
+    place(out, _slap(rng, 0.08, 600, 4500, 0.015), 0.0, 0.9)
+    return saturate(fft_band(out, low=90.0), 1.6)
+
+
+def combo_bear_1(rng: np.random.Generator) -> np.ndarray:
+    """Captain Salmon's claw swipe: a quick swish and a grainy claw scratch."""
+    out = silence(0.2)
+    place(out, _swish(rng, 0.06, 1200, 4500, q=2.2, peak_at=0.6), 0.0, 0.6)
+    place(out, _scratch(rng, 0.09, 6500, 2500), 0.02, 1.0)
+    place(out, click(rng, 0.004, 2000, 8000), 0.02, 0.5)
+    return out
+
+
+def combo_bear_3(rng: np.random.Generator) -> np.ndarray:
+    """Two-handed overhead slam: a heavy downward whump of air, then a deep thud
+    with a dirt crunch and a low wood knock on D4."""
+    total = 0.55
+    out = silence(total)
+    hit = COMBO_LEAD
+    tw = times(hit + 0.03)
+    whump = svf_bandpass(noise(rng, len(tw)), sweep(2600, 700, len(tw)), 1.3) * swell(tw, hit, 2.0, 0.015)
+    place(out, _norm(whump), 0.0, 0.6)
+    place(out, click(rng, 0.008, 800, 6000), hit, 1.0)
+    place(out, _slap(rng, 0.2, 700, 4500, 0.035), hit, 1.6)
+    place(out, body_thump(160, 45, 0.45, 0.11), hit + 0.001, 0.9)
+    place(out, wood_tok(pitch("D4"), 0.15, 0.03), hit, 0.5)
+    place(out, wood_tok(pitch("A5"), 0.1, 0.02), hit, 0.35)
+    return saturate(fft_band(out, low=50.0), 2.2)
+
+
+def combo_rhino_1(rng: np.random.Generator) -> np.ndarray:
+    """Iron Horn's headbutt: a hard knock and a hollow horn 'clonk' (inharmonic
+    modes on A5) over a short skull thump."""
+    total = 0.2
+    out = silence(total)
+    t = times(total)
+    horn = sum(a * osc(pitch("A5") * r, len(t)) * decay(t, tc) for r, a, tc in
+               [(1.0, 1.0, 0.04), (1.48, 0.5, 0.025), (2.31, 0.35, 0.015), (3.7, 0.2, 0.008)])
+    place(out, click(rng, 0.005, 1500, 9000), 0.0, 0.9)
+    place(out, _norm(horn) * np.clip(t / 0.0008, 0, 1), 0.0, 1.0)
+    place(out, _slap(rng, 0.04, 1200, 6000, 0.008), 0.0, 0.9)
+    place(out, body_thump(240, 110, 0.15, 0.03), 0.0, 0.4)
+    return _lift(out)
+
+
+def combo_rhino_3(rng: np.random.Generator) -> np.ndarray:
+    """Shoulder charge: two quick stomping steps and a rush of air, into a heavy
+    body thud (crunch, deep thump, wood knock on A4), then a last stomp as he
+    ploughs on."""
+    total = 0.55
+    out = silence(total)
+    hit = COMBO_LEAD + 0.01
+    for at, g in [(0.0, 0.45), (0.03, 0.55), (hit + 0.14, 0.4)]:
+        place(out, body_thump(130, 65, 0.1, 0.025), at, g)
+        place(out, _slap(rng, 0.05, 400, 3000, 0.01), at, 0.6 * g)
+    place(out, _swish(rng, hit + 0.02, 900, 3500, q=1.5, peak_at=0.85), 0.0, 0.5)
+    place(out, click(rng, 0.008, 700, 6000), hit, 1.0)
+    place(out, _slap(rng, 0.2, 900, 5000, 0.035), hit, 2.0)
+    place(out, body_thump(170, 48, 0.4, 0.1), hit + 0.001, 0.9)
+    place(out, wood_tok(pitch("A4"), 0.15, 0.03), hit, 0.45)
+    return saturate(fft_band(out, low=50.0), 2.2)
+
+
+def combo_elephant_1(rng: np.random.Generator) -> np.ndarray:
+    """Lao Heffalump's trunk slap: a wet rubbery slap (a squelch whose formant
+    drops) and a small thump."""
+    total = 0.2
+    out = silence(total)
+    t = times(total)
+    place(out, _slap(rng, 0.06, 400, 6000, 0.01), 0.0, 1.0)
+    squelch = svf_bandpass(noise(rng, len(t)), sweep(2200, 500, len(t)), 3.0) * attack_decay(t, 0.003, 0.035)
+    place(out, _norm(squelch), 0.0, 0.9)
+    place(out, body_thump(200, 100, 0.15, 0.03), 0.0, 0.4)
+    return _lift(out)
+
+
+def combo_elephant_3(rng: np.random.Generator) -> np.ndarray:
+    """Wide trunk sweep: a broad whoosh swinging round, ending in a big wet
+    slap, and a tiny trumpet toot (A4 -> D5)."""
+    total = 0.6
+    out = silence(total)
+    hit = COMBO_LEAD + 0.02
+    place(out, _swish(rng, 0.18, 600, 2800, q=1.1, peak_at=0.4), 0.0, 0.8)
+    t = times(0.3)
+    place(out, _slap(rng, 0.08, 350, 6000, 0.014), hit, 1.2)
+    squelch = svf_bandpass(noise(rng, len(t)), sweep(1800, 400, len(t)), 3.0) * attack_decay(t, 0.003, 0.05)
+    place(out, _norm(squelch), hit, 1.0)
+    place(out, body_thump(170, 70, 0.3, 0.07), hit, 1.0)
+    m = len(times(0.14))
+    f0 = vx.curve([(0, pitch("A4")), (0.03, pitch("D5")), (0.14, pitch("D5"))], m, log=True)
+    toot = vx._trumpet(rng, f0, vx.env([(0, 0), (0.015, 1), (0.1, 0.7), (0.14, 0)], m))
+    place(out, _norm(toot), hit + 0.04, 0.35)
+    return saturate(out, 1.4)
+
+
+def combo_tiger_1(rng: np.random.Generator) -> np.ndarray:
+    """Tig-Hu's claw rake: three fast scratchy rakes, each sliding a little lower."""
+    out = silence(0.22)
+    for i, (at, g) in enumerate([(0.0, 1.0), (0.045, 0.8), (0.09, 0.9)]):
+        place(out, _scratch(rng, 0.06, 7000 - 300 * i, 2600 - 200 * i), at, g)
+        place(out, click(rng, 0.003, 2500, 9000), at, 0.4 * g)
+    return out
+
+
+def combo_tiger_3(rng: np.random.Generator) -> np.ndarray:
+    """Spinning tail whip: a whirling whoosh (the band circling as it spins)
+    into a sharp whip crack and a small body smack, the whirl trailing off."""
+    total = 0.5
+    out = silence(total)
+    crack = COMBO_LEAD + 0.01
+    tw = times(0.24)
+    centre = sweep(1200, 3500, len(tw)) * (1 + 0.35 * np.sin(2 * np.pi * 12.0 * tw))
+    whirl = svf_bandpass(noise(rng, len(tw)), centre, 2.0) * (0.55 + 0.45 * np.sin(2 * np.pi * 12.0 * tw - 1.2) ** 2)
+    place(out, _norm(whirl * swell(tw, crack, 1.4, 0.06)), 0.0, 0.7)
+    place(out, click(rng, 0.003, 2500, 15000), crack, 1.3)
+    place(out, _slap(rng, 0.05, 1800, 9000, 0.006), crack, 1.0)
+    tc = times(0.04)
+    place(out, _norm(osc(sweep(4200, 1800, len(tc)), len(tc)) * decay(tc, 0.006)), crack, 0.35)
+    place(out, _slap(rng, 0.06, 300, 3000, 0.012), crack + 0.008, 0.6)
+    place(out, body_thump(220, 100, 0.2, 0.035), crack + 0.008, 0.6)
+    return out
+
+
+def combo_monkey_1(rng: np.random.Generator) -> np.ndarray:
+    """Xiao Wukong's staff poke: a quick, dry wooden tok on C6 (D6 over it)."""
+    out = silence(0.15)
+    place(out, click(rng, 0.004, 2000, 9000), 0.0, 0.7)
+    place(out, wood_tok(pitch("C6"), 0.12, 0.016), 0.0, 1.0)
+    place(out, wood_tok(pitch("D6"), 0.08, 0.01), 0.0, 0.4)
+    return _lift(out)
+
+
+def combo_monkey_2(rng: np.random.Generator) -> np.ndarray:
+    """Twirling sweep: a light tok on A5 as the staff clips the target, then it
+    whirrs on round (whup-whup-whup, slowing and falling)."""
+    total = 0.26
+    out = silence(total)
+    tw = times(0.24)
+    rate = 30 - 14 * tw / 0.24
+    spin = np.sin(np.pi * np.cumsum(rate) / SR) ** 2  # one whup per half-turn
+    centre = sweep(3800, 1500, len(tw)) * (0.8 + 0.4 * spin)
+    whirr = svf_bandpass(noise(rng, len(tw)), centre, 3.0) * (0.15 + 0.85 * spin) * swell(tw, 0.03, 1.0, 0.07)
+    place(out, _norm(whirr), 0.0, 0.8)
+    place(out, wood_tok(pitch("A5"), 0.08, 0.014), 0.0, 0.7)
+    place(out, click(rng, 0.003, 2500, 9000), 0.0, 0.4)
+    return _lift(out)
+
+
+def combo_monkey_3(rng: np.random.Generator) -> np.ndarray:
+    """Pole-vault kick: the staff flexing with a springy 'boing' (D4 up to A4,
+    ringing on), a short whoosh up as he vaults, and a hard kick thwack."""
+    total = 0.55
+    out = silence(total)
+    kick = COMBO_LEAD
+    place(out, _spring(0.3, [(0, pitch("D4")), (0.05, pitch("A4")), (0.3, pitch("G4"))], wobble=16.0), 0.0, 0.5)
+    place(out, wood_tok(pitch("D5"), 0.08, 0.012), 0.0, 0.3)
+    place(out, _swish(rng, kick + 0.02, 1000, 5000, q=2.0, peak_at=0.8), 0.0, 0.7)
+    place(out, click(rng, 0.006, 1200, 8000), kick, 0.9)
+    place(out, _slap(rng, 0.08, 600, 5000, 0.015), kick, 1.6)
+    place(out, body_thump(210, 85, 0.25, 0.05), kick, 0.7)
+    return saturate(fft_band(out, low=60.0), 1.8)
+
+
+def combo_crane_1(rng: np.random.Generator) -> np.ndarray:
+    """Lady Lotus's wing slap: a fluttering feather flap ending in a light slap."""
+    out = silence(0.2)
+    tf = times(0.08)
+    flutter = fft_band(noise(rng, len(tf)), 900, 7000) * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * 45 * tf)))
+    place(out, _norm(flutter * swell(tf, 0.025, 1.2, 0.03)), 0.0, 0.6)
+    place(out, _slap(rng, 0.05, 1000, 6500, 0.009), 0.02, 1.0)
+    place(out, body_thump(300, 160, 0.08, 0.018), 0.02, 0.3)
+    return _lift(out)
+
+
+def combo_crane_3(rng: np.random.Generator) -> np.ndarray:
+    """Long-legged crane kick: a thin rising whoosh of the leg, a crisp snap, and
+    an elegant dizi flick from D6 up to A6."""
+    total = 0.45
+    out = silence(total)
+    snap = COMBO_LEAD
+    tw = times(snap + 0.015)
+    rise = svf_bandpass(noise(rng, len(tw)), sweep(1500, 7000, len(tw)), 4.0) * swell(tw, snap, 1.8, 0.008)
+    place(out, _norm(fft_band(rise, 1000, 12000)), 0.0, 0.6)
+    place(out, click(rng, 0.003, 3000, 14000), snap, 1.2)
+    place(out, _slap(rng, 0.04, 1500, 8000, 0.006), snap, 0.8)
+    place(out, body_thump(280, 130, 0.12, 0.025), snap, 0.4)
+    td = times(0.3)
+    f = pitch("A6") * (1 - (1 - pitch("D6") / pitch("A6")) * np.exp(-td / 0.018))
+    flick = dizi(f, 0.3, rng, buzz=0.35) * attack_decay(td, 0.006, 0.07)
+    place(out, _norm(fft_band(flick, 600, 9000)), snap + 0.005, 0.45)
+    return out
+
+
+def combo_kangaroo_1(rng: np.random.Generator) -> np.ndarray:
+    """Roo-Roo's bare-paw jab: a quick light 'pap' (a hand slap with a short
+    hollow ring around 1.5 kHz), no glove."""
+    total = 0.15
+    out = silence(total)
+    t = times(total)
+    place(out, _slap(rng, 0.03, 600, 6000, 0.006), 0.0, 1.0)
+    pap = svf_bandpass(noise(rng, len(t)), 1500.0, 4.0) * attack_decay(t, 0.001, 0.012)
+    place(out, _norm(pap), 0.0, 0.7)
+    place(out, body_thump(280, 150, 0.1, 0.018), 0.0, 0.35)
+    return _lift(out)
+
+
+def combo_kangaroo_3(rng: np.random.Generator) -> np.ndarray:
+    """Tail-lean double-foot kick: the tail taking the weight with a springy
+    creak and a little boing (D4 -> F4), then two hard foot thwacks."""
+    total = 0.55
+    out = silence(total)
+    tc_ = times(0.08)
+    creak = osc(sweep(330, 520, len(tc_)) * (1 + 0.1 * np.sign(np.sin(2 * np.pi * 45 * tc_))), len(tc_))
+    creak = fft_band(np.tanh(3 * creak), 200, 5000) * swell(tc_, 0.04, 1.0, 0.02)
+    place(out, _norm(creak), 0.0, 0.4)
+    place(out, _spring(0.3, [(0, pitch("D4")), (0.04, pitch("F4")), (0.3, pitch("D4"))], wobble=12.0), 0.0, 0.3)
+    for at, g in [(COMBO_LEAD, 1.0), (COMBO_LEAD + 0.07, 0.95)]:
+        place(out, click(rng, 0.005, 1200, 8000), at, 0.7 * g)
+        place(out, _slap(rng, 0.07, 800, 5000, 0.014), at, 1.7 * g)
+        place(out, body_thump(200, 75, 0.25, 0.05), at, 0.6 * g)
+    return saturate(fft_band(out, low=60.0), 1.8)
+
+
+def combo_rabbit_1(rng: np.random.Generator) -> np.ndarray:
+    """Jade Rabbit's guitar-neck jab: a wooden knock on D5 and the strings
+    buzzing, palm-muted, on D3/A3 through a little drive."""
+    total = 0.18
+    out = silence(total)
+    place(out, click(rng, 0.004, 1500, 8000), 0.0, 0.6)
+    place(out, wood_tok(pitch("D5"), 0.12, 0.016), 0.0, 1.0)
+    strings = electric_pipa(pitch("D3"), total, rng, tau=0.05) + electric_pipa(pitch("A3"), total, rng, tau=0.04)
+    buzz = fft_band(np.tanh(4 * _norm(strings)), 150, 5000) * decay(times(total), 0.04)
+    place(out, _norm(buzz), 0.004, 0.55)
+    return _lift(out)
+
+
+def combo_rabbit_3(rng: np.random.Generator) -> np.ndarray:
+    """Power-strum: one bright distorted D power chord (D4 A4 D5 on the jade
+    electric pipa, through the amp) with a short ring, over a sound-pulse
+    'whoomph' (a low swell and a soft taiko)."""
+    total = 0.6
+    out = silence(total)
+    gtr = power_chord("D4", total, rng)
+    gtr = _norm(amp(gtr, 3.2, rng)) * np.clip((0.55 - times(total)) / 0.25, 0, 1)
+    place(out, gtr, 0.0, 1.0)
+    tp = times(0.4)
+    whoomph = fft_band(noise(rng, len(tp)), 60, 700) * swell(tp, 0.04, 1.0, 0.09)
+    place(out, _norm(whoomph), 0.0, 0.6)
+    place(out, taiko(rng, 80.0, 0.4, 0.1, 0.3), 0.0, 0.5)
+    return out
+
+
+def combo_mouse_1(rng: np.random.Generator) -> np.ndarray:
+    """Xiao Shu's lightning nibble: a tiny 'nyip' squeak (A6 -> D7) over a quick
+    three-click crunch of teeth."""
+    out = silence(0.13)
+    for at, g in [(0.0, 1.0), (0.012, 0.7), (0.022, 0.55)]:
+        place(out, click(rng, 0.004, 2500, 11000), at, g)
+        place(out, wood_tok(2600 + 400 * g, 0.03, 0.004), at, 0.3 * g)
+    nyip = vx._squeak(rng, 0.06, [(0, pitch("A6")), (0.06, pitch("A6") * 4 / 3)], 3.5)
+    place(out, _norm(nyip), 0.008, 0.3)
+    return out
+
+
+def combo_mouse_3(rng: np.random.Generator) -> np.ndarray:
+    """Scurry-through: a squeaky bump as she slips through ('eep!', D6 -> F6),
+    a patter of tiny feet and a whoosh rushing past (bright, then duller as it
+    goes by)."""
+    total = 0.45
+    out = silence(total)
+    at = 0.0
+    while at < 0.22:
+        place(out, click(rng, 0.003, 2500, 9000), at, rng.uniform(0.25, 0.45))
+        place(out, wood_tok(rng.uniform(2200, 3200), 0.02, 0.003), at, 0.12)
+        at += 0.017 + rng.uniform(0, 0.006)
+    tw = times(0.35)
+    centre = np.interp(tw, [0, 0.05, 0.35], [2500, 5000, 1400])
+    past = svf_bandpass(noise(rng, len(tw)), centre, 2.2) * swell(tw, 0.05, 1.2, 0.09)
+    place(out, _norm(past), 0.0, 0.6)
+    bump = 0.01
+    place(out, body_thump(320, 160, 0.1, 0.02), bump, 0.6)
+    place(out, _slap(rng, 0.03, 800, 5000, 0.006), bump, 0.6)
+    eep = vx._squeak(rng, 0.1, [(0, pitch("D6")), (0.04, pitch("F6")), (0.1, pitch("D6"))], 3.0)
+    place(out, _norm(eep), bump + 0.01, 0.6)
+    return out
+
+
+def _pingpong_ball(freq: float, cavity: float, duration: float, tc: float) -> np.ndarray:
+    """The celluloid ball struck: a short shell ring, its hollow air mode lower down."""
+    t = times(duration)
+    ball = osc(freq, len(t)) * decay(t, tc) + 0.6 * osc(cavity, len(t)) * decay(t, tc * 1.6)
+    ball += 0.3 * osc(freq * 1.55, len(t)) * decay(t, tc * 0.5)
+    return _norm(ball * np.clip(t / 0.0005, 0, 1))
+
+
+def combo_frog_1(rng: np.random.Generator) -> np.ndarray:
+    """Lily-Za's 'PIK': a high, bright celluloid tap (A7 ring, A6 cavity),
+    shorter and higher than pingpong_pok."""
+    out = silence(0.12)
+    place(out, click(rng, 0.003, 2500, 12000), 0.0, 0.7)
+    place(out, _pingpong_ball(pitch("A7"), pitch("A6"), 0.08, 0.008), 0.0, 1.0)
+    place(out, body_thump(320, 180, 0.06, 0.012), 0.0, 0.2)
+    return out
+
+
+def combo_frog_2(rng: np.random.Generator) -> np.ndarray:
+    """The answering 'POK': a lower, hollower tap (D7 ring, D6 cavity) with a
+    little wood from the paddle on D5."""
+    out = silence(0.14)
+    place(out, click(rng, 0.003, 1800, 9000), 0.0, 0.6)
+    place(out, _pingpong_ball(pitch("D7"), pitch("D6"), 0.1, 0.012), 0.0, 1.0)
+    place(out, wood_tok(pitch("D5"), 0.08, 0.012), 0.0, 0.35)
+    place(out, body_thump(260, 130, 0.08, 0.02), 0.0, 0.3)
+    return out
+
+
+def combo_frog_3(rng: np.random.Generator) -> np.ndarray:
+    """Forehand smash: a whippy swish into a hard ping-pong SMACK (crack, ball
+    ring on E7 over E6 as in pingpong_pok, paddle wood on D5, thump), then the
+    ball skittering away on D7 F7 G7."""
+    total = 0.58
+    out = silence(total)
+    hit = COMBO_LEAD
+    place(out, _swish(rng, hit + 0.015, 1000, 5500, q=2.5, peak_at=0.85), 0.0, 0.7)
+    place(out, click(rng, 0.005, 1500, 12000), hit, 1.2)
+    place(out, _slap(rng, 0.05, 1500, 7000, 0.01), hit, 0.9)
+    place(out, _pingpong_ball(pitch("A6") * 1.5, pitch("A6") * 0.75, 0.12, 0.016), hit, 1.0)
+    place(out, wood_tok(pitch("D5"), 0.1, 0.016), hit, 0.45)
+    place(out, body_thump(260, 120, 0.15, 0.03), hit, 0.6)
+    for at, g, f in [(0.22, 0.4, pitch("D7")), (0.31, 0.28, pitch("D7")), (0.37, 0.2, pitch("F7")),
+                     (0.41, 0.14, pitch("F7")), (0.44, 0.1, pitch("G7"))]:
+        place(out, _pingpong_ball(f, f / 2, 0.04, 0.006), at, g)
+        place(out, click(rng, 0.003, 2500, 9000), at, 0.4 * g)
+    return saturate(out, 1.3)
+
+
+def _cloth_rustle(rng: np.random.Generator, duration: float) -> np.ndarray:
+    t = times(duration)
+    r = fft_band(noise(rng, len(t)), 900, 6000) * _rough(rng, len(t), 300.0)
+    return _norm(r * swell(t, duration * 0.5, 1.2, duration * 0.25))
+
+
+def _umbrella_poke(rng: np.random.Generator, total: float, note: str) -> np.ndarray:
+    out = silence(total)
+    place(out, _cloth_rustle(rng, 0.07), 0.0, 0.6)
+    place(out, click(rng, 0.004, 2000, 9000), 0.012, 0.6)
+    place(out, wood_tok(pitch(note), 0.1, 0.015), 0.012, 1.0)
+    place(out, wood_tok(pitch("D6"), 0.06, 0.008), 0.012, 0.3)
+    return _lift(out)
+
+
+def combo_duck_1(rng: np.random.Generator) -> np.ndarray:
+    """Auntie Yaya's umbrella poke: a rustle of folded cloth and the tip's tok on C6."""
+    return _umbrella_poke(rng, 0.18, "C6")
+
+
+def combo_duck_2(rng: np.random.Generator) -> np.ndarray:
+    """A second poke (tok on G5) and a short scolding 'quack!' (F5 -> G5 -> D5),
+    tutting."""
+    out = _umbrella_poke(rng, 0.32, "G5")
+    q = vx._quack(rng, 0.15, [(0, pitch("F5")), (0.04, pitch("G5")), (0.15, pitch("D5"))])
+    place(out, _norm(q), 0.05, 0.65)
+    return out
+
+
+def combo_duck_3(rng: np.random.Generator) -> np.ndarray:
+    """The full umbrella swing: a cloth whoosh into a 'FWAP', the solid tok of
+    the wooden shaft (A4 with D5) and a little boing (D5 -> A5)."""
+    total = 0.55
+    out = silence(total)
+    hit = COMBO_LEAD
+    place(out, _swish(rng, hit + 0.03, 800, 3200, q=1.4, peak_at=0.8), 0.0, 0.6)
+    nf = len(times(0.09))
+    fwap = fft_band(noise(rng, nf), 250, 4500) * attack_decay(times(0.09), 0.004, 0.025)
+    fwap *= 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 55 * times(0.09)))
+    place(out, _norm(fwap), hit - 0.01, 1.0)
+    place(out, wood_tok(pitch("A4"), 0.15, 0.03), hit, 0.8)
+    place(out, wood_tok(pitch("D5"), 0.12, 0.02), hit, 0.4)
+    place(out, body_thump(180, 90, 0.18, 0.04), hit, 0.4)
+    place(out, _spring(0.3, [(0, pitch("D5")), (0.03, pitch("A5")), (0.3, pitch("G5"))], wobble=14.0, harmonics=0.3),
+          hit + 0.06, 0.25)
+    return out
+
+
+COMBO_EFFECTS = {
+    "combo_panda_1": (combo_panda_1, 0.04), "combo_panda_3": (combo_panda_3, 0.08),
+    "combo_bear_1": (combo_bear_1, 0.04), "combo_bear_3": (combo_bear_3, 0.08),
+    "combo_rhino_1": (combo_rhino_1, 0.04), "combo_rhino_3": (combo_rhino_3, 0.08),
+    "combo_elephant_1": (combo_elephant_1, 0.04), "combo_elephant_3": (combo_elephant_3, 0.08),
+    "combo_tiger_1": (combo_tiger_1, 0.04), "combo_tiger_3": (combo_tiger_3, 0.08),
+    "combo_monkey_1": (combo_monkey_1, 0.03), "combo_monkey_2": (combo_monkey_2, 0.04),
+    "combo_monkey_3": (combo_monkey_3, 0.08),
+    "combo_crane_1": (combo_crane_1, 0.04), "combo_crane_3": (combo_crane_3, 0.08),
+    "combo_kangaroo_1": (combo_kangaroo_1, 0.03), "combo_kangaroo_3": (combo_kangaroo_3, 0.08),
+    "combo_rabbit_1": (combo_rabbit_1, 0.04), "combo_rabbit_3": (combo_rabbit_3, 0.08),
+    "combo_mouse_1": (combo_mouse_1, 0.03), "combo_mouse_3": (combo_mouse_3, 0.06),
+    "combo_frog_1": (combo_frog_1, 0.03), "combo_frog_2": (combo_frog_2, 0.03), "combo_frog_3": (combo_frog_3, 0.06),
+    "combo_duck_1": (combo_duck_1, 0.04), "combo_duck_2": (combo_duck_2, 0.04), "combo_duck_3": (combo_duck_3, 0.08),
+}
+
+
 # --- Registry, rendering, analysis -------------------------------------------------
 
 # name -> (function, fade_out seconds)
@@ -1575,6 +2060,7 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "pingpong_pok": (pingpong_pok, 0.06),
     "umbrella_whack": (umbrella_whack, 0.08),
 }
+EFFECTS.update(COMBO_EFFECTS)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
 for _i in range(HIT_NOTE_COUNT):

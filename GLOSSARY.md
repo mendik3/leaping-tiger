@@ -37,7 +37,7 @@ The Frog's Signature: his tongue pulls the first fighter in a lane in, and as th
 _Avoid_: Tongue Lash (the old move), grab
 
 **Umbrella Glide**:
-The Duck's Signature: she opens her umbrella and glides, falling slowly and steering, for up to about two seconds or until her player presses again to drop. It works mid-Knockback, so it can carry her back from a Ring-out. She lands with a scolding umbrella whack, a strike all round the landing point that a Parry turns back.
+The Duck's Signature: she opens her umbrella and glides, falling slowly and steering, for up to about two seconds or until her player presses again to drop. Nothing can hit her while the umbrella is open. It works mid-Knockback, even after she has been knocked off past the edge (unless it was a Smash), so it can float her back from a Ring-out. She lands with a scolding umbrella whack, a strike all round the landing point that a Parry turns back.
 _Avoid_: Flap (the old move), float
 
 **Bounce Bounce Pounce**:
@@ -97,8 +97,12 @@ A fighter leaving the arena, which eliminates them from the round.
 _Avoid_: Death, KO, fall
 
 **Swing**:
-A charged, aimed hit that launches whatever it connects with, like a golf swing. A fully charged swing becomes a spin that hits all the way round, with longer reach, or a Flash Cut if Dodge is pressed before it is released.
+A charged, aimed hit that launches whatever it connects with, like a golf swing. A fully charged swing becomes a spin that hits all the way round, with longer reach, or a Flash Cut if Dodge is pressed before it is released. Released as a quick tap it is not a Swing at all but the first hit of a Combo.
 _Avoid_: Shot, strike, attack (when meaning this specific move)
+
+**Combo**:
+Each animal's own three-hit chain, started by tapping Swing instead of charging it: a tap is the first hit, and tapping again during a hit or just after it throws the next. Hits 1 and 2 are quick, mostly drain Balance and barely move anyone (they may miss and still chain); hit 3, the finisher, knocks back, less than a half-charged Swing. Letting the moment pass, being hit, a Dodge, a Parry, a Signature or holding Swing to charge ends it. Each hit is a strike like a Swing's: a Parry turns it back and ends the Combo. Each animal's is named, such as Master Bao's Belly Bounce or Xiao Shu's Nibble Dash.
+_Avoid_: Chain, string, flurry (Pouch Punch's jabs are a Signature, not a Combo), light attack
 
 **Club**:
 The golf club a fighter swings. Each animal has its own themed club.

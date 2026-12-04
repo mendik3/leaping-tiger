@@ -197,6 +197,9 @@ func _ready() -> void:
 	if opts.has("anim-gallery"):
 		_start_gallery()
 		return
+	if opts.has("select-gallery"):
+		_select_gallery()
+		return
 	if opts.has("connect"):
 		_addr_edit.text = String(opts["connect"])
 	if opts.has("name"):
@@ -323,7 +326,7 @@ func _refresh_lobby() -> void:
 		var list: Array = picks.get(a, [])
 		list.append(_color_of(int(p["id"])))
 		picks[a] = list
-	_fighter_select.set_picks(String(mine.get("animal", "")), picks)
+	_fighter_select.set_picks(String(mine.get("animal", "")), picks, _color_of(my_id))
 	# --lobby-screenshot <dir>: save the Room screen once, 4 s in (debugging).
 	if opts.has("lobby-screenshot") and not has_meta("lobby_shot"):
 		set_meta("lobby_shot", true)
@@ -458,14 +461,21 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 					_start_spin(int(ev["id"]), Vector3(float(ev["x"]), 0.0, float(ev["z"])))
 			else:
 				_sfx.play("swing_release", linear_to_db(lerpf(0.5, 1.0, float(ev["c"]))), _rng.randf_range(0.95, 1.05))
+		"combo":
+			_combo_fx(ev)
 		"hit":
 			var c := float(ev["c"])
-			_shake = maxf(_shake, 0.15 + 0.35 * c)
-			if c >= Rules.FULL_CHARGE:
-				_sfx.play("hit_full")
+			var combo_n := int(ev.get("combo", 0))
+			if combo_n > 0:
+				_combo_hit_fx(ev)  # a Combo hit: lighter body, its own sparks and the count
 			else:
-				_sfx.play("hit_%d" % _rng.randi_range(1, 3), 0.0, _rng.randf_range(0.95, 1.05))
-			_sfx.play("knockback", -6.0)
+				_shake = maxf(_shake, 0.15 + 0.35 * c)
+				if c >= Rules.FULL_CHARGE:
+					_sfx.play("hit_full")
+				else:
+					_sfx.play("hit_%d" % _rng.randi_range(1, 3), 0.0, _rng.randf_range(0.95, 1.05))
+			if combo_n == 0 or bool(ev.get("fin", false)):
+				_sfx.play("knockback", -6.0)
 			if bool(ev.get("cut", false)):
 				_flash_cut_hit(ev)
 			if bool(ev.get("smash", false)):
@@ -473,7 +483,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			# The tonal layer: the attacker's next note up the scale (not for a Twist's hits).
 			if not bool(ev.get("twist", false)):
 				_sfx.play_hit_note(int(ev["by"]), _round, int(data["k"]),
-					c >= Rules.FULL_CHARGE or bool(ev.get("sig", false)))
+					c >= Rules.FULL_CHARGE or bool(ev.get("sig", false)) or bool(ev.get("fin", false)))
 		"flash_cut_burst":
 			_cut_fx.burst(Vector3(float(ev["x"]), 0.0, float(ev["z"])))
 			_sfx.play("slice", -3.0, 0.8)
@@ -627,6 +637,95 @@ func _recovery_look(id: int, view: Node3D, state: int, rt: float, facing: Vector
 		var h := float(view.get_meta("h", 2.0))
 		_fx.air_burst(view.position + Vector3(0, h * 0.45, 0), Vector3(facing.x, 0.0, facing.y))
 	FighterAnim.recovery(view, rt / Rules.RECOVERY_POSE_TIME)
+
+
+## A Combo hit (glossary: Combo) is thrown, landing or not (the "combo"
+## event, on its strike tick): the animal's own sound for that hit, a little
+## whoosh, and the finisher's flourish (the Rabbit's sound pulse, the Elephant's
+## half-circle sweep, the Mouse's dust as he scurries through).
+func _combo_fx(ev: Dictionary) -> void:
+	var id := int(ev["id"])
+	var animal := _animal_of(id)
+	var n := int(ev["n"])
+	var fin := bool(ev.get("fin", false))
+	var db := -2.0 if id == my_id else -5.0
+	var own := "combo_%s_%d" % [animal, n]
+	var pitch := _rng.randf_range(0.95, 1.05) if not fin else 1.0
+	if not _sfx.has(own) and n == 2:
+		own = "combo_%s_1" % animal
+		pitch *= 1.12
+	if animal == "rabbit" and fin:
+		db -= 4.0  # the power strum is dense: keep it under the fight
+	elif animal == "mouse" and not fin:
+		db -= 3.0
+	_sfx.play(own if _sfx.has(own) else "swing_release", db if _sfx.has(own) else db - 6.0, pitch)
+	if not fin:
+		_sfx.play("swing_release", db - 9.0, _rng.randf_range(1.35, 1.5))
+		return
+	_sfx.play("swing_release", db - 4.0, 1.1)
+	var at := Vector3(float(ev["x"]), 0.05, float(ev["z"]))
+	var facing := Vector2(float(ev["fx"]), float(ev["fz"]))
+	var h := Rules.combo_hit(animal, n)
+	match animal:
+		"rabbit":
+			var pulse: Dictionary = h.get("pulse", {})
+			_fx.ring(at + Vector3(facing.x, 0, facing.y) * 0.6, Color(0.55, 1.0, 0.75, 0.7), float(pulse.get("range", 2.5)), 0.3, 0.08)
+		"elephant", "tiger":
+			_fx.ring(at, Color(1.0, 0.95, 0.8, 0.55), float(h.get("range", 2.0)) + 0.4, 0.22, 0.06)
+		"mouse":
+			_fx.sparks(at + Vector3(0, 0.15, 0), Color(0.85, 0.75, 0.55), 14, 3.0)
+		"rhino", "bear", "panda":
+			_fx.ring(at + Vector3(facing.x, 0, facing.y) * 0.8, Color(0.9, 0.8, 0.6, 0.6), 1.3, 0.25, 0.08)
+
+
+## A Combo hit lands (a "hit" event with "combo"): a light impact for hits 1
+## and 2, a solid one for the finisher, sparks at the struck fighter and a small
+## count above it ("2", then "3" with the Combo's name), never in the middle of
+## the screen.
+func _combo_hit_fx(ev: Dictionary) -> void:
+	var n := int(ev["combo"])
+	var fin := bool(ev.get("fin", false))
+	var by := int(ev["by"])
+	var to := int(ev["to"])
+	var yours := by == my_id or to == my_id
+	_shake = maxf(_shake, (0.28 if fin else 0.07) * (1.0 if yours else 0.6))
+	if fin:
+		_hitstop = maxf(_hitstop, 0.04)
+		_sfx.play("hit_%d" % _rng.randi_range(1, 3), 0.0, _rng.randf_range(0.9, 0.95))
+	else:
+		_sfx.play("hit_%d" % _rng.randi_range(1, 3), -7.0, _rng.randf_range(1.15, 1.3))
+	var view: Node3D = _views.get(to)
+	if view == null:
+		return
+	var at := view.position + Vector3(0, float(view.get_meta("h", 1.8)) * 0.55, 0)
+	var tint := _color_of(by).lerp(Color(1.0, 0.95, 0.8), 0.55)
+	_fx.sparks(at, tint, 26 if fin else 9, 7.5 if fin else 4.0)
+	if fin:
+		_fx.ring(at - Vector3(0, 0.4, 0), Color(tint, 0.7), 1.2, 0.22, 0.07)
+	if n >= 2:
+		var text := "%d" % n if not fin else "%d  %s" % [n, String(Rules.combo(_animal_of(by)).get("name", ""))]
+		_combo_count(view, text, tint, fin)
+
+
+## The small Combo count floating up off the struck fighter's head (look only).
+func _combo_count(view: Node3D, text: String, tint: Color, big: bool) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 44 if big else 36
+	label.pixel_size = 0.007
+	label.outline_size = 10
+	label.modulate = Color(tint, 0.95)
+	label.outline_modulate = Color(0.1, 0.07, 0.05, 0.85)
+	var side := Vector3(0.35 if randf() < 0.5 else -0.35, 0, 0)
+	label.position = view.position + side + Vector3(0, float(view.get_meta("head_top", 1.8)) + 0.35, 0)
+	_world.add_child(label)
+	var tw := label.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(label, "position:y", label.position.y + 0.6, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(label, "modulate:a", 0.0, 0.35).set_delay(0.4)
+	tw.chain().tween_callback(label.queue_free)
 
 
 ## A fully charged swing: the fighter spins, and a ring shows its reach.
@@ -991,7 +1090,7 @@ func _process(delta: float) -> void:
 			_dodge_sound(id, me.state)
 			_sig_fx.track(id, me.animal, _own_pos, me.state, me.sig_buff, delta)
 			_pose(view, _own_pos, own_facing, me.state, me.state_time, me.charge, me.parry_window(),
-				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt)
+				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt, me.combo_hit)
 			_flash_cut_look(id, view, me.state)
 			_recovery_look(id, view, me.state, me.recovery_time, own_facing)
 			_hair_clone.look(id, view, me.state, me.animal, true)
@@ -1025,7 +1124,8 @@ func _process(delta: float) -> void:
 		_dodge_sound(id, int(src[9]))
 		_sig_fx.track(id, _animal_of(id), pos, int(src[9]), float(src[18]) if src.size() > 18 else 0.0, delta)
 		_pose(view, pos, facing, int(src[9]), st, charge, window,
-			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt)
+			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt,
+			int(src[21]) if src.size() > 21 else 0)
 		_flash_cut_look(id, view, int(src[9]))
 		var rt := float(src[20]) if src.size() > 20 else -1.0
 		if pa != pb and pa.size() > 20 and pb.size() > 20 and float(pa[20]) >= 0.0 and float(pb[20]) >= float(pa[20]):
@@ -1109,7 +1209,8 @@ func _maybe_victory_screenshot(t: float) -> void:
 
 ## --anim-gallery <dir> (debugging, needs a window): a still scene of fighters
 ## playing one animation, saved as a PNG per moment, then quits.
-##   --anim victory|signature|dodge|recovery|cut|sigfx|mist   (default victory; cut: the Flash Cut's dash
+##   --anim victory|signature|combo|dodge|recovery|cut|sigfx|mist   (default victory; combo: the
+##                                    three Combo hits back to back, times as fractions of them all; cut: the Flash Cut's dash
 ##                                    then recovery, times as fractions of both; mist: the Round-start
 ##                                    MistReveal on four fighters at their spawns, through the arena camera;
 ##                                    add --mist-quick for the later Rounds' short run-in)
@@ -1130,6 +1231,65 @@ func _maybe_victory_screenshot(t: float) -> void:
 ##                                    arena camera; t is seconds in. Without --anim-animal, each
 ##                                    animal in turn (a row of the sheet each, at 3 moments)
 ##   --arena <id>                     (default dojo)
+## --select-gallery <dir> (debugging): the Room screen offline, in a pretend
+## Room, with every fighter in turn on the showcase. Prints the Room panel's
+## size and scale; with a window it also saves the whole screen
+## (zoon_select.png) and sheets of each fighter's entrance, landing, pose and
+## flourish (zoon_select_sheet_1.png, _2: six fighters a row each, five
+## moments across), then quits. --select-only <animals> limits the sheets.
+func _select_gallery() -> void:
+	var dir := String(opts["select-gallery"])
+	my_id = 1
+	room = {"code": "ZOOZ", "phase": "lobby", "arena": Rules.RANDOM_ARENA, "twists": true, "teams": false,
+		"players": [{"id": 1, "name": "You", "animal": "panda", "team": 0, "wins": 0},
+			{"id": 2, "name": "Tig-Hu (bot)", "animal": "tiger", "bot": true, "team": 1, "wins": 0}]}
+	_show("lobby")
+	_refresh_lobby()
+	var shot := func(name: String) -> void:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s" % [dir, name])
+		print("[client] screenshot saved to %s/%s" % [dir, name])
+	await get_tree().create_timer(1.4).timeout
+	var panel := _lobby.get_child(0) as Control
+	print("[client] room panel needs %s, scaled %.2f, window %s" % [panel.get_combined_minimum_size(),
+		panel.scale.x, get_viewport().get_visible_rect().size])
+	print("[client] select %s, showcase %s, side %s" % [_fighter_select.get_combined_minimum_size(),
+		_fighter_select.showcase.get_combined_minimum_size(), (_fighter_select.get_parent().get_child(0) as Control).get_combined_minimum_size()])
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()
+		return
+	await shot.call("zoon_select.png")
+	var sc := _fighter_select.showcase
+	sc.capture_px = Vector2i(450, 477)
+	var moments: Array[float] = [0.16, 0.0, 1.3, 2.0, 2.4]
+	var cell := Vector2i(300, 318)
+	var animals: Array[String] = []
+	animals.assign(ANIMAL_NAMES if not opts.has("select-only") else Array(String(opts["select-only"]).split(",")))
+	var sheet: Image = null
+	for i in animals.size():
+		if i % 6 == 0:
+			sheet = Image.create(cell.x * moments.size(), cell.y * mini(6, animals.size() - i), false, Image.FORMAT_RGBA8)
+			sheet.fill(Color("f4e4c1"))
+		var a := animals[i]
+		(room["players"][0] as Dictionary)["animal"] = a
+		_refresh_lobby()
+		for m in moments.size():
+			var t := moments[m] if moments[m] > 0.0 else ShowcasePose.landing_at(a) + 0.07
+			sc.seek(t)
+			await RenderingServer.frame_post_draw
+			sc.seek(t)
+			await RenderingServer.frame_post_draw
+			var img := sc.capture()
+			img.resize(cell.x, cell.y, Image.INTERPOLATE_BILINEAR)
+			var at := Vector2i(m * cell.x, (i % 6) * cell.y)
+			sheet.blend_rect(img, Rect2i(Vector2i.ZERO, cell), at)
+		if i % 6 == 5 or i == animals.size() - 1:
+			var path := "%s/zoon_select_sheet_%d.png" % [dir, i / 6 + 1]
+			sheet.save_png(path)
+			print("[client] sheet saved to %s (%s)" % [path, ", ".join(animals.slice(i - i % 6, i + 1))])
+	get_tree().quit()
+
+
 func _start_gallery() -> void:
 	if _gallery_jobs.is_empty():
 		# --anim and --anim-animal may each list several (comma separated; "each" is every
@@ -1252,7 +1412,7 @@ func _gallery_step() -> void:
 		for j in views.size():
 			(views[j] as Node3D).visible = j == k and not splat.hides(k)
 	var facing_cam := String(_gallery["kind"]) in ["strafe", "backpedal", "stance"]
-	if GALLERY_SEQUENCES.has(String(_gallery["kind"])) and animals.size() == 1:
+	if (GALLERY_SEQUENCES.has(String(_gallery["kind"])) or String(_gallery["kind"]) == "combo") and animals.size() == 1:
 		var h := float((views[0] as Node3D).get_meta("h", 2.0))
 		if facing_cam:
 			# From the front and a little above, so crossing feet and the stance read.
@@ -1360,6 +1520,21 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 			if t <= 0.0 and not view.has_meta("recovery_puffed"):
 				view.set_meta("recovery_puffed", true)
 				_fx.air_burst(at + Vector3(0, float(view.get_meta("h", 2.0)) * 0.45, 0), Vector3(side.x, 0, side.y))
+		"combo":
+			# t: a fraction of the whole Combo, its three hits back to back.
+			var hits: Array = Rules.combo(animal).get("hits", [])
+			var total := 0.0
+			for h: Dictionary in hits:
+				total += float(h["startup"]) + float(h["active"]) + float(h["recovery"])
+			var st := t * total
+			var n := 1
+			for h: Dictionary in hits:
+				var len := float(h["startup"]) + float(h["active"]) + float(h["recovery"])
+				if st < len or n == hits.size():
+					break
+				st -= len
+				n += 1
+			_pose(view, spot, side, Fighter.State.COMBO, st, 0.0, 0.0, animal, 0.0, false, Vector3.ZERO, -1.0, n)
 		"sigfx":
 			_pose(view, spot, side, Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0)
 		"smash", "smash_corner":
@@ -1487,7 +1662,7 @@ func _maybe_screenshot() -> void:
 ## Dodge roll's direction. victory_t: seconds into its victory dance, or < 0.
 ## Body animation beyond squash and the club is FighterAnim's (look only).
 func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: float, charge: float, parry_window: float,
-		animal: String, sig_buff: float, spinning := false, vel := Vector3.ZERO, victory_t := -1.0) -> void:
+		animal: String, sig_buff: float, spinning := false, vel := Vector3.ZERO, victory_t := -1.0, combo_hit := 0) -> void:
 	view.visible = state != Fighter.State.OUT
 	view.position = pos
 	# Smoothing (FighterMotion): the facing turns rather than snaps, the gait follows the
@@ -1501,6 +1676,8 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		pose_key += ":open" if state_time <= parry_window else ":shut"
 	elif state == Fighter.State.SWING and spinning:
 		pose_key += ":spin"
+	elif state == Fighter.State.COMBO:
+		pose_key += ":%d" % combo_hit  # each hit of a Combo its own pose
 	elif scurrying:
 		pose_key += ":scurry"
 	var motion := FighterMotion.of(view)
@@ -1566,11 +1743,13 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
 	club.position = Vector3(0, float(view.get_meta("club_y")) * squash.y, 0)
 
-	# Whole-body moves: the victory dance, a Signature, the Dodge roll, the Scurry.
+	# Whole-body moves: the victory dance, a Signature, a Combo hit, the Dodge roll, the Scurry.
 	if victory_t >= 0.0:
 		FighterAnim.victory(view, animal, victory_t)
 	elif state == Fighter.State.SIGNATURE:
 		FighterAnim.signature(view, animal, state_time)
+	elif state == Fighter.State.COMBO:
+		FighterAnim.combo(view, animal, maxi(1, combo_hit), state_time)
 	elif state == Fighter.State.FLASH_CUT or state == Fighter.State.FLASH_CUT_RECOVERY:
 		FighterAnim.flash_cut(view, state == Fighter.State.FLASH_CUT, state_time)
 	elif state == Fighter.State.DODGE:
@@ -3249,6 +3428,7 @@ func _show(screen: String) -> void:
 	_hud.visible = screen == "match"
 	_world.visible = screen == "match"
 	_ink_backdrop.visible = screen != "match"
+	_fighter_select.set_active(screen == "lobby")  # the showcase's 3D lives only on the Room screen
 	_music.follow_screen(screen)  # main theme on the menu and in the Room, fades out for the Match
 
 
@@ -3363,7 +3543,11 @@ func _build_ui() -> void:
 	columns.add_child(side)
 	_fighter_select = FighterSelect.new()
 	columns.add_child(_fighter_select)
-	_fighter_select.setup(ANIMAL_NAMES, func(a: String) -> Node3D: return build_fighter_model(a, UiStyle.GOLD))
+	_fighter_select.setup(ANIMAL_NAMES, func(a: String, c: Color) -> Node3D: return build_fighter_model(a, c))
+	_fighter_select.landed.connect(func(a: String) -> void:
+		# The showcase's entrance lands: a soft thud, deeper for the heavies.
+		var pitch := {"heavy": 0.8, "medium": 1.0, "light": 1.25}.get(Rules.archetype_of(a), 1.0) as float
+		_sfx.play("impact_thud", -14.0, pitch))
 	_fighter_select.chosen.connect(func(a: String) -> void:
 		if _sfx.has("pick_" + a):
 			_sfx.play("pick_" + a)  # the animal answers (docs/audio.md, pick calls)

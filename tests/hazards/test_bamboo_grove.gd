@@ -385,6 +385,7 @@ func test_bamboo_cuts_are_server_only_and_deterministic() -> void:
 		var sim := t.fight_on(ARENA, Vector3(c.x - 1.3, 0, c.y), Vector3(c.x + 1.3, 0, c.y))
 		var inputs := t.random_inputs(240, 11)
 		for frame: InputFrame in inputs:
+			frame.move = Vector2.ZERO  # stays by the cluster: taps are Combos now, which step less than walking
 			sim.step({1: frame})
 		states.append(sim.hazard.to_array())
 	t.check(states[0] == states[1], "same inputs, same cuts: %s" % str(states[0]))

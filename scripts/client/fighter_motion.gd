@@ -551,6 +551,8 @@ static func fade_time(from: String, to: String) -> float:
 		return 0.2
 	if b == str(Fighter.State.SWING):
 		return 0.05  # the strike is fast; only smooth the hand-over
+	if b == str(Fighter.State.COMBO):
+		return 0.05  # a Combo's hits are quick: snap into each one like a Swing
 	if a == str(Fighter.State.SWING):
 		return 0.24  # follow-through settles back to the guard
 	if b == str(Fighter.State.KNOCKBACK) or b == str(Fighter.State.DODGE) or b == str(Fighter.State.PARRY):

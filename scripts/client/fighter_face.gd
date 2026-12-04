@@ -381,7 +381,7 @@ func update(view: Node3D, animal: String, state: int, state_time: float, charge:
 				want = preset("focused")
 				if charge < 0.5:
 					want["mouth"] = "flat"
-			Fighter.State.SWING, Fighter.State.SIGNATURE, Fighter.State.FLASH_CUT:
+			Fighter.State.SWING, Fighter.State.SIGNATURE, Fighter.State.FLASH_CUT, Fighter.State.COMBO:
 				want = preset("focused")
 				want["mouth"] = "shout"  # a kiai
 				want["open"] = 1.0
@@ -397,6 +397,25 @@ func update(view: Node3D, animal: String, state: int, state_time: float, charge:
 		_blink_in = randf_range(BLINK_GAP.x, BLINK_GAP.y)
 	_blink = maxf(0.0, _blink - dt)
 	if _blink > 0.0 and String(want["eyes"]) == "open" and not snap:
+		var b := sin(PI * (1.0 - _blink / BLINK_TIME))
+		want["lid_l"] = maxf(float(want["lid_l"]), b)
+		want["lid_r"] = maxf(float(want["lid_r"]), b)
+	_ease_to(want, 1.0 if snap else 1.0 - exp(-EASE * dt))
+	apply(view)
+
+
+## Eases toward an expression (a preset(), maybe tweaked) with the idle blinks:
+## the Room's fighter showcase (ShowcasePose.expression). snap: no easing.
+func hold(view: Node3D, want: Dictionary, dt: float, snap := false) -> void:
+	if rig.is_empty():
+		return
+	_clock += dt
+	_blink_in -= dt
+	if _blink_in <= 0.0:
+		_blink = BLINK_TIME
+		_blink_in = randf_range(BLINK_GAP.x, BLINK_GAP.y)
+	_blink = maxf(0.0, _blink - dt)
+	if _blink > 0.0 and String(want.get("eyes", "open")) == "open" and not snap:
 		var b := sin(PI * (1.0 - _blink / BLINK_TIME))
 		want["lid_l"] = maxf(float(want["lid_l"]), b)
 		want["lid_r"] = maxf(float(want["lid_r"]), b)
