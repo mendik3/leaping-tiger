@@ -1,0 +1,106 @@
+class_name UiStyle
+extends RefCounted
+## The game's look for menus and HUD: rice paper, red lacquer, gold trim and a
+## brush-style font, for an ink-and-bamboo kung fu mood. Client only. Fonts are
+## the system's own (no font files ship with the game), tried in order.
+
+const PAPER := Color("f3e6c8")
+const PAPER_EDGE := Color("c9a66b")
+const INK := Color("1e1a16")
+const LACQUER := Color("a3271f")
+const LACQUER_HOT := Color("c4372b")
+const LACQUER_DARK := Color("6e1712")
+const GOLD := Color("e0b04a")
+const JADE := Color("3f8f6b")
+const CREAM := Color("fff4dc")
+
+## Brush (kaishu) faces first, then any CJK serif, then the default serif.
+const BRUSH_FONTS: PackedStringArray = ["Kaiti SC", "STKaiti", "KaiTi", "BiauKai", "AR PL UKai CN",
+	"AR PL UKai TW", "Noto Serif CJK SC", "Songti SC", "SimSun", "serif"]
+
+static var _font: SystemFont = null
+
+
+## The brush font, made once.
+static func brush_font() -> SystemFont:
+	if _font == null:
+		_font = SystemFont.new()
+		_font.font_names = BRUSH_FONTS
+		_font.font_weight = 600
+		_font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	return _font
+
+
+## The theme for the menu and Room screens: paper panels, lacquer buttons.
+static func panel_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = brush_font()
+	t.default_font_size = 18
+	var panel := _box(PAPER, PAPER_EDGE, 3, 10)
+	panel.content_margin_left = 28
+	panel.content_margin_right = 28
+	panel.content_margin_top = 22
+	panel.content_margin_bottom = 22
+	panel.shadow_color = Color(0, 0, 0, 0.45)
+	panel.shadow_size = 14
+	t.set_stylebox("panel", "PanelContainer", panel)
+	t.set_color("font_color", "Label", INK)
+	for kind: String in ["Button", "OptionButton"]:
+		t.set_stylebox("normal", kind, _box(LACQUER, GOLD, 2, 6))
+		t.set_stylebox("hover", kind, _box(LACQUER_HOT, GOLD, 2, 6))
+		t.set_stylebox("pressed", kind, _box(LACQUER_DARK, GOLD, 2, 6))
+		t.set_stylebox("focus", kind, _box(Color(0, 0, 0, 0), CREAM, 2, 6))
+		t.set_stylebox("disabled", kind, _box(Color("8a7a66"), Color("b8a88c"), 2, 6))
+		t.set_color("font_color", kind, CREAM)
+		t.set_color("font_hover_color", kind, Color.WHITE)
+		t.set_color("font_pressed_color", kind, GOLD)
+		t.set_color("font_focus_color", kind, CREAM)
+		t.set_color("font_disabled_color", kind, Color("e8dcc4"))
+	t.set_stylebox("normal", "LineEdit", _box(Color("fffaf0"), PAPER_EDGE, 2, 4))
+	t.set_stylebox("focus", "LineEdit", _box(Color(0, 0, 0, 0), LACQUER, 2, 4))
+	t.set_color("font_color", "LineEdit", INK)
+	t.set_color("font_placeholder_color", "LineEdit", Color(INK, 0.45))
+	t.set_color("caret_color", "LineEdit", LACQUER)
+	var clear := StyleBoxEmpty.new()
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		t.set_stylebox(state, "CheckBox", clear)
+	t.set_color("font_color", "CheckBox", INK)
+	t.set_color("font_hover_color", "CheckBox", LACQUER)
+	t.set_color("font_pressed_color", "CheckBox", INK)
+	t.set_color("font_hover_pressed_color", "CheckBox", LACQUER)
+	t.set_stylebox("panel", "PopupMenu", _box(PAPER, PAPER_EDGE, 2, 4))
+	t.set_color("font_color", "PopupMenu", INK)
+	t.set_color("font_hover_color", "PopupMenu", LACQUER)
+	t.set_stylebox("hover", "PopupMenu", _box(Color(LACQUER, 0.15), Color(0, 0, 0, 0), 0, 3))
+	return t
+
+
+## The HUD theme: the brush font only; HUD labels set their own colours.
+static func hud_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = brush_font()
+	return t
+
+
+## A gold-and-lacquer fill for bars (the charge bar).
+static func bar_fill(color: Color) -> StyleBoxFlat:
+	var b := _box(color, GOLD, 1, 4)
+	return b
+
+
+static func bar_back() -> StyleBoxFlat:
+	return _box(Color(0.08, 0.06, 0.05, 0.6), Color(GOLD, 0.6), 1, 4)
+
+
+static func _box(fill: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = fill
+	b.border_color = border
+	b.set_border_width_all(width)
+	b.set_corner_radius_all(radius)
+	b.content_margin_left = 12
+	b.content_margin_right = 12
+	b.content_margin_top = 6
+	b.content_margin_bottom = 6
+	b.anti_aliasing = true
+	return b

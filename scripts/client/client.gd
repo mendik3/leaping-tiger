@@ -89,6 +89,8 @@ var _hud_msg: Label
 var _charge_bar: ProgressBar
 var _sig_label: Label
 var _flash_rect: ColorRect
+var _parry_cue: ParryCue
+var _backdrop: InkBackdrop
 var _twists_check: CheckBox
 var _balance_bars: Dictionary = {}  ## id -> ProgressBar
 
@@ -329,7 +331,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 				_sfx.play("hit_%d" % _rng.randi_range(1, 3), 0.0, _rng.randf_range(0.95, 1.05))
 			_sfx.play("knockback", -6.0)
 		"parry":
-			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))))
+			_parry_fx(Vector3(float(ev.get("x", 0.0)), 1.0, float(ev.get("z", 0.0))),
+				int(ev.get("by", -1)) == my_id or int(ev.get("to", -1)) == my_id)
 		"sig":
 			_sfx.play("signature", 0.0 if mine else -5.0)
 		"sig_fx":
@@ -344,8 +347,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 
 
 ## A successful parry: freeze, flash, punch in, ring out and ring the bell.
-func _parry_fx(at: Vector3) -> void:
+## yours: the local player parried or was parried (a bigger cue).
+func _parry_fx(at: Vector3, yours: bool) -> void:
 	_sfx.play("parry")
+	_parry_cue.play(yours)
 	_shake = maxf(_shake, 0.45)
 	_parry_banner = 0.8
 	_hitstop = 0.09
@@ -1605,16 +1610,23 @@ func _show(screen: String) -> void:
 	_lobby.visible = screen == "lobby"
 	_hud.visible = screen == "match"
 	_world.visible = screen == "match"
+	_backdrop.visible = screen != "match"
 
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	_backdrop = InkBackdrop.new()
+	layer.add_child(_backdrop)
 
 	var box := _centered_box(layer)
 	_menu = box.get_parent().get_parent() as Control
-	_label(box, "ZOON", 48)
-	_label(box, "Knock your friends off the arena.", 16)
+	_menu.theme = UiStyle.panel_theme()
+	var title := _label(box, "ZOON", 72)
+	title.add_theme_color_override("font_color", UiStyle.LACQUER)
+	title.add_theme_constant_override("outline_size", 6)
+	title.add_theme_color_override("font_outline_color", UiStyle.GOLD)
+	_label(box, "Knock your friends off the arena.", 18)
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Your name"
 	_name_edit.text = "Player%d" % _rng.randi_range(10, 99)
@@ -1646,7 +1658,9 @@ func _build_ui() -> void:
 
 	var lbox := _centered_box(layer)
 	_lobby = lbox.get_parent().get_parent() as Control
-	_lobby_title = _label(lbox, "Room", 36)
+	_lobby.theme = UiStyle.panel_theme()
+	_lobby_title = _label(lbox, "Room", 40)
+	_lobby_title.add_theme_color_override("font_color", UiStyle.LACQUER)
 	_label(lbox, "Share the code with friends: 2–4 players.", 14)
 	_lobby_players = _label(lbox, "", 18)
 	_animal_select = OptionButton.new()
@@ -1683,6 +1697,7 @@ func _build_ui() -> void:
 	_hud = Control.new()
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.theme = UiStyle.hud_theme()
 	layer.add_child(_hud)
 	_hud_rows = VBoxContainer.new()
 	_hud_rows.position = Vector2(16, 16)
@@ -1690,6 +1705,8 @@ func _build_ui() -> void:
 	_hud_top = _label(_hud, "", 22)
 	_hud_top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_hud_top.offset_top = 12
+	_hud_top.add_theme_constant_override("outline_size", 8)
+	_hud_top.add_theme_color_override("font_outline_color", UiStyle.INK)
 	_hud_top.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hud_msg = _label(_hud, "", 54)
 	_hud_msg.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -1700,6 +1717,8 @@ func _build_ui() -> void:
 	_charge_bar = ProgressBar.new()
 	_charge_bar.max_value = 1.0
 	_charge_bar.show_percentage = false
+	_charge_bar.add_theme_stylebox_override("fill", UiStyle.bar_fill(UiStyle.GOLD))
+	_charge_bar.add_theme_stylebox_override("background", UiStyle.bar_back())
 	_charge_bar.custom_minimum_size = Vector2(240, 14)
 	_charge_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_charge_bar.offset_top = -60
@@ -1719,6 +1738,8 @@ func _build_ui() -> void:
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flash_rect.color = Color(1.0, 0.92, 0.6, 0.0)
 	_hud.add_child(_flash_rect)
+	_parry_cue = ParryCue.new()
+	_hud.add_child(_parry_cue)
 	var help := _label(_hud, "WASD move  ·  hold left mouse: charge swing, release to hit  ·  Space dodge  ·  Shift / right mouse: parry (tap just before a swing lands)  ·  E / Q / middle mouse: signature", 13)
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	help.offset_left = 16
@@ -1788,17 +1809,10 @@ func _update_hud() -> void:
 				msg = "Draw! Round replays"
 			else:
 				msg = "%s wins the round" % _name_of(int(latest["w"]))
-	var parry_pop := msg == "" and _parry_banner > 0.0
-	if parry_pop:
-		msg = "PARRY!"
-	elif msg == "" and _twist_banner > 0.0:
+	# A parry has its own cue (ParryCue); keep the middle clear while it plays.
+	if msg == "" and _twist_banner > 0.0 and _parry_banner <= 0.0:
 		msg = _twist_title
 	_hud_msg.text = msg
-	# PARRY! slams in big and gold, then settles.
-	_hud_msg.pivot_offset = _hud_msg.size * 0.5
-	var pop := clampf((_parry_banner - 0.6) / 0.2, 0.0, 1.0) if parry_pop else 0.0
-	_hud_msg.scale = Vector2.ONE * (1.0 + 0.8 * pop * pop)
-	_hud_msg.modulate = Color(1.0, 0.85, 0.3) if parry_pop else Color.WHITE
 	if me != null and not me.signature().is_empty():
 		var sig_name := String(me.signature()["name"])
 		_sig_label.text = "E  %s  —  ready" % sig_name if me.can_signature() \
