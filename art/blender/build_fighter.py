@@ -22,7 +22,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "fighters"))
 
 import bpy  # noqa: E402
-import zooz_kit as K  # noqa: E402
+import tiger_kit as K  # noqa: E402
 
 
 def args():

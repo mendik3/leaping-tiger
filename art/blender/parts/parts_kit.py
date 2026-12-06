@@ -1,6 +1,6 @@
 """Shared helpers for the Fighters' outfit-detail parts and detailed Clubs.
 
-Builds on the modeler's zooz_kit (art/blender/zooz_kit.py once it lands; until then
+Builds on the modeler's tiger_kit (art/blender/tiger_kit.py once it lands; until then
 the snapshot in vendor/), with the same conventions:
 
 * Positions in Godot space: metres, +Y up, the Fighter's front is -Z, its right +X.
@@ -11,7 +11,7 @@ the snapshot in vendor/), with the same conventions:
   "acc_<part>__<material>" (the game gives each mesh one material, by name).
 * Club files: a root "Club" with the Club along -Z, the tip at exactly -reach, the
   grip at the origin (an empty "grip" marks it, "tip" the far end).
-* Materials: zooz_kit.mat, one flat colour each, named for what they are. Never
+* Materials: tiger_kit.mat, one flat colour each, named for what they are. Never
   "sash": the slot colour stays on the sash and the name tag.
 * Baked ambient occlusion in the vertex colour "Col", as on the bodies.
 
@@ -26,7 +26,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 for _p in (os.path.join(REPO, "art", "blender"), os.path.join(HERE, "vendor")):
-    if os.path.exists(os.path.join(_p, "zooz_kit.py")):
+    if os.path.exists(os.path.join(_p, "tiger_kit.py")):
         sys.path.insert(0, _p)
         break
 
@@ -34,7 +34,7 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Euler, Matrix, Vector  # noqa: E402
 
-import zooz_kit as K  # noqa: E402
+import tiger_kit as K  # noqa: E402
 
 OUT = os.path.join(REPO, "assets", "fighters", "parts")
 
@@ -307,7 +307,7 @@ def cli():
 
 
 def bake_ao(targets, blockers=(), rays=20, dist=0.3, floor=0.78):
-    """zooz_kit.bake_ao for targets only, occluded by targets and blockers (the body)."""
+    """tiger_kit.bake_ao for targets only, occluded by targets and blockers (the body)."""
     tree = K.bvh_of(*targets, *blockers)
     dirs = K._hemi(rays)
     up = Vector((0, 0, 1))

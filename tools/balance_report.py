@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarise a Zoon playtest log for a balance pass.
+"""Summarise a Leaping Tiger playtest log for a balance pass.
 
 The server writes one JSON line per finished round (scripts/server/playtest_log.gd).
 Usage:

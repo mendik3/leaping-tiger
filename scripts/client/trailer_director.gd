@@ -26,7 +26,7 @@ class DirectedRoom extends Room:
 	var director: TrailerDirector
 
 	func _init(d: TrailerDirector) -> void:
-		super("ZOOZ")
+		super("TIGR")
 		director = d
 		send = func(_peer: int, _kind: String, _data: Variant) -> void: pass  # nothing goes out
 

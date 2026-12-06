@@ -1,5 +1,5 @@
 """Shared bits for the Light Fighters' builds (rabbit, mouse, frog, duck), on top of
-zooz_kit and its conventions (Godot space, pivots never rotated, one material
+tiger_kit and its conventions (Godot space, pivots never rotated, one material
 per mesh, AO in COLOR_0). Nothing here changes a convention; it only saves
 repeating the same arm frame, sash and attach sockets four times.
 
@@ -10,7 +10,7 @@ import math
 import bmesh
 from mathutils import Vector, Matrix
 
-import zooz_kit as K
+import tiger_kit as K
 
 R = 0.45
 H = 1.4 + R * 1.2  # 1.94

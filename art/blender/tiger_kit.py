@@ -1,4 +1,4 @@
-"""The Zooz Blender kit: shared helpers for building Fighter models as scripted,
+"""The Leaping Tiger Blender kit: shared helpers for building Fighter models as scripted,
 reproducible Blender builds that export to the game (glTF .glb + a .rig.json).
 
 Every fighter script under art/blender/fighters/ builds with these. Conventions:
@@ -508,7 +508,7 @@ def export_glb(root, path):
         export_lights=False,
     )
     bpy.ops.object.select_all(action="DESELECT")
-    print(f"[zooz_kit] exported {path} ({os.path.getsize(path) / 1024:.0f} KB)")
+    print(f"[tiger_kit] exported {path} ({os.path.getsize(path) / 1024:.0f} KB)")
 
 
 def count_tris(root):
@@ -528,7 +528,7 @@ def write_json(path, data):
     with open(path, "w") as f:
         json.dump(data, f, indent=1, sort_keys=True)
         f.write("\n")
-    print(f"[zooz_kit] wrote {path}")
+    print(f"[tiger_kit] wrote {path}")
 
 
 def r3(v):
@@ -706,7 +706,7 @@ def shoot(cam, path, target, yaw_deg, pitch_deg, dist, lens=60.0, ortho=None):
         cam.data.lens = lens
     bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
-    print(f"[zooz_kit] rendered {path}")
+    print(f"[tiger_kit] rendered {path}")
 
 
 # --- Posing for review renders (the game's FighterAnim conventions, in Godot space) ------
@@ -784,4 +784,4 @@ def shoot_at(cam, path, pos, look, vfov):
     bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     cam.data.sensor_fit = "AUTO"
-    print(f"[zooz_kit] rendered {path}")
+    print(f"[tiger_kit] rendered {path}")

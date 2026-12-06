@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render Zoon's sound effects to assets/audio/sfx/<name>.wav.
+"""Render Leaping Tiger's sound effects to assets/audio/sfx/<name>.wav.
 
 Everything is synthesised here (Python 3 + numpy only), so anyone can
 regenerate the set. Every effect uses a fixed random seed, so the output is
@@ -10,7 +10,7 @@ byte-identical between runs.
     python3 tools/audio/make_sfx.py --list      # list effect names
 
 Pitched sounds and stingers follow the musical brief in docs/audio.md:
-D minor pentatonic (D F G A C) and the Zoon call motif.
+D minor pentatonic (D F G A C) and the Tiger call motif.
 Gameplay sounds are mono (Godot pans them in 3D); stingers are stereo.
 """
 
@@ -40,7 +40,7 @@ NOTE = {
     "G6": 1567.98, "A6": 1760.00,
 }
 
-# The Zoon call: (note, beats). Bar 1 is the rising call, bar 2 the answer.
+# The Tiger call: (note, beats). Bar 1 is the rising call, bar 2 the answer.
 MOTIF_CALL = [("D5", 0.5), ("F5", 0.5), ("G5", 1.0), ("A5", 0.5), ("C6", 0.5), ("A5", 1.0)]
 MOTIF_ANSWER = [("G5", 0.5), ("F5", 0.5), ("D5", 2.0)]
 
@@ -873,7 +873,7 @@ def round_win(rng: np.random.Generator) -> np.ndarray:
 
 
 def match_win(rng: np.random.Generator) -> np.ndarray:
-    """Match win fanfare: the full Zoon call (call + answer) on koto doubled by
+    """Match win fanfare: the full Leaping Tiger call (call + answer) on koto doubled by
     flute, taiko on the strong beats, ending on a D chord with a gong."""
     total = 3.0
     beat = 0.27
@@ -918,7 +918,7 @@ def draw(rng: np.random.Generator) -> np.ndarray:
 
 def twist(rng: np.random.Generator) -> np.ndarray:
     """Twist announcement: a big low gong (D2 + D3) with a taiko under it, then
-    a short rising flute fragment of the Zoon call, D5 F5 G5 A5, left hanging."""
+    a short rising flute fragment of the Tiger call, D5 F5 G5 A5, left hanging."""
     total = 1.5
     left = silence(total)
     right = silence(total)

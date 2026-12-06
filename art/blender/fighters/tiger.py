@@ -8,7 +8,7 @@ and puffy whisker pads, a proud chest, strong mitt paws, and a kung-fu base cost
 golf-course colours: a sleeveless green crossover vest piped cream, charcoal trousers
 with cream ankle wraps.
 
-All positions are in Godot space (see zooz_kit); medium archetype numbers (medium.py).
+All positions are in Godot space (see tiger_kit); medium archetype numbers (medium.py).
 """
 
 import math
@@ -16,7 +16,7 @@ import math
 import bmesh
 from mathutils import Vector
 
-import zooz_kit as K
+import tiger_kit as K
 import medium as M
 from medium import R, H, dir_
 

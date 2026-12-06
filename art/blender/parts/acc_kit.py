@@ -1,6 +1,6 @@
 """Shared helpers for the outfit-detail and Club builds (art/blender/parts/<animal>/build_parts.py).
 
-Builds on the modeler's kit (zooz_kit): the repo's art/blender/zooz_kit.py when it
+Builds on the modeler's kit (tiger_kit): the repo's art/blender/tiger_kit.py when it
 exists, else the snapshot in parts/_vendor/. Same conventions: every position is
 in Godot space (metres, +Y up, the Fighter's front is -Z, its right +X), one
 Principled material per colour named for what it is, one material per mesh,
@@ -36,7 +36,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 for _d in (os.path.join(REPO, "art", "blender"), os.path.join(HERE, "_vendor")):
-    if os.path.exists(os.path.join(_d, "zooz_kit.py")):
+    if os.path.exists(os.path.join(_d, "tiger_kit.py")):
         sys.path.insert(0, _d)
         break
 
@@ -44,7 +44,7 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-import zooz_kit as K  # noqa: E402
+import tiger_kit as K  # noqa: E402
 
 gv = K.gv
 OUT_DIR = os.path.join(REPO, "assets", "fighters", "parts")

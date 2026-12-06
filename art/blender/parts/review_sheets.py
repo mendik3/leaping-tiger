@@ -86,7 +86,7 @@ def main():
     W, Hh = cols * 540 + 20, rows * 470 + 80
     idx = Image.new("RGB", (W, Hh), BG)
     d = ImageDraw.Draw(idx)
-    d.text((20, 18), "Zooz heavies: outfit details and Clubs (detail-heavy)", fill=INK, font=font(34))
+    d.text((20, 18), "Leaping Tiger heavies: outfit details and Clubs (detail-heavy)", fill=INK, font=font(34))
     for i, (im, name) in enumerate(thumbs):
         x, y = 20 + (i % cols) * 540, 80 + (i // cols) * 470
         idx.paste(im, (x, y + 30))

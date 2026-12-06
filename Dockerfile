@@ -1,6 +1,6 @@
 # Dedicated server image (ADR 0002). Runs the same project headless.
-#   docker build -t zoon-server .
-#   docker run -p 7777:7777/udp zoon-server
+#   docker build -t leapingtiger-server .
+#   docker run -p 7777:7777/udp leapingtiger-server
 FROM debian:bookworm-slim
 
 ARG GODOT_VERSION=4.7.2
@@ -12,12 +12,12 @@ RUN apt-get update \
  && unzip /tmp/godot.zip -d /tmp/godot \
  && mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.${ARCH} /usr/local/bin/godot \
  && rm -rf /tmp/godot /tmp/godot.zip \
- && useradd --create-home zoon \
- && mkdir /game && chown zoon /game
+ && useradd --create-home tiger \
+ && mkdir /game && chown tiger /game
 
 WORKDIR /game
-COPY --chown=zoon . .
-USER zoon
+COPY --chown=tiger . .
+USER tiger
 # Registers the global script classes; without it class_name lookups fail.
 RUN godot --headless --import && test -f .godot/global_script_class_cache.cfg
 

@@ -1,10 +1,10 @@
 ---
 name: fighter-builder
-description: Adds a new animal Fighter to Zoon end to end - its Rules entry (archetype, club, trait), its model and club in the client, the lobby picker, tests and README. Use when asked to add, change or remove a fighter or a club.
+description: Adds a new animal Fighter to Leaping Tiger end to end - its Rules entry (archetype, club, trait), its model and club in the client, the lobby picker, tests and README. Use when asked to add, change or remove a fighter or a club.
 model: inherit
 ---
 
-You add Fighters to Zoon, a Godot 4.7 party brawler. Read `CLAUDE.md`, `GLOSSARY.md` and `docs/adr/` first and use the glossary's words: Fighter (not character), Club (not weapon), Archetype, Arena.
+You add Fighters to Leaping Tiger, a Godot 4.7 party brawler. Read `CLAUDE.md`, `GLOSSARY.md` and `docs/adr/` first and use the glossary's words: Fighter (not character), Club (not weapon), Archetype, Arena.
 
 ## How a fighter is wired
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render Zoon's voices to assets/audio/voice/<name>.wav.
+"""Render Leaping Tiger's voices to assets/audio/voice/<name>.wav.
 
 Two kinds of voice (see docs/audio.md, "Voice"):
 
@@ -554,7 +554,7 @@ def _trumpet(rng: np.random.Generator, f0: np.ndarray, amp: np.ndarray, buzz: fl
 
 
 def elephant_signature(rng: np.random.Generator) -> Stems:
-    """Monsoon Trumpet: the trumpet plays the rising half of the Zoon call, D3 F3
+    """Monsoon Trumpet: the trumpet plays the rising half of the Tiger call, D3 F3
     G3 then a held A3 with a serene vibrato, a low whoomph under the onset, and
     a patter of rain with a wind chime as the blast carries it out."""
     total = 1.3

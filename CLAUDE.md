@@ -1,4 +1,4 @@
-# Zoon: notes for Claude
+# Leaping Tiger: notes for Claude
 
 - Read `GLOSSARY.md` and use its terms (Fighter, Arena, Swing, Parry, Balance, Ring-out, Room…) in code, comments and UI. Decisions live in `docs/adr/`; don't contradict an ADR without raising it.
 - Godot 4.7, GDScript, statically typed. After adding or renaming a `class_name` script, run `godot --headless --import` or the class won't resolve.

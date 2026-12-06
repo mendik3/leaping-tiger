@@ -19,7 +19,7 @@ import math
 import bmesh
 from mathutils import Vector
 
-import zooz_kit as K
+import tiger_kit as K
 import light_kit as L
 from light_kit import R, H, REACH, dir_
 

@@ -86,7 +86,7 @@ var _own_err: Vector3 = Vector3.ZERO  ## a server correction of the own fighter,
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
 var _shots_taken: int = 0
-## --screenshot: frames saved of awakened props (zoon_wake_N.png), and when the next is due.
+## --screenshot: frames saved of awakened props (leapingtiger_wake_N.png), and when the next is due.
 var _wake_shots: int = 0
 var _wake_shot_at: float = -1.0
 var _cut_shots: Array[float] = []  ## --screenshot: _match_time of each Flash Cut frame still to save
@@ -287,7 +287,7 @@ func _ready() -> void:
 	# --menu-screenshot <dir>: save the main menu a few moments in (debugging).
 	if opts.has("menu-screenshot"):
 		for at: float in [0.4, 1.8, 5.0]:
-			get_tree().create_timer(at).timeout.connect(_save_shot.bind("zoon_menu_%dms" % int(at * 1000.0),
+			get_tree().create_timer(at).timeout.connect(_save_shot.bind("leapingtiger_menu_%dms" % int(at * 1000.0),
 				String(opts["menu-screenshot"])))
 	# --quick-match N: straight into a quick match against N bots (debugging).
 	if opts.has("quick-match"):
@@ -399,7 +399,7 @@ func _on_room_state(data: Dictionary) -> void:
 			get_tree().create_timer(3.0).timeout.connect(func() -> void: _flow.vote_rematch(true))
 		# --shot-rematch <dir>: save the Rematch screen a moment in (debugging).
 		if opts.has("shot-rematch"):
-			get_tree().create_timer(1.2).timeout.connect(_save_shot.bind("zoon_rematch_%d" % _rematches_voted,
+			get_tree().create_timer(1.2).timeout.connect(_save_shot.bind("leapingtiger_rematch_%d" % _rematches_voted,
 				String(opts["shot-rematch"])))
 	if _screen != "rematch":
 		_show("lobby")
@@ -440,7 +440,7 @@ func _refresh_lobby() -> void:
 	if opts.has("lobby-screenshot") and not has_meta("lobby_shot"):
 		set_meta("lobby_shot", true)
 		get_tree().create_timer(4.0).timeout.connect(func() -> void:
-			var path := "%s/zoon_room.png" % String(opts["lobby-screenshot"])
+			var path := "%s/leapingtiger_room.png" % String(opts["lobby-screenshot"])
 			get_viewport().get_texture().get_image().save_png(path)
 			print("[client] screenshot saved to %s" % path))
 	var count := (room["players"] as Array).size()
@@ -1422,7 +1422,7 @@ func _maybe_victory_screenshot(t: float) -> void:
 	if not opts.has("screenshot") or _victory_shots >= due.size() or t < due[_victory_shots]:
 		return
 	_victory_shots += 1
-	var path := "%s/zoon_victory_r%d_%d.png" % [String(opts["screenshot"]), _round, _victory_shots]
+	var path := "%s/leapingtiger_victory_r%d_%d.png" % [String(opts["screenshot"]), _round, _victory_shots]
 	get_viewport().get_texture().get_image().save_png(path)
 	print("[client] screenshot saved to %s" % path)
 
@@ -1460,9 +1460,9 @@ func _maybe_victory_screenshot(t: float) -> void:
 ## --select-gallery <dir> (debugging): the Room screen offline, in a pretend
 ## Room, with every fighter in turn on the showcase. Prints the Room panel's
 ## size and scale; with a window it also saves the whole screen
-## (zoon_select.png) and sheets of each fighter's entrance, landing, pose and
-## flourish with its element (zoon_select_sheet_1.png, _2: six fighters a row
-## each, five moments across; zoon_select_<animal>.png: one row), then quits. --select-only <animals> limits the sheets.
+## (leapingtiger_select.png) and sheets of each fighter's entrance, landing, pose and
+## flourish with its element (leapingtiger_select_sheet_1.png, _2: six fighters a row
+## each, five moments across; leapingtiger_select_<animal>.png: one row), then quits. --select-only <animals> limits the sheets.
 ## --trailer-shot <name> / --trailer-card <name> (dev tools for the trailer,
 ## see tools/trailer/): a staged gameplay shot (TrailerDirector) or a card
 ## (TrailerCard), meant to be recorded with --write-movie. The UI keeps the
@@ -1484,7 +1484,7 @@ func _start_trailer() -> void:
 func _select_gallery() -> void:
 	var dir := String(opts["select-gallery"])
 	my_id = 1
-	room = {"code": "ZOOZ", "phase": "lobby", "arena": Rules.RANDOM_ARENA, "twists": true, "teams": false,
+	room = {"code": "TIGR", "phase": "lobby", "arena": Rules.RANDOM_ARENA, "twists": true, "teams": false,
 		"players": [{"id": 1, "name": "You", "animal": "panda", "team": 0, "wins": 0},
 			{"id": 2, "name": "Tig-Hu (bot)", "animal": "tiger", "bot": true, "team": 1, "wins": 0}]}
 	_show("lobby")
@@ -1502,7 +1502,7 @@ func _select_gallery() -> void:
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
 		return
-	await shot.call("zoon_select.png")
+	await shot.call("leapingtiger_select.png")
 	var sc := _fighter_select.showcase
 	var moments: Array[float] = [0.16, 0.0, 1.3, 2.0, 2.4]
 	var cell := Vector2i(400, 424)
@@ -1527,10 +1527,10 @@ func _select_gallery() -> void:
 			img.resize(cell.x, cell.y, Image.INTERPOLATE_BILINEAR)
 			var at := Vector2i(m * cell.x, (i % 6) * cell.y)
 			sheet.blend_rect(img, Rect2i(Vector2i.ZERO, cell), at)
-		# Each fighter's row on its own too (zoon_select_<animal>.png), to look at closely.
-		sheet.get_region(Rect2i(0, (i % 6) * cell.y, cell.x * moments.size(), cell.y)).save_png("%s/zoon_select_%s.png" % [dir, a])
+		# Each fighter's row on its own too (leapingtiger_select_<animal>.png), to look at closely.
+		sheet.get_region(Rect2i(0, (i % 6) * cell.y, cell.x * moments.size(), cell.y)).save_png("%s/leapingtiger_select_%s.png" % [dir, a])
 		if i % 6 == 5 or i == animals.size() - 1:
-			var path := "%s/zoon_select_sheet_%d.png" % [dir, i / 6 + 1]
+			var path := "%s/leapingtiger_select_sheet_%d.png" % [dir, i / 6 + 1]
 			sheet.save_png(path)
 			print("[client] sheet saved to %s (%s)" % [path, ", ".join(animals.slice(i - i % 6, i + 1))])
 	get_tree().quit()
@@ -1915,7 +1915,7 @@ func _maybe_screenshot() -> void:
 		if _match_time >= _burst_next and walking:
 			_burst_taken += 1
 			_burst_next = _match_time + 1.0 / 15.0
-			var bpath := "%s/zoon_walk_%d.png" % [String(opts["screenshot"]), _burst_taken]
+			var bpath := "%s/leapingtiger_walk_%d.png" % [String(opts["screenshot"]), _burst_taken]
 			get_viewport().get_texture().get_image().save_png(bpath)
 			print("[client] screenshot saved to %s" % bpath)
 			if _burst_taken >= (int(spec[1]) if spec.size() > 1 else 8):
@@ -1924,13 +1924,13 @@ func _maybe_screenshot() -> void:
 	if opts.has("screenshot") and _wake_shot_at >= 0.0 and _match_time >= _wake_shot_at:
 		_wake_shot_at = -1.0
 		_wake_shots += 1
-		var wake_path := "%s/zoon_wake_%d.png" % [String(opts["screenshot"]), _wake_shots]
+		var wake_path := "%s/leapingtiger_wake_%d.png" % [String(opts["screenshot"]), _wake_shots]
 		get_viewport().get_texture().get_image().save_png(wake_path)
 		print("[client] screenshot saved to %s" % wake_path)
 	if opts.has("screenshot") and not _cut_shots.is_empty() and _match_time >= _cut_shots[0]:
 		_cut_shots.pop_front()
 		_cut_shots_taken += 1
-		var cut_path := "%s/zoon_cut_%d.png" % [String(opts["screenshot"]), _cut_shots_taken]
+		var cut_path := "%s/leapingtiger_cut_%d.png" % [String(opts["screenshot"]), _cut_shots_taken]
 		get_viewport().get_texture().get_image().save_png(cut_path)
 		print("[client] screenshot saved to %s" % cut_path)
 	if not opts.has("screenshot") or _shots_taken >= 3:
@@ -1939,7 +1939,7 @@ func _maybe_screenshot() -> void:
 	if _match_time < due[_shots_taken]:
 		return
 	_shots_taken += 1
-	var path := "%s/zoon_%d.png" % [String(opts["screenshot"]), _shots_taken]
+	var path := "%s/leapingtiger_%d.png" % [String(opts["screenshot"]), _shots_taken]
 	get_viewport().get_texture().get_image().save_png(path)
 	print("[client] screenshot saved to %s" % path)
 
@@ -4189,7 +4189,7 @@ func _maybe_text_shot(ph: int, ft: float, rn: int) -> void:
 	if key == "" or _text_shots.has(key):
 		return
 	_text_shots[key] = true
-	var path := "%s/zoon_text_%02d.png" % [String(opts["text-shots"]), _text_shots.size()]
+	var path := "%s/leapingtiger_text_%02d.png" % [String(opts["text-shots"]), _text_shots.size()]
 	get_viewport().get_texture().get_image().save_png(path)
 	print("[client] screenshot saved to %s (%s)" % [path, key])
 

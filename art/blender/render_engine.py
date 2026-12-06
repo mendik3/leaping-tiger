@@ -5,7 +5,7 @@ Godot window opens:
     blender -b --python art/blender/render_engine.py -- <dir> [WxH]
 
 Reads <dir>/shots.json and writes <dir>/engine_<tag>_<shot>.png for each camera, with the
-kit's studio light and ink outline (zooz_kit.render_setup), on the review paper colour.
+kit's studio light and ink outline (tiger_kit.render_setup), on the review paper colour.
 """
 
 import json
@@ -16,7 +16,7 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import zooz_kit as K  # noqa: E402
+import tiger_kit as K  # noqa: E402
 
 
 def main():

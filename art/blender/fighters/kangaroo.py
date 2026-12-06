@@ -16,7 +16,7 @@ import math
 import bmesh
 from mathutils import Vector
 
-import zooz_kit as K
+import tiger_kit as K
 import medium as M
 from medium import R, H, dir_
 

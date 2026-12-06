@@ -21,7 +21,7 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import zooz_kit as K  # noqa: E402
+import tiger_kit as K  # noqa: E402
 import review_sheet as RS  # noqa: E402
 
 

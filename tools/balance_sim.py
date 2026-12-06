@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headless balance harness for Zoon: bots fight bots straight in RoundSim.
+"""Headless balance harness for Leaping Tiger: bots fight bots straight in RoundSim.
 
 Usage (from the repo root, after `godot --headless --path . --import`):
     python3 tools/balance_sim.py [--reps 3] [--ffa 600] [--seed 1] [--jobs N]

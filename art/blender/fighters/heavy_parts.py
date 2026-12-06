@@ -3,7 +3,7 @@ way as Master Bao (panda.py, the pipeline's reference): soft voxel-remeshed blob
 cloth shells that hug them, pivots where the code models put theirs.
 
 Heavy numbers from Rules: radius 0.7, height 1.4 + r * 1.2 = 2.24. All positions in
-Godot space (see zooz_kit): metres, +Y up, front -Z, right +X.
+Godot space (see tiger_kit): metres, +Y up, front -Z, right +X.
 """
 
 import math
@@ -11,7 +11,7 @@ import math
 import bmesh
 from mathutils import Vector, Matrix
 
-import zooz_kit as K
+import tiger_kit as K
 
 R = 0.7
 H = 1.4 + R * 1.2  # 2.24

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zooz soundtrack: one looping track per Arena (plus a Sudden death layer for
+"""Leaping Tiger soundtrack: one looping track per Arena (plus a Sudden death layer for
 each), the main/title theme, the Room's character-select loop and the victory
 fanfare. Everything is synthesised here from numpy; no samples.
 
@@ -42,7 +42,7 @@ The toolkit (top half of this file):
 Music: every track uses the same five notes, the F-gong pentatonic (F G A C
 D), so the game's tuned sound effects (hit notes, stingers, all in D minor
 pentatonic) always fit, but each centres it on a different mode (gong F,
-shang G, jue A, zhi C, yu D). The main motif, the Zoon call (docs/audio.md),
+shang G, jue A, zhi C, yu D). The main motif, the Tiger call (docs/audio.md),
 runs through every track, moved along the scale into the track's mode
 (`shift` does that to a parsed phrase).
 Fixed seeds; the same numpy gives the same audio.
@@ -70,7 +70,7 @@ OUT_DIR = ROOT / "assets" / "audio" / "music"
 TARGET_LUFS = -14.0     # gated K-weighted loudness of each track on its own
 PEAK_DBFS = -2.5        # sample-peak ceiling (Vorbis encoding adds up to ~1.3 dB; decoded peaks stay under -1)
 SD_LIFT = 2.5           # dB: a track with its Sudden death layer is this much louder than the track alone
-VERBOSE = os.environ.get("ZOOZ_MUSIC_LEVELS") == "1"  # --levels: print each stem's level (RMS while it plays, dB) and how often it plays
+VERBOSE = os.environ.get("TIGER_MUSIC_LEVELS") == "1"  # --levels: print each stem's level (RMS while it plays, dB) and how often it plays
 OGG_LEVEL = 0.66        # libsndfile compression level (0.6 = Vorbis q0.4, about 128 kbps)
 PRESENCE_DIP = (3000.0, -2.5, 1.6)  # master EQ (Hz, dB, octaves): room for the sound effects
 
@@ -170,7 +170,7 @@ def flagged(notes: list[Note], extra: str, every: int = 1) -> list[Note]:
             for i, n in enumerate(notes)]
 
 
-# The Zoon call (docs/audio.md) in D yu: a rising call and a falling answer.
+# The Tiger call (docs/audio.md) in D yu: a rising call and a falling answer.
 CALL = "D5:.5 F5:.5 G5 A5:.5 C6:.5 A5 | G5:.5 F5:.5 D5:2 -"
 
 # ======================================================================================
@@ -1707,7 +1707,7 @@ def lantern_raft() -> list[Track]:
 
 
 def title() -> list[Track]:
-    """Main theme (menu/title): heroic. D yu, 100 BPM, 32 bars. The Zoon call
+    """Main theme (menu/title): heroic. D yu, 100 BPM, 32 bars. The Tiger call
     in full on erhu and dizi in octaves over marching dagu and a pipa ostinato;
     a guzheng/dizi call-and-response; a unison stab break; a drum roll and
     glissando that land on the gong at the top of the loop."""
@@ -1787,7 +1787,7 @@ def title() -> list[Track]:
 
 def select() -> list[Track]:
     """Character select (the Room): light, bouncy anticipation under the UI.
-    D yu, 112 BPM, 28 bars. Guzheng and dizi trade the Zoon call over a pipa
+    D yu, 112 BPM, 28 bars. Guzheng and dizi trade the Tiger call over a pipa
     ostinato, ruan bass, muyu and light drums."""
     bpm, bars = 112, 28
     roots = roots_of("D D C C  D D F F G G C D  F F G G A A C C  D D F F G G C D")
@@ -1828,7 +1828,7 @@ def select() -> list[Track]:
 
 def victory() -> list[Track]:
     """Victory fanfare (match end): a one-shot, about 8 s. F gong, 112 BPM. A drum
-    roll and crash, then the Zoon call in F gong on dizi and erhu in octaves,
+    roll and crash, then the Tiger call in F gong on dizi and erhu in octaves,
     rising to a held F6 on a big gong, a glissando and a sheng chord."""
     tr = Track("victory", 112, 3, pad=2.2)
     stems(tr, dizi=1.0, erhu=1.0, pipa=0.6, guzheng=0.6, bass=0.9, sheng=0.5, dagu=0.7, metal=0.4, gong=0.6)
@@ -1973,7 +1973,7 @@ def main() -> None:
     ap.add_argument("--levels", action="store_true", help="print each stem's level")
     a = ap.parse_args()
     if a.levels:
-        os.environ["ZOOZ_MUSIC_LEVELS"] = "1"  # read by the worker processes
+        os.environ["TIGER_MUSIC_LEVELS"] = "1"  # read by the worker processes
     if a.list:
         for k, (fn, _) in TRACKS.items():
             print(f"{k:16s} {(fn.__doc__ or '').strip().splitlines()[0]}")

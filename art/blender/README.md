@@ -9,7 +9,7 @@ code model, and `--model-variant <animal>:code` (or `all:code`) asks for it.
 
 ```
 art/blender/
-  zooz_kit.py          shared kit: Godot-space helpers, blobs, cloth shells, AO bake, export, review renders
+  tiger_kit.py          shared kit: Godot-space helpers, blobs, cloth shells, AO bake, export, review renders
   build_fighter.py     the runner: builds every variant, saves .blend, exports .glb + .rig.json, renders
   review_sheet.py      composes labelled review sheets (PNG) from renders, headless
   fighters/<animal>.py one script per Fighter: its parts, variants and Club
@@ -118,7 +118,7 @@ Headless first: the whole round can be made without opening a Godot window.
 Note: `ModelKit.merge` caches baked meshes per key; the loader passes
 `"<animal>:<variant>"` so a Blender variant never reuses code-model geometry.
 
-## Zooz style guide
+## Leaping Tiger style guide
 
 Feature-animation wuxia comedy: appealing, stylised 3D with the warmth of a
 family kung-fu film, but every Fighter is **our own character**. Never copy an

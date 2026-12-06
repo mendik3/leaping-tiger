@@ -81,7 +81,7 @@ func _run() -> void:
 	sheets.append({"name": "match_after", "title": "Four Fighters at the match camera: after (Blender models)", "cols": 2,
 		"cell": [700, 400], "from": ["match_Blender"]})
 	var f := FileAccess.open(_dir + "/manifest.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify({"animal": "roster", "title": "Zooz roster: Blender Fighters", "dir": _dir,
+	f.store_string(JSON.stringify({"animal": "roster", "title": "Leaping Tiger roster: Blender Fighters", "dir": _dir,
 		"shots": _shots, "sheets": sheets, "index": false}, " "))
 	f.close()
 	print("roster_export: %d scenes, %d shots -> %s/manifest.json" % [_n, _shots.size(), _dir])

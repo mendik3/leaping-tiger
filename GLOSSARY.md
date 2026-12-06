@@ -1,4 +1,4 @@
-# Zoon
+# Leaping Tiger
 
 A 3D multiplayer party brawler for a friend group: animal fighters knock each other out of an arena with charged, golf-style hits. The flavour is kung fu animals, the rules come from sumo and the attacks feel like battle golf.
 

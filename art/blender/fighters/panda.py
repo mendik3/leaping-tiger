@@ -11,7 +11,7 @@ Variants:
   gi       a sleeveless navy kung-fu vest with gold trim and frog buttons, cloth
            forearm wraps and a headband with tails that flutter
 
-All positions are in Godot space (see zooz_kit). The numbers that the code model
+All positions are in Godot space (see tiger_kit). The numbers that the code model
 and the animation share (radius, height, pivots) come from Rules: heavy radius 0.7,
 height 1.4 + r * 1.2, reach 2.3.
 """
@@ -19,7 +19,7 @@ height 1.4 + r * 1.2, reach 2.3.
 import math
 from mathutils import Vector, Euler
 
-import zooz_kit as K
+import tiger_kit as K
 
 ANIMAL = "panda"
 VARIANTS = ["classic", "gi"]

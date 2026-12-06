@@ -1,7 +1,5 @@
 # Leaping Tiger
 
-_(Codename: Zoon.)_
-
 A 3D party brawler for our friend group: animal fighters knock each other off a floating arena with charged golf swings. Kung fu animals meet sumo meets battle golf. Words used here are defined in [GLOSSARY.md](GLOSSARY.md), and the big decisions are recorded in [docs/adr/](docs/adr/).
 
 **Milestone 1 (current):** an online blockout duel. Simple panda and rabbit fighters, one flat arena and the full rules (swing, dodge, parry, balance, ring-out, sudden death, first to 3), played over a real dedicated server.
@@ -55,8 +53,8 @@ godot --headless --path . -- --server --port 7777
 In Docker (for the VPS):
 
 ```sh
-docker build -t zoon-server .
-docker run -d --restart unless-stopped -p 7777:7777/udp zoon-server
+docker build -t leapingtiger-server .
+docker run -d --restart unless-stopped -p 7777:7777/udp leapingtiger-server
 ```
 
 The server uses UDP port 7777, so open it in the VPS firewall. Any small Linux VPS (1 vCPU, 512 MB) is enough.
@@ -69,7 +67,7 @@ The host (the dedicated server, or the game of the player who hosts) appends one
 python3 tools/balance_report.py playtest_log.jsonl
 ```
 
-The log goes to `user://playtest_log.jsonl`: `~/Library/Application Support/Godot/app_userdata/Zoon/` on a Mac and `~/.local/share/godot/app_userdata/Zoon/` on Linux. Start the server with `--playtest-log PATH` to write it somewhere else, or `--playtest-log off` to turn it off. In Docker, keep the log across restarts with a volume: add `-v zoon-logs:/home/zoon/.local/share/godot` to `docker run`.
+The log goes to `user://playtest_log.jsonl`: `~/Library/Application Support/Godot/app_userdata/Leaping Tiger/` on a Mac and `~/.local/share/godot/app_userdata/Leaping Tiger/` on Linux. Start the server with `--playtest-log PATH` to write it somewhere else, or `--playtest-log off` to turn it off. In Docker, keep the log across restarts with a volume: add `-v leapingtiger-logs:/home/tiger/.local/share/godot` to `docker run`.
 
 ## Release
 

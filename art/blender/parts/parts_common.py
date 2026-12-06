@@ -1,6 +1,6 @@
 """Shared helpers for the accessory and Club detail builds (art/blender/parts/<animal>/build_parts.py).
 
-They sit on the modeler's kit (art/blender/zooz_kit.py) and keep its conventions:
+They sit on the modeler's kit (art/blender/tiger_kit.py) and keep its conventions:
 Godot space in every position (metres, +Y up, front -Z, right +X), one material per
 exported mesh, materials named for what they are, baked occlusion in "Col".
 
@@ -33,17 +33,17 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 
 
 def _find_kit():
-    """The modeler's kit: in this checkout once it has landed, else $ZOOZ_KIT, else
+    """The modeler's kit: in this checkout once it has landed, else $TIGER_KIT, else
     the model-panda worktree next to this one (while it is still being written)."""
-    for d in (os.path.join(REPO, "art", "blender"), os.environ.get("ZOOZ_KIT", ""),
+    for d in (os.path.join(REPO, "art", "blender"), os.environ.get("TIGER_KIT", ""),
               os.path.join(os.path.dirname(REPO), "model-panda", "art", "blender")):
-        if d and os.path.exists(os.path.join(d, "zooz_kit.py")):
+        if d and os.path.exists(os.path.join(d, "tiger_kit.py")):
             return d
-    raise SystemExit("zooz_kit.py not found: set ZOOZ_KIT to the folder that holds it")
+    raise SystemExit("tiger_kit.py not found: set TIGER_KIT to the folder that holds it")
 
 
 sys.path.insert(0, _find_kit())
-import zooz_kit as K  # noqa: E402
+import tiger_kit as K  # noqa: E402
 
 gv = K.gv
 

@@ -17,7 +17,7 @@ import math
 import bmesh
 from mathutils import Vector, Euler, Matrix
 
-import zooz_kit as K
+import tiger_kit as K
 import heavy_parts as P
 from heavy_parts import R, H, dir_
 

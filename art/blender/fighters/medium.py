@@ -3,7 +3,7 @@
 The medium archetype from Rules: radius 0.55, height 1.4 + r * 1.2 = 2.06, reach 1.9.
 Pivots sit where the code models (client.gd _arms, _legs, the crane's wings and
 legs, the kangaroo's elbows and feet) put them, so FighterAnim and ShowcasePose move
-them exactly as before. Built with zooz_kit; positions in Godot space.
+them exactly as before. Built with tiger_kit; positions in Godot space.
 
 Attach points for the detailers' parts (assets/fighters/parts/<animal>_acc.glb):
 empties "torso" and "head" on the Body, "wrist_l" / "wrist_r" under the arm (or wing)
@@ -15,7 +15,7 @@ import math
 import bmesh
 from mathutils import Vector
 
-import zooz_kit as K
+import tiger_kit as K
 
 R = 0.55
 H = 1.4 + R * 1.2  # 2.06

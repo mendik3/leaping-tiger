@@ -3,7 +3,7 @@
 
 A victory jingle is a short win theme (about 2.5-3.5 s, stereo) that plays
 behind the winning Fighter's victory animation. Each one is a variation on the
-Zoon call (docs/audio.md) in D minor pentatonic (D F G A C), with a clear
+Leaping Tiger call (docs/audio.md) in D minor pentatonic (D F G A C), with a clear
 cadence on D, played by the instruments that fit the animal.
 
     python3 tools/audio/make_victory.py              # render all twelve
@@ -283,7 +283,7 @@ def tremolo(score: Score, beat: float, total: float, rng: np.random.Generator, r
 # --- The jingles ----------------------------------------------------------------------------
 
 def panda(rng: np.random.Generator) -> np.ndarray:
-    """The old master: the Zoon call slowed down on a serene guzheng with a deep
+    """The old master: the Tiger call slowed down on a serene guzheng with a deep
     vibrato, then a falling glissando over the open strings settles on low D
     with a soft gong. 75 BPM."""
     total, beat = 3.4, 0.40
