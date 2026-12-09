@@ -16,6 +16,10 @@ const ClientScript := preload("res://scripts/client/client.gd")
 
 func _ready() -> void:
 	var opts := parse_args(OS.get_cmdline_user_args())
+	Rules.demo_recovery = opts.has("recovery-demo")
+	if Rules.demo_recovery:
+		opts["animal"] = "duck"
+		opts["training"] = "still"
 	if opts.has("demo-smash"):
 		Rules.demo_smash = true  # debug only: every landed hit is a Smash
 	if opts.has("speed"):

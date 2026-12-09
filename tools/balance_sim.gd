@@ -3,9 +3,10 @@ extends SceneTree
 ## (no networking), every fighter a server bot (BotBrain.think_in_sim), and
 ## writes one JSON line per round to stdout. tools/balance_sim.py runs it in
 ## parallel shards and prints the tables; run that, not this, by hand.
-##   godot --headless --path . --script res://tools/balance_sim.gd -- MODE REPS SEED SHARD SHARDS [twists]
+##   godot --headless --path . --script res://tools/balance_sim.gd -- MODE REPS SEED SHARD SHARDS [twists] [stocks=N]
 ## MODE "duel": every unordered pair of animals (mirrors left out) on every
-## Arena, from both spawn sides, REPS rounds each. MODE "ffa": REPS rounds of
+## Arena, from both spawn sides, REPS rounds each. MODE "golf" uses the Gong
+## Golf pitch, from both teams. MODE "ffa": REPS rounds of
 ## 4 random animals on a random Arena. Rounds are split round-robin over SHARDS
 ## processes; this one plays those with index % SHARDS == SHARD. Twists are off
 ## unless "twists" is given.
@@ -21,9 +22,15 @@ func _init() -> void:
 	var seed_value := int(a[2]) if a.size() > 2 else 1
 	var shard := int(a[3]) if a.size() > 3 else 0
 	var shards := int(a[4]) if a.size() > 4 else 1
-	var twists_on := a.size() > 5 and String(a[5]) == "twists"
+	var twists_on := "twists" in a
+	var stocks := Rules.DEFAULT_STOCKS
+	for option: String in a:
+		if option.begins_with("stocks="):
+			stocks = clampi(int(option.trim_prefix("stocks=")), Rules.MIN_STOCKS, Rules.MAX_STOCKS)
 	var animals: Array = Rules.ANIMALS.keys()
 	var arenas: Array = Rules.ARENAS.keys()
+	if mode == "golf":
+		arenas = [Rules.MODE_GONG_GOLF]
 	var jobs: Array = []  # [entries animals, arena]
 	if mode == "ffa":
 		var rng := RandomNumberGenerator.new()
@@ -45,19 +52,23 @@ func _init() -> void:
 		if k % shards != shard:
 			continue
 		var job: Array = jobs[k]
-		var rec := _play(job[0], String(job[1]), hash([seed_value, mode, k]), twists_on)
+		var rec := _play(job[0], String(job[1]), hash([seed_value, mode, k]), twists_on, stocks)
 		rec["mode"] = mode
 		print(JSON.stringify(rec))
 	quit(0)
 
 
-func _play(picks: Array, arena: String, round_seed: int, twists_on: bool) -> Dictionary:
+func _play(picks: Array, arena: String, round_seed: int, twists_on: bool, stocks: int) -> Dictionary:
 	var sim := RoundSim.new()
 	var entries: Array = []
+	var golf := arena == Rules.MODE_GONG_GOLF
 	for i in picks.size():
-		entries.append({"id": i + 1, "animal": picks[i]})
-	sim.setup(entries, arena)
-	sim.twists.enabled = twists_on
+		var entry := {"id": i + 1, "animal": picks[i]}
+		if golf:
+			entry["team"] = i
+		entries.append(entry)
+	sim.setup(entries, arena, stocks)
+	sim.twists.enabled = twists_on and not golf
 	sim.twists.seed_with(round_seed)
 	var brains := {}
 	var st := {}  # id -> per-fighter tallies
@@ -70,6 +81,9 @@ func _play(picks: Array, arena: String, round_seed: int, twists_on: bool) -> Dic
 	var last_hit := {}  # victim id -> {by, kind, time, bal}
 	var kb_from := {}   # id -> Vector3 where its current knockback began
 	var sig_open := {}  # id -> its current signature use has landed
+	var prop_parries := 0
+	var respawns := 0
+	var ball_hits := 0
 	while sim.phase != RoundSim.Phase.OVER and sim.fight_time < MAX_ROUND:
 		var before := {}
 		for id: int in sim.fighters:
@@ -82,6 +96,16 @@ func _play(picks: Array, arena: String, round_seed: int, twists_on: bool) -> Dic
 		for ev: Dictionary in sim.events:
 			var t := String(ev["t"])
 			match t:
+				"respawn":
+					var id := int(ev["id"])
+					last_hit.erase(id)
+					kb_from.erase(id)
+					sig_open.erase(id)
+					respawns += 1
+				"prop_parry":
+					prop_parries += 1
+				"gong_ball_hit":
+					ball_hits += 1
 				"sig":
 					var id := int(ev["id"])
 					st[id]["sig_uses"] += 1
@@ -141,4 +165,5 @@ func _play(picks: Array, arena: String, round_seed: int, twists_on: bool) -> Dic
 		s["sig_drain"] = snappedf(float(s["sig_drain"]), 0.1)
 		out.append(s)
 	return {"arena": arena, "length": snappedf(sim.fight_time, 0.01), "draw": sim.is_draw or sim.winner == RoundSim.NO_WINNER,
-		"sudden_death": sim.sudden_death, "fighters": out}
+		"sudden_death": sim.sudden_death, "fighters": out, "respawns": respawns, "prop_parries": prop_parries,
+		"ball_hits": ball_hits}

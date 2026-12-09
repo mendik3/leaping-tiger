@@ -14,6 +14,7 @@ var _arena: String = ""
 var _secs: int = 0
 var _sudden: bool = false
 var _twist: String = ""
+var _hole := false
 var _key: String = ""
 
 
@@ -28,8 +29,8 @@ func _ready() -> void:
 	offset_bottom = 8.0 + H + 26.0
 
 
-func set_info(round_number: int, arena_title: String, secs: int, sudden: bool, twist: String) -> void:
-	var key := "%d|%s|%d|%s|%s" % [round_number, arena_title, secs, sudden, twist]
+func set_info(round_number: int, arena_title: String, secs: int, sudden: bool, twist: String, hole := false) -> void:
+	var key := "%d|%s|%d|%s|%s|%s" % [round_number, arena_title, secs, sudden, twist, hole]
 	if key == _key:
 		return
 	_key = key
@@ -38,6 +39,7 @@ func set_info(round_number: int, arena_title: String, secs: int, sudden: bool, t
 	_secs = secs
 	_sudden = sudden
 	_twist = twist
+	_hole = hole
 	queue_redraw()
 
 
@@ -58,7 +60,7 @@ func _draw() -> void:
 		UiStyle.LACQUER_HOT.lightened(0.15) if _sudden else UiStyle.CREAM)
 	var right := clock_at.x - 14.0
 	var left := 70.0
-	var label := "ROUND %d" % _round
+	var label := ("HOLE %d" if _hole else "ROUND %d") % _round
 	var ls := UiStyle.fit_size(display, label, 17, right - left, 11)
 	var lw := display.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 	draw_string_outline(display, Vector2(right - lw, H * 0.5 - 4.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, 5,

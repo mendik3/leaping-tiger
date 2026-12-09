@@ -15,6 +15,8 @@ var colour: Color = Color.WHITE
 var _emblem: Texture2D
 var _value: float = 100.0  ## 0..100, shown
 var _out: bool = false
+var _stocks: int = -1
+var _respawn_seconds := 0
 var _shake: float = 0.0
 var _flash: float = 0.0
 
@@ -38,6 +40,14 @@ func set_value(balance: float, out: bool) -> void:
 		_flash = 1.0
 	_value = v
 	_out = out
+	queue_redraw()
+
+
+func set_stocks(count: int, respawn_seconds := 0) -> void:
+	if count == _stocks and respawn_seconds == _respawn_seconds:
+		return
+	_stocks = count
+	_respawn_seconds = respawn_seconds
 	queue_redraw()
 
 
@@ -74,6 +84,10 @@ func _draw() -> void:
 	var font := UiStyle.brush_font()
 	var text := "OUT" if _out else "%d%%" % roundi(_value)
 	var fs := 30
+	var pending := _out and _stocks > 0
+	if pending:
+		text = "BACK IN %d" % _respawn_seconds if _respawn_seconds > 0 else "RETURNING"
+		fs = UiStyle.fit_size(font, text, 19, SIZE - 2.0, 12)
 	var pulse := 1.0
 	if _value < 25.0 and not _out:
 		pulse = 1.0 + 0.08 * sin(t * 10.0)
@@ -81,7 +95,14 @@ func _draw() -> void:
 	var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz)
 	var at := Vector2(c.x - ts.x * 0.5, c.y + r * 0.62)
 	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, 8, Color(UiStyle.INK, 0.95))
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, grey if _out else (Color.WHITE.lerp(hot, low * 0.6)))
+	var text_color := grey if _out else Color.WHITE.lerp(hot, low * 0.6)
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, UiStyle.GOLD_LIGHT if pending else text_color)
+	if _stocks >= 0:
+		var seal := c + Vector2(0.75, -0.65) * r
+		var rim := UiStyle.GOLD_LIGHT if _stocks > 0 else grey
+		draw_circle(seal, 17.0, UiStyle.INK, true, -1.0, true)
+		draw_arc(seal, 16.0, 0.0, TAU, 40, Color(rim, 0.9), 1.8, true)
+		UiStyle.draw_centred(self, UiStyle.display_font(), seal, str(_stocks), 25, rim, UiStyle.INK, 3)
 	# Round wins beneath: a row of small seals, cinnabar once won, empty
 	# outlines still to win; then the name on its own line, shrunk to fit.
 	var pip := 7.0

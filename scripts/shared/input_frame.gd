@@ -14,15 +14,19 @@ var signature: bool = false
 ## Its player has left the Match (MatchSim eliminates the fighter). Only the
 ## host sets it, for a player who disconnected (ADR 0011).
 var quit: bool = false
+var dummy_parry: bool = false
+var sprint: bool = false
 
 const AIM_STEPS := 4096  ## aim directions a packed frame tells apart
 const MOVE_STEPS := 127  ## stick steps either side of centre, per axis
 const NEUTRAL := 0  ## the packed idle frame: no stick, no aim, no buttons
 const QUIT_BIT := 16  ## pack()'s bit for `quit`
+const DUMMY_PARRY_BIT := 64
+const SPRINT_BIT := 128
 
 
 func to_array() -> Array:
-	var buttons := int(swing) | (int(dodge) << 1) | (int(parry) << 2) | (int(signature) << 3)
+	var buttons := int(swing) | (int(dodge) << 1) | (int(parry) << 2) | (int(signature) << 3) | (SPRINT_BIT if sprint else 0)
 	return [seq, move.x, move.y, aim.x, aim.y, buttons]
 
 
@@ -32,6 +36,10 @@ func to_array() -> Array:
 ## a frame's packed value is what decides the simulation.
 func pack() -> int:
 	var buttons := int(swing) | (int(dodge) << 1) | (int(parry) << 2) | (int(signature) << 3) | (int(quit) << 4)
+	if dummy_parry:
+		buttons |= DUMMY_PARRY_BIT
+	if sprint:
+		buttons |= SPRINT_BIT
 	var mv := move.limit_length(1.0)
 	var mx := clampi(roundi(mv.x * MOVE_STEPS), -MOVE_STEPS, MOVE_STEPS)
 	var my := clampi(roundi(mv.y * MOVE_STEPS), -MOVE_STEPS, MOVE_STEPS)
@@ -57,6 +65,8 @@ static func unpack(v: int) -> InputFrame:
 	f.parry = v & 4 != 0
 	f.signature = v & 8 != 0
 	f.quit = v & 16 != 0
+	f.dummy_parry = v & DUMMY_PARRY_BIT != 0
+	f.sprint = v & SPRINT_BIT != 0
 	var mx := _signed_byte((v >> 8) & 0xFF)
 	var my := _signed_byte((v >> 16) & 0xFF)
 	f.move = Vector2(float(mx), float(my)) / MOVE_STEPS
@@ -91,4 +101,5 @@ static func from_array(a: Array) -> InputFrame:
 	f.dodge = buttons & 2 != 0
 	f.parry = buttons & 4 != 0
 	f.signature = buttons & 8 != 0
+	f.sprint = buttons & SPRINT_BIT != 0
 	return f

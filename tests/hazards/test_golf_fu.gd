@@ -1,0 +1,114 @@
+extends RefCounted
+
+var t: RuleTests
+
+
+func test_golf_fu_plays_all_three_holes_and_counts_wins() -> void:
+	var room := Room.new("LINKS")
+	room.add_player(1, "First", "tiger")
+	room.add_player(2, "Second", "panda")
+	room.set_mode(Rules.MODE_GOLF_FU)
+	t.check(room.start_match().is_empty(), "Golf-Fu starts from fighter select")
+	var game := room.session.match_sim
+	var index := 0
+	for arena: String in Rules.GOLF_FU_COURSES:
+		var s := game.sim
+		var course := s.hazard as GolfFu
+		t.check(course != null and course.arena_id == arena, "the next course is %s" % arena)
+		var first: Fighter = s.fighters[1]
+		var second: Fighter = s.fighters[2]
+		t.check(first.is_in() and second.is_in() and first.pos.distance_to(second.pos) >= Rules.GOLF_FU_TEE_SPACING - 0.1,
+			"both golfers tee off together from spaced starts")
+		t.check(course.ball_for(1) != course.ball_for(2), "players have separate balls")
+		s.phase = RoundSim.Phase.FIGHT
+		var winner := 2 if index == 1 else 1
+		_putt(game, winner)
+		t.check(s.phase == RoundSim.Phase.OVER and s.winner == winner, "the first golfer in the cup wins immediately")
+		t.check(game.snapshot(1)["fu"]["holed"], "the snapshot reports that the ball reached the cup")
+		index += 1
+		if index < Rules.GOLF_FU_COURSES.size():
+			for tick in ceili(Rules.ROUND_OVER_TIME / Rules.DT) + 2:
+				game.step({})
+	t.check(game.match_winner == 1 and game.course_scores == {1: 2, 2: 1}, "most holes across the course wins")
+	t.done()
+
+
+func test_golf_fu_supports_a_solo_round() -> void:
+	var room := Room.new("SOLO")
+	room.add_player(1, "Solo", "tiger")
+	room.set_mode(Rules.MODE_GOLF_FU)
+	t.check(room.start_match().is_empty() and (room.sim.hazard as GolfFu).ball_for(1) != null, "one golfer can start the course")
+	t.done()
+
+
+func test_a_hard_shot_rolls_over_the_cup_and_a_putt_drops() -> void:
+	var game := MatchSim.new()
+	game.setup([{"id": 1, "animal": "tiger"}], "dojo", false, false, 1, false, 3, false, true)
+	game.sim.phase = RoundSim.Phase.FIGHT
+	var course := game.sim.hazard as GolfFu
+	var cup: Vector2 = course.layout()["cup"]
+	var ball := course.ball_for(1)
+	course.stroke(1)
+	ball.pos = Vector3(cup.x - 0.9, 0, cup.y)
+	ball.vel = Vector3(12, 0, 0)
+	for i in 6:
+		game.step({})
+	t.check(ball.pos.x > cup.x + Rules.GOLF_FU_CUP_RADIUS and not course.holed,
+		"a hard shot rolls across the entire cup")
+	_putt(game, 1)
+	t.check(course.holed and game.sim.winner == 1, "a slower approach sinks from the same line")
+	t.done()
+
+
+func test_golf_fu_combat_targets_and_respawn() -> void:
+	var s := RoundSim.new()
+	s.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], "bamboo_bend")
+	s.phase = RoundSim.Phase.FIGHT
+	var course := s.hazard as GolfFu
+	var first: Fighter = s.fighters[1]
+	var second: Fighter = s.fighters[2]
+	var targets := s._combat_targets(first)
+	t.check(second in targets and course.ball_for(1) in targets and course.ball_for(2) not in targets,
+		"swings can reach rivals and the golfer's own ball")
+	second.pos = Vector3(30, 0, 8)
+	t.check(second.over_arena(s.arena_radius, course), "the far side of the scrolling course has floor")
+	s._strike(first, second, Vector2.DOWN, 1.0, first.stat("power"), 1.0, 1.0, false)
+	t.check(second.state == Fighter.State.KNOCKBACK, "a rival takes knockback near the open edge")
+	var fell := false
+	for i in ceili(2.0 / Rules.DT):
+		s.step({})
+		if s.ringout_times.has(2):
+			fell = true
+			break
+	t.check(fell and s.phase == RoundSim.Phase.FIGHT, "being knocked off the edge keeps the hole going")
+	for i in ceili(Rules.GOLF_FU_RESPAWN_TIME / Rules.DT):
+		s.step({})
+	var returned: Fighter = s.fighters[2]
+	t.check(returned.is_in() and returned.is_untouchable() and returned.pos.distance_to(course.ball_for(2).pos) < 3.0,
+		"the rival respawns near their ball with protection")
+	t.done()
+
+
+func test_golf_fu_rails_bounce_balls() -> void:
+	var s := RoundSim.new()
+	s.setup([{"id": 1, "animal": "tiger"}], "bamboo_bend")
+	s.phase = RoundSim.Phase.FIGHT
+	var course := s.hazard as GolfFu
+	var ball := course.ball_for(1)
+	var limit := Rules.GOLF_FU_HALF - Vector2.ONE * Rules.GONG_BALL_RADIUS
+	ball.pos = Vector3(limit.x - 0.05, 0, limit.y - 0.05)
+	ball.vel = Vector3(12, 0, 9)
+	s.step({})
+	t.check(is_equal_approx(ball.pos.x, limit.x) and is_equal_approx(ball.pos.z, limit.y)
+		and ball.vel.x < 0 and ball.vel.z < 0, "a corner shot rebounds off both rails and stays in play")
+	t.done()
+
+
+func _putt(game: MatchSim, id: int) -> void:
+	var course := game.sim.hazard as GolfFu
+	var ball := course.ball_for(id)
+	var cup: Vector2 = course.layout()["cup"]
+	course.stroke(id)
+	ball.pos = Vector3(cup.x - 0.7, 0, cup.y)
+	ball.vel = Vector3(5, 0, 0)
+	game.step({})

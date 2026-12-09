@@ -21,12 +21,14 @@ var _bakes: Array[Dictionary] = []
 
 
 static func make(id: String) -> ArenaView:
-	var path := DIR % Rules.clean_arena(id)
+	var clean := Rules.clean_arena(id)
+	var path := DIR % (Rules.MODE_GOLF_FU if Rules.GOLF_FU_COURSES.has(clean) else clean)
 	var v: ArenaView = null
 	if ResourceLoader.exists(path):
 		v = (load(path) as GDScript).new() as ArenaView
 	if v == null:
 		v = ArenaView.new()
+	v.set_meta("arena_id", clean)
 	return v
 
 

@@ -1,0 +1,13 @@
+# Training is a practice Match in a Room this game hosts
+
+Training (and, built on it, the Tutorial) runs like a Quick match. The player's game hosts a Room on a local port, and the Room plays a Match through the same rollback session (ADR 0011). That way the whole client, its HUD, effects, match menu and prediction draw it without a second code path. What makes it training:
+
+- **A practice flag in the shared simulation.** `MatchSim.practice` (from the `"practice"` key of the Room's `match_start`) is passed on to `RoundSim.practice`. A practice Round never ends: there is no Sudden death, no winner and no Draw. A fighter rung out stands again on its spawn spot `Rules.PRACTICE_RESPAWN_TIME` after its Ring-out, as a fresh `Fighter` (full Balance, cooldowns ready), with a `"respawn"` event. Every hold another fighter's move had on it is let go (riders, a hook, a tongue, a decoy). A fighter whose player left (`eliminate`) is never respawned. Because it lives in the simulation, every peer agrees on it, and rollback saves it like any other state (`SimState` copies the new fields by itself). A practice Match has no Twists.
+- **The Room's training mode.** `Room.set_training(mode)` (the `set_training` Room request) makes the Room a training one: its bots leave and one dummy joins, `Rules.TRAINING_DUMMY_ANIMAL` (Master Bao). Twists and Teams go off and stay off, a random arena choice becomes `Rules.TRAINING_ARENA`, and bots can no longer be added or removed. Only the player whose own game hosts the Room may ask for it, never a dedicated server's player. Friends can still join it by address.
+- **The dummy is a bot with a mode.** `BotBrain.mode` is one of `Rules.DUMMY_MODES`: `still` (no input at all), `swings` (stands its ground, turns to the nearest opponent and winds up a slow half Swing whenever one is in reach, resting `DUMMY_SWING_EVERY` between Swings: for practising Parries and Dodges) or `fights` (a normal bot). Like every bot, it is decided by the host only and its inputs are relayed, so it does not need to be deterministic.
+
+## Considered Options
+
+- **A separate offline scene stepping a `RoundSim` directly**: no network at all, but it would need its own drawing, HUD and input path beside the client's 4,000-line match code, and every later change to the match screen would have to be made twice.
+- **Restarting the Round after each Ring-out** (an ordinary Match with a huge `WINS_TO_MATCH`): simpler, but every Ring-out would play the Round-over wait and the mist run-in, and the other fighter would be reset too.
+- **Making the dummy unmovable**: it would never be rung out, so Training could not show how a fighter's Balance and Knockback lead to a Ring-out.

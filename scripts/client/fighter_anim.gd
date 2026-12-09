@@ -88,6 +88,55 @@ static func wings(view: Node3D, k: float) -> void:
 	rig(view, "wing_r", Vector3.ZERO, Vector3(0, out, up), 1.0 + 0.5 * clampf(k, 0.0, 1.0))
 
 
+## Body rotations, release offsets and club follow-through for each cast.
+const PROJECTILE_POSES := {
+	"panda": [Vector3(-12, -38, 6), Vector3(20, 33, -10), Vector3(0, -0.07, -0.29), Vector3(-12, 72, -28)],
+	"bear": [Vector3(-26, 13, -8), Vector3(35, -18, 12), Vector3(0, -0.24, -0.22), Vector3(-62, -6, 12)],
+	"rhino": [Vector3(10, -13, -7), Vector3(-29, 11, 5), Vector3(0, 0.08, -0.36), Vector3(45, -8, 24)],
+	"elephant": [Vector3(-23, -22, 12), Vector3(-12, 29, -12), Vector3(0.06, 0.1, -0.13), Vector3(39, 88, 0)],
+	"tiger": [Vector3(7, 48, 16), Vector3(21, -54, -21), Vector3(-0.15, 0.1, -0.34), Vector3(17, -100, 54)],
+	"monkey": [Vector3(-26, -48, -17), Vector3(8, 75, 15), Vector3(0.12, 0.28, -0.22), Vector3(68, 126, 40)],
+	"crane": [Vector3(-15, -29, -12), Vector3(12, 52, 28), Vector3(0.2, 0.22, -0.1), Vector3(36, 111, 63)],
+	"kangaroo": [Vector3(-15, -40, -7), Vector3(27, 38, 5), Vector3(0, 0.13, -0.37), Vector3(18, 12, 4)],
+	"rabbit": [Vector3(-12, -36, 18), Vector3(-16, 29, -9), Vector3(-0.02, 0.12, -0.08), Vector3(24, 8, 68)],
+	"mouse": [Vector3(18, -35, -14), Vector3(28, 12, 18), Vector3(0.22, -0.1, -0.29), Vector3(-12, 12, -27)],
+	"frog": [Vector3(-10, -52, -14), Vector3(23, 45, 15), Vector3(0, -0.15, -0.25), Vector3(-46, 86, 22)],
+	"duck": [Vector3(-13, -58, 15), Vector3(6, 54, -24), Vector3(-0.12, 0.23, -0.13), Vector3(41, 28, -68)],
+}
+
+
+static func projectile(view: Node3D, animal: String, st: float) -> void:
+	var pose: Array = PROJECTILE_POSES.get(animal, PROJECTILE_POSES["tiger"])
+	var release := smoothstep(0.016, Rules.PROJECTILE_STARTUP + 0.052, st)
+	var settle := 1.0 - smoothstep(Rules.PROJECTILE_STARTUP + 0.065, Rules.PROJECTILE_RECOVERY, st)
+	var wind: Vector3 = pose[0]
+	var swing: Vector3 = pose[1]
+	var offset: Vector3 = pose[2]
+	var club_angles: Vector3 = pose[3]
+	var follow := release * settle
+	body(view, offset * follow, wind.lerp(swing, release) * (settle * PI / 180.0))
+	var angle := Vector3(-28, -125, 10).lerp(club_angles, release)
+	angle = Vector3(-20, -50, 0).lerp(angle, settle) * (PI / 180.0)
+	club(view, angle.x, angle.y, 1.0 + offset.y * follow, true, angle.z)
+	match animal:
+		"panda": arms(view, 1.55 * follow, 0.2 * follow, 1.65 * follow, 0.35 * follow)
+		"bear": arms(view, 0.7 * follow, 0.45 * follow, 2.0 * settle * (1.0 - release), 0.2)
+		"rhino": rig(view, "head", Vector3(0, 0.06, -0.15) * follow, Vector3(-0.35, 0, 0) * follow)
+		"elephant": rig(view, "trunk", Vector3(0, 0.12, -0.18) * follow, Vector3(-1.3, 0.3, 0) * follow)
+		"tiger": arms(view, 0.65 * follow, 0.8 * follow, 1.7 * follow, 0.4 * follow)
+		"monkey": rig(view, "leg_l", Vector3(0, 0.17, 0) * follow, Vector3(-1.2, 0, 0) * follow)
+		"crane": wings(view, 1.3 * follow)
+		"kangaroo":
+			hide_club(view)
+			arms(view, 1.15 * settle, 0.35, lerpf(1.22, 2.48, release) * settle, 0.26 * settle)
+			if st < Rules.PROJECTILE_STARTUP:
+				rig(view, "glove_r", Vector3.ZERO, Vector3.ZERO, 0.64 + 0.36 * smoothstep(0.0, Rules.PROJECTILE_STARTUP, st))
+		"rabbit": arms(view, 0.55 * settle, 0.7 * follow, 1.3 * follow, 0.15)
+		"mouse": arms(view, 0.25 * follow, 0.65 * follow, 2.2 * follow, 0.1)
+		"frog": arms(view, 0.45 * follow, 0.45 * follow, 1.6 * follow, 0.55)
+		"duck": wings(view, 0.8 * follow)
+
+
 # --- Dodge -----------------------------------------------------------------
 
 ## A Dodge along dir (in the model's own frame), p from 0 to 1: a quick dip,

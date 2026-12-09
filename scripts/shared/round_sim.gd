@@ -6,6 +6,9 @@ extends RefCounted
 enum Phase { COUNTDOWN, FIGHT, OVER }
 
 const NO_WINNER := -1
+## Collision response for two simultaneous Flash Cuts (m/s).
+const FLASH_CUT_CLASH_SPEED := 7.0
+const FLASH_CUT_CLASH_LIFT := 2.5
 
 var fighters: Dictionary = {}  ## int id -> Fighter, in spawn order
 var phase: int = Phase.COUNTDOWN
@@ -14,9 +17,16 @@ var fight_time: float = 0.0
 var arena_radius: float = Rules.ARENA_RADIUS
 var sudden_death: bool = false
 var ringout_times: Dictionary = {}  ## int id -> fight_time of the ring-out
+var stocks: Dictionary = {}  ## fighter id -> Stocks left, including the current life
 var hazard: Hazard = Hazard.new()  ## this round's arena hazard; hazard.arena_id names the arena
 var twists: Twists = Twists.new()  ## random happenings; off unless the Room turns them on
 var winner: int = NO_WINNER
+## Training (ADR 0012): the Round never ends and never reaches Sudden death,
+## and a fighter rung out stands again on its spawn spot
+## Rules.PRACTICE_RESPAWN_TIME after its Ring-out ("respawn" event).
+var practice: bool = false
+var _demo_recovery_next := 2.0
+var gone: Dictionary = {}  ## fighter id -> true: taken out by eliminate(), never respawned
 var is_draw: bool = false
 ## Teams mode (glossary: Team): int id -> team (0 or 1). Empty in free-for-all.
 ## Teammates never strike, shove or drain each other (is_ally).
@@ -40,6 +50,10 @@ var clones: Dictionary = {}
 ## {"owner": fighter id, "pos": Vector3, "left": seconds}. An opponent of the
 ## owner touching one gets Fighter.slow_time. In the snapshot as "ch".
 var cheese: Array[Dictionary] = []
+## Music notes in flight: plain simulation data, included in rollback state.
+var music_notes: Array[Dictionary] = []
+var projectiles: Array[Dictionary] = []
+var _next_projectile := 0
 
 var _confirm_time: float = -1.0
 var _dash_struck: Dictionary = {}  ## dashing fighter id -> {struck id: true}, this dash
@@ -58,8 +72,10 @@ var _lashed: Dictionary = {}  ## frog id -> id of the fighter its tongue caught,
 
 
 ## entries: [{"id": int, "animal": String}, ...]
-func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA) -> void:
+func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count := 1) -> void:
 	hazard = Hazard.make(arena_id)
+	if hazard is GongGolf:
+		arena_radius = Rules.GONG_ARENA_RADIUS
 	var n := entries.size()
 	for i in n:
 		var e: Dictionary = entries[i]
@@ -68,10 +84,25 @@ func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA) -> void:
 		f.set_animal(String(e["animal"]))
 		if int(e.get("team", Rules.NO_TEAM)) != Rules.NO_TEAM:
 			teams[f.id] = int(e["team"])
-		var ang := TAU * float(i) / float(n)
-		f.pos = Vector3(cos(ang), 0.0, sin(ang)) * Rules.SPAWN_RADIUS
+		f.pos = _spawn_position(i, n, f.id)
 		f.facing = Vector2(-f.pos.x, -f.pos.z).normalized()
 		fighters[f.id] = f
+		if stock_count > 0 and not hazard is GongGolf:
+			stocks[f.id] = stock_count
+	if hazard is GolfFu:
+		(hazard as GolfFu).begin(self)
+
+
+func _spawn_position(i: int, count: int, id: int) -> Vector3:
+	if hazard.arena_id == Rules.MODE_GONG_GOLF:
+		var team := int(teams.get(id, 0))
+		var lane := 0
+		for other: int in fighters:
+			if int(teams.get(other, Rules.NO_TEAM)) == team:
+				lane += 1
+		return Vector3(Rules.GONG_SPAWN_X * (2 * team - 1), 0.0, Rules.GONG_SPAWN_LANE * (2 * lane - 1))
+	var ang := TAU * float(i) / float(count)
+	return Vector3(cos(ang), 0.0, sin(ang)) * minf(Rules.SPAWN_RADIUS, arena_radius - 1.0)
 
 
 ## inputs: int id -> InputFrame. A missing id stands still.
@@ -86,6 +117,8 @@ func step(inputs: Dictionary) -> void:
 		return
 	if phase == Phase.FIGHT:
 		fight_time += Rules.DT
+		if practice and Rules.demo_recovery:
+			_recovery_demo()
 		_update_arena()
 		_dry_puddles()
 		if Rules.demo_smash:
@@ -96,7 +129,9 @@ func step(inputs: Dictionary) -> void:
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		var input: InputFrame = inputs.get(id, idle)
+		f.dummy_parry = practice and id <= Rules.BOT_ID_BASE and input.dummy_parry
 		f.step(input, Rules.DT, arena_radius, hazard)
+	_flash_cut_clashes()
 	_shove_apart()
 	for id in fighters:
 		var f: Fighter = fighters[id]
@@ -106,20 +141,46 @@ func step(inputs: Dictionary) -> void:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
 			_swing(f)
+		if f.released_projectile and f.state == Fighter.State.PROJECTILE:
+			_spawn_projectile(f)
 		if f.combo_strike > 0:
 			_combo(f)
 	for id in fighters:
 		_flash_cut(fighters[id] as Fighter)
 	for id in fighters:
 		_signature(fighters[id] as Fighter)
+	_music_notes_step()
+	if phase == Phase.FIGHT:
+		_step_projectiles()
 	_cheese_step()
 
 	if phase != Phase.FIGHT:
 		return
 	hazard.round_step(self)
+	if phase != Phase.FIGHT:
+		return  # a Gong Golf point ends the Round
 	twists.round_step(self)
 	_record_ringouts()
-	_check_end()
+	_respawn_due()
+	if not practice and not hazard is GongGolf:
+		_check_end()
+
+
+## Debug-only practice: place the local player at the rim and launch outward.
+func _recovery_demo() -> void:
+	if fight_time < _demo_recovery_next:
+		return
+	for id in fighters:
+		var f: Fighter = fighters[id]
+		if id <= 0 or f.state != Fighter.State.NORMAL:
+			continue
+		f.pos = Vector3(arena_radius - 0.3, 0, 0)
+		f.balance = Rules.BALANCE_MAX
+		f.dodge_cooldown = 0.0
+		f.sig_cooldown = 0.0
+		f.apply_hit(Vector2.RIGHT, 0.65, 1.0)
+		_demo_recovery_next = fight_time + 8.0
+		return
 
 
 ## Removes a fighter from the round, e.g. when its player disconnects.
@@ -128,19 +189,121 @@ func eliminate(id: int) -> void:
 		return
 	var f: Fighter = fighters[id]
 	f.eliminate()
+	gone[id] = true
+	if hazard is GolfFu:
+		(hazard as GolfFu).leave(id)
+		return
+	if stocks.has(id):
+		stocks[id] = 0
 	if phase == Phase.FIGHT:
 		_record_ringouts()
-		_check_end()
+		if not practice and not hazard is GongGolf:
+			_check_end()
 
 
 func _update_arena() -> void:
-	if fight_time < Rules.SUDDEN_DEATH_AT:
+	if practice or hazard is GongGolf or fight_time < Rules.SUDDEN_DEATH_AT:
 		return
 	if not sudden_death:
 		sudden_death = true
 		events.append({"t": "sudden_death"})
 	var t := clampf((fight_time - Rules.SUDDEN_DEATH_AT) / Rules.SUDDEN_DEATH_DURATION, 0.0, 1.0)
 	arena_radius = lerpf(Rules.ARENA_RADIUS, Rules.SUDDEN_DEATH_MIN_RADIUS, t)
+
+
+## The ball can be hit and held, but it never takes a player's slot.
+func _combat_targets(attacker: Fighter) -> Array:
+	var targets := fighters.values()
+	var ball: GongBall
+	if hazard is GolfFu:
+		ball = (hazard as GolfFu).ball_for(attacker.id)
+	elif hazard is GongGolf:
+		ball = (hazard as GongGolf).ball
+	if ball != null:
+		targets.append(ball)
+	return targets
+
+
+func _combat_target(id: int) -> Fighter:
+	if hazard is GolfFu:
+		var ball := (hazard as GolfFu).ball_by_target(id)
+		if ball != null:
+			return ball
+	elif id == GongBall.TARGET_ID and hazard is GongGolf:
+		return (hazard as GongGolf).ball
+	return fighters.get(id)
+
+
+func _spawn_projectile(f: Fighter) -> void:
+	var at := Vector2(f.pos.x, f.pos.z)
+	projectiles.append({"id": _next_projectile, "owner": f.id, "animal": f.animal, "power": f.stat("power"),
+		"pos": at, "dir": f.facing, "left": Rules.PROJECTILE_RANGE, "returns": 0})
+	events.append({"t": "projectile_cast", "animal": f.animal, "x": at.x, "z": at.y, "fx": f.facing.x, "fz": f.facing.y})
+	_next_projectile += 1
+
+
+func _step_projectiles() -> void:
+	for index in range(projectiles.size() - 1, -1, -1):
+		var shot: Dictionary = projectiles[index]
+		var owner: Fighter = fighters.get(int(shot["owner"]))
+		if owner == null or gone.has(owner.id):
+			projectiles.remove_at(index)
+			continue
+		var at: Vector2 = shot["pos"]
+		var dir: Vector2 = shot["dir"]
+		var boosts := int(shot["returns"])
+		var momentum := pow(Rules.PROJECTILE_PARRY_BOOST, boosts)
+		var drain_boost := pow(Rules.PROJECTILE_PARRY_BOOST, mini(boosts, Rules.PROJECTILE_PARRY_MAX_DRAIN_BOOSTS))
+		var travel := minf(Rules.PROJECTILE_SPEED * momentum * Rules.DT, float(shot["left"]))
+		var target: Fighter = null
+		var first := travel + 0.0001
+		for o: Fighter in _combat_targets(owner):
+			if o == owner or is_ally(owner, o) or not o.is_in() or o.is_untouchable() or o.state == Fighter.State.DODGE \
+					or absf(o.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
+				continue
+			var offset := Vector2(o.pos.x, o.pos.z) - at
+			var along := offset.dot(dir)
+			var across := offset.cross(dir)
+			var radius := o.stat("radius") + Rules.PROJECTILE_RADIUS
+			var disc := radius * radius - across * across
+			if disc < 0.0:
+				continue
+			var half := sqrt(disc)
+			var entry := maxf(0.0, along - half)
+			if along + half >= 0.0 and entry < first:
+				first = entry
+				target = o
+		var end := at + dir * (first if target != null else travel)
+		var blocked := hazard.blocks_swing(Vector3(at.x, 0, at.y), Vector3(end.x, 0, end.y))
+		if not blocked and target != null:
+			if target.is_parrying() or target.is_dancing():
+				if target.is_parrying():
+					target.parry_succeeded()
+				shot["owner"] = target.id
+				shot["dir"] = -dir
+				shot["left"] = Rules.PROJECTILE_RANGE
+				shot["returns"] = boosts + 1
+				shot["pos"] = end
+				events.append({"t": "projectile_parry", "by": target.id, "x": end.x, "z": end.y})
+				continue
+			_strike(owner, target, dir, Rules.PROJECTILE_HIT_CHARGE, float(shot["power"]),
+				Rules.PROJECTILE_HIT_DRAIN * drain_boost, Rules.PROJECTILE_HIT_LIFT, false)
+			blocked = true
+		shot["left"] = float(shot["left"]) - travel
+		shot["pos"] = at + dir * travel
+		if blocked or float(shot["left"]) <= 0.0001:
+			events.append({"t": "projectile_impact", "animal": shot["animal"], "x": end.x, "z": end.y,
+				"fx": dir.x, "fz": dir.y})
+			projectiles.remove_at(index)
+
+
+func projectiles_to_array() -> Array:
+	var out := []
+	for shot: Dictionary in projectiles:
+		var at: Vector2 = shot["pos"]
+		var dir: Vector2 = shot["dir"]
+		out.append([shot["id"], shot["animal"], at.x, at.y, dir.x, dir.y, shot["returns"]])
+	return out
 
 
 func _swing(f: Fighter) -> void:
@@ -150,8 +313,7 @@ func _swing(f: Fighter) -> void:
 	var reach := f.stat("reach") * (Rules.SPIN_REACH_MULT if spin else 1.0)
 	var half_arc := 180.0 if spin else Rules.SWING_ARC_DEG * f.mod("swing_arc") * 0.5
 	var drain_mult := f.mod("full_charge_drain") if f.released_swing >= Rules.FULL_CHARGE else 1.0
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if o == f or not o.is_in() or is_ally(f, o):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -164,7 +326,7 @@ func _swing(f: Fighter) -> void:
 			continue
 		if hazard.blocks_swing(f.pos, o.pos):
 			continue
-		var dir := d if dist > 0.01 else f.facing
+		var dir := d if dist > 0.01 and (spin or not o is GongBall) else f.facing
 		# A parried swing is turned back on the attacker and stops there.
 		if _strike(f, o, dir, f.released_swing, f.stat("power"), drain_mult, f.mod("knockback_lift"), false) == PARRIED:
 			break
@@ -205,8 +367,7 @@ func _combo(f: Fighter) -> void:
 	var a := Vector2(f.combo_from.x, f.combo_from.z)
 	var b := Vector2(f.pos.x, f.pos.z)
 	var hits: Array = []  # [distance, fighter], nearest first
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if not _can_reach(f, o):
 			continue
 		var p := Vector2(o.pos.x, o.pos.z)
@@ -263,6 +424,60 @@ func _combo(f: Fighter) -> void:
 		_shockwave(f, pulse, struck, cut)
 
 
+## Resolve opposing Flash Cuts together, before either can pass the other. The
+## relative swept paths detect crossings between ticks without fighter-order bias.
+func _flash_cut_clashes() -> void:
+	var ids: Array = fighters.keys()
+	for i in ids.size():
+		var a: Fighter = fighters[ids[i]]
+		if not a.cutting or not a.is_in() or a.state not in [Fighter.State.FLASH_CUT, Fighter.State.FLASH_CUT_RECOVERY]:
+			continue
+		for j in range(i + 1, ids.size()):
+			var b: Fighter = fighters[ids[j]]
+			if not b.cutting or not b.is_in() or b.state not in [Fighter.State.FLASH_CUT, Fighter.State.FLASH_CUT_RECOVERY] or is_ally(a, b):
+				continue
+			if absf(a.pos.y - b.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
+				continue
+			var a0 := Vector2(a.cut_from.x, a.cut_from.z)
+			var b0 := Vector2(b.cut_from.x, b.cut_from.z)
+			var a1 := Vector2(a.pos.x, a.pos.z)
+			var b1 := Vector2(b.pos.x, b.pos.z)
+			var relative := a0 - b0
+			var motion := (a1 - a0) - (b1 - b0)
+			var radius := a.stat("radius") + b.stat("radius")
+			var quadratic := motion.length_squared()
+			if quadratic < 0.000001 or relative.dot(motion) >= 0.0:
+				continue  # stationary, parallel or moving apart
+			var linear := 2.0 * relative.dot(motion)
+			var initial := relative.length_squared() - radius * radius
+			var discriminant := linear * linear - 4.0 * quadratic * initial
+			if discriminant < 0.0:
+				continue
+			var at := maxf(0.0, (-linear - sqrt(discriminant)) / (2.0 * quadratic))
+			if at > 1.0:
+				continue
+			var a_hit := a0.lerp(a1, at)
+			var b_hit := b0.lerp(b1, at)
+			a.pos.x = a_hit.x
+			a.pos.z = a_hit.y
+			b.pos.x = b_hit.x
+			b.pos.z = b_hit.y
+			# Flash Cut is normally untouchable; end both together before launching.
+			var a_dir := a.facing.normalized()
+			var b_dir := b.facing.normalized()
+			for fighter: Fighter in [a, b]:
+				if fighter.cut_started:
+					events.append({"t": "flash_cut", "id": fighter.id, "x": fighter.pos.x, "z": fighter.pos.z,
+						"fx": fighter.facing.x, "fz": fighter.facing.y})
+				fighter.flash_cut_caught()
+				fighter.cutting = false
+			a.launch(Vector3(-a_dir.x * FLASH_CUT_CLASH_SPEED, FLASH_CUT_CLASH_LIFT, -a_dir.y * FLASH_CUT_CLASH_SPEED))
+			b.launch(Vector3(-b_dir.x * FLASH_CUT_CLASH_SPEED, FLASH_CUT_CLASH_LIFT, -b_dir.y * FLASH_CUT_CLASH_SPEED))
+			var center := (a_hit + b_hit) * 0.5
+			events.append({"t": "flash_cut_clash", "a": a.id, "b": b.id, "x": center.x, "z": center.y})
+			break  # one clash per fighter in a tick
+
+
 ## Flash Cut (glossary): records f's path this tick in flash_cuts and slices
 ## every opponent it passed through, each once per cut, nearest first.
 func _flash_cut(f: Fighter) -> void:
@@ -282,8 +497,7 @@ func _flash_cut(f: Fighter) -> void:
 	var b := Vector2(f.pos.x, f.pos.z)
 	_hit_clones_on_path(f, a, b, f.stat("radius") + Rules.FLASH_CUT_PAD)
 	var hits: Array = []  # [distance along the path, fighter]
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if o == f or struck.has(o.id) or not o.is_in() or o.is_untouchable() or is_ally(f, o):
 			continue
 		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
@@ -302,8 +516,9 @@ func _flash_cut(f: Fighter) -> void:
 			across = -across
 		if o.is_parrying():
 			f.flash_cut_caught()  # caught: the dash stops so the push-back lands
-		var res := _strike(f, o, across + dir * Rules.FLASH_CUT_FORWARD, Rules.FLASH_CUT_CHARGE,
-			f.stat("power") * Rules.FLASH_CUT_POWER, Rules.FLASH_CUT_DRAIN, Rules.FLASH_CUT_LIFT, false, -dir)
+		var push_dir := dir if o is GongBall else across + dir * Rules.FLASH_CUT_FORWARD
+		var res := _strike(f, o, push_dir, Rules.FLASH_CUT_CHARGE,
+			f.stat("power") * Rules.FLASH_CUT_POWER, Rules.FLASH_CUT_DRAIN, Rules.FLASH_CUT_LIFT, false, -dir, Rules.PARRY_FLASH_CUT_MULT)
 		if res != "":
 			struck[o.id] = true  # a dodged fighter can still be sliced later in the dash
 		if res == PARRIED:
@@ -321,8 +536,7 @@ func _flash_cut(f: Fighter) -> void:
 func _flash_cut_burst(f: Fighter, dir: Vector2, struck: Dictionary) -> void:
 	var at := Vector2(f.pos.x, f.pos.z)
 	events.append({"t": "flash_cut_burst", "id": f.id, "x": f.pos.x, "z": f.pos.z})
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if o == f or struck.has(o.id) or not o.is_in() or o.is_untouchable() or is_ally(f, o):
 			continue
 		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
@@ -333,7 +547,7 @@ func _flash_cut_burst(f: Fighter, dir: Vector2, struck: Dictionary) -> void:
 		var away := d.normalized() if d.length() > 0.01 else dir
 		struck[o.id] = true
 		if _strike(f, o, away, Rules.FLASH_CUT_BURST_CHARGE, f.stat("power"),
-				Rules.FLASH_CUT_BURST_DRAIN, Rules.FLASH_CUT_BURST_LIFT, false, -away) == PARRIED:
+				Rules.FLASH_CUT_BURST_DRAIN, Rules.FLASH_CUT_BURST_LIFT, false, -away, Rules.PARRY_FLASH_CUT_MULT) == PARRIED:
 			return
 
 
@@ -359,20 +573,26 @@ func flash_cut_through(at: Vector3, radius: float) -> Array[Fighter]:
 ## from o (back: that direction, if not simply -dir); else o takes the hit.
 ## Returns PARRIED, STRUCK or "" (o could not be hit).
 func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain: float, lift: float, sig: bool,
-		back := Vector2.ZERO) -> String:
+		back := Vector2.ZERO, parry_power_mult := 1.0) -> String:
 	if is_ally(f, o):
 		return ""  # a teammate's strike passes through: no hit, no parry
 	if o.is_dancing():
 		return _lotus_counter(f, o)
 	if o.is_parrying():
 		var push := back if back.length_squared() > 0.0 else -dir
-		f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * twists.knock_mult(),
-			1.0, 1.0, true)  # turned back: a Signature's Armor does not hold
+		if f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * parry_power_mult * twists.knock_mult(),
+				1.0, 1.0, true):  # turned back: a Signature's Armor does not hold
+			f.parry_stun_left = Rules.PARRY_STUN_TIME
 		o.parry_succeeded()
 		# A swinger already at zero balance is Smashed by their own swing turned back.
 		events.append({"t": "parry", "by": o.id, "to": f.id, "x": o.pos.x, "z": o.pos.z, "smash": f.smashed})
 		return PARRIED
 	if o.apply_hit(dir, c, power * twists.knock_mult(), drain, lift):
+		if o is GongBall:
+			if hazard is GolfFu:
+				(hazard as GolfFu).stroke(f.id)
+			events.append({"t": "gong_ball_hit", "by": f.id, "x": o.pos.x, "z": o.pos.z})
+			return STRUCK
 		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig, "smash": o.smashed})
 		if o.is_armored():
 			(events.back() as Dictionary)["armor"] = true  # it took the hit and carried on
@@ -485,6 +705,7 @@ func _signature(f: Fighter) -> void:
 			return
 	if s.has("puddle_at") and f.state != Fighter.State.KNOCKBACK:
 		_lay_puddle(f, s)
+		_launch_music_note(f, s, struck)
 	var cut: Dictionary = {}
 	if cut_reach > 0.0:
 		cut = hazard.swept(self, f, cut_reach, cut_arc * 0.5, 0.0, Rules.STALK_CUT_SIGNATURE)
@@ -512,8 +733,7 @@ func _sig_fx(f: Fighter, kind: String, w: Dictionary = {}) -> void:
 ## Returns the ids it reached ({id: true}), parried or not.
 func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: float) -> Dictionary:
 	var reached := {}
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if not _can_reach(f, o):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -533,10 +753,10 @@ func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: f
 ## Frog's Tongue Lash: the nearest fighter in a straight lane is pulled in.
 ## Returns {its id: true}, or {} if the lane was empty.
 func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> Dictionary:
+	var effect: Dictionary = events.back()
 	var best: Fighter = null
 	var best_along := INF
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if not _can_reach(f, o):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -552,8 +772,13 @@ func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> Di
 	_hit_clones(f, float(s["range"]), 0.0, float(s["width"]))
 	if best == null:
 		return {}
+	var pull_dir := -f.facing
+	if best is GongBall:
+		effect["tx"] = best.pos.x
+		effect["tz"] = best.pos.z
+		pull_dir = Vector2(f.pos.x - best.pos.x, f.pos.z - best.pos.z).normalized()
 	# Pulled in; a parry throws the frog back the way it faces from.
-	if _strike(f, best, -f.facing, c, float(s["power"]), drain, lift, true, -f.facing) == STRUCK \
+	if _strike(f, best, pull_dir, c, float(s["power"]), drain, lift, true, -f.facing) == STRUCK \
 			and bool(s.get("smash", false)):
 		_lashed[f.id] = best.id  # the paddle waits for it (_paddle)
 	return {best.id: true}
@@ -565,8 +790,7 @@ func _dash_contacts(f: Fighter) -> void:
 	var struck: Dictionary = _dash_struck.get(f.id, {})
 	_dash_struck[f.id] = struck
 	_hit_clones(f, f.stat("radius") + Rules.SIGNATURE_STRIKE_PAD, 360.0)
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if struck.has(o.id) or not _can_reach(f, o):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -603,8 +827,7 @@ func _shockwave(f: Fighter, w: Dictionary, skip: Dictionary, cut_skip: Dictionar
 	var width := float(w.get("width", 0.0))
 	var arc := float(w.get("arc", 360.0))
 	var pull := bool(w.get("pull", false))
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if o == f or skip.has(o.id):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -638,8 +861,7 @@ func _brush_past(f: Fighter, w: Dictionary, contact: float) -> void:
 	var shoved: Dictionary = _sig_shoved.get(f.id, {})
 	_sig_shoved[f.id] = shoved
 	var struck: Dictionary = _dash_struck.get(f.id, {})
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if o == f or shoved.has(o.id) or struck.has(o.id):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -659,7 +881,9 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 		return false
 	if not o.is_in() or o.is_untouchable() or o.is_parrying() or o.pos.y > Rules.SHOCK_MAX_HEIGHT:
 		return false
-	if o.state == Fighter.State.DODGE or o.state == Fighter.State.KNOCKBACK:
+	if o.state == Fighter.State.DODGE or (o.state == Fighter.State.KNOCKBACK and not o is GongBall):
+		return false
+	if o is GongBall and (o as GongBall).pinned:
 		return false
 	if hazard.blocks_swing(f.pos, o.pos):
 		return false
@@ -672,6 +896,11 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 	var n := dir.normalized()
 	# A rooted Crane, or a Signature with Armor, only loses the balance: launch() will not move it.
 	o.launch(Vector3(n.x * speed, speed * float(w["lift"]), n.y * speed))
+	if o is GongBall:
+		if hazard is GolfFu:
+			(hazard as GolfFu).stroke(f.id)
+		events.append({"t": "gong_ball_hit", "by": f.id, "x": o.pos.x, "z": o.pos.z})
+		return true
 	events.append({"t": "shove", "by": f.id, "to": o.id, "x": o.pos.x, "z": o.pos.z, "k": k})
 	return true
 
@@ -700,7 +929,7 @@ func _avalanche(f: Fighter, w: Dictionary) -> void:
 func _carry_riders(f: Fighter, riders: Dictionary) -> void:
 	var size := f.stat("radius") * f.roll_size()
 	for id: int in riders.keys():
-		var o: Fighter = fighters.get(id)
+		var o := _combat_target(id)
 		var r: Dictionary = riders[id]
 		if o == null or not o.is_in() or o.state != Fighter.State.KNOCKBACK or o.state_time < float(r["st"]) - 0.0001:
 			riders.erase(id)
@@ -709,6 +938,8 @@ func _carry_riders(f: Fighter, riders: Dictionary) -> void:
 		var at := Vector2(f.pos.x, f.pos.z) + dir * (size + o.stat("radius") + Rules.ROLL_RIDE_GAP)
 		o.pos = Vector3(at.x, 0.0, at.y)
 		o.vel = Vector3(f.vel.x, 0.0, f.vel.z)
+		if o is GongBall:
+			(o as GongBall).pinned = true
 		r["st"] = o.state_time
 
 
@@ -721,8 +952,7 @@ func _scoop(f: Fighter, riders: Dictionary) -> void:
 	_dash_struck[f.id] = struck
 	var contact := f.stat("radius") * f.roll_size() + Rules.SIGNATURE_STRIKE_PAD
 	_hit_clones(f, contact, 360.0)
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if struck.has(o.id) or riders.has(o.id) or not _can_reach(f, o):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -750,7 +980,7 @@ func _fling(f: Fighter, riders: Dictionary, w: Dictionary) -> void:
 	_sig_fx(f, "fling", bounce_w)
 	var flung := {}
 	for id: int in riders:
-		var o: Fighter = fighters.get(id)
+		var o := _combat_target(id)
 		if o == null or not o.is_in():
 			continue
 		var out := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -793,8 +1023,7 @@ func _fishing_line(f: Fighter) -> void:
 	_hit_clones(f, reach, 0.0, width)
 	var best: Fighter = null
 	var best_along := INF
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if not _can_reach(f, o):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -823,7 +1052,7 @@ func _fishing_line(f: Fighter) -> void:
 ## (its knockback clock started again), it comes off the hook.
 func _reel(f: Fighter, s: Dictionary) -> void:
 	var h: Dictionary = _hooked[f.id]
-	var o: Fighter = fighters.get(int(h["id"]))
+	var o := _combat_target(int(h["id"]))
 	if o == null or not o.is_in() or o.state != Fighter.State.KNOCKBACK or o.state_time < float(h["st"]) - 0.0001:
 		_hooked.erase(f.id)
 		return
@@ -837,6 +1066,8 @@ func _reel(f: Fighter, s: Dictionary) -> void:
 	at.y = Rules.REEL_ARC * sin(PI * k)
 	o.pos = at
 	o.vel = Vector3((to.x - from.x) / span, Rules.REEL_ARC * PI / span * cos(PI * k), (to.z - from.z) / span)
+	if o is GongBall and k < 1.0:
+		(o as GongBall).pinned = true
 	o.facing = -f.facing
 	h["st"] = o.state_time
 	if k >= 1.0:
@@ -854,8 +1085,7 @@ func _stomp(f: Fighter, s: Dictionary, w: Dictionary) -> void:
 	var plowed: Dictionary = _dash_struck.get(f.id, {})
 	var reach := float(s["stomp_range"])
 	var reached := {}
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if plowed.has(o.id) or not _can_reach(f, o):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -877,12 +1107,56 @@ func _stomp(f: Fighter, s: Dictionary, w: Dictionary) -> void:
 ## The blast's rain lands `puddle_at` ahead as a slippery puddle (Hazard.puddles),
 ## drying up after `puddle_time`; the oldest dries at once past PUDDLE_MAX.
 func _lay_puddle(f: Fighter, s: Dictionary) -> void:
-	var at := Vector2(f.pos.x, f.pos.z) + f.facing * float(s["puddle_at"])
-	# Rounded as the snapshot sends them (32-bit), so clients predict with the same numbers.
-	var p := PackedFloat32Array([at.x, at.y, float(s["puddle_radius"]), fight_time + float(s["puddle_time"])])
-	hazard.puddles.append(Array(p))
+	var distances: Array = s.get("puddle_trail", [float(s["puddle_at"])])
+	for distance in distances:
+		var at := Vector2(f.pos.x, f.pos.z) + f.facing * float(distance)
+		var p := PackedFloat32Array([at.x, at.y, float(s["puddle_radius"]), fight_time + float(s["puddle_time"])])
+		hazard.puddles.append(Array(p))
 	while hazard.puddles.size() > Rules.PUDDLE_MAX:
 		hazard.puddles.pop_front()
+
+
+## A straight projectile retains its launch direction even if the player turns.
+func _launch_music_note(f: Fighter, s: Dictionary, struck: Dictionary) -> void:
+	var origin := Vector2(f.pos.x, f.pos.z)
+	music_notes.append({"owner": f.id, "pos": origin, "dir": f.facing,
+		"left": float(s["note_range"]), "struck": struck.duplicate()})
+	events.append({"t": "note_start", "id": f.id, "x": origin.x, "z": origin.y,
+		"fx": f.facing.x, "fz": f.facing.y})
+
+
+func _music_notes_step() -> void:
+	for i in range(music_notes.size() - 1, -1, -1):
+		var note: Dictionary = music_notes[i]
+		var owner: Fighter = fighters.get(int(note["owner"]))
+		var from: Vector2 = note["pos"]
+		var direction: Vector2 = note["dir"]
+		var distance := minf(float(Rules.signature("elephant")["note_speed"]) * Rules.DT, float(note["left"]))
+		var to := from + direction * distance
+		var finished := owner == null or hazard.blocks_swing(Vector3(from.x, 0, from.y), Vector3(to.x, 0, to.y))
+		var nearest: Fighter = null
+		var best := INF
+		if not finished:
+			for target: Fighter in _combat_targets(owner):
+				if target == owner or not target.is_in() or target.is_untouchable() or is_ally(owner, target) or (note["struck"] as Dictionary).has(target.id):
+					continue
+				if absf(target.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
+					continue
+				var at := Vector2(target.pos.x, target.pos.z)
+				var closest := Geometry2D.get_closest_point_to_segment(at, from, to)
+				if at.distance_to(closest) <= target.stat("radius") + float(Rules.signature("elephant")["note_radius"]):
+					var along := from.distance_to(closest)
+					if along < best:
+						best = along
+						nearest = target
+		if nearest != null:
+			_strike(owner, nearest, direction, float(Rules.signature("elephant")["note_charge"]), owner.stat("power"), 1.0, 0.8, true)
+			finished = true
+		note["pos"] = to
+		note["left"] = float(note["left"]) - distance
+		if finished or float(note["left"]) <= 0.0:
+			events.append({"t": "note_stop", "id": int(note["owner"])})
+			music_notes.remove_at(i)
 
 
 func _dry_puddles() -> void:
@@ -908,8 +1182,7 @@ func _chord_pulse(f: Fighter, n: int, skip: Dictionary = {}, cut_skip: Dictionar
 	w["speed"] = float(w["speed"]) + Rules.POWER_CHORD_SPEED_STEP * n
 	_sig_fx(f, "pulse", w)
 	(events.back() as Dictionary)["n"] = n
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if o == f or skip.has(o.id):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -976,7 +1249,7 @@ func cheese_to_array() -> Array:
 ## it is close enough (Rules.PADDLE_*); a Parry turns the smack back on the
 ## frog. If the frog is struck or the move ends first, the paddle misses.
 func _paddle(f: Fighter) -> void:
-	var o: Fighter = fighters.get(int(_lashed[f.id]))
+	var o := _combat_target(int(_lashed[f.id]))
 	if f.state != Fighter.State.SIGNATURE or not f.is_in() or o == null or not o.is_in():
 		_lashed.erase(f.id)
 		return
@@ -1070,8 +1343,7 @@ func _flurry_strike(f: Fighter, w: Dictionary) -> void:
 	var reach := float(b["range"])
 	var arc := float(b["arc"])
 	var struck := {}
-	for id in fighters:
-		var o: Fighter = fighters[id]
+	for o: Fighter in _combat_targets(f):
 		if not _can_reach(f, o):
 			continue
 		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
@@ -1234,6 +1506,8 @@ func _shove_apart() -> void:
 			var b: Fighter = fighters[ids[j]]
 			if not a.is_in() or not b.is_in() or a.pos.y > 0.5 or b.pos.y > 0.5:
 				continue
+			if a.state == Fighter.State.LEDGE or b.state == Fighter.State.LEDGE:
+				continue  # Hanging fighters stay attached; strikes can still hit them.
 			if a.is_ghost() or b.is_ghost() or a.is_untouchable() or b.is_untouchable():
 				continue
 			var d := Vector2(b.pos.x - a.pos.x, b.pos.z - a.pos.z)
@@ -1257,11 +1531,66 @@ func _shove_apart() -> void:
 			b.pos.z += n.y * push_b
 
 
+## Return fighters with Stocks left, and all fighters in Training.
+func _respawn_due() -> void:
+	var due: Array[int] = []
+	var course := hazard as GolfFu
+	var delay := Rules.PRACTICE_RESPAWN_TIME if practice else Rules.STOCK_RESPAWN_TIME
+	if course != null:
+		delay = Rules.GOLF_FU_RESPAWN_TIME
+	for id: int in ringout_times:
+		if (practice or int(stocks.get(id, 0)) > 0 or (course != null and course.ball_for(id) != null)) and not gone.has(id) \
+				and fight_time - float(ringout_times[id]) >= delay - 0.0001:
+			due.append(id)
+	for id in due:
+		var f: Fighter = fighters[id]
+		respawn(id, course.spawn_near_ball(id, f.stat("radius")) if course != null else Vector3.INF)
+
+
+## Puts fighter id back in the Round as it started it: a fresh Fighter of the
+## same animal on its spawn spot, facing the middle, at full Balance, with
+## every hold another fighter's move had on it let go.
+func respawn(id: int, spawn_override := Vector3.INF) -> void:
+	var old: Fighter = fighters.get(id)
+	if old == null:
+		return
+	var f := Fighter.new()
+	f.id = id
+	f.set_animal(old.animal)
+	var i := fighters.keys().find(id)
+	f.pos = _spawn_position(i, fighters.size(), id) if spawn_override == Vector3.INF else spawn_override
+	f.facing = Vector2(-f.pos.x, -f.pos.z).normalized()
+	if not practice and (stocks.has(id) or hazard is GolfFu):
+		f.respawn_protection = Rules.STOCK_RESPAWN_PROTECTION
+	fighters[id] = f  # same key, same place in the order
+	ringout_times.erase(id)
+	for d: Dictionary in [_dash_struck, _sig_shoved, _cut_struck]:
+		d.erase(id)
+		for k: int in d:
+			(d[k] as Dictionary).erase(id)
+	_carried.erase(id)
+	for k: int in _carried:
+		(_carried[k] as Dictionary).erase(id)
+	_hooked.erase(id)
+	for k: int in _hooked.keys():
+		if int((_hooked[k] as Dictionary)["id"]) == id:
+			_hooked.erase(k)
+	_cast_reach.erase(id)
+	_lashed.erase(id)
+	for k: int in _lashed.keys():
+		if int(_lashed[k]) == id:
+			_lashed.erase(k)
+	clones.erase(id)
+	events.append({"t": "respawn", "id": id, "x": f.pos.x, "z": f.pos.z})
+
+
 func _record_ringouts() -> void:
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		if f.just_fell and not ringout_times.has(id):
 			ringout_times[id] = fight_time
+			if stocks.has(id):
+				stocks[id] = maxi(0, int(stocks[id]) - 1)
 			events.append({"t": "ringout", "id": id})
 
 
@@ -1273,20 +1602,41 @@ func _check_end() -> void:
 	var alive: Array = []
 	var sides := {}  # the teams (or, without teams, the fighters) still in
 	for id in fighters:
-		if (fighters[id] as Fighter).is_in():
+		var in_play := (fighters[id] as Fighter).is_in()
+		if in_play:
 			alive.append(id)
+		if in_play or int(stocks.get(id, 0)) > 0:
 			sides[teams.get(id, "f%d" % id)] = true
-	if alive.is_empty():
+	if sides.is_empty():
 		is_draw = true
 		_set_phase(Phase.OVER)
 		events.append({"t": "draw"})
-	elif sides.size() == 1:
+	elif sides.size() == 1 and not alive.is_empty():
 		_confirm_time = 0.0 if _confirm_time < 0.0 else _confirm_time + Rules.DT
 		if _confirm_time >= Rules.DRAW_WINDOW - 0.0001:
 			winner = int(alive[0])
 			winner_team = int(teams.get(winner, Rules.NO_TEAM))
 			_set_phase(Phase.OVER)
 			events.append({"t": "win", "id": winner, "team": winner_team})
+	else:
+		_confirm_time = -1.0
+
+
+func score_gong(team: int) -> void:
+	if phase != Phase.FIGHT or hazard.arena_id != Rules.MODE_GONG_GOLF:
+		return
+	for id: int in fighters:
+		if int(teams.get(id, Rules.NO_TEAM)) == team and not gone.has(id):
+			winner = id
+			winner_team = team
+			_set_phase(Phase.OVER)
+			return
+
+
+func finish_hole(id: int) -> void:
+	if phase == Phase.FIGHT and hazard is GolfFu:
+		winner = id
+		_set_phase(Phase.OVER)
 
 
 func _set_phase(p: int) -> void:

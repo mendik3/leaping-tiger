@@ -11,7 +11,7 @@ extends RefCounted
 ## the open stand-still after it. COMBO: one hit of a Combo (combo_hit says
 ## which). Appended last so older state numbers hold.
 enum State { NORMAL, CHARGING, SWING, DODGE, PARRY, KNOCKBACK, FALLING, OUT, SIGNATURE,
-	FLASH_CUT, FLASH_CUT_RECOVERY, COMBO }
+	FLASH_CUT, FLASH_CUT_RECOVERY, COMBO, LEDGE, PROJECTILE }
 
 ## Slack when matching a Combo hit's times (Rules.COMBOS, given to 3 decimals)
 ## against the tick clock.
@@ -33,6 +33,12 @@ var since_hit: float = 999.0
 var smashed: bool = false
 var dodge_cooldown: float = 0.0
 var parry_cooldown: float = 0.0
+## Remaining lockout after an attack is turned back by a Parry.
+var parry_stun_left: float = 0.0
+## Seconds until another ledge grab is available after climbing.
+var ledge_grab_cooldown: float = 0.0
+var respawn_protection := 0.0
+var dummy_parry := false
 var prev_swing: bool = false
 var prev_dodge: bool = false
 var prev_parry: bool = false
@@ -57,6 +63,7 @@ var combo_queued: bool = false
 
 # Outputs of the last step(), read by RoundSim.
 var released_swing: float = -1.0  ## charge of a swing released this tick, or -1
+var released_projectile := false
 var just_fell: bool = false       ## left the arena this tick (a ring-out)
 var sig_started: bool = false     ## started its signature this tick
 var sig_impact: bool = false      ## its signature strikes (or lands) this tick
@@ -111,8 +118,10 @@ func is_in() -> bool:
 	return state != State.FALLING and state != State.OUT
 
 
-func over_arena(arena_radius: float) -> bool:
-	return Vector2(pos.x, pos.z).length() <= arena_radius
+func over_arena(arena_radius: float, hz: Hazard = null) -> bool:
+	var at := Vector2(pos.x, pos.z)
+	var rim := hz.floor_radius(at.normalized(), arena_radius) if hz != null else arena_radius
+	return at.length() <= rim
 
 
 func shove_weight() -> float:
@@ -126,7 +135,7 @@ func parry_window() -> float:
 
 ## Inside the parry window: a swing landing now is turned back on the attacker.
 func is_parrying() -> bool:
-	return state == State.PARRY and state_time <= parry_window() + 0.0001
+	return (dummy_parry and state == State.NORMAL) or (state == State.PARRY and state_time <= parry_window() + 0.0001)
 
 
 ## This animal's signature (Rules.SIGNATURES); {} if it has none.
@@ -149,8 +158,12 @@ func can_signature() -> bool:
 
 ## Mid-signature and out of reach: nothing can hit or launch it (a burrowing
 ## Rabbit, a vanished Monkey, a fighter dashing in its Flash Cut, any
-## Signature in its start-up, Rules.SIG_IFRAMES).
+## Signature in its start-up, Rules.SIG_IFRAMES), or a fighter hanging on a ledge.
 func is_untouchable() -> bool:
+	if respawn_protection > 0.0001:
+		return true
+	if state == State.LEDGE:
+		return true  # Ledge protection lasts only until the climb or fall.
 	if state == State.FLASH_CUT:
 		return true  # mid Flash Cut: everything passes through it
 	if state != State.SIGNATURE:
@@ -263,6 +276,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 			_no_hazard = Hazard.new()
 		hz = _no_hazard
 	released_swing = -1.0
+	released_projectile = false
 	just_fell = false
 	sig_started = false
 	sig_impact = false
@@ -284,13 +298,18 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	since_hit += dt
 	dodge_cooldown = maxf(0.0, dodge_cooldown - dt)
 	parry_cooldown = maxf(0.0, parry_cooldown - dt)
+	parry_stun_left = maxf(0.0, parry_stun_left - dt)
+	ledge_grab_cooldown = maxf(0.0, ledge_grab_cooldown - dt)
+	respawn_protection = maxf(0.0, respawn_protection - dt)
 	sig_cooldown = maxf(0.0, sig_cooldown - dt)
 	sig_buff = maxf(0.0, sig_buff - dt)
 	slow_time = maxf(0.0, slow_time - dt)
 	if recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_SPENT:
 		recovery_time = minf(recovery_time + dt, Rules.RECOVERY_SPENT - 1.0)
-	if is_in() and since_hit >= Rules.BALANCE_REGEN_DELAY:
-		balance = minf(Rules.BALANCE_MAX, balance + Rules.BALANCE_REGEN * dt)
+	var regen_delay := Rules.BALANCE_REGEN_DELAY * float(Rules.BALANCE_REGEN_DELAY_MULT.get(archetype, 1.0))
+	if is_in() and since_hit >= regen_delay:
+		var regen_rate := Rules.BALANCE_REGEN * float(Rules.BALANCE_REGEN_MULT.get(archetype, 1.0))
+		balance = minf(Rules.BALANCE_MAX, balance + regen_rate * dt)
 	if combo_window > 0.0 and state == State.NORMAL:
 		combo_window = maxf(0.0, combo_window - dt)
 		if combo_window <= 0.0:
@@ -309,6 +328,12 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				_enter(State.NORMAL)
 		State.SWING:
 			if state_time >= Rules.SWING_RECOVERY:
+				_enter(State.NORMAL)
+		State.PROJECTILE:
+			_drift_only(dt, hz)
+			released_projectile = state_time >= Rules.PROJECTILE_STARTUP - 0.0001 \
+				and state_time - dt < Rules.PROJECTILE_STARTUP - 0.0001
+			if state_time >= Rules.PROJECTILE_RECOVERY:
 				_enter(State.NORMAL)
 		State.COMBO:
 			_combo_step(input, dt, swing_pressed, hz)
@@ -337,12 +362,30 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				_enter(State.NORMAL)
 		State.KNOCKBACK:
 			# Duck's Flap is the one signature that works mid-knockback.
-			if sig_pressed and can_signature() and sig_kind() == "flap":
+			if parry_stun_left <= 0.0 and sig_pressed and can_glide_back():
 				_start_signature(input)
 				return
-			if input.dodge and can_recover():  # held counts too: a press in the hitstun is not lost
-				_start_recovery(input)
+			if parry_stun_left <= 0.0 and input.dodge and (pos.y > 0.0 or not over_arena(arena_radius, hz)) and can_recover():
+				# Held counts during hitstun, but a grounded slide cannot launch again.
+				_start_recovery(arena_radius, hz)
 			_knockback(dt, arena_radius, hz)
+			return
+		State.LEDGE:
+			# Release and press Dodge/Space to climb; holding the Recovery button
+			# cannot accidentally skip the hang. A caught fighter is invulnerable.
+			if dodge_pressed:
+				var inward := -Vector2(pos.x, pos.z).normalized()
+				pos.x += inward.x * (stat("radius") + 0.18)
+				pos.z += inward.y * (stat("radius") + 0.18)
+				pos.y = 0.0
+				vel = Vector3.ZERO
+				recovery_time = -1.0
+				ledge_grab_cooldown = Rules.LEDGE_GRAB_COOLDOWN
+				_enter(State.NORMAL)
+			elif state_time >= Rules.LEDGE_HANG_TIME:
+				just_fell = true
+				vel = Vector3(0, -1.0, 0)
+				_enter(State.FALLING)
 			return
 		State.FALLING:
 			vel.y -= Rules.GRAVITY * dt
@@ -354,7 +397,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 			return
 
 	recovery_time = -1.0  # on its feet: the Recovery is ready again
-	if not over_arena(arena_radius):
+	if not over_arena(arena_radius, hz):
 		_start_falling()
 
 
@@ -370,7 +413,7 @@ func wobble(bonus := Rules.LOW_BALANCE_BONUS) -> float:
 ## Dance's fling), which neither a Signature's start-up nor its Armor stops.
 func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0,
 		turned_back := false) -> bool:
-	if state == State.DODGE or not is_in():
+	if respawn_protection > 0.0001 or state == State.DODGE or not is_in():
 		return false
 	if is_untouchable() and not (turned_back and is_sig_starting()):
 		return false
@@ -416,7 +459,7 @@ func launch(velocity: Vector3) -> bool:
 
 ## Balance lost to a hazard rather than a hit. Also pauses recovery, like a hit.
 func drain_balance(amount: float) -> void:
-	if not is_in():
+	if respawn_protection > 0.0001 or not is_in() or state == State.LEDGE:
 		return
 	balance = maxf(0.0, balance - amount)
 	since_hit = 0.0
@@ -434,7 +477,8 @@ func to_array() -> Array:
 		| (int(combo_queued) << 4)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
 		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
-		sig_cooldown, sig_buff, slow_time, recovery_time, combo_hit, combo_window]
+		sig_cooldown, sig_buff, slow_time, recovery_time, combo_hit, combo_window, parry_stun_left, ledge_grab_cooldown,
+		respawn_protection]
 
 
 func apply_array(a: Array) -> void:
@@ -461,6 +505,9 @@ func apply_array(a: Array) -> void:
 	recovery_time = float(a[20]) if a.size() > 20 else -1.0
 	combo_hit = int(a[21]) if a.size() > 21 else 0
 	combo_window = float(a[22]) if a.size() > 22 else 0.0
+	parry_stun_left = float(a[23]) if a.size() > 23 else 0.0
+	ledge_grab_cooldown = float(a[24]) if a.size() > 24 else 0.0
+	respawn_protection = float(a[25]) if a.size() > 25 else 0.0
 
 
 func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool, sig_pressed: bool, hz: Hazard) -> void:
@@ -491,9 +538,11 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 			_start_combo_hit(1, input)
 			return
 		else:
-			released_swing = maxf(charge, Rules.SWING_MIN_CHARGE)
+			var on_time := Rules.projectile_ready(charge, stat("charge_time"))
+			if not on_time:
+				released_swing = maxf(charge, Rules.SWING_MIN_CHARGE)
 			charge = 0.0
-			_enter(State.SWING)
+			_enter(State.PROJECTILE if on_time else State.SWING)
 			return
 	elif swing_pressed:
 		if combo_window > 0.0 and combo_hit >= 1 and combo_hit < Rules.combo_hits(animal):
@@ -509,6 +558,8 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 		speed *= Rules.CHEESE_SLOW_MULT  # cheese stuck to its feet
 	if state == State.CHARGING:
 		speed *= Rules.CHARGE_MOVE_MULT
+	elif input.sprint:
+		speed *= Rules.SPRINT_MOVE_MULT
 	var mv := input.move.limit_length(1.0)
 	var drift := hz.drift(pos)
 	var walk := _slip(mv * speed, dt, hz)
@@ -571,7 +622,8 @@ func _start_signature(input: InputFrame) -> void:
 			# Keep a little of any launch, steer with the move stick, hop up.
 			var steer := input.move.limit_length(1.0) * sig_value("steer")
 			var keep := Rules.FLAP_KEEP
-			vel = Vector3(vel.x * keep + steer.x, sig_value("lift"), vel.z * keep + steer.y)
+			var lift := maxf(sig_value("lift"), Rules.RECOVERY_LIFT) if pos.y < 0.0 else sig_value("lift")
+			vel = Vector3(vel.x * keep + steer.x, lift, vel.z * keep + steer.y)
 		_:
 			vel = Vector3.ZERO
 	_enter(State.SIGNATURE)
@@ -607,7 +659,7 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 			pos.y = 0.0
 			sig_impact = true
 			end_signature()
-			if not over_arena(arena_radius):
+			if not over_arena(arena_radius, hz):
 				_start_falling()
 			return true
 		"strike":
@@ -661,7 +713,7 @@ func _avalanche_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 	var at := Vector2(pos.x, pos.z)
 	if _hit_solid(hz):
 		_bounce(-facing)
-	elif at.length() + stat("radius") * roll_size() >= arena_radius:
+	elif at.length() + stat("radius") * roll_size() >= hz.floor_radius(at.normalized(), arena_radius):
 		_bounce(-at.normalized() if at.length() > 0.01 else -facing)
 	elif state_time >= sig_value("time") - 0.0001:
 		_bounce(-facing)
@@ -745,24 +797,32 @@ func _glide_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, 
 	var glide := bool(signature().get("glide", false))
 	if glide and sig_pressed and state_time < t and state_time >= sig_value("min_time") - 0.0001:
 		state_time = t  # the umbrella snaps shut: she drops
+	var previous_y := pos.y
 	var steer := input.move.limit_length(1.0) * sig_value("steer")
 	vel.x = move_toward(vel.x, steer.x, Rules.FLAP_STEER_ACCEL * dt)
 	vel.z = move_toward(vel.z, steer.y, Rules.FLAP_STEER_ACCEL * dt)
-	vel.y -= Rules.GRAVITY * dt
+	var gravity := Rules.GRAVITY * (Rules.OFFSTAGE_GRAVITY_MULT if pos.y < 0.0 else 1.0)
+	vel.y -= gravity * dt
 	if glide and is_gliding():
 		vel.y = maxf(vel.y, -Rules.UMBRELLA_SINK)
 	pos += vel * dt
 	_hit_solid(hz)
+	if previous_y < 0.0 and pos.y < 0.0 and _try_grab_ledge(arena_radius, is_gliding(), hz):
+		return true
+	if previous_y < 0.0 and pos.y < 0.0:
+		_keep_outside_rim(arena_radius, hz)
 	if pos.y > 0.0:
 		return true
-	if not over_arena(arena_radius) and pos.y >= Rules.UMBRELLA_RECOVER_MIN_Y \
+	if not over_arena(arena_radius, hz) and pos.y >= Rules.UMBRELLA_RECOVER_MIN_Y \
 			and (vel.y > 0.0 or (glide and is_gliding())):
 		return true  # below the rim, off the Arena: still rising, or floating back under the umbrella
+	if not over_arena(arena_radius, hz):
+		end_signature()
+		_start_falling()
+		return true
 	pos.y = 0.0
 	sig_impact = true
 	end_signature()
-	if not over_arena(arena_radius):
-		_start_falling()
 	return true
 
 
@@ -835,9 +895,9 @@ func _bounce_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard)
 	_hit_solid(hz)
 	bounce_landed = i
 	sig_impact = true
-	if i == hops.size() - 1 or not over_arena(arena_radius):
+	if i == hops.size() - 1 or not over_arena(arena_radius, hz):
 		end_signature()
-		if not over_arena(arena_radius):
+		if not over_arena(arena_radius, hz):
 			_start_falling()
 	else:
 		_bounce_vel(i + 1, state_time - end)
@@ -956,19 +1016,28 @@ func _drift_only(dt: float, hz: Hazard) -> void:
 
 
 func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
-	vel.y -= Rules.GRAVITY * dt
+	var previous_y := pos.y
+	var gravity := Rules.GRAVITY * (Rules.OFFSTAGE_GRAVITY_MULT if pos.y < 0.0 else 1.0)
+	vel.y -= gravity * dt
 	pos += vel * dt
 	_hit_solid(hz)
+	if previous_y < 0.0 and pos.y < 0.0 and _try_grab_ledge(arena_radius, recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_SPENT, hz):
+		return
+	if previous_y < 0.0 and pos.y < 0.0:
+		_keep_outside_rim(arena_radius, hz)
 	if pos.y > 0.0:
 		return
-	if not over_arena(arena_radius):
-		if pos.y >= Rules.RECOVERY_MIN_Y and recovery_time < 0.0 and dodge_cooldown <= 0.0:
-			return  # just past the rim, a Recovery still in hand: not gone yet
+	if not over_arena(arena_radius, hz):
+		if pos.y >= Rules.RECOVERY_MIN_Y and recovery_time < Rules.RECOVERY_SPENT:
+			return  # Allow an unused or already-started Recovery to clear the rim.
 		if can_glide_back():
 			return  # Auntie Yaya can still open her umbrella and float back
 		_start_falling()
 		return
-	# Back over the Arena (from below the rim this is the Recovery's ledge climb).
+	# A Recovery below the platform must actually rise to its surface before landing.
+	if pos.y < 0.0 and vel.y > 0.0 and recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_SPENT:
+		return
+	# Back over the Arena.
 	pos.y = 0.0
 	vel.y = 0.0
 	recovery_time = -1.0
@@ -979,18 +1048,49 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 	var speed := maxf(0.0, flat.length() - friction * dt)
 	if speed < Rules.KNOCKBACK_END_SPEED:
 		vel = Vector3.ZERO
-		_enter(State.NORMAL)
+		if parry_stun_left <= 0.0:
+			_enter(State.NORMAL)
 	else:
 		flat = flat.normalized() * speed
 		vel.x = flat.x
 		vel.z = flat.y
 
 
+## Catch the rim only while moving toward it, close enough to reach, and after
+## beginning a Recovery or Glide. A Smash and a spent grab cannot catch it.
+func _try_grab_ledge(arena_radius: float, eligible: bool, hz: Hazard) -> bool:
+	if not eligible or ledge_grab_cooldown > 0.0 or parry_stun_left > 0.0 or recovery_time >= Rules.RECOVERY_SPENT or pos.y < -Rules.LEDGE_GRAB_DEPTH:
+		return false
+	var radial := Vector2(pos.x, pos.z)
+	var rim := hz.floor_radius(radial.normalized(), arena_radius)
+	if radial.length_squared() < 0.0001 or radial.length() > rim:
+		return false
+	var outward := radial.normalized()
+	if Vector2(vel.x, vel.z).dot(outward) >= -0.01:
+		return false
+	pos = Vector3(outward.x * (rim + 0.01), -Rules.LEDGE_HANG_DEPTH, outward.y * (rim + 0.01))
+	facing = -outward
+	vel = Vector3.ZERO
+	recovery_time = Rules.RECOVERY_SPENT  # one catch per airtime; reset after climbing
+	_enter(State.LEDGE)
+	return true
+
+
+## The arena is solid from below: don't enter its footprint until above the rim.
+func _keep_outside_rim(arena_radius: float, hz: Hazard) -> void:
+	var radial := Vector2(pos.x, pos.z)
+	var rim := hz.floor_radius(radial.normalized(), arena_radius)
+	if radial.length() <= rim:
+		var outward := radial.normalized() if radial.length_squared() > 0.0001 else -facing
+		pos.x = outward.x * (rim + 0.01)
+		pos.z = outward.y * (rim + 0.01)
+
+
 ## Auntie Yaya, knocked off past the rim, can still open her Umbrella Glide
 ## and float back: it is ready, she was not Smashed, and she has not sunk
 ## below Rules.UMBRELLA_RECOVER_MIN_Y.
 func can_glide_back() -> bool:
-	return state == State.KNOCKBACK and sig_kind() == "flap" and bool(signature().get("glide", false)) \
+	return state == State.KNOCKBACK and parry_stun_left <= 0.0 and sig_kind() == "flap" and bool(signature().get("glide", false)) \
 		and can_signature() and recovery_time < Rules.RECOVERY_SPENT and pos.y >= Rules.UMBRELLA_RECOVER_MIN_Y
 
 
@@ -998,7 +1098,7 @@ func can_glide_back() -> bool:
 ## last stood on the Arena, with the Dodge off cooldown and not yet sunk below
 ## Rules.RECOVERY_MIN_Y.
 func can_recover() -> bool:
-	return state == State.KNOCKBACK and recovery_time < 0.0 and dodge_cooldown <= 0.0 \
+	return state == State.KNOCKBACK and parry_stun_left <= 0.0 and recovery_time < 0.0 and dodge_cooldown <= 0.0 \
 		and state_time >= Rules.RECOVERY_HITSTUN - 0.0001 and pos.y >= Rules.RECOVERY_MIN_Y
 
 
@@ -1007,19 +1107,20 @@ func is_recovering() -> bool:
 	return state == State.KNOCKBACK and recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_POSE_TIME
 
 
-## The Recovery's air dash: toward the move stick (the Arena's centre without
-## one), keeping RECOVERY_KEEP of the launch, with a bump up. It stays a
-## Knockback: gravity carries on, and it can be hit again.
-func _start_recovery(input: InputFrame) -> void:
-	var dir := input.move
-	if dir.length_squared() <= 0.01:
-		dir = Vector2(-pos.x, -pos.z)
-	dir = dir.normalized() if dir.length_squared() > 0.0001 else facing
+## Recover toward the arena centre, independent of movement input.
+func _start_recovery(arena_radius: float, hz: Hazard) -> void:
+	var radial := Vector2(pos.x, pos.z)
+	var dir := -radial.normalized() if radial.length_squared() > 0.0001 else Vector2.ZERO
 	var speed := Rules.RECOVERY_SPEED * float(Rules.RECOVERY_ARCHETYPE_MULT.get(archetype, 1.0))
-	vel.x = vel.x * Rules.RECOVERY_KEEP + dir.x * speed
-	vel.z = vel.z * Rules.RECOVERY_KEEP + dir.y * speed
+	if radial.length() >= hz.floor_radius(radial.normalized(), arena_radius):
+		var outward_speed := maxf(0.0, Vector2(vel.x, vel.z).dot(radial.normalized()))
+		var penalty := outward_speed / Rules.KNOCKBACK_SPEED_MAX * Rules.RECOVERY_OUTWARD_PENALTY
+		speed *= maxf(Rules.RECOVERY_MIN_SPEED_MULT, 1.0 - penalty)
+	vel.x = dir.x * speed
+	vel.z = dir.y * speed
 	vel.y = maxf(vel.y, Rules.RECOVERY_LIFT)
-	facing = dir
+	if dir.length_squared() > 0.0001:
+		facing = dir
 	recovery_time = 0.0
 	dodge_cooldown = Rules.DODGE_COOLDOWN * mod("dodge_cooldown")
 
@@ -1044,6 +1145,11 @@ func _hit_solid(hz: Hazard) -> bool:
 
 
 func _start_falling() -> void:
+	# Leaving the rim is not yet a Ring-out: allow an air Recovery or Glide.
+	if state != State.KNOCKBACK and recovery_time < Rules.RECOVERY_SPENT and pos.y >= Rules.RECOVERY_MIN_Y:
+		charge = 0.0
+		_enter(State.KNOCKBACK)
+		return
 	just_fell = true
 	charge = 0.0
 	_enter(State.FALLING)

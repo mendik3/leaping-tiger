@@ -153,7 +153,7 @@ func kick(sim: RoundSim, by: Fighter, reach: float, half_arc_deg: float, width: 
 			continue
 		if wake_hat[i] > 0.0:
 			continue  # on somebody's head
-		if not _in_sweep(at, by.facing, pos[i], radius, reach, half_arc_deg, width):
+		if not Hazard.in_sweep(at, by.facing, pos[i], radius, reach, half_arc_deg, width):
 			continue
 		var strength := Rules.PROP_KICK_SHOCKWAVE
 		if by.released_swing >= 0.0:
@@ -322,13 +322,13 @@ func _sleep(i: int) -> void:
 
 
 ## The fighter prop i is after, picking the dasher's nearest opponent again if
-## that one is gone (rung out, burrowed); null if there is none.
+## that one is gone; null if there is none.
 func _target(sim: RoundSim, i: int) -> Fighter:
 	var by: Fighter = sim.fighters.get(wake_by[i])
 	if by == null:
 		return null
 	var to: Fighter = sim.fighters.get(wake_to[i])
-	if not PropAwakening.is_opponent(sim, by, to):
+	if not PropAwakening.can_target(sim, by, to):
 		to = PropAwakening.nearest_opponent(sim, by, pos[i])
 		wake_to[i] = to.id if to != null else 0
 	return to
@@ -405,14 +405,12 @@ func _wake_touch(sim: RoundSim, i: int, f: Fighter) -> void:
 	if f.state == Fighter.State.DODGE:
 		return  # rolls clean through
 	if f.is_parrying():
-		f.parry_succeeded()
-		var foe := PropAwakening.nearest_opponent(sim, f, pos[i])
-		sim.events.append({"t": "prop_parry", "k": kind, "i": i, "by": f.id, "x": pos[i].x, "z": pos[i].y})
+		var foe := PropAwakening.parry(sim, f, by, pos[i], kind, i)
+		wake_by[i] = f.id
 		if foe == null:
 			vel[i] = -vel[i]
 			_sleep(i)
 			return
-		wake_by[i] = f.id
 		wake_to[i] = foe.id
 		wake_left[i] = wake_time
 		owner[i] = f.id
@@ -420,7 +418,8 @@ func _wake_touch(sim: RoundSim, i: int, f: Fighter) -> void:
 			vy[i] = wake_up
 			vel[i] = _hat_need(i, foe).limit_length(wake_speed)
 		else:
-			vel[i] = -vel[i] * Rules.PROP_PARRY_BOUNCE
+			var dir := PropAwakening.return_direction(pos[i], foe, -vel[i])
+			vel[i] = dir * maxf(speed(i) * Rules.PROP_PARRY_BOUNCE, wake_speed * 0.6)
 		return
 	if wake_mode == "hat":
 		_hat_on(sim, i, f)
@@ -501,8 +500,9 @@ func _touch_fighters(sim: RoundSim) -> void:
 			if not f.is_in() or f.is_untouchable() or f.is_ghost():
 				continue
 			if is_awake(i):
+				var sender := wake_by[i]
 				_wake_touch(sim, i, f)
-				if not is_on(i):
+				if not is_on(i) or wake_by[i] != sender:
 					break
 				if is_awake(i) or wake_by[i] == f.id:
 					continue  # passes through the dasher (and still-awake props through all)
@@ -637,23 +637,6 @@ func _head_bonk(sim: RoundSim, i: int, f: Fighter) -> void:
 		return
 	vy[i] = -vy[i] * Rules.PROP_GROUND_BOUNCE
 	vel[i] = -out * 1.5
-
-
-## Whether a disc of radius r at c overlaps a sweep from `at` (see
-## Hazard.swept): within reach and the arc, or with width > 0 a lane.
-static func _in_sweep(at: Vector2, facing: Vector2, c: Vector2, r: float, reach: float,
-		half_arc_deg: float, width: float) -> bool:
-	var d := c - at
-	if width > 0.0:
-		var along := d.dot(facing)
-		return along > -r and along < reach + r and absf(facing.cross(d)) < width + r
-	var dist := d.length()
-	if dist >= reach + r:
-		return false
-	if dist <= r or half_arc_deg >= 180.0:
-		return true
-	var slack := rad_to_deg(asin(r / dist))
-	return absf(rad_to_deg(facing.angle_to(d))) <= half_arc_deg + slack
 
 
 # --- Sync -----------------------------------------------------------------

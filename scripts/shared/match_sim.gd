@@ -15,6 +15,14 @@ var roster: Array = []
 var arena_choice: String = Rules.RANDOM_ARENA
 var twists_on: bool = Rules.TWISTS_DEFAULT_ON
 var teams_on: bool = false
+var stock_count: int = 1
+var gong_golf: bool = false
+var golf_fu: bool = false
+var course_scores: Dictionary = {}
+var course_winners: Array[int] = []
+## Training (ADR 0012): its one Round never ends (RoundSim.practice), so
+## neither does the Match until its players leave; no Twists.
+var practice: bool = false
 var tick: int = 0  ## ticks stepped so far
 var round_number: int = 0
 var wins: Dictionary = {}  ## fighter id -> Rounds won (in Teams mode, the team's score)
@@ -36,15 +44,23 @@ var _last_arena: String = ""
 
 
 ## entries: [{"id", "animal", "team"?}, ...]; seed: from the host.
-func setup(entries: Array, choice: String, twists: bool, teams: bool, seed_value: int) -> void:
+## practice: a training Match (no Twists, a Round that never ends).
+func setup(entries: Array, choice: String, twists: bool, teams: bool, seed_value: int, practice_on := false,
+		stocks := 1, gong := false, course := false) -> void:
+	practice = practice_on
+	gong_golf = gong and not practice
+	golf_fu = course and not practice
+	teams_on = teams or gong_golf
 	roster.clear()
 	for e: Dictionary in entries:
 		roster.append({"id": int(e["id"]), "animal": Rules.clean_animal(String(e["animal"])),
-			"team": int(e.get("team", Rules.NO_TEAM)) if teams else Rules.NO_TEAM})
+			"team": int(e.get("team", Rules.NO_TEAM)) if teams_on else Rules.NO_TEAM})
 		wins[int(e["id"])] = 0
+		if golf_fu:
+			course_scores[int(e["id"])] = 0
 	arena_choice = Rules.clean_arena_choice(choice)
-	twists_on = twists
-	teams_on = teams
+	twists_on = twists and not practice and not gong_golf and not golf_fu
+	stock_count = clampi(stocks, Rules.MIN_STOCKS, Rules.MAX_STOCKS)
 	_rng.seed = seed_value
 	_start_round()
 
@@ -104,7 +120,7 @@ func _can_go_on() -> bool:
 		if not left.has(int(e["id"])):
 			count += 1
 			sides[int(e["team"])] = true
-	if count < Rules.MIN_PLAYERS:
+	if count < (1 if golf_fu else Rules.MIN_PLAYERS):
 		return false
 	return not teams_on or sides.size() >= Rules.TEAM_COUNT
 
@@ -138,7 +154,8 @@ func _start_round() -> void:
 					by_team.append(x)
 		entries = by_team
 	sim = RoundSim.new()
-	sim.setup(entries, _pick_arena())
+	sim.setup(entries, _pick_arena(), stock_count if not practice and not gong_golf and not golf_fu else 0)
+	sim.practice = practice
 	sim.twists.enabled = twists_on
 	sim.twists.seed_with(_rng.randi())
 	events.append({"t": "round_start", "rn": round_number, "a": sim.hazard.arena_id})
@@ -146,6 +163,10 @@ func _start_round() -> void:
 
 ## The chosen arena, or with "random" any arena but the last one played.
 func _pick_arena() -> String:
+	if golf_fu:
+		return String(Rules.GOLF_FU_COURSES.keys()[round_number - 1])
+	if gong_golf:
+		return Rules.MODE_GONG_GOLF
 	var arena := arena_choice
 	if arena == Rules.RANDOM_ARENA:
 		var pool: Array = Rules.ARENAS.keys()
@@ -157,7 +178,23 @@ func _pick_arena() -> String:
 
 
 func _on_round_over() -> void:
-	if sim.is_draw:
+	if golf_fu:
+		if course_scores.has(sim.winner):
+			course_scores[sim.winner] = int(course_scores[sim.winner]) + 1
+		if round_number == Rules.GOLF_FU_COURSES.size():
+			var most := -1
+			for id: int in course_scores:
+				if left.has(id):
+					continue
+				var total := int(course_scores[id])
+				if total > most:
+					course_winners.clear()
+					most = total
+				if total == most:
+					course_winners.append(id)
+			if not course_winners.is_empty():
+				match_winner = course_winners[0]
+	elif sim.is_draw:
 		pass
 	elif teams_on and sim.winner_team != Rules.NO_TEAM:
 		# A team's Round: every member's wins show the team's score.
@@ -200,7 +237,17 @@ func snapshot(viewer: int, ev: Array = events) -> Dictionary:
 		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(), "tw": sim.twists.to_array(),
 		"wt": sim.winner_team, "mt": match_team, "cl": sim.clones_to_array(),
 		"ch": sim.cheese_to_array(), "wins": wins.duplicate(), "tws": team_wins.duplicate(),
+		"pr": practice,
+		"stocks": sim.stocks.duplicate(), "golf": gong_golf,
 	}
 	if not sim.hazard.puddles.is_empty():
 		snap["pd"] = sim.hazard.puddles_to_packed()
+	if (golf_fu or not sim.stocks.is_empty()) and not sim.ringout_times.is_empty():
+		snap["ringouts"] = sim.ringout_times.duplicate()
+	if golf_fu:
+		var course := sim.hazard as GolfFu
+		snap["fu"] = {"strokes": course.strokes.duplicate(), "holed": course.holed,
+			"totals": course_scores.duplicate(), "winners": course_winners.duplicate()}
+	if sim.phase == RoundSim.Phase.FIGHT and not sim.projectiles.is_empty():
+		snap["shots"] = sim.projectiles_to_array()
 	return snap

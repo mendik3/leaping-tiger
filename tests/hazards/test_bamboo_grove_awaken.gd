@@ -52,6 +52,23 @@ func test_walking_into_stalks_does_nothing() -> void:
 	t.done()
 
 
+func test_parry_sends_falling_stalks_back() -> void:
+	var s := _lined()
+	Kit.dodge(s, 1, Vector2.RIGHT, 4)
+	var fall_times: Array = s.hazard.get("fall_at")
+	for k in 20:
+		if float(fall_times[INNER]) - s.fight_time <= Rules.DT * 2.0:
+			break
+		s.step({})
+	var evs := Kit.run(s, {2: Kit.parry()}, 20)
+	var returns := Kit.of(evs, "prop_parry", "stalk")
+	t.check(returns.size() == 1 and int(returns[0]["to"]) == 1, "the Parry redirects the fall toward the sender")
+	var hits := Kit.of(evs, "stalk_whack")
+	t.check(hits.size() == 1 and int(hits[0]["id"]) == 1 and int(hits[0]["by"]) == 2,
+		"only the sender is whacked by the returned stalks")
+	t.done()
+
+
 func test_stampede_fells_and_teammate_spared() -> void:
 	print("bamboo grove: a Rhino's Stampede into a cluster fells it; Teams: the teammate under it is spared")
 	var mate := Vector3(_c().x + 1.5, 0, _c().y + 0.2)

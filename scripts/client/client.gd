@@ -26,8 +26,11 @@ const GALLERY_SEQUENCES := {
 	"stance": "1.0,1.6,2.2,2.6,3.0,3.4", "charge": "0.1,0.3,0.5,0.7,0.9,1.1"}
 const ANIMAL_NAMES: Array[String] = ["panda", "bear", "rhino", "elephant", "tiger", "monkey", "crane", "kangaroo",
 	"rabbit", "mouse", "frog", "duck"]
+const ROOM_RULE := "Share the code with friends: 2–4 players"  ## under the Room's title
 const CAMERA_POS := Vector3(0, 17, 13)
 const CAMERA_LOOK := Vector3(0, 0, 0.5)
+const GONG_CAMERA_POS := Vector3(0, 27, 21)
+const GONG_CAMERA_FOV := 32.5
 ## The victory camera: where it sits relative to the Round's winner, what it
 ## looks at, and how long it takes to ease in (and back out).
 const VICTORY_CAM_OFFSET := Vector3(0, 5.4, 6.8)
@@ -83,6 +86,7 @@ var _gallery_jobs: Array = []  ## --anim-gallery: [kind, animal] sheets still to
 var _gallery_near: float = 99.0  ## --anim-gallery: how far the pretend nearest opponent is (FighterMotion.near)
 var _own_prev: Vector3 = Vector3.ZERO  ## the own fighter's predicted position before the last physics tick
 var _own_err: Vector3 = Vector3.ZERO  ## a server correction of the own fighter, eased away rather than snapped
+var _course_camera_x := INF
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
 var _shots_taken: int = 0
@@ -132,11 +136,16 @@ var _sun: DirectionalLight3D
 var _rematches_voted: int = 0  ## --bot-rematch N: rematches this bot has voted for
 var _lobby: Control
 var _lobby_title: Label
+var _lobby_seal: Ornament  ## the seal before the Room's title
+var _lobby_rule: Ornament  ## the line under it: share the code, or Training's own
 var _lobby_players: Label
 var _roster: RoomRoster  ## the clickable "In the room" list (team switching)
 var _add_bot_button: Button
 var _remove_bot_button: Button
-var _teams_button: Button  ## Free-for-all / Teams 2v2 (glossary: Team)
+var _dummy_button: Button  ## a training Room: what the dummy does (Rules.DUMMY_MODES), click to change
+var _menu_page := "play"  ## the main menu's page to go back to on leaving the Room
+var _mode_picker: OptionButton
+var _stock_picker: OptionButton
 var _fighter_select: FighterSelect
 var _arena_select: ArenaPicker
 var _start_button: Button
@@ -145,13 +154,24 @@ var _help: RichTextLabel  ## the controls along the foot of the HUD
 var _prompt_revision: int = -1  ## InputPrompts.revision the HUD's button names were last written for
 var _stale_held: Dictionary = {}  ## action -> true: held since a menu was open, ignored until let go
 var _start_pulse: Tween
+var _tour_active := false
+var _tour_index := 0
+var _tour_time := 0.0
+var _tour_start_sent := false
+var _tour_label: Label
+var _tutorial: TutorialGuide
+var _tutorial_pending := false
+var _tutorial_dialogue: TutorialDialogue
 var _hud: Control
 var _hud_rows: HBoxContainer  ## one BalanceGauge per player
 var _plaque: HudPlaque
 var _banner: RoundBanner
 var _text_shots: Dictionary = {}  ## --text-shots: the banners and Rounds already saved
 var _charge_bar: ProgressBar
-var _sig_label: Label
+var _projectile_mark: ColorRect
+var _projectile_fx: ChargeProjectileFx
+var _course_score: Label
+var _sig_icon: SignatureCooldown
 var _cut_hint: Label  ## "Space: Flash Cut" over the charge bar once the charge is full
 var _flash_rect: ColorRect
 var _edge_flash: EdgeFlash
@@ -190,6 +210,8 @@ func _ready() -> void:
 	_sig_fx = SigFx.new()
 	_sig_fx.name = "SigFx"
 	_world.add_child(_sig_fx)
+	_projectile_fx = ChargeProjectileFx.new()
+	_world.add_child(_projectile_fx)
 	_hair_clone.setup(_make_view, _pose)
 	_fishing_line = FishingLineFx.new()
 	_fishing_line.name = "FishingLineFx"
@@ -273,6 +295,8 @@ func _ready() -> void:
 			_join_match(_main_menu.player_name(), _flow.address, "")
 		elif opts.has("join"):
 			_join_match(_main_menu.player_name(), _flow.address, String(opts["join"]))
+		elif opts.has("training"):
+			_training(_main_menu.player_name(), String(opts["training"]))
 		else:
 			_create_room(_main_menu.player_name(), _flow.address)  # --create: a new Room on a dedicated server
 		return
@@ -289,11 +313,23 @@ func _ready() -> void:
 		for at: float in [0.4, 1.8, 5.0]:
 			get_tree().create_timer(at).timeout.connect(_save_shot.bind("leapingtiger_menu_%dms" % int(at * 1000.0),
 				String(opts["menu-screenshot"])))
+	if opts.has("signature-tour"):
+		_title.skip()
+		_show("menu")
+		_tour_active = true
+		_tour_index = 0
+		opts["animal"] = ANIMAL_NAMES[0]
+		_training(_main_menu.player_name(), "still")
 	# --quick-match N: straight into a quick match against N bots (debugging).
 	if opts.has("quick-match"):
 		_title.skip()
 		_show("menu")
 		_quick_match(_main_menu.player_name(), int(opts["quick-match"]))
+	# --training MODE: straight into Training against a dummy doing MODE, started at once (debugging).
+	if opts.has("training"):
+		_title.skip()
+		_show("menu")
+		_training(_main_menu.player_name(), String(opts["training"]))
 	# --ui-tour <dir>: walk every menu screen and save each (debugging, docs).
 	if opts.has("ui-tour"):
 		_ui_tour(String(opts["ui-tour"]))
@@ -318,6 +354,7 @@ func _remember_name(player_name: String) -> void:
 ## Hosts a Room in this game (the address the menu passes is not needed:
 ## friends join this machine's address).
 func _host_match(player_name: String, _address: String) -> void:
+	_menu_page = "play"
 	_flow.host_match(_match_opts(player_name))
 
 
@@ -327,18 +364,38 @@ func _create_room(player_name: String, address: String) -> void:
 
 
 func _join_match(player_name: String, address: String, code: String) -> void:
+	_menu_page = "play"
 	var err := _flow.join_match(code, _match_opts(player_name, address))
 	if err != "":
 		_main_menu.set_status(err)
 
 
 func _quick_match(player_name: String, bots: int) -> void:
+	_menu_page = "play"
 	var o := _match_opts(player_name)
 	o["bots"] = bots
 	_flow.quick_match(o)
 
 
+## Training (ADR 0012): a Room in this game with a dummy doing `dummy`.
+func _training(player_name: String, dummy: String) -> void:
+	_menu_page = "training"
+	var o := _match_opts(player_name)
+	o["dummy"] = dummy
+	_flow.training(o)
+
+
+func _start_tutorial(player_name: String) -> void:
+	_menu_page = "tutorial"
+	_tutorial_pending = true
+	var o := _match_opts(player_name)
+	o["animal"] = Rules.TUTORIAL_ANIMAL
+	o["dummy"] = "still"
+	_flow.training(o)
+
+
 func _on_flow_failed(text: String) -> void:
+	_tutorial_pending = false
 	_main_menu.set_status(text)
 	_bot_exit(1, "connection failed")
 
@@ -359,12 +416,14 @@ func _on_error(text: String) -> void:
 ## Leaves the Room (and its server) and goes back to the Play page.
 func _leave_to_menu(message: String) -> void:
 	_flow.leave()
+	_tutorial_pending = false
+	_tour_active = false
 	room = {}
 	_exit_match()
 	_pause.close()
 	_settings_menu.close()
 	_show("menu")
-	_main_menu.show_page("play")
+	_main_menu.show_page(_menu_page)
 	_main_menu.set_status(message)
 
 
@@ -406,6 +465,22 @@ func _on_room_state(data: Dictionary) -> void:
 	_refresh_lobby()
 	if _screen == "rematch":
 		_rematch.show_room(room, my_id, _chip_colors())
+	if _tour_active and _training_on() and (room["players"] as Array).size() >= Rules.MIN_PLAYERS:
+		var chosen := String(_player(my_id).get("animal", ""))
+		if chosen != ANIMAL_NAMES[_tour_index]:
+			Net.set_animal(ANIMAL_NAMES[_tour_index])
+		elif not _tour_start_sent:
+			_tour_start_sent = true
+			Net.start_match()
+	if _tutorial_pending and _training_on() and (room["players"] as Array).size() >= Rules.MIN_PLAYERS:
+		_tutorial_pending = false
+		_tutorial = TutorialGuide.new()
+		_tutorial.dummy_mode_requested.connect(func(mode: String) -> void: Net.set_dummy(mode))
+		Net.start_match()
+	if opts.has("training") and _training_on() and not _bot_started and not opts.has("lobby-screenshot") \
+			and (room["players"] as Array).size() >= Rules.MIN_PLAYERS:
+		_bot_started = true
+		Net.start_match()
 	if is_bot and (opts.has("create") or opts.has("host")) and not _bot_started:
 		if (room["players"] as Array).size() >= int(opts.get("wait", 2)):
 			_bot_started = true
@@ -418,7 +493,12 @@ func _on_room_state(data: Dictionary) -> void:
 
 
 func _refresh_lobby() -> void:
-	_lobby_title.text = "Room  %s" % room["code"]
+	var training := _training_on()
+	_lobby_title.text = "Training" if training else "Room  %s" % room["code"]
+	_lobby_seal.glyph = "练" if training else "房"
+	_lobby_rule.caption = "Pick your fighter, and what Master Bao should do" if training else ROOM_RULE
+	_lobby_seal.queue_redraw()
+	_lobby_rule.queue_redraw()
 	var lines: Array[String] = []
 	for p in room["players"]:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
@@ -444,9 +524,10 @@ func _refresh_lobby() -> void:
 			get_viewport().get_texture().get_image().save_png(path)
 			print("[client] screenshot saved to %s" % path))
 	var count := (room["players"] as Array).size()
-	var ready := count >= Rules.MIN_PLAYERS and _teams_ready()
+	var course := String(room.get("mode", "")) == Rules.MODE_GOLF_FU
+	var ready := count >= (1 if course else Rules.MIN_PLAYERS) and _teams_ready()
 	_start_button.disabled = not ready
-	_start_button.text = "Start match  ▶" if ready else (
+	_start_button.text = ("Train  ▶" if training else "Start match  ▶") if ready else (
 		"Both teams need a fighter" if count >= Rules.MIN_PLAYERS else "Waiting for players…")
 	_set_start_pulse(ready)
 
@@ -485,8 +566,10 @@ func _animal_of(id: int) -> String:
 
 func _scoreline() -> String:
 	var parts: Array[String] = []
+	var totals: Dictionary = room.get("course_scores", {})
 	for p in room.get("players", []):
-		parts.append("%s %d" % [p["name"], p["wins"]])
+		var id := int(p["id"])
+		parts.append("%s %d%s" % [p["name"], totals.get(id, p["wins"]), " holes" if totals.has(id) else ""])
 	return ", ".join(parts)
 
 
@@ -494,6 +577,8 @@ func _scoreline() -> String:
 
 func _enter_match() -> void:
 	in_match = true
+	if _tour_active:
+		_tour_time = float(opts.get("tour-seconds", 20.0))
 	_match_time = 0.0
 	_snaps.clear()
 	latest = {}
@@ -510,6 +595,11 @@ func _enter_match() -> void:
 
 
 func _exit_match() -> void:
+	_tutorial = null
+	if _tutorial_dialogue != null:
+		_tutorial_dialogue.visible = false
+	if _tour_label != null:
+		_tour_label.visible = false
 	in_match = false
 	_mist.stop()
 	me = null
@@ -525,15 +615,16 @@ func _on_snapshot(data: Dictionary) -> void:
 		# New round: everyone teleported to their spawn, so start fresh.
 		var first_round := _round == -1  # the first this client sees in the match: the long run-in
 		_round = int(data["rn"])
+		_projectile_fx.clear()
 		_snaps.clear()
 		me = null
 		_end_victory()
 		_render_tick = float(data["k"]) - INTERP_DELAY_TICKS
 		# The countdown opens with a run through the bamboo, the mist torn away well before Hajime.
-		if int(data["ph"]) == RoundSim.Phase.COUNTDOWN:
+		if int(data["ph"]) == RoundSim.Phase.COUNTDOWN and not bool(data.get("golf", false)) and not data.has("fu"):
 			_mist.play(float(data["pt"]), first_round)
 			_music.duck(2.5, -5.0)  # under the run-in and the Round banner
-	if int(data["ph"]) == RoundSim.Phase.COUNTDOWN:
+	if int(data["ph"]) == RoundSim.Phase.COUNTDOWN and not bool(data.get("golf", false)) and not data.has("fu"):
 		_mist.sync(float(data["pt"]))
 	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
 	if arena_id != _arena_id:
@@ -550,6 +641,8 @@ func _on_snapshot(data: Dictionary) -> void:
 	for ev in data["ev"]:
 		if _arena_view != null:
 			_arena_view.on_event(ev)
+		if _tutorial != null:
+			_tutorial.event(ev, my_id)
 		_on_event(ev, data)
 		if String(ev["t"]) == "prop_wake" and opts.has("screenshot") and _wake_shot_at < 0.0 and _wake_shots < 6:
 			_wake_shot_at = _match_time + 0.35  # a moment after an awakened prop starts its effect
@@ -561,6 +654,14 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 	if not is_bot and _director == null:
 		GamepadInput.rumble_event(ev, my_id)  # hits, Parries, Smashes and the own Ring-out
 	match String(ev["t"]):
+		"projectile_cast", "projectile_impact":
+			_projectile_effect(ev, String(ev["t"]) == "projectile_cast")
+		"projectile_parry":
+			_parry_fx(Vector3(float(ev["x"]), 0.9, float(ev["z"])), mine)
+		"note_start":
+			_sig_fx.music_note_start(int(ev["id"]), Vector3(float(ev["x"]), 0.0, float(ev["z"])), Vector2(float(ev["fx"]), float(ev["fz"])))
+		"note_stop":
+			_sig_fx.music_note_stop(int(ev["id"]))
 		"fight":
 			# The gong and the referee's "Hajime!" (begin).
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start")
@@ -613,9 +714,25 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			if bool(ev.get("smash", false)):
 				_smash_fx(int(ev["to"]), data)
 			# The tonal layer: the attacker's next note up the scale (not for a Twist's hits).
+			if bool(ev.get("sig", false)):
+				var victim_view: Node3D = _views.get(int(ev["to"]))
+				var attacker_view: Node3D = _views.get(int(ev["by"]))
+				if victim_view != null:
+					var facing := Vector2(0, -1)
+					if attacker_view != null:
+						var d := victim_view.position - attacker_view.position
+						facing = Vector2(d.x, d.z).normalized()
+					_sig_fx.contact(_animal_of(int(ev["by"])), victim_view.position, facing)
 			if not bool(ev.get("twist", false)):
 				_sfx.play_hit_note(int(ev["by"]), _round, int(data["k"]),
 					c >= Rules.FULL_CHARGE or bool(ev.get("sig", false)) or bool(ev.get("fin", false)))
+		"flash_cut_clash":
+			var clash_at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+			_cut_fx.burst(clash_at)
+			_fx.sparks(clash_at + Vector3.UP, UiStyle.GOLD_LIGHT, 30, 7.0)
+			_sfx.play("parry", 0.0)
+			_shake = maxf(_shake, 0.45)
+			_hitstop = maxf(_hitstop, 0.06)
 		"flash_cut_burst":
 			_cut_fx.burst(Vector3(float(ev["x"]), 0.0, float(ev["z"])))
 			_sfx.play("slice", -3.0, 0.8)
@@ -625,6 +742,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 				int(ev.get("by", -1)) == my_id or int(ev.get("to", -1)) == my_id)
 			if bool(ev.get("smash", false)):
 				_smash_fx(int(ev["to"]), data)
+		"prop_parry":
+			_parry_fx(Vector3(float(ev["x"]), 1.0, float(ev["z"])), mine)
 		"sig":
 			# Each animal's own call and move sound, else the generic cue.
 			var own := "%s_signature" % _animal_of(int(ev["id"]))
@@ -662,6 +781,15 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sfx.play("twist_" + k if _sfx.has("twist_" + k) else "twist")
 		"twist_fx":
 			_twist_fx(ev)
+		"respawn":
+			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), 1.0))
+			_sfx.play("impact_thud", -8.0, 0.9)
+		"gong_goal":
+			_sfx.play("round_win")
+			if int(data["mw"]) != RoundSim.NO_WINNER:
+				_music.victory()
+			else:
+				_music.duck(2.0)
 
 
 ## The Round's winner starts its victory dance and its jingle (look and sound only).
@@ -903,7 +1031,10 @@ func _signature_fx(ev: Dictionary) -> void:
 	_juice(_sig_fx.impact(ev, animal))
 	match String(ev["k"]):
 		"pull":
-			_fx.tongue(at, facing, float(s.get("range", 5.0)))
+			var tongue := facing * float(s.get("range", 5.0))
+			if ev.has("tx"):
+				tongue = Vector2(float(ev["tx"]) - at.x, float(ev["tz"]) - at.z)
+			_fx.tongue(at, tongue.normalized(), tongue.length())
 		"strike", "trample":
 			_sfx.play("impact_thud", 0.0, _rng.randf_range(0.8, 0.95))
 			if animal == "bear" and _sfx.has("bear_slap"):
@@ -940,6 +1071,20 @@ func _signature_fx(ev: Dictionary) -> void:
 		"kick":
 			_sfx.play("kangaroo_kick" if _sfx.has("kangaroo_kick") else "impact_thud", 0.0)
 	_light_sig_fx(ev, animal)
+
+
+func _projectile_effect(ev: Dictionary, cast: bool) -> void:
+	var animal := String(ev["animal"])
+	var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+	var facing := Vector2(float(ev["fx"]), float(ev["fz"]))
+	if cast:
+		ElementFx.combo(_sig_fx, animal, 1, false, at, facing, 1.1)
+		var sounds := {"panda": "swing_release", "bear": "splash", "rhino": "impact_thud", "elephant": "splash",
+			"tiger": "slice", "monkey": "swing_release", "crane": "slice", "kangaroo": "impact_thud",
+			"rabbit": "signature_ready", "mouse": "slice", "frog": "splash", "duck": "swing_release"}
+		_sfx.play(String(sounds.get(animal, "swing_release")), -7.0, ChargeProjectileFx.sound_pitch(animal))
+	else:
+		ElementFx.combo(_sig_fx, animal, 3, true, at, facing, 1.0)
 
 
 ## The Light Signatures' sounds and moments (their look is SigFx's): Jade
@@ -1119,7 +1264,7 @@ func _human_input(f: InputFrame) -> void:
 	if _pause.visible or _settings_menu.visible:
 		# The match menu is open: the fighter stands (the match goes on), and what
 		# is held when it closes (the button that closed it) waits to be let go.
-		for action: String in ["swing", "dodge", "parry", "signature"]:
+		for action: String in ["swing", "dodge", "parry", "signature", "sprint"]:
 			_stale_held[action] = true
 		return
 	var settings := GameSettings.current()
@@ -1159,12 +1304,19 @@ func _keyboard_input(f: InputFrame, b: InputBindings) -> void:
 	f.dodge = b.held(kb, "dodge")
 	f.parry = b.held(kb, "parry")
 	f.signature = b.held(kb, "signature")
+	f.sprint = b.held(kb, "sprint")
 
 
-## Where the opponents the player can see stand (x, z), for the gamepad's aim
-## assist: not teammates, not fighters out of the Round, not a vanished Monkey.
+## Visible targets for the gamepad's aim assist, including the Gong Golf ball.
 func _aim_targets() -> Array[Vector2]:
 	var out: Array[Vector2] = []
+	var target_ball: GongBall
+	if _hazard is GolfFu:
+		target_ball = (_hazard as GolfFu).ball_for(my_id)
+	elif _hazard is GongGolf:
+		target_ball = (_hazard as GongGolf).ball
+	if target_ball != null:
+		out.append(Vector2(target_ball.pos.x, target_ball.pos.z))
 	for fa: Array in latest.get("f", []):
 		var id := int(fa[0])
 		var state := int(fa[9])
@@ -1248,8 +1400,30 @@ func _process(delta: float) -> void:
 		_gallery_step()
 		return
 	_pull_snapshot()
+	if opts.has("recovery-demo") and in_match:
+		_tour_label.visible = true
+		_tour_label.text = "RECOVERY TEST  ·  %s: steer umbrella  ·  %s: umbrella  ·  %s: automatic Recovery" % [InputPrompts.label("move"), InputPrompts.label("signature"), InputPrompts.label("dodge")]
+	if _tour_active and in_match and int(latest.get("ph", -1)) == RoundSim.Phase.FIGHT:
+		if not _pause.visible and not _settings_menu.visible:
+			_tour_time -= delta
+		_tour_label.visible = true
+		_tour_label.text = "%s  ·  %s  ·  %d s   (%d / %d)" % [Rules.title_of(ANIMAL_NAMES[_tour_index]),
+			String(Rules.signature(ANIMAL_NAMES[_tour_index]).get("name", "")), maxi(0, ceili(_tour_time)),
+			_tour_index + 1, ANIMAL_NAMES.size()]
+		if _tour_time <= 0.0 and _tour_start_sent:
+			_tour_start_sent = false
+			_tour_index += 1
+			if _tour_index >= ANIMAL_NAMES.size():
+				_leave_to_menu("Signature tour complete!")
+				return
+			_flow.end_match()
+	if _tutorial != null and in_match:
+		_tutorial.update(delta, me, int(latest.get("ph", -1)) == RoundSim.Phase.FIGHT)
+		_tutorial_dialogue.show_lesson(_tutorial.message(), _tutorial.step, TutorialGuide.Lesson.DONE)
+		_tutorial_dialogue.visible = true
 	if not in_match or _snaps.is_empty():
 		return
+	_projectile_fx.show_shots(latest.get("shots", []), delta)
 	var newest := float(_snaps.back()["k"])
 	var target := newest - INTERP_DELAY_TICKS
 	# Hit-stop: after a parry everyone else freezes for a beat.
@@ -1306,7 +1480,8 @@ func _process(delta: float) -> void:
 			_dodge_sound(id, me.state)
 			_sig_fx.track(id, me.animal, _own_pos, me.state, me.sig_buff, delta)
 			_pose(view, _own_pos, own_facing, me.state, me.state_time, me.charge, me.parry_window(),
-				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt, me.combo_hit)
+				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt, me.combo_hit, me.ledge_grab_cooldown,
+				me.respawn_protection)
 			_flash_cut_look(id, view, me.state)
 			_recovery_look(id, view, me.state, me.recovery_time, own_facing)
 			_hair_clone.look(id, view, me.state, me.animal, true)
@@ -1319,6 +1494,9 @@ func _process(delta: float) -> void:
 			pa = fa
 		if pb.is_empty():
 			pb = pa
+		if int(pa[9]) >= Fighter.State.FALLING and int(pa[9]) <= Fighter.State.OUT \
+				and int(pb[9]) == Fighter.State.NORMAL:
+			pb = pa  # Hold the falling pose until the respawn tick.
 		var pos := Vector3(float(pa[1]), float(pa[2]), float(pa[3])).lerp(
 			Vector3(float(pb[1]), float(pb[2]), float(pb[3])), t)
 		var facing := Vector2(float(pa[7]), float(pa[8])).slerp(Vector2(float(pb[7]), float(pb[8])), t)
@@ -1341,7 +1519,8 @@ func _process(delta: float) -> void:
 		_sig_fx.track(id, _animal_of(id), pos, int(src[9]), float(src[18]) if src.size() > 18 else 0.0, delta)
 		_pose(view, pos, facing, int(src[9]), st, charge, window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt,
-			int(src[21]) if src.size() > 21 else 0)
+			int(src[21]) if src.size() > 21 else 0, float(src[24]) if src.size() > 24 else 0.0,
+			float(src[25]) if src.size() > 25 else 0.0)
 		_flash_cut_look(id, view, int(src[9]))
 		var rt := float(src[20]) if src.size() > 20 else -1.0
 		if pa != pb and pa.size() > 20 and pb.size() > 20 and float(pa[20]) >= 0.0 and float(pb[20]) >= float(pa[20]):
@@ -1388,7 +1567,8 @@ func _process(delta: float) -> void:
 	if dancing:
 		_maybe_victory_screenshot(_victory_time(_victory_id))
 	_fov_kick = maxf(0.0, _fov_kick - delta * 4.0)
-	_camera.fov = _cam_fov - 6.0 * ease(_fov_kick, 2.0) + _mist.fov_offset()
+	var kick_fov := 1.0 if _hazard is GongGolf else 6.0
+	_camera.fov = _cam_fov - kick_fov * ease(_fov_kick, 2.0) + _mist.fov_offset()
 	_mist.drive_camera()
 	_flash = maxf(0.0, _flash - delta * 6.0)
 	_flash_rect.color.a = 0.35 * _flash * GameSettings.current().flash_scale()
@@ -1398,8 +1578,25 @@ func _process(delta: float) -> void:
 ## The camera between its arena spot and framing the winner (_cam_blend), shaken by jitter.
 func _place_camera(jitter: Vector3) -> void:
 	var b := smoothstep(0.0, 1.0, _cam_blend)
-	var at := CAMERA_POS.lerp(_cam_focus + VICTORY_CAM_OFFSET, b)
-	var look := CAMERA_LOOK.lerp(_cam_focus + VICTORY_CAM_LOOK, b)
+	var golf := _hazard is GongGolf
+	var home := GONG_CAMERA_POS if golf else CAMERA_POS
+	_cam_fov = 50.0
+	if golf:
+		var aspect := maxf(0.1, get_viewport().get_visible_rect().size.aspect())
+		var lens_scale := maxf(1.0, (16.0 / 9.0) / aspect)
+		_cam_fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(GONG_CAMERA_FOV) * 0.5) * lens_scale))
+	var follow := Vector3.ZERO
+	if _hazard is GolfFu:
+		var own_ball := (_hazard as GolfFu).ball_for(my_id)
+		var at_x := own_ball.pos.x if own_ball != null else 0.0
+		if me != null and me.is_in():
+			at_x = _own_pos.x
+		var limit := Rules.GOLF_FU_HALF.x - 15.0
+		at_x = clampf(at_x, -limit, limit)
+		_course_camera_x = at_x if is_inf(_course_camera_x) else lerpf(_course_camera_x, at_x, 1.0 - exp(-7.0 * _anim_dt))
+		follow.x = _course_camera_x
+	var at := (home + follow).lerp(_cam_focus + VICTORY_CAM_OFFSET, b)
+	var look := (CAMERA_LOOK + follow).lerp(_cam_focus + VICTORY_CAM_LOOK, b)
 	_camera.look_at_from_position(at + jitter, look + jitter)
 
 
@@ -1949,7 +2146,8 @@ func _maybe_screenshot() -> void:
 ## Dodge roll's direction. victory_t: seconds into its victory dance, or < 0.
 ## Body animation beyond squash and the club is FighterAnim's (look only).
 func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: float, charge: float, parry_window: float,
-		animal: String, sig_buff: float, spinning := false, vel := Vector3.ZERO, victory_t := -1.0, combo_hit := 0) -> void:
+		animal: String, sig_buff: float, spinning := false, vel := Vector3.ZERO, victory_t := -1.0, combo_hit := 0,
+		ledge_cooldown := 0.0, respawn_protection := 0.0) -> void:
 	view.visible = state != Fighter.State.OUT
 	view.position = pos
 	# Smoothing (FighterMotion): the facing turns rather than snaps, the gait follows the
@@ -1991,6 +2189,8 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	var flash := Color.BLACK
 	if state == Fighter.State.KNOCKBACK:
 		flash = Color(0.55, 0.55, 0.55)
+	elif state == Fighter.State.LEDGE:
+		flash = Color(0.1, 0.3, 0.2)  # steady jade glow shows ledge protection
 	elif state == Fighter.State.PARRY and state_time <= parry_window:
 		flash = Color(0.6, 0.5, 0.1)  # gold glow: the parry window is open
 	elif state == Fighter.State.SIGNATURE and state_time < Rules.sig_iframes(animal):
@@ -2003,6 +2203,13 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		flash = Color(0.1, 0.35, 0.55)  # blue glow: a signature
 	elif sig_buff > 0.0:
 		flash = Color(0.1, 0.3, 0.5) * (0.6 + 0.4 * sin(sig_buff * 20.0))
+	if ledge_cooldown > 0.0:
+		# A gentle white pulse signals that grabbing the ledge is unavailable.
+		var pulse := (0.5 + 0.5 * sin(now * TAU * 1.2)) * 0.16 * GameSettings.current().flash_scale()
+		flash += Color(pulse, pulse, pulse, 0.0)
+	if respawn_protection > 0.0001:
+		var white := 0.27 + 0.67 * GameSettings.current().flash_scale() * (0.5 + 0.5 * cos(respawn_protection * TAU * 3.0))
+		flash = Color(white, white, white)
 	for m in view.get_meta("fur") as Array:
 		(m as StandardMaterial3D).emission = flash
 
@@ -2041,10 +2248,18 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		FighterAnim.victory(view, animal, victory_t)
 	elif state == Fighter.State.SIGNATURE:
 		FighterAnim.signature(view, animal, state_time)
+	elif state == Fighter.State.PROJECTILE:
+		FighterAnim.projectile(view, animal, state_time)
 	elif state == Fighter.State.COMBO:
 		FighterAnim.combo(view, animal, maxi(1, combo_hit), state_time)
 	elif state == Fighter.State.FLASH_CUT or state == Fighter.State.FLASH_CUT_RECOVERY:
 		FighterAnim.flash_cut(view, state == Fighter.State.FLASH_CUT, state_time)
+	elif state == Fighter.State.LEDGE:
+		# Reach up toward the rim; the model stays attached to the hanging fighter.
+		FighterAnim.body(view, Vector3.ZERO, Vector3(-0.15, 0, 0))
+		FighterAnim.arms(view, 2.2, 0.2, 2.2, 0.2)
+		FighterAnim.wings(view, 1.0)
+		club.visible = false
 	elif state == Fighter.State.DODGE:
 		var p := clampf(state_time / (Rules.DODGE_TIME * Rules.trait_mod(animal, "dodge_time")), 0.0, 1.0)
 		FighterAnim.dodge(view, p, view.transform.basis.inverse() * Vector3(vel.x, 0.0, vel.z), animal)
@@ -3640,6 +3855,7 @@ func _rod(club: Node3D, mat: Material, z_near: float, z_far: float, r_near: floa
 
 ## Swap in the look and hazard of another arena (a new round can change it).
 func _set_arena(id: String) -> void:
+	_course_camera_x = INF
 	_arena_id = Rules.clean_arena(id)
 	_hazard = Hazard.make(_arena_id)
 	if _arena_view != null:
@@ -3656,6 +3872,9 @@ func _set_arena(id: String) -> void:
 	_arena_view.sfx = _sfx
 	_world.add_child(_arena_view)
 	_arena_view.build(top_mat, edge_mat)
+	if _fishing_line != null:
+		_fishing_line.ball_target = _arena_view.get_node_or_null("GongBall") as Node3D
+		_fishing_line.course_ball_targets = _arena_view.get("ball_targets") if _hazard is GolfFu else {}
 	_backdrop.apply(_arena_view)
 
 
@@ -3663,6 +3882,8 @@ func _clear_views() -> void:
 	for id in _views:
 		(_views[id] as Node3D).queue_free()
 	_views.clear()
+	if _projectile_fx != null:
+		_projectile_fx.clear()
 	_hair_clone.clear()
 	if _fishing_line != null:
 		_fishing_line.clear()
@@ -3917,6 +4138,8 @@ func _build_ui() -> void:
 	_main_menu.host_requested.connect(_host_match)
 	_main_menu.join_requested.connect(_join_match)
 	_main_menu.quick_requested.connect(_quick_match)
+	_main_menu.training_requested.connect(_training)
+	_main_menu.tutorial_requested.connect(_start_tutorial)
 	_main_menu.settings_requested.connect(_open_settings.bind(false))
 	_main_menu.credits_requested.connect(func() -> void: _show("credits"))
 	_main_menu.title_requested.connect(func() -> void: _show("title"))
@@ -3933,7 +4156,9 @@ func _build_ui() -> void:
 	_lobby = lbox.get_parent().get_parent() as Control
 	_lobby.theme = UiStyle.panel_theme()
 	_lobby_title = _title_row(lbox, "Room", 46, "房")
-	lbox.add_child(Ornament.new("", "Share the code with friends: 2–4 players"))
+	_lobby_seal = _lobby_title.get_parent().get_child(0) as Ornament
+	_lobby_rule = Ornament.new("", ROOM_RULE)
+	lbox.add_child(_lobby_rule)
 	# Two columns: the room's players and settings, and the fighter select.
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 20)
@@ -3963,6 +4188,11 @@ func _build_ui() -> void:
 	_build_room_extras(lbox)
 	lbox.add_child(Ornament.new())
 	_caption(lbox, "Settings")
+	var format := HBoxContainer.new()
+	format.add_theme_constant_override("separation", 6)
+	format.add_child(_mode_picker)
+	format.add_child(_stock_picker)
+	lbox.add_child(format)
 	_arena_select = ArenaPicker.new()
 	_arena_select.chosen.connect(func(id: String) -> void:
 		_sfx.play("ui_click", -3.0)
@@ -3974,7 +4204,6 @@ func _build_ui() -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_twists(on))
 	lbox.add_child(_twists_check)
-	lbox.add_child(_teams_button)
 	# Start sits at the foot of the column, the one big gold thing on the screen.
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4011,6 +4240,13 @@ func _build_ui() -> void:
 	_hud_rows.position = Vector2(12, 8)
 	_hud_rows.add_theme_constant_override("separation", 14)
 	_hud.add_child(_hud_rows)
+	_course_score = _label(_hud, "", 23)
+	_course_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_course_score.position = Vector2(18, 98)
+	_course_score.add_theme_color_override("font_color", UiStyle.CREAM)
+	_course_score.add_theme_color_override("font_outline_color", UiStyle.INK)
+	_course_score.add_theme_constant_override("outline_size", 8)
+	_course_score.visible = false
 	# Top right, clear of the row of Balance gauges on the left: Round, Arena, clock.
 	_plaque = HudPlaque.new()
 	_hud.add_child(_plaque)
@@ -4028,11 +4264,12 @@ func _build_ui() -> void:
 	_charge_bar.offset_left = -160
 	_charge_bar.offset_right = 160
 	_hud.add_child(_charge_bar)
-	_sig_label = _label(_hud, "", 21)
-	_sig_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_sig_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_sig_label.offset_top = -112
-	_sig_label.offset_bottom = -78
+	_projectile_mark = ColorRect.new()
+	_projectile_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_projectile_mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_charge_bar.add_child(_projectile_mark)
+	_sig_icon = SignatureCooldown.new()
+	_hud.add_child(_sig_icon)
 	_flash_rect = ColorRect.new()
 	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4069,6 +4306,16 @@ func _build_ui() -> void:
 	help.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hud.add_child(help)
 	_refresh_prompts()
+	_tour_label = _label(_hud, "", 20)
+	_tour_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_tour_label.offset_left = -360
+	_tour_label.offset_right = 360
+	_tour_label.offset_top = 82
+	_tour_label.offset_bottom = 116
+	_tour_label.visible = false
+	_tutorial_dialogue = TutorialDialogue.new()
+	_tutorial_dialogue.visible = false
+	_hud.add_child(_tutorial_dialogue)
 
 	# After a match: Rematch, Change fighter, Leave.
 	_rematch = RematchPanel.new()
@@ -4109,22 +4356,51 @@ func _rebuild_hud_rows() -> void:
 func _update_hud() -> void:
 	if _prompt_revision != InputPrompts.revision:
 		_refresh_prompts()
+	var ft := float(latest["ft"])
+	var ringouts: Dictionary = latest.get("ringouts", {})
+	var stock_counts: Dictionary = latest.get("stocks", {})
 	for fa in latest["f"]:
 		var id := int(fa[0])
 		if _balance_bars.has(id):
 			var gauge: BalanceGauge = _balance_bars[id]
 			var out := int(fa[9]) == Fighter.State.FALLING or int(fa[9]) == Fighter.State.OUT
+			var respawn_delay := Rules.GOLF_FU_RESPAWN_TIME if _hazard is GolfFu else Rules.STOCK_RESPAWN_TIME
+			var return_in := ceili(maxf(0.0, respawn_delay - (ft - float(ringouts[id])) - 0.0001)) if ringouts.has(id) else 0
+			gauge.set_stocks(int(stock_counts.get(id, -1)), return_in)
 			gauge.set_value(float(fa[12]), out)
 	var ph := int(latest["ph"])
 	var pt := float(latest["pt"])
-	var ft := float(latest["ft"])
 	var rn := int(latest["rn"])
+	var golf := bool(latest.get("golf", false))
+	var course: Dictionary = latest.get("fu", {})
+	var battle_golf := not course.is_empty()
+	_course_score.visible = battle_golf
 	var twist := ""
-	if _twists.kind != "":
+	if battle_golf:
+		twist = "Race to the cup"
+		var strokes: Dictionary = course["strokes"]
+		var time_left := ceili(maxf(0.0, Rules.GOLF_FU_TIME_LIMIT - ft))
+		_course_score.text = "%d shots  ·  %ds left" % [int(strokes.get(my_id, 0)), time_left]
+		if ringouts.has(my_id):
+			var remaining := ceili(maxf(0.0, Rules.GOLF_FU_RESPAWN_TIME - (ft - float(ringouts[my_id]))))
+			_course_score.text += "  ·  Back in %d" % remaining
+	elif golf:
+		var score: Array = latest.get("tws", [0, 0])
+		twist = "Red %d   ·   Jade %d" % [int(score[0]), int(score[1])]
+	elif _twists.kind != "":
 		twist = "%s  %ds" % [Rules.TWISTS[_twists.kind]["title"], ceili(_twists.time_left)]
-	_plaque.set_info(rn, String(Rules.ARENAS[Rules.clean_arena(_arena_id)]["title"]), int(ft),
-		bool(latest["sd"]), twist)
+	var arena_title := "Gong Golf" if golf else String(Rules.ARENAS.get(_arena_id, {"title": "Dojo"})["title"])
+	if battle_golf:
+		arena_title = String(Rules.GOLF_FU_COURSES[_arena_id]["title"])
+	_plaque.set_info(rn, arena_title, int(ft),
+		bool(latest["sd"]), twist, battle_golf)
 	match ph:
+		RoundSim.Phase.COUNTDOWN when bool(latest.get("pr", false)):
+			_banner.show_round("TRAINING", "练", "Nobody wins: whoever is rung out stands again", ceili(Rules.COUNTDOWN - pt))
+		RoundSim.Phase.COUNTDOWN when golf:
+			_banner.show_round("GONG GOLF", "锣", "Hit the other team's gong. First to 3.", ceili(Rules.COUNTDOWN - pt))
+		RoundSim.Phase.COUNTDOWN when battle_golf:
+			_banner.show_round(arena_title.to_upper(), UiStyle.numeral(rn), "Race to the cup. Shove rivals off.", ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN:
 			var point := _match_point()
 			var final := point.size() >= 2
@@ -4135,6 +4411,19 @@ func _update_hud() -> void:
 				_banner.show_sudden_death()
 			else:
 				_banner.clear()
+		RoundSim.Phase.OVER when battle_golf:
+			var winners: Array = course["winners"]
+			var names := PackedStringArray()
+			for id in winners:
+				names.append(_tag_name(int(id)))
+			var hole_winner := int(latest["w"])
+			var result := "wins the hole" if bool(course["holed"]) else "wins by finishing closest"
+			if names.size() == 1:
+				result = "wins the course"
+			elif names.size() > 1:
+				result = "tie for first"
+			_banner.show_result(" & ".join(names) if not names.is_empty() else _tag_name(hole_winner), UiStyle.GOLD_LIGHT,
+				result, "胜", not winners.is_empty(), _course_totals(course))
 		RoundSim.Phase.OVER:
 			var mt := int(latest.get("mt", Rules.NO_TEAM))
 			var wt := int(latest.get("wt", Rules.NO_TEAM))
@@ -4147,21 +4436,17 @@ func _update_hud() -> void:
 			elif bool(latest["d"]):
 				_banner.show_result("", Color.WHITE, "Draw! The Round replays", "平", false)
 			elif wt != Rules.NO_TEAM:
-				_banner.show_result(TeamStyle.team_name(wt), TeamStyle.color(wt), "wins the round", "胜", false)
+				_banner.show_result(TeamStyle.team_name(wt), TeamStyle.color(wt),
+					"scores!" if golf else "wins the round", "胜", false)
 			else:
 				var w := int(latest["w"])
 				_banner.show_result(_tag_name(w), _color_of(w), "wins the round", "胜", false)
 	_update_name_tags()
 	_maybe_text_shot(ph, ft, rn)
-	if me != null and not me.signature().is_empty():
-		var sig_name := String(me.signature()["name"])
-		var sig_key := InputPrompts.label("signature")
-		_sig_label.text = "%s  ·  %s" % [sig_key, sig_name] if me.can_signature() \
-			else "%s  ·  %s  %.1fs" % [sig_key, sig_name, me.sig_cooldown]
-		_sig_label.add_theme_color_override("font_color", UiStyle.JADE_LIGHT if me.can_signature() else UiStyle.CREAM)
-		_sig_label.modulate = Color.WHITE if me.can_signature() else Color(1, 1, 1, 0.6)
-	else:
-		_sig_label.text = ""
+	_sig_icon.visible = me != null and not me.signature().is_empty() and _director == null
+	if _sig_icon.visible:
+		_sig_icon.set_signature(me.animal, me.sig_cooldown, float(me.signature().get("cooldown", 0.0)),
+			me.can_signature(), InputPrompts.label("signature"))
 	_charge_bar.visible = me != null and me.state == Fighter.State.CHARGING
 	if me != null:
 		_charge_bar.value = me.charge
@@ -4172,7 +4457,30 @@ func _update_hud() -> void:
 		_cut_hint.text = "%s  ·  FLASH CUT" % InputPrompts.label("dodge").to_upper() if ready \
 			else "FLASH CUT  %.1fs" % me.dodge_cooldown
 		_cut_hint.modulate = Color(1, 1, 1, 0.75 + 0.25 * sin(_match_time * 14.0)) if ready else Color(1, 1, 1, 0.5)
-		_sig_label.text = ""  # the hint sits where the Signature line does
+	elif _charge_bar.visible:
+		var charge_time := me.stat("charge_time")
+		var width := Rules.PROJECTILE_WINDOW / charge_time
+		_projectile_mark.anchor_left = Rules.PROJECTILE_CHARGE - width
+		_projectile_mark.anchor_right = Rules.PROJECTILE_CHARGE + width
+		var sweet := Rules.projectile_ready(me.charge, charge_time)
+		_projectile_mark.color = Color("c7ffe6") if sweet else Color("4bbb99")
+		_cut_hint.visible = sweet
+		_cut_hint.text = "Release  ·  %s" % ChargeProjectileFx.title(me.animal)
+		_cut_hint.modulate = Color.WHITE
+	if me != null and me.state == Fighter.State.LEDGE:
+		_cut_hint.visible = true
+		var prompt := "RELEASE, THEN PRESS" if me.prev_dodge else "PRESS"
+		_cut_hint.text = "%s %s TO CLIMB  ·  %.1fs" % [prompt, InputPrompts.label("dodge").to_upper(),
+			maxf(0.0, Rules.LEDGE_HANG_TIME - me.state_time)]
+		_cut_hint.modulate = Color.WHITE
+
+
+func _course_totals(course: Dictionary) -> String:
+	var players := PackedStringArray()
+	var totals: Dictionary = course["totals"]
+	for id: int in totals:
+		players.append("%s %d" % [_tag_name(id), int(totals[id])])
+	return "  ·  ".join(players)
 
 
 ## --text-shots <dir> (debugging, needs a window): save each Round banner
@@ -4293,6 +4601,7 @@ func _refresh_prompts() -> void:
 		_key_help(InputPrompts.labels("dodge"), "Dodge"),
 		_key_help(InputPrompts.labels("parry"), "Parry"),
 		_key_help(InputPrompts.labels("signature"), "Signature"),
+		_key_help(InputPrompts.label("sprint"), "Sprint"),
 		_key_help(InputPrompts.label("pause"), "menu")])
 	_help.text = "[center]%s[/center]" % "   ·   ".join(entries)
 
@@ -4332,12 +4641,10 @@ func _splat_fx(victim: int, data: Dictionary) -> void:
 ## Whether losing this fighter leaves at most one side (a fighter, or a team) in the Round.
 func _ends_round(victim: int, data: Dictionary) -> bool:
 	var sides := {}
-	for fa in data["f"]:
-		var id := int(fa[0])
-		var state := int(fa[9])
-		if id != victim and state != Fighter.State.FALLING and state != Fighter.State.OUT:
-			sides[_team_of(id) if _teams_on() else id] = true
-	return sides.size() <= 1
+	if _teams_on():
+		for p: Dictionary in room.get("players", []):
+			sides[int(p["id"])] = int(p["team"])
+	return SplatCue.ends_round(victim, data, sides)
 
 
 ## How fast a fighter is flying across the ground in this snapshot (m/s).
@@ -4463,6 +4770,11 @@ func _label(parent: Node, text: String, size: int) -> Label:
 
 # --- Teams and bots (glossary: Team) -------------------------------------------
 
+## Whether the Room is a training Room (ADR 0012).
+func _training_on() -> bool:
+	return bool(room.get("training", false))
+
+
 func _teams_on() -> bool:
 	return bool(room.get("teams", false))
 
@@ -4493,8 +4805,7 @@ func _teams_ready() -> bool:
 	return seen.size() >= Rules.TEAM_COUNT
 
 
-## The Room list (with team switching), Add bot / Remove bot and the Teams
-## mode switch, which _build_ui places beside Wacko mode.
+## The Room list, bot controls and the match format selectors.
 func _build_room_extras(parent: Control) -> void:
 	_roster = RoomRoster.new()
 	_roster.team_clicked.connect(func(id: int, team: int) -> void:
@@ -4528,14 +4839,33 @@ func _build_room_extras(parent: Control) -> void:
 	_style_small_quiet(_remove_bot_button)
 	_juicy(_remove_bot_button)
 	row.add_child(_remove_bot_button)
-	_teams_button = Button.new()
-	_teams_button.toggle_mode = true
-	_teams_button.tooltip_text = "Teams 2v2: Red against Jade, teammates cannot hit each other"
-	_teams_button.toggled.connect(func(on: bool) -> void:
+	_dummy_button = Button.new()
+	_dummy_button.tooltip_text = "What the training dummy does: click to change"
+	_dummy_button.pressed.connect(func() -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.set_teams(on))
-	_style_small_quiet(_teams_button)
-	_juicy(_teams_button)
+		var modes := Rules.DUMMY_MODES
+		var i := modes.find(String(room.get("dummy", modes[0])))
+		Net.set_training(modes[(i + 1) % modes.size()]))
+	_style_small_quiet(_dummy_button)
+	_juicy(_dummy_button)
+	row.add_child(_dummy_button)
+	_mode_picker = OptionButton.new()
+	_mode_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mode_picker.tooltip_text = "Match mode"
+	for title in ["Free-for-all", "Teams 2v2", "Gong Golf", "Golf-Fu"]:
+		_mode_picker.add_item(title)
+	_mode_picker.item_selected.connect(func(index: int) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_mode(Rules.MATCH_MODES[index]))
+	_style_small_quiet(_mode_picker)
+	_stock_picker = OptionButton.new()
+	_stock_picker.tooltip_text = "Stocks each fighter starts with every Round"
+	for count in range(Rules.MIN_STOCKS, Rules.MAX_STOCKS + 1):
+		_stock_picker.add_item("%d %s" % [count, "Stock" if count == 1 else "Stocks"], count)
+	_stock_picker.item_selected.connect(func(index: int) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_stocks(_stock_picker.get_item_id(index)))
+	_style_small_quiet(_stock_picker)
 
 
 ## UiStyle's quiet button, a little smaller, faded out when disabled.
@@ -4564,12 +4894,25 @@ func _style_small_quiet(b: Button) -> void:
 
 
 func _refresh_room_buttons() -> void:
+	var training := _training_on()
+	var mode := String(room.get("mode", Rules.MODE_TEAMS if _teams_on() else Rules.MODE_FREE_FOR_ALL))
+	var golf := mode in [Rules.MODE_GONG_GOLF, Rules.MODE_GOLF_FU]
+	_add_bot_button.visible = not training
+	_remove_bot_button.visible = not training
+	_mode_picker.visible = not training
+	_stock_picker.visible = not training and not golf
+	_twists_check.visible = not training and not golf
+	_arena_select.visible = not golf
+	_dummy_button.visible = training
+	if training:
+		_dummy_button.text = "Dummy:  %s" % String(Rules.DUMMY_MODE_TITLES.get(String(room.get("dummy", "")), "?"))
 	var players: Array = room.get("players", [])
 	var bots := players.filter(func(p: Dictionary) -> bool: return bool(p.get("bot", false))).size()
 	_add_bot_button.disabled = players.size() >= Rules.MAX_PLAYERS
 	_remove_bot_button.disabled = bots == 0
-	_teams_button.set_pressed_no_signal(_teams_on())
-	_teams_button.text = "Mode:  Teams 2v2  (Red vs Jade)" if _teams_on() else "Mode:  Free-for-all"
+	_mode_picker.select(maxi(0, Rules.MATCH_MODES.find(mode)))
+	var stock_count := int(room.get("stocks", Rules.DEFAULT_STOCKS))
+	_stock_picker.select(_stock_picker.get_item_index(stock_count))
 
 
 ## Dev and playtest flags, sent once on entering a Room: --add-bots N adds N

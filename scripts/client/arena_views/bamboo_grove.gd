@@ -178,6 +178,9 @@ func on_event(ev: Dictionary) -> void:
 		var d := Vector2(float(ev["dx"]), float(ev["dz"]))
 		if d.length_squared() > 0.0001:
 			_hit_dir[i] = d.normalized()
+		if bool(ev.get("returned", false)):
+			_felled[i] = 0.0
+			_wake_t[i] = Rules.STALK_WAKE_DELAY + 0.7
 
 
 func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta: float) -> void:

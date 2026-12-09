@@ -91,7 +91,7 @@ func swept(sim: RoundSim, by: Fighter, reach: float, half_arc_deg: float, width:
 		if is_hole(i) or skip.has(i):
 			continue
 		var c: Vector2 = Rules.ICE_THIN_SPOTS[i]
-		if not LooseProps._in_sweep(at, by.facing, c, Rules.ICE_THIN_RADIUS, reach, half_arc_deg, width):
+		if not Hazard.in_sweep(at, by.facing, c, Rules.ICE_THIN_RADIUS, reach, half_arc_deg, width):
 			continue
 		done[i] = true
 		_crack(sim, i, amount, by.id, c - at)
@@ -183,7 +183,7 @@ func _run_cracks(sim: RoundSim) -> void:
 		run_left[i] = maxf(0.0, run_left[i] - Rules.DT)
 		var by: Fighter = sim.fighters.get(run_by[i])
 		var to: Fighter = sim.fighters.get(run_to[i])
-		if by != null and not PropAwakening.is_opponent(sim, by, to):
+		if by != null and not PropAwakening.can_target(sim, by, to):
 			to = PropAwakening.nearest_opponent(sim, by, run_pos[i])
 			run_to[i] = to.id if to != null else 0
 		if to != null:
@@ -199,6 +199,14 @@ func _run_cracks(sim: RoundSim) -> void:
 					continue  # jumped the crack
 				if Vector2(f.pos.x, f.pos.z).distance_to(run_pos[i]) > Rules.ICE_WAKE_REACH + f.stat("radius") * 0.5:
 					continue
+				if f.is_parrying():
+					var target := PropAwakening.parry(sim, f, by, run_pos[i], "ice", i)
+					run_by[i] = f.id
+					run_to[i] = target.id if target != null else 0
+					var dir := PropAwakening.return_direction(run_pos[i], target, -run_vel[i])
+					run_vel[i] = dir * Rules.ICE_WAKE_SPEED
+					run_left[i] = Rules.ICE_WAKE_TIME
+					break
 				f.drain_balance(Rules.ICE_WAKE_DRAIN)
 				f.launch(Vector3(0.0, Rules.ICE_WAKE_LIFT, 0.0))  # a rooted Crane is frozen all the same
 				sim.events.append({"t": "ice_freeze", "i": i, "id": f.id, "by": by.id, "x": f.pos.x, "z": f.pos.z})

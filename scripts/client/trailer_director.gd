@@ -121,7 +121,7 @@ func _ready() -> void:
 ## The trailer shows the fight, not the controls: no gauges, plaque, charge
 ## bar or key help, and no name tags.
 func _hide_hud() -> void:
-	for n: Control in [client._hud_rows, client._plaque, client._charge_bar, client._sig_label, client._cut_hint]:
+	for n: Control in [client._hud_rows, client._plaque, client._charge_bar, client._sig_icon, client._cut_hint]:
 		n.visible = false
 		n.modulate.a = 0.0
 	for c in client._hud.get_children():

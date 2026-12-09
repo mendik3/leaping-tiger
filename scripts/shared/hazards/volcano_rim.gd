@@ -142,7 +142,7 @@ func swept(sim: RoundSim, by: Fighter, reach: float, half_arc_deg: float, width:
 		if not is_solid(i) or skip.has(i):
 			continue
 		var c: Vector2 = Rules.VOLCANO_ROCK_SPOTS[i]
-		if not LooseProps._in_sweep(at, by.facing, c, Rules.VOLCANO_ROCK_RADIUS, reach, half_arc_deg, width):
+		if not Hazard.in_sweep(at, by.facing, c, Rules.VOLCANO_ROCK_RADIUS, reach, half_arc_deg, width):
 			continue
 		done[i] = true
 		_crack(sim, i, amount, by.id, c - at)
@@ -274,7 +274,7 @@ func _roll_rocks(sim: RoundSim) -> void:
 			continue
 		var by: Fighter = sim.fighters.get(roll_by[i])
 		var to: Fighter = sim.fighters.get(roll_to[i])
-		if by != null and not PropAwakening.is_opponent(sim, by, to):
+		if by != null and not PropAwakening.can_target(sim, by, to):
 			to = PropAwakening.nearest_opponent(sim, by, rock_pos[i])
 			roll_to[i] = to.id if to != null else 0
 		if to != null:
@@ -290,7 +290,15 @@ func _roll_rocks(sim: RoundSim) -> void:
 			if f.pos.y > Rules.SWING_MAX_HEIGHT_DIFF:
 				continue
 			if Vector2(f.pos.x, f.pos.z).distance_to(rock_pos[i]) <= Rules.VOLCANO_ROCK_RADIUS + f.stat("radius"):
-				_burst(sim, i)
+				if f.is_parrying():
+					var target := PropAwakening.parry(sim, f, by, rock_pos[i], "rock", i)
+					roll_by[i] = f.id
+					roll_to[i] = target.id if target != null else 0
+					var dir := PropAwakening.return_direction(rock_pos[i], target, -roll_vel[i])
+					roll_vel[i] = dir * Rules.VOLCANO_ROCK_WAKE_SPEED
+					fuse_at[i] = sim.fight_time
+				else:
+					_burst(sim, i)
 				break
 
 

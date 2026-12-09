@@ -51,6 +51,25 @@ func test_walking_and_dodging_target() -> void:
 	t.done()
 
 
+func test_parry_sends_frost_crack_back() -> void:
+	var s := _lined()
+	var f2: Fighter = s.fighters[2]
+	Kit.dodge(s, 1, Vector2.RIGHT, 4)
+	var tip_positions: Array = s.hazard.get("run_pos")
+	var contact := Rules.ICE_WAKE_REACH + f2.stat("radius") * 0.5
+	for k in 30:
+		if Kit.flat(f2).distance_to(tip_positions[0]) <= contact + 0.75:
+			break
+		s.step({})
+	var evs := Kit.run(s, {2: Kit.parry()}, 40)
+	var returns := Kit.of(evs, "prop_parry", "ice")
+	t.check(returns.size() == 1 and int(returns[0]["to"]) == 1, "the Parry sends the frost crack back at the sender")
+	var frozen := Kit.of(evs, "ice_freeze")
+	t.check(frozen.size() == 1 and int(frozen[0]["id"]) == 1 and int(frozen[0]["by"]) == 2,
+		"only the sender is frozen by the returned crack")
+	t.done()
+
+
 func test_signature_dash_teammate_and_cooldown() -> void:
 	print("frozen pond thin ice: a Rolling Ball wakes it; Teams: the crack passes the teammate; cooldown")
 	var mate := Vector3(_c().x + 1.8, 0, _c().y)

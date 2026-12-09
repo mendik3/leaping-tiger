@@ -95,6 +95,82 @@ func clear() -> void:
 
 # --- What each signature looks like -----------------------------------------
 
+## A short, animal-specific anticipation cue. These are visual only and use
+## the same transient effect system as the existing Signature impacts.
+func _signature_flourish(animal: String, ground: Vector3, facing: Vector2) -> void:
+	var forward := _v3(facing)
+	var tint: Color = TINTS.get(animal, Color.WHITE)
+	match animal:
+		"panda":
+			_wave(ground, facing, 1.5, 360.0, FLOUR, 0.4, 0.25)
+			_ink(ground, facing, 5, 1.1, 360.0, 0.7)
+		"bear":
+			_wave(ground, facing, 1.7, 240.0, WATER, 0.4, 0.2)
+			_spray(ground + Vector3.UP, facing, 12, 65.0, WATER)
+		"rhino":
+			_chunks(ground, 10, 4.0, STONE, 0.55)
+			_wave(ground, facing, 1.6, 360.0, tint, 0.3, 0.25)
+		"elephant":
+			_gust(ground, facing, 3.0, 70.0, 8, WATER)
+			_notes(ground, facing, 3.0, 70.0, 5)
+		"tiger":
+			_tiger_burst(ground, facing)
+			_lines(ground + Vector3.UP * 0.6, -forward, 6, 1.3, 0.55, 0.2, tint)
+		"monkey":
+			_hairs(ground + Vector3.UP, 8)
+			_wave(ground, facing, 1.4, 360.0, HAIR, 0.35, 0.2)
+		"crane":
+			_petals(ground + Vector3.UP, 8, 1.8)
+			_wave(ground, facing, 1.8, 360.0, PETAL, 0.45, 0.16)
+		"kangaroo":
+			_lines(ground + forward * 0.7 + Vector3.UP, forward, 8, 1.0, 0.45, 0.18, GLOVE)
+			_wave(ground, facing, 1.3, 120.0, GLOVE, 0.3, 0.22)
+		"rabbit":
+			_chunks(ground, 7, 2.8, DIRT, 0.5)
+			_wave(ground, facing, 1.4, 360.0, JADE, 0.4, 0.18)
+		"mouse":
+			_chunks(ground + Vector3.UP * 0.2, 8, 2.0, CHEESE, 0.35)
+			_wave(ground, facing, 1.2, 360.0, CHEESE, 0.3, 0.2)
+		"frog":
+			_lines(ground + Vector3.UP, forward, 7, 1.5, 0.4, 0.2, PADDLE_RED)
+			_wave(ground, facing, 1.0, 360.0, BALL, 0.3, 0.2)
+		"duck":
+			_feathers(ground + Vector3.UP, 8, CANOPY.lightened(0.35), 0.14)
+			_wave(ground, facing, 1.7, 360.0, CANOPY, 0.4, 0.2)
+
+
+## A small, readable accent at the actual victim, distinct from the move's
+## larger launch/landing effects. Multi-hit attacks keep this deliberately brief.
+func contact(animal: String, at: Vector3, direction: Vector2) -> void:
+	var ground := Vector3(at.x, 0.0, at.z)
+	var forward := _v3(direction.normalized() if direction.length_squared() > 0.01 else Vector2(0, -1))
+	match animal:
+		"panda":
+			_dust(at + Vector3.UP * 0.5, 8, 2.4, FLOUR, 0.6, 0.35, 0.35)
+		"bear":
+			_spray(at + Vector3.UP * 0.7, direction, 8, 100.0, WATER)
+		"rhino":
+			_chunks(ground, 7, 4.0, STONE, 0.5)
+		"elephant":
+			_notes(at, direction, 1.5, 70.0, 4)
+		"tiger":
+			_tiger_burst(ground, direction)
+		"monkey":
+			_hairs(at + Vector3.UP * 0.7, 8)
+		"crane":
+			_petals(at + Vector3.UP * 0.7, 8, 2.0)
+		"kangaroo":
+			_lines(at + Vector3.UP * 0.8, forward, 6, 0.8, 0.3, 0.16, GLOVE)
+		"rabbit":
+			_notes(at, direction, 1.4, 100.0, 4)
+		"mouse":
+			_chunks(at, 5, 1.8, CHEESE, 0.3)
+		"frog":
+			_lines(at + Vector3.UP * 0.8, forward, 6, 0.9, 0.3, 0.16, PADDLE_RED)
+		"duck":
+			_feathers(at + Vector3.UP * 0.7, 6, CANOPY.lightened(0.35), 0.12)
+
+
 ## A signature starts: its character over the fighter, plus the burst of a
 ## start Shockwave (Crane, Duck), a launch (Rhino, Tiger, Rabbit) or the Monkey
 ## vanishing in a puff of smoke, hairs and leaves.
@@ -103,6 +179,7 @@ func start(animal: String, at: Vector3, facing: Vector2, head_top: float) -> Dic
 	var tint: Color = TINTS.get(animal, Color.WHITE)
 	_glyph(String(LIGHT_GLYPHS.get(animal, GLYPHS.get(animal, ""))), at + Vector3(0, head_top + 1.1, 0), tint)
 	ElementFx.sig_start(self, animal, at, facing)
+	_signature_flourish(animal, ground, facing)
 	if LIGHT_GLYPHS.has(animal):
 		return _light_start(animal, ground, at, facing)
 	var w := Rules.shockwave(animal)
@@ -230,7 +307,7 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 				return _juice(0.25, 0.02, 0.25)
 			_wave(at, facing, reach, 360.0, Color(1, 1, 1, 0.95), 0.28, 0.22)
 			_wave(at, facing, wr, 360.0, tint, 0.5, 0.14, 0.04)
-			_claws(at, facing)
+			_tiger_burst(at, facing)
 			_dust(at, 24, 5.5, DUST, 0.5, 0.6, 0.5)
 			_chunks(at, 8, 5.0, STONE, 0.7)
 			return _juice(0.6, 0.06, 0.6)
@@ -712,6 +789,29 @@ func _chord_rings(at: Vector3, facing: Vector2, radius: float, n: int, delay := 
 	_dust(ground, 8 + 4 * n, 3.0 + n, DUST, 0.2, 0.45, 0.4)
 
 
+## The large note follows the same straight path and lifetime as the simulation.
+func music_note_start(id: int, at: Vector3, direction: Vector2) -> void:
+	music_note_stop(id)
+	var node := MeshInstance3D.new()
+	node.mesh = _note_mesh(true)
+	var mat := _unshaded(Color("ffd45a"))
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.no_depth_test = true
+	node.material_override = mat
+	node.scale = Vector3.ONE * 1.4
+	node.position = at + Vector3.UP
+	add_child(node)
+	_live.append({"node": node, "age": 0.0, "life": 0.8, "kind": "light_projectile_note",
+		"owner": id, "p0": node.position, "v": Vector3(direction.x, 0, direction.y) * float(Rules.signature("elephant")["note_speed"])})
+
+
+func music_note_stop(id: int) -> void:
+	for i in range(_live.size() - 1, -1, -1):
+		if String(_live[i].get("kind", "")) == "light_projectile_note" and int(_live[i].get("owner", 0)) == id:
+			(_live[i]["node"] as Node3D).queue_free()
+			_live.remove_at(i)
+
+
 ## One music note (a quaver, or two beamed ones) flying from at with velocity
 ## v, wobbling, turned to face the camera, fading out.
 func _note(at: Vector3, v: Vector3, color: Color, delay: float, beamed := false) -> void:
@@ -817,6 +917,8 @@ func _update_light(e: Dictionary, age: float, p: float) -> void:
 	var mat: StandardMaterial3D = e.get("mat")
 	var alpha := float(e.get("alpha", 1.0))
 	match String(e["kind"]):
+		"light_projectile_note":
+			node.position = (e["p0"] as Vector3) + (e["v"] as Vector3) * age
 		"light_note":
 			var drag := 2.5
 			var v: Vector3 = e["v"]
@@ -944,20 +1046,11 @@ func _ink(at: Vector3, facing: Vector2, n: int, length: float, arc: float, life:
 	_strokes(items, Color(INK, 0.85), life)
 
 
-## Three parallel claw rakes in front of the landing tiger.
-func _claws(at: Vector3, facing: Vector2) -> void:
-	var d := _v3(facing)
-	var side := Vector3(-d.z, 0, d.x)
-	var items: Array[Dictionary] = []
-	for i in 3:
-		var p := Vector3(at.x, FLOOR_Y, at.z) + d * 0.5 + side * (float(i) - 1.0) * 0.38
-		items.append({"p": p, "d": (d + side * (float(i) - 1.0) * 0.12).normalized(), "len": 2.2, "w": 0.24})
-	_strokes(items, Color(INK, 0.9), 1.3)
-	var glow: Array[Dictionary] = []
-	for i in 3:
-		var p := Vector3(at.x, FLOOR_Y + 0.01, at.z) + d * 0.6 + side * (float(i) - 1.0) * 0.38
-		glow.append({"p": p, "d": (d + side * (float(i) - 1.0) * 0.12).normalized(), "len": 1.9, "w": 0.09})
-	_strokes(glow, Color(1.0, 0.6, 0.15, 0.95), 0.6, true)
+## Tig-Hu lands with a clean amber ripple and brief sparks instead of floor scars.
+func _tiger_burst(at: Vector3, facing: Vector2) -> void:
+	var ground := Vector3(at.x, 0.0, at.z)
+	_wave(ground, facing, 1.25, 360.0, Color(1.0, 0.68, 0.25, 0.75), 0.34, 0.16)
+	_lines(ground + Vector3.UP * 0.35, _v3(facing), 5, 0.7, 0.45, 0.18, Color(1.0, 0.78, 0.4, 0.8))
 
 
 ## A brush stroke along the floor from a to b (a dash's path).

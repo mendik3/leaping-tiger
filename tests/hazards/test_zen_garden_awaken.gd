@@ -160,7 +160,7 @@ func test_dodge_and_parry_against_an_awake_stone() -> void:
 	var parried := false
 	for k in 40:
 		var close := st.pos[0].distance_to(Kit.flat(f2)) < 1.9
-		s.step({2: Kit.frame(Vector2.ZERO, Vector2(-1, 0), false, false) if not close else _parry()})
+		s.step({2: Kit.frame(Vector2.ZERO, Vector2(-1, 0), false, false) if not close else Kit.parry()})
 		for ev: Dictionary in s.events:
 			if String(ev["t"]) == "prop_parry":
 				parried = true
@@ -169,12 +169,6 @@ func test_dodge_and_parry_against_an_awake_stone() -> void:
 	t.check(parried, "fighter 2 parried the stone")
 	t.check(st.is_awake(0) and st.wake_by[0] == 2 and st.wake_to[0] == 1, "now it rolls for fighter 2, at fighter 1")
 	t.done()
-
-
-func _parry() -> InputFrame:
-	var f := InputFrame.new()
-	f.parry = true
-	return f
 
 
 func test_stone_cooldown() -> void:

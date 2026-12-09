@@ -11,6 +11,8 @@ extends SceneTree
 const HAZARD_TESTS := "res://tests/hazards"
 ## Rollback netcode tests (ADR 0011), run the same way as the hazard suites.
 const NET_TESTS := "res://tests/net"
+## Training's practice mode (ADR 0012).
+const PRACTICE_TESTS := "res://tests/practice"
 
 ## Keeps hazard suites alive: a Callable alone does not hold its object.
 var _suites: Array[Object] = []
@@ -244,10 +246,10 @@ func done() -> void:
 	_done += 1
 
 
-## Every test_* method of every script in tests/hazards/ and tests/net/.
+## Every test_* method of every script in tests/hazards/, tests/net/ and tests/practice/.
 func _hazard_tests() -> Array[Callable]:
 	var out: Array[Callable] = []
-	for dir: String in [HAZARD_TESTS, NET_TESTS]:
+	for dir: String in [HAZARD_TESTS, NET_TESTS, PRACTICE_TESTS]:
 		out.append_array(_suite_tests(dir))
 	return out
 
@@ -356,6 +358,9 @@ func test_walk_off_edge_is_ringout() -> void:
 	for i in 30:
 		sim.step({1: frame(Vector2(1, 0))})
 	var f: Fighter = sim.fighters[1]
+	check(f.is_in() and not sim.ringout_times.has(1), "off-stage fighter has time to recover")
+	for i in 60:
+		sim.step({})
 	check(sim.ringout_times.has(1), "ring-out recorded")
 	check(not f.is_in(), "fighter is no longer in the round")
 	for i in 60:
@@ -509,7 +514,7 @@ func test_hit_drains_balance_and_it_recovers() -> void:
 	for i in int(1.0 * Rules.TICK_RATE):
 		f.step(frame(), Rules.DT, 1000.0)
 	check(is_equal_approx(f.balance, after_hit), "no recovery right after a hit")
-	for i in int(3.0 * Rules.TICK_RATE):
+	for i in int((Rules.BALANCE_REGEN_DELAY + 1.0) * Rules.TICK_RATE):
 		f.step(frame(), Rules.DT, 1000.0)
 	check(f.balance > after_hit, "balance recovers later")
 	done()
@@ -520,7 +525,7 @@ func test_last_standing_wins_after_window() -> void:
 	var sim := fight(Vector3(8.95, 0, 0), Vector3(-3, 0, 0))
 	sim.step({1: frame(Vector2(1, 0))})
 	check(sim.phase == RoundSim.Phase.FIGHT, "round not decided at the instant of the ring-out")
-	for i in int(Rules.DRAW_WINDOW * Rules.TICK_RATE) + 2:
+	for i in 100:
 		sim.step({})
 	check(sim.phase == RoundSim.Phase.OVER and sim.winner == 2 and not sim.is_draw, "fighter 2 wins")
 	done()
@@ -532,6 +537,8 @@ func test_simultaneous_ringout_is_draw() -> void:
 	sim.step({1: frame(Vector2(1, 0))})
 	for i in 8:  # fighter 2 walks off ~0.27s later
 		sim.step({2: frame(Vector2(-1, 0))})
+	for i in 100:
+		sim.step({})
 	check(sim.phase == RoundSim.Phase.OVER and sim.is_draw, "round is a draw")
 	check(sim.winner == RoundSim.NO_WINNER, "nobody wins a draw")
 	done()
@@ -1302,8 +1309,8 @@ func test_sig_elephant_monsoon_pushes_and_lays_a_puddle() -> void:
 	check(flat(t.vel).length() > old + 0.5, "harder than the old Trumpet (%.1f vs %.1f m/s)" % [flat(t.vel).length(), old])
 	check(is_equal_approx(t.balance, Rules.BALANCE_MAX), "its balance is untouched")
 	var pd: Array = sim.hazard.puddles
-	check(pd.size() == 1 and Vector2(float(pd[0][0]), float(pd[0][1])).is_equal_approx(Vector2(0, -float(s["puddle_at"])))
-		and is_equal_approx(float(pd[0][2]), float(s["puddle_radius"])), "a puddle lies where the blast lands (%s)" % str(pd))
+	check(pd.size() == 3 and Vector2(float(pd[1][0]), float(pd[1][1])).is_equal_approx(Vector2(0, -float(s["puddle_at"])))
+		and is_equal_approx(float(pd[1][2]), float(s["puddle_radius"])), "a puddle lies where the blast lands (%s)" % str(pd))
 	check(sim.hazard.slippery(Vector3(0, 0, -float(s["puddle_at"]))) and not sim.hazard.slippery(Vector3(0, 0, 3)),
 		"slippery in it, not elsewhere")
 	run(sim, int(float(s["puddle_time"]) * Rules.TICK_RATE) + 1)
@@ -1362,7 +1369,7 @@ func test_puddle_sync_and_prediction_replay() -> void:
 	var client_hz := Hazard.make(String(snap["a"]))
 	client_hz.apply_array(snap["hz"])
 	client_hz.apply_puddles(snap["pd"])
-	check(client_hz.puddles.size() == 1 and client_hz.puddles == room.sim.hazard.puddles, "the puddle is in the snapshot, exactly")
+	check(client_hz.puddles.size() == 3 and client_hz.puddles == room.sim.hazard.puddles, "the puddle is in the snapshot, exactly")
 	# The tiger (id 6) walks through the puddle: the server and its replaying client agree.
 	var inputs := random_inputs(80, 19)
 	for i in inputs.size():
@@ -1660,7 +1667,7 @@ func test_sig_monkey_walks_off_hidden_is_ringout() -> void:
 	var sim := duel("monkey", "tiger", Vector3(7.5, 0, 0), Vector3(-5, 0, 0))
 	vanish(sim)
 	var popped := false
-	for i in 40:
+	for i in 100:
 		run(sim, 1, Vector2(1, 0))
 		popped = popped or has_event(sim, "clone_pop")
 	check(sim.ringout_times.has(1), "the monkey is rung out")
@@ -1819,7 +1826,7 @@ func test_sig_dash_off_the_edge_is_ringout() -> void:
 	print("dashing off the edge is a ring-out")
 	var sim := duel("rhino", "tiger", Vector3(7, 0, 0), Vector3(-5, 0, 0))
 	use_sig(sim, Vector2(1, 0))
-	run(sim, 30)
+	run(sim, 100)
 	check(sim.ringout_times.has(1), "the rhino stampeded off the arena")
 	done()
 
@@ -2803,6 +2810,9 @@ func test_flash_cut_caught_by_a_parry() -> void:
 		parried = parried or String(ev["t"]) == "parry"
 	check(parried, "a parry event is reported")
 	check(cutter.state == Fighter.State.KNOCKBACK and cutter.vel.z > 0.0, "the cutter is stopped and thrown back")
+	var normal_parry := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, Rules.FLASH_CUT_CHARGE) * Rules.PARRY_PUSH_POWER / cutter.stat("weight")
+	check(cutter.vel.z > normal_parry * 1.2, "a parried Flash Cut knocks the cutter back harder than a normal parry")
+	check(cutter.parry_stun_left > 0.0 and not cutter.can_recover(), "the parried cutter is briefly stunned")
 	check(cutter.pos.z > p.pos.z, "it never got past the parrying fighter")
 	check(p.balance == Rules.BALANCE_MAX and p.state != Fighter.State.KNOCKBACK, "the parrying panda is untouched")
 	done()
@@ -3789,7 +3799,9 @@ func test_recovery_saves_from_a_medium_hit_at_the_edge() -> void:
 		"with it the fighter flies back and lands (x %.1f)" % f.pos.x)
 	check(f.state == Fighter.State.NORMAL and f.dodge_cooldown <= 0.0, "back on its feet, the Dodge cooled down again")
 	var low := recovery_duel(true, 10.0)
-	check(low.ringout_times.has(1), "the same hit at 10% Balance carries it off anyway")
+	for i in 90:
+		low.step({})  # Without a fresh climb input, the ledge grip eventually fails.
+	check(low.ringout_times.has(1), "a fighter who does not climb eventually falls")
 	# Lights flick back harder than heavies.
 	check(float(Rules.RECOVERY_ARCHETYPE_MULT["light"]) > float(Rules.RECOVERY_ARCHETYPE_MULT["heavy"]),
 		"lights recover harder than heavies")
@@ -3809,13 +3821,13 @@ func test_recovery_once_per_airborne_time() -> void:
 	check(f.recovery_time >= 0.0 and f.state_time >= Rules.RECOVERY_HITSTUN - 0.001,
 		"held Dodge recovers once the hitstun is over (%.2f s)" % f.state_time)
 	check(f.vel.x < 0.0 and f.vel.y > 0.0 and f.state == Fighter.State.KNOCKBACK,
-		"it dashes toward the stick with a bump up, still in its Knockback")
+		"it dashes toward the Arena centre with a bump up, still in Knockback")
 	check(f.dodge_cooldown > 0.0, "it puts the Dodge on cooldown")
 	var v := f.vel
 	f.dodge_cooldown = 0.0
 	f.step(frame(Vector2(1, 0)), Rules.DT, 1000.0)
 	f.step(frame(Vector2(1, 0), Vector2.ZERO, false, true), Rules.DT, 1000.0)
-	check(not f.can_recover() and f.vel.x < 0.0 and f.vel.x <= v.x + 0.001, "a second press in the same flight does nothing")
+	check(not f.can_recover() and is_equal_approx(f.vel.x, v.x), "a second press in the same flight does nothing")
 	var cooling := animal_fighter("tiger", Vector3.ZERO)
 	cooling.dodge_cooldown = 0.6
 	cooling.apply_hit(Vector2(1, 0), 1.0, 1.0)
@@ -4442,6 +4454,8 @@ func test_bindings_defaults_and_labels() -> void:
 		"W and Up move up")
 	check(Array(b.bindings_of(kb, "swing")) == [InputBindings.mouse(MOUSE_BUTTON_LEFT)], "left mouse swings, its second slot is empty")
 	check(b.get_binding(kb, "dodge", 0) == InputBindings.key(KEY_SPACE), "Space dodges")
+	check(b.get_binding(kb, "parry", 0) == InputBindings.key(KEY_CTRL)
+		and b.get_binding(kb, "sprint", 0) == InputBindings.key(KEY_SHIFT), "Ctrl parries and Shift sprints")
 	check(b.get_binding(pad, "swing", 0) == InputBindings.pad_axis(JOY_AXIS_TRIGGER_RIGHT), "the right trigger swings")
 	check(b.get_binding(pad, "pause", 0) == InputBindings.pad_button(JOY_BUTTON_START), "Start opens the match menu")
 	for device: int in [kb, pad]:
@@ -4491,6 +4505,15 @@ func test_bindings_save_and_load() -> void:
 	print("bindings: saved in the settings file with the rest and read back; a broken file falls back")
 	var kb := InputBindings.Device.KEYBOARD
 	var pad := InputBindings.Device.GAMEPAD
+	var legacy := ConfigFile.new()
+	legacy.set_value("keys", "parry", [InputBindings.key(KEY_SHIFT), InputBindings.mouse(MOUSE_BUTTON_RIGHT)])
+	var upgraded := InputBindings.new()
+	upgraded.load_from(legacy)
+	check(upgraded.is_default(kb), "an earlier settings file with the old default Parry gets both new defaults")
+	legacy.set_value("keys", "parry", [InputBindings.key(KEY_F), InputBindings.mouse(MOUSE_BUTTON_RIGHT)])
+	upgraded.load_from(legacy)
+	check(upgraded.get_binding(kb, "parry", 0) == InputBindings.key(KEY_F)
+		and upgraded.get_binding(kb, "sprint", 0) == InputBindings.key(KEY_SHIFT), "a custom Parry survives the new default Sprint")
 	var path := "user://test_bindings_%d.cfg" % Time.get_ticks_usec()
 	var a := GameSettings.new(path)
 	check(a.bindings.assign(kb, "dodge", 0, InputBindings.key(KEY_F)) == "", "Dodge moves to F")
@@ -4556,7 +4579,7 @@ func test_bindings_conflict_and_replace() -> void:
 	check(b.conflict(kb, "dodge", space) == "" and b.conflict(kb, "parry", InputBindings.key(KEY_F)) == "",
 		"an action's own key, and a free key, are no conflict")
 	check(b.assign(kb, "parry", 0, space) == "dodge", "binding Space to Parry reports Dodge")
-	check(b.get_binding(kb, "parry", 0) == InputBindings.key(KEY_SHIFT) and b.get_binding(kb, "dodge", 0) == space and fired[0] == 0,
+	check(b.get_binding(kb, "parry", 0) == InputBindings.key(KEY_CTRL) and b.get_binding(kb, "dodge", 0) == space and fired[0] == 0,
 		"and changes nothing")
 	check(b.assign(kb, "parry", 0, space, true) == "", "taking it over works")
 	check(b.get_binding(kb, "parry", 0) == space and b.bindings_of(kb, "dodge").is_empty() and fired[0] == 1,
@@ -5082,9 +5105,9 @@ func test_sig_armor_holds_in_the_round() -> void:
 	b.pos = r.pos + Vector3(0, 0, 1.4)
 	b.facing = Vector2(0, -1)
 	check(r.is_armored(), "past its start-up, armored")
-	# The bear releases a half-charged swing at the rhino.
+	# The bear releases a Swing past the projectile window.
 	b.state = Fighter.State.CHARGING
-	b.charge = 0.5
+	b.charge = 0.65
 	b.state_time = 1.0
 	b.prev_swing = true
 	sim.step({1: frame(Vector2.ZERO, Vector2(-1, 0)), 2: frame(Vector2.ZERO, Vector2(0, -1), false)})

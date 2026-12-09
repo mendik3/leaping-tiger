@@ -14,6 +14,8 @@ const SEGMENTS := 14
 ## bear id -> {"mesh": MeshInstance3D, "float": Node3D, "hooked": int (-1 none)}
 var _lines: Dictionary = {}
 var _seen: Dictionary = {}
+var ball_target: Node3D
+var course_ball_targets: Dictionary = {}
 
 
 ## A hook event: bear `id` has fighter `to` on its line.
@@ -43,9 +45,10 @@ func look(id: int, view: Node3D, state: int, state_time: float, animal: String, 
 	var to: Vector3
 	var sag := 0.0
 	var hooked := int(e["hooked"])
-	var target: Node3D = views.get(hooked)
-	if hooked >= 0 and target != null:
-		to = target.position + Vector3(0, 0.8, 0)
+	var ball: Node3D = ball_target if hooked == GongBall.TARGET_ID else course_ball_targets.get(hooked)
+	var target: Node3D = ball if ball != null else views.get(hooked)
+	if hooked != -1 and target != null:
+		to = target.global_position if ball != null else target.global_position + Vector3(0, 0.8, 0)
 		sag = 0.05
 	else:
 		# Out at the line's speed, then (nothing on it) reeled back by the slap.
@@ -114,7 +117,7 @@ func _draw(e: Dictionary, from: Vector3, to: Vector3, sag: float) -> void:
 		im.surface_add_vertex(p + side)
 	im.surface_end()
 	(e["float"] as Node3D).position = to
-	(e["float"] as Node3D).visible = int(e["hooked"]) < 0
+	(e["float"] as Node3D).visible = int(e["hooked"]) == -1
 
 
 func _drop(id: int) -> void:

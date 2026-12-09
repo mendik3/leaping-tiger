@@ -8,7 +8,7 @@ extends Node
 ##   Net.create_room_on("1.2.3.4[:port]", {"name", "animal"})  a Room on a dedicated server
 ##   Net.leave()
 ##   Net.set_animal(a), set_arena(a), set_twists(on), set_teams(on),
-##   set_team(id, team), add_bot(), remove_bot(), start_match(),
+##   set_team(id, team), add_bot(), remove_bot(), set_training(mode), set_dummy(mode), start_match(),
 ##   end_match(), vote_rematch(on), leave_room()                  (Room requests)
 ## and listens to room_state_received, error_received, match_started and
 ## disconnected. During a Match it calls Net.push_input(frame) every physics
@@ -124,6 +124,14 @@ func set_teams(on: bool) -> void:
 	_request("set_teams", [on])
 
 
+func set_mode(mode: String) -> void:
+	_request("set_mode", [mode])
+
+
+func set_stocks(count: int) -> void:
+	_request("set_stocks", [count])
+
+
 ## Moves fighter id (yourself, or a bot) to team 0 or 1 (glossary: Team).
 func set_team(id: int, team: int) -> void:
 	_request("set_team", [id, team])
@@ -138,6 +146,17 @@ func end_match() -> void:
 ## A bot fighter, played by the host, joins the Room (Room.add_bot).
 func add_bot() -> void:
 	_request("add_bot", [])
+
+
+## Makes the Room a training Room with a dummy that does `mode`
+## (Rules.DUMMY_MODES); only in a Room this game hosts (Room.set_training).
+func set_training(mode: String) -> void:
+	_request("set_training", [mode])
+
+
+## A training Room's dummy changes mode, even mid-Match (Room.set_dummy).
+func set_dummy(mode: String) -> void:
+	_request("set_dummy", [mode])
 
 
 ## The most recently added bot leaves the Room.
@@ -365,12 +384,15 @@ func _dispatch(peer: int, method: String, args: Array) -> void:
 		"join_room":
 			if n == 3:
 				server.call("join_room", peer, str(args[0]), str(args[1]), str(args[2]))
-		"set_animal", "set_arena":
+		"set_animal", "set_arena", "set_training", "set_dummy", "set_mode":
 			if n == 1:
 				server.call(method, peer, str(args[0]))
 		"set_twists", "set_teams":
 			if n == 1:
 				server.call(method, peer, bool(args[0]))
+		"set_stocks":
+			if n == 1 and args[0] is int:
+				server.call(method, peer, int(args[0]))
 		"set_team":
 			if n == 2:
 				server.call("set_team", peer, int(args[0]), int(args[1]))

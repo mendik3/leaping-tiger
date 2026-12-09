@@ -9,10 +9,18 @@ A 3D party brawler for our friend group: animal fighters knock each other off a 
 Requires [Godot 4.7](https://godotengine.org) (`brew install --cask godot` on Mac).
 
 1. Open the project in Godot and press Play (or run `godot --path .`).
-2. Press any key on the title, then **Play**. One player chooses **Host match**: their game hosts the Room (UDP port 7777; open or forward it if friends play over the internet). The others choose **Join** and type the host's address. To join a Room on a dedicated server instead (see below), type its address and the Room's 4-letter code. **Quick match** hosts a Room in your game and fills it with bots.
+2. Press any key on the title, then **Play**. One player chooses **Host match**: their game hosts the Room (UDP port 7777; open or forward it if friends play over the internet). The others choose **Join** and type the host's address. To join a Room on a dedicated server instead (see below), type its address and the Room's 4-letter code. **Quick match** hosts a Room in your game and fills it with bots. **Training** (main menu) hosts one with a dummy, Master Bao, that stands still, swings at you or fights back: the Round never ends, and whoever is rung out stands again ([ADR 0012](docs/adr/0012-training-is-a-practice-match.md)).
 3. Pick a fighter and press **Start match** once 2–4 fighters are in (add bots to fill places). In a match, **Esc** opens the match menu (the match keeps running; **Fighter select** ends it for everyone); after it, everyone votes for a **Rematch** or goes back to fighter select.
 
-Settings (audio buses, window, quality, camera shake, flashing, hit-stop, combo counter, name) live in `user://settings.cfg`. Client flags: `--connect HOST[:PORT]` (straight to the Play menu), `--name`, `--port N` (host on, and join, port N), `--local-port N` (the quick match's port, 7787), `--settings PATH`, `--window-size WxH`, `--quick-match N`, and for screenshots `--ui-tour DIR`, `--shot-pause DIR`, `--shot-rematch DIR`, `--menu-screenshot DIR`, `--lobby-screenshot DIR`.
+Free-for-all and Teams start each Round with **3 Stocks per fighter**. A Ring-out costs one Stock. Fighters with Stocks remaining return after a four-second countdown with full Balance. They flash white and are invulnerable for two seconds. Use the **Stocks** selector in fighter select to give everyone 1–9 Stocks per Round.
+
+Select **Gong Golf** in fighter select to play Red against Jade on a larger, enclosed pitch. Swing at the ball to hit the other team's gong. The first team to score three points wins. Field boundaries keep fighters in play through Knockback.
+
+Select **Golf-Fu** to race across Bamboo Bend, Lantern Banks, and Ember Links solo or with up to four golfers. Everyone tees off together and plays their own ball. Use Swings, Signatures, Flash Cuts, and projectiles to move your ball or knock rivals off the course. Sand slows shots, bumpers and rails redirect balls, and a hard shot rolls across the cup. Fighters can be knocked over the rails. Tap Swing for a gentler putt. Win the most holes to take the course.
+
+**Tutorial** (main menu) takes you straight to the courtyard as Tig-Hu. Master Bao guides you through movement, Combos, charged attacks, Signatures, Dodges, Parries and Recovery; after the lessons you can keep practising or leave through the match menu. In **Training**, select **Parries everything** to rally projectiles with Bao.
+
+Settings (audio buses, window, quality, camera shake, flashing, hit-stop, combo counter, name) live in `user://settings.cfg`. Client flags: `--connect HOST[:PORT]` (straight to the Play menu), `--name`, `--port N` (host on, and join, port N), `--local-port N` (the quick match's port, 7787), `--settings PATH`, `--window-size WxH`, `--quick-match N`, `--training MODE` (straight into Training, the dummy `still`, `swings`, `strong`, `cuts` or `fights`), and for screenshots `--ui-tour DIR`, `--shot-pause DIR`, `--shot-rematch DIR`, `--menu-screenshot DIR`, `--lobby-screenshot DIR`.
 
 Each fighter plays as its archetype, plus one small trait and its own signature move. The numbers are in `ANIMALS` and `SIGNATURES` in `scripts/shared/rules.gd`.
 
@@ -21,7 +29,7 @@ Each fighter plays as its archetype, plus one small trait and its own signature 
 | Panda | Master Bao | Heavy | Bamboo cane | Longer parry window | Dumpling Avalanche: curls up and rolls where you aim, growing; fighters it hits stick to the ball until it bounces and flings them |
 | Bear | Captain Salmon | Heavy | Frozen salmon | Fully charged swings drain more balance | Catch of the Day: casts a fishing line, hooks the first fighter it reaches, reels them in and slaps them with the salmon |
 | Rhino | Iron Horn | Heavy | Stone pillar | Hardest to shove in sumo contact | Iron Wall Charge: an unsteerable charge that plows through everyone in the way, ending in a stomp all round |
-| Elephant | Lao Heffalump | Heavy | Palm frond | Longest reach, slowest charge | Monsoon Trumpet: a cone blast of music notes that pushes without draining balance and leaves a slippery rain puddle |
+| Elephant | Lao Heffalump | Heavy | Palm frond | Longest reach, slowest charge | Monsoon Trumpet: a cone blast, a flying music note and a long slippery rain trail |
 | Tiger | Tig-Hu | Medium | Golf driver | None: the baseline fighter | Bounce Bounce Pounce: three steerable bounces (E, then aim); each landing strikes all round, the last one biggest |
 | Monkey | Xiao Wukong | Medium | Bo staff | Wider swing arc | Hair Clone: vanishes for 1.3 s, leaving a decoy that pops if hit; when it reappears (or E again) the decoy spins all round |
 | Crane | Lady Lotus | Medium | Fishing rod | Longer dodge | Lotus Dance: 2 s spinning on one leg, unmovable; whoever strikes it is spun round and flung |
@@ -34,10 +42,11 @@ Each fighter plays as its archetype, plus one small trait and its own signature 
 | Control | Action |
 |---|---|
 | WASD | Move |
-| Hold left mouse, release | Charge a swing, then hit toward the cursor. Fully charged, it becomes a spin that hits all round with longer reach |
+| Hold Shift or click the left stick | Sprint |
+| Hold left mouse, release | Charge a Swing, then hit toward the cursor. Release inside the halfway mark to fire your fighter's projectile. Fully charged, it becomes a spin that hits all round with longer reach |
 | Space | Dodge (a short roll that avoids hits) |
 | Space while holding a full charge | Flash Cut: a slicing dash along the aim, untouchable while it dashes; slices everyone it passes through sideways |
-| Shift or right mouse (tap) | Parry: tap just before a swing or signature strike lands to knock the attacker back. A miss leaves you open for a moment |
+| Ctrl or right mouse (tap) | Parry: tap just before a swing or signature strike lands to knock the attacker back. A miss leaves you open for a moment |
 | E, Q or middle mouse | Signature: your animal's special move, then a cooldown (shown at the bottom of the screen) |
 
 Twists, random happenings mid-round, are on by default: falling coconuts, an earthquake, a golden peach that restores balance and your signature, and a gong that makes every hit harder. Untick them in the Room to play without.
@@ -68,6 +77,8 @@ python3 tools/balance_report.py playtest_log.jsonl
 ```
 
 The log goes to `user://playtest_log.jsonl`: `~/Library/Application Support/Godot/app_userdata/Leaping Tiger/` on a Mac and `~/.local/share/godot/app_userdata/Leaping Tiger/` on Linux. Start the server with `--playtest-log PATH` to write it somewhere else, or `--playtest-log off` to turn it off. In Docker, keep the log across restarts with a volume: add `-v leapingtiger-logs:/home/tiger/.local/share/godot` to `docker run`.
+
+Run a repeatable Bot balance pass across the roster and Arenas with `python3 tools/balance_sim.py --reps 1 --ffa 144 --stocks 3 --golf 3 --seed 41`. Add `--twists` to include Twists in the Stock rounds.
 
 ## Release
 

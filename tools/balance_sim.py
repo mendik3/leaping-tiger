@@ -3,7 +3,7 @@
 
 Usage (from the repo root, after `godot --headless --path . --import`):
     python3 tools/balance_sim.py [--reps 3] [--ffa 600] [--seed 1] [--jobs N]
-                                 [--twists] [--save out.json] [--compare old.json]
+                                 [--stocks N] [--golf N] [--twists] [--save out.json] [--compare old.json]
 
 Plays every pair of animals 1v1 (mirrors left out) on every Arena from both
 spawn sides, --reps rounds each (3 -> 48 rounds per pair, 528 per animal), then
@@ -14,6 +14,7 @@ rung out (by a fresh hit, worn down, Smashed, or on their own), knockback
 taken, and how each Signature lands. Seeded: the same seed and rules give the
 same numbers. --save writes the summary; --compare prints win-rate deltas
 against a summary saved before a rules change.
+--golf adds both teams for each 1v1 pairing on the Gong Golf pitch.
 """
 import argparse
 import json
@@ -32,13 +33,13 @@ ORDER = list(ARCH)
 FRESH = 66.0  # a ring-out from a hit landing at or above this balance counts as "one fresh hit"
 
 
-def run(mode, reps, seed, jobs, twists, godot):
+def run(mode, reps, seed, jobs, twists, godot, stocks):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     procs, outs = [], []
     for s in range(jobs):
         out = tempfile.TemporaryFile(mode="w+")
         args = [godot, "--headless", "--path", root, "--script", "res://tools/balance_sim.gd", "--",
-                mode, str(reps), str(seed), str(s), str(jobs)] + (["twists"] if twists else [])
+                mode, str(reps), str(seed), str(s), str(jobs), f"stocks={stocks}"] + (["twists"] if twists else [])
         procs.append(subprocess.Popen(args, stdout=out, stderr=subprocess.PIPE, text=True))
         outs.append(out)
     rounds = []
@@ -152,6 +153,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--reps", type=int, default=3, help="1v1 rounds per pair, per arena, per spawn side")
     ap.add_argument("--ffa", type=int, default=600, help="four-fighter free-for-all rounds (0: none)")
+    ap.add_argument("--stocks", type=int, default=3, choices=range(1, 10), help="Stocks per fighter per round")
+    ap.add_argument("--golf", type=int, default=0, help="Gong Golf rounds per pair, per team")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--twists", action="store_true", help="Twists on (off by default, for less noise)")
@@ -161,12 +164,13 @@ def main():
     args = ap.parse_args()
 
     summary = {"duel": {}, "ffa": {}, "duel_arch": {}, "ffa_arch": {}}
-    duels = run("duel", args.reps, args.seed, args.jobs, args.twists, args.godot) if args.reps > 0 else []
+    duels = run("duel", args.reps, args.seed, args.jobs, args.twists, args.godot, args.stocks) if args.reps > 0 else []
     if duels:
         draws = sum(1 for r in duels if r["draw"])
         avg = sum(r["length"] for r in duels) / len(duels)
         sd = sum(1 for r in duels if r["sudden_death"]) / len(duels)
         print(f"1v1: {len(duels)} rounds, {draws} draws, average round {avg:.1f} s, sudden death {sd:.0%}")
+        print(f"  {sum(r['respawns'] for r in duels)} respawns, {sum(r['prop_parries'] for r in duels)} prop parries")
         t = per_animal(duels)
         print_animals("1v1 per animal (win% counts a draw as half)", t)
         summary["duel"] = {a: pct(t[a]["wins"], t[a]["rounds"]) for a in t}
@@ -201,13 +205,27 @@ def main():
                     t2[ARCH[f["animal"]]][1] += 1
             print(f"  {arena:<15}" + " / ".join(f"{pct(*t2[a]):.0f}" for a in ("heavy", "medium", "light")))
     if args.ffa > 0:
-        ffa = run("ffa", args.ffa, args.seed, args.jobs, args.twists, args.godot)
+        ffa = run("ffa", args.ffa, args.seed, args.jobs, args.twists, args.godot, args.stocks)
         avg = sum(r["length"] for r in ffa) / len(ffa)
         print(f"\nFree-for-all: {len(ffa)} rounds of 4, {sum(1 for r in ffa if r['draw'])} draws, average {avg:.1f} s")
+        print(f"  {sum(r['respawns'] for r in ffa)} respawns, {sum(r['prop_parries'] for r in ffa)} prop parries")
         t = per_animal(ffa)
         print_animals("FFA per animal (share 1.00 = a fair quarter of the wins)", t)
         summary["ffa"] = {a: t[a]["wins"] / t[a]["fair"] for a in t}
         summary["ffa_arch"] = arch_table(ffa, "FFA")
+    if args.golf > 0:
+        golf = run("golf", args.golf, args.seed, args.jobs, False, args.godot, args.stocks)
+        goals = [r for r in golf if not r["draw"]]
+        red_goals = sum(r["fighters"][0]["won"] for r in goals)
+        avg = sum(r["length"] for r in golf) / len(golf)
+        print(f"\nGong Golf: {len(golf)} rounds, {len(goals)} goals, average {avg:.1f} s, "
+              f"{sum(r['ball_hits'] for r in golf)} ball hits")
+        print(f"  Red scored {red_goals}, Jade scored {len(goals) - red_goals}")
+        print("  Bot scoring share by fighter (timed-out rounds count as draws)")
+        t = per_animal(golf)
+        summary["golf"] = {a: pct(t[a]["wins"], t[a]["rounds"]) for a in ORDER}
+        for animal, win in sorted(summary["golf"].items(), key=lambda row: -row[1]):
+            print(f"  {animal:<9}{win:>6.1f}%")
     if args.compare:
         with open(args.compare, encoding="utf-8") as f:
             old = json.load(f)

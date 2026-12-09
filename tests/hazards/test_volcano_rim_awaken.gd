@@ -53,6 +53,43 @@ func test_fuse_runs_out_without_a_target_in_reach() -> void:
 	t.done()
 
 
+func test_parry_returns_boulder_to_last_sender() -> void:
+	var bystander := Vector3(_c().x, 0, _c().y - 4.0)
+	var s := _lined(3.4, [], [bystander])
+	var f1: Fighter = s.fighters[1]
+	var f2: Fighter = s.fighters[2]
+	var f3: Fighter = s.fighters[3]
+	var rock_positions: Array = s.hazard.get("rock_pos")
+	var contact := Rules.VOLCANO_ROCK_RADIUS + f2.stat("radius")
+	Kit.dodge(s, 1, Vector2.RIGHT, 4)
+	for k in 40:
+		if Kit.flat(f2).distance_to(rock_positions[0]) <= contact + 0.6:
+			break
+		s.step({})
+	# Closer than the sender, but clear of the boulder's line.
+	f3.pos = f2.pos + Vector3(0, 0, -2.0)
+	var incoming: RoundSim = SimState.restore(SimState.capture(s)) as RoundSim
+	var evs := Kit.run(s, {2: Kit.parry()}, 6)
+	var returns := Kit.of(evs, "prop_parry", "rock")
+	t.check(returns.size() == 1 and int(returns[0]["to"]) == 1, "the boulder returns to its sender over the nearer bystander")
+	t.check(Kit.of(evs, "rock_burst").is_empty(), "the boulder keeps rolling on contact with a Parry")
+	t.check(f2.state == Fighter.State.NORMAL, "the defender completes the Parry")
+	Kit.run(incoming, {2: Kit.parry()}, 6)
+	t.check(SimState.checksum(SimState.capture(s)) == SimState.checksum(SimState.capture(incoming)),
+		"rollback across a boulder Parry reproduces the same state")
+	for k in 40:
+		if Kit.flat(f1).distance_to(rock_positions[0]) <= contact + 0.6:
+			break
+		s.step({})
+	evs = Kit.run(s, {1: Kit.parry()}, 45)
+	returns = Kit.of(evs, "prop_parry", "rock")
+	t.check(returns.size() == 1 and int(returns[0]["to"]) == 2, "a second Parry sends it back to the last parrier")
+	var hits := Kit.of(evs, "burst_hit")
+	t.check(hits.any(func(ev: Dictionary) -> bool: return int(ev["id"]) == 2), "the boulder reaches and bursts on fighter 2")
+	t.check(not hits.any(func(ev: Dictionary) -> bool: return int(ev["id"]) == 1), "the burst spares its current sender")
+	t.done()
+
+
 func test_signature_dash_and_teammates_spared() -> void:
 	print("volcano rim boulder: a Stampede into it wakes it; Teams: its burst spares the teammate")
 	var mate := Vector3(_c().x + 3.4, 0, _c().y - 1.0)

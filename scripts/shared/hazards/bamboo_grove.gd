@@ -25,7 +25,7 @@ var fallen_mask: int = 0
 ## Cuts each cluster has taken this Round (Rules.STALK_HITS = chopped down).
 var cuts: Array[int] = []
 ## Server only, per cluster felled by a dash: fight_time its stalks land
-## (-1: none falling), which way, and who felled it.
+## (-1: none falling), which way, and who last sent it.
 var fall_at: Array[float] = []
 var fall_dir: Array[Vector2] = []
 var fall_by: Array[int] = []
@@ -175,9 +175,7 @@ func _land_stalks(sim: RoundSim) -> void:
 		var by: Fighter = sim.fighters.get(fall_by[i])
 		var c: Vector2 = Rules.STALK_SPOTS[i]
 		var dir := fall_dir[i]
-		sim.events.append({"t": "stalk_land", "i": i, "x": c.x, "z": c.y, "dx": dir.x, "dz": dir.y})
-		if by == null:
-			continue
+		var victims: Array[Fighter] = []
 		for id in sim.fighters:
 			var f: Fighter = sim.fighters[id]
 			if not PropAwakening.is_opponent(sim, by, f) or f.state == Fighter.State.DODGE:
@@ -189,6 +187,19 @@ func _land_stalks(sim: RoundSim) -> void:
 			var along := d.dot(dir)
 			if along <= 0.0 or along > Rules.STALK_WAKE_REACH + r or absf(dir.cross(d)) > Rules.STALK_WAKE_WIDTH + r:
 				continue
+			if f.is_parrying():
+				var target := PropAwakening.parry(sim, f, by, Vector2(f.pos.x, f.pos.z), "stalk", i)
+				fall_by[i] = f.id
+				fall_dir[i] = PropAwakening.return_direction(c, target, -dir)
+				fall_at[i] = sim.fight_time + Rules.STALK_WAKE_DELAY
+				sim.events.append({"t": "stalk_hit", "i": i, "by": f.id, "left": 0,
+					"dx": fall_dir[i].x, "dz": fall_dir[i].y, "wake": true, "returned": true})
+				break
+			victims.append(f)
+		if fall_at[i] >= 0.0:
+			continue
+		sim.events.append({"t": "stalk_land", "i": i, "x": c.x, "z": c.y, "dx": dir.x, "dz": dir.y})
+		for f in victims:
 			var s := minf(Rules.STALK_WAKE_KNOCK * sim.twists.knock_mult() / f.stat("weight"), Rules.KNOCKBACK_SPEED_MAX)
 			f.drain_balance(Rules.STALK_WAKE_DRAIN)
 			f.launch(Vector3(dir.x * s, s * 0.4, dir.y * s))

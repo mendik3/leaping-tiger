@@ -29,7 +29,7 @@ var puddles: Array = []
 ## The hazard for an arena id: its own subclass if there is one, else no hazard.
 static func make(id: String) -> Hazard:
 	var clean := Rules.clean_arena(id)
-	var path := DIR % clean
+	var path := DIR % (Rules.MODE_GOLF_FU if Rules.GOLF_FU_COURSES.has(clean) else clean)
 	var h: Hazard = null
 	if ResourceLoader.exists(path):
 		h = (load(path) as GDScript).new() as Hazard
@@ -89,6 +89,11 @@ func resolve_solid(pos: Vector3, _radius: float) -> Vector3:
 	return pos
 
 
+## Distance from the center to the playable rim along this unit direction.
+func floor_radius(_direction: Vector2, arena_radius: float) -> float:
+	return arena_radius
+
+
 # --- Server only ----------------------------------------------------------
 
 ## Whether something solid stands between two fighters, stopping a swing.
@@ -107,6 +112,22 @@ func blocks_swing(_from: Vector3, _to: Vector3) -> bool:
 func swept(_sim: RoundSim, _by: Fighter, _reach: float, _half_arc_deg: float, _width: float,
 		_cuts: int, _skip: Dictionary = {}) -> Dictionary:
 	return {}
+
+
+## Whether a disc overlaps a sweep, expressed as an arc or a straight lane.
+static func in_sweep(at: Vector2, facing: Vector2, c: Vector2, r: float, reach: float,
+		half_arc_deg: float, width: float) -> bool:
+	var d := c - at
+	if width > 0.0:
+		var along := d.dot(facing)
+		return along > -r and along < reach + r and absf(facing.cross(d)) < width + r
+	var dist := d.length()
+	if dist >= reach + r:
+		return false
+	if dist <= r or half_arc_deg >= 180.0:
+		return true
+	var slack := rad_to_deg(asin(r / dist))
+	return absf(rad_to_deg(facing.angle_to(d))) <= half_arc_deg + slack
 
 
 ## Which way (and how urgently: the length) a Bot standing here should step

@@ -28,6 +28,25 @@ extends Control
 
 signal cue(sound: String)  ## a sound to play now: smash_whistle, smash_twinkle, smash_splat, smash_squeak
 
+
+## Can this fighter's elimination decide a Stock Round?
+static func ends_round(victim: int, data: Dictionary, team_by_id: Dictionary = {}) -> bool:
+	if bool(data.get("pr", false)) or bool(data.get("golf", false)) or data.has("fu"):
+		return false
+	var stocks: Dictionary = data.get("stocks", {})
+	var sides := {}
+	for fighter: Array in data["f"]:
+		var id := int(fighter[0])
+		var state := int(fighter[9])
+		var in_play := state != Fighter.State.FALLING and state != Fighter.State.OUT
+		var left := int(stocks.get(id, 0))
+		if id == victim:
+			if left > int(in_play):
+				return false  # a fighter in play still has its current Stock
+		elif in_play or left > 0:
+			sides[team_by_id.get(id, id)] = true
+	return sides.size() <= 1
+
 ## The big gag's beats (s): flying off into the sky, when it comes rushing
 ## back, falling at the screen, stuck to the glass wobbling, sliding down and
 ## peeling off. The corner gag runs quicker (SMALL_BEATS).

@@ -4,7 +4,7 @@ extends Control
 ## card whose page changes as you go: the main list (Play, Training, Tutorial,
 ## Settings, Credits, Quit), Play (Host match, Join, Quick match vs bots),
 ## the join page (the host's address, and a Room code for a dedicated
-## server), the quick match's bots, and the "coming soon" stubs.
+## server), the quick match's bots, Training's dummy, and the "coming soon" stubs.
 ## It only asks; client.gd answers through MatchFlow. Client only.
 ##
 ## Keys, mouse and (later) a gamepad: focus moves with ui_up/ui_down, ui_accept
@@ -13,6 +13,8 @@ extends Control
 signal host_requested(player_name: String, address: String)
 signal join_requested(player_name: String, address: String, code: String)
 signal quick_requested(player_name: String, bots: int)
+signal training_requested(player_name: String, dummy: String)
+signal tutorial_requested(player_name: String)
 signal settings_requested
 signal credits_requested
 signal title_requested
@@ -33,6 +35,8 @@ var _addr_edit: LineEdit
 var _code_edit: LineEdit
 var _bots: int = 1
 var _bot_buttons: Array[Button] = []
+var _dummy: String = Rules.DUMMY_MODES[0]
+var _dummy_buttons: Array[Button] = []
 var _status: Label
 
 
@@ -81,8 +85,8 @@ func _ready() -> void:
 	_build_play()
 	_build_join()
 	_build_quick()
-	_build_stub("training", "Training", "练", "A quiet courtyard to practise Swings, Parries and Combos against a still dummy.")
-	_build_stub("tutorial", "Tutorial", "学", "Master Bao walks you through moving, charging a Swing, Dodging and Parrying.")
+	_build_training()
+	_build_tutorial()
 	_status = MenuKit.note(_card, "", 16, UiStyle.LACQUER)
 	_status.visible = false
 	# The version, small in the bottom right corner.
@@ -289,6 +293,59 @@ func _build_quick() -> void:
 	back.focus_neighbor_top = back.get_path_to(go)
 	back.focus_neighbor_bottom = back.get_path_to(_bot_buttons[0])
 	_first["quick"] = go
+
+
+func _build_training() -> void:
+	var box := _page_box("training")
+	MenuKit.heading(box, "Training", "练", 40)
+	box.add_child(Ornament.new("", "what should the dummy do?"))
+	MenuKit.note(box, "A quiet courtyard to practise Swings, Parries and Combos. Nobody wins; "
+		+ "whoever is rung out stands again.", 15)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	box.add_child(col)
+	var group := ButtonGroup.new()
+	for mode: String in Rules.DUMMY_MODES:
+		var b := Button.new()
+		MenuKit.style_toggle(b, false)
+		b.text = String(Rules.DUMMY_MODE_TITLES[mode])
+		b.button_group = group
+		b.custom_minimum_size = Vector2(0, 44)
+		b.button_pressed = mode == _dummy
+		b.toggled.connect(func(on: bool) -> void:
+			if on:
+				_dummy = mode)
+		col.add_child(b)
+		_dummy_buttons.append(b)
+	MenuKit.note(box, "Pick your fighter in the Room, then start.", 15)
+	var go := Button.new()
+	go.text = "Train!"
+	UiStyle.style_hero_button(go, 28)
+	MenuKit.focusable(go, 36)
+	go.pressed.connect(func() -> void: training_requested.emit(player_name(), _dummy))
+	box.add_child(go)
+	var back := _back(box, "main")
+	var chain: Array = []
+	chain.append_array(_dummy_buttons)
+	chain.append_array([go, back])
+	MenuKit.chain_vertical(chain)
+	_first["training"] = go
+
+
+func _build_tutorial() -> void:
+	var box := _page_box("tutorial")
+	MenuKit.heading(box, "Tutorial", "学", 40)
+	box.add_child(Ornament.new())
+	MenuKit.note(box, "Master Bao teaches movement, attacks, defence and how to recover from a knockback.", 17)
+	var go := Button.new()
+	go.text = "Begin lesson"
+	UiStyle.style_hero_button(go, 28)
+	MenuKit.focusable(go, 36)
+	go.pressed.connect(func() -> void: tutorial_requested.emit(player_name()))
+	box.add_child(go)
+	var back := _back(box, "main")
+	MenuKit.chain_vertical([go, back])
+	_first["tutorial"] = go
 
 
 func _build_stub(page_name: String, title: String, glyph: String, about: String) -> void:

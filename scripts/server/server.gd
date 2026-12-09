@@ -105,6 +105,18 @@ func set_teams(peer: int, on: bool) -> void:
 		room.set_teams(on)
 
 
+func set_mode(peer: int, mode: String) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.set_mode(mode)
+
+
+func set_stocks(peer: int, count: int) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.set_stocks(count)
+
+
 func set_team(peer: int, id: int, team: int) -> void:
 	var room := _room_of(peer)
 	if room:
@@ -117,6 +129,26 @@ func add_bot(peer: int) -> void:
 		var err := room.add_bot()
 		if err != "":
 			Net.send_error(peer, err)
+
+
+## Training (ADR 0012) is for the player whose own game hosts the Room.
+func set_training(peer: int, mode: String) -> void:
+	var room := _room_of(peer)
+	if room == null:
+		return
+	if local_peer == 0 or peer != local_peer:
+		Net.send_error(peer, "Only the host can make this a training Room")
+		return
+	var err := room.set_training(mode)
+	if err != "":
+		Net.send_error(peer, err)
+
+
+## The training dummy's mode, mid-Match too (the Tutorial); host only.
+func set_dummy(peer: int, mode: String) -> void:
+	var room := _room_of(peer)
+	if room != null and local_peer != 0 and peer == local_peer:
+		room.set_dummy(mode)
 
 
 func remove_bot(peer: int) -> void:

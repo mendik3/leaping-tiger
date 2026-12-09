@@ -32,6 +32,12 @@ static func frame(move := Vector2.ZERO, aim := Vector2.ZERO, dodge := false, sig
 	return f
 
 
+static func parry() -> InputFrame:
+	var f := InputFrame.new()
+	f.parry = true
+	return f
+
+
 ## Fighter `who` dodges along dir (one press), then everyone idles; n ticks in
 ## all. Returns every event of those ticks.
 static func dodge(s: RoundSim, who: int, dir: Vector2, n: int) -> Array:

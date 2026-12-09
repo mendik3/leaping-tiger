@@ -5,6 +5,8 @@ extends RefCounted
 ## at 0 during the fight, so every hit that lands is a Smash. For showing the
 ## Smash splat; never set in a real match.
 static var demo_smash := false
+## Local recovery practice: repeatedly launches the player toward the rim.
+static var demo_recovery := false
 ## Every tunable number of the game in one place. Server and client both read
 ## these, so a change here changes the rules for everyone in the next build.
 
@@ -39,6 +41,49 @@ const NET_MAX_AHEAD := 60
 const MAX_PLAYERS := 4
 const MIN_PLAYERS := 2
 const WINS_TO_MATCH := 3
+const DEFAULT_STOCKS := 3
+const MIN_STOCKS := 1
+const MAX_STOCKS := 9
+const STOCK_RESPAWN_TIME := 4.0
+const STOCK_RESPAWN_PROTECTION := 2.0
+const MODE_FREE_FOR_ALL := "free_for_all"
+const MODE_TEAMS := "teams"
+const MODE_GONG_GOLF := "gong_golf"
+const MODE_GOLF_FU := "golf_fu"
+const MATCH_MODES := [MODE_FREE_FOR_ALL, MODE_TEAMS, MODE_GONG_GOLF, MODE_GOLF_FU]
+const GOLF_FU_HALF := Vector2(36.0, 8.5)
+const GOLF_FU_RESPAWN_TIME := 3.0
+const GOLF_FU_TEE_SPACING := 3.0
+const GOLF_FU_TIME_LIMIT := 150.0
+const GOLF_FU_CUP_RADIUS := 0.63
+const GOLF_FU_CUP_SPEED := 5.4
+const GOLF_FU_SAND_DRAG := 5.0
+const GOLF_FU_COURSES := {
+	"bamboo_bend": {"title": "Bamboo Bend", "tee": Vector2(-30, 0), "cup": Vector2(30, -4),
+		"bumpers": [Vector3(-12, -1.5, 2.7), Vector3(-1, 1.0, 2.1), Vector3(13, 1.7, 2.6), Vector3(22, -0.5, 1.8)],
+		"sand": [Rect2(-21, -7, 10, 3.0), Rect2(3, -3.0, 7, 5.6)],
+		"route": [Vector2(-15, 4.6), Vector2(3.8, 5.35), Vector2(19, 5.5)]},
+	"lantern_banks": {"title": "Lantern Banks", "tee": Vector2(-30, -1.3), "cup": Vector2(30.5, 4.3),
+		"bumpers": [Vector3(-14, 1.4, 2.8), Vector3(-6, -1.2, 2.0), Vector3(6, -0.5, 2.4), Vector3(18, -2.5, 2.4)],
+		"sand": [Rect2(-22, 3.3, 9.5, 3.8), Rect2(-7, -6.9, 8, 3.0), Rect2(18, 1, 6, 3.0)],
+		"route": [Vector2(-11, -5.4), Vector2(1.7, -5.5), Vector2(11.5, 3.0)]},
+	"ember_links": {"title": "Ember Links", "tee": Vector2(-30, 1.3), "cup": Vector2(31, -3.9),
+		"bumpers": [Vector3(-16, 2.2, 2.7), Vector3(-6, 0.2, 2.2), Vector3(6, -2.5, 2.0), Vector3(16, 0.3, 2.8), Vector3(25, 2.2, 2.4)],
+		"sand": [Rect2(-23, -6.9, 6.0, 3.4), Rect2(-4.1, 3.5, 9, 4.0), Rect2(20, -4.1, 6.0, 3.1)],
+		"route": [Vector2(-11, -4.9), Vector2(9.8, 2.8), Vector2(21, 6.45)]},
+}
+
+## Gong Golf walls keep fighters on the pitch. The circular fallback boundary
+## is outside every corner of the rectangular pitch.
+const GONG_FIELD_HALF := Vector2(13.5, 7.5)
+const GONG_ARENA_RADIUS := 18.0
+const GONG_GOAL_HALF_WIDTH := 1.7
+const GONG_BALL_RADIUS := 0.65
+const GONG_BALL_FRICTION := 2.4
+const GONG_DRIBBLE_SPEED := 3.0
+const GONG_WALL_BOUNCE := 0.7
+const GONG_SPAWN_X := 5.5
+const GONG_SPAWN_LANE := 2.4
 ## Teams mode (glossary: Team): two teams of up to TEAM_SIZE, teammates cannot
 ## strike each other. Team 0 is Red, team 1 is Jade.
 const TEAM_COUNT := 2
@@ -60,9 +105,31 @@ const SUDDEN_DEATH_DURATION := 30.0
 const SUDDEN_DEATH_MIN_RADIUS := 3.0
 const DRAW_WINDOW := 0.5
 
+# Training (a Room in training mode, ADR 0012): one Round that never ends, no
+# Sudden death and no Twists; a fighter rung out stands again on its spawn
+# spot this long after its Ring-out. Its one bot is a dummy (BotBrain.mode).
+const PRACTICE_RESPAWN_TIME := 1.5
+const TRAINING_ARENA := "dojo"         ## the quiet courtyard a training Room starts on
+const TRAINING_DUMMY_ANIMAL := "panda"  ## Master Bao stands in as the dummy
+## What the dummy does: stands still, swings at whoever is in reach (to practise
+## Parries and Dodges), or fights back like any bot. The first is the default.
+const DUMMY_MODES: Array[String] = ["still", "swings", "strong", "cuts", "fights", "parries"]
+const DUMMY_MODE_TITLES := {"still": "Stands still", "swings": "Swings at you", "strong": "Full-charge swings",
+	"cuts": "Flash Cut practice", "fights": "Fights back", "parries": "Parries everything"}
+const DUMMY_SWING_EVERY := 2.0   ## seconds a "swings" dummy rests after each Swing before the next
+const DUMMY_SWING_CHARGE := 0.67  ## seconds held: a slow Swing past the projectile window
+
+# Tutorial (client only: TutorialGuide): Master Bao's lessons in a training Room.
+const TUTORIAL_ANIMAL := "tiger"       ## the player's fighter: Tig-Hu, the baseline
+const TUTORIAL_WALK := 8.0             ## metres to walk in the first lesson
+const TUTORIAL_REPEATS := 2            ## Dodges and Parries to pull off in their lessons
+const TUTORIAL_PRAISE_TIME := 2.2      ## seconds Bao's praise shows before the next lesson
+
 # Movement and falling
 const GRAVITY := 30.0
-const FALL_OUT_Y := -12.0
+const FALL_OUT_Y := -18.0
+## Below the rim, fighters fall more slowly so off-stage saves are playable.
+const OFFSTAGE_GRAVITY_MULT := 0.45
 const GROUND_FRICTION := 18.0
 const KNOCKBACK_END_SPEED := 1.0
 
@@ -72,6 +139,20 @@ const SWING_RECOVERY := 0.3
 const SWING_ARC_DEG := 110.0
 const SWING_MAX_HEIGHT_DIFF := 1.5
 const CHARGE_MOVE_MULT := 0.5
+const SPRINT_MOVE_MULT := 1.35
+## Half charge has the same 80 ms release window for every archetype.
+const PROJECTILE_CHARGE := 0.5
+const PROJECTILE_WINDOW := 0.04
+const PROJECTILE_STARTUP := 2.0 * DT
+const PROJECTILE_RECOVERY := 0.37
+const PROJECTILE_SPEED := 19.0
+const PROJECTILE_RANGE := 10.0
+const PROJECTILE_RADIUS := 0.38
+const PROJECTILE_HIT_CHARGE := 0.35
+const PROJECTILE_HIT_DRAIN := 0.7
+const PROJECTILE_HIT_LIFT := 0.65
+const PROJECTILE_PARRY_BOOST := 1.12
+const PROJECTILE_PARRY_MAX_DRAIN_BOOSTS := 4
 ## A fully charged swing (charge >= FULL_CHARGE) is a spin: it hits all the way
 ## round, with this much more reach.
 const SPIN_REACH_MULT := 1.3
@@ -97,18 +178,25 @@ const KNOCKBACK_SPEED_MAX := 28.0
 const BALANCE_MAX := 100.0
 const DRAIN_MIN := 8.0
 const DRAIN_MAX := 25.0
-const BALANCE_REGEN := 6.0
-const BALANCE_REGEN_DELAY := 2.0
+const BALANCE_REGEN := 2.0
+const BALANCE_REGEN_DELAY := 5.0
+## Heavies take longer to regain their footing after being hit.
+const BALANCE_REGEN_MULT := {"heavy": 0.5, "medium": 1.0, "light": 1.0}
+const BALANCE_REGEN_DELAY_MULT := {"heavy": 1.4, "medium": 1.0, "light": 1.0}
 
 # Parry: a timed tap. A swing landing inside the window is turned back on the
 # attacker; missing it leaves the fighter locked in place for the recovery.
 const PARRY_WINDOW := 0.2
 const PARRY_RECOVERY := 0.4
 const PARRY_COOLDOWN := 0.3
+## A parried attacker is briefly unable to act or recover.
+const PARRY_STUN_TIME := 0.65
 ## The attacker is knocked back as if hit by a swing of at least this charge...
 const PARRY_MIN_PUSH_CHARGE := 0.5
 ## ...with this power.
-const PARRY_PUSH_POWER := 1.2
+const PARRY_PUSH_POWER := 1.6
+## Parrying a Flash Cut carries extra force back into the cutter.
+const PARRY_FLASH_CUT_MULT := 1.4
 
 # Dodge
 const DODGE_TIME := 0.25
@@ -116,7 +204,7 @@ const DODGE_SPEED := 14.0
 const DODGE_COOLDOWN := 0.7
 
 # Recovery (glossary): pressing Dodge mid-Knockback is one air dash toward the
-# move stick (toward the Arena's centre with no stick), to fly back from a
+# centre of the Arena, to fly back from a
 # Ring-out. It runs in Fighter.step() (predicted). Once per time in the air
 # (refreshed on landing), only with the Dodge off cooldown, and it puts the
 # Dodge on its cooldown. A Smash disables it until the fighter lands. The
@@ -125,20 +213,28 @@ const DODGE_COOLDOWN := 0.7
 const RECOVERY_HITSTUN := 0.15
 ## A fighter knocked past the edge stays in its Knockback (still in the Round,
 ## a Recovery still possible) until it drops below this height; only then is it
-## a Ring-out. Without a Recovery left it falls at once, as before.
-const RECOVERY_MIN_Y := -0.8
-## The dash's speed (m/s) toward the stick, added to RECOVERY_KEEP of the
-## Knockback's own horizontal speed: a strong launch still carries it away.
-const RECOVERY_SPEED := 11.0
-const RECOVERY_KEEP := 0.45
+## a Ring-out. A Recovery started here remains live while it climbs back.
+const RECOVERY_MIN_Y := -7.0
+## The dash's speed (m/s) toward the Arena's centre.
+const RECOVERY_SPEED := 3.8
+## Strong outward launches reduce, but never reverse, the automatic dash.
+const RECOVERY_OUTWARD_PENALTY := 0.65
+const RECOVERY_MIN_SPEED_MULT := 0.35
 ## The upward bump: vertical speed is raised to at least this (m/s).
-const RECOVERY_LIFT := 5.0
+const RECOVERY_LIFT := 14.5
 ## RECOVERY_SPEED multiplier per Archetype: lights flick back harder.
 const RECOVERY_ARCHETYPE_MULT := {"heavy": 0.85, "medium": 1.0, "light": 1.35}
 ## Fighter.recovery_time once a Smash has taken the Recovery away.
 const RECOVERY_SPENT := 999.0
 ## Seconds of the Recovery's tucked push pose (client look only).
 const RECOVERY_POSE_TIME := 0.3
+## A recovery can catch the rim just below its surface. Let go of Dodge and
+## press again to climb before the grip expires; hanging fighters are invulnerable.
+const LEDGE_GRAB_DEPTH := 1.15
+const LEDGE_HANG_DEPTH := 0.45
+const LEDGE_HANG_TIME := 2.5
+## After climbing, a fighter must wait before grabbing the ledge again.
+const LEDGE_GRAB_COOLDOWN := 3.0
 
 # Flash Cut (glossary: Flash Cut, ADR 0007): pressing Dodge while holding a
 # fully charged Swing (charge >= FULL_CHARGE, when releasing would spin) spends
@@ -807,7 +903,7 @@ const REEL_ARC := 0.6
 ## most PUDDLE_MAX lie on the Arena at once (the oldest dries up first).
 const PUDDLE_GRIP := 7.0
 const PUDDLE_FRICTION_MULT := 0.2
-const PUDDLE_MAX := 4
+const PUDDLE_MAX := 12
 const SIGNATURES := {
 	# Dumpling Avalanche: a steerable roll that grows (`grow`: its size at the end,
 	# 1 = the panda's own), picking up every fighter it touches (`carry`): the
@@ -816,8 +912,8 @@ const SIGNATURES := {
 	# Arena's edge, a solid, or at the end of its time) and flings them on
 	# (fling_charge, fling_drain, fling_lift). See ROLL_*.
 	"panda": {"name": "Dumpling Avalanche", "about": "curls up and rolls where you aim, growing as it rolls; whoever it hits sticks to the ball until it bounces and flings them",
-		"kind": "dash", "cooldown": 11.0, "time": 0.45, "speed": 7.5, "steer": true, "carry": true, "grow": 1.5, "bounce": 4.0,
-		"charge": 0.2, "drain": 0.4, "lift": 0.3, "fling_charge": 0.3, "fling_drain": 0.8, "fling_lift": 1.1, "bot_range": 6.0},
+		"kind": "dash", "cooldown": 10.0, "time": 0.55, "speed": 8.0, "steer": true, "carry": true, "grow": 1.5, "bounce": 4.0,
+		"charge": 0.2, "drain": 0.4, "lift": 0.3, "fling_charge": 0.5, "fling_drain": 1.0, "fling_lift": 1.1, "bot_range": 6.0},
 	# Catch of the Day: a strike whose `windup` is the salmon slap (range, arc,
 	# charge, drain, lift). Before it, at `cast_at` the line flies out along the
 	# facing at `line_speed` up to `line_range`; the first opponent within
@@ -841,9 +937,10 @@ const SIGNATURES := {
 	# Monsoon Trumpet: a cone strike that drains no balance, then a rain puddle
 	# (`puddle_radius` m) lands `puddle_at` m ahead for `puddle_time` s. In it
 	# every fighter slides (Rules.PUDDLE_*, Hazard.slippery()).
-	"elephant": {"name": "Monsoon Trumpet", "about": "a long cone blast of music that pushes without draining balance and leaves a slippery rain puddle where it lands",
+	"elephant": {"name": "Monsoon Trumpet", "about": "a cone blast and a flying music note, with a long slippery trail of rain",
 		"kind": "strike", "cooldown": 8.0, "time": 0.75, "windup": 0.4, "range": 5.0, "arc": 70.0,
-		"charge": 0.75, "drain": 0.0, "lift": 0.55, "puddle_at": 3.8, "puddle_radius": 2.2, "puddle_time": 4.0, "bot_range": 5.0},
+		"charge": 0.75, "drain": 0.0, "lift": 0.55, "puddle_at": 3.8, "puddle_radius": 1.4, "puddle_time": 4.0, "puddle_trail": [1.8, 3.8, 5.8],
+		"note_range": 9.0, "note_speed": 13.0, "note_radius": 0.35, "note_charge": 0.45, "bot_range": 5.0},
 	"tiger": {"name": "Bounce Bounce Pounce", "about": "three steerable bounces, each landing striking all round; the last is the big one",
 		"kind": "bounce", "cooldown": 8.0, "armor_until": 0.8, "time": 1.35, "hops": [
 			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
@@ -971,9 +1068,9 @@ const PADDLE_LIFT := 0.55
 # UMBRELLA_WHACK_RANGE, a Signature strike, and her Shockwave follows.
 const UMBRELLA_SINK := 1.1
 ## How far below the rim a knocked-off Auntie Yaya can still open her umbrella
-## and float back (deeper than a Recovery's RECOVERY_MIN_Y), and keeps floating
+## and float back, and keeps floating
 ## while it is open. She cannot be hit while gliding.
-const UMBRELLA_RECOVER_MIN_Y := -2.0
+const UMBRELLA_RECOVER_MIN_Y := -10.0
 const UMBRELLA_WHACK_RANGE := 1.9
 const UMBRELLA_WHACK_CHARGE := 0.55
 const UMBRELLA_WHACK_DRAIN := 0.8
@@ -1146,12 +1243,16 @@ static func shockwave(animal_name: String) -> Dictionary:
 
 
 static func clean_arena(id: String) -> String:
-	return id if ARENAS.has(id) else DEFAULT_ARENA
+	return id if ARENAS.has(id) or GOLF_FU_COURSES.has(id) or id == MODE_GONG_GOLF else DEFAULT_ARENA
+
+
+static func projectile_ready(charge: float, charge_time: float) -> bool:
+	return absf(charge - PROJECTILE_CHARGE) * charge_time <= PROJECTILE_WINDOW + 0.0001
 
 
 ## A room's arena choice: an arena id or RANDOM_ARENA.
 static func clean_arena_choice(id: String) -> String:
-	return id if id == RANDOM_ARENA else clean_arena(id)
+	return id if ARENAS.has(id) or id == RANDOM_ARENA else DEFAULT_ARENA
 
 
 ## An animal's Combo (see COMBOS); {} for an unknown animal.

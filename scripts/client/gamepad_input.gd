@@ -82,6 +82,7 @@ static func fill(f: InputFrame, left: Vector2, right: Vector2, held: Dictionary,
 	f.dodge = bool(held.get("dodge", false))
 	f.parry = bool(held.get("parry", false))
 	f.signature = bool(held.get("signature", false))
+	f.sprint = bool(held.get("sprint", false))
 
 
 ## Reads gamepad `pad` now and fills the frame from it.
@@ -89,7 +90,7 @@ static func read(f: InputFrame, pad: int, settings: GameSettings, own: Vector2, 
 	var left := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
 	var right := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
 	var held := {}
-	for action: String in ["swing", "dodge", "parry", "signature"]:
+	for action: String in ["swing", "dodge", "parry", "signature", "sprint"]:
 		held[action] = settings.bindings.held(InputBindings.Device.GAMEPAD, action, pad)
 	fill(f, left, right, held, settings, own, targets)
 
@@ -116,6 +117,9 @@ static func rumble_for(ev: Dictionary, my_id: int) -> Array:
 			if bool(ev.get("smash", false)) and by == my_id:
 				return RUMBLE_SMASH_GIVEN
 			if by == my_id or to == my_id:
+				return RUMBLE_PARRY
+		"prop_parry":
+			if by == my_id:
 				return RUMBLE_PARRY
 		"ringout":
 			if int(ev.get("id", -1)) == my_id:

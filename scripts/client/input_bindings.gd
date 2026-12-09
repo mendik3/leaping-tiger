@@ -27,9 +27,9 @@ const TRIGGER_ON := 0.5  ## how far a trigger is pulled to count as held
 
 ## Every action of the keyboard and mouse, in the order the Controls tab lists them.
 const KEYBOARD_ACTIONS: Array[String] = ["move_up", "move_down", "move_left", "move_right", "swing", "dodge",
-	"parry", "signature", "pause"]
+	"parry", "signature", "sprint", "pause"]
 ## The gamepad's (its sticks move and aim).
-const GAMEPAD_ACTIONS: Array[String] = ["swing", "dodge", "parry", "signature", "pause"]
+const GAMEPAD_ACTIONS: Array[String] = ["swing", "dodge", "parry", "signature", "sprint", "pause"]
 const TITLES := {
 	"move_up": "Move up",
 	"move_down": "Move down",
@@ -39,6 +39,7 @@ const TITLES := {
 	"dodge": "Dodge",
 	"parry": "Parry",
 	"signature": "Signature",
+	"sprint": "Sprint",
 	"pause": "Match menu",
 }
 ## Mouse buttons that can be bound (not the wheel).
@@ -151,6 +152,7 @@ static func defaults(device: int) -> Dictionary:
 			"dodge": [pad_button(JOY_BUTTON_A), pad_button(JOY_BUTTON_LEFT_SHOULDER)],
 			"parry": [pad_axis(JOY_AXIS_TRIGGER_LEFT), pad_button(JOY_BUTTON_B)],
 			"signature": [pad_button(JOY_BUTTON_RIGHT_SHOULDER), pad_button(JOY_BUTTON_Y)],
+			"sprint": [pad_button(JOY_BUTTON_LEFT_STICK), NONE],
 			"pause": [pad_button(JOY_BUTTON_START), NONE],
 		}
 	return {
@@ -160,8 +162,9 @@ static func defaults(device: int) -> Dictionary:
 		"move_right": [key(KEY_D), key(KEY_RIGHT)],
 		"swing": [mouse(MOUSE_BUTTON_LEFT), NONE],
 		"dodge": [key(KEY_SPACE), NONE],
-		"parry": [key(KEY_SHIFT), mouse(MOUSE_BUTTON_RIGHT)],
+		"parry": [key(KEY_CTRL), mouse(MOUSE_BUTTON_RIGHT)],
 		"signature": [key(KEY_E), key(KEY_Q)],
+		"sprint": [key(KEY_SHIFT), NONE],
 		"pause": [key(KEY_ESCAPE), NONE],
 	}
 
@@ -342,6 +345,7 @@ func is_default(device: int) -> bool:
 # --- The settings file ----------------------------------------------------------
 
 func save_to(cfg: ConfigFile) -> void:
+	cfg.set_value("keys", "modifier_defaults_swapped", true)
 	for device: int in [Device.KEYBOARD, Device.GAMEPAD]:
 		for action: String in actions(device):
 			cfg.set_value(SECTIONS[device], action, (_map[device][action] as Array).duplicate())
@@ -351,10 +355,17 @@ func save_to(cfg: ConfigFile) -> void:
 ## Anything that is not a binding of that device is dropped, and so is a
 ## binding a hand-edited file gives to two actions (the first one keeps it).
 func load_from(cfg: ConfigFile) -> void:
+	var old_parry := [key(KEY_SHIFT), mouse(MOUSE_BUTTON_RIGHT)]
+	var old_sprint := [key(KEY_CTRL), NONE]
+	var upgrade_modifiers: bool = not cfg.get_value("keys", "modifier_defaults_swapped", false) \
+		and cfg.get_value("keys", "parry", old_parry) == old_parry \
+		and cfg.get_value("keys", "sprint", old_sprint) == old_sprint
 	for device: int in [Device.KEYBOARD, Device.GAMEPAD]:
 		var fresh := defaults(device)
 		var listed: Array[String] = []
 		for action: String in actions(device):
+			if device == Device.KEYBOARD and upgrade_modifiers and action in ["parry", "sprint"]:
+				continue
 			if cfg.has_section_key(SECTIONS[device], action):
 				listed.append(action)
 		# The file's own actions first, so a default never pushes out what the player chose.

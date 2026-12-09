@@ -21,10 +21,18 @@ var in_match: bool = false
 var players: Dictionary = {}  ## fighter id -> {"name", "animal", "wins", "team", "bot"}, join order
 var arena_choice: String = Rules.RANDOM_ARENA  ## an arena id, or Rules.RANDOM_ARENA
 var twists: bool = Rules.TWISTS_DEFAULT_ON  ## random happenings mid-round (glossary: Twist)
+## Training mode (ADR 0012): one person and a dummy bot (Rules.DUMMY_MODES),
+## a Match that never ends, no Twists or Teams. Set with set_training().
+var training: bool = false
+var dummy: String = Rules.DUMMY_MODES[0]  ## what the training dummy does
 var teams: bool = false  ## Teams mode (glossary: Team): two teams, teammates cannot strike each other
+var mode: String = Rules.MODE_FREE_FOR_ALL
+var stock_count: int = Rules.DEFAULT_STOCKS
 var team_wins: Array[int] = [0, 0]  ## rounds won by each team this match (teams mode)
 var match_team: int = Rules.NO_TEAM  ## the team that won the match (teams mode)
 var match_winner: int = NO_ONE
+var course_scores: Dictionary = {}
+var course_winners: Array[int] = []
 var round_number: int = 0
 ## The host's own simulation of the running Match (null in the Room).
 var session: RollbackSession = null
@@ -105,6 +113,8 @@ func remove_player(peer: int) -> void:
 func add_bot() -> String:
 	if in_match:
 		return "Room %s is in the middle of a match" % code
+	if training:
+		return "A training Room has just its dummy"
 	if players.size() >= Rules.MAX_PLAYERS:
 		return "Room %s is full" % code
 	var free: Array = Rules.ANIMALS.keys()
@@ -122,10 +132,55 @@ func add_bot() -> String:
 	return ""
 
 
+## Makes this a training Room (or changes what its dummy does): every bot
+## leaves, then one dummy, Rules.TRAINING_DUMMY_ANIMAL, joins with the given
+## mode; Twists and Teams go off and a random arena choice becomes the
+## courtyard. Returns an error message, or "".
+func set_training(mode: String) -> String:
+	if in_match:
+		return "Room %s is in the middle of a match" % code
+	if not Rules.DUMMY_MODES.has(mode):
+		mode = Rules.DUMMY_MODES[0]
+	training = true
+	dummy = mode
+	twists = false
+	if teams:
+		set_teams(false)
+	if arena_choice == Rules.RANDOM_ARENA:
+		arena_choice = Rules.TRAINING_ARENA
+	for id: int in _bots.keys():
+		_bots.erase(id)
+		players.erase(id)
+	var id := _next_bot_id
+	_next_bot_id -= 1
+	players[id] = {"name": "%s (bot)" % Rules.title_of(Rules.TRAINING_DUMMY_ANIMAL),
+		"animal": Rules.TRAINING_DUMMY_ANIMAL, "wins": 0, "team": _smaller_team(), "bot": true}
+	var brain := BotBrain.new(_rng.randi() | 1)
+	brain.mode = mode
+	_bots[id] = brain
+	broadcast_state()
+	return ""
+
+
+## A training Room's dummy changes what it does, even mid-Match (the
+## Tutorial's lessons). Nothing in the simulation changes: only the inputs the
+## host decides for it. No-op outside training.
+func set_dummy(mode: String) -> void:
+	if not training or not Rules.DUMMY_MODES.has(mode):
+		return
+	dummy = mode
+	for id: int in _bots:
+		(_bots[id] as BotBrain).mode = mode
+	if not in_match:
+		broadcast_state()  # mid-Match a new state would rebuild every client's HUD
+
+
 ## Removes the most recently added bot. Returns an error message, or "".
 func remove_bot() -> String:
 	if in_match:
 		return "Room %s is in the middle of a match" % code
+	if training:
+		return "A training Room keeps its dummy"
 	if _bots.is_empty():
 		return "There is no bot to remove"
 	var id: int = _bots.keys().back()
@@ -159,7 +214,7 @@ func set_arena(arena: String) -> void:
 
 
 func set_twists(on: bool) -> void:
-	if in_match:
+	if in_match or training:
 		return
 	twists = on
 	broadcast_state()
@@ -168,14 +223,27 @@ func set_twists(on: bool) -> void:
 ## Teams mode on or off. Turning it on deals everyone out to the two teams in
 ## join order, so the teams start as even as they can be.
 func set_teams(on: bool) -> void:
-	if in_match:
+	set_mode(Rules.MODE_TEAMS if on else Rules.MODE_FREE_FOR_ALL)
+
+
+func set_mode(choice: String) -> void:
+	if in_match or choice not in Rules.MATCH_MODES or (training and choice != Rules.MODE_FREE_FOR_ALL):
 		return
-	teams = on
-	if on:
+	var was_teams := teams
+	mode = choice
+	teams = mode in [Rules.MODE_TEAMS, Rules.MODE_GONG_GOLF]
+	if teams and not was_teams:
 		var i := 0
 		for id in players:
 			players[id]["team"] = i % Rules.TEAM_COUNT
 			i += 1
+	broadcast_state()
+
+
+func set_stocks(count: int) -> void:
+	if in_match or training or mode in [Rules.MODE_GONG_GOLF, Rules.MODE_GOLF_FU]:
+		return
+	stock_count = clampi(count, Rules.MIN_STOCKS, Rules.MAX_STOCKS)
 	broadcast_state()
 
 
@@ -235,7 +303,7 @@ func rematch_ready() -> bool:
 
 ## Why a match cannot start now, or "" if it can.
 func can_start() -> String:
-	if players.size() < Rules.MIN_PLAYERS:
+	if players.size() < (1 if mode == Rules.MODE_GOLF_FU else Rules.MIN_PLAYERS):
 		return "Need at least %d players to start" % Rules.MIN_PLAYERS
 	if teams and _team_sizes().has(0):
 		return "Both teams need at least one fighter"
@@ -256,6 +324,8 @@ func start_match() -> String:
 		players[id]["wins"] = 0
 		entries.append({"id": id, "animal": players[id]["animal"], "team": int(players[id]["team"])})
 	team_wins = [0, 0]
+	course_scores.clear()
+	course_winners.clear()
 	in_match = true
 	match_winner = NO_ONE
 	match_team = Rules.NO_TEAM
@@ -270,7 +340,8 @@ func start_match() -> String:
 	_ran_at.clear()
 	_hits.clear()
 	var start := {"seed": _rng.randi(), "entries": entries, "arena": arena_choice, "twists": twists,
-		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash}
+		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash, "practice": training,
+		"mode": mode, "stocks": stock_count}
 	session = RollbackSession.new(match_from(start))
 	print("[room %s] match started with %d players" % [code, players.size()])
 	for id in players:
@@ -284,7 +355,9 @@ func start_match() -> String:
 ## The MatchSim a "match_start" message describes, as every peer builds it.
 static func match_from(start: Dictionary) -> MatchSim:
 	var m := MatchSim.new()
-	m.setup(start["entries"], String(start["arena"]), bool(start["twists"]), bool(start["teams"]), int(start["seed"]))
+	m.setup(start["entries"], String(start["arena"]), bool(start["twists"]), bool(start["teams"]), int(start["seed"]),
+		bool(start.get("practice", false)), int(start.get("stocks", 1)),
+		String(start.get("mode", "")) == Rules.MODE_GONG_GOLF, String(start.get("mode", "")) == Rules.MODE_GOLF_FU)
 	m.demo_smash = bool(start.get("demo_smash", false))
 	return m
 
@@ -319,7 +392,7 @@ func receive_inputs(peer: int, data: Dictionary) -> void:
 		var t := s + i
 		if t > newest:
 			break
-		session.add_canonical(peer, t, frames[i] & ~InputFrame.QUIT_BIT)  # only the host says who left
+		session.add_canonical(peer, t, frames[i] & ~(InputFrame.QUIT_BIT | InputFrame.DUMMY_PARRY_BIT))
 
 
 ## A player's checksum of their confirmed state after tick t (Rules.NET_CHECKSUM_EVERY).
@@ -464,6 +537,9 @@ func _add_hit(id: int, key: String) -> void:
 func _on_round_over(ev: Dictionary) -> void:
 	var m := session.match_sim
 	PlaytestLog.append(PlaytestLog.round_record(code, int(ev["rn"]), m.sim, players, _hits))
+	if m.golf_fu:
+		course_scores = m.course_scores.duplicate()
+		course_winners = m.course_winners.duplicate()
 	for id in players:
 		players[id]["wins"] = int(m.wins.get(id, 0))
 	for t in Rules.TEAM_COUNT:
@@ -523,8 +599,13 @@ func broadcast_state() -> void:
 			"team": p["team"], "bot": p["bot"]})
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
 		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
+		"mode": mode, "stocks": stock_count,
 		"played": matches_played, "match_winner": match_winner, "match_team": match_team,
-		"rematch": rematch.keys(), "ended_early": ended_early, "host": local_id}
+		"rematch": rematch.keys(), "ended_early": ended_early, "host": local_id,
+		"training": training, "dummy": dummy}
+	if mode == Rules.MODE_GOLF_FU:
+		data["course_scores"] = course_scores.duplicate()
+		data["course_winners"] = course_winners.duplicate()
 	for id in players:
 		if not _bots.has(id):
 			_send(id, "room_state", data)

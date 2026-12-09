@@ -36,13 +36,22 @@ const COMBO_CHANCE := 0.06     ## per tick, with an opponent within its Combo's 
 const COMBO_TAP_EVERY := 4     ## ticks between its Combo taps (held 2 of them)
 const COMBO_TAPS_TIME := 1.6   ## seconds it keeps tapping at most
 
+## What the bot does (Rules.DUMMY_MODES): "fights" is a normal bot; a training
+## Room's dummy may instead stand "still", or stand its ground and turn to
+## whoever is nearest, giving a slow, readable Swing whenever one is in reach
+## ("swings"), to practise Parries and Dodges against.
+var mode: String = "fights"
+
 ## How keen the bot is on Flash Cuts (0 never; 1 normal), so a difficulty
 ## setting can scale them.
 var cut_keen: float = 1.0
 
 var _hold: float = 0.0  ## seconds left to keep charging the current swing
+var _rest: float = 0.0  ## a "swings" dummy: seconds until it may swing again
 var _combo_left: float = 0.0  ## seconds left of tapping out a Combo (glossary: Combo)
 var _combo_tick: int = 0
+var _gong_release := 0.72
+var _gong_lane := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -58,6 +67,17 @@ func _init(seed_value: int = 0) -> void:
 ## it clear of the arena's nasty spots (Hazard.bot_avoid).
 func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, hazard: Hazard = null) -> void:
 	if me == null or not me.is_in():
+		return
+	if me.state == Fighter.State.LEDGE:
+		f.dodge = not me.prev_dodge  # Release, then press to climb.
+		return
+	if mode == "cuts":
+		_dummy_flash_cut(me, targets, arena_radius, f)
+		return
+	if mode == "still":
+		return
+	if mode == "swings" or mode == "strong":
+		_dummy_swings(me, targets, f)
 		return
 	# A launched duck opens her umbrella back toward the middle, but only when
 	# the launch would carry her off: spent on every little knock, it would be
@@ -175,6 +195,66 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 		f.swing = _combo_tick % COMBO_TAP_EVERY < 2
 
 
+## Training partner: repeatedly approaches and attempts Flash Cuts at the player.
+func _dummy_flash_cut(me: Fighter, targets: Array, arena_radius: float, f: InputFrame) -> void:
+	if me.state == Fighter.State.KNOCKBACK:
+		if me.can_recover() and _headed_off(me, arena_radius):
+			f.dodge = true
+		return
+	var nearest := INF
+	var direction := Vector2.ZERO
+	for target: Dictionary in targets:
+		if int(target["state"]) in [Fighter.State.FALLING, Fighter.State.OUT]:
+			continue
+		var p: Vector3 = target["pos"]
+		var d := Vector2(p.x - me.pos.x, p.z - me.pos.z)
+		if d.length() < nearest:
+			nearest = d.length()
+			direction = d.normalized()
+	if nearest == INF:
+		return
+	f.aim = direction
+	if me.state == Fighter.State.CHARGING:
+		f.swing = true
+		f.dodge = me.charge >= Rules.FULL_CHARGE and me.dodge_cooldown <= 0.0
+		if nearest > 4.0:
+			f.move = direction
+	elif me.state == Fighter.State.NORMAL:
+		if nearest > 4.0:
+			f.move = direction
+		if me.dodge_cooldown <= 0.0 and nearest <= 7.0:
+			f.swing = true
+
+
+## A "swings" dummy: it never walks, dodges or parries; it turns to the
+## nearest opponent and, rested, winds up a slow Swing at one in its reach.
+func _dummy_swings(me: Fighter, targets: Array, f: InputFrame) -> void:
+	_rest = maxf(0.0, _rest - Rules.DT)
+	if _hold > 0.0:
+		_hold -= Rules.DT
+		f.swing = _hold > 0.0
+		if not f.swing:
+			_rest = Rules.DUMMY_SWING_EVERY
+	var best := INF
+	var to := Vector2.ZERO
+	for t: Dictionary in targets:
+		var st := int(t["state"])
+		if st == Fighter.State.FALLING or st == Fighter.State.OUT:
+			continue
+		var p: Vector3 = t["pos"]
+		var d := Vector2(p.x - me.pos.x, p.z - me.pos.z)
+		if d.length() < best:
+			best = d.length()
+			to = d
+	if best == INF:
+		return
+	if to.length() > 0.01:
+		f.aim = to.normalized()
+	if _hold <= 0.0 and _rest <= 0.0 and me.state == Fighter.State.NORMAL and best < me.stat("reach"):
+		_hold = me.stat("charge_time") + Rules.DT * 2.0 if mode == "strong" else Rules.DUMMY_SWING_CHARGE
+		f.swing = true
+
+
 ## Whether the Signature makes sense now, toward an opponent at `to`: the
 ## Bear casts only with the opponent near its line's aim; the Rhino charges
 ## only where the charge will not carry it off the edge.
@@ -227,6 +307,15 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 	var me: Fighter = sim.fighters.get(id)
 	if me == null:
 		return f
+	if mode == "parries":
+		f.dummy_parry = true
+		return f
+	if sim.hazard is GolfFu:
+		_golf_fu(me, sim.hazard as GolfFu, f)
+		return f
+	if sim.hazard is GongGolf:
+		_gong_golf(me, sim.hazard as GongGolf, int(sim.teams.get(id, 0)), f)
+		return f
 	var targets: Array = []
 	for oid in sim.fighters:
 		var o: Fighter = sim.fighters[oid]
@@ -242,6 +331,63 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 		targets.append({"pos": o.pos, "state": o.state})
 	think(me, targets, sim.arena_radius, f, sim.hazard)
 	return f
+
+
+func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
+	var own_ball := course.ball_for(me.id)
+	if own_ball == null or course.holed:
+		return
+	var ball := Vector2(own_ball.pos.x, own_ball.pos.z)
+	var at := Vector2(me.pos.x, me.pos.z)
+	var cup: Vector2 = course.layout()["cup"]
+	var goal := cup
+	for waypoint: Vector2 in course.layout()["route"]:
+		if ball.x < waypoint.x - 0.7:
+			goal = waypoint
+			break
+	var shot := ball.direction_to(goal)
+	var to_ball := ball - at
+	var half_arc := deg_to_rad(Rules.SWING_ARC_DEG * me.mod("swing_arc") * 0.5)
+	var aligned := absf(shot.angle_to(to_ball)) < half_arc - 0.04
+	var settled := own_ball.vel.length_squared() < 0.5
+	if aligned and to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.12 and settled:
+		f.aim = shot
+		var putting := ball.distance_to(cup) < 3.2 and goal == cup
+		f.swing = me.state == Fighter.State.NORMAL if putting else (me.state != Fighter.State.CHARGING or me.charge < 0.67)
+		return
+	var behind := ball - shot * 1.5
+	if to_ball.dot(shot) < 0.1 and to_ball.length() < 2.8:
+		var across := Vector2(-shot.y, shot.x)
+		behind += across * (1.55 if across.dot(at - ball) >= 0.0 else -1.55)
+	behind = behind.clamp(-Rules.GOLF_FU_HALF + Vector2.ONE, Rules.GOLF_FU_HALF - Vector2.ONE)
+	f.move = at.direction_to(behind)
+	f.aim = shot
+
+
+## Approach the ball from the side that gives a shot at the other gong.
+func _gong_golf(me: Fighter, pitch: GongGolf, team: int, f: InputFrame) -> void:
+	if me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING:
+		return
+	var ball := Vector2(pitch.ball.pos.x, pitch.ball.pos.z)
+	var goal := Vector2(Rules.GONG_FIELD_HALF.x * (1 - 2 * team), _gong_lane)
+	var at := Vector2(me.pos.x, me.pos.z)
+	var shot := ball.direction_to(goal)
+	var to_ball := ball - at
+	var in_reach := to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.15
+	if in_reach and to_ball.normalized().dot(shot) > 0.74:
+		if me.state == Fighter.State.NORMAL:
+			_gong_release = _rng.randf_range(0.58, 0.88)
+			_gong_lane = _rng.randf_range(-0.7, 0.7) * Rules.GONG_GOAL_HALF_WIDTH
+		f.aim = ball.direction_to(Vector2(goal.x, _gong_lane))
+		f.swing = me.state != Fighter.State.CHARGING or me.charge < _gong_release
+		return
+	var behind := ball - shot * 1.65
+	if to_ball.dot(shot) < 0.15 and to_ball.length() < 3.2:
+		var across := Vector2(-shot.y, shot.x)
+		behind += across * (1.7 if across.dot(at - ball) >= 0.0 else -1.7)
+	var limited := pitch.resolve_solid(Vector3(behind.x, 0, behind.y), me.stat("radius"))
+	f.move = at.direction_to(Vector2(limited.x, limited.z))
+	f.aim = to_ball.normalized()
 
 
 ## Vanished in its Hair Clone: slip round to the far side of the opponent

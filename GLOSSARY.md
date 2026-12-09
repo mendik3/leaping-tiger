@@ -41,7 +41,7 @@ The Frog's Signature: his tongue pulls the first fighter in a lane in, and as th
 _Avoid_: Tongue Lash (the old move), grab
 
 **Umbrella Glide**:
-The Duck's Signature: she opens her umbrella and glides, falling slowly and steering, for up to about two seconds or until her player presses again to drop. Nothing can hit her while the umbrella is open. It works mid-Knockback, even after she has been knocked off past the edge (unless it was a Smash), so it can float her back from a Ring-out. She lands with a scolding umbrella whack, a strike all round the landing point that a Parry turns back.
+The Duck's Signature: she opens her umbrella and glides, falling slowly and steering, for up to about two seconds or until her player presses again to drop. Nothing can hit her while the umbrella is open. It works mid-Knockback, even after she has been knocked off past the edge (unless it was a Smash), and can be opened up to ten metres below the rim to float her back. She lands with a scolding umbrella whack, a strike all round the landing point that a Parry turns back.
 _Avoid_: Flap (the old move), float
 
 **Bounce Bounce Pounce**:
@@ -73,7 +73,7 @@ The Rhino's Signature: an unsteerable charge that plows through every opponent i
 _Avoid_: Stampede (its old move)
 
 **Monsoon Trumpet**:
-The Elephant's Signature: a cone blast of music that pushes without draining balance and leaves a rain puddle where it lands. For a few seconds every fighter in the puddle slides, as on ice (the Elephant and its teammates too: the puddle is ground, not a strike).
+The Elephant's Signature: a cone blast that pushes without draining Balance, plus a music note that flies straight along the aim and strikes a fighter it reaches. A trail of rain lasts a few seconds and makes every fighter on it slide, including the Elephant and its teammates.
 _Avoid_: Trumpet (its old move), water hazard (a Hazard belongs to an Arena; the puddle comes from a Signature)
 
 **Arena**:
@@ -97,12 +97,15 @@ What a fighter does to a Prop by dashing through it (a Dodge, a dash Signature o
 _Avoid_: Activate, trigger, power up, charge
 
 **Ring-out**:
-A fighter leaving the arena, which eliminates them from the round.
+A fighter falling beyond the recovery window, which eliminates them from the Round. Going over the rim still leaves time to return.
 _Avoid_: Death, KO, fall
 
 **Swing**:
 A charged, aimed hit that launches whatever it connects with, like a golf swing. A fully charged swing becomes a spin that hits all the way round, with longer reach, or a Flash Cut if Dodge is pressed before it is released. Released as a quick tap it is not a Swing at all but the first hit of a Combo.
 _Avoid_: Shot, strike, attack (when meaning this specific move)
+
+**Projectile**:
+Release Swing inside the halfway mark to fire your fighter's projectile along your aim. The release window is 80 ms. A well-timed Parry sends it back, and it can move the Gong Golf ball.
 
 **Combo**:
 Each animal's own three-hit chain, started by tapping Swing instead of charging it: a tap is the first hit, and tapping again during a hit or just after it throws the next. Hits 1 and 2 are quick, mostly drain Balance and barely move anyone (they may miss and still chain); hit 3, the finisher, knocks back, less than a half-charged Swing. Letting the moment pass, being hit, a Dodge, a Parry, a Signature or holding Swing to charge ends it. Each hit is a strike like a Swing's: a Parry turns it back and ends the Combo. Each animal's is named, such as Master Bao's Belly Bounce or Xiao Shu's Nibble Dash.
@@ -121,11 +124,18 @@ The move a fully charged Swing can turn into: holding the charge at full (where 
 _Avoid_: Dash, slash dash, dash attack (a "dash" is a Signature kind, such as Rhino's Iron Wall Charge)
 
 **Recovery**:
-Pressing Dodge mid-Knockback, after a short hitstun: one dash through the air toward the move stick (toward the Arena's centre with no stick), with a little hop up, to fly back from a Ring-out. A fighter knocked just past the edge can still use it until it has sunk a little below the rim. It works once per time in the air (ready again on landing), needs the Dodge off cooldown and puts it on cooldown. A Smash takes it away, a hard enough Knockback still carries the fighter off, and the fighter can be hit again during it. It is not a Dodge: a dodge avoids, a Recovery saves.
+Pressing Dodge mid-Knockback, after a short hitstun: one dash through the air toward the Arena centre, regardless of movement input, with an upward boost, to fly back from a Ring-out. A fighter knocked just past the edge can still use it until it has sunk seven metres below the rim; descent slows off the stage. It works once per time in the air (ready again on landing), needs the Dodge off cooldown and puts it on cooldown. A Smash takes it away, strong outward Knockback weakens the dash, and the fighter can be hit again during it. A fighter near the rim can grab the ledge; release and press Dodge to climb before the grip expires. It is not a Dodge: a dodge avoids, a Recovery saves.
 _Avoid_: Air dodge, double jump, tech
 
+**Ledge grab**:
+A fighter using Recovery or Umbrella Glide can catch the rim just below its surface. Release and press Dodge to climb within 2.5 seconds; otherwise they fall. A hanging fighter is invulnerable until they climb or fall, and a Smash prevents the grab. After climbing, grabbing again is unavailable for three seconds; a white pulse marks the cooldown.
+_Avoid_: Free save
+
+**Flash Cut clash**:
+When two opposing Flash Cuts collide, both stop and knock their fighters backward. Teammates pass through one another.
+
 **Parry**:
-A timed tap that, if a swing lands within its short window, turns that swing back on the attacker and knocks them back. A missed parry leaves the fighter briefly open.
+A timed tap that turns a Swing, Flash Cut or Signature strike back on its attacker, knocking them back and briefly stunning them. A Parry on an Awakened Prop sends it back toward its last sender and makes it work for the parrying fighter. A missed Parry leaves the fighter briefly open.
 _Avoid_: Block, brace, guard, counter, deflect
 
 **Knockback**:
@@ -141,8 +151,14 @@ A hit that lands on a fighter whose balance is already at zero (a swing turned b
 _Avoid_: KO, finisher, fatality
 
 **Round**:
-One fight that ends when a single fighter is left in the arena.
+One fight that ends when one fighter or team has Stocks left. In Gong Golf, a Round ends when a gong is hit.
 _Avoid_: Game, match (a match is made of rounds)
+
+**Stock**:
+One remaining chance to fight in the Round. A Ring-out spends a Stock. A fighter with Stocks left returns at their spawn point with full Balance.
+
+**Gong Golf**:
+A team Match on an enclosed pitch. Fighters use their moves to send the ball into the other team's gong, earning one point per hit. The first team to three points wins.
 
 **Sudden death**:
 The late phase of a round in which the arena's edges crumble inward until a winner is forced.
@@ -163,6 +179,14 @@ _Avoid_: Squad, side, alliance, party
 **Bot**:
 A fighter the Host plays by itself, added to a Room with "Add bot" to fill a free place. It shows up in the Room and the HUD like a player's fighter.
 _Avoid_: AI, CPU, NPC
+
+**Training**:
+A Room with one person and a Dummy, played as a practice Match: its Round never ends, there is no Sudden death and no Twists, and a fighter rung out stands again on its spawn spot a moment later (ADR 0012).
+_Avoid_: Practice mode, sandbox, free play
+
+**Dummy**:
+The Bot in Training, Master Bao, which stands still, swings at whoever is in reach, or fights back like any Bot.
+_Avoid_: Target, sparring partner (a "partner" sounds like a teammate)
 
 **Room**:
 A private space on a Host, joined by its address or a short code, where a group of friends plays matches together.

@@ -92,8 +92,29 @@ func dasher_through(sim: RoundSim, c: Vector2, r: float, ground := 0.0, body := 
 ## Whether o is fair game for something `by` awakened: another fighter still
 ## in, touchable and not by's teammate.
 static func is_opponent(sim: RoundSim, by: Fighter, o: Fighter) -> bool:
-	return by != null and o != null and o != by and o.is_in() and not o.is_untouchable() \
-		and not sim.is_ally(by, o)
+	return can_target(sim, by, o) and not o.is_untouchable()
+
+
+## A prop can keep aiming at a fighter who briefly becomes untouchable.
+static func can_target(sim: RoundSim, by: Fighter, o: Fighter) -> bool:
+	return by != null and o != null and o != by and o.is_in() and not sim.is_ally(by, o)
+
+
+## Give the return to the parrier and favor the previous sender over bystanders.
+static func parry(sim: RoundSim, f: Fighter, sender: Fighter, at: Vector2, kind: String, i: int) -> Fighter:
+	f.parry_succeeded()
+	var to := sender if can_target(sim, f, sender) else nearest_opponent(sim, f, at)
+	sim.events.append({"t": "prop_parry", "k": kind, "i": i, "by": f.id, "to": to.id if to != null else 0,
+		"x": at.x, "z": at.y})
+	return to
+
+
+static func return_direction(at: Vector2, to: Fighter, fallback: Vector2) -> Vector2:
+	if to != null:
+		var offset := Vector2(to.pos.x, to.pos.z) - at
+		if offset.length_squared() > 0.0001:
+			return offset.normalized()
+	return fallback.normalized()
 
 
 ## by's opponent nearest to the spot `from` (ties go to spawn order), or null.

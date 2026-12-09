@@ -10,6 +10,7 @@ extends Node
 ## - create_room: a new Room on the dedicated server at an address (bots, tests);
 ## - quick_match: host a Room in this game and fill it with bots (played by
 ##   this game, the host); no other program runs;
+## - training: host a training Room in this game with a dummy (ADR 0012);
 ## - leave: leave the Room (a hosted one closes for everyone);
 ## - vote_rematch: after a match, ask for another with the same group;
 ## - end_match: stop the running match for the whole Room (back to fighter select).
@@ -29,6 +30,7 @@ var port_override := 0  ## --port: hosting listens on it, and joins without a po
 var local_port := LOCAL_PORT  ## --local-port
 
 var _bots_wanted := 0  ## bots still to add to the new Room (quick match)
+var _dummy_wanted := ""  ## the dummy's mode, once the new Room exists (training)
 var _in_room := false
 var _local := false
 
@@ -85,6 +87,24 @@ func create_room(opts: Dictionary) -> void:
 
 ## A match against bots, hosted in this game. opts: name, animal, bots (1–3).
 func quick_match(opts: Dictionary) -> void:
+	if not _host_local(opts):
+		return
+	_bots_wanted = clampi(int(opts.get("bots", 1)), 1, Rules.MAX_PLAYERS - 1)
+	status_changed.emit("Setting up the training ground…")
+
+
+## Training against a dummy, hosted in this game. opts: name, animal, dummy
+## (one of Rules.DUMMY_MODES).
+func training(opts: Dictionary) -> void:
+	if not _host_local(opts):
+		return
+	var mode := String(opts.get("dummy", Rules.DUMMY_MODES[0]))
+	_dummy_wanted = mode if Rules.DUMMY_MODES.has(mode) else Rules.DUMMY_MODES[0]
+	status_changed.emit("Setting up the courtyard…")
+
+
+## Hosts a Room in this game on the first free local port. Returns whether it did.
+func _host_local(opts: Dictionary) -> bool:
 	_reset()
 	var o := _net_opts(opts)
 	var err: Error = ERR_CANT_CREATE
@@ -95,10 +115,9 @@ func quick_match(opts: Dictionary) -> void:
 			break
 	if err != OK:
 		failed.emit("Could not start a local match.")
-		return
+		return false
 	_local = true
-	_bots_wanted = clampi(int(opts.get("bots", 1)), 1, Rules.MAX_PLAYERS - 1)
-	status_changed.emit("Setting up the training ground…")
+	return true
 
 
 ## Leaves the Room (a match this game hosts closes for everyone).
@@ -124,6 +143,7 @@ func is_local() -> bool:
 
 func _reset() -> void:
 	_bots_wanted = 0
+	_dummy_wanted = ""
 	_in_room = false
 	_local = false
 
@@ -153,6 +173,10 @@ func _on_disconnected(text: String) -> void:
 
 func _on_room_state(data: Dictionary) -> void:
 	_in_room = true
+	# A training Room gets its dummy once it exists.
+	if _dummy_wanted != "" and String(data.get("phase", "")) == "lobby":
+		Net.set_training(_dummy_wanted)
+		_dummy_wanted = ""
 	# A quick match fills its new Room with bots, one per state, until it has them all.
 	if _bots_wanted > 0 and String(data.get("phase", "")) == "lobby":
 		_bots_wanted -= 1

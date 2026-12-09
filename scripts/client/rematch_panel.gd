@@ -110,7 +110,23 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 	var ready: Array = room.get("rematch", [])
 	var winner := int(room.get("match_winner", -1))
 	var team := int(room.get("match_team", Rules.NO_TEAM))
-	if team != Rules.NO_TEAM:
+	var course := String(room.get("mode", "")) == Rules.MODE_GOLF_FU
+	var totals: Dictionary = room.get("course_scores", {})
+	var course_winners: Array = room.get("course_winners", [])
+	if course:
+		var names := PackedStringArray()
+		for p: Dictionary in players:
+			if int(p["id"]) in course_winners:
+				names.append(String(p["name"]))
+		if names.is_empty():
+			_winner.text = "Course complete"
+		elif names.size() == 1 and players.size() == 1:
+			_winner.text = "Course complete · %d holes won" % int(totals.get(winner, 0))
+		elif names.size() == 1:
+			_winner.text = "%s wins with %d holes won" % [names[0], int(totals.get(winner, 0))]
+		else:
+			_winner.text = "%s tie with %d holes won" % [" & ".join(names), int(totals.get(winner, 0))]
+	elif team != Rules.NO_TEAM:
 		_winner.text = "Team %s wins the match!" % Rules.TEAM_NAMES[team]
 	else:
 		var who := ""
@@ -121,7 +137,11 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 	for c in _rows.get_children():
 		c.queue_free()
 	var sorted := players.duplicate()
-	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["wins"]) > int(b["wins"]))
+	if course:
+		sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(totals.get(int(a["id"]), 0)) > int(totals.get(int(b["id"]), 0)))
+	else:
+		sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["wins"]) > int(b["wins"]))
 	var humans := 0
 	var ready_humans := 0
 	for p: Dictionary in sorted:
@@ -132,10 +152,12 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 			humans += 1
 			if is_ready:
 				ready_humans += 1
-		_rows.add_child(_player_row(p, id == my_id, id == winner, is_ready, colors.get(id, UiStyle.GOLD)))
+		var score := "%d holes won" % int(totals.get(id, 0)) if course else str(p["wins"])
+		_rows.add_child(_player_row(p, id == my_id, id in course_winners if course else id == winner,
+			is_ready, colors.get(id, UiStyle.GOLD), score))
 	_voted = ready.has(my_id)
 	_refresh_button()
-	if players.size() < Rules.MIN_PLAYERS:
+	if players.size() < (1 if course else Rules.MIN_PLAYERS):
 		_status.text = "Everyone else has left. Change fighter to wait for others in the Room, or leave."
 		_rematch.disabled = true
 	else:
@@ -148,7 +170,7 @@ func _refresh_button() -> void:
 	_rematch.text = "Ready! (cancel)" if _voted else "Rematch"
 
 
-func _player_row(p: Dictionary, me: bool, won: bool, is_ready: bool, colour: Color) -> Control:
+func _player_row(p: Dictionary, me: bool, won: bool, is_ready: bool, colour: Color, score: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var chip := ColorRect.new()
@@ -163,7 +185,7 @@ func _player_row(p: Dictionary, me: bool, won: bool, is_ready: bool, colour: Col
 	var fighter := MenuKit.label(row, Rules.title_of(String(p["animal"])), 16, Color(UiStyle.INK, 0.7))
 	fighter.custom_minimum_size = Vector2(130, 0)
 	fighter.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var wins := MenuKit.label(row, "%d" % int(p["wins"]), 24, UiStyle.LACQUER if won else UiStyle.INK)
+	var wins := MenuKit.label(row, score, 24, UiStyle.LACQUER if won else UiStyle.INK)
 	wins.add_theme_font_override("font", UiStyle.display_font())
 	wins.custom_minimum_size = Vector2(34, 0)
 	var mark := MenuKit.label(row, "Ready" if is_ready else "…", 16, UiStyle.JADE if is_ready else Color(UiStyle.INK, 0.4))
