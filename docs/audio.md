@@ -91,7 +91,7 @@ Every Arena track has a layer `<arena>_sd.ogg`, exactly as long, built on the sa
 
 **Buses:** every sound effect plays on the `SFX` audio bus and every voice (`assets/audio/voice/`) on `Voice`; music plays on `Music`. All three send to `Master`. The buses are in `default_bus_layout.tres` (and `GameSettings.ensure_buses()` makes any that are missing); the Settings' volume sliders set them.
 
-Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Every file peaks at -1 dBFS, so balance loudness on the bus or per player. The exception is the hit notes: they play in a run, so they are matched by loudness instead (the same weighted RMS, -14.5 dB) and peak between -1 and -4 dBFS. The script prints an analysis table and a pitch check of every hit note against the scale. A few effects reuse helpers from `make_voice.py` (formant voice, temple gong, wind chimes).
+Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Most files peak at -1 dBFS. The hit notes and projectile casts use a -14.5 dB weighted RMS target followed by soft limiting at -1 dBFS. The script prints an analysis table and a pitch check of every hit note against the scale. A few effects reuse helpers from `make_voice.py` (formant voice, temple gong, wind chimes).
 
 **Twist stingers** (`twist_<id>`, one per Twist in `Rules.TWISTS`) play as the Twist's title pops up, instead of the generic `twist.wav`. Like the other stingers they peak at -1 dBFS and start and end on a zero sample; on the gated K-weighted meter used for the victory jingles they sit with `twist` (-12.2) and `round_win` (-12.5): peach -11.6, coconuts -12.7, gong -11.4, quake -15.0 (kept lower on purpose). Play them non-positional at 0 dB and duck the Round music about 4 dB under them, as for `twist`.
 
@@ -156,6 +156,25 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 | `ui_click.wav` | Menu and Room button presses | 0.08 s | Soft muyu (temple wooden fish) tap on D6. Non-positional; the client plays it at -3 dB |
 | `title_claw.wav` | The title screen's claw-slash entrance, the first time the title shows in a run (`TitleScreen`, played 0.3 s in, as the first tear starts) | 2.2 s | Four quick paper-and-ink tears 70 ms apart (in step with `ClawSlash.SLASH_AT`), each a bright band-passed rip falling from a high sheen with paper-fibre crackle, panned upper-left to lower-right; at 0.32 s, as the logo bursts through, a deep taiko, an opera gong on D3 (A3 above) and a short cymbal splash ringing out. Stereo, played at -2 dB |
 | `ui_join.wav` | A friend joined the Room | 0.6 s | Two guzheng plucks, D5 then A5. Non-positional |
+
+### Projectile casts
+
+A confirmed halfway Swing release plays `projectile_<animal>.wav` once at -6 dB on the SFX bus, at its recorded pitch. The short tails leave room for the hit or Parry that follows.
+
+| Fighter | Cue |
+|---|---|
+| Panda | Two hollow bamboo knocks (G4–D5) through a gust of leaves |
+| Bear | A low, wet salmon tail slap, then a short spray of rising bubbles |
+| Rhino | A scrape against iron with a low G3 forge clang |
+| Elephant | A lightning snap, rolling thunder and a scattering of rain |
+| Tiger | A sharp rush of ignition opening into turbulent flame and ember crackle |
+| Monkey | A puff of cloud carrying a bent F5–A5 bamboo flute call |
+| Crane | A D5–F5–A5 guzheng rake and a soft sweep of air |
+| Kangaroo | A padded glove thump with a leather slap and dust puff |
+| Rabbit | A distorted D3–A3–D4 downstroke on the jade guitar, quickly palm-muted |
+| Mouse | A short electrical arc with a pitched A6–D6 fall |
+| Frog | Three hollow, descending skips of a lily pad across water |
+| Duck | A flutter of paper with a bangu snap and C5 wooden shaft tap |
 
 ### Combo hits
 

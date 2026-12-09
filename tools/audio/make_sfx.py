@@ -2008,6 +2008,120 @@ COMBO_EFFECTS = {
 }
 
 
+# --- Halfway charge projectile casts -------------------------------------------
+
+def projectile_panda(rng: np.random.Generator) -> np.ndarray:
+    out = _swish(rng, 0.30, 550, 2900, peak_at=0.16)
+    for at, note, gain in [(0.007, "G4", 0.9), (0.057, "D5", 0.58)]:
+        place(out, wood_tok(pitch(note), 0.12, 0.033), at, gain)
+    place(out, _cloth_rustle(rng, 0.13), 0.105, 0.24)
+    return out
+
+
+def projectile_bear(rng: np.random.Generator) -> np.ndarray:
+    # Tail slap, shearing spray, then small rising air pockets.
+    out = silence(0.35)
+    place(out, _slap(rng, 0.12, 220, 2200, 0.023), 0.001, 1.0)
+    place(out, body_thump(235, 83, 0.13, 0.039), 0.003, 0.80)
+    place(out, _swish(rng, 0.24, 500, 3600, peak_at=0.23), 0.016, 0.78)
+    for at, start in [(0.077, 440), (0.121, 720), (0.163, 530), (0.204, 910)]:
+        t = times(0.055)
+        bubble = osc(sweep(start, start * 1.8, len(t)), len(t)) * attack_decay(t, 0.002, 0.011)
+        place(out, bubble, at, 0.38)
+    return out
+
+
+def projectile_rhino(rng: np.random.Generator) -> np.ndarray:
+    out = silence(0.30)
+    place(out, _scratch(rng, 0.16, 2800, 900), 0.0, 0.66)
+    place(out, opera_gong(pitch("G3"), 0.28, 1.09, 0.012, 0.068), 0.012, 0.94)
+    place(out, _slap(rng, 0.08, 1100, 5500, 0.015), 0.012, 0.81)
+    return out
+
+
+def projectile_elephant(rng: np.random.Generator) -> np.ndarray:
+    t = times(0.40)
+    thunder = fft_band(noise(rng, len(t)), 75, 710) * _rough(rng, len(t), 44)
+    out = _norm(thunder * attack_decay(t, 0.024, 0.086))
+    place(out, _slap(rng, 0.09, 1200, 4800, 0.012), 0.008, 0.67)
+    for at in rng.uniform(0.050, 0.215, 11):
+        place(out, click(rng, 0.014, 1400, 4700), at, 0.30)
+    return out
+
+
+def projectile_tiger(rng: np.random.Generator) -> np.ndarray:
+    # Ignition, sustained turbulent flame, then fine hot embers.
+    t = times(0.39)
+    burn = svf_bandpass(noise(rng, len(t)), 340 + 1040 * np.exp(-t / 0.10), q=0.75)
+    out = _norm(burn * (0.51 + 0.49 * _rough(rng, len(t), 68)) * attack_decay(t, 0.018, 0.10))
+    place(out, _swish(rng, 0.19, 800, 3600, peak_at=0.18), 0.0, 0.69)
+    for at in sorted(rng.uniform(0.028, 0.29, 22)):
+        crackle = _slap(rng, 0.013, 1600, 7300, rng.uniform(0.001, 0.003))
+        place(out, crackle, at, 0.39 * np.exp(-at / 0.20))
+    return out
+
+
+def projectile_monkey(rng: np.random.Generator) -> np.ndarray:
+    t = times(0.32)
+    # A puff of cloud carries a bent bamboo-flute call up to A5.
+    f = pitch("A5") + (pitch("F5") - pitch("A5")) * np.exp(-t / 0.041)
+    out = dizi(f, 0.32, rng, buzz=0.29) * attack_decay(t, 0.016, 0.082)
+    place(out, _swish(rng, 0.23, 490, 1800, peak_at=0.20), 0.0, 0.66)
+    return out
+
+
+def projectile_crane(rng: np.random.Generator) -> np.ndarray:
+    out = silence(0.37)
+    for at, note, gain in [(0.00, "D5", 0.76), (0.026, "F5", 0.66), (0.052, "A5", 0.65)]:
+        place(out, guzheng(pitch(note), 0.29, rng, tau=0.11), at, gain)
+    place(out, _swish(rng, 0.21, 1000, 4700, peak_at=0.25), 0.0, 0.21)
+    return out
+
+
+def projectile_kangaroo(rng: np.random.Generator) -> np.ndarray:
+    out = _swish(rng, 0.25, 390, 1600, peak_at=0.11)
+    place(out, body_thump(220, 72, 0.18, 0.042), 0.027, 1.18)
+    place(out, _slap(rng, 0.09, 420, 2300, 0.018), 0.027, 0.88)
+    place(out, _cloth_rustle(rng, 0.085), 0.070, 0.24)
+    return out
+
+
+def projectile_rabbit(rng: np.random.Generator) -> np.ndarray:
+    # One downstroke on the signature's guitar. Choke the strings after the attack.
+    t = times(0.36)
+    chord = power_chord("D3", 0.36, rng)
+    mute = np.exp(-np.maximum(t - 0.14, 0) / 0.053)
+    return amp(chord * mute, 4.8, rng)
+
+
+def projectile_mouse(rng: np.random.Generator) -> np.ndarray:
+    t = times(0.23)
+    f = pitch("D6") + (pitch("A6") - pitch("D6")) * np.exp(-t / 0.047)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    buzz = np.sin(phase + 2.8 * np.exp(-t / 0.032) * np.sin(phase * 2))
+    out = buzz * attack_decay(t, 0.003, 0.045)
+    place(out, _scratch(rng, 0.095, 5300, 1600), 0.006, 0.59)
+    return out
+
+
+def projectile_frog(rng: np.random.Generator) -> np.ndarray:
+    out = silence(0.30)
+    for at, note, gain in [(0.002, "G5", 1.0), (0.083, "D5", 0.65), (0.155, "G4", 0.35)]:
+        f = pitch(note)
+        place(out, _pingpong_ball(f * 2, f, 0.093, 0.017), at, gain)
+        place(out, _slap(rng, 0.054, 750, 3200, 0.009), at + 0.003, gain * 0.49)
+    return out
+
+
+def projectile_duck(rng: np.random.Generator) -> np.ndarray:
+    out = silence(0.29)
+    for at, dur, gain in [(0.0, 0.045, 0.65), (0.035, 0.11, 0.92), (0.127, 0.11, 0.36)]:
+        place(out, _cloth_rustle(rng, dur), at, gain)
+    place(out, bangu(rng), 0.040, 0.64)
+    place(out, wood_tok(pitch("C5"), 0.13, 0.022), 0.047, 0.58)
+    return out
+
+
 # --- Registry, rendering, analysis -------------------------------------------------
 
 # name -> (function, fade_out seconds)
@@ -2048,6 +2162,18 @@ CLAW_TIMES = (0.0, 0.07, 0.14, 0.21)  ## seconds each claw tear starts (TitleScr
 
 
 EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
+    "projectile_panda": (projectile_panda, 0.035),
+    "projectile_bear": (projectile_bear, 0.035),
+    "projectile_rhino": (projectile_rhino, 0.035),
+    "projectile_elephant": (projectile_elephant, 0.035),
+    "projectile_tiger": (projectile_tiger, 0.035),
+    "projectile_monkey": (projectile_monkey, 0.035),
+    "projectile_crane": (projectile_crane, 0.035),
+    "projectile_kangaroo": (projectile_kangaroo, 0.035),
+    "projectile_rabbit": (projectile_rabbit, 0.035),
+    "projectile_mouse": (projectile_mouse, 0.035),
+    "projectile_frog": (projectile_frog, 0.035),
+    "projectile_duck": (projectile_duck, 0.035),
     "swing_charge": (swing_charge, 0.0),  # loop: no fades, seamless by construction
     "swing_release": (swing_release, 0.03),
     "hit_1": (hit_1, 0.05),
@@ -2109,7 +2235,7 @@ LOOPS = {"swing_charge"}
 # loudness instead of by peak: each is scaled to the same weighted RMS, then any
 # pick transient over the ceiling is soft-limited. Peaks land at or a few dB
 # under -1 dBFS, depending on how spiky the note's attack is.
-LEVELLED_PREFIXES = ("hit_note_", "hit_gliss_")
+LEVELLED_PREFIXES = ("hit_note_", "hit_gliss_", "projectile_")
 LEVELLED_LOUDNESS_DB = -14.5    # weighted RMS over the first LOUDNESS_WINDOW
 LOUDNESS_WINDOW = 0.3
 LIMIT_KNEE = 0.55               # fraction of the ceiling where the soft limiter starts

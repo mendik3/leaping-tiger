@@ -25,12 +25,6 @@ static func title(animal: String) -> String:
 	return STYLES.get(animal, STYLES["tiger"])[0]
 
 
-static func sound_pitch(animal: String) -> float:
-	var pitch := {"panda": 0.78, "bear": 0.83, "rhino": 1.5, "elephant": 1.05, "tiger": 0.87, "monkey": 1.18,
-		"crane": 1.4, "kangaroo": 0.73, "rabbit": 1.1, "mouse": 1.75, "frog": 1.38, "duck": 1.52}
-	return float(pitch.get(animal, 1.0))
-
-
 func clear() -> void:
 	for shot: Dictionary in _shots.values():
 		(shot["root"] as Node3D).queue_free()
@@ -57,6 +51,8 @@ func show_shots(shots: Array, delta: float) -> void:
 			root.show()
 			root.position = at
 			_shots[id] = {"root": root, "art": root.get_node("Art"), "age": 0.0, "direction": dir}
+			if animal == "bear":
+				_shots[id]["tail"] = root.get_node("Art/Tail")
 		var shot: Dictionary = _shots[id]
 		var root: Node3D = shot["root"]
 		var art: Node3D = shot["art"]
@@ -74,6 +70,11 @@ func show_shots(shots: Array, delta: float) -> void:
 			art.rotation.z = age * roll
 		else:
 			art.rotation.z = 0.18 * sin(age * (6.0 + absf(roll)))
+		if animal == "bear":
+			# Bank the fish to show the flank from the arena camera. The tail leads the stroke.
+			art.rotation.z = 0.63 * dir.x + 0.14 * sin(age * 19.0)
+			art.rotation.y = 0.10 * sin(age * 25.0)
+			(shot["tail"] as Node3D).rotation.y = 0.49 * sin(age * 25.0 - 0.85)
 		if animal in ["crane", "frog"]:
 			art.rotation.y = age * roll
 		art.position.y = sin(age * (27.0 if animal == "frog" else 13.0)) * (0.18 if animal == "frog" else 0.065)
@@ -103,14 +104,13 @@ func _make(root: Node3D, animal: String) -> Node3D:
 				_petal(leaf, 0.12, 0.46, 0.08, _body_mat(Color("4c932d")))
 				_line(leaf, Vector3(0, 0.037, -0.18), Vector3(0, 0.037, 0.22), 0.012, inner)
 		"bear":
-			var breaker := ModelKit.pivot(art, Vector3(0, -0.17, 0), Vector3(0.14, 0.18, -0.22))
-			for i in 3:
-				var crest := ModelKit.pivot(breaker, Vector3((i - 1) * 0.34, -0.07 * abs(i - 1), 0.10 * i))
-				_wave(crest, 0.27, outer, inner)
-			for i in 7:
-				var a := i * 0.51
-				_oval(art, Vector3(cos(a) * 0.68, sin(a) * 0.44, 0.18 + i * 0.11),
-					Vector3(0.082, 0.07, 0.17), inner)
+			_salmon(art)
+			# The bow wave splits along the flanks, exposing the salmon's outline.
+			for side: float in [-1.0, 1.0]:
+				var foam: Array[Vector3] = [Vector3(side * 0.19, -0.18, -0.49), Vector3(side * 0.40, -0.24, -0.15),
+					Vector3(side * 0.50, -0.26, 0.24), Vector3(side * 0.56, -0.20, 0.64)]
+				_tube(root, foam, [0.013, 0.045, 0.036, 0.006], inner)
+				_oval(root, Vector3(side * 0.59, -0.17, 0.83), Vector3(0.033, 0.034, 0.083), outer)
 		"rhino":
 			var iron := _body_mat(Color("454047"), 0.31, 0.55)
 			var tip := ModelKit.cyl(0.015, 0.44, 1.05)
@@ -137,19 +137,22 @@ func _make(root: Node3D, animal: String) -> Node3D:
 				var a := TAU * i / 6.0
 				_oval(art, Vector3(cos(a) * 0.37, 0.16 + sin(a) * 0.17, sin(a) * 0.4),
 					Vector3(0.28, 0.24, 0.32), outer if i % 2 == 0 else slate)
-			var lightning := ModelKit.pivot(art, Vector3(-0.10, -0.31, -0.30), Vector3(1.05, 0, 0.22))
+			var lightning := ModelKit.pivot(art, Vector3(-0.07, -0.28, -0.49), Vector3(0.94, 0.77, -0.18))
 			_badge(lightning, PackedVector2Array([Vector2(-0.20, -0.30), Vector2(0.14, -0.30),
 				Vector2(0.03, -0.02), Vector2(0.23, -0.06), Vector2(-0.13, 0.45), Vector2(-0.07, 0.12),
 				Vector2(-0.24, 0.13)]), 0.07, _ink(Color("ffe598")))
-			for i in 5:
-				var x := (i - 2) * 0.19
-				_line(art, Vector3(x, 0.03, -0.4), Vector3(x + 0.07, -0.52, 0.28 + i * 0.08), 0.035, inner)
+			for i in 4:
+				var x := (i - 1.5) * 0.23
+				var rain := ModelKit.pivot(art, Vector3(x, -0.22, 0.10 + i * 0.09), Vector3(0.73, 0.12, -0.20))
+				_petal(rain, 0.038, 0.42, 0.03, inner)
 		"tiger":
 			var slash := ModelKit.pivot(art, Vector3.ZERO, Vector3(0.12, -0.18, -0.42))
 			for i in 3:
 				var claw := ModelKit.pivot(slash, Vector3(-0.15 * i, 0.12 * i, 0.34 * i))
 				claw.scale *= 1.0 - 0.17 * i
 				_flame(claw, outer, glow)
+				var ember := ModelKit.pivot(claw, Vector3(0.49 - 0.40 * i, 0.05, 0.57 + 0.17 * i), Vector3(-0.12, i * 0.13, 0))
+				_petal(ember, 0.061, 0.29, 0.05, glow)
 		"monkey":
 			for i in 6:
 				var a := i * 1.17
@@ -177,9 +180,15 @@ func _make(root: Node3D, animal: String) -> Node3D:
 				_oval(art, Vector3(cos(a) * 0.41, sin(a) * 0.30 - 0.10, 0.59 + i * 0.12),
 					Vector3(0.09, 0.08, 0.12), dust, Vector3(a, a, a))
 		"rabbit":
-			_badge(art, PackedVector2Array([Vector2(0, -0.67), Vector2(0.45, -0.05), Vector2(0.33, 0.30),
-				Vector2(-0.33, 0.30), Vector2(-0.45, -0.05)]), 0.16, _body_mat(Color("932974"), 0.26, 0.36))
-			_part(art, ModelKit.star_mesh(0.20, 0.07), glow, Vector3(0, 0.12, -0.08), Vector3(-PI / 2.0, 0, 0))
+			var pick := ModelKit.pivot(art, Vector3.ZERO, Vector3(-0.17, 0, -0.24))
+			var outline := PackedVector2Array([Vector2(0, -0.73), Vector2(0.35, -0.25), Vector2(0.46, 0.03),
+				Vector2(0.40, 0.25), Vector2(0.20, 0.35), Vector2(-0.20, 0.35), Vector2(-0.40, 0.25),
+				Vector2(-0.46, 0.03), Vector2(-0.35, -0.25)])
+			_badge(pick, outline, 0.12, _body_mat(Color("f3bb70"), 0.35, 0.35))
+			var enamel := ModelKit.pivot(pick, Vector3(0, 0.053, 0))
+			enamel.scale = Vector3(0.89, 1, 0.89)
+			_badge(enamel, outline, 0.057, _body_mat(Color("29775c"), 0.29))
+			_part(pick, ModelKit.star_mesh(0.18, 0.035), inner, Vector3(0, 0.095, 0.04), Vector3(-PI / 2.0, 0, 0))
 			for side: float in [-1.0, 1.0]:
 				var note := ModelKit.pivot(art, Vector3(0.49 * side, 0, 0.27 * side), Vector3(0.25, 0.18, -0.30))
 				_oval(note, Vector3.ZERO, Vector3(0.14, 0.085, 0.10), inner)
@@ -274,22 +283,76 @@ func _gust_vane(parent: Node3D, phase: float, material: Material) -> void:
 	_fold(parent, rows, material)
 
 
-func _wave(parent: Node3D, width: float, water: Material, foam: Material) -> void:
-	var rows: Array[PackedVector3Array] = []
-	var lip: Array[Vector3] = []
-	var radii: Array[float] = []
-	for i in 17:
-		var t := i / 16.0
-		var a := t * 1.32 * PI
-		var center := Vector3(0, 0.41 * (1.0 - cos(a)), 0.61 - 0.96 * t - 0.33 * sin(a))
-		var w := width * (1.0 - 0.78 * t)
-		rows.append(PackedVector3Array([center + Vector3.LEFT * w, center + Vector3(0, 0.05, -0.08),
-			center + Vector3.RIGHT * w]))
-		if i >= 9:
-			lip.append(center + Vector3(0, 0.06, -0.07))
-			radii.append(0.082 * sin(PI * (i - 8) / 9.0) + 0.015)
-	_fold(parent, rows, water)
-	_tube(parent, lip, radii, foam)
+func _salmon(parent: Node3D) -> void:
+	# Nose to tail stock. Each section gives Z, centre height, width and depth.
+	var sections: Array[Vector4] = [Vector4(-0.96, 0.035, 0.022, 0.035), Vector4(-0.84, 0.045, 0.15, 0.14),
+		Vector4(-0.62, 0.04, 0.235, 0.23), Vector4(-0.34, 0.055, 0.292, 0.325),
+		Vector4(-0.04, 0.055, 0.285, 0.343), Vector4(0.23, 0.025, 0.228, 0.267),
+		Vector4(0.47, 0.0, 0.145, 0.166), Vector4(0.65, -0.008, 0.075, 0.086),
+		Vector4(0.73, 0, 0.045, 0.067)]
+	var back := Color("455a60")
+	var flank := Color("d9806a")
+	var belly := Color("ffe6cc")
+	var skin := SurfaceTool.new()
+	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in range(sections.size() - 1):
+		for j in 16:
+			for corner: Vector2i in [Vector2i(row, j), Vector2i(row, j + 1), Vector2i(row + 1, j),
+					Vector2i(row, j + 1), Vector2i(row + 1, j + 1), Vector2i(row + 1, j)]:
+				var ring := sections[corner.x]
+				var a := TAU * corner.y / 16.0
+				var h := sin(a)
+				var color := belly.lerp(flank, smoothstep(-0.62, -0.04, h)).lerp(back, smoothstep(0.32, 0.86, h))
+				skin.set_color(color)
+				var prev := sections[maxi(corner.x - 1, 0)]
+				var next := sections[mini(corner.x + 1, sections.size() - 1)]
+				var slope := ((next.z - prev.z) * cos(a) * cos(a) + (next.w - prev.w) * h * h) / (next.x - prev.x)
+				skin.set_normal(Vector3(cos(a), h * ring.z / ring.w, -slope).normalized())
+				skin.add_vertex(Vector3(cos(a) * ring.z, ring.y + h * ring.w, ring.x))
+	var scales := _body_mat(Color.WHITE, 0.36, 0.13)
+	scales.vertex_color_use_as_albedo = true
+	scales.vertex_color_is_srgb = true
+	scales.emission_enabled = false
+	_part(parent, skin.commit(), scales, Vector3.ZERO)
+
+	var ink := _body_mat(Color("283b41"))
+	var fin := _body_mat(Color("9d5954"))
+	var ivory := _body_mat(Color("ffe9ba"))
+	_oval(parent, Vector3(0, -0.021, -0.845), Vector3(0.116, 0.041, 0.118), ivory)
+	for side: float in [-1.0, 1.0]:
+		var mouth: Array[Vector3] = [Vector3(side * 0.040, 0.020, -0.946), Vector3(side * 0.148, 0.023, -0.838),
+			Vector3(side * 0.175, 0.049, -0.775)]
+		_tube(parent, mouth, [0.006, 0.014, 0.006], ink)
+	# Extrude the fins in the vertical plane. The little adipose fin behind
+	# the dorsal and the broad, shallow-forked tail give a salmon its profile.
+	var upright := Vector3(0, 0, PI / 2.0)
+	var dorsal := ModelKit.pivot(parent, Vector3(0, 0.29, -0.13), upright)
+	_badge(dorsal, PackedVector2Array([Vector2(0, -0.15), Vector2(0.27, -0.08), Vector2(0.21, 0.08),
+		Vector2(0.01, 0.33), Vector2(-0.04, 0.12)]), 0.055, ink)
+	var adipose := ModelKit.pivot(parent, Vector3(0, 0.12, 0.48), upright)
+	_badge(adipose, PackedVector2Array([Vector2(0, -0.08), Vector2(0.096, 0.02), Vector2(0.08, 0.08),
+		Vector2(-0.04, 0.12)]), 0.035, fin)
+	var tail := ModelKit.pivot(parent, Vector3(0, 0, 0.64))
+	tail.name = "Tail"
+	var fan := ModelKit.pivot(tail, Vector3.ZERO, upright)
+	_badge(fan, PackedVector2Array([Vector2(0.065, -0.04), Vector2(0.28, 0.28), Vector2(0.32, 0.42),
+		Vector2(0.19, 0.40), Vector2(0, 0.28), Vector2(-0.20, 0.40), Vector2(-0.30, 0.39),
+		Vector2(-0.22, 0.20), Vector2(-0.07, -0.04)]), 0.07, fin)
+	for side: float in [-1.0, 1.0]:
+		var cheek := Vector3(side * 0.196, 0.105, -0.68)
+		_oval(parent, cheek, Vector3(0.049, 0.088, 0.081), ivory)
+		_oval(parent, cheek + Vector3(side * 0.039, 0.005, -0.012), Vector3(0.026, 0.058, 0.052), ink)
+		var gill: Array[Vector3] = [Vector3(side * 0.21, 0.18, -0.49), Vector3(side * 0.264, 0.06, -0.44),
+			Vector3(side * 0.226, -0.09, -0.47)]
+		_tube(parent, gill, [0.008, 0.021, 0.008], fin)
+		var flipper := ModelKit.pivot(parent, Vector3(side * 0.23, -0.09, -0.35), Vector3(0, 0, side * -0.25))
+		_badge(flipper, PackedVector2Array([Vector2(0, -0.02), Vector2(0.13 * side, 0.055),
+			Vector2(0.26 * side, 0.30), Vector2(0.05 * side, 0.23)]), 0.045, fin)
+		for j in 4:
+			var r := sections[3 + j]
+			var a := 0.51 + 0.16 * (j % 2)
+			_oval(parent, Vector3(side * cos(a) * r.z, r.y + sin(a) * r.w, r.x),
+				Vector3(0.022, 0.029, 0.047), ink)
 
 
 func _flame(parent: Node3D, red: Material, gold: Material) -> void:

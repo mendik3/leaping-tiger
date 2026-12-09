@@ -1079,10 +1079,7 @@ func _projectile_effect(ev: Dictionary, cast: bool) -> void:
 	var facing := Vector2(float(ev["fx"]), float(ev["fz"]))
 	if cast:
 		ElementFx.combo(_sig_fx, animal, 1, false, at, facing, 1.1)
-		var sounds := {"panda": "swing_release", "bear": "splash", "rhino": "impact_thud", "elephant": "splash",
-			"tiger": "slice", "monkey": "swing_release", "crane": "slice", "kangaroo": "impact_thud",
-			"rabbit": "signature_ready", "mouse": "slice", "frog": "splash", "duck": "swing_release"}
-		_sfx.play(String(sounds.get(animal, "swing_release")), -7.0, ChargeProjectileFx.sound_pitch(animal))
+		_sfx.play("projectile_" + animal, -6.0)
 	else:
 		ElementFx.combo(_sig_fx, animal, 3, true, at, facing, 1.0)
 

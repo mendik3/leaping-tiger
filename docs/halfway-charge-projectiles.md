@@ -10,4 +10,4 @@ Projectiles share speed, reach, and collision rules. Each fighter has their own 
 
 ## Projectile audio
 
-The dedicated audio pass is pending. The game currently uses existing effects for projectile casts. Have Astra design a distinct cue for each of the twelve fighters using the game's [musical brief](audio.md#musical-brief) and existing audio tools. Give Tiger's fire slash a flame sound and Jade Rabbit's shot a guitar power chord. Match the rest to each fighter's character and projectile element, and balance them alongside swings, hits, and Parries.
+Each confirmed cast plays its fighter’s dedicated cue on the SFX bus. Tiger’s Ember Slash ignites with a rush of flame and ember crackle. Jade Rabbit strikes one muted D power chord. Captain Salmon launches a swimming salmon through a split wake with a tail slap, spray and bubbles. See the [cast cue list](audio.md#projectile-casts) for the full roster.

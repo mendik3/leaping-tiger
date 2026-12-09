@@ -1,10 +1,12 @@
 # Leaping Tiger session handoff
 
-At the start of the next session working on this game, remind the user about the co-op Boss Rush idea below and the pending [projectile audio pass](docs/halfway-charge-projectiles.md#projectile-audio).
+At the start of the next session working on this game, remind the user about the co-op Boss Rush prototype below. The [projectile audio pass](docs/halfway-charge-projectiles.md#projectile-audio) is complete.
 
 ## Co-op Boss Rush
 
 Fighters team up against large monsters. Each boss is bigger and harder than the last.
+
+The first prototype is a giant wild boar in Bamboo Grove. Its charge targets one fighter, who can bait it into a stump and dodge clear. When the boar crashes, the whole team gets a brief opening to attack. A knock-off spends a shared team stock. Tune the starting stock count, charge timing, and stun duration in the playtest.
 
 The final boss is a massive AI computer that opens with a speech beginning “You have all enjoyed the fruits of my labor for far too long.” Its attacks use prompts and terminal commands or output. For its signature attack, it launches projectiles that lock onto every fighter. Each fighter must Parry their incoming shot.
 
