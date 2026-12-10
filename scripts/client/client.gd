@@ -38,8 +38,10 @@ const GONG_CAMERA_FOV := 32.5
 ## GONG_CAM_PAD_FAR on the far side (under the HUD's portraits and plaque) and
 ## GONG_CAM_PAD_NEAR on the near side. With the ball within GONG_CAM_GONG_NEAR
 ## m of an end, that gong is framed too.
-const GONG_CAM_NEAR := 24.0
-const GONG_CAM_FAR := 56.0
+## GONG_CAM_ZOOM_OUT: how much further back than a tight fit it always sits.
+const GONG_CAM_NEAR := 30.0
+const GONG_CAM_FAR := 62.0
+const GONG_CAM_ZOOM_OUT := 1.2
 const GONG_CAM_PAD := 5.0
 const GONG_CAM_PAD_FAR := 5.5
 const GONG_CAM_PAD_NEAR := 1.5
@@ -1652,7 +1654,7 @@ func _frame_pitch() -> void:
 	var tan_v := tan(deg_to_rad(_cam_fov) * 0.5)
 	var tilt := GONG_CAMERA_POS.normalized().y  # the ground's depth shows foreshortened by this
 	var fit := maxf((hi.x - lo.x) * 0.5 / (tan_v * aspect), (hi.y - lo.y) * 0.5 * tilt / tan_v)
-	var distance := clampf(fit, GONG_CAM_NEAR, GONG_CAM_FAR)
+	var distance := clampf(fit * GONG_CAM_ZOOM_OUT, GONG_CAM_NEAR, GONG_CAM_FAR)
 	var middle := (lo + hi) * 0.5
 	var look := Vector3(middle.x, 0.0, middle.y)
 	var blend := 1.0 - exp(-GONG_CAM_EASE * _anim_dt)
