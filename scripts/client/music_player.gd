@@ -52,13 +52,13 @@ const AI_BAR := 1.5                     ## seconds per bar (4 beats at 160 BPM)
 const AI_SWITCH_FADE := 1.5             ## a phase change crossfades over one bar
 const AI_THEME_IN := 0.25               ## the main theme kicks in after the speech
 const AI_VICTORY_DELAY := 0.2           ## the sting starts with the shutdown itself
-## Its desperation music plays below this share of its health.
-const AI_DESPERATION_AT := 0.1
 ## Indices in the Boss snapshot (Boss.to_snapshot, AiBoss.to_snapshot).
 const SNAP_ACT := 5
 const SNAP_HEALTH := 7
 const SNAP_MAX_HEALTH := 8
 const SNAP_AI_PHASE := 10
+## The Giant AI's Desperation countdown (seconds left, 0 when not desperate).
+const SNAP_DESPERATE := 25
 
 
 ## One playing track: its player, its fade and its Sudden death layer's level.
@@ -150,8 +150,8 @@ func arena(arena_id: String, sudden_death: bool) -> void:
 
 ## The track to play for a Match snapshot: the Arena's (`base`), except in
 ## the Giant AI's Boss Rush: its speech bed during the countdown (the speech),
-## then its phase's loop, and the desperation loop once its health is below
-## AI_DESPERATION_AT. A missing file falls back to the next one down.
+## then its phase's loop, and the desperation loop while its Desperation
+## countdown runs. A missing file falls back to the next one down.
 func track_for(base: String, data: Dictionary) -> String:
 	var boss: Array = data.get("boss", [])
 	if boss.size() <= SNAP_AI_PHASE or String(boss[0]) != AI_BOSS:
@@ -164,8 +164,8 @@ func track_for(base: String, data: Dictionary) -> String:
 	var track := AI_PHASE % clampi(int(boss[SNAP_AI_PHASE]), 1, 3)
 	if not _has(track):
 		track = base
-	var low := float(boss[SNAP_HEALTH]) <= float(boss[SNAP_MAX_HEALTH]) * AI_DESPERATION_AT
-	if low and _has(AI_DESPERATION):
+	var desperate := boss.size() > SNAP_DESPERATE and float(boss[SNAP_DESPERATE]) > 0.0
+	if desperate and _has(AI_DESPERATION):
 		track = AI_DESPERATION
 	return track
 
