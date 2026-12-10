@@ -1,0 +1,47 @@
+extends SceneTree
+## Bot-only Boss Rushes, to tune Boss difficulty: how often a team of bots beats
+## each Boss, how long it takes, its Ring-outs and Smashes (bots dodge better
+## than people, so treat it as an upper bound on how easy a fight is). Headless:
+##   godot --headless --path . --script res://tools/boss_bench.gd
+const ANIMALS: Array[String] = ["tiger", "panda", "crane", "rabbit"]
+func _init() -> void:
+	for boss_id: String in ["boar", "ai"]:
+		for team: int in [2, 4]:
+			var wins := 0
+			var lines: Array[String] = []
+			for run: int in 4:
+				var m := MatchSim.new()
+				var entries: Array[Dictionary] = []
+				for k in team:
+					entries.append({"id": k + 1, "animal": ANIMALS[(k + run) % ANIMALS.size()]})
+				m.setup(entries, "", false, false, 900 + run * 31 + team, false, 3, false, false, boss_id)
+				var brains := {}
+				for k in team:
+					brains[k + 1] = BotBrain.new(500 + run * 10 + k)
+				var ringouts := 0
+				var smashes := 0
+				var ticks := 0
+				for k in 420 * Rules.TICK_RATE:
+					var inputs := {}
+					for id: int in brains:
+						inputs[id] = (brains[id] as BotBrain).think_in_sim(m.sim, id)
+					m.step(inputs)
+					ticks += 1
+					for e: Dictionary in m.events:
+						var t := String(e["t"])
+						if t == "ringout":
+							ringouts += 1
+						elif (t == "boar_hit" or t == "ai_shot_hit" or t == "ai_sweep_hit") and bool(e.get("smash", false)):
+							smashes += 1
+					if m.finished:
+						break
+				var b: Boss = m.sim.boss
+				var won := b.is_defeated()
+				if won:
+					wins += 1
+				lines.append("%s %5.0fs ringouts %2d smashes %2d boss %3.0f%%" % ["WIN " if won else ("LOSS" if m.finished else "TIME"),
+					ticks * Rules.DT, ringouts, smashes, 100.0 * b.health / b.max_health])
+			print("%s, %d bots: team won %d/4" % [boss_id, team, wins])
+			for l in lines:
+				print("    " + l)
+	quit()

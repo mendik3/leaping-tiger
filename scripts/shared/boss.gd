@@ -26,6 +26,10 @@ var kind: String = ""        ## its id in Rules.BOSSES
 var health: float = 0.0
 var max_health: float = 0.0
 var _rng := RandomNumberGenerator.new()
+## The crumbling rim (Rules.BOSS_FLOOR_*): the floor radius its arena is
+## shrinking to (0: none yet), and the warning left before it crumbles.
+var floor_to: float = 0.0
+var floor_warn: float = 0.0
 
 
 ## The Boss for an id, ready to fight a team of `fighters`.
@@ -68,6 +72,11 @@ func is_defeated() -> bool:
 	return state == State.OUT
 
 
+## Whether it is in its Rage (glossary): its last, fiercest stretch.
+func is_raging() -> bool:
+	return false
+
+
 ## Whether strikes now do full damage (the boar: Crashed or Stunned).
 func is_stunned() -> bool:
 	return false
@@ -82,6 +91,51 @@ func damage_mult() -> float:
 ## strikes land. Moves the Boss and does whatever it does to fighters.
 func boss_step(_sim: RoundSim) -> void:
 	pass
+
+
+## The floor radius its health calls for now (0: its arena never shrinks).
+func floor_for_health() -> float:
+	return 0.0
+
+
+## Once a tick from a subclass's boss_step(): when its health calls for a
+## smaller floor, it warns (a "boss_floor" event) for Rules.BOSS_FLOOR_WARN,
+## then the rim crumbles inward at Rules.BOSS_FLOOR_SHRINK_SPEED. Anyone left
+## standing past the new rim falls, as off any edge.
+func shrink_floor(sim: RoundSim) -> void:
+	var want := floor_for_health()
+	if want > 0.0 and want < sim.arena_radius - 0.001 and (floor_to <= 0.0 or want < floor_to - 0.001):
+		floor_to = want
+		floor_warn = Rules.BOSS_FLOOR_WARN
+		sim.events.append({"t": "boss_floor", "r": want, "from": sim.arena_radius, "w": floor_warn,
+			"x": pos.x, "z": pos.z})
+	if floor_to <= 0.0 or sim.arena_radius <= floor_to + 0.0001:
+		return
+	if floor_warn > 0.0:
+		floor_warn = maxf(0.0, floor_warn - Rules.DT)
+		return
+	sim.arena_radius = maxf(floor_to, sim.arena_radius - Rules.BOSS_FLOOR_SHRINK_SPEED * Rules.DT)
+
+
+## Its own hit on fighter f: drains `drain` Balance and knocks f along dir at
+## `knock` m/s (harder the lower its Balance), lifted `lift` of that. On a
+## fighter already at zero Balance it is a Smash, as a fighter's strike would
+## be: Rules.SMASH_MULT harder, Rules.SMASH_LIFT higher, and no Recovery
+## (f.smashed says so). Returns whether f was moved.
+static func hit_fighter(sim: RoundSim, f: Fighter, dir: Vector2, knock: float, drain: float, lift: float) -> bool:
+	var smash := f.balance <= 0.0 and not f.is_rooted()
+	var speed := knock * f.wobble() * sim.twists.knock_mult() / f.stat("weight")
+	var up := lift
+	if smash:
+		speed *= Rules.SMASH_MULT
+		up *= Rules.SMASH_LIFT
+	speed = minf(speed, Rules.KNOCKBACK_SPEED_MAX)
+	f.drain_balance(drain)
+	var moved := f.launch(Vector3(dir.x * speed, speed * up, dir.y * speed))
+	f.smashed = smash and moved
+	if f.smashed:
+		f.recovery_time = Rules.RECOVERY_SPENT
+	return moved
 
 
 ## Once a tick in the fight, last: after Ring-outs are counted and the

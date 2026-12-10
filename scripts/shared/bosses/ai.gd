@@ -23,11 +23,15 @@ extends Boss
 ## - The rests are short: a Pattern of shots ends as its last one leaves the
 ##   screen and one of sweeps once they are nearly across, so the next
 ##   Telegraph shows while the last Pattern is still flying.
-## - Three phases as its health drops (Rules.AI_PHASE_AT): quicker shots,
-##   shorter Telegraphs, more of everything, a second scan line, the loading
-##   bar, and plain Patterns that bring a scan line along. Each new phase
-##   opens with an INTERLUDE: it types a Taunt while a light sprinkle of
-##   glyphs keeps everyone moving.
+## - Four phases as its health drops (Rules.AI_PHASE_AT), the last its Rage:
+##   quicker shots, shorter Telegraphs, more of everything, a second scan
+##   line, the loading bar, plain Patterns that bring a scan line along, and
+##   its floor's rim deleted step by step (Rules.AI_FLOOR, Boss.shrink_floor).
+##   Each new phase opens with an INTERLUDE: it types a Taunt while a light
+##   sprinkle of glyphs keeps everyone moving. Rage opens with its Lock-on.
+## - Its Lock-on fires on a beat: more shots at each fighter every phase
+##   (Rules.AI_LOCK_SHOTS), each to be Parried.
+## - Any of its hits on a fighter at zero Balance is a Smash (Boss.hit_fighter).
 ## - Taunts (Rules.AI_TAUNTS): at a phase, a Ring-out, the team's last Stock,
 ##   its Lock-on hitting or coming back, an Overheat, a Reboot, low health,
 ##   its defeat and the team's. Each is an "ai_taunt" event naming its line
@@ -70,6 +74,14 @@ var targets: Array[int] = []
 var aims: Array[Vector2] = []
 var lock_sent: int = 0
 var lock_back: int = 0
+## This Lock-on's shots at each fighter, its beat, and what each sent back
+## does to it: fixed when it starts, so a phase reached mid-Lock-on changes
+## nothing until the next.
+var lock_each: int = Rules.AI_LOCK_SHOTS[0]
+var lock_beat: float = Rules.AI_LOCK_BEAT[0]
+var lock_damage: float = Rules.AI_LOCK_RETURN_DAMAGE[0]
+## Its next big Pattern is the Lock-on whatever the turn (Rage opens with it).
+var lock_next: bool = false
 var overheat: float = 0.0  ## this Overheat's length
 ## The phase whose INTERLUDE is still to come (0: none), shown as soon as the
 ## Pattern or Overheat under way is over.
@@ -151,7 +163,17 @@ static func is_big(p: int) -> bool:
 	return p == Pattern.LOCK or p == Pattern.WALL
 
 
-## The phase its health puts it in: 1, 2 or 3.
+## Its floor's radius in this phase (the rim is deleted as it goes).
+func floor_for_health() -> float:
+	return Rules.AI_FLOOR[phase - 1]
+
+
+## Whether it is in its Rage (its last phase).
+func is_raging() -> bool:
+	return phase >= Rules.AI_RAGE_PHASE
+
+
+## The phase its health puts it in: 1 to Rules.AI_RAGE_PHASE.
 func phase_for_health() -> int:
 	var h := health / maxf(max_health, 0.001)
 	var p := 1
@@ -173,6 +195,7 @@ func boss_step(sim: RoundSim) -> void:
 	if is_defeated():
 		return
 	act_time += Rules.DT
+	shrink_floor(sim)
 	match act:
 		Act.IDLE:
 			if act_time >= rest - 0.0001:
@@ -224,6 +247,9 @@ func _check_phase(sim: RoundSim) -> void:
 	if p > phase:
 		phase = p
 		interlude_due = phase
+		if is_raging():
+			lock_next = true  # Rage opens with the Lock-on, as soon as it can
+			plain_since_big = Rules.AI_PLAIN_PER_BIG[phase - 1]
 		sim.events.append({"t": "ai_phase", "phase": phase, "x": pos.x, "z": pos.z})
 	if not low_said and health < max_health * Rules.AI_LOW_HEALTH:
 		low_said = true
@@ -318,9 +344,11 @@ func _in_play(sim: RoundSim) -> Array[int]:
 
 
 func _choose() -> int:
+	if lock_next:
+		return Pattern.LOCK  # its Rage opens with it
 	if last_pattern == Pattern.NONE:
 		return Pattern.FAN  # a gentle first one
-	if plain_since_big >= Rules.AI_PLAIN_PER_BIG:
+	if plain_since_big >= Rules.AI_PLAIN_PER_BIG[phase - 1]:
 		return Pattern.WALL if phase >= 2 and bigs % 2 == 1 else Pattern.LOCK
 	var pool: Array[int] = [Pattern.FAN, Pattern.SPIRAL, Pattern.VOLLEY, Pattern.SCAN]
 	if phase >= 3:
@@ -368,12 +396,16 @@ func begin_pattern(sim: RoundSim, p: int) -> void:
 			_aim_at(ids, sim)
 			lock_sent = 0
 			lock_back = 0
+			lock_each = Rules.AI_LOCK_SHOTS[phase - 1]
+			lock_beat = Rules.AI_LOCK_BEAT[phase - 1]
+			lock_damage = Rules.AI_LOCK_RETURN_DAMAGE[phase - 1]
+			lock_next = false
 	# Later phases: a fan or spiral brings a scan line along, now and then.
 	if (pattern == Pattern.FAN or pattern == Pattern.SPIRAL) and _rng.randf() < Rules.AI_PHASE_COMBO[phase - 1]:
 		_add_scan(sim, telegraph)
 	_set_act(Act.TELEGRAPH)
 	sim.events.append({"t": "ai_telegraph", "p": pattern, "w": telegraph, "to": targets.duplicate(),
-		"x": pos.x, "z": pos.z})
+		"n": lock_each if pattern == Pattern.LOCK else 0, "x": pos.x, "z": pos.z})
 
 
 func _telegraph_base(p: int) -> float:
@@ -442,13 +474,17 @@ func _fire(sim: RoundSim) -> void:
 				fired += 1
 			done = fired >= Rules.AI_VOLLEY_SHOTS
 		Pattern.LOCK:
-			while fired < targets.size() and t >= float(fired) * Rules.AI_LOCK_STAGGER:
-				var f: Fighter = sim.fighters.get(targets[fired])
+			# On a beat: each fighter in turn, one shot each every lock_beat.
+			var n := targets.size()
+			var total := n * lock_each
+			var gap := lock_beat / float(maxi(n, 1))
+			while fired < total and t >= float(fired) * gap:
+				var f: Fighter = sim.fighters.get(targets[fired % n])
 				if f != null and f.is_in():
 					_spawn(Shot.LOCK, muzzle(), _dir_to(f) * Rules.AI_LOCK_SPEED * _speed(), f.id)
 					lock_sent += 1
 				fired += 1
-			done = fired >= targets.size() and not _has_shot(Shot.LOCK)
+			done = fired >= total and not _has_shot(Shot.LOCK)
 		Pattern.WALL:
 			done = not _has_sweep(pattern_no)
 		Pattern.SCAN, Pattern.LOAD:
@@ -560,14 +596,18 @@ func _add_line(n: Vector2, from: float, to: float, speed: float, half: float, ga
 
 ## The loading bar: a beam from the AI turning through AI_LOAD_ARC_DEG in
 ## front of it, with a safe band at some distance from it.
-func _add_load(_sim: RoundSim, warn: float) -> void:
+func _add_load(sim: RoundSim, warn: float) -> void:
 	var side := 1.0 if _rng.randf() < 0.5 else -1.0
 	if not _room_for_sweep(Pattern.LOAD):
 		return
 	var half_arc := deg_to_rad(Rules.AI_LOAD_ARC_DEG) * 0.5
 	var start := facing.angle() - half_arc * side
-	var gaps := PackedFloat32Array([_rng.randf_range(Rules.AI_LOAD_GAP_NEAR, Rules.AI_LOAD_GAP_FAR),
-		Rules.AI_LOAD_GAP * 0.5])
+	# The band stays on the (shrinking) floor all along the beam's turn: at
+	# its ends the beam points sideways, where the floor is nearest the AI.
+	var beside := sqrt(maxf(0.0, sim.arena_radius * sim.arena_radius - Vector2(pos.x, pos.z).length_squared()))
+	var far := clampf(beside - Rules.AI_LOAD_GAP * 0.5, Rules.AI_LOAD_GAP_MIN, Rules.AI_LOAD_GAP_FAR)
+	var near := minf(Rules.AI_LOAD_GAP_NEAR, far)
+	var gaps := PackedFloat32Array([_rng.randf_range(near, far), Rules.AI_LOAD_GAP * 0.5])
 	sweeps.append({"k": Sweep.ARC, "p": Pattern.LOAD, "no": pattern_no, "warn": warn, "half": Rules.AI_LOAD_HALF,
 		"gaps": gaps, "drain": Rules.AI_LOAD_DRAIN, "knock": Rules.AI_LOAD_KNOCK, "struck": {},
 		"ang": start, "to": start + half_arc * 2.0 * side, "turn": deg_to_rad(Rules.AI_LOAD_TURN_DEG) * side * _speed()})
@@ -637,9 +677,9 @@ func _step_sweeps(sim: RoundSim) -> void:
 			if push == Vector2.ZERO:
 				continue
 			struck[id] = true
-			var moved := _hit(sim, f, push, float(s["knock"]), float(s["drain"]), Rules.AI_SWEEP_LIFT)
+			var moved := hit_fighter(sim, f, push, float(s["knock"]), float(s["drain"]), Rules.AI_SWEEP_LIFT)
 			sim.events.append({"t": "ai_sweep_hit", "id": id, "p": int(s["p"]), "x": f.pos.x, "z": f.pos.z,
-				"moved": moved})
+				"moved": moved, "smash": f.smashed})
 
 
 ## Whether sweep s touches fighter f now: the way it pushes f (a unit vector),
@@ -759,8 +799,8 @@ func _step_shots(sim: RoundSim) -> void:
 		var r := shot_radius(kind)
 		for id: int in sim.fighters:
 			var f: Fighter = sim.fighters[id]
-			if kind == Shot.LOCK and id != shot_who[i]:
-				continue  # a Lock-on shot is for its own fighter only
+			if kind == Shot.LOCK and (id != shot_who[i] or f.state == Fighter.State.KNOCKBACK):
+				continue  # for its own fighter only, and it passes one still flying from a hit
 			if not _touchable(f):
 				continue
 			var p := Vector2(f.pos.x, f.pos.z)
@@ -814,20 +854,12 @@ func _shot_hit(sim: RoundSim, i: int, f: Fighter) -> void:
 		knock = Rules.AI_LOCK_KNOCK
 		drain = Rules.AI_LOCK_DRAIN
 		lift = Rules.AI_LOCK_LIFT
-	var moved := _hit(sim, f, dir, knock, drain, lift)
+	var moved := hit_fighter(sim, f, dir, knock, drain, lift)
 	shot_kind[i] = Shot.FREE
 	sim.events.append({"t": "ai_shot_hit", "id": f.id, "k": kind, "x": f.pos.x, "z": f.pos.z, "dx": dir.x,
-		"dz": dir.y, "moved": moved})
+		"dz": dir.y, "moved": moved, "smash": f.smashed})
 	if kind == Shot.LOCK:
 		say(sim, "lock_hit", f.animal)
-
-
-## Drains f's Balance and knocks it along dir (harder the lower its Balance,
-## like the boar's charge). Returns whether it was moved.
-func _hit(sim: RoundSim, f: Fighter, dir: Vector2, knock: float, drain: float, lift: float) -> bool:
-	var speed := minf(knock * f.wobble() * sim.twists.knock_mult() / f.stat("weight"), Rules.KNOCKBACK_SPEED_MAX)
-	f.drain_balance(drain)
-	return f.launch(Vector3(dir.x * speed, speed * lift, dir.y * speed))
 
 
 ## A shot sent back flies straight into the AI and always hurts it.
@@ -839,7 +871,7 @@ func _step_return(sim: RoundSim, i: int, centre: Vector2) -> void:
 		var lock := shot_kind[i] - RETURNING == Shot.LOCK
 		var by := shot_who[i]
 		shot_kind[i] = Shot.FREE
-		_hurt(sim, by, Rules.AI_LOCK_RETURN_DAMAGE if lock else Rules.AI_RETURN_DAMAGE, lock)
+		_hurt(sim, by, lock_damage if lock else Rules.AI_RETURN_DAMAGE, lock)
 		return
 	shot_vel[i] = d.normalized() * Rules.AI_RETURN_SPEED
 	shot_pos[i] = at + shot_vel[i] * Rules.DT
@@ -887,7 +919,8 @@ func push_out(sim: RoundSim) -> void:
 ## 12 targets, 13 aims (flat x, z, ...), 14 shots (flat serial, kind, x, z,
 ## vx, vz, who, ... for each in flight), 15 sweeps (each a Dictionary as in
 ## `sweeps`, without "struck"), 16 Overheat length, 17 Lock-on shots sent,
-## 18 sent back, 19 its latest Taunt (`taunt`)].
+## 18 sent back, 19 its latest Taunt (`taunt`), 20 this Lock-on's shots at
+## each fighter (`lock_each`), 21 shots fired of this Pattern (`fired`)].
 func to_snapshot() -> Array:
 	var aim_flat := PackedFloat32Array()
 	for a: Vector2 in aims:
@@ -905,4 +938,4 @@ func to_snapshot() -> Array:
 		sw.append(c)
 	return [kind, pos.x, pos.z, facing.x, facing.y, act, act_time, health, max_health,
 		pattern, phase, telegraph, targets.duplicate(), aim_flat, shots, sw, overheat, lock_sent, lock_back,
-		taunt.duplicate()]
+		taunt.duplicate(), lock_each, fired]
