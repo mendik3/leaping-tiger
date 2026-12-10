@@ -39,7 +39,7 @@ const GONG_CAMERA_FOV := 32.5
 ## GONG_CAM_PAD_NEAR on the near side. With the ball within GONG_CAM_GONG_NEAR
 ## m of an end, that gong is framed too.
 ## GONG_CAM_ZOOM_OUT: how much further back than a tight fit it always sits.
-const GONG_CAM_NEAR := 30.0
+const GONG_CAM_NEAR := 40.0
 const GONG_CAM_FAR := 62.0
 const GONG_CAM_ZOOM_OUT := 1.2
 const GONG_CAM_PAD := 5.0
