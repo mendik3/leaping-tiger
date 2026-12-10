@@ -20,6 +20,9 @@ signal unlocked(animal: String)
 const COLUMNS := 4
 ## The rainbow flash of the unlock: seconds it takes, and its colours in turn.
 const FLASH_TIME := 1.2
+## Seconds into the unlock her card pops in: on the hoof stamps of her unlock
+## neigh (voice/unicorn_unlock, 1.32 s), which starts with the fanfare.
+const CARD_AT := 1.32
 const FLASH_COLOURS: Array[Color] = [Color("ff9ec7"), Color("ffc48a"), Color("fff08a"), Color("a8f0b4"),
 	Color("9ad8ff"), Color("c7a8ff")]
 
@@ -159,8 +162,8 @@ func unlock() -> void:
 		card.modulate.a = 0.0
 		card.scale = Vector2(0.3, 0.3)
 		var tw := card.create_tween().set_parallel(true)
-		tw.tween_property(card, "modulate:a", 1.0, 0.35).set_delay(FLASH_TIME * 0.45)
-		tw.tween_property(card, "scale", Vector2.ONE, 0.5).set_delay(FLASH_TIME * 0.45) \
+		tw.tween_property(card, "modulate:a", 1.0, 0.12).set_delay(CARD_AT)
+		tw.tween_property(card, "scale", Vector2.ONE, 0.4).set_delay(CARD_AT) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		unlocked.emit(a)
 		_on_hover.call_deferred(a, true)  # her model steps onto the showcase

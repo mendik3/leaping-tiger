@@ -28,7 +28,13 @@ const GALLERY_SEQUENCES := {
 ## hidden until this game is unlocked (FighterSelect.secret_unlocked).
 const ANIMAL_NAMES: Array[String] = ["panda", "bear", "rhino", "elephant", "tiger", "monkey", "crane", "kangaroo",
 	"rabbit", "mouse", "frog", "duck", "unicorn"]
-const ROOM_RULE := "Share the code with friends: 2–4 players"  ## under the Room's title
+## Seconds the glint along Princess Sparkle's horn shows her reach on a Swing or
+## a Combo poke (_horn_glint).
+const HORN_GLINT_TIME := 0.18
+## Seconds of rear-up the Horn Beam's charge cue (sfx/unicorn_beam_charge) is
+## built for: it starts this minus her windup in, so it ends as the beam fires.
+const BEAM_CHARGE_CUE := 0.55
+const ROOM_RULE :="Share the code with friends: 2–4 players"  ## under the Room's title
 const CAMERA_POS := Vector3(0, 17, 13)
 const CAMERA_LOOK := Vector3(0, 0, 0.5)
 const GONG_CAMERA_POS := Vector3(0, 27, 21)
@@ -214,6 +220,7 @@ var _menu_page := "play"  ## the main menu's page to go back to on leaving the R
 var _mode_picker: OptionButton
 var _stock_picker: OptionButton
 var _fighter_select: FighterSelect
+var _own_beam_frame := -10  ## last frame the local player's Horn Beam set the beam loop's level
 var _arena_select: ArenaPicker
 var _start_button: Button
 var _leave_button: Button
@@ -865,7 +872,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			var own := "%s_signature" % _animal_of(int(ev["id"]))
 			_sfx.play(own if _sfx.has(own) else "signature", 0.0 if mine else -5.0)
 			if String(ev.get("k", "")) == "beam":
-				_sfx.play("unicorn_beam_charge", 0.0 if mine else -5.0)  # Horn Beam: the horn charging as she rears
+				# Horn Beam: the horn charging as she rears (the cue is built for a longer
+				# rear-up than her windup, so it starts a little way in and ends as the beam fires).
+				var cue_len := float(Rules.signature(_animal_of(int(ev["id"]))).get("windup", 0.45))
+				_sfx.play("unicorn_beam_charge", 0.0 if mine else -5.0, 1.0, maxf(0.0, BEAM_CHARGE_CUE - cue_len))
 			_signature_start_fx(ev)
 		"sig_fx":
 			_signature_fx(ev)
@@ -927,7 +937,8 @@ func _start_victory(id: int) -> void:
 	if _sfx.has(jingle):
 		_sfx.play(jingle)
 	# The winner's own cry over it, for a Fighter that has one (voice/<animal>_win).
-	_sfx.play(_animal_of(id) + "_win", -2.0)
+	var cry := _animal_of(id) + ("_win_laugh" if _rng.randf() < 0.5 and _sfx.has(_animal_of(id) + "_win_laugh") else "_win")
+	_sfx.play(cry, -2.0)
 
 
 func _end_victory() -> void:
@@ -1050,6 +1061,12 @@ func _combo_fx(ev: Dictionary) -> void:
 	elif animal == "mouse" and not fin:
 		db -= 3.0
 	_sfx.play(own if _sfx.has(own) else "swing_release", db if _sfx.has(own) else db - 6.0, pitch)
+	# A Fighter's own voice on its Combo, if it has one (Princess Sparkle's "hn!" on
+	# each poke, a step up the second time, and her "hyaah!" on the dash).
+	if fin:
+		_sfx.play("%s_dash" % animal, db)
+	else:
+		_sfx.play("%s_poke" % animal, db, 1.0 if n == 1 else 1.06)
 	# The animal's element on the hit (ElementFx), bigger on the finisher.
 	ElementFx.combo(_sig_fx, animal, n, fin, Vector3(float(ev["x"]), 0.0, float(ev["z"])),
 		Vector2(float(ev["fx"]), float(ev["fz"])), float(Rules.combo_hit(animal, n).get("range", 1.5)))
@@ -1200,6 +1217,10 @@ func _signature_fx(ev: Dictionary) -> void:
 				float([1.0, 1.08, 0.94][clampi(int(ev.get("n", 0)), 0, 2)]) * _rng.randf_range(0.97, 1.03))
 		"kick":
 			_sfx.play("kangaroo_kick" if _sfx.has("kangaroo_kick") else "impact_thud", 0.0)
+		"beam":
+			# Horn Beam ignites on its first pulse; its loop then runs while it fires.
+			if int(ev.get("n", 0)) == 0:
+				_sfx.play("unicorn_beam_fire", 0.0 if int(ev["id"]) == my_id else -4.0)
 	_light_sig_fx(ev, animal)
 
 
@@ -1212,7 +1233,9 @@ func _projectile_effect(ev: Dictionary, cast: bool) -> void:
 		_sfx.play("projectile_" + animal, -6.0)
 	else:
 		ElementFx.combo(_sig_fx, animal, 3, true, at, facing, 1.0)
-		_sfx.play("projectile_%s_impact" % animal, -6.0)  # a Fighter's own impact cue, if it has one
+		# A Fighter's own impact cue, if it has one: one of its takes at random.
+		var hit := "projectile_%s_hit_%d" % [animal, _rng.randi_range(1, 2)]
+		_sfx.play(hit if _sfx.has(hit) else "projectile_%s_hit_1" % animal, -6.0)
 
 
 ## The Light Signatures' sounds and moments (their look is SigFx's): Jade
@@ -2517,23 +2540,6 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	club.visible = true
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
 	club.position = Vector3(0, float(view.get_meta("club_y")) * squash.y, 0)
-	if Rules.horn_is_club(animal):
-		# No Club in her hands: her horn is her Club. Charging draws the head
-		# back, a Swing thrusts the horn and tosses it up; a Parry raises it.
-		club.visible = false
-		var dip := 0.0
-		var thrust := 0.0
-		if state == Fighter.State.CHARGING:
-			dip = 0.3 * ease(charge, -1.6)
-			thrust = 0.06 * charge
-		elif state == Fighter.State.SWING and not spinning:
-			var p := clampf(state_time / Rules.SWING_RECOVERY, 0.0, 1.0)
-			var stab := sin(PI * minf(1.0, p * 1.8))
-			dip = -0.5 * stab + 0.35 * smoothstep(0.5, 1.0, p) * (1.0 - smoothstep(0.85, 1.0, p))
-			thrust = -0.22 * stab
-		elif state == Fighter.State.PARRY:
-			dip = 0.45 if state_time <= parry_window else -0.1
-		FighterAnim.horn(view, dip, 0.0, thrust)
 
 	# Whole-body moves: the victory dance, a Signature, a Combo hit, the Dodge roll, the Scurry.
 	if victory_t >= 0.0:
@@ -2560,17 +2566,97 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	else:
 		# Walk, run and breathe; lean into the swing, set for the parry, recoil from a hit.
 		motion.body(view, state, vel, twist, squash)
+		if Rules.horn_is_club(animal):
+			# Her horn thrust on top of the walk, before finish() plants her hooves
+			# and cross-fades the pose.
+			_horn_swing_pose(view, state, state_time, charge, spinning, parry_window)
 	motion.finish(view)
+	if Rules.horn_is_club(animal):
+		club.visible = false  # no Club in her hands: her horn is her Club
+		_horn_glint(view, animal, state, state_time, combo_hit, spinning)
 	view.rotation.y += _lotus_spin(view)
 	FighterFace.of(view).update(view, animal, state, state_time, charge, victory_t, _anim_dt, _anim_still)
 	if Rules.signature(animal).get("kind", "") == "beam":
 		_horn_beam_look(view, animal, state, state_time)
 
 
+## A Fighter whose horn is its Club, on top of its walk or stance: charging
+## draws the head back (the Body rocks back), a Swing stabs the horn forward
+## and tosses it up, a Parry raises it high.
+func _horn_swing_pose(view: Node3D, state: int, state_time: float, charge: float, spinning: bool,
+		parry_window: float) -> void:
+	var dip := 0.0
+	var thrust := 0.0
+	if state == Fighter.State.CHARGING:
+		dip = 0.3 * ease(charge, -1.6)
+		thrust = 0.08 * charge
+	elif state == Fighter.State.SWING and not spinning:
+		var p := clampf(state_time / Rules.SWING_RECOVERY, 0.0, 1.0)
+		var stab := sin(PI * minf(1.0, p * 1.8))
+		dip = -0.5 * stab + 0.35 * smoothstep(0.5, 1.0, p) * (1.0 - smoothstep(0.85, 1.0, p))
+		thrust = -0.25 * stab
+	elif state == Fighter.State.PARRY:
+		dip = 0.45 if state_time <= parry_window else -0.1
+	else:
+		return
+	FighterAnim.horn(view, dip, 0.0, thrust)
+
+
+## The glint along her horn as a Swing or a Combo poke lands (look only): a
+## bright tapering streak from the horn's point straight out to her reach, so
+## players see the 1.9 m her horn strikes at, though the horn itself is short.
+## A spin shows its reach with its ring instead.
+func _horn_glint(view: Node3D, animal: String, state: int, state_time: float, combo_hit: int, spinning: bool) -> void:
+	var k := 0.0  # 0 hidden .. 1 full
+	var reach := float(Rules.archetype(Rules.archetype_of(animal))["reach"]) * Rules.trait_mod(animal, "reach")
+	if state == Fighter.State.SWING and not spinning:
+		k = 1.0 - smoothstep(HORN_GLINT_TIME * 0.4, HORN_GLINT_TIME, state_time)
+	elif state == Fighter.State.COMBO and combo_hit >= 1 and combo_hit < Rules.combo_hits(animal):
+		var h := Rules.combo_hit(animal, combo_hit)
+		var at := state_time - float(h["startup"])
+		reach = float(h["range"])  # like a Swing's reach: to the target's edge
+		k = smoothstep(-0.03, 0.0, at) * (1.0 - smoothstep(HORN_GLINT_TIME * 0.4, HORN_GLINT_TIME, at))
+	var glint := view.get_node_or_null("HornGlint") as Node3D
+	var tip := FighterAnim.horn_tip(view)
+	if k <= 0.001 or tip == Vector3.INF:
+		if glint != null:
+			glint.visible = false
+		return
+	if glint == null:
+		glint = Node3D.new()
+		glint.name = "HornGlint"
+		view.add_child(glint)
+		for i in 2:
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.albedo_color = Color(1, 1, 1, 0.9) if i == 0 else Color(SigFx.RAINBOW[0], 0.55)
+			# A unit-long cone along -Z from the origin, thin at the far end.
+			var w := 0.05 if i == 0 else 0.12
+			var cone := _part(glint, _cyl(w * 0.15, w, 1.0), m, Vector3(0, 0, -0.5), Vector3(-PI / 2, 0, 0))
+			cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var star := _part(glint, _sphere(0.05), glint.get_child(0).get("material_override") as Material, Vector3.ZERO)
+		star.name = "Star"
+	glint.visible = true
+	glint.position = tip
+	var length := maxf(0.2, reach - absf(tip.z))
+	var w := 0.6 + 0.4 * k
+	glint.scale = Vector3(w, w, 1.0)
+	for i in 2:
+		var cone := glint.get_child(i) as Node3D
+		cone.scale = Vector3(1, length, 1)  # (the cone's own Y is the glint's -Z)
+		cone.position = Vector3(0, 0, -length * 0.5)
+		((cone as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = (0.9 if i == 0 else 0.55) * k
+	var star := glint.get_node("Star") as Node3D
+	star.position = Vector3(0, 0, -length)
+	star.scale = Vector3.ONE * (0.6 + 0.8 * k) / w
+
+
 ## Princess Sparkle's Horn Beam while it fires (look only, from her synced state,
 ## so it stops the moment a Parry or a strike ends it): six pastel bands and a
 ## white core from her horn along her facing, out to its reach, shimmering, with
-## its sound looping under it ("unicorn_beam").
+## its sound looping under it ("unicorn_beam_loop").
 func _horn_beam_look(view: Node3D, animal: String, state: int, state_time: float) -> void:
 	var s := Rules.signature(animal)
 	var into := state_time - float(s["windup"])
@@ -2598,13 +2684,23 @@ func _horn_beam_look(view: Node3D, animal: String, state: int, state_time: float
 				off + Vector3(0, 0, -reach * 0.5), Vector3(PI / 2, 0, 0))
 			band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.visible = true
-	beam.position = Vector3(0, float(view.get_meta("head_top", 1.8)) * 0.86, -float(view.get_meta("r", 0.55)) * 0.9)
+	# From the point of her horn, level along her facing, out to the lane's end.
+	var tip := FighterAnim.horn_tip(view)
+	if tip == Vector3.INF:
+		tip = Vector3(0, float(view.get_meta("head_top", 1.8)) * 0.86, -float(view.get_meta("r", 0.55)) * 0.9)
+	beam.position = tip
 	var grow := clampf(into / 0.08, 0.0, 1.0)
 	var fade := 1.0 - smoothstep(float(s["beam_time"]) - 0.12, float(s["beam_time"]), into)
 	var shimmer := 1.0 + 0.25 * sin(state_time * 55.0)
-	beam.scale = Vector3(shimmer * fade, shimmer * fade, grow)
+	beam.scale = Vector3(shimmer * fade, shimmer * fade, grow * maxf(0.1, reach + minf(tip.z, 0.0)) / reach)
 	beam.rotation.z = state_time * 6.0  # the bands twist round the core
-	_sfx.play_loop("unicorn_beam", 0.15)
+	# One loop for every beam: at her own player's level while hers fires, else quieter.
+	var yours: bool = view == _views.get(my_id)
+	var frame := Engine.get_process_frames()
+	if yours:
+		_own_beam_frame = frame
+	if yours or frame - _own_beam_frame > 1:
+		_sfx.play_loop("unicorn_beam_loop", 0.15, -6.0 if yours else -9.0)
 
 
 ## Metres from view to the nearest fighter on another side (its stance tightens
@@ -2766,6 +2862,15 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 		_rig(body, "mound", mound, true)
 	root.set_meta("head_top", head_top)
 	root.set_meta("quadruped", FighterAnim.QUADRUPEDS.has(animal))  # forelegs on the arm pivots (FighterAnim.arms)
+	# Her horn's point at rest, in the Body's space (the glint and the Horn Beam start there).
+	var tip := body.find_child("horn_tip", true, false) as Node3D
+	if tip != null:
+		var at := Vector3.ZERO
+		var n: Node3D = tip
+		while n != null and n != body:
+			at = n.transform * at
+			n = n.get_parent() as Node3D
+		root.set_meta("horn_tip", at)
 	root.set_meta("h", h)
 	root.set_meta("r", r)
 	root.set_meta("wiggles", body.get_meta("wiggles", []))
@@ -3726,6 +3831,8 @@ func _unicorn_head(body: Node3D, r: float, h: float, coat: StandardMaterial3D, c
 		_part(horn, _torus(hr * 0.17 * (1.0 - k) - 0.008, hr * 0.17 * (1.0 - k) + 0.012), gold, dir * length * k,
 			Vector3(tilt + 0.25, 0, 0.25))
 	_part(horn, _sphere(hr * 0.05), _mat(Color("ffffff")), dir * length)
+	var tip := _rig_node(horn, dir * length)
+	tip.name = "horn_tip"  # as on her Blender model: the glint and the beam start here
 	# The rainbow mane: a forelock over the brow and locks down the back of the neck.
 	for i in rainbow.size():
 		var a := lerpf(-0.35, 1.25, float(i) / float(rainbow.size() - 1))
@@ -4636,9 +4743,11 @@ func _build_ui() -> void:
 			_sfx.play("ui_click", -3.0)
 		Net.set_animal(a))
 	_fighter_select.unlocked.connect(func(a: String) -> void:
-		# The secret Fighter is unlocked: a sparkle, then her own neigh (docs/princess-sparkle.md).
+		# The secret Fighter is unlocked: the sparkle fanfare and her own neigh over it,
+		# together, so the neigh's two hoof stamps land as her card pops in
+		# (FighterSelect.CARD_AT; docs/audio.md).
 		_sfx.play("unlock_sparkle")
-		get_tree().create_timer(0.45).timeout.connect(func() -> void: _sfx.play("%s_unlock" % a)))
+		_sfx.play("%s_unlock" % a))
 	lbox = side
 	_caption(lbox, "In the room")
 	_lobby_players = _label(lbox, "", 21)

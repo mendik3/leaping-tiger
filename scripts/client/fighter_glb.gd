@@ -17,12 +17,14 @@ extends RefCounted
 ## The face (eyes, brows, mouth shapes) is built by FighterFace on the anchors in
 ## the .rig.json, so every expression works as on the code models.
 ##
-## No held Club (Rules.horn_is_club: Princess Sparkle): there is no
-## <animal>_club.glb. The Body has a node named "Horn" (the horn, pointing
-## forward and up out of the forehead, any length) under a "head" pivot that
-## the .rig.json lists in "rig": FighterAnim.horn turns and thrusts that pivot
-## for her Swings, Combo pokes and Horn Beam. build_fighter_model leaves the
-## "Club" node empty.
+## No held Club (Rules.horn_is_club: Princess Sparkle, on four legs): the Body
+## has a "horn" pivot (listed in the .rig.json "rig", never turned) with an
+## empty "horn_tip" at the point; trails, the Swing glint and the Horn Beam
+## start there (build_fighter_model's "horn_tip" meta). Her head has no pivot
+## of its own: thrusts and tosses turn the whole Body (FighterAnim.horn). Her
+## forelegs are on "arm_l"/"arm_r", her hind legs on "leg_l"/"leg_r". Any
+## <animal>_club.glb (hers is a bare Club with only grip and tip) is not built:
+## the "Club" node stays empty.
 
 const DIR := "res://assets/fighters/"
 const PARTS_DIR := "res://assets/fighters/parts/"
@@ -51,9 +53,8 @@ static func variant_for(opts: Dictionary, animal: String) -> String:
 	if not _has_node(_base(animal, want) + ".glb", "Body"):
 		return ""
 	if Rules.horn_is_club(animal):
-		# No held Club, no <animal>_club.glb: the horn is the Club, a "Horn" node
-		# inside the Body (under its "head" pivot, which the animation thrusts).
-		return want if _has_node(_base(animal, want) + ".glb", "Horn") else ""
+		# No held Club: the horn is the Club, the Body's "horn" pivot with its "horn_tip".
+		return want if _has_node(_base(animal, want) + ".glb", "horn_tip") else ""
 	if not _has_node(club_path(animal), "Club"):
 		return ""
 	return want

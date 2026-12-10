@@ -47,9 +47,14 @@ MOTIF_ANSWER = [("G5", 0.5), ("F5", 0.5), ("D5", 2.0)]
 
 # --- Helpers ----------------------------------------------------------------
 
+# Effects renamed after they were rendered keep their first name's seed, so a
+# re-render is still byte-identical to the committed file.
+SEED_NAMES = {"unlock_sparkle": "unicorn_unlock"}
+
+
 def rng_for(name: str) -> np.random.Generator:
     """A fixed random stream per effect, so renders are reproducible."""
-    return np.random.default_rng(zlib.crc32(name.encode()))
+    return np.random.default_rng(zlib.crc32(SEED_NAMES.get(name, name).encode()))
 
 
 def times(duration: float) -> np.ndarray:
@@ -2535,7 +2540,7 @@ def unicorn_beam_loop(rng: np.random.Generator) -> np.ndarray:
     return _zero_start(out)
 
 
-def unicorn_unlock(rng: np.random.Generator) -> np.ndarray:
+def unlock_sparkle(rng: np.random.Generator) -> np.ndarray:
     """Princess Sparkle unlocked (fighter select): a glittering 'ting!' (D7 A6
     D6) and a guzheng glissando sweeping up D5 -> D7, then the Tiger call on
     crystal chimes (D6 F6 G6 A6 C7) climbing to a held D7 instead of falling
@@ -2586,7 +2591,7 @@ UNICORN_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], fl
     "unicorn_beam_charge": (unicorn_beam_charge, 0.03),
     "unicorn_beam_fire": (unicorn_beam_fire, 0.08),
     "unicorn_beam_loop": (unicorn_beam_loop, 0.0),  # loop: no fades, seamless by construction
-    "unicorn_unlock": (unicorn_unlock, 0.4),
+    "unlock_sparkle": (unlock_sparkle, 0.4),
 }
 UNICORN_LOOPS = {"unicorn_beam_loop"}
 

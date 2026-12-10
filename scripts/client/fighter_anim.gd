@@ -18,6 +18,10 @@ const VICTORY_TIME := 3.2  ## seconds of each victory dance, after which it loop
 const QUADRUPEDS: Array[String] = ["unicorn"]
 ## How far a quadruped's foreleg swings for an arm's swing in a shared pose.
 const QUADRUPED_LEG_SWING := 0.5
+## A horn thrust or toss turns the whole Body (horn()): about this share of its
+## height (her shoulders), by this share of the asked-for dip.
+const HORN_PIVOT := 0.35
+const HORN_BODY_TURN := 0.6
 
 
 ## Puts the model back at rest: body upright on its feet, every rig pivot as built.
@@ -875,13 +879,25 @@ static func combo(view: Node3D, animal: String, n: int, st: float) -> void:
 ## A Fighter whose horn is its Club (Rules.horn_is_club): its head (rig "head",
 ## carrying the horn) dips by `dip` (negative: horn down and forward, positive:
 ## tossed up and back), turns by `yaw` and thrusts `thrust` metres along -Z.
-## A Blender model's "head" pivot carries the horn with it; the code model has
-## only the "horn" pivot, at the horn's base.
+## Her head has no pivot of its own (FighterFace builds the face on the Body),
+## so this turns the whole Body on top of the pose already set: pitched about
+## her shoulders (HORN_PIVOT of her height), turned, and pushed along -Z. Call
+## it after body() for the pose.
 static func horn(view: Node3D, dip: float, yaw := 0.0, thrust := 0.0) -> void:
-	if (view.get_meta("rig", {}) as Dictionary).has("head"):
-		rig(view, "head", Vector3(0, 0, thrust), Vector3(dip, yaw, 0))
-	else:
-		rig(view, "horn", Vector3.ZERO, Vector3(dip * 0.6, yaw, 0))  # turned at its base, never off the head
+	var b := view.get_node("Body") as Node3D
+	var py := float(view.get_meta("h", 2.0)) * HORN_PIVOT
+	var toss := Transform3D(Basis.IDENTITY, Vector3(0, py, thrust)) \
+		* Transform3D(Basis.from_euler(Vector3(dip * HORN_BODY_TURN, yaw, 0)), Vector3.ZERO) \
+		* Transform3D(Basis.IDENTITY, Vector3(0, -py, 0))
+	b.transform = toss * b.transform
+
+
+## Where the point of her horn is now, in the view's own space (the Body's pose
+## included); Vector3.INF for a Fighter without the "horn_tip" meta.
+static func horn_tip(view: Node3D) -> Vector3:
+	if not view.has_meta("horn_tip"):
+		return Vector3.INF
+	return (view.get_node("Body") as Node3D).transform * (view.get_meta("horn_tip") as Vector3)
 
 
 ## Princess Sparkle's Horn Beam, st seconds in: she rears up on her hind legs,
@@ -930,6 +946,9 @@ static func victory_cues(animal: String) -> Array:
 			return [[1.9, "thud"], [2.4, "splash"]]
 		"duck":
 			return [[2.0, "puff"], [2.9, "sparkle"]]
+		"unicorn":
+			# Her jingle's high note (victory_unicorn, 1.85 s) and her curtsey (2.6 s).
+			return [[1.85, "sparkle"], [2.6, "sparkle"]]
 	return []
 
 
@@ -941,6 +960,18 @@ static func victory(view: Node3D, animal: String, t: float) -> void:
 	var loop := maxf(0.0, t - VICTORY_TIME)
 	var bob := sin(loop * 5.0)
 	match animal:
+		"unicorn":
+			# The diva's curtain call: a prancing turn on the spot, a grand rear on
+			# her jingle's high note (1.85 s), then a deep curtsey, one foreleg out (2.6 s).
+			var turn := TAU * smoothstep(0.1, 1.4, t)
+			var step := absf(sin(t * 14.0)) * (1.0 - smoothstep(1.3, 1.5, t))
+			var rear := smoothstep(1.5, 1.85, t) * (1.0 - smoothstep(2.15, 2.4, t))
+			var bow := smoothstep(2.35, 2.6, t)
+			body_basis(view, Vector3(0, 0.08 * step + 0.35 * rear + 0.02 * bob, 0.2 * rear),
+				Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, 0.7 * rear - 0.3 * bow))
+			arms(view, 1.4 * step * float(sin(t * 14.0) > 0.0) + 3.2 * rear + 2.4 * bow,
+				0.0, 1.4 * step * float(sin(t * 14.0) <= 0.0) + 3.2 * rear - 0.4 * bow, 0.0)
+			hide_club(view)
 		"tiger":
 			# A low crouch, a big pounce toward the camera, then rears up and roars.
 			var crouch := smoothstep(0.0, 0.5, t) * (1.0 - smoothstep(0.6, 0.7, t))

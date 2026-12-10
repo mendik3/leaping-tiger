@@ -107,9 +107,11 @@ const ANIMAL_GAITS := {
 	"rabbit": {"style": "bound", "bob": [0.1, 0.22], "duty": [0.5, 0.32], "reach": [0.9, 1.05]},
 	# Princess Sparkle prances: a high-stepping, bouncy trot, knees and forelegs
 	# lifted high, her head tossed with every step (her Trait: she walks faster).
-	"unicorn": {"style": "prance", "lift": [0.9, 1.05], "bob": [0.1, 0.18], "duty": [0.5, 0.36], "reach": [0.85, 0.95],
-		"squash": [0.06, 0.1], "lean": [0.02, 0.1], "spread": 1.0, "turn": 0.0, "arm": [1.4, 1.9], "out": 0.0,
-		"twist": [0.04, 0.04], "roll": [0.03, 0.03], "shift": [0.03, 0.02]},
+	# Numbers from her model's rig json ("prance"); "arm" is doubled because
+	# FighterAnim.arms halves a quadruped's foreleg swing, so they lift ~1.1 rad.
+	"unicorn": {"style": "prance", "lift": [0.75, 0.9], "bob": [0.1, 0.16], "duty": [0.42, 0.32], "reach": [0.7, 0.85],
+		"squash": [0.05, 0.08], "lean": [-0.05, 0.0], "spread": 1.0, "turn": 0.0, "arm": [1.6, 1.8], "out": 0.0,
+		"twist": [0.06, 0.05], "roll": [0.03, 0.03], "shift": [0.02, 0.02]},
 }
 
 ## Each fighter's personality in its fighting stance and timing. low: how far it
@@ -163,8 +165,8 @@ const PERSONAS := {
 		"club": [0.15, -6.0], "tempo": 0.9},
 	# Princess Sparkle, diva: on all four hooves, chest up and chin high, forelegs
 	# planted (no guard: she has no hands), a vain little toss of the mane.
-	"unicorn": {"low": 0.01, "wide": 0.0, "stagger": 0.0, "lean": -0.04, "guard": [0.0, 0.0, 0.0],
-		"bounce": [0.01, 1.6], "sway": 0.02, "tempo": 0.9, "spring": 1.15},
+	"unicorn": {"low": 0.0, "wide": 0.0, "stagger": 0.0, "lean": -0.06, "guard": [0.0, 0.0, 0.0], "club": [0.0, 0.0],
+		"bounce": [0.015, 2.2], "sway": 0.04, "tempo": 0.95, "spring": 1.3},
 }
 
 var yaw := 0.0
@@ -773,11 +775,10 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 				FighterAnim.wings(view, (0.12 + 0.15 * run_w) * move_w + 0.08 * absf(weight) * move_w)
 			elif style == "prance":
 				# Forelegs flicked high in turn, chest up, the horn tossed on each step.
-				arm_l += 1.4 * maxf(0.0, lead) * move_w
-				arm_r += 1.4 * maxf(0.0, -lead) * move_w
-				rot.x += 0.06 * move_w
-				if state == Fighter.State.NORMAL:  # (charging, the horn is drawn back instead)
-					FighterAnim.horn(view, 0.18 * rise * move_w)
+				arm_l += 0.6 * maxf(0.0, lead) * move_w
+				arm_r += 0.6 * maxf(0.0, -lead) * move_w
+				# Chest up, chin tossed on each step (her head has no pivot: the Body pitches).
+				rot.x += (0.06 - 0.08 * rise) * move_w
 			elif style == "scamper":
 				var tail := _rig_node("tail")
 				if tail != null:

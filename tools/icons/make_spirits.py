@@ -41,6 +41,7 @@ COLOURS = {
     "kangaroo": ("#ff8a1c", "#b0520a"),  # tangerine
     "tiger": ("#e8401c", "#8f1f08"),     # vermilion
     "bear": ("#9a4a26", "#5a2812"),      # cinnabar brown
+    "unicorn": ("#d660c8", "#8a2a80"),   # orchid (the secret one)
 }
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "icons")
@@ -456,6 +457,33 @@ def duck() -> list[str]:
     ])]
 
 
+RAINBOW = ["#ff9ec7", "#ffc48a", "#fff08a", "#a8f0b4", "#9ad8ff", "#c7a8ff"]  # Princess Sparkle's mane
+
+
+def unicorn() -> list[str]:
+    """Head and arched neck in profile, chin up, a spiral horn, a rainbow mane."""
+    neck = "M -46 74 C -46 24 -26 -18 6 -40 L 40 -18 C 20 4 10 40 18 74 Z"
+    head = ("M 4 -46 C 18 -68 50 -68 66 -52 C 76 -42 86 -30 90 -18 C 92 -6 84 2 72 0 "
+            "C 56 -2 40 -10 30 -16 C 16 -22 6 -32 4 -46 Z")
+    mane = [circle(-8 - 7 * i, -50 + 20 * i, 13 - i * 0.6, RAINBOW[i]) for i in range(len(RAINBOW))]
+    return [group(-6, 4, [
+        fill(neck),
+        fill("M 0 -20 C -12 6 -16 40 -10 70 L 8 70 C 4 40 8 10 22 -10 Z", SHADE, None),
+        *mane,
+        fill("M 14 -52 C 8 -68 12 -82 20 -90 C 30 -78 30 -64 26 -54 Z"),
+        fill("M 17 -56 C 14 -66 16 -76 20 -82 C 25 -74 25 -64 23 -58 Z", SHADE, None),
+        fill(head),
+        ellipse(78, -10, 13, 9, SHADE, None),
+        circle(86, -12, 2.6, INK, None),
+        line("M 66 -2 C 72 2 80 2 86 -2", INK, 2.5),
+        fill("M 38 -60 L 76 -112 L 52 -54 Z", GOLD, INK, 3.5),
+        line("M 44 -68 L 56 -66 M 52 -80 L 62 -78 M 60 -92 L 68 -90", INK, 2.5),
+        circle(76, -112, 3.0, CREAM, INK, 1.5),
+        eye(40, -36, 5.0, 8, brow=False),
+        line("M 33 -41 L 29 -48 M 39 -43 L 37 -51 M 46 -42 L 47 -50", INK, 2.5),
+    ])]
+
+
 # animal -> (builder, where the flames rise from, the cloud's centre or None)
 ANIMALS = {
     "panda": (panda, (-30, -54), (-62, 80)),
@@ -470,6 +498,7 @@ ANIMALS = {
     "mouse": (mouse, (-20, -40), None),
     "frog": (frog, (-40, -18), None),
     "duck": (duck, (-48, -34), None),
+    "unicorn": (unicorn, (-52, -40), (-58, 80)),
 }
 
 
@@ -626,10 +655,20 @@ def sig_duck() -> list[str]:  # Umbrella Glide: the open umbrella floating down,
             circle(0, -46, 3.5, GOLD, INK, 2.0)]
 
 
+def sig_unicorn() -> list[str]:  # Horn Beam: a spiral horn firing a rainbow beam, sparkles off it
+    bands = "".join(line(f"M -8 {-10 + 4 * i} L 52 {-10 + 4 * i}", c, 4.5) for i, c in enumerate(RAINBOW))
+    return [line("M -8 -12 L 52 -12 L 52 12 L -8 12 Z", INK, 3.0), bands,
+            fill("M -50 14 L -4 0 L -50 -14 Z", GOLD, INK, 4.0),
+            line("M -40 -10 L -40 10 M -28 -7 L -28 7 M -16 -4 L -16 4", INK, 2.5),
+            fill("M 30 -34 L 33 -27 L 40 -24 L 33 -21 L 30 -14 L 27 -21 L 20 -24 L 27 -27 Z", CREAM, INK, 2.0),
+            fill("M 12 22 L 14 27 L 19 29 L 14 31 L 12 36 L 10 31 L 5 29 L 10 27 Z", CREAM, INK, 2.0)]
+
+
 SIGNATURES = {
     "panda": sig_panda, "bear": sig_bear, "rhino": sig_rhino, "elephant": sig_elephant,
     "tiger": sig_tiger, "monkey": sig_monkey, "crane": sig_crane, "kangaroo": sig_kangaroo,
     "rabbit": sig_rabbit, "mouse": sig_mouse, "frog": sig_frog, "duck": sig_duck,
+    "unicorn": sig_unicorn,
 }
 
 

@@ -41,8 +41,8 @@ func has(sound: String) -> bool:
 	return _stream(sound) != null
 
 
-## Plays one sound. A name without a file is ignored.
-func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
+## Plays one sound, from `from` seconds into it. A name without a file is ignored.
+func play(sound: String, volume_db := 0.0, pitch := 1.0, from := 0.0) -> void:
 	if _players.is_empty():
 		return
 	var stream := _stream(sound)
@@ -54,7 +54,7 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 	p.bus = _buses.get(sound, &"SFX")
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
-	p.play()
+	p.play(from)
 
 
 ## Plays a looping sound (its file imported with loop_mode Forward) on a
