@@ -2319,6 +2319,278 @@ def projectile_duck(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+# --- Princess Sparkle (the unicorn) ----------------------------------------------
+# Her horn is her club, so her hits are a pearl horn's glassy "tink" instead of
+# wood; everything she does glitters (high pentatonic chimes, sparkle dust).
+# Pitched parts sit on D minor pentatonic. Her neighs and cries are the voice
+# set's (`make_voice.py`); these are only the move sounds.
+
+PEARL_MODES = [(1.0, 1.0, 1.0), (2.01, 0.45, 0.6), (3.98, 0.22, 0.35), (5.43, 0.12, 0.2)]  # glassy, near-harmonic
+BEAM_LOOP_SECONDS = 2.0  # the Horn Beam loop; every rate in it is a whole number of cycles in this
+BEAM_GRID_HZ = 1.0 / BEAM_LOOP_SECONDS  # loop-safe frequencies are multiples of this
+BEAM_ROOT = "D4"  # the beam's buzzing core
+BEAM_CHORD = ["A5", "C6", "D6", "F6", "G6", "A6", "C7", "D7"]  # the rainbow: one band per note (0.9-2.3 kHz)
+BEAM_ROLL_HZ = 1.0  # how often the rainbow's brightness rolls up the chord
+BEAM_FLUTTER_HZ = 12.0  # the beam's fast energy flutter
+BEAM_TWINKLES = 16  # chime sparkles per loop
+UNLOCK_BEAT = 0.24  # s per beat of the Tiger call in the unlock fanfare
+
+
+def _loop_hz(freq: float) -> float:
+    """The nearest frequency with a whole number of cycles in the beam loop."""
+    return round(freq / BEAM_GRID_HZ) * BEAM_GRID_HZ
+
+
+def _zero_start(x: np.ndarray, search: float = 0.05) -> np.ndarray:
+    """Rotate a seamless loop (a little further, within `search` seconds) to
+    its nearest-to-zero sign change, so starting it from silence does not tick."""
+    head = x[: int(search * SR)]
+    cross = np.flatnonzero(np.sign(head[:-1]) != np.sign(head[1:]))
+    if len(cross) == 0:
+        return x
+    i = int(cross[np.argmin(np.abs(head[cross]) + np.abs(head[cross + 1]))])
+    i += int(np.abs(x[i + 1]) < np.abs(x[i]))
+    return np.roll(x, -i)
+
+
+def _pearl(freq: float, duration: float = 0.25, tc: float = 0.06) -> np.ndarray:
+    """The pearl horn struck: a bright glassy 'tink' (near-harmonic partials,
+    like a crystal glass), peak 1."""
+    return _ping(freq, PEARL_MODES, duration, tc)
+
+
+def _twinkle(rng: np.random.Generator, low: str = "A6", high: str = "D8", tc: float = 0.05) -> np.ndarray:
+    """One sparkle: a tiny chime on a random high pentatonic note."""
+    return _end_fade(vx.chime(float(rng.choice(pentatonic_run(low, high))), 0.18, tc))
+
+
+def _sparkle_dust(rng: np.random.Generator, duration: float, tc: float) -> np.ndarray:
+    """Glittering air: very high grainy noise fading with `tc`, peak 1."""
+    t = times(duration)
+    dust = fft_band(noise(rng, len(t)), 6000, 15000) * _rough(rng, len(t), 300.0)
+    return _norm(dust * attack_decay(t, 0.002, tc))
+
+
+def _horn_poke(rng: np.random.Generator, total: float, note: str, under: str) -> np.ndarray:
+    """A quick horn thrust: a short forward swish, then the pearl tip's 'tink'
+    on `note` with `under` an octave-ish below, a click and two twinkles."""
+    out = silence(total)
+    place(out, _swish(rng, 0.06, 1800.0, 6000.0, q=2.5, peak_at=0.7), 0.0, 0.45)
+    tip = 0.03
+    place(out, _norm(click(rng, 0.004, 2500, 10000)), tip, 0.55)
+    place(out, _pearl(pitch(note), total - tip, 0.045), tip, 1.0)
+    place(out, _pearl(pitch(under), total - tip, 0.035), tip, 0.4)
+    place(out, _sparkle_dust(rng, 0.1, 0.03), tip, 0.18)
+    for at in (0.06, 0.09):
+        place(out, _twinkle(rng, "D7", "D8", 0.025), tip + at - 0.03, 0.18)
+    return _lift(out)
+
+
+def combo_unicorn_1(rng: np.random.Generator) -> np.ndarray:
+    """Princess Sparkle's horn poke (hit 1): a short thrust swish and the pearl
+    tip's glassy 'tink' on A6 (D6 under it), with a pinch of sparkle."""
+    return _horn_poke(rng, 0.17, "A6", "D6")
+
+
+def combo_unicorn_2(rng: np.random.Generator) -> np.ndarray:
+    """Her second poke (hit 2), a step up: the 'tink' on C7 over F6, so the two
+    pokes climb like a diva clearing her throat."""
+    return _horn_poke(rng, 0.18, "C7", "F6")
+
+
+def combo_unicorn_3(rng: np.random.Generator) -> np.ndarray:
+    """The dash-through finisher (hit 3): a quick rush in, the horn's impact
+    at COMBO_LEAD (a glassy TING on D6/A6, a slap and a body thump), a bright
+    whoosh rushing past that turns duller as she comes out behind, a sparkle
+    trail of chimes up D6 -> D7, and two dainty hoof clip-clops as she lands."""
+    total = 0.55
+    out = silence(total)
+    hit = COMBO_LEAD
+    place(out, _swish(rng, hit + 0.01, 1200.0, 4500.0, q=2.0, peak_at=0.9), 0.0, 0.4)
+    place(out, body_thump(260.0, 120.0, 0.14, 0.03), hit, 0.75)
+    place(out, _slap(rng, 0.03, 900, 6000, 0.006), hit, 0.6)
+    place(out, _pearl(pitch("D6"), 0.4, 0.09), hit, 0.8)
+    place(out, _pearl(pitch("A6"), 0.35, 0.07), hit + 0.002, 0.6)
+    tw = times(0.34)
+    centre = np.interp(tw, [0.0, 0.04, 0.34], [3000.0, 6000.0, 1300.0])  # bright as she passes, dull behind
+    past = svf_bandpass(noise(rng, len(tw)), centre, 2.2) * swell(tw, 0.04, 1.2, 0.08)
+    place(out, _norm(past), hit + 0.01, 0.55)
+    for i, f in enumerate(pentatonic_run("D6", "D7")):
+        place(out, _end_fade(vx.chime(f, 0.2, 0.05)), hit + 0.04 + i * 0.03, 0.22)
+    place(out, _sparkle_dust(rng, 0.3, 0.09), hit + 0.02, 0.2)
+    for at, note in [(0.36, "G5"), (0.42, "D5")]:  # clip-clop: hooves landing behind them
+        place(out, wood_tok(pitch(note), 0.07, 0.012), at, 0.4)
+        place(out, _norm(click(rng, 0.003, 2000, 7000)), at, 0.2)
+    return out
+
+
+def projectile_unicorn(rng: np.random.Generator) -> np.ndarray:
+    """Pink crystal heart cast: the palm-thrust 'thoom', a crystal 'TING' on D6
+    with A6 (the heart forming), a cute 'ba-dum' heartbeat, then the heart
+    whooshing off (a band falling 5 kHz -> 1.6 kHz) trailing sparkles."""
+    out = silence(0.36)
+    place(out, _cast_punch(rng, 170.0), 0.0, 0.35)
+    place(out, _pearl(pitch("D6"), 0.3, 0.05), 0.0, 1.0)
+    place(out, _pearl(pitch("A6"), 0.3, 0.04), 0.004, 0.55)
+    for at, gain in [(0.0, 0.35), (0.085, 0.25)]:  # ba-dum
+        place(out, body_thump(230.0, 150.0, 0.07, 0.014), at, gain)
+    place(out, _recede(rng, 0.3, 5000.0, 1600.0, q=1.8, attack=0.012, tc=0.07), 0.015, 0.7)
+    _sprinkle(rng, out, 0.03, 0.2, 6, lambda: _twinkle(rng, "D7", "D8", 0.02), 0.3, 0.07)
+    place(out, _sparkle_dust(rng, 0.25, 0.06), 0.015, 0.25)
+    return out
+
+
+def _heart_shatter(rng: np.random.Generator, shards: list[str], gap: float) -> np.ndarray:
+    """The crystal heart bursting on a Fighter: a soft 'pomf', a glass crack,
+    then shards tinkling on `shards` notes `gap` apart, in sparkle dust."""
+    total = 0.45
+    out = silence(total)
+    place(out, body_thump(300.0, 140.0, 0.12, 0.025), 0.0, 0.6)
+    place(out, _slap(rng, 0.04, 600, 4000, 0.01), 0.0, 0.55)
+    place(out, _norm(click(rng, 0.005, 3000, 12000)), 0.0, 0.6)
+    crack = fft_band(noise(rng, int(0.03 * SR)) * (rng.random(int(0.03 * SR)) < 0.15), 3000, 12000)
+    place(out, _norm(crack) * decay(times(0.03), 0.008), 0.002, 0.5)
+    for i, note in enumerate(shards):
+        at = 0.006 + i * gap + rng.uniform(0, gap * 0.3)
+        place(out, _pearl(pitch(note), 0.2, 0.035), at, 0.7 * 0.85 ** i)
+    place(out, _sparkle_dust(rng, 0.4, 0.1), 0.005, 0.3)
+    return out
+
+
+def projectile_unicorn_hit_1(rng: np.random.Generator) -> np.ndarray:
+    """The pink crystal heart bursts on a Fighter: 'pomf', a glass crack and
+    shards tinkling down C7 A6 G6 F6 D6."""
+    return _heart_shatter(rng, ["C7", "A6", "G6", "F6", "D6"], 0.035)
+
+
+def projectile_unicorn_hit_2(rng: np.random.Generator) -> np.ndarray:
+    """Second take: shards tumbling D7 G6 A6 D6 F6, a touch quicker."""
+    return _heart_shatter(rng, ["D7", "G6", "A6", "D6", "F6"], 0.03)
+
+
+def unicorn_beam_charge(rng: np.random.Generator) -> np.ndarray:
+    """Horn Beam's Telegraph, as she rears up: an upward whoosh of her rearing,
+    magic gathering in the horn (a glassy tone swelling D5 -> A5 with a
+    quickening tremolo, breath rising 1.5 -> 6 kHz) and chimes climbing
+    D6 F6 G6 A6 C7 D7 ever closer together, cresting at the end."""
+    total = 0.55
+    t = times(total)
+    out = np.zeros_like(t)
+    place(out, _swish(rng, 0.3, 500.0, 3000.0, q=1.8, peak_at=0.6), 0.0, 0.45)
+    f = sweep(pitch("D5"), pitch("A5"), len(t))
+    trem = 0.75 + 0.25 * np.sin(2 * np.pi * np.cumsum(sweep(6.0, 22.0, len(t))) / SR)
+    glow = osc(f, len(t)) + 0.4 * osc(2 * f, len(t)) + 0.2 * osc(3 * f * 1.004, len(t))
+    place(out, _norm(glow) * trem * swell(t, total * 0.97, 2.0, 0.2), 0.0, 0.55)
+    breath = svf_bandpass(noise(rng, len(t)), sweep(1500.0, 6000.0, len(t)), 3.0)
+    place(out, _norm(breath) * swell(t, total * 0.95, 2.5, 0.2), 0.0, 0.45)
+    at = 0.08
+    for i, f_note in enumerate(pentatonic_run("D6", "D7")):
+        place(out, _end_fade(vx.chime(f_note, 0.25, 0.06)), at, 0.22 + 0.04 * i)
+        at += 0.1 * 0.8 ** i
+    place(out, _sparkle_dust(rng, total, 1.0) * swell(t, total * 0.95, 2.0, 0.2), 0.0, 0.2)
+    return out
+
+
+def unicorn_beam_fire(rng: np.random.Generator) -> np.ndarray:
+    """Horn Beam ignites: a bright 'PSHAAA' of glitter (noise 1.5-12 kHz), a
+    soft low push, and a crystal chord blooming on D5 A5 D6 F6, handing over
+    to the beam loop."""
+    total = 0.45
+    t = times(total)
+    out = np.zeros_like(t)
+    place(out, _norm(fft_band(noise(rng, len(t)), 1200, 7000)) * attack_decay(t, 0.004, 0.07), 0.0, 0.55)
+    place(out, body_thump(200.0, 90.0, 0.2, 0.05), 0.0, 0.5)
+    for i, note in enumerate(["D5", "A5", "D6", "F6"]):
+        place(out, _pearl(pitch(note), total, 0.15), 0.004 * i, 0.5)
+    place(out, _sparkle_dust(rng, total, 0.12), 0.0, 0.3)
+    return out
+
+
+def unicorn_beam_loop(rng: np.random.Generator) -> np.ndarray:
+    """The rainbow Horn Beam, a seamless 2 s loop: a soft buzzing core on D4
+    with a twin 1 Hz above (a slow chorus), a rainbow chord A4 to D6 whose
+    brightness rolls up the notes once a second, a 12 Hz energy flutter,
+    glittering air and chime sparkles. Every rate is a whole number of cycles
+    in the loop, the filters are circular and the sparkles wrap round, so it
+    has no seam."""
+    t = times(BEAM_LOOP_SECONDS)
+    n = len(t)
+    root = _loop_hz(pitch(BEAM_ROOT))
+    core = np.zeros(n)
+    for f0 in (root, root + 2 * BEAM_GRID_HZ):
+        for k in range(1, 15):
+            core += osc(k * f0, n, 0.7 * k) / k
+    rainbow = np.zeros(n)
+    for i, note in enumerate(BEAM_CHORD):
+        f = _loop_hz(pitch(note))
+        roll = 0.5 + 0.5 * np.sin(2 * np.pi * BEAM_ROLL_HZ * t - 2 * np.pi * i / len(BEAM_CHORD))
+        band = osc(f, n, i) + 0.5 * osc(f + 3 * BEAM_GRID_HZ, n, 2 * i) + 0.15 * osc(2 * f, n, i)
+        rainbow += band * roll ** 2
+    flutter = 0.8 + 0.2 * np.sin(2 * np.pi * BEAM_FLUTTER_HZ * t)
+    air = fft_band(noise(rng, n), 1500, 6000) * (0.7 + 0.3 * np.sin(2 * np.pi * 6 * BEAM_GRID_HZ * t))
+    out = 0.45 * _norm(fft_band(core, 200.0)) + 0.6 * _norm(rainbow) * flutter + 0.2 * _norm(air)
+    for at in rng.uniform(0, BEAM_LOOP_SECONDS, BEAM_TWINKLES):
+        _place_wrapped(out, _twinkle(rng, "A6", "D8", 0.04), at, rng.uniform(0.08, 0.16))
+    out = _loop_start(saturate(out, 1.3))
+    return _zero_start(out)
+
+
+def unicorn_unlock(rng: np.random.Generator) -> np.ndarray:
+    """Princess Sparkle unlocked (fighter select): a glittering 'ting!' (D7 A6
+    D6) and a guzheng glissando sweeping up D5 -> D7, then the Tiger call on
+    crystal chimes (D6 F6 G6 A6 C7) climbing to a held D7 instead of falling
+    back, under a diva choir 'aaah' (D5 F5 A5) and shimmering sparkles; stereo,
+    with a big hall."""
+    total = 2.8
+    t = times(total)
+    left, right = silence(total), silence(total)
+
+    def put(x: np.ndarray, at: float, gain: float, position: float) -> None:
+        lr = pan(x, position)
+        place(left, lr[:, 0], at, gain)
+        place(right, lr[:, 1], at, gain)
+
+    for note, gain, position in [("D7", 0.5, 0.2), ("A6", 0.4, -0.2), ("D6", 0.35, 0.0)]:
+        put(vx.chime(pitch(note), 1.2, 0.35), 0.0, gain, position)
+    put(_sparkle_dust(rng, 0.6, 0.15), 0.0, 0.25, 0.4)
+    for i, f in enumerate(pentatonic_run("D5", "D7")):
+        put(guzheng(f, 1.2, rng, tau=0.4), 0.04 + i * 0.03, 0.3, -0.6 + i * 0.12)
+    call = [("D6", 0.5), ("F6", 0.5), ("G6", 1.0), ("A6", 0.5), ("C7", 0.5), ("D7", 3.0)]
+    at = 0.48
+    for i, (note, beats) in enumerate(call):
+        held = note == "D7"
+        tone = _pearl(pitch(note), 1.6 if held else 0.5, 0.45 if held else 0.12)
+        put(tone, at, 0.6 if held else 0.45, -0.3 + 0.12 * i)
+        put(vx.chime(pitch(note) / 2, 1.0 if held else 0.4, 0.3 if held else 0.1), at, 0.25, 0.3 - 0.12 * i)
+        at += beats * UNLOCK_BEAT
+    land = 0.48 + 3.0 * UNLOCK_BEAT
+    sing = np.clip((t - land + 0.25) / 0.35, 0, 1) ** 1.5 * np.clip((total - 0.1 - t) / 0.9, 0, 1)
+    for note, gain, position in [("D5", 0.8, -0.35), ("F5", 0.65, 0.35), ("A5", 0.55, 0.0)]:
+        voice = choir_voice(pitch(note), total, rng, rng.uniform(-6, 6)) * sing
+        put(voice / (np.max(np.abs(voice)) + 1e-12), 0.0, 0.16 * gain, position)
+    for _ in range(14):
+        put(_twinkle(rng, "A6", "D8", 0.08), rng.uniform(land, total - 0.4), rng.uniform(0.08, 0.16),
+            rng.uniform(-0.8, 0.8))
+    shine = swell(t, land + 0.2, 1.5, 0.7)
+    put(fft_band(noise(rng, len(t)), 7000, 15000) * shine, 0.0, 0.04, 0.0)
+    return stereo_reverb(stereo(left, right), rng, 1.6, 0.45, 0.35, 7000.0)
+
+
+UNICORN_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
+    "combo_unicorn_1": (combo_unicorn_1, 0.03),
+    "combo_unicorn_2": (combo_unicorn_2, 0.03),
+    "combo_unicorn_3": (combo_unicorn_3, 0.08),
+    "projectile_unicorn": (projectile_unicorn, 0.035),
+    "projectile_unicorn_hit_1": (projectile_unicorn_hit_1, 0.06),
+    "projectile_unicorn_hit_2": (projectile_unicorn_hit_2, 0.06),
+    "unicorn_beam_charge": (unicorn_beam_charge, 0.03),
+    "unicorn_beam_fire": (unicorn_beam_fire, 0.08),
+    "unicorn_beam_loop": (unicorn_beam_loop, 0.0),  # loop: no fades, seamless by construction
+    "unicorn_unlock": (unicorn_unlock, 0.4),
+}
+UNICORN_LOOPS = {"unicorn_beam_loop"}
+
+
 # --- Registry, rendering, analysis -------------------------------------------------
 
 # name -> (function, fade_out seconds)
@@ -3183,11 +3455,12 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
 }
 EFFECTS.update(COMBO_EFFECTS)
 EFFECTS.update(AI_EFFECTS)
+EFFECTS.update(UNICORN_EFFECTS)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_gliss_{_i}"] = ((lambda i: lambda rng: hit_gliss(i, rng))(_i), 0.2)
-LOOPS = {"swing_charge"} | AI_LOOPS
+LOOPS = {"swing_charge"} | AI_LOOPS | UNICORN_LOOPS
 
 
 # The hit notes play one after another in a run, so they are matched by
