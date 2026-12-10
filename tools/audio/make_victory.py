@@ -6,7 +6,7 @@ behind the winning Fighter's victory animation. Each one is a variation on the
 Leaping Tiger call (docs/audio.md) in D minor pentatonic (D F G A C), with a clear
 cadence on D, played by the instruments that fit the animal.
 
-    python3 tools/audio/make_victory.py              # render all twelve
+    python3 tools/audio/make_victory.py              # render them all (twelve + the secret unicorn)
     python3 tools/audio/make_victory.py tiger frog   # render only these
     python3 tools/audio/make_victory.py --list       # list the animals
 
@@ -596,10 +596,71 @@ def duck(rng: np.random.Generator) -> np.ndarray:
     return room(mix, rng, 1.1, 0.28, 0.2)
 
 
+def unicorn(rng: np.random.Generator) -> np.ndarray:
+    """Princess Sparkle, the diva: her entrance. A crystal-chime cascade and a
+    guzheng glissando sweep up to D7 ('ta-da!'); then the erhu, doubled by a
+    soft dizi, sings the call like an aria (D5 F5 G5 up to a scooped A5 and a
+    long, dramatic C6), holds its breath in a grand pause full of twinkles,
+    swoops A5 C6 onto a huge D6 with wide vibrato over a cymbal swell, a big
+    temple gong and a full D strum, and flicks one last sparkle up to D7 as
+    she takes her bow. About 100 BPM, rubato, in a big hall."""
+    total, beat = 3.4, 0.3
+    entrance = 0.32
+    line: Score = [("D5", 0.5), ("F5", 0.5), ("G5", 0.5), ("A5", 1.0), ("C6", 1.6), ("-", 0.55),
+                   ("A5", 0.2), ("C6", 0.25), ("D6", 3.6)]
+    land = entrance + sum(b for _, b in line[:-1]) * beat
+    f0, amp, age = legato(line, beat, total, start=entrance, glide=0.025, attack=0.04, release=0.3, scoop=1.2,
+                          slides={3: 0.045, 4: 0.06, 7: 0.03, 8: 0.05})
+    amp *= vx.curve([(0, 0.75), (1.0, 0.95), (land, 1.0), (total, 0.75)], len(amp))
+    diva = erhu(f0, amp, age, rng, vib_cents=32.0, grit=0.15)
+    flute = wind(f0, amp * 0.8, age, rng, buzz=0.2, vib_cents=20.0)
+    flute = fx.fft_band(flute, high=5000)
+
+    # the entrance: crystal chimes and a guzheng glissando sweeping up
+    sweep_up = ["D5", "F5", "G5", "A5", "C6", "D6", "F6", "G6", "A6", "C7", "D7"]
+    zheng_up = gliss(sweep_up, 0.026, total, 0.0, rng, tau=0.4, gain=0.6)
+    chimes = secs(total)
+    for i, name in enumerate(["D6", "F6", "G6", "A6", "C7", "D7"]):
+        fx.place(chimes, vx.chime(hz(name), 1.0, 0.45), 0.02 + i * 0.045, 0.35 + 0.08 * i)
+    pause = land - 0.45 * beat - 0.55 * beat           # the grand pause: she lets the moment shine
+    for i, name in enumerate(["A6", "D7", "F6", "C7"]):
+        fx.place(chimes, vx.chime(hz(name), 0.8, 0.3), pause + i * 0.04, 0.3)
+    for i, name in enumerate(["D6", "F6", "A6", "D7"]):  # the bow: a last sparkle up to D7
+        fx.place(chimes, vx.chime(hz(name), 1.0, 0.5), land + 0.75 + i * 0.05, 0.3)
+
+    # rolling guzheng under the aria, a full D strum and a gliss as she lands
+    harp: Score = [("D3", 0.45), ("A3", 0.45), ("D4", 0.45), ("F4", 0.45), ("A4", 0.45), ("D4", 0.45),
+                   ("G3", 0.45), ("C4", 0.45), ("G4", 0.45)]  # stops before the grand pause
+    zheng = plucked(harp, beat, total, lambda f, d: fx.guzheng(f, 1.4, rng, tau=0.6, vibrato_cents=6.0), start=entrance)
+    fx.place(zheng, plucked([("D3+A3+D4+D5", 1)], beat, total,
+                            lambda f, d: fx.guzheng(f, 2.0, rng, tau=0.9, vibrato_cents=10.0), strum=0.03), land)
+    fx.place(zheng, gliss(["D5", "F5", "G5", "A5", "C6", "D6"], 0.03, total, 0.0, rng, tau=0.5, gain=0.3),
+             land + 0.12)
+
+    # the swell into her high note, the gong and a soft low drum under it
+    swell_n = int(0.45 * SR)
+    shimmer = fx.fft_band(fx.noise(rng, swell_n), 5000, 12000) * np.linspace(0, 1, swell_n) ** 2.5
+    hall = secs(total)
+    fx.place(hall, shimmer, land - 0.45, 0.25)
+    fx.place(hall, fx.cymbal(rng, 1.4, 0.45, 4000), land, 0.22)
+    big = vx.gong(rng)
+    gongs = np.zeros((len(hall), 2))
+    for c in range(2):
+        fx.place(gongs[:, c], big[:, c], land, 0.5)
+    drums = secs(total)
+    fx.place(drums, fx.taiko(rng, 58, 1.2, 0.35, slap=0.15), land, 0.8)
+
+    mix = (fx.pan(diva, 0.05) * 0.46 + fx.pan(flute, -0.1) * 0.12 + fx.pan(zheng_up, -0.3) * 0.5
+           + fx.pan(chimes, 0.35) * 0.32 + fx.pan(zheng, -0.2) * 0.55 + fx.stereo(hall, np.roll(hall, int(0.006 * SR))) * 0.6
+           + gongs * 0.4 + fx.pan(drums, 0.0) * 0.6)
+    return room(mix, rng, 2.0, 0.55, 0.32)
+
+
 JINGLES: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
     "panda": panda, "bear": bear, "rhino": rhino, "elephant": elephant,
     "tiger": tiger, "monkey": monkey, "crane": crane, "kangaroo": kangaroo,
     "rabbit": rabbit, "mouse": mouse, "frog": frog, "duck": duck,
+    "unicorn": unicorn,
 }
 
 
