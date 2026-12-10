@@ -91,7 +91,7 @@ Every Arena track has a layer `<arena>_sd.ogg`, exactly as long, built on the sa
 
 **Buses:** every sound effect plays on the `SFX` audio bus and every voice (`assets/audio/voice/`) on `Voice`; music plays on `Music`. All three send to `Master`. The buses are in `default_bus_layout.tres` (and `GameSettings.ensure_buses()` makes any that are missing); the Settings' volume sliders set them.
 
-Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Most files peak at -1 dBFS. The hit notes and projectile casts use a -14.5 dB weighted RMS target followed by soft limiting at -1 dBFS. The script prints an analysis table and a pitch check of every hit note against the scale. A few effects reuse helpers from `make_voice.py` (formant voice, temple gong, wind chimes).
+Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Most files peak at -1 dBFS. The hit notes and projectile casts use a -14.5 dB weighted RMS target followed by soft limiting at -1 dBFS, and the Giant AI's cues (`ai_*`) a -16 dB target on their loudest 0.3 s (see [LAO-9000](#lao-9000-the-giant-ai)). The script prints an analysis table and a pitch check of every hit note against the scale. A few effects reuse helpers from `make_voice.py` (formant voice, temple gong, wind chimes).
 
 **Twist stingers** (`twist_<id>`, one per Twist in `Rules.TWISTS`) play as the Twist's title pops up, instead of the generic `twist.wav`. Like the other stingers they peak at -1 dBFS and start and end on a zero sample; on the gated K-weighted meter used for the victory jingles they sit with `twist` (-12.2) and `round_win` (-12.5): peach -11.6, coconuts -12.7, gong -11.4, quake -15.0 (kept lower on purpose). Play them non-positional at 0 dB and duck the Round music about 4 dB under them, as for `twist`.
 
@@ -211,6 +211,59 @@ Every Fighter has a 3-hit Combo (tap Swing three times): hits 1 and 2 are quick 
 | `combo_duck_1.wav` | Auntie Yaya's Combo, umbrella poke (hit 1) | 0.18 s | Rustle of folded cloth and the tip's tok on C6 (D6 over it) |
 | `combo_duck_2.wav` | Auntie Yaya's Combo, poke and scold (hit 2) | 0.32 s | The poke (tok on G5) and a short tutting "quack!" F5 → G5 → D5 (formant voice from `make_voice.py`) |
 | `combo_duck_3.wav` | Auntie Yaya's Combo, full umbrella swing (hit 3) | 0.55 s | Cloth whoosh into a fluttering "FWAP", the solid shaft tok (A4 with D5), a thump and a little boing D5 → A5 |
+
+### LAO-9000, the Giant AI
+
+The Giant AI's fight (Boss Rush) has its own sounds: a computer's, made cartoon (key clacks, UI beeps and chimes, alert dings, fans, a dial-up modem, a CRT). Every pitched beep and chime is on D minor pentatonic, E only as a passing note. Rendered by `make_sfx.py` (`ai_*`, mono); render them all with:
+
+```sh
+python3 tools/audio/make_sfx.py $(python3 tools/audio/make_sfx.py --list | grep '^ai_')
+```
+
+**Levels:** unlike the rest of the set they are matched by loudness: each is scaled so its loudest 0.3 s measures -16 dB on the script's weighted RMS (`AI_LOUDNESS_DB`; the `wloud` column of the analysis table), then soft-limited at -1 dBFS with at most 4 dB of limiting (`AI_MAX_LIMIT_DB`). A few very peaky ones (`ai_rm_rf` -17.5, `ai_part_break` -16.3, `ai_unplug` -19.8) land a little under the target; the dense ones (beeps, chimes, the blue-screen tone) peak well under -1 dBFS. For comparison the borrowed sounds they replace measure -14 (`parry`), -15.6 (`swing_charge`) and about -22 (`hit_N`, `hit_full`). Fades in 3 ms, out 30-350 ms; first and last samples zero except on the loops (which start on their quietest zero crossing).
+
+**Playback:** `AiSfx` (`scripts/client/ai_sfx.gd`) maps each moment of the fight to a file, its level and pitch, and the borrowed sounds it played before; if a file is missing its fallback plays, and a cue with neither stays silent. The levels below are its `db`. Loops play through `Sfx.play_loop(sound, seconds, db)` on their own player for a set time, then fade out over 0.15 s (`Sfx.LOOP_FADE`). Their `.import` sets `edit/loop_mode=2` (Forward); keep that if you reimport them.
+
+| File | When it plays | Length | How it is built; playback |
+|---|---|---|---|
+| `ai_glyph_1.wav` … `ai_glyph_4.wav` | A fan or spiral fires its glyph shots (`ai_fire`, FAN or SPIRAL) | 0.16 s | A light keyboard clack (switch click, plastic keycap modes 2.3-3.3 kHz, bottom-out thock, upstroke), a tiny square pip (D6, F6, G6, A6 by take) and a breath of air flying off. Four keys: pick one at random, -6 dB, pitch ±2% |
+| `ai_rm_rf.wav` | The `rm -rf` volley fires (`ai_fire`, VOLLEY) | 0.42 s | A hard key slam with the switch spring pinging, then at 0.11 s the Enter key (a doubled clack, the stabiliser wire rattling) and a low thoom as it launches. -3 dB |
+| `ai_tell_lock.wav` + `ai_lock_on.wav` | Lock-on Telegraph (`ai_telegraph`, LOCK; 2.0 s) | 0.25 s + 2.0 s | A fast A6/D7 targeting trill, then beeps climbing D5 → D7 ever closer together (gap 0.22 s, each 10% shorter) over a servo whine rising D4 → D5, landing at 1.72 s on a held, chattering D7 over A6 "locked" tone as it fires. -5 dB and -3 dB |
+| `ai_lock_fire.wav` | A Lock-on fires (`ai_fire`, LOCK) | 0.40 s | A sharp electronic zap: a click and a bright FM "tzzEW" falling 5 kHz → 180 Hz in 0.12 s, ring-modulated grit and a crackle of static. -2 dB |
+| `ai_scan_charge.wav` | The scan line's Telegraph (`ai_telegraph`, SCAN; 1.4 s), after `ai_tell_scan` | 1.4 s | A dial-up handshake, sped up: the answer tone on C7 (about 2.1 kHz) with phase-reversal dips, "bong" chirps hopping D6/D7, then the screech (Bell-103 FSK data at 300 baud and a hiss band rising 1.5 → 3.2 kHz) swelling over the beam's saw climbing D3 → D5. -5 dB |
+| `ai_scan.wav` | A scan line starts sweeping (`ai_sweep`, SCAN) | 2.2 s | A "TSSHH" as the beam ignites, then its buzzing D3 hum with the modem screech riding on it (FSK warble, a hiss band rocking 1.3-3.1 kHz like the line rolling across), dying away. -4 dB |
+| `ai_load_sweep.wav` | The loading bar starts sweeping (`ai_sweep`, LOAD) | 2.6 s | A progress-bar whir: a hard-drive whine settling on A6, seek-head chatter at 38 Hz, the bar's segments filling as soft ticks climbing D5 → D7. -5 dB |
+| `ai_wall.wav` | The wall of output starts rolling (`ai_sweep`, WALL) | 2.8 s | A scrolling data rush: a dense patter of tiny printer blips on D6-D7 notes of the key, a band of data noise chattering at 25 Hz, a low D2 drone; swells in by 0.35 s and rolls away. -3 dB |
+| `ai_shot_hit.wav` | A glyph or command shot hits a fighter (`ai_shot_hit`); also a sweep hitting one (`ai_sweep_hit`) at `pitch_scale` 0.6674 (a fifth down, A6 → D6) and -4 dB | 0.5 s | The system-alert "ding": a bright bell on A6 with D6 under it, a tick and a small padded thump. -3 dB |
+| `ai_lock_hit.wav` | A Lock-on hits a fighter (`ai_shot_hit`, k LOCK) | 0.8 s | The critical-error chord: a hard, overdriven square stab D4 D5 F5 A5 D6 sagging a little, over a crack and a heavy thump. 0 dB |
+| `ai_parry.wav` | A fighter Parries a shot (`ai_parry`) | 0.55 s | An "access denied" buzz (flat square D3 with A3, chopped at 50 Hz) flipped at 0.12 s into a bright return whoosh climbing 600 Hz → 3.5 kHz and a "ting" on D7. -1 dB; a Lock-on's at 0 dB and `pitch_scale` 0.8909 (a tone lower) |
+| `ai_return_hit.wav` | A Parried shot hits the AI (`boss_hit` with `back`) | 0.55 s | A crunchy glitch (noise and tones cut up, repeated, reversed, bit-crushed to 5 bits) and a pained beep wobbling down A5 → D5. -5 dB; a Lock-on's at 0 dB and `pitch_scale` 0.8909 |
+| `ai_tell_fan.wav` | Fan Telegraph | 0.4 s | Chimes fanning out from D6 to A5 and G6, 25 ms apart. -5 dB |
+| `ai_tell_spiral.wav` | Spiral Telegraph | 0.4 s | A quick twirl D6 F6 G6 A6 G6 F6, 30 ms a note. -5 dB |
+| `ai_tell_volley.wav` | Volley (`rm -rf`) Telegraph | 0.3 s | Two blunt square warning blips on D5. -5 dB |
+| `ai_tell_scan.wav` | Scan Telegraph | 0.32 s | One soft tone gliding up D5 → D6. -5 dB |
+| `ai_tell_wall.wav` | Wall of output Telegraph | 0.5 s | Three heavier square notes falling A5 F5 D5 over a D4 chime. -4 dB |
+| `ai_tell_load.wav` | Loading bar Telegraph | 0.3 s | Four ticks stepping up D6 F6 G6 A6. -5 dB |
+| `ai_overheat.wav` | It Overheats (`ai_overheat`) | 1.6 s | A relay clunk, the fans spinning up from nothing to a whine on A6 (blade pass 5 → 195 Hz), a steam hiss bursting out at 0.45 s. -2 dB |
+| `ai_bluescreen.wav` | Its screen goes blue (with `ai_overheat`) | 0.6 s | A flat error tone: a dead steady soft square on D5 over a grumbling E4. -9 dB |
+| `ai_overheat_loop.wav` | Under the Overheat (from `ai_overheat` for its `w` seconds, stopped at `ai_reboot` or `boss_defeated`) | 2.0 s | Loop, seamless (every rate a whole number of cycles in 2 s, circular filters): the fan drone at full spin, blade pass 195.6 Hz, its whine on A6 swaying a little, air noise. -12 dB |
+| `ai_reboot.wav` | It reboots (`ai_reboot`) | 2.2 s | An OS start-up jingle parody: the PC speaker's POST beep on D7, hard-drive chatter, then a dreamy pad (F4 A4 C5 D5 G5, detuned pairs) swelling under bell chimes climbing D5 F5 A5 C6 D6 and a sparkle on A6, in a small room. -3 dB |
+| `ai_typing.wav` | While a Taunt (`AiTaunt`) or a line of its opening speech (`AiSpeech`) types | 1.0 s | Loop, seamless: 18 key presses on different keys at uneven times, one a spacebar thock. Kept going every frame while the line types (`AiSfx.typing`, it stops 0.1 s after the last call); -18 dB for Taunts, -16 dB for the speech. Without the file, the old `ui_click` every third character plays |
+
+**For the gameplay pass** (rendered and in `AiSfx.CUES` with suggested levels, not played yet): play them with `AiSfx.play(sfx, "<cue>")`, the loop with `AiSfx.loop(sfx, "desperation", seconds)` / `AiSfx.stop(sfx, "desperation")`.
+
+| File | Cue | Length | How it is built; suggested level |
+|---|---|---|---|
+| `ai_part_break.wav` | `part_break`: a part of it breaks | 0.9 s | Screen glass cracking (three quick cracks with the pane's crunch, inharmonic glass shards ringing), crackle spreading, then sparks spitting with a 120 Hz buzz; saturated. -1 dB |
+| `ai_unplug.wav` | `unplug`: it is unplugged | 0.9 s | The prongs scraping, a hollow "schlunk" pop as the plug comes free, then the power-down thunk: a hum dropping 120 → 30 Hz under a heavy thump and a switch-off "tchk". 0 dB |
+| `ai_power_out.wav` | `power_out`: its power fails | 2.2 s | Everything winds down: the fan, its whine and a held D5 A5 D6 beep chord all slowing like a tape stopping, a last relay click at 1.95 s. -2 dB |
+| `ai_ad_pop.wav` | `ad_pop`: a pop-up ad appears | 0.25 s | A bubbly "bloo-OOP", D6 then A6, each swooping up into its note. -5 dB, pitch ±2% |
+| `ai_ad_close.wav` | `ad_close`: a pop-up is closed | 0.1 s | A crisp mouse click and a tiny blip dropping G6 → D6. -5 dB, pitch ±3% |
+| `ai_ctrl_z.wav` | `ctrl_z`: it undoes (Ctrl+Z) | 0.9 s | A tape-rewind glitch: a burst of clacks and beeps played backwards and speeding up (0.8x → 3.5x) into a chipmunk squeal, stuttering, over a tape whir, ending on a stop click. -2 dB |
+| `ai_desperation.wav` | `desperation`: its desperation phase | 2.0 s | Loop, seamless: two klaxon "AWOO" blasts a second apart (a nasal square scooping A4 → D5) and a countdown clock tick with a D7 pip every half second. -10 dB, `AiSfx.loop` |
+| `ai_shutdown.wav` | `shutdown`: it is beaten and powers down | 3.0 s | A relay clunk, the start-up chimes in reverse (D6 C6 A5 F5 D5), the fans winding down, a CRT's 15.7 kHz whine (with 7.9 kHz under it) fading, then at 2.1 s the tube collapsing: a "thoomp" and a crackle of static discharge. 0 dB |
+| `ai_tile_delete.wav` | `tile_delete`: a floor tile is deleted | 0.7 s | A digital crumble: a bit-crushed crunch and a cascade of tiny square blips tumbling down the key from D7 to D4, ever quieter. -4 dB, pitch ±4% |
+| `ai_firewall.wav` | `firewall`: a firewall rises | 1.2 s | A rising energy barrier: a chorused saw humming up D3 → D5 over 0.7 s, crackling energy around it, settling in a shimmer of D5 and A5. -3 dB |
 
 ### Pick calls
 

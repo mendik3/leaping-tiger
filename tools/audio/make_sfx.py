@@ -2358,6 +2358,767 @@ def title_claw(rng: np.random.Generator) -> np.ndarray:
 CLAW_TIMES = (0.0, 0.07, 0.14, 0.21)  ## seconds each claw tear starts (TitleScreen.CLAW_TIMES)
 
 
+# --- LAO-9000, the Giant AI (Boss Rush) ------------------------------------------
+#
+# A computer's voice, made cartoon: key clacks, UI beeps and chimes, alert
+# dings, fans, a dial-up modem and a CRT. Every pitched beep and chime is on D
+# minor pentatonic (E only as a passing note), so it sits with the music.
+
+BEEP_MAX_HZ = 12000.0      # a beep's harmonics above this are dropped (no aliasing, never shrill)
+MODEM_BAUD = 300.0         # symbols a second in the modem screech's FSK warble
+MODEM_TONES = (1070.0, 1270.0, 2025.0, 2225.0)  # Bell 103 mark/space pairs: the real thing
+AI_LOOP_SECONDS = 2.0      # length of the fan drone and the klaxon loops
+TYPING_LOOP_SECONDS = 1.0  # length of the typing loop
+TYPING_KEYS = 18           # key presses in one typing loop (a very fast typist)
+
+
+def _trap(n: int, attack: float, release: float) -> np.ndarray:
+    """Flat envelope with straight edges `attack` and `release` seconds long."""
+    t = np.arange(n) / SR
+    return np.clip(t / max(attack, 1e-6), 0, 1) * np.clip((n / SR - t) / max(release, 1e-6), 0, 1)
+
+
+def _beep(freq: np.ndarray | float, duration: float, rolloff: float = 1.0, attack: float = 0.002,
+          release: float = 0.008, harmonics: int = 9) -> np.ndarray:
+    """A computer beep: odd harmonics at 1/k**rolloff (1 = square, 2 = soft
+    triangle, 9 = nearly a sine) with short straight edges. `freq` may be a
+    per-sample array, for glides."""
+    n = int(round(duration * SR))
+    f = np.broadcast_to(np.asarray(freq, dtype=float), (n,))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    out = np.zeros(n)
+    for k in range(1, 2 * harmonics, 2):
+        out += (k * f < BEEP_MAX_HZ) * np.sin(k * ph) / k ** rolloff
+    return out * _trap(n, attack, release)
+
+
+def _ui_chime(freq: float, duration: float, tc: float, glass: float = 0.25) -> np.ndarray:
+    """A clean UI chime: a sine with its octave and a touch of glassy
+    inharmonic overtone, a 3 ms attack and a decay of `tc`."""
+    t = times(duration)
+    tone = (osc(freq, len(t)) + 0.3 * osc(2 * freq, len(t)) * decay(t, tc * 0.5)
+            + glass * osc(freq * 2.76, len(t)) * decay(t, tc * 0.25))
+    return _end_fade(tone * attack_decay(t, 0.003, tc))
+
+
+def _crush(x: np.ndarray, bits: int, hold: int) -> np.ndarray:
+    """Bit-crush: quantise to `bits` and hold every `hold`th sample (a cheap
+    sampler's grit)."""
+    peak = np.max(np.abs(x)) + 1e-12
+    levels = 2 ** (bits - 1)
+    held = np.repeat(x[::hold], hold)[: len(x)]
+    return np.round(held / peak * levels) / levels * peak
+
+
+def _stutter(rng: np.random.Generator, x: np.ndarray, grain_ms: tuple[float, float]) -> np.ndarray:
+    """A buffer glitch: cut `x` into short grains and repeat, reverse or skip
+    them at random, each grain faded at its edges so the cuts crackle but
+    never click."""
+    out = np.zeros(len(x))
+    pos = 0
+    src = 0
+    while pos < len(x) and src < len(x):
+        g = int(rng.uniform(*grain_ms) / 1000 * SR)
+        grain = x[src: src + g].copy()
+        if len(grain) < 8:
+            break
+        grain *= _trap(len(grain), 0.0007, 0.0007)
+        roll = rng.uniform()
+        reps = 1 + int(rng.integers(1, 4)) if roll < 0.45 else 1
+        if 0.45 <= roll < 0.65:
+            grain = grain[::-1]
+        for _ in range(reps):
+            end = min(len(out), pos + len(grain))
+            out[pos:end] += grain[: end - pos]
+            pos = end
+        src += g if roll < 0.85 else 2 * g
+    return out
+
+
+def _key_clack(rng: np.random.Generator, weight: float = 0.5, cap_hz: float = 2600.0,
+               bottom_hz: float = 520.0, upstroke: float = 0.05) -> np.ndarray:
+    """One mechanical key press: the switch's click, the plastic keycap ringing
+    (a few inharmonic modes about `cap_hz`), the bottom-out 'thock' (modes
+    about `bottom_hz`, longer and louder with `weight`) and the quieter
+    upstroke clack `upstroke` s later (0: none)."""
+    out = silence(0.07 + upstroke + 0.03)
+    place(out, _norm(click(rng, 0.003, 3000.0, 12000.0)), 0.0, 0.7)
+    tc = times(0.04)
+    cap = np.zeros_like(tc)
+    for ratio, amp, life in ((1.0, 1.0, 0.010), (1.53, 0.6, 0.007), (2.21, 0.4, 0.005)):
+        cap += amp * osc(cap_hz * ratio * rng.uniform(0.97, 1.03), len(tc), rng.uniform(0, 6)) * decay(tc, life)
+    place(out, _norm(cap * np.clip(tc / 0.0004, 0, 1)), 0.0005, 0.9)
+    th = times(0.08)
+    thock = np.zeros_like(th)
+    for ratio, amp, life in ((1.0, 1.0, 0.016), (1.8, 0.5, 0.009), (2.9, 0.3, 0.005)):
+        thock += amp * osc(bottom_hz * ratio, len(th), ratio) * decay(th, life * (0.7 + weight))
+    thock = _norm(thock) + 0.5 * _norm(fft_band(noise(rng, len(th)), 200, 2500) * decay(th, 0.006))
+    place(out, _end_fade(_norm(thock) * np.clip(th / 0.0005, 0, 1)), 0.004, 0.45 + 0.9 * weight)
+    if upstroke:
+        up = _norm(click(rng, 0.002, 3500.0, 11000.0)) * 0.6
+        place(up, _norm(cap) * 0.7, 0.0)
+        place(out, up, upstroke, 0.3)
+    return out
+
+
+def _fsk(rng: np.random.Generator, duration: float, tones: tuple[float, ...], baud: float) -> np.ndarray:
+    """Modem data: a sine hopping between `tones` at `baud` symbols a second,
+    phase-continuous, like a dial-up line talking."""
+    n = int(round(duration * SR))
+    per = max(1, int(SR / baud))
+    f = np.repeat(rng.choice(tones, n // per + 1), per)[:n]
+    f = fft_band(f - f.mean(), high=baud * 3.0) + f.mean()  # soften each hop a little
+    return osc(f, n)
+
+
+def _fan(rng: np.random.Generator, n: int, blade_hz: np.ndarray, whine_ratio: float = 9.0,
+         whine: float = 0.25) -> np.ndarray:
+    """A cooling fan: airy noise beating at the blade-pass rate `blade_hz`
+    (per sample), a soft hum on that rate and its motor whine at `whine_ratio`
+    times it."""
+    ph = 2 * np.pi * np.cumsum(blade_hz) / SR
+    air = fft_band(noise(rng, n), 250.0, 6000.0, slope=1.0) * (0.65 + 0.35 * np.sin(ph))
+    hum = 0.5 * np.sin(ph) + 0.25 * np.sin(2 * ph)
+    whir = np.sin(whine_ratio * ph) + 0.3 * np.sin(2 * whine_ratio * ph)
+    return _norm(air) + 0.35 * _norm(hum) + whine * whir
+
+
+def _soft_gate(gate: np.ndarray, corner: float = 400.0) -> np.ndarray:
+    """Round the edges of an on/off gate (low-pass at `corner` Hz), so
+    chopping a tone with it chatters without ticking."""
+    return fft_band(gate.astype(float), high=corner, slope=2.0)
+
+
+def _loop_start(x: np.ndarray) -> np.ndarray:
+    """Rotate a seamless loop so it starts on its quietest zero crossing:
+    the seam stays where it is, and starting it from silence does not tick."""
+    env = np.convolve(np.abs(x), np.ones(220) / 220, mode="same")
+    score = env + np.abs(x) + np.abs(x - np.roll(x, 1))
+    return np.roll(x, -int(np.argmin(score)))
+
+
+def _place_wrapped(dest: np.ndarray, sound: np.ndarray, at: float, gain: float = 1.0) -> None:
+    """Like `place`, but whatever runs past the end wraps round to the start,
+    so a loop stays seamless."""
+    start = int(round(at * SR)) % len(dest)
+    idx = (start + np.arange(len(sound))) % len(dest)
+    np.add.at(dest, idx, gain * sound)
+
+
+# Shots ---------------------------------------------------------------------------
+
+GLYPH_PIPS = ("D6", "F6", "G6", "A6")  # the pip under each glyph clack, one per take
+
+
+def _ai_glyph(rng: np.random.Generator, take: int) -> np.ndarray:
+    """A glyph shot fired: a light key clack (each take a different key: cap
+    pitch, weight, upstroke), a tiny square 'pip' on the take's note and a
+    breath of air as the glyph flies off."""
+    out = silence(0.16)
+    place(out, _key_clack(rng, weight=rng.uniform(0.15, 0.4), cap_hz=rng.uniform(2300, 3300),
+                          bottom_hz=rng.uniform(480, 640), upstroke=rng.uniform(0.045, 0.07)), 0.0, 1.0)
+    place(out, _beep(pitch(GLYPH_PIPS[take]), 0.035, rolloff=1.6, release=0.02), 0.006, 0.35)
+    place(out, _recede(rng, 0.12, 5500.0, 1800.0, q=2.0, attack=0.004, tc=0.03), 0.004, 0.25)
+    return out
+
+
+def ai_rm_rf(rng: np.random.Generator) -> np.ndarray:
+    """The `rm -rf` volley fired: a hard key slam (heavy thock and the switch
+    spring pinging) and, 0.11 s later, the Enter key: a doubled clack with the
+    stabiliser wire rattling, a low 'thoom' as the volley launches."""
+    out = silence(0.42)
+    place(out, _key_clack(rng, weight=1.0, cap_hz=1900.0, bottom_hz=340.0, upstroke=0.0), 0.0, 1.0)
+    t = times(0.06)
+    place(out, _end_fade(osc(4200.0, len(t)) * decay(t, 0.015)), 0.002, 0.2)  # spring ping
+    enter = 0.11
+    place(out, _key_clack(rng, weight=1.0, cap_hz=1500.0, bottom_hz=260.0, upstroke=0.0), enter, 1.0)
+    place(out, _key_clack(rng, weight=0.8, cap_hz=1650.0, bottom_hz=300.0, upstroke=0.0), enter + 0.006, 0.7)
+    t = times(0.05)
+    rattle = fft_band(noise(rng, len(t)), 2000, 6000) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 260 * t)))
+    place(out, _norm(rattle * decay(t, 0.012)), enter + 0.012, 0.3)
+    place(out, body_thump(190.0, 80.0, 0.25, 0.06), enter + 0.004, 0.45)
+    place(out, _recede(rng, 0.25, 3800.0, 700.0, q=1.4, attack=0.01, tc=0.06), enter + 0.01, 0.35)
+    return out
+
+
+LOCK_BEEPS = ("D5", "F5", "G5", "A5", "C6", "D6", "F6", "G6", "A6", "C7", "D7")  # climbing as it locks
+LOCK_GAP = 0.22      # s between the first two beeps
+LOCK_SPEEDUP = 0.9   # each gap this much shorter: the last beep at about 1.63 s
+
+
+def ai_lock_on(rng: np.random.Generator) -> np.ndarray:
+    """Lock-on locking (its 2 s Telegraph): targeting beeps climbing the
+    pentatonic, ever closer together, over a servo whine rising D4 -> D5,
+    landing on a held two-tone 'locked' (D7 over A6) as it fires."""
+    out = silence(2.0)
+    at, gap = 0.2, LOCK_GAP
+    for i, note in enumerate(LOCK_BEEPS):
+        place(out, _beep(pitch(note), 0.045, rolloff=1.3, release=0.012), at, 0.5 + 0.04 * i)
+        at += gap
+        gap *= LOCK_SPEEDUP
+    t = times(1.9)
+    servo = osc(sweep(pitch("D4"), pitch("D5"), len(t)), len(t)) * swell(t, 1.75, 2.0, 0.08)
+    place(out, _end_fade(servo, 0.02), 0.0, 0.18)
+    held = _beep(pitch("D7"), 0.24, rolloff=1.4, release=0.04) + _beep(pitch("A6"), 0.24, rolloff=1.4, release=0.04)
+    place(out, held * (0.6 + 0.4 * _soft_gate(np.sin(2 * np.pi * 30 * times(0.24)) > 0)), 1.72, 0.45)
+    return out
+
+
+def ai_lock_fire(rng: np.random.Generator) -> np.ndarray:
+    """Lock-on fired: a sharp electronic zap. A click and a bright FM 'tzzEW'
+    falling 5 kHz -> 180 Hz in 0.12 s, ring-modulated grit and a crackle of
+    static flying off."""
+    t = times(0.4)
+    n = len(t)
+    out = np.zeros(n)
+    place(out, _norm(click(rng, 0.004, 2500.0, 12000.0)), 0.0, 0.8)
+    f = 180.0 + 4800.0 * np.exp(-t / 0.04)
+    mod = 1.0 + 0.6 * np.sin(2 * np.pi * np.cumsum(f * 1.41) / SR)
+    zap = np.sin(2 * np.pi * np.cumsum(f * mod) / SR) * attack_decay(t, 0.001, 0.07)
+    place(out, _norm(zap), 0.0, 1.0)
+    grit = zap * np.sign(np.sin(2 * np.pi * 730 * t))
+    place(out, _norm(fft_band(grit, 800, 9000)), 0.0, 0.3)
+    static = fft_band(noise(rng, n), 2500, 9000) * _rough(rng, n, 200.0) * attack_decay(t, 0.01, 0.08)
+    place(out, _norm(static), 0.01, 0.35)
+    return out
+
+
+# Lasers --------------------------------------------------------------------------
+
+def _beam_hum(duration: float, root: np.ndarray | float, buzz: float = 0.6) -> np.ndarray:
+    """A laser's body: a detuned pair of saws on `root` (Hz, or a per-sample
+    glide), its upper harmonics scaled by `buzz`."""
+    t = times(duration)
+    f = np.broadcast_to(np.asarray(root, dtype=float), t.shape)
+    out = np.zeros_like(t)
+    for detune in (0.997, 1.003):
+        ph = 2 * np.pi * np.cumsum(f * detune) / SR
+        for k in range(1, 24):
+            out += (k * f < BEEP_MAX_HZ) * np.sin(k * ph) / k * (buzz if k > 2 else 1.0)
+    return _norm(out)
+
+
+def ai_scan_charge(rng: np.random.Generator) -> np.ndarray:
+    """The scan line charging (its 1.4 s Telegraph), a dial-up handshake sped
+    up: the answer tone on C7 (2.1 kHz) with its phase-reversal dips, 'bong'
+    chirps hopping D6/D7, then the screech, Bell-103 FSK data and a hiss band
+    swelling, over the beam's saw rising D3 -> D5."""
+    out = silence(1.4)
+    t = times(0.3)
+    answer = osc(pitch("C7"), len(t)) * (1 - 0.8 * _soft_gate(np.abs(((t + 0.05) % 0.1) - 0.05) < 0.006))
+    place(out, _end_fade(answer * _trap(len(t), 0.004, 0.02)), 0.0, 0.45)
+    t = times(0.28)
+    hop = np.where(np.sin(2 * np.pi * 15 * t) > 0, pitch("D6"), pitch("D7"))
+    place(out, _beep(fft_band(hop, high=150.0), 0.28, rolloff=2.0, release=0.03), 0.3, 0.45)
+    t = times(0.85)
+    screech = (_fsk(rng, 0.85, MODEM_TONES, MODEM_BAUD)
+               + 0.8 * _norm(svf_bandpass(noise(rng, len(t)), sweep(1500.0, 3200.0, len(t)), 3.0)))
+    place(out, _end_fade(_norm(screech) * swell(t, 0.82, 1.4, 1.0), 0.02), 0.55, 0.75)
+    t = times(1.4)
+    beam = _norm(fft_band(_beam_hum(1.4, sweep(pitch("D3"), pitch("D5"), len(t))), high=5000.0))
+    place(out, beam * swell(t, 1.38, 2.2, 1.0), 0.0, 0.45)
+    return out
+
+
+def ai_scan(rng: np.random.Generator) -> np.ndarray:
+    """The scan line sweeping: a 'TSSHH' as the beam ignites, then its buzzing
+    D3 hum with the modem screech riding on it (FSK warble and a hiss band
+    rocking back and forth like the line rolling across), dying away."""
+    t = times(2.2)
+    n = len(t)
+    out = np.zeros(n)
+    place(out, _norm(fft_band(noise(rng, int(0.08 * SR)), 1500, 10000) * decay(times(0.08), 0.02)), 0.0, 0.9)
+    body = attack_decay(t, 0.01, 0.75)
+    place(out, _norm(fft_band(_beam_hum(2.2, pitch("D3")), 220.0, 4500.0)) * body, 0.0, 0.55)
+    wobble = 2200.0 + 900.0 * np.sin(2 * np.pi * 2.2 * t)
+    hiss = svf_bandpass(noise(rng, n), wobble, 2.5)
+    place(out, _norm(hiss) * body, 0.0, 0.55)
+    place(out, _fsk(rng, 2.2, MODEM_TONES, MODEM_BAUD) * body * _rough(rng, n, 40.0), 0.0, 0.5)
+    return out
+
+
+def ai_load_sweep(rng: np.random.Generator) -> np.ndarray:
+    """The loading bar sweeping: a progress-bar whir. A hard-drive motor
+    whine settling on A6, seek-head chatter, and the bar's segments filling
+    as soft ticks climbing D5 -> D7 over its 2.6 s."""
+    t = times(2.6)
+    n = len(t)
+    out = np.zeros(n)
+    f = pitch("A6") * (1 - 0.35 * np.exp(-t / 0.25))
+    whine = osc(f, n) + 0.3 * osc(f * 0.5, n)
+    env = attack_decay(t, 0.05, 1.4)
+    place(out, _norm(whine) * env, 0.0, 0.3)
+    chatter = fft_band(noise(rng, n), 900, 3500) * (np.sin(2 * np.pi * 38 * t) > 0.3) * _rough(rng, n, 15.0)
+    place(out, _norm(fft_band(chatter, high=6000.0)) * env, 0.0, 0.45)
+    steps = pentatonic_run("D5", "D7")
+    for i, f0 in enumerate(steps):
+        at = 0.05 + i * 2.2 / len(steps)
+        tick = _beep(f0, 0.05, rolloff=2.0, release=0.03)
+        place(tick, _norm(click(rng, 0.002, 3000, 9000)) * 0.4, 0.0)
+        place(out, tick, at, 0.55 * np.exp(-at / 2.0))
+    return out
+
+
+def ai_wall(rng: np.random.Generator) -> np.ndarray:
+    """The wall of output: a scrolling data rush. A dense patter of tiny
+    printer-like blips on random notes of the key, a rushing band of data
+    noise chattering at 25 Hz and a low D2 drone, swelling in and rolling
+    away over 2.8 s."""
+    t = times(2.8)
+    n = len(t)
+    out = np.zeros(n)
+    env = swell(t, 0.35, 1.5, 1.2)
+    rush = fft_band(noise(rng, n), 500, 5000) * (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * 25 * t)))
+    place(out, _norm(fft_band(rush, high=7000.0)) * env, 0.0, 0.6)
+    place(out, _norm(fft_band(_beam_hum(2.8, pitch("D2"), buzz=0.4), high=1200.0)) * env, 0.0, 0.4)
+    notes = [pitch(x) for x in ("D6", "F6", "G6", "A6", "C7", "D7")]
+    at = 0.0
+    while at < 2.6:
+        blip = _beep(float(rng.choice(notes)), 0.018, rolloff=1.2, release=0.008)
+        place(out, blip, at, 0.35 * float(np.interp(at, t, env)))
+        at += rng.uniform(0.012, 0.035)
+    return out
+
+
+# Hits ------------------------------------------------------------------------------
+
+def ai_shot_hit(rng: np.random.Generator) -> np.ndarray:
+    """A shot hits a fighter: the system-alert 'ding'. A bright bell on A6 with
+    a softer D6 under it, a tick on the front and a small padded thump."""
+    out = silence(0.5)
+    place(out, _ping(pitch("A6"), RING_BELL_MODES, 0.5, 0.16), 0.0, 1.0)
+    place(out, _ui_chime(pitch("D6"), 0.45, 0.14, glass=0.0), 0.0, 0.5)
+    place(out, _norm(click(rng, 0.003, 2500, 9000)), 0.0, 0.4)
+    place(out, body_thump(220.0, 110.0, 0.12, 0.03), 0.0, 0.45)
+    return out
+
+
+def ai_lock_hit(rng: np.random.Generator) -> np.ndarray:
+    """A Lock-on hits: the critical-error chord. A hard square stab of D5 F5
+    A5 D6 over a D4 that sags a little, overdriven, over a crack and a heavy
+    thump."""
+    t = times(0.8)
+    n = len(t)
+    out = np.zeros(n)
+    sag = 1 - 0.03 * np.clip((t - 0.15) / 0.5, 0, 1)
+    for i, note in enumerate(("D4", "D5", "F5", "A5", "D6")):
+        place(out, _beep(pitch(note) * sag * (1 + 0.002 * i), 0.8, rolloff=1.15, release=0.05), 0.0, 1.0)
+    out = saturate(out * attack_decay(t, 0.002, 0.28), 2.0)
+    place(out, _norm(click(rng, 0.006, 1500, 9000)), 0.0, 0.8)
+    place(out, _norm(fft_band(noise(rng, int(0.12 * SR)), 800, 6000) * decay(times(0.12), 0.03)), 0.0, 0.6)
+    place(out, body_thump(170.0, 55.0, 0.35, 0.09), 0.0, 0.9)
+    return out
+
+
+# Parry and returns ---------------------------------------------------------------
+
+def ai_parry(rng: np.random.Generator) -> np.ndarray:
+    """Parrying a shot: an 'access denied' buzz (a flat square on D3 with a
+    fifth, chopped at 50 Hz) flipped into a bright return whoosh climbing
+    600 Hz -> 3.5 kHz and a 'ting' on D7 as it flies back."""
+    out = silence(0.55)
+    t = times(0.13)
+    buzz = (_beep(pitch("D3"), 0.13, rolloff=0.9, release=0.01, harmonics=20)
+            + 0.6 * _beep(pitch("A3"), 0.13, rolloff=0.9, release=0.01, harmonics=20))
+    buzz *= 0.75 + 0.25 * _soft_gate(np.sign(np.sin(2 * np.pi * 50 * t)))
+    place(out, _norm(fft_band(buzz, 120, 6000)), 0.0, 0.85)
+    place(out, _norm(click(rng, 0.004, 2000, 10000)), 0.0, 0.7)
+    t = times(0.36)
+    rise = osc(sweep(600.0, 3500.0, len(t)), len(t)) * swell(t, 0.12, 1.2, 0.07)
+    place(out, _end_fade(rise), 0.12, 0.4)
+    whoosh = svf_bandpass(noise(rng, len(t)), sweep(1000.0, 6500.0, len(t)), 2.0) * swell(t, 0.14, 1.4, 0.08)
+    place(out, _norm(whoosh), 0.11, 0.7)
+    place(out, _ui_chime(pitch("D7"), 0.25, 0.07), 0.22, 0.35)
+    return out
+
+
+def ai_return_hit(rng: np.random.Generator) -> np.ndarray:
+    """A Parried shot hits the AI back: a crunchy glitch (a burst of noise and
+    tones cut up, repeated and bit-crushed) and a pained beep wobbling down
+    A5 -> D5 ('bwee-oo')."""
+    out = silence(0.55)
+    t = times(0.2)
+    src = (fft_band(noise(rng, len(t)), 300, 8000) + _beep(pitch("C6"), 0.2, rolloff=1.0)
+           + 0.6 * _beep(pitch("F4"), 0.2, rolloff=1.0))
+    glitch = _crush(_stutter(rng, src * decay(t, 0.12), (6.0, 22.0)), 5, 3)
+    place(out, _end_fade(_norm(glitch)), 0.0, 1.0)
+    place(out, body_thump(200.0, 70.0, 0.2, 0.05), 0.0, 0.8)
+    t = times(0.32)
+    f = pitch("A5") * (pitch("D5") / pitch("A5")) ** np.clip((t - 0.06) / 0.2, 0, 1) ** 1.5
+    f *= 1 + 0.025 * np.sin(2 * np.pi * 14 * t)
+    place(out, _beep(f, 0.32, rolloff=1.5, release=0.08), 0.13, 0.55)
+    return out
+
+
+# Telegraphs: one short UI chime per Pattern, all built the same way ------------
+
+def ai_tell_fan(rng: np.random.Generator) -> np.ndarray:
+    """Fan: three chimes fanning out from D6, down to A5 and up to G6, strummed
+    25 ms apart ('ti-di-ding')."""
+    out = silence(0.4)
+    for i, note in enumerate(("D6", "A5", "G6")):
+        place(out, _ui_chime(pitch(note), 0.35, 0.1), i * 0.025, 0.6)
+    return out
+
+
+def ai_tell_spiral(rng: np.random.Generator) -> np.ndarray:
+    """Spiral: a quick twirl up and back, D6 F6 G6 A6 G6 F6, 30 ms a note."""
+    out = silence(0.4)
+    for i, note in enumerate(("D6", "F6", "G6", "A6", "G6", "F6")):
+        place(out, _ui_chime(pitch(note), 0.18, 0.05), i * 0.03, 0.5)
+    return out
+
+
+def ai_tell_volley(rng: np.random.Generator) -> np.ndarray:
+    """Volley (`rm -rf`): two blunt square warning blips on D5, 'bip-bip'."""
+    out = silence(0.3)
+    for at in (0.0, 0.1):
+        place(out, _beep(pitch("D5"), 0.06, rolloff=1.0, release=0.012), at, 0.7)
+    return out
+
+
+def ai_tell_scan(rng: np.random.Generator) -> np.ndarray:
+    """Scan: one soft tone gliding up an octave D5 -> D6, like a scanner head
+    starting its pass."""
+    t = times(0.32)
+    f = pitch("D5") * 2 ** np.clip(t / 0.14, 0, 1)
+    return _beep(f, 0.32, rolloff=3.0, release=0.03) * attack_decay(t, 0.003, 0.18)
+
+
+def ai_tell_wall(rng: np.random.Generator) -> np.ndarray:
+    """Wall of output: three heavier notes falling A5 F5 D5 with D4 under the
+    last, a little ominous."""
+    out = silence(0.5)
+    for i, note in enumerate(("A5", "F5", "D5")):
+        place(out, _beep(pitch(note), 0.1, rolloff=1.3, release=0.05), i * 0.09, 0.55)
+    place(out, _ui_chime(pitch("D4"), 0.3, 0.12, glass=0.0), 0.18, 0.5)
+    return out
+
+
+def ai_tell_load(rng: np.random.Generator) -> np.ndarray:
+    """Loading bar: four ticks stepping up D6 F6 G6 A6, like a progress bar
+    filling."""
+    out = silence(0.3)
+    for i, note in enumerate(("D6", "F6", "G6", "A6")):
+        tick = _beep(pitch(note), 0.035, rolloff=2.0, release=0.02)
+        place(tick, _norm(click(rng, 0.002, 3000, 9000)) * 0.3, 0.0)
+        place(out, tick, i * 0.05, 0.5)
+    return out
+
+
+def ai_tell_lock(rng: np.random.Generator) -> np.ndarray:
+    """Lock-on: a fast high two-tone A6/D7 trill, a targeting chirp. The
+    climbing beeps of `ai_lock_on` follow it."""
+    out = silence(0.25)
+    for i in range(5):
+        place(out, _beep(pitch("A6" if i % 2 == 0 else "D7"), 0.035, rolloff=2.0, release=0.01), i * 0.035, 0.5)
+    return out
+
+
+# States ----------------------------------------------------------------------------
+
+def ai_overheat(rng: np.random.Generator) -> np.ndarray:
+    """Overheat start: a relay 'clunk', the fans spinning up from nothing to a
+    whine on A6 (blade pass 5 -> 195 Hz), and a steam hiss bursting out at
+    0.45 s and venting."""
+    t = times(1.6)
+    n = len(t)
+    out = np.zeros(n)
+    place(out, _key_clack(rng, weight=0.9, cap_hz=1200.0, bottom_hz=240.0, upstroke=0.0), 0.0, 0.7)
+    blade = 5.0 + (pitch("A6") / 9.0 - 5.0) * (1 - np.exp(-t / 0.4))
+    fan = _fan(rng, n, blade, 9.0, 0.35) * swell(t, 0.9, 1.3, 0.9)
+    place(out, _norm(fft_band(fan, 80.0)), 0.0, 0.7)
+    th = times(1.15)
+    steam = fft_band(noise(rng, len(th)), 3000.0, 11000.0) * _rough(rng, len(th), 30.0)
+    place(out, _end_fade(_norm(steam) * attack_decay(th, 0.03, 0.4), 0.05), 0.45, 0.6)
+    return out
+
+
+def ai_overheat_loop(rng: np.random.Generator) -> np.ndarray:
+    """Overheat loop: the fan drone at full spin, a seamless 2 s loop (every
+    rate is a whole number of cycles in it): blade pass 195.5 Hz, its whine
+    on A6 swaying gently, air noise."""
+    t = times(AI_LOOP_SECONDS)
+    n = len(t)
+    sway = 1.0 + 0.004 * np.sin(2 * np.pi * t / AI_LOOP_SECONDS)
+    fan = _fan(rng, n, np.full(n, pitch("A6") / 9.0) * sway, 9.0, 0.3)
+    return _loop_start(fft_band(fan, 80.0))  # circular filter: still seamless
+
+
+def ai_reboot(rng: np.random.Generator) -> np.ndarray:
+    """Reboot: an OS start-up jingle parody. The PC speaker's POST beep, a
+    rattle of hard-drive chatter, then a dreamy chord (F A C D G) swelling in
+    under bell chimes climbing D5 F5 A5 C6 D6 and a final sparkle on A6."""
+    t = times(2.2)
+    n = len(t)
+    out = np.zeros(n)
+    place(out, _beep(pitch("D7"), 0.09, rolloff=1.0, release=0.01), 0.0, 0.35)
+    tc = times(0.3)
+    chatter = fft_band(noise(rng, len(tc)), 1200, 5000) * (np.sin(2 * np.pi * 45 * tc) > 0.5) * _rough(rng, len(tc), 20.0)
+    place(out, _end_fade(_norm(chatter) * _trap(len(tc), 0.01, 0.05)), 0.1, 0.2)
+    tp = times(1.8)
+    pad = np.zeros(len(tp))
+    for note in ("F4", "A4", "C5", "D5", "G5"):
+        for det in (0.996, 1.004):
+            pad += _beep(pitch(note) * det, 1.8, rolloff=2.2, attack=0.01, release=0.4)
+    pad = fft_band(pad, high=3500.0) * swell(tp, 0.55, 1.5, 0.6)
+    place(out, _norm(pad), 0.35, 0.45)
+    for i, note in enumerate(("D5", "F5", "A5", "C6", "D6")):
+        place(out, _ui_chime(pitch(note), 0.9, 0.35, glass=0.15), 0.4 + i * 0.11, 0.42)
+    place(out, _ui_chime(pitch("A6"), 0.9, 0.3), 1.0, 0.3)
+    return reverb(out, rng, length=0.9, time_constant=0.25, wet=0.25)
+
+
+def ai_bluescreen(rng: np.random.Generator) -> np.ndarray:
+    """Blue-screen: a flat error tone, a dead steady soft square on D5 with a
+    lower E4 grumbling under it, cut off after 0.6 s."""
+    out = _beep(pitch("D5"), 0.6, rolloff=1.6, attack=0.004, release=0.03)
+    out += 0.4 * _beep(pitch("E4"), 0.6, rolloff=1.6, attack=0.004, release=0.03)
+    return out
+
+
+# The gameplay pass's events ---------------------------------------------------------
+
+def ai_part_break(rng: np.random.Generator) -> np.ndarray:
+    """A part breaks off: screen glass cracking (three quick cracks, each with
+    the pane's crunch, the glass ringing in inharmonic shards), crackle
+    spreading through it, then electrical sparks spitting with a 120 Hz buzz."""
+    t = times(0.9)
+    n = len(t)
+    out = np.zeros(n)
+    for at, g in ((0.0, 1.0), (0.012, 0.7), (0.03, 0.8)):
+        place(out, _norm(click(rng, 0.008, 1500.0, 12000.0)), at, g)
+        place(out, _slap(rng, 0.05, 900.0, 4500.0, 0.012), at, 0.8 * g)  # the pane's crunch
+    place(out, body_thump(260.0, 120.0, 0.15, 0.04), 0.0, 0.5)
+    for _ in range(6):
+        place(out, _ping(rng.uniform(2800, 7500), RING_BELL_MODES, 0.3, rng.uniform(0.03, 0.08)),
+              rng.uniform(0.0, 0.05), 0.22)
+    _sprinkle(rng, out, 0.04, 0.35, 18, lambda: _norm(click(rng, 0.003, 2500.0, 10000.0)), 0.45, 0.15)
+    ts = times(0.5)
+    spark = fft_band(noise(rng, len(ts)), 1500, 9000) * (np.sin(2 * np.pi * 120 * ts) > 0.2) * _rough(rng, len(ts), 60.0)
+    place(out, _end_fade(_norm(spark) * attack_decay(ts, 0.005, 0.15)), 0.3, 0.5)
+    _sprinkle(rng, out, 0.3, 0.8, 10, lambda: _norm(click(rng, 0.004, 3000.0, 12000.0)), 0.5, 0.2)
+    return saturate(out, 1.6)
+
+
+def ai_unplug(rng: np.random.Generator) -> np.ndarray:
+    """A big plug yanked out: the prongs scraping, a hollow 'schlunk' pop as it
+    comes free, then the power-down thunk, a hum dropping 120 -> 30 Hz under a
+    heavy low thump."""
+    out = silence(0.9)
+    place(out, _scratch(rng, 0.12, 5000.0, 2500.0), 0.0, 0.6)
+    pop = body_thump(420.0, 160.0, 0.08, 0.02)
+    place(pop, _norm(click(rng, 0.005, 1500, 9000)), 0.0, 0.8)
+    place(pop, _slap(rng, 0.04, 700.0, 3500.0, 0.008), 0.0, 0.9)  # the hollow socket 'schlunk'
+    place(out, pop, 0.1, 0.9)
+    place(out, _ping(1800.0, ANVIL_MODES, 0.2, 0.03), 0.1, 0.45)
+    t = times(0.7)
+    f = 30.0 + 90.0 * np.exp(-t / 0.15)
+    hum = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.5 * np.sin(4 * np.pi * np.cumsum(f) / SR)
+    place(out, _end_fade(hum * attack_decay(t, 0.002, 0.2)), 0.16, 0.4)
+    place(out, body_thump(110.0, 40.0, 0.5, 0.12), 0.16, 0.6)
+    place(out, _slap(rng, 0.03, 600.0, 3000.0, 0.01), 0.16, 0.5)  # the switch-off 'tchk' on the thunk
+    return out
+
+
+def ai_power_out(rng: np.random.Generator) -> np.ndarray:
+    """Everything winds down: the fan, its whine and a held beep chord (D5 A5
+    D6) all slowing like a tape stopping, the air noise closing down, then a
+    last relay click."""
+    t = times(2.2)
+    n = len(t)
+    out = np.zeros(n)
+    speed = np.clip(1 - (t / 1.8) ** 1.6, 0.02, 1)
+    fan = _fan(rng, n, pitch("A6") / 9.0 * speed, 9.0, 0.3)
+    place(out, _norm(fft_band(fan, 60.0)) * speed ** 0.7, 0.0, 0.7)
+    for note in ("D5", "A5", "D6"):
+        place(out, _beep(pitch(note) * speed[: int(2.0 * SR)], 2.0, rolloff=2.0, release=0.2) * speed[: int(2.0 * SR)], 0.0, 0.18)
+    place(out, _key_clack(rng, weight=0.8, cap_hz=1300.0, bottom_hz=250.0, upstroke=0.0), 1.95, 0.5)
+    return out
+
+
+def ai_ad_pop(rng: np.random.Generator) -> np.ndarray:
+    """A pop-up window: a bubbly two-note 'bloo-OOP', D6 then A6, each swooping
+    up into the note."""
+    out = silence(0.25)
+    for at, note in ((0.0, "D6"), (0.07, "A6")):
+        t = times(0.12)
+        f = pitch(note) * (1 - 0.3 * np.exp(-t / 0.015))
+        place(out, _end_fade(osc(f, len(t)) * attack_decay(t, 0.002, 0.04)), at, 0.8)
+    return out
+
+
+def ai_ad_close(rng: np.random.Generator) -> np.ndarray:
+    """A pop-up closed: a crisp mouse click and a tiny blip dropping G6 -> D6."""
+    out = silence(0.1)
+    place(out, _norm(click(rng, 0.003, 2500.0, 10000.0)), 0.0, 0.8)
+    t = times(0.04)
+    place(out, _beep(np.where(t < 0.018, pitch("G6"), pitch("D6")), 0.04, rolloff=2.5, release=0.012), 0.008, 0.6)
+    return out
+
+
+def ai_ctrl_z(rng: np.random.Generator) -> np.ndarray:
+    """Ctrl+Z: a tape-rewind glitch. A burst of the fight's noises (clacks,
+    beeps, hiss) played backwards and speeding up into a chipmunk squeal,
+    stuttering, over the tape whir, ending in a stop click."""
+    src = silence(1.2)
+    for i in range(10):
+        place(src, _key_clack(rng, weight=0.5, upstroke=0.0), i * 0.11, 0.6)
+        place(src, _beep(pitch(("D5", "F5", "A5", "C6")[i % 4]), 0.07, rolloff=1.5), i * 0.11 + 0.04, 0.4)
+    src += 0.15 * fft_band(noise(rng, len(src)), 800, 6000)
+    rev = src[::-1]
+    n = int(0.8 * SR)
+    ratio = sweep(0.8, 3.5, n)
+    fast = _bend(np.concatenate([rev, np.zeros(n)]), np.concatenate([ratio, np.full(len(rev), 3.5)]))[:n]
+    out = _stutter(rng, fast, (20.0, 60.0))
+    t = times(0.8)
+    whir = osc(sweep(300.0, 1400.0, n), n) * 0.3 + 0.3 * fft_band(noise(rng, n), 2000, 6000)
+    out = _norm(out) + 0.35 * whir * _trap(n, 0.03, 0.05)
+    out = out * _trap(n, 0.004, 0.06)
+    final = silence(0.9)
+    place(final, out, 0.0)
+    place(final, _norm(click(rng, 0.005, 1000, 6000)), 0.8, 0.6)
+    return final
+
+
+def ai_desperation(rng: np.random.Generator) -> np.ndarray:
+    """Desperation: an alarm klaxon and a countdown tick, a seamless 2 s loop.
+    Two 'AWOO' blasts a second apart (a nasal square scooping A4 -> D5 and
+    holding) and a clock tick with a tiny D7 pip every half second."""
+    loop = silence(AI_LOOP_SECONDS)
+    t = times(0.62)
+    f = pitch("D5") * (pitch("A4") / pitch("D5")) ** np.exp(-t / 0.08)
+    blast = _beep(f, 0.62, rolloff=0.9, attack=0.01, release=0.08, harmonics=14)
+    blast = svf_bandpass(blast, 1300.0, 0.9) * 0.6 + 0.4 * blast
+    for at in (0.0, 1.0):
+        _place_wrapped(loop, _norm(blast), at + 0.25, 0.75)
+    for i in range(4):
+        tick = _norm(click(rng, 0.004, 2000, 8000)) * 0.6
+        place(tick, _beep(pitch("D7"), 0.03, rolloff=2.0, release=0.015), 0.0, 0.5)
+        _place_wrapped(loop, tick, i * 0.5 + 0.02, 0.8)
+    return _loop_start(loop)
+
+
+def ai_shutdown(rng: np.random.Generator) -> np.ndarray:
+    """Shut down: the long power-down. A relay clunk, the start-up chord in
+    reverse (D6 C6 A5 F5 D5) sinking like a tape stopping, the fans winding
+    down, a CRT's high whine fading, then the tube collapsing at 2.1 s (a
+    'thoomp' and a crackle of static discharge) into silence."""
+    t = times(3.0)
+    n = len(t)
+    out = np.zeros(n)
+    place(out, _key_clack(rng, weight=1.0, cap_hz=1200.0, bottom_hz=240.0, upstroke=0.0), 0.0, 0.7)
+    for i, note in enumerate(("D6", "C6", "A5", "F5", "D5")):
+        place(out, _ui_chime(pitch(note), 1.2, 0.4, glass=0.1), 0.1 + i * 0.22, 0.4)
+    slow = np.clip(1 - (t / 2.2) ** 1.4, 0.02, 1)
+    fan = _fan(rng, n, pitch("A6") / 9.0 * slow, 9.0, 0.25)
+    place(out, _norm(fft_band(fan, 60.0)) * slow, 0.0, 0.45)
+    whine = (osc(15734.0, n) + 0.6 * osc(7867.0, n)) * np.clip(1 - t / 2.2, 0, 1) ** 2
+    place(out, whine, 0.0, 0.06)
+    place(out, body_thump(160.0, 45.0, 0.6, 0.12), 2.1, 0.9)
+    tc = times(0.8)
+    crackle = fft_band(noise(rng, len(tc)), 2000, 11000) * _rough(rng, len(tc), 300.0) ** 3
+    place(out, _end_fade(_norm(crackle) * decay(tc, 0.18), 0.05), 2.1, 0.55)
+    return out
+
+
+def ai_tile_delete(rng: np.random.Generator) -> np.ndarray:
+    """A floor tile deleted: a digital crumble. A bit-crushed crunch and a
+    cascade of tiny square blips tumbling down the key, ever lower and
+    quieter, like pixels falling away."""
+    t = times(0.7)
+    n = len(t)
+    out = np.zeros(n)
+    crunch = _crush(fft_band(noise(rng, n), 200, 7000) * attack_decay(t, 0.002, 0.08), 4, 6)
+    place(out, _norm(crunch), 0.0, 0.8)
+    run = pentatonic_run("D4", "D7")[::-1]
+    at = 0.01
+    for i, f0 in enumerate(run):
+        place(out, _beep(f0 * rng.uniform(0.995, 1.005), 0.025, rolloff=1.0, release=0.01), at,
+              0.45 * np.exp(-at / 0.35))
+        at += rng.uniform(0.02, 0.045)
+    place(out, body_thump(140.0, 60.0, 0.2, 0.05), 0.0, 0.6)
+    return out
+
+
+def ai_firewall(rng: np.random.Generator) -> np.ndarray:
+    """A firewall rising: an energy barrier humming up D3 -> D5 (a chorused saw
+    pair), crackling energy around it, settling in a shimmer of D5 and A5."""
+    t = times(1.2)
+    n = len(t)
+    out = np.zeros(n)
+    rise = np.clip(t / 0.7, 0, 1) ** 0.7
+    f = pitch("D3") * 4 ** rise
+    for det in (0.994, 1.0, 1.006):
+        saw = np.zeros(n)
+        ph = 2 * np.pi * np.cumsum(f * det) / SR
+        for k in range(1, 12):
+            saw += np.sin(k * ph) / k
+        place(out, fft_band(saw, high=4000.0), 0.0, 0.33)
+    out = _norm(out) * swell(t, 0.7, 1.5, 0.4)
+    crackle = fft_band(noise(rng, n), 2500, 9000) * _rough(rng, n, 120.0) ** 2 * swell(t, 0.6, 1.0, 0.4)
+    place(out, _norm(crackle), 0.0, 0.35)
+    for note in ("D5", "A5"):
+        place(out, _ui_chime(pitch(note), 0.55, 0.2, glass=0.1), 0.65, 0.35)
+    return out
+
+
+def ai_typing(rng: np.random.Generator) -> np.ndarray:
+    """Taunt typing: a fast terminal typing loop, a seamless 1 s loop of 18
+    key presses on different keys at uneven times, one a spacebar 'thock'."""
+    loop = silence(TYPING_LOOP_SECONDS)
+    slots = np.sort(rng.uniform(0, TYPING_LOOP_SECONDS, TYPING_KEYS))
+    for i, at in enumerate(slots):
+        space = i == TYPING_KEYS // 2
+        key = _key_clack(rng, weight=0.9 if space else rng.uniform(0.1, 0.45),
+                         cap_hz=1700.0 if space else rng.uniform(2200, 3400),
+                         bottom_hz=330.0 if space else rng.uniform(460, 660), upstroke=rng.uniform(0.035, 0.06))
+        _place_wrapped(loop, key, at, rng.uniform(0.6, 1.0))
+    return _loop_start(loop)
+
+
+AI_GLYPH_TAKES = 4  # ai_glyph_1 .. ai_glyph_4: pick one at random each shot
+
+AI_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
+    "ai_rm_rf": (ai_rm_rf, 0.06),
+    "ai_lock_on": (ai_lock_on, 0.04),
+    "ai_lock_fire": (ai_lock_fire, 0.08),
+    "ai_scan_charge": (ai_scan_charge, 0.03),
+    "ai_scan": (ai_scan, 0.3),
+    "ai_load_sweep": (ai_load_sweep, 0.3),
+    "ai_wall": (ai_wall, 0.35),
+    "ai_shot_hit": (ai_shot_hit, 0.08),
+    "ai_lock_hit": (ai_lock_hit, 0.12),
+    "ai_parry": (ai_parry, 0.08),
+    "ai_return_hit": (ai_return_hit, 0.08),
+    "ai_tell_fan": (ai_tell_fan, 0.05),
+    "ai_tell_spiral": (ai_tell_spiral, 0.05),
+    "ai_tell_volley": (ai_tell_volley, 0.04),
+    "ai_tell_scan": (ai_tell_scan, 0.05),
+    "ai_tell_wall": (ai_tell_wall, 0.06),
+    "ai_tell_load": (ai_tell_load, 0.04),
+    "ai_tell_lock": (ai_tell_lock, 0.03),
+    "ai_overheat": (ai_overheat, 0.15),
+    "ai_overheat_loop": (ai_overheat_loop, 0.0),
+    "ai_reboot": (ai_reboot, 0.3),
+    "ai_bluescreen": (ai_bluescreen, 0.03),
+    "ai_part_break": (ai_part_break, 0.1),
+    "ai_unplug": (ai_unplug, 0.12),
+    "ai_power_out": (ai_power_out, 0.15),
+    "ai_ad_pop": (ai_ad_pop, 0.04),
+    "ai_ad_close": (ai_ad_close, 0.03),
+    "ai_ctrl_z": (ai_ctrl_z, 0.06),
+    "ai_desperation": (ai_desperation, 0.0),
+    "ai_shutdown": (ai_shutdown, 0.3),
+    "ai_tile_delete": (ai_tile_delete, 0.1),
+    "ai_firewall": (ai_firewall, 0.15),
+    "ai_typing": (ai_typing, 0.0),
+}
+for _i in range(AI_GLYPH_TAKES):
+    AI_EFFECTS[f"ai_glyph_{_i + 1}"] = ((lambda i: lambda rng: _ai_glyph(rng, i))(_i), 0.03)
+AI_LOOPS = {"ai_overheat_loop", "ai_desperation", "ai_typing"}
+
+
 EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "projectile_panda": (projectile_panda, 0.035),
     "projectile_bear": (projectile_bear, 0.035),
@@ -2421,11 +3182,12 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "umbrella_whack": (umbrella_whack, 0.08),
 }
 EFFECTS.update(COMBO_EFFECTS)
+EFFECTS.update(AI_EFFECTS)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_gliss_{_i}"] = ((lambda i: lambda rng: hit_gliss(i, rng))(_i), 0.2)
-LOOPS = {"swing_charge"}
+LOOPS = {"swing_charge"} | AI_LOOPS
 
 
 # The hit notes play one after another in a run, so they are matched by
@@ -2456,6 +3218,24 @@ def soft_limit(x: np.ndarray, ceiling: float, knee: float) -> np.ndarray:
     return y
 
 
+# The Giant AI's cues are matched by loudness too, so they sit together and
+# the client sets their levels by role: each is scaled so its loudest 0.3 s
+# measures AI_LOUDNESS_DB (the same weighting as above), then soft-limited at
+# the ceiling, with at most AI_MAX_LIMIT_DB of limiting (a cue too peaky for
+# that, a crack or a click, lands a little under the target instead).
+AI_LOUDNESS_DB = -16.0
+AI_MAX_LIMIT_DB = 4.0
+
+
+def window_loudness_db(x: np.ndarray, window: float = LOUDNESS_WINDOW) -> float:
+    """`loudness_db` over the loudest `window` seconds of x, not just the start
+    (for cues that swell, like a charge or a Lock-on)."""
+    y = fft_band(x, low=500.0, slope=1.0)
+    w = min(len(y), int(window * SR))
+    c = np.concatenate([[0.0], np.cumsum(y ** 2)])
+    return float(10 * np.log10(np.max(c[w:] - c[:-w]) / w + 1e-24))
+
+
 def render(name: str) -> np.ndarray:
     func, fade_out = EFFECTS[name]
     x = func(rng_for(name)).astype(float)
@@ -2466,6 +3246,10 @@ def render(name: str) -> np.ndarray:
         else:
             x = np.stack([fade(x[:, c], 0.003, fade_out) for c in range(x.shape[1])], axis=1)
     ceiling = 10 ** (PEAK_DBFS / 20)
+    if name.startswith("ai_"):
+        gain = min(10 ** ((AI_LOUDNESS_DB - window_loudness_db(x)) / 20),
+                   ceiling / np.max(np.abs(x)) * 10 ** (AI_MAX_LIMIT_DB / 20))
+        return soft_limit(x * gain, ceiling, LIMIT_KNEE)
     if name.startswith(LEVELLED_PREFIXES):
         x *= 10 ** ((LEVELLED_LOUDNESS_DB - loudness_db(x)) / 20)
         return soft_limit(x, ceiling, LIMIT_KNEE)
@@ -2505,6 +3289,7 @@ def analyse(name: str, path: Path) -> dict:
         "ch": raw.shape[1],
         "dur": len(raw) / SR,
         "loud": loudness_db(mono),
+        "wloud": window_loudness_db(mono),
         "peak": 20 * np.log10(peak),
         "rms": 20 * np.log10(rms),
         "attack": np.argmax(np.abs(raw).max(axis=1)) / SR * 1000,
@@ -2568,12 +3353,13 @@ def main(argv: list[str]) -> int:
         path = OUT_DIR / f"{name}.wav"
         write_wav(path, render(name))
         rows.append(analyse(name, path))
-    print(f"{'file':<15}{'ch':>3}{'dur s':>7}{'peak':>7}{'rms':>7}{'atk ms':>8}{'centr Hz':>9}"
-          f"{'1-5k %':>7}{'loud':>6}{'clip':>5}{'dc':>9}{'start':>6}{'end':>5}{'seam':>6}")
+    print(f"{'file':<17}{'ch':>3}{'dur s':>7}{'peak':>7}{'rms':>7}{'atk ms':>8}{'centr Hz':>9}"
+          f"{'1-5k %':>7}{'loud':>6}{'wloud':>6}{'clip':>5}{'dc':>9}{'start':>6}{'end':>5}{'seam':>6}")
+    print("(loud = weighted RMS of the first 0.3 s, wloud = of the loudest 0.3 s)")
     print("(seam = percentile of the end->start jump among sample steps; under ~99 means no click when looped)")
     for r in rows:
-        print(f"{r['name']:<15}{r['ch']:>3}{r['dur']:>7.3f}{r['peak']:>7.1f}{r['rms']:>7.1f}{r['attack']:>8.1f}"
-              f"{r['centroid']:>9.0f}{r['band']:>7.0f}{r['loud']:>6.1f}{r['clip']:>5}{r['dc']:>9.1e}{r['start']:>6}{r['end']:>5}"
+        print(f"{r['name']:<17}{r['ch']:>3}{r['dur']:>7.3f}{r['peak']:>7.1f}{r['rms']:>7.1f}{r['attack']:>8.1f}"
+              f"{r['centroid']:>9.0f}{r['band']:>7.0f}{r['loud']:>6.1f}{r['wloud']:>6.1f}{r['clip']:>5}{r['dc']:>9.1e}{r['start']:>6}{r['end']:>5}"
               f"{r['seam']:>6.0f}")
     pitch_report(names)
     return 0

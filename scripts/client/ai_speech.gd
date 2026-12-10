@@ -55,8 +55,8 @@ func show_at(pt: float, votes: int, humans: int) -> void:
 	var typed := 0
 	for i in range(0, line + 1):
 		typed += _shown(i)
-	if sfx != null and typed / 3 > _typed / 3:
-		sfx.play("ui_click", -20.0, 1.9)
+	if line >= 0 and _shown(line) < String(Rules.AI_SPEECH[line]["text"]).length():
+		AiSfx.typing(sfx, "typing_speech", typed / 3 > _typed / 3)
 	_typed = typed
 	_place()
 	queue_redraw()

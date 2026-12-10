@@ -18,12 +18,14 @@ const HIT_NOTES := 11
 const HIT_RUN_RESET := 2.0  ## seconds without landing a hit before the run starts again at the bottom
 const HIT_NOTE_DB := -6.0   ## under the hit's impact body
 const HIT_GLISS_DB := -5.0
+const LOOP_FADE := 0.15  ## seconds a looping sound takes to fade out when its time is up
 
 var _streams: Dictionary = {}  ## name -> AudioStream, loaded on first use
 var _buses: Dictionary = {}  ## name -> the bus it plays on
 var _players: Array[AudioStreamPlayer] = []
 var _next: int = 0
 var _hit_runs: Dictionary = {}  ## attacker id -> {"n": note index, "k": tick of the last hit, "rn": round}
+var _loops: Dictionary = {}  ## sound -> {"p": its own player, "left": seconds still to play, "db": its level}
 
 
 func _ready() -> void:
@@ -53,6 +55,50 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
 	p.play()
+
+
+## Plays a looping sound (its file imported with loop_mode Forward) on a
+## player of its own for `seconds`, then fades it out over LOOP_FADE. Calling
+## it again while it plays sets its time left and level anew, so a caller can
+## keep it going with short calls every frame. A name without a file is ignored.
+func play_loop(sound: String, seconds: float, volume_db := 0.0, pitch := 1.0) -> void:
+	var stream := _stream(sound)
+	if stream == null:
+		return
+	var loop: Dictionary = _loops.get(sound, {})
+	if loop.is_empty():
+		var p := AudioStreamPlayer.new()
+		p.stream = stream
+		p.bus = _buses.get(sound, &"SFX")
+		add_child(p)
+		loop = {"p": p}
+		_loops[sound] = loop
+	var player: AudioStreamPlayer = loop["p"]
+	loop["left"] = seconds
+	loop["db"] = volume_db
+	player.volume_db = volume_db
+	player.pitch_scale = pitch
+	if not player.playing:
+		player.play()
+
+
+## Fades a looping sound out now (nothing if it is not playing).
+func stop_loop(sound: String) -> void:
+	if _loops.has(sound):
+		_loops[sound]["left"] = minf(float(_loops[sound]["left"]), 0.0)
+
+
+func _process(delta: float) -> void:
+	for sound: String in _loops:
+		var loop: Dictionary = _loops[sound]
+		var player: AudioStreamPlayer = loop["p"]
+		if not player.playing:
+			continue
+		loop["left"] = float(loop["left"]) - delta
+		if float(loop["left"]) <= -LOOP_FADE:
+			player.stop()
+		elif float(loop["left"]) < 0.0:
+			player.volume_db = float(loop["db"]) + linear_to_db(1.0 + float(loop["left"]) / LOOP_FADE)
 
 
 ## The tonal layer of a landed hit: the attacker's next note up the scale, a

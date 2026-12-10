@@ -955,17 +955,26 @@ func _part_smoke(delta: float, act: int) -> void:
 ## shutdown; desperation is a loop, started and stopped with _cue_loop): the
 ## file "ai_<name>" if there is one yet, else the older sound `fallback`.
 func _cue(name: String, fallback: String, volume_db := 0.0, pitch := 1.0) -> void:
-	if sfx != null and sfx.has("ai_" + name):
-		sfx.play("ai_" + name, volume_db)
+	if _has_cue(name):
+		AiSfx.play(sfx, name)
 	else:
 		_play(fallback, volume_db, pitch)
 
 
 ## A looping cue for `seconds` (its Desperation), or stopped with seconds 0.
-## Until the loop exists it plays its fallback once at the start.
+## Without its file it plays its fallback once at the start.
 func _cue_loop(name: String, seconds: float, fallback: String) -> void:
-	if seconds > 0.0:
-		_cue(name, fallback)
+	if seconds <= 0.0:
+		AiSfx.stop(sfx, name)
+	elif _has_cue(name):
+		AiSfx.loop(sfx, name, seconds)
+	elif fallback != "":
+		_play(fallback, 0.0, 1.0)
+
+
+## Whether AiSfx has this cue and its sound file is loaded.
+func _has_cue(name: String) -> bool:
+	return sfx != null and AiSfx.CUES.has(name) and sfx.has(String(AiSfx.CUES[name]["f"]))
 
 
 func on_event(ev: Dictionary) -> void:
@@ -976,8 +985,7 @@ func on_event(ev: Dictionary) -> void:
 			_ai.flash(1.0 if bool(ev.get("stun", false)) or bool(ev.get("back", false)) else 0.4)
 			var at := Vector3(float(ev.get("x", face.x)), 1.4, float(ev.get("z", face.z)))
 			if bool(ev.get("back", false)):
-				var lock := bool(ev.get("lock", false))
-				_play("hit_full", -2.0 if lock else -8.0, 1.3)
+				AiSfx.play(sfx, "return_hit_lock" if bool(ev.get("lock", false)) else "return_hit")
 				_hurt = 0.5
 				_shake = maxf(_shake, 0.3 if lock else 0.05)
 				_splinters(face, 10 if lock else 3)
@@ -990,49 +998,34 @@ func on_event(ev: Dictionary) -> void:
 				_hurt = 0.25
 				_shots.flash(at, Color(0.8, 0.95, 1.0), 1.0, 0.12, false, 2.0)
 		"ai_telegraph":
-			_play("ui_click", -4.0, 1.6)
-			match int(ev["p"]):
-				AiBoss.Pattern.LOCK:
-					_play("swing_charge", -2.0, 1.5)
-				AiBoss.Pattern.UNDO:
-					_play("swing_charge", -3.0, 0.6)
-				_:
-					if AiBoss.is_big(int(ev["p"])):
-						_play("swing_charge", -4.0, 0.7)
+			AiSfx.telegraph(sfx, int(ev["p"]))
 		"ai_fire":
-			match int(ev["p"]):
-				AiBoss.Pattern.FAN, AiBoss.Pattern.SPIRAL:
-					_play("pingpong_pok", -6.0, 0.7)
-				AiBoss.Pattern.VOLLEY:
-					_play("slice", -3.0, 1.4)
-				AiBoss.Pattern.LOCK:
-					_play("signature", -2.0, 1.4)
-					_shake = maxf(_shake, 0.12)
+			AiSfx.fire(sfx, int(ev["p"]))
+			if int(ev["p"]) == AiBoss.Pattern.LOCK:
+				_shake = maxf(_shake, 0.12)
 		"ai_sweep":
-			_play("flash_cut", -4.0, 0.55)
+			AiSfx.sweep(sfx, int(ev["p"]))
 			if int(ev["p"]) == AiBoss.Pattern.WALL:
-				_play("twist_quake", -8.0, 1.3)
 				_shake = maxf(_shake, 0.15)
 		"ai_parry":
-			_play("parry", 0.0, 1.2 if bool(ev.get("lock", false)) else 1.5)
+			AiSfx.play(sfx, "parry_lock" if bool(ev.get("lock", false)) else "parry")
 		"ai_bat":
 			_play("hit_1", -2.0, 1.5)
 			_shots.flash(Vector3(float(ev["x"]), AiShotFx.HEIGHT, float(ev["z"])), Color(0.7, 1.0, 0.85), 1.4, 0.2, true, 3.0)
 		"ai_shot_hit":
 			var k := int(ev.get("k", 0))
-			_play("hit_2" if k == AiBoss.Shot.LOCK else "hit_1", -3.0, 1.2)
+			AiSfx.play(sfx, "lock_hit" if k == AiBoss.Shot.LOCK else "shot_hit")
 			_shots.hit(Vector3(float(ev["x"]), AiShotFx.HEIGHT, float(ev["z"])), Vector2(float(ev.get("dx", 0.0)),
 				float(ev.get("dz", 0.0))), k)
 			_shake = maxf(_shake, 0.25 if k == AiBoss.Shot.LOCK else (0.1 if k == AiBoss.Shot.COMMAND else 0.06))
 		"ai_sweep_hit":
-			_play("hit_1", -3.0, 0.8)
+			AiSfx.play(sfx, "sweep_hit")
 			_shake = maxf(_shake, 0.12)
 		"ai_overheat":
-			_play("smash_whistle", -2.0, 0.45)
-			_play("impact_thud", 0.0, 0.5)
+			AiSfx.overheat(sfx, float(ev.get("w", Rules.AI_OVERHEAT_TIME)))
 			_shake = maxf(_shake, 0.4)
 		"ai_reboot":
-			_play("ui_join", -2.0, 0.7)
+			AiSfx.reboot(sfx)
 		"ai_interlude":
 			_play("ui_join", -4.0, 0.55)
 			_shots.flash(face + Vector3(0, 1.5, 1.5), Color(1.0, 0.9, 0.45), 9.0, 0.5, true, 2.0)
@@ -1103,6 +1096,7 @@ func on_event(ev: Dictionary) -> void:
 			_cue_loop("desperation", 0.0, "")
 			_cue("shutdown", "smash_whistle", -2.0, 0.6)
 		"boss_defeated":
+			AiSfx.stop(sfx, "overheat_loop")
 			_shake = maxf(_shake, 0.5)
 			_puff(_top_of_wall(), 30, 4.0)
 			_dark_seen = 0
