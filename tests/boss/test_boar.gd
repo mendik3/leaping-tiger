@@ -1,5 +1,5 @@
 extends RefCounted
-## Boss Rush and the Giant Boar (ADR 0013). Run by tests/test_rules.gd.
+## Boss Rush and the Giant Boar (ADR 0014). Run by tests/test_rules.gd.
 
 const Kit := preload("res://tests/hazards/wake_kit.gd")
 var t: RuleTests

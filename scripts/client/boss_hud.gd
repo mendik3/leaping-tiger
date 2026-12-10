@@ -1,6 +1,6 @@
 class_name BossHud
 extends Control
-## Boss Rush on the HUD (client only, look only; ADR 0013), top centre: an ink
+## Boss Rush on the HUD (client only, look only; ADR 0014), top centre: an ink
 ## brush stroke carrying the Boss's name and its health bar (cinnabar, with a
 ## pale trail of the damage just dealt, and a jade "STUNNED · STRIKE NOW!"
 ## while its guard is down), and beneath it the team Stock pool as a row of

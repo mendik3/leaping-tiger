@@ -1,7 +1,7 @@
 class_name Boss
 extends Fighter
 ## A Boss (glossary): the big opponent the whole team fights in Boss Rush
-## (ADR 0013). It lives in the Round's shared simulation (RoundSim.boss), so
+## (ADR 0014). It lives in the Round's shared simulation (RoundSim.boss), so
 ## every peer steps it the same from the same inputs: all its state is plain
 ## script variables here (saved by SimState like the rest), its choices come
 ## only from its own seeded RandomNumberGenerator, and it reads fighters only

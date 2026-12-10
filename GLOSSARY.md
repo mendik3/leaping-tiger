@@ -151,17 +151,24 @@ A hit that lands on a fighter whose balance is already at zero (a swing turned b
 _Avoid_: KO, finisher, fatality
 
 **Round**:
-One fight that ends when one fighter or team has Stocks left. In Gong Golf, a Round ends when a gong is hit.
+One fight that ends when one fighter or team has Stocks left. Gong Golf is one timed Round: the whole Match.
 _Avoid_: Game, match (a match is made of rounds)
 
 **Stock**:
 One remaining chance to fight in the Round. A Ring-out spends a Stock. A fighter with Stocks left returns at their spawn point with full Balance.
 
 **Gong Golf**:
-A team Match on an enclosed pitch. Fighters use their moves to send the ball into the other team's gong, earning one point per hit. The first team to three points wins.
+A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing lobs it, a Swing released while running across your aim bends it, a Parry traps it, walking carries it, and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
+_Avoid_: soccer, football (for the mode)
+
+**Kickoff**:
+In Gong Golf, the moment after a goal when everyone is set back on their starting spots and held still, with the ball on the centre spot and the team that conceded lined up beside it.
+
+**Golden gong**:
+Gong Golf's Sudden death: the clock ran out level, so the next gong wins.
 
 **Boss Rush**:
-A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against a Boss, on the Boss's own bigger arena, sharing the team Stock pool. It is one Round: the team wins when the Boss is Defeated and loses when the pool is spent and nobody is left standing. No Twists, no Sudden death (ADR 0013).
+A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against a Boss, on the Boss's own bigger arena, sharing the team Stock pool. It is one Round: the team wins when the Boss is Defeated and loses when the pool is spent and nobody is left standing. No Twists, no Sudden death (ADR 0014).
 _Avoid_: Raid, co-op mode, PvE
 
 **Boss**:

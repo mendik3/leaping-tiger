@@ -1,6 +1,6 @@
 class_name BossView
 extends Node3D
-## How the Boss looks (client only, look only; ADR 0013). Draws the
+## How the Boss looks (client only, look only; ADR 0014). Draws the
 ## snapshot's "boss" array (Boss.to_snapshot), between the last two snapshots
 ## like a fighter. For the Giant Boar: its model, assets/bosses/boar.glb with
 ## its clips (Idle, Windup, Charge, Crash, Stunned, Defeated), or a simple code

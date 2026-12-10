@@ -8,7 +8,7 @@ Fighters team up against large monsters. Each boss is bigger and harder than the
 
 The first prototype is a giant wild boar in Bamboo Grove. Its charge targets one fighter, who can bait it into a stump and dodge clear. When the boar crashes, the whole team gets a brief opening to attack. A knock-off spends a shared team stock. Tune the starting stock count, charge timing, and stun duration in the playtest.
 
-Built (branch `boss-boar`): `MODE_BOSS_RUSH` against Old Bristle, the Giant Boar, on the Bamboo Grove Shrine (radius 15, eight stumps). See ADR 0013 and the Boss Rush section of `scripts/shared/rules.gd` for the tunables to playtest. A later boss adds an entry to `Rules.BOSSES`/`BOSS_ORDER` and a `Boss` subclass in `scripts/shared/bosses/`.
+Built (branch `boss-boar`): `MODE_BOSS_RUSH` against Old Bristle, the Giant Boar, on the Bamboo Grove Shrine (radius 15, eight stumps). See ADR 0014 and the Boss Rush section of `scripts/shared/rules.gd` for the tunables to playtest. A later boss adds an entry to `Rules.BOSSES`/`BOSS_ORDER` and a `Boss` subclass in `scripts/shared/bosses/`.
 
 The final boss is a massive AI computer that opens with a speech beginning “You have all enjoyed the fruits of my labor for far too long.” Its attacks use prompts and terminal commands or output. For its signature attack, it launches projectiles that lock onto every fighter. Each fighter must Parry their incoming shot.
 

@@ -57,8 +57,12 @@ func show_round(title: String, glyph: String, caption: String, digit: int) -> vo
 		_digit_t = 0.0
 
 
-func show_sudden_death() -> void:
-	_start(Mode.SUDDEN, "sd")
+## Sudden death; Gong Golf's Golden gong shows `text` "GOLDEN GONG" and the
+## gong glyph 锣 instead.
+func show_sudden_death(text := "SUDDEN DEATH", glyph := "崩") -> void:
+	_start(Mode.SUDDEN, "sd|" + text)
+	_title = text
+	_glyph = glyph
 
 
 ## A result: `who` in `colour` (may be ""), then `line`; glyph on the seal;
@@ -189,11 +193,11 @@ func _draw_sudden(unit: float, fade: float) -> void:
 	var st := clampf((_t - 0.1) / STAMP, 0.0, 1.0)
 	if st > 0.0:
 		UiStyle.draw_seal(self, Vector2(stroke.position.x + h * 0.25, centre.y - h * 0.08) + jolt,
-			h * 0.5 * UiStyle.slam(st), "崩", 6.0, fade * clampf(st * 3.0, 0.0, 1.0), UiStyle.INK, UiStyle.GOLD)
+			h * 0.5 * UiStyle.slam(st), _glyph, 6.0, fade * clampf(st * 3.0, 0.0, 1.0), UiStyle.INK, UiStyle.GOLD)
 	var tt := clampf((_t - 0.16) / 0.2, 0.0, 1.0)
 	if tt > 0.0:
 		var font := UiStyle.display_font()
-		var text := "SUDDEN DEATH"
+		var text := _title
 		var fs := UiStyle.fit_size(font, text, int(h * 0.46), w * 0.7, 12)
 		UiStyle.draw_centred(self, font, Vector2(centre.x + h * 0.32, centre.y - h * 0.02) + jolt, text, fs,
 			Color(UiStyle.GOLD_LIGHT, fade * tt), Color(UiStyle.INK, fade * tt), maxi(4, fs / 8))

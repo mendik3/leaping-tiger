@@ -68,7 +68,9 @@ func _draw() -> void:
 		_band(Rect2(mid.x - w * 0.5, mid.y - h * 0.5, w, h), Color(UiStyle.LACQUER, 1.0), _paint)
 		# Gold diamonds either side, landing as the stroke finishes.
 		var a := clampf((_paint - 0.6) / 0.4, 0.0, 1.0)
-		for side: float in [-1.0, 1.0]:
+		# Before the stroke finishes the diamonds have no size, and a zero-area
+		# polygon fails to triangulate.
+		for side: float in [-1.0, 1.0] if a > 0.0 else []:
 			var at := Vector2(mid.x + side * (w * 0.5 + 6.0), mid.y)
 			var r := 5.0 * a
 			draw_colored_polygon(PackedVector2Array([at + Vector2(-r, 0), at + Vector2(0, -r), at + Vector2(r, 0),

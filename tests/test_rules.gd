@@ -13,7 +13,7 @@ const HAZARD_TESTS := "res://tests/hazards"
 const NET_TESTS := "res://tests/net"
 ## Training's practice mode (ADR 0012).
 const PRACTICE_TESTS := "res://tests/practice"
-## Boss Rush and its Bosses (ADR 0013).
+## Boss Rush and its Bosses (ADR 0014).
 const BOSS_TESTS := "res://tests/boss"
 
 ## Keeps hazard suites alive: a Callable alone does not hold its object.

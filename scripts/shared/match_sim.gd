@@ -20,7 +20,7 @@ var gong_golf: bool = false
 var golf_fu: bool = false
 var course_scores: Dictionary = {}
 var course_winners: Array[int] = []
-## Boss Rush (ADR 0013): the Boss fought (Rules.BOSSES), "" otherwise. Every
+## Boss Rush (ADR 0014): the Boss fought (Rules.BOSSES), "" otherwise. Every
 ## fighter is on one team; the Match is one Round, won by defeating the Boss
 ## and lost when the team Stock pool runs out.
 var boss_id: String = ""
@@ -99,6 +99,8 @@ func step(inputs: Dictionary) -> void:
 	Rules.demo_smash = demo_smash  # RoundSim reads it; one Match per process
 	sim.step(inputs)
 	events = sim.events.duplicate()
+	if gong_golf:
+		_mirror_gong_score()
 	for id in quitters:
 		events.append({"t": "left", "id": id})
 		var before := sim.events.size()
@@ -179,6 +181,19 @@ func _start_round() -> void:
 	events.append({"t": "round_start", "rn": round_number, "a": sim.hazard.arena_id})
 
 
+## Gong Golf's live score shows as the teams' wins.
+func _mirror_gong_score() -> void:
+	var pitch := sim.hazard as GongGolf
+	if pitch == null:
+		return
+	for t: int in Rules.TEAM_COUNT:
+		team_wins[t] = int(pitch.score[t])
+	for e: Dictionary in roster:
+		var t := int(e["team"])
+		if t != Rules.NO_TEAM:
+			wins[int(e["id"])] = int(team_wins[t])
+
+
 ## The chosen arena, or with "random" any arena but the last one played.
 func _pick_arena() -> String:
 	if golf_fu:
@@ -219,6 +234,11 @@ func _on_round_over() -> void:
 					course_winners.append(id)
 			if not course_winners.is_empty():
 				match_winner = course_winners[0]
+	elif gong_golf:
+		# One timed Round is the whole Match (Rules.GONG_MATCH_TIME).
+		_mirror_gong_score()
+		match_winner = sim.winner
+		match_team = sim.winner_team
 	elif sim.is_draw:
 		pass
 	elif teams_on and sim.winner_team != Rules.NO_TEAM:
@@ -275,7 +295,7 @@ func snapshot(viewer: int, ev: Array = events) -> Dictionary:
 			snap["br"] = boss_result
 	if not sim.hazard.puddles.is_empty():
 		snap["pd"] = sim.hazard.puddles_to_packed()
-	if (golf_fu or not sim.stocks.is_empty()) and not sim.ringout_times.is_empty():
+	if (golf_fu or gong_golf or not sim.stocks.is_empty()) and not sim.ringout_times.is_empty():
 		snap["ringouts"] = sim.ringout_times.duplicate()
 	if golf_fu:
 		var course := sim.hazard as GolfFu

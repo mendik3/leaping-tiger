@@ -148,7 +148,7 @@ func test_determinism_every_arena_and_animal() -> void:
 	t.done()
 
 
-## Boss Rush (ADR 0013): the Boss is simulated on every peer, so a Boss Rush
+## Boss Rush (ADR 0014): the Boss is simulated on every peer, so a Boss Rush
 ## must be as deterministic as any Round. Every Boss in BOSS_ORDER, with every
 ## animal among its challengers (four a run, bots playing), fed the same
 ## inputs on two simulations, and saved and restored mid-fight.
@@ -203,6 +203,46 @@ func test_determinism_boss_rush() -> void:
 	t.check(differ == 0, "%d ticks in %d Boss Rushes, checksums never differ (%d did)" % [ticks, runs, differ])
 	t.check(restored_ok, "a Boss Rush restored from its saved bytes carries on exactly like the original")
 	t.check(charges > 0 and boss_hits > 0, "the boss charged (%d) and was struck (%d)" % [charges, boss_hits])
+	t.done()
+
+
+## Gong Golf 2v2 with bots for a long stretch (gongs, kickoffs, carries):
+## same inputs, same checksums, and a restored state carries on the same.
+func test_determinism_gong_golf() -> void:
+	print("rollback: Gong Golf stays deterministic through gongs and kickoffs")
+	var entries: Array = []
+	var picks := ["rhino", "mouse", "kangaroo", "duck"]
+	for i in picks.size():
+		entries.append({"id": i + 1, "animal": picks[i], "team": i % 2})
+	var a := MatchSim.new()
+	a.setup(entries, Rules.RANDOM_ARENA, false, true, 77, false, 1, true)
+	var b := MatchSim.new()
+	b.setup(entries, Rules.RANDOM_ARENA, false, true, 77, false, 1, true)
+	var brains := brains_for(a, 5)
+	var differ := 0
+	var saved: Array = []
+	var replay: Array[Dictionary] = []
+	var after: Array[int] = []
+	var goals := 0
+	for i in 2400:
+		var inp := bot_inputs(a, brains)
+		if i == 1200:
+			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+		a.step(frames_of(inp))
+		b.step(frames_of(inp))
+		goals += a.events.filter(func(e: Dictionary) -> bool: return String(e["t"]) == "gong_goal").size()
+		if sum_of(a) != sum_of(b):
+			differ += 1
+		if i >= 1200 and i < 1400:
+			replay.append(inp)
+			after.append(sum_of(a))
+	var c := SimState.restore(saved) as MatchSim
+	var same := true
+	for i in replay.size():
+		c.step(frames_of(replay[i]))
+		same = same and sum_of(c) == after[i]
+	t.check(a.gong_golf and differ == 0, "2400 ticks, checksums never differ (%d did; %d gongs)" % [differ, goals])
+	t.check(same, "a restored state carries on exactly like the original")
 	t.done()
 
 

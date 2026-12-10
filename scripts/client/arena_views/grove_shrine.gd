@@ -1,5 +1,5 @@
 extends ArenaView
-## The Bamboo Grove shrine, the Giant Boar's arena in Boss Rush (ADR 0013):
+## The Bamboo Grove shrine, the Giant Boar's arena in Boss Rush (ADR 0014):
 ## a wide round courtyard of old mossy paving stones in a bamboo forest, a
 ## pale kerb round its rim and a worn ring trampled into it where the fights
 ## go round, a carved medallion at its heart. Cut-bamboo Stumps stand where

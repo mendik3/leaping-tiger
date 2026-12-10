@@ -1,80 +1,478 @@
 class_name GongGolf
 extends Hazard
-## The enclosed pitch and the rolling ball. A gong hit wins this Round.
+## The Gong Golf pitch (glossary: Gong Golf): the ball, the two gongs, the
+## score and the match clock. Walls behind the gongs stop fighters and the
+## ball; the sideline rail turns only the ball back, so fighters knocked over
+## it are rung out and return beside their own gong. A goal stops the clock:
+## the gong rings (celebrate), then everyone is set back on their kickoff spots
+## and held (kickoff) before play goes on. When the clock runs out the team
+## ahead wins; level, the next goal wins (Golden gong, RoundSim.sudden_death).
+## Team 0 (Red) defends the gong at -x, team 1 (Jade) the one at +x.
 
 var ball := GongBall.new()
+var score: Array = [0, 0]  ## goals by team
+var match_clock: float = 0.0  ## seconds of play, stopped while the gong rings and at kickoff
+var celebrate: float = 0.0  ## seconds left of the gong ringing after a goal
+var kickoff: float = 0.0  ## seconds left that everyone is held on their kickoff spot
+var kicker: int = Rules.NO_TEAM  ## the team kicking off (the one that conceded)
+## Fighter id -> its kickoff spot, in spawn order (RoundSim.setup).
+var kickoff_spots: Dictionary = {}
+## The fighter carrying the ball in its Signature (NOBODY: none) and how:
+## "horn" (Rhino), "pouch" (Kangaroo), "feet" (Mouse) or "umbrella" (Duck).
+var holder: int = NOBODY
+var hold_kind: String = ""
+
+const NOBODY := GongBall.TARGET_ID  ## no fighter has this id
 
 
+func _init() -> void:
+	ball.lofts = true
+
+
+## Remembers where each fighter started: its spot at every kickoff.
+func begin(sim: RoundSim) -> void:
+	for id: int in sim.fighters:
+		kickoff_spots[id] = (sim.fighters[id] as Fighter).pos
+
+
+## Whether play is held this tick: fighters stand on their kickoff spots.
+func holds_play() -> bool:
+	return kickoff > 0.0
+
+
+## The ball while it is in play: not while the gong rings or at kickoff.
+## attacker: the fighter about to strike; its own strikes pass a ball it
+## carries (except at its feet, which it shoots off).
+func live_ball(attacker: int = NOBODY) -> GongBall:
+	if celebrate > 0.0 or kickoff > 0.0:
+		return null
+	if attacker != NOBODY and attacker == holder and hold_kind != "feet":
+		return null
+	return ball
+
+
+func time_left() -> float:
+	return maxf(0.0, Rules.GONG_MATCH_TIME - match_clock)
+
+
+## Where a rung-out fighter of this team comes back: in front of its own gong.
+static func respawn_spot(team: int) -> Vector3:
+	return Vector3((2 * team - 1) * (Rules.GONG_FIELD_HALF.x - Rules.GONG_RESPAWN_IN), 0.0, 0.0)
+
+
+## The x of the gong this team defends.
+static func own_gong_x(team: int) -> float:
+	return (2 * team - 1) * Rules.GONG_FIELD_HALF.x
+
+
+## The pitch is a rectangle; past a sideline there is no floor.
+func floor_radius(direction: Vector2, arena_radius: float) -> float:
+	if direction.is_zero_approx():
+		return arena_radius
+	var x := INF if is_zero_approx(direction.x) else Rules.GONG_FIELD_HALF.x / absf(direction.x)
+	var z := INF if is_zero_approx(direction.y) else Rules.GONG_FIELD_HALF.y / absf(direction.y)
+	return minf(x, z)
+
+
+## Only the end walls are solid to fighters.
 func resolve_solid(pos: Vector3, radius: float) -> Vector3:
-	var half := Rules.GONG_FIELD_HALF - Vector2.ONE * radius
-	return Vector3(clampf(pos.x, -half.x, half.x), pos.y, clampf(pos.z, -half.y, half.y))
+	var half := Rules.GONG_FIELD_HALF.x - radius
+	return Vector3(clampf(pos.x, -half, half), pos.y, pos.z)
 
 
 func round_step(sim: RoundSim) -> void:
+	if kickoff > 0.0:
+		kickoff -= Rules.DT
+		if kickoff <= 0.0:
+			kickoff = 0.0
+			sim.events.append({"t": "gong_kickoff"})
+		return
+	if celebrate > 0.0:
+		celebrate -= Rules.DT
+		if celebrate <= 0.0:
+			celebrate = 0.0
+			_set_kickoff(sim)
+		return
+	match_clock += Rules.DT
 	ball.state_time += Rules.DT
+	_signature_ball(sim)
 	if ball.pinned:
-		ball.pos = resolve_solid(ball.pos, Rules.GONG_BALL_RADIUS)
+		ball.pos = _confined(ball.pos)
+		if _carried_in(sim):
+			return
 	else:
-		if not ball.hit_this_tick and ball.pos.y <= Rules.PROP_CONTACT_HEIGHT:
-			_dribble(sim)
+		if not ball.hit_this_tick:
+			_touches(sim)
 		_roll(sim)
 	ball.pinned = false
 	ball.hit_this_tick = false
+	if sim.phase != RoundSim.Phase.FIGHT or celebrate > 0.0:
+		return
+	if match_clock >= Rules.GONG_MATCH_TIME - 0.0001 and not sim.sudden_death:
+		if int(score[0]) != int(score[1]):
+			sim.win_gong(0 if int(score[0]) > int(score[1]) else 1)
+		else:
+			sim.sudden_death = true
+			sim.events.append({"t": "sudden_death"})
 
 
-func _dribble(sim: RoundSim) -> void:
+## Fighters touching the ball on the ground: one in its Parry window traps it
+## at its feet; anyone else dribbles it on. A standing Hair Clone decoy is
+## solid: the ball bounces off it.
+func _touches(sim: RoundSim) -> void:
+	for owner: int in sim.clones:
+		var c: Dictionary = sim.clones[owner]
+		if not bool(c["up"]) or not sim.fighters.has(owner) or ball.pos.y > Rules.PROP_CONTACT_HEIGHT:
+			continue
+		var at: Vector3 = c["pos"]
+		var off := Vector2(ball.pos.x - at.x, ball.pos.z - at.z)
+		var contact := Rules.GONG_BALL_RADIUS + (sim.fighters[owner] as Fighter).stat("radius")
+		var flat := Vector2(ball.vel.x, ball.vel.z)
+		if off.length() < contact and flat.dot(off) < 0.0:
+			var n := off.normalized() if off.length() > 0.01 else -flat.normalized()
+			flat = flat.bounce(n) * Rules.GONG_WALL_BOUNCE
+			ball.vel = Vector3(flat.x, ball.vel.y, flat.y)
+			sim.events.append({"t": "gong_ball_hit", "by": owner, "x": ball.pos.x, "z": ball.pos.z, "sig": "clone"})
 	for f: Fighter in sim.fighters.values():
 		if not f.is_in() or f.cutting or f.state == Fighter.State.FLASH_CUT_RECOVERY or f.is_hidden() or f.is_burrowed():
 			continue
-		if absf(f.pos.y - ball.pos.y) > Rules.PROP_CONTACT_HEIGHT:
-			continue
 		var offset := Vector2(ball.pos.x - f.pos.x, ball.pos.z - f.pos.z)
-		if offset.length() >= Rules.GONG_BALL_RADIUS + f.stat("radius"):
+		var contact := Rules.GONG_BALL_RADIUS + f.stat("radius")
+		if f.is_parrying() and absf(f.pos.y - ball.pos.y) <= Rules.SWING_MAX_HEIGHT_DIFF \
+				and offset.length() < contact + Rules.GONG_TRAP_REACH:
+			_trap(sim, f)
+			return
+		if absf(f.pos.y - ball.pos.y) > Rules.PROP_CONTACT_HEIGHT or offset.length() >= contact:
 			continue
 		var dir := offset.normalized() if offset != Vector2.ZERO else f.facing
+		var run := f.walk_vel
+		var target := Rules.GONG_DRIBBLE_SPEED
+		var carrying := run.dot(dir) > 0.0
+		if carrying:
+			# Running into it: carry it along the run, a longer touch when sprinting.
+			var sprinting := run.length() > f.stat("speed") * lerpf(1.0, Rules.SPRINT_MOVE_MULT, Rules.GONG_SPRINT_AT)
+			# Along the run, drawn back toward the runner's line: close control.
+			var ahead := run.normalized()
+			var lateral := offset - ahead * offset.dot(ahead)
+			dir = (ahead - lateral * Rules.GONG_DRIBBLE_CENTER).normalized()
+			target = maxf(target, run.length() + (Rules.GONG_DRIBBLE_SPRINT_PUSH if sprinting else Rules.GONG_DRIBBLE_PUSH))
 		var velocity := Vector2(ball.vel.x, ball.vel.z)
-		var push := Rules.GONG_DRIBBLE_SPEED - velocity.dot(dir)
-		if push > 0.0:
+		var push := target - velocity.dot(dir)
+		if push <= 0.0:
+			continue
+		if carrying:
+			velocity = dir * target  # the touch sets its roll: no leftover sideways drift
+		else:
 			velocity = (velocity + dir * push).limit_length(Rules.PROP_SPEED_MAX)
-			ball.vel.x = velocity.x
-			ball.vel.z = velocity.y
+		ball.vel.x = velocity.x
+		ball.vel.z = velocity.y
+		ball.curve_time = 0.0
+
+
+## A ball carried (held in place) into the mouth of a gong scores.
+func _carried_in(sim: RoundSim) -> bool:
+	var line := Rules.GONG_FIELD_HALF.x - Rules.GONG_BALL_RADIUS - 0.02
+	if absf(ball.pos.x) < line or absf(ball.pos.z) > Rules.GONG_GOAL_HALF_WIDTH or ball.pos.y > Rules.GONG_GOAL_HEIGHT:
+		return false
+	_goal(sim, 1 if ball.pos.x < 0.0 else 0, Vector3(signf(ball.pos.x) * line, ball.pos.y, ball.pos.z))
+	ball.pinned = false
+	ball.hit_this_tick = false
+	return true
+
+
+func _trap(sim: RoundSim, f: Fighter) -> void:
+	var at := Vector2(f.pos.x, f.pos.z) + f.facing * (f.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.GONG_CARRY_GAP)
+	var kept := Vector2(ball.vel.x, ball.vel.z) * Rules.GONG_TRAP_KEEP
+	ball.pos = _confined(Vector3(at.x, 0.0, at.y))
+	ball.vel = Vector3(kept.x, 0.0, kept.y)
+	ball.curve_time = 0.0
+	f.parry_succeeded()
+	sim.events.append({"t": "gong_trap", "by": f.id, "x": ball.pos.x, "z": ball.pos.z})
 
 
 func _roll(sim: RoundSim) -> void:
 	var half := Rules.GONG_FIELD_HALF - Vector2.ONE * Rules.GONG_BALL_RADIUS
 	var at := Vector2(ball.pos.x, ball.pos.z)
 	var velocity := Vector2(ball.vel.x, ball.vel.z)
+	if ball.curve_time > 0.0 and velocity.length_squared() > 1.0:
+		var across := velocity.normalized().orthogonal() * -1.0  # left of travel: (-v.y, v.x)
+		velocity += across * ball.curve * (ball.curve_time / Rules.GONG_CURVE_TIME) * Rules.DT
+		ball.curve_time = maxf(0.0, ball.curve_time - Rules.DT)
 	var next := at + velocity * Rules.DT
 	if absf(next.x) >= half.x and absf(next.x) > absf(at.x) and not is_zero_approx(velocity.x):
 		var end := signf(next.x) * half.x
 		var at_line := at.lerp(next, (end - at.x) / (next.x - at.x))
-		if _gong_at(at_line):
-			ball.pos = Vector3(end, 0.0, at_line.y)
-			ball.vel = Vector3.ZERO
-			var defending_team := 1 if end > 0.0 else 0
-			sim.score_gong(1 - defending_team)
-			sim.events.append({"t": "gong_goal", "team": 1 - defending_team, "x": end, "z": at_line.y})
+		if absf(at_line.y) <= Rules.GONG_GOAL_HALF_WIDTH and ball.pos.y <= Rules.GONG_GOAL_HEIGHT:
+			_goal(sim, 1 if end < 0.0 else 0, Vector3(end, ball.pos.y, at_line.y))
 			return
 		next.x = end
 		velocity.x *= -Rules.GONG_WALL_BOUNCE
 	if absf(next.y) > half.y:
 		next.y = clampf(next.y, -half.y, half.y)
-		velocity.y *= -Rules.GONG_WALL_BOUNCE
-	ball.vel.y -= Rules.GRAVITY * Rules.DT
-	ball.pos = Vector3(next.x, maxf(0.0, ball.pos.y + ball.vel.y * Rules.DT), next.y)
-	if ball.pos.y <= 0.0:
-		ball.vel.y = 0.0
-		velocity = velocity.move_toward(Vector2.ZERO, Rules.GONG_BALL_FRICTION * Rules.DT)
-	ball.vel.x = velocity.x
-	ball.vel.z = velocity.y
+		if velocity.y * next.y > 0.0:
+			velocity.y *= -Rules.GONG_WALL_BOUNCE
+	var up := ball.vel.y - Rules.GRAVITY * Rules.DT
+	var y := ball.pos.y + up * Rules.DT
+	if y <= 0.0:
+		y = 0.0
+		up = -up * Rules.GONG_BALL_BOUNCE if up < -Rules.GONG_BALL_HOP_MIN / Rules.GONG_BALL_BOUNCE else 0.0
+		if is_zero_approx(up):
+			var wet := Rules.PUDDLE_FRICTION_MULT if slippery(ball.pos) else 1.0  # Monsoon Trumpet's rain
+			velocity = velocity.move_toward(Vector2.ZERO, Rules.GONG_BALL_FRICTION * wet * Rules.DT)
+	ball.pos = Vector3(next.x, y, next.y)
+	ball.vel = Vector3(velocity.x, up, velocity.y)
 
 
-func _gong_at(at: Vector2) -> bool:
-	return absf(at.y) <= Rules.GONG_GOAL_HALF_WIDTH
+func _goal(sim: RoundSim, team: int, at: Vector3) -> void:
+	_let_go()
+	ball.pos = at
+	ball.vel = Vector3.ZERO
+	ball.curve_time = 0.0
+	score[team] = int(score[team]) + 1
+	kicker = 1 - team
+	sim.events.append({"t": "gong_goal", "team": team, "x": at.x, "z": at.z, "score": score.duplicate()})
+	if sim.sudden_death:
+		sim.win_gong(team)
+	else:
+		celebrate = Rules.GONG_CELEBRATE_TIME
 
 
+## Everyone back on their kickoff spot, the ball on the centre spot, and the
+## team that conceded with its front fighter up at the ball.
+func _set_kickoff(sim: RoundSim) -> void:
+	_let_go()
+	sim.projectiles.clear()  # nothing thrown in the celebration flies on after the hold
+	sim.music_notes.clear()
+	ball.pos = Vector3.ZERO
+	ball.vel = Vector3.ZERO
+	ball.curve_time = 0.0
+	ball.state = Fighter.State.NORMAL
+	var front_done := false
+	for id: int in kickoff_spots:
+		if sim.gone.has(id) or not sim.fighters.has(id):
+			continue
+		var team := int(sim.teams.get(id, 0))
+		var spot: Vector3 = kickoff_spots[id]
+		if team == kicker and not front_done:
+			front_done = true
+			spot = Vector3((2 * team - 1) * Rules.GONG_KICKOFF_GAP, 0.0, 0.0)
+		var cooldown := (sim.fighters[id] as Fighter).sig_cooldown
+		sim.respawn(id, spot, false)
+		var f: Fighter = sim.fighters[id]
+		f.sig_cooldown = cooldown
+		f.respawn_protection = 0.0
+		f.facing = Vector2(-signf(spot.x), 0.0) if not is_zero_approx(spot.x) else f.facing
+	kickoff = Rules.GONG_KICKOFF_TIME
+	sim.events.append({"t": "gong_set", "team": kicker})
+
+
+# --- Each Signature's way with the ball ----------------------------------------
+
+## Runs after every fighter's move this tick: a carried ball follows its
+## carrier, and each Signature that touched the ball this tick does its thing
+## (Rules.GONG_HORN_REACH and the rest). Strikes that already reached the ball
+## this tick are overridden by the Signature's own shot.
+func _signature_ball(sim: RoundSim) -> void:
+	if holder != NOBODY:
+		var h: Fighter = sim.fighters.get(holder)
+		if h == null or not h.is_in() or h.state == Fighter.State.KNOCKBACK or (ball.hit_this_tick and not ball.pinned) \
+				or not _still_carrying(h):
+			_let_go()
+	for f: Fighter in sim.fighters.values():
+		if not f.is_in() or f.state == Fighter.State.KNOCKBACK:
+			continue
+		var s := f.signature()
+		match f.sig_kind():
+			"dash":
+				if s.has("stomp_range"):
+					_iron_wall(sim, f, s)
+			"strike":
+				if s.has("puddle_at") and f.sig_impact:
+					_trumpet(sim, f, s)
+			"bounce":
+				if f.bounce_landed >= 0:
+					_pounce(sim, f, s)
+			"flurry":
+				_pouch(sim, f, s)
+			"dance":
+				if f.is_dancing():
+					_dance(sim, f)
+			"burrow":
+				if f.sig_impact and _near(f, float(s["range"])):
+					_kick(sim, f, Vector3.UP * Rules.GONG_CHORD_POP.y + _ahead(f, Rules.GONG_CHORD_POP.x))
+			"buff":
+				if bool(s.get("cheese", false)):
+					_scurry(f)
+			"flap":
+				if bool(s.get("glide", false)):
+					_glide(sim, f)
+	if holder != NOBODY:
+		_carry(sim.fighters[holder] as Fighter)
+
+
+func _still_carrying(f: Fighter) -> bool:
+	match hold_kind:
+		"feet":
+			return f.sig_buff > 0.0 and (f.state == Fighter.State.NORMAL or f.state == Fighter.State.CHARGING)
+	return f.state == Fighter.State.SIGNATURE
+
+
+func _iron_wall(sim: RoundSim, f: Fighter, s: Dictionary) -> void:
+	if f.state != Fighter.State.SIGNATURE:
+		return
+	if f.is_stomping():
+		if f.sig_impact and (holder == f.id or _near(f, float(s["stomp_range"]))):
+			_kick(sim, f, _ahead(f, Rules.GONG_STOMP_LOB.x) + Vector3.UP * Rules.GONG_STOMP_LOB.y)
+	elif holder == NOBODY and not ball.hit_this_tick and _in_front(f, Rules.GONG_HORN_REACH):
+		_hold(f, "horn")
+
+
+func _trumpet(sim: RoundSim, f: Fighter, s: Dictionary) -> void:
+	var d := _flat_to_ball(f)
+	if d.length() > Rules.GONG_TRUMPET_RANGE + Rules.GONG_BALL_RADIUS or ball.pos.y > Rules.SWING_MAX_HEIGHT_DIFF:
+		return
+	if d.length() > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > float(s["arc"]) * 0.5:
+		return
+	_kick(sim, f, _ahead(f, Rules.GONG_TRUMPET_SPEED))
+
+
+func _pounce(sim: RoundSim, f: Fighter, s: Dictionary) -> void:
+	var hops: Array = s["hops"]
+	var i := f.bounce_landed
+	if not _near(f, float((hops[i] as Dictionary)["range"])):
+		return
+	var v := Rules.GONG_POUNCE_VOLLEY if i == hops.size() - 1 else Rules.GONG_POUNCE_POP
+	_kick(sim, f, _ahead(f, v.x) + Vector3.UP * v.y)
+
+
+func _pouch(sim: RoundSim, f: Fighter, s: Dictionary) -> void:
+	if f.state != Fighter.State.SIGNATURE:
+		return
+	var blows: Array = s["blows"]
+	if f.flurry_blow == blows.size() - 1:
+		var kick: Dictionary = blows[f.flurry_blow]
+		if holder == f.id or _near(f, float(kick["range"])):
+			_kick(sim, f, _ahead(f, Rules.GONG_POUCH_KICK.x) + Vector3.UP * Rules.GONG_POUCH_KICK.y)
+	elif holder == NOBODY and not ball.hit_this_tick and f.state_time < float((blows.back() as Dictionary)["at"]) \
+			and _in_front(f, Rules.GONG_POUCH_REACH):
+		_hold(f, "pouch")
+
+
+func _dance(sim: RoundSim, f: Fighter) -> void:
+	var d := _flat_to_ball(f)
+	if d.length() > f.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.GONG_DANCE_PAD or ball.pos.y > Rules.SWING_MAX_HEIGHT_DIFF:
+		return
+	var out := d.normalized() if d.length() > 0.01 else f.facing
+	if Vector2(ball.vel.x, ball.vel.z).dot(out) > Rules.GONG_DANCE_SPEED * Rules.GONG_DANCE_LEAVING:
+		return  # already spun off
+	var dir := (out + f.facing).normalized() if (out + f.facing).length() > 0.1 else out
+	_kick(sim, f, Vector3(dir.x, 0.0, dir.y) * Rules.GONG_DANCE_SPEED)
+	ball.curve = Rules.GONG_CURVE * Rules.GONG_DANCE_CURVE
+	ball.curve_time = Rules.GONG_CURVE_TIME
+
+
+func _scurry(f: Fighter) -> void:
+	if holder == NOBODY and f.sig_buff > 0.0 and not ball.hit_this_tick \
+			and (f.state == Fighter.State.NORMAL or f.state == Fighter.State.CHARGING) \
+			and _near(f, f.stat("radius") + Rules.GONG_GLUE_REACH) and ball.pos.y < Rules.PROP_CONTACT_HEIGHT:
+		_hold(f, "feet")
+
+
+func _glide(sim: RoundSim, f: Fighter) -> void:
+	if f.sig_impact:
+		if holder == f.id or _near(f, Rules.UMBRELLA_WHACK_RANGE):
+			_kick(sim, f, _ahead(f, Rules.GONG_UMBRELLA_DROP.x) + Vector3.UP * Rules.GONG_UMBRELLA_DROP.y)
+	elif holder == NOBODY and not ball.hit_this_tick and f.state == Fighter.State.SIGNATURE and f.is_gliding() \
+			and _flat_to_ball(f).length() < Rules.GONG_UMBRELLA_REACH \
+			and ball.pos.y <= f.pos.y + Rules.GONG_UMBRELLA_HANG.x:
+		_hold(f, "umbrella")
+
+
+## Puts a carried ball where its carrier holds it, moving with it.
+func _carry(f: Fighter) -> void:
+	var r := f.stat("radius") + Rules.GONG_BALL_RADIUS
+	var dir := f.facing
+	var y := 0.0
+	var moving := Vector2(f.vel.x, f.vel.z)
+	match hold_kind:
+		"horn":
+			y = Rules.GONG_HORN_HEIGHT
+		"pouch":
+			r = f.stat("radius") + Rules.GONG_BALL_RADIUS * 0.5
+			y = Rules.GONG_POUCH_HEIGHT
+		"feet":
+			moving = f.walk_vel
+			if moving.length_squared() > 0.01:
+				dir = moving.normalized()
+		"umbrella":
+			r = Rules.GONG_UMBRELLA_HANG.x
+			y = maxf(0.0, f.pos.y - Rules.GONG_UMBRELLA_HANG.y)
+	var at := Vector2(f.pos.x, f.pos.z) + dir * (r + Rules.GONG_CARRY_GAP)
+	ball.pos = Vector3(at.x, y, at.y)
+	ball.vel = Vector3(moving.x, 0.0, moving.y)
+	ball.curve_time = 0.0
+	ball.pinned = true
+
+
+func _hold(f: Fighter, kind: String) -> void:
+	holder = f.id
+	hold_kind = kind
+	ball.state = Fighter.State.NORMAL
+
+
+func _let_go() -> void:
+	holder = NOBODY
+	hold_kind = ""
+
+
+## The Signature's own shot: the ball leaves at exactly this velocity.
+func _kick(sim: RoundSim, f: Fighter, velocity: Vector3) -> void:
+	_let_go()  # whoever carried it, the shot takes it
+	ball.vel = velocity
+	var flat := Vector2(ball.vel.x, ball.vel.z).limit_length(Rules.GONG_SIG_SHOT_MAX)
+	ball.vel.x = flat.x
+	ball.vel.z = flat.y
+	ball.state = Fighter.State.KNOCKBACK
+	ball.state_time = 0.0
+	ball.pinned = false
+	ball.hit_this_tick = true
+	ball.curve = 0.0
+	ball.curve_time = 0.0
+	sim.events.append({"t": "gong_ball_hit", "by": f.id, "x": ball.pos.x, "z": ball.pos.z, "sig": f.sig_kind()})
+
+
+func _flat_to_ball(f: Fighter) -> Vector2:
+	return Vector2(ball.pos.x - f.pos.x, ball.pos.z - f.pos.z)
+
+
+func _ahead(f: Fighter, speed: float) -> Vector3:
+	return Vector3(f.facing.x, 0.0, f.facing.y) * speed
+
+
+## Whether the ball is within reach (m, from the fighter's middle, to the
+## ball's edge) and at about its height.
+func _near(f: Fighter, reach: float) -> bool:
+	return _flat_to_ball(f).length() <= reach + Rules.GONG_BALL_RADIUS \
+		and absf(ball.pos.y - f.pos.y) <= Rules.SWING_MAX_HEIGHT_DIFF
+
+
+## Whether the ball is in front of the fighter, within reach of its edge, low.
+func _in_front(f: Fighter, reach: float) -> bool:
+	var d := _flat_to_ball(f)
+	return d.length() <= f.stat("radius") + Rules.GONG_BALL_RADIUS + reach and d.dot(f.facing) > 0.0 \
+		and ball.pos.y < Rules.GONG_PICKUP_HEIGHT
+
+
+## Keeps the ball inside the rails and end walls.
+func _confined(pos: Vector3) -> Vector3:
+	var half := Rules.GONG_FIELD_HALF - Vector2.ONE * Rules.GONG_BALL_RADIUS
+	return Vector3(clampf(pos.x, -half.x, half.x), pos.y, clampf(pos.z, -half.y, half.y))
+
+
+## The client's view: the ball, then the score and the match_clock.
 func to_array() -> Array:
-	return [ball.pos.x, ball.pos.z, ball.vel.x, ball.vel.z, ball.pos.y]
+	return [ball.pos.x, ball.pos.z, ball.vel.x, ball.vel.z, ball.pos.y,
+		int(score[0]), int(score[1]), match_clock, celebrate, kickoff, kicker]
 
 
 func apply_array(a: Array) -> void:
@@ -82,3 +480,9 @@ func apply_array(a: Array) -> void:
 		return
 	ball.pos = Vector3(a[0], float(a[4]) if a.size() > 4 else 0.0, a[1])
 	ball.vel = Vector3(a[2], 0.0, a[3])
+	if a.size() > 10:
+		score = [int(a[5]), int(a[6])]
+		match_clock = float(a[7])
+		celebrate = float(a[8])
+		kickoff = float(a[9])
+		kicker = int(a[10])

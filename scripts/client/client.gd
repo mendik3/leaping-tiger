@@ -39,6 +39,21 @@ const BOSS_CAMERA_NEAR := 1.25
 const BOSS_CAMERA_FAR := 1.85
 const BOSS_CAMERA_DRIFT := 0.35
 const BOSS_CAMERA_MARGIN := 3.5
+
+## Gong Golf's broadcast camera: from GONG_CAMERA_POS's direction, as near as
+## frames the ball and every fighter on the pitch (GONG_CAM_PAD m round them),
+## between GONG_CAM_NEAR and GONG_CAM_FAR m away, easing at GONG_CAM_EASE.
+## Padding (m) beyond the action: GONG_CAM_PAD across (room for name tags),
+## GONG_CAM_PAD_FAR on the far side (under the HUD's portraits and plaque) and
+## GONG_CAM_PAD_NEAR on the near side. With the ball within GONG_CAM_GONG_NEAR
+## m of an end, that gong is framed too.
+const GONG_CAM_NEAR := 24.0
+const GONG_CAM_FAR := 56.0
+const GONG_CAM_PAD := 5.0
+const GONG_CAM_PAD_FAR := 5.5
+const GONG_CAM_PAD_NEAR := 1.5
+const GONG_CAM_GONG_NEAR := 12.0
+const GONG_CAM_EASE := 4.0
 ## The victory camera: where it sits relative to the Round's winner, what it
 ## looks at, and how long it takes to ease in (and back out).
 const VICTORY_CAM_OFFSET := Vector3(0, 5.4, 6.8)
@@ -95,6 +110,8 @@ var _gallery_near: float = 99.0  ## --anim-gallery: how far the pretend nearest 
 var _own_prev: Vector3 = Vector3.ZERO  ## the own fighter's predicted position before the last physics tick
 var _own_err: Vector3 = Vector3.ZERO  ## a server correction of the own fighter, eased away rather than snapped
 var _course_camera_x := INF
+var _gong_cam_look := Vector3.INF  ## Gong Golf camera: where it looks, eased
+var _gong_cam_distance := GONG_CAM_FAR
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
 var _shots_taken: int = 0
@@ -124,7 +141,7 @@ var _arena_view: ArenaView = null
 var _backdrop: Backdrop  ## sky, fog and the misty bamboo valley around the arena
 var _arena_id: String = ""
 var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict the own fighter
-## Boss Rush (ADR 0013): the Boss drawn from the snapshot's "boss", while there is one.
+## Boss Rush (ADR 0014): the Boss drawn from the snapshot's "boss", while there is one.
 var _boss_view: BossView = null
 var _boss_hud: BossHud
 ## Boss Rush: where the camera frames the fight (centre on the floor, and how
@@ -817,7 +834,12 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			if int(data["mw"]) != RoundSim.NO_WINNER:
 				_music.victory()
 			else:
-				_music.duck(2.0)
+				_music.duck(Rules.GONG_CELEBRATE_TIME)
+		"gong_trap":
+			_sfx.play("parry", -4.0, 1.15)
+			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), 0.5))
+		"gong_kickoff":
+			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start", -3.0)  # the referee restarts play
 
 
 ## The Round's winner starts its victory dance and its jingle (look and sound only).
@@ -1623,15 +1645,59 @@ func _place_camera(jitter: Vector3) -> void:
 		at_x = clampf(at_x, -limit, limit)
 		_course_camera_x = at_x if is_inf(_course_camera_x) else lerpf(_course_camera_x, at_x, 1.0 - exp(-7.0 * _anim_dt))
 		follow.x = _course_camera_x
-	var look_home := CAMERA_LOOK + follow
+	var base_look := CAMERA_LOOK + follow
 	if _boss_view != null:
 		_frame_boss_fight()
 		home = _boss_cam_at + CAMERA_POS * _boss_cam_zoom
-		look_home = _boss_cam_at + CAMERA_LOOK
+		base_look = _boss_cam_at + CAMERA_LOOK
 		follow = Vector3.ZERO
+	elif golf and not _hazard is GolfFu:
+		_frame_pitch()
+		base_look = _gong_cam_look
+		home = _gong_cam_look + GONG_CAMERA_POS.normalized() * _gong_cam_distance
 	var at := (home + follow).lerp(_cam_focus + VICTORY_CAM_OFFSET, b)
-	var look := look_home.lerp(_cam_focus + VICTORY_CAM_LOOK, b)
+	var look := base_look.lerp(_cam_focus + VICTORY_CAM_LOOK, b)
 	_camera.look_at_from_position(at + jitter, look + jitter)
+
+
+## Eases the Gong Golf camera toward framing the ball and every fighter on
+## the pitch, as near as that allows.
+func _frame_pitch() -> void:
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	var spots: Array[Vector3] = []
+	var ball := _arena_view.get_node_or_null("GongBall") as Node3D if _arena_view != null else null
+	var half := Rules.GONG_FIELD_HALF
+	if ball != null:
+		spots.append(ball.global_position)
+		if half.x - absf(ball.global_position.x) < GONG_CAM_GONG_NEAR:
+			spots.append(Vector3(signf(ball.global_position.x) * half.x, 0.0, 0.0))  # the gong it is near
+	for id: int in _views:
+		var view := _views[id] as Node3D
+		if view.visible and view.global_position.y > -1.5:
+			spots.append(view.global_position)
+	for p: Vector3 in spots:
+		var flat := Vector2(clampf(p.x, -half.x, half.x), clampf(p.z, -half.y, half.y))
+		lo = lo.min(flat)
+		hi = hi.max(flat)
+	if spots.is_empty():
+		lo = -half
+		hi = half
+	lo -= Vector2(GONG_CAM_PAD, GONG_CAM_PAD_FAR)
+	hi += Vector2(GONG_CAM_PAD, GONG_CAM_PAD_NEAR)
+	var aspect := maxf(0.1, get_viewport().get_visible_rect().size.aspect())
+	var tan_v := tan(deg_to_rad(_cam_fov) * 0.5)
+	var tilt := GONG_CAMERA_POS.normalized().y  # the ground's depth shows foreshortened by this
+	var fit := maxf((hi.x - lo.x) * 0.5 / (tan_v * aspect), (hi.y - lo.y) * 0.5 * tilt / tan_v)
+	var distance := clampf(fit, GONG_CAM_NEAR, GONG_CAM_FAR)
+	var middle := (lo + hi) * 0.5
+	var look := Vector3(middle.x, 0.0, middle.y)
+	var blend := 1.0 - exp(-GONG_CAM_EASE * _anim_dt)
+	if _gong_cam_look == Vector3.INF:
+		_gong_cam_look = look
+		_gong_cam_distance = distance
+	_gong_cam_look = _gong_cam_look.lerp(look, blend)
+	_gong_cam_distance = lerpf(_gong_cam_distance, distance, blend)
 
 
 ## Boss Rush: eases the camera to frame every fighter in the Round, the Boss
@@ -3960,6 +4026,7 @@ func _rod(club: Node3D, mat: Material, z_near: float, z_far: float, r_near: floa
 ## Swap in the look and hazard of another arena (a new round can change it).
 func _set_arena(id: String) -> void:
 	_course_camera_x = INF
+	_gong_cam_look = Vector3.INF
 	_arena_id = Rules.clean_arena(id)
 	_hazard = Hazard.make(_arena_id)
 	if _arena_view != null:
@@ -4474,7 +4541,11 @@ func _update_hud() -> void:
 		if _balance_bars.has(id):
 			var gauge: BalanceGauge = _balance_bars[id]
 			var out := int(fa[9]) == Fighter.State.FALLING or int(fa[9]) == Fighter.State.OUT
-			var respawn_delay := Rules.GOLF_FU_RESPAWN_TIME if _hazard is GolfFu else Rules.STOCK_RESPAWN_TIME
+			var respawn_delay := Rules.STOCK_RESPAWN_TIME
+			if _hazard is GolfFu:
+				respawn_delay = Rules.GOLF_FU_RESPAWN_TIME
+			elif _hazard is GongGolf:
+				respawn_delay = Rules.GONG_RESPAWN_TIME
 			var return_in := ceili(maxf(0.0, respawn_delay - (ft - float(ringouts[id])) - 0.0001)) if ringouts.has(id) else 0
 			gauge.show_seal = not latest.has("boss")  # Boss Rush: the team pool shows instead
 			gauge.set_stocks(int(stock_counts.get(id, -1)), return_in)
@@ -4505,6 +4576,9 @@ func _update_hud() -> void:
 	elif golf:
 		var score: Array = latest.get("tws", [0, 0])
 		twist = "Red %d   ·   Jade %d" % [int(score[0]), int(score[1])]
+		if ringouts.has(my_id):
+			var back := ceili(maxf(0.0, Rules.GONG_RESPAWN_TIME - (ft - float(ringouts[my_id]))))
+			twist += "   ·   Back in %d" % back
 	elif _twists.kind != "":
 		twist = "%s  %ds" % [Rules.TWISTS[_twists.kind]["title"], ceili(_twists.time_left)]
 	var arena_title := "Gong Golf" if golf else String(Rules.ARENAS.get(_arena_id, {"title": "Dojo"})["title"])
@@ -4512,7 +4586,11 @@ func _update_hud() -> void:
 		arena_title = String(Rules.GOLF_FU_COURSES[_arena_id]["title"])
 	elif not boss.is_empty():
 		arena_title = String(Rules.boss_of_arena(_arena_id).get("arena_title", arena_title))
-	_plaque.set_info(rn, arena_title, int(ft),
+	var pitch := _hazard as GongGolf if golf and not battle_golf else null
+	var shown_secs := int(ft)
+	if pitch != null:
+		shown_secs = ceili(pitch.time_left() - 0.01)  # the match clock counts down, to 0:00
+	_plaque.set_info(rn, arena_title, shown_secs,
 		bool(latest["sd"]), twist, battle_golf)
 	match ph:
 		RoundSim.Phase.COUNTDOWN when bool(latest.get("pr", false)):
@@ -4521,7 +4599,8 @@ func _update_hud() -> void:
 			_banner.show_round("BOSS RUSH", "猪", "Bait its charge into a stump, then strike while it is stunned!",
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when golf:
-			_banner.show_round("GONG GOLF", "锣", "Hit the other team's gong. First to 3.", ceili(Rules.COUNTDOWN - pt))
+			_banner.show_round("GONG GOLF", "锣", "Ring the other team's gong. Most gongs in %d minutes wins." \
+				% roundi(Rules.GONG_MATCH_TIME / 60.0), ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when battle_golf:
 			_banner.show_round(arena_title.to_upper(), UiStyle.numeral(rn), "Race to the cup. Shove rivals off.", ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN:
@@ -4529,6 +4608,16 @@ func _update_hud() -> void:
 			var final := point.size() >= 2
 			_banner.show_round("FINAL ROUND" if final else "ROUND %d" % rn, "决" if final else UiStyle.numeral(rn),
 				"Match point: %s" % point[0] if point.size() == 1 else "", ceili(Rules.COUNTDOWN - pt))
+		RoundSim.Phase.FIGHT when pitch != null:
+			if pitch.celebrate > 0.0 and pitch.kicker != Rules.NO_TEAM:
+				var scorer := 1 - pitch.kicker
+				_banner.show_result(TeamStyle.team_name(scorer), TeamStyle.color(scorer), "rings the gong!", "锣", false)
+			elif pitch.kickoff > 0.0:
+				_banner.show_round("KICKOFF", "锣", "Red %d  ·  Jade %d" % [int(pitch.score[0]), int(pitch.score[1])], 0)
+			elif bool(latest["sd"]) and pitch.match_clock - Rules.GONG_MATCH_TIME < 2.0:
+				_banner.show_sudden_death("GOLDEN GONG", "锣")
+			else:
+				_banner.clear()
 		RoundSim.Phase.FIGHT:
 			if bool(latest["sd"]) and ft - Rules.SUDDEN_DEATH_AT < 2.0:
 				_banner.show_sudden_death()

@@ -1,6 +1,6 @@
 class_name GroveShrine
 extends Hazard
-## Bamboo Grove shrine: the Giant Boar's arena in Boss Rush (ADR 0013), a big
+## Bamboo Grove shrine: the Giant Boar's arena in Boss Rush (ADR 0014), a big
 ## mossy clearing with solid cut-bamboo Stumps (Rules.STUMP_SPOTS) spread round
 ## its outer ring. Fighters cannot walk, dodge or fly through a stump, but it
 ## is low, so a Swing passes over it. The boar (BoarBoss) Crashes into a stump
