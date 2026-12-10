@@ -29,6 +29,7 @@ const STYLES := {
 	"mouse": ["Saffron Spark", Color("ffbd28"), Color("ffffa6"), 5.2],
 	"frog": ["Lily Skipper", Color("44bd94"), Color("bdf8dd"), 1.5],
 	"duck": ["Paper Gale", Color("e54c45"), Color("fff3cf"), 5.8],
+	"unicorn": ["Heartbreaker", Color("f0559f"), Color("ffd1ec"), 0.0],
 }
 
 ## How each element trails and what it sheds.
@@ -60,6 +61,8 @@ const ELEMENTS := {
 		"tints": ["bdf8dd", "6fd6b0", "ffffff"]},
 	"duck": {"trail": 0.36, "wisps": 2, "ink": "3a0d0a", "bits": "paper", "rate": 18.0, "aura": 1.9,
 		"tints": ["fff3cf", "e54c45", "f7d9a0"]},
+	"unicorn": {"trail": 0.4, "wisps": 2, "ink": "4a0f3a", "bits": "twinkle", "rate": 26.0, "aura": 2.0,
+		"tints": ["ffffff", "ffd1ec", "ff8cc6", "c6adf1"]},
 }
 
 const SHOT_Y := 0.85  ## the Art's centre above the floor
@@ -72,8 +75,8 @@ const BOOST_STEPS := 4  ## boosts that still change the look
 const GOLD := Color("ffd24a")
 ## Per particle kind: how fast it falls (negative rises) and how quickly the air slows it.
 const BIT_GRAVITY := {"leaf": 1.6, "petal": 1.2, "paper": 1.4, "drop": 9.0, "spark": 8.0, "rain": 0.0,
-	"ember": -1.0, "puff": -0.4, "note": -0.6}
-const BIT_DRAG := {"leaf": 3.0, "petal": 3.0, "paper": 3.0, "puff": 4.0, "note": 1.5, "ember": 2.0}
+	"ember": -1.0, "puff": -0.4, "note": -0.6, "twinkle": -0.3}
+const BIT_DRAG := {"leaf": 3.0, "petal": 3.0, "paper": 3.0, "puff": 4.0, "note": 1.5, "ember": 2.0, "twinkle": 2.5}
 const FLAT := 1.0  ## Kit glow flag: lit evenly and bright, no toon shading
 
 static var _toon: ShaderMaterial
@@ -371,6 +374,13 @@ func _animate(s: Shot, delta: float) -> void:
 				_burst(s, 5, 2.0, Vector3(0, -0.6, 0))
 		"duck":
 			(art.get_node("Tilt/Spin") as Node3D).rotation.y = t * 13.0
+		"unicorn":
+			# A heartbeat (a double thump), a rocking roll, the sparkles circling it.
+			var beat := fmod(t * 2.4, 1.0)
+			var thump := exp(-pow((beat - 0.1) / 0.06, 2.0)) + 0.6 * exp(-pow((beat - 0.32) / 0.06, 2.0))
+			(art.get_node("Gem") as Node3D).scale = Vector3.ONE * (1.0 + 0.16 * thump)
+			art.rotation.z = 0.2 * sin(t * 5.0)
+			(art.get_node("Orbit") as Node3D).rotation.y = t * 8.0
 
 
 # --- Trail, particles and splashes -------------------------------------------
@@ -505,6 +515,10 @@ func _emit(s: Shot, speed := 1.0, offset := Vector3.ZERO) -> void:
 		"puff":
 			b.vel = rand * 0.9 * speed
 			b.size = _rng.randf_range(1.1, 2.0)
+		"twinkle":
+			b.vel = rand * 1.1 * speed + Vector3.UP * 0.6
+			b.life = _rng.randf_range(0.45, 0.8)
+			b.spin = _rng.randf_range(-4, 4)
 	s.parts.append(b)
 
 
@@ -1004,6 +1018,8 @@ func _make(animal: String) -> Node3D:
 			_lily_skipper(art, k, ink, light)
 		"duck":
 			_paper_gale(art, ink, main, light)
+		"unicorn":
+			_crystal_heart(art, k, ink, main, light)
 	_add(art, k, "Core", ink)
 	return art
 
@@ -1337,6 +1353,79 @@ func _paper_gale(art: Node3D, ink: Color, main: Color, light: Color) -> void:
 	_add(tilt, u, "Spin", ink)
 
 
+## A pink crystal heart, cut like a gem, lying nearly flat with its point leading:
+## a raised table and bevelled crown on top, a pavilion below, a white-hot glint in
+## it; little four-point sparkles circling round it.
+func _crystal_heart(art: Node3D, k: Kit, ink: Color, main: Color, light: Color) -> void:
+	var gem := Kit.new()
+	var deep := Color("8e1450")
+	var face := Color("ff8ac4")  # the table: a lighter pink, white only where it glints
+	var steps := 28
+	var rim: Array[Vector3] = []  # the girdle, in (x, z): the heart's point toward -Z
+	for i in steps:
+		var a := TAU * i / steps
+		var hx := 16.0 * pow(sin(a), 3.0)
+		var hy := 13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)
+		rim.append(Vector3(hx * 0.03, 0.0, (hy + 2.0) * 0.03))
+	# The heart's centre of mass sits a little behind its middle; the facets meet there.
+	var mid := Vector3(0, 0, 0.07)
+	var top := mid + Vector3(0, 0.22, 0)
+	var bottom := mid + Vector3(0, -0.24, 0)
+	var table: Array[Vector3] = []
+	for p in rim:
+		table.append(mid.lerp(p, 0.5) + Vector3(0, 0.15, 0))
+	for i in steps:
+		var j := (i + 1) % steps
+		# Crown: from the girdle up to the table, flat facets alternating dark and light.
+		var shade := main if i % 2 == 0 else main.lightened(0.22)
+		var n := (table[i] - rim[i]).cross(rim[j] - rim[i]).normalized()
+		if n.y < 0.0:
+			n = -n
+		gem.tri([rim[i], rim[j], table[j]], [n, n, n], [shade, shade, face], 0.35, true)
+		gem.tri([rim[i], table[j], table[i]], [n, n, n], [shade, face, face], 0.35, true)
+		# Table: a light fan up to a slightly domed middle.
+		var nt := (table[j] - table[i]).cross(top - table[i]).normalized()
+		if nt.y < 0.0:
+			nt = -nt
+		var tc := face if i % 3 != 0 else light
+		gem.tri([table[i], table[j], top], [nt, nt, nt], [face, face, tc], 0.5, true)
+		# Pavilion: down to the point underneath, dark.
+		var nb := (rim[j] - rim[i]).cross(bottom - rim[i]).normalized()
+		if nb.y > 0.0:
+			nb = -nb
+		gem.tri([rim[i], rim[j], bottom], [nb, nb, nb], [main, main, deep], 0.2, true)
+	# A glint across the table and a star of light in it.
+	gem.slab(_star(0.16, 0.04, 4), 0.02, _xf(top + Vector3(-0.1, 0.012, -0.06), 0.4), Color.WHITE, Color.WHITE, FLAT, false)
+	gem.blob(top + Vector3(0.12, 0.0, 0.08), Vector3(0.035, 0.012, 0.035), Color.WHITE, Color.WHITE, FLAT, false)
+	_add(art, gem, "Gem", ink, Vector3.ZERO, Vector3(0.15, 0, 0))
+	var orbit := Kit.new()
+	for i in 3:
+		var a := TAU * i / 3.0 + 0.4
+		var at := Vector3(cos(a) * 0.62, 0.08 + 0.1 * sin(a * 2.0), sin(a) * 0.62)
+		var size := 0.13 if i == 0 else 0.09
+		orbit.slab(_star(size, size * 0.3, 4), 0.03, _xf(at, a), Color("ffd1ec"), Color.WHITE, FLAT, true)
+		orbit.slab(_star(size * 0.8, size * 0.24, 4), 0.03, Transform3D(Basis(Vector3.RIGHT, PI / 2.0).rotated(Vector3.UP, a),
+			at), Color("ffd1ec"), Color.WHITE, FLAT, false)
+	_add(art, orbit, "Orbit", ink)
+	# A lilac rim of light under the lobes, as the gem catches the rainbow.
+	for side: float in [-1.0, 1.0]:
+		var arc: Array[Vector3] = []
+		for i in 6:
+			var a := lerpf(0.25, 1.35, i / 5.0)
+			arc.append(Vector3(side * sin(a) * 0.5, -0.03, 0.12 + cos(a) * 0.36))
+		k.tube(arc, _taper(6, 0.0, 0.035, 0.6), Color("b48ce8"), Color("e6d8ff"), 0.6, false, 6)
+
+
+## A star outline round the origin in (x, z): points tips of radius r, valleys of radius inner.
+static func _star(r: float, inner: float, points: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in points * 2:
+		var a := PI * i / points
+		var rad := r if i % 2 == 0 else inner
+		out.append(Vector2(sin(a), -cos(a)) * rad)
+	return out
+
+
 # --- Particle meshes -------------------------------------------------------------
 
 func _bit_mesh(kind: String) -> Mesh:
@@ -1361,6 +1450,9 @@ func _bit_mesh(kind: String) -> Mesh:
 			k.blob(Vector3.ZERO, Vector3(0.05, 0.05, 0.05), w, w, FLAT, false, Basis(), 0.2, 4, 2)
 		"puff":
 			k.blob(Vector3.ZERO, Vector3(0.11, 0.09, 0.11), g, w, 0.0, false, Basis(), 0.2, 8, 5)
+		"twinkle":
+			k.slab(_star(0.12, 0.035, 4), 0.02, Transform3D.IDENTITY, w, w, FLAT, false)
+			k.slab(_star(0.12, 0.035, 4), 0.02, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO), w, w, FLAT, false)
 		"note":
 			k.blob(Vector3.ZERO, Vector3(0.065, 0.045, 0.05), w, w, FLAT, false, Basis(Vector3.BACK, 0.4), 0.2, 8, 4)
 			k.tube([Vector3(0.055, 0, 0), Vector3(0.055, 0.2, 0)], [0.014, 0.014], w, w, FLAT, false, 4)
