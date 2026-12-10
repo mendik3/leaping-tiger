@@ -1,0 +1,229 @@
+{
+ "animal": "unicorn",
+ "attach": [
+  "torso",
+  "head",
+  "wrist_l",
+  "wrist_r"
+ ],
+ "club": {
+  "held": false,
+  "horn": "horn",
+  "horn_axis": [
+   0.0,
+   0.7413,
+   -0.6712
+  ],
+  "horn_length": 0.64,
+  "horn_tip": "horn_tip",
+  "reach": 1.9
+ },
+ "club_tris": 0,
+ "face": {
+  "aim": [
+   0.0,
+   2.4,
+   -6.0
+  ],
+  "brow": "lash",
+  "brow_up": 0.25,
+  "brow_w": 0.85,
+  "c": [
+   0.0,
+   1.7,
+   -0.72
+  ],
+  "glint": 1.6,
+  "hr": 0.462,
+  "iris": "8a55c9",
+  "lid": 0.0,
+  "lid_mat": "fur_coat",
+  "look": [
+   0.0,
+   0.0
+  ],
+  "out": 0.8259,
+  "round": 0.88,
+  "size": 0.25,
+  "skin": "fur_coat",
+  "spread": 0.4,
+  "tilt": [
+   -0.12,
+   0.22
+  ],
+  "up": 0.2
+ },
+ "flat": [],
+ "fur": [
+  "fur_coat",
+  "muzzle",
+  "silk",
+  "trim"
+ ],
+ "h": 2.06,
+ "head_top": 2.3792,
+ "horn_top": 2.4912,
+ "mouth": {
+  "lip": "muzzle",
+  "n": [
+   0.0,
+   -0.42,
+   -0.9075
+  ],
+  "p": [
+   0.0,
+   1.3536,
+   -1.2768
+  ],
+  "rest": "smile",
+  "tongue": "e8798f",
+  "w": 0.1386
+ },
+ "prance": {
+  "gait": {
+   "arm": [
+    1.1,
+    1.2
+   ],
+   "bob": [
+    0.1,
+    0.16
+   ],
+   "duty": [
+    0.42,
+    0.32
+   ],
+   "lean": [
+    -0.05,
+    0.0
+   ],
+   "lift": [
+    0.75,
+    0.9
+   ],
+   "out": 0.0,
+   "reach": [
+    0.7,
+    0.85
+   ],
+   "roll": [
+    0.03,
+    0.03
+   ],
+   "shift": [
+    0.02,
+    0.02
+   ],
+   "spread": 1.0,
+   "squash": [
+    0.05,
+    0.08
+   ],
+   "style": "trot",
+   "turn": 0.0,
+   "twist": [
+    0.06,
+    0.05
+   ]
+  },
+  "note": "Walks ~15% faster (Prance): the cycle's cadence follows ground speed, so the same stride just runs quicker.",
+  "persona": {
+   "bounce": [
+    0.015,
+    2.2
+   ],
+   "club": [
+    0.0,
+    0.0
+   ],
+   "guard": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "lean": -0.06,
+   "low": 0.0,
+   "spring": 1.3,
+   "stagger": 0.0,
+   "sway": 0.04,
+   "tempo": 0.95,
+   "wide": 0.0
+  },
+  "trot": "diagonal pairs: leg_l with arm_r, leg_r with arm_l; forelegs lift high (up to 1.1 rad forward, +0.2 m) with a hang at the top, hind legs lower (0.6 rad, +0.1 m); two bounces a cycle with a flight between, chin up, tail and mane bouncing. prance_frame() in art/blender/fighters/unicorn.py has the exact numbers."
+ },
+ "quadruped": {
+  "arm_l": "foreleg_l",
+  "arm_r": "foreleg_r",
+  "club": "horn",
+  "leg_l": "hindleg_l",
+  "leg_r": "hindleg_r"
+ },
+ "r": 0.55,
+ "rig": [
+  "arm_l",
+  "arm_r",
+  "leg_l",
+  "leg_r",
+  "horn"
+ ],
+ "rig_meta": {
+  "horn": {
+   "axis": [
+    0.0,
+    0.7413,
+    -0.6712
+   ],
+   "length": 0.64,
+   "tip": [
+    0.0,
+    0.4744,
+    -0.4296
+   ]
+  }
+ },
+ "sash_built": true,
+ "tris": 16822,
+ "variant": "diva",
+ "wiggles": {
+  "wiggle_mane": {
+   "amp": 0.08,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.3
+  },
+  "wiggle_sash": {
+   "amp": 0.12,
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "kind": "sway",
+   "speed": 1.7
+  },
+  "wiggle_sparkle": {
+   "amp": 0.6,
+   "axis": [
+    0.0,
+    0.7413,
+    -0.6712
+   ],
+   "kind": "sway",
+   "speed": 0.9
+  },
+  "wiggle_tail": {
+   "amp": 0.3,
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "kind": "sway",
+   "speed": 1.6
+  }
+ }
+}

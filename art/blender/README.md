@@ -13,6 +13,8 @@ art/blender/
   build_fighter.py     the runner: builds every variant, saves .blend, exports .glb + .rig.json, renders
   review_sheet.py      composes labelled review sheets (PNG) from renders, headless
   fighters/<animal>.py one script per Fighter: its parts, variants and Club
+  unicorn_review.py    Princess Sparkle (four legs, the horn is her Club): her renders and the keyed trot
+  projectile_review.py renders halfway-charge projectiles exported by tools/projectile_export.gd
   <animal>_<variant>.blend   the saved sources (generated; rebuild rather than edit)
 assets/fighters/
   <animal>.glb, <animal>_<variant>.glb   the body (first variant has no suffix)
