@@ -84,7 +84,7 @@ func _draw() -> void:
 	var font := UiStyle.brush_font()
 	var text := "OUT" if _out else "%d%%" % roundi(_value)
 	var fs := 30
-	var pending := _out and _stocks > 0
+	var pending := _out and (_stocks > 0 or _respawn_seconds > 0)
 	if pending:
 		text = "BACK IN %d" % _respawn_seconds if _respawn_seconds > 0 else "RETURNING"
 		fs = UiStyle.fit_size(font, text, 19, SIZE - 2.0, 12)
@@ -105,19 +105,20 @@ func _draw() -> void:
 		UiStyle.draw_centred(self, UiStyle.display_font(), seal, str(_stocks), 25, rim, UiStyle.INK, 3)
 	# Round wins beneath: a row of small seals, cinnabar once won, empty
 	# outlines still to win; then the name on its own line, shrunk to fit.
-	var pip := 7.0
-	var gap := 6.0
-	var row_w := Rules.WINS_TO_MATCH * pip * 2.0 + (Rules.WINS_TO_MATCH - 1) * gap
-	for k in Rules.WINS_TO_MATCH:
-		var pc := Vector2(size.x * 0.5 - row_w * 0.5 + pip + k * (pip * 2.0 + gap), SIZE + 20.0)
-		if k < wins:
-			UiStyle.draw_art(self, "seal", pc, Vector2.ONE * pip * 2.4, Color(UiStyle.INK, 0.6), 0.0)
-			UiStyle.draw_art(self, "seal", pc, Vector2.ONE * pip * 2.0, UiStyle.LACQUER_HOT, -6.0 + 5.0 * k)
-		else:
-			var box := Rect2(pc - Vector2.ONE * pip * 0.8, Vector2.ONE * pip * 1.6)
-			draw_rect(box, Color(UiStyle.INK, 0.55))
-			draw_rect(box, Color(UiStyle.GOLD, 0.75), false, 1.5)
+	if wins >= 0:
+		var pip := 7.0
+		var gap := 6.0
+		var row_w := Rules.WINS_TO_MATCH * pip * 2.0 + (Rules.WINS_TO_MATCH - 1) * gap
+		for k in Rules.WINS_TO_MATCH:
+			var pc := Vector2(size.x * 0.5 - row_w * 0.5 + pip + k * (pip * 2.0 + gap), SIZE + 20.0)
+			if k < wins:
+				UiStyle.draw_art(self, "seal", pc, Vector2.ONE * pip * 2.4, Color(UiStyle.INK, 0.6), 0.0)
+				UiStyle.draw_art(self, "seal", pc, Vector2.ONE * pip * 2.0, UiStyle.LACQUER_HOT, -6.0 + 5.0 * k)
+			else:
+				var box := Rect2(pc - Vector2.ONE * pip * 0.8, Vector2.ONE * pip * 1.6)
+				draw_rect(box, Color(UiStyle.INK, 0.55))
+				draw_rect(box, Color(UiStyle.GOLD, 0.75), false, 1.5)
 	var nf := UiStyle.body_font()
 	var nfs := UiStyle.fit_size(nf, player_name, 17, size.x, 11)
-	UiStyle.draw_centred(self, nf, Vector2(size.x * 0.5, SIZE + 44.0), player_name, nfs,
+	UiStyle.draw_centred(self, nf, Vector2(size.x * 0.5, SIZE + (44.0 if wins >= 0 else 21.0)), player_name, nfs,
 		Color(0.6, 0.6, 0.6) if _out else colour.lightened(0.25), Color(UiStyle.INK, 0.9), 6)

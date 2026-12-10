@@ -18,6 +18,7 @@ var arena_radius: float = Rules.ARENA_RADIUS
 var sudden_death: bool = false
 var ringout_times: Dictionary = {}  ## int id -> fight_time of the ring-out
 var stocks: Dictionary = {}  ## fighter id -> Stocks left, including the current life
+var boss: BossEncounter
 var hazard: Hazard = Hazard.new()  ## this round's arena hazard; hazard.arena_id names the arena
 var twists: Twists = Twists.new()  ## random happenings; off unless the Room turns them on
 var winner: int = NO_WINNER
@@ -72,7 +73,10 @@ var _lashed: Dictionary = {}  ## frog id -> id of the fighter its tongue caught,
 
 
 ## entries: [{"id": int, "animal": String}, ...]
-func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count := 1) -> void:
+func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count := 1, encounter := 0, reserves := 0) -> void:
+	if encounter > 0:
+		boss = BossEncounter.new()
+		boss.setup(encounter, entries.size(), reserves)
 	hazard = Hazard.make(arena_id)
 	if hazard is GongGolf:
 		arena_radius = Rules.GONG_ARENA_RADIUS
@@ -82,7 +86,9 @@ func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count :
 		var f := Fighter.new()
 		f.id = int(e["id"])
 		f.set_animal(String(e["animal"]))
-		if int(e.get("team", Rules.NO_TEAM)) != Rules.NO_TEAM:
+		if boss != null:
+			teams[f.id] = 0
+		elif int(e.get("team", Rules.NO_TEAM)) != Rules.NO_TEAM:
 			teams[f.id] = int(e["team"])
 		f.pos = _spawn_position(i, n, f.id)
 		f.facing = Vector2(-f.pos.x, -f.pos.z).normalized()
@@ -94,6 +100,9 @@ func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count :
 
 
 func _spawn_position(i: int, count: int, id: int) -> Vector3:
+	if boss != null:
+		var x := (float(i) - (count - 1) * 0.5) * 1.65
+		return Vector3(x, 0.0, 3.15)
 	if hazard.arena_id == Rules.MODE_GONG_GOLF:
 		var team := int(teams.get(id, 0))
 		var lane := 0
@@ -137,6 +146,8 @@ func step(inputs: Dictionary) -> void:
 		var f: Fighter = fighters[id]
 		if f.is_in():
 			f.pos = hazard.resolve_solid(f.pos, f.stat("radius"))
+			if boss != null:
+				f.pos = boss.resolve_stumps(f.pos, f.stat("radius"))
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
@@ -162,7 +173,11 @@ func step(inputs: Dictionary) -> void:
 	twists.round_step(self)
 	_record_ringouts()
 	_respawn_due()
-	if not practice and not hazard is GongGolf:
+	if boss != null:
+		boss.step(self)
+		if phase == Phase.FIGHT:
+			_check_boss_wipe()
+	elif not practice and not hazard is GongGolf:
 		_check_end()
 
 
@@ -197,12 +212,14 @@ func eliminate(id: int) -> void:
 		stocks[id] = 0
 	if phase == Phase.FIGHT:
 		_record_ringouts()
-		if not practice and not hazard is GongGolf:
+		if boss != null:
+			_check_boss_wipe()
+		elif not practice and not hazard is GongGolf:
 			_check_end()
 
 
 func _update_arena() -> void:
-	if practice or hazard is GongGolf or fight_time < Rules.SUDDEN_DEATH_AT:
+	if practice or boss != null or hazard is GongGolf or fight_time < Rules.SUDDEN_DEATH_AT:
 		return
 	if not sudden_death:
 		sudden_death = true
@@ -275,6 +292,8 @@ func _step_projectiles() -> void:
 				target = o
 		var end := at + dir * (first if target != null else travel)
 		var blocked := hazard.blocks_swing(Vector3(at.x, 0, at.y), Vector3(end.x, 0, end.y))
+		if not blocked and boss != null:
+			blocked = boss.hit_path(self, owner, at, end, Rules.PROJECTILE_RADIUS, 17.0 + 5.0 * boosts)
 		if not blocked and target != null:
 			if target.is_parrying() or target.is_dancing():
 				if target.is_parrying():
@@ -330,6 +349,8 @@ func _swing(f: Fighter) -> void:
 		# A parried swing is turned back on the attacker and stops there.
 		if _strike(f, o, dir, f.released_swing, f.stat("power"), drain_mult, f.mod("knockback_lift"), false) == PARRIED:
 			break
+	if boss != null:
+		boss.hit_arc(self, f, reach, half_arc * 2.0, lerpf(9.0, 29.0, f.released_swing) * f.stat("power"))
 	_hit_clones(f, reach, half_arc * 2.0)
 	# Then the club bites into whatever stood in its way (Bamboo Grove's stalks),
 	# so a cluster chopped by this swing still shielded whoever was behind it.
@@ -384,6 +405,12 @@ func _combo(f: Fighter) -> void:
 		if arc < 360.0 and dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > arc * 0.5:
 			continue
 		hits.append([dist, o])
+	if boss != null:
+		var damage := 9.0 if finisher else 5.5
+		if dash:
+			boss.hit_path(self, f, a, b, f.stat("radius") + reach, damage)
+		else:
+			boss.hit_arc(self, f, reach, arc, damage)
 	hits.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
 	var struck := {}
 	var parried := false
@@ -495,6 +522,9 @@ func _flash_cut(f: Fighter) -> void:
 	_cut_struck[f.id] = struck
 	var a := Vector2(f.cut_from.x, f.cut_from.z)
 	var b := Vector2(f.pos.x, f.pos.z)
+	if boss != null and not struck.has("boss"):
+		if boss.hit_path(self, f, a, b, f.stat("radius") + Rules.FLASH_CUT_PAD, 32.0):
+			struck["boss"] = true
 	_hit_clones_on_path(f, a, b, f.stat("radius") + Rules.FLASH_CUT_PAD)
 	var hits: Array = []  # [distance along the path, fighter]
 	for o: Fighter in _combat_targets(f):
@@ -733,6 +763,8 @@ func _sig_fx(f: Fighter, kind: String, w: Dictionary = {}) -> void:
 ## Returns the ids it reached ({id: true}), parried or not.
 func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: float) -> Dictionary:
 	var reached := {}
+	if boss != null and boss.hit_arc(self, f, reach, arc, 16.0 + 11.0 * c):
+		reached["boss"] = true
 	for o: Fighter in _combat_targets(f):
 		if not _can_reach(f, o):
 			continue
@@ -789,6 +821,9 @@ func _dash_contacts(f: Fighter) -> void:
 	var s := f.signature()
 	var struck: Dictionary = _dash_struck.get(f.id, {})
 	_dash_struck[f.id] = struck
+	if boss != null and not struck.has("boss"):
+		if boss.hit_arc(self, f, f.stat("radius") + Rules.SIGNATURE_STRIKE_PAD, 360.0, 21.0):
+			struck["boss"] = true
 	_hit_clones(f, f.stat("radius") + Rules.SIGNATURE_STRIKE_PAD, 360.0)
 	for o: Fighter in _combat_targets(f):
 		if struck.has(o.id) or not _can_reach(f, o):
@@ -827,6 +862,8 @@ func _shockwave(f: Fighter, w: Dictionary, skip: Dictionary, cut_skip: Dictionar
 	var width := float(w.get("width", 0.0))
 	var arc := float(w.get("arc", 360.0))
 	var pull := bool(w.get("pull", false))
+	if boss != null and not skip.has("boss"):
+		boss.hit_arc(self, f, reach, arc, 12.0, width)
 	for o: Fighter in _combat_targets(f):
 		if o == f or skip.has(o.id):
 			continue
@@ -1539,12 +1576,14 @@ func _respawn_due() -> void:
 	if course != null:
 		delay = Rules.GOLF_FU_RESPAWN_TIME
 	for id: int in ringout_times:
-		if (practice or int(stocks.get(id, 0)) > 0 or (course != null and course.ball_for(id) != null)) and not gone.has(id) \
+		if (practice or int(stocks.get(id, 0)) > 0 or (boss != null and boss.returning.has(id)) or (course != null and course.ball_for(id) != null)) and not gone.has(id) \
 				and fight_time - float(ringout_times[id]) >= delay - 0.0001:
 			due.append(id)
 	for id in due:
 		var f: Fighter = fighters[id]
 		respawn(id, course.spawn_near_ball(id, f.stat("radius")) if course != null else Vector3.INF)
+		if boss != null:
+			boss.returning.erase(id)
 
 
 ## Puts fighter id back in the Round as it started it: a fresh Fighter of the
@@ -1560,7 +1599,7 @@ func respawn(id: int, spawn_override := Vector3.INF) -> void:
 	var i := fighters.keys().find(id)
 	f.pos = _spawn_position(i, fighters.size(), id) if spawn_override == Vector3.INF else spawn_override
 	f.facing = Vector2(-f.pos.x, -f.pos.z).normalized()
-	if not practice and (stocks.has(id) or hazard is GolfFu):
+	if not practice and (stocks.has(id) or boss != null or hazard is GolfFu):
 		f.respawn_protection = Rules.STOCK_RESPAWN_PROTECTION
 	fighters[id] = f  # same key, same place in the order
 	ringout_times.erase(id)
@@ -1589,9 +1628,32 @@ func _record_ringouts() -> void:
 		var f: Fighter = fighters[id]
 		if f.just_fell and not ringout_times.has(id):
 			ringout_times[id] = fight_time
+			if boss != null and not gone.has(id) and boss.reserves > 0:
+				boss.reserves -= 1
+				boss.returning[id] = true
 			if stocks.has(id):
 				stocks[id] = maxi(0, int(stocks[id]) - 1)
 			events.append({"t": "ringout", "id": id})
+
+
+func _check_boss_wipe() -> void:
+	for id: int in fighters:
+		if not gone.has(id) and ((fighters[id] as Fighter).is_in() or boss.returning.has(id)):
+			return
+	finish_boss(false)
+
+
+func finish_boss(cleared: bool) -> void:
+	if phase != Phase.FIGHT:
+		return
+	if cleared:
+		for id: int in fighters:
+			if not gone.has(id):
+				winner = id
+				if (fighters[id] as Fighter).is_in():
+					break
+	_set_phase(Phase.OVER)
+	events.append({"t": "boss_result", "cleared": cleared, "stage": boss.stage})
 
 
 ## The last fighter standing wins, but only once DRAW_WINDOW has passed: if they

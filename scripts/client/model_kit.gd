@@ -67,12 +67,12 @@ static func capsule(rad: float, length: float) -> CapsuleMesh:
 	return m
 
 
-static func cyl(top: float, bottom: float, length: float) -> CylinderMesh:
+static func cyl(top: float, bottom: float, length: float, segments := 0) -> CylinderMesh:
 	var m := CylinderMesh.new()
 	m.top_radius = top
 	m.bottom_radius = bottom
 	m.height = length
-	m.radial_segments = _segs(maxf(top, bottom), 8, 40)
+	m.radial_segments = segments if segments > 0 else _segs(maxf(top, bottom), 8, 40)
 	m.rings = 0
 	return m
 

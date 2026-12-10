@@ -310,6 +310,9 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 	if mode == "parries":
 		f.dummy_parry = true
 		return f
+	if sim.boss != null:
+		_boss_rush(me, sim, f)
+		return f
 	if sim.hazard is GolfFu:
 		_golf_fu(me, sim.hazard as GolfFu, f)
 		return f
@@ -331,6 +334,86 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 		targets.append({"pos": o.pos, "state": o.state})
 	think(me, targets, sim.arena_radius, f, sim.hazard)
 	return f
+
+
+func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
+	var boss := sim.boss
+	if not me.is_in():
+		_hold = 0.0
+		return
+	if me.state in [Fighter.State.LEDGE, Fighter.State.KNOCKBACK]:
+		think(me, [], sim.arena_radius, f, sim.hazard)
+		_hold = 0.0
+		return
+	var here := Vector2(me.pos.x, me.pos.z)
+	var offset := boss.at - here
+	var distance := offset.length()
+	f.aim = offset.normalized()
+	if boss.stage == BossEncounter.COMPUTER:
+		if boss.phase == BossEncounter.Phase.VOLLEY:
+			var shot := boss.pending_shot(me.id, here)
+			if not shot.is_empty():
+				var edge := BossEncounter.SHOT_PARRY_RADIUS + me.stat("radius")
+				f.parry = here.distance_to(shot["pos"]) <= edge + 0.32 and not me.prev_parry
+			return
+		if boss.phase == BossEncounter.Phase.PULSE:
+			if distance >= boss.pulse_radius and distance - boss.pulse_radius <= 1.0:
+				f.move = offset.normalized()
+				f.dodge = not me.prev_dodge
+			return
+	if boss.phase == BossEncounter.Phase.STUNNED:
+		f.move = offset.normalized() if distance > me.stat("reach") + boss.radius() - 0.35 else Vector2.ZERO
+		if me.state == Fighter.State.CHARGING:
+			_hold = maxf(0.0, _hold - Rules.DT)
+			f.swing = _hold > 0.0
+		elif me.state == Fighter.State.NORMAL and f.move == Vector2.ZERO:
+			_hold = 0.56
+			f.swing = not me.prev_swing
+		_boss_steer(me, sim, f)
+		return
+	_hold = 0.0
+	if boss.stage == BossEncounter.BOAR:
+		if boss.phase == BossEncounter.Phase.CHARGE or (boss.phase == BossEncounter.Phase.WINDUP
+				and boss.elapsed >= BossEncounter.BOAR_WINDUP - 0.34):
+			var along := (here - boss.at).dot(boss.direction)
+			var side := boss.direction.cross(here - boss.at)
+			if along > 0.0 and absf(side) < 1.65:
+				f.move = boss.direction.orthogonal() * (1.0 if side >= 0.0 else -1.0)
+				f.dodge = not me.prev_dodge
+				return
+		var bait := _boss_bait_spot(here, sim)
+		var is_bait := boss.target == me.id or boss.phase == BossEncounter.Phase.IDLE
+		var goal := bait if is_bait else (here.normalized() * 3.2).lerp(bait * 0.56, 0.25)
+		if here.distance_to(goal) > 0.2:
+			f.move = here.direction_to(goal)
+	else:
+		var outer := 3.8
+		if distance < outer - 0.13 or distance > outer + 0.13:
+			f.move = offset.normalized() * (-1.0 if distance < outer else 1.0)
+	_boss_steer(me, sim, f)
+
+
+func _boss_bait_spot(here: Vector2, sim: RoundSim) -> Vector2:
+	var chosen := Vector2.ZERO
+	var best := INF
+	var origin := Vector3(here.x, 0, here.y)
+	for stump in BossEncounter.STUMPS:
+		var bait := stump.move_toward(sim.boss.at, 1.22)
+		var goal := Vector3(bait.x, 0, bait.y)
+		var cost := here.distance_to(bait)
+		if sim.hazard.blocks_swing(origin, goal):
+			cost += 2.7
+		if cost < best:
+			best = cost
+			chosen = bait
+	return chosen
+
+
+func _boss_steer(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
+	if f.move == Vector2.ZERO:
+		return
+	var away := sim.hazard.bot_avoid(me.pos)
+	f.move = (f.move + away * AVOID_WEIGHT).normalized()
 
 
 func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:

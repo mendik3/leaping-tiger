@@ -28,6 +28,8 @@ var dummy: String = Rules.DUMMY_MODES[0]  ## what the training dummy does
 var teams: bool = false  ## Teams mode (glossary: Team): two teams, teammates cannot strike each other
 var mode: String = Rules.MODE_FREE_FOR_ALL
 var stock_count: int = Rules.DEFAULT_STOCKS
+var boss_stocks: int = Rules.BOSS_RUSH_STOCKS
+var bosses_defeated := 0
 var team_wins: Array[int] = [0, 0]  ## rounds won by each team this match (teams mode)
 var match_team: int = Rules.NO_TEAM  ## the team that won the match (teams mode)
 var match_winner: int = NO_ONE
@@ -243,7 +245,10 @@ func set_mode(choice: String) -> void:
 func set_stocks(count: int) -> void:
 	if in_match or training or mode in [Rules.MODE_GONG_GOLF, Rules.MODE_GOLF_FU]:
 		return
-	stock_count = clampi(count, Rules.MIN_STOCKS, Rules.MAX_STOCKS)
+	if mode == Rules.MODE_BOSS_RUSH:
+		boss_stocks = clampi(count, Rules.MIN_STOCKS, Rules.MAX_STOCKS)
+	else:
+		stock_count = clampi(count, Rules.MIN_STOCKS, Rules.MAX_STOCKS)
 	broadcast_state()
 
 
@@ -303,7 +308,7 @@ func rematch_ready() -> bool:
 
 ## Why a match cannot start now, or "" if it can.
 func can_start() -> String:
-	if players.size() < (1 if mode == Rules.MODE_GOLF_FU else Rules.MIN_PLAYERS):
+	if players.size() < (1 if mode in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH] else Rules.MIN_PLAYERS):
 		return "Need at least %d players to start" % Rules.MIN_PLAYERS
 	if teams and _team_sizes().has(0):
 		return "Both teams need at least one fighter"
@@ -324,6 +329,7 @@ func start_match() -> String:
 		players[id]["wins"] = 0
 		entries.append({"id": id, "animal": players[id]["animal"], "team": int(players[id]["team"])})
 	team_wins = [0, 0]
+	bosses_defeated = 0
 	course_scores.clear()
 	course_winners.clear()
 	in_match = true
@@ -341,7 +347,7 @@ func start_match() -> String:
 	_hits.clear()
 	var start := {"seed": _rng.randi(), "entries": entries, "arena": arena_choice, "twists": twists,
 		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash, "practice": training,
-		"mode": mode, "stocks": stock_count}
+		"mode": mode, "stocks": boss_stocks if mode == Rules.MODE_BOSS_RUSH else stock_count}
 	session = RollbackSession.new(match_from(start))
 	print("[room %s] match started with %d players" % [code, players.size()])
 	for id in players:
@@ -357,7 +363,8 @@ static func match_from(start: Dictionary) -> MatchSim:
 	var m := MatchSim.new()
 	m.setup(start["entries"], String(start["arena"]), bool(start["twists"]), bool(start["teams"]), int(start["seed"]),
 		bool(start.get("practice", false)), int(start.get("stocks", 1)),
-		String(start.get("mode", "")) == Rules.MODE_GONG_GOLF, String(start.get("mode", "")) == Rules.MODE_GOLF_FU)
+		String(start.get("mode", "")) == Rules.MODE_GONG_GOLF, String(start.get("mode", "")) == Rules.MODE_GOLF_FU,
+		String(start.get("mode", "")) == Rules.MODE_BOSS_RUSH)
 	m.demo_smash = bool(start.get("demo_smash", false))
 	return m
 
@@ -537,6 +544,8 @@ func _add_hit(id: int, key: String) -> void:
 func _on_round_over(ev: Dictionary) -> void:
 	var m := session.match_sim
 	PlaytestLog.append(PlaytestLog.round_record(code, int(ev["rn"]), m.sim, players, _hits))
+	if m.boss_rush:
+		bosses_defeated = int(ev["bosses_defeated"])
 	if m.golf_fu:
 		course_scores = m.course_scores.duplicate()
 		course_winners = m.course_winners.duplicate()
@@ -545,7 +554,9 @@ func _on_round_over(ev: Dictionary) -> void:
 	for t in Rules.TEAM_COUNT:
 		team_wins[t] = int(m.team_wins[t])
 	var w := int(ev["w"])
-	if bool(ev["d"]):
+	if m.boss_rush:
+		print("[room %s] Boss Rush stage %d %s" % [code, int(ev["rn"]), "cleared" if w != NO_ONE else "lost"])
+	elif bool(ev["d"]):
 		print("[room %s] round %d: draw, replayed" % [code, int(ev["rn"])])
 	elif m.teams_on and int(ev["team"]) != Rules.NO_TEAM:
 		var t := int(ev["team"])
@@ -576,7 +587,9 @@ func end_match_early() -> void:
 
 func _end_match() -> void:
 	var winner_name := "nobody"
-	if match_team != Rules.NO_TEAM:
+	if mode == Rules.MODE_BOSS_RUSH and bosses_defeated == BossEncounter.COMPUTER:
+		winner_name = "the co-op team"
+	elif match_team != Rules.NO_TEAM:
 		winner_name = "Team %s" % Rules.TEAM_NAMES[match_team]
 	elif players.has(match_winner):
 		winner_name = String(players[match_winner]["name"])
@@ -599,7 +612,8 @@ func broadcast_state() -> void:
 			"team": p["team"], "bot": p["bot"]})
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
 		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
-		"mode": mode, "stocks": stock_count,
+		"mode": mode, "stocks": boss_stocks if mode == Rules.MODE_BOSS_RUSH else stock_count,
+		"bosses_defeated": bosses_defeated,
 		"played": matches_played, "match_winner": match_winner, "match_team": match_team,
 		"rematch": rematch.keys(), "ended_early": ended_early, "host": local_id,
 		"training": training, "dummy": dummy}

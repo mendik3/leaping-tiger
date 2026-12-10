@@ -28,15 +28,17 @@ var _crown: Label3D
 var _out: bool = false
 var _leader: bool = false
 var _name_w: float = 0.0
+var _size_factor := 1.0
 var _stack: float = 0.0  ## extra lift so it clears an overlapping tag (eased)
 var _stack_goal: float = 0.0
 
 
 ## head_top: the model's head height. order: the player's slot (draw order).
-func setup(player_name: String, fighter_title: String, colour: Color, head_top: float, order: int) -> void:
+func setup(player_name: String, fighter_title: String, colour: Color, head_top: float, order: int, compact := false) -> void:
 	name = "NameTag"
 	top_level = true
-	_height = head_top + LIFT
+	_size_factor = 0.64 if compact else 1.0
+	_height = head_top + LIFT * _size_factor
 	_colour = colour
 	# Above the world's own see-through things (mist, water, decals), in slot order.
 	var base := 60 + clampi(order, 0, 15) * 4
@@ -57,7 +59,7 @@ func setup(player_name: String, fighter_title: String, colour: Color, head_top: 
 	_name.text = player_name
 	add_child(_name)
 	_title = _label(UiStyle.body_font(), TITLE_SIZE, 8, base + 2)
-	_title.text = fighter_title if fighter_title != player_name else ""
+	_title.text = fighter_title if not compact and fighter_title != player_name else ""
 	_title.offset = Vector2(0, -NAME_SIZE * 0.95)
 	add_child(_title)
 	_seal = Sprite3D.new()
@@ -74,10 +76,10 @@ func setup(player_name: String, fighter_title: String, colour: Color, head_top: 
 		s.double_sided = true
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_seal.render_priority = base + 1
-	_name_w = UiStyle.display_font().get_string_size(player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x * PIXEL
+	_name_w = UiStyle.display_font().get_string_size(player_name, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x * PIXEL * _size_factor
 	# The stroke: STROKE_H tall, stretched to the name plus padding.
 	var quad := QuadMesh.new()
-	quad.size = Vector2(_name_w + PAD, STROKE_H)
+	quad.size = Vector2(_name_w + PAD * _size_factor, STROKE_H * _size_factor)
 	quad.center_offset = Vector3(0, 0.03, 0)
 	quad.material = _stroke_mat
 	_stroke.mesh = quad
@@ -107,7 +109,7 @@ func anchor() -> Vector3:
 ## The tag's size on its billboard plane, world units: the stroke's width and
 ## the height of name and title together.
 func extent() -> Vector2:
-	return Vector2(_name_w + PAD, STROKE_H + (0.28 if _title.text != "" else 0.0))
+	return Vector2(_name_w + PAD * _size_factor, STROKE_H * _size_factor + (0.28 if _title.text != "" else 0.0))
 
 
 ## Lift the tag this much higher (world units) to clear a tag it would
@@ -141,7 +143,7 @@ func _label(font: Font, size: int, outline: int, priority: int) -> Label3D:
 	l.font = font
 	l.font_size = size
 	l.outline_size = outline
-	l.pixel_size = PIXEL
+	l.pixel_size = PIXEL * _size_factor
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.shaded = false

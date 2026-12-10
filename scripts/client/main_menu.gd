@@ -13,6 +13,7 @@ extends Control
 signal host_requested(player_name: String, address: String)
 signal join_requested(player_name: String, address: String, code: String)
 signal quick_requested(player_name: String, bots: int)
+signal boss_rush_requested(player_name: String)
 signal training_requested(player_name: String, dummy: String)
 signal tutorial_requested(player_name: String)
 signal settings_requested
@@ -211,8 +212,10 @@ func _build_play() -> void:
 		host_requested.emit(player_name(), ""), "your game hosts: friends join your address", 28)
 	var join := _entry(box, "Join", func() -> void: show_page("join"), "a friend's match, by their address", 28)
 	var quick := _entry(box, "Quick match", func() -> void: show_page("quick"), "you against bots, on this machine", 28)
+	var boss := _entry(box, "Boss Rush", func() -> void:
+		boss_rush_requested.emit(player_name()), "fight bosses solo or with friends", 28)
 	var back := _back(box, "main")
-	MenuKit.chain_vertical([_name_edit, host, join, quick, back])
+	MenuKit.chain_vertical([_name_edit, host, join, quick, boss, back])
 	_first["play"] = host
 
 

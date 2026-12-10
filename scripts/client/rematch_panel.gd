@@ -110,10 +110,16 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 	var ready: Array = room.get("rematch", [])
 	var winner := int(room.get("match_winner", -1))
 	var team := int(room.get("match_team", Rules.NO_TEAM))
-	var course := String(room.get("mode", "")) == Rules.MODE_GOLF_FU
+	var mode := String(room.get("mode", ""))
+	var course := mode == Rules.MODE_GOLF_FU
+	var rush := mode == Rules.MODE_BOSS_RUSH
+	var completed := int(room.get("bosses_defeated", 0))
 	var totals: Dictionary = room.get("course_scores", {})
 	var course_winners: Array = room.get("course_winners", [])
-	if course:
+	if rush:
+		_winner.text = "Boss Rush cleared" if completed == BossEncounter.COMPUTER else "Boss Rush ended"
+		_winner.text += " · %d of 2 bosses defeated" % completed
+	elif course:
 		var names := PackedStringArray()
 		for p: Dictionary in players:
 			if int(p["id"]) in course_winners:
@@ -140,7 +146,7 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 	if course:
 		sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return int(totals.get(int(a["id"]), 0)) > int(totals.get(int(b["id"]), 0)))
-	else:
+	elif not rush:
 		sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["wins"]) > int(b["wins"]))
 	var humans := 0
 	var ready_humans := 0
@@ -152,12 +158,12 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 			humans += 1
 			if is_ready:
 				ready_humans += 1
-		var score := "%d holes won" % int(totals.get(id, 0)) if course else str(p["wins"])
+		var score := "" if rush else ("%d holes won" % int(totals.get(id, 0)) if course else str(p["wins"]))
 		_rows.add_child(_player_row(p, id == my_id, id in course_winners if course else id == winner,
 			is_ready, colors.get(id, UiStyle.GOLD), score))
 	_voted = ready.has(my_id)
 	_refresh_button()
-	if players.size() < (1 if course else Rules.MIN_PLAYERS):
+	if players.size() < (1 if course or rush else Rules.MIN_PLAYERS):
 		_status.text = "Everyone else has left. Change fighter to wait for others in the Room, or leave."
 		_rematch.disabled = true
 	else:

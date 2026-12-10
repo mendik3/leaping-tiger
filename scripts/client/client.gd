@@ -171,6 +171,9 @@ var _charge_bar: ProgressBar
 var _projectile_mark: ColorRect
 var _projectile_fx: ChargeProjectileFx
 var _course_score: Label
+var _boss_hud: BossHud
+var _boss_view: BossView
+var _host_boss_rush := false
 var _sig_icon: SignatureCooldown
 var _cut_hint: Label  ## "Space: Flash Cut" over the charge bar once the charge is full
 var _flash_rect: ColorRect
@@ -313,6 +316,11 @@ func _ready() -> void:
 		for at: float in [0.4, 1.8, 5.0]:
 			get_tree().create_timer(at).timeout.connect(_save_shot.bind("leapingtiger_menu_%dms" % int(at * 1000.0),
 				String(opts["menu-screenshot"])))
+	if opts.has("boss-rush"):
+		_title.skip()
+		_show("menu")
+		_open_boss_rush(_main_menu.player_name())
+		return
 	if opts.has("signature-tour"):
 		_title.skip()
 		_show("menu")
@@ -358,6 +366,12 @@ func _host_match(player_name: String, _address: String) -> void:
 	_flow.host_match(_match_opts(player_name))
 
 
+## Opens fighter select with Boss Rush already chosen.
+func _open_boss_rush(player_name: String) -> void:
+	_host_boss_rush = true
+	_host_match(player_name, "")
+
+
 ## A new Room on the dedicated server at address (--bot --create).
 func _create_room(player_name: String, address: String) -> void:
 	_flow.create_room(_match_opts(player_name, address))
@@ -395,6 +409,7 @@ func _start_tutorial(player_name: String) -> void:
 
 
 func _on_flow_failed(text: String) -> void:
+	_host_boss_rush = false
 	_tutorial_pending = false
 	_main_menu.set_status(text)
 	_bot_exit(1, "connection failed")
@@ -436,6 +451,9 @@ func _on_room_state(data: Dictionary) -> void:
 	if first:
 		print("[client] joined room %s" % room["code"])
 		_apply_room_opts()
+		if _host_boss_rush:
+			_host_boss_rush = false
+			Net.set_mode.call_deferred(Rules.MODE_BOSS_RUSH)
 	if String(data["phase"]) == "match":
 		if not in_match:
 			_enter_match()
@@ -484,6 +502,8 @@ func _on_room_state(data: Dictionary) -> void:
 	if is_bot and (opts.has("create") or opts.has("host")) and not _bot_started:
 		if (room["players"] as Array).size() >= int(opts.get("wait", 2)):
 			_bot_started = true
+			if opts.has("boss-rush"):
+				Net.set_mode(Rules.MODE_BOSS_RUSH)
 			if opts.has("arena"):
 				Net.set_arena(String(opts["arena"]))
 			# --start-delay S: linger in the Room first (debugging: to see or screenshot it).
@@ -524,10 +544,12 @@ func _refresh_lobby() -> void:
 			get_viewport().get_texture().get_image().save_png(path)
 			print("[client] screenshot saved to %s" % path))
 	var count := (room["players"] as Array).size()
-	var course := String(room.get("mode", "")) == Rules.MODE_GOLF_FU
-	var ready := count >= (1 if course else Rules.MIN_PLAYERS) and _teams_ready()
+	var mode := String(room.get("mode", ""))
+	var short_roster := mode in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH]
+	var ready := count >= (1 if short_roster else Rules.MIN_PLAYERS) and _teams_ready()
 	_start_button.disabled = not ready
-	_start_button.text = ("Train  ▶" if training else "Start match  ▶") if ready else (
+	var action := "Start Boss Rush  ▶" if mode == Rules.MODE_BOSS_RUSH else "Start match  ▶"
+	_start_button.text = ("Train  ▶" if training else action) if ready else (
 		"Both teams need a fighter" if count >= Rules.MIN_PLAYERS else "Waiting for players…")
 	_set_start_pulse(ready)
 
@@ -565,6 +587,8 @@ func _animal_of(id: int) -> String:
 
 
 func _scoreline() -> String:
+	if String(room.get("mode", "")) == Rules.MODE_BOSS_RUSH:
+		return "%d of 2 bosses defeated" % int(room.get("bosses_defeated", 0))
 	var parts: Array[String] = []
 	var totals: Dictionary = room.get("course_scores", {})
 	for p in room.get("players", []):
@@ -616,15 +640,16 @@ func _on_snapshot(data: Dictionary) -> void:
 		var first_round := _round == -1  # the first this client sees in the match: the long run-in
 		_round = int(data["rn"])
 		_projectile_fx.clear()
+		_clear_boss_view()
 		_snaps.clear()
 		me = null
 		_end_victory()
 		_render_tick = float(data["k"]) - INTERP_DELAY_TICKS
 		# The countdown opens with a run through the bamboo, the mist torn away well before Hajime.
-		if int(data["ph"]) == RoundSim.Phase.COUNTDOWN and not bool(data.get("golf", false)) and not data.has("fu"):
+		if int(data["ph"]) == RoundSim.Phase.COUNTDOWN and not bool(data.get("golf", false)) and not data.has("fu") and not data.has("boss"):
 			_mist.play(float(data["pt"]), first_round)
 			_music.duck(2.5, -5.0)  # under the run-in and the Round banner
-	if int(data["ph"]) == RoundSim.Phase.COUNTDOWN and not bool(data.get("golf", false)) and not data.has("fu"):
+	if int(data["ph"]) == RoundSim.Phase.COUNTDOWN and not bool(data.get("golf", false)) and not data.has("fu") and not data.has("boss"):
 		_mist.sync(float(data["pt"]))
 	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
 	if arena_id != _arena_id:
@@ -654,6 +679,30 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 	if not is_bot and _director == null:
 		GamepadInput.rumble_event(ev, my_id)  # hits, Parries, Smashes and the own Ring-out
 	match String(ev["t"]):
+		"boss_windup":
+			_sfx.play("swing_release", -10.0, 0.55)
+		"boss_crash":
+			var at := Vector3(float(ev["x"]), 0.1, float(ev["z"]))
+			_fx.ring(at, Color("f5c382"), 2.1, 0.38, 0.12)
+			_fx.sparks(at + Vector3.UP * 0.45, Color("f5c382"), 23, 5.2)
+			_sfx.play("impact_thud", 2.0, 0.58)
+			_shake = maxf(_shake, 0.83)
+		"boss_hit", "boss_impact":
+			var at := Vector3(float(ev["x"]), 0.94, float(ev["z"]))
+			_fx.sparks(at, Color("ffe6af"), 9, 3.2)
+			_sfx.play("hit_2", -3.0, 0.78)
+			_shake = maxf(_shake, 0.22 if ev["t"] == "boss_hit" else 0.49)
+		"boss_beat_tell":
+			_sfx.play("signature_ready", -4.0, [0.84, 1.0, 1.18][int(ev["n"]) - 1])
+		"boss_volley":
+			_sfx.play("swing_release", -10.0, 1.22)
+		"boss_parry":
+			_parry_fx(Vector3(float(ev["x"]), 0.72, float(ev["z"])), mine)
+		"boss_result":
+			var won := bool(ev["cleared"])
+			_sfx.play("match_win" if won and int(ev["stage"]) == BossEncounter.COMPUTER else ("round_win" if won else "draw"))
+			if won and int(ev["stage"]) == BossEncounter.COMPUTER:
+				_music.victory()
 		"projectile_cast", "projectile_impact":
 			_projectile_effect(ev, String(ev["t"]) == "projectile_cast")
 		"projectile_parry":
@@ -1307,6 +1356,11 @@ func _keyboard_input(f: InputFrame, b: InputBindings) -> void:
 ## Visible targets for the gamepad's aim assist, including the Gong Golf ball.
 func _aim_targets() -> Array[Vector2]:
 	var out: Array[Vector2] = []
+	if latest.has("boss"):
+		var boss: Dictionary = latest["boss"]
+		if int(boss["phase"]) == BossEncounter.Phase.STUNNED:
+			out.append(boss["at"])
+		return out
 	var target_ball: GongBall
 	if _hazard is GolfFu:
 		target_ball = (_hazard as GolfFu).ball_for(my_id)
@@ -1449,6 +1503,12 @@ func _process(delta: float) -> void:
 	if int(b["k"]) != int(a["k"]):
 		t = clampf((_render_tick - float(a["k"])) / (float(b["k"]) - float(a["k"])), 0.0, 1.0)
 
+	if a.has("boss") and b.has("boss"):
+		var boss: Dictionary = a["boss"]
+		if _boss_view == null:
+			_boss_view = BossView.new(int(boss["stage"]))
+			_world.add_child(_boss_view)
+		_boss_view.present(boss, b["boss"], t, latest, my_id)
 	var radius := lerpf(float(a["r"]), float(b["r"]), t)
 	_arena.scale = Vector3(radius, 1.0, radius)
 	if _arena_view != null:
@@ -2293,7 +2353,8 @@ func _make_view(id: int) -> Node3D:
 		root.add_child(TeamStyle.make_ring(float(Rules.archetype(Rules.archetype_of(_animal_of(id)))["radius"]), _team_of(id)))
 	var tag := NameTag.new()
 	root.add_child(tag)
-	tag.setup(_tag_name(id), Rules.title_of(_animal_of(id)), color, float(root.get_meta("head_top")), _slot_of(id))
+	tag.setup(_tag_name(id), Rules.title_of(_animal_of(id)), color, float(root.get_meta("head_top")), _slot_of(id),
+		String(room.get("mode", "")) == Rules.MODE_BOSS_RUSH)
 	tag.visible = _director == null  # a trailer shot shows no name tags
 	_world.add_child(root)
 	return root
@@ -3875,7 +3936,15 @@ func _set_arena(id: String) -> void:
 	_backdrop.apply(_arena_view)
 
 
+func _clear_boss_view() -> void:
+	if _boss_view != null:
+		_boss_view.hide()
+		_boss_view.queue_free()
+		_boss_view = null
+
+
 func _clear_views() -> void:
+	_clear_boss_view()
 	for id in _views:
 		(_views[id] as Node3D).queue_free()
 	_views.clear()
@@ -4135,6 +4204,7 @@ func _build_ui() -> void:
 	_main_menu.host_requested.connect(_host_match)
 	_main_menu.join_requested.connect(_join_match)
 	_main_menu.quick_requested.connect(_quick_match)
+	_main_menu.boss_rush_requested.connect(_open_boss_rush)
 	_main_menu.training_requested.connect(_training)
 	_main_menu.tutorial_requested.connect(_start_tutorial)
 	_main_menu.settings_requested.connect(_open_settings.bind(false))
@@ -4237,6 +4307,8 @@ func _build_ui() -> void:
 	_hud_rows.position = Vector2(12, 8)
 	_hud_rows.add_theme_constant_override("separation", 14)
 	_hud.add_child(_hud_rows)
+	_boss_hud = BossHud.new()
+	_hud.add_child(_boss_hud)
 	_course_score = _label(_hud, "", 23)
 	_course_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_course_score.position = Vector2(18, 98)
@@ -4344,8 +4416,8 @@ func _rebuild_hud_rows() -> void:
 	for p in room["players"]:
 		var id := int(p["id"])
 		var gauge := BalanceGauge.new()
-		gauge.setup(String(p["animal"]), _color_of(id), _tag_name(id),
-			int(p["wins"]))
+		var wins := -1 if String(room.get("mode", "")) == Rules.MODE_BOSS_RUSH else int(p["wins"])
+		gauge.setup(String(p["animal"]), _color_of(id), _tag_name(id), wins)
 		_hud_rows.add_child(gauge)
 		_balance_bars[id] = gauge
 
@@ -4356,13 +4428,15 @@ func _update_hud() -> void:
 	var ft := float(latest["ft"])
 	var ringouts: Dictionary = latest.get("ringouts", {})
 	var stock_counts: Dictionary = latest.get("stocks", {})
+	var boss: Dictionary = latest.get("boss", {})
+	var reserved: Dictionary = boss.get("returning", {})
 	for fa in latest["f"]:
 		var id := int(fa[0])
 		if _balance_bars.has(id):
 			var gauge: BalanceGauge = _balance_bars[id]
 			var out := int(fa[9]) == Fighter.State.FALLING or int(fa[9]) == Fighter.State.OUT
 			var respawn_delay := Rules.GOLF_FU_RESPAWN_TIME if _hazard is GolfFu else Rules.STOCK_RESPAWN_TIME
-			var return_in := ceili(maxf(0.0, respawn_delay - (ft - float(ringouts[id])) - 0.0001)) if ringouts.has(id) else 0
+			var return_in := ceili(maxf(0.0, respawn_delay - (ft - float(ringouts[id])) - 0.0001)) if ringouts.has(id) and (boss.is_empty() or reserved.has(id)) else 0
 			gauge.set_stocks(int(stock_counts.get(id, -1)), return_in)
 			gauge.set_value(float(fa[12]), out)
 	var ph := int(latest["ph"])
@@ -4371,6 +4445,11 @@ func _update_hud() -> void:
 	var golf := bool(latest.get("golf", false))
 	var course: Dictionary = latest.get("fu", {})
 	var battle_golf := not course.is_empty()
+	var boss_rush := not boss.is_empty()
+	_boss_hud.present(boss, my_id, ph, ft)
+	_plaque.visible = not boss_rush
+	if boss_rush:
+		_boss_hud.position.y = 119.0 if _hud_rows.get_global_rect().end.x > _boss_hud.get_global_rect().position.x else 15.0
 	_course_score.visible = battle_golf
 	var twist := ""
 	if battle_golf:
@@ -4392,6 +4471,10 @@ func _update_hud() -> void:
 	_plaque.set_info(rn, arena_title, int(ft),
 		bool(latest["sd"]), twist, battle_golf)
 	match ph:
+		RoundSim.Phase.COUNTDOWN when boss_rush:
+			var grove := int(boss["stage"]) == BossEncounter.BOAR
+			_banner.show_round("IRON TUSK" if grove else "THE ENGINE", "战",
+				"Bait the boar into a stump" if grove else "Parry three beats together", ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when bool(latest.get("pr", false)):
 			_banner.show_round("TRAINING", "练", "Nobody wins: whoever is rung out stands again", ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when golf:
@@ -4408,6 +4491,12 @@ func _update_hud() -> void:
 				_banner.show_sudden_death()
 			else:
 				_banner.clear()
+		RoundSim.Phase.OVER when boss_rush:
+			var cleared := float(boss["hp"]) <= 0.0
+			var finished := int(boss["stage"]) == BossEncounter.COMPUTER
+			var title := "Boss Rush cleared!" if finished else "Iron Tusk defeated"
+			_banner.show_result("", UiStyle.GOLD_LIGHT, title if cleared else "The team fell",
+				"胜" if cleared else "终", finished or not cleared, "%d of 2 bosses defeated" % int(boss["defeated"]))
 		RoundSim.Phase.OVER when battle_golf:
 			var winners: Array = course["winners"]
 			var names := PackedStringArray()
@@ -4781,7 +4870,7 @@ func _team_of(id: int) -> int:
 
 
 func _is_teammate(id: int) -> bool:
-	return _teams_on() and id != my_id and _team_of(id) == _team_of(my_id)
+	return id != my_id and (String(room.get("mode", "")) == Rules.MODE_BOSS_RUSH or (_teams_on() and _team_of(id) == _team_of(my_id)))
 
 
 ## A fighter's colour on its sash, name tag, gauge and splat: its team's in
@@ -4849,7 +4938,7 @@ func _build_room_extras(parent: Control) -> void:
 	_mode_picker = OptionButton.new()
 	_mode_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mode_picker.tooltip_text = "Match mode"
-	for title in ["Free-for-all", "Teams 2v2", "Gong Golf", "Golf-Fu"]:
+	for title in ["Free-for-all", "Teams 2v2", "Gong Golf", "Golf-Fu", "Boss Rush"]:
 		_mode_picker.add_item(title)
 	_mode_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
@@ -4898,8 +4987,10 @@ func _refresh_room_buttons() -> void:
 	_remove_bot_button.visible = not training
 	_mode_picker.visible = not training
 	_stock_picker.visible = not training and not golf
-	_twists_check.visible = not training and not golf
-	_arena_select.visible = not golf
+	var rush := mode == Rules.MODE_BOSS_RUSH
+	_stock_picker.tooltip_text = "Shared respawns for the full Boss Rush" if rush else "Stocks each fighter starts with every Round"
+	_twists_check.visible = not training and not golf and not rush
+	_arena_select.visible = not golf and not rush
 	_dummy_button.visible = training
 	if training:
 		_dummy_button.text = "Dummy:  %s" % String(Rules.DUMMY_MODE_TITLES.get(String(room.get("dummy", "")), "?"))
