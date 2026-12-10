@@ -85,7 +85,7 @@ A random happening during a round that every fighter has to deal with, such as a
 _Avoid_: Event (in code, events are what the round reports to clients), random event, modifier
 
 **Hazard**:
-An area of the arena that changes how fighters move or fight there, such as sand that slows them down. Some can be cut down mid-Round, like the Bamboo Grove's stalks, which fall after a few cuts and stand again next Round.
+An area of the arena that changes how fighters move or fight there, such as sand that slows them down. Some can be cut down mid-Round, like the Bamboo Grove's stalks, which fall after a few cuts and stand again next Round. The Jade Server Shrine's is the arena itself changing as the Giant AI's phases go by: outer tiles deleted (gone floor, a Ring-out like the edge) and Firewalls.
 _Avoid_: Trap, obstacle
 
 **Prop**:
@@ -176,15 +176,50 @@ The big opponent of a Boss Rush, part of the Round's simulation like the fighter
 _Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
 
 **Giant AI**:
-LAO-9000, Boss Rush's second Boss: a giant computer at the back of the Jade Server Shrine (a bigger arena still, radius 18) that never walks. It opens with a Speech, then fires Patterns of terminal glyphs, commands, scan lines and scrolling output, and Overheats after its big ones. A Parry sends its shots back into it, which always hurts it.
+LAO-9000, Boss Rush's second Boss: a towering curved wall of screens across the back of the Jade Server Shrine (a bigger arena still, radius 18), its face spread across the middle screens; it never walks. It opens with a Speech, then fires Patterns of terminal glyphs, commands, scan lines and scrolling output from its screens, and Overheats after its big ones. A Parry sends its shots back into it, which always hurts it; a charged Swing can Bat a glyph back. Its Parts break, its plugs can be pulled, and its arena changes with each phase.
 _Avoid_: Robot, computer boss, final boss (in code: `ai`, `AiBoss`)
+
+**Screen wall**:
+The Giant AI's body: the arc of monitors across the back of its arena, solid from its face out past the rim. Strikes reach it wherever it is nearest; each Pattern leaves from its own screens (its mouth, its eyes, its side screens).
+_Avoid_: Monitor, body (alone)
+
+**Part**:
+A piece of the Giant AI that breaks: its two side screens, two cooling fans and its antenna. A Part takes strikes in full even when the AI is guarded, and breaking one changes the fight (a side screen's Patterns stop, the left fan brings Overheats sooner, the right fan makes them longer, the antenna slows its Lock-on). Not a Prop: Props belong to an arena.
+_Avoid_: Weak point, component
+
+**Bat**:
+Knocking one of the Giant AI's plain glyph shots back into it with a charged Swing or a projectile, for a little damage: a weaker Parry return. Commands and Lock-on shots still need a Parry.
+_Avoid_: Deflect, reflect
+
+**Plug**:
+One of the Giant AI's power cables' ends on the floor. A fighter standing on it, still, holding Parry pulls it after about a second and a half; two pulled close together cut its power (a Power out: a few seconds with its guard down, separate from an Overheat). Plugs go back in after a while, and stay locked for a while after a Power out.
+_Avoid_: Socket, outlet
+
+**Pop-up ad**:
+In the Giant AI's phase 2 on, a big ad window floating over part of its arena, hiding what is under it for everyone; a strike on its [X] closes it.
+_Avoid_: Banner, popup (in UI)
+
+**Ctrl+Z**:
+The Giant AI's phase 3 rewind: after a Telegraph showing each fighter's ghost, every fighter standing in play snaps back to where it was a second ago.
+_Avoid_: Undo, rewind (as its name)
+
+**Firewall**:
+In the Giant AI's phase 3, a solid lane of fire across its arena from its screen wall to the rim, splitting the floor into sections for a while; no fighter walks or strikes across one.
+
+**Desperation**:
+The Giant AI below a tenth of its health: a blue-screen countdown in which it fires Patterns two at a time and its guard cracks. Finished in time, it is Defeated; if the countdown runs out it restores from backup to a quarter of its health, once.
+_Avoid_: Rage mode, enrage
+
+**Shutdown**:
+The Giant AI's Defeat, played out before the team's win: its screens flicker, a "Shutting down..." bar fills, it types its last words and the screens go dark one by one.
+_Avoid_: Death animation, cutscene
 
 **Speech**:
 The Giant AI's opening lines before its fight, typed out on a terminal while the countdown waits. Every player pressing Swing or Parry skips it.
 _Avoid_: Cutscene, intro, monologue
 
 **Taunt**:
-A line the Giant AI types to mock the fighters during its fight, without stopping play: at each new phase, a Ring-out, the team's last Stock, its Lock-on hitting or coming back, an Overheat, a Reboot, low health, and either side's defeat. Shown on a terminal strip on the HUD; the simulation picks the line, so everyone sees the same.
+A line the Giant AI types to mock the fighters during its fight, without stopping play: at each new phase, a Ring-out, the team's last Stock, its Lock-on hitting or coming back, an Overheat, a Reboot, low health, a Part breaking, a Plug pulled, a Power out, tiles deleting, Firewalls, Pop-up ads, Ctrl+Z, its Desperation, a restore from backup, and either side's defeat. Shown on a terminal strip on the HUD; the simulation picks the line, so everyone sees the same.
 _Avoid_: Quip, bark, voice line (a Taunt may have one)
 
 **Interlude**:
@@ -192,7 +227,7 @@ The Giant AI's short pause at the start of each new phase: it types its phase Ta
 _Avoid_: Cutscene, phase transition
 
 **Pattern**:
-One of the Giant AI's attacks, borrowed from shoot-'em-ups: a Fan of glyphs, a Spiral, a Volley of commands at one fighter, a Scan line with a gap, a Wall of output with safe lanes, a Loading bar, or its Lock-on. Plain Patterns come between big ones (the Lock-on and the Wall), and an Overheat follows a big one.
+One of the Giant AI's attacks, borrowed from shoot-'em-ups: a Fan of glyphs, a Spiral, a Volley of commands at one fighter, a Scan line with a gap, a Wall of output with safe lanes, a Loading bar, Pop-up ads, Ctrl+Z, or its Lock-on. Plain Patterns come between big ones (the Lock-on and the Wall), and an Overheat follows a big one.
 _Avoid_: Attack pattern, bullet pattern, wave (a fan fires in waves)
 
 **Telegraph**:
@@ -204,7 +239,7 @@ The Giant AI's signature Pattern: one homing shot at every fighter at once, each
 _Avoid_: Homing missile, target lock
 
 **Overheat**:
-The Giant AI's opening, after each big Pattern: its screen goes blue, its shots and sweeps vanish, and for a few seconds every strike does full damage; then it Reboots. Longer if every Lock-on shot came back to it. The Giant AI's counterpart of the boar's Stunned.
+The Giant AI's opening, after each big Pattern: its screens go blue, its shots and sweeps vanish, and for a few seconds every strike does full damage; then it Reboots. Longer if every Lock-on shot came back to it. The Giant AI's counterpart of the boar's Stunned.
 _Avoid_: Stun (for the AI), crash, vulnerable
 
 **Team Stock pool**:

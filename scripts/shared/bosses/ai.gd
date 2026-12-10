@@ -62,6 +62,11 @@ enum Sweep { LINE, ARC }
 const TAUNT_SALT := 0x7a17
 ## Its screen wall reaches this far past its face, behind it: past the rim.
 const WALL_DEPTH := 12.0
+## A shot is only freed for running into its wall once it is this old (s), so
+## a shot leaving a screen at the curve's end is not lost at once.
+const WALL_GRACE := 0.2
+## An ad's [X] must be at least this far (m) clear of its wall, to be struck.
+const AD_X_CLEAR := 1.0
 
 var act: int = Act.IDLE
 var act_time: float = 0.0
@@ -884,7 +889,7 @@ static func ad_x(c: Vector2) -> Vector2:
 ## of its wall and of the ads already up or planned.
 func _ad_fits(c: Vector2) -> bool:
 	var x := ad_x(c)
-	if x.length() > Rules.AI_TILE_INNER - 1.0 or in_wall(x, 1.0):
+	if x.length() > Rules.AI_TILE_INNER - AD_X_CLEAR or in_wall(x, AD_X_CLEAR):
 		return false
 	for k in Rules.AI_AD_MAX:
 		if ad_left[k] > 0.0 and absf(ad_pos[k].x - c.x) < Rules.AI_AD_SIZE.x and absf(ad_pos[k].y - c.y) < Rules.AI_AD_SIZE.y:
@@ -901,10 +906,11 @@ func _plan_ads(sim: RoundSim, ids: Array[int]) -> void:
 	var n := mini(Rules.AI_AD_COUNT[phase - 1], Rules.AI_AD_MAX - _ads_up())
 	for k in n:
 		for tries in 10:
-			var c := Vector2(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-5.0, 10.0))
+			var area := Rules.AI_AD_AREA
+			var c := Vector2(_rng.randf_range(area.position.x, area.end.x), _rng.randf_range(area.position.y, area.end.y))
 			if k == 0 and tries < 5:
 				var f: Fighter = sim.fighters[ids[_rng.randi_range(0, ids.size() - 1)]]
-				c = Vector2(f.pos.x, f.pos.z) + Vector2(_rng.randf_range(-1.5, 1.5), _rng.randf_range(-1.0, 1.0))
+				c = Vector2(f.pos.x, f.pos.z) + Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0)) * Rules.AI_AD_NEAR
 			if _ad_fits(c):
 				ad_plan.append(c)
 				break
@@ -919,7 +925,7 @@ func _pop_ads(sim: RoundSim) -> void:
 			ad_left[k] = Rules.AI_AD_LIFE
 			ad_pos[k] = c
 			ad_serial[k] = _ad_serials
-			ad_art[k] = _rng.randi_range(0, 5)
+			ad_art[k] = _rng.randi_range(0, Rules.AI_AD_PICTURES - 1)
 			_ad_serials += 1
 			popped += 1
 			break
@@ -1453,7 +1459,7 @@ func _step_shots(sim: RoundSim) -> void:
 		var to := at + shot_vel[i] * Rules.DT
 		shot_pos[i] = to
 		if to.length() > sim.arena_radius + Rules.AI_SHOT_MARGIN or shot_age[i] > Rules.AI_SHOT_LIFE \
-				or (shot_age[i] > 0.2 and in_wall(to, 0.0)):
+				or (shot_age[i] > WALL_GRACE and in_wall(to, 0.0)):
 			shot_kind[i] = Shot.FREE  # gone off the arena, or into its own wall
 			continue
 		var r := shot_radius(kind)

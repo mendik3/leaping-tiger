@@ -40,6 +40,8 @@ const BOSS_CAMERA_FAR := 1.85
 const BOSS_CAMERA_DRIFT := 0.35
 ## Seconds into the Giant AI's shutdown when the whole team starts to dance.
 const AI_CHEER_AT := 2.8
+## How far behind the Giant AI's face the boss camera also frames (m).
+const AI_CAMERA_WALL_BIAS := 5.0
 const BOSS_CAMERA_MARGIN := 3.5
 
 ## Gong Golf's broadcast camera: from GONG_CAMERA_POS's direction, as near as
@@ -1759,6 +1761,9 @@ func _frame_boss_fight() -> void:
 	var boss: Array = latest.get("boss", [])
 	if boss.size() >= 9:
 		pts.append(Vector2(float(boss[1]), float(boss[2])))
+	if boss.size() >= 9 and String(boss[0]) == "ai":
+		# Its screen wall towers: frame a point behind its face too, so its eyes show.
+		pts.append(Vector2(float(boss[1]), float(boss[2])) + Vector2(0.0, -AI_CAMERA_WALL_BIAS))
 	if boss.size() >= 13 and String(boss[0]) == "boar" and int(boss[5]) in [BoarBoss.Act.WINDUP, BoarBoss.Act.CHARGE]:
 		pts.append(Vector2(float(boss[11]), float(boss[12])))
 	if pts.is_empty():

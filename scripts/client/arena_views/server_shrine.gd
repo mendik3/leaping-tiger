@@ -30,6 +30,9 @@ var _tile_was := PackedInt32Array()
 var _falling: Array[Dictionary] = []  ## {"node", "vel", "spin"}
 var _walls: Array[MeshInstance3D] = []
 var _wall_mat: ShaderMaterial
+var _blocks: Array[MeshInstance3D] = []  ## each firewall's body, seen from above
+var _block_mat: StandardMaterial3D
+var _rims: Array[MeshInstance3D] = []    ## a hot edge at each deleted tile's inner rim
 const FIRE_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
@@ -191,6 +194,35 @@ func _make_tiles() -> void:
 		add_child(mi)
 		_tiles.append(mi)
 		_tile_mats.append(m)
+	for k in n:
+		var a0 := TAU * float(k) / float(n)
+		var rim := MeshInstance3D.new()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for q in 8:
+			var u0 := lerpf(a0, a0 + TAU / float(n), float(q) / 8.0)
+			var u1 := lerpf(a0, a0 + TAU / float(n), float(q + 1) / 8.0)
+			var i0 := Vector3(cos(u0), 0, sin(u0)) * (Rules.AI_TILE_INNER - 0.08)
+			var o0 := Vector3(cos(u0), 0, sin(u0)) * (Rules.AI_TILE_INNER + 0.12)
+			var i1 := Vector3(cos(u1), 0, sin(u1)) * (Rules.AI_TILE_INNER - 0.08)
+			var o1 := Vector3(cos(u1), 0, sin(u1)) * (Rules.AI_TILE_INNER + 0.12)
+			for v: Vector3 in [i0, o0, o1, i0, o1, i1]:
+				st.add_vertex(v)
+		rim.mesh = st.commit()
+		var rm := StandardMaterial3D.new()
+		rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rm.albedo_color = Color(1.0, 0.35, 0.55)
+		rm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		rim.material_override = rm
+		rim.position.y = 0.05
+		rim.visible = false
+		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rim)
+		_rims.append(rim)
+	_block_mat = StandardMaterial3D.new()
+	_block_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_block_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_block_mat.albedo_color = Color(1.0, 0.42, 0.1, 0.75)
 	var sh := Shader.new()
 	sh.code = FIRE_SHADER
 	_wall_mat = ShaderMaterial.new()
@@ -202,12 +234,14 @@ func _update_tiles(hz: ServerShrine, delta: float) -> void:
 		var st := hz.tile_state[k]
 		var m := _tile_mats[k]
 		_tiles[k].visible = st != ServerShrine.Tile.FLOOR
+		_rims[k].visible = st == ServerShrine.Tile.GONE
 		if st == ServerShrine.Tile.WARN:
-			# Glitching: magenta and jade flicker, faster as it nears the end.
+			# Glitching: magenta and hot red flicker (never jade: jade means safe),
+			# faster as it nears the end.
 			var left := hz.tile_warn[k]
 			var rate := lerpf(22.0, 6.0, clampf(left / Rules.AI_TILE_WARN, 0.0, 1.0))
 			var on := sin(_time * rate + float(k)) > 0.0
-			m.albedo_color = Color(1.0, 0.2, 0.6, 0.55) if on else Color(0.3, 1.0, 0.7, 0.25)
+			m.albedo_color = Color(1.0, 0.2, 0.6, 0.6) if on else Color(1.0, 0.25, 0.15, 0.3)
 		elif st == ServerShrine.Tile.GONE:
 			m.albedo_color = Color("040808")
 			if _tile_was[k] != ServerShrine.Tile.GONE:
@@ -251,6 +285,11 @@ func _update_firewalls(hz: ServerShrine) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_walls.append(mi)
+		var b := MeshInstance3D.new()
+		b.material_override = _block_mat
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(b)
+		_blocks.append(b)
 	var rise := 1.0 if hz.fire_warn <= 0.0 else clampf(1.0 - hz.fire_warn / Rules.AI_FIREWALL_WARN, 0.05, 0.6)
 	_wall_mat.set_shader_parameter("rise", rise)
 	_wall_mat.set_shader_parameter("solid", 1.0 if hz.firewalls_solid() else 0.0)
@@ -266,6 +305,17 @@ func _update_firewalls(hz: ServerShrine) -> void:
 		_walls[i].mesh = quad
 		_walls[i].position = Vector3(x, 1.2, (z0 + z1) * 0.5)
 		_walls[i].rotation.y = PI / 2
+		# Its body: a lane of fire as wide as it is solid, rising from the floor
+		# (a dashed glow while it rises), so it reads from the camera above.
+		var h := 1.5 * rise if hz.firewalls_solid() else 0.08
+		_blocks[i].visible = true
+		_blocks[i].mesh = ModelKit.box(Vector3(Rules.AI_FIREWALL_HALF * 2.0, h, z1 - z0))
+		_blocks[i].position = Vector3(x, h * 0.5, (z0 + z1) * 0.5)
+	for i in range(n, _blocks.size()):
+		_blocks[i].visible = false
+	if n > 0:
+		var flick := 0.65 + 0.2 * sin(_time * 17.0)
+		_block_mat.albedo_color = Color(1.0, 0.42, 0.1, flick if hz.firewalls_solid() else 0.35 + 0.3 * sin(_time * 25.0))
 
 
 func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta: float) -> void:

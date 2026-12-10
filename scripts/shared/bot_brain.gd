@@ -47,6 +47,9 @@ const AI_SWEEP_DODGE := 0.2    ## and Dodges through one this close (seconds) it
 const AI_PARRY_AT := 0.12      ## Parries a shot this many seconds before it lands
 const AI_SHOT_DODGE := 0.18    ## Dodges a shot this many seconds before it lands
 const AI_SHOT_SHOOT := 0.02    ## per tick, standing still: a projectile at it from range
+const AI_COVER_BACK := 2.4     ## the bot covering a plug stands this far toward the wall from it
+const AI_COVER_SIDE := 1.2     ## and this far aside
+const AI_STRIKE_KEEN := 2.0    ## in SWING_CHANCEs, at an ad's [X] or a Part in reach
 
 ## What the bot does (Rules.DUMMY_MODES): "fights" is a normal bot; a training
 ## Room's dummy may instead stand "still", or stand its ground and turn to
@@ -467,7 +470,7 @@ func _ai_fight(me: Fighter, sim: RoundSim, ai: AiBoss, f: InputFrame) -> void:
 	elif plug >= 0 and role == 0:
 		# Cover the one pulling: between it and the wall, a step aside.
 		var at: Vector2 = Rules.AI_PLUGS[plug]
-		spot = at + (c - at).normalized() * 2.4 + Vector2(-(c - at).y, (c - at).x).normalized() * 1.2
+		spot = at + (c - at).normalized() * AI_COVER_BACK + Vector2(-(c - at).y, (c - at).x).normalized() * AI_COVER_SIDE
 	else:
 		var ad := _ai_near_ad(ai, p)
 		if ad != Vector2.INF:
@@ -481,7 +484,7 @@ func _ai_fight(me: Fighter, sim: RoundSim, ai: AiBoss, f: InputFrame) -> void:
 		var to := strike_at - p
 		f.aim = to.normalized() if to.length() > 0.05 else f.aim
 		f.move = to.normalized() if to.length() > me.stat("reach") * 0.7 else Vector2.ZERO
-		if to.length() <= me.stat("reach") + 0.2 and me.state == Fighter.State.NORMAL and _rng.randf() < SWING_CHANCE * 2.0:
+		if to.length() <= me.stat("reach") + 0.2 and me.state == Fighter.State.NORMAL and _rng.randf() < SWING_CHANCE * AI_STRIKE_KEEN:
 			_hold = me.stat("charge_time") * 0.5
 			f.swing = true
 		elif _hold > 0.0 and me.state == Fighter.State.CHARGING:

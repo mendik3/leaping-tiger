@@ -1022,7 +1022,7 @@ const AI_HEALTH_PER_FIGHTER := 400.0
 ## out past the rim, so fighters are pushed back out of it (unless they fly
 ## more than AI_SCREENS_HEIGHT up, over its top). It faces the team (+z).
 const AI_SCREENS_RADIUS := 13.0
-const AI_SCREENS_HALF_ARC_DEG := 50.0
+const AI_SCREENS_HALF_ARC_DEG := 42.0
 const AI_SCREENS_HEIGHT := 6.4
 ## Its screens: AI_SCREEN_COLS columns of AI_SCREEN_ROWS rows, numbered left
 ## to right (from the team's side, -x first), top row first: Screen_00 is top
@@ -1229,7 +1229,7 @@ const AI_PARTS: Array[String] = ["screen_l", "fan_l", "fan_r", "screen_r", "ante
 const AI_PART_COL := {"screen_l": 0, "fan_l": 1, "fan_r": 7, "screen_r": 8}
 const AI_PART_HEALTH := {"screen_l": 110.0, "fan_l": 80.0, "fan_r": 80.0, "screen_r": 110.0, "antenna": 90.0}
 const AI_PART_HEALTH_PER_FIGHTER := 0.3
-const AI_ANTENNA_ANGLE_DEG := 55.0
+const AI_ANTENNA_ANGLE_DEG := 47.0
 const AI_ANTENNA_RADIUS := 0.7
 const AI_FAN_L_PLAIN := 1
 const AI_FAN_R_OVERHEAT := 1.5
@@ -1297,6 +1297,11 @@ const AI_AD_SIZE := Vector2(5.0, 3.4)
 const AI_AD_LIFE := 12.0
 const AI_AD_X_INSET := 0.55
 const AI_AD_X_RADIUS := 0.6
+## Where an ad may float: its middle within AI_AD_AREA (x, z), the first of a
+## Pattern within AI_AD_NEAR of a fighter; one of AI_AD_PICTURES pictures.
+const AI_AD_AREA := Rect2(-9.0, -5.0, 18.0, 15.0)
+const AI_AD_NEAR := 1.5
+const AI_AD_PICTURES := 6
 ## Ctrl+Z (phase 3, a plain Pattern): after AI_UNDO_TELEGRAPH (each fighter's
 ## ghost shown where it was AI_UNDO_BACK ago), every fighter standing in play
 ## snaps back to where it stood AI_UNDO_BACK ago, if that spot is on the floor.

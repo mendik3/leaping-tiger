@@ -69,18 +69,30 @@ static func facing_in(n: Node3D, u: float) -> void:
 	n.rotation.y = -u
 
 
-## A screen's picture: its cell of the canvas.
-func _screen_mat(c: int, r: int) -> StandardMaterial3D:
+## A screen's picture: its cell of the canvas, for a wall of `cols` by
+## `rows` screens (the code model's Rules.AI_SCREEN_COLS by AI_SCREEN_ROWS;
+## a .glb may have its own grid, over which the one canvas is spread alike).
+func _screen_mat(c: int, r: int, cols := Rules.AI_SCREEN_COLS, rows := Rules.AI_SCREEN_ROWS) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = _viewport.get_texture()
-	m.uv1_scale = Vector3(1.0 / float(Rules.AI_SCREEN_COLS), 1.0 / float(Rules.AI_SCREEN_ROWS), 1.0)
-	m.uv1_offset = Vector3(float(c) / float(Rules.AI_SCREEN_COLS), float(r) / float(Rules.AI_SCREEN_ROWS), 0.0)
+	m.uv1_scale = Vector3(1.0 / float(cols), 1.0 / float(rows), 1.0)
+	m.uv1_offset = Vector3(float(c) / float(cols), float(r) / float(rows), 0.0)
 	_screen_mats.append(m)
 	return m
 
 
 # --- From the .glb -----------------------------------------------------------------
+
+## The modeler's wall: an arc of GLB_RADIUS round its origin, which stands
+## GLB_RADIUS behind the arena's centre, its screens GLB_COLS by GLB_ROWS.
+## It is drawn in so its arc is the rules' (Rules.AI_SCREENS_RADIUS, its
+## half-arc Rules.AI_SCREENS_HALF_ARC_DEG matching the model's): what you see
+## is what stops you.
+const GLB_RADIUS := 19.5
+const GLB_COLS := 7
+const GLB_ROWS := 3
+
 
 func _build_from_glb() -> bool:
 	if not ResourceLoader.exists(GLB):
@@ -91,41 +103,53 @@ func _build_from_glb() -> bool:
 	var root := scene.instantiate() as Node3D
 	if root == null:
 		return false
-	var wall := root if root.name == "AiWall" else root.find_child("AiWall", true, false) as Node3D
+	var wall := root if root.name == "AiWall" else root.get_node_or_null("AiWall") as Node3D
+	if wall == null:
+		wall = root.find_child("AiWall", true, false) as Node3D
 	if wall == null:
 		root.free()
 		return false
+	# Its arc drawn in to the rules' radius across the floor, but kept its full
+	# height: a towering wall, not a small one.
+	var k := Rules.AI_SCREENS_RADIUS / GLB_RADIUS
+	root.scale = Vector3(k, 1.0, k)
+	root.position = Vector3(0.0, 0.0, -Rules.AI_SCREENS_RADIUS)
 	add_child(root)
 	var found := 0
-	for c in Rules.AI_SCREEN_COLS:
-		for r in Rules.AI_SCREEN_ROWS:
-			var n := wall.find_child("Screen_%02d" % (r * Rules.AI_SCREEN_COLS + c), true, false)
-			var face := n.find_child("Face", true, false) as MeshInstance3D if n != null else null
-			if face != null:
-				face.material_override = _screen_mat(c, r)
-				found += 1
+	var count := 0
+	while wall.find_child("Screen_%02d" % count, true, false) != null:
+		count += 1
+	var cols := GLB_COLS
+	var rows := maxi(1, count / cols) if count > 0 else GLB_ROWS
+	for i in count:
+		var n := wall.find_child("Screen_%02d" % i, true, false)
+		var face := n.find_child("Face", true, false) as MeshInstance3D if n != null else null
+		if face != null:
+			face.material_override = _screen_mat(i % cols, i / cols, cols, rows)
+			found += 1
 	for part: String in Rules.AI_PARTS:
 		var n := wall.find_child("Part_" + part, true, false) as Node3D
 		if n == null:
 			continue
 		var broken := n.find_child("Broken", true, false) as Node3D
-		var intact: Node3D = null
-		for ch in n.get_children():
-			if ch != broken and ch is Node3D:
-				intact = ch
+		var intact := n.find_child("Intact", true, false) as Node3D
+		if intact == null:
+			for ch in n.get_children():
+				if ch != broken and ch is Node3D:
+					intact = ch
 		if broken != null:
 			broken.visible = false
 		_parts[part] = [intact, broken]
 		if part.begins_with("fan") and intact != null:
 			var blades := intact.find_child("Blades", true, false) as Node3D
 			_fans[part] = blades if blades != null else intact
-	var k := 0
+	var s := 0
 	while true:
-		var s := wall.find_child("Socket_%d" % k, true, false) as Node3D
-		if s == null:
+		var sock := wall.find_child("Socket_%d" % s, true, false) as Node3D
+		if sock == null:
 			break
-		_sockets.append(s.global_transform.origin if s.is_inside_tree() else s.position)
-		k += 1
+		_sockets.append(_to_here(sock))
+		s += 1
 	from_glb = found > 0
 	if not from_glb:
 		root.queue_free()
@@ -134,6 +158,18 @@ func _build_from_glb() -> bool:
 		_sockets.clear()
 		_screen_mats.clear()
 	return from_glb
+
+
+## Where node n (somewhere under this model) is, in this model's (the
+## arena's) coordinates, before any of it is in the tree.
+func _to_here(n: Node3D) -> Vector3:
+	var xf := Transform3D.IDENTITY
+	var at: Node = n
+	while at != null and at != self:
+		if at is Node3D:
+			xf = (at as Node3D).transform * xf
+		at = at.get_parent()
+	return xf.origin
 
 
 # --- The code model ------------------------------------------------------------------
@@ -215,7 +251,9 @@ func _build() -> void:
 	seal.modulate = Color("ffd97a")
 	seal.outline_modulate = Color("6e1712")
 	seal.outline_size = 22
-	seal.position = at(0.0, big - 0.1, Rules.AI_SCREENS_HEIGHT + 1.25)
+	# Off to one side of the roof, clear of its terminal above the middle.
+	seal.position = at(AiBoss.col_angle(1), big - 0.1, Rules.AI_SCREENS_HEIGHT + 1.25)
+	seal.rotation.y = -AiBoss.col_angle(1)
 	add_child(seal)
 	_antenna(gold, stone, lacquer)
 	_side_screens()

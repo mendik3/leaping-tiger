@@ -176,8 +176,8 @@ func _build_cables() -> void:
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color("101314")
 		m.emission_enabled = true
-		m.emission = Color("6dffb0")
-		m.emission_energy_multiplier = 0.4
+		m.emission = Color(0.45, 0.65, 1.0)  # cool power blue: never jade, which only ever means safe
+		m.emission_energy_multiplier = 0.2
 		_cables.append(m)
 		ModelKit.chain(self, m, pts, 0.16, 0.14)
 		var plate := Node3D.new()
@@ -356,7 +356,7 @@ func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, s: 
 		_:
 			_ai.set_prompt("", 0)
 	if float(s[25]) > 0.0 and act != AiBoss.Act.POWER_OUT and act != AiBoss.Act.DEFEATED:
-		text = "PANIC.EXE  %02d  " % ceili(float(s[25])) + text
+		text = "PANIC %02d  ·  " % ceili(float(s[25])) + (text if act in [AiBoss.Act.TELEGRAPH, AiBoss.Act.FIRE] else "FINISH IT!")
 		col = Color(1.0, 0.85, 0.3) if int(_time * 4.0) % 2 == 0 else Color(0.6, 0.75, 1.0)
 	_prompt.text = text
 	_prompt.modulate = col
@@ -778,14 +778,14 @@ func _draw_plugs(plugs: PackedFloat32Array, locked: float, delta: float) -> void
 		else:
 			head.position = Vector3(p.x, 0.0, p.y) + Vector3(0, minf(pull / Rules.AI_UNPLUG_TIME, 1.0) * 0.35, 0)
 			head.rotation = Vector3(0, 0, sin(_time * 40.0) * 0.08 * minf(pull, 1.0))
-			m.emission_energy_multiplier = 0.35 + 0.35 * (0.5 + 0.5 * sin(_time * 4.0 + float(k)))
+			m.emission_energy_multiplier = 0.12 + 0.18 * (0.5 + 0.5 * sin(_time * 4.0 + float(k)))
 			if locked > 0.0:
 				# Locked after a power out: a red ring winding down to when it can be pulled.
 				_ring(p, Rules.AI_PLUG_RADIUS, 0.07, Color(1.0, 0.3, 0.25, 0.4), -PI * 0.5,
 					-PI * 0.5 + TAU * locked / Rules.AI_PLUG_LOCK)
 				continue
 			# A jade ring marks it; it fills as a fighter pulls it.
-			_ring(p, Rules.AI_PLUG_RADIUS, 0.07, Color(SAFE, 0.35 + 0.2 * sin(_time * 3.0)))
+			_ring(p, Rules.AI_PLUG_RADIUS, 0.09, Color(0.55, 0.75, 1.0, 0.45 + 0.2 * sin(_time * 3.0)))
 			if pull > 0.0:
 				var f := clampf(pull / Rules.AI_UNPLUG_TIME, 0.0, 1.0)
 				_ring(p, Rules.AI_PLUG_RADIUS + 0.15, 0.22, Color(1.0, 0.9, 0.4, 0.9), -PI * 0.5, -PI * 0.5 + TAU * f)
@@ -868,13 +868,13 @@ func _make_ad(art: int) -> Node3D:
 	var lx := _flat_label("X", 64, Color.WHITE)
 	lx.position = corner + Vector3(0, 0.08, 0)
 	tilt.add_child(lx)
-	var title := _flat_label("Advertisement", 30, Color.WHITE)
+	var title := _flat_label("Advertisement", 22, Color.WHITE)
 	title.position = Vector3(-size.x * 0.5 + 1.2, 0.09, -size.y * 0.5 + 0.3)
 	tilt.add_child(title)
-	var head := _flat_label(String(a[0]), 64, a[3])
+	var head := _flat_label(String(a[0]), 40, a[3])
 	head.position = Vector3(0, 0.06, 0.1)
 	tilt.add_child(head)
-	var small := _flat_label(String(a[1]), 30, Color(a[3], 0.8))
+	var small := _flat_label(String(a[1]), 24, Color(a[3], 0.8))
 	small.position = Vector3(0, 0.06, size.y * 0.5 - 0.45)
 	tilt.add_child(small)
 	# A thin line from its [X] down to the ring on the floor.
