@@ -119,11 +119,12 @@ func add_bot() -> String:
 		return "A training Room has just its dummy"
 	if players.size() >= Rules.MAX_PLAYERS:
 		return "Room %s is full" % code
-	var free: Array = Rules.ANIMALS.keys()
+	# Never the secret Fighter: she is only ever a player's own (unlocked) pick.
+	var free: Array[String] = Rules.pickable_animals()
 	for id in players:
 		free.erase(String(players[id]["animal"]))
 	if free.is_empty():
-		free = Rules.ANIMALS.keys()
+		free = Rules.pickable_animals()
 	var animal := String(free[_rng.randi_range(0, free.size() - 1)])
 	var id := _next_bot_id
 	_next_bot_id -= 1
@@ -522,7 +523,8 @@ func _on_confirmed(list: Array) -> void:
 		var ev: Dictionary = item[1]
 		match String(ev.get("t", "")):
 			"hit":
-				if not bool(ev.get("twist", false)):  # a coconut is nobody's hit
+				# A coconut is nobody's hit; a Horn Beam counts once, not once a pulse.
+				if not bool(ev.get("twist", false)) and int(ev.get("pulse", 0)) == 0:
 					_add_hit(int(ev["by"]), "landed")
 					_add_hit(int(ev["to"]), "taken")
 			"round_start":

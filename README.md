@@ -42,6 +42,9 @@ Each fighter plays as its archetype, plus one small trait and its own signature 
 | Mouse | Xiao Shu | Light | Chopstick | Fastest charge | Cheesy Scurry: 2 s of speed, slipping through fighters, leaving a cheese puddle that slows opponents |
 | Frog | Lily-Za | Light | Ping-pong paddle | Stops sliding sooner after knockback | Ping-Pong Smash: the tongue pulls the first fighter in a lane in, then the paddle smacks them back out along the line |
 | Duck | Auntie Yaya | Light | Umbrella | Takes less knockback while charging | Umbrella Glide: a long steerable glide that also works mid-knockback (it can save her from a Ring-out), landing with a scolding umbrella whack |
+| Unicorn (secret) | Princess Sparkle | Medium | Her horn (she holds no club) | Prance: walks about 15% faster | Horn Beam: rears up, then a rainbow beam from her horn pushes everyone in it steadily away for about 1 s; she can steer it a little |
+
+Princess Sparkle is hidden: in fighter select type `eternalfire`, or press Up Up Down Down Left Right Left Right on a gamepad's d-pad, to unlock her until the game quits. Bots never pick her, but anyone who unlocked her can bring her into any Room.
 
 | Control | Action |
 |---|---|

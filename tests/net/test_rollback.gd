@@ -97,7 +97,7 @@ func test_input_pack_round_trip() -> void:
 ## tick, and a state saved mid-fight and restored (through the network form)
 ## carries on exactly like the original.
 func test_determinism_every_arena_and_animal() -> void:
-	print("rollback: same inputs give the same checksum every tick, on every arena with all twelve animals")
+	print("rollback: same inputs give the same checksum every tick, on every arena with every animal, the secret one too")
 	var animals: Array = Rules.ANIMALS.keys()
 	var arenas: Array = Rules.ARENAS.keys()
 	var sigs := {}
@@ -143,8 +143,8 @@ func test_determinism_every_arena_and_animal() -> void:
 				restored_ok = false
 	t.check(differ == 0, "%d ticks on %d arenas, checksums never differ (%d did)" % [ticks, arenas.size(), differ])
 	t.check(restored_ok, "a state restored from its saved bytes carries on exactly like the original")
-	t.check(sigs.size() == animals.size(), "all twelve Signatures were used (%s)" % str(sigs))
-	t.check(combos.size() == animals.size(), "all twelve Combos were thrown (%s)" % str(combos))
+	t.check(sigs.size() == animals.size(), "every Signature was used, Horn Beam too (%s)" % str(sigs))
+	t.check(combos.size() == animals.size(), "every Combo was thrown (%s)" % str(combos))
 	t.done()
 
 

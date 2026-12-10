@@ -24,8 +24,10 @@ const GALLERY_SEQUENCES := {
 	"swing": "0.3,0.62,0.7,0.8,0.95,1.1", "hit": "0.22,0.3,0.45,0.7,0.88,1.0",
 	"strafe": "0.80,0.88,0.96,1.04,1.12,1.20", "backpedal": "0.80,0.88,0.96,1.04,1.12,1.20",
 	"stance": "1.0,1.6,2.2,2.6,3.0,3.4", "charge": "0.1,0.3,0.5,0.7,0.9,1.1"}
+## Every animal in fighter select order; the secret one (Princess Sparkle) last, her card
+## hidden until this game is unlocked (FighterSelect.secret_unlocked).
 const ANIMAL_NAMES: Array[String] = ["panda", "bear", "rhino", "elephant", "tiger", "monkey", "crane", "kangaroo",
-	"rabbit", "mouse", "frog", "duck"]
+	"rabbit", "mouse", "frog", "duck", "unicorn"]
 const ROOM_RULE := "Share the code with friends: 2–4 players"  ## under the Room's title
 const CAMERA_POS := Vector3(0, 17, 13)
 const CAMERA_LOOK := Vector3(0, 0, 0.5)
@@ -802,6 +804,12 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 				_sfx.play("swing_release", linear_to_db(lerpf(0.5, 1.0, float(ev["c"]))), _rng.randf_range(0.95, 1.05))
 		"combo":
 			_combo_fx(ev)
+		"hit" when bool(ev.get("beam", false)):
+			# A Horn Beam pulse (ten a second): a light touch, not a full hit each time;
+			# the beam's own loop carries the sound. A Smash still gets its gag.
+			_shake = maxf(_shake, 0.06)
+			if bool(ev.get("smash", false)):
+				_smash_fx(int(ev["to"]), data)
 		"hit":
 			var c := float(ev["c"])
 			var combo_n := int(ev.get("combo", 0))
@@ -856,6 +864,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			# Each animal's own call and move sound, else the generic cue.
 			var own := "%s_signature" % _animal_of(int(ev["id"]))
 			_sfx.play(own if _sfx.has(own) else "signature", 0.0 if mine else -5.0)
+			if String(ev.get("k", "")) == "beam":
+				_sfx.play("unicorn_beam_charge", 0.0 if mine else -5.0)  # Horn Beam: the horn charging as she rears
 			_signature_start_fx(ev)
 		"sig_fx":
 			_signature_fx(ev)
@@ -916,6 +926,8 @@ func _start_victory(id: int) -> void:
 	var jingle := "victory_" + _animal_of(id)
 	if _sfx.has(jingle):
 		_sfx.play(jingle)
+	# The winner's own cry over it, for a Fighter that has one (voice/<animal>_win).
+	_sfx.play(_animal_of(id) + "_win", -2.0)
 
 
 func _end_victory() -> void:
@@ -1200,6 +1212,7 @@ func _projectile_effect(ev: Dictionary, cast: bool) -> void:
 		_sfx.play("projectile_" + animal, -6.0)
 	else:
 		ElementFx.combo(_sig_fx, animal, 3, true, at, facing, 1.0)
+		_sfx.play("projectile_%s_impact" % animal, -6.0)  # a Fighter's own impact cue, if it has one
 
 
 ## The Light Signatures' sounds and moments (their look is SigFx's): Jade
@@ -2504,6 +2517,23 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	club.visible = true
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
 	club.position = Vector3(0, float(view.get_meta("club_y")) * squash.y, 0)
+	if Rules.horn_is_club(animal):
+		# No Club in her hands: her horn is her Club. Charging draws the head
+		# back, a Swing thrusts the horn and tosses it up; a Parry raises it.
+		club.visible = false
+		var dip := 0.0
+		var thrust := 0.0
+		if state == Fighter.State.CHARGING:
+			dip = 0.3 * ease(charge, -1.6)
+			thrust = 0.06 * charge
+		elif state == Fighter.State.SWING and not spinning:
+			var p := clampf(state_time / Rules.SWING_RECOVERY, 0.0, 1.0)
+			var stab := sin(PI * minf(1.0, p * 1.8))
+			dip = -0.5 * stab + 0.35 * smoothstep(0.5, 1.0, p) * (1.0 - smoothstep(0.85, 1.0, p))
+			thrust = -0.22 * stab
+		elif state == Fighter.State.PARRY:
+			dip = 0.45 if state_time <= parry_window else -0.1
+		FighterAnim.horn(view, dip, 0.0, thrust)
 
 	# Whole-body moves: the victory dance, a Signature, a Combo hit, the Dodge roll, the Scurry.
 	if victory_t >= 0.0:
@@ -2533,6 +2563,48 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 	motion.finish(view)
 	view.rotation.y += _lotus_spin(view)
 	FighterFace.of(view).update(view, animal, state, state_time, charge, victory_t, _anim_dt, _anim_still)
+	if Rules.signature(animal).get("kind", "") == "beam":
+		_horn_beam_look(view, animal, state, state_time)
+
+
+## Princess Sparkle's Horn Beam while it fires (look only, from her synced state,
+## so it stops the moment a Parry or a strike ends it): six pastel bands and a
+## white core from her horn along her facing, out to its reach, shimmering, with
+## its sound looping under it ("unicorn_beam").
+func _horn_beam_look(view: Node3D, animal: String, state: int, state_time: float) -> void:
+	var s := Rules.signature(animal)
+	var into := state_time - float(s["windup"])
+	var on := state == Fighter.State.SIGNATURE and into >= 0.0 and into < float(s["beam_time"])
+	var beam := view.get_node_or_null("HornBeam") as Node3D
+	if not on:
+		if beam != null:
+			beam.visible = false
+		return
+	var reach := float(s["range"])
+	if beam == null:
+		beam = Node3D.new()
+		beam.name = "HornBeam"
+		view.add_child(beam)
+		var bands: Array[Color] = [Color.WHITE]
+		bands.append_array(SigFx.RAINBOW)
+		for i in bands.size():
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color(bands[i], 0.95 if i == 0 else 0.7)
+			var ring := 0.0 if i == 0 else TAU * float(i - 1) / float(bands.size() - 1)
+			var off := Vector3(cos(ring), sin(ring), 0) * (0.0 if i == 0 else 0.11)
+			var band := _part(beam, _cyl(0.06 if i == 0 else 0.07, 0.06 if i == 0 else 0.07, reach), m,
+				off + Vector3(0, 0, -reach * 0.5), Vector3(PI / 2, 0, 0))
+			band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.visible = true
+	beam.position = Vector3(0, float(view.get_meta("head_top", 1.8)) * 0.86, -float(view.get_meta("r", 0.55)) * 0.9)
+	var grow := clampf(into / 0.08, 0.0, 1.0)
+	var fade := 1.0 - smoothstep(float(s["beam_time"]) - 0.12, float(s["beam_time"]), into)
+	var shimmer := 1.0 + 0.25 * sin(state_time * 55.0)
+	beam.scale = Vector3(shimmer * fade, shimmer * fade, grow)
+	beam.rotation.z = state_time * 6.0  # the bands twist round the core
+	_sfx.play_loop("unicorn_beam", 0.15)
 
 
 ## Metres from view to the nearest fighter on another side (its stance tightens
@@ -2606,6 +2678,8 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 			head_top = _build_frog(body, r, h, fur)
 		"duck":
 			head_top = _build_duck(body, r, h, fur)
+		"unicorn":
+			head_top = _build_unicorn(body, r, h, fur)
 		_:
 			head_top = _build_panda(body, r, h, fur)
 	root.set_meta("fur", fur)
@@ -2616,8 +2690,17 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 	# Kung fu sash in the player's colour: a belt knotted at the front-left, its two
 	# ends hanging and swaying. A builder can move it (body meta "sash": y, r).
 	# (A Blender model brings its own sash, in materials FighterGlb colours: body meta "sash_built".)
-	if not bool(body.get_meta("sash_built", false)):
-		var sash: Dictionary = body.get_meta("sash", {})
+	var sash_at: Dictionary = body.get_meta("sash", {})
+	if not bool(body.get_meta("sash_built", false)) and bool(sash_at.get("girth", false)):
+		# A four-legged Fighter wears it as a girth round her barrel, knotted on top.
+		var gy := float(sash_at["y"])
+		var gr := float(sash_at["r"]) * 1.05
+		var band := _mat(color)
+		_part(body, _cyl(gr, gr, 0.16), band, Vector3(0, gy, 0), Vector3(PI / 2, 0, 0))
+		_part(body, _torus(gr * 0.97, gr * 1.04), _mat(color.darkened(0.25)), Vector3(0, gy, 0.07), Vector3(PI / 2, 0, 0))
+		_part(body, _sphere(0.1), band, Vector3(0, gy + gr, 0), Vector3.ZERO, Vector3(1.2, 0.8, 1.0))
+	elif not bool(body.get_meta("sash_built", false)):
+		var sash: Dictionary = sash_at
 		var sy := float(sash.get("y", h * 0.32))
 		var sr := float(sash.get("r", r * 1.04))
 		var cloth := _mat(color)
@@ -2634,7 +2717,13 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 	root.set_meta("club_y", h * 0.45)
 	club.position = Vector3(0, h * 0.45, 0)
 	root.add_child(club)
-	match String(Rules.animal(animal)["club"]) if glb == "" else "":
+	# A Fighter whose horn is its Club holds nothing: the "Club" node stays
+	# empty (the animation may still pose it), and the horn is part of the Body.
+	var held := "" if Rules.horn_is_club(animal) else String(Rules.animal(animal)["club"])
+	var build := "none" if held == "" else (held if glb == "" else "")
+	match build:
+		"none":
+			pass  # the horn, already on the Body
 		"":
 			FighterGlb.build_club(club, animal, glb, reach)
 		"guitar":
@@ -2661,8 +2750,8 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 			_build_umbrella(club, reach)
 		_:
 			_build_bamboo(club, reach)
-	if glb == "":
-		FighterDetail.club(club, String(Rules.animal(animal)["club"]), reach)
+	if glb == "" and held != "":
+		FighterDetail.club(club, held, reach)
 	if animal == "duck" and not (body.get_meta("rig", {}) as Dictionary).has("canopy"):
 		_umbrella_canopy(body, club, reach)  # (a Blender umbrella brings its own canopy)
 	if animal == "rabbit":
@@ -2676,6 +2765,7 @@ func build_fighter_model(animal: String, color: Color) -> Node3D:
 			_part(mound, _sphere(r * 0.38), _mat(Color("5e4026")), Vector3(cos(a), 0.15, sin(a)) * r * 1.4)
 		_rig(body, "mound", mound, true)
 	root.set_meta("head_top", head_top)
+	root.set_meta("quadruped", FighterAnim.QUADRUPEDS.has(animal))  # forelegs on the arm pivots (FighterAnim.arms)
 	root.set_meta("h", h)
 	root.set_meta("r", r)
 	root.set_meta("wiggles", body.get_meta("wiggles", []))
@@ -3553,6 +3643,103 @@ func _build_duck(body: Node3D, r: float, h: float, fur: Array) -> float:
 	_pair(body, _box(Vector3(hr * 0.16, hr * 0.38, 0.03)), scarf, c + Vector3(hr * 0.12, -hr * 1.05, -hr * 0.45), Vector3(0.2, 0, 0.35))
 	FighterDetail.duck(body, r, h, {"c": c, "hr": hr, "down": down, "wing": wing})
 	return cap.y + hr * 0.95
+
+
+## Princess Sparkle, the secret unicorn (a stand-in until her Blender model is
+## in): on all four legs like a real unicorn (FighterAnim.QUADRUPEDS), a white
+## horse body, a pastel rainbow mane and tail, pearl hooves and a spiral pearl
+## horn on her forehead. Her forelegs hang on the "arm_l"/"arm_r" pivots (so
+## the trot swings them with the diagonal hind legs, "leg_l"/"leg_r"). The horn
+## is her Club: it sits on the rig "horn" pivot (FighterAnim.horn tosses it).
+func _build_unicorn(body: Node3D, r: float, h: float, fur: Array) -> float:
+	var coat := _mat(Color("fbf8ff"))
+	var hoof := _mat(Color("d9cdf2"))
+	fur.append(coat)
+	# The barrel, level, from the chest at the front (-Z) to the rump behind.
+	var back_y := h * 0.42
+	var half := r * 1.25
+	_part(body, _capsule(r * 0.62, half * 2.0), coat, Vector3(0, back_y, r * 0.15), Vector3(PI / 2, 0, 0))
+	_part(body, _sphere(r * 0.66), coat, Vector3(0, back_y + r * 0.05, -r * 0.75), Vector3.ZERO, Vector3(1.0, 1.05, 0.95))
+	_part(body, _sphere(r * 0.66), coat, Vector3(0, back_y + r * 0.02, r * 1.0), Vector3.ZERO, Vector3(1.05, 1.0, 1.0))
+	# Four slim legs with pearl hooves: forelegs on the arm pivots, hind legs on the leg pivots.
+	var hip_y := back_y - r * 0.2
+	for i in 4:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var front := i < 2
+		var pivot := _rig_node(body, Vector3(side * r * 0.36, hip_y, -r * 0.8 if front else r * 1.0))
+		_part(pivot, _cyl(r * 0.15, r * 0.19, hip_y), coat, Vector3(0, -hip_y * 0.5, 0))
+		_part(pivot, _cyl(r * 0.2, r * 0.22, r * 0.18), hoof, Vector3(0, -hip_y + r * 0.09, 0))
+		if front:
+			_rig(body, "arm_l" if side < 0.0 else "arm_r", pivot)
+		else:
+			_rig(body, "leg_l" if side < 0.0 else "leg_r", pivot)
+	# The neck, rising from the chest to the head.
+	var hr0 := r * 0.62
+	var head_c := Vector3(0, h * 0.78, -r * 1.45)
+	_limb(body, coat, Vector3(0, back_y + r * 0.2, -r * 0.8), head_c + Vector3(0, -hr0 * 0.3, hr0 * 0.4), r * 0.36)
+	# The rainbow mane down the top of the neck.
+	var neck_a := Vector3(0, back_y + r * 0.55, -r * 0.55)
+	var neck_b := head_c + Vector3(0, hr0 * 0.55, hr0 * 0.6)
+	for i in SigFx.RAINBOW.size():
+		var t := float(i) / float(SigFx.RAINBOW.size() - 1)
+		_part(body, _sphere(r * 0.22), _mat(SigFx.RAINBOW[i]), neck_b.lerp(neck_a, t) + Vector3(0, 0, r * 0.08),
+			Vector3.ZERO, Vector3(0.9, 1.0, 1.2))
+	body.set_meta("sash", {"y": back_y, "r": r * 0.66, "girth": true})
+	_unicorn_head(body, r, h, coat, head_c, hr0)
+	# The tail: a swishing plume of rainbow locks off the rump.
+	var tail := _wiggle(body, Vector3(0, back_y + r * 0.25, r * 1.6), Vector3(0, 1, 0), 0.25, 2.2)
+	var tints := SigFx.RAINBOW
+	for i in tints.size():
+		var t := float(i) / float(tints.size() - 1)
+		_part(tail, _sphere(r * (0.26 - 0.1 * t)), _mat(tints[i]), Vector3((t - 0.5) * 0.1, -t * h * 0.24, r * (0.1 + 0.35 * t)),
+			Vector3.ZERO, Vector3(1, 1.2, 1))
+	return float(body.get_meta("head_top_y"))
+
+
+## Her head (on her neck at c, radius hr): the muzzle, ears, horn, mane and face.
+func _unicorn_head(body: Node3D, r: float, h: float, coat: StandardMaterial3D, c: Vector3, hr: float) -> void:
+	var blush := _mat(Color("ffc9dc"))
+	var pearl := _metal(Color("fff3e0"))
+	var gold := _metal(Color("f2cf63"))
+	var rainbow: Array[StandardMaterial3D] = []
+	for tint: Color in SigFx.RAINBOW:
+		rainbow.append(_mat(tint))
+	# The head: round, with a long soft muzzle forward, pink cheeks and nostrils.
+	_part(body, _sphere(hr), coat, c, Vector3.ZERO, Vector3(0.95, 1.0, 1.0))
+	var muzzle := c + Vector3(0, -hr * 0.3, -hr * 0.82)
+	_part(body, _sphere(hr * 0.6), coat, muzzle, Vector3(0.25, 0, 0), Vector3(0.95, 0.8, 1.25))
+	_part(body, _sphere(hr * 0.42), blush, muzzle + Vector3(0, -hr * 0.08, -hr * 0.42), Vector3.ZERO, Vector3(1.05, 0.7, 0.7))
+	_pair(body, _sphere(hr * 0.06), _mat(Color("b07a92")), muzzle + Vector3(hr * 0.16, -hr * 0.02, -hr * 0.7))
+	_pair(body, _sphere(hr * 0.2), blush, _on(c, hr * 0.92, 0.62, -0.3) - c + Vector3(0, c.y, c.z), Vector3.ZERO, Vector3(1, 0.7, 0.4))
+	# Pointed ears with pink insides, a pearl horn spiralled in gold between them.
+	for side: float in [-1.0, 1.0]:
+		var ear := c + Vector3(side * hr * 0.55, hr * 0.78, hr * 0.12)
+		_part(body, _cyl(0.0, hr * 0.2, hr * 0.5), coat, ear, Vector3(0, 0, -0.35 * side))
+		_part(body, _cyl(0.0, hr * 0.12, hr * 0.36), blush, ear + Vector3(0, -hr * 0.02, -hr * 0.06), Vector3(0, 0, -0.35 * side))
+	var horn := _rig_node(body, c + Vector3(0, hr * 0.72, -hr * 0.5))
+	_rig(body, "horn", horn)
+	var tilt := -0.7
+	var dir := Vector3(0, cos(tilt), sin(tilt))
+	var length := hr * 1.35
+	_horn(horn, pearl, Vector3.ZERO, hr * 0.17, length, tilt)
+	for k: float in [0.18, 0.38, 0.58, 0.76]:
+		_part(horn, _torus(hr * 0.17 * (1.0 - k) - 0.008, hr * 0.17 * (1.0 - k) + 0.012), gold, dir * length * k,
+			Vector3(tilt + 0.25, 0, 0.25))
+	_part(horn, _sphere(hr * 0.05), _mat(Color("ffffff")), dir * length)
+	# The rainbow mane: a forelock over the brow and locks down the back of the neck.
+	for i in rainbow.size():
+		var a := lerpf(-0.35, 1.25, float(i) / float(rainbow.size() - 1))
+		var at := c + Vector3(0, cos(a) * hr * 1.0, sin(a) * hr * 1.0)
+		_part(body, _sphere(hr * 0.3), rainbow[i], at, Vector3(a, 0, 0), Vector3(1.05, 0.7, 1.0))
+		_part(body, _sphere(hr * 0.2), rainbow[(i + 2) % rainbow.size()], at + Vector3(hr * 0.2, -hr * 0.12, hr * 0.05),
+			Vector3.ZERO, Vector3(0.8, 1.0, 1.0))
+	# A little gold tiara: she is a princess, after all.
+	_part(body, _torus(hr * 0.42, hr * 0.5), gold, c + Vector3(0, hr * 0.82, hr * 0.05), Vector3(-0.2, 0, 0), Vector3(1, 1.6, 1))
+	_part(body, _sphere(hr * 0.08), _mat(Color("ff7fb5")), c + Vector3(0, hr * 0.9, -hr * 0.38))
+	_face(body, c, hr, 0.42, 0.12, 0.15, {"lid": 0.3, "lid_mat": coat, "brow": rainbow[5], "look": Vector2(0.15, 0.1),
+		"tilt": Vector2(-0.2, 0.25)})
+	FighterFace.mouth(body, muzzle + Vector3(0, -hr * 0.3, -hr * 0.5), _dir(0, -0.4), hr * 0.4, blush, _mat(Color("e9747f")))
+	body.set_meta("head_top_y", c.y + hr * 0.72 + dir.y * length)
 
 
 ## Eyes, lids and brows that FighterFace can animate (see FighterFace.eyes for the options).
@@ -4448,6 +4635,10 @@ func _build_ui() -> void:
 		else:
 			_sfx.play("ui_click", -3.0)
 		Net.set_animal(a))
+	_fighter_select.unlocked.connect(func(a: String) -> void:
+		# The secret Fighter is unlocked: a sparkle, then her own neigh (docs/princess-sparkle.md).
+		_sfx.play("unlock_sparkle")
+		get_tree().create_timer(0.45).timeout.connect(func() -> void: _sfx.play("%s_unlock" % a)))
 	lbox = side
 	_caption(lbox, "In the room")
 	_lobby_players = _label(lbox, "", 21)

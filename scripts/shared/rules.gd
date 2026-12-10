@@ -1588,6 +1588,7 @@ const AI_TAUNTS_ANIMAL := {
 	"mouse": ["Xiao Shu: first in the zodiac, first off the edge."],
 	"frog": ["Ping. Pong. Gone. Your words, Lily-Za."],
 	"duck": ["Auntie Yaya, did YOU eat? Because you just got served."],
+	"unicorn": ["Princess Sparkle: fan club membership revoked."],
 }
 
 # (end of hazard tunables)
@@ -1685,8 +1686,21 @@ const ANIMALS := {
 		"trait": "Stops sliding sooner after knockback", "mods": {"knockback_friction": 1.5}},
 	"duck": {"title": "Auntie Yaya", "tagline": "Did you eat? No? Then why are you fighting?", "archetype": "light", "club": "umbrella",
 		"trait": "Takes less knockback while charging", "mods": {"charging_knockback": 0.7}},
+	# The secret Fighter (docs/princess-sparkle.md): every build has her, but a
+	# player's fighter select shows her only once that game's session is
+	# unlocked (SECRET_CODE), and Bots never pick her. Her Club is her horn.
+	"unicorn": {"title": "Princess Sparkle", "tagline": "Darling, this whole tournament is my fan club.", "archetype": "medium",
+		"club": "horn", "trait": "Prance: walks faster", "mods": {"speed": 1.15}, "secret": true},
 }
 const DEFAULT_ANIMAL := "panda"
+## The Club of a Fighter that holds none: the horn on her head is her Club
+## (Princess Sparkle). Her Swings are horn thrusts and head-tosses; the client
+## puts nothing in her hands (horn_is_club).
+const HORN_CLUB := "horn"
+## The secret Fighter's unlock in fighter select, for the session only (nothing
+## is saved): typed on the keyboard, or this d-pad sequence on a gamepad.
+const SECRET_CODE := "eternalfire"
+const SECRET_PAD_CODE: Array[String] = ["up", "up", "down", "down", "left", "right", "left", "right"]
 
 
 # Signature: each animal's own special move (glossary: Signature), on its own
@@ -1747,6 +1761,15 @@ const DEFAULT_ANIMAL := "panda"
 #           signature again after `min_time` reappears early. As it reappears
 #           the decoy, if nothing popped it, spins once, striking every
 #           fighter within `range` of the decoy, then vanishes.
+#   beam    Princess Sparkle's Horn Beam: stands and rears up for `windup`
+#           (the Telegraph; Armor after the start-up), then a beam fires from
+#           the horn for `beam_time` along facing, which turns toward the aim
+#           at most `turn` degrees a second. Every `pulse_every` s (from the
+#           first beam tick) it strikes every opponent in its lane (`range` m
+#           long, `width` m either side; something solid shields them) with
+#           `charge`, fixed `power`, `drain` and `lift`, straight along the
+#           beam: a steady push away from her. A Parry turns a pulse back and
+#           ends the beam; a strike on her during the beam (it is open) ends it.
 # Strike strength is given like a swing: `charge` (0..1), `drain` (balance
 # drain multiplier) and `lift` (knockback lift multiplier). A Parry catches a
 # signature strike just like a swing and turns it back on the attacker.
@@ -1851,6 +1874,10 @@ const SIGNATURES := {
 		"charge": 1.0, "drain": 0.3, "lift": 0.4, "smash": true},
 	"duck": {"name": "Umbrella Glide", "about": "opens her umbrella and floats where you steer, untouchable; even knocked off the stage she can float back; lands with a scolding whack (press again to drop)",
 		"kind": "flap", "cooldown": 9.0, "time": 1.8, "min_time": 0.3, "lift": 9.0, "steer": 4.0, "glide": true},
+	# Horn Beam: a "beam" (see above).
+	"unicorn": {"name": "Horn Beam", "about": "rears up, then a rainbow beam from her horn pushes everyone in it steadily away; steer it a little",
+		"kind": "beam", "cooldown": 9.0, "time": 1.7, "windup": 0.45, "beam_time": 1.0, "pulse_every": 0.1,
+		"range": 7.0, "width": 0.45, "turn": 70.0, "charge": 0.0, "power": 1.3, "drain": 0.15, "lift": 0.2, "bot_range": 6.0},
 }
 
 # Shockwave (glossary: Shockwave): the weaker area shove a Signature gives
@@ -1911,6 +1938,8 @@ const SHOCKWAVES := {
 	"frog": {"at": "impact", "range": 5.5, "width": 1.2, "pull": true, "speed": 3.5, "lift": 0.3, "drain": 3.0},
 	# Umbrella Glide: the gust of the umbrella's landing whack.
 	"duck": {"at": "impact", "range": 3.2, "arc": 360.0, "speed": 3.5, "lift": 0.25, "drain": 3.0},
+	# Horn Beam: a shimmer of sparkles off her mane as she rears up; no drain.
+	"unicorn": {"at": "start", "range": 2.0, "arc": 360.0, "speed": 3.0, "lift": 0.3, "drain": 0.0},
 }
 
 # --- The Light Signatures' own rules ------------------------------------------
@@ -2047,6 +2076,13 @@ const COMBOS := {
 		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 5.0, "lift": 0.4},
 		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 5.0, "lift": 0.4},
 		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.7, "arc": 140.0, "step": 0.1, "knock": 4.8, "drain": 8.0, "lift": 0.6}]},
+	# Princess Sparkle: two horn pokes, then she dashes straight through and
+	# ends up behind them, launching them back the way she came (a turnaround).
+	"unicorn": {"name": "Poke, Poke, Prance", "hits": [
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 5.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 5.5, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.3, "range": 0.4, "arc": 0.0, "step": 3.0, "knock": 5.0, "drain": 8.5, "lift": 0.6,
+			"pass": true, "back": true}]},
 }
 
 
@@ -2074,6 +2110,26 @@ static func tagline_of(animal_name: String) -> String:
 
 static func title_of(animal_name: String) -> String:
 	return String(animal(animal_name).get("title", animal_name.capitalize()))
+
+
+## Whether an animal is the secret Fighter, hidden until a player unlocks it.
+static func is_secret(animal_name: String) -> bool:
+	return bool((ANIMALS.get(animal_name, {}) as Dictionary).get("secret", false))
+
+
+## The animals a fighter select offers and a Bot may pick, in ANIMALS order:
+## the secret ones only if `unlocked`.
+static func pickable_animals(unlocked := false) -> Array[String]:
+	var out: Array[String] = []
+	for a: String in ANIMALS:
+		if unlocked or not is_secret(a):
+			out.append(a)
+	return out
+
+
+## Whether this animal holds no Club: the horn on its head is its Club (HORN_CLUB).
+static func horn_is_club(animal_name: String) -> bool:
+	return String((ANIMALS.get(animal_name, {}) as Dictionary).get("club", "")) == HORN_CLUB
 
 
 static func archetype_of(animal_name: String) -> String:
@@ -2116,6 +2172,8 @@ static func sig_armor_until(animal_name: String) -> float:
 			return float((blows.back() as Dictionary)["at"]) if not blows.is_empty() else 0.0
 		"dash", "bounce", "leap":
 			return float(s.get("time", 0.0))
+		"beam":
+			return float(s.get("windup", 0.0))  # rearing up; the beam itself is open
 	return 0.0
 
 

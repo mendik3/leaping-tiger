@@ -13,6 +13,11 @@ extends RefCounted
 ## An arm's rotation.x swings it forward and up (PI/2 points it ahead, PI up).
 
 const VICTORY_TIME := 3.2  ## seconds of each victory dance, after which it loops a short flourish
+## Fighters that stand on four legs (Princess Sparkle): forelegs on the arm
+## pivots, no hands, the horn as the Club. See arms() and horn().
+const QUADRUPEDS: Array[String] = ["unicorn"]
+## How far a quadruped's foreleg swings for an arm's swing in a shared pose.
+const QUADRUPED_LEG_SWING := 0.5
 
 
 ## Puts the model back at rest: body upright on its feet, every rig pivot as built.
@@ -74,7 +79,16 @@ static func rig(view: Node3D, part: String, dpos: Vector3, drot := Vector3.ZERO,
 
 
 ## Both arms: fwd swings each forward and up, out lifts it out to the side.
+## A four-legged Fighter (QUADRUPEDS: build_fighter_model sets the view's
+## "quadruped" meta) has forelegs on its arm pivots: they swing half as far
+## (a pose's arm thrown forward is a foreleg lifted and pawing) and never out
+## to the side, so every shared pose reads as legs, not arms.
 static func arms(view: Node3D, fwd_l: float, out_l: float, fwd_r: float, out_r: float) -> void:
+	if bool(view.get_meta("quadruped", false)):
+		fwd_l *= QUADRUPED_LEG_SWING
+		fwd_r *= QUADRUPED_LEG_SWING
+		out_l = 0.0
+		out_r = 0.0
 	rig(view, "arm_l", Vector3.ZERO, Vector3(fwd_l, 0, -out_l))
 	rig(view, "arm_r", Vector3.ZERO, Vector3(fwd_r, 0, out_r))
 
@@ -135,6 +149,10 @@ static func projectile(view: Node3D, animal: String, st: float) -> void:
 		"mouse": arms(view, 0.25 * follow, 0.65 * follow, 2.2 * follow, 0.1)
 		"frog": arms(view, 0.45 * follow, 0.45 * follow, 1.6 * follow, 0.55)
 		"duck": wings(view, 0.8 * follow)
+		"unicorn":
+			# A diva's head-toss flings the heart off her horn.
+			horn(view, 0.35 * (1.0 - release) * settle - 0.45 * follow, 0.0, -0.12 * follow)
+			arms(view, 0.4, 0.5 * follow, 0.9 * follow, 0.9 * follow)
 
 
 # --- Dodge -----------------------------------------------------------------
@@ -391,6 +409,8 @@ static func signature(view: Node3D, animal: String, st: float) -> void:
 			_ping_pong_smash(view, st, w, dur)
 		"duck":
 			_umbrella_glide(view, st, float(sig.get("time", 1.8)))
+		"unicorn":
+			_horn_beam(view, st, sig)
 
 
 # --- The Light Signatures ---------------------------------------------------
@@ -831,9 +851,52 @@ static func combo(view: Node3D, animal: String, n: int, st: float) -> void:
 				body(view, Vector3(0, 0.05 * k, -0.15 * k), Vector3(-0.2 * k + 0.2 * w, 0.5 * w - 0.55 * k, 0))
 				wings(view, 0.3 + 0.8 * k)
 				club(view, 0.2 * w + 0.05, yaw, 1.05)
+		"unicorn":
+			hide_club(view)  # her horn is her Club
+			if n < 3:
+				# Horn poke: the head drawn back, then stabbed straight out, a toss to one side.
+				body(view, Vector3(0, 0, -0.12 * k), Vector3(0.12 * w - 0.25 * k, side * 0.15 * k, 0))
+				horn(view, 0.25 * w - 0.55 * k, side * 0.2 * k, -0.18 * k)
+				arms(view, 0.5 + 0.3 * w, 0.35, 0.5 + 0.3 * w, 0.35)
+			else:
+				# The dash through: horn levelled, low and stretched out, legs flying.
+				var run := go * (1.0 - back)
+				body(view, Vector3(0, 0.08 * sin(st * 40.0) * run, -0.2 * run), Vector3(-0.45 * run, 0, 0),
+					Vector3(0.92, 1.0, 1.12).lerp(Vector3.ONE, back))
+				horn(view, -0.5 * run, 0.0, -0.22 * run)
+				arms(view, -0.6 * run, 0.2, -0.6 * run, 0.2)
+				rig(view, "leg_l", Vector3.ZERO, Vector3(1.1 * sin(st * 40.0) * run, 0, 0))
+				rig(view, "leg_r", Vector3.ZERO, Vector3(-1.1 * sin(st * 40.0) * run, 0, 0))
 		_:
 			body(view, Vector3(0, 0, -0.1 * k), Vector3(-0.2 * k, 0, 0))
 			club(view, 0.0, lerpf(-1.5, 1.0, k), 1.0)
+
+
+## A Fighter whose horn is its Club (Rules.horn_is_club): its head (rig "head",
+## carrying the horn) dips by `dip` (negative: horn down and forward, positive:
+## tossed up and back), turns by `yaw` and thrusts `thrust` metres along -Z.
+## A Blender model's "head" pivot carries the horn with it; the code model has
+## only the "horn" pivot, at the horn's base.
+static func horn(view: Node3D, dip: float, yaw := 0.0, thrust := 0.0) -> void:
+	if (view.get_meta("rig", {}) as Dictionary).has("head"):
+		rig(view, "head", Vector3(0, 0, thrust), Vector3(dip, yaw, 0))
+	else:
+		rig(view, "horn", Vector3.ZERO, Vector3(dip * 0.6, yaw, 0))  # turned at its base, never off the head
+
+
+## Princess Sparkle's Horn Beam, st seconds in: she rears up on her hind legs,
+## forelegs pawing the air (the Telegraph), drops back down and levels her horn
+## as the beam fires, then shakes out her mane as it ends.
+static func _horn_beam(view: Node3D, st: float, sig: Dictionary) -> void:
+	var w := float(sig.get("windup", 0.45))
+	var beam_end := w + float(sig.get("beam_time", 1.0))
+	var rear := smoothstep(0.0, w * 0.7, st) * (1.0 - smoothstep(w * 0.8, w, st))
+	var fire := smoothstep(w * 0.8, w + 0.05, st) * (1.0 - smoothstep(beam_end, beam_end + 0.15, st))
+	var paw := sin(st * 26.0) * rear
+	body(view, Vector3(0, 0.25 * rear, 0.15 * rear + 0.06 * fire), Vector3(0.6 * rear + 0.12 * fire, 0, 0))
+	arms(view, 1.7 * rear + 0.5 * paw + 0.4 * fire, 0.3, 1.7 * rear - 0.5 * paw + 0.4 * fire, 0.3)
+	horn(view, 0.3 * rear - 0.35 * fire + 0.03 * sin(st * 60.0) * fire, 0.0, -0.08 * fire)
+	hide_club(view)
 
 
 # --- Victory ---------------------------------------------------------------

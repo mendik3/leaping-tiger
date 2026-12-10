@@ -33,6 +33,7 @@ const STYLES := {
 	"mouse": {"wash": Color(1.0, 0.93, 0.55, 0.2), "sun": Color("f2c230"), "sun_a": 0.75, "sun_r": 0.85, "glyph": "電"},
 	"frog": {"wash": Color(0.5, 0.76, 0.66, 0.18), "sun": Color("c4372b"), "sun_a": 0.8, "sun_r": 0.88, "glyph": "池"},
 	"duck": {"wash": Color(0.8, 0.88, 0.96, 0.16), "sun": Color("c4372b"), "sun_a": 0.85, "sun_r": 0.9, "glyph": "風"},
+	"unicorn": {"wash": Color(1.0, 0.8, 0.92, 0.22), "sun": Color("ff9ec7"), "sun_a": 0.8, "sun_r": 0.95, "glyph": "虹"},
 }
 const SWEEP := 0.6  ## seconds the wipe takes, over the entrance
 

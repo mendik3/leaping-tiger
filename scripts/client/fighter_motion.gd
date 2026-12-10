@@ -105,6 +105,11 @@ const ANIMAL_GAITS := {
 		"lift": [0.35, 0.45]},
 	# Jade Rabbit bounds along, springing off each foot.
 	"rabbit": {"style": "bound", "bob": [0.1, 0.22], "duty": [0.5, 0.32], "reach": [0.9, 1.05]},
+	# Princess Sparkle prances: a high-stepping, bouncy trot, knees and forelegs
+	# lifted high, her head tossed with every step (her Trait: she walks faster).
+	"unicorn": {"style": "prance", "lift": [0.9, 1.05], "bob": [0.1, 0.18], "duty": [0.5, 0.36], "reach": [0.85, 0.95],
+		"squash": [0.06, 0.1], "lean": [0.02, 0.1], "spread": 1.0, "turn": 0.0, "arm": [1.4, 1.9], "out": 0.0,
+		"twist": [0.04, 0.04], "roll": [0.03, 0.03], "shift": [0.03, 0.02]},
 }
 
 ## Each fighter's personality in its fighting stance and timing. low: how far it
@@ -156,6 +161,10 @@ const PERSONAS := {
 	# Auntie Yaya, fussy auntie: chest out, the umbrella pointed straight at you.
 	"duck": {"low": 0.02, "wide": 0.15, "stagger": 0.22, "lean": -0.1, "guard": [0.6, 1.0, 0.2],
 		"club": [0.15, -6.0], "tempo": 0.9},
+	# Princess Sparkle, diva: on all four hooves, chest up and chin high, forelegs
+	# planted (no guard: she has no hands), a vain little toss of the mane.
+	"unicorn": {"low": 0.01, "wide": 0.0, "stagger": 0.0, "lean": -0.04, "guard": [0.0, 0.0, 0.0],
+		"bounce": [0.01, 1.6], "sway": 0.02, "tempo": 0.9, "spring": 1.15},
 }
 
 var yaw := 0.0
@@ -738,7 +747,7 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 			# squash), highest as the other foot swings past (or in a run's flight), and
 			# side to side over whichever foot is down.
 			var rise := 0.5 - 0.5 * cos(TAU * (w - 0.15))
-			if style == "bound" or style == "skip":
+			if style == "bound" or style == "skip" or style == "prance":
 				rise = pow(rise, 0.6)  # springs up off each foot
 			off.y += bob * rise
 			var sq := step_sq * (sin(PI * w / 0.3) if w < 0.3 else 0.0)
@@ -762,6 +771,13 @@ func body(view: Node3D, state: int, vel: Vector3, twist: float, squash_scl: Vect
 				FighterAnim.wings(view, (0.18 * run_w + 0.12 * side_w + 0.1 * rise) * move_w)
 			elif style == "waddle":
 				FighterAnim.wings(view, (0.12 + 0.15 * run_w) * move_w + 0.08 * absf(weight) * move_w)
+			elif style == "prance":
+				# Forelegs flicked high in turn, chest up, the horn tossed on each step.
+				arm_l += 1.4 * maxf(0.0, lead) * move_w
+				arm_r += 1.4 * maxf(0.0, -lead) * move_w
+				rot.x += 0.06 * move_w
+				if state == Fighter.State.NORMAL:  # (charging, the horn is drawn back instead)
+					FighterAnim.horn(view, 0.18 * rise * move_w)
 			elif style == "scamper":
 				var tail := _rig_node("tail")
 				if tail != null:

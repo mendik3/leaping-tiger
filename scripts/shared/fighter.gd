@@ -706,9 +706,44 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 			_flurry_step(input, dt, hz)
 		"burrow":
 			_burrow_step(input, dt, hz)
+		"beam":
+			_beam_step(input, dt, hz)
 		_:
 			end_signature()
 	return false
+
+
+## Horn Beam (a "beam" signature, Princess Sparkle): she stands, rearing up for
+## the windup, then the beam fires along her facing, which turns toward the aim
+## at most `turn` degrees a second. Each pulse (the first beam tick, then every
+## `pulse_every` s) is a sig_impact: RoundSim._horn_beam strikes the lane.
+func _beam_step(input: InputFrame, dt: float, hz: Hazard) -> void:
+	_drift_only(dt, hz)
+	if is_beaming():
+		if input.aim.length_squared() > 0.0001:
+			var most := deg_to_rad(sig_value("turn")) * dt
+			facing = facing.rotated(clampf(facing.angle_to(input.aim), -most, most)).normalized()
+		var n := beam_pulse()
+		var before := state_time - dt - sig_value("windup")
+		if (n == 0 and before < -0.0001) or (before >= -0.0001 and n > floori((before + 0.0001) / sig_value("pulse_every"))):
+			sig_impact = true
+	if state_time >= sig_value("time") - 0.0001:
+		end_signature()
+
+
+## Firing the beam of its Horn Beam (past the windup, within beam_time).
+func is_beaming() -> bool:
+	if state != State.SIGNATURE or sig_kind() != "beam":
+		return false
+	var into := state_time - sig_value("windup")
+	return into >= -0.0001 and into < sig_value("beam_time") - 0.0001
+
+
+## Which pulse (0 = the first) of its Horn Beam the beam is on; -1 if not beaming.
+func beam_pulse() -> int:
+	if not is_beaming():
+		return -1
+	return floori((state_time - sig_value("windup") + 0.0001) / sig_value("pulse_every"))
 
 
 ## Dumpling Avalanche (Panda, a "dash" with `carry`): rolls where it aims,

@@ -220,6 +220,16 @@ func _init() -> void:
 		test_sig_parry_turns_back_through_iframes_and_armor,
 		test_sig_end_lag_is_open,
 		test_sig_armor_holds_in_the_round,
+		test_trait_unicorn_prance,
+		test_unicorn_is_secret_but_valid,
+		test_sig_unicorn_horn_beam_pushes_steadily,
+		test_sig_unicorn_horn_beam_steers_a_little,
+		test_sig_unicorn_horn_beam_is_parried,
+		test_sig_unicorn_horn_beam_passes_a_dodge,
+		test_sig_unicorn_horn_beam_armor,
+		test_sig_unicorn_horn_beam_spares_teammates,
+		test_sig_unicorn_horn_beam_smashes,
+		test_combo_unicorn_dashes_through_and_turns_them_round,
 		test_no_lambda_in_a_static_var,
 		test_version_is_set,
 	]
@@ -602,15 +612,22 @@ func duel_hit(attacker: String, target: String, hold_ticks: int, target_pos := V
 
 
 func test_roster_has_twelve_with_traits() -> void:
-	print("the roster: 12 animals, 4 per archetype, each with a club and a trait")
-	check(Rules.ANIMALS.size() == 12, "12 animals (%d)" % Rules.ANIMALS.size())
+	print("the roster: 12 open animals, 4 per archetype, and the secret one, each with a club and a trait")
+	check(Rules.ANIMALS.size() == 13, "13 animals (%d)" % Rules.ANIMALS.size())
+	check(Rules.pickable_animals().size() == 12 and not Rules.pickable_animals().has("unicorn"),
+		"12 open to pick; the secret one is not")
+	check(Rules.pickable_animals(true).size() == 13 and Rules.pickable_animals(true).back() == "unicorn",
+		"unlocked, all 13, Princess Sparkle last")
+	check(Rules.is_secret("unicorn") and not Rules.is_secret("panda") and not Rules.is_secret("dragon"),
+		"only the unicorn is secret")
 	var per_arch := {}
 	var clubs := {}
 	var all_ok := true
 	for n: String in Rules.ANIMALS:
 		var a: Dictionary = Rules.ANIMALS[n]
 		var arch := String(a["archetype"])
-		per_arch[arch] = int(per_arch.get(arch, 0)) + 1
+		if not Rules.is_secret(n):
+			per_arch[arch] = int(per_arch.get(arch, 0)) + 1
 		clubs[String(a["club"])] = true
 		if not Rules.ARCHETYPES.has(arch) or String(a.get("trait", "")) == "" or not a.has("mods"):
 			all_ok = false
@@ -622,7 +639,9 @@ func test_roster_has_twelve_with_traits() -> void:
 	check(all_ok, "every animal has an archetype, a trait and only known mods")
 	check(per_arch.get("heavy") == 4 and per_arch.get("medium") == 4 and per_arch.get("light") == 4,
 		"4 heavy, 4 medium, 4 light (%s)" % str(per_arch))
-	check(clubs.size() == 12, "every animal has its own club")
+	check(clubs.size() == 13, "every animal has its own club")
+	check(Rules.horn_is_club("unicorn") and not Rules.horn_is_club("rhino") and not Rules.horn_is_club("dragon"),
+		"only Princess Sparkle's club is her horn")
 	check((Rules.animal("tiger")["mods"] as Dictionary).is_empty(), "tiger is the baseline, with no trait")
 	check(Rules.trait_mod("", "reach") == 1.0 and Rules.trait_mod("dragon", "reach") == 1.0,
 		"no animal or an unknown one has no trait")
@@ -804,9 +823,13 @@ func test_prediction_replay_every_animal() -> void:
 func test_animals_set_archetype() -> void:
 	print("each animal fights as its archetype")
 	var sim := RoundSim.new()
-	sim.setup([{"id": 1, "animal": "panda"}, {"id": 2, "animal": "rabbit"}, {"id": 3, "animal": "dragon"}])
+	sim.setup([{"id": 1, "animal": "panda"}, {"id": 2, "animal": "rabbit"}, {"id": 3, "animal": "dragon"},
+		{"id": 4, "animal": "unicorn"}])
 	check((sim.fighters[1] as Fighter).archetype == "heavy", "panda is heavy")
 	check((sim.fighters[2] as Fighter).archetype == "light", "rabbit is light")
+	check((sim.fighters[4] as Fighter).archetype == "medium" and (sim.fighters[4] as Fighter).animal == "unicorn",
+		"the unicorn (secret, but in every build) is medium")
+	check(Rules.animal("unicorn")["club"] == Rules.HORN_CLUB, "her club is her horn")
 	check((sim.fighters[3] as Fighter).archetype == Rules.archetype_of(Rules.DEFAULT_ANIMAL),
 		"an unknown animal falls back to the default")
 	check(Rules.animal("panda")["club"] == "bamboo" and Rules.animal("rabbit")["club"] == "guitar",
@@ -998,7 +1021,7 @@ func flat(v: Vector3) -> Vector2:
 func test_every_animal_has_a_signature() -> void:
 	print("every animal has a named signature of a known kind")
 	var kinds := ["dash", "leap", "strike", "stance", "burrow", "buff", "flap", "clone"]
-	kinds.append_array(["bounce", "dance", "flurry"])  # Tiger, Crane, Kangaroo
+	kinds.append_array(["bounce", "dance", "flurry", "beam"])  # Tiger, Crane, Kangaroo, Unicorn
 	var all_ok := Rules.SIGNATURES.size() == Rules.ANIMALS.size()
 	var names := {}
 	for n: String in Rules.ANIMALS:
@@ -1008,7 +1031,7 @@ func test_every_animal_has_a_signature() -> void:
 			all_ok = false
 			printerr("    %s: bad signature %s" % [n, str(s)])
 		names[String(s.get("name", ""))] = true
-	check(all_ok, "12 signatures, each named, of a known kind, cooldown longer than the move")
+	check(all_ok, "13 signatures, each named, of a known kind, cooldown longer than the move")
 	check(names.size() == Rules.ANIMALS.size(), "every signature has its own name")
 	check(Rules.signature("dragon").is_empty(), "an unknown animal has no signature")
 	done()
@@ -5121,4 +5144,234 @@ func test_sig_armor_holds_in_the_round() -> void:
 	check(hits.size() == 1 and bool((hits[0] as Dictionary).get("armor", false)), "the swing lands, reported as armored")
 	check(r.state == Fighter.State.SIGNATURE and r.balance < Rules.BALANCE_MAX and r.vel.x < -1.0,
 		"the rhino loses Balance but charges on")
+	done()
+
+
+# --- Princess Sparkle (the secret unicorn, docs/princess-sparkle.md) -----------
+
+func test_trait_unicorn_prance() -> void:
+	print("trait: Princess Sparkle prances about 15% faster than Tig-Hu walks")
+	var d := {}
+	for n: String in ["unicorn", "tiger"]:
+		var f := animal_fighter(n, Vector3.ZERO)
+		for i in 30:
+			f.step(frame(Vector2(1, 0)), Rules.DT, 100.0)
+		d[n] = f.pos.x
+	check(Rules.archetype_of("unicorn") == "medium", "she is a Medium")
+	check(is_equal_approx(float(d["unicorn"]) / float(d["tiger"]), 1.15),
+		"she walks %.2f m to his %.2f m" % [float(d["unicorn"]), float(d["tiger"])])
+	done()
+
+
+func test_unicorn_is_secret_but_valid() -> void:
+	print("secret: Bots never pick Princess Sparkle, but the Room takes her from any player")
+	var room := Room.new("TEST")
+	room._rng.seed = 11
+	room.add_player(5, "Ana", "unicorn")
+	check(String(room.players[5]["animal"]) == "unicorn", "a player joins as her")
+	room.set_animal(5, "tiger")
+	room.set_animal(5, "unicorn")
+	check(String(room.players[5]["animal"]) == "unicorn", "and can switch to her")
+	var picked := {}
+	for round_no in 40:
+		while room.add_bot() == "":
+			pass
+		for id: int in room.players:
+			if room.is_bot(id):
+				picked[String(room.players[id]["animal"])] = true
+		while room.remove_bot() == "":
+			pass
+	check(not picked.has("unicorn") and picked.size() >= 8, "bots picked %d animals, never her" % picked.size())
+	room.set_training("still")
+	var dummy := ""
+	for id: int in room.players:
+		if room.is_bot(id):
+			dummy = String(room.players[id]["animal"])
+	check(dummy == Rules.TRAINING_DUMMY_ANIMAL and not Rules.is_secret(dummy), "Training's dummy is never her")
+	var match_room := Room.new("TES2")
+	match_room.twists = false
+	match_room.add_player(5, "Ana", "unicorn")
+	match_room.add_player(6, "Bo", "unicorn")
+	match_room.start_match()
+	check((match_room.sim.fighters[5] as Fighter).animal == "unicorn" and (match_room.sim.fighters[6] as Fighter).animal == "unicorn",
+		"two of her can fight in a match")
+	done()
+
+
+## A Horn Beam duel: Princess Sparkle at the origin aiming -Z, a target of the
+## given animal at `at`. Steps until the tick before her beam fires.
+func beam_duel(target: String, at: Vector3) -> RoundSim:
+	var sim := duel("unicorn", target, Vector3.ZERO, at)
+	(sim.fighters[1] as Fighter).facing = Vector2(0, -1)
+	(sim.fighters[2] as Fighter).facing = Vector2(0, 1)
+	use_sig(sim)
+	var u: Fighter = sim.fighters[1]
+	while u.state_time + Rules.DT < float(Rules.signature("unicorn")["windup"]) - 0.0001:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	return sim
+
+
+## How many Horn Beam pulses struck fighter `to` this tick.
+func beam_hits(sim: RoundSim, to: int) -> int:
+	var n := 0
+	for ev: Dictionary in sim.events:
+		if String(ev["t"]) == "hit" and int(ev["to"]) == to and bool(ev.get("beam", false)):
+			n += 1
+	return n
+
+
+func test_sig_unicorn_horn_beam_pushes_steadily() -> void:
+	print("signature: Princess Sparkle's Horn Beam pushes everyone in it steadily away, pulse after pulse")
+	var sim := beam_duel("tiger", Vector3(0, 0, -3))
+	var u: Fighter = sim.fighters[1]
+	var t: Fighter = sim.fighters[2]
+	var s := Rules.signature("unicorn")
+	check(not u.is_beaming() and t.state == Fighter.State.NORMAL and t.balance == Rules.BALANCE_MAX,
+		"rearing up (the Telegraph) touches nobody")
+	var hits := 0
+	var top := 0.0
+	var beamed := 0
+	for i in int(float(s["beam_time"]) * Rules.TICK_RATE) + 2:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+		hits += beam_hits(sim, 2)
+		top = maxf(top, t.pos.y)
+		beamed += int(u.is_beaming())
+	var pulses := int(round(float(s["beam_time"]) / float(s["pulse_every"])))
+	check(beamed == int(round(float(s["beam_time"]) * Rules.TICK_RATE)), "the beam lasts %d ticks" % beamed)
+	check(hits == pulses, "struck by every pulse: %d of %d" % [hits, pulses])
+	run(sim, 30)
+	check(t.pos.z < -5.5, "pushed well away from her, along the beam (z %.2f)" % t.pos.z)
+	check(absf(t.pos.x) < 0.01 and top < 0.05, "straight along it, kept low (x %.2f, top %.2f)" % [t.pos.x, top])
+	check(t.balance < Rules.BALANCE_MAX and t.balance > Rules.BALANCE_MAX - Rules.DRAIN_MAX,
+		"and loses a little Balance, less than a full Swing (%.0f)" % t.balance)
+	check(flat(u.pos).length() < 0.01, "she stood her ground")
+	var beside := beam_duel("tiger", Vector3(2.0, 0, -3))
+	run(beside, 40)
+	check((beside.fighters[2] as Fighter).balance == Rules.BALANCE_MAX, "a fighter beside the lane is untouched")
+	var far := beam_duel("tiger", Vector3(0, 0, -(float(s["range"]) + 1.5)))
+	run(far, 40)
+	check((far.fighters[2] as Fighter).balance == Rules.BALANCE_MAX, "and one past its reach too")
+	done()
+
+
+func test_sig_unicorn_horn_beam_steers_a_little() -> void:
+	print("signature: Horn Beam turns toward the aim, but only a little at a time")
+	var sim := beam_duel("tiger", Vector3(6, 0, 6))
+	var u: Fighter = sim.fighters[1]
+	var turn := float(Rules.signature("unicorn")["turn"])
+	for i in 6:
+		sim.step({1: frame(Vector2.ZERO, Vector2(1, 0))})
+	var turned := rad_to_deg(Vector2(0, -1).angle_to(u.facing))
+	check(u.is_beaming() and is_equal_approx(turned, turn * 6.0 * Rules.DT),
+		"6 ticks aiming 90 degrees off turn it %.1f degrees" % turned)
+	done()
+
+
+func test_sig_unicorn_horn_beam_is_parried() -> void:
+	print("signature: a Parry turns the Horn Beam back on her and ends it")
+	var sim := beam_duel("tiger", Vector3(0, 0, -3))
+	var u: Fighter = sim.fighters[1]
+	var t: Fighter = sim.fighters[2]
+	sim.step({1: frame(Vector2.ZERO, Vector2(0, -1)), 2: frame(Vector2.ZERO, Vector2(0, 1), false, false, true)})
+	var parried := false
+	for ev: Dictionary in sim.events:
+		parried = parried or (String(ev["t"]) == "parry" and int(ev["by"]) == 2)
+	check(parried, "the tiger parries the first pulse")
+	check(u.state == Fighter.State.KNOCKBACK and u.vel.z > 0.0 and not u.is_beaming(),
+		"she is thrown back the way she faced and the beam is over")
+	check(t.balance == Rules.BALANCE_MAX and t.state != Fighter.State.KNOCKBACK, "the tiger is not pushed")
+	done()
+
+
+func test_sig_unicorn_horn_beam_passes_a_dodge() -> void:
+	print("signature: a Dodge lets the Horn Beam's pulse pass")
+	var sim := beam_duel("tiger", Vector3(0, 0, -3))
+	var t: Fighter = sim.fighters[2]
+	sim.step({1: frame(Vector2.ZERO, Vector2(0, -1)), 2: frame(Vector2(1, 0), Vector2.ZERO, false, true)})
+	check(t.state == Fighter.State.DODGE and beam_hits(sim, 2) == 0 and t.balance == Rules.BALANCE_MAX,
+		"dodging, the tiger is not struck by the first pulse")
+	done()
+
+
+func test_sig_unicorn_horn_beam_armor() -> void:
+	print("signature: Horn Beam has Armor while she rears up; the beam itself is open, and Armor in its lane holds")
+	var u := sig_fighter("unicorn", 0.3)
+	check(u.is_armored() and not u.is_beaming(), "rearing up past the start-up: armored")
+	u.apply_hit(Vector2(1, 0), 0.6, 1.0)
+	check(u.state == Fighter.State.SIGNATURE and u.balance < Rules.BALANCE_MAX, "a strike drains her, the move goes on")
+	var open := sig_fighter("unicorn", float(Rules.signature("unicorn")["windup"]) + 0.2)
+	check(open.is_beaming() and not open.is_armored(), "beaming: no Armor")
+	open.apply_hit(Vector2(1, 0), 0.6, 1.0)
+	check(open.state == Fighter.State.KNOCKBACK and not open.is_beaming(), "struck while beaming, the beam stops")
+	# An armored Iron Wall Charge down the lane loses Balance but is not pushed:
+	# the rhino starts it so that it is past its start-up as the beam fires.
+	var sim := duel("unicorn", "rhino", Vector3.ZERO, Vector3(0, 0, -2))
+	var r: Fighter = sim.fighters[2]
+	var ahead := Vector2(0, -1)
+	use_sig(sim)
+	var rhino_at := float(Rules.signature("unicorn")["windup"]) - Rules.SIG_IFRAMES - 2.0 * Rules.DT
+	var started := false
+	var pulsed := false
+	for i in 30:
+		var go := not started and (sim.fighters[1] as Fighter).state_time >= rhino_at
+		started = started or go
+		sim.step({1: frame(Vector2.ZERO, ahead), 2: frame(Vector2.ZERO, ahead, false, false, false, go)})
+		if beam_hits(sim, 2) > 0:
+			pulsed = true
+			break
+	check(pulsed and r.state == Fighter.State.SIGNATURE and r.balance < Rules.BALANCE_MAX and r.vel.z < -1.0,
+		"the armored rhino takes the drain and charges on (balance %.0f, vel z %.1f)" % [r.balance, r.vel.z])
+	done()
+
+
+func test_sig_unicorn_horn_beam_spares_teammates() -> void:
+	print("signature: Horn Beam passes through a teammate")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "unicorn", "team": 0}, {"id": 2, "animal": "tiger", "team": 0},
+		{"id": 3, "animal": "tiger", "team": 1}])
+	(sim.fighters[1] as Fighter).pos = Vector3.ZERO
+	(sim.fighters[2] as Fighter).pos = Vector3(0, 0, -2)
+	(sim.fighters[3] as Fighter).pos = Vector3(0, 0, -4)
+	sim.phase = RoundSim.Phase.FIGHT
+	use_sig(sim)
+	run(sim, 45, Vector2.ZERO, Vector2(0, -1))
+	check((sim.fighters[2] as Fighter).balance == Rules.BALANCE_MAX, "the teammate in front is untouched")
+	check((sim.fighters[3] as Fighter).balance < Rules.BALANCE_MAX, "the opponent behind it is pushed")
+	done()
+
+
+func test_sig_unicorn_horn_beam_smashes() -> void:
+	print("signature: a Horn Beam pulse on a fighter at zero Balance is a Smash")
+	var sim := beam_duel("tiger", Vector3(0, 0, -3))
+	var t: Fighter = sim.fighters[2]
+	t.balance = 0.0
+	t.since_hit = 0.0
+	sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	var smash := false
+	for ev: Dictionary in sim.events:
+		smash = smash or (String(ev["t"]) == "hit" and int(ev["to"]) == 2 and bool(ev["smash"]))
+	check(smash and t.vel.y > 1.0 and t.vel.z < -3.0, "launched up and away (vel %s)" % str(t.vel))
+	done()
+
+
+func test_combo_unicorn_dashes_through_and_turns_them_round() -> void:
+	print("combo: Princess Sparkle pokes twice, then dashes through and ends behind, launching them back the way she came")
+	var sim := duel("unicorn", "tiger", Vector3.ZERO, Vector3(0, 0, -1.2))
+	var u: Fighter = sim.fighters[1]
+	var t: Fighter = sim.fighters[2]
+	var hits: Array = []
+	var vz := 0.0
+	var ghost := false
+	for k in 24 + 30:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1), k < 24 and k % 8 < 2)})
+		ghost = ghost or u.is_ghost()
+		for ev: Dictionary in sim.events:
+			if String(ev["t"]) == "hit" and int(ev["to"]) == 2:
+				hits.append(int(ev.get("combo", 0)))
+				if int(ev.get("combo", 0)) == 3:
+					vz = t.vel.z
+	check(hits == [1, 2, 3], "two pokes and the dash land: %s" % str(hits))
+	check(ghost, "she slips through (no sumo shove) as she dashes")
+	check(u.pos.z < t.pos.z - 0.5, "she ends up behind the tiger (her z %.2f, his %.2f)" % [u.pos.z, t.pos.z])
+	check(vz > 2.0, "the tiger is launched back toward where she came from (vz %.1f)" % vz)
 	done()

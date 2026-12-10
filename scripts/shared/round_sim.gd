@@ -777,6 +777,9 @@ func _signature(f: Fighter) -> void:
 		"flurry":
 			_flurry_strike(f, impact_wave)
 			return
+		"beam":
+			_horn_beam(f)
+			return
 		"strike":
 			_sig_fx(f, "pull" if bool(s.get("pull", false)) else "strike", impact_wave)
 			if bool(s.get("pull", false)):
@@ -1472,6 +1475,51 @@ func _flurry_strike(f: Fighter, w: Dictionary) -> void:
 	var cut := hazard.swept(self, f, reach, arc * 0.5, 0.0, Rules.STALK_CUT_SIGNATURE if kick else Rules.STALK_CUT_SWING)
 	if not wave.is_empty() and f.state != Fighter.State.KNOCKBACK:
 		_shockwave(f, wave, struck, cut)
+
+
+# --- Horn Beam (Princess Sparkle) ----------------------------------------------
+
+## A pulse of f's Horn Beam (f.sig_impact while f.is_beaming()): every opponent
+## in its lane, `range` m along f's facing and `width` m either side (to its
+## edge; something solid shields it), nearest first, takes a light Signature
+## strike straight along the beam, so the beam pushes them steadily away from
+## her. Like any Signature strike: a Parry turns it back on her and ends the
+## beam (the fighters behind the parrier are spared; decoys in the lane still
+## pop, as with every area strike), a Dodge or an untouchable start-up lets it
+## pass, Armor takes only the drain, a teammate is never touched, and a fighter
+## at zero Balance is Smashed. Its first pulse cuts what the beam sweeps and is
+## the only one that shoots a ball (a Golf-Fu stroke counts once).
+func _horn_beam(f: Fighter) -> void:
+	if not f.is_beaming():
+		return
+	var s := f.signature()
+	var reach := float(s["range"])
+	var width := float(s["width"])
+	var first := f.beam_pulse() == 0
+	_sig_fx(f, "beam")
+	(events.back() as Dictionary)["n"] = f.beam_pulse()
+	var hits: Array = []  # [distance along the beam, fighter], nearest first
+	for o: Fighter in _combat_targets(f):
+		if not _can_reach(f, o) or (o is GongBall and not first):
+			continue  # a ball is shot once a beam (one stroke in Golf-Fu), not every pulse
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		var along := d.dot(f.facing)
+		if along <= 0.0 or along > reach + o.stat("radius") or absf(f.facing.cross(d)) > width + o.stat("radius"):
+			continue
+		hits.append([along, o])
+	hits.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	for e: Array in hits:
+		var o: Fighter = e[1]
+		var res := _strike(f, o, f.facing, float(s["charge"]), float(s["power"]) * f.stat("power"),
+			float(s["drain"]), float(s["lift"]), true)
+		if res == STRUCK and not events.is_empty() and String((events.back() as Dictionary).get("t", "")) == "hit":
+			(events.back() as Dictionary)["beam"] = true
+			(events.back() as Dictionary)["pulse"] = f.beam_pulse()
+		elif res == PARRIED:
+			break
+	_hit_clones(f, reach, 0.0, width)
+	if first:
+		hazard.swept(self, f, reach, 0.0, width, Rules.STALK_CUT_SIGNATURE)
 
 
 # --- Hair Clone (glossary: Hair Clone, ADR 0008) ------------------------------

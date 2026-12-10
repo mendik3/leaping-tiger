@@ -29,6 +29,7 @@ const STYLES := {
 	"mouse": ["Saffron Spark", Color("ffbd28"), Color("ffffa6"), 5.2],
 	"frog": ["Lily Skipper", Color("44bd94"), Color("bdf8dd"), 1.5],
 	"duck": ["Paper Gale", Color("e54c45"), Color("fff3cf"), 5.8],
+	"unicorn": ["Crystal Heart", Color("ff5fa8"), Color("ffd6ec"), 0.0],
 }
 
 ## How each element trails and what it sheds.
@@ -60,8 +61,13 @@ const ELEMENTS := {
 		"tints": ["bdf8dd", "6fd6b0", "ffffff"]},
 	"duck": {"trail": 0.36, "wisps": 2, "ink": "3a0d0a", "bits": "paper", "rate": 18.0, "aura": 1.9,
 		"tints": ["fff3cf", "e54c45", "f7d9a0"]},
+	"unicorn": {"trail": 0.34, "wisps": 2, "ink": "4a0f2e", "bits": "spark", "rate": 34.0, "aura": 2.0,
+		"tints": ["ffd6ec", "ff9ec7", "c7a8ff", "9ad8ff", "ffffff"]},
 }
 
+## Shots whose Art may come from a Blender model (see _model_art), and where.
+const MODEL_ANIMALS: Array[String] = ["unicorn"]
+const MODEL_DIR := "res://assets/projectiles/"
 const SHOT_Y := 0.85  ## the Art's centre above the floor
 const ART_SCALE := 1.15
 const TRAIL_TIME := 0.16  ## seconds of flight the trail spans
@@ -371,6 +377,11 @@ func _animate(s: Shot, delta: float) -> void:
 				_burst(s, 5, 2.0, Vector3(0, -0.6, 0))
 		"duck":
 			(art.get_node("Tilt/Spin") as Node3D).rotation.y = t * 13.0
+		"unicorn":
+			# The crystal rocks as it flies and beats like a heart.
+			var spin := art.get_node("Spin") as Node3D
+			spin.rotation.z = 0.5 * sin(t * 8.0)
+			spin.scale = Vector3.ONE * (1.0 + 0.12 * pow(absf(sin(t * 9.0)), 8.0))
 
 
 # --- Trail, particles and splashes -------------------------------------------
@@ -973,6 +984,9 @@ static func _xf(at: Vector3, yaw := 0.0, pitch := 0.0, roll := 0.0) -> Transform
 
 func _make(animal: String) -> Node3D:
 	_ensure_shared()
+	var model := _model_art(animal)
+	if model != null:
+		return model
 	var art := Node3D.new()
 	var style: Array = STYLES[animal]
 	var main: Color = style[1]
@@ -1004,8 +1018,62 @@ func _make(animal: String) -> Node3D:
 			_lily_skipper(art, k, ink, light)
 		"duck":
 			_paper_gale(art, ink, main, light)
+		"unicorn":
+			_crystal_heart(art, ink, main, light)
 	_add(art, k, "Core", ink)
 	return art
+
+
+## A Blender-built Art for this animal's shot, if there is one (MODEL_ANIMALS):
+## MODEL_DIR/<animal>.glb, whose node named "Projectile" (local forward -Z,
+## centred on the shot, about 1 m across) is wrapped in a "Spin" pivot that
+## _animate rocks and beats. Null (the code Art stands in) if the file is
+## missing or has no such node.
+func _model_art(animal: String) -> Node3D:
+	if not MODEL_ANIMALS.has(animal):
+		return null
+	var path := MODEL_DIR + animal + ".glb"
+	if not ResourceLoader.exists(path):
+		return null
+	var ps := load(path) as PackedScene
+	if ps == null:
+		return null
+	var inst := ps.instantiate()
+	var src := inst.find_child("Projectile", true, false) as Node3D
+	if src == null:
+		push_error("ChargeProjectileFx: no Projectile node in %s; the code Art stands in" % path)
+		inst.free()
+		return null
+	src.get_parent().remove_child(src)
+	inst.free()
+	src.owner = null
+	src.transform = Transform3D.IDENTITY
+	var art := Node3D.new()
+	var spin := Node3D.new()
+	spin.name = "Spin"
+	art.add_child(spin)
+	spin.add_child(src)
+	return art
+
+
+## Princess Sparkle's pink crystal heart (the code Art, until its Blender model
+## is in at MODEL_DIR/unicorn.glb): a faceted heart lying flat, its point leading, a paler inner crystal
+## and white glints, rocking and beating as it flies.
+func _crystal_heart(art: Node3D, ink: Color, main: Color, light: Color) -> void:
+	var heart := Kit.new()
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for i in 24:
+		var t := TAU * i / 24.0
+		var x := 16.0 * pow(sin(t), 3.0)
+		var y := 13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)
+		outer.append(Vector2(x, y) * 0.028 + Vector2(0, 0.05))
+		inner.append(Vector2(x, y) * 0.017 + Vector2(0, 0.04))
+	heart.slab(outer, 0.2, _xf(Vector3.ZERO), Color("c8327c"), main)
+	heart.slab(inner, 0.08, _xf(Vector3(0, 0.12, 0)), main, light, FLAT, false)
+	for g: Vector3 in [Vector3(-0.16, 0.17, 0.2), Vector3(0.18, 0.17, 0.16), Vector3(0.0, 0.17, -0.12)]:
+		heart.blob(g, Vector3(0.04, 0.012, 0.04), Color.WHITE, Color.WHITE, FLAT, false)
+	_add(art, heart, "Spin", ink)
 
 
 ## A pinwheel of three bamboo leaves spinning flat behind a pale crescent of wind,

@@ -12,12 +12,16 @@ extends Node3D
 
 ## The character that flashes over the fighter as its signature starts.
 const GLYPHS := {"panda": "崩", "bear": "釣", "rhino": "鐵", "elephant": "雨", "tiger": "蹦",
-	"monkey": "分", "crane": "蓮", "kangaroo": "拳", "rabbit": "遁", "mouse": "疾", "frog": "舌", "duck": "飛"}
+	"monkey": "分", "crane": "蓮", "kangaroo": "拳", "rabbit": "遁", "mouse": "疾", "frog": "舌", "duck": "飛",
+	"unicorn": "虹"}
 ## Each animal's accent for its rings, streaks and glyph edge.
 const TINTS := {"panda": Color("f4f1e6"), "bear": Color("ff8a3d"), "rhino": Color("ffcf6b"),
 	"elephant": Color("bfe8ff"), "tiger": Color("ff9a2e"), "monkey": Color("ffd84a"),
 	"crane": Color("7fe0b4"), "kangaroo": Color("ffb36b"), "rabbit": Color("d9a066"),
-	"mouse": Color("e6e6f0"), "frog": Color("8be07a"), "duck": Color("fff3b0")}
+	"mouse": Color("e6e6f0"), "frog": Color("8be07a"), "duck": Color("fff3b0"), "unicorn": Color("ff9ec7")}
+## Princess Sparkle's pastel rainbow: her mane, her Horn Beam's bands.
+const RAINBOW: Array[Color] = [Color("ff9ec7"), Color("ffc48a"), Color("fff08a"), Color("a8f0b4"), Color("9ad8ff"),
+	Color("c7a8ff")]
 const INK := Color(0.06, 0.045, 0.035)
 const DUST := Color(0.88, 0.79, 0.63)
 const DIRT := Color(0.45, 0.31, 0.18)
@@ -226,6 +230,12 @@ func start(animal: String, at: Vector3, facing: Vector2, head_top: float) -> Dic
 				PackedVector3Array([Vector3(-facing.y, 2.0, facing.x) * 1.5, Vector3(facing.y, 2.0, -facing.x) * 1.5]),
 				PackedFloat32Array([0.18, 0.18]), 10.0, false)
 			return _juice(0.1, 0.0, 0.15)
+		"unicorn":
+			# Horn Beam: she rears up in a shimmer of sparkles off her mane.
+			for i in RAINBOW.size():
+				_wave(ground, facing, float(w["range"]) * (0.5 + 0.1 * i), 360.0, Color(RAINBOW[i], 0.55), 0.45, 0.18, 0.04 * i)
+			_feathers(at + Vector3(0, 1.4, 0), 10, Color(1, 0.92, 0.98, 0.95), 0.1)
+			return _juice(0.15, 0.0, 0.2)
 	return _juice(0.1, 0.0, 0.1)
 
 
@@ -344,6 +354,16 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 			_gust(at, facing.rotated(PI * 0.5), reach, 360.0, 12, tint)
 			clone_puff(at, 1.1)
 			return _juice(0.45, 0.04, 0.4)
+		"unicorn":
+			# A pulse of the Horn Beam: rainbow streaks racing out along it (the
+			# beam itself is drawn on her view while it fires, client.gd).
+			var n := int(ev.get("n", 0))
+			var d := _v3(facing)
+			_lines(at + Vector3(0, 1.3, 0), d, 4, 1.4, float(s.get("width", 0.45)), 0.3, RAINBOW[n % RAINBOW.size()])
+			if n == 0:
+				_lines(at + Vector3(0, 1.3, 0), d, 10, 2.2, float(s.get("width", 0.45)), 0.45, Color.WHITE)
+				return _juice(0.3, 0.03, 0.35, 0.1)
+			return _juice(0.04, 0.0, 0.0)
 	if wr > 0.0:
 		_wave(at, facing, wr, wa, tint, 0.45, 0.2)
 	return _juice(0.2, 0.0, 0.15)

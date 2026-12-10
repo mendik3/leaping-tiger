@@ -44,6 +44,14 @@ _Avoid_: Tongue Lash (the old move), grab
 The Duck's Signature: she opens her umbrella and glides, falling slowly and steering, for up to about two seconds or until her player presses again to drop. Nothing can hit her while the umbrella is open. It works mid-Knockback, even after she has been knocked off past the edge (unless it was a Smash), and can be opened up to ten metres below the rim to float her back. She lands with a scolding umbrella whack, a strike all round the landing point that a Parry turns back.
 _Avoid_: Flap (the old move), float
 
+**Secret Fighter**:
+A Fighter every build has but no fighter select shows until its player unlocks it for that run of the game (nothing is saved): Princess Sparkle, the unicorn, unlocked by typing `eternalfire` or the d-pad's Up Up Down Down Left Right Left Right. Bots never pick one and Training's dummy is never one, but a Room accepts one from any player, and every player sees it in a match.
+_Avoid_: Hidden character, unlockable, DLC
+
+**Horn Beam**:
+Princess Sparkle's Signature: she rears up (a short Telegraph, with Armor after the untouchable start-up), then a rainbow beam fires from her horn along her aim for about a second, pushing everyone in it steadily away from her, a pulse at a time; she can steer it a little. Each pulse is a Signature strike: a Parry turns it back and ends the beam, a Dodge lets it pass, Armor takes only its drain, it never touches a teammate, and on a fighter at zero Balance it is a Smash. The beam itself has no Armor: a strike on her ends it. Her Club is her horn: she holds none, and her Swings are horn thrusts and head-tosses.
+_Avoid_: Laser, rainbow blast
+
 **Bounce Bounce Pounce**:
 The Tiger's Signature: three chained bounces, steered with the aim as it flies, like a boastful Tigger. Each landing strikes every fighter around it, the third (the pounce) the hardest and with the Tiger's Shockwave. Through its first two bounces it has Armor, so a strike then only costs Balance (a Smash still launches); struck in the last, big hop, or Parried, it stops; a landing off the Arena is a Ring-out.
 _Avoid_: Pounce (the move it replaced), jump, hop (as the move's name)
@@ -112,7 +120,7 @@ Each animal's own three-hit chain, started by tapping Swing instead of charging 
 _Avoid_: Chain, string, flurry (Pouch Punch's jabs are a Signature, not a Combo), light attack
 
 **Club**:
-The golf club a fighter swings. Each animal has its own themed club.
+The golf club a fighter swings. Each animal has its own themed club; Princess Sparkle holds none: her horn is her Club.
 _Avoid_: Weapon, stick, bat
 
 **Dodge**:
