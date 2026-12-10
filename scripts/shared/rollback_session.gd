@@ -23,8 +23,9 @@ extends RefCounted
 ## for scoring and logs on the host.
 
 ## Events shown only once their tick is confirmed: getting them wrong would
-## show a Ring-out or a result that did not happen.
-const CONFIRMED_ONLY := ["ringout", "win", "draw", "round_over", "match_over", "left"]
+## show a Ring-out or a result that did not happen (a Gong Golf gong, or its
+## Golden gong, included).
+const CONFIRMED_ONLY := ["ringout", "win", "draw", "round_over", "match_over", "left", "gong_goal", "sudden_death"]
 ## A re-simulated event this many ticks from one already shown is the same one.
 const EVENT_SLACK := 3
 ## Ticks of canonical inputs kept behind the confirmed tick, for the host to

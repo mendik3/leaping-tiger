@@ -73,16 +73,25 @@ const GOLF_FU_COURSES := {
 		"route": [Vector2(-11, -4.9), Vector2(9.8, 2.8), Vector2(21, 6.45)]},
 }
 
-## Gong Golf walls keep fighters on the pitch. The circular fallback boundary
-## is outside every corner of the rectangular pitch.
-const GONG_FIELD_HALF := Vector2(13.5, 7.5)
-const GONG_ARENA_RADIUS := 18.0
-const GONG_GOAL_HALF_WIDTH := 1.7
+## Gong Golf (glossary): a timed team Match on a pitch. Walls behind the gongs
+## stop fighters and the ball; along the sidelines a low rail turns the ball
+## back in, but fighters knocked over it are rung out and return
+## GONG_RESPAWN_TIME later beside their own gong. The circular fallback
+## boundary is outside every corner of the rectangular pitch.
+const GONG_FIELD_HALF := Vector2(20.0, 11.0)
+const GONG_ARENA_RADIUS := 25.0
+const GONG_GOAL_HALF_WIDTH := 2.5
+## A ball crossing the gong line below this height (m, its centre) scores;
+## higher, it bounces off the wall above the gong.
+const GONG_GOAL_HEIGHT := 2.5
 const GONG_BALL_RADIUS := 0.65
 const GONG_BALL_FRICTION := 2.4
-const GONG_DRIBBLE_SPEED := 3.0
 const GONG_WALL_BOUNCE := 0.7
-const GONG_SPAWN_X := 5.5
+## A landing ball keeps this share of its fall speed as its next hop, and
+## stops hopping below GONG_BALL_HOP_MIN m/s.
+const GONG_BALL_BOUNCE := 0.45
+const GONG_BALL_HOP_MIN := 1.5
+const GONG_SPAWN_X := 8.0
 const GONG_SPAWN_LANE := 2.4
 ## Teams mode (glossary: Team): two teams of up to TEAM_SIZE, teammates cannot
 ## strike each other. Team 0 is Red, team 1 is Jade.
@@ -109,6 +118,94 @@ const DRAW_WINDOW := 0.5
 # Sudden death and no Twists; a fighter rung out stands again on its spawn
 # spot this long after its Ring-out. Its one bot is a dummy (BotBrain.mode).
 const PRACTICE_RESPAWN_TIME := 1.5
+## Where a rung-out fighter returns: this far in front of its own gong.
+const GONG_RESPAWN_IN := 2.5
+const GONG_RESPAWN_TIME := 3.0
+## The match clock (s of play). A goal stops it: the gong rings for
+## GONG_CELEBRATE_TIME (fighters move, the ball is dead), then everyone is set
+## back on their kickoff spots and held for GONG_KICKOFF_TIME. Level when the
+## clock runs out: Golden gong, the next goal wins.
+const GONG_MATCH_TIME := 180.0
+const GONG_CELEBRATE_TIME := 2.0
+const GONG_KICKOFF_TIME := 1.2
+## The team that conceded kicks off: its front fighter starts this far from the ball.
+const GONG_KICKOFF_GAP := 1.6
+## Dribbling: a fighter walking into the ball pushes it on at its own walking
+## speed plus GONG_DRIBBLE_PUSH (sprinting: GONG_DRIBBLE_SPRINT_PUSH, a
+## longer touch), along its walk and drawn back toward the line it walks
+## (GONG_DRIBBLE_CENTER: per m the ball is off that line). Standing still, or
+## touched from the side, the ball rolls off at GONG_DRIBBLE_SPEED.
+const GONG_DRIBBLE_SPEED := 2.0
+const GONG_DRIBBLE_PUSH := 0.7
+const GONG_DRIBBLE_SPRINT_PUSH := 4.0
+const GONG_DRIBBLE_CENTER := 0.8
+## Lobs: a Swing charged past GONG_LOB_FROM lifts the ball, up to
+## GONG_LOB_LIFT m/s upward at full charge.
+const GONG_LOB_FROM := 0.55
+const GONG_LOB_LIFT := 13.0
+## Bending shots: hit while walking across your aim and the ball curves toward
+## your run: sideways acceleration GONG_CURVE m/s² at a full-speed run square to
+## the aim, fading out over GONG_CURVE_TIME s.
+const GONG_CURVE := 9.0
+const GONG_CURVE_TIME := 1.1
+## Trapping: a fighter inside its Parry window stops a ball that reaches it
+## (within GONG_TRAP_REACH of its edge) at its feet, keeping
+## GONG_TRAP_KEEP of the ball's speed. Counts as a successful Parry.
+const GONG_TRAP_REACH := 0.6
+const GONG_TRAP_KEEP := 0.08
+## Each Signature's way with the ball (GongGolf._signature_ball). Speeds in
+## m/s: (along the aim, upward). A carried ball (Rhino's horn, Kangaroo's
+## pouch, Mouse's feet, Duck's umbrella) rides with its carrier until the move
+## lets it go or an opponent's strike knocks it free.
+## Iron Wall Charge: the charge picks the ball up on the horn (within
+## GONG_HORN_REACH m of the rhino's front); the stomp lobs it on.
+const GONG_HORN_REACH := 0.5
+const GONG_HORN_HEIGHT := 0.7  ## m up: carried up on the horn, in view
+const GONG_STOMP_LOB := Vector2(7.0, 15.0)
+## Monsoon Trumpet: the blast blows a ball within GONG_TRUMPET_RANGE m and its
+## cone along the aim, low and fast. In a rain puddle the ball rolls with
+## PUDDLE_FRICTION_MULT of its friction.
+const GONG_TRUMPET_RANGE := 8.0
+const GONG_TRUMPET_SPEED := 15.0
+## Bounce Bounce Pounce: each landing by the ball pops it up (a juggle), the
+## last one volleys it.
+const GONG_POUNCE_POP := Vector2(2.0, 9.0)
+const GONG_POUNCE_VOLLEY := Vector2(16.0, 3.0)
+## Pouch Punch: the ball within GONG_POUCH_REACH m in front goes into the
+## pouch during the jabs; the double kick fires it, the hardest shot there is.
+const GONG_POUCH_REACH := 1.2
+const GONG_POUCH_KICK := Vector2(17.0, 2.5)
+## Lotus Dance: a ball touching the dancer spins off along her aim, bending
+## (GONG_DANCE_CURVE of Rules.GONG_CURVE, to the left of its travel).
+const GONG_DANCE_SPEED := 11.0
+const GONG_DANCE_CURVE := 1.2
+## Power Chord: popping up under the ball throws it straight up.
+const GONG_CHORD_POP := Vector2(1.5, 15.0)
+## Cheesy Scurry: the ball sticks to the scurrying mouse's feet (within
+## GONG_GLUE_REACH m of her edge) until the scurry ends or she shoots.
+const GONG_GLUE_REACH := 0.35
+## Umbrella Glide: the gliding duck scoops up a ball within GONG_UMBRELLA_REACH
+## m of her (across) and carries it under her umbrella; the whack drops it ahead.
+const GONG_UMBRELLA_REACH := 1.3
+const GONG_UMBRELLA_DROP := Vector2(9.0, 2.0)
+## A Signature's own shot is capped at this speed (m/s, along the ground).
+const GONG_SIG_SHOT_MAX := 18.0
+## A carried ball sits this far (m) off its carrier's edge, and is picked up
+## only below GONG_PICKUP_HEIGHT (m). A Pouch Punch ball rides GONG_POUCH_HEIGHT
+## up; an umbrella ball (x) m ahead of the duck and (y) m below her.
+const GONG_CARRY_GAP := 0.05
+const GONG_PICKUP_HEIGHT := 1.0
+const GONG_POUCH_HEIGHT := 0.3
+const GONG_UMBRELLA_HANG := Vector2(0.5, 0.9)
+## Lotus Dance touches a ball this far (m) past contact, unless the ball is
+## already leaving her at GONG_DANCE_LEAVING of GONG_DANCE_SPEED.
+const GONG_DANCE_PAD := 0.15
+const GONG_DANCE_LEAVING := 0.5
+## Dribbling counts as sprinting past this share of the way from walking to
+## sprinting speed.
+const GONG_SPRINT_AT := 0.5
+# Hair Clone: the decoy is solid to the ball (it bounces off with GONG_WALL_BOUNCE).
+
 const TRAINING_ARENA := "dojo"         ## the quiet courtyard a training Room starts on
 const TRAINING_DUMMY_ANIMAL := "panda"  ## Master Bao stands in as the dummy
 ## What the dummy does: stands still, swings at whoever is in reach (to practise

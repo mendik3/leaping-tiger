@@ -35,6 +35,12 @@ const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close 
 const COMBO_CHANCE := 0.06     ## per tick, with an opponent within its Combo's first reach: tap out a Combo
 const COMBO_TAP_EVERY := 4     ## ticks between its Combo taps (held 2 of them)
 const COMBO_TAPS_TIME := 1.6   ## seconds it keeps tapping at most
+const GONG_SCRAP_RANGE := 3.0  ## Gong Golf: a bot not going for the ball scraps with an opponent this close
+const GONG_GUARD_SHARE := 0.35 ## else guards this share of the way from its own gong to the ball
+const GONG_SIDELINE_MARGIN := 1.2  ## and keeps this far inside the sidelines
+const GONG_SHOT_ANGLE := 1.75  ## swings at the ball in reach if the gong is within this angle (rad) of it
+const GONG_EDGE_BALL := 1.6    ## a ball this close to a rail or wall
+const GONG_EDGE_ANGLE := 2.7   ## is hit (along the rail) if the gong is within this angle of it
 
 ## What the bot does (Rules.DUMMY_MODES): "fights" is a normal bot; a training
 ## Room's dummy may instead stand "still", or stand its ground and turn to
@@ -314,7 +320,7 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 		_golf_fu(me, sim.hazard as GolfFu, f)
 		return f
 	if sim.hazard is GongGolf:
-		_gong_golf(me, sim.hazard as GongGolf, int(sim.teams.get(id, 0)), f)
+		_gong_golf(sim, me, sim.hazard as GongGolf, int(sim.teams.get(id, 0)), f)
 		return f
 	var targets: Array = []
 	for oid in sim.fighters:
@@ -364,30 +370,73 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	f.aim = shot
 
 
-## Approach the ball from the side that gives a shot at the other gong.
-func _gong_golf(me: Fighter, pitch: GongGolf, team: int, f: InputFrame) -> void:
+## Gong Golf: the teammate nearest the ball goes for it, approaching from the
+## side that gives a shot at the other gong. The others scrap with an opponent
+## close by, or else guard the way from the ball to their own gong. Everyone
+## keeps off the sidelines.
+func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: InputFrame) -> void:
 	if me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING:
 		return
-	var ball := Vector2(pitch.ball.pos.x, pitch.ball.pos.z)
-	var goal := Vector2(Rules.GONG_FIELD_HALF.x * (1 - 2 * team), _gong_lane)
 	var at := Vector2(me.pos.x, me.pos.z)
+	if pitch.live_ball() == null:
+		var home: Vector3 = pitch.kickoff_spots.get(me.id, GongGolf.respawn_spot(team))
+		if at.distance_to(Vector2(home.x, home.z)) > 0.5:
+			f.move = at.direction_to(Vector2(home.x, home.z))
+		return
+	var ball := Vector2(pitch.ball.pos.x, pitch.ball.pos.z)
+	var chaser := true
+	var my_distance := at.distance_squared_to(ball)
+	var foe: Fighter = null
+	for oid: int in sim.fighters:
+		var o: Fighter = sim.fighters[oid]
+		if o == me or not o.is_in():
+			continue
+		var there := Vector2(o.pos.x, o.pos.z)
+		if sim.is_ally(me, o):
+			if there.distance_squared_to(ball) < my_distance - 0.01:
+				chaser = false
+		elif not o.is_hidden() and at.distance_to(there) < GONG_SCRAP_RANGE \
+				and (foe == null or at.distance_squared_to(there) < at.distance_squared_to(Vector2(foe.pos.x, foe.pos.z))):
+			foe = o
+	if not chaser:
+		if foe != null:
+			think(me, [{"pos": foe.pos, "state": foe.state}], sim.arena_radius, f, pitch)
+			return
+		var own := Vector2(GongGolf.own_gong_x(team), 0.0)
+		var guard := _on_pitch(own.lerp(ball, GONG_GUARD_SHARE), me)
+		if at.distance_to(guard) > 0.6:
+			f.move = at.direction_to(guard)
+		f.aim = at.direction_to(ball)
+		return
+	var goal := Vector2(-GongGolf.own_gong_x(team), _gong_lane)
 	var shot := ball.direction_to(goal)
 	var to_ball := ball - at
 	var in_reach := to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.15
-	if in_reach and to_ball.normalized().dot(shot) > 0.74:
+	# In reach with the gong not behind it: swing, aimed as near the gong as the
+	# swing's arc still reaches the ball (from a corner that is a cross, not a shot).
+	var half_arc := deg_to_rad(Rules.SWING_ARC_DEG * me.mod("swing_arc") * 0.5) - 0.1
+	var off := to_ball.angle_to(shot)
+	var edge := Rules.GONG_FIELD_HALF - Vector2.ONE * GONG_EDGE_BALL
+	var stuck := absf(ball.x) > edge.x or absf(ball.y) > edge.y  # nobody gets behind a ball on the rail
+	if in_reach and pitch.ball.pos.y < Rules.SWING_MAX_HEIGHT_DIFF and absf(off) < (GONG_EDGE_ANGLE if stuck else GONG_SHOT_ANGLE):
 		if me.state == Fighter.State.NORMAL:
 			_gong_release = _rng.randf_range(0.58, 0.88)
 			_gong_lane = _rng.randf_range(-0.7, 0.7) * Rules.GONG_GOAL_HALF_WIDTH
-		f.aim = ball.direction_to(Vector2(goal.x, _gong_lane))
+		f.aim = to_ball.normalized().rotated(clampf(off, -half_arc, half_arc))
 		f.swing = me.state != Fighter.State.CHARGING or me.charge < _gong_release
 		return
 	var behind := ball - shot * 1.65
 	if to_ball.dot(shot) < 0.15 and to_ball.length() < 3.2:
 		var across := Vector2(-shot.y, shot.x)
 		behind += across * (1.7 if across.dot(at - ball) >= 0.0 else -1.7)
-	var limited := pitch.resolve_solid(Vector3(behind.x, 0, behind.y), me.stat("radius"))
-	f.move = at.direction_to(Vector2(limited.x, limited.z))
+	f.move = at.direction_to(_on_pitch(behind, me))
 	f.aim = to_ball.normalized()
+
+
+## The spot, moved onto the pitch clear of the walls and the sidelines.
+func _on_pitch(spot: Vector2, me: Fighter) -> Vector2:
+	var half := Rules.GONG_FIELD_HALF - Vector2.ONE * (me.stat("radius") + GONG_SIDELINE_MARGIN)
+	return spot.clamp(-half, half)
 
 
 ## Vanished in its Hair Clone: slip round to the far side of the opponent

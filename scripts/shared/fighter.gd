@@ -49,6 +49,11 @@ var sig_buff: float = 0.0      ## seconds left of a "buff" signature (Mouse's Sc
 ## Scurry, Rules.CHEESE_*): set by RoundSim on the server, synced in the
 ## snapshot, and applied and counted down here so prediction agrees.
 var slow_time: float = 0.0
+## This tick's walking velocity on the ground (m/s, world x and z), zero when
+## not walking. On the tick a Swing or Combo hit is released it is the run
+## carried into the hit. Gong Golf reads it for dribbling and bending shots.
+var walk_vel: Vector2 = Vector2.ZERO
+var _walked: Vector2 = Vector2.ZERO  ## last tick's walk_vel
 ## Recovery (glossary): -1 while it is ready; seconds since the fighter used it
 ## (counting up until it lands); Rules.RECOVERY_SPENT once a Smash took it away.
 ## Synced in the snapshot (it decides whether prediction may use it).
@@ -286,6 +291,8 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	bounce_landed = -1
 	flurry_blow = -1
 	combo_strike = 0
+	_walked = walk_vel
+	walk_vel = Vector2.ZERO
 	var swing_pressed := input.swing and not prev_swing
 	var dodge_pressed := input.dodge and not prev_dodge
 	var parry_pressed := input.parry and not prev_parry
@@ -535,9 +542,11 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 		elif state_time <= Rules.COMBO_TAP_TIME + 0.0001 and has_combo():
 			# Released as a tap: not a weak Swing but a Combo's first hit.
 			charge = 0.0
+			walk_vel = _walked
 			_start_combo_hit(1, input)
 			return
 		else:
+			walk_vel = _walked
 			var on_time := Rules.projectile_ready(charge, stat("charge_time"))
 			if not on_time:
 				released_swing = maxf(charge, Rules.SWING_MIN_CHARGE)
@@ -563,6 +572,7 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 	var mv := input.move.limit_length(1.0)
 	var drift := hz.drift(pos)
 	var walk := _slip(mv * speed, dt, hz)
+	walk_vel = walk
 	pos.x += (walk.x + drift.x) * dt
 	pos.z += (walk.y + drift.y) * dt
 	pos = hz.resolve_solid(pos, stat("radius"))

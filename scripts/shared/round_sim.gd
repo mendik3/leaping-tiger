@@ -91,6 +91,8 @@ func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count :
 			stocks[f.id] = stock_count
 	if hazard is GolfFu:
 		(hazard as GolfFu).begin(self)
+	elif hazard is GongGolf:
+		(hazard as GongGolf).begin(self)
 
 
 func _spawn_position(i: int, count: int, id: int) -> Vector3:
@@ -100,7 +102,9 @@ func _spawn_position(i: int, count: int, id: int) -> Vector3:
 		for other: int in fighters:
 			if int(teams.get(other, Rules.NO_TEAM)) == team:
 				lane += 1
-		return Vector3(Rules.GONG_SPAWN_X * (2 * team - 1), 0.0, Rules.GONG_SPAWN_LANE * (2 * lane - 1))
+		# Lanes either side of the middle, working outward: -1, 1, -3, 3 lane widths.
+		var across := float(2 * (lane / 2) + 1) * (1.0 if lane % 2 == 1 else -1.0)
+		return Vector3(Rules.GONG_SPAWN_X * (2 * team - 1), 0.0, Rules.GONG_SPAWN_LANE * across)
 	var ang := TAU * float(i) / float(count)
 	return Vector3(cos(ang), 0.0, sin(ang)) * minf(Rules.SPAWN_RADIUS, arena_radius - 1.0)
 
@@ -124,6 +128,9 @@ func step(inputs: Dictionary) -> void:
 		if Rules.demo_smash:
 			for id in fighters:
 				(fighters[id] as Fighter).balance = 0.0
+		if hazard.holds_play():
+			hazard.round_step(self)  # Gong Golf's kickoff: everyone stands still
+			return
 
 	var idle := InputFrame.new()
 	for id in fighters:
@@ -158,7 +165,7 @@ func step(inputs: Dictionary) -> void:
 		return
 	hazard.round_step(self)
 	if phase != Phase.FIGHT:
-		return  # a Gong Golf point ends the Round
+		return  # the clock or a Golden gong ended Gong Golf
 	twists.round_step(self)
 	_record_ringouts()
 	_respawn_due()
@@ -218,7 +225,7 @@ func _combat_targets(attacker: Fighter) -> Array:
 	if hazard is GolfFu:
 		ball = (hazard as GolfFu).ball_for(attacker.id)
 	elif hazard is GongGolf:
-		ball = (hazard as GongGolf).ball
+		ball = (hazard as GongGolf).live_ball(attacker.id)
 	if ball != null:
 		targets.append(ball)
 	return targets
@@ -230,7 +237,7 @@ func _combat_target(id: int) -> Fighter:
 		if ball != null:
 			return ball
 	elif id == GongBall.TARGET_ID and hazard is GongGolf:
-		return (hazard as GongGolf).ball
+		return (hazard as GongGolf).live_ball()
 	return fighters.get(id)
 
 
@@ -591,6 +598,8 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		if o is GongBall:
 			if hazard is GolfFu:
 				(hazard as GolfFu).stroke(f.id)
+			elif f.released_swing >= 0.0 or f.combo_strike > 0:  # the striker's own hit, not a shot landing
+				(o as GongBall).bend(f.walk_vel, dir, f.stat("speed") * Rules.CHARGE_MOVE_MULT)
 			events.append({"t": "gong_ball_hit", "by": f.id, "x": o.pos.x, "z": o.pos.z})
 			return STRUCK
 		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig, "smash": o.smashed})
@@ -1535,22 +1544,31 @@ func _shove_apart() -> void:
 func _respawn_due() -> void:
 	var due: Array[int] = []
 	var course := hazard as GolfFu
+	var pitch := hazard is GongGolf and course == null
 	var delay := Rules.PRACTICE_RESPAWN_TIME if practice else Rules.STOCK_RESPAWN_TIME
 	if course != null:
 		delay = Rules.GOLF_FU_RESPAWN_TIME
+	elif pitch:
+		delay = Rules.GONG_RESPAWN_TIME
 	for id: int in ringout_times:
-		if (practice or int(stocks.get(id, 0)) > 0 or (course != null and course.ball_for(id) != null)) and not gone.has(id) \
+		if (practice or pitch or int(stocks.get(id, 0)) > 0 or (course != null and course.ball_for(id) != null)) and not gone.has(id) \
 				and fight_time - float(ringout_times[id]) >= delay - 0.0001:
 			due.append(id)
 	for id in due:
 		var f: Fighter = fighters[id]
-		respawn(id, course.spawn_near_ball(id, f.stat("radius")) if course != null else Vector3.INF)
+		var spot := Vector3.INF
+		if course != null:
+			spot = course.spawn_near_ball(id, f.stat("radius"))
+		elif pitch:
+			spot = GongGolf.respawn_spot(int(teams.get(id, 0)))
+		respawn(id, spot)
 
 
 ## Puts fighter id back in the Round as it started it: a fresh Fighter of the
 ## same animal on its spawn spot, facing the middle, at full Balance, with
-## every hold another fighter's move had on it let go.
-func respawn(id: int, spawn_override := Vector3.INF) -> void:
+## every hold another fighter's move had on it let go. announce: send the
+## "respawn" event (not for Gong Golf's kickoff line-up).
+func respawn(id: int, spawn_override := Vector3.INF, announce := true) -> void:
 	var old: Fighter = fighters.get(id)
 	if old == null:
 		return
@@ -1560,7 +1578,7 @@ func respawn(id: int, spawn_override := Vector3.INF) -> void:
 	var i := fighters.keys().find(id)
 	f.pos = _spawn_position(i, fighters.size(), id) if spawn_override == Vector3.INF else spawn_override
 	f.facing = Vector2(-f.pos.x, -f.pos.z).normalized()
-	if not practice and (stocks.has(id) or hazard is GolfFu):
+	if not practice and (stocks.has(id) or hazard is GolfFu or hazard is GongGolf):
 		f.respawn_protection = Rules.STOCK_RESPAWN_PROTECTION
 	fighters[id] = f  # same key, same place in the order
 	ringout_times.erase(id)
@@ -1581,7 +1599,8 @@ func respawn(id: int, spawn_override := Vector3.INF) -> void:
 		if int(_lashed[k]) == id:
 			_lashed.erase(k)
 	clones.erase(id)
-	events.append({"t": "respawn", "id": id, "x": f.pos.x, "z": f.pos.z})
+	if announce:
+		events.append({"t": "respawn", "id": id, "x": f.pos.x, "z": f.pos.z})
 
 
 func _record_ringouts() -> void:
@@ -1622,8 +1641,10 @@ func _check_end() -> void:
 		_confirm_time = -1.0
 
 
-func score_gong(team: int) -> void:
-	if phase != Phase.FIGHT or hazard.arena_id != Rules.MODE_GONG_GOLF:
+## Gong Golf is won: by the team ahead when the clock runs out, or by a
+## Golden gong goal.
+func win_gong(team: int) -> void:
+	if phase != Phase.FIGHT or not hazard is GongGolf:
 		return
 	for id: int in fighters:
 		if int(teams.get(id, Rules.NO_TEAM)) == team and not gone.has(id):
