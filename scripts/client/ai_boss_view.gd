@@ -1,6 +1,6 @@
 class_name AiBossView
 extends BossView
-## How LAO-9000, the Giant AI, looks (client only, look only; ADR 0013/0014).
+## How LAO-9000, the Giant AI, looks (client only, look only; ADR 0014, ADR 0015).
 ## Draws the snapshot's "boss" array (AiBoss.to_snapshot):
 ##
 ## - its code model (AiBossModel), the face on its screen following what it
@@ -41,6 +41,7 @@ const COMMAND_COL := Color(1.0, 0.45, 0.22)
 const LOCK_COL := Color(1.0, 0.18, 0.32)
 const BACK_COL := Color(0.49, 1.0, 0.71)
 const LASER := Color(2.4, 0.3, 0.75, 0.95)
+const WALL_EDGE := Color(2.2, 0.75, 0.2, 0.95)
 const SAFE := Color(0.35, 1.0, 0.65)
 const WARN := Color(1.0, 0.55, 0.3)
 
@@ -81,7 +82,7 @@ func _build() -> void:
 	add_child(_layer(_curtain, 0.0))
 	_prompt = Label3D.new()
 	_prompt.font = AiScreen.mono_font()
-	_prompt.font_size = 72
+	_prompt.font_size = 60
 	_prompt.pixel_size = 0.011
 	_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_prompt.modulate = AiScreen.PHOSPHOR
@@ -89,7 +90,7 @@ func _build() -> void:
 	_prompt.outline_size = 22
 	_prompt.no_depth_test = true
 	_prompt.render_priority = 3
-	_prompt.position = Vector3(0, 7.2, 0)
+	_prompt.position = Vector3(0, 6.4, 0)
 	add_child(_prompt)
 
 
@@ -371,7 +372,7 @@ func _lock_prompts(s: Array, _act: int) -> void:
 		lbl.visible = true
 		lbl.text = "PARRY!" if eta < 1.1 else ">_"
 		lbl.modulate = Color(1.0, 0.95, 0.4) if eta < 0.5 else LOCK_COL
-		lbl.position = Vector3(at.x, 2.6, at.y)
+		lbl.position = Vector3(at.x, 3.3, at.y)
 		used += 1
 	for j in range(used, _lock_labels.size()):
 		_lock_labels[j].visible = false
@@ -455,18 +456,22 @@ func _draw_line_sweep(s: Dictionary, labels: int) -> int:
 		var p0 := n * at + side * sp.x
 		var p1 := n * at + side * sp.y
 		if wall:
-			_strip(p0, p1, half * 2.0, Color(0.02, 0.08, 0.06, 0.88))
-			_strip(p0 - n * half, p1 - n * half, 0.1, Color(SAFE, 0.9))
-			_strip(p0 + n * half, p1 + n * half, 0.14, Color(1.6, 1.6, 1.0, 0.9))
-			_wall(p0 + n * half, p1 + n * half, 1.3, Color(0.1, 0.6, 0.35, 0.55))
-			_wall(p0 - n * half, p1 - n * half, 1.3, Color(0.1, 0.6, 0.35, 0.35))
-			# Lines of output scrolling past inside it.
+			# Hot like every hazard (jade is only ever safe): a dark band of
+			# output with glowing orange edges, its leading one brightest.
+			_strip(p0, p1, half * 2.0, Color(0.09, 0.03, 0.02, 0.9))
+			_strip(p0 - n * half, p1 - n * half, 0.12, Color(WALL_EDGE, 0.7))
+			_strip(p0 + n * half, p1 + n * half, 0.18, WALL_EDGE)
+			_wall(p0 + n * half, p1 + n * half, 1.3, Color(WALL_EDGE, 0.5))
+			_wall(p0 - n * half, p1 - n * half, 1.3, Color(WALL_EDGE, 0.3))
+			# Lines of output scrolling past inside it, kept inside the span.
 			var span_len := sp.y - sp.x
-			var count := int(span_len / 4.2)
+			var count := int(span_len / 5.5)
 			for q in count:
 				while _wall_labels.size() <= labels:
-					var l := _label(40, AiScreen.PHOSPHOR, false)
+					var l := _label(30, GLYPH_COL, false)
 					l.top_level = true
+					l.no_depth_test = true
+					l.render_priority = 2
 					add_child(l)
 					_wall_labels.append(l)
 				var lbl := _wall_labels[labels]
@@ -476,7 +481,7 @@ func _draw_line_sweep(s: Dictionary, labels: int) -> int:
 				lbl.position = Vector3(c.x, 0.1, c.y)
 				lbl.rotation = Vector3(-PI / 2, atan2(side.x, side.y) + PI / 2, 0)
 				lbl.text = WALL_LINES[(q + labels + int(_time * 5.0)) % WALL_LINES.size()]
-				lbl.width = 380.0
+				lbl.text = lbl.text.substr(0, 22)
 				labels += 1
 		else:
 			_strip(p0, p1, half * 2.0 + 0.2, Color(LASER, 0.35))
@@ -499,11 +504,14 @@ func _draw_arc_sweep(s: Dictionary) -> void:
 	var turn := float(s["turn"])
 	var far := _radius * 2.0
 	var dir := Vector2.from_angle(ang)
+	# How far the beam runs before it leaves the arena.
+	var b := c.dot(dir)
+	var rim := -b + sqrt(maxf(b * b - (c.length_squared() - _radius * _radius), 0.0))
 	if warn > 0.0:
 		var k := clampf(1.0 - warn / 2.0, 0.0, 1.0)
 		var end := float(s["to"])
 		for sp: Vector2 in _solid_spans(Rules.AI_BODY_RADIUS, far, gaps):
-			_dashes(c + dir * sp.x, c + dir * minf(sp.y, _radius * 1.6), 0.16, Color(WARN, 0.4 + 0.4 * k))
+			_dashes(c + dir * sp.x, c + dir * minf(sp.y, rim), 0.16, Color(WARN, 0.4 + 0.4 * k))
 		for g in range(0, gaps.size() - 1, 2):
 			_ring(c, gaps[g], gaps[g + 1] * 2.0, Color(SAFE, 0.1 + 0.12 * k), minf(ang, end), maxf(ang, end), 0.035)
 			_ring(c, gaps[g] - gaps[g + 1], 0.08, Color(SAFE, 0.6), minf(ang, end), maxf(ang, end), 0.04)
@@ -515,9 +523,9 @@ func _draw_arc_sweep(s: Dictionary) -> void:
 			_strip(base + dir * 0.5, base + side * 0.9, 0.12, Color(WARN, 0.6 * k))
 			_strip(base - dir * 0.5, base + side * 0.9, 0.12, Color(WARN, 0.6 * k))
 		return
-	for sp: Vector2 in _solid_spans(Rules.AI_BODY_RADIUS, far, gaps):
+	for sp: Vector2 in _solid_spans(Rules.AI_BODY_RADIUS, minf(far, rim), gaps):
 		var p0 := c + dir * sp.x
-		var p1 := c + dir * minf(sp.y, _radius * 1.6)
+		var p1 := c + dir * sp.y
 		_strip(p0, p1, half * 2.0 + 0.2, Color(LASER, 0.35))
 		_strip(p0, p1, half * 1.2, LASER)
 		_wall(p0, p1, 1.5, Color(LASER, 0.55))

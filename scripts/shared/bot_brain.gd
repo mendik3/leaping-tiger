@@ -35,6 +35,12 @@ const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close 
 const COMBO_CHANCE := 0.06     ## per tick, with an opponent within its Combo's first reach: tap out a Combo
 const COMBO_TAP_EVERY := 4     ## ticks between its Combo taps (held 2 of them)
 const COMBO_TAPS_TIME := 1.6   ## seconds it keeps tapping at most
+const AI_SPREAD_DEG := 100.0   ## Giant AI: bots wait spread over this arc in front of it
+const AI_SWEEP_HEED := 2.2     ## Giant AI: heeds a sweep this many seconds before it arrives
+const AI_SWEEP_DODGE := 0.2    ## and Dodges through one this close (seconds) it cannot walk clear of
+const AI_PARRY_AT := 0.12      ## Parries a shot this many seconds before it lands
+const AI_SHOT_DODGE := 0.18    ## Dodges a shot this many seconds before it lands
+const AI_SHOT_SHOOT := 0.02    ## per tick, standing still: a projectile at it from range
 
 ## What the bot does (Rules.DUMMY_MODES): "fights" is a normal bot; a training
 ## Room's dummy may instead stand "still", or stand its ground and turn to
@@ -424,7 +430,7 @@ func _ai_fight(me: Fighter, sim: RoundSim, ai: AiBoss, f: InputFrame) -> void:
 		if id == me.id:
 			slot = count
 		count += 1
-	var spread := deg_to_rad(100.0)
+	var spread := deg_to_rad(AI_SPREAD_DEG)
 	var ang := ai.facing.angle() + (0.0 if count <= 1 else -spread * 0.5 + spread * float(slot) / float(count - 1))
 	var spot := c + Vector2.from_angle(ang) * Rules.AI_BOT_RANGE
 	var move := spot - p
@@ -434,7 +440,7 @@ func _ai_fight(me: Fighter, sim: RoundSim, ai: AiBoss, f: InputFrame) -> void:
 	if p.length() > sim.arena_radius - EDGE_MARGIN * 2.0:
 		f.move = (f.move - p.normalized()).normalized()
 	# Now and then a projectile at it from range (a release at half charge).
-	if f.move == Vector2.ZERO and not f.parry and not f.dodge and _rng.randf() < 0.02:
+	if f.move == Vector2.ZERO and not f.parry and not f.dodge and _rng.randf() < AI_SHOT_SHOOT:
 		_hold = me.stat("charge_time") * Rules.PROJECTILE_CHARGE
 		f.swing = true
 	elif _hold > 0.0 and me.state == Fighter.State.CHARGING:
@@ -477,7 +483,7 @@ func _ai_dodge_sweeps(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFra
 			eta = maxf(0.0, left) / maxf(absf(turn), 0.01) + float(s["warn"])
 			side = v.normalized()
 			through = Vector2(-v.y, v.x).normalized() * -signf(turn)
-		if eta > 2.2:
+		if eta > AI_SWEEP_HEED:
 			continue
 		var gaps: PackedFloat32Array = s["gaps"]
 		var best := INF
@@ -494,7 +500,7 @@ func _ai_dodge_sweeps(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFra
 		var walk := absf(best) / maxf(me.stat("speed"), 1.0)
 		if walk < eta + 0.1:
 			f.move = side * signf(best)
-		elif eta < 0.2 and float(s["warn"]) <= 0.0 and me.dodge_cooldown <= 0.0:
+		elif eta < AI_SWEEP_DODGE and float(s["warn"]) <= 0.0 and me.dodge_cooldown <= 0.0:
 			f.move = through
 			f.dodge = true
 			return
@@ -542,7 +548,7 @@ func _ai_dodge_shots(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFram
 		if lock:
 			f.move = Vector2.ZERO  # stand and meet it
 		f.aim = -dir
-		if soonest <= 0.12 and me.parry_cooldown <= 0.0:
+		if soonest <= AI_PARRY_AT and me.parry_cooldown <= 0.0:
 			f.parry = true
 			f.swing = false
 			f.move = Vector2.ZERO
@@ -551,7 +557,7 @@ func _ai_dodge_shots(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFram
 	if aside.dot(p) > 0.0:
 		aside = -aside  # the side toward the middle
 	f.move = aside
-	if soonest < 0.18 and me.dodge_cooldown <= 0.0:
+	if soonest < AI_SHOT_DODGE and me.dodge_cooldown <= 0.0:
 		f.dodge = true
 
 

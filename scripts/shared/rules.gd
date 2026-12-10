@@ -842,7 +842,7 @@ const BOAR_BAIT_GAP := 1.4
 ## boar, so its charge has the run-up to be stunned.
 const BOAR_BOT_RUN_UP := 8.0
 
-# LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0014), fought in
+# LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its
 # arena and fires Patterns (glossary) of terminal glyphs, commands, scan lines
 # and scrolling output: each Pattern is shown first (its Telegraph) and only
@@ -850,8 +850,8 @@ const BOAR_BOT_RUN_UP := 8.0
 # output) and then Overheats: its full-damage opening. A Parry sends its shots
 # back into it, which always hurts it. Three phases as its health drops.
 ## Its health is AI_HEALTH plus AI_HEALTH_PER_FIGHTER for every fighter.
-const AI_HEALTH := 420.0
-const AI_HEALTH_PER_FIGHTER := 240.0
+const AI_HEALTH := 520.0
+const AI_HEALTH_PER_FIGHTER := 300.0
 ## Where it stands (the back of the arena), facing the team; its body is a
 ## solid disc of AI_BODY_RADIUS that fighters cannot walk into, and a strike
 ## reaches it within AI_HIT_RADIUS of its centre (plus the striker's reach).
@@ -875,8 +875,12 @@ const AI_PHASE_REST: Array[float] = [1.3, 1.0, 0.8]
 const AI_PLAIN_PER_BIG := 3
 ## Its first Pattern comes this long after "Hajime!".
 const AI_FIRST_REST := 1.5
+## Phase 3: the chance a fan or spiral brings a scan line along.
+const AI_COMBO_CHANCE := 0.5
+## Gaps and safe lanes are placed at least this far in from the edge.
+const AI_GAP_INSET := 3.0
 
-# Its shots (the bullets of ADR 0014): a fixed pool of AI_SHOT_MAX slots.
+# Its shots (the bullets of ADR 0015): a fixed pool of AI_SHOT_MAX slots.
 # A shot lives at most AI_SHOT_LIFE seconds, or until it leaves the arena by
 # AI_SHOT_MARGIN. Fighters more than AI_SHOT_HEIGHT above the floor are passed
 # under; a Dodge or anything untouchable lets it pass.

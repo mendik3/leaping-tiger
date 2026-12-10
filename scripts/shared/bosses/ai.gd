@@ -1,7 +1,7 @@
 class_name AiBoss
 extends Boss
 ## LAO-9000, the Giant AI: Boss Rush's second Boss (Rules.AI_*), fought in the
-## Jade Server Shrine (ADR 0013, its shots ADR 0014). A giant computer that
+## Jade Server Shrine (ADR 0014, its shots ADR 0015). A giant computer that
 ## stands at the back of its arena and never walks; it opens with a speech
 ## (intro_time: the countdown waits for it) and then fires Patterns of
 ## terminal glyphs and commands. Its loop:
@@ -27,7 +27,7 @@ extends Boss
 ##
 ## Determinism (ADR 0011): every choice comes from its own seeded RNG, it
 ## reads fighters only in RoundSim's order, and its shots live in a fixed pool
-## of plain packed arrays (ADR 0014) that SimState saves with the rest.
+## of plain packed arrays (ADR 0015) that SimState saves with the rest.
 
 enum Act { IDLE, TELEGRAPH, FIRE, OVERHEAT, REBOOT, DEFEATED }
 enum Pattern { NONE, FAN, SPIRAL, VOLLEY, SCAN, WALL, LOAD, LOCK }
@@ -60,7 +60,7 @@ var lock_sent: int = 0
 var lock_back: int = 0
 var overheat: float = 0.0  ## this Overheat's length
 
-## The shot pool (ADR 0014): slot i is free when shot_kind[i] == Shot.FREE.
+## The shot pool (ADR 0015): slot i is free when shot_kind[i] == Shot.FREE.
 var shot_kind := PackedInt32Array()
 var shot_pos := PackedVector2Array()
 var shot_vel := PackedVector2Array()
@@ -250,7 +250,7 @@ func begin_pattern(sim: RoundSim, p: int) -> void:
 			lock_sent = 0
 			lock_back = 0
 	# Phase 3: a fan or spiral brings a scan line along, now and then.
-	if phase >= 3 and (pattern == Pattern.FAN or pattern == Pattern.SPIRAL) and _rng.randf() < 0.5:
+	if phase >= 3 and (pattern == Pattern.FAN or pattern == Pattern.SPIRAL) and _rng.randf() < Rules.AI_COMBO_CHANCE:
 		_add_scan(sim, telegraph)
 	_set_act(Act.TELEGRAPH)
 	sim.events.append({"t": "ai_telegraph", "p": pattern, "w": telegraph, "to": targets.duplicate(),
@@ -389,7 +389,7 @@ func _spiral_burst(burst: int) -> void:
 ## A scan line rolling from its screen to the far edge, with one gap.
 func _add_scan(sim: RoundSim, warn: float) -> void:
 	var n := facing
-	var reach := sim.arena_radius - 3.0
+	var reach := sim.arena_radius - Rules.AI_GAP_INSET
 	var gaps := PackedFloat32Array([_rng.randf_range(-reach, reach), Rules.AI_SCAN_GAP * 0.5])
 	_add_line(n, n.dot(Vector2(pos.x, pos.z)) + Rules.AI_BODY_RADIUS, sim.arena_radius + 1.0, Rules.AI_SCAN_SPEED,
 		Rules.AI_SCAN_HALF, gaps, warn, Rules.AI_SCAN_DRAIN, Rules.AI_SCAN_KNOCK, Pattern.SCAN)
@@ -398,7 +398,7 @@ func _add_scan(sim: RoundSim, warn: float) -> void:
 ## A scan line rolling across from one side to the other.
 func _add_side_scan(sim: RoundSim, warn: float) -> void:
 	var n := Vector2(facing.y, -facing.x) * (1.0 if _rng.randf() < 0.5 else -1.0)
-	var reach := sim.arena_radius - 3.0
+	var reach := sim.arena_radius - Rules.AI_GAP_INSET
 	var gaps := PackedFloat32Array([_rng.randf_range(-reach, reach), Rules.AI_SCAN_GAP * 0.5])
 	_add_line(n, -sim.arena_radius - 1.0, sim.arena_radius + 1.0, Rules.AI_SCAN_SPEED, Rules.AI_SCAN_HALF, gaps, warn,
 		Rules.AI_SCAN_DRAIN, Rules.AI_SCAN_KNOCK, Pattern.SCAN)
@@ -407,7 +407,7 @@ func _add_side_scan(sim: RoundSim, warn: float) -> void:
 ## The wall of output: a thick band with AI_WALL_LANES safe lanes.
 func _add_wall(sim: RoundSim, warn: float) -> void:
 	var n := facing
-	var reach := sim.arena_radius - 4.0
+	var reach := sim.arena_radius - Rules.AI_GAP_INSET - Rules.AI_WALL_LANE * 0.5
 	var centres: Array[float] = []
 	for k in Rules.AI_WALL_LANES:
 		var c := _rng.randf_range(-reach, reach)

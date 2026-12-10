@@ -2207,7 +2207,7 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 ## Boss Rush (--screenshot): a shot a moment after the boar's big beats, a few of each.
 func _queue_boss_shot(kind: String) -> void:
 	var plan := {"boar_windup": [1.0, 3], "boar_crash": [0.6, 3], "boss_defeated": [1.4, 1], "boss_win": [1.0, 1],
-		"boar_hit": [0.15, 2], "ai_telegraph": [0.5, 8], "ai_fire": [0.9, 8], "ai_sweep": [1.0, 4], "ai_overheat": [1.0, 2],
+		"boar_hit": [0.15, 2], "ai_telegraph": [0.5, 8], "ai_fire": [0.9, 8], "ai_sweep": [0.9, 12], "ai_overheat": [1.0, 2],
 		"ai_phase": [0.4, 2], "ai_parry": [0.05, 3], "speech_shot": [0.0, 2]}
 	if not plan.has(kind):
 		return

@@ -1,5 +1,5 @@
 extends RefCounted
-## Boss Rush against LAO-9000, the Giant AI (ADR 0013, ADR 0014). Run by
+## Boss Rush against LAO-9000, the Giant AI (ADR 0014, ADR 0015). Run by
 ## tests/test_rules.gd.
 
 const Kit := preload("res://tests/hazards/wake_kit.gd")

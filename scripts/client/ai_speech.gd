@@ -11,10 +11,10 @@ extends Control
 ## The voice hook: as line n (from 1) starts, the sound "ai_speech_<n>" plays
 ## on the Voice bus if it exists (assets/audio/voice/ai_speech_<n>.wav).
 
-const W := 860.0
+const W := 1000.0
 const H := 236.0
 const CPS := 40.0  ## characters typed a second
-const FONT_SIZE := 22
+const FONT_SIZE := 19
 const BACK := Color(0.015, 0.05, 0.04, 0.9)
 const EDGE := Color(0.35, 1.0, 0.65, 0.85)
 

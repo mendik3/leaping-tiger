@@ -172,9 +172,9 @@ func paint_floor(art: FloorArt) -> void:
 			art.soft_spot(mid * K, 0.9 * K, Color(Color("3a4443") if k % 2 == 0 else Color("232a29"), 0.18), 4)
 		r0 = r1
 	# Circuit traces from the back (where the AI stands) across the floor.
-	var trace := art.ink(Color("4fd6a0"), 0.2)
-	var via := art.ink(Color("7dffb5"), 0.28)
-	for i in 22:
+	var trace := art.ink(Color("4fd6a0"), 0.13)
+	var via := art.ink(Color("7dffb5"), 0.2)
+	for i in 14:
 		var p := Rules.AI_START + Vector2(art.rng.randf_range(-2.5, 2.5), 1.0)
 		var dir := Vector2(art.rng.randf_range(-1.0, 1.0), 1.0).normalized()
 		for seg in 5:
