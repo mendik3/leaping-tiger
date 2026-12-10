@@ -220,6 +220,81 @@ func test_determinism_boss_rush() -> void:
 	t.done()
 
 
+## The Giant AI with everything of ADR 0016 in play at once (deleted tiles,
+## firewalls, ads, a plug pulled, a Part broken, its Desperation, the
+## fighters' position history for Ctrl+Z): two simulations stay in step, and a
+## save taken mid-fight and restored from its bytes carries on the same.
+func test_determinism_ai_wall_mid_fight() -> void:
+	print("rollback: the Giant AI with tiles, firewalls, ads, plugs, broken Parts and Ctrl+Z history restores exactly")
+	var animals := ["panda", "rabbit", "duck", "rhino"]
+	var entries: Array = []
+	for k in 4:
+		entries.append({"id": k + 1, "animal": animals[k]})
+	var a := MatchSim.new()
+	a.setup(entries, "", false, false, 404, false, 3, false, false, "ai")
+	var brains := brains_for(a, 81)
+	var guard := 0
+	while a.sim.phase != RoundSim.Phase.FIGHT and guard < 2000:
+		a.step(frames_of(bot_inputs(a, brains)))
+		guard += 1
+	for i in 60:
+		a.step(frames_of(bot_inputs(a, brains)))
+	var ai := a.sim.boss as AiBoss
+	var hz := a.sim.hazard as ServerShrine
+	ai.phase = 3
+	ai.health = ai.max_health * 0.3
+	ai._change_arena(a.sim, 2)
+	hz.raise_firewalls([-7.0, 7.0], 0.5)
+	ai.part_health[AiBoss.part_index("antenna")] = 0.0
+	ai.plug_out[2] = 6.0
+	ai.begin_pattern(a.sim, AiBoss.Pattern.ADS)
+	for i in 60:
+		a.step(frames_of(bot_inputs(a, brains)))
+	ai.desperate_left = 8.0
+	ai.panics = 1
+	ai.begin_pattern(a.sim, AiBoss.Pattern.UNDO)
+	var b := SimState.restore(SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))) as MatchSim
+	var differ := 0
+	var saved: Array = []
+	var replay: Array[Dictionary] = []
+	var after: Array[int] = []
+	var in_play := {"ads": 0, "tiles": 0, "fire": 0, "undo": 0, "hist": 0}
+	for i in 600:
+		if a.finished:
+			break
+		var inp := bot_inputs(a, brains)
+		if i == 10:
+			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			in_play["ads"] = ai.ads_up()
+			in_play["tiles"] = hz.tile_state.count(ServerShrine.Tile.WARN) + hz.tiles_gone()
+			in_play["fire"] = hz.fire_x.size()
+			in_play["hist"] = ai.hist_count
+		a.step(frames_of(inp))
+		b.step(frames_of(inp))
+		in_play["undo"] = int(in_play["undo"]) + Kit_of(a.events, "ai_ctrl_z")
+		if sum_of(a) != sum_of(b):
+			differ += 1
+		if i >= 10 and i < 210:
+			replay.append(inp)
+			after.append(sum_of(a))
+	var c := SimState.restore(saved) as MatchSim
+	var restored_ok := true
+	for i in replay.size():
+		c.step(frames_of(replay[i]))
+		if sum_of(c) != after[i]:
+			restored_ok = false
+	t.check(differ == 0, "two simulations never differ (%d ticks did)" % differ)
+	t.check(restored_ok, "restored mid-fight, it carries on exactly")
+	t.check(int(in_play["ads"]) > 0 and int(in_play["tiles"]) > 0 and int(in_play["fire"]) > 0 and int(in_play["hist"]) > 0
+		and int(in_play["undo"]) > 0, "saved with ads %d, tiles %d, firewalls %d, %d ticks of history, then a Ctrl+Z" % [
+			in_play["ads"], in_play["tiles"], in_play["fire"], in_play["hist"]])
+	t.done()
+
+
+static func Kit_of(evs: Array, type: String) -> int:
+	return evs.filter(func(e: Dictionary) -> bool: return String(e["t"]) == type).size()
+
+
 ## Gong Golf 2v2 with bots for a long stretch (gongs, kickoffs, carries):
 ## same inputs, same checksums, and a restored state carries on the same.
 func test_determinism_gong_golf() -> void:

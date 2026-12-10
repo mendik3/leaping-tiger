@@ -68,6 +68,19 @@ func is_defeated() -> bool:
 	return state == State.OUT
 
 
+## Defeated and done with it (the Giant AI's shutdown): RoundSim ends the
+## Round only then.
+func is_finished() -> bool:
+	return is_defeated()
+
+
+## Before RoundSim looks for strikes by a fighter at `from` on it: a Boss
+## bigger than a point (the Giant AI's screen wall) moves pos, its strike
+## point, to where it is nearest that fighter. Most stand where they are.
+func aim_from(_from: Vector2) -> void:
+	pass
+
+
 ## Whether strikes now do full damage (the boar: Crashed or Stunned).
 func is_stunned() -> bool:
 	return false
@@ -81,6 +94,13 @@ func damage_mult() -> float:
 ## Once a tick in the fight, after fighters step and shove, before their
 ## strikes land. Moves the Boss and does whatever it does to fighters.
 func boss_step(_sim: RoundSim) -> void:
+	pass
+
+
+## Once a tick in the fight, last: after Ring-outs are counted and the
+## Round's end is checked, so it can react to this tick's events (the Giant
+## AI's Taunts). It must not change fighters.
+func after_step(_sim: RoundSim) -> void:
 	pass
 
 

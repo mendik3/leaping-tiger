@@ -38,6 +38,10 @@ const GONG_CAMERA_FOV := 32.5
 const BOSS_CAMERA_NEAR := 1.25
 const BOSS_CAMERA_FAR := 1.85
 const BOSS_CAMERA_DRIFT := 0.35
+## Seconds into the Giant AI's shutdown when the whole team starts to dance.
+const AI_CHEER_AT := 2.8
+## How far behind the Giant AI's face the boss camera also frames (m).
+const AI_CAMERA_WALL_BIAS := 5.0
 const BOSS_CAMERA_MARGIN := 3.5
 
 ## Gong Golf's broadcast camera: from GONG_CAMERA_POS's direction, as near as
@@ -161,6 +165,7 @@ var _boss_view: BossView = null
 var _boss_hud: BossHud
 ## The Giant AI's opening speech, a terminal on the HUD during its countdown.
 var _ai_speech: AiSpeech
+var _ai_taunt: AiTaunt  ## the Giant AI's Taunts, typed on the HUD
 ## Boss Rush: the Boss picker in the Room (Rules.BOSS_ORDER), shown in Boss Rush.
 var _boss_picker: OptionButton
 ## Boss Rush: where the camera frames the fight (centre on the floor, and how
@@ -704,6 +709,13 @@ func _on_snapshot(data: Dictionary) -> void:
 		_on_event(ev, data)
 		if opts.has("screenshot") and latest.has("boss"):
 			_queue_boss_shot(String(ev["t"]))
+			if String(ev["t"]) == "ai_shutdown":
+				_queue_boss_shot("ai_shutdown_late")
+			if String(ev["t"]) == "ai_telegraph" and int(ev.get("p", 0)) in [AiBoss.Pattern.UNDO, AiBoss.Pattern.ADS]:
+				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
+			if String(ev["t"]) in ["ai_sweep", "ai_fire"] and int(ev.get("p", 0)) in [AiBoss.Pattern.WALL, AiBoss.Pattern.LOCK,
+					AiBoss.Pattern.LOAD]:
+				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 		if String(ev["t"]) == "prop_wake" and opts.has("screenshot") and _wake_shot_at < 0.0 and _wake_shots < 6:
 			_wake_shot_at = _match_time + 0.35  # a moment after an awakened prop starts its effect
 
@@ -722,6 +734,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sig_fx.music_note_start(int(ev["id"]), Vector3(float(ev["x"]), 0.0, float(ev["z"])), Vector2(float(ev["fx"]), float(ev["fz"])))
 		"note_stop":
 			_sig_fx.music_note_stop(int(ev["id"]))
+		"ai_taunt":
+			_ai_taunt.say(String(ev["m"]), int(ev["n"]), String(ev.get("a", "")), int(ev.get("pool", 0)))
 		"fight":
 			# The gong and the referee's "Hajime!" (begin).
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start")
@@ -880,8 +894,13 @@ func _end_victory() -> void:
 
 
 ## Seconds into the winner's dance for fighter id, or -1 if it is not dancing.
+## As the Giant AI's shutdown ends, the whole team dances (look only).
 func _victory_time(id: int) -> float:
 	if id != _victory_id:
+		var boss: Array = latest.get("boss", [])
+		if boss.size() > 6 and String(boss[0]) == "ai" and int(boss[5]) == AiBoss.Act.DEFEATED \
+				and float(boss[6]) >= AI_CHEER_AT:
+			return float(boss[6]) - AI_CHEER_AT
 		return -1.0
 	return LookTime.now() - _victory_at
 
@@ -1742,6 +1761,9 @@ func _frame_boss_fight() -> void:
 	var boss: Array = latest.get("boss", [])
 	if boss.size() >= 9:
 		pts.append(Vector2(float(boss[1]), float(boss[2])))
+	if boss.size() >= 9 and String(boss[0]) == "ai":
+		# Its screen wall towers: frame a point behind its face too, so its eyes show.
+		pts.append(Vector2(float(boss[1]), float(boss[2])) + Vector2(0.0, -AI_CAMERA_WALL_BIAS))
 	if boss.size() >= 13 and String(boss[0]) == "boar" and int(boss[5]) in [BoarBoss.Act.WINDUP, BoarBoss.Act.CHARGE]:
 		pts.append(Vector2(float(boss[11]), float(boss[12])))
 	if pts.is_empty():
@@ -2288,7 +2310,13 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 func _queue_boss_shot(kind: String) -> void:
 	var plan := {"boar_windup": [1.0, 3], "boar_crash": [0.6, 3], "boss_defeated": [1.4, 1], "boss_win": [1.0, 1],
 		"boar_hit": [0.15, 2], "ai_telegraph": [0.5, 8], "ai_fire": [0.9, 8], "ai_sweep": [0.9, 12], "ai_overheat": [1.0, 2],
-		"ai_phase": [0.4, 2], "ai_parry": [0.05, 3], "speech_shot": [0.0, 2]}
+		"ai_phase": [0.4, 2], "ai_parry": [0.05, 3], "speech_shot": [0.0, 2], "ai_interlude": [1.2, 2], "ai_taunt": [0.9, 6],
+		"ai_shot_hit": [0.04, 4], "ai_big_%d" % AiBoss.Pattern.WALL: [1.2, 3], "ai_big_%d" % AiBoss.Pattern.LOCK: [0.45, 3],
+		"ai_big_%d" % AiBoss.Pattern.LOAD: [1.0, 2], "ai_big_%d" % AiBoss.Pattern.UNDO: [1.2, 2],
+		"ai_big_%d" % AiBoss.Pattern.ADS: [1.0, 2], "ai_part_break": [0.3, 3], "ai_power_out": [0.8, 2],
+		"ai_ads": [0.6, 3], "ai_ctrl_z": [0.05, 2], "ai_desperation": [1.5, 2], "ai_tiles": [1.4, 2],
+		"ai_tile_gone": [0.5, 2], "ai_firewall": [0.6, 2], "ai_unplug": [0.2, 3], "ai_channel": [0.8, 3],
+		"ai_shutdown": [1.6, 1], "ai_shutdown_late": [3.6, 1], "ai_restore": [0.6, 1]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))
@@ -4089,6 +4117,8 @@ func _clear_views() -> void:
 	if _boss_view != null:
 		_boss_view.queue_free()
 		_boss_view = null
+	if _ai_taunt != null:
+		_ai_taunt.clear()
 	if _projectile_fx != null:
 		_projectile_fx.clear()
 	_hair_clone.clear()
@@ -4464,6 +4494,9 @@ func _build_ui() -> void:
 	_ai_speech = AiSpeech.new()
 	_ai_speech.sfx = _sfx
 	_hud.add_child(_ai_speech)
+	_ai_taunt = AiTaunt.new()
+	_ai_taunt.sfx = _sfx
+	_hud.add_child(_ai_taunt)
 	_banner = RoundBanner.new()
 	_hud.add_child(_banner)
 	_charge_bar = ProgressBar.new()

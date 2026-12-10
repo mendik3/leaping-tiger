@@ -47,6 +47,9 @@ const AI_SWEEP_DODGE := 0.2    ## and Dodges through one this close (seconds) it
 const AI_PARRY_AT := 0.12      ## Parries a shot this many seconds before it lands
 const AI_SHOT_DODGE := 0.18    ## Dodges a shot this many seconds before it lands
 const AI_SHOT_SHOOT := 0.02    ## per tick, standing still: a projectile at it from range
+const AI_COVER_BACK := 2.4     ## the bot covering a plug stands this far toward the wall from it
+const AI_COVER_SIDE := 1.2     ## and this far aside
+const AI_STRIKE_KEEN := 2.0    ## in SWING_CHANCEs, at an ad's [X] or a Part in reach
 
 ## What the bot does (Rules.DUMMY_MODES): "fights" is a normal bot; a training
 ## Room's dummy may instead stand "still", or stand its ground and turn to
@@ -410,57 +413,172 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 		f.move = (f.move - p.normalized()).normalized()
 
 
-## Against the Giant AI (AiBoss): while it Overheats, rush in and strike it;
-## otherwise keep about Rules.AI_BOT_RANGE from it, spread round its front,
-## slip into the gaps of its sweeps (or Dodge through one about to land),
-## step aside from its shots, and Parry the Lock-on shot coming at this bot
-## (most of the time; else Dodge it), now and then a plain shot too.
+## Against the Giant AI (AiBoss): while its guard is down (Overheated, its
+## power out) or it panics, rush in and strike its wall; otherwise keep about
+## Rules.AI_BOT_RANGE from its face, spread round it, slip into the gaps of its
+## sweeps (or Dodge through one about to land), step aside from its shots,
+## Parry the Lock-on shot coming at this bot (most of the time; else Dodge it),
+## now and then a plain shot too, and keep off deleting tiles and firewalls.
+## The team splits the work: the first in play (a bot rather than a player, if
+## there is one) pulls its plugs, the next covers it, the third strikes a Part
+## still standing, and anyone near an ad goes and closes it.
 func _ai_fight(me: Fighter, sim: RoundSim, ai: AiBoss, f: InputFrame) -> void:
-	var c := Vector2(ai.pos.x, ai.pos.z)
+	var c := AiBoss.face_floor()
 	var p := Vector2(me.pos.x, me.pos.z)
-	if not ai.is_in():
-		return
-	if me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING:
+	if ai.is_defeated():
+		return  # its shutdown: watch
+	if me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING and me.state != Fighter.State.PARRY:
 		# Knocked about, hanging on, mid-move: the usual handling (its Recovery).
 		think(me, [{"pos": _ai_edge(ai, p), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
 		return
 	var r := me.stat("radius")
-	if ai.is_stunned():
-		# Its opening: strike the side of it facing this bot.
+	if ai.is_stunned() or ai.is_desperate():
+		# Its opening: strike the side of its wall facing this bot.
 		think(me, [{"pos": _ai_edge(ai, p), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
 		_ai_dodge_sweeps(me, ai, p, r, f)
+		if ai.is_desperate():
+			_ai_dodge_shots(me, ai, p, r, f)
+		_ai_keep_off(me, sim, f)
 		return
 	f.aim = (c - p).normalized()
-	# Where to wait: round its front at AI_BOT_RANGE, each bot its own angle.
+	# Its role, by its place among those in play.
 	var slot := 0
 	var count := 0
+	var lead := -1
+	var in_play: Array[int] = []
 	for id: int in sim.fighters:
+		var o: Fighter = sim.fighters[id]
+		if not o.is_in():
+			continue
 		if id == me.id:
 			slot = count
 		count += 1
+		in_play.append(id)
+		if lead < 0 or (id <= Rules.BOT_ID_BASE and lead > Rules.BOT_ID_BASE):
+			lead = id
+	var helpers := in_play.filter(func(id: int) -> bool: return id != lead)
+	var role := helpers.find(me.id)  # 0: covers the one pulling a plug, 1: strikes a Part
 	var spread := deg_to_rad(AI_SPREAD_DEG)
 	var ang := ai.facing.angle() + (0.0 if count <= 1 else -spread * 0.5 + spread * float(slot) / float(count - 1))
 	var spot := c + Vector2.from_angle(ang) * Rules.AI_BOT_RANGE
-	var move := spot - p
-	f.move = move.normalized() if move.length() > 0.6 else Vector2.ZERO
+	var plug := _ai_plug_for(ai, sim, Vector2(sim.fighters[lead].pos.x, sim.fighters[lead].pos.z)) if lead >= 0 else -1
+	var channel := false
+	var strike_at := Vector2.INF
+	if me.id == lead and plug >= 0:
+		spot = Rules.AI_PLUGS[plug]
+		channel = p.distance_to(spot) <= Rules.AI_PLUG_RADIUS * 0.6
+	elif plug >= 0 and role == 0:
+		# Cover the one pulling: between it and the wall, a step aside.
+		var at: Vector2 = Rules.AI_PLUGS[plug]
+		spot = at + (c - at).normalized() * AI_COVER_BACK + Vector2(-(c - at).y, (c - at).x).normalized() * AI_COVER_SIDE
+	else:
+		var ad := _ai_near_ad(ai, p)
+		if ad != Vector2.INF:
+			strike_at = ad
+		elif role == 1:
+			var part := _ai_part_spot(ai, p)
+			if part != Vector2.INF:
+				strike_at = part
+	if strike_at != Vector2.INF:
+		# Walk up to it and strike it (an ad's [X] or a Part).
+		var to := strike_at - p
+		f.aim = to.normalized() if to.length() > 0.05 else f.aim
+		f.move = to.normalized() if to.length() > me.stat("reach") * 0.7 else Vector2.ZERO
+		if to.length() <= me.stat("reach") + 0.2 and me.state == Fighter.State.NORMAL and _rng.randf() < SWING_CHANCE * AI_STRIKE_KEEN:
+			_hold = me.stat("charge_time") * 0.5
+			f.swing = true
+		elif _hold > 0.0 and me.state == Fighter.State.CHARGING:
+			_hold -= Rules.DT
+			f.swing = _hold > 0.0
+	else:
+		var move := spot - p
+		f.move = move.normalized() if move.length() > 0.6 else Vector2.ZERO
+	if channel:
+		# On its plug: stand still and hold Parry until it comes out.
+		f.move = Vector2.ZERO
+		f.parry = true
+		f.swing = false
+		_ai_dodge_sweeps(me, ai, p, r, f)
+		if f.dodge:
+			f.parry = false
+		_ai_keep_off(me, sim, f)
+		return
 	_ai_dodge_sweeps(me, ai, p, r, f)
 	_ai_dodge_shots(me, ai, p, r, f)
+	_ai_keep_off(me, sim, f)
 	if p.length() > sim.arena_radius - EDGE_MARGIN * 2.0:
 		f.move = (f.move - p.normalized()).normalized()
 	# Now and then a projectile at it from range (a release at half charge).
-	if f.move == Vector2.ZERO and not f.parry and not f.dodge and _rng.randf() < AI_SHOT_SHOOT:
+	if strike_at == Vector2.INF and f.move == Vector2.ZERO and not f.parry and not f.dodge and _rng.randf() < AI_SHOT_SHOOT:
 		_hold = me.stat("charge_time") * Rules.PROJECTILE_CHARGE
 		f.swing = true
-	elif _hold > 0.0 and me.state == Fighter.State.CHARGING:
+	elif strike_at == Vector2.INF and _hold > 0.0 and me.state == Fighter.State.CHARGING:
 		_hold -= Rules.DT
 		f.swing = _hold > 0.0
 
 
-## A point on the AI's edge facing p: a bot goes there to strike it.
+## Steers clear of deleting tiles and firewalls (ServerShrine.bot_avoid).
+func _ai_keep_off(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
+	var away := sim.hazard.bot_avoid(me.pos)
+	if away != Vector2.ZERO and not f.dodge:
+		f.move = (f.move + away * AVOID_WEIGHT).limit_length(1.0)
+
+
+## The plug the team should pull next (-1: none): the nearest to `from` still
+## in, while its power is on.
+func _ai_plug_for(ai: AiBoss, sim: RoundSim, from: Vector2) -> int:
+	if ai.act == AiBoss.Act.POWER_OUT or ai.is_stunned() or ai.plugs_locked > 0.0:
+		return -1
+	var best := -1
+	var near := INF
+	for k in Rules.AI_PLUGS.size():
+		if ai.plug_out[k] > 0.0:
+			continue
+		var at: Vector2 = Rules.AI_PLUGS[k]
+		var shrine := sim.hazard as ServerShrine
+		if shrine != null and shrine.firewalls_up():
+			var blocked := false
+			for x: float in shrine.fire_x:
+				if (at.x - x) * (from.x - x) < 0.0:
+					blocked = true
+			if blocked:
+				continue  # behind a firewall
+		var d := from.distance_to(at)
+		if d < near:
+			near = d
+			best = k
+	return best
+
+
+## The [X] of an ad within Rules.AI_BOT_AD_RANGE, or INF.
+static func _ai_near_ad(ai: AiBoss, p: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for k in Rules.AI_AD_MAX:
+		if ai.ad_left[k] <= 0.0:
+			continue
+		var x := AiBoss.ad_x(ai.ad_pos[k])
+		if p.distance_to(x) <= Rules.AI_BOT_AD_RANGE and (best == Vector2.INF or p.distance_to(x) < p.distance_to(best)):
+			best = x
+	return best
+
+
+## Where to strike a Part still standing, nearest first, or INF.
+static func _ai_part_spot(ai: AiBoss, p: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for i in Rules.AI_PARTS.size():
+		if ai.part_health[i] <= 0.0:
+			continue
+		var part := Rules.AI_PARTS[i]
+		var at := AiBoss.antenna_point() if part == "antenna" else AiBoss.wall_point(
+			AiBoss.col_angle(int(Rules.AI_PART_COL[part])), Rules.AI_SCREENS_RADIUS)
+		if best == Vector2.INF or p.distance_to(at) < p.distance_to(best):
+			best = at
+	return best
+
+
+## A point on the AI's wall facing p: a bot goes there to strike it.
 static func _ai_edge(ai: AiBoss, p: Vector2) -> Vector3:
-	var c := Vector2(ai.pos.x, ai.pos.z)
-	var d := (p - c).normalized() if p.distance_to(c) > 0.1 else ai.facing
-	var e := c + d * (Rules.AI_HIT_RADIUS - 0.4)
+	var e: Vector2 = ai.strike_point(p)[0]
 	return Vector3(e.x, 0.0, e.y)
 
 
@@ -482,7 +600,7 @@ func _ai_dodge_sweeps(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFra
 			along = p.dot(side)
 			through = -n
 		else:
-			var v := p - Vector2(ai.pos.x, ai.pos.z)
+			var v := p - AiBoss.face_floor()
 			along = v.length()
 			var turn := float(s["turn"])
 			var left := angle_difference(float(s["ang"]), v.angle()) * signf(turn)
