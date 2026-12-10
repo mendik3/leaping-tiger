@@ -1699,7 +1699,7 @@ const DEFAULT_ANIMAL := "panda"
 const HORN_CLUB := "horn"
 ## The secret Fighter's unlock in fighter select, for the session only (nothing
 ## is saved): typed on the keyboard, or this d-pad sequence on a gamepad.
-const SECRET_CODE := "eternalfire"
+const SECRET_CODE := "eternalflame"
 const SECRET_PAD_CODE: Array[String] = ["up", "up", "down", "down", "left", "right", "left", "right"]
 
 

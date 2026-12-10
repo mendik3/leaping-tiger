@@ -25,7 +25,7 @@ Decided with the user on 2026-12-10. Build it end to end from this file. Use the
 
 ## The secret unlock
 
-- In fighter select, typing `eternalfire` on the keyboard unlocks her. So does the d-pad sequence Up Up Down Down Left Right Left Right on a gamepad.
+- In fighter select, typing `eternalflame` on the keyboard unlocks her. So does the d-pad sequence Up Up Down Down Left Right Left Right on a gamepad.
 - **Per session only:** nothing is saved to settings. After a restart she is hidden again until the code is entered.
 - **Unlock fanfare:** a sparkle sound, a rainbow flash on the select screen and her neigh. Then her card appears in the gallery.
 - **Locked means:** not in that player's fighter select, and bots never pick her. Training does not offer her as the dummy.

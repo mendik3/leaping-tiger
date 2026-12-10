@@ -45,7 +45,7 @@ The Duck's Signature: she opens her umbrella and glides, falling slowly and stee
 _Avoid_: Flap (the old move), float
 
 **Secret Fighter**:
-A Fighter every build has but no fighter select shows until its player unlocks it for that run of the game (nothing is saved): Princess Sparkle, the unicorn, unlocked by typing `eternalfire` or the d-pad's Up Up Down Down Left Right Left Right. Bots never pick one and Training's dummy is never one, but a Room accepts one from any player, and every player sees it in a match.
+A Fighter every build has but no fighter select shows until its player unlocks it for that run of the game (nothing is saved): Princess Sparkle, the unicorn, unlocked by typing `eternalflame` or the d-pad's Up Up Down Down Left Right Left Right. Bots never pick one and Training's dummy is never one, but a Room accepts one from any player, and every player sees it in a match.
 _Avoid_: Hidden character, unlockable, DLC
 
 **Horn Beam**:
