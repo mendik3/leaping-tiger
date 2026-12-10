@@ -53,6 +53,12 @@ func begin(_fighters: int) -> void:
 	health = max_health
 
 
+## Seconds the Round's countdown waits for it first (an opening speech): 0
+## for most. RoundSim adds it to Rules.COUNTDOWN unless the players skip it.
+func intro_time() -> float:
+	return 0.0
+
+
 ## How far its health has fallen: 0 at full, 1 at none.
 func rage() -> float:
 	return clampf(1.0 - health / maxf(max_health, 0.001), 0.0, 1.0)

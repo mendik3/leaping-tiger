@@ -291,6 +291,9 @@ func snapshot(viewer: int, ev: Array = events) -> Dictionary:
 	if sim.boss != null:
 		snap["boss"] = sim.boss.to_snapshot()
 		snap["pool"] = sim.team_stocks
+		if sim.intro_time() > 0.0 and sim.phase == RoundSim.Phase.COUNTDOWN:
+			snap["cd"] = sim.countdown_time()  # the countdown waits for the Boss's speech
+			snap["skip"] = [sim.skip_votes.size(), sim.humans()]
 		if boss_result != "":
 			snap["br"] = boss_result
 	if not sim.hazard.puddles.is_empty():

@@ -160,8 +160,13 @@ func test_determinism_boss_rush() -> void:
 	var ticks := 0
 	var charges := 0
 	var boss_hits := 0
+	var ai_patterns := 0
+	var ai_parries := 0
+	var ai_shots_mid_save := 0
 	var runs := 0
 	for boss_id: String in Rules.BOSS_ORDER:
+		# Saved mid-fight: past the Giant AI's opening speech, with shots in flight.
+		var save_at := 400 if boss_id != "ai" else 30 * (int(Rules.ai_speech_time() + Rules.COUNTDOWN) + 12)
 		for run in 3:
 			var entries: Array = []
 			for k in 4:
@@ -175,18 +180,20 @@ func test_determinism_boss_rush() -> void:
 			var after_save: Array[int] = []
 			var replay: Array[Dictionary] = []
 			runs += 1
-			for i in 1500:
+			for i in save_at + 1100:
 				if a.finished:
 					break
 				var inp := bot_inputs(a, brains)
-				if i == 400:
+				if i == save_at:
 					saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+					if a.sim.boss is AiBoss:
+						ai_shots_mid_save += (a.sim.boss as AiBoss).shot_count() + (a.sim.boss as AiBoss).sweeps.size()
 				a.step(frames_of(inp))
 				b.step(frames_of(inp))
 				ticks += 1
 				if sum_of(a) != sum_of(b):
 					differ += 1
-				if i >= 400 and i < 550:
+				if i >= save_at and i < save_at + 150:
 					replay.append(inp)
 					after_save.append(sum_of(a))
 				for ev: Dictionary in a.events:
@@ -195,6 +202,10 @@ func test_determinism_boss_rush() -> void:
 							charges += 1
 						"boss_hit":
 							boss_hits += 1
+						"ai_telegraph":
+							ai_patterns += 1
+						"ai_parry":
+							ai_parries += 1
 			var c := SimState.restore(saved) as MatchSim
 			for i in replay.size():
 				c.step(frames_of(replay[i]))
@@ -203,6 +214,9 @@ func test_determinism_boss_rush() -> void:
 	t.check(differ == 0, "%d ticks in %d Boss Rushes, checksums never differ (%d did)" % [ticks, runs, differ])
 	t.check(restored_ok, "a Boss Rush restored from its saved bytes carries on exactly like the original")
 	t.check(charges > 0 and boss_hits > 0, "the boss charged (%d) and was struck (%d)" % [charges, boss_hits])
+	t.check(ai_patterns > 0 and ai_parries > 0 and ai_shots_mid_save > 0,
+		"the Giant AI fired Patterns (%d), shots were Parried (%d), and it was saved with %d shots and sweeps out" % [
+			ai_patterns, ai_parries, ai_shots_mid_save])
 	t.done()
 
 

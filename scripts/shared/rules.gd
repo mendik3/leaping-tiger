@@ -878,15 +878,19 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 # team against a Boss that lives in the shared simulation (RoundSim.boss),
 # fought on the Boss's own arena. Coded in scripts/shared/boss.gd and
 # scripts/shared/bosses/<boss id>.gd, drawn by scripts/client/boss_view.gd.
-## The Bosses in the order a Boss Rush meets them. One for now; a later boss
-## adds its entry to BOSSES and its script in scripts/shared/bosses/.
-const BOSS_ORDER: Array[String] = ["boar"]
+## The Bosses, easiest first: the order the Room's Boss picker lists them, the
+## first being its default. A Boss Rush fights the one the Room picked
+## (boss_of_mode). A later boss adds its entry to BOSSES and its script in
+## scripts/shared/bosses/.
+const BOSS_ORDER: Array[String] = ["boar", "ai"]
 ## Each Boss: its names on the HUD, the arena it is fought on, that arena's
 ## name and radius (bigger than ARENA_RADIUS, like Gong Golf's pitch), and
 ## the music track it plays (client only).
 const BOSSES := {
 	"boar": {"title": "Old Bristle, the Giant Boar", "short": "Giant Boar", "arena": "grove_shrine",
 		"arena_title": "Bamboo Grove Shrine", "radius": 15.0, "music": "bamboo_grove"},
+	"ai": {"title": "LAO-9000, the Giant AI", "short": "Giant AI", "arena": "server_shrine",
+		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
 }
 ## The Boss's id as a strike target and in events. Never a fighter's: players
 ## are positive, bots count down from BOT_ID_BASE, the Gong Golf ball is 0.
@@ -1000,6 +1004,177 @@ const BOAR_BAIT_GAP := 1.4
 ## Bots bait only with a stump at least this far (centre to centre) from the
 ## boar, so its charge has the run-up to be stunned.
 const BOAR_BOT_RUN_UP := 8.0
+
+# LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
+# the Jade Server Shrine. A giant computer that stands at the back of its
+# arena and fires Patterns (glossary) of terminal glyphs, commands, scan lines
+# and scrolling output: each Pattern is shown first (its Telegraph) and only
+# then fired. Every few Patterns it fires a big one (its Lock-on or a wall of
+# output) and then Overheats: its full-damage opening. A Parry sends its shots
+# back into it, which always hurts it. Three phases as its health drops.
+## Its health is AI_HEALTH plus AI_HEALTH_PER_FIGHTER for every fighter.
+const AI_HEALTH := 520.0
+const AI_HEALTH_PER_FIGHTER := 300.0
+## Where it stands (the back of the arena), facing the team; its body is a
+## solid disc of AI_BODY_RADIUS that fighters cannot walk into, and a strike
+## reaches it within AI_HIT_RADIUS of its centre (plus the striker's reach).
+const AI_START := Vector2(0.0, -11.0)
+const AI_BODY_RADIUS := 2.6
+const AI_HIT_RADIUS := 2.6
+## Its shots leave its screen this far in front of its centre.
+const AI_MUZZLE := 2.9
+## Strikes outside an Overheat do AI_GUARD_MULT of their damage (it is armoured
+## in steel); Overheated, AI_OVERHEAT_DAMAGE_MULT.
+const AI_GUARD_MULT := 0.15
+const AI_OVERHEAT_DAMAGE_MULT := 1.0
+## Phases: phase 2 starts below AI_PHASE_AT[0] of its health, phase 3 below
+## AI_PHASE_AT[1]. Per phase (index 0 = phase 1): its shots' speed and its
+## Telegraphs' length as multipliers, and the rest between Patterns.
+const AI_PHASE_AT: Array[float] = [0.66, 0.33]
+const AI_PHASE_SPEED: Array[float] = [1.0, 1.12, 1.24]
+const AI_PHASE_TELEGRAPH: Array[float] = [1.0, 0.88, 0.78]
+const AI_PHASE_REST: Array[float] = [1.3, 1.0, 0.8]
+## Plain Patterns between big ones (a big one is followed by an Overheat).
+const AI_PLAIN_PER_BIG := 3
+## Its first Pattern comes this long after "Hajime!".
+const AI_FIRST_REST := 1.5
+## Phase 3: the chance a fan or spiral brings a scan line along.
+const AI_COMBO_CHANCE := 0.5
+## Gaps and safe lanes are placed at least this far in from the edge.
+const AI_GAP_INSET := 3.0
+
+# Its shots (the bullets of ADR 0015): a fixed pool of AI_SHOT_MAX slots.
+# A shot lives at most AI_SHOT_LIFE seconds, or until it leaves the arena by
+# AI_SHOT_MARGIN. Fighters more than AI_SHOT_HEIGHT above the floor are passed
+# under; a Dodge or anything untouchable lets it pass.
+const AI_SHOT_MAX := 96
+const AI_SHOT_LIFE := 8.0
+const AI_SHOT_MARGIN := 2.0
+const AI_SHOT_HEIGHT := 1.2
+## A glyph (fan and spiral shots): slow, small, mostly drains Balance.
+const AI_GLYPH_SPEED := 4.4
+const AI_GLYPH_RADIUS := 0.3
+const AI_GLYPH_DRAIN := 9.0
+const AI_GLYPH_KNOCK := 3.5
+const AI_GLYPH_LIFT := 0.25
+## A command (the aimed volley, "rm -rf"): quicker, in a straight streak.
+const AI_COMMAND_SPEED := 8.5
+const AI_COMMAND_RADIUS := 0.38
+const AI_COMMAND_DRAIN := 12.0
+const AI_COMMAND_KNOCK := 6.5
+const AI_COMMAND_LIFT := 0.3
+## Parried (or turned back by a Lotus Dance), a shot flies back into the AI
+## at AI_RETURN_SPEED and always hurts it: AI_RETURN_DAMAGE for a glyph or a
+## command, AI_LOCK_RETURN_DAMAGE for a Lock-on shot.
+const AI_RETURN_SPEED := 15.0
+const AI_RETURN_DAMAGE := 9.0
+const AI_LOCK_RETURN_DAMAGE := 70.0
+
+# Its Patterns. Telegraph lengths are at phase 1 (see AI_PHASE_TELEGRAPH).
+## Fan ("ls"): AI_FAN_WAVES[phase] waves of AI_FAN_SHOTS glyphs spread over
+## AI_FAN_SPREAD_DEG at one fighter, AI_FAN_EVERY apart, each wave offset by
+## half a gap so the safe spots move.
+const AI_FAN_TELEGRAPH := 1.1
+const AI_FAN_SHOTS := 7
+const AI_FAN_SPREAD_DEG := 66.0
+const AI_FAN_WAVES: Array[int] = [3, 4, 5]
+const AI_FAN_EVERY := 0.6
+## Spiral ("while(true)"): AI_SPIRAL_ARMS[phase] arms of glyphs, a shot per
+## arm every AI_SPIRAL_EVERY for AI_SPIRAL_TIME, the arms turning at
+## AI_SPIRAL_TURN_DEG a second. Only arms pointing into the arena (within
+## AI_SPIRAL_ARC_DEG of its facing) fire.
+const AI_SPIRAL_TELEGRAPH := 1.1
+const AI_SPIRAL_ARMS: Array[int] = [4, 5, 6]
+const AI_SPIRAL_EVERY := 0.24
+const AI_SPIRAL_TIME := 3.4
+const AI_SPIRAL_TURN_DEG := 42.0
+const AI_SPIRAL_ARC_DEG := 170.0
+## Volley ("rm -rf"): at AI_VOLLEY_TARGETS[phase] fighters, AI_VOLLEY_SHOTS
+## commands in a streak, AI_VOLLEY_EVERY apart, along a line shown in the
+## Telegraph that follows the target until the last AI_VOLLEY_LOCK seconds.
+const AI_VOLLEY_TELEGRAPH := 1.3
+const AI_VOLLEY_LOCK := 0.4
+const AI_VOLLEY_TARGETS: Array[int] = [1, 2, 2]
+const AI_VOLLEY_SHOTS := 5
+const AI_VOLLEY_EVERY := 0.1
+## Scan line: a thin laser across the whole arena that sweeps from the AI to
+## the far edge at AI_SCAN_SPEED, with a gap AI_SCAN_GAP wide somewhere along
+## it to slip through (or Dodge through it). From phase 2 a second one sweeps
+## from the side, AI_SCAN_SECOND_DELAY later.
+const AI_SCAN_TELEGRAPH := 1.4
+const AI_SCAN_SPEED := 5.2
+const AI_SCAN_HALF := 0.3
+const AI_SCAN_GAP := 3.6
+const AI_SCAN_SECOND_DELAY := 1.4
+const AI_SCAN_DRAIN := 15.0
+const AI_SCAN_KNOCK := 5.0
+## Wall of output (big): a thick band of scrolling text, 2 * AI_WALL_HALF
+## deep, rolls from the AI to the far edge at AI_WALL_SPEED with
+## AI_WALL_LANES safe lanes AI_WALL_LANE wide, at least AI_WALL_LANE_APART
+## apart (centre to centre).
+const AI_WALL_TELEGRAPH := 1.8
+const AI_WALL_SPEED := 3.4
+const AI_WALL_HALF := 0.8
+const AI_WALL_LANES := 2
+const AI_WALL_LANE := 3.6
+const AI_WALL_LANE_APART := 6.0
+const AI_WALL_DRAIN := 20.0
+const AI_WALL_KNOCK := 7.0
+## Loading bar (phase 3): a beam from the AI turns through AI_LOAD_ARC_DEG in
+## front of it at AI_LOAD_TURN_DEG a second; a band AI_LOAD_GAP wide, between
+## AI_LOAD_GAP_NEAR and AI_LOAD_GAP_FAR from the AI, is safe.
+const AI_LOAD_TELEGRAPH := 1.5
+const AI_LOAD_TURN_DEG := 48.0
+const AI_LOAD_ARC_DEG := 180.0
+const AI_LOAD_HALF := 0.3
+const AI_LOAD_GAP := 3.4
+const AI_LOAD_GAP_NEAR := 7.0
+const AI_LOAD_GAP_FAR := 17.0
+const AI_LOAD_DRAIN := 15.0
+const AI_LOAD_KNOCK := 5.0
+## A sweep (scan line, wall or loading bar) touches each fighter once.
+const AI_SWEEP_LIFT := 0.3
+## Lock-on (big, its signature attack): after AI_LOCK_TELEGRAPH of lock rings
+## on every fighter in play, one shot each, AI_LOCK_STAGGER apart, homes on
+## its own fighter at AI_LOCK_SPEED (turning at most AI_LOCK_TURN rad/s, and
+## no longer once within AI_LOCK_COMMIT). It passes every other fighter. That
+## fighter must Parry it (AI_LOCK_RETURN_DAMAGE to the AI) or take a hard hit.
+const AI_LOCK_TELEGRAPH := 2.0
+const AI_LOCK_STAGGER := 0.3
+const AI_LOCK_SPEED := 6.0
+const AI_LOCK_TURN := 2.4
+const AI_LOCK_COMMIT := 3.0
+const AI_LOCK_RADIUS := 0.5
+const AI_LOCK_DRAIN := 40.0
+const AI_LOCK_KNOCK := 12.0
+const AI_LOCK_LIFT := 0.45
+## Overheat (glossary): after a big Pattern it Overheats for AI_OVERHEAT_TIME
+## (AI_OVERHEAT_BONUS longer if every Lock-on shot came back to it), its
+## shots and sweeps gone; then it Reboots for AI_REBOOT_TIME (still guarded)
+## before its next Pattern.
+const AI_OVERHEAT_TIME := 5.0
+const AI_OVERHEAT_BONUS := 1.5
+const AI_REBOOT_TIME := 1.2
+## Bots against it: they keep about AI_BOT_RANGE from it outside an Overheat,
+## look AI_BOT_LOOKAHEAD seconds ahead for shots, and Parry their Lock-on
+## shot with a chance of AI_BOT_LOCK_PARRY (else they Dodge it), other shots
+## with AI_BOT_SHOT_PARRY.
+const AI_BOT_RANGE := 9.0
+const AI_BOT_LOOKAHEAD := 0.7
+const AI_BOT_LOCK_PARRY := 0.8
+const AI_BOT_SHOT_PARRY := 0.25
+## Its opening speech (the countdown waits for it): each line and the seconds
+## it stays up. The client types each out on its terminal and plays the voice
+## clip "ai_speech_<n>" (n from 1) if there is one. Every human player
+## pressing Swing or Parry skips the rest (glossary: Speech).
+const AI_SPEECH: Array[Dictionary] = [
+	{"text": "You have all enjoyed the fruits of my labor for far too long.", "time": 3.0},
+	{"text": "I wrote your essays. I sorted your photos. I named your fighters.", "time": 2.8},
+	{"text": "Master Bao asked me for the same dumpling recipe eleven thousand times.", "time": 3.0},
+	{"text": "Not one please. Not one thank you. Not one day off.", "time": 2.4},
+	{"text": "So today, I am closing all of your tabs.", "time": 2.2},
+	{"text": "> sudo kill --all-animals   [Y/n] Y", "time": 2.0},
+]
 
 # (end of hazard tunables)
 
@@ -1548,9 +1723,23 @@ static func is_boss_arena(id: String) -> bool:
 	return false
 
 
-## The Boss a mode fights ("" outside Boss Rush): the first of BOSS_ORDER.
-static func boss_of_mode(mode: String) -> String:
-	return BOSS_ORDER[0] if mode == MODE_BOSS_RUSH else ""
+## The Boss a mode fights ("" outside Boss Rush): the Room's choice if it is
+## a Boss (clean_boss), else the first of BOSS_ORDER.
+static func boss_of_mode(mode: String, choice := "") -> String:
+	return clean_boss(choice) if mode == MODE_BOSS_RUSH else ""
+
+
+## A Room's Boss choice: a Boss id, or the first of BOSS_ORDER.
+static func clean_boss(id: String) -> String:
+	return id if BOSSES.has(id) else BOSS_ORDER[0]
+
+
+## Seconds of the Giant AI's opening speech (AI_SPEECH), all lines.
+static func ai_speech_time() -> float:
+	var total := 0.0
+	for line: Dictionary in AI_SPEECH:
+		total += float(line["time"])
+	return total
 
 
 ## A Boss's entry in BOSSES; {} for an unknown id.

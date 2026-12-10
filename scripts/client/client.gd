@@ -63,6 +63,12 @@ const GONG_CAM_PAD_FAR := 5.5
 const GONG_CAM_PAD_NEAR := 1.5
 const GONG_CAM_GONG_NEAR := 12.0
 const GONG_CAM_EASE := 4.0
+
+## The Giant AI's arena is wider and its shots fill it: the camera stays
+## further out, between these (times the usual camera's distance), so the
+## whole floor in front of it reads.
+const AI_CAMERA_NEAR := 1.7
+const AI_CAMERA_FAR := 2.05
 ## The victory camera: where it sits relative to the Round's winner, what it
 ## looks at, and how long it takes to ease in (and back out).
 const VICTORY_CAM_OFFSET := Vector3(0, 5.4, 6.8)
@@ -153,6 +159,10 @@ var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict th
 ## Boss Rush (ADR 0014): the Boss drawn from the snapshot's "boss", while there is one.
 var _boss_view: BossView = null
 var _boss_hud: BossHud
+## The Giant AI's opening speech, a terminal on the HUD during its countdown.
+var _ai_speech: AiSpeech
+## Boss Rush: the Boss picker in the Room (Rules.BOSS_ORDER), shown in Boss Rush.
+var _boss_picker: OptionButton
 ## Boss Rush: where the camera frames the fight (centre on the floor, and how
 ## far out, 1 = the usual arena camera), eased.
 var _boss_cam_at := Vector3.ZERO
@@ -1513,6 +1523,13 @@ func _process(delta: float) -> void:
 	if _arena_view != null:
 		_arena_view.update_view(_hazard, lerpf(float(a["ft"]), float(b["ft"]), t), radius, delta)
 		_shake = maxf(_shake, _arena_view.take_shake())
+	if _boss_view is AiBossView:
+		var at := {}
+		for id: int in _views:
+			var v := _views[id] as Node3D
+			if v.visible:
+				at[id] = v.position
+		(_boss_view as AiBossView).set_fighters(at)
 	if _boss_view != null:
 		_boss_view.update_view(a.get("boss", []), b.get("boss", []), t, delta)
 		_shake = maxf(_shake, _boss_view.take_shake())
@@ -1725,7 +1742,7 @@ func _frame_boss_fight() -> void:
 	var boss: Array = latest.get("boss", [])
 	if boss.size() >= 9:
 		pts.append(Vector2(float(boss[1]), float(boss[2])))
-	if boss.size() >= 13 and int(boss[5]) in [BoarBoss.Act.WINDUP, BoarBoss.Act.CHARGE]:
+	if boss.size() >= 13 and String(boss[0]) == "boar" and int(boss[5]) in [BoarBoss.Act.WINDUP, BoarBoss.Act.CHARGE]:
 		pts.append(Vector2(float(boss[11]), float(boss[12])))
 	if pts.is_empty():
 		return
@@ -1740,6 +1757,8 @@ func _frame_boss_fight() -> void:
 	# The usual camera frames about ARENA_RADIUS either side; the screen is wider than tall.
 	var half := maxf((hi.x - lo.x) * 0.5 / 1.5, (hi.y - lo.y) * 0.5) + BOSS_CAMERA_MARGIN
 	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR, BOSS_CAMERA_FAR)
+	if boss.size() >= 9 and String(boss[0]) == "ai":
+		zoom = clampf(half / Rules.ARENA_RADIUS, AI_CAMERA_NEAR, AI_CAMERA_FAR)
 	var k := 1.0 - exp(-2.2 * _anim_dt)
 	_boss_cam_at = _boss_cam_at.lerp(Vector3(centre.x, 0.0, centre.y), k)
 	_boss_cam_zoom = lerpf(_boss_cam_zoom, zoom, k)
@@ -2268,7 +2287,8 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 ## Boss Rush (--screenshot): a shot a moment after the boar's big beats, a few of each.
 func _queue_boss_shot(kind: String) -> void:
 	var plan := {"boar_windup": [1.0, 3], "boar_crash": [0.6, 3], "boss_defeated": [1.4, 1], "boss_win": [1.0, 1],
-		"boar_hit": [0.15, 2]}
+		"boar_hit": [0.15, 2], "ai_telegraph": [0.5, 8], "ai_fire": [0.9, 8], "ai_sweep": [0.9, 12], "ai_overheat": [1.0, 2],
+		"ai_phase": [0.4, 2], "ai_parry": [0.05, 3], "speech_shot": [0.0, 2]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))
@@ -4378,6 +4398,7 @@ func _build_ui() -> void:
 	var format := HBoxContainer.new()
 	format.add_theme_constant_override("separation", 6)
 	format.add_child(_mode_picker)
+	format.add_child(_boss_picker)
 	format.add_child(_stock_picker)
 	lbox.add_child(format)
 	_arena_select = ArenaPicker.new()
@@ -4440,6 +4461,9 @@ func _build_ui() -> void:
 	_boss_hud = BossHud.new()
 	_boss_hud.visible = false
 	_hud.add_child(_boss_hud)
+	_ai_speech = AiSpeech.new()
+	_ai_speech.sfx = _sfx
+	_hud.add_child(_ai_speech)
 	_banner = RoundBanner.new()
 	_hud.add_child(_banner)
 	_charge_bar = ProgressBar.new()
@@ -4605,9 +4629,24 @@ func _update_hud() -> void:
 		shown_secs = ceili(pitch.time_left() - 0.01)  # the match clock counts down, to 0:00
 	_plaque.set_info(rn, arena_title, shown_secs,
 		bool(latest["sd"]), twist, battle_golf)
+	if ph != RoundSim.Phase.COUNTDOWN:
+		_ai_speech.visible = false
 	match ph:
 		RoundSim.Phase.COUNTDOWN when bool(latest.get("pr", false)):
 			_banner.show_round("TRAINING", "练", "Nobody wins: whoever is rung out stands again", ceili(Rules.COUNTDOWN - pt))
+		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "ai":
+			# Its speech first (the countdown waits for it), then the usual banner.
+			var cd := float(latest.get("cd", Rules.COUNTDOWN))
+			if pt < cd - Rules.COUNTDOWN:
+				var skip: Array = latest.get("skip", [0, 0])
+				_ai_speech.show_at(pt, int(skip[0]), int(skip[1]))
+				_banner.clear()
+				if opts.has("screenshot") and pt > 7.0:
+					_queue_boss_shot("speech_shot")
+			else:
+				_ai_speech.visible = false
+				_banner.show_round("BOSS RUSH", "机", "Slip through its gaps, Parry the shot locked on you, strike when it overheats!",
+					ceili(cd - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty():
 			_banner.show_round("BOSS RUSH", "猪", "Bait its charge into a stump, then strike while it is stunned!",
 				ceili(Rules.COUNTDOWN - pt))
@@ -5091,6 +5130,14 @@ func _build_room_extras(parent: Control) -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_mode(Rules.MATCH_MODES[index]))
 	_style_small_quiet(_mode_picker)
+	_boss_picker = OptionButton.new()
+	_boss_picker.tooltip_text = "The Boss to take on"
+	for b: String in Rules.BOSS_ORDER:
+		_boss_picker.add_item(String(Rules.boss(b)["short"]))
+	_boss_picker.item_selected.connect(func(index: int) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_boss(Rules.BOSS_ORDER[index]))
+	_style_small_quiet(_boss_picker)
 	_stock_picker = OptionButton.new()
 	_stock_picker.tooltip_text = "Stocks each fighter starts with every Round"
 	for count in range(Rules.MIN_STOCKS, Rules.MAX_STOCKS + 1):
@@ -5135,6 +5182,8 @@ func _refresh_room_buttons() -> void:
 	_remove_bot_button.visible = not training
 	_mode_picker.visible = not training
 	_stock_picker.visible = not training and not golf and not boss
+	_boss_picker.visible = not training and boss
+	_boss_picker.select(maxi(0, Rules.BOSS_ORDER.find(String(room.get("boss", Rules.BOSS_ORDER[0])))))
 	_twists_check.visible = not training and not golf and not boss
 	_arena_select.visible = not golf and not boss
 	_dummy_button.visible = training
@@ -5155,6 +5204,9 @@ func _apply_room_opts() -> void:
 	# --mode M: the Room's match mode (Rules.MATCH_MODES), first so a bot's start sees it.
 	if opts.has("mode"):
 		Net.set_mode(String(opts["mode"]))
+	# --boss B: Boss Rush's Boss (Rules.BOSSES).
+	if opts.has("boss"):
+		Net.set_boss(String(opts["boss"]))
 	for i in int(opts.get("add-bots", 0)):
 		Net.add_bot()
 	if opts.has("teams"):

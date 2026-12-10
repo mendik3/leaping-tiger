@@ -12,4 +12,4 @@ Built (branch `boss-boar`): `MODE_BOSS_RUSH` against Old Bristle, the Giant Boar
 
 The final boss is a massive AI computer that opens with a speech beginning “You have all enjoyed the fruits of my labor for far too long.” Its attacks use prompts and terminal commands or output. For its signature attack, it launches projectiles that lock onto every fighter. Each fighter must Parry their incoming shot.
 
-Develop the boss roster, encounters, and final speech in a future session.
+Built (branch `boss-ai`): LAO-9000, the Giant AI, as the second Boss (`Rules.BOSSES["ai"]`, `AiBoss` in `scripts/shared/bosses/ai.gd`), on the Jade Server Shrine (radius 18), chosen with the Room's Boss picker. Speech, seven telegraphed Patterns, the Lock-on, Overheat, three phases, bots, code model (`AiBossModel`, ready for a Blender model). Shots in a fixed pool (ADR 0015). To playtest: the `AI_*` tunables, especially health, guard, shot speeds and the Overheat length. Still to come: voice clips for the speech (`ai_speech_1`..`6`), its own music track (it borrows `volcano_rim`), a Blender model, running the Bosses in order.

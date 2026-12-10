@@ -77,7 +77,7 @@ The Elephant's Signature: a cone blast that pushes without draining Balance, plu
 _Avoid_: Trumpet (its old move), water hazard (a Hazard belongs to an Arena; the puddle comes from a Signature)
 
 **Arena**:
-A small floating platform that fighters fight on, with its own theme and one hazard. Falling off the edge is a ring-out. A Boss's arena is bigger, for its charges (the Bamboo Grove Shrine, about twice as wide as the others), and is fought on only in Boss Rush.
+A small floating platform that fighters fight on, with its own theme and one hazard. Falling off the edge is a ring-out. A Boss's arena is bigger (the boar's Bamboo Grove Shrine, about twice as wide as the others, for its charges; the Giant AI's Jade Server Shrine wider still, for its shots), and is fought on only in Boss Rush.
 _Avoid_: Ring, map, level, stage, island
 
 **Twist**:
@@ -172,8 +172,32 @@ A Match mode in which every fighter in the Room (bots too, one alone if need be)
 _Avoid_: Raid, co-op mode, PvE
 
 **Boss**:
-The big opponent of a Boss Rush, part of the Round's simulation like the fighters but not one of them: it has health instead of Balance, is never knocked back, and has its own loop of attacks. The first is Old Bristle, the Giant Boar, fought in the Bamboo Grove Shrine. A Boss that runs out of health is Defeated.
+The big opponent of a Boss Rush, part of the Round's simulation like the fighters but not one of them: it has health instead of Balance, is never knocked back, and has its own loop of attacks. The first is Old Bristle, the Giant Boar, fought in the Bamboo Grove Shrine; the second LAO-9000, the Giant AI, in the Jade Server Shrine. The Room picks which. A Boss that runs out of health is Defeated.
 _Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
+
+**Giant AI**:
+LAO-9000, Boss Rush's second Boss: a giant computer at the back of the Jade Server Shrine (a bigger arena still, radius 18) that never walks. It opens with a Speech, then fires Patterns of terminal glyphs, commands, scan lines and scrolling output, and Overheats after its big ones. A Parry sends its shots back into it, which always hurts it.
+_Avoid_: Robot, computer boss, final boss (in code: `ai`, `AiBoss`)
+
+**Speech**:
+The Giant AI's opening lines before its fight, typed out on a terminal while the countdown waits. Every player pressing Swing or Parry skips it.
+_Avoid_: Cutscene, intro, monologue
+
+**Pattern**:
+One of the Giant AI's attacks, borrowed from shoot-'em-ups: a Fan of glyphs, a Spiral, a Volley of commands at one fighter, a Scan line with a gap, a Wall of output with safe lanes, a Loading bar, or its Lock-on. Plain Patterns come between big ones (the Lock-on and the Wall), and an Overheat follows a big one.
+_Avoid_: Attack pattern, bullet pattern, wave (a fan fires in waves)
+
+**Telegraph**:
+What a Boss shows before an attack lands, so it can be read and dodged: the boar's glowing lane, the Giant AI's typed command, its aim lines, lock rings and each sweep's start line, gaps and safe corridors. Every Pattern has one.
+_Avoid_: Warning, tell, wind-up (the boar's wind-up is its Telegraph)
+
+**Lock-on**:
+The Giant AI's signature Pattern: one homing shot at every fighter at once, each for its own fighter only (it passes the others). Parried, it flies back and hurts the AI a lot; missed, it hits hard. A Dodge also gets out of its way.
+_Avoid_: Homing missile, target lock
+
+**Overheat**:
+The Giant AI's opening, after each big Pattern: its screen goes blue, its shots and sweeps vanish, and for a few seconds every strike does full damage; then it Reboots. Longer if every Lock-on shot came back to it. The Giant AI's counterpart of the boar's Stunned.
+_Avoid_: Stun (for the AI), crash, vulnerable
 
 **Team Stock pool**:
 The spare Stocks a Boss Rush team shares (4 to start). A fighter rung out comes back if the pool has a Stock to spend; once it is empty, a fighter rung out is out for the Round.

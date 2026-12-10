@@ -41,6 +41,12 @@ const GONG_SIDELINE_MARGIN := 1.2  ## and keeps this far inside the sidelines
 const GONG_SHOT_ANGLE := 1.75  ## swings at the ball in reach if the gong is within this angle (rad) of it
 const GONG_EDGE_BALL := 1.6    ## a ball this close to a rail or wall
 const GONG_EDGE_ANGLE := 2.7   ## is hit (along the rail) if the gong is within this angle of it
+const AI_SPREAD_DEG := 100.0   ## Giant AI: bots wait spread over this arc in front of it
+const AI_SWEEP_HEED := 2.2     ## Giant AI: heeds a sweep this many seconds before it arrives
+const AI_SWEEP_DODGE := 0.2    ## and Dodges through one this close (seconds) it cannot walk clear of
+const AI_PARRY_AT := 0.12      ## Parries a shot this many seconds before it lands
+const AI_SHOT_DODGE := 0.18    ## Dodges a shot this many seconds before it lands
+const AI_SHOT_SHOOT := 0.02    ## per tick, standing still: a projectile at it from range
 
 ## What the bot does (Rules.DUMMY_MODES): "fights" is a normal bot; a training
 ## Room's dummy may instead stand "still", or stand its ground and turn to
@@ -61,6 +67,9 @@ var _gong_lane := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Golf-Fu: whether this bot held Swing last tick, so each shot is a fresh press.
 var _golf_swing_held := false
+## Against the Giant AI: what it plans for each shot coming at it (shot serial
+## -> true to Parry it, false to get out of the way), decided once a shot.
+var _shot_plans: Dictionary = {}
 
 
 func _init(seed_value: int = 0) -> void:
@@ -356,6 +365,10 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 	var targets: Array = []
 	if b.is_in():
 		targets.append({"pos": b.pos, "state": Fighter.State.NORMAL})
+	var ai := b as AiBoss
+	if ai != null:
+		_ai_fight(me, sim, ai, f)
+		return
 	var boar := b as BoarBoss
 	if boar == null or not b.is_in() or b.is_stunned() \
 			or (me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING):
@@ -395,6 +408,165 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 		f.move = to.normalized()
 	if p.length() > sim.arena_radius - EDGE_MARGIN * 2.0:
 		f.move = (f.move - p.normalized()).normalized()
+
+
+## Against the Giant AI (AiBoss): while it Overheats, rush in and strike it;
+## otherwise keep about Rules.AI_BOT_RANGE from it, spread round its front,
+## slip into the gaps of its sweeps (or Dodge through one about to land),
+## step aside from its shots, and Parry the Lock-on shot coming at this bot
+## (most of the time; else Dodge it), now and then a plain shot too.
+func _ai_fight(me: Fighter, sim: RoundSim, ai: AiBoss, f: InputFrame) -> void:
+	var c := Vector2(ai.pos.x, ai.pos.z)
+	var p := Vector2(me.pos.x, me.pos.z)
+	if not ai.is_in():
+		return
+	if me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING:
+		# Knocked about, hanging on, mid-move: the usual handling (its Recovery).
+		think(me, [{"pos": _ai_edge(ai, p), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+		return
+	var r := me.stat("radius")
+	if ai.is_stunned():
+		# Its opening: strike the side of it facing this bot.
+		think(me, [{"pos": _ai_edge(ai, p), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+		_ai_dodge_sweeps(me, ai, p, r, f)
+		return
+	f.aim = (c - p).normalized()
+	# Where to wait: round its front at AI_BOT_RANGE, each bot its own angle.
+	var slot := 0
+	var count := 0
+	for id: int in sim.fighters:
+		if id == me.id:
+			slot = count
+		count += 1
+	var spread := deg_to_rad(AI_SPREAD_DEG)
+	var ang := ai.facing.angle() + (0.0 if count <= 1 else -spread * 0.5 + spread * float(slot) / float(count - 1))
+	var spot := c + Vector2.from_angle(ang) * Rules.AI_BOT_RANGE
+	var move := spot - p
+	f.move = move.normalized() if move.length() > 0.6 else Vector2.ZERO
+	_ai_dodge_sweeps(me, ai, p, r, f)
+	_ai_dodge_shots(me, ai, p, r, f)
+	if p.length() > sim.arena_radius - EDGE_MARGIN * 2.0:
+		f.move = (f.move - p.normalized()).normalized()
+	# Now and then a projectile at it from range (a release at half charge).
+	if f.move == Vector2.ZERO and not f.parry and not f.dodge and _rng.randf() < AI_SHOT_SHOOT:
+		_hold = me.stat("charge_time") * Rules.PROJECTILE_CHARGE
+		f.swing = true
+	elif _hold > 0.0 and me.state == Fighter.State.CHARGING:
+		_hold -= Rules.DT
+		f.swing = _hold > 0.0
+
+
+## A point on the AI's edge facing p: a bot goes there to strike it.
+static func _ai_edge(ai: AiBoss, p: Vector2) -> Vector3:
+	var c := Vector2(ai.pos.x, ai.pos.z)
+	var d := (p - c).normalized() if p.distance_to(c) > 0.1 else ai.facing
+	var e := c + d * (Rules.AI_HIT_RADIUS - 0.4)
+	return Vector3(e.x, 0.0, e.y)
+
+
+## Steps into the gap of a sweep about to reach it, or Dodges through it.
+func _ai_dodge_sweeps(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFrame) -> void:
+	for s: Dictionary in ai.sweeps:
+		var half := float(s["half"])
+		var along := 0.0
+		var eta := 0.0
+		var through := Vector2.ZERO  # which way to Dodge through it
+		var side := Vector2.ZERO     # which way along the line "along" grows
+		if int(s["k"]) == AiBoss.Sweep.LINE:
+			var n: Vector2 = s["n"]
+			var d := p.dot(n) - float(s["at"])
+			if d < -(half + r):
+				continue  # it has passed
+			eta = maxf(0.0, d - half - r) / maxf(float(s["speed"]), 0.1) + float(s["warn"])
+			side = Vector2(-n.y, n.x)
+			along = p.dot(side)
+			through = -n
+		else:
+			var v := p - Vector2(ai.pos.x, ai.pos.z)
+			along = v.length()
+			var turn := float(s["turn"])
+			var left := angle_difference(float(s["ang"]), v.angle()) * signf(turn)
+			if left < -0.15:
+				continue  # it has passed
+			eta = maxf(0.0, left) / maxf(absf(turn), 0.01) + float(s["warn"])
+			side = v.normalized()
+			through = Vector2(-v.y, v.x).normalized() * -signf(turn)
+		if eta > AI_SWEEP_HEED:
+			continue
+		var gaps: PackedFloat32Array = s["gaps"]
+		var best := INF
+		var best_c := 0.0
+		for g in range(0, gaps.size() - 1, 2):
+			var off := gaps[g] - along
+			if absf(off) < absf(best):
+				best = off
+				best_c = gaps[g]
+		var room := gaps[1] - r * 0.6 if gaps.size() > 1 else 0.0
+		if absf(best) <= room:
+			f.move = Vector2.ZERO if absf(best) < room * 0.5 else side * signf(best) * 0.6
+			continue  # in a gap: wait there
+		var walk := absf(best) / maxf(me.stat("speed"), 1.0)
+		if walk < eta + 0.1:
+			f.move = side * signf(best)
+		elif eta < AI_SWEEP_DODGE and float(s["warn"]) <= 0.0 and me.dodge_cooldown <= 0.0:
+			f.move = through
+			f.dodge = true
+			return
+
+
+## Out of the way of shots coming at it; its own Lock-on shot Parried (or
+## Dodged, AI_BOT_LOCK_PARRY of the time it Parries).
+func _ai_dodge_shots(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFrame) -> void:
+	var soonest := INF
+	var dir := Vector2.ZERO
+	var serial := -1
+	var lock := false
+	for i in Rules.AI_SHOT_MAX:
+		var kind := ai.shot_kind[i]
+		if kind == AiBoss.Shot.FREE or kind >= AiBoss.RETURNING:
+			continue
+		if kind == AiBoss.Shot.LOCK and ai.shot_who[i] != me.id:
+			continue
+		var q := ai.shot_pos[i] - p
+		var v := ai.shot_vel[i]
+		var vv := v.length_squared()
+		if vv < 0.01:
+			continue
+		var tc := -q.dot(v) / vv
+		if tc < 0.0 or tc > Rules.AI_BOT_LOOKAHEAD:
+			continue
+		var miss := (q + v * tc).length()
+		var reach := AiBoss.shot_radius(kind) + r + 0.2
+		if miss > reach:
+			continue
+		var eta := tc - sqrt(maxf(0.0, reach * reach - miss * miss)) / sqrt(vv)
+		if eta < soonest:
+			soonest = eta
+			dir = v.normalized()
+			serial = ai.shot_serial[i]
+			lock = kind == AiBoss.Shot.LOCK
+	if serial < 0:
+		return
+	if not _shot_plans.has(serial):
+		if _shot_plans.size() > 64:
+			_shot_plans.clear()
+		_shot_plans[serial] = _rng.randf() < (Rules.AI_BOT_LOCK_PARRY if lock else Rules.AI_BOT_SHOT_PARRY)
+	var parry := bool(_shot_plans[serial])
+	if parry:
+		if lock:
+			f.move = Vector2.ZERO  # stand and meet it
+		f.aim = -dir
+		if soonest <= AI_PARRY_AT and me.parry_cooldown <= 0.0:
+			f.parry = true
+			f.swing = false
+			f.move = Vector2.ZERO
+		return
+	var aside := Vector2(-dir.y, dir.x)
+	if aside.dot(p) > 0.0:
+		aside = -aside  # the side toward the middle
+	f.move = aside
+	if soonest < AI_SHOT_DODGE and me.dodge_cooldown <= 0.0:
+		f.dodge = true
 
 
 ## Which way to step out of the boar's charge lane (a unit vector), or ZERO if

@@ -62,6 +62,11 @@ var music_notes: Array[Dictionary] = []
 var projectiles: Array[Dictionary] = []
 var _next_projectile := 0
 
+## Boss Rush: the human players (not bots) who asked to skip the Boss's
+## opening speech (Boss.intro_time): id -> true. Once every one has, the
+## countdown jumps to its usual last Rules.COUNTDOWN.
+var skip_votes: Dictionary = {}
+
 var _confirm_time: float = -1.0
 var _dash_struck: Dictionary = {}  ## dashing fighter id -> {struck id: true}, this dash
 var _sig_shoved: Dictionary = {}  ## fighter id -> {shoved id: true}, its "roll"/"pass" shockwave this move
@@ -140,7 +145,10 @@ func step(inputs: Dictionary) -> void:
 	flash_cuts.clear()
 	phase_time += Rules.DT
 	if phase == Phase.COUNTDOWN:
-		if phase_time >= Rules.COUNTDOWN:
+		var intro := intro_time()
+		if intro > 0.0 and phase_time < intro:
+			_skip_votes(inputs, intro)
+		if phase_time >= Rules.COUNTDOWN + intro - 0.0001:
 			_set_phase(Phase.FIGHT)
 			events.append({"t": "fight"})
 		return
@@ -202,6 +210,42 @@ func step(inputs: Dictionary) -> void:
 	_respawn_due()
 	if not practice and not hazard is GongGolf:
 		_check_end()
+
+
+## Seconds of the countdown before its usual Rules.COUNTDOWN: the Boss's
+## opening speech, if it has one (Boss.intro_time).
+func intro_time() -> float:
+	return boss.intro_time() if boss != null else 0.0
+
+
+## The whole countdown's length.
+func countdown_time() -> float:
+	return Rules.COUNTDOWN + intro_time()
+
+
+## How many human players there are (bots never vote to skip the speech).
+func humans() -> int:
+	var n := 0
+	for id: int in fighters:
+		if id > 0 and not gone.has(id):
+			n += 1
+	return n
+
+
+## During the Boss's speech: a human player pressing Swing or Parry votes to
+## skip it; once all have, the countdown jumps past it.
+func _skip_votes(inputs: Dictionary, intro: float) -> void:
+	for id: int in fighters:
+		if id <= 0 or gone.has(id) or skip_votes.has(id) or not inputs.has(id):
+			continue
+		var input: InputFrame = inputs[id]
+		if input.swing or input.parry:
+			skip_votes[id] = true
+			events.append({"t": "speech_vote", "id": id})
+	var n := humans()
+	if n > 0 and skip_votes.size() >= n:
+		phase_time = maxf(phase_time, intro)
+		events.append({"t": "speech_skip"})
 
 
 ## Debug-only practice: place the local player at the rim and launch outward.

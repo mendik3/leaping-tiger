@@ -69,8 +69,16 @@ var _wood_mat: StandardMaterial3D
 var _rng := RandomNumberGenerator.new()
 
 
+## A Boss with its own view script (the rest are drawn by this one).
+const VIEWS := {"ai": "res://scripts/client/ai_boss_view.gd"}
+
+
 static func make(boss_kind: String) -> BossView:
-	var v := BossView.new()
+	var v: BossView = null
+	if VIEWS.has(boss_kind):
+		v = (load(String(VIEWS[boss_kind])) as GDScript).new() as BossView
+	if v == null:
+		v = BossView.new()
 	v.kind = boss_kind
 	v.name = "Boss"
 	v._build()
