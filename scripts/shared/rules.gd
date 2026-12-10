@@ -736,7 +736,7 @@ const BOSS_TEAM_STOCKS := 4
 ## centre, BOSS_SPAWN_SPACING apart; the Boss starts at BOSS_START facing them.
 const BOSS_SPAWN_Z := 7.0
 const BOSS_SPAWN_SPACING := 2.4
-const BOSS_START := Vector2(0.0, -7.0)
+const BOSS_START := Vector2(0.0, -6.0)
 
 # Bamboo Grove shrine (grove_shrine): the boar's arena. Solid cut-bamboo stumps
 # stand well apart round the outer ring, clear of the spawns. A boar that rams
@@ -763,11 +763,15 @@ const STUMP_SPAWN_CLEARANCE := 2.0
 ## Its health is BOAR_HEALTH plus BOAR_HEALTH_PER_FIGHTER for every fighter.
 const BOAR_HEALTH := 300.0
 const BOAR_HEALTH_PER_FIGHTER := 200.0
+## The boar is drawn this many times its model's size (the "heavy brute"
+## model is about 1.97 m wide, 3.81 m nose to tail and 3.2 m tall, so about
+## 3 m by 5.7 m by 4.8 m in the game). Its body below is sized to match.
+const BOAR_MODEL_SCALE := 1.5
 ## Its body, nose along its facing: a capsule 2 * BOAR_HALF_LENGTH long and
-## 2 * BOAR_HALF_WIDTH wide (the model is about 3.6 m by 1.9 m). Fighters are
-## pushed out of it; a charge hits whoever it overlaps.
-const BOAR_HALF_LENGTH := 1.8
-const BOAR_HALF_WIDTH := 0.95
+## 2 * BOAR_HALF_WIDTH wide, the model's footprint at BOAR_MODEL_SCALE.
+## Fighters are pushed out of it; a charge hits whoever it overlaps.
+const BOAR_HALF_LENGTH := 3.81 * 0.5 * BOAR_MODEL_SCALE
+const BOAR_HALF_WIDTH := 1.97 * 0.5 * BOAR_MODEL_SCALE
 ## Fighters higher than this (m, feet above the floor) are over its back: its
 ## body neither pushes nor rams them.
 const BOAR_TOUCH_HEIGHT := 0.5
@@ -776,7 +780,7 @@ const BOSS_WEIGHT := 100.0
 ## How close (to its centre, plus their radius) a Swing or Signature must
 ## reach to strike it: its half-length, so a blow at its snout or rump lands
 ## (from the side it is generous, as a big target should be).
-const BOAR_HIT_RADIUS := 1.8
+const BOAR_HIT_RADIUS := BOAR_HALF_LENGTH
 ## Seconds it stands before picking its next target (after a skid, a stun or
 ## the Round's start).
 const BOAR_IDLE_TIME := 0.7
@@ -804,7 +808,7 @@ const BOAR_RECOVER_TIME := 0.5
 ## BOAR_BACKOFF metres. Slower (no run-up: it started right by the stump) it
 ## only bumps it, unhurt and not stunned, and backs off all the same, so a
 ## stump cannot be farmed from point-blank.
-const BOAR_CRASH_TIME := 0.35
+const BOAR_CRASH_TIME := 0.67  ## about the Crash clip (16 frames at 24 fps); the view plays it out
 const BOAR_STUN_TIME := 4.0
 const BOAR_STUN_MIN_SPEED := 11.5
 const BOAR_BACKOFF := 1.6
@@ -832,7 +836,7 @@ const BOAR_BOT_LANE_CLEAR := 1.6
 const BOAR_BAIT_GAP := 1.4
 ## Bots bait only with a stump at least this far (centre to centre) from the
 ## boar, so its charge has the run-up to be stunned.
-const BOAR_BOT_RUN_UP := 6.0
+const BOAR_BOT_RUN_UP := 8.0
 
 # (end of hazard tunables)
 

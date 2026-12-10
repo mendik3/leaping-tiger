@@ -12,7 +12,11 @@ extends Node3D
 const MODEL := "res://assets/bosses/%s.glb"
 ## The clip for each BoarBoss.Act, and whether it loops.
 const CLIPS := ["Idle", "Windup", "Charge", "Charge", "Crash", "Stunned", "Idle", "Defeated"]
-const LOOPS := ["Idle", "Windup", "Charge", "Stunned"]
+const LOOPS := ["Idle", "Charge", "Stunned"]
+## Effect anchors on the model's bones (the "heavy brute" boar): dizzy stars
+## this far from the Skull while Stunned.
+const SKULL_BONE := "Skull"
+const STARS_FROM_SKULL := Vector3(0.0, 0.75, -0.3)
 const BLEND := 0.15
 const LANE_SHADER := """
 shader_type spatial;
@@ -42,6 +46,7 @@ var sfx: Sfx = null
 var _body: Node3D  ## turns with the facing; holds the model
 var _model: Node3D
 var _anim: AnimationPlayer = null
+var _skull: BoneAttachment3D = null  ## follows the Skull bone, if the model has one
 var _clip: String = ""
 var _act: int = -1
 var _code_parts: Dictionary = {}  ## the code model's moving parts, if it is the code model
@@ -56,6 +61,7 @@ var _flash := 0.0
 var _shake := 0.0
 var _time := 0.0
 var _yaw := 0.0
+var _windup := 0.0  ## this wind-up's length, from the snapshot
 var _placed := false
 var _dust: Array[Dictionary] = []  ## {"node", "vel", "age", "life", "grow"}
 var _dust_mat: StandardMaterial3D
@@ -179,8 +185,16 @@ func _load_model() -> Node3D:
 		first = false
 	var holder := Node3D.new()
 	holder.add_child(inst)
+	holder.scale = Vector3.ONE * Rules.BOAR_MODEL_SCALE
 	if not first:
 		inst.position = Vector3(-box.get_center().x, 0.0, -box.get_center().z)
+	var skeleton: Skeleton3D = null
+	for n in inst.find_children("*", "Skeleton3D", true, false):
+		skeleton = n as Skeleton3D
+	if skeleton != null and skeleton.find_bone(SKULL_BONE) >= 0:
+		_skull = BoneAttachment3D.new()
+		_skull.bone_name = SKULL_BONE
+		skeleton.add_child(_skull)
 	return holder
 
 
@@ -239,9 +253,10 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-18.0 * delta))
 	position = at
 	_body.rotation.y = _yaw
+	_windup = float(src[16]) if src.size() > 16 else 0.0
 	_play_act(act)
 	_flash = maxf(0.0, _flash - delta * 5.0)
-	_flash_mat.albedo_color.a = 0.55 * _flash
+	_flash_mat.albedo_color.a = 0.28 * _flash
 	_shadow.visible = act != BoarBoss.Act.DEFEATED
 	_update_lane(src, act, delta)
 	_update_stars(act, delta)
@@ -257,11 +272,18 @@ func _play_act(act: int) -> void:
 	var clip: String = CLIPS[clamp(act, 0, CLIPS.size() - 1)]
 	if not _anim.has_animation(clip):
 		clip = "Idle"
+	# The Crash plays out in full before the dizzy loop, however long the clip is.
+	if clip == "Stunned" and _clip == "Crash" and _anim.is_playing() \
+			and _anim.current_animation_position < _anim.current_animation_length - 0.01:
+		clip = "Crash"
 	if clip != _clip:
 		_anim.play(clip, BLEND)
 		_clip = clip
 	# A skid winds the gallop down; backing off plays the idle a little slow.
 	_anim.speed_scale = 0.55 if act == BoarBoss.Act.SKID else (0.8 if act == BoarBoss.Act.BACKOFF else 1.0)
+	if clip == "Windup" and _windup > 0.0:
+		# One wind-up clip stretched over the wind-up, however long it is now.
+		_anim.speed_scale = _anim.get_animation("Windup").length / _windup
 	if act != _act and clip in ["Crash", "Defeated"]:
 		_anim.seek(0.0, true)
 	_act = act
@@ -338,6 +360,8 @@ func _update_stars(act: int, delta: float) -> void:
 	if not dizzy:
 		return
 	var head := Vector3(0, 2.35, 0) + Basis(Vector3.UP, _yaw) * Vector3(0, 0, -Rules.BOAR_HALF_LENGTH * 0.55)
+	if _skull != null and _skull.is_inside_tree():
+		head = to_local(_skull.global_transform * (STARS_FROM_SKULL / Rules.BOAR_MODEL_SCALE))
 	var n := _stars.get_child_count()
 	for i in n:
 		var star := _stars.get_child(i) as Node3D
@@ -361,6 +385,7 @@ func on_event(ev: Dictionary) -> void:
 			_play("swing_charge", -6.0, 0.45)
 		"boar_charge":
 			_play("intro_rush_short", -3.0, 0.8)
+			_play("twist_gong", -9.0, 1.9)  # the bell on its harness rings as it sets off
 			_shake = maxf(_shake, 0.08)
 		"boar_skid":
 			_play("knockback", -6.0, 0.6)
