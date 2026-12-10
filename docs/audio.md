@@ -159,22 +159,24 @@ Every Swing a Fighter lands (and every Signature hit) plucks a note on top of th
 
 ### Projectile casts
 
-A confirmed halfway Swing release plays `projectile_<animal>.wav` once at -6 dB on the SFX bus, at its recorded pitch. The short tails leave room for the hit or Parry that follows.
+A confirmed halfway Swing release plays `projectile_<animal>.wav` once at -6 dB on the SFX bus, at its recorded pitch (no random pitch: the pitched parts are tuned to the key). Nothing else sounds at the cast (it emits no `swing` event), so the cue carries the whole moment. Rendered by `make_sfx.py` (`projectile_*`), mono, 0.24-0.40 s.
 
-| Fighter | Cue |
-|---|---|
-| Panda | Two hollow bamboo knocks (G4–D5) through a gust of leaves |
-| Bear | A low, wet salmon tail slap, then a short spray of rising bubbles |
-| Rhino | A scrape against iron with a low G3 forge clang |
-| Elephant | A lightning snap, rolling thunder and a scattering of rain |
-| Tiger | A sharp rush of ignition opening into turbulent flame and ember crackle |
-| Monkey | A puff of cloud carrying a bent F5–A5 bamboo flute call |
-| Crane | A D5–F5–A5 guzheng rake and a soft sweep of air |
-| Kangaroo | A padded glove thump with a leather slap and dust puff |
-| Rabbit | A distorted D3–A3–D4 downstroke on the jade guitar, quickly palm-muted |
-| Mouse | A short electrical arc with a pitched A6–D6 fall |
-| Frog | Three hollow, descending skips of a lily pad across water |
-| Duck | A flutter of paper with a bangu snap and C5 wooden shaft tap |
+Every cue is built Hadouken-style from the same three parts so they read as one family: a release transient in the first 5-15 ms (a shared palm-thrust "thoom" and click, `_cast_punch`, quiet under the element's own crack), the element's body as the shot leaves (mostly a band that falls in pitch as it flies away, `_recede`), and a short tail that is 20 dB down by 0.12-0.31 s and 30 dB down by 0.17-0.35 s, leaving room for the hit or Parry. The release transient is about 4-12 dB louder than the 40-120 ms body. Low end is kept modest (mostly under a third of the energy below 250 Hz) so the cues stay clear in a busy Round. Like the hit notes they are matched by loudness (-14.5 dB weighted RMS over the first 0.3 s, then soft-limited at -1 dBFS); they land at -14.6 to -15.7. Pitched parts use D minor pentatonic.
+
+| File | Fighter's projectile | Length | How it is built |
+|---|---|---|---|
+| `projectile_panda.wav` | Master Bao's Bamboo Gale | 0.36 s | A hollow bamboo-tube "PONK" on A4 (odd harmonics), then a swirling gust whose band circles at 11 Hz as it falls away from 2.6 kHz, with a flurry of leaves |
+| `projectile_bear.wav` | Captain Salmon's River Breaker | 0.36 s | A hard slap on the water and a deep cartoon "BLOOP" (a 210 Hz bubble gliding up), a dark churning surge full of gurgling bubbles rushing off, a brief spray, three bigger bubbles behind |
+| `projectile_rhino.wav` | Iron Horn's Forge Bolt | 0.34 s | Hammer on anvil: a bright "TANG" on G5 (inharmonic anvil modes up to 5 kHz) over an iron "chunk", the bolt roaring off, a hiss of hot steel and sparks tinking away |
+| `projectile_elephant.wav` | Lao Heffalump's Rain Squall | 0.40 s | A lightning strike "kr-r-rack" (four broadband snaps in 40 ms and a falling 6 kHz zap), thunder rolling under it, a squall gust blowing off and a patter of raindrops |
+| `projectile_tiger.wav` | Tig-Hu's Ember Slash | 0.38 s | Three claw rakes 22 ms apart (bright "shrk"s falling from 7.5 kHz) igniting into a flame "FWOOMP" that flares and sags, then fire-crackle embers popping |
+| `projectile_monkey.wav` | Xiao Wukong's Golden Nimbus | 0.36 s | The staff's dry "tok" on C6 and a soft cloud "POOF", then the cloud zipping off on a dizi slide whistle up D5 → D6 ("fwee-OOP") trailing a golden tinkle A6 C7 D7 |
+| `projectile_crane.wav` | Lady Lotus's Lotus Fan | 0.36 s | The silk fan snapping open (bamboo ribs clattering "trrk" into a silk "fwap"), a guzheng "ting" bent up G5 → A5 as the left hand presses the string, a silken sweep of air |
+| `projectile_kangaroo.wav` | Roo-Roo's Red Dust Jab | 0.32 s | A leather glove "PAP!" (hard slap, hollow 380 Hz pop, body thump), a quick jab "fwip" flying off, a gritty puff of dust and a little boxing-ring bell "ding" on D6 |
+| `projectile_rabbit.wav` | Jade Rabbit's Neon Riff | 0.34 s | One hard D3 power-chord "CHUNK" palm-muted at 50 ms, and a pinch-harmonic squeal on A6 that widens its vibrato and dives a tone, through the jade guitar's amp |
+| `projectile_mouse.wav` | Xiao Shu's Saffron Spark | 0.24 s | A tiny high spark crack, a buzzing arc "BZZT" (noise gated at a jittery 120 Hz), a falling electric "tzew" D7 → D6 and a few stray sparks |
+| `projectile_frog.wav` | Lily-Za's Lily Skipper | 0.36 s | The paddle's ping-pong "POK" sends the lily pad off; it skips across the water four times, quicker and quicker, each a wet pat and a rising plip up the scale (G5 A5 C6 D6) |
+| `projectile_duck.wav` | Auntie Yaya's Paper Gale | 0.34 s | An opera bangu "TAK!" and the oiled-paper umbrella popping taut ("FWUMP" with a crackle of paper), then a gale of flapping paper, "brrrrp", its flap slowing from 34 to 20 Hz |
 
 ### Combo hits
 

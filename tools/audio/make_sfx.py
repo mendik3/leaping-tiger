@@ -2009,116 +2009,313 @@ COMBO_EFFECTS = {
 
 
 # --- Halfway charge projectile casts -------------------------------------------
+# A confirmed halfway Swing release fires the Fighter's projectile and plays its
+# cast cue once. Every cue is built the same way, Hadouken-style, so they read as
+# one family: a release transient in the first few milliseconds (the shared palm
+# thrust, `_cast_punch`, under the element's own crack), the element's body as
+# the shot leaves (a band that falls in pitch as it flies away), then a short
+# tail that is 30 dB down by about 0.3 s, leaving room for the hit or Parry.
+# Pitched parts sit on D minor pentatonic.
+
+CAST_PUNCH_HZ = 140.0  # where the shared palm-thrust thump settles (each Fighter shifts it)
+
+
+def _cast_punch(rng: np.random.Generator, freq: float = CAST_PUNCH_HZ, tc: float = 0.022) -> np.ndarray:
+    """The palm thrusting the shot out: a short chest 'thoom' that drops from
+    1.8x to `freq`, and a crisp click on the very front."""
+    out = silence(0.16)
+    place(out, body_thump(freq * 1.8, freq, 0.16, tc), 0.0, 1.0)
+    place(out, _norm(click(rng, 0.006, 1500.0, 9000.0)), 0.0, 0.7)
+    return out
+
+
+def _recede(rng: np.random.Generator, duration: float, f_start: float, f_end: float, q: float = 1.6,
+            attack: float = 0.01, tc: float = 0.07) -> np.ndarray:
+    """The shot leaving: noise through a band that falls from f_start to f_end
+    and fades, like something flying away from you (a quick 'fwoom')."""
+    t = times(duration)
+    centre = f_end + (f_start - f_end) * np.exp(-t / (duration * 0.3))
+    return _norm(svf_bandpass(noise(rng, len(t)), centre, q) * attack_decay(t, attack, tc))
+
+
+def _end_fade(x: np.ndarray, length: float = 0.008) -> np.ndarray:
+    """Close a layer with a short raised-cosine fade, so a layer that is cut
+    off before it has died away does not tick."""
+    return fade(x, 0.0, length)
+
+
+def _bubble(freq: float, duration: float = 0.05, rise: float = 1.8, tc: float = 0.012) -> np.ndarray:
+    """A water 'plip': a bubble's ringing note gliding up as it closes."""
+    t = times(duration)
+    return _end_fade(osc(sweep(freq, freq * rise, len(t)), len(t)) * attack_decay(t, 0.001, tc))
+
+
+def _ping(freq: float, partials: list[tuple[float, float, float]], duration: float, tc: float) -> np.ndarray:
+    """A struck piece of metal: inharmonic partials (ratio, level, decay scale)
+    over `freq`, each dying at tc * decay scale."""
+    t = times(duration)
+    out = np.zeros_like(t)
+    for ratio, level, tc_mult in partials:
+        out += level * osc(freq * ratio, len(t), ratio) * decay(t, tc * tc_mult)
+    return _end_fade(_norm(out * np.clip(t / 0.0005, 0, 1)))
+
+
+ANVIL_MODES = [(1.0, 1.0, 1.0), (2.32, 0.75, 0.75), (3.87, 0.55, 0.55), (5.12, 0.35, 0.4), (6.9, 0.2, 0.3)]
+RING_BELL_MODES = [(1.0, 1.0, 1.0), (2.0, 0.35, 0.6), (2.42, 0.45, 0.5), (3.0, 0.25, 0.4), (4.17, 0.18, 0.25)]
+
+
+def _bend(x: np.ndarray, ratio: np.ndarray) -> np.ndarray:
+    """Re-read `x` at a per-sample speed `ratio` (1 = unchanged), bending its pitch."""
+    idx = np.cumsum(ratio[: len(x)])
+    idx = idx[idx < len(x) - 1]
+    out = np.zeros(len(x))
+    out[: len(idx)] = np.interp(idx, np.arange(len(x)), x)
+    return out
+
+
+def _sprinkle(rng: np.random.Generator, dest: np.ndarray, start: float, end: float, count: int,
+              grain: Callable[[], np.ndarray], gain: float, fall_tc: float) -> None:
+    """Scatter `count` small grains (embers, sparks, raindrops) between start and
+    end seconds, fading with time constant fall_tc."""
+    for at in np.sort(rng.uniform(start, end, count)):
+        place(dest, grain(), at, gain * np.exp(-(at - start) / fall_tc) * rng.uniform(0.5, 1.0))
+
 
 def projectile_panda(rng: np.random.Generator) -> np.ndarray:
-    out = _swish(rng, 0.30, 550, 2900, peak_at=0.16)
-    for at, note, gain in [(0.007, "G4", 0.9), (0.057, "D5", 0.58)]:
-        place(out, wood_tok(pitch(note), 0.12, 0.033), at, gain)
-    place(out, _cloth_rustle(rng, 0.13), 0.105, 0.24)
+    """Bamboo Gale: a hollow bamboo-tube 'PONK' on A4 (odd harmonics, like a
+    struck stem), then a swirling gust that whirls (its band circles at 11 Hz)
+    as it falls away from 2.6 kHz, with a flurry of leaves in it."""
+    out = silence(0.36)
+    place(out, _cast_punch(rng, 150.0), 0.0, 0.4)
+    t = times(0.3)
+    f = pitch("A4") * (1 + 0.03 * np.exp(-t / 0.01))
+    tube = osc(f, len(t)) + 0.4 * osc(3 * f, len(t)) * decay(t, 0.02) + 0.18 * osc(5 * f, len(t)) * decay(t, 0.01)
+    place(out, _end_fade(tube * attack_decay(t, 0.001, 0.035)), 0.0, 1.0)
+    place(out, _slap(rng, 0.03, 1200, 5000, 0.004), 0.0, 0.55)
+    tg = times(0.33)
+    base = 650 + 1950 * np.exp(-tg / 0.09)
+    whirl = svf_bandpass(noise(rng, len(tg)), base * (1 + 0.35 * np.sin(2 * np.pi * 11 * tg)), 2.6)
+    place(out, _norm(whirl * attack_decay(tg, 0.012, 0.085)), 0.01, 0.8)
+    leaves = fft_band(noise(rng, len(tg)), 2500, 8000) * _rough(rng, len(tg), 250.0) * swell(tg, 0.07, 1.2, 0.07)
+    place(out, _norm(leaves), 0.02, 0.35)
     return out
 
 
 def projectile_bear(rng: np.random.Generator) -> np.ndarray:
-    # Tail slap, shearing spray, then small rising air pockets.
-    out = silence(0.35)
-    place(out, _slap(rng, 0.12, 220, 2200, 0.023), 0.001, 1.0)
-    place(out, body_thump(235, 83, 0.13, 0.039), 0.003, 0.80)
-    place(out, _swish(rng, 0.24, 500, 3600, peak_at=0.23), 0.016, 0.78)
-    for at, start in [(0.077, 440), (0.121, 720), (0.163, 530), (0.204, 910)]:
-        t = times(0.055)
-        bubble = osc(sweep(start, start * 1.8, len(t)), len(t)) * attack_decay(t, 0.002, 0.011)
-        place(out, bubble, at, 0.38)
+    """River Breaker: a hard slap on the water and a deep cartoon 'BLOOP' as
+    the salmon dives in, a dark churning surge rushing off (falling 1.2 kHz to
+    350 Hz) full of gurgling bubbles 'blub-blub', a brief spray, and three
+    bigger bubbles rising behind it."""
+    out = silence(0.36)
+    place(out, _cast_punch(rng, 115.0, 0.025), 0.0, 0.45)
+    place(out, _slap(rng, 0.06, 300, 3500, 0.009), 0.0, 1.0)
+    place(out, _bubble(210.0, 0.11, rise=2.6, tc=0.028), 0.004, 0.75)
+    ts = times(0.32)
+    surge = svf_bandpass(noise(rng, len(ts)), 350 + 850 * np.exp(-ts / 0.08), 1.1)
+    surge *= (0.45 + 0.55 * _rough(rng, len(ts), 28.0)) * swell(ts, 0.035, 1.3, 0.085)
+    place(out, _norm(surge), 0.006, 0.6)
+    _sprinkle(rng, out, 0.02, 0.17, 12, lambda: _bubble(rng.uniform(320, 900), 0.04, 1.7, 0.01), 0.5, 0.12)
+    spray = fft_band(noise(rng, len(ts)), 3000, 10000) * attack_decay(ts, 0.003, 0.015)
+    place(out, _norm(spray), 0.004, 0.3)
+    for at, f0, gain in [(0.13, 520.0, 0.4), (0.18, 760.0, 0.3), (0.225, 640.0, 0.22)]:
+        place(out, _bubble(f0, 0.05, 1.9, 0.011), at, gain)
     return out
 
 
 def projectile_rhino(rng: np.random.Generator) -> np.ndarray:
-    out = silence(0.30)
-    place(out, _scratch(rng, 0.16, 2800, 900), 0.0, 0.66)
-    place(out, opera_gong(pitch("G3"), 0.28, 1.09, 0.012, 0.068), 0.012, 0.94)
-    place(out, _slap(rng, 0.08, 1100, 5500, 0.015), 0.012, 0.81)
-    return out
+    """Forge Bolt: hammer on anvil, a bright 'TANG' on G5 (inharmonic anvil
+    modes up to 5 kHz) over an iron 'chunk', then the bolt roars off with a
+    hiss of hot steel and a shower of sparks tinking away."""
+    out = silence(0.34)
+    place(out, _cast_punch(rng, 105.0), 0.0, 0.4)
+    place(out, _ping(pitch("G5"), ANVIL_MODES, 0.34, 0.075), 0.0, 1.0)
+    place(out, _slap(rng, 0.02, 2000, 10000, 0.002), 0.0, 0.8)
+    place(out, body_thump(260.0, 120.0, 0.08, 0.018), 0.0, 0.35)
+    place(out, _recede(rng, 0.28, 1100.0, 260.0, q=3.0, attack=0.015, tc=0.07), 0.01, 0.5)
+    th = times(0.26)
+    hiss = fft_band(noise(rng, len(th)), 3500, 11000) * _rough(rng, len(th), 400.0) * attack_decay(th, 0.008, 0.06)
+    place(out, _norm(hiss), 0.012, 0.3)
+    _sprinkle(rng, out, 0.03, 0.22, 11, lambda: _ping(rng.uniform(4500, 8000), [(1.0, 1.0, 1.0)], 0.02, 0.003),
+              0.22, 0.12)
+    return saturate(out, 1.4)
 
 
 def projectile_elephant(rng: np.random.Generator) -> np.ndarray:
-    t = times(0.40)
-    thunder = fft_band(noise(rng, len(t)), 75, 710) * _rough(rng, len(t), 44)
-    out = _norm(thunder * attack_decay(t, 0.024, 0.086))
-    place(out, _slap(rng, 0.09, 1200, 4800, 0.012), 0.008, 0.67)
-    for at in rng.uniform(0.050, 0.215, 11):
-        place(out, click(rng, 0.014, 1400, 4700), at, 0.30)
+    """Rain Squall: a lightning strike on the release, 'kr-r-rack' (four
+    broadband snaps in 40 ms and a falling 6 kHz 'tzk' zap), thunder rolling under it, a squall gust blowing
+    off, and a patter of raindrops."""
+    out = silence(0.40)
+    place(out, _cast_punch(rng, 90.0, 0.03), 0.0, 0.5)
+    for at, gain in [(0.0, 1.3), (0.011, 0.8), (0.023, 0.9), (0.038, 0.55)]:
+        place(out, _slap(rng, 0.025, 600, 12000, 0.0025), at, gain)
+    tz = times(0.035)
+    place(out, osc(sweep(6000, 700, len(tz)), len(tz)) * decay(tz, 0.008), 0.0, 0.5)
+    tt = times(0.36)
+    thunder = fft_band(noise(rng, len(tt)), 60, 650) * _rough(rng, len(tt), 32.0) * attack_decay(tt, 0.015, 0.09)
+    place(out, _norm(thunder), 0.004, 0.6)
+    place(out, _recede(rng, 0.32, 2400.0, 700.0, q=1.2, attack=0.02, tc=0.08), 0.01, 0.5)
+
+    def drop() -> np.ndarray:
+        d = _bubble(rng.uniform(1800, 4200), 0.025, 1.4, 0.004)
+        place(d, _norm(click(rng, 0.003, 3000, 10000)), 0.0, 0.5)
+        return d
+
+    _sprinkle(rng, out, 0.04, 0.33, 22, drop, 0.35, 0.18)
     return out
 
 
 def projectile_tiger(rng: np.random.Generator) -> np.ndarray:
-    # Ignition, sustained turbulent flame, then fine hot embers.
-    t = times(0.39)
-    burn = svf_bandpass(noise(rng, len(t)), 340 + 1040 * np.exp(-t / 0.10), q=0.75)
-    out = _norm(burn * (0.51 + 0.49 * _rough(rng, len(t), 68)) * attack_decay(t, 0.018, 0.10))
-    place(out, _swish(rng, 0.19, 800, 3600, peak_at=0.18), 0.0, 0.69)
-    for at in sorted(rng.uniform(0.028, 0.29, 22)):
-        crackle = _slap(rng, 0.013, 1600, 7300, rng.uniform(0.001, 0.003))
-        place(out, crackle, at, 0.39 * np.exp(-at / 0.20))
+    """Ember Slash: three claw rakes 22 ms apart (bright 'shrk's falling from
+    7.5 kHz, like the three claws of the shot), igniting into a flame 'FWOOMP'
+    that flares up and sags, then fire-crackle embers popping."""
+    out = silence(0.38)
+    place(out, _cast_punch(rng, 130.0), 0.0, 0.4)
+    for k in range(3):
+        tr = times(0.06)
+        centre = sweep(7500 - 900 * k, 2400 - 300 * k, len(tr))
+        rake = svf_bandpass(noise(rng, len(tr)), centre, 3.0) * _rough(rng, len(tr), 900.0)
+        place(out, _norm(rake * attack_decay(tr, 0.001, 0.014)), 0.022 * k, 1.0 - 0.15 * k)
+    tf = times(0.34)
+    centre = 280 + 750 * np.sin(np.pi * np.clip(tf / 0.16, 0, 1)) * np.exp(-tf / 0.12) + 120
+    flame = svf_bandpass(noise(rng, len(tf)), centre, 0.9) * (0.45 + 0.55 * _rough(rng, len(tf), 55.0))
+    place(out, saturate(flame * swell(tf, 0.05, 1.3, 0.09), 1.6), 0.02, 0.5)
+    _sprinkle(rng, out, 0.07, 0.33, 18, lambda: _slap(rng, 0.012, 900, 6000, rng.uniform(0.0008, 0.002)),
+              0.42, 0.16)
     return out
 
 
 def projectile_monkey(rng: np.random.Generator) -> np.ndarray:
-    t = times(0.32)
-    # A puff of cloud carries a bent bamboo-flute call up to A5.
-    f = pitch("A5") + (pitch("F5") - pitch("A5")) * np.exp(-t / 0.041)
-    out = dizi(f, 0.32, rng, buzz=0.29) * attack_decay(t, 0.016, 0.082)
-    place(out, _swish(rng, 0.23, 490, 1800, peak_at=0.20), 0.0, 0.66)
+    """Golden Nimbus: the staff's dry 'tok' on C6, a soft cloud 'POOF', and
+    the cloud zipping off on a dizi slide whistle up D5 -> D6 ('fwee-OOP'),
+    trailing a golden tinkle of A6 C7 D7."""
+    out = silence(0.36)
+    place(out, _cast_punch(rng, 170.0), 0.0, 0.35)
+    place(out, wood_tok(pitch("C6"), 0.08, 0.012), 0.0, 1.0)
+    place(out, _norm(click(rng, 0.004, 2000, 9000)), 0.0, 0.6)
+    tp = times(0.1)
+    place(out, _norm(fft_band(noise(rng, len(tp)), 250, 2500) * attack_decay(tp, 0.003, 0.025)), 0.006, 0.6)
+    tw = times(0.2)
+    f = pitch("D5") * 2 ** np.clip((tw - 0.015) / 0.11, 0, 1) ** 0.7
+    whistle = dizi(f * (1 + 0.006 * np.sin(2 * np.pi * 9 * tw)), 0.2, rng, buzz=0.18)
+    place(out, _norm(whistle * attack_decay(tw, 0.012, 0.07)), 0.02, 0.5)
+    for at, note in [(0.15, "A6"), (0.185, "C7"), (0.215, "D7")]:
+        place(out, _end_fade(_chime(pitch(note), 0.36 - at, 0.035)), at, 0.32)
     return out
 
 
 def projectile_crane(rng: np.random.Generator) -> np.ndarray:
-    out = silence(0.37)
-    for at, note, gain in [(0.00, "D5", 0.76), (0.026, "F5", 0.66), (0.052, "A5", 0.65)]:
-        place(out, guzheng(pitch(note), 0.29, rng, tau=0.11), at, gain)
-    place(out, _swish(rng, 0.21, 1000, 4700, peak_at=0.25), 0.0, 0.21)
+    """Lotus Fan: the silk fan snapping open, its bamboo ribs clattering
+    'trrk' into a sharp silk 'fwap', a guzheng 'ting' bent up G5 -> A5 the way
+    the left hand presses the string, and a smooth silken sweep of air."""
+    out = silence(0.36)
+    place(out, _cast_punch(rng, 190.0, 0.018), 0.0, 0.3)
+    for k in range(6):
+        rib = wood_tok(rng.uniform(2600, 3600), 0.02, 0.002)
+        place(rib, _norm(click(rng, 0.002, 3000, 10000)), 0.0, 0.6)
+        place(out, rib, 0.003 * k * (1 + 0.15 * k), 0.4 + 0.12 * k)
+    place(out, _slap(rng, 0.03, 900, 7000, 0.005), 0.016, 1.1)
+    tg = times(0.4)
+    ting = guzheng(pitch("G5"), 0.4, rng, tau=0.13, vibrato_cents=0.0)
+    ratio = 1 + (2 ** (2 / 12) - 1) * np.clip((tg - 0.03) / 0.06, 0, 1) ** 0.6
+    place(out, _norm(_bend(ting, ratio)[: len(times(0.344))]), 0.016, 0.65)
+    silk = _recede(rng, 0.3, 4800.0, 1400.0, q=1.1, attack=0.02, tc=0.07)
+    place(out, silk * (0.8 + 0.2 * np.sin(2 * np.pi * 30 * times(0.3))), 0.02, 0.45)
     return out
 
 
 def projectile_kangaroo(rng: np.random.Generator) -> np.ndarray:
-    out = _swish(rng, 0.25, 390, 1600, peak_at=0.11)
-    place(out, body_thump(220, 72, 0.18, 0.042), 0.027, 1.18)
-    place(out, _slap(rng, 0.09, 420, 2300, 0.018), 0.027, 0.88)
-    place(out, _cloth_rustle(rng, 0.085), 0.070, 0.24)
+    """Red Dust Jab: a leather glove 'PAP!' (a hard slap with a hollow 380 Hz
+    pop and a body thump), a quick jab 'fwip' flying off, a gritty puff of dust
+    and a little boxing-ring bell 'ding' on D6."""
+    out = silence(0.32)
+    place(out, _cast_punch(rng, 125.0), 0.0, 0.35)
+    place(out, _slap(rng, 0.05, 400, 4500, 0.007), 0.0, 1.2)
+    tl = times(0.08)
+    place(out, osc(380 * (1 + 0.2 * np.exp(-tl / 0.006)), len(tl)) * attack_decay(tl, 0.0008, 0.016), 0.0, 0.75)
+    place(out, body_thump(250.0, 95.0, 0.14, 0.03), 0.0, 0.35)
+    place(out, _recede(rng, 0.15, 3400.0, 900.0, q=2.0, attack=0.006, tc=0.035), 0.012, 0.6)
+    td = times(0.24)
+    dust = fft_band(noise(rng, len(td)), 500, 3500) * _rough(rng, len(td), 700.0) * swell(td, 0.05, 1.2, 0.06)
+    place(out, _norm(dust), 0.035, 0.55)
+    place(out, _ping(pitch("D6"), RING_BELL_MODES, 0.28, 0.1), 0.04, 0.32)
     return out
 
 
 def projectile_rabbit(rng: np.random.Generator) -> np.ndarray:
-    # One downstroke on the signature's guitar. Choke the strings after the attack.
-    t = times(0.36)
-    chord = power_chord("D3", 0.36, rng)
-    mute = np.exp(-np.maximum(t - 0.14, 0) / 0.053)
-    return amp(chord * mute, 4.8, rng)
+    """Neon Riff: one hard D3 power-chord 'CHUNK' choked at 70 ms (palm mute),
+    and a pinch-harmonic squeal on A6 that widens its vibrato and dives a tone
+    as the riff flies off, all through the jade guitar's amp."""
+    t = times(0.34)
+    gtr = silence(0.34)
+    chord = power_chord("D3", 0.34, rng) * np.exp(-np.maximum(t - 0.05, 0) / 0.018)
+    place(gtr, chord, 0.0, 1.0)
+    ts = times(0.3)
+    depth = 0.02 * np.clip(ts / 0.12, 0, 1)
+    f = pitch("A6") * (1 + depth * np.sin(2 * np.pi * 7 * ts)) * 2 ** (-2 / 12 * np.clip((ts - 0.14) / 0.1, 0, 1))
+    squeal = osc(f, len(ts)) + 0.5 * osc(2 * f, len(ts)) + 0.25 * osc(3 * f, len(ts))
+    place(gtr, squeal * attack_decay(ts, 0.006, 0.08), 0.03, 0.15)
+    out = amp(gtr, 3.5, rng)
+    place(out, _norm(click(rng, 0.005, 1500, 7000)), 0.0, 0.9 * np.max(np.abs(out)))
+    place(out, _cast_punch(rng, 110.0), 0.0, 0.3 * np.max(np.abs(out)))
+    return out
 
 
 def projectile_mouse(rng: np.random.Generator) -> np.ndarray:
-    t = times(0.23)
-    f = pitch("D6") + (pitch("A6") - pitch("D6")) * np.exp(-t / 0.047)
+    """Saffron Spark: a tiny high spark crack, a buzzing arc 'BZZT' (noise
+    gated at about 120 Hz, jittered), a falling electric 'tzew' from A7 to D6,
+    and a few stray sparks crackling."""
+    out = silence(0.24)
+    place(out, _cast_punch(rng, 220.0, 0.015), 0.0, 0.3)
+    place(out, _slap(rng, 0.015, 3000, 12000, 0.0015), 0.0, 1.1)
+    ta = times(0.09)
+    hum = 120 + 7.5 * rng.standard_normal(len(ta))  # Hz, jittered like a real arc
+    gate = (np.sin(2 * np.pi * np.cumsum(hum) / SR) > 0.3).astype(float)
+    arc = fft_band(noise(rng, len(ta)) * gate, 1500, 8000) * attack_decay(ta, 0.002, 0.035)
+    place(out, _norm(arc), 0.002, 0.7)
+    tz = times(0.236)
+    f = pitch("D6") + (pitch("D7") - pitch("D6")) * np.exp(-tz / 0.035)
     phase = 2 * np.pi * np.cumsum(f) / SR
-    buzz = np.sin(phase + 2.8 * np.exp(-t / 0.032) * np.sin(phase * 2))
-    out = buzz * attack_decay(t, 0.003, 0.045)
-    place(out, _scratch(rng, 0.095, 5300, 1600), 0.006, 0.59)
+    zap = np.sin(phase + 2.5 * np.exp(-tz / 0.04) * np.sin(phase * 1.5)) * attack_decay(tz, 0.002, 0.045)
+    place(out, zap, 0.004, 0.75)
+    _sprinkle(rng, out, 0.05, 0.18, 7, lambda: _slap(rng, 0.006, 4000, 12000, 0.0008), 0.35, 0.08)
     return out
 
 
 def projectile_frog(rng: np.random.Generator) -> np.ndarray:
-    out = silence(0.30)
-    for at, note, gain in [(0.002, "G5", 1.0), (0.083, "D5", 0.65), (0.155, "G4", 0.35)]:
-        f = pitch(note)
-        place(out, _pingpong_ball(f * 2, f, 0.093, 0.017), at, gain)
-        place(out, _slap(rng, 0.054, 750, 3200, 0.009), at + 0.003, gain * 0.49)
+    """Lily Skipper: the paddle's ping-pong 'POK' sends the lily pad off,
+    and it skips across the water four times, quicker and quicker, each a wet
+    pat and a rising plip up the scale (G5 A5 C6 D6)."""
+    out = silence(0.36)
+    place(out, _cast_punch(rng, 160.0, 0.02), 0.0, 0.35)
+    place(out, _norm(click(rng, 0.004, 1800, 10000)), 0.0, 0.8)
+    place(out, _pingpong_ball(pitch("D7"), pitch("D6"), 0.09, 0.012), 0.0, 1.0)
+    place(out, wood_tok(pitch("D5"), 0.08, 0.012), 0.0, 0.35)
+    for at, note, gain in [(0.085, "G5", 0.6), (0.155, "A5", 0.46), (0.21, "C6", 0.34), (0.25, "D6", 0.24)]:
+        place(out, _slap(rng, 0.03, 600, 4500, 0.004), at, gain * 0.6)
+        place(out, _bubble(pitch(note), 0.06, 1.5, 0.016), at + 0.002, gain)
+    ts = times(0.1)
+    place(out, _norm(fft_band(noise(rng, len(ts)), 2500, 9000) * attack_decay(ts, 0.003, 0.025)), 0.087, 0.2)
     return out
 
 
 def projectile_duck(rng: np.random.Generator) -> np.ndarray:
-    out = silence(0.29)
-    for at, dur, gain in [(0.0, 0.045, 0.65), (0.035, 0.11, 0.92), (0.127, 0.11, 0.36)]:
-        place(out, _cloth_rustle(rng, dur), at, gain)
-    place(out, bangu(rng), 0.040, 0.64)
-    place(out, wood_tok(pitch("C5"), 0.13, 0.022), 0.047, 0.58)
+    """Paper Gale: an opera bangu 'TAK!' and the oiled-paper umbrella popping
+    taut ('FWUMP', with a crackle of paper), then a gale of flapping paper,
+    'brrrrp', its flap slowing from 34 to 20 Hz as it flies off."""
+    out = silence(0.34)
+    place(out, _cast_punch(rng, 150.0), 0.0, 0.3)
+    place(out, _norm(bangu(rng)), 0.0, 1.0)
+    place(out, wood_tok(pitch("C5"), 0.08, 0.014), 0.0, 0.35)
+    tp = times(0.12)
+    pop = osc(240 * (1 - 0.3 * (1 - np.exp(-tp / 0.02))), len(tp)) * attack_decay(tp, 0.002, 0.025)
+    place(out, pop, 0.008, 0.35)
+    crackle = fft_band(noise(rng, len(tp)) * (rng.random(len(tp)) < 0.06), 2000, 8000) * decay(tp, 0.03)
+    place(out, _norm(crackle), 0.008, 0.45)
+    tf = times(0.3)
+    flap_rate = 20 + 14 * np.exp(-tf / 0.12)
+    flap = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(flap_rate) / SR))
+    paper = _recede(rng, 0.3, 3800.0, 1200.0, q=1.3, attack=0.015, tc=0.075)
+    place(out, paper * (0.35 + 0.65 * fft_band(flap, high=400.0)), 0.025, 0.85)
     return out
 
 

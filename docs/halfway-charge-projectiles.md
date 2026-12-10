@@ -10,4 +10,5 @@ Projectiles share speed, reach, and collision rules. Each fighter has their own 
 
 ## Projectile audio
 
-Each confirmed cast plays its fighter’s dedicated cue on the SFX bus. Tiger’s Ember Slash ignites with a rush of flame and ember crackle. Jade Rabbit strikes one muted D power chord. Captain Salmon launches a swimming salmon through a split wake with a tail slap, spray and bubbles. See the [cast cue list](audio.md#projectile-casts) for the full roster.
+Each confirmed cast plays its fighter’s dedicated cue on the SFX bus: a sharp release transient, the element’s body flying away, and a short tail that leaves room for the hit or Parry. Tiger’s Ember Slash rakes three claws into a flame “fwoomp” and crackling embers. Jade Rabbit stabs one palm-muted D power chord under a pinch-harmonic squeal. Captain Salmon’s River Breaker slaps the water, “bloops” and rushes off in a gurgling surge. See the [cast cue list](audio.md#projectile-casts) for the full roster.
+
