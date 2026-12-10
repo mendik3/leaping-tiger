@@ -7,17 +7,56 @@ extends Node3D
 ## model if that will not load; the charge lane painted on the ground while it
 ## winds up (cinnabar, filling in as the charge nears) with the stump it will
 ## hit ringed in jade; dust when it skids or crashes; stars while it is Stunned;
-## a flash when it is struck.
+## a flash when it is struck. Its Ground Pound: it rears up (a ring pulses at
+## its feet, one per Quake ring to come), slams down, and each Quake ring rolls
+## out across the floor as a band of dust. In its Rage: a red glow and steam,
+## mud globs arcing to the ringed spots they will land on, and the Mud puddles
+## they leave.
 
 const MODEL := "res://assets/bosses/%s.glb"
 ## The clip for each BoarBoss.Act, and whether it loops.
-const CLIPS := ["Idle", "Windup", "Charge", "Charge", "Crash", "Stunned", "Idle", "Defeated"]
+const CLIPS := ["Idle", "Windup", "Charge", "Charge", "Crash", "Stunned", "Idle", "Defeated",
+	"Windup", "Crash", "Charge"]
 const LOOPS := ["Idle", "Charge", "Stunned"]
 ## Effect anchors on the model's bones (the "heavy brute" boar): dizzy stars
 ## this far from the Skull while Stunned.
 const SKULL_BONE := "Skull"
 const STARS_FROM_SKULL := Vector3(0.0, 0.75, -0.3)
 const BLEND := 0.15
+## How far it rears up (rad, nose up) at the top of a Ground Pound's wind-up.
+const REAR := 0.6
+const RING_COL := Color(0.95, 0.88, 0.7, 0.85)
+const TELL_COL := Color(1.0, 0.45, 0.18, 0.9)
+const MARK_COL := Color(0.78, 0.5, 0.22, 0.95)
+const MUD_COL := Color(0.3, 0.19, 0.08, 0.8)
+const RAGE_COL := Color(1.0, 0.16, 0.08)
+## A ring or a disc flat on the ground (a quad SIZE_M half-wide): the Quake
+## rings, the Ground Pound's Telegraph, the mud's landing spots and puddles.
+const DISC_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec4 col : source_color = vec4(0.8, 0.6, 0.3, 1.0);
+uniform float size_m = 10.0;
+uniform float radius_m = 5.0;
+uniform float half_m = 0.35;
+uniform float disc = 0.0;
+uniform float power = 1.0;
+uniform float floor_r = 99.0;
+varying vec3 world;
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	if (length(world.xz) > floor_r) {
+		discard;
+	}
+	float d = length(UV - vec2(0.5)) * 2.0 * size_m;
+	float band = smoothstep(half_m, half_m * 0.35, abs(d - radius_m));
+	float fill = disc * smoothstep(radius_m, radius_m - 0.3, d) * (0.75 + 0.25 * sin(d * 5.0));
+	ALBEDO = col.rgb * (1.0 + 0.25 * band);
+	ALPHA = power * col.a * max(band, fill);
+}
+"""
 const LANE_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -67,6 +106,16 @@ var _dust: Array[Dictionary] = []  ## {"node", "vel", "age", "life", "grow"}
 var _dust_mat: StandardMaterial3D
 var _wood_mat: StandardMaterial3D
 var _rng := RandomNumberGenerator.new()
+var _disc_shader: Shader
+## Ground marks in use, reused frame to frame: rings, landing spots, puddles.
+var _marks: Array[MeshInstance3D] = []
+var _marks_used := 0
+var _globs: Array[MeshInstance3D] = []
+var _mud_mat: StandardMaterial3D
+var _steam := 0.0  ## seconds to the next puff of Rage steam
+var _reared := false  ## the model is pitched up (put back once the Pound is done)
+## The floor's radius now (the client sets it each frame): ground marks stop at it.
+var floor_radius := 99.0
 
 
 ## A Boss with its own view script (the rest are drawn by this one).
@@ -158,6 +207,9 @@ func _build() -> void:
 	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_dust_mat.albedo_color = Color(0.86, 0.8, 0.66, 0.55)
 	_wood_mat = ModelKit.mat(Color("d9c48a"))
+	_disc_shader = Shader.new()
+	_disc_shader.code = DISC_SHADER
+	_mud_mat = ModelKit.mat(Color("5a3a1a"))
 
 
 ## The .glb model, centred on its footprint, with its clips set to loop where
@@ -271,6 +323,125 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_update_dust(delta)
 	if not _code_parts.is_empty():
 		_pose_code(act, float(src[6]))
+	_marks_used = 0
+	_update_pound(src, act, at)
+	_update_ground(a, b, t)
+	for j in range(_marks_used, _marks.size()):
+		_marks[j].visible = false
+	_update_rage(src, delta)
+
+
+## The Ground Pound: rearing up through the wind-up, a quick slam back down.
+func _update_pound(s: Array, act: int, at: Vector3) -> void:
+	var rear := 0.0
+	var act_time := float(s[6])
+	if act == BoarBoss.Act.POUND_WINDUP:
+		rear = REAR * smoothstep(0.0, 1.0, clampf(act_time / maxf(_windup, 0.01), 0.0, 1.0))
+	elif act == BoarBoss.Act.POUND:
+		rear = REAR * clampf(1.0 - act_time / 0.1, 0.0, 1.0)
+	if act == BoarBoss.Act.POUND_WINDUP or act == BoarBoss.Act.POUND or _reared:
+		# Pitched up about its tail (which stays on the floor); the shadow stays flat.
+		var tail := Rules.BOAR_HALF_LENGTH
+		_model.rotation.x = rear
+		_model.position = Vector3(0.0, tail * sin(rear), tail * (1.0 - cos(rear)))
+		_reared = rear > 0.0
+	if act == BoarBoss.Act.POUND_WINDUP:
+		# The Telegraph: a ring pulsing at its feet, one more for each ring to come.
+		var k := clampf(act_time / maxf(_windup, 0.01), 0.0, 1.0)
+		var n := Rules.BOAR_RAGE_RINGS if s.size() > 17 and bool(s[17]) else 1
+		for i in n:
+			var r := Rules.BOAR_HALF_LENGTH + 0.6 + float(i) * 0.9 + 0.25 * sin(_time * 14.0)
+			_mark(Vector2(at.x, at.z), r, 0.22, 0.0, Color(TELL_COL, TELL_COL.a * (0.35 + 0.65 * k)))
+
+
+## Quake rings, mud landing spots and Mud puddles, flat on the ground, and the
+## globs in flight (between snapshots like the rest).
+func _update_ground(a: Array, b: Array, t: float) -> void:
+	var src: Array = b if t > 0.5 else a
+	if src.size() > 20:
+		var rings: PackedFloat32Array = src[18]
+		var ra: PackedFloat32Array = a[18] if a.size() > 20 else rings
+		var rb: PackedFloat32Array = b[18] if b.size() > 20 else rings
+		for i in range(0, rings.size() - 3, 4):
+			if rings[i + 3] > 0.0:
+				continue  # not rolling yet
+			var r := rings[i + 2]
+			# A ring rolls fast: between the two snapshots when both have it rolling.
+			if ra.size() == rb.size() and ra[i + 3] <= 0.0 and rb[i + 3] <= 0.0:
+				r = lerpf(ra[i + 2], rb[i + 2], t)
+			_mark(Vector2(rings[i], rings[i + 1]), r, Rules.BOAR_RING_HALF * 1.6, 0.0, RING_COL)
+		var mud: PackedFloat32Array = src[20]
+		for i in range(0, mud.size() - 2, 3):
+			var fade := clampf(mud[i + 2] / 1.0, 0.0, 1.0)
+			_mark(Vector2(mud[i], mud[i + 1]), Rules.BOAR_MUD_RADIUS, 0.25, 1.0, Color(MUD_COL, MUD_COL.a * fade))
+	var globs: PackedFloat32Array = src[19] if src.size() > 20 else PackedFloat32Array()
+	var shown := 0
+	for i in range(0, globs.size() - 4, 5):
+		var from := Vector3(globs[i], 0.0, globs[i + 1])
+		var to := Vector3(globs[i + 2], 0.0, globs[i + 3])
+		var k := clampf((globs[i + 4] + t * Rules.DT) / Rules.BOAR_MUD_FLIGHT, 0.0, 1.0)
+		# Where it will land: a ring closing in as it falls.
+		_mark(Vector2(to.x, to.z), Rules.BOAR_MUD_HIT_RADIUS + (1.0 - k) * 0.8, 0.3, 0.0,
+			Color(MARK_COL, 0.4 + 0.5 * k))
+		while _globs.size() <= shown:
+			var g := MeshInstance3D.new()
+			g.mesh = ModelKit.sphere(0.5)
+			g.material_override = _mud_mat
+			g.top_level = true
+			add_child(g)
+			_globs.append(g)
+		var glob := _globs[shown]
+		glob.visible = true
+		glob.position = from.lerp(to, k) + Vector3(0, lerpf(2.6, 0.3, k) + 6.0 * k * (1.0 - k), 0)
+		shown += 1
+	for j in range(shown, _globs.size()):
+		_globs[j].visible = false
+
+
+## One ground mark: a ring of `radius` (half `half` deep), or a disc (disc 1).
+func _mark(at: Vector2, radius: float, half: float, disc: float, col: Color) -> void:
+	while _marks.size() <= _marks_used:
+		var m := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.size = Vector2.ONE
+		m.mesh = plane
+		var mat := ShaderMaterial.new()
+		mat.shader = _disc_shader
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.top_level = true
+		add_child(m)
+		_marks.append(m)
+	var mark := _marks[_marks_used]
+	_marks_used += 1
+	var size := radius + half + 0.3
+	mark.visible = true
+	mark.transform = Transform3D(Basis().scaled(Vector3(size * 2.0, 1.0, size * 2.0)),
+		Vector3(at.x, 0.04 + 0.004 * float(_marks_used), at.y))
+	var mat := mark.material_override as ShaderMaterial
+	mat.set_shader_parameter("col", col)
+	mat.set_shader_parameter("size_m", size)
+	mat.set_shader_parameter("radius_m", radius)
+	mat.set_shader_parameter("half_m", half)
+	mat.set_shader_parameter("disc", disc)
+	mat.set_shader_parameter("power", 1.0)
+	mat.set_shader_parameter("floor_r", floor_radius)
+
+
+## In its Rage: a red glow over it and steam from its snout now and then.
+func _update_rage(s: Array, delta: float) -> void:
+	var raging := s.size() > 17 and bool(s[17]) and int(s[5]) != BoarBoss.Act.DEFEATED
+	if not raging:
+		_flash_mat.albedo_color = Color(1.0, 0.95, 0.85, _flash_mat.albedo_color.a)
+		return
+	var glow := 0.14 + 0.08 * sin(_time * 6.0)
+	if 0.28 * _flash < glow:
+		_flash_mat.albedo_color = Color(RAGE_COL, glow)
+	_steam -= delta
+	if _steam <= 0.0:
+		_steam = 0.35
+		var snout := global_position + Basis(Vector3.UP, _yaw) * Vector3(0, 1.6, -Rules.BOAR_HALF_LENGTH * 0.9)
+		_puff(snout, 2, 1.2)
 
 
 func _play_act(act: int) -> void:
@@ -416,6 +587,34 @@ func on_event(ev: Dictionary) -> void:
 		"boar_hit":
 			_play("hit_full", 0.0, 0.6)
 			_shake = maxf(_shake, 0.3)
+		"boar_pound_windup":
+			_play("swing_charge", -4.0, 0.35)
+		"boar_pound":
+			_play("impact_thud", 3.0, 0.5)
+			_play("twist_quake", -4.0, 1.0)
+			_shake = maxf(_shake, 0.5)
+			_puff(Vector3(float(ev["x"]), 0.2, float(ev["z"])), 18, 6.0)
+		"boar_ring":
+			_play("impact_thud", -2.0, 0.6)
+			_shake = maxf(_shake, 0.25)
+		"boar_ring_hit":
+			_play("hit_full", -2.0, 0.7)
+			_shake = maxf(_shake, 0.2)
+		"boar_feint":
+			_play("knockback", -4.0, 0.8)
+			_puff(Vector3(float(ev["x"]), 0.1, float(ev["z"])), 6, 2.0)
+		"boar_rage":
+			_play("twist_gong", 0.0, 0.6)
+			_play("impact_thud", 2.0, 0.45)
+			_shake = maxf(_shake, 0.6)
+			_puff(position + Vector3(0, 2.0, 0), 24, 4.0)
+		"boar_mud":
+			_play("pingpong_pok", -4.0, 0.5)
+		"boar_mud_land":
+			_play("impact_thud", -6.0, 1.3)
+			_puff(Vector3(float(ev["x"]), 0.2, float(ev["z"])), 6, 1.6)
+		"boar_mud_hit":
+			_play("hit_1", -2.0, 0.8)
 		"boss_defeated":
 			_play("smash_whistle", -2.0, 0.6)
 			_shake = maxf(_shake, 0.5)

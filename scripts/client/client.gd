@@ -112,6 +112,11 @@ var _last_state: Dictionary = {}  ## fighter id -> the state it was last drawn i
 var _recovery_seen: Dictionary = {}  ## fighter id -> its recovery_time last drawn (a Recovery starting)
 var _victory_id: int = -1  ## the Round's winner while its victory dance plays, else -1
 var _victory_at: float = 0.0  ## clock time (s) the dance started
+## Clock time (s) of the last Boss banner (its arena crumbling, the boar's
+## Rage), shown a while: [title, glyph].
+var _boss_floor_at: float = -99.0
+var _boss_banner: Array = ["", ""]
+const BOSS_FLOOR_BANNER := 2.5
 var _victory_cue: int = 0  ## next FighterAnim.victory_cues entry to fire
 var _cam_blend: float = 0.0  ## 0 the arena camera, 1 framing the winner
 var _cam_focus: Vector3 = Vector3.ZERO
@@ -161,6 +166,7 @@ var _boss_view: BossView = null
 var _boss_hud: BossHud
 ## The Giant AI's opening speech, a terminal on the HUD during its countdown.
 var _ai_speech: AiSpeech
+var _ai_taunt: AiTaunt  ## the Giant AI's Taunts, typed on the HUD
 ## Boss Rush: the Boss picker in the Room (Rules.BOSS_ORDER), shown in Boss Rush.
 var _boss_picker: OptionButton
 ## Boss Rush: where the camera frames the fight (centre on the floor, and how
@@ -704,11 +710,20 @@ func _on_snapshot(data: Dictionary) -> void:
 		_on_event(ev, data)
 		if opts.has("screenshot") and latest.has("boss"):
 			_queue_boss_shot(String(ev["t"]))
+			if String(ev["t"]) in ["ai_sweep", "ai_fire"] and int(ev.get("p", 0)) in [AiBoss.Pattern.WALL, AiBoss.Pattern.LOCK,
+					AiBoss.Pattern.LOAD]:
+				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 		if String(ev["t"]) == "prop_wake" and opts.has("screenshot") and _wake_shot_at < 0.0 and _wake_shots < 6:
 			_wake_shot_at = _match_time + 0.35  # a moment after an awakened prop starts its effect
 
 
 ## Effects and sounds for one event of the round (RoundSim.events).
+## The Boss in a snapshot ("" if none).
+static func _boss_kind(data: Dictionary) -> String:
+	var b: Array = data.get("boss", [])
+	return String(b[0]) if b.size() > 0 else ""
+
+
 func _on_event(ev: Dictionary, data: Dictionary) -> void:
 	var mine := int(ev.get("id", ev.get("by", -1))) == my_id
 	if not is_bot and _director == null:
@@ -722,6 +737,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sig_fx.music_note_start(int(ev["id"]), Vector3(float(ev["x"]), 0.0, float(ev["z"])), Vector2(float(ev["fx"]), float(ev["fz"])))
 		"note_stop":
 			_sig_fx.music_note_stop(int(ev["id"]))
+		"ai_taunt":
+			_ai_taunt.say(String(ev["m"]), int(ev["n"]), String(ev.get("a", "")), int(ev.get("pool", 0)))
 		"fight":
 			# The gong and the referee's "Hajime!" (begin).
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start")
@@ -730,6 +747,20 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"sudden_death":
 			_sfx.play("sudden_death")
 			_music.duck(2.5)
+		"boss_floor":
+			# A Boss's arena crumbles at the rim: warned, then it shrinks.
+			var raged_just_now := String(_boss_banner[1]) == "怒" and LookTime.now() - _boss_floor_at < BOSS_FLOOR_BANNER
+			if not raged_just_now:  # the Rage's banner stays up
+				_boss_floor_at = LookTime.now()
+				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" else ["THE RIM CRUMBLES", "崩"]
+			_sfx.play("sudden_death")
+			_shake = maxf(_shake, 0.35)
+		"boar_rage":
+			_boss_floor_at = LookTime.now()
+			_boss_banner = ["OLD BRISTLE IS ENRAGED", "怒"]
+		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit":
+			if bool(ev.get("smash", false)):
+				_smash_fx(int(ev["id"]), data)
 		"win":
 			_sfx.play("match_win" if int(data["mw"]) != RoundSim.NO_WINNER else "round_win")
 			_start_victory(int(ev["id"]))
@@ -1531,6 +1562,7 @@ func _process(delta: float) -> void:
 				at[id] = v.position
 		(_boss_view as AiBossView).set_fighters(at)
 	if _boss_view != null:
+		_boss_view.floor_radius = radius
 		_boss_view.update_view(a.get("boss", []), b.get("boss", []), t, delta)
 		_shake = maxf(_shake, _boss_view.take_shake())
 
@@ -2288,7 +2320,9 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 func _queue_boss_shot(kind: String) -> void:
 	var plan := {"boar_windup": [1.0, 3], "boar_crash": [0.6, 3], "boss_defeated": [1.4, 1], "boss_win": [1.0, 1],
 		"boar_hit": [0.15, 2], "ai_telegraph": [0.5, 8], "ai_fire": [0.9, 8], "ai_sweep": [0.9, 12], "ai_overheat": [1.0, 2],
-		"ai_phase": [0.4, 2], "ai_parry": [0.05, 3], "speech_shot": [0.0, 2]}
+		"ai_phase": [0.4, 2], "ai_parry": [0.05, 3], "speech_shot": [0.0, 2], "ai_interlude": [1.2, 2], "ai_taunt": [0.9, 6],
+		"ai_shot_hit": [0.04, 4], "ai_big_%d" % AiBoss.Pattern.WALL: [1.2, 3], "ai_big_%d" % AiBoss.Pattern.LOCK: [0.45, 3],
+		"ai_big_%d" % AiBoss.Pattern.LOAD: [1.0, 2]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))
@@ -4089,6 +4123,8 @@ func _clear_views() -> void:
 	if _boss_view != null:
 		_boss_view.queue_free()
 		_boss_view = null
+	if _ai_taunt != null:
+		_ai_taunt.clear()
 	if _projectile_fx != null:
 		_projectile_fx.clear()
 	_hair_clone.clear()
@@ -4464,6 +4500,9 @@ func _build_ui() -> void:
 	_ai_speech = AiSpeech.new()
 	_ai_speech.sfx = _sfx
 	_hud.add_child(_ai_speech)
+	_ai_taunt = AiTaunt.new()
+	_ai_taunt.sfx = _sfx
+	_hud.add_child(_ai_taunt)
 	_banner = RoundBanner.new()
 	_hud.add_child(_banner)
 	_charge_bar = ProgressBar.new()
@@ -4670,6 +4709,8 @@ func _update_hud() -> void:
 				_banner.show_sudden_death("GOLDEN GONG", "锣")
 			else:
 				_banner.clear()
+		RoundSim.Phase.FIGHT when LookTime.now() - _boss_floor_at < BOSS_FLOOR_BANNER:
+			_banner.show_sudden_death(String(_boss_banner[0]), String(_boss_banner[1]))
 		RoundSim.Phase.FIGHT:
 			if bool(latest["sd"]) and ft - Rules.SUDDEN_DEATH_AT < 2.0:
 				_banner.show_sudden_death()

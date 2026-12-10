@@ -39,6 +39,18 @@ static func run(s: RoundSim, n: int, inputs: Dictionary = {}) -> Array:
 	return out
 
 
+## Steps n ticks like run(), but once a Pattern ends the AI rests for good
+## (it starts no other), so a test sees only the Pattern it began.
+static func run_held(s: RoundSim, n: int, inputs: Dictionary = {}) -> Array:
+	var out: Array = []
+	for k in n:
+		s.step(inputs)
+		out.append_array(s.events)
+		if ai_of(s).act == AiBoss.Act.IDLE:
+			ai_of(s).rest = 9999.0
+	return out
+
+
 ## Steps until an event of type `type` (at most n ticks): [ticks taken, events].
 static func until_event(s: RoundSim, type: String, n: int, inputs: Dictionary = {}) -> Array:
 	var out: Array = []
@@ -68,7 +80,7 @@ func test_boss_rush_picks_the_ai_in_the_room() -> void:
 		"on the Jade Server Shrine (radius %.1f)" % s.arena_radius)
 	t.check(s.arena_radius > float(Rules.BOSSES["boar"]["radius"]), "bigger than the boar's Shrine")
 	var snap := m.snapshot(1)
-	t.check((snap["boss"] as Array).size() == 19 and String((snap["boss"] as Array)[0]) == "ai",
+	t.check((snap["boss"] as Array).size() == 22 and String((snap["boss"] as Array)[0]) == "ai",
 		"the snapshot carries the AI, its shots and sweeps")
 	t.check(Room.match_from({"entries": [{"id": 1, "animal": "panda"}], "arena": "random", "twists": false,
 		"teams": false, "seed": 1, "mode": Rules.MODE_BOSS_RUSH}).boss_id == Rules.BOSS_ORDER[0],
@@ -227,9 +239,9 @@ func test_parry_sends_the_lock_on_back_and_hurts_it() -> void:
 	var parries := Kit.of(evs, "ai_parry")
 	var back := Kit.of(evs, "boss_hit").filter(func(e: Dictionary) -> bool: return bool(e.get("back", false)))
 	t.check(parries.size() == 1 and bool(parries[0]["lock"]), "the fighter Parries its shot")
-	t.check(back.size() == 1 and is_equal_approx(float(back[0]["dmg"]), Rules.AI_LOCK_RETURN_DAMAGE),
+	t.check(back.size() == 1 and is_equal_approx(float(back[0]["dmg"]), Rules.AI_LOCK_RETURN_DAMAGE[0]),
 		"it comes back for %.0f damage" % (float(back[0]["dmg"]) if back.size() > 0 else 0.0))
-	t.check(is_equal_approx(before - ai.health, Rules.AI_LOCK_RETURN_DAMAGE), "in full, though it was not Overheated")
+	t.check(is_equal_approx(before - ai.health, Rules.AI_LOCK_RETURN_DAMAGE[0]), "in full, though it was not Overheated")
 	t.check(Kit.of(evs, "ai_shot_hit").is_empty() and is_equal_approx((s.fighters[1] as Fighter).balance, Rules.BALANCE_MAX),
 		"and the fighter is untouched")
 	t.check(ai.act == AiBoss.Act.OVERHEAT and ai.overheat > Rules.AI_OVERHEAT_TIME,
@@ -293,7 +305,7 @@ func test_sweeps_spare_the_gap_and_hit_once() -> void:
 	var gaps: PackedFloat32Array = sw["gaps"]
 	gaps[0] = 0.0  # its gap right where fighter 2 stands
 	sw["gaps"] = gaps
-	var evs := run(s, int(8.0 / Rules.DT))
+	var evs := run_held(s, int(8.0 / Rules.DT))
 	var hits := Kit.of(evs, "ai_sweep_hit")
 	t.check(hits.filter(func(e: Dictionary) -> bool: return int(e["id"]) == 1).size() == 1, "the fighter in its path: hit once")
 	t.check(hits.filter(func(e: Dictionary) -> bool: return int(e["id"]) == 2).is_empty(), "the one in its gap: spared")
@@ -321,7 +333,7 @@ func test_sweeps_spare_the_gap_and_hit_once() -> void:
 	var band: PackedFloat32Array = bar["gaps"]
 	band[0] = 16.5  # beyond both fighters
 	bar["gaps"] = band
-	evs = run(l, int(8.0 / Rules.DT))
+	evs = run_held(l, int(8.0 / Rules.DT))
 	hits = Kit.of(evs, "ai_sweep_hit")
 	t.check(hits.filter(func(e: Dictionary) -> bool: return int(e["id"]) == 1).size() == 1
 		and hits.filter(func(e: Dictionary) -> bool: return int(e["id"]) == 2).size() == 1,
@@ -352,9 +364,9 @@ func test_overheat_is_the_opening() -> void:
 	t.check(big > little * 5.0, "does full damage (%.1f, against %.1f guarded)" % [big, little])
 	evs = until_event(s, "ai_reboot", int(ai.overheat / Rules.DT) + 2)[1]
 	var rebooting := ai.act == AiBoss.Act.REBOOT and not ai.is_stunned()
-	run(s, int(Rules.AI_REBOOT_TIME / Rules.DT) + 1)
-	t.check(not Kit.of(evs, "ai_reboot").is_empty() and rebooting and ai.act == AiBoss.Act.IDLE,
-		"then it Reboots, guarded again, and rests before its next Pattern")
+	var after := run(s, int(Rules.AI_REBOOT_TIME / Rules.DT) + 1)
+	t.check(not Kit.of(evs, "ai_reboot").is_empty() and rebooting and ai.act == AiBoss.Act.TELEGRAPH
+		and Kit.of(after, "ai_telegraph").size() == 1, "then it Reboots, guarded again, and goes straight on to its next Telegraph")
 	t.done()
 
 
@@ -483,7 +495,7 @@ func test_shots_stay_in_their_pool() -> void:
 	ai.begin_pattern(s, AiBoss.Pattern.SPIRAL)
 	var most := 0
 	for k in int(12.0 / Rules.DT):
-		s.step({})
+		run_held(s, 1)
 		most = maxi(most, ai.shot_count())
 	t.check(ai.shot_kind.size() == Rules.AI_SHOT_MAX and most <= Rules.AI_SHOT_MAX,
 		"never more than %d in flight (at most %d)" % [Rules.AI_SHOT_MAX, most])
@@ -575,4 +587,426 @@ func test_boss_view_draws_the_ai() -> void:
 	t.check(v.visible and v.get_child_count() > 3, "drawn")
 	t.check(v is AiBossView, "by its own view")
 	v.free()
+	t.done()
+
+
+## The moments of every Taunt in evs, in order.
+static func taunts_of(evs: Array) -> Array[String]:
+	var out: Array[String] = []
+	for ev: Dictionary in Kit.of(evs, "ai_taunt"):
+		out.append(String(ev["m"]))
+	return out
+
+
+func test_phase_interludes_taunt_and_keep_play_going() -> void:
+	print("ai: a new phase opens with a short Interlude: a Taunt typed while a light, telegraphed sprinkle keeps going")
+	var s := ai_sim([Vector3(-4, 0, 5), Vector3(4, 0, 5)])
+	var ai := ai_of(s)
+	ai.begin_pattern(s, AiBoss.Pattern.FAN)
+	run(s, 10)
+	ai.take_damage(s, s.fighters[1], ai.max_health * (1.0 - Rules.AI_PHASE_AT[0]) / Rules.AI_GUARD_MULT + 1.0)
+	t.check(ai.phase == 2 and ai.act == AiBoss.Act.TELEGRAPH, "phase 2 in the middle of a Telegraph: the fan goes on")
+	var res := until_event(s, "ai_interlude", 400)
+	var evs: Array = res[1]
+	t.check(ai.act == AiBoss.Act.INTERLUDE and not Kit.of(evs, "ai_fire").is_empty(), "once the fan is fired: its Interlude")
+	var said := Kit.of(evs, "ai_taunt").filter(func(e: Dictionary) -> bool: return String(e["m"]) == "phase2")
+	var line := Rules.ai_taunt_text("phase2", int(said[0]["n"]), "", 4) if said.size() == 1 else ""
+	t.check(line != "" and String(ai.taunt[0]) == "phase2", "with its phase 2 Taunt: \"%s\"" % line)
+	t.check(Rules.AI_INTERLUDE_TIME >= 1.5 and Rules.AI_INTERLUDE_TIME <= 2.5, "short (%.1f s)" % Rules.AI_INTERLUDE_TIME)
+	# Its sprinkle: nothing during its own Telegraph, then a light one.
+	var serial := ai._serial
+	run(s, int(Rules.AI_INTERLUDE_WARN / Rules.DT) - 1)
+	t.check(ai._serial == serial and ai.act == AiBoss.Act.INTERLUDE, "nothing fired in its first %.1f s (its Telegraph)" % Rules.AI_INTERLUDE_WARN)
+	var ticks := int(Rules.AI_INTERLUDE_WARN / Rules.DT) - 1
+	evs = []
+	while ai.act == AiBoss.Act.INTERLUDE and ticks < 200:
+		s.step({})
+		evs.append_array(s.events)
+		ticks += 1
+	var sprinkled := ai._serial - serial
+	t.check(sprinkled > 0 and sprinkled <= Rules.AI_INTERLUDE_SHOTS * 4, "then a light sprinkle (%d glyphs)" % sprinkled)
+	t.check(absf(float(ticks) * Rules.DT - Rules.AI_INTERLUDE_TIME) < Rules.DT * 1.5 and ai.act == AiBoss.Act.TELEGRAPH
+		and Kit.of(evs, "ai_telegraph").size() == 1, "and after %.1f s its next Pattern's Telegraph" % (ticks * Rules.DT))
+	# Phase 3 reached during an Overheat: the opening is not cut short.
+	var o := ai_sim([Vector3(0, 0, 4)])
+	var oai := ai_of(o)
+	oai.phase = 2
+	oai.health = oai.max_health * 0.5
+	oai.begin_pattern(o, AiBoss.Pattern.LOCK)
+	oai.act = AiBoss.Act.FIRE
+	oai.fired = oai.targets.size() * oai.lock_each
+	o.step({})
+	t.check(oai.act == AiBoss.Act.OVERHEAT, "Overheated")
+	oai.take_damage(o, o.fighters[1], oai.health - oai.max_health * Rules.AI_PHASE_AT[1] + 1.0)
+	t.check(oai.phase == 3 and oai.act == AiBoss.Act.OVERHEAT, "phase 3 while it Overheats: it stays Overheated")
+	evs = until_event(o, "ai_interlude", 400)[1]
+	var order := taunts_of(evs)
+	t.check(not Kit.of(evs, "ai_reboot").is_empty() and order.has("reboot") and order.back() == "phase3",
+		"the Interlude comes after its Reboot (%s)" % str(order))
+	t.done()
+
+
+func test_taunts_are_deterministic_and_resolve() -> void:
+	print("ai: two runs of the same fight say the same Taunts, every one a real line")
+	var said: Array[String] = []
+	var heard := 0
+	for run_no in 2:
+		var m := MatchSim.new()
+		var entries: Array = []
+		var animals := ["panda", "duck", "tiger", "rabbit"]
+		for k in 4:
+			entries.append({"id": k + 1, "animal": animals[k]})
+		m.setup(entries, "", false, false, 91, false, 3, false, false, "ai")
+		var brains := {}
+		for k in 4:
+			brains[k + 1] = BotBrain.new(900 + k)
+		var seen := ""
+		for k in 100 * Rules.TICK_RATE:
+			var inputs := {}
+			for id: int in brains:
+				inputs[id] = (brains[id] as BotBrain).think_in_sim(m.sim, id)
+			m.step(inputs)
+			for ev: Dictionary in m.events:
+				if String(ev["t"]) != "ai_taunt":
+					continue
+				seen += "%s:%d;" % [String(ev["m"]), int(ev["n"])]
+				if Rules.ai_taunt_text(String(ev["m"]), int(ev["n"]), String(ev["a"]), int(ev["pool"])) != "":
+					heard += 1
+			if m.finished:
+				break
+		said.append(seen)
+	var count := said[0].count(";")
+	t.check(said[0] == said[1] and count >= 4, "the same %d Taunts both times (%s)" % [count, said[0].left(120)])
+	t.check(heard == count * 2, "every one names a line that exists")
+	t.done()
+
+
+func test_taunts_at_their_moments() -> void:
+	print("ai: it taunts a Lock-on hit, an Overheat, a Reboot, a Ring-out, the last Stock, low health and both defeats")
+	var s := ai_sim([Vector3(0, 0, 4)], ["panda"])
+	var ai := ai_of(s)
+	ai.begin_pattern(s, AiBoss.Pattern.LOCK)
+	var evs: Array = until_event(s, "ai_reboot", 600)[1]
+	var order := taunts_of(evs)
+	t.check(order.size() >= 2 and (order[0] == "lock_hit" or order[0] == "panda"), "its Lock-on hits: a Taunt (%s)" % str(order))
+	t.check(order.has("overheat") and order.back() == "reboot", "an Overheat and a Reboot too")
+	var p := ai_sim([Vector3(0, 0, 4)], ["duck"])
+	ai_of(p).begin_pattern(p, AiBoss.Pattern.LOCK)
+	order = taunts_of(parry_run(p, 240))
+	t.check(order.size() >= 1 and (order[0] == "parry_lock" or order[0] == "duck"), "its Lock-on Parried back (%s)" % str(order))
+	# Ring-outs: the pool paying, its last Stock, and nobody left.
+	for pool in [3, 1, 0]:
+		var r := ai_sim([Vector3(0, 0, 4)], ["tiger"])
+		r.team_stocks = pool
+		var f: Fighter = r.fighters[1]
+		f.pos = Vector3(0, 0, r.arena_radius + 1.0)
+		order = taunts_of(until_event(r, "ringout", 300)[1])
+		var want: Array = [["ringout", "stock", "tiger"], ["pool_out"], ["wiped"]][[3, 1, 0].find(pool)]
+		t.check(not order.is_empty() and want.has(order.back()) and order.size() <= 2,
+			"a Ring-out with %d Stocks in the pool: %s" % [pool, str(order)])
+	# Low health, then its defeat.
+	var d := ai_sim([Vector3(0, 0, 4)])
+	var dai := ai_of(d)
+	dai.health = dai.max_health * (Rules.AI_LOW_HEALTH + 0.01)
+	dai.take_damage(d, d.fighters[1], dai.max_health * 0.02 / Rules.AI_GUARD_MULT)
+	order = taunts_of(d.events)
+	t.check(order.has("low"), "low on health (%s)" % str(order))
+	d.events.clear()
+	dai.take_damage(d, d.fighters[1], 99999.0)
+	t.check(taunts_of(d.events) == ["defeat"], "and Defeated: a last line")
+	t.done()
+
+
+func test_taunt_lines_fit() -> void:
+	print("ai: several lines for every moment, short enough for its terminal, one for every animal")
+	var longest := ""
+	for animal: String in Rules.ANIMALS:
+		var title := String(Rules.ANIMALS[animal]["title"])
+		if title.length() > longest.length():
+			longest = animal
+	var worst := 0
+	for m: String in Rules.AI_TAUNTS:
+		var lines: Array = Rules.AI_TAUNTS[m]
+		t.check(lines.size() >= 3, "%s: %d lines" % [m, lines.size()])
+		for n in lines.size():
+			worst = maxi(worst, Rules.ai_taunt_text(m, n, longest, 4).length())
+	for animal: String in Rules.ANIMALS:
+		t.check(Rules.AI_TAUNTS_ANIMAL.has(animal), "a line about %s" % animal)
+	for animal: String in Rules.AI_TAUNTS_ANIMAL:
+		for n in (Rules.AI_TAUNTS_ANIMAL[animal] as Array).size():
+			worst = maxi(worst, Rules.ai_taunt_text(animal, n, animal, 4).length())
+	t.check(worst <= 64, "the longest is %d characters" % worst)
+	for m: String in ["phase2", "phase3", "ringout", "stock", "pool_out", "lock_hit", "parry_lock", "overheat", "reboot",
+			"low", "defeat", "wiped"]:
+		t.check(Rules.AI_TAUNTS.has(m), "it has lines for %s" % m)
+	t.check(not Rules.ai_taunt_text("overheat", 0, "", 4).contains("{"), "placeholders are filled in")
+	t.done()
+
+
+func test_faster_shots_leave_room() -> void:
+	print("ai: its shots and sweeps are quicker, but every gap is still passable")
+	var heavy: Dictionary = Rules.ARCHETYPES["heavy"]
+	var medium: Dictionary = Rules.ARCHETYPES["medium"]
+	var hr := float(heavy["radius"])
+	var hs := float(heavy["speed"])
+	var top := Rules.AI_PHASE_SPEED[2]
+	t.check(Rules.AI_GLYPH_SPEED >= 6.0 and Rules.AI_COMMAND_SPEED >= 11.0 and Rules.AI_LOCK_SPEED >= 7.5,
+		"quicker: glyphs %.1f, commands %.1f, Lock-on %.1f m/s" % [Rules.AI_GLYPH_SPEED, Rules.AI_COMMAND_SPEED, Rules.AI_LOCK_SPEED])
+	for g: Array in [["scan gap", Rules.AI_SCAN_GAP], ["wall lane", Rules.AI_WALL_LANE], ["loading bar's band", Rules.AI_LOAD_GAP]]:
+		t.check(float(g[1]) - 2.0 * hr >= 2.0, "a %s leaves %.1f m of room round a heavy fighter" % [g[0], float(g[1]) - 2.0 * hr])
+	var pass_time := (2.0 * Rules.AI_SCAN_HALF + 2.0 * hr) / (Rules.AI_SCAN_SPEED * top + Rules.DODGE_SPEED)
+	t.check(pass_time <= Rules.DODGE_TIME * 0.6, "a Dodge into a phase 3 scan line is through it in %.2f s" % pass_time)
+	var step := deg_to_rad(Rules.AI_FAN_SPREAD_DEG) / float(Rules.AI_FAN_SHOTS - 1)
+	var between := 2.0 * Rules.AI_BOT_RANGE * sin(step * 0.5) - 2.0 * Rules.AI_GLYPH_RADIUS
+	t.check(between >= 2.0 * float(medium["radius"]), "a fan leaves %.2f m between glyphs at %.0f m" % [between, Rules.AI_BOT_RANGE])
+	var volley := Rules.AI_VOLLEY_LOCK * Rules.AI_PHASE_TELEGRAPH[2] + (Rules.AI_BOT_RANGE - Rules.AI_MUZZLE) / (Rules.AI_COMMAND_SPEED * top)
+	t.check(volley * hs >= Rules.AI_COMMAND_RADIUS + hr + 0.3, "a heavy fighter steps out of a locked volley (%.2f s)" % volley)
+	var wall_at := Rules.AI_WALL_TELEGRAPH * Rules.AI_PHASE_TELEGRAPH[2] + (Rules.AI_BOT_RANGE - Rules.AI_BODY_RADIUS
+		- hr) / (Rules.AI_WALL_SPEED * top)
+	t.check(wall_at >= 2.6, "the wall reaches a fighter %.0f m out after %.1f s, time to find a lane" % [Rules.AI_BOT_RANGE, wall_at])
+	# In the simulation: a Dodge through a phase 3 scan line.
+	var s := ai_sim([Vector3(0, 0, 2)])
+	var ai := ai_of(s)
+	ai.phase = 3
+	ai.begin_pattern(s, AiBoss.Pattern.SCAN)
+	ai.sweeps.resize(1)  # only the line from its screen
+	var sw: Dictionary = ai.sweeps[0]
+	var gaps: PackedFloat32Array = sw["gaps"]
+	gaps[0] = 12.0
+	sw["gaps"] = gaps
+	var f: Fighter = s.fighters[1]
+	var dodged := false
+	var evs: Array = []
+	for k in int(6.0 / Rules.DT):
+		var inputs := {}
+		var n: Vector2 = sw["n"]
+		var ahead := Vector2(f.pos.x, f.pos.z).dot(n) - float(sw["at"]) - float(sw["half"]) - f.stat("radius")
+		if not dodged and float(sw["warn"]) <= 0.0 and ahead < float(sw["speed"]) * Rules.DT * 2.5:
+			inputs[1] = Kit.frame(-n, -n, true)
+			dodged = true
+		evs.append_array(run_held(s, 1, inputs))
+	t.check(dodged and Kit.of(evs, "ai_sweep_hit").is_empty(), "rolled through it untouched")
+	t.done()
+
+
+func test_no_long_breaks() -> void:
+	print("ai: short rests; outside an Overheat there is never long with nothing to read or dodge")
+	t.check(Rules.AI_PHASE_REST.max() <= 0.5 and Rules.AI_FIRST_REST <= 1.0 and Rules.AI_REBOOT_TIME <= 1.0,
+		"rests %s, first %.1f s, Reboot %.1f s" % [str(Rules.AI_PHASE_REST), Rules.AI_FIRST_REST, Rules.AI_REBOOT_TIME])
+	t.check(Rules.AI_OVERHEAT_TIME >= 3.5 and Rules.AI_OVERHEAT_TIME + Rules.AI_OVERHEAT_BONUS >= 5.0,
+		"an Overheat is still an opening (%.1f s, %.1f s if every Lock-on came back)" % [Rules.AI_OVERHEAT_TIME,
+			Rules.AI_OVERHEAT_TIME + Rules.AI_OVERHEAT_BONUS])
+	var m := MatchSim.new()
+	var entries: Array = []
+	for k in 4:
+		entries.append({"id": k + 1, "animal": ["crane", "bear", "monkey", "frog"][k]})
+	m.setup(entries, "", false, false, 55, false, 3, false, false, "ai")
+	var brains := {}
+	for k in 4:
+		brains[k + 1] = BotBrain.new(500 + k)
+	var quiet := 0.0
+	var most := 0.0
+	var fight := 0.0
+	var interludes := 0
+	while fight < 120.0 and not m.finished:
+		var inputs := {}
+		for id: int in brains:
+			inputs[id] = (brains[id] as BotBrain).think_in_sim(m.sim, id)
+		m.step(inputs)
+		interludes += Kit.of(m.events, "ai_interlude").size()
+		if m.sim.phase != RoundSim.Phase.FIGHT:
+			continue
+		fight += Rules.DT
+		var ai := ai_of(m.sim)
+		var calm := ai.act in [AiBoss.Act.IDLE, AiBoss.Act.REBOOT] and ai.shot_count() == 0 and ai.sweeps.is_empty()
+		quiet = quiet + Rules.DT if calm else 0.0
+		most = maxf(most, quiet)
+	t.check(most <= 1.0 + Rules.DT, "in %.0f s of a 4-bot fight, at most %.2f s with nothing on" % [fight, most])
+	t.check(interludes >= 1, "and its phase Interludes come along (%d)" % interludes)
+	t.done()
+
+
+func test_lock_on_fires_on_a_beat_more_every_phase() -> void:
+	print("ai: its Lock-on fires on a beat, more shots at each fighter every phase (1, 3, 5, then 10 in its Rage)")
+	for phase in [1, 2, 3, Rules.AI_RAGE_PHASE]:
+		var s := ai_sim([Vector3(-4, 0, 4), Vector3(4, 0, 4)])
+		var ai := ai_of(s)
+		ai.phase = phase
+		ai.begin_pattern(s, AiBoss.Pattern.LOCK)
+		var each: int = Rules.AI_LOCK_SHOTS[phase - 1]
+		t.check(ai.lock_each == each, "phase %d: %d shots at each" % [phase, each])
+		until_event(s, "ai_fire", 300)
+		var fired_at := {}  # serial -> tick
+		var who := {1: 0, 2: 0}
+		var tick := 0
+		while ai.act == AiBoss.Act.FIRE and tick < 1200:
+			for i in Rules.AI_SHOT_MAX:
+				if ai.shot_kind[i] == AiBoss.Shot.LOCK and not fired_at.has(ai.shot_serial[i]):
+					fired_at[ai.shot_serial[i]] = tick
+					who[ai.shot_who[i]] = int(who[ai.shot_who[i]]) + 1
+			for id: int in s.fighters:
+				(s.fighters[id] as Fighter).respawn_protection = 1.0  # only its firing counts here
+			s.step({})
+			tick += 1
+		t.check(int(who[1]) == each and int(who[2]) == each, "phase %d: %d and %d shots" % [phase, who[1], who[2]])
+		if each > 1:
+			var ticks: Array = fired_at.values()
+			ticks.sort()
+			var beat := float(ticks[2] - ticks[0]) * Rules.DT
+			t.check(absf(beat - Rules.AI_LOCK_BEAT[phase - 1]) < Rules.DT * 1.5,
+				"phase %d: one at each every %.2f s" % [phase, beat])
+	t.done()
+
+
+func test_parrying_every_lock_on_shot_sends_them_all_back() -> void:
+	print("ai: Parrying each Lock-on shot in turn sends every one back, for a longer Overheat")
+	var s := ai_sim([Vector3(0, 0, 4)])
+	var ai := ai_of(s)
+	ai.phase = 3
+	ai.health = ai.max_health * 0.3
+	ai.begin_pattern(s, AiBoss.Pattern.LOCK)
+	var before := ai.health
+	var evs: Array = []
+	for k in 600:
+		evs.append_array(parry_run(s, 1))
+		if ai.act == AiBoss.Act.OVERHEAT:
+			break
+	evs.append_array(run(s, int(1.5 / Rules.DT)))  # the last ones fly home (it is still Overheated)
+	var back := Kit.of(evs, "boss_hit").filter(func(e: Dictionary) -> bool: return bool(e.get("lock", false)))
+	t.check(Kit.of(evs, "ai_shot_hit").is_empty(), "no shot gets through")
+	t.check(back.size() == Rules.AI_LOCK_SHOTS[2], "all %d come back (%d)" % [Rules.AI_LOCK_SHOTS[2], back.size()])
+	t.check(is_equal_approx(before - ai.health, Rules.AI_LOCK_RETURN_DAMAGE[2] * Rules.AI_LOCK_SHOTS[2]),
+		"for %.0f each" % Rules.AI_LOCK_RETURN_DAMAGE[2])
+	t.check(ai.act == AiBoss.Act.OVERHEAT and ai.overheat > Rules.AI_OVERHEAT_TIME, "a perfect Lock-on: the longer Overheat")
+	t.done()
+
+
+func test_its_rage_opens_with_the_big_lock_on() -> void:
+	print("ai: below 20% of its health it Rages: an Interlude, then straight into a 10-shot Lock-on")
+	var s := ai_sim([Vector3(-3, 0, 5), Vector3(3, 0, 5)])
+	var ai := ai_of(s)
+	ai.phase = 3
+	ai.health = ai.max_health * Rules.AI_PHASE_AT[2] + 1.0
+	ai.rest = 0.1
+	ai.take_damage(s, s.fighters[1], 2.0 / Rules.AI_GUARD_MULT)
+	t.check(ai.phase == Rules.AI_RAGE_PHASE and ai.is_raging(), "Rage (phase %d)" % ai.phase)
+	var evs: Array = until_event(s, "ai_telegraph", 600)[1]
+	t.check(not Kit.of(evs, "ai_interlude").is_empty(), "after its Interlude")
+	var said := Kit.of(evs, "ai_taunt").filter(func(e: Dictionary) -> bool: return String(e["m"]) == "phase4")
+	t.check(said.size() == 1, "with a Rage Taunt")
+	var tel := Kit.of(evs, "ai_telegraph")
+	t.check(not tel.is_empty() and int(tel[0]["p"]) == AiBoss.Pattern.LOCK and int(tel[0]["n"]) == Rules.AI_LOCK_SHOTS[3],
+		"its first Pattern is the Lock-on, %d at each" % Rules.AI_LOCK_SHOTS[3])
+	t.done()
+
+
+func test_a_hit_at_zero_balance_is_a_smash() -> void:
+	print("ai: its hit on a fighter already at zero Balance is a Smash: flung far, no Recovery")
+	var speeds: Array[float] = []
+	var smashed: Array[bool] = []
+	for balance in [Rules.BALANCE_MAX, 0.0]:
+		var s := ai_sim([Vector3(0, 0, 0)])
+		var ai := ai_of(s)
+		var f: Fighter = s.fighters[1]
+		ai.begin_pattern(s, AiBoss.Pattern.LOCK)
+		var hit: Array = []
+		for k in 400:
+			f.balance = balance  # held there, as if just hit (no Balance coming back)
+			f.since_hit = 0.0
+			s.step({})
+			hit = Kit.of(s.events, "ai_shot_hit")
+			if not hit.is_empty():
+				break
+		speeds.append(Vector2(f.vel.x, f.vel.z).length())
+		smashed.append(hit.size() == 1 and bool(hit[0]["smash"]) and f.recovery_time >= Rules.RECOVERY_SPENT)
+	t.check(not smashed[0] and smashed[1], "steady: a hard hit; at zero: a Smash")
+	t.check(speeds[1] > speeds[0] * 1.5, "flung %.1f m/s (steady %.1f)" % [speeds[1], speeds[0]])
+	# Two missed Lock-on shots drain a fighter: the next is a Smash.
+	t.check(Rules.AI_LOCK_DRAIN * 2.0 >= Rules.BALANCE_MAX, "two misses drain all %.0f Balance" % Rules.BALANCE_MAX)
+	t.done()
+
+
+func test_a_lock_on_shot_passes_a_fighter_still_flying() -> void:
+	print("ai: a Lock-on shot passes its fighter while it is still flying from a hit, so misses do not chain")
+	var landed: Array[bool] = []
+	for flying in [false, true]:
+		var s := ai_sim([Vector3(0, 0, 4)])
+		var ai := ai_of(s)
+		var f: Fighter = s.fighters[1]
+		if flying:
+			f.launch(Vector3(10.0, 0.0, 0.0))  # sliding off from a hit, on the floor
+		ai._spawn(AiBoss.Shot.LOCK, Vector2(f.pos.x, f.pos.z - 0.3), Vector2(0, 8), 1)
+		var evs := run(s, 3)
+		t.check(not flying or f.state == Fighter.State.KNOCKBACK, "still sliding as the shot passes")
+		landed.append(not Kit.of(evs, "ai_shot_hit").is_empty())
+	t.check(landed[0], "on its feet it is hit")
+	t.check(not landed[1], "flying from a hit, the shot passes it")
+	t.done()
+
+
+func test_its_floor_is_deleted_phase_by_phase() -> void:
+	print("ai: each phase deletes a ring of its floor: warned, then the rim crumbles in")
+	var s := ai_sim([Vector3(0, 0, 0), Vector3(0, 0, 17)])
+	var ai := ai_of(s)
+	t.check(is_equal_approx(s.arena_radius, Rules.AI_FLOOR[0]), "it starts at %.1f m" % s.arena_radius)
+	ai.take_damage(s, s.fighters[1], ai.max_health * (1.0 - Rules.AI_PHASE_AT[0]) / Rules.AI_GUARD_MULT + 1.0)
+	var evs := run(s, 1)
+	var warn := Kit.of(evs, "boss_floor")
+	t.check(warn.size() == 1 and is_equal_approx(float(warn[0]["r"]), Rules.AI_FLOOR[1]), "phase 2: a warning")
+	run(s, int(Rules.BOSS_FLOOR_WARN / Rules.DT) - 2)
+	t.check(is_equal_approx(s.arena_radius, Rules.AI_FLOOR[0]), "nothing goes during the warning")
+	var shrink := (Rules.AI_FLOOR[0] - Rules.AI_FLOOR[1]) / Rules.BOSS_FLOOR_SHRINK_SPEED
+	evs = run(s, int((shrink + 2.0) / Rules.DT))
+	t.check(is_equal_approx(s.arena_radius, Rules.AI_FLOOR[1]), "then it crumbles in to %.1f m" % s.arena_radius)
+	t.check(not Kit.of(evs, "ringout").filter(func(e: Dictionary) -> bool: return int(e["id"]) == 2).is_empty(),
+		"a fighter left out at the old rim falls")
+	t.check((s.fighters[1] as Fighter).is_in(), "the one in the middle stands")
+	t.check(Rules.AI_FLOOR.size() == Rules.AI_RAGE_PHASE and Rules.AI_FLOOR[Rules.AI_RAGE_PHASE - 1]
+		>= -Rules.AI_START.y + Rules.AI_BODY_RADIUS * 0.5 and Rules.AI_FLOOR[Rules.AI_RAGE_PHASE - 1]
+		> Rules.BOSS_SPAWN_Z + 3.0, "its last floor still holds it and the spawns")
+	t.done()
+
+
+func test_a_lock_on_keeps_its_numbers_through_a_new_phase() -> void:
+	print("ai: a Lock-on keeps its shots, beat and damage when a phase starts in the middle of it")
+	var s := ai_sim([Vector3(0, 0, 4)])
+	var ai := ai_of(s)
+	ai.phase = 3
+	ai.health = ai.max_health * Rules.AI_PHASE_AT[2] + 5.0
+	ai.begin_pattern(s, AiBoss.Pattern.LOCK)
+	until_event(s, "ai_fire", 300)
+	ai.take_damage(s, s.fighters[1], 10.0 / Rules.AI_GUARD_MULT)
+	t.check(ai.is_raging(), "Rage, mid-Lock-on")
+	t.check(ai.lock_each == Rules.AI_LOCK_SHOTS[2] and is_equal_approx(ai.lock_beat, Rules.AI_LOCK_BEAT[2])
+		and is_equal_approx(ai.lock_damage, Rules.AI_LOCK_RETURN_DAMAGE[2]), "still phase 3's Lock-on")
+	for k in 600:
+		s.step({})
+		if ai.act == AiBoss.Act.OVERHEAT:
+			break
+	t.check(ai.act == AiBoss.Act.OVERHEAT and ai.lock_sent == Rules.AI_LOCK_SHOTS[2], "%d shots, as it began" % ai.lock_sent)
+	t.done()
+
+
+func test_the_loading_bar_band_stays_on_the_floor() -> void:
+	print("ai: the loading bar's safe band stays on the floor all along its turn, even on Rage's small floor")
+	for phase in [3, Rules.AI_RAGE_PHASE]:
+		var s := ai_sim([Vector3(0, 0, 4)])
+		var ai := ai_of(s)
+		ai.phase = phase
+		s.arena_radius = Rules.AI_FLOOR[phase - 1]
+		var side := sqrt(s.arena_radius * s.arena_radius - Rules.AI_START.length_squared())
+		var worst := 0.0
+		for k in 40:
+			ai.sweeps.clear()
+			ai._add_load(s, 1.0)
+			var gaps: PackedFloat32Array = ai.sweeps[0]["gaps"]
+			worst = maxf(worst, gaps[0] + gaps[1])
+		t.check(worst <= side + 0.01, "phase %d: band out to %.1f m, the floor %.1f m to its side" % [phase, worst, side])
+	t.done()
+
+
+func test_its_floors_start_at_its_arena() -> void:
+	print("ai and boar: each Boss's first floor is its arena's radius, so nothing crumbles at the start")
+	t.check(is_equal_approx(Rules.AI_FLOOR[0], float(Rules.BOSSES["ai"]["radius"])), "the AI's")
+	t.check(is_equal_approx(Rules.BOAR_FLOOR[0], float(Rules.BOSSES["boar"]["radius"])), "the boar's")
 	t.done()

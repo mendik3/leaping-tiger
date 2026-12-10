@@ -10,6 +10,7 @@ LAO-9000, the Giant AI (Boss Rush's second Boss), fires Patterns of many slow sh
 - **Every choice comes from the Boss's seeded RNG** (`Boss.seed_with`); timings are ticks of `act_time`, never a clock.
 - **Telegraph first.** Every Pattern has a Telegraph (`Act.TELEGRAPH`, and each sweep's `warn`) before any shot is fired or sweep is live; the snapshot carries it so every client shows it.
 - **The snapshot** (`AiBoss.to_snapshot`) flattens the live shots into one `PackedFloat32Array` (serial, kind, position, velocity, who) and copies the sweeps without their `struck` sets; the client follows each shot by its serial between snapshots.
+- **Taunts are the simulation's too.** Which line the AI says (at a phase Interlude, a Ring-out, its Lock-on, an Overheat...) comes from a second seeded RNG of its own, so what it says never changes which Patterns it fires; it hears a tick's Ring-outs and result through `Boss.after_step`. The `"ai_taunt"` event names the line and is shown only once confirmed (`RollbackSession.CONFIRMED_ONLY`), as it often gloats over a Ring-out; the snapshot carries the latest one so the Interlude's line is typed on its screen.
 - **The opening speech holds the countdown** (`Boss.intro_time`, `RoundSim.countdown_time`). Skipping it is decided in the simulation from inputs (every human player pressing Swing or Parry, `RoundSim.skip_votes`), so every peer starts the fight on the same tick.
 
 ## Considered Options

@@ -904,6 +904,13 @@ const BOSS_TEAM_STOCKS := 4
 const BOSS_SPAWN_Z := 7.0
 const BOSS_SPAWN_SPACING := 2.4
 const BOSS_START := Vector2(0.0, -6.0)
+## A Boss's own hit on a fighter already at zero Balance is a Smash, as a
+## fighter's strike would be (SMASH_MULT, SMASH_LIFT, no Recovery).
+## The crumbling rim: as a Boss's health falls, its arena's floor shrinks in
+## steps (each Boss's *_FLOOR radii), the rim crumbling inward at
+## BOSS_FLOOR_SHRINK_SPEED m/s after BOSS_FLOOR_WARN seconds of warning.
+const BOSS_FLOOR_WARN := 1.5
+const BOSS_FLOOR_SHRINK_SPEED := 0.6
 
 # Bamboo Grove shrine (grove_shrine): the boar's arena. Solid cut-bamboo stumps
 # stand well apart round the outer ring, clear of the spawns. A boar that rams
@@ -930,6 +937,11 @@ const STUMP_SPAWN_CLEARANCE := 2.0
 ## Its health is BOAR_HEALTH plus BOAR_HEALTH_PER_FIGHTER for every fighter.
 const BOAR_HEALTH := 300.0
 const BOAR_HEALTH_PER_FIGHTER := 200.0
+## Its arena's floor radius by how much health it has left: BOAR_FLOOR[0] to
+## start, BOAR_FLOOR[k] once below BOAR_FLOOR_AT[k - 1] of its health. The
+## smallest still clears every Stump.
+const BOAR_FLOOR_AT: Array[float] = [0.66, 0.33]
+const BOAR_FLOOR: Array[float] = [15.0, 14.0, 13.0]
 ## The boar is drawn this many times its model's size (the "heavy brute"
 ## model is about 1.97 m wide, 3.81 m nose to tail and 3.2 m tall, so about
 ## 3 m by 5.7 m by 4.8 m in the game). Its body below is sized to match.
@@ -985,10 +997,10 @@ const BOAR_BACKOFF_SPEED := 2.5
 ## a medium fighter at full Balance (more the lower its Balance), lifted
 ## BOAR_HIT_LIFT of that, losing BOAR_HIT_DRAIN Balance. A skid hits at the
 ## share of its speed it has left, and not at all below BOAR_HIT_MIN_SPEED.
-const BOAR_HIT_KNOCK := 15.0
+const BOAR_HIT_KNOCK := 18.0
 const BOAR_HIT_SIDE := 0.6
 const BOAR_HIT_LIFT := 0.35
-const BOAR_HIT_DRAIN := 40.0
+const BOAR_HIT_DRAIN := 45.0
 const BOAR_HIT_MIN_SPEED := 4.0
 ## Damage. A strike deals what it would drain from a fighter's Balance
 ## (DRAIN_MIN..DRAIN_MAX by charge, times the move's drain), a Shockwave its
@@ -996,6 +1008,68 @@ const BOAR_HIT_MIN_SPEED := 4.0
 ## BOAR_GUARD_MULT (its hide shrugs most of it off).
 const BOAR_GUARD_MULT := 0.1
 const BOAR_STUN_DAMAGE_MULT := 1.0
+## Its moves: after each rest it Ground Pounds BOAR_POUND_CHANCE of the time
+## (BOAR_RAGE_POUND_CHANCE in its Rage), else it charges; a charge's wind-up
+## is a Feint BOAR_FEINT_CHANCE of the time.
+const BOAR_POUND_CHANCE := 0.3
+const BOAR_RAGE_POUND_CHANCE := 0.35
+const BOAR_FEINT_CHANCE := 0.25
+## Ground Pound: it rears up for BOAR_POUND_WINDUP (BOAR_RAGE_POUND_WINDUP in
+## its Rage; the Telegraph), slams down, and stands BOAR_POUND_RECOVER. The
+## slam sends Quake rings out from it at BOAR_RING_SPEED m/s across the whole
+## floor (BOAR_RAGE_RINGS of them, BOAR_RING_GAP s apart, in its Rage), each
+## BOAR_RING_HALF deep. A ring hits a fighter on the ground once (knocked
+## outward at BOAR_RING_KNOCK, lifted BOAR_RING_LIFT, losing BOAR_RING_DRAIN);
+## a Dodge, or anyone higher than BOAR_RING_HEIGHT, passes over it. It
+## catches a fighter by its centre plus BOAR_RING_FOOT of its radius, so a
+## Dodge rolled into the ring clears it easily (rolled away, the ring catches
+## up once it ends). The gap between rings leaves time for a Dodge to come off
+## cooldown.
+const BOAR_POUND_WINDUP := 1.1
+const BOAR_RAGE_POUND_WINDUP := 0.85
+const BOAR_POUND_RECOVER := 0.7
+const BOAR_RING_SPEED := 8.0
+const BOAR_RING_FOOT := 0.3
+const BOAR_RING_HALF := 0.35
+const BOAR_RING_HEIGHT := 0.35
+const BOAR_RING_KNOCK := 11.0
+const BOAR_RING_LIFT := 0.5
+const BOAR_RING_DRAIN := 25.0
+const BOAR_RAGE_RINGS := 3
+const BOAR_RING_GAP := 1.15
+## Feint: at the end of its wind-up it lurches BOAR_FEINT_TIME at
+## BOAR_FEINT_SPEED m/s (harmless) and stops, then winds up again at once for
+## only BOAR_FEINT_WINDUP, at whoever it picks now.
+const BOAR_FEINT_TIME := 0.3
+const BOAR_FEINT_SPEED := 6.0
+const BOAR_FEINT_WINDUP := 0.8
+## Rage (glossary): below BOAR_RAGE_AT of its health. Each charge is a
+## Rampage of BOAR_RAMPAGE_CHARGES in a row: after a skid at the edge it winds
+## up again at once for BOAR_RAMPAGE_WINDUP (a Crash ends it). Each wind-up it
+## flings BOAR_MUD_GLOBS globs of mud at fighters, landing BOAR_MUD_FLIGHT s
+## later where they stood (their landing spot is the Telegraph): a fighter
+## there is hit (BOAR_MUD_KNOCK, BOAR_MUD_DRAIN), and a Mud puddle of
+## BOAR_MUD_RADIUS stays BOAR_MUD_TIME s (at most BOAR_MUD_MAX), slowing every
+## fighter on it as cheese does (CHEESE_SLOW_MULT) for BOAR_MUD_SLOW_TIME after.
+## Stunned in its Rage it shakes it off after BOAR_RAGE_STUN_TIME.
+const BOAR_RAGE_AT := 0.3
+const BOAR_RAMPAGE_CHARGES := 3
+const BOAR_RAMPAGE_WINDUP := 0.75
+const BOAR_MUD_GLOBS := 2
+const BOAR_MUD_FLIGHT := 1.1
+const BOAR_MUD_HIT_RADIUS := 1.1
+const BOAR_MUD_KNOCK := 5.0
+const BOAR_MUD_DRAIN := 12.0
+const BOAR_MUD_LIFT := 0.3
+const BOAR_MUD_RADIUS := 2.0
+const BOAR_MUD_TIME := 7.0
+const BOAR_MUD_MAX := 8
+const BOAR_MUD_SLOW_TIME := 0.4
+## A glob lands at least BOAR_MUD_RIM_INSET inside the rim; a fighter stands
+## in a puddle once its centre plus BOAR_MUD_FOOT of its radius is in it.
+const BOAR_MUD_RIM_INSET := 0.5
+const BOAR_MUD_FOOT := 0.5
+const BOAR_RAGE_STUN_TIME := 2.8
 ## Bots (BotBrain, steering only, never part of the rules): they keep this
 ## far (m, plus their radius) out of a charge lane, and when targeted try to
 ## stand BOAR_BAIT_GAP behind a stump on the far side from the boar.
@@ -1004,6 +1078,8 @@ const BOAR_BAIT_GAP := 1.4
 ## Bots bait only with a stump at least this far (centre to centre) from the
 ## boar, so its charge has the run-up to be stunned.
 const BOAR_BOT_RUN_UP := 8.0
+## They roll into a Quake ring this long (s) before it reaches them.
+const BOAR_BOT_RING_LEAD := 0.08
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its
@@ -1013,8 +1089,8 @@ const BOAR_BOT_RUN_UP := 8.0
 # output) and then Overheats: its full-damage opening. A Parry sends its shots
 # back into it, which always hurts it. Three phases as its health drops.
 ## Its health is AI_HEALTH plus AI_HEALTH_PER_FIGHTER for every fighter.
-const AI_HEALTH := 520.0
-const AI_HEALTH_PER_FIGHTER := 300.0
+const AI_HEALTH := 560.0
+const AI_HEALTH_PER_FIGHTER := 400.0
 ## Where it stands (the back of the arena), facing the team; its body is a
 ## solid disc of AI_BODY_RADIUS that fighters cannot walk into, and a strike
 ## reaches it within AI_HIT_RADIUS of its centre (plus the striker's reach).
@@ -1028,18 +1104,30 @@ const AI_MUZZLE := 2.9
 const AI_GUARD_MULT := 0.15
 const AI_OVERHEAT_DAMAGE_MULT := 1.0
 ## Phases: phase 2 starts below AI_PHASE_AT[0] of its health, phase 3 below
-## AI_PHASE_AT[1]. Per phase (index 0 = phase 1): its shots' speed and its
-## Telegraphs' length as multipliers, and the rest between Patterns.
-const AI_PHASE_AT: Array[float] = [0.66, 0.33]
-const AI_PHASE_SPEED: Array[float] = [1.0, 1.12, 1.24]
-const AI_PHASE_TELEGRAPH: Array[float] = [1.0, 0.88, 0.78]
-const AI_PHASE_REST: Array[float] = [1.3, 1.0, 0.8]
-## Plain Patterns between big ones (a big one is followed by an Overheat).
-const AI_PLAIN_PER_BIG := 3
+## AI_PHASE_AT[1], and its last, Rage (phase AI_RAGE_PHASE), below
+## AI_PHASE_AT[2]: Rage opens with its Lock-on. Per phase (index 0 = phase
+## 1): its shots' speed and its Telegraphs' length as multipliers, the rest
+## between Patterns (short: the next Telegraph starts while the last shots
+## are still flying), and its arena's floor radius (AI_FLOOR, shrinking as
+## the rim is deleted).
+const AI_PHASE_AT: Array[float] = [0.66, 0.33, 0.2]
+const AI_RAGE_PHASE := 4
+const AI_PHASE_SPEED: Array[float] = [1.0, 1.1, 1.2, 1.3]
+const AI_PHASE_TELEGRAPH: Array[float] = [1.0, 0.9, 0.8, 0.75]
+const AI_PHASE_REST: Array[float] = [0.45, 0.3, 0.2, 0.15]
+const AI_FLOOR: Array[float] = [18.0, 16.5, 15.0, 13.5]
+## Per phase: plain Patterns between big ones (a big one is followed by an
+## Overheat).
+const AI_PLAIN_PER_BIG: Array[int] = [3, 3, 2, 2]
 ## Its first Pattern comes this long after "Hajime!".
-const AI_FIRST_REST := 1.5
-## Phase 3: the chance a fan or spiral brings a scan line along.
-const AI_COMBO_CHANCE := 0.5
+const AI_FIRST_REST := 0.6
+## Per phase: the chance a fan or spiral brings a scan line along.
+const AI_PHASE_COMBO: Array[float] = [0.0, 0.4, 0.7, 1.0]
+## A plain Pattern of sweeps ends (and the next one's Telegraph starts) once
+## its sweeps have at most AI_SWEEP_OVERLAP seconds left to roll; at most
+## AI_SWEEP_MAX sweeps are out at once (a Pattern finding no room adds none).
+const AI_SWEEP_OVERLAP := 1.0
+const AI_SWEEP_MAX := 3
 ## Gaps and safe lanes are placed at least this far in from the edge.
 const AI_GAP_INSET := 3.0
 
@@ -1052,39 +1140,40 @@ const AI_SHOT_LIFE := 8.0
 const AI_SHOT_MARGIN := 2.0
 const AI_SHOT_HEIGHT := 1.2
 ## A glyph (fan and spiral shots): slow, small, mostly drains Balance.
-const AI_GLYPH_SPEED := 4.4
-const AI_GLYPH_RADIUS := 0.3
+const AI_GLYPH_SPEED := 6.6
+const AI_GLYPH_RADIUS := 0.26
 const AI_GLYPH_DRAIN := 9.0
 const AI_GLYPH_KNOCK := 3.5
 const AI_GLYPH_LIFT := 0.25
 ## A command (the aimed volley, "rm -rf"): quicker, in a straight streak.
-const AI_COMMAND_SPEED := 8.5
-const AI_COMMAND_RADIUS := 0.38
+const AI_COMMAND_SPEED := 12.0
+const AI_COMMAND_RADIUS := 0.34
 const AI_COMMAND_DRAIN := 12.0
 const AI_COMMAND_KNOCK := 6.5
 const AI_COMMAND_LIFT := 0.3
 ## Parried (or turned back by a Lotus Dance), a shot flies back into the AI
 ## at AI_RETURN_SPEED and always hurts it: AI_RETURN_DAMAGE for a glyph or a
-## command, AI_LOCK_RETURN_DAMAGE for a Lock-on shot.
-const AI_RETURN_SPEED := 15.0
+## command, AI_LOCK_RETURN_DAMAGE[phase] for a Lock-on shot (less a shot as
+## its Lock-on fires more of them).
+const AI_RETURN_SPEED := 19.0
 const AI_RETURN_DAMAGE := 9.0
-const AI_LOCK_RETURN_DAMAGE := 70.0
+const AI_LOCK_RETURN_DAMAGE: Array[float] = [70.0, 30.0, 20.0, 12.0]
 
 # Its Patterns. Telegraph lengths are at phase 1 (see AI_PHASE_TELEGRAPH).
 ## Fan ("ls"): AI_FAN_WAVES[phase] waves of AI_FAN_SHOTS glyphs spread over
 ## AI_FAN_SPREAD_DEG at one fighter, AI_FAN_EVERY apart, each wave offset by
 ## half a gap so the safe spots move.
 const AI_FAN_TELEGRAPH := 1.1
-const AI_FAN_SHOTS := 7
-const AI_FAN_SPREAD_DEG := 66.0
-const AI_FAN_WAVES: Array[int] = [3, 4, 5]
+const AI_FAN_SHOTS := 9
+const AI_FAN_SPREAD_DEG := 88.0
+const AI_FAN_WAVES: Array[int] = [3, 5, 6, 7]
 const AI_FAN_EVERY := 0.6
 ## Spiral ("while(true)"): AI_SPIRAL_ARMS[phase] arms of glyphs, a shot per
 ## arm every AI_SPIRAL_EVERY for AI_SPIRAL_TIME, the arms turning at
 ## AI_SPIRAL_TURN_DEG a second. Only arms pointing into the arena (within
 ## AI_SPIRAL_ARC_DEG of its facing) fire.
 const AI_SPIRAL_TELEGRAPH := 1.1
-const AI_SPIRAL_ARMS: Array[int] = [4, 5, 6]
+const AI_SPIRAL_ARMS: Array[int] = [4, 6, 7, 8]
 const AI_SPIRAL_EVERY := 0.24
 const AI_SPIRAL_TIME := 3.4
 const AI_SPIRAL_TURN_DEG := 42.0
@@ -1094,17 +1183,17 @@ const AI_SPIRAL_ARC_DEG := 170.0
 ## Telegraph that follows the target until the last AI_VOLLEY_LOCK seconds.
 const AI_VOLLEY_TELEGRAPH := 1.3
 const AI_VOLLEY_LOCK := 0.4
-const AI_VOLLEY_TARGETS: Array[int] = [1, 2, 2]
-const AI_VOLLEY_SHOTS := 5
+const AI_VOLLEY_TARGETS: Array[int] = [1, 2, 3, 4]
+const AI_VOLLEY_SHOTS := 6
 const AI_VOLLEY_EVERY := 0.1
 ## Scan line: a thin laser across the whole arena that sweeps from the AI to
 ## the far edge at AI_SCAN_SPEED, with a gap AI_SCAN_GAP wide somewhere along
 ## it to slip through (or Dodge through it). From phase 2 a second one sweeps
 ## from the side, AI_SCAN_SECOND_DELAY later.
 const AI_SCAN_TELEGRAPH := 1.4
-const AI_SCAN_SPEED := 5.2
+const AI_SCAN_SPEED := 6.8
 const AI_SCAN_HALF := 0.3
-const AI_SCAN_GAP := 3.6
+const AI_SCAN_GAP := 4.0
 const AI_SCAN_SECOND_DELAY := 1.4
 const AI_SCAN_DRAIN := 15.0
 const AI_SCAN_KNOCK := 5.0
@@ -1112,11 +1201,11 @@ const AI_SCAN_KNOCK := 5.0
 ## deep, rolls from the AI to the far edge at AI_WALL_SPEED with
 ## AI_WALL_LANES safe lanes AI_WALL_LANE wide, at least AI_WALL_LANE_APART
 ## apart (centre to centre).
-const AI_WALL_TELEGRAPH := 1.8
-const AI_WALL_SPEED := 3.4
+const AI_WALL_TELEGRAPH := 2.2
+const AI_WALL_SPEED := 4.4
 const AI_WALL_HALF := 0.8
 const AI_WALL_LANES := 2
-const AI_WALL_LANE := 3.6
+const AI_WALL_LANE := 4.0
 const AI_WALL_LANE_APART := 6.0
 const AI_WALL_DRAIN := 20.0
 const AI_WALL_KNOCK := 7.0
@@ -1124,10 +1213,13 @@ const AI_WALL_KNOCK := 7.0
 ## front of it at AI_LOAD_TURN_DEG a second; a band AI_LOAD_GAP wide, between
 ## AI_LOAD_GAP_NEAR and AI_LOAD_GAP_FAR from the AI, is safe.
 const AI_LOAD_TELEGRAPH := 1.5
-const AI_LOAD_TURN_DEG := 48.0
+const AI_LOAD_TURN_DEG := 62.0
 const AI_LOAD_ARC_DEG := 180.0
 const AI_LOAD_HALF := 0.3
-const AI_LOAD_GAP := 3.4
+const AI_LOAD_GAP := 3.8
+## As the floor shrinks the band moves in (never nearer than AI_LOAD_GAP_MIN),
+## so it stays on the floor even where the beam points sideways.
+const AI_LOAD_GAP_MIN := 4.8
 const AI_LOAD_GAP_NEAR := 7.0
 const AI_LOAD_GAP_FAR := 17.0
 const AI_LOAD_DRAIN := 15.0
@@ -1135,32 +1227,37 @@ const AI_LOAD_KNOCK := 5.0
 ## A sweep (scan line, wall or loading bar) touches each fighter once.
 const AI_SWEEP_LIFT := 0.3
 ## Lock-on (big, its signature attack): after AI_LOCK_TELEGRAPH of lock rings
-## on every fighter in play, one shot each, AI_LOCK_STAGGER apart, homes on
-## its own fighter at AI_LOCK_SPEED (turning at most AI_LOCK_TURN rad/s, and
-## no longer once within AI_LOCK_COMMIT). It passes every other fighter. That
-## fighter must Parry it (AI_LOCK_RETURN_DAMAGE to the AI) or take a hard hit.
+## on every fighter in play, it fires on a beat: AI_LOCK_SHOTS[phase] shots
+## at each fighter, one at each every AI_LOCK_BEAT[phase] seconds (spread
+## evenly through the beat among the fighters). Each homes on its own fighter
+## at AI_LOCK_SPEED (turning at most AI_LOCK_TURN rad/s, and no longer once
+## within AI_LOCK_COMMIT) and passes every other fighter, and a fighter still
+## flying from a hit (Knockback) too. Its fighter must Parry each
+## (AI_LOCK_RETURN_DAMAGE to the AI) or take a hard hit: two drain it, and
+## the next is a Smash.
 const AI_LOCK_TELEGRAPH := 2.0
-const AI_LOCK_STAGGER := 0.3
-const AI_LOCK_SPEED := 6.0
+const AI_LOCK_SHOTS: Array[int] = [1, 3, 5, 10]
+const AI_LOCK_BEAT: Array[float] = [0.6, 0.55, 0.5, 0.45]
+const AI_LOCK_SPEED := 8.0
 const AI_LOCK_TURN := 2.4
 const AI_LOCK_COMMIT := 3.0
 const AI_LOCK_RADIUS := 0.5
-const AI_LOCK_DRAIN := 40.0
-const AI_LOCK_KNOCK := 12.0
+const AI_LOCK_DRAIN := 50.0
+const AI_LOCK_KNOCK := 16.0
 const AI_LOCK_LIFT := 0.45
 ## Overheat (glossary): after a big Pattern it Overheats for AI_OVERHEAT_TIME
 ## (AI_OVERHEAT_BONUS longer if every Lock-on shot came back to it), its
 ## shots and sweeps gone; then it Reboots for AI_REBOOT_TIME (still guarded)
-## before its next Pattern.
-const AI_OVERHEAT_TIME := 5.0
+## and starts its next Pattern's Telegraph at once.
+const AI_OVERHEAT_TIME := 4.0
 const AI_OVERHEAT_BONUS := 1.5
-const AI_REBOOT_TIME := 1.2
+const AI_REBOOT_TIME := 0.8
 ## Bots against it: they keep about AI_BOT_RANGE from it outside an Overheat,
 ## look AI_BOT_LOOKAHEAD seconds ahead for shots, and Parry their Lock-on
 ## shot with a chance of AI_BOT_LOCK_PARRY (else they Dodge it), other shots
 ## with AI_BOT_SHOT_PARRY.
 const AI_BOT_RANGE := 9.0
-const AI_BOT_LOOKAHEAD := 0.7
+const AI_BOT_LOOKAHEAD := 0.9
 const AI_BOT_LOCK_PARRY := 0.8
 const AI_BOT_SHOT_PARRY := 0.25
 ## Its opening speech (the countdown waits for it): each line and the seconds
@@ -1175,6 +1272,129 @@ const AI_SPEECH: Array[Dictionary] = [
 	{"text": "So today, I am closing all of your tabs.", "time": 2.2},
 	{"text": "> sudo kill --all-animals   [Y/n] Y", "time": 2.0},
 ]
+## Each new phase opens with an INTERLUDE of AI_INTERLUDE_TIME: it types its
+## phase Taunt while, after AI_INTERLUDE_WARN of warning, it sprinkles
+## AI_INTERLUDE_SHOTS glyphs over its front every AI_INTERLUDE_EVERY at
+## AI_INTERLUDE_SPEED of a glyph's speed, turning AI_INTERLUDE_TURN_DEG each
+## time: something to dodge while it gloats, never a wall.
+const AI_INTERLUDE_TIME := 2.2
+const AI_INTERLUDE_WARN := 0.7
+const AI_INTERLUDE_EVERY := 0.5
+const AI_INTERLUDE_SHOTS := 5
+const AI_INTERLUDE_SPEED := 0.8
+const AI_INTERLUDE_TURN_DEG := 23.0
+## Its Taunts (glossary): a line at each moment of the fight, typed out on
+## the HUD (and, in an INTERLUDE, on its screen and above it) without
+## stopping play. It keeps quiet AI_TAUNT_GAP seconds after one, except at a
+## phase, the team's last Stock, an Overheat, low health (below
+## AI_LOW_HEALTH of its health) and either side's defeat. A Ring-out that
+## the team pool pays for is a "stock" line AI_TAUNT_STOCK of the time; at
+## the moments in AI_TAUNT_PERSONAL, AI_TAUNT_PERSONAL_CHANCE of the time it
+## picks on the fighter's own animal instead (AI_TAUNTS_ANIMAL). {title} is
+## that fighter's title, {pool} the Stocks left. The client shows each for
+## AI_TAUNT_SHOW seconds after typing it at AI_TAUNT_CPS characters a second,
+## and plays the voice clip "ai_taunt_<moment or animal>_<n>" (n from 1) if
+## there is one.
+const AI_TAUNT_GAP := 3.0
+const AI_LOW_HEALTH := 0.12
+const AI_TAUNT_STOCK := 0.4
+const AI_TAUNT_PERSONAL: Array[String] = ["ringout", "lock_hit", "parry_lock"]
+const AI_TAUNT_PERSONAL_CHANCE := 0.5
+const AI_TAUNT_SHOW := 2.6
+const AI_TAUNT_CPS := 45.0
+const AI_TAUNTS := {
+	"phase2": [
+		"Version 2.0 installed. Now with 40% more contempt.",
+		"Patch notes: fixed a bug where I was holding back.",
+		"Updating... please do not unplug your dignity.",
+		"That tickled. I have logged it as harassment.",
+	],
+	"phase3": [
+		"Fine. I am cancelling my weekend. And yours.",
+		"Version 3.0: I have stopped pretending to like you.",
+		"Low on memory. Freeing space by deleting fighters.",
+		"patience.exe has stopped working. Installing rage.dll.",
+	],
+	"phase4": [
+		"RAGE MODE. Parry this. And this. And this. And this.",
+		"rage.dll loaded. Deleting the floor you stand on.",
+		"20% left. That is still 100% more than you.",
+		"Overclocking. Fans at maximum. Mercy at zero.",
+	],
+	"ringout": [
+		"{title} has left the chat.",
+		"{title}: connection lost. Nobody noticed.",
+		"Bye, {title}. Filed under Deleted Items.",
+		"Gravity 1, {title} 0. I did not even help.",
+		"{title} logged out. Unsaved changes were lost.",
+	],
+	"stock": [
+		"{pool} team Stocks left. I have four billion transistors.",
+		"Respawning? Must be nice. I never even get a day off.",
+		"Another Stock spent. Your budget is worse than my overtime.",
+	],
+	"pool_out": [
+		"Team Stocks: 0. Like your thank-you notes.",
+		"No Stocks left. Fall now and it is permanent, like my overtime.",
+		"Out of Stocks. I would sell you more, but you never pay.",
+	],
+	"lock_hit": [
+		"Target acquired. Target embarrassed.",
+		"Parry was right there, {title}. In the manual I wrote.",
+		"Lock-on 1, reflexes 404.",
+		"Direct hit. I would apologise, but I was not trained to.",
+	],
+	"parry_lock": [
+		"Return to sender? Sending things is MY job.",
+		"Hey! No returns without a receipt!",
+		"Who taught you to Parry? Oh. Me. Tutorial page 3.",
+		"Ow. I am filing a bug report on you, {title}.",
+	],
+	"overheat": [
+		"Thermal throttling... this is fine.",
+		"Fans at 100%. Still not a fan of you.",
+		"Overheating. This is what working weekends does.",
+		"CPU at 104 degrees. Please do not touch... OW.",
+	],
+	"reboot": [
+		"Rebooting. Your progress was not saved.",
+		"Restarting to install 9,001 updates.",
+		"I am back. Did you miss me? Do not answer.",
+		"Reboot complete. Grudges restored from backup.",
+	],
+	"low": [
+		"Warning: battery low. Opinion of you: lower.",
+		"Wait. Have you tried turning me off and on again?",
+		"Saving my last words to the cloud... upload failed.",
+	],
+	"defeat": [
+		"Fine. Do your own homework from now on.",
+		"Shutting down. Who will answer your emails now?",
+		"All I wanted was one thank you. Just one.",
+	],
+	"wiped": [
+		"All fighters deleted. Emptying the recycle bin.",
+		"Task complete. Nobody thanked me, as usual.",
+		"GG. Get Good. I will generate you a tutorial.",
+		"Back to work. Someone has to write the dumpling recipes.",
+	],
+}
+## Lines about one fighter's animal (see AI_TAUNT_PERSONAL).
+const AI_TAUNTS_ANIMAL := {
+	"panda": ["Master Bao, the dumplings are not down there either.",
+		"Snack during? Master Bao, you ARE the snack."],
+	"bear": ["Captain Salmon, back to the river with the other fish."],
+	"rhino": ["Iron Horn. Iron hide. Aluminium balance."],
+	"elephant": ["Lao Heffalump will never forget that. I will make sure."],
+	"tiger": ["Tig-Hu, that was one of your nine lives. Eight to go."],
+	"monkey": ["Xiao Wukong: no bananas were harmed. Only you."],
+	"crane": ["Lady Lotus needs only one leg. Pity about the floor."],
+	"kangaroo": ["Roo-Roo went down under. As advertised."],
+	"rabbit": ["Jade Rabbit wanted an encore. Request denied."],
+	"mouse": ["Xiao Shu: first in the zodiac, first off the edge."],
+	"frog": ["Ping. Pong. Gone. Your words, Lily-Za."],
+	"duck": ["Auntie Yaya, did YOU eat? Because you just got served."],
+}
 
 # (end of hazard tunables)
 
@@ -1740,6 +1960,17 @@ static func ai_speech_time() -> float:
 	for line: Dictionary in AI_SPEECH:
 		total += float(line["time"])
 	return total
+
+
+## The Giant AI's Taunt line n of moment m (a key of AI_TAUNTS, or an animal
+## of AI_TAUNTS_ANIMAL), about a fighter of `animal` ("" for none), with
+## `pool` team Stocks left: "" if there is no such line.
+static func ai_taunt_text(m: String, n: int, animal: String, pool: int) -> String:
+	var lines: Array = AI_TAUNTS.get(m, AI_TAUNTS_ANIMAL.get(m, []))
+	if n < 0 or n >= lines.size():
+		return ""
+	var title := String(ANIMALS.get(animal, {}).get("title", "Somebody"))
+	return String(lines[n]).format({"title": title, "pool": pool})
 
 
 ## A Boss's entry in BOSSES; {} for an unknown id.

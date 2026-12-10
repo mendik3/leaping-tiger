@@ -24,9 +24,11 @@ extends RefCounted
 
 ## Events shown only once their tick is confirmed: getting them wrong would
 ## show a Ring-out or a result that did not happen (a Gong Golf gong, or its
-## Golden gong, included). Boss Rush's own results too: the Boss Defeated, the team beaten.
+## Golden gong, included). Boss Rush's own results too: the Boss Defeated, the team beaten,
+## the Giant AI's Taunts (they gloat over Ring-outs and results), and a Boss's
+## Crumbling rim (a rolled-back phase would warn of a shrink that never comes).
 const CONFIRMED_ONLY := ["ringout", "win", "draw", "round_over", "match_over", "left", "gong_goal", "sudden_death",
-		"boss_defeated", "boss_win"]
+		"boss_defeated", "boss_win", "ai_taunt", "boss_floor", "boar_rage"]
 ## A re-simulated event this many ticks from one already shown is the same one.
 const EVENT_SLACK := 3
 ## Ticks of canonical inputs kept behind the confirmed tick, for the host to
