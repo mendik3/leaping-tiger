@@ -62,8 +62,8 @@ func _process(delta: float) -> void:
 		visible = false
 		return
 	var typed := _shown()
-	if sfx != null and typed / 3 > _typed / 3:
-		sfx.play("ui_click", -22.0, 2.0)
+	if typed < _text.length():
+		AiSfx.typing(sfx, "typing_taunt", typed / 3 > _typed / 3)
 	_typed = typed
 	modulate.a = clampf((_life - _age) / FADE, 0.0, 1.0) * clampf(_age / 0.12, 0.0, 1.0)
 	_place()

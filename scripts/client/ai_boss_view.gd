@@ -649,7 +649,7 @@ func on_event(ev: Dictionary) -> void:
 			var dmg := float(ev.get("dmg", 0.0))
 			_ai.flash(1.0 if bool(ev.get("stun", false)) or bool(ev.get("back", false)) else 0.4)
 			if bool(ev.get("back", false)):
-				_play("hit_full", -2.0 if bool(ev.get("lock", false)) else -8.0, 1.3)
+				AiSfx.play(sfx, "return_hit_lock" if bool(ev.get("lock", false)) else "return_hit")
 				_hurt = 0.5
 				_shake = maxf(_shake, 0.3 if bool(ev.get("lock", false)) else 0.05)
 				_splinters(position + Vector3(0, 3.0, -1.0), 10 if bool(ev.get("lock", false)) else 3)
@@ -660,42 +660,31 @@ func on_event(ev: Dictionary) -> void:
 				_play("brace", -6.0, 1.3)  # a dull clang off its casing
 				_hurt = 0.25
 		"ai_telegraph":
-			_play("ui_click", -4.0, 1.6)
-			if int(ev["p"]) == AiBoss.Pattern.LOCK:
-				_play("swing_charge", -2.0, 1.5)
-			elif AiBoss.is_big(int(ev["p"])):
-				_play("swing_charge", -4.0, 0.7)
+			AiSfx.telegraph(sfx, int(ev["p"]))
 		"ai_fire":
-			match int(ev["p"]):
-				AiBoss.Pattern.FAN, AiBoss.Pattern.SPIRAL:
-					_play("pingpong_pok", -6.0, 0.7)
-				AiBoss.Pattern.VOLLEY:
-					_play("slice", -3.0, 1.4)
-				AiBoss.Pattern.LOCK:
-					_play("signature", -2.0, 1.4)
-					_shake = maxf(_shake, 0.12)
+			AiSfx.fire(sfx, int(ev["p"]))
+			if int(ev["p"]) == AiBoss.Pattern.LOCK:
+				_shake = maxf(_shake, 0.12)
 		"ai_sweep":
-			_play("flash_cut", -4.0, 0.55)
+			AiSfx.sweep(sfx, int(ev["p"]))
 			if int(ev["p"]) == AiBoss.Pattern.WALL:
-				_play("twist_quake", -8.0, 1.3)
 				_shake = maxf(_shake, 0.15)
 		"ai_parry":
-			_play("parry", 0.0, 1.2 if bool(ev.get("lock", false)) else 1.5)
+			AiSfx.play(sfx, "parry_lock" if bool(ev.get("lock", false)) else "parry")
 		"ai_shot_hit":
 			var k := int(ev.get("k", 0))
-			_play("hit_2" if k == AiBoss.Shot.LOCK else "hit_1", -3.0, 1.2)
+			AiSfx.play(sfx, "lock_hit" if k == AiBoss.Shot.LOCK else "shot_hit")
 			_shots.hit(Vector3(float(ev["x"]), AiShotFx.HEIGHT, float(ev["z"])), Vector2(float(ev.get("dx", 0.0)),
 				float(ev.get("dz", 0.0))), k)
 			_shake = maxf(_shake, 0.25 if k == AiBoss.Shot.LOCK else (0.1 if k == AiBoss.Shot.COMMAND else 0.06))
 		"ai_sweep_hit":
-			_play("hit_1", -3.0, 0.8)
+			AiSfx.play(sfx, "sweep_hit")
 			_shake = maxf(_shake, 0.12)
 		"ai_overheat":
-			_play("smash_whistle", -2.0, 0.45)
-			_play("impact_thud", 0.0, 0.5)
+			AiSfx.overheat(sfx, float(ev.get("w", Rules.AI_OVERHEAT_TIME)))
 			_shake = maxf(_shake, 0.4)
 		"ai_reboot":
-			_play("ui_join", -2.0, 0.7)
+			AiSfx.reboot(sfx)
 		"ai_interlude":
 			_play("ui_join", -4.0, 0.55)
 			_shots.flash(position + Vector3(0, 4.0, 1.5), Color(1.0, 0.9, 0.45), 9.0, 0.5, true, 2.0)
@@ -704,6 +693,7 @@ func on_event(ev: Dictionary) -> void:
 			_shake = maxf(_shake, 0.35)
 			_puff(position + Vector3(0, 4.5, 0.0), 24, 3.5)
 		"boss_defeated":
+			AiSfx.stop(sfx, "overheat_loop")
 			_play("smash_whistle", -2.0, 0.6)
 			_shake = maxf(_shake, 0.5)
 			_puff(position + Vector3(0, 3.5, 0.0), 30, 4.0)
