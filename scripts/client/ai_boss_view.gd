@@ -985,7 +985,8 @@ func on_event(ev: Dictionary) -> void:
 			_ai.flash(1.0 if bool(ev.get("stun", false)) or bool(ev.get("back", false)) else 0.4)
 			var at := Vector3(float(ev.get("x", face.x)), 1.4, float(ev.get("z", face.z)))
 			if bool(ev.get("back", false)):
-				AiSfx.play(sfx, "return_hit_lock" if bool(ev.get("lock", false)) else "return_hit")
+				var lock := bool(ev.get("lock", false))
+				AiSfx.play(sfx, "return_hit_lock" if lock else "return_hit")
 				_hurt = 0.5
 				_shake = maxf(_shake, 0.3 if lock else 0.05)
 				_splinters(face, 10 if lock else 3)
