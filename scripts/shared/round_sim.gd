@@ -210,6 +210,8 @@ func step(inputs: Dictionary) -> void:
 	_respawn_due()
 	if not practice and not hazard is GongGolf:
 		_check_end()
+	if boss != null:
+		boss.after_step(self)  # its say on this tick's Ring-outs and result
 
 
 ## Seconds of the countdown before its usual Rules.COUNTDOWN: the Boss's

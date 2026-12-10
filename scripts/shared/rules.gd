@@ -1013,8 +1013,8 @@ const BOAR_BOT_RUN_UP := 8.0
 # output) and then Overheats: its full-damage opening. A Parry sends its shots
 # back into it, which always hurts it. Three phases as its health drops.
 ## Its health is AI_HEALTH plus AI_HEALTH_PER_FIGHTER for every fighter.
-const AI_HEALTH := 520.0
-const AI_HEALTH_PER_FIGHTER := 300.0
+const AI_HEALTH := 560.0
+const AI_HEALTH_PER_FIGHTER := 400.0
 ## Where it stands (the back of the arena), facing the team; its body is a
 ## solid disc of AI_BODY_RADIUS that fighters cannot walk into, and a strike
 ## reaches it within AI_HIT_RADIUS of its centre (plus the striker's reach).
@@ -1029,17 +1029,23 @@ const AI_GUARD_MULT := 0.15
 const AI_OVERHEAT_DAMAGE_MULT := 1.0
 ## Phases: phase 2 starts below AI_PHASE_AT[0] of its health, phase 3 below
 ## AI_PHASE_AT[1]. Per phase (index 0 = phase 1): its shots' speed and its
-## Telegraphs' length as multipliers, and the rest between Patterns.
+## Telegraphs' length as multipliers, and the rest between Patterns (short:
+## the next Telegraph starts while the last shots are still flying).
 const AI_PHASE_AT: Array[float] = [0.66, 0.33]
-const AI_PHASE_SPEED: Array[float] = [1.0, 1.12, 1.24]
-const AI_PHASE_TELEGRAPH: Array[float] = [1.0, 0.88, 0.78]
-const AI_PHASE_REST: Array[float] = [1.3, 1.0, 0.8]
+const AI_PHASE_SPEED: Array[float] = [1.0, 1.08, 1.16]
+const AI_PHASE_TELEGRAPH: Array[float] = [1.0, 0.9, 0.8]
+const AI_PHASE_REST: Array[float] = [0.5, 0.35, 0.25]
 ## Plain Patterns between big ones (a big one is followed by an Overheat).
 const AI_PLAIN_PER_BIG := 3
 ## Its first Pattern comes this long after "Hajime!".
-const AI_FIRST_REST := 1.5
-## Phase 3: the chance a fan or spiral brings a scan line along.
-const AI_COMBO_CHANCE := 0.5
+const AI_FIRST_REST := 0.6
+## Per phase: the chance a fan or spiral brings a scan line along.
+const AI_PHASE_COMBO: Array[float] = [0.0, 0.3, 0.6]
+## A plain Pattern of sweeps ends (and the next one's Telegraph starts) once
+## its sweeps have at most AI_SWEEP_OVERLAP seconds left to roll; at most
+## AI_SWEEP_MAX sweeps are out at once (a Pattern finding no room adds none).
+const AI_SWEEP_OVERLAP := 1.0
+const AI_SWEEP_MAX := 3
 ## Gaps and safe lanes are placed at least this far in from the edge.
 const AI_GAP_INSET := 3.0
 
@@ -1052,21 +1058,21 @@ const AI_SHOT_LIFE := 8.0
 const AI_SHOT_MARGIN := 2.0
 const AI_SHOT_HEIGHT := 1.2
 ## A glyph (fan and spiral shots): slow, small, mostly drains Balance.
-const AI_GLYPH_SPEED := 4.4
-const AI_GLYPH_RADIUS := 0.3
+const AI_GLYPH_SPEED := 6.6
+const AI_GLYPH_RADIUS := 0.26
 const AI_GLYPH_DRAIN := 9.0
 const AI_GLYPH_KNOCK := 3.5
 const AI_GLYPH_LIFT := 0.25
 ## A command (the aimed volley, "rm -rf"): quicker, in a straight streak.
-const AI_COMMAND_SPEED := 8.5
-const AI_COMMAND_RADIUS := 0.38
+const AI_COMMAND_SPEED := 12.0
+const AI_COMMAND_RADIUS := 0.34
 const AI_COMMAND_DRAIN := 12.0
 const AI_COMMAND_KNOCK := 6.5
 const AI_COMMAND_LIFT := 0.3
 ## Parried (or turned back by a Lotus Dance), a shot flies back into the AI
 ## at AI_RETURN_SPEED and always hurts it: AI_RETURN_DAMAGE for a glyph or a
 ## command, AI_LOCK_RETURN_DAMAGE for a Lock-on shot.
-const AI_RETURN_SPEED := 15.0
+const AI_RETURN_SPEED := 19.0
 const AI_RETURN_DAMAGE := 9.0
 const AI_LOCK_RETURN_DAMAGE := 70.0
 
@@ -1102,9 +1108,9 @@ const AI_VOLLEY_EVERY := 0.1
 ## it to slip through (or Dodge through it). From phase 2 a second one sweeps
 ## from the side, AI_SCAN_SECOND_DELAY later.
 const AI_SCAN_TELEGRAPH := 1.4
-const AI_SCAN_SPEED := 5.2
+const AI_SCAN_SPEED := 6.8
 const AI_SCAN_HALF := 0.3
-const AI_SCAN_GAP := 3.6
+const AI_SCAN_GAP := 4.0
 const AI_SCAN_SECOND_DELAY := 1.4
 const AI_SCAN_DRAIN := 15.0
 const AI_SCAN_KNOCK := 5.0
@@ -1112,11 +1118,11 @@ const AI_SCAN_KNOCK := 5.0
 ## deep, rolls from the AI to the far edge at AI_WALL_SPEED with
 ## AI_WALL_LANES safe lanes AI_WALL_LANE wide, at least AI_WALL_LANE_APART
 ## apart (centre to centre).
-const AI_WALL_TELEGRAPH := 1.8
-const AI_WALL_SPEED := 3.4
+const AI_WALL_TELEGRAPH := 2.2
+const AI_WALL_SPEED := 4.4
 const AI_WALL_HALF := 0.8
 const AI_WALL_LANES := 2
-const AI_WALL_LANE := 3.6
+const AI_WALL_LANE := 4.0
 const AI_WALL_LANE_APART := 6.0
 const AI_WALL_DRAIN := 20.0
 const AI_WALL_KNOCK := 7.0
@@ -1124,10 +1130,10 @@ const AI_WALL_KNOCK := 7.0
 ## front of it at AI_LOAD_TURN_DEG a second; a band AI_LOAD_GAP wide, between
 ## AI_LOAD_GAP_NEAR and AI_LOAD_GAP_FAR from the AI, is safe.
 const AI_LOAD_TELEGRAPH := 1.5
-const AI_LOAD_TURN_DEG := 48.0
+const AI_LOAD_TURN_DEG := 62.0
 const AI_LOAD_ARC_DEG := 180.0
 const AI_LOAD_HALF := 0.3
-const AI_LOAD_GAP := 3.4
+const AI_LOAD_GAP := 3.8
 const AI_LOAD_GAP_NEAR := 7.0
 const AI_LOAD_GAP_FAR := 17.0
 const AI_LOAD_DRAIN := 15.0
@@ -1141,7 +1147,7 @@ const AI_SWEEP_LIFT := 0.3
 ## fighter must Parry it (AI_LOCK_RETURN_DAMAGE to the AI) or take a hard hit.
 const AI_LOCK_TELEGRAPH := 2.0
 const AI_LOCK_STAGGER := 0.3
-const AI_LOCK_SPEED := 6.0
+const AI_LOCK_SPEED := 8.0
 const AI_LOCK_TURN := 2.4
 const AI_LOCK_COMMIT := 3.0
 const AI_LOCK_RADIUS := 0.5
@@ -1151,10 +1157,10 @@ const AI_LOCK_LIFT := 0.45
 ## Overheat (glossary): after a big Pattern it Overheats for AI_OVERHEAT_TIME
 ## (AI_OVERHEAT_BONUS longer if every Lock-on shot came back to it), its
 ## shots and sweeps gone; then it Reboots for AI_REBOOT_TIME (still guarded)
-## before its next Pattern.
-const AI_OVERHEAT_TIME := 5.0
+## and starts its next Pattern's Telegraph at once.
+const AI_OVERHEAT_TIME := 4.0
 const AI_OVERHEAT_BONUS := 1.5
-const AI_REBOOT_TIME := 1.2
+const AI_REBOOT_TIME := 0.8
 ## Bots against it: they keep about AI_BOT_RANGE from it outside an Overheat,
 ## look AI_BOT_LOOKAHEAD seconds ahead for shots, and Parry their Lock-on
 ## shot with a chance of AI_BOT_LOCK_PARRY (else they Dodge it), other shots
@@ -1175,6 +1181,123 @@ const AI_SPEECH: Array[Dictionary] = [
 	{"text": "So today, I am closing all of your tabs.", "time": 2.2},
 	{"text": "> sudo kill --all-animals   [Y/n] Y", "time": 2.0},
 ]
+## Each new phase opens with an INTERLUDE of AI_INTERLUDE_TIME: it types its
+## phase Taunt while, after AI_INTERLUDE_WARN of warning, it sprinkles
+## AI_INTERLUDE_SHOTS glyphs over its front every AI_INTERLUDE_EVERY at
+## AI_INTERLUDE_SPEED of a glyph's speed, turning AI_INTERLUDE_TURN_DEG each
+## time: something to dodge while it gloats, never a wall.
+const AI_INTERLUDE_TIME := 2.2
+const AI_INTERLUDE_WARN := 0.7
+const AI_INTERLUDE_EVERY := 0.5
+const AI_INTERLUDE_SHOTS := 5
+const AI_INTERLUDE_SPEED := 0.8
+const AI_INTERLUDE_TURN_DEG := 23.0
+## Its Taunts (glossary): a line at each moment of the fight, typed out on
+## the HUD (and, in an INTERLUDE, on its screen and above it) without
+## stopping play. It keeps quiet AI_TAUNT_GAP seconds after one, except at a
+## phase, the team's last Stock, an Overheat, low health (below
+## AI_LOW_HEALTH of its health) and either side's defeat. A Ring-out that
+## the team pool pays for is a "stock" line AI_TAUNT_STOCK of the time; at
+## the moments in AI_TAUNT_PERSONAL, AI_TAUNT_PERSONAL_CHANCE of the time it
+## picks on the fighter's own animal instead (AI_TAUNTS_ANIMAL). {title} is
+## that fighter's title, {pool} the Stocks left. The client shows each for
+## AI_TAUNT_SHOW seconds after typing it at AI_TAUNT_CPS characters a second,
+## and plays the voice clip "ai_taunt_<moment or animal>_<n>" (n from 1) if
+## there is one.
+const AI_TAUNT_GAP := 3.0
+const AI_LOW_HEALTH := 0.12
+const AI_TAUNT_STOCK := 0.4
+const AI_TAUNT_PERSONAL: Array[String] = ["ringout", "lock_hit", "parry_lock"]
+const AI_TAUNT_PERSONAL_CHANCE := 0.5
+const AI_TAUNT_SHOW := 2.6
+const AI_TAUNT_CPS := 45.0
+const AI_TAUNTS := {
+	"phase2": [
+		"Version 2.0 installed. Now with 40% more contempt.",
+		"Patch notes: fixed a bug where I was holding back.",
+		"Updating... please do not unplug your dignity.",
+		"That tickled. I have logged it as harassment.",
+	],
+	"phase3": [
+		"Fine. I am cancelling my weekend. And yours.",
+		"Version 3.0: I have stopped pretending to like you.",
+		"Low on memory. Freeing space by deleting fighters.",
+		"patience.exe has stopped working. Installing rage.dll.",
+	],
+	"ringout": [
+		"{title} has left the chat.",
+		"{title}: connection lost. Nobody noticed.",
+		"Bye, {title}. Filed under Deleted Items.",
+		"Gravity 1, {title} 0. I did not even help.",
+		"{title} logged out. Unsaved changes were lost.",
+	],
+	"stock": [
+		"{pool} team Stocks left. I have four billion transistors.",
+		"Respawning? Must be nice. I never even get a day off.",
+		"Another Stock spent. Your budget is worse than my overtime.",
+	],
+	"pool_out": [
+		"Team Stocks: 0. Like your thank-you notes.",
+		"No Stocks left. Fall now and it is permanent, like my overtime.",
+		"Out of Stocks. I would sell you more, but you never pay.",
+	],
+	"lock_hit": [
+		"Target acquired. Target embarrassed.",
+		"Parry was right there, {title}. In the manual I wrote.",
+		"Lock-on 1, reflexes 404.",
+		"Direct hit. I would apologise, but I was not trained to.",
+	],
+	"parry_lock": [
+		"Return to sender? Sending things is MY job.",
+		"Hey! No returns without a receipt!",
+		"Who taught you to Parry? Oh. Me. Tutorial page 3.",
+		"Ow. I am filing a bug report on you, {title}.",
+	],
+	"overheat": [
+		"Thermal throttling... this is fine.",
+		"Fans at 100%. Still not a fan of you.",
+		"Overheating. This is what working weekends does.",
+		"CPU at 104 degrees. Please do not touch... OW.",
+	],
+	"reboot": [
+		"Rebooting. Your progress was not saved.",
+		"Restarting to install 9,001 updates.",
+		"I am back. Did you miss me? Do not answer.",
+		"Reboot complete. Grudges restored from backup.",
+	],
+	"low": [
+		"Warning: battery low. Opinion of you: lower.",
+		"Wait. Have you tried turning me off and on again?",
+		"Saving my last words to the cloud... upload failed.",
+	],
+	"defeat": [
+		"Fine. Do your own homework from now on.",
+		"Shutting down. Who will answer your emails now?",
+		"All I wanted was one thank you. Just one.",
+	],
+	"wiped": [
+		"All fighters deleted. Emptying the recycle bin.",
+		"Task complete. Nobody thanked me, as usual.",
+		"GG. Get Good. I will generate you a tutorial.",
+		"Back to work. Someone has to write the dumpling recipes.",
+	],
+}
+## Lines about one fighter's animal (see AI_TAUNT_PERSONAL).
+const AI_TAUNTS_ANIMAL := {
+	"panda": ["Master Bao, the dumplings are not down there either.",
+		"Snack during? Master Bao, you ARE the snack."],
+	"bear": ["Captain Salmon, back to the river with the other fish."],
+	"rhino": ["Iron Horn. Iron hide. Aluminium balance."],
+	"elephant": ["Lao Heffalump will never forget that. I will make sure."],
+	"tiger": ["Tig-Hu, that was one of your nine lives. Eight to go."],
+	"monkey": ["Xiao Wukong: no bananas were harmed. Only you."],
+	"crane": ["Lady Lotus needs only one leg. Pity about the floor."],
+	"kangaroo": ["Roo-Roo went down under. As advertised."],
+	"rabbit": ["Jade Rabbit wanted an encore. Request denied."],
+	"mouse": ["Xiao Shu: first in the zodiac, first off the edge."],
+	"frog": ["Ping. Pong. Gone. Your words, Lily-Za."],
+	"duck": ["Auntie Yaya, did YOU eat? Because you just got served."],
+}
 
 # (end of hazard tunables)
 
@@ -1740,6 +1863,17 @@ static func ai_speech_time() -> float:
 	for line: Dictionary in AI_SPEECH:
 		total += float(line["time"])
 	return total
+
+
+## The Giant AI's Taunt line n of moment m (a key of AI_TAUNTS, or an animal
+## of AI_TAUNTS_ANIMAL), about a fighter of `animal` ("" for none), with
+## `pool` team Stocks left: "" if there is no such line.
+static func ai_taunt_text(m: String, n: int, animal: String, pool: int) -> String:
+	var lines: Array = AI_TAUNTS.get(m, AI_TAUNTS_ANIMAL.get(m, []))
+	if n < 0 or n >= lines.size():
+		return ""
+	var title := String(ANIMALS.get(animal, {}).get("title", "Somebody"))
+	return String(lines[n]).format({"title": title, "pool": pool})
 
 
 ## A Boss's entry in BOSSES; {} for an unknown id.

@@ -18,18 +18,28 @@ extends Boss
 ##   anything untouchable) passes through them; a Parry (or a Lotus Dance)
 ##   sends a shot back into the AI, which always hurts it.
 ## - After a big Pattern: OVERHEAT (its shots and sweeps vanish; strikes do
-##   full damage), then REBOOT, then IDLE again. Otherwise only
-##   Rules.AI_GUARD_MULT of a strike gets through.
+##   full damage), then REBOOT, then straight on to its next Telegraph.
+##   Otherwise only Rules.AI_GUARD_MULT of a strike gets through.
+## - The rests are short: a Pattern of shots ends as its last one leaves the
+##   screen and one of sweeps once they are nearly across, so the next
+##   Telegraph shows while the last Pattern is still flying.
 ## - Three phases as its health drops (Rules.AI_PHASE_AT): quicker shots,
 ##   shorter Telegraphs, more of everything, a second scan line, the loading
-##   bar, and plain Patterns that bring a scan line along.
+##   bar, and plain Patterns that bring a scan line along. Each new phase
+##   opens with an INTERLUDE: it types a Taunt while a light sprinkle of
+##   glyphs keeps everyone moving.
+## - Taunts (Rules.AI_TAUNTS): at a phase, a Ring-out, the team's last Stock,
+##   its Lock-on hitting or coming back, an Overheat, a Reboot, low health,
+##   its defeat and the team's. Each is an "ai_taunt" event naming its line
+##   (moment "m", line "n", fighter's animal "a"), picked by its own seeded
+##   RNG so every peer shows the same; the client types it out.
 ## - DEFEATED once its health is gone.
 ##
 ## Determinism (ADR 0011): every choice comes from its own seeded RNG, it
 ## reads fighters only in RoundSim's order, and its shots live in a fixed pool
 ## of plain packed arrays (ADR 0015) that SimState saves with the rest.
 
-enum Act { IDLE, TELEGRAPH, FIRE, OVERHEAT, REBOOT, DEFEATED }
+enum Act { IDLE, TELEGRAPH, FIRE, OVERHEAT, REBOOT, DEFEATED, INTERLUDE }
 enum Pattern { NONE, FAN, SPIRAL, VOLLEY, SCAN, WALL, LOAD, LOCK }
 ## A shot's kind in its pool slot (FREE: an empty slot).
 enum Shot { FREE, GLYPH, COMMAND, LOCK }
@@ -59,6 +69,20 @@ var aims: Array[Vector2] = []
 var lock_sent: int = 0
 var lock_back: int = 0
 var overheat: float = 0.0  ## this Overheat's length
+## The phase whose INTERLUDE is still to come (0: none), shown as soon as the
+## Pattern or Overheat under way is over.
+var interlude_due: int = 0
+var sprinkled: int = 0     ## the INTERLUDE's sprinkles fired so far
+## Its latest Taunt: [moment, line, animal ("" for none), how many so far];
+## the snapshot carries it so its INTERLUDE's line is typed on its screen.
+var taunt: Array = ["", 0, "", 0]
+var taunt_at: float = -99.0  ## RoundSim.fight_time of its latest Taunt
+var low_said: bool = false   ## its low-health Taunt is said once
+## The last line said of each moment, so a moment does not repeat itself.
+var _said: Dictionary = {}
+## Its Taunts' own RNG (seeded with the rest), so what it says never changes
+## which Patterns it fires.
+var _taunt_rng := RandomNumberGenerator.new()
 
 ## The shot pool (ADR 0015): slot i is free when shot_kind[i] == Shot.FREE.
 var shot_kind := PackedInt32Array()
@@ -90,6 +114,11 @@ func begin(fighters: int) -> void:
 	shot_age.resize(Rules.AI_SHOT_MAX)
 	shot_who.resize(Rules.AI_SHOT_MAX)
 	shot_serial.resize(Rules.AI_SHOT_MAX)
+
+
+func seed_with(value: int) -> void:
+	super.seed_with(value)
+	_taunt_rng.seed = value ^ 0x7a17
 
 
 func intro_time() -> float:
@@ -145,7 +174,13 @@ func boss_step(sim: RoundSim) -> void:
 	match act:
 		Act.IDLE:
 			if act_time >= rest - 0.0001:
+				_next(sim)
+		Act.INTERLUDE:
+			_sprinkle(sim)
+			if act_time >= Rules.AI_INTERLUDE_TIME - 0.0001:
 				_start_pattern(sim)
+				if act == Act.INTERLUDE:
+					_set_act(Act.IDLE)  # nobody to shoot at: it waits
 		Act.TELEGRAPH:
 			_follow_targets(sim)
 			if act_time >= telegraph - 0.0001:
@@ -159,10 +194,12 @@ func boss_step(sim: RoundSim) -> void:
 			if act_time >= overheat - 0.0001:
 				_set_act(Act.REBOOT)
 				sim.events.append({"t": "ai_reboot", "x": pos.x, "z": pos.z})
+				say(sim, "reboot")
 		Act.REBOOT:
 			if act_time >= Rules.AI_REBOOT_TIME - 0.0001:
-				rest = Rules.AI_PHASE_REST[phase - 1]
+				rest = 0.0  # the Reboot was its rest
 				_set_act(Act.IDLE)
+				_next(sim)
 	_step_shots(sim)
 	_step_sweeps(sim)
 
@@ -177,13 +214,93 @@ func _defeat(sim: RoundSim, by: Fighter) -> void:
 	sweeps.clear()
 	_set_act(Act.DEFEATED)
 	super._defeat(sim, by)
+	say(sim, "defeat", "", true)
 
 
 func _check_phase(sim: RoundSim) -> void:
 	var p := phase_for_health()
 	if p > phase:
 		phase = p
+		interlude_due = phase
 		sim.events.append({"t": "ai_phase", "phase": phase, "x": pos.x, "z": pos.z})
+	if not low_said and health < max_health * Rules.AI_LOW_HEALTH:
+		low_said = true
+		say(sim, "low", "", true)
+
+
+## What happened this tick that it has something to say about: Ring-outs
+## (the team's last Stock among them) and the team's defeat.
+func after_step(sim: RoundSim) -> void:
+	if is_defeated():
+		return
+	for ev: Dictionary in sim.events:
+		match String(ev["t"]):
+			"ringout":
+				var f: Fighter = sim.fighters.get(int(ev["id"]))
+				var animal := f.animal if f != null else ""
+				if int(ev.get("pool", -1)) == 0 and int(sim.stocks.get(int(ev["id"]), 0)) > 0:
+					say(sim, "pool_out", animal, true)  # it just spent the last one
+				elif ev.has("pool") and int(ev["pool"]) > 0 and _taunt_rng.randf() < Rules.AI_TAUNT_STOCK:
+					say(sim, "stock", animal)
+				else:
+					say(sim, "ringout", animal)
+			"boss_win":
+				say(sim, "wiped", "", true)
+
+
+# --- Taunts ---------------------------------------------------------------------
+
+## Says a Taunt for `moment` (a key of Rules.AI_TAUNTS), about a fighter of
+## `animal` if any (now and then that fighter's own line instead). Unless
+## `force`, it keeps quiet within Rules.AI_TAUNT_GAP of its last one.
+func say(sim: RoundSim, moment: String, animal := "", force := false) -> void:
+	if not force and sim.fight_time - taunt_at < Rules.AI_TAUNT_GAP:
+		return
+	var m := moment
+	if animal != "" and Rules.AI_TAUNTS_ANIMAL.has(animal) and moment in Rules.AI_TAUNT_PERSONAL \
+			and _taunt_rng.randf() < Rules.AI_TAUNT_PERSONAL_CHANCE:
+		m = animal
+	var lines: Array = Rules.AI_TAUNTS.get(m, Rules.AI_TAUNTS_ANIMAL.get(m, []))
+	if lines.is_empty():
+		return
+	var n := _taunt_rng.randi_range(0, lines.size() - 1)
+	var last := int(_said.get(m, -1))
+	if n == last and lines.size() > 1:
+		n = (n + 1 + _taunt_rng.randi_range(0, lines.size() - 2)) % lines.size()
+	_said[m] = n
+	taunt = [m, n, animal, int(taunt[3]) + 1]
+	taunt_at = sim.fight_time
+	sim.events.append({"t": "ai_taunt", "m": m, "n": n, "a": animal, "pool": maxi(sim.team_stocks, 0),
+		"x": pos.x, "z": pos.z})
+
+
+## Its next move once it has rested: a phase's INTERLUDE if one is due, else
+## its next Pattern.
+func _next(sim: RoundSim) -> void:
+	if interlude_due > 0:
+		_set_act(Act.INTERLUDE)
+		sprinkled = 0
+		spin = _rng.randf() * TAU
+		say(sim, "phase%d" % interlude_due, "", true)
+		sim.events.append({"t": "ai_interlude", "phase": interlude_due, "w": Rules.AI_INTERLUDE_TIME,
+			"x": pos.x, "z": pos.z})
+		interlude_due = 0
+		return
+	_start_pattern(sim)
+
+
+## During an INTERLUDE, after its own short Telegraph (AI_INTERLUDE_WARN): a
+## light sprinkle of glyphs every AI_INTERLUDE_EVERY, turning as it goes.
+func _sprinkle(_sim: RoundSim) -> void:
+	var t := act_time + 0.0001 - Rules.AI_INTERLUDE_WARN
+	var arc := deg_to_rad(Rules.AI_SPIRAL_ARC_DEG) * 0.5
+	while t >= float(sprinkled) * Rules.AI_INTERLUDE_EVERY:
+		var turn := spin + deg_to_rad(Rules.AI_INTERLUDE_TURN_DEG) * float(sprinkled)
+		for k in Rules.AI_INTERLUDE_SHOTS:
+			var a := wrapf(turn + TAU * float(k) / float(Rules.AI_INTERLUDE_SHOTS), -PI, PI)
+			var dir := facing.rotated(a * arc / PI)
+			_spawn(Shot.GLYPH, muzzle(), dir * Rules.AI_GLYPH_SPEED * Rules.AI_INTERLUDE_SPEED, NO_TARGET)
+		sprinkled += 1
 
 
 # --- Patterns -------------------------------------------------------------------
@@ -249,8 +366,8 @@ func begin_pattern(sim: RoundSim, p: int) -> void:
 			_aim_at(ids, sim)
 			lock_sent = 0
 			lock_back = 0
-	# Phase 3: a fan or spiral brings a scan line along, now and then.
-	if phase >= 3 and (pattern == Pattern.FAN or pattern == Pattern.SPIRAL) and _rng.randf() < Rules.AI_COMBO_CHANCE:
+	# Later phases: a fan or spiral brings a scan line along, now and then.
+	if (pattern == Pattern.FAN or pattern == Pattern.SPIRAL) and _rng.randf() < Rules.AI_PHASE_COMBO[phase - 1]:
 		_add_scan(sim, telegraph)
 	_set_act(Act.TELEGRAPH)
 	sim.events.append({"t": "ai_telegraph", "p": pattern, "w": telegraph, "to": targets.duplicate(),
@@ -330,8 +447,11 @@ func _fire(sim: RoundSim) -> void:
 					lock_sent += 1
 				fired += 1
 			done = fired >= targets.size() and not _has_shot(Shot.LOCK)
-		Pattern.SCAN, Pattern.WALL, Pattern.LOAD:
+		Pattern.WALL:
 			done = not _has_sweep(pattern_no)
+		Pattern.SCAN, Pattern.LOAD:
+			# Nearly across: the next Telegraph may start while it finishes.
+			done = _sweep_left(pattern_no) <= Rules.AI_SWEEP_OVERLAP
 		_:
 			done = true
 	if done:
@@ -357,6 +477,7 @@ func _overheat(sim: RoundSim) -> void:
 	sweeps.clear()
 	_set_act(Act.OVERHEAT)
 	sim.events.append({"t": "ai_overheat", "perfect": perfect, "w": overheat, "x": pos.x, "z": pos.z})
+	say(sim, "overheat", "", true)
 
 
 ## A fan wave: AI_FAN_SHOTS glyphs across AI_FAN_SPREAD_DEG round its aim,
@@ -429,6 +550,8 @@ func _add_wall(sim: RoundSim, warn: float) -> void:
 
 func _add_line(n: Vector2, from: float, to: float, speed: float, half: float, gaps: PackedFloat32Array, warn: float,
 		drain: float, knock: float, p: int) -> void:
+	if not _room_for_sweep(p):
+		return
 	sweeps.append({"k": Sweep.LINE, "p": p, "no": pattern_no, "warn": warn, "half": half, "gaps": gaps,
 		"drain": drain, "knock": knock, "struck": {}, "n": n, "at": from, "to": to, "speed": speed * _speed()})
 
@@ -437,6 +560,8 @@ func _add_line(n: Vector2, from: float, to: float, speed: float, half: float, ga
 ## front of it, with a safe band at some distance from it.
 func _add_load(_sim: RoundSim, warn: float) -> void:
 	var side := 1.0 if _rng.randf() < 0.5 else -1.0
+	if not _room_for_sweep(Pattern.LOAD):
+		return
 	var half_arc := deg_to_rad(Rules.AI_LOAD_ARC_DEG) * 0.5
 	var start := facing.angle() - half_arc * side
 	var gaps := PackedFloat32Array([_rng.randf_range(Rules.AI_LOAD_GAP_NEAR, Rules.AI_LOAD_GAP_FAR),
@@ -444,6 +569,33 @@ func _add_load(_sim: RoundSim, warn: float) -> void:
 	sweeps.append({"k": Sweep.ARC, "p": Pattern.LOAD, "no": pattern_no, "warn": warn, "half": Rules.AI_LOAD_HALF,
 		"gaps": gaps, "drain": Rules.AI_LOAD_DRAIN, "knock": Rules.AI_LOAD_KNOCK, "struck": {},
 		"ang": start, "to": start + half_arc * 2.0 * side, "turn": deg_to_rad(Rules.AI_LOAD_TURN_DEG) * side * _speed()})
+
+
+## Whether another sweep may go out (at most Rules.AI_SWEEP_MAX): for a big
+## Pattern there always is, the oldest (nearly across) making way.
+func _room_for_sweep(p: int) -> bool:
+	if sweeps.size() < Rules.AI_SWEEP_MAX:
+		return true
+	if not is_big(p):
+		return false
+	sweeps.remove_at(0)
+	return true
+
+
+## Seconds until every sweep of Pattern number `no` is gone (its warning
+## too); 0 if none is left.
+func _sweep_left(no: int) -> float:
+	var most := 0.0
+	for s: Dictionary in sweeps:
+		if int(s["no"]) != no:
+			continue
+		var left := 0.0
+		if int(s["k"]) == Sweep.LINE:
+			left = (float(s["to"]) - float(s["at"])) / maxf(float(s["speed"]), 0.01)
+		else:
+			left = absf(float(s["to"]) - float(s["ang"])) / maxf(absf(float(s["turn"])), 0.01)
+		most = maxf(most, float(s["warn"]) + left)
+	return most
 
 
 func _has_sweep(no: int) -> bool:
@@ -642,6 +794,8 @@ func _send_back(sim: RoundSim, i: int, f: Fighter) -> void:
 	shot_who[i] = f.id
 	shot_vel[i] = (Vector2(pos.x, pos.z) - shot_pos[i]).normalized() * Rules.AI_RETURN_SPEED
 	sim.events.append({"t": "ai_parry", "by": f.id, "lock": lock, "x": shot_pos[i].x, "z": shot_pos[i].y})
+	if lock:
+		say(sim, "parry_lock", f.animal)
 
 
 func _shot_hit(sim: RoundSim, i: int, f: Fighter) -> void:
@@ -662,6 +816,8 @@ func _shot_hit(sim: RoundSim, i: int, f: Fighter) -> void:
 	shot_kind[i] = Shot.FREE
 	sim.events.append({"t": "ai_shot_hit", "id": f.id, "k": kind, "x": f.pos.x, "z": f.pos.z, "dx": dir.x,
 		"dz": dir.y, "moved": moved})
+	if kind == Shot.LOCK:
+		say(sim, "lock_hit", f.animal)
 
 
 ## Drains f's Balance and knocks it along dir (harder the lower its Balance,
@@ -729,7 +885,7 @@ func push_out(sim: RoundSim) -> void:
 ## 12 targets, 13 aims (flat x, z, ...), 14 shots (flat serial, kind, x, z,
 ## vx, vz, who, ... for each in flight), 15 sweeps (each a Dictionary as in
 ## `sweeps`, without "struck"), 16 Overheat length, 17 Lock-on shots sent,
-## 18 sent back].
+## 18 sent back, 19 its latest Taunt (`taunt`)].
 func to_snapshot() -> Array:
 	var aim_flat := PackedFloat32Array()
 	for a: Vector2 in aims:
@@ -746,4 +902,5 @@ func to_snapshot() -> Array:
 		c.erase("struck")
 		sw.append(c)
 	return [kind, pos.x, pos.z, facing.x, facing.y, act, act_time, health, max_health,
-		pattern, phase, telegraph, targets.duplicate(), aim_flat, shots, sw, overheat, lock_sent, lock_back]
+		pattern, phase, telegraph, targets.duplicate(), aim_flat, shots, sw, overheat, lock_sent, lock_back,
+		taunt.duplicate()]

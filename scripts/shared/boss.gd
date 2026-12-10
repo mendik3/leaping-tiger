@@ -84,6 +84,13 @@ func boss_step(_sim: RoundSim) -> void:
 	pass
 
 
+## Once a tick in the fight, last: after Ring-outs are counted and the
+## Round's end is checked, so it can react to this tick's events (the Giant
+## AI's Taunts). It must not change fighters.
+func after_step(_sim: RoundSim) -> void:
+	pass
+
+
 ## Every tick, the fight or not: keeps fighters out of its body.
 func push_out(_sim: RoundSim) -> void:
 	pass
