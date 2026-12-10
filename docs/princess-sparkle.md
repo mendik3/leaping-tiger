@@ -9,7 +9,7 @@ Decided with the user on 2026-12-10. Build it end to end from this file. Use the
 - **Archetype:** Medium.
 - **Club:** her horn. She holds no club; Swings are horn thrusts and head-tosses. She is the only Fighter without a held club, so the Club code and the model contract need a "no held club, the horn is the club" case.
 - **Trait:** "Prance": she walks about 15% faster (a `mods` entry, e.g. `"speed": 1.15`), and you can see it in her gait.
-- **Walk:** she prances around, a high-stepping, bouncy trot, as her walk animation.
+- **Walk:** she walks on all fours like a real unicorn (horse body, four legs, hooves, no hands) and prances around, a high-stepping, bouncy four-legged trot, as her walk animation. She is the only four-legged Fighter; the client animation code must handle that (Swings are horn thrusts and head-tosses).
 
 ## Moves
 
