@@ -582,7 +582,7 @@ def curve(t, values):
     return values[-1][1]
 
 
-CLIPS = {"Idle": 48, "Windup": 24, "Charge": 12, "Crash": 9, "Stunned": 30, "Defeated": 24}
+CLIPS = {"Idle": 48, "Windup": 24, "Charge": 12, "Crash": 16, "Stunned": 30, "Defeated": 24}
 LEGS = ["ForeL", "ForeR", "HindL", "HindR"]
 
 
