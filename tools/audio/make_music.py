@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Leaping Tiger soundtrack: one looping track per Arena (plus a Sudden death layer for
-each), the main/title theme, the Room's character-select loop and the victory
-fanfare. Everything is synthesised here from numpy; no samples.
+each), one chiptune track per Boss (plus a Rage layer for each), the main/title
+theme, the Room's character-select loop and the victory fanfare. Everything is
+synthesised here from numpy; no samples.
 
     /usr/bin/python3 tools/audio/make_music.py                # render everything
     /usr/bin/python3 tools/audio/make_music.py dojo title     # render only these
@@ -10,7 +11,7 @@ fanfare. Everything is synthesised here from numpy; no samples.
                                                               # seam clips and spectrograms to DIR
 
 Writes assets/audio/music/<name>.ogg (Ogg Vorbis, 44.1 kHz stereo) and, for the
-Arena tracks, <name>_sd.ogg: the Sudden death layer, the same length as its
+Arena and Boss tracks, <name>_sd.ogg: the Sudden death (or Rage) layer, the same length as its
 track so the two play in lockstep (MusicPlayer puts both in one
 AudioStreamSynchronized and fades the layer in). Needs numpy and soundfile
 (libsndfile with Vorbis) for the Ogg encoder; Pillow only for --check images.
@@ -33,6 +34,12 @@ The toolkit (top half of this file):
   up), daluo (sliding down), a big chau gong with blooming partials, bell
   chimes and a singing bowl; rolls.
 - beds: wind gusts, water bubbles.
+- chip channels (the Boss tracks): PolyBLEP square and pulse leads (50, 25,
+  12.5 % duty) with frame-stepped envelopes and frame-rate chord arpeggios,
+  the 4-bit stepped triangle bass, LFSR noise drums (long-mode hiss, short-mode
+  metallic buzz), glitches and stutters.
+- Boss loops: boss_boar (A jue, 144 BPM, 40 bars = 160 beats = 66.67 s) and
+  boss_ai (G shang, 100 BPM, 28 bars = 112 beats = 67.2 s).
 - mix: stems with zero-phase EQ, constant-power pan, one synthetic-IR
   convolution reverb per track, all circular over the loop so the seam is
   exactly continuous; master EQ (high-pass, a dip around 3 kHz so the sound
@@ -798,6 +805,156 @@ def bubble(rng) -> np.ndarray:
 
 
 # ======================================================================================
+# Chiptune voices (the Boss tracks): pulse and triangle channels, LFSR noise drums
+# ======================================================================================
+
+FRAME = 1 / 60.0          # an old console's envelope tick: chip volumes step once a frame
+ARP_STEP = 2 * FRAME      # chord arpeggio: the next chord note every two frames
+CHIP_DUTY = {"sq": 0.5, "p25": 0.25, "p12": 0.125}
+
+
+def _polyblep(t: np.ndarray, dt: np.ndarray) -> np.ndarray:
+    """PolyBLEP residual of a unit step at phase 0 (t in [0, 1), dt = f / SR)."""
+    out = np.zeros_like(t)
+    a = t < dt
+    x = t[a] / dt[a]
+    out[a] = x + x - x * x - 1
+    b = t > 1 - dt
+    x = (t[b] - 1) / dt[b]
+    out[b] = x * x + x + x + 1
+    return out
+
+
+def pulse_wave(f: np.ndarray, duty: float) -> np.ndarray:
+    """Band-limited pulse of width `duty` from a frequency contour (Hz per sample):
+    the difference of two PolyBLEP saws, which is DC-free for any duty."""
+    dt = f / SR
+    ph = np.cumsum(dt) % 1.0
+    ph2 = (ph + duty) % 1.0
+    saw1 = 2 * ph - 1 - _polyblep(ph, dt)
+    saw2 = 2 * ph2 - 1 - _polyblep(ph2, dt)
+    return 0.5 * (saw1 - saw2)
+
+
+def tri_wave(f: np.ndarray) -> np.ndarray:
+    """The 4-bit stepped triangle of the old consoles' bass channel (32 steps a cycle)."""
+    ph = np.cumsum(f / SR) % 1.0
+    q = np.floor(ph * 32)
+    lvl = np.where(q < 16, 15 - q, q - 16)
+    return lvl / 7.5 - 1.0
+
+
+def stepped(env: np.ndarray, levels: int = 15) -> np.ndarray:
+    """Quantise an envelope to `levels` volume steps, held a frame at a time (the
+    chip 'zipper'), smoothed over 1 ms so the steps don't click."""
+    n = len(env)
+    hop = int(FRAME * SR)
+    idx = (np.arange(n) // hop) * hop
+    q = np.round(env[idx] * levels) / levels
+    k = int(0.001 * SR)
+    return np.convolve(q, np.ones(k) / k, "same")
+
+
+def chip_tone(kind: str, pitches: tuple[int, ...], dur: float, vel: float, flags: str, seed: int) -> np.ndarray:
+    """One chip note. kind: 'sq' (square), 'p25', 'p12' (pulse widths) or 'tri'.
+    Several pitches = an arpeggio cycling through them every ARP_STEP. Flags as
+    in `seq`, plus: k staccato, s scoop up, v vibrato (long notes get it anyway),
+    d fall off the end, w laser sweep down two octaves, u sweep up an octave."""
+    gate = dur * (0.45 if "k" in flags else 0.92)
+    tail = 0.012 if kind == "tri" else 0.06
+    n = int((gate + tail) * SR)
+    t = tax(n)
+    if len(pitches) > 1:
+        m = np.asarray(pitches, float)[(t / ARP_STEP).astype(int) % len(pitches)]
+    else:
+        m = np.full(n, float(pitches[0]))
+    if "s" in flags:
+        m -= 2.0 * np.exp(-t / 0.035)
+    if kind != "tri" and ("v" in flags or (dur > 0.7 and len(pitches) == 1)):
+        m += 0.22 * np.clip((t - 0.2) / 0.25, 0, 1) * np.sin(2 * np.pi * 5.8 * t)
+    if "d" in flags:
+        m -= 12 * np.clip((t - (gate - 0.16)) / 0.16, 0, 1) ** 2
+    if "w" in flags:
+        m -= 24 * np.clip(t / gate, 0, 1) ** 0.7
+    if "u" in flags:
+        m += 12 * np.clip(t / gate, 0, 1)
+    f = hz(m)
+    if kind == "tri":
+        wave = tri_wave(f)
+        env = np.clip(t / 0.002, 0, 1) * np.clip((gate + tail - t) / tail, 0, 1)
+        return vel * 0.45 * wave * env
+    wave = pulse_wave(f, CHIP_DUTY[kind])
+    tc = 0.07 if "k" in flags else 0.25
+    sustain = 0.0 if "k" in flags else 0.62
+    env = sustain + (1 - sustain) * np.exp(-t / tc)
+    env *= np.clip((gate + tail - t) / tail, 0, 1)
+    env = stepped(env) * np.clip(t / 0.0015, 0, 1)
+    return vel * 0.5 * wave * env
+
+
+_LFSR: dict[bool, np.ndarray] = {}
+
+
+def lfsr(short: bool = False) -> np.ndarray:
+    """The noise channel's 15-bit shift register as ±1: long mode is hiss,
+    short mode (tap 6) a 93-step buzzy, metallic loop."""
+    if short not in _LFSR:
+        reg, tap = 1, 6 if short else 1
+        out = np.empty(32767)
+        for i in range(32767):
+            bit = (reg ^ (reg >> tap)) & 1
+            reg = (reg >> 1) | (bit << 14)
+            out[i] = reg & 1
+        _LFSR[short] = out * 2 - 1
+    return _LFSR[short]
+
+
+def chip_noise(rng, n: int, clock: float, short: bool = False) -> np.ndarray:
+    """LFSR noise clocked at `clock` Hz (sample-and-hold: lower clock = duller)."""
+    seq_ = lfsr(short)
+    start = int(rng.integers(0, len(seq_)))
+    return seq_[(start + (np.arange(n) * clock / SR).astype(int)) % len(seq_)]
+
+
+def chip_kick(rng) -> np.ndarray:
+    """Triangle-channel kick: a fast pitch drop, plus a noise tick."""
+    n = int(0.24 * SR)
+    t = tax(n)
+    body = tri_wave(48 + 190 * np.exp(-t / 0.022)) * np.exp(-t / 0.11)
+    tick = chip_noise(rng, n, 18000) * np.exp(-t / 0.004)
+    out = body + 0.35 * tick
+    return fade_out(out / (np.max(np.abs(out)) + 1e-9), 0.02)
+
+
+def chip_snare(rng, short: bool = False) -> np.ndarray:
+    """Noise-channel snare (stepped decay) on a short triangle body; short mode
+    for the Giant AI's metallic, digital snare."""
+    n = int(0.22 * SR)
+    t = tax(n)
+    nz = chip_noise(rng, n, 7000 if short else 12000, short) * stepped(np.exp(-t / 0.07))
+    body = tri_wave(150 + 80 * np.exp(-t / 0.015)) * np.exp(-t / 0.035)
+    out = nz + 0.6 * body
+    return fade_out(out / (np.max(np.abs(out)) + 1e-9), 0.02)
+
+
+def chip_hat(rng, open_: bool = False) -> np.ndarray:
+    n = int((0.16 if open_ else 0.05) * SR)
+    t = tax(n)
+    out = chip_noise(rng, n, 40000) * stepped(np.exp(-t / (0.06 if open_ else 0.012)))
+    return fade_out(out * np.clip(t / 0.0005, 0, 1), 0.01)
+
+
+def chip_glitch(rng) -> np.ndarray:
+    """A digital hiccup: short-mode noise jumping between clock rates."""
+    n = int(0.12 * SR)
+    t = tax(n)
+    seg = int(0.02 * SR)
+    clocks = rng.choice([2500.0, 4000.0, 6000.0, 9000.0], size=n // seg + 1)
+    out = np.concatenate([chip_noise(rng, seg, c, True) for c in clocks])[:n]
+    return fade_out(out * stepped(np.exp(-t / 0.06)) * np.clip(t / 0.0005, 0, 1), 0.01)
+
+
+# ======================================================================================
 # Track: stems, placement (circular), reverb, mixdown
 # ======================================================================================
 
@@ -936,6 +1093,15 @@ class Track:
             n = int((evs[-1].t1 + 0.5) * SR)
             sig = level(fn(evs, n, self.rng, **kw), np.mean([e.vel for e in evs]))
             self.add(stem, sig, b0, gain, pan, jitter=0.0, offset_s=-t_lead)
+
+    def chip(self, stem: str, kind: str, notes: list[Note], gain: float = 1.0, pan: float | None = None) -> None:
+        """Chip channel notes, machine-tight (no timing or level humanising).
+        A note with several pitches is played as a fast arpeggio."""
+        for nt in notes:
+            key = ("chip", kind, nt.pitches, round(nt.beats * self.beat_s, 4), nt.flags.replace("a", "").replace("p", ""))
+            if key not in self._voice_cache:
+                self._voice_cache[key] = chip_tone(kind, nt.pitches, nt.beats * self.beat_s, 1.0, key[4], 0)
+            self.add(stem, self._voice_cache[key], nt.beat, gain * nt.vel, pan, jitter=0.0)
 
     def hit(self, stem: str, sig: np.ndarray, beat: float, gain: float = 1.0, pan: float | None = None) -> None:
         self.add(stem, sig, beat, gain * (1 + self.rng.uniform(-0.07, 0.07)), pan, jitter=0.003)
@@ -1372,6 +1538,16 @@ PRESETS = {
     "sheng": (0.1, 0.35, (("hp", 200, 2), ("lp", 5000, 2), ("peak", 3000, -3, 1.5)), 0.0),
     "wind": (0.0, 0.2, (), 0.0),
     "water": (0.0, 0.3, (("hp", 300, 2),), 0.0),
+    # chip channels (Boss tracks): drier than the band, the pulses tamed around 3 kHz
+    "sq": (-0.1, 0.12, (("hp", 150, 2), ("peak", 3000, -4, 1.4), ("lp", 7000, 2)), 0.0),
+    "pulse": (0.3, 0.14, (("hp", 200, 2), ("peak", 3000, -4, 1.4), ("lp", 6500, 2)), 0.0),
+    "echo": (-0.5, 0.25, (("hp", 250, 2), ("peak", 3000, -5, 1.4), ("lp", 4500, 2)), 0.0),
+    "arp": (0.4, 0.1, (("hp", 300, 2), ("peak", 3000, -6, 1.4), ("lp", 5500, 2)), 0.0),
+    "tri": (0.0, 0.03, (("hp", 35, 2), ("lp", 2500, 2)), 0.0),
+    "kick": (0.0, 0.05, (("hp", 35, 2), ("lp", 5000, 1)), 1.2),
+    "snare": (0.05, 0.12, (("hp", 180, 2), ("peak", 3500, -4, 1.4), ("lp", 9000, 2)), 1.0),
+    "hat": (0.25, 0.05, (("hp", 6000, 2), ("lp", 12000, 2)), 0.0),
+    "glitch": (-0.3, 0.1, (("hp", 400, 2), ("peak", 3200, -5, 1.4), ("lp", 7000, 2)), 0.0),
 }
 
 
@@ -1854,6 +2030,281 @@ def victory() -> list[Track]:
     return [tr]
 
 
+# ======================================================================================
+# Boss Rush: chiptune boss fights (pulse leads, triangle bass, noise drums, arps)
+# with the band's drums and gongs under them, so they still sound like this game
+# ======================================================================================
+
+
+def chip_chords(tr: Track, stem: str, kind: str, roots: list[int], bars, rhythm: list[tuple[float, float, float]],
+                voicing=(0, 2, 3, 5), octaves: int = 1, gain: float = 1.0, flags: str = "k") -> None:
+    """Chip chord arpeggios on the bar roots: every (beat, beats, vel) of `rhythm`
+    plays the bar's chord as a fast frame-rate arpeggio."""
+    for b in bars:
+        r = roots[b % len(roots)] + 12 * octaves
+        ch = tuple(step(r, k) for k in voicing)
+        tr.chip(stem, kind, [Note(bar(b) + x, d, ch, flags, v) for x, d, v in rhythm], gain)
+
+
+def chip_run(tr: Track, stem: str, kind: str, roots: list[int], bars, shape: tuple[int, ...], octaves: int = 2,
+             per_beat: int = 4, gain: float = 1.0) -> None:
+    """A running figure (16ths by default) cycling `shape` (scale steps above the root)."""
+    for b in bars:
+        r = roots[b % len(roots)] + 12 * octaves
+        k = 4 * per_beat
+        tr.chip(stem, kind, [Note(bar(b) + i / per_beat, 1 / per_beat, (step(r, shape[i % len(shape)]),), "k",
+                                  1.0 if i % per_beat == 0 else 0.7) for i in range(k)], gain)
+
+
+def stutter(tr: Track, stem: str, kind: str, m: int, beat: float, beats: float, per_beat: int = 8,
+            fall: float = 0.0, gain: float = 0.7) -> None:
+    """A digital stutter: one note retriggered fast, fading, optionally sinking."""
+    k = int(round(beats * per_beat))
+    tr.chip(stem, kind, [Note(beat + i / per_beat, 1 / per_beat, (int(round(m - fall * i)),), "k",
+                              1.0 - 0.6 * i / k) for i in range(k)], gain)
+
+
+def boss_boar() -> list[Track]:
+    """Boss: Old Bristle, the Giant Boar (Bamboo Grove Shrine). A jue, 144 BPM,
+    40 bars = 160 beats = 66.67 s. Stomp intro (1-4) · A square lead (5-12) ·
+    B Ground Pound, half time (13-20) · A' in octaves (21-28) · the charge,
+    the call climbing a step a bar (29-36) · stomp break (37-40). Galloping
+    triangle bass, noise drums over taiko stomps, pulse chord stabs and arps, a
+    big gong, an opera gong sagging down on each Ground Pound. The Rage layer
+    (boss_boar_sd) is the Rampage: galloping double kicks, 16th hats, a running
+    16th arp, a growling pulse bass and war rolls."""
+    bpm, bars = 144, 40
+    roots = roots_of("A A A A  A A F G A A C G  A A F F G G C C  A A F G A A C G  A C D F G A C D  A A A A")
+    tr = Track("boss_boar", bpm, bars)
+    stems(tr, sq=1.15, pulse=0.6, echo=0.4, arp=0.45, tri=0.75, kick=0.6, snare=0.5, hat=0.18, dagu=0.45,
+          dagu_low=0.5, metal=0.35, gong=0.55, guzheng=0.5)
+    # the Tiger call moved to A jue: A C D F G F | D C A
+    a = seq("A4:.5 C5:.5 D5 F5:.5 G5:.5 F5 | D5:.5 C5:.5 A4:2 -"
+            " | G4:.5 A4:.5 C5 D5:.5 F5:.5 D5 | C5:.5 A4:.5 G4:2 -"
+            " | A4:.5 C5:.5 D5 F5:.5 G5:.5 A5 | C6:.5 A5:.5 G5:.5 F5:.5 G5:2"
+            " | F5:.5 D5:.5 C5:.5 D5:.5 F5 G5 | A5:3!v -", bars=8)
+    for at in (4, 20):
+        tr.chip("sq", "sq", moved(a, bar(at)))
+        tr.chip("echo", "p25", moved(a, bar(at) + 0.75), 0.6)
+    tr.chip("pulse", "p25", moved(octave(a, 1), bar(20)), 0.7)
+    # B: the call in augmentation (twice as slow), answered a step higher
+    b_ = seq("A4 C5 D5:2 | F5 G5 F5:2 | D5 C5 A4:2 | A4:2!v G4!k A4!k"
+             " | C5 D5 F5:2 | G5 A5 G5:2 | F5 D5 C5:2 | D5:4!d", bars=8)
+    tr.chip("sq", "sq", moved(b_, bar(12)))
+    tr.chip("echo", "p25", moved(octave(b_, 1), bar(12) + 0.5), 0.45)
+    # the charge: the call's head climbing a scale step a bar, then running up to A6
+    c = seq("A4:.5 C5:.5 D5 F5:.5 G5:.5 F5 | C5:.5 D5:.5 F5 G5:.5 A5:.5 G5 | D5:.5 F5:.5 G5 A5:.5 C6:.5 A5"
+            " | F5:.5 G5:.5 A5 C6:.5 D6:.5 C6 | G5:.25 A5:.25 C6:.25 D6:.25 F6:.5 D6:.5 C6:.5 A5:.5 G5"
+            " | A5:.25 C6:.25 D6:.25 F6:.25 G6:.5 F6:.5 D6:.5 C6:.5 A5 | C6!a C6!a D6!a D6!a | A5:4!v", bars=8)
+    tr.chip("sq", "sq", moved(c, bar(28)))
+    tr.chip("pulse", "p25", moved(shift(c, -2), bar(28)), 0.5)
+    # break: the gallop as tutti stabs, then a pickup into the top
+    stab = [0, .75, 1, 1.75, 2, 2.75, 3]
+    for b in range(36, 40):
+        pts = stab if b < 39 else [0, .75, 1, 1.75]
+        r = roots[b] + 12
+        for x in pts:
+            tr.chip("sq", "sq", [Note(bar(b) + x, .25, (r, step(r, 2), step(r, 3)), "k", 1.0)])
+            tr.chip("tri", "tri", [Note(bar(b) + x, .25, (roots[b] - 12,), "k")])
+    tr.chip("sq", "sq", seq("A4:.25 C5:.25 D5:.25 F5:.25", bar(39) + 3), 0.8)
+    # accompaniment: galloping triangle (an 8th and two 16ths), pulse stabs and arps
+    for b in range(36):
+        r = roots[b] - 12
+        notes = []
+        for q in range(4):
+            last = b % 2 == 1 and q == 3
+            notes += [Note(bar(b) + q, .5, (r,), "", 1.0), Note(bar(b) + q + .5, .25, (r,), "k", .7),
+                      Note(bar(b) + q + .75, .25, (step(r, 3) if last else r,), "k", .8)]
+        tr.chip("tri", "tri", notes)
+    offbeats = [(x, .5, .8) for x in (.5, 1.5, 2.5, 3.5)]
+    chip_chords(tr, "arp", "p12", roots, list(range(2, 12)) + list(range(20, 28)), offbeats, octaves=1)
+    chip_chords(tr, "arp", "p12", roots, range(12, 20), [(x, 1, .8) for x in range(4)], octaves=1, flags="")
+    chip_run(tr, "arp", "p12", roots, range(28, 36), (0, 2, 3, 5, 3, 2), octaves=1, gain=0.8)
+    # drums: chip kit on top of the dagu's stomps
+    K, S, H = tr.kit("chip_kick", chip_kick), tr.kit("chip_snare", chip_snare), tr.kit("chip_hat", chip_hat)
+    D, DL = tr.kit("dagu", dagu), tr.kit("dagu_low", lambda r: dagu(r, True))
+    tr.pattern("dagu_low", DL, ["X...X...X...X..."], range(0, 4))
+    tr.pattern("kick", K, ["X...X...X...X..."], range(0, 4))
+    tr.pattern("hat", H, ["x.x.x.x.x.x.x.x."], range(2, 4))
+    tr.pattern("snare", S, ["................", "........x.x.xxxx"], range(2, 4))
+    for sec in (range(4, 12), range(20, 28)):
+        tr.pattern("kick", K, ["X..xX...X..xX.x."], sec)
+        tr.pattern("snare", S, ["....X.......X...", "....X.......X..x"], sec)
+        tr.pattern("hat", H, ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.xx"], sec)
+        tr.pattern("dagu", D, ["X.......X......."], sec)
+        tr.roll("snare", S, bar(sec[-1]) + 3, 1, 4, 8, 0.4, 1.0)
+    tr.pattern("kick", K, ["X.........x.....", "X.........x...x."], range(12, 20))
+    tr.pattern("snare", S, ["........X......."], range(12, 20))
+    tr.pattern("hat", H, ["x...x...x...x..."], range(12, 20))
+    DLO = tr.kit("daluo", daluo, 2)
+    for b in (12, 14, 16, 18):  # Ground Pound: a taiko slam and a shockwave sweeping down
+        tr.hit("dagu_low", DL[0], bar(b), 1.2)
+        tr.chip("tri", "tri", [Note(bar(b), 2, (midi("A3"),), "w", 1.0)], 0.9)
+        if b % 4 == 0:
+            tr.hit("metal", DLO[b // 4 % 2], bar(b), 0.8)
+    tr.roll("dagu", D, bar(19) + 2, 2, 4, 10, 0.3, 1.0)
+    tr.pattern("kick", K, ["X.xxX.xxX.xxX.xx"], range(28, 36))
+    tr.pattern("snare", S, ["....X.......X..."], range(28, 32))
+    tr.pattern("snare", S, ["..x.X.x...x.X.xx"], range(32, 35))
+    tr.pattern("hat", H, ["xxxxxxxxxxxxxxxx"], range(28, 36), 0.7)
+    tr.pattern("dagu", D, ["X...X...X...X..."], range(28, 36), 0.8)
+    tr.roll("snare", S, bar(35), 4, 4, 14, 0.3, 1.1)
+    for b in range(36, 40):
+        for x in (stab if b < 39 else [0, .75, 1, 1.75]):
+            tr.hit("kick", K[0], bar(b) + x, 1.0)
+            tr.hit("dagu", D[int(x * 4) % len(D)], bar(b) + x, 0.8)
+    tr.roll("dagu", D, bar(39) + 2, 2, 4, 12, 0.3, 1.1)
+    G, N = tr.kit("biggong", lambda r: big_gong(r, 55.0, 7.0), 2), tr.kit("nao", nao, 2)
+    tr.hit("gong", G[0], bar(0), 1.0)
+    tr.hit("gong", G[1], bar(20), 0.9)
+    for b in (0, 4, 12, 20, 28, 32, 36):
+        tr.hit("metal", N[b % 2], bar(b), 0.7)
+    tr.gliss("guzheng", "guzheng", bar(20), midi("A3"), midi("A5"), 1.0, 0.9)
+    tr.gliss("guzheng", "guzheng", bar(36), midi("A3"), midi("A5"), 1.0, 0.9)
+    return [tr, boss_boar_rage(bpm, bars, roots)]
+
+
+def boss_boar_rage(bpm: float, bars: int, roots: list[int]) -> Track:
+    """Old Bristle's Rage (Rampage, below 30 % health): the lockstep layer."""
+    tr = Track("boss_boar_sd", bpm, bars)
+    tr.out_gain = 0.6
+    stems(tr, kick=0.5, hat=0.14, arp=0.5, pulse=0.4, dagu=0.4, metal=0.35, gong=0.45)
+    K, H, D = tr.kit("chip_kick", chip_kick), tr.kit("chip_hat", chip_hat), tr.kit("dagu", dagu)
+    tr.pattern("kick", K, ["..xx..xx..xx..xx"], range(bars), 0.8)
+    tr.pattern("hat", H, ["xoxoXoxoxoxoXoxo"], range(bars))
+    tr.pattern("dagu", D, ["....X.......X.x."], range(bars), 0.8)
+    chip_run(tr, "arp", "p12", roots, range(bars), (0, 2, 3, 5, 7, 5, 3, 2), octaves=2, gain=0.8)
+    for b in range(bars):  # growling pulse bass, 8ths on the root
+        r = roots[b] - 12
+        tr.chip("pulse", "p25", [Note(bar(b) + i * .5, .5, (r if i % 4 != 3 else step(r, 3),), "k",
+                                      1.0 if i % 2 == 0 else 0.7) for i in range(8)])
+    BOC = tr.kit("boc", lambda r: bo(r, True))
+    tr.pattern("metal", BOC, ["..x...x...x...x."], range(bars), 0.7)
+    for p in range(0, bars, 4):
+        tr.roll("dagu", D, bar(p + 4) - 2, 2, 4, 12, 0.3, 1.0)
+        tr.hit("metal", tr.kit("nao", nao, 2)[p // 4 % 2], bar(p), 0.8)
+    for p in range(0, bars, 8):
+        tr.hit("gong", tr.kit("daluo", daluo, 1)[0], bar(p), 0.8)
+    return tr
+
+
+def boss_ai() -> list[Track]:
+    """Boss: LAO-9000, the Giant AI (Jade Server Shrine). G shang, 100 BPM in a
+    double-time feel (one beat = 0.6 s, the Giant AI's first-phase beat), 28
+    bars = 112 beats = 67.2 s. Boot (1-2) · A, the call and its answer between
+    the square and the pulse (3-10) · B Lock-on, a beep on every beat and jade
+    bells (11-18) · A' in octaves with the yangqin (19-26) · glitch break and
+    reboot (27-28). Triangle bass bouncing octaves in 16ths, frame-rate chord
+    arps, noise drums with a metallic short-mode snare, stutters and glitches.
+    The Rage layer (boss_ai_sd) is the overclock: 16th hats and 8th kicks,
+    arps an octave up, beeps on every 8th, glitches."""
+    bpm, bars = 100, 28
+    roots = roots_of("G G  G G F G G G C D  F F C C D D A A  G G F G G G C D  D D")
+    tr = Track("boss_ai", bpm, bars)
+    stems(tr, sq=1.0, pulse=0.8, echo=0.35, arp=0.35, arp_beep=0.3, tri=1.0, kick=0.7, snare=0.45, hat=0.2,
+          glitch=0.3, yangqin=0.5, metal=0.3, gong=0.5, bells=0.3)
+    # the Tiger call in G shang (G A C D F D | C A G), the answer an octave up and glitched
+    call = seq("G4:.5 A4:.5 C5 D5:.5 F5:.5 D5 | C5:.5 A4:.5 G4:2 -", bars=2)
+    answer = seq("G5:.25 G5:.25 A5:.5 C6 D6:.5 F6:.5 G6 | F6:.5 D6:.5 C6:.5 A5:.5 G5:2", bars=2)
+    dev = seq("D5:.5 F5:.5 G5 A5:.5 C6:.5 A5 | G5:.5 F5:.5 D5:.5 C5:.5 D5:2"
+              " | F5:.25 G5:.25 A5:.25 C6:.25 D6:.5 C6:.5 A5:.5 G5:.5 F5 | G5:3!v -", bars=4)
+    for at in (2, 18):
+        tr.chip("sq", "sq", moved(call, bar(at)))
+        tr.chip("pulse", "p25", moved(answer, bar(at + 2)))
+        tr.chip("sq", "sq", moved(dev, bar(at + 4)))
+        tr.chip("echo", "p25", moved(call + moved(dev, bar(4)), bar(at) + 0.75), 0.5)
+        stutter(tr, "pulse", "p12", midi("G5"), bar(at + 1) + 3, 1, 8, 0, 0.5)
+    for at in (18,):  # A': octaves and the yangqin
+        tr.chip("pulse", "p25", moved(octave(call, 1), bar(at)), 0.6)
+        tr.chip("sq", "sq", moved(octave(answer, -1), bar(at + 2)), 0.6)
+        tr.chip("pulse", "p25", moved(octave(dev, 1), bar(at + 4)), 0.5)
+        tr.pluck("yangqin", "yangqin", moved(octave(call, 1) + moved(octave(dev, 0), bar(4)), bar(at)), 0.8)
+    # B: Lock-on
+    b_ = seq("A5:1.5 G5:.5 F5 C5 | F5:1.5 G5:.5 A5:2!v | D6:1.5 C6:.5 A5 G5 | A5:3!v -"
+             " | C6:1.5 A5:.5 G5 F5 | D5:1.5 F5:.5 G5:2!v | A5:.5 G5:.5 A5:.5 C6:.5 D6 C6 | A5:4!v", bars=8)
+    tr.chip("sq", "sq", moved(b_, bar(10)))
+    tr.chip("echo", "p25", moved(octave(b_, -1), bar(10) + 1), 0.5)
+    for b in range(10, 18):
+        tr.chip("arp_beep", "p12", [Note(bar(b) + q, .25, (midi("G6") if q == 0 else midi("D6"),), "k",
+                                         1.0 if q == 0 else 0.7) for q in range(4)])
+        if b % 2 == 0:
+            tr.add("bells", bell(tr.rng, roots[b] + 36, 1.6), bar(b), 0.8)
+            tr.chip("glitch", "sq", [Note(bar(b + 1) + 3, 1, (midi("G6"),), "w", 0.6)])
+    # boot and break
+    tr.chip("arp", "p12", [Note(0, 4, (midi("G4"), midi("D5"), midi("G5"), midi("A5")), "u", 1.0)])
+    rng = np.random.default_rng(9000)
+    tr.chip("arp", "p12", [Note(bar(1) + i / 4, .25, (ladder(int(rng.integers(8, 16))),), "k", 0.7)
+                           for i in range(16)])
+    tr.chip("sq", "sq", seq("G5:.25!k G5:.25!k G5:.25!k G5:.25!k A5:.25!k A5:.25!k C6:.25!k C6:.25!k"
+                            " D6:.5!k D6:.25!k D6:.25!k F6:.5!k D6:.5!d", bar(26), bars=1))
+    tr.chip("sq", "sq", [Note(bar(27), 1, (midi("G6"),), "w", 0.9), Note(bar(27) + 1, 1, (midi("D6"),), "w", 0.9)])
+    tr.chip("pulse", "p25", [Note(bar(27) + 2, 2, (midi("G4"), midi("D5"), midi("G5")), "u", 0.9)])
+    for x in (0.5, 1.75, 2.25, 3.5):
+        stutter(tr, "glitch", "p12", midi("D6"), bar(26) + x, 0.25, 16, 1.0, 0.8)
+    # accompaniment: triangle octaves in 16ths, frame arps on 8ths
+    for b in range(bars):
+        r = roots[b] - 12
+        if b == 27:
+            tr.chip("tri", "tri", [Note(bar(b), 4, (r - 12,), "u", 1.0)])
+            continue
+        tr.chip("tri", "tri", [Note(bar(b) + i / 4, .25, (r if i % 2 == 0 else r + 12,), "k", 1.0)
+                               for i in range(16)])
+    eighths = [(x / 2, .5, 1.0 if x % 2 == 0 else 0.75) for x in range(8)]
+    chip_chords(tr, "arp", "p12", roots, list(range(2, 10)) + list(range(18, 26)), eighths, flags="")
+    chip_chords(tr, "arp", "p12", roots, range(10, 18), [(0, 2, .8), (2, 2, .7)], flags="")
+    # drums
+    K, S, M, H = tr.kit("chip_kick", chip_kick), tr.kit("chip_snare", chip_snare), \
+        tr.kit("chip_snare_m", lambda r: chip_snare(r, True)), tr.kit("chip_hat", chip_hat)
+    GL = tr.kit("glitch", chip_glitch, 4)
+    tr.pattern("kick", K, ["X...X...X...X..."], range(0, 2))
+    tr.pattern("hat", H, ["x.x.x.x.x.x.x.x."], range(1, 2), 0.8)
+    tr.roll("snare", S, bar(1) + 2, 2, 4, 12, 0.3, 1.0)
+    for sec in (range(2, 10), range(18, 26)):
+        dense = sec.start == 18
+        tr.pattern("kick", K, ["X.x...x.X.x...xx" if dense else "X.....x.X.x....."], sec)
+        tr.pattern("snare", M if dense else S, ["....X..x....X.x.", "....X..x....X.xx"] if dense
+                   else ["....X.......X...", "....X.......X..x"], sec)
+        tr.pattern("hat", H, ["x.x.x.x.x.x.x.x." if not dense else "x.xxx.xxx.xxx.xx"], sec)
+        tr.pattern("glitch", GL, ["..............x.", "......x........."], sec, 0.7)
+        tr.roll("snare", S, bar(sec[-1]) + 3, 1, 4, 8, 0.4, 1.0)
+    tr.pattern("kick", K, ["X.....x.X.....x."], range(10, 18))
+    tr.pattern("snare", M, ["....X.......X..."], range(10, 18))
+    tr.pattern("hat", H, ["x.x.x.x.x.x.x.x."], range(10, 18), 0.8)
+    tr.pattern("kick", K, ["X.X.X.X.X.X.X.X."], range(26, 27))
+    tr.pattern("glitch", GL, [".x...x..x.x..x.x"], range(26, 27), 0.8)
+    tr.roll("snare", M, bar(27), 4, 2, 16, 0.2, 1.1)
+    tr.hit("metal", tr.kit("xiaoluo", xiaoluo, 2)[0], bar(0), 1.0)
+    tr.hit("metal", tr.kit("xiaoluo", xiaoluo, 2)[1], bar(10), 0.8)
+    G, N = tr.kit("biggong", lambda r: big_gong(r, 62.0, 6.0), 1), tr.kit("nao", nao, 2)
+    tr.hit("gong", G[0], bar(18), 0.9)
+    for b in (2, 10, 18):
+        tr.hit("metal", N[b % 2], bar(b), 0.7)
+    return [tr, boss_ai_rage(bpm, bars, roots)]
+
+
+def boss_ai_rage(bpm: float, bars: int, roots: list[int]) -> Track:
+    """LAO-9000's Rage (overclock): the lockstep layer."""
+    tr = Track("boss_ai_sd", bpm, bars)
+    tr.out_gain = 0.6
+    stems(tr, kick=0.55, hat=0.12, arp=0.4, arp_beep=0.25, pulse=0.35, glitch=0.22, metal=0.3)
+    K, H, GL = tr.kit("chip_kick", chip_kick), tr.kit("chip_hat", chip_hat), tr.kit("glitch", chip_glitch, 4)
+    tr.pattern("kick", K, ["..x...x...x...x."], range(bars), 0.8)
+    tr.pattern("hat", H, ["xoxoXoxoxoxoXoxo"], range(bars))
+    chip_chords(tr, "arp", "p12", roots, range(bars), [(x / 4, .25, 1.0 if x % 2 == 0 else 0.6) for x in range(16)],
+                voicing=(0, 2, 3, 5), octaves=2, flags="k")
+    for b in range(bars):
+        tr.chip("arp_beep", "p12", [Note(bar(b) + q / 2, .25, (midi("D6") if q % 2 else midi("G6"),), "k",
+                                         0.8 if q % 2 else 1.0) for q in range(8)])
+        r = roots[b]
+        tr.chip("pulse", "p25", [Note(bar(b) + i * .5, .5, (r,), "k", 1.0 if i % 2 == 0 else 0.7) for i in range(8)])
+    rng = np.random.default_rng(45)
+    for b in range(bars):
+        for x in rng.choice(np.arange(16), 3, replace=False):
+            tr.hit("glitch", GL[int(rng.integers(0, len(GL)))], bar(b) + x / 4, 0.6)
+    tr.pattern("metal", tr.kit("boc", lambda r: bo(r, True)), ["..x...x...x...x."], range(bars), 0.6)
+    return tr
+
+
 TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "title": (title, {"rt60": 2.0, "damp": 0.5}),
     "select": (select, {"rt60": 1.5, "damp": 0.5}),
@@ -1866,6 +2317,8 @@ TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "hot_spring": (hot_spring, {"rt60": 2.4, "damp": 0.7}),
     "volcano_rim": (volcano_rim, {"rt60": 1.8, "damp": 0.6}),
     "lantern_raft": (lantern_raft, {"rt60": 2.0, "damp": 0.4}),
+    "boss_boar": (boss_boar, {"rt60": 1.4, "damp": 0.6}),
+    "boss_ai": (boss_ai, {"rt60": 1.2, "damp": 0.5}),
 }
 
 # ======================================================================================

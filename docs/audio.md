@@ -21,7 +21,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
-- **Tempos:** see the [Music](#music) table (72-140 BPM).
+- **Tempos:** see the [Music](#music) table (72-144 BPM).
 
 ## Music
 
@@ -62,6 +62,8 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `hot_spring.ogg` | Hot Spring | C zhi, 88 BPM, 24 bars, swung 8ths | 65.5 s | -14.1 LUFS, -2.0 dBFS | Warm, relaxed groove: low warm erhu, lazy syncopated ruan bass, yangqin comping, soft tanggu and ghosted paigu, sheng cushion, bubbles | Guzheng, bars 13-16, in C zhi (`C5 D5 F5 G5 A5 G5 \| F5 D5 C5`) |
 | `volcano_rim.ogg` | Volcano Rim | D yu, 140 BPM, 40 bars: drums (1-4) · A low erhu · B · A' (erhu in octaves) · climb (29-36) · drums (37-40) | 68.6 s | -14.1 LUFS, -1.8 dBFS | Heavy and intense: low dagu and dagu war patterns, running paigu, chugging low pipa fifths, ruan 8ths, big gongs, a daluo opera gong sagging down and nao crashes; a growling low erhu that climbs to D6 near the end | The low erhu plays it on D4 (bars 9-10); the climb sequences it up by step |
 | `lantern_raft.ogg` | Lantern Raft | C zhi, 116 BPM, 32 bars: intro · A dizi · B erhu · A' · tag | 66.2 s | -14.0 LUFS, -2.1 dBFS | Festival night: lion-dance dagu and tanggu, choked bo on the off-beats, xiaoluo on the beats, big gongs every 8 bars, bright dizi tune with yangqin doubling, erhu and pipa tremolo in B, sheng, lantern bells | Dizi in C zhi an octave up (`C6 D6 F6 G6 A6 G6 \| F6 D6 C6`) |
+| `boss_boar.ogg` | Boss Rush: Old Bristle, the Giant Boar (Bamboo Grove Shrine) | A jue, 144 BPM, 40 bars: stomp intro (1-4) · A square lead (5-12) · B Ground Pound, half time (13-20) · A' in octaves (21-28) · the charge (29-36) · stomp break (37-40) | 66.7 s | -14.0 LUFS, -2.1 dBFS | Chiptune brute: square lead with a 25 % pulse echo, galloping 4-bit triangle bass (an 8th and two 16ths), 12.5 % pulse chord stabs and arps, noise kick/snare/hats over dagu stomps; each Ground Pound is a low-dagu slam with a triangle shockwave sweeping two octaves down and a daluo sagging; big gong, nao, guzheng glissandi into A' and the break | Square, bars 5-6 in A jue (`A4 C5 D5 F5 G5 F5 \| D5 C5 A4`), answered a step lower; in B in augmentation; the charge climbs its head a scale step a bar to A6 |
+| `boss_ai.ogg` | Boss Rush: LAO-9000, the Giant AI (Jade Server Shrine), the climax | G shang, 100 BPM in a double-time feel (a beat is 0.6 s, the Giant AI's first-phase beat), 28 bars: boot (1-2) · A (3-10) · B Lock-on (11-18) · A' (19-26) · glitch break and reboot (27-28) | 67.2 s | -14.0 LUFS, -2.0 dBFS | The most chiptune: triangle bass bouncing octaves in 16ths, frame-rate chord arpeggios, square/pulse call and answer, stutters and short-mode LFSR glitches, a metallic digital snare; B has a Lock-on beep on every beat and jade bells; yangqin doubles the call in A'; xiaoluo sliding up at the boot, a big gong at A' | Square, bars 3-4 in G shang (`G4 A4 C5 D5 F5 D5 \| C5 A4 G4`), the 25 % pulse answers an octave up with a stutter; octaves and yangqin in A'; the break stutters its head |
 
 | Sudden death layer | Flavour | Loudness alone, peak |
 |---|---|---|
@@ -73,12 +75,18 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `hot_spring_sd.ogg` | calm, swung | -15.0 LUFS, -3.5 dBFS |
 | `volcano_rim_sd.ogg` | war | -15.8 LUFS, -3.1 dBFS |
 | `lantern_raft_sd.ogg` | drive | -16.5 LUFS, -2.8 dBFS |
+| `boss_boar_sd.ogg` | Rage (Rampage): galloping double kicks, 16th hats, a running 12.5 % pulse arp, a growling 25 % pulse bass, choked bo, dagu rolls, a daluo every 8 bars | -15.5 LUFS, -1.9 dBFS |
+| `boss_ai_sd.ogg` | Rage (overclock): 16th hats, off-beat kicks, 16th chord arps an octave up, Lock-on beeps on every 8th, a pulse bass, seeded glitches | -16.2 LUFS, -1.3 dBFS |
 
-Total: 19 files, 18.7 MB.
+Total: 23 files, 22.3 MB.
 
 ### Sudden death layers
 
 Every Arena track has a layer `<arena>_sd.ogg`, exactly as long, built on the same bar roots, so it plays in lockstep with its track (`MusicPlayer` puts both in one `AudioStreamSynchronized`) and fades in over 3 s when Sudden death starts (`LAYER_IN`), out over 1.5 s when the next Round starts. It is scaled so track + layer is **2.5 dB louder** than the track alone (`SD_LIFT`). What it adds: double-time dagu, running paigu 16ths, choked bo on the off-beats, a nao crash on each 4-bar phrase, a dagu roll into the next phrase, a tremolo (pipa, or yangqin in the calm Arenas) climbing a scale step every bar across each phrase, and a driving 8th-note ruan pulse on the root. Flavours: **calm** (Zen Garden, Frozen Pond, Hot Spring: tanggu instead of dagu, lighter patterns, yangqin tremolo, softer pulse; Hot Spring's is swung like its track), **war** (Volcano Rim: low dagu, busier pattern, a big gong every phrase), **drive** (the rest).
+
+### Boss tracks and Rage layers
+
+The Boss Rush tracks are chiptune (`make_music.py` chip channels: PolyBLEP square and pulse leads with frame-stepped envelopes and frame-rate arpeggios, the 4-bit triangle bass, LFSR noise drums) over the band's dagu, gongs and a few Chinese colours (guzheng glissandi, yangqin, jade bells, opera gongs), mastered like every other track (-14 LUFS). Each has a Rage layer `<boss>_sd.ogg`, built like a Sudden death layer (same length and bar roots, track + layer 2.5 dB louder), so `MusicPlayer` already plays it in lockstep: a Boss stage calls `arena("boss_boar", rage)` (or `boss_ai`), with `rage` true while the Boss is in its Rage (or Sudden death).
 
 ### Playback (`MusicPlayer`, `scripts/client/music_player.gd`)
 
