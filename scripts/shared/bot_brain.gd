@@ -316,6 +316,9 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 	if sim.hazard is GongGolf:
 		_gong_golf(me, sim.hazard as GongGolf, int(sim.teams.get(id, 0)), f)
 		return f
+	if sim.boss != null:
+		_boss_rush(me, sim, f)
+		return f
 	var targets: Array = []
 	for oid in sim.fighters:
 		var o: Fighter = sim.fighters[oid]
@@ -331,6 +334,102 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 		targets.append({"pos": o.pos, "state": o.state})
 	think(me, targets, sim.arena_radius, f, sim.hazard)
 	return f
+
+
+# --- Boss Rush --------------------------------------------------------------------
+
+## Against the Boss: fight it like an opponent while it is Stunned (that is
+## when strikes count); otherwise stay out of its charge lane (dodging aside
+## if it is already coming), and when it is lining up on this bot, stand on the
+## far side of a stump from it so the charge ends in a Crash. Teammates who are
+## not its target wait beside the stump it will hit.
+func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
+	var b := sim.boss
+	var targets: Array = []
+	if b.is_in():
+		targets.append({"pos": b.pos, "state": Fighter.State.NORMAL})
+	var boar := b as BoarBoss
+	if boar == null or not b.is_in() or b.is_stunned() \
+			or (me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING):
+		# Its opening (or knocked about, hanging on, mid-move): the usual fight.
+		think(me, targets, sim.arena_radius, f, sim.hazard)
+		return
+	var p := Vector2(me.pos.x, me.pos.z)
+	var bp := Vector2(b.pos.x, b.pos.z)
+	f.aim = (bp - p).normalized()
+	var r := me.stat("radius")
+	var spot := p
+	var aside := _out_of_lane(p, r, boar, sim.arena_radius)
+	var lining_up := boar.act == BoarBoss.Act.WINDUP and boar.target == me.id \
+		and boar.act_time < boar.windup - Rules.BOAR_LOCK_TIME
+	if lining_up:
+		# It is turning to this bot: get a stump between them while it can.
+		spot = _bait_spot(p, r, bp, sim)
+	elif aside != Vector2.ZERO:
+		spot = p + aside * 3.0
+		# Already coming and close: roll aside.
+		if boar.act == BoarBoss.Act.CHARGE and me.dodge_cooldown <= 0.0:
+			var gap := (p - bp).dot(boar.facing) - Rules.BOAR_HALF_LENGTH - r
+			if gap < boar.speed * 0.3 + 0.5:
+				f.move = aside
+				f.dodge = true
+				return
+	elif boar.has_lane() and boar.lane_stump >= 0:
+		# Ready beside where it will crash, clear of the lane.
+		var side := Vector2(-boar.facing.y, boar.facing.x)
+		if side.dot(p - boar.lane_end) < 0.0:
+			side = -side
+		spot = boar.lane_end + side * (Rules.BOAR_HALF_WIDTH + r + Rules.BOAR_BOT_LANE_CLEAR + 0.4)
+	elif not boar.has_lane():
+		spot = _bait_spot(p, r, bp, sim)
+	var to := spot - p
+	if to.length() > 0.3:
+		f.move = to.normalized()
+	if p.length() > sim.arena_radius - EDGE_MARGIN * 2.0:
+		f.move = (f.move - p.normalized()).normalized()
+
+
+## Which way to step out of the boar's charge lane (a unit vector), or ZERO if
+## clear of it. The lane runs from the boar to where the charge ends; beyond
+## that end (behind the stump it will hit) is safe.
+func _out_of_lane(p: Vector2, r: float, boar: BoarBoss, arena_radius: float) -> Vector2:
+	if not boar.has_lane():
+		return Vector2.ZERO
+	var dir := boar.facing
+	var start := Vector2(boar.pos.x, boar.pos.z) - dir * Rules.BOAR_HALF_LENGTH
+	var length := (boar.lane_end - start).dot(dir) + Rules.BOAR_HALF_LENGTH
+	var along := (p - start).dot(dir)
+	if along < -r or along > length + r:
+		return Vector2.ZERO
+	var side := dir.cross(p - start)
+	if absf(side) >= Rules.BOAR_HALF_WIDTH + r + Rules.BOAR_BOT_LANE_CLEAR:
+		return Vector2.ZERO
+	var out := Vector2(-dir.y, dir.x) * (1.0 if side >= 0.0 else -1.0)
+	if (p + out * 2.5).length() > arena_radius - EDGE_MARGIN:
+		out = -out  # that side runs off the edge: the other one
+	return out
+
+
+## Where to stand so a charge from bp ends against a stump: just behind the
+## nearest standing stump, on its far side from the boar. Here, if none.
+func _bait_spot(p: Vector2, r: float, bp: Vector2, sim: RoundSim) -> Vector2:
+	var shrine := sim.hazard as GroveShrine
+	if shrine == null:
+		return p
+	var best := p
+	var best_d := INF
+	for s: Vector2 in shrine.stump_spots():
+		var away := s - bp
+		if away.length() < 3.0:
+			continue  # it is right at this one: a charge would not get going
+		var spot := s + away.normalized() * (Rules.STUMP_RADIUS + r + Rules.BOAR_BAIT_GAP)
+		if spot.length() > sim.arena_radius - EDGE_MARGIN * 1.5:
+			continue
+		var d := p.distance_to(spot)
+		if d < best_d:
+			best_d = d
+			best = spot
+	return best
 
 
 func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:

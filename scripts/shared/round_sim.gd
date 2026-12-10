@@ -18,6 +18,13 @@ var arena_radius: float = Rules.ARENA_RADIUS
 var sudden_death: bool = false
 var ringout_times: Dictionary = {}  ## int id -> fight_time of the ring-out
 var stocks: Dictionary = {}  ## fighter id -> Stocks left, including the current life
+## Boss Rush (ADR 0013): the team Stock pool, spare Stocks every fighter
+## shares (-1 outside Boss Rush). A Ring-out with none left of its own spends
+## one from here, if there is one.
+var team_stocks: int = -1
+## Boss Rush: the Boss the team fights (null outside Boss Rush). Part of the
+## simulation like the fighters, but not one of them.
+var boss: Boss = null
 var hazard: Hazard = Hazard.new()  ## this round's arena hazard; hazard.arena_id names the arena
 var twists: Twists = Twists.new()  ## random happenings; off unless the Room turns them on
 var winner: int = NO_WINNER
@@ -72,22 +79,37 @@ var _lashed: Dictionary = {}  ## frog id -> id of the fighter its tongue caught,
 
 
 ## entries: [{"id": int, "animal": String}, ...]
-func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count := 1) -> void:
+## boss_id: a Boss Rush Round against this Boss (Rules.BOSSES), on its own
+## arena (arena_id is then ignored); every fighter is on one team, and
+## stock_count is the team Stock pool.
+func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count := 1, boss_id := "") -> void:
+	if boss_id != "":
+		arena_id = String(Rules.boss(boss_id).get("arena", arena_id))
 	hazard = Hazard.make(arena_id)
 	if hazard is GongGolf:
 		arena_radius = Rules.GONG_ARENA_RADIUS
+	if boss_id != "":
+		arena_radius = float(Rules.boss(boss_id).get("radius", Rules.ARENA_RADIUS))
+		boss = Boss.make(boss_id, entries.size())
+		team_stocks = maxi(0, stock_count)
 	var n := entries.size()
 	for i in n:
 		var e: Dictionary = entries[i]
 		var f := Fighter.new()
 		f.id = int(e["id"])
 		f.set_animal(String(e["animal"]))
-		if int(e.get("team", Rules.NO_TEAM)) != Rules.NO_TEAM:
+		if boss != null:
+			teams[f.id] = 0  # one team against the Boss: teammates never strike each other
+		elif int(e.get("team", Rules.NO_TEAM)) != Rules.NO_TEAM:
 			teams[f.id] = int(e["team"])
 		f.pos = _spawn_position(i, n, f.id)
 		f.facing = Vector2(-f.pos.x, -f.pos.z).normalized()
+		if boss != null:
+			f.facing = Vector2(boss.pos.x - f.pos.x, boss.pos.z - f.pos.z).normalized()
 		fighters[f.id] = f
-		if stock_count > 0 and not hazard is GongGolf:
+		if boss != null:
+			stocks[f.id] = 1  # its own life; spare ones come from the team pool
+		elif stock_count > 0 and not hazard is GongGolf:
 			stocks[f.id] = stock_count
 	if hazard is GolfFu:
 		(hazard as GolfFu).begin(self)
@@ -101,6 +123,9 @@ func _spawn_position(i: int, count: int, id: int) -> Vector3:
 			if int(teams.get(other, Rules.NO_TEAM)) == team:
 				lane += 1
 		return Vector3(Rules.GONG_SPAWN_X * (2 * team - 1), 0.0, Rules.GONG_SPAWN_LANE * (2 * lane - 1))
+	if boss != null:
+		# The team side by side, facing the Boss across the arena.
+		return Vector3((float(i) - float(count - 1) * 0.5) * Rules.BOSS_SPAWN_SPACING, 0.0, Rules.BOSS_SPAWN_Z)
 	var ang := TAU * float(i) / float(count)
 	return Vector3(cos(ang), 0.0, sin(ang)) * minf(Rules.SPAWN_RADIUS, arena_radius - 1.0)
 
@@ -133,6 +158,12 @@ func step(inputs: Dictionary) -> void:
 		f.step(input, Rules.DT, arena_radius, hazard)
 	_flash_cut_clashes()
 	_shove_apart()
+	if boss != null:
+		# The Boss moves (and charges into fighters) before their strikes land,
+		# then its body pushes them aside, before the arena's solid parts do.
+		if phase == Phase.FIGHT:
+			boss.boss_step(self)
+		boss.push_out(self)
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		if f.is_in():
@@ -202,7 +233,7 @@ func eliminate(id: int) -> void:
 
 
 func _update_arena() -> void:
-	if practice or hazard is GongGolf or fight_time < Rules.SUDDEN_DEATH_AT:
+	if practice or hazard is GongGolf or boss != null or fight_time < Rules.SUDDEN_DEATH_AT:
 		return
 	if not sudden_death:
 		sudden_death = true
@@ -221,10 +252,14 @@ func _combat_targets(attacker: Fighter) -> Array:
 		ball = (hazard as GongGolf).ball
 	if ball != null:
 		targets.append(ball)
+	if boss != null and boss.is_in():
+		targets.append(boss)
 	return targets
 
 
 func _combat_target(id: int) -> Fighter:
+	if id == Rules.BOSS_ID and boss != null:
+		return boss
 	if hazard is GolfFu:
 		var ball := (hazard as GolfFu).ball_by_target(id)
 		if ball != null:
@@ -576,6 +611,8 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		back := Vector2.ZERO, parry_power_mult := 1.0) -> String:
 	if is_ally(f, o):
 		return ""  # a teammate's strike passes through: no hit, no parry
+	if o is Boss:
+		return _strike_boss(f, o as Boss, Boss.strike_damage(c, drain), sig)
 	if o.is_dancing():
 		return _lotus_counter(f, o)
 	if o.is_parrying():
@@ -598,6 +635,18 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 			(events.back() as Dictionary)["armor"] = true  # it took the hit and carried on
 		return STRUCK
 	return ""
+
+
+## A strike or Shockwave by f reached the Boss with `amount` of damage (before
+## the Boss's own multiplier: full while Stunned, little otherwise). It is
+## never knocked back and never turns a strike back.
+func _strike_boss(f: Fighter, b: Boss, amount: float, sig: bool, shock := false) -> String:
+	var dealt := b.take_damage(self, f, amount)
+	if dealt < 0.0:
+		return ""
+	events.append({"t": "boss_hit", "by": f.id, "dmg": dealt, "stun": b.is_stunned(), "sig": sig, "shock": shock,
+		"x": b.pos.x, "z": b.pos.z, "hp": b.health})
+	return STRUCK
 
 
 ## Whether a and b are teammates (glossary: Team). Every path by which one
@@ -879,6 +928,8 @@ func _brush_past(f: Fighter, w: Dictionary, contact: float) -> void:
 func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bool:
 	if is_ally(f, o):
 		return false
+	if o is Boss:
+		return _strike_boss(f, o as Boss, float(w["drain"]) * k, true, true) == STRUCK
 	if not o.is_in() or o.is_untouchable() or o.is_parrying() or o.pos.y > Rules.SHOCK_MAX_HEIGHT:
 		return false
 	if o.state == Fighter.State.DODGE or (o.state == Fighter.State.KNOCKBACK and not o is GongBall):
@@ -1589,9 +1640,16 @@ func _record_ringouts() -> void:
 		var f: Fighter = fighters[id]
 		if f.just_fell and not ringout_times.has(id):
 			ringout_times[id] = fight_time
+			var ev := {"t": "ringout", "id": id}
 			if stocks.has(id):
 				stocks[id] = maxi(0, int(stocks[id]) - 1)
-			events.append({"t": "ringout", "id": id})
+				# Boss Rush: the team pool pays for the way back, while it lasts.
+				if team_stocks > 0 and int(stocks[id]) == 0 and not gone.has(id):
+					team_stocks -= 1
+					stocks[id] = 1
+				if team_stocks >= 0:
+					ev["pool"] = team_stocks
+			events.append(ev)
 
 
 ## The last fighter standing wins, but only once DRAW_WINDOW has passed: if they
@@ -1599,6 +1657,9 @@ func _record_ringouts() -> void:
 ## In teams mode the last team standing wins the same way; winner is then one
 ## of its fighters still in (for the victory dance) and winner_team the team.
 func _check_end() -> void:
+	if boss != null:
+		_check_boss_end()
+		return
 	var alive: Array = []
 	var sides := {}  # the teams (or, without teams, the fighters) still in
 	for id in fighters:
@@ -1620,6 +1681,32 @@ func _check_end() -> void:
 			events.append({"t": "win", "id": winner, "team": winner_team})
 	else:
 		_confirm_time = -1.0
+
+
+## Boss Rush: the team wins once the Boss is Defeated (winner: a fighter still
+## in, for the victory dance) and loses once nobody is in and
+## nobody is coming back (the team Stock pool is spent): winner stays
+## NO_WINNER, with a "boss_win" event.
+func _check_boss_end() -> void:
+	if boss.is_defeated():
+		var pick := NO_WINNER
+		for id: int in fighters:
+			if gone.has(id):
+				continue
+			if pick == NO_WINNER or ((fighters[id] as Fighter).is_in() and not (fighters[pick] as Fighter).is_in()):
+				pick = id
+		winner = pick
+		winner_team = Rules.NO_TEAM  # the one team has no name or colour to show
+		_set_phase(Phase.OVER)
+		events.append({"t": "win", "id": winner, "team": winner_team, "boss": boss.kind})
+		return
+	for id: int in fighters:
+		if (fighters[id] as Fighter).is_in() or (int(stocks.get(id, 0)) > 0 and not gone.has(id)):
+			return
+	winner = NO_WINNER
+	winner_team = Rules.NO_TEAM
+	_set_phase(Phase.OVER)
+	events.append({"t": "boss_win", "boss": boss.kind})
 
 
 func score_gong(team: int) -> void:

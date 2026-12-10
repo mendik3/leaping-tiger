@@ -1,0 +1,147 @@
+class_name Boss
+extends Fighter
+## A Boss (glossary): the big opponent the whole team fights in Boss Rush
+## (ADR 0013). It lives in the Round's shared simulation (RoundSim.boss), so
+## every peer steps it the same from the same inputs: all its state is plain
+## script variables here (saved by SimState like the rest), its choices come
+## only from its own seeded RandomNumberGenerator, and it reads fighters only
+## in RoundSim's order.
+##
+## It extends Fighter so that it is a strike target like any fighter (as the
+## Gong Golf ball is): RoundSim._combat_targets() lists it, so Swings, Combos,
+## projectiles, Flash Cuts, Signatures and Shockwaves reach it through the same
+## code, and RoundSim._strike() / _shove() turn what reaches it into damage
+## (take_damage) instead of Knockback. It is never in RoundSim.fighters, never
+## steps through Fighter.step() and is never moved by a strike. Whatever it
+## does to fighters (a charge, its body pushing them aside) happens in its
+## boss_step(), called by RoundSim once a tick.
+##
+## Each Boss has a subclass in scripts/shared/bosses/<boss id>.gd, picked by
+## Boss.make() from its id (Rules.BOSSES). This base class stands still.
+
+const DIR := "res://scripts/shared/bosses/%s.gd"
+const NO_TARGET := -1
+
+var kind: String = ""        ## its id in Rules.BOSSES
+var health: float = 0.0
+var max_health: float = 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+## The Boss for an id, ready to fight a team of `fighters`.
+static func make(boss_id: String, fighters: int) -> Boss:
+	var path := DIR % boss_id
+	var b: Boss = null
+	if Rules.BOSSES.has(boss_id) and ResourceLoader.exists(path):
+		b = (load(path) as GDScript).new() as Boss
+	if b == null:
+		b = Boss.new()
+	b.id = Rules.BOSS_ID
+	b.kind = boss_id
+	b.begin(maxi(1, fighters))
+	return b
+
+
+## Seeds its choices; MatchSim does it from the Match's seed.
+func seed_with(value: int) -> void:
+	_rng.seed = value
+
+
+## Sets its health and starting spot for a team of `fighters`.
+func begin(_fighters: int) -> void:
+	max_health = 1.0
+	health = max_health
+
+
+## How far its health has fallen: 0 at full, 1 at none.
+func rage() -> float:
+	return clampf(1.0 - health / maxf(max_health, 0.001), 0.0, 1.0)
+
+
+func is_defeated() -> bool:
+	return state == State.OUT
+
+
+## Whether strikes now do full damage (the boar: Crashed or Stunned).
+func is_stunned() -> bool:
+	return false
+
+
+## The damage multiplier on what reaches it now.
+func damage_mult() -> float:
+	return 1.0
+
+
+## Once a tick in the fight, after fighters step and shove, before their
+## strikes land. Moves the Boss and does whatever it does to fighters.
+func boss_step(_sim: RoundSim) -> void:
+	pass
+
+
+## Every tick, the fight or not: keeps fighters out of its body.
+func push_out(_sim: RoundSim) -> void:
+	pass
+
+
+## A strike or Shockwave by fighter `by` reached it with `amount` of damage
+## before its own multiplier. Returns what it took (0 or more), or -1 if it
+## cannot be hurt now.
+func take_damage(sim: RoundSim, by: Fighter, amount: float) -> float:
+	if is_defeated():
+		return -1.0
+	var dealt := maxf(0.0, amount * damage_mult())
+	health = maxf(0.0, health - dealt)
+	if health <= 0.0:
+		_defeat(sim, by)
+	return dealt
+
+
+func _defeat(sim: RoundSim, by: Fighter) -> void:
+	state = State.OUT
+	state_time = 0.0
+	sim.events.append({"t": "boss_defeated", "by": by.id if by != null else NO_TARGET, "x": pos.x, "z": pos.z})
+
+
+## What a strike of this charge and drain would take from a fighter's
+## Balance: the Boss's damage before its multiplier.
+static func strike_damage(swing_charge: float, drain_mult: float) -> float:
+	return lerpf(Rules.DRAIN_MIN, Rules.DRAIN_MAX, clampf(swing_charge, 0.0, 1.0)) * drain_mult
+
+
+# --- As a strike target (Fighter overrides) ---------------------------------
+
+func stat(key: String) -> float:
+	match key:
+		"radius":
+			return hit_radius()
+		"weight":
+			return 100.0
+	return super.stat(key)
+
+
+## How close (to its centre, plus a striker's reach) a strike must get.
+func hit_radius() -> float:
+	return 1.0
+
+
+## Never knocked back. RoundSim._strike() deals its damage with the event;
+## this is only the fallback for anything else that calls it.
+func apply_hit(_dir: Vector2, _swing_charge: float, _power: float, _drain_mult := 1.0, _lift_mult := 1.0,
+		_turned_back := false) -> bool:
+	return not is_defeated()
+
+
+func launch(_velocity: Vector3) -> bool:
+	return false
+
+
+func drain_balance(_amount: float) -> void:
+	pass
+
+
+# --- Snapshot ---------------------------------------------------------------
+
+## What the client draws: [kind, x, z, facing x, facing z, act, act time,
+## health, max health, ...the subclass's own].
+func to_snapshot() -> Array:
+	return [kind, pos.x, pos.z, facing.x, facing.y, 0, 0.0, health, max_health]

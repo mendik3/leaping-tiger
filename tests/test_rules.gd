@@ -13,6 +13,8 @@ const HAZARD_TESTS := "res://tests/hazards"
 const NET_TESTS := "res://tests/net"
 ## Training's practice mode (ADR 0012).
 const PRACTICE_TESTS := "res://tests/practice"
+## Boss Rush and its Bosses (ADR 0013).
+const BOSS_TESTS := "res://tests/boss"
 
 ## Keeps hazard suites alive: a Callable alone does not hold its object.
 var _suites: Array[Object] = []
@@ -246,10 +248,11 @@ func done() -> void:
 	_done += 1
 
 
-## Every test_* method of every script in tests/hazards/, tests/net/ and tests/practice/.
+## Every test_* method of every script in tests/hazards/, tests/net/,
+## tests/practice/ and tests/boss/.
 func _hazard_tests() -> Array[Callable]:
 	var out: Array[Callable] = []
-	for dir: String in [HAZARD_TESTS, NET_TESTS, PRACTICE_TESTS]:
+	for dir: String in [HAZARD_TESTS, NET_TESTS, PRACTICE_TESTS, BOSS_TESTS]:
 		out.append_array(_suite_tests(dir))
 	return out
 
@@ -900,7 +903,10 @@ func test_hazard_launch_and_drain() -> void:
 
 func test_every_arena_view_builds() -> void:
 	print("every arena's view loads and builds")
-	for id: String in Rules.ARENAS:
+	var ids: Array = Rules.ARENAS.keys()
+	for b: String in Rules.BOSS_ORDER:
+		ids.append(String(Rules.BOSSES[b]["arena"]))  # the Bosses' own arenas too
+	for id: String in ids:
 		var view := ArenaView.make(id)
 		var holder := Node3D.new()
 		root.add_child(holder)
