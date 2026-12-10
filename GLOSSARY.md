@@ -77,7 +77,7 @@ The Elephant's Signature: a cone blast that pushes without draining Balance, plu
 _Avoid_: Trumpet (its old move), water hazard (a Hazard belongs to an Arena; the puddle comes from a Signature)
 
 **Arena**:
-A small floating platform that fighters fight on, with its own theme and one hazard. Falling off the edge is a ring-out.
+A small floating platform that fighters fight on, with its own theme and one hazard. Falling off the edge is a ring-out. A Boss's arena is bigger, for its charges (the Bamboo Grove Shrine, about twice as wide as the others), and is fought on only in Boss Rush.
 _Avoid_: Ring, map, level, stage, island
 
 **Twist**:
@@ -159,6 +159,26 @@ One remaining chance to fight in the Round. A Ring-out spends a Stock. A fighter
 
 **Gong Golf**:
 A team Match on an enclosed pitch. Fighters use their moves to send the ball into the other team's gong, earning one point per hit. The first team to three points wins.
+
+**Boss Rush**:
+A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against a Boss, on the Boss's own bigger arena, sharing the team Stock pool. It is one Round: the team wins when the Boss is Defeated and loses when the pool is spent and nobody is left standing. No Twists, no Sudden death (ADR 0013).
+_Avoid_: Raid, co-op mode, PvE
+
+**Boss**:
+The big opponent of a Boss Rush, part of the Round's simulation like the fighters but not one of them: it has health instead of Balance, is never knocked back, and has its own loop of attacks. The first is Old Bristle, the Giant Boar, fought in the Bamboo Grove Shrine. A Boss that runs out of health is Defeated.
+_Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
+
+**Team Stock pool**:
+The spare Stocks a Boss Rush team shares (4 to start). A fighter rung out comes back if the pool has a Stock to spend; once it is empty, a fighter rung out is out for the Round.
+_Avoid_: Lives, shared lives
+
+**Stump**:
+A solid bundle of cut bamboo on the Bamboo Grove Shrine, part of its Hazard. Fighters cannot pass through one, but Swings pass over it and strikes never break it. The Giant Boar charging into one at speed Crashes and is Stunned; after three crashes the stump splinters and is gone for the Round.
+_Avoid_: Obstacle, pillar, cover (it is bait)
+
+**Stunned**:
+A Boss dazed after crashing (the boar into a Stump): for a few seconds it does nothing and every Swing, projectile, Signature and Shockwave deals its full damage, the team's opening. Outside it, strikes barely scratch it.
+_Avoid_: Vulnerable, weak point, stagger; a fighter turned back by a Parry is "stunned" only in code (parry_stun_left)
 
 **Sudden death**:
 The late phase of a round in which the arena's edges crumble inward until a winner is forced.

@@ -304,7 +304,8 @@ func rematch_ready() -> bool:
 ## Why a match cannot start now, or "" if it can.
 func can_start() -> String:
 	if players.size() < (1 if mode in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH] else Rules.MIN_PLAYERS):
-		return "Need at least %d players to start" % Rules.MIN_PLAYERS
+		return "Need at least %d players to start" % (1 if mode in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH]
+			else Rules.MIN_PLAYERS)
 	if teams and _team_sizes().has(0):
 		return "Both teams need at least one fighter"
 	return ""

@@ -31,6 +31,14 @@ const CAMERA_POS := Vector3(0, 17, 13)
 const CAMERA_LOOK := Vector3(0, 0, 0.5)
 const GONG_CAMERA_POS := Vector3(0, 27, 21)
 const GONG_CAMERA_FOV := 32.5
+## Boss Rush: the camera keeps the fighters, the Boss and its lane in view,
+## between BOSS_CAMERA_NEAR and BOSS_CAMERA_FAR times the usual camera's
+## distance, its centre at most BOSS_CAMERA_DRIFT of the arena's radius off
+## the middle.
+const BOSS_CAMERA_NEAR := 1.25
+const BOSS_CAMERA_FAR := 1.85
+const BOSS_CAMERA_DRIFT := 0.35
+const BOSS_CAMERA_MARGIN := 3.5
 ## The victory camera: where it sits relative to the Round's winner, what it
 ## looks at, and how long it takes to ease in (and back out).
 const VICTORY_CAM_OFFSET := Vector3(0, 5.4, 6.8)
@@ -93,6 +101,10 @@ var _shots_taken: int = 0
 ## --screenshot: frames saved of awakened props (leapingtiger_wake_N.png), and when the next is due.
 var _wake_shots: int = 0
 var _wake_shot_at: float = -1.0
+## Boss Rush screenshots (--screenshot): [match time due, file tag], taken a
+## moment after the boar winds up, crashes, is defeated or wins.
+var _boss_shots: Array = []
+var _boss_shot_tags: Dictionary = {}
 var _cut_shots: Array[float] = []  ## --screenshot: _match_time of each Flash Cut frame still to save
 var _cut_shots_taken: int = 0
 var _burst_taken: int = 0  ## --shot-burst: frames saved so far
@@ -112,6 +124,13 @@ var _arena_view: ArenaView = null
 var _backdrop: Backdrop  ## sky, fog and the misty bamboo valley around the arena
 var _arena_id: String = ""
 var _hazard: Hazard = Hazard.new()  ## synced from snapshots; used to predict the own fighter
+## Boss Rush (ADR 0013): the Boss drawn from the snapshot's "boss", while there is one.
+var _boss_view: BossView = null
+var _boss_hud: BossHud
+## Boss Rush: where the camera frames the fight (centre on the floor, and how
+## far out, 1 = the usual arena camera), eased.
+var _boss_cam_at := Vector3.ZERO
+var _boss_cam_zoom := 1.4
 var _views: Dictionary = {}  ## id -> Node3D
 var _fx: Fx
 var _sig_fx: SigFx  ## each Signature's look: glyph, Shockwave, dust, ink, trails
@@ -524,7 +543,7 @@ func _refresh_lobby() -> void:
 			get_viewport().get_texture().get_image().save_png(path)
 			print("[client] screenshot saved to %s" % path))
 	var count := (room["players"] as Array).size()
-	var course := String(room.get("mode", "")) == Rules.MODE_GOLF_FU
+	var course := String(room.get("mode", "")) in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH]  # one may play alone
 	var ready := count >= (1 if course else Rules.MIN_PLAYERS) and _teams_ready()
 	_start_button.disabled = not ready
 	_start_button.text = ("Train  ▶" if training else "Start match  ▶") if ready else (
@@ -629,10 +648,11 @@ func _on_snapshot(data: Dictionary) -> void:
 	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
-	_music.arena(arena_id, bool(data.get("sd", false)))  # the Arena's track, its Sudden death layer
+	_music.arena(String(Rules.boss_of_arena(arena_id).get("music", arena_id)), bool(data.get("sd", false)))  # the Arena's track, its Sudden death layer
 	_hazard.apply_array(data.get("hz", []))
 	_hazard.apply_puddles(data.get("pd", PackedFloat32Array()))  # rain puddles: the own prediction slides too
 	_twists.apply_array(data.get("tw", []))
+	_sync_boss_view(data)
 	latest = data
 	_snaps.append(data)
 	while _snaps.size() > 30:
@@ -641,9 +661,13 @@ func _on_snapshot(data: Dictionary) -> void:
 	for ev in data["ev"]:
 		if _arena_view != null:
 			_arena_view.on_event(ev)
+		if _boss_view != null:
+			_boss_view.on_event(ev)
 		if _tutorial != null:
 			_tutorial.event(ev, my_id)
 		_on_event(ev, data)
+		if opts.has("screenshot") and latest.has("boss"):
+			_queue_boss_shot(String(ev["t"]))
 		if String(ev["t"]) == "prop_wake" and opts.has("screenshot") and _wake_shot_at < 0.0 and _wake_shots < 6:
 			_wake_shot_at = _match_time + 0.35  # a moment after an awakened prop starts its effect
 
@@ -680,6 +704,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"draw":
 			_sfx.play("draw")
 			_music.duck(1.5)
+		"boss_win":
+			# Boss Rush lost: the team's Stocks are spent.
+			_sfx.play("draw")
+			_music.duck(3.0)
 		"ringout":
 			_sfx.play("ring_out", -6.0)
 			_sfx.play("%s_ring_out" % _animal_of(int(ev["id"])), -2.0)
@@ -1454,6 +1482,9 @@ func _process(delta: float) -> void:
 	if _arena_view != null:
 		_arena_view.update_view(_hazard, lerpf(float(a["ft"]), float(b["ft"]), t), radius, delta)
 		_shake = maxf(_shake, _arena_view.take_shake())
+	if _boss_view != null:
+		_boss_view.update_view(a.get("boss", []), b.get("boss", []), t, delta)
+		_shake = maxf(_shake, _boss_view.take_shake())
 
 	var seen := {}
 	for fa in latest["f"]:
@@ -1592,9 +1623,66 @@ func _place_camera(jitter: Vector3) -> void:
 		at_x = clampf(at_x, -limit, limit)
 		_course_camera_x = at_x if is_inf(_course_camera_x) else lerpf(_course_camera_x, at_x, 1.0 - exp(-7.0 * _anim_dt))
 		follow.x = _course_camera_x
+	var look_home := CAMERA_LOOK + follow
+	if _boss_view != null:
+		_frame_boss_fight()
+		home = _boss_cam_at + CAMERA_POS * _boss_cam_zoom
+		look_home = _boss_cam_at + CAMERA_LOOK
+		follow = Vector3.ZERO
 	var at := (home + follow).lerp(_cam_focus + VICTORY_CAM_OFFSET, b)
-	var look := (CAMERA_LOOK + follow).lerp(_cam_focus + VICTORY_CAM_LOOK, b)
+	var look := look_home.lerp(_cam_focus + VICTORY_CAM_LOOK, b)
 	_camera.look_at_from_position(at + jitter, look + jitter)
+
+
+## Boss Rush: eases the camera to frame every fighter in the Round, the Boss
+## and the far end of its charge lane, no closer than BOSS_CAMERA_NEAR (so
+## fighters stay big enough to read) and no further than BOSS_CAMERA_FAR.
+func _frame_boss_fight() -> void:
+	var pts: Array[Vector2] = []
+	for id in _views:
+		var v := _views[id] as Node3D
+		if v.visible:
+			pts.append(Vector2(v.position.x, v.position.z))
+	var boss: Array = latest.get("boss", [])
+	if boss.size() >= 9:
+		pts.append(Vector2(float(boss[1]), float(boss[2])))
+	if boss.size() >= 13 and int(boss[5]) in [BoarBoss.Act.WINDUP, BoarBoss.Act.CHARGE]:
+		pts.append(Vector2(float(boss[11]), float(boss[12])))
+	if pts.is_empty():
+		return
+	var lo := pts[0]
+	var hi := pts[0]
+	for p in pts:
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+	var radius := float(latest.get("r", Rules.ARENA_RADIUS))
+	var centre := (lo + hi) * 0.5
+	centre = centre.limit_length(radius * BOSS_CAMERA_DRIFT)
+	# The usual camera frames about ARENA_RADIUS either side; the screen is wider than tall.
+	var half := maxf((hi.x - lo.x) * 0.5 / 1.5, (hi.y - lo.y) * 0.5) + BOSS_CAMERA_MARGIN
+	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR, BOSS_CAMERA_FAR)
+	var k := 1.0 - exp(-2.2 * _anim_dt)
+	_boss_cam_at = _boss_cam_at.lerp(Vector3(centre.x, 0.0, centre.y), k)
+	_boss_cam_zoom = lerpf(_boss_cam_zoom, zoom, k)
+
+
+## Makes, keeps or drops the Boss's view for this snapshot ("boss").
+func _sync_boss_view(data: Dictionary) -> void:
+	var boss: Array = data.get("boss", [])
+	if boss.is_empty():
+		if _boss_view != null:
+			_boss_view.queue_free()
+			_boss_view = null
+		return
+	if _boss_view != null and _boss_view.kind == String(boss[0]):
+		return
+	if _boss_view != null:
+		_boss_view.queue_free()
+	_boss_view = BossView.make(String(boss[0]))
+	_boss_view.sfx = _sfx
+	_world.add_child(_boss_view)
+	_boss_cam_at = Vector3.ZERO
+	_boss_cam_zoom = BOSS_CAMERA_FAR
 
 
 ## The Round-start forest splits and the mist is torn away: a jolt (the
@@ -2098,7 +2186,26 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 ## --shot-burst T[,N]: instead, N frames (default 8) a fifteenth of a second apart
 ## from T seconds in, once a fighter is on the move (fighters walking through the
 ## match camera), then quit.
+## Boss Rush (--screenshot): a shot a moment after the boar's big beats, a few of each.
+func _queue_boss_shot(kind: String) -> void:
+	var plan := {"boar_windup": [1.0, 3], "boar_crash": [0.6, 3], "boss_defeated": [1.4, 1], "boss_win": [1.0, 1],
+		"boar_hit": [0.15, 2]}
+	if not plan.has(kind):
+		return
+	var n := int(_boss_shot_tags.get(kind, 0))
+	if n >= int(plan[kind][1]):
+		return
+	_boss_shot_tags[kind] = n + 1
+	_boss_shots.append([_match_time + float(plan[kind][0]), "%s_%d" % [kind, n + 1]])
+
+
 func _maybe_screenshot() -> void:
+	for i in range(_boss_shots.size() - 1, -1, -1):
+		if _match_time >= float(_boss_shots[i][0]):
+			var bp := "%s/leapingtiger_%s.png" % [String(opts["screenshot"]), String(_boss_shots[i][1])]
+			get_viewport().get_texture().get_image().save_png(bp)
+			print("[client] screenshot saved to %s" % bp)
+			_boss_shots.remove_at(i)
 	if opts.has("screenshot") and opts.has("shot-burst"):
 		var spec := String(opts["shot-burst"]).split(",")
 		if _burst_next < 0.0:
@@ -3879,6 +3986,9 @@ func _clear_views() -> void:
 	for id in _views:
 		(_views[id] as Node3D).queue_free()
 	_views.clear()
+	if _boss_view != null:
+		_boss_view.queue_free()
+		_boss_view = null
 	if _projectile_fx != null:
 		_projectile_fx.clear()
 	_hair_clone.clear()
@@ -4247,6 +4357,9 @@ func _build_ui() -> void:
 	# Top right, clear of the row of Balance gauges on the left: Round, Arena, clock.
 	_plaque = HudPlaque.new()
 	_hud.add_child(_plaque)
+	_boss_hud = BossHud.new()
+	_boss_hud.visible = false
+	_hud.add_child(_boss_hud)
 	_banner = RoundBanner.new()
 	_hud.add_child(_banner)
 	_charge_bar = ProgressBar.new()
@@ -4363,12 +4476,20 @@ func _update_hud() -> void:
 			var out := int(fa[9]) == Fighter.State.FALLING or int(fa[9]) == Fighter.State.OUT
 			var respawn_delay := Rules.GOLF_FU_RESPAWN_TIME if _hazard is GolfFu else Rules.STOCK_RESPAWN_TIME
 			var return_in := ceili(maxf(0.0, respawn_delay - (ft - float(ringouts[id])) - 0.0001)) if ringouts.has(id) else 0
+			gauge.show_seal = not latest.has("boss")  # Boss Rush: the team pool shows instead
 			gauge.set_stocks(int(stock_counts.get(id, -1)), return_in)
 			gauge.set_value(float(fa[12]), out)
 	var ph := int(latest["ph"])
 	var pt := float(latest["pt"])
 	var rn := int(latest["rn"])
 	var golf := bool(latest.get("golf", false))
+	var boss: Array = latest.get("boss", [])
+	_boss_hud.set_state(boss, int(latest.get("pool", 0)))
+	if _boss_hud.visible:
+		var gauges_end := 0.0
+		for g: BalanceGauge in _balance_bars.values():
+			gauges_end = maxf(gauges_end, g.get_global_rect().end.x)
+		_boss_hud.fit_between(gauges_end, _plaque.get_global_rect().position.x)
 	var course: Dictionary = latest.get("fu", {})
 	var battle_golf := not course.is_empty()
 	_course_score.visible = battle_golf
@@ -4389,11 +4510,16 @@ func _update_hud() -> void:
 	var arena_title := "Gong Golf" if golf else String(Rules.ARENAS.get(_arena_id, {"title": "Dojo"})["title"])
 	if battle_golf:
 		arena_title = String(Rules.GOLF_FU_COURSES[_arena_id]["title"])
+	elif not boss.is_empty():
+		arena_title = String(Rules.boss_of_arena(_arena_id).get("arena_title", arena_title))
 	_plaque.set_info(rn, arena_title, int(ft),
 		bool(latest["sd"]), twist, battle_golf)
 	match ph:
 		RoundSim.Phase.COUNTDOWN when bool(latest.get("pr", false)):
 			_banner.show_round("TRAINING", "练", "Nobody wins: whoever is rung out stands again", ceili(Rules.COUNTDOWN - pt))
+		RoundSim.Phase.COUNTDOWN when not boss.is_empty():
+			_banner.show_round("BOSS RUSH", "猪", "Bait its charge into a stump, then strike while it is stunned!",
+				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when golf:
 			_banner.show_round("GONG GOLF", "锣", "Hit the other team's gong. First to 3.", ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when battle_golf:
@@ -4421,6 +4547,14 @@ func _update_hud() -> void:
 				result = "tie for first"
 			_banner.show_result(" & ".join(names) if not names.is_empty() else _tag_name(hole_winner), UiStyle.GOLD_LIGHT,
 				result, "胜", not winners.is_empty(), _course_totals(course))
+		RoundSim.Phase.OVER when not boss.is_empty():
+			var boss_name := String(Rules.boss(String(boss[0])).get("short", "Boss"))
+			if int(latest["w"]) != RoundSim.NO_WINNER:
+				_banner.show_result("The %s" % boss_name, UiStyle.GOLD_LIGHT, "is defeated!", "胜", true,
+					"The whole team wins")
+			else:
+				_banner.show_result("The %s" % boss_name, UiStyle.LACQUER_HOT, "wins this time", "败", true,
+					"The team's Stocks are spent")
 		RoundSim.Phase.OVER:
 			var mt := int(latest.get("mt", Rules.NO_TEAM))
 			var wt := int(latest.get("wt", Rules.NO_TEAM))
@@ -4849,7 +4983,7 @@ func _build_room_extras(parent: Control) -> void:
 	_mode_picker = OptionButton.new()
 	_mode_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mode_picker.tooltip_text = "Match mode"
-	for title in ["Free-for-all", "Teams 2v2", "Gong Golf", "Golf-Fu"]:
+	for title in ["Free-for-all", "Teams 2v2", "Gong Golf", "Golf-Fu", "Boss Rush"]:
 		_mode_picker.add_item(title)
 	_mode_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
@@ -4894,12 +5028,13 @@ func _refresh_room_buttons() -> void:
 	var training := _training_on()
 	var mode := String(room.get("mode", Rules.MODE_TEAMS if _teams_on() else Rules.MODE_FREE_FOR_ALL))
 	var golf := mode in [Rules.MODE_GONG_GOLF, Rules.MODE_GOLF_FU]
+	var boss := mode == Rules.MODE_BOSS_RUSH  # its own arena, the team Stock pool, no Twists
 	_add_bot_button.visible = not training
 	_remove_bot_button.visible = not training
 	_mode_picker.visible = not training
-	_stock_picker.visible = not training and not golf
-	_twists_check.visible = not training and not golf
-	_arena_select.visible = not golf
+	_stock_picker.visible = not training and not golf and not boss
+	_twists_check.visible = not training and not golf and not boss
+	_arena_select.visible = not golf and not boss
 	_dummy_button.visible = training
 	if training:
 		_dummy_button.text = "Dummy:  %s" % String(Rules.DUMMY_MODE_TITLES.get(String(room.get("dummy", "")), "?"))
@@ -4915,6 +5050,9 @@ func _refresh_room_buttons() -> void:
 ## Dev and playtest flags, sent once on entering a Room: --add-bots N adds N
 ## server bots, --teams turns Teams mode on.
 func _apply_room_opts() -> void:
+	# --mode M: the Room's match mode (Rules.MATCH_MODES), first so a bot's start sees it.
+	if opts.has("mode"):
+		Net.set_mode(String(opts["mode"]))
 	for i in int(opts.get("add-bots", 0)):
 		Net.add_bot()
 	if opts.has("teams"):

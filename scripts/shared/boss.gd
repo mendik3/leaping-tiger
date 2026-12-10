@@ -115,7 +115,7 @@ func stat(key: String) -> float:
 		"radius":
 			return hit_radius()
 		"weight":
-			return 100.0
+			return Rules.BOSS_WEIGHT
 	return super.stat(key)
 
 

@@ -13,7 +13,9 @@ extends Boss
 ##   (once per charge; a Dodge, or anything untouchable, lets it pass).
 ## - At a stump (the lane ends there): CRASH, then STUNNED for
 ##   Rules.BOAR_STUN_TIME, then BACKOFF off the stump. Crashed or Stunned it
-##   takes full damage; otherwise only Rules.BOAR_GUARD_MULT of it.
+##   takes full damage; otherwise only Rules.BOAR_GUARD_MULT of it. A charge
+##   gathers speed as it runs; one that reaches the stump slower than
+##   Rules.BOAR_STUN_MIN_SPEED only bumps it (no stun, the stump unhurt).
 ## - At the edge (the lane ends Rules.BOAR_EDGE_MARGIN inside it): SKID to a
 ##   stop, rest, and go again. It never leaves the arena.
 ## - DEFEATED once its health is gone.
@@ -140,7 +142,7 @@ func _windup(sim: RoundSim) -> void:
 			facing = facing.rotated(turn).normalized()
 	_plan_lane(sim)
 	if act_time >= windup - 0.0001:
-		speed = charge_speed()
+		speed = minf(Rules.BOAR_CHARGE_START, charge_speed())
 		struck.clear()
 		_set_act(Act.CHARGE)
 		sim.events.append({"t": "boar_charge", "to": target, "x": pos.x, "z": pos.z, "fx": facing.x, "fz": facing.y,
@@ -180,6 +182,7 @@ func _left() -> float:
 
 
 func _charge(sim: RoundSim) -> void:
+	speed = minf(speed + Rules.BOAR_CHARGE_ACCEL * Rules.DT, charge_speed())
 	var left := _left()
 	var step := speed * Rules.DT
 	if lane_stump < 0 and left <= speed * speed / (2.0 * Rules.BOAR_SKID_DECEL) + step:
@@ -212,6 +215,12 @@ func _skid(sim: RoundSim) -> void:
 
 func _crash(sim: RoundSim) -> void:
 	var at_stump := lane_stump
+	if speed < Rules.BOAR_STUN_MIN_SPEED - 0.0001:
+		# No run-up: it bumps the stump and backs off, unhurt.
+		speed = 0.0
+		_set_act(Act.BACKOFF)
+		sim.events.append({"t": "boar_bump", "i": at_stump, "x": pos.x, "z": pos.z, "fx": facing.x, "fz": facing.y})
+		return
 	speed = 0.0
 	_set_act(Act.CRASH)
 	var splintered := false
@@ -254,7 +263,7 @@ func spine() -> Array[Vector2]:
 ## Whether fighter f can touch its body now (on the ground, in the Round, not
 ## hanging from the ledge).
 static func _touchable(f: Fighter) -> bool:
-	return f.is_in() and f.pos.y <= 0.5 and f.state != Fighter.State.LEDGE
+	return f.is_in() and f.pos.y <= Rules.BOAR_TOUCH_HEIGHT and f.state != Fighter.State.LEDGE
 
 
 ## The charge runs into fighters: each one its body overlaps, once per

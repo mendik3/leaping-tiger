@@ -828,8 +828,8 @@ func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> Di
 		pull_dir = Vector2(f.pos.x - best.pos.x, f.pos.z - best.pos.z).normalized()
 	# Pulled in; a parry throws the frog back the way it faces from.
 	if _strike(f, best, pull_dir, c, float(s["power"]), drain, lift, true, -f.facing) == STRUCK \
-			and bool(s.get("smash", false)):
-		_lashed[f.id] = best.id  # the paddle waits for it (_paddle)
+			and bool(s.get("smash", false)) and not best is Boss:
+		_lashed[f.id] = best.id  # the paddle waits for it (_paddle); a Boss is never pulled in
 	return {best.id: true}
 
 
@@ -929,6 +929,8 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 	if is_ally(f, o):
 		return false
 	if o is Boss:
+		if hazard.blocks_swing(f.pos, o.pos):
+			return false  # like any target: nothing solid between
 		return _strike_boss(f, o as Boss, float(w["drain"]) * k, true, true) == STRUCK
 	if not o.is_in() or o.is_untouchable() or o.is_parrying() or o.pos.y > Rules.SHOCK_MAX_HEIGHT:
 		return false
@@ -1689,11 +1691,16 @@ func _check_end() -> void:
 ## NO_WINNER, with a "boss_win" event.
 func _check_boss_end() -> void:
 	if boss.is_defeated():
+		# The dancer: the first fighter still in, else one coming back, else anyone left.
 		var pick := NO_WINNER
+		var best := -1
 		for id: int in fighters:
 			if gone.has(id):
 				continue
-			if pick == NO_WINNER or ((fighters[id] as Fighter).is_in() and not (fighters[pick] as Fighter).is_in()):
+			var f: Fighter = fighters[id]
+			var rank := 2 if f.is_in() else (1 if int(stocks.get(id, 0)) > 0 else 0)
+			if rank > best:
+				best = rank
 				pick = id
 		winner = pick
 		winner_team = Rules.NO_TEAM  # the one team has no name or colour to show

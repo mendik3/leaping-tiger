@@ -111,6 +111,7 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 	var winner := int(room.get("match_winner", -1))
 	var team := int(room.get("match_team", Rules.NO_TEAM))
 	var course := String(room.get("mode", "")) == Rules.MODE_GOLF_FU
+	var boss := String(room.get("mode", "")) == Rules.MODE_BOSS_RUSH
 	var totals: Dictionary = room.get("course_scores", {})
 	var course_winners: Array = room.get("course_winners", [])
 	if course:
@@ -126,6 +127,10 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 			_winner.text = "%s wins with %d holes won" % [names[0], int(totals.get(winner, 0))]
 		else:
 			_winner.text = "%s tie with %d holes won" % [" & ".join(names), int(totals.get(winner, 0))]
+	elif boss:
+		# Boss Rush: the whole team wins or loses together (one Round).
+		var title := String(Rules.boss(Rules.boss_of_mode(Rules.MODE_BOSS_RUSH)).get("short", "the Boss"))
+		_winner.text = ("The %s is defeated!" % title) if winner != -1 else ("The %s wins. Try again!" % title)
 	elif team != Rules.NO_TEAM:
 		_winner.text = "Team %s wins the match!" % Rules.TEAM_NAMES[team]
 	else:
@@ -157,7 +162,7 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 			is_ready, colors.get(id, UiStyle.GOLD), score))
 	_voted = ready.has(my_id)
 	_refresh_button()
-	if players.size() < (1 if course else Rules.MIN_PLAYERS):
+	if players.size() < (1 if course or boss else Rules.MIN_PLAYERS):
 		_status.text = "Everyone else has left. Change fighter to wait for others in the Room, or leave."
 		_rematch.disabled = true
 	else:

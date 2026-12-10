@@ -174,6 +174,24 @@ func test_boar_crashes_into_a_stump_and_is_stunned() -> void:
 	t.done()
 
 
+func test_no_run_up_only_bumps_the_stump() -> void:
+	print("boar: charging a stump from right beside it only bumps it: no stun, the stump unhurt")
+	var stump: Vector2 = Rules.STUMP_SPOTS[0]
+	# Its nose a metre short of the stump.
+	var gap := Rules.STUMP_RADIUS + Rules.BOAR_HALF_LENGTH + 1.0
+	var s := boss_sim([Vector3(stump.x + 3.0, 0, stump.y)], Vector3(stump.x - gap, 0, stump.y), Vector2.RIGHT)
+	var boar := boar_of(s)
+	var shrine := s.hazard as GroveShrine
+	until_act(s, BoarBoss.Act.CHARGE, 150)
+	var evs := Kit.run(s, {}, 20)
+	t.check(Kit.of(evs, "boar_bump").size() == 1 and Kit.of(evs, "boar_crash").is_empty(), "it bumps the stump")
+	t.check(not boar.is_stunned() and shrine.crashes[0] == 0, "neither stunned nor the stump hurt")
+	until_act(s, BoarBoss.Act.IDLE, 90)
+	t.check(Kit.flat(boar).distance_to(stump) > gap - 1.0 + Rules.BOAR_BACKOFF - 0.1,
+		"it backs off, so its next charge has a run-up")
+	t.done()
+
+
 func test_stumps_splinter_after_crashes() -> void:
 	print("stumps: solid until they have taken their crashes, then gone for the Round")
 	var s := boss_sim([Vector3(0, 0, 5)])
@@ -457,4 +475,54 @@ func test_bots_bait_the_boar_and_hit_it_while_stunned() -> void:
 	t.check(crashes >= 1, "the bots bait it into a stump")
 	t.check(full >= 3, "and strike it while it is Stunned")
 	t.check(rams < charges, "they get out of its way more often than not")
+	t.done()
+
+
+func test_grabs_never_hold_the_boar() -> void:
+	print("boar: the Frog's tongue, the Bear's hook and the Panda's roll strike it but never hold it")
+	for animal: String in ["frog", "bear", "panda"]:
+		var s := boss_sim([Vector3(0, 0, -2.0)], Vector3(0, 0, -7), Vector2(0, 1), [animal])
+		var boar := boar_of(s)
+		boar.rest = 999.0
+		boar.act = BoarBoss.Act.STUNNED
+		var evs := Kit.signature(s, 1, Vector2(0, -1), 60)
+		t.check(not Kit.of(evs, "boss_hit").is_empty(), "%s: its Signature strikes the boar" % animal)
+		t.check(boar.pos.is_equal_approx(Vector3(0, 0, -7)) and s._lashed.is_empty() and s._hooked.is_empty()
+			and s._carried.is_empty(), "%s: the boar is not moved or held" % animal)
+	t.done()
+
+
+func test_a_player_leaving_spends_nothing_from_the_pool() -> void:
+	print("boss rush: a player who leaves is out without spending the team pool; the rest play on")
+	var m := MatchSim.new()
+	m.setup([{"id": 1, "animal": "panda"}, {"id": 2, "animal": "tiger"}], "", false, false, 79, false, 3,
+		false, false, "boar")
+	m.sim.phase = RoundSim.Phase.FIGHT
+	var quit := InputFrame.new()
+	quit.quit = true
+	m.step({2: quit})
+	t.check(m.sim.team_stocks == Rules.BOSS_TEAM_STOCKS and int(m.sim.stocks[2]) == 0, "the pool is untouched")
+	t.check(not m.finished and m.sim.phase == RoundSim.Phase.FIGHT, "one fighter alone fights on")
+	m.step({1: quit})
+	t.check(m.finished, "with nobody left the Match ends")
+	t.done()
+
+
+func test_boss_view_builds_from_the_model_or_the_code_model() -> void:
+	print("boss view: the boar loads from its .glb with its clips, and falls back to a code model")
+	var s := boss_sim([Vector3(0, 0, 4)])
+	var snap := s.boss.to_snapshot()
+	for kind: String in ["boar", "no_such_boss"]:
+		var v := BossView.make(kind)
+		t.root.add_child(v)
+		snap[0] = kind
+		v.update_view(snap, snap, 0.5, Rules.DT)
+		for ev: Dictionary in [{"t": "boar_crash", "x": 0.0, "z": 0.0, "fx": 0.0, "fz": 1.0, "split": true},
+				{"t": "boss_hit", "dmg": 20.0, "stun": true}]:
+			v.on_event(ev)
+		v.update_view(snap, snap, 0.5, Rules.DT)
+		var glb := v.find_child("AnimationPlayer", true, false) != null
+		t.check(glb == (kind == "boar"), "%s: %s" % [kind, "the .glb with its clips" if glb else "the code model"])
+		t.check(v.visible, "%s: drawn" % kind)
+		v.free()
 	t.done()

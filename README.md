@@ -16,11 +16,13 @@ Free-for-all and Teams start each Round with **3 Stocks per fighter**. A Ring-ou
 
 Select **Gong Golf** in fighter select to play Red against Jade on a larger, enclosed pitch. Swing at the ball to hit the other team's gong. The first team to score three points wins. Field boundaries keep fighters in play through Knockback.
 
+Select **Boss Rush** to take on a Boss together: every fighter (1 to 4, bots too) is on one team against **Old Bristle, the Giant Boar**, on the big Bamboo Grove Shrine. The boar picks a fighter, winds up while its charge lane glows on the ground, then charges in a straight line and sends whoever it hits flying. Stand behind one of the cut-bamboo **Stumps** so the charge ends in it: the boar Crashes and is **Stunned** for a few seconds, the only time your strikes really hurt it. A charge needs a run-up to stun it, and each stump splinters after three crashes, so the fight has to move round the arena. The team shares **4 Stocks** (the team Stock pool): a Ring-out spends one, and the team loses when they are spent and nobody is left standing. Defeat the boar to win. Tunables are the `BOSS_*`, `STUMP_*` and `BOAR_*` constants in `rules.gd` (ADR 0013).
+
 Select **Golf-Fu** to race across Bamboo Bend, Lantern Banks, and Ember Links solo or with up to four golfers. Everyone tees off together and plays their own ball. Use Swings, Signatures, Flash Cuts, and projectiles to move your ball or knock rivals off the course. Sand slows shots, bumpers and rails redirect balls, and a hard shot rolls across the cup. Fighters can be knocked over the rails. Tap Swing for a gentler putt. Win the most holes to take the course.
 
 **Tutorial** (main menu) takes you straight to the courtyard as Tig-Hu. Master Bao guides you through movement, Combos, charged attacks, Signatures, Dodges, Parries and Recovery; after the lessons you can keep practising or leave through the match menu. In **Training**, select **Parries everything** to rally projectiles with Bao.
 
-Settings (audio buses, window, quality, camera shake, flashing, hit-stop, combo counter, name) live in `user://settings.cfg`. Client flags: `--connect HOST[:PORT]` (straight to the Play menu), `--name`, `--port N` (host on, and join, port N), `--local-port N` (the quick match's port, 7787), `--settings PATH`, `--window-size WxH`, `--quick-match N`, `--training MODE` (straight into Training, the dummy `still`, `swings`, `strong`, `cuts` or `fights`), and for screenshots `--ui-tour DIR`, `--shot-pause DIR`, `--shot-rematch DIR`, `--menu-screenshot DIR`, `--lobby-screenshot DIR`.
+Settings (audio buses, window, quality, camera shake, flashing, hit-stop, combo counter, name) live in `user://settings.cfg`. Client flags: `--connect HOST[:PORT]` (straight to the Play menu), `--name`, `--port N` (host on, and join, port N), `--local-port N` (the quick match's port, 7787), `--settings PATH`, `--window-size WxH`, `--quick-match N`, `--mode M` (the Room's match mode on entering it, such as `boss_rush`), `--training MODE` (straight into Training, the dummy `still`, `swings`, `strong`, `cuts` or `fights`), and for screenshots `--ui-tour DIR`, `--shot-pause DIR`, `--shot-rematch DIR`, `--menu-screenshot DIR`, `--lobby-screenshot DIR`.
 
 Each fighter plays as its archetype, plus one small trait and its own signature move. The numbers are in `ANIMALS` and `SIGNATURES` in `scripts/shared/rules.gd`.
 
@@ -114,6 +116,9 @@ scripts/client/   menu, lobby, 3D view
 scripts/shared/hazards/      one file per arena hazard (Hazard subclasses)
 scripts/client/arena_views/  one file per arena look (ArenaView subclasses)
 tests/hazards/               one test file per arena hazard
+scripts/shared/boss.gd       the Boss base class (Boss Rush, ADR 0013); bosses/ one file per Boss
+scripts/client/boss_view.gd  how a Boss looks; boss_hud.gd its health bar and the team Stock pool
+tests/boss/                  Boss Rush and Boss tests
 scripts/net/      the Net autoload (the API below, every RPC) and ClientLink (a joined player's side)
 tests/net/        rollback tests: determinism, save/restore, lagged peers, cost
 tests/            rule tests and the end-to-end smoke test

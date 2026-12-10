@@ -420,8 +420,8 @@ func _bait_spot(p: Vector2, r: float, bp: Vector2, sim: RoundSim) -> Vector2:
 	var best_d := INF
 	for s: Vector2 in shrine.stump_spots():
 		var away := s - bp
-		if away.length() < 3.0:
-			continue  # it is right at this one: a charge would not get going
+		if away.length() < Rules.BOAR_BOT_RUN_UP:
+			continue  # too near the boar: its charge would only bump it
 		var spot := s + away.normalized() * (Rules.STUMP_RADIUS + r + Rules.BOAR_BAIT_GAP)
 		if spot.length() > sim.arena_radius - EDGE_MARGIN * 1.5:
 			continue

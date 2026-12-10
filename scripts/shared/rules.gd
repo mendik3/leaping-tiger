@@ -718,11 +718,12 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 ## The Bosses in the order a Boss Rush meets them. One for now; a later boss
 ## adds its entry to BOSSES and its script in scripts/shared/bosses/.
 const BOSS_ORDER: Array[String] = ["boar"]
-## Each Boss: its names on the HUD, the arena it is fought on and that
-## arena's radius (bigger than ARENA_RADIUS, like Gong Golf's pitch).
+## Each Boss: its names on the HUD, the arena it is fought on, that arena's
+## name and radius (bigger than ARENA_RADIUS, like Gong Golf's pitch), and
+## the music track it plays (client only).
 const BOSSES := {
 	"boar": {"title": "Old Bristle, the Giant Boar", "short": "Giant Boar", "arena": "grove_shrine",
-		"radius": 15.0},
+		"arena_title": "Bamboo Grove Shrine", "radius": 15.0, "music": "bamboo_grove"},
 }
 ## The Boss's id as a strike target and in events. Never a fighter's: players
 ## are positive, bots count down from BOT_ID_BASE, the Gong Golf ball is 0.
@@ -760,13 +761,18 @@ const STUMP_SPAWN_CLEARANCE := 2.0
 # stump (Crash, then Stunned) or nears the edge (skid to a stop and turn; it
 # never falls off). A fighter it runs into is knocked hard and loses Balance.
 ## Its health is BOAR_HEALTH plus BOAR_HEALTH_PER_FIGHTER for every fighter.
-const BOAR_HEALTH := 200.0
-const BOAR_HEALTH_PER_FIGHTER := 150.0
+const BOAR_HEALTH := 300.0
+const BOAR_HEALTH_PER_FIGHTER := 200.0
 ## Its body, nose along its facing: a capsule 2 * BOAR_HALF_LENGTH long and
 ## 2 * BOAR_HALF_WIDTH wide (the model is about 3.6 m by 1.9 m). Fighters are
 ## pushed out of it; a charge hits whoever it overlaps.
 const BOAR_HALF_LENGTH := 1.8
 const BOAR_HALF_WIDTH := 0.95
+## Fighters higher than this (m, feet above the floor) are over its back: its
+## body neither pushes nor rams them.
+const BOAR_TOUCH_HEIGHT := 0.5
+## A Boss's weight for anything that divides by it (it is never moved).
+const BOSS_WEIGHT := 100.0
 ## How close (to its centre, plus their radius) a Swing or Signature must
 ## reach to strike it: its half-length, so a blow at its snout or rump lands
 ## (from the side it is generous, as a big target should be).
@@ -782,19 +788,26 @@ const BOAR_WINDUP_TIME := 1.8
 const BOAR_WINDUP_MIN := 1.0
 const BOAR_LOCK_TIME := 0.45
 ## Charge speed (m/s), from full health to near death. A tick moves at most
-## 0.6 m, under a fighter's diameter, so it cannot skip past anyone.
+## 0.6 m, under a fighter's diameter, so it cannot skip past anyone. A charge
+## starts at BOAR_CHARGE_START and gathers speed at BOAR_CHARGE_ACCEL m/s^2.
 const BOAR_CHARGE_SPEED := 13.0
 const BOAR_CHARGE_SPEED_MAX := 18.0
+const BOAR_CHARGE_START := 5.0
+const BOAR_CHARGE_ACCEL := 24.0
 ## The edge: its nose stops this far inside the rim, after a skid that slows
 ## it at BOAR_SKID_DECEL m/s^2; it then stands BOAR_RECOVER_TIME and turns.
 const BOAR_EDGE_MARGIN := 1.2
 const BOAR_SKID_DECEL := 40.0
 const BOAR_RECOVER_TIME := 0.5
-## Rammed a stump: BOAR_CRASH_TIME of the crash itself, then Stunned for
-## BOAR_STUN_TIME, then it backs off the stump BOAR_BACKOFF metres.
+## Rammed a stump at BOAR_STUN_MIN_SPEED or faster: BOAR_CRASH_TIME of the
+## crash itself, then Stunned for BOAR_STUN_TIME, then it backs off the stump
+## BOAR_BACKOFF metres. Slower (no run-up: it started right by the stump) it
+## only bumps it, unhurt and not stunned, and backs off all the same, so a
+## stump cannot be farmed from point-blank.
 const BOAR_CRASH_TIME := 0.35
-const BOAR_STUN_TIME := 4.5
-const BOAR_BACKOFF := 1.2
+const BOAR_STUN_TIME := 4.0
+const BOAR_STUN_MIN_SPEED := 11.5
+const BOAR_BACKOFF := 1.6
 const BOAR_BACKOFF_SPEED := 2.5
 ## A fighter the charge runs into: knocked along the charge (plus
 ## BOAR_HIT_SIDE of it off to the side it stood on) at BOAR_HIT_KNOCK m/s for
@@ -817,6 +830,9 @@ const BOAR_STUN_DAMAGE_MULT := 1.0
 ## stand BOAR_BAIT_GAP behind a stump on the far side from the boar.
 const BOAR_BOT_LANE_CLEAR := 1.6
 const BOAR_BAIT_GAP := 1.4
+## Bots bait only with a stump at least this far (centre to centre) from the
+## boar, so its charge has the run-up to be stunned.
+const BOAR_BOT_RUN_UP := 6.0
 
 # (end of hazard tunables)
 
@@ -1373,6 +1389,14 @@ static func boss_of_mode(mode: String) -> String:
 ## A Boss's entry in BOSSES; {} for an unknown id.
 static func boss(id: String) -> Dictionary:
 	return BOSSES.get(id, {})
+
+
+## The Boss fought on this arena ({} if none): its BOSSES entry.
+static func boss_of_arena(arena_id: String) -> Dictionary:
+	for b: String in BOSS_ORDER:
+		if String(BOSSES[b]["arena"]) == arena_id:
+			return BOSSES[b]
+	return {}
 
 
 static func projectile_ready(charge: float, charge_time: float) -> bool:
