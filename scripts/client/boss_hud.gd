@@ -22,6 +22,8 @@ var _defeated := false
 var _pool := 0
 var _pool_max := Rules.BOSS_TEAM_STOCKS
 var _hit := 0.0         ## a jolt when struck in full
+var _call := "STUNNED  ·  STRIKE NOW!"  ## the opening, called out
+var _phase := 0         ## the Giant AI's phase (0: a Boss without phases)
 
 
 func _ready() -> void:
@@ -64,8 +66,16 @@ func set_state(boss: Array, pool: int) -> void:
 		_hit = 1.0
 	_health = h
 	var act := int(boss[5])
-	_stunned = act == BoarBoss.Act.STUNNED or act == BoarBoss.Act.CRASH
-	_defeated = act == BoarBoss.Act.DEFEATED or h <= 0.0
+	if kind == "ai":
+		_stunned = act == AiBoss.Act.OVERHEAT
+		_defeated = act == AiBoss.Act.DEFEATED or h <= 0.0
+		_call = "OVERHEATED  ·  STRIKE NOW!"
+		_phase = int(boss[10]) if boss.size() > 10 else 0
+	else:
+		_stunned = act == BoarBoss.Act.STUNNED or act == BoarBoss.Act.CRASH
+		_defeated = act == BoarBoss.Act.DEFEATED or h <= 0.0
+		_call = "STUNNED  ·  STRIKE NOW!"
+		_phase = 0
 	_pool = maxi(pool, 0)
 	_pool_max = maxi(_pool_max, _pool)
 
@@ -105,13 +115,24 @@ func _draw() -> void:
 		red = red.lerp(Color("ffd76a"), 0.35 + 0.25 * sin(t * 12.0))
 	draw_rect(fill, red)
 	draw_rect(Rect2(fill.position, Vector2(fill.size.x, 5.0)), Color(1, 1, 1, 0.18))
-	# Quarter ticks, so progress reads at a glance.
-	for k in range(1, 4):
-		var x := bar.position.x + bar.size.x * float(k) / 4.0
-		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(UiStyle.INK, 0.55), 2.0)
+	# Quarter ticks, so progress reads at a glance; a Boss with phases marks
+	# where each begins instead, with its number.
+	if _phase > 0:
+		for k in Rules.AI_PHASE_AT.size():
+			var x := bar.position.x + bar.size.x * Rules.AI_PHASE_AT[k]
+			draw_line(Vector2(x, bar.position.y - 4.0), Vector2(x, bar.end.y + 4.0), Color(UiStyle.INK, 0.9), 3.0)
+		var tag := "PHASE %d" % _phase
+		draw_string_outline(body, Vector2(bar.end.x - 70.0, bar.position.y - 4.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4,
+			UiStyle.INK)
+		draw_string(body, Vector2(bar.end.x - 70.0, bar.position.y - 4.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
+			UiStyle.JADE_LIGHT)
+	else:
+		for k in range(1, 4):
+			var x := bar.position.x + bar.size.x * float(k) / 4.0
+			draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(UiStyle.INK, 0.55), 2.0)
 	# Stunned: the opening, called out.
 	if _stunned or _defeated:
-		var call := "DEFEATED" if _defeated else "STUNNED  ·  STRIKE NOW!"
+		var call := "DEFEATED" if _defeated else _call
 		var cs := 17
 		var cw := body.get_string_size(call, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x
 		var at := Vector2((_w - cw) * 0.5, bar.end.y + 22.0)

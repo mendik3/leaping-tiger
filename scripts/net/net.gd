@@ -132,6 +132,11 @@ func set_stocks(count: int) -> void:
 	_request("set_stocks", [count])
 
 
+## Boss Rush: the Boss the Room takes on (Rules.BOSSES).
+func set_boss(boss: String) -> void:
+	_request("set_boss", [boss])
+
+
 ## Moves fighter id (yourself, or a bot) to team 0 or 1 (glossary: Team).
 func set_team(id: int, team: int) -> void:
 	_request("set_team", [id, team])
@@ -384,7 +389,7 @@ func _dispatch(peer: int, method: String, args: Array) -> void:
 		"join_room":
 			if n == 3:
 				server.call("join_room", peer, str(args[0]), str(args[1]), str(args[2]))
-		"set_animal", "set_arena", "set_training", "set_dummy", "set_mode":
+		"set_animal", "set_arena", "set_training", "set_dummy", "set_mode", "set_boss":
 			if n == 1:
 				server.call(method, peer, str(args[0]))
 		"set_twists", "set_teams":
