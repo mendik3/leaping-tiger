@@ -147,7 +147,7 @@ How steady a fighter is on their feet. Hits drain it, it slowly recovers, and th
 _Avoid_: Health, HP, damage, stamina (in code and rules; "%" is only how the HUD displays it)
 
 **Smash**:
-A hit that lands on a fighter whose balance is already at zero (a swing turned back by a Parry counts). It launches them far higher than any normal hit, off the arena, and the client plays the splat gag: the fighter flies off into the sky with a twinkle, then comes back and smooshes face first against the screen. A Ring-out launched off the arena fast enough (a really strong hit) plays the gag too. If it ends the Round (no other side is left in) the smoosh is big in the middle of the screen; otherwise it is a quicker, smaller one in the screen corner nearest where the fighter flew off, so the fight stays readable.
+A hit that lands on a fighter whose balance is already at zero (a swing turned back by a Parry counts, and so does a Boss's own hit: the boar's charge, the Giant AI's shots and sweeps). It launches them far higher than any normal hit, off the arena, and the client plays the splat gag: the fighter flies off into the sky with a twinkle, then comes back and smooshes face first against the screen. A Ring-out launched off the arena fast enough (a really strong hit) plays the gag too. If it ends the Round (no other side is left in) the smoosh is big in the middle of the screen; otherwise it is a quicker, smaller one in the screen corner nearest where the fighter flew off, so the fight stays readable.
 _Avoid_: KO, finisher, fatality
 
 **Round**:
@@ -176,7 +176,7 @@ The big opponent of a Boss Rush, part of the Round's simulation like the fighter
 _Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
 
 **Giant AI**:
-LAO-9000, Boss Rush's second Boss: a towering curved wall of screens across the back of the Jade Server Shrine (a bigger arena still, radius 18), its face spread across the middle screens; it never walks. It opens with a Speech, then fires Patterns of terminal glyphs, commands, scan lines and scrolling output from its screens, and Overheats after its big ones. A Parry sends its shots back into it, which always hurts it; a charged Swing can Bat a glyph back. Its Parts break, its plugs can be pulled, and its arena changes with each phase.
+LAO-9000, Boss Rush's second Boss: a towering curved wall of screens across the back of the Jade Server Shrine (a bigger arena still, radius 18, its Crumbling rim deleted a ring a phase), its face spread across the middle screens; it never walks. It opens with a Speech, then fires Patterns of terminal glyphs, commands, scan lines and scrolling output from its screens, and Overheats after its big ones. A Parry sends its shots back into it, which always hurts it; a charged Swing can Bat a glyph back. Its Parts break, its plugs can be pulled, and its arena changes with each phase.
 _Avoid_: Robot, computer boss, final boss (in code: `ai`, `AiBoss`)
 
 **Screen wall**:
@@ -222,6 +222,34 @@ _Avoid_: Cutscene, intro, monologue
 A line the Giant AI types to mock the fighters during its fight, without stopping play: at each new phase, a Ring-out, the team's last Stock, its Lock-on hitting or coming back, an Overheat, a Reboot, low health, a Part breaking, a Plug pulled, a Power out, tiles deleting, Firewalls, Pop-up ads, Ctrl+Z, its Desperation, a restore from backup, and either side's defeat. Shown on a terminal strip on the HUD; the simulation picks the line, so everyone sees the same.
 _Avoid_: Quip, bark, voice line (a Taunt may have one)
 
+**Rage**:
+A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter).
+_Avoid_: Enrage, berserk, phase 4 (in UI)
+
+**Ground Pound**:
+One of the Giant Boar's moves: it rears up (its Telegraph), slams the ground and sends a Quake ring rolling out across the floor (three in a row in its Rage).
+_Avoid_: Stomp, ground smash (a Smash is something else)
+
+**Quake ring**:
+The ring of shaking ground a Ground Pound sends out. It knocks every fighter on the ground it crosses outward once; a Dodge rolled in through it clears it, and one rolled away from it is caught once the Dodge ends.
+_Avoid_: Shockwave (that is a Signature's shove), wave
+
+**Feint**:
+A Giant Boar wind-up that ends in a short, harmless lurch instead of a charge, followed at once by a quick second wind-up at whoever it picks then.
+_Avoid_: Fake, bluff
+
+**Rampage**:
+The Giant Boar's charge in its Rage: several in a row, each skid at the edge going straight into a short wind-up for the next. Baiting it into a Stump ends it.
+_Avoid_: Combo (a Combo is a fighter's), frenzy
+
+**Mud puddle**:
+What a mud glob the Giant Boar flings in its Rage leaves where it lands (the landing spot is ringed as it falls; a fighter still there is hit). Every fighter standing in it is slowed, as by a Cheese Puddle, until it dries.
+_Avoid_: Mud trap, swamp
+
+**Crumbling rim**:
+As a Boss loses health, its arena's floor shrinks in steps: a warning, then the rim crumbles inward slowly enough to walk away from it. Anyone still standing past the new rim falls, as off any edge. The Giant AI deletes a ring at each phase; the boar's Grove crumbles at two thirds and one third of its health, never past a Stump.
+_Avoid_: Shrinking arena, closing ring (Sudden death shrinks the arena too, but to end a Round)
+
 **Interlude**:
 The Giant AI's short pause at the start of each new phase: it types its phase Taunt on its screen while a light, telegraphed sprinkle of glyphs keeps everyone moving, then fires its next Pattern.
 _Avoid_: Cutscene, phase transition
@@ -235,7 +263,7 @@ What a Boss shows before an attack lands, so it can be read and dodged: the boar
 _Avoid_: Warning, tell, wind-up (the boar's wind-up is its Telegraph)
 
 **Lock-on**:
-The Giant AI's signature Pattern: one homing shot at every fighter at once, each for its own fighter only (it passes the others). Parried, it flies back and hurts the AI a lot; missed, it hits hard. A Dodge also gets out of its way.
+The Giant AI's signature Pattern: homing shots at every fighter on a beat, each for its own fighter only (it passes the others): one each in phase 1, then three, five, and ten in its Rage. Each must be Parried in turn; Parried, it flies back and hurts the AI; missed, it hits hard (two misses drain a fighter, and the next is a Smash). A shot passes its fighter while it is still flying from a hit, and a Dodge also gets out of its way.
 _Avoid_: Homing missile, target lock
 
 **Overheat**:

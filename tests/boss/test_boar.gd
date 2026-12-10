@@ -526,3 +526,204 @@ func test_boss_view_builds_from_the_model_or_the_code_model() -> void:
 		t.check(v.visible, "%s: drawn" % kind)
 		v.free()
 	t.done()
+
+
+func test_a_ram_at_zero_balance_is_a_smash() -> void:
+	print("boar: a fighter it runs into at zero Balance is Smashed: flung far, no Recovery")
+	var s := boss_sim([Vector3(0, 0, 2)])
+	var f: Fighter = s.fighters[1]
+	f.respawn_protection = 0.0
+	until_act(s, BoarBoss.Act.CHARGE, 200)
+	var smash := false
+	for k in 40:
+		f.balance = 0.0  # held drained, as if just hit (no Balance coming back)
+		f.since_hit = 0.0
+		s.step({})
+		var hits := Kit.of(s.events, "boar_hit")
+		if not hits.is_empty():
+			smash = bool(hits[0]["smash"])
+			break
+	t.check(smash and f.smashed and f.recovery_time >= Rules.RECOVERY_SPENT, "a Smash, its Recovery gone")
+	t.done()
+
+
+func test_its_grove_crumbles_as_it_weakens() -> void:
+	print("boar: as its health falls the Grove's rim crumbles in, never past a Stump")
+	var s := boss_sim([Vector3(0, 0, 3)])
+	var boar := boar_of(s)
+	t.check(is_equal_approx(s.arena_radius, Rules.BOAR_FLOOR[0]), "it starts at %.1f m" % s.arena_radius)
+	boar.health = boar.max_health * Rules.BOAR_FLOOR_AT[0] - 1.0
+	var evs := Kit.run(s, {}, int((Rules.BOSS_FLOOR_WARN + 4.0) / Rules.DT))
+	t.check(is_equal_approx(s.arena_radius, Rules.BOAR_FLOOR[1]), "below %.0f%%: %.1f m" % [Rules.BOAR_FLOOR_AT[0] * 100.0,
+		s.arena_radius])
+	boar.health = boar.max_health * Rules.BOAR_FLOOR_AT[1] - 1.0
+	evs.append_array(Kit.run(s, {}, int((Rules.BOSS_FLOOR_WARN + 4.0) / Rules.DT)))
+	t.check(not Kit.of(evs, "boss_floor").is_empty(), "warned")
+	t.check(is_equal_approx(s.arena_radius, Rules.BOAR_FLOOR[2]), "then down to %.1f m" % s.arena_radius)
+	var far := 0.0
+	for p: Vector2 in Rules.STUMP_SPOTS:
+		far = maxf(far, p.length() + Rules.STUMP_RADIUS)
+	t.check(Rules.BOAR_FLOOR[Rules.BOAR_FLOOR.size() - 1] > far, "every Stump still stands on it (%.1f m out)" % far)
+	# A boar standing by the old rim steps in with it.
+	var s2 := boss_sim([Vector3(0, 0, 3)], Vector3(0, 0, -(Rules.BOAR_FLOOR[0] - Rules.BOAR_EDGE_MARGIN - Rules.BOAR_HALF_LENGTH)))
+	var b2 := boar_of(s2)
+	b2.rest = 9999.0
+	b2.health = b2.max_health * Rules.BOAR_FLOOR_AT[1] - 1.0
+	Kit.run(s2, {}, int((Rules.BOSS_FLOOR_WARN + 8.0) / Rules.DT))
+	var nose := Kit.flat(b2).length() + Rules.BOAR_HALF_LENGTH
+	t.check(nose < s2.arena_radius, "a boar by the rim steps in (nose %.1f m, floor %.1f m)" % [nose, s2.arena_radius])
+	t.done()
+
+
+## Steps a fighter-less wait: the boar rests forever once its current move is done.
+static func hold(s: RoundSim, n: int, inputs: Dictionary = {}) -> Array:
+	var out: Array = []
+	for k in n:
+		s.step(inputs)
+		out.append_array(s.events)
+		if boar_of(s).act == BoarBoss.Act.IDLE:
+			boar_of(s).rest = 9999.0
+	return out
+
+
+func test_its_first_move_is_a_plain_charge() -> void:
+	print("boar: whatever its dice say, it opens with a plain charge")
+	for seed_value in [1, 2, 3, 4, 5, 6]:
+		var s := boss_sim([Vector3(0, 0, 2)])
+		s.boss.seed_with(seed_value)
+		var evs := until_act(s, BoarBoss.Act.CHARGE, 300)
+		t.check(Kit.of(evs, "boar_pound_windup").is_empty() and Kit.of(evs, "boar_feint").is_empty()
+			and boar_of(s).act == BoarBoss.Act.CHARGE, "seed %d: a charge" % seed_value)
+	t.done()
+
+
+func test_ground_pound_rolls_a_quake_ring_out() -> void:
+	print("boar: a Ground Pound rears up (its Telegraph), slams, and a Quake ring rolls out hitting fighters once")
+	var s := boss_sim([Vector3(0, 0, 0), Vector3(6, 0, -7)], Vector3(0, 0, -7))
+	var boar := boar_of(s)
+	boar._start_pound(s)
+	var evs := hold(s, int((Rules.BOAR_POUND_WINDUP - 0.1) / Rules.DT))
+	t.check(boar.act == BoarBoss.Act.POUND_WINDUP and Kit.of(evs, "boar_pound").is_empty(), "rearing up, nothing yet")
+	evs = hold(s, int(4.0 / Rules.DT))
+	t.check(Kit.of(evs, "boar_pound").size() == 1, "then the slam")
+	var hits := Kit.of(evs, "boar_ring_hit")
+	var on_1 := hits.filter(func(e: Dictionary) -> bool: return int(e["id"]) == 1)
+	t.check(on_1.size() == 1 and hits.size() == 2, "each fighter is hit once (%d hits)" % hits.size())
+	var f: Fighter = s.fighters[1]
+	t.check(f.balance <= Rules.BALANCE_MAX - Rules.BOAR_RING_DRAIN + 0.5, "and loses Balance")
+	t.check(boar.rings.is_empty(), "the ring is gone past the floor")
+	t.done()
+
+
+func test_a_dodge_rolled_into_the_ring_clears_it() -> void:
+	print("boar: a Dodge rolled in through a Quake ring clears it")
+	var s := boss_sim([Vector3(0, 0, 0)], Vector3(0, 0, -7))
+	var boar := boar_of(s)
+	var f: Fighter = s.fighters[1]
+	f.respawn_protection = 0.0
+	boar._start_pound(s)
+	var hit := false
+	var dodged := false
+	for k in int(5.0 / Rules.DT):
+		var inputs := {}
+		var coming := BotBrain._ring_coming(Kit.flat(f), boar)
+		if coming != Vector2.ZERO and not dodged:
+			inputs[1] = Kit.frame((coming - Kit.flat(f)).normalized(), Vector2.ZERO, true)
+			dodged = true
+		s.step(inputs)
+		if boar.act == BoarBoss.Act.IDLE:
+			boar.rest = 9999.0
+		hit = hit or not Kit.of(s.events, "boar_ring_hit").is_empty()
+	t.check(dodged and not hit, "rolled through it untouched")
+	t.done()
+
+
+func test_rage_pounds_three_rings_a_dodge_apart() -> void:
+	print("boar: in its Rage a Ground Pound sends three rings, each a Dodge apart")
+	var s := boss_sim([Vector3(0, 0, 3)])
+	var boar := boar_of(s)
+	boar.raging = true
+	boar._start_pound(s)
+	var evs := hold(s, int((Rules.BOAR_RAGE_POUND_WINDUP + 0.05) / Rules.DT))
+	t.check(boar.rings.size() == Rules.BOAR_RAGE_RINGS, "%d rings" % boar.rings.size())
+	t.check(Rules.BOAR_RING_GAP >= Rules.DODGE_COOLDOWN + Rules.DODGE_TIME + 0.15,
+		"%.2f s apart, time for the Dodge to come back" % Rules.BOAR_RING_GAP)
+	t.done()
+
+
+func test_a_feint_lurches_then_charges_quickly() -> void:
+	print("boar: a Feint ends its wind-up in a short lurch, then a quick second wind-up and the real charge")
+	var s := boss_sim([Vector3(0, 0, 2)])
+	var boar := boar_of(s)
+	boar.moves = 1
+	boar._pick_target(s, Rules.BOAR_WINDUP_TIME, true)
+	var start := Kit.flat(boar)
+	var evs := until_act(s, BoarBoss.Act.FEINT, 300)
+	t.check(Kit.of(evs, "boar_charge").is_empty() and boar.act == BoarBoss.Act.FEINT, "no charge: a Feint")
+	evs = until_act(s, BoarBoss.Act.WINDUP, 60)
+	var lurch := Kit.flat(boar).distance_to(start)
+	t.check(lurch > 0.5 and lurch < Rules.BOAR_FEINT_SPEED * Rules.BOAR_FEINT_TIME + 0.1, "a lurch of %.1f m" % lurch)
+	t.check(Kit.of(evs, "boar_hit").is_empty(), "that hits nobody")
+	t.check(is_equal_approx(boar.windup, Rules.BOAR_FEINT_WINDUP), "then a quick wind-up (%.2f s)" % boar.windup)
+	evs = until_act(s, BoarBoss.Act.CHARGE, 120)
+	t.check(boar.act == BoarBoss.Act.CHARGE, "and the charge")
+	t.done()
+
+
+func test_its_rage_rampages_and_flings_mud() -> void:
+	print("boar: below 30% it Rages: charges in a row, mud flung at every wind-up, mud that slows")
+	var s := boss_sim([Vector3(-4, 0, 4), Vector3(4, 0, 4)])
+	var boar := boar_of(s)
+	boar.moves = 1
+	boar.health = boar.max_health * Rules.BOAR_RAGE_AT + 2.0
+	var evs := s.events
+	boar.take_damage(s, s.fighters[1], 4.0 / Rules.BOAR_GUARD_MULT)
+	t.check(boar.raging and not Kit.of(s.events, "boar_rage").is_empty(), "its Rage")
+	# No stumps in the way: every charge ends in a skid at the edge.
+	(s.hazard as GroveShrine).crashes.fill(Rules.STUMP_CRASHES)
+	boar._pick_target(s, Rules.BOAR_WINDUP_TIME)
+	evs = []
+	var charges := 0
+	var stops := 0
+	for k in int(14.0 / Rules.DT):
+		s.step({})
+		evs.append_array(s.events)
+		charges += Kit.of(s.events, "boar_charge").size()
+		stops += Kit.of(s.events, "boar_stop").size()
+		for id: int in s.fighters:
+			(s.fighters[id] as Fighter).respawn_protection = 1.0  # nothing lands: only its moves count
+		if stops >= Rules.BOAR_RAMPAGE_CHARGES:
+			break
+	var windups := Kit.of(evs, "boar_windup")
+	t.check(charges == Rules.BOAR_RAMPAGE_CHARGES, "a Rampage of %d charges" % charges)
+	t.check(windups.size() >= Rules.BOAR_RAMPAGE_CHARGES - 1 and is_equal_approx(float(windups[0]["w"]),
+		Rules.BOAR_RAMPAGE_WINDUP), "each after the first wound up in %.2f s" % Rules.BOAR_RAMPAGE_WINDUP)
+	t.check(Kit.of(evs, "boar_mud").size() >= Rules.BOAR_RAMPAGE_CHARGES - 1, "mud flung at every wind-up")
+	t.check(not boar.mud.is_empty(), "mud on the floor (%d puddles)" % boar.mud.size())
+	# A fighter standing in mud is slowed.
+	var m: Dictionary = boar.mud[0]
+	var f: Fighter = s.fighters[1]
+	f.respawn_protection = 0.0
+	f.state = Fighter.State.NORMAL
+	f.pos = Vector3(float(m["x"]), 0.0, float(m["z"]))
+	f.slow_time = 0.0
+	boar.rest = 9999.0
+	boar.act = BoarBoss.Act.IDLE
+	s.step({})
+	t.check(f.slow_time > 0.0, "and a fighter in it is slowed")
+	t.done()
+
+
+func test_a_mud_glob_hits_where_it_lands() -> void:
+	print("boar: a mud glob lands where its fighter stood: still there, it is hit")
+	var s := boss_sim([Vector3(0, 0, 4)])
+	var boar := boar_of(s)
+	var f: Fighter = s.fighters[1]
+	f.respawn_protection = 0.0
+	boar.rest = 9999.0
+	var ids: Array[int] = [1]
+	boar._fling_mud(s, ids)
+	var evs := Kit.run(s, {}, int((Rules.BOAR_MUD_FLIGHT + 0.1) / Rules.DT))
+	t.check(Kit.of(evs, "boar_mud_hit").size() == 1 and Kit.of(evs, "boar_mud_land").size() == 1, "hit, and mud left")
+	t.check(boar.globs.is_empty() and boar.mud.size() == 1, "one puddle")
+	t.done()

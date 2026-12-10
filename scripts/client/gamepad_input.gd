@@ -121,6 +121,13 @@ static func rumble_for(ev: Dictionary, my_id: int) -> Array:
 		"prop_parry":
 			if by == my_id:
 				return RUMBLE_PARRY
+		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit":
+			# A Boss's Smash, its charge or a Lock-on shot (not every glyph).
+			if int(ev.get("id", -1)) == my_id:
+				if bool(ev.get("smash", false)):
+					return RUMBLE_SMASH_TAKEN
+				if String(ev["t"]) in ["boar_hit", "boar_ring_hit"] or int(ev.get("k", 0)) == AiBoss.Shot.LOCK:
+					return RUMBLE_HIT_TAKEN
 		"ringout":
 			if int(ev.get("id", -1)) == my_id:
 				return RUMBLE_RING_OUT

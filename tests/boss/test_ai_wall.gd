@@ -341,7 +341,8 @@ func test_desperation_restores_from_backup() -> void:
 	print("ai desperation: below 10% a countdown; finish it in time or it restores from backup to 25%")
 	var s := A.ai_sim([Vector3(-4, 0, 5), Vector3(4, 0, 5)])
 	var ai := A.ai_of(s)
-	ai.phase = 3
+	ai.phase = Rules.AI_RAGE_PHASE  # Desperation comes after its Rage
+	ai.lock_next = false
 	ai.health = ai.max_health * (Rules.AI_DESPERATION_AT + 0.01)
 	ai.take_damage(s, s.fighters[1], ai.max_health * 0.02 / Rules.AI_GUARD_MULT)
 	var evs: Array = s.events.duplicate()

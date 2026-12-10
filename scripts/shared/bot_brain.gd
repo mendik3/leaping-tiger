@@ -384,6 +384,13 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 	var r := me.stat("radius")
 	var spot := p
 	var aside := _out_of_lane(p, r, boar, sim.arena_radius)
+	# A Quake ring about to reach it: roll in through it, toward the boar,
+	# or (standing in a charge lane) out of the lane, the ring passing meanwhile.
+	var ring := _ring_coming(p, boar)
+	if ring != Vector2.ZERO and me.dodge_cooldown <= 0.0:
+		f.move = aside if aside != Vector2.ZERO else (ring - p).normalized()
+		f.dodge = true
+		return
 	var lining_up := boar.act == BoarBoss.Act.WINDUP and boar.target == me.id \
 		and boar.act_time < boar.windup - Rules.BOAR_LOCK_TIME
 	if lining_up:
@@ -406,6 +413,10 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 		spot = boar.lane_end + side * (Rules.BOAR_HALF_WIDTH + r + Rules.BOAR_BOT_LANE_CLEAR + 0.4)
 	elif not boar.has_lane():
 		spot = _bait_spot(p, r, bp, sim)
+	# Out from under a mud glob coming down, and out of the mud.
+	var away := _mud_away(p, r, boar)
+	if away != Vector2.ZERO and not lining_up and aside == Vector2.ZERO:
+		spot = p + away * 2.0
 	var to := spot - p
 	if to.length() > 0.3:
 		f.move = to.normalized()
@@ -687,9 +698,35 @@ func _ai_dodge_shots(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFram
 		f.dodge = true
 
 
+static func _ring_coming(p: Vector2, boar: BoarBoss) -> Vector2:
+	for g: Dictionary in boar.rings:
+		if float(g["wait"]) > 0.0:
+			continue
+		var c := Vector2(float(g["x"]), float(g["z"]))
+		var gap := p.distance_to(c) - float(g["r"]) - Rules.BOAR_RING_HALF
+		if gap > 0.0 and gap < Rules.BOAR_RING_SPEED * Rules.BOAR_BOT_RING_LEAD:
+			return c
+	return Vector2.ZERO
+
+
+## Which way to step to be clear of a mud glob's landing spot or a Mud
+## puddle (ZERO if clear of them all).
+static func _mud_away(p: Vector2, r: float, boar: BoarBoss) -> Vector2:
+	for g: Dictionary in boar.globs:
+		var at := Vector2(float(g["tx"]), float(g["tz"]))
+		if p.distance_to(at) < Rules.BOAR_MUD_HIT_RADIUS + r + 0.6:
+			return (p - at).normalized() if p.distance_to(at) > 0.05 else Vector2.RIGHT
+	for m: Dictionary in boar.mud:
+		var at := Vector2(float(m["x"]), float(m["z"]))
+		if p.distance_to(at) < Rules.BOAR_MUD_RADIUS:
+			return (p - at).normalized() if p.distance_to(at) > 0.05 else Vector2.RIGHT
+	return Vector2.ZERO
+
+
 ## Which way to step out of the boar's charge lane (a unit vector), or ZERO if
 ## clear of it. The lane runs from the boar to where the charge ends; beyond
 ## that end (behind the stump it will hit) is safe.
+## The centre of a Quake ring about to reach p (ZERO if none is).
 func _out_of_lane(p: Vector2, r: float, boar: BoarBoss, arena_radius: float) -> Vector2:
 	if not boar.has_lane():
 		return Vector2.ZERO

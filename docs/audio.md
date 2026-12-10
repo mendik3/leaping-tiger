@@ -22,7 +22,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
-- **Tempos:** see the [Music](#music) table (72-140 BPM; the Giant AI's Boss Rush music 160 BPM).
+- **Tempos:** see the [Music](#music) table (72-140 BPM; the Boss Rush music 144 BPM for the Giant Boar, 160 BPM for the Giant AI).
 
 ## Music
 
@@ -75,7 +75,7 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `volcano_rim_sd.ogg` | war | -15.8 LUFS, -3.1 dBFS |
 | `lantern_raft_sd.ogg` | drive | -16.5 LUFS, -2.8 dBFS |
 
-Total: 25 files, 21.4 MB (the six Giant AI files below are 2.7 MB).
+Total: 27 files, 23.2 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB).
 
 ### The Giant AI (Boss Rush)
 
@@ -96,6 +96,24 @@ LAO-9000's fight has its own music, all in `make_music.py` (the `ai_*` tracks): 
 
 Analysis (decoded Ogg): no clipping, DC under 0.0001, every bar of every loop sounding (bar RMS within about 4 dB), seams no bigger than the steps at the other bar lines (everything wraps, as for the Arena tracks), 2-5 kHz about 4.4 % of the energy.
 
+
+### Old Bristle, the Giant Boar (Boss Rush)
+
+The Giant Boar's fight uses the Giant AI's chip voices and kit (`make_music.py`, `boss_boar`), so the rush sounds like one game, but earthier: the same duel of an old games console against the band, with taiko stomps, opera gongs and a low growling erhu under it.
+
+- **Key and tempo:** A jue (A C D F G) at **144 BPM**, 4/4; 40 bars = 160 beats = **66.67 s** (2 940 000 samples), a seamless loop like the Arena tracks.
+- **The Tiger call:** the square plays it moved to A jue (`A4 C5 D5 F5 G5 F5 | D5 C5 A4`), answered a step lower, with a 12.5 % pulse echoing it a dotted 8th later; in B the erhu plays it in augmentation (twice as slow, an octave down); the charge climbs its head a scale step a bar up to A6.
+- **Form:** stomp intro (1-4) · A the call on the square (5-12) · B the Ground Pound, half time: a low erhu, console chords held, the square snorting, and every 2 bars a low-dagu slam with a triangle shockwave diving two octaves and a daluo sagging (13-20) · A' the square with the pulse an octave up, a guzheng glissando in, a big gong (21-28) · the charge: galloping kicks, 16th hats and chip arps, the erhu under the square (29-36) · stomp break, the gallop as tutti stabs and a dagu roll back to the top (37-40).
+- **Throughout:** the triangle bass gallops (an 8th and two 16ths on every beat), console chord stabs on the off-beats, a bitcrushed gong at bars 1 and 29.
+
+| File | Plays | Length | Loudness, peak | What it adds |
+|---|---|---|---|---|
+| `boss_boar.ogg` | The Giant Boar's stage | 40 bars, 66.7 s | -14.1 LUFS, -2.0 dBFS | The fight loop above |
+| `boss_boar_sd.ogg` | Layered on top in its Rage (below 30 % of its health), and in Sudden death | 40 bars, 66.7 s | -15.3 LUFS alone, -2.1 dBFS | The Rampage: galloping double kicks between the main ones, 16th hats, a running 16th chip arp two octaves up, the chip bass doubled an octave up in 8ths, choked bo, a dagu roll into every 4-bar phrase, a nao each phrase, a daluo every 8 bars. Track + layer is 2.5 dB louder than the track |
+
+Analysis (decoded Ogg): no clipping, DC under 0.0001, exactly 2 940 000 samples, every bar sounding (bar RMS -19 to -14 dB, the quietest the stomp break), seam steps 0.05 and 0.14 against 0.18 and 0.17 typical (99.9th percentile) inside the files, 2-5 kHz 2.7 % of the energy, 41 % below 120 Hz (the AI phases 30-39 %).
+
+**Playback:** the Rage layer is a Sudden death layer by another name: `MusicPlayer.arena(track, layer_on)` already plays `boss_boar` and `boss_boar_sd` in lockstep and fades the layer in over 3 s. The Boss's `music` field is `boss_boar`; the client has to pass `sd or raging` (the Boar's snapshot `raging` flag) as `layer_on` so it rises when Old Bristle Rages.
 
 ### Sudden death layers
 

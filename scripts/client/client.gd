@@ -116,6 +116,11 @@ var _last_state: Dictionary = {}  ## fighter id -> the state it was last drawn i
 var _recovery_seen: Dictionary = {}  ## fighter id -> its recovery_time last drawn (a Recovery starting)
 var _victory_id: int = -1  ## the Round's winner while its victory dance plays, else -1
 var _victory_at: float = 0.0  ## clock time (s) the dance started
+## Clock time (s) of the last Boss banner (its arena crumbling, the boar's
+## Rage), shown a while: [title, glyph].
+var _boss_floor_at: float = -99.0
+var _boss_banner: Array = ["", ""]
+const BOSS_FLOOR_BANNER := 2.5
 var _victory_cue: int = 0  ## next FighterAnim.victory_cues entry to fire
 var _cam_blend: float = 0.0  ## 0 the arena camera, 1 framing the winner
 var _cam_focus: Vector3 = Vector3.ZERO
@@ -690,7 +695,11 @@ func _on_snapshot(data: Dictionary) -> void:
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
 	# the Arena's track (the Giant AI's own per phase), its Sudden death layer
-	_music.arena(_music.track_for(String(Rules.boss_of_arena(arena_id).get("music", arena_id)), data), bool(data.get("sd", false)))
+	# The Sudden death layer doubles as a Boss's Rage layer (the boar's has one).
+	var boss: Array = data.get("boss", [])
+	var raging := boss.size() > 17 and String(boss[0]) == "boar" and bool(boss[17])
+	_music.arena(_music.track_for(String(Rules.boss_of_arena(arena_id).get("music", arena_id)), data),
+		bool(data.get("sd", false)) or raging)
 	_hazard.apply_array(data.get("hz", []))
 	_hazard.apply_puddles(data.get("pd", PackedFloat32Array()))  # rain puddles: the own prediction slides too
 	_twists.apply_array(data.get("tw", []))
@@ -722,6 +731,12 @@ func _on_snapshot(data: Dictionary) -> void:
 
 
 ## Effects and sounds for one event of the round (RoundSim.events).
+## The Boss in a snapshot ("" if none).
+static func _boss_kind(data: Dictionary) -> String:
+	var b: Array = data.get("boss", [])
+	return String(b[0]) if b.size() > 0 else ""
+
+
 func _on_event(ev: Dictionary, data: Dictionary) -> void:
 	var mine := int(ev.get("id", ev.get("by", -1))) == my_id
 	if not is_bot and _director == null:
@@ -745,6 +760,20 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"sudden_death":
 			_sfx.play("sudden_death")
 			_music.duck(2.5)
+		"boss_floor":
+			# A Boss's arena crumbles at the rim: warned, then it shrinks.
+			var raged_just_now := String(_boss_banner[1]) == "怒" and LookTime.now() - _boss_floor_at < BOSS_FLOOR_BANNER
+			if not raged_just_now:  # the Rage's banner stays up
+				_boss_floor_at = LookTime.now()
+				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" else ["THE RIM CRUMBLES", "崩"]
+			_sfx.play("sudden_death")
+			_shake = maxf(_shake, 0.35)
+		"boar_rage":
+			_boss_floor_at = LookTime.now()
+			_boss_banner = ["OLD BRISTLE IS ENRAGED", "怒"]
+		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit":
+			if bool(ev.get("smash", false)):
+				_smash_fx(int(ev["id"]), data)
 		"win":
 			_sfx.play("match_win" if int(data["mw"]) != RoundSim.NO_WINNER else "round_win")
 			_start_victory(int(ev["id"]))
@@ -1551,6 +1580,7 @@ func _process(delta: float) -> void:
 				at[id] = v.position
 		(_boss_view as AiBossView).set_fighters(at)
 	if _boss_view != null:
+		_boss_view.floor_radius = radius
 		_boss_view.update_view(a.get("boss", []), b.get("boss", []), t, delta)
 		_shake = maxf(_shake, _boss_view.take_shake())
 
@@ -4704,6 +4734,8 @@ func _update_hud() -> void:
 				_banner.show_sudden_death("GOLDEN GONG", "锣")
 			else:
 				_banner.clear()
+		RoundSim.Phase.FIGHT when LookTime.now() - _boss_floor_at < BOSS_FLOOR_BANNER:
+			_banner.show_sudden_death(String(_boss_banner[0]), String(_boss_banner[1]))
 		RoundSim.Phase.FIGHT:
 			if bool(latest["sd"]) and ft - Rules.SUDDEN_DEATH_AT < 2.0:
 				_banner.show_sudden_death()

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Leaping Tiger soundtrack: one looping track per Arena (plus a Sudden death layer for
 each), the main/title theme, the Room's character-select loop, the victory
-fanfare and the Giant AI's Boss Rush music (ai_*). Everything is synthesised
+fanfare and the Boss Rush music: the Giant AI's (ai_*) and the Giant
+Boar's (boss_boar, with its Rage layer). Everything is synthesised
 here from numpy; no samples.
 
     /usr/bin/python3 tools/audio/make_music.py ai_speech ai_phase1 ai_phase2 ai_phase3 ai_desperation ai_victory
@@ -2335,6 +2336,180 @@ def ai_victory() -> list[Track]:
     return [tr]
 
 
+# ======================================================================================
+# Old Bristle, the Giant Boar: the music
+# ======================================================================================
+#
+# The same duel as the Giant AI's fight (the chip voices above against the band)
+# but earthy: a galloping chip bass, a low growling erhu, taiko stomps and opera
+# gongs under the noise kit. A jue at 144 BPM, 4/4; 40 bars = 160 beats = 66.67 s
+# (2 940 000 samples). Its Rage layer (boss_boar_sd) has the same length and bar
+# roots, so MusicPlayer plays it in lockstep like a Sudden death layer.
+
+BOAR_BPM = 144
+BOAR_BARS = 40
+BOAR_ROOTS = roots_of("A A A A  A A F G A A C G  A A F F G G C C  A A F G A A C G  A C D F G A C D  A A A A")
+# The Tiger call moved to A jue (A C D F G F | D C A), answered a step lower,
+# then a run up to A5.
+BOAR_THEME = ("A4:.5 C5:.5 D5 F5:.5 G5:.5 F5 | D5:.5 C5:.5 A4:2 -"
+              " | G4:.5 A4:.5 C5 D5:.5 F5:.5 D5 | C5:.5 A4:.5 G4:2 -"
+              " | A4:.5 C5:.5 D5 F5:.5 G5:.5 A5 | C6:.5 A5:.5 G5:.5 F5:.5 G5:2"
+              " | F5:.5 D5:.5 C5:.5 D5:.5 F5 G5 | A5:3!v -")
+# B, the Ground Pound: the call in augmentation (twice as slow) on a low erhu,
+# answered a step higher.
+BOAR_ERHU_B = ("A3:1!s C4 D4:2 | F4 G4 F4:2!v | D4 C4 A3:2 | A3:2!v G3 A3"
+               " | C4:1!s D4 F4:2 | G4 A4 G4:2!v | F4 D4 C4:2 | D4:4!d")
+# the square's snorts over it, every other bar: a short pair off the beat
+BOAR_SNORT = "-:2.5 A5:.25!k A5:.25!k -:1"
+# the charge: the call's head climbing a scale step a bar, then running up to A6
+BOAR_CHARGE = ("A4:.5 C5:.5 D5 F5:.5 G5:.5 F5 | C5:.5 D5:.5 F5 G5:.5 A5:.5 G5 | D5:.5 F5:.5 G5 A5:.5 C6:.5 A5"
+               " | F5:.5 G5:.5 A5 C6:.5 D6:.5 C6 | G5:.25 A5:.25 C6:.25 D6:.25 F6:.5 D6:.5 C6:.5 A5:.5 G5"
+               " | A5:.25 C6:.25 D6:.25 F6:.25 G6:.5 F6:.5 D6:.5 C6:.5 A5 | C6:.5!k C6:.5!k D6:.5!k D6:.5!k F6:2!d"
+               " | A5:4!v")
+BOAR_STAB = [0, .75, 1, 1.75, 2, 2.75, 3]   # the gallop as tutti stabs (the break)
+
+
+def shockwave(dur: float, top: str = "A3", drop: float = 24.0) -> np.ndarray:
+    """A Ground Pound's ring: a triangle diving `drop` semitones in frame steps."""
+    n = int(dur * SR)
+    t = tax(n)
+    m = midi(top) - drop * (t / dur) ** 0.6
+    return chip_wave(frame_hold(m), "triangle", top=3000.0) * chip_env(np.exp(-t / (0.45 * dur)))
+
+
+def stab_chord(tr: Track, stem: str, root: int, beat: float, beats: float, gain: float = 1.0) -> None:
+    """A short console chord stab (the root, two and three steps up)."""
+    ms = (root, step(root, 2), step(root, 3))
+    tr.add(stem, level(chip_chord(ms, beats * tr.beat_s, rate=50.0)), beat, gain, jitter=0.0)
+
+
+def gallop_bass(tr: Track, roots: list[int], bars) -> None:
+    """The triangle bass galloping: an 8th and two 16ths on every beat."""
+    for b in bars:
+        r = roots[b] - 12
+        notes = []
+        for q in range(4):
+            turn = b % 2 == 1 and q == 3
+            notes += [Note(bar(b) + q, .5, (r,), "", 1.0), Note(bar(b) + q + .5, .25, (r,), "k", .7),
+                      Note(bar(b) + q + .75, .25, (step(r, 3) if turn else r,), "k", .8)]
+        tr.pluck("chipbass", "chipbass", notes)
+
+
+def boss_boar() -> list[Track]:
+    """Old Bristle, the Giant Boar (Boss Rush, Bamboo Grove Shrine). A jue, 144 BPM,
+    40 bars: stomp intro (1-4) · A the call on the square (5-12) · B Ground Pound,
+    half time, a low erhu (13-20) · A' the square, the pulse an octave up (21-28)
+    · the charge (29-36) · stomp break (37-40)."""
+    bpm, bars, roots = BOAR_BPM, BOAR_BARS, BOAR_ROOTS
+    tr = Track("boss_boar", bpm, bars)
+    stems(tr, square=1.7, pulse=1.0, pulse_echo=0.6, erhu=1.3, chipbass=0.33, chiparp=0.55, chippluck=0.5,
+          kick=0.55, snare=0.6, hat=0.24, dagu=0.38, dagu_low=0.5, metal=0.38, gong=0.5, crush=0.45, guzheng=0.6)
+    tr.stem("wave", 0.0, 0.1, PRESETS["chipbass"][2], 0.6)
+    theme = seq(BOAR_THEME, bars=8)
+    for at in (4, 20):  # A and A'
+        tr.lead("square", "square", moved(theme, bar(at)))
+        tr.lead("pulse_echo", "pulse", moved(theme, bar(at) + 0.75), 0.8, pan=0.55)
+    tr.lead("pulse", "pulse", moved(octave(theme, 1), bar(20)), 0.7)
+    tr.lead("erhu", "erhu", seq(BOAR_ERHU_B, bar(12), bars=8), low=True)
+    for b in range(12, 20, 2):
+        tr.lead("square", "square", seq(BOAR_SNORT, bar(b), bars=1), 0.7)
+    charge = seq(BOAR_CHARGE, bar(28), bars=8)
+    tr.lead("square", "square", charge)
+    tr.lead("pulse", "pulse", shift(charge, -2), 0.6)
+    tr.lead("erhu", "erhu", octave(charge, -1), 0.6)
+    # break: the gallop as stabs, then a pickup into the top
+    for b in range(36, 40):
+        for x in (BOAR_STAB if b < 39 else BOAR_STAB[:4]):
+            stab_chord(tr, "chiparp", roots[b] + 12, bar(b) + x, .25, 1.6)
+            tr.pluck("chipbass", "chipbass", [Note(bar(b) + x, .25, (roots[b] - 12,), "k")])
+    tr.lead("square", "square", seq("A4:.25!k C5:.25!k D5:.25!k F5:.25!k", bar(39) + 3), 0.8)
+    # accompaniment
+    gallop_bass(tr, roots, range(36))
+    for b in list(range(2, 12)) + list(range(20, 28)):  # console chords on the off-beats
+        for x in (.5, 1.5, 2.5, 3.5):
+            stab_chord(tr, "chiparp", roots[b] + 12, bar(b) + x, .5, 0.9)
+    chord_bars(tr, "chiparp", roots, range(12, 20), 0.7)
+    shape = (0, 2, 3, 5, 3, 2)
+    for b in range(28, 36):  # 16th chip arps under the charge
+        r = roots[b] + 12
+        tr.pluck("chippluck", "chippluck", [Note(bar(b) + i / 4, .25, (step(r, shape[i % 6]),), "k",
+                                                 1.0 if i % 4 == 0 else 0.7) for i in range(16)])
+    # drums: the noise kit over the taiko's stomps
+    K, S, H = tr.kit("chip_kick", chip_kick), tr.kit("chip_snare", chip_snare), tr.kit("chip_hat", chip_hat)
+    D, DL = tr.kit("dagu", dagu), tr.kit("dagu_low", lambda r: dagu(r, True))
+    tr.pattern("dagu_low", DL, ["X...X...X...X..."], range(0, 4))
+    tr.pattern("kick", K, ["X...X...X...X..."], range(0, 4))
+    tr.pattern("hat", H, ["x.x.x.x.x.x.x.x."], range(2, 4))
+    tr.pattern("snare", S, ["................", "........x.x.xxxx"], range(2, 4))
+    for sec in (range(4, 12), range(20, 28)):
+        tr.pattern("kick", K, ["X..xX...X..xX.x."], sec)
+        tr.pattern("snare", S, ["....X.......X...", "....X.......X..x"], sec)
+        tr.pattern("hat", H, ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.xx"], sec)
+        tr.pattern("dagu", D, ["X.......X......."], sec)
+        tr.roll("snare", S, bar(sec[-1]) + 3, 1, 4, 8, 0.4, 1.0)
+    tr.pattern("kick", K, ["X.........x.....", "X.........x...x."], range(12, 20))
+    tr.pattern("snare", S, ["........X......."], range(12, 20))
+    tr.pattern("hat", H, ["x...x...x...x..."], range(12, 20))
+    DLO = tr.kit("daluo", daluo, 2)
+    for b in (12, 14, 16, 18):  # Ground Pound: a taiko slam, a shockwave diving two octaves, an opera gong
+        tr.hit("dagu_low", DL[0], bar(b), 1.2)
+        tr.add("wave", shockwave(2 * tr.beat_s), bar(b), 1.0, jitter=0.0)
+        if b % 4 == 0:
+            tr.hit("metal", DLO[b // 4 % 2], bar(b), 0.8)
+    tr.roll("dagu", D, bar(19) + 2, 2, 4, 10, 0.3, 1.0)
+    tr.pattern("kick", K, ["X.xxX.xxX.xxX.xx"], range(28, 36))
+    tr.pattern("snare", S, ["....X.......X..."], range(28, 32))
+    tr.pattern("snare", S, ["..x.X.x...x.X.xx"], range(32, 35))
+    tr.pattern("hat", H, ["xxxxxxxxxxxxxxxx"], range(28, 36), 0.7)
+    tr.pattern("dagu", D, ["X...X...X...X..."], range(28, 36), 0.8)
+    tr.roll("snare", S, bar(35), 4, 4, 14, 0.3, 1.1)
+    for b in range(36, 40):
+        for x in (BOAR_STAB if b < 39 else BOAR_STAB[:4]):
+            tr.hit("kick", K[0], bar(b) + x, 1.0)
+            tr.hit("dagu", D[int(x * 4) % len(D)], bar(b) + x, 0.8)
+    tr.roll("dagu", D, bar(39) + 2, 2, 4, 12, 0.3, 1.1)
+    CG, N = tr.kit("crushed_gong", lambda r: crushed_gong(r, 55.0, 5.0), 2), tr.kit("nao", nao, 2)
+    tr.hit("crush", CG[0], bar(0), 1.0)
+    tr.hit("gong", tr.kit("biggong", lambda r: big_gong(r, 55.0, 7.0), 1)[0], bar(20), 0.9)
+    tr.hit("crush", CG[1], bar(28), 0.8)
+    for b in (0, 4, 12, 20, 28, 32, 36):
+        tr.hit("metal", N[b % 2], bar(b), 0.7)
+    tr.gliss("guzheng", "guzheng", bar(20), midi("A3"), midi("A5"), 1.0, 0.9)
+    tr.gliss("guzheng", "guzheng", bar(36), midi("A3"), midi("A5"), 1.0, 0.9)
+    return [tr, boss_boar_rage()]
+
+
+def boss_boar_rage() -> Track:
+    """Old Bristle's Rage (Rampage, below 30 % of its health), the lockstep layer:
+    galloping double kicks, 16th hats, a running 16th chip arp two octaves up, the
+    chip bass doubled an octave up in 8ths, choked bo, a dagu roll into every
+    phrase, a nao each phrase and a daluo every 8 bars."""
+    bpm, bars, roots = BOAR_BPM, BOAR_BARS, BOAR_ROOTS
+    tr = Track("boss_boar_sd", bpm, bars)
+    tr.out_gain = 0.6
+    stems(tr, kick=0.5, hat=0.16, chippluck=0.45, chipbass=0.35, dagu=0.4, metal=0.35, gong=0.45)
+    K, H, D = tr.kit("chip_kick", chip_kick), tr.kit("chip_hat", chip_hat), tr.kit("dagu", dagu)
+    tr.pattern("kick", K, ["..xx..xx..xx..xx"], range(bars), 0.8)
+    tr.pattern("hat", H, ["xoxoXoxoxoxoXoxo"], range(bars))
+    tr.pattern("dagu", D, ["....X.......X.x."], range(bars), 0.8)
+    shape = (0, 2, 3, 5, 7, 5, 3, 2)
+    for b in range(bars):
+        r = roots[b] + 24
+        tr.pluck("chippluck", "chippluck", [Note(bar(b) + i / 4, .25, (step(r, shape[i % 8]),), "k",
+                                                 1.0 if i % 4 == 0 else 0.7) for i in range(16)])
+        rb = roots[b]
+        tr.pluck("chipbass", "chipbass", [Note(bar(b) + i * .5, .5, (rb if i % 4 != 3 else step(rb, 3),), "k",
+                                               1.0 if i % 2 == 0 else 0.7) for i in range(8)])
+    tr.pattern("metal", tr.kit("boc", lambda r: bo(r, True)), ["..x...x...x...x."], range(bars), 0.7)
+    N = tr.kit("nao", nao, 2)
+    for p in range(0, bars, 4):
+        tr.roll("dagu", D, bar(p + 4) - 2, 2, 4, 12, 0.3, 1.0)
+        tr.hit("metal", N[p // 4 % 2], bar(p), 0.8)
+    for p in range(0, bars, 8):
+        tr.hit("gong", tr.kit("daluo", daluo, 1)[0], bar(p), 0.8)
+    return tr
+
+
 TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "title": (title, {"rt60": 2.0, "damp": 0.5}),
     "select": (select, {"rt60": 1.5, "damp": 0.5}),
@@ -2356,6 +2531,8 @@ TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "ai_phase3": (ai_phase3, {"rt60": 1.3, "damp": 0.6, "lufs": -13.5}),
     "ai_desperation": (ai_desperation, {"rt60": 1.2, "damp": 0.6, "lufs": -13.5}),
     "ai_victory": (ai_victory, {"rt60": 2.2, "damp": 0.4}),
+    # Old Bristle, the Giant Boar (Boss Rush): one loop and its Rage layer (boss_boar_sd).
+    "boss_boar": (boss_boar, {"rt60": 1.4, "damp": 0.6}),
 }
 
 # ======================================================================================

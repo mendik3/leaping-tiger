@@ -228,7 +228,7 @@ func set_fighters(at: Dictionary) -> void:
 	fighters_at = at
 
 
-const SNAP_SIZE := 30  ## AiBoss.to_snapshot()'s length
+const SNAP_SIZE := 32  ## AiBoss.to_snapshot()'s length
 
 
 func update_view(a: Array, b: Array, t: float, delta: float) -> void:
@@ -504,7 +504,7 @@ func _draw_telegraph(s: Array, act: int, act_time: float, pattern: int, telegrap
 		AiBoss.Pattern.SPIRAL:
 			if showing:
 				_ring(m, lerpf(0.6, 2.4, k), 0.18, Color(GLYPH_COL, 0.3 + 0.5 * k))
-				var arms: int = Rules.AI_SPIRAL_ARMS[clampi(int(s[10]) - 1, 0, 2)]
+				var arms: int = Rules.AI_SPIRAL_ARMS[clampi(int(s[10]) - 1, 0, Rules.AI_SPIRAL_ARMS.size() - 1)]
 				for i in arms:
 					var d := Vector2.from_angle(_time * 2.0 + TAU * float(i) / float(arms))
 					if absf(facing.angle_to(d)) < deg_to_rad(Rules.AI_SPIRAL_ARC_DEG) * 0.5:
@@ -541,11 +541,14 @@ func _draw_telegraph(s: Array, act: int, act_time: float, pattern: int, telegrap
 	_lock_prompts(s, act)
 
 
-## "PARRY!" over each fighter whose Lock-on shot is coming, with a ring on the
-## floor closing in as the shot nears.
-func _lock_prompts(s: Array, _act: int) -> void:
+## "PARRY!" over each fighter whose Lock-on shot is coming (the nearest one,
+## with how many more follow it on the beat), with a ring on the floor closing
+## in as it nears. While the Lock-on is Telegraphed: how many each will get.
+func _lock_prompts(s: Array, act: int) -> void:
 	var shots: PackedFloat32Array = s[14]
-	var used := 0
+	# Each fighter's nearest Lock-on shot (fighter id -> [eta, shot x, shot z]) and how many are coming.
+	var next := {}
+	var coming := {}
 	for i in range(0, shots.size() - 6, 7):
 		if int(shots[i + 1]) != AiBoss.Shot.LOCK:
 			continue
@@ -556,8 +559,37 @@ func _lock_prompts(s: Array, _act: int) -> void:
 		var at := Vector2(p.x, p.z)
 		var shot := Vector2(shots[i + 2], shots[i + 3])
 		var eta := shot.distance_to(at) / maxf(Vector2(shots[i + 4], shots[i + 5]).length(), 0.1)
-		_ring(at, 0.75 + clampf(eta, 0.0, 2.0) * 0.9, 0.14, Color(LOCK_COL, 0.85))
-		_strip(shot, at, 0.08, Color(LOCK_COL, 0.35))
+		coming[who] = int(coming.get(who, 0)) + 1
+		if not next.has(who) or eta < float((next[who] as Array)[0]):
+			next[who] = [eta, shot.x, shot.y]
+	var each := int(s[30]) if s.size() > 30 else 1
+	var fired := int(s[31]) if s.size() > 31 else int(s[17])
+	var targets: Array = s[12]
+	var firing := int(s[9]) == AiBoss.Pattern.LOCK and (act == AiBoss.Act.TELEGRAPH or act == AiBoss.Act.FIRE)
+	var used := 0
+	for k in (targets.size() if firing else 0):
+		var who := int(targets[k])
+		if not fighters_at.has(who):
+			continue
+		var p: Vector3 = fighters_at[who]
+		var at := Vector2(p.x, p.z)
+		var text := ""
+		var col := LOCK_COL
+		if next.has(who):
+			var n: Array = next[who]
+			var eta := float(n[0])
+			_ring(at, 0.75 + clampf(eta, 0.0, 2.0) * 0.9, 0.14, Color(LOCK_COL, 0.85))
+			_strip(Vector2(float(n[1]), float(n[2])), at, 0.08, Color(LOCK_COL, 0.35))
+			# Still to come for this fighter: those in flight and those not yet fired.
+			# Shot j goes to targets[j % size], so this fighter has had fired / size, plus one if k < fired % size.
+			var had := fired / targets.size() + (1 if k < fired % targets.size() else 0)
+			var left := int(coming[who]) + maxi(0, each - had)
+			text = ("PARRY!" if eta < 1.1 else ">_") + (" x%d" % left if left > 1 else "")
+			col = Color(1.0, 0.95, 0.4) if eta < 0.5 else LOCK_COL
+		elif act == AiBoss.Act.TELEGRAPH and each > 1:
+			text = "LOCK x%d" % each
+		else:
+			continue
 		while _lock_labels.size() <= used:
 			var l := _label(54, LOCK_COL)
 			l.top_level = true
@@ -567,8 +599,8 @@ func _lock_prompts(s: Array, _act: int) -> void:
 			_lock_labels.append(l)
 		var lbl := _lock_labels[used]
 		lbl.visible = true
-		lbl.text = "PARRY!" if eta < 1.1 else ">_"
-		lbl.modulate = Color(1.0, 0.95, 0.4) if eta < 0.5 else LOCK_COL
+		lbl.text = text
+		lbl.modulate = col
 		lbl.position = Vector3(at.x, 3.3, at.y)
 		used += 1
 	for j in range(used, _lock_labels.size()):
