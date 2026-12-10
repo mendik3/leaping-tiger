@@ -1,4 +1,11 @@
 ; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
 [application]
@@ -6,10 +13,10 @@ config_version=5
 config/name="Leaping Tiger"
 config/description="A kung fu animal party brawler: knock your friends off a floating arena with charged swings, parries and signature moves. 2-4 players online, or against bots."
 config/version="0.1.0"
-config/icon="res://assets/icons/logo_emblem.svg"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 run/flush_stdout_on_print=true
+config/icon="res://assets/icons/logo_emblem.svg"
 
 [autoload]
 

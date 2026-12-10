@@ -31,13 +31,16 @@ func clear() -> void:
 	_shots.clear()
 
 
-func show_shots(shots: Array, delta: float) -> void:
+## ground: the arena hazard, for the height of a Golf-Fu course under each shot.
+func show_shots(shots: Array, delta: float, ground: Hazard = null) -> void:
 	var seen := {}
 	for data: Array in shots:
 		var id := int(data[0])
 		seen[id] = true
 		var animal := String(data[1])
 		var at := Vector3(float(data[2]), 0.85, float(data[3]))
+		if ground != null:
+			at.y += ground.ground_height(at)
 		var dir := Vector2(float(data[4]), float(data[5]))
 		if not _shots.has(id):
 			if not _models.has(animal):

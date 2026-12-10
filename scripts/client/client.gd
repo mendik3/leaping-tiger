@@ -1450,7 +1450,7 @@ func _process(delta: float) -> void:
 		_tutorial_dialogue.visible = true
 	if not in_match or _snaps.is_empty():
 		return
-	_projectile_fx.show_shots(latest.get("shots", []), delta)
+	_projectile_fx.show_shots(latest.get("shots", []), delta, _hazard)
 	var newest := float(_snaps.back()["k"])
 	var target := newest - INTERP_DELAY_TICKS
 	# Hit-stop: after a parry everyone else freezes for a beat.
@@ -1506,7 +1506,7 @@ func _process(delta: float) -> void:
 			var own_facing := me.facing if own_vt < 0.0 else _victory_facing(_own_pos, me.facing, own_vt)
 			_dodge_sound(id, me.state)
 			_sig_fx.track(id, me.animal, _own_pos, me.state, me.sig_buff, delta)
-			_pose(view, _own_pos, own_facing, me.state, me.state_time, me.charge, me.parry_window(),
+			_pose(view, _own_pos + Vector3.UP * _hazard.ground_height(_own_pos), own_facing, me.state, me.state_time, me.charge, me.parry_window(),
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt, me.combo_hit, me.ledge_grab_cooldown,
 				me.respawn_protection)
 			_flash_cut_look(id, view, me.state)
@@ -1544,7 +1544,7 @@ func _process(delta: float) -> void:
 			facing = _victory_facing(pos, facing, vt)
 		_dodge_sound(id, int(src[9]))
 		_sig_fx.track(id, _animal_of(id), pos, int(src[9]), float(src[18]) if src.size() > 18 else 0.0, delta)
-		_pose(view, pos, facing, int(src[9]), st, charge, window,
+		_pose(view, pos + Vector3.UP * _hazard.ground_height(pos), facing, int(src[9]), st, charge, window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt,
 			int(src[21]) if src.size() > 21 else 0, float(src[24]) if src.size() > 24 else 0.0,
 			float(src[25]) if src.size() > 25 else 0.0)
@@ -1584,7 +1584,7 @@ func _process(delta: float) -> void:
 	var dancing := _victory_id != -1 and _views.has(_victory_id)
 	if dancing:
 		var winner_view: Node3D = _views[_victory_id]
-		_cam_focus = Vector3(winner_view.position.x, 0.0, winner_view.position.z)
+		_cam_focus = Vector3(winner_view.position.x, _hazard.ground_height(winner_view.position), winner_view.position.z)
 		_victory_cues(winner_view, _animal_of(_victory_id), _victory_time(_victory_id))
 	_cam_blend = move_toward(_cam_blend, 1.0 if dancing else 0.0, delta / VICTORY_CAM_EASE)
 	if _director != null:
@@ -1622,6 +1622,8 @@ func _place_camera(jitter: Vector3) -> void:
 		at_x = clampf(at_x, -limit, limit)
 		_course_camera_x = at_x if is_inf(_course_camera_x) else lerpf(_course_camera_x, at_x, 1.0 - exp(-7.0 * _anim_dt))
 		follow.x = _course_camera_x
+		# Up and down the course's slopes with the hole.
+		follow.y = _hazard.ground_height(Vector3(_course_camera_x, 0, 0))
 	var base_look := CAMERA_LOOK + follow
 	if golf and not _hazard is GolfFu:
 		_frame_pitch()
@@ -1655,9 +1657,9 @@ func _frame_pitch() -> void:
 	if spots.is_empty():
 		lo = -half
 		hi = half
+	var spread := maxf(hi.x - lo.x, hi.y - lo.y)
 	lo -= Vector2(GONG_CAM_PAD, GONG_CAM_PAD_FAR)
 	hi += Vector2(GONG_CAM_PAD, GONG_CAM_PAD_NEAR)
-	var spread := maxf(hi.x - lo.x, hi.y - lo.y)
 	var aspect := maxf(0.1, get_viewport().get_visible_rect().size.aspect())
 	var tan_v := tan(deg_to_rad(_cam_fov) * 0.5)
 	var tilt := GONG_CAMERA_POS.normalized().y  # the ground's depth shows foreshortened by this

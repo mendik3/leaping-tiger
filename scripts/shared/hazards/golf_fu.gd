@@ -7,6 +7,9 @@ var slots: Dictionary = {}
 var strokes: Dictionary = {}
 var _skipping_cup: Dictionary = {}
 var holed := false
+## fight_time at the last round_step: Risers and Sliders move on it, so the
+## movement hooks stay pure functions of hazard state.
+var clock := 0.0
 
 
 func layout() -> Dictionary:
@@ -75,10 +78,12 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 	if absf(pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
 		return pos
 	var flat := Vector2(pos.x, pos.z)
-	for obstacle: Vector3 in layout()["bumpers"]:
-		var at := Vector2(obstacle.x, obstacle.y)
+	for solid: Array in solids(clock):
+		if float(solid[2]) <= pos.y + Rules.GOLF_FU_RISER_STEP:
+			continue
+		var at: Vector2 = solid[0]
 		var d := flat - at
-		var limit := obstacle.z + radius
+		var limit := float(solid[1]) + radius
 		if d.length_squared() < limit * limit:
 			flat = at + (d.normalized() if not d.is_zero_approx() else Vector2.RIGHT) * limit
 	return Vector3(flat.x, pos.y, flat.y)
@@ -87,17 +92,131 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 func blocks_swing(from: Vector3, to: Vector3) -> bool:
 	var a := Vector2(from.x, from.z)
 	var b := Vector2(to.x, to.z)
-	for obstacle: Vector3 in layout()["bumpers"]:
-		var at := Vector2(obstacle.x, obstacle.y)
-		if Geometry2D.get_closest_point_to_segment(at, a, b).distance_squared_to(at) < obstacle.z * obstacle.z:
+	for solid: Array in solids(clock):
+		if float(solid[2]) < Rules.GOLF_FU_BLOCK_HEIGHT:
+			continue
+		var at: Vector2 = solid[0]
+		var r := float(solid[1])
+		if Geometry2D.get_closest_point_to_segment(at, a, b).distance_squared_to(at) < r * r:
 			return true
 	return false
+
+
+# --- Terrain ------------------------------------------------------------------
+
+## The course's ground height at this spot (spec: a GOLF_FU_COURSES entry).
+## Fighters stand on the simulation's flat floor; this is the height they are
+## drawn at, and the real ground balls roll on.
+static func terrain_at(spec: Dictionary, at: Vector2) -> float:
+	var h := float(spec.get("base", 0.0))
+	for slope: Vector3 in spec.get("slopes", []):
+		h += slope.z * clampf((at.x - slope.x) / (slope.y - slope.x), 0.0, 1.0)
+	for mound: Vector4 in spec.get("mounds", []):
+		var d := at.distance_to(Vector2(mound.x, mound.y))
+		if d < mound.z:
+			h += mound.w * 0.5 * (1.0 + cos(PI * d / mound.z))
+	return h
+
+
+## The ground's gradient here: rise per metre along x and z.
+static func terrain_slope(spec: Dictionary, at: Vector2) -> Vector2:
+	var g := Vector2.ZERO
+	for slope: Vector3 in spec.get("slopes", []):
+		if at.x > slope.x and at.x < slope.y:
+			g.x += slope.z / (slope.y - slope.x)
+	for mound: Vector4 in spec.get("mounds", []):
+		var off := at - Vector2(mound.x, mound.y)
+		var d := off.length()
+		if d < mound.z and d > 0.0001:
+			g += off / d * (-mound.w * 0.5 * PI / mound.z * sin(PI * d / mound.z))
+	return g
+
+
+func ground_height(pos: Vector3) -> float:
+	return terrain_at(layout(), Vector2(pos.x, pos.z))
+
+
+## A slope drifts fighters downhill (Hazard.drift), past a little grip.
+func drift(pos: Vector3) -> Vector2:
+	var g := terrain_slope(layout(), Vector2(pos.x, pos.z))
+	var steep := g.length()
+	if steep <= Rules.GOLF_FU_SLOPE_GRIP:
+		return Vector2.ZERO
+	return -g / steep * (steep - Rules.GOLF_FU_SLOPE_GRIP) * Rules.GOLF_FU_SLOPE_DRIFT
+
+
+# --- Moving obstacles ---------------------------------------------------------
+
+## How high this Riser stands at time t: 0 is sunk flush with the fairway. It
+## comes up speeding (so a ball on top flies), stands, eases down and waits.
+static func riser_height(riser: Vector4, t: float) -> float:
+	var u := fposmod(t + riser.w, Rules.GOLF_FU_RISER_PERIOD)
+	var stand := Rules.GOLF_FU_RISER_RISE + Rules.GOLF_FU_RISER_STAND
+	if u < Rules.GOLF_FU_RISER_RISE:
+		var k := u / Rules.GOLF_FU_RISER_RISE
+		return Rules.GOLF_FU_RISER_HEIGHT * k * k
+	if u < stand:
+		return Rules.GOLF_FU_RISER_HEIGHT
+	if u < stand + Rules.GOLF_FU_RISER_SINK:
+		return Rules.GOLF_FU_RISER_HEIGHT * (1.0 - smoothstep(0.0, 1.0, (u - stand) / Rules.GOLF_FU_RISER_SINK))
+	return 0.0
+
+
+## 0 to 1 over the GOLF_FU_RISER_WARN seconds before a Riser comes up, else 0.
+## Only for the client's warning glow.
+static func riser_warning(riser: Vector4, t: float) -> float:
+	var u := fposmod(t + riser.w, Rules.GOLF_FU_RISER_PERIOD)
+	var start := Rules.GOLF_FU_RISER_PERIOD - Rules.GOLF_FU_RISER_WARN
+	return clampf((u - start) / Rules.GOLF_FU_RISER_WARN, 0.0, 1.0)
+
+
+## Where a Slider ([from, to, radius, period, phase]) is at time t.
+static func slider_at(slider: Array, t: float) -> Vector2:
+	var k := 0.5 - 0.5 * cos(TAU * (t + float(slider[4])) / float(slider[3]))
+	return (slider[0] as Vector2).lerp(slider[1] as Vector2, k)
+
+
+static func slider_velocity(slider: Array, t: float) -> Vector2:
+	var period := float(slider[3])
+	var speed := 0.5 * sin(TAU * (t + float(slider[4])) / period) * TAU / period
+	return ((slider[1] as Vector2) - (slider[0] as Vector2)) * speed
+
+
+## Everything solid on the course at time t, as [centre, radius, top height,
+## velocity]: the fixed bumpers (as tall as anything gets), the Sliders and the
+## Risers at their current height (a sunk one has top 0).
+func solids(t: float) -> Array:
+	var out := []
+	var spec := layout()
+	for obstacle: Vector3 in spec["bumpers"]:
+		out.append([Vector2(obstacle.x, obstacle.y), obstacle.z, INF, Vector2.ZERO])
+	for slider: Array in spec["sliders"]:
+		out.append([slider_at(slider, t), float(slider[2]), Rules.GOLF_FU_SLIDER_HEIGHT, slider_velocity(slider, t)])
+	for riser: Vector4 in spec["risers"]:
+		out.append([Vector2(riser.x, riser.y), riser.z, riser_height(riser, t), Vector2.ZERO])
+	return out
+
+
+## The index of the highest Riser whose top covers this spot at time t, or -1.
+func riser_under(at: Vector2, t: float) -> int:
+	var best := -1
+	var best_height := 0.0
+	var risers: Array = layout()["risers"]
+	for i in risers.size():
+		var riser: Vector4 = risers[i]
+		var height := riser_height(riser, t)
+		if height > best_height and at.distance_squared_to(Vector2(riser.x, riser.y)) < riser.z * riser.z:
+			best = i
+			best_height = height
+	return best
 
 
 func round_step(sim: RoundSim) -> void:
 	var winner := RoundSim.NO_WINNER
 	var first := INF
 	var cup: Vector2 = layout()["cup"]
+	clock = sim.fight_time
+	var now := solids(clock)
 	for id: int in balls:
 		var shot: GongBall = balls[id]
 		shot.state_time += Rules.DT
@@ -105,7 +224,7 @@ func round_step(sim: RoundSim) -> void:
 			shot.pos = resolve_solid(shot.pos, Rules.GONG_BALL_RADIUS)
 			_confine_ball(shot)
 		else:
-			var entry := _roll_ball_to_cup(sim, id, shot, cup)
+			var entry := _roll_ball_to_cup(sim, id, shot, cup, now)
 			if entry < first:
 				first = entry
 				winner = id
@@ -129,7 +248,7 @@ func round_step(sim: RoundSim) -> void:
 		sim.finish_hole(winner)
 
 
-func _roll_ball_to_cup(sim: RoundSim, id: int, shot: GongBall, cup: Vector2) -> float:
+func _roll_ball_to_cup(sim: RoundSim, id: int, shot: GongBall, cup: Vector2, now: Array) -> float:
 	var from := Vector2(shot.pos.x, shot.pos.z)
 	var velocity := Vector2(shot.vel.x, shot.vel.z)
 	var next := from + velocity * Rules.DT
@@ -145,25 +264,66 @@ func _roll_ball_to_cup(sim: RoundSim, id: int, shot: GongBall, cup: Vector2) -> 
 			return maxf(0.0, offset.dot(dir) - reach) / maxf(velocity.length(), 0.001)
 		_skipping_cup[id] = true
 		sim.events.append({"t": "golf_fu_lip", "x": cup.x, "z": cup.y})
-	for obstacle: Vector3 in layout()["bumpers"]:
-		var at := Vector2(obstacle.x, obstacle.y)
+	for solid: Array in now:
+		var at: Vector2 = solid[0]
+		var radius := float(solid[1])
+		# Lower than the ball's middle, or under it already: it rides on top instead.
+		if float(solid[2]) < shot.pos.y + Rules.GONG_BALL_RADIUS * 0.5 or from.distance_squared_to(at) < radius * radius:
+			continue
 		var delta := next - at
-		var limit := obstacle.z + Rules.GONG_BALL_RADIUS
-		if delta.length_squared() < limit * limit and velocity.dot(delta) < 0.0:
-			var normal := delta.normalized() if not delta.is_zero_approx() else -velocity.normalized()
-			velocity = velocity.bounce(normal) * Rules.GONG_WALL_BOUNCE
+		var limit := radius + Rules.GONG_BALL_RADIUS
+		var moving: Vector2 = solid[3]
+		var closing := velocity - moving
+		if delta.length_squared() < limit * limit and closing.dot(delta) < 0.0:
+			var normal := delta.normalized() if not delta.is_zero_approx() else -closing.normalized()
+			velocity = moving + closing.bounce(normal) * Rules.GONG_WALL_BOUNCE
 			next = at + normal * limit
+			sim.events.append({"t": "golf_fu_bump", "x": next.x, "z": next.y})
 			break
-	shot.vel.y -= Rules.GRAVITY * Rules.DT
-	shot.pos = Vector3(next.x, maxf(0.0, shot.pos.y + shot.vel.y * Rules.DT), next.y)
-	if shot.pos.y <= 0.0:
+	# Height in the world frame: the terrain plus the ball's height above it.
+	# vel.y is the ball's own vertical speed in flight (0 while it rolls).
+	var spec := layout()
+	var h_from := terrain_at(spec, from)
+	var h_next := terrain_at(spec, next)
+	var lift := riser_under(next, clock)
+	var floor_next := h_next + (0.0 if lift < 0 else riser_height(spec["risers"][lift], clock))
+	var under := riser_under(from, clock)
+	var floor_from := h_from + (0.0 if under < 0 else riser_height(spec["risers"][under], clock))
+	var world_y := shot.pos.y + h_from
+	var rolling := world_y <= floor_from + 0.001 and shot.vel.y <= 0.0
+	var vy := shot.vel.y
+	if rolling:
+		var grad := terrain_slope(spec, from)
+		velocity -= grad * (Rules.GRAVITY * Rules.GOLF_FU_ROLL / (1.0 + grad.length_squared())) * Rules.DT
+		vy = velocity.dot(grad)  # following the ground
+	vy -= Rules.GRAVITY * Rules.DT
+	var y := world_y + vy * Rules.DT
+	if y <= floor_next + (Rules.GOLF_FU_LAUNCH_GAP if rolling else 0.0):
+		if not rolling and shot.vel.y < -Rules.GOLF_FU_LANDING_HARD:
+			velocity *= Rules.GOLF_FU_LANDING_KEEP
+			sim.events.append({"t": "golf_fu_land", "x": next.x, "z": next.y})
+		y = floor_next
 		shot.vel.y = 0.0
+		if lift >= 0:
+			var riser: Vector4 = spec["risers"][lift]
+			var rise := (riser_height(riser, clock) - riser_height(riser, clock - Rules.DT)) / Rules.DT
+			if rise > 0.0:
+				# Rising under the ball: carry it up, push it off the top.
+				shot.vel.y = rise * Rules.GOLF_FU_RISER_FLING
+				var out := next - Vector2(riser.x, riser.y)
+				out = out.normalized() if not out.is_zero_approx() else Vector2.RIGHT
+				velocity += out * maxf(0.0, Rules.GOLF_FU_RISER_SHOVE - velocity.dot(out))
+				if is_zero_approx(riser_height(riser, clock - 2.0 * Rules.DT)):
+					sim.events.append({"t": "golf_fu_lift", "x": riser.x, "z": riser.y})
 		var drag := Rules.GONG_BALL_FRICTION
-		for sand: Rect2 in layout()["sand"]:
-			if sand.has_point(next):
+		for sand: Rect2 in spec["sand"]:
+			if lift < 0 and sand.has_point(next):
 				drag += Rules.GOLF_FU_SAND_DRAG
 				break
 		velocity = velocity.move_toward(Vector2.ZERO, drag * Rules.DT)
+	else:
+		shot.vel.y = vy  # flying: off a crest, a kicker or a Riser
+	shot.pos = Vector3(next.x, y - h_next, next.y)
 	shot.vel.x = velocity.x
 	shot.vel.z = velocity.y
 	_confine_ball(shot)
