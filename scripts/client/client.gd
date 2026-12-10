@@ -690,7 +690,8 @@ func _on_snapshot(data: Dictionary) -> void:
 	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
-	_music.arena(String(Rules.boss_of_arena(arena_id).get("music", arena_id)), bool(data.get("sd", false)))  # the Arena's track, its Sudden death layer
+	# the Arena's track (the Giant AI's own per phase), its Sudden death layer
+	_music.arena(_music.track_for(String(Rules.boss_of_arena(arena_id).get("music", arena_id)), data), bool(data.get("sd", false)))
 	_hazard.apply_array(data.get("hz", []))
 	_hazard.apply_puddles(data.get("pd", PackedFloat32Array()))  # rain puddles: the own prediction slides too
 	_twists.apply_array(data.get("tw", []))
