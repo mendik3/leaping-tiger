@@ -150,7 +150,8 @@ func clear() -> void:
 	_rings.clear()
 
 
-func show_shots(shots: Array, delta: float) -> void:
+## ground: the arena hazard, for the height of a Golf-Fu course under each shot.
+func show_shots(shots: Array, delta: float, ground: Hazard = null) -> void:
 	var seen := {}
 	for data: Array in shots:
 		var id := int(data[0])
@@ -159,6 +160,8 @@ func show_shots(shots: Array, delta: float) -> void:
 		if not STYLES.has(animal):
 			animal = "tiger"
 		var at := Vector3(float(data[2]), SHOT_Y, float(data[3]))
+		if ground != null:
+			at.y += ground.ground_height(at)
 		var dir := Vector2(float(data[4]), float(data[5]))
 		var boosts := int(data[6]) if data.size() > 6 else 0
 		if not _shots.has(id):

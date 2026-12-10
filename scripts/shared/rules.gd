@@ -61,19 +61,85 @@ const GOLF_FU_TIME_LIMIT := 150.0
 const GOLF_FU_CUP_RADIUS := 0.63
 const GOLF_FU_CUP_SPEED := 5.4
 const GOLF_FU_SAND_DRAG := 5.0
+## Golf-Fu Risers: pillars that rise out of the fairway, stand, sink and wait,
+## on a GOLF_FU_RISER_PERIOD cycle offset by each Riser's phase. A raised Riser
+## is solid; one rising under a ball carries it up and flings it off the top.
+const GOLF_FU_RISER_PERIOD := 5.0
+const GOLF_FU_RISER_HEIGHT := 1.6
+const GOLF_FU_RISER_RISE := 0.3  ## seconds to come up (speeding up, so it flings)
+const GOLF_FU_RISER_STAND := 1.9  ## seconds fully up
+const GOLF_FU_RISER_SINK := 0.6
+const GOLF_FU_RISER_WARN := 0.9  ## seconds of glowing seam before it rises (client only)
+const GOLF_FU_RISER_FLING := 0.75  ## share of the rise speed a lifted ball keeps
+const GOLF_FU_RISER_SHOVE := 2.5  ## m/s outward a lifted ball gets, so it leaves the top
+const GOLF_FU_RISER_STEP := 0.3  ## a Riser lower than this above a fighter's feet is walked over
+## A Riser or Slider counts as a wall for a Swing once this tall.
+const GOLF_FU_BLOCK_HEIGHT := 0.9
+const GOLF_FU_SLIDER_HEIGHT := 1.3
+## Golf-Fu terrain. Fighters keep the flat ground of the simulation (y = 0 is
+## always their floor; a course's height is only drawn), but a slope drifts
+## them downhill and balls roll on the real shape: downhill they speed up,
+## uphill they slow and roll back, and where the ground falls away faster than
+## a ball drops (a crest, a kicker) it flies.
+const GOLF_FU_ROLL := 0.4  ## share of gravity's pull along a slope a rolling ball feels (gentler than real, so climbs are playable)
+const GOLF_FU_SLOPE_DRIFT := 2.2  ## m/s of fighter drift per unit of slope
+const GOLF_FU_SLOPE_GRIP := 0.12  ## slopes gentler than this do not drift fighters
+const GOLF_FU_LAUNCH_GAP := 0.03  ## m the ground may fall from under a rolling ball before it flies
+const GOLF_FU_LANDING_KEEP := 0.85  ## share of its speed a ball keeps landing from a real fall
+const GOLF_FU_LANDING_HARD := 3.0  ## m/s of fall that counts as a real landing
+## Course layouts. bumpers: Vector3(x, z, radius), fixed. risers: Vector4(x, z,
+## radius, phase seconds). sliders: [from, to, radius, period, phase seconds],
+## a drum rolling back and forth between two spots, kept two metres clear of
+## the rails so it never pushes a fighter off. route: waypoints for bots.
+## Terrain (optional; flat without): base height, slopes: Vector3(x from, x to,
+## rise) each a ramp across the whole width, heights adding up along the hole;
+## mounds: Vector4(x, z, radius, height), a smooth hill (or a bowl, < 0).
 const GOLF_FU_COURSES := {
 	"bamboo_bend": {"title": "Bamboo Bend", "tee": Vector2(-30, 0), "cup": Vector2(30, -4),
 		"bumpers": [Vector3(-12, -1.5, 2.7), Vector3(-1, 1.0, 2.1), Vector3(13, 1.7, 2.6), Vector3(22, -0.5, 1.8)],
+		"risers": [Vector4(-21, 3.0, 1.1, 0.0), Vector4(7.0, 5.6, 1.0, 2.0), Vector4(26, 2.6, 1.0, 3.4)],
+		"sliders": [[Vector2(-6, -5.5), Vector2(-6, 5.5), 1.0, 5.0, 0.0], [Vector2(17.9, 5.5), Vector2(17.9, -5.5), 0.9, 4.2, 1.0]],
 		"sand": [Rect2(-21, -7, 10, 3.0), Rect2(3, -3.0, 7, 5.6)],
 		"route": [Vector2(-15, 4.6), Vector2(3.8, 5.35), Vector2(19, 5.5)]},
 	"lantern_banks": {"title": "Lantern Banks", "tee": Vector2(-30, -1.3), "cup": Vector2(30.5, 4.3),
 		"bumpers": [Vector3(-14, 1.4, 2.8), Vector3(-6, -1.2, 2.0), Vector3(6, -0.5, 2.4), Vector3(18, -2.5, 2.4)],
+		"risers": [Vector4(-21, -4.5, 1.0, 0.0), Vector4(-9, 4.2, 1.0, 2.5), Vector4(12, -5.2, 1.0, 1.2), Vector4(27.5, -2.0, 1.0, 3.6)],
+		"sliders": [[Vector2(0, 5.5), Vector2(0, -5.5), 0.9, 4.6, 0.0], [Vector2(24, -5.5), Vector2(24, 5.5), 0.9, 5.4, 2.0]],
 		"sand": [Rect2(-22, 3.3, 9.5, 3.8), Rect2(-7, -6.9, 8, 3.0), Rect2(18, 1, 6, 3.0)],
 		"route": [Vector2(-11, -5.4), Vector2(1.7, -5.5), Vector2(11.5, 3.0)]},
 	"ember_links": {"title": "Ember Links", "tee": Vector2(-30, 1.3), "cup": Vector2(31, -3.9),
 		"bumpers": [Vector3(-16, 2.2, 2.7), Vector3(-6, 0.2, 2.2), Vector3(6, -2.5, 2.0), Vector3(16, 0.3, 2.8), Vector3(25, 2.2, 2.4)],
+		"risers": [Vector4(-22, 5.0, 1.0, 0.0), Vector4(0.5, -4.6, 1.1, 1.7), Vector4(8.5, -6.3, 1.0, 3.3), Vector4(28, 6.0, 1.0, 0.8)],
+		"sliders": [[Vector2(-11, -5.5), Vector2(-11, 5.5), 0.9, 5.5, 0.0], [Vector2(11, 5.5), Vector2(11, -5.5), 0.9, 4.5, 1.5]],
 		"sand": [Rect2(-23, -6.9, 6.0, 3.4), Rect2(-4.1, 3.5, 9, 4.0), Rect2(20, -4.1, 6.0, 3.1)],
 		"route": [Vector2(-11, -4.9), Vector2(9.8, 2.8), Vector2(21, 6.45)]},
+	"cloud_stair": {"title": "Cloud Stair", "tee": Vector2(-30, 0), "cup": Vector2(30, 2.5),
+		"base": 0.0,
+		"slopes": [Vector3(-20, -14, 1.4), Vector3(-2, 4, 1.4), Vector3(14, 20, 1.4)],
+		"mounds": [Vector4(-8, -4, 2.5, 0.6), Vector4(9, 4.5, 2.5, 0.6)],
+		"bumpers": [Vector3(-25, -4.5, 1.6), Vector3(-8, 4.8, 1.8), Vector3(8, -3.6, 2.0), Vector3(25, -3.5, 1.8)],
+		"risers": [Vector4(-12, -2.2, 1.0, 0.5), Vector4(11, -6.2, 1.0, 2.5), Vector4(26, 5.2, 1.0, 1.5)],
+		"sliders": [[Vector2(1, -5.5), Vector2(1, 5.5), 0.9, 5.0, 0.0]],
+		"sand": [Rect2(-27, 2.5, 5, 3.5), Rect2(21, -7.5, 6, 2.6)],
+		"route": [Vector2(-17, 1), Vector2(1, 1), Vector2(17, 0.5)]},
+	"dragon_spine": {"title": "Dragon Spine", "tee": Vector2(-30, -1), "cup": Vector2(30, -1),
+		"base": 0.0,
+		"slopes": [Vector3(-22, -6, 2.0), Vector3(-6, -4.5, 0.6), Vector3(-4.5, -4.0, -1.6), Vector3(4, 20, -1.0)],
+		"mounds": [Vector4(10, 3.5, 2.2, 0.7), Vector4(14, -4, 2.0, 0.7), Vector4(24, 4, 2.0, 0.6)],
+		"bumpers": [Vector3(-14, 4.6, 1.8), Vector3(0, -4.6, 1.8), Vector3(18, 5.6, 1.4)],
+		"risers": [Vector4(-27, 5.2, 1.0, 0.0), Vector4(2, 4.8, 1.0, 1.5), Vector4(26, -5.4, 1.0, 3.0)],
+		"sliders": [[Vector2(-17, -5.5), Vector2(-17, 5.5), 0.9, 4.8, 0.0], [Vector2(22, 5.5), Vector2(22, -5.5), 0.9, 4.4, 1.0]],
+		"sand": [Rect2(-1, -1.5, 4, 3.0), Rect2(25, 2, 6, 3.0)],
+		"route": [Vector2(-12, -1), Vector2(8, -1), Vector2(20, -1)]},
+	"waterfall_run": {"title": "Waterfall Run", "tee": Vector2(-30, 0), "cup": Vector2(29, 0.5),
+		"base": 4.3,
+		"slopes": [Vector3(-24, -12, -1.8), Vector3(-2, 8, -1.5), Vector3(14, 18, -1.0)],
+		"mounds": [Vector4(29, 0.5, 4.0, -0.9), Vector4(4, -3.5, 2.4, 0.8)],
+		"bumpers": [Vector3(-18, 4.2, 1.8), Vector3(-6, -4.2, 2.0), Vector3(10, 4.4, 2.0), Vector3(19, -5.6, 1.4)],
+		"risers": [Vector4(-27, -5.2, 1.0, 0.0), Vector4(0, 4.0, 1.0, 2.0), Vector4(16, -1.6, 1.0, 3.5)],
+		"sliders": [[Vector2(-12, 5.5), Vector2(-12, -5.5), 0.9, 4.6, 0.0], [Vector2(22, -5.5), Vector2(22, 5.5), 0.9, 5.0, 2.5]],
+		"sand": [Rect2(-24, -7.2, 6, 3.0), Rect2(6, -0.8, 5, 3.4)],
+		"route": [Vector2(-14, 0), Vector2(2, 0), Vector2(14, 1)]},
 }
 
 ## Gong Golf (glossary): a timed team Match on a pitch. Walls behind the gongs
@@ -96,31 +162,6 @@ const GONG_BALL_BOUNCE := 0.45
 const GONG_BALL_HOP_MIN := 1.5
 const GONG_SPAWN_X := 8.0
 const GONG_SPAWN_LANE := 2.4
-## Teams mode (glossary: Team): two teams of up to TEAM_SIZE, teammates cannot
-## strike each other. Team 0 is Red, team 1 is Jade.
-const TEAM_COUNT := 2
-const TEAM_SIZE := MAX_PLAYERS / TEAM_COUNT
-const TEAM_NAMES: Array[String] = ["Red", "Jade"]
-const NO_TEAM := -1
-## Server-side bots (Room.add_bot) get fighter ids counting down from here, so
-## they never clash with network peer ids (always positive).
-const BOT_ID_BASE := -1000
-
-# Round
-const ARENA_RADIUS := 9.0
-const SPAWN_RADIUS := 5.0
-const COUNTDOWN := 3.0
-const ROUND_OVER_TIME := 3.0
-const MATCH_OVER_TIME := 5.0
-const SUDDEN_DEATH_AT := 75.0
-const SUDDEN_DEATH_DURATION := 30.0
-const SUDDEN_DEATH_MIN_RADIUS := 3.0
-const DRAW_WINDOW := 0.5
-
-# Training (a Room in training mode, ADR 0012): one Round that never ends, no
-# Sudden death and no Twists; a fighter rung out stands again on its spawn
-# spot this long after its Ring-out. Its one bot is a dummy (BotBrain.mode).
-const PRACTICE_RESPAWN_TIME := 1.5
 ## Where a rung-out fighter returns: this far in front of its own gong.
 const GONG_RESPAWN_IN := 2.5
 const GONG_RESPAWN_TIME := 3.0
@@ -209,6 +250,31 @@ const GONG_DANCE_LEAVING := 0.5
 const GONG_SPRINT_AT := 0.5
 # Hair Clone: the decoy is solid to the ball (it bounces off with GONG_WALL_BOUNCE).
 
+## Teams mode (glossary: Team): two teams of up to TEAM_SIZE, teammates cannot
+## strike each other. Team 0 is Red, team 1 is Jade.
+const TEAM_COUNT := 2
+const TEAM_SIZE := MAX_PLAYERS / TEAM_COUNT
+const TEAM_NAMES: Array[String] = ["Red", "Jade"]
+const NO_TEAM := -1
+## Server-side bots (Room.add_bot) get fighter ids counting down from here, so
+## they never clash with network peer ids (always positive).
+const BOT_ID_BASE := -1000
+
+# Round
+const ARENA_RADIUS := 9.0
+const SPAWN_RADIUS := 5.0
+const COUNTDOWN := 3.0
+const ROUND_OVER_TIME := 3.0
+const MATCH_OVER_TIME := 5.0
+const SUDDEN_DEATH_AT := 75.0
+const SUDDEN_DEATH_DURATION := 30.0
+const SUDDEN_DEATH_MIN_RADIUS := 3.0
+const DRAW_WINDOW := 0.5
+
+# Training (a Room in training mode, ADR 0012): one Round that never ends, no
+# Sudden death and no Twists; a fighter rung out stands again on its spawn
+# spot this long after its Ring-out. Its one bot is a dummy (BotBrain.mode).
+const PRACTICE_RESPAWN_TIME := 1.5
 const TRAINING_ARENA := "dojo"         ## the quiet courtyard a training Room starts on
 const TRAINING_DUMMY_ANIMAL := "panda"  ## Master Bao stands in as the dummy
 ## What the dummy does: stands still, swings at whoever is in reach (to practise

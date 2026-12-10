@@ -51,6 +51,12 @@ func friction_mult(_pos: Vector3) -> float:
 	return 1.0
 
 
+## How high the ground is drawn here (a Golf-Fu course's terrain). Only for
+## the look and for the hazard's own props: fighters' floor is always y = 0.
+func ground_height(_pos: Vector3) -> float:
+	return 0.0
+
+
 ## Ground drift in m/s (x, z) added while standing or walking here (a slope).
 func drift(_pos: Vector3) -> Vector2:
 	return Vector2.ZERO

@@ -29,7 +29,8 @@ func test_golf_fu_plays_all_three_holes_and_counts_wins() -> void:
 		if index < Rules.GOLF_FU_COURSES.size():
 			for tick in ceili(Rules.ROUND_OVER_TIME / Rules.DT) + 2:
 				game.step({})
-	t.check(game.match_winner == 1 and game.course_scores == {1: 2, 2: 1}, "most holes across the course wins")
+	var holes := Rules.GOLF_FU_COURSES.size()
+	t.check(game.match_winner == 1 and game.course_scores == {1: holes - 1, 2: 1}, "most holes across the course wins")
 	t.done()
 
 
@@ -101,6 +102,153 @@ func test_golf_fu_rails_bounce_balls() -> void:
 	s.step({})
 	t.check(is_equal_approx(ball.pos.x, limit.x) and is_equal_approx(ball.pos.z, limit.y)
 		and ball.vel.x < 0 and ball.vel.z < 0, "a corner shot rebounds off both rails and stays in play")
+	t.done()
+
+
+## A Round on a course with one golfer, mid-fight at fight_time t, its ball at rest at spot.
+func _course_at(course_id: String, t: float, spot: Vector2) -> RoundSim:
+	var s := RoundSim.new()
+	s.setup([{"id": 1, "animal": "tiger"}], course_id)
+	s.phase = RoundSim.Phase.FIGHT
+	s.fight_time = t
+	var course := s.hazard as GolfFu
+	course.stroke(1)
+	course.clock = t
+	var ball := course.ball_for(1)
+	ball.pos = Vector3(spot.x, 0, spot.y)
+	ball.vel = Vector3.ZERO
+	return s
+
+
+func test_a_riser_lifts_a_ball_and_flings_it_off() -> void:
+	var riser: Vector4 = Rules.GOLF_FU_COURSES["bamboo_bend"]["risers"][0]
+	var sunk := Rules.GOLF_FU_RISER_PERIOD - riser.w - 0.1  # just before it comes up
+	t.check(is_zero_approx(GolfFu.riser_height(riser, sunk)) and GolfFu.riser_warning(riser, sunk) > 0.5,
+		"a Riser is sunk and warning just before it rises")
+	var s := _course_at("bamboo_bend", sunk, Vector2(riser.x + 0.2, riser.y))
+	var ball := (s.hazard as GolfFu).ball_for(1)
+	var highest := 0.0
+	for i in ceili(1.5 / Rules.DT):
+		s.step({})
+		highest = maxf(highest, ball.pos.y)
+	var off := Vector2(ball.pos.x - riser.x, ball.pos.z - riser.y).length()
+	t.check(highest > Rules.GOLF_FU_RISER_HEIGHT + 0.3, "the rising pillar throws the ball above its top (%.2f m)" % highest)
+	t.check(off > riser.z and is_zero_approx(ball.pos.y), "the ball lands back on the fairway beside it (%.2f m out)" % off)
+	t.done()
+
+
+func test_a_raised_riser_is_a_wall_and_a_sunk_one_is_not() -> void:
+	var riser: Vector4 = Rules.GOLF_FU_COURSES["bamboo_bend"]["risers"][0]
+	var up := Rules.GOLF_FU_RISER_RISE + 0.5 - riser.w
+	var down := Rules.GOLF_FU_RISER_PERIOD - 1.2 - riser.w
+	for raised: bool in [true, false]:
+		var s := _course_at("bamboo_bend", up if raised else down, Vector2(riser.x - 3.0, riser.y))
+		var course := s.hazard as GolfFu
+		var ball := course.ball_for(1)
+		ball.vel = Vector3(8, 0, 0)
+		for i in ceili(0.6 / Rules.DT):
+			s.step({})
+		if raised:
+			t.check(ball.vel.x < 0.0 and ball.pos.x < riser.x, "a raised Riser bounces the ball back")
+			var pushed := course.resolve_solid(Vector3(riser.x, 0, riser.y), 0.5)
+			t.check(Vector2(pushed.x - riser.x, pushed.z - riser.y).length() >= riser.z + 0.5 - 0.01,
+				"a raised Riser pushes a fighter out")
+			t.check(course.blocks_swing(Vector3(riser.x - 2, 0, riser.y), Vector3(riser.x + 2, 0, riser.y)),
+				"a raised Riser stops a Swing")
+		else:
+			t.check(ball.pos.x > riser.x + riser.z, "the ball rolls straight over a sunk Riser")
+			t.check(course.resolve_solid(Vector3(riser.x, 0, riser.y), 0.5).is_equal_approx(Vector3(riser.x, 0, riser.y)),
+				"a fighter walks over a sunk Riser")
+	t.done()
+
+
+func test_a_slider_knocks_a_resting_ball() -> void:
+	var slider: Array = Rules.GOLF_FU_COURSES["bamboo_bend"]["sliders"][0]
+	# A quarter period in, the drum is mid-track and moving fastest; rest the ball just ahead of it.
+	var t0 := float(slider[3]) * 0.25 - float(slider[4])
+	var at := GolfFu.slider_at(slider, t0)
+	var heading := GolfFu.slider_velocity(slider, t0).normalized()
+	var spot := at + heading * (float(slider[2]) + Rules.GONG_BALL_RADIUS + 0.3)
+	var s := _course_at("bamboo_bend", t0, spot)
+	var ball := (s.hazard as GolfFu).ball_for(1)
+	for i in ceili(0.5 / Rules.DT):
+		s.step({})
+	t.check(Vector2(ball.vel.x, ball.vel.z).dot(heading) > 1.0 or Vector2(ball.pos.x, ball.pos.z).distance_to(spot) > 0.8,
+		"the rolling drum shoves the ball along its track")
+	t.done()
+
+
+func test_golf_fu_is_deterministic_with_moving_obstacles() -> void:
+	var differ := 0
+	for course in Rules.GOLF_FU_COURSES.size():
+		var a := MatchSim.new()
+		var b := MatchSim.new()
+		var entries := [{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "frog"}, {"id": 3, "animal": "monkey"}]
+		a.setup(entries, "dojo", false, false, 7, false, 1, false, true)
+		b.setup(entries, "dojo", false, false, 7, false, 1, false, true)
+		for m: MatchSim in [a, b]:
+			m.round_number = course
+			m._start_round()
+		var brains := {}
+		for id: int in a.ids():
+			brains[id] = BotBrain.new(id * 13 + course)
+		for i in 1500:
+			var frames := {}
+			for id: int in a.ids():
+				frames[id] = InputFrame.unpack((brains[id] as BotBrain).think_in_sim(a.sim, id).pack())
+			a.step(frames)
+			b.step(frames)
+			if SimState.checksum(SimState.capture(a)) != SimState.checksum(SimState.capture(b)):
+				differ += 1
+	t.check(differ == 0, "bots on every course give the same checksum every tick (%d differed)" % differ)
+	t.done()
+
+
+func test_a_ball_rolls_back_down_a_ramp_it_cannot_climb() -> void:
+	var spec: Dictionary = Rules.GOLF_FU_COURSES["cloud_stair"]
+	var ramp: Vector3 = spec["slopes"][0]
+	t.check(GolfFu.terrain_at(spec, Vector2(ramp.y + 1, 0)) > GolfFu.terrain_at(spec, Vector2(ramp.x - 1, 0)) + 1.0,
+		"Cloud Stair climbs: the terrace above the first ramp is over a metre higher")
+	var s := _course_at("cloud_stair", 0.0, Vector2(ramp.x - 1.0, 0.0))
+	var ball := (s.hazard as GolfFu).ball_for(1)
+	ball.vel = Vector3(4, 0, 0)
+	var furthest := ball.pos.x
+	for i in ceili(10.0 / Rules.DT):
+		s.step({})
+		furthest = maxf(furthest, ball.pos.x)
+	t.check(furthest > ramp.x and furthest < ramp.y, "a soft shot climbs part of the ramp (to x %.1f)" % furthest)
+	t.check(ball.pos.x <= ramp.x + 0.05 and Vector2(ball.vel.x, ball.vel.z).length() < 0.5,
+		"then rolls back down and settles at the foot (x %.1f)" % ball.pos.x)
+	t.done()
+
+
+func test_a_fast_ball_flies_off_the_kicker() -> void:
+	var spec: Dictionary = Rules.GOLF_FU_COURSES["dragon_spine"]
+	var kicker: Vector3 = spec["slopes"][1]
+	var s := _course_at("dragon_spine", 0.0, Vector2(kicker.x - 0.5, -1.0))
+	var ball := (s.hazard as GolfFu).ball_for(1)
+	ball.vel = Vector3(12, 0, 0)
+	var highest := 0.0
+	var flew := 0
+	for i in ceili(1.5 / Rules.DT):
+		s.step({})
+		highest = maxf(highest, ball.pos.y)
+		if ball.pos.y > 0.05:
+			flew += 1
+	t.check(highest > 0.8 and flew > 6, "the ball leaves the ground over the drop (%.2f m up, %d ticks)" % [highest, flew])
+	t.check(is_zero_approx(ball.pos.y) and ball.pos.x > kicker.y + 2.0, "and lands further down the hole (x %.1f)" % ball.pos.x)
+	t.done()
+
+
+func test_slopes_drift_fighters_and_flat_courses_stay_flat() -> void:
+	var hill := Hazard.make("waterfall_run")
+	var ramp: Vector3 = Rules.GOLF_FU_COURSES["waterfall_run"]["slopes"][0]
+	var drift := hill.drift(Vector3((ramp.x + ramp.y) * 0.5, 0, 0))
+	t.check(drift.x > 0.0, "on a downhill ramp a fighter drifts downhill (%.2f m/s)" % drift.x)
+	t.check(hill.drift(Vector3(-30, 0, 0)).is_zero_approx(), "on the flat tee there is no drift")
+	var flat := Hazard.make("bamboo_bend")
+	t.check(is_zero_approx(flat.ground_height(Vector3(10, 0, 3))) and flat.drift(Vector3(10, 0, 3)).is_zero_approx(),
+		"the flat courses have no height and no drift")
 	t.done()
 
 

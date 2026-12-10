@@ -1,90 +1,562 @@
 extends "res://scripts/client/arena_views/gong_golf.gd"
-## Three race holes. The tee, cup and bunker shapes match the simulation.
+## The Golf-Fu holes. The tee, cup, bunkers, bumpers, Risers, Sliders and the
+## terrain's shape match the simulation (GolfFu); everything else is dressing:
+## a mown fairway along the bots' route, a green round the cup, rail posts,
+## and each course's ravine below the edge. Flat courses are built from slabs;
+## a course with terrain is one vertex-coloured height-field mesh, and every
+## prop, ball and (in client.gd) fighter stands at its height.
 
+## Per course: rough, fairway, sand, trim, glow (Riser seams, lights).
 const PALETTES := {
-	"bamboo_bend": [Color("365e3e"), Color("568152"), Color("b8a478"), Color("58823e")],
-	"lantern_banks": [Color("35584f"), Color("528173"), Color("ba9b69"), Color("a13d34")],
-	"ember_links": [Color("4e4143"), Color("70584c"), Color("bc8756"), Color("534249")],
+	"bamboo_bend": [Color("365e3e"), Color("568152"), Color("cdb98a"), Color("58823e"), Color("c8f27a")],
+	"lantern_banks": [Color("2f5249"), Color("4f7d6e"), Color("c4a573"), Color("a13d34"), Color("ffb44d")],
+	"ember_links": [Color("4e4143"), Color("6f5a4c"), Color("bc8756"), Color("3a3033"), Color("ff6a26")],
+	"cloud_stair": [Color("44664f"), Color("6f9a6c"), Color("d9cfa8"), Color("7d7f86"), Color("a8e0ff")],
+	"dragon_spine": [Color("3f5a3a"), Color("7a9a4c"), Color("e0c27a"), Color("a8302a"), Color("ffd24a")],
+	"waterfall_run": [Color("35584a"), Color("5d8f6a"), Color("d4c08e"), Color("5b6b73"), Color("7fe6ff")],
 }
+## Which kit of props (bumpers, Risers, Sliders, rail posts) each course uses.
+const STYLES := {
+	"bamboo_bend": "bamboo", "lantern_banks": "lantern", "ember_links": "ember",
+	"cloud_stair": "lantern", "dragon_spine": "ember", "waterfall_run": "bamboo",
+}
+## The ravine under each course: water or lava, and how bright it glows.
+const RAVINES := {
+	"bamboo_bend": [Color("2c5a52"), 0.0],
+	"lantern_banks": [Color("1b2f45"), 0.0],
+	"ember_links": [Color("7a2410"), 0.9],
+	"cloud_stair": [Color("c9d6e2"), 0.25],
+	"dragon_spine": [Color("2a2f4a"), 0.0],
+	"waterfall_run": [Color("2b6a74"), 0.0],
+}
+const RAVINE_Y := -2.6
+const FAIRWAY_WIDTH := 6.4
+const GREEN_RADIUS := 3.4
+const POST_STEP := 4.0
+const GRID := 0.4  ## terrain mesh spacing, metres
 
 var _flag: Node3D
 var _hole_skin: Color
+var _course := ""
+var _style := ""
+var _spec: Dictionary = {}
+var _hilly := false
+var _palette: Array = []
 var ball_targets: Dictionary = {}
+## Per Riser: {"pillar": Node3D, "seam": StandardMaterial3D, "riser": Vector4, "up": bool}.
+var _risers: Array[Dictionary] = []
+## Per Slider: {"drum": Node3D, "slider": Array, "last": Vector2}.
+var _sliders: Array[Dictionary] = []
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	for material in [top, edge]:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.albedo_color.a = 0.0
-	var course := String(get_meta("arena_id"))
-	var spec: Dictionary = Rules.GOLF_FU_COURSES[course]
-	var palette: Array = PALETTES[course]
-	_hole_skin = palette[0]
+	_course = String(get_meta("arena_id"))
+	_spec = Rules.GOLF_FU_COURSES[_course]
+	_style = STYLES[_course]
+	_hilly = _spec.has("slopes") or _spec.has("mounds")
+	var spec := _spec
+	_palette = PALETTES[_course]
+	_hole_skin = _palette[0]
 	var half := Rules.GOLF_FU_HALF
-	var rough := ModelKit.mat(palette[0])
-	var fairway := ModelKit.mat(palette[1])
-	var trim := ModelKit.mat(palette[3])
+	var rough := ModelKit.mat(_palette[0])
+	var trim := ModelKit.mat(_palette[3])
 	var dark := ModelKit.mat(Color("282323"))
 	var line := ModelKit.mat(Color("e0d0a1"))
-	ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0 + 1.3, 0.72, half.y * 2.0 + 1.3)),
-		dark, Vector3(0, -0.39, 0))
-	ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0, 0.14, half.y * 2.0)), rough, Vector3(0, -0.07, 0))
-	var stripe := half.x * 2.0 / 32.0
-	for i in 32:
-		var x := -half.x + stripe * (i + 0.5)
-		var pattern := ModelKit.mat((palette[1] as Color).lerp(palette[0], 0.11 if i % 2 == 0 else 0.23))
-		ModelKit.part(self, ModelKit.box(Vector3(stripe, 0.028, half.y * 1.65)), pattern, Vector3(x, -0.012, 0))
-	for side: float in [-1.0, 1.0]:
-		_mark(Vector2(0, side * (half.y - 0.12)), Vector2(half.x * 2.0, 0.058), line)
-		_mark(Vector2(side * (half.x - 0.12), 0), Vector2(0.058, half.y * 2.0), line)
-		ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0, 0.28, 0.17)), trim, Vector3(0, 0.11, side * (half.y + 0.085)))
-		ModelKit.part(self, ModelKit.box(Vector3(0.17, 0.28, half.y * 2.0 + 0.34)), trim, Vector3(side * (half.x + 0.085), 0.11, 0))
-	for sand: Rect2 in spec["sand"]:
-		_bunker(sand, palette[2])
+	if _hilly:
+		_terrain_mesh()
+		_terrain_rails(_palette[3])
+	else:
+		# The slab, with a stone face down into the ravine.
+		ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0 + 1.3, 0.72, half.y * 2.0 + 1.3)),
+			dark, Vector3(0, -0.39, 0))
+		ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0 + 0.9, 2.6, half.y * 2.0 + 0.9)),
+			ModelKit.mat(_palette[0].darkened(0.55)), Vector3(0, -2.0, 0))
+		ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0, 0.14, half.y * 2.0)), rough, Vector3(0, -0.07, 0))
+		_fairway(spec)
+		for side: float in [-1.0, 1.0]:
+			_mark(Vector2(0, side * (half.y - 0.12)), Vector2(half.x * 2.0, 0.058), line)
+			_mark(Vector2(side * (half.x - 0.12), 0), Vector2(0.058, half.y * 2.0), line)
+			ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0, 0.28, 0.17)), trim, Vector3(0, 0.11, side * (half.y + 0.085)))
+			ModelKit.part(self, ModelKit.box(Vector3(0.17, 0.28, half.y * 2.0 + 0.34)), trim, Vector3(side * (half.x + 0.085), 0.11, 0))
+		for sand: Rect2 in spec["sand"]:
+			_bunker(sand, _palette[2])
+	_rough_tufts()
+	_rail_posts(trim)
 	for obstacle: Vector3 in spec["bumpers"]:
-		_bumper(obstacle, course, dark, trim)
-	var tee: Vector2 = spec["tee"]
-	_circle(0.86, line, Vector3(tee.x, 0.026, tee.y))
+		_bumper(obstacle, _style, dark, trim)
+	for riser: Vector4 in spec["risers"]:
+		_make_riser(riser, dark, trim)
+	for slider: Array in spec["sliders"]:
+		_make_slider(slider, dark, trim)
+	_tee(spec["tee"], line, trim)
+	_green(spec["cup"], line, trim, dark)
+	_ravine()
+
+
+## The ground's drawn height at a spot (0 on a flat course).
+func _h(at: Vector2) -> float:
+	return GolfFu.terrain_at(_spec, at)
+
+
+func _lift(at: Vector3) -> Vector3:
+	return at + Vector3.UP * _h(Vector2(at.x, at.z))
+
+
+# --- Ground -----------------------------------------------------------------
+
+## Darker tufts of long grass over the rough (one MultiMesh).
+func _rough_tufts() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(_course)
+	var half := Rules.GOLF_FU_HALF - Vector2(0.4, 0.4)
+	var tuft := ModelKit.cyl(0.0, 0.16, 0.22)
+	tuft.radial_segments = 4
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = tuft
+	mm.instance_count = 240
+	for i in mm.instance_count:
+		var at := _lift(Vector3(rng.randf_range(-half.x, half.x), 0.08, rng.randf_range(-half.y, half.y)))
+		var s := rng.randf_range(0.5, 0.9)
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), at))
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = mm
+	view.material_override = ModelKit.mat((_palette[0] as Color).darkened(0.1))
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+
+
+## The mown fairway from the tee along the bots' route to the green, in
+## alternating mowing bands.
+func _fairway(spec: Dictionary) -> void:
+	var limit := Rules.GOLF_FU_HALF.y - FAIRWAY_WIDTH * 0.5 - 0.35
+	var points: Array[Vector2] = [spec["tee"]]
+	for waypoint: Vector2 in spec["route"]:
+		points.append(Vector2(waypoint.x, clampf(waypoint.y, -limit, limit)))
+	points.append(spec["cup"])
+	var light := ModelKit.mat((_palette[1] as Color).lightened(0.05))
+	var shade := ModelKit.mat((_palette[1] as Color).darkened(0.07))
+	var joint := ModelKit.cyl(FAIRWAY_WIDTH * 0.5, FAIRWAY_WIDTH * 0.5, 0.03)
+	joint.radial_segments = 40
+	var band := 0
+	for i in points.size() - 1:
+		var a := points[i]
+		var b := points[i + 1]
+		var length := a.distance_to(b)
+		var steps := maxi(1, roundi(length / 2.2))
+		var angle := -a.angle_to_point(b)
+		for k in steps:
+			var mid := a.lerp(b, (k + 0.5) / steps)
+			ModelKit.part(self, ModelKit.box(Vector3(length / steps + 0.02, 0.03, FAIRWAY_WIDTH)),
+				light if band % 2 == 0 else shade, Vector3(mid.x, 0.0, mid.y), Vector3(0, angle, 0))
+			band += 1
+		if i > 0:
+			ModelKit.part(self, joint, shade, Vector3(a.x, -0.002, a.y))
+
+
+func _tee(tee: Vector2, line: Material, trim: Material) -> void:
+	var span := Rules.GOLF_FU_TEE_SPACING * (Rules.MAX_PLAYERS - 1) + 2.4
+	var deck := ModelKit.mat((_palette[1] as Color).lightened(0.12))
+	var lift := Vector3.UP * _h(tee)
+	ModelKit.part(self, ModelKit.box(Vector3(2.6, 0.06, span)), deck, Vector3(tee.x, 0.03, tee.y) + lift)
 	for side: float in [-1.0, 1.0]:
-		ModelKit.part(self, ModelKit.box(Vector3(0.27, 0.30, 0.27)), trim, Vector3(tee.x, 0.15, tee.y + side * 0.95),
-			Vector3(0, PI / 4.0, 0))
-	var cup: Vector2 = spec["cup"]
-	var at := Vector3(cup.x, 0.02, cup.y)
-	ModelKit.part(self, ModelKit.cyl(1.48, 1.48, 0.035), fairway, at)
-	ModelKit.part(self, ModelKit.cyl(Rules.GOLF_FU_CUP_RADIUS, Rules.GOLF_FU_CUP_RADIUS, 0.043), dark, at + Vector3.UP * 0.015)
-	_circle(Rules.GOLF_FU_CUP_RADIUS + 0.05, line, at + Vector3.UP * 0.036)
-	_flag = ModelKit.pivot(self, at)
+		ModelKit.part(self, ModelKit.box(Vector3(0.06, 0.016, span)), line, Vector3(tee.x + side * 1.3, 0.066, tee.y) + lift)
+	for side: float in [-1.0, 1.0]:
+		var at := Vector3(tee.x, 0.0, tee.y + side * (span * 0.5 + 0.3)) + lift
+		ModelKit.part(self, ModelKit.box(Vector3(0.34, 0.36, 0.34)), trim, at + Vector3.UP * 0.18, Vector3(0, PI / 4.0, 0))
+		ModelKit.part(self, ModelKit.sphere(0.17), line, at + Vector3.UP * 0.45)
+
+
+func _green(cup: Vector2, line: Material, trim: Material, dark: Material) -> void:
+	var at := _lift(Vector3(cup.x, 0.0, cup.y))
+	var hole := at + Vector3.UP * 0.02
+	if _hilly:
+		_green_flag(hole, line, trim, dark)
+		return
+	var fringe := ModelKit.cyl(GREEN_RADIUS + 0.45, GREEN_RADIUS + 0.45, 0.034)
+	fringe.radial_segments = 48
+	ModelKit.part(self, fringe, ModelKit.mat((_palette[1] as Color).darkened(0.04)), at + Vector3.UP * 0.004)
+	var green := ModelKit.cyl(GREEN_RADIUS, GREEN_RADIUS, 0.04)
+	green.radial_segments = 48
+	ModelKit.part(self, green, ModelKit.mat((_palette[1] as Color).lightened(0.16)), at + Vector3.UP * 0.008)
+	# Faint mowing rings, so the cup reads as the target from far off.
+	var ring_mat := ModelKit.mat((_palette[1] as Color).lightened(0.24))
+	for r: float in [1.3, 2.3]:
+		_circle(r, ring_mat, at + Vector3.UP * 0.03)
+	_green_flag(hole, line, trim, dark)
+
+
+## The cup and its flag (the green itself is drawn by _green or the terrain).
+func _green_flag(hole: Vector3, line: Material, trim: Material, dark: Material) -> void:
+	ModelKit.part(self, ModelKit.cyl(Rules.GOLF_FU_CUP_RADIUS, Rules.GOLF_FU_CUP_RADIUS, 0.043), dark, hole + Vector3.UP * 0.015)
+	_circle(Rules.GOLF_FU_CUP_RADIUS + 0.05, line, hole + Vector3.UP * 0.036)
+	_flag = ModelKit.pivot(self, hole)
 	ModelKit.part(_flag, ModelKit.cyl(0.031, 0.032, 2.65), line, Vector3(0, 1.31, 0))
+	ModelKit.part(_flag, ModelKit.sphere(0.07), ModelKit.metal(Color("d9a441")), Vector3(0, 2.66, 0))
 	ModelKit.part(_flag, ModelKit.box(Vector3(0.81, 0.40, 0.055)), trim, Vector3(0.41, 2.38, 0))
 	ModelKit.part(_flag, ModelKit.box(Vector3(0.25, 0.40, 0.065)), line, Vector3(0.65, 2.38, 0))
 
 
+## Posts along the rails, every POST_STEP metres, each course's own cap.
+func _rail_posts(trim: Material) -> void:
+	var half := Rules.GOLF_FU_HALF
+	var spots: Array[Vector3] = []
+	var count := int(half.x * 2.0 / POST_STEP)
+	for i in count + 1:
+		var x := -half.x + i * half.x * 2.0 / count
+		for side: float in [-1.0, 1.0]:
+			spots.append(Vector3(x, 0.0, side * (half.y + 0.085)))
+	for side: float in [-1.0, 1.0]:
+		for z: float in [-half.y * 0.5, 0.0, half.y * 0.5]:
+			spots.append(Vector3(side * (half.x + 0.085), 0.0, z))
+	var glow := _glow_mat(_palette[4], 1.2)
+	var cap := ModelKit.mat(Color("eee0ab"))
+	for i in spots.size():
+		var at := _lift(spots[i])
+		match _style:
+			"bamboo":
+				ModelKit.part(self, ModelKit.cyl(0.1, 0.11, 0.62), trim, at + Vector3.UP * 0.31)
+				ModelKit.part(self, ModelKit.cyl(0.12, 0.12, 0.05), cap, at + Vector3.UP * 0.5)
+			"lantern":
+				ModelKit.part(self, ModelKit.box(Vector3(0.18, 0.7, 0.18)), trim, at + Vector3.UP * 0.35)
+				if i % 3 == 0:
+					ModelKit.part(self, ModelKit.box(Vector3(0.28, 0.3, 0.28)), glow, at + Vector3.UP * 0.86)
+					ModelKit.part(self, ModelKit.box(Vector3(0.36, 0.05, 0.36)), trim, at + Vector3.UP * 1.03)
+			_:
+				var stone := ModelKit.cyl(0.13, 0.19, 0.5)
+				stone.radial_segments = 6
+				ModelKit.part(self, stone, trim, at + Vector3.UP * 0.25, Vector3(0, i * 0.7, 0))
+				if i % 2 == 0:
+					ModelKit.part(self, ModelKit.sphere(0.08), glow, at + Vector3.UP * 0.53)
+
+
+## What lies below the edge: water or lava, with the course's own dressing
+## along the far side (the camera looks across from the near side).
+func _ravine() -> void:
+	var half := Rules.GOLF_FU_HALF
+	var look: Array = RAVINES[_course]
+	var surface: StandardMaterial3D
+	if float(look[1]) > 0.0:
+		surface = _glow_mat(look[0], float(look[1]))
+	else:
+		surface = ModelKit.mat(look[0])
+		surface.roughness = 0.12
+		surface.metallic = 0.25
+	var water_y := _lowest() + RAVINE_Y
+	ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0 + 16.0, 0.1, half.y * 2.0 + 14.0)), surface,
+		Vector3(0, water_y, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(_course) + 7
+	var trim := ModelKit.mat(_palette[3])
+	var glow := _glow_mat(_palette[4], 1.8)
+	var x := -half.x - 3.0
+	while x < half.x + 3.0:
+		var at := Vector3(x + rng.randf_range(-1.0, 1.0), water_y, -half.y - rng.randf_range(2.4, 6.0))
+		# Beside a high stretch of course the dressing stands higher too.
+		var rise := _h(Vector2(clampf(at.x, -half.x, half.x), -half.y)) - _lowest()
+		match _course:
+			"bamboo_bend":
+				_bamboo_clump(at, rng, trim)
+			"lantern_banks":
+				_floating_lantern(at + Vector3(0, 0, rng.randf_range(-1.0, 1.0)), glow, trim)
+				if rng.randf() < 0.5:
+					_floating_lantern(Vector3(at.x + 2.0, water_y, half.y + rng.randf_range(2.5, 5.0)), glow, trim)
+			"cloud_stair":
+				_pine(at + Vector3.UP * rise, rng)
+				if rng.randf() < 0.6:
+					_cloud(Vector3(at.x + rng.randf_range(-2, 2), water_y + 1.2, half.y + rng.randf_range(3.0, 6.0)), rng)
+			"dragon_spine":
+				_dragon_fin(at + Vector3(0, rise * 0.6, 0), x, trim, glow)
+			"waterfall_run":
+				_mossy_rock(at, rng, trim, rise)
+			_:
+				_basalt_spire(at, rng, trim, glow)
+		x += rng.randf_range(4.0, 6.5)
+
+
+func _bamboo_clump(at: Vector3, rng: RandomNumberGenerator, trim: Material) -> void:
+	var ring := ModelKit.mat(Color("eee0ab"))
+	for k in 4:
+		var stalk := at + Vector3(rng.randf_range(-0.9, 0.9), 0, rng.randf_range(-0.7, 0.7))
+		var height := rng.randf_range(6.0, 9.5)
+		var lean := Vector3(rng.randf_range(-0.08, 0.08), 0, rng.randf_range(-0.12, 0.02))
+		var pole := ModelKit.pivot(self, stalk, lean)
+		ModelKit.part(pole, ModelKit.cyl(0.13, 0.17, height), trim, Vector3.UP * height * 0.5)
+		for node in int(height / 1.6):
+			ModelKit.part(pole, ModelKit.cyl(0.18, 0.18, 0.06), ring, Vector3.UP * (1.2 + node * 1.6))
+		ModelKit.part(pole, ModelKit.sphere(0.7), ModelKit.mat(Color("6f9a48")), Vector3.UP * height,
+			Vector3.ZERO, Vector3(1.0, 0.45, 1.0))
+
+
+## The lowest the course's ground gets (0 on a flat course).
+func _lowest() -> float:
+	var low := INF
+	var half := Rules.GOLF_FU_HALF
+	var x := -half.x
+	while x <= half.x:
+		var z := -half.y
+		while z <= half.y:
+			low = minf(low, _h(Vector2(x, z)))
+			z += 1.0
+		x += 1.0
+	return low
+
+
+func _pine(at: Vector3, rng: RandomNumberGenerator) -> void:
+	var height := rng.randf_range(5.0, 8.0)
+	ModelKit.part(self, ModelKit.cyl(0.14, 0.22, height * 0.5), ModelKit.mat(Color("4a3a2c")), at + Vector3.UP * height * 0.25)
+	var needles := ModelKit.mat(Color("2f5a46"))
+	for tier in 3:
+		var r := 1.5 - tier * 0.4
+		var cone := ModelKit.cyl(0.05, r, height * 0.35)
+		cone.radial_segments = 8
+		ModelKit.part(self, cone, needles, at + Vector3.UP * (height * (0.4 + tier * 0.2)))
+
+
+func _cloud(at: Vector3, rng: RandomNumberGenerator) -> void:
+	var puff := _glow_mat(Color("eef3f8"), 0.25)
+	for k in 4:
+		ModelKit.part(self, ModelKit.sphere(rng.randf_range(0.9, 1.5)), puff,
+			at + Vector3(k * 1.1 - 1.6, rng.randf_range(-0.2, 0.3), rng.randf_range(-0.4, 0.4)), Vector3.ZERO,
+			Vector3(1.3, 0.55, 1.0))
+
+
+## One of the dragon's spinal fins, rising out of the sea in a long wave.
+func _dragon_fin(at: Vector3, x: float, trim: Material, glow: Material) -> void:
+	var height := 4.0 + 2.0 * sin(x * 0.18)
+	var fin := ModelKit.cyl(0.0, 1.3, height)
+	fin.radial_segments = 3
+	ModelKit.part(self, fin, trim, at + Vector3.UP * height * 0.5, Vector3(0, 0, -0.25), Vector3(1.0, 1.0, 0.35))
+	ModelKit.part(self, ModelKit.sphere(0.22), glow, at + Vector3(height * 0.12, height * 0.97, 0))
+
+
+## A mossy boulder with a little waterfall off its lip.
+func _mossy_rock(at: Vector3, rng: RandomNumberGenerator, trim: Material, rise: float) -> void:
+	var r := rng.randf_range(1.2, 2.0)
+	var top := at + Vector3.UP * maxf(1.0, rise + rng.randf_range(-0.5, 0.8))
+	var rock := ModelKit.cyl(r * 0.8, r * 1.2, top.y - at.y + 0.5)
+	rock.radial_segments = 7
+	ModelKit.part(self, rock, trim, (at + top) * 0.5, Vector3(0, rng.randf() * TAU, 0))
+	ModelKit.part(self, ModelKit.sphere(r * 0.9), ModelKit.mat(Color("4f7a3e")), top + Vector3.UP * 0.2, Vector3.ZERO,
+		Vector3(1.0, 0.35, 1.0))
+	var water := _glow_mat(Color("bdf2ff"), 0.4)
+	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water.albedo_color.a = 0.7
+	var fall := top.y - at.y
+	ModelKit.part(self, ModelKit.box(Vector3(0.7, fall, 0.08)), water, Vector3(top.x, at.y + fall * 0.5, top.z + r * 0.95))
+
+
+func _floating_lantern(at: Vector3, glow: Material, trim: Material) -> void:
+	var lantern := ModelKit.pivot(self, at + Vector3.UP * 0.1)
+	ModelKit.part(lantern, ModelKit.cyl(0.42, 0.42, 0.08), trim, Vector3.ZERO)
+	ModelKit.part(lantern, ModelKit.sphere(0.36), glow, Vector3.UP * 0.4, Vector3.ZERO, Vector3(1, 1.2, 1))
+	ModelKit.part(lantern, ModelKit.cyl(0.16, 0.16, 0.07), trim, Vector3.UP * 0.82)
+
+
+func _basalt_spire(at: Vector3, rng: RandomNumberGenerator, trim: Material, glow: Material) -> void:
+	var height := rng.randf_range(4.0, 6.0)
+	var spire := ModelKit.cyl(0.35, 1.1, height)
+	spire.radial_segments = 6
+	ModelKit.part(self, spire, trim, at + Vector3.UP * height * 0.5, Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, 0))
+	ModelKit.part(self, ModelKit.sphere(0.9), glow, at + Vector3.UP * 0.1, Vector3.ZERO, Vector3(1.6, 0.25, 1.6))
+
+
+# --- Terrain ----------------------------------------------------------------
+
+## The whole course ground as one height-field mesh, coloured per vertex:
+## rough, mown fairway bands, sand, the tee and the green, with a faint
+## contour line every metre of height so the slopes read from above.
+func _terrain_mesh() -> void:
+	var half := Rules.GOLF_FU_HALF
+	var nx := int(half.x * 2.0 / GRID) + 1
+	var nz := int(half.y * 2.0 / GRID) + 1
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var path := _fairway_path()
+	for i in nx:
+		for j in nz:
+			var at := Vector2(-half.x + half.x * 2.0 * i / (nx - 1), -half.y + half.y * 2.0 * j / (nz - 1))
+			st.set_color(_ground_colour(at, path))
+			st.add_vertex(Vector3(at.x, _h(at), at.y))
+	for i in nx - 1:
+		for j in nz - 1:
+			var k := i * nz + j
+			st.add_index(k)
+			st.add_index(k + nz)
+			st.add_index(k + 1)
+			st.add_index(k + 1)
+			st.add_index(k + nz)
+			st.add_index(k + nz + 1)
+	st.generate_normals()
+	var ground := MeshInstance3D.new()
+	ground.mesh = st.commit()
+	var m := ModelKit.mat(Color.WHITE)
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	ground.material_override = m
+	add_child(ground)
+	# The cliff faces down to the ravine, all round.
+	var low := _lowest() + RAVINE_Y - 0.5
+	var face := SurfaceTool.new()
+	face.begin(Mesh.PRIMITIVE_TRIANGLES)
+	face.set_color((_palette[0] as Color).darkened(0.55))
+	var corners: Array[Vector2] = [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y),
+		Vector2(-half.x, half.y), Vector2(-half.x, -half.y)]
+	for c in 4:
+		var a := corners[c]
+		var b := corners[c + 1]
+		var steps := ceili(a.distance_to(b) / GRID)
+		for k in steps:
+			var p := a.lerp(b, float(k) / steps)
+			var q := a.lerp(b, float(k + 1) / steps)
+			var p_top := Vector3(p.x, _h(p) - 0.02, p.y)
+			var q_top := Vector3(q.x, _h(q) - 0.02, q.y)
+			var p_low := Vector3(p.x, low, p.y)
+			var q_low := Vector3(q.x, low, q.y)
+			for v: Vector3 in [p_top, q_top, q_low, p_top, q_low, p_low]:
+				face.add_vertex(v)
+	face.generate_normals()
+	var cliff := MeshInstance3D.new()
+	cliff.mesh = face.commit()
+	var cm := ModelKit.mat(Color.WHITE)
+	cm.vertex_color_use_as_albedo = true
+	cm.vertex_color_is_srgb = true
+	cm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cliff.material_override = cm
+	add_child(cliff)
+
+
+## The bots' route from tee to cup, kept a fairway's half-width off the rails.
+func _fairway_path() -> Array[Vector2]:
+	var limit := Rules.GOLF_FU_HALF.y - FAIRWAY_WIDTH * 0.5 - 0.35
+	var points: Array[Vector2] = [_spec["tee"]]
+	for waypoint: Vector2 in _spec["route"]:
+		points.append(Vector2(waypoint.x, clampf(waypoint.y, -limit, limit)))
+	points.append(_spec["cup"])
+	return points
+
+
+func _ground_colour(at: Vector2, path: Array[Vector2]) -> Color:
+	var rough: Color = _palette[0]
+	var mown: Color = _palette[1]
+	# A little mottling, so the rough is not one flat colour.
+	var c := rough.lightened(0.04 * sin(at.x * 1.7 + at.y * 2.3) * sin(at.x * 0.6 - at.y * 1.1))
+	var near := INF
+	for k in path.size() - 1:
+		near = minf(near, Geometry2D.get_closest_point_to_segment(at, path[k], path[k + 1]).distance_to(at))
+	if near < FAIRWAY_WIDTH * 0.5:
+		c = mown.lightened(0.05) if int(floor((at.x + 100.0) / 2.2)) % 2 == 0 else mown.darkened(0.07)
+	var cup: Vector2 = _spec["cup"]
+	var d := at.distance_to(cup)
+	if d < GREEN_RADIUS + 0.45:
+		c = mown.darkened(0.04)
+	if d < GREEN_RADIUS:
+		c = mown.lightened(0.16)
+		if absf(d - 1.3) < 0.12 or absf(d - 2.3) < 0.12:
+			c = mown.lightened(0.24)
+	var tee: Vector2 = _spec["tee"]
+	if absf(at.x - tee.x) < 1.5 and absf(at.y - tee.y) < Rules.GOLF_FU_TEE_SPACING * 1.5 + 1.5:
+		c = mown.lightened(0.08)
+	for sand: Rect2 in _spec["sand"]:
+		if sand.grow(0.15).has_point(at):
+			c = (_palette[2] as Color).darkened(0.3)
+		if sand.has_point(at):
+			c = _palette[2]
+			if int(floor((at.y + 100.0) / 0.5)) % 2 == 0:
+				c = c.darkened(0.08)
+	# Contours every metre of height.
+	if (_spec.has("slopes") or _spec.has("mounds")) and fposmod(_h(at), 1.0) < 0.07:
+		c = c.lightened(0.12)
+	var half := Rules.GOLF_FU_HALF
+	if absf(at.x) > half.x - 0.2 or absf(at.y) > half.y - 0.2:
+		c = Color("e0d0a1")
+	return c
+
+
+## The low rails along the edges, following the ground.
+func _terrain_rails(colour: Color) -> void:
+	var half := Rules.GOLF_FU_HALF
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(colour)
+	var corners: Array[Vector2] = [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y),
+		Vector2(-half.x, half.y), Vector2(-half.x, -half.y)]
+	for c in 4:
+		var a := corners[c]
+		var b := corners[c + 1]
+		var out := Vector2(-(b - a).normalized().y, (b - a).normalized().x) * -0.17
+		var steps := ceili(a.distance_to(b) / GRID)
+		for k in steps:
+			var p := a.lerp(b, float(k) / steps)
+			var q := a.lerp(b, float(k + 1) / steps)
+			for side: Vector2 in [Vector2.ZERO, out]:
+				var p0 := Vector3(p.x + side.x, _h(p) - 0.03, p.y + side.y)
+				var q0 := Vector3(q.x + side.x, _h(q) - 0.03, q.y + side.y)
+				var p1 := p0 + Vector3.UP * 0.31
+				var q1 := q0 + Vector3.UP * 0.31
+				for v: Vector3 in [p0, q0, q1, p0, q1, p1]:
+					st.add_vertex(v)
+			var pt := Vector3(p.x, _h(p) + 0.28, p.y)
+			var qt := Vector3(q.x, _h(q) + 0.28, q.y)
+			var po := pt + Vector3(out.x, 0, out.y)
+			var qo := qt + Vector3(out.x, 0, out.y)
+			for v: Vector3 in [pt, qt, qo, pt, qo, po]:
+				st.add_vertex(v)
+	st.generate_normals()
+	var rails := MeshInstance3D.new()
+	rails.mesh = st.commit()
+	var m := ModelKit.mat(Color.WHITE)
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	rails.material_override = m
+	add_child(rails)
+
+
 func _bunker(area: Rect2, color: Color) -> void:
 	var sand := ModelKit.mat(color)
+	var lip := ModelKit.mat(color.darkened(0.3))
 	var center := area.get_center()
-	ModelKit.part(self, ModelKit.box(Vector3(area.size.x, 0.023, area.size.y)), sand, Vector3(center.x, 0.018, center.y))
+	var corner := minf(1.0, minf(area.size.x, area.size.y) * 0.45)
+	var inner := area.size - Vector2.ONE * corner * 2.0
+	for grow: float in [0.14, 0.0]:
+		var m := lip if grow > 0.0 else sand
+		var y := 0.012 if grow > 0.0 else 0.02
+		var r := corner + grow
+		ModelKit.part(self, ModelKit.box(Vector3(inner.x + r * 2.0, 0.023, inner.y)), m, Vector3(center.x, y, center.y))
+		ModelKit.part(self, ModelKit.box(Vector3(inner.x, 0.023, inner.y + r * 2.0)), m, Vector3(center.x, y, center.y))
+		var rounded := ModelKit.cyl(r, r, 0.023)
+		rounded.radial_segments = 20
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				ModelKit.part(self, rounded, m, Vector3(center.x + sx * inner.x * 0.5, y, center.y + sz * inner.y * 0.5))
 	var rake := ModelKit.mat(color.darkened(0.13))
 	for i in 9:
 		var z := area.position.y + (i + 1) * area.size.y / 10.0
-		ModelKit.part(self, ModelKit.box(Vector3(area.size.x * 0.84, 0.012, 0.035)), rake, Vector3(center.x, 0.034, z))
+		ModelKit.part(self, ModelKit.box(Vector3(area.size.x * 0.7, 0.012, 0.035)), rake, Vector3(center.x, 0.036, z))
 
 
 func _bumper(o: Vector3, course: String, dark: Material, trim: Material) -> void:
-	var center := Vector3(o.x, 0.0, o.y)
+	var center := _lift(Vector3(o.x, 0.0, o.y))
 	ModelKit.part(self, ModelKit.cyl(o.z * 0.99, o.z, 0.32), dark, center + Vector3.UP * 0.16)
+	if _hilly:  # down into the slope, so no edge hangs in the air
+		ModelKit.part(self, ModelKit.cyl(o.z, o.z, 2.0), dark, center + Vector3.DOWN * 1.0)
 	_circle(o.z - 0.02, trim, center + Vector3.UP * 0.28)
 	var shade := ModelKit.mat(Color("eee0ab"))
 	for i in 6:
 		var angle := TAU * i / 6.0
 		var point := center + Vector3(cos(angle), 0, sin(angle)) * (o.z * 0.64)
 		match course:
-			"bamboo_bend":
+			"bamboo":
 				var height := 1.5 + 0.34 * (i % 3)
 				ModelKit.part(self, ModelKit.cyl(0.105, 0.14, height), trim, point + Vector3.UP * (height / 2.0 + 0.31),
 					Vector3(cos(angle) * 0.1, 0, sin(angle) * -0.1))
 				for mark in 2:
 					ModelKit.part(self, ModelKit.cyl(0.14, 0.14, 0.065), shade, point + Vector3.UP * (0.75 + mark * 0.58))
-			"lantern_banks":
+			"lantern":
 				ModelKit.part(self, ModelKit.cyl(0.058, 0.085, 1.30), trim, point + Vector3.UP * 0.9)
 				ModelKit.part(self, ModelKit.sphere(0.25), shade, point + Vector3.UP * 1.67, Vector3.ZERO, Vector3(1, 0.86, 1))
 				ModelKit.part(self, ModelKit.cyl(0.21, 0.23, 0.14), trim, point + Vector3.UP * 1.87)
@@ -95,15 +567,127 @@ func _bumper(o: Vector3, course: String, dark: Material, trim: Material) -> void
 				_circle(0.36, shade, point + Vector3.UP * 0.32)
 
 
+# --- Moving obstacles -------------------------------------------------------
+
+## A Riser: a socket ring in the fairway that glows before it rises, and the
+## pillar itself, built with its top at y = 0 and lifted by update_view.
+func _make_riser(riser: Vector4, _dark: Material, trim: Material) -> void:
+	var at := _lift(Vector3(riser.x, 0.0, riser.y))
+	var r := riser.z
+	var seam := _glow_mat(_palette[4], 0.0)
+	var socket := ModelKit.cyl(r + 0.08, r + 0.08, 0.03)
+	socket.radial_segments = 32
+	ModelKit.part(self, socket, ModelKit.mat(Color("8d8a80")), at + Vector3.UP * 0.012)
+	_circle(r + 0.05, seam, at + Vector3.UP * 0.03)
+	var pillar := ModelKit.pivot(self, at)
+	var height := Rules.GOLF_FU_RISER_HEIGHT
+	var cap := ModelKit.mat(Color("eee0ab"))
+	match _style:
+		"bamboo":
+			# A tied bundle of thick bamboo, cut on a slant.
+			for k in 7:
+				var spot := Vector3.ZERO if k == 0 else Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0)) * (r * 0.62)
+				var stalk_h := height + 0.08 * (k % 3)
+				ModelKit.part(pillar, ModelKit.cyl(r * 0.33, r * 0.36, stalk_h), trim, spot + Vector3.DOWN * (height - stalk_h * 0.5))
+				ModelKit.part(pillar, ModelKit.cyl(r * 0.3, r * 0.3, 0.04), cap, spot + Vector3.UP * (stalk_h - height + 0.005))
+			for y: float in [-0.45, -1.15]:
+				ModelKit.part(pillar, ModelKit.cyl(r + 0.05, r + 0.05, 0.12), ModelKit.mat(Color("8b5a2b")), Vector3.UP * y)
+		"lantern":
+			# A stone lantern post: a square shaft, a lit box and a little roof.
+			var stone := ModelKit.mat(Color("8d8a80"))
+			ModelKit.part(pillar, ModelKit.cyl(r * 0.95, r, height - 0.6), stone, Vector3.DOWN * (0.6 + (height - 0.6) * 0.5))
+			ModelKit.part(pillar, ModelKit.box(Vector3(r * 1.1, 0.42, r * 1.1)), _glow_mat(_palette[4], 1.6), Vector3.DOWN * 0.35)
+			var roof := ModelKit.cyl(0.08, r * 1.05, 0.22)
+			roof.radial_segments = 4
+			ModelKit.part(pillar, roof, trim, Vector3.DOWN * 0.08, Vector3(0, PI / 4.0, 0))
+		_:
+			# A basalt column with glowing cracks.
+			var basalt := ModelKit.cyl(r * 0.92, r, height)
+			basalt.radial_segments = 6
+			ModelKit.part(pillar, basalt, trim, Vector3.DOWN * height * 0.5)
+			var crack := _glow_mat(_palette[4], 2.0)
+			for k in 3:
+				var angle := TAU * k / 3.0 + 0.4
+				ModelKit.part(pillar, ModelKit.box(Vector3(0.06, height * 0.7, 0.06)), crack,
+					Vector3(cos(angle) * r * 0.9, -height * 0.5, sin(angle) * r * 0.9), Vector3(0.15, -angle, 0.1))
+			ModelKit.part(pillar, ModelKit.cyl(r * 0.6, r * 0.6, 0.03), crack, Vector3.UP * 0.005)
+	_risers.append({"pillar": pillar, "seam": seam, "riser": riser, "up": false, "base": at.y})
+
+
+## A Slider: a groove with end stops, and the drum that rolls along it.
+func _make_slider(slider: Array, dark: Material, trim: Material) -> void:
+	var a: Vector2 = slider[0]
+	var b: Vector2 = slider[1]
+	var r := float(slider[2])
+	var mid := (a + b) * 0.5
+	var angle := -a.angle_to_point(b)
+	var track := a.distance_to(b) + r * 2.0
+	var pieces := maxi(1, ceili(track / 1.0))
+	var start := a - (b - a).normalized() * r
+	var stop := b + (b - a).normalized() * r
+	for k in pieces:
+		var piece := start.lerp(stop, (k + 0.5) / pieces)
+		ModelKit.part(self, ModelKit.box(Vector3(track / pieces + 0.02, 0.025, r * 0.9)), dark,
+			_lift(Vector3(piece.x, 0.01, piece.y)), Vector3(0, angle, 0))
+	for end: Vector2 in [a, b]:
+		var out := (end - mid).normalized() * (r + 0.2)
+		ModelKit.part(self, ModelKit.box(Vector3(0.22, 0.26, r * 1.1)), trim,
+			_lift(Vector3(end.x + out.x, 0.13, end.y + out.y)), Vector3(0, angle, 0))
+	var drum := ModelKit.pivot(self, Vector3(a.x, 0, a.y))
+	var height := Rules.GOLF_FU_SLIDER_HEIGHT
+	var band := ModelKit.metal(Color("c79a4a"))
+	match _style:
+		"bamboo":
+			# A war drum of bamboo staves.
+			var body := ModelKit.cyl(r, r, height)
+			body.radial_segments = 14
+			ModelKit.part(drum, body, ModelKit.mat(Color("a2864d")), Vector3.UP * height * 0.5)
+			for k in 7:
+				var s := TAU * k / 7.0
+				ModelKit.part(drum, ModelKit.box(Vector3(0.06, height * 0.98, 0.06)), trim,
+					Vector3(cos(s) * r, height * 0.5, sin(s) * r))
+			ModelKit.part(drum, ModelKit.cyl(r * 0.93, r * 0.93, 0.04), ModelKit.mat(Color("eee0ab")), Vector3.UP * height)
+		"lantern":
+			# A big paper lantern on a lacquered base.
+			ModelKit.part(drum, ModelKit.cyl(r, r, 0.3), trim, Vector3.UP * 0.15)
+			ModelKit.part(drum, ModelKit.sphere(r), _glow_mat(_palette[4], 1.1), Vector3.UP * (0.3 + r * 0.55),
+				Vector3.ZERO, Vector3(1.0, (height - 0.3) / (r * 2.0) * 1.15, 1.0))
+			ModelKit.part(drum, ModelKit.cyl(r * 0.45, r * 0.5, 0.14), trim, Vector3.UP * height)
+		_:
+			# A rolling millstone.
+			var stone := ModelKit.cyl(r, r, height)
+			stone.radial_segments = 10
+			ModelKit.part(drum, stone, trim, Vector3.UP * height * 0.5)
+			ModelKit.part(drum, ModelKit.cyl(r * 0.35, r * 0.35, height + 0.04), _glow_mat(_palette[4], 1.8),
+				Vector3.UP * height * 0.5)
+	for y: float in [0.22, height - 0.22]:
+		var hoop := TorusMesh.new()
+		hoop.inner_radius = r - 0.01
+		hoop.outer_radius = r + 0.06
+		ModelKit.part(drum, hoop, band, Vector3.UP * y)
+	_sliders.append({"drum": drum, "slider": slider, "last": a})
+
+
+func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
+	var m := ModelKit.mat(color)
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = energy
+	return m
+
+
+# --- Each frame ---------------------------------------------------------------
+
 func update_view(hazard: Hazard, fight_time: float, _arena_radius: float, delta: float) -> void:
 	_flag.rotation.y = sin(fight_time * 2.7) * 0.19
+	_update_obstacles(fight_time)
 	var course := hazard as GolfFu
 	if course == null:
 		return
 	var present := {}
 	for id: int in course.balls:
 		var shot := course.ball_for(id)
-		var center := shot.pos + Vector3.UP * Rules.GONG_BALL_RADIUS
+		var center := _lift(shot.pos) + Vector3.UP * Rules.GONG_BALL_RADIUS
 		present[shot.id] = true
 		if not ball_targets.has(shot.id):
 			var color := UiStyle.SLOT_COLORS[int(course.slots[id])]
@@ -128,12 +712,40 @@ func update_view(hazard: Hazard, fight_time: float, _arena_radius: float, delta:
 			ball_targets.erase(target)
 
 
+## Risers and Sliders where the simulation has them at fight_time.
+func _update_obstacles(fight_time: float) -> void:
+	for entry: Dictionary in _risers:
+		var riser: Vector4 = entry["riser"]
+		var height := GolfFu.riser_height(riser, fight_time)
+		var pillar: Node3D = entry["pillar"]
+		# Sunk, its top shows flush in the fairway (the rest is hidden in the slab).
+		pillar.position.y = float(entry["base"]) + maxf(height, 0.03)
+		var warn := GolfFu.riser_warning(riser, fight_time)
+		# The seam flickers faster as the Riser is about to come up.
+		var pulse := 0.5 + 0.5 * sin(fight_time * lerpf(6.0, 26.0, warn))
+		(entry["seam"] as StandardMaterial3D).emission_energy_multiplier = warn * (1.2 + 2.2 * pulse) + (0.6 if height > 0.0 else 0.0)
+		var up := height > 0.0
+		if up and not bool(entry["up"]) and fight_time > 0.0:
+			_play("edge_crumble", -14.0, 1.4)
+		entry["up"] = up
+	for entry: Dictionary in _sliders:
+		var at := GolfFu.slider_at(entry["slider"], fight_time)
+		var drum: Node3D = entry["drum"]
+		drum.position = Vector3(at.x, _h(at), at.y)
+		drum.rotate_y(at.distance_to(entry["last"]) / float((entry["slider"] as Array)[2]))
+		entry["last"] = at
+
+
 func on_event(ev: Dictionary) -> void:
 	match String(ev["t"]):
 		"golf_fu_cup":
 			_play("round_start" if bool(ev["holed"]) else "impact_thud", -2.0)
 		"golf_fu_lip":
 			_play("impact_thud", -9.0, 1.65)
+		"golf_fu_bump":
+			_play("impact_thud", -12.0, 1.4)
+		"golf_fu_lift":
+			_play("pingpong_pok", -6.0, 0.7)
 		"gong_ball_hit":
 			_play("impact_thud", -9.0, 1.15)
 
