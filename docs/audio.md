@@ -21,7 +21,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
-- **Tempos:** see the [Music](#music) table (72-140 BPM).
+- **Tempos:** see the [Music](#music) table (72-140 BPM; the Giant AI's Boss Rush music 160 BPM).
 
 ## Music
 
@@ -74,7 +74,27 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `volcano_rim_sd.ogg` | war | -15.8 LUFS, -3.1 dBFS |
 | `lantern_raft_sd.ogg` | drive | -16.5 LUFS, -2.8 dBFS |
 
-Total: 19 files, 18.7 MB.
+Total: 25 files, 21.4 MB (the six Giant AI files below are 2.7 MB).
+
+### The Giant AI (Boss Rush)
+
+LAO-9000's fight has its own music, all in `make_music.py` (the `ai_*` tracks): **ink-wash instruments against an old games console**. Erhu, dizi and guzheng meet chiptune voices built in the same toolkit: band-limited square and 12.5 % pulse leads whose pitch and volume move in 1/60 s frame steps (so a fall steps down like an 8-bit "wah-wah"), a triangle arpeggio bass, racing console chords (one voice cycling the chord's notes 40 times a second), a 15-bit LFSR noise-channel drum kit (kick, snare, closed and metallic open hat), chip blips (the AI "thinking"), and bitcrushed chau gongs (6 bits, 11 kHz). Acoustic dagu, tanggu, paigu, choked bo and nao join from phase 2.
+
+- **Key and tempo:** D yu at **160 BPM** (fast enough for dodging shots), 4/4; one bar = 1.5 s = 66150 samples, so every AI loop lines up on the same bar grid.
+- **The Tiger call:** the square lead states it exactly (`D5 F5 G5 A5 C6 A5 | G5 F5 D5`), then a step higher up to F6. **The AI's own figure** answers it: the playground taunt ("nyah nyah", sol-mi-la-sol-mi) on the pentatonic, `C6 A5 D6 C6 A5`, on the thin pulse lead, the second time ending in a stepped "wah" fall. In the last section the taunt climbs a step at a time and the guzheng answers each with the Tiger call's opening (`D5 F5 G5 A5`, pressed bend), then a chip run to A6 falls off smugly.
+- **Form of the phase loops** (32 bars, bar roots `D D C D D D C A | F F G G A A C A | D D C D D D C A | G G A A F F C C`): A (1-8) the call on the square, taunts answering · B (9-16) the erhu's tune over F G A · A' (17-24) the call again · C (25-32) the taunts climbing, guzheng answers, the chip run.
+
+| File | Plays | Length | Loudness, peak | What it adds |
+|---|---|---|---|---|
+| `ai_speech.ogg` | Loop under the AI's opening speech (the countdown) | 12 bars, 18.0 s | -20.0 LUFS, -7.3 dBFS | Quiet and ominous: low strings and sheng on D, a soft chip arpeggio, data blips, a slow low-dagu heartbeat; the Tiger call creeps by in half time on a low erhu (bars 5-8) and the taunt answers slowly on the square (bars 9-10) |
+| `ai_phase1.ogg` | Phase 1 | 32 bars, 48.0 s | -14.6 LUFS, -1.6 dBFS | Driving but sparse: square lead and pulse taunts, triangle bass arpeggio in 8ths, noise kit (kick, backbeat snare, 8th hats), erhu in B and shadowing the call in A', a low dagu every 4 bars, bitcrushed gongs at bars 1 and 17 |
+| `ai_phase2.ogg` | Phase 2 | 32 bars, 48.0 s | -14.1 LUFS, -2.2 dBFS | Adds a square counter-melody against the erhu in B, an erhu an octave under the call, guzheng 8th arpeggios, console chords in B and C, a busier kit with 16th hats and fills, dagu, tanggu, paigu and choked bo |
+| `ai_phase3.ogg` | Phase 3 | 32 bars, 48.0 s | -13.6 LUFS, -2.1 dBFS | Full and faster-feeling: double-time drums (kick on every beat, snare on every off-beat), 16th bass arpeggio, the dizi joins the call and takes the counter-melody, the square doubles the erhu's B tune, sheng, console chords throughout, a nao every 4 bars and a crushed gong every 8 |
+| `ai_desperation.ogg` | Below 10 % of its health | 10 bars, 15.0 s | -13.6 LUFS, -2.5 dBFS | The alarm: the Tiger call in double time on erhu and square (the dizi from bar 5), climbing a step every bar, over a ticking clock (a chip tick on the beat, a muyu tock off it); bars 9-10 a two-tone siren (`A5 D6`) and an erhu trill on D6 with a snare roll back to the top |
+| `ai_victory.ogg` | Once, as it shuts down (the team won) | one-shot, 8.6 s | -13.9 LUFS, -2.3 dBFS | It powers down: its D minor chip arpeggio sags two octaves in frame steps, slows, and crushes into silence (8 down to 3 bits, the sample rate sinking) with a click off; then a dagu roll, nao and xiaoluo, and the Tiger call answered upwards (`D5 F5 G5 A5 C6 A5 \| C6 D6 F6`) on dizi and erhu in octaves with pipa, to a held F6 on a big gong, a guzheng glissando and a sheng chord; one last tiny falling chip blip, the AI's final word |
+
+Analysis (decoded Ogg): no clipping, DC under 0.0001, every bar of every loop sounding (bar RMS within about 4 dB), seams no bigger than the steps at the other bar lines (everything wraps, as for the Arena tracks), 2-5 kHz about 4.4 % of the energy.
+
 
 ### Sudden death layers
 
@@ -85,6 +105,7 @@ Every Arena track has a layer `<arena>_sd.ogg`, exactly as long, built on the sa
 - Plays on the **`Music`** bus (created at start-up if the bus layout has none; a settings menu only has to set that bus). Tracks play at **-8 dB** (`TRACK_DB`), so the -14 LUFS files sit about 8 dB under the stingers and hits; the victory fanfare at -5 dB (`VICTORY_DB`).
 - Two decks crossfade over 1.6 s (`CROSSFADE`). `Client._show()` calls `follow_screen()`: the **main menu** plays `title`, the **Room** plays `select`; in a **Match** every snapshot calls `arena(arena_id, sudden_death)`, which crossfades to the Arena's track (from `select`, or between Rounds if the Arena changes) and fades its Sudden death layer in or out with the snapshot's `sd` flag. The track keeps running across Rounds.
 - **Ducking** (`duck(seconds, dB)`, -8 dB by default, 0.12 s down, 0.9 s back): 2.5 s at -5 dB under each Round's run-in and banner, 1.2 s under Hajime, 2.5 s under the Sudden death stinger, 3 s under a Round win, 1.5 s under a Draw, and 1.8 s under the splat gag (half as deep for the small corner one).
+- **The Giant AI** (`track_for()`, called with every snapshot; any missing file falls back to the Boss's Arena track, `volcano_rim`, and the fanfare): `ai_speech` during the countdown (its speech), then `ai_phase1`-`3` following its phase (snapshot `boss[10]`), and `ai_desperation` once its health is at or below 10 % (`AI_DESPERATION_AT`). The theme kicks in over 0.25 s when the speech ends. A phase change crossfades over one bar (1.5 s) and starts the next loop **at the same playback position** (they share length and bar roots); desperation starts on the same beat of its first bar. When the team wins, `ai_victory` plays straight away (0.2 s) instead of the fanfare 3 s later.
 - **Match won:** the Arena track fades out over 0.6 s while `match_win` and the winner's victory jingle play; 3 s later (`VICTORY_DELAY`) the `victory` fanfare plays once. If the Room appears while it still plays, `select` starts when it ends; the Arena is ignored until the next Match starts.
 
 ## Sound effects

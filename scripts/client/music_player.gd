@@ -10,6 +10,11 @@ extends Node
 ## tracks; an Arena track and its Sudden death layer share one
 ## AudioStreamSynchronized, so the layer stays locked to the bar. ducking()
 ## dips the music briefly under banners and the splat gag.
+##
+## Boss Rush against LAO-9000, the Giant AI, has its own music (track_for()):
+## a quiet bed under its opening speech, one loop per phase, an alarm loop in
+## its desperation and a shutdown sting instead of the fanfare. Any of these
+## files missing falls back to the Boss's Arena track and the fanfare.
 
 const BUS := "Music"
 const DIR := "res://assets/audio/music/%s.ogg"
@@ -32,6 +37,28 @@ const DUCK_RELEASE := 0.9     ## seconds to come back
 ## jingle (about 3 s) and plays over the end of the Match into the Room.
 const VICTORY_DELAY := 3.0
 const SILENT := 0.0001        ## linear gain treated as silence (-80 dB)
+
+## The Giant AI's tracks (all 160 BPM, D yu). The phase loops share their
+## length and bar roots, so a phase change starts the next loop at the same
+## playback position; the desperation loop starts on the same beat of its
+## first bar.
+const AI_BOSS := "ai"                   ## the Giant AI's Boss kind
+const AI_PREFIX := "ai_"
+const AI_SPEECH := "ai_speech"          ## under its opening speech (the countdown)
+const AI_PHASE := "ai_phase%d"          ## phases 1-3
+const AI_DESPERATION := "ai_desperation"
+const AI_VICTORY := "ai_victory"        ## once, as it shuts down (the team won)
+const AI_BAR := 1.5                     ## seconds per bar (4 beats at 160 BPM)
+const AI_SWITCH_FADE := 1.5             ## a phase change crossfades over one bar
+const AI_THEME_IN := 0.25               ## the main theme kicks in after the speech
+const AI_VICTORY_DELAY := 0.2           ## the sting starts with the shutdown itself
+## Its desperation music plays below this share of its health.
+const AI_DESPERATION_AT := 0.1
+## Indices in the Boss snapshot (Boss.to_snapshot, AiBoss.to_snapshot).
+const SNAP_ACT := 5
+const SNAP_HEALTH := 7
+const SNAP_MAX_HEALTH := 8
+const SNAP_AI_PHASE := 10
 
 
 ## One playing track: its player, its fade and its Sudden death layer's level.
@@ -121,19 +148,47 @@ func arena(arena_id: String, sudden_death: bool) -> void:
 		d.layer_rate = 1.0 / (LAYER_IN if sudden_death else LAYER_OUT)
 
 
+## The track to play for a Match snapshot: the Arena's (`base`), except in
+## the Giant AI's Boss Rush: its speech bed during the countdown (the speech),
+## then its phase's loop, and the desperation loop once its health is below
+## AI_DESPERATION_AT. A missing file falls back to the next one down.
+func track_for(base: String, data: Dictionary) -> String:
+	var boss: Array = data.get("boss", [])
+	if boss.size() <= SNAP_AI_PHASE or String(boss[0]) != AI_BOSS:
+		return base
+	if int(data.get("ph", RoundSim.Phase.FIGHT)) == RoundSim.Phase.COUNTDOWN:
+		return AI_SPEECH if _has(AI_SPEECH) else base
+	var playing := _decks[_front].track
+	if int(boss[SNAP_ACT]) == AiBoss.Act.DEFEATED and playing.begins_with(AI_PREFIX):
+		return playing  # shut down: keep what plays until victory() fades it
+	var track := AI_PHASE % clampi(int(boss[SNAP_AI_PHASE]), 1, 3)
+	if not _has(track):
+		track = base
+	var low := float(boss[SNAP_HEALTH]) <= float(boss[SNAP_MAX_HEALTH]) * AI_DESPERATION_AT
+	if low and _has(AI_DESPERATION):
+		track = AI_DESPERATION
+	return track
+
+
 ## A Match was won: the Arena track fades out and, after the stinger and the
-## winner's jingle, the victory fanfare plays.
+## winner's jingle, the victory fanfare plays. After the Giant AI's music its
+## shutdown sting plays instead, straight away.
 func victory() -> void:
 	if _victory_lock:
 		return
+	var sting := VICTORY_TRACK
+	var delay := VICTORY_DELAY
+	if _decks[_front].track.begins_with(AI_PREFIX) and _has(AI_VICTORY):
+		sting = AI_VICTORY
+		delay = AI_VICTORY_DELAY
 	_victory_lock = true
 	_after_victory = ""
 	_fade_out_all(0.6)
 	_victory_token += 1
 	var token := _victory_token
-	get_tree().create_timer(VICTORY_DELAY).timeout.connect(func() -> void:
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
 		if token == _victory_token and _victory_lock:
-			var s := _load(VICTORY_TRACK, false)
+			var s := _load(sting, false)
 			if s != null:
 				_sting.stream = s
 				_sting.play()
@@ -155,19 +210,28 @@ func play(track: String) -> void:
 	var stream := _stream(track)
 	if stream == null:
 		return
-	_fade_out_all(CROSSFADE)
+	var fade_in := CROSSFADE
+	var fade_out := CROSSFADE
+	var from := 0.0
+	if _on_ai_grid(cur.track) and _on_ai_grid(track) and cur.player.playing:
+		fade_in = AI_SWITCH_FADE  # a phase change: carry on from the same beat
+		fade_out = AI_SWITCH_FADE
+		from = _ai_position(cur, stream)
+	elif cur.track == AI_SPEECH and _on_ai_grid(track):
+		fade_in = AI_THEME_IN  # the speech is over: the theme kicks in
+	_fade_out_all(fade_out)
 	_front = 1 - _front
 	var d := _decks[_front]
 	d.track = track
 	d.player.stream = stream
 	d.gain = SILENT
 	d.target = 1.0
-	d.rate = 1.0 / CROSSFADE
+	d.rate = 1.0 / fade_in
 	d.layer = 0.0
 	d.layer_target = 0.0
 	d.layer_applied = -1.0
 	d.player.volume_db = linear_to_db(SILENT)
-	d.player.play()
+	d.player.play(from)
 
 
 func stop() -> void:
@@ -238,6 +302,28 @@ func _stream(track: String) -> AudioStream:
 	sync.set_sync_stream_volume(0, 0.0)
 	sync.set_sync_stream_volume(1, linear_to_db(SILENT))
 	return sync
+
+
+func _has(track: String) -> bool:
+	return ResourceLoader.exists(DIR % track)
+
+
+## One of the Giant AI's fight loops (its phases, its desperation).
+func _on_ai_grid(track: String) -> bool:
+	return track.begins_with(AI_PHASE.trim_suffix("%d")) or track == AI_DESPERATION
+
+
+## Where the next AI loop starts so the beat carries on: the same position if
+## it is as long as the one playing (the phases), else the same place in its
+## first bar.
+func _ai_position(cur: Deck, next: AudioStream) -> float:
+	var pos := cur.player.get_playback_position()  # the mixer's cursor: the next mix carries on from here
+	var length := next.get_length()
+	if length <= 0.0:
+		return 0.0
+	if absf(length - cur.player.stream.get_length()) < 0.01:
+		return fmod(pos, length)
+	return fmod(pos, AI_BAR)
 
 
 func _load(track: String, looping: bool) -> AudioStream:
