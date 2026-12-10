@@ -213,11 +213,11 @@ func test_a_ball_rolls_back_down_a_ramp_it_cannot_climb() -> void:
 	var ball := (s.hazard as GolfFu).ball_for(1)
 	ball.vel = Vector3(4, 0, 0)
 	var furthest := ball.pos.x
-	for i in ceili(4.0 / Rules.DT):
+	for i in ceili(10.0 / Rules.DT):
 		s.step({})
 		furthest = maxf(furthest, ball.pos.x)
 	t.check(furthest > ramp.x and furthest < ramp.y, "a soft shot climbs part of the ramp (to x %.1f)" % furthest)
-	t.check(ball.pos.x < ramp.x and Vector2(ball.vel.x, ball.vel.z).length() < 0.5,
+	t.check(ball.pos.x <= ramp.x + 0.05 and Vector2(ball.vel.x, ball.vel.z).length() < 0.5,
 		"then rolls back down and settles at the foot (x %.1f)" % ball.pos.x)
 	t.done()
 

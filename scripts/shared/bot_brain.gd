@@ -59,6 +59,8 @@ var _combo_tick: int = 0
 var _gong_release := 0.72
 var _gong_lane := 0.0
 var _rng := RandomNumberGenerator.new()
+## Golf-Fu: whether this bot held Swing last tick, so each shot is a fresh press.
+var _golf_swing_held := false
 
 
 func _init(seed_value: int = 0) -> void:
@@ -353,18 +355,13 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 			break
 	var shot := ball.direction_to(goal)
 	# Against a rail there is no room to stand behind the ball for a shot away
-	# from it: play along the rail instead (toward the goal's end).
+	# from it: bank it into the rail instead, so it comes off toward the middle.
 	var room := Rules.GOLF_FU_HALF - Vector2.ONE * (me.stat("radius") + 0.1)
 	var stand := ball - shot * 1.2
 	if absf(stand.y) > room.y:
-		shot.y = 0.0
-		if absf(shot.x) < 0.01:
-			shot.x = 1.0 if goal.x >= ball.x else -1.0
-	if absf(stand.x) > room.x:
-		shot.x = 0.0
-		if absf(shot.y) < 0.01:
-			shot.y = 1.0 if goal.y >= ball.y else -1.0
-	shot = shot.normalized()
+		shot = Vector2(1.0 if goal.x >= ball.x else -1.0, signf(ball.y) * 0.6).normalized()
+	elif absf(stand.x) > room.x:
+		shot = Vector2(signf(ball.x) * 0.6, 1.0 if goal.y >= ball.y else -1.0).normalized()
 	var to_ball := ball - at
 	var half_arc := deg_to_rad(Rules.SWING_ARC_DEG * me.mod("swing_arc") * 0.5)
 	var aligned := absf(shot.angle_to(to_ball)) < half_arc - 0.04
@@ -381,8 +378,17 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		var drop := course.ground_height(own_ball.pos) - course.ground_height(Vector3(goal.x, 0, goal.y))
 		var power := clampf(ball.distance_to(goal) / 24.0, 0.3, 0.67) + clampf(climb * 0.2, 0.0, 0.31) \
 			- clampf(drop * 0.06, 0.0, 0.2)
-		f.swing = me.state == Fighter.State.NORMAL if putting else (me.state != Fighter.State.CHARGING or me.charge < power)
+		# Never let go at the halfway mark: that fires the projectile instead.
+		if absf(power - Rules.PROJECTILE_CHARGE) < 0.1:
+			power = Rules.PROJECTILE_CHARGE + (0.1 if power >= Rules.PROJECTILE_CHARGE else -0.1)
+		if me.state == Fighter.State.CHARGING:
+			f.swing = me.charge < power and not putting
+		else:
+			# A fresh press each time: let go for a tick after anything else.
+			f.swing = me.state == Fighter.State.NORMAL and not _golf_swing_held
+		_golf_swing_held = f.swing
 		return
+	_golf_swing_held = false
 	var behind := ball - shot * 1.5
 	if to_ball.dot(shot) < 0.1 and to_ball.length() < 2.8:
 		var across := Vector2(-shot.y, shot.x)
