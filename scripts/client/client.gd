@@ -39,7 +39,14 @@ const GONG_CAMERA_FOV := 32.5
 ## GONG_CAM_PAD_NEAR on the near side. With the ball within GONG_CAM_GONG_NEAR
 ## m of an end, that gong is framed too.
 ## GONG_CAM_ZOOM_OUT: how much further back than a tight fit it always sits.
+## It comes nearer than GONG_CAM_NEAR, down to GONG_CAM_PACKED, only when the
+## ball and every fighter are packed together: easing in as their spread (the
+## longer side of the box round them, m) shrinks from GONG_CAM_LOOSE to
+## GONG_CAM_TIGHT.
 const GONG_CAM_NEAR := 40.0
+const GONG_CAM_PACKED := 35.0
+const GONG_CAM_LOOSE := 9.0
+const GONG_CAM_TIGHT := 5.0
 const GONG_CAM_FAR := 62.0
 const GONG_CAM_ZOOM_OUT := 1.2
 const GONG_CAM_PAD := 5.0
@@ -1650,11 +1657,13 @@ func _frame_pitch() -> void:
 		hi = half
 	lo -= Vector2(GONG_CAM_PAD, GONG_CAM_PAD_FAR)
 	hi += Vector2(GONG_CAM_PAD, GONG_CAM_PAD_NEAR)
+	var spread := maxf(hi.x - lo.x, hi.y - lo.y)
 	var aspect := maxf(0.1, get_viewport().get_visible_rect().size.aspect())
 	var tan_v := tan(deg_to_rad(_cam_fov) * 0.5)
 	var tilt := GONG_CAMERA_POS.normalized().y  # the ground's depth shows foreshortened by this
 	var fit := maxf((hi.x - lo.x) * 0.5 / (tan_v * aspect), (hi.y - lo.y) * 0.5 * tilt / tan_v)
-	var distance := clampf(fit * GONG_CAM_ZOOM_OUT, GONG_CAM_NEAR, GONG_CAM_FAR)
+	var nearest := lerpf(GONG_CAM_PACKED, GONG_CAM_NEAR, smoothstep(GONG_CAM_TIGHT, GONG_CAM_LOOSE, spread))
+	var distance := clampf(fit * GONG_CAM_ZOOM_OUT, nearest, GONG_CAM_FAR)
 	var middle := (lo + hi) * 0.5
 	var look := Vector3(middle.x, 0.0, middle.y)
 	var blend := 1.0 - exp(-GONG_CAM_EASE * _anim_dt)
