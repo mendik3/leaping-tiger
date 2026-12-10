@@ -67,9 +67,14 @@ func set_state(boss: Array, pool: int) -> void:
 	_health = h
 	var act := int(boss[5])
 	if kind == "ai":
-		_stunned = act == AiBoss.Act.OVERHEAT
+		_stunned = act == AiBoss.Act.OVERHEAT or act == AiBoss.Act.POWER_OUT
 		_defeated = act == AiBoss.Act.DEFEATED or h <= 0.0
-		_call = "OVERHEATED  ·  STRIKE NOW!"
+		_call = "POWER OUT  ·  STRIKE NOW!" if act == AiBoss.Act.POWER_OUT else "OVERHEATED  ·  STRIKE NOW!"
+		var panic := float(boss[25]) if boss.size() > 25 else 0.0
+		if panic > 0.0 and not _stunned and not _defeated:
+			# Its Desperation: a countdown to its backup, its guard cracked.
+			_stunned = true
+			_call = "PANIC  ·  %d s TO BACKUP  ·  FINISH IT!" % ceili(panic)
 		_phase = int(boss[10]) if boss.size() > 10 else 0
 		_title += "  ·  PHASE %d" % _phase
 	else:

@@ -21,6 +21,30 @@ const SCREEN_TEXT := ["$ uptime\n 9001 days", "$ whoami\n everyone's\n assistant
 	"$ top\n LAO  99.9%", "ERROR: break\n not found", "$ cat todo.txt\n everything"]
 
 var _radius := 18.0
+## Phase 2 and 3 (ServerShrine): a dark hole over each deleted tile, a
+## glitching overlay on each one about to go, slabs falling away, and the
+## firewalls as standing curtains of fire.
+var _tiles: Array[MeshInstance3D] = []
+var _tile_mats: Array[StandardMaterial3D] = []
+var _tile_was := PackedInt32Array()
+var _falling: Array[Dictionary] = []  ## {"node", "vel", "spin"}
+var _walls: Array[MeshInstance3D] = []
+var _wall_mat: ShaderMaterial
+const FIRE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float rise = 1.0;
+uniform float solid = 1.0;
+void fragment() {
+	float h = UV.y;
+	float bricks = step(0.12, fract(UV.x * 1.4 + step(0.5, fract(h * 4.0)) * 0.5)) * step(0.1, fract(h * 4.0));
+	float flame = 0.6 + 0.4 * sin(UV.x * 9.0 + TIME * 7.0 + h * 5.0);
+	vec3 col = mix(vec3(1.6, 0.25, 0.05), vec3(2.2, 1.1, 0.2), bricks * 0.6) * flame;
+	float fade = smoothstep(1.0, 0.2, h) * step(h, rise);
+	ALBEDO = col;
+	ALPHA = clamp(fade * mix(0.35, 0.85, solid) * (0.55 + 0.45 * bricks), 0.0, 1.0);
+}
+"""
 var _rings: Array[StandardMaterial3D] = []
 var _screens: Array[Label3D] = []
 var _time := 0.0
@@ -37,6 +61,7 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_make_glow_rings()
 	_make_screens()
 	_make_cables()
+	_make_tiles()
 	_bake_floor(top)
 
 
@@ -134,8 +159,120 @@ func _make_cables() -> void:
 		ModelKit.chain(self, cable if i % 3 != 0 else vine, pts, 0.1, 0.07)
 
 
-func update_view(_hazard: Hazard, _fight_time: float, arena_radius: float, delta: float) -> void:
+## One flat sector per outer tile (ServerShrine), hidden until it is deleted.
+func _make_tiles() -> void:
+	var n := Rules.AI_TILE_COUNT
+	_tile_was.resize(n)
+	for k in n:
+		var a0 := TAU * float(k) / float(n)
+		var a1 := TAU * float(k + 1) / float(n)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var segs := 8
+		for q in segs:
+			var u0 := lerpf(a0, a1, float(q) / segs)
+			var u1 := lerpf(a0, a1, float(q + 1) / segs)
+			var i0 := Vector3(cos(u0), 0, sin(u0)) * Rules.AI_TILE_INNER
+			var o0 := Vector3(cos(u0), 0, sin(u0)) * (_radius + 0.6)
+			var i1 := Vector3(cos(u1), 0, sin(u1)) * Rules.AI_TILE_INNER
+			var o1 := Vector3(cos(u1), 0, sin(u1)) * (_radius + 0.6)
+			for v: Vector3 in [i0, o0, o1, i0, o1, i1]:
+				st.add_vertex(v)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = m
+		mi.position.y = 0.03
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		add_child(mi)
+		_tiles.append(mi)
+		_tile_mats.append(m)
+	var sh := Shader.new()
+	sh.code = FIRE_SHADER
+	_wall_mat = ShaderMaterial.new()
+	_wall_mat.shader = sh
+
+
+func _update_tiles(hz: ServerShrine, delta: float) -> void:
+	for k in mini(_tiles.size(), hz.tile_state.size()):
+		var st := hz.tile_state[k]
+		var m := _tile_mats[k]
+		_tiles[k].visible = st != ServerShrine.Tile.FLOOR
+		if st == ServerShrine.Tile.WARN:
+			# Glitching: magenta and jade flicker, faster as it nears the end.
+			var left := hz.tile_warn[k]
+			var rate := lerpf(22.0, 6.0, clampf(left / Rules.AI_TILE_WARN, 0.0, 1.0))
+			var on := sin(_time * rate + float(k)) > 0.0
+			m.albedo_color = Color(1.0, 0.2, 0.6, 0.55) if on else Color(0.3, 1.0, 0.7, 0.25)
+		elif st == ServerShrine.Tile.GONE:
+			m.albedo_color = Color("040808")
+			if _tile_was[k] != ServerShrine.Tile.GONE:
+				_drop_slabs(k)
+		_tile_was[k] = st
+	for i in range(_falling.size() - 1, -1, -1):
+		var f: Dictionary = _falling[i]
+		var n: Node3D = f["node"]
+		var v: Vector3 = f["vel"]
+		v.y -= 14.0 * delta
+		f["vel"] = v
+		n.position += v * delta
+		n.rotation += (f["spin"] as Vector3) * delta
+		if n.position.y < -30.0:
+			n.queue_free()
+			_falling.remove_at(i)
+
+
+## A deleted tile's stones fall away into the mist.
+func _drop_slabs(k: int) -> void:
+	var stone := _mat(Color("2b3332"))
+	var span := TAU / float(Rules.AI_TILE_COUNT)
+	for q in 5:
+		var a := span * (float(k) + (float(q) + 0.5) / 5.0)
+		var r := lerpf(Rules.AI_TILE_INNER + 0.8, _radius - 0.8, fmod(float(q) * 0.37, 1.0))
+		var n := MeshInstance3D.new()
+		n.mesh = ModelKit.box(Vector3(1.8, 0.5, 1.6))
+		n.material_override = stone
+		n.position = Vector3(cos(a) * r, -0.25, sin(a) * r)
+		add_child(n)
+		_falling.append({"node": n, "vel": Vector3(cos(a), 0.5 + 0.3 * q, sin(a)) * 1.5,
+			"spin": Vector3(0.8 + q * 0.3, 0.4, 0.6 - q * 0.2)})
+
+
+## Firewalls: curtains of fire bricks along their lines, rising first.
+func _update_firewalls(hz: ServerShrine) -> void:
+	var n := hz.fire_x.size()
+	while _walls.size() < n:
+		var mi := MeshInstance3D.new()
+		mi.material_override = _wall_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_walls.append(mi)
+	var rise := 1.0 if hz.fire_warn <= 0.0 else clampf(1.0 - hz.fire_warn / Rules.AI_FIREWALL_WARN, 0.05, 0.6)
+	_wall_mat.set_shader_parameter("rise", rise)
+	_wall_mat.set_shader_parameter("solid", 1.0 if hz.firewalls_solid() else 0.0)
+	for i in _walls.size():
+		_walls[i].visible = i < n
+		if i >= n:
+			continue
+		var x := hz.fire_x[i]
+		var z0 := -sqrt(maxf(Rules.AI_SCREENS_RADIUS * Rules.AI_SCREENS_RADIUS - x * x, 0.0))
+		var z1 := sqrt(maxf(_radius * _radius - x * x, 0.0))
+		var quad := QuadMesh.new()
+		quad.size = Vector2(z1 - z0, 2.4)
+		_walls[i].mesh = quad
+		_walls[i].position = Vector3(x, 1.2, (z0 + z1) * 0.5)
+		_walls[i].rotation.y = PI / 2
+
+
+func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta: float) -> void:
 	_time += delta
+	if hazard is ServerShrine:
+		_update_tiles(hazard as ServerShrine, delta)
+		_update_firewalls(hazard as ServerShrine)
 	_kerb.scale = Vector3.ONE * clampf(arena_radius / _radius, 0.0, 1.0)
 	for i in _rings.size():
 		_rings[i].albedo_color.a = 0.22 + 0.12 * sin(_time * 0.8 + float(i) * 1.7)
@@ -175,7 +312,7 @@ func paint_floor(art: FloorArt) -> void:
 	var trace := art.ink(Color("4fd6a0"), 0.13)
 	var via := art.ink(Color("7dffb5"), 0.2)
 	for i in 14:
-		var p := Rules.AI_START + Vector2(art.rng.randf_range(-2.5, 2.5), 1.0)
+		var p := AiBoss.face_floor() + Vector2(art.rng.randf_range(-6.0, 6.0), 1.0)
 		var dir := Vector2(art.rng.randf_range(-1.0, 1.0), 1.0).normalized()
 		for seg in 5:
 			var seg_len := art.rng.randf_range(2.0, 5.0)

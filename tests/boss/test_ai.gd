@@ -80,7 +80,7 @@ func test_boss_rush_picks_the_ai_in_the_room() -> void:
 		"on the Jade Server Shrine (radius %.1f)" % s.arena_radius)
 	t.check(s.arena_radius > float(Rules.BOSSES["boar"]["radius"]), "bigger than the boar's Shrine")
 	var snap := m.snapshot(1)
-	t.check((snap["boss"] as Array).size() == 20 and String((snap["boss"] as Array)[0]) == "ai",
+	t.check((snap["boss"] as Array).size() == AiBossView.SNAP_SIZE and String((snap["boss"] as Array)[0]) == "ai",
 		"the snapshot carries the AI, its shots and sweeps")
 	t.check(Room.match_from({"entries": [{"id": 1, "animal": "panda"}], "arena": "random", "twists": false,
 		"teams": false, "seed": 1, "mode": Rules.MODE_BOSS_RUSH}).boss_id == Rules.BOSS_ORDER[0],
@@ -331,7 +331,7 @@ func test_sweeps_spare_the_gap_and_hit_once() -> void:
 	lai.begin_pattern(l, AiBoss.Pattern.LOAD)
 	var bar: Dictionary = lai.sweeps[0]
 	var band: PackedFloat32Array = bar["gaps"]
-	band[0] = 16.5  # beyond both fighters
+	band[0] = 24.0  # beyond both fighters
 	bar["gaps"] = band
 	evs = run_held(l, int(8.0 / Rules.DT))
 	hits = Kit.of(evs, "ai_sweep_hit")
@@ -343,7 +343,7 @@ func test_sweeps_spare_the_gap_and_hit_once() -> void:
 
 func test_overheat_is_the_opening() -> void:
 	print("ai: strikes barely scratch it, until it Overheats; then it Reboots and fires again")
-	var s := ai_sim([Vector3(0, 0, -11 + Rules.AI_HIT_RADIUS + 1.0)])
+	var s := ai_sim([Vector3(0, 0, -Rules.AI_SCREENS_RADIUS + 1.6)])
 	var ai := ai_of(s)
 	var f: Fighter = s.fighters[1]
 	f.facing = Vector2(0, -1)
@@ -449,11 +449,19 @@ func test_team_wins_when_the_ai_is_defeated() -> void:
 	ai.health = 5.0
 	ai.take_damage(s, s.fighters[1], 1000.0)
 	t.check(ai.is_defeated() and ai.shot_count() == 0 and ai.sweeps.is_empty(), "Defeated: every shot gone")
+	t.check(Kit.of(s.events, "ai_shutdown").size() == 1, "its shutdown starts")
 	var evs: Array = []
-	for k in 10:
+	var ticks := 0
+	while m.boss_result == "" and ticks < 600:
 		m.step({})
 		evs.append_array(m.events)
-	t.check(m.boss_result == "won" and not Kit.of(evs, "win").is_empty(), "the team wins")
+		ticks += 1
+		if ticks == 30:
+			t.check(m.sim.phase == RoundSim.Phase.FIGHT and Kit.of(evs, "win").is_empty(), "the Round waits for it")
+	var took := float(ticks) * Rules.DT
+	t.check(m.boss_result == "won" and not Kit.of(evs, "win").is_empty(), "then the team wins")
+	t.check(took >= Rules.AI_SHUTDOWN_TIME - 0.1 and took <= Rules.AI_SHUTDOWN_TIME + 0.5 and Rules.AI_SHUTDOWN_TIME >= 4.0
+		and Rules.AI_SHUTDOWN_TIME <= 6.0, "after its %.1f s shutdown" % took)
 	t.done()
 
 
@@ -482,8 +490,24 @@ func test_its_body_is_solid() -> void:
 	var s := ai_sim([Vector3(0, 0, -5)])
 	var f: Fighter = s.fighters[1]
 	run(s, 90, {1: Kit.frame(Vector2(0, -1), Vector2(0, -1))})
-	var d := Vector2(f.pos.x, f.pos.z).distance_to(Rules.AI_START)
-	t.check(d >= Rules.AI_BODY_RADIUS + f.stat("radius") - 0.05, "it stops at its body (%.2f m from its centre)" % d)
+	var d := Vector2(f.pos.x, f.pos.z).length()
+	t.check(d <= Rules.AI_SCREENS_RADIUS - f.stat("radius") + 0.05, "it stops at its screen wall (%.2f m out)" % d)
+	# Walking along it, round its end and into its side: still kept out.
+	for dir: Vector2 in [Vector2(1, 0), Vector2(-1, 0)]:
+		var w := ai_sim([Vector3(dir.x * 6.0, 0, -10.5)])
+		var g: Fighter = w.fighters[1]
+		var inside := 0
+		for k in 240:
+			w.step({1: Kit.frame((dir + Vector2(0, -0.8)).normalized(), dir)})
+			if AiBoss.in_wall(Vector2(g.pos.x, g.pos.z), g.stat("radius") - 0.05):
+				inside += 1
+		t.check(inside == 0, "walking into it along its face and round its end, never inside it (%s)" % str(g.pos))
+	# Knocked hard into it: it stops there, never through.
+	var k2 := ai_sim([Vector3(0, 0, -9.0)])
+	var h: Fighter = k2.fighters[1]
+	h.launch(Vector3(0, 1.0, -25.0))
+	run(k2, 40)
+	t.check(Vector2(h.pos.x, h.pos.z).length() < Rules.AI_SCREENS_RADIUS and h.is_in(), "a launch into it stops at it")
 	t.done()
 
 
@@ -563,6 +587,16 @@ func test_bots_take_on_the_ai() -> void:
 	t.check(full >= 5, "and strike it while it Overheats")
 	t.check(shot_hits * 3 < shots, "most shots miss them (they get out of the way)")
 	t.check(ai.health < ai.max_health * 0.85, "they wear it down")
+	var unplugs := Kit.of(evs, "ai_unplug").size()
+	var outs := Kit.of(evs, "ai_power_out").size()
+	var parts := Kit.of(evs, "ai_part_hit").size()
+	var closed := Kit.of(evs, "ai_ad_close").size()
+	var ads := Kit.of(evs, "ai_ads").size()
+	print("    plugs pulled %d, power outs %d, Part hits %d (%d broken), ads %d popped / %d closed" % [unplugs, outs, parts,
+		Kit.of(evs, "ai_part_break").size(), ads, closed])
+	t.check(unplugs >= 2 and outs >= 1, "one bot pulls its plugs while another covers: its power goes out")
+	t.check(parts >= 3, "a bot strikes its Parts")
+	t.check(ads == 0 or closed >= 1, "they close its ads")
 	t.done()
 
 
@@ -759,9 +793,9 @@ func test_faster_shots_leave_room() -> void:
 	var step := deg_to_rad(Rules.AI_FAN_SPREAD_DEG) / float(Rules.AI_FAN_SHOTS - 1)
 	var between := 2.0 * Rules.AI_BOT_RANGE * sin(step * 0.5) - 2.0 * Rules.AI_GLYPH_RADIUS
 	t.check(between >= 2.0 * float(medium["radius"]), "a fan leaves %.2f m between glyphs at %.0f m" % [between, Rules.AI_BOT_RANGE])
-	var volley := Rules.AI_VOLLEY_LOCK * Rules.AI_PHASE_TELEGRAPH[2] + (Rules.AI_BOT_RANGE - Rules.AI_MUZZLE) / (Rules.AI_COMMAND_SPEED * top)
+	var volley := Rules.AI_VOLLEY_LOCK * Rules.AI_PHASE_TELEGRAPH[2] + (Rules.AI_BOT_RANGE - Rules.AI_MUZZLE_OUT) / (Rules.AI_COMMAND_SPEED * top)
 	t.check(volley * hs >= Rules.AI_COMMAND_RADIUS + hr + 0.3, "a heavy fighter steps out of a locked volley (%.2f s)" % volley)
-	var wall_at := Rules.AI_WALL_TELEGRAPH * Rules.AI_PHASE_TELEGRAPH[2] + (Rules.AI_BOT_RANGE - Rules.AI_BODY_RADIUS
+	var wall_at := Rules.AI_WALL_TELEGRAPH * Rules.AI_PHASE_TELEGRAPH[2] + (Rules.AI_BOT_RANGE
 		- hr) / (Rules.AI_WALL_SPEED * top)
 	t.check(wall_at >= 2.6, "the wall reaches a fighter %.0f m out after %.1f s, time to find a lane" % [Rules.AI_BOT_RANGE, wall_at])
 	# In the simulation: a Dodge through a phase 3 scan line.

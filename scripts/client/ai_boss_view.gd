@@ -1,23 +1,26 @@
 class_name AiBossView
 extends BossView
-## How LAO-9000, the Giant AI, looks (client only, look only; ADR 0014, ADR 0015).
-## Draws the snapshot's "boss" array (AiBoss.to_snapshot):
+## How LAO-9000, the Giant AI, looks (client only, look only; ADR 0014, 0015,
+## 0016). Draws the snapshot's "boss" array (AiBoss.to_snapshot), in arena
+## coordinates (this node stays at the origin):
 ##
-## - its code model (AiBossModel), the face on its screen following what it
-##   does, a blue screen while it Overheats;
+## - its screen wall (AiWallModel: the .glb if there is one, else the code
+##   model), the face across its middle screens following what it does, a blue
+##   screen while it Overheats, NO SIGNAL while its power is out, a blue-screen
+##   countdown in its Desperation, its shutdown once Defeated;
+## - its Parts: cracks as they are hurt, sparks and smoke once broken;
 ## - above it, its terminal: the command for the coming Pattern typed out
 ##   through the Telegraph, so every Pattern is named before it fires;
-## - on the floor, every Telegraph: the fan's rays, the volley's lanes, lock
-##   rings on every fighter it locks on to, and each sweep's start line with
-##   its gaps and the safe corridor they will sweep along;
-## - its shots (AiShotFx): glowing orbs at chest height with halos, trails
-##   and their glyph, command or ">_" cursor riding above, over a ring on the
-##   floor exactly their size in the rules (so where they hit reads from
-##   above), jade-white once Parried back; muzzle flashes, hit sparks;
-## - its sweeps: a scan line or loading bar as a laser with a white-hot core,
-##   a soft bloom and a shimmering scanline curtain; the wall of output as
-##   dark panels of glowing text with hot edges, gaps left open;
-## - its Interludes: the phase Taunt typed on its screen and its terminal.
+## - on the floor, every Telegraph: the fan's rays, the volley's lanes from its
+##   side screens, lock rings on every fighter it locks on to, each sweep's
+##   start line with its gaps and the safe corridor they sweep along, where its
+##   ads will pop up, and each fighter's Ctrl+Z ghost;
+## - its shots (AiShotFx) and sweeps, as before;
+## - its power cables running across the floor to the plugs, glowing while
+##   plugged in, a ring filling as a fighter pulls one, the plug lying beside
+##   its socket, sparking, once pulled;
+## - its pop-up ads: garish windows floating over the arena, hiding what is
+##   under them, each with its [X] and a ring on the floor under it to strike.
 ##
 ## Readability first: shots and lasers are hot, light colours with dark
 ## outlines over the shrine's dark slate floor; safe places are jade.
@@ -31,6 +34,8 @@ const COMMANDS := {
 	AiBoss.Pattern.WALL: "cat /dev/everything",
 	AiBoss.Pattern.LOAD: "install patience.exe",
 	AiBoss.Pattern.LOCK: "sudo lock --all",
+	AiBoss.Pattern.ADS: "popup --spam --all",
+	AiBoss.Pattern.UNDO: "Ctrl+Z",
 }
 ## What a shot shows, by kind.
 const WALL_LINES := ["Segmentation fault (core dumped)", "npm WARN deprecated everything@1.0",
@@ -38,11 +43,22 @@ const WALL_LINES := ["Segmentation fault (core dumped)", "npm WARN deprecated ev
 	"Traceback (most recent call last):", "404: day off not found", "rm: cannot remove 'you': Busy",
 	"[OK] Started overtime.service", "undefined is not a function", "panic: too much work",
 	"git push --force (again)"]
+## Its pop-up ads: [headline, small print, background, ink].
+const ADS := [
+	["HOT SINGLE SERVERS\nIN YOUR AREA", "click to meet them", Color("ff5fa2"), Color("2a0614")],
+	["DOWNLOAD MORE RAM\nFREE!!!", "100% legit", Color("ffd43a"), Color("2b1d00")],
+	["YOU WON A FREE\nDUMPLING!", "claim within 0.5 s", Color("6ef0ff"), Color("00222b")],
+	["1 WEIRD TRICK\nTO PARRY", "masters hate it", Color("b388ff"), Color("170033")],
+	["CLOUD STORAGE\n99% OFF", "your floor not included", Color("9dff6a"), Color("102b00")],
+	["LAO PREMIUM\nNO MORE ADS*", "*more ads", Color("ff9a3c"), Color("2b1100")],
+]
+const AD_Y := 3.3  ## how high its ads float (m), over the fighters' heads
 const GLYPH_COL := Color(1.0, 0.86, 0.28)
 const COMMAND_COL := Color(1.0, 0.45, 0.22)
 const LOCK_COL := Color(1.0, 0.18, 0.32)
 const LASER := Color(2.6, 0.32, 0.8, 0.95)
 const WALL_EDGE := Color(2.6, 0.85, 0.22, 0.95)
+const UNDO_COL := Color(0.55, 0.75, 1.0)
 ## A laser's core and glow (additive, scanlines rolling along it).
 const BEAM_SHADER := """
 shader_type spatial;
@@ -74,7 +90,7 @@ const WARN := Color(1.0, 0.55, 0.3)
 ## Fighters' drawn positions this frame (id -> Vector3), for the lock rings;
 ## the client fills it in (set_fighters).
 var fighters_at: Dictionary = {}
-var _ai: AiBossModel
+var _ai: AiWallModel
 var _ground: ImmediateMesh
 var _curtain: ImmediateMesh
 var _beams: ImmediateMesh
@@ -86,6 +102,15 @@ var _prompt: Label3D
 var _hurt := 0.0
 var _last_act := -1
 var _radius := 18.0
+var _cables: Array[StandardMaterial3D] = []  ## each plug's cable, glowing while plugged in
+var _plug_heads: Array[Node3D] = []
+var _plug_was := PackedFloat32Array()
+var _ads: Dictionary = {}        ## ad serial -> its window (Node3D)
+var _ghosts: Array[MeshInstance3D] = []
+var _ghost_mat: StandardMaterial3D
+var _dark_seen := 0              ## screens gone dark so far in its shutdown
+var _smoke_at := 0.0
+var _parts_hp := PackedFloat32Array()
 
 
 func _build() -> void:
@@ -94,13 +119,13 @@ func _build() -> void:
 	_body = Node3D.new()
 	add_child(_body)
 	_flash_mat = StandardMaterial3D.new()
-	_ai = AiBossModel.new()
+	_ai = AiWallModel.new()
 	_model = _ai
 	_body.add_child(_ai)
 	_dust_mat = StandardMaterial3D.new()
 	_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_dust_mat.albedo_color = Color(0.75, 0.78, 0.8, 0.5)
+	_dust_mat.albedo_color = Color(0.32, 0.34, 0.36, 0.55)
 	_wood_mat = ModelKit.mat(Color("ffd76a"))
 	_ground = ImmediateMesh.new()
 	add_child(_layer(_ground, 0.0))
@@ -120,8 +145,54 @@ func _build() -> void:
 	_prompt.outline_size = 22
 	_prompt.no_depth_test = true
 	_prompt.render_priority = 3
-	_prompt.position = Vector3(0, 6.4, 0)
+	var top := AiBoss.wall_point(0.0, Rules.AI_SCREENS_RADIUS - 1.0)
+	_prompt.position = Vector3(top.x, Rules.AI_SCREENS_HEIGHT + 2.6, top.y)
 	add_child(_prompt)
+	_ghost_mat = StandardMaterial3D.new()
+	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_mat.albedo_color = Color(UNDO_COL, 0.35)
+	_ghost_mat.no_depth_test = true
+	_build_cables()
+
+
+## Its power cables: from a socket at the foot of the wall, snaking over the
+## floor to each plug; the plug a block in a jade-rimmed socket on the floor.
+func _build_cables() -> void:
+	var sock_mat := ModelKit.mat(Color("15181a"))
+	var gold := ModelKit.metal(Color("d9a441"))
+	for k in Rules.AI_PLUGS.size():
+		var p: Vector2 = Rules.AI_PLUGS[k]
+		var from := _ai.socket(k)
+		var to := Vector3(p.x, 0.12, p.y)
+		var pts: Array[Vector3] = []
+		var n := 9
+		var side := Vector3(-(to - from).z, 0, (to - from).x).normalized()
+		for i in n:
+			var f := float(i) / float(n - 1)
+			var q := from.lerp(to, f) + side * sin(f * PI * 2.0 + float(k)) * 0.7 * sin(f * PI)
+			q.y = lerpf(from.y, 0.14, minf(f * 4.0, 1.0))
+			pts.append(q)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("101314")
+		m.emission_enabled = true
+		m.emission = Color("6dffb0")
+		m.emission_energy_multiplier = 0.4
+		_cables.append(m)
+		ModelKit.chain(self, m, pts, 0.16, 0.14)
+		var plate := Node3D.new()
+		plate.position = Vector3(p.x, 0.0, p.y)
+		add_child(plate)
+		ModelKit.part(plate, ModelKit.cyl(0.85, 0.95, 0.12), sock_mat, Vector3(0, 0.06, 0))
+		ModelKit.part(plate, ModelKit.torus(0.78, 0.9), gold, Vector3(0, 0.12, 0))
+		var head := Node3D.new()
+		head.position = Vector3(p.x, 0.0, p.y)
+		add_child(head)
+		ModelKit.part(head, ModelKit.box(Vector3(0.7, 0.5, 0.5)), ModelKit.mat(Color("d9d2bf")), Vector3(0, 0.35, 0))
+		ModelKit.part(head, ModelKit.box(Vector3(0.08, 0.3, 0.08)), gold, Vector3(-0.15, 0.1, 0))
+		ModelKit.part(head, ModelKit.box(Vector3(0.08, 0.3, 0.08)), gold, Vector3(0.15, 0.1, 0))
+		_plug_heads.append(head)
+	_plug_was.resize(Rules.AI_PLUGS.size())
 
 
 ## A drawing layer in world space: unshaded, see-through, vertex-coloured, or
@@ -157,38 +228,52 @@ func set_fighters(at: Dictionary) -> void:
 	fighters_at = at
 
 
+const SNAP_SIZE := 30  ## AiBoss.to_snapshot()'s length
+
+
 func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_time += delta
-	if b.size() < 20:
+	if b.size() < SNAP_SIZE:
 		visible = false
 		return
 	visible = true
-	if a.size() < 20:
+	if a.size() < SNAP_SIZE:
 		a = b
 	var src: Array = b if t > 0.5 else a
 	var act := int(src[5])
 	var act_time := float(src[6])
 	var pattern := int(src[9])
 	var telegraph := maxf(float(src[11]), 0.01)
-	position = Vector3(float(b[1]), 0.0, float(b[2]))
-	var facing := Vector2(float(b[3]), float(b[4]))
-	_body.rotation.y = atan2(-facing.x, -facing.y)
 	_hurt = maxf(0.0, _hurt - delta)
 	_mood(act, act_time, pattern, telegraph, src)
 	_ai.set_version(int(src[10]))
+	_parts_hp = src[20]
+	_ai.set_parts(_parts_hp)
+	_ai.set_countdown(float(src[25]))
 	_ai.tick(delta)
 	_type_prompt(act, act_time, pattern, telegraph, src)
 	_begin_frame()
-	_draw_telegraph(src, act, act_time, pattern, telegraph, facing)
+	_draw_telegraph(src, act, act_time, pattern, telegraph)
 	_draw_sweeps(a, b, t)
 	_shots.draw(a[14], b[14], t, delta)
+	_draw_plugs(src[21], float(src[29]), delta)
+	_draw_ads(src[22], src[23], act, act_time, telegraph, delta)
+	_draw_ghosts(src[24], act_time, telegraph)
 	_end_frame()
 	_update_dust(delta)
+	_part_smoke(delta, act)
 	if act != _last_act and act == AiBoss.Act.OVERHEAT:
-		_puff(position + Vector3(0, 5.0, 0.6), 18, 2.5)
+		_puff(_top_of_wall(), 18, 2.5)
 	if act == AiBoss.Act.OVERHEAT and _rng.randf() < delta * 6.0:
-		_puff(position + Vector3(_rng.randf_range(-2.0, 2.0), 5.2, _rng.randf_range(0.0, 1.5)), 1, 1.0)
+		_puff(_top_of_wall() + Vector3(_rng.randf_range(-4.0, 4.0), 0.0, 0.0), 1, 1.0)
+	if act == AiBoss.Act.DEFEATED:
+		_shutdown(act_time, src)
 	_last_act = act
+
+
+## Above the middle of its wall, for steam and smoke.
+static func _top_of_wall() -> Vector3:
+	return AiWallModel.at(0.0, Rules.AI_SCREENS_RADIUS - 0.5, Rules.AI_SCREENS_HEIGHT + 0.4)
 
 
 func _mood(act: int, act_time: float, pattern: int, telegraph: float, s: Array) -> void:
@@ -205,6 +290,8 @@ func _mood(act: int, act_time: float, pattern: int, telegraph: float, s: Array) 
 			mood = "bsod"
 			heat = 1.0
 			_ai.set_progress(act_time / maxf(float(s[16]), 0.1))
+		AiBoss.Act.POWER_OUT:
+			mood = "power_out"
 		AiBoss.Act.REBOOT:
 			mood = "reboot"
 			heat = 0.4
@@ -214,6 +301,9 @@ func _mood(act: int, act_time: float, pattern: int, telegraph: float, s: Array) 
 		AiBoss.Act.INTERLUDE:
 			mood = "smug" if act_time > 0.4 else "angry"
 			heat = 0.5
+	if float(s[25]) > 0.0 and act in [AiBoss.Act.IDLE, AiBoss.Act.TELEGRAPH, AiBoss.Act.FIRE]:
+		mood = "angry"
+		heat = 0.9
 	if _hurt > 0.0 and act in [AiBoss.Act.IDLE, AiBoss.Act.TELEGRAPH, AiBoss.Act.FIRE]:
 		mood = "hurt"
 	_ai.set_mood(mood)
@@ -239,7 +329,7 @@ func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, s: 
 		AiBoss.Act.TELEGRAPH:
 			var n := int(ceilf(float(cmd.length()) * clampf(act_time / (telegraph * 0.7), 0.0, 1.0)))
 			text = "> " + cmd.substr(0, n) + ("_" if n < cmd.length() or int(_time * 4.0) % 2 == 0 else " ")
-			col = AiScreen.ANGRY if AiBoss.is_big(pattern) else AiScreen.PHOSPHOR
+			col = AiScreen.ANGRY if AiBoss.is_big(pattern) else (UNDO_COL if pattern == AiBoss.Pattern.UNDO else AiScreen.PHOSPHOR)
 			_ai.set_prompt(cmd, n)
 		AiBoss.Act.FIRE:
 			text = "> " + cmd
@@ -248,12 +338,15 @@ func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, s: 
 		AiBoss.Act.OVERHEAT:
 			text = "SYSTEM OVERHEATED: STRIKE NOW!"
 			col = Color(1.0, 0.85, 0.3)
+		AiBoss.Act.POWER_OUT:
+			text = "POWER LOST: STRIKE NOW!"
+			col = Color(1.0, 0.85, 0.3)
 		AiBoss.Act.REBOOT:
 			text = "rebooting..."
 		AiBoss.Act.DEFEATED:
 			text = "> shutdown -h now"
 		AiBoss.Act.INTERLUDE:
-			# Its phase Taunt, typed out on its screen and above it.
+			# Its phase Taunt, typed out on its screens and above it.
 			var said: Array = s[19]
 			var line := Rules.ai_taunt_text(String(said[0]), int(said[1]), String(said[2]), 0)
 			var n := clampi(int(act_time * Rules.AI_TAUNT_CPS), 0, line.length())
@@ -262,9 +355,30 @@ func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, s: 
 			_ai.set_prompt(line, n)
 		_:
 			_ai.set_prompt("", 0)
+	if float(s[25]) > 0.0 and act != AiBoss.Act.POWER_OUT and act != AiBoss.Act.DEFEATED:
+		text = "PANIC.EXE  %02d  " % ceili(float(s[25])) + text
+		col = Color(1.0, 0.85, 0.3) if int(_time * 4.0) % 2 == 0 else Color(0.6, 0.75, 1.0)
 	_prompt.text = text
 	_prompt.modulate = col
-	_prompt.visible = true
+	_prompt.visible = act != AiBoss.Act.DEFEATED or act_time < 1.0
+
+
+## Defeated: its shutdown on the screens (AiScreen), its last words, the
+## screens going dark one by one with a click each, smoke from its roof.
+func _shutdown(t: float, s: Array) -> void:
+	var said: Array = s[19]
+	var words := Rules.ai_taunt_text(String(said[0]), int(said[1]), String(said[2]), 0) if String(said[0]) == "defeat" else ""
+	_ai.set_shutdown(t, words)
+	var dark := 0
+	for c in Rules.AI_SCREEN_COLS:
+		for r in Rules.AI_SCREEN_ROWS:
+			if t >= AiScreen.dark_at(c, r):
+				dark += 1
+	if dark > _dark_seen:
+		_play("ui_click", -6.0, 0.6 + 0.04 * float(dark))
+		_dark_seen = dark
+	if _rng.randf() < 0.1:
+		_puff(_top_of_wall() + Vector3(_rng.randf_range(-6.0, 6.0), 0.0, 0.0), 1, 0.8)
 
 
 # --- Drawing helpers ------------------------------------------------------------
@@ -369,16 +483,14 @@ func _dashes(p0: Vector2, p1: Vector2, w: float, col: Color, dash := 0.8) -> voi
 
 # --- Telegraphs ------------------------------------------------------------------
 
-func _muzzle(facing: Vector2) -> Vector2:
-	return Vector2(position.x, position.z) + facing * Rules.AI_MUZZLE
-
-
-func _draw_telegraph(s: Array, act: int, act_time: float, pattern: int, telegraph: float, facing: Vector2) -> void:
+func _draw_telegraph(s: Array, act: int, act_time: float, pattern: int, telegraph: float) -> void:
+	var facing := Vector2(0, 1)
 	var targets: Array = s[12]
 	var aims: PackedFloat32Array = s[13]
+	var cols: PackedInt32Array = s[27]
 	var k := clampf(act_time / telegraph, 0.0, 1.0) if act == AiBoss.Act.TELEGRAPH else 1.0
 	var showing := act == AiBoss.Act.TELEGRAPH
-	var m := _muzzle(facing)
+	var m := AiBoss.muzzle_at(Rules.AI_SCREEN_COLS / 2)
 	var flicker := 0.75 + 0.25 * sin(_time * 30.0)
 	match pattern:
 		AiBoss.Pattern.FAN:
@@ -402,9 +514,11 @@ func _draw_telegraph(s: Array, act: int, act_time: float, pattern: int, telegrap
 				var locked := act_time >= telegraph - Rules.AI_VOLLEY_LOCK
 				for i in range(0, aims.size() - 1, 2):
 					var d := Vector2(aims[i], aims[i + 1])
+					var from := AiBoss.muzzle_at(cols[i / 2]) if i / 2 < cols.size() else m
 					var col := Color(COMMAND_COL, (0.25 + 0.45 * k) * (flicker if locked else 1.0))
-					_strip(m, m + d * 26.0, Rules.AI_COMMAND_RADIUS * 2.0 + 0.3, Color(COMMAND_COL, 0.12 + 0.12 * k))
-					_dashes(m, m + d * 26.0, 0.12, col)
+					_strip(from, from + d * 30.0, Rules.AI_COMMAND_RADIUS * 2.0 + 0.3, Color(COMMAND_COL, 0.12 + 0.12 * k))
+					_dashes(from, from + d * 30.0, 0.12, col)
+					_ring(from, lerpf(0.4, 1.4, k), 0.14, Color(COMMAND_COL, 0.6))
 		AiBoss.Pattern.LOCK:
 			for id: Variant in targets:
 				if not fighters_at.has(int(id)):
@@ -583,7 +697,7 @@ func _draw_line_sweep(s: Dictionary, labels: int) -> int:
 
 
 func _draw_arc_sweep(s: Dictionary) -> void:
-	var c := Vector2(position.x, position.z)
+	var c := AiBoss.face_floor()
 	var ang := float(s["ang"])
 	var half := float(s["half"])
 	var gaps: PackedFloat32Array = s["gaps"]
@@ -597,7 +711,7 @@ func _draw_arc_sweep(s: Dictionary) -> void:
 	if warn > 0.0:
 		var k := clampf(1.0 - warn / 2.0, 0.0, 1.0)
 		var end := float(s["to"])
-		for sp: Vector2 in _solid_spans(Rules.AI_BODY_RADIUS, far, gaps):
+		for sp: Vector2 in _solid_spans(1.0, far, gaps):
 			_dashes(c + dir * sp.x, c + dir * minf(sp.y, rim), 0.16, Color(WARN, 0.4 + 0.4 * k))
 		for g in range(0, gaps.size() - 1, 2):
 			_ring(c, gaps[g], gaps[g + 1] * 2.0, Color(SAFE, 0.1 + 0.12 * k), minf(ang, end), maxf(ang, end), 0.035)
@@ -610,7 +724,7 @@ func _draw_arc_sweep(s: Dictionary) -> void:
 			_strip(base + dir * 0.5, base + side * 0.9, 0.12, Color(WARN, 0.6 * k))
 			_strip(base - dir * 0.5, base + side * 0.9, 0.12, Color(WARN, 0.6 * k))
 		return
-	for sp: Vector2 in _solid_spans(Rules.AI_BODY_RADIUS, minf(far, rim), gaps):
+	for sp: Vector2 in _solid_spans(1.0, minf(far, rim), gaps):
 		var p0 := c + dir * sp.x
 		var p1 := c + dir * sp.y
 		_beam(p0, p1, half * 2.0 + 0.9, LASER)
@@ -641,30 +755,250 @@ func _label(size: int, col: Color, billboard := true) -> Label3D:
 	return l
 
 
+# --- Plugs, ads, ghosts, Parts ---------------------------------------------------
+
+## Its plugs: the cable glows while plugged in; a ring fills on the floor as
+## a fighter pulls one; pulled, the plug lies beside its socket, sparking, and
+## a ring counts down to it going back in.
+func _draw_plugs(plugs: PackedFloat32Array, locked: float, delta: float) -> void:
+	for k in mini(Rules.AI_PLUGS.size(), plugs.size() / 3):
+		var out := plugs[k * 3]
+		var pull := plugs[k * 3 + 1]
+		var p: Vector2 = Rules.AI_PLUGS[k]
+		var head := _plug_heads[k]
+		var m := _cables[k]
+		if out > 0.0:
+			head.position = Vector3(p.x + 1.0, 0.0, p.y + 0.6)
+			head.rotation = Vector3(0, 0.8, PI * 0.5)
+			m.emission_energy_multiplier = 0.0
+			if _rng.randf() < delta * 5.0:
+				_shots.flash(Vector3(p.x, 0.3, p.y), Color(0.6, 0.9, 1.0), 1.0, 0.18, false, 3.0)
+			# How long until it goes back in.
+			_ring(p, 1.05, 0.08, Color(0.6, 0.8, 1.0, 0.35), -PI * 0.5, -PI * 0.5 + TAU * out / Rules.AI_REPLUG_TIME)
+		else:
+			head.position = Vector3(p.x, 0.0, p.y) + Vector3(0, minf(pull / Rules.AI_UNPLUG_TIME, 1.0) * 0.35, 0)
+			head.rotation = Vector3(0, 0, sin(_time * 40.0) * 0.08 * minf(pull, 1.0))
+			m.emission_energy_multiplier = 0.35 + 0.35 * (0.5 + 0.5 * sin(_time * 4.0 + float(k)))
+			if locked > 0.0:
+				# Locked after a power out: a red ring winding down to when it can be pulled.
+				_ring(p, Rules.AI_PLUG_RADIUS, 0.07, Color(1.0, 0.3, 0.25, 0.4), -PI * 0.5,
+					-PI * 0.5 + TAU * locked / Rules.AI_PLUG_LOCK)
+				continue
+			# A jade ring marks it; it fills as a fighter pulls it.
+			_ring(p, Rules.AI_PLUG_RADIUS, 0.07, Color(SAFE, 0.35 + 0.2 * sin(_time * 3.0)))
+			if pull > 0.0:
+				var f := clampf(pull / Rules.AI_UNPLUG_TIME, 0.0, 1.0)
+				_ring(p, Rules.AI_PLUG_RADIUS + 0.15, 0.22, Color(1.0, 0.9, 0.4, 0.9), -PI * 0.5, -PI * 0.5 + TAU * f)
+		_plug_was[k] = out
+
+
+## Its pop-up ads: each a garish window floating over the arena, with its [X]
+## and a ring on the floor under the [X], where a strike closes it. Where the
+## next ones will pop up flickers on the floor through their Telegraph.
+func _draw_ads(ads: PackedFloat32Array, plan: PackedFloat32Array, act: int, act_time: float, telegraph: float,
+		delta: float) -> void:
+	var seen := {}
+	for i in range(0, ads.size() - 4, 5):
+		var serial := int(ads[i])
+		var c := Vector2(ads[i + 1], ads[i + 2])
+		var left := ads[i + 3]
+		seen[serial] = true
+		var win: Node3D = _ads.get(serial)
+		if win == null:
+			win = _make_ad(int(ads[i + 4]))
+			win.position = Vector3(c.x, AD_Y, c.y)
+			win.scale = Vector3.ONE * 0.15
+			_ads[serial] = win
+		var grow := minf(1.0, win.scale.x + delta * 6.0)
+		win.scale = Vector3.ONE * grow
+		win.visible = true
+		var x := AiBoss.ad_x(c)
+		var hot := 0.6 + 0.4 * sin(_time * 8.0)
+		_ring(x, Rules.AI_AD_X_RADIUS, 0.12, Color(1.0, 0.25, 0.2, 0.9 * hot))
+		_strip(x + Vector2(-0.35, -0.35), x + Vector2(0.35, 0.35), 0.1, Color(1.0, 0.3, 0.25, 0.9))
+		_strip(x + Vector2(-0.35, 0.35), x + Vector2(0.35, -0.35), 0.1, Color(1.0, 0.3, 0.25, 0.9))
+		# Its shadow on the floor, so where it hangs reads from any angle.
+		var hs := Rules.AI_AD_SIZE * 0.5
+		_strip(c - Vector2(hs.x, 0), c + Vector2(hs.x, 0), hs.y * 2.0, Color(0.0, 0.0, 0.0, 0.25), 0.03)
+		if left < 0.6:
+			win.scale = Vector3.ONE * maxf(0.05, left / 0.6)
+	for serial: int in _ads.keys():
+		if not seen.has(serial):
+			var w: Node3D = _ads[serial]
+			_shots.flash(w.position, Color(1.0, 0.95, 0.8), 2.5, 0.25, true, 2.0)
+			w.queue_free()
+			_ads.erase(serial)
+	if act == AiBoss.Act.TELEGRAPH:
+		var k := clampf(act_time / telegraph, 0.0, 1.0)
+		var on := 0.5 + 0.5 * sin(_time * 22.0)
+		for i in range(0, plan.size() - 1, 2):
+			var c := Vector2(plan[i], plan[i + 1])
+			var hs := Rules.AI_AD_SIZE * 0.5
+			var col := Color(1.0, 0.45, 0.8, (0.25 + 0.5 * k) * on)
+			_strip(c + Vector2(-hs.x, -hs.y), c + Vector2(hs.x, -hs.y), 0.12, col)
+			_strip(c + Vector2(-hs.x, hs.y), c + Vector2(hs.x, hs.y), 0.12, col)
+			_strip(c + Vector2(-hs.x, -hs.y), c + Vector2(-hs.x, hs.y), 0.12, col)
+			_strip(c + Vector2(hs.x, -hs.y), c + Vector2(hs.x, hs.y), 0.12, col)
+
+
+## One ad window: a coloured panel tilted toward the camera, a blue title bar
+## with its red [X] in the far right corner, its headline and small print.
+func _make_ad(art: int) -> Node3D:
+	var a: Array = ADS[art % ADS.size()]
+	var win := Node3D.new()
+	win.top_level = true
+	add_child(win)
+	var size := Rules.AI_AD_SIZE
+	var tilt := Node3D.new()
+	tilt.rotation.x = -0.35  # leaning toward the match camera
+	win.add_child(tilt)
+	var back := StandardMaterial3D.new()
+	back.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	back.albedo_color = a[2]
+	ModelKit.part(tilt, ModelKit.box(Vector3(size.x, 0.08, size.y)), back, Vector3.ZERO)
+	var bar := StandardMaterial3D.new()
+	bar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bar.albedo_color = Color("1d4fc4")
+	ModelKit.part(tilt, ModelKit.box(Vector3(size.x, 0.1, 0.6)), bar, Vector3(0, 0.02, -size.y * 0.5 + 0.3))
+	var x_mat := StandardMaterial3D.new()
+	x_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	x_mat.albedo_color = Color("e8332a")
+	var corner := Vector3(size.x * 0.5 - Rules.AI_AD_X_INSET, 0.06, -size.y * 0.5 + 0.3)
+	ModelKit.part(tilt, ModelKit.box(Vector3(0.62, 0.12, 0.5)), x_mat, corner)
+	var lx := _flat_label("X", 64, Color.WHITE)
+	lx.position = corner + Vector3(0, 0.08, 0)
+	tilt.add_child(lx)
+	var title := _flat_label("Advertisement", 30, Color.WHITE)
+	title.position = Vector3(-size.x * 0.5 + 1.2, 0.09, -size.y * 0.5 + 0.3)
+	tilt.add_child(title)
+	var head := _flat_label(String(a[0]), 64, a[3])
+	head.position = Vector3(0, 0.06, 0.1)
+	tilt.add_child(head)
+	var small := _flat_label(String(a[1]), 30, Color(a[3], 0.8))
+	small.position = Vector3(0, 0.06, size.y * 0.5 - 0.45)
+	tilt.add_child(small)
+	# A thin line from its [X] down to the ring on the floor.
+	var stalk := MeshInstance3D.new()
+	stalk.mesh = ModelKit.cyl(0.025, 0.025, AD_Y)
+	stalk.material_override = x_mat
+	stalk.position = Vector3(size.x * 0.5 - Rules.AI_AD_X_INSET, -AD_Y * 0.5, -size.y * 0.5 + Rules.AI_AD_X_INSET)
+	win.add_child(stalk)
+	return win
+
+
+func _flat_label(text: String, size: int, col: Color) -> Label3D:
+	var l := Label3D.new()
+	l.font = AiScreen.mono_font()
+	l.font_size = size
+	l.pixel_size = 0.01
+	l.modulate = col
+	l.outline_size = 0
+	l.text = text
+	l.rotation.x = -PI / 2
+	l.double_sided = true
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+
+## Ctrl+Z's Telegraph: each fighter's ghost where it will snap back to, and
+## a dashed line from it to the fighter.
+func _draw_ghosts(ghosts: PackedFloat32Array, act_time: float, telegraph: float) -> void:
+	var n := ghosts.size() / 3
+	while _ghosts.size() < n:
+		var g := MeshInstance3D.new()
+		var cap := CapsuleMesh.new()
+		cap.radius = 0.5
+		cap.height = 1.7
+		g.mesh = cap
+		g.material_override = _ghost_mat
+		g.top_level = true
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(g)
+		_ghosts.append(g)
+	var k := clampf(act_time / maxf(telegraph, 0.01), 0.0, 1.0)
+	for i in _ghosts.size():
+		_ghosts[i].visible = i < n
+		if i >= n:
+			continue
+		var id := int(ghosts[i * 3])
+		var at := Vector2(ghosts[i * 3 + 1], ghosts[i * 3 + 2])
+		_ghosts[i].position = Vector3(at.x, 0.85, at.y)
+		_ghost_mat.albedo_color = Color(UNDO_COL, 0.25 + 0.25 * k + 0.1 * sin(_time * 18.0))
+		_ring(at, 0.7, 0.1, Color(UNDO_COL, 0.5 + 0.4 * k))
+		if fighters_at.has(id):
+			var p: Vector3 = fighters_at[id]
+			_dashes(Vector2(p.x, p.z), at, 0.08, Color(UNDO_COL, 0.4 + 0.4 * k), 0.4)
+
+
+## Smoke rising from its broken Parts, sparks now and then from the hurt ones.
+func _part_smoke(delta: float, act: int) -> void:
+	_smoke_at -= delta
+	if _smoke_at > 0.0:
+		return
+	_smoke_at = 0.12
+	for i in mini(_parts_hp.size(), Rules.AI_PARTS.size()):
+		var hp := _parts_hp[i]
+		if hp >= 0.66:
+			continue
+		var at := AiWallModel.part_anchor(Rules.AI_PARTS[i])
+		if hp <= 0.0:
+			_puff(at + Vector3(_rng.randf_range(-0.6, 0.6), 0.4, _rng.randf_range(-0.3, 0.3)), 1, 0.6)
+		if _rng.randf() < (0.35 if hp <= 0.0 else 0.15) and act != AiBoss.Act.POWER_OUT:
+			_shots.flash(at + Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(-0.6, 0.6), 0.3), Color(1.0, 0.8, 0.4),
+				0.8, 0.15, false, 4.0)
+
+
 # --- Events ----------------------------------------------------------------------
 
+## Every new Giant AI sound goes through here, by its cue name (part_break,
+## unplug, power_out, ad_pop, ad_close, ctrl_z, tile_delete, firewall,
+## shutdown; desperation is a loop, started and stopped with _cue_loop): the
+## file "ai_<name>" if there is one yet, else the older sound `fallback`.
+func _cue(name: String, fallback: String, volume_db := 0.0, pitch := 1.0) -> void:
+	if sfx != null and sfx.has("ai_" + name):
+		sfx.play("ai_" + name, volume_db)
+	else:
+		_play(fallback, volume_db, pitch)
+
+
+## A looping cue for `seconds` (its Desperation), or stopped with seconds 0.
+## Until the loop exists it plays its fallback once at the start.
+func _cue_loop(name: String, seconds: float, fallback: String) -> void:
+	if seconds > 0.0:
+		_cue(name, fallback)
+
+
 func on_event(ev: Dictionary) -> void:
+	var face := AiWallModel.at(0.0, Rules.AI_SCREENS_RADIUS - 0.8, 2.6)
 	match String(ev["t"]):
 		"boss_hit":
 			var dmg := float(ev.get("dmg", 0.0))
 			_ai.flash(1.0 if bool(ev.get("stun", false)) or bool(ev.get("back", false)) else 0.4)
+			var at := Vector3(float(ev.get("x", face.x)), 1.4, float(ev.get("z", face.z)))
 			if bool(ev.get("back", false)):
-				_play("hit_full", -2.0 if bool(ev.get("lock", false)) else -8.0, 1.3)
+				var lock := bool(ev.get("lock", false))
+				_play("hit_full", -2.0 if lock else -8.0, 1.3)
 				_hurt = 0.5
-				_shake = maxf(_shake, 0.3 if bool(ev.get("lock", false)) else 0.05)
-				_splinters(position + Vector3(0, 3.0, -1.0), 10 if bool(ev.get("lock", false)) else 3)
+				_shake = maxf(_shake, 0.3 if lock else 0.05)
+				_splinters(face, 10 if lock else 3)
 			elif bool(ev.get("stun", false)):
 				_play("hit_full", -4.0, 0.8)
 				_shake = maxf(_shake, clampf(dmg / 60.0, 0.06, 0.3))
+				_shots.flash(at, Color(1.0, 0.9, 0.5), 2.0, 0.2, true, 3.0)
 			else:
 				_play("brace", -6.0, 1.3)  # a dull clang off its casing
 				_hurt = 0.25
+				_shots.flash(at, Color(0.8, 0.95, 1.0), 1.0, 0.12, false, 2.0)
 		"ai_telegraph":
 			_play("ui_click", -4.0, 1.6)
-			if int(ev["p"]) == AiBoss.Pattern.LOCK:
-				_play("swing_charge", -2.0, 1.5)
-			elif AiBoss.is_big(int(ev["p"])):
-				_play("swing_charge", -4.0, 0.7)
+			match int(ev["p"]):
+				AiBoss.Pattern.LOCK:
+					_play("swing_charge", -2.0, 1.5)
+				AiBoss.Pattern.UNDO:
+					_play("swing_charge", -3.0, 0.6)
+				_:
+					if AiBoss.is_big(int(ev["p"])):
+						_play("swing_charge", -4.0, 0.7)
 		"ai_fire":
 			match int(ev["p"]):
 				AiBoss.Pattern.FAN, AiBoss.Pattern.SPIRAL:
@@ -681,6 +1015,9 @@ func on_event(ev: Dictionary) -> void:
 				_shake = maxf(_shake, 0.15)
 		"ai_parry":
 			_play("parry", 0.0, 1.2 if bool(ev.get("lock", false)) else 1.5)
+		"ai_bat":
+			_play("hit_1", -2.0, 1.5)
+			_shots.flash(Vector3(float(ev["x"]), AiShotFx.HEIGHT, float(ev["z"])), Color(0.7, 1.0, 0.85), 1.4, 0.2, true, 3.0)
 		"ai_shot_hit":
 			var k := int(ev.get("k", 0))
 			_play("hit_2" if k == AiBoss.Shot.LOCK else "hit_1", -3.0, 1.2)
@@ -698,12 +1035,74 @@ func on_event(ev: Dictionary) -> void:
 			_play("ui_join", -2.0, 0.7)
 		"ai_interlude":
 			_play("ui_join", -4.0, 0.55)
-			_shots.flash(position + Vector3(0, 4.0, 1.5), Color(1.0, 0.9, 0.45), 9.0, 0.5, true, 2.0)
+			_shots.flash(face + Vector3(0, 1.5, 1.5), Color(1.0, 0.9, 0.45), 9.0, 0.5, true, 2.0)
 		"ai_phase":
 			_play("twist", 0.0, 0.8)
 			_shake = maxf(_shake, 0.35)
-			_puff(position + Vector3(0, 4.5, 0.0), 24, 3.5)
+			_puff(_top_of_wall(), 24, 3.5)
+		"ai_part_hit":
+			var at := Vector3(float(ev["x"]), 1.6, float(ev["z"]))
+			_shots.flash(at, Color(1.0, 0.85, 0.4), 1.6, 0.18, false, 4.0)
+			_play("impact_thud", -6.0, 1.6)
+		"ai_part_break":
+			var at := AiWallModel.part_anchor(String(ev["part"]))
+			_cue("part_break", "impact_thud", 0.0, 0.7)
+			_play("smash_whistle", -8.0, 1.6)
+			_splinters(at, 14)
+			_puff(at, 16, 3.0)
+			for q in 6:
+				_shots.flash(at + Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0.3), Color(1.0, 0.8, 0.35),
+					1.8, 0.3, q == 0, 4.0)
+			_shake = maxf(_shake, 0.35)
+		"ai_channel":
+			_play("swing_charge", -10.0, 1.8)
+		"ai_unplug":
+			var at := Vector3(float(ev["x"]), 0.4, float(ev["z"]))
+			_cue("unplug", "slice", -1.0, 0.6)
+			_shots.flash(at, Color(0.6, 0.9, 1.0), 3.0, 0.35, true, 4.0)
+			_shake = maxf(_shake, 0.15)
+		"ai_replug":
+			_play("ui_click", -6.0, 0.8)
+		"ai_power_out":
+			_cue("power_out", "smash_whistle", 0.0, 0.35)
+			_play("impact_thud", -2.0, 0.4)
+			_shake = maxf(_shake, 0.45)
+			_puff(_top_of_wall(), 20, 2.0)
+		"ai_power_on":
+			_play("ui_join", -3.0, 0.6)
+		"ai_ads":
+			_cue("ad_pop", "ui_join", -2.0, 1.6)
+		"ai_ad_close":
+			_cue("ad_close", "ui_click", 0.0, 0.9)
+			_shots.flash(Vector3(float(ev["x"]), 1.0, float(ev["z"])), Color(1.0, 0.4, 0.35), 2.0, 0.25, true, 3.0)
+		"ai_ctrl_z":
+			_cue("ctrl_z", "flash_cut", 0.0, 0.5)
+			_shake = maxf(_shake, 0.2)
+			for mv: Array in ev.get("moved", []):
+				_shots.flash(Vector3(float(mv[1]), 1.0, float(mv[2])), UNDO_COL, 1.8, 0.3, true, 3.0)
+				_shots.flash(Vector3(float(mv[3]), 1.0, float(mv[4])), UNDO_COL, 2.4, 0.4, true, 3.0)
+		"ai_desperation":
+			_cue_loop("desperation", float(ev.get("w", Rules.AI_DESPERATION_TIME)), "sudden_death")
+			_shake = maxf(_shake, 0.4)
+		"ai_restore":
+			_play("ui_join", 0.0, 0.5)
+			_shots.flash(face + Vector3(0, 2.0, 1.0), Color(0.5, 0.75, 1.0), 10.0, 0.6, true, 3.0)
+		"ai_desperation_end":
+			_cue_loop("desperation", 0.0, "")
+		"ai_tiles":
+			_play("edge_crumble", -8.0, 1.3)
+		"ai_tile_gone":
+			_cue("tile_delete", "edge_crumble", -2.0, 0.8)
+			_shake = maxf(_shake, 0.15)
+		"ai_firewall_rise":
+			_play("swing_charge", -8.0, 0.5)
+		"ai_firewall":
+			_cue("firewall", "twist_quake", -4.0, 1.2)
+		"ai_shutdown":
+			# Its shutdown cutscene starts (Defeated): the one sound for it.
+			_cue_loop("desperation", 0.0, "")
+			_cue("shutdown", "smash_whistle", -2.0, 0.6)
 		"boss_defeated":
-			_play("smash_whistle", -2.0, 0.6)
 			_shake = maxf(_shake, 0.5)
-			_puff(position + Vector3(0, 3.5, 0.0), 30, 4.0)
+			_puff(_top_of_wall(), 30, 4.0)
+			_dark_seen = 0

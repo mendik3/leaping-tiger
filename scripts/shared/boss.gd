@@ -68,6 +68,19 @@ func is_defeated() -> bool:
 	return state == State.OUT
 
 
+## Defeated and done with it (the Giant AI's shutdown): RoundSim ends the
+## Round only then.
+func is_finished() -> bool:
+	return is_defeated()
+
+
+## Before RoundSim looks for strikes by a fighter at `from` on it: a Boss
+## bigger than a point (the Giant AI's screen wall) moves pos, its strike
+## point, to where it is nearest that fighter. Most stand where they are.
+func aim_from(_from: Vector2) -> void:
+	pass
+
+
 ## Whether strikes now do full damage (the boar: Crashed or Stunned).
 func is_stunned() -> bool:
 	return false

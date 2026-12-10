@@ -306,6 +306,7 @@ func _combat_targets(attacker: Fighter) -> Array:
 	if ball != null:
 		targets.append(ball)
 	if boss != null and boss.is_in():
+		boss.aim_from(Vector2(attacker.pos.x, attacker.pos.z))
 		targets.append(boss)
 	return targets
 
@@ -345,7 +346,10 @@ func _step_projectiles() -> void:
 		var travel := minf(Rules.PROJECTILE_SPEED * momentum * Rules.DT, float(shot["left"]))
 		var target: Fighter = null
 		var first := travel + 0.0001
-		for o: Fighter in _combat_targets(owner):
+		var reachable := _combat_targets(owner)
+		if boss != null:
+			boss.aim_from(at)  # the shot, not its owner, is what reaches the Boss
+		for o: Fighter in reachable:
 			if o == owner or is_ally(owner, o) or not o.is_in() or o.is_untouchable() or o.state == Fighter.State.DODGE \
 					or absf(o.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
 				continue
@@ -1756,6 +1760,8 @@ func _check_end() -> void:
 ## NO_WINNER, with a "boss_win" event.
 func _check_boss_end() -> void:
 	if boss.is_defeated():
+		if not boss.is_finished():
+			return  # its Defeat plays out first (the Giant AI's shutdown)
 		# The dancer: the first fighter still in, else one coming back, else anyone left.
 		var pick := NO_WINNER
 		var best := -1

@@ -27,7 +27,7 @@ extends RefCounted
 ## Golden gong, included). Boss Rush's own results too: the Boss Defeated, the team beaten,
 ## and the Giant AI's Taunts (they gloat over Ring-outs and results).
 const CONFIRMED_ONLY := ["ringout", "win", "draw", "round_over", "match_over", "left", "gong_goal", "sudden_death",
-		"boss_defeated", "boss_win", "ai_taunt"]
+		"boss_defeated", "boss_win", "ai_taunt", "ai_shutdown"]
 ## A re-simulated event this many ticks from one already shown is the same one.
 const EVENT_SLACK := 3
 ## Ticks of canonical inputs kept behind the confirmed tick, for the host to

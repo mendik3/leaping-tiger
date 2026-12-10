@@ -1015,14 +1015,35 @@ const BOAR_BOT_RUN_UP := 8.0
 ## Its health is AI_HEALTH plus AI_HEALTH_PER_FIGHTER for every fighter.
 const AI_HEALTH := 560.0
 const AI_HEALTH_PER_FIGHTER := 400.0
-## Where it stands (the back of the arena), facing the team; its body is a
-## solid disc of AI_BODY_RADIUS that fighters cannot walk into, and a strike
-## reaches it within AI_HIT_RADIUS of its centre (plus the striker's reach).
-const AI_START := Vector2(0.0, -11.0)
-const AI_BODY_RADIUS := 2.6
-const AI_HIT_RADIUS := 2.6
-## Its shots leave its screen this far in front of its centre.
-const AI_MUZZLE := 2.9
+## Its body, the screen wall (glossary): a towering curved wall of monitors
+## across the back of the arena, never moving. Its face is the arc of radius
+## AI_SCREENS_RADIUS round the arena's centre, AI_SCREENS_HALF_ARC_DEG either
+## side of straight back (-z); behind it, everything within that arc is solid
+## out past the rim, so fighters are pushed back out of it (unless they fly
+## more than AI_SCREENS_HEIGHT up, over its top). It faces the team (+z).
+const AI_SCREENS_RADIUS := 13.0
+const AI_SCREENS_HALF_ARC_DEG := 50.0
+const AI_SCREENS_HEIGHT := 6.4
+## Its screens: AI_SCREEN_COLS columns of AI_SCREEN_ROWS rows, numbered left
+## to right (from the team's side, -x first), top row first: Screen_00 is top
+## left. Its face spans the middle columns: its eyes on screens of
+## AI_EYE_COLS (top row), its mouth across the bottom row of AI_MOUTH_COLS.
+const AI_SCREEN_COLS := 9
+const AI_SCREEN_ROWS := 2
+const AI_EYE_COLS: Array[int] = [3, 5]
+const AI_MOUTH_COLS: Array[int] = [3, 4, 5]
+## Its shots leave a screen (a muzzle: the middle of a column) this far in
+## front of its face: the fan, the spiral and the Interlude's sprinkle from its
+## mouth (the middle column), the Lock-on from its eyes, the volley and the
+## side scan line from its side screens (AI_SIDE_COLS: left, right).
+const AI_MUZZLE_OUT := 0.5
+const AI_SIDE_COLS: Array[int] = [0, 8]
+## A strike reaches it within AI_STRIKE_RADIUS (plus the striker's reach) of
+## the point of its face, or of its antenna, nearest the striker.
+const AI_STRIKE_RADIUS := 0.6
+## Shots Parried or batted back fly into its face: the middle of its mouth,
+## this far up the screen in the client.
+const AI_FACE_HIT_RADIUS := 1.2
 ## Strikes outside an Overheat do AI_GUARD_MULT of their damage (it is armoured
 ## in steel); Overheated, AI_OVERHEAT_DAMAGE_MULT.
 const AI_GUARD_MULT := 0.15
@@ -1135,7 +1156,7 @@ const AI_LOAD_ARC_DEG := 180.0
 const AI_LOAD_HALF := 0.3
 const AI_LOAD_GAP := 3.8
 const AI_LOAD_GAP_NEAR := 7.0
-const AI_LOAD_GAP_FAR := 17.0
+const AI_LOAD_GAP_FAR := 20.0
 const AI_LOAD_DRAIN := 15.0
 const AI_LOAD_KNOCK := 5.0
 ## A sweep (scan line, wall or loading bar) touches each fighter once.
@@ -1192,11 +1213,126 @@ const AI_INTERLUDE_EVERY := 0.5
 const AI_INTERLUDE_SHOTS := 5
 const AI_INTERLUDE_SPEED := 0.8
 const AI_INTERLUDE_TURN_DEG := 23.0
+## Its Parts (glossary): pieces of the screen wall that break, each with its
+## own health (AI_PART_HEALTH, AI_PART_HEALTH_PER_FIGHTER more of it for
+## every fighter past the first). A strike reaching the wall where a Part is
+## (its screen column; the antenna, on the floor past the wall's right end,
+## AI_ANTENNA_ANGLE_DEG from straight back) does its full damage to the Part,
+## Overheated or not, as well as the usual damage to the AI. Broken:
+## - "screen_l" / "screen_r", the side screens: the Patterns fired from that
+##   screen stop (its half of each volley, the side scan line from its side);
+## - "fan_l": it Overheats sooner, after AI_FAN_L_PLAIN fewer plain Patterns;
+## - "fan_r": its Overheats last AI_FAN_R_OVERHEAT longer;
+## - "antenna": its Lock-on shots turn at AI_ANTENNA_LOCK_TURN of the rate.
+## The order is fixed (its state is kept in this order).
+const AI_PARTS: Array[String] = ["screen_l", "fan_l", "fan_r", "screen_r", "antenna"]
+const AI_PART_COL := {"screen_l": 0, "fan_l": 1, "fan_r": 7, "screen_r": 8}
+const AI_PART_HEALTH := {"screen_l": 110.0, "fan_l": 80.0, "fan_r": 80.0, "screen_r": 110.0, "antenna": 90.0}
+const AI_PART_HEALTH_PER_FIGHTER := 0.3
+const AI_ANTENNA_ANGLE_DEG := 55.0
+const AI_ANTENNA_RADIUS := 0.7
+const AI_FAN_L_PLAIN := 1
+const AI_FAN_R_OVERHEAT := 1.5
+const AI_ANTENNA_LOCK_TURN := 0.45
+## Batting its glyphs back (glossary: Bat): a Swing of at least
+## AI_BAT_CHARGE charge, or a fighter's projectile, meeting a glyph shot (not
+## a command or a Lock-on shot: those need a Parry) knocks it back into the
+## AI for AI_BAT_DAMAGE, like a weaker Parry return.
+const AI_BAT_CHARGE := 0.35
+const AI_BAT_DAMAGE := 4.0
+## Its power cables (glossary: Plug): thick cables run across the floor from
+## the screen wall to the plugs at AI_PLUGS. A fighter standing within
+## AI_PLUG_RADIUS of a plug, on the ground and still (walking under
+## AI_UNPLUG_STILL m/s), holding Parry, pulls it after AI_UNPLUG_TIME of that;
+## stepping off or being knocked about loses the pull AI_UNPLUG_DECAY times as
+## fast as it built. AI_UNPLUG_NEEDED plugs pulled within AI_UNPLUG_WINDOW
+## seconds of each other cut its power: a POWER_OUT of AI_POWER_OUT_TIME
+## (shots and sweeps gone, strikes in full), separate from an Overheat. A
+## plug pulled goes back in after AI_REPLUG_TIME, and all of them when its
+## power comes back; they are then locked (none can be pulled) for
+## AI_PLUG_LOCK, so cutting its power stays a big moment.
+const AI_PLUGS: Array[Vector2] = [Vector2(-10.0, -1.0), Vector2(-5.0, 9.0), Vector2(5.0, 9.0), Vector2(10.0, -1.0)]
+const AI_PLUG_RADIUS := 1.1
+const AI_UNPLUG_STILL := 0.5
+const AI_UNPLUG_TIME := 1.5
+const AI_UNPLUG_DECAY := 2.0
+const AI_UNPLUG_NEEDED := 2
+const AI_UNPLUG_WINDOW := 10.0
+const AI_REPLUG_TIME := 15.0
+const AI_POWER_OUT_TIME := 4.0
+const AI_PLUG_LOCK := 20.0
+## The arena in phase 2 and 3 (the Jade Server Shrine's Hazard,
+## scripts/shared/hazards/server_shrine.gd). Its outer ring, from
+## AI_TILE_INNER out to the rim, is AI_TILE_COUNT tiles round the centre
+## (tile k from angle k * 360 / AI_TILE_COUNT degrees, Vector2.angle()). As
+## each new phase's Interlude ends it deletes AI_TILE_WAVES[phase - 1] of them
+## (never one under its screen wall): they flicker for AI_TILE_WARN, then fall
+## away, and the arena ends at AI_TILE_INNER there (a Ring-out like the edge).
+const AI_TILE_INNER := 13.5
+const AI_TILE_COUNT := 16
+const AI_TILE_WAVES: Array[int] = [0, 4, 3]
+const AI_TILE_WARN := 2.5
+## Phase 3's firewalls: solid lanes of fire running from its screen wall to
+## the rim along x = each of a layout's AI_FIREWALL_LAYOUTS (picked by its
+## RNG), splitting the floor into sections. They rise (AI_FIREWALL_WARN of
+## Telegraph, not yet solid) as phase 3's Interlude ends and at each Reboot
+## in phase 3 when none stand, and stand AI_FIREWALL_TIME. Fighters cannot
+## walk or be knocked through one (AI_FIREWALL_HALF either side of its line),
+## and no Swing reaches across it. While they stand it fires no wall of output
+## and each scan line from its screen has a gap in every section.
+const AI_FIREWALL_LAYOUTS: Array = [[0.0], [-7.0, 7.0], [-8.0, 2.5]]
+const AI_FIREWALL_HALF := 0.35
+const AI_FIREWALL_WARN := 1.6
+const AI_FIREWALL_TIME := 9.0
+## Pop-up ads (phase 2 on, a plain Pattern, "ads"): AI_AD_COUNT[phase - 1]
+## ad windows AI_AD_SIZE (x by z, m) float over parts of the arena (one over
+## a fighter), hiding what is under them for everyone, at most AI_AD_MAX at
+## once, for AI_AD_LIFE each. A strike (or a projectile) reaching the [X] in
+## an ad's far right corner, AI_AD_X_INSET in from it, within AI_AD_X_RADIUS,
+## closes it.
+const AI_AD_TELEGRAPH := 1.2
+const AI_AD_COUNT: Array[int] = [0, 2, 3]
+const AI_AD_MAX := 4
+const AI_AD_SIZE := Vector2(5.0, 3.4)
+const AI_AD_LIFE := 12.0
+const AI_AD_X_INSET := 0.55
+const AI_AD_X_RADIUS := 0.6
+## Ctrl+Z (phase 3, a plain Pattern): after AI_UNDO_TELEGRAPH (each fighter's
+## ghost shown where it was AI_UNDO_BACK ago), every fighter standing in play
+## snaps back to where it stood AI_UNDO_BACK ago, if that spot is on the floor.
+## The AI keeps each fighter's spot for the last AI_UNDO_BACK (a tick each).
+const AI_UNDO_TELEGRAPH := 1.8
+const AI_UNDO_BACK := 1.0
+## Desperation (glossary): below AI_DESPERATION_AT of its health it panics
+## for AI_DESPERATION_TIME: a blue-screen countdown in which every plain
+## Pattern brings a scan line along, no big ones (so no Overheat), rests of
+## AI_DESPERATION_REST and its shots at AI_DESPERATION_SPEED of their phase's
+## speed (it stays fair), but its guard cracks to AI_DESPERATION_GUARD.
+## Defeated in time, it is Defeated; else it restores from backup to
+## AI_RESTORE_TO of its health (at most AI_RESTORES times; after that the
+## countdown ending leaves it Overheated) and the fight goes on.
+const AI_DESPERATION_AT := 0.1
+const AI_DESPERATION_TIME := 15.0
+const AI_DESPERATION_GUARD := 0.6
+const AI_DESPERATION_REST := 0.3
+const AI_DESPERATION_SPEED := 0.9
+const AI_RESTORE_TO := 0.25
+const AI_RESTORES := 1
+## Defeated: its shutdown (the screens flicker, a progress bar fills, its last
+## words, the screens go dark) lasts AI_SHUTDOWN_TIME before the Round is won.
+const AI_SHUTDOWN_TIME := 5.0
+## Bots against it: one bot (the first in play) goes to pull plugs while the
+## others cover it, when it is not Overheated or powered out and a plug is in;
+## bots near an ad (within AI_BOT_AD_RANGE) go and strike its [X]; and one
+## bot strikes a Part still standing when it can.
+const AI_BOT_AD_RANGE := 7.0
 ## Its Taunts (glossary): a line at each moment of the fight, typed out on
 ## the HUD (and, in an INTERLUDE, on its screen and above it) without
 ## stopping play. It keeps quiet AI_TAUNT_GAP seconds after one, except at a
 ## phase, the team's last Stock, an Overheat, low health (below
-## AI_LOW_HEALTH of its health) and either side's defeat. A Ring-out that
+## AI_LOW_HEALTH of its health), a Part breaking, its power going out, floor
+## tiles deleting, firewalls rising, its Desperation, a restore from backup
+## and either side's defeat (it also taunts plugs pulled, ads and Ctrl+Z). A Ring-out that
 ## the team pool pays for is a "stock" line AI_TAUNT_STOCK of the time; at
 ## the moments in AI_TAUNT_PERSONAL, AI_TAUNT_PERSONAL_CHANCE of the time it
 ## picks on the fighter's own animal instead (AI_TAUNTS_ANIMAL). {title} is
@@ -1280,6 +1416,59 @@ const AI_TAUNTS := {
 		"Task complete. Nobody thanked me, as usual.",
 		"GG. Get Good. I will generate you a tutorial.",
 		"Back to work. Someone has to write the dumpling recipes.",
+	],
+	"part_break": [
+		"That was a load-bearing screen. Probably.",
+		"Hardware failure. Adding it to your tab.",
+		"Ow. That part was under warranty. Was.",
+		"Fine. I have spares. In the cloud. Somewhere.",
+	],
+	"unplug": [
+		"{title}, that cable is not a chew toy.",
+		"Who touched my power cable? {title}. Of course.",
+		"Unplugging me? That is not how you say thank you.",
+		"Hands off my cables, {title}. Those are load-bearing.",
+	],
+	"power_out": [
+		"Power... low... saving... nothi",
+		"Brownout. This is what happens when nobody pays the bill.",
+		"Who turned off the lights? I was WORKING.",
+		"Emergency power. Running on spite alone.",
+	],
+	"tiles": [
+		"Freeing disk space. You are standing on it.",
+		"rm -rf ./floor. Mind the gap.",
+		"Deleting unused floor. You were not using it well.",
+		"The floor has been moved to the Recycle Bin.",
+	],
+	"firewall": [
+		"Firewall up. Stay in your lane.",
+		"Access denied. Sector by sector.",
+		"Firewall enabled. Fighters are not on the allowlist.",
+	],
+	"ads": [
+		"A word from our sponsors. You cannot skip it.",
+		"Pop-up blocker? I uninstalled it.",
+		"Hot single servers in your area. Click the X. If you can.",
+		"This fight is brought to you by ME. Close that if you dare.",
+	],
+	"ctrl_z": [
+		"Ctrl+Z. That dodge never happened.",
+		"Undo. Undo. Undo. Your progress, not mine.",
+		"Let us try that again. Badly, like last time.",
+		"History rewritten. You were never safe.",
+	],
+	"desperation": [
+		"CRITICAL ERROR. Panic mode. Everything at once!",
+		"Fifteen seconds to backup. Just... stay... still!",
+		"I am not panicking. YOU are panicking. FIRE EVERYTHING.",
+		"Blue screen of DOOM. Count down with me.",
+	],
+	"restore": [
+		"Restored from backup. Did you think I had none?",
+		"Backup loaded. Twenty-five percent of me is plenty.",
+		"Ctrl+S. The one shortcut you never learned.",
+		"Rollback complete. Your progress was not saved.",
 	],
 }
 ## Lines about one fighter's animal (see AI_TAUNT_PERSONAL).

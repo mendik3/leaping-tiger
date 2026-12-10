@@ -38,6 +38,8 @@ const GONG_CAMERA_FOV := 32.5
 const BOSS_CAMERA_NEAR := 1.25
 const BOSS_CAMERA_FAR := 1.85
 const BOSS_CAMERA_DRIFT := 0.35
+## Seconds into the Giant AI's shutdown when the whole team starts to dance.
+const AI_CHEER_AT := 2.8
 const BOSS_CAMERA_MARGIN := 3.5
 
 ## Gong Golf's broadcast camera: from GONG_CAMERA_POS's direction, as near as
@@ -705,6 +707,10 @@ func _on_snapshot(data: Dictionary) -> void:
 		_on_event(ev, data)
 		if opts.has("screenshot") and latest.has("boss"):
 			_queue_boss_shot(String(ev["t"]))
+			if String(ev["t"]) == "ai_shutdown":
+				_queue_boss_shot("ai_shutdown_late")
+			if String(ev["t"]) == "ai_telegraph" and int(ev.get("p", 0)) in [AiBoss.Pattern.UNDO, AiBoss.Pattern.ADS]:
+				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 			if String(ev["t"]) in ["ai_sweep", "ai_fire"] and int(ev.get("p", 0)) in [AiBoss.Pattern.WALL, AiBoss.Pattern.LOCK,
 					AiBoss.Pattern.LOAD]:
 				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
@@ -886,8 +892,13 @@ func _end_victory() -> void:
 
 
 ## Seconds into the winner's dance for fighter id, or -1 if it is not dancing.
+## As the Giant AI's shutdown ends, the whole team dances (look only).
 func _victory_time(id: int) -> float:
 	if id != _victory_id:
+		var boss: Array = latest.get("boss", [])
+		if boss.size() > 6 and String(boss[0]) == "ai" and int(boss[5]) == AiBoss.Act.DEFEATED \
+				and float(boss[6]) >= AI_CHEER_AT:
+			return float(boss[6]) - AI_CHEER_AT
 		return -1.0
 	return LookTime.now() - _victory_at
 
@@ -2296,7 +2307,11 @@ func _queue_boss_shot(kind: String) -> void:
 		"boar_hit": [0.15, 2], "ai_telegraph": [0.5, 8], "ai_fire": [0.9, 8], "ai_sweep": [0.9, 12], "ai_overheat": [1.0, 2],
 		"ai_phase": [0.4, 2], "ai_parry": [0.05, 3], "speech_shot": [0.0, 2], "ai_interlude": [1.2, 2], "ai_taunt": [0.9, 6],
 		"ai_shot_hit": [0.04, 4], "ai_big_%d" % AiBoss.Pattern.WALL: [1.2, 3], "ai_big_%d" % AiBoss.Pattern.LOCK: [0.45, 3],
-		"ai_big_%d" % AiBoss.Pattern.LOAD: [1.0, 2]}
+		"ai_big_%d" % AiBoss.Pattern.LOAD: [1.0, 2], "ai_big_%d" % AiBoss.Pattern.UNDO: [1.2, 2],
+		"ai_big_%d" % AiBoss.Pattern.ADS: [1.0, 2], "ai_part_break": [0.3, 3], "ai_power_out": [0.8, 2],
+		"ai_ads": [0.6, 3], "ai_ctrl_z": [0.05, 2], "ai_desperation": [1.5, 2], "ai_tiles": [1.4, 2],
+		"ai_tile_gone": [0.5, 2], "ai_firewall": [0.6, 2], "ai_unplug": [0.2, 3], "ai_channel": [0.8, 3],
+		"ai_shutdown": [1.6, 1], "ai_shutdown_late": [3.6, 1], "ai_restore": [0.6, 1]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))
