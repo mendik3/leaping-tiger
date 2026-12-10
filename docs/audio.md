@@ -353,7 +353,7 @@ Each Fighter has its own short win theme that plays behind its victory animation
 
 - **Format:** 16-bit PCM, 44.1 kHz, stereo, 2.8-3.5 s, about 0.5-0.6 MB each. Non-positional; play at 0 dB and duck the music under it (or stop it, like `match_win`).
 - **Musical language:** every jingle is a variation on the Tiger call in D minor pentatonic and ends with a cadence on D (the script checks the last second's fundamental). Notes below are in the order they play.
-- **Levels:** all twelve are matched to the same loudness, -12.5 dB gated K-weighted (about LUFS; `round_win` measures -12.5 and `match_win` -14 on the same meter), then a smooth limiter holds the peak at -1 dBFS (at most 5 dB of reduction, on pluck and drum transients). The sustained ones (panda, elephant, crane) peak just under, at -1.2 to -1.3 dBFS. A 3 dB dip around 3 kHz leaves room for the effects. The first and last samples are exactly zero, with a 0.35 s fade at the end.
+- **Levels:** all thirteen (with the secret unicorn) are matched to the same loudness, -12.5 dB gated K-weighted (about LUFS; `round_win` measures -12.5 and `match_win` -14 on the same meter), then a smooth limiter holds the peak at -1 dBFS (at most 5 dB of reduction, on pluck and drum transients). The sustained ones (panda, elephant, crane, unicorn) peak just under, at -1.2 to -1.4 dBFS. A 3 dB dip around 3 kHz leaves room for the effects. The first and last samples are exactly zero, with a 0.35 s fade at the end.
 
 | File | Fighter | Length | Tempo | What it plays |
 |---|---|---|---|---|
@@ -369,6 +369,7 @@ Each Fighter has its own short win theme that plays behind its victory animation
 | `victory_mouse.wav` | Mouse, the sneaky thief | 2.8 s | about 100 BPM | Quiet, soft pizzicato tiptoe in 8ths with rests, `D4 F4 G4 A4 C5 A4 G4 F4`, with muffled muyu footsteps; a frozen pause, a quick scurry `G4 A4 C5 D5`, a hushed low D4+D5 at 1.88 s, and after a beat of silence a tiny high D7 "wink" at 2.28 s |
 | `victory_frog.wav` | Frog, the drunken master | 3.4 s | about 80 BPM, rubato | Tipsy erhu slurring the call with big sloppy slides and a pitch that wanders around each note: `D5 F5 G5 (overshoots) A5 C6 A5`; a "hic!" (with a wood tok) cuts it off at 1.6 s, then it slides down `G5 F5` onto a D5 that sags flat and pulls itself back up; a lazy, late guzheng and a drooping bass |
 | `victory_duck.wav` | Duck, the pompous scholar | 3.5 s | about 140 BPM, stately | Nasal suona puffs out the call in dotted rhythm, `D5 F5 G5 A5 (C6-D6 trill) C6 A5 G5 F5`, a small opera gong (xiaoluo) sliding up on the strong beats and bangu clapper ticks; a "QUACK" takes the downbeat at 2.31 s, then the suona holds the final D5 with smug vibrato over a taiko and gongs |
+| `victory_unicorn.wav` | Princess Sparkle (unicorn), the secret diva | 3.4 s | about 100 BPM, rubato, big hall | Her entrance: crystal chimes and a guzheng glissando sweep up D5 to D7 ("ta-da!"); the erhu, doubled by a soft dizi, sings the call like an aria over rolling guzheng, `D5 F5 G5 A5 (scooped) C6 (long)`, then a grand pause full of twinkling chimes; she swoops `A5 C6` onto a huge D6 with wide vibrato **at 1.85 s** over a cymbal swell, a big temple gong, a low drum and a D3-A3-D4-D5 strum with a glissando, and a last chime sparkle up to D7 (2.6 s) as she takes her bow |
 
 ## Voice
 
