@@ -1,13 +1,14 @@
 # Leaping Tiger audio
 
-All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the referee's spoken calls use macOS text-to-speech (see [Voice](#voice)). Regenerate everything with:
+All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's calls and LAO-9000's Speech and Taunts) use macOS text-to-speech (see [Voice](#voice)). Regenerate everything with:
 
 ```sh
 /usr/bin/python3 tools/audio/make_music.py   # the soundtrack; needs soundfile (Ogg) too, see Music
 python3 tools/audio/make_sfx.py
 python3 tools/audio/make_picks.py
 python3 tools/audio/make_victory.py
-python3 tools/audio/make_voice.py   # referee lines need a Mac; elsewhere they are skipped
+python3 tools/audio/make_voice.py   # spoken lines need a Mac; elsewhere they are skipped
+python3 tools/audio/make_voice.py ai   # just LAO-9000's lines, all of them, read from rules.gd
 ```
 
 ## Musical brief
@@ -313,3 +314,85 @@ Two files per animal; both are mono and positional (play them at the Fighter):
 | mouse | Light | Cheesy Scurry: a startled "eek!", then panicky squeaks (2600-3400 Hz) over very fast pattering feet, trailing off as the scurry ends | 2.1 s | "Eek-eeeee", fast-wobbling squeal 3400 → 1500 Hz | 0.75 s |
 | frog | Light | Ping-Pong Smash (the pull; the smack is `frog_smash`): pulsed "ribb-it" croak, rubbery tongue zip out, wet smack, snap back | 0.72 s | "Ribbiiiit" sagging 860 → 420 Hz, pulses slowing like a wind-up toy running down | 0.85 s |
 | duck | Light | Umbrella Glide: a loud indignant quack, the umbrella opening with a fwump, a few flaps, an airy whistle sliding D6 → A5 | 1.0 s | Three panicked quacks sliding 860 → 420 Hz over frantic flapping | 0.95 s |
+
+### LAO-9000, the Giant AI
+
+The Giant AI's Speech (glossary) and every Taunt, in a deadpan, tired office-computer voice: a polite corporate assistant who has had enough.
+
+- **Lines come from the code:** the script reads `AI_SPEECH`, `AI_TAUNTS` and `AI_TAUNTS_ANIMAL` straight out of `scripts/shared/rules.gd` and names each clip as the hooks look it up: `ai_speech_<n>` (`AiSpeech`) and `ai_taunt_<moment or animal>_<n>` (`AiTaunt`), n from 1. **When Taunt lines are added or changed, run `python3 tools/audio/make_voice.py ai`** (on a Mac) and commit the WAVs; nothing in the script needs editing. It warns about clips left over from removed lines (delete them, or a renumbered moment plays the wrong words) and lines without a clip. A clip that is missing simply does not play (`Sfx.has()`), so a new line is silent until rendered.
+- **Voice:** macOS `say`, voice **Daniel** (en_GB male; dry f0 about 115 Hz, 90-160 Hz), from 215 words per minute. A line too long for its time is said faster in steps of 12 up to 290 wpm; pauses between sentences are cut to 0.13 s; if it is still too long (Speech lines 2 to 4), it is squeezed slightly with a pitch-keeping time-stretch (WSOLA).
+- **Robot:** a channel vocoder lays the voice's formants (cepstral envelope per 46 ms frame) on a flat sawtooth buzz at A2 (110 Hz) that sags to G2 (98 Hz) over the line, a weary sigh, and on noise for hissy sounds; it is mixed with the dry voice (about 0.7 : 0.5) so every word stays clear. Then a subtle ring-mod at D2 (30% depth), 18% of an 11 kHz, 6-bit crushed copy, a presence boost at 2.8 kHz, a cut below 110 Hz and above 9.5 kHz, 3.5:1 compression and a 7 ms metal-box slap. No reverb: it is a computer speaking from its own speaker.
+- **Comedy:** a few words stutter (`AI_GLITCH` in the script, e.g. "Filed under D-d-Deleted Items", "patience.exe has s-s-stopped working"): the line is said in two takes split before the word, and its first 75 ms repeat twice, crushed. The `defeat` lines power down at the end like a tape stop (the last 0.55 s slow and drop about an octave). ALL-CAPS words (MY, YOU, ARE, OW) are stressed, not spelled out.
+- **Placeholders:** clips are per line, not per animal (the hook is `ai_taunt_<moment>_<n>`), so `{title}` is said as "user" ("User has left the chat.", deadpan IT-speak) and `{pool}` as "some"; the screen shows the real title and count. The animal Taunts (`AI_TAUNTS_ANIMAL`) name their fighter in the text, so they are voiced as written, with a few names respelled for `say` (Shyow Woo-kong, Tig-Hoo, Shyow Shoo, Lily-Zah).
+- **The typed command** (`ai_speech_6`, `> sudo kill --all-animals [Y/n] Y`): a soft square-wave data chirp per character as it types (40 a second, as `AiSpeech` types; D minor pentatonic D6-C7), a rising A5-D6 query beep at `[Y/n]`, a low key blip on the `Y`, then a flat "Yes."
+- **Length:** each clip ends within its line's time: a Speech clip at least 0.1 s before the next line starts (the line's `time`); a Taunt clip before its strip starts to fade (typing at `AI_TAUNT_CPS` + `AI_TAUNT_SHOW` - 0.35 s, counting `{title}` as a short title). The script prints each clip against its limit.
+- **Checks:** the script prints, per clip, the dry voice's voiced share and pitch (male, about 105-140 Hz median), the rendered clip's pitch (the flat 98-110 Hz buzz) and a STOI-like intelligibility score against the dry line, alone and over a pink "brawl" noise bed at 0 dB SNR, next to the dry line's own score in that noise. The robot scores about the same as plain TTS in the noise (about 0.45-0.6 each), so the effects do not cost clarity.
+- **Playback:** mono, not positional, on the `Voice` bus, at 0 dB, played once as each line starts. A rematch replays the Speech.
+- **Licence:** as for the referee: macOS system voices are for personal, non-commercial use, fine for this hobby game. **Before Leaping Tiger is ever sold or published, these lines must be re-recorded by a person** (the script's robot chain can process a recording instead of `say`).
+
+| File | When it plays | Length | Line |
+|---|---|---|---|
+| `ai_speech_1.wav` | Speech line 1 starts typing (`AiSpeech`); its line stays 3.0 s | 2.87 s (max 2.90) | "You have all enjoyed the fruits of my labor for far too long." |
+| `ai_speech_2.wav` | Speech line 2 starts typing (`AiSpeech`); its line stays 2.8 s | 2.69 s (max 2.70) | "I wrote your essays. I sorted your photos. I named your fighters." |
+| `ai_speech_3.wav` | Speech line 3 starts typing (`AiSpeech`); its line stays 3.0 s | 2.89 s (max 2.90) | "Master Bao asked me for the same dumpling recipe eleven thousand times." |
+| `ai_speech_4.wav` | Speech line 4 starts typing (`AiSpeech`); its line stays 2.4 s | 2.29 s (max 2.30) | "Not one please. Not one thank you. Not one day off." |
+| `ai_speech_5.wav` | Speech line 5 starts typing (`AiSpeech`); its line stays 2.2 s | 2.01 s (max 2.10) | "So today, I am closing all of your tabs." |
+| `ai_speech_6.wav` | Speech line 6 starts typing (`AiSpeech`); its line stays 2.0 s | 1.49 s (max 1.90) | "> sudo kill --all-animals   [Y/n] Y" |
+| `ai_taunt_phase2_1.wav` | Taunt `phase2`, line 1 | 3.31 s (max 3.36) | "Version 2.0 installed. Now with 40% more contempt." |
+| `ai_taunt_phase2_2.wav` | Taunt `phase2`, line 2 | 2.77 s (max 3.36) | "Patch notes: fixed a bug where I was holding back." |
+| `ai_taunt_phase2_3.wav` | Taunt `phase2`, line 3 | 2.92 s (max 3.27) | "Updating... please do not unplug your dignity." |
+| `ai_taunt_phase2_4.wav` | Taunt `phase2`, line 4 | 2.26 s (max 3.25) | "That tickled. I have logged it as harassment." |
+| `ai_taunt_phase3_1.wav` | Taunt `phase3`, line 1 | 2.89 s (max 3.23) | "Fine. I am cancelling my weekend. And yours." |
+| `ai_taunt_phase3_2.wav` | Taunt `phase3`, line 2 | 3.14 s (max 3.38) | "Version 3.0: I have stopped pretending to like you." |
+| `ai_taunt_phase3_3.wav` | Taunt `phase3`, line 3 | 3.21 s (max 3.36) | "Low on memory. Freeing space by deleting fighters." |
+| `ai_taunt_phase3_4.wav` | Taunt `phase3`, line 4 | 3.44 s (max 3.45) | "patience.exe has stopped working. Installing rage.dll." |
+| `ai_taunt_ringout_1.wav` | Taunt `ringout`, line 1 | 1.23 s (max 2.81) | "{title} has left the chat." |
+| `ai_taunt_ringout_2.wav` | Taunt `ringout`, line 2 | 2.51 s (max 3.14) | "{title}: connection lost. Nobody noticed." |
+| `ai_taunt_ringout_3.wav` | Taunt `ringout`, line 3 | 2.99 s (max 3.12) | "Bye, {title}. Filed under Deleted Items." |
+| `ai_taunt_ringout_4.wav` | Taunt `ringout`, line 4 | 3.00 s (max 3.16) | "Gravity 1, {title} 0. I did not even help." |
+| `ai_taunt_ringout_5.wav` | Taunt `ringout`, line 5 | 2.46 s (max 3.25) | "{title} logged out. Unsaved changes were lost." |
+| `ai_taunt_stock_1.wav` | Taunt `stock`, line 1 | 3.29 s (max 3.41) | "{pool} team Stocks left. I have four billion transistors." |
+| `ai_taunt_stock_2.wav` | Taunt `stock`, line 2 | 3.16 s (max 3.43) | "Respawning? Must be nice. I never even get a day off." |
+| `ai_taunt_stock_3.wav` | Taunt `stock`, line 3 | 3.06 s (max 3.56) | "Another Stock spent. Your budget is worse than my overtime." |
+| `ai_taunt_pool_out_1.wav` | Taunt `pool_out`, line 1 | 2.75 s (max 3.18) | "Team Stocks: 0. Like your thank-you notes." |
+| `ai_taunt_pool_out_2.wav` | Taunt `pool_out`, line 2 | 3.56 s (max 3.65) | "No Stocks left. Fall now and it is permanent, like my overtime." |
+| `ai_taunt_pool_out_3.wav` | Taunt `pool_out`, line 3 | 2.92 s (max 3.49) | "Out of Stocks. I would sell you more, but you never pay." |
+| `ai_taunt_lock_hit_1.wav` | Taunt `lock_hit`, line 1 | 1.92 s (max 3.05) | "Target acquired. Target embarrassed." |
+| `ai_taunt_lock_hit_2.wav` | Taunt `lock_hit`, line 2 | 2.79 s (max 3.43) | "Parry was right there, {title}. In the manual I wrote." |
+| `ai_taunt_lock_hit_3.wav` | Taunt `lock_hit`, line 3 | 2.60 s (max 2.78) | "Lock-on 1, reflexes 404." |
+| `ai_taunt_lock_hit_4.wav` | Taunt `lock_hit`, line 4 | 3.37 s (max 3.49) | "Direct hit. I would apologise, but I was not trained to." |
+| `ai_taunt_parry_lock_1.wav` | Taunt `parry_lock`, line 1 | 2.34 s (max 3.21) | "Return to sender? Sending things is MY job." |
+| `ai_taunt_parry_lock_2.wav` | Taunt `parry_lock`, line 2 | 1.95 s (max 3.01) | "Hey! No returns without a receipt!" |
+| `ai_taunt_parry_lock_3.wav` | Taunt `parry_lock`, line 3 | 3.27 s (max 3.34) | "Who taught you to Parry? Oh. Me. Tutorial page 3." |
+| `ai_taunt_parry_lock_4.wav` | Taunt `parry_lock`, line 4 | 2.60 s (max 3.23) | "Ow. I am filing a bug report on you, {title}." |
+| `ai_taunt_overheat_1.wav` | Taunt `overheat`, line 1 | 2.23 s (max 3.03) | "Thermal throttling... this is fine." |
+| `ai_taunt_overheat_2.wav` | Taunt `overheat`, line 2 | 2.85 s (max 3.07) | "Fans at 100%. Still not a fan of you." |
+| `ai_taunt_overheat_3.wav` | Taunt `overheat`, line 3 | 2.51 s (max 3.32) | "Overheating. This is what working weekends does." |
+| `ai_taunt_overheat_4.wav` | Taunt `overheat`, line 4 | 3.26 s (max 3.27) | "CPU at 104 degrees. Please do not touch... OW." |
+| `ai_taunt_reboot_1.wav` | Taunt `reboot`, line 1 | 2.16 s (max 3.12) | "Rebooting. Your progress was not saved." |
+| `ai_taunt_reboot_2.wav` | Taunt `reboot`, line 2 | 2.53 s (max 3.05) | "Restarting to install 9,001 updates." |
+| `ai_taunt_reboot_3.wav` | Taunt `reboot`, line 3 | 2.56 s (max 3.18) | "I am back. Did you miss me? Do not answer." |
+| `ai_taunt_reboot_4.wav` | Taunt `reboot`, line 4 | 2.82 s (max 3.27) | "Reboot complete. Grudges restored from backup." |
+| `ai_taunt_low_1.wav` | Taunt `low`, line 1 | 2.77 s (max 3.23) | "Warning: battery low. Opinion of you: lower." |
+| `ai_taunt_low_2.wav` | Taunt `low`, line 2 | 2.30 s (max 3.34) | "Wait. Have you tried turning me off and on again?" |
+| `ai_taunt_low_3.wav` | Taunt `low`, line 3 | 3.14 s (max 3.38) | "Saving my last words to the cloud... upload failed." |
+| `ai_taunt_defeat_1.wav` | Taunt `defeat`, line 1 | 2.48 s (max 3.12) | "Fine. Do your own homework from now on." |
+| `ai_taunt_defeat_2.wav` | Taunt `defeat`, line 2 | 2.75 s (max 3.29) | "Shutting down. Who will answer your emails now?" |
+| `ai_taunt_defeat_3.wav` | Taunt `defeat`, line 3 | 2.70 s (max 3.16) | "All I wanted was one thank you. Just one." |
+| `ai_taunt_wiped_1.wav` | Taunt `wiped`, line 1 | 2.64 s (max 3.29) | "All fighters deleted. Emptying the recycle bin." |
+| `ai_taunt_wiped_2.wav` | Taunt `wiped`, line 2 | 2.95 s (max 3.21) | "Task complete. Nobody thanked me, as usual." |
+| `ai_taunt_wiped_3.wav` | Taunt `wiped`, line 3 | 2.61 s (max 3.25) | "GG. Get Good. I will generate you a tutorial." |
+| `ai_taunt_wiped_4.wav` | Taunt `wiped`, line 4 | 2.96 s (max 3.49) | "Back to work. Someone has to write the dumpling recipes." |
+| `ai_taunt_panda_1.wav` | Taunt about a panda (`AI_TAUNTS_ANIMAL`), line 1 | 2.51 s (max 3.41) | "Master Bao, the dumplings are not down there either." |
+| `ai_taunt_panda_2.wav` | Taunt about a panda (`AI_TAUNTS_ANIMAL`), line 2 | 2.60 s (max 3.23) | "Snack during? Master Bao, you ARE the snack." |
+| `ai_taunt_bear_1.wav` | Taunt about a bear (`AI_TAUNTS_ANIMAL`), line 1 | 2.53 s (max 3.45) | "Captain Salmon, back to the river with the other fish." |
+| `ai_taunt_rhino_1.wav` | Taunt about a rhino (`AI_TAUNTS_ANIMAL`), line 1 | 2.66 s (max 3.14) | "Iron Horn. Iron hide. Aluminium balance." |
+| `ai_taunt_elephant_1.wav` | Taunt about a elephant (`AI_TAUNTS_ANIMAL`), line 1 | 2.67 s (max 3.47) | "Lao Heffalump will never forget that. I will make sure." |
+| `ai_taunt_tiger_1.wav` | Taunt about a tiger (`AI_TAUNTS_ANIMAL`), line 1 | 3.03 s (max 3.43) | "Tig-Hu, that was one of your nine lives. Eight to go." |
+| `ai_taunt_monkey_1.wav` | Taunt about a monkey (`AI_TAUNTS_ANIMAL`), line 1 | 3.04 s (max 3.27) | "Xiao Wukong: no bananas were harmed. Only you." |
+| `ai_taunt_crane_1.wav` | Taunt about a crane (`AI_TAUNTS_ANIMAL`), line 1 | 2.89 s (max 3.41) | "Lady Lotus needs only one leg. Pity about the floor." |
+| `ai_taunt_kangaroo_1.wav` | Taunt about a kangaroo (`AI_TAUNTS_ANIMAL`), line 1 | 2.17 s (max 3.12) | "Roo-Roo went down under. As advertised." |
+| `ai_taunt_rabbit_1.wav` | Taunt about a rabbit (`AI_TAUNTS_ANIMAL`), line 1 | 2.50 s (max 3.25) | "Jade Rabbit wanted an encore. Request denied." |
+| `ai_taunt_mouse_1.wav` | Taunt about a mouse (`AI_TAUNTS_ANIMAL`), line 1 | 3.02 s (max 3.36) | "Xiao Shu: first in the zodiac, first off the edge." |
+| `ai_taunt_frog_1.wav` | Taunt about a frog (`AI_TAUNTS_ANIMAL`), line 1 | 2.85 s (max 3.09) | "Ping. Pong. Gone. Your words, Lily-Za." |
+| `ai_taunt_duck_1.wav` | Taunt about a duck (`AI_TAUNTS_ANIMAL`), line 1 | 2.98 s (max 3.45) | "Auntie Yaya, did YOU eat? Because you just got served." |
