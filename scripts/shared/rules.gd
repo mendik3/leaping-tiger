@@ -888,7 +888,7 @@ const BOSS_ORDER: Array[String] = ["boar", "ai"]
 ## the music track it plays (client only).
 const BOSSES := {
 	"boar": {"title": "Old Bristle, the Giant Boar", "short": "Giant Boar", "arena": "grove_shrine",
-		"arena_title": "Bamboo Grove Shrine", "radius": 15.0, "music": "bamboo_grove"},
+		"arena_title": "Bamboo Grove Shrine", "radius": 15.0, "music": "boss_boar"},
 	"ai": {"title": "LAO-9000, the Giant AI", "short": "Giant AI", "arena": "server_shrine",
 		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
 }
