@@ -29,7 +29,8 @@ func test_golf_fu_plays_all_three_holes_and_counts_wins() -> void:
 		if index < Rules.GOLF_FU_COURSES.size():
 			for tick in ceili(Rules.ROUND_OVER_TIME / Rules.DT) + 2:
 				game.step({})
-	t.check(game.match_winner == 1 and game.course_scores == {1: 2, 2: 1}, "most holes across the course wins")
+	var holes := Rules.GOLF_FU_COURSES.size()
+	t.check(game.match_winner == 1 and game.course_scores == {1: holes - 1, 2: 1}, "most holes across the course wins")
 	t.done()
 
 
@@ -200,6 +201,54 @@ func test_golf_fu_is_deterministic_with_moving_obstacles() -> void:
 			if SimState.checksum(SimState.capture(a)) != SimState.checksum(SimState.capture(b)):
 				differ += 1
 	t.check(differ == 0, "bots on every course give the same checksum every tick (%d differed)" % differ)
+	t.done()
+
+
+func test_a_ball_rolls_back_down_a_ramp_it_cannot_climb() -> void:
+	var spec: Dictionary = Rules.GOLF_FU_COURSES["cloud_stair"]
+	var ramp: Vector3 = spec["slopes"][0]
+	t.check(GolfFu.terrain_at(spec, Vector2(ramp.y + 1, 0)) > GolfFu.terrain_at(spec, Vector2(ramp.x - 1, 0)) + 1.0,
+		"Cloud Stair climbs: the terrace above the first ramp is over a metre higher")
+	var s := _course_at("cloud_stair", 0.0, Vector2(ramp.x - 1.0, 0.0))
+	var ball := (s.hazard as GolfFu).ball_for(1)
+	ball.vel = Vector3(4, 0, 0)
+	var furthest := ball.pos.x
+	for i in ceili(4.0 / Rules.DT):
+		s.step({})
+		furthest = maxf(furthest, ball.pos.x)
+	t.check(furthest > ramp.x and furthest < ramp.y, "a soft shot climbs part of the ramp (to x %.1f)" % furthest)
+	t.check(ball.pos.x < ramp.x and Vector2(ball.vel.x, ball.vel.z).length() < 0.5,
+		"then rolls back down and settles at the foot (x %.1f)" % ball.pos.x)
+	t.done()
+
+
+func test_a_fast_ball_flies_off_the_kicker() -> void:
+	var spec: Dictionary = Rules.GOLF_FU_COURSES["dragon_spine"]
+	var kicker: Vector3 = spec["slopes"][1]
+	var s := _course_at("dragon_spine", 0.0, Vector2(kicker.x - 0.5, -1.0))
+	var ball := (s.hazard as GolfFu).ball_for(1)
+	ball.vel = Vector3(12, 0, 0)
+	var highest := 0.0
+	var flew := 0
+	for i in ceili(1.5 / Rules.DT):
+		s.step({})
+		highest = maxf(highest, ball.pos.y)
+		if ball.pos.y > 0.05:
+			flew += 1
+	t.check(highest > 0.8 and flew > 6, "the ball leaves the ground over the drop (%.2f m up, %d ticks)" % [highest, flew])
+	t.check(is_zero_approx(ball.pos.y) and ball.pos.x > kicker.y + 2.0, "and lands further down the hole (x %.1f)" % ball.pos.x)
+	t.done()
+
+
+func test_slopes_drift_fighters_and_flat_courses_stay_flat() -> void:
+	var hill := Hazard.make("waterfall_run")
+	var ramp: Vector3 = Rules.GOLF_FU_COURSES["waterfall_run"]["slopes"][0]
+	var drift := hill.drift(Vector3((ramp.x + ramp.y) * 0.5, 0, 0))
+	t.check(drift.x > 0.0, "on a downhill ramp a fighter drifts downhill (%.2f m/s)" % drift.x)
+	t.check(hill.drift(Vector3(-30, 0, 0)).is_zero_approx(), "on the flat tee there is no drift")
+	var flat := Hazard.make("bamboo_bend")
+	t.check(is_zero_approx(flat.ground_height(Vector3(10, 0, 3))) and flat.drift(Vector3(10, 0, 3)).is_zero_approx(),
+		"the flat courses have no height and no drift")
 	t.done()
 
 

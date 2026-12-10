@@ -78,7 +78,7 @@ const GOLF_FU_SLIDER_HEIGHT := 1.3
 ## them downhill and balls roll on the real shape: downhill they speed up,
 ## uphill they slow and roll back, and where the ground falls away faster than
 ## a ball drops (a crest, a kicker) it flies.
-const GOLF_FU_ROLL := 5.0 / 7.0  ## share of the slope's pull a rolling ball feels
+const GOLF_FU_ROLL := 0.4  ## share of gravity's pull along a slope a rolling ball feels (gentler than real, so climbs are playable)
 const GOLF_FU_SLOPE_DRIFT := 2.2  ## m/s of fighter drift per unit of slope
 const GOLF_FU_SLOPE_GRIP := 0.12  ## slopes gentler than this do not drift fighters
 const GOLF_FU_LAUNCH_GAP := 0.03  ## m the ground may fall from under a rolling ball before it flies
@@ -121,7 +121,7 @@ const GOLF_FU_COURSES := {
 		"route": [Vector2(-17, 1), Vector2(1, 1), Vector2(17, 0.5)]},
 	"dragon_spine": {"title": "Dragon Spine", "tee": Vector2(-30, -1), "cup": Vector2(30, -1),
 		"base": 0.0,
-		"slopes": [Vector3(-22, -6, 3.2), Vector3(-6, -4.5, 0.8), Vector3(-4.5, -4.0, -2.0), Vector3(4, 20, -2.0)],
+		"slopes": [Vector3(-22, -6, 2.0), Vector3(-6, -4.5, 0.6), Vector3(-4.5, -4.0, -1.6), Vector3(4, 20, -1.0)],
 		"mounds": [Vector4(10, 3.5, 2.2, 0.7), Vector4(14, -4, 2.0, 0.7), Vector4(24, 4, 2.0, 0.6)],
 		"bumpers": [Vector3(-14, 4.6, 1.8), Vector3(0, -4.6, 1.8), Vector3(18, 5.6, 1.4)],
 		"risers": [Vector4(-27, 5.2, 1.0, 0.0), Vector4(2, 4.8, 1.0, 1.5), Vector4(26, -5.4, 1.0, 3.0)],

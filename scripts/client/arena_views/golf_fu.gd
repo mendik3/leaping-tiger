@@ -395,6 +395,7 @@ func _terrain_mesh() -> void:
 	ground.mesh = st.commit()
 	var m := ModelKit.mat(Color.WHITE)
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	ground.material_override = m
 	add_child(ground)
 	# The cliff faces down to the ravine, all round.
@@ -422,6 +423,7 @@ func _terrain_mesh() -> void:
 	cliff.mesh = face.commit()
 	var cm := ModelKit.mat(Color.WHITE)
 	cm.vertex_color_use_as_albedo = true
+	cm.vertex_color_is_srgb = true
 	cm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	cliff.material_override = cm
 	add_child(cliff)
@@ -508,6 +510,7 @@ func _terrain_rails(colour: Color) -> void:
 	rails.mesh = st.commit()
 	var m := ModelKit.mat(Color.WHITE)
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	rails.material_override = m
 	add_child(rails)

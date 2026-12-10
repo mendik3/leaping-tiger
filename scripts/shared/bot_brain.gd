@@ -352,6 +352,19 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 			goal = waypoint
 			break
 	var shot := ball.direction_to(goal)
+	# Against a rail there is no room to stand behind the ball for a shot away
+	# from it: play along the rail instead (toward the goal's end).
+	var room := Rules.GOLF_FU_HALF - Vector2.ONE * (me.stat("radius") + 0.1)
+	var stand := ball - shot * 1.2
+	if absf(stand.y) > room.y:
+		shot.y = 0.0
+		if absf(shot.x) < 0.01:
+			shot.x = 1.0 if goal.x >= ball.x else -1.0
+	if absf(stand.x) > room.x:
+		shot.x = 0.0
+		if absf(shot.y) < 0.01:
+			shot.y = 1.0 if goal.y >= ball.y else -1.0
+	shot = shot.normalized()
 	var to_ball := ball - at
 	var half_arc := deg_to_rad(Rules.SWING_ARC_DEG * me.mod("swing_arc") * 0.5)
 	var aligned := absf(shot.angle_to(to_ball)) < half_arc - 0.04
@@ -359,13 +372,22 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	if aligned and to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.12 and settled:
 		f.aim = shot
 		var putting := ball.distance_to(cup) < 3.2 and goal == cup
-		f.swing = me.state == Fighter.State.NORMAL if putting else (me.state != Fighter.State.CHARGING or me.charge < 0.67)
+		# Uphill (the highest ground on the way above the ball) needs a harder shot.
+		var climb := 0.0
+		for k in 6:
+			var on_way := ball.lerp(goal, (k + 1) / 6.0)
+			climb = maxf(climb, course.ground_height(Vector3(on_way.x, 0, on_way.y)) - course.ground_height(own_ball.pos))
+		# Softer for a short or downhill shot, so it does not run past the cup into the far rail.
+		var drop := course.ground_height(own_ball.pos) - course.ground_height(Vector3(goal.x, 0, goal.y))
+		var power := clampf(ball.distance_to(goal) / 24.0, 0.3, 0.67) + clampf(climb * 0.2, 0.0, 0.31) \
+			- clampf(drop * 0.06, 0.0, 0.2)
+		f.swing = me.state == Fighter.State.NORMAL if putting else (me.state != Fighter.State.CHARGING or me.charge < power)
 		return
 	var behind := ball - shot * 1.5
 	if to_ball.dot(shot) < 0.1 and to_ball.length() < 2.8:
 		var across := Vector2(-shot.y, shot.x)
 		behind += across * (1.55 if across.dot(at - ball) >= 0.0 else -1.55)
-	behind = behind.clamp(-Rules.GOLF_FU_HALF + Vector2.ONE, Rules.GOLF_FU_HALF - Vector2.ONE)
+	behind = behind.clamp(-room, room)
 	f.move = at.direction_to(behind)
 	f.aim = shot
 
