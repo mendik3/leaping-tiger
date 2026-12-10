@@ -327,9 +327,9 @@ Rendered by `tools/audio/make_picks.py` to `assets/audio/sfx/pick_<animal>.wav` 
 
 **When:** the local player clicks an animal on the fighter-select screen (`_fighter_select.chosen` in `client.gd`); only their own click, never a choice arriving from Room state. Non-positional, played at 0 dB. If a `pick_<animal>` file is missing the client falls back to `ui_click` at -3 dB.
 
-Each is the animal's own call, sometimes with a tiny hint of its Signature, then a shared tail so the twelve sound like one set: a short guzheng pluck (no vibrato) in D minor pentatonic on the archetype's note, Heavy D4 (with a soft wood tick on A5 so it reads on small speakers), Medium A4, Light D5.
+Each is the animal's own call, sometimes with a tiny hint of its Signature, then a shared tail so they all sound like one set: a short guzheng pluck (no vibrato) in D minor pentatonic on the archetype's note, Heavy D4 (with a soft wood tick on A5 so it reads on small speakers), Medium A4, Light D5.
 
-**Levels:** all twelve are matched to -14.0 dB gated K-weighted loudness (the `make_victory.py` meter; the stingers measure -12.5, so these sit 1.5 dB under), then smoothly limited to -1 dBFS (at most 3.6 dB of reduction, on the frog's croak pulses). Tiger, mouse and duck reach the target before the ceiling and peak at -2.3 to -3.9 dBFS. 3 ms fade-in, 60 ms fade-out, DC removed after limiting, first and last samples exactly zero.
+**Levels:** all of them are matched to -14.0 dB gated K-weighted loudness (the `make_victory.py` meter; the stingers measure -12.5, so these sit 1.5 dB under), then smoothly limited to -1 dBFS (at most 3.6 dB of reduction, on the frog's croak pulses). Tiger, mouse and duck reach the target before the ceiling and peak at -2.3 to -3.9 dBFS. 3 ms fade-in, 60 ms fade-out, DC removed after limiting, first and last samples exactly zero.
 
 | File | Animal | Length | Sound |
 |---|---|---|---|
@@ -345,6 +345,7 @@ Each is the animal's own call, sometimes with a tiny hint of its Signature, then
 | `pick_mouse.wav` | mouse (Light) | 0.50 s | "Eek-EEK!": two tiny squeaks chirping up to 3450 Hz over five pattering steps (Scurry) |
 | `pick_frog.wav` | frog (Light) | 0.70 s | Pulsed "rib-BIT" croak (600 then 720 Hz) and a quick tongue "thwip" out and back (Tongue Lash) |
 | `pick_duck.wav` | duck (Light) | 0.62 s | "Quack-QUACK" (700-770 Hz) with two wing flaps (Flap) |
+| `pick_unicorn.wav` | unicorn (Medium, the secret Princess Sparkle) | 0.80 s | A short diva whinny scooping up to D5 with a trembling shake, a sniffy nostril flutter and one dainty hoof clop. Peaks at -1.7 dBFS at the shared loudness. Plays only once she is unlocked and picked; the unlock fanfare's neigh is `voice/unicorn_unlock` |
 
 ## Victory jingles
 
@@ -388,7 +389,7 @@ Rendered by `tools/audio/make_voice.py` to `assets/audio/voice/` (16-bit, 44.1 k
 
 ### Fighter sounds
 
-Pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and squeaks, flutter for growls and roars), filtered noise for snorts and breath, an additive brass voice for the elephant, and short percussive layers for the move. Pitch follows the archetype: Heavy calls sit about 80-200 Hz, Medium about 230-480 Hz, Light about 590-2900 Hz.
+Pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and squeaks, flutter for growls and roars), filtered noise for snorts and breath, an additive brass voice for the elephant, and short percussive layers for the move. Pitch follows the archetype: Heavy calls sit about 80-200 Hz, Medium about 230-540 Hz (the unicorn's diva whinny is the highest), Light about 590-2900 Hz.
 
 Two files per animal; both are mono and positional (play them at the Fighter):
 
@@ -422,6 +423,19 @@ Two files per animal; both are mono and positional (play them at the Fighter):
 | mouse | Light | Cheesy Scurry: a startled "eek!", then panicky squeaks (2600-3400 Hz) over very fast pattering feet, trailing off as the scurry ends | 2.1 s | "Eek-eeeee", fast-wobbling squeal 3400 → 1500 Hz | 0.75 s |
 | frog | Light | Ping-Pong Smash (the pull; the smack is `frog_smash`): pulsed "ribb-it" croak, rubbery tongue zip out, wet smack, snap back | 0.72 s | "Ribbiiiit" sagging 860 → 420 Hz, pulses slowing like a wind-up toy running down | 0.85 s |
 | duck | Light | Umbrella Glide: a loud indignant quack, the umbrella opening with a fwump, a few flaps, an airy whistle sliding D6 → A5 | 1.0 s | Three panicked quacks sliding 860 → 420 Hz over frantic flapping | 0.95 s |
+| unicorn | Medium | Horn Beam: a sharp diva gasp, a whinny scooping 360 → D5 (587 Hz) and held there trembling with opera vibrato as she rears, then a commanding "HAH!" on A4 as the beam fires; two hind-hoof clops and a mane swish. The beam itself is a sound effect | 1.05 s | Outraged gasp "HAH?!" (480 → 560 Hz), then a swooning operatic wail "aaa-ooooh" falling C5 → 230 Hz as her vibrato swells and the whinny's tremble takes over | 0.95 s |
+
+#### Princess Sparkle's other calls
+
+Princess Sparkle (`unicorn`, Medium, the secret Fighter, see `docs/princess-sparkle.md`) is a vain, dramatic diva, so every call is a horse whinny sung like an opera star: a bright, nasal formant buzz (`_neigh` in `make_voice.py`) whose pitch and level tremble fast (the whinny's 14-21 Hz shake), a quieter second voice at 0.69 × f0 (horses whinny on two pitches at once), and an opera vibrato on held notes, which sit on the key's notes (F4 G4 A4 C5 D5). Helpers `_snort` (fluttering nostril blow), `_clop` (a dainty hoof on boards) and `_mwah` (an air kiss) go with it. Her move sounds (horn pokes, dash-through, Horn Beam charge and loop, the heart projectile, the unlock sparkle) are sound effects, not voice. None of these is wired yet; the names are only a suggestion for the client.
+
+| File | When it plays | Length | Playback note |
+|---|---|---|---|
+| `unicorn_unlock.wav` | The secret unlock in fighter select (`eternalfire` or the d-pad code): her neigh in the fanfare, with the sound-effects sparkle and the rainbow flash | 1.6 s | Mono, non-positional, 0 dB; start it with or just after the sparkle. A grand whinny soars to D5, then steps down C5 A4 G4 F4 in trembling "hi-hi-hi-hiii" pulses (the Tiger call's falling answer), a satisfied nostril flutter at 1.1 s and two dainty hoof stamps at 1.32 and 1.43 s (time the card's appearance to them), in a little hall |
+| `unicorn_win.wav` | She wins (her victory animation), over `victory_unicorn` if that jingle exists | 1.3 s | Positional or not; duck the jingle about 6 dB under it. Triumphant whinny rising F4 → C5 → D5 and held with a showy vibrato, then an air kiss "mwah~" (lip smack, 400 → 470 Hz) at 0.82 s |
+| `unicorn_win_laugh.wav` | Alternative win call (pick one of the two at random), or a taunt | 1.25 s | As above. A haughty nickering laugh "ho-ho-ho-hooo~" climbing A4 C5 D5 and falling to A4 with vibrato, then a dismissive "hmph!" with a nostril snort and a mane swish at 0.9 s |
+| `unicorn_poke.wav` | Each of the two horn pokes of her Combo (with the poke's sound effect) | 0.24 s | Positional. A short, prissy "hn!" (420 → 370 Hz) and a puff of breath. Pitch it 1.0 / 1.06 for the two pokes |
+| `unicorn_dash.wav` | The Combo's third hit, the dash-through (with the dash sound effect) | 0.42 s | Positional. A quick snort and a bright "hyaah!" (400 → C5 → 480 Hz) with a little whinny shake at the end |
 
 ### LAO-9000, the Giant AI
 

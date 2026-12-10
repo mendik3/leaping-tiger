@@ -76,6 +76,7 @@ ARCHETYPE = {
     "panda": "Heavy", "bear": "Heavy", "rhino": "Heavy", "elephant": "Heavy",
     "tiger": "Medium", "monkey": "Medium", "crane": "Medium", "kangaroo": "Medium",
     "rabbit": "Light", "mouse": "Light", "frog": "Light", "duck": "Light",
+    "unicorn": "Medium",          # Princess Sparkle, the secret Fighter (docs/princess-sparkle.md)
 }
 ANIMALS = list(ARCHETYPE)
 
@@ -1134,6 +1135,198 @@ def duck_ring_out(rng: np.random.Generator) -> Stems:
     return {"voice": _fall_away(voice, 9000, 2000), "move": _fall_away(move, 9000, 2000)}
 
 
+# --- Princess Sparkle (unicorn, Medium) ---------------------------------------------
+# A vain, dramatic diva: every call is a horse whinny sung like an opera star.
+# The whinny is a bright, nasal formant buzz whose pitch and level tremble fast
+# (the horse's "shake"), with a quieter second voice a little under a fifth below
+# (horses whinny on two pitches at once), and an operatic vibrato on held notes.
+# Held notes sit on the key's notes (F4 G4 A4 C5 D5). Her move sounds (horn pokes,
+# dash, Horn Beam, heart, unlock sparkle) are sound effects, not voice.
+
+UNICORN_SCALE = 1.2                       # formant scale: a slim, bright muzzle
+UNICORN_NASAL = (3100.0, 600.0, 0.3)       # a fixed nasal ring over the vowels
+
+
+def _neigh(rng: np.random.Generator, length: float, f0_pts: list[tuple[float, float]],
+           vowels: list[tuple[float, str]], shake_pts: list[tuple[float, float]] = ((0, 0.0),),
+           shake_rate: float = 20.0, vibrato: float = 0.0, vib_rate: float = 5.6, second: float = 0.3,
+           shape: list[tuple[float, float]] | None = None, **voice_args) -> np.ndarray:
+    """One whinny phrase: f0 along f0_pts (Hz), vowels gliding, a fast tremble of
+    pitch and level (`shake_pts` 0..1 depth over time, at `shake_rate` Hz), an
+    opera vibrato (`vibrato` = depth as a ratio) and a second voice at 0.69 x f0."""
+    m = n_of(length)
+    t = times(length)
+    depth = curve(list(shake_pts), m)
+    shake = np.sin(2 * np.pi * shake_rate * t)
+    f0 = curve(f0_pts, m, log=True) * (1 + 0.035 * depth * shake) * (1 + vibrato * np.sin(2 * np.pi * vib_rate * t))
+    formants = vowel_track(vowels, m, UNICORN_SCALE, bws=(110, 150, 260)) + [UNICORN_NASAL]
+    args = {"tilt": 0.75, "jitter": 0.012, "breath": 0.25, "growl": 0.1, "growl_rate": 60}
+    args.update(voice_args)
+    v = formant_voice(f0, formants, rng, **args)
+    if second:
+        v += second * formant_voice(f0 * 0.69, formants, rng, tilt=1.0, jitter=0.02)
+    v *= 1 - 0.45 * depth * (0.5 - 0.5 * shake)
+    shape = shape or [(0, 0), (0.015, 1.0), (length * 0.75, 0.85), (length, 0)]
+    return v * env(shape, m)
+
+
+def _snort(rng: np.random.Generator, length: float, flutter: float = 32.0) -> np.ndarray:
+    """A horse's fluttering blow through the nostrils: nasal band noise rattled
+    at `flutter` Hz (the lips and nostrils flapping), unit standard deviation."""
+    m = n_of(length)
+    t = times(length)
+    hiss = noise(rng, m)
+    s = svf(hiss, 650, 2.5) + 0.8 * svf(hiss, 1500, 3.0) + 0.3 * svf(hiss, 3200, 2.0)
+    s *= 0.55 + 0.45 * np.sin(2 * np.pi * flutter * t) ** 2
+    s *= env([(0, 0), (0.01, 1), (length * 0.4, 0.8), (length, 0)], m)
+    return s / (np.std(s) + 1e-12)
+
+
+def _clop(rng: np.random.Generator, pitch: float = 1.0) -> np.ndarray:
+    """A neat little hoof clop on boards: a hollow knock and a click."""
+    t = times(0.09)
+    n = len(t)
+    knock = osc(820 * pitch, n) * decay(t, 0.012) + 0.6 * osc(1370 * pitch, n) * decay(t, 0.007)
+    knock += 0.5 * osc(240 * pitch, n) * decay(t, 0.02)
+    return (knock + 0.5 * noise_burst(rng, 0.09, 1500, 7000, 0.004)) * np.clip(t / 0.0015, 0, 1)
+
+
+def _mwah(rng: np.random.Generator) -> np.ndarray:
+    """A diva's air kiss: a wet lip smack and a pouting "mwah~" (f0 400 -> 470 Hz)."""
+    out = silence(0.4)
+    place(out, noise_burst(rng, 0.025, 1200, 7000, 0.004), 0.0, 0.6)
+    place(out, thump(500, 300, 0.03, 0.006), 0.0, 0.25)
+    m = n_of(0.3)
+    f0 = curve([(0, 400), (0.12, 470), (0.3, 440)], m, log=True) * (1 + 0.025 * np.sin(2 * np.pi * 5.6 * times(0.3)))
+    wah = formant_voice(f0, vowel_track([(0, "u"), (0.06, "a"), (0.3, "a")], m, UNICORN_SCALE) + [UNICORN_NASAL],
+                        rng, tilt=0.85, breath=0.4, jitter=0.01)
+    place(out, wah * env([(0, 0), (0.02, 1.0), (0.18, 0.7), (0.3, 0)], m), 0.03, 0.8)
+    return out
+
+
+def unicorn_signature(rng: np.random.Generator) -> Stems:
+    """Horn Beam: Princess Sparkle rears up and sings it. A sharp diva gasp, then
+    a whinny that scoops up to a held, trembling D5 with opera vibrato and drops
+    to a commanding "HAH!" on A4 as the beam fires; hind hooves clop as she rears
+    and her mane swishes."""
+    total = 1.05
+    voice = silence(total)
+    n = n_of(0.1)
+    gasp = svf(noise(rng, n), curve([(0, 1200), (0.1, 3200)], n, log=True), 1.5) * env([(0, 0), (0.08, 1), (0.1, 0)], n)
+    place(voice, gasp / np.std(gasp) * 0.05, 0.0)
+    place(voice, _neigh(rng, 0.62, [(0, 360), (0.08, 520), (0.15, 587), (0.45, 580), (0.62, 523)],
+                        [(0, "i"), (0.12, "i"), (0.3, "e"), (0.62, "a")],
+                        shake_pts=[(0, 0), (0.15, 0.3), (0.35, 0.9), (0.62, 1.0)], shake_rate=19.0,
+                        vibrato=0.02, shape=[(0, 0), (0.02, 0.8), (0.15, 1.0), (0.5, 0.9), (0.62, 0.5)]), 0.09)
+    place(voice, _neigh(rng, 0.3, [(0, 470), (0.05, 440), (0.3, 430)], [(0, "a"), (0.3, "a")],
+                        vibrato=0.025, second=0.2, breath=0.4,
+                        shape=[(0, 0), (0.012, 1.0), (0.12, 0.8), (0.3, 0)]), 0.72, 0.95)
+    move = silence(total)
+    place(move, _clop(rng, 1.0), 0.03, 0.45)
+    place(move, _clop(rng, 0.93), 0.14, 0.5)
+    place(move, whoosh(rng, 0.3, [(0, 600), (0.18, 2600), (0.3, 1500)], [(0, 0), (0.15, 1), (0.3, 0)]), 0.2, 0.22)
+    return {"voice": voice, "move": move}
+
+
+def unicorn_ring_out(rng: np.random.Generator) -> Stems:
+    """An outraged gasp "HAH?!" (f0 480 -> 560 Hz), then a fainting operatic wail
+    "aaa-ooooh" falling 520 -> 230 Hz as her vibrato swells and the whinny's shake
+    takes over (a diva swooning off the stage)."""
+    total = 0.95
+    out = silence(total)
+    place(out, _neigh(rng, 0.13, [(0, 480), (0.13, 560)], [(0, "a"), (0.13, "e")], second=0.15, breath=0.5,
+                      shape=[(0, 0), (0.01, 1.0), (0.09, 0.8), (0.13, 0)]), 0.0, 0.85)
+    place(out, _neigh(rng, 0.78, [(0, 500), (0.08, 523), (0.3, 440), (0.78, 230)],
+                      [(0, "a"), (0.3, "a"), (0.55, "o"), (0.78, "u")],
+                      shake_pts=[(0, 0), (0.35, 0.2), (0.78, 1.0)], shake_rate=16.0, vibrato=0.035, vib_rate=6.0,
+                      breath=0.35), 0.16)
+    return {"voice": _fall_away(out, 9000, 1600)}
+
+
+def unicorn_unlock(rng: np.random.Generator) -> Stems:
+    """The unlock fanfare's neigh: Princess Sparkle arrives. A grand whinny that
+    soars up to D5, then steps down the key in trembling "hi-hi-hi-hiii" pulses
+    (C5 A4 G4 F4, the Tiger call's falling answer), a satisfied fluttering blow
+    through the nostrils and two dainty hoof stamps, in a little hall."""
+    total = 1.6
+    voice = silence(total)
+    steps = [(0.0, 0.42, [(0, 380), (0.1, 560), (0.18, 587), (0.42, 587)], 0.02, 1.0),
+             (0.42, 0.11, [(0, 523), (0.11, 523)], 0.0, 0.85),
+             (0.53, 0.11, [(0, 440), (0.11, 440)], 0.0, 0.8),
+             (0.64, 0.11, [(0, 392), (0.11, 392)], 0.0, 0.75),
+             (0.75, 0.32, [(0, 349), (0.12, 349), (0.32, 320)], 0.015, 0.7)]
+    for at, length, pts, vib, gain in steps:
+        first = at == 0.0
+        vowels = [(0, "i"), (length * 0.4, "e"), (length, "a")] if first else [(0, "i"), (length, "e")]
+        shake = [(0, 0.0), (0.12, 0.2), (length, 0.8)] if first else [(0, 0.7), (length, 1.0)]
+        place(voice, _neigh(rng, length + 0.02, pts + [(length + 0.02, pts[-1][1] * 0.96)], vowels,
+                            shake_pts=shake, shake_rate=20.0, vibrato=vib,
+                            shape=[(0, 0), (0.012, 1.0), (length * 0.8, 0.85), (length + 0.02, 0)]), at, gain)
+    place(voice, _snort(rng, 0.3, 30.0), 1.12, 0.06)
+    voice = room(voice, rng, 0.9, 0.22, 0.18, brightness=6000, early=[(0.019, 0.25), (0.031, 0.15)])
+    move = silence(total)
+    place(move, _clop(rng, 1.05), 1.32, 0.45)
+    place(move, _clop(rng, 0.95), 1.43, 0.55)
+    return {"voice": voice, "move": move}
+
+
+def unicorn_win(rng: np.random.Generator) -> Stems:
+    """Victory, take one: a triumphant whinny rising F4 -> C5 -> D5, held with a
+    showy vibrato, then a smug little air kiss "mwah~" to her fans."""
+    total = 1.3
+    voice = silence(total)
+    place(voice, _neigh(rng, 0.7, [(0, 349), (0.08, 392), (0.18, 523), (0.28, 587), (0.6, 587), (0.7, 560)],
+                        [(0, "i"), (0.2, "i"), (0.45, "e"), (0.7, "a")],
+                        shake_pts=[(0, 0), (0.25, 0.2), (0.5, 0.8), (0.7, 0.9)], shake_rate=20.0,
+                        vibrato=0.025, shape=[(0, 0), (0.015, 1.0), (0.55, 0.9), (0.7, 0)]), 0.0)
+    place(voice, _mwah(rng), 0.82, 0.75)
+    return {"voice": voice, "move": silence(total)}
+
+
+def unicorn_win_laugh(rng: np.random.Generator) -> Stems:
+    """Victory, take two: a haughty diva laugh as a nicker, "ho-ho-ho-hooo~"
+    climbing A4 C5 D5 and falling off with vibrato, then a dismissive snort
+    "hmph!" (she tosses her mane)."""
+    total = 1.25
+    voice = silence(total)
+    for at, f in [(0.0, 440), (0.11, 523), (0.22, 587)]:
+        place(voice, _neigh(rng, 0.09, [(0, f * 0.97), (0.04, f * 1.02), (0.09, f * 0.98)], [(0, "o"), (0.09, "o")],
+                            second=0.15, breath=0.45, shape=[(0, 0), (0.01, 1.0), (0.06, 0.7), (0.09, 0)]), at, 0.85)
+    place(voice, _neigh(rng, 0.45, [(0, 600), (0.1, 587), (0.45, 440)], [(0, "o"), (0.2, "o"), (0.45, "u")],
+                        shake_pts=[(0, 0.2), (0.45, 0.6)], shake_rate=14.0, vibrato=0.03, breath=0.4), 0.33)
+    m = n_of(0.12)
+    hmph = formant_voice(curve([(0, 330), (0.12, 280)], m, log=True),
+                         [(300, 120, 1.0), (1100, 300, 0.25), UNICORN_NASAL], rng, tilt=1.2, breath=0.3)
+    place(voice, hmph * env([(0, 0), (0.01, 1), (0.05, 0.6), (0.12, 0)], m), 0.9, 0.5)
+    place(voice, _snort(rng, 0.14, 38.0), 0.92, 0.12)
+    move = silence(total)
+    place(move, whoosh(rng, 0.25, [(0, 700), (0.1, 2200), (0.25, 1100)], [(0, 0), (0.08, 1), (0.25, 0)]), 0.93, 0.18)
+    return {"voice": voice, "move": move}
+
+
+def unicorn_poke(rng: np.random.Generator) -> Stems:
+    """A horn poke's effort: a short, prissy "hn!" (f0 420 -> 370 Hz) with a
+    nasal close and a puff of breath. The client can vary the pitch per poke."""
+    total = 0.24
+    voice = silence(total)
+    place(voice, _neigh(rng, 0.1, [(0, 420), (0.1, 370)], [(0, "ʌ"), (0.1, "u")], second=0.15, breath=0.4,
+                        shape=[(0, 0), (0.006, 1.0), (0.05, 0.7), (0.1, 0)]), 0.0)
+    place(voice, _snort(rng, 0.1, 40.0), 0.06, 0.04)
+    return {"voice": voice, "move": silence(total)}
+
+
+def unicorn_dash(rng: np.random.Generator) -> Stems:
+    """The Combo's dash-through: a quick snort and a bright "hyaah!" (f0 400 ->
+    523 -> 480 Hz) with a little whinny shake on the end."""
+    total = 0.42
+    voice = silence(total)
+    place(voice, _snort(rng, 0.07, 45.0), 0.0, 0.07)
+    place(voice, _neigh(rng, 0.3, [(0, 400), (0.07, 523), (0.3, 480)], [(0, "i"), (0.06, "a"), (0.3, "a")],
+                        shake_pts=[(0, 0), (0.15, 0.3), (0.3, 0.8)], shake_rate=21.0, second=0.2, breath=0.35,
+                        shape=[(0, 0), (0.01, 1.0), (0.18, 0.8), (0.3, 0)]), 0.05)
+    return {"voice": voice, "move": silence(total)}
+
+
 ANIMAL_SOUNDS: dict[str, Callable[[np.random.Generator], Stems]] = {}
 for _a in ANIMALS:
     ANIMAL_SOUNDS[f"{_a}_signature"] = globals()[f"{_a}_signature"]
@@ -1151,6 +1344,11 @@ ANIMAL_SOUNDS["tiger_pounce"] = tiger_pounce
 ANIMAL_SOUNDS["crane_lotus_counter"] = crane_lotus_counter
 ANIMAL_SOUNDS["kangaroo_punch"] = kangaroo_punch
 ANIMAL_SOUNDS["kangaroo_kick"] = kangaroo_kick
+ANIMAL_SOUNDS["unicorn_unlock"] = unicorn_unlock
+ANIMAL_SOUNDS["unicorn_win"] = unicorn_win
+ANIMAL_SOUNDS["unicorn_win_laugh"] = unicorn_win_laugh
+ANIMAL_SOUNDS["unicorn_poke"] = unicorn_poke
+ANIMAL_SOUNDS["unicorn_dash"] = unicorn_dash
 
 
 # --- Gong ---------------------------------------------------------------------------

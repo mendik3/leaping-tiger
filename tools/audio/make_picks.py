@@ -12,7 +12,7 @@ make_voice.py (formant voice, trumpet, squeak, croak, quack) and make_sfx.py
 (guzheng, muyu-like wood tok). Every call has a fixed seed, so the output is
 byte-identical between runs.
 
-    python3 tools/audio/make_picks.py              # render all twelve
+    python3 tools/audio/make_picks.py              # render them all
     python3 tools/audio/make_picks.py tiger duck   # render only these
     python3 tools/audio/make_picks.py --list
 
@@ -291,11 +291,28 @@ def duck(rng: np.random.Generator) -> np.ndarray:
     return finish(call, rng, "Light", 0.3, total)
 
 
+# --- Secret ---------------------------------------------------------------------------------
+
+def unicorn(rng: np.random.Generator) -> np.ndarray:
+    """Princess Sparkle (Medium): a short diva whinny scooping up to D5 with a
+    trembling shake, a sniffy nostril flutter and one dainty hoof clop."""
+    total = 0.8
+    call = silence(total)
+    place(call, vx._neigh(rng, 0.36, [(0, 400), (0.07, 560), (0.12, 587), (0.28, 587), (0.36, 523)],
+                          [(0, "i"), (0.12, "i"), (0.24, "e"), (0.36, "a")],
+                          shake_pts=[(0, 0), (0.12, 0.3), (0.36, 1.0)], shake_rate=20.0, vibrato=0.02,
+                          shape=[(0, 0), (0.012, 1.0), (0.26, 0.9), (0.36, 0)]), 0.0)
+    place(call, vx._snort(rng, 0.12, 36.0), 0.37, 0.07)
+    place(call, vx._clop(rng, 1.05), 0.4, 0.22)
+    return finish(call, rng, "Medium", 0.4, total)
+
+
 PICKS: dict[str, tuple[str, Callable[[np.random.Generator], np.ndarray]]] = {
     "panda": ("Heavy", panda), "bear": ("Heavy", bear), "rhino": ("Heavy", rhino), "elephant": ("Heavy", elephant),
     "tiger": ("Medium", tiger), "monkey": ("Medium", monkey), "crane": ("Medium", crane),
     "kangaroo": ("Medium", kangaroo),
     "rabbit": ("Light", rabbit), "mouse": ("Light", mouse), "frog": ("Light", frog), "duck": ("Light", duck),
+    "unicorn": ("Medium", unicorn),
 }
 
 
