@@ -1,0 +1,145 @@
+class_name BossHud
+extends Control
+## Boss Rush on the HUD (client only, look only; ADR 0013), top centre: an ink
+## brush stroke carrying the Boss's name and its health bar (cinnabar, with a
+## pale trail of the damage just dealt, and a jade "STUNNED · STRIKE NOW!"
+## while its guard is down), and beneath it the team Stock pool as a row of
+## gold seals, greyed as they are spent. The client calls set_state() every
+## frame from the snapshot's "boss" and "pool", and fit_between() to keep it
+## clear of the Balance gauges on the left and the plaque on the right.
+
+const W_MAX := 560.0
+const W_MIN := 360.0
+const H := 104.0
+
+var _w := W_MAX
+
+var _title: String = ""
+var _health := 1.0      ## 0..1, shown
+var _trail := 1.0       ## the bar's pale trail, catching up with _health
+var _stunned := false
+var _defeated := false
+var _pool := 0
+var _pool_max := Rules.BOSS_TEAM_STOCKS
+var _hit := 0.0         ## a jolt when struck in full
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	custom_minimum_size = Vector2(W_MIN, H)
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	fit_between(0.0, 1600.0)
+
+
+## Centres it in the free span of the top edge between left and right (x in
+## its parent's pixels), as wide as fits (W_MIN to W_MAX); centred on the
+## screen when that fits.
+func fit_between(left: float, right: float) -> void:
+	var gap := 12.0
+	var screen := get_parent_area_size().x if is_inside_tree() else 1600.0
+	var w := clampf(right - left - gap * 2.0, W_MIN, W_MAX)
+	var x := screen * 0.5 - w * 0.5
+	if x < left + gap or x + w > right - gap:
+		x = clampf((left + right) * 0.5 - w * 0.5, left + gap, maxf(left + gap, right - gap - w))
+	if is_equal_approx(x, position.x) and is_equal_approx(w, _w):
+		return
+	_w = w
+	position = Vector2(x, 6.0)
+	size = Vector2(w, H)
+	queue_redraw()
+
+
+## boss: the snapshot's "boss" array (Boss.to_snapshot); pool: the team's
+## spare Stocks left.
+func set_state(boss: Array, pool: int) -> void:
+	if boss.size() < 9:
+		visible = false
+		return
+	visible = true
+	var kind := String(boss[0])
+	_title = String(Rules.boss(kind).get("title", kind)).to_upper()
+	var h := clampf(float(boss[7]) / maxf(float(boss[8]), 0.001), 0.0, 1.0)
+	if h < _health - 0.004 and _stunned:
+		_hit = 1.0
+	_health = h
+	var act := int(boss[5])
+	_stunned = act == BoarBoss.Act.STUNNED or act == BoarBoss.Act.CRASH
+	_defeated = act == BoarBoss.Act.DEFEATED or h <= 0.0
+	_pool = maxi(pool, 0)
+	_pool_max = maxi(_pool_max, _pool)
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_trail = move_toward(_trail, _health, delta * 0.35) if _trail > _health else _health
+	_hit = maxf(0.0, _hit - delta * 4.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var t := LookTime.now()
+	UiStyle.draw_brush(self, Rect2(0, 0, _w, H - 30.0), UiStyle.INK_WASH)
+	var display := UiStyle.display_font()
+	var body := UiStyle.body_font()
+	# The Boss's name, gold, over the bar.
+	var ts := UiStyle.fit_size(display, _title, 20, _w - 80.0, 12)
+	var tw := display.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
+	var title_at := Vector2((_w - tw) * 0.5, 30.0)
+	draw_string_outline(display, title_at, _title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, 6, UiStyle.INK)
+	draw_string(display, title_at, _title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, UiStyle.GOLD_LIGHT)
+	# The bar.
+	var jolt := Vector2(sin(t * 80.0), cos(t * 61.0)) * 4.0 * _hit
+	var inset := clampf(_w * 0.1, 30.0, 60.0)
+	var bar := Rect2(Vector2(inset, 40.0) + jolt, Vector2(_w - inset * 2.0, 18.0))
+	draw_rect(bar.grow(3.0), Color(UiStyle.INK, 0.9))
+	draw_rect(bar, Color(0.18, 0.08, 0.06, 0.95))
+	var trail := bar
+	trail.size.x *= _trail
+	draw_rect(trail, Color(1.0, 0.92, 0.78, 0.85))
+	var fill := bar
+	fill.size.x *= _health
+	var red := Color("c8361f")
+	if _stunned:
+		red = red.lerp(Color("ffd76a"), 0.35 + 0.25 * sin(t * 12.0))
+	draw_rect(fill, red)
+	draw_rect(Rect2(fill.position, Vector2(fill.size.x, 5.0)), Color(1, 1, 1, 0.18))
+	# Quarter ticks, so progress reads at a glance.
+	for k in range(1, 4):
+		var x := bar.position.x + bar.size.x * float(k) / 4.0
+		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(UiStyle.INK, 0.55), 2.0)
+	# Stunned: the opening, called out.
+	if _stunned or _defeated:
+		var call := "DEFEATED" if _defeated else "STUNNED  ·  STRIKE NOW!"
+		var cs := 17
+		var cw := body.get_string_size(call, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x
+		var at := Vector2((_w - cw) * 0.5, bar.end.y + 22.0)
+		var pulse := 1.0 if _defeated else 0.75 + 0.25 * sin(t * 10.0)
+		draw_string_outline(body, at, call, HORIZONTAL_ALIGNMENT_LEFT, -1, cs, 6, UiStyle.INK)
+		draw_string(body, at, call, HORIZONTAL_ALIGNMENT_LEFT, -1, cs,
+			Color(UiStyle.GOLD_LIGHT if _defeated else UiStyle.JADE_LIGHT, pulse))
+		return
+	# The team Stock pool: a seal per spare Stock.
+	var label := "TEAM STOCKS"
+	var ls := 14
+	var lw := body.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
+	var r := 9.0
+	var gap := 6.0
+	var row := lw + 12.0 + float(_pool_max) * (r * 2.0 + gap) - gap
+	var x0 := (_w - row) * 0.5
+	var y := bar.end.y + 18.0
+	draw_string_outline(body, Vector2(x0, y + 5.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, 5, UiStyle.INK)
+	draw_string(body, Vector2(x0, y + 5.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(UiStyle.CREAM, 0.9))
+	for i in _pool_max:
+		var c := Vector2(x0 + lw + 12.0 + r + float(i) * (r * 2.0 + gap), y)
+		var full := i < _pool
+		draw_circle(c, r, UiStyle.INK, true, -1.0, true)
+		if full:
+			draw_circle(c, r - 2.5, UiStyle.GOLD_LIGHT, true, -1.0, true)
+		draw_arc(c, r - 0.5, 0.0, TAU, 24, Color(UiStyle.GOLD_LIGHT if full else Color(0.55, 0.55, 0.55), 0.9), 1.6, true)
+	if _pool == 0:
+		var last := "LAST STAND"
+		var at := Vector2(x0 + row + 12.0, y + 5.0)
+		draw_string_outline(body, at, last, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, 5, UiStyle.INK)
+		draw_string(body, at, last, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, UiStyle.LACQUER_HOT.lightened(0.2))

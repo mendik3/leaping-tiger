@@ -24,7 +24,8 @@ extends RefCounted
 
 ## Events shown only once their tick is confirmed: getting them wrong would
 ## show a Ring-out or a result that did not happen.
-const CONFIRMED_ONLY := ["ringout", "win", "draw", "round_over", "match_over", "left"]
+## Boss Rush's own results too: the Boss Defeated, the team beaten.
+const CONFIRMED_ONLY := ["ringout", "win", "draw", "round_over", "match_over", "left", "boss_defeated", "boss_win"]
 ## A re-simulated event this many ticks from one already shown is the same one.
 const EVENT_SLACK := 3
 ## Ticks of canonical inputs kept behind the confirmed tick, for the host to

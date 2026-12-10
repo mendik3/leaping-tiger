@@ -241,7 +241,7 @@ func set_mode(choice: String) -> void:
 
 
 func set_stocks(count: int) -> void:
-	if in_match or training or mode in [Rules.MODE_GONG_GOLF, Rules.MODE_GOLF_FU]:
+	if in_match or training or mode in [Rules.MODE_GONG_GOLF, Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH]:
 		return
 	stock_count = clampi(count, Rules.MIN_STOCKS, Rules.MAX_STOCKS)
 	broadcast_state()
@@ -303,8 +303,9 @@ func rematch_ready() -> bool:
 
 ## Why a match cannot start now, or "" if it can.
 func can_start() -> String:
-	if players.size() < (1 if mode == Rules.MODE_GOLF_FU else Rules.MIN_PLAYERS):
-		return "Need at least %d players to start" % Rules.MIN_PLAYERS
+	if players.size() < (1 if mode in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH] else Rules.MIN_PLAYERS):
+		return "Need at least %d players to start" % (1 if mode in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH]
+			else Rules.MIN_PLAYERS)
 	if teams and _team_sizes().has(0):
 		return "Both teams need at least one fighter"
 	return ""
@@ -357,7 +358,8 @@ static func match_from(start: Dictionary) -> MatchSim:
 	var m := MatchSim.new()
 	m.setup(start["entries"], String(start["arena"]), bool(start["twists"]), bool(start["teams"]), int(start["seed"]),
 		bool(start.get("practice", false)), int(start.get("stocks", 1)),
-		String(start.get("mode", "")) == Rules.MODE_GONG_GOLF, String(start.get("mode", "")) == Rules.MODE_GOLF_FU)
+		String(start.get("mode", "")) == Rules.MODE_GONG_GOLF, String(start.get("mode", "")) == Rules.MODE_GOLF_FU,
+		Rules.boss_of_mode(String(start.get("mode", ""))))
 	m.demo_smash = bool(start.get("demo_smash", false))
 	return m
 

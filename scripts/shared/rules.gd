@@ -50,7 +50,10 @@ const MODE_FREE_FOR_ALL := "free_for_all"
 const MODE_TEAMS := "teams"
 const MODE_GONG_GOLF := "gong_golf"
 const MODE_GOLF_FU := "golf_fu"
-const MATCH_MODES := [MODE_FREE_FOR_ALL, MODE_TEAMS, MODE_GONG_GOLF, MODE_GOLF_FU]
+## Boss Rush (glossary): every fighter on one team against a Boss, sharing the
+## team Stock pool. See the Boss Rush section below and ADR 0013.
+const MODE_BOSS_RUSH := "boss_rush"
+const MATCH_MODES := [MODE_FREE_FOR_ALL, MODE_TEAMS, MODE_GONG_GOLF, MODE_GOLF_FU, MODE_BOSS_RUSH]
 const GOLF_FU_HALF := Vector2(36.0, 8.5)
 const GOLF_FU_RESPAWN_TIME := 3.0
 const GOLF_FU_TEE_SPACING := 3.0
@@ -708,6 +711,133 @@ const RAFT_CRATE_WAKE_TIME := 2.0
 const RAFT_CRATE_WAKE_KNOCK := 8.5
 const RAFT_CRATE_WAKE_DRAIN := 20.0
 
+# Boss Rush (glossary: Boss Rush, Boss; ADR 0013). Every fighter is on one
+# team against a Boss that lives in the shared simulation (RoundSim.boss),
+# fought on the Boss's own arena. Coded in scripts/shared/boss.gd and
+# scripts/shared/bosses/<boss id>.gd, drawn by scripts/client/boss_view.gd.
+## The Bosses in the order a Boss Rush meets them. One for now; a later boss
+## adds its entry to BOSSES and its script in scripts/shared/bosses/.
+const BOSS_ORDER: Array[String] = ["boar"]
+## Each Boss: its names on the HUD, the arena it is fought on, that arena's
+## name and radius (bigger than ARENA_RADIUS, like Gong Golf's pitch), and
+## the music track it plays (client only).
+const BOSSES := {
+	"boar": {"title": "Old Bristle, the Giant Boar", "short": "Giant Boar", "arena": "grove_shrine",
+		"arena_title": "Bamboo Grove Shrine", "radius": 15.0, "music": "bamboo_grove"},
+}
+## The Boss's id as a strike target and in events. Never a fighter's: players
+## are positive, bots count down from BOT_ID_BASE, the Gong Golf ball is 0.
+const BOSS_ID := -500
+## The team Stock pool (glossary): spare Stocks the whole team shares. A
+## fighter rung out comes back (after STOCK_RESPAWN_TIME) if the pool has one
+## to spend; the team loses once the pool is empty and nobody is left in.
+const BOSS_TEAM_STOCKS := 4
+## The team spawns side by side this far toward the camera (+z) from the
+## centre, BOSS_SPAWN_SPACING apart; the Boss starts at BOSS_START facing them.
+const BOSS_SPAWN_Z := 7.0
+const BOSS_SPAWN_SPACING := 2.4
+const BOSS_START := Vector2(0.0, -6.0)
+
+# Bamboo Grove shrine (grove_shrine): the boar's arena. Solid cut-bamboo stumps
+# stand well apart round the outer ring, clear of the spawns. A boar that rams
+# one Crashes; after STUMP_CRASHES crashes a stump splinters and is gone for
+# the rest of the Round (fighters' strikes never break one).
+const STUMP_SPOTS: Array[Vector2] = [
+	Vector2(9.6, 0.8), Vector2(6.9, 6.4), Vector2(0.6, 11.8), Vector2(-6.9, 6.3),
+	Vector2(-9.7, -0.9), Vector2(-6.2, -7.6), Vector2(-0.4, -11.6), Vector2(7.4, -6.6),
+]
+## Solid radius of a stump (m). The boar is wider than a fighter, so it meets
+## a stump this far plus BOAR_HALF_WIDTH from its centre line.
+const STUMP_RADIUS := 0.85
+## How tall a stump is drawn: low enough that it never hides a fighter.
+const STUMP_HEIGHT := 1.0
+const STUMP_CRASHES := 3
+## Least gap between a stump's edge and a spawn point.
+const STUMP_SPAWN_CLEARANCE := 2.0
+
+# The Giant Boar (scripts/shared/bosses/boar.gd). Its loop: pick a target
+# (the seeded RNG in the simulation), turn and wind up (the lane it will
+# charge down shows on the ground), charge in a straight line until it rams a
+# stump (Crash, then Stunned) or nears the edge (skid to a stop and turn; it
+# never falls off). A fighter it runs into is knocked hard and loses Balance.
+## Its health is BOAR_HEALTH plus BOAR_HEALTH_PER_FIGHTER for every fighter.
+const BOAR_HEALTH := 300.0
+const BOAR_HEALTH_PER_FIGHTER := 200.0
+## The boar is drawn this many times its model's size (the "heavy brute"
+## model is about 1.97 m wide, 3.81 m nose to tail and 3.2 m tall, so about
+## 3 m by 5.7 m by 4.8 m in the game). Its body below is sized to match.
+const BOAR_MODEL_SCALE := 1.5
+## Its body, nose along its facing: a capsule 2 * BOAR_HALF_LENGTH long and
+## 2 * BOAR_HALF_WIDTH wide, the model's footprint at BOAR_MODEL_SCALE.
+## Fighters are pushed out of it; a charge hits whoever it overlaps.
+const BOAR_HALF_LENGTH := 3.81 * 0.5 * BOAR_MODEL_SCALE
+const BOAR_HALF_WIDTH := 1.97 * 0.5 * BOAR_MODEL_SCALE
+## Fighters higher than this (m, feet above the floor) are over its back: its
+## body neither pushes nor rams them.
+const BOAR_TOUCH_HEIGHT := 0.5
+## A Boss's weight for anything that divides by it (it is never moved).
+const BOSS_WEIGHT := 100.0
+## How close (to its centre, plus their radius) a Swing or Signature must
+## reach to strike it: its half-length, so a blow at its snout or rump lands
+## (from the side it is generous, as a big target should be).
+const BOAR_HIT_RADIUS := BOAR_HALF_LENGTH
+## Seconds it stands before picking its next target (after a skid, a stun or
+## the Round's start).
+const BOAR_IDLE_TIME := 0.7
+## The wind-up: it turns toward its target at BOAR_TURN_RATE rad/s, then for
+## the last BOAR_LOCK_TIME the lane is fixed. At full health it winds up for
+## BOAR_WINDUP_TIME, near death for BOAR_WINDUP_MIN.
+const BOAR_TURN_RATE := 3.0
+const BOAR_WINDUP_TIME := 1.8
+const BOAR_WINDUP_MIN := 1.0
+const BOAR_LOCK_TIME := 0.45
+## Charge speed (m/s), from full health to near death. A tick moves at most
+## 0.6 m, under a fighter's diameter, so it cannot skip past anyone. A charge
+## starts at BOAR_CHARGE_START and gathers speed at BOAR_CHARGE_ACCEL m/s^2.
+const BOAR_CHARGE_SPEED := 13.0
+const BOAR_CHARGE_SPEED_MAX := 18.0
+const BOAR_CHARGE_START := 5.0
+const BOAR_CHARGE_ACCEL := 24.0
+## The edge: its nose stops this far inside the rim, after a skid that slows
+## it at BOAR_SKID_DECEL m/s^2; it then stands BOAR_RECOVER_TIME and turns.
+const BOAR_EDGE_MARGIN := 1.2
+const BOAR_SKID_DECEL := 40.0
+const BOAR_RECOVER_TIME := 0.5
+## Rammed a stump at BOAR_STUN_MIN_SPEED or faster: BOAR_CRASH_TIME of the
+## crash itself, then Stunned for BOAR_STUN_TIME, then it backs off the stump
+## BOAR_BACKOFF metres. Slower (no run-up: it started right by the stump) it
+## only bumps it, unhurt and not stunned, and backs off all the same, so a
+## stump cannot be farmed from point-blank.
+const BOAR_CRASH_TIME := 0.67  ## about the Crash clip (16 frames at 24 fps); the view plays it out
+const BOAR_STUN_TIME := 4.0
+const BOAR_STUN_MIN_SPEED := 11.5
+const BOAR_BACKOFF := 1.6
+const BOAR_BACKOFF_SPEED := 2.5
+## A fighter the charge runs into: knocked along the charge (plus
+## BOAR_HIT_SIDE of it off to the side it stood on) at BOAR_HIT_KNOCK m/s for
+## a medium fighter at full Balance (more the lower its Balance), lifted
+## BOAR_HIT_LIFT of that, losing BOAR_HIT_DRAIN Balance. A skid hits at the
+## share of its speed it has left, and not at all below BOAR_HIT_MIN_SPEED.
+const BOAR_HIT_KNOCK := 15.0
+const BOAR_HIT_SIDE := 0.6
+const BOAR_HIT_LIFT := 0.35
+const BOAR_HIT_DRAIN := 40.0
+const BOAR_HIT_MIN_SPEED := 4.0
+## Damage. A strike deals what it would drain from a fighter's Balance
+## (DRAIN_MIN..DRAIN_MAX by charge, times the move's drain), a Shockwave its
+## drain. Stunned, the boar takes BOAR_STUN_DAMAGE_MULT of it; otherwise only
+## BOAR_GUARD_MULT (its hide shrugs most of it off).
+const BOAR_GUARD_MULT := 0.1
+const BOAR_STUN_DAMAGE_MULT := 1.0
+## Bots (BotBrain, steering only, never part of the rules): they keep this
+## far (m, plus their radius) out of a charge lane, and when targeted try to
+## stand BOAR_BAIT_GAP behind a stump on the far side from the boar.
+const BOAR_BOT_LANE_CLEAR := 1.6
+const BOAR_BAIT_GAP := 1.4
+## Bots bait only with a stump at least this far (centre to centre) from the
+## boar, so its charge has the run-up to be stunned.
+const BOAR_BOT_RUN_UP := 8.0
+
 # (end of hazard tunables)
 
 # Twists (glossary: Twist): random happenings during a round, on in a Room by
@@ -1243,7 +1373,34 @@ static func shockwave(animal_name: String) -> Dictionary:
 
 
 static func clean_arena(id: String) -> String:
-	return id if ARENAS.has(id) or GOLF_FU_COURSES.has(id) or id == MODE_GONG_GOLF else DEFAULT_ARENA
+	return id if ARENAS.has(id) or GOLF_FU_COURSES.has(id) or id == MODE_GONG_GOLF or is_boss_arena(id) \
+		else DEFAULT_ARENA
+
+
+## Whether this arena is a Boss's own (BOSSES), fought only in Boss Rush.
+static func is_boss_arena(id: String) -> bool:
+	for b: String in BOSS_ORDER:
+		if String(BOSSES[b]["arena"]) == id:
+			return true
+	return false
+
+
+## The Boss a mode fights ("" outside Boss Rush): the first of BOSS_ORDER.
+static func boss_of_mode(mode: String) -> String:
+	return BOSS_ORDER[0] if mode == MODE_BOSS_RUSH else ""
+
+
+## A Boss's entry in BOSSES; {} for an unknown id.
+static func boss(id: String) -> Dictionary:
+	return BOSSES.get(id, {})
+
+
+## The Boss fought on this arena ({} if none): its BOSSES entry.
+static func boss_of_arena(arena_id: String) -> Dictionary:
+	for b: String in BOSS_ORDER:
+		if String(BOSSES[b]["arena"]) == arena_id:
+			return BOSSES[b]
+	return {}
 
 
 static func projectile_ready(charge: float, charge_time: float) -> bool:

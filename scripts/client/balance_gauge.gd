@@ -16,6 +16,8 @@ var _emblem: Texture2D
 var _value: float = 100.0  ## 0..100, shown
 var _out: bool = false
 var _stocks: int = -1
+## Whether its Stocks show in a seal (Boss Rush shows the team pool instead).
+var show_seal := true
 var _respawn_seconds := 0
 var _shake: float = 0.0
 var _flash: float = 0.0
@@ -97,7 +99,7 @@ func _draw() -> void:
 	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, 8, Color(UiStyle.INK, 0.95))
 	var text_color := grey if _out else Color.WHITE.lerp(hot, low * 0.6)
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, UiStyle.GOLD_LIGHT if pending else text_color)
-	if _stocks >= 0:
+	if _stocks >= 0 and show_seal:
 		var seal := c + Vector2(0.75, -0.65) * r
 		var rim := UiStyle.GOLD_LIGHT if _stocks > 0 else grey
 		draw_circle(seal, 17.0, UiStyle.INK, true, -1.0, true)

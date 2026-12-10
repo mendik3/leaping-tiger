@@ -148,6 +148,64 @@ func test_determinism_every_arena_and_animal() -> void:
 	t.done()
 
 
+## Boss Rush (ADR 0013): the Boss is simulated on every peer, so a Boss Rush
+## must be as deterministic as any Round. Every Boss in BOSS_ORDER, with every
+## animal among its challengers (four a run, bots playing), fed the same
+## inputs on two simulations, and saved and restored mid-fight.
+func test_determinism_boss_rush() -> void:
+	print("rollback: a Boss Rush gives the same checksum every tick, and restores mid-charge")
+	var animals: Array = Rules.ANIMALS.keys()
+	var differ := 0
+	var restored_ok := true
+	var ticks := 0
+	var charges := 0
+	var boss_hits := 0
+	var runs := 0
+	for boss_id: String in Rules.BOSS_ORDER:
+		for run in 3:
+			var entries: Array = []
+			for k in 4:
+				entries.append({"id": k + 1, "animal": animals[(run * 4 + k) % animals.size()]})
+			var a := MatchSim.new()
+			a.setup(entries, "", false, false, 300 + run, false, 3, false, false, boss_id)
+			var b := MatchSim.new()
+			b.setup(entries, "", false, false, 300 + run, false, 3, false, false, boss_id)
+			var brains := brains_for(a, 40 + run)
+			var saved: Array = []
+			var after_save: Array[int] = []
+			var replay: Array[Dictionary] = []
+			runs += 1
+			for i in 1500:
+				if a.finished:
+					break
+				var inp := bot_inputs(a, brains)
+				if i == 400:
+					saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+				a.step(frames_of(inp))
+				b.step(frames_of(inp))
+				ticks += 1
+				if sum_of(a) != sum_of(b):
+					differ += 1
+				if i >= 400 and i < 550:
+					replay.append(inp)
+					after_save.append(sum_of(a))
+				for ev: Dictionary in a.events:
+					match String(ev["t"]):
+						"boar_charge":
+							charges += 1
+						"boss_hit":
+							boss_hits += 1
+			var c := SimState.restore(saved) as MatchSim
+			for i in replay.size():
+				c.step(frames_of(replay[i]))
+				if sum_of(c) != after_save[i]:
+					restored_ok = false
+	t.check(differ == 0, "%d ticks in %d Boss Rushes, checksums never differ (%d did)" % [ticks, runs, differ])
+	t.check(restored_ok, "a Boss Rush restored from its saved bytes carries on exactly like the original")
+	t.check(charges > 0 and boss_hits > 0, "the boss charged (%d) and was struck (%d)" % [charges, boss_hits])
+	t.done()
+
+
 func test_restore_into_keeps_the_object() -> void:
 	print("rollback: restoring into the running MatchSim rewinds it in place")
 	var m := make_match(["panda", "monkey", "duck", "frog"], "lantern_raft", 7)

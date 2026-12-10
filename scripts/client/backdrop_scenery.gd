@@ -85,7 +85,7 @@ static func build(bd: Backdrop, id: String) -> void:
 			_zen_garden(bd)
 		"frozen_pond":
 			_frozen_pond(bd)
-		"bamboo_grove":
+		"bamboo_grove", "grove_shrine":
 			_bamboo_grove(bd)
 		"tea_house_roof":
 			_tea_house_roof(bd)
