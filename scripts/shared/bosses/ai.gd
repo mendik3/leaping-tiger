@@ -48,6 +48,8 @@ const RETURNING := 8
 ## A sweep's shape: a straight line rolling across the arena, or a beam
 ## turning round the AI.
 enum Sweep { LINE, ARC }
+## Mixed into the Match's seed for its Taunts' own RNG.
+const TAUNT_SALT := 0x7a17
 
 var act: int = Act.IDLE
 var act_time: float = 0.0
@@ -118,7 +120,7 @@ func begin(fighters: int) -> void:
 
 func seed_with(value: int) -> void:
 	super.seed_with(value)
-	_taunt_rng.seed = value ^ 0x7a17
+	_taunt_rng.seed = value ^ TAUNT_SALT
 
 
 func intro_time() -> float:

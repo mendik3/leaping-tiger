@@ -10,11 +10,14 @@ extends BossView
 ## - on the floor, every Telegraph: the fan's rays, the volley's lanes, lock
 ##   rings on every fighter it locks on to, and each sweep's start line with
 ##   its gaps and the safe corridor they will sweep along;
-## - its shots: a glyph, a command or a ">_" cursor floating at chest height
-##   over a bright ring on the floor that is exactly its size in the rules
-##   (so where it hits reads from above), jade once Parried back;
-## - its sweeps: a scan line or loading bar as a glowing laser curtain, the
-##   wall of output as a dark band of scrolling text, gaps left open.
+## - its shots (AiShotFx): glowing orbs at chest height with halos, trails
+##   and their glyph, command or ">_" cursor riding above, over a ring on the
+##   floor exactly their size in the rules (so where they hit reads from
+##   above), jade-white once Parried back; muzzle flashes, hit sparks;
+## - its sweeps: a scan line or loading bar as a laser with a white-hot core,
+##   a soft bloom and a shimmering scanline curtain; the wall of output as
+##   dark panels of glowing text with hot edges, gaps left open;
+## - its Interludes: the phase Taunt typed on its screen and its terminal.
 ##
 ## Readability first: shots and lasers are hot, light colours with dark
 ## outlines over the shrine's dark slate floor; safe places are jade.
@@ -30,7 +33,6 @@ const COMMANDS := {
 	AiBoss.Pattern.LOCK: "sudo lock --all",
 }
 ## What a shot shows, by kind.
-const GLYPHS := ["{", "}", "#", "$", "%", ";", "0", "1", "<", "/", "*", "@", "=", "?", "&", "!"]
 const WALL_LINES := ["Segmentation fault (core dumped)", "npm WARN deprecated everything@1.0",
 	"ERROR 418: I'm a teapot", "TODO: fix this later", "warning: unused variable 'joy'",
 	"Traceback (most recent call last):", "404: day off not found", "rm: cannot remove 'you': Busy",
@@ -39,9 +41,33 @@ const WALL_LINES := ["Segmentation fault (core dumped)", "npm WARN deprecated ev
 const GLYPH_COL := Color(1.0, 0.86, 0.28)
 const COMMAND_COL := Color(1.0, 0.45, 0.22)
 const LOCK_COL := Color(1.0, 0.18, 0.32)
-const BACK_COL := Color(0.49, 1.0, 0.71)
-const LASER := Color(2.4, 0.3, 0.75, 0.95)
-const WALL_EDGE := Color(2.2, 0.75, 0.2, 0.95)
+const LASER := Color(2.6, 0.32, 0.8, 0.95)
+const WALL_EDGE := Color(2.6, 0.85, 0.22, 0.95)
+## A laser's core and glow (additive, scanlines rolling along it).
+const BEAM_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+void fragment() {
+	float across = abs(UV.y * 2.0 - 1.0);
+	float soft = exp(-across * across * 4.5);
+	float core = exp(-across * across * 70.0);
+	float scan = 0.75 + 0.25 * sin(UV.x * 9.0 - TIME * 28.0);
+	float shimmer = 0.9 + 0.1 * sin(TIME * 53.0 + UV.x * 2.3);
+	ALBEDO = COLOR.rgb * soft * scan * shimmer + vec3(core * 2.4);
+	ALPHA = clamp(COLOR.a * max(soft, core), 0.0, 1.0);
+}
+"""
+## Standing curtains of light: scanlines rising through them, flickering.
+const CURTAIN_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+void fragment() {
+	float lines = 0.55 + 0.45 * step(0.4, fract(UV.y * 12.0 - TIME * 2.5));
+	float flick = 0.85 + 0.15 * sin(TIME * 41.0 + UV.x * 1.7);
+	ALBEDO = COLOR.rgb * lines * flick;
+	ALPHA = clamp(COLOR.a, 0.0, 1.0);
+}
+"""
 const SAFE := Color(0.35, 1.0, 0.65)
 const WARN := Color(1.0, 0.55, 0.3)
 
@@ -51,9 +77,9 @@ var fighters_at: Dictionary = {}
 var _ai: AiBossModel
 var _ground: ImmediateMesh
 var _curtain: ImmediateMesh
+var _beams: ImmediateMesh
 var _drawing := {}            ## ImmediateMesh -> whether a surface is open
-var _shot_nodes: Dictionary = {}   ## shot serial -> Node3D
-var _spare: Array[Node3D] = []
+var _shots: AiShotFx
 var _wall_labels: Array[Label3D] = []
 var _lock_labels: Array[Label3D] = []
 var _prompt: Label3D
@@ -79,7 +105,11 @@ func _build() -> void:
 	_ground = ImmediateMesh.new()
 	add_child(_layer(_ground, 0.0))
 	_curtain = ImmediateMesh.new()
-	add_child(_layer(_curtain, 0.0))
+	add_child(_layer(_curtain, 0.0, CURTAIN_SHADER))
+	_beams = ImmediateMesh.new()
+	add_child(_layer(_beams, 0.0, BEAM_SHADER))
+	_shots = AiShotFx.new()
+	add_child(_shots)
 	_prompt = Label3D.new()
 	_prompt.font = AiScreen.mono_font()
 	_prompt.font_size = 60
@@ -94,18 +124,28 @@ func _build() -> void:
 	add_child(_prompt)
 
 
-## A drawing layer: unshaded, see-through, vertex-coloured, in world space.
-func _layer(mesh: ImmediateMesh, y: float) -> MeshInstance3D:
+## A drawing layer in world space: unshaded, see-through, vertex-coloured, or
+## drawn with `shader` (additive glow layers).
+func _layer(mesh: ImmediateMesh, y: float, shader := "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	m.disable_receive_shadows = true
-	mi.material_override = m
+	if shader != "":
+		var sh := Shader.new()
+		sh.code = shader
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		sm.render_priority = 1
+		mi.material_override = sm
+	else:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		m.disable_receive_shadows = true
+		mi.material_override = m
+	mi.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 20, 80))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.top_level = true
 	mi.position.y = y
@@ -119,11 +159,11 @@ func set_fighters(at: Dictionary) -> void:
 
 func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_time += delta
-	if b.size() < 19:
+	if b.size() < 20:
 		visible = false
 		return
 	visible = true
-	if a.size() < 19:
+	if a.size() < 20:
 		a = b
 	var src: Array = b if t > 0.5 else a
 	var act := int(src[5])
@@ -141,7 +181,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_begin_frame()
 	_draw_telegraph(src, act, act_time, pattern, telegraph, facing)
 	_draw_sweeps(a, b, t)
-	_draw_shots(a, b, t)
+	_shots.draw(a[14], b[14], t, delta)
 	_end_frame()
 	_update_dust(delta)
 	if act != _last_act and act == AiBoss.Act.OVERHEAT:
@@ -171,6 +211,9 @@ func _mood(act: int, act_time: float, pattern: int, telegraph: float, s: Array) 
 			_ai.set_progress(act_time / Rules.AI_REBOOT_TIME)
 		AiBoss.Act.DEFEATED:
 			mood = "dead"
+		AiBoss.Act.INTERLUDE:
+			mood = "smug" if act_time > 0.4 else "angry"
+			heat = 0.5
 	if _hurt > 0.0 and act in [AiBoss.Act.IDLE, AiBoss.Act.TELEGRAPH, AiBoss.Act.FIRE]:
 		mood = "hurt"
 	_ai.set_mood(mood)
@@ -188,7 +231,7 @@ static func _pattern_mood(pattern: int) -> String:
 
 ## Its terminal above it: the command typed out over the first 70% of the
 ## Telegraph, then held while it fires.
-func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, _s: Array) -> void:
+func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, s: Array) -> void:
 	var cmd := String(COMMANDS.get(pattern, ""))
 	var text := "> _" if int(_time * 2.5) % 2 == 0 else ">  "
 	var col := AiScreen.PHOSPHOR
@@ -209,6 +252,14 @@ func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, _s:
 			text = "rebooting..."
 		AiBoss.Act.DEFEATED:
 			text = "> shutdown -h now"
+		AiBoss.Act.INTERLUDE:
+			# Its phase Taunt, typed out on its screen and above it.
+			var said: Array = s[19]
+			var line := Rules.ai_taunt_text(String(said[0]), int(said[1]), String(said[2]), 0)
+			var n := clampi(int(act_time * Rules.AI_TAUNT_CPS), 0, line.length())
+			text = line.substr(0, n) + ("_" if n < line.length() or int(_time * 4.0) % 2 == 0 else " ")
+			col = Color(1.0, 0.9, 0.45)
+			_ai.set_prompt(line, n)
 		_:
 			_ai.set_prompt("", 0)
 	_prompt.text = text
@@ -221,11 +272,12 @@ func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, _s:
 func _begin_frame() -> void:
 	_ground.clear_surfaces()
 	_curtain.clear_surfaces()
-	_drawing = {_ground: false, _curtain: false}
+	_beams.clear_surfaces()
+	_drawing = {_ground: false, _curtain: false, _beams: false}
 
 
 func _end_frame() -> void:
-	for im: ImmediateMesh in [_ground, _curtain]:
+	for im: ImmediateMesh in [_ground, _curtain, _beams]:
 		if bool(_drawing[im]):
 			im.surface_end()
 
@@ -253,18 +305,42 @@ func _strip(p0: Vector2, p1: Vector2, w: float, col: Color, y := 0.05) -> void:
 		Vector3(p1.x - s.x, y, p1.y - s.y), Vector3(p0.x - s.x, y, p0.y - s.y), col)
 
 
-## A standing curtain from p0 to p1, h tall, fading upward.
+## A standing curtain of light from p0 to p1, h tall, fading upward, with
+## scanlines rising through it.
 func _wall(p0: Vector2, p1: Vector2, h: float, col: Color) -> void:
 	var top := Color(col, 0.0)
 	if not bool(_drawing[_curtain]):
 		_curtain.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 		_drawing[_curtain] = true
+	var span := p0.distance_to(p1)
 	var v := [Vector3(p0.x, 0.02, p0.y), Vector3(p1.x, 0.02, p1.y), Vector3(p1.x, h, p1.y),
 		Vector3(p0.x, 0.02, p0.y), Vector3(p1.x, h, p1.y), Vector3(p0.x, h, p0.y)]
+	var uv := [Vector2(0, 0), Vector2(span, 0), Vector2(span, h), Vector2(0, 0), Vector2(span, h), Vector2(0, h)]
 	var c := [col, col, top, col, top, top]
 	for i in 6:
 		_curtain.surface_set_color(c[i])
+		_curtain.surface_set_uv(uv[i])
 		_curtain.surface_add_vertex(v[i])
+
+
+## A laser lying on the floor from p0 to p1, w wide: a white-hot core in a
+## soft glow of col, scanlines running along it.
+func _beam(p0: Vector2, p1: Vector2, w: float, col: Color, y := 0.07) -> void:
+	var d := p1 - p0
+	var span := d.length()
+	if span < 0.01:
+		return
+	var s := Vector2(-d.y, d.x) / span * w * 0.5
+	if not bool(_drawing[_beams]):
+		_beams.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		_drawing[_beams] = true
+	var v := [Vector3(p0.x + s.x, y, p0.y + s.y), Vector3(p1.x + s.x, y, p1.y + s.y), Vector3(p1.x - s.x, y, p1.y - s.y),
+		Vector3(p0.x + s.x, y, p0.y + s.y), Vector3(p1.x - s.x, y, p1.y - s.y), Vector3(p0.x - s.x, y, p0.y - s.y)]
+	var uv := [Vector2(0, 0), Vector2(span, 0), Vector2(span, 1), Vector2(0, 0), Vector2(span, 1), Vector2(0, 1)]
+	for i in 6:
+		_beams.surface_set_color(col)
+		_beams.surface_set_uv(uv[i])
+		_beams.surface_add_vertex(v[i])
 
 
 ## A ring (or a stretch of one, angles a0 to a1) on the floor.
@@ -341,6 +417,13 @@ func _draw_telegraph(s: Array, act: int, act_time: float, pattern: int, telegrap
 					for q in 4:
 						var d := Vector2.from_angle(TAU * float(q) / 4.0 + _time * 1.5)
 						_strip(at + d * (r - 0.35), at + d * (r + 0.35), 0.12, Color(LOCK_COL, 0.8))
+	if act == AiBoss.Act.INTERLUDE and act_time < Rules.AI_INTERLUDE_WARN:
+		var w := clampf(act_time / Rules.AI_INTERLUDE_WARN, 0.0, 1.0)
+		_ring(m, lerpf(0.6, 2.2, w), 0.16, Color(GLYPH_COL, 0.3 + 0.5 * w))
+		for i in Rules.AI_INTERLUDE_SHOTS:
+			var d := facing.rotated(lerpf(-1.0, 1.0, (float(i) + 0.5) / float(Rules.AI_INTERLUDE_SHOTS))
+				* deg_to_rad(Rules.AI_SPIRAL_ARC_DEG) * 0.5)
+			_strip(m, m + d * lerpf(1.5, 4.5, w), 0.12, Color(GLYPH_COL, 0.2 + 0.4 * w))
 	_lock_prompts(s, act)
 
 
@@ -456,19 +539,24 @@ func _draw_line_sweep(s: Dictionary, labels: int) -> int:
 		var p0 := n * at + side * sp.x
 		var p1 := n * at + side * sp.y
 		if wall:
-			# Hot like every hazard (jade is only ever safe): a dark band of
-			# output with glowing orange edges, its leading one brightest.
-			_strip(p0, p1, half * 2.0, Color(0.09, 0.03, 0.02, 0.9))
-			_strip(p0 - n * half, p1 - n * half, 0.12, Color(WALL_EDGE, 0.7))
-			_strip(p0 + n * half, p1 + n * half, 0.18, WALL_EDGE)
-			_wall(p0 + n * half, p1 + n * half, 1.3, Color(WALL_EDGE, 0.5))
-			_wall(p0 - n * half, p1 - n * half, 1.3, Color(WALL_EDGE, 0.3))
+			# Hot like every hazard (jade is only ever safe): dark panels of
+			# glowing output with white-hot orange edges, the leading one
+			# brightest.
+			_strip(p0, p1, half * 2.0, Color(0.07, 0.025, 0.015, 0.92))
+			var seams := int((sp.y - sp.x) / 2.2)
+			for q in range(1, seams):
+				var at_q := p0 + (p1 - p0) * float(q) / float(seams)
+				_strip(at_q - n * half, at_q + n * half, 0.06, Color(WALL_EDGE, 0.25))
+			_beam(p0 - n * half, p1 - n * half, 0.35, Color(WALL_EDGE, 0.6))
+			_beam(p0 + n * half, p1 + n * half, 0.6, WALL_EDGE)
+			_wall(p0 + n * half, p1 + n * half, 1.4, Color(WALL_EDGE, 0.42))
+			_wall(p0 - n * half, p1 - n * half, 1.0, Color(WALL_EDGE, 0.22))
 			# Lines of output scrolling past inside it, kept inside the span.
 			var span_len := sp.y - sp.x
 			var count := int(span_len / 5.5)
 			for q in count:
 				while _wall_labels.size() <= labels:
-					var l := _label(30, GLYPH_COL, false)
+					var l := _label(30, Color(1.9, 1.45, 0.55), false)
 					l.top_level = true
 					l.no_depth_test = true
 					l.render_priority = 2
@@ -484,9 +572,8 @@ func _draw_line_sweep(s: Dictionary, labels: int) -> int:
 				lbl.text = lbl.text.substr(0, 22)
 				labels += 1
 		else:
-			_strip(p0, p1, half * 2.0 + 0.2, Color(LASER, 0.35))
-			_strip(p0, p1, half * 1.2, LASER)
-			_wall(p0, p1, 1.5, Color(LASER, 0.55))
+			_beam(p0, p1, half * 2.0 + 0.9, LASER)
+			_wall(p0, p1, 1.6, Color(LASER, 0.42))
 	# Jade posts at each gap's edges, so the way through stands out.
 	for g in range(0, gaps.size() - 1, 2):
 		for e: float in [-1.0, 1.0]:
@@ -526,9 +613,8 @@ func _draw_arc_sweep(s: Dictionary) -> void:
 	for sp: Vector2 in _solid_spans(Rules.AI_BODY_RADIUS, minf(far, rim), gaps):
 		var p0 := c + dir * sp.x
 		var p1 := c + dir * sp.y
-		_strip(p0, p1, half * 2.0 + 0.2, Color(LASER, 0.35))
-		_strip(p0, p1, half * 1.2, LASER)
-		_wall(p0, p1, 1.5, Color(LASER, 0.55))
+		_beam(p0, p1, half * 2.0 + 0.9, LASER)
+		_wall(p0, p1, 1.6, Color(LASER, 0.42))
 	for g in range(0, gaps.size() - 1, 2):
 		_ring(c, gaps[g] - gaps[g + 1], 0.08, Color(SAFE, 0.5), ang - 0.6, ang + 0.6, 0.04)
 		_ring(c, gaps[g] + gaps[g + 1], 0.08, Color(SAFE, 0.5), ang - 0.6, ang + 0.6, 0.04)
@@ -536,7 +622,7 @@ func _draw_arc_sweep(s: Dictionary) -> void:
 	var done := 0.0
 	var span := deg_to_rad(Rules.AI_LOAD_ARC_DEG)
 	done = clampf(1.0 - absf(angle_difference(ang, float(s["to"]))) / span, 0.0, 1.0)
-	_prompt.text = "> install patience.exe  [%s%s] %d%%" % ["#".repeat(int(done * 10.0)),
+	_prompt.text = "> patience.exe [%s%s] %d%%" % ["#".repeat(int(done * 10.0)),
 		".".repeat(10 - int(done * 10.0)), int(done * 100.0)]
 
 
@@ -553,103 +639,6 @@ func _label(size: int, col: Color, billboard := true) -> Label3D:
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED if billboard else BaseMaterial3D.BILLBOARD_DISABLED
 	l.double_sided = true
 	return l
-
-
-func _shot_node() -> Node3D:
-	if not _spare.is_empty():
-		var n: Node3D = _spare.pop_back()
-		n.visible = true
-		return n
-	var root := Node3D.new()
-	root.top_level = true
-	var ring := MeshInstance3D.new()
-	ring.name = "Ring"
-	ring.mesh = ModelKit.torus(0.8, 1.0)
-	var rm := StandardMaterial3D.new()
-	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring.material_override = rm
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ring.position.y = 0.06
-	root.add_child(ring)
-	var dot := MeshInstance3D.new()
-	dot.name = "Dot"
-	dot.mesh = ModelKit.cyl(1.0, 1.0, 0.02)
-	var dm := StandardMaterial3D.new()
-	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dot.material_override = dm
-	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	dot.position.y = 0.045
-	root.add_child(dot)
-	var l := _label(84, GLYPH_COL)
-	l.name = "Glyph"
-	l.position.y = 0.95
-	l.render_priority = 2
-	root.add_child(l)
-	add_child(root)
-	return root
-
-
-func _draw_shots(a: Array, b: Array, t: float) -> void:
-	var pa: PackedFloat32Array = a[14]
-	var pb: PackedFloat32Array = b[14]
-	var before := {}
-	for i in range(0, pa.size() - 6, 7):
-		before[int(pa[i])] = i
-	var seen := {}
-	for i in range(0, pb.size() - 6, 7):
-		var serial := int(pb[i])
-		var kind := int(pb[i + 1])
-		var at := Vector2(pb[i + 2], pb[i + 3])
-		if before.has(serial):
-			var j: int = before[serial]
-			at = Vector2(pa[j + 2], pa[j + 3]).lerp(at, t)
-		seen[serial] = true
-		var n: Node3D = _shot_nodes.get(serial)
-		if n == null:
-			n = _shot_node()
-			_shot_nodes[serial] = n
-		_style_shot(n, serial, kind, Vector2(pb[i + 4], pb[i + 5]))
-		n.position = Vector3(at.x, 0.0, at.y)
-	for serial: int in _shot_nodes.keys():
-		if not seen.has(serial):
-			var n: Node3D = _shot_nodes[serial]
-			n.visible = false
-			_spare.append(n)
-			_shot_nodes.erase(serial)
-
-
-func _style_shot(n: Node3D, serial: int, kind: int, vel: Vector2) -> void:
-	var back := kind >= AiBoss.RETURNING
-	var base := kind - AiBoss.RETURNING if back else kind
-	var r := AiBoss.shot_radius(base)
-	var col := GLYPH_COL
-	var text := String(GLYPHS[serial % GLYPHS.size()])
-	var size := 84
-	match base:
-		AiBoss.Shot.COMMAND:
-			col = COMMAND_COL
-			text = "rm -rf"
-			size = 54
-		AiBoss.Shot.LOCK:
-			col = LOCK_COL
-			text = ">_"
-			size = 110
-	if back:
-		col = BACK_COL
-	var ring := n.get_node("Ring") as MeshInstance3D
-	ring.scale = Vector3(r, 1.0, r)
-	(ring.material_override as StandardMaterial3D).albedo_color = Color(col.r * 1.4, col.g * 1.4, col.b * 1.4)
-	var dot := n.get_node("Dot") as MeshInstance3D
-	dot.scale = Vector3(r * 0.8, 1.0, r * 0.8)
-	(dot.material_override as StandardMaterial3D).albedo_color = Color(col, 0.45)
-	var l := n.get_node("Glyph") as Label3D
-	l.text = text
-	l.font_size = size
-	l.modulate = col
-	l.rotation.z = 0.0 if base != AiBoss.Shot.GLYPH else sin(_time * 6.0 + float(serial)) * 0.3
-	if vel.length() > 0.01 and base == AiBoss.Shot.LOCK:
-		l.position.y = 0.95 + 0.12 * sin(_time * 14.0)
 
 
 # --- Events ----------------------------------------------------------------------
@@ -693,9 +682,11 @@ func on_event(ev: Dictionary) -> void:
 		"ai_parry":
 			_play("parry", 0.0, 1.2 if bool(ev.get("lock", false)) else 1.5)
 		"ai_shot_hit":
-			_play("hit_2" if int(ev.get("k", 0)) == AiBoss.Shot.LOCK else "hit_1", -3.0, 1.2)
-			if int(ev.get("k", 0)) == AiBoss.Shot.LOCK:
-				_shake = maxf(_shake, 0.25)
+			var k := int(ev.get("k", 0))
+			_play("hit_2" if k == AiBoss.Shot.LOCK else "hit_1", -3.0, 1.2)
+			_shots.hit(Vector3(float(ev["x"]), AiShotFx.HEIGHT, float(ev["z"])), Vector2(float(ev.get("dx", 0.0)),
+				float(ev.get("dz", 0.0))), k)
+			_shake = maxf(_shake, 0.25 if k == AiBoss.Shot.LOCK else (0.1 if k == AiBoss.Shot.COMMAND else 0.06))
 		"ai_sweep_hit":
 			_play("hit_1", -3.0, 0.8)
 			_shake = maxf(_shake, 0.12)
@@ -705,6 +696,9 @@ func on_event(ev: Dictionary) -> void:
 			_shake = maxf(_shake, 0.4)
 		"ai_reboot":
 			_play("ui_join", -2.0, 0.7)
+		"ai_interlude":
+			_play("ui_join", -4.0, 0.55)
+			_shots.flash(position + Vector3(0, 4.0, 1.5), Color(1.0, 0.9, 0.45), 9.0, 0.5, true, 2.0)
 		"ai_phase":
 			_play("twist", 0.0, 0.8)
 			_shake = maxf(_shake, 0.35)

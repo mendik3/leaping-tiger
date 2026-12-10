@@ -183,6 +183,14 @@ _Avoid_: Robot, computer boss, final boss (in code: `ai`, `AiBoss`)
 The Giant AI's opening lines before its fight, typed out on a terminal while the countdown waits. Every player pressing Swing or Parry skips it.
 _Avoid_: Cutscene, intro, monologue
 
+**Taunt**:
+A line the Giant AI types to mock the fighters during its fight, without stopping play: at each new phase, a Ring-out, the team's last Stock, its Lock-on hitting or coming back, an Overheat, a Reboot, low health, and either side's defeat. Shown on a terminal strip on the HUD; the simulation picks the line, so everyone sees the same.
+_Avoid_: Quip, bark, voice line (a Taunt may have one)
+
+**Interlude**:
+The Giant AI's short pause at the start of each new phase: it types its phase Taunt on its screen while a light, telegraphed sprinkle of glyphs keeps everyone moving, then fires its next Pattern.
+_Avoid_: Cutscene, phase transition
+
 **Pattern**:
 One of the Giant AI's attacks, borrowed from shoot-'em-ups: a Fan of glyphs, a Spiral, a Volley of commands at one fighter, a Scan line with a gap, a Wall of output with safe lanes, a Loading bar, or its Lock-on. Plain Patterns come between big ones (the Lock-on and the Wall), and an Overheat follows a big one.
 _Avoid_: Attack pattern, bullet pattern, wave (a fan fires in waves)

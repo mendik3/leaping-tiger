@@ -1166,7 +1166,7 @@ const AI_REBOOT_TIME := 0.8
 ## shot with a chance of AI_BOT_LOCK_PARRY (else they Dodge it), other shots
 ## with AI_BOT_SHOT_PARRY.
 const AI_BOT_RANGE := 9.0
-const AI_BOT_LOOKAHEAD := 0.7
+const AI_BOT_LOOKAHEAD := 0.9
 const AI_BOT_LOCK_PARRY := 0.8
 const AI_BOT_SHOT_PARRY := 0.25
 ## Its opening speech (the countdown waits for it): each line and the seconds
