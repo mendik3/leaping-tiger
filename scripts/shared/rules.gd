@@ -901,13 +901,17 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 ## first being its default. A Boss Rush fights the one the Room picked
 ## (boss_of_mode). A later boss adds its entry to BOSSES and its script in
 ## scripts/shared/bosses/.
-const BOSS_ORDER: Array[String] = ["boar", "ai"]
+const BOSS_ORDER: Array[String] = ["boar", "octopus", "ai"]
 ## Each Boss: its names on the HUD, the arena it is fought on, that arena's
 ## name and radius (bigger than ARENA_RADIUS, like Gong Golf's pitch), and
-## the music track it plays (client only).
+## the music track it plays (client only; "music_fallback" until its own
+## track exists).
 const BOSSES := {
 	"boar": {"title": "Old Bristle, the Giant Boar", "short": "Giant Boar", "arena": "grove_shrine",
 		"arena_title": "Bamboo Grove Shrine", "radius": 15.0, "music": "boss_boar"},
+	"octopus": {"title": "Master Eight-Iron, the Giant Octopus", "short": "Giant Octopus", "arena": "junk_deck",
+		"arena_title": "The Drifting Junk", "radius": 15.0, "music": "boss_octopus",
+		"music_fallback": "lantern_raft"},
 	"ai": {"title": "LAO-9000, the Giant AI", "short": "Giant AI", "arena": "server_shrine",
 		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
 }
@@ -1099,6 +1103,205 @@ const BOAR_BAIT_GAP := 1.4
 const BOAR_BOT_RUN_UP := 8.0
 ## They roll into a Quake ring this long (s) before it reaches them.
 const BOAR_BOT_RING_LEAD := 0.08
+
+# The Drifting Junk (junk_deck): Master Eight-Iron's arena (docs/boss-octopus.md).
+# STUB (boss-octopus branch): the smallest arena behind the spec's "Boss <->
+# arena interface", until the arena-builder's junk_deck (branch
+# arena-junk_deck) replaces it: a plain round deck with a solid mast in the
+# middle and a deck tilt the octopus sets with JunkDeck.set_heave(). The
+# arena owns the tilt angle, the slide and the high-side weighting.
+## The mast's solid radius (m), at the deck's centre. It never breaks.
+const JUNK_MAST_RADIUS := 0.9
+## Where tentacles can grip the rail: angles in degrees round the deck
+## (0 = +x, -90 = -z, the stern where the octopus's head rises).
+const JUNK_GRIP_DEG: Array[float] = [-150.0, -120.0, -60.0, -30.0, 0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0]
+## The tilt (0 level, 1 full) climbs at JUNK_HEAVE_RATE per second times the
+## heave's pull, and every fighter standing more than JUNK_HIGH_SIDE m on the
+## high side takes JUNK_RIGHT_RATE per second (times its weight) off it. With
+## no heave it rights itself at JUNK_LEVEL_RATE. Below JUNK_GRIP nobody
+## slides; at full tilt everyone slides downhill at JUNK_SLIDE_MAX m/s.
+const JUNK_HEAVE_RATE := 0.32
+const JUNK_RIGHT_RATE := 0.13
+const JUNK_LEVEL_RATE := 0.45
+const JUNK_HIGH_SIDE := 2.0
+const JUNK_GRIP := 0.2
+const JUNK_SLIDE_MAX := 5.5
+## A fighter higher than this above the deck weighs nothing on it.
+const JUNK_GROUNDED_Y := 0.05
+## How far the drawn deck leans at full tilt, in degrees (look only).
+const JUNK_VIEW_TILT_DEG := 7.0
+
+# Master Eight-Iron, the Giant Octopus (scripts/shared/bosses/octopus.gd;
+# docs/boss-octopus.md), fought on the Drifting Junk. A snobbish golf pro
+# clinging to the stern rail, its head over the rail and four tentacles
+# gripping the rail spots (JUNK_GRIP_DEG), each holding a golf club. It never
+# walks: its tentacles shift between grip spots. Its loop: a practice swing
+# (the Telegraph: the arc marked on the deck), then a big club swing across
+# that arc; a Heave that tilts the deck; an Ink fairway that slows. A Club
+# clash (a charged Swing on the tentacle right as its swing lands) knocks the
+# club away: the tentacle is bare and can be severed (a Part). All four bare
+# or severed at once: Stunned.
+## Its health is OCTOPUS_HEALTH plus OCTOPUS_HEALTH_PER_FIGHTER for every fighter.
+const OCTOPUS_HEALTH := 260.0
+const OCTOPUS_HEALTH_PER_FIGHTER := 240.0
+## The Crumbling rim: planks break away below OCTOPUS_FLOOR_AT[k] of its
+## health, leaving OCTOPUS_FLOOR[k + 1] of deck.
+const OCTOPUS_FLOOR_AT: Array[float] = [0.66, 0.33]
+const OCTOPUS_FLOOR: Array[float] = [15.0, 14.0, 13.0]
+## Its head and mantle rise over the stern rail at OCTOPUS_HEAD_DEG: a solid
+## disc of OCTOPUS_HEAD_RADIUS, its centre OCTOPUS_HEAD_OUT past the rim.
+## Stunned, its head flops OCTOPUS_HEAD_FLOP m onto the deck, at
+## OCTOPUS_FLOP_RATE of the way a second (and lifts back as fast).
+const OCTOPUS_HEAD_DEG := -90.0
+const OCTOPUS_HEAD_RADIUS := 2.4
+const OCTOPUS_HEAD_OUT := 0.5
+const OCTOPUS_HEAD_FLOP := 2.6
+const OCTOPUS_FLOP_RATE := 3.0
+## Strikes reach the nearest point of its head or a tentacle (Boss.aim_from),
+## within this much more.
+const OCTOPUS_STRIKE_RADIUS := 0.3
+## Its four tentacles start at these grip spots (indices into JUNK_GRIP_DEG).
+const OCTOPUS_START_GRIPS: Array[int] = [1, 3, 5, 9]
+## A tentacle lies over the rail OCTOPUS_TENTACLE_LEN m onto the deck (a
+## capsule of OCTOPUS_TENTACLE_RADIUS); swinging, it reaches OCTOPUS_SWING_ARM
+## m out along its swing.
+const OCTOPUS_TENTACLE_LEN := 2.5
+const OCTOPUS_TENTACLE_RADIUS := 0.55
+const OCTOPUS_SWING_ARM := 4.0
+## A bare tentacle (a Part) has OCTOPUS_TENTACLE_HEALTH, times (1 +
+## OCTOPUS_TENTACLE_HEALTH_PER_FIGHTER for every fighter after the first).
+const OCTOPUS_TENTACLE_HEALTH := 55.0
+const OCTOPUS_TENTACLE_HEALTH_PER_FIGHTER := 0.35
+## Damage it takes: OCTOPUS_GUARD_MULT on its head or an armed tentacle,
+## OCTOPUS_BARE_DAMAGE_MULT on a bare tentacle (which also takes it in full
+## as a Part), OCTOPUS_STUN_DAMAGE_MULT anywhere while Stunned.
+const OCTOPUS_GUARD_MULT := 0.1
+const OCTOPUS_BARE_DAMAGE_MULT := 0.6
+const OCTOPUS_STUN_DAMAGE_MULT := 1.0
+## It rests OCTOPUS_IDLE_TIME between moves (OCTOPUS_RAGE_IDLE_TIME in its Rage).
+const OCTOPUS_IDLE_TIME := 1.0
+const OCTOPUS_RAGE_IDLE_TIME := 0.55
+## Club swing: a practice swing of OCTOPUS_PRACTICE_TIME (the Telegraph;
+## OCTOPUS_RAGE_PRACTICE_TIME in its Rage), then the swing: its club lands
+## OCTOPUS_SWING_LAND in, and the swing is over at OCTOPUS_SWING_TIME. The
+## club sweeps an arc OCTOPUS_SWING_REACH m from the rail spot,
+## OCTOPUS_SWING_HALF_ARC_DEG either side of its aim, which points at its
+## target but never more than OCTOPUS_SWING_AIM_MAX_DEG off straight inward.
+## A fighter in it is knocked along the sweep (OCTOPUS_SWING_OUT of it away
+## from the rail spot) at OCTOPUS_SWING_KNOCK, losing OCTOPUS_SWING_DRAIN.
+const OCTOPUS_PRACTICE_TIME := 1.5
+const OCTOPUS_RAGE_PRACTICE_TIME := 0.85
+const OCTOPUS_SWING_LAND := 0.1
+const OCTOPUS_SWING_TIME := 0.6
+const OCTOPUS_SWING_REACH := 7.0
+const OCTOPUS_SWING_HALF_ARC_DEG := 38.0
+const OCTOPUS_SWING_AIM_MAX_DEG := 65.0
+const OCTOPUS_SWING_OUT := 0.45
+const OCTOPUS_SWING_KNOCK := 18.0
+const OCTOPUS_SWING_DRAIN := 45.0
+const OCTOPUS_SWING_LIFT := 0.35
+## A bare tentacle only slaps: OCTOPUS_SLAP_REACH, weakly.
+const OCTOPUS_SLAP_REACH := 4.5
+const OCTOPUS_SLAP_KNOCK := 6.0
+const OCTOPUS_SLAP_DRAIN := 12.0
+const OCTOPUS_SLAP_LIFT := 0.2
+## Its swings reach fighters on the deck, no higher than this.
+const OCTOPUS_TOUCH_HEIGHT := 0.6
+## Club clash (the timed-Swing opening): a Swing charged at least
+## OCTOPUS_CLASH_CHARGE that reaches a swinging tentacle within
+## OCTOPUS_CLASH_WINDOW s of its club landing knocks the club away: Stunned
+## for OCTOPUS_CLASH_STUN, OCTOPUS_CLASH_DOUBLE times that if a second
+## fighter clashes the same swing.
+const OCTOPUS_CLASH_WINDOW := 0.15
+const OCTOPUS_CLASH_CHARGE := 0.6
+const OCTOPUS_CLASH_STUN := 1.6
+const OCTOPUS_CLASH_DOUBLE := 2.0
+## The second clasher must strike within this long of the first.
+const OCTOPUS_CLASH_DOUBLE_WINDOW := 0.3
+## The knocked club flies OCTOPUS_CLUB_FLIGHT s and lands OCTOPUS_CLUB_THROW
+## m on (at least OCTOPUS_CLUB_RIM_INSET inside the rim). On the deck a Swing
+## whacks it (OCTOPUS_CLUB_RADIUS) at OCTOPUS_CLUB_WHACK m/s; it slides to a
+## stop at OCTOPUS_CLUB_FRICTION m/s^2, or over the rail. At most
+## OCTOPUS_CLUB_MAX lie about (the oldest sinks).
+const OCTOPUS_CLUB_FLIGHT := 0.8
+const OCTOPUS_CLUB_THROW := 5.0
+const OCTOPUS_CLUB_RIM_INSET := 1.5
+const OCTOPUS_CLUB_RADIUS := 0.5
+const OCTOPUS_CLUB_WHACK := 12.0
+const OCTOPUS_CLUB_FRICTION := 5.0
+const OCTOPUS_CLUB_MAX := 6
+## A knocked club flies off up to this many radians either side of straight
+## away from its clasher; a whack sends it at OCTOPUS_CLUB_WHACK_MIN of
+## OCTOPUS_CLUB_WHACK for the least charged Swing, all of it for a full one.
+const OCTOPUS_CLUB_SCATTER := 0.5
+const OCTOPUS_CLUB_WHACK_MIN := 0.4
+## Choosing which tentacle swings, a bare one counts as this many metres
+## further from the target, so an armed one is picked while there is one.
+const OCTOPUS_BARE_SWING_PENALTY := 100.0
+## Re-grip: a bare tentacle takes a spare club from its caddy bag after
+## OCTOPUS_REGRIP_TIME (times OCTOPUS_RAGE_REGRIP_MULT in its Rage), while the
+## bag holds any of its OCTOPUS_SPARE_CLUBS.
+const OCTOPUS_REGRIP_TIME := 9.0
+const OCTOPUS_RAGE_REGRIP_MULT := 0.5
+const OCTOPUS_SPARE_CLUBS := 3
+## Heave: after a rest it heaves OCTOPUS_HEAVE_CHANCE of the time
+## (OCTOPUS_RAGE_HEAVE_CHANCE in its Rage), never within OCTOPUS_HEAVE_COOLDOWN
+## (OCTOPUS_RAGE_HEAVE_COOLDOWN) of the last. Two tentacles move to the rail
+## spots nearest the team's side (OCTOPUS_HEAVE_SPREAD_DEG either side), tense
+## for OCTOPUS_HEAVE_WINDUP (the Telegraph), then pull that rail down for
+## OCTOPUS_HEAVE_TIME with a pull of OCTOPUS_HEAVE_PULL times its share of
+## tentacles left.
+const OCTOPUS_HEAVE_CHANCE := 0.3
+const OCTOPUS_RAGE_HEAVE_CHANCE := 0.45
+const OCTOPUS_HEAVE_COOLDOWN := 7.0
+const OCTOPUS_RAGE_HEAVE_COOLDOWN := 4.0
+const OCTOPUS_HEAVE_SPREAD_DEG := 25.0
+const OCTOPUS_HEAVE_WINDUP := 1.3
+const OCTOPUS_RAGE_HEAVE_WINDUP := 0.9
+const OCTOPUS_HEAVE_TIME := 5.0
+const OCTOPUS_HEAVE_PULL := 1.0
+## Ink fairway ("the rough"): OCTOPUS_INK_CHANCE of its moves. It rears for
+## OCTOPUS_INK_WINDUP (the Telegraph), then squirts a lane OCTOPUS_INK_HALF_WIDTH
+## either side from its head across the deck at a fighter, which stays
+## OCTOPUS_INK_TIME s (at most OCTOPUS_INK_MAX). A fighter whose centre plus
+## OCTOPUS_INK_FOOT of its radius is in it is slowed (as by a Mud puddle) for
+## OCTOPUS_INK_SLOW_TIME after. It stands OCTOPUS_INK_RECOVER after squirting.
+const OCTOPUS_INK_CHANCE := 0.2
+const OCTOPUS_INK_WINDUP := 0.8
+const OCTOPUS_INK_HALF_WIDTH := 1.2
+const OCTOPUS_INK_TIME := 8.0
+const OCTOPUS_INK_MAX := 3
+const OCTOPUS_INK_FOOT := 0.5
+const OCTOPUS_INK_SLOW_TIME := 0.4
+const OCTOPUS_INK_RECOVER := 0.5
+## Stunned (every tentacle bare or severed at once): OCTOPUS_STUN_TIME
+## (OCTOPUS_RAGE_STUN_TIME in its Rage), then it lifts its head for
+## OCTOPUS_RECOVER_TIME and cannot be Stunned so again for OCTOPUS_STUN_COOLDOWN.
+const OCTOPUS_STUN_TIME := 5.0
+const OCTOPUS_RAGE_STUN_TIME := 3.5
+const OCTOPUS_RECOVER_TIME := 0.8
+const OCTOPUS_STUN_COOLDOWN := 5.0
+## Rage (glossary): below OCTOPUS_RAGE_AT of its health. It is outraged for
+## OCTOPUS_RAGE_TIME (one eye flickers green), then swings two tentacles at once.
+const OCTOPUS_RAGE_AT := 0.3
+const OCTOPUS_RAGE_TIME := 1.4
+## Bots (BotBrain, steering only, never part of the rules): each swing, a bot
+## in reach of the swinging tentacle tries a Club clash OCTOPUS_BOT_CLASH_CHANCE
+## of the time, releasing off by a random error of OCTOPUS_BOT_CLASH_ERROR s
+## (spread); otherwise it keeps OCTOPUS_BOT_ARC_CLEAR m out of the arc. In a
+## heave they stand OCTOPUS_BOT_HIGH_SIDE m from the centre on the high side.
+const OCTOPUS_BOT_CLASH_CHANCE := 0.4
+const OCTOPUS_BOT_CLASH_ERROR := 0.1
+const OCTOPUS_BOT_ARC_CLEAR := 1.0
+const OCTOPUS_BOT_HIGH_SIDE := 6.5
+## Bots try a clash only within OCTOPUS_BOT_CLASH_RANGE m of the tentacle's
+## end, standing OCTOPUS_BOT_CLASH_STAND past it; still in an arc
+## OCTOPUS_BOT_DODGE_LEAD s before the club lands, they roll; in a heave they
+## stand OCTOPUS_BOT_HIGH_SPACING m apart.
+const OCTOPUS_BOT_CLASH_RANGE := 5.0
+const OCTOPUS_BOT_CLASH_STAND := 1.0
+const OCTOPUS_BOT_DODGE_LEAD := 0.25
+const OCTOPUS_BOT_HIGH_SPACING := 2.2
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its

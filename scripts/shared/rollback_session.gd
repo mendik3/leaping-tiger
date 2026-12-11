@@ -28,7 +28,8 @@ extends RefCounted
 ## the Giant AI's Taunts (they gloat over Ring-outs and results), and a Boss's
 ## Crumbling rim (a rolled-back phase would warn of a shrink that never comes).
 const CONFIRMED_ONLY := ["ringout", "win", "draw", "round_over", "match_over", "left", "gong_goal", "sudden_death",
-		"boss_defeated", "boss_win", "ai_taunt", "ai_shutdown", "boss_floor", "boar_rage"]
+		"boss_defeated", "boss_win", "ai_taunt", "ai_shutdown", "boss_floor", "boar_rage",
+		"octopus_rage", "octopus_defeated"]
 ## A re-simulated event this many ticks from one already shown is the same one.
 const EVENT_SLACK := 3
 ## Ticks of canonical inputs kept behind the confirmed tick, for the host to

@@ -77,6 +77,13 @@ func set_state(boss: Array, pool: int) -> void:
 			_call = "PANIC  ·  %d s TO BACKUP  ·  FINISH IT!" % ceili(panic)
 		_phase = int(boss[10]) if boss.size() > 10 else 0
 		_title += "  ·  RAGE" if _phase >= Rules.AI_RAGE_PHASE else "  ·  PHASE %d" % _phase
+	elif kind == "octopus":
+		_stunned = act == OctopusBoss.Act.STUNNED or act == OctopusBoss.Act.CLASH
+		_defeated = act == OctopusBoss.Act.DEFEATED or h <= 0.0
+		_call = "CLUB CLASH  ·  STRIKE NOW!" if act == OctopusBoss.Act.CLASH else "STUNNED  ·  STRIKE NOW!"
+		_phase = 0
+		if boss.size() > 17 and bool(boss[17]):
+			_title += "  ·  RAGE"
 	else:
 		_stunned = act == BoarBoss.Act.STUNNED or act == BoarBoss.Act.CRASH
 		_defeated = act == BoarBoss.Act.DEFEATED or h <= 0.0
