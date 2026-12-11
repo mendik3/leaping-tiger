@@ -20,7 +20,7 @@ No samples, downloads or paid tools: everything is synthesised in code, so anyon
 - Build instruments from oscillators, envelopes, noise and simple filters (Karplus-Strong for plucks, filtered noise + pitch-dropping sine for drums, breathy sine + vibrato for flute). Keep the code readable: one function per instrument, the score as plain data (note names, beats), not magic numbers.
 - Looping tracks must loop seamlessly: exact bar length in samples, no click at the seam (render one extra bar and fold the tail back onto the start, or make sure the last bar decays to the first). Write the loop length in beats and seconds in the script's docstring.
 - Mix headroom: peak around -1 dBFS and no clipping. Music sits under the sound effects, so leave the 2-5 kHz range less busy than a standalone track would.
-- Keep the whole music folder under about 25 MB (60-80 s loops are plenty).
+- Keep the whole music folder under about 40 MB (60-80 s loops are plenty; each Boss's track and Rage layer is about 2 MB).
 
 ## Steps
 
