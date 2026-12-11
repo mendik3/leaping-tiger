@@ -113,7 +113,7 @@ A charged, aimed hit that launches whatever it connects with, like a golf swing.
 _Avoid_: Shot, strike, attack (when meaning this specific move)
 
 **Projectile**:
-Release Swing inside the halfway mark to fire your fighter's projectile along your aim. The release window is 80 ms. A well-timed Parry sends it back, and it can move the Gong Golf ball.
+Release Swing inside the halfway mark to fire your fighter's projectile along your aim. The release window is 160 ms. A well-timed Parry sends it back, and it can move the Gong Golf ball.
 
 **Combo**:
 Each animal's own three-hit chain, started by tapping Swing instead of charging it: a tap is the first hit, and tapping again during a hit or just after it throws the next. Hits 1 and 2 are quick, mostly drain Balance and barely move anyone (they may miss and still chain); hit 3, the finisher, knocks back, less than a half-charged Swing. Letting the moment pass, being hit, a Dodge, a Parry, a Signature or holding Swing to charge ends it. Each hit is a strike like a Swing's: a Parry turns it back and ends the Combo. Each animal's is named, such as Master Bao's Belly Bounce or Xiao Shu's Nibble Dash.
@@ -166,7 +166,7 @@ _Avoid_: Game, match (a match is made of rounds)
 One remaining chance to fight in the Round. A Ring-out spends a Stock. A fighter with Stocks left returns at their spawn point with full Balance.
 
 **Gong Golf**:
-A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing lobs it, a Swing released while running across your aim bends it, a Parry traps it, walking carries it, and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
+A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing lobs it, a Swing released while running across your aim bends it, a Parry traps it, a fighter in its path blocks a low lob, walking carries it, and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
 _Avoid_: soccer, football (for the mode)
 
 **Kickoff**:
@@ -291,7 +291,7 @@ A Boss dazed after crashing (the boar into a Stump): for a few seconds it does n
 _Avoid_: Vulnerable, weak point, stagger; a fighter turned back by a Parry is "stunned" only in code (parry_stun_left)
 
 **Sudden death**:
-The late phase of a round in which the arena's edges crumble inward until a winner is forced.
+The late phase of a round in which the arena's edges crumble inward until a winner is forced. It comes later the more Stocks each fighter has.
 _Avoid_: Overtime, shrink
 
 **Draw**:

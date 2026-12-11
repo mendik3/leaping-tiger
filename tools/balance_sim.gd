@@ -11,7 +11,9 @@ extends SceneTree
 ## processes; this one plays those with index % SHARDS == SHARD. Twists are off
 ## unless "twists" is given.
 
-const MAX_ROUND := 140.0  ## fight seconds; a round still going is cut off (a draw)
+## Fight seconds; a round still going is cut off (a draw). Past the end of
+## Sudden death's shrink for the Stocks played (Rules.sudden_death_at).
+const MAX_ROUND_PAST_SHRINK := 35.0
 const HIT_CREDIT := 3.0   ## a ring-out this soon after a hit is that hit's doing
 
 
@@ -84,7 +86,7 @@ func _play(picks: Array, arena: String, round_seed: int, twists_on: bool, stocks
 	var prop_parries := 0
 	var respawns := 0
 	var ball_hits := 0
-	while sim.phase != RoundSim.Phase.OVER and sim.fight_time < MAX_ROUND:
+	while sim.phase != RoundSim.Phase.OVER and sim.fight_time < sim.sudden_death_at + Rules.SUDDEN_DEATH_DURATION + MAX_ROUND_PAST_SHRINK:
 		var before := {}
 		for id: int in sim.fighters:
 			var f: Fighter = sim.fighters[id]

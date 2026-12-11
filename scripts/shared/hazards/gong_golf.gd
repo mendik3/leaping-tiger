@@ -138,10 +138,14 @@ func _touches(sim: RoundSim) -> void:
 			continue
 		var offset := Vector2(ball.pos.x - f.pos.x, ball.pos.z - f.pos.z)
 		var contact := Rules.GONG_BALL_RADIUS + f.stat("radius")
-		if f.is_parrying() and absf(f.pos.y - ball.pos.y) <= Rules.SWING_MAX_HEIGHT_DIFF \
+		var above := ball.pos.y - f.pos.y
+		if f.is_parrying() and above >= -Rules.SWING_MAX_HEIGHT_DIFF and above <= Rules.GONG_TRAP_HEIGHT \
 				and offset.length() < contact + Rules.GONG_TRAP_REACH:
 			_trap(sim, f)
 			return
+		if above > Rules.PROP_CONTACT_HEIGHT and above < Rules.GONG_BODY_BLOCK_HEIGHT and offset.length() < contact:
+			_body_block(sim, f, offset)
+			continue
 		if absf(f.pos.y - ball.pos.y) > Rules.PROP_CONTACT_HEIGHT or offset.length() >= contact:
 			continue
 		var dir := offset.normalized() if offset != Vector2.ZERO else f.facing
@@ -167,6 +171,19 @@ func _touches(sim: RoundSim) -> void:
 		ball.vel.x = velocity.x
 		ball.vel.z = velocity.y
 		ball.curve_time = 0.0
+
+
+## A ball in the air flying into a fighter's body (below
+## GONG_BODY_BLOCK_HEIGHT) bounces off it and drops: lobs can be stood in.
+func _body_block(sim: RoundSim, f: Fighter, offset: Vector2) -> void:
+	var flat := Vector2(ball.vel.x, ball.vel.z)
+	if flat.dot(offset) >= 0.0:
+		return  # already leaving the body
+	var n := offset.normalized() if offset.length() > 0.01 else -flat.normalized()
+	flat = flat.bounce(n) * Rules.GONG_BODY_BLOCK_KEEP
+	ball.vel = Vector3(flat.x, minf(ball.vel.y, 0.0), flat.y)
+	ball.curve_time = 0.0
+	sim.events.append({"t": "gong_ball_hit", "by": f.id, "x": ball.pos.x, "z": ball.pos.z, "sig": "block"})
 
 
 ## A ball carried (held in place) into the mouth of a gong scores.

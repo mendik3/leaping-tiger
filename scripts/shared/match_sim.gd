@@ -279,7 +279,7 @@ func snapshot(viewer: int, ev: Array = events) -> Dictionary:
 			fighters.append((sim.fighters[id] as Fighter).to_array())
 	var snap := {
 		"k": tick, "rn": round_number, "ph": sim.phase, "pt": sim.phase_time,
-		"ft": sim.fight_time, "r": sim.arena_radius, "sd": sim.sudden_death,
+		"ft": sim.fight_time, "r": sim.arena_radius, "sd": sim.sudden_death, "sda": sim.sudden_death_at,
 		"w": sim.winner, "d": sim.is_draw, "mw": match_winner,
 		"f": fighters, "ev": ev,
 		"a": sim.hazard.arena_id, "hz": sim.hazard.to_array(), "tw": sim.twists.to_array(),

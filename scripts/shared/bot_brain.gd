@@ -805,8 +805,9 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		var power := clampf(ball.distance_to(goal) / 24.0, 0.3, 0.67) + clampf(climb * 0.2, 0.0, 0.31) \
 			- clampf(drop * 0.06, 0.0, 0.2)
 		# Never let go at the halfway mark: that fires the projectile instead.
-		if absf(power - Rules.PROJECTILE_CHARGE) < 0.1:
-			power = Rules.PROJECTILE_CHARGE + (0.1 if power >= Rules.PROJECTILE_CHARGE else -0.1)
+		var clear := _projectile_margin(me)
+		if absf(power - Rules.PROJECTILE_CHARGE) < clear:
+			power = Rules.PROJECTILE_CHARGE + (clear if power >= Rules.PROJECTILE_CHARGE else -clear)
 		if me.state == Fighter.State.CHARGING:
 			f.swing = me.charge < power and not putting
 		else:
@@ -874,7 +875,7 @@ func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: Input
 	var stuck := absf(ball.x) > edge.x or absf(ball.y) > edge.y  # nobody gets behind a ball on the rail
 	if in_reach and pitch.ball.pos.y < Rules.SWING_MAX_HEIGHT_DIFF and absf(off) < (GONG_EDGE_ANGLE if stuck else GONG_SHOT_ANGLE):
 		if me.state == Fighter.State.NORMAL:
-			_gong_release = _rng.randf_range(0.58, 0.88)
+			_gong_release = _rng.randf_range(maxf(0.58, Rules.PROJECTILE_CHARGE + _projectile_margin(me)), 0.88)
 			_gong_lane = _rng.randf_range(-0.7, 0.7) * Rules.GONG_GOAL_HALF_WIDTH
 		f.aim = to_ball.normalized().rotated(clampf(off, -half_arc, half_arc))
 		f.swing = me.state != Fighter.State.CHARGING or me.charge < _gong_release
@@ -982,3 +983,10 @@ func _medium_signature(me: Fighter, to: Vector2, target_state: int, arena_radius
 		"flurry":
 			if to.length() > FLURRY_RANGE:
 				f.signature = false
+
+
+## How far from half charge (in charge) a release must be to stay a Swing, not
+## the projectile (Rules.projectile_ready), with a tick to spare.
+func _projectile_margin(me: Fighter) -> float:
+	var time := me.stat("charge_time")
+	return (Rules.PROJECTILE_WINDOW + Rules.DT) / time if time > 0.0 else 0.1

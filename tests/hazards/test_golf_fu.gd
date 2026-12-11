@@ -260,3 +260,23 @@ func _putt(game: MatchSim, id: int) -> void:
 	ball.pos = Vector3(cup.x - 0.7, 0, cup.y)
 	ball.vel = Vector3(5, 0, 0)
 	game.step({})
+
+
+func test_golf_fu_hits_on_rivals_are_much_harder_than_in_a_fight() -> void:
+	var sims: Array[RoundSim] = []
+	for arena in ["bamboo_bend", Rules.DEFAULT_ARENA]:
+		var s := RoundSim.new()
+		s.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], arena)
+		s.phase = RoundSim.Phase.FIGHT
+		var a: Fighter = s.fighters[1]
+		var b: Fighter = s.fighters[2]
+		b.pos = a.pos + Vector3(1.0, 0, 0)
+		s._strike(a, b, Vector2.RIGHT, 0.6, a.stat("power"), 1.0, 1.0, false)
+		sims.append(s)
+	var golf: Fighter = sims[0].fighters[2]
+	var fight: Fighter = sims[1].fighters[2]
+	var golf_speed := Vector2(golf.vel.x, golf.vel.z).length()
+	var fight_speed := Vector2(fight.vel.x, fight.vel.z).length()
+	t.check(golf_speed > fight_speed * 1.3, "Golf-Fu knockback is much stronger (%.1f vs %.1f m/s)" % [golf_speed, fight_speed])
+	t.check(golf.balance < fight.balance - 5.0, "and drains more Balance (%.0f vs %.0f)" % [golf.balance, fight.balance])
+	t.done()

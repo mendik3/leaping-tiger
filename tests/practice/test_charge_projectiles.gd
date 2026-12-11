@@ -13,7 +13,7 @@ func test_every_fighter_has_a_small_reachable_release_window() -> void:
 		for tick in range(1, ceili(time / Rules.DT)):
 			if Rules.projectile_ready(tick * Rules.DT / time, time):
 				choices += 1
-		t.check(choices in [2, 3], "%s has two or three release ticks" % animal)
+		t.check(choices in [4, 5], "%s has four or five release ticks (%d)" % [animal, choices])
 		_release(s, 1, 0.5)
 		t.check(Kit.of(Kit.run(s, {}, 4), "projectile_cast").size() == 1, "%s fires a projectile" % animal)
 	t.done()

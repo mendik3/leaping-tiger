@@ -5037,7 +5037,7 @@ func _update_hud() -> void:
 		RoundSim.Phase.FIGHT when LookTime.now() - _boss_floor_at < BOSS_FLOOR_BANNER:
 			_banner.show_sudden_death(String(_boss_banner[0]), String(_boss_banner[1]))
 		RoundSim.Phase.FIGHT:
-			if bool(latest["sd"]) and ft - Rules.SUDDEN_DEATH_AT < 2.0:
+			if bool(latest["sd"]) and ft - float(latest.get("sda", Rules.SUDDEN_DEATH_AT)) < 2.0:
 				_banner.show_sudden_death()
 			else:
 				_banner.clear()

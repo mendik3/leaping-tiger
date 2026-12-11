@@ -16,6 +16,9 @@ var phase_time: float = 0.0
 var fight_time: float = 0.0
 var arena_radius: float = Rules.ARENA_RADIUS
 var sudden_death: bool = false
+## Seconds into the fight that Sudden death starts: later with more Stocks
+## (Rules.sudden_death_at, set in setup).
+var sudden_death_at: float = Rules.SUDDEN_DEATH_AT
 var ringout_times: Dictionary = {}  ## int id -> fight_time of the ring-out
 var stocks: Dictionary = {}  ## fighter id -> Stocks left, including the current life
 ## Boss Rush (ADR 0014): the team Stock pool, spare Stocks every fighter
@@ -91,6 +94,7 @@ func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count :
 	if boss_id != "":
 		arena_id = String(Rules.boss(boss_id).get("arena", arena_id))
 	hazard = Hazard.make(arena_id)
+	sudden_death_at = Rules.sudden_death_at(stock_count)
 	if hazard is GongGolf:
 		arena_radius = Rules.GONG_ARENA_RADIUS
 	if boss_id != "":
@@ -286,12 +290,12 @@ func eliminate(id: int) -> void:
 
 
 func _update_arena() -> void:
-	if practice or hazard is GongGolf or boss != null or fight_time < Rules.SUDDEN_DEATH_AT:
+	if practice or hazard is GongGolf or boss != null or fight_time < sudden_death_at:
 		return
 	if not sudden_death:
 		sudden_death = true
 		events.append({"t": "sudden_death"})
-	var t := clampf((fight_time - Rules.SUDDEN_DEATH_AT) / Rules.SUDDEN_DEATH_DURATION, 0.0, 1.0)
+	var t := clampf((fight_time - sudden_death_at) / Rules.SUDDEN_DEATH_DURATION, 0.0, 1.0)
 	arena_radius = lerpf(Rules.ARENA_RADIUS, Rules.SUDDEN_DEATH_MIN_RADIUS, t)
 
 
@@ -681,6 +685,11 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		# A swinger already at zero balance is Smashed by their own swing turned back.
 		events.append({"t": "parry", "by": o.id, "to": f.id, "x": o.pos.x, "z": o.pos.z, "smash": f.smashed})
 		return PARRIED
+	if hazard is GolfFu and not o is GongBall:
+		# Golf-Fu: fighters hit each other much harder, so knocking a rival off
+		# the course is worth the strokes it costs.
+		power *= Rules.GOLF_FU_KNOCK_MULT
+		drain *= Rules.GOLF_FU_DRAIN_MULT
 	if o.apply_hit(dir, c, power * twists.knock_mult(), drain, lift):
 		if o is GongBall:
 			if hazard is GolfFu:

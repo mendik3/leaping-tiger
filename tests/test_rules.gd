@@ -569,6 +569,24 @@ func test_sudden_death_shrinks_arena() -> void:
 	done()
 
 
+func test_sudden_death_waits_longer_with_more_stocks() -> void:
+	print("sudden death waits longer with more Stocks")
+	check(Rules.sudden_death_at(1) == Rules.SUDDEN_DEATH_AT, "one Stock: at %.0fs" % Rules.SUDDEN_DEATH_AT)
+	check(Rules.sudden_death_at(5) > Rules.sudden_death_at(3) and Rules.sudden_death_at(3) > Rules.sudden_death_at(1),
+		"more Stocks, later Sudden death (3: %.0fs, 5: %.0fs)" % [Rules.sudden_death_at(3), Rules.sudden_death_at(5)])
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "panda"}, {"id": 2, "animal": "tiger"}], Rules.DEFAULT_ARENA, 3)
+	sim.phase = RoundSim.Phase.FIGHT
+	sim.fight_time = Rules.SUDDEN_DEATH_AT + 1.0
+	sim.step({})
+	check(not sim.sudden_death, "3 Stocks: no Sudden death yet at %.0fs" % sim.fight_time)
+	sim.fight_time = Rules.sudden_death_at(3) - Rules.DT
+	sim.step({})
+	check(sim.sudden_death, "3 Stocks: Sudden death at %.0fs" % Rules.sudden_death_at(3))
+	check(absf(sim.arena_radius - Rules.ARENA_RADIUS) < 0.1, "and the shrink starts from the full arena")
+	done()
+
+
 func test_heavier_fighter_wins_shove() -> void:
 	print("sumo shove: the heavier fighter moves less")
 	var sim := RoundSim.new()

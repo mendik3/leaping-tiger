@@ -56,6 +56,13 @@ const MODE_BOSS_RUSH := "boss_rush"
 const MATCH_MODES := [MODE_FREE_FOR_ALL, MODE_TEAMS, MODE_GONG_GOLF, MODE_GOLF_FU, MODE_BOSS_RUSH]
 const GOLF_FU_HALF := Vector2(36.0, 8.5)
 const GOLF_FU_RESPAWN_TIME := 3.0
+## Golf-Fu: every strike on a fighter (not a ball): Swings, Combo hits,
+## projectiles, Flash Cuts and Signature strikes, knocks back
+## GOLF_FU_KNOCK_MULT times as far and drains GOLF_FU_DRAIN_MULT times as much
+## Balance as in a fight, so knocking rivals off pays. A Parry's push-back on
+## the striker stays as in a fight.
+const GOLF_FU_KNOCK_MULT := 1.6
+const GOLF_FU_DRAIN_MULT := 2.0
 const GOLF_FU_TEE_SPACING := 3.0
 const GOLF_FU_TIME_LIMIT := 150.0
 const GOLF_FU_CUP_RADIUS := 0.63
@@ -158,7 +165,7 @@ const GONG_BALL_FRICTION := 2.4
 const GONG_WALL_BOUNCE := 0.7
 ## A landing ball keeps this share of its fall speed as its next hop, and
 ## stops hopping below GONG_BALL_HOP_MIN m/s.
-const GONG_BALL_BOUNCE := 0.45
+const GONG_BALL_BOUNCE := 0.35
 const GONG_BALL_HOP_MIN := 1.5
 const GONG_SPAWN_X := 8.0
 const GONG_SPAWN_LANE := 2.4
@@ -186,15 +193,23 @@ const GONG_DRIBBLE_CENTER := 0.8
 ## Lobs: a Swing charged past GONG_LOB_FROM lifts the ball, up to
 ## GONG_LOB_LIFT m/s upward at full charge.
 const GONG_LOB_FROM := 0.55
-const GONG_LOB_LIFT := 13.0
+const GONG_LOB_LIFT := 11.5
+## A ball in the air that flies into a fighter below this height (m, its
+## underside above the fighter's feet) is blocked: it bounces off the body,
+## keeping GONG_BODY_BLOCK_KEEP of its speed, and drops. A full lob clears a
+## fighter only near the top of its flight, so a kickoff lob can be stood in.
+const GONG_BODY_BLOCK_HEIGHT := 1.6
+const GONG_BODY_BLOCK_KEEP := 0.3
 ## Bending shots: hit while walking across your aim and the ball curves toward
 ## your run: sideways acceleration GONG_CURVE m/s² at a full-speed run square to
 ## the aim, fading out over GONG_CURVE_TIME s.
 const GONG_CURVE := 9.0
 const GONG_CURVE_TIME := 1.1
 ## Trapping: a fighter inside its Parry window stops a ball that reaches it
-## (within GONG_TRAP_REACH of its edge) at its feet, keeping
-## GONG_TRAP_KEEP of the ball's speed. Counts as a successful Parry.
+## (within GONG_TRAP_REACH of its edge, and up to GONG_TRAP_HEIGHT above its
+## feet) at its feet, keeping GONG_TRAP_KEEP of the ball's speed. Counts as a
+## successful Parry.
+const GONG_TRAP_HEIGHT := 2.0
 const GONG_TRAP_REACH := 0.6
 const GONG_TRAP_KEEP := 0.08
 ## Each Signature's way with the ball (GongGolf._signature_ball). Speeds in
@@ -266,7 +281,11 @@ const SPAWN_RADIUS := 5.0
 const COUNTDOWN := 3.0
 const ROUND_OVER_TIME := 3.0
 const MATCH_OVER_TIME := 5.0
+## Sudden death starts SUDDEN_DEATH_AT s into a Round played with one Stock,
+## SUDDEN_DEATH_PER_STOCK s later for every Stock beyond the first: more lives
+## take longer to spend (Rules.sudden_death_at).
 const SUDDEN_DEATH_AT := 75.0
+const SUDDEN_DEATH_PER_STOCK := 30.0
 const SUDDEN_DEATH_DURATION := 30.0
 const SUDDEN_DEATH_MIN_RADIUS := 3.0
 const DRAW_WINDOW := 0.5
@@ -306,9 +325,9 @@ const SWING_ARC_DEG := 110.0
 const SWING_MAX_HEIGHT_DIFF := 1.5
 const CHARGE_MOVE_MULT := 0.5
 const SPRINT_MOVE_MULT := 1.35
-## Half charge has the same 80 ms release window for every archetype.
+## Half charge has the same 160 ms release window for every archetype.
 const PROJECTILE_CHARGE := 0.5
-const PROJECTILE_WINDOW := 0.04
+const PROJECTILE_WINDOW := 0.08
 const PROJECTILE_STARTUP := 2.0 * DT
 const PROJECTILE_RECOVERY := 0.37
 const PROJECTILE_SPEED := 19.0
@@ -2110,6 +2129,12 @@ static func tagline_of(animal_name: String) -> String:
 
 static func title_of(animal_name: String) -> String:
 	return String(animal(animal_name).get("title", animal_name.capitalize()))
+
+
+## Seconds into a Round's fight that Sudden death starts, for Rounds played
+## with `stocks` Stocks each (SUDDEN_DEATH_PER_STOCK per Stock past the first).
+static func sudden_death_at(stocks: int) -> float:
+	return SUDDEN_DEATH_AT + SUDDEN_DEATH_PER_STOCK * float(maxi(0, stocks - 1))
 
 
 ## Whether an animal is the secret Fighter, hidden until a player unlocks it.

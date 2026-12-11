@@ -179,7 +179,7 @@ func test_a_charged_swing_lobs_and_a_light_one_stays_down() -> void:
 		if was_up and pitch.ball.pos.y == 0.0:
 			hops += 1
 		was_up = pitch.ball.pos.y > 0.0
-	t.check(peak > Rules.SWING_MAX_HEIGHT_DIFF, "a full charge lofts the ball over fighters (peak %.2f m)" % peak)
+	t.check(peak > Rules.SWING_MAX_HEIGHT_DIFF, "a full charge lofts the ball, just over a fighter at its top (peak %.2f m)" % peak)
 	t.check(hops >= 2, "it lands and hops before it rolls (%d landings)" % hops)
 
 	var low := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(8, 0, 4)], ["tiger", "tiger"], {1: 0, 2: 1})
@@ -189,6 +189,35 @@ func test_a_charged_swing_lobs_and_a_light_one_stays_down() -> void:
 		low.step({})
 		low_peak = maxf(low_peak, (low.hazard as GongGolf).ball.pos.y)
 	t.check(low_peak < Rules.PROP_CONTACT_HEIGHT * 0.5, "a light swing keeps it on the ground (%.2f m)" % low_peak)
+	t.done()
+
+
+func test_a_kickoff_lob_can_be_stood_in() -> void:
+	# A full lob at a fighter standing a few metres off is blocked by the body.
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(3.5, 0, 0)], ["tiger", "panda"], {1: 0, 2: 1})
+	var pitch := s.hazard as GongGolf
+	_charged_swing(s, 1, Vector2.RIGHT, 26)
+	var peak := 0.0
+	for tick in 90:
+		s.step({})
+		peak = maxf(peak, pitch.ball.pos.y)
+	t.check(pitch.ball.pos.x < 3.5, "the lob is blocked by the fighter in its path (ball at x %.1f)" % pitch.ball.pos.x)
+	t.check(peak < Rules.GONG_BODY_BLOCK_HEIGHT + 1.0, "a full lob only just clears a fighter at best (peak %.2f m)" % peak)
+	# A fighter standing far off sees it come down in front of them, not sail over.
+	var far := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(14, 0, 6)], ["tiger", "panda"], {1: 0, 2: 1})
+	_charged_swing(far, 1, Vector2.RIGHT, 26)
+	var hop_peaks: Array[float] = []
+	var top := 0.0
+	var was_up := false
+	for tick in 120:
+		far.step({})
+		var y := (far.hazard as GongGolf).ball.pos.y
+		top = maxf(top, y)
+		if was_up and y == 0.0:
+			hop_peaks.append(top)
+			top = 0.0
+		was_up = y > 0.0
+	t.check(hop_peaks.size() >= 2 and hop_peaks[1] < 0.6, "its hop after landing stays low (%s)" % str(hop_peaks))
 	t.done()
 
 
