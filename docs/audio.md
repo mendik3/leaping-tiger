@@ -75,7 +75,7 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `volcano_rim_sd.ogg` | war | -15.8 LUFS, -3.1 dBFS |
 | `lantern_raft_sd.ogg` | drive | -16.5 LUFS, -2.8 dBFS |
 
-Total: 29 files, 25.0 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB, the Giant Octopus's two 1.8 MB). That is the folder's budget: the next Bosses' music needs room made for it (shorter loops, or a lower Ogg quality for the layers).
+Total: 29 files, 25.0 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB, the Giant Octopus's two 1.8 MB). The folder's budget is about 40 MB, so there is room for the next Bosses' music at about 2 MB a track and Rage layer.
 
 ### The Giant AI (Boss Rush)
 
