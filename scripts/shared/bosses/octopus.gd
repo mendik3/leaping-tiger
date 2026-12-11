@@ -21,7 +21,7 @@ extends Boss
 ##   last.
 ## - HEAVE_WINDUP (the Telegraph: two tentacles tense on the rail nearest the
 ##   team), then the heave runs alongside its other moves: it pulls that rail
-##   down through JunkDeck.set_heave(), weaker with every severed tentacle.
+##   down through JunkDeck.heave(), weaker with every severed tentacle.
 ## - INK_WINDUP, then an Ink fairway ("the rough") across the deck, slowing
 ##   anyone in it until it dries.
 ## - STUNNED when all four tentacles are bare or severed at once: its head
@@ -157,7 +157,7 @@ func head_point() -> Vector2:
 
 ## Where tentacle k grips the rail.
 func base(k: int) -> Vector2:
-	return JunkDeck.grip_point(t_grip[k], rim)
+	return JunkDeck.grip_spot(t_grip[k], rim)
 
 
 func is_swinging(k: int) -> bool:
@@ -410,14 +410,14 @@ func _pick(ids: Array[int]) -> int:
 func _free_grip_near(at: Vector2, k: int) -> int:
 	var best := t_grip[k]
 	var best_d := INF
-	for i in Rules.JUNK_GRIP_DEG.size():
+	for i in JunkDeck.grip_count():
 		var taken := false
 		for o in TENTACLES:
 			if o != k and t_state[o] != Grip.SEVERED and t_grip[o] == i:
 				taken = true
 		if taken:
 			continue
-		var d := JunkDeck.grip_point(i, rim).distance_to(at)
+		var d := JunkDeck.grip_spot(i, rim).distance_to(at)
 		if d < best_d:
 			best_d = d
 			best = i
@@ -613,7 +613,9 @@ func _start_heave(sim: RoundSim, ids: Array[int]) -> void:
 
 func _start_pulling(sim: RoundSim) -> void:
 	heave_left = Rules.OCTOPUS_HEAVE_TIME
-	_pull(sim)
+	var deck := sim.hazard as JunkDeck
+	if deck != null:
+		deck.heave(heave_dir, heave_pull())  # once: the high side wears it down from here
 	sim.events.append({"t": "octopus_heave_pull", "dx": heave_dir.x, "dz": heave_dir.y,
 		"x": heave_dir.x * rim, "z": heave_dir.y * rim})
 	_set_act(Act.IDLE, idle_time())
@@ -627,12 +629,6 @@ func heave_pull() -> float:
 	return Rules.OCTOPUS_HEAVE_PULL * float(left) / float(TENTACLES)
 
 
-func _pull(sim: RoundSim) -> void:
-	var deck := sim.hazard as JunkDeck
-	if deck != null:
-		deck.set_heave(heave_dir, heave_pull())
-
-
 func _step_heave(sim: RoundSim) -> void:
 	if heave_left <= 0.0:
 		return
@@ -642,8 +638,10 @@ func _step_heave(sim: RoundSim) -> void:
 			heave_k.remove_at(j)
 	if heave_left <= 0.0 or heave_k.is_empty():
 		_end_heave(sim)
-	else:
-		_pull(sim)
+		return
+	var deck := sim.hazard as JunkDeck
+	if deck != null and deck.pull > heave_pull():
+		deck.heave(heave_dir, heave_pull())  # a heaving tentacle severed: it pulls weaker
 
 
 ## It lets go of the rail (or never started): the deck rights itself.
@@ -655,7 +653,7 @@ func _end_heave(sim: RoundSim) -> void:
 	heave_cool = Rules.OCTOPUS_RAGE_HEAVE_COOLDOWN if raging else Rules.OCTOPUS_HEAVE_COOLDOWN
 	var deck := sim.hazard as JunkDeck
 	if deck != null:
-		deck.set_heave(heave_dir, 0.0)
+		deck.heave(heave_dir, 0.0)
 
 
 # --- Ink fairway ----------------------------------------------------------------------

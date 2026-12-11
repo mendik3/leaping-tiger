@@ -1,6 +1,6 @@
 extends RefCounted
 ## Master Eight-Iron, the Giant Octopus (docs/boss-octopus.md), on the
-## Drifting Junk (JunkDeck; a stub until the arena branch lands). Run by
+## Drifting Junk (JunkDeck). Run by
 ## tests/test_rules.gd.
 
 const Kit := preload("res://tests/hazards/wake_kit.gd")
@@ -342,7 +342,7 @@ func test_crumbling_rim_and_defeat() -> void:
 	evs.append_array(Kit.run(s, {}, 10))
 	t.check(o.is_defeated() and not Kit.of(evs, "octopus_defeated").is_empty(), "Defeated")
 	t.check(not Kit.of(evs, "win").is_empty(), "the team wins the Round")
-	t.check((s.hazard as JunkDeck).heave_pull == 0.0, "it lets go of the rail")
+	t.check((s.hazard as JunkDeck).pull == 0.0, "it lets go of the rail")
 	t.done()
 
 
@@ -398,7 +398,7 @@ func test_bots_clash_sever_and_stand_on_the_high_side() -> void:
 			heave_ticks += 1
 			for id: int in m.sim.fighters:
 				var f: Fighter = m.sim.fighters[id]
-				if f.is_in() and Vector2(f.pos.x, f.pos.z).dot(o.heave_dir) < -Rules.JUNK_HIGH_SIDE:
+				if f.is_in() and Vector2(f.pos.x, f.pos.z).dot(o.heave_dir) < -Rules.JUNK_HIGH_SIDE_FULL * m.sim.arena_radius * 0.5:
 					high += 1
 		if m.finished:
 			break
