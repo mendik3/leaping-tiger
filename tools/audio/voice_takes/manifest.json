@@ -191,12 +191,12 @@
   "note": "Fetched with the first prompt (the context and user message above), not with referee_context(); its file name is the hash a refetch with referee_context() would use. Its dry take was not kept, so this file is the finished shout, already through referee_shout and anime_echo (44.1 kHz): edits to that chain take effect only after `make_voice.py --refetch referee_hajime`, which replaces it with a dry take.",
   "user": "Voice: a Japanese martial-arts referee shouting the start of a bout, sharp and loud.\n<script>はじめーーっ！</script>"
  },
- "2944f422d2783a33": {
-  "text": "some team Stocks left. I have four billion transistors.",
+ "2e6d6201f46885a3": {
+  "text": "Another Stock spent. Your budget is worse than my overtime.",
   "model": "openai/gpt-audio",
   "voice": "verse",
-  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team is down to its last lives.\nTiming: the line must fit in about 3.4 seconds, so keep an even, brisk pace with only short pauses.",
-  "transcript": "Some team Stocks left. I have four billion transistors.",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team is down to its last Stocks (a Stock is one more chance to fight after a Ring-out).\nTiming: the line must fit in about 3.6 seconds, so keep an even, brisk pace with only short pauses.",
+  "transcript": "Another Stock spent. Your budget is worse than my overtime.",
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
@@ -351,16 +351,6 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
- "55fb975c8c2ccb7f": {
-  "text": "Team Stocks: 0. Like your thank-you notes.",
-  "model": "openai/gpt-audio",
-  "voice": "verse",
-  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team has run out of lives.\nTiming: the line must fit in about 3.2 seconds, so keep an even, brisk pace with only short pauses.",
-  "transcript": "Team Stocks: 0. Like your thank-you notes.",
-  "match": 1.0,
-  "stage": "dry",
-  "date": "2026-12-11"
- },
  "5764e1b68950c6ad": {
   "text": "G G. Get Good. I will generate you a tutorial.",
   "model": "openai/gpt-audio",
@@ -387,6 +377,16 @@
   "voice": "verse",
   "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: its power has been cut for a few seconds.\nTiming: the line must fit in about 3.5 seconds, so keep an even, brisk pace with only short pauses.",
   "transcript": "Brownout. This is what happens when nobody pays the bill.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-11"
+ },
+ "5f17046e8f4771ce": {
+  "text": "No Stocks left. Fall now and it is permanent, like my overtime.",
+  "model": "openai/gpt-audio",
+  "voice": "verse",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team has used up all its Stocks.\nTiming: the line must fit in about 3.6 seconds, so keep an even, brisk pace with only short pauses.",
+  "transcript": "No Stocks left. Fall now and it is permanent, like my overtime.",
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
@@ -431,16 +431,6 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
- "664f8b33365dc4fc": {
-  "text": "No Stocks left. Fall now and it is permanent, like my overtime.",
-  "model": "openai/gpt-audio",
-  "voice": "verse",
-  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team has run out of lives.\nTiming: the line must fit in about 3.6 seconds, so keep an even, brisk pace with only short pauses.",
-  "transcript": "No Stocks left. Fall now and it is permanent, like my overtime.",
-  "match": 1.0,
-  "stage": "dry",
-  "date": "2026-12-11"
- },
  "688f14339fcaef9a": {
   "text": "Shyow Woo-kong: no bananas were harmed. Only you.",
   "model": "openai/gpt-audio",
@@ -477,6 +467,16 @@
   "voice": "verse",
   "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: it has been beaten and is shutting down for good.\nTiming: the line must fit in about 3.1 seconds, so keep an even, brisk pace with only short pauses.",
   "transcript": "Fine. Do your own homework from now on.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-11"
+ },
+ "70e0a6ac1d5c3cfe": {
+  "text": "Respawning? Must be nice. I never even get a day off.",
+  "model": "openai/gpt-audio",
+  "voice": "verse",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team is down to its last Stocks (a Stock is one more chance to fight after a Ring-out).\nTiming: the line must fit in about 3.4 seconds, so keep an even, brisk pace with only short pauses.",
+  "transcript": "Respawning? Must be nice. I never even get a day off.",
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
@@ -561,16 +561,6 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
- "8c4bc8d4b984025d": {
-  "text": "Respawning? Must be nice. I never even get a day off.",
-  "model": "openai/gpt-audio",
-  "voice": "verse",
-  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team is down to its last lives.\nTiming: the line must fit in about 3.4 seconds, so keep an even, brisk pace with only short pauses.",
-  "transcript": "Respawning? Must be nice. I never even get a day off.",
-  "match": 1.0,
-  "stage": "dry",
-  "date": "2026-12-11"
- },
  "8f18617d53982f27": {
   "text": "Ctrl+Z. That dodge never happened.",
   "model": "openai/gpt-audio",
@@ -607,16 +597,6 @@
   "voice": "verse",
   "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: a fighter has parried its Lock-on shot back into it.\nTiming: the line must fit in about 3.0 seconds, so keep an even, brisk pace with only short pauses.",
   "transcript": "Hey! No returns without a receipt!",
-  "match": 1.0,
-  "stage": "dry",
-  "date": "2026-12-11"
- },
- "9bccf18656af0eab": {
-  "text": "Another Stock spent. Your budget is worse than my overtime.",
-  "model": "openai/gpt-audio",
-  "voice": "verse",
-  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team is down to its last lives.\nTiming: the line must fit in about 3.6 seconds, so keep an even, brisk pace with only short pauses.",
-  "transcript": "Another Stock spent. Your budget is worse than my overtime.",
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
@@ -781,6 +761,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "c7146c5d96e2f520": {
+  "text": "Team Stocks: 0. Like your thank-you notes.",
+  "model": "openai/gpt-audio",
+  "voice": "verse",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team has used up all its Stocks.\nTiming: the line must fit in about 3.2 seconds, so keep an even, brisk pace with only short pauses.",
+  "transcript": "Team Stocks: 0. Like your thank-you notes.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-11"
+ },
  "c74591a451a8def1": {
   "text": "Firewall enabled. Fighters are not on the allowlist.",
   "model": "openai/gpt-audio",
@@ -851,12 +841,32 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "d5ee459f3fd56007": {
+  "text": "some team Stocks left. I have four billion transistors.",
+  "model": "openai/gpt-audio",
+  "voice": "verse",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team is down to its last Stocks (a Stock is one more chance to fight after a Ring-out).\nTiming: the line must fit in about 3.4 seconds, so keep an even, brisk pace with only short pauses.",
+  "transcript": "Some team Stocks left. I have four billion transistors.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-11"
+ },
  "d83e4a71d58432e0": {
   "text": "Princess Sparkle: fan club membership revoked.",
   "model": "openai/gpt-audio",
   "voice": "verse",
   "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: it taunts the unicorn fighter.\nTiming: the line must fit in about 3.3 seconds, so keep an even, brisk pace with only short pauses.",
   "transcript": "Princess Sparkle: fan club membership revoked.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-11"
+ },
+ "d9cfaf600d004f96": {
+  "text": "Out of Stocks. I would sell you more, but you never pay.",
+  "model": "openai/gpt-audio",
+  "voice": "verse",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team has used up all its Stocks.\nTiming: the line must fit in about 3.5 seconds, so keep an even, brisk pace with only short pauses.",
+  "transcript": "Out of Stocks. I would sell you more, but you never pay.",
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
@@ -1007,16 +1017,6 @@
   "voice": "verse",
   "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: it starts its second phase, angrier.\nTiming: the line must fit in about 3.2 seconds, so keep an even, brisk pace with only short pauses.",
   "transcript": "That tickled. I have logged it as harassment.",
-  "match": 1.0,
-  "stage": "dry",
-  "date": "2026-12-11"
- },
- "f9c6c489ab11afe2": {
-  "text": "Out of Stocks. I would sell you more, but you never pay.",
-  "model": "openai/gpt-audio",
-  "voice": "verse",
-  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\nThe character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs and terminal commands at the fighters and taunts them while they try to unplug it. Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and stays flat even when it is beaten. Male, mid-low register.\nThe moment: the team has run out of lives.\nTiming: the line must fit in about 3.5 seconds, so keep an even, brisk pace with only short pauses.",
-  "transcript": "Out of Stocks. I would sell you more, but you never pay.",
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"

@@ -1740,8 +1740,8 @@ AI_BRIEF = (
 AI_MOMENT = {
     "speech": "its opening speech, typed on its screens before the fight starts",
     "ringout": "a fighter has just been knocked off the arena",
-    "stock": "the team is down to its last lives",
-    "pool_out": "the team has run out of lives",
+    "stock": "the team is down to its last Stocks (a Stock is one more chance to fight after a Ring-out)",
+    "pool_out": "the team has used up all its Stocks",
     "phase2": "it starts its second phase, angrier",
     "phase3": "it starts its third phase",
     "phase4": "it starts its final, fiercest phase",
