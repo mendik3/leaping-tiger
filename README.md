@@ -154,3 +154,12 @@ All in the `Net` autoload (`scripts/net/net.gd`):
 Signals: `room_state_received(data)` (the Room: players, settings, phase), `match_started`, `error_received(text)`, `connected`, `disconnected(text)`.
 
 All tuning numbers are in `scripts/shared/rules.gd`.
+
+## License
+
+MIT, for the code and all assets (art, models, music, sounds, voices). See `LICENSE`. Two exceptions keep their own licenses:
+
+- the three fonts in `assets/fonts/` (Ma Shan Zheng, Nunito, Shojumaru): SIL Open Font License 1.1, in the `OFL.txt` beside each font;
+- the agent skills copied from [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) in `.agents/skills/` (`game-feel`, `godot-animation`, `godot-gdscript`, `godot-gdscript-headless-testing`, `godot-multiplayer`; pinned in `skills-lock.json`): Apache License 2.0, in `.agents/skills/LICENSE-awesome-gamedev-agent-skills` with its `NOTICE-awesome-gamedev-agent-skills`. The `leaping-tiger-*` skills there are ours (MIT). These are development tools only; none of them is in the game.
+
+The referee's and LAO-9000's voices are AI-generated (OpenAI gpt-audio, via OpenRouter; see `docs/audio.md`); everything else you hear is synthesised by the scripts in `tools/audio/`.
