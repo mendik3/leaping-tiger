@@ -301,6 +301,51 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "469d4da2fb93bba4": {
+  "text": "Quack! Quack! Quaaaaack!",
+  "model": "openai/gpt-audio",
+  "voice": "coral",
+  "context": "You are a cartoon voice actor performing an animal's sound effect, not an assistant and not a narrator. The user message spells the sound: perform it with your voice, as the animal would make it, once, and then stop. Never read it as a word in a normal speaking voice, never describe it, answer it or add any speech.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nWho: Auntie Yaya, a small, fussy, bossy cartoon duck auntie (a Light fighter, so small and high) who nags everyone about whether they have eaten.\n\nThe moment: She has just been knocked out of the ring and tumbles off the floating arena towards the lake far below: three panicked, indignant duck quacks, nasal and honking, the last one long and falling away. About one second. Funny, not hurt.",
+  "transcript": "Quack! Quack! Quaaaaack!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-11",
+  "judge": {
+   "model": "google/gemini-3.5-flash",
+   "takes": 3,
+   "kept": "dfccdcf61fc81f5f",
+   "scores": [
+    {
+     "take": "66afd3861348b0c1",
+     "round": 1,
+     "score": 8.0,
+     "says_sound_as_word": false,
+     "note": "Good performance and fits the cartoon duck persona well, though the final quack is a bit too long and drawn out compared to the requested one-second duration.",
+     "transcript": "Quack! Quack! Quaaaaaack..."
+    },
+    {
+     "take": "736e4d9064ac9468",
+     "round": 1,
+     "score": 5.0,
+     "says_sound_as_word": false,
+     "note": "Too raspy and harsh. It sounds more like a monster or a crow than a funny, family-friendly cartoon duck.",
+     "transcript": "Quack! Quack! Quaaaaack!"
+    },
+    {
+     "take": "dfccdcf61fc81f5f",
+     "round": 1,
+     "score": 10.0,
+     "says_sound_as_word": false,
+     "note": "Excellent. High-pitched, indignant, and funny. Perfectly captures the small, light cartoon duck character and the falling-away comic effect.",
+     "transcript": "Quack! Quack! Quaaaaack!"
+    }
+   ],
+   "rejected": [
+    "66afd3861348b0c1",
+    "736e4d9064ac9468"
+   ]
+  }
+ },
  "4951094cbc0ac33d": {
   "text": "Auntie Yaya, did YOU eat? Because you just got served.",
   "model": "openai/gpt-audio",
@@ -330,6 +375,51 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "4de1a52321ec24dd": {
+  "text": "Rawr-ooooww!",
+  "model": "openai/gpt-audio",
+  "voice": "ash",
+  "context": "You are a cartoon voice actor performing an animal's sound effect, not an assistant and not a narrator. The user message spells the sound: perform it with your voice, as the animal would make it, once, and then stop. Never read it as a word in a normal speaking voice, never describe it, answer it or add any speech.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nWho: Tig-Hu, a boastful, bouncy cartoon tiger (a Medium fighter), as pleased with himself as Tigger.\n\nThe moment: He has just been knocked out of the ring and falls off the floating arena: a yowling cartoon big-cat cry, a growly roar breaking into a long, wailing, falling meow. About one second. Funny and indignant, not hurt.",
+  "transcript": "Rawr-ooooww!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-11",
+  "judge": {
+   "model": "google/gemini-3.5-flash",
+   "takes": 3,
+   "kept": "f7d3994013a88c0b",
+   "scores": [
+    {
+     "take": "f7d3994013a88c0b",
+     "round": 1,
+     "score": 9.0,
+     "says_sound_as_word": false,
+     "note": "Excellent cartoonish energy, captures the indignant falling meow perfectly.",
+     "transcript": "Rawr-ooooww!"
+    },
+    {
+     "take": "39bf099da6d5d501",
+     "round": 1,
+     "score": 5.0,
+     "says_sound_as_word": false,
+     "note": "Too aggressive and guttural, lacks the funny, cartoonish quality and the falling meow.",
+     "transcript": "Rawr-ooow!"
+    },
+    {
+     "take": "c03a36838c6be164",
+     "round": 1,
+     "score": 8.0,
+     "says_sound_as_word": false,
+     "note": "Great comic timing and a good falling wail, fits the brief well.",
+     "transcript": "Rawr-ooooww!"
+    }
+   ],
+   "rejected": [
+    "39bf099da6d5d501",
+    "c03a36838c6be164"
+   ]
+  }
  },
  "4f1abbe42a4c4d3f": {
   "text": "All fighters deleted. Emptying the recycle bin.",

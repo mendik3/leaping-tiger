@@ -11,6 +11,8 @@ Two kinds of voice (see docs/audio.md, "Voice"):
 * The fighters: each animal's Signature call and Ring-out cry, pure numpy
   synthesis (formant-filtered buzz for calls, filtered noise for snorts and
   breath, FM/additive brass, short percussive layers for the move itself).
+  Two acted Ring-out cries (`*_ring_out_take`, candidates, not wired) are takes
+  like the spoken lines, picked by an audio judge (`--takes N`, below).
 
 Every sound uses a fixed random seed, so renders are reproducible.
 
@@ -20,6 +22,8 @@ Every sound uses a fixed random seed, so renders are reproducible.
     python3 tools/audio/make_voice.py --list          # list the names
     OPENROUTER_API_KEY=... python3 tools/audio/make_voice.py --refetch ai_taunt_low_3
         # fetch that clip's take anew (a take missing from the cache is fetched too)
+    OPENROUTER_API_KEY=... python3 tools/audio/make_voice.py --refetch --takes 3 duck_ring_out_take
+        # fetch 3 takes and keep the one the audio judge (JUDGE_MODEL) scores best
 
 16-bit PCM, 44.1 kHz; mono, except the gong and the round_hajime stinger (stereo).
 Pitched layers lean on the musical brief (D minor pentatonic) where a pitch is heard.
@@ -31,6 +35,7 @@ import base64
 import datetime
 import difflib
 import hashlib
+import io
 import json
 import os
 import re
@@ -1504,6 +1509,8 @@ def _fetch(text: str, voice: str, context: str) -> tuple[bytes, str]:
 def fetch_take(text: str, voice: str, context: str) -> None:
     """Fetch a take until its transcript matches, and keep it in the cache."""
     key = take_key(text, voice, context)
+    if TAKES_PER_LINE > 1 or key in TAKE_SOUND:      # best of N, picked by the judge (below)
+        return fetch_best_take(text, voice, context)
     said = ""
     for _ in range(TAKE_TRIES):
         try:
@@ -1547,6 +1554,171 @@ def take(text: str, voice: str, context: str) -> np.ndarray:
 
 def take_stage(text: str, voice: str, context: str) -> str:
     return takes_manifest().get(take_key(text, voice, context), {}).get("stage", "dry")
+
+
+# --- Best of N takes, picked by an audio-input judge on OpenRouter -----------------------
+#
+# `--takes N` (default 1: one take per line, as before) asks SPEECH_MODEL for N takes of
+# each line it fetches, sends them all with the line's brief to JUDGE_MODEL, a model that
+# listens to audio, and keeps only the winner as the line's cached take. The judge scores
+# each take 0-10 on how well it performs the brief and flags a take that says a sound as
+# a word (reading "roar" in a speaking voice instead of roaring); a flagged take never
+# wins. The manifest entry gets a "judge" record: the model, every take's score, flag,
+# note and transcript, the kept take's hash and the rejected takes' hashes (a sha256 of
+# the PCM, first 16 hex digits). The rejected audio is not kept. Renders read the kept
+# take like any other, with no network and no key.
+#
+# Creature sounds (TAKE_SOUND: a fighter's call or cry) always go through the judge, even
+# at N = 1, because their transcript cannot check them: "Quaaack!" may come back as
+# "Quack!" when quacked well, and as "Quack." when read flat.
+
+JUDGE_MODEL = "google/gemini-3.5-flash"
+JUDGE_TAKES_MAX = 6
+TAKES_PER_LINE = 1                 # --takes N
+TAKE_SOUND: set[str] = set()       # take keys that are creature sounds, not words
+JUDGE_RULES = (
+    "You are a casting director judging voice takes for a video game by listening to them. You get the "
+    "brief the voice actor was given, the script, and several numbered audio takes. Score every take from "
+    "0 to 10 on how well it performs the brief: the role, the moment, the emotion and the timing, "
+    "and whether it is clean (no extra words, no cut-off, no long silence). When the script is a creature "
+    "sound (a quack, a roar, a croak), the take must make that sound with the voice; set "
+    "\"says_sound_as_word\" to true when it instead says the sound as an ordinary word in a speaking voice "
+    "(saying \"roar\" rather than roaring). For spoken lines that flag is always false. Answer with JSON "
+    "only: {\"takes\": [{\"take\": 1, \"score\": 0-10, \"says_sound_as_word\": false, \"note\": \"one short "
+    "sentence\"}, ...]}, one entry per take, in order."
+)
+JUDGE_SPEND: list[float] = []      # the judge's reported cost per call this run, in USD
+
+
+def take_hash(pcm: bytes) -> str:
+    return hashlib.sha256(pcm).hexdigest()[:16]
+
+
+def _wav_bytes(pcm: bytes, sr: int = TAKE_SR) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm)
+    return buf.getvalue()
+
+
+def judge_brief(text: str, context: str, sound: bool) -> str:
+    """What the judge reads before the takes: the actor's notes without the engine rules."""
+    notes = context.replace(ENGINE_RULES, "").replace(FIGHTER_SOUND_RULES, "").strip()
+    kind = "a creature sound, to be performed, not read" if sound else "a spoken line, read word for word"
+    return f"The brief:\n{notes}\n\nThe script ({kind}): {text}"
+
+
+def judge_takes(text: str, context: str, pcms: list[bytes], sound: bool) -> list[dict]:
+    """One request with every take: a verdict per take (score, says_sound_as_word, note)."""
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        raise RuntimeError("set OPENROUTER_API_KEY to judge takes")
+    parts: list[dict] = [{"type": "text", "text": judge_brief(text, context, sound)}]
+    for i, pcm in enumerate(pcms, 1):
+        parts.append({"type": "text", "text": f"Take {i}:"})
+        parts.append({"type": "input_audio", "input_audio": {
+            "data": base64.b64encode(_wav_bytes(pcm)).decode(), "format": "wav"}})
+    body = {"model": JUDGE_MODEL, "temperature": 0, "response_format": {"type": "json_object"},
+            "usage": {"include": True},
+            "messages": [{"role": "system", "content": JUDGE_RULES}, {"role": "user", "content": parts}]}
+    req = urllib.request.Request(SPEECH_URL, data=json.dumps(body).encode(),
+                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=180) as r:
+        resp = json.load(r)
+    JUDGE_SPEND.append(float((resp.get("usage") or {}).get("cost") or 0.0))
+    content = resp["choices"][0]["message"]["content"] or ""
+    found = re.search(r"\{.*\}", content, re.S)
+    verdicts = json.loads(found.group(0) if found else content)["takes"]
+    if len(verdicts) != len(pcms):
+        raise ValueError(f"the judge returned {len(verdicts)} verdicts for {len(pcms)} takes")
+    return [{"score": float(v.get("score", 0)), "says_sound_as_word": bool(v.get("says_sound_as_word", False)),
+             "note": str(v.get("note", ""))} for v in verdicts]
+
+
+def fetch_best_take(text: str, voice: str, context: str) -> None:
+    """Fetch TAKES_PER_LINE takes, have JUDGE_MODEL score them, keep the best one.
+    A spoken take must still pass the transcript check to be judged. If every take
+    in a round is flagged as saying a sound as a word, a new round is fetched, up
+    to TAKE_TRIES rounds."""
+    key = take_key(text, voice, context)
+    sound = key in TAKE_SOUND
+    n = TAKES_PER_LINE
+    judged: list[dict] = []                                        # every judged take, every round
+    for rnd in range(1, TAKE_TRIES + 1):
+        takes: list[tuple[bytes, str, float]] = []
+        for _ in range(n * TAKE_TRIES):
+            if len(takes) == n:
+                break
+            try:
+                pcm, said = _fetch(text, voice, context)
+            except (OSError, ValueError) as e:
+                print(f"  fetch failed [{voice}] {text!r}: {e}; trying again")
+                continue
+            score = transcript_match(text, said) if pcm else 0.0
+            print(f"  take {len(takes) + 1}/{n} [{voice}] {text!r}: said {said!r} (match {score:.2f})")
+            if pcm and (sound or score >= TAKE_MATCH):
+                takes.append((pcm, said, score))
+        if not takes:
+            break
+        verdicts: list[dict] = []
+        for _ in range(TAKE_TRIES):
+            try:
+                verdicts = judge_takes(text, context, [t[0] for t in takes], sound)
+                break
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                print(f"  judge failed on {text!r}: {e}; trying again")
+        if not verdicts:
+            raise RuntimeError(f"{JUDGE_MODEL} could not judge the takes of {text!r}")
+        rows = [{"take": take_hash(pcm), "round": rnd, **v, "transcript": said}
+                for (pcm, said, _), v in zip(takes, verdicts)]
+        judged += rows
+        for i, r in enumerate(rows, 1):
+            flag = " SAYS THE SOUND AS A WORD" if r["says_sound_as_word"] else ""
+            print(f"  judge {JUDGE_MODEL} take {i} {r['take']}: {r['score']:.1f}/10{flag}: {r['note']}")
+        ok = [i for i, r in enumerate(rows) if not r["says_sound_as_word"]]
+        if not ok:
+            print(f"  round {rnd}: every take says the sound as a word; fetching again")
+            continue
+        best = max(ok, key=lambda i: (rows[i]["score"], -i))       # the earliest of equal scores
+        pcm, said, score = takes[best]
+        TAKES_DIR.mkdir(parents=True, exist_ok=True)
+        part = TAKES_DIR / f"{key}.wav.part"
+        part.write_bytes(_wav_bytes(pcm))
+        os.replace(part, TAKES_DIR / f"{key}.wav")
+        with _takes_lock:
+            takes_manifest()[key] = {
+                "text": text, "model": SPEECH_MODEL, "voice": voice, "context": context,
+                "transcript": said, "match": round(score, 3), "stage": "dry",
+                "date": datetime.date.today().isoformat(),
+                "judge": {"model": JUDGE_MODEL, "takes": len(judged), "kept": rows[best]["take"],
+                          "scores": judged, "rejected": [r["take"] for r in judged if r is not rows[best]]}}
+            REFETCH.discard(key)
+            _save_manifest()
+        print(f"  kept take {best + 1} ({rows[best]['take']}) of {text!r}")
+        return
+    raise RuntimeError(f"no usable take of {text!r} ({voice}) in {TAKE_TRIES} rounds of {n}")
+
+
+def pop_takes_flag(argv: list[str]) -> list[str]:
+    """Read `--takes N` (or `--takes=N`) into TAKES_PER_LINE; the rest of argv back."""
+    global TAKES_PER_LINE
+    out: list[str] = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--takes" or a.startswith("--takes="):
+            value = a.split("=", 1)[1] if "=" in a else (argv[i + 1] if i + 1 < len(argv) else "")
+            i += 1 if "=" in a else 2
+            if not value.isdigit() or not 1 <= int(value) <= JUDGE_TAKES_MAX:
+                raise SystemExit(f"--takes needs a whole number from 1 to {JUDGE_TAKES_MAX}")
+            TAKES_PER_LINE = int(value)
+            continue
+        out.append(a)
+        i += 1
+    return out
 
 
 def resample(x: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
@@ -2316,6 +2488,60 @@ def ai_render(line: dict, rng: np.random.Generator) -> np.ndarray:
     return ai_command(line, rng) if line["text"].startswith(">") else ai_spoken(line, rng)
 
 
+# --- Fighter takes: acted calls and cries (ADR 0017), best of N by the judge ------------
+#
+# A fighter's call or cry acted by SPEECH_MODEL as a creature sound, judged (see "Best of
+# N takes") and shaped in numpy: trimmed, pauses cut to AI_MAX_GAP, pitched so its median f0 lands on the
+# archetype's register ("f0") with a falling glide ("glide", semitones over the second
+# half), squeezed to "length" if longer, then dropped away like the synthesised cries.
+# These are candidates next to the synthesised `<animal>_ring_out`; they are not wired.
+
+FIGHTER_SOUND_RULES = (
+    "You are a cartoon voice actor performing an animal's sound effect, not an assistant and not a "
+    "narrator. The user message spells the sound: perform it with your voice, as the animal would make "
+    "it, once, and then stop. Never read it as a word in a normal speaking voice, never describe it, "
+    "answer it or add any speech."
+)
+FIGHTER_TAKES: dict[str, dict] = {
+    "duck_ring_out_take": {
+        "voice": "coral", "text": "Quack! Quack! Quaaaaack!", "f0": 700.0, "glide": -4.0, "length": 1.0,
+        "who": "Auntie Yaya, a small, fussy, bossy cartoon duck auntie (a Light fighter, so small and high) "
+               "who nags everyone about whether they have eaten.",
+        "moment": "She has just been knocked out of the ring and tumbles off the floating arena towards the "
+                  "lake far below: three panicked, indignant duck quacks, nasal and honking, the last one long "
+                  "and falling away. About one second. Funny, not hurt."},
+    "tiger_ring_out_take": {
+        "voice": "ash", "text": "Rawr-ooooww!", "f0": 300.0, "glide": -5.0, "length": 1.2,
+        "who": "Tig-Hu, a boastful, bouncy cartoon tiger (a Medium fighter), as pleased with himself as "
+               "Tigger.",
+        "moment": "He has just been knocked out of the ring and falls off the floating arena: a yowling "
+                  "cartoon big-cat cry, a growly roar breaking into a long, wailing, falling meow. About one "
+                  "second. Funny and indignant, not hurt."},
+}
+
+
+def fighter_take_spec(name: str) -> tuple[str, str, str]:
+    spec = FIGHTER_TAKES[name]
+    context = f"{FIGHTER_SOUND_RULES}\n\n{GAME_BRIEF}\n\nWho: {spec['who']}\n\nThe moment: {spec['moment']}"
+    return spec["text"], spec["voice"], context
+
+
+for _n in FIGHTER_TAKES:
+    TAKE_SOUND.add(take_key(*fighter_take_spec(_n)))
+
+
+def fighter_take_render(name: str, rng: np.random.Generator) -> np.ndarray:
+    spec = FIGHTER_TAKES[name]
+    x = ai_squeeze_gaps(trim(take(*fighter_take_spec(name)), -40.0))
+    x = x - x.mean()
+    f0 = harmonic_f0(x, 70, 1200)
+    st = 12 * np.log2(spec["f0"] / float(np.median(f0)))
+    x = pitch_shift(x, [(0.0, st), (0.5, st), (1.0, st + spec["glide"])])
+    if len(x) / SR > spec["length"]:
+        x = wsola(x, max(AI_SQUEEZE_MIN, spec["length"] * SR / len(x)))
+    return _fall_away(fade(x, 0.003, 0.08), 9000, 2000)
+
+
 AI_LINES = ai_lines()
 
 SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
@@ -2327,6 +2553,8 @@ for _name, _fn in ANIMAL_SOUNDS.items():
     SOUNDS[_name] = (lambda fn: lambda rng: mix(fn(rng)))(_fn)
 for _line in AI_LINES:
     SOUNDS[_line["name"]] = (lambda ln: lambda rng: ai_render(ln, rng))(_line)
+for _name in FIGHTER_TAKES:
+    SOUNDS[_name] = (lambda nm: lambda rng: fighter_take_render(nm, rng))(_name)
 GROUPS = {"ai": [ln["name"] for ln in AI_LINES]}   # `make_voice.py ai` renders every LAO-9000 line
 
 
@@ -2334,6 +2562,8 @@ def takes_for(name: str) -> list[tuple[str, str, str]]:
     """The takes (text, voice, context) a clip is made from."""
     if name in ("referee_hajime", "round_hajime"):
         return [(SHOUT_TEXT, REFEREE_VOICE, referee_context())]
+    if name in FIGHTER_TAKES:
+        return [fighter_take_spec(name)]
     return [ai_take_spec(ln) for ln in AI_LINES if ln["name"] == name]
 
 
@@ -2506,6 +2736,7 @@ def main(argv: list[str]) -> int:
     if "--list" in argv:
         print("\n".join(SOUNDS))
         return 0
+    argv = pop_takes_flag(argv)
     refetch = "--refetch" in argv
     argv = [a for a in argv if a != "--refetch"]
     if refetch and not argv:
@@ -2526,6 +2757,9 @@ def main(argv: list[str]) -> int:
     except RuntimeError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    finally:
+        if JUDGE_SPEND:
+            print(f"judge {JUDGE_MODEL}: {len(JUDGE_SPEND)} call(s), ${sum(JUDGE_SPEND):.4f}")
     rows = []
     rendered: dict[str, np.ndarray] = {}
     for name in names:
