@@ -275,6 +275,7 @@ func _load_glb() -> bool:
 	_iris_green.emission_enabled = true
 	_iris_green.emission = GLITCH_COL
 	_iris_green.emission_energy_multiplier = 2.0
+	_iris_green.vertex_color_use_as_albedo = true  # the model's shading is in its vertex colours
 	_head_top = inst.find_child("head_top", true, false) as Node3D
 	if ResourceLoader.exists(CLUB_PROP):
 		_club_prop = load(CLUB_PROP) as PackedScene
