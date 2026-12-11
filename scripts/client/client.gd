@@ -184,6 +184,12 @@ var _ai_speech: AiSpeech
 ## Boss Rush's ladder: the between-rungs screen (ADR 0017).
 var _ladder_screen: LadderScreen
 var _ai_taunt: AiTaunt  ## the Giant AI's Taunts, typed on the HUD
+var _octo_taunt: OctopusTaunt  ## the Giant Octopus's Taunts, written on a scorecard
+var _octo_prompt: OctopusPrompt  ## its lesson swing's "CLASH IT!"
+## Seconds of slow motion left (a Club clash), and how slow.
+var _slowmo: float = 0.0
+const CLASH_SLOWMO := 0.45
+const CLASH_SLOWMO_SCALE := 0.35
 ## Boss Rush: the Boss picker in the Room, shown in Boss Rush: the ladder
 ## first, then each Boss of Rules.BOSS_ORDER alone, for practice.
 var _boss_picker: OptionButton
@@ -741,6 +747,12 @@ func _on_snapshot(data: Dictionary) -> void:
 			_queue_boss_shot(String(ev["t"]))
 			if String(ev["t"]) == "ai_shutdown":
 				_queue_boss_shot("ai_shutdown_late")
+			if String(ev["t"]) == "octopus_practice" and bool(ev.get("lesson", false)):
+				# The lesson swing: its prompt and timing ring as the ring turns gold.
+				_boss_shots.append([_match_time + float(ev.get("w", 1.0)) - 0.12, "octopus_lesson_%d" % _boss_shot_tags.get("octopus_lesson", 0)])
+				_boss_shot_tags["octopus_lesson"] = int(_boss_shot_tags.get("octopus_lesson", 0)) + 1
+			if String(ev["t"]) == "octopus_ink":
+				_queue_boss_shot("octopus_ink_pool")
 			if String(ev["t"]) == "ai_telegraph" and int(ev.get("p", 0)) in [AiBoss.Pattern.UNDO, AiBoss.Pattern.ADS]:
 				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 			if String(ev["t"]) in ["ai_sweep", "ai_fire"] and int(ev.get("p", 0)) in [AiBoss.Pattern.WALL, AiBoss.Pattern.LOCK,
@@ -772,6 +784,22 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sig_fx.music_note_stop(int(ev["id"]))
 		"ai_taunt":
 			_ai_taunt.say(String(ev["m"]), int(ev["n"]), String(ev.get("a", "")), int(ev.get("pool", 0)))
+		"octopus_taunt":
+			_octo_taunt.say(String(ev["m"]), int(ev["n"]), "", 0)
+		"octopus_clash":
+			# Clash juice: a beat of hit-stop, then slow motion, a white flash
+			# and a hard shake (the monocle pops off in OctopusBossView).
+			var big := bool(ev.get("big", true))
+			_hitstop = maxf(_hitstop, 0.12 if big else 0.07)
+			_slowmo = maxf(_slowmo, CLASH_SLOWMO if big else CLASH_SLOWMO * 0.5)
+			_flash = maxf(_flash, 1.0 if big else 0.6)
+			_shake = maxf(_shake, 0.5 if big else 0.3)
+		"octopus_barrel_smash":
+			_hitstop = maxf(_hitstop, 0.08)
+			_flash = maxf(_flash, 0.5)
+		"octopus_back_nine":
+			_boss_floor_at = LookTime.now()
+			_boss_banner = ["THE BACK NINE", "九"]
 		"fight":
 			# The gong and the referee's "Hajime!" (begin).
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start")
@@ -1599,6 +1627,10 @@ func _process(delta: float) -> void:
 	if _hitstop > 0.0:
 		_hitstop -= delta
 		anim_delta = 0.0
+	elif _slowmo > 0.0:
+		_slowmo -= delta
+		if GameSettings.current().hitstop_on():
+			anim_delta *= CLASH_SLOWMO_SCALE
 	_render_tick += anim_delta * Rules.TICK_RATE
 	if absf(_render_tick - target) > 10.0:
 		_render_tick = target
@@ -1623,13 +1655,13 @@ func _process(delta: float) -> void:
 	if _arena_view != null:
 		_arena_view.update_view(_hazard, lerpf(float(a["ft"]), float(b["ft"]), t), radius, delta)
 		_shake = maxf(_shake, _arena_view.take_shake())
-	if _boss_view is AiBossView:
+	if _boss_view != null and _boss_view.has_method("set_fighters"):
 		var at := {}
 		for id: int in _views:
 			var v := _views[id] as Node3D
 			if v.visible:
 				at[id] = v.position
-		(_boss_view as AiBossView).set_fighters(at)
+		_boss_view.call("set_fighters", at)
 	if _boss_view != null:
 		_boss_view.floor_radius = radius
 		_boss_view.hazard = _hazard
@@ -2404,7 +2436,10 @@ func _queue_boss_shot(kind: String) -> void:
 		"ai_tile_gone": [0.5, 2], "ai_firewall": [0.6, 2], "ai_unplug": [0.2, 3], "ai_channel": [0.8, 3],
 		"ai_shutdown": [1.6, 1], "ai_shutdown_late": [3.6, 1], "ai_restore": [0.6, 1],
 		"octopus_practice": [0.7, 4], "octopus_swing": [0.12, 3], "octopus_clash": [0.3, 3], "octopus_heave": [0.6, 2],
-		"octopus_heave_pull": [1.5, 2], "octopus_ink": [0.4, 2], "octopus_stunned": [0.8, 2], "octopus_rage": [0.3, 1]}
+		"octopus_heave_pull": [1.5, 2], "octopus_ink": [0.4, 2], "octopus_stunned": [0.8, 2], "octopus_rage": [0.3, 1],
+		"octopus_tink": [0.25, 2], "octopus_crab_out": [1.6, 3], "octopus_crab_hit": [0.2, 2], "octopus_tee_up": [0.8, 2],
+		"octopus_fore": [0.35, 2], "octopus_barrel_returned": [0.25, 2], "octopus_back_nine": [1.0, 2],
+		"octopus_taunt": [1.0, 4], "octopus_lesson": [0.0, 2], "octopus_ink_pool": [1.5, 2]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))
@@ -4465,6 +4500,8 @@ func _clear_views() -> void:
 		_boss_view = null
 	if _ai_taunt != null:
 		_ai_taunt.clear()
+	if _octo_taunt != null:
+		_octo_taunt.clear()
 	if _projectile_fx != null:
 		_projectile_fx.clear()
 	_hair_clone.clear()
@@ -4852,6 +4889,11 @@ func _build_ui() -> void:
 	_ai_taunt = AiTaunt.new()
 	_ai_taunt.sfx = _sfx
 	_hud.add_child(_ai_taunt)
+	_octo_taunt = OctopusTaunt.new()
+	_octo_taunt.sfx = _sfx
+	_hud.add_child(_octo_taunt)
+	_octo_prompt = OctopusPrompt.new()
+	_hud.add_child(_octo_prompt)
 	_banner = RoundBanner.new()
 	_hud.add_child(_banner)
 	_charge_bar = ProgressBar.new()
@@ -4981,6 +5023,7 @@ func _update_hud() -> void:
 	var golf := bool(latest.get("golf", false))
 	var boss: Array = latest.get("boss", [])
 	_boss_hud.set_state(boss, int(latest.get("pool", 0)))
+	_octo_prompt.set_state(boss)
 	if _boss_hud.visible:
 		var gauges_end := 0.0
 		for g: BalanceGauge in _balance_bars.values():

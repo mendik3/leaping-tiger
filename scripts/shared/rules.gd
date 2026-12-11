@@ -1259,6 +1259,9 @@ const OCTOPUS_CLASH_STUN := 2.0
 ## OCTOPUS_CLASH_DOUBLE whatever their charge.
 const OCTOPUS_REEL_TIME := 0.8
 const OCTOPUS_PARRY_CLASH_PAD := 0.6
+## The club a Parry can meet runs from OCTOPUS_PARRY_CLASH_FROM m out from the
+## rail spot to its full reach.
+const OCTOPUS_PARRY_CLASH_FROM := 1.8
 ## The lesson swing (teaching the Club clash): the fight's first swing, and
 ## again whenever the team has not clashed in OCTOPUS_LESSON_REPEAT swings, has
 ## a Telegraph OCTOPUS_LESSON_SLOW times as long and a HUD prompt. Never in its Rage.
@@ -1320,6 +1323,10 @@ const OCTOPUS_CRAB_KNOCK := 18.0
 const OCTOPUS_CRAB_KNOCK_MIN := 0.75
 const OCTOPUS_CRAB_FLIGHT := 0.7
 const OCTOPUS_CRAB_DAZE := 1.2
+## Crabs come out of the caddy bag OCTOPUS_BAG_OUT m in front of its head, and
+## one taking its club back is home within OCTOPUS_CRAB_HOME m of it.
+const OCTOPUS_BAG_OUT := 0.3
+const OCTOPUS_CRAB_HOME := 0.5
 ## "Fore!" tee shots (from the back nine): OCTOPUS_TEE_CHANCE of its moves
 ## (OCTOPUS_RAGE_TEE_CHANCE in its Rage). It tees up a barrel OCTOPUS_TEE_OUT m
 ## in from its head and waggles for OCTOPUS_TEE_TIME (OCTOPUS_RAGE_TEE_TIME;
@@ -1343,6 +1350,8 @@ const OCTOPUS_TEE_AIM_MAX_DEG := 60.0
 const OCTOPUS_RAGE_TEE_MIN := 2
 const OCTOPUS_RAGE_TEE_MAX := 3
 const OCTOPUS_TEE_FAN_DEG := 20.0
+## Barrels teed up side by side stand OCTOPUS_TEE_SPACING m apart.
+const OCTOPUS_TEE_SPACING := 1.4
 const OCTOPUS_BARREL_MAX := 4
 const OCTOPUS_BARREL_RADIUS := 0.65
 const OCTOPUS_BARREL_SPEED := 10.0
@@ -1397,6 +1406,9 @@ const OCTOPUS_INK_RECOVER := 0.5
 const OCTOPUS_INK_DRAIN := 18.0
 const OCTOPUS_INK_KNOCK := 6.0
 const OCTOPUS_INK_LIFT := 0.2
+## The squirt knocks fighters aside, out of its lane, and OCTOPUS_INK_ALONG of
+## that along it.
+const OCTOPUS_INK_ALONG := 0.5
 ## A fighter standing in an Ink fairway (toxic ink) also loses
 ## OCTOPUS_INK_PUDDLE_DRAIN Balance a second: not a strike (no knockback, never
 ## a Smash by itself), but it drains toward one.

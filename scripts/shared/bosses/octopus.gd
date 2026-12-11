@@ -748,7 +748,7 @@ func _parry_clash(f: Fighter, j: int) -> bool:
 		return false
 	var b := base(swings[j])
 	var aim := sw_aim[j]
-	var q := Geometry2D.get_closest_point_to_segment(Vector2(f.pos.x, f.pos.z), b + aim * Rules.OCTOPUS_SWING_ARM * 0.5,
+	var q := Geometry2D.get_closest_point_to_segment(Vector2(f.pos.x, f.pos.z), b + aim * Rules.OCTOPUS_PARRY_CLASH_FROM,
 		b + aim * Rules.OCTOPUS_SWING_REACH)
 	return q.distance_to(Vector2(f.pos.x, f.pos.z)) <= f.stat("reach") + Rules.OCTOPUS_PARRY_CLASH_PAD
 
@@ -829,7 +829,7 @@ func crab_for(k: int) -> int:
 ## Where crabs come out of the caddy bag: the deck at its head's front.
 func bag_point() -> Vector2:
 	var h := head_point()
-	return h - h.normalized() * (Rules.OCTOPUS_HEAD_RADIUS + 0.3)
+	return h - h.normalized() * (Rules.OCTOPUS_HEAD_RADIUS + Rules.OCTOPUS_BAG_OUT)
 
 
 func _spawn_crab(sim: RoundSim, k: int) -> bool:
@@ -907,7 +907,7 @@ func _run_crab(sim: RoundSim, i: int, run: float) -> void:
 	var lane := maxf(rim - Rules.OCTOPUS_CRAB_RAIL_INSET, 1.0)
 	var ga := goal.angle()
 	var diff := wrapf(ga - p.angle(), -PI, PI)
-	var reach := Rules.OCTOPUS_CRAB_DELIVER if k >= 0 else 0.5
+	var reach := Rules.OCTOPUS_CRAB_DELIVER if k >= 0 else Rules.OCTOPUS_CRAB_HOME
 	var to := goal.normalized() * lane if k >= 0 else goal
 	if absf(diff) * lane > Rules.OCTOPUS_CRAB_LEAD:
 		to = Vector2.from_angle(p.angle() + signf(diff) * Rules.OCTOPUS_CRAB_LEAD / lane) * lane
@@ -989,7 +989,7 @@ func _start_tee(sim: RoundSim, ids: Array[int]) -> void:
 				continue
 			serials += 1
 			barrel_state[i] = Barrel.TEED
-			barrel_pos[i] = tee_at + side * off * Rules.OCTOPUS_BARREL_RADIUS * 2.2
+			barrel_pos[i] = tee_at + side * off * Rules.OCTOPUS_TEE_SPACING
 			barrel_vel[i] = Vector2.ZERO
 			barrel_t[i] = 0.0
 			barrel_mask[i] = 0
@@ -1256,7 +1256,7 @@ func _squirt(sim: RoundSim) -> void:
 		var side := Vector2(-along.y, along.x)
 		if side.dot(p - q) < 0.0:
 			side = -side
-		var dir := (side + along * 0.5).normalized()
+		var dir := (side + along * Rules.OCTOPUS_INK_ALONG).normalized()
 		var moved := hit_fighter(sim, f, dir, Rules.OCTOPUS_INK_KNOCK, Rules.OCTOPUS_INK_DRAIN, Rules.OCTOPUS_INK_LIFT)
 		sim.events.append({"t": "octopus_ink_hit", "id": id, "x": f.pos.x, "z": f.pos.z, "dx": dir.x, "dz": dir.y,
 			"moved": moved, "smash": f.smashed})
