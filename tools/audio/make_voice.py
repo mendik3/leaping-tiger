@@ -17,6 +17,7 @@ Every sound uses a fixed random seed, so renders are reproducible.
     python3 tools/audio/make_voice.py                 # render everything
     python3 tools/audio/make_voice.py gong frog_signature
     python3 tools/audio/make_voice.py ai              # every LAO-9000 line in rules.gd
+    python3 tools/audio/make_voice.py narrator        # the trailer's Narrator (NARRATION), also a cached take each
     python3 tools/audio/make_voice.py --list          # list the names
     OPENROUTER_API_KEY=... python3 tools/audio/make_voice.py --refetch ai_taunt_low_3
         # fetch that clip's take anew (a take missing from the cache is fetched too)
@@ -2330,10 +2331,117 @@ for _line in AI_LINES:
 GROUPS = {"ai": [ln["name"] for ln in AI_LINES]}   # `make_voice.py ai` renders every LAO-9000 line
 
 
+# --- The Narrator (the gameplay trailer's voiceover) ------------------------------------
+#
+# The trailer's narrator: the classic epic movie-trailer announcer, deep and larger
+# than life, with a grin in it (the game is a comedy). An original voice, not an
+# imitation of any actor. Each line is a gpt-audio take like the others (same cache,
+# same checks), then shaped here: pauses cut, squeezed to its time if it must be
+# (never below NARRATOR_SQUEEZE_MIN, so it never sounds rushed), lowered a little
+# pitch-synchronously (TD-PSOLA, timing kept) with the formants a touch lower for a
+# bigger chest, EQ'd (chest, less mud, presence), compressed hard like a broadcast
+# voice, warmed with a little saturation, then a big hall that rings out under the
+# music. tools/trailer/make_trailer.py places each clip on the edit's beats and ducks
+# the music under it; NARRATION's times are the room each line has there.
+#     python3 tools/audio/make_voice.py narrator
+
+NARRATOR_VOICE = "cedar"
+NARRATOR_BRIEF = (
+    "The character: the narrator of the game's gameplay trailer. Its voice: the classic epic movie-trailer "
+    "announcer, an original voice, not an imitation of any actor. Deep, warm, a little gravelly and larger "
+    "than life; slow, dramatic and sure of itself, leaning on the key words, but with a grin in it, because "
+    "the game is a comedy. Male, low register. Over loud drums, so every word is clear."
+)
+# Each line: its clip, the words, what is on screen as it plays, "ask": the length the
+# model was asked for (part of the take's context, so changing it fetches the line
+# again), and "time": how long the voice may run where make_trailer.py places it,
+# before the next line or the next big hit (a card's drum, the big Smash's drum).
+NARRATION: list[dict] = [
+    {"name": "narrator_valley", "text": "In a misty bamboo valley...", "ask": 2.6, "time": 2.1,
+     "moment": "the cold open: a slow-motion rhino charge through two fighters on a floating arena, "
+               "the first line of the trailer, setting the scene"},
+    {"name": "narrator_sumo", "text": "kung fu animals settle it sumo style.", "ask": 2.2, "time": 3.0,
+     "moment": "a quick montage of a bear and an elephant knocking fighters about; it finishes the line "
+               "before it, so it starts low and lands on the last two words"},
+    {"name": "narrator_combo", "text": "Chain the Combo. Time the Parry.", "ask": 2.6, "time": 2.6,
+     "moment": "a run of three-hit combos, then a perfectly timed parry: two quick commands to the player"},
+    {"name": "narrator_smash", "text": "Break their Balance. Smash them out of the Arena!", "ask": 2.6, "time": 3.3,
+     "moment": "a fighter with no balance left is hit so hard it flies into the sky and splats against "
+               "the screen; the build to the trailer's biggest hit"},
+    {"name": "narrator_title", "text": "Leaping Tiger.", "ask": 2.5, "time": 2.5,
+     "moment": "the title card: the logo has burst through claw marks on a great gong; the game's name, "
+               "said big and proud, the last words of the trailer"},
+]
+NARRATOR_SQUEEZE_MIN = 0.8     # squeezed to fit its time, but never below this share of its length
+NARRATOR_MAX_GAP = 0.22        # pauses inside a line are cut to this (a beat for the drama)
+NARRATOR_PITCH = -2.0          # semitones, timing kept (TD-PSOLA)
+NARRATOR_FORMANT = 0.96        # a slightly bigger chest
+NARRATOR_TAIL = 0.6            # the hall rings this long after the voice, under the music
+NARRATOR_NATURAL: dict[str, float] = {}
+NARRATOR_SQUEEZE: dict[str, float] = {}
+NARRATOR_DRY: dict[str, np.ndarray] = {}   # each line before the effects, for the analysis
+NARRATOR_SHIFT: dict[str, float] = {}      # the pitch change the effects made, semitones (median)
+
+
+def narrator_context(line: dict) -> str:
+    return (f"{ENGINE_RULES}\n\n{GAME_BRIEF}\n{NARRATOR_BRIEF}\nThe moment: {line['moment']}.\n"
+            f"Timing: the line must fit in about {line['ask']:.1f} seconds; take your time inside that, "
+            f"with weight on every word.")
+
+
+def narrator_take_spec(line: dict) -> tuple[str, str, str]:
+    return line["text"], NARRATOR_VOICE, narrator_context(line)
+
+
+def narrator_voice(x: np.ndarray) -> np.ndarray:
+    """Dry take -> the trailer voice: a little lower (timing kept), formants down a
+    touch, chest and presence, broadcast compression, warmth."""
+    f0, _ = ai_f0_track(x, 50.0, 400.0)
+    y = psola(x, f0, np.where(f0 > 0, f0 * 2 ** (NARRATOR_PITCH / 12), 0.0))
+    y = formant_shift(y, NARRATOR_FORMANT)
+    y = eq(y, low_shelf=(140, 3.0), peaks=[(420, -2.5, 1.2), (2800, 3.0, 1.4), (6500, 1.0, 1.5)],
+           high_cut=13000, low_cut=55)
+    y = compress(y, -24.0, 4.0, 0.004, 0.12)
+    return y + 0.12 * np.tanh(3.0 * y / (np.max(np.abs(y)) + 1e-12)) * np.max(np.abs(y))
+
+
+def narrator_space(y: np.ndarray) -> np.ndarray:
+    """A big hall behind the voice (a short pre-delay keeps the words dry and clear)."""
+    y = np.concatenate([y, silence(NARRATOR_TAIL)])
+    early = [(0.023, 0.10), (0.041, 0.07), (0.067, 0.05)]
+    return room(y, np.random.default_rng(2026), 2.6, 0.62, 0.12, 5000, early, 0.03)
+
+
+def narrator_render(line: dict, rng: np.random.Generator) -> np.ndarray:
+    """A narrator line: its take, pauses cut, squeezed only as far as its time needs,
+    the trailer voice, the hall."""
+    x = ai_squeeze_gaps(trim(take(*narrator_take_spec(line)), -45.0, 0.01), NARRATOR_MAX_GAP)
+    natural = len(x) / SR
+    ratio = float(np.clip((line["time"] - 0.05) / natural, NARRATOR_SQUEEZE_MIN, 1.0))
+    if ratio < 1.0:
+        x = wsola(x, ratio)
+    y = narrator_voice(x)
+    f0_dry, _ = ai_f0_track(x, 50.0, 400.0)
+    f0_out, _ = ai_f0_track(y, 50.0, 400.0)
+    both = (f0_dry > 0) & (f0_out > 0)
+    NARRATOR_NATURAL[line["name"]] = natural
+    NARRATOR_SQUEEZE[line["name"]] = ratio
+    NARRATOR_DRY[line["name"]] = x
+    NARRATOR_SHIFT[line["name"]] = float(np.median(12 * np.log2(f0_out[both] / f0_dry[both]))) if both.any() else 0.0
+    return fade(narrator_space(y), 0.003, 0.2)
+
+
+for _line in NARRATION:
+    SOUNDS[_line["name"]] = (lambda ln: lambda rng: narrator_render(ln, rng))(_line)
+GROUPS["narrator"] = [ln["name"] for ln in NARRATION]   # `make_voice.py narrator`: the trailer's lines
+
+
 def takes_for(name: str) -> list[tuple[str, str, str]]:
     """The takes (text, voice, context) a clip is made from."""
     if name in ("referee_hajime", "round_hajime"):
         return [(SHOUT_TEXT, REFEREE_VOICE, referee_context())]
+    if name.startswith("narrator_"):
+        return [narrator_take_spec(ln) for ln in NARRATION if ln["name"] == name]
     return [ai_take_spec(ln) for ln in AI_LINES if ln["name"] == name]
 
 
@@ -2502,6 +2610,39 @@ def ai_report(lines: list[dict], rendered: dict[str, np.ndarray]) -> None:
         print("lines with no clip yet (render with `make_voice.py ai`): " + ", ".join(missing))
 
 
+def narrator_report(rendered: dict[str, np.ndarray]) -> None:
+    """The Narrator: each clip's voice against its time, the transcript match, and
+    that the speech is there (voiced share and pitch of the dry take and the clip,
+    intelligibility alone and in brawl noise)."""
+    lines = [ln for ln in NARRATION if ln["name"] in rendered]
+    if not lines:
+        return
+    print(f"\nNarrator voice: {SPEECH_MODEL} {NARRATOR_VOICE}; voice = the spoken part (the dry line after "
+          f"pauses cut and squeeze), which must fit its time; the hall rings {NARRATOR_TAIL} s on under the music")
+    print("dry = the take before effects (voiced share, f0 median and 10-90% range); shift = the effects' "
+          "pitch change (semitones); intel = STOI-like score against the dry line, alone and in brawl "
+          "noise at 0 dB SNR ('dry+n': the dry line in the same noise)")
+    print(f"{'file':<18}{'match':>6}{'natural':>8}{'sqz':>6}{'voice s':>8}{'time s':>7}{'fits':>6}{'clip s':>7}"
+          f"{'dry v%':>7}{'dry f0':>7}{'range':>9}{'shift':>6}{'intel':>7}{'+noise':>7}{'dry+n':>7}  line")
+    for ln in lines:
+        x = rendered[ln["name"]]
+        entry = takes_manifest().get(take_key(*narrator_take_spec(ln)), {})
+        dry = NARRATOR_DRY.get(ln["name"])
+        voice = len(dry) / SR if dry is not None else 0.0
+        cols = ""
+        if dry is not None:
+            f0, v, act = yin_track(dry, 60, 400)
+            rng_txt = f"{np.percentile(f0, 10):.0f}-{np.percentile(f0, 90):.0f}" if len(f0) else "-"
+            cols = (f"{100 * v / max(act, 1):>7.0f}{(np.median(f0) if len(f0) else 0):>7.0f}{rng_txt:>9}"
+                    f"{NARRATOR_SHIFT.get(ln['name'], 0):>6.1f}{ai_intelligibility(dry, x):>7.2f}"
+                    f"{ai_intelligibility(dry, x, snr_db=0.0):>7.2f}{ai_intelligibility(dry, dry, snr_db=0.0):>7.2f}")
+        print(f"{ln['name']:<18}{entry.get('match', 0):>6.2f}{NARRATOR_NATURAL.get(ln['name'], 0):>8.2f}"
+              f"{NARRATOR_SQUEEZE.get(ln['name'], 0):>6.2f}{voice:>8.2f}{ln['time']:>7.2f}"
+              f"{'ok' if voice <= ln['time'] + 1e-6 else 'LONG':>6}{len(x) / SR:>7.2f}{cols}  {ln['text']}")
+        if entry.get("transcript"):
+            print(f"{'':<18}said: {entry['transcript']!r}")
+
+
 def main(argv: list[str]) -> int:
     if "--list" in argv:
         print("\n".join(SOUNDS))
@@ -2554,6 +2695,7 @@ def main(argv: list[str]) -> int:
         print("  pitch track (Hz, every 60 ms, harmonic summation): " + " ".join(f"{p:.0f}" for p in f1[::3]))
 
     ai_report([ln for ln in AI_LINES if ln["name"] in rendered], rendered)
+    narrator_report(rendered)
 
     animal_rows = []
     for a in ANIMALS:
