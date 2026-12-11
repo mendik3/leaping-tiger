@@ -4,44 +4,68 @@ extends Boss
 ## (docs/boss-octopus.md, Rules.OCTOPUS_*), fought on the Drifting Junk
 ## (JunkDeck). A snobbish golf pro: its head and mantle rise over the stern
 ## rail, and four tentacles grip the rail, each holding a golf club. It never
-## walks: its tentacles shift between the rail's grip spots.
+## walks: a tentacle moving to another grip spot lets go, sinks and slithers
+## along the hull outside the rail (OCTOPUS_TENTACLE_TRAVEL_SPEED) and rises
+## there; meanwhile it is under the rail, and the Telegraph waits for it.
 ##
 ## - IDLE: it rests, then picks a move (its seeded RNG; its first is a swing).
 ## - PRACTICE (the Telegraph): a tentacle moves to the rail spot nearest its
 ##   target and practice-swings, its arc marked on the deck; then SWING: the
 ##   club lands OCTOPUS_SWING_LAND in, hitting every fighter in the arc hard (a
 ##   Smash on a drained one). A bare tentacle only slaps, short and weak. In
-##   its Rage two tentacles swing at once, after a shorter Telegraph.
-## - Club clash: a charged Swing that reaches the swinging tentacle within
-##   OCTOPUS_CLASH_WINDOW of its club landing knocks the club away (CLASH: it
-##   is Stunned a moment, twice as long if a second fighter clashes too). The
-##   club lands on the deck, where a Swing can whack it overboard (cosmetic).
-##   The tentacle is bare: a Part that strikes can sever, gone for the fight.
-##   A bare tentacle re-grips from its caddy bag after a while, while spares
-##   last.
+##   its Rage two tentacles swing at once, after a shorter Telegraph. The
+##   fight's first swing (and again after OCTOPUS_LESSON_REPEAT swings with no
+##   clash) is the lesson swing: a slower Telegraph and a prompt on the HUD.
+## - Club clash: any Swing that reaches the swinging club within
+##   OCTOPUS_CLASH_WINDOW of its landing knocks the club loose (a charged one
+##   also Stuns it: CLASH; else it only reels: REEL), and so does a Parry
+##   covering the landing by a fighter in reach of the club (REEL). Two
+##   clashers on one swing: a double stun. The club lands on the deck, where
+##   a Swing can whack it overboard (cosmetic). The tentacle is bare: a Part
+##   that strikes can sever, gone for the fight. Strikes on an armed tentacle
+##   or its head outside an opening bounce off (an "octopus_tink": BLOCKED).
+## - Caddy crabs: a while after a tentacle goes bare, a crab scuttles out of
+##   its caddy bag with a spare club and runs along the rail to it; when it
+##   arrives the tentacle re-grips. A Swing knocks a crab far (overboard, club
+##   and all, more often than not). A fixed pool, as ADR 0015's shots.
 ## - HEAVE_WINDUP (the Telegraph: two tentacles tense on the rail nearest the
 ##   team), then the heave runs alongside its other moves: it pulls that rail
 ##   down through JunkDeck.heave(), weaker with every severed tentacle.
-## - INK_WINDUP, then an Ink fairway ("the rough") across the deck, slowing
-##   anyone in it until it dries.
+## - INK_WINDUP, then an Ink fairway ("the rough"): the squirt strikes every
+##   fighter along its lane as it lands, and the toxic puddle it leaves slows
+##   and drains anyone standing in it until it dries.
+## - Below OCTOPUS_BACK_NINE_AT, the back nine: an INTERLUDE (it changes clubs,
+##   the deck's cargo comes loose), then "Fore!" tee shots join its moves: TEE
+##   (the Telegraph: its lane marked) then a barrel driven down the lane,
+##   striking fighters in its path; a Swing golfs it back into its face
+##   (damage, and DAZED a moment: full damage). A fixed pool too.
 ## - STUNNED when all four tentacles are bare or severed at once: its head
-##   flops onto the deck and every strike does full damage. Otherwise strikes
-##   on its head or an armed tentacle barely scratch it.
+##   flops onto the deck and every strike does full damage.
 ## - RAGE below Rules.OCTOPUS_RAGE_AT: outraged a moment (one eye flickers
-##   green), then shorter Telegraphs, two swings at once, more heaves and
-##   faster re-grips.
+##   green), then shorter Telegraphs, two swings at once, more heaves, crabs
+##   in pairs, fans of barrels.
 ## - The Crumbling rim at 2/3 and 1/3 of its health; DEFEATED when its health
 ##   is gone (it slides back into the sea).
+## - Taunts: it says a line at its moments ("octopus_taunt"), picked by a
+##   second seeded RNG so what it says never changes what it does.
 ##
 ## Deterministic like every Boss (ADR 0014): plain variables and packed
-## arrays, its own seeded RNG, fighters read in RoundSim's order.
+## arrays, its own seeded RNGs, fighters read in RoundSim's order.
 
 ## New acts go at the end (the client maps each to a clip by number).
-enum Act { IDLE, PRACTICE, SWING, HEAVE_WINDUP, INK_WINDUP, INK, CLASH, STUNNED, RECOVER, RAGE, DEFEATED }
+enum Act { IDLE, PRACTICE, SWING, HEAVE_WINDUP, INK_WINDUP, INK, CLASH, STUNNED, RECOVER, RAGE, DEFEATED,
+	REEL, TEE, DAZED, INTERLUDE }
 ## A tentacle's grip: holding a club, bare, or severed for the fight.
 enum Grip { ARMED, BARE, SEVERED }
+## A caddy crab's slot: empty, running (to a tentacle, or home to the bag),
+## knocked flying, or dazed where it landed.
+enum Crab { FREE, RUN, FLY, DAZED }
+## A barrel's slot: empty, on the tee, driven down its lane, golfed back.
+enum Barrel { FREE, TEED, DRIVEN, RETURNED }
 
 const TENTACLES := 4
+## Mixed into the Match's seed for its Taunts' own RNG.
+const TAUNT_SALT := 0x0c70
 
 var act: int = Act.IDLE
 var act_time: float = 0.0
@@ -56,9 +80,11 @@ var moves: int = 0
 var last_target: int = NO_TARGET
 ## The Part a strike is reaching now (aim_from): a tentacle, or -1 its head.
 var aimed_part: int = -1
-## Per tentacle: its grip spot (JunkDeck rail spot), Grip, health as a Part,
-## and seconds until a bare one re-grips.
+## Per tentacle: its grip spot (JunkDeck rail spot) it holds or is heading
+## to, where along the rail it is now (an angle, rad), Grip, health as a
+## Part, and seconds before a crab sets out for a bare one.
 var t_grip := PackedInt32Array()
+var t_ang := PackedFloat32Array()
 var t_state := PackedInt32Array()
 var t_hp := PackedFloat32Array()
 var t_regrip := PackedFloat32Array()
@@ -72,6 +98,9 @@ var sw_sign := PackedFloat32Array()
 var sw_target := PackedInt32Array()
 var swing_no: int = 0
 var landed: bool = false
+## Whether this swing is the lesson swing, and swings since the last clash.
+var lesson: bool = false
+var since_clash: int = 0
 ## The last Club clash: the tentacle, its aim then, and who clashed it (two:
 ## a double stun).
 var clash_k: int = -1
@@ -93,6 +122,42 @@ var ink: Array[Dictionary] = []
 ## Knocked-away clubs: {"x", "z", "fx", "fz", "tx", "tz", "fly" (s of flight
 ## left), "vx", "vz"}.
 var clubs: Array[Dictionary] = []
+## The back nine: begun, and its Interlude still to come.
+var back_nine: bool = false
+var interlude_due: bool = false
+## Caddy crabs, a fixed pool of Rules.OCTOPUS_CRAB_MAX: Crab state, where,
+## velocity (flying), the tentacle it carries a club to (-1: home to the
+## bag), seconds (of flight or daze left), and a serial the client follows.
+var crab_state := PackedInt32Array()
+var crab_pos := PackedVector2Array()
+var crab_vel := PackedVector2Array()
+var crab_k := PackedInt32Array()
+var crab_t := PackedFloat32Array()
+var crab_serial := PackedInt32Array()
+## Barrels, a fixed pool of Rules.OCTOPUS_BARREL_MAX: Barrel state, where,
+## velocity, seconds since driven, fighters it has struck (bits by their
+## place in RoundSim.fighters), who golfed it back, and a serial.
+var barrel_state := PackedInt32Array()
+var barrel_pos := PackedVector2Array()
+var barrel_vel := PackedVector2Array()
+var barrel_t := PackedFloat32Array()
+var barrel_mask := PackedInt32Array()
+var barrel_by := PackedInt32Array()
+var barrel_serial := PackedInt32Array()
+var serials: int = 0
+## The tee shot coming (TEE): the tee and each lane's direction.
+var tee_at: Vector2 = Vector2.ZERO
+var tee_dirs := PackedVector2Array()
+## Its Taunts: the latest [moment, line, how many so far], when it was said
+## (RoundSim.fight_time), its last BLOCKED one, its opening and low-health
+## lines said, and the line last said per moment (built in the order said).
+var taunt: Array = ["", 0, 0]
+var taunt_at: float = -99.0
+var blocked_at: float = -99.0
+var opened: bool = false
+var low_said: bool = false
+var _said: Dictionary = {}
+var _taunt_rng := RandomNumberGenerator.new()
 
 
 func begin(fighters: int) -> void:
@@ -102,12 +167,33 @@ func begin(fighters: int) -> void:
 	t_hp_max = Rules.OCTOPUS_TENTACLE_HEALTH * (1.0 + Rules.OCTOPUS_TENTACLE_HEALTH_PER_FIGHTER * float(maxi(fighters - 1, 0)))
 	for k in TENTACLES:
 		t_grip.append(Rules.OCTOPUS_START_GRIPS[k])
+		t_ang.append(JunkDeck.grip_dir(Rules.OCTOPUS_START_GRIPS[k]).angle())
 		t_state.append(Grip.ARMED)
 		t_hp.append(t_hp_max)
 		t_regrip.append(0.0)
+	for i in Rules.OCTOPUS_CRAB_MAX:
+		crab_state.append(Crab.FREE)
+		crab_pos.append(Vector2.ZERO)
+		crab_vel.append(Vector2.ZERO)
+		crab_k.append(-1)
+		crab_t.append(0.0)
+		crab_serial.append(0)
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		barrel_state.append(Barrel.FREE)
+		barrel_pos.append(Vector2.ZERO)
+		barrel_vel.append(Vector2.ZERO)
+		barrel_t.append(0.0)
+		barrel_mask.append(0)
+		barrel_by.append(NO_TARGET)
+		barrel_serial.append(0)
 	var h := head_point()
 	pos = Vector3(h.x, 0.0, h.y)
 	facing = -h.normalized()
+
+
+func seed_with(value: int) -> void:
+	super.seed_with(value)
+	_taunt_rng.seed = value ^ TAUNT_SALT
 
 
 func hit_radius() -> float:
@@ -115,7 +201,7 @@ func hit_radius() -> float:
 
 
 func is_stunned() -> bool:
-	return act == Act.CLASH or act == Act.STUNNED
+	return act == Act.CLASH or act == Act.STUNNED or act == Act.DAZED
 
 
 func is_raging() -> bool:
@@ -155,9 +241,29 @@ func head_point() -> Vector2:
 	return out * (rim + Rules.OCTOPUS_HEAD_OUT - flop * Rules.OCTOPUS_HEAD_FLOP)
 
 
-## Where tentacle k grips the rail.
+## Where tentacle k is on the rail now (sliding along the hull while it
+## travels to its grip spot).
 func base(k: int) -> Vector2:
+	return Vector2.from_angle(t_ang[k]) * rim
+
+
+## The grip spot tentacle k holds, or is heading to: where its swing comes from.
+func home(k: int) -> Vector2:
 	return JunkDeck.grip_spot(t_grip[k], rim)
+
+
+## Whether tentacle k is under the rail, slithering to another grip spot.
+func is_travelling(k: int) -> bool:
+	return t_state[k] != Grip.SEVERED and absf(_travel_angle(k)) > 0.0005
+
+
+## Seconds tentacle k still needs to reach its grip spot.
+func travel_left(k: int) -> float:
+	return absf(_travel_angle(k)) * maxf(rim, 1.0) / Rules.OCTOPUS_TENTACLE_TRAVEL_SPEED
+
+
+func _travel_angle(k: int) -> float:
+	return wrapf(JunkDeck.grip_dir(t_grip[k]).angle() - t_ang[k], -PI, PI)
 
 
 func is_swinging(k: int) -> bool:
@@ -165,27 +271,38 @@ func is_swinging(k: int) -> bool:
 
 
 ## Where tentacle k's end lies: along its swing while it swings, else
-## straight in over the rail.
+## straight in over the rail (or at the rail while it travels).
 func tip(k: int) -> Vector2:
 	var b := base(k)
+	if is_travelling(k):
+		return b
 	var j := swings.find(k)
 	if j >= 0 and (act == Act.PRACTICE or act == Act.SWING):
 		return b + sw_aim[j] * Rules.OCTOPUS_SWING_ARM
-	if act == Act.CLASH and k == clash_k:
+	if (act == Act.CLASH or act == Act.REEL) and k == clash_k:
 		return b + clash_aim * Rules.OCTOPUS_SWING_ARM  # reeling where it was clashed
 	return b - b.normalized() * Rules.OCTOPUS_TENTACLE_LEN
 
 
-## Strikes reach the nearest of its head and its tentacles still standing.
+## The far end of what a strike can reach on tentacle k: a swinging armed
+## one's club head at its full reach, else its tip.
+func reach_end(k: int) -> Vector2:
+	var j := swings.find(k)
+	if j >= 0 and t_state[k] == Grip.ARMED and is_swinging(k) and not is_travelling(k):
+		return base(k) + sw_aim[j] * Rules.OCTOPUS_SWING_REACH
+	return tip(k)
+
+
+## Strikes reach the nearest of its head and its tentacles above the rail.
 func aim_from(from: Vector2) -> void:
 	var h := head_point()
 	var d := from - h
 	var best := h + (d.normalized() if d.length() > 0.01 else -h.normalized()) * Rules.OCTOPUS_HEAD_RADIUS
 	var part := -1
 	for k in TENTACLES:
-		if t_state[k] == Grip.SEVERED:
+		if t_state[k] == Grip.SEVERED or is_travelling(k):
 			continue
-		var q := Geometry2D.get_closest_point_to_segment(from, base(k), tip(k))
+		var q := Geometry2D.get_closest_point_to_segment(from, base(k), reach_end(k))
 		var e := from - q
 		var on := q + e.normalized() * minf(Rules.OCTOPUS_TENTACLE_RADIUS, e.length()) if e.length() > 0.001 else q
 		if from.distance_to(on) < from.distance_to(best):
@@ -198,12 +315,14 @@ func aim_from(from: Vector2) -> void:
 # --- Damage ------------------------------------------------------------------------
 
 ## A strike reached aimed_part: a Club clash if it is a swinging tentacle and
-## the timing is right; a bare tentacle takes it in full as a Part.
+## the timing is right; a bare tentacle takes it in full as a Part; anything
+## else outside an opening bounces off (BLOCKED), barely scratching it.
 func take_damage(sim: RoundSim, by: Fighter, amount: float) -> float:
 	if is_defeated():
 		return -1.0
 	var k := aimed_part
 	var mult := damage_mult()
+	var blocked := false
 	if k >= 0 and t_state[k] == Grip.BARE:
 		if not is_stunned():
 			mult = Rules.OCTOPUS_BARE_DAMAGE_MULT
@@ -211,15 +330,37 @@ func take_damage(sim: RoundSim, by: Fighter, amount: float) -> float:
 			_extend_clash(sim, k, by)
 		_hurt_tentacle(sim, k, amount, by)
 	elif k >= 0 and t_state[k] == Grip.ARMED and _clash_ok(k, by):
-		_clash(sim, k, by)
+		_clash(sim, k, by, by.released_swing >= Rules.OCTOPUS_CLASH_CHARGE, false)
+	elif not is_stunned():
+		blocked = true
 	var dealt := maxf(0.0, amount * mult)
+	if blocked:
+		sim.events.append({"t": "octopus_tink", "by": by.id if by != null else NO_TARGET, "k": k,
+			"x": pos.x, "z": pos.z})
+		if sim.fight_time - blocked_at >= Rules.OCTOPUS_TAUNT_BLOCKED_GAP:
+			blocked_at = sim.fight_time
+			say(sim, "blocked", true)
+	_hurt(sim, by, dealt)
+	return dealt
+
+
+## Takes `dealt` off its health: defeated at none; its back nine, Rage and
+## low-health line as it falls past each.
+func _hurt(sim: RoundSim, by: Fighter, dealt: float) -> void:
 	health = maxf(0.0, health - dealt)
 	if health <= 0.0:
 		_defeat(sim, by)
-		return dealt
-	if dealt > 0.0 and not raging and health < max_health * Rules.OCTOPUS_RAGE_AT:
+		return
+	if dealt <= 0.0:
+		return
+	if not back_nine and health < max_health * Rules.OCTOPUS_BACK_NINE_AT:
+		back_nine = true
+		interlude_due = true
+	if not raging and health < max_health * Rules.OCTOPUS_RAGE_AT:
 		_enter_rage(sim)
-	return dealt
+	if not low_said and health < max_health * Rules.OCTOPUS_LOW_HEALTH:
+		low_said = true
+		say(sim, "low", true)
 
 
 ## How far (s) a swinging tentacle's club is from landing: negative before.
@@ -231,22 +372,24 @@ func swing_clock() -> float:
 	return INF
 
 
-## Whether a strike by `by` on armed tentacle k now is a Club clash.
+## Whether a strike by `by` on armed tentacle k now is a Club clash: any
+## strike of a fighter's (a Swing of any charge, a Combo hit...), in the
+## window around its club landing.
 func _clash_ok(k: int, by: Fighter) -> bool:
-	return by != null and is_swinging(k) and by.released_swing >= Rules.OCTOPUS_CLASH_CHARGE \
-		and absf(swing_clock()) <= Rules.OCTOPUS_CLASH_WINDOW + 0.0001
+	return by != null and is_swinging(k) and absf(swing_clock()) <= Rules.OCTOPUS_CLASH_WINDOW + 0.0001
 
 
 ## A second fighter clashing the same swing, just after the first.
 func _double_clash(k: int, by: Fighter) -> bool:
-	return by != null and act == Act.CLASH and k == clash_k and clash_by.size() == 1 \
-		and not clash_by.has(by.id) and by.released_swing >= Rules.OCTOPUS_CLASH_CHARGE \
+	return by != null and (act == Act.CLASH or act == Act.REEL) and k == clash_k and clash_by.size() == 1 \
+		and not clash_by.has(by.id) \
 		and act_time <= Rules.OCTOPUS_CLASH_DOUBLE_WINDOW + 0.0001
 
 
-## CLANG: the club flies out of tentacle k onto the deck; it is bare, and
-## the octopus is Stunned a moment, appalled.
-func _clash(sim: RoundSim, k: int, by: Fighter) -> void:
+## CLANG: the club flies out of tentacle k onto the deck and it is bare. A
+## big clash (a charged Swing) Stuns the octopus a moment, appalled; a small
+## one (an uncharged Swing, or a Parry) only sets it reeling.
+func _clash(sim: RoundSim, k: int, by: Fighter, big: bool, parry: bool) -> void:
 	var at := tip(k)
 	t_state[k] = Grip.BARE
 	t_regrip[k] = regrip_time()
@@ -262,16 +405,24 @@ func _clash(sim: RoundSim, k: int, by: Fighter) -> void:
 	_clear_swings()
 	clash_k = k
 	clash_by = PackedInt32Array([by.id])
-	_set_act(Act.CLASH, Rules.OCTOPUS_CLASH_STUN)
+	since_clash = 0
+	if big:
+		_set_act(Act.CLASH, Rules.OCTOPUS_CLASH_STUN)
+	else:
+		_set_act(Act.REEL, Rules.OCTOPUS_REEL_TIME)
 	sim.events.append({"t": "octopus_clash", "k": k, "by": by.id, "x": at.x, "z": at.y, "double": false,
-		"tx": land.x, "tz": land.y})
+		"big": big, "parry": parry, "tx": land.x, "tz": land.y})
+	say(sim, "clash", true)
 
 
 func _extend_clash(sim: RoundSim, k: int, by: Fighter) -> void:
 	clash_by.append(by.id)
-	act_len = Rules.OCTOPUS_CLASH_STUN * Rules.OCTOPUS_CLASH_DOUBLE
+	var t := act_time
+	_set_act(Act.CLASH, Rules.OCTOPUS_CLASH_STUN * Rules.OCTOPUS_CLASH_DOUBLE)
+	act_time = t
 	var at := tip(k)
-	sim.events.append({"t": "octopus_clash", "k": k, "by": by.id, "x": at.x, "z": at.y, "double": true})
+	sim.events.append({"t": "octopus_clash", "k": k, "by": by.id, "x": at.x, "z": at.y, "double": true, "big": true,
+		"parry": false})
 
 
 func _hurt_tentacle(sim: RoundSim, k: int, amount: float, by: Fighter) -> void:
@@ -286,6 +437,7 @@ func _hurt_tentacle(sim: RoundSim, k: int, amount: float, by: Fighter) -> void:
 		if swings.is_empty() and act == Act.PRACTICE:
 			_set_act(Act.IDLE, idle_time())
 	sim.events.append({"t": "octopus_sever", "k": k, "by": by.id if by != null else NO_TARGET, "x": at.x, "z": at.y})
+	say(sim, "sever", true)
 
 
 func _enter_rage(sim: RoundSim) -> void:
@@ -293,19 +445,28 @@ func _enter_rage(sim: RoundSim) -> void:
 	for k in TENTACLES:
 		t_regrip[k] *= Rules.OCTOPUS_RAGE_REGRIP_MULT
 	sim.events.append({"t": "octopus_rage", "glitch": true, "x": pos.x, "z": pos.z})
-	if act == Act.IDLE or act == Act.PRACTICE or act == Act.HEAVE_WINDUP or act == Act.INK_WINDUP or act == Act.INK:
-		if act == Act.HEAVE_WINDUP:
-			heave_k.clear()
-		_clear_swings()
+	say(sim, "rage", true)
+	if act in [Act.IDLE, Act.PRACTICE, Act.HEAVE_WINDUP, Act.INK_WINDUP, Act.INK, Act.TEE, Act.REEL]:
+		_interrupt()
 		_set_act(Act.RAGE, Rules.OCTOPUS_RAGE_TIME)
+
+
+## Whatever move it was winding up is called off.
+func _interrupt() -> void:
+	if act == Act.HEAVE_WINDUP:
+		heave_k.clear()
+	_clear_swings()
+	_clear_tee()
 
 
 func _defeat(sim: RoundSim, by: Fighter) -> void:
 	_clear_swings()
+	_clear_tee()
 	_end_heave(sim)
 	ink.clear()
 	var h := head_point()
 	sim.events.append({"t": "octopus_defeated", "x": h.x, "z": h.y})
+	say(sim, "defeat", true)
 	super._defeat(sim, by)
 	act = Act.DEFEATED
 	act_time = 0.0
@@ -323,12 +484,15 @@ func boss_step(sim: RoundSim) -> void:
 	act_time += Rules.DT
 	if is_defeated():
 		return
+	if not opened:
+		opened = true
+		say(sim, "start", true)
 	shrink_floor(sim)
 	rim = sim.arena_radius
 	flop = move_toward(flop, 1.0 if act == Act.STUNNED else 0.0, Rules.OCTOPUS_FLOP_RATE * Rules.DT)
 	stun_cool = maxf(0.0, stun_cool - Rules.DT)
 	heave_cool = maxf(0.0, heave_cool - Rules.DT)
-	_step_regrip(sim)
+	_step_travel()
 	_step_heave(sim)
 	var done := act_time >= act_len - 0.0001
 	match act:
@@ -341,8 +505,6 @@ func boss_step(sim: RoundSim) -> void:
 				var b := base(swings[0])
 				sim.events.append({"t": "octopus_swing", "k": swings[0], "n": swings.size(), "x": b.x, "z": b.y})
 		Act.SWING:
-			if not landed and act_time >= Rules.OCTOPUS_SWING_LAND - 0.0001:
-				_land(sim)
 			if done:
 				_clear_swings()
 				_set_act(Act.IDLE, idle_time())
@@ -352,7 +514,10 @@ func boss_step(sim: RoundSim) -> void:
 		Act.INK_WINDUP:
 			if done:
 				_squirt(sim)
-		Act.INK, Act.CLASH, Act.RECOVER, Act.RAGE:
+		Act.TEE:
+			if done:
+				_drive(sim)
+		Act.INK, Act.CLASH, Act.REEL, Act.RECOVER, Act.RAGE, Act.DAZED, Act.INTERLUDE:
 			if done:
 				_set_act(Act.IDLE, idle_time())
 		Act.STUNNED:
@@ -360,8 +525,32 @@ func boss_step(sim: RoundSim) -> void:
 				stun_cool = Rules.OCTOPUS_STUN_COOLDOWN
 				_set_act(Act.RECOVER, Rules.OCTOPUS_RECOVER_TIME)
 	_check_stun(sim)
+	_step_crabs(sim)
+	_step_barrels(sim)
 	_step_clubs(sim)
 	_step_ink(sim)
+
+
+## After fighters are pushed into their places: its club lands, and Swings
+## released this tick reach crabs, barrels and loose clubs.
+func before_strikes(sim: RoundSim) -> void:
+	if is_defeated():
+		return
+	if act == Act.SWING and not landed and act_time >= Rules.OCTOPUS_SWING_LAND - 0.0001:
+		_land(sim)
+	_strike_crabs(sim)
+	_strike_barrels(sim)
+	_whack_clubs(sim)
+
+
+## Tentacles slither along the hull toward their grip spots.
+func _step_travel() -> void:
+	var step := Rules.OCTOPUS_TENTACLE_TRAVEL_SPEED / maxf(rim, 1.0) * Rules.DT
+	for k in TENTACLES:
+		if t_state[k] == Grip.SEVERED:
+			continue
+		var d := _travel_angle(k)
+		t_ang[k] = wrapf(t_ang[k] + clampf(d, -step, step), -PI, PI)
 
 
 ## The fighters in play, in RoundSim's order.
@@ -375,13 +564,19 @@ func _in_play(sim: RoundSim) -> Array[int]:
 
 
 func _next_move(sim: RoundSim) -> void:
+	if interlude_due:
+		_start_interlude(sim)
+		return
 	var ids := _in_play(sim)
 	if ids.is_empty():
 		return  # nobody to play for: it polishes its clubs
 	moves += 1
 	var heave := Rules.OCTOPUS_RAGE_HEAVE_CHANCE if raging else Rules.OCTOPUS_HEAVE_CHANCE
+	var tee := Rules.OCTOPUS_RAGE_TEE_CHANCE if raging else Rules.OCTOPUS_TEE_CHANCE
 	if moves > 1 and _can_heave(sim) and _rng.randf() < heave:
 		_start_heave(sim, ids)
+	elif back_nine and _rng.randf() < tee and _barrels_free() > 0:
+		_start_tee(sim, ids)
 	elif _swingers().is_empty() or (moves > 1 and _rng.randf() < Rules.OCTOPUS_INK_CHANCE):
 		_start_ink(sim, ids)
 	else:
@@ -406,7 +601,7 @@ func _pick(ids: Array[int]) -> int:
 	return pick
 
 
-## The free rail spot (no other tentacle on it) nearest `at`.
+## The free rail spot (no other tentacle on it or heading there) nearest `at`.
 func _free_grip_near(at: Vector2, k: int) -> int:
 	var best := t_grip[k]
 	var best_d := INF
@@ -425,6 +620,8 @@ func _free_grip_near(at: Vector2, k: int) -> int:
 
 
 ## A practice swing (the Telegraph) at a fighter: in its Rage, two at once.
+## It waits for a tentacle still slithering to its spot, so the Telegraph
+## always shows in full once it is there.
 func _start_swing(sim: RoundSim, ids: Array[int]) -> void:
 	_clear_swings()
 	var first := _pick(ids)
@@ -433,6 +630,7 @@ func _start_swing(sim: RoundSim, ids: Array[int]) -> void:
 		var rest := ids.duplicate()
 		rest.erase(first)
 		picks.append(rest[_rng.randi_range(0, rest.size() - 1)] if not rest.is_empty() else first)
+	var travel := 0.0
 	for target: int in picks:
 		var f: Fighter = sim.fighters[target]
 		var at := Vector2(f.pos.x, f.pos.z)
@@ -441,14 +639,15 @@ func _start_swing(sim: RoundSim, ids: Array[int]) -> void:
 		for c: int in _swingers():
 			if swings.has(c):
 				continue
-			var d := base(c).distance_to(at) + (Rules.OCTOPUS_BARE_SWING_PENALTY if t_state[c] == Grip.BARE else 0.0)
+			var d := home(c).distance_to(at) + (Rules.OCTOPUS_BARE_SWING_PENALTY if t_state[c] == Grip.BARE else 0.0)
 			if d < best:
 				best = d
 				k = c
 		if k < 0:
 			break
 		t_grip[k] = _free_grip_near(at, k)
-		var b := base(k)
+		travel = maxf(travel, travel_left(k))
+		var b := home(k)
 		var inward := -b.normalized()
 		var want := (at - b).normalized() if at.distance_to(b) > 0.1 else inward
 		var off := clampf(inward.angle_to(want), -deg_to_rad(Rules.OCTOPUS_SWING_AIM_MAX_DEG),
@@ -461,11 +660,17 @@ func _start_swing(sim: RoundSim, ids: Array[int]) -> void:
 		_start_ink(sim, ids)
 		return
 	swing_no += 1
+	since_clash += 1
+	lesson = not raging and (swing_no == 1 or since_clash > Rules.OCTOPUS_LESSON_REPEAT)
+	if lesson:
+		since_clash = 1
 	landed = false
-	_set_act(Act.PRACTICE, practice_time())
-	var b0 := base(swings[0])
+	_set_act(Act.PRACTICE, practice_time() * (Rules.OCTOPUS_LESSON_SLOW if lesson else 1.0) + travel)
+	var b0 := home(swings[0])
 	sim.events.append({"t": "octopus_practice", "k": swings[0], "n": swings.size(), "to": sw_target[0],
-		"w": act_len, "rage": raging, "x": b0.x, "z": b0.y})
+		"w": act_len, "rage": raging, "lesson": lesson, "x": b0.x, "z": b0.y})
+	if not lesson and _taunt_rng.randf() < Rules.OCTOPUS_TAUNT_PRACTICE_CHANCE:
+		say(sim, "practice")
 
 
 func _clear_swings() -> void:
@@ -482,18 +687,31 @@ func _drop_swing(j: int) -> void:
 	sw_target.remove_at(j)
 
 
-## Its club (or a bare tentacle's slap) lands: every fighter on the deck in
-## the arc is struck along the sweep, once, unless dodging or untouchable. A
-## fighter releasing a charged Swing at the tentacle right now is clashing,
-## not hit (RoundSim lands that Swing after this).
+## Its club (or a bare tentacle's slap) lands. A Parry covering the landing
+## by a fighter in reach of an armed club knocks it loose (a small clash), and
+## nobody is hit. A tentacle that a Swing released now will clash (RoundSim
+## lands that Swing just after this) hits nobody either. Otherwise every
+## fighter on the deck in the arc is struck along the sweep, once, unless
+## dodging or untouchable.
 func _land(sim: RoundSim) -> void:
 	landed = true
+	for j in swings.size():
+		var k := swings[j]
+		if t_state[k] != Grip.ARMED:
+			continue
+		for id: int in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			if _parry_clash(f, j):
+				_clash(sim, k, f, false, true)
+				return
 	var struck := {}
 	for j in swings.size():
 		var k := swings[j]
 		if t_state[k] == Grip.SEVERED:
 			continue
 		var armed := t_state[k] == Grip.ARMED
+		if armed and _clashed_now(sim, k):
+			continue
 		var reach := Rules.OCTOPUS_SWING_REACH if armed else Rules.OCTOPUS_SLAP_REACH
 		var b := base(k)
 		var aim := sw_aim[j]
@@ -503,8 +721,6 @@ func _land(sim: RoundSim) -> void:
 				continue
 			var p := Vector2(f.pos.x, f.pos.z)
 			if not Hazard.in_sweep(b, aim, p, f.stat("radius"), reach, Rules.OCTOPUS_SWING_HALF_ARC_DEG, 0.0):
-				continue
-			if armed and _clashing(sim, f, k):
 				continue
 			struck[id] = true
 			var d := p - b
@@ -520,17 +736,36 @@ func _land(sim: RoundSim) -> void:
 				"dx": dir.x, "dz": dir.y, "moved": moved, "smash": f.smashed})
 
 
-## Whether fighter f is on the deck where a swing or ink can reach it.
+## Whether fighter f is on the deck where a swing, ink or a barrel can reach it.
 static func _hittable(f: Fighter) -> bool:
 	return f.is_in() and f.pos.y <= Rules.OCTOPUS_TOUCH_HEIGHT and f.state != Fighter.State.LEDGE \
 		and f.state != Fighter.State.DODGE and not f.is_untouchable()
 
 
-## Whether f is releasing a charged Swing this tick that RoundSim._swing()
-## will land on tentacle k: the same reach, arc and blocking test, on the
-## Part aim_from() picks (it moves pos, the per-strike scratch point).
+## Whether f's Parry covers the landing of swing j's club, in reach of it.
+func _parry_clash(f: Fighter, j: int) -> bool:
+	if not f.is_in() or not f.is_parrying() or f.pos.y > Rules.OCTOPUS_TOUCH_HEIGHT:
+		return false
+	var b := base(swings[j])
+	var aim := sw_aim[j]
+	var q := Geometry2D.get_closest_point_to_segment(Vector2(f.pos.x, f.pos.z), b + aim * Rules.OCTOPUS_PARRY_CLASH_FROM,
+		b + aim * Rules.OCTOPUS_SWING_REACH)
+	return q.distance_to(Vector2(f.pos.x, f.pos.z)) <= f.stat("reach") + Rules.OCTOPUS_PARRY_CLASH_PAD
+
+
+## Whether a fighter releasing a Swing this tick will clash tentacle k.
+func _clashed_now(sim: RoundSim, k: int) -> bool:
+	for id: int in sim.fighters:
+		if _clashing(sim, sim.fighters[id] as Fighter, k):
+			return true
+	return false
+
+
+## Whether f is releasing a Swing this tick that RoundSim._swing() will land
+## on tentacle k: the same reach, arc, height and blocking test, on the Part
+## aim_from() picks (it moves pos, the per-strike scratch point).
 func _clashing(sim: RoundSim, f: Fighter, k: int) -> bool:
-	if f.released_swing < Rules.OCTOPUS_CLASH_CHARGE:
+	if f.released_swing < 0.0 or not f.is_in():
 		return false
 	var p := Vector2(f.pos.x, f.pos.z)
 	aim_from(p)
@@ -540,34 +775,364 @@ func _clashing(sim: RoundSim, f: Fighter, k: int) -> bool:
 	var reach := f.stat("reach") * (Rules.SPIN_REACH_MULT if spin else 1.0)
 	var half_arc := 180.0 if spin else Rules.SWING_ARC_DEG * f.mod("swing_arc") * 0.5
 	var d := Vector2(pos.x, pos.z) - p
-	if d.length() > reach + hit_radius() or sim.hazard.blocks_swing(f.pos, pos):
+	if d.length() > reach + hit_radius() or absf(pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF \
+			or sim.hazard.blocks_swing(f.pos, pos):
 		return false
 	return d.length() <= 0.01 or absf(rad_to_deg(f.facing.angle_to(d))) <= half_arc
 
 
-# --- Re-grip and Stunned ---------------------------------------------------------------
+## Whether fighter f's Swing released this tick (or its Combo hit striking
+## now) reaches a thing of `radius` at `at` on the deck (a crab, a barrel, a
+## loose club).
+static func swing_reaches(sim: RoundSim, f: Fighter, at: Vector2, radius: float) -> bool:
+	if not f.is_in() or f.state == Fighter.State.KNOCKBACK \
+			or f.pos.y > Rules.OCTOPUS_TOUCH_HEIGHT + Rules.SWING_MAX_HEIGHT_DIFF:
+		return false
+	var reach := 0.0
+	var half := 0.0
+	if f.released_swing >= 0.0:
+		var spin := f.released_swing >= Rules.FULL_CHARGE
+		reach = f.stat("reach") * (Rules.SPIN_REACH_MULT if spin else 1.0)
+		half = 180.0 if spin else Rules.SWING_ARC_DEG * f.mod("swing_arc") * 0.5
+	elif f.combo_strike > 0:
+		var h := Rules.combo_hit(f.animal, f.combo_strike)
+		if h.is_empty():
+			return false
+		reach = float(h["range"]) + f.stat("radius")
+		half = minf(float(h["arc"]) * 0.5, 180.0)
+	else:
+		return false
+	var fp := Vector2(f.pos.x, f.pos.z)
+	if not Hazard.in_sweep(fp, f.facing, at, radius, reach, half, 0.0):
+		return false
+	return not sim.hazard.blocks_swing(f.pos, Vector3(at.x, 0.0, at.y))
 
-func _step_regrip(sim: RoundSim) -> void:
+
+# --- Caddy crabs ------------------------------------------------------------------------
+
+func _crabs_out() -> int:
+	var n := 0
+	for i in Rules.OCTOPUS_CRAB_MAX:
+		if crab_state[i] != Crab.FREE:
+			n += 1
+	return n
+
+
+## The crab carrying a club to tentacle k (-1: none).
+func crab_for(k: int) -> int:
+	for i in Rules.OCTOPUS_CRAB_MAX:
+		if crab_state[i] != Crab.FREE and crab_k[i] == k:
+			return i
+	return -1
+
+
+## Where crabs come out of the caddy bag: the deck at its head's front.
+func bag_point() -> Vector2:
+	var h := head_point()
+	return h - h.normalized() * (Rules.OCTOPUS_HEAD_RADIUS + Rules.OCTOPUS_BAG_OUT)
+
+
+func _spawn_crab(sim: RoundSim, k: int) -> bool:
+	for i in Rules.OCTOPUS_CRAB_MAX:
+		if crab_state[i] != Crab.FREE:
+			continue
+		spare_clubs -= 1
+		serials += 1
+		crab_state[i] = Crab.RUN
+		crab_pos[i] = bag_point()
+		crab_vel[i] = Vector2.ZERO
+		crab_k[i] = k
+		crab_t[i] = 0.0
+		crab_serial[i] = serials
+		var at := crab_pos[i]
+		sim.events.append({"t": "octopus_crab_out", "k": k, "s": serials, "left": spare_clubs, "x": at.x, "z": at.y})
+		return true
+	return false
+
+
+## Crabs set out for bare tentacles (in pairs in its Rage), run along the
+## rail, hand clubs over, fly when struck and go overboard past the rail.
+func _step_crabs(sim: RoundSim) -> void:
+	var cap := Rules.OCTOPUS_RAGE_CRAB_OUT if raging else Rules.OCTOPUS_CRAB_OUT
+	var out := _crabs_out()
 	for k in TENTACLES:
 		if t_state[k] != Grip.BARE:
 			continue
 		t_regrip[k] = maxf(0.0, t_regrip[k] - Rules.DT)
-		if t_regrip[k] > 0.0 or spare_clubs <= 0 or swings.has(k) or act == Act.STUNNED:
+		if t_regrip[k] > 0.0 or spare_clubs <= 0 or out >= cap or crab_for(k) >= 0 \
+				or act == Act.STUNNED or act == Act.INTERLUDE:
 			continue
-		spare_clubs -= 1
-		t_state[k] = Grip.ARMED
-		var b := base(k)
-		sim.events.append({"t": "octopus_regrip", "k": k, "left": spare_clubs, "x": b.x, "z": b.y})
+		if _spawn_crab(sim, k):
+			out += 1
+		if raging and out < cap and spare_clubs > 0:
+			# The second of the pair: to another bare tentacle, or the same one.
+			var other := k
+			for o in TENTACLES:
+				if o != k and t_state[o] == Grip.BARE and crab_for(o) < 0:
+					other = o
+					break
+			if _spawn_crab(sim, other):
+				out += 1
+	var run := Rules.OCTOPUS_CRAB_SPEED * Rules.DT
+	for i in Rules.OCTOPUS_CRAB_MAX:
+		match crab_state[i]:
+			Crab.RUN:
+				_run_crab(sim, i, run)
+			Crab.FLY:
+				crab_pos[i] += crab_vel[i] * Rules.DT
+				crab_t[i] = maxf(0.0, crab_t[i] - Rules.DT)
+				if crab_pos[i].length() > rim:
+					_crab_overboard(sim, i)
+				elif crab_t[i] <= 0.0:
+					crab_state[i] = Crab.DAZED
+					crab_t[i] = Rules.OCTOPUS_CRAB_DAZE
+			Crab.DAZED:
+				crab_t[i] = maxf(0.0, crab_t[i] - Rules.DT)
+				if crab_t[i] <= 0.0:
+					crab_state[i] = Crab.RUN
 
+
+func _run_crab(sim: RoundSim, i: int, run: float) -> void:
+	var k := crab_k[i]
+	if k >= 0 and t_state[k] != Grip.BARE:
+		# Its tentacle no longer needs it: another bare one, or home.
+		k = -1
+		for o in TENTACLES:
+			if t_state[o] == Grip.BARE and crab_for(o) < 0:
+				k = o
+				break
+		crab_k[i] = k
+	var p := crab_pos[i]
+	var goal := bag_point() if k < 0 else base(k)
+	var lane := maxf(rim - Rules.OCTOPUS_CRAB_RAIL_INSET, 1.0)
+	var ga := goal.angle()
+	var diff := wrapf(ga - p.angle(), -PI, PI)
+	var reach := Rules.OCTOPUS_CRAB_DELIVER if k >= 0 else Rules.OCTOPUS_CRAB_HOME
+	var to := goal.normalized() * lane if k >= 0 else goal
+	if absf(diff) * lane > Rules.OCTOPUS_CRAB_LEAD:
+		to = Vector2.from_angle(p.angle() + signf(diff) * Rules.OCTOPUS_CRAB_LEAD / lane) * lane
+	crab_pos[i] = p.move_toward(to, run)
+	crab_vel[i] = (crab_pos[i] - p) / Rules.DT
+	if crab_pos[i].distance_to(goal) > reach:
+		return
+	if k < 0:
+		spare_clubs += 1  # back in the bag
+		crab_state[i] = Crab.FREE
+		return
+	if swings.has(k) or act == Act.STUNNED or is_travelling(k):
+		return  # it waits, club held up
+	t_state[k] = Grip.ARMED
+	crab_state[i] = Crab.FREE
+	var b := base(k)
+	sim.events.append({"t": "octopus_crab_delivered", "k": k, "s": crab_serial[i], "x": b.x, "z": b.y})
+	sim.events.append({"t": "octopus_regrip", "k": k, "left": spare_clubs, "x": b.x, "z": b.y})
+	say(sim, "crab_delivered")
+
+
+func _crab_overboard(sim: RoundSim, i: int) -> void:
+	var at := crab_pos[i]
+	crab_state[i] = Crab.FREE
+	sim.events.append({"t": "octopus_crab_overboard", "s": crab_serial[i], "x": at.x, "z": at.y})
+	say(sim, "crab_overboard")
+
+
+## A Swing released this tick that reaches a crab sends it flying.
+func _strike_crabs(sim: RoundSim) -> void:
+	for i in Rules.OCTOPUS_CRAB_MAX:
+		if crab_state[i] != Crab.RUN and crab_state[i] != Crab.DAZED:
+			continue
+		var at := crab_pos[i]
+		for id: int in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			if not swing_reaches(sim, f, at, Rules.OCTOPUS_CRAB_RADIUS):
+				continue
+			var fp := Vector2(f.pos.x, f.pos.z)
+			var dir := (at - fp).normalized() if at.distance_to(fp) > 0.05 else f.facing
+			crab_vel[i] = dir * Rules.OCTOPUS_CRAB_KNOCK * lerpf(Rules.OCTOPUS_CRAB_KNOCK_MIN, 1.0, clampf(f.released_swing, 0.0, 1.0))
+			crab_state[i] = Crab.FLY
+			crab_t[i] = Rules.OCTOPUS_CRAB_FLIGHT
+			sim.events.append({"t": "octopus_crab_hit", "by": id, "s": crab_serial[i], "x": at.x, "z": at.y,
+				"dx": dir.x, "dz": dir.y})
+			break
+
+
+# --- Tee shots and barrels -----------------------------------------------------------
+
+func _barrels_free() -> int:
+	var n := 0
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		if barrel_state[i] == Barrel.FREE:
+			n += 1
+	return n
+
+
+## It tees up a barrel (in its Rage, a fan of them) and waggles: the
+## Telegraph, each lane marked across the deck.
+func _start_tee(sim: RoundSim, ids: Array[int]) -> void:
+	var f: Fighter = sim.fighters[_pick(ids)]
+	var h := head_point()
+	var inward := -h.normalized()
+	tee_at = h + inward * (Rules.OCTOPUS_HEAD_RADIUS + Rules.OCTOPUS_TEE_OUT)
+	var at := Vector2(f.pos.x, f.pos.z)
+	var want := (at - tee_at).normalized() if at.distance_to(tee_at) > 0.1 else inward
+	var lim := deg_to_rad(Rules.OCTOPUS_TEE_AIM_MAX_DEG)
+	var aim := inward.rotated(clampf(inward.angle_to(want), -lim, lim))
+	var n := _rng.randi_range(Rules.OCTOPUS_RAGE_TEE_MIN, Rules.OCTOPUS_RAGE_TEE_MAX) if raging else 1
+	n = mini(n, _barrels_free())
+	tee_dirs.clear()
+	var side := Vector2(-aim.y, aim.x)
+	for j in n:
+		var off := (float(j) - float(n - 1) * 0.5)
+		tee_dirs.append(aim.rotated(deg_to_rad(Rules.OCTOPUS_TEE_FAN_DEG) * off))
+		for i in Rules.OCTOPUS_BARREL_MAX:
+			if barrel_state[i] != Barrel.FREE:
+				continue
+			serials += 1
+			barrel_state[i] = Barrel.TEED
+			barrel_pos[i] = tee_at + side * off * Rules.OCTOPUS_TEE_SPACING
+			barrel_vel[i] = Vector2.ZERO
+			barrel_t[i] = 0.0
+			barrel_mask[i] = 0
+			barrel_by[i] = NO_TARGET
+			barrel_serial[i] = serials
+			break
+	_set_act(Act.TEE, Rules.OCTOPUS_RAGE_TEE_TIME if raging else Rules.OCTOPUS_TEE_TIME)
+	var lanes := PackedFloat32Array()
+	for d in tee_dirs:
+		lanes.append_array(PackedFloat32Array([d.x, d.y]))
+	sim.events.append({"t": "octopus_tee_up", "n": n, "w": act_len, "x": tee_at.x, "z": tee_at.y, "lanes": lanes})
+	say(sim, "tee")
+
+
+## The teed barrels are driven down their lanes.
+func _drive(sim: RoundSim) -> void:
+	var j := 0
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		if barrel_state[i] != Barrel.TEED:
+			continue
+		var d := tee_dirs[mini(j, tee_dirs.size() - 1)]
+		barrel_state[i] = Barrel.DRIVEN
+		barrel_vel[i] = d * Rules.OCTOPUS_BARREL_SPEED
+		j += 1
+	sim.events.append({"t": "octopus_fore", "n": j, "x": tee_at.x, "z": tee_at.y})
+	tee_dirs.clear()
+	_set_act(Act.IDLE, idle_time())
+
+
+## Barrels still on the tee are put away (its tee shot called off).
+func _clear_tee() -> void:
+	tee_dirs.clear()
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		if barrel_state[i] == Barrel.TEED:
+			barrel_state[i] = Barrel.FREE
+
+
+## Barrels roll down their lanes (overboard past the rail); a golfed one
+## flies at its face.
+func _step_barrels(sim: RoundSim) -> void:
+	var h := head_point()
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		match barrel_state[i]:
+			Barrel.DRIVEN:
+				barrel_pos[i] += barrel_vel[i] * Rules.DT
+				barrel_t[i] += Rules.DT
+				if barrel_pos[i].length() > rim + Rules.OCTOPUS_BARREL_RADIUS:
+					var at := barrel_pos[i]
+					barrel_state[i] = Barrel.FREE
+					sim.events.append({"t": "octopus_barrel_overboard", "s": barrel_serial[i], "x": at.x, "z": at.y})
+			Barrel.RETURNED:
+				var to := h - barrel_pos[i]
+				barrel_vel[i] = to.normalized() * Rules.OCTOPUS_BARREL_RETURN_SPEED if to.length() > 0.01 else barrel_vel[i]
+				barrel_pos[i] += barrel_vel[i] * Rules.DT
+				barrel_t[i] += Rules.DT
+				if barrel_pos[i].distance_to(h) <= Rules.OCTOPUS_HEAD_RADIUS + Rules.OCTOPUS_BARREL_RADIUS:
+					_barrel_smash(sim, i)
+
+
+## A golfed-back barrel hits it in the face: damage, and a short daze.
+func _barrel_smash(sim: RoundSim, i: int) -> void:
+	var at := barrel_pos[i]
+	barrel_state[i] = Barrel.FREE
+	var by: Fighter = sim.fighters.get(barrel_by[i])
+	var dmg := Rules.OCTOPUS_BARREL_DAMAGE
+	sim.events.append({"t": "octopus_barrel_smash", "by": barrel_by[i], "s": barrel_serial[i], "dmg": dmg,
+		"x": at.x, "z": at.y})
+	sim.events.append({"t": "boss_hit", "by": barrel_by[i], "dmg": dmg, "stun": true, "sig": false, "shock": false,
+		"x": at.x, "z": at.y, "hp": maxf(0.0, health - dmg)})
+	_hurt(sim, by, dmg)
+	if is_defeated():
+		return
+	if act in [Act.IDLE, Act.PRACTICE, Act.SWING, Act.HEAVE_WINDUP, Act.INK_WINDUP, Act.INK, Act.TEE, Act.REEL,
+			Act.RECOVER, Act.DAZED]:
+		_interrupt()
+		_set_act(Act.DAZED, Rules.OCTOPUS_BARREL_DAZE)
+
+
+## Driven barrels: a Swing released this tick that reaches one golfs it back;
+## else it strikes each fighter in its path once.
+func _strike_barrels(sim: RoundSim) -> void:
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		if barrel_state[i] != Barrel.DRIVEN:
+			continue
+		var at := barrel_pos[i]
+		for id: int in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			if swing_reaches(sim, f, at, Rules.OCTOPUS_BARREL_RADIUS + Rules.OCTOPUS_BARREL_GOLF_PAD):
+				barrel_state[i] = Barrel.RETURNED
+				barrel_by[i] = id
+				sim.events.append({"t": "octopus_barrel_returned", "by": id, "s": barrel_serial[i], "x": at.x, "z": at.y})
+				say(sim, "returned")
+				break
+		if barrel_state[i] != Barrel.DRIVEN:
+			continue
+		var n := 0
+		var dir := barrel_vel[i].normalized()
+		for id: int in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			var bit := 1 << n
+			n += 1
+			if (barrel_mask[i] & bit) != 0 or not _hittable(f):
+				continue
+			var p := Vector2(f.pos.x, f.pos.z)
+			if p.distance_to(at) > Rules.OCTOPUS_BARREL_RADIUS + f.stat("radius"):
+				continue
+			barrel_mask[i] |= bit
+			var side := Vector2(-dir.y, dir.x)
+			if side.dot(p - at) < 0.0:
+				side = -side
+			var push := (dir + side * Rules.OCTOPUS_BARREL_SIDE).normalized()
+			var moved := hit_fighter(sim, f, push, Rules.OCTOPUS_BARREL_KNOCK, Rules.OCTOPUS_BARREL_DRAIN, Rules.OCTOPUS_BARREL_LIFT)
+			sim.events.append({"t": "octopus_barrel_hit", "id": id, "s": barrel_serial[i], "x": f.pos.x, "z": f.pos.z,
+				"dx": push.x, "dz": push.y, "moved": moved, "smash": f.smashed})
+
+
+# --- The back nine ---------------------------------------------------------------
+
+## The Interlude: a pause in which it changes clubs (its bag restocked),
+## announces the back nine and the deck's cargo comes loose.
+func _start_interlude(sim: RoundSim) -> void:
+	interlude_due = false
+	_interrupt()
+	_end_heave(sim)
+	spare_clubs = Rules.OCTOPUS_SPARE_CLUBS
+	_set_act(Act.INTERLUDE, Rules.OCTOPUS_INTERLUDE_TIME)
+	if sim.hazard != null and sim.hazard.has_method("loose_crates"):
+		sim.hazard.call("loose_crates")
+	var h := head_point()
+	sim.events.append({"t": "octopus_back_nine", "w": act_len, "x": h.x, "z": h.y})
+	say(sim, "back_nine", true)
+
+
+# --- Stunned ---------------------------------------------------------------------------
 
 ## Every tentacle bare or severed at once: its head flops onto the deck.
 func _check_stun(sim: RoundSim) -> void:
-	if act in [Act.STUNNED, Act.RECOVER, Act.RAGE, Act.CLASH] or stun_cool > 0.0:
+	if act in [Act.STUNNED, Act.RECOVER, Act.RAGE, Act.CLASH, Act.INTERLUDE] or stun_cool > 0.0:
 		return
 	for k in TENTACLES:
 		if t_state[k] == Grip.ARMED:
 			return
-	_clear_swings()
+	_interrupt()
 	_end_heave(sim)
 	_set_act(Act.STUNNED, Rules.OCTOPUS_RAGE_STUN_TIME if raging else Rules.OCTOPUS_STUN_TIME)
 	var h := head_point()
@@ -585,7 +1150,8 @@ func _can_heave(sim: RoundSim) -> bool:
 	return false
 
 
-## Two tentacles move to the rail on the team's side and tense (the Telegraph).
+## Two tentacles move to the rail on the team's side and tense (the
+## Telegraph, waiting for them to get there).
 func _start_heave(sim: RoundSim, ids: Array[int]) -> void:
 	var c := Vector2.ZERO
 	for id: int in ids:
@@ -601,14 +1167,17 @@ func _start_heave(sim: RoundSim, ids: Array[int]) -> void:
 			free.append(k)
 	free.sort_custom(func(a: int, b: int) -> bool: return base(a).dot(dir) > base(b).dot(dir))
 	var spread := deg_to_rad(Rules.OCTOPUS_HEAVE_SPREAD_DEG)
+	var travel := 0.0
 	for j in mini(2, free.size()):
 		var k: int = free[j]
 		t_grip[k] = _free_grip_near(dir.rotated(spread if j == 0 else -spread) * rim, k)
+		travel = maxf(travel, travel_left(k))
 		heave_k.append(k)
 	_clear_swings()
-	_set_act(Act.HEAVE_WINDUP, Rules.OCTOPUS_RAGE_HEAVE_WINDUP if raging else Rules.OCTOPUS_HEAVE_WINDUP)
+	_set_act(Act.HEAVE_WINDUP, (Rules.OCTOPUS_RAGE_HEAVE_WINDUP if raging else Rules.OCTOPUS_HEAVE_WINDUP) + travel)
 	sim.events.append({"t": "octopus_heave", "w": act_len, "dx": dir.x, "dz": dir.y,
 		"x": dir.x * rim, "z": dir.y * rim})
+	say(sim, "heave")
 
 
 func _start_pulling(sim: RoundSim) -> void:
@@ -672,11 +1241,30 @@ func _start_ink(sim: RoundSim, ids: Array[int]) -> void:
 		"tx": ink_to.x, "tz": ink_to.y})
 
 
+## The squirt lands: a strike on everyone along its lane (aside, out of it),
+## then the toxic puddle it leaves.
 func _squirt(sim: RoundSim) -> void:
+	var along := (ink_to - ink_from).normalized() if ink_to.distance_to(ink_from) > 0.01 else Vector2(0, 1)
+	for id: int in sim.fighters:
+		var f: Fighter = sim.fighters[id]
+		if not _hittable(f):
+			continue
+		var p := Vector2(f.pos.x, f.pos.z)
+		var q := Geometry2D.get_closest_point_to_segment(p, ink_from, ink_to)
+		if p.distance_to(q) > Rules.OCTOPUS_INK_HALF_WIDTH + f.stat("radius"):
+			continue
+		var side := Vector2(-along.y, along.x)
+		if side.dot(p - q) < 0.0:
+			side = -side
+		var dir := (side + along * Rules.OCTOPUS_INK_ALONG).normalized()
+		var moved := hit_fighter(sim, f, dir, Rules.OCTOPUS_INK_KNOCK, Rules.OCTOPUS_INK_DRAIN, Rules.OCTOPUS_INK_LIFT)
+		sim.events.append({"t": "octopus_ink_hit", "id": id, "x": f.pos.x, "z": f.pos.z, "dx": dir.x, "dz": dir.y,
+			"moved": moved, "smash": f.smashed})
 	ink.append({"fx": ink_from.x, "fz": ink_from.y, "tx": ink_to.x, "tz": ink_to.y, "left": Rules.OCTOPUS_INK_TIME})
 	if ink.size() > Rules.OCTOPUS_INK_MAX:
 		ink.remove_at(0)
 	sim.events.append({"t": "octopus_ink", "x": ink_from.x, "z": ink_from.y, "tx": ink_to.x, "tz": ink_to.y})
+	say(sim, "ink")
 	_set_act(Act.INK, Rules.OCTOPUS_INK_RECOVER)
 
 
@@ -690,6 +1278,7 @@ func in_ink(p: Vector2, r: float) -> bool:
 	return false
 
 
+## The puddles dry; whoever stands in one is slowed and drained.
 func _step_ink(sim: RoundSim) -> void:
 	for i in range(ink.size() - 1, -1, -1):
 		var g: Dictionary = ink[i]
@@ -700,16 +1289,16 @@ func _step_ink(sim: RoundSim) -> void:
 		return
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
-		if not f.is_in() or f.pos.y > Rules.OCTOPUS_TOUCH_HEIGHT:
+		if not f.is_in() or f.pos.y > Rules.OCTOPUS_TOUCH_HEIGHT or f.state == Fighter.State.LEDGE:
 			continue
 		if in_ink(Vector2(f.pos.x, f.pos.z), f.stat("radius") * Rules.OCTOPUS_INK_FOOT):
 			f.slow_time = maxf(f.slow_time, Rules.OCTOPUS_INK_SLOW_TIME)
+			f.drain_balance(Rules.OCTOPUS_INK_PUDDLE_DRAIN * Rules.DT)
 
 
 # --- Loose clubs (cosmetic, but on every peer) ------------------------------------------
 
-## Flying clubs land; a Swing released this tick whacks a club on the deck
-## away; a club slid over the rail sinks.
+## Flying clubs land; a club whacked across the deck slides, and sinks past the rail.
 func _step_clubs(sim: RoundSim) -> void:
 	for i in range(clubs.size() - 1, -1, -1):
 		var c: Dictionary = clubs[i]
@@ -723,27 +1312,10 @@ func _step_clubs(sim: RoundSim) -> void:
 			if fly <= 0.0:
 				sim.events.append({"t": "octopus_club_land", "x": float(c["x"]), "z": float(c["z"])})
 			continue
-		var at := Vector2(float(c["x"]), float(c["z"]))
-		for id: int in sim.fighters:
-			var f: Fighter = sim.fighters[id]
-			if f.released_swing < 0.0 or not f.is_in():
-				continue
-			var spin := f.released_swing >= Rules.FULL_CHARGE
-			var reach := f.stat("reach") * (Rules.SPIN_REACH_MULT if spin else 1.0)
-			var half := 180.0 if spin else Rules.SWING_ARC_DEG * f.mod("swing_arc") * 0.5
-			var fp := Vector2(f.pos.x, f.pos.z)
-			if not Hazard.in_sweep(fp, f.facing, at, Rules.OCTOPUS_CLUB_RADIUS, reach, half, 0.0):
-				continue
-			var dir := (at - fp).normalized() if at.distance_to(fp) > 0.05 else f.facing
-			var v := dir * Rules.OCTOPUS_CLUB_WHACK * lerpf(Rules.OCTOPUS_CLUB_WHACK_MIN, 1.0, f.released_swing)
-			c["vx"] = v.x
-			c["vz"] = v.y
-			sim.events.append({"t": "octopus_club_whack", "by": id, "x": at.x, "z": at.y})
-			break
 		var vel := Vector2(float(c["vx"]), float(c["vz"]))
 		if vel.length_squared() <= 0.0:
 			continue
-		at += vel * Rules.DT
+		var at := Vector2(float(c["x"]), float(c["z"])) + vel * Rules.DT
 		vel = vel.move_toward(Vector2.ZERO, Rules.OCTOPUS_CLUB_FRICTION * Rules.DT)
 		c["x"] = at.x
 		c["z"] = at.y
@@ -752,6 +1324,62 @@ func _step_clubs(sim: RoundSim) -> void:
 		if at.length() > rim:
 			clubs.remove_at(i)
 			sim.events.append({"t": "octopus_club_splash", "x": at.x, "z": at.y})
+
+
+## A Swing released this tick whacks a club lying on the deck away.
+func _whack_clubs(sim: RoundSim) -> void:
+	for c: Dictionary in clubs:
+		if float(c["fly"]) > 0.0:
+			continue
+		var at := Vector2(float(c["x"]), float(c["z"]))
+		for id: int in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			if not swing_reaches(sim, f, at, Rules.OCTOPUS_CLUB_RADIUS):
+				continue
+			var fp := Vector2(f.pos.x, f.pos.z)
+			var dir := (at - fp).normalized() if at.distance_to(fp) > 0.05 else f.facing
+			var v := dir * Rules.OCTOPUS_CLUB_WHACK * lerpf(Rules.OCTOPUS_CLUB_WHACK_MIN, 1.0, clampf(f.released_swing, 0.0, 1.0))
+			c["vx"] = v.x
+			c["vz"] = v.y
+			sim.events.append({"t": "octopus_club_whack", "by": id, "x": at.x, "z": at.y})
+			break
+
+
+# --- Taunts ---------------------------------------------------------------------------
+
+## Says a Taunt for `moment` (a key of Rules.OCTOPUS_TAUNTS). Unless `force`,
+## it keeps quiet within Rules.OCTOPUS_TAUNT_GAP of its last one.
+func say(sim: RoundSim, moment: String, force := false) -> void:
+	if not force and sim.fight_time - taunt_at < Rules.OCTOPUS_TAUNT_GAP:
+		return
+	var lines: Array = Rules.OCTOPUS_TAUNTS.get(moment, [])
+	if lines.is_empty():
+		return
+	var n := _taunt_rng.randi_range(0, lines.size() - 1)
+	var last := int(_said.get(moment, -1))
+	if n == last and lines.size() > 1:
+		n = (n + 1 + _taunt_rng.randi_range(0, lines.size() - 2)) % lines.size()
+	_said[moment] = n
+	taunt = [moment, n, int(taunt[2]) + 1]
+	taunt_at = sim.fight_time
+	var h := head_point()
+	sim.events.append({"t": "octopus_taunt", "m": moment, "n": n, "x": h.x, "z": h.y})
+
+
+## Its say on this tick's Ring-outs (the team's last Stock among them) and
+## the team's defeat.
+func after_step(sim: RoundSim) -> void:
+	if is_defeated():
+		return
+	for ev: Dictionary in sim.events:
+		match String(ev["t"]):
+			"ringout":
+				if int(ev.get("pool", -1)) == 0 and int(sim.stocks.get(int(ev["id"]), 0)) > 0:
+					say(sim, "pool_out", true)  # the team just spent its last one
+				else:
+					say(sim, "ringout")
+			"boss_win":
+				say(sim, "wiped", true)
 
 
 # --- Its head and fighters -------------------------------------------------------------
@@ -780,30 +1408,49 @@ func push_out(sim: RoundSim) -> void:
 ## Boss.to_snapshot() plus [9 head x, 10 head z, 11 act length, 12 rim,
 ## 13 spare clubs, 14 heave seconds left, 15 heave dir x, 16 z, 17 raging,
 ## 18 tentacles (flat per tentacle: base x, z, tip x, z, Grip, Part health
-## share, busy: 0 / 1 swinging / 2 heaving), 19 swings (flat: tentacle, aim x,
-## z, sign, reach), 20 ink (flat: from x, z, to x, z, seconds left), 21 clubs
-## (flat: x, z, seconds of flight left), 22 swing number, 23 flop, 24 swing
-## clock (s from its club landing), 25 ink squirt (from x, z, to x, z)].
+## share, busy: 0 / 1 swinging / 2 heaving / 3 travelling under the rail),
+## 19 swings (flat: tentacle, aim x, z, sign, reach, grip spot x, z), 20 ink
+## (flat: from x, z, to x, z, seconds left), 21 clubs (flat: x, z, seconds of
+## flight left), 22 swing number, 23 flop, 24 swing clock (s from its club
+## landing), 25 ink squirt (from x, z, to x, z), 26 lesson swing, 27 back
+## nine, 28 crabs (flat: serial, Crab, x, z, tentacle, seconds), 29 barrels
+## (flat: serial, Barrel, x, z, vx, vz, seconds), 30 tee (x, z, then each
+## lane's dir x, z), 31 its latest Taunt [moment, line, count]].
 func to_snapshot() -> Array:
 	var h := head_point()
 	var tf := PackedFloat32Array()
 	for k in TENTACLES:
 		var b := base(k)
 		var e := tip(k)
-		var busy := 1.0 if is_swinging(k) else (2.0 if heave_k.has(k) else 0.0)
+		var busy := 3.0 if is_travelling(k) else (1.0 if is_swinging(k) else (2.0 if heave_k.has(k) else 0.0))
 		tf.append_array(PackedFloat32Array([b.x, b.y, e.x, e.y, t_state[k], t_hp[k] / maxf(t_hp_max, 0.001), busy]))
 	var sf := PackedFloat32Array()
 	for j in swings.size():
 		var reach := Rules.OCTOPUS_SWING_REACH if t_state[swings[j]] == Grip.ARMED else Rules.OCTOPUS_SLAP_REACH
-		sf.append_array(PackedFloat32Array([swings[j], sw_aim[j].x, sw_aim[j].y, sw_sign[j], reach]))
+		var g := home(swings[j])
+		sf.append_array(PackedFloat32Array([swings[j], sw_aim[j].x, sw_aim[j].y, sw_sign[j], reach, g.x, g.y]))
 	var inf := PackedFloat32Array()
 	for g: Dictionary in ink:
 		inf.append_array(PackedFloat32Array([g["fx"], g["fz"], g["tx"], g["tz"], g["left"]]))
 	var cf := PackedFloat32Array()
 	for c: Dictionary in clubs:
 		cf.append_array(PackedFloat32Array([c["x"], c["z"], c["fly"]]))
+	var crabs := PackedFloat32Array()
+	for i in Rules.OCTOPUS_CRAB_MAX:
+		if crab_state[i] != Crab.FREE:
+			crabs.append_array(PackedFloat32Array([crab_serial[i], crab_state[i], crab_pos[i].x, crab_pos[i].y,
+				crab_k[i], crab_t[i]]))
+	var barrels := PackedFloat32Array()
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		if barrel_state[i] != Barrel.FREE:
+			barrels.append_array(PackedFloat32Array([barrel_serial[i], barrel_state[i], barrel_pos[i].x, barrel_pos[i].y,
+				barrel_vel[i].x, barrel_vel[i].y, barrel_t[i]]))
+	var tee := PackedFloat32Array([tee_at.x, tee_at.y])
+	for d in tee_dirs:
+		tee.append_array(PackedFloat32Array([d.x, d.y]))
 	var clock := swing_clock()
 	return [kind, pos.x, pos.z, -h.normalized().x, -h.normalized().y, act, act_time, health, max_health,
 		h.x, h.y, act_len, rim, spare_clubs, heave_left, heave_dir.x, heave_dir.y, raging,
 		tf, sf, inf, cf, swing_no, flop, clock if clock != INF else 99.0,
-		PackedFloat32Array([ink_from.x, ink_from.y, ink_to.x, ink_to.y])]
+		PackedFloat32Array([ink_from.x, ink_from.y, ink_to.x, ink_to.y]), lesson, back_nine,
+		crabs, barrels, tee, taunt.duplicate()]

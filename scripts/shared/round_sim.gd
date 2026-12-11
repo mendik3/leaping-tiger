@@ -191,6 +191,8 @@ func step(inputs: Dictionary) -> void:
 		var f: Fighter = fighters[id]
 		if f.is_in():
 			f.pos = hazard.resolve_solid(f.pos, f.stat("radius"))
+	if boss != null and phase == Phase.FIGHT:
+		boss.before_strikes(self)
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
