@@ -27,8 +27,14 @@ var training: bool = false
 var dummy: String = Rules.DUMMY_MODES[0]  ## what the training dummy does
 var teams: bool = false  ## Teams mode (glossary: Team): two teams, teammates cannot strike each other
 var mode: String = Rules.MODE_FREE_FOR_ALL
-## Boss Rush: the Boss the Room takes on (Rules.BOSSES; the Boss picker).
-var boss_choice: String = Rules.BOSS_ORDER[0]
+## Boss Rush: the ladder (Rules.BOSS_LADDER, ADR 0017) or one Boss alone
+## for practice (Rules.BOSSES); the Boss picker.
+var boss_choice: String = Rules.BOSS_LADDER
+## The ladder's starting rung (an index into Rules.BOSS_ORDER), so a long run
+## can be split over a night.
+var boss_rung: int = 0
+## The Boss the last Boss Rush ended on (for the Rematch screen's line).
+var boss_reached: String = ""
 var stock_count: int = Rules.DEFAULT_STOCKS
 var team_wins: Array[int] = [0, 0]  ## rounds won by each team this match (teams mode)
 var match_team: int = Rules.NO_TEAM  ## the team that won the match (teams mode)
@@ -243,11 +249,19 @@ func set_mode(choice: String) -> void:
 	broadcast_state()
 
 
-## Boss Rush: which Boss to fight (an id in Rules.BOSSES).
+## Boss Rush: the ladder (Rules.BOSS_LADDER) or one Boss (an id in Rules.BOSSES).
 func set_boss(choice: String) -> void:
 	if in_match or training:
 		return
 	boss_choice = Rules.clean_boss(choice)
+	broadcast_state()
+
+
+## Boss Rush's ladder: the rung to start the run at (Rules.BOSS_ORDER index).
+func set_rung(rung: int) -> void:
+	if in_match or training:
+		return
+	boss_rung = Rules.clean_rung(rung)
 	broadcast_state()
 
 
@@ -338,6 +352,7 @@ func start_match() -> String:
 	team_wins = [0, 0]
 	course_scores.clear()
 	course_winners.clear()
+	boss_reached = ""
 	in_match = true
 	match_winner = NO_ONE
 	match_team = Rules.NO_TEAM
@@ -353,7 +368,7 @@ func start_match() -> String:
 	_hits.clear()
 	var start := {"seed": _rng.randi(), "entries": entries, "arena": arena_choice, "twists": twists,
 		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash, "practice": training,
-		"mode": mode, "stocks": stock_count, "boss": boss_choice}
+		"mode": mode, "stocks": stock_count, "boss": boss_choice, "rung": boss_rung}
 	session = RollbackSession.new(match_from(start))
 	print("[room %s] match started with %d players" % [code, players.size()])
 	for id in players:
@@ -370,7 +385,7 @@ static func match_from(start: Dictionary) -> MatchSim:
 	m.setup(start["entries"], String(start["arena"]), bool(start["twists"]), bool(start["teams"]), int(start["seed"]),
 		bool(start.get("practice", false)), int(start.get("stocks", 1)),
 		String(start.get("mode", "")) == Rules.MODE_GONG_GOLF, String(start.get("mode", "")) == Rules.MODE_GOLF_FU,
-		Rules.boss_of_mode(String(start.get("mode", "")), String(start.get("boss", ""))))
+		Rules.boss_of_mode(String(start.get("mode", "")), String(start.get("boss", ""))), int(start.get("rung", 0)))
 	m.demo_smash = bool(start.get("demo_smash", false))
 	return m
 
@@ -550,6 +565,7 @@ func _add_hit(id: int, key: String) -> void:
 
 func _on_round_over(ev: Dictionary) -> void:
 	var m := session.match_sim
+	boss_reached = m.boss_id
 	PlaytestLog.append(PlaytestLog.round_record(code, int(ev["rn"]), m.sim, players, _hits))
 	if m.golf_fu:
 		course_scores = m.course_scores.duplicate()
@@ -613,7 +629,7 @@ func broadcast_state() -> void:
 			"team": p["team"], "bot": p["bot"]})
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
 		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
-		"mode": mode, "stocks": stock_count, "boss": boss_choice,
+		"mode": mode, "stocks": stock_count, "boss": boss_choice, "rung": boss_rung, "boss_reached": boss_reached,
 		"played": matches_played, "match_winner": match_winner, "match_team": match_team,
 		"rematch": rematch.keys(), "ended_early": ended_early, "host": local_id,
 		"training": training, "dummy": dummy}

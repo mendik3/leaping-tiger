@@ -178,9 +178,14 @@ var _boss_view: BossView = null
 var _boss_hud: BossHud
 ## The Giant AI's opening speech, a terminal on the HUD during its countdown.
 var _ai_speech: AiSpeech
+## Boss Rush's ladder: the between-rungs screen (ADR 0017).
+var _ladder_screen: LadderScreen
 var _ai_taunt: AiTaunt  ## the Giant AI's Taunts, typed on the HUD
-## Boss Rush: the Boss picker in the Room (Rules.BOSS_ORDER), shown in Boss Rush.
+## Boss Rush: the Boss picker in the Room, shown in Boss Rush: the ladder
+## first, then each Boss of Rules.BOSS_ORDER alone, for practice.
 var _boss_picker: OptionButton
+## Boss Rush's ladder: the rung to start the run at, shown for the ladder.
+var _rung_picker: OptionButton
 ## Boss Rush: where the camera frames the fight (centre on the floor, and how
 ## far out, 1 = the usual arena camera), eased.
 var _boss_cam_at := Vector3.ZERO
@@ -4760,6 +4765,7 @@ func _build_ui() -> void:
 	format.add_theme_constant_override("separation", 6)
 	format.add_child(_mode_picker)
 	format.add_child(_boss_picker)
+	format.add_child(_rung_picker)
 	format.add_child(_stock_picker)
 	lbox.add_child(format)
 	_arena_select = ArenaPicker.new()
@@ -4825,6 +4831,8 @@ func _build_ui() -> void:
 	_ai_speech = AiSpeech.new()
 	_ai_speech.sfx = _sfx
 	_hud.add_child(_ai_speech)
+	_ladder_screen = LadderScreen.new()
+	_hud.add_child(_ladder_screen)
 	_ai_taunt = AiTaunt.new()
 	_ai_taunt.sfx = _sfx
 	_hud.add_child(_ai_taunt)
@@ -4995,6 +5003,16 @@ func _update_hud() -> void:
 		bool(latest["sd"]), twist, battle_golf)
 	if ph != RoundSim.Phase.COUNTDOWN:
 		_ai_speech.visible = false
+	# Boss Rush's ladder: [the rung fought, the run's first rung], and between rungs its screen.
+	var lad: Array = latest.get("lad", [])
+	var brk: Array = latest.get("brk", [])
+	var boss_title := "BOSS RUSH"
+	if lad.size() >= 2:
+		boss_title = "BOSS %d OF %d" % [int(lad[0]) + 1, Rules.BOSS_ORDER.size()]
+	if brk.size() >= 4 and float(brk[0]) >= 0.0:
+		_ladder_screen.show_break(int(lad[0]), int(lad[1]), brk)
+	else:
+		_ladder_screen.visible = false
 	match ph:
 		RoundSim.Phase.COUNTDOWN when bool(latest.get("pr", false)):
 			_banner.show_round("TRAINING", "练", "Nobody wins: whoever is rung out stands again", ceili(Rules.COUNTDOWN - pt))
@@ -5009,10 +5027,10 @@ func _update_hud() -> void:
 					_queue_boss_shot("speech_shot")
 			else:
 				_ai_speech.visible = false
-				_banner.show_round("BOSS RUSH", "机", "Slip through its gaps, Parry the shot locked on you, strike when it overheats!",
+				_banner.show_round(boss_title, "机", "Slip through its gaps, Parry the shot locked on you, strike when it overheats!",
 					ceili(cd - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty():
-			_banner.show_round("BOSS RUSH", "猪", "Bait its charge into a stump, then strike while it is stunned!",
+			_banner.show_round(boss_title, "猪", "Bait its charge into a stump, then strike while it is stunned!",
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when golf:
 			_banner.show_round("GONG GOLF", "锣", "Ring the other team's gong. Most gongs in %d minutes wins." \
@@ -5054,9 +5072,17 @@ func _update_hud() -> void:
 				result = "tie for first"
 			_banner.show_result(" & ".join(names) if not names.is_empty() else _tag_name(hole_winner), UiStyle.GOLD_LIGHT,
 				result, "胜", not winners.is_empty(), _course_totals(course))
+		RoundSim.Phase.OVER when not boss.is_empty() and brk.size() >= 4 and float(brk[0]) >= 0.0:
+			_banner.clear()  # the between-rungs screen says it all
 		RoundSim.Phase.OVER when not boss.is_empty():
 			var boss_name := String(Rules.boss(String(boss[0])).get("short", "Boss"))
-			if int(latest["w"]) != RoundSim.NO_WINNER:
+			if brk.size() >= 4:
+				_banner.show_result("The %s" % boss_name, UiStyle.GOLD_LIGHT, "is defeated!", "胜", false,
+					"On up the ladder")
+			elif int(latest["w"]) != RoundSim.NO_WINNER and lad.size() >= 2:
+				_banner.show_result("The ladder", UiStyle.GOLD_LIGHT, "is climbed!", "冠", true,
+					"Every Boss is defeated" if int(lad[1]) == 0 else "From rung %d to the top" % (int(lad[1]) + 1))
+			elif int(latest["w"]) != RoundSim.NO_WINNER:
 				_banner.show_result("The %s" % boss_name, UiStyle.GOLD_LIGHT, "is defeated!", "胜", true,
 					"The whole team wins")
 			else:
@@ -5497,13 +5523,22 @@ func _build_room_extras(parent: Control) -> void:
 		Net.set_mode(Rules.MATCH_MODES[index]))
 	_style_small_quiet(_mode_picker)
 	_boss_picker = OptionButton.new()
-	_boss_picker.tooltip_text = "The Boss to take on"
+	_boss_picker.tooltip_text = "The ladder of every Boss, or one Boss alone to practise"
+	_boss_picker.add_item("Ladder")
 	for b: String in Rules.BOSS_ORDER:
 		_boss_picker.add_item(String(Rules.boss(b)["short"]))
 	_boss_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.set_boss(Rules.BOSS_ORDER[index]))
+		Net.set_boss(Rules.BOSS_LADDER if index == 0 else Rules.BOSS_ORDER[index - 1]))
 	_style_small_quiet(_boss_picker)
+	_rung_picker = OptionButton.new()
+	_rung_picker.tooltip_text = "The Boss the ladder starts at"
+	for i in Rules.BOSS_ORDER.size():
+		_rung_picker.add_item("From %d: %s" % [i + 1, String(Rules.boss(Rules.BOSS_ORDER[i])["short"])])
+	_rung_picker.item_selected.connect(func(index: int) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_rung(index))
+	_style_small_quiet(_rung_picker)
 	_stock_picker = OptionButton.new()
 	_stock_picker.tooltip_text = "Stocks each fighter starts with every Round"
 	for count in range(Rules.MIN_STOCKS, Rules.MAX_STOCKS + 1):
@@ -5549,7 +5584,10 @@ func _refresh_room_buttons() -> void:
 	_mode_picker.visible = not training
 	_stock_picker.visible = not training and not golf and not boss
 	_boss_picker.visible = not training and boss
-	_boss_picker.select(maxi(0, Rules.BOSS_ORDER.find(String(room.get("boss", Rules.BOSS_ORDER[0])))))
+	var boss_choice := Rules.clean_boss(String(room.get("boss", Rules.BOSS_LADDER)))
+	_boss_picker.select(Rules.BOSS_ORDER.find(boss_choice) + 1)  # 0: the ladder
+	_rung_picker.visible = _boss_picker.visible and boss_choice == Rules.BOSS_LADDER
+	_rung_picker.select(Rules.clean_rung(int(room.get("rung", 0))))
 	_twists_check.visible = not training and not golf and not boss
 	_arena_select.visible = not golf and not boss
 	_dummy_button.visible = training
@@ -5573,6 +5611,9 @@ func _apply_room_opts() -> void:
 	# --boss B: Boss Rush's Boss (Rules.BOSSES).
 	if opts.has("boss"):
 		Net.set_boss(String(opts["boss"]))
+	# --rung N: the ladder's starting rung (1 for the first Boss).
+	if opts.has("rung"):
+		Net.set_rung(int(opts["rung"]) - 1)
 	for i in int(opts.get("add-bots", 0)):
 		Net.add_bot()
 	if opts.has("teams"):

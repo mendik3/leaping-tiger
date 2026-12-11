@@ -67,9 +67,9 @@ func test_boss_rush_picks_the_ai_in_the_room() -> void:
 	var room := Room.new("LAOS")
 	room.add_player(1, "Solo", "tiger")
 	room.set_mode(Rules.MODE_BOSS_RUSH)
-	t.check(room.boss_choice == Rules.BOSS_ORDER[0], "a Room starts on the first Boss (%s)" % room.boss_choice)
+	t.check(room.boss_choice == Rules.BOSS_LADDER, "a Room starts on the ladder (%s)" % room.boss_choice)
 	room.set_boss("no_such_boss")
-	t.check(room.boss_choice == Rules.BOSS_ORDER[0], "an unknown Boss falls back to the first")
+	t.check(room.boss_choice == Rules.BOSS_LADDER, "an unknown Boss falls back to the ladder")
 	room.set_boss("ai")
 	t.check(room.boss_choice == "ai", "the Boss picker chooses the AI")
 	t.check(room.start_match().is_empty(), "Boss Rush starts against it")
@@ -84,7 +84,7 @@ func test_boss_rush_picks_the_ai_in_the_room() -> void:
 		"the snapshot carries the AI, its shots and sweeps")
 	t.check(Room.match_from({"entries": [{"id": 1, "animal": "panda"}], "arena": "random", "twists": false,
 		"teams": false, "seed": 1, "mode": Rules.MODE_BOSS_RUSH}).boss_id == Rules.BOSS_ORDER[0],
-		"a start without a Boss (an older host) fights the first one")
+		"a start without a Boss (an older host) climbs the ladder from the first one")
 	t.done()
 
 

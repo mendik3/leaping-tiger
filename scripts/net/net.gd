@@ -137,6 +137,11 @@ func set_boss(boss: String) -> void:
 	_request("set_boss", [boss])
 
 
+## Boss Rush's ladder: the rung to start a run at (Rules.BOSS_ORDER index).
+func set_rung(rung: int) -> void:
+	_request("set_rung", [rung])
+
+
 ## Moves fighter id (yourself, or a bot) to team 0 or 1 (glossary: Team).
 func set_team(id: int, team: int) -> void:
 	_request("set_team", [id, team])
@@ -395,7 +400,7 @@ func _dispatch(peer: int, method: String, args: Array) -> void:
 		"set_twists", "set_teams":
 			if n == 1:
 				server.call(method, peer, bool(args[0]))
-		"set_stocks":
+		"set_stocks", "set_rung":
 			if n == 1 and args[0] is int:
 				server.call(method, peer, int(args[0]))
 		"set_team":

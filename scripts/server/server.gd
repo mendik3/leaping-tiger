@@ -117,6 +117,12 @@ func set_boss(peer: int, boss: String) -> void:
 		room.set_boss(boss)
 
 
+func set_rung(peer: int, rung: int) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.set_rung(rung)
+
+
 func set_stocks(peer: int, count: int) -> void:
 	var room := _room_of(peer)
 	if room:
