@@ -66,7 +66,7 @@ func test_octopus_rush_starts_from_the_room() -> void:
 	t.check(s.hazard is JunkDeck and is_equal_approx(s.arena_radius, 15.0),
 		"on the Drifting Junk (radius %.1f)" % s.arena_radius)
 	var snap := m.snapshot(1)
-	t.check((snap["boss"] as Array).size() >= 26 and (snap["hz"] as Array).size() == 5,
+	t.check((snap["boss"] as Array).size() >= 26 and (snap["hz"] as Array).size() == 6 + 4 * Rules.JUNK_CRATE_SPOTS.size(),
 		"the snapshot carries the octopus and the deck's tilt")
 	var f: Fighter = s.fighters[1]
 	t.check(s.hazard.resolve_solid(Vector3(0.1, 0, 0), f.stat("radius")).length() >= Rules.JUNK_MAST_RADIUS,

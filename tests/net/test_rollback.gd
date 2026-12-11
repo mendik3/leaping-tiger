@@ -233,9 +233,14 @@ func test_determinism_boss_rush() -> void:
 ## hand on every simulation alike, on top of the octopus's own Heaves, so the
 ## deck is sure to be tilted at the save),
 ## stays in step on two simulations, and a save taken mid-heave and restored
-## from its bytes carries on the same.
+## from its bytes carries on the same. The cargo crates are loosed early (at
+## JUNK_LOOSE_AT, as the octopus's back nine would), so they are sliding
+## and shoving at the save too.
+const JUNK_LOOSE_AT := 30 * int(Rules.COUNTDOWN + 2.0)
+
+
 func test_determinism_junk_deck() -> void:
-	print("rollback: the Drifting Junk's deck tilt and slide are the same on every peer and restore mid-heave")
+	print("rollback: the Drifting Junk's deck tilt, slide and crates are the same on every peer and restore mid-heave")
 	var animals := ["panda", "rabbit", "duck", "rhino"]
 	var entries: Array = []
 	for k in 4:
@@ -257,6 +262,8 @@ func test_determinism_junk_deck() -> void:
 	var differ := 0
 	var peak := 0.0
 	var tilted_at_save := 0.0
+	var sliding_at_save := 0.0
+	var crate_events := 0
 	for i in save_at + 600:
 		if a.finished:
 			break
@@ -264,11 +271,15 @@ func test_determinism_junk_deck() -> void:
 		if i == save_at:
 			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
 			tilted_at_save = (a.sim.hazard as JunkDeck).tilt_amount()
+			for v: Vector2 in (a.sim.hazard as JunkDeck).crate_vel:
+				sliding_at_save = maxf(sliding_at_save, v.length())
 		for m: MatchSim in sims:
 			_heave_on_schedule(m, i)
 			m.step(frames_of(inp))
 		if sum_of(a) != sum_of(sims[1]):
 			differ += 1
+		for ev: Dictionary in a.sim.events:
+			crate_events += 1 if String(ev["t"]).begins_with("junk_crate") else 0
 		peak = maxf(peak, (a.sim.hazard as JunkDeck).tilt_amount())
 		if i >= save_at and i < save_at + 200:
 			replay.append(inp)
@@ -284,6 +295,8 @@ func test_determinism_junk_deck() -> void:
 	t.check(differ == 0, "checksums never differ (%d did)" % differ)
 	t.check(tilted_at_save > 0.0 and restored_ok,
 		"restored mid-heave (tilt %.2f) it carries on exactly like the original" % tilted_at_save)
+	t.check(sliding_at_save > 0.1 and crate_events > 0,
+		"the cargo crates were sliding at the save (%.2f m/s) and thudded or shoved (%d events)" % [sliding_at_save, crate_events])
 	t.done()
 
 
@@ -354,6 +367,8 @@ func test_determinism_octopus_back_nine() -> void:
 
 func _heave_on_schedule(m: MatchSim, i: int) -> void:
 	var deck := m.sim.hazard as JunkDeck
+	if deck != null and i == JUNK_LOOSE_AT:
+		deck.loose_crates()  # as the octopus does at its back nine
 	if deck != null and i % 150 == 100:
 		deck.heave(JunkDeck.grip_dir((i / 150) % JunkDeck.grip_count()), 1.0)
 

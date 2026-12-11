@@ -1007,6 +1007,56 @@ const JUNK_BOT_UPHILL := 2.0
 ## the rail, at the arena's current radius. Round the far (stern) half and
 ## the two sides, clear of the team's spawn (+z).
 const JUNK_GRIP_DEG: Array[float] = [-165.0, -130.0, -95.0, -60.0, -25.0, 10.0, 170.0]
+## Cargo crates (the back nine): lashed down on deck at these spots (solid,
+## never moving) until the octopus calls JunkDeck.loose_crates(); from then
+## on they slide downhill whenever the deck leans, as solid moving obstacles.
+## Clear of the mast, the team's spawn, the octopus's head and the tentacles'
+## rail spots.
+const JUNK_CRATE_SPOTS: Array[Vector2] = [
+	Vector2(7.5, 2.0), Vector2(-7.5, 2.0), Vector2(4.5, -5.5), Vector2(-4.5, -5.5), Vector2(9.5, -4.5),
+]
+## A crate's solid radius (m) in the sim; drawn as a box this wide across.
+const JUNK_CRATE_RADIUS := 0.7
+## How tall a crate is: a fighter higher off the deck than this passes over.
+const JUNK_CRATE_HEIGHT := 1.2
+## Least gap between a crate's edge and a spawn spot.
+const JUNK_CRATE_SPAWN_CLEARANCE := 2.0
+## Loose crates stay put below this much tilt (heavier than a fighter, they
+## grip harder than JUNK_GRIP), then slide downhill at up to JUNK_CRATE_ACCEL
+## m/s^2 (full tilt; ramping from 0 at JUNK_CRATE_GRIP), never faster than
+## JUNK_CRATE_MAX_SPEED. Once the deck is back below the grip they slow down
+## at JUNK_CRATE_FRICTION m/s^2.
+const JUNK_CRATE_GRIP := 0.2
+const JUNK_CRATE_ACCEL := 4.0
+const JUNK_CRATE_MAX_SPEED := 5.0
+const JUNK_CRATE_FRICTION := 4.0
+## They stop against the rail this far inside it (m): a gap a heavy fighter
+## fits through, so a fighter hanging on the ledge or climbing back up is
+## never pushed off the deck by a crate parked at the rail.
+const JUNK_CRATE_RAIL_INSET := 1.6
+## The shove (not a strike: no Balance lost, never a Smash): a crate running
+## into a fighter at least JUNK_CRATE_SHOVE_SPEED m/s (toward it) launches it
+## at JUNK_CRATE_SHOVE times that speed over its weight (at most
+## JUNK_CRATE_SHOVE_MAX m/s, JUNK_CRATE_SHOVE_LIFT of it upward), and the crate
+## loses JUNK_CRATE_SHOVE_LOSS of its speed into the fighter. Slower, it just
+## pushes the fighter along. A fighter nothing can move (rooted, Armor) stops
+## the crate instead.
+const JUNK_CRATE_SHOVE_SPEED := 1.5
+const JUNK_CRATE_SHOVE := 1.8
+const JUNK_CRATE_SHOVE_MAX := 8.0
+const JUNK_CRATE_SHOVE_LIFT := 0.2
+const JUNK_CRATE_SHOVE_LOSS := 0.5
+## A crate hitting the mast, the rail or another crate at least this fast
+## (m/s, into it) thuds (the "junk_crate_thud" event, for the client).
+const JUNK_CRATE_THUD_SPEED := 1.2
+## Bots: how hard they step out of a sliding crate's way (JunkDeck.bot_avoid),
+## for crates heading at them within JUNK_CRATE_BOT_LOOK m.
+const JUNK_CRATE_BOT_DODGE := 2.5
+const JUNK_CRATE_BOT_LOOK := 4.0
+## Bots dodge only crates sliding at least this fast (m/s), when standing
+## within this much (m) of the crate's path either side.
+const JUNK_CRATE_BOT_MIN_SPEED := 0.75
+const JUNK_CRATE_BOT_LANE := 1.9
 
 # The Giant Boar (scripts/shared/bosses/boar.gd). Its loop: pick a target
 # (the seeded RNG in the simulation), turn and wind up (the lane it will
