@@ -897,10 +897,11 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 # team against a Boss that lives in the shared simulation (RoundSim.boss),
 # fought on the Boss's own arena. Coded in scripts/shared/boss.gd and
 # scripts/shared/bosses/<boss id>.gd, drawn by scripts/client/boss_view.gd.
-## The Bosses, easiest first: the order the Room's Boss picker lists them, the
-## first being its default. A Boss Rush fights the one the Room picked
-## (boss_of_mode). A later boss adds its entry to BOSSES and its script in
-## scripts/shared/bosses/.
+## The Bosses, easiest first: the ladder's rungs in order (ADR 0017), and
+## the order the Room's Boss picker lists them for practice against one. A
+## new Boss adds its entry to BOSSES, its script in scripts/shared/bosses/ and
+## its id here, where it belongs on the ladder: that one line puts it on the
+## ladder, the Boss picker and the starting-rung picker.
 const BOSS_ORDER: Array[String] = ["boar", "octopus", "ai"]
 ## Each Boss: its names on the HUD, the arena it is fought on, that arena's
 ## name and radius (bigger than ARENA_RADIUS, like Gong Golf's pitch), and
@@ -922,6 +923,18 @@ const BOSS_ID := -500
 ## fighter rung out comes back (after STOCK_RESPAWN_TIME) if the pool has one
 ## to spend; the team loses once the pool is empty and nobody is left in.
 const BOSS_TEAM_STOCKS := 4
+## The Boss Rush ladder (glossary: Ladder, Rung; ADR 0017): the Room's Boss
+## choice for climbing every Boss of BOSS_ORDER in one Match, a Round a rung,
+## the team Stock pool carried from rung to rung. The Room's other choices
+## are a single Boss, for practice.
+const BOSS_LADDER := "ladder"
+## Stocks added to the team pool for each Boss beaten on the ladder.
+const BOSS_LADDER_WIN_STOCKS := 1
+## Between rungs: the won rung's result shows for ROUND_OVER_TIME, then the
+## between-rungs screen (the rung beaten, the Stocks carried over, the next
+## Boss) for at most this long (s), or until every human player has pressed
+## Swing or Parry to go on, as for the Giant AI's speech.
+const BOSS_LADDER_BREAK_TIME := 12.0
 ## The team spawns side by side this far toward the camera (+z) from the
 ## centre, BOSS_SPAWN_SPACING apart; the Boss starts at BOSS_START facing them.
 const BOSS_SPAWN_Z := 7.0
@@ -2438,15 +2451,21 @@ static func is_boss_arena(id: String) -> bool:
 	return false
 
 
-## The Boss a mode fights ("" outside Boss Rush): the Room's choice if it is
-## a Boss (clean_boss), else the first of BOSS_ORDER.
+## What a mode fights ("" outside Boss Rush): the Room's choice, a Boss id or
+## BOSS_LADDER (clean_boss).
 static func boss_of_mode(mode: String, choice := "") -> String:
 	return clean_boss(choice) if mode == MODE_BOSS_RUSH else ""
 
 
-## A Room's Boss choice: a Boss id, or the first of BOSS_ORDER.
+## A Room's Boss choice: a Boss id (one Boss alone, for practice) or
+## BOSS_LADDER, which anything else falls back to.
 static func clean_boss(id: String) -> String:
-	return id if BOSSES.has(id) else BOSS_ORDER[0]
+	return id if BOSSES.has(id) else BOSS_LADDER
+
+
+## A ladder's starting rung: an index into BOSS_ORDER (0 for the first Boss).
+static func clean_rung(rung: int) -> int:
+	return clampi(rung, 0, BOSS_ORDER.size() - 1)
 
 
 ## Seconds of the Giant AI's opening speech (AI_SPEECH), all lines.

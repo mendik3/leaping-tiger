@@ -176,11 +176,19 @@ In Gong Golf, the moment after a goal when everyone is set back on their startin
 Gong Golf's Sudden death: the clock ran out level, so the next gong wins.
 
 **Boss Rush**:
-A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against a Boss, on the Boss's own bigger arena, sharing the team Stock pool. It is one Round: the team wins when the Boss is Defeated and loses when the pool is spent and nobody is left standing. No Twists, no Sudden death (ADR 0014).
+A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against the Bosses, each on its own bigger arena, sharing the team Stock pool. Normally it is the Ladder: one Round a Boss, in order, and the team wins the Match by beating the last one. The Room can instead pick one Boss alone, for practice; that Match is its one Round. A Round is won when the Boss is Defeated and lost when the pool is spent and nobody is left standing, which ends the Match. No Twists, no Sudden death (ADR 0014, ADR 0017).
 _Avoid_: Raid, co-op mode, PvE
 
+**Ladder**:
+Boss Rush's run up every Boss in order, easiest first and LAO-9000 last, in one Match. Each Boss is one Rung, fought as one Round on its own arena. The team Stock pool carries from Rung to Rung, plus one Stock for each Boss beaten, and every fighter stands again for the next Rung. Between Rungs a screen shows the Boss beaten, the Stocks carried over and the next Boss; every player pressing Swing or Parry skips it. The Room can start a run at any Rung, so a long run can be split over a night; nothing is saved between runs (ADR 0017).
+_Avoid_: Campaign, tower, gauntlet, levels, stages
+
+**Rung**:
+One Boss of the Ladder, and the Round the team fights it in: the first Rung is the Giant Boar. A won Rung goes on to the next; a lost one ends the run.
+_Avoid_: Level, stage, floor, wave
+
 **Boss**:
-The big opponent of a Boss Rush, part of the Round's simulation like the fighters but not one of them: it has health instead of Balance, is never knocked back, and has its own loop of attacks. The first is Old Bristle, the Giant Boar, fought in the Bamboo Grove Shrine; the second Master Eight-Iron, the Giant Octopus, on the Drifting Junk; the third LAO-9000, the Giant AI, in the Jade Server Shrine. The Room picks which. A Boss that runs out of health is Defeated.
+The big opponent of a Boss Rush, part of the Round's simulation like the fighters but not one of them: it has health instead of Balance, is never knocked back, and has its own loop of attacks. The first is Old Bristle, the Giant Boar, fought in the Bamboo Grove Shrine; the second Master Eight-Iron, the Giant Octopus, on the Drifting Junk; the third LAO-9000, the Giant AI, in the Jade Server Shrine. Each is a Rung of the Ladder, or the Room picks one alone. A Boss that runs out of health is Defeated.
 _Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
 
 **Giant Octopus**:
@@ -299,7 +307,7 @@ The Giant AI's opening, after each big Pattern: its screens go blue, its shots a
 _Avoid_: Stun (for the AI), crash, vulnerable
 
 **Team Stock pool**:
-The spare Stocks a Boss Rush team shares (4 to start). A fighter rung out comes back if the pool has a Stock to spend; once it is empty, a fighter rung out is out for the Round.
+The spare Stocks a Boss Rush team shares (4 to start). A fighter rung out comes back if the pool has a Stock to spend; once it is empty, a fighter rung out is out for the Round. On the Ladder what is left carries to the next Rung, plus one Stock for the Boss beaten.
 _Avoid_: Lives, shared lives
 
 **Stump**:

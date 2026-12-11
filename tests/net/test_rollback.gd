@@ -292,6 +292,77 @@ func _heave_on_schedule(m: MatchSim, i: int) -> void:
 		deck.heave(JunkDeck.grip_dir((i / 150) % JunkDeck.grip_count()), 1.0)
 
 
+## Boss Rush's ladder (ADR 0017): the rung change happens inside the
+## simulation (MatchSim carries the team Stock pool, the between-rungs screen
+## and its votes, then the next Boss's Round), so it must be as deterministic
+## as a Round. From every rung but the last: two simulations fed the same bot
+## inputs stay in step across the seam, and a state saved just after the rung
+## is won (the pool carried, the screen to come), restored from its bytes,
+## climbs onto the next Boss exactly like the original.
+func test_determinism_boss_ladder() -> void:
+	print("rollback: the Boss Rush ladder stays in step across a rung change, and restores across the seam")
+	var animals: Array = Rules.ANIMALS.keys()
+	var differ := 0
+	var restored_ok := true
+	var climbed := 0
+	var ticks := 0
+	var runs := 0
+	for start: int in range(0, Rules.BOSS_ORDER.size() - 1):
+		var entries: Array = []
+		for k in 4:
+			entries.append({"id": k + 1, "animal": animals[(start * 4 + k) % animals.size()]})
+		var a := MatchSim.new()
+		a.setup(entries, "", false, false, 500 + start, false, 3, false, false, Rules.BOSS_LADDER, start)
+		var b := MatchSim.new()
+		b.setup(entries, "", false, false, 500 + start, false, 3, false, false, Rules.BOSS_LADDER, start)
+		var brains := brains_for(a, 60 + start)
+		var saved: Array = []
+		var replay: Array[Dictionary] = []
+		var after_save: Array[int] = []
+		var weak_at := 400 if Rules.BOSS_ORDER[start] != "ai" else 30 * (int(Rules.ai_speech_time() + Rules.COUNTDOWN) + 6)
+		var save_at := -1
+		var on_next := -1
+		runs += 1
+		for i in 4000:
+			if a.finished or (on_next >= 0 and i >= on_next + 200 and save_at >= 0 and replay.size() >= 600):
+				break
+			if i == weak_at:
+				# The same nudge on both: the Boss is one strike from Defeat, so
+				# the rung is won by the bots' own next hit.
+				for m: MatchSim in [a, b]:
+					m.sim.boss.health = minf(m.sim.boss.health, 0.001)
+			var inp := bot_inputs(a, brains)
+			if save_at < 0 and a.sim.phase == RoundSim.Phase.OVER and a.round_number == 1 and a.boss_result == "":
+				save_at = i
+				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			a.step(frames_of(inp))
+			b.step(frames_of(inp))
+			ticks += 1
+			if sum_of(a) != sum_of(b):
+				differ += 1
+			if save_at >= 0 and replay.size() < 600:
+				replay.append(inp)
+				after_save.append(sum_of(a))
+			if on_next < 0 and a.round_number == 2:
+				on_next = i
+				if a.boss_id == Rules.BOSS_ORDER[start + 1] and a.sim.team_stocks == a.team_pool:
+					climbed += 1
+		if saved.is_empty():
+			restored_ok = false
+			continue
+		var c := SimState.restore(saved) as MatchSim
+		for i in replay.size():
+			c.step(frames_of(replay[i]))
+			if sum_of(c) != after_save[i]:
+				restored_ok = false
+		if c.round_number != 2 or c.boss_id != Rules.BOSS_ORDER[start + 1]:
+			restored_ok = false
+	t.check(differ == 0, "%d ticks on %d ladder runs, checksums never differ (%d did)" % [ticks, runs, differ])
+	t.check(climbed == runs, "every run climbed to the next rung with the pool carried (%d of %d)" % [climbed, runs])
+	t.check(restored_ok, "a ladder saved between rungs and restored from its bytes climbs on exactly like the original")
+	t.done()
+
+
 ## The Giant AI with everything of ADR 0016 in play at once (deleted tiles,
 ## firewalls, ads, a plug pulled, a Part broken, its Desperation, the
 ## fighters' position history for Ctrl+Z): two simulations stay in step, and a
