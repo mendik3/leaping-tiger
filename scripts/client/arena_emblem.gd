@@ -12,17 +12,27 @@ extends Control
 
 const LOGOS := "res://assets/icons/arenas/%s.svg"
 
-## Seal character and one line about the Arena's Hazard, per Arena id.
+## Seal character and one line about the Arena's Hazard, per Arena id. The
+## line is translated where it is read (line_of); its glyph never is.
 const COPY := {
-	Rules.RANDOM_ARENA: {"glyph": "随", "line": "A new Arena every round"},
-	"dojo": {"glyph": "道", "line": "Plain boards, no Hazard"},
-	"zen_garden": {"glyph": "禅", "line": "Raked sand slows you down"},
-	"frozen_pond": {"glyph": "冰", "line": "Hits slide far on the ice"},
-	"bamboo_grove": {"glyph": "竹", "line": "Stalks block feet and Swings"},
-	"tea_house_roof": {"glyph": "茶", "line": "Sloped tiles pull to the edge"},
-	"hot_spring": {"glyph": "泉", "line": "Steam vents throw you up"},
-	"volcano_rim": {"glyph": "火", "line": "Lava cracks drain Balance"},
-	"lantern_raft": {"glyph": "灯", "line": "The deck tips under weight"},
+	Rules.RANDOM_ARENA: {"glyph": "随", "line":
+		"A new Arena every round"},  # l10n
+	"dojo": {"glyph": "道", "line":
+		"Plain boards, no Hazard"},  # l10n
+	"zen_garden": {"glyph": "禅", "line":
+		"Raked sand slows you down"},  # l10n
+	"frozen_pond": {"glyph": "冰", "line":
+		"Hits slide far on the ice"},  # l10n
+	"bamboo_grove": {"glyph": "竹", "line":
+		"Stalks block feet and Swings"},  # l10n
+	"tea_house_roof": {"glyph": "茶", "line":
+		"Sloped tiles pull to the edge"},  # l10n
+	"hot_spring": {"glyph": "泉", "line":
+		"Steam vents throw you up"},  # l10n
+	"volcano_rim": {"glyph": "火", "line":
+		"Lava cracks drain Balance"},  # l10n
+	"lantern_raft": {"glyph": "灯", "line":
+		"The deck tips under weight"},  # l10n
 }
 
 var arena_id: String = "":
@@ -44,11 +54,12 @@ var seal: bool = true
 var _logo: Texture2D
 
 
-## The name the Room shows for a choice: "Random", or the Arena's title.
+## The name the Room shows for a choice: "Random", or the Arena's title, in
+## the player's language.
 static func title_of(id: String) -> String:
 	if id == Rules.RANDOM_ARENA:
-		return "Random"
-	return String(Rules.ARENAS[id]["title"]) if Rules.ARENAS.has(id) else id.capitalize()
+		return L10n.t("Random")
+	return L10n.t(String(Rules.ARENAS[id]["title"])) if Rules.ARENAS.has(id) else id.capitalize()
 
 
 static func glyph_of(id: String) -> String:
@@ -56,7 +67,7 @@ static func glyph_of(id: String) -> String:
 
 
 static func line_of(id: String) -> String:
-	return String(COPY[id]["line"]) if COPY.has(id) else ""
+	return L10n.t(String(COPY[id]["line"])) if COPY.has(id) else ""
 
 
 func _ready() -> void:

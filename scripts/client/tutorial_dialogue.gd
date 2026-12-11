@@ -33,7 +33,7 @@ func _ready() -> void:
 	add_child(_body)
 	_heading = Label.new()
 	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_heading.text = "MASTER BAO"
+	_heading.text = tr("MASTER BAO")
 	_heading.add_theme_font_override("font", UiStyle.display_font())
 	_heading.add_theme_font_size_override("font_size", 16)
 	_heading.add_theme_color_override("font_color", UiStyle.GOLD_LIGHT)
@@ -50,11 +50,11 @@ func _ready() -> void:
 
 
 func show_lesson(message: String, step: int, total: int) -> void:
-	var clean := message.trim_prefix("MASTER BAO  ·  ")
+	var clean := message.trim_prefix(TutorialGuide.PREFIX)
 	if _body.text != clean:
 		_body.text = clean
 		_layout()
-	_progress.text = "LESSON %d / %d" % [mini(step + 1, total), total] if step < total else "COMPLETE"
+	_progress.text = tr("LESSON %d / %d") % [mini(step + 1, total), total] if step < total else tr("COMPLETE")
 
 
 func _layout() -> void:

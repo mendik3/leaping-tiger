@@ -37,3 +37,8 @@ common/physics_ticks_per_second=30
 [rendering]
 
 textures/vram_compression/import_etc2_astc=true
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://locale/ru.po", "res://locale/he.po")
+locale/fallback="en"

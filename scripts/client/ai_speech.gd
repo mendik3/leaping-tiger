@@ -9,7 +9,10 @@ extends Control
 ## rollback still shows the right line.
 ##
 ## The voice hook: as line n (from 1) starts, the sound "ai_speech_<n>" plays
-## on the Voice bus if it exists (assets/audio/voice/ai_speech_<n>.wav).
+## on the Voice bus if it exists (assets/audio/voice/ai_speech_<n>.wav), or
+## "ai_speech_<n>_<lang>" in another language when there is one (L10n).
+## The lines show in the player's language; a translated line longer than
+## the English types faster, so it still ends in its time.
 
 const W := 1000.0
 const H := 236.0
@@ -50,12 +53,14 @@ func show_at(pt: float, votes: int, humans: int) -> void:
 	if line > _voiced and line >= 0:
 		_voiced = line
 		var clip := "ai_speech_%d" % (line + 1)
-		if sfx != null and sfx.has(clip):
-			sfx.play(clip)
+		if sfx != null:
+			clip = L10n.voice_clip(clip, sfx.has)
+			if sfx.has(clip):
+				sfx.play(clip)
 	var typed := 0
 	for i in range(0, line + 1):
 		typed += _shown(i)
-	if line >= 0 and _shown(line) < String(Rules.AI_SPEECH[line]["text"]).length():
+	if line >= 0 and _shown(line) < _text(line).length():
 		AiSfx.typing(sfx, "typing_speech", typed / 3 > _typed / 3)
 	_typed = typed
 	_place()
@@ -70,10 +75,17 @@ func _line_at(pt: float) -> int:
 	return line
 
 
-## How many characters of line i show now.
+## Line i as it shows, in the player's language.
+func _text(i: int) -> String:
+	return tr(String(Rules.AI_SPEECH[i]["text"]))
+
+
+## How many characters of line i show now: CPS a second, or faster when a
+## translation is longer than its time allows.
 func _shown(i: int) -> int:
-	var text := String(Rules.AI_SPEECH[i]["text"])
-	return clampi(int((_pt - _starts[i]) * CPS), 0, text.length())
+	var text := _text(i)
+	var cps := maxf(CPS, text.length() / (float(Rules.AI_SPEECH[i]["time"]) * 0.85))
+	return clampi(int((_pt - _starts[i]) * cps), 0, text.length())
 
 
 func _place() -> void:
@@ -97,22 +109,32 @@ func _draw() -> void:
 	var line := _line_at(_pt)
 	var y := H - 52.0
 	var row := 30.0
+	var rtl := L10n.is_rtl()
 	for i in range(line, maxi(-1, line - 5), -1):
-		var text := String(Rules.AI_SPEECH[i]["text"])
+		var text := _text(i)
 		var n := _shown(i)
 		var shown := text.substr(0, n)
 		var col := AiScreen.PHOSPHOR if i == line else Color(AiScreen.PHOSPHOR, 0.5)
 		if i == line and (n < text.length() or int(_pt * 3.0) % 2 == 0):
 			shown += "_"
-		var lead := "" if text.begins_with(">") else "LAO> "
-		draw_string(font, Vector2(18, y), lead + shown, HORIZONTAL_ALIGNMENT_LEFT, w - 36, FONT_SIZE, col)
+		var command := text.begins_with(">")
+		if rtl and not command:
+			# Right to left: the prompt on the right, the line typing out leftwards
+			# from it, each drawn alone so the BiDi order of one can't move the other.
+			var lead_w := font.get_string_size("<LAO", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+			draw_string(font, Vector2(w - 18 - lead_w, y), "<LAO", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)
+			draw_string(font, Vector2(18, y), shown, HORIZONTAL_ALIGNMENT_RIGHT, w - 36 - lead_w - 10, FONT_SIZE, col)
+		else:
+			var lead := "" if command else "LAO> "
+			draw_string(font, Vector2(18, y), lead + shown, HORIZONTAL_ALIGNMENT_LEFT, w - 36, FONT_SIZE, col)
 		y -= row
 		if y < 44.0:
 			break
 	# How to skip it.
-	var hint := "Press Swing or Parry to skip"
+	var hint := tr("Press Swing or Parry to skip")
 	if _humans > 1:
 		hint += "  (%d / %d)" % [_votes, _humans]
 	elif _humans == 0:
 		hint = ""
-	draw_string(font, Vector2(0, H - 14.0), hint, HORIZONTAL_ALIGNMENT_RIGHT, w - 16.0, 15, Color(UiStyle.CREAM, 0.75))
+	var hint_align := HORIZONTAL_ALIGNMENT_LEFT if rtl else HORIZONTAL_ALIGNMENT_RIGHT
+	draw_string(font, Vector2(16.0 if rtl else 0.0, H - 14.0), hint, hint_align, w - 16.0, 15, Color(UiStyle.CREAM, 0.75))

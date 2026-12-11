@@ -1,0 +1,139 @@
+term,translation,note
+Fighter,לוחם,"Masculine noun, plural לוחמים. The animal a player controls; not 'שחקן' (that is the person). Use the masculine as a generic form."
+Archetype,קטגוריית משקל,"Feminine. Weight class (Heavy/Medium/Light). Short and clear, avoids the abstract 'ארכיטיפ'. Use 'משקל כבד/בינוני/קל' for the values."
+Trait,תכונה,Feminine. A small rule that sets an animal apart; never 'יכולת' (that sounds like a move).
+Signature,מהלך חתימה,"Masculine. Each animal's own special move. Always 'מהלך חתימה', never 'ספיישל' or 'אולטימייט'. Short form 'חתימה' is allowed on a button."
+Armor,שריון,Masculine. State after the untouchable start-up: hits drain Balance but do not interrupt. Distinct from 'בלתי ניתן לפגיעה' (untouchable start).
+Hair Clone,שיבוט שיער,Masculine. Monkey King's plucked hair. A playful name that keeps the folklore; the decoy is called 'שכפול' / 'הדמות המשוכפלת' in text.
+Power Chord,אקורד עוצמה,Masculine. The standard musical term 'פאואר קורד' written in Hebrew; the Hebrew name is more readable. The Rabbit's guitar move.
+Cheese Puddle,שלולית גבינה,Feminine. Slows opponents only. Same pattern as 'שלולית בוץ'.
+Ping-Pong Smash,"פינג, פונג, מחץ",The Frog's Combo name. Keeps the three beats.
+Umbrella Glide,דאיית מטרייה,Feminine. The Duck's move. 'דאייה' is gliding. Button label can be shortened to 'דאייה'.
+Secret Fighter,לוחמת סודית,"Hebrew form: 'לוחם סודי' (masculine) is the base term, used as a general label, because 'לוחם' is the Fighter term. The agreed translation is 'לוחם סודי'; do not use 'נעול' or 'DLC'."
+Horn Beam,קרן קרן,"Feminine; the pun on 'קרן' (horn and beam) is intended but may confuse. Use the safer form 'קרן הקרן'. In UI write 'קרן הקרן' consistently; if too awkward, fall back to 'קרן קשת' (rainbow beam)."
+Bounce Bounce Pounce,קפוץ קפוץ זנק,Masculine imperative-style name that keeps the rhythm of the English and the boastful Tigger feel. Three beats for three bounces.
+Lotus Dance,ריקוד הלוטוס,Masculine. The Crane's move; the word 'לוטוס' stays a recognisable flower.
+Pouch Punch,אגרוף הכיס,Masculine. The Kangaroo's boxing gloves from its pouch; 'כיס' is the pouch.
+Shockwave,גל הלם,"Masculine. The weaker area shove; not a strike, so a Parry does not turn it back. Do not use 'פיצוץ'."
+Dumpling Avalanche,מפולת כיסונים,Feminine. The Panda's rolling ball. 'כיסון' is a dumpling. Keeps the cute food flavour.
+Catch of the Day,שלל היום,Masculine. The Bear's fishing move. Keeps the restaurant-menu pun; 'שלל' is the catch.
+Iron Wall Charge,הסתערות חומת ברזל,Feminine. The Rhino's unsteerable charge. Keep 'הסתערות' as the charge word across the game.
+Monsoon Trumpet,חצוצרת המונסון,Feminine. The Elephant's move; 'חצוצרה' also nods to the trumpeting trunk.
+Arena,זירה,Feminine. A small floating platform. Not 'מגרש' (reserved for the Gong Golf pitch).
+Twist,תפנית,Feminine. A random happening during a round. The Room switch is called 'מצב משוגע' (Wacko mode).
+Hazard,סכנת זירה,Feminine. The arena's own feature that changes how fighters move. Not 'מלכודת'.
+Prop,אביזר,Masculine. A thing on the arena that can be knocked about or broken. Not 'פריט' (item).
+Awaken,להעיר,Verb in the infinitive; in text 'מעירים' or masculine imperative 'העירו'. A prop glows jade and works against the nearest opponent. Passive 'מוער' for the state.
+Ring-out,הוצאה מהזירה,"Feminine. Elimination by falling past the recovery window. Verb: 'הוצא מהזירה'. Short form 'נפילה' is not used, since it also covers the recoverable fall."
+Swing,מכה,"Feminine. The charged, aimed hit like a golf swing. Button label 'מכה'. Plural 'מכות'. Do not mix with 'התקפה'."
+Projectile,קליע,Masculine. Fired by releasing Swing early; can be parried.
+Combo,קומבו,"Masculine. Common gaming loanword, keep in Hebrew letters. A three-hit chain."
+Club,מקל,Masculine. The golf club each animal swings; Princess Sparkle's horn is her Club. Not 'אלה'.
+Dodge,גלגול,Masculine. A quick roll that avoids hits. Button label 'גלגול'. Different from the Flash Cut and Recovery.
+Flash Cut,חיתוך בזק,Masculine. Dash attack from a full-charge Swing plus Dodge. Not a Dodge.
+Recovery,התאוששות,Feminine. Pressing Dodge mid-Knockback to fly back. Not 'התחמקות'.
+Ledge grab,אחיזה בשולי הזירה,Feminine. Catching the rim after Recovery or Umbrella Glide; climb back with Dodge.
+Flash Cut clash,התנגשות חיתוכי בזק,"Feminine. When two opposing Flash Cuts meet, both stop and are knocked back."
+Parry,היפוך,Masculine. Timed tap that turns a strike back on the attacker. Chosen for 'turning back'; not 'חסימה'. Verb: 'להפוך מכה'. Button label 'היפוך'.
+Knockback,הדיפה,"Feminine. The launch after a hit; a set arc, not physics. Verb 'להדוף'."
+Balance,שיווי משקל,Masculine. Shown as a percentage. Never 'חיים' or 'בריאות'. Short on HUD: 'שיווי משקל'.
+Smash,מחץ,Masculine. A hit on a fighter at zero Balance that launches far. Note that 'מחץ' is also used in the Ping-Pong name; there it means the smack. Keep the Smash term as 'מחץ' alone.
+Round,סיבוב,Masculine. One fight ending when one side has Stocks left. A Match is made of rounds.
+Stock,חיים,"Plural noun, treated as masculine plural. One remaining chance; 'חיים' reads naturally in Hebrew gaming. Never for Balance."
+Gong Golf,גולף גונג,"Masculine. Team mode, keeps the loanword 'גולף' and 'גונג'. A match on a pitch."
+Kickoff,שריקת פתיחה,Feminine. The moment after a goal when everyone lines up.
+Golden gong,גונג הזהב,Masculine. Gong Golf's sudden death: the next gong wins.
+Boss Rush,מרוץ בוסים,Masculine. Team mode against a Boss. Loanword 'בוס' is the established gaming term.
+Boss,בוס,"Masculine, plural בוסים. The big opponent. Not 'אויב'."
+Giant AI,הבינה הענקית,Feminine. LAO-9000. 'בינה' is artificial intelligence; always together with the name.
+Screen wall,חומת מסכים,Feminine. The Giant AI's body of monitors; solid out past the rim.
+Part,רכיב,Masculine. A breakable piece of the Giant AI. Not 'נקודת תורפה'.
+Bat,להחזיר במחבט,Verb phrase; as a noun 'החזרה'. Knocking a plain glyph shot back with a charged Swing or projectile. A weaker Parry return.
+Plug,תקע,Masculine. The end of the Giant AI's power cable on the floor; fighters pull it holding Parry.
+Pop-up ad,פרסומת קופצת,Feminine. A big ad window over the arena; a strike on its [X] closes it. Keep [X] Latin.
+Ctrl+Z,Ctrl+Z,Keep in Latin as the key combination. The phase 3 rewind. Do not translate.
+Firewall,חומת אש,Feminine. Solid lane of fire across the arena. The standard Hebrew computing term.
+Desperation,ייאוש,Masculine. The Giant AI below a tenth of its health: blue-screen countdown.
+Shutdown,כיבוי,Masculine. The Giant AI's Defeat; the bar text 'Shutting down...' becomes 'מכבה...'.
+Speech,נאום,Masculine. The Giant AI's opening lines typed on a terminal; can be skipped.
+Taunt,לגלוג,"Masculine. A line the Giant AI types to mock fighters. Calm, sarcastic, passive-aggressive tone."
+Rage,זעם,"Masculine. A Boss's last, fiercest stretch. Not 'סיוט'."
+Ground Pound,דריסת קרקע,Feminine. The Giant Boar's slam that sends Quake rings. Not 'מחץ'.
+Quake ring,טבעת רעידה,Feminine. Ring of shaking ground; a Dodge rolled in through it clears it.
+Feint,כזב,Masculine. A wind-up that ends in a harmless lurch. 'כזב' is the same used in fencing and sports.
+Rampage,השתוללות,Feminine. Several charges in a row in the boar's Rage.
+Mud puddle,שלולית בוץ,"Feminine. Slows every fighter in it, like the Cheese Puddle."
+Crumbling rim,שולי זירה מתפוררים,Plural masculine-form noun; the floor shrinks in steps as a Boss loses health. Fighters past the new rim fall.
+Interlude,הפוגה,Feminine. The Giant AI's short pause at each new phase with a light sprinkle of glyphs.
+Pattern,תבנית,Feminine. One of the Giant AI's attacks borrowed from shoot-'em-ups. Not 'גל'.
+Telegraph,התראה,Feminine. What a Boss shows before an attack lands. Not 'אזהרה'.
+Lock-on,נעילה,Feminine. The Giant AI's homing shots at each fighter; each must be Parried.
+Overheat,התחממות יתר,Feminine. The Giant AI's opening after a big Pattern; screens go blue and strikes do full damage.
+Team Stock pool,מאגר חיים קבוצתי,Masculine. The shared spare Stocks (4 to start) in Boss Rush.
+Stump,גדם,Masculine. A solid bundle of cut bamboo on the Bamboo Grove Shrine; bait for the boar. 'גדם במבוק' in a full description.
+Stunned,המום,"Adjective, masculine singular. A Boss dazed after crashing; takes full damage. Not for fighters."
+Sudden death,מוות פתאומי,Masculine. Late phase where the arena edges crumble inward. The standard gaming term.
+Draw,תיקו,Masculine. Last fighters ring out together; the round is replayed.
+Match,משחק,"Masculine. A series of rounds; first to win 3 rounds wins. Use 'משחק' for Match, never for Round."
+Team,קבוצה,"Feminine. One of the two sides in Teams mode; Team Red = 'הקבוצה האדומה', Team Jade = 'קבוצת הירקן'."
+Bot,בוט,Masculine. A fighter the Host plays; added with 'הוסף בוט'. Never 'מחשב'.
+Training,אימון,Masculine. A Room with one person and a Dummy.
+Dummy,בובת אימון,"Feminine. The Bot in Training, Master Bao. Not 'מטרה'."
+Room,חדר,Masculine. A private space joined by address or a short code. Not 'לובי'.
+Host,מארח,Masculine. Whatever runs a Room. A dedicated server may be called 'שרת'.
+Rollback,חזרה לאחור,Feminine. The netcode method; keep technical. Not for the Ctrl+Z rewind.
+Spectator,צופה,Masculine. A player whose fighter is rung out and who watches the rest of the round.
+Binding,שיוך מקש,"Masculine. A key, button or trigger that does one action; 'כפתור' for gamepad buttons. Conflicts appear when one binding has two actions."
+Aim assist,סיוע בכיוון,Masculine. Gamepad aim when the right stick is idle. A client setting.
+Auntie Yaya,דודה יאיה,Transliterated name; feminine. The Duck.
+Bamboo Bend,כיפוף במבוק,Masculine. Name of a move or stance; keep playful.
+Bamboo Grove,חורשת הבמבוק,Feminine. An Arena theme.
+Bamboo Grove Shrine,מקדש חורשת הבמבוק,"Masculine. The Giant Boar's bigger arena, fought on only in Boss Rush."
+Belly Bounce,קפיצת בטן,Feminine. Master Bao's Combo name.
+Captain Salmon,קפטן סלמון,Transliterated; masculine. The Bear. Keep the fish pun.
+Cheesy Scurry,מרוץ הגבינה,"Masculine. The Mouse's Signature, which leaves a Cheese Puddle. 'מרוץ' captures the scurry."
+Claw Rake,מגרפת טפרים,Feminine. A Combo name.
+Cloud Stair,מדרגות העננים,Feminine plural. An Arena name.
+Coconut Storm,סופת קוקוסים,Feminine. A Twist: a storm of falling coconuts.
+Dojo,דוג'ו,Masculine. Loanword; an Arena.
+Dragon Spine,עמוד השדרה של הדרקון,Masculine. An Arena name.
+Earthquake,רעידת אדמה,Feminine. A Twist.
+Ember Links,שבילי גחלים,Masculine plural. An Arena name; 'links' also puns on golf links.
+Frozen Pond,בריכה קפואה,Feminine. An Arena with thin ice as a Prop.
+Giant Boar,חזיר הבר הענק,Masculine. A Boss.
+Golden Peach,האפרסק הזהוב,Masculine. A Twist: a peach to grab.
+Gong of Fury,גונג הזעם,Masculine. The gong or its Signature; consistent with 'גונג'.
+Guitar Strum Combo,קומבו פריטת גיטרה,Masculine. The Rabbit's Combo.
+Horn Hook,וו קרן,Masculine. A Combo name for the horn hook.
+Hot Spring,מעיין חם,Masculine. An Arena with buckets as Props.
+Iron Horn,קרן ברזל,Feminine. The Rhino's horn or its Club.
+Jade,ירקן,Masculine. The colour and material; also Team Jade. Not 'ג'ייד'.
+Jade Rabbit,ארנב הירקן,"Masculine. The Rabbit, from the moon-rabbit myth."
+Jade Server Shrine,מקדש שרת הירקן,Masculine. The Giant AI's arena.
+"LAO-9000, the Giant AI","LAO-9000, הבינה הענקית","Keep the Latin name; the title is feminine. A Boss with a calm, sarcastic voice."
+Lady Lotus,גברת לוטוס,Transliterated feminine name. The Crane.
+Lantern Banks,גדות הפנסים,Feminine plural. An Arena.
+Lantern Raft,אסדת פנסים,Feminine. An Arena with crates as Props.
+Lao Heffalump,לאו הפלפל,"The Elephant name uses 'Heffalump' from Winnie-the-Pooh; the base form is 'לאו הפלפל', a loose pun. A safer alternative is 'לאו הפיל'."
+Lily-Za,לילי-זה,Transliterated feminine name.
+Master Bao,מאסטר באו,Masculine. The Panda and the Dummy.
+Nibble Dash,ריצת נשנוש,Feminine. Xiao Shu's Combo name.
+"Old Bristle, the Giant Boar","זקן החישים, חזיר הבר הענק",Masculine. The first Boss; 'חישים' gives the bristle.
+One-Two Tail Kick,אחת-שתיים בעיטת זנב,Feminine. The Kangaroo's Combo name.
+Paw Swipe Flurry,מטח סטירות כף,Masculine. The Tiger's Combo name.
+"Ping, Pong, Smash","פינג, פונג, מחץ",The Frog's Combo name. Keeps the three beats.
+"Poke, Poke, Prance","דקור, דקור, פריחה",The Unicorn's Combo name. Three-beat rhythm of horn thrusts.
+Princess Sparkle,הנסיכה נצנוץ,"Feminine. The unicorn, a Secret Fighter. Keeps the shine pun."
+Red,אדום,Masculine singular as a colour. Team Red = 'הקבוצה האדומה'.
+Roo-Roo,רו-רו,Transliterated name. The Kangaroo.
+Staff Twirl,סיבוב מטה,Masculine. The Monkey's Combo name.
+Tea House Roof,גג בית התה,Masculine. An Arena with loose tiles as Props.
+Tig-Hu,טיג-הו,Transliterated name. The Tiger.
+Trunk Whip,placeholder,Masculine. See next.
+Umbrella Scolding,נזיפת מטרייה,Feminine. The Duck's landing whack.
+Volcano Rim,שפת הר הגעש,Feminine. An Arena with boulders as Props.
+Waterfall Run,ריצת המפל,Feminine. An Arena or move name.
+Wing Fan,מניפת כנפיים,Feminine. The Crane's Combo name.
+Xiao Shu,שיאו שו,Transliterated name. The Mouse.
+Xiao Wukong,שיאו וּוּקונג,"Transliterated name. The Monkey, after the Monkey King."
+Zen Garden,גן הזן,Masculine. An Arena with a sacred stone as Prop.

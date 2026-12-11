@@ -42,6 +42,9 @@ const TITLES := {
 	"sprint": "Sprint",
 	"pause": "Match menu",
 }
+## TITLES' lines as translation keys (tools/l10n/extract.py reads lines marked l10n).
+const _TITLE_KEYS: Array[String] = ["Move up", "Move down", "Move left", "Move right", "Swing", "Dodge",  # l10n
+	"Parry", "Signature", "Sprint", "Match menu"]  # l10n
 ## Mouse buttons that can be bound (not the wheel).
 const MOUSE_BUTTONS: Array[int] = [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE,
 	MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
@@ -78,8 +81,8 @@ const PAD_AXIS_NAMES := {
 	"playstation": {JOY_AXIS_TRIGGER_LEFT: "L2", JOY_AXIS_TRIGGER_RIGHT: "R2"},
 	"nintendo": {JOY_AXIS_TRIGGER_LEFT: "ZL", JOY_AXIS_TRIGGER_RIGHT: "ZR"},
 }
-const PAD_DPAD := {JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down",
-	JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right"}
+const PAD_DPAD := {JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down",  # l10n
+	JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right"}  # l10n
 
 ## device -> action -> Array[String] of SLOTS bindings
 var _map: Array[Dictionary] = [{}, {}]
@@ -141,7 +144,7 @@ static func actions(device: int) -> Array[String]:
 
 
 static func title(action: String) -> String:
-	return String(TITLES.get(action, action.capitalize()))
+	return L10n.t(String(TITLES.get(action, action.capitalize())))
 
 
 ## The bindings a fresh install has.
@@ -226,24 +229,24 @@ static func label(binding: String, pad_style: String = "xbox") -> String:
 		"m":
 			match code:
 				MOUSE_BUTTON_LEFT:
-					return "Left mouse"
+					return L10n.t("Left mouse")
 				MOUSE_BUTTON_RIGHT:
-					return "Right mouse"
+					return L10n.t("Right mouse")
 				MOUSE_BUTTON_MIDDLE:
-					return "Middle mouse"
+					return L10n.t("Middle mouse")
 				MOUSE_BUTTON_XBUTTON1:
-					return "Mouse 4"
+					return L10n.t("Mouse %d") % 4
 				MOUSE_BUTTON_XBUTTON2:
-					return "Mouse 5"
-			return "Mouse %d" % code
+					return L10n.t("Mouse %d") % 5
+			return L10n.t("Mouse %d") % code
 		"b":
 			if PAD_DPAD.has(code):
-				return String(PAD_DPAD[code])
+				return L10n.t(String(PAD_DPAD[code]))
 			var names: Dictionary = PAD_NAMES.get(pad_style, PAD_NAMES["xbox"])
-			return String(names.get(code, "Button %d" % code))
+			return String(names.get(code, L10n.t("Button %d") % code))
 		"a":
 			var axes: Dictionary = PAD_AXIS_NAMES.get(pad_style, PAD_AXIS_NAMES["xbox"])
-			return String(axes.get(code, "Axis %d" % code))
+			return String(axes.get(code, L10n.t("Axis %d") % code))
 	return "—"
 
 
@@ -262,7 +265,7 @@ static func _key_label(physical: int) -> String:
 		KEY_BACKSPACE:
 			return "Backspace"
 	var text := OS.get_keycode_string(code as Key)
-	return text if text != "" else "Key %d" % physical
+	return text if text != "" else L10n.t("Key %d") % physical
 
 
 # --- The store ----------------------------------------------------------------

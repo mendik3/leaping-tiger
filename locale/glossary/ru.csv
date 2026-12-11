@@ -1,0 +1,139 @@
+term,translation,note
+Fighter,Боец,"Masculine. Always «боец» for the animal; «игрок» is only the real person. For a female fighter, agree the verb with her (утка… она). Never «персонаж» or «герой»."
+Archetype,Архетип,Masculine. The weight class (Тяжёлый / Средний / Лёгкий вес). Not «класс» or «тип».
+Trait,Черта,Feminine. A small per-animal rule that changes a number or two. Not «перк» or «способность».
+Signature,Коронный приём,"Masculine. Short, natural, and it implies a unique move. Use «коронка» only in tight UI. Never «ульта», «умение» or «спецприём». Always separate from «Свинг» and «Черта»."
+Armor,Броня,"Feminine. A hit only drains Balance and doesn't knock back or interrupt. Say «под бронёй», «с бронёй». Not «неуязвимость»: the untouchable start-up is «неуязвим»."
+Hair Clone,Двойник из шерсти,Masculine. Echoes the Monkey King plucking a hair and blowing it into a double. The decoy on the floor is «двойник». Not «теневой клон» or «иллюзия».
+Power Chord,Пауэр-аккорд,"Masculine. The real guitar term, written with a hyphen. «Сыграть пауэр-аккорд». Pulses are «волны», not «удары»."
+Cheese Puddle,Сырная лужа,Feminine. Pairs with «Грязевая лужа». It slows opponents only. Not «ловушка» or «замедляющее поле».
+Ping-Pong Smash,"Пинг, Понг, Смэш",Masculine. The Frog's Combo. Keep the commas and capital letters.
+Umbrella Glide,Полёт на зонтике,Masculine. Short and cartoonish. The verb is «планировать». Not «взмах» or «парение».
+Secret Fighter,Тайный боец,Masculine. The word «боец» stays consistent with Fighter. Not «скрытый персонаж».
+Horn Beam,Луч из рога,Masculine. Fired from the horn; the rainbow is in the visual and the description. Not «лазер».
+Bounce Bounce Pounce,Прыг-скок-бросок,"Masculine. Rhythmic like a boastful Tigger, with the last word «бросок» for the pounce. Keep the hyphens and a bouncy rhythm. Not «Прыжок» alone."
+Lotus Dance,Танец лотоса,Masculine. Fixed phrase. During it the Crane «разворачивает» (turns back) all strikes.
+Pouch Punch,Сумчатый хук,"Masculine. Alliterates; a boxing pun on the pouch. Not «хвостовой удар», which is the old move."
+Shockwave,Ударная волна,"Feminine. A weaker shove on top of the strike. It is not an «удар», so a Parry does not turn it back. Not «взрыв» or «АОЕ»."
+Dumpling Avalanche,Пельменная лавина,Feminine. «Пельмени» as the familiar word for dumplings (the glossary's Chinese jiaozi flavour is carried by the setting). The carried fighters are «пассажиры» only in code; players read «прилипшие».
+Catch of the Day,Улов дня,Masculine. A fishing pun on «блюдо дня» and «улов». Not «Лососевый удар».
+Iron Wall Charge,Таран Железной Стены,Masculine. Unsteerable charge. Not «Стампид».
+Monsoon Trumpet,Труба муссона,"Feminine. The Elephant's cone blast. Its rain trail is «дождевой след», not «водная ловушка»."
+Arena,Арена,"Feminine. The small floating platform. Not «ринг», «карта», «уровень» or «остров»."
+Twist,Сюрприз,Masculine. A random happening every fighter must deal with. «Случайное событие» is kept out of UI. Related room switch: «Режим «Чудики»» (Wacko mode); don't merge them.
+Hazard,Помеха,"Feminine. An area-wide effect of an arena (sand, bamboo, tiles). Use «помеха арены». Not «ловушка» or «препятствие»."
+Prop,Реквизит,"Masculine, collective. The thing fighters knock about or break (stone, buckets, crates). Singular: «предмет реквизита» or the specific name. Not «предмет» alone, «объект» or «бонус»."
+Awaken,Пробудить,"Verb (infinitive, perfective): a dash through a prop «пробуждает» it, and it glows jade. Noun: «пробуждение». Not «активировать»."
+Ring-out,Вылет,"Masculine. Falling beyond the recovery window. «Вылететь с арены», «после вылета». Not «смерть» or «нокаут»."
+Swing,Свинг,"Masculine. A charged, golf-style hit; gamers know «свинг» from golf. Verbs: «заряжать свинг», «ударить свингом». A quick tap is not a Свинг, it starts the Комбо. Not «выстрел» or «атака»."
+Projectile,Снаряд,Masculine. Fired by releasing Swing inside the 80 ms window. A Parry returns it.
+Combo,Комбо,"Neuter, indeclinable. Three-hit chain begun by tapping Swing. Not «серия» or «цепочка». Pouch Punch's jabs are not a Комбо."
+Club,Клюшка,"Feminine. The golf club. Not «оружие», «палка» or «бита». Princess Sparkle's club is her horn."
+Dodge,Уворот,Masculine. A quick roll that avoids hits. Not «перекат» or «рывок». Recovery and Flash Cut share its cooldown.
+Flash Cut,Росчерк,Masculine. A slicing dash with a flourish. Not «рывок» (that's a Signature kind) and not an Уворот. Verb: «сделать росчерк».
+Recovery,Возврат,Masculine. The mid-air dash back to the Arena. Not «воздушный уворот»; it is not a Dodge.
+Ledge grab,Зацеп за край,Masculine. A fighter grabs the rim and climbs. Not «висение».
+Flash Cut clash,Столкновение росчерков,Neuter. Two opposing Flash Cuts bounce back; teammates pass through each other.
+Parry,Парирование,Neuter. Verb «парировать». The timed tap turns a strike back on the attacker. Not «блок» or «контратака». A missed one leaves you open.
+Knockback,Отбрасывание,"Neuter. A set arc, not physics. «Сила отбрасывания». Not «рэгдолл» or «толчок»."
+Balance,Равновесие,"Neuter. Hits drain it, shown as a percentage on the gauge. Not «здоровье», «ХП» or «выносливость». «Потерять равновесие», «Равновесие 40%»."
+Smash,Смэш,Masculine. A hit on a fighter at zero Balance that launches far off the Arena. Familiar from tennis and Smash-style games. Not «нокаут» or «добивание». «Получить смэш».
+Round,Раунд,"Masculine. One fight, made up from many in a Матч. Not «игра»."
+Stock,Попытка,"Feminine. A remaining chance in the Round, spent by a Вылет. «Осталось 2 попытки». Avoid «жизнь» (the glossary avoids lives)."
+Gong Golf,Гонг-гольф,"Masculine, hyphenated mode name. Send the ball into the other team's gong. Not «футбол»."
+Kickoff,Вбрасывание,"Neuter. After a goal, players line up and the ball is on the centre spot. Not «удар по мячу»."
+Golden gong,Золотой гонг,Masculine. Gong Golf's sudden death: the next gong wins.
+Boss Rush,Босс-раш,Masculine. Common gamer loanword for the mode. Hyphenated and lowercase second part. Not «рейд» or «кооператив».
+Boss,Босс,"Masculine. It has «здоровье», not Равновесие. Not «враг» or «монстр»."
+Giant AI,Гигантский ИИ,"Masculine. LAO-9000 in the mode. Always «ИИ», not «компьютер» or «робот». It is not a Бот."
+Screen wall,Стена экранов,"Feminine. The Giant AI's body, an arc of monitors. Not «монитор» or «тело»."
+Part,Деталь,"Feminine. The breakable side screens, fans and antenna. Not «слабое место». Don't confuse with Реквизит."
+Bat,Отбить,"Verb (infinitive, perfective). Knocking a plain glyph back with a charged Swing or projectile. Noun: «отбивание». Weaker than a Парирование."
+Plug,Штекер,"Masculine. A power cable's end on the floor, pulled by standing on it and holding Parry. Not «розетка»."
+Pop-up ad,Рекламное окно,Neuter. A big floating ad that hides the floor; a strike on its [X] closes it. Not «баннер» or «поп-ап».
+Ctrl+Z,Ctrl+Z,"Keep Latin, as written on a keyboard. Treated as a name; add «откат» only in descriptions. Never translate to «отмена»."
+Firewall,Файрвол,Masculine. A solid lane of fire. The IT word has a built-in pun with the flames. Not «брандмауэр» in UI.
+Desperation,Отчаяние,Neuter. The Giant AI's last stretch with the blue-screen countdown. Not «берсерк» or «ярость».
+Shutdown,Выключение,Neuter. The Giant AI's Defeat: the «Выключение…» bar fills. Not «смерть».
+Speech,Речь,Feminine. The Giant AI's typed opening lines. Not «интро» or «монолог».
+Taunt,Подколка,"Feminine. A line the Giant AI types to mock the fighters, calm and passive-aggressive. Not «реплика»."
+Rage,Ярость,"Feminine. A Boss's last, fiercest stretch, shown on the HUD. Not «берсерк» or «фаза 4»."
+Ground Pound,Удар оземь,"Masculine. The boar rears up, slams the ground and sends a Quake ring. Not «Смэш» or «топтание»."
+Quake ring,Кольцо тряски,Neuter. Distinct from Ударная волна (that's a Signature's shove) and from the Twist «Землетрясение».
+Feint,Финт,Masculine. A harmless lurch before a quick second wind-up. Not «блеф».
+Rampage,Буйство,Neuter. The boar's chain of charges in Rage. Not «комбо» or «безумие».
+Mud puddle,Грязевая лужа,Feminine. Slows like the Сырная лужа until it dries. Not «болото».
+Crumbling rim,Крошащийся край,"Masculine. The floor shrinks in steps as a Boss loses health. Not Внезапная развязка, which shrinks the arena to end a Round."
+Interlude,Антракт,"Masculine. The Giant AI's short pause at each phase start, with a light sprinkle of glyphs. Not «заставка» or «переход»."
+Pattern,Паттерн,"Masculine. A shoot-'em-up term for the Giant AI's attacks (Веер, Спираль, Залп…). Not «волна»."
+Telegraph,Предвестник,"Masculine. What a Boss shows before an attack (lane, typed command, aim lines). Not «предупреждение», «подсказка» or «замах»."
+Lock-on,Захват цели,"Masculine. Homing shots, one for each fighter; each must be Parried. Not «самонаведение»."
+Overheat,Перегрев,Masculine. The Giant AI's opening after a big Pattern: blue screens and full damage. Not «оглушение» (that's the boar's).
+Team Stock pool,Общий запас попыток,"Masculine. 4 to start, shared by the Boss Rush team. Not «жизни»."
+Stump,Пень,Masculine. A solid bundle of cut bamboo that bait the boar into crashing. Not «колонна» or «укрытие».
+Stunned,Оглушение,Neuter state; adjective «оглушён» (for a Boss that crashed). A Boss only. A fighter turned back by a Parry is not called that in the UI. Not «уязвим».
+Sudden death,Внезапная развязка,"Feminine. Late round phase where the arena's edges crumble inward. Family friendly, so not «смерть»."
+Draw,Ничья,"Feminine. Last fighters ring out together; nobody scores, the round is replayed."
+Match,Матч,Masculine. A series of Раундов; first to win 3 wins the Матч.
+Team,Команда,Feminine. Team Red / Team Jade in 2 vs 2. Teammates can't hurt each other. Not «сторона» or «отряд».
+Bot,Бот,Masculine. A fighter the Host plays; «Добавить бота». Not «ИИ» (kept for the Giant AI).
+Training,Тренировка,Feminine. A Room with one person and a Манекен. Not «песочница».
+Dummy,Манекен,"Masculine. The Бот in Training, always Master Bao. Not «напарник» (sounds like a teammate)."
+Room,Комната,Feminine. A private space joined by address or short code. Not «лобби» or «сервер».
+Host,Хост,Masculine. Whatever runs a Room. Not «сервер» (unless dedicated) or «владелец».
+Rollback,Откат,"Masculine. Netcode term, to be left in settings or explanations. Not «перемотка»."
+Spectator,Зритель,Masculine. A player whose fighter has been rung out and who watches the round. Not «призрак».
+Binding,Привязка,Feminine. A key or button assigned to an action; «Привязка клавиш» on the Controls tab. Conflicts: «Конфликт привязок».
+Aim assist,Помощь в прицеливании,Feminine. Gamepad setting for the idle stick. Not «автонаведение» or «захват цели» (a different term).
+Auntie Yaya,Тётушка Яя,Feminine. Transliterated fighter name with a warm «тётушка». Keep the nickname form fixed; it declines («у Тётушки Яи»).
+Bamboo Bend,Изгиб бамбука,Masculine. Literal and punchy for a name whose exact role (move or arena) is unclear; check context. Keep «бамбук».
+Bamboo Grove,Бамбуковая роща,Feminine. An Arena. Its Hazard is stalks you can cut.
+Bamboo Grove Shrine,Святилище Бамбуковой рощи,Neuter. The boar's bigger arena in Boss Rush. Not «храм».
+Belly Bounce,Пузатый отскок,"Masculine. Master Bao's Combo. Keeps the round, bouncy panda feel."
+Captain Salmon,Капитан Лосось,Masculine. The Bear. «Лосось» keeps a nautical joke; declines normally («Капитана Лосося»).
+Cheesy Scurry,Сырная беготня,Feminine. The Mouse's Signature; «cheesy» as both cheese and corny. Leaves a Сырная лужа.
+Claw Rake,Когти-грабли,Plural. A Combo name; the claws used like a rake. Keep the hyphen.
+Cloud Stair,Облачная лестница,Feminine. An Arena name.
+Coconut Storm,Кокосовый шторм,Masculine. A Twist: falling coconuts.
+Dojo,Додзё,"Neuter, indeclinable. The standard Russian form of the Japanese word. An Arena."
+Dragon Spine,Хребет дракона,Masculine. An Arena name.
+Earthquake,Землетрясение,Neuter. A Twist. Not the same as the Quake ring.
+Ember Links,Тлеющие линки,Plural. A golf-course Arena; «линки» is the golf term for a links course. Keep «Тлеющие» for embers.
+Frozen Pond,Ледяной пруд,Masculine. An Arena with thin ice as its Prop.
+Giant Boar,Гигантский кабан,Masculine. A Boss type; the first Boss is Old Bristle.
+Golden Peach,Золотой персик,Masculine. A Twist: a peach to grab.
+Gong of Fury,Гонг ярости,Masculine. Fixed phrase. Pairs with Ярость.
+Guitar Strum Combo,Гитарный перебор,Masculine. The Rabbit's Combo. Not «Комбо» in the name.
+Horn Hook,Рогатый хук,Masculine. A Combo name; alliterates.
+Hot Spring,Горячий источник,Masculine. An Arena; the buckets are its Props.
+Iron Horn,Железный рог,Masculine. A Club name (the Rhino's). Not «Горн».
+Jade,Нефритовые,Plural: Team Jade is «Нефритовые» (against «Красные»). As a colour or material use «нефритовый».
+Jade Rabbit,Нефритовая зайчиха,"Feminine. The Rabbit fighter, from the myth of the Jade Rabbit on the Moon. Agree verbs with her."
+Jade Server Shrine,Нефритовое серверное святилище,"Neuter. The Giant AI's arena, bigger than the others."
+"LAO-9000, the Giant AI","LAO-9000, Гигантский ИИ","Masculine. Keep «LAO-9000» in Latin; it is a name. Speaks in a calm, sarcastic male voice."
+Lady Lotus,Леди Лотос,Feminine. The Crane. «Лотос» keeps the flower link to Lotus Dance.
+Lantern Banks,Фонарные берега,Plural. An Arena name.
+Lantern Raft,Плот с фонарями,Masculine. An Arena; the crates are its Props.
+Lao Heffalump,Лао Слонопотам,Masculine. The Elephant; «Слонопотам» is the Russian Winnie-the-Pooh Heffalump. Declines («Лао Слонопотама»).
+Lily-Za,Лили-За,Transliterated fighter name; the pun on a lily and a girl's name is kept. Agree with the character's own gender; verify against the character.
+Master Bao,Мастер Бао,Masculine. The Panda and the Dummy in Training. Transliterated.
+Nibble Dash,Грызь-рывок,"Masculine. Xiao Shu's Combo, keeps the nibbling feel. Hyphenated."
+"Old Bristle, the Giant Boar","Старина Щетина, Гигантский Кабан","Masculine person with a feminine-looking name; decline as «Старины Щетины», but agree adjectives and verbs as masculine."
+One-Two Tail Kick,Хвостовой раз-два,Masculine. The Kangaroo's Combo name. The old Signature name «Tail Kick» is not used.
+Paw Swipe Flurry,Лапный шквал,Masculine. A Combo name; «Шквал» for flurry. Not the same as the Pouch Punch's jabs.
+"Ping, Pong, Smash","Пинг, Понг, Смэш",Masculine. The Frog's Combo. Keep the commas and capital letters.
+"Poke, Poke, Prance","Тык, тык, скок","Masculine. Princess Sparkle's Combo; short rhythmic words for horn thrusts, then a prance."
+Princess Sparkle,Принцесса Искорка,"Feminine. The unicorn, a Secret Fighter. Declines («Принцессы Искорки»)."
+Red,Красные,Plural. Team Red; «Команда «Красные»» if needed. Pairs with «Нефритовые». Don't translate as «Красная» alone.
+Roo-Roo,Ру-Ру,"Transliterated Kangaroo name, kept short and bouncy. Agree with the character's gender."
+Staff Twirl,Вертушка посохом,Feminine. The Monkey's Combo.
+Tea House Roof,Крыша чайного домика,Feminine. An Arena; the loose tiles are its Props.
+Tig-Hu,Тиг-Ху,"Masculine. The Tiger. Transliterated, with the hyphen."
+Trunk Whip,Хлёст хоботом,Masculine. The Elephant's Combo.
+Umbrella Scolding,Зонтичная взбучка,Feminine. The Duck's scolding whack on landing. Keeps the scolding tone.
+Volcano Rim,Кромка вулкана,Feminine. An Arena; the boulders are its Props. Not the arena «край» to avoid confusion with the rim.
+Waterfall Run,Водопадный забег,Masculine. An Arena name.
+Wing Fan,Крыло-веер,"Neuter. The Crane's Combo, a wing used as a fan."
+Xiao Shu,Сяо Шу,Masculine. The Mouse. Transliterated; Chinese «little mouse».
+Xiao Wukong,Сяо Укун,"Masculine. The Monkey, after the Monkey King (Сунь Укун)."
+Zen Garden,Сад дзен,Masculine. An Arena; the sacred stone is its Prop.

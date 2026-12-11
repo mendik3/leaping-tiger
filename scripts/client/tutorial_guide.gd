@@ -86,29 +86,39 @@ func _complete() -> void:
 	praise = Rules.TUTORIAL_PRAISE_TIME
 
 
+## Who speaks, before each lesson's line (TutorialDialogue shows it as a
+## heading instead). Not translated: the lines after it are.
+const PREFIX := "MASTER BAO  ·  "
+
+
 func message() -> String:
+	return PREFIX + _line()
+
+
+## The lesson's line in the player's language.
+func _line() -> String:
 	if praise > 0.0:
-		return "MASTER BAO  ·  Well done!"
+		return tr("Well done!")
 	match step:
 		Lesson.MOVE:
-			return "MASTER BAO  ·  Move with %s and aim with %s.  (%d / %d m)" % [InputPrompts.label("move"), InputPrompts.label("aim"), mini(int(distance), int(Rules.TUTORIAL_WALK)), int(Rules.TUTORIAL_WALK)]
+			return tr("Move with %s and aim with %s.  (%d / %d m)") % [InputPrompts.label("move"), InputPrompts.label("aim"), mini(int(distance), int(Rules.TUTORIAL_WALK)), int(Rules.TUTORIAL_WALK)]
 		Lesson.COMBO:
-			return "MASTER BAO  ·  Tap %s three times in rhythm for a Combo. The last hit knocks foes back." % InputPrompts.labels("swing")
+			return tr("Tap %s three times in rhythm for a Combo. The last hit knocks foes back.") % InputPrompts.labels("swing")
 		Lesson.SWING:
-			return "MASTER BAO  ·  Hold %s to charge a Swing, aim, then release. Longer charges hit harder." % InputPrompts.labels("swing")
+			return tr("Hold %s to charge a Swing, aim, then release. Longer charges hit harder.") % InputPrompts.labels("swing")
 		Lesson.SPIN:
-			return "MASTER BAO  ·  Hold %s until fully charged, then release for a Spin that hits all around you." % InputPrompts.labels("swing")
+			return tr("Hold %s until fully charged, then release for a Spin that hits all around you.") % InputPrompts.labels("swing")
 		Lesson.FLASH_CUT:
-			return "MASTER BAO  ·  Hold %s to full charge; keep holding and press %s to Flash Cut along your aim. Watch the edge!" % [InputPrompts.labels("swing"), InputPrompts.labels("dodge")]
+			return tr("Hold %s to full charge; keep holding and press %s to Flash Cut along your aim. Watch the edge!") % [InputPrompts.labels("swing"), InputPrompts.labels("dodge")]
 		Lesson.SIGNATURE:
-			return "MASTER BAO  ·  Press %s for your Signature! Tig-Hu bounces towards where you're aiming. Each fighter has their own unique Signature; you can see its cooldown at the bottom of the screen." % InputPrompts.labels("signature")
+			return tr("Press %s for your Signature! Tig-Hu bounces towards where you're aiming. Each fighter has their own unique Signature; you can see its cooldown at the bottom of the screen.") % InputPrompts.labels("signature")
 		Lesson.DODGE:
-			return "MASTER BAO  ·  Dodge with %s to avoid attacks.  (%d / %d)" % [InputPrompts.labels("dodge"), count, Rules.TUTORIAL_REPEATS]
+			return tr("Dodge with %s to avoid attacks.  (%d / %d)") % [InputPrompts.labels("dodge"), count, Rules.TUTORIAL_REPEATS]
 		Lesson.PARRY:
-			return "MASTER BAO  ·  Come close and tap %s just before my Swing lands. A Parry knocks the attacker back and briefly stuns them.  (%d / %d)" % [InputPrompts.labels("parry"), count, Rules.TUTORIAL_REPEATS]
+			return tr("Come close and tap %s just before my Swing lands. A Parry knocks the attacker back and briefly stuns them.  (%d / %d)") % [InputPrompts.labels("parry"), count, Rules.TUTORIAL_REPEATS]
 		Lesson.HIT:
-			return "MASTER BAO  ·  Hit me! Hits drain Balance and send fighters flying. Knock opponents off the Arena to win a Round."
+			return tr("Hit me! Hits drain Balance and send fighters flying. Knock opponents off the Arena to win a Round.")
 		Lesson.RECOVERY:
-			return "MASTER BAO  ·  Let me hit you, then press %s while airborne. Recovery sends you toward the centre of the arena. You get one per airtime; being hit at zero Balance prevents it." % InputPrompts.labels("dodge")
+			return tr("Let me hit you, then press %s while airborne. Recovery sends you toward the centre of the arena. You get one per airtime; being hit at zero Balance prevents it.") % InputPrompts.labels("dodge")
 		_:
-			return "MASTER BAO  ·  Lesson complete! At zero Balance the next hit is a Smash. First to 3 Rounds wins; practise here or open %s to leave." % InputPrompts.label("pause")
+			return tr("Lesson complete! At zero Balance the next hit is a Smash. First to 3 Rounds wins; practise here or open %s to leave.") % InputPrompts.label("pause")

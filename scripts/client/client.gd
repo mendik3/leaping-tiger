@@ -34,7 +34,7 @@ const HORN_GLINT_TIME := 0.18
 ## Seconds of rear-up the Horn Beam's charge cue (sfx/unicorn_beam_charge) is
 ## built for: it starts this minus her windup in, so it ends as the beam fires.
 const BEAM_CHARGE_CUE := 0.55
-const ROOM_RULE :="Share the code with friends: 2–4 players"  ## under the Room's title
+const ROOM_RULE :="Share the code with friends: 2–4 players"  ## under the Room's title # l10n
 const CAMERA_POS := Vector3(0, 17, 13)
 const CAMERA_LOOK := Vector3(0, 0, 0.5)
 const GONG_CAMERA_POS := Vector3(0, 27, 21)
@@ -89,6 +89,9 @@ const VICTORY_CAM_EASE := 0.9
 const VICTORY_TURN := 0.45  ## the winner turns to face the camera this far off square, so its moves read in profile
 
 var opts: Dictionary = {}
+## Set just before the client rebuilds itself for a new language (L10n): the
+## rebuilt client skips the title and opens the Settings where the picker is.
+static var reopen_settings := false
 var is_bot: bool = false
 
 var slot_colors: Array[Color] = UiStyle.SLOT_COLORS  ## the player slots' colours (UiStyle owns the palette)
@@ -375,7 +378,14 @@ func _ready() -> void:
 			_create_room(_main_menu.player_name(), _flow.address)  # --create: a new Room on a dedicated server
 		return
 	# --connect HOST: straight to the Play menu; --menu-screenshot: to the main menu.
-	if opts.has("connect"):
+	if reopen_settings:
+		# Rebuilt for a new language: back where the player chose it.
+		reopen_settings = false
+		_title.skip()
+		_show("menu")
+		_open_settings(false)
+		_settings_menu.call("_select_tab", 2)
+	elif opts.has("connect"):
 		_show("menu")
 		_main_menu.show_page("play")
 	elif opts.has("menu-screenshot"):
@@ -475,7 +485,7 @@ func _on_flow_failed(text: String) -> void:
 
 
 func _on_server_disconnected() -> void:
-	_leave_to_menu("Lost connection to the server.")
+	_leave_to_menu(tr("Lost connection to the server."))
 	_bot_exit(1, "server disconnected")
 
 
@@ -483,7 +493,7 @@ func _on_error(text: String) -> void:
 	if room.is_empty():
 		_flow.leave()
 		_show("menu")
-	_main_menu.set_status(text)
+	_main_menu.set_status(tr(text))  # the host sends English; each player reads it in their language
 	print("[client] server says: %s" % text)
 
 
@@ -568,15 +578,15 @@ func _on_room_state(data: Dictionary) -> void:
 
 func _refresh_lobby() -> void:
 	var training := _training_on()
-	_lobby_title.text = "Training" if training else "Room  %s" % room["code"]
+	_lobby_title.text = tr("Training") if training else tr("Room  %s") % room["code"]
 	_lobby_seal.glyph = "练" if training else "房"
-	_lobby_rule.caption = "Pick your fighter, and what Master Bao should do" if training else ROOM_RULE
+	_lobby_rule.caption = tr("Pick your fighter, and what Master Bao should do") if training else tr(ROOM_RULE)
 	_lobby_seal.queue_redraw()
 	_lobby_rule.queue_redraw()
 	var lines: Array[String] = []
 	for p in room["players"]:
-		var you := "  (you)" if int(p["id"]) == my_id else ""
-		lines.append("•  %s — %s%s" % [p["name"], Rules.title_of(String(p["animal"])), you])
+		var you := tr("  (you)") if int(p["id"]) == my_id else ""
+		lines.append("•  %s — %s%s" % [p["name"], L10n.fighter_title(String(p["animal"])), you])
 	_lobby_players.text = "\n".join(lines)
 	_roster.set_players(room["players"], my_id, _teams_on(), _chip_colors())
 	_refresh_room_buttons()
@@ -601,9 +611,15 @@ func _refresh_lobby() -> void:
 	var course := String(room.get("mode", "")) in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH]  # one may play alone
 	var ready := count >= (1 if course else Rules.MIN_PLAYERS) and _teams_ready()
 	_start_button.disabled = not ready
-	_start_button.text = ("Train  ▶" if training else "Start match  ▶") if ready else (
-		"Both teams need a fighter" if count >= Rules.MIN_PLAYERS else "Waiting for players…")
+	_start_button.text = _forward(tr("Train") if training else tr("Start match")) if ready else (
+		tr("Both teams need a fighter") if count >= Rules.MIN_PLAYERS else tr("Waiting for players…"))
 	_set_start_pulse(ready)
+
+
+## A "go on" label with its arrow pointing the way the language reads
+## ("Start match  ▶", or the arrow on the left in Hebrew).
+func _forward(text: String) -> String:
+	return text + ("  ◀" if L10n.is_rtl() else "  ▶")
 
 
 func _chip_colors() -> Dictionary:
@@ -774,12 +790,12 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			var raged_just_now := String(_boss_banner[1]) == "怒" and LookTime.now() - _boss_floor_at < BOSS_FLOOR_BANNER
 			if not raged_just_now:  # the Rage's banner stays up
 				_boss_floor_at = LookTime.now()
-				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" else ["THE RIM CRUMBLES", "崩"]
+				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" else [tr("THE RIM CRUMBLES"), "崩"]
 			_sfx.play("sudden_death")
 			_shake = maxf(_shake, 0.35)
 		"boar_rage":
 			_boss_floor_at = LookTime.now()
-			_boss_banner = ["OLD BRISTLE IS ENRAGED", "怒"]
+			_boss_banner = [tr("OLD BRISTLE IS ENRAGED"), "怒"]
 		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit":
 			if bool(ev.get("smash", false)):
 				_smash_fx(int(ev["id"]), data)
@@ -904,7 +920,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 				_shake = maxf(_shake, 0.15)
 		"twist":
 			var k := String(ev["k"])
-			_twist_title = String(Rules.TWISTS.get(k, {}).get("title", k)).to_upper() + "!"
+			_twist_title = tr(String(Rules.TWISTS.get(k, {}).get("title", k))).to_upper() + "!"
 			_twist_cue.play(k, _twist_title)  # its own look replaces the plain banner
 			_sfx.play("twist_" + k if _sfx.has("twist_" + k) else "twist")
 		"twist_fx":
@@ -1115,7 +1131,7 @@ func _combo_hit_fx(ev: Dictionary) -> void:
 	if fin:
 		_fx.ring(at - Vector3(0, 0.4, 0), Color(tint, 0.7), 1.2, 0.22, 0.07)
 	if n >= 2:
-		var text := "%d" % n if not fin else "%d  %s" % [n, String(Rules.combo(_animal_of(by)).get("name", ""))]
+		var text := "%d" % n if not fin else "%d  %s" % [n, tr(String(Rules.combo(_animal_of(by)).get("name", "")))]
 		_combo_count(view, text, tint, fin)
 
 
@@ -2726,7 +2742,7 @@ func _make_view(id: int) -> Node3D:
 		root.add_child(TeamStyle.make_ring(float(Rules.archetype(Rules.archetype_of(_animal_of(id)))["radius"]), _team_of(id)))
 	var tag := NameTag.new()
 	root.add_child(tag)
-	tag.setup(_tag_name(id), Rules.title_of(_animal_of(id)), color, float(root.get_meta("head_top")), _slot_of(id))
+	tag.setup(_tag_name(id), L10n.fighter_title(_animal_of(id)), color, float(root.get_meta("head_top")), _slot_of(id))
 	tag.visible = _director == null  # a trailer shot shows no name tags
 	_world.add_child(root)
 	return root
@@ -4541,6 +4557,12 @@ func _show(screen: String) -> void:
 
 ## A setting changed (GameSettings): the few that need more than a read.
 func _on_setting_changed(key: String) -> void:
+	if key == "gameplay/language" and _screen in ["title", "menu", "credits"] and not in_match and room.is_empty():
+		# Every screen is built in code with its text translated then: build them
+		# all again in the new language (no Room or Match to lose here).
+		reopen_settings = true
+		get_tree().reload_current_scene.call_deferred()
+		return
 	if key == "controls/bindings":
 		GameSettings.current().bindings.apply_to_input_map()
 		InputPrompts.bindings_changed()
@@ -4717,9 +4739,9 @@ func _build_ui() -> void:
 	var lbox := _centered_box(layer)
 	_lobby = lbox.get_parent().get_parent() as Control
 	_lobby.theme = UiStyle.panel_theme()
-	_lobby_title = _title_row(lbox, "Room", 46, "房")
+	_lobby_title = _title_row(lbox, tr("Room"), 46, "房")
 	_lobby_seal = _lobby_title.get_parent().get_child(0) as Ornament
-	_lobby_rule = Ornament.new("", ROOM_RULE)
+	_lobby_rule = Ornament.new("", tr(ROOM_RULE))
 	lbox.add_child(_lobby_rule)
 	# Two columns: the room's players and settings, and the fighter select.
 	var columns := HBoxContainer.new()
@@ -4749,13 +4771,13 @@ func _build_ui() -> void:
 		_sfx.play("unlock_sparkle")
 		_sfx.play("%s_unlock" % a))
 	lbox = side
-	_caption(lbox, "In the room")
+	_caption(lbox, tr("In the room"))
 	_lobby_players = _label(lbox, "", 21)
 	_lobby_players.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_lobby_players.visible = false  # replaced by the roster; kept for its text
 	_build_room_extras(lbox)
 	lbox.add_child(Ornament.new())
-	_caption(lbox, "Settings")
+	_caption(lbox, tr("Settings"))
 	var format := HBoxContainer.new()
 	format.add_theme_constant_override("separation", 6)
 	format.add_child(_mode_picker)
@@ -4783,8 +4805,8 @@ func _build_ui() -> void:
 	lbox.add_child(foot)
 	var leave := Button.new()
 	_leave_button = leave
-	leave.text = "← Leave"
-	leave.tooltip_text = "Leave the Room"
+	leave.text = ("→ " if L10n.is_rtl() else "← ") + tr("Leave")  # the arrow points back in either direction
+	leave.tooltip_text = tr("Leave the Room")
 	leave.custom_minimum_size = Vector2(0, 78)
 	leave.pressed.connect(func() -> void: _leave_to_menu(""))
 	UiStyle.style_quiet_button(leave)
@@ -4967,26 +4989,27 @@ func _update_hud() -> void:
 	_course_score.visible = battle_golf
 	var twist := ""
 	if battle_golf:
-		twist = "Race to the cup"
+		twist = tr("Race to the cup")
 		var strokes: Dictionary = course["strokes"]
 		var time_left := ceili(maxf(0.0, Rules.GOLF_FU_TIME_LIMIT - ft))
-		_course_score.text = "%d shots  ·  %ds left" % [int(strokes.get(my_id, 0)), time_left]
+		_course_score.text = tr("%d shots  ·  %ds left") % [int(strokes.get(my_id, 0)), time_left]
 		if ringouts.has(my_id):
 			var remaining := ceili(maxf(0.0, Rules.GOLF_FU_RESPAWN_TIME - (ft - float(ringouts[my_id]))))
-			_course_score.text += "  ·  Back in %d" % remaining
+			_course_score.text += tr("  ·  Back in %d") % remaining
 	elif golf:
 		var score: Array = latest.get("tws", [0, 0])
-		twist = "Red %d   ·   Jade %d" % [int(score[0]), int(score[1])]
+		twist = tr("Red %d   ·   Jade %d") % [int(score[0]), int(score[1])]
 		if ringouts.has(my_id):
 			var back := ceili(maxf(0.0, Rules.GONG_RESPAWN_TIME - (ft - float(ringouts[my_id]))))
-			twist += "   ·   Back in %d" % back
+			twist += tr("   ·   Back in %d") % back
 	elif _twists.kind != "":
-		twist = "%s  %ds" % [Rules.TWISTS[_twists.kind]["title"], ceili(_twists.time_left)]
+		twist = "%s  %ds" % [tr(String(Rules.TWISTS[_twists.kind]["title"])), ceili(_twists.time_left)]
 	var arena_title := "Gong Golf" if golf else String(Rules.ARENAS.get(_arena_id, {"title": "Dojo"})["title"])
 	if battle_golf:
 		arena_title = String(Rules.GOLF_FU_COURSES[_arena_id]["title"])
 	elif not boss.is_empty():
 		arena_title = String(Rules.boss_of_arena(_arena_id).get("arena_title", arena_title))
+	arena_title = tr(arena_title)
 	var pitch := _hazard as GongGolf if golf and not battle_golf else null
 	var shown_secs := int(ft)
 	if pitch != null:
@@ -4997,7 +5020,7 @@ func _update_hud() -> void:
 		_ai_speech.visible = false
 	match ph:
 		RoundSim.Phase.COUNTDOWN when bool(latest.get("pr", false)):
-			_banner.show_round("TRAINING", "练", "Nobody wins: whoever is rung out stands again", ceili(Rules.COUNTDOWN - pt))
+			_banner.show_round(tr("TRAINING"), "练", tr("Nobody wins: whoever is rung out stands again"), ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "ai":
 			# Its speech first (the countdown waits for it), then the usual banner.
 			var cd := float(latest.get("cd", Rules.COUNTDOWN))
@@ -5009,29 +5032,29 @@ func _update_hud() -> void:
 					_queue_boss_shot("speech_shot")
 			else:
 				_ai_speech.visible = false
-				_banner.show_round("BOSS RUSH", "机", "Slip through its gaps, Parry the shot locked on you, strike when it overheats!",
+				_banner.show_round(tr("BOSS RUSH"), "机", tr("Slip through its gaps, Parry the shot locked on you, strike when it overheats!"),
 					ceili(cd - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty():
-			_banner.show_round("BOSS RUSH", "猪", "Bait its charge into a stump, then strike while it is stunned!",
+			_banner.show_round(tr("BOSS RUSH"), "猪", tr("Bait its charge into a stump, then strike while it is stunned!"),
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when golf:
-			_banner.show_round("GONG GOLF", "锣", "Ring the other team's gong. Most gongs in %d minutes wins." \
+			_banner.show_round(tr("GONG GOLF"), "锣", tr("Ring the other team's gong. Most gongs in %d minutes wins.") \
 				% roundi(Rules.GONG_MATCH_TIME / 60.0), ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when battle_golf:
-			_banner.show_round(arena_title.to_upper(), UiStyle.numeral(rn), "Race to the cup. Shove rivals off.", ceili(Rules.COUNTDOWN - pt))
+			_banner.show_round(arena_title.to_upper(), UiStyle.numeral(rn), tr("Race to the cup. Shove rivals off."), ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN:
 			var point := _match_point()
 			var final := point.size() >= 2
-			_banner.show_round("FINAL ROUND" if final else "ROUND %d" % rn, "决" if final else UiStyle.numeral(rn),
-				"Match point: %s" % point[0] if point.size() == 1 else "", ceili(Rules.COUNTDOWN - pt))
+			_banner.show_round(tr("FINAL ROUND") if final else tr("ROUND %d") % rn, "决" if final else UiStyle.numeral(rn),
+				tr("Match point: %s") % point[0] if point.size() == 1 else "", ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.FIGHT when pitch != null:
 			if pitch.celebrate > 0.0 and pitch.kicker != Rules.NO_TEAM:
 				var scorer := 1 - pitch.kicker
-				_banner.show_result(TeamStyle.team_name(scorer), TeamStyle.color(scorer), "rings the gong!", "锣", false)
+				_banner.show_result(TeamStyle.team_name(scorer), TeamStyle.color(scorer), tr("rings the gong!"), "锣", false)
 			elif pitch.kickoff > 0.0:
-				_banner.show_round("KICKOFF", "锣", "Red %d  ·  Jade %d" % [int(pitch.score[0]), int(pitch.score[1])], 0)
+				_banner.show_round(tr("KICKOFF"), "锣", tr("Red %d  ·  Jade %d") % [int(pitch.score[0]), int(pitch.score[1])], 0)
 			elif bool(latest["sd"]) and pitch.match_clock - Rules.GONG_MATCH_TIME < 2.0:
-				_banner.show_sudden_death("GOLDEN GONG", "锣")
+				_banner.show_sudden_death(tr("GOLDEN GONG"), "锣")
 			else:
 				_banner.clear()
 		RoundSim.Phase.FIGHT when LookTime.now() - _boss_floor_at < BOSS_FLOOR_BANNER:
@@ -5047,38 +5070,38 @@ func _update_hud() -> void:
 			for id in winners:
 				names.append(_tag_name(int(id)))
 			var hole_winner := int(latest["w"])
-			var result := "wins the hole" if bool(course["holed"]) else "wins by finishing closest"
+			var result := tr("wins the hole") if bool(course["holed"]) else tr("wins by finishing closest")
 			if names.size() == 1:
-				result = "wins the course"
+				result = tr("wins the course")
 			elif names.size() > 1:
-				result = "tie for first"
+				result = tr("tie for first")
 			_banner.show_result(" & ".join(names) if not names.is_empty() else _tag_name(hole_winner), UiStyle.GOLD_LIGHT,
 				result, "胜", not winners.is_empty(), _course_totals(course))
 		RoundSim.Phase.OVER when not boss.is_empty():
-			var boss_name := String(Rules.boss(String(boss[0])).get("short", "Boss"))
+			var boss_name := tr(String(Rules.boss(String(boss[0])).get("short", "Boss")))
 			if int(latest["w"]) != RoundSim.NO_WINNER:
-				_banner.show_result("The %s" % boss_name, UiStyle.GOLD_LIGHT, "is defeated!", "胜", true,
-					"The whole team wins")
+				_banner.show_result(tr("The %s") % boss_name, UiStyle.GOLD_LIGHT, tr("is defeated!"), "胜", true,
+					tr("The whole team wins"))
 			else:
-				_banner.show_result("The %s" % boss_name, UiStyle.LACQUER_HOT, "wins this time", "败", true,
-					"The team's Stocks are spent")
+				_banner.show_result(tr("The %s") % boss_name, UiStyle.LACQUER_HOT, tr("wins this time"), "败", true,
+					tr("The team's Stocks are spent"))
 		RoundSim.Phase.OVER:
 			var mt := int(latest.get("mt", Rules.NO_TEAM))
 			var wt := int(latest.get("wt", Rules.NO_TEAM))
 			if mt != Rules.NO_TEAM:
-				_banner.show_result(TeamStyle.team_name(mt), TeamStyle.color(mt), "wins the match!", "冠", true,
+				_banner.show_result(TeamStyle.team_name(mt), TeamStyle.color(mt), tr("wins the match!"), "冠", true,
 					_scoreline_pretty())
 			elif int(latest["mw"]) != RoundSim.NO_WINNER:
 				var mw := int(latest["mw"])
-				_banner.show_result(_tag_name(mw), _color_of(mw), "wins the match!", "冠", true, _scoreline_pretty())
+				_banner.show_result(_tag_name(mw), _color_of(mw), tr("wins the match!"), "冠", true, _scoreline_pretty())
 			elif bool(latest["d"]):
-				_banner.show_result("", Color.WHITE, "Draw! The Round replays", "平", false)
+				_banner.show_result("", Color.WHITE, tr("Draw! The Round replays"), "平", false)
 			elif wt != Rules.NO_TEAM:
 				_banner.show_result(TeamStyle.team_name(wt), TeamStyle.color(wt),
-					"scores!" if golf else "wins the round", "胜", false)
+					tr("scores!") if golf else tr("wins the round"), "胜", false)
 			else:
 				var w := int(latest["w"])
-				_banner.show_result(_tag_name(w), _color_of(w), "wins the round", "胜", false)
+				_banner.show_result(_tag_name(w), _color_of(w), tr("wins the round"), "胜", false)
 	_update_name_tags()
 	_maybe_text_shot(ph, ft, rn)
 	_sig_icon.visible = me != null and not me.signature().is_empty() and _director == null
@@ -5092,8 +5115,8 @@ func _update_hud() -> void:
 	_cut_hint.visible = _charge_bar.visible and me.charge >= Rules.FULL_CHARGE
 	if _cut_hint.visible:
 		var ready := me.dodge_cooldown <= 0.0
-		_cut_hint.text = "%s  ·  FLASH CUT" % InputPrompts.label("dodge").to_upper() if ready \
-			else "FLASH CUT  %.1fs" % me.dodge_cooldown
+		_cut_hint.text = tr("%s  ·  FLASH CUT") % InputPrompts.label("dodge").to_upper() if ready \
+			else tr("FLASH CUT  %.1fs") % me.dodge_cooldown
 		_cut_hint.modulate = Color(1, 1, 1, 0.75 + 0.25 * sin(_match_time * 14.0)) if ready else Color(1, 1, 1, 0.5)
 	elif _charge_bar.visible:
 		var charge_time := me.stat("charge_time")
@@ -5103,12 +5126,12 @@ func _update_hud() -> void:
 		var sweet := Rules.projectile_ready(me.charge, charge_time)
 		_projectile_mark.color = Color("c7ffe6") if sweet else Color("4bbb99")
 		_cut_hint.visible = sweet
-		_cut_hint.text = "Release  ·  %s" % ChargeProjectileFx.title(me.animal)
+		_cut_hint.text = tr("Release  ·  %s") % tr(ChargeProjectileFx.title(me.animal))
 		_cut_hint.modulate = Color.WHITE
 	if me != null and me.state == Fighter.State.LEDGE:
 		_cut_hint.visible = true
-		var prompt := "RELEASE, THEN PRESS" if me.prev_dodge else "PRESS"
-		_cut_hint.text = "%s %s TO CLIMB  ·  %.1fs" % [prompt, InputPrompts.label("dodge").to_upper(),
+		var climb := tr("RELEASE, THEN PRESS %s TO CLIMB  ·  %.1fs") if me.prev_dodge else tr("PRESS %s TO CLIMB  ·  %.1fs")
+		_cut_hint.text = climb % [InputPrompts.label("dodge").to_upper(),
 			maxf(0.0, Rules.LEDGE_HANG_TIME - me.state_time)]
 		_cut_hint.modulate = Color.WHITE
 
@@ -5144,7 +5167,11 @@ func _maybe_text_shot(ph: int, ft: float, rn: int) -> void:
 ## " (bot)" a Bot's carries (its name is already its fighter's title).
 func _tag_name(id: int) -> String:
 	var n := _name_of(id)
-	return n.trim_suffix(" (bot)") if bool(_player(id).get("bot", false)) else n
+	if not bool(_player(id).get("bot", false)):
+		return n
+	n = n.trim_suffix(" (bot)")
+	# A Bot is named after its fighter (in English, by the host): shown in the player's language.
+	return L10n.fighter_title(_animal_of(id)) if n == Rules.title_of(_animal_of(id)) else n
 
 
 ## The sides one Round win from the Match (names), from the Room's tally.
@@ -5231,16 +5258,16 @@ func _update_name_tags() -> void:
 ## the player's bindings (InputPrompts).
 func _refresh_prompts() -> void:
 	_prompt_revision = InputPrompts.revision
-	var entries := PackedStringArray([_key_help(InputPrompts.label("move"), "move")])
+	var entries := PackedStringArray([_key_help(InputPrompts.label("move"), tr("move"))])
 	if InputPrompts.gamepad:
-		entries.append(_key_help(InputPrompts.label("aim"), "aim"))
+		entries.append(_key_help(InputPrompts.label("aim"), tr("aim")))
 	entries.append_array([
-		_key_help("hold %s" % InputPrompts.labels("swing"), "charge a Swing, release to hit"),
-		_key_help(InputPrompts.labels("dodge"), "Dodge"),
-		_key_help(InputPrompts.labels("parry"), "Parry"),
-		_key_help(InputPrompts.labels("signature"), "Signature"),
-		_key_help(InputPrompts.label("sprint"), "Sprint"),
-		_key_help(InputPrompts.label("pause"), "menu")])
+		_key_help(tr("hold %s") % InputPrompts.labels("swing"), tr("charge a Swing, release to hit")),
+		_key_help(InputPrompts.labels("dodge"), tr("Dodge")),
+		_key_help(InputPrompts.labels("parry"), tr("Parry")),
+		_key_help(InputPrompts.labels("signature"), tr("Signature")),
+		_key_help(InputPrompts.label("sprint"), tr("Sprint")),
+		_key_help(InputPrompts.label("pause"), tr("menu"))])
 	_help.text = "[center]%s[/center]" % "   ·   ".join(entries)
 
 
@@ -5460,8 +5487,8 @@ func _build_room_extras(parent: Control) -> void:
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_add_bot_button = Button.new()
-	_add_bot_button.text = "+ Add bot"
-	_add_bot_button.tooltip_text = "A computer fighter joins the Room"
+	_add_bot_button.text = tr("+ Add bot")
+	_add_bot_button.tooltip_text = tr("A computer fighter joins the Room")
 	_add_bot_button.pressed.connect(func() -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.add_bot())
@@ -5469,8 +5496,8 @@ func _build_room_extras(parent: Control) -> void:
 	_juicy(_add_bot_button)
 	row.add_child(_add_bot_button)
 	_remove_bot_button = Button.new()
-	_remove_bot_button.text = "− Remove bot"
-	_remove_bot_button.tooltip_text = "The last bot added leaves"
+	_remove_bot_button.text = tr("− Remove bot")
+	_remove_bot_button.tooltip_text = tr("The last bot added leaves")
 	_remove_bot_button.pressed.connect(func() -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.remove_bot())
@@ -5478,7 +5505,7 @@ func _build_room_extras(parent: Control) -> void:
 	_juicy(_remove_bot_button)
 	row.add_child(_remove_bot_button)
 	_dummy_button = Button.new()
-	_dummy_button.tooltip_text = "What the training dummy does: click to change"
+	_dummy_button.tooltip_text = tr("What the training dummy does: click to change")
 	_dummy_button.pressed.connect(func() -> void:
 		_sfx.play("ui_click", -3.0)
 		var modes := Rules.DUMMY_MODES
@@ -5489,25 +5516,25 @@ func _build_room_extras(parent: Control) -> void:
 	row.add_child(_dummy_button)
 	_mode_picker = OptionButton.new()
 	_mode_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_mode_picker.tooltip_text = "Match mode"
-	for title in ["Free-for-all", "Teams 2v2", "Gong Golf", "Golf-Fu", "Boss Rush"]:
-		_mode_picker.add_item(title)
+	_mode_picker.tooltip_text = tr("Match mode")
+	for title in ["Free-for-all", "Teams 2v2", "Gong Golf", "Golf-Fu", "Boss Rush"]:  # l10n
+		_mode_picker.add_item(tr(title))
 	_mode_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_mode(Rules.MATCH_MODES[index]))
 	_style_small_quiet(_mode_picker)
 	_boss_picker = OptionButton.new()
-	_boss_picker.tooltip_text = "The Boss to take on"
+	_boss_picker.tooltip_text = tr("The Boss to take on")
 	for b: String in Rules.BOSS_ORDER:
-		_boss_picker.add_item(String(Rules.boss(b)["short"]))
+		_boss_picker.add_item(tr(String(Rules.boss(b)["short"])))
 	_boss_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_boss(Rules.BOSS_ORDER[index]))
 	_style_small_quiet(_boss_picker)
 	_stock_picker = OptionButton.new()
-	_stock_picker.tooltip_text = "Stocks each fighter starts with every Round"
+	_stock_picker.tooltip_text = tr("Stocks each fighter starts with every Round")
 	for count in range(Rules.MIN_STOCKS, Rules.MAX_STOCKS + 1):
-		_stock_picker.add_item("%d %s" % [count, "Stock" if count == 1 else "Stocks"], count)
+		_stock_picker.add_item(tr_n("%d Stock", "%d Stocks", count) % count, count)
 	_stock_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_stocks(_stock_picker.get_item_id(index)))
@@ -5554,7 +5581,7 @@ func _refresh_room_buttons() -> void:
 	_arena_select.visible = not golf and not boss
 	_dummy_button.visible = training
 	if training:
-		_dummy_button.text = "Dummy:  %s" % String(Rules.DUMMY_MODE_TITLES.get(String(room.get("dummy", "")), "?"))
+		_dummy_button.text = tr("Dummy:  %s") % tr(String(Rules.DUMMY_MODE_TITLES.get(String(room.get("dummy", "")), "?")))
 	var players: Array = room.get("players", [])
 	var bots := players.filter(func(p: Dictionary) -> bool: return bool(p.get("bot", false))).size()
 	_add_bot_button.disabled = players.size() >= Rules.MAX_PLAYERS

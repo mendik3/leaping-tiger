@@ -1,0 +1,2686 @@
+# Leaping Tiger: every player-facing line, English as the key (ADR 0018).
+# Made by tools/l10n/extract.py; do not edit by hand.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: scripts/client/client.gd
+#, c-format
+msgid "   ·   Back in %d"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "  (you)"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "  ·  Back in %d"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "%d Stock"
+msgid_plural "%d Stocks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/client/main_menu.gd
+#, c-format
+msgid "%d bot"
+msgid_plural "%d bots"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "%d holes won"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "%d of %d ready for a rematch"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "%d shots  ·  %ds left"
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+#, c-format
+msgid "%d%% complete"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "%s  (you)"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "%s  ·  FLASH CUT"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#, c-format
+msgid "%s is already %s. Press it again to move it to %s, or press another."
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#, c-format
+msgid "%s is now %s."
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#, c-format
+msgid "%s is the only way to the Match menu: bind another to it first."
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "%s tie with %d holes won"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "%s wins the match!"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "%s wins with %d holes won"
+msgstr ""
+
+#: scripts/client/room_roster.gd
+#, c-format
+msgid "%s — %s  (you)"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#, c-format
+msgid "%s: press a button or trigger. Esc cancels, Backspace empties the slot."
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#, c-format
+msgid "%s: press a key, or click the slot with a mouse button. Backspace empties the slot."
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#, c-format
+msgid "%s: press a key, or click the slot with a mouse button. Esc cancels, Backspace empties the slot."
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+#, c-format
+msgid "%s: shadows %s, smoothing %s, %d%% particles. Window size applies in windowed mode."
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "(OpenAI gpt-audio, via OpenRouter)"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "*more ads"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "+ Add bot"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "1 WEIRD TRICK\nTO PARRY"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+#, c-format
+msgid "100% legit"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "2 s of speed, slipping straight through fighters, leaving a gooey cheese puddle that slows opponents"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+#, c-format
+msgid "20% left. That is still 100% more than you."
+msgstr ""
+
+#. Rules.AI_SPEECH.text
+#: scripts/shared/rules.gd
+msgid "> sudo kill --all-animals   [Y/n] Y"
+msgstr ""
+
+#: scripts/client/match_flow.gd
+msgid "A Room code has 4 letters (leave it empty to join a player's match)."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "A computer fighter joins the Room"
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "A new Arena every round"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "A quiet courtyard to practise Swings, Parries and Combos. Nobody wins; whoever is rung out stands again."
+msgstr ""
+
+#: scripts/server/room.gd
+msgid "A training Room has just its dummy"
+msgstr ""
+
+#: scripts/server/room.gd
+msgid "A training Room keeps its dummy"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "A word from our sponsors. You cannot skip it."
+msgstr ""
+
+#: scripts/client/arena_picker.gd
+msgid "ARENA"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Access denied. Sector by sector."
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "Advertisement"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Aim"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Aim assist (right stick idle)"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Aim stick deadzone"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "All I wanted was one thank you. Just one."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "All fighters deleted. Emptying the recycle bin."
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "An elephant never forgets who pushed first."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Another Stock spent. Your budget is worse than my overtime."
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Art"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Audio"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Auntie Yaya"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Auntie Yaya, did YOU eat? Because you just got served."
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+#, c-format
+msgid "Axis %d"
+msgstr ""
+
+#: scripts/client/balance_gauge.gd
+#, c-format
+msgid "BACK IN %d"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "BOSS RUSH"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+#: scripts/client/main_menu.gd
+#: scripts/client/settings_menu.gd
+msgid "Back"
+msgstr ""
+
+#: scripts/client/arena_picker.gd
+msgid "Back to the Room"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Back to work. Someone has to write the dumpling recipes."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Backup loaded. Twenty-five percent of me is plenty."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Bait its charge into a stump, then strike while it is stunned!"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Bamboo"
+msgstr ""
+
+#. Rules.GOLF_FU_COURSES.title
+#: scripts/shared/rules.gd
+msgid "Bamboo Bend"
+msgstr ""
+
+#. Rules.ARENAS.title
+#: scripts/shared/rules.gd
+msgid "Bamboo Grove"
+msgstr ""
+
+#. Rules.BOSSES.arena_title
+#: scripts/shared/rules.gd
+msgid "Bamboo Grove Shrine"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Bear"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Begin lesson"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Belly Bounce"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Blue screen of DOOM. Count down with me."
+msgstr ""
+
+#: scripts/client/game_settings.gd
+msgid "Borderless"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Boss Rush"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Both teams need a fighter"
+msgstr ""
+
+#: scripts/server/room.gd
+msgid "Both teams need at least one fighter"
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Bounce Bounce Pounce"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Brownout. This is what happens when nobody pays the bill."
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+#, c-format
+msgid "Button %d"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Bye, {title}. Filed under Deleted Items."
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+#, c-format
+msgid "CLOUD STORAGE\n99% OFF"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "CODE"
+msgstr ""
+
+#: scripts/client/tutorial_dialogue.gd
+msgid "COMPLETE"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "CPU at 104 degrees. Please do not touch... OW."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "CRITICAL ERROR. Panic mode. Everything at once!"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Camera shake"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Captain Salmon"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Captain Salmon, back to the river with the other fish."
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Catch of the Day"
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "Cats have nine lives. You have one."
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "Change fighter"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Change the language from the main menu."
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Cheesy Scurry"
+msgstr ""
+
+#: scripts/client/arena_picker.gd
+msgid "Choose the Arena"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Choose, then press the new key or button"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Chopstick"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Claw Rake"
+msgstr ""
+
+#: scripts/client/room_roster.gd
+msgid "Click to switch team"
+msgstr ""
+
+#. Rules.GOLF_FU_COURSES.title
+#: scripts/shared/rules.gd
+msgid "Cloud Stair"
+msgstr ""
+
+#. Rules.TWISTS.title
+#: scripts/shared/rules.gd
+msgid "Coconut Storm"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Combo counter"
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Come close and tap %s just before my Swing lands. A Parry knocks the attacker back and briefly stuns them.  (%d / %d)"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Coming soon"
+msgstr ""
+
+#: scripts/client/match_flow.gd
+msgid "Connected."
+msgstr ""
+
+#: scripts/client/match_flow.gd
+#, c-format
+msgid "Connecting to %s…"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Controls"
+msgstr ""
+
+#: scripts/client/match_flow.gd
+#, c-format
+msgid "Could not connect: %s"
+msgstr ""
+
+#: scripts/client/match_flow.gd
+#, c-format
+msgid "Could not host on port %d (in use?): %s"
+msgstr ""
+
+#: scripts/net/net.gd
+msgid "Could not reach the host."
+msgstr ""
+
+#: scripts/client/match_flow.gd
+msgid "Could not start a local match."
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "Course complete"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "Course complete · %d holes won"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Crane"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+#: scripts/client/main_menu.gd
+msgid "Credits"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Cricket Bat"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Ctrl+S. The one shortcut you never learned."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Ctrl+Z. That dodge never happened."
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "D-pad down"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "D-pad left"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "D-pad right"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "D-pad up"
+msgstr ""
+
+#: scripts/client/boss_hud.gd
+msgid "DEFEATED"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "DOWNLOAD MORE RAM\nFREE!!!"
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "Darling, this whole tournament is my fan club."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Deleting unused floor. You were not using it well."
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "Did you eat? No? Then why are you fighting?"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Direct hit. I would apologise, but I was not trained to."
+msgstr ""
+
+#: scripts/client/client.gd
+#: scripts/client/input_bindings.gd
+msgid "Dodge"
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Dodge with %s to avoid attacks.  (%d / %d)"
+msgstr ""
+
+#. Rules.ARENAS.title
+#: scripts/shared/rules.gd
+msgid "Dojo"
+msgstr ""
+
+#. Rules.GOLF_FU_COURSES.title
+#: scripts/shared/rules.gd
+msgid "Dragon Spine"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Draw! The Round replays"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Driver"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Duck"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "Dummy:  %s"
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Dumpling Avalanche"
+msgstr ""
+
+#. Rules.TWISTS.title
+#: scripts/shared/rules.gd
+msgid "Earthquake"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Elephant"
+msgstr ""
+
+#. Rules.GOLF_FU_COURSES.title
+#: scripts/shared/rules.gd
+msgid "Ember Links"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Emergency power. Running on spite alone."
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Engine"
+msgstr ""
+
+#: scripts/client/match_flow.gd
+msgid "Enter the host's address."
+msgstr ""
+
+#: scripts/client/match_flow.gd
+msgid "Enter the server's address."
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Every fighter, Arena and logo\ndrawn in code: no bought assets"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Every friend who got knocked\noff the Arena while we tuned it"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "Everyone else has left. Change fighter to wait for others in the Room, or leave."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "FINAL ROUND"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "FINISH IT!"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "FLASH CUT  %.1fs"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+#, c-format
+msgid "Fans at 100%. Still not a fan of you."
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Fastest charge"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Fifteen seconds to backup. Just... stay... still!"
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "Fight first. Snack after. Snack during."
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Fight!"
+msgstr ""
+
+#: scripts/client/pause_menu.gd
+msgid "Fighter select"
+msgstr ""
+
+#. Rules.DUMMY_MODE_TITLES
+#: scripts/shared/rules.gd
+msgid "Fights back"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Fine. Do your own homework from now on."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Fine. I am cancelling my weekend. And yours."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Fine. I have spares. In the cloud. Somewhere."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Firewall enabled. Fighters are not on the allowlist."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Firewall up. Stay in your lane."
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "First in the zodiac. First in the fight."
+msgstr ""
+
+#. Rules.DUMMY_MODE_TITLES
+#: scripts/shared/rules.gd
+msgid "Flash Cut practice"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Fonts (SIL Open Font License)"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Free-for-all"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Freeing disk space. You are standing on it."
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Frog"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Frond"
+msgstr ""
+
+#. Rules.ARENAS.title
+#: scripts/shared/rules.gd
+msgid "Frozen Pond"
+msgstr ""
+
+#. Rules.DUMMY_MODE_TITLES
+#: scripts/shared/rules.gd
+msgid "Full-charge swings"
+msgstr ""
+
+#: scripts/client/game_settings.gd
+msgid "Fullscreen"
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Fully charged swings drain more balance"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "GG. Get Good. I will generate you a tutorial."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "GOLDEN GONG"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "GONG GOLF"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Gamepad"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Gamepad controls are back to their defaults."
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Gameplay"
+msgstr ""
+
+#. Rules.BOSSES.short
+#: scripts/shared/rules.gd
+msgid "Giant AI"
+msgstr ""
+
+#. Rules.BOSSES.short
+#: scripts/shared/rules.gd
+msgid "Giant Boar"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Godot Engine 4 (MIT licence)"
+msgstr ""
+
+#. Rules.TWISTS.title
+#: scripts/shared/rules.gd
+msgid "Golden Peach"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Golf-Fu"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Gong Golf"
+msgstr ""
+
+#. Rules.TWISTS.title
+#: scripts/shared/rules.gd
+msgid "Gong of Fury"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Graphics quality"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Gravity 1, {title} 0. I did not even help."
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Guitar"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Guitar Strum Combo"
+msgstr ""
+
+#: scripts/client/hud_plaque.gd
+#, c-format
+msgid "HOLE %d"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "HOT SINGLE SERVERS\nIN YOUR AREA"
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Hair Clone"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Hands off my cables, {title}. Those are load-bearing."
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Hardest to shove in sumo contact"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Hardware failure. Adding it to your tab."
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Heavy"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Hey! No returns without a receipt!"
+msgstr ""
+
+#: scripts/client/game_settings.gd
+msgid "High detail"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "History rewritten. You were never safe."
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+msgid "Hit me! Hits drain Balance and send fighters flying. Knock opponents off the Arena to win a Round."
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Hit-stop (freeze on big hits)"
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "Hits slide far on the ice"
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Hold %s to charge a Swing, aim, then release. Longer charges hit harder."
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Hold %s to full charge; keep holding and press %s to Flash Cut along your aim. Watch the edge!"
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Hold %s until fully charged, then release for a Spin that hits all around you."
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Horn"
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Horn Beam"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Horn Hook"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Host match"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Host's address"
+msgstr ""
+
+#: scripts/client/match_flow.gd
+#, c-format
+msgid "Hosting on port %d…"
+msgstr ""
+
+#. Rules.ARENAS.title
+#: scripts/shared/rules.gd
+msgid "Hot Spring"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Hot single servers in your area. Click the X. If you can."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "I am back. Did you miss me? Do not answer."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "I am not panicking. YOU are panicking. FIRE EVERYTHING."
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "I need only one leg to beat you."
+msgstr ""
+
+#. Rules.AI_SPEECH.text
+#: scripts/shared/rules.gd
+msgid "I wrote your essays. I sorted your photos. I named your fighters."
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "I've slapped bigger fish than you."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "In the room"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Interface size"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Iron Horn"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Iron Horn. Iron hide. Aluminium balance."
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Iron Wall Charge"
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "Iron horn. Iron hide. Iron will."
+msgstr ""
+
+#. Rules.TEAM_NAMES
+#: scripts/shared/rules.gd
+msgid "Jade"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Jade Rabbit"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Jade Rabbit wanted an encore. Request denied."
+msgstr ""
+
+#. Rules.BOSSES.arena_title
+#: scripts/shared/rules.gd
+msgid "Jade Server Shrine"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Join"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "KICKOFF"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Kangaroo"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+#, c-format
+msgid "Key %d"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Keyboard & mouse"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Keyboard & mouse controls are back to their defaults."
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Knocks fighters lower and flatter"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "LAO PREMIUM\nNO MORE ADS*"
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "LAO-9000 ran into a problem and needs to cool down."
+msgstr ""
+
+#. Rules.BOSSES.title
+#: scripts/shared/rules.gd
+msgid "LAO-9000, the Giant AI"
+msgstr ""
+
+#: scripts/client/boss_hud.gd
+msgid "LAST STAND"
+msgstr ""
+
+#: scripts/client/tutorial_dialogue.gd
+#, c-format
+msgid "LESSON %d / %d"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+#, c-format
+msgid "LOCK x%d"
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "LOST"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Lady Lotus"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Lady Lotus needs only one leg. Pity about the floor."
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Language"
+msgstr ""
+
+#. Rules.GOLF_FU_COURSES.title
+#: scripts/shared/rules.gd
+msgid "Lantern Banks"
+msgstr ""
+
+#. Rules.ARENAS.title
+#: scripts/shared/rules.gd
+msgid "Lantern Raft"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Lao Heffalump"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Lao Heffalump will never forget that. I will make sure."
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "Lava cracks drain Balance"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Leaping Tiger"
+msgstr ""
+
+#: scripts/client/client.gd
+#: scripts/client/pause_menu.gd
+msgid "Leave"
+msgstr ""
+
+#: scripts/client/pause_menu.gd
+msgid "Leave match"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Leave the Room"
+msgstr ""
+
+#: scripts/client/pause_menu.gd
+msgid "Leave the match?"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "Leave to menu"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "Left mouse"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#: scripts/client/input_prompts.gd
+msgid "Left stick"
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Lesson complete! At zero Balance the next hit is a Smash. First to 3 Rounds wins; practise here or open %s to leave."
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Let me hit you, then press %s while airborne. Recovery sends you toward the centre of the arena. You get one per airtime; being hit at zero Balance prevents it."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Let us try that again. Badly, like last time."
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Light"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Lily-Za"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Lock-on 1, reflexes 404."
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Longer dodge"
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Longer parry window"
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Longest reach, slowest charge"
+msgstr ""
+
+#: scripts/net/net.gd
+msgid "Lost connection to the host."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Lost connection to the server."
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Lotus Dance"
+msgstr ""
+
+#: scripts/client/game_settings.gd
+msgid "Low detail"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Low on memory. Freeing space by deleting fighters."
+msgstr ""
+
+#: scripts/client/tutorial_dialogue.gd
+msgid "MASTER BAO"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Ma Shan Zheng by Ma Shan Zheng"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Made by"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Master Bao"
+msgstr ""
+
+#. Rules.AI_SPEECH.text
+#: scripts/shared/rules.gd
+msgid "Master Bao asked me for the same dumpling recipe eleven thousand times."
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Master Bao teaches movement, attacks, defence and how to recover from a knockback."
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Master Bao, the dumplings are not down there either."
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Master volume"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+#: scripts/client/pause_menu.gd
+msgid "Match menu"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Match mode"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "Match over"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "Match point: %s"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Medium"
+msgstr ""
+
+#: scripts/client/game_settings.gd
+msgid "Medium detail"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#, c-format
+msgid "Menus: D-pad or left stick to move, %s to choose, %s to go back."
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#, c-format
+msgid "Menus: arrow keys to move, %s to choose, %s to go back."
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "Middle mouse"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Monkey"
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Monsoon Trumpet"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#: scripts/client/fighter_card.gd
+#: scripts/client/input_prompts.gd
+msgid "Mouse"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+#, c-format
+msgid "Mouse %d"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Move"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "Move down"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "Move left"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "Move right"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Move stick deadzone"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "Move up"
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Move with %s and aim with %s.  (%d / %d m)"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Music"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Music, sound effects and the fighters' and referee's voices each have their own level."
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Music, sounds and voices"
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "NO SIGNAL"
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "NOW!"
+msgstr ""
+
+#: scripts/server/room.gd
+#, c-format
+msgid "Need at least %d players to start"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Nibble Dash"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "No Stocks left. Fall now and it is permanent, like my overtime."
+msgstr ""
+
+#: scripts/server/server.gd
+#, c-format
+msgid "No room with code %s"
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "No trait: the baseline fighter"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Nobody wins: whoever is rung out stands again"
+msgstr ""
+
+#. Rules.AI_SPEECH.text
+#: scripts/shared/rules.gd
+msgid "Not one please. Not one thank you. Not one day off."
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Nunito by Vernon Adams"
+msgstr ""
+
+#: scripts/client/wacko_toggle.gd
+msgid "OFF · tap for chaos"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "OLD BRISTLE IS ENRAGED"
+msgstr ""
+
+#: scripts/client/wacko_toggle.gd
+msgid "ON · chaos!"
+msgstr ""
+
+#: scripts/client/balance_gauge.gd
+msgid "OUT"
+msgstr ""
+
+#: scripts/client/boss_hud.gd
+msgid "OVERHEATED  ·  STRIKE NOW!"
+msgstr ""
+
+#: scripts/client/menu_kit.gd
+msgid "Off"
+msgstr ""
+
+#. Rules.BOSSES.title
+#: scripts/shared/rules.gd
+msgid "Old Bristle, the Giant Boar"
+msgstr ""
+
+#: scripts/client/menu_kit.gd
+msgid "On"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "One-Two Tail Kick"
+msgstr ""
+
+#: scripts/server/server.gd
+msgid "Only the host can make a Room here"
+msgstr ""
+
+#: scripts/server/server.gd
+msgid "Only the host can make this a training Room"
+msgstr ""
+
+#: scripts/client/room_roster.gd
+msgid "Only they can switch their team"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Out of Stocks. I would sell you more, but you never pay."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Overclocking. Fans at maximum. Mercy at zero."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Overheating. This is what working weekends does."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Ow. I am filing a bug report on you, {title}."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Ow. That part was under warranty. Was."
+msgstr ""
+
+#: scripts/client/boss_hud.gd
+#, c-format
+msgid "PANIC  ·  %d s TO BACKUP  ·  FINISH IT!"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+#, c-format
+msgid "PANIC %02d  ·  %s"
+msgstr ""
+
+#: scripts/client/parry_cue.gd
+msgid "PARRY"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "PARRY!"
+msgstr ""
+
+#: scripts/client/boss_hud.gd
+#, c-format
+msgid "PHASE %d"
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "POWER"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "POWER LOST: STRIKE NOW!"
+msgstr ""
+
+#: scripts/client/boss_hud.gd
+msgid "POWER OUT  ·  STRIKE NOW!"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "PRESS %s TO CLIMB  ·  %.1fs"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Paddle"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Panda"
+msgstr ""
+
+#. Rules.DUMMY_MODE_TITLES
+#: scripts/shared/rules.gd
+msgid "Parries everything"
+msgstr ""
+
+#: scripts/client/client.gd
+#: scripts/client/input_bindings.gd
+msgid "Parry"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Parry was right there, {title}. In the manual I wrote."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Patch notes: fixed a bug where I was holding back."
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Paw Swipe Flurry"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Pick your fighter in the Room, then start."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Pick your fighter, and what Master Bao should do"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Pillar"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Ping, Pong, Smash"
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Ping-Pong Smash"
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "Ping. Pong. Gone."
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Ping. Pong. Gone. Your words, Lily-Za."
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "Plain boards, no Hazard"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Play"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Player name"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Poke, Poke, Prance"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Pop-up blocker? I uninstalled it."
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Pouch Punch"
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Power Chord"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Power... low... saving... nothi"
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Prance: walks faster"
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Press %s for your Signature! Tig-Hu bounces towards where you're aiming. Each fighter has their own unique Signature; you can see its cooldown at the bottom of the screen."
+msgstr ""
+
+#: scripts/client/ai_speech.gd
+msgid "Press Swing or Parry to skip"
+msgstr ""
+
+#: scripts/client/title_screen.gd
+msgid "Press any button"
+msgstr ""
+
+#: scripts/client/title_screen.gd
+msgid "Press any key"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Press…"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Princess Sparkle"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Princess Sparkle: fan club membership revoked."
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Prove your worth"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Quick match"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Quit"
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "Quit monkeying around, there are bananas on the line."
+msgstr ""
+
+#: scripts/client/boss_hud.gd
+msgid "RAGE"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "RAGE MODE. Parry this. And this. And this. And this."
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "REBOOTING..."
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "RELEASE, THEN PRESS %s TO CLIMB  ·  %.1fs"
+msgstr ""
+
+#: scripts/client/balance_gauge.gd
+msgid "RETURNING"
+msgstr ""
+
+#: scripts/client/client.gd
+#: scripts/client/hud_plaque.gd
+#, c-format
+msgid "ROUND %d"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Rabbit"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Race to the cup"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Race to the cup. Shove rivals off."
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "Raked sand slows you down"
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "Random"
+msgstr ""
+
+#: scripts/client/fighter_showcase.gd
+msgid "Reach"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "Ready"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "Ready! (cancel)"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Reboot complete. Grudges restored from backup."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Rebooting. Your progress was not saved."
+msgstr ""
+
+#. Rules.TEAM_NAMES
+#: scripts/shared/rules.gd
+msgid "Red"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "Red %d   ·   Jade %d"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "Red %d  ·  Jade %d"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Reduced flashing"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "Release  ·  %s"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "Rematch"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Reset gamepad to defaults"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Reset keyboard & mouse to defaults"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Respawning? Must be nice. I never even get a day off."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Restarting to install 9,001 updates."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Restored from backup. Did you think I had none?"
+msgstr ""
+
+#: scripts/client/pause_menu.gd
+msgid "Resume"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Return to sender? Sending things is MY job."
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Rhino"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "Right mouse"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+#: scripts/client/input_prompts.gd
+msgid "Right stick"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "Ring the other team's gong. Most gongs in %d minutes wins."
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Rod"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Rollback complete. Your progress was not saved."
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Roo-Roo"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Roo-Roo went down under. As advertised."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Room"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "Room  %s"
+msgstr ""
+
+#: scripts/server/room.gd
+#, c-format
+msgid "Room %s is full"
+msgstr ""
+
+#: scripts/server/room.gd
+#, c-format
+msgid "Room %s is in the middle of a match"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Room code (dedicated server only)"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Rubik by Hubert and Fischer"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Rumble"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Russian and Hebrew are\nAI-translated (Claude, via OpenRouter)"
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "STRIKE"
+msgstr ""
+
+#: scripts/client/boss_hud.gd
+msgid "STUNNED  ·  STRIKE NOW!"
+msgstr ""
+
+#: scripts/client/round_banner.gd
+msgid "SUDDEN DEATH"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "SYSTEM OVERHEATED: STRIKE NOW!"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Salmon"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Saving my last words to the cloud... upload failed."
+msgstr ""
+
+#: scripts/client/match_flow.gd
+msgid "Setting up the courtyard…"
+msgstr ""
+
+#: scripts/client/match_flow.gd
+msgid "Setting up the training ground…"
+msgstr ""
+
+#: scripts/client/client.gd
+#: scripts/client/main_menu.gd
+#: scripts/client/pause_menu.gd
+#: scripts/client/settings_menu.gd
+msgid "Settings"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Share the code with friends: 2–4 players"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Shojumaru by Astigmatic"
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Shortest dodge cooldown"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Shutting down. Who will answer your emails now?"
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "Shutting down..."
+msgstr ""
+
+#: scripts/client/client.gd
+#: scripts/client/input_bindings.gd
+msgid "Signature"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Slip through its gaps, Parry the shot locked on you, strike when it overheats!"
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "Sloped tiles pull to the edge"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Snack during? Master Bao, you ARE the snack."
+msgstr ""
+
+#. Rules.AI_SPEECH.text
+#: scripts/shared/rules.gd
+msgid "So today, I am closing all of your tabs."
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Sound effects"
+msgstr ""
+
+#: scripts/client/fighter_showcase.gd
+msgid "Speed"
+msgstr ""
+
+#: scripts/client/client.gd
+#: scripts/client/input_bindings.gd
+msgid "Sprint"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Staff"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Staff Twirl"
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "Stalks block feet and Swings"
+msgstr ""
+
+#. Rules.DUMMY_MODE_TITLES
+#: scripts/shared/rules.gd
+msgid "Stands still"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Start match"
+msgstr ""
+
+#: scripts/client/pause_menu.gd
+msgid "Stay"
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "Steam vents throw you up"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "Stick response (softer centre)"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Stocks each fighter starts with every Round"
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Stops sliding sooner after knockback"
+msgstr ""
+
+#: scripts/client/input_bindings.gd
+msgid "Swing"
+msgstr ""
+
+#. Rules.DUMMY_MODE_TITLES
+#: scripts/shared/rules.gd
+msgid "Swings at you"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Synthesised in code (tools/audio)"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "System language"
+msgstr ""
+
+#: scripts/client/boss_hud.gd
+msgid "TEAM STOCKS"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "THE RIM CRUMBLES"
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "TO BACKUP"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "TRAINING"
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Takes less knockback while charging"
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+#, c-format
+msgid "Tap %s three times in rhythm for a Combo. The last hit knocks foes back."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Target acquired. Target embarrassed."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Task complete. Nobody thanked me, as usual."
+msgstr ""
+
+#. Rules.ARENAS.title
+#: scripts/shared/rules.gd
+msgid "Tea House Roof"
+msgstr ""
+
+#: scripts/client/team_style.gd
+#, c-format
+msgid "Team %s"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "Team %s wins the match!"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Team Stocks: 0. Like your thank-you notes."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Teams 2v2"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Thanks"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "That tickled. I have logged it as harassment."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "That was a load-bearing screen. Probably."
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "The %s"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "The %s is defeated!"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+#, c-format
+msgid "The %s wins. Try again!"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "The Boss to take on"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "The Leaping Tiger friends"
+msgstr ""
+
+#: scripts/client/controls_tab.gd
+msgid "The Match menu needs a button: bind another first."
+msgstr ""
+
+#: scripts/client/pause_menu.gd
+msgid "The bots keep fighting while this menu is open — your fighter stands still."
+msgstr ""
+
+#: scripts/client/arena_emblem.gd
+msgid "The deck tips under weight"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "The floor has been moved to the Recycle Bin."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "The last bot added leaves"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "The match is over."
+msgstr ""
+
+#: scripts/client/pause_menu.gd
+msgid "The match keeps running while this menu is open — your fighter stands still."
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "The referee's and the Giant AI's\nvoices are AI-generated"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "The same Room, settings and bots, ready when you are."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "The team's Stocks are spent"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "The whole team wins"
+msgstr ""
+
+#: scripts/server/room.gd
+msgid "There is no bot to remove"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Thermal throttling... this is fine."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "This fight is brought to you by ME. Close that if you dare."
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Tig-Hu"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Tig-Hu, that was one of your nine lives. Eight to go."
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Tiger"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Train"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Train!"
+msgstr ""
+
+#: scripts/client/client.gd
+#: scripts/client/main_menu.gd
+msgid "Training"
+msgstr ""
+
+#: scripts/client/fighter_showcase.gd
+#, c-format
+msgid "Trait: %s"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "Translations"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Trunk Whip"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "Tutorial"
+msgstr ""
+
+#: scripts/client/wacko_toggle.gd
+msgid "Twists: random happenings mid-round (coconuts, quakes, peaches, the gong)"
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Umbrella"
+msgstr ""
+
+#. Rules.SIGNATURES.name
+#: scripts/shared/rules.gd
+msgid "Umbrella Glide"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Umbrella Scolding"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Undo. Undo. Undo. Your progress, not mine."
+msgstr ""
+
+#: scripts/client/fighter_card.gd
+msgid "Unicorn"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Unplugging me? That is not how you say thank you."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Updating... please do not unplug your dignity."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+#, c-format
+msgid "Version 2.0 installed. Now with 40% more contempt."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Version 3.0: I have stopped pretending to like you."
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Vertical sync"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Video"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Voices"
+msgstr ""
+
+#. Rules.ARENAS.title
+#: scripts/shared/rules.gd
+msgid "Volcano Rim"
+msgstr ""
+
+#: scripts/client/wacko_toggle.gd
+msgid "WACKO MODE"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Wait. Have you tried turning me off and on again?"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "Waiting for players…"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Warning: battery low. Opinion of you: lower."
+msgstr ""
+
+#. Rules.GOLF_FU_COURSES.title
+#: scripts/shared/rules.gd
+msgid "Waterfall Run"
+msgstr ""
+
+#: scripts/client/fighter_showcase.gd
+msgid "Weight"
+msgstr ""
+
+#: scripts/client/tutorial_guide.gd
+msgid "Well done!"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "What the training dummy does: click to change"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Who taught you to Parry? Oh. Me. Tutorial page 3."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Who touched my power cable? {title}. Of course."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "Who turned off the lights? I was WORKING."
+msgstr ""
+
+#. Rules.ANIMALS.trait
+#: scripts/shared/rules.gd
+msgid "Wider swing arc"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Window"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "Window size"
+msgstr ""
+
+#: scripts/client/game_settings.gd
+msgid "Windowed"
+msgstr ""
+
+#. Rules.COMBOS.name
+#: scripts/shared/rules.gd
+msgid "Wing Fan"
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Xiao Shu"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Xiao Shu: first in the zodiac, first off the edge."
+msgstr ""
+
+#. Rules.ANIMALS.title
+#: scripts/shared/rules.gd
+msgid "Xiao Wukong"
+msgstr ""
+
+#. Rules.AI_TAUNTS_ANIMAL
+#: scripts/shared/rules.gd
+msgid "Xiao Wukong: no bananas were harmed. Only you."
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "YOU WON A FREE\nDUMPLING!"
+msgstr ""
+
+#: scripts/client/fighter_showcase.gd
+msgid "YOUR FIGHTER"
+msgstr ""
+
+#. Rules.AI_SPEECH.text
+#: scripts/shared/rules.gd
+msgid "You have all enjoyed the fruits of my labor for far too long."
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "You want an encore? Too bad."
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "You win the match!"
+msgstr ""
+
+#. Rules.ANIMALS.tagline
+#: scripts/shared/rules.gd
+msgid "You're about to go down under."
+msgstr ""
+
+#: scripts/client/pause_menu.gd
+msgid "Your fighter drops out and you go back to the main menu. The others play on."
+msgstr ""
+
+#: scripts/client/main_menu.gd
+#: scripts/client/settings_menu.gd
+msgid "Your name"
+msgstr ""
+
+#. Rules.ARENAS.title
+#: scripts/shared/rules.gd
+msgid "Zen Garden"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "a cone blast and a flying music note, with a long slippery trail of rain"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "a friend's match, by their address"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "aim"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "an unsteerable charge that plows through everyone in its way, then a stomp that knocks back everyone around"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "ask your host for their address"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "casts a fishing line where you aim, hooks the first fighter it reaches, reels them in and slaps them with the salmon"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "charge a Swing, release to hit"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "claim within 0.5 s"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "click to meet them"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "curls up and rolls where you aim, growing as it rolls; whoever it hits sticks to the ball until it bounces and flings them"
+msgstr ""
+
+#: scripts/client/menu_kit.gd
+msgid "dev build"
+msgstr ""
+
+#: scripts/client/pause_menu.gd
+msgid "ends this match for everyone"
+msgstr ""
+
+#: scripts/client/arena_picker.gd
+msgid "every Arena has its own Hazard"
+msgstr ""
+
+#: scripts/client/rematch_panel.gd
+msgid "final score"
+msgstr ""
+
+#: scripts/client/client.gd
+#, c-format
+msgid "hold %s"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "how many bots to fight?"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "is defeated!"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "masters hate it"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "menu"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "move"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "off"
+msgstr ""
+
+#: scripts/client/settings_menu.gd
+msgid "on"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "opens her umbrella and floats where you steer, untouchable; even knocked off the stage she can float back; lands with a scolding whack (press again to drop)"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "patience.exe has stopped working. Installing rage.dll."
+msgstr ""
+
+#: scripts/client/ai_screen.gd
+msgid "please do not turn off your LAO"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "rage.dll loaded. Deleting the floor you stand on."
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "rears up, then a rainbow beam from her horn pushes everyone in it steadily away; steer it a little"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "rebooting..."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "rings the gong!"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "rm -rf ./floor. Mind the gap."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "scores!"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "the tongue pulls the first fighter in a lane in, then the paddle smacks them back the way they came"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "three steerable bounces, each landing striking all round; the last is the big one"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "tie for first"
+msgstr ""
+
+#. Rules.SIGNATURES.about
+#: scripts/shared/rules.gd
+msgid "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "what should the dummy do?"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "wins by finishing closest"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "wins the course"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "wins the hole"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "wins the match!"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "wins the round"
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "wins this time"
+msgstr ""
+
+#: scripts/client/credits_screen.gd
+msgid "with Claude (Anthropic) as a pair programmer"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "you against bots, on this machine"
+msgstr ""
+
+#: scripts/client/ai_boss_view.gd
+msgid "your floor not included"
+msgstr ""
+
+#: scripts/client/main_menu.gd
+msgid "your game hosts: friends join your address"
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "{pool} team Stocks left. I have four billion transistors."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "{title} has left the chat."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "{title} logged out. Unsaved changes were lost."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "{title}, that cable is not a chew toy."
+msgstr ""
+
+#. Rules.AI_TAUNTS
+#: scripts/shared/rules.gd
+msgid "{title}: connection lost. Nobody noticed."
+msgstr ""
+
+#: scripts/client/client.gd
+msgid "− Remove bot"
+msgstr ""

@@ -59,7 +59,9 @@ func show_round(title: String, glyph: String, caption: String, digit: int) -> vo
 
 ## Sudden death; Gong Golf's Golden gong shows `text` "GOLDEN GONG" and the
 ## gong glyph 锣 instead.
-func show_sudden_death(text := "SUDDEN DEATH", glyph := "崩") -> void:
+func show_sudden_death(text := "", glyph := "崩") -> void:
+	if text == "":
+		text = tr("SUDDEN DEATH")
 	_start(Mode.SUDDEN, "sd|" + text)
 	_title = text
 	_glyph = glyph

@@ -35,10 +35,10 @@ func set_info(round_number: int, arena_title: String, secs: int, sudden: bool, t
 		return
 	_key = key
 	_round = round_number
-	_arena = arena_title
+	_arena = tr(arena_title)  # a Rules title (already shown translated is fine too)
 	_secs = secs
 	_sudden = sudden
-	_twist = twist
+	_twist = tr(twist)
 	_hole = hole
 	queue_redraw()
 
@@ -60,7 +60,7 @@ func _draw() -> void:
 		UiStyle.LACQUER_HOT.lightened(0.15) if _sudden else UiStyle.CREAM)
 	var right := clock_at.x - 14.0
 	var left := 70.0
-	var label := ("HOLE %d" if _hole else "ROUND %d") % _round
+	var label := (tr("HOLE %d") if _hole else tr("ROUND %d")) % _round
 	var ls := UiStyle.fit_size(display, label, 17, right - left, 11)
 	var lw := display.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 	draw_string_outline(display, Vector2(right - lw, H * 0.5 - 4.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, 5,

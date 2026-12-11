@@ -14,6 +14,27 @@ const PORTRAIT := 96
 const WIDTH := 132  ## every card's width, whatever its name: twelve always fit the Room screen
 const NAME_SIZE := 20  ## the name's font size, shrunk if its longest word would not fit
 const SPIRITS := "res://assets/icons/spirits/%s.svg"
+## The animals, archetypes and clubs as players read them: each id capitalised
+## ("cricket_bat" -> "Cricket Bat"), a translation key (L10n).
+const _WORD_KEYS: Array[String] = ["Panda", "Bear", "Rhino", "Elephant", "Tiger", "Monkey", "Crane",  # l10n
+	"Kangaroo", "Rabbit", "Mouse", "Frog", "Duck", "Unicorn", "Heavy", "Medium", "Light",  # l10n
+	"Bamboo", "Chopstick", "Cricket Bat", "Driver", "Frond", "Guitar", "Horn", "Paddle", "Pillar", "Rod",  # l10n
+	"Salmon", "Staff", "Umbrella"]  # l10n
+
+
+## The animal's kind ("Panda"), in the player's language.
+static func species(animal: String) -> String:
+	return L10n.t(animal.capitalize())
+
+
+## The animal's archetype ("Heavy"), in the player's language.
+static func archetype_title(animal: String) -> String:
+	return L10n.t(Rules.archetype_of(animal).capitalize())
+
+
+## The animal's Club ("Cricket Bat"), in the player's language.
+static func club_title(animal: String) -> String:
+	return L10n.t(String(Rules.animal(animal).get("club", "")).capitalize())
 
 var animal: String = ""
 var _spirit: Texture2D
@@ -59,7 +80,7 @@ func setup(animal_name: String) -> void:
 	_name_pill.size_flags_horizontal = Control.SIZE_FILL
 	box.add_child(_name_pill)
 	_name_label = Label.new()
-	_name_label.text = Rules.title_of(animal)
+	_name_label.text = L10n.fighter_title(animal)
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -72,7 +93,7 @@ func setup(animal_name: String) -> void:
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_pill.add_child(_name_label)
 	var arch := Label.new()
-	arch.text = "%s · %s" % [animal.capitalize(), Rules.archetype_of(animal).capitalize()]
+	arch.text = "%s · %s" % [species(animal), archetype_title(animal)]
 	arch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	arch.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	arch.custom_minimum_size = Vector2(WIDTH - 20, 0)

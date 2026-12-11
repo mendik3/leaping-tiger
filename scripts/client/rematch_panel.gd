@@ -35,17 +35,17 @@ func _ready() -> void:
 	col.custom_minimum_size = Vector2(560, 0)
 	col.add_theme_constant_override("separation", 8)
 	_panel.add_child(col)
-	_title = MenuKit.heading(col, "Match over", "胜", 42)
+	_title = MenuKit.heading(col, tr("Match over"), "胜", 42)
 	_winner = MenuKit.label(col, "", 26, UiStyle.INK)
 	_winner.add_theme_font_override("font", UiStyle.display_font())
-	col.add_child(Ornament.new("", "final score"))
+	col.add_child(Ornament.new("", tr("final score")))
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 6)
 	col.add_child(_rows)
 	col.add_child(Ornament.new())
 	_status = MenuKit.note(col, "", 16, UiStyle.LACQUER)
 	_rematch = Button.new()
-	_rematch.text = "Rematch"
+	_rematch.text = tr("Rematch")
 	UiStyle.style_hero_button(_rematch, 30)
 	MenuKit.focusable(_rematch, 36)
 	_rematch.pressed.connect(func() -> void:
@@ -56,8 +56,8 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
-	_change = _quiet(row, "Change fighter", func() -> void: change_fighter_requested.emit())
-	_leave = _quiet(row, "Leave to menu", func() -> void: leave_requested.emit())
+	_change = _quiet(row, tr("Change fighter"), func() -> void: change_fighter_requested.emit())
+	_leave = _quiet(row, tr("Leave to menu"), func() -> void: leave_requested.emit())
 	_rematch.focus_neighbor_bottom = _rematch.get_path_to(_change)
 	_rematch.focus_neighbor_top = _rematch.get_path_to(_change)
 	for b: Button in [_change, _leave]:
@@ -120,26 +120,26 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 			if int(p["id"]) in course_winners:
 				names.append(String(p["name"]))
 		if names.is_empty():
-			_winner.text = "Course complete"
+			_winner.text = tr("Course complete")
 		elif names.size() == 1 and players.size() == 1:
-			_winner.text = "Course complete · %d holes won" % int(totals.get(winner, 0))
+			_winner.text = tr("Course complete · %d holes won") % int(totals.get(winner, 0))
 		elif names.size() == 1:
-			_winner.text = "%s wins with %d holes won" % [names[0], int(totals.get(winner, 0))]
+			_winner.text = tr("%s wins with %d holes won") % [names[0], int(totals.get(winner, 0))]
 		else:
-			_winner.text = "%s tie with %d holes won" % [" & ".join(names), int(totals.get(winner, 0))]
+			_winner.text = tr("%s tie with %d holes won") % [" & ".join(names), int(totals.get(winner, 0))]
 	elif boss:
 		# Boss Rush: the whole team wins or loses together (one Round).
-		var title := String(Rules.boss(Rules.boss_of_mode(Rules.MODE_BOSS_RUSH,
-			String(room.get("boss", "")))).get("short", "the Boss"))
-		_winner.text = ("The %s is defeated!" % title) if winner != -1 else ("The %s wins. Try again!" % title)
+		var title := tr(String(Rules.boss(Rules.boss_of_mode(Rules.MODE_BOSS_RUSH,
+			String(room.get("boss", "")))).get("short", "Boss")))
+		_winner.text = (tr("The %s is defeated!") % title) if winner != -1 else (tr("The %s wins. Try again!") % title)
 	elif team != Rules.NO_TEAM:
-		_winner.text = "Team %s wins the match!" % Rules.TEAM_NAMES[team]
+		_winner.text = tr("Team %s wins the match!") % tr(Rules.TEAM_NAMES[team])
 	else:
 		var who := ""
 		for p in players:
 			if int(p["id"]) == winner:
-				who = "You win" if winner == my_id else "%s wins" % String(p["name"])
-		_winner.text = ("%s the match!" % who) if who != "" else "The match is over."
+				who = tr("You win the match!") if winner == my_id else tr("%s wins the match!") % String(p["name"])
+		_winner.text = who if who != "" else tr("The match is over.")
 	for c in _rows.get_children():
 		c.queue_free()
 	var sorted := players.duplicate()
@@ -158,22 +158,22 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 			humans += 1
 			if is_ready:
 				ready_humans += 1
-		var score := "%d holes won" % int(totals.get(id, 0)) if course else str(p["wins"])
+		var score := tr("%d holes won") % int(totals.get(id, 0)) if course else str(p["wins"])
 		_rows.add_child(_player_row(p, id == my_id, id in course_winners if course else id == winner,
 			is_ready, colors.get(id, UiStyle.GOLD), score))
 	_voted = ready.has(my_id)
 	_refresh_button()
 	if players.size() < (1 if course or boss else Rules.MIN_PLAYERS):
-		_status.text = "Everyone else has left. Change fighter to wait for others in the Room, or leave."
+		_status.text = tr("Everyone else has left. Change fighter to wait for others in the Room, or leave.")
 		_rematch.disabled = true
 	else:
 		_rematch.disabled = false
-		_status.text = "%d of %d ready for a rematch" % [ready_humans, humans] if humans > 1 else (
-			"The same Room, settings and bots, ready when you are.")
+		_status.text = tr("%d of %d ready for a rematch") % [ready_humans, humans] if humans > 1 else (
+			tr("The same Room, settings and bots, ready when you are."))
 
 
 func _refresh_button() -> void:
-	_rematch.text = "Ready! (cancel)" if _voted else "Rematch"
+	_rematch.text = tr("Ready! (cancel)") if _voted else tr("Rematch")
 
 
 func _player_row(p: Dictionary, me: bool, won: bool, is_ready: bool, colour: Color, score: String) -> Control:
@@ -183,17 +183,17 @@ func _player_row(p: Dictionary, me: bool, won: bool, is_ready: bool, colour: Col
 	chip.color = colour
 	chip.custom_minimum_size = Vector2(14, 30)
 	row.add_child(chip)
-	var name := MenuKit.label(row, "%s%s" % [String(p["name"]), "  (you)" if me else ""], 20, UiStyle.INK)
+	var name := MenuKit.label(row, (tr("%s  (you)") % String(p["name"])) if me else String(p["name"]), 20, UiStyle.INK)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.clip_text = true
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var fighter := MenuKit.label(row, Rules.title_of(String(p["animal"])), 16, Color(UiStyle.INK, 0.7))
+	var fighter := MenuKit.label(row, L10n.fighter_title(String(p["animal"])), 16, Color(UiStyle.INK, 0.7))
 	fighter.custom_minimum_size = Vector2(130, 0)
 	fighter.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var wins := MenuKit.label(row, score, 24, UiStyle.LACQUER if won else UiStyle.INK)
 	wins.add_theme_font_override("font", UiStyle.display_font())
 	wins.custom_minimum_size = Vector2(34, 0)
-	var mark := MenuKit.label(row, "Ready" if is_ready else "…", 16, UiStyle.JADE if is_ready else Color(UiStyle.INK, 0.4))
+	var mark := MenuKit.label(row, tr("Ready") if is_ready else "…", 16, UiStyle.JADE if is_ready else Color(UiStyle.INK, 0.4))
 	mark.custom_minimum_size = Vector2(70, 0)
 	return row

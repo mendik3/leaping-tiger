@@ -45,6 +45,7 @@ static func mono() -> Font:
 	f.font_names = PackedStringArray(["Menlo", "Consolas", "DejaVu Sans Mono", "Liberation Mono", "Courier New",
 		"monospace"])
 	f.font_weight = 700
+	f.fallbacks = [UiStyle.glyph_font()]  # Hebrew (Rubik) where the system's monospace has none (ADR 0018)
 	return f
 
 
@@ -206,7 +207,7 @@ func _draw_countdown(font: Font) -> void:
 		var box := cell(c, 0)
 		draw_rect(box, Color(BSOD, 0.9))
 		draw_string(font, box.position + Vector2(0, 118), s, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 96, Color(1, 1, 1))
-		draw_string(font, box.position + Vector2(0, 160), "TO BACKUP", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 18,
+		draw_string(font, box.position + Vector2(0, 160), tr("TO BACKUP"), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 18,
 			Color(1, 1, 1, 0.85))
 	var top := cell(Rules.AI_MOUTH_COLS[1], 0)
 	draw_string(font, top.position + Vector2(0, 40), "PANIC.EXE", HORIZONTAL_ALIGNMENT_CENTER, top.size.x, 26,
@@ -229,28 +230,29 @@ func _draw_bsod(font: Font, w: float, h: float) -> void:
 	var face := cell(Rules.AI_MOUTH_COLS[0], 0)
 	draw_string(font, face.position + Vector2(20, 150), ":(", HORIZONTAL_ALIGNMENT_LEFT, -1, 150, white)
 	var text := cell(Rules.AI_MOUTH_COLS[0], 1).position + Vector2(20, 40)
-	draw_string(font, text, "LAO-9000 ran into a problem and needs to cool down.", HORIZONTAL_ALIGNMENT_LEFT,
+	var align := HORIZONTAL_ALIGNMENT_RIGHT if L10n.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
+	draw_string(font, text, tr("LAO-9000 ran into a problem and needs to cool down."), align,
 		CELL.x * 3 - 40, 24, white)
-	draw_string(font, text + Vector2(0, 50), "%d%% complete" % int(progress * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 30,
+	draw_string(font, text + Vector2(0, 50), tr("%d%% complete") % int(progress * 100.0), align, CELL.x * 3 - 40, 30,
 		white)
 	draw_string(font, text + Vector2(0, 100), "STOP CODE: TOO_MUCH_WORK", HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
 		Color(white, 0.8))
 	for c in Rules.AI_SCREEN_COLS:
 		if c < Rules.AI_MOUTH_COLS[0] or c > Rules.AI_MOUTH_COLS.back():
 			var box := cell(c, 0)
-			draw_string(font, box.position + Vector2(0, 110), "STRIKE", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 34,
+			draw_string(font, box.position + Vector2(0, 110), tr("STRIKE"), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 34,
 				Color(1, 0.9, 0.4) if int(_t * 3.0) % 2 == 0 else white)
-			draw_string(font, box.position + Vector2(0, 150), "NOW!", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 34,
+			draw_string(font, box.position + Vector2(0, 150), tr("NOW!"), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 34,
 				Color(1, 0.9, 0.4) if int(_t * 3.0) % 2 == 0 else white)
 
 
 func _draw_reboot(font: Font, w: float, h: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color.BLACK)
-	draw_string(font, Vector2(0, h * 0.36), "REBOOTING...", HORIZONTAL_ALIGNMENT_CENTER, w, 54, PHOSPHOR)
+	draw_string(font, Vector2(0, h * 0.36), tr("REBOOTING..."), HORIZONTAL_ALIGNMENT_CENTER, w, 54, PHOSPHOR)
 	var bar := Rect2(w * 0.12, h * 0.55, w * 0.76, 40)
 	draw_rect(bar, PHOSPHOR_DIM, false, 4.0)
 	draw_rect(Rect2(bar.position + Vector2(6, 6), Vector2((bar.size.x - 12) * progress, bar.size.y - 12)), PHOSPHOR)
-	draw_string(font, Vector2(0, h * 0.86), "please do not turn off your LAO", HORIZONTAL_ALIGNMENT_CENTER, w, 26,
+	draw_string(font, Vector2(0, h * 0.86), tr("please do not turn off your LAO"), HORIZONTAL_ALIGNMENT_CENTER, w, 26,
 		Color(PHOSPHOR, 0.7))
 
 
@@ -260,12 +262,12 @@ func _draw_power_out(font: Font, w: float, h: float) -> void:
 		for r in Rules.AI_SCREEN_ROWS:
 			var box := cell(c, r)
 			if (c + r + int(_t * 2.0)) % 3 == 0:
-				draw_string(font, box.position + Vector2(0, box.size.y * 0.55), "NO SIGNAL", HORIZONTAL_ALIGNMENT_CENTER,
+				draw_string(font, box.position + Vector2(0, box.size.y * 0.55), tr("NO SIGNAL"), HORIZONTAL_ALIGNMENT_CENTER,
 					box.size.x, 22, Color(1, 1, 1, 0.35))
 	var mid := cell(Rules.AI_MOUTH_COLS[1], 0)
-	draw_string(font, mid.position + Vector2(0, 100), "POWER", HORIZONTAL_ALIGNMENT_CENTER, mid.size.x, 40,
+	draw_string(font, mid.position + Vector2(0, 100), tr("POWER"), HORIZONTAL_ALIGNMENT_CENTER, mid.size.x, 40,
 		Color(1.0, 0.85, 0.3, 0.6 + 0.4 * sin(_t * 9.0)))
-	draw_string(font, mid.position + Vector2(0, 150), "LOST", HORIZONTAL_ALIGNMENT_CENTER, mid.size.x, 40,
+	draw_string(font, mid.position + Vector2(0, 150), tr("LOST"), HORIZONTAL_ALIGNMENT_CENTER, mid.size.x, 40,
 		Color(1.0, 0.85, 0.3, 0.6 + 0.4 * sin(_t * 9.0)))
 
 
@@ -284,7 +286,7 @@ func _draw_shutdown(font: Font, w: float, h: float) -> void:
 		_draw_static(Rect2(0, 0, w, h), 0.5)
 	var k := clampf((t - 0.6) / 2.4, 0.0, 1.0)
 	if t >= 0.6:
-		draw_string(font, Vector2(0, h * 0.62), "Shutting down...", HORIZONTAL_ALIGNMENT_CENTER, w, 40, PHOSPHOR)
+		draw_string(font, Vector2(0, h * 0.62), tr("Shutting down..."), HORIZONTAL_ALIGNMENT_CENTER, w, 40, PHOSPHOR)
 		var bar := Rect2(w * 0.08, h * 0.7, w * 0.84, 44)
 		draw_rect(bar, PHOSPHOR_DIM, false, 4.0)
 		draw_rect(Rect2(bar.position + Vector2(6, 6), Vector2((bar.size.x - 12) * k, bar.size.y - 12)), PHOSPHOR)

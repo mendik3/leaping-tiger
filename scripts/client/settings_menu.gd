@@ -5,15 +5,20 @@ extends Control
 ## Opened from the main menu (centred) and from the match menu (docked to
 ## the left, so the Arena stays in sight). Client only.
 ##
+## Gameplay starts with the language (ADR 0018); from the match menu it is
+## shown but locked, since changing it rebuilds the menus.
+##
 ## ui_cancel closes it; ui_left/ui_right on the tab row change tab; sliders
 ## step with ui_left/ui_right.
 
 signal closed
 
 const CARD_W := 620.0
-const TABS: Array[String] = ["Audio", "Video", "Gameplay", "Controls"]
+const TABS: Array[String] = ["Audio", "Video", "Gameplay", "Controls"]  # l10n
 const AUDIO: Array[Array] = [["Master volume", "audio/master"], ["Music", "audio/music"],
 	["Sound effects", "audio/sfx"], ["Voices", "audio/voice"]]
+## The Audio tab's rows, for the translation extractor (tools/l10n/extract.py).
+const _AUDIO_TEXT: Array[String] = ["Master volume", "Music", "Sound effects", "Voices"]  # l10n
 
 var dock_left := false:
 	set(v):
@@ -31,6 +36,8 @@ var _controls: Control  ## the Controls tab: a ControlsTab, replaceable whole
 var _syncs: Array[Callable] = []  ## refresh each control from the settings (on open)
 var _resolution: OptionButton
 var _quality_note: Label
+var _language: OptionButton
+var _language_note: Label
 
 
 func _ready() -> void:
@@ -49,14 +56,14 @@ func _ready() -> void:
 	box.custom_minimum_size = Vector2(CARD_W, 0)
 	box.add_theme_constant_override("separation", 8)
 	_panel.add_child(box)
-	MenuKit.heading(box, "Settings", "设", 38)
+	MenuKit.heading(box, tr("Settings"), "设", 38)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 4)
 	box.add_child(tabs)
 	var group := ButtonGroup.new()
 	for i in TABS.size():
-		var b := InkMenuButton.new(TABS[i], 22)
+		var b := InkMenuButton.new(tr(TABS[i]), 22)
 		b.tab = true
 		b.toggle_mode = true
 		b.button_group = group
@@ -80,7 +87,7 @@ func _ready() -> void:
 	_build_gameplay(_tab_pages[2])
 	_controls = ControlsTab.new()
 	_tab_pages[3].add_child(_controls)
-	_back = MenuKit.button(box, "Back", close, 22)
+	_back = MenuKit.button(box, tr("Back"), close, 22)
 	_back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_back.custom_minimum_size = Vector2(200, 46)
 	resized.connect(_layout)
@@ -96,6 +103,9 @@ func open(left := false) -> void:
 	_dim.color = Color(UiStyle.INK, 0.25 if left else 0.45)
 	for s in _syncs:
 		s.call()
+	if _language != null:
+		_language.disabled = left  # mid-Match: the menus rebuild only from the main menu
+		_language_note.visible = left
 	visible = true
 	_select_tab(_tab)
 	_tab_buttons[_tab].grab_focus.call_deferred()
@@ -217,7 +227,7 @@ func _toggle(parent: Node, text: String, key: String) -> Button:
 func _choice(parent: Node, text: String, key: String, items: Array) -> OptionButton:
 	var o := OptionButton.new()
 	for it: Variant in items:
-		o.add_item(String(it))
+		o.add_item(tr(String(it)))
 	o.add_theme_font_size_override("font_size", 18)
 	o.custom_minimum_size = Vector2(300, 44)
 	MenuKit.focusable(o, 20)
@@ -233,20 +243,20 @@ func _choice(parent: Node, text: String, key: String, items: Array) -> OptionBut
 
 func _build_audio(page: VBoxContainer) -> void:
 	for a in AUDIO:
-		_slider(page, String(a[0]), String(a[1]))
+		_slider(page, tr(String(a[0])), String(a[1]))
 	page.add_child(_gap(8))
-	MenuKit.note(page, "Music, sound effects and the fighters' and referee's voices each have their own level.", 15)
+	MenuKit.note(page, tr("Music, sound effects and the fighters' and referee's voices each have their own level."), 15)
 
 
 func _build_video(page: VBoxContainer) -> void:
-	_choice(page, "Window", "video/window_mode", GameSettings.WINDOW_MODES)
+	_choice(page, tr("Window"), "video/window_mode", GameSettings.WINDOW_MODES)
 	var sizes: Array[String] = []
 	for r in GameSettings.RESOLUTIONS:
 		sizes.append("%d × %d" % [r.x, r.y])
-	_resolution = _choice(page, "Window size", "video/resolution", sizes)
-	_toggle(page, "Vertical sync", "video/vsync")
-	_choice(page, "Graphics quality", "video/quality", GameSettings.QUALITY)
-	_slider(page, "Interface size", "video/ui_scale", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX)
+	_resolution = _choice(page, tr("Window size"), "video/resolution", sizes)
+	_toggle(page, tr("Vertical sync"), "video/vsync")
+	_choice(page, tr("Graphics quality"), "video/quality", GameSettings.QUALITY_TEXT)
+	_slider(page, tr("Interface size"), "video/ui_scale", GameSettings.UI_SCALE_MIN, GameSettings.UI_SCALE_MAX)
 	_quality_note = MenuKit.note(page, "", 15)
 	_syncs.append(_after_video_change)
 	_after_video_change()
@@ -257,26 +267,50 @@ func _after_video_change() -> void:
 		_resolution.disabled = int(_settings.get_value("video/window_mode")) != 0
 	if _quality_note != null:
 		var q := _settings.quality()
-		_quality_note.text = "%s: shadows %s, smoothing %s, %d%% particles. Window size applies in windowed mode." % [
-			GameSettings.QUALITY[int(_settings.get_value("video/quality"))],
-			"on" if bool(q["shadows"]) else "off",
-			"on" if int(q["msaa"]) != Viewport.MSAA_DISABLED else "off", roundi(float(q["particles"]) * 100.0)]
+		_quality_note.text = tr("%s: shadows %s, smoothing %s, %d%% particles. Window size applies in windowed mode.") % [
+			tr(GameSettings.QUALITY_TEXT[int(_settings.get_value("video/quality"))]),
+			tr("on") if bool(q["shadows"]) else tr("off"),
+			tr("on") if int(q["msaa"]) != Viewport.MSAA_DISABLED else tr("off"), roundi(float(q["particles"]) * 100.0)]
 
 
 func _build_gameplay(page: VBoxContainer) -> void:
-	_slider(page, "Camera shake", "gameplay/shake")
-	_toggle(page, "Reduced flashing", "gameplay/reduced_flash")
-	_toggle(page, "Hit-stop (freeze on big hits)", "gameplay/hitstop")
-	_toggle(page, "Combo counter", "gameplay/combo_counter")
+	_build_language(page)
+	_slider(page, tr("Camera shake"), "gameplay/shake")
+	_toggle(page, tr("Reduced flashing"), "gameplay/reduced_flash")
+	_toggle(page, tr("Hit-stop (freeze on big hits)"), "gameplay/hitstop")
+	_toggle(page, tr("Combo counter"), "gameplay/combo_counter")
 	var name_edit := LineEdit.new()
 	name_edit.max_length = 16
-	name_edit.placeholder_text = "Your name"
+	name_edit.placeholder_text = tr("Your name")
 	name_edit.custom_minimum_size = Vector2(300, 42)
 	var sync := func() -> void: name_edit.text = _settings.player_name()
 	sync.call()
 	_syncs.append(sync)
 	name_edit.text_changed.connect(func(t: String) -> void: _settings.set_value("gameplay/player_name", t))
-	_row(page, "Player name", name_edit)
+	_row(page, tr("Player name"), name_edit)
+	_language_note = MenuKit.note(page, tr("Change the language from the main menu."), 15)
+	_language_note.visible = false
+
+
+## The language (ADR 0018): the system's, or one of L10n.LANGUAGES, each by
+## its own name. Choosing one rebuilds the menus in it (Client).
+func _build_language(page: VBoxContainer) -> void:
+	var o := OptionButton.new()
+	o.add_item(tr("System language"))
+	for code: String in L10n.LANGUAGES:
+		o.add_item(String(L10n.NATIVE_NAMES[code]))
+	for i in o.item_count:
+		o.set_item_auto_translate_mode(i, Node.AUTO_TRANSLATE_MODE_DISABLED)
+	o.add_theme_font_size_override("font_size", 18)
+	o.custom_minimum_size = Vector2(300, 44)
+	MenuKit.focusable(o, 20)
+	var sync := func() -> void: o.select(L10n.LANGUAGES.find(_settings.language()) + 1)
+	sync.call()
+	_syncs.append(sync)
+	o.item_selected.connect(func(i: int) -> void:
+		_settings.set_value("gameplay/language", "" if i == 0 else L10n.LANGUAGES[i - 1]))
+	_language = o
+	_row(page, tr("Language"), o)
 
 
 func _gap(h: float) -> Control:

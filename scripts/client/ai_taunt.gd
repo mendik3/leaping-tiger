@@ -9,7 +9,9 @@ extends Control
 ##
 ## The voice hook: as a Taunt starts, the sound "ai_taunt_<moment or
 ## animal>_<n>" (n from 1) plays on the Voice bus if it exists
-## (assets/audio/voice/), as AiSpeech does for "ai_speech_<n>".
+## (assets/audio/voice/), as AiSpeech does for "ai_speech_<n>", and its
+## "_<lang>" take in another language when there is one (L10n). The line
+## shows in the player's language (L10n.ai_taunt_text).
 
 const W := 740.0
 const H := 42.0
@@ -33,7 +35,7 @@ func _ready() -> void:
 ## Starts typing Taunt line n of moment m (Rules.ai_taunt_text), about a
 ## fighter of `animal`, with `pool` team Stocks left.
 func say(m: String, n: int, animal: String, pool: int) -> void:
-	var text := Rules.ai_taunt_text(m, n, animal, pool)
+	var text := L10n.ai_taunt_text(m, n, animal, pool)
 	if text == "":
 		return
 	_text = text
@@ -42,8 +44,10 @@ func say(m: String, n: int, animal: String, pool: int) -> void:
 	_life = float(text.length()) / Rules.AI_TAUNT_CPS + Rules.AI_TAUNT_SHOW
 	visible = true
 	var clip := "ai_taunt_%s_%d" % [m, n + 1]
-	if sfx != null and sfx.has(clip):
-		sfx.play(clip)
+	if sfx != null:
+		clip = L10n.voice_clip(clip, sfx.has)
+		if sfx.has(clip):
+			sfx.play(clip)
 	_place()
 	queue_redraw()
 
@@ -85,10 +89,19 @@ func _draw() -> void:
 	var font := AiScreen.mono_font()
 	draw_rect(Rect2(Vector2.ZERO, size), BACK)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(AiSpeech.EDGE, 0.6), false, 1.5)
-	draw_rect(Rect2(0, 0, 6, size.y), AiSpeech.EDGE)
+	draw_rect(Rect2(size.x - 6.0 if L10n.is_rtl() else 0.0, 0, 6, size.y), AiSpeech.EDGE)
 	var n := _shown()
-	var line := "LAO> " + _text.substr(0, n)
+	var shown := _text.substr(0, n)
 	if n < _text.length() or int(_age * 3.0) % 2 == 0:
-		line += "_"
-	draw_string(font, Vector2(20, H * 0.5 + FONT_SIZE * 0.36), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - 30.0, FONT_SIZE,
-		AiScreen.PHOSPHOR)
+		shown += "_"
+	var base := H * 0.5 + FONT_SIZE * 0.36
+	if L10n.is_rtl():
+		# Right to left: the prompt on the right, drawn apart from the line (BiDi).
+		var lead_w := font.get_string_size("<LAO", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+		draw_string(font, Vector2(size.x - 20.0 - lead_w, base), "<LAO", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
+			AiScreen.PHOSPHOR)
+		draw_string(font, Vector2(14.0, base), shown, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 44.0 - lead_w, FONT_SIZE,
+			AiScreen.PHOSPHOR)
+	else:
+		draw_string(font, Vector2(20, base), "LAO> " + shown, HORIZONTAL_ALIGNMENT_LEFT, size.x - 30.0, FONT_SIZE,
+			AiScreen.PHOSPHOR)

@@ -25,7 +25,7 @@ func _ready() -> void:
 
 func play(kind: String, title: String) -> void:
 	_kind = kind
-	_title = title
+	_title = tr(title)  # a Rules.TWISTS title
 	_t = 0.0
 	_rng.randomize()
 	_cracks.clear()

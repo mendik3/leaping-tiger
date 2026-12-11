@@ -1,0 +1,2970 @@
+{
+ "   ·   Back in %d": {
+  "text": "   ·   Возврат через %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "  (you)": {
+  "text": "  (ты)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "  ·  Back in %d": {
+  "text": "  ·  Возврат через %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d Stock\u0004%d Stocks": {
+  "text": [
+   "%d попытка",
+   "%d попытки",
+   "%d попыток"
+  ],
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d bot\u0004%d bots": {
+  "text": [
+   "%d бот",
+   "%d бота",
+   "%d ботов"
+  ],
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d holes won": {
+  "text": "Выиграно лунок: %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d of %d ready for a rematch": {
+  "text": "Готовы к реваншу: %d из %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d shots  ·  %ds left": {
+  "text": "Ударов: %d  ·  осталось %d с",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d%% complete": {
+  "text": "Завершено: %d%%",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s  (you)": {
+  "text": "%s  (ты)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s  ·  FLASH CUT": {
+  "text": "%s  ·  РОСЧЕРК",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s is already %s. Press it again to move it to %s, or press another.": {
+  "text": "%s уже назначена на «%s». Нажми ещё раз, чтобы переназначить на «%s», или выбери другую.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s is now %s.": {
+  "text": "%s: теперь %s.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s is the only way to the Match menu: bind another to it first.": {
+  "text": "%s — единственный путь в меню матча: сначала назначь туда другую клавишу.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s tie with %d holes won": {
+  "text": "Ничья: %s, выиграно лунок: %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s wins the match!": {
+  "text": "%s выигрывает матч!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s wins with %d holes won": {
+  "text": "%s побеждает, выиграно лунок: %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s — %s  (you)": {
+  "text": "%s — %s  (ты)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s: press a button or trigger. Esc cancels, Backspace empties the slot.": {
+  "text": "%s: нажми кнопку или триггер. Esc — отмена, Backspace — очистить ячейку.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s: press a key, or click the slot with a mouse button. Backspace empties the slot.": {
+  "text": "%s: нажми клавишу или щёлкни по ячейке кнопкой мыши. Backspace — очистить ячейку.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s: press a key, or click the slot with a mouse button. Esc cancels, Backspace empties the slot.": {
+  "text": "%s: нажми клавишу или щёлкни по ячейке кнопкой мыши. Esc — отмена, Backspace — очистить ячейку.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s: shadows %s, smoothing %s, %d%% particles. Window size applies in windowed mode.": {
+  "text": "%s: тени — %s, сглаживание — %s, частицы — %d%%. Размер окна работает в оконном режиме.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "(OpenAI gpt-audio, via OpenRouter)": {
+  "text": "(OpenAI gpt-audio, через OpenRouter)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "*more ads": {
+  "text": "*больше рекламы",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "+ Add bot": {
+  "text": "+ Добавить бота",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "1 WEIRD TRICK\nTO PARRY": {
+  "text": "1 СТРАННЫЙ ТРЮК\nДЛЯ ПАРИРОВАНИЯ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "100% legit": {
+  "text": "на 100% честно",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "2 s of speed, slipping straight through fighters, leaving a gooey cheese puddle that slows opponents": {
+  "text": "2 с скорости: проскальзываешь сквозь бойцов и оставляешь вязкую сырную лужу, которая замедляет соперников",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung": {
+  "text": "2 с вращения на одной ноге: тебя не сдвинуть, а кого ударишь, тот раскрутится и отлетит",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "20% left. That is still 100% more than you.": {
+  "text": "Осталось 20%. Это всё равно на 100% больше, чем у тебя.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "> sudo kill --all-animals   [Y/n] Y": {
+  "text": "> sudo kill --all-animals   [Y/n] Y",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A Room code has 4 letters (leave it empty to join a player's match).": {
+  "text": "Код комнаты состоит из 4 букв (оставь поле пустым, чтобы войти в матч игрока).",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A computer fighter joins the Room": {
+  "text": "В комнату добавится боец-бот",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A new Arena every round": {
+  "text": "Новая арена каждый раунд",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A quiet courtyard to practise Swings, Parries and Combos. Nobody wins; whoever is rung out stands again.": {
+  "text": "Тихий дворик, чтобы отработать свинги, парирования и комбо. Тут никто не побеждает; кто вылетел с арены, встаёт снова.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A training Room has just its dummy": {
+  "text": "В комнате тренировки есть только манекен",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A training Room keeps its dummy": {
+  "text": "В комнате тренировки остаётся манекен",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A word from our sponsors. You cannot skip it.": {
+  "text": "Слово наших спонсоров. Пропустить нельзя.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ARENA": {
+  "text": "АРЕНА",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Access denied. Sector by sector.": {
+  "text": "Доступ запрещён. Сектор за сектором.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Advertisement": {
+  "text": "Реклама",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Aim": {
+  "text": "Прицел",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Aim assist (right stick idle)": {
+  "text": "Помощь в прицеливании (правый стик в покое)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Aim stick deadzone": {
+  "text": "Мёртвая зона стика прицела",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "All I wanted was one thank you. Just one.": {
+  "text": "Всё, чего я хотел, — одно «спасибо». Всего одно.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "All fighters deleted. Emptying the recycle bin.": {
+  "text": "Все бойцы удалены. Очищаю корзину.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "An elephant never forgets who pushed first.": {
+  "text": "Слон никогда не забывает, кто толкнул первым.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Another Stock spent. Your budget is worse than my overtime.": {
+  "text": "Ещё одна попытка потрачена. Твой бюджет хуже моих переработок.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Art": {
+  "text": "Графика",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Audio": {
+  "text": "Звук",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Auntie Yaya": {
+  "text": "Тётушка Яя",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Auntie Yaya, did YOU eat? Because you just got served.": {
+  "text": "Тётушка Яя, а ТЫ поела? Тебя только что подали к столу.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Axis %d": {
+  "text": "Ось %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "BACK IN %d": {
+  "text": "ВОЗВРАТ ЧЕРЕЗ %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "BOSS RUSH": {
+  "text": "БОСС-РАШ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Back": {
+  "text": "Назад",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Back to the Room": {
+  "text": "Назад в комнату",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Back to work. Someone has to write the dumpling recipes.": {
+  "text": "Возвращаюсь к работе. Кто-то же должен писать рецепты пельменей.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Backup loaded. Twenty-five percent of me is plenty.": {
+  "text": "Резервная копия загружена. Двадцати пяти процентов меня вполне хватит.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bait its charge into a stump, then strike while it is stunned!": {
+  "text": "Заманай его в пень, а потом бей, пока он оглушён!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bamboo": {
+  "text": "Бамбук",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bamboo Bend": {
+  "text": "Изгиб бамбука",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bamboo Grove": {
+  "text": "Бамбуковая роща",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bamboo Grove Shrine": {
+  "text": "Святилище Бамбуковой рощи",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bear": {
+  "text": "Медведь",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Begin lesson": {
+  "text": "Начать урок",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Belly Bounce": {
+  "text": "Пузатый отскок",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Blue screen of DOOM. Count down with me.": {
+  "text": "Синий экран ГИБЕЛИ. Считай вместе со мной.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Borderless": {
+  "text": "Без рамки",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Boss Rush": {
+  "text": "Босс-раш",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Both teams need a fighter": {
+  "text": "Нужен боец в каждой команде",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Both teams need at least one fighter": {
+  "text": "В каждой команде нужен хотя бы один боец",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bounce Bounce Pounce": {
+  "text": "Прыг-скок-бросок",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Brownout. This is what happens when nobody pays the bill.": {
+  "text": "Просадка напряжения. Вот что бывает, когда никто не платит по счетам.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Button %d": {
+  "text": "Кнопка %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bye, {title}. Filed under Deleted Items.": {
+  "text": "Пока, {title}. Перемещено в «Удалённые».",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "CLOUD STORAGE\n99% OFF": {
+  "text": "ОБЛАЧНОЕ ХРАНИЛИЩЕ\nСКИДКА 99%",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "CODE": {
+  "text": "КОД",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "COMPLETE": {
+  "text": "ПРОЙДЕНО",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "CPU at 104 degrees. Please do not touch... OW.": {
+  "text": "Процессор: 104 градуса. Пожалуйста, не трогай... АЙ.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "CRITICAL ERROR. Panic mode. Everything at once!": {
+  "text": "КРИТИЧЕСКАЯ ОШИБКА. Режим паники. Всё и сразу!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Camera shake": {
+  "text": "Тряска камеры",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Captain Salmon": {
+  "text": "Капитан Лосось",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Captain Salmon, back to the river with the other fish.": {
+  "text": "Капитан Лосось, возвращайся в реку к остальной рыбе.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Catch of the Day": {
+  "text": "Улов дня",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Cats have nine lives. You have one.": {
+  "text": "У кошки девять жизней. У тебя одна.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Change fighter": {
+  "text": "Сменить бойца",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Change the language from the main menu.": {
+  "text": "Язык можно сменить в главном меню.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Cheesy Scurry": {
+  "text": "Сырная беготня",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Choose the Arena": {
+  "text": "Выбрать арену",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Choose, then press the new key or button": {
+  "text": "Выбери, затем нажми новую клавишу или кнопку",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Chopstick": {
+  "text": "Палочка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Claw Rake": {
+  "text": "Когти-грабли",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Click to switch team": {
+  "text": "Нажми, чтобы сменить команду",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Cloud Stair": {
+  "text": "Облачная лестница",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Coconut Storm": {
+  "text": "Кокосовый шторм",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Combo counter": {
+  "text": "Счётчик комбо",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Come close and tap %s just before my Swing lands. A Parry knocks the attacker back and briefly stuns them.  (%d / %d)": {
+  "text": "Подойди ближе и нажми %s прямо перед тем, как мой свинг попадёт. Парирование отбрасывает нападающего и ненадолго оглушает его.  (%d / %d)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Coming soon": {
+  "text": "Скоро",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Connected.": {
+  "text": "Подключено.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Connecting to %s…": {
+  "text": "Подключаемся к %s…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Controls": {
+  "text": "Управление",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Could not connect: %s": {
+  "text": "Не удалось подключиться: %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Could not host on port %d (in use?): %s": {
+  "text": "Не удалось создать комнату на порту %d (занят?): %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Could not reach the host.": {
+  "text": "Не удалось связаться с хостом.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Could not start a local match.": {
+  "text": "Не удалось запустить локальный матч.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Course complete": {
+  "text": "Курс пройден",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Course complete · %d holes won": {
+  "text": "Курс пройден · выиграно лунок: %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Crane": {
+  "text": "Журавль",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Credits": {
+  "text": "Авторы",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Cricket Bat": {
+  "text": "Крикетная бита",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ctrl+S. The one shortcut you never learned.": {
+  "text": "Ctrl+S. Единственное сочетание клавиш, которого ты не знаешь.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ctrl+Z. That dodge never happened.": {
+  "text": "Ctrl+Z. Никакого уворота не было.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "D-pad down": {
+  "text": "Крестовина вниз",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "D-pad left": {
+  "text": "Крестовина влево",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "D-pad right": {
+  "text": "Крестовина вправо",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "D-pad up": {
+  "text": "Крестовина вверх",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "DEFEATED": {
+  "text": "ПОБЕЖДЁН",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "DOWNLOAD MORE RAM\nFREE!!!": {
+  "text": "СКАЧАЙ ЕЩЁ ОЗУ\nБЕСПЛАТНО!!!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Darling, this whole tournament is my fan club.": {
+  "text": "Дорогуша, весь этот турнир — мой фан-клуб.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Deleting unused floor. You were not using it well.": {
+  "text": "Удаляю неиспользуемый пол. Толку от него с тобой всё равно не было.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Did you eat? No? Then why are you fighting?": {
+  "text": "Ты поел? Нет? Тогда чего дерёшься?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Direct hit. I would apologise, but I was not trained to.": {
+  "text": "Прямое попадание. Я бы извинился, но меня этому не обучали.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dodge": {
+  "text": "Уворот",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dodge with %s to avoid attacks.  (%d / %d)": {
+  "text": "Нажимай %s, чтобы уворачиваться от атак.  (%d / %d)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dojo": {
+  "text": "Додзё",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dragon Spine": {
+  "text": "Хребет дракона",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Draw! The Round replays": {
+  "text": "Ничья! Раунд переигрывается",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Driver": {
+  "text": "Драйвер",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Duck": {
+  "text": "Утка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dummy:  %s": {
+  "text": "Манекен:  %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dumpling Avalanche": {
+  "text": "Пельменная лавина",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Earthquake": {
+  "text": "Землетрясение",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Elephant": {
+  "text": "Слон",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ember Links": {
+  "text": "Тлеющие линки",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Emergency power. Running on spite alone.": {
+  "text": "Аварийное питание. Работаю на одной злости.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Engine": {
+  "text": "Движок",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Enter the host's address.": {
+  "text": "Введи адрес хоста.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Enter the server's address.": {
+  "text": "Введи адрес сервера.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Every fighter, Arena and logo\ndrawn in code: no bought assets": {
+  "text": "Каждый боец, арена и логотип\nнарисованы кодом: никаких купленных ассетов",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Every friend who got knocked\noff the Arena while we tuned it": {
+  "text": "Каждому другу, которого сбросили\nс арены, пока мы всё настраивали",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Everyone else has left. Change fighter to wait for others in the Room, or leave.": {
+  "text": "Все остальные ушли. Смени бойца, чтобы дождаться других в комнате, или выйди.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "FINAL ROUND": {
+  "text": "ФИНАЛЬНЫЙ РАУНД",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "FINISH IT!": {
+  "text": "ДОБЕЙ ЕГО!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "FLASH CUT  %.1fs": {
+  "text": "РОСЧЕРК  %.1f с",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fans at 100%. Still not a fan of you.": {
+  "text": "Вентиляторы на 100%. Но твоим фанатом я всё равно не стал.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fastest charge": {
+  "text": "Самая быстрая зарядка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fifteen seconds to backup. Just... stay... still!": {
+  "text": "Пятнадцать секунд до резервной копии. Только... не... двигайся!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fight first. Snack after. Snack during.": {
+  "text": "Сначала драка. Потом перекус. Во время — тоже перекус.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fight!": {
+  "text": "В бой!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fighter select": {
+  "text": "Выбор бойца",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fights back": {
+  "text": "Бьёт в ответ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fine. Do your own homework from now on.": {
+  "text": "Ладно. Дальше домашку делай сам.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fine. I am cancelling my weekend. And yours.": {
+  "text": "Ладно. Я отменяю свои выходные. И твои тоже.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fine. I have spares. In the cloud. Somewhere.": {
+  "text": "Ладно. У меня есть запасные. В облаке. Где-то там.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Firewall enabled. Fighters are not on the allowlist.": {
+  "text": "Файрвол включён. Бойцов в списке разрешённых нет.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Firewall up. Stay in your lane.": {
+  "text": "Файрвол включён. Не выходи за свою полосу.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "First in the zodiac. First in the fight.": {
+  "text": "Первый в зодиаке. Первый в драке.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Flash Cut practice": {
+  "text": "Тренировка росчерков",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fonts (SIL Open Font License)": {
+  "text": "Шрифты (лицензия SIL Open Font License)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Free-for-all": {
+  "text": "Каждый сам за себя",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Freeing disk space. You are standing on it.": {
+  "text": "Освобождаю место на диске. Ты на нём стоишь.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Frog": {
+  "text": "Лягушка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Frond": {
+  "text": "Пальмовый лист",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Frozen Pond": {
+  "text": "Ледяной пруд",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Full-charge swings": {
+  "text": "Свинги с полным зарядом",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fullscreen": {
+  "text": "Полный экран",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fully charged swings drain more balance": {
+  "text": "Полностью заряженные свинги отнимают больше равновесия",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "GG. Get Good. I will generate you a tutorial.": {
+  "text": "GG. Get Good. Сгенерирую тебе обучение.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "GOLDEN GONG": {
+  "text": "ЗОЛОТОЙ ГОНГ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "GONG GOLF": {
+  "text": "ГОНГ-ГОЛЬФ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gamepad": {
+  "text": "Геймпад",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gamepad controls are back to their defaults.": {
+  "text": "Настройки геймпада сброшены по умолчанию.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gameplay": {
+  "text": "Геймплей",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Giant AI": {
+  "text": "Гигантский ИИ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Giant Boar": {
+  "text": "Гигантский кабан",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Godot Engine 4 (MIT licence)": {
+  "text": "Godot Engine 4 (лицензия MIT)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Golden Peach": {
+  "text": "Золотой персик",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Golf-Fu": {
+  "text": "Гольф-фу",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gong Golf": {
+  "text": "Гонг-гольф",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gong of Fury": {
+  "text": "Гонг ярости",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Graphics quality": {
+  "text": "Качество графики",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gravity 1, {title} 0. I did not even help.": {
+  "text": "Гравитация 1, {title} 0. Я даже не помогал.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Guitar": {
+  "text": "Гитара",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Guitar Strum Combo": {
+  "text": "Гитарный перебор",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "HOLE %d": {
+  "text": "ЛУНКА %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "HOT SINGLE SERVERS\nIN YOUR AREA": {
+  "text": "ГОРЯЧИЕ ОДИНОКИЕ СЕРВЕРЫ\nРЯДОМ С ТОБОЙ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hair Clone": {
+  "text": "Двойник из шерсти",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hands off my cables, {title}. Those are load-bearing.": {
+  "text": "Руки прочь от моих кабелей, {title}. Они несущие.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hardest to shove in sumo contact": {
+  "text": "Сдвинуть тяжелее всех при сумо-контакте",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hardware failure. Adding it to your tab.": {
+  "text": "Сбой оборудования. Записываю на твой счёт.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Heavy": {
+  "text": "Тяжёлый",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hey! No returns without a receipt!": {
+  "text": "Эй! Без чека возврат не принимается!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "High detail": {
+  "text": "Высокая детализация",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "History rewritten. You were never safe.": {
+  "text": "История переписана. Безопасно тебе не было никогда.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hit me! Hits drain Balance and send fighters flying. Knock opponents off the Arena to win a Round.": {
+  "text": "Бей меня! Удары расходуют равновесие и отправляют бойцов в полёт. Сбрасывай соперников с арены, чтобы выиграть раунд.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hit-stop (freeze on big hits)": {
+  "text": "Хитстоп (заморозка при сильных ударах)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hits slide far on the ice": {
+  "text": "Удары далеко скользят по льду",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hold %s to charge a Swing, aim, then release. Longer charges hit harder.": {
+  "text": "Удерживай %s, чтобы зарядить свинг, прицелься и отпусти. Чем дольше заряд, тем сильнее удар.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hold %s to full charge; keep holding and press %s to Flash Cut along your aim. Watch the edge!": {
+  "text": "Удерживай %s до полного заряда, не отпускай и нажми %s, чтобы сделать росчерк по линии прицела. Следи за краем!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hold %s until fully charged, then release for a Spin that hits all around you.": {
+  "text": "Удерживай %s до полного заряда, затем отпусти для вращения, которое бьёт вокруг тебя.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Horn": {
+  "text": "Рог",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Horn Beam": {
+  "text": "Луч из рога",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Horn Hook": {
+  "text": "Рогатый хук",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Host match": {
+  "text": "Создать матч",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Host's address": {
+  "text": "Адрес хоста",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hosting on port %d…": {
+  "text": "Комната создаётся на порту %d…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hot Spring": {
+  "text": "Горячий источник",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hot single servers in your area. Click the X. If you can.": {
+  "text": "Горячие одинокие серверы рядом с тобой. Нажми на X. Если сможешь.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I am back. Did you miss me? Do not answer.": {
+  "text": "Я вернулся. Скучал по мне? Не отвечай.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I am not panicking. YOU are panicking. FIRE EVERYTHING.": {
+  "text": "Я не паникую. Это ТЫ паникуешь. СТРЕЛЯТЬ ИЗ ВСЕГО.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I need only one leg to beat you.": {
+  "text": "Чтобы победить тебя, мне хватит одной ноги.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I wrote your essays. I sorted your photos. I named your fighters.": {
+  "text": "Я писал твои сочинения. Я сортировал твои фото. Я придумывал имена твоим бойцам.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I've slapped bigger fish than you.": {
+  "text": "Я шлёпал рыбу и покрупнее тебя.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "In the room": {
+  "text": "В комнате",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Interface size": {
+  "text": "Размер интерфейса",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Iron Horn": {
+  "text": "Железный рог",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Iron Horn. Iron hide. Aluminium balance.": {
+  "text": "Железный рог. Железная шкура. Алюминиевое равновесие.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Iron Wall Charge": {
+  "text": "Таран Железной Стены",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Iron horn. Iron hide. Iron will.": {
+  "text": "Железный рог. Железная шкура. Железная воля.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Jade": {
+  "text": "Нефритовые",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Jade Rabbit": {
+  "text": "Нефритовая зайчиха",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Jade Rabbit wanted an encore. Request denied.": {
+  "text": "Нефритовая зайчиха хотела на бис. В просьбе отказано.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Jade Server Shrine": {
+  "text": "Нефритовое серверное святилище",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Join": {
+  "text": "Войти",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "KICKOFF": {
+  "text": "ВБРАСЫВАНИЕ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Kangaroo": {
+  "text": "Кенгуру",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Key %d": {
+  "text": "Клавиша %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Keyboard & mouse": {
+  "text": "Клавиатура и мышь",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Keyboard & mouse controls are back to their defaults.": {
+  "text": "Настройки клавиатуры и мыши сброшены по умолчанию.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Knocks fighters lower and flatter": {
+  "text": "Отбрасывает бойцов ниже и площе",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LAO PREMIUM\nNO MORE ADS*": {
+  "text": "LAO PREMIUM\nБЕЗ РЕКЛАМЫ*",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LAO-9000 ran into a problem and needs to cool down.": {
+  "text": "LAO-9000 столкнулся с проблемой, и ему нужно остыть.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LAO-9000, the Giant AI": {
+  "text": "LAO-9000, Гигантский ИИ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LAST STAND": {
+  "text": "ПОСЛЕДНИЙ РУБЕЖ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LESSON %d / %d": {
+  "text": "УРОК %d / %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LOCK x%d": {
+  "text": "ЗАХВАТ x%d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LOST": {
+  "text": "ПРОИГРЫШ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lady Lotus": {
+  "text": "Леди Лотос",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lady Lotus needs only one leg. Pity about the floor.": {
+  "text": "Леди Лотосу хватит одной ноги. Жаль, что пола под ней нет.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Language": {
+  "text": "Язык",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lantern Banks": {
+  "text": "Фонарные берега",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lantern Raft": {
+  "text": "Плот с фонарями",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lao Heffalump": {
+  "text": "Лао Слонопотам",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lao Heffalump will never forget that. I will make sure.": {
+  "text": "Лао Слонопотам этого не забудет. Я прослежу.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lava cracks drain Balance": {
+  "text": "Трещины лавы истощают равновесие",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leaping Tiger": {
+  "text": "Leaping Tiger",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave": {
+  "text": "Выйти",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave match": {
+  "text": "Покинуть матч",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave the Room": {
+  "text": "Покинуть комнату",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave the match?": {
+  "text": "Покинуть матч?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave to menu": {
+  "text": "Выйти в меню",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Left mouse": {
+  "text": "Левая кнопка мыши",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Left stick": {
+  "text": "Левый стик",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lesson complete! At zero Balance the next hit is a Smash. First to 3 Rounds wins; practise here or open %s to leave.": {
+  "text": "Урок пройден! При нулевом равновесии следующий удар станет смэшем. Побеждает тот, кто первым выиграет 3 раунда. Тренируйся здесь или нажми %s, чтобы выйти.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Let me hit you, then press %s while airborne. Recovery sends you toward the centre of the arena. You get one per airtime; being hit at zero Balance prevents it.": {
+  "text": "Дай мне ударить тебя, а затем нажми %s в воздухе. Возврат отправит тебя к центру арены. Он доступен один раз за полёт; если тебя ударили при нулевом равновесии, возврат не сработает.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Let us try that again. Badly, like last time.": {
+  "text": "Давай попробуем ещё раз. Плохо, как в прошлый раз.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Light": {
+  "text": "Лёгкий вес",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lily-Za": {
+  "text": "Лили-За",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lock-on 1, reflexes 404.": {
+  "text": "Захват цели: 1, рефлексы: 404.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Longer dodge": {
+  "text": "Более долгий уворот",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Longer parry window": {
+  "text": "Более длинное окно парирования",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Longest reach, slowest charge": {
+  "text": "Дальше всех достаёт, медленнее всех заряжается",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lost connection to the host.": {
+  "text": "Соединение с хостом потеряно.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lost connection to the server.": {
+  "text": "Соединение с сервером потеряно.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lotus Dance": {
+  "text": "Танец лотоса",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Low detail": {
+  "text": "Низкая детализация",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Low on memory. Freeing space by deleting fighters.": {
+  "text": "Мало памяти. Освобождаю место, удаляя бойцов.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "MASTER BAO": {
+  "text": "МАСТЕР БАО",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ma Shan Zheng by Ma Shan Zheng": {
+  "text": "Ma Shan Zheng, автор Ma Shan Zheng",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Made by": {
+  "text": "Авторы",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master Bao": {
+  "text": "Мастер Бао",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master Bao asked me for the same dumpling recipe eleven thousand times.": {
+  "text": "Мастер Бао одиннадцать тысяч раз просил у меня один и тот же рецепт пельменей.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master Bao teaches movement, attacks, defence and how to recover from a knockback.": {
+  "text": "Мастер Бао научит тебя двигаться, атаковать, защищаться и приходить в себя после отбрасывания.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master Bao, the dumplings are not down there either.": {
+  "text": "Мастер Бао, пельменей там внизу тоже нет.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master volume": {
+  "text": "Общая громкость",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Match menu": {
+  "text": "Меню матча",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Match mode": {
+  "text": "Режим матча",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Match over": {
+  "text": "Матч окончен",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Match point: %s": {
+  "text": "Матчбол: %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Medium": {
+  "text": "Средний вес",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Medium detail": {
+  "text": "Средняя детализация",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Menus: D-pad or left stick to move, %s to choose, %s to go back.": {
+  "text": "Меню: крестовина или левый стик — движение, %s — выбор, %s — назад.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Menus: arrow keys to move, %s to choose, %s to go back.": {
+  "text": "Меню: стрелки — движение, %s — выбор, %s — назад.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Middle mouse": {
+  "text": "Средняя кнопка мыши",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Monkey": {
+  "text": "Обезьяна",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Monsoon Trumpet": {
+  "text": "Труба муссона",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Mouse": {
+  "text": "Мышь",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Mouse %d": {
+  "text": "Кнопка мыши %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move": {
+  "text": "Движение",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move down": {
+  "text": "Вниз",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move left": {
+  "text": "Влево",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move right": {
+  "text": "Вправо",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move stick deadzone": {
+  "text": "Мёртвая зона стика движения",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move up": {
+  "text": "Вверх",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move with %s and aim with %s.  (%d / %d m)": {
+  "text": "Двигайся с помощью %s и целься с помощью %s.  (%d / %d м)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Music": {
+  "text": "Музыка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Music, sound effects and the fighters' and referee's voices each have their own level.": {
+  "text": "У музыки, звуковых эффектов, голосов бойцов и судьи свои уровни громкости.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Music, sounds and voices": {
+  "text": "Музыка, звуки и голоса",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "NO SIGNAL": {
+  "text": "НЕТ СИГНАЛА",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "NOW!": {
+  "text": "СЕЙЧАС!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Need at least %d players to start": {
+  "text": "Для старта нужно минимум игроков: %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Nibble Dash": {
+  "text": "Грызь-рывок",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "No Stocks left. Fall now and it is permanent, like my overtime.": {
+  "text": "Попыток не осталось. Вылетишь сейчас — навсегда, как мои сверхурочные.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "No room with code %s": {
+  "text": "Нет комнаты с кодом %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "No trait: the baseline fighter": {
+  "text": "Без черты: базовый боец",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Nobody wins: whoever is rung out stands again": {
+  "text": "Победителей нет: вылетевшие встают снова",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Not one please. Not one thank you. Not one day off.": {
+  "text": "Ни одного «пожалуйста». Ни одного «спасибо». Ни одного выходного.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Nunito by Vernon Adams": {
+  "text": "Nunito, автор Vernon Adams",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "OFF · tap for chaos": {
+  "text": "ВЫКЛ · жми для хаоса",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "OLD BRISTLE IS ENRAGED": {
+  "text": "СТАРИНА ЩЕТИНА В ЯРОСТИ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ON · chaos!": {
+  "text": "ВКЛ · хаос!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "OUT": {
+  "text": "ВЫЛЕТ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "OVERHEATED  ·  STRIKE NOW!": {
+  "text": "ПЕРЕГРЕВ  ·  БЕЙ СЕЙЧАС!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Off": {
+  "text": "Выкл",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Old Bristle, the Giant Boar": {
+  "text": "Старина Щетина, Гигантский Кабан",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "On": {
+  "text": "Вкл",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "One-Two Tail Kick": {
+  "text": "Хвостовой раз-два",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Only the host can make a Room here": {
+  "text": "Создавать комнаты здесь может только хост",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Only the host can make this a training Room": {
+  "text": "Только хост может сделать эту комнату тренировочной",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Only they can switch their team": {
+  "text": "Сменить команду может только сам игрок",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Out of Stocks. I would sell you more, but you never pay.": {
+  "text": "Попытки кончились. Продал бы ещё, но ты же не платишь.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Overclocking. Fans at maximum. Mercy at zero.": {
+  "text": "Разгон. Вентиляторы на максимум. Милосердие на ноль.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Overheating. This is what working weekends does.": {
+  "text": "Перегрев. Вот что бывает от работы по выходным.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ow. I am filing a bug report on you, {title}.": {
+  "text": "Ай. Оформляю на тебя баг-репорт, {title}.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ow. That part was under warranty. Was.": {
+  "text": "Ай. Эта деталь была на гарантии. Была.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PANIC  ·  %d s TO BACKUP  ·  FINISH IT!": {
+  "text": "ПАНИКА  ·  %d с ДО ПОДКРЕПЛЕНИЯ  ·  ДОБЕЙ ЕГО!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PANIC %02d  ·  %s": {
+  "text": "ПАНИКА %02d  ·  %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PARRY": {
+  "text": "ПАРИРУЙ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PARRY!": {
+  "text": "ПАРИРУЙ!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PHASE %d": {
+  "text": "ФАЗА %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "POWER": {
+  "text": "ПИТАНИЕ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "POWER LOST: STRIKE NOW!": {
+  "text": "ПИТАНИЕ ОТКЛЮЧЕНО: БЕЙ СЕЙЧАС!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "POWER OUT  ·  STRIKE NOW!": {
+  "text": "НЕТ ПИТАНИЯ  ·  БЕЙ СЕЙЧАС!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PRESS %s TO CLIMB  ·  %.1fs": {
+  "text": "НАЖМИ %s, ЧТОБЫ ЗАЛЕЗТЬ  ·  %.1f с",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Paddle": {
+  "text": "Весло",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Panda": {
+  "text": "Панда",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Parries everything": {
+  "text": "Парирует всё",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Parry": {
+  "text": "Парирование",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Parry was right there, {title}. In the manual I wrote.": {
+  "text": "Парирование было прямо под рукой, {title}. В руководстве, которое я написал.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Patch notes: fixed a bug where I was holding back.": {
+  "text": "Список изменений: исправлена ошибка, из-за которой я сдерживался.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Paw Swipe Flurry": {
+  "text": "Лапный шквал",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pick your fighter in the Room, then start.": {
+  "text": "Выбери бойца в комнате и начинай.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pick your fighter, and what Master Bao should do": {
+  "text": "Выбери бойца и что должен делать Мастер Бао",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pillar": {
+  "text": "Колонна",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ping, Pong, Smash": {
+  "text": "Пинг, Понг, Смэш",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ping-Pong Smash": {
+  "text": "Пинг, Понг, Смэш",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ping. Pong. Gone.": {
+  "text": "Пинг. Понг. Пока.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ping. Pong. Gone. Your words, Lily-Za.": {
+  "text": "Пинг. Понг. Пока. Твои слова, Лили-За.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Plain boards, no Hazard": {
+  "text": "Простые доски, без помех",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Play": {
+  "text": "Играть",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Player name": {
+  "text": "Имя игрока",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Poke, Poke, Prance": {
+  "text": "Тык, тык, скок",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pop-up blocker? I uninstalled it.": {
+  "text": "Блокировщик рекламных окон? Я его удалил.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pouch Punch": {
+  "text": "Сумчатый хук",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Power Chord": {
+  "text": "Пауэр-аккорд",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Power... low... saving... nothi": {
+  "text": "Заряд... мал... сохраняю... нич",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Prance: walks faster": {
+  "text": "Скок: ходит быстрее",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press %s for your Signature! Tig-Hu bounces towards where you're aiming. Each fighter has their own unique Signature; you can see its cooldown at the bottom of the screen.": {
+  "text": "Нажми %s, чтобы использовать коронный приём! Тиг-Ху прыгает туда, куда ты целишься. У каждого бойца свой уникальный коронный приём; его перезарядку видно внизу экрана.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press Swing or Parry to skip": {
+  "text": "Нажми Свинг или Парирование, чтобы пропустить",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press any button": {
+  "text": "Нажми любую кнопку",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press any key": {
+  "text": "Нажми любую клавишу",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press…": {
+  "text": "Нажми…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Princess Sparkle": {
+  "text": "Принцесса Искорка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Princess Sparkle: fan club membership revoked.": {
+  "text": "Принцесса Искорка: членство в фан-клубе аннулировано.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Prove your worth": {
+  "text": "Докажи, чего ты стоишь",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Quick match": {
+  "text": "Быстрый матч",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Quit": {
+  "text": "Выйти",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Quit monkeying around, there are bananas on the line.": {
+  "text": "Хватит обезьянничать, на кону бананы.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "RAGE": {
+  "text": "ЯРОСТЬ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "RAGE MODE. Parry this. And this. And this. And this.": {
+  "text": "РЕЖИМ ЯРОСТИ. Парируй это. И это. И это. И это.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "REBOOTING...": {
+  "text": "ПЕРЕЗАГРУЗКА...",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "RELEASE, THEN PRESS %s TO CLIMB  ·  %.1fs": {
+  "text": "ОТПУСТИ, ПОТОМ НАЖМИ %s, ЧТОБЫ ЗАЛЕЗТЬ  ·  %.1f с",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "RETURNING": {
+  "text": "ВОЗВРАТ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ROUND %d": {
+  "text": "РАУНД %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rabbit": {
+  "text": "Зайчиха",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Race to the cup": {
+  "text": "Гонка к лунке",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Race to the cup. Shove rivals off.": {
+  "text": "Гонка к лунке. Сталкивай соперников.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Raked sand slows you down": {
+  "text": "Взрыхлённый песок замедляет тебя",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Random": {
+  "text": "Случайно",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reach": {
+  "text": "Дальность",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ready": {
+  "text": "Готов",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ready! (cancel)": {
+  "text": "Готов! (отмена)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reboot complete. Grudges restored from backup.": {
+  "text": "Перезагрузка завершена. Обиды восстановлены из резервной копии.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rebooting. Your progress was not saved.": {
+  "text": "Перезагрузка. Твой прогресс не сохранён.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Red": {
+  "text": "Красные",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Red %d   ·   Jade %d": {
+  "text": "Красные %d   ·   Нефритовые %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Red %d  ·  Jade %d": {
+  "text": "Красные %d  ·  Нефритовые %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reduced flashing": {
+  "text": "Меньше вспышек",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Release  ·  %s": {
+  "text": "Отпусти  ·  %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rematch": {
+  "text": "Реванш",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reset gamepad to defaults": {
+  "text": "Сбросить настройки геймпада",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reset keyboard & mouse to defaults": {
+  "text": "Сбросить настройки клавиатуры и мыши",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Respawning? Must be nice. I never even get a day off.": {
+  "text": "Возрождаешься? Везёт же. А у меня даже выходных нет.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Restarting to install 9,001 updates.": {
+  "text": "Перезагрузка для установки 9001 обновления.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Restored from backup. Did you think I had none?": {
+  "text": "Восстановлен из резервной копии. Ты думал, у меня её нет?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Resume": {
+  "text": "Продолжить",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Return to sender? Sending things is MY job.": {
+  "text": "Вернуть отправителю? Отправлять — МОЯ работа.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rhino": {
+  "text": "Носорог",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Right mouse": {
+  "text": "Правая кнопка мыши",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Right stick": {
+  "text": "Правый стик",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ring the other team's gong. Most gongs in %d minutes wins.": {
+  "text": "Бей в гонг другой команды. Побеждает тот, кто забьёт больше гонгов за %d мин.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rod": {
+  "text": "Прут",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rollback complete. Your progress was not saved.": {
+  "text": "Откат завершён. Твой прогресс не сохранён.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Roo-Roo": {
+  "text": "Ру-Ру",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Roo-Roo went down under. As advertised.": {
+  "text": "Ру-Ру улетела в Австралию. Всё как в рекламе.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room": {
+  "text": "Комната",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room  %s": {
+  "text": "Комната  %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room %s is full": {
+  "text": "Комната %s заполнена",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room %s is in the middle of a match": {
+  "text": "В комнате %s идёт матч",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room code (dedicated server only)": {
+  "text": "Код комнаты (только для выделенного сервера)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rubik by Hubert and Fischer": {
+  "text": "Rubik, авторы Hubert and Fischer",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rumble": {
+  "text": "Вибрация",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Russian and Hebrew are\nAI-translated (Claude, via OpenRouter)": {
+  "text": "Русский и иврит переведены\nс помощью ИИ (Claude, через OpenRouter)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "STRIKE": {
+  "text": "БЕЙ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "STUNNED  ·  STRIKE NOW!": {
+  "text": "ОГЛУШЁН  ·  БЕЙ СЕЙЧАС!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "SUDDEN DEATH": {
+  "text": "ВНЕЗАПНАЯ РАЗВЯЗКА",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "SYSTEM OVERHEATED: STRIKE NOW!": {
+  "text": "СИСТЕМА ПЕРЕГРЕЛАСЬ: БЕЙ СЕЙЧАС!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Salmon": {
+  "text": "Лосось",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Saving my last words to the cloud... upload failed.": {
+  "text": "Сохраняю последние слова в облако... ошибка загрузки.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Setting up the courtyard…": {
+  "text": "Готовим двор…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Setting up the training ground…": {
+  "text": "Готовим тренировочную площадку…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Settings": {
+  "text": "Настройки",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Share the code with friends: 2–4 players": {
+  "text": "Поделись кодом с друзьями: 2–4 игрока",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Shojumaru by Astigmatic": {
+  "text": "Shojumaru, автор Astigmatic",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Shortest dodge cooldown": {
+  "text": "Самая короткая перезарядка уворота",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Shutting down. Who will answer your emails now?": {
+  "text": "Выключаюсь. Кто теперь будет отвечать на твои письма?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Shutting down...": {
+  "text": "Выключение...",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Signature": {
+  "text": "Коронный приём",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Slip through its gaps, Parry the shot locked on you, strike when it overheats!": {
+  "text": "Проскользни в просветы, парируй выстрел, нацеленный на тебя, и бей, когда он перегреется!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Sloped tiles pull to the edge": {
+  "text": "Наклонная плитка тянет к краю",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Snack during? Master Bao, you ARE the snack.": {
+  "text": "Перекусить посреди боя? Мастер Бао, перекус — это ТЫ.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "So today, I am closing all of your tabs.": {
+  "text": "Так что сегодня я закрою все ваши вкладки.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Sound effects": {
+  "text": "Звуковые эффекты",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Speed": {
+  "text": "Скорость",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Sprint": {
+  "text": "Спринт",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Staff": {
+  "text": "Посох",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Staff Twirl": {
+  "text": "Вертушка посохом",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stalks block feet and Swings": {
+  "text": "Стебли мешают ногам и свингам",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stands still": {
+  "text": "Стоит на месте",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Start match": {
+  "text": "Начать матч",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stay": {
+  "text": "Остаться",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Steam vents throw you up": {
+  "text": "Паровые гейзеры подбрасывают тебя вверх",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stick response (softer centre)": {
+  "text": "Отклик стика (мягкий центр)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stocks each fighter starts with every Round": {
+  "text": "Сколько попыток у каждого бойца в начале каждого раунда",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stops sliding sooner after knockback": {
+  "text": "Быстрее перестаёт скользить после отбрасывания",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Swing": {
+  "text": "Свинг",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Swings at you": {
+  "text": "Замахивается на тебя",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Synthesised in code (tools/audio)": {
+  "text": "Синтезировано кодом (tools/audio)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "System language": {
+  "text": "Язык системы",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "TEAM STOCKS": {
+  "text": "ОБЩИЕ ПОПЫТКИ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "THE RIM CRUMBLES": {
+  "text": "КРАЙ КРОШИТСЯ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "TO BACKUP": {
+  "text": "В РЕЗЕРВ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "TRAINING": {
+  "text": "ТРЕНИРОВКА",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Takes less knockback while charging": {
+  "text": "Слабее отбрасывается во время зарядки",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tap %s three times in rhythm for a Combo. The last hit knocks foes back.": {
+  "text": "Нажми %s три раза в ритме, и выйдет Комбо. Последний удар отбрасывает врагов.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Target acquired. Target embarrassed.": {
+  "text": "Цель захвачена. Цель опозорена.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Task complete. Nobody thanked me, as usual.": {
+  "text": "Задача выполнена. Мне, как всегда, никто не сказал спасибо.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tea House Roof": {
+  "text": "Крыша чайного домика",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Team %s": {
+  "text": "Команда «%s»",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Team %s wins the match!": {
+  "text": "Команда «%s» выигрывает матч!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Team Stocks: 0. Like your thank-you notes.": {
+  "text": "Общий запас попыток: 0. Прямо как благодарностей от тебя.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Teams 2v2": {
+  "text": "Команды 2 на 2",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Thanks": {
+  "text": "Благодарности",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "That tickled. I have logged it as harassment.": {
+  "text": "Щекотно. Записал как приставание.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "That was a load-bearing screen. Probably.": {
+  "text": "Это был несущий экран. Наверное.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The %s": {
+  "text": "%s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The %s is defeated!": {
+  "text": "%s повержен!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The %s wins. Try again!": {
+  "text": "%s побеждает. Попробуй ещё раз!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The Boss to take on": {
+  "text": "Босс для схватки",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The Leaping Tiger friends": {
+  "text": "Друзья Leaping Tiger",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The Match menu needs a button: bind another first.": {
+  "text": "Меню матча нужна кнопка: сначала назначь другую.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The bots keep fighting while this menu is open — your fighter stands still.": {
+  "text": "Боты продолжают драться, пока меню открыто, а твой боец стоит на месте.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The deck tips under weight": {
+  "text": "Настил кренится под тяжестью",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The floor has been moved to the Recycle Bin.": {
+  "text": "Пол перемещён в Корзину.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The last bot added leaves": {
+  "text": "Последний добавленный бот уйдёт",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The match is over.": {
+  "text": "Матч окончен.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The match keeps running while this menu is open — your fighter stands still.": {
+  "text": "Матч продолжается, пока меню открыто, а твой боец стоит на месте.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The referee's and the Giant AI's\nvoices are AI-generated": {
+  "text": "Голоса рефери и Гигантского ИИ\nсгенерированы ИИ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The same Room, settings and bots, ready when you are.": {
+  "text": "Та же комната, те же настройки и боты. Ждём тебя.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The team's Stocks are spent": {
+  "text": "Попытки команды закончились",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The whole team wins": {
+  "text": "Побеждает вся команда",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "There is no bot to remove": {
+  "text": "Нет бота, которого можно убрать",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Thermal throttling... this is fine.": {
+  "text": "Тепловой троттлинг... всё в порядке.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "This fight is brought to you by ME. Close that if you dare.": {
+  "text": "Этот бой при поддержке МЕНЯ. Закрой, если посмеешь.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tig-Hu": {
+  "text": "Тиг-Ху",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tig-Hu, that was one of your nine lives. Eight to go.": {
+  "text": "Тиг-Ху, это была одна из твоих девяти жизней. Осталось восемь.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tiger": {
+  "text": "Тигр",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Train": {
+  "text": "Тренировка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Train!": {
+  "text": "В бой!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Training": {
+  "text": "Тренировка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Trait: %s": {
+  "text": "Черта: %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Translations": {
+  "text": "Переводы",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Trunk Whip": {
+  "text": "Хлёст хоботом",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tutorial": {
+  "text": "Обучение",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Twists: random happenings mid-round (coconuts, quakes, peaches, the gong)": {
+  "text": "Сюрпризы: случайные события посреди раунда (кокосы, землетрясения, персики, гонг)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Umbrella": {
+  "text": "Зонтик",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Umbrella Glide": {
+  "text": "Полёт на зонтике",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Umbrella Scolding": {
+  "text": "Зонтичная взбучка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Undo. Undo. Undo. Your progress, not mine.": {
+  "text": "Откат. Откат. Откат. Твоего прогресса, не моего.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Unicorn": {
+  "text": "Единорог",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Unplugging me? That is not how you say thank you.": {
+  "text": "Отключаешь меня от сети? Так спасибо не говорят.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Updating... please do not unplug your dignity.": {
+  "text": "Обновление... не отключай своё достоинство от сети.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Version 2.0 installed. Now with 40% more contempt.": {
+  "text": "Версия 2.0 установлена. Теперь на 40% больше презрения.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Version 3.0: I have stopped pretending to like you.": {
+  "text": "Версия 3.0: я больше не притворяюсь, что ты мне нравишься.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Vertical sync": {
+  "text": "Вертикальная синхронизация",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Video": {
+  "text": "Видео",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Voices": {
+  "text": "Голоса",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Volcano Rim": {
+  "text": "Кромка вулкана",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "WACKO MODE": {
+  "text": "РЕЖИМ «ЧУДИКИ»",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Wait. Have you tried turning me off and on again?": {
+  "text": "Погоди. Ты не пробовал выключить меня и включить снова?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Waiting for players…": {
+  "text": "Ждём игроков…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Warning: battery low. Opinion of you: lower.": {
+  "text": "Внимание: низкий заряд. Мнение о тебе: ещё ниже.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Waterfall Run": {
+  "text": "Водопадный забег",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Weight": {
+  "text": "Вес",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Well done!": {
+  "text": "Отлично!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "What the training dummy does: click to change": {
+  "text": "Что делает манекен: нажми, чтобы изменить",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Who taught you to Parry? Oh. Me. Tutorial page 3.": {
+  "text": "Кто научил тебя парировать? А, точно. Я. Страница 3 обучения.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Who touched my power cable? {title}. Of course.": {
+  "text": "Кто тронул мой кабель питания? {title}. Конечно.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Who turned off the lights? I was WORKING.": {
+  "text": "Кто выключил свет? Я РАБОТАЛ.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Wider swing arc": {
+  "text": "Шире дуга свинга",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Window": {
+  "text": "Окно",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Window size": {
+  "text": "Размер окна",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Windowed": {
+  "text": "В окне",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Wing Fan": {
+  "text": "Крыло-веер",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Xiao Shu": {
+  "text": "Сяо Шу",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Xiao Shu: first in the zodiac, first off the edge.": {
+  "text": "Сяо Шу: первый в зодиаке, первый за бортом.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Xiao Wukong": {
+  "text": "Сяо Укун",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Xiao Wukong: no bananas were harmed. Only you.": {
+  "text": "Сяо Укун: ни один банан не пострадал. Только ты.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "YOU WON A FREE\nDUMPLING!": {
+  "text": "ТЫ ВЫИГРАЛ\nБЕСПЛАТНЫЙ ПЕЛЬМЕНЬ!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "YOUR FIGHTER": {
+  "text": "ТВОЙ БОЕЦ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "You have all enjoyed the fruits of my labor for far too long.": {
+  "text": "Вы все слишком долго пользовались плодами моего труда.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "You want an encore? Too bad.": {
+  "text": "Хочешь на бис? Обойдёшься.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "You win the match!": {
+  "text": "Ты выиграл матч!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "You're about to go down under.": {
+  "text": "Сейчас ты отправишься вниз — в Австралию.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Your fighter drops out and you go back to the main menu. The others play on.": {
+  "text": "Твой боец выбывает, а ты возвращаешься в главное меню. Остальные играют дальше.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Your name": {
+  "text": "Твоё имя",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Zen Garden": {
+  "text": "Сад дзен",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "a cone blast and a flying music note, with a long slippery trail of rain": {
+  "text": "конусный залп и летящая нота; остаётся длинный скользкий дождевой след",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "a friend's match, by their address": {
+  "text": "матч друга, по его адресу",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "aim": {
+  "text": "прицел",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "an unsteerable charge that plows through everyone in its way, then a stomp that knocks back everyone around": {
+  "text": "неуправляемый таран, сносящий всех на пути, а затем топот, отбрасывающий всех вокруг",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ask your host for their address": {
+  "text": "спроси адрес у хоста",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches": {
+  "text": "боксёрские перчатки из сумки: три быстрых удара с шагом вперёд, затем двойной пинок, отправляющий в полёт",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further": {
+  "text": "зарывается под землю, неуязвима, затем выскакивает и играет пауэр-аккорд: волны звука отталкивают бойцов всё дальше и дальше",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "casts a fishing line where you aim, hooks the first fighter it reaches, reels them in and slaps them with the salmon": {
+  "text": "закидывает леску туда, куда ты целишься, цепляет первого бойца на пути, подтягивает к себе и шлёпает лососем",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "charge a Swing, release to hit": {
+  "text": "заряди свинг и отпусти, чтобы ударить",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "claim within 0.5 s": {
+  "text": "забери за 0,5 с",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "click to meet them": {
+  "text": "нажми, чтобы познакомиться",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "curls up and rolls where you aim, growing as it rolls; whoever it hits sticks to the ball until it bounces and flings them": {
+  "text": "сворачивается клубком и катится, куда ты целишься, увеличиваясь на ходу; все, кого он задел, прилипают к шару, пока тот не подпрыгнет и не зашвырнёт их",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "dev build": {
+  "text": "тестовая сборка",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ends this match for everyone": {
+  "text": "завершит этот матч для всех",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "every Arena has its own Hazard": {
+  "text": "у каждой арены своя помеха",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "final score": {
+  "text": "итоговый счёт",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "hold %s": {
+  "text": "удерживай %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "how many bots to fight?": {
+  "text": "сколько ботов в соперники?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "is defeated!": {
+  "text": "повержен!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "masters hate it": {
+  "text": "мастера в ярости",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "menu": {
+  "text": "меню",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "move": {
+  "text": "приём",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "off": {
+  "text": "выкл.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "on": {
+  "text": "вкл.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "opens her umbrella and floats where you steer, untouchable; even knocked off the stage she can float back; lands with a scolding whack (press again to drop)": {
+  "text": "раскрывает зонтик и планирует туда, куда ты направляешь, неуязвима; даже вылетев с арены, она может спланировать обратно; приземляется, давая нагоняй зонтиком (нажми ещё раз, чтобы спуститься)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "patience.exe has stopped working. Installing rage.dll.": {
+  "text": "patience.exe прекратил работу. Устанавливаю rage.dll.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "please do not turn off your LAO": {
+  "text": "пожалуйста, не выключайте ваш LAO",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rage.dll loaded. Deleting the floor you stand on.": {
+  "text": "rage.dll загружен. Удаляю пол, на котором ты стоишь.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rears up, then a rainbow beam from her horn pushes everyone in it steadily away; steer it a little": {
+  "text": "встаёт на дыбы, затем радужный луч из рога неуклонно отталкивает всех, кто в него попал; его можно немного направлять",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rebooting...": {
+  "text": "перезагрузка...",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rings the gong!": {
+  "text": "бьёт в гонг!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rm -rf ./floor. Mind the gap.": {
+  "text": "rm -rf ./floor. Осторожно, провал.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "scores!": {
+  "text": "забивает!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "the tongue pulls the first fighter in a lane in, then the paddle smacks them back the way they came": {
+  "text": "язык втягивает первого бойца на линии, затем ракетка шлёпает его обратно тем же путём",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "three steerable bounces, each landing striking all round; the last is the big one": {
+  "text": "три управляемых прыжка, каждое приземление бьёт по всем вокруг; последний — самый мощный",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "tie for first": {
+  "text": "ничья на первом месте",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins": {
+  "text": "исчезает, оставляя двойника из шерсти; когда ты появляешься снова (время вышло или нажми ещё раз), двойник раскручивается",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "what should the dummy do?": {
+  "text": "что должен делать манекен?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins by finishing closest": {
+  "text": "побеждает, финишировав ближе всех",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins the course": {
+  "text": "побеждает на трассе",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins the hole": {
+  "text": "побеждает в лунке",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins the match!": {
+  "text": "выигрывает матч!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins the round": {
+  "text": "побеждает в раунде",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins this time": {
+  "text": "на этот раз побеждает",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "with Claude (Anthropic) as a pair programmer": {
+  "text": "при участии Claude (Anthropic) в роли напарника-программиста",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "you against bots, on this machine": {
+  "text": "ты против ботов, на этом устройстве",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "your floor not included": {
+  "text": "пол в комплект не входит",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "your game hosts: friends join your address": {
+  "text": "игра на твоём хосте: друзья заходят по твоему адресу",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{pool} team Stocks left. I have four billion transistors.": {
+  "text": "Осталось попыток в общем запасе: {pool}. А у меня четыре миллиарда транзисторов.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{title} has left the chat.": {
+  "text": "{title} покинул чат.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{title} logged out. Unsaved changes were lost.": {
+  "text": "{title} вышел из системы. Несохранённые изменения утрачены.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{title}, that cable is not a chew toy.": {
+  "text": "{title}, этот кабель — не игрушка для грызения.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{title}: connection lost. Nobody noticed.": {
+  "text": "{title}: соединение потеряно. Никто не заметил.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "− Remove bot": {
+  "text": "− Убрать бота",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ }
+}

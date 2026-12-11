@@ -21,7 +21,7 @@ static var sound: Callable = Callable()
 ## in project.godot, which the release builds are named after (docs/release.md).
 static func version_text() -> String:
 	var v := String(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
-	return "v" + v if v != "" else "dev build"
+	return "v" + v if v != "" else L10n.t("dev build")
 
 
 ## Adds the menu actions the game needs beyond Godot's built-in ui_* ones:
@@ -235,7 +235,7 @@ static func style_toggle(b: Button, on_off := true) -> void:
 	b.add_theme_font_size_override("font_size", 18)
 	b.custom_minimum_size = Vector2(120, 40)
 	if on_off:
-		var sync := func(on_now: bool) -> void: b.text = "On" if on_now else "Off"
+		var sync := func(on_now: bool) -> void: b.text = L10n.t("On") if on_now else L10n.t("Off")
 		b.toggled.connect(sync)
 		sync.call(b.button_pressed)
 	focusable(b, 18)
@@ -243,7 +243,7 @@ static func style_toggle(b: Button, on_off := true) -> void:
 
 ## Keeps a toggle's On/Off text in step after set_pressed_no_signal.
 static func sync_toggle(b: Button) -> void:
-	b.text = "On" if b.button_pressed else "Off"
+	b.text = L10n.t("On") if b.button_pressed else L10n.t("Off")
 
 
 ## Links a column of controls for up/down focus, wrapping round.

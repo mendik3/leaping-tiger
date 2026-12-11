@@ -84,11 +84,11 @@ func _draw() -> void:
 		draw_circle(c, r, Color(1, 1, 1, 0.35 * _flash))
 	# The number, big and outlined, across the lower part of the disc.
 	var font := UiStyle.brush_font()
-	var text := "OUT" if _out else "%d%%" % roundi(_value)
+	var text := tr("OUT") if _out else "%d%%" % roundi(_value)
 	var fs := 30
 	var pending := _out and _stocks > 0
 	if pending:
-		text = "BACK IN %d" % _respawn_seconds if _respawn_seconds > 0 else "RETURNING"
+		text = tr("BACK IN %d") % _respawn_seconds if _respawn_seconds > 0 else tr("RETURNING")
 		fs = UiStyle.fit_size(font, text, 19, SIZE - 2.0, 12)
 	var pulse := 1.0
 	if _value < 25.0 and not _out:
