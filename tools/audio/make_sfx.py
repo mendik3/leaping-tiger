@@ -3396,6 +3396,322 @@ for _i in range(AI_GLYPH_TAKES):
 AI_LOOPS = {"ai_overheat_loop", "ai_desperation", "ai_typing"}
 
 
+# --- Master Eight-Iron, the Giant Octopus (Boss Rush) ---------------------------------
+# A snobbish golf pro clinging to a fishing junk: club whooshes and clangs,
+# wet suckers, wood that creaks and the sea. Pitched parts (the clash's ring,
+# the dizzy bubbles, the stretching tentacle) sit on D minor pentatonic.
+# File names are the sim's event names (docs/boss-octopus.md, "Sounds").
+
+PLANK_MODES = [(190.0, 0.030), (410.0, 0.020), (780.0, 0.012), (1350.0, 0.007)]  # deck boards: Hz, decay s
+HULL_MODES = [(95.0, 0.09), (230.0, 0.06), (520.0, 0.035), (1100.0, 0.015)]       # the junk's hull timbers
+RIGGING_MODES = [(900.0, 0.010), (1700.0, 0.007), (2900.0, 0.004)]               # a rope on a wooden block
+CLASH_NOTES = ("D6", "A6")       # the two club heads ringing against each other
+CLASH_SHIMMER = ("D7", "A7", "C8")  # the ring-out shimmer above them
+DIZZY_BUBBLES = ("D6", "F6", "A6", "G6", "C7", "A6", "F6", "G6", "D6")  # a woozy circle round the key
+
+
+def _modes_ir(modes: list[tuple[float, float]], duration: float) -> np.ndarray:
+    """Impulse response of a few resonant modes (Hz, decay s): a wooden body."""
+    t = times(duration)
+    ir = np.zeros_like(t)
+    for freq, tc in modes:
+        ir += osc(freq, len(t), freq) * decay(t, tc)
+    return ir
+
+
+def _resonate(x: np.ndarray, modes: list[tuple[float, float]], ir_seconds: float = 0.3) -> np.ndarray:
+    """Ring `x` through the modes (FFT convolution, truncated to len(x))."""
+    ir = _modes_ir(modes, ir_seconds)
+    n = len(x) + len(ir)
+    return np.fft.irfft(np.fft.rfft(x, n) * np.fft.rfft(ir, n), n)[: len(x)]
+
+
+def _creak(rng: np.random.Generator, duration: float, rate_pts: list[tuple[float, float]],
+           modes: list[tuple[float, float]], jitter: float = 0.25) -> np.ndarray:
+    """Wood or rope creaking: stick-slip, a train of tiny jerks whose rate
+    follows `rate_pts` (time s, jerks a second), each a little different,
+    rung through `modes`. The rate is what we hear as the creak's pitch."""
+    n = int(round(duration * SR))
+    rate = vx.curve(rate_pts, n, log=True) * (1 + jitter * fft_band(noise(rng, n), high=30.0) * 3)
+    phase = np.cumsum(np.maximum(rate, 1.0)) / SR
+    jerks = np.zeros(n)
+    hits = np.flatnonzero(np.diff(np.floor(phase)) > 0) + 1
+    jerks[hits] = rng.uniform(0.4, 1.0, len(hits))
+    return _norm(_resonate(jerks, modes))
+
+
+def _squelch(rng: np.random.Generator, duration: float, f_start: float, f_end: float,
+             q: float = 6.0, grit: float = 120.0) -> np.ndarray:
+    """A wet squelch: noise through a narrow band gliding from f_start to
+    f_end (the 'vowel' of something soft squeezing), broken up into a
+    gloopy flutter at about `grit` Hz."""
+    t = times(duration)
+    n = len(t)
+    wet = svf_bandpass(noise(rng, n), sweep(f_start, f_end, n), q) * _rough(rng, n, grit)
+    return _norm(wet * swell(t, duration * 0.35, 1.5, duration * 0.3))
+
+
+def _plank_knock(rng: np.random.Generator, weight: float = 0.5) -> np.ndarray:
+    """Something landing on deck planks: a knock rung through the boards,
+    deeper and longer with `weight` (0..1)."""
+    x = silence(0.25)
+    place(x, _norm(click(rng, 0.004, 800.0, 6000.0)), 0.0, 0.6)
+    place(x, body_thump(160.0 + 120 * (1 - weight), 70.0, 0.2, 0.02 + 0.05 * weight), 0.0, 0.4 + 0.6 * weight)
+    knock = _resonate(_norm(click(rng, 0.003, 200.0, 4000.0)), PLANK_MODES, 0.25)
+    place(x, _norm(knock), 0.0, 0.8)
+    return _end_fade(x, 0.02)
+
+
+def _club_tink(rng: np.random.Generator, freq: float, tc: float = 0.04) -> np.ndarray:
+    """A steel club head touching something: a short bright ping."""
+    return _ping(freq * rng.uniform(0.98, 1.02), ANVIL_MODES, 0.25, tc)
+
+
+def _sea_slosh(rng: np.random.Generator, duration: float, swells: list[tuple[float, float]]) -> np.ndarray:
+    """Water slapping the hull: low-passed noise rising and falling with the
+    (time, level) swells, a brighter wash on each crest, and plips."""
+    n = int(round(duration * SR))
+    env = vx.curve(swells, n)
+    body = fft_band(noise(rng, n), 80.0, 900.0) * env
+    wash = fft_band(noise(rng, n), 900.0, 5000.0) * env ** 3
+    out = _norm(body) + 0.5 * _norm(wash)
+    for at, level in swells:
+        if level > 0.5:
+            _sprinkle(rng, out, at, at + 0.35, 5, lambda: _bubble(rng.uniform(700, 1800), 0.05, 1.6, 0.012),
+                      0.35, 0.3)
+    return out
+
+
+def octopus_practice(rng: np.random.Generator) -> np.ndarray:
+    """The Telegraph: a fussy double practice swing (a light whoosh, then a
+    quicker, prissier one) and a little 'tsk' with a squelch of the suckers
+    as it tuts at its own form."""
+    out = silence(0.62)
+    place(out, _swish(rng, 0.2, 500.0, 2600.0, q=2.2, peak_at=0.55), 0.0, 0.75)
+    place(out, _swish(rng, 0.16, 700.0, 3400.0, q=2.4, peak_at=0.6), 0.22, 0.85)
+    tsk = _norm(click(rng, 0.012, 3500.0, 9000.0)) * 0.9
+    place(tsk, _slap(rng, 0.02, 2500.0, 7000.0, 0.004), 0.0, 0.6)
+    place(out, tsk, 0.44, 0.7)
+    place(out, _squelch(rng, 0.12, 900.0, 1600.0, q=5.0, grit=90.0), 0.46, 0.4)
+    return out
+
+
+def octopus_swing(rng: np.random.Generator) -> np.ndarray:
+    """The big swing: a long, heavy whoosh of a tentacle and club sweeping
+    across (a low body swelling into a bright crest), wet with spray flying
+    off the tentacle and a slap of water at the end."""
+    out = silence(0.62)
+    t = times(0.5)
+    n = len(t)
+    centre = 250.0 + 2400.0 * np.sin(np.pi * np.clip(t / 0.5, 0, 1)) ** 1.6
+    body = svf_bandpass(noise(rng, n), centre * 0.5, 1.4)
+    crest = svf_bandpass(noise(rng, n), centre * 1.4, 2.5)
+    env = swell(t, 0.3, 1.8, 0.07)
+    place(out, _norm(_norm(body) + 0.8 * _norm(crest)) * env, 0.0, 1.0)
+    place(out, body_thump(110.0, 70.0, 0.25, 0.06) * 0.5, 0.25, 1.0)  # the mass of it going by
+    _sprinkle(rng, out, 0.2, 0.45, 9, lambda: _bubble(rng.uniform(1200, 2800), 0.04, 1.5, 0.008), 0.3, 0.4)
+    place(out, _squelch(rng, 0.1, 1800.0, 900.0, q=4.0, grit=150.0), 0.36, 0.25)
+    return out
+
+
+def octopus_clash(rng: np.random.Generator) -> np.ndarray:
+    """The reward: a fighter's Swing meets the tentacle's club on time. A huge
+    bright CLANG of steel on steel (two club heads, D6 and A6, clicking and
+    crashing over a solid thump), then the ring-out: a long shimmer of bells
+    on D7, A7 and C8 beating slowly as it dies, and the knocked-away club
+    whirling off."""
+    t = times(1.6)
+    n = len(t)
+    out = np.zeros(n)
+    place(out, _norm(click(rng, 0.004, 2500.0, 14000.0)), 0.0, 1.0)
+    place(out, _slap(rng, 0.06, 1500.0, 9000.0, 0.012), 0.0, 0.8)
+    place(out, body_thump(320.0, 120.0, 0.25, 0.05), 0.0, 0.7)
+    for note, gain, tc in zip(CLASH_NOTES, (1.0, 0.8), (0.16, 0.12)):
+        place(out, _ping(pitch(note), ANVIL_MODES, 1.0, tc), 0.0, gain)
+    shimmer = np.zeros(n)
+    for k, note in enumerate(CLASH_SHIMMER):
+        f = pitch(note)
+        beat = 1.0 + 0.35 * np.sin(2 * np.pi * (3.0 + k) * t + k)  # two strings slightly apart: a slow shimmer
+        tone = osc(f, n, k) + 0.6 * osc(f * 1.003, n, 2 * k) + 0.2 * osc(f * 2.42, n) * decay(t, 0.1)
+        shimmer += tone * beat * attack_decay(t, 0.01, 0.75 - 0.12 * k) / (1 + 0.4 * k)
+    place(out, _norm(shimmer), 0.0, 0.6)
+    spin = _swish(rng, 0.45, 1200.0, 3800.0, q=3.0, peak_at=0.3)
+    whirl = 0.6 + 0.4 * np.sin(2 * np.pi * 14.0 * times(0.45))  # the club tumbling end over end
+    place(out, spin * whirl, 0.08, 0.3)
+    return saturate(out, 1.5)
+
+
+def octopus_club_land(rng: np.random.Generator) -> np.ndarray:
+    """A knocked-away club clattering onto the deck: it lands, bounces three
+    times ever quicker and lower, the steel head tinking and the shaft
+    rattling on the planks, then skids to a stop."""
+    out = silence(0.7)
+    for at, g in ((0.0, 1.0), (0.16, 0.6), (0.27, 0.38), (0.34, 0.22)):
+        place(out, _plank_knock(rng, 0.5 * g), at, g)
+        place(out, _club_tink(rng, pitch("G6"), 0.03 + 0.02 * g), at + 0.002, 0.5 * g)
+        place(out, _club_tink(rng, pitch("C7"), 0.02), at + 0.018, 0.25 * g)  # the shaft's other end
+    ts = times(0.25)
+    skid = fft_band(noise(rng, len(ts)), 1500.0, 7000.0) * _rough(rng, len(ts), 200.0) * attack_decay(ts, 0.01, 0.07)
+    place(out, _end_fade(_norm(skid)), 0.37, 0.25)
+    return out
+
+
+def octopus_sever(rng: np.random.Generator) -> np.ndarray:
+    """A bare tentacle severed, cartoon-style: a rubber band stretched until
+    it squeaks up (G5 to D6), a sharp SNAP and a rubbery 'thwup' as it flies
+    off, then a splash as it drops into the sea. Funny, never gory."""
+    out = silence(0.95)
+    stretch = _spring(0.18, [(0.0, pitch("G5")), (0.18, pitch("D6"))], wobble=22.0, depth=0.02, harmonics=0.9)
+    t = times(0.18)
+    place(out, _end_fade(stretch * swell(t, 0.17, 2.0, 0.01) / (swell(t, 0.17, 2.0, 0.01).max() + 1e-9)), 0.0, 0.35)
+    place(out, _squelch(rng, 0.16, 1200.0, 2400.0, q=7.0, grit=180.0), 0.0, 0.25)  # rubber creak
+    at = 0.17
+    place(out, _norm(click(rng, 0.004, 2000.0, 12000.0)), at, 1.0)
+    place(out, _slap(rng, 0.03, 1200.0, 8000.0, 0.006), at, 0.9)
+    tw = times(0.14)
+    thwup = osc(sweep(1400.0, 220.0, len(tw)), len(tw)) * attack_decay(tw, 0.001, 0.04)
+    place(out, _end_fade(thwup), at, 0.7)
+    place(out, _spring(0.3, [(0.0, pitch("D4")), (0.3, pitch("A3"))], wobble=9.0, depth=0.08), at + 0.02, 0.35)
+    sp = 0.5
+    ts = times(0.42)
+    place(out, body_thump(170.0, 60.0, 0.3, 0.06), sp, 0.6)
+    place(out, _end_fade(fft_band(noise(rng, len(ts)), 600.0, 6000.0) * attack_decay(ts, 0.008, 0.09)), sp, 0.6)
+    _sprinkle(rng, out, sp + 0.06, sp + 0.4, 9, lambda: _bubble(rng.uniform(1100, 2600), 0.05, 1.7, 0.01), 0.3, 0.2)
+    return reverb(out, rng, 0.4, 0.08, wet=0.12, brightness=5000)
+
+
+def octopus_heave(rng: np.random.Generator) -> np.ndarray:
+    """The heave: two tentacles pull a rail down. The hull timbers groan (a
+    slow stick-slip creak through the low hull, sagging in pitch), the
+    rigging creaks above it in short squeaks, and the sea sloshes along
+    the side as the deck tips."""
+    t = times(2.2)
+    n = len(t)
+    out = np.zeros(n)
+    groan = _creak(rng, 1.9, [(0.0, 22.0), (0.7, 38.0), (1.4, 30.0), (1.9, 18.0)], HULL_MODES, jitter=0.3)
+    place(out, _end_fade(groan * swell(times(1.9), 0.45, 1.2, 0.7), 0.05), 0.0, 1.0)
+    groan2 = _creak(rng, 1.2, [(0.0, 55.0), (0.6, 70.0), (1.2, 48.0)], HULL_MODES[1:], jitter=0.2)
+    place(out, _end_fade(groan2 * swell(times(1.2), 0.5, 1.5, 0.4), 0.05), 0.3, 0.45)
+    for at, rate in ((0.02, 160.0), (0.4, 210.0), (0.85, 180.0), (1.3, 240.0)):
+        sq = _creak(rng, 0.22, [(0.0, rate), (0.22, rate * 1.25)], RIGGING_MODES, jitter=0.15)
+        place(out, _end_fade(sq * swell(times(0.22), 0.1, 1.2, 0.06), 0.01), at, 0.4 * rng.uniform(0.7, 1.0))
+    place(out, _sea_slosh(rng, 2.2, [(0.0, 0.0), (0.4, 0.35), (0.9, 0.9), (1.3, 0.45), (1.7, 0.75), (2.2, 0.0)]),
+          0.0, 0.55)
+    place(out, body_thump(70.0, 45.0, 0.8, 0.3), 0.05, 0.55)  # the weight of the ship shifting
+    return out
+
+
+def octopus_ink(rng: np.random.Generator) -> np.ndarray:
+    """The ink fairway ('the rough'): a pressurised squirt (a spluttering jet
+    whose band rises as it spurts) and a broad wet SPLAT across the deck
+    with a few drips."""
+    out = silence(0.72)
+    t = times(0.26)
+    n = len(t)
+    sputter = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * 24.0 * t)) * _rough(rng, n, 60.0)
+    jet = svf_bandpass(noise(rng, n), sweep(900.0, 2800.0, n), 3.0) * _soft_gate(sputter, 300.0)
+    place(out, _end_fade(_norm(jet) * attack_decay(t, 0.02, 0.2), 0.02), 0.0, 0.7)
+    place(out, _squelch(rng, 0.12, 500.0, 1100.0, q=4.0, grit=70.0), 0.0, 0.4)  # the siphon pushing
+    sp = 0.24
+    place(out, _slap(rng, 0.09, 400.0, 5000.0, 0.025), sp, 1.0)
+    place(out, body_thump(200.0, 80.0, 0.2, 0.04), sp, 0.6)
+    place(out, _squelch(rng, 0.2, 1400.0, 600.0, q=3.0, grit=110.0), sp + 0.01, 0.55)
+    _sprinkle(rng, out, sp + 0.08, sp + 0.42, 6, lambda: _bubble(rng.uniform(900, 2000), 0.04, 1.4, 0.008), 0.35, 0.25)
+    return out
+
+
+def octopus_regrip(rng: np.random.Generator) -> np.ndarray:
+    """A bare tentacle fishes a fresh club out of the caddy bag: clubs
+    rattling against each other in the bag (steel tinks and shaft knocks,
+    muffled by the bag), then a suction POP as the suckers close on the grip."""
+    out = silence(0.85)
+    rattle = silence(0.55)
+    at = 0.0
+    while at < 0.42:
+        place(rattle, _club_tink(rng, rng.choice(pentatonic_run("A6", "D7")), 0.025), at, rng.uniform(0.3, 0.7))
+        if rng.uniform() < 0.5:
+            place(rattle, wood_tok(rng.uniform(500.0, 800.0), 0.08, 0.01), at + 0.005, 0.4)
+        at += rng.uniform(0.025, 0.07)
+    t = times(0.55)
+    rattle += 0.25 * _norm(fft_band(noise(rng, len(t)), 300.0, 2500.0)) * _rough(rng, len(t), 40.0) * swell(t, 0.2, 1.0, 0.15)
+    place(out, fft_band(rattle, high=6500.0) * swell(t, 0.12, 1.0, 0.25), 0.0, 0.8)
+    pop_at = 0.55
+    tp = times(0.12)
+    pop = osc(sweep(260.0, 1100.0, len(tp)), len(tp)) * attack_decay(tp, 0.002, 0.025)
+    place(out, _end_fade(pop), pop_at, 1.0)
+    place(out, _norm(click(rng, 0.004, 1200.0, 6000.0)), pop_at, 0.6)
+    place(out, _squelch(rng, 0.08, 700.0, 1300.0, q=5.0, grit=100.0), pop_at - 0.06, 0.35)
+    return out
+
+
+def octopus_stunned(rng: np.random.Generator) -> np.ndarray:
+    """Stunned: its head flops onto the deck (a heavy, wet, rubbery thud that
+    the planks ring with) and dizzy bubbles float round it, a woozy circle of
+    plips (D6 F6 A6 G6 C7...) with a slow wobble."""
+    out = silence(1.9)
+    place(out, _plank_knock(rng, 1.0), 0.0, 1.0)
+    place(out, body_thump(130.0, 50.0, 0.5, 0.12), 0.0, 0.6)
+    place(out, _slap(rng, 0.08, 400.0, 4000.0, 0.02), 0.0, 0.8)
+    place(out, _squelch(rng, 0.18, 700.0, 350.0, q=3.0, grit=60.0), 0.03, 0.5)
+    place(out, _plank_knock(rng, 0.6), 0.16, 0.35)  # a little bounce of the mantle
+    at = 0.4
+    for i, note in enumerate(DIZZY_BUBBLES):
+        f = pitch(note)
+        tb = times(0.16)
+        wobble = 1 + 0.015 * np.sin(2 * np.pi * 7.0 * tb)  # woozy, but still on the note
+        fb = f * wobble * (1 + 0.25 * np.exp(-tb / 0.005))  # each bubble swoops down into its note
+        bub = (osc(fb, len(tb)) + 0.2 * osc(2 * fb, len(tb))) * attack_decay(tb, 0.004, 0.05)
+        place(out, _end_fade(bub), at, 0.6 * (1 - 0.05 * i))
+        at += 0.13 + 0.02 * np.sin(i)
+    return reverb(out, rng, 0.5, 0.12, wet=0.15, brightness=5000)
+
+
+def octopus_defeated(rng: np.random.Generator) -> np.ndarray:
+    """Defeated: it slides back off the rail into the sea. A long sliding
+    squelch of suckers letting go of wood (squeaks and wet pops), a big
+    plunge, then a long sinking gurgle: bubbles that grow lower and sparser
+    as it goes down, ending on one last plop."""
+    t = times(3.0)
+    n = len(t)
+    out = np.zeros(n)
+    place(out, _squelch(rng, 0.9, 1600.0, 500.0, q=5.0, grit=140.0), 0.0, 0.7)
+    for k, at in enumerate(np.sort(rng.uniform(0.05, 0.8, 7))):
+        tp = times(0.05)
+        f = rng.uniform(600.0, 1100.0)
+        place(out, _end_fade(osc(sweep(f * 0.6, f, len(tp)), len(tp)) * attack_decay(tp, 0.001, 0.012)), at, 0.4)
+    place(out, _creak(rng, 0.5, [(0.0, 220.0), (0.5, 120.0)], RIGGING_MODES), 0.2, 0.15)  # the rail giving a squeak
+    sp = 0.85
+    place(out, body_thump(150.0, 45.0, 0.6, 0.15), sp, 1.0)
+    tw = times(0.6)
+    place(out, _end_fade(fft_band(noise(rng, len(tw)), 400.0, 5000.0) * attack_decay(tw, 0.01, 0.14)), sp, 0.7)
+    # the gurgle: bubbles sinking lower and sparser
+    at = sp + 0.15
+    while at < 2.75:
+        depth = (at - sp) / (2.75 - sp)
+        f = rng.uniform(700.0, 1300.0) * (1 - 0.65 * depth)
+        place(out, _bubble(f, 0.07, 1.5, 0.018), at, 0.5 * (1 - 0.6 * depth))
+        at += rng.exponential(0.04 + 0.12 * depth) + 0.015
+    tg = times(1.9)
+    burble = fft_band(noise(rng, len(tg)), 80.0, 600.0) * _rough(rng, len(tg), 18.0) * attack_decay(tg, 0.1, 0.7)
+    place(out, _end_fade(_norm(burble), 0.1), sp + 0.1, 0.35)
+    place(out, _bubble(pitch("D4"), 0.12, 1.4, 0.03), 2.72, 0.6)  # the last plop
+    return out
+
+
+OCTOPUS_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
+    "octopus_practice": (octopus_practice, 0.04),
+    "octopus_swing": (octopus_swing, 0.06),
+    "octopus_clash": (octopus_clash, 0.3),
+    "octopus_club_land": (octopus_club_land, 0.08),
+    "octopus_sever": (octopus_sever, 0.12),
+    "octopus_heave": (octopus_heave, 0.25),
+    "octopus_ink": (octopus_ink, 0.1),
+    "octopus_regrip": (octopus_regrip, 0.06),
+    "octopus_stunned": (octopus_stunned, 0.2),
+    "octopus_defeated": (octopus_defeated, 0.3),
+}
+
+
 EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "projectile_panda": (projectile_panda, 0.035),
     "projectile_bear": (projectile_bear, 0.035),
@@ -3461,6 +3777,7 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
 EFFECTS.update(COMBO_EFFECTS)
 EFFECTS.update(AI_EFFECTS)
 EFFECTS.update(UNICORN_EFFECTS)
+EFFECTS.update(OCTOPUS_EFFECTS)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
 for _i in range(HIT_NOTE_COUNT):
@@ -3496,13 +3813,15 @@ def soft_limit(x: np.ndarray, ceiling: float, knee: float) -> np.ndarray:
     return y
 
 
-# The Giant AI's cues are matched by loudness too, so they sit together and
-# the client sets their levels by role: each is scaled so its loudest 0.3 s
+# The Bosses' cues (the Giant AI's `ai_*`, the Giant Octopus's `octopus_*`)
+# are matched by loudness too, so they sit together and the client sets their
+# levels by role: each is scaled so its loudest 0.3 s
 # measures AI_LOUDNESS_DB (the same weighting as above), then soft-limited at
 # the ceiling, with at most AI_MAX_LIMIT_DB of limiting (a cue too peaky for
 # that, a crack or a click, lands a little under the target instead).
 AI_LOUDNESS_DB = -16.0
 AI_MAX_LIMIT_DB = 4.0
+BOSS_PREFIXES = ("ai_", "octopus_")
 
 
 def window_loudness_db(x: np.ndarray, window: float = LOUDNESS_WINDOW) -> float:
@@ -3524,7 +3843,7 @@ def render(name: str) -> np.ndarray:
         else:
             x = np.stack([fade(x[:, c], 0.003, fade_out) for c in range(x.shape[1])], axis=1)
     ceiling = 10 ** (PEAK_DBFS / 20)
-    if name.startswith("ai_"):
+    if name.startswith(BOSS_PREFIXES):
         gain = min(10 ** ((AI_LOUDNESS_DB - window_loudness_db(x)) / 20),
                    ceiling / np.max(np.abs(x)) * 10 ** (AI_MAX_LIMIT_DB / 20))
         return soft_limit(x * gain, ceiling, LIMIT_KNEE)
