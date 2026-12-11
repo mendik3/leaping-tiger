@@ -1,0 +1,803 @@
+"""Round-2 props for the Giant Octopus fight (docs/boss-octopus.md, "Round 2"):
+
+    blender -b --python art/blender/bosses/octopus_props.py                   # every prop
+    blender -b --python art/blender/bosses/octopus_props.py -- crab gull      # some of them
+    blender -b --python art/blender/bosses/octopus_props.py -- --blend        # also saves octopus_props.blend
+
+Space: the game's metres, Y up, front -Z (tiger_kit). Built at game size (scale 1.0).
+Toy-like rigid parts: every moving part is its own node, pivoted where it turns,
+animated by node transforms (no skins). Clips are 24 fps; loops end on their first pose.
+
+    assets/bosses/octopus_props/
+      crab.glb     Crab        origin on the deck under its middle; face -Z. A crab walks sideways:
+                               its legs step toward +X, so turn the node to put +X along its path.
+                     body      the shell, face, eye stalks, caddy cap (bob/roll pivot)
+                       eyes    the eyeballs (scaled for the panic and the squint)
+                       claw_l, claw_r      pivots at the shoulders
+                       leg_l0..2, leg_r0..2  pivots at the hips
+                       club    the carried club (a 0.55 scale of the octopus's iron), over the head
+                               along X; hide it when the crab carries nothing
+                   Clips: Scuttle (0.5 s loop, claws in front, club meant hidden), Carry (0.67 s loop,
+                   club overhead), Launched (0.5 s loop, flailing and spinning), Deliver (1.0 s, one-shot:
+                   it springs and offers the club up and forward; the hand-off is at 0.58 s, frame 14,
+                   when the club is highest; hide `club` there).
+      barrel.glb   Barrel      origin at its centre; its axis along X (it rolls about X along Z), 1.2 m long
+      tee.glb      Tee         origin on the deck at the peg; `seat` = where the barrel's centre sits on it
+    assets/arenas/junk_deck/
+      crate.glb    Crate       origin on the deck under its middle; 1.6 x 1.6, 1.3 high
+                     crate     the box
+                     lashing   the ropes and deck ring bolts (hide when the crate comes loose)
+      sailor.glb   Sailor      origin on the deck between the feet; face -Z, about 1.2 m to the hat's top
+                     body (hips) > head (with the straw hat), arm_l, arm_r, leg_l, leg_r
+                   Clips: Cower (1.0 s loop, sat down, hands on the hat, trembling), Flee (0.5 s loop,
+                   running, arms up; it runs on the spot, the game moves it), Cheer (0.67 s loop, hops)
+      gull.glb     Gull        origin at the body's middle; face -Z; 1.5 m wingspan
+                     body > wing_l, wing_r (pivots at the shoulders)
+                   Clips: Fly (1.0 s loop, slow flaps and a glide), Scatter (0.33 s loop, frantic, climbing)
+      lantern.glb  Lantern     origin = the hang point
+                     pivot     at the hang point; swing it (the lantern hangs 1.25 m down its -Y)
+"""
+import os
+import sys
+from collections import defaultdict
+from math import cos, pi, radians, sin, tau
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import tiger_kit as K
+import golf_club as GC
+
+BOSS_OUT = ROOT / "assets" / "bosses" / "octopus_props"
+ARENA_OUT = ROOT / "assets" / "arenas" / "junk_deck"
+FPS = 24
+
+PALETTE = {
+    # Crab: hot orange-red against the honey deck, the octopus pro's white-and-jade for its caddy cap.
+    "crab": ("f0532c", .6), "crab_light": ("ff8a4a", .6), "crab_dark": ("a8301c", .7), "crab_belly": ("f6d9a8", .8),
+    "eye": ("fffaf0", .4), "ink": ("1d171d", .6), "cap": ("f5f1e6", .8), "brim": ("2f7a55", .7),
+    # Barrel and tee.
+    "stave_a": ("c99256", .85), "stave_b": ("9a6236", .85), "hoop": ("2e2622", .5), "band_red": ("cf3326", .6),
+    "lid": ("b07a45", .85), "seal": ("d93a2c", .7), "tee": ("f3ede0", .5), "tee_band": ("cf3326", .6),
+    "crack": ("4a3020", .9),
+    # Crate.
+    "crate_board": ("8c5a34", .9), "crate_board_b": ("7a4c2b", .9), "crate_frame": ("4a301f", .9),
+    "rope": ("eadcae", .9), "bolt": ("3a3330", .5), "label": ("d83b2b", .8),
+    # Sailor.
+    "skin": ("f2c49a", .7), "tunic": ("3f5f8c", .85), "tunic_dark": ("2c4466", .85), "trousers": ("e8dcc0", .85),
+    "straw": ("dcb468", .85), "straw_dark": ("a8823f", .85), "hair": ("2a211d", .8), "cheek": ("ee9a86", .8),
+    "sash_white": ("f5efe0", .8),
+    # Gull.
+    "gull": ("fbfaf5", .7), "gull_wing": ("aeb8c0", .7), "gull_tip": ("2b2a2e", .7), "beak": ("f2b631", .5),
+    "beak_spot": ("d9342a", .6), "foot": ("ef8f3a", .6),
+    # Lantern.
+    "lantern": ("d8322a", .6), "lantern_seam": ("8e1c1a", .7), "lantern_gold": ("e0a93e", .45), "cord": ("3a2a22", .8),
+    **{k: (v, GC.SHINY.get(k, .5)) for k, v in GC.PALETTE.items()},
+}
+
+K.reset()
+K.clear_mats()
+scene = bpy.context.scene
+scene.render.fps = FPS
+M = {k: K.mat(k, h, r) for k, (h, r) in PALETTE.items()}
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+SAVE_BLEND = "--blend" in ARGS
+WANT = [a for a in ARGS if not a.startswith("--")]
+
+
+# --- Meshes with a colour per face, objects pivoted where they turn -------------------------
+
+class Mesh:
+    def __init__(self):
+        self.bm = bmesh.new()
+        self.colours = []
+
+    def idx(self, colour):
+        if colour not in self.colours:
+            self.colours.append(colour)
+        return self.colours.index(colour)
+
+    def add(self, colour, build):
+        tmp = bmesh.new()
+        build(tmp)
+        me = bpy.data.meshes.new("_tmp")
+        tmp.to_mesh(me)
+        tmp.free()
+        for p in me.polygons:
+            p.material_index = self.idx(colour)
+        self.bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+
+    def add_bm(self, colour_of_face, tmp):
+        """Merges a scratch bmesh whose faces are coloured by colour_of_face(face)."""
+        me = bpy.data.meshes.new("_tmp")
+        tmp.normal_update()
+        cols = [self.idx(colour_of_face(f)) for f in tmp.faces]
+        tmp.to_mesh(me)
+        tmp.free()
+        for p, c in zip(me.polygons, cols):
+            p.material_index = c
+        self.bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+
+
+def node(name, parent=None, pivot=(0, 0, 0), mesh=None, smooth=True):
+    """An object whose origin is pivot (the model's Godot space); mesh is built in model space."""
+    pivot = Vector(pivot)
+    data = None
+    if mesh is not None:
+        data = bpy.data.meshes.new(name)
+        mesh.bm.transform(Matrix.Translation(-pivot))
+        mesh.bm.normal_update()
+        mesh.bm.to_mesh(data)
+        mesh.bm.free()
+        data.transform(K.G2B)
+        for c in mesh.colours:
+            data.materials.append(M[c])
+        if smooth:
+            data.shade_smooth()
+        else:
+            data.shade_flat()
+        col = data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+        for d in col.data:
+            d.color = (1, 1, 1, 1)
+    ob = bpy.data.objects.new(name, data)
+    scene.collection.objects.link(ob)
+    ob.rotation_mode = "QUATERNION"
+    parent_pivot = Vector(parent["pivot"]) if parent is not None else Vector()
+    rest = pivot - parent_pivot
+    ob["pivot"] = list(pivot)
+    ob["rest"] = list(rest)
+    if parent is not None:
+        ob.parent = parent
+    ob.matrix_basis = K.G2B @ Matrix.Translation(rest) @ K.B2G
+    return ob
+
+
+def pose(ob, d=(0, 0, 0), rot=(0, 0, 0), scl=(1, 1, 1), key=True):
+    """Sets ob from its rest: moved by d, turned by rot (degrees, Godot YXZ), scaled (Godot axes)."""
+    m = Matrix.Translation(Vector(ob["rest"]) + Vector(d)) @ K.euler_g(*[radians(a) for a in rot]) \
+        @ Matrix.Diagonal((*scl, 1.0))
+    ob.matrix_basis = K.G2B @ m @ K.B2G
+    if key:
+        ob.keyframe_insert(data_path="location")
+        ob.keyframe_insert(data_path="rotation_quaternion")
+        ob.keyframe_insert(data_path="scale")
+
+
+def animate(objs, clips):
+    """clips: {name: (frames, fn(t) -> {object name: (d, rot, scl)})}. One action per clip,
+    one slot per object, gathered through NLA tracks for the glTF exporter."""
+    for name, (frames, fn) in clips.items():
+        action = bpy.data.actions.new(name)
+        action.use_fake_user = True
+        for ob in objs:
+            ob.animation_data_create().action = action
+        for f in range(frames + 1):
+            scene.frame_set(f)
+            p = fn(f / frames)
+            for ob in objs:
+                d, rot, scl = p.get(ob.name, ((0, 0, 0), (0, 0, 0), (1, 1, 1)))
+                pose(ob, d, rot, scl)
+        for ob in objs:
+            ob.animation_data.action = None
+    for ob in objs:
+        for name in clips:
+            action = bpy.data.actions[name]
+            track = ob.animation_data.nla_tracks.new()
+            track.name = name
+            strip = track.strips.new(name, 0, action)
+            strip.action_slot = next(s for s in action.slots if s.identifier == "OB" + ob.name)
+            strip.extrapolation = "NOTHING"     # so the exported rest is the model's, not a clip's
+    scene.frame_set(-10)
+    for ob in objs:
+        pose(ob, key=False)
+
+
+def P(d=(0, 0, 0), rot=(0, 0, 0), scl=(1, 1, 1)):
+    return (tuple(d), tuple(rot), tuple(scl))
+
+
+def tree(root):
+    out, stack = [], [root]
+    while stack:
+        o = stack.pop()
+        out.append(o)
+        stack.extend(o.children)
+    return out
+
+
+def export(root, path, animated):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bpy.context.view_layer.update()
+    K.select_tree(root)
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True,
+                              export_animations=animated, export_animation_mode="ACTIONS",
+                              export_frame_range=False, export_force_sampling=True,
+                              export_optimize_animation_size=True,
+                              export_yup=True, export_texcoords=False, export_tangents=False,
+                              export_vertex_color="ACTIVE", export_cameras=False, export_lights=False)
+    if animated:
+        fix_rest(path, {o.name: o["rest"] for o in tree(root) if "rest" in o})
+    meshes = [o for o in tree(root) if o.type == "MESH"]
+    tri = sum(K.tris(o) for o in meshes)
+    surf = sum(len(o.data.materials) for o in meshes)
+    print(f"PROP {path.name}: {tri} triangles, {len(meshes)} meshes, {surf} surfaces (draw calls)")
+
+
+def fix_rest(path, rests):
+    """The exporter writes each animated node's rest as the last frame it sampled; put back the
+    model's own rest (a translation, no turn, no scale) in the glb's JSON chunk."""
+    import json
+    import struct
+    data = path.read_bytes()
+    n = struct.unpack_from("<I", data, 12)[0]
+    gl = json.loads(data[20:20 + n])
+    binary = data[20 + n:]
+    for nd in gl["nodes"]:
+        if nd.get("name") in rests:
+            nd["translation"] = [float(v) for v in rests[nd["name"]]]
+            nd.pop("rotation", None)
+            nd.pop("scale", None)
+    js = json.dumps(gl, separators=(",", ":")).encode()
+    js += b" " * ((4 - len(js) % 4) % 4)
+    total = 12 + 8 + len(js) + len(binary)
+    path.write_bytes(struct.pack("<III", 0x46546C67, 2, total) + struct.pack("<II", len(js), 0x4E4F534A) + js + binary)
+
+
+def wave(t, k=1.0, ph=0.0):
+    return sin(tau * (k * t + ph))
+
+
+def ease(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def seg(t, a, b):
+    return ease((t - a) / (b - a))
+
+
+# --- The caddy crab ------------------------------------------------------------------
+
+CRAB_BODY = Vector((0, 0.30, 0))
+CRAB_HIPS = [-0.07, 0.04, 0.14]
+CRAB_CLUB_SCALE = 0.55
+CRAB_CLUB_Y = 0.86
+
+
+def crab():
+    root = node("Crab")
+    # The shell: a flattened dome, a cream underside, lighter speckles and a dark rim line.
+    m = Mesh()
+    m.add("crab", lambda bm: K.ellipsoid(bm, (0, 0.31, 0.01), (0.33, 0.17, 0.26), segs=20, rings=10))
+    m.add("crab_belly", lambda bm: K.ellipsoid(bm, (0, 0.24, 0.01), (0.29, 0.09, 0.22), segs=16, rings=6))
+    m.add("crab_dark", lambda bm: K.ellipsoid(bm, (0, 0.285, 0.01), (0.335, 0.035, 0.265), segs=20, rings=4))
+    for x, z, r in ((-0.15, 0.06, 0.05), (0.14, 0.09, 0.045), (0.02, 0.13, 0.04), (-0.05, -0.02, 0.035),
+                    (0.19, -0.04, 0.03)):
+        y = 0.31 + 0.17 * (1 - (x / 0.33) ** 2 - (z / 0.26) ** 2) ** 0.5
+        m.add("crab_light", lambda bm, x=x, y=y, z=z, r=r: K.disc(bm, (x, y - 0.005, z), (x * 1.2, 1, z * 1.2), (r, r, 0.012), segs=8, rings=3))
+    # A face on the front: a wide grin and little cheeks.
+    m.add("ink", lambda bm: K.ribbon(bm, [(-0.09, 0.3, -0.237), (-0.045, 0.275, -0.252), (0, 0.27, -0.256),
+                                          (0.045, 0.275, -0.252), (0.09, 0.3, -0.237)], [0.025], normal_hint=(0, 0, -1), thick=0.02))
+    # Eye stalks.
+    for s in (-1, 1):
+        m.add("crab", lambda bm, s=s: K.tube(bm, (s * 0.08, 0.4, -0.14), (s * 0.12, 0.58, -0.16), 0.04, 0.035, sides=6))
+    # The caddy cap: white crown, jade brim and button, set back between the stalks.
+    m.add("cap", lambda bm: K.ellipsoid(bm, (0, 0.465, 0.05), (0.17, 0.095, 0.16), segs=14, rings=6))
+    m.add("brim", lambda bm: K.disc(bm, (0, 0.48, -0.08), (0, 1, -0.25), (0.15, 0.12, 0.02), segs=12, rings=3))
+    m.add("brim", lambda bm: K.ellipsoid(bm, (0, 0.56, 0.05), (0.035, 0.022, 0.035), segs=8, rings=4))
+    body = node("body", root, CRAB_BODY, m)
+    # The eyes: big and white, pupils looking ahead and a little up.
+    m = Mesh()
+    for s in (-1, 1):
+        m.add("eye", lambda bm, s=s: K.sphere(bm, (s * 0.12, 0.61, -0.16), 0.08, segs=12, rings=8))
+        m.add("ink", lambda bm, s=s: K.disc(bm, (s * 0.115, 0.625, -0.232), (s * 0.1, 0.2, -1), (0.037, 0.045, 0.015), segs=10, rings=4))
+    node("eyes", body, (0, 0.61, -0.16), m)
+    # The walking legs: two segments, the tips dark.
+    for s, side in ((-1, "l"), (1, "r")):
+        for i, z in enumerate(CRAB_HIPS):
+            hip = Vector((s * 0.24, 0.27, z))
+            knee = Vector((s * 0.37, 0.38, z + 0.02 * (i - 1)))
+            foot = Vector((s * 0.41, 0.01, z + 0.05 * (i - 1)))
+            m = Mesh()
+            m.add("crab", lambda bm, hip=hip, knee=knee: K.tube(bm, hip, knee, 0.05, 0.042, sides=6))
+            m.add("crab", lambda bm, knee=knee: K.sphere(bm, knee, 0.045, segs=8, rings=5))
+            m.add("crab_dark", lambda bm, knee=knee, foot=foot: K.tube(bm, knee, foot, 0.042, 0.018, sides=6))
+            node(f"leg_{side}{i}", body, hip, m)
+    # The claws, raised to hold the club over the head; a big pincer each.
+    for s, side in ((-1, "l"), (1, "r")):
+        sh = Vector((s * 0.27, 0.31, -0.1))
+        el = Vector((s * 0.36, 0.52, -0.12))
+        hand = Vector((s * 0.33, CRAB_CLUB_Y - 0.06, -0.08))
+        m = Mesh()
+        m.add("crab", lambda bm, sh=sh, el=el: K.tube(bm, sh, el, 0.06, 0.055, sides=6))
+        m.add("crab", lambda bm, el=el: K.sphere(bm, el, 0.058, segs=8, rings=5))
+        m.add("crab", lambda bm, el=el, hand=hand: K.tube(bm, el, hand, 0.055, 0.06, sides=6))
+        m.add("crab", lambda bm, hand=hand: K.ellipsoid(bm, hand, (0.09, 0.1, 0.085), segs=10, rings=6))
+        # Pincer fingers either side of the shaft, closed round it.
+        tip = Vector((s * 0.33, CRAB_CLUB_Y + 0.02, -0.08))
+        m.add("crab_light", lambda bm, tip=tip: K.tube(bm, tip + Vector((0, -0.02, -0.06)), tip + Vector((0, 0.08, -0.025)), 0.03, 0.012, sides=6))
+        m.add("crab_light", lambda bm, tip=tip: K.tube(bm, tip + Vector((0, -0.02, 0.06)), tip + Vector((0, 0.08, 0.025)), 0.03, 0.012, sides=6))
+        node(f"claw_{side}", body, sh, m)
+    # The club: the octopus's iron at 0.55, its shaft across the head along X, the blade to the crab's
+    # right, lying flat (face down, toe back) so it reads from the camera above.
+    parts = defaultdict(bmesh.new)
+    GC.build(parts)
+    L = GC.LENGTH * CRAB_CLUB_SCALE
+    lay = (Matrix.Translation((-L * 0.5, CRAB_CLUB_Y, -0.08)) @ Matrix.Rotation(radians(-90), 4, "Y")
+           @ Matrix.Diagonal((CRAB_CLUB_SCALE,) * 3 + (1,)))
+    m = Mesh()
+    for colour, bm in parts.items():
+        bm.transform(lay)
+        m.add_bm(lambda f, colour=colour: colour, bm)
+    club = node("club", body, (0, CRAB_CLUB_Y, -0.08), m)
+    parts_ = [o for o in tree(root) if o is not root]
+
+    def legs(t, lift, swing, rate=1.0):
+        out = {}
+        for s, side in ((-1, "l"), (1, "r")):
+            for i in range(3):
+                ph = 0.0 if (i + (s > 0)) % 2 == 0 else 0.5
+                w = wave(t, rate, ph)
+                up = max(0.0, w) * lift
+                out[f"leg_{side}{i}"] = P(rot=(0, swing * wave(t, rate, ph + 0.25) * -s, s * up))
+        return out
+
+    def scuttle(t):
+        p = legs(t, 34, 14, 2)
+        p["body"] = P((0, 0.025 * abs(wave(t, 2)), 0), (0, 0, 5 * wave(t, 2)))
+        snap = 12 * max(0.0, wave(t, 2, 0.1))
+        p["claw_l"] = P(rot=(-82, 8, -20 + snap))
+        p["claw_r"] = P(rot=(-82, -8, 20 - snap))
+        p["club"] = P((0, -0.25, 0), scl=(0.01, 0.01, 0.01))   # hidden in the game; tucked away if not
+        p["eyes"] = P(rot=(0, 0, 4 * wave(t, 2, 0.2)))
+        return p
+
+    def carry(t):
+        p = legs(t, 24, 10, 2)
+        bob = 0.02 * abs(wave(t, 2))
+        p["body"] = P((0, bob, 0), (0, 0, 3 * wave(t, 2)))
+        tilt = 6 * wave(t, 1)
+        p["club"] = P((0, 0.03 * wave(t, 2, 0.15), 0), (0, 0, tilt))
+        p["claw_l"] = P(rot=(0, 0, tilt * 0.8 - 3 * wave(t, 2, 0.15)))
+        p["claw_r"] = P(rot=(0, 0, tilt * 0.8 + 3 * wave(t, 2, 0.15)))
+        return p
+
+    def launched(t):
+        p = {}
+        for s, side in ((-1, "l"), (1, "r")):
+            for i in range(3):
+                p[f"leg_{side}{i}"] = P(rot=(25 * wave(t, 2, i * 0.3), 20 * wave(t, 2, 0.2 + i * 0.25), s * (35 + 25 * wave(t, 2, i * 0.37))))
+        p["body"] = P((0, 0.15, 0), (25 + 15 * wave(t, 1), 360 * t, 15 * wave(t, 1, 0.25)))
+        p["claw_l"] = P(rot=(20 * wave(t, 2), 0, -45 + 30 * wave(t, 2, 0.1)))
+        p["claw_r"] = P(rot=(20 * wave(t, 2, 0.5), 0, 45 - 30 * wave(t, 2, 0.6)))
+        p["club"] = P((0, 0.05, 0), (0, 25 * wave(t, 1), 20 * wave(t, 2)))
+        p["eyes"] = P(scl=(1.35, 1.35, 1.35))
+        return p
+
+    HANDOFF = 14 / 24
+
+    def deliver(t):
+        crouch = seg(t, 0.0, 0.25) - seg(t, 0.3, 0.45)
+        spring = seg(t, 0.3, 0.5) - seg(t, 0.62, 0.8)
+        p = {}
+        for s, side in ((-1, "l"), (1, "r")):
+            for i in range(3):
+                p[f"leg_{side}{i}"] = P(rot=(0, 0, s * (-14 * crouch + 22 * spring)))
+        p["body"] = P((0, -0.07 * crouch + 0.14 * spring, 0), (-10 * crouch + 8 * spring, 0, 0))
+        up = seg(t, 0.3, HANDOFF)
+        p["club"] = P((0, 0.75 * up, -0.45 * up), (-25 * up, 0, 0))
+        reach = seg(t, 0.3, HANDOFF) - seg(t, 0.7, 0.9)
+        p["claw_l"] = P(rot=(-35 * reach, 0, -12 * reach))
+        # After the hand-off the right claw comes down to tip the cap: a little bow.
+        tip = seg(t, 0.72, 0.85) - seg(t, 0.92, 1.0) * 0.6
+        p["claw_r"] = P(rot=(-35 * reach - 20 * tip, 0, 12 * reach - 25 * tip))
+        p["eyes"] = P(scl=(1, 1 - 0.4 * crouch, 1))
+        if t > 0.7:
+            p["body"] = P((0, 0.14 * spring, 0), (12 * tip, 0, 0))
+        return p
+
+    animate(parts_, {"Scuttle": (12, scuttle), "Carry": (16, carry), "Launched": (12, launched), "Deliver": (24, deliver)})
+    export(root, BOSS_OUT / "crab.glb", True)
+
+
+# --- The barrel and the tee ----------------------------------------------------------------
+
+BARREL_L = 1.2
+BARREL_R = (0.4, 0.49)   # ends, belly
+STAVES = 14
+
+
+def barrel_radius(u):
+    return BARREL_R[0] + (BARREL_R[1] - BARREL_R[0]) * sin(pi * u)
+
+
+def barrel():
+    root = node("Barrel")
+    m = Mesh()
+    # The body: a lathe along X, staves in two woods so the spin shows.
+    bm = bmesh.new()
+    n_r = 12
+    rings = []
+    for i in range(n_r + 1):
+        u = i / n_r
+        x = -BARREL_L / 2 + BARREL_L * u
+        r = barrel_radius(u)
+        rings.append([bm.verts.new((x, r * cos(tau * j / STAVES), r * sin(tau * j / STAVES))) for j in range(STAVES)])
+    for i in range(n_r):
+        for j in range(STAVES):
+            k = (j + 1) % STAVES
+            f = bm.faces.new((rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k]))
+            f.material_index = j % 2
+    m.add_bm(lambda f: ("stave_a", "stave_b")[f.material_index], bm)
+    # Hoops: dark iron at the ends, two broad red lacquer bands on the belly.
+    for u, colour, w, th in ((0.07, "hoop", 0.05, 0.03), (0.93, "hoop", 0.05, 0.03),
+                             (0.3, "band_red", 0.1, 0.035), (0.7, "band_red", 0.1, 0.035)):
+        x = -BARREL_L / 2 + BARREL_L * u
+        r = barrel_radius(u) + th
+        m.add(colour, lambda bm, x=x, r=r, w=w: _hoop(bm, x, w, r))
+    # The lids: a dark rim, a red paper seal (a diamond) with an ink ring and a bung.
+    for s in (-1, 1):
+        x = s * (BARREL_L / 2 - 0.02)
+        m.add("lid", lambda bm, x=x, s=s: K.disc(bm, (x, 0, 0), (s, 0, 0), (BARREL_R[0] * 0.92, BARREL_R[0] * 0.92, 0.03), segs=16, rings=3))
+        m.add("hoop", lambda bm, x=x: _hoop(bm, x, 0.04, BARREL_R[0] + 0.01))
+        m.add("seal", lambda bm, x=x, s=s: _diamond(bm, x + s * 0.03, 0.26, s))
+        m.add("ink", lambda bm, x=x, s=s: _ring_x(bm, x + s * 0.045, 0.13, 0.03, s))
+        m.add("ink", lambda bm, x=x, s=s: K.disc(bm, (x + s * 0.045, 0, 0), (s, 0, 0), (0.045, 0.045, 0.012), segs=8, rings=3))
+    node("barrel", root, (0, 0, 0), m)
+    export(root, BOSS_OUT / "barrel.glb", False)
+
+
+def _hoop(bm, x, w, r, sides=STAVES * 2):
+    ring = []
+    for dx, rr in ((-w / 2, r - 0.02), (-w / 2, r), (w / 2, r), (w / 2, r - 0.02)):
+        ring.append([bm.verts.new((x + dx, rr * cos(tau * j / sides), rr * sin(tau * j / sides))) for j in range(sides)])
+    for a in range(4):
+        b = (a + 1) % 4
+        for j in range(sides):
+            k = (j + 1) % sides
+            bm.faces.new((ring[a][j], ring[b][j], ring[b][k], ring[a][k]))
+
+
+def _diamond(bm, x, r, s):
+    """A red paper seal, a square turned 45 degrees, on the lid at x facing +-X."""
+    pts = [(x, r * cos(a), r * sin(a)) for a in (0, pi / 2, pi, 3 * pi / 2)]
+    v = [bm.verts.new(p) for p in pts]
+    w = [bm.verts.new((p[0] - s * 0.012, p[1], p[2])) for p in pts]
+    bm.faces.new(v if s > 0 else list(reversed(v)))
+    bm.faces.new(list(reversed(w)) if s > 0 else w)
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((v[i], w[i], w[j], v[j]) if s < 0 else (v[j], w[j], w[i], v[i]))
+
+
+def _ring_x(bm, x, r, w, s, sides=16):
+    inner = [bm.verts.new((x, (r - w / 2) * cos(tau * j / sides), (r - w / 2) * sin(tau * j / sides))) for j in range(sides)]
+    outer = [bm.verts.new((x, (r + w / 2) * cos(tau * j / sides), (r + w / 2) * sin(tau * j / sides))) for j in range(sides)]
+    for j in range(sides):
+        k = (j + 1) % sides
+        q = (inner[j], outer[j], outer[k], inner[k])
+        bm.faces.new(q if s > 0 else tuple(reversed(q)))
+
+
+TEE_TOP = 0.5
+
+
+def tee():
+    root = node("Tee")
+    m = Mesh()
+    # The peg: a slim stem flaring into a wide cup, white with a red ring.
+    prof = lambda t: 0.07 + 0.04 * t + 0.24 * max(0.0, (t - 0.68) / 0.32) ** 2.2
+    bm = bmesh.new()
+    rings = K.lathe(bm, 0.0, TEE_TOP, prof, sides=16, rings=10, caps=True)
+    bm.transform(Matrix.Rotation(radians(-90), 4, "X"))     # lathe along Z -> along +Y
+    m.add_bm(lambda f: "tee_band" if 0.2 < f.calc_center_median().y < 0.27 else "tee", bm)
+    # The cup's dish: a darker shallow hollow so the top reads from above.
+    m.add("tee_band", lambda bm: K.disc(bm, (0, TEE_TOP + 0.005, 0), (0, 1, 0), (0.2, 0.2, 0.012), segs=14, rings=3))
+    # Where it's driven into the deck: a splintered dark star.
+    for k in range(6):
+        a = tau * k / 6 + 0.3
+        m.add("crack", lambda bm, a=a: K.ribbon(bm, [(0.06 * cos(a), 0.005, 0.06 * sin(a)),
+                                                    (0.2 * cos(a + 0.1), 0.005, 0.2 * sin(a + 0.1)),
+                                                    (0.3 * cos(a - 0.05), 0.005, 0.3 * sin(a - 0.05))],
+                                                [0.05, 0.03, 0.005], normal_hint=(0, 1, 0), thick=0.01))
+    node("tee", root, (0, 0, 0), m)
+    seat = node("seat", root, (0, TEE_TOP + BARREL_R[1] - 0.06, 0))
+    export(root, BOSS_OUT / "tee.glb", False)
+
+
+# --- The cargo crate -----------------------------------------------------------------------
+
+CRATE_W = 1.6
+CRATE_H = 1.3
+
+
+def box(bm, lo, hi):
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((Vector(lo) + Vector(hi)) / 2)
+                          @ Matrix.Diagonal((*(Vector(hi) - Vector(lo)), 1)))
+
+
+def crate():
+    root = node("Crate")
+    m = Mesh()
+    w, h = CRATE_W / 2, CRATE_H
+    # The boards: the core box, its faces cut into planks of two tones.
+    bm = bmesh.new()
+    box(bm, (-w + 0.04, 0, -w + 0.04), (w - 0.04, h - 0.04, w - 0.04))
+    for y in (0.26, 0.52, 0.78, 1.04):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, y, 0), plane_no=(0, 1, 0))
+    for x in (-0.48, -0.16, 0.16, 0.48):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, 0), plane_no=(1, 0, 0))
+
+    def board(f):
+        c = f.calc_center_median()
+        k = int((c.x + 2) / 0.32) if f.normal.y > 0.5 else int((c.y + 2) / 0.26)
+        return ("crate_board", "crate_board_b")[k % 2]
+    m.add_bm(board, bm)
+    # The frame: thick dark battens along every edge, and a Z brace on each side.
+    t = 0.09
+    edges = []
+    for a in (-1, 1):
+        for b in (-1, 1):
+            edges.append(((a * w - t * (a > 0) , 0, b * w - t * (b > 0)), (a * w + t * (a < 0), h, b * w + t * (b < 0))))
+    for y0 in (0, h - t):
+        for b in (-1, 1):
+            edges.append(((-w, y0, b * w - t * (b > 0)), (w, y0 + t, b * w + t * (b < 0))))
+            edges.append(((b * w - t * (b > 0), y0, -w), (b * w + t * (b < 0), y0 + t, w)))
+    for lo, hi in edges:
+        m.add("crate_frame", lambda bm, lo=lo, hi=hi: box(bm, [min(p, q) for p, q in zip(lo, hi)], [max(p, q) for p, q in zip(lo, hi)]))
+    for n in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
+        n = Vector(n)
+        side = Vector((0, 1, 0)).cross(n)
+        a = n * (w + 0.01) + side * (w - 0.12) + Vector((0, t + 0.03, 0))
+        b = n * (w + 0.01) - side * (w - 0.12) + Vector((0, h - t - 0.03, 0))
+        m.add("crate_frame", lambda bm, a=a, b=b: K.tube(bm, a, b, 0.055, 0.055, sides=4))
+    # A red cargo label on the lid with an ink mark (a ring and a bar).
+    m.add("label", lambda bm: box(bm, (-0.3, h - 0.04, -0.3), (0.3, h + 0.005, 0.3)))
+    m.add("ink", lambda bm: _flat_ring(bm, (0, h + 0.01, 0), 0.17, 0.045))
+    m.add("ink", lambda bm: box(bm, (-0.025, h + 0.002, -0.22), (0.025, h + 0.02, 0.22)))
+    node("crate", root, (0, 0, 0), m)
+    # The lashing: two ropes over the lid (one each way), down the sides to ring bolts on the deck.
+    m = Mesh()
+    r = 0.045
+    for axis in ("x", "z"):
+        for off in (-0.42, 0.42):
+            def q(a, y, b):
+                return (a, y, b) if axis == "x" else (b, y, a)
+            pts = [q(-w - 0.32, 0.04, off * 1.3), q(-w - 0.04, h * 0.45, off), q(-w + 0.02, h + 0.03, off),
+                   q(w - 0.02, h + 0.03, off), q(w + 0.04, h * 0.45, off), q(w + 0.32, 0.04, off * 1.3)]
+            for a, b in zip(pts, pts[1:]):
+                m.add("rope", lambda bm, a=a, b=b: K.tube(bm, a, b, r, r, sides=6))
+            for p in pts[1:-1]:
+                m.add("rope", lambda bm, p=p: K.sphere(bm, p, r, segs=6, rings=4))
+            for p in (pts[0], pts[-1]):
+                m.add("bolt", lambda bm, p=p: _flat_ring(bm, (p[0], 0.02, p[2]), 0.08, 0.035))
+                m.add("bolt", lambda bm, p=p: K.disc(bm, (p[0], 0.0, p[2]), (0, 1, 0), (0.12, 0.12, 0.02), segs=8, rings=2))
+    # Knots where the ropes cross on the lid, and a loose tail.
+    for a in (-0.42, 0.42):
+        for b in (-0.42, 0.42):
+            m.add("rope", lambda bm, a=a, b=b: K.ellipsoid(bm, (a, h + 0.05, b), (0.075, 0.05, 0.075), segs=8, rings=5))
+    m.add("rope", lambda bm: K.tube(bm, (0.42, h + 0.05, -0.42), (0.6, h + 0.02, -0.62), 0.035, 0.025, sides=6))
+    m.add("rope", lambda bm: K.tube(bm, (0.6, h + 0.02, -0.62), (0.66, h - 0.35, -w - 0.06), 0.025, 0.02, sides=6))
+    node("lashing", root, (0, 0, 0), m)
+    export(root, ARENA_OUT / "crate.glb", False)
+
+
+def _flat_ring(bm, c, r, w, thick=0.012, sides=16):
+    c = Vector(c)
+    for j in range(sides):
+        a0, a1 = tau * j / sides, tau * (j + 1) / sides
+        K.tube(bm, c + Vector((r * cos(a0), 0, r * sin(a0))), c + Vector((r * cos(a1), 0, r * sin(a1))), w / 2, w / 2, sides=4)
+
+
+# --- The sailor ----------------------------------------------------------------------------
+
+HIPS = Vector((0, 0.46, 0))
+NECK = Vector((0, 0.76, 0))
+
+
+def sailor():
+    root = node("Sailor")
+    # Body: a round tunic, a white waist tie; short rolled trousers are the legs'.
+    m = Mesh()
+    m.add("tunic", lambda bm: K.ellipsoid(bm, (0, 0.62, 0.01), (0.2, 0.2, 0.16), segs=16, rings=10))
+    m.add("tunic_dark", lambda bm: K.ellipsoid(bm, (0, 0.5, 0.01), (0.19, 0.07, 0.155), segs=16, rings=6))
+    m.add("sash_white", lambda bm: K.tube(bm, (0, 0.52, 0.01), (0, 0.565, 0.01), 0.197, 0.2, sides=16))
+    m.add("sash_white", lambda bm: K.ribbon(bm, [(0.08, 0.54, -0.16), (0.12, 0.45, -0.18), (0.13, 0.38, -0.17)], [0.06, 0.05, 0.04],
+                                            normal_hint=(0, 0, -1), thick=0.015))
+    # The crossed collar of the tunic.
+    m.add("tunic_dark", lambda bm: K.ribbon(bm, [(-0.09, 0.78, -0.08), (0.0, 0.68, -0.16), (0.08, 0.6, -0.17)], [0.05],
+                                            normal_hint=(0, 0.3, -1), thick=0.02))
+    body = node("body", root, HIPS, m)
+    # Head: big, round, worried; a wispy moustache, and a wide conical straw hat.
+    m = Mesh()
+    hc = Vector((0, 0.96, 0))
+    m.add("skin", lambda bm: K.ellipsoid(bm, hc, (0.2, 0.19, 0.18), segs=16, rings=10))
+    for s in (-1, 1):
+        m.add("skin", lambda bm, s=s: K.ellipsoid(bm, hc + Vector((s * 0.195, -0.01, 0.01)), (0.035, 0.05, 0.03), segs=8, rings=5))
+        m.add("eye", lambda bm, s=s: K.disc(bm, hc + Vector((s * 0.075, 0.02, -0.168)), (s * 0.25, 0.05, -1), (0.05, 0.06, 0.02), segs=10, rings=4))
+        m.add("ink", lambda bm, s=s: K.disc(bm, hc + Vector((s * 0.07, 0.03, -0.185)), (s * 0.25, 0.05, -1), (0.022, 0.028, 0.012), segs=8, rings=3))
+        # Worried brows, high in the middle.
+        m.add("hair", lambda bm, s=s: K.ribbon(bm, [hc + Vector((s * 0.03, 0.115, -0.165)), hc + Vector((s * 0.12, 0.085, -0.158))],
+                                               [0.022, 0.016], normal_hint=(0, 0.2, -1), thick=0.012))
+        m.add("cheek", lambda bm, s=s: K.disc(bm, hc + Vector((s * 0.12, -0.05, -0.14)), (s * 0.6, 0, -1), (0.035, 0.022, 0.01), segs=8, rings=3))
+        # The drooping moustache.
+        m.add("hair", lambda bm, s=s: K.ribbon(bm, [hc + Vector((s * 0.01, -0.06, -0.182)), hc + Vector((s * 0.06, -0.075, -0.17)),
+                                                   hc + Vector((s * 0.09, -0.14, -0.15))], [0.025, 0.018, 0.006],
+                                               normal_hint=(0, 0, -1), thick=0.012))
+    m.add("ink", lambda bm: K.disc(bm, hc + Vector((0, -0.1, -0.168)), (0, -0.2, -1), (0.025, 0.03, 0.01), segs=8, rings=3))
+    m.add("skin", lambda bm: K.ellipsoid(bm, hc + Vector((0, -0.02, -0.19)), (0.03, 0.028, 0.025), segs=8, rings=5))
+    # The douli: a shallow cone with a darker rim and band, its chin cord.
+    top = hc + Vector((0, 0.35, 0))
+    m.add("straw", lambda bm: _cone(bm, top, hc + Vector((0, 0.13, 0)), 0.39, 16))
+    m.add("straw_dark", lambda bm: K.tube(bm, hc + Vector((0, 0.13, 0)), hc + Vector((0, 0.145, 0)), 0.395, 0.39, sides=16))
+    m.add("straw_dark", lambda bm: _flat_ring(bm, hc + Vector((0, 0.24, 0)), 0.2, 0.03, sides=14))
+    m.add("straw_dark", lambda bm: K.sphere(bm, top + Vector((0, 0.01, 0)), 0.03, segs=6, rings=4))
+    for s in (-1, 1):
+        m.add("cord", lambda bm, s=s: K.tube(bm, hc + Vector((s * 0.17, 0.1, 0)), hc + Vector((0, -0.19, -0.04)), 0.008, 0.008, sides=4))
+    node("head", body, NECK, m)
+    # Arms: a sleeve each and a round hand, hanging.
+    for s, side in ((-1, "l"), (1, "r")):
+        sh = Vector((s * 0.17, 0.72, 0.0))
+        m = Mesh()
+        m.add("tunic", lambda bm, sh=sh, s=s: K.tube(bm, sh, sh + Vector((s * 0.06, -0.27, -0.01)), 0.07, 0.065, sides=8))
+        m.add("tunic", lambda bm, sh=sh: K.sphere(bm, sh, 0.07, segs=8, rings=6))
+        m.add("skin", lambda bm, sh=sh, s=s: K.sphere(bm, sh + Vector((s * 0.07, -0.33, -0.01)), 0.06, segs=10, rings=6))
+        node(f"arm_{side}", body, sh, m)
+    # Legs: rolled trousers, bare shins and feet.
+    for s, side in ((-1, "l"), (1, "r")):
+        hip = Vector((s * 0.09, 0.48, 0))
+        m = Mesh()
+        m.add("trousers", lambda bm, hip=hip, s=s: K.tube(bm, hip, Vector((s * 0.1, 0.2, 0)), 0.085, 0.08, sides=8))
+        m.add("trousers", lambda bm, s=s: K.tube(bm, (s * 0.1, 0.22, 0), (s * 0.1, 0.17, 0), 0.09, 0.09, sides=8))
+        m.add("skin", lambda bm, s=s: K.tube(bm, (s * 0.1, 0.2, 0), (s * 0.1, 0.05, 0), 0.045, 0.04, sides=6))
+        m.add("skin", lambda bm, s=s: K.ellipsoid(bm, (s * 0.1, 0.035, -0.04), (0.055, 0.035, 0.09), segs=8, rings=5))
+        node(f"leg_{side}", body, hip, m)
+    parts_ = [o for o in tree(root) if o is not root]
+
+    def cower(t):
+        tr = wave(t, 6)
+        p = {"body": P((0.008 * tr, -0.24, 0.04), (-18, 0, 2 * wave(t, 6, 0.3))),
+             "head": P(rot=(18, 6 * wave(t, 1), 0)),
+             "arm_l": P(rot=(150, 0, 32 + 3 * tr)), "arm_r": P(rot=(150, 0, -32 - 3 * tr)),
+             "leg_l": P(rot=(80, 0, -10)), "leg_r": P(rot=(80, 0, 10))}
+        return p
+
+    def flee(t):
+        w = wave(t)
+        p = {"body": P((0, 0.04 * abs(wave(t, 2)), 0), (-14, 8 * w, 0)),
+             "head": P(rot=(-6, -35 + 10 * w, 0)),         # looking back over its shoulder in fright
+             "arm_l": P(rot=(150 + 25 * w, 0, -55)), "arm_r": P(rot=(150 - 25 * w, 0, 55)),
+             "leg_l": P(rot=(-45 * w, 0, 0)), "leg_r": P(rot=(45 * w, 0, 0))}
+        return p
+
+    def cheer(t):
+        hop = sin(pi * t)
+        p = {"body": P((0, 0.16 * hop, 0), (4 * hop, 0, 0)),
+             "head": P(rot=(-12 * hop, 0, 6 * wave(t))),
+             "arm_l": P(rot=(160, 0, -62 - 12 * wave(t, 2))), "arm_r": P(rot=(160, 0, 62 + 12 * wave(t, 2, 0.5))),
+             "leg_l": P(rot=(-20 * hop, 0, -8 * hop)), "leg_r": P(rot=(-20 * hop, 0, 8 * hop))}
+        return p
+
+    animate(parts_, {"Cower": (24, cower), "Flee": (12, flee), "Cheer": (16, cheer)})
+    export(root, ARENA_OUT / "sailor.glb", True)
+
+
+def _cone(bm, apex, base_c, r, sides):
+    apex, base_c = Vector(apex), Vector(base_c)
+    ring = [bm.verts.new(base_c + Vector((r * cos(tau * j / sides), 0, r * sin(tau * j / sides)))) for j in range(sides)]
+    a = bm.verts.new(apex)
+    b = bm.verts.new(base_c + Vector((0, 0.03, 0)))
+    for j in range(sides):
+        k = (j + 1) % sides
+        bm.faces.new((a, ring[k], ring[j]))
+        bm.faces.new((b, ring[j], ring[k]))
+
+
+# --- The gull --------------------------------------------------------------------------------
+
+def gull():
+    root = node("Gull")
+    m = Mesh()
+    m.add("gull", lambda bm: K.ellipsoid(bm, (0, 0, 0.02), (0.13, 0.12, 0.3), segs=14, rings=8))
+    m.add("gull", lambda bm: K.sphere(bm, (0, 0.1, -0.27), 0.11, segs=12, rings=8))
+    m.add("gull_wing", lambda bm: K.ribbon(bm, [(0, 0.06, 0.22), (0, 0.02, 0.42)], [0.2, 0.12], normal_hint=(0, 1, 0), thick=0.03))
+    m.add("gull_tip", lambda bm: K.ribbon(bm, [(0, 0.02, 0.4), (0, 0.0, 0.48)], [0.12, 0.04], normal_hint=(0, 1, 0), thick=0.03))
+    m.add("beak", lambda bm: K.tube(bm, (0, 0.08, -0.35), (0, 0.06, -0.52), 0.04, 0.012, sides=6))
+    m.add("beak_spot", lambda bm: K.sphere(bm, (0, 0.045, -0.46), 0.018, segs=6, rings=4))
+    for s in (-1, 1):
+        m.add("ink", lambda bm, s=s: K.disc(bm, (s * 0.085, 0.14, -0.32), (s, 0.3, -0.5), (0.024, 0.028, 0.01), segs=8, rings=3))
+        m.add("foot", lambda bm, s=s: K.ellipsoid(bm, (s * 0.05, -0.1, 0.2), (0.035, 0.02, 0.08), segs=6, rings=4))
+    body = node("body", root, (0, 0, 0), m)
+    for s, side in ((-1, "l"), (1, "r")):
+        sh = Vector((s * 0.1, 0.05, -0.06))
+        m = Mesh()
+        pts = [sh, Vector((s * 0.4, 0.13, -0.08)), Vector((s * 0.62, 0.08, -0.02))]
+        m.add("gull_wing", lambda bm, pts=pts: K.ribbon(bm, pts, [0.3, 0.27, 0.2], normal_hint=(0, 1, 0), thick=0.035))
+        tip = [Vector((s * 0.6, 0.085, -0.03)), Vector((s * 0.76, 0.03, 0.07))]
+        m.add("gull_tip", lambda bm, tip=tip: K.ribbon(bm, tip, [0.2, 0.05], normal_hint=(0, 1, 0), thick=0.035))
+        # A white leading edge so the wing reads as a gull's from below.
+        lead = [sh + Vector((0, 0.01, -0.12)), Vector((s * 0.4, 0.14, -0.2))]
+        m.add("gull", lambda bm, lead=lead: K.tube(bm, lead[0], lead[1], 0.045, 0.03, sides=6))
+        node(f"wing_{side}", body, sh, m, smooth=False)
+    parts_ = [o for o in tree(root) if o is not root]
+
+    def fly(t):
+        # Two flaps, then a glide with the wings held up a little.
+        flap = wave(t, 2) * (1 - seg(t, 0.45, 0.55)) if t < 0.55 else 0.0
+        hold = 10 * seg(t, 0.5, 0.6) * (1 - seg(t, 0.9, 1.0))
+        a = 38 * flap + hold
+        return {"body": P((0, -0.05 * flap, 0), (0, 0, 4 * wave(t))),
+                "wing_l": P(rot=(0, 0, -a)), "wing_r": P(rot=(0, 0, a))}
+
+    def scatter(t):
+        a = 58 * wave(t)
+        return {"body": P((0, -0.06 * wave(t), 0), (22, 0, 10 * wave(t, 1, 0.25))),
+                "wing_l": P(rot=(0, -8 * wave(t), -a)), "wing_r": P(rot=(0, 8 * wave(t), a))}
+
+    animate(parts_, {"Fly": (24, fly), "Scatter": (8, scatter)})
+    export(root, ARENA_OUT / "gull.glb", True)
+
+
+# --- The ship lantern --------------------------------------------------------------------------
+
+def lantern():
+    root = node("Lantern")
+    m = Mesh()
+    m.add("cord", lambda bm: K.tube(bm, (0, 0.03, 0), (0, -0.26, 0), 0.018, 0.018, sides=6))
+    m.add("lantern_gold", lambda bm: K.tube(bm, (0, 0.06, 0), (0, 0.0, 0), 0.05, 0.05, sides=8))
+    c = Vector((0, -0.62, 0))
+    # The paper body: a pumpkin of 12 lobes, darker in the seams.
+    bm = bmesh.new()
+    lobes, segs, rings = 12, 36, 12
+    grid = []
+    for i in range(rings + 1):
+        v = i / rings
+        phi = -pi / 2 + pi * v
+        row = []
+        for j in range(segs):
+            th = tau * j / segs
+            bulge = 1 - 0.07 * (1 - abs(cos(lobes * th / 2)))
+            r = 0.33 * cos(phi) * bulge + 0.09
+            y = 0.31 * sin(phi)
+            row.append(bm.verts.new(c + Vector((r * cos(th), y, r * sin(th)))))
+        grid.append(row)
+    for i in range(rings):
+        for j in range(segs):
+            k = (j + 1) % segs
+            f = bm.faces.new((grid[i][j], grid[i][k], grid[i + 1][k], grid[i + 1][j]))
+            f.material_index = 1 if j % (segs // lobes) == 0 else 0
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m.add_bm(lambda f: ("lantern", "lantern_seam")[f.material_index], bm)
+    for y, r in ((-0.31, 0.15), (-0.93, 0.15)):
+        m.add("lantern_gold", lambda bm, y=y, r=r: K.tube(bm, (0, y + 0.04, 0), (0, y - 0.04, 0), r, r, sides=14))
+        m.add("lantern_gold", lambda bm, y=y, r=r: K.tube(bm, (0, y + 0.05, 0), (0, y - 0.05, 0), r * 0.75, r * 0.75, sides=14))
+    # A gold diamond on the front and back, a red one inside it: the shop sign of the junk.
+    for s in (-1, 1):
+        z = s * 0.415
+        m.add("lantern_gold", lambda bm, z=z, s=s: K.disc(bm, c + Vector((0, 0, z)), (0, 0, s), (0.13, 0.13, 0.02), segs=4, rings=2))
+        m.add("lantern_seam", lambda bm, z=z, s=s: K.disc(bm, c + Vector((0, 0, z + s * 0.012)), (0, 0, s), (0.075, 0.075, 0.012), segs=4, rings=2))
+    # The tassel.
+    m.add("lantern_gold", lambda bm: K.sphere(bm, (0, -1.0, 0), 0.045, segs=8, rings=5))
+    m.add("lantern", lambda bm: K.tube(bm, (0, -1.02, 0), (0, -1.28, 0), 0.05, 0.08, sides=10))
+    node("pivot", root, (0, 0, 0), m)
+    export(root, ARENA_OUT / "lantern.glb", False)
+
+
+BUILD = {"crab": crab, "barrel": barrel, "tee": tee, "crate": crate, "sailor": sailor, "gull": gull, "lantern": lantern}
+for name in (WANT or list(BUILD)):
+    K.reset()
+    K.clear_mats()
+    scene = bpy.context.scene
+    scene.render.fps = FPS
+    M = {k: K.mat(k, h, r) for k, (h, r) in PALETTE.items()}
+    BUILD[name]()
+    if SAVE_BLEND:
+        bpy.ops.wm.save_as_mainfile(filepath=str(HERE / f"octopus_props_{name}.blend"))
