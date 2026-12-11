@@ -18,8 +18,11 @@ Every sound uses a fixed random seed, so renders are reproducible.
     python3 tools/audio/make_voice.py gong frog_signature
     python3 tools/audio/make_voice.py ai              # every LAO-9000 line in rules.gd
     python3 tools/audio/make_voice.py --list          # list the names
-    OPENROUTER_API_KEY=... python3 tools/audio/make_voice.py --refetch ai_taunt_low_3
+    python3 tools/audio/make_voice.py --refetch ai_taunt_low_3
         # fetch that clip's take anew (a take missing from the cache is fetched too)
+
+Fetching needs the OpenRouter key, from OPENROUTER_API_KEY or .env at the repo root
+(copy .env.example; see tools/openrouter_env.py). Renders from the cache need none.
 
 16-bit PCM, 44.1 kHz; mono, except the gong and the round_hajime stinger (stereo).
 Pitched layers lean on the musical brief (D minor pentatonic) where a pitch is heard.
@@ -44,6 +47,9 @@ from pathlib import Path
 from typing import Callable
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from openrouter_env import api_key  # noqa: E402  (tools/openrouter_env.py)
 
 SR = 44100
 ROOT = Path(__file__).resolve().parents[2]
@@ -1478,10 +1484,7 @@ def transcript_match(asked: str, said: str) -> float:
 
 def _fetch(text: str, voice: str, context: str) -> tuple[bytes, str]:
     """One streamed request (audio output needs "stream"): PCM16 24 kHz and its transcript."""
-    key = os.environ.get("OPENROUTER_API_KEY")
-    if not key:
-        raise RuntimeError(f"take not in {TAKES_DIR.relative_to(ROOT)}: {text!r} ({voice}); "
-                           "set OPENROUTER_API_KEY to fetch it")
+    key = api_key()
     body = {"model": SPEECH_MODEL, "modalities": ["text", "audio"], "audio": {"voice": voice, "format": "pcm16"},
             "stream": True, "messages": [{"role": "system", "content": context}, {"role": "user", "content": text}]}
     req = urllib.request.Request(SPEECH_URL, data=json.dumps(body).encode(),
@@ -1722,7 +1725,7 @@ def round_hajime(rng: np.random.Generator) -> np.ndarray:
 #     python3 tools/audio/make_voice.py ai
 # renders every clip, "ai_speech_<n>" and "ai_taunt_<moment or animal>_<n>"
 # (n from 1), the names the client's hooks (AiSpeech, AiTaunt) look up. A new or
-# reworded line needs its take fetched once (OPENROUTER_API_KEY set).
+# reworded line needs its take fetched once (with the OpenRouter key in .env).
 
 RULES_GD = ROOT / "scripts" / "shared" / "rules.gd"
 AI_VOICE = "verse"
@@ -2343,6 +2346,7 @@ def prefetch(names: list[str]) -> None:
     if not specs:
         return
     print(f"fetching {len(specs)} take(s) from {SPEECH_MODEL}")
+    api_key()                                         # find it (or stop) before the workers start
     with ThreadPoolExecutor(TAKE_WORKERS) as pool:
         for f in [pool.submit(fetch_take, *s) for s in specs]:
             f.result()

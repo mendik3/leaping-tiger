@@ -5,3 +5,5 @@
 .claude/worktrees/
 __pycache__/
 *.pyc
+# the OpenRouter key (copy .env.example)
+/.env
