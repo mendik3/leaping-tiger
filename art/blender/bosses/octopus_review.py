@@ -274,7 +274,7 @@ def render(label, glb, out, only):
                                  ("Heave", .25, "heave"), ("Stunned", .25, "stunned")):
                 set_clip(rigs, clip, u)
                 K.shoot_at(cam, f"{out}/match_{tag}.png", look + cam_pos, look, 50)
-            set_clip(rigs, None, 0)
+            set_clip(rigs, "Idle", .25)
             K.shoot_at(cam, f"{out}/match_near.png", look + Vector((0, 17, 13)) * 1.25, look, 50)
             K.shoot_at(cam, f"{out}/match_zoom.png", look + cam_pos, Vector((0, 1.0, -9.0)), 22)
         if "arena" in only:

@@ -11,7 +11,7 @@ import sys
 
 out = os.path.abspath(sys.argv[1])
 R = os.path.join(out, "renders")
-DATE = os.path.basename(out)[:10]
+DATE = os.path.basename(out)[:10] if os.path.basename(out)[:2] == "20" else os.path.basename(os.path.dirname(out))[:10] + ", " + os.path.basename(out)
 NAMES = {"pro": "A club pro (visor)", "laird": "B old laird (tweed cap)"}
 LABELS = [lab for lab in ("pro", "laird") if os.path.isdir(os.path.join(R, lab))]
 CLIPS = ["Idle", "PracticeSwing", "Swing", "Clash", "Heave", "Ink", "Regrip", "Stunned", "Rage", "Defeated"]
@@ -32,10 +32,10 @@ sheets.append({"out": f"{out}/turntable.png",
 sheets.append({"out": f"{out}/match_camera.png",
                "title": "Master Eight-Iron on the Drifting Junk: the boss camera (1.5 x (0,17,13), fov 50) at real distance",
                "note": "Tiger, Panda and Rabbit on the deck for scale; the octopus on the far (stern) rail facing the camera. "
-                       "Rest, Swing (impact), Heave, Stunned; the closer 1.25 x camera; a zoom (fov 22) on the stern",
+                       "Idle, Swing (impact), Heave, Stunned; the closer 1.25 x camera; a zoom (fov 22) on the stern",
                "cols": 3, "cell": [560, 315],
                "cells": [cell(lab, p, t) for lab in LABELS for p, t in
-                         [("match_rest.png", "rest"), ("match_swing.png", "Swing (impact)"), ("match_heave.png", "Heave"),
+                         [("match_idle.png", "Idle"), ("match_swing.png", "Swing (impact)"), ("match_heave.png", "Heave"),
                           ("match_stunned.png", "Stunned"), ("match_near.png", "near camera (1.25x)"),
                           ("match_zoom.png", "zoom on the stern")]]})
 sheets.append({"out": f"{out}/face.png", "title": "Master Eight-Iron: face close-ups",
@@ -63,6 +63,9 @@ sheets.append({"out": f"{out}/arena.png", "title": "The Drifting Junk (junk_deck
                "cols": 2, "cell": [700, 520],
                "cells": [cell(LABELS[0], "arena_top.png", "from above"), cell(LABELS[0], "arena_q34.png", "3/4"),
                          cell(LABELS[0], "arena_bow.png", "from behind the stern"), cell(LABELS[0], "match_near.png", "near camera")]})
+ONLY = os.environ.get("OCTOPUS_SHEETS")    # e.g. "turntable,match_camera,face" for a partial round
+if ONLY:
+    sheets = [s for s in sheets if os.path.basename(s["out"])[:-4] in ONLY.split(",")]
 sheets.append({"out": f"{out}/index.png", "title": f"Master Eight-Iron, the Giant Octopus: model review ({DATE})",
                "cols": 3, "cell": [700, 460],
                "cells": [{"img": s["out"], "label": os.path.basename(s["out"])} for s in sheets]})

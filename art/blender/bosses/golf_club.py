@@ -12,10 +12,14 @@ from mathutils import Vector
 
 import tiger_kit as K
 
-PALETTE = {"grip": "231c20", "shaft": "b9bfc7", "iron": "e4e8ec", "iron_dark": "7d858e", "ferrule": "d9a441"}
+# Bright on purpose: the held clubs are what the Club clash is about, so they must read from the match
+# camera on a honey deck. Shiny steel, a cream grip with a jade wrap, a gold ferrule.
+PALETTE = {"grip": "f6f1e4", "grip_wrap": "2f7a55", "shaft": "d5dade", "iron": "f4f7fa", "iron_dark": "6f7883",
+           "ferrule": "e2ad3f"}
+SHINY = {"shaft": 0.3, "iron": 0.22, "ferrule": 0.35}
 
 LENGTH = 3.1           # butt to the sole (m)
-BLADE = (0.8, 0.44)   # toe length, blade height (m): oversized so it reads from the match camera
+BLADE = (1.45, 0.72)   # toe length, blade height (m): oversized so it reads from the match camera
 
 
 def _ring(bm, z0, z1, r0, r1, sides=10):
@@ -37,7 +41,7 @@ def _blade(bm, dark, length, toe, height):
         outline.append((toe * 0.86 * (1 - u) + 0.02, height * (1.0 - 0.45 * u)))
     ups, downs = [], []
     for x, h in outline:
-        t = 0.05 + 0.04 * max(0.0, 1 - h / (height * 0.5))   # thicker toward the sole
+        t = 0.08 + 0.05 * max(0.0, 1 - h / (height * 0.5))   # thicker toward the sole
         ups.append(bm.verts.new(Vector((x, t, -length + h))))
         downs.append(bm.verts.new(Vector((x, -t * 0.7, -length + h))))
     n = len(outline)
@@ -58,18 +62,18 @@ def build(meshes, key=lambda colour: colour, length=LENGTH, blade=BLADE):
     """Adds a club to meshes[key(colour)] (bmeshes) in the club frame."""
     toe, height = blade
     grip = meshes[key("grip")]
-    K.lathe(grip, 0.0, -0.78, lambda t: 0.082 - 0.022 * t, sides=12, rings=3)
+    K.lathe(grip, 0.0, -0.78, lambda t: 0.115 - 0.025 * t, sides=12, rings=3)
     for k in range(5):     # the wrap ridges of the grip
         z = -0.08 - 0.15 * k
-        _ring(grip, z, z - 0.05, 0.088 - 0.004 * k, 0.088 - 0.004 * k, sides=12)
-    K.lathe(meshes[key("ferrule")], -0.76, -0.86, lambda t: 0.07, sides=12, rings=1)
-    K.lathe(meshes[key("shaft")], -0.80, -length + height * 0.55, lambda t: 0.05 - 0.012 * t, sides=10, rings=4)
+        _ring(meshes[key("grip_wrap")], z, z - 0.06, 0.12 - 0.005 * k, 0.12 - 0.005 * k, sides=12)
+    K.lathe(meshes[key("ferrule")], -0.76, -0.86, lambda t: 0.1, sides=12, rings=1)
+    K.lathe(meshes[key("shaft")], -0.80, -length + height * 0.55, lambda t: 0.09 - 0.02 * t, sides=10, rings=4)
     # Step rings on the shaft, and the gold ferrule over the hosel.
     for z in (-1.4, -1.9):
-        _ring(meshes[key("shaft")], z, z - 0.04, 0.052, 0.052, sides=10)
+        _ring(meshes[key("shaft")], z, z - 0.05, 0.095, 0.095, sides=10)
     hosel_top = -length + height * 0.62
-    K.lathe(meshes[key("ferrule")], hosel_top + 0.08, hosel_top - 0.02, lambda t: 0.062, sides=12, rings=1)
-    K.lathe(meshes[key("iron")], hosel_top - 0.02, -length + 0.05, lambda t: 0.055 + 0.03 * t, sides=12, rings=2)
+    K.lathe(meshes[key("ferrule")], hosel_top + 0.08, hosel_top - 0.02, lambda t: 0.1, sides=12, rings=1)
+    K.lathe(meshes[key("iron")], hosel_top - 0.02, -length + 0.05, lambda t: 0.085 + 0.04 * t, sides=12, rings=2)
     _blade(meshes[key("iron")], meshes[key("iron_dark")], length, toe, height)
 
 
