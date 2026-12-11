@@ -1,0 +1,75 @@
+# Lady Lung, the Pearl Dragon: build spec
+
+Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the shared contracts). Decided with the user on 2026-12-11. Boss id `dragon`, arena id `cloud_sea`. The names are working names.
+
+## Who it is
+
+- A long, serpentine Chinese cloud dragon (jade and gold, flowing whiskers, a mane like flame) that circles above the arena chasing its **Pearl**, a glowing orb.
+- **Personality: vain and playful.** It toys with the fighters, laughs, preens, steals the Pearl back and sulks when it's hit. It's a show-off more than a killer.
+- Glitch (the AI story): now and then its Pearl flickers with green terminal glyphs, more often in its Rage.
+
+## The arena: Sea of Clouds (`cloud_sea`)
+
+- **Flat** (the sim floor stays at y = 0): a round main floor of packed cloud, radius about 16, plus a few **drifting clouds**: separate flat islands at floor height that drift slowly on fixed, deterministic paths (pure functions of `fight_time`) around and away from the main floor. Fighters can step from the floor onto a drifting cloud and ride it. Off any cloud is the void (a Ring-out).
+- **Crumbling rim:** the main floor's rim thins away at 2/3 and 1/3 of its health; the drifting clouds stay.
+
+## The Pearl
+
+- A Prop-like ball in the sim (like the Gong Golf ball: struck by Swings, projectiles and Signatures and sent flying golf-style, harder with more charge). It sits on the floor at the start.
+- **The dragon wants the Pearl.** Wherever it comes to rest, the dragon Telegraphs a **dive** at it (a glowing landing lane on the floor) and dives. Fighters in the lane get hit, as by the boar's charge.
+- **Golf aim is the whole fight.** Placing the Pearl decides where the dragon lands:
+  - Pearl in the open: it dives, grabs the Pearl and lifts off again, with no opening.
+  - Pearl near the **edge of the main floor or a drifting cloud**: it overshoots, crashes and its body drapes across the floor (the opening below).
+  - Pearl left alone too long: it swoops down and takes it anyway, then fires Pearl bolts.
+- When it holds the Pearl it circles and attacks (below) until a fighter knocks the Pearl out of its claw with a strike on the claw (or it drops it to show off).
+
+## The opening: the bridge
+
+- When it crashes, its body lies from where it crashed out over the void to a far drifting cloud, and **its body is floor**: a narrow strip fighters can run along. Its **head** rests at the far end, out past the rim. Strikes on the head do full damage, and its two **whiskers** are Parts. Breaking one makes it dive less accurately (a wider lane but slower), and breaking both makes it drop the Pearl sooner when hit.
+- It lies there for a few seconds (Stunned), Telegraphs lifting off (its body glows and ripples from tail to head), then rises. Anyone still on the body when it lifts off falls. Ride it too long and you're a Ring-out.
+- Strikes elsewhere barely scratch it (as for the boar).
+
+## Moves
+
+- **Dive:** see above.
+- **Tail sweep:** it circles low and sweeps its tail through a marked arc on the floor.
+- **Pearl bolts:** holding the Pearl, it fires slow glowing orbs at fighters. A Parry sends one back into it (it hurts), and a charged Swing can Bat one (a little). This is a gentle rehearsal of the AI's Parry and Bat.
+- **Cloud puff:** it blows on a drifting cloud, which speeds it off away from the main floor. Riders must hop off.
+- **Rage** (below 30% health): it dives twice per Pearl landing, its Pearl bolts come in threes, its tail sweep leaves a trail of fire clouds that burn briefly, and it laughs a lot less.
+
+## Boss ↔ arena interface
+
+- The arena owns the drifting clouds (paths, which fighters stand on which) and **extra floor shapes**: the arena's "is this point floor?" test must accept the dragon's body strip while the Boss says it's lying there (a capsule or a polyline of a given width). The Boss sets and clears it, and it is plain state in the sim.
+- The Pearl is owned by the Boss (its state lives in the Boss), but it's struck like the Gong Golf ball. Reuse that code path.
+
+## The model (`modeler`)
+
+- `assets/bosses/dragon.glb`: a long body built from a chain of segment nodes (`seg_00`…`seg_NN`) so the client can lay the body along the sim's path (flying curve or lying bridge). It has a separate head with whiskers (`whisker_l`, `whisker_r`, hideable), a claw that holds the Pearl (`claw_pearl` socket), and flowing mane and whiskers.
+- Clips (on the head and claws; the body follows the path): `Idle` (flying), `Laugh`, `DiveWindup`, `Dive`, `Crash`, `Stunned`, `Liftoff`, `Sulk`, `Bolt`, `Rage`, `Defeated` (it curls up and fades into cloud).
+- `assets/bosses/dragon_pearl.glb`: the Pearl, with a green-glitch variant material.
+- Arena pieces in `assets/arenas/cloud_sea/`: the main cloud floor and 2-3 drifting cloud islands.
+- Readable from the top-down camera: the body lying as a bridge must clearly read as walkable (a flat, lit back).
+
+## Sounds (`sound-effects-master`)
+
+| File | Event | What it is |
+|---|---|---|
+| `dragon_pearl_hit.wav` | `dragon_pearl_hit` | A golf "tok" on glass with a chime |
+| `dragon_dive_windup.wav` | `dragon_dive_windup` | A rising wind howl, a gong swell |
+| `dragon_dive.wav` | `dragon_dive` | A rushing whoosh |
+| `dragon_crash.wav` | `dragon_crash` | A cloud-muffled thump, a cymbal splash, a sulky groan |
+| `dragon_liftoff.wav` | `dragon_liftoff` | A rippling scale shimmer rising |
+| `dragon_whisker_break.wav` | `dragon_whisker_break` | A twangy snap |
+| `dragon_bolt.wav` | `dragon_bolt` | A glassy orb launch |
+| `dragon_tail_sweep.wav` | `dragon_tail_sweep` | A long whoosh |
+| `dragon_laugh.wav` | `dragon_laugh` | A playful, echoing chime-cascade "laugh" (not voice) |
+| `dragon_pearl_glitch.wav` | `dragon_pearl_glitch` | A tiny digital stutter (the AI hint, quiet) |
+| `dragon_defeated.wav` | `dragon_defeated` | A soft, falling wind chime, dissolving |
+
+## Music (`music-composer`)
+
+`boss_dragon` and `boss_dragon_sd` (Rage layer). Its feel: soaring and playful, a dizi bamboo flute and guzheng runs flying over the chip voice, light and airy, like a dragon-dance festival up in the clouds. The Rage layer adds dragon-dance drums and cymbals (the lion/dragon dance rhythm) and a fiery chip arp.
+
+## Bots
+
+Bots should golf the Pearl toward an edge, run onto the body when it crashes and hit the head, and get off when the lift-off Telegraph shows.
