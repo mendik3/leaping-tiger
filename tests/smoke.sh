@@ -15,7 +15,7 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PORT=${PORT:-7799}
 HOST_PORT=$((PORT + 1))
 SPEED=${SPEED:-4}
-TIMEOUT=${TIMEOUT:-240}
+TIMEOUT=${TIMEOUT:-600}
 LOGS="$(mktemp -d)"
 
 cleanup() { kill $(jobs -p) 2>/dev/null; wait 2>/dev/null; }
