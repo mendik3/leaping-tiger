@@ -50,6 +50,9 @@ const BOSS_CAMERA_DRIFT := 0.35
 const AI_CHEER_AT := 2.8
 ## How far behind the Giant AI's face the boss camera also frames (m).
 const AI_CAMERA_WALL_BIAS := 5.0
+## How far behind the Giant Octopus's head the boss camera also frames (m),
+## so its tall mantle and face stay below the top of the screen and its HUD.
+const OCTOPUS_CAMERA_BIAS := 7.0
 const BOSS_CAMERA_MARGIN := 3.5
 
 ## Gong Golf's broadcast camera: from GONG_CAMERA_POS's direction, as near as
@@ -1629,6 +1632,7 @@ func _process(delta: float) -> void:
 		(_boss_view as AiBossView).set_fighters(at)
 	if _boss_view != null:
 		_boss_view.floor_radius = radius
+		_boss_view.hazard = _hazard
 		_boss_view.update_view(a.get("boss", []), b.get("boss", []), t, delta)
 		_shake = maxf(_shake, _boss_view.take_shake())
 
@@ -1840,6 +1844,7 @@ func _frame_boss_fight() -> void:
 	var boss: Array = latest.get("boss", [])
 	if boss.size() >= 11 and String(boss[0]) == "octopus":
 		pts.append(Vector2(float(boss[9]), float(boss[10])))  # its head (pos is only where it was last struck)
+		pts.append(Vector2(float(boss[9]), float(boss[10])) + Vector2(0.0, -OCTOPUS_CAMERA_BIAS))  # and its tall mantle
 	elif boss.size() >= 9:
 		pts.append(Vector2(float(boss[1]), float(boss[2])))
 	if boss.size() >= 9 and String(boss[0]) == "ai":
@@ -5040,6 +5045,9 @@ func _update_hud() -> void:
 				_ai_speech.visible = false
 				_banner.show_round(boss_title, "机", "Slip through its gaps, Parry the shot locked on you, strike when it overheats!",
 					ceili(cd - pt))
+		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "octopus":
+			_banner.show_round(boss_title, "章", "Clash its club just as it lands, sever the bare tentacles, strike while it is stunned!",
+				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty():
 			_banner.show_round(boss_title, "猪", "Bait its charge into a stump, then strike while it is stunned!",
 				ceili(Rules.COUNTDOWN - pt))

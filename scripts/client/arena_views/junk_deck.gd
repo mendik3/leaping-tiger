@@ -1,12 +1,13 @@
 extends ArenaView
 ## The Drifting Junk, the Giant Octopus's arena in Boss Rush: the round deck of
-## a Chinese fishing junk on a misty grey-green sea. Planks run bow (+x) to
-## stern (-x); a tarred hull reaches past the round deck into a pointed bow
-## and a raised stern below the rail, so it reads as a ship while the playable
-## deck stays the sim's disc. A low rail runs round the rim (placed at the
-## current radius every frame, so the Crumbling rim and Sudden death show),
-## and the mast stands in the middle with a battened red-ochre sail set
-## athwartships, edge-on to the camera so it hides as little as it can.
+## a Chinese fishing junk on a misty grey-green sea. Planks run bow (+z, toward
+## the camera) to stern (-z, where the octopus clings); a tarred hull reaches
+## past the round deck into a pointed bow and a raised stern below the rail,
+## so it reads as a ship while the playable deck stays the sim's disc. A low
+## rail runs round the rim (placed at the current radius every frame, so the
+## Crumbling rim shows), and the mast stands in the middle with a battened
+## red-ochre sail set fore and aft, edge-on to the camera so it hides as
+## little as it can.
 ##
 ## The whole ship leans with the synced deck tilt (JunkDeck.tilt, pointing at
 ## the low side; Rules.JUNK_TILT_MAX_DEG at full), smoothed; the client draws
@@ -14,8 +15,10 @@ extends ArenaView
 ## level. Sea water sloshes in white along the low rail while it leans.
 ##
 ## Modelled pieces load from assets/arenas/junk_deck/ when present (deck.glb:
-## the deck, hull and rail; mast.glb: the mast and sail) and replace their
-## primitive stand-ins; without them everything here is primitives.
+## the deck, hull and rail, bow +Z, built at the full radius in metres, its rim
+## two rings of sectors, rim_1_xx and rim_2_xx, that drop away as the Crumbling
+## rim takes them; mast.glb: the mast and sail) and replace their primitive
+## stand-ins; without them everything here is primitives.
 
 const PIECES := "res://assets/arenas/junk_deck/%s.glb"
 const SEA_Y := -1.4
@@ -30,6 +33,11 @@ const BATTENS := 7
 
 var _ship: Node3D        ## leans with the tilt; origin = arena centre at deck level
 var _scaled: Node3D      ## child of _ship, scaled to the arena radius (deck, hull)
+var _fallback: Node3D    ## child of _scaled: the primitive hull and planks, bow +z
+## deck.glb's rim sectors and the radius each starts at (it shows while the
+## deck reaches past it).
+var _rim_sectors: Array[Node3D] = []
+var _rim_inner := PackedFloat32Array()
 var _rail: Node3D        ## child of _ship, posts placed at the current radius
 var _posts: Array[Node3D] = []
 var _rail_bars: Array[MeshInstance3D] = []
@@ -74,9 +82,13 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 
 	var deck := _piece("deck")
 	if deck != null:
-		_scaled.add_child(deck)
-		deck.scale = Vector3.ONE / _radius  # modelled at the full radius, in metres
+		_ship.add_child(deck)  # modelled at the full radius, in metres
+		_find_rim(deck)
 	else:
+		# The primitives are built bow +x; turned so the bow points +z.
+		_fallback = Node3D.new()
+		_fallback.rotation.y = -PI * 0.5
+		_scaled.add_child(_fallback)
 		_build_hull()
 		_build_planks()
 		_build_rail()
@@ -102,6 +114,22 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_foam.append(f)
 
 
+## deck.glb's rim sectors, rim_<ring>_<sector>: ring 1 from
+## OCTOPUS_FLOOR's last step to the next, ring 2 from there to the rail.
+func _find_rim(deck: Node3D) -> void:
+	var floors := Rules.OCTOPUS_FLOOR
+	for n: Node in deck.find_children("rim_*", "Node3D", true, false):
+		var parts := String(n.name).split("_")
+		if parts.size() < 3 or not parts[1].is_valid_int():
+			continue
+		var ring := int(parts[1])
+		var from := floors.size() - ring  # ring 1 starts at the smallest floor
+		if from < 0 or from >= floors.size():
+			continue
+		_rim_sectors.append(n as Node3D)
+		_rim_inner.append(floors[from])
+
+
 ## A modelled piece from assets/arenas/junk_deck/, or null.
 func _piece(id: String) -> Node3D:
 	var path := PIECES % id
@@ -125,7 +153,7 @@ func _build_hull() -> void:
 	um.material = tar
 	under.mesh = um
 	under.position.y = -0.29
-	_scaled.add_child(under)
+	_fallback.add_child(under)
 	# The long hull: an ellipse 1.45 radii bow to stern, lower than the deck.
 	var hull := MeshInstance3D.new()
 	var hm := CylinderMesh.new()
@@ -137,7 +165,7 @@ func _build_hull() -> void:
 	hull.mesh = hm
 	hull.scale = Vector3(1.3, 1.0, 0.86)
 	hull.position.y = -0.78
-	_scaled.add_child(hull)
+	_fallback.add_child(hull)
 	# Bow: a wedge reaching forward, its stem post rising a little.
 	var bow := MeshInstance3D.new()
 	var prism := PrismMesh.new()
@@ -146,7 +174,7 @@ func _build_hull() -> void:
 	bow.mesh = prism
 	bow.rotation = Vector3(PI * 0.5, 0.0, -PI * 0.5)
 	bow.position = Vector3(1.42, -0.45, 0.0)
-	_scaled.add_child(bow)
+	_fallback.add_child(bow)
 	# Stern: the high transom of a junk, a broad dark block with a red band.
 	var stern := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -154,14 +182,14 @@ func _build_hull() -> void:
 	bm.material = side
 	stern.mesh = bm
 	stern.position = Vector3(-1.2, -0.38, 0.0)
-	_scaled.add_child(stern)
+	_fallback.add_child(stern)
 	var band := MeshInstance3D.new()
 	var bb := BoxMesh.new()
 	bb.size = Vector3(0.24, 0.07, 0.92)
 	bb.material = _mat(Color("9c2f22"), 0.2)
 	band.mesh = bb
 	band.position = Vector3(-1.2, -0.2, 0.0)
-	_scaled.add_child(band)
+	_fallback.add_child(band)
 	# A painted eye on each side of the bow, as junks have.
 	for z: float in [-1.0, 1.0]:
 		var eye := MeshInstance3D.new()
@@ -172,7 +200,7 @@ func _build_hull() -> void:
 		eye.mesh = em
 		eye.scale = Vector3(1.0, 0.6, 0.15)
 		eye.position = Vector3(1.12, -0.42, z * 0.44)
-		_scaled.add_child(eye)
+		_fallback.add_child(eye)
 
 
 ## Planks running bow to stern, cut to the circle (unit radius).
@@ -187,7 +215,7 @@ func _build_planks() -> void:
 		bm.material = _mat(WOOD[i % WOOD.size()], 0.0)
 		plank.mesh = bm
 		plank.position = Vector3(0.0, -0.04, z)
-		_scaled.add_child(plank)
+		_fallback.add_child(plank)
 	# Dark seams across the planks every so often (butt joints), and a hatch.
 	var seam := _mat(Color("4a3523"), 0.0)
 	for x: float in [-0.62, -0.2, 0.3, 0.7]:
@@ -197,14 +225,14 @@ func _build_planks() -> void:
 		lm.material = seam
 		line.mesh = lm
 		line.position = Vector3(x, -0.04, 0.0)
-		_scaled.add_child(line)
+		_fallback.add_child(line)
 	var hatch := MeshInstance3D.new()
 	var hm := BoxMesh.new()
 	hm.size = Vector3(0.16, 0.085, 0.2)
 	hm.material = _mat(Color("6a4c30"), 0.0)
 	hatch.mesh = hm
 	hatch.position = Vector3(0.45, -0.04, 0.0)
-	_scaled.add_child(hatch)
+	_fallback.add_child(hatch)
 
 
 ## A low rail: posts round the rim and a bar between each pair, placed every
@@ -247,7 +275,7 @@ func _place_rail(r: float) -> void:
 
 
 ## The mast (its solid footprint is Rules.JUNK_MAST_RADIUS) with a coil of rope
-## round its foot, and a battened junk sail set athwartships (in the y-z
+## round its foot, and a battened junk sail set fore and aft (in the y-z
 ## plane), high up, edge-on to the camera.
 func _build_mast() -> Node3D:
 	var root := Node3D.new()
@@ -346,6 +374,8 @@ func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: 
 	_scaled.scale = Vector3(arena_radius, 1.0, arena_radius)
 	if not _posts.is_empty() and absf(arena_radius - _radius) > 0.001:
 		_place_rail(arena_radius)
+	for i in _rim_sectors.size():
+		_rim_sectors[i].visible = arena_radius > _rim_inner[i] + 0.01
 	_radius = arena_radius
 	# Slosh: foam washing in over the low rail, more and further the steeper.
 	var wash := clampf((amount - Rules.JUNK_GRIP) / (1.0 - Rules.JUNK_GRIP), 0.0, 1.0)

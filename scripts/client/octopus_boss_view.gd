@@ -12,10 +12,37 @@ extends BossView
 ## Its model, assets/bosses/octopus.glb (nodes tentacle_0..3, each with a
 ## `club` child; clips Idle, PracticeSwing, Swing, Clash, Heave, Ink, Regrip,
 ## Stunned, Rage, Defeated), is used when it loads; until then a code model
-## stands in. Its sounds are "octopus_<what>" (skipped while missing, with an
-## older sound in their place).
+## stands in. The model's origin is on the deck at the stern rail, its front
+## (-Z) toward the deck's centre, built at game size: it is placed at the rail
+## below its head, never centred or scaled. Each tentacle_k is put at its
+## tentacle's grip spot every frame; the clips move all four tentacles alike,
+## so the body plays them without the tentacles' tracks and each tentacle has
+## its own AnimationPlayer with only its own. Everything sits on the tilted
+## deck (Hazard.ground_height). Its sounds are "octopus_<what>" (skipped while
+## missing, with an older sound in their place).
 
 const GLB := "res://assets/bosses/octopus.glb"
+const CLUB_PROP := "res://assets/arenas/junk_deck/club_prop.glb"
+## The model's clips, as measured on it: the Swing clip's club meets the deck
+## GLB_SWING_IMPACT s in, GLB_SWING_IMPACT_DEG round (toward the tentacle's
+## +X) from straight ahead of its grip spot, sweeping toward +X; the Regrip
+## clip has the club back in hand GLB_REGRIP_SHOW of the way through; the
+## Stunned clip already lolls its head GLB_STUN_LEAN m toward the deck.
+const GLB_SWING_IMPACT := 0.46
+const GLB_SWING_IMPACT_DEG := 40.0
+const GLB_REGRIP_SHOW := 0.55
+const GLB_STUN_LEAN := 1.2
+## How far the Swing clip's club reaches from the grip spot (m): a swinging
+## tentacle is stretched across the deck so its club reaches the arc's edge.
+const GLB_SWING_REACH := 4.8
+## Seconds either side of the landing over which that stretch eases in and out.
+const GLB_STRETCH_SPAN := 0.25
+## How fast a tentacle turns to its swing's aim (1/s, eased).
+const GLB_TURN_RATE := 10.0
+## One eye's iris turns green this long in its Rage (LAO-9000's hand).
+const GLITCH_TIME := 1.2
+## club_prop.glb's club lies along its +X, its middle this far out.
+const LOOSE_PROP_MID := 3.0
 ## The clip for each OctopusBoss.Act.
 const OCTO_CLIPS := ["Idle", "PracticeSwing", "Swing", "Heave", "Ink", "Ink", "Clash", "Stunned", "Idle", "Rage",
 	"Defeated"]
@@ -46,6 +73,21 @@ var _rage_glow := 0.0
 var _swing_seen := -1
 var _club_mat: StandardMaterial3D
 var _skin_mat: StandardMaterial3D
+## The .glb's own parts: each tentacle's AnimationPlayer (only its tracks) and
+## the clip it plays, the way each faces (eased), seconds into its Regrip clip
+## (-1: not regripping), the tentacle just clashed, the spare clubs in its bag,
+## and its left iris (turned green in its Rage).
+var _tent_anims: Array[AnimationPlayer] = []
+var _tent_clips: Array[String] = []
+var _tent_face: Array[Vector2] = []
+var _regrip_t := PackedFloat32Array()
+var _clash_k := -1
+var _spares: Array[Node3D] = []
+var _iris: MeshInstance3D = null
+var _iris_surface := -1
+var _iris_green: StandardMaterial3D
+var _club_prop: PackedScene = null
+var _head_top: Node3D = null  ## the .glb's anchor on its crown, for the dizzy stars
 
 
 func _build() -> void:
@@ -108,24 +150,86 @@ func _load_glb() -> bool:
 			inst.free()
 			return false
 		found.append(n)
+	_body.add_child(inst)
+	_model = inst
+	_head = inst
 	_anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _anim != null:
-		for clip: String in OCTO_LOOPS:
-			if _anim.has_animation(clip):
-				_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-	_head = Node3D.new()
-	_body.add_child(_head)
-	_head.add_child(inst)
-	_model = inst
+		_split_clips(inst)
 	for k in found.size():
 		var n := found[k]
-		# Placed in world space each frame at its rail spot.
+		# Placed in world space each frame at its grip spot.
 		n.top_level = true
 		_tentacles.append(n)
 		_clubs.append(n.find_child("club", true, false) as Node3D)
 		_segments.append([])
+		_tent_clips.append("")
+		_tent_face.append(Vector2.ZERO)
+		_regrip_t.append(-1.0)
+	for n in Rules.OCTOPUS_SPARE_CLUBS:
+		var spare := inst.find_child("spare_%d" % n, true, false) as Node3D
+		if spare != null:
+			_spares.append(spare)
+	for mi: Node in inst.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count() if m.mesh != null else 0:
+			var sm := m.mesh.surface_get_material(i)
+			if sm != null and sm.resource_name == "iris_l":
+				_iris = m
+				_iris_surface = i
+	_iris_green = StandardMaterial3D.new()
+	_iris_green.albedo_color = GLITCH_COL
+	_iris_green.emission_enabled = true
+	_iris_green.emission = GLITCH_COL
+	_iris_green.emission_energy_multiplier = 2.0
+	_head_top = inst.find_child("head_top", true, false) as Node3D
+	if ResourceLoader.exists(CLUB_PROP):
+		_club_prop = load(CLUB_PROP) as PackedScene
 	_glb = true
 	return true
+
+
+## The clips move all four tentacles alike: the body's player keeps every
+## clip without the tentacles' tracks, and each tentacle gets a player of its
+## own with only its tracks (driven by hand, from update_view), so one
+## tentacle can swing while the others idle.
+func _split_clips(inst: Node3D) -> void:
+	var src := _anim.get_animation_library(&"")
+	if src == null:
+		return
+	var body := AnimationLibrary.new()
+	var per: Array[AnimationLibrary] = []
+	for k in OctopusBoss.TENTACLES:
+		per.append(AnimationLibrary.new())
+	for clip: StringName in src.get_animation_list():
+		var a := src.get_animation(clip)
+		var loop := Animation.LOOP_LINEAR if String(clip) in OCTO_LOOPS else Animation.LOOP_NONE
+		body.add_animation(clip, _only_tracks(a, "", loop))
+		for k in OctopusBoss.TENTACLES:
+			per[k].add_animation(clip, _only_tracks(a, "tentacle_%d/" % k, loop))
+	_anim.remove_animation_library(&"")
+	_anim.add_animation_library(&"", body)
+	for k in OctopusBoss.TENTACLES:
+		var p := AnimationPlayer.new()
+		p.name = "TentacleAnim%d" % k
+		inst.add_child(p)
+		p.root_node = _anim.root_node
+		p.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		p.add_animation_library(&"", per[k])
+		_tent_anims.append(p)
+
+
+## A copy of clip `a` keeping only the tracks under `tentacle` ("tentacle_k/"),
+## or with "" every track but the tentacles'.
+func _only_tracks(a: Animation, tentacle: String, loop: Animation.LoopMode) -> Animation:
+	var c := a.duplicate() as Animation
+	for i in range(c.get_track_count() - 1, -1, -1):
+		var path := String(c.track_get_path(i))
+		var keep := path.contains(tentacle) if tentacle != "" else not path.contains("tentacle_")
+		if not keep:
+			c.remove_track(i)
+	c.loop_mode = loop
+	return c
 
 
 ## The stand-in: a red-violet head with a smug face, a monocle and a golf
@@ -204,7 +308,11 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_sink = minf(1.0, _sink + delta * 0.5) if act == OctopusBoss.Act.DEFEATED else 0.0
 	var raging := bool(s[17])
 	_rage_glow = move_toward(_rage_glow, 1.0 if raging else 0.0, delta)
-	_place_head(head, flop, act, act_time)
+	var rim := float(s[12])
+	if _glb:
+		_place_glb(rim, flop, act, s)
+	else:
+		_place_head(head, flop, act, act_time)
 	_play_octo(act)
 	_ground.clear_surfaces()
 	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -215,7 +323,10 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	var swings: PackedFloat32Array = s[19]
 	var clock := float(s[24])
 	for k in OctopusBoss.TENTACLES:
-		_place_tentacle(k, tents_a, tents_b, t, swings, act, act_time, clock)
+		if _glb:
+			_place_glb_tentacle(k, tents_a, tents_b, t, swings, act, act_time, float(s[11]), clock, delta)
+		else:
+			_place_tentacle(k, tents_a, tents_b, t, swings, act, act_time, clock)
 	_draw_arcs(s, act, clock)
 	_draw_heave(s, act)
 	_draw_ink(s, act, act_time)
@@ -226,6 +337,31 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 
 
 # --- Its body -------------------------------------------------------------------
+
+## The tilted deck's height here (0 while level, or with no hazard yet).
+func _deck_y(p: Vector2) -> float:
+	return hazard.ground_height(Vector3(p.x, 0.0, p.y)) if hazard != null else 0.0
+
+
+## The .glb: its origin at the stern rail below its head (Rules.OCTOPUS_HEAD_DEG,
+## at the rim now), on the deck, facing the deck's centre. Stunned, it slumps
+## inward as far as its head flops in the sim (less the Stunned clip's own
+## loll). Its spare clubs show while its bag holds them; its left iris glows
+## green a moment in its Rage.
+func _place_glb(rim: float, flop: float, act: int, s: Array) -> void:
+	var out := Vector2.from_angle(deg_to_rad(Rules.OCTOPUS_HEAD_DEG))
+	var at := out * (rim - flop * maxf(0.0, Rules.OCTOPUS_HEAD_FLOP - GLB_STUN_LEAN))
+	_model.global_transform = Transform3D(Basis.looking_at(Vector3(-out.x, 0.0, -out.y)),
+		Vector3(at.x, _deck_y(at), at.y))
+	if act == OctopusBoss.Act.HEAVE_WINDUP:
+		_model.position.y += 0.06 * sin(_time * 40.0)
+	var spares := int(s[13])
+	for n in _spares.size():
+		_spares[n].visible = n < spares
+	if _iris != null:
+		var green := _glitch > 0.0 and fmod(_time, 0.2) < 0.15
+		_iris.set_surface_override_material(_iris_surface, _iris_green if green else null)
+
 
 func _place_head(head: Vector2, flop: float, act: int, act_time: float) -> void:
 	var out := head.normalized()
@@ -314,6 +450,104 @@ func _place_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array, t: 
 		club.basis = ModelKit.facing_basis(Vector3(reach_dir.x, -0.15, reach_dir.y).normalized())
 
 
+## The .glb's tentacle k: its node at its grip spot on the (tilted) deck,
+## facing in; while it swings, turned so its Swing clip's club meets the deck
+## along the swing's aim, mirrored for a swing the other way round. Its own
+## player picks its clip: the practice swing, then the Swing clip timed so its
+## club lands with the sim's; Clash when it was clashed; Heave while it pulls;
+## Regrip (the club back in hand GLB_REGRIP_SHOW in); Stunned, Rage, Defeated
+## with the body; else Idle.
+func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array, t: float, swings: PackedFloat32Array,
+		act: int, act_time: float, act_len: float, clock: float, delta: float) -> void:
+	var i := k * 7
+	if tb.size() < i + 7:
+		return
+	var base := Vector2(lerpf(ta[i], tb[i], t), lerpf(ta[i + 1], tb[i + 1], t))
+	var tip := Vector2(tb[i + 2], tb[i + 3])
+	var grip := int(tb[i + 4])
+	var busy := int(tb[i + 6])
+	var node := _tentacles[k]
+	node.visible = grip != OctopusBoss.Grip.SEVERED
+	if _regrip_t[k] >= 0.0:
+		_regrip_t[k] += delta
+	if not node.visible:
+		return
+	var j := -1
+	for n in range(0, swings.size() - 4, 5):
+		if int(swings[n]) == k:
+			j = n
+	var swinging := j >= 0 and (act == OctopusBoss.Act.PRACTICE or act == OctopusBoss.Act.SWING)
+	var inward := -base.normalized() if base.length() > 0.01 else Vector2.DOWN
+	var face := inward
+	var mirror := false
+	var stretch := 1.0
+	if swinging:
+		# Stretched to the arc's reach around the club's landing only, so the
+		# back and follow-through swings stay the model's own size.
+		var near_land := 1.0 - clampf(absf(clock) / GLB_STRETCH_SPAN, 0.0, 1.0)
+		stretch = lerpf(1.0, maxf(1.0, swings[j + 4] / GLB_SWING_REACH), near_land)
+		var sweep_sign := signf(swings[j + 3]) if swings[j + 3] != 0.0 else 1.0
+		face = Vector2(swings[j + 1], swings[j + 2]).rotated(-sweep_sign * deg_to_rad(GLB_SWING_IMPACT_DEG))
+		mirror = sweep_sign < 0.0
+	elif act == OctopusBoss.Act.CLASH and k == _clash_k and tip.distance_to(base) > 0.01:
+		face = (tip - base).normalized()
+	if _tent_face[k] == Vector2.ZERO:
+		_tent_face[k] = face
+	_tent_face[k] = _tent_face[k].slerp(face, 1.0 - exp(-GLB_TURN_RATE * delta)).normalized()
+	var f := _tent_face[k]
+	var st := stretch
+	var basis := Basis.looking_at(Vector3(f.x, 0.0, f.y)) * Basis.from_scale(Vector3(-st if mirror else st, 1.0, st))
+	node.global_transform = Transform3D(basis, Vector3(base.x, _deck_y(base), base.y))
+	# Its clip, and where in it (-1: let it run).
+	var clip := "Idle"
+	var at := -1.0
+	if act == OctopusBoss.Act.DEFEATED:
+		clip = "Defeated"
+	elif act == OctopusBoss.Act.RAGE:
+		clip = "Rage"
+	elif swinging and GLB_SWING_IMPACT + clock >= 0.0:
+		clip = "Swing"
+		at = GLB_SWING_IMPACT + clock
+	elif swinging:
+		clip = "PracticeSwing"
+		var practice := maxf(act_len - (GLB_SWING_IMPACT - Rules.OCTOPUS_SWING_LAND), 0.05)
+		at = clampf(act_time / practice, 0.0, 1.0)  # a fraction, scaled below
+	elif act == OctopusBoss.Act.CLASH and k == _clash_k:
+		clip = "Clash"
+	elif busy == 2:
+		clip = "Heave"
+	elif _regrip_t[k] >= 0.0:
+		clip = "Regrip"
+	elif act == OctopusBoss.Act.STUNNED:
+		clip = "Stunned"
+	var p: AnimationPlayer = _tent_anims[k] if k < _tent_anims.size() else null
+	var club := _clubs[k]
+	var held := grip == OctopusBoss.Grip.ARMED
+	if p != null:
+		if not p.has_animation(clip):
+			clip = "Idle"
+			at = -1.0
+		var length := p.get_animation(clip).length
+		if clip == "Regrip":
+			at = _regrip_t[k]
+			held = held and at >= GLB_REGRIP_SHOW * length
+			if at >= length:
+				_regrip_t[k] = -1.0
+		elif clip == "PracticeSwing":
+			at *= length
+		if clip != _tent_clips[k]:
+			# A clip driven by seek never advances a blend, so it cuts in (the
+			# practice swing and the Swing clip start from the Idle pose).
+			p.play(clip, BLEND if at < 0.0 else 0.0)
+			_tent_clips[k] = clip
+		if at >= 0.0:
+			p.seek(minf(at, length), true)
+		else:
+			p.advance(delta)
+	if club != null:
+		club.visible = held
+
+
 func _play_octo(act: int) -> void:
 	if _anim == null:
 		return
@@ -331,6 +565,8 @@ func _update_stars_at(head: Vector2, flop: float, act: int, delta: float) -> voi
 	if not on:
 		return
 	var c := Vector3(head.x, Rules.OCTOPUS_HEAD_RADIUS * (2.2 - flop * 0.8), head.y)
+	if _head_top != null:
+		c = _head_top.global_position + Vector3.UP * 0.6
 	for i in _stars.get_child_count():
 		var a := _time * 3.0 + TAU * float(i) / float(_stars.get_child_count())
 		var st := _stars.get_child(i) as Node3D
@@ -340,10 +576,11 @@ func _update_stars_at(head: Vector2, flop: float, act: int, delta: float) -> voi
 
 # --- On the deck ---------------------------------------------------------------------
 
+## A triangle on the deck: each corner lifted onto the tilted deck.
 func _tri(p: Array[Vector3], col: Color) -> void:
 	for v in p:
 		_ground.surface_set_color(col)
-		_ground.surface_add_vertex(v)
+		_ground.surface_add_vertex(v + Vector3.UP * _deck_y(Vector2(v.x, v.z)))
 
 
 func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, y := 0.06) -> void:
@@ -441,8 +678,14 @@ func _draw_loose(cl: PackedFloat32Array) -> void:
 		var c := Node3D.new()
 		c.top_level = true
 		add_child(c)
-		ModelKit.part(c, ModelKit.cyl(0.05, 0.05, 2.0), _club_mat, Vector3(0, 0.06, 0), Vector3(0, 0, PI / 2))
-		ModelKit.part(c, ModelKit.box(Vector3(0.18, 0.22, 0.5)), _club_mat, Vector3(1.0, 0.1, 0.15))
+		if _club_prop != null:
+			# The modelled club lies along its +X, its middle LOOSE_PROP_MID in.
+			var prop := _club_prop.instantiate() as Node3D
+			prop.position = Vector3(-LOOSE_PROP_MID, 0.0, 0.0)
+			c.add_child(prop)
+		else:
+			ModelKit.part(c, ModelKit.cyl(0.05, 0.05, 2.0), _club_mat, Vector3(0, 0.06, 0), Vector3(0, 0, PI / 2))
+			ModelKit.part(c, ModelKit.box(Vector3(0.18, 0.22, 0.5)), _club_mat, Vector3(1.0, 0.1, 0.15))
 		_loose.append(c)
 	for i in _loose.size():
 		var c := _loose[i]
@@ -451,7 +694,8 @@ func _draw_loose(cl: PackedFloat32Array) -> void:
 			continue
 		var fly := cl[i * 3 + 2]
 		var k := 1.0 - fly / Rules.OCTOPUS_CLUB_FLIGHT
-		c.position = Vector3(cl[i * 3], 4.0 * k * (1.0 - k) * 3.0 if fly > 0.0 else 0.0, cl[i * 3 + 1])
+		var on := Vector2(cl[i * 3], cl[i * 3 + 1])
+		c.position = Vector3(on.x, _deck_y(on) + (4.0 * k * (1.0 - k) * 3.0 if fly > 0.0 else 0.0), on.y)
 		c.rotation = Vector3(0, float(i) * 1.7 + (_time * 12.0 if fly > 0.0 else 0.0), 0)
 
 
@@ -483,6 +727,9 @@ func on_event(ev: Dictionary) -> void:
 			_play("hit_full", 0.0, 0.7 if not bool(ev.get("slap", false)) else 1.1)
 			_shake = maxf(_shake, 0.12 if bool(ev.get("slap", false)) else 0.3)
 		"octopus_clash":
+			_clash_k = int(ev.get("k", -1))
+			if _glb and _clash_k >= 0 and _clash_k < _clubs.size() and _clubs[_clash_k] != null:
+				_clubs[_clash_k].visible = false  # knocked away: it flies on as a loose club
 			_cue("octopus_clash", "twist_gong", 0.0, 1.6)
 			_shake = maxf(_shake, 0.45 if bool(ev.get("double", false)) else 0.35)
 			_flash = 1.0
@@ -508,13 +755,16 @@ func on_event(ev: Dictionary) -> void:
 		"octopus_ink":
 			_cue("octopus_ink", "cheese_splat", -2.0, 0.8)
 		"octopus_regrip":
+			var rk := int(ev.get("k", -1))
+			if _glb and rk >= 0 and rk < _regrip_t.size():
+				_regrip_t[rk] = 0.0
 			_cue("octopus_regrip", "pingpong_pok", -6.0, 0.8)
 		"octopus_stunned":
 			_cue("octopus_stunned", "smash_twinkle", -4.0, 0.8)
 			_shake = maxf(_shake, 0.35)
 			_puff(at, 18, 3.0)
 		"octopus_rage":
-			_glitch = 0.45  # one eye flickers green, a moment (LAO-9000's hand)
+			_glitch = GLITCH_TIME  # one eye flickers green, a moment (LAO-9000's hand)
 			_play("twist_gong", 0.0, 0.7)
 			_shake = maxf(_shake, 0.5)
 		"octopus_defeated":
