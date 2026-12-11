@@ -53,7 +53,7 @@ BODY_SCALE = 1.25                     # the body is sculpted small and grown abo
 BODY_PIVOT = Vector((0, RAIL_TOP, 0))
 GRIPS = [-62.0, -27.0, 27.0, 62.0]   # degrees round from the stern, the octopus's left to right
 
-SKIN = {"skin": "8c2f5e", "skin_dark": "571a42", "belly": "c97489", "sucker": "f6dfd3", "lips": "c4587a",
+SKIN = {"skin": "8c2f5e", "skin_dark": "571a42", "belly": "9e3b69", "sucker": "dca0b2", "lips": "c4587a",
         "mouth": "3a1027", "eye": "fff6e6", "iris_l": "e9b23c", "iris_r": "e9b23c", "ink": "1d171d",
         "gold": "d9a441", "shell": "efe3c8", "shell_band": "c0643a", "shell_lip": "f6c9a8", "strap": "7a1b1f"}
 VARIANTS = {
@@ -92,7 +92,7 @@ K.reset()
 K.clear_mats()
 scene = bpy.context.scene
 scene.render.fps = 24
-materials = {key: K.mat(key, value) for key, value in PALETTE.items()}
+materials = {key: K.mat(key, value, GC.SHINY.get(key, 0.75)) for key, value in PALETTE.items()}
 
 
 def rail_z(x):
@@ -868,24 +868,27 @@ def tentacle_pose(clip, t, k, turn, shift):
         turn[n(3)] = (-26 + 4*w, 8*sin((t + ph)*tau), 0)
         turn[n(4)] = (-8 + 4*w, 0, 0)
         turn[n(5)] = (-6*w, 0, 0)
-        turn[n(6)] = (24, 14*sin(2*(t + ph)*tau), 0)     # the waggle
+        turn[n(6)] = (50, 14*sin(2*(t + ph)*tau), 0)     # the waggle, the club held out over the deck
+        turn[n(7)] = (15, 0, 0)
     elif clip == "PracticeSwing":
         sw = curve(t, [(0, 0), (.15, 1), (.32, -.7), (.5, .9), (.68, -.6), (.85, .1), (1, 0)])
         turn[n(3)] = (-30 + 8*abs(sw), 40*sw, 0)
         turn[n(4)] = (-10, 0, 0)
         turn[n(5)] = (-4, 10*sw, 0)
-        turn[n(6)] = (24, 18*sw, 0)
+        turn[n(6)] = (24 + 26*(1 - min(1.0, abs(sw)*3)), 18*sw, 0)
+        turn[n(7)] = (15*(1 - min(1.0, abs(sw)*3)), 0, 0)
     elif clip == "Swing":
         # Back and up over the shoulder, then a big flat sweep across the deck in front,
         # low through impact (t .45-.55), and a high follow-through on the far side.
         sw = curve(t, [(0, 0), (.36, 1), (.56, -.9), (1, -1.25)])
         low = curve(t, [(0, .35), (.36, -.35), (.47, 1), (.56, 1), (1, -.2)])
         turn[n(2)] = (-8*max(0, low), 0, 0)
-        turn[n(3)] = (-22 - 40*low, 82*sw, 0)
+        turn[n(3)] = (-22 - 37*low, 82*sw, 0)
         turn[n(4)] = (-12*low, 0, 0)
         turn[n(5)] = (30*low, 10*sw, 0)
-        turn[n(6)] = (12 + 38*low, 30*sw, 0)
-        turn[n(7)] = (25*max(0, low), 0, 0)
+        hold = curve(t, [(0, 1), (.3, 0), (1, 0)])     # from Idle's held-out club
+        turn[n(6)] = (12 + 38*low + 24*hold, 30*sw, 0)
+        turn[n(7)] = (25*max(0, low) + 15*hold, 0, 0)
     elif clip == "Clash":
         rec = curve(t, [(0, 0), (.12, 1), (.5, .7), (1, .2)])
         flail = sin(t*tau*3) * (1 - t)
