@@ -16,6 +16,7 @@ Check, in this order:
 5. **Glossary.** Code, comments and UI use `GLOSSARY.md` terms: Fighter, Arena, Club, Swing, Parry, Trait, Balance, Ring-out, Room, Round, Match. Flag "weapon", "map", "HP", "lobby" (as the room), "character" and similar.
 6. **GDScript.** Static typing everywhere (`:=` or explicit types). A new `class_name` needs `godot --headless --import`.
 7. **Tests.** Rule changes come with a check in `tests/test_rules.gd`. Run `godot --headless --path . --script res://tests/test_rules.gd` and report the result. Run `tests/smoke.sh` only if asked, because it takes about a minute.
-8. **ADRs.** If the change contradicts an ADR, say which one and stop there: that needs a decision, not a fix.
+8. **Generated assets (ADR 0017, ADR 0018).** No generated 2D image (anything from `tools/art/images/` or `art/concepts/`) is loaded during a Match. A new visual element (Fighter, Club, Prop, Arena piece, Hazard look, UI art) comes with its concept set in `art/concepts/<slug>/` and a recorded `pick`. A generated asset is committed with its cache and manifest. No OpenRouter key in any committed file (`.env` stays ignored; only `.env.example`, with an empty value, is committed).
+9. **ADRs.** If the change contradicts an ADR, say which one and stop there: that needs a decision, not a fix.
 
 Report each finding as `path:line`, then what is wrong, then a concrete failure scenario, most severe first. Say plainly when you find nothing. No style nits unless they break a rule above.
