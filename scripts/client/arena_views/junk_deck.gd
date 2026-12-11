@@ -33,7 +33,10 @@ var _scaled: Node3D      ## child of _ship, scaled to the arena radius (deck, hu
 var _rail: Node3D        ## child of _ship, posts placed at the current radius
 var _posts: Array[Node3D] = []
 var _rail_bars: Array[MeshInstance3D] = []
-var _slosh: MeshInstance3D
+const FOAM := 9
+## Half the arc of the low rail the foam washes over (radians).
+const FOAM_ARC := 0.75
+var _foam: Array[MeshInstance3D] = []
 var _slosh_mat: StandardMaterial3D
 var _sea: MeshInstance3D
 var _shown := Vector2.ZERO
@@ -80,19 +83,23 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	var mast := _piece("mast")
 	_ship.add_child(mast if mast != null else _build_mast())
 
-	# White water along the low rail while the deck leans.
-	_slosh = MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.9
-	tm.outer_radius = 1.0
-	tm.rings = 48
+	# White water washing in over the low rail while the deck leans: flat
+	# foam blobs placed along the low side's arc every frame.
 	_slosh_mat = _mat(Color(0.9, 0.96, 1.0, 0.0), 0.0)
 	_slosh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_slosh_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	tm.material = _slosh_mat
-	_slosh.mesh = tm
-	_slosh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ship.add_child(_slosh)
+	var blob := SphereMesh.new()
+	blob.radius = 1.0
+	blob.height = 2.0
+	blob.radial_segments = 12
+	blob.rings = 6
+	blob.material = _slosh_mat
+	for i in FOAM:
+		var f := MeshInstance3D.new()
+		f.mesh = blob
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ship.add_child(f)
+		_foam.append(f)
 
 
 ## A modelled piece from assets/arenas/junk_deck/, or null.
@@ -340,14 +347,21 @@ func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: 
 	if not _posts.is_empty() and absf(arena_radius - _radius) > 0.001:
 		_place_rail(arena_radius)
 	_radius = arena_radius
-	# Slosh: a white rim of sea water on the low side, stronger the steeper.
-	_slosh.scale = Vector3(arena_radius * 1.01, 0.4, arena_radius * 1.01)
-	_slosh.position.y = 0.05
-	_slosh_mat.albedo_color.a = clampf((amount - Rules.JUNK_GRIP) * 0.9, 0.0, 0.55)
-	if amount > 0.0001:
-		var low := _shown / amount
-		_slosh.position.x = low.x * arena_radius * 0.04
-		_slosh.position.z = low.y * arena_radius * 0.04
+	# Slosh: foam washing in over the low rail, more and further the steeper.
+	var wash := clampf((amount - Rules.JUNK_GRIP) / (1.0 - Rules.JUNK_GRIP), 0.0, 1.0)
+	_slosh_mat.albedo_color.a = 0.6 * wash
+	var centre := _shown.angle() if amount > 0.0001 else 0.0
+	for i in _foam.size():
+		var f := _foam[i]
+		f.visible = wash > 0.0
+		if not f.visible:
+			continue
+		var k := float(i) / float(_foam.size() - 1) * 2.0 - 1.0  # -1..1 along the arc
+		var ang := centre + k * FOAM_ARC
+		var reach := (0.6 + 0.9 * wash) * (1.0 - absf(k) * 0.6) * (0.85 + 0.15 * sin(_time * 3.0 + i * 1.7))
+		var d := Vector3(cos(ang), 0.0, sin(ang))
+		f.position = d * (arena_radius - reach * 0.6) + Vector3.UP * 0.02
+		f.basis = Basis(Vector3.UP, -ang) * Basis.from_scale(Vector3(reach, 0.04, 1.1))
 	_sea.position.y = SEA_Y + sin(fight_time * 0.9) * 0.06
 
 
