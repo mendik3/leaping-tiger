@@ -135,7 +135,7 @@ func high_side_hold(sim: RoundSim) -> float:
 	var low := low_side()
 	var r := maxf(sim.arena_radius, 0.001)
 	var hold := 0.0
-	for id in sim.fighters:
+	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		if not f.is_in() or f.pos.y > Rules.JUNK_GROUNDED_Y:
 			continue
@@ -162,7 +162,7 @@ func bot_avoid(pos: Vector3) -> Vector2:
 		return Vector2.ZERO
 	var low := tilt / amount
 	var across := clampf(Vector2(pos.x, pos.z).dot(low) / _deck_radius(), -1.0, 1.0)
-	return -low * amount * (1.0 + across) * 2.0
+	return -low * amount * (1.0 + across) * Rules.JUNK_BOT_UPHILL
 
 
 # --- Sync ---------------------------------------------------------------------

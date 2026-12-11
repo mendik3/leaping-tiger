@@ -518,6 +518,8 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 		clip = "Heave"
 	elif _regrip_t[k] >= 0.0:
 		clip = "Regrip"
+	if clip != "Regrip":
+		_regrip_t[k] = -1.0  # something else took the tentacle over: the club is in hand
 	elif act == OctopusBoss.Act.STUNNED:
 		clip = "Stunned"
 	var p: AnimationPlayer = _tent_anims[k] if k < _tent_anims.size() else null

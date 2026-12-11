@@ -471,9 +471,9 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 	if free and not o.is_stunned() and (o.act == OctopusBoss.Act.HEAVE_WINDUP or o.heave_left > 0.0):
 		# Hold the deck: spread out on the high side.
 		var across := Vector2(-o.heave_dir.y, o.heave_dir.x)
-		var spot := -o.heave_dir * Rules.OCTOPUS_BOT_HIGH_SIDE + across * (float(posmod(me.id, 4)) - 1.5) * Rules.OCTOPUS_BOT_HIGH_SPACING
+		var spot := -o.heave_dir * Rules.OCTOPUS_BOT_HIGH_SIDE + across * (float(posmod(me.id, Rules.OCTOPUS_BOT_HIGH_SLOTS)) - (Rules.OCTOPUS_BOT_HIGH_SLOTS - 1) * 0.5) * Rules.OCTOPUS_BOT_HIGH_SPACING
 		var to := spot - p
-		f.move = to.normalized() if to.length() > 0.4 else Vector2.ZERO
+		f.move = to.normalized() if to.length() > Rules.OCTOPUS_BOT_ARRIVE else Vector2.ZERO
 		f.aim = -o.heave_dir
 		return
 	var at := _octo_strike_spot(o, p)

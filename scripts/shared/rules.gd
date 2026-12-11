@@ -905,13 +905,13 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 const BOSS_ORDER: Array[String] = ["boar", "octopus", "ai"]
 ## Each Boss: its names on the HUD, the arena it is fought on, that arena's
 ## name and radius (bigger than ARENA_RADIUS, like Gong Golf's pitch), and
-## the music track it plays (client only; "music_fallback" until its own
-## track exists).
+## the music track it plays (client only; "music_fallback" stands in if its
+## own track is missing).
 const BOSSES := {
 	"boar": {"title": "Old Bristle, the Giant Boar", "short": "Giant Boar", "arena": "grove_shrine",
 		"arena_title": "Bamboo Grove Shrine", "radius": 15.0, "music": "boss_boar"},
 	"octopus": {"title": "Master Eight-Iron, the Giant Octopus", "short": "Giant Octopus", "arena": "junk_deck",
-		"arena_title": "The Drifting Junk", "radius": 15.0, "music": "boss_octopus",
+		"arena_title": "Drifting Junk", "radius": 15.0, "music": "boss_octopus",
 		"music_fallback": "lantern_raft"},
 	"ai": {"title": "LAO-9000, the Giant AI", "short": "Giant AI", "arena": "server_shrine",
 		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
@@ -1000,6 +1000,8 @@ const JUNK_RIGHT_RATE := 0.2
 const JUNK_HIGH_SIDE_FULL := 0.4
 ## A fighter higher than this off the deck weighs nothing (in the air).
 const JUNK_GROUNDED_Y := 0.05
+## Bots: how hard they head uphill while the deck leans (JunkDeck.bot_avoid).
+const JUNK_BOT_UPHILL := 2.0
 ## The rail grip spots the octopus's tentacles hold, as directions from the
 ## centre in degrees (+x right, +z toward the camera); the spot itself is on
 ## the rail, at the arena's current radius. Round the far (stern) half and
@@ -1258,6 +1260,9 @@ const OCTOPUS_CLUB_RADIUS := 0.5
 const OCTOPUS_CLUB_WHACK := 12.0
 const OCTOPUS_CLUB_FRICTION := 5.0
 const OCTOPUS_CLUB_MAX := 6
+## A knocked club lands no further out than OCTOPUS_CLUB_RIM_INSET inside the rim,
+## nor than OCTOPUS_CLUB_MIN_LAND m from the centre however far the rim has crumbled.
+const OCTOPUS_CLUB_MIN_LAND := 0.5
 ## A knocked club flies off up to this many radians either side of straight
 ## away from its clasher; a whack sends it at OCTOPUS_CLUB_WHACK_MIN of
 ## OCTOPUS_CLUB_WHACK for the least charged Swing, all of it for a full one.
@@ -1330,6 +1335,10 @@ const OCTOPUS_BOT_CLASH_RANGE := 5.0
 const OCTOPUS_BOT_CLASH_STAND := 1.0
 const OCTOPUS_BOT_DODGE_LEAD := 0.25
 const OCTOPUS_BOT_HIGH_SPACING := 2.2
+## Bots holding the deck stand in this many slots along the high side, and
+## stop once within OCTOPUS_BOT_ARRIVE m of theirs.
+const OCTOPUS_BOT_HIGH_SLOTS := 4
+const OCTOPUS_BOT_ARRIVE := 0.4
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its

@@ -230,7 +230,8 @@ func test_determinism_boss_rush() -> void:
 
 ## The Drifting Junk (JunkDeck), the octopus's arena: a Boss Rush on it with
 ## bots, the deck heaved toward a different grip spot every few seconds (by
-## hand on every simulation alike, as the octopus will from its boss_step),
+## hand on every simulation alike, on top of the octopus's own Heaves, so the
+## deck is sure to be tilted at the save),
 ## stays in step on two simulations, and a save taken mid-heave and restored
 ## from its bytes carries on the same.
 func test_determinism_junk_deck() -> void:
@@ -243,7 +244,7 @@ func test_determinism_junk_deck() -> void:
 	for n in 2:
 		var m := MatchSim.new()
 		m.setup(entries, "", false, false, 77, false, 3, false, false, "octopus")
-		# Until the octopus is built the stand-in Boss must not fall to one hit.
+		# The octopus must not fall before the save: the test is about the deck.
 		m.sim.boss.max_health = 1.0e9
 		m.sim.boss.health = 1.0e9
 		sims.append(m)

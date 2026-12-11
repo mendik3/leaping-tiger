@@ -253,7 +253,7 @@ func _clash(sim: RoundSim, k: int, by: Fighter) -> void:
 	var from := Vector2(by.pos.x, by.pos.z)
 	var dir := (at - from).normalized() if at.distance_to(from) > 0.05 else -at.normalized()
 	dir = dir.rotated(_rng.randf_range(-Rules.OCTOPUS_CLUB_SCATTER, Rules.OCTOPUS_CLUB_SCATTER))
-	var land := (at + dir * Rules.OCTOPUS_CLUB_THROW).limit_length(maxf(0.5, rim - Rules.OCTOPUS_CLUB_RIM_INSET))
+	var land := (at + dir * Rules.OCTOPUS_CLUB_THROW).limit_length(maxf(Rules.OCTOPUS_CLUB_MIN_LAND, rim - Rules.OCTOPUS_CLUB_RIM_INSET))
 	clubs.append({"x": at.x, "z": at.y, "fx": at.x, "fz": at.y, "tx": land.x, "tz": land.y,
 		"fly": Rules.OCTOPUS_CLUB_FLIGHT, "vx": 0.0, "vz": 0.0})
 	if clubs.size() > Rules.OCTOPUS_CLUB_MAX:
