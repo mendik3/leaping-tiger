@@ -3409,6 +3409,11 @@ LAUGH_SLOWDOWN = 1.06       # each gap this much longer, so the giggle runs out 
 LAUGH_ECHOES = ((0.24, 0.42, 4500.0), (0.48, 0.2, 3000.0))  # (delay s, level, low-pass Hz): the clouds echo it
 LIFTOFF_RUN = ("D5", "D7")  # the scale shimmer climbs the pentatonic between these
 DEFEAT_RUN = ("D7", "D5")   # the wind chimes fall between these
+WINDUP_HOWL = (450.0, 2200.0)  # Hz: the dive Telegraph's howl climbs between these (a second band a fifth above)
+WINDUP_RISE_POWER = 0.8     # under 1, so the howl is up within 0.1 s instead of creeping in
+WINDUP_FLOOR = 0.25         # the howl starts at this fraction of its full level
+WINDUP_GONG_LEVEL = 0.32    # the gong swell under the howl (howl = 1)
+TAIL_SWEEP_PEAK = 0.32      # s: the whoosh is loudest here, mid-way through the sim's 0.6 s sweep
 GLITCH_TRIM_DB = -9.0       # dragon_pearl_glitch sits this far under the other dragon cues: a hint, not a cue
 
 
@@ -3457,18 +3462,23 @@ def dragon_pearl_hit(rng: np.random.Generator) -> np.ndarray:
 
 def dragon_dive_windup(rng: np.random.Generator) -> np.ndarray:
     """The dive's Telegraph: a wind howl rising (two resonant bands of wind
-    climbing from about 350 Hz to 1.9 kHz, wavering) and a gong swelling up
-    under it (a D4 gong played backwards), blooming at 1.25 s."""
+    climbing from about 450 Hz to 2.2 kHz and 680 Hz to 3.3 kHz, wavering)
+    and a gong swelling up under it (a D4 gong played backwards), blooming
+    at 1.25 s. The howl leads and is there from the first tenth of a second,
+    so the warning reads at once; the gong is the weight under it."""
     out = silence(1.5)
     t = times(1.35)
-    up = [(0.0, 350.0), (1.35, 1900.0)]
-    howl = _wind(rng, 1.35, up, 7.0, 5.0, 0.05) + 0.6 * _wind(rng, 1.35, [(0.0, 520.0), (1.35, 2900.0)], 9.0, 6.5, 0.04)
+    low_band = _wind(rng, 1.35, [(0.0, WINDUP_HOWL[0]), (1.35, WINDUP_HOWL[1])], 7.0, 5.0, 0.05)
+    high_band = _wind(rng, 1.35, [(0.0, WINDUP_HOWL[0] * 1.5), (1.35, WINDUP_HOWL[1] * 1.5)], 9.0, 6.5, 0.04)
+    howl = low_band + 0.7 * high_band
     air = fft_band(noise(rng, len(t)), 600.0, 5000.0)
-    rise = swell(t, 1.25, 1.6, 0.06)
-    place(out, _end_fade(_norm(_norm(howl) + 0.25 * _norm(air)) * rise, 0.06), 0.0, 0.8)
+    rise = swell(t, 1.25, WINDUP_RISE_POWER, 0.06)
+    rise = (WINDUP_FLOOR + (1 - WINDUP_FLOOR) * rise) * np.clip(t / 0.02, 0, 1) * np.clip(rise * 50, 0, 1)
+    place(out, _end_fade(_norm(_norm(howl) + 0.25 * _norm(air)) * rise, 0.06), 0.0, 1.0)
+    place(out, _swish(rng, 0.2, 700.0, 2600.0, q=2.0, peak_at=0.3), 0.0, 0.4)  # a gust as it tips over into the dive
     g = gong(pitch("D4"), 1.25)[::-1]
-    place(out, _norm(g) * np.clip(times(1.25) / 0.3, 0, 1), 0.0, 0.55)
-    place(out, _norm(gong(pitch("D4"), 0.25)) * decay(times(0.25), 0.07), 1.25, 0.55)  # the bloom
+    place(out, _norm(g) * np.clip(times(1.25) / 0.3, 0, 1), 0.0, WINDUP_GONG_LEVEL)
+    place(out, _norm(gong(pitch("D4"), 0.25)) * decay(times(0.25), 0.07), 1.25, WINDUP_GONG_LEVEL)  # the bloom
     return out
 
 
@@ -3505,18 +3515,23 @@ def _sulk(duration: float, pts: list[tuple[float, float]], rng: np.random.Genera
 
 def dragon_crash(rng: np.random.Generator) -> np.ndarray:
     """The crash: it overshoots and flops onto the clouds. A soft, muffled
-    thump (a cloud 'pfoomph'), a bright cymbal splash on top, then a sulky,
-    sagging groan (C5 up to D5, down to D4) as it lies there pouting."""
+    thump (a cloud 'pfoomph': a low body and a puff of air squeezed out of
+    the cloud), a bright cymbal splash on top, then a sulky, sagging groan
+    (C5 up to D5, down to D4) as it lies there pouting. The puff and the
+    splash carry the hit on small speakers and in a busy fight; the low
+    thump alone would not."""
     out = silence(1.7)
     t = times(0.5)
     thump = body_thump(130.0, 45.0, 0.5, 0.13)
     puff = fft_band(noise(rng, len(t)), 150.0, 1400.0) * attack_decay(t, 0.012, 0.12)  # cloud, not floorboards
-    place(out, _norm(thump), 0.0, 1.0)
+    whump = svf_bandpass(noise(rng, len(t)), 2600.0 * np.exp(-t / 0.07) + 500.0, 1.2) * attack_decay(t, 0.008, 0.09)  # air squeezed out
+    place(out, _norm(thump), 0.0, 0.6)
     place(out, _end_fade(_norm(puff), 0.05), 0.0, 0.6)
+    place(out, _end_fade(_norm(whump), 0.05), 0.0, 0.85)
     place(out, _norm(click(rng, 0.006, 400.0, 2500.0)), 0.0, 0.3)
-    place(out, _norm(cymbal(rng, 1.0, 0.22, low=3500.0)), 0.015, 0.4)
+    place(out, _norm(cymbal(rng, 1.0, 0.22, low=2200.0)), 0.015, 0.7)
     groan = _sulk(0.95, [(0.0, pitch("C5")), (0.18, pitch("D5")), (0.6, pitch("A4")), (0.95, pitch("D4"))], rng)
-    place(out, _end_fade(groan, 0.05), 0.5, 0.5)
+    place(out, _end_fade(groan, 0.05), 0.5, 0.6)
     return reverb(out, rng, 0.6, 0.12, wet=0.12, brightness=5000)
 
 
@@ -3549,9 +3564,11 @@ def dragon_whisker_break(rng: np.random.Generator) -> np.ndarray:
     out = silence(0.55)
     place(out, _norm(click(rng, 0.003, 2500.0, 12000.0)), 0.0, 1.0)
     place(out, _slap(rng, 0.025, 1800.0, 9000.0, 0.005), 0.0, 0.8)
-    twang = _spring(0.45, [(0.0, pitch("A5")), (0.08, pitch("A5") * 1.02), (0.45, pitch("D5"))],
-                    wobble=13.0, depth=0.05, harmonics=1.0)
+    path = [(0.0, pitch("A5")), (0.08, pitch("A5") * 1.02), (0.45, pitch("D5"))]
+    twang = _spring(0.45, path, wobble=13.0, depth=0.05, harmonics=2.4)
     place(out, twang, 0.004, 0.75)
+    buzz = _spring(0.3, [(at, f * 4) for at, f in path[:2]] + [(0.3, pitch("D5") * 4.4)], wobble=13.0, depth=0.05, harmonics=0.3)
+    place(out, buzz * decay(times(0.3), 0.07), 0.004, 0.3)  # the reed's buzz two octaves up, the 'tw' of the twang
     place(out, _swish(rng, 0.14, 1500.0, 4800.0, q=2.5, peak_at=0.4), 0.03, 0.35)
     return out
 
@@ -3580,14 +3597,15 @@ def dragon_tail_sweep(rng: np.random.Generator) -> np.ndarray:
     out = silence(1.05)
     t = times(0.95)
     n = len(t)
-    centre = 300.0 + 2100.0 * np.sin(np.pi * np.clip(t / 0.95, 0, 1)) ** 1.4
+    arc = np.where(t < TAIL_SWEEP_PEAK, t / TAIL_SWEEP_PEAK, 1 + (t - TAIL_SWEEP_PEAK) / (0.95 - TAIL_SWEEP_PEAK)) / 2  # 0..1, 0.5 at the peak
+    centre = 300.0 + 2100.0 * np.sin(np.pi * np.clip(arc, 0, 1)) ** 1.4
     body = svf_bandpass(noise(rng, n), centre, 1.6)
     crest = svf_bandpass(noise(rng, n), centre * 1.8, 3.0)
     scales = fft_band(noise(rng, n), 4000.0, 10000.0) * _rough(rng, n, 90.0)  # scales whispering past
-    env = swell(t, 0.5, 1.5, 0.15)
+    env = swell(t, TAIL_SWEEP_PEAK, 1.0, 0.2)
     mix = _norm(body) + 0.6 * _norm(crest) + 0.2 * _norm(scales)
     place(out, _end_fade(_norm(mix) * env, 0.05), 0.0, 1.0)
-    place(out, body_thump(140.0, 80.0, 0.5, 0.15), 0.35, 0.25)
+    place(out, body_thump(140.0, 80.0, 0.5, 0.15), TAIL_SWEEP_PEAK - 0.12, 0.25)
     return out
 
 
