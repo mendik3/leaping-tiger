@@ -915,6 +915,12 @@ const BOSSES := {
 		"music_fallback": "lantern_raft"},
 	"ai": {"title": "LAO-9000, the Giant AI", "short": "Giant AI", "arena": "server_shrine",
 		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
+	# Its arena (PuppetStage) is built; the Boss itself (bosses/nian.gd) and
+	# its place in BOSS_ORDER come with the boss-nian build. Until then
+	# Boss.make() gives a base Boss that stands still.
+	"nian": {"title": "The Marionette Nian", "short": "Marionette Nian", "arena": "puppet_stage",
+		"arena_title": "Shadow Puppet Stage", "radius": 16.0, "music": "boss_nian",
+		"music_fallback": "tea_house_roof"},
 }
 ## The Boss's id as a strike target and in events. Never a fighter's: players
 ## are positive, bots count down from BOT_ID_BASE, the Gong Golf ball is 0.
@@ -1007,6 +1013,87 @@ const JUNK_BOT_UPHILL := 2.0
 ## the rail, at the arena's current radius. Round the far (stern) half and
 ## the two sides, clear of the team's spawn (+z).
 const JUNK_GRIP_DEG: Array[float] = [-165.0, -130.0, -95.0, -60.0, -25.0, 10.0, 170.0]
+
+# The Shadow Puppet Stage (puppet_stage): the Marionette Nian's arena in Boss
+# Rush (docs/boss-nian.md), a round wooden stage (BOSSES "nian" radius)
+# floating in the night sky, a huge back-lit paper screen along the back. Its
+# Hazard is the firecrackers (PuppetStage): bundles appear on the boards at
+# seeded spots and times; a Swing, projectile, Signature strike or Shockwave
+# golfs one (it flies like the Gong Golf ball, GongBall), and it bursts where
+# it lands, on hitting the Boss, or when its fuse runs out. A burst shoves
+# fighters near it (a Shockwave, not a strike) and is passed to the Boss
+# (Boss.notice_burst), which decides whether it flinches.
+## The Crumbling rim: boards drop away below PUPPET_FLOOR_AT[k] of the Boss's
+## health, leaving PUPPET_FLOOR[k + 1] of stage (PuppetStage.floor_for).
+const PUPPET_FLOOR_AT: Array[float] = [0.66, 0.33]
+const PUPPET_FLOOR: Array[float] = [16.0, 14.5, 13.0]
+## The paper screen (look only, and where the Boss's shadow Telegraph is
+## drawn): its bottom edge stands PUPPET_SCREEN_BACK m behind the stage's
+## centre (z = -PUPPET_SCREEN_BACK), PUPPET_SCREEN_LIFT above the boards,
+## PUPPET_SCREEN_WIDTH by PUPPET_SCREEN_HEIGHT m, leaning back
+## PUPPET_SCREEN_LEAN_DEG toward the sky so the camera sees it.
+const PUPPET_SCREEN_BACK := 16.6
+const PUPPET_SCREEN_LIFT := 0.6
+const PUPPET_SCREEN_WIDTH := 26.0
+const PUPPET_SCREEN_HEIGHT := 8.0
+const PUPPET_SCREEN_LEAN_DEG := 30.0
+## Firecracker bundles: their size (a strike target and against the Boss),
+## and at most PUPPET_FC_MAX on the stage at once, lying or flying.
+const PUPPET_FC_RADIUS := 0.5
+const PUPPET_FC_MAX := 3
+## The first appears PUPPET_FC_FIRST s into the fight, then one every
+## PUPPET_FC_EVERY.x..y s (the seeded RNG picks), PUPPET_FC_RAGE_EVERY while
+## the Boss is in its Rage. A spawn with no clear spot tries again after
+## PUPPET_FC_RETRY s.
+const PUPPET_FC_FIRST := 4.0
+const PUPPET_FC_EVERY := Vector2(6.0, 9.0)
+const PUPPET_FC_RAGE_EVERY := Vector2(3.0, 4.5)
+const PUPPET_FC_RETRY := 1.0
+## Where one appears: at least PUPPET_FC_SPAWN_MIN m from the centre and
+## PUPPET_FC_RIM_INSET inside the rim, PUPPET_FC_CLEAR m from every fighter,
+## the Boss's body and other bundles (PUPPET_FC_TRIES spots tried).
+const PUPPET_FC_SPAWN_MIN := 2.5
+const PUPPET_FC_RIM_INSET := 2.0
+const PUPPET_FC_CLEAR := 2.5
+const PUPPET_FC_TRIES := 10
+## Golfed, a bundle is lit: it always leaves the boards at least
+## PUPPET_FC_MIN_LIFT m/s upward (so a soft tap still hops and lands), bursts
+## where it comes down, and bursts anyway PUPPET_FC_FUSE s after it was lit.
+## On the boards it slides to a stop at PUPPET_FC_FRICTION m/s^2 and bursts
+## once slower than PUPPET_FC_STOP_SPEED.
+const PUPPET_FC_MIN_LIFT := 6.0
+const PUPPET_FC_FUSE := 3.0
+const PUPPET_FC_FRICTION := 8.0
+const PUPPET_FC_STOP_SPEED := 0.6
+## A lit bundle that never left the boards can burst at rest only once it
+## has been golfed this long (s), so the tick it is struck never counts.
+const PUPPET_FC_REST_AFTER := 0.05
+## A flight bends (GongBall.curve) only while faster than this squared (m/s)^2,
+## as the Gong Golf ball's.
+const GONG_CURVE_MIN_SPEED_SQ := 1.0
+## A lit bundle bursts on the Boss when within its hit radius plus
+## PUPPET_FC_RADIUS and below PUPPET_FC_BOSS_HEIGHT.
+const PUPPET_FC_BOSS_HEIGHT := 5.0
+## Burst: fighters within PUPPET_BURST_RADIUS (to their edge) on the boards
+## are shoved straight out at PUPPET_BURST_SPEED m/s (a medium fighter at the
+## centre; PUPPET_BURST_FALLOFF of that at the edge; harder the lower its
+## Balance, as a Shockwave), lifted PUPPET_BURST_LIFT, and lose
+## PUPPET_BURST_DRAIN Balance. Shoves only: no Smash, no Parry turn-back.
+const PUPPET_BURST_RADIUS := 3.0
+const PUPPET_BURST_SPEED := 11.0
+const PUPPET_BURST_FALLOFF := 0.35
+const PUPPET_BURST_LIFT := 0.3
+const PUPPET_BURST_DRAIN := 10.0
+## Bundles' strike-target ids: PUPPET_FC_ID_BASE down, cycling through
+## PUPPET_FC_ID_SPAN (clear of players, bots, the Boss and the golf balls).
+const PUPPET_FC_ID_BASE := -600
+const PUPPET_FC_ID_SPAN := 300
+## The hazard's own seed until MatchSim seeds it from the Match's.
+const PUPPET_FC_SEED := 4004
+## Bots: how hard they step away from a lit bundle within its burst.
+const PUPPET_BOT_AVOID := 1.5
+## ...from this far (m) past a burst's reach.
+const PUPPET_BOT_AVOID_MARGIN := 1.0
 
 # The Giant Boar (scripts/shared/bosses/boar.gd). Its loop: pick a target
 # (the seeded RNG in the simulation), turn and wind up (the lane it will

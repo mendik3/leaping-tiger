@@ -50,6 +50,10 @@ const BOSS_CAMERA_DRIFT := 0.35
 const AI_CHEER_AT := 2.8
 ## How far behind the Giant AI's face the boss camera also frames (m).
 const AI_CAMERA_WALL_BIAS := 5.0
+## The Shadow Puppet Stage: the boss camera also frames this far (m) behind the
+## paper screen's foot (Rules.PUPPET_SCREEN_BACK), so the Boss's shadow
+## Telegraph on it stays in sight.
+const PUPPET_CAMERA_SCREEN_BIAS := 2.0
 ## How far behind the Giant Octopus's head the boss camera also frames (m),
 ## so its tall mantle and face stay below the top of the screen and its HUD.
 const OCTOPUS_CAMERA_BIAS := 7.0
@@ -1850,6 +1854,9 @@ func _frame_boss_fight() -> void:
 	if boss.size() >= 9 and String(boss[0]) == "ai":
 		# Its screen wall towers: frame a point behind its face too, so its eyes show.
 		pts.append(Vector2(float(boss[1]), float(boss[2])) + Vector2(0.0, -AI_CAMERA_WALL_BIAS))
+	if _hazard is PuppetStage:
+		# The paper screen along the back shows the Boss's shadow Telegraph: keep it in frame.
+		pts.append(Vector2(0.0, -Rules.PUPPET_SCREEN_BACK - PUPPET_CAMERA_SCREEN_BIAS))
 	if boss.size() >= 13 and String(boss[0]) == "boar" and int(boss[5]) in [BoarBoss.Act.WINDUP, BoarBoss.Act.CHARGE]:
 		pts.append(Vector2(float(boss[11]), float(boss[12])))
 	if pts.is_empty():

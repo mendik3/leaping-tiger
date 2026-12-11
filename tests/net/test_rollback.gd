@@ -293,6 +293,80 @@ func _heave_on_schedule(m: MatchSim, i: int) -> void:
 		deck.heave(JunkDeck.grip_dir((i / 150) % JunkDeck.grip_count()), 1.0)
 
 
+## The Shadow Puppet Stage (PuppetStage), the Nian's arena: a Boss Rush on it
+## with bots (the stand-in Boss until the Nian is built), bundles appearing
+## from the Match's seed and golfed by hand every few seconds on every
+## simulation alike (besides whatever the bots hit), stays in step on two
+## simulations, and a save taken with a bundle in the air and restored from
+## its bytes carries on the same.
+func test_determinism_puppet_stage() -> void:
+	print("rollback: the Puppet Stage's firecrackers appear, fly and burst the same on every peer and restore mid-flight")
+	var animals := ["tiger", "frog", "elephant", "monkey"]
+	var entries: Array = []
+	for k in 4:
+		entries.append({"id": k + 1, "animal": animals[k]})
+	var sims: Array[MatchSim] = []
+	for n in 2:
+		var m := MatchSim.new()
+		m.setup(entries, "", false, false, 404, false, 3, false, false, "nian")
+		# Until the Nian is built the stand-in Boss must not fall to one hit.
+		m.sim.boss.max_health = 1.0e9
+		m.sim.boss.health = 1.0e9
+		sims.append(m)
+	var a := sims[0]
+	var brains := brains_for(a, 4)
+	var saved: Array = []
+	var save_at := -1
+	var after_save: Array[int] = []
+	var replay: Array[Dictionary] = []
+	var differ := 0
+	var spawns := 0
+	var bursts := 0
+	for i in 30 * int(Rules.COUNTDOWN + 40.0):
+		if a.finished:
+			break
+		var inp := bot_inputs(a, brains)
+		var stage := a.sim.hazard as PuppetStage
+		if save_at < 0 and stage != null and a.sim.fight_time > 8.0 \
+				and stage.lit_bundles().any(func(b: Firecracker) -> bool: return b.pos.y > 0.3):
+			save_at = i
+			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+		for m: MatchSim in sims:
+			_golf_on_schedule(m, i)
+			m.step(frames_of(inp))
+		for e: Dictionary in a.events:
+			spawns += 1 if String(e["t"]) == "firecracker_spawn" else 0
+			bursts += 1 if String(e["t"]) == "firecracker_burst" else 0
+		if sum_of(a) != sum_of(sims[1]):
+			differ += 1
+		if save_at >= 0 and i < save_at + 200:
+			replay.append(inp)
+			after_save.append(sum_of(a))
+	var restored_ok := save_at >= 0
+	if restored_ok:
+		var c := SimState.restore(saved) as MatchSim
+		for i in replay.size():
+			_golf_on_schedule(c, save_at + i)
+			c.step(frames_of(replay[i]))
+			if sum_of(c) != after_save[i]:
+				restored_ok = false
+	t.check(a.sim.hazard is PuppetStage and spawns >= 3 and bursts >= 2,
+		"bundles appeared (%d) and burst (%d)" % [spawns, bursts])
+	t.check(differ == 0, "checksums never differ (%d did)" % differ)
+	t.check(restored_ok, "restored with a bundle in the air, it carries on exactly like the original")
+	t.done()
+
+
+func _golf_on_schedule(m: MatchSim, i: int) -> void:
+	var stage := m.sim.hazard as PuppetStage
+	if stage == null or i % 90 != 45:
+		return
+	for b: Firecracker in stage.bundles:
+		if not b.lit:
+			b.apply_hit(Vector2.from_angle(float(i) * 0.37), 0.8, 1.0)
+			return
+
+
 ## Boss Rush's ladder (ADR 0017): the rung change happens inside the
 ## simulation (MatchSim carries the team Stock pool, the between-rungs screen
 ## and its votes, then the next Boss's Round), so it must be as deterministic

@@ -210,7 +210,12 @@ func step(inputs: Dictionary) -> void:
 
 	if phase != Phase.FIGHT:
 		return
+	if hazard is PuppetStage:
+		(hazard as PuppetStage).boss_raging = boss != null and boss.is_raging()
 	hazard.round_step(self)
+	if hazard is PuppetStage and boss != null:
+		for at: Vector3 in (hazard as PuppetStage).bursts:
+			boss.notice_burst(at)  # the Boss decides whether it flinches
 	if phase != Phase.FIGHT:
 		return  # the clock or a Golden gong ended Gong Golf
 	twists.round_step(self)
@@ -337,6 +342,7 @@ func _combat_targets(attacker: Fighter) -> Array:
 		ball = (hazard as GongGolf).live_ball(attacker.id)
 	if ball != null:
 		targets.append(ball)
+	targets.append_array(hazard.strike_targets())  # the Puppet Stage's firecrackers
 	if boss != null and boss.is_in():
 		boss.aim_from(Vector2(attacker.pos.x, attacker.pos.z))
 		targets.append(boss)
@@ -352,6 +358,9 @@ func _combat_target(id: int) -> Fighter:
 			return ball
 	elif id == GongBall.TARGET_ID and hazard is GongGolf:
 		return (hazard as GongGolf).live_ball()
+	var prop := hazard.strike_target(id)
+	if prop != null:
+		return prop
 	return fighters.get(id)
 
 
@@ -724,7 +733,7 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 				(hazard as GolfFu).stroke(f.id)
 			elif f.released_swing >= 0.0 or f.combo_strike > 0:  # the striker's own hit, not a shot landing
 				(o as GongBall).bend(f.walk_vel, dir, f.stat("speed") * Rules.CHARGE_MOVE_MULT)
-			events.append({"t": "gong_ball_hit", "by": f.id, "x": o.pos.x, "z": o.pos.z})
+			events.append({"t": (o as GongBall).hit_event, "by": f.id, "x": o.pos.x, "z": o.pos.z})
 			return STRUCK
 		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig, "smash": o.smashed})
 		if o.is_armored():
@@ -1051,7 +1060,7 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 	if o is GongBall:
 		if hazard is GolfFu:
 			(hazard as GolfFu).stroke(f.id)
-		events.append({"t": "gong_ball_hit", "by": f.id, "x": o.pos.x, "z": o.pos.z})
+		events.append({"t": (o as GongBall).hit_event, "by": f.id, "x": o.pos.x, "z": o.pos.z})
 		return true
 	events.append({"t": "shove", "by": f.id, "to": o.id, "x": o.pos.x, "z": o.pos.z, "k": k})
 	return true
