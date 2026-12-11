@@ -25,7 +25,9 @@ The contract with the game:
         club_<k>               the held club (on the tip bone); octopus_import.gd renames it "club"
     Bones of tentacle k: t<k>_0 (in the sea) .. t<k>_7 (the coil round the grip).
     Materials iris_l / iris_r: one per eye (the Rage glitch can turn one green).
-Clips (24 fps): Idle, PracticeSwing, Swing, Clash, Heave, Ink, Regrip, Stunned, Rage, Defeated.
+Clips (24 fps): Idle, PracticeSwing, Swing, Clash, Heave, Ink, Regrip, Stunned, Rage, Defeated,
+and for moving a tentacle between rail spots: Sink (18 frames), Slither (24, a loop), Rise (22, the
+grip lands on the rail at frame RISE_GRIP = 12). The body's tracks in those three hold Idle.
 Every clip moves all four tentacles alike; to swing one tentacle, play only the
 tracks under that tentacle's node (see the review NOTES.md).
 """
@@ -736,10 +738,24 @@ def curve(t, values):
 
 
 CLIPS = {"Idle": 48, "PracticeSwing": 36, "Swing": 22, "Clash": 24, "Heave": 36, "Ink": 24,
-         "Regrip": 30, "Stunned": 36, "Rage": 36, "Defeated": 48}
+         "Regrip": 30, "Stunned": 36, "Rage": 36, "Defeated": 48,
+         # Moving a tentacle to another rail spot (round 2): one tentacle's tracks only.
+         "Sink": 18, "Slither": 24, "Rise": 22}
+TRAVEL = ("Sink", "Slither", "Rise")
+RISE_GRIP = 12          # the frame of Rise where the grip slaps onto the rail
+
+# Idle's held pose (its curl over the rail, the club held out): the clips that start and end
+# near it (Heave, Ink, Regrip, Sink, Rise) are layered on it so they blend in and out of Idle.
+IDLE_BASE = {3: (-26, 0, 0), 4: (-8, 0, 0), 5: (0, 0, 0), 6: (50, 0, 0), 7: (15, 0, 0)}
+# Under the rail, outboard along the hull, as Sink ends, Slither loops and Rise starts.
+SUB_SHIFT = (0, -4.3, 0.8)
+SUB_BASE = {0: (10, 0, 0), 1: (10, 0, 0), 2: (30, 0, 0), 3: (45, 0, 0), 4: (20, 0, 0), 5: (0, 0, 0),
+            6: (15, 0, 0), 7: (0, 0, 0)}
 
 
 def body_pose(clip, t, turn, shift, size):
+    if clip in TRAVEL:      # a tentacle travels; the body stays in Idle (don't play these on the body)
+        clip, t = "Idle", (t * CLIPS[clip] / CLIPS["Idle"]) % 1.0
     w = sin(t*tau)
     lids = lambda a: [turn.__setitem__("lid_" + s, (a, 0, 0)) for s in "lr"]
     if clip == "Idle":
@@ -860,6 +876,22 @@ def body_pose(clip, t, turn, shift, size):
             turn[f"arm_{s}b"] = (-40*drag, 0, 0)
 
 
+def layer(turn, n, base, weight=1.0):
+    """Adds base (a {bone index: angles} pose) under what the clip set, by weight."""
+    for i, a in base.items():
+        cur = turn.get(n(i), (0, 0, 0))
+        turn[n(i)] = tuple(c + x*weight for c, x in zip(cur, a))
+
+
+def curl_wave(turn, n, t, ph, amp, cycles=1, bones=(1, 2, 3, 4, 5)):
+    """A wave travelling up the tentacle (from the sea to the tip): a slow side sway and a curl,
+    whole cycles per clip so loops close."""
+    for j, i in enumerate(bones):
+        a = (cycles*t + ph - 0.13*j)*tau
+        cur = turn.get(n(i), (0, 0, 0))
+        turn[n(i)] = (cur[0] + amp*0.6*sin(a + 1.3), cur[1], cur[2] + amp*sin(a))
+
+
 def tentacle_pose(clip, t, k, turn, shift):
     n = lambda i: f"t{k}_{i}"
     ph = k * 0.37
@@ -870,6 +902,47 @@ def tentacle_pose(clip, t, k, turn, shift):
         turn[n(5)] = (-6*w, 0, 0)
         turn[n(6)] = (50, 14*sin(2*(t + ph)*tau), 0)     # the waggle, the club held out over the deck
         turn[n(7)] = (15, 0, 0)
+        curl_wave(turn, n, t, ph, 5, cycles=1)            # a slow sway rolling up the length
+    elif clip == "Sink":
+        # Let go: a little lift and a flick of the tip, then slide down outboard, out of sight.
+        lift = curve(t, [(0, 0), (.15, 1), (.3, 0), (1, 0)])
+        flick = curve(t, [(0, 0), (.1, 0), (.2, 1), (.32, -.6), (.45, 0), (1, 0)])
+        go = curve(t, [(0, 0), (.18, 0), (1, 1)])
+        layer(turn, n, IDLE_BASE, 1 - go)
+        layer(turn, n, SUB_BASE, go)
+        turn[n(6)] = (turn[n(6)][0] - 45*flick, 25*flick, 0)
+        turn[n(7)] = (turn[n(7)][0] - 50*flick, 0, 30*flick)
+        turn[n(5)] = (turn[n(5)][0] + 20*flick, 0, 0)
+        shift[n(0)] = (0, .3*lift + SUB_SHIFT[1]*go, .05*lift + SUB_SHIFT[2]*go)
+        curl_wave(turn, n, t, ph, 6*go, cycles=1)
+    elif clip == "Slither":
+        # Travelling along the hull under the rail: an undulation rolling down the length,
+        # the body bobbing, and the tip breaking the surface once a cycle.
+        layer(turn, n, SUB_BASE)
+        for j, i in enumerate((1, 2, 3, 4, 5, 6)):
+            a = (t - 0.16*j)*tau
+            cur = turn[n(i)]
+            turn[n(i)] = (cur[0] + 7*sin(a + 1.0), cur[1], cur[2] + 16*sin(a))
+        breach = max(0.0, sin((t - .2)*tau))**2
+        for i, a in ((3, -25), (4, -20), (5, -25), (6, -25)):
+            turn[n(i)] = (turn[n(i)][0] + a*breach, turn[n(i)][1], turn[n(i)][2])
+        shift[n(0)] = (0, SUB_SHIFT[1] + .12*sin(t*tau), SUB_SHIFT[2])
+    elif clip == "Rise":
+        # Burst up outboard, arc over the rail and slap the grip down on it (frame RISE_GRIP),
+        # squash, and settle into Idle's held pose.
+        g = RISE_GRIP / CLIPS["Rise"]
+        up = curve(t, [(0, 0), (.32, .85), (.45, 1.08), (g, 1), (1, 1)])
+        over = curve(t, [(0, 0), (.3, 0), (g, 1), (1, 1)])
+        slap = curve(t, [(0, 0), (g - .04, 0), (g, 1), (g + .12, -.35), (g + .24, .12), (.9, 0), (1, 0)])
+        layer(turn, n, SUB_BASE, 1 - over)
+        layer(turn, n, IDLE_BASE, over)
+        rear = curve(t, [(0, 0), (.25, 1), (g - .02, .6), (g, 0), (1, 0)])
+        turn[n(3)] = (turn[n(3)][0] - 25*rear + 12*slap, 0, 0)
+        turn[n(4)] = (turn[n(4)][0] - 20*rear + 10*slap, 0, 0)
+        turn[n(6)] = (turn[n(6)][0] + 30*rear - 12*slap, 0, 0)
+        shift[n(0)] = (0, SUB_SHIFT[1]*(1 - up) + .5*max(0.0, up - 1)*4 - .2*max(0.0, slap),
+                       SUB_SHIFT[2]*(1 - over))
+        curl_wave(turn, n, t, ph, 5*curve(t, [(0, 0), (.8, 0), (1, 1)]), cycles=1)
     elif clip == "PracticeSwing":
         sw = curve(t, [(0, 0), (.15, 1), (.32, -.7), (.5, .9), (.68, -.6), (.85, .1), (1, 0)])
         turn[n(3)] = (-30 + 8*abs(sw), 40*sw, 0)
@@ -905,22 +978,29 @@ def tentacle_pose(clip, t, k, turn, shift):
         turn[n(4)] = (25*tug, 0, 0)
         turn[n(5)] = (-10*tug, 0, 0)
         turn[n(6)] = (-25*tug, 0, 0)
+        layer(turn, n, IDLE_BASE, 1 - .6*tug)
+        curl_wave(turn, n, t, ph, 4, cycles=1)
     elif clip == "Ink":
         rear = curve(t, [(0, 0), (.35, 1), (.7, 1), (1, 0)])
         turn[n(4)] = (10*rear, 0, 0)
         turn[n(6)] = (12*rear, 0, 0)
+        layer(turn, n, IDLE_BASE)
+        curl_wave(turn, n, t, ph, 4, cycles=1)
     elif clip == "Regrip":
         dip = curve(t, [(0, 0), (.3, 1), (.55, 1), (.85, 0), (1, 0)])
         turn[n(2)] = (40*dip, 0, 0)
         turn[n(3)] = (85*dip, 0, 0)
         turn[n(4)] = (25*dip, 0, 0)
         turn[n(6)] = (0, 30*sin(t*tau*3)*dip, 0)
+        layer(turn, n, IDLE_BASE, 1 - dip)
+        curl_wave(turn, n, t, ph, 4, cycles=1)
     elif clip == "Stunned":
         turn[n(3)] = (-55 + 3*w, 6*w, 0)
         turn[n(4)] = (-35, 0, 8*w)
         turn[n(5)] = (-20, 0, 0)
         turn[n(6)] = (-10, 0, 0)
         turn[n(7)] = (0, 0, 20)
+        curl_wave(turn, n, t, ph, 4, cycles=1)
     elif clip == "Rage":
         puff = curve(t, [(0, 0), (.2, 1), (1, 1)])
         thrash = sin((t*3 + ph)*tau)
@@ -928,6 +1008,7 @@ def tentacle_pose(clip, t, k, turn, shift):
         turn[n(4)] = (20*puff, 0, 0)
         turn[n(5)] = (-25*thrash*puff, 0, 0)
         turn[n(6)] = (25*puff, 30*thrash*puff, 0)
+        curl_wave(turn, n, t, ph, 6, cycles=3)
     elif clip == "Defeated":
         sink = curve(t, [(0, 0), (.3 + .1*k/3, .1), (1, 1)])
         shift[n(0)] = (0, -6.5*sink, 1.8*sink)
@@ -1020,6 +1101,31 @@ def probe(tentacle, club, clips=("Idle", "PracticeSwing", "Swing", "Clash", "Stu
     scene.frame_set(0)
 
 
+def probe_travel(tentacle, club):
+    """Prints, for the travel clips, the highest and lowest bone joint and the club's sweet spot
+    (the tentacle's own frame: y up from the deck, z outboard from the rail)."""
+    inv = tentacle.matrix_world.inverted()
+    tip = GC.head_point()
+    for name in ("Idle",) + TRAVEL:
+        action = bpy.data.actions[name]
+        ad = tentacle.animation_data
+        ad.action = action
+        ad.action_slot = next(s for s in action.slots if s.identifier == "OB" + tentacle.name)
+        for f in range(0, CLIPS[name] + 1, 3 if name != "Idle" else 48):
+            scene.frame_set(f)
+            bpy.context.view_layer.update()
+            pts = [K.B2G @ (inv @ (tentacle.matrix_world @ pb.head)) for pb in tentacle.pose.bones]
+            pts.append(K.B2G @ (inv @ (tentacle.matrix_world @ tentacle.pose.bones[-1].tail)))
+            c = K.B2G @ (inv @ (club.matrix_world @ (K.G2B @ tip)))
+            print(f"TRAVEL {name:8s} f{f:2d} joints y " + " ".join(f"{p.y:5.2f}" for p in pts)
+                  + "  z " + " ".join(f"{p.z:5.2f}" for p in pts) + f"  club ({c.y:5.2f}, {c.z:5.2f})")
+        ad.action = None
+    for b in tentacle.pose.bones:
+        b.rotation_quaternion = (1, 0, 0, 0)
+        b.location = (0, 0, 0)
+    scene.frame_set(0)
+
+
 # --- Build -----------------------------------------------------------------------------
 
 root = bpy.data.objects.new("Octopus", None)
@@ -1036,6 +1142,7 @@ for rig in [body] + tentacles:
     rig.matrix_world = mw
 animate(body, tentacles)
 probe(tentacles[1], clubs[1])
+probe_travel(tentacles[1], clubs[1])
 to_nla([body] + tentacles)
 
 tri = 0

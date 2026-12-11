@@ -31,7 +31,9 @@ DECK_R = 15.0
 BOSS_AT = (0.0, 0.0, -DECK_R)
 FIGHTERS = [("tiger", (-3.2, 0, 3.0), 160), ("panda", (2.6, 0, 1.2), 200), ("rabbit", (6.5, 0, -6.5), 230)]
 CLIP_FRAMES = {"Idle": 48, "PracticeSwing": 36, "Swing": 22, "Clash": 24, "Heave": 36, "Ink": 24,
-               "Regrip": 30, "Stunned": 36, "Rage": 36, "Defeated": 48}
+               "Regrip": 30, "Stunned": 36, "Rage": 36, "Defeated": 48, "Sink": 18, "Slither": 24, "Rise": 22}
+TRAVEL = ("Sink", "Slither", "Rise")
+SEA_Y = -1.4     # the game's sea level (junk_deck.gd SEA_Y)
 
 
 def colour_as_col(objs):
@@ -244,15 +246,31 @@ def render(label, glb, out, only):
     if "clips" in only:
         # One tentacle in close (tentacle_1, from the deck), and the body, for every clip.
         extras = deck_behind()
+        bm = bmesh.new()
+        bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=40)
+        bm.transform(K.B2G)
+        sea_ob = K.obj_from_bm("SEA_CLIPS", bm, K.mat("_sea_c", "5f8f96", .6), smooth=False)
+        sea_ob.location = K.to_b(Vector((0, SEA_Y, 0)))
+        col = sea_ob.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+        for d in col.data:
+            d.color = (1, 1, 1, 1)
+        extras.append(sea_ob)
+        clip_only = os.environ.get("OCTOPUS_CLIPS")      # e.g. "Sink,Slither,Rise"
         t1 = by.get("tentacle_1")
         m = (K.B2G @ t1.matrix_world).to_translation()
         inward = (Vector((0, 0, -DECK_R)) - m).normalized()
         tg = m + inward*2.0 + Vector((0, 1.8, 0))
         for clip, n in CLIP_FRAMES.items():
+            if clip_only and clip not in clip_only.split(","):
+                continue
             for i, u in enumerate((0.0, 0.25, 0.5, 0.75, 1.0)):
                 set_clip(rigs, clip, u)
                 K.shoot(cam, f"{out}/clip_{clip}_{i}.png", tuple(tg), 40, 34, 12.5, lens=50)
-                K.shoot(cam, f"{out}/clipbody_{clip}_{i}.png", (0, 2.6, -1.4), 20, 16, 19, lens=50)
+                if clip in TRAVEL:
+                    # From outboard, past the stern, low over the sea: the tentacle under the rail.
+                    K.shoot(cam, f"{out}/clipbody_{clip}_{i}.png", tuple(m + Vector((0, 0.0, 0))), 200, 14, 13, lens=50)
+                else:
+                    K.shoot(cam, f"{out}/clipbody_{clip}_{i}.png", (0, 2.6, -1.4), 20, 16, 19, lens=50)
         set_clip(rigs, None, 0)
         for o in extras:
             bpy.data.objects.remove(o)
