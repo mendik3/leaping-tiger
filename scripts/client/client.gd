@@ -4645,8 +4645,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Esc (or Start) in a match opens the match menu; it closes itself.
-	if _screen == "match" and not _pause.visible and not _settings_menu.visible \
+	# Esc (or Start) in a match opens the match menu; it closes itself. Never for
+	# a --bot (a stray key on its window would cover its --screenshot frames).
+	if _screen == "match" and not _pause.visible and not _settings_menu.visible and not is_bot \
 			and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		MenuKit.click()

@@ -405,58 +405,78 @@ def crab():
                 out[f"leg_{side}{i}"] = P(rot=(0, swing * wave(t, rate, ph + 0.25) * -s, s * up))
         return out
 
+    def squash(v):
+        """A body scale that keeps its volume: v > 0 stretches up, v < 0 squashes flat."""
+        return (1 - 0.5 * v, 1 + v, 1 - 0.5 * v)
+
     def scuttle(t):
-        p = legs(t, 34, 14, 2)
-        p["body"] = P((0, 0.025 * abs(wave(t, 2)), 0), (0, 0, 5 * wave(t, 2)))
-        snap = 12 * max(0.0, wave(t, 2, 0.1))
-        p["claw_l"] = P(rot=(-82, 8, -20 + snap))
-        p["claw_r"] = P(rot=(-82, -8, 20 - snap))
+        # Empty-clawed and quick: a springy bounce on every step (squash on the planks, stretch
+        # off them), the shell rocking, the eyes bobbing a beat behind, the claws snapping in turn.
+        p = legs(t, 40, 18, 2)
+        bounce = abs(wave(t, 2))
+        p["body"] = P((0, 0.04 * bounce, 0), (4 * wave(t, 2, 0.1), 0, 7 * wave(t, 2)), squash(0.1 * (bounce - 0.5)))
+        snap_l = 16 * max(0.0, wave(t, 2, 0.1))
+        snap_r = 16 * max(0.0, wave(t, 2, 0.6))
+        p["claw_l"] = P(rot=(-82 + 6 * wave(t, 2, 0.3), 8, -20 + snap_l))
+        p["claw_r"] = P(rot=(-82 - 6 * wave(t, 2, 0.3), -8, 20 - snap_r))
         p["club"] = P((0, -0.25, 0), scl=(0.01, 0.01, 0.01))   # hidden in the game; tucked away if not
-        p["eyes"] = P(rot=(0, 0, 4 * wave(t, 2, 0.2)))
+        p["eyes"] = P((0, 0.012 * wave(t, 2, -0.2), 0), (0, 0, 7 * wave(t, 2, -0.15)))
         return p
 
     def carry(t):
-        p = legs(t, 24, 10, 2)
-        bob = 0.02 * abs(wave(t, 2))
-        p["body"] = P((0, bob, 0), (0, 0, 3 * wave(t, 2)))
-        tilt = 6 * wave(t, 1)
-        p["club"] = P((0, 0.03 * wave(t, 2, 0.15), 0), (0, 0, tilt))
-        p["claw_l"] = P(rot=(0, 0, tilt * 0.8 - 3 * wave(t, 2, 0.15)))
-        p["claw_r"] = P(rot=(0, 0, tilt * 0.8 + 3 * wave(t, 2, 0.15)))
+        # Staggering under a club far too big for it: low and wide, the club swaying a beat
+        # behind the shell and the claws straining to keep it up, the eyes fixed on the load.
+        p = legs(t, 28, 12, 2)
+        step = abs(wave(t, 2))
+        sway = wave(t, 1)
+        p["body"] = P((0.012 * sway, -0.02 + 0.03 * step, 0), (0, 0, 5 * sway + 2 * wave(t, 2)), squash(-0.06 + 0.07 * step))
+        tilt = 11 * wave(t, 1, -0.14)       # the club lags the shell: heavy
+        p["club"] = P((0.02 * wave(t, 1, -0.14), 0.035 * wave(t, 2, 0.15), 0), (0, 4 * wave(t, 1, -0.2), tilt))
+        p["claw_l"] = P(rot=(0, 0, tilt * 0.8 - 4 * wave(t, 2, 0.15)))
+        p["claw_r"] = P(rot=(0, 0, tilt * 0.8 + 4 * wave(t, 2, 0.15)))
+        p["eyes"] = P((0, 0.01 * step, 0), (-8, 0, -6 * wave(t, 1, -0.14)), (1.08, 1.08, 1.08))
         return p
 
     def launched(t):
+        # Knocked flying: tumbling end over end, every leg pedalling at its own speed, the claws
+        # windmilling, the eyes out on stalks and popping, the shell pulsing.
         p = {}
         for s, side in ((-1, "l"), (1, "r")):
             for i in range(3):
-                p[f"leg_{side}{i}"] = P(rot=(25 * wave(t, 2, i * 0.3), 20 * wave(t, 2, 0.2 + i * 0.25), s * (35 + 25 * wave(t, 2, i * 0.37))))
-        p["body"] = P((0, 0.15, 0), (25 + 15 * wave(t, 1), 360 * t, 15 * wave(t, 1, 0.25)))
-        p["claw_l"] = P(rot=(20 * wave(t, 2), 0, -45 + 30 * wave(t, 2, 0.1)))
-        p["claw_r"] = P(rot=(20 * wave(t, 2, 0.5), 0, 45 - 30 * wave(t, 2, 0.6)))
-        p["club"] = P((0, 0.05, 0), (0, 25 * wave(t, 1), 20 * wave(t, 2)))
-        p["eyes"] = P(scl=(1.35, 1.35, 1.35))
+                p[f"leg_{side}{i}"] = P(rot=(40 * wave(t, 3, i * 0.3 + (0.5 if s > 0 else 0.0)), 28 * wave(t, 3, 0.2 + i * 0.25),
+                                             s * (40 + 34 * wave(t, 4, i * 0.37))))
+        pulse = wave(t, 4)
+        p["body"] = P((0, 0.15 + 0.03 * wave(t, 2), 0), (30 + 22 * wave(t, 2), 360 * t, 24 * wave(t, 1, 0.25)), squash(0.12 * pulse))
+        p["claw_l"] = P(rot=(360 * t + 30 * wave(t, 2), 0, -55 + 30 * wave(t, 3, 0.1)))
+        p["claw_r"] = P(rot=(-360 * t + 30 * wave(t, 2, 0.5), 0, 55 - 30 * wave(t, 3, 0.6)))
+        p["club"] = P((0, 0.06 + 0.03 * wave(t, 2, 0.3), 0), (0, 40 * wave(t, 1), 30 * wave(t, 2)))
+        pop = 1.5 + 0.22 * wave(t, 4, 0.2)
+        p["eyes"] = P((0, 0.035 + 0.012 * wave(t, 4), 0), (0, 0, 10 * wave(t, 3)), (pop, pop, pop))
         return p
 
     HANDOFF = 14 / 24
 
     def deliver(t):
-        crouch = seg(t, 0.0, 0.25) - seg(t, 0.3, 0.45)
-        spring = seg(t, 0.3, 0.5) - seg(t, 0.62, 0.8)
+        # A proud little butler: it squats (anticipation), springs up stretched to offer the
+        # club high and forward (the hand-off at its highest, frame 14), lands with a squash and
+        # a wobble, and tips its cap with a bow.
+        crouch = seg(t, 0.0, 0.22) - seg(t, 0.28, 0.4)
+        spring = seg(t, 0.28, 0.5) - seg(t, 0.62, 0.78)
+        land = seg(t, 0.72, 0.8) - seg(t, 0.8, 0.92)
         p = {}
         for s, side in ((-1, "l"), (1, "r")):
             for i in range(3):
-                p[f"leg_{side}{i}"] = P(rot=(0, 0, s * (-14 * crouch + 22 * spring)))
-        p["body"] = P((0, -0.07 * crouch + 0.14 * spring, 0), (-10 * crouch + 8 * spring, 0, 0))
+                p[f"leg_{side}{i}"] = P(rot=(0, 0, s * (-18 * crouch + 26 * spring - 10 * land)))
         up = seg(t, 0.3, HANDOFF)
-        p["club"] = P((0, 0.75 * up, -0.45 * up), (-25 * up, 0, 0))
+        p["club"] = P((0, 0.75 * up, -0.45 * up), (-25 * up, 0, 6 * wave(t, 3) * crouch))
         reach = seg(t, 0.3, HANDOFF) - seg(t, 0.7, 0.9)
         p["claw_l"] = P(rot=(-35 * reach, 0, -12 * reach))
         # After the hand-off the right claw comes down to tip the cap: a little bow.
-        tip = seg(t, 0.72, 0.85) - seg(t, 0.92, 1.0) * 0.6
+        tip = seg(t, 0.72, 0.85) - seg(t, 0.92, 1.0)
         p["claw_r"] = P(rot=(-35 * reach - 20 * tip, 0, 12 * reach - 25 * tip))
-        p["eyes"] = P(scl=(1, 1 - 0.4 * crouch, 1))
-        if t > 0.7:
-            p["body"] = P((0, 0.14 * spring, 0), (12 * tip, 0, 0))
+        p["eyes"] = P(rot=(-10 * up * (1 - seg(t, 0.7, 0.8)), 0, 0), scl=(1 + 0.15 * spring, 1 - 0.4 * crouch + 0.15 * spring, 1 + 0.15 * spring))
+        p["body"] = P((0, -0.09 * crouch + 0.16 * spring - 0.04 * land, 0), (-12 * crouch + 9 * spring + 14 * tip, 0, 0),
+                      squash(-0.16 * crouch + 0.14 * spring - 0.12 * land))
         return p
 
     finish(root, ao_dist=0.3, ao_floor=0.58, ground=0.0, alone=("club",))
@@ -723,28 +743,48 @@ def sailor():
         node(f"leg_{side}", body, hip, m)
     parts_ = [o for o in tree(root) if o is not root]
 
+    def squash(v):
+        return (1 - 0.5 * v, 1 + v, 1 - 0.5 * v)
+
     def cower(t):
-        tr = wave(t, 6)
-        p = {"body": P((0.008 * tr, -0.24, 0.04), (-18, 0, 2 * wave(t, 6, 0.3))),
-             "head": P(rot=(18, 6 * wave(t, 1), 0)),
-             "arm_l": P(rot=(150, 0, 32 + 3 * tr)), "arm_r": P(rot=(150, 0, -32 - 3 * tr)),
-             "leg_l": P(rot=(80, 0, -10)), "leg_r": P(rot=(80, 0, 10))}
+        # Sat down small, hands clamped on the hat, shaking; once a loop it dares a peek up from
+        # under the brim, sees too much, and ducks back lower still.
+        tr = wave(t, 8)
+        peek = seg(t, 0.3, 0.42) - seg(t, 0.56, 0.62)
+        duck = seg(t, 0.56, 0.66) - seg(t, 0.8, 1.0)
+        shake = 1 - 0.7 * peek
+        p = {"body": P((0.01 * tr * shake, -0.24 - 0.03 * duck + 0.02 * peek, 0.04), (-18 - 8 * duck + 5 * peek, 0, 2.5 * wave(t, 8, 0.3) * shake),
+                       squash(-0.1 * duck + 0.04 * peek)),
+             "head": P((0, -0.02 * duck, 0), (18 + 16 * peek - 10 * duck, 14 * peek * wave(t, 2), 0)),
+             "arm_l": P(rot=(150 - 6 * peek, 0, 32 + 4 * tr * shake)), "arm_r": P(rot=(150 - 6 * peek, 0, -32 - 4 * tr * shake)),
+             "leg_l": P(rot=(80, 0, -10 + 5 * wave(t, 8, 0.2) * shake)), "leg_r": P(rot=(80, 0, 10 - 5 * wave(t, 8, 0.7) * shake))}
         return p
 
     def flee(t):
+        # Running for its life: a long bounding stride, leaning into it, both arms flailing
+        # overhead out of step, the head thrown back over its shoulder, the hat bouncing behind.
         w = wave(t)
-        p = {"body": P((0, 0.04 * abs(wave(t, 2)), 0), (-14, 8 * w, 0)),
-             "head": P(rot=(-6, -35 + 10 * w, 0)),         # looking back over its shoulder in fright
-             "arm_l": P(rot=(150 + 25 * w, 0, -55)), "arm_r": P(rot=(150 - 25 * w, 0, 55)),
-             "leg_l": P(rot=(-45 * w, 0, 0)), "leg_r": P(rot=(45 * w, 0, 0))}
+        stride = abs(wave(t, 1, 0.25))             # 1 at each push-off
+        p = {"body": P((0, 0.07 * stride, 0), (-20 + 5 * wave(t, 2), 12 * w, 5 * w), squash(0.1 * (stride - 0.45))),
+             "head": P((0, 0.012 * wave(t, 2, -0.2), 0), (4 + 6 * wave(t, 2, -0.2), -40 + 12 * w, 0)),   # looking back in fright
+             "arm_l": P(rot=(155 + 30 * wave(t, 2, 0.1), 0, -50 + 22 * w)), "arm_r": P(rot=(155 + 30 * wave(t, 2, 0.6), 0, 50 + 22 * w)),
+             "leg_l": P(rot=(-62 * w, 0, -4)), "leg_r": P(rot=(62 * w, 0, 4))}
         return p
 
     def cheer(t):
-        hop = sin(pi * t)
-        p = {"body": P((0, 0.16 * hop, 0), (4 * hop, 0, 0)),
-             "head": P(rot=(-12 * hop, 0, 6 * wave(t))),
-             "arm_l": P(rot=(160, 0, -62 - 12 * wave(t, 2))), "arm_r": P(rot=(160, 0, 62 + 12 * wave(t, 2, 0.5))),
-             "leg_l": P(rot=(-20 * hop, 0, -8 * hop)), "leg_r": P(rot=(-20 * hop, 0, 8 * hop))}
+        # It is Stunned! A squat, a big star jump (stretched, arms flung wide, head back), a
+        # squashy landing and a fist-pump.
+        squat = seg(t, 0.0, 0.16) - seg(t, 0.16, 0.3)
+        air = sin(pi * seg(t, 0.2, 0.74)) if 0.2 < t < 0.74 else 0.0
+        land = seg(t, 0.7, 0.8) - seg(t, 0.8, 1.0)
+        fling = seg(t, 0.18, 0.4) - seg(t, 0.62, 0.9)
+        p = {"body": P((0, 0.24 * air - 0.05 * squat - 0.04 * land, 0), (6 * air - 6 * squat, 0, 5 * wave(t)),
+                       squash(0.14 * air - 0.14 * squat - 0.12 * land)),
+             "head": P(rot=(16 * air - 8 * squat, 0, 8 * wave(t))),
+             "arm_l": P(rot=(95 + 70 * fling, 0, -30 - 50 * fling - 10 * wave(t, 3) * air)),
+             "arm_r": P(rot=(95 + 70 * fling, 0, 30 + 50 * fling + 10 * wave(t, 3, 0.5) * air)),
+             "leg_l": P(rot=(-12 * air + 24 * squat + 14 * land, 0, -26 * air)),
+             "leg_r": P(rot=(-12 * air + 24 * squat + 14 * land, 0, 26 * air))}
         return p
 
     finish(root, ao_dist=0.2, ao_floor=0.74, ground=0.0)
@@ -809,17 +849,25 @@ def gull():
     parts_ = [o for o in tree(root) if o is not root]
 
     def fly(t):
-        # Two flaps, then a glide with the wings held up a little.
-        flap = wave(t, 2) * (1 - seg(t, 0.45, 0.55)) if t < 0.55 else 0.0
-        hold = 10 * seg(t, 0.5, 0.6) * (1 - seg(t, 0.9, 1.0))
-        a = 38 * flap + hold
-        return {"body": P((0, -0.05 * flap, 0), (0, 0, 4 * wave(t))),
-                "wing_l": P(rot=(0, 0, -a)), "wing_r": P(rot=(0, 0, a))}
+        # Two deep flaps (the body dipping as the wings rise, lifting as they beat down, the wings
+        # sweeping back on the upstroke) and a long glide, banking a little, wings held up.
+        gone = 1 - seg(t, 0.45, 0.55)
+        flap = wave(t, 2) * gone
+        sweep = wave(t, 2, 0.25) * gone * seg(t, 0.0, 0.1)
+        hold = 12 * seg(t, 0.5, 0.62) * (1 - seg(t, 0.88, 1.0))
+        bank = 7 * sin(pi * seg(t, 0.55, 0.95)) if t > 0.55 else 0.0
+        a = 46 * flap + hold
+        return {"body": P((0, -0.07 * flap, 0), (5 * sweep - 3 * seg(t, 0.5, 0.6) * (1 - seg(t, 0.9, 1.0)), 0, 4 * wave(t) + bank)),
+                "wing_l": P(rot=(0, 14 * sweep, -a + 3 * wave(t, 3) * (1 - gone))),
+                "wing_r": P(rot=(0, -14 * sweep, a + 3 * wave(t, 3) * (1 - gone)))}
 
     def scatter(t):
-        a = 58 * wave(t)
-        return {"body": P((0, -0.06 * wave(t), 0), (22, 0, 10 * wave(t, 1, 0.25))),
-                "wing_l": P(rot=(0, -8 * wave(t), -a)), "wing_r": P(rot=(0, 8 * wave(t), a))}
+        # Startled: beating hard and climbing, tail down, lurching, each wing a hair out of time.
+        a = 68 * wave(t)
+        b = 68 * wave(t, 1, 0.06)
+        return {"body": P((0.02 * wave(t, 1, 0.3), -0.08 * wave(t), 0), (28 + 8 * wave(t, 1, 0.2), 0, 14 * wave(t, 1, 0.25)),
+                          (1, 1 + 0.08 * wave(t, 1, 0.5), 1)),
+                "wing_l": P(rot=(0, -14 * wave(t, 1, 0.2), -a)), "wing_r": P(rot=(0, 14 * wave(t, 1, 0.26), b))}
 
     finish(root, ao_dist=0.25, ao_floor=0.7)
     animate(parts_, {"Fly": (24, fly), "Scatter": (8, scatter)})
