@@ -1,6 +1,6 @@
 # Leaping Tiger audio
 
-All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's call and LAO-9000's Speech and Taunts) are AI-generated, read by OpenAI gpt-audio and kept in a cache (see [Voice](#voice)). From now on all voice acting, fighter calls and cries included, is generated through OpenRouter ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)). Regenerate everything with:
+All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's call, LAO-9000's Speech and Taunts, and the trailer's Narrator) are AI-generated, read by OpenAI gpt-audio and kept in a cache (see [Voice](#voice)). From now on all voice acting, fighter calls and cries included, is generated through OpenRouter ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)). Regenerate everything with:
 
 ```sh
 /usr/bin/python3 tools/audio/make_music.py   # the soundtrack; needs soundfile (Ogg) too, see Music
@@ -9,6 +9,7 @@ python3 tools/audio/make_picks.py
 python3 tools/audio/make_victory.py
 python3 tools/audio/make_voice.py   # spoken lines come from the take cache: no network, any system
 python3 tools/audio/make_voice.py ai   # just LAO-9000's lines, all of them, read from rules.gd
+python3 tools/audio/make_voice.py narrator   # just the trailer's Narrator
 ```
 
 ## Musical brief
@@ -377,7 +378,7 @@ Rendered by `tools/audio/make_voice.py` to `assets/audio/voice/` (16-bit, 44.1 k
 
 ### Speech engine
 
-The spoken lines (the referee's call and every LAO-9000 line) are **AI-generated**: read by **OpenAI gpt-audio** (`openai/gpt-audio`) through **OpenRouter**, then shaped in numpy like everything else.
+The spoken lines (the referee's call, every LAO-9000 line and the trailer's Narrator) are **AI-generated**: read by **OpenAI gpt-audio** (`openai/gpt-audio`) through **OpenRouter**, then shaped in numpy like everything else.
 
 **All voice acting goes through this engine** ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)): any new spoken line or character, and any fighter call, cry or grunt added or redone, is a cached OpenRouter take shaped in numpy. No macOS `say`, other local text-to-speech or other speech service. Another audio model on OpenRouter may replace gpt-audio if it performs better and its output terms allow release.
 
@@ -386,8 +387,8 @@ The spoken lines (the referee's call and every LAO-9000 line) are **AI-generated
 - **The request:** audio output needs `"stream": true`; the script asks for `{"voice": ..., "format": "pcm16"}` and gathers the base64 PCM and the transcript from the stream. The system message tells the model it is a text-to-speech engine that reads every user message word for word and never answers it, then gives the game, the character and the moment; the user message is the line alone. (Wrapped in `<script>` tags inside a longer prompt, the model sometimes read the tags aloud; without that framing it answers lines instead of reading them.) `openai/gpt-audio-mini` paraphrases, so it is not used.
 - **Checks:** each take's transcript is compared word for word with the text (spelled forms such as "patience dot E X E" match "patience.exe"); a transcript that differs, or that shows the tags, is fetched again (so is a failed request: an HTTP error, a timeout), up to 3 tries; the referee's call also passes if the transcript is just the romaji "hajime", then the render stops and names the line.
 - **Timing without re-fetching:** a line too long for its time is squeezed locally (pauses cut, then a pitch-keeping time-stretch), never by asking the model again at another speed. Glitched lines are cut locally from their one take.
-- **Cost:** gpt-audio bills about $64 per million audio-output tokens and $2.50 per million prompt tokens, about 0.7-0.9 cents a take with these prompts. The whole set (105 takes: 103 spoken LAO-9000 lines, the "Yes." after its typed command, and the referee's call) cost about $0.88, retries included; voice comparisons and retries before it about $0.92 (three voice comparisons and the first engine test). Re-rendering from the cache costs nothing.
-- **Licence and disclosure:** the voices are generated with OpenAI gpt-audio via OpenRouter. Under OpenAI's terms the output belongs to the project, so the clips can be released under the project's licence. **Players must be told the voices are AI-generated:** the in-game credits say so (`scripts/client/credits_screen.gd`), and so does the itch.io page text in [release.md](release.md). Voices used: `verse` for LAO-9000, `onyx` for the referee.
+- **Cost:** gpt-audio bills about $64 per million audio-output tokens and $2.50 per million prompt tokens, about 0.7-0.9 cents a take with these prompts. The whole set (105 takes: 103 spoken LAO-9000 lines, the "Yes." after its typed command, and the referee's call) cost about $0.88, retries included; voice comparisons and retries before it about $0.92 (three voice comparisons and the first engine test). The trailer's Narrator took 7 takes (5 lines, all matched first time, and 2 voice comparisons), about $0.06. Re-rendering from the cache costs nothing.
+- **Licence and disclosure:** the voices are generated with OpenAI gpt-audio via OpenRouter. Under OpenAI's terms the output belongs to the project, so the clips can be released under the project's licence. **Players must be told the voices are AI-generated:** the in-game credits say so (`scripts/client/credits_screen.gd`), and so does the itch.io page text in [release.md](release.md); both name the trailer's Narrator too, and wherever the trailer is posted on its own (itch.io, a video site) its description should say the narration is AI-generated. Voices used: `verse` for LAO-9000, `onyx` for the referee, `cedar` for the Narrator.
 
 ### The referee
 
@@ -575,3 +576,22 @@ The Giant AI's Speech (glossary) and every Taunt, as a male counterpart of GLaDO
 | `ai_taunt_frog_1.wav` | Taunt about a frog (`AI_TAUNTS_ANIMAL`), line 1 | 3.09 s (max 3.09) | "Ping. Pong. Gone. Your words, Lily-Za." |
 | `ai_taunt_duck_1.wav` | Taunt about a duck (`AI_TAUNTS_ANIMAL`), line 1 | 3.45 s (max 3.45) | "Auntie Yaya, did YOU eat? Because you just got served." |
 | `ai_taunt_unicorn_1.wav` | Taunt about a unicorn (`AI_TAUNTS_ANIMAL`), line 1 | 3.27 s (max 3.27) | "Princess Sparkle: fan club membership revoked." |
+
+### The Narrator (the trailer)
+
+The voiceover of the gameplay trailer (`tools/trailer/make_trailer.py`): the classic epic movie-trailer announcer, deep and larger than life, with a grin in it because the game is a comedy. An original voice, not an imitation of any actor. It is not in the game, only in the trailer.
+
+- **Voice:** gpt-audio (see [Speech engine](#speech-engine)), voice **cedar**, chosen by analysis over onyx and ash on the first line: onyx sat at a flat 80-92 Hz (and is the referee's voice), ash took 6 s over a 2 s line; cedar read it in 2.1 s at 96-178 Hz with the most voiced share (72%). Its context (`NARRATOR_BRIEF` and each line's `moment` in `make_voice.py`) gives the game, the character, what is on screen and the line's length (`ask`).
+- **Lines** (`NARRATION` in `make_voice.py`): five short lines on the edit's quieter beats, never over a "NEW CHALLENGER!" card (its drum, crash and pick call), the big Smash's drum or the title's gong and "da-da-DUM". Each has a `time`, the room it has where the trailer places it; a line is squeezed (pauses cut to 0.22 s, then WSOLA) only as far as that needs and never below 0.8 of its length (`NARRATOR_SQUEEZE_MIN`), so it never sounds rushed. `ask` is part of the take's context, so changing it fetches the line again; `time` is not.
+- **Shaping** (`narrator_voice`, `narrator_space`): 2 semitones lower with the timing kept (TD-PSOLA, as LAO-9000), formants 4% lower for a bigger chest, EQ (+3 dB low shelf at 140 Hz, -2.5 dB at 420 Hz against mud, +3 dB presence at 2.8 kHz, a little air), broadcast compression (4:1 from -24 dB), a touch of saturation for warmth, then a big hall (2.6 s, 12% wet, 30 ms pre-delay so the words stay dry) that rings 0.6 s on (`NARRATOR_TAIL`) under the music.
+- **In the trailer** (`NARRATION` in `make_trailer.py`): each clip starts a set time into a section of the edit (the cold open, the Combos, the corner splat, the title card), at 0.9 gain. The music is ducked 11 dB and the game's own sounds 5 dB under each line, the dip starting 0.12 s before the first word and easing back over 0.45 s after the last. The script prints each line's span, its level over the ducked bed and the big hits under its words (cards, pick calls, the big Smash, parry and splat accents, the title, and any "Hajime!" in a shot: none of the shots has a countdown, so the referee is not in the trailer); `--no-narration` cuts it without the Narrator. With the recordings of 2026-12-11 every line is clear of them and 7-11 dB over the bed; the mix peaks at -0.6 dBFS with no clipping. The mixed audio of the narrated trailer is in [media/trailer_narrated_mix.ogg](media/trailer_narrated_mix.ogg) (Opus, 96 kbit/s).
+- **Checks:** the script prints, per line, the transcript match, its natural length and squeeze, the spoken length against its time, the dry take's voiced share and pitch (cedar sits about 85-200 Hz, a male voice), the pitch change the effects made (-1.9 to -2.0 st), and the STOI-like intelligibility score alone (0.78-0.81) and in brawl noise at 0 dB SNR against the dry line's own score there (-0.02 to -0.12: the two lowest lines lose most, as their low harmonics move with the pitch).
+- **Licence:** AI-generated with OpenAI gpt-audio; see [Speech engine](#speech-engine). Say so wherever the trailer is published.
+
+| File | When it plays | Length | Line |
+|---|---|---|---|
+| `narrator_valley.wav` | Trailer, cold open, 0.30 s (after the first drum; time 2.1 s) | 2.65 s (words 2.05 s) | "In a misty bamboo valley..." |
+| `narrator_sumo.wav` | Trailer, 2.45 s, over the roll into the montage, done before the first card at 5.6 s (time 3.0 s) | 3.55 s (words 2.95 s, squeezed 0.80) | "kung fu animals settle it sumo style." |
+| `narrator_combo.wav` | Trailer, the first Combo shot + 0.15 s (40.95 s; time 2.6 s) | 2.87 s (words 2.27 s) | "Chain the Combo. Time the Parry." |
+| `narrator_smash.wav` | Trailer, the corner splat - 0.6 s (53.0 s, end of the Recovery shot), done before the big Smash's drum at 56.4 s (time 3.3 s) | 3.85 s (words 3.25 s, squeezed 0.86) | "Break their Balance. Smash them out of the Arena!" |
+| `narrator_title.wav` | Trailer, the title card + 3.15 s (64.75 s, after its "da-da-DUM"; time 2.5 s) | 2.27 s (words 1.67 s) | "Leaping Tiger." |
