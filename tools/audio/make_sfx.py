@@ -3396,6 +3396,388 @@ for _i in range(AI_GLYPH_TAKES):
 AI_LOOPS = {"ai_overheat_loop", "ai_desperation", "ai_typing"}
 
 
+# --- The Marionette Nian (Boss Rush rung 4, docs/boss-nian.md) -------------------
+# A silent, jerky brass-and-lacquer puppet worked on green cables by LAO-9000:
+# no voice, only creaks, clacks, rivet rattles and string twangs. The arena's
+# firecrackers are paper bundles golfed like the Gong Golf ball. Pitched parts
+# (the cables' twangs, the eye's chimes) sit on D minor pentatonic.
+
+LACQUER_MODES = [(430.0, 0.014), (790.0, 0.011), (1340.0, 0.008), (2250.0, 0.005), (3400.0, 0.003)]
+BRASS_MODES = [(1870.0, 0.02), (2650.0, 0.016), (3920.0, 0.011), (5300.0, 0.007)]  # hinge pins
+STAGE_MODES = [(92.0, 0.13), (168.0, 0.09), (255.0, 0.06), (410.0, 0.04), (690.0, 0.025)]  # the boards
+CABLE_NOTES = ("A4", "D5", "G4", "F4", "D4")  # one per string: front legs, head, hind legs
+CRACKER_POPS = 22      # pops in one firecracker string
+CRACKER_GAP = (0.025, 0.085)  # s between pops, ragged like a real string
+NIAN_DANCE_SPIN_HZ = 2.5      # limb sweeps a second in the puppet dance
+CRACKER_DRIVE = 2.6           # saturation on the pops: louder for the same peak
+TOK_DRIVE = 1.8               # rounds the bundle tok's spike so the fizz carries
+
+
+def _convolve(x: np.ndarray, ir: np.ndarray) -> np.ndarray:
+    n = len(x) + len(ir)
+    return np.fft.irfft(np.fft.rfft(x, n) * np.fft.rfft(ir, n), n)[: len(x)]
+
+
+def _modes_ir(modes: list[tuple[float, float]], scale: float = 1.0) -> np.ndarray:
+    """Impulse response of a resonant object: damped sine modes (Hz, time constant)."""
+    t = times(max(tc for _, tc in modes) * 6)
+    ir = np.zeros_like(t)
+    for f, tc in modes:
+        ir += osc(f * scale, len(t), f) * decay(t, tc)
+    return ir
+
+
+def _creak(rng: np.random.Generator, duration: float, rate_start: float, rate_end: float,
+           modes: list[tuple[float, float]], jitter: float = 0.2) -> np.ndarray:
+    """A joint creaking: stick-slip, a train of tiny jolts at a wavering rate
+    (rate_start -> rate_end a second) ringing the joint's resonant `modes`."""
+    t = times(duration)
+    n = len(t)
+    wobble = fft_band(noise(rng, n), high=25.0)
+    rate = sweep(rate_start, rate_end, n) * (1 + jitter * wobble / (np.max(np.abs(wobble)) + 1e-12))
+    cycles = np.cumsum(rate) / SR
+    jolts = np.zeros(n)
+    idx = np.flatnonzero(np.diff(np.floor(cycles)) > 0)
+    jolts[idx] = rng.uniform(0.35, 1.0, len(idx))
+    body = _convolve(jolts, _modes_ir(modes, rng.uniform(0.96, 1.04)))
+    return _end_fade(_norm(body * swell(t, duration * 0.35, 1.2, duration * 0.35)))
+
+
+def _clack(rng: np.random.Generator, freq: float, tc: float = 0.012) -> np.ndarray:
+    """A lacquered wooden joint knocking shut: a short wood tok and a click."""
+    out = _norm(wood_tok(freq, 0.09, tc))
+    place(out, _norm(click(rng, 0.004, 1500.0, 9000.0)), 0.0, 0.6)
+    return _end_fade(_norm(out))
+
+
+def _rivet(rng: np.random.Generator, freq: float) -> np.ndarray:
+    """A loose brass rivet or hinge plate rattling: a small metal ping."""
+    return _ping(freq, ANVIL_MODES, 0.1, rng.uniform(0.012, 0.025))
+
+
+def _joint_grain(rng: np.random.Generator) -> np.ndarray:
+    """One grain of the puppet's rattle: mostly wood clacks, some brass."""
+    if rng.uniform() < 0.65:
+        return _clack(rng, rng.uniform(900, 2600), rng.uniform(0.005, 0.011))
+    return _rivet(rng, rng.uniform(2200, 4600))
+
+
+def _wire(freq: np.ndarray, max_hz: float = 9000.0) -> np.ndarray:
+    """A taut cable singing: a band-limited saw on a per-sample pitch."""
+    ph = 2 * np.pi * np.cumsum(freq) / SR
+    out = np.zeros(len(freq))
+    for k in range(1, int(max_hz / np.min(freq)) + 1):
+        out += (k * freq < max_hz) * np.sin(k * ph) / k
+    return out
+
+
+def _twang(rng: np.random.Generator, note: str, duration: float, yank: float) -> np.ndarray:
+    """A green cable plucked by a yank: a bright steel-string twang that starts
+    `yank` sharp and settles onto its note."""
+    return _norm(string_pluck(pitch(note), duration, rng, pluck_pos=0.07, rolloff=0.9, inharmonicity=0.0003,
+                              tau_fund=0.45, tau_5k=0.05, bend=yank, bend_tc=0.03, vibrato_cents=0.0,
+                              vibrato_delay=0.0, detune_hz=0.9, pick_noise=0.25, pick_band=(2000.0, 9000.0),
+                              body=PIPA_BODY, body_wet=0.2))
+
+
+def _slack(rng: np.random.Generator, note: str, duration: float, sag: float) -> np.ndarray:
+    """A cable going slack: a twang whose pitch sags by `sag` (a fraction) as
+    the tension goes, wobbling, its brightness dying fast."""
+    t = times(duration)
+    f = pitch(note) * (1 - sag * (1 - np.exp(-t / (duration * 0.35)))) * (1 + 0.02 * np.sin(2 * np.pi * 7 * t))
+    tone = _wire(f, 6000.0) * decay(t, duration * 0.3)
+    tone = fft_band(tone, high=3500.0) + 0.4 * fft_band(tone, low=3500.0) * decay(t, 0.03)
+    tone *= np.clip(t / 0.001, 0, 1)
+    out = _norm(tone)
+    place(out, _norm(click(rng, 0.003, 2000.0, 9000.0)), 0.0, 0.4)
+    return _end_fade(_norm(out))
+
+
+def nian_creak(rng: np.random.Generator) -> np.ndarray:
+    """A pose snap: the wooden joint and its brass hinge creak as the string
+    hauls the limb round, then the limb knocks into its pose and the green
+    cable twangs on A4 (yanked sharp, settling)."""
+    out = silence(0.42)
+    place(out, _creak(rng, 0.16, 55.0, 125.0, LACQUER_MODES), 0.0, 0.6)
+    place(out, _creak(rng, 0.12, 150.0, 95.0, BRASS_MODES, jitter=0.3), 0.02, 0.25)
+    place(out, _clack(rng, 1250.0, 0.014), 0.14, 1.0)
+    place(out, _twang(rng, "A4", 0.28, 0.035), 0.14, 0.55)
+    return out
+
+
+def nian_swipe(rng: np.random.Generator) -> np.ndarray:
+    """Claw swipe: a string twangs as the foreleg is yanked, a whoosh slaps
+    across the arc with the leg's joints clattering all the way, and a hard
+    clack as it locks at the end of the arc."""
+    out = silence(0.5)
+    place(out, _twang(rng, "D5", 0.18, 0.05), 0.0, 0.35)
+    place(out, _creak(rng, 0.07, 120.0, 180.0, LACQUER_MODES), 0.0, 0.35)
+    place(out, _swish(rng, 0.34, 500.0, 3200.0, q=1.8, peak_at=0.55), 0.05, 0.9)
+    _sprinkle(rng, out, 0.08, 0.36, 11, lambda: _joint_grain(rng), 0.45, 0.6)
+    place(out, _clack(rng, 1050.0, 0.016), 0.37, 0.8)
+    return out
+
+
+def nian_stomp(rng: np.random.Generator) -> np.ndarray:
+    """Stomp: a brass foot booms on the wooden stage (a falling thump ringing
+    the boards' low modes, a plank slap on top), and the loose rivets jump and
+    rattle back down, bouncing quicker and quicker."""
+    out = silence(0.9)
+    t = times(0.06)
+    kick = fft_band(noise(rng, len(t)), 60.0, 900.0) * decay(t, 0.008)
+    thump = body_thump(125.0, 46.0, 0.76, 0.17)
+    boards = _convolve(np.concatenate([kick, np.zeros(len(thump) - len(kick))]), _modes_ir(STAGE_MODES))
+    boom = _norm(boards) + 0.9 * _norm(thump)
+    place(out, fft_band(saturate(boom, 3.0), low=40.0), 0.005, 1.0)
+    place(out, _slap(rng, 0.07, 400.0, 4000.0, 0.015), 0.005, 0.8)
+    place(out, _clack(rng, 640.0, 0.02), 0.005, 0.6)
+    for _ in range(6):
+        freq = rng.uniform(2300, 4300)
+        at, gap, gain = 0.03 + rng.uniform(0, 0.04), rng.uniform(0.07, 0.11), rng.uniform(0.38, 0.5)
+        while gap > 0.012 and at < 0.85:
+            place(out, _rivet(rng, freq * rng.uniform(0.99, 1.01)), at, gain)
+            at += gap
+            gap *= 0.7
+            gain *= 0.8
+    return out
+
+
+def nian_horn_charge(rng: np.random.Generator) -> np.ndarray:
+    """Horn charge: three cables zing taut, sliding up D4 -> D5 (A4 -> A5 over
+    them) and trembling, a high scrape on them; then the rushing clatter of the
+    puppet yanked across the stage, its legs galloping in loose clacks."""
+    t = times(1.1)
+    n = len(t)
+    out = np.zeros(n)
+    rise = np.minimum(t / 0.32, 1.0)
+    tremble = 1 + 0.006 * np.sin(2 * np.pi * 23 * t)
+    zing = np.zeros(n)
+    for note, det in (("D4", 0.997), ("D4", 1.004), ("A4", 1.0)):
+        zing += _wire(pitch(note) * det * 2 ** rise * tremble)
+    zing = fft_band(zing, 250.0, 7000.0) * swell(t, 0.3, 1.5, 0.25)
+    place(out, _norm(zing), 0.0, 0.45)
+    scrape = fft_band(noise(rng, n), 3000.0, 8000.0) * _rough(rng, n, 300.0) * swell(t, 0.28, 2.0, 0.12)
+    place(out, _norm(scrape), 0.0, 0.25)
+    rush_centre = 450.0 + 1100.0 * swell(t, 0.55, 1.5, 0.35)
+    rush = svf_bandpass(noise(rng, n), rush_centre, 1.4) * swell(t, 0.5, 2.0, 0.3)
+    place(out, _norm(rush), 0.0, 0.55)
+    at = 0.28
+    while at < 1.0:  # a three-beat gallop of loose leg clacks
+        for k in range(3):
+            g = 0.55 * np.exp(-(at - 0.28) / 0.45) * rng.uniform(0.6, 1.0)
+            place(out, _joint_grain(rng), at + k * 0.032 + rng.uniform(0, 0.006), g)
+        at += rng.uniform(0.13, 0.16)
+    return out
+
+
+def nian_dance(rng: np.random.Generator) -> np.ndarray:
+    """Puppet dance: a clockwork top winding up. A ratchet of wooden clicks
+    speeding up (14 -> 28 a second), a hollow humming drone (D4 and A4)
+    throbbing as it spins, a whoosh at every limb sweep and a rivet ping on
+    each turn; it opens with a twang and a creak."""
+    t = times(1.6)
+    n = len(t)
+    out = np.zeros(n)
+    place(out, _twang(rng, "G4", 0.25, 0.05), 0.0, 0.4)
+    place(out, _creak(rng, 0.12, 80.0, 200.0, LACQUER_MODES), 0.0, 0.4)
+    body = np.clip((t - 0.05) / 0.25, 0, 1) * np.clip((1.6 - t) / 0.35, 0, 1)
+    rate = 14.0 + 14.0 * np.minimum(t / 0.8, 1.0)
+    cycles = np.cumsum(rate) / SR
+    for i in np.flatnonzero(np.diff(np.floor(cycles)) > 0):
+        at = i / SR
+        if 0.05 < at < 1.5:
+            place(out, _clack(rng, rng.uniform(1900, 2500), 0.004), at, 0.35 * body[i])
+    spin = 2 * np.pi * np.cumsum(NIAN_DANCE_SPIN_HZ * (0.6 + 0.4 * np.minimum(t / 0.5, 1.0))) / SR
+    hum = osc(pitch("D4"), n) + 0.6 * osc(pitch("A4"), n) + 0.3 * osc(2 * pitch("A4"), n)
+    place(out, _norm(hum * (0.65 + 0.35 * np.sin(2 * spin)) * body), 0.0, 0.22)
+    sweeps = np.abs(np.sin(spin)) ** 4
+    whoosh = svf_bandpass(noise(rng, n), 800.0 + 1800.0 * sweeps, 1.6) * sweeps * body
+    place(out, _norm(whoosh), 0.0, 0.6)
+    turns = np.flatnonzero(np.diff(np.floor(spin / np.pi)) > 0)
+    for i in turns:
+        if 0.1 < i / SR < 1.45:
+            place(out, _rivet(rng, rng.uniform(2800, 3600)), i / SR, 0.3 * body[i])
+    return out
+
+
+def nian_string_cut(rng: np.random.Generator) -> np.ndarray:
+    """A string is cut: a big taut snap (a crack and the string on D5 whose
+    pitch collapses as the tension goes, its loose end whipping off with a
+    'tsew'), the limb sagging with a groan, then a limp wooden clonk on the
+    stage and two small bounces."""
+    out = silence(0.75)
+    t = times(0.35)
+    f = pitch("D5") * (0.3 + 0.7 * np.exp(-t / 0.045))
+    snap = _wire(f, 10000.0) * decay(t, 0.09) * np.clip(t / 0.0005, 0, 1)
+    snap = fft_band(snap, low=300.0)
+    place(out, _end_fade(_norm(snap)), 0.0, 0.7)
+    place(out, _norm(click(rng, 0.004, 1500.0, 12000.0)), 0.0, 1.0)
+    place(out, _recede(rng, 0.16, 7000.0, 1500.0, q=2.2, attack=0.003, tc=0.04), 0.004, 0.4)
+    place(out, _creak(rng, 0.2, 90.0, 35.0, LACQUER_MODES), 0.1, 0.3)
+    clonk = _norm(wood_tok(255.0, 0.3, 0.045)) + 0.8 * _norm(body_thump(170.0, 85.0, 0.3, 0.05))
+    place(out, _end_fade(_norm(clonk)), 0.32, 0.85)
+    place(out, _clack(rng, 330.0, 0.03), 0.47, 0.35)
+    place(out, _clack(rng, 360.0, 0.025), 0.55, 0.18)
+    return out
+
+
+def nian_flinch(rng: np.random.Generator) -> np.ndarray:
+    """Flinch at a firecracker: one sharp startled jerk (a short creak and a
+    twang springing up D5 -> A5), then every joint rattling at once, wood and
+    brass, dying away."""
+    out = silence(0.7)
+    place(out, _creak(rng, 0.07, 120.0, 260.0, LACQUER_MODES), 0.0, 0.6)
+    place(out, _spring(0.3, [(0.0, pitch("D5")), (0.05, pitch("A5")), (0.3, pitch("G5"))], 17.0, 0.05), 0.0, 0.3)
+    place(out, _clack(rng, 1400.0, 0.012), 0.03, 0.8)
+    _sprinkle(rng, out, 0.04, 0.5, 34, lambda: _joint_grain(rng), 0.6, 0.15)
+    return out
+
+
+def firecracker_light(rng: np.random.Generator) -> np.ndarray:
+    """A bundle is golfed: a club 'tok' on a fat paper bundle (duller than the
+    ball, a crunch of paper) and the fuse catching, a sputtering fizz."""
+    out = silence(0.6)
+    place(out, _norm(wood_tok(pitch("A5"), 0.1, 0.014)), 0.0, 1.0)
+    place(out, _norm(body_thump(260.0, 150.0, 0.08, 0.015)), 0.0, 0.4)
+    t = times(0.05)
+    crunch = fft_band(noise(rng, len(t)), 1500.0, 7000.0) * _rough(rng, len(t), 900.0) * decay(t, 0.012)
+    place(out, _norm(crunch), 0.0, 0.5)
+    t = times(0.55)
+    n = len(t)
+    hiss = fft_band(noise(rng, n), 2000.0, 7000.0) * (0.5 + 0.5 * _rough(rng, n, 70.0))
+    sparks = np.zeros(n)
+    idx = rng.integers(0, n, 80)
+    sparks[idx] = rng.uniform(-1, 1, 80)
+    sparks = fft_band(sparks, 1500.0, 8000.0)
+    fizz = (_norm(hiss) + 0.8 * _norm(sparks)) * np.clip(t / 0.03, 0, 1) * decay(t, 0.35)
+    place(out, _end_fade(_norm(fizz)), 0.03, 0.3)
+    return saturate(out, TOK_DRIVE)
+
+
+def _cracker_pop(rng: np.random.Generator, size: float) -> np.ndarray:
+    """One firecracker going off: a hard crack, a short boom under it and a
+    puff of paper; `size` 0..1."""
+    out = silence(0.16)
+    t = times(0.05)
+    crack = fft_band(noise(rng, len(t)), 1000.0, 6000.0) * decay(t, 0.003 + 0.004 * size)
+    place(out, _norm(crack), 0.0, 1.0)
+    place(out, _norm(body_thump(rng.uniform(170, 230), 75.0, 0.16, 0.015 + 0.02 * size)), 0.0, 0.3 + 0.2 * size)
+    t = times(0.06)
+    paper = fft_band(noise(rng, len(t)), 2000.0, 8000.0) * _rough(rng, len(t), 600.0) * attack_decay(t, 0.004, 0.015)
+    place(out, _norm(paper), 0.004, 0.25)
+    return _end_fade(_norm(out))
+
+
+def firecracker_burst(rng: np.random.Generator) -> np.ndarray:
+    """A bundle goes off: a big first BANG, then a ragged string of cracker
+    pops (22, 25-85 ms apart, a few doubled up), a little punch from
+    saturation and an open-air slap, and paper shreds raining down."""
+    out = silence(1.6)
+    place(out, _cracker_pop(rng, 1.0), 0.0, 1.0)
+    at = 0.06
+    for i in range(CRACKER_POPS - 1):
+        gain = rng.uniform(0.5, 0.95) * (1 - 0.35 * i / CRACKER_POPS)
+        place(out, _cracker_pop(rng, rng.uniform(0.2, 0.8)), at, gain)
+        if rng.uniform() < 0.2:  # two going off at once
+            place(out, _cracker_pop(rng, 0.3), at + rng.uniform(0.008, 0.015), gain * 0.6)
+        at += rng.uniform(*CRACKER_GAP)
+    out = saturate(out, CRACKER_DRIVE)
+    out = reverb(out, rng, length=0.6, time_constant=0.1, wet=0.25, brightness=6000.0)
+    _sprinkle(rng, out, 0.3, 1.45, 30,
+              lambda: _end_fade(fft_band(noise(rng, 900), 2500.0, 9000.0) * decay(times(900 / SR), 0.004)),
+              0.08, 0.6)
+    return out
+
+
+def nian_cable_lash(rng: np.random.Generator) -> np.ndarray:
+    """A cable lash (the AI's): a whoosh rising into an electric whip crack (a
+    hard snap and a bright FM zap falling 4.5 kHz -> 300 Hz), then a digital
+    buzz, a square D3 chopped at 50 Hz and bit-crushed, with static crackle."""
+    out = silence(0.65)
+    place(out, _swish(rng, 0.17, 500.0, 3000.0, q=1.8, peak_at=0.9), 0.0, 0.55)
+    hit = 0.15
+    place(out, _norm(click(rng, 0.003, 1200.0, 14000.0)), hit, 1.0)
+    t = times(0.14)
+    f = 300.0 + 4200.0 * np.exp(-t / 0.03)
+    zap = osc(f + 0.8 * f * osc(f * 1.5, len(t)), len(t)) * decay(t, 0.05) * np.clip(t / 0.0005, 0, 1)
+    place(out, _end_fade(_norm(zap)), hit, 0.55)
+    t = times(0.45)
+    gate = _soft_gate((np.sin(2 * np.pi * 50.0 * t) > -0.2).astype(float), 600.0)
+    buzz = _crush(_beep(pitch("D3"), 0.45, rolloff=1.0, attack=0.001, release=0.05) * gate, 4, 3)
+    buzz = fft_band(buzz, 120.0, 7000.0) * decay(t, 0.13)
+    place(out, _end_fade(_norm(buzz)), hit + 0.005, 0.5)
+    _sprinkle(rng, out, hit + 0.01, 0.55, 16, lambda: _norm(click(rng, 0.002, 3000.0, 12000.0)), 0.3, 0.12)
+    return out
+
+
+def nian_collapse(rng: np.random.Generator) -> np.ndarray:
+    """Defeated: all five cables go slack at once (twangs sagging down from
+    A4 D5 G4 F4 D4), the joints groan, and the puppet falls in a heap: three
+    big hollow clonks and a long clatter of wood and brass settling, a last
+    rivet spinning down to rest."""
+    out = silence(2.2)
+    for i, note in enumerate(CABLE_NOTES):
+        place(out, _slack(rng, note, 0.6, rng.uniform(0.35, 0.5)), i * 0.06, 0.35)
+    place(out, _creak(rng, 0.55, 70.0, 22.0, LACQUER_MODES), 0.05, 0.4)
+    for at, freq, gain in ((0.32, 210.0, 1.0), (0.58, 240.0, 0.8), (0.9, 190.0, 0.85)):
+        clonk = _norm(wood_tok(freq, 0.35, 0.05)) + 0.9 * _norm(body_thump(150.0, 60.0, 0.35, 0.07))
+        place(out, _end_fade(_norm(saturate(clonk, 1.6))), at, gain)
+    for at in np.sort(0.3 + rng.exponential(0.45, 70)):
+        if at < 1.7:
+            place(out, _joint_grain(rng), at, 0.5 * np.exp(-(at - 0.3) / 0.9) * rng.uniform(0.4, 1.0))
+    at, gap = 1.45, 0.09
+    while gap > 0.008:  # a rivet spinning down flat
+        place(out, _rivet(rng, 3900.0), at, 0.12)
+        at += gap
+        gap *= 0.8
+    return out
+
+
+def nian_eye(rng: np.random.Generator) -> np.ndarray:
+    """The handover to LAO-9000: a deep digital swell (a crushed square chord
+    D2 A2 D3, opening from a dull rumble to bright), the eye opening (a square
+    glide up D4 -> D6), then the AI's terminal: the Enter key, its start-up
+    chime pair (D6 and A6, the reboot's chime voice) and the cursor blinking
+    on D7."""
+    t = times(3.0)
+    n = len(t)
+    out = np.zeros(n)
+    chord = np.zeros(n)
+    for note, det in (("D3", 0.995), ("D3", 1.005), ("A3", 1.0), ("D4", 0.998)):
+        chord += _beep(pitch(note) / 2 * det, 3.0, rolloff=1.0, attack=0.3, release=0.6)
+    opening = swell(t, 1.4, 2.0, 0.7)
+    bright = fft_band(chord, high=2500.0)
+    dull = fft_band(chord, high=220.0)
+    swell_layer = dull * (1 - opening) * swell(t, 1.0, 1.5, 1.2) + bright * opening
+    swell_layer += 0.35 * _crush(bright, 5, 3) * opening
+    place(out, _norm(swell_layer) * np.clip(t / 0.5, 0, 1), 0.0, 0.55)
+    tg = times(0.4)
+    glide = _beep(sweep(pitch("D4"), pitch("D6"), len(tg)), 0.4, rolloff=1.3, attack=0.02, release=0.1)
+    place(out, _norm(_crush(glide, 6, 2)), 1.05, 0.25)
+    place(out, _key_clack(rng, weight=0.9, cap_hz=1700.0, bottom_hz=330.0, upstroke=0.05), 1.48, 0.7)
+    place(out, _ui_chime(pitch("D6"), 1.2, 0.4, glass=0.15), 1.52, 0.42)
+    place(out, _ui_chime(pitch("A6"), 1.2, 0.35, glass=0.15), 1.56, 0.36)
+    for at in (2.0, 2.45):
+        place(out, _beep(pitch("D7"), 0.03, rolloff=1.6, release=0.01), at, 0.12)
+    return reverb(out, rng, length=1.2, time_constant=0.35, wet=0.3)
+
+
+NIAN_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
+    "nian_creak": (nian_creak, 0.06),
+    "nian_swipe": (nian_swipe, 0.06),
+    "nian_stomp": (nian_stomp, 0.15),
+    "nian_horn_charge": (nian_horn_charge, 0.15),
+    "nian_dance": (nian_dance, 0.2),
+    "nian_string_cut": (nian_string_cut, 0.15),
+    "nian_flinch": (nian_flinch, 0.1),
+    "firecracker_light": (firecracker_light, 0.08),
+    "firecracker_burst": (firecracker_burst, 0.2),
+    "nian_cable_lash": (nian_cable_lash, 0.1),
+    "nian_collapse": (nian_collapse, 0.3),
+    "nian_eye": (nian_eye, 0.4),
+}
+
+
 EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "projectile_panda": (projectile_panda, 0.035),
     "projectile_bear": (projectile_bear, 0.035),
@@ -3461,6 +3843,7 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
 EFFECTS.update(COMBO_EFFECTS)
 EFFECTS.update(AI_EFFECTS)
 EFFECTS.update(UNICORN_EFFECTS)
+EFFECTS.update(NIAN_EFFECTS)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
 for _i in range(HIT_NOTE_COUNT):
@@ -3503,6 +3886,10 @@ def soft_limit(x: np.ndarray, ceiling: float, knee: float) -> np.ndarray:
 # that, a crack or a click, lands a little under the target instead).
 AI_LOUDNESS_DB = -16.0
 AI_MAX_LIMIT_DB = 4.0
+# The Marionette Nian's cues and its arena's firecrackers are levelled the same
+# way, so the Boss Rush sits together; a few are set a little off the target.
+BOSS_LEVELLED_PREFIXES = ("ai_", "nian_", "firecracker_")
+BOSS_LOUDNESS_OFFSET_DB: dict[str, float] = {"firecracker_burst": 2.0}  # cartoon-loud, like `parry`
 
 
 def window_loudness_db(x: np.ndarray, window: float = LOUDNESS_WINDOW) -> float:
@@ -3524,8 +3911,9 @@ def render(name: str) -> np.ndarray:
         else:
             x = np.stack([fade(x[:, c], 0.003, fade_out) for c in range(x.shape[1])], axis=1)
     ceiling = 10 ** (PEAK_DBFS / 20)
-    if name.startswith("ai_"):
-        gain = min(10 ** ((AI_LOUDNESS_DB - window_loudness_db(x)) / 20),
+    if name.startswith(BOSS_LEVELLED_PREFIXES):
+        target = AI_LOUDNESS_DB + BOSS_LOUDNESS_OFFSET_DB.get(name, 0.0)
+        gain = min(10 ** ((target - window_loudness_db(x)) / 20),
                    ceiling / np.max(np.abs(x)) * 10 ** (AI_MAX_LIMIT_DB / 20))
         return soft_limit(x * gain, ceiling, LIMIT_KNEE)
     if name.startswith(LEVELLED_PREFIXES):
