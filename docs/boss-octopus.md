@@ -61,3 +61,40 @@ Rung 2 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 ## Bots
 
 Bots should stand on the high side during a heave, swing at a bare tentacle, and sometimes try a Club clash (with a bot-skill-dependent timing error).
+
+## Round 2: after the first playtest (2026-12-11)
+
+The user played the preview and found two problems: it wasn't clear that the Club clash is how you win, the timing was too hard, and the fight felt barebones and empty. Their decisions:
+
+### Teaching the Club clash (all four)
+
+- **Strikes bounce off.** A strike on an armed tentacle or on the head outside an opening makes a dull `octopus_tink`, a "BLOCKED" pop-up where it hit, and (rate-limited) a Taunt such as "Tsk. Meet my swing, amateur." It still does its tiny damage.
+- **A glowing target on the club.** While a tentacle swings, its club glows and pulses, so it is obviously the thing to hit.
+- **The lesson swing.** The fight's first swing has a slower Telegraph (`OCTOPUS_LESSON_SLOW`, about 1.6×) and a big HUD prompt: "CLASH IT! Swing as his club lands". The prompt comes back if the team hasn't clashed in `OCTOPUS_LESSON_REPEAT` swings.
+- **A Taunt strip like the AI's.** See "Taunts" below.
+
+### Easier timing (all four)
+
+- **A shrinking timing ring.** It closes in on the club's landing spot during the swing and meets the club exactly at the landing, turning gold inside the window. It's drawn by the client from the sim's swing timing; nothing new is needed in the sim.
+- **A wider window:** `OCTOPUS_CLASH_WINDOW` from ±0.15 s to ±0.3 s.
+- **No charge needed.** Any Swing that reaches the swinging club in the window clashes and knocks the club loose. A **charged** Swing (at least the old 0.6) also Stuns the octopus (the big clash).
+- **Parry also clashes.** A Parry whose window covers the landing, by a fighter within reach of the club, knocks the club loose. It's a small clash with no Stun.
+- Two clashers on one swing still double the Stun.
+
+### Filling the fight (all four)
+
+- **Caddy crabs** (replace the timed re-grip). When a tentacle is bare and a spare is in the bag, a small crab scuttles out of the caddy bag carrying a club. It runs along the deck, near the rail, to that tentacle, and when it arrives the tentacle re-grips. A crab is a light strike target: any strike knocks it far (overboard is likely), so the club is lost with it. In Rage, two crabs come at once. It's plain sim state, in a fixed pool (ADR 0015 style). Bots chase crabs. Events: `octopus_crab_out`, `octopus_crab_hit`, `octopus_crab_overboard`, `octopus_crab_delivered`.
+- **"Fore!" tee shots** (back nine on). It tees up a barrel at the stern, waggles (the Telegraph: a lane marked across the deck) and drives it along the lane. The barrel hits fighters in its path like the boar's charge. A fighter's Swing on a barrel in flight or rolling **golfs it back**: it flies at the octopus's face for damage and a short daze. That's a second way to hurt it, and it uses the game's golf. In Rage it drives two or three at once in a fan. Events: `octopus_tee_up`, `octopus_fore`, `octopus_barrel_hit` (a fighter), `octopus_barrel_returned`, `octopus_barrel_smash` (it hits the face), `octopus_barrel_overboard`.
+- **Front nine / back nine** (real phases). Below `OCTOPUS_BACK_NINE_AT` (0.6) health there's an **Interlude**, as for the Giant AI: a short pause in which it changes clubs, taunts "Back nine. Now we play properly.", and the deck changes. **Cargo crates** come loose and slide downhill in every heave, as solid moving obstacles that shove fighters (the arena's work). Tee shots start. Rage stays below 30%. Events: `octopus_back_nine`.
+- **Ship life and juice** (client-only and cosmetic, except as noted). Gulls circle and scatter at big hits. Waves crash over the low rail in a heave, and spray on the deck. Lanterns swing with the tilt. A few frightened sailors cower behind the mast and the crates, flee from swings and cheer when it's Stunned; they are decoration, never targets. **Clash juice:** a brief hit-stop and slow-mo, a white flash, camera shake and the monocle popping off.
+
+### Taunts (text only, no voice)
+
+The octopus has a Taunt strip like the Giant AI's (glossary **Taunt**). The simulation picks the line so everyone sees the same one, styled as a posh, prim golf pro (serif font, not a terminal). Lines go with: the fight start, practice swings (occasionally), a BLOCKED strike, a clash ("I SAY!"), a sever, a heave, ink, a crab delivered or knocked overboard, a tee shot, a barrel golfed back at it, the back nine, Rage, a Ring-out, the team's last Stock, low health, its defeat and the team's defeat. Write about 3 lines per occasion, dry and snobbish ("Your grip is an affront to the game.", "One does not *hack* at a ball.").
+
+### Who builds what (round 2)
+
+- **`boss-builder`** (branch `octopus-v2`): the new clash rules, the teaching (bounce-off, BLOCKED, the lesson swing and prompt), the timing ring and club glow, the Taunts, caddy crabs, tee shots and barrels, the back nine and its Interlude, clash juice, bots, tests and glossary terms (Caddy crab, Tee shot, Back nine).
+- **`arena-builder`** (branch `junk-v2`): the cargo crates as part of `JunkDeck`. They are dormant in the front nine; the Boss calls `JunkDeck.loose_crates()` at the back nine; they then slide with the tilt, are solid, shove fighters and get stuck against the mast and rail. Also the ship life (gulls, waves over the low rail, lanterns swinging with the tilt, the cowering sailors).
+- **`modeler`** (branch `model-octopus-v2`): the caddy crab (clips `Scuttle`, `Carry`, `Launched`, `Deliver`), a barrel and a golf tee, a cargo crate, a sailor (clips `Cower`, `Flee`, `Cheer`), a gull (`Fly`, `Scatter`) and a ship lantern, all in `assets/bosses/octopus_props/` or `assets/arenas/junk_deck/`.
+- **`sound-effects-master`** (branch `sfx-octopus-v2`): `octopus_tink`, the crab sounds, the tee-shot sounds, `octopus_back_nine` (a stinger), crate slide and thud, gulls, wave crash, `octopus_clash_ring` (a tiny tick as the timing ring closes) and the sailors' "cheer" murmur.
