@@ -293,6 +293,101 @@ func _heave_on_schedule(m: MatchSim, i: int) -> void:
 		deck.heave(JunkDeck.grip_dir((i / 150) % JunkDeck.grip_count()), 1.0)
 
 
+## The Sea of Clouds (CloudSea), the dragon's arena: a Boss Rush on it with
+## bots, clouds puffed and a bridge laid and cleared on a schedule (as the
+## dragon would), run on two simulations and through a save and restore taken
+## while fighters ride a drifting cloud.
+func test_determinism_cloud_sea() -> void:
+	print("rollback: the Sea of Clouds' drifting clouds, riders, puffs and bridge are the same on every peer and restore mid-ride")
+	var animals := ["panda", "rabbit", "duck", "rhino"]
+	var entries: Array = []
+	for k in 4:
+		entries.append({"id": k + 1, "animal": animals[k]})
+	var sims: Array[MatchSim] = []
+	for n in 2:
+		var m := MatchSim.new()
+		m.setup(entries, "", false, false, 91, false, 3, false, false, "dragon")
+		m.sim.boss.max_health = 1.0e9
+		m.sim.boss.health = 1.0e9
+		sims.append(m)
+	var a := sims[0]
+	var brains := brains_for(a, 13)
+	var save_at := 30 * int(Rules.COUNTDOWN + 3.0) + 10
+	var saved: Array = []
+	var after_save: Array[int] = []
+	var replay: Array[Dictionary] = []
+	var differ := 0
+	var rode := 0
+	var bridged_at_save := false
+	for i in save_at + 900:
+		if a.finished:
+			break
+		var inp := bot_inputs(a, brains)
+		if i >= save_at:
+			inp[1] = 0  # fighter 1 stands still from here: a rider
+		if i == save_at:
+			# One fighter onto a drifting cloud, so the save is taken mid-ride.
+			for m: MatchSim in sims:
+				_put_on_cloud(m)
+		for m: MatchSim in sims:
+			_clouds_on_schedule(m, i)
+		if i == save_at:
+			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			bridged_at_save = (a.sim.hazard as CloudSea).has_bridge()
+		for m: MatchSim in sims:
+			m.step(frames_of(inp))
+		if sum_of(a) != sum_of(sims[1]):
+			differ += 1
+		var sea := a.sim.hazard as CloudSea
+		for id: int in a.sim.fighters:
+			var f := a.sim.fighters[id] as Fighter
+			if f.is_in() and sea.cloud_under(Vector2(f.pos.x, f.pos.z)) >= 1:
+				rode += 1
+		if i >= save_at and i < save_at + 300:
+			replay.append(inp)
+			after_save.append(sum_of(a))
+	var restored_ok := true
+	var c := SimState.restore(saved) as MatchSim
+	for i in replay.size():
+		_clouds_on_schedule(c, save_at + i)
+		c.step(frames_of(replay[i]))
+		if sum_of(c) != after_save[i]:
+			restored_ok = false
+	t.check(a.sim.hazard is CloudSea and rode > 30, "fighters really rode drifting clouds (%d fighter-ticks)" % rode)
+	t.check(differ == 0, "checksums never differ (%d did)" % differ)
+	t.check(bridged_at_save and restored_ok,
+		"restored mid-ride with a bridge laid, it carries on exactly like the original")
+	t.done()
+
+
+## Puts fighter 1 in the middle of the drifting cloud furthest out, as if it
+## had walked there.
+func _put_on_cloud(m: MatchSim) -> void:
+	var sea := m.sim.hazard as CloudSea
+	var c := sea.cloud_center(1)
+	for k in range(2, CloudSea.drifting_cloud_count() + 1):
+		if sea.cloud_center(k).length() - sea.cloud_radius(k) > c.length() - sea.cloud_radius(1):
+			c = sea.cloud_center(k)
+	(m.sim.fighters[1] as Fighter).pos = Vector3(c.x, 0.0, c.y)
+
+
+## The dragon's part: a Cloud puff now and then, and its body laid from the
+## main floor's rim out to drifting cloud 2 for a while, then lifted.
+func _clouds_on_schedule(m: MatchSim, i: int) -> void:
+	var sea := m.sim.hazard as CloudSea
+	if sea == null:
+		return
+	if i % 240 == 200:
+		var k := 1 + (i / 240) % CloudSea.drifting_cloud_count()
+		sea.puff_cloud(k, sea.cloud_center(k))
+	if i % 300 >= 120 and i % 300 < 260:
+		var c := sea.cloud_center(2)
+		var pts: Array[Vector2] = [c.normalized() * (m.sim.arena_radius - 1.0), c]
+		sea.set_bridge(pts, 2.2)
+	elif sea.has_bridge():
+		sea.clear_bridge()
+
+
 ## Boss Rush's ladder (ADR 0017): the rung change happens inside the
 ## simulation (MatchSim carries the team Stock pool, the between-rungs screen
 ## and its votes, then the next Boss's Round), so it must be as deterministic
