@@ -131,7 +131,7 @@ Every Arena track has a layer `<arena>_sd.ogg`, exactly as long, built on the sa
 
 **Buses:** every sound effect plays on the `SFX` audio bus and every voice (`assets/audio/voice/`) on `Voice`; music plays on `Music`. All three send to `Master`. The buses are in `default_bus_layout.tres` (and `GameSettings.ensure_buses()` makes any that are missing); the Settings' volume sliders set them.
 
-Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Most files peak at -1 dBFS. The hit notes and projectile casts use a -14.5 dB weighted RMS target followed by soft limiting at -1 dBFS, and the Giant AI's cues (`ai_*`) a -16 dB target on their loudest 0.3 s (see [LAO-9000](#lao-9000-the-giant-ai)). The script prints an analysis table and a pitch check of every hit note against the scale. A few effects reuse helpers from `make_voice.py` (formant voice, temple gong, wind chimes).
+Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Most files peak at -1 dBFS. The hit notes and projectile casts use a -14.5 dB weighted RMS target followed by soft limiting at -1 dBFS, and the Bosses' cues (the Giant AI's `ai_*`, the Giant Octopus's `octopus_*`) a -16 dB target on their loudest 0.3 s (see [LAO-9000](#lao-9000-the-giant-ai)). The script prints an analysis table and a pitch check of every hit note against the scale. A few effects reuse helpers from `make_voice.py` (formant voice, temple gong, wind chimes).
 
 **Twist stingers** (`twist_<id>`, one per Twist in `Rules.TWISTS`) play as the Twist's title pops up, instead of the generic `twist.wav`. Like the other stingers they peak at -1 dBFS and start and end on a zero sample; on the gated K-weighted meter used for the victory jingles they sit with `twist` (-12.2) and `round_win` (-12.5): peach -11.6, coconuts -12.7, gong -11.4, quake -15.0 (kept lower on purpose). Play them non-positional at 0 dB and duck the Round music about 4 dB under them, as for `twist`.
 
@@ -320,6 +320,31 @@ python3 tools/audio/make_sfx.py $(python3 tools/audio/make_sfx.py --list | grep 
 | `ai_shutdown.wav` | `shutdown`: it is beaten and powers down | 3.0 s | A relay clunk, the start-up chimes in reverse (D6 C6 A5 F5 D5), the fans winding down, a CRT's 15.7 kHz whine (with 7.9 kHz under it) fading, then at 2.1 s the tube collapsing: a "thoomp" and a crackle of static discharge. 0 dB |
 | `ai_tile_delete.wav` | `tile_delete`: a floor tile is deleted | 0.7 s | A digital crumble: a bit-crushed crunch and a cascade of tiny square blips tumbling down the key from D7 to D4, ever quieter. -4 dB, pitch ±4% |
 | `ai_firewall.wav` | `firewall`: a firewall rises | 1.2 s | A rising energy barrier: a chorused saw humming up D3 → D5 over 0.7 s, crackling energy around it, settling in a shimmer of D5 and A5. -3 dB |
+
+### Master Eight-Iron, the Giant Octopus
+
+The Giant Octopus's fight (Boss Rush rung 2, `docs/boss-octopus.md`) sounds like a snobbish golf pro on a wet wooden ship: club whooshes and clangs, suckers squelching, deck planks, hull and rigging creaking, the sea. The tuned parts sit on D minor pentatonic: the clash's club heads (D6, A6) and its shimmer (D7, A7, C8), the stretching tentacle (G5 to D6), the dizzy bubbles (D6-C7) and the last plop (D4). Rendered by `make_sfx.py` (`octopus_*`, mono, so Godot can place them on the octopus or the tentacle); render them all with:
+
+```sh
+python3 tools/audio/make_sfx.py $(python3 tools/audio/make_sfx.py --list | grep '^octopus_')
+```
+
+**Levels:** matched by loudness like the Giant AI's cues (`BOSS_PREFIXES` in the script): the loudest 0.3 s of each measures -16 dB weighted RMS (the `wloud` column), soft-limited at -1 dBFS with at most 4 dB of limiting. The peaky ones land a little under that: `octopus_club_land` -18.4, `octopus_regrip` -19.1, `octopus_ink` -17.5. Peaks are -1.1 to -3.1 dBFS. Fades in 3 ms, out 40-300 ms, and every file starts and ends on a zero sample. None of them loops.
+
+**Playback:** each file is named after the sim event that plays it (the contract in `docs/boss-octopus.md`), and the client plays it when that event arrives (the boss-builder wires them; a missing file is skipped). Suggested levels are below; play `octopus_clash` loudest, since it is the reward.
+
+| File | Event: when it plays | Length | How it is built; suggested playback |
+|---|---|---|---|
+| `octopus_practice.wav` | `octopus_practice`: the practice swing, its club swing's Telegraph | 0.62 s | Two fussy practice whooshes (band-passed noise sweeping 0.5-2.6 kHz, then a quicker 0.7-3.4 kHz) and at 0.44 s a "tsk" (a tongue click) with a little sucker squelch. -3 dB, at the tentacle |
+| `octopus_swing.wav` | `octopus_swing`: the big swing sweeps across its arc | 0.62 s | A heavy wet whoosh: a low body and a bright crest gliding 250 Hz to 2.6 kHz and back, peaking at 0.3 s, the mass of it going by (a 110 Hz thump), spray droplets flying off and a squelch at the end. 0 dB, pitch ±3% (it swings two tentacles at once in its Rage) |
+| `octopus_clash.wav` | `octopus_clash`: a fighter's charged Swing wins a Club clash | 1.6 s | The reward: a huge CLANG (a crack, a steel slap, a 320 → 120 Hz thump, two inharmonic club heads on D6 and A6), saturated, then the ring-out shimmer of bells on D7, A7 and C8 beating slowly and fading over a second, with the knocked-away club whirling off. +2 dB, non-positional or at the tentacle |
+| `octopus_club_land.wav` | `octopus_club_land`: the knocked-away club lands on the deck | 0.7 s | A club clattering onto planks: four bounces, ever quicker and lower (0, 0.16, 0.27, 0.34 s), each a knock rung through the deck boards (modes 190-1350 Hz) with the steel head tinking on G6 and C7, then a short skid. -4 dB, at the club, pitch ±4% |
+| `octopus_sever.wav` | `octopus_sever`: a bare tentacle is severed | 0.95 s | Cartoon, never gory: a rubber band stretched until it squeaks up G5 → D6, a SNAP with a "thwup" falling 1.4 kHz → 220 Hz and a wobbly boing, then at 0.5 s a splash into the sea with droplets. 0 dB |
+| `octopus_heave.wav` | `octopus_heave`: it pulls a rail down (the deck tilt starts) | 2.2 s | Hull timbers groaning (stick-slip creaks at 18-70 jerks a second rung through the hull's 95-1100 Hz modes), four rigging squeaks (160-300 Hz creaks through a rope block), the sea sloshing along the side in two swells with plips, and a low 70 → 45 Hz shift of the ship's weight. -2 dB, at the low rail |
+| `octopus_ink.wav` | `octopus_ink`: it squirts the ink fairway ("the rough") | 0.72 s | A spluttering squirt (a jet rising 0.9 → 2.8 kHz, gated 24 times a second) over the siphon's squelch, then at 0.24 s a broad wet SPLAT with a thump and drips. -2 dB, at the ink line's start |
+| `octopus_regrip.wav` | `octopus_regrip`: a bare tentacle takes a fresh club from the caddy bag | 0.85 s | Clubs rattling in the bag (steel tinks A6-D7 and shaft knocks, muffled by the bag), then at 0.55 s a suction POP (a sine 260 → 1100 Hz) as the suckers close on the grip. -3 dB, at the bag |
+| `octopus_stunned.wav` | `octopus_stunned`: all four tentacles are severed or bare, and its head flops onto the deck | 1.9 s | A heavy wet thud on the planks (deck knock, 130 → 50 Hz thump, slap, squelch) and a little bounce, then from 0.4 s nine dizzy bubbles circling D6 F6 A6 G6 C7 A6 F6 G6 D6 with a woozy 7 Hz wobble, in a small room. 0 dB |
+| `octopus_defeated.wav` | `octopus_defeated`: beaten, it slides back into the sea | 3.0 s | A long sliding squelch of suckers letting go of the rail (wet pops, a squeak of the rail), a big plunge at 0.85 s, then a long sinking gurgle: bubbles ever lower (1.3 kHz down to about 250 Hz) and sparser over a low burble, and one last plop on D4 at 2.72 s. 0 dB, non-positional |
 
 ### Pick calls
 
