@@ -45,12 +45,19 @@ const WALL_LINES := ["Segmentation fault (core dumped)", "npm WARN deprecated ev
 	"git push --force (again)"]
 ## Its pop-up ads: [headline, small print, background, ink].
 const ADS := [
-	["HOT SINGLE SERVERS\nIN YOUR AREA", "click to meet them", Color("ff5fa2"), Color("2a0614")],
-	["DOWNLOAD MORE RAM\nFREE!!!", "100% legit", Color("ffd43a"), Color("2b1d00")],
-	["YOU WON A FREE\nDUMPLING!", "claim within 0.5 s", Color("6ef0ff"), Color("00222b")],
-	["1 WEIRD TRICK\nTO PARRY", "masters hate it", Color("b388ff"), Color("170033")],
-	["CLOUD STORAGE\n99% OFF", "your floor not included", Color("9dff6a"), Color("102b00")],
-	["LAO PREMIUM\nNO MORE ADS*", "*more ads", Color("ff9a3c"), Color("2b1100")],
+	# The headline and small print are translated where shown (their lines are marked).
+	["HOT SINGLE SERVERS\nIN YOUR AREA", "click to meet them",  # l10n
+		Color("ff5fa2"), Color("2a0614")],
+	["DOWNLOAD MORE RAM\nFREE!!!", "100% legit",  # l10n
+		Color("ffd43a"), Color("2b1d00")],
+	["YOU WON A FREE\nDUMPLING!", "claim within 0.5 s",  # l10n
+		Color("6ef0ff"), Color("00222b")],
+	["1 WEIRD TRICK\nTO PARRY", "masters hate it",  # l10n
+		Color("b388ff"), Color("170033")],
+	["CLOUD STORAGE\n99% OFF", "your floor not included",  # l10n
+		Color("9dff6a"), Color("102b00")],
+	["LAO PREMIUM\nNO MORE ADS*", "*more ads",  # l10n
+		Color("ff9a3c"), Color("2b1100")],
 ]
 const AD_Y := 3.3  ## how high its ads float (m), over the fighters' heads
 const GLYPH_COL := Color(1.0, 0.86, 0.28)
@@ -336,19 +343,19 @@ func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, s: 
 			col = AiScreen.ANGRY if AiBoss.is_big(pattern) else AiScreen.PHOSPHOR
 			_ai.set_prompt(cmd, cmd.length())
 		AiBoss.Act.OVERHEAT:
-			text = "SYSTEM OVERHEATED: STRIKE NOW!"
+			text = tr("SYSTEM OVERHEATED: STRIKE NOW!")
 			col = Color(1.0, 0.85, 0.3)
 		AiBoss.Act.POWER_OUT:
-			text = "POWER LOST: STRIKE NOW!"
+			text = tr("POWER LOST: STRIKE NOW!")
 			col = Color(1.0, 0.85, 0.3)
 		AiBoss.Act.REBOOT:
-			text = "rebooting..."
+			text = tr("rebooting...")
 		AiBoss.Act.DEFEATED:
 			text = "> shutdown -h now"
 		AiBoss.Act.INTERLUDE:
 			# Its phase Taunt, typed out on its screens and above it.
 			var said: Array = s[19]
-			var line := Rules.ai_taunt_text(String(said[0]), int(said[1]), String(said[2]), 0)
+			var line := L10n.ai_taunt_text(String(said[0]), int(said[1]), String(said[2]), 0)
 			var n := clampi(int(act_time * Rules.AI_TAUNT_CPS), 0, line.length())
 			text = line.substr(0, n) + ("_" if n < line.length() or int(_time * 4.0) % 2 == 0 else " ")
 			col = Color(1.0, 0.9, 0.45)
@@ -356,7 +363,8 @@ func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, s: 
 		_:
 			_ai.set_prompt("", 0)
 	if float(s[25]) > 0.0 and act != AiBoss.Act.POWER_OUT and act != AiBoss.Act.DEFEATED:
-		text = "PANIC %02d  ·  " % ceili(float(s[25])) + (text if act in [AiBoss.Act.TELEGRAPH, AiBoss.Act.FIRE] else "FINISH IT!")
+		text = tr("PANIC %02d  ·  %s") % [ceili(float(s[25])),
+			text if act in [AiBoss.Act.TELEGRAPH, AiBoss.Act.FIRE] else tr("FINISH IT!")]
 		col = Color(1.0, 0.85, 0.3) if int(_time * 4.0) % 2 == 0 else Color(0.6, 0.75, 1.0)
 	_prompt.text = text
 	_prompt.modulate = col
@@ -367,7 +375,7 @@ func _type_prompt(act: int, act_time: float, pattern: int, telegraph: float, s: 
 ## screens going dark one by one with a click each, smoke from its roof.
 func _shutdown(t: float, s: Array) -> void:
 	var said: Array = s[19]
-	var words := Rules.ai_taunt_text(String(said[0]), int(said[1]), String(said[2]), 0) if String(said[0]) == "defeat" else ""
+	var words := L10n.ai_taunt_text(String(said[0]), int(said[1]), String(said[2]), 0) if String(said[0]) == "defeat" else ""
 	_ai.set_shutdown(t, words)
 	var dark := 0
 	for c in Rules.AI_SCREEN_COLS:
@@ -584,10 +592,10 @@ func _lock_prompts(s: Array, act: int) -> void:
 			# Shot j goes to targets[j % size], so this fighter has had fired / size, plus one if k < fired % size.
 			var had := fired / targets.size() + (1 if k < fired % targets.size() else 0)
 			var left := int(coming[who]) + maxi(0, each - had)
-			text = ("PARRY!" if eta < 1.1 else ">_") + (" x%d" % left if left > 1 else "")
+			text = (tr("PARRY!") if eta < 1.1 else ">_") + (" x%d" % left if left > 1 else "")
 			col = Color(1.0, 0.95, 0.4) if eta < 0.5 else LOCK_COL
 		elif act == AiBoss.Act.TELEGRAPH and each > 1:
-			text = "LOCK x%d" % each
+			text = tr("LOCK x%d") % each
 		else:
 			continue
 		while _lock_labels.size() <= used:
@@ -900,13 +908,13 @@ func _make_ad(art: int) -> Node3D:
 	var lx := _flat_label("X", 64, Color.WHITE)
 	lx.position = corner + Vector3(0, 0.08, 0)
 	tilt.add_child(lx)
-	var title := _flat_label("Advertisement", 22, Color.WHITE)
+	var title := _flat_label(tr("Advertisement"), 22, Color.WHITE)
 	title.position = Vector3(-size.x * 0.5 + 1.2, 0.09, -size.y * 0.5 + 0.3)
 	tilt.add_child(title)
-	var head := _flat_label(String(a[0]), 40, a[3])
+	var head := _flat_label(tr(String(a[0])), 40, a[3])
 	head.position = Vector3(0, 0.06, 0.1)
 	tilt.add_child(head)
-	var small := _flat_label(String(a[1]), 24, Color(a[3], 0.8))
+	var small := _flat_label(tr(String(a[1])), 24, Color(a[3], 0.8))
 	small.position = Vector3(0, 0.06, size.y * 0.5 - 0.45)
 	tilt.add_child(small)
 	# A thin line from its [X] down to the ring on the floor.

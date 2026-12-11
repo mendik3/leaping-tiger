@@ -98,7 +98,7 @@ static func label_on(dev: int, action: String) -> String:
 	match action:
 		"move":
 			if pad:
-				return "Left stick"
+				return L10n.t("Left stick")
 			var keys := PackedStringArray()
 			for a: String in ["move_up", "move_left", "move_down", "move_right"]:
 				keys.append(_first(b, dev, a))
@@ -107,7 +107,7 @@ static func label_on(dev: int, action: String) -> String:
 				short = short and k.length() == 1
 			return ("" if short else " ").join(keys)
 		"aim":
-			return "Right stick" if pad else "Mouse"
+			return L10n.t("Right stick") if pad else L10n.t("Mouse")
 		"accept":
 			return InputBindings.label(InputBindings.pad_button(JOY_BUTTON_A), pad_style) if pad else "Enter"
 		"back":

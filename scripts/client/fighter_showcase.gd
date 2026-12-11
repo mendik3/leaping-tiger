@@ -20,6 +20,7 @@ const BASE_YAW := 0.42  ## a three-quarter view
 const SWAY := 0.32  ## the slow turntable sway (rad)
 const PUFF_TIME := 0.55
 const STATS := [["Speed", "speed"], ["Weight", "weight"], ["Reach", "reach"]]
+const _STAT_KEYS: Array[String] = ["Speed", "Weight", "Reach"]  # l10n
 const ARCH_GLYPH := {"heavy": "重", "medium": "中", "light": "轻"}
 
 var capture_px := Vector2i.ZERO  ## --select-gallery: render at this size, whatever the window
@@ -388,16 +389,16 @@ func _on_stage_input(event: InputEvent) -> void:
 func _fill_text() -> void:
 	var a := Rules.animal(_animal)
 	var s := Rules.signature(_animal)
-	_name.text = Rules.title_of(_animal)
+	_name.text = L10n.fighter_title(_animal)
 	_name.add_theme_font_size_override("font_size", UiStyle.fit_size(UiStyle.display_font(), _name.text, 30, STAGE.x - 10, 18))
-	_tagline.text = "“%s”" % Rules.tagline_of(_animal)
-	_sub.text = "%s  ·  %s  ·  %s" % [_animal.capitalize(), Rules.archetype_of(_animal).capitalize(),
-		String(a["club"]).capitalize().replace("_", " ")]
+	_tagline.text = "“%s”" % tr(Rules.tagline_of(_animal))
+	_sub.text = "%s  ·  %s  ·  %s" % [FighterCard.species(_animal), FighterCard.archetype_title(_animal),
+		FighterCard.club_title(_animal)]
 	_sig_icon.animal = _animal
-	_sig_name.text = String(s.get("name", ""))
-	var about := String(s.get("about", ""))
+	_sig_name.text = tr(String(s.get("name", "")))
+	var about := tr(String(s.get("about", "")))
 	_sig_about.text = about.left(1).to_upper() + about.substr(1) + "."
-	_trait.text = "Trait: %s" % String(a["trait"])
+	_trait.text = tr("Trait: %s") % tr(String(a["trait"]))
 	_stats.queue_redraw()
 
 
@@ -488,7 +489,7 @@ func _draw_stage() -> void:
 			-6.0, 0.85)
 		if _mine:
 			var dark := bool(ElementStage.style(_animal).get("dark", false)) and k > 0.5
-			_stage.draw_string(UiStyle.body_font(), Vector2(14, 26), "YOUR FIGHTER", HORIZONTAL_ALIGNMENT_LEFT,
+			_stage.draw_string(UiStyle.body_font(), Vector2(14, 26), tr("YOUR FIGHTER"), HORIZONTAL_ALIGNMENT_LEFT,
 				-1, 12, Color(UiStyle.CREAM, 0.8) if dark else Color(UiStyle.INK, 0.55))
 
 
@@ -548,7 +549,7 @@ func _draw_stats() -> void:
 	var font := UiStyle.body_font()
 	for i in STATS.size():
 		var cx := col_w * (i + 0.5)
-		UiStyle.draw_centred(_stats, font, Vector2(cx, 8), String(STATS[i][0]).to_upper(), 11, Color(UiStyle.INK, 0.6))
+		UiStyle.draw_centred(_stats, font, Vector2(cx, 8), tr(String(STATS[i][0])).to_upper(), 11, Color(UiStyle.INK, 0.6))
 		var n := pips(_animal, String(STATS[i][1]))
 		for p in 5:
 			var at := Vector2(cx + (p - 2) * 15.0, 24)

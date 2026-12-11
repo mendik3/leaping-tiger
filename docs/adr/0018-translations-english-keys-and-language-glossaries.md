@@ -1,0 +1,22 @@
+# Translations: English lines as keys, one glossary per language, client only
+
+Leaping Tiger now speaks Russian and Hebrew as well as English. This records how text and voices are translated, so the next language follows the same path.
+
+## The decision
+
+- **The English line is its key** (gettext style). Code shows text through `tr("…")` (or `L10n.t("…")` where there is no Object), so the English stays readable in the code and an untranslated line falls back to English. `tools/l10n/extract.py` collects every key into `locale/messages.pot`: literals passed to `tr()`/`tr_n()`/`L10n.t()`, literals on a line marked `# l10n` (constants shown elsewhere, and messages the host sends that each player translates), and the names and lines players read in `scripts/shared/rules.gd` (fighters, Signatures, Arenas, Bosses, Twists, the Giant AI's Speech and Taunts).
+- **Translations are made by a text model through OpenRouter, once, and committed.** `tools/l10n/translate.py` uses the same key as the voices (ADR 0017). It first makes a **per-language glossary** (`locale/glossary/<lang>.csv`): every term of `GLOSSARY.md` and every proper name, with its translation and a note on gender and use, asked with the whole of `GLOSSARY.md` so each term is translated for what it means in the game. Then it translates the lines in batches with that glossary, each line with the code it is used in, and caches each answer (`tools/l10n/cache/<lang>.json`). `locale/<lang>.po` is written from the cache alone. A line is asked again only when it is new or reworded, or by `--redo`. A translation that loses a placeholder (`%s`, `{title}`…) is rejected and asked again.
+- **The glossary is the contract.** When a term's translation is wrong, fix it in `locale/glossary/<lang>.csv` and `--redo` the lines that use it; a native speaker's review goes into the glossary first.
+- **Language is client-only presentation.** `scripts/shared/` stays English and never calls `tr()`; the client translates what it shows (`L10n.fighter_title`, `L10n.ai_taunt_text`…). The language is not in `match_start`, inputs, `SimState` or any network message, so peers in different languages simulate the same Match (ADR 0011). Text the host sends (an error, a reason) is English and is translated by the player's own game.
+- **The setting** `gameplay/language` is "" (the system's language, else English) or a code. The picker lists each language by its own name. Changing it rebuilds the client scene from the main menu; mid-Match it is locked, since a rebuild would drop the Match.
+- **Right to left**: Hebrew uses Godot's layout mirroring (containers, Labels, alignment follow the locale). Text drawn by hand (`draw_string`) is right-aligned where it reads as a line of text when `L10n.is_rtl()`.
+- **Fonts**: the brush display face and the Chinese face have no Cyrillic or Hebrew, so Rubik (SIL OFL, `assets/fonts/rubik/`) is in every font's fallback chain.
+- **Voices**: each LAO-9000 Speech and Taunt line is voiced again in each language from its translation by `make_voice.py` (same model, voice, shaping and cache; the context names the language), as the clip `<name>_<lang>`. The client plays that clip when it exists and the English one otherwise (`L10n.voice_clip`). The referee's "Hajime!" is Japanese in every language.
+- **Tests**: `tests/l10n/test_translations.gd` fails when a key has no translation in some language, a translation drops a placeholder, or a `tr()` literal or a Rules name is missing from the template.
+
+## Considered Options
+
+- **Symbolic keys (`MENU_PLAY`) in a CSV**: no English in the code, a key to invent for every line, and a missing key shows as `MENU_PLAY`. English keys need no table to read the code and fall back gracefully.
+- **Rely on Godot's auto-translation of `Control.text` only**: switches language live, but the extractor would have to guess which literals are text, and drawn text, formatted lines and Rules names need explicit calls anyway. Explicit `tr()` plus a menu rebuild is one rule for everything.
+- **Hand translation or a translation service**: better in the end, but slow for a friends' game. The model gives a complete first pass in a run that can be repeated; a native speaker reviews the glossary and the `.po` files, and their fixes stay because cached lines are never asked again.
+- **Translate in the simulation (names in `RoundSim` events)**: would make the language part of the state every peer must agree on; it stays at the edge of the client instead.

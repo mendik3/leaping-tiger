@@ -70,7 +70,7 @@ func _ready() -> void:
 		rule.custom_minimum_size = Vector2(90, 26)
 		tag_row.add_child(rule)
 		if side == 0:
-			var tagline := MenuKit.label(tag_row, "Prove your worth", 32, UiStyle.CREAM)
+			var tagline := MenuKit.label(tag_row, tr("Prove your worth"), 32, UiStyle.CREAM)
 			tagline.add_theme_font_override("font", tag_font)
 			tagline.add_theme_constant_override("outline_size", 10)
 			tagline.add_theme_color_override("font_outline_color", Color(UiStyle.INK, 0.85))
@@ -171,7 +171,7 @@ func _entry(parent: Node, text: String, on_press: Callable, note := "", font_siz
 
 func _back(parent: Node, to: String) -> Button:
 	parent.add_child(_spacer(6))
-	var b := _entry(parent, "Back", func() -> void: show_page(to), "", 22)
+	var b := _entry(parent, tr("Back"), func() -> void: show_page(to), "", 22)
 	return b
 
 
@@ -183,15 +183,15 @@ func _spacer(h: float) -> Control:
 
 func _build_main() -> void:
 	var box := _page_box("main")
-	MenuKit.heading(box, "Leaping Tiger", "", 34)
+	MenuKit.heading(box, tr("Leaping Tiger"), "", 34)
 	box.add_child(Ornament.new())
 	var entries: Array = [
-		_entry(box, "Play", func() -> void: show_page("play")),
-		_entry(box, "Training", func() -> void: show_page("training")),
-		_entry(box, "Tutorial", func() -> void: show_page("tutorial")),
-		_entry(box, "Settings", func() -> void: settings_requested.emit()),
-		_entry(box, "Credits", func() -> void: credits_requested.emit()),
-		_entry(box, "Quit", func() -> void: quit_requested.emit()),
+		_entry(box, tr("Play"), func() -> void: show_page("play")),
+		_entry(box, tr("Training"), func() -> void: show_page("training")),
+		_entry(box, tr("Tutorial"), func() -> void: show_page("tutorial")),
+		_entry(box, tr("Settings"), func() -> void: settings_requested.emit()),
+		_entry(box, tr("Credits"), func() -> void: credits_requested.emit()),
+		_entry(box, tr("Quit"), func() -> void: quit_requested.emit()),
 	]
 	MenuKit.chain_vertical(entries)
 	_first["main"] = entries[0]
@@ -199,18 +199,18 @@ func _build_main() -> void:
 
 func _build_play() -> void:
 	var box := _page_box("play")
-	MenuKit.heading(box, "Play", "战", 40)
+	MenuKit.heading(box, tr("Play"), "战", 40)
 	box.add_child(Ornament.new())
-	_caption(box, "Your name")
+	_caption(box, tr("Your name"))
 	_name_edit = LineEdit.new()
-	_name_edit.placeholder_text = "Your name"
+	_name_edit.placeholder_text = tr("Your name")
 	_name_edit.max_length = 16
 	box.add_child(_name_edit)
 	box.add_child(_spacer(4))
-	var host := _entry(box, "Host match", func() -> void:
-		host_requested.emit(player_name(), ""), "your game hosts: friends join your address", 28)
-	var join := _entry(box, "Join", func() -> void: show_page("join"), "a friend's match, by their address", 28)
-	var quick := _entry(box, "Quick match", func() -> void: show_page("quick"), "you against bots, on this machine", 28)
+	var host := _entry(box, tr("Host match"), func() -> void:
+		host_requested.emit(player_name(), ""), tr("your game hosts: friends join your address"), 28)
+	var join := _entry(box, tr("Join"), func() -> void: show_page("join"), tr("a friend's match, by their address"), 28)
+	var quick := _entry(box, tr("Quick match"), func() -> void: show_page("quick"), tr("you against bots, on this machine"), 28)
 	var back := _back(box, "main")
 	MenuKit.chain_vertical([_name_edit, host, join, quick, back])
 	_first["play"] = host
@@ -218,16 +218,16 @@ func _build_play() -> void:
 
 func _build_join() -> void:
 	var box := _page_box("join")
-	MenuKit.heading(box, "Join", "入", 36)
-	box.add_child(Ornament.new("", "ask your host for their address"))
+	MenuKit.heading(box, tr("Join"), "入", 36)
+	box.add_child(Ornament.new("", tr("ask your host for their address")))
 	_addr_edit = LineEdit.new()
-	_addr_edit.placeholder_text = "Host's address"
+	_addr_edit.placeholder_text = tr("Host's address")
 	_addr_edit.text = "127.0.0.1"
 	_addr_edit.text_submitted.connect(func(_t: String) -> void: _join())
 	box.add_child(_addr_edit)
-	_caption(box, "Room code (dedicated server only)")
+	_caption(box, tr("Room code (dedicated server only)"))
 	_code_edit = LineEdit.new()
-	_code_edit.placeholder_text = "CODE"
+	_code_edit.placeholder_text = tr("CODE")
 	_code_edit.max_length = 4
 	_code_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_code_edit.add_theme_font_override("font", UiStyle.display_font())
@@ -239,7 +239,7 @@ func _build_join() -> void:
 	box.add_child(_code_edit)
 	box.add_child(_spacer(6))
 	var go := Button.new()
-	go.text = "Join"
+	go.text = tr("Join")
 	UiStyle.style_hero_button(go, 28)
 	MenuKit.focusable(go, 36)
 	go.pressed.connect(_join)
@@ -255,8 +255,8 @@ func _join() -> void:
 
 func _build_quick() -> void:
 	var box := _page_box("quick")
-	MenuKit.heading(box, "Quick match", "斗", 36)
-	box.add_child(Ornament.new("", "how many bots to fight?"))
+	MenuKit.heading(box, tr("Quick match"), "斗", 36)
+	box.add_child(Ornament.new("", tr("how many bots to fight?")))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
@@ -265,7 +265,7 @@ func _build_quick() -> void:
 	for n in [1, 2, 3]:
 		var b := Button.new()
 		MenuKit.style_toggle(b, false)
-		b.text = "%d bot%s" % [n, "" if n == 1 else "s"]
+		b.text = tr_n("%d bot", "%d bots", n) % n
 		b.button_group = group
 		b.custom_minimum_size = Vector2(86, 48)
 		b.button_pressed = n == _bots
@@ -274,9 +274,9 @@ func _build_quick() -> void:
 				_bots = n)
 		row.add_child(b)
 		_bot_buttons.append(b)
-	MenuKit.note(box, "Pick your fighter in the Room, then start.", 15)
+	MenuKit.note(box, tr("Pick your fighter in the Room, then start."), 15)
 	var go := Button.new()
-	go.text = "Fight!"
+	go.text = tr("Fight!")
 	UiStyle.style_hero_button(go, 28)
 	MenuKit.focusable(go, 36)
 	go.pressed.connect(func() -> void: quick_requested.emit(player_name(), _bots))
@@ -297,10 +297,9 @@ func _build_quick() -> void:
 
 func _build_training() -> void:
 	var box := _page_box("training")
-	MenuKit.heading(box, "Training", "练", 40)
-	box.add_child(Ornament.new("", "what should the dummy do?"))
-	MenuKit.note(box, "A quiet courtyard to practise Swings, Parries and Combos. Nobody wins; "
-		+ "whoever is rung out stands again.", 15)
+	MenuKit.heading(box, tr("Training"), "练", 40)
+	box.add_child(Ornament.new("", tr("what should the dummy do?")))
+	MenuKit.note(box, tr("A quiet courtyard to practise Swings, Parries and Combos. Nobody wins; whoever is rung out stands again."), 15)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	box.add_child(col)
@@ -308,7 +307,7 @@ func _build_training() -> void:
 	for mode: String in Rules.DUMMY_MODES:
 		var b := Button.new()
 		MenuKit.style_toggle(b, false)
-		b.text = String(Rules.DUMMY_MODE_TITLES[mode])
+		b.text = tr(String(Rules.DUMMY_MODE_TITLES[mode]))
 		b.button_group = group
 		b.custom_minimum_size = Vector2(0, 44)
 		b.button_pressed = mode == _dummy
@@ -317,9 +316,9 @@ func _build_training() -> void:
 				_dummy = mode)
 		col.add_child(b)
 		_dummy_buttons.append(b)
-	MenuKit.note(box, "Pick your fighter in the Room, then start.", 15)
+	MenuKit.note(box, tr("Pick your fighter in the Room, then start."), 15)
 	var go := Button.new()
-	go.text = "Train!"
+	go.text = tr("Train!")
 	UiStyle.style_hero_button(go, 28)
 	MenuKit.focusable(go, 36)
 	go.pressed.connect(func() -> void: training_requested.emit(player_name(), _dummy))
@@ -334,11 +333,11 @@ func _build_training() -> void:
 
 func _build_tutorial() -> void:
 	var box := _page_box("tutorial")
-	MenuKit.heading(box, "Tutorial", "学", 40)
+	MenuKit.heading(box, tr("Tutorial"), "学", 40)
 	box.add_child(Ornament.new())
-	MenuKit.note(box, "Master Bao teaches movement, attacks, defence and how to recover from a knockback.", 17)
+	MenuKit.note(box, tr("Master Bao teaches movement, attacks, defence and how to recover from a knockback."), 17)
 	var go := Button.new()
-	go.text = "Begin lesson"
+	go.text = tr("Begin lesson")
 	UiStyle.style_hero_button(go, 28)
 	MenuKit.focusable(go, 36)
 	go.pressed.connect(func() -> void: tutorial_requested.emit(player_name()))
@@ -353,7 +352,7 @@ func _build_stub(page_name: String, title: String, glyph: String, about: String)
 	MenuKit.heading(box, title, glyph, 40)
 	box.add_child(Ornament.new())
 	box.add_child(_spacer(10))
-	var soon := MenuKit.label(box, "Coming soon", 30, UiStyle.LACQUER)
+	var soon := MenuKit.label(box, tr("Coming soon"), 30, UiStyle.LACQUER)
 	soon.add_theme_font_override("font", UiStyle.display_font())
 	box.add_child(_spacer(4))
 	MenuKit.note(box, about, 17)

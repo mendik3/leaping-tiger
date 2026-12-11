@@ -32,8 +32,8 @@ func set_players(players: Array, my_id: int, teams: bool, colors: Dictionary) ->
 		if bot:
 			label.text = String(p["name"])  # "Tig-Hu (bot)" says both
 		else:
-			var tag := "  (you)" if id == my_id else ""
-			label.text = "%s — %s%s" % [p["name"], Rules.title_of(String(p["animal"])), tag]
+			var fmt := tr("%s — %s  (you)") if id == my_id else "%s — %s"
+			label.text = fmt % [p["name"], L10n.fighter_title(String(p["animal"]))]
 		label.add_theme_font_size_override("font_size", 19)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.clip_text = true
@@ -42,13 +42,13 @@ func set_players(players: Array, my_id: int, teams: bool, colors: Dictionary) ->
 			continue
 		var team := int(p.get("team", 0))
 		var pill := Button.new()
-		pill.text = Rules.TEAM_NAMES[clampi(team, 0, Rules.TEAM_COUNT - 1)]
+		pill.text = tr(Rules.TEAM_NAMES[clampi(team, 0, Rules.TEAM_COUNT - 1)])
 		pill.custom_minimum_size = Vector2(64, 0)
 		TeamStyle.style_team_pill(pill, team)
 		MenuKit.focus_ring(pill, 16)
 		var mine := id == my_id or bot
 		pill.disabled = not mine
-		pill.tooltip_text = "Click to switch team" if mine else "Only they can switch their team"
+		pill.tooltip_text = tr("Click to switch team") if mine else tr("Only they can switch their team")
 		pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if mine else Control.CURSOR_ARROW
 		pill.pressed.connect(func() -> void: team_clicked.emit(id, (team + 1) % Rules.TEAM_COUNT))
 		row.add_child(pill)

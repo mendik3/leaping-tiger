@@ -91,11 +91,22 @@ Run a repeatable Bot balance pass across the roster and Arenas with `python3 too
 
 `tools/release/build.sh` exports the macOS, Windows and Linux games and a headless Linux server into `build/release/<version>/` (the version is `config/version` in `project.godot`, shown in the main menu), and `tools/release/itch_push.sh` uploads them to itch.io. The steps and the itch.io page text are in [docs/release.md](docs/release.md).
 
+## Languages
+
+The game is in English, Russian and Hebrew ([ADR 0018](docs/adr/0018-translations-english-keys-and-language-glossaries.md)). **Settings → Gameplay → Language** picks one, or follows the system's language and falls back to English. Hebrew lays the menus and HUD out right to left. The language is only how this player's game looks: it never reaches the simulation or the network, so players in different languages play the same Match.
+
+- Code shows text through `tr("English line")` (`L10n.t()` in static functions); the English line is the key. Rules (`scripts/shared/rules.gd`) stays English and the client translates what it shows from it (`scripts/client/l10n.gd`).
+- After adding or changing text, run `python3 tools/l10n/extract.py` (writes `locale/messages.pot`), then `python3 tools/l10n/translate.py` with `OPENROUTER_API_KEY` set: it translates only the new lines through OpenRouter (`anthropic/claude-sonnet-5.5`), following the per-language glossaries in `locale/glossary/`, caches them in `tools/l10n/cache/` and writes `locale/ru.po` and `locale/he.po`. Commit all of them. `--offline` rewrites the `.po` files from the cache with no key; `--redo "line"` asks for a line again.
+- To fix a translation, edit the term in `locale/glossary/<lang>.csv` (or the line in `tools/l10n/cache/<lang>.json`) and rerun `translate.py --offline`, or `--redo` the lines it touches.
+- The Giant AI's lines are voiced in each language too (`make_voice.py ai_ru ai_he`, see [docs/audio.md](docs/audio.md)); a line without its own clip plays in English. "Hajime!" stays Japanese.
+- Cyrillic and Hebrew letters come from Rubik (SIL OFL, `assets/fonts/rubik/`), in every font's fallback chain.
+
 ## Test
 
 ```sh
 godot --headless --import                                    # once, and after adding a class_name script
 godot --headless --path . --script res://tests/test_rules.gd # rule tests
+python3 tools/l10n/extract.py --check                         # the translation template is up to date
 tests/smoke.sh                                               # over real ENet: a dedicated server + 2 bots, then a hosting bot + a joining bot; every game must also quit with exit code 0
 ```
 
@@ -127,6 +138,9 @@ tests/boss/                  Boss Rush and Boss tests
 scripts/net/      the Net autoload (the API below, every RPC) and ClientLink (a joined player's side)
 tests/net/        rollback tests: determinism, save/restore, lagged peers, cost
 tests/            rule tests and the end-to-end smoke test
+tests/l10n/       every line translated in every language (ADR 0018)
+locale/           translations: messages.pot (the English keys), ru.po, he.po, glossary/<lang>.csv
+tools/l10n/       extract.py (the keys) and translate.py (OpenRouter, cached in tools/l10n/cache/)
 ```
 
 ## How the netcode works (ADR 0011)

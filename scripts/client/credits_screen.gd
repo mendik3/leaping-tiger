@@ -5,13 +5,31 @@ extends Control
 
 signal closed
 
+## Each section: its heading and its lines. Lines marked l10n are translated
+## (L10n); the others (names, addresses) are shown as they are. A line holding
+## "\n" shows on two lines, wherever the translation puts the break.
 const SECTIONS: Array[Array] = [
-	["Made by", ["The Leaping Tiger friends", "with Claude (Anthropic) as a pair programmer"]],
-	["Engine", ["Godot Engine 4 (MIT licence)", "godotengine.org"]],
-	["Fonts (SIL Open Font License)", ["Shojumaru by Astigmatic", "Ma Shan Zheng by Ma Shan Zheng", "Nunito by Vernon Adams"]],
-	["Music, sounds and voices", ["Synthesised in code (tools/audio)", "The referee's and the Giant AI's", "voices are AI-generated", "(OpenAI gpt-audio, via OpenRouter)"]],
-	["Art", ["Every fighter, Arena and logo", "drawn in code: no bought assets"]],
-	["Thanks", ["Every friend who got knocked", "off the Arena while we tuned it"]],
+	["Made by",  # l10n
+		["The Leaping Tiger friends",  # l10n
+		"with Claude (Anthropic) as a pair programmer"]],  # l10n
+	["Engine",  # l10n
+		["Godot Engine 4 (MIT licence)",  # l10n
+		"godotengine.org"]],
+	["Fonts (SIL Open Font License)",  # l10n
+		["Shojumaru by Astigmatic",  # l10n
+		"Ma Shan Zheng by Ma Shan Zheng",  # l10n
+		"Nunito by Vernon Adams",  # l10n
+		"Rubik by Hubert and Fischer"]],  # l10n
+	["Music, sounds and voices",  # l10n
+		["Synthesised in code (tools/audio)",  # l10n
+		"The referee's and the Giant AI's\nvoices are AI-generated",  # l10n
+		"(OpenAI gpt-audio, via OpenRouter)"]],  # l10n
+	["Translations",  # l10n
+		["Russian and Hebrew are\nAI-translated (Claude, via OpenRouter)"]],  # l10n
+	["Art",  # l10n
+		["Every fighter, Arena and logo\ndrawn in code: no bought assets"]],  # l10n
+	["Thanks",  # l10n
+		["Every friend who got knocked\noff the Arena while we tuned it"]],  # l10n
 ]
 
 var _back: Button
@@ -33,7 +51,7 @@ func _ready() -> void:
 	col.custom_minimum_size = Vector2(720, 0)
 	col.add_theme_constant_override("separation", 8)
 	_panel.add_child(col)
-	MenuKit.heading(col, "Credits", "谢", 42)
+	MenuKit.heading(col, tr("Credits"), "谢", 42)
 	col.add_child(Ornament.new())
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -45,12 +63,12 @@ func _ready() -> void:
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.add_theme_constant_override("separation", 0)
 		grid.add_child(cell)
-		var head := MenuKit.label(cell, String(s[0]).to_upper(), UiStyle.SIZE_CAPTION)
+		var head := MenuKit.label(cell, tr(String(s[0])).to_upper(), UiStyle.SIZE_CAPTION)
 		head.theme_type_variation = &"CaptionLabel"
 		for line: String in s[1]:
-			MenuKit.label(cell, line, 18, UiStyle.INK)
+			MenuKit.label(cell, tr(line), 18, UiStyle.INK)
 	col.add_child(Ornament.new())
-	_back = MenuKit.button(col, "Back", func() -> void: closed.emit(), 22)
+	_back = MenuKit.button(col, tr("Back"), func() -> void: closed.emit(), 22)
 	_back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_back.custom_minimum_size = Vector2(200, 46)
 	var fit := func() -> void:

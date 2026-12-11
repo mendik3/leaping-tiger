@@ -12,7 +12,7 @@ static func color(team: int) -> Color:
 
 
 static func team_name(team: int) -> String:
-	return "Team %s" % Rules.TEAM_NAMES[clampi(team, 0, Rules.TEAM_NAMES.size() - 1)]
+	return L10n.t("Team %s") % L10n.t(Rules.TEAM_NAMES[clampi(team, 0, Rules.TEAM_NAMES.size() - 1)])
 
 
 ## A glowing ring on the ground around a fighter of the given radius.

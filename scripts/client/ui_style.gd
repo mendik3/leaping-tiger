@@ -11,8 +11,10 @@ extends RefCounted
 ##   characters on seals and the CJK fallback of the other two;
 ## - body_font(): Nunito ExtraBold, warm and rounded, for running text
 ##   (captions, help, descriptions) where readability comes first.
-## Each falls back to Ma Shan Zheng, then to the system's kaishu/symbol fonts
-## (traditional 壽 閃 飛 滾 衝 and arrows are not in the shipped faces).
+## Each falls back to Ma Shan Zheng, then to Rubik (bold) for the Cyrillic
+## and Hebrew letters the others lack (Russian and Hebrew, ADR 0018), then to
+## the system's kaishu/symbol fonts (traditional 壽 閃 飛 滾 衝 and arrows are
+## not in the shipped faces).
 ##
 ## Text art (assets/text_art/, made by tools/text_art/gen_text_art.py): a worn
 ## seal, an ink brush stroke and an ink splash (white, tinted here) and a
@@ -46,6 +48,9 @@ const DISPLAY_FONT := "res://assets/fonts/shojumaru/Shojumaru-Regular.ttf"
 const GLYPH_FONT := "res://assets/fonts/mashanzheng/MaShanZheng-Regular.ttf"
 const BODY_FONT := "res://assets/fonts/nunito/Nunito-Variable.ttf"
 const BODY_WEIGHT := 800
+## Cyrillic and Hebrew for the faces that lack them (Shojumaru, Ma Shan Zheng).
+const SCRIPT_FONT := "res://assets/fonts/rubik/Rubik-Variable.ttf"
+const SCRIPT_WEIGHT := 700
 const TEXT_ART := "res://assets/text_art/%s.svg"
 ## The system's fonts, last in every fallback chain: brush faces, then symbols.
 const SYSTEM_FALLBACK: PackedStringArray = ["Kaiti TC", "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", "AR PL UKai TW",
@@ -74,10 +79,13 @@ static func glyph_font() -> Font:
 	if _glyph == null:
 		var f := FontVariation.new()
 		f.base_font = load(GLYPH_FONT) as FontFile
+		var script := FontVariation.new()
+		script.base_font = load(SCRIPT_FONT) as FontFile
+		script.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): SCRIPT_WEIGHT}
 		var sys := SystemFont.new()
 		sys.font_names = SYSTEM_FALLBACK
 		sys.font_weight = 600
-		f.fallbacks = [sys]
+		f.fallbacks = [script, sys]
 		_glyph = f
 	return _glyph
 

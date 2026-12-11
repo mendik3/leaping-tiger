@@ -246,12 +246,12 @@ func _on_connected() -> void:
 
 func _on_connection_failed() -> void:
 	leave()
-	disconnected.emit("Could not reach the host.")
+	disconnected.emit(tr("Could not reach the host."))
 
 
 func _on_server_disconnected() -> void:
 	leave()
-	disconnected.emit("Lost connection to the host.")
+	disconnected.emit(tr("Lost connection to the host."))
 
 
 # --- Host → players -------------------------------------------------------------
@@ -282,6 +282,41 @@ func send_error(peer: int, text: String) -> void:
 	send_to(peer, "error", text)
 
 
+## The host's messages with a value in them (Room, Server): what local_text()
+## matches a message against to translate it with its value kept.
+const HOST_FORMATS: Array[String] = ["Room %s is in the middle of a match", "Room %s is full",
+	"Need at least %d players to start", "No room with code %s"]
+
+
+## A message from the host (always English: the host never translates for its
+## players) in this player's language (ADR 0018). A message with a value
+## ("Room ABCD is full") is matched against HOST_FORMATS and translated with
+## the value put back.
+static func local_text(text: String) -> String:
+	var plain := TranslationServer.translate(text)
+	if plain != text:
+		return plain
+	for f in HOST_FORMATS:
+		var rx := RegEx.create_from_string("^" + _escape(f).replace("%s", "(.+)").replace("%d", "(\\d+)") + "$")
+		var m := rx.search(text)
+		if m == null:
+			continue
+		var args: Array = []
+		var kinds := RegEx.create_from_string("%[sd]").search_all(f)
+		for i in kinds.size():
+			var v := m.get_string(i + 1)
+			args.append(int(v) if kinds[i].get_string() == "%d" else v)
+		return TranslationServer.translate(f) % args
+	return text
+
+
+static func _escape(s: String) -> String:
+	var out := ""
+	for ch in s:
+		out += ("\\" + ch) if ch in ".^$*+?()[]{}|\\" else ch
+	return out
+
+
 ## A peer can vanish between two sends (e.g. several quit at once).
 func _connected(peer: int) -> bool:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -296,7 +331,7 @@ func _deliver(kind: String, data: Variant) -> void:
 		"room_state":
 			_on_room_state(data)
 		"error":
-			error_received.emit(String(data))
+			error_received.emit(local_text(String(data)))
 		"match_start":
 			_on_match_start(data)
 
@@ -308,7 +343,7 @@ func _room_state(data: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _error(text: String) -> void:
-	error_received.emit(text)
+	error_received.emit(local_text(text))
 
 
 @rpc("authority", "call_remote", "reliable")

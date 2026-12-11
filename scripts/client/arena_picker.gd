@@ -29,7 +29,7 @@ func _init() -> void:
 	custom_minimum_size = Vector2(0, 96)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tooltip_text = "Choose the Arena"
+	tooltip_text = tr("Choose the Arena")
 	_emblem = ArenaEmblem.new()
 	_emblem.arena_id = choice
 	_emblem.size = Vector2(LOGO, LOGO)
@@ -122,7 +122,7 @@ func _draw() -> void:
 	var x := 14.0 + LOGO + 14.0
 	var chevron_w := 26.0
 	var room_w := size.x - x - chevron_w - 12.0
-	draw_string(UiStyle.body_font(), Vector2(x, size.y * 0.5 - 14.0), "ARENA", HORIZONTAL_ALIGNMENT_LEFT, -1,
+	draw_string(UiStyle.body_font(), Vector2(x, size.y * 0.5 - 14.0), tr("ARENA"), HORIZONTAL_ALIGNMENT_LEFT, -1,
 		UiStyle.SIZE_CAPTION, Color(UiStyle.LACQUER, 0.85))
 	var title := ArenaEmblem.title_of(choice)
 	var title_size := 24
@@ -176,11 +176,11 @@ func _build_overlay() -> void:
 	seal.custom_minimum_size = Vector2(34, 34)
 	head.add_child(seal)
 	var title := Label.new()
-	title.text = "Choose the Arena"
+	title.text = tr("Choose the Arena")
 	title.theme_type_variation = &"TitleLabel"
 	title.add_theme_font_size_override("font_size", 38)
 	head.add_child(title)
-	box.add_child(Ornament.new("", "every Arena has its own Hazard"))
+	box.add_child(Ornament.new("", tr("every Arena has its own Hazard")))
 
 	# Random first, then every Arena in Rules order, in two centred rows.
 	var ids: Array[String] = [Rules.RANDOM_ARENA]
@@ -201,7 +201,7 @@ func _build_overlay() -> void:
 		_tiles.append(tile)
 
 	var back := Button.new()
-	back.text = "Back to the Room"
+	back.text = tr("Back to the Room")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	UiStyle.style_quiet_button(back)
 	MenuKit.focus_ring(back)

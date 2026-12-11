@@ -60,7 +60,7 @@ func set_state(boss: Array, pool: int) -> void:
 		return
 	visible = true
 	var kind := String(boss[0])
-	_title = String(Rules.boss(kind).get("title", kind)).to_upper()
+	_title = tr(String(Rules.boss(kind).get("title", kind))).to_upper()
 	var h := clampf(float(boss[7]) / maxf(float(boss[8]), 0.001), 0.0, 1.0)
 	if h < _health - 0.004 and _stunned:
 		_hit = 1.0
@@ -69,21 +69,21 @@ func set_state(boss: Array, pool: int) -> void:
 	if kind == "ai":
 		_stunned = act == AiBoss.Act.OVERHEAT or act == AiBoss.Act.POWER_OUT
 		_defeated = act == AiBoss.Act.DEFEATED or h <= 0.0
-		_call = "POWER OUT  ·  STRIKE NOW!" if act == AiBoss.Act.POWER_OUT else "OVERHEATED  ·  STRIKE NOW!"
+		_call = tr("POWER OUT  ·  STRIKE NOW!") if act == AiBoss.Act.POWER_OUT else tr("OVERHEATED  ·  STRIKE NOW!")
 		var panic := float(boss[25]) if boss.size() > 25 else 0.0
 		if panic > 0.0 and not _stunned and not _defeated:
 			# Its Desperation: a countdown to its backup, its guard cracked.
 			_stunned = true
-			_call = "PANIC  ·  %d s TO BACKUP  ·  FINISH IT!" % ceili(panic)
+			_call = tr("PANIC  ·  %d s TO BACKUP  ·  FINISH IT!") % ceili(panic)
 		_phase = int(boss[10]) if boss.size() > 10 else 0
-		_title += "  ·  RAGE" if _phase >= Rules.AI_RAGE_PHASE else "  ·  PHASE %d" % _phase
+		_title += "  ·  " + (tr("RAGE") if _phase >= Rules.AI_RAGE_PHASE else tr("PHASE %d") % _phase)
 	else:
 		_stunned = act == BoarBoss.Act.STUNNED or act == BoarBoss.Act.CRASH
 		_defeated = act == BoarBoss.Act.DEFEATED or h <= 0.0
-		_call = "STUNNED  ·  STRIKE NOW!"
+		_call = tr("STUNNED  ·  STRIKE NOW!")
 		_phase = 0
 		if boss.size() > 17 and bool(boss[17]):
-			_title += "  ·  RAGE"
+			_title += "  ·  " + tr("RAGE")
 	_pool = maxi(pool, 0)
 	_pool_max = maxi(_pool_max, _pool)
 
@@ -136,7 +136,7 @@ func _draw() -> void:
 			draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(UiStyle.INK, 0.55), 2.0)
 	# Stunned: the opening, called out.
 	if _stunned or _defeated:
-		var call := "DEFEATED" if _defeated else _call
+		var call := tr("DEFEATED") if _defeated else _call
 		var cs := 17
 		var cw := body.get_string_size(call, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x
 		var at := Vector2((_w - cw) * 0.5, bar.end.y + 22.0)
@@ -146,7 +146,7 @@ func _draw() -> void:
 			Color(UiStyle.GOLD_LIGHT if _defeated else UiStyle.JADE_LIGHT, pulse))
 		return
 	# The team Stock pool: a seal per spare Stock.
-	var label := "TEAM STOCKS"
+	var label := tr("TEAM STOCKS")
 	var ls := 14
 	var lw := body.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 	var r := 9.0
@@ -164,7 +164,7 @@ func _draw() -> void:
 			draw_circle(c, r - 2.5, UiStyle.GOLD_LIGHT, true, -1.0, true)
 		draw_arc(c, r - 0.5, 0.0, TAU, 24, Color(UiStyle.GOLD_LIGHT if full else Color(0.55, 0.55, 0.55), 0.9), 1.6, true)
 	if _pool == 0:
-		var last := "LAST STAND"
+		var last := tr("LAST STAND")
 		var at := Vector2(x0 + row + 12.0, y + 5.0)
 		draw_string_outline(body, at, last, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, 5, UiStyle.INK)
 		draw_string(body, at, last, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, UiStyle.LACQUER_HOT.lightened(0.2))

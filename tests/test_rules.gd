@@ -15,6 +15,8 @@ const NET_TESTS := "res://tests/net"
 const PRACTICE_TESTS := "res://tests/practice"
 ## Boss Rush and its Bosses (ADR 0014).
 const BOSS_TESTS := "res://tests/boss"
+## Translations (ADR 0018): every line in every language.
+const L10N_TESTS := "res://tests/l10n"
 
 ## Keeps hazard suites alive: a Callable alone does not hold its object.
 var _suites: Array[Object] = []
@@ -259,10 +261,10 @@ func done() -> void:
 
 
 ## Every test_* method of every script in tests/hazards/, tests/net/,
-## tests/practice/ and tests/boss/.
+## tests/practice/, tests/boss/ and tests/l10n/.
 func _hazard_tests() -> Array[Callable]:
 	var out: Array[Callable] = []
-	for dir: String in [HAZARD_TESTS, NET_TESTS, PRACTICE_TESTS, BOSS_TESTS]:
+	for dir: String in [HAZARD_TESTS, NET_TESTS, PRACTICE_TESTS, BOSS_TESTS, L10N_TESTS]:
 		out.append_array(_suite_tests(dir))
 	return out
 

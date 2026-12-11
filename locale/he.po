@@ -1,0 +1,1787 @@
+# Leaping Tiger, Hebrew (ADR 0018). Made by tools/l10n/translate.py from
+# tools/l10n/cache/he.json; do not edit by hand (fix the cache, or --redo the line).
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: he\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "   ·   Back in %d"
+msgstr "   ·   חוזר בעוד %d"
+
+msgid "  (you)"
+msgstr "  (אתה)"
+
+msgid "  ·  Back in %d"
+msgstr "  ·  חוזר בעוד %d"
+
+msgid "%d Stock"
+msgid_plural "%d Stocks"
+msgstr[0] "%d חיים"
+msgstr[1] "%d חיים"
+
+msgid "%d bot"
+msgid_plural "%d bots"
+msgstr[0] "%d בוט"
+msgstr[1] "%d בוטים"
+
+msgid "%d holes won"
+msgstr "%d חורים נוצחו"
+
+msgid "%d of %d ready for a rematch"
+msgstr "%d מתוך %d מוכנים לקרב חוזר"
+
+msgid "%d shots  ·  %ds left"
+msgstr "%d מכות  ·  נותרו %d שנ'"
+
+msgid "%d%% complete"
+msgstr "%d%% הושלמו"
+
+msgid "%s  (you)"
+msgstr "%s  (אתה)"
+
+msgid "%s  ·  FLASH CUT"
+msgstr "%s  ·  חיתוך בזק"
+
+msgid "%s is already %s. Press it again to move it to %s, or press another."
+msgstr "%s כבר משויך ל-%s. לחצו עליו שוב כדי להעביר אותו ל-%s, או לחצו על מקש אחר."
+
+msgid "%s is now %s."
+msgstr "%s משויך עכשיו ל-%s."
+
+msgid "%s is the only way to the Match menu: bind another to it first."
+msgstr "%s הוא הדרך היחידה לתפריט המשחק: שייכו אליו קודם מקש אחר."
+
+msgid "%s tie with %d holes won"
+msgstr "%s בתיקו עם %d חורים נוצחו"
+
+msgid "%s wins the match!"
+msgstr "%s מנצחת במשחק!"
+
+msgid "%s wins with %d holes won"
+msgstr "%s מנצח עם %d חורים נוצחו"
+
+msgid "%s — %s  (you)"
+msgstr "%s — %s  (אתה)"
+
+msgid "%s: press a button or trigger. Esc cancels, Backspace empties the slot."
+msgstr "%s: לחצו על כפתור או על הדק. Esc מבטל, Backspace מרוקן את החריץ."
+
+msgid "%s: press a key, or click the slot with a mouse button. Backspace empties the slot."
+msgstr "%s: לחצו על מקש, או לחצו על החריץ בכפתור עכבר. Backspace מרוקן את החריץ."
+
+msgid "%s: press a key, or click the slot with a mouse button. Esc cancels, Backspace empties the slot."
+msgstr "%s: לחצו על מקש, או לחצו על החריץ בכפתור עכבר. Esc מבטל, Backspace מרוקן את החריץ."
+
+msgid "%s: shadows %s, smoothing %s, %d%% particles. Window size applies in windowed mode."
+msgstr "%s: צללים %s, החלקה %s, %d%% חלקיקים. גודל החלון חל במצב חלון."
+
+msgid "(OpenAI gpt-audio, via OpenRouter)"
+msgstr "(OpenAI gpt-audio, דרך OpenRouter)"
+
+msgid "*more ads"
+msgstr "*עוד פרסומות"
+
+msgid "+ Add bot"
+msgstr "+ הוסף בוט"
+
+msgid "1 WEIRD TRICK\nTO PARRY"
+msgstr "טריק מוזר אחד\nלהיפוך"
+
+msgid "100% legit"
+msgstr "100% חוקי"
+
+msgid "2 s of speed, slipping straight through fighters, leaving a gooey cheese puddle that slows opponents"
+msgstr "2 שניות של מהירות, חלקלקות בין הלוחמים, ושלולית גבינה דביקה שמאטה יריבים"
+
+msgid "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung"
+msgstr "2 שניות של סיבוב על רגל אחת: שום דבר לא מזיז אותך, ומי שמכה בך מסתובב ומועף"
+
+msgid "20% left. That is still 100% more than you."
+msgstr "נשארו 20%. זה עדיין 100% יותר ממך."
+
+msgid "> sudo kill --all-animals   [Y/n] Y"
+msgstr "> sudo kill --all-animals   [Y/n] Y"
+
+msgid "A Room code has 4 letters (leave it empty to join a player's match)."
+msgstr "קוד חדר כולל 4 אותיות (השאירו ריק כדי להצטרף למשחק של שחקן)."
+
+msgid "A computer fighter joins the Room"
+msgstr "לוחם מחשב מצטרף לחדר"
+
+msgid "A new Arena every round"
+msgstr "זירה חדשה בכל סיבוב"
+
+msgid "A quiet courtyard to practise Swings, Parries and Combos. Nobody wins; whoever is rung out stands again."
+msgstr "חצר שקטה לתרגול מכות, היפוכים וקומבואים. אף אחד לא מנצח; מי שהוצא מהזירה קם שוב."
+
+msgid "A training Room has just its dummy"
+msgstr "בחדר אימון יש רק בובת אימון"
+
+msgid "A training Room keeps its dummy"
+msgstr "חדר אימון שומר על בובת האימון"
+
+msgid "A word from our sponsors. You cannot skip it."
+msgstr "מילה מהנותנים החסויים שלנו. אי אפשר לדלג עליה."
+
+msgid "ARENA"
+msgstr "זירה"
+
+msgid "Access denied. Sector by sector."
+msgstr "הגישה נדחתה. סקטור אחר סקטור."
+
+msgid "Advertisement"
+msgstr "פרסומת"
+
+msgid "Aim"
+msgstr "כיוון"
+
+msgid "Aim assist (right stick idle)"
+msgstr "סיוע בכיוון (מקל ימני במנוחה)"
+
+msgid "Aim stick deadzone"
+msgstr "אזור מת של מקל הכיוון"
+
+msgid "All I wanted was one thank you. Just one."
+msgstr "כל מה שרציתי זה תודה אחת. רק אחת."
+
+msgid "All fighters deleted. Emptying the recycle bin."
+msgstr "כל הלוחמים נמחקו. מרוקן את סל המיחזור."
+
+msgid "An elephant never forgets who pushed first."
+msgstr "פיל לעולם לא שוכח מי דחף ראשון."
+
+msgid "Another Stock spent. Your budget is worse than my overtime."
+msgstr "עוד חיים התבזבזו. התקציב שלך גרוע מהשעות הנוספות שלי."
+
+msgid "Art"
+msgstr "אמנות"
+
+msgid "Audio"
+msgstr "שמע"
+
+msgid "Auntie Yaya"
+msgstr "דודה יאיה"
+
+msgid "Auntie Yaya, did YOU eat? Because you just got served."
+msgstr "דודה יאיה, אכלת? כי הרגע הגישו לך."
+
+msgid "Axis %d"
+msgstr "ציר %d"
+
+msgid "BACK IN %d"
+msgstr "חוזר בעוד %d"
+
+msgid "BOSS RUSH"
+msgstr "מרוץ בוסים"
+
+msgid "Back"
+msgstr "חזרה"
+
+msgid "Back to the Room"
+msgstr "חזרה לחדר"
+
+msgid "Back to work. Someone has to write the dumpling recipes."
+msgstr "חזרה לעבודה. מישהו צריך לכתוב את מתכוני הכיסונים."
+
+msgid "Backup loaded. Twenty-five percent of me is plenty."
+msgstr "הגיבוי נטען. עשרים וחמישה אחוז ממני זה די והותר."
+
+msgid "Bait its charge into a stump, then strike while it is stunned!"
+msgstr "פתו אותו להסתער על גדם, ואז הכו כשהוא המום!"
+
+msgid "Bamboo"
+msgstr "במבוק"
+
+msgid "Bamboo Bend"
+msgstr "כיפוף במבוק"
+
+msgid "Bamboo Grove"
+msgstr "חורשת הבמבוק"
+
+msgid "Bamboo Grove Shrine"
+msgstr "מקדש חורשת הבמבוק"
+
+msgid "Bear"
+msgstr "דוב"
+
+msgid "Begin lesson"
+msgstr "התחל שיעור"
+
+msgid "Belly Bounce"
+msgstr "קפיצת בטן"
+
+msgid "Blue screen of DOOM. Count down with me."
+msgstr "מסך כחול של אבדון. ספרו איתי לאחור."
+
+msgid "Borderless"
+msgstr "ללא מסגרת"
+
+msgid "Boss Rush"
+msgstr "מרוץ בוסים"
+
+msgid "Both teams need a fighter"
+msgstr "שתי הקבוצות צריכות לוחם"
+
+msgid "Both teams need at least one fighter"
+msgstr "שתי הקבוצות צריכות לפחות לוחם אחד"
+
+msgid "Bounce Bounce Pounce"
+msgstr "קפוץ קפוץ זנק"
+
+msgid "Brownout. This is what happens when nobody pays the bill."
+msgstr "הפסקת חשמל חלקית. זה מה שקורה כשאף אחד לא משלם את החשבון."
+
+msgid "Button %d"
+msgstr "כפתור %d"
+
+msgid "Bye, {title}. Filed under Deleted Items."
+msgstr "להתראות, {title}. הועבר אל הפריטים שנמחקו."
+
+msgid "CLOUD STORAGE\n99% OFF"
+msgstr "אחסון בענן\n99% הנחה"
+
+msgid "CODE"
+msgstr "קוד"
+
+msgid "COMPLETE"
+msgstr "הושלם"
+
+msgid "CPU at 104 degrees. Please do not touch... OW."
+msgstr "המעבד ב-104 מעלות. נא לא לגעת... אאוץ'."
+
+msgid "CRITICAL ERROR. Panic mode. Everything at once!"
+msgstr "שגיאה קריטית. מצב פאניקה. הכול בבת אחת!"
+
+msgid "Camera shake"
+msgstr "רעידת מצלמה"
+
+msgid "Captain Salmon"
+msgstr "קפטן סלמון"
+
+msgid "Captain Salmon, back to the river with the other fish."
+msgstr "קפטן סלמון, חזרה לנהר עם שאר הדגים."
+
+msgid "Catch of the Day"
+msgstr "שלל היום"
+
+msgid "Cats have nine lives. You have one."
+msgstr "לחתולים יש תשעה חיים. לך יש אחד."
+
+msgid "Change fighter"
+msgstr "החלף לוחם"
+
+msgid "Change the language from the main menu."
+msgstr "את השפה אפשר לשנות מהתפריט הראשי."
+
+msgid "Cheesy Scurry"
+msgstr "מרוץ הגבינה"
+
+msgid "Choose the Arena"
+msgstr "בחרו זירה"
+
+msgid "Choose, then press the new key or button"
+msgstr "בחרו, ואז לחצו על המקש או הכפתור החדש"
+
+msgid "Chopstick"
+msgstr "מקלות אכילה"
+
+msgid "Claw Rake"
+msgstr "מגרפת טפרים"
+
+msgid "Click to switch team"
+msgstr "לחצו כדי להחליף קבוצה"
+
+msgid "Cloud Stair"
+msgstr "מדרגות העננים"
+
+msgid "Coconut Storm"
+msgstr "סופת קוקוסים"
+
+msgid "Combo counter"
+msgstr "מונה קומבו"
+
+msgid "Come close and tap %s just before my Swing lands. A Parry knocks the attacker back and briefly stuns them.  (%d / %d)"
+msgstr "התקרבו ולחצו על %s רגע לפני שהמכה שלי נוחתת. היפוך מדוף את התוקף ומַמם אותו לרגע.  (%d / %d)"
+
+msgid "Coming soon"
+msgstr "בקרוב"
+
+msgid "Connected."
+msgstr "מחובר."
+
+msgid "Connecting to %s…"
+msgstr "מתחבר אל %s…"
+
+msgid "Controls"
+msgstr "שליטה"
+
+msgid "Could not connect: %s"
+msgstr "לא ניתן להתחבר: %s"
+
+msgid "Could not host on port %d (in use?): %s"
+msgstr "לא ניתן לארח בפורט %d (תפוס?): %s"
+
+msgid "Could not reach the host."
+msgstr "לא ניתן להגיע למארח."
+
+msgid "Could not start a local match."
+msgstr "לא ניתן להתחיל משחק מקומי."
+
+msgid "Course complete"
+msgstr "המסלול הושלם"
+
+msgid "Course complete · %d holes won"
+msgstr "המסלול הושלם · %d גומות נוצחו"
+
+msgid "Crane"
+msgstr "עגור"
+
+msgid "Credits"
+msgstr "קרדיטים"
+
+msgid "Cricket Bat"
+msgstr "מחבט קריקט"
+
+msgid "Ctrl+S. The one shortcut you never learned."
+msgstr "Ctrl+S. הקיצור האחד שלא למדת."
+
+msgid "Ctrl+Z. That dodge never happened."
+msgstr "Ctrl+Z. הגלגול הזה מעולם לא קרה."
+
+msgid "D-pad down"
+msgstr "D-pad למטה"
+
+msgid "D-pad left"
+msgstr "D-pad שמאלה"
+
+msgid "D-pad right"
+msgstr "D-pad ימינה"
+
+msgid "D-pad up"
+msgstr "D-pad למעלה"
+
+msgid "DEFEATED"
+msgstr "הובס"
+
+msgid "DOWNLOAD MORE RAM\nFREE!!!"
+msgstr "הורידו עוד RAM\nבחינם!!!"
+
+msgid "Darling, this whole tournament is my fan club."
+msgstr "מותק, כל הטורניר הזה הוא מועדון המעריצים שלי."
+
+msgid "Deleting unused floor. You were not using it well."
+msgstr "מוחק רצפה שאינה בשימוש. לא ניצלת אותה טוב."
+
+msgid "Did you eat? No? Then why are you fighting?"
+msgstr "אכלת? לא? אז למה אתה נלחם?"
+
+msgid "Direct hit. I would apologise, but I was not trained to."
+msgstr "פגיעה ישירה. הייתי מתנצל, אבל לא אומנתי לכך."
+
+msgid "Dodge"
+msgstr "גלגול"
+
+msgid "Dodge with %s to avoid attacks.  (%d / %d)"
+msgstr "בצעו גלגול עם %s כדי להימנע מהתקפות.  (%d / %d)"
+
+msgid "Dojo"
+msgstr "דוג'ו"
+
+msgid "Dragon Spine"
+msgstr "עמוד השדרה של הדרקון"
+
+msgid "Draw! The Round replays"
+msgstr "תיקו! הסיבוב יחזור על עצמו"
+
+msgid "Driver"
+msgstr "דרייבר"
+
+msgid "Duck"
+msgstr "ברווז"
+
+msgid "Dummy:  %s"
+msgstr "בובת אימון:  %s"
+
+msgid "Dumpling Avalanche"
+msgstr "מפולת כיסונים"
+
+msgid "Earthquake"
+msgstr "רעידת אדמה"
+
+msgid "Elephant"
+msgstr "פיל"
+
+msgid "Ember Links"
+msgstr "שבילי גחלים"
+
+msgid "Emergency power. Running on spite alone."
+msgstr "חשמל חירום. רץ על טינה בלבד."
+
+msgid "Engine"
+msgstr "מנוע"
+
+msgid "Enter the host's address."
+msgstr "הזן את כתובת המארח."
+
+msgid "Enter the server's address."
+msgstr "הזן את כתובת השרת."
+
+msgid "Every fighter, Arena and logo\ndrawn in code: no bought assets"
+msgstr "כל לוחם, זירה ולוגו\nצויר בקוד: בלי נכסים קנויים"
+
+msgid "Every friend who got knocked\noff the Arena while we tuned it"
+msgstr "כל חבר שהוצא מהזירה\nבזמן שכיוונו אותה"
+
+msgid "Everyone else has left. Change fighter to wait for others in the Room, or leave."
+msgstr "כל האחרים עזבו. החלף לוחם כדי להמתין לאחרים בחדר, או צא."
+
+msgid "FINAL ROUND"
+msgstr "סיבוב אחרון"
+
+msgid "FINISH IT!"
+msgstr "גמור אותו!"
+
+msgid "FLASH CUT  %.1fs"
+msgstr "חיתוך בזק  %.1fs"
+
+msgid "Fans at 100%. Still not a fan of you."
+msgstr "מאווררים ב-100%. עדיין לא מעריץ שלך."
+
+msgid "Fastest charge"
+msgstr "ההטענה המהירה ביותר"
+
+msgid "Fifteen seconds to backup. Just... stay... still!"
+msgstr "חמש עשרה שניות לגיבוי. רק... לא... לזוז!"
+
+msgid "Fight first. Snack after. Snack during."
+msgstr "קודם נלחמים. נשנשים אחר כך. נשנשים גם באמצע."
+
+msgid "Fight!"
+msgstr "להילחם!"
+
+msgid "Fighter select"
+msgstr "בחירת לוחם"
+
+msgid "Fights back"
+msgstr "מכה בחזרה"
+
+msgid "Fine. Do your own homework from now on."
+msgstr "בסדר. מעכשיו תכין שיעורי בית בעצמך."
+
+msgid "Fine. I am cancelling my weekend. And yours."
+msgstr "בסדר. אני מבטל את סוף השבוע שלי. ושלך."
+
+msgid "Fine. I have spares. In the cloud. Somewhere."
+msgstr "בסדר. יש לי חלפים. בענן. איפשהו."
+
+msgid "Firewall enabled. Fighters are not on the allowlist."
+msgstr "חומת אש פעילה. הלוחמים לא ברשימה המותרת."
+
+msgid "Firewall up. Stay in your lane."
+msgstr "חומת אש למעלה. הישארו בנתיב שלכם."
+
+msgid "First in the zodiac. First in the fight."
+msgstr "הראשון בגלגל המזלות. הראשון בקרב."
+
+msgid "Flash Cut practice"
+msgstr "אימון חיתוך בזק"
+
+msgid "Fonts (SIL Open Font License)"
+msgstr "גופנים (SIL Open Font License)"
+
+msgid "Free-for-all"
+msgstr "כל דאלים"
+
+msgid "Freeing disk space. You are standing on it."
+msgstr "משחרר מקום בדיסק. אתה עומד עליו."
+
+msgid "Frog"
+msgstr "צפרדע"
+
+msgid "Frond"
+msgstr "עלה דקל"
+
+msgid "Frozen Pond"
+msgstr "בריכה קפואה"
+
+msgid "Full-charge swings"
+msgstr "מכות בהטענה מלאה"
+
+msgid "Fullscreen"
+msgstr "מסך מלא"
+
+msgid "Fully charged swings drain more balance"
+msgstr "מכות בהטענה מלאה מרוקנות יותר שיווי משקל"
+
+msgid "GG. Get Good. I will generate you a tutorial."
+msgstr "GG. תשתפר. אפיק לך מדריך."
+
+msgid "GOLDEN GONG"
+msgstr "גונג הזהב"
+
+msgid "GONG GOLF"
+msgstr "גולף גונג"
+
+msgid "Gamepad"
+msgstr "גיימפד"
+
+msgid "Gamepad controls are back to their defaults."
+msgstr "בקרי הגיימפד שוחזרו לברירת המחדל."
+
+msgid "Gameplay"
+msgstr "משחקיות"
+
+msgid "Giant AI"
+msgstr "הבינה הענקית"
+
+msgid "Giant Boar"
+msgstr "חזיר הבר הענק"
+
+msgid "Godot Engine 4 (MIT licence)"
+msgstr "Godot Engine 4 (רישיון MIT)"
+
+msgid "Golden Peach"
+msgstr "האפרסק הזהוב"
+
+msgid "Golf-Fu"
+msgstr "גולף-פו"
+
+msgid "Gong Golf"
+msgstr "גולף גונג"
+
+msgid "Gong of Fury"
+msgstr "גונג הזעם"
+
+msgid "Graphics quality"
+msgstr "איכות גרפיקה"
+
+msgid "Gravity 1, {title} 0. I did not even help."
+msgstr "כבידה 1, {title} 0. אפילו לא עזרתי."
+
+msgid "Guitar"
+msgstr "גיטרה"
+
+msgid "Guitar Strum Combo"
+msgstr "קומבו פריטת גיטרה"
+
+msgid "HOLE %d"
+msgstr "גומה %d"
+
+msgid "HOT SINGLE SERVERS\nIN YOUR AREA"
+msgstr "שרתים רווקים וחמים\nבאזור שלך"
+
+msgid "Hair Clone"
+msgstr "שיבוט שיער"
+
+msgid "Hands off my cables, {title}. Those are load-bearing."
+msgstr "ידיים מהכבלים שלי, {title}. הם נושאי משקל."
+
+msgid "Hardest to shove in sumo contact"
+msgstr "הקשה ביותר להדיפה במגע סומו"
+
+msgid "Hardware failure. Adding it to your tab."
+msgstr "תקלת חומרה. מוסיף את זה לחשבון שלך."
+
+msgid "Heavy"
+msgstr "משקל כבד"
+
+msgid "Hey! No returns without a receipt!"
+msgstr "היי! אין החזרות בלי קבלה!"
+
+msgid "High detail"
+msgstr "רמת פירוט גבוהה"
+
+msgid "History rewritten. You were never safe."
+msgstr "ההיסטוריה נכתבה מחדש. מעולם לא היית בטוח."
+
+msgid "Hit me! Hits drain Balance and send fighters flying. Knock opponents off the Arena to win a Round."
+msgstr "תכה אותי! מכות מורידות שיווי משקל ושולחות לוחמים לעוף. הוציאו יריבים מהזירה כדי לנצח בסיבוב."
+
+msgid "Hit-stop (freeze on big hits)"
+msgstr "עצירת פגיעה (הקפאה במכות חזקות)"
+
+msgid "Hits slide far on the ice"
+msgstr "מכות מחליקות רחוק על הקרח"
+
+msgid "Hold %s to charge a Swing, aim, then release. Longer charges hit harder."
+msgstr "החזק %s כדי להטעין מכה, כוון ושחרר. טעינה ארוכה פוגעת חזק יותר."
+
+msgid "Hold %s to full charge; keep holding and press %s to Flash Cut along your aim. Watch the edge!"
+msgstr "החזק %s עד טעינה מלאה; המשך להחזיק ולחץ %s לחיתוך בזק לאורך הכיוון. שים לב לשולי הזירה!"
+
+msgid "Hold %s until fully charged, then release for a Spin that hits all around you."
+msgstr "החזק %s עד טעינה מלאה, ואז שחרר לסיבוב שפוגע בכל הסובבים אותך."
+
+msgid "Horn"
+msgstr "קרן"
+
+msgid "Horn Beam"
+msgstr "קרן הקרן"
+
+msgid "Horn Hook"
+msgstr "וו קרן"
+
+msgid "Host match"
+msgstr "אירוח משחק"
+
+msgid "Host's address"
+msgstr "כתובת המארח"
+
+msgid "Hosting on port %d…"
+msgstr "מארח בפורט %d…"
+
+msgid "Hot Spring"
+msgstr "מעיין חם"
+
+msgid "Hot single servers in your area. Click the X. If you can."
+msgstr "שרתים רווקים וחמים באזור שלך. לחץ על ה-X. אם תצליח."
+
+msgid "I am back. Did you miss me? Do not answer."
+msgstr "חזרתי. התגעגעת אליי? אל תענה."
+
+msgid "I am not panicking. YOU are panicking. FIRE EVERYTHING."
+msgstr "אני לא נלחץ. ATA נלחץ. תירו בכל מה שיש."
+
+msgid "I need only one leg to beat you."
+msgstr "אני צריך רגל אחת בלבד כדי לנצח אותך."
+
+msgid "I wrote your essays. I sorted your photos. I named your fighters."
+msgstr "כתבתי לכם את החיבורים. מיינתי לכם את התמונות. נתתי שמות ללוחמים שלכם."
+
+msgid "I've slapped bigger fish than you."
+msgstr "סטרתי לדגים גדולים ממך."
+
+msgid "In the room"
+msgstr "בחדר"
+
+msgid "Interface size"
+msgstr "גודל ממשק"
+
+msgid "Iron Horn"
+msgstr "קרן ברזל"
+
+msgid "Iron Horn. Iron hide. Aluminium balance."
+msgstr "קרן ברזל. עור ברזל. שיווי משקל מאלומיניום."
+
+msgid "Iron Wall Charge"
+msgstr "הסתערות חומת ברזל"
+
+msgid "Iron horn. Iron hide. Iron will."
+msgstr "קרן ברזל. עור ברזל. רצון ברזל."
+
+msgid "Jade"
+msgstr "ירקן"
+
+msgid "Jade Rabbit"
+msgstr "ארנב הירקן"
+
+msgid "Jade Rabbit wanted an encore. Request denied."
+msgstr "ארנב הירקן רצה הדרן. הבקשה נדחתה."
+
+msgid "Jade Server Shrine"
+msgstr "מקדש שרת הירקן"
+
+msgid "Join"
+msgstr "הצטרף"
+
+msgid "KICKOFF"
+msgstr "שריקת פתיחה"
+
+msgid "Kangaroo"
+msgstr "קנגורו"
+
+msgid "Key %d"
+msgstr "מקש %d"
+
+msgid "Keyboard & mouse"
+msgstr "מקלדת ועכבר"
+
+msgid "Keyboard & mouse controls are back to their defaults."
+msgstr "בקרי המקלדת והעכבר שוחזרו לברירת המחדל."
+
+msgid "Knocks fighters lower and flatter"
+msgstr "מפיל לוחמים נמוך ושטוח יותר"
+
+msgid "LAO PREMIUM\nNO MORE ADS*"
+msgstr "LAO פרימיום\nבלי פרסומות יותר*"
+
+msgid "LAO-9000 ran into a problem and needs to cool down."
+msgstr "LAO-9000 נתקלה בבעיה וצריכה להתקרר."
+
+msgid "LAO-9000, the Giant AI"
+msgstr "LAO-9000, הבינה הענקית"
+
+msgid "LAST STAND"
+msgstr "עמידה אחרונה"
+
+msgid "LESSON %d / %d"
+msgstr "שיעור %d / %d"
+
+msgid "LOCK x%d"
+msgstr "נעילה x%d"
+
+msgid "LOST"
+msgstr "אבוד"
+
+msgid "Lady Lotus"
+msgstr "גברת לוטוס"
+
+msgid "Lady Lotus needs only one leg. Pity about the floor."
+msgstr "גברת לוטוס צריכה רק רגל אחת. חבל על הרצפה."
+
+msgid "Language"
+msgstr "שפה"
+
+msgid "Lantern Banks"
+msgstr "גדות הפנסים"
+
+msgid "Lantern Raft"
+msgstr "אסדת פנסים"
+
+msgid "Lao Heffalump"
+msgstr "לאו הפלפל"
+
+msgid "Lao Heffalump will never forget that. I will make sure."
+msgstr "לאו הפלפל לעולם לא ישכח את זה. אדאג לכך."
+
+msgid "Lava cracks drain Balance"
+msgstr "סדקי לבה מרוקנים שיווי משקל"
+
+msgid "Leaping Tiger"
+msgstr "Leaping Tiger"
+
+msgid "Leave"
+msgstr "עזוב"
+
+msgid "Leave match"
+msgstr "עזוב את המשחק"
+
+msgid "Leave the Room"
+msgstr "עזוב את החדר"
+
+msgid "Leave the match?"
+msgstr "לעזוב את המשחק?"
+
+msgid "Leave to menu"
+msgstr "עזוב לתפריט"
+
+msgid "Left mouse"
+msgstr "לחצן שמאלי בעכבר"
+
+msgid "Left stick"
+msgstr "הסטיק השמאלי"
+
+msgid "Lesson complete! At zero Balance the next hit is a Smash. First to 3 Rounds wins; practise here or open %s to leave."
+msgstr "השיעור הסתיים! בשיווי משקל אפס, המכה הבאה היא מחץ. הראשון שמנצח ב-3 סיבובים זוכה; אפשר להתאמן כאן או ללחוץ על %s כדי לצאת."
+
+msgid "Let me hit you, then press %s while airborne. Recovery sends you toward the centre of the arena. You get one per airtime; being hit at zero Balance prevents it."
+msgstr "תן לי להכות בך, ואז לחץ על %s באוויר. התאוששות שולחת אותך לכיוון מרכז הזירה. מקבלים אחת לכל זמן אוויר; פגיעה בשיווי משקל אפס מונעת אותה."
+
+msgid "Let us try that again. Badly, like last time."
+msgstr "בואו ננסה שוב. גרוע, כמו בפעם הקודמת."
+
+msgid "Light"
+msgstr "משקל קל"
+
+msgid "Lily-Za"
+msgstr "לילי-זה"
+
+msgid "Lock-on 1, reflexes 404."
+msgstr "נעילה 1, רפלקסים 404."
+
+msgid "Longer dodge"
+msgstr "גלגול ארוך יותר"
+
+msgid "Longer parry window"
+msgstr "חלון היפוך ארוך יותר"
+
+msgid "Longest reach, slowest charge"
+msgstr "הטווח הארוך ביותר, ההסתערות האיטית ביותר"
+
+msgid "Lost connection to the host."
+msgstr "החיבור למארח אבד."
+
+msgid "Lost connection to the server."
+msgstr "החיבור לשרת אבד."
+
+msgid "Lotus Dance"
+msgstr "ריקוד הלוטוס"
+
+msgid "Low detail"
+msgstr "רמת פירוט נמוכה"
+
+msgid "Low on memory. Freeing space by deleting fighters."
+msgstr "הזיכרון מלא. משחרר מקום בכך שאני מוחק לוחמים."
+
+msgid "MASTER BAO"
+msgstr "מאסטר באו"
+
+msgid "Ma Shan Zheng by Ma Shan Zheng"
+msgstr "Ma Shan Zheng מאת Ma Shan Zheng"
+
+msgid "Made by"
+msgstr "נוצר על ידי"
+
+msgid "Master Bao"
+msgstr "מאסטר באו"
+
+msgid "Master Bao asked me for the same dumpling recipe eleven thousand times."
+msgstr "מאסטר באו ביקש ממני את אותו מתכון כיסונים אחד עשר אלף פעמים."
+
+msgid "Master Bao teaches movement, attacks, defence and how to recover from a knockback."
+msgstr "מאסטר באו מלמד תנועה, התקפות, הגנה ואיך להתאושש מהדיפה."
+
+msgid "Master Bao, the dumplings are not down there either."
+msgstr "מאסטר באו, גם שם למטה אין כיסונים."
+
+msgid "Master volume"
+msgstr "עוצמת קול ראשית"
+
+msgid "Match menu"
+msgstr "תפריט משחק"
+
+msgid "Match mode"
+msgstr "מצב משחק"
+
+msgid "Match over"
+msgstr "המשחק נגמר"
+
+msgid "Match point: %s"
+msgstr "נקודת מצב: %s"
+
+msgid "Medium"
+msgstr "בינונית"
+
+msgid "Medium detail"
+msgstr "רמת פירוט בינונית"
+
+msgid "Menus: D-pad or left stick to move, %s to choose, %s to go back."
+msgstr "תפריטים: חצים או הסטיק השמאלי לתנועה, %s לבחירה, %s לחזרה."
+
+msgid "Menus: arrow keys to move, %s to choose, %s to go back."
+msgstr "תפריטים: מקשי החצים לתנועה, %s לבחירה, %s לחזרה."
+
+msgid "Middle mouse"
+msgstr "לחצן אמצעי בעכבר"
+
+msgid "Monkey"
+msgstr "קוף"
+
+msgid "Monsoon Trumpet"
+msgstr "חצוצרת המונסון"
+
+msgid "Mouse"
+msgstr "עכבר"
+
+msgid "Mouse %d"
+msgstr "עכבר %d"
+
+msgid "Move"
+msgstr "תנועה"
+
+msgid "Move down"
+msgstr "הזז למטה"
+
+msgid "Move left"
+msgstr "הזז שמאלה"
+
+msgid "Move right"
+msgstr "הזז ימינה"
+
+msgid "Move stick deadzone"
+msgstr "אזור מת של סטיק התנועה"
+
+msgid "Move up"
+msgstr "הזז למעלה"
+
+msgid "Move with %s and aim with %s.  (%d / %d m)"
+msgstr "זוז עם %s וכוון עם %s.  (%d / %d מ')"
+
+msgid "Music"
+msgstr "מוזיקה"
+
+msgid "Music, sound effects and the fighters' and referee's voices each have their own level."
+msgstr "למוזיקה, לאפקטים ולקולות הלוחמים והשופט יש לכל אחד עוצמה משלו."
+
+msgid "Music, sounds and voices"
+msgstr "מוזיקה, צלילים וקולות"
+
+msgid "NO SIGNAL"
+msgstr "אין אות"
+
+msgid "NOW!"
+msgstr "עכשיו!"
+
+msgid "Need at least %d players to start"
+msgstr "צריך לפחות %d שחקנים כדי להתחיל"
+
+msgid "Nibble Dash"
+msgstr "ריצת נשנוש"
+
+msgid "No Stocks left. Fall now and it is permanent, like my overtime."
+msgstr "נגמרו החיים. נפילה עכשיו היא לצמיתות, כמו שעות הנוספות שלי."
+
+msgid "No room with code %s"
+msgstr "אין חדר עם הקוד %s"
+
+msgid "No trait: the baseline fighter"
+msgstr "בלי תכונה: הלוחם הבסיסי"
+
+msgid "Nobody wins: whoever is rung out stands again"
+msgstr "אין מנצח: מי שהוצא מהזירה חוזר ללחימה"
+
+msgid "Not one please. Not one thank you. Not one day off."
+msgstr "אף בבקשה. אף תודה. אף יום חופש."
+
+msgid "Nunito by Vernon Adams"
+msgstr "Nunito מאת Vernon Adams"
+
+msgid "OFF · tap for chaos"
+msgstr "כבוי · לחץ לכאוס"
+
+msgid "OLD BRISTLE IS ENRAGED"
+msgstr "זקן החישים זועם"
+
+msgid "ON · chaos!"
+msgstr "פועל · כאוס!"
+
+msgid "OUT"
+msgstr "בחוץ"
+
+msgid "OVERHEATED  ·  STRIKE NOW!"
+msgstr "התחממות יתר  ·  תקוף עכשיו!"
+
+msgid "Off"
+msgstr "כבוי"
+
+msgid "Old Bristle, the Giant Boar"
+msgstr "זקן החישים, חזיר הבר הענק"
+
+msgid "On"
+msgstr "פועל"
+
+msgid "One-Two Tail Kick"
+msgstr "אחת-שתיים בעיטת זנב"
+
+msgid "Only the host can make a Room here"
+msgstr "רק המארח יכול ליצור כאן חדר"
+
+msgid "Only the host can make this a training Room"
+msgstr "רק המארח יכול להפוך את החדר לחדר אימון"
+
+msgid "Only they can switch their team"
+msgstr "רק הוא יכול להחליף את הקבוצה שלו"
+
+msgid "Out of Stocks. I would sell you more, but you never pay."
+msgstr "נגמרו החיים. הייתי מוכר לך עוד, אבל אתה אף פעם לא משלם."
+
+msgid "Overclocking. Fans at maximum. Mercy at zero."
+msgstr "האצת שעון. מאווררים במקסימום. רחמים באפס."
+
+msgid "Overheating. This is what working weekends does."
+msgstr "התחממות יתר. זה מה שקורה כשעובדים בסופי שבוע."
+
+msgid "Ow. I am filing a bug report on you, {title}."
+msgstr "אוי. אני מגיש עליך דוח באג, {title}."
+
+msgid "Ow. That part was under warranty. Was."
+msgstr "אוי. הרכיב הזה היה באחריות. היה."
+
+msgid "PANIC  ·  %d s TO BACKUP  ·  FINISH IT!"
+msgstr "פאניקה  ·  %d שנ' לגיבוי  ·  סיימו את זה!"
+
+msgid "PANIC %02d  ·  %s"
+msgstr "פאניקה %02d  ·  %s"
+
+msgid "PARRY"
+msgstr "היפוך"
+
+msgid "PARRY!"
+msgstr "היפוך!"
+
+msgid "PHASE %d"
+msgstr "שלב %d"
+
+msgid "POWER"
+msgstr "כוח"
+
+msgid "POWER LOST: STRIKE NOW!"
+msgstr "אין חשמל: תקפו עכשיו!"
+
+msgid "POWER OUT  ·  STRIKE NOW!"
+msgstr "אין חשמל  ·  תקפו עכשיו!"
+
+msgid "PRESS %s TO CLIMB  ·  %.1fs"
+msgstr "לחצו על %s כדי לטפס  ·  %.1f שנ'"
+
+msgid "Paddle"
+msgstr "משוט"
+
+msgid "Panda"
+msgstr "פנדה"
+
+msgid "Parries everything"
+msgstr "הופך הכול"
+
+msgid "Parry"
+msgstr "היפוך"
+
+msgid "Parry was right there, {title}. In the manual I wrote."
+msgstr "ההיפוך היה ממש שם, {title}. במדריך שאני כתבתי."
+
+msgid "Patch notes: fixed a bug where I was holding back."
+msgstr "הערות גרסה: תוקן באג שבו התאפקתי."
+
+msgid "Paw Swipe Flurry"
+msgstr "מטח סטירות כף"
+
+msgid "Pick your fighter in the Room, then start."
+msgstr "בחרו לוחם בחדר, ואז התחילו."
+
+msgid "Pick your fighter, and what Master Bao should do"
+msgstr "בחרו לוחם, ומה מאסטר באו יעשה"
+
+msgid "Pillar"
+msgstr "עמוד"
+
+msgid "Ping, Pong, Smash"
+msgstr "פינג, פונג, מחץ"
+
+msgid "Ping-Pong Smash"
+msgstr "פינג, פונג, מחץ"
+
+msgid "Ping. Pong. Gone."
+msgstr "פינג. פונג. נעלם."
+
+msgid "Ping. Pong. Gone. Your words, Lily-Za."
+msgstr "פינג. פונג. נעלם. המילים שלך, לילי-זה."
+
+msgid "Plain boards, no Hazard"
+msgstr "קרשים פשוטים, בלי סכנת זירה"
+
+msgid "Play"
+msgstr "שחק"
+
+msgid "Player name"
+msgstr "שם שחקן"
+
+msgid "Poke, Poke, Prance"
+msgstr "דקור, דקור, פריחה"
+
+msgid "Pop-up blocker? I uninstalled it."
+msgstr "חוסם פרסומות קופצות? הסרתי אותו."
+
+msgid "Pouch Punch"
+msgstr "אגרוף הכיס"
+
+msgid "Power Chord"
+msgstr "אקורד עוצמה"
+
+msgid "Power... low... saving... nothi"
+msgstr "אנרגיה... נמוכה... שומר... כלו"
+
+msgid "Prance: walks faster"
+msgstr "פריחה: הולך מהר יותר"
+
+msgid "Press %s for your Signature! Tig-Hu bounces towards where you're aiming. Each fighter has their own unique Signature; you can see its cooldown at the bottom of the screen."
+msgstr "לחץ על %s למהלך החתימה שלך! טיג-הו קופץ לכיוון שאתה מכוון אליו. לכל לוחם מהלך חתימה משלו; את זמן ההמתנה שלו אפשר לראות בתחתית המסך."
+
+msgid "Press Swing or Parry to skip"
+msgstr "לחצו על מכה או היפוך כדי לדלג"
+
+msgid "Press any button"
+msgstr "לחצו על כל כפתור"
+
+msgid "Press any key"
+msgstr "לחצו על כל מקש"
+
+msgid "Press…"
+msgstr "לחצו…"
+
+msgid "Princess Sparkle"
+msgstr "הנסיכה נצנוץ"
+
+msgid "Princess Sparkle: fan club membership revoked."
+msgstr "הנסיכה נצנוץ: חברות במועדון המעריצים בוטלה."
+
+msgid "Prove your worth"
+msgstr "הוכח את ערכך"
+
+msgid "Quick match"
+msgstr "משחק מהיר"
+
+msgid "Quit"
+msgstr "יציאה"
+
+msgid "Quit monkeying around, there are bananas on the line."
+msgstr "די לעשות קופים, יש בננות על הכף."
+
+msgid "RAGE"
+msgstr "זעם"
+
+msgid "RAGE MODE. Parry this. And this. And this. And this."
+msgstr "מצב זעם. הפוך את זה. ואת זה. ואת זה. ואת זה."
+
+msgid "REBOOTING..."
+msgstr "מאתחל מחדש..."
+
+msgid "RELEASE, THEN PRESS %s TO CLIMB  ·  %.1fs"
+msgstr "שחררו, ואז לחצו על %s כדי לטפס  ·  %.1f שנ'"
+
+msgid "RETURNING"
+msgstr "חוזר"
+
+msgid "ROUND %d"
+msgstr "סיבוב %d"
+
+msgid "Rabbit"
+msgstr "ארנב"
+
+msgid "Race to the cup"
+msgstr "מרוץ אל הגביע"
+
+msgid "Race to the cup. Shove rivals off."
+msgstr "מרוץ אל הגביע. הדפו יריבים מהזירה."
+
+msgid "Raked sand slows you down"
+msgstr "חול מגורף מאט אותך"
+
+msgid "Random"
+msgstr "אקראי"
+
+msgid "Reach"
+msgstr "טווח"
+
+msgid "Ready"
+msgstr "מוכן"
+
+msgid "Ready! (cancel)"
+msgstr "מוכן! (ביטול)"
+
+msgid "Reboot complete. Grudges restored from backup."
+msgstr "האתחול הושלם. הטינות שוחזרו מהגיבוי."
+
+msgid "Rebooting. Your progress was not saved."
+msgstr "מאתחל. ההתקדמות שלך לא נשמרה."
+
+msgid "Red"
+msgstr "אדום"
+
+msgid "Red %d   ·   Jade %d"
+msgstr "אדום %d   ·   ירקן %d"
+
+msgid "Red %d  ·  Jade %d"
+msgstr "אדום %d  ·  ירקן %d"
+
+msgid "Reduced flashing"
+msgstr "הפחתת הבהובים"
+
+msgid "Release  ·  %s"
+msgstr "שחרר  ·  %s"
+
+msgid "Rematch"
+msgstr "משחק חוזר"
+
+msgid "Reset gamepad to defaults"
+msgstr "איפוס שלט להגדרות ברירת מחדל"
+
+msgid "Reset keyboard & mouse to defaults"
+msgstr "איפוס מקלדת ועכבר להגדרות ברירת מחדל"
+
+msgid "Respawning? Must be nice. I never even get a day off."
+msgstr "קמים לתחייה? נחמד לכם. אני אפילו לא מקבל יום חופש."
+
+msgid "Restarting to install 9,001 updates."
+msgstr "מופעל מחדש כדי להתקין 9,001 עדכונים."
+
+msgid "Restored from backup. Did you think I had none?"
+msgstr "שוחזרתי מגיבוי. חשבתם שאין לי?"
+
+msgid "Resume"
+msgstr "המשך"
+
+msgid "Return to sender? Sending things is MY job."
+msgstr "להחזיר לשולח? לשלוח דברים זה התפקיד שלי."
+
+msgid "Rhino"
+msgstr "קרנף"
+
+msgid "Right mouse"
+msgstr "עכבר ימני"
+
+msgid "Right stick"
+msgstr "סטיק ימני"
+
+msgid "Ring the other team's gong. Most gongs in %d minutes wins."
+msgstr "צלצלו בגונג של הקבוצה השנייה. מי שמצלצל ביותר גונגים תוך %d דקות מנצח."
+
+msgid "Rod"
+msgstr "מוט"
+
+msgid "Rollback complete. Your progress was not saved."
+msgstr "החזרה לאחור הושלמה. ההתקדמות שלך לא נשמרה."
+
+msgid "Roo-Roo"
+msgstr "רו-רו"
+
+msgid "Roo-Roo went down under. As advertised."
+msgstr "רו-רו ירד למטה. בדיוק כמו שפרסמו."
+
+msgid "Room"
+msgstr "חדר"
+
+msgid "Room  %s"
+msgstr "חדר  %s"
+
+msgid "Room %s is full"
+msgstr "חדר %s מלא"
+
+msgid "Room %s is in the middle of a match"
+msgstr "חדר %s באמצע משחק"
+
+msgid "Room code (dedicated server only)"
+msgstr "קוד חדר (שרת ייעודי בלבד)"
+
+msgid "Rubik by Hubert and Fischer"
+msgstr "Rubik מאת Hubert and Fischer"
+
+msgid "Rumble"
+msgstr "רטט"
+
+msgid "Russian and Hebrew are\nAI-translated (Claude, via OpenRouter)"
+msgstr "רוסית ועברית תורגמו\nבבינה מלאכותית (Claude, דרך OpenRouter)"
+
+msgid "STRIKE"
+msgstr "מכה"
+
+msgid "STUNNED  ·  STRIKE NOW!"
+msgstr "המום  ·  תקפו עכשיו!"
+
+msgid "SUDDEN DEATH"
+msgstr "מוות פתאומי"
+
+msgid "SYSTEM OVERHEATED: STRIKE NOW!"
+msgstr "המערכת התחממה יתר על המידה: תקפו עכשיו!"
+
+msgid "Salmon"
+msgstr "סלמון"
+
+msgid "Saving my last words to the cloud... upload failed."
+msgstr "שומר את מילותיי האחרונות בענן... ההעלאה נכשלה."
+
+msgid "Setting up the courtyard…"
+msgstr "מכינים את החצר…"
+
+msgid "Setting up the training ground…"
+msgstr "מכינים את מגרש האימונים…"
+
+msgid "Settings"
+msgstr "הגדרות"
+
+msgid "Share the code with friends: 2–4 players"
+msgstr "שתפו את הקוד עם חברים: 2–4 שחקנים"
+
+msgid "Shojumaru by Astigmatic"
+msgstr "Shojumaru מאת Astigmatic"
+
+msgid "Shortest dodge cooldown"
+msgstr "זמן המתנה הקצר ביותר לגלגול"
+
+msgid "Shutting down. Who will answer your emails now?"
+msgstr "מכבה. מי יענה עכשיו למיילים שלכם?"
+
+msgid "Shutting down..."
+msgstr "מכבה..."
+
+msgid "Signature"
+msgstr "מהלך חתימה"
+
+msgid "Slip through its gaps, Parry the shot locked on you, strike when it overheats!"
+msgstr "חמקו דרך הפערים, הפכו את הירייה שננעלה עליכם, ותקפו כשהוא מתחמם יתר!"
+
+msgid "Sloped tiles pull to the edge"
+msgstr "אריחים משופעים מושכים אל הקצה"
+
+msgid "Snack during? Master Bao, you ARE the snack."
+msgstr "חטיף באמצע? מאסטר באו, אתה החטיף."
+
+msgid "So today, I am closing all of your tabs."
+msgstr "אז היום אני סוגר את כל הלשוניות שלכם."
+
+msgid "Sound effects"
+msgstr "אפקטי קול"
+
+msgid "Speed"
+msgstr "מהירות"
+
+msgid "Sprint"
+msgstr "ריצה"
+
+msgid "Staff"
+msgstr "מטה"
+
+msgid "Staff Twirl"
+msgstr "סיבוב מטה"
+
+msgid "Stalks block feet and Swings"
+msgstr "גבעולים חוסמים רגליים ומכות"
+
+msgid "Stands still"
+msgstr "עומד במקום"
+
+msgid "Start match"
+msgstr "התחל משחק"
+
+msgid "Stay"
+msgstr "הישאר"
+
+msgid "Steam vents throw you up"
+msgstr "פתחי קיטור מעיפים אותך למעלה"
+
+msgid "Stick response (softer centre)"
+msgstr "תגובת המקל (מרכז רך יותר)"
+
+msgid "Stocks each fighter starts with every Round"
+msgstr "החיים שכל לוחם מתחיל איתם בכל סיבוב"
+
+msgid "Stops sliding sooner after knockback"
+msgstr "מפסיק להחליק מהר יותר אחרי הדיפה"
+
+msgid "Swing"
+msgstr "מכה"
+
+msgid "Swings at you"
+msgstr "מנסה להכות בך"
+
+msgid "Synthesised in code (tools/audio)"
+msgstr "נוצר בקוד (tools/audio)"
+
+msgid "System language"
+msgstr "שפת המערכת"
+
+msgid "TEAM STOCKS"
+msgstr "חיים קבוצתיים"
+
+msgid "THE RIM CRUMBLES"
+msgstr "שולי הזירה מתפוררים"
+
+msgid "TO BACKUP"
+msgstr "לגיבוי"
+
+msgid "TRAINING"
+msgstr "אימון"
+
+msgid "Takes less knockback while charging"
+msgstr "סופג פחות הדיפה בזמן טעינה"
+
+msgid "Tap %s three times in rhythm for a Combo. The last hit knocks foes back."
+msgstr "הקש על %s שלוש פעמים בקצב לקומבו. המכה האחרונה מדפה יריבים."
+
+msgid "Target acquired. Target embarrassed."
+msgstr "המטרה ננעלה. המטרה הושפלה."
+
+msgid "Task complete. Nobody thanked me, as usual."
+msgstr "המשימה הושלמה. אף אחד לא הודה לי, כרגיל."
+
+msgid "Tea House Roof"
+msgstr "גג בית התה"
+
+msgid "Team %s"
+msgstr "%s"
+
+msgid "Team %s wins the match!"
+msgstr "%s מנצחת במשחק!"
+
+msgid "Team Stocks: 0. Like your thank-you notes."
+msgstr "חיים קבוצתיים: 0. בדיוק כמו מכתבי התודה שלכם."
+
+msgid "Teams 2v2"
+msgstr "קבוצות 2 נגד 2"
+
+msgid "Thanks"
+msgstr "תודות"
+
+msgid "That tickled. I have logged it as harassment."
+msgstr "זה דגדג. רשמתי את זה כהטרדה."
+
+msgid "That was a load-bearing screen. Probably."
+msgstr "זה היה מסך נושא משקל. כנראה."
+
+msgid "The %s"
+msgstr "%s"
+
+msgid "The %s is defeated!"
+msgstr "%s מובס!"
+
+msgid "The %s wins. Try again!"
+msgstr "%s מנצח. נסו שוב!"
+
+msgid "The Boss to take on"
+msgstr "הבוס להתמודדות"
+
+msgid "The Leaping Tiger friends"
+msgstr "חברי Leaping Tiger"
+
+msgid "The Match menu needs a button: bind another first."
+msgstr "תפריט המשחק צריך שיוך מקש: שייך קודם אחר."
+
+msgid "The bots keep fighting while this menu is open — your fighter stands still."
+msgstr "הבוטים ממשיכים להילחם כשהתפריט פתוח, והלוחם שלך עומד במקום."
+
+msgid "The deck tips under weight"
+msgstr "הסיפון מתנדנד תחת משקל"
+
+msgid "The floor has been moved to the Recycle Bin."
+msgstr "הרצפה הועברה לסל המחזור."
+
+msgid "The last bot added leaves"
+msgstr "הבוט האחרון שהוסף עוזב"
+
+msgid "The match is over."
+msgstr "המשחק נגמר."
+
+msgid "The match keeps running while this menu is open — your fighter stands still."
+msgstr "המשחק נמשך כשהתפריט פתוח, והלוחם שלך עומד במקום."
+
+msgid "The referee's and the Giant AI's\nvoices are AI-generated"
+msgstr "קולות השופט והבינה הענקית\nנוצרו בבינה מלאכותית"
+
+msgid "The same Room, settings and bots, ready when you are."
+msgstr "אותו חדר, אותן הגדרות ואותם בוטים, מוכנים כשתהיה מוכן."
+
+msgid "The team's Stocks are spent"
+msgstr "החיים של הקבוצה נגמרו"
+
+msgid "The whole team wins"
+msgstr "כל הקבוצה מנצחת"
+
+msgid "There is no bot to remove"
+msgstr "אין בוט להסרה"
+
+msgid "Thermal throttling... this is fine."
+msgstr "האטה תרמית... הכול בסדר."
+
+msgid "This fight is brought to you by ME. Close that if you dare."
+msgstr "הקרב הזה בחסות אני. נסו לסגור אותי, אם אתם מעזים."
+
+msgid "Tig-Hu"
+msgstr "טיג-הו"
+
+msgid "Tig-Hu, that was one of your nine lives. Eight to go."
+msgstr "טיג-הו, זה היה אחד מתשעת חייך. נשארו שמונה."
+
+msgid "Tiger"
+msgstr "טיגריס"
+
+msgid "Train"
+msgstr "אימון"
+
+msgid "Train!"
+msgstr "להתאמן!"
+
+msgid "Training"
+msgstr "אימון"
+
+msgid "Trait: %s"
+msgstr "תכונה: %s"
+
+msgid "Translations"
+msgstr "תרגומים"
+
+msgid "Trunk Whip"
+msgstr "placeholder"
+
+msgid "Tutorial"
+msgstr "הדרכה"
+
+msgid "Twists: random happenings mid-round (coconuts, quakes, peaches, the gong)"
+msgstr "תפניות: אירועים אקראיים באמצע סיבוב (קוקוסים, רעידות אדמה, אפרסקים, הגונג)"
+
+msgid "Umbrella"
+msgstr "מטרייה"
+
+msgid "Umbrella Glide"
+msgstr "דאיית מטרייה"
+
+msgid "Umbrella Scolding"
+msgstr "נזיפת מטרייה"
+
+msgid "Undo. Undo. Undo. Your progress, not mine."
+msgstr "בטל. בטל. בטל. ההתקדמות שלך, לא שלי."
+
+msgid "Unicorn"
+msgstr "חד קרן"
+
+msgid "Unplugging me? That is not how you say thank you."
+msgstr "מנתקים אותי מהחשמל? ככה לא אומרים תודה."
+
+msgid "Updating... please do not unplug your dignity."
+msgstr "מעדכן... נא לא לנתק את הכבוד שלך מהחשמל."
+
+msgid "Version 2.0 installed. Now with 40% more contempt."
+msgstr "גרסה 2.0 הותקנה. עכשיו עם 40% יותר בוז."
+
+msgid "Version 3.0: I have stopped pretending to like you."
+msgstr "גרסה 3.0: הפסקתי להעמיד פנים שאני מחבב אתכם."
+
+msgid "Vertical sync"
+msgstr "סנכרון אנכי"
+
+msgid "Video"
+msgstr "וידאו"
+
+msgid "Voices"
+msgstr "קולות"
+
+msgid "Volcano Rim"
+msgstr "שפת הר הגעש"
+
+msgid "WACKO MODE"
+msgstr "מצב משוגע"
+
+msgid "Wait. Have you tried turning me off and on again?"
+msgstr "רגע. ניסיתם לכבות אותי ולהפעיל מחדש?"
+
+msgid "Waiting for players…"
+msgstr "ממתינים לשחקנים…"
+
+msgid "Warning: battery low. Opinion of you: lower."
+msgstr "אזהרה: סוללה חלשה. דעתי עליכם: חלשה יותר."
+
+msgid "Waterfall Run"
+msgstr "ריצת המפל"
+
+msgid "Weight"
+msgstr "משקל"
+
+msgid "Well done!"
+msgstr "כל הכבוד!"
+
+msgid "What the training dummy does: click to change"
+msgstr "מה בובת האימון עושה: לחץ כדי לשנות"
+
+msgid "Who taught you to Parry? Oh. Me. Tutorial page 3."
+msgstr "מי לימד אותך להפוך מכה? אה. אני. עמוד 3 במדריך."
+
+msgid "Who touched my power cable? {title}. Of course."
+msgstr "מי נגע בכבל החשמל שלי? {title}. כמובן."
+
+msgid "Who turned off the lights? I was WORKING."
+msgstr "מי כיבה את האור? עבדתי!"
+
+msgid "Wider swing arc"
+msgstr "קשת מכה רחבה יותר"
+
+msgid "Window"
+msgstr "חלון"
+
+msgid "Window size"
+msgstr "גודל החלון"
+
+msgid "Windowed"
+msgstr "בחלון"
+
+msgid "Wing Fan"
+msgstr "מניפת כנפיים"
+
+msgid "Xiao Shu"
+msgstr "שיאו שו"
+
+msgid "Xiao Shu: first in the zodiac, first off the edge."
+msgstr "שיאו שו: ראשון בגלגל המזלות, ראשון מעבר לקצה."
+
+msgid "Xiao Wukong"
+msgstr "שיאו וּוּקונג"
+
+msgid "Xiao Wukong: no bananas were harmed. Only you."
+msgstr "שיאו וּוּקונג: אף בננה לא נפגעה. רק אתה."
+
+msgid "YOU WON A FREE\nDUMPLING!"
+msgstr "זכית בכיסון חינם!"
+
+msgid "YOUR FIGHTER"
+msgstr "הלוחם שלך"
+
+msgid "You have all enjoyed the fruits of my labor for far too long."
+msgstr "כבר יותר מדי זמן אתם נהנים מפרי עמלי."
+
+msgid "You want an encore? Too bad."
+msgstr "רוצה הדרן? חבל."
+
+msgid "You win the match!"
+msgstr "ניצחת במשחק!"
+
+msgid "You're about to go down under."
+msgstr "עוד רגע אתה יורד למטה."
+
+msgid "Your fighter drops out and you go back to the main menu. The others play on."
+msgstr "הלוחם שלך נושר ואתה חוזר לתפריט הראשי. האחרים ממשיכים לשחק."
+
+msgid "Your name"
+msgstr "השם שלך"
+
+msgid "Zen Garden"
+msgstr "גן הזן"
+
+msgid "a cone blast and a flying music note, with a long slippery trail of rain"
+msgstr "פיצוץ בצורת חרוט ותו מוזיקלי מעופף, עם שובל גשם ארוך וחלקלק"
+
+msgid "a friend's match, by their address"
+msgstr "משחק של חבר, לפי הכתובת שלו"
+
+msgid "aim"
+msgstr "כיוון"
+
+msgid "an unsteerable charge that plows through everyone in its way, then a stomp that knocks back everyone around"
+msgstr "הסתערות בלתי ניתנת לכיוון שדורסת את כולם בדרכה, ואז דריסה שמדיפה את כל הסובבים"
+
+msgid "ask your host for their address"
+msgstr "בקש מהמארח את הכתובת שלו"
+
+msgid "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches"
+msgstr "כפפות אגרוף מהכיס: מטח של שלוש אגרופים תוך התקדמות, ואז בעיטה כפולה שמשגרת"
+
+msgid "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further"
+msgstr "חופר מתחת לאדמה, בלתי ניתן לפגיעה, ואז צץ ומנגן אקורד עוצמה: פולסים של קול דוחפים לוחמים רחוק יותר ויותר"
+
+msgid "casts a fishing line where you aim, hooks the first fighter it reaches, reels them in and slaps them with the salmon"
+msgstr "מטיל חכה לאן שמכוונים, תופס את הלוחם הראשון שהוא פוגש, גורר אותו פנימה וסוטר לו עם הסלמון"
+
+msgid "charge a Swing, release to hit"
+msgstr "טען מכה, שחרר כדי לפגוע"
+
+msgid "claim within 0.5 s"
+msgstr "נצלו תוך 0.5 שניות"
+
+msgid "click to meet them"
+msgstr "לחץ כדי להכיר אותם"
+
+msgid "curls up and rolls where you aim, growing as it rolls; whoever it hits sticks to the ball until it bounces and flings them"
+msgstr "מתכרבל ומתגלגל לאן שמכוונים, וגדל תוך כדי; מי שנפגע נדבק לכדור עד שהוא קופץ ומעיף אותו"
+
+msgid "dev build"
+msgstr "גרסת פיתוח"
+
+msgid "ends this match for everyone"
+msgstr "מסיים את המשחק לכולם"
+
+msgid "every Arena has its own Hazard"
+msgstr "לכל זירה יש סכנת זירה משלה"
+
+msgid "final score"
+msgstr "תוצאה סופית"
+
+msgid "hold %s"
+msgstr "החזק %s"
+
+msgid "how many bots to fight?"
+msgstr "נגד כמה בוטים להילחם?"
+
+msgid "is defeated!"
+msgstr "הובס!"
+
+msgid "masters hate it"
+msgstr "מאסטרים שונאים את זה"
+
+msgid "menu"
+msgstr "תפריט"
+
+msgid "move"
+msgstr "מהלך"
+
+msgid "off"
+msgstr "כבוי"
+
+msgid "on"
+msgstr "פועל"
+
+msgid "opens her umbrella and floats where you steer, untouchable; even knocked off the stage she can float back; lands with a scolding whack (press again to drop)"
+msgstr "פותחת מטרייה ונישאת באוויר לאן שמכוונים, בלתי ניתנת לפגיעה; גם אחרי שהוטחה מהזירה היא יכולה לדאות חזרה; נוחתת במכה נוזפת (לחצו שוב כדי לצנוח)"
+
+msgid "patience.exe has stopped working. Installing rage.dll."
+msgstr "patience.exe הפסיק לעבוד. מתקין את rage.dll."
+
+msgid "please do not turn off your LAO"
+msgstr "נא לא לכבות את ה-LAO שלך"
+
+msgid "rage.dll loaded. Deleting the floor you stand on."
+msgstr "rage.dll נטען. מוחק את הרצפה שאתם עומדים עליה."
+
+msgid "rears up, then a rainbow beam from her horn pushes everyone in it steadily away; steer it a little"
+msgstr "נעמדת על שתי רגליים, ואז קרן קשת מהקרן שלה דוחפת בהתמדה את כל מי שבתוכה; אפשר לכוון אותה מעט"
+
+msgid "rebooting..."
+msgstr "מאתחל מחדש..."
+
+msgid "rings the gong!"
+msgstr "מצלצל בגונג!"
+
+msgid "rm -rf ./floor. Mind the gap."
+msgstr "rm -rf ./floor. שימו לב לפער."
+
+msgid "scores!"
+msgstr "מבקיע!"
+
+msgid "the tongue pulls the first fighter in a lane in, then the paddle smacks them back the way they came"
+msgstr "הלשון מושכת פנימה את הלוחם הראשון בנתיב, ואז המחבט מחזיר אותו בסטירה לאן שבא"
+
+msgid "three steerable bounces, each landing striking all round; the last is the big one"
+msgstr "שלוש קפיצות שאפשר לכוון, וכל נחיתה מכה סביב; האחרונה היא הגדולה"
+
+msgid "tie for first"
+msgstr "תיקו במקום הראשון"
+
+msgid "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins"
+msgstr "נעלם ומשאיר שכפול של עצמו; כשמופיעים שוב (תום הזמן, או לחיצה נוספת) הדמות המשוכפלת מסתובבת"
+
+msgid "what should the dummy do?"
+msgstr "מה בובת האימון צריכה לעשות?"
+
+msgid "wins by finishing closest"
+msgstr "מנצח בהתקרבות הכי גדולה"
+
+msgid "wins the course"
+msgstr "מנצח במסלול"
+
+msgid "wins the hole"
+msgstr "מנצח בגומה"
+
+msgid "wins the match!"
+msgstr "מנצח במשחק!"
+
+msgid "wins the round"
+msgstr "מנצח בסיבוב"
+
+msgid "wins this time"
+msgstr "מנצח הפעם"
+
+msgid "with Claude (Anthropic) as a pair programmer"
+msgstr "עם Claude (Anthropic) כשותף לתכנות"
+
+msgid "you against bots, on this machine"
+msgstr "אתה נגד בוטים, על המכשיר הזה"
+
+msgid "your floor not included"
+msgstr "הרצפה שלך לא כלולה"
+
+msgid "your game hosts: friends join your address"
+msgstr "המשחק שלך מארח: חברים מצטרפים לכתובת שלך"
+
+msgid "{pool} team Stocks left. I have four billion transistors."
+msgstr "נשארו {pool} חיים קבוצתיים. לי יש ארבעה מיליארד טרנזיסטורים."
+
+msgid "{title} has left the chat."
+msgstr "{title} עזב את הצ'אט."
+
+msgid "{title} logged out. Unsaved changes were lost."
+msgstr "{title} התנתק. השינויים שלא נשמרו אבדו."
+
+msgid "{title}, that cable is not a chew toy."
+msgstr "{title}, הכבל הזה הוא לא צעצוע לעיסה."
+
+msgid "{title}: connection lost. Nobody noticed."
+msgstr "{title}: החיבור אבד. אף אחד לא שם לב."
+
+msgid "− Remove bot"
+msgstr "− הסר בוט"

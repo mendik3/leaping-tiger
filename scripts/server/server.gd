@@ -40,7 +40,7 @@ func _physics_process(_delta: float) -> void:
 func create_room(peer: int, player_name: String, animal: String) -> void:
 	leave_room(peer)
 	if local_peer != 0 and peer != local_peer:
-		Net.send_error(peer, "Only the host can make a Room here")
+		Net.send_error(peer, "Only the host can make a Room here")  # l10n
 		return
 	var room := Room.new(_new_code())
 	room.clock = func() -> float: return Time.get_ticks_msec() * Engine.time_scale
@@ -57,7 +57,7 @@ func join_room(peer: int, code: String, player_name: String, animal: String) -> 
 	if clean.is_empty() and local_peer != 0 and rooms.size() == 1:
 		clean = String(rooms.keys()[0])  # joined by address: the host's one Room
 	if not rooms.has(clean):
-		Net.send_error(peer, "No room with code %s" % clean)
+		Net.send_error(peer, "No room with code %s" % clean)  # l10n
 		return
 	_join(peer, rooms[clean], player_name, animal)
 
@@ -143,7 +143,7 @@ func set_training(peer: int, mode: String) -> void:
 	if room == null:
 		return
 	if local_peer == 0 or peer != local_peer:
-		Net.send_error(peer, "Only the host can make this a training Room")
+		Net.send_error(peer, "Only the host can make this a training Room")  # l10n
 		return
 	var err := room.set_training(mode)
 	if err != "":

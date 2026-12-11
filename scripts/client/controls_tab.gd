@@ -14,7 +14,7 @@ extends VBoxContainer
 ## listening), and it gives up by itself after LISTEN_SECONDS.
 
 const LISTEN_SECONDS := 5.0
-const DEVICE_TITLES: Array[String] = ["Keyboard & mouse", "Gamepad"]
+const DEVICE_TITLES: Array[String] = ["Keyboard & mouse", "Gamepad"]  # l10n
 const SLOT_W := 150.0
 
 var _settings: GameSettings
@@ -48,7 +48,7 @@ func _ready() -> void:
 	for d in DEVICE_TITLES.size():
 		var b := Button.new()
 		MenuKit.style_toggle(b, false)
-		b.text = DEVICE_TITLES[d]
+		b.text = tr(DEVICE_TITLES[d])
 		b.button_group = group
 		b.custom_minimum_size = Vector2(200, 36)
 		b.pressed.connect(func() -> void: _show_device(d))
@@ -78,24 +78,24 @@ func _ready() -> void:
 func _build_page(page: VBoxContainer, device: int) -> void:
 	var pad := device == InputBindings.Device.GAMEPAD
 	if pad:
-		_fixed_row(page, "Move", "Left stick")
-		_fixed_row(page, "Aim", "Right stick")
+		_fixed_row(page, tr("Move"), tr("Left stick"))
+		_fixed_row(page, tr("Aim"), tr("Right stick"))
 	for action in InputBindings.actions(device):
 		_binding_row(page, device, action)
 	if pad:
 		page.add_child(_gap(4))
-		_slider(page, "Move stick deadzone", "controls/stick_deadzone", GameSettings.DEADZONE_MIN,
+		_slider(page, tr("Move stick deadzone"), "controls/stick_deadzone", GameSettings.DEADZONE_MIN,
 			GameSettings.DEADZONE_MAX)
-		_slider(page, "Aim stick deadzone", "controls/aim_deadzone", GameSettings.DEADZONE_MIN,
+		_slider(page, tr("Aim stick deadzone"), "controls/aim_deadzone", GameSettings.DEADZONE_MIN,
 			GameSettings.DEADZONE_MAX)
-		_slider(page, "Stick response (softer centre)", "controls/stick_response", 0.0, 1.0)
-		_toggle(page, "Aim assist (right stick idle)", "controls/aim_assist")
-		_toggle(page, "Rumble", "controls/rumble")
+		_slider(page, tr("Stick response (softer centre)"), "controls/stick_response", 0.0, 1.0)
+		_toggle(page, tr("Aim assist (right stick idle)"), "controls/aim_assist")
+		_toggle(page, tr("Rumble"), "controls/rumble")
 	else:
-		_fixed_row(page, "Aim", "Mouse")
+		_fixed_row(page, tr("Aim"), tr("Mouse"))
 	page.add_child(_gap(4))
 	var reset := Button.new()
-	reset.text = "Reset %s to defaults" % DEVICE_TITLES[device].to_lower()
+	reset.text = tr("Reset gamepad to defaults") if pad else tr("Reset keyboard & mouse to defaults")
 	UiStyle.style_quiet_button(reset)
 	reset.add_theme_font_size_override("font_size", 17)
 	reset.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -103,8 +103,8 @@ func _build_page(page: VBoxContainer, device: int) -> void:
 	MenuKit.focusable(reset, 22)
 	reset.pressed.connect(func() -> void: _reset(device))
 	page.add_child(reset)
-	MenuKit.note(page, ("Menus: D-pad or left stick to move, %s to choose, %s to go back."
-		if pad else "Menus: arrow keys to move, %s to choose, %s to go back.") % [
+	MenuKit.note(page, (tr("Menus: D-pad or left stick to move, %s to choose, %s to go back.")
+		if pad else tr("Menus: arrow keys to move, %s to choose, %s to go back.")) % [
 		InputPrompts.label_on(device, "accept"), InputPrompts.label_on(device, "back")], 14)
 
 
@@ -157,7 +157,7 @@ func _binding_row(parent: Node, device: int, action: String) -> void:
 		b.add_theme_font_size_override("font_size", 16)
 		b.custom_minimum_size = Vector2(SLOT_W, 34)
 		b.clip_text = true
-		b.tooltip_text = "Choose, then press the new key or button"
+		b.tooltip_text = tr("Choose, then press the new key or button")
 		MenuKit.focusable(b, 22)
 		b.pressed.connect(func() -> void: _listen(device, action, slot))
 		row.add_child(b)
@@ -228,7 +228,7 @@ func _refresh() -> void:
 				if b == null:
 					continue
 				if _listening and device == _listen_device and action == _listen_action and slot == _listen_slot:
-					b.text = "Press…"
+					b.text = tr("Press…")
 				else:
 					b.text = InputBindings.label(_bindings.get_binding(device, action, slot), InputPrompts.pad_style)
 				# Long names ("Right mouse", "D-pad down") in a smaller size, so they fit the slot.
@@ -249,9 +249,14 @@ func _listen(device: int, action: String, slot: int) -> void:
 	_listen_slot = slot
 	_listen_left = LISTEN_SECONDS
 	_pending = ""
-	var esc := "" if action == "pause" and device == InputBindings.Device.KEYBOARD else "Esc cancels, "
-	_status.text = "%s: press a %s. %sBackspace empties the slot." % [InputBindings.title(action),
-		"button or trigger" if device == InputBindings.Device.GAMEPAD else "key, or click the slot with a mouse button", esc]
+	var text := ""
+	if device == InputBindings.Device.GAMEPAD:
+		text = tr("%s: press a button or trigger. Esc cancels, Backspace empties the slot.")
+	elif action == "pause":
+		text = tr("%s: press a key, or click the slot with a mouse button. Backspace empties the slot.")
+	else:
+		text = tr("%s: press a key, or click the slot with a mouse button. Esc cancels, Backspace empties the slot.")
+	_status.text = text % InputBindings.title(action)
 	_refresh()
 
 
@@ -309,7 +314,7 @@ func handle_event(event: InputEvent) -> bool:
 			if _bindings.clear(_listen_device, _listen_action, _listen_slot):
 				_changed("")
 			else:
-				_stop_listening("The Match menu needs a button: bind another first.")
+				_stop_listening(tr("The Match menu needs a button: bind another first."))
 			return true
 	var binding := InputBindings.from_event(_listen_device, event)
 	if binding != InputBindings.NONE:
@@ -322,16 +327,16 @@ func take(binding: String) -> void:
 	var name := InputBindings.label(binding, InputPrompts.pad_style)
 	var other := _bindings.assign(_listen_device, _listen_action, _listen_slot, binding, binding == _pending)
 	if other == "":
-		_changed("%s is now %s." % [InputBindings.title(_listen_action), name])
+		_changed(tr("%s is now %s.") % [InputBindings.title(_listen_action), name])
 	elif binding == _pending:
 		# Taking it would leave the match menu with nothing.
 		_pending = ""
-		_status.text = "%s is the only way to the Match menu: bind another to it first." % name
+		_status.text = tr("%s is the only way to the Match menu: bind another to it first.") % name
 		_listen_left = LISTEN_SECONDS
 	else:
 		_pending = binding
 		_listen_left = LISTEN_SECONDS
-		_status.text = "%s is already %s. Press it again to move it to %s, or press another." % [name,
+		_status.text = tr("%s is already %s. Press it again to move it to %s, or press another.") % [name,
 			InputBindings.title(other), InputBindings.title(_listen_action)]
 
 
@@ -343,7 +348,8 @@ func _reset(device: int) -> void:
 			_settings.set_value(key, GameSettings.DEFAULTS[key], false)
 		for s in _syncs:
 			s.call()
-	_changed("%s controls are back to their defaults." % DEVICE_TITLES[device])
+	_changed(tr("Gamepad controls are back to their defaults.") if device == InputBindings.Device.GAMEPAD
+		else tr("Keyboard & mouse controls are back to their defaults."))
 
 
 ## The bindings changed: save, tell the game, and show them.

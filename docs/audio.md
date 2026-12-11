@@ -1,6 +1,6 @@
 # Leaping Tiger audio
 
-All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's call and LAO-9000's Speech and Taunts) are AI-generated, read by OpenAI gpt-audio and kept in a cache (see [Voice](#voice)). Regenerate everything with:
+All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's call and LAO-9000's Speech and Taunts) are AI-generated, read by OpenAI gpt-audio and kept in a cache (see [Voice](#voice)). From now on all voice acting, fighter calls and cries included, is generated through OpenRouter ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)). Regenerate everything with:
 
 ```sh
 /usr/bin/python3 tools/audio/make_music.py   # the soundtrack; needs soundfile (Ogg) too, see Music
@@ -379,6 +379,8 @@ Rendered by `tools/audio/make_voice.py` to `assets/audio/voice/` (16-bit, 44.1 k
 
 The spoken lines (the referee's call and every LAO-9000 line) are **AI-generated**: read by **OpenAI gpt-audio** (`openai/gpt-audio`) through **OpenRouter**, then shaped in numpy like everything else.
 
+**All voice acting goes through this engine** ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)): any new spoken line or character, and any fighter call, cry or grunt added or redone, is a cached OpenRouter take shaped in numpy. No macOS `say`, other local text-to-speech or other speech service. Another audio model on OpenRouter may replace gpt-audio if it performs better and its output terms allow release.
+
 - **One take per line, cached:** each line is fetched once as a dry *take* (24 kHz mono WAV) and kept in `tools/audio/voice_takes/`, with an entry in its `manifest.json`: the text, model, voice, the full context sent, the transcript the model returned, how well it matched, the date, and its stage (`dry`, or `referee chain` for the one finished shout below). The file name is a hash of model, voice, context and text, so later renders read the cache and need **no network and no key**, on any system; changing a line's text, voice or context makes the script fetch it again. The folder has a `.gdignore`, so Godot does not import the takes.
 - **Fetching:** a take missing from the cache is fetched when a clip needs it; set `OPENROUTER_API_KEY` in the environment (never in a file). To fetch a line again (a bad take, or for another reading), run `OPENROUTER_API_KEY=... python3 tools/audio/make_voice.py --refetch NAME` (a clip name, or `ai` for all of LAO-9000). Commit the new take, `manifest.json` and the WAV together.
 - **The request:** audio output needs `"stream": true`; the script asks for `{"voice": ..., "format": "pcm16"}` and gathers the base64 PCM and the transcript from the stream. The system message tells the model it is a text-to-speech engine that reads every user message word for word and never answers it, then gives the game, the character and the moment; the user message is the line alone. (Wrapped in `<script>` tags inside a longer prompt, the model sometimes read the tags aloud; without that framing it answers lines instead of reading them.) `openai/gpt-audio-mini` paraphrases, so it is not used.
@@ -386,6 +388,18 @@ The spoken lines (the referee's call and every LAO-9000 line) are **AI-generated
 - **Timing without re-fetching:** a line too long for its time is squeezed locally (pauses cut, then a pitch-keeping time-stretch), never by asking the model again at another speed. Glitched lines are cut locally from their one take.
 - **Cost:** gpt-audio bills about $64 per million audio-output tokens and $2.50 per million prompt tokens, about 0.7-0.9 cents a take with these prompts. The whole set (105 takes: 103 spoken LAO-9000 lines, the "Yes." after its typed command, and the referee's call) cost about $0.88, retries included; voice comparisons and retries before it about $0.92 (three voice comparisons and the first engine test). Re-rendering from the cache costs nothing.
 - **Licence and disclosure:** the voices are generated with OpenAI gpt-audio via OpenRouter. Under OpenAI's terms the output belongs to the project, so the clips can be released under the project's licence. **Players must be told the voices are AI-generated:** the in-game credits say so (`scripts/client/credits_screen.gd`), and so does the itch.io page text in [release.md](release.md). Voices used: `verse` for LAO-9000, `onyx` for the referee.
+
+### Other languages
+
+LAO-9000 speaks Russian and Hebrew too ([ADR 0018](adr/0018-translations-english-keys-and-language-glossaries.md)). Each Speech and Taunt line is voiced again from its translation in `locale/<lang>.po` (made by `tools/l10n/translate.py`), as the clip `<name>_<lang>` (`ai_speech_1_ru`, `ai_taunt_phase2_1_he`). The client's hooks play that clip in that language when it exists and the English clip otherwise (`L10n.voice_clip`), so a line not voiced yet is still heard, in English.
+
+- **Same pipeline:** same model, voice (`verse`), shaping and cache as the English lines. Each line carries a `lang` field (`VOICE_LANGS` in the script); its context adds a note naming the language and asking for a native reading. `{title}` and `{pool}` are said as "пользователь"/"несколько" and "משתמש"/"כמה" (`AI_SAY_AS_LANG`); the English respellings of names do not apply. The typed command stays English on screen, and its spoken answer is "Да." / "כן.".
+- **Timing:** a Speech line keeps the English line's time (the simulation decides when each line is due); a Taunt's time comes from its translated text's length, as the strip types it.
+- **Checks:** a Russian or Hebrew take passes when its transcript has the line's letters (the share of them found in order, ignoring digits and punctuation, at least 0.9), so a number said as words does not fail it.
+- **Not translated:** the referee's "Hajime!" stays Japanese in every language. The glitch stutters (`AI_GLITCH`) are on English words only, so the translated lines play clean.
+- **Over their time:** Russian and Hebrew run longer than English, so more lines hit the 0.55 squeeze floor and run over (they keep playing a little after the strip fades, or into the next Speech line). Russian: `ai_speech_1`-`5` (over by 0.16, 1.40, 0.48, 1.83 and 0.80 s), `ai_taunt_phase2_1` (0.74), `phase3_4` (0.60), `phase4_3` (0.73), `stock_1` (0.89), `parry_lock_3` (0.18), `overheat_2` (0.20), `part_break_3` (1.14), `power_out_4` (0.06). Hebrew: `ai_speech_2`-`5` (1.20, 0.58, 0.08, 0.24), `ai_taunt_phase2_1` (0.16), `phase3_4` (0.39), `phase4_2` (0.13), `phase4_3` (0.38), `stock_1` (0.09), `wiped_1` (0.06), `power_out_2` (0.21), `desperation_2` (0.21). Shorter translations of those lines (fix them in `tools/l10n/cache/<lang>.json`, then render again) would fit them.
+- **Cost:** the 208 clips (103 spoken lines and the "Yes." in each language) took 208 takes, all matching on the first try, for about $1.60.
+- **Rendering:** `OPENROUTER_API_KEY=... python3 tools/audio/make_voice.py ai_ru ai_he` fetches the missing takes and renders every clip; `ai_ru` or `ai_he` alone does one language. After a translation changes, render that language again (the changed lines are fetched anew). Commit the takes, `manifest.json` and the WAVs together.
 
 ### The referee
 
@@ -403,7 +417,7 @@ The spoken lines (the referee's call and every LAO-9000 line) are **AI-generated
 
 ### Fighter sounds
 
-Pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and squeaks, flutter for growls and roars), filtered noise for snorts and breath, an additive brass voice for the elephant, and short percussive layers for the move. Pitch follows the archetype: Heavy calls sit about 80-200 Hz, Medium about 230-540 Hz (the unicorn's diva whinny is the highest), Light about 590-2900 Hz.
+The sounds below predate [ADR 0017](adr/0017-voice-acting-through-openrouter.md); a call or cry added or redone from now on starts as an OpenRouter take (see [Speech engine](#speech-engine)), with the move's layers still synthesised. These are pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and squeaks, flutter for growls and roars), filtered noise for snorts and breath, an additive brass voice for the elephant, and short percussive layers for the move. Pitch follows the archetype: Heavy calls sit about 80-200 Hz, Medium about 230-540 Hz (the unicorn's diva whinny is the highest), Light about 590-2900 Hz.
 
 Two files per animal; both are mono and positional (play them at the Fighter):
 

@@ -80,12 +80,14 @@ func _init(room_code: String) -> void:
 	_rng.randomize()
 
 
-## Returns an error message, or "" on success.
+## Returns an error message, or "" on success. Messages that reach players
+## stay English here (the host never translates for others) and are marked
+## "# l10n": each player's game translates them as they arrive (Net.local_text).
 func add_player(peer: int, player_name: String, animal: String) -> String:
 	if in_match:
-		return "Room %s is in the middle of a match" % code
+		return "Room %s is in the middle of a match" % code  # l10n
 	if players.size() >= Rules.MAX_PLAYERS:
-		return "Room %s is full" % code
+		return "Room %s is full" % code  # l10n
 	var clean := player_name.strip_edges().left(16)
 	if clean.is_empty():
 		clean = "Player %d" % (players.size() + 1)
@@ -114,11 +116,11 @@ func remove_player(peer: int) -> void:
 ## name after it. Returns an error message, or "" on success.
 func add_bot() -> String:
 	if in_match:
-		return "Room %s is in the middle of a match" % code
+		return "Room %s is in the middle of a match" % code  # l10n
 	if training:
-		return "A training Room has just its dummy"
+		return "A training Room has just its dummy"  # l10n
 	if players.size() >= Rules.MAX_PLAYERS:
-		return "Room %s is full" % code
+		return "Room %s is full" % code  # l10n
 	# Never the secret Fighter: she is only ever a player's own (unlocked) pick.
 	var free: Array[String] = Rules.pickable_animals()
 	for id in players:
@@ -141,7 +143,7 @@ func add_bot() -> String:
 ## courtyard. Returns an error message, or "".
 func set_training(mode: String) -> String:
 	if in_match:
-		return "Room %s is in the middle of a match" % code
+		return "Room %s is in the middle of a match" % code  # l10n
 	if not Rules.DUMMY_MODES.has(mode):
 		mode = Rules.DUMMY_MODES[0]
 	training = true
@@ -181,11 +183,11 @@ func set_dummy(mode: String) -> void:
 ## Removes the most recently added bot. Returns an error message, or "".
 func remove_bot() -> String:
 	if in_match:
-		return "Room %s is in the middle of a match" % code
+		return "Room %s is in the middle of a match" % code  # l10n
 	if training:
-		return "A training Room keeps its dummy"
+		return "A training Room keeps its dummy"  # l10n
 	if _bots.is_empty():
-		return "There is no bot to remove"
+		return "There is no bot to remove"  # l10n
 	var id: int = _bots.keys().back()
 	_bots.erase(id)
 	players.erase(id)
@@ -315,10 +317,10 @@ func rematch_ready() -> bool:
 ## Why a match cannot start now, or "" if it can.
 func can_start() -> String:
 	if players.size() < (1 if mode in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH] else Rules.MIN_PLAYERS):
-		return "Need at least %d players to start" % (1 if mode in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH]
-			else Rules.MIN_PLAYERS)
+		var need := 1 if mode in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH] else Rules.MIN_PLAYERS
+		return "Need at least %d players to start" % need  # l10n
 	if teams and _team_sizes().has(0):
-		return "Both teams need at least one fighter"
+		return "Both teams need at least one fighter"  # l10n
 	return ""
 
 

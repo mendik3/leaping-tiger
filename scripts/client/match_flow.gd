@@ -37,7 +37,7 @@ var _local := false
 
 func _ready() -> void:
 	Net.room_state_received.connect(_on_room_state)
-	Net.connected.connect(func() -> void: status_changed.emit("Connected."))
+	Net.connected.connect(func() -> void: status_changed.emit(tr("Connected.")))
 	Net.disconnected.connect(_on_disconnected)
 
 
@@ -49,9 +49,9 @@ func host_match(opts: Dictionary) -> void:
 	o["port"] = port_override if port_override > 0 else Rules.DEFAULT_PORT
 	var err := Net.host_match(o)
 	if err != OK:
-		failed.emit("Could not host on port %d (in use?): %s" % [int(o["port"]), error_string(err)])
+		failed.emit(tr("Could not host on port %d (in use?): %s") % [int(o["port"]), error_string(err)])
 		return
-	status_changed.emit("Hosting on port %d…" % int(o["port"]))
+	status_changed.emit(tr("Hosting on port %d…") % int(o["port"]))
 
 
 ## Joins a match by address: a player's hosted match, or with a code a Room on
@@ -60,29 +60,29 @@ func host_match(opts: Dictionary) -> void:
 func join_match(code: String, opts: Dictionary) -> String:
 	var clean := code.strip_edges().to_upper()
 	if clean != "" and clean.length() != 4:
-		return "A Room code has 4 letters (leave it empty to join a player's match)."
+		return tr("A Room code has 4 letters (leave it empty to join a player's match).")
 	if not _take_address(opts):
-		return "Enter the host's address."
+		return tr("Enter the host's address.")
 	_reset()
 	var err := Net.join_match("%s@%s" % [clean, address] if clean != "" else address, _net_opts(opts))
 	if err != OK:
-		failed.emit("Could not connect: %s" % error_string(err))
+		failed.emit(tr("Could not connect: %s") % error_string(err))
 		return ""
-	status_changed.emit("Connecting to %s…" % address)
+	status_changed.emit(tr("Connecting to %s…") % address)
 	return ""
 
 
 ## Makes a new Room on the dedicated server at opts.address. opts: name, animal, address.
 func create_room(opts: Dictionary) -> void:
 	if not _take_address(opts):
-		failed.emit("Enter the server's address.")
+		failed.emit(tr("Enter the server's address."))
 		return
 	_reset()
 	var err := Net.create_room_on(address, _net_opts(opts))
 	if err != OK:
-		failed.emit("Could not connect: %s" % error_string(err))
+		failed.emit(tr("Could not connect: %s") % error_string(err))
 		return
-	status_changed.emit("Connecting to %s…" % address)
+	status_changed.emit(tr("Connecting to %s…") % address)
 
 
 ## A match against bots, hosted in this game. opts: name, animal, bots (1–3).
@@ -90,7 +90,7 @@ func quick_match(opts: Dictionary) -> void:
 	if not _host_local(opts):
 		return
 	_bots_wanted = clampi(int(opts.get("bots", 1)), 1, Rules.MAX_PLAYERS - 1)
-	status_changed.emit("Setting up the training ground…")
+	status_changed.emit(tr("Setting up the training ground…"))
 
 
 ## Training against a dummy, hosted in this game. opts: name, animal, dummy
@@ -100,7 +100,7 @@ func training(opts: Dictionary) -> void:
 		return
 	var mode := String(opts.get("dummy", Rules.DUMMY_MODES[0]))
 	_dummy_wanted = mode if Rules.DUMMY_MODES.has(mode) else Rules.DUMMY_MODES[0]
-	status_changed.emit("Setting up the courtyard…")
+	status_changed.emit(tr("Setting up the courtyard…"))
 
 
 ## Hosts a Room in this game on the first free local port. Returns whether it did.
@@ -114,7 +114,7 @@ func _host_local(opts: Dictionary) -> bool:
 		if err == OK:
 			break
 	if err != OK:
-		failed.emit("Could not start a local match.")
+		failed.emit(tr("Could not start a local match."))
 		return false
 	_local = true
 	return true

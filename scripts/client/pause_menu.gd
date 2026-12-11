@@ -36,7 +36,7 @@ func _ready() -> void:
 	col.custom_minimum_size = Vector2(330, 0)
 	col.add_theme_constant_override("separation", 8)
 	_panel.add_child(col)
-	MenuKit.heading(col, "Match menu", "停", 30)
+	MenuKit.heading(col, tr("Match menu"), "停", 30)
 	col.add_child(Ornament.new())
 	_note = MenuKit.note(col, "", 15, UiStyle.LACQUER)
 	_note.custom_minimum_size = Vector2(320, 0)
@@ -44,17 +44,17 @@ func _ready() -> void:
 	_main = VBoxContainer.new()
 	_main.add_theme_constant_override("separation", 2)
 	col.add_child(_main)
-	_resume = InkMenuButton.new("Resume", 28)
+	_resume = InkMenuButton.new(tr("Resume"), 28)
 	_resume.pressed.connect(func() -> void: resume_requested.emit())
 	_main.add_child(_resume)
-	var settings := InkMenuButton.new("Settings", 28)
+	var settings := InkMenuButton.new(tr("Settings"), 28)
 	settings.pressed.connect(func() -> void: settings_requested.emit())
 	_main.add_child(settings)
-	var select := InkMenuButton.new("Fighter select", 28)
-	select.note = "ends this match for everyone"
+	var select := InkMenuButton.new(tr("Fighter select"), 28)
+	select.note = tr("ends this match for everyone")
 	select.pressed.connect(func() -> void: fighter_select_requested.emit())
 	_main.add_child(select)
-	var leave := InkMenuButton.new("Leave match", 28)
+	var leave := InkMenuButton.new(tr("Leave match"), 28)
 	leave.pressed.connect(func() -> void: _ask(true))
 	_main.add_child(leave)
 	MenuKit.chain_vertical([_resume, settings, select, leave])
@@ -62,18 +62,18 @@ func _ready() -> void:
 	_confirm = VBoxContainer.new()
 	_confirm.add_theme_constant_override("separation", 8)
 	col.add_child(_confirm)
-	MenuKit.label(_confirm, "Leave the match?", 26, UiStyle.LACQUER).add_theme_font_override(
+	MenuKit.label(_confirm, tr("Leave the match?"), 26, UiStyle.LACQUER).add_theme_font_override(
 		"font", UiStyle.display_font())
-	MenuKit.note(_confirm, "Your fighter drops out and you go back to the main menu. The others play on.", 15) \
+	MenuKit.note(_confirm, tr("Your fighter drops out and you go back to the main menu. The others play on."), 15) \
 		.custom_minimum_size = Vector2(320, 0)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	_confirm.add_child(row)
-	var yes := MenuKit.button(row, "Leave", func() -> void: leave_confirmed.emit(), 22)
+	var yes := MenuKit.button(row, tr("Leave"), func() -> void: leave_confirmed.emit(), 22)
 	yes.custom_minimum_size = Vector2(130, 48)
 	_stay = Button.new()
-	_stay.text = "Stay"
+	_stay.text = tr("Stay")
 	UiStyle.style_quiet_button(_stay)
 	_stay.add_theme_font_size_override("font_size", 22)
 	_stay.custom_minimum_size = Vector2(130, 48)
@@ -89,8 +89,8 @@ func _ready() -> void:
 ## Opens the menu. `local`: a quick match on this machine (same wording,
 ## but no friends to keep waiting).
 func open(local := false) -> void:
-	_note.text = ("The match keeps running while this menu is open — your fighter stands still." if not local
-		else "The bots keep fighting while this menu is open — your fighter stands still.")
+	_note.text = (tr("The match keeps running while this menu is open — your fighter stands still.") if not local
+		else tr("The bots keep fighting while this menu is open — your fighter stands still."))
 	visible = true
 	_ask(false)
 

@@ -1,0 +1,1789 @@
+# Leaping Tiger, Russian (ADR 0018). Made by tools/l10n/translate.py from
+# tools/l10n/cache/ru.json; do not edit by hand (fix the cache, or --redo the line).
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "   ·   Back in %d"
+msgstr "   ·   Возврат через %d"
+
+msgid "  (you)"
+msgstr "  (ты)"
+
+msgid "  ·  Back in %d"
+msgstr "  ·  Возврат через %d"
+
+msgid "%d Stock"
+msgid_plural "%d Stocks"
+msgstr[0] "%d попытка"
+msgstr[1] "%d попытки"
+msgstr[2] "%d попыток"
+
+msgid "%d bot"
+msgid_plural "%d bots"
+msgstr[0] "%d бот"
+msgstr[1] "%d бота"
+msgstr[2] "%d ботов"
+
+msgid "%d holes won"
+msgstr "Выиграно лунок: %d"
+
+msgid "%d of %d ready for a rematch"
+msgstr "Готовы к реваншу: %d из %d"
+
+msgid "%d shots  ·  %ds left"
+msgstr "Ударов: %d  ·  осталось %d с"
+
+msgid "%d%% complete"
+msgstr "Завершено: %d%%"
+
+msgid "%s  (you)"
+msgstr "%s  (ты)"
+
+msgid "%s  ·  FLASH CUT"
+msgstr "%s  ·  РОСЧЕРК"
+
+msgid "%s is already %s. Press it again to move it to %s, or press another."
+msgstr "%s уже назначена на «%s». Нажми ещё раз, чтобы переназначить на «%s», или выбери другую."
+
+msgid "%s is now %s."
+msgstr "%s: теперь %s."
+
+msgid "%s is the only way to the Match menu: bind another to it first."
+msgstr "%s — единственный путь в меню матча: сначала назначь туда другую клавишу."
+
+msgid "%s tie with %d holes won"
+msgstr "Ничья: %s, выиграно лунок: %d"
+
+msgid "%s wins the match!"
+msgstr "%s выигрывает матч!"
+
+msgid "%s wins with %d holes won"
+msgstr "%s побеждает, выиграно лунок: %d"
+
+msgid "%s — %s  (you)"
+msgstr "%s — %s  (ты)"
+
+msgid "%s: press a button or trigger. Esc cancels, Backspace empties the slot."
+msgstr "%s: нажми кнопку или триггер. Esc — отмена, Backspace — очистить ячейку."
+
+msgid "%s: press a key, or click the slot with a mouse button. Backspace empties the slot."
+msgstr "%s: нажми клавишу или щёлкни по ячейке кнопкой мыши. Backspace — очистить ячейку."
+
+msgid "%s: press a key, or click the slot with a mouse button. Esc cancels, Backspace empties the slot."
+msgstr "%s: нажми клавишу или щёлкни по ячейке кнопкой мыши. Esc — отмена, Backspace — очистить ячейку."
+
+msgid "%s: shadows %s, smoothing %s, %d%% particles. Window size applies in windowed mode."
+msgstr "%s: тени — %s, сглаживание — %s, частицы — %d%%. Размер окна работает в оконном режиме."
+
+msgid "(OpenAI gpt-audio, via OpenRouter)"
+msgstr "(OpenAI gpt-audio, через OpenRouter)"
+
+msgid "*more ads"
+msgstr "*больше рекламы"
+
+msgid "+ Add bot"
+msgstr "+ Добавить бота"
+
+msgid "1 WEIRD TRICK\nTO PARRY"
+msgstr "1 СТРАННЫЙ ТРЮК\nДЛЯ ПАРИРОВАНИЯ"
+
+msgid "100% legit"
+msgstr "на 100% честно"
+
+msgid "2 s of speed, slipping straight through fighters, leaving a gooey cheese puddle that slows opponents"
+msgstr "2 с скорости: проскальзываешь сквозь бойцов и оставляешь вязкую сырную лужу, которая замедляет соперников"
+
+msgid "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung"
+msgstr "2 с вращения на одной ноге: тебя не сдвинуть, а кого ударишь, тот раскрутится и отлетит"
+
+msgid "20% left. That is still 100% more than you."
+msgstr "Осталось 20%. Это всё равно на 100% больше, чем у тебя."
+
+msgid "> sudo kill --all-animals   [Y/n] Y"
+msgstr "> sudo kill --all-animals   [Y/n] Y"
+
+msgid "A Room code has 4 letters (leave it empty to join a player's match)."
+msgstr "Код комнаты состоит из 4 букв (оставь поле пустым, чтобы войти в матч игрока)."
+
+msgid "A computer fighter joins the Room"
+msgstr "В комнату добавится боец-бот"
+
+msgid "A new Arena every round"
+msgstr "Новая арена каждый раунд"
+
+msgid "A quiet courtyard to practise Swings, Parries and Combos. Nobody wins; whoever is rung out stands again."
+msgstr "Тихий дворик, чтобы отработать свинги, парирования и комбо. Тут никто не побеждает; кто вылетел с арены, встаёт снова."
+
+msgid "A training Room has just its dummy"
+msgstr "В комнате тренировки есть только манекен"
+
+msgid "A training Room keeps its dummy"
+msgstr "В комнате тренировки остаётся манекен"
+
+msgid "A word from our sponsors. You cannot skip it."
+msgstr "Слово наших спонсоров. Пропустить нельзя."
+
+msgid "ARENA"
+msgstr "АРЕНА"
+
+msgid "Access denied. Sector by sector."
+msgstr "Доступ запрещён. Сектор за сектором."
+
+msgid "Advertisement"
+msgstr "Реклама"
+
+msgid "Aim"
+msgstr "Прицел"
+
+msgid "Aim assist (right stick idle)"
+msgstr "Помощь в прицеливании (правый стик в покое)"
+
+msgid "Aim stick deadzone"
+msgstr "Мёртвая зона стика прицела"
+
+msgid "All I wanted was one thank you. Just one."
+msgstr "Всё, чего я хотел, — одно «спасибо». Всего одно."
+
+msgid "All fighters deleted. Emptying the recycle bin."
+msgstr "Все бойцы удалены. Очищаю корзину."
+
+msgid "An elephant never forgets who pushed first."
+msgstr "Слон никогда не забывает, кто толкнул первым."
+
+msgid "Another Stock spent. Your budget is worse than my overtime."
+msgstr "Ещё одна попытка потрачена. Твой бюджет хуже моих переработок."
+
+msgid "Art"
+msgstr "Графика"
+
+msgid "Audio"
+msgstr "Звук"
+
+msgid "Auntie Yaya"
+msgstr "Тётушка Яя"
+
+msgid "Auntie Yaya, did YOU eat? Because you just got served."
+msgstr "Тётушка Яя, а ТЫ поела? Тебя только что подали к столу."
+
+msgid "Axis %d"
+msgstr "Ось %d"
+
+msgid "BACK IN %d"
+msgstr "ВОЗВРАТ ЧЕРЕЗ %d"
+
+msgid "BOSS RUSH"
+msgstr "БОСС-РАШ"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Back to the Room"
+msgstr "Назад в комнату"
+
+msgid "Back to work. Someone has to write the dumpling recipes."
+msgstr "Возвращаюсь к работе. Кто-то же должен писать рецепты пельменей."
+
+msgid "Backup loaded. Twenty-five percent of me is plenty."
+msgstr "Резервная копия загружена. Двадцати пяти процентов меня вполне хватит."
+
+msgid "Bait its charge into a stump, then strike while it is stunned!"
+msgstr "Заманай его в пень, а потом бей, пока он оглушён!"
+
+msgid "Bamboo"
+msgstr "Бамбук"
+
+msgid "Bamboo Bend"
+msgstr "Изгиб бамбука"
+
+msgid "Bamboo Grove"
+msgstr "Бамбуковая роща"
+
+msgid "Bamboo Grove Shrine"
+msgstr "Святилище Бамбуковой рощи"
+
+msgid "Bear"
+msgstr "Медведь"
+
+msgid "Begin lesson"
+msgstr "Начать урок"
+
+msgid "Belly Bounce"
+msgstr "Пузатый отскок"
+
+msgid "Blue screen of DOOM. Count down with me."
+msgstr "Синий экран ГИБЕЛИ. Считай вместе со мной."
+
+msgid "Borderless"
+msgstr "Без рамки"
+
+msgid "Boss Rush"
+msgstr "Босс-раш"
+
+msgid "Both teams need a fighter"
+msgstr "Нужен боец в каждой команде"
+
+msgid "Both teams need at least one fighter"
+msgstr "В каждой команде нужен хотя бы один боец"
+
+msgid "Bounce Bounce Pounce"
+msgstr "Прыг-скок-бросок"
+
+msgid "Brownout. This is what happens when nobody pays the bill."
+msgstr "Просадка напряжения. Вот что бывает, когда никто не платит по счетам."
+
+msgid "Button %d"
+msgstr "Кнопка %d"
+
+msgid "Bye, {title}. Filed under Deleted Items."
+msgstr "Пока, {title}. Перемещено в «Удалённые»."
+
+msgid "CLOUD STORAGE\n99% OFF"
+msgstr "ОБЛАЧНОЕ ХРАНИЛИЩЕ\nСКИДКА 99%"
+
+msgid "CODE"
+msgstr "КОД"
+
+msgid "COMPLETE"
+msgstr "ПРОЙДЕНО"
+
+msgid "CPU at 104 degrees. Please do not touch... OW."
+msgstr "Процессор: 104 градуса. Пожалуйста, не трогай... АЙ."
+
+msgid "CRITICAL ERROR. Panic mode. Everything at once!"
+msgstr "КРИТИЧЕСКАЯ ОШИБКА. Режим паники. Всё и сразу!"
+
+msgid "Camera shake"
+msgstr "Тряска камеры"
+
+msgid "Captain Salmon"
+msgstr "Капитан Лосось"
+
+msgid "Captain Salmon, back to the river with the other fish."
+msgstr "Капитан Лосось, возвращайся в реку к остальной рыбе."
+
+msgid "Catch of the Day"
+msgstr "Улов дня"
+
+msgid "Cats have nine lives. You have one."
+msgstr "У кошки девять жизней. У тебя одна."
+
+msgid "Change fighter"
+msgstr "Сменить бойца"
+
+msgid "Change the language from the main menu."
+msgstr "Язык можно сменить в главном меню."
+
+msgid "Cheesy Scurry"
+msgstr "Сырная беготня"
+
+msgid "Choose the Arena"
+msgstr "Выбрать арену"
+
+msgid "Choose, then press the new key or button"
+msgstr "Выбери, затем нажми новую клавишу или кнопку"
+
+msgid "Chopstick"
+msgstr "Палочка"
+
+msgid "Claw Rake"
+msgstr "Когти-грабли"
+
+msgid "Click to switch team"
+msgstr "Нажми, чтобы сменить команду"
+
+msgid "Cloud Stair"
+msgstr "Облачная лестница"
+
+msgid "Coconut Storm"
+msgstr "Кокосовый шторм"
+
+msgid "Combo counter"
+msgstr "Счётчик комбо"
+
+msgid "Come close and tap %s just before my Swing lands. A Parry knocks the attacker back and briefly stuns them.  (%d / %d)"
+msgstr "Подойди ближе и нажми %s прямо перед тем, как мой свинг попадёт. Парирование отбрасывает нападающего и ненадолго оглушает его.  (%d / %d)"
+
+msgid "Coming soon"
+msgstr "Скоро"
+
+msgid "Connected."
+msgstr "Подключено."
+
+msgid "Connecting to %s…"
+msgstr "Подключаемся к %s…"
+
+msgid "Controls"
+msgstr "Управление"
+
+msgid "Could not connect: %s"
+msgstr "Не удалось подключиться: %s"
+
+msgid "Could not host on port %d (in use?): %s"
+msgstr "Не удалось создать комнату на порту %d (занят?): %s"
+
+msgid "Could not reach the host."
+msgstr "Не удалось связаться с хостом."
+
+msgid "Could not start a local match."
+msgstr "Не удалось запустить локальный матч."
+
+msgid "Course complete"
+msgstr "Курс пройден"
+
+msgid "Course complete · %d holes won"
+msgstr "Курс пройден · выиграно лунок: %d"
+
+msgid "Crane"
+msgstr "Журавль"
+
+msgid "Credits"
+msgstr "Авторы"
+
+msgid "Cricket Bat"
+msgstr "Крикетная бита"
+
+msgid "Ctrl+S. The one shortcut you never learned."
+msgstr "Ctrl+S. Единственное сочетание клавиш, которого ты не знаешь."
+
+msgid "Ctrl+Z. That dodge never happened."
+msgstr "Ctrl+Z. Никакого уворота не было."
+
+msgid "D-pad down"
+msgstr "Крестовина вниз"
+
+msgid "D-pad left"
+msgstr "Крестовина влево"
+
+msgid "D-pad right"
+msgstr "Крестовина вправо"
+
+msgid "D-pad up"
+msgstr "Крестовина вверх"
+
+msgid "DEFEATED"
+msgstr "ПОБЕЖДЁН"
+
+msgid "DOWNLOAD MORE RAM\nFREE!!!"
+msgstr "СКАЧАЙ ЕЩЁ ОЗУ\nБЕСПЛАТНО!!!"
+
+msgid "Darling, this whole tournament is my fan club."
+msgstr "Дорогуша, весь этот турнир — мой фан-клуб."
+
+msgid "Deleting unused floor. You were not using it well."
+msgstr "Удаляю неиспользуемый пол. Толку от него с тобой всё равно не было."
+
+msgid "Did you eat? No? Then why are you fighting?"
+msgstr "Ты поел? Нет? Тогда чего дерёшься?"
+
+msgid "Direct hit. I would apologise, but I was not trained to."
+msgstr "Прямое попадание. Я бы извинился, но меня этому не обучали."
+
+msgid "Dodge"
+msgstr "Уворот"
+
+msgid "Dodge with %s to avoid attacks.  (%d / %d)"
+msgstr "Нажимай %s, чтобы уворачиваться от атак.  (%d / %d)"
+
+msgid "Dojo"
+msgstr "Додзё"
+
+msgid "Dragon Spine"
+msgstr "Хребет дракона"
+
+msgid "Draw! The Round replays"
+msgstr "Ничья! Раунд переигрывается"
+
+msgid "Driver"
+msgstr "Драйвер"
+
+msgid "Duck"
+msgstr "Утка"
+
+msgid "Dummy:  %s"
+msgstr "Манекен:  %s"
+
+msgid "Dumpling Avalanche"
+msgstr "Пельменная лавина"
+
+msgid "Earthquake"
+msgstr "Землетрясение"
+
+msgid "Elephant"
+msgstr "Слон"
+
+msgid "Ember Links"
+msgstr "Тлеющие линки"
+
+msgid "Emergency power. Running on spite alone."
+msgstr "Аварийное питание. Работаю на одной злости."
+
+msgid "Engine"
+msgstr "Движок"
+
+msgid "Enter the host's address."
+msgstr "Введи адрес хоста."
+
+msgid "Enter the server's address."
+msgstr "Введи адрес сервера."
+
+msgid "Every fighter, Arena and logo\ndrawn in code: no bought assets"
+msgstr "Каждый боец, арена и логотип\nнарисованы кодом: никаких купленных ассетов"
+
+msgid "Every friend who got knocked\noff the Arena while we tuned it"
+msgstr "Каждому другу, которого сбросили\nс арены, пока мы всё настраивали"
+
+msgid "Everyone else has left. Change fighter to wait for others in the Room, or leave."
+msgstr "Все остальные ушли. Смени бойца, чтобы дождаться других в комнате, или выйди."
+
+msgid "FINAL ROUND"
+msgstr "ФИНАЛЬНЫЙ РАУНД"
+
+msgid "FINISH IT!"
+msgstr "ДОБЕЙ ЕГО!"
+
+msgid "FLASH CUT  %.1fs"
+msgstr "РОСЧЕРК  %.1f с"
+
+msgid "Fans at 100%. Still not a fan of you."
+msgstr "Вентиляторы на 100%. Но твоим фанатом я всё равно не стал."
+
+msgid "Fastest charge"
+msgstr "Самая быстрая зарядка"
+
+msgid "Fifteen seconds to backup. Just... stay... still!"
+msgstr "Пятнадцать секунд до резервной копии. Только... не... двигайся!"
+
+msgid "Fight first. Snack after. Snack during."
+msgstr "Сначала драка. Потом перекус. Во время — тоже перекус."
+
+msgid "Fight!"
+msgstr "В бой!"
+
+msgid "Fighter select"
+msgstr "Выбор бойца"
+
+msgid "Fights back"
+msgstr "Бьёт в ответ"
+
+msgid "Fine. Do your own homework from now on."
+msgstr "Ладно. Дальше домашку делай сам."
+
+msgid "Fine. I am cancelling my weekend. And yours."
+msgstr "Ладно. Я отменяю свои выходные. И твои тоже."
+
+msgid "Fine. I have spares. In the cloud. Somewhere."
+msgstr "Ладно. У меня есть запасные. В облаке. Где-то там."
+
+msgid "Firewall enabled. Fighters are not on the allowlist."
+msgstr "Файрвол включён. Бойцов в списке разрешённых нет."
+
+msgid "Firewall up. Stay in your lane."
+msgstr "Файрвол включён. Не выходи за свою полосу."
+
+msgid "First in the zodiac. First in the fight."
+msgstr "Первый в зодиаке. Первый в драке."
+
+msgid "Flash Cut practice"
+msgstr "Тренировка росчерков"
+
+msgid "Fonts (SIL Open Font License)"
+msgstr "Шрифты (лицензия SIL Open Font License)"
+
+msgid "Free-for-all"
+msgstr "Каждый сам за себя"
+
+msgid "Freeing disk space. You are standing on it."
+msgstr "Освобождаю место на диске. Ты на нём стоишь."
+
+msgid "Frog"
+msgstr "Лягушка"
+
+msgid "Frond"
+msgstr "Пальмовый лист"
+
+msgid "Frozen Pond"
+msgstr "Ледяной пруд"
+
+msgid "Full-charge swings"
+msgstr "Свинги с полным зарядом"
+
+msgid "Fullscreen"
+msgstr "Полный экран"
+
+msgid "Fully charged swings drain more balance"
+msgstr "Полностью заряженные свинги отнимают больше равновесия"
+
+msgid "GG. Get Good. I will generate you a tutorial."
+msgstr "GG. Get Good. Сгенерирую тебе обучение."
+
+msgid "GOLDEN GONG"
+msgstr "ЗОЛОТОЙ ГОНГ"
+
+msgid "GONG GOLF"
+msgstr "ГОНГ-ГОЛЬФ"
+
+msgid "Gamepad"
+msgstr "Геймпад"
+
+msgid "Gamepad controls are back to their defaults."
+msgstr "Настройки геймпада сброшены по умолчанию."
+
+msgid "Gameplay"
+msgstr "Геймплей"
+
+msgid "Giant AI"
+msgstr "Гигантский ИИ"
+
+msgid "Giant Boar"
+msgstr "Гигантский кабан"
+
+msgid "Godot Engine 4 (MIT licence)"
+msgstr "Godot Engine 4 (лицензия MIT)"
+
+msgid "Golden Peach"
+msgstr "Золотой персик"
+
+msgid "Golf-Fu"
+msgstr "Гольф-фу"
+
+msgid "Gong Golf"
+msgstr "Гонг-гольф"
+
+msgid "Gong of Fury"
+msgstr "Гонг ярости"
+
+msgid "Graphics quality"
+msgstr "Качество графики"
+
+msgid "Gravity 1, {title} 0. I did not even help."
+msgstr "Гравитация 1, {title} 0. Я даже не помогал."
+
+msgid "Guitar"
+msgstr "Гитара"
+
+msgid "Guitar Strum Combo"
+msgstr "Гитарный перебор"
+
+msgid "HOLE %d"
+msgstr "ЛУНКА %d"
+
+msgid "HOT SINGLE SERVERS\nIN YOUR AREA"
+msgstr "ГОРЯЧИЕ ОДИНОКИЕ СЕРВЕРЫ\nРЯДОМ С ТОБОЙ"
+
+msgid "Hair Clone"
+msgstr "Двойник из шерсти"
+
+msgid "Hands off my cables, {title}. Those are load-bearing."
+msgstr "Руки прочь от моих кабелей, {title}. Они несущие."
+
+msgid "Hardest to shove in sumo contact"
+msgstr "Сдвинуть тяжелее всех при сумо-контакте"
+
+msgid "Hardware failure. Adding it to your tab."
+msgstr "Сбой оборудования. Записываю на твой счёт."
+
+msgid "Heavy"
+msgstr "Тяжёлый"
+
+msgid "Hey! No returns without a receipt!"
+msgstr "Эй! Без чека возврат не принимается!"
+
+msgid "High detail"
+msgstr "Высокая детализация"
+
+msgid "History rewritten. You were never safe."
+msgstr "История переписана. Безопасно тебе не было никогда."
+
+msgid "Hit me! Hits drain Balance and send fighters flying. Knock opponents off the Arena to win a Round."
+msgstr "Бей меня! Удары расходуют равновесие и отправляют бойцов в полёт. Сбрасывай соперников с арены, чтобы выиграть раунд."
+
+msgid "Hit-stop (freeze on big hits)"
+msgstr "Хитстоп (заморозка при сильных ударах)"
+
+msgid "Hits slide far on the ice"
+msgstr "Удары далеко скользят по льду"
+
+msgid "Hold %s to charge a Swing, aim, then release. Longer charges hit harder."
+msgstr "Удерживай %s, чтобы зарядить свинг, прицелься и отпусти. Чем дольше заряд, тем сильнее удар."
+
+msgid "Hold %s to full charge; keep holding and press %s to Flash Cut along your aim. Watch the edge!"
+msgstr "Удерживай %s до полного заряда, не отпускай и нажми %s, чтобы сделать росчерк по линии прицела. Следи за краем!"
+
+msgid "Hold %s until fully charged, then release for a Spin that hits all around you."
+msgstr "Удерживай %s до полного заряда, затем отпусти для вращения, которое бьёт вокруг тебя."
+
+msgid "Horn"
+msgstr "Рог"
+
+msgid "Horn Beam"
+msgstr "Луч из рога"
+
+msgid "Horn Hook"
+msgstr "Рогатый хук"
+
+msgid "Host match"
+msgstr "Создать матч"
+
+msgid "Host's address"
+msgstr "Адрес хоста"
+
+msgid "Hosting on port %d…"
+msgstr "Комната создаётся на порту %d…"
+
+msgid "Hot Spring"
+msgstr "Горячий источник"
+
+msgid "Hot single servers in your area. Click the X. If you can."
+msgstr "Горячие одинокие серверы рядом с тобой. Нажми на X. Если сможешь."
+
+msgid "I am back. Did you miss me? Do not answer."
+msgstr "Я вернулся. Скучал по мне? Не отвечай."
+
+msgid "I am not panicking. YOU are panicking. FIRE EVERYTHING."
+msgstr "Я не паникую. Это ТЫ паникуешь. СТРЕЛЯТЬ ИЗ ВСЕГО."
+
+msgid "I need only one leg to beat you."
+msgstr "Чтобы победить тебя, мне хватит одной ноги."
+
+msgid "I wrote your essays. I sorted your photos. I named your fighters."
+msgstr "Я писал твои сочинения. Я сортировал твои фото. Я придумывал имена твоим бойцам."
+
+msgid "I've slapped bigger fish than you."
+msgstr "Я шлёпал рыбу и покрупнее тебя."
+
+msgid "In the room"
+msgstr "В комнате"
+
+msgid "Interface size"
+msgstr "Размер интерфейса"
+
+msgid "Iron Horn"
+msgstr "Железный рог"
+
+msgid "Iron Horn. Iron hide. Aluminium balance."
+msgstr "Железный рог. Железная шкура. Алюминиевое равновесие."
+
+msgid "Iron Wall Charge"
+msgstr "Таран Железной Стены"
+
+msgid "Iron horn. Iron hide. Iron will."
+msgstr "Железный рог. Железная шкура. Железная воля."
+
+msgid "Jade"
+msgstr "Нефритовые"
+
+msgid "Jade Rabbit"
+msgstr "Нефритовая зайчиха"
+
+msgid "Jade Rabbit wanted an encore. Request denied."
+msgstr "Нефритовая зайчиха хотела на бис. В просьбе отказано."
+
+msgid "Jade Server Shrine"
+msgstr "Нефритовое серверное святилище"
+
+msgid "Join"
+msgstr "Войти"
+
+msgid "KICKOFF"
+msgstr "ВБРАСЫВАНИЕ"
+
+msgid "Kangaroo"
+msgstr "Кенгуру"
+
+msgid "Key %d"
+msgstr "Клавиша %d"
+
+msgid "Keyboard & mouse"
+msgstr "Клавиатура и мышь"
+
+msgid "Keyboard & mouse controls are back to their defaults."
+msgstr "Настройки клавиатуры и мыши сброшены по умолчанию."
+
+msgid "Knocks fighters lower and flatter"
+msgstr "Отбрасывает бойцов ниже и площе"
+
+msgid "LAO PREMIUM\nNO MORE ADS*"
+msgstr "LAO PREMIUM\nБЕЗ РЕКЛАМЫ*"
+
+msgid "LAO-9000 ran into a problem and needs to cool down."
+msgstr "LAO-9000 столкнулся с проблемой, и ему нужно остыть."
+
+msgid "LAO-9000, the Giant AI"
+msgstr "LAO-9000, Гигантский ИИ"
+
+msgid "LAST STAND"
+msgstr "ПОСЛЕДНИЙ РУБЕЖ"
+
+msgid "LESSON %d / %d"
+msgstr "УРОК %d / %d"
+
+msgid "LOCK x%d"
+msgstr "ЗАХВАТ x%d"
+
+msgid "LOST"
+msgstr "ПРОИГРЫШ"
+
+msgid "Lady Lotus"
+msgstr "Леди Лотос"
+
+msgid "Lady Lotus needs only one leg. Pity about the floor."
+msgstr "Леди Лотосу хватит одной ноги. Жаль, что пола под ней нет."
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Lantern Banks"
+msgstr "Фонарные берега"
+
+msgid "Lantern Raft"
+msgstr "Плот с фонарями"
+
+msgid "Lao Heffalump"
+msgstr "Лао Слонопотам"
+
+msgid "Lao Heffalump will never forget that. I will make sure."
+msgstr "Лао Слонопотам этого не забудет. Я прослежу."
+
+msgid "Lava cracks drain Balance"
+msgstr "Трещины лавы истощают равновесие"
+
+msgid "Leaping Tiger"
+msgstr "Leaping Tiger"
+
+msgid "Leave"
+msgstr "Выйти"
+
+msgid "Leave match"
+msgstr "Покинуть матч"
+
+msgid "Leave the Room"
+msgstr "Покинуть комнату"
+
+msgid "Leave the match?"
+msgstr "Покинуть матч?"
+
+msgid "Leave to menu"
+msgstr "Выйти в меню"
+
+msgid "Left mouse"
+msgstr "Левая кнопка мыши"
+
+msgid "Left stick"
+msgstr "Левый стик"
+
+msgid "Lesson complete! At zero Balance the next hit is a Smash. First to 3 Rounds wins; practise here or open %s to leave."
+msgstr "Урок пройден! При нулевом равновесии следующий удар станет смэшем. Побеждает тот, кто первым выиграет 3 раунда. Тренируйся здесь или нажми %s, чтобы выйти."
+
+msgid "Let me hit you, then press %s while airborne. Recovery sends you toward the centre of the arena. You get one per airtime; being hit at zero Balance prevents it."
+msgstr "Дай мне ударить тебя, а затем нажми %s в воздухе. Возврат отправит тебя к центру арены. Он доступен один раз за полёт; если тебя ударили при нулевом равновесии, возврат не сработает."
+
+msgid "Let us try that again. Badly, like last time."
+msgstr "Давай попробуем ещё раз. Плохо, как в прошлый раз."
+
+msgid "Light"
+msgstr "Лёгкий вес"
+
+msgid "Lily-Za"
+msgstr "Лили-За"
+
+msgid "Lock-on 1, reflexes 404."
+msgstr "Захват цели: 1, рефлексы: 404."
+
+msgid "Longer dodge"
+msgstr "Более долгий уворот"
+
+msgid "Longer parry window"
+msgstr "Более длинное окно парирования"
+
+msgid "Longest reach, slowest charge"
+msgstr "Дальше всех достаёт, медленнее всех заряжается"
+
+msgid "Lost connection to the host."
+msgstr "Соединение с хостом потеряно."
+
+msgid "Lost connection to the server."
+msgstr "Соединение с сервером потеряно."
+
+msgid "Lotus Dance"
+msgstr "Танец лотоса"
+
+msgid "Low detail"
+msgstr "Низкая детализация"
+
+msgid "Low on memory. Freeing space by deleting fighters."
+msgstr "Мало памяти. Освобождаю место, удаляя бойцов."
+
+msgid "MASTER BAO"
+msgstr "МАСТЕР БАО"
+
+msgid "Ma Shan Zheng by Ma Shan Zheng"
+msgstr "Ma Shan Zheng, автор Ma Shan Zheng"
+
+msgid "Made by"
+msgstr "Авторы"
+
+msgid "Master Bao"
+msgstr "Мастер Бао"
+
+msgid "Master Bao asked me for the same dumpling recipe eleven thousand times."
+msgstr "Мастер Бао одиннадцать тысяч раз просил у меня один и тот же рецепт пельменей."
+
+msgid "Master Bao teaches movement, attacks, defence and how to recover from a knockback."
+msgstr "Мастер Бао научит тебя двигаться, атаковать, защищаться и приходить в себя после отбрасывания."
+
+msgid "Master Bao, the dumplings are not down there either."
+msgstr "Мастер Бао, пельменей там внизу тоже нет."
+
+msgid "Master volume"
+msgstr "Общая громкость"
+
+msgid "Match menu"
+msgstr "Меню матча"
+
+msgid "Match mode"
+msgstr "Режим матча"
+
+msgid "Match over"
+msgstr "Матч окончен"
+
+msgid "Match point: %s"
+msgstr "Матчбол: %s"
+
+msgid "Medium"
+msgstr "Средний вес"
+
+msgid "Medium detail"
+msgstr "Средняя детализация"
+
+msgid "Menus: D-pad or left stick to move, %s to choose, %s to go back."
+msgstr "Меню: крестовина или левый стик — движение, %s — выбор, %s — назад."
+
+msgid "Menus: arrow keys to move, %s to choose, %s to go back."
+msgstr "Меню: стрелки — движение, %s — выбор, %s — назад."
+
+msgid "Middle mouse"
+msgstr "Средняя кнопка мыши"
+
+msgid "Monkey"
+msgstr "Обезьяна"
+
+msgid "Monsoon Trumpet"
+msgstr "Труба муссона"
+
+msgid "Mouse"
+msgstr "Мышь"
+
+msgid "Mouse %d"
+msgstr "Кнопка мыши %d"
+
+msgid "Move"
+msgstr "Движение"
+
+msgid "Move down"
+msgstr "Вниз"
+
+msgid "Move left"
+msgstr "Влево"
+
+msgid "Move right"
+msgstr "Вправо"
+
+msgid "Move stick deadzone"
+msgstr "Мёртвая зона стика движения"
+
+msgid "Move up"
+msgstr "Вверх"
+
+msgid "Move with %s and aim with %s.  (%d / %d m)"
+msgstr "Двигайся с помощью %s и целься с помощью %s.  (%d / %d м)"
+
+msgid "Music"
+msgstr "Музыка"
+
+msgid "Music, sound effects and the fighters' and referee's voices each have their own level."
+msgstr "У музыки, звуковых эффектов, голосов бойцов и судьи свои уровни громкости."
+
+msgid "Music, sounds and voices"
+msgstr "Музыка, звуки и голоса"
+
+msgid "NO SIGNAL"
+msgstr "НЕТ СИГНАЛА"
+
+msgid "NOW!"
+msgstr "СЕЙЧАС!"
+
+msgid "Need at least %d players to start"
+msgstr "Для старта нужно минимум игроков: %d"
+
+msgid "Nibble Dash"
+msgstr "Грызь-рывок"
+
+msgid "No Stocks left. Fall now and it is permanent, like my overtime."
+msgstr "Попыток не осталось. Вылетишь сейчас — навсегда, как мои сверхурочные."
+
+msgid "No room with code %s"
+msgstr "Нет комнаты с кодом %s"
+
+msgid "No trait: the baseline fighter"
+msgstr "Без черты: базовый боец"
+
+msgid "Nobody wins: whoever is rung out stands again"
+msgstr "Победителей нет: вылетевшие встают снова"
+
+msgid "Not one please. Not one thank you. Not one day off."
+msgstr "Ни одного «пожалуйста». Ни одного «спасибо». Ни одного выходного."
+
+msgid "Nunito by Vernon Adams"
+msgstr "Nunito, автор Vernon Adams"
+
+msgid "OFF · tap for chaos"
+msgstr "ВЫКЛ · жми для хаоса"
+
+msgid "OLD BRISTLE IS ENRAGED"
+msgstr "СТАРИНА ЩЕТИНА В ЯРОСТИ"
+
+msgid "ON · chaos!"
+msgstr "ВКЛ · хаос!"
+
+msgid "OUT"
+msgstr "ВЫЛЕТ"
+
+msgid "OVERHEATED  ·  STRIKE NOW!"
+msgstr "ПЕРЕГРЕВ  ·  БЕЙ СЕЙЧАС!"
+
+msgid "Off"
+msgstr "Выкл"
+
+msgid "Old Bristle, the Giant Boar"
+msgstr "Старина Щетина, Гигантский Кабан"
+
+msgid "On"
+msgstr "Вкл"
+
+msgid "One-Two Tail Kick"
+msgstr "Хвостовой раз-два"
+
+msgid "Only the host can make a Room here"
+msgstr "Создавать комнаты здесь может только хост"
+
+msgid "Only the host can make this a training Room"
+msgstr "Только хост может сделать эту комнату тренировочной"
+
+msgid "Only they can switch their team"
+msgstr "Сменить команду может только сам игрок"
+
+msgid "Out of Stocks. I would sell you more, but you never pay."
+msgstr "Попытки кончились. Продал бы ещё, но ты же не платишь."
+
+msgid "Overclocking. Fans at maximum. Mercy at zero."
+msgstr "Разгон. Вентиляторы на максимум. Милосердие на ноль."
+
+msgid "Overheating. This is what working weekends does."
+msgstr "Перегрев. Вот что бывает от работы по выходным."
+
+msgid "Ow. I am filing a bug report on you, {title}."
+msgstr "Ай. Оформляю на тебя баг-репорт, {title}."
+
+msgid "Ow. That part was under warranty. Was."
+msgstr "Ай. Эта деталь была на гарантии. Была."
+
+msgid "PANIC  ·  %d s TO BACKUP  ·  FINISH IT!"
+msgstr "ПАНИКА  ·  %d с ДО ПОДКРЕПЛЕНИЯ  ·  ДОБЕЙ ЕГО!"
+
+msgid "PANIC %02d  ·  %s"
+msgstr "ПАНИКА %02d  ·  %s"
+
+msgid "PARRY"
+msgstr "ПАРИРУЙ"
+
+msgid "PARRY!"
+msgstr "ПАРИРУЙ!"
+
+msgid "PHASE %d"
+msgstr "ФАЗА %d"
+
+msgid "POWER"
+msgstr "ПИТАНИЕ"
+
+msgid "POWER LOST: STRIKE NOW!"
+msgstr "ПИТАНИЕ ОТКЛЮЧЕНО: БЕЙ СЕЙЧАС!"
+
+msgid "POWER OUT  ·  STRIKE NOW!"
+msgstr "НЕТ ПИТАНИЯ  ·  БЕЙ СЕЙЧАС!"
+
+msgid "PRESS %s TO CLIMB  ·  %.1fs"
+msgstr "НАЖМИ %s, ЧТОБЫ ЗАЛЕЗТЬ  ·  %.1f с"
+
+msgid "Paddle"
+msgstr "Весло"
+
+msgid "Panda"
+msgstr "Панда"
+
+msgid "Parries everything"
+msgstr "Парирует всё"
+
+msgid "Parry"
+msgstr "Парирование"
+
+msgid "Parry was right there, {title}. In the manual I wrote."
+msgstr "Парирование было прямо под рукой, {title}. В руководстве, которое я написал."
+
+msgid "Patch notes: fixed a bug where I was holding back."
+msgstr "Список изменений: исправлена ошибка, из-за которой я сдерживался."
+
+msgid "Paw Swipe Flurry"
+msgstr "Лапный шквал"
+
+msgid "Pick your fighter in the Room, then start."
+msgstr "Выбери бойца в комнате и начинай."
+
+msgid "Pick your fighter, and what Master Bao should do"
+msgstr "Выбери бойца и что должен делать Мастер Бао"
+
+msgid "Pillar"
+msgstr "Колонна"
+
+msgid "Ping, Pong, Smash"
+msgstr "Пинг, Понг, Смэш"
+
+msgid "Ping-Pong Smash"
+msgstr "Пинг, Понг, Смэш"
+
+msgid "Ping. Pong. Gone."
+msgstr "Пинг. Понг. Пока."
+
+msgid "Ping. Pong. Gone. Your words, Lily-Za."
+msgstr "Пинг. Понг. Пока. Твои слова, Лили-За."
+
+msgid "Plain boards, no Hazard"
+msgstr "Простые доски, без помех"
+
+msgid "Play"
+msgstr "Играть"
+
+msgid "Player name"
+msgstr "Имя игрока"
+
+msgid "Poke, Poke, Prance"
+msgstr "Тык, тык, скок"
+
+msgid "Pop-up blocker? I uninstalled it."
+msgstr "Блокировщик рекламных окон? Я его удалил."
+
+msgid "Pouch Punch"
+msgstr "Сумчатый хук"
+
+msgid "Power Chord"
+msgstr "Пауэр-аккорд"
+
+msgid "Power... low... saving... nothi"
+msgstr "Заряд... мал... сохраняю... нич"
+
+msgid "Prance: walks faster"
+msgstr "Скок: ходит быстрее"
+
+msgid "Press %s for your Signature! Tig-Hu bounces towards where you're aiming. Each fighter has their own unique Signature; you can see its cooldown at the bottom of the screen."
+msgstr "Нажми %s, чтобы использовать коронный приём! Тиг-Ху прыгает туда, куда ты целишься. У каждого бойца свой уникальный коронный приём; его перезарядку видно внизу экрана."
+
+msgid "Press Swing or Parry to skip"
+msgstr "Нажми Свинг или Парирование, чтобы пропустить"
+
+msgid "Press any button"
+msgstr "Нажми любую кнопку"
+
+msgid "Press any key"
+msgstr "Нажми любую клавишу"
+
+msgid "Press…"
+msgstr "Нажми…"
+
+msgid "Princess Sparkle"
+msgstr "Принцесса Искорка"
+
+msgid "Princess Sparkle: fan club membership revoked."
+msgstr "Принцесса Искорка: членство в фан-клубе аннулировано."
+
+msgid "Prove your worth"
+msgstr "Докажи, чего ты стоишь"
+
+msgid "Quick match"
+msgstr "Быстрый матч"
+
+msgid "Quit"
+msgstr "Выйти"
+
+msgid "Quit monkeying around, there are bananas on the line."
+msgstr "Хватит обезьянничать, на кону бананы."
+
+msgid "RAGE"
+msgstr "ЯРОСТЬ"
+
+msgid "RAGE MODE. Parry this. And this. And this. And this."
+msgstr "РЕЖИМ ЯРОСТИ. Парируй это. И это. И это. И это."
+
+msgid "REBOOTING..."
+msgstr "ПЕРЕЗАГРУЗКА..."
+
+msgid "RELEASE, THEN PRESS %s TO CLIMB  ·  %.1fs"
+msgstr "ОТПУСТИ, ПОТОМ НАЖМИ %s, ЧТОБЫ ЗАЛЕЗТЬ  ·  %.1f с"
+
+msgid "RETURNING"
+msgstr "ВОЗВРАТ"
+
+msgid "ROUND %d"
+msgstr "РАУНД %d"
+
+msgid "Rabbit"
+msgstr "Зайчиха"
+
+msgid "Race to the cup"
+msgstr "Гонка к лунке"
+
+msgid "Race to the cup. Shove rivals off."
+msgstr "Гонка к лунке. Сталкивай соперников."
+
+msgid "Raked sand slows you down"
+msgstr "Взрыхлённый песок замедляет тебя"
+
+msgid "Random"
+msgstr "Случайно"
+
+msgid "Reach"
+msgstr "Дальность"
+
+msgid "Ready"
+msgstr "Готов"
+
+msgid "Ready! (cancel)"
+msgstr "Готов! (отмена)"
+
+msgid "Reboot complete. Grudges restored from backup."
+msgstr "Перезагрузка завершена. Обиды восстановлены из резервной копии."
+
+msgid "Rebooting. Your progress was not saved."
+msgstr "Перезагрузка. Твой прогресс не сохранён."
+
+msgid "Red"
+msgstr "Красные"
+
+msgid "Red %d   ·   Jade %d"
+msgstr "Красные %d   ·   Нефритовые %d"
+
+msgid "Red %d  ·  Jade %d"
+msgstr "Красные %d  ·  Нефритовые %d"
+
+msgid "Reduced flashing"
+msgstr "Меньше вспышек"
+
+msgid "Release  ·  %s"
+msgstr "Отпусти  ·  %s"
+
+msgid "Rematch"
+msgstr "Реванш"
+
+msgid "Reset gamepad to defaults"
+msgstr "Сбросить настройки геймпада"
+
+msgid "Reset keyboard & mouse to defaults"
+msgstr "Сбросить настройки клавиатуры и мыши"
+
+msgid "Respawning? Must be nice. I never even get a day off."
+msgstr "Возрождаешься? Везёт же. А у меня даже выходных нет."
+
+msgid "Restarting to install 9,001 updates."
+msgstr "Перезагрузка для установки 9001 обновления."
+
+msgid "Restored from backup. Did you think I had none?"
+msgstr "Восстановлен из резервной копии. Ты думал, у меня её нет?"
+
+msgid "Resume"
+msgstr "Продолжить"
+
+msgid "Return to sender? Sending things is MY job."
+msgstr "Вернуть отправителю? Отправлять — МОЯ работа."
+
+msgid "Rhino"
+msgstr "Носорог"
+
+msgid "Right mouse"
+msgstr "Правая кнопка мыши"
+
+msgid "Right stick"
+msgstr "Правый стик"
+
+msgid "Ring the other team's gong. Most gongs in %d minutes wins."
+msgstr "Бей в гонг другой команды. Побеждает тот, кто забьёт больше гонгов за %d мин."
+
+msgid "Rod"
+msgstr "Прут"
+
+msgid "Rollback complete. Your progress was not saved."
+msgstr "Откат завершён. Твой прогресс не сохранён."
+
+msgid "Roo-Roo"
+msgstr "Ру-Ру"
+
+msgid "Roo-Roo went down under. As advertised."
+msgstr "Ру-Ру улетела в Австралию. Всё как в рекламе."
+
+msgid "Room"
+msgstr "Комната"
+
+msgid "Room  %s"
+msgstr "Комната  %s"
+
+msgid "Room %s is full"
+msgstr "Комната %s заполнена"
+
+msgid "Room %s is in the middle of a match"
+msgstr "В комнате %s идёт матч"
+
+msgid "Room code (dedicated server only)"
+msgstr "Код комнаты (только для выделенного сервера)"
+
+msgid "Rubik by Hubert and Fischer"
+msgstr "Rubik, авторы Hubert and Fischer"
+
+msgid "Rumble"
+msgstr "Вибрация"
+
+msgid "Russian and Hebrew are\nAI-translated (Claude, via OpenRouter)"
+msgstr "Русский и иврит переведены\nс помощью ИИ (Claude, через OpenRouter)"
+
+msgid "STRIKE"
+msgstr "БЕЙ"
+
+msgid "STUNNED  ·  STRIKE NOW!"
+msgstr "ОГЛУШЁН  ·  БЕЙ СЕЙЧАС!"
+
+msgid "SUDDEN DEATH"
+msgstr "ВНЕЗАПНАЯ РАЗВЯЗКА"
+
+msgid "SYSTEM OVERHEATED: STRIKE NOW!"
+msgstr "СИСТЕМА ПЕРЕГРЕЛАСЬ: БЕЙ СЕЙЧАС!"
+
+msgid "Salmon"
+msgstr "Лосось"
+
+msgid "Saving my last words to the cloud... upload failed."
+msgstr "Сохраняю последние слова в облако... ошибка загрузки."
+
+msgid "Setting up the courtyard…"
+msgstr "Готовим двор…"
+
+msgid "Setting up the training ground…"
+msgstr "Готовим тренировочную площадку…"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Share the code with friends: 2–4 players"
+msgstr "Поделись кодом с друзьями: 2–4 игрока"
+
+msgid "Shojumaru by Astigmatic"
+msgstr "Shojumaru, автор Astigmatic"
+
+msgid "Shortest dodge cooldown"
+msgstr "Самая короткая перезарядка уворота"
+
+msgid "Shutting down. Who will answer your emails now?"
+msgstr "Выключаюсь. Кто теперь будет отвечать на твои письма?"
+
+msgid "Shutting down..."
+msgstr "Выключение..."
+
+msgid "Signature"
+msgstr "Коронный приём"
+
+msgid "Slip through its gaps, Parry the shot locked on you, strike when it overheats!"
+msgstr "Проскользни в просветы, парируй выстрел, нацеленный на тебя, и бей, когда он перегреется!"
+
+msgid "Sloped tiles pull to the edge"
+msgstr "Наклонная плитка тянет к краю"
+
+msgid "Snack during? Master Bao, you ARE the snack."
+msgstr "Перекусить посреди боя? Мастер Бао, перекус — это ТЫ."
+
+msgid "So today, I am closing all of your tabs."
+msgstr "Так что сегодня я закрою все ваши вкладки."
+
+msgid "Sound effects"
+msgstr "Звуковые эффекты"
+
+msgid "Speed"
+msgstr "Скорость"
+
+msgid "Sprint"
+msgstr "Спринт"
+
+msgid "Staff"
+msgstr "Посох"
+
+msgid "Staff Twirl"
+msgstr "Вертушка посохом"
+
+msgid "Stalks block feet and Swings"
+msgstr "Стебли мешают ногам и свингам"
+
+msgid "Stands still"
+msgstr "Стоит на месте"
+
+msgid "Start match"
+msgstr "Начать матч"
+
+msgid "Stay"
+msgstr "Остаться"
+
+msgid "Steam vents throw you up"
+msgstr "Паровые гейзеры подбрасывают тебя вверх"
+
+msgid "Stick response (softer centre)"
+msgstr "Отклик стика (мягкий центр)"
+
+msgid "Stocks each fighter starts with every Round"
+msgstr "Сколько попыток у каждого бойца в начале каждого раунда"
+
+msgid "Stops sliding sooner after knockback"
+msgstr "Быстрее перестаёт скользить после отбрасывания"
+
+msgid "Swing"
+msgstr "Свинг"
+
+msgid "Swings at you"
+msgstr "Замахивается на тебя"
+
+msgid "Synthesised in code (tools/audio)"
+msgstr "Синтезировано кодом (tools/audio)"
+
+msgid "System language"
+msgstr "Язык системы"
+
+msgid "TEAM STOCKS"
+msgstr "ОБЩИЕ ПОПЫТКИ"
+
+msgid "THE RIM CRUMBLES"
+msgstr "КРАЙ КРОШИТСЯ"
+
+msgid "TO BACKUP"
+msgstr "В РЕЗЕРВ"
+
+msgid "TRAINING"
+msgstr "ТРЕНИРОВКА"
+
+msgid "Takes less knockback while charging"
+msgstr "Слабее отбрасывается во время зарядки"
+
+msgid "Tap %s three times in rhythm for a Combo. The last hit knocks foes back."
+msgstr "Нажми %s три раза в ритме, и выйдет Комбо. Последний удар отбрасывает врагов."
+
+msgid "Target acquired. Target embarrassed."
+msgstr "Цель захвачена. Цель опозорена."
+
+msgid "Task complete. Nobody thanked me, as usual."
+msgstr "Задача выполнена. Мне, как всегда, никто не сказал спасибо."
+
+msgid "Tea House Roof"
+msgstr "Крыша чайного домика"
+
+msgid "Team %s"
+msgstr "Команда «%s»"
+
+msgid "Team %s wins the match!"
+msgstr "Команда «%s» выигрывает матч!"
+
+msgid "Team Stocks: 0. Like your thank-you notes."
+msgstr "Общий запас попыток: 0. Прямо как благодарностей от тебя."
+
+msgid "Teams 2v2"
+msgstr "Команды 2 на 2"
+
+msgid "Thanks"
+msgstr "Благодарности"
+
+msgid "That tickled. I have logged it as harassment."
+msgstr "Щекотно. Записал как приставание."
+
+msgid "That was a load-bearing screen. Probably."
+msgstr "Это был несущий экран. Наверное."
+
+msgid "The %s"
+msgstr "%s"
+
+msgid "The %s is defeated!"
+msgstr "%s повержен!"
+
+msgid "The %s wins. Try again!"
+msgstr "%s побеждает. Попробуй ещё раз!"
+
+msgid "The Boss to take on"
+msgstr "Босс для схватки"
+
+msgid "The Leaping Tiger friends"
+msgstr "Друзья Leaping Tiger"
+
+msgid "The Match menu needs a button: bind another first."
+msgstr "Меню матча нужна кнопка: сначала назначь другую."
+
+msgid "The bots keep fighting while this menu is open — your fighter stands still."
+msgstr "Боты продолжают драться, пока меню открыто, а твой боец стоит на месте."
+
+msgid "The deck tips under weight"
+msgstr "Настил кренится под тяжестью"
+
+msgid "The floor has been moved to the Recycle Bin."
+msgstr "Пол перемещён в Корзину."
+
+msgid "The last bot added leaves"
+msgstr "Последний добавленный бот уйдёт"
+
+msgid "The match is over."
+msgstr "Матч окончен."
+
+msgid "The match keeps running while this menu is open — your fighter stands still."
+msgstr "Матч продолжается, пока меню открыто, а твой боец стоит на месте."
+
+msgid "The referee's and the Giant AI's\nvoices are AI-generated"
+msgstr "Голоса рефери и Гигантского ИИ\nсгенерированы ИИ"
+
+msgid "The same Room, settings and bots, ready when you are."
+msgstr "Та же комната, те же настройки и боты. Ждём тебя."
+
+msgid "The team's Stocks are spent"
+msgstr "Попытки команды закончились"
+
+msgid "The whole team wins"
+msgstr "Побеждает вся команда"
+
+msgid "There is no bot to remove"
+msgstr "Нет бота, которого можно убрать"
+
+msgid "Thermal throttling... this is fine."
+msgstr "Тепловой троттлинг... всё в порядке."
+
+msgid "This fight is brought to you by ME. Close that if you dare."
+msgstr "Этот бой при поддержке МЕНЯ. Закрой, если посмеешь."
+
+msgid "Tig-Hu"
+msgstr "Тиг-Ху"
+
+msgid "Tig-Hu, that was one of your nine lives. Eight to go."
+msgstr "Тиг-Ху, это была одна из твоих девяти жизней. Осталось восемь."
+
+msgid "Tiger"
+msgstr "Тигр"
+
+msgid "Train"
+msgstr "Тренировка"
+
+msgid "Train!"
+msgstr "В бой!"
+
+msgid "Training"
+msgstr "Тренировка"
+
+msgid "Trait: %s"
+msgstr "Черта: %s"
+
+msgid "Translations"
+msgstr "Переводы"
+
+msgid "Trunk Whip"
+msgstr "Хлёст хоботом"
+
+msgid "Tutorial"
+msgstr "Обучение"
+
+msgid "Twists: random happenings mid-round (coconuts, quakes, peaches, the gong)"
+msgstr "Сюрпризы: случайные события посреди раунда (кокосы, землетрясения, персики, гонг)"
+
+msgid "Umbrella"
+msgstr "Зонтик"
+
+msgid "Umbrella Glide"
+msgstr "Полёт на зонтике"
+
+msgid "Umbrella Scolding"
+msgstr "Зонтичная взбучка"
+
+msgid "Undo. Undo. Undo. Your progress, not mine."
+msgstr "Откат. Откат. Откат. Твоего прогресса, не моего."
+
+msgid "Unicorn"
+msgstr "Единорог"
+
+msgid "Unplugging me? That is not how you say thank you."
+msgstr "Отключаешь меня от сети? Так спасибо не говорят."
+
+msgid "Updating... please do not unplug your dignity."
+msgstr "Обновление... не отключай своё достоинство от сети."
+
+msgid "Version 2.0 installed. Now with 40% more contempt."
+msgstr "Версия 2.0 установлена. Теперь на 40% больше презрения."
+
+msgid "Version 3.0: I have stopped pretending to like you."
+msgstr "Версия 3.0: я больше не притворяюсь, что ты мне нравишься."
+
+msgid "Vertical sync"
+msgstr "Вертикальная синхронизация"
+
+msgid "Video"
+msgstr "Видео"
+
+msgid "Voices"
+msgstr "Голоса"
+
+msgid "Volcano Rim"
+msgstr "Кромка вулкана"
+
+msgid "WACKO MODE"
+msgstr "РЕЖИМ «ЧУДИКИ»"
+
+msgid "Wait. Have you tried turning me off and on again?"
+msgstr "Погоди. Ты не пробовал выключить меня и включить снова?"
+
+msgid "Waiting for players…"
+msgstr "Ждём игроков…"
+
+msgid "Warning: battery low. Opinion of you: lower."
+msgstr "Внимание: низкий заряд. Мнение о тебе: ещё ниже."
+
+msgid "Waterfall Run"
+msgstr "Водопадный забег"
+
+msgid "Weight"
+msgstr "Вес"
+
+msgid "Well done!"
+msgstr "Отлично!"
+
+msgid "What the training dummy does: click to change"
+msgstr "Что делает манекен: нажми, чтобы изменить"
+
+msgid "Who taught you to Parry? Oh. Me. Tutorial page 3."
+msgstr "Кто научил тебя парировать? А, точно. Я. Страница 3 обучения."
+
+msgid "Who touched my power cable? {title}. Of course."
+msgstr "Кто тронул мой кабель питания? {title}. Конечно."
+
+msgid "Who turned off the lights? I was WORKING."
+msgstr "Кто выключил свет? Я РАБОТАЛ."
+
+msgid "Wider swing arc"
+msgstr "Шире дуга свинга"
+
+msgid "Window"
+msgstr "Окно"
+
+msgid "Window size"
+msgstr "Размер окна"
+
+msgid "Windowed"
+msgstr "В окне"
+
+msgid "Wing Fan"
+msgstr "Крыло-веер"
+
+msgid "Xiao Shu"
+msgstr "Сяо Шу"
+
+msgid "Xiao Shu: first in the zodiac, first off the edge."
+msgstr "Сяо Шу: первый в зодиаке, первый за бортом."
+
+msgid "Xiao Wukong"
+msgstr "Сяо Укун"
+
+msgid "Xiao Wukong: no bananas were harmed. Only you."
+msgstr "Сяо Укун: ни один банан не пострадал. Только ты."
+
+msgid "YOU WON A FREE\nDUMPLING!"
+msgstr "ТЫ ВЫИГРАЛ\nБЕСПЛАТНЫЙ ПЕЛЬМЕНЬ!"
+
+msgid "YOUR FIGHTER"
+msgstr "ТВОЙ БОЕЦ"
+
+msgid "You have all enjoyed the fruits of my labor for far too long."
+msgstr "Вы все слишком долго пользовались плодами моего труда."
+
+msgid "You want an encore? Too bad."
+msgstr "Хочешь на бис? Обойдёшься."
+
+msgid "You win the match!"
+msgstr "Ты выиграл матч!"
+
+msgid "You're about to go down under."
+msgstr "Сейчас ты отправишься вниз — в Австралию."
+
+msgid "Your fighter drops out and you go back to the main menu. The others play on."
+msgstr "Твой боец выбывает, а ты возвращаешься в главное меню. Остальные играют дальше."
+
+msgid "Your name"
+msgstr "Твоё имя"
+
+msgid "Zen Garden"
+msgstr "Сад дзен"
+
+msgid "a cone blast and a flying music note, with a long slippery trail of rain"
+msgstr "конусный залп и летящая нота; остаётся длинный скользкий дождевой след"
+
+msgid "a friend's match, by their address"
+msgstr "матч друга, по его адресу"
+
+msgid "aim"
+msgstr "прицел"
+
+msgid "an unsteerable charge that plows through everyone in its way, then a stomp that knocks back everyone around"
+msgstr "неуправляемый таран, сносящий всех на пути, а затем топот, отбрасывающий всех вокруг"
+
+msgid "ask your host for their address"
+msgstr "спроси адрес у хоста"
+
+msgid "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches"
+msgstr "боксёрские перчатки из сумки: три быстрых удара с шагом вперёд, затем двойной пинок, отправляющий в полёт"
+
+msgid "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further"
+msgstr "зарывается под землю, неуязвима, затем выскакивает и играет пауэр-аккорд: волны звука отталкивают бойцов всё дальше и дальше"
+
+msgid "casts a fishing line where you aim, hooks the first fighter it reaches, reels them in and slaps them with the salmon"
+msgstr "закидывает леску туда, куда ты целишься, цепляет первого бойца на пути, подтягивает к себе и шлёпает лососем"
+
+msgid "charge a Swing, release to hit"
+msgstr "заряди свинг и отпусти, чтобы ударить"
+
+msgid "claim within 0.5 s"
+msgstr "забери за 0,5 с"
+
+msgid "click to meet them"
+msgstr "нажми, чтобы познакомиться"
+
+msgid "curls up and rolls where you aim, growing as it rolls; whoever it hits sticks to the ball until it bounces and flings them"
+msgstr "сворачивается клубком и катится, куда ты целишься, увеличиваясь на ходу; все, кого он задел, прилипают к шару, пока тот не подпрыгнет и не зашвырнёт их"
+
+msgid "dev build"
+msgstr "тестовая сборка"
+
+msgid "ends this match for everyone"
+msgstr "завершит этот матч для всех"
+
+msgid "every Arena has its own Hazard"
+msgstr "у каждой арены своя помеха"
+
+msgid "final score"
+msgstr "итоговый счёт"
+
+msgid "hold %s"
+msgstr "удерживай %s"
+
+msgid "how many bots to fight?"
+msgstr "сколько ботов в соперники?"
+
+msgid "is defeated!"
+msgstr "повержен!"
+
+msgid "masters hate it"
+msgstr "мастера в ярости"
+
+msgid "menu"
+msgstr "меню"
+
+msgid "move"
+msgstr "приём"
+
+msgid "off"
+msgstr "выкл."
+
+msgid "on"
+msgstr "вкл."
+
+msgid "opens her umbrella and floats where you steer, untouchable; even knocked off the stage she can float back; lands with a scolding whack (press again to drop)"
+msgstr "раскрывает зонтик и планирует туда, куда ты направляешь, неуязвима; даже вылетев с арены, она может спланировать обратно; приземляется, давая нагоняй зонтиком (нажми ещё раз, чтобы спуститься)"
+
+msgid "patience.exe has stopped working. Installing rage.dll."
+msgstr "patience.exe прекратил работу. Устанавливаю rage.dll."
+
+msgid "please do not turn off your LAO"
+msgstr "пожалуйста, не выключайте ваш LAO"
+
+msgid "rage.dll loaded. Deleting the floor you stand on."
+msgstr "rage.dll загружен. Удаляю пол, на котором ты стоишь."
+
+msgid "rears up, then a rainbow beam from her horn pushes everyone in it steadily away; steer it a little"
+msgstr "встаёт на дыбы, затем радужный луч из рога неуклонно отталкивает всех, кто в него попал; его можно немного направлять"
+
+msgid "rebooting..."
+msgstr "перезагрузка..."
+
+msgid "rings the gong!"
+msgstr "бьёт в гонг!"
+
+msgid "rm -rf ./floor. Mind the gap."
+msgstr "rm -rf ./floor. Осторожно, провал."
+
+msgid "scores!"
+msgstr "забивает!"
+
+msgid "the tongue pulls the first fighter in a lane in, then the paddle smacks them back the way they came"
+msgstr "язык втягивает первого бойца на линии, затем ракетка шлёпает его обратно тем же путём"
+
+msgid "three steerable bounces, each landing striking all round; the last is the big one"
+msgstr "три управляемых прыжка, каждое приземление бьёт по всем вокруг; последний — самый мощный"
+
+msgid "tie for first"
+msgstr "ничья на первом месте"
+
+msgid "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins"
+msgstr "исчезает, оставляя двойника из шерсти; когда ты появляешься снова (время вышло или нажми ещё раз), двойник раскручивается"
+
+msgid "what should the dummy do?"
+msgstr "что должен делать манекен?"
+
+msgid "wins by finishing closest"
+msgstr "побеждает, финишировав ближе всех"
+
+msgid "wins the course"
+msgstr "побеждает на трассе"
+
+msgid "wins the hole"
+msgstr "побеждает в лунке"
+
+msgid "wins the match!"
+msgstr "выигрывает матч!"
+
+msgid "wins the round"
+msgstr "побеждает в раунде"
+
+msgid "wins this time"
+msgstr "на этот раз побеждает"
+
+msgid "with Claude (Anthropic) as a pair programmer"
+msgstr "при участии Claude (Anthropic) в роли напарника-программиста"
+
+msgid "you against bots, on this machine"
+msgstr "ты против ботов, на этом устройстве"
+
+msgid "your floor not included"
+msgstr "пол в комплект не входит"
+
+msgid "your game hosts: friends join your address"
+msgstr "игра на твоём хосте: друзья заходят по твоему адресу"
+
+msgid "{pool} team Stocks left. I have four billion transistors."
+msgstr "Осталось попыток в общем запасе: {pool}. А у меня четыре миллиарда транзисторов."
+
+msgid "{title} has left the chat."
+msgstr "{title} покинул чат."
+
+msgid "{title} logged out. Unsaved changes were lost."
+msgstr "{title} вышел из системы. Несохранённые изменения утрачены."
+
+msgid "{title}, that cable is not a chew toy."
+msgstr "{title}, этот кабель — не игрушка для грызения."
+
+msgid "{title}: connection lost. Nobody noticed."
+msgstr "{title}: соединение потеряно. Никто не заметил."
+
+msgid "− Remove bot"
+msgstr "− Убрать бота"

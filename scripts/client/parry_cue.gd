@@ -100,7 +100,7 @@ func _draw() -> void:
 		UiStyle.draw_seal(self, seal_centre, half, SEAL_GLYPH, -7.0, alpha * 0.6)
 		var font := UiStyle.brush_font()
 		# A small brushed caption under the seal.
-		var cap := "PARRY"
+		var cap := tr("PARRY")
 		var cs := maxi(16, int(unit * 0.09))
 		var cap_size := font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, cs)
 		var cap_at := seal_centre + Vector2(-cap_size.x * 0.5, half * 1.3 + cs * 1.1)

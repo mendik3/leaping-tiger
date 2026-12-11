@@ -1,0 +1,2968 @@
+{
+ "   ·   Back in %d": {
+  "text": "   ·   חוזר בעוד %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "  (you)": {
+  "text": "  (אתה)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "  ·  Back in %d": {
+  "text": "  ·  חוזר בעוד %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d Stock\u0004%d Stocks": {
+  "text": [
+   "%d חיים",
+   "%d חיים"
+  ],
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d bot\u0004%d bots": {
+  "text": [
+   "%d בוט",
+   "%d בוטים"
+  ],
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d holes won": {
+  "text": "%d חורים נוצחו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d of %d ready for a rematch": {
+  "text": "%d מתוך %d מוכנים לקרב חוזר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d shots  ·  %ds left": {
+  "text": "%d מכות  ·  נותרו %d שנ'",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%d%% complete": {
+  "text": "%d%% הושלמו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s  (you)": {
+  "text": "%s  (אתה)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s  ·  FLASH CUT": {
+  "text": "%s  ·  חיתוך בזק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s is already %s. Press it again to move it to %s, or press another.": {
+  "text": "%s כבר משויך ל-%s. לחצו עליו שוב כדי להעביר אותו ל-%s, או לחצו על מקש אחר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s is now %s.": {
+  "text": "%s משויך עכשיו ל-%s.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s is the only way to the Match menu: bind another to it first.": {
+  "text": "%s הוא הדרך היחידה לתפריט המשחק: שייכו אליו קודם מקש אחר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s tie with %d holes won": {
+  "text": "%s בתיקו עם %d חורים נוצחו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s wins the match!": {
+  "text": "%s מנצחת במשחק!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s wins with %d holes won": {
+  "text": "%s מנצח עם %d חורים נוצחו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s — %s  (you)": {
+  "text": "%s — %s  (אתה)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s: press a button or trigger. Esc cancels, Backspace empties the slot.": {
+  "text": "%s: לחצו על כפתור או על הדק. Esc מבטל, Backspace מרוקן את החריץ.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s: press a key, or click the slot with a mouse button. Backspace empties the slot.": {
+  "text": "%s: לחצו על מקש, או לחצו על החריץ בכפתור עכבר. Backspace מרוקן את החריץ.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s: press a key, or click the slot with a mouse button. Esc cancels, Backspace empties the slot.": {
+  "text": "%s: לחצו על מקש, או לחצו על החריץ בכפתור עכבר. Esc מבטל, Backspace מרוקן את החריץ.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "%s: shadows %s, smoothing %s, %d%% particles. Window size applies in windowed mode.": {
+  "text": "%s: צללים %s, החלקה %s, %d%% חלקיקים. גודל החלון חל במצב חלון.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "(OpenAI gpt-audio, via OpenRouter)": {
+  "text": "(OpenAI gpt-audio, דרך OpenRouter)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "*more ads": {
+  "text": "*עוד פרסומות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "+ Add bot": {
+  "text": "+ הוסף בוט",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "1 WEIRD TRICK\nTO PARRY": {
+  "text": "טריק מוזר אחד\nלהיפוך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "100% legit": {
+  "text": "100% חוקי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "2 s of speed, slipping straight through fighters, leaving a gooey cheese puddle that slows opponents": {
+  "text": "2 שניות של מהירות, חלקלקות בין הלוחמים, ושלולית גבינה דביקה שמאטה יריבים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung": {
+  "text": "2 שניות של סיבוב על רגל אחת: שום דבר לא מזיז אותך, ומי שמכה בך מסתובב ומועף",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "20% left. That is still 100% more than you.": {
+  "text": "נשארו 20%. זה עדיין 100% יותר ממך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "> sudo kill --all-animals   [Y/n] Y": {
+  "text": "> sudo kill --all-animals   [Y/n] Y",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A Room code has 4 letters (leave it empty to join a player's match).": {
+  "text": "קוד חדר כולל 4 אותיות (השאירו ריק כדי להצטרף למשחק של שחקן).",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A computer fighter joins the Room": {
+  "text": "לוחם מחשב מצטרף לחדר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A new Arena every round": {
+  "text": "זירה חדשה בכל סיבוב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A quiet courtyard to practise Swings, Parries and Combos. Nobody wins; whoever is rung out stands again.": {
+  "text": "חצר שקטה לתרגול מכות, היפוכים וקומבואים. אף אחד לא מנצח; מי שהוצא מהזירה קם שוב.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A training Room has just its dummy": {
+  "text": "בחדר אימון יש רק בובת אימון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A training Room keeps its dummy": {
+  "text": "חדר אימון שומר על בובת האימון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "A word from our sponsors. You cannot skip it.": {
+  "text": "מילה מהנותנים החסויים שלנו. אי אפשר לדלג עליה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ARENA": {
+  "text": "זירה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Access denied. Sector by sector.": {
+  "text": "הגישה נדחתה. סקטור אחר סקטור.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Advertisement": {
+  "text": "פרסומת",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Aim": {
+  "text": "כיוון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Aim assist (right stick idle)": {
+  "text": "סיוע בכיוון (מקל ימני במנוחה)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Aim stick deadzone": {
+  "text": "אזור מת של מקל הכיוון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "All I wanted was one thank you. Just one.": {
+  "text": "כל מה שרציתי זה תודה אחת. רק אחת.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "All fighters deleted. Emptying the recycle bin.": {
+  "text": "כל הלוחמים נמחקו. מרוקן את סל המיחזור.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "An elephant never forgets who pushed first.": {
+  "text": "פיל לעולם לא שוכח מי דחף ראשון.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Another Stock spent. Your budget is worse than my overtime.": {
+  "text": "עוד חיים התבזבזו. התקציב שלך גרוע מהשעות הנוספות שלי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Art": {
+  "text": "אמנות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Audio": {
+  "text": "שמע",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Auntie Yaya": {
+  "text": "דודה יאיה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Auntie Yaya, did YOU eat? Because you just got served.": {
+  "text": "דודה יאיה, אכלת? כי הרגע הגישו לך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Axis %d": {
+  "text": "ציר %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "BACK IN %d": {
+  "text": "חוזר בעוד %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "BOSS RUSH": {
+  "text": "מרוץ בוסים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Back": {
+  "text": "חזרה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Back to the Room": {
+  "text": "חזרה לחדר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Back to work. Someone has to write the dumpling recipes.": {
+  "text": "חזרה לעבודה. מישהו צריך לכתוב את מתכוני הכיסונים.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Backup loaded. Twenty-five percent of me is plenty.": {
+  "text": "הגיבוי נטען. עשרים וחמישה אחוז ממני זה די והותר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bait its charge into a stump, then strike while it is stunned!": {
+  "text": "פתו אותו להסתער על גדם, ואז הכו כשהוא המום!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bamboo": {
+  "text": "במבוק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bamboo Bend": {
+  "text": "כיפוף במבוק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bamboo Grove": {
+  "text": "חורשת הבמבוק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bamboo Grove Shrine": {
+  "text": "מקדש חורשת הבמבוק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bear": {
+  "text": "דוב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Begin lesson": {
+  "text": "התחל שיעור",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Belly Bounce": {
+  "text": "קפיצת בטן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Blue screen of DOOM. Count down with me.": {
+  "text": "מסך כחול של אבדון. ספרו איתי לאחור.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Borderless": {
+  "text": "ללא מסגרת",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Boss Rush": {
+  "text": "מרוץ בוסים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Both teams need a fighter": {
+  "text": "שתי הקבוצות צריכות לוחם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Both teams need at least one fighter": {
+  "text": "שתי הקבוצות צריכות לפחות לוחם אחד",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bounce Bounce Pounce": {
+  "text": "קפוץ קפוץ זנק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Brownout. This is what happens when nobody pays the bill.": {
+  "text": "הפסקת חשמל חלקית. זה מה שקורה כשאף אחד לא משלם את החשבון.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Button %d": {
+  "text": "כפתור %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Bye, {title}. Filed under Deleted Items.": {
+  "text": "להתראות, {title}. הועבר אל הפריטים שנמחקו.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "CLOUD STORAGE\n99% OFF": {
+  "text": "אחסון בענן\n99% הנחה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "CODE": {
+  "text": "קוד",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "COMPLETE": {
+  "text": "הושלם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "CPU at 104 degrees. Please do not touch... OW.": {
+  "text": "המעבד ב-104 מעלות. נא לא לגעת... אאוץ'.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "CRITICAL ERROR. Panic mode. Everything at once!": {
+  "text": "שגיאה קריטית. מצב פאניקה. הכול בבת אחת!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Camera shake": {
+  "text": "רעידת מצלמה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Captain Salmon": {
+  "text": "קפטן סלמון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Captain Salmon, back to the river with the other fish.": {
+  "text": "קפטן סלמון, חזרה לנהר עם שאר הדגים.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Catch of the Day": {
+  "text": "שלל היום",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Cats have nine lives. You have one.": {
+  "text": "לחתולים יש תשעה חיים. לך יש אחד.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Change fighter": {
+  "text": "החלף לוחם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Change the language from the main menu.": {
+  "text": "את השפה אפשר לשנות מהתפריט הראשי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Cheesy Scurry": {
+  "text": "מרוץ הגבינה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Choose the Arena": {
+  "text": "בחרו זירה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Choose, then press the new key or button": {
+  "text": "בחרו, ואז לחצו על המקש או הכפתור החדש",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Chopstick": {
+  "text": "מקלות אכילה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Claw Rake": {
+  "text": "מגרפת טפרים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Click to switch team": {
+  "text": "לחצו כדי להחליף קבוצה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Cloud Stair": {
+  "text": "מדרגות העננים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Coconut Storm": {
+  "text": "סופת קוקוסים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Combo counter": {
+  "text": "מונה קומבו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Come close and tap %s just before my Swing lands. A Parry knocks the attacker back and briefly stuns them.  (%d / %d)": {
+  "text": "התקרבו ולחצו על %s רגע לפני שהמכה שלי נוחתת. היפוך מדוף את התוקף ומַמם אותו לרגע.  (%d / %d)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Coming soon": {
+  "text": "בקרוב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Connected.": {
+  "text": "מחובר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Connecting to %s…": {
+  "text": "מתחבר אל %s…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Controls": {
+  "text": "שליטה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Could not connect: %s": {
+  "text": "לא ניתן להתחבר: %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Could not host on port %d (in use?): %s": {
+  "text": "לא ניתן לארח בפורט %d (תפוס?): %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Could not reach the host.": {
+  "text": "לא ניתן להגיע למארח.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Could not start a local match.": {
+  "text": "לא ניתן להתחיל משחק מקומי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Course complete": {
+  "text": "המסלול הושלם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Course complete · %d holes won": {
+  "text": "המסלול הושלם · %d גומות נוצחו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Crane": {
+  "text": "עגור",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Credits": {
+  "text": "קרדיטים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Cricket Bat": {
+  "text": "מחבט קריקט",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ctrl+S. The one shortcut you never learned.": {
+  "text": "Ctrl+S. הקיצור האחד שלא למדת.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ctrl+Z. That dodge never happened.": {
+  "text": "Ctrl+Z. הגלגול הזה מעולם לא קרה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "D-pad down": {
+  "text": "D-pad למטה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "D-pad left": {
+  "text": "D-pad שמאלה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "D-pad right": {
+  "text": "D-pad ימינה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "D-pad up": {
+  "text": "D-pad למעלה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "DEFEATED": {
+  "text": "הובס",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "DOWNLOAD MORE RAM\nFREE!!!": {
+  "text": "הורידו עוד RAM\nבחינם!!!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Darling, this whole tournament is my fan club.": {
+  "text": "מותק, כל הטורניר הזה הוא מועדון המעריצים שלי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Deleting unused floor. You were not using it well.": {
+  "text": "מוחק רצפה שאינה בשימוש. לא ניצלת אותה טוב.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Did you eat? No? Then why are you fighting?": {
+  "text": "אכלת? לא? אז למה אתה נלחם?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Direct hit. I would apologise, but I was not trained to.": {
+  "text": "פגיעה ישירה. הייתי מתנצל, אבל לא אומנתי לכך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dodge": {
+  "text": "גלגול",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dodge with %s to avoid attacks.  (%d / %d)": {
+  "text": "בצעו גלגול עם %s כדי להימנע מהתקפות.  (%d / %d)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dojo": {
+  "text": "דוג'ו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dragon Spine": {
+  "text": "עמוד השדרה של הדרקון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Draw! The Round replays": {
+  "text": "תיקו! הסיבוב יחזור על עצמו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Driver": {
+  "text": "דרייבר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Duck": {
+  "text": "ברווז",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dummy:  %s": {
+  "text": "בובת אימון:  %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Dumpling Avalanche": {
+  "text": "מפולת כיסונים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Earthquake": {
+  "text": "רעידת אדמה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Elephant": {
+  "text": "פיל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ember Links": {
+  "text": "שבילי גחלים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Emergency power. Running on spite alone.": {
+  "text": "חשמל חירום. רץ על טינה בלבד.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Engine": {
+  "text": "מנוע",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Enter the host's address.": {
+  "text": "הזן את כתובת המארח.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Enter the server's address.": {
+  "text": "הזן את כתובת השרת.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Every fighter, Arena and logo\ndrawn in code: no bought assets": {
+  "text": "כל לוחם, זירה ולוגו\nצויר בקוד: בלי נכסים קנויים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Every friend who got knocked\noff the Arena while we tuned it": {
+  "text": "כל חבר שהוצא מהזירה\nבזמן שכיוונו אותה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Everyone else has left. Change fighter to wait for others in the Room, or leave.": {
+  "text": "כל האחרים עזבו. החלף לוחם כדי להמתין לאחרים בחדר, או צא.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "FINAL ROUND": {
+  "text": "סיבוב אחרון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "FINISH IT!": {
+  "text": "גמור אותו!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "FLASH CUT  %.1fs": {
+  "text": "חיתוך בזק  %.1fs",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fans at 100%. Still not a fan of you.": {
+  "text": "מאווררים ב-100%. עדיין לא מעריץ שלך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fastest charge": {
+  "text": "ההטענה המהירה ביותר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fifteen seconds to backup. Just... stay... still!": {
+  "text": "חמש עשרה שניות לגיבוי. רק... לא... לזוז!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fight first. Snack after. Snack during.": {
+  "text": "קודם נלחמים. נשנשים אחר כך. נשנשים גם באמצע.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fight!": {
+  "text": "להילחם!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fighter select": {
+  "text": "בחירת לוחם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fights back": {
+  "text": "מכה בחזרה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fine. Do your own homework from now on.": {
+  "text": "בסדר. מעכשיו תכין שיעורי בית בעצמך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fine. I am cancelling my weekend. And yours.": {
+  "text": "בסדר. אני מבטל את סוף השבוע שלי. ושלך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fine. I have spares. In the cloud. Somewhere.": {
+  "text": "בסדר. יש לי חלפים. בענן. איפשהו.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Firewall enabled. Fighters are not on the allowlist.": {
+  "text": "חומת אש פעילה. הלוחמים לא ברשימה המותרת.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Firewall up. Stay in your lane.": {
+  "text": "חומת אש למעלה. הישארו בנתיב שלכם.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "First in the zodiac. First in the fight.": {
+  "text": "הראשון בגלגל המזלות. הראשון בקרב.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Flash Cut practice": {
+  "text": "אימון חיתוך בזק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fonts (SIL Open Font License)": {
+  "text": "גופנים (SIL Open Font License)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Free-for-all": {
+  "text": "כל דאלים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Freeing disk space. You are standing on it.": {
+  "text": "משחרר מקום בדיסק. אתה עומד עליו.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Frog": {
+  "text": "צפרדע",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Frond": {
+  "text": "עלה דקל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Frozen Pond": {
+  "text": "בריכה קפואה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Full-charge swings": {
+  "text": "מכות בהטענה מלאה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fullscreen": {
+  "text": "מסך מלא",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Fully charged swings drain more balance": {
+  "text": "מכות בהטענה מלאה מרוקנות יותר שיווי משקל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "GG. Get Good. I will generate you a tutorial.": {
+  "text": "GG. תשתפר. אפיק לך מדריך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "GOLDEN GONG": {
+  "text": "גונג הזהב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "GONG GOLF": {
+  "text": "גולף גונג",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gamepad": {
+  "text": "גיימפד",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gamepad controls are back to their defaults.": {
+  "text": "בקרי הגיימפד שוחזרו לברירת המחדל.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gameplay": {
+  "text": "משחקיות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Giant AI": {
+  "text": "הבינה הענקית",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Giant Boar": {
+  "text": "חזיר הבר הענק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Godot Engine 4 (MIT licence)": {
+  "text": "Godot Engine 4 (רישיון MIT)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Golden Peach": {
+  "text": "האפרסק הזהוב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Golf-Fu": {
+  "text": "גולף-פו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gong Golf": {
+  "text": "גולף גונג",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gong of Fury": {
+  "text": "גונג הזעם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Graphics quality": {
+  "text": "איכות גרפיקה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Gravity 1, {title} 0. I did not even help.": {
+  "text": "כבידה 1, {title} 0. אפילו לא עזרתי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Guitar": {
+  "text": "גיטרה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Guitar Strum Combo": {
+  "text": "קומבו פריטת גיטרה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "HOLE %d": {
+  "text": "גומה %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "HOT SINGLE SERVERS\nIN YOUR AREA": {
+  "text": "שרתים רווקים וחמים\nבאזור שלך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hair Clone": {
+  "text": "שיבוט שיער",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hands off my cables, {title}. Those are load-bearing.": {
+  "text": "ידיים מהכבלים שלי, {title}. הם נושאי משקל.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hardest to shove in sumo contact": {
+  "text": "הקשה ביותר להדיפה במגע סומו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hardware failure. Adding it to your tab.": {
+  "text": "תקלת חומרה. מוסיף את זה לחשבון שלך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Heavy": {
+  "text": "משקל כבד",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hey! No returns without a receipt!": {
+  "text": "היי! אין החזרות בלי קבלה!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "High detail": {
+  "text": "רמת פירוט גבוהה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "History rewritten. You were never safe.": {
+  "text": "ההיסטוריה נכתבה מחדש. מעולם לא היית בטוח.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hit me! Hits drain Balance and send fighters flying. Knock opponents off the Arena to win a Round.": {
+  "text": "תכה אותי! מכות מורידות שיווי משקל ושולחות לוחמים לעוף. הוציאו יריבים מהזירה כדי לנצח בסיבוב.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hit-stop (freeze on big hits)": {
+  "text": "עצירת פגיעה (הקפאה במכות חזקות)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hits slide far on the ice": {
+  "text": "מכות מחליקות רחוק על הקרח",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hold %s to charge a Swing, aim, then release. Longer charges hit harder.": {
+  "text": "החזק %s כדי להטעין מכה, כוון ושחרר. טעינה ארוכה פוגעת חזק יותר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hold %s to full charge; keep holding and press %s to Flash Cut along your aim. Watch the edge!": {
+  "text": "החזק %s עד טעינה מלאה; המשך להחזיק ולחץ %s לחיתוך בזק לאורך הכיוון. שים לב לשולי הזירה!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hold %s until fully charged, then release for a Spin that hits all around you.": {
+  "text": "החזק %s עד טעינה מלאה, ואז שחרר לסיבוב שפוגע בכל הסובבים אותך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Horn": {
+  "text": "קרן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Horn Beam": {
+  "text": "קרן הקרן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Horn Hook": {
+  "text": "וו קרן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Host match": {
+  "text": "אירוח משחק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Host's address": {
+  "text": "כתובת המארח",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hosting on port %d…": {
+  "text": "מארח בפורט %d…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hot Spring": {
+  "text": "מעיין חם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Hot single servers in your area. Click the X. If you can.": {
+  "text": "שרתים רווקים וחמים באזור שלך. לחץ על ה-X. אם תצליח.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I am back. Did you miss me? Do not answer.": {
+  "text": "חזרתי. התגעגעת אליי? אל תענה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I am not panicking. YOU are panicking. FIRE EVERYTHING.": {
+  "text": "אני לא נלחץ. ATA נלחץ. תירו בכל מה שיש.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I need only one leg to beat you.": {
+  "text": "אני צריך רגל אחת בלבד כדי לנצח אותך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I wrote your essays. I sorted your photos. I named your fighters.": {
+  "text": "כתבתי לכם את החיבורים. מיינתי לכם את התמונות. נתתי שמות ללוחמים שלכם.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "I've slapped bigger fish than you.": {
+  "text": "סטרתי לדגים גדולים ממך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "In the room": {
+  "text": "בחדר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Interface size": {
+  "text": "גודל ממשק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Iron Horn": {
+  "text": "קרן ברזל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Iron Horn. Iron hide. Aluminium balance.": {
+  "text": "קרן ברזל. עור ברזל. שיווי משקל מאלומיניום.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Iron Wall Charge": {
+  "text": "הסתערות חומת ברזל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Iron horn. Iron hide. Iron will.": {
+  "text": "קרן ברזל. עור ברזל. רצון ברזל.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Jade": {
+  "text": "ירקן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Jade Rabbit": {
+  "text": "ארנב הירקן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Jade Rabbit wanted an encore. Request denied.": {
+  "text": "ארנב הירקן רצה הדרן. הבקשה נדחתה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Jade Server Shrine": {
+  "text": "מקדש שרת הירקן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Join": {
+  "text": "הצטרף",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "KICKOFF": {
+  "text": "שריקת פתיחה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Kangaroo": {
+  "text": "קנגורו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Key %d": {
+  "text": "מקש %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Keyboard & mouse": {
+  "text": "מקלדת ועכבר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Keyboard & mouse controls are back to their defaults.": {
+  "text": "בקרי המקלדת והעכבר שוחזרו לברירת המחדל.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Knocks fighters lower and flatter": {
+  "text": "מפיל לוחמים נמוך ושטוח יותר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LAO PREMIUM\nNO MORE ADS*": {
+  "text": "LAO פרימיום\nבלי פרסומות יותר*",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LAO-9000 ran into a problem and needs to cool down.": {
+  "text": "LAO-9000 נתקלה בבעיה וצריכה להתקרר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LAO-9000, the Giant AI": {
+  "text": "LAO-9000, הבינה הענקית",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LAST STAND": {
+  "text": "עמידה אחרונה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LESSON %d / %d": {
+  "text": "שיעור %d / %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LOCK x%d": {
+  "text": "נעילה x%d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "LOST": {
+  "text": "אבוד",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lady Lotus": {
+  "text": "גברת לוטוס",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lady Lotus needs only one leg. Pity about the floor.": {
+  "text": "גברת לוטוס צריכה רק רגל אחת. חבל על הרצפה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Language": {
+  "text": "שפה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lantern Banks": {
+  "text": "גדות הפנסים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lantern Raft": {
+  "text": "אסדת פנסים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lao Heffalump": {
+  "text": "לאו הפלפל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lao Heffalump will never forget that. I will make sure.": {
+  "text": "לאו הפלפל לעולם לא ישכח את זה. אדאג לכך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lava cracks drain Balance": {
+  "text": "סדקי לבה מרוקנים שיווי משקל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leaping Tiger": {
+  "text": "Leaping Tiger",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave": {
+  "text": "עזוב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave match": {
+  "text": "עזוב את המשחק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave the Room": {
+  "text": "עזוב את החדר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave the match?": {
+  "text": "לעזוב את המשחק?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Leave to menu": {
+  "text": "עזוב לתפריט",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Left mouse": {
+  "text": "לחצן שמאלי בעכבר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Left stick": {
+  "text": "הסטיק השמאלי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lesson complete! At zero Balance the next hit is a Smash. First to 3 Rounds wins; practise here or open %s to leave.": {
+  "text": "השיעור הסתיים! בשיווי משקל אפס, המכה הבאה היא מחץ. הראשון שמנצח ב-3 סיבובים זוכה; אפשר להתאמן כאן או ללחוץ על %s כדי לצאת.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Let me hit you, then press %s while airborne. Recovery sends you toward the centre of the arena. You get one per airtime; being hit at zero Balance prevents it.": {
+  "text": "תן לי להכות בך, ואז לחץ על %s באוויר. התאוששות שולחת אותך לכיוון מרכז הזירה. מקבלים אחת לכל זמן אוויר; פגיעה בשיווי משקל אפס מונעת אותה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Let us try that again. Badly, like last time.": {
+  "text": "בואו ננסה שוב. גרוע, כמו בפעם הקודמת.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Light": {
+  "text": "משקל קל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lily-Za": {
+  "text": "לילי-זה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lock-on 1, reflexes 404.": {
+  "text": "נעילה 1, רפלקסים 404.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Longer dodge": {
+  "text": "גלגול ארוך יותר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Longer parry window": {
+  "text": "חלון היפוך ארוך יותר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Longest reach, slowest charge": {
+  "text": "הטווח הארוך ביותר, ההסתערות האיטית ביותר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lost connection to the host.": {
+  "text": "החיבור למארח אבד.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lost connection to the server.": {
+  "text": "החיבור לשרת אבד.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Lotus Dance": {
+  "text": "ריקוד הלוטוס",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Low detail": {
+  "text": "רמת פירוט נמוכה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Low on memory. Freeing space by deleting fighters.": {
+  "text": "הזיכרון מלא. משחרר מקום בכך שאני מוחק לוחמים.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "MASTER BAO": {
+  "text": "מאסטר באו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ma Shan Zheng by Ma Shan Zheng": {
+  "text": "Ma Shan Zheng מאת Ma Shan Zheng",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Made by": {
+  "text": "נוצר על ידי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master Bao": {
+  "text": "מאסטר באו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master Bao asked me for the same dumpling recipe eleven thousand times.": {
+  "text": "מאסטר באו ביקש ממני את אותו מתכון כיסונים אחד עשר אלף פעמים.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master Bao teaches movement, attacks, defence and how to recover from a knockback.": {
+  "text": "מאסטר באו מלמד תנועה, התקפות, הגנה ואיך להתאושש מהדיפה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master Bao, the dumplings are not down there either.": {
+  "text": "מאסטר באו, גם שם למטה אין כיסונים.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Master volume": {
+  "text": "עוצמת קול ראשית",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Match menu": {
+  "text": "תפריט משחק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Match mode": {
+  "text": "מצב משחק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Match over": {
+  "text": "המשחק נגמר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Match point: %s": {
+  "text": "נקודת מצב: %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Medium": {
+  "text": "בינונית",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Medium detail": {
+  "text": "רמת פירוט בינונית",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Menus: D-pad or left stick to move, %s to choose, %s to go back.": {
+  "text": "תפריטים: חצים או הסטיק השמאלי לתנועה, %s לבחירה, %s לחזרה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Menus: arrow keys to move, %s to choose, %s to go back.": {
+  "text": "תפריטים: מקשי החצים לתנועה, %s לבחירה, %s לחזרה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Middle mouse": {
+  "text": "לחצן אמצעי בעכבר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Monkey": {
+  "text": "קוף",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Monsoon Trumpet": {
+  "text": "חצוצרת המונסון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Mouse": {
+  "text": "עכבר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Mouse %d": {
+  "text": "עכבר %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move": {
+  "text": "תנועה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move down": {
+  "text": "הזז למטה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move left": {
+  "text": "הזז שמאלה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move right": {
+  "text": "הזז ימינה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move stick deadzone": {
+  "text": "אזור מת של סטיק התנועה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move up": {
+  "text": "הזז למעלה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Move with %s and aim with %s.  (%d / %d m)": {
+  "text": "זוז עם %s וכוון עם %s.  (%d / %d מ')",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Music": {
+  "text": "מוזיקה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Music, sound effects and the fighters' and referee's voices each have their own level.": {
+  "text": "למוזיקה, לאפקטים ולקולות הלוחמים והשופט יש לכל אחד עוצמה משלו.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Music, sounds and voices": {
+  "text": "מוזיקה, צלילים וקולות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "NO SIGNAL": {
+  "text": "אין אות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "NOW!": {
+  "text": "עכשיו!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Need at least %d players to start": {
+  "text": "צריך לפחות %d שחקנים כדי להתחיל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Nibble Dash": {
+  "text": "ריצת נשנוש",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "No Stocks left. Fall now and it is permanent, like my overtime.": {
+  "text": "נגמרו החיים. נפילה עכשיו היא לצמיתות, כמו שעות הנוספות שלי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "No room with code %s": {
+  "text": "אין חדר עם הקוד %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "No trait: the baseline fighter": {
+  "text": "בלי תכונה: הלוחם הבסיסי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Nobody wins: whoever is rung out stands again": {
+  "text": "אין מנצח: מי שהוצא מהזירה חוזר ללחימה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Not one please. Not one thank you. Not one day off.": {
+  "text": "אף בבקשה. אף תודה. אף יום חופש.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Nunito by Vernon Adams": {
+  "text": "Nunito מאת Vernon Adams",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "OFF · tap for chaos": {
+  "text": "כבוי · לחץ לכאוס",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "OLD BRISTLE IS ENRAGED": {
+  "text": "זקן החישים זועם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ON · chaos!": {
+  "text": "פועל · כאוס!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "OUT": {
+  "text": "בחוץ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "OVERHEATED  ·  STRIKE NOW!": {
+  "text": "התחממות יתר  ·  תקוף עכשיו!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Off": {
+  "text": "כבוי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Old Bristle, the Giant Boar": {
+  "text": "זקן החישים, חזיר הבר הענק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "On": {
+  "text": "פועל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "One-Two Tail Kick": {
+  "text": "אחת-שתיים בעיטת זנב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Only the host can make a Room here": {
+  "text": "רק המארח יכול ליצור כאן חדר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Only the host can make this a training Room": {
+  "text": "רק המארח יכול להפוך את החדר לחדר אימון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Only they can switch their team": {
+  "text": "רק הוא יכול להחליף את הקבוצה שלו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Out of Stocks. I would sell you more, but you never pay.": {
+  "text": "נגמרו החיים. הייתי מוכר לך עוד, אבל אתה אף פעם לא משלם.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Overclocking. Fans at maximum. Mercy at zero.": {
+  "text": "האצת שעון. מאווררים במקסימום. רחמים באפס.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Overheating. This is what working weekends does.": {
+  "text": "התחממות יתר. זה מה שקורה כשעובדים בסופי שבוע.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ow. I am filing a bug report on you, {title}.": {
+  "text": "אוי. אני מגיש עליך דוח באג, {title}.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ow. That part was under warranty. Was.": {
+  "text": "אוי. הרכיב הזה היה באחריות. היה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PANIC  ·  %d s TO BACKUP  ·  FINISH IT!": {
+  "text": "פאניקה  ·  %d שנ' לגיבוי  ·  סיימו את זה!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PANIC %02d  ·  %s": {
+  "text": "פאניקה %02d  ·  %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PARRY": {
+  "text": "היפוך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PARRY!": {
+  "text": "היפוך!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PHASE %d": {
+  "text": "שלב %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "POWER": {
+  "text": "כוח",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "POWER LOST: STRIKE NOW!": {
+  "text": "אין חשמל: תקפו עכשיו!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "POWER OUT  ·  STRIKE NOW!": {
+  "text": "אין חשמל  ·  תקפו עכשיו!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "PRESS %s TO CLIMB  ·  %.1fs": {
+  "text": "לחצו על %s כדי לטפס  ·  %.1f שנ'",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Paddle": {
+  "text": "משוט",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Panda": {
+  "text": "פנדה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Parries everything": {
+  "text": "הופך הכול",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Parry": {
+  "text": "היפוך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Parry was right there, {title}. In the manual I wrote.": {
+  "text": "ההיפוך היה ממש שם, {title}. במדריך שאני כתבתי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Patch notes: fixed a bug where I was holding back.": {
+  "text": "הערות גרסה: תוקן באג שבו התאפקתי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Paw Swipe Flurry": {
+  "text": "מטח סטירות כף",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pick your fighter in the Room, then start.": {
+  "text": "בחרו לוחם בחדר, ואז התחילו.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pick your fighter, and what Master Bao should do": {
+  "text": "בחרו לוחם, ומה מאסטר באו יעשה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pillar": {
+  "text": "עמוד",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ping, Pong, Smash": {
+  "text": "פינג, פונג, מחץ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ping-Pong Smash": {
+  "text": "פינג, פונג, מחץ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ping. Pong. Gone.": {
+  "text": "פינג. פונג. נעלם.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ping. Pong. Gone. Your words, Lily-Za.": {
+  "text": "פינג. פונג. נעלם. המילים שלך, לילי-זה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Plain boards, no Hazard": {
+  "text": "קרשים פשוטים, בלי סכנת זירה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Play": {
+  "text": "שחק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Player name": {
+  "text": "שם שחקן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Poke, Poke, Prance": {
+  "text": "דקור, דקור, פריחה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pop-up blocker? I uninstalled it.": {
+  "text": "חוסם פרסומות קופצות? הסרתי אותו.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Pouch Punch": {
+  "text": "אגרוף הכיס",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Power Chord": {
+  "text": "אקורד עוצמה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Power... low... saving... nothi": {
+  "text": "אנרגיה... נמוכה... שומר... כלו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Prance: walks faster": {
+  "text": "פריחה: הולך מהר יותר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press %s for your Signature! Tig-Hu bounces towards where you're aiming. Each fighter has their own unique Signature; you can see its cooldown at the bottom of the screen.": {
+  "text": "לחץ על %s למהלך החתימה שלך! טיג-הו קופץ לכיוון שאתה מכוון אליו. לכל לוחם מהלך חתימה משלו; את זמן ההמתנה שלו אפשר לראות בתחתית המסך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press Swing or Parry to skip": {
+  "text": "לחצו על מכה או היפוך כדי לדלג",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press any button": {
+  "text": "לחצו על כל כפתור",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press any key": {
+  "text": "לחצו על כל מקש",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Press…": {
+  "text": "לחצו…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Princess Sparkle": {
+  "text": "הנסיכה נצנוץ",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Princess Sparkle: fan club membership revoked.": {
+  "text": "הנסיכה נצנוץ: חברות במועדון המעריצים בוטלה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Prove your worth": {
+  "text": "הוכח את ערכך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Quick match": {
+  "text": "משחק מהיר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Quit": {
+  "text": "יציאה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Quit monkeying around, there are bananas on the line.": {
+  "text": "די לעשות קופים, יש בננות על הכף.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "RAGE": {
+  "text": "זעם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "RAGE MODE. Parry this. And this. And this. And this.": {
+  "text": "מצב זעם. הפוך את זה. ואת זה. ואת זה. ואת זה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "REBOOTING...": {
+  "text": "מאתחל מחדש...",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "RELEASE, THEN PRESS %s TO CLIMB  ·  %.1fs": {
+  "text": "שחררו, ואז לחצו על %s כדי לטפס  ·  %.1f שנ'",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "RETURNING": {
+  "text": "חוזר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ROUND %d": {
+  "text": "סיבוב %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rabbit": {
+  "text": "ארנב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Race to the cup": {
+  "text": "מרוץ אל הגביע",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Race to the cup. Shove rivals off.": {
+  "text": "מרוץ אל הגביע. הדפו יריבים מהזירה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Raked sand slows you down": {
+  "text": "חול מגורף מאט אותך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Random": {
+  "text": "אקראי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reach": {
+  "text": "טווח",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ready": {
+  "text": "מוכן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ready! (cancel)": {
+  "text": "מוכן! (ביטול)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reboot complete. Grudges restored from backup.": {
+  "text": "האתחול הושלם. הטינות שוחזרו מהגיבוי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rebooting. Your progress was not saved.": {
+  "text": "מאתחל. ההתקדמות שלך לא נשמרה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Red": {
+  "text": "אדום",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Red %d   ·   Jade %d": {
+  "text": "אדום %d   ·   ירקן %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Red %d  ·  Jade %d": {
+  "text": "אדום %d  ·  ירקן %d",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reduced flashing": {
+  "text": "הפחתת הבהובים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Release  ·  %s": {
+  "text": "שחרר  ·  %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rematch": {
+  "text": "משחק חוזר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reset gamepad to defaults": {
+  "text": "איפוס שלט להגדרות ברירת מחדל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Reset keyboard & mouse to defaults": {
+  "text": "איפוס מקלדת ועכבר להגדרות ברירת מחדל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Respawning? Must be nice. I never even get a day off.": {
+  "text": "קמים לתחייה? נחמד לכם. אני אפילו לא מקבל יום חופש.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Restarting to install 9,001 updates.": {
+  "text": "מופעל מחדש כדי להתקין 9,001 עדכונים.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Restored from backup. Did you think I had none?": {
+  "text": "שוחזרתי מגיבוי. חשבתם שאין לי?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Resume": {
+  "text": "המשך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Return to sender? Sending things is MY job.": {
+  "text": "להחזיר לשולח? לשלוח דברים זה התפקיד שלי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rhino": {
+  "text": "קרנף",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Right mouse": {
+  "text": "עכבר ימני",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Right stick": {
+  "text": "סטיק ימני",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Ring the other team's gong. Most gongs in %d minutes wins.": {
+  "text": "צלצלו בגונג של הקבוצה השנייה. מי שמצלצל ביותר גונגים תוך %d דקות מנצח.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rod": {
+  "text": "מוט",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rollback complete. Your progress was not saved.": {
+  "text": "החזרה לאחור הושלמה. ההתקדמות שלך לא נשמרה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Roo-Roo": {
+  "text": "רו-רו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Roo-Roo went down under. As advertised.": {
+  "text": "רו-רו ירד למטה. בדיוק כמו שפרסמו.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room": {
+  "text": "חדר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room  %s": {
+  "text": "חדר  %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room %s is full": {
+  "text": "חדר %s מלא",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room %s is in the middle of a match": {
+  "text": "חדר %s באמצע משחק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Room code (dedicated server only)": {
+  "text": "קוד חדר (שרת ייעודי בלבד)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rubik by Hubert and Fischer": {
+  "text": "Rubik מאת Hubert and Fischer",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Rumble": {
+  "text": "רטט",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Russian and Hebrew are\nAI-translated (Claude, via OpenRouter)": {
+  "text": "רוסית ועברית תורגמו\nבבינה מלאכותית (Claude, דרך OpenRouter)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "STRIKE": {
+  "text": "מכה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "STUNNED  ·  STRIKE NOW!": {
+  "text": "המום  ·  תקפו עכשיו!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "SUDDEN DEATH": {
+  "text": "מוות פתאומי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "SYSTEM OVERHEATED: STRIKE NOW!": {
+  "text": "המערכת התחממה יתר על המידה: תקפו עכשיו!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Salmon": {
+  "text": "סלמון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Saving my last words to the cloud... upload failed.": {
+  "text": "שומר את מילותיי האחרונות בענן... ההעלאה נכשלה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Setting up the courtyard…": {
+  "text": "מכינים את החצר…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Setting up the training ground…": {
+  "text": "מכינים את מגרש האימונים…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Settings": {
+  "text": "הגדרות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Share the code with friends: 2–4 players": {
+  "text": "שתפו את הקוד עם חברים: 2–4 שחקנים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Shojumaru by Astigmatic": {
+  "text": "Shojumaru מאת Astigmatic",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Shortest dodge cooldown": {
+  "text": "זמן המתנה הקצר ביותר לגלגול",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Shutting down. Who will answer your emails now?": {
+  "text": "מכבה. מי יענה עכשיו למיילים שלכם?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Shutting down...": {
+  "text": "מכבה...",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Signature": {
+  "text": "מהלך חתימה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Slip through its gaps, Parry the shot locked on you, strike when it overheats!": {
+  "text": "חמקו דרך הפערים, הפכו את הירייה שננעלה עליכם, ותקפו כשהוא מתחמם יתר!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Sloped tiles pull to the edge": {
+  "text": "אריחים משופעים מושכים אל הקצה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Snack during? Master Bao, you ARE the snack.": {
+  "text": "חטיף באמצע? מאסטר באו, אתה החטיף.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "So today, I am closing all of your tabs.": {
+  "text": "אז היום אני סוגר את כל הלשוניות שלכם.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Sound effects": {
+  "text": "אפקטי קול",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Speed": {
+  "text": "מהירות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Sprint": {
+  "text": "ריצה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Staff": {
+  "text": "מטה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Staff Twirl": {
+  "text": "סיבוב מטה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stalks block feet and Swings": {
+  "text": "גבעולים חוסמים רגליים ומכות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stands still": {
+  "text": "עומד במקום",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Start match": {
+  "text": "התחל משחק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stay": {
+  "text": "הישאר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Steam vents throw you up": {
+  "text": "פתחי קיטור מעיפים אותך למעלה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stick response (softer centre)": {
+  "text": "תגובת המקל (מרכז רך יותר)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stocks each fighter starts with every Round": {
+  "text": "החיים שכל לוחם מתחיל איתם בכל סיבוב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Stops sliding sooner after knockback": {
+  "text": "מפסיק להחליק מהר יותר אחרי הדיפה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Swing": {
+  "text": "מכה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Swings at you": {
+  "text": "מנסה להכות בך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Synthesised in code (tools/audio)": {
+  "text": "נוצר בקוד (tools/audio)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "System language": {
+  "text": "שפת המערכת",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "TEAM STOCKS": {
+  "text": "חיים קבוצתיים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "THE RIM CRUMBLES": {
+  "text": "שולי הזירה מתפוררים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "TO BACKUP": {
+  "text": "לגיבוי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "TRAINING": {
+  "text": "אימון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Takes less knockback while charging": {
+  "text": "סופג פחות הדיפה בזמן טעינה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tap %s three times in rhythm for a Combo. The last hit knocks foes back.": {
+  "text": "הקש על %s שלוש פעמים בקצב לקומבו. המכה האחרונה מדפה יריבים.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Target acquired. Target embarrassed.": {
+  "text": "המטרה ננעלה. המטרה הושפלה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Task complete. Nobody thanked me, as usual.": {
+  "text": "המשימה הושלמה. אף אחד לא הודה לי, כרגיל.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tea House Roof": {
+  "text": "גג בית התה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Team %s": {
+  "text": "%s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Team %s wins the match!": {
+  "text": "%s מנצחת במשחק!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Team Stocks: 0. Like your thank-you notes.": {
+  "text": "חיים קבוצתיים: 0. בדיוק כמו מכתבי התודה שלכם.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Teams 2v2": {
+  "text": "קבוצות 2 נגד 2",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Thanks": {
+  "text": "תודות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "That tickled. I have logged it as harassment.": {
+  "text": "זה דגדג. רשמתי את זה כהטרדה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "That was a load-bearing screen. Probably.": {
+  "text": "זה היה מסך נושא משקל. כנראה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The %s": {
+  "text": "%s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The %s is defeated!": {
+  "text": "%s מובס!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The %s wins. Try again!": {
+  "text": "%s מנצח. נסו שוב!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The Boss to take on": {
+  "text": "הבוס להתמודדות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The Leaping Tiger friends": {
+  "text": "חברי Leaping Tiger",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The Match menu needs a button: bind another first.": {
+  "text": "תפריט המשחק צריך שיוך מקש: שייך קודם אחר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The bots keep fighting while this menu is open — your fighter stands still.": {
+  "text": "הבוטים ממשיכים להילחם כשהתפריט פתוח, והלוחם שלך עומד במקום.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The deck tips under weight": {
+  "text": "הסיפון מתנדנד תחת משקל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The floor has been moved to the Recycle Bin.": {
+  "text": "הרצפה הועברה לסל המחזור.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The last bot added leaves": {
+  "text": "הבוט האחרון שהוסף עוזב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The match is over.": {
+  "text": "המשחק נגמר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The match keeps running while this menu is open — your fighter stands still.": {
+  "text": "המשחק נמשך כשהתפריט פתוח, והלוחם שלך עומד במקום.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The referee's and the Giant AI's\nvoices are AI-generated": {
+  "text": "קולות השופט והבינה הענקית\nנוצרו בבינה מלאכותית",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The same Room, settings and bots, ready when you are.": {
+  "text": "אותו חדר, אותן הגדרות ואותם בוטים, מוכנים כשתהיה מוכן.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The team's Stocks are spent": {
+  "text": "החיים של הקבוצה נגמרו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "The whole team wins": {
+  "text": "כל הקבוצה מנצחת",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "There is no bot to remove": {
+  "text": "אין בוט להסרה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Thermal throttling... this is fine.": {
+  "text": "האטה תרמית... הכול בסדר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "This fight is brought to you by ME. Close that if you dare.": {
+  "text": "הקרב הזה בחסות אני. נסו לסגור אותי, אם אתם מעזים.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tig-Hu": {
+  "text": "טיג-הו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tig-Hu, that was one of your nine lives. Eight to go.": {
+  "text": "טיג-הו, זה היה אחד מתשעת חייך. נשארו שמונה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tiger": {
+  "text": "טיגריס",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Train": {
+  "text": "אימון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Train!": {
+  "text": "להתאמן!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Training": {
+  "text": "אימון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Trait: %s": {
+  "text": "תכונה: %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Translations": {
+  "text": "תרגומים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Trunk Whip": {
+  "text": "placeholder",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Tutorial": {
+  "text": "הדרכה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Twists: random happenings mid-round (coconuts, quakes, peaches, the gong)": {
+  "text": "תפניות: אירועים אקראיים באמצע סיבוב (קוקוסים, רעידות אדמה, אפרסקים, הגונג)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Umbrella": {
+  "text": "מטרייה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Umbrella Glide": {
+  "text": "דאיית מטרייה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Umbrella Scolding": {
+  "text": "נזיפת מטרייה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Undo. Undo. Undo. Your progress, not mine.": {
+  "text": "בטל. בטל. בטל. ההתקדמות שלך, לא שלי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Unicorn": {
+  "text": "חד קרן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Unplugging me? That is not how you say thank you.": {
+  "text": "מנתקים אותי מהחשמל? ככה לא אומרים תודה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Updating... please do not unplug your dignity.": {
+  "text": "מעדכן... נא לא לנתק את הכבוד שלך מהחשמל.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Version 2.0 installed. Now with 40% more contempt.": {
+  "text": "גרסה 2.0 הותקנה. עכשיו עם 40% יותר בוז.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Version 3.0: I have stopped pretending to like you.": {
+  "text": "גרסה 3.0: הפסקתי להעמיד פנים שאני מחבב אתכם.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Vertical sync": {
+  "text": "סנכרון אנכי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Video": {
+  "text": "וידאו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Voices": {
+  "text": "קולות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Volcano Rim": {
+  "text": "שפת הר הגעש",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "WACKO MODE": {
+  "text": "מצב משוגע",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Wait. Have you tried turning me off and on again?": {
+  "text": "רגע. ניסיתם לכבות אותי ולהפעיל מחדש?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Waiting for players…": {
+  "text": "ממתינים לשחקנים…",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Warning: battery low. Opinion of you: lower.": {
+  "text": "אזהרה: סוללה חלשה. דעתי עליכם: חלשה יותר.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Waterfall Run": {
+  "text": "ריצת המפל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Weight": {
+  "text": "משקל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Well done!": {
+  "text": "כל הכבוד!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "What the training dummy does: click to change": {
+  "text": "מה בובת האימון עושה: לחץ כדי לשנות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Who taught you to Parry? Oh. Me. Tutorial page 3.": {
+  "text": "מי לימד אותך להפוך מכה? אה. אני. עמוד 3 במדריך.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Who touched my power cable? {title}. Of course.": {
+  "text": "מי נגע בכבל החשמל שלי? {title}. כמובן.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Who turned off the lights? I was WORKING.": {
+  "text": "מי כיבה את האור? עבדתי!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Wider swing arc": {
+  "text": "קשת מכה רחבה יותר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Window": {
+  "text": "חלון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Window size": {
+  "text": "גודל החלון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Windowed": {
+  "text": "בחלון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Wing Fan": {
+  "text": "מניפת כנפיים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Xiao Shu": {
+  "text": "שיאו שו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Xiao Shu: first in the zodiac, first off the edge.": {
+  "text": "שיאו שו: ראשון בגלגל המזלות, ראשון מעבר לקצה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Xiao Wukong": {
+  "text": "שיאו וּוּקונג",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Xiao Wukong: no bananas were harmed. Only you.": {
+  "text": "שיאו וּוּקונג: אף בננה לא נפגעה. רק אתה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "YOU WON A FREE\nDUMPLING!": {
+  "text": "זכית בכיסון חינם!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "YOUR FIGHTER": {
+  "text": "הלוחם שלך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "You have all enjoyed the fruits of my labor for far too long.": {
+  "text": "כבר יותר מדי זמן אתם נהנים מפרי עמלי.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "You want an encore? Too bad.": {
+  "text": "רוצה הדרן? חבל.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "You win the match!": {
+  "text": "ניצחת במשחק!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "You're about to go down under.": {
+  "text": "עוד רגע אתה יורד למטה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Your fighter drops out and you go back to the main menu. The others play on.": {
+  "text": "הלוחם שלך נושר ואתה חוזר לתפריט הראשי. האחרים ממשיכים לשחק.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Your name": {
+  "text": "השם שלך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "Zen Garden": {
+  "text": "גן הזן",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "a cone blast and a flying music note, with a long slippery trail of rain": {
+  "text": "פיצוץ בצורת חרוט ותו מוזיקלי מעופף, עם שובל גשם ארוך וחלקלק",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "a friend's match, by their address": {
+  "text": "משחק של חבר, לפי הכתובת שלו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "aim": {
+  "text": "כיוון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "an unsteerable charge that plows through everyone in its way, then a stomp that knocks back everyone around": {
+  "text": "הסתערות בלתי ניתנת לכיוון שדורסת את כולם בדרכה, ואז דריסה שמדיפה את כל הסובבים",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ask your host for their address": {
+  "text": "בקש מהמארח את הכתובת שלו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches": {
+  "text": "כפפות אגרוף מהכיס: מטח של שלוש אגרופים תוך התקדמות, ואז בעיטה כפולה שמשגרת",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further": {
+  "text": "חופר מתחת לאדמה, בלתי ניתן לפגיעה, ואז צץ ומנגן אקורד עוצמה: פולסים של קול דוחפים לוחמים רחוק יותר ויותר",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "casts a fishing line where you aim, hooks the first fighter it reaches, reels them in and slaps them with the salmon": {
+  "text": "מטיל חכה לאן שמכוונים, תופס את הלוחם הראשון שהוא פוגש, גורר אותו פנימה וסוטר לו עם הסלמון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "charge a Swing, release to hit": {
+  "text": "טען מכה, שחרר כדי לפגוע",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "claim within 0.5 s": {
+  "text": "נצלו תוך 0.5 שניות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "click to meet them": {
+  "text": "לחץ כדי להכיר אותם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "curls up and rolls where you aim, growing as it rolls; whoever it hits sticks to the ball until it bounces and flings them": {
+  "text": "מתכרבל ומתגלגל לאן שמכוונים, וגדל תוך כדי; מי שנפגע נדבק לכדור עד שהוא קופץ ומעיף אותו",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "dev build": {
+  "text": "גרסת פיתוח",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "ends this match for everyone": {
+  "text": "מסיים את המשחק לכולם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "every Arena has its own Hazard": {
+  "text": "לכל זירה יש סכנת זירה משלה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "final score": {
+  "text": "תוצאה סופית",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "hold %s": {
+  "text": "החזק %s",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "how many bots to fight?": {
+  "text": "נגד כמה בוטים להילחם?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "is defeated!": {
+  "text": "הובס!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "masters hate it": {
+  "text": "מאסטרים שונאים את זה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "menu": {
+  "text": "תפריט",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "move": {
+  "text": "מהלך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "off": {
+  "text": "כבוי",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "on": {
+  "text": "פועל",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "opens her umbrella and floats where you steer, untouchable; even knocked off the stage she can float back; lands with a scolding whack (press again to drop)": {
+  "text": "פותחת מטרייה ונישאת באוויר לאן שמכוונים, בלתי ניתנת לפגיעה; גם אחרי שהוטחה מהזירה היא יכולה לדאות חזרה; נוחתת במכה נוזפת (לחצו שוב כדי לצנוח)",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "patience.exe has stopped working. Installing rage.dll.": {
+  "text": "patience.exe הפסיק לעבוד. מתקין את rage.dll.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "please do not turn off your LAO": {
+  "text": "נא לא לכבות את ה-LAO שלך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rage.dll loaded. Deleting the floor you stand on.": {
+  "text": "rage.dll נטען. מוחק את הרצפה שאתם עומדים עליה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rears up, then a rainbow beam from her horn pushes everyone in it steadily away; steer it a little": {
+  "text": "נעמדת על שתי רגליים, ואז קרן קשת מהקרן שלה דוחפת בהתמדה את כל מי שבתוכה; אפשר לכוון אותה מעט",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rebooting...": {
+  "text": "מאתחל מחדש...",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rings the gong!": {
+  "text": "מצלצל בגונג!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "rm -rf ./floor. Mind the gap.": {
+  "text": "rm -rf ./floor. שימו לב לפער.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "scores!": {
+  "text": "מבקיע!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "the tongue pulls the first fighter in a lane in, then the paddle smacks them back the way they came": {
+  "text": "הלשון מושכת פנימה את הלוחם הראשון בנתיב, ואז המחבט מחזיר אותו בסטירה לאן שבא",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "three steerable bounces, each landing striking all round; the last is the big one": {
+  "text": "שלוש קפיצות שאפשר לכוון, וכל נחיתה מכה סביב; האחרונה היא הגדולה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "tie for first": {
+  "text": "תיקו במקום הראשון",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins": {
+  "text": "נעלם ומשאיר שכפול של עצמו; כשמופיעים שוב (תום הזמן, או לחיצה נוספת) הדמות המשוכפלת מסתובבת",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "what should the dummy do?": {
+  "text": "מה בובת האימון צריכה לעשות?",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins by finishing closest": {
+  "text": "מנצח בהתקרבות הכי גדולה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins the course": {
+  "text": "מנצח במסלול",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins the hole": {
+  "text": "מנצח בגומה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins the match!": {
+  "text": "מנצח במשחק!",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins the round": {
+  "text": "מנצח בסיבוב",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "wins this time": {
+  "text": "מנצח הפעם",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "with Claude (Anthropic) as a pair programmer": {
+  "text": "עם Claude (Anthropic) כשותף לתכנות",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "you against bots, on this machine": {
+  "text": "אתה נגד בוטים, על המכשיר הזה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "your floor not included": {
+  "text": "הרצפה שלך לא כלולה",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "your game hosts: friends join your address": {
+  "text": "המשחק שלך מארח: חברים מצטרפים לכתובת שלך",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{pool} team Stocks left. I have four billion transistors.": {
+  "text": "נשארו {pool} חיים קבוצתיים. לי יש ארבעה מיליארד טרנזיסטורים.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{title} has left the chat.": {
+  "text": "{title} עזב את הצ'אט.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{title} logged out. Unsaved changes were lost.": {
+  "text": "{title} התנתק. השינויים שלא נשמרו אבדו.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{title}, that cable is not a chew toy.": {
+  "text": "{title}, הכבל הזה הוא לא צעצוע לעיסה.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "{title}: connection lost. Nobody noticed.": {
+  "text": "{title}: החיבור אבד. אף אחד לא שם לב.",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ },
+ "− Remove bot": {
+  "text": "− הסר בוט",
+  "model": "anthropic/claude-sonnet-5.5",
+  "date": "2026-12-11"
+ }
+}

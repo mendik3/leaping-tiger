@@ -1,7 +1,7 @@
 class_name GameSettings
 extends RefCounted
 ## The player's settings: audio volumes, video, gameplay comfort options,
-## their name and their controls, kept in user://settings.cfg (a ConfigFile,
+## their name, the language and their controls, kept in user://settings.cfg (a ConfigFile,
 ## one section per settings tab, plus "keys" and "pad" for the bindings, see
 ## InputBindings) and applied when the client starts. Client only.
 ##
@@ -20,10 +20,13 @@ signal changed(key: String)
 const DEFAULT_PATH := "user://settings.cfg"
 const BUSES: Array[String] = ["Master", "Music", "SFX", "Voice"]
 
-const WINDOW_MODES: Array[String] = ["Windowed", "Fullscreen", "Borderless"]
+const WINDOW_MODES: Array[String] = ["Windowed", "Fullscreen", "Borderless"]  # l10n
 const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080),
 	Vector2i(2560, 1440)]
 const QUALITY: Array[String] = ["Low", "Medium", "High"]
+## The quality presets as the Settings show them (not "Medium", which is also
+## an archetype and translates differently).
+const QUALITY_TEXT: Array[String] = ["Low detail", "Medium detail", "High detail"]  # l10n
 ## What each quality preset sets: shadows, 3D MSAA and how many particles
 ## (a share of each effect's own count).
 const QUALITY_PRESETS: Array[Dictionary] = [
@@ -51,6 +54,7 @@ const DEFAULTS := {
 	"gameplay/hitstop": true,
 	"gameplay/combo_counter": true,
 	"gameplay/player_name": "",
+	"gameplay/language": "",  ## "" follows the system's language (L10n)
 	"controls/stick_deadzone": 0.2,
 	"controls/aim_deadzone": 0.3,
 	"controls/stick_response": 0.25,
@@ -162,6 +166,8 @@ func _clean(key: String, v: Variant) -> Variant:
 			return clampf(v, 0.0, 1.0)
 		"gameplay/player_name":
 			return String(v).strip_edges().left(16)
+		"gameplay/language":
+			return String(v) if String(v) in L10n.LANGUAGES else ""
 	return v
 
 
@@ -187,6 +193,11 @@ func combo_counter_on() -> bool:
 
 func player_name() -> String:
 	return String(get_value("gameplay/player_name"))
+
+
+## The language setting: "" (the system's) or one of L10n.LANGUAGES.
+func language() -> String:
+	return String(get_value("gameplay/language"))
 
 
 ## The move stick's deadzone, as a share of its travel.
@@ -246,6 +257,8 @@ func apply_one(key: String) -> void:
 		apply_audio()
 	elif section == "video":
 		apply_video(key)
+	elif key == "gameplay/language":
+		L10n.apply(language())
 
 
 ## Sets the four buses' volumes (a slider at 0 mutes its bus).

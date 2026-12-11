@@ -24,7 +24,7 @@ func _init() -> void:
 	custom_minimum_size = Vector2(0, 108)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tooltip_text = "Twists: random happenings mid-round (coconuts, quakes, peaches, the gong)"
+	tooltip_text = tr("Twists: random happenings mid-round (coconuts, quakes, peaches, the gong)")
 	MenuKit.tile_focus(self, func(on: bool) -> void:
 		_hover = on
 		queue_redraw(), _flip)
@@ -83,7 +83,7 @@ func _draw() -> void:
 
 	var font := UiStyle.brush_font()
 	var x := centre.x + FACE_R + 22.0
-	var title := "WACKO MODE"
+	var title := tr("WACKO MODE")
 	# As big as fits the tile, up to 34.
 	var room_w := size.x - x - 20.0
 	var title_size := 28
@@ -91,9 +91,15 @@ func _draw() -> void:
 		title_size -= 1
 	var title_col := Color("fff6c8") if on else UiStyle.LACQUER
 	var bob := sin(_t * 9.0) * 2.5 if on else 0.0
-	# Each letter jiggles on its own when on: wacko.
+	# Each letter jiggles on its own when on: wacko. Right-to-left text (Hebrew)
+	# is drawn whole: letter by letter it would come out backwards.
 	var pen := x
-	for i in title.length():
+	if L10n.is_rtl():
+		draw_string_outline(font, Vector2(x, size.y * 0.5 - 6.0 + bob * 0.3), title, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			title_size, 6, Color(UiStyle.INK, 0.6) if on else Color(0, 0, 0, 0))
+		draw_string(font, Vector2(x, size.y * 0.5 - 6.0 + bob * 0.3), title, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			title_size, title_col)
+	for i in (0 if L10n.is_rtl() else title.length()):
 		var ch := title[i]
 		var dy := sin(_t * 10.0 + i * 0.9) * 3.0 if on else 0.0
 		draw_string_outline(font, Vector2(pen, size.y * 0.5 - 6.0 + dy + bob * 0.3), ch, HORIZONTAL_ALIGNMENT_LEFT, -1,
@@ -101,7 +107,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(pen, size.y * 0.5 - 6.0 + dy + bob * 0.3), ch, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			title_size, title_col)
 		pen += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
-	var sub := "ON · chaos!" if on else "OFF · tap for chaos"
+	var sub := tr("ON · chaos!") if on else tr("OFF · tap for chaos")
 	# Shrinks to fit the tile, like the title.
 	var sub_size := 18
 	font = UiStyle.body_font()
