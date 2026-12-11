@@ -1,0 +1,425 @@
+{
+ "arena_bamboo_grove": {
+  "file": "arena_bamboo_grove.jpg",
+  "key": "cdfb2650cb23bfb3",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "16:9",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/arena_bamboo_grove.jpg": "f3a6d49b14257857"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a splash illustration of the Arena the Bamboo Grove, a floating mossy platform with clumps of standing bamboo stalks, for the game's Arena pick. The attached image is this Arena as it looks in the game, seen from the match camera. Keep it recognisably the same: the same round shape, floor materials, colours, props and lighting mood, in the same stylised low-poly 3D look. Show it from a lower, more dramatic three-quarter angle, floating in the misty valley with its surroundings around it, inviting and atmospheric. No fighters or characters on it: the one or two small round capsule figures standing on the floor in the reference are placeholders, leave them out. Leave out any painted characters, seals or writing on the floor too, keeping only plain patterns. Wide 16:9 image, the arena in the middle, a little sky above it.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020866-h4iovBsgmYx0YugUn778",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0399015,
+  "said": ""
+ },
+ "arena_dojo": {
+  "file": "arena_dojo.jpg",
+  "key": "48adfc6e49723f93",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "16:9",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/arena_dojo.jpg": "a8a4007bce924eb3"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a splash illustration of the Arena the Dojo, a round wooden dojo floor floating among mountain peaks, for the game's Arena pick. The attached image is this Arena as it looks in the game, seen from the match camera. Keep it recognisably the same: the same round shape, floor materials, colours, props and lighting mood, in the same stylised low-poly 3D look. Show it from a lower, more dramatic three-quarter angle, floating in the misty valley with its surroundings around it, inviting and atmospheric. No fighters or characters on it: the one or two small round capsule figures standing on the floor in the reference are placeholders, leave them out. Leave out any painted characters, seals or writing on the floor too, keeping only plain patterns. Wide 16:9 image, the arena in the middle, a little sky above it.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020859-y7dcArrAXUpg2aAuZMr0",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.041046,
+  "said": ""
+ },
+ "arena_frozen_pond": {
+  "file": "arena_frozen_pond.jpg",
+  "key": "251de53ceda4cbfb",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "16:9",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/arena_frozen_pond.jpg": "42092f667c3c5425"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a splash illustration of the Arena the Frozen Pond, a floating disc of slippery ice over a snowy valley, for the game's Arena pick. The attached image is this Arena as it looks in the game, seen from the match camera. Keep it recognisably the same: the same round shape, floor materials, colours, props and lighting mood, in the same stylised low-poly 3D look. Show it from a lower, more dramatic three-quarter angle, floating in the misty valley with its surroundings around it, inviting and atmospheric. No fighters or characters on it: the one or two small round capsule figures standing on the floor in the reference are placeholders, leave them out. Leave out any painted characters, seals or writing on the floor too, keeping only plain patterns. Wide 16:9 image, the arena in the middle, a little sky above it.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020866-zpaTTLn1HyCXy3NBJt0a",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0407325,
+  "said": ""
+ },
+ "arena_hot_spring": {
+  "file": "arena_hot_spring.jpg",
+  "key": "7dc92dca24a7f9d7",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "16:9",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/arena_hot_spring.jpg": "14b9d2b0701c1d97"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a splash illustration of the Arena the Hot Spring, a stone platform with steaming vents, wooden buckets and steam at dusk, for the game's Arena pick. The attached image is this Arena as it looks in the game, seen from the match camera. Keep it recognisably the same: the same round shape, floor materials, colours, props and lighting mood, in the same stylised low-poly 3D look. Show it from a lower, more dramatic three-quarter angle, floating in the misty valley with its surroundings around it, inviting and atmospheric. No fighters or characters on it: the one or two small round capsule figures standing on the floor in the reference are placeholders, leave them out. Leave out any painted characters, seals or writing on the floor too, keeping only plain patterns. Wide 16:9 image, the arena in the middle, a little sky above it.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020873-ev1tBTIhBtJUAdORXARo",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0396195,
+  "said": ""
+ },
+ "arena_lantern_raft": {
+  "file": "arena_lantern_raft.jpg",
+  "key": "9f53ba1d4738eb44",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "16:9",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/arena_lantern_raft.jpg": "1678976f0db31a16"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a splash illustration of the Arena the Lantern Raft, a round wooden raft at night on a dark lake, strung with glowing lanterns, crates on deck, for the game's Arena pick. The attached image is this Arena as it looks in the game, seen from the match camera. Keep it recognisably the same: the same round shape, floor materials, colours, props and lighting mood, in the same stylised low-poly 3D look. Show it from a lower, more dramatic three-quarter angle, floating in the misty valley with its surroundings around it, inviting and atmospheric. No fighters or characters on it: the one or two small round capsule figures standing on the floor in the reference are placeholders, leave them out. Leave out any painted characters, seals or writing on the floor too, keeping only plain patterns. Wide 16:9 image, the arena in the middle, a little sky above it.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020874-BTwYxZTa6xhAQHIWwOKy",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.040485,
+  "said": ""
+ },
+ "arena_tea_house_roof": {
+  "file": "arena_tea_house_roof.jpg",
+  "key": "153d04befce30fa0",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "16:9",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/arena_tea_house_roof.jpg": "c950d7cd99b5b002"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a splash illustration of the Arena the Tea House Roof, the sloped, tiled roof of a tea house high above the valley, with loose tiles, for the game's Arena pick. The attached image is this Arena as it looks in the game, seen from the match camera. Keep it recognisably the same: the same round shape, floor materials, colours, props and lighting mood, in the same stylised low-poly 3D look. Show it from a lower, more dramatic three-quarter angle, floating in the misty valley with its surroundings around it, inviting and atmospheric. No fighters or characters on it: the one or two small round capsule figures standing on the floor in the reference are placeholders, leave them out. Leave out any painted characters, seals or writing on the floor too, keeping only plain patterns. Wide 16:9 image, the arena in the middle, a little sky above it.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020872-lbDN5tGQdQKHs4WmqEdm",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0404835,
+  "said": ""
+ },
+ "arena_volcano_rim": {
+  "file": "arena_volcano_rim.jpg",
+  "key": "9a631d0c5b138d9e",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "16:9",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/arena_volcano_rim.jpg": "b462790bea8f8c76"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a splash illustration of the Arena the Volcano Rim, a dark rock platform on a volcano with glowing lava cracks and boulders, for the game's Arena pick. The attached image is this Arena as it looks in the game, seen from the match camera. Keep it recognisably the same: the same round shape, floor materials, colours, props and lighting mood, in the same stylised low-poly 3D look. Show it from a lower, more dramatic three-quarter angle, floating in the misty valley with its surroundings around it, inviting and atmospheric. No fighters or characters on it: the one or two small round capsule figures standing on the floor in the reference are placeholders, leave them out. Leave out any painted characters, seals or writing on the floor too, keeping only plain patterns. Wide 16:9 image, the arena in the middle, a little sky above it.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020873-JlgblPvUGgIGeYgg0VcF",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.040527,
+  "said": ""
+ },
+ "arena_zen_garden": {
+  "file": "arena_zen_garden.jpg",
+  "key": "5ed8f18543e4e483",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "16:9",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/arena_zen_garden.jpg": "7889fc4f5fb6f978"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a splash illustration of the Arena the Zen Garden, a floating disc of raked sand with a sacred stone, for the game's Arena pick. The attached image is this Arena as it looks in the game, seen from the match camera. Keep it recognisably the same: the same round shape, floor materials, colours, props and lighting mood, in the same stylised low-poly 3D look. Show it from a lower, more dramatic three-quarter angle, floating in the misty valley with its surroundings around it, inviting and atmospheric. No fighters or characters on it: the one or two small round capsule figures standing on the floor in the reference are placeholders, leave them out. Leave out any painted characters, seals or writing on the floor too, keeping only plain patterns. Wide 16:9 image, the arena in the middle, a little sky above it.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020866-3tF5qhUVHqMb86lSaBq9",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0410865,
+  "said": ""
+ },
+ "portrait_bear": {
+  "file": "portrait_bear.jpg",
+  "key": "fb4aae13e69c14ea",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_bear.jpg": "a25cb82ef9c28273"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Captain Salmon, a burly fisherman bear who swings a big salmon as his club. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in cinnabar brown (#9a4a26), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020726-T0a1400EbkkjGLBwbk9R",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.04155,
+  "said": ""
+ },
+ "portrait_crane": {
+  "file": "portrait_crane.jpg",
+  "key": "99e3b039ce2be2b3",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_crane.jpg": "80c00ee31ef17208"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Lady Lotus, a graceful red-crowned crane in a pink robe, with a fishing rod. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in crimson (#d81e3c), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020734-6nmetpsZwgQh7ltTKovG",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.040599,
+  "said": ""
+ },
+ "portrait_duck": {
+  "file": "portrait_duck.jpg",
+  "key": "14f29055b772e6fc",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_duck.jpg": "439d46100d4e9855"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Auntie Yaya, a bossy, caring auntie duck with an umbrella. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in azure (#1f9be6), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020742-NVwjLxWqVl7Ud814ol8R",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0402405,
+  "said": ""
+ },
+ "portrait_elephant": {
+  "file": "portrait_elephant.jpg",
+  "key": "a2f529a8b023d379",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_elephant.jpg": "4ceabd5e49cb8ffe"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Lao Heffalump, a wise old elephant who swings a palm frond. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in indigo (#3f51c8), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020726-RmLaMbb7Nn7g5n6HdkEm",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0405795,
+  "said": ""
+ },
+ "portrait_frog": {
+  "file": "portrait_frog.jpg",
+  "key": "0e436c2e4839f580",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_frog.jpg": "b2638dbddaf7afb6"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Lily-Za, a ping-pong champion frog with a table-tennis paddle. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in lotus-leaf green (#8cc63f), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020742-pBJIy3m2Wxjim4UdLbO3",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0414,
+  "said": ""
+ },
+ "portrait_kangaroo": {
+  "file": "portrait_kangaroo.jpg",
+  "key": "170e0d3f1cc68b8e",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 2,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_kangaroo.jpg": "31335df6628839f5"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Roo-Roo, a bouncy boxing kangaroo with a cricket bat. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in tangerine (#ff8a1c), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020859-XvdeoBZom2Y8QYY8BxuV",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0458835,
+  "said": ""
+ },
+ "portrait_monkey": {
+  "file": "portrait_monkey.jpg",
+  "key": "e29276ab2fc48283",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_monkey.jpg": "3624c367cf3ab963"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Xiao Wukong, a mischievous monkey with a staff, after the Monkey King. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in saffron (#f5b800), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020732-4iLkx2lE0BQbhDohZe0h",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0407295,
+  "said": ""
+ },
+ "portrait_mouse": {
+  "file": "portrait_mouse.jpg",
+  "key": "c0641c554ac3401c",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_mouse.jpg": "d2e2df457cb986fb"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Xiao Shu, a tiny, fast mouse who fights with a chopstick. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in plum purple (#8e44c4), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020741-e88zVmYA5F7Cv0bu7ggE",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0406155,
+  "said": ""
+ },
+ "portrait_panda": {
+  "file": "portrait_panda.jpg",
+  "key": "b1d3f8c2ed7942c2",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_panda.jpg": "7dd3abe8ee2cd8e9"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Master Bao, a round, cheerful kung fu master panda with a bamboo-stalk club. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in jade green (#2fae5a), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020712-gcPmrwPFkYNAce38zQm7",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0413685,
+  "said": ""
+ },
+ "portrait_rabbit": {
+  "file": "portrait_rabbit.jpg",
+  "key": "9e670500980ceb4c",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_rabbit.jpg": "290fd2d28d8e5b75"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Jade Rabbit, a rock-star rabbit who swings an electric guitar. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in peach blossom pink (#ef6aa2), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020735-BkuMdcOB4xb1FSleBXUf",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.04095,
+  "said": ""
+ },
+ "portrait_rhino": {
+  "file": "portrait_rhino.jpg",
+  "key": "35e750ca54641c1d",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 3,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_rhino.jpg": "3ea029cc8c1d09aa"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Iron Horn, a stern armoured rhino whose club is a stone pillar. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in slate teal (#11a59d), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020916-40yDtFXp1mU0Z54al0YA",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.040104,
+  "said": ""
+ },
+ "portrait_tiger": {
+  "file": "portrait_tiger.jpg",
+  "key": "35cacb3450cd1443",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 2,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Tig-Hu, a cocky young tiger, the hero of the game, with a golf driver. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in vermilion (#e8401c), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020859-GytTNyoevZPTpYaBhzSA",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0403095,
+  "said": ""
+ },
+ "portrait_unicorn": {
+  "file": "portrait_unicorn.jpg",
+  "key": "fea9dd6f1df9b472",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "1:1",
+  "image_size": "1K",
+  "references": {
+   "tools/art/reference/fighter_unicorn.jpg": "77a88bce096cde15"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a character portrait for the game's fighter select: Princess Sparkle, a glamorous, vain unicorn princess with a rainbow mane; her horn is her club and she holds nothing. The attached image is the character exactly as it looks in the game. Keep it on-model: the same species, body shape and proportions, the same colours, outfit, accessories and club, the same eyes and face, the same smooth stylised 3D look. Do not add clothes, weapons or details it does not have, and do not make it realistic or furry.\n\nFraming: head and upper body, three-quarter view, centred, the head in the upper middle with room above the ears, looking at the viewer with a confident, characterful expression; the club may show at the side if it fits. Square image. The portrait is shown small and cropped to a circle, so keep the face large and clear and nothing important near the corners.\n\nBackground: a soft, painterly sumi-e ink wash in orchid (#d660c8), fading lighter around the character, with a few faint ink-brush clouds. Warm rim light separating the character from it. \n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020742-OIqbjshqRP1scuGkjIJG",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0405465,
+  "said": ""
+ },
+ "promo_capsule": {
+  "file": "promo_capsule.jpg",
+  "key": "03261f25f735233a",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 2,
+  "aspect_ratio": "16:9",
+  "image_size": "2K",
+  "references": {
+   "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+   "tools/art/reference/fighter_panda.jpg": "7dd3abe8ee2cd8e9",
+   "tools/art/reference/fighter_rabbit.jpg": "290fd2d28d8e5b75",
+   "tools/art/reference/fighter_duck.jpg": "439d46100d4e9855",
+   "tools/art/reference/fighter_crane.jpg": "80c00ee31ef17208",
+   "tools/art/reference/fighter_frog.jpg": "b2638dbddaf7afb6"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake a wide store capsule image. The attached images are six of the game's fighters exactly as they look in the game: Tig-Hu the tiger (golf driver), Master Bao the panda (bamboo club), Jade Rabbit (electric guitar), Auntie Yaya the duck (umbrella), Lady Lotus the crane (fishing rod) and Lily-Za the frog (ping-pong paddle). Keep every one on-model: same shapes, proportions, colours, outfits and clubs, the same smooth stylised 3D look.\n\nComposition: the right half shows Tig-Hu and Master Bao clashing clubs mid-air over a floating round arena, Jade Rabbit and Auntie Yaya behind them, a big vermilion sun. The left half is calm misty sky and bamboo-valley silhouettes in soft warm tones, empty, where the game's logo goes later.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020880-tRg7ko6D5QJ03gQkeuyS",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.0673275,
+  "said": ""
+ },
+ "promo_cover": {
+  "file": "promo_cover.jpg",
+  "key": "d800a1f0657887e5",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "5:4",
+  "image_size": "2K",
+  "references": {
+   "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+   "tools/art/reference/fighter_panda.jpg": "7dd3abe8ee2cd8e9",
+   "tools/art/reference/fighter_rabbit.jpg": "290fd2d28d8e5b75",
+   "tools/art/reference/fighter_duck.jpg": "439d46100d4e9855",
+   "tools/art/reference/fighter_crane.jpg": "80c00ee31ef17208",
+   "tools/art/reference/fighter_frog.jpg": "b2638dbddaf7afb6"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake the cover image for the game's itch.io page (shown at 630 by 500 pixels). The attached images are six of the game's fighters exactly as they look in the game: Tig-Hu the tiger (golf driver), Master Bao the panda (bamboo club), Jade Rabbit (electric guitar), Auntie Yaya the duck (umbrella), Lady Lotus the crane (fishing rod) and Lily-Za the frog (ping-pong paddle). Keep every one on-model: same shapes, proportions, colours, outfits and clubs, the same smooth stylised 3D look.\n\nThe scene: Tig-Hu front and centre in a heroic leaping pose with his driver, a big vermilion sun behind him; Master Bao and Jade Rabbit to one side, Auntie Yaya and Lady Lotus to the other, Lily-Za flying off the arena's edge in the background. A round wooden arena floating above a misty bamboo valley. Bold, readable even small, bright colours. Keep the top fifth plain sky for a logo added later.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020763-M2lkvKV8W0fKbRO5H12e",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.067746,
+  "said": ""
+ },
+ "promo_key_art": {
+  "file": "promo_key_art.jpg",
+  "key": "0f5105413e79b2ef",
+  "model": "google/gemini-nano-banana-3",
+  "seed": 1,
+  "aspect_ratio": "16:9",
+  "image_size": "2K",
+  "references": {
+   "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+   "tools/art/reference/fighter_panda.jpg": "7dd3abe8ee2cd8e9",
+   "tools/art/reference/fighter_rabbit.jpg": "290fd2d28d8e5b75",
+   "tools/art/reference/fighter_duck.jpg": "439d46100d4e9855",
+   "tools/art/reference/fighter_crane.jpg": "80c00ee31ef17208",
+   "tools/art/reference/fighter_frog.jpg": "b2638dbddaf7afb6"
+  },
+  "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nMake the game's key art. The attached images are six of the game's fighters exactly as they look in the game: Tig-Hu the tiger (golf driver), Master Bao the panda (bamboo club), Jade Rabbit (electric guitar), Auntie Yaya the duck (umbrella), Lady Lotus the crane (fishing rod) and Lily-Za the frog (ping-pong paddle). Keep every one on-model: same shapes, proportions, colours, outfits and clubs, the same smooth stylised 3D look. Render the whole scene as a polished 3D image in the game's own look, like a still from a CG animated film, not a flat 2D drawing.\n\nThe scene: Tig-Hu leaps through the air in the centre with his driver raised for a huge swing, while the others brawl around him on a round wooden arena floating above a misty bamboo valley at golden hour: Master Bao bracing, Jade Rabbit mid-strum, Auntie Yaya gliding under her open umbrella, Lady Lotus on one leg, Lily-Za tumbling off the edge with a comic yelp. Dynamic, funny and full of energy, a big vermilion sun behind the tiger, distant floating islands and pagodas. Leave the top quarter of the image calm sky (a logo goes there later).\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+  "date": "2026-12-11",
+  "generation_id": "gen-1797020879-5dt9eXErQIWrEOnuMd2a",
+  "provider": "Google AI Studio",
+  "cost_usd": 0.068073,
+  "said": ""
+ }
+}

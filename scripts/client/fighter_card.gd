@@ -1,7 +1,9 @@
 class_name FighterCard
 extends PanelContainer
-## One fighter on the select screen: its emblem (the animal's spirit, a
-## paper-cut over a splash of its own colour, from assets/icons/spirits/), a
+## One fighter on the select screen: its portrait (from assets/art/portraits/,
+## AI-made from the game's own render of it, ADR 0018), cut round, or where there
+## is none its emblem (the animal's spirit, a paper-cut over a splash of its own
+## colour, from assets/icons/spirits/), a
 ## badge for its Signature, dots in the colours of the players who picked it,
 ## its name (its title, wrapped onto two lines and shrunk to fit, so every card
 ## keeps the same width) and, under it, the animal and its archetype. Client only. Emits `chosen` when clicked
@@ -14,9 +16,11 @@ const PORTRAIT := 96
 const WIDTH := 132  ## every card's width, whatever its name: twelve always fit the Room screen
 const NAME_SIZE := 20  ## the name's font size, shrunk if its longest word would not fit
 const SPIRITS := "res://assets/icons/spirits/%s.svg"
+const PORTRAITS := "res://assets/art/portraits/%s.jpg"
 
 var animal: String = ""
 var _spirit: Texture2D
+var _portrait: Texture2D
 var _emblem: Control
 var _picked_by: Array[Color] = []
 var _selected: bool = false
@@ -45,7 +49,9 @@ func setup(animal_name: String) -> void:
 	_emblem.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_emblem.draw.connect(_draw_emblem)
 	box.add_child(_emblem)
-	if ResourceLoader.exists(SPIRITS % animal):
+	if ResourceLoader.exists(PORTRAITS % animal):
+		_portrait = load(PORTRAITS % animal) as Texture2D
+	elif ResourceLoader.exists(SPIRITS % animal):
 		_spirit = load(SPIRITS % animal) as Texture2D
 	var badge := SigIcon.new()
 	badge.animal = animal
@@ -177,16 +183,21 @@ func _restyle() -> void:
 		scale = target
 
 
-## The emblem: the animal's spirit over its splash of colour, and one dot per
-## player who picked this fighter, in their colour. Hovered or chosen, a warm
-## halo breathes behind it and the spirit swells a touch; chosen, a lacquer
-## ring closes round it.
+## The emblem: the animal's portrait cut round (or its spirit over its splash
+## of colour), and one dot per player who picked this fighter, in their colour.
+## Hovered or chosen, a warm halo breathes behind it and the picture swells a
+## touch; chosen, a lacquer ring closes round it.
 func _draw_emblem() -> void:
 	var c := _emblem.size * 0.5
 	var r := minf(_emblem.size.x, _emblem.size.y) * 0.5
 	var pulse := 0.5 + 0.5 * sin(_time * 3.0)
 	if _glow > 0.0:
 		_emblem.draw_circle(c, r * (0.94 + 0.06 * pulse), Color(UiStyle.GOLD, 0.22 * _glow))
+	if _portrait != null:
+		var pr := (r - 4.0) * (1.0 + 0.04 * _glow * (0.5 + 0.5 * pulse))
+		var lit := Color(1, 1, 1).lerp(Color(1.08, 1.06, 1.02), _glow)
+		UiStyle.draw_texture_rounded(_emblem, _portrait, Rect2(c - Vector2(pr, pr), Vector2(pr, pr) * 2.0), pr, lit)
+		_emblem.draw_arc(c, pr, 0.0, TAU, 64, Color(UiStyle.PAPER_EDGE, 0.9), 2.0, true)
 	if _selected:
 		_emblem.draw_arc(c, r - 1.5, 0.0, TAU, 64, UiStyle.LACQUER, 3.0, true)
 	if _spirit != null:

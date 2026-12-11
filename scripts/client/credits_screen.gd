@@ -10,7 +10,8 @@ const SECTIONS: Array[Array] = [
 	["Engine", ["Godot Engine 4 (MIT licence)", "godotengine.org"]],
 	["Fonts (SIL Open Font License)", ["Shojumaru by Astigmatic", "Ma Shan Zheng by Ma Shan Zheng", "Nunito by Vernon Adams"]],
 	["Music, sounds and voices", ["Synthesised in code (tools/audio)", "The referee's and the Giant AI's", "voices are AI-generated", "(OpenAI gpt-audio, via OpenRouter)"]],
-	["Art", ["Every fighter, Arena and logo", "drawn in code: no bought assets"]],
+	["Art", ["Every fighter, Arena and logo", "drawn in code: no bought assets", "The menu portraits and Arena splashes",
+		"are AI-generated from our own renders", "(Google Nano Banana 3, via OpenRouter)"]],
 	["Thanks", ["Every friend who got knocked", "off the Arena while we tuned it"]],
 ]
 
