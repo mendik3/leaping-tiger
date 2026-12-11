@@ -23,8 +23,8 @@ sys.path.insert(0, str(HERE))
 import tiger_kit as K
 import octopus_review as OR
 
-BOSS = ROOT / "assets" / "bosses" / "octopus_props"
-ARENA = ROOT / "assets" / "arenas" / "junk_deck"
+BOSS = OR.ASSETS / "bosses" / "octopus_props"
+ARENA = OR.ASSETS / "arenas" / "junk_deck"
 PROPS = {
     # name: (path, turntable target, distance, origin height above the deck, clips)
     "crab": (BOSS / "crab.glb", (0, 0.45, 0), 3.2, 0.0, ["Scuttle", "Carry", "Launched", "Deliver"]),
@@ -181,7 +181,7 @@ def match_renders(out, with_props):
     os.makedirs(out, exist_ok=True)
     K.reset()
     K.clear_mats()
-    onew, oroots, oacts = load(ROOT / "assets" / "bosses" / "octopus.glb")
+    onew, oroots, oacts = load(OR.ASSETS / "bosses" / "octopus.glb")
     freeze(onew, oacts, "Idle", 0.25)
     OR.place(oroots, OR.BOSS_AT, 180)
     OR.sea_and_mock_deck(True)
