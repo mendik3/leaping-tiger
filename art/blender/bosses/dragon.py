@@ -1,0 +1,771 @@
+"""Lady Lung, the Pearl Dragon (Boss Rush rung 3, docs/boss-pearl-dragon.md):
+
+    blender -b --python art/blender/bosses/dragon.py                           # recommended -> assets/bosses/dragon.glb
+    blender -b --python art/blender/bosses/dragon.py -- --variant imperial     # -> build/bosses/dragon_imperial.glb
+    blender -b --python art/blender/bosses/dragon.py -- --variant jade --out /tmp/d.glb --blend
+
+--blend also saves the source as art/blender/bosses/dragon_<variant>.blend.
+Review renders: dragon_review.py, then dragon_sheets.py + ../review_sheet.py.
+
+Space: the game's metres, Y up, front -Z (tiger_kit), built at game size (scale 1.0).
+
+The contract with the game:
+    Dragon                       root (at rest the whole dragon lies straight along +Z behind the head)
+      head                       armature: the head, jaw, lids, brows, mane, beard, whiskers.
+                                 Origin = the neck joint, on the spine line at the TOP of the back;
+                                 local -Z = the snout. Clips key only its bones.
+        head_skin                the head mesh (skinned)
+        whisker_l, whisker_r     the whiskers, separate skinned meshes: hide one when it breaks
+        head_top, mouth_tip      empties (effects above the head; the mouth, its -Z out of the mouth)
+      seg_00 .. seg_15           the body, one rigid mesh node per segment, SEG_LEN apart. Origin = the
+                                 middle of the segment on the spine line at the top of the back (the
+                                 walkable back is the plane y = 0 of the node, BACK_HALF[i] wide each
+                                 side); local -Z toward the head. The client lays them along its path:
+                                 seg_i's origin at arc length NECK + (i + 0.5) * SEG_LEN behind the
+                                 head's origin. Each overlaps the next (a gold collar over a tucked
+                                 front) so bends up to about 18 degrees per segment show no gaps.
+        fore_legs   (on seg_02)  armature: bones fl_0..2, fr_0..2 (shoulder, elbow, wrist)
+          claw_pearl             empty in the right fore claw: the Pearl's centre (PEARL_R 0.65)
+        hind_legs   (on seg_10)  armature: bones hl_0..2, hr_0..2
+      (seg_15 carries the flame tail.)
+    Clips (24 fps), keyed on the head and leg bones only (the body follows the path):
+    Idle, Laugh, DiveWindup, Dive, Crash, Stunned, Liftoff, Sulk, Bolt, Rage, Defeated.
+"""
+import os
+import sys
+from math import cos, radians, sin, tau, pi, sqrt
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import tiger_kit as K
+import dragon_kit as D
+from dragon_kit import Mesh, Parts, ell, flat, sweep, cap_bm, closed_tube, curve
+
+RECOMMENDED = "jade"
+NSEG = 16
+SEG_LEN = 1.0
+NECK = 0.0                 # seg_00's front end is at the head's origin
+PEARL_R = 0.65             # = Rules.GONG_BALL_RADIUS: the Pearl is struck like the golf ball
+SIDES = 24
+BACK_LIFT = 0.06           # the back's top sits this far above the node origin (clears a cloud floor at y = 0)
+
+BASE = {"eye": "fff6e6", "ink": "1d171d", "tooth": "fbf6ea", "mouth": "5a1a24", "tongue": "d8606a",
+        "blush": "f29aa3", "horn": "f1e2b8"}
+VARIANTS = {
+    # Jade and gold, the spec's dragon: a jade body, a warm gold back, a red-orange flame mane.
+    "jade": {"jade": "3e9a6b", "back": "ecc768", "gold": "d9a441",
+             "belly": "f2dfaa", "flame": "e2542f", "flame_tip": "f7a93a",
+             "whisker": "f3d273", "iris": "e9a92c"},
+    # Imperial: a deeper teal jade, a paler gold back, a crimson-rose mane, silver-white whiskers.
+    "imperial": {"jade": "2d8080", "back": "f1d888", "gold": "d9a441",
+                 "belly": "f3e6c4", "flame": "cf3150", "flame_tip": "f39a4a",
+                 "whisker": "efe9da", "iris": "d8443a"},
+}
+SHINY = {"eye": .25, "iris": .3, "tooth": .35, "gold": .4, "horn": .5, "back": .7, "whisker": .45}
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    variant, out, blend = os.environ.get("DRAGON_VARIANT", RECOMMENDED), None, False
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--variant":
+            variant, i = argv[i + 1], i + 1
+        elif argv[i] == "--out":
+            out, i = argv[i + 1], i + 1
+        elif argv[i] == "--blend":
+            blend = True
+        i += 1
+    if variant not in VARIANTS:
+        raise SystemExit(f"unknown dragon variant {variant!r}; one of {sorted(VARIANTS)}")
+    if out is None:
+        out = (ROOT / "assets" / "bosses" / "dragon.glb") if variant == RECOMMENDED \
+            else (ROOT / "build" / "bosses" / f"dragon_{variant}.glb")
+    return variant, Path(out), blend
+
+
+VARIANT, DESTINATION, SAVE_BLEND = parse_args()
+PALETTE = {**BASE, **VARIANTS[VARIANT]}
+
+K.reset()
+K.clear_mats()
+scene = bpy.context.scene
+scene.render.fps = 24
+D.MATERIALS.update({k: K.mat(k, v, SHINY.get(k, 0.75)) for k, v in PALETTE.items()})
+
+
+# --- The body: segments ------------------------------------------------------------------
+
+def half_width(u):
+    """The body's half-width along it, u = 0 at the neck to 1 at the end of seg_15."""
+    return curve(u, [(0, .92), (.1, 1.08), (.25, 1.1), (.55, .96), (.8, .74), (1, .46)])
+
+
+def depth(u):
+    return 1.02 * half_width(u)
+
+
+BACK_HALF = [round(0.78 * half_width((i + .5) / NSEG), 2) for i in range(NSEG)]
+
+
+def section(w, d, a):
+    """The body's cross-section at angle a: a flat back (y = 0 on top), a rounder belly."""
+    c, s = cos(a), sin(a)
+    x = w * (1 if c >= 0 else -1) * abs(c) ** (0.5 if s >= 0 else 0.8)
+    if s >= 0:
+        y = -d/2 + d/2 * abs(s) ** 0.5
+    else:
+        y = -d/2 - d/2 * abs(s) ** 0.85
+    return Vector((x, y, 0))
+
+
+# Rings along a segment: (z offset from its middle in SEG_LEN units or metres, scale, kind).
+L2 = SEG_LEN / 2
+RINGS = [(-L2 - 0.45, .84, "tuck"), (-L2 - 0.12, .93, "tuck"), (-L2 + 0.12, 1.0, "body"), (-L2 + 0.31, 1.0, "body"),
+         (-0.06, 1.0, "body"), (0.13, 1.0, "body"), (L2 - 0.13, 1.0, "body"), (L2 - 0.04, 1.05, "collar"),
+         (L2 + 0.14, 1.07, "collar"), (L2 + 0.24, 1.0, "lip"), (L2 + 0.26, .82, "lip")]
+
+
+def segment_mesh(i):
+    """seg_i in its own frame: origin on the back's top at the segment's middle, -Z toward the head."""
+    m = Mesh()
+    bm = m.bm
+    u0 = i / NSEG
+    rings = []
+    for z, sc, kind in RINGS:
+        u = max(0.0, min(1.0, u0 + (z + L2) / (NSEG * SEG_LEN)))
+        w, d = half_width(u), depth(u)
+        centre = Vector((0, -d/2, z))
+        ring = []
+        for j in range(SIDES):
+            p = section(w, d, tau * j / SIDES + pi/2)
+            ring.append(bm.verts.new(centre + (p - Vector((0, -d/2, 0))) * sc))
+        rings.append(ring)
+    tone = {}
+    for r in range(len(rings) - 1):
+        kind = RINGS[r][2] if RINGS[r][2] == RINGS[r + 1][2] else ("collar" if "collar" in (RINGS[r][2], RINGS[r+1][2]) else RINGS[r + 1][2])
+        if RINGS[r][2] == "body" and RINGS[r + 1][2] == "collar":
+            kind = "body"
+        for j in range(SIDES):
+            k = (j + 1) % SIDES
+            f = bm.faces.new((rings[r][j], rings[r][k], rings[r + 1][k], rings[r + 1][j]))
+            a = tau * (j + .5) / SIDES + pi/2          # j = 0 is the top of the back
+            s, c = sin(a), cos(a)
+            if kind in ("collar", "lip"):
+                col = "gold"
+            elif s > 0.62:
+                col = "back"
+            elif s < -0.55:
+                col = "belly"
+            else:
+                col = "jade"
+            f.material_index = m.idx(col)
+    # The pattern is a tone in the vertex colour (multiplied with the AO), not more materials:
+    # plank-like bands across the back and belly, a diamond of darker scales on the flanks.
+    for r, ring in enumerate(rings):
+        for j, v in enumerate(ring):
+            a = tau * j / SIDES + pi/2
+            s_ = sin(a)
+            if RINGS[r][2] != "body":
+                t = 1.0
+            elif s_ > 0.6:
+                t = 1.0 if r % 2 == 0 else 0.93
+            elif s_ < -0.6:
+                t = 1.0 if r % 2 == 0 else 0.9
+            else:
+                t = 1.0 if (j + r) % 2 == 0 else 0.76
+            tone[v] = t
+    # Caps on both ends (the front cap is hidden inside the segment ahead).
+    for ring, flip in ((rings[0], True), (rings[-1], False)):
+        f = bm.faces.new(list(reversed(ring)) if flip else ring)
+        f.material_index = m.idx("jade")
+    # Flame fins along both edges of the back: a low railing of flame tongues.
+    w = half_width(u0 + 0.5 / NSEG)
+    for s in (-1, 1):
+        for dz in (-0.22, 0.2):
+            base = Vector((s * 0.74 * w, -0.16, dz))
+            pts = [(*base, 0.12), (s*0.93*w, 0.05, dz + 0.14, 0.11), (s*1.06*w, 0.2, dz + 0.36, 0.075),
+                   (s*1.12*w, 0.28, dz + 0.58, 0.02)]
+            sweep(m, pts[:3] + [(*pts[3][:3], 0.04)], "flame", side=(0, 1, 0), sides=6, steps=2, flatten=0.45)
+            sweep(m, [(s*1.03*w, 0.17, dz + 0.32, 0.07), (s*1.1*w, 0.26, dz + 0.5, 0.045), (s*1.16*w, 0.33, dz + 0.68, 0.012)],
+                  "flame_tip", side=(0, 1, 0), sides=6, steps=2, flatten=0.45)
+    if i == NSEG - 1:
+        tail(m, w)
+    bmesh.ops.translate(bm, verts=list(bm.verts), vec=(0, BACK_LIFT, 0))
+    bm.verts.index_update()
+    m.tone = {v.index: t for v, t in tone.items()}
+    return m
+
+
+def tail(m, w):
+    """The flame tail out of seg_15's rear: a fan of tongues."""
+    z0 = L2 + 0.1
+    for k, (ang, lift, ln) in enumerate(((-38, .1, 1.5), (-18, .25, 1.9), (0, .35, 2.2), (18, .25, 1.9), (38, .1, 1.5))):
+        a = radians(ang)
+        d = Vector((sin(a), 0, cos(a)))
+        base = Vector((0, -0.25, z0 - 0.2))
+        wave = 0.18 * (1 if k % 2 else -1)
+        pts = [(*base, 0.3), (*(base + d*ln*0.3 + Vector((0, lift*0.5, 0))), 0.26),
+               (*(base + d*ln*0.62 + Vector((wave, lift, 0))), 0.17), (*(base + d*ln + Vector((-wave, lift*1.3, 0))), 0.03)]
+        sweep(m, pts, "flame", side=(0, 1, 0), sides=8, steps=3, flatten=0.5)
+        tip = [(*(base + d*ln*0.58 + Vector((wave*0.9, lift + 0.03, 0))), 0.14),
+               (*(base + d*ln*0.8 + Vector((0, lift*1.15 + 0.03, 0))), 0.09),
+               (*(base + d*ln*1.04 + Vector((-wave, lift*1.32 + 0.02, 0))), 0.01)]
+        sweep(m, tip, "flame_tip", side=(0, 1, 0), sides=8, steps=2, flatten=0.5)
+
+
+def build_segments(root):
+    segs = []
+    for i in range(NSEG):
+        m = segment_mesh(i)
+        ob = m.obj(f"seg_{i:02d}")
+        K.bake_ao([ob], rays=8, dist=0.35, floor=0.78)
+        col = ob.data.color_attributes["Col"]
+        for vi, t in m.tone.items():
+            r, g, b, a = col.data[vi].color
+            col.data[vi].color = (r*t, g*t, b*t, a)
+        ob.parent = root
+        ob.location = K.to_b(Vector((0, 0, NECK + (i + .5) * SEG_LEN)))
+        ob["back_half_width"] = BACK_HALF[i]
+        segs.append(ob)
+    return segs
+
+
+# --- Legs ------------------------------------------------------------------------------
+
+def hand(m, palm, a, side_hint, reach, wrap, talon_len, holds):
+    """Fingers and gold talons cradling a ball of radius reach in front of the palm (along a)."""
+    a = a.normalized()
+    e1 = a.cross(Vector(side_hint)).normalized()
+    e2 = a.cross(e1).normalized()
+    centre = palm + a * reach
+    m.add("jade", lambda bm: ell(bm, palm, (0.24, 0.24, 0.24), segs=12, rings=8))
+    for k, phi in enumerate((0.0, 1.45, 3.14, 4.75)):
+        rad = reach + 0.07
+        def p(beta, r=rad):
+            return centre + (-a*cos(beta) + (e1*cos(phi) + e2*sin(phi))*sin(beta)) * r
+        b0, b1 = radians(16), radians(wrap[0])
+        finger = [(*p(b0), 0.12), (*p((b0 + b1)/2), 0.11), (*p(b1), 0.095)]
+        sweep(m, finger, "jade", sides=8, steps=2)
+        b2 = radians(wrap[1])
+        talon = [(*p(b1 - radians(4)), 0.1), (*p((b1 + b2)/2, rad + 0.02), 0.075), (*p(b2, rad - 0.04), 0.018)]
+        sweep(m, talon, "horn", sides=8, steps=2)
+    return centre
+
+
+def leg(m, s, hip, knee, wrist, a, holds, scale=1.0):
+    knee, wrist = Vector(knee), Vector(wrist)
+    hip = Vector(hip)
+    sweep(m, [(*hip, 0.34*scale), (*hip.lerp(knee, .5), 0.3*scale), (*knee, 0.24*scale)], "jade", sides=12, steps=2)
+    sweep(m, [(*knee, 0.23*scale), (*knee.lerp(wrist, .5), 0.2*scale), (*wrist, 0.17*scale)], "jade", sides=12, steps=2)
+    # a gold scale cuff at the wrist and a flame tuft off the elbow, streaming back
+    m.add("gold", lambda bm: closed_tube(bm, _ring(wrist + (knee - wrist).normalized()*0.12, (knee - wrist), 0.2*scale), 0.05, 6))
+    for k, (dx, dy) in enumerate(((0, 0), (0.1*s, 0.12))):
+        b = knee + Vector((dx, dy, 0.05))
+        pts = [(*b, 0.13*scale), (*(b + Vector((0.18*s, 0.05, 0.35))*scale), 0.1*scale),
+               (*(b + Vector((0.2*s, 0.18, 0.75))*scale), 0.04*scale)]
+        sweep(m, pts, "flame" if k == 0 else "flame_tip", side=(0, 1, 0), sides=6, steps=2, flatten=0.5)
+    palm = wrist + Vector(a).normalized() * 0.16 * scale
+    if holds:
+        return hand(m, palm, Vector(a), (0, 1, 0), PEARL_R + 0.02, (60, 100), 0.4, True)
+    return hand(m, palm, Vector(a), (0, 1, 0), 0.42*scale, (60, 100), 0.3, False)
+
+
+def _ring(c, axis, r, n=14):
+    d = Vector(axis).normalized()
+    q = Vector((0, 0, 1)).rotation_difference(d)
+    return [c + q @ Vector((r*cos(tau*j/n), r*sin(tau*j/n), 0)) for j in range(n)]
+
+
+def build_legs(seg, prefix, i, fore):
+    u = (i + .5) / NSEG
+    w, d = half_width(u), depth(u)
+    joints, parts = {}, Parts()
+    centre = None
+    for s, side in ((-1, "l"), (1, "r")):
+        lift = Vector((0, BACK_LIFT, 0))
+        hip = Vector((s*0.78*w, -0.62*d, 0)) + lift
+        if fore:
+            knee = Vector((s*(w + 0.45), -d - 0.35, -0.3)) + lift
+            wrist = Vector((s*(w + 0.55), -d - 0.65, -1.0)) + lift
+            a = Vector((-s*0.25, -0.2, -1))
+        else:
+            knee = Vector((s*(w + 0.4), -d - 0.2, 0.35)) + lift
+            wrist = Vector((s*(w + 0.5), -d - 0.45, 1.0)) + lift
+            a = Vector((s*0.1, -0.5, 1))
+        names = [f"{prefix}{side}_{k}" for k in range(3)]
+        joints[names[0]] = (tuple(hip), None)
+        joints[names[1]] = (tuple(knee), names[0])
+        joints[names[2]] = (tuple(wrist), names[1])
+        mm = parts[side]
+        c = leg(mm, s, hip, knee, wrist, a, holds=(fore and side == "r"), scale=1.0 if fore else 0.85)
+        mm.weights = D.chain_weights([(names[0], hip), (names[1], knee), (names[2], wrist)], wrist + a*0.6, blend=0.6)
+        if fore and side == "r":
+            centre = (c, a.normalized())
+    arm = D.make_armature("fore_legs" if fore else "hind_legs", joints)
+    objs = []
+    for side, mm in parts.items():
+        ob = mm.obj(f"{prefix}_{side}_mesh")
+        D.assign_local(ob, mm.weights)
+        objs.append(ob)
+    K.bake_ao(objs, rays=8, dist=0.3, floor=0.78)
+    skin = D.skin_to(arm, objs, "fore_legs_skin" if fore else "hind_legs_skin")
+    arm.parent = seg
+    arm.matrix_parent_inverse = Matrix()
+    arm.matrix_basis = Matrix()
+    bpy.context.view_layer.update()
+    if centre is not None:
+        e = bpy.data.objects.new("claw_pearl", None)
+        scene.collection.objects.link(e)
+        D.attach(e, arm, "fr_2", D.aim(centre[0], centre[1]))
+    return arm
+
+
+# --- The head ----------------------------------------------------------------------------
+
+HEAD = {}          # bone -> (head, parent)
+EYE_R = 0.33
+HEAD_SCALE = 1.22
+GROW = Matrix.Translation((0, BACK_LIFT, 0)) @ Matrix.Translation((0, -0.45, 0.3)) @ Matrix.Diagonal((HEAD_SCALE,) * 3 + (1,)) @ Matrix.Translation((0, 0.45, -0.3))
+
+
+def head_shape(bm):
+    ell(bm, (0, -0.44, 0.2), (0.86, 0.46, 0.75))            # the neck, into seg_00
+    ell(bm, (0, -0.12, -0.75), (0.95, 0.66, 0.95))           # the cranium
+    ell(bm, (0, 0.05, -1.25), (0.82, 0.62, 0.75))            # the forehead
+    for s in (-1, 1):
+        ell(bm, (s*0.7, -0.38, -1.25), (0.52, 0.5, 0.62))     # cheeks
+        ell(bm, (s*0.47, 0.33, -1.55), (0.4, 0.26, 0.5), (8, 0, 0))   # brow ridges
+    ell(bm, (0, -0.24, -2.05), (0.62, 0.44, 0.95))           # the snout
+    ell(bm, (0, -0.02, -2.82), (0.74, 0.44, 0.44))           # the big upturned nose
+    ell(bm, (0, -0.4, -2.95), (0.62, 0.22, 0.3))             # the upper lip, curling over the jaw
+
+
+def build_head():
+    HEAD["h_neck"] = ((0, -0.45, 0.35), None)
+    HEAD["h_head"] = ((0, -0.3, -0.45), "h_neck")
+    HEAD["h_jaw"] = ((0, -0.55, -0.75), "h_head")
+    blob = K.blob("dragon_head", head_shape, voxel=0.045, smooth=14, faces=5600, material=D.MATERIALS["jade"])
+    tree = K.bvh_of(blob)
+    # The muzzle's underside and lip cream, a gold blaze up the forehead, the rest jade.
+    def region(c):
+        if c.z < -1.55 and c.y < -0.36:
+            return 1
+        if abs(c.x) < 0.22 + 0.1*max(0, -c.z - 1.6) and c.y > 0.05 and -2.55 < c.z < -0.2:
+            return 2
+        return 0
+    K.paint(blob, region, [D.MATERIALS["jade"], D.MATERIALS["belly"], D.MATERIALS["back"]])
+    parts = Parts()
+    bone_of = {}
+
+    # Eyes: big, high on the sides so the top camera sees them; long lashes (she knows it).
+    eyes = {}
+    for s, side in ((-1, "l"), (1, "r")):
+        c = Vector((s*0.56, 0.26, -1.62))
+        look = Vector((s*0.55, 0.5, -0.7)).normalized()
+        eyes[side] = (c, look)
+        m = parts["eye_" + side]
+        bone_of["eye_" + side] = "h_head"
+        m.add("eye", lambda bm, c=c: ell(bm, c, (EYE_R,)*3, segs=18, rings=12))
+        fwd = (look + Vector((-s*0.12, -0.05, -0.12))).normalized()
+        m.add("iris", lambda bm, c=c, fwd=fwd: cap_bm(bm, c, fwd, EYE_R*1.012, radians(42), 20, 4))
+        m.add("ink", lambda bm, c=c, fwd=fwd: cap_bm(bm, c, fwd, EYE_R*1.022, radians(25), 16, 3))
+        hl = (fwd + Vector((s*-0.2, 0.45, 0.05))).normalized()
+        m.add("eye", lambda bm, c=c, hl=hl: flat(bm, c + hl*EYE_R*1.03, hl, (1, 0, 0), (0.06, 0.05, 0.015), 8, 4))
+        # The upper lid on its own bone: a jade hood down to the top of the iris; lashes on its rim.
+        HEAD["h_lid_" + side] = (tuple(c), "h_head")
+        lid = parts["lid_" + side]
+        bone_of["lid_" + side] = "h_lid_" + side
+        axis = (Vector((0, 1, 0))*0.8 + look*0.45 + Vector((0, 0, 0.25))).normalized()
+        lid.add("jade", lambda bm, c=c, axis=axis: cap_bm(bm, c, axis, EYE_R*1.08, radians(62), 22, 6))
+        rim = D.closed_tube
+        edge = _lid_edge(c, axis, EYE_R*1.085, radians(62))
+        lid.add("ink", lambda bm, edge=edge: rim(bm, edge, 0.03, 6))
+        # three sweeping lashes off the outer end of the rim
+        outer = sorted(edge, key=lambda p: -s*p.x + 0.4*p.z)[:1][0]
+        for k in range(3):
+            q = edge[(edge.index(outer) + (k - 1) * 2) % len(edge)]
+            out = (q - c).normalized()
+            tip = q + out*0.2 + Vector((s*0.12, 0.16 + 0.05*k, 0.08*k))
+            lid.add("ink", lambda bm, q=q, tip=tip, out=out: K.tube(bm, q, tip, 0.035, 0.008, 6))
+        # Brows: flame tufts sweeping up and back off the brow ridge.
+        HEAD["h_brow_" + side] = ((s*0.5, 0.55, -1.5), "h_head")
+        bone_of["brow_" + side] = "h_brow_" + side
+        b = Vector((s*0.36, 0.5, -1.72))
+        for k, (o, ln, r) in enumerate(((0.0, 1.0, 0.13), (0.22, 0.8, 0.1))):
+            p0 = b + Vector((s*o, -0.04*k, 0.18*k))
+            pts = [(*p0, r), (*(p0 + Vector((s*0.3, 0.22, 0.35))*ln), r*0.85),
+                   (*(p0 + Vector((s*0.5, 0.5, 0.85))*ln), r*0.45), (*(p0 + Vector((s*0.55, 0.62, 1.15))*ln), 0.015)]
+            sweep(parts["brow_" + side], pts, "flame" if k == 0 else "flame_tip", side=(0, 1, 0), sides=7, steps=2, flatten=0.5)
+        # A blush on the cheek.
+        p, n = K.surface(tree, (s*0.75, -0.2, -1.3), (s*1, 0.2, -0.3))
+        parts["face"].add("blush", lambda bm, p=p, n=n: flat(bm, p + n*0.012, n, (0, 1, 0), (0.13, 0.2, 0.02), 12, 4))
+        bone_of["face"] = "h_head"
+        # Nostrils: small dark slits on top of the nose (rings read as eyes from above).
+        p, n = K.surface(tree, (s*0.3, 0.2, -2.9), (s*0.25, 1, -0.6))
+        parts["face"].add("ink", lambda bm, p=p, n=n: flat(bm, p + n*0.005, n, (1, 0, 0.6*s), (0.11, 0.045, 0.03), 12, 4))
+        # The smile: a dark line from under the cheek, curling up at the corner.
+        smile = []
+        for k in range(7):
+            t = k / 6
+            q, nn = K.surface(tree, (s*(0.3 + 0.32*t), -0.55 + 0.17*t*t, -2.4 + 1.15*t), (s*1, -0.6 + 0.6*t, -0.3))
+            smile.append((*(q + nn*0.03), 0.035 + 0.02*sin(t*pi)))
+        sweep(parts["face"], smile, "ink", sides=6, steps=2)
+        # Fangs over the lip, a pair of little tusks on the jaw.
+        f0 = Vector((s*0.34, -0.5, -3.02))
+        parts["face"].add("tooth", lambda bm, f0=f0: K.tube(bm, f0, f0 + Vector((s*0.02, -0.3, -0.04)), 0.07, 0.012, 8))
+    # Horns: ivory-gold antlers swept back, a tine each.
+    for s, side in ((-1, "l"), (1, "r")):
+        bone_of["horn_" + side] = "h_head"
+        h = parts["horn_" + side]
+        main = [(s*0.42, 0.4, -0.95, 0.19), (s*0.58, 0.95, -0.45, 0.16), (s*0.76, 1.3, 0.25, 0.12),
+                (s*0.9, 1.42, 0.95, 0.075), (s*1.02, 1.62, 1.45, 0.02)]
+        sweep(h, main, "horn", sides=10, steps=3)
+        tine = [(s*0.62, 1.05, -0.3, 0.1), (s*0.6, 1.5, -0.25, 0.07), (s*0.52, 1.8, -0.05, 0.015)]
+        sweep(h, tine, "horn", sides=8, steps=2)
+        for k in range(3):     # gold rings at the base
+            t = 0.08 + 0.07*k
+            c = Vector(main[0][:3]).lerp(Vector(main[1][:3]), t)
+            ax = Vector(main[1][:3]) - Vector(main[0][:3])
+            h.add("gold", lambda bm, c=c, ax=ax, k=k: closed_tube(bm, _ring(c, ax, 0.19 - 0.01*k, 14), 0.035, 6))
+    # Mane: flame tongues off the back and sides of the head, streaming back over the neck.
+    for k in range(13):
+        u = (k - 6) / 6.0              # -1 left .. 1 right, over the top
+        ang = u * radians(105)
+        bone = "h_mane_c" if abs(u) < 0.35 else ("h_mane_l" if u < 0 else "h_mane_r")
+        bone_of[f"mane_{k}"] = bone
+        rdir = Vector((sin(ang), cos(ang)*0.9 + 0.1, 0)).normalized()
+        base, n = K.surface(tree, (0, -0.15, -0.4 + 0.15*abs(u)), rdir)
+        base = base - n*0.15
+        ln = 1.7 - 0.45*abs(u) + 0.15*(k % 2)
+        out = rdir*0.6
+        wave = 0.15 * (1 if k % 2 else -1)
+        back = Vector((0, 0, 1))
+        pts = [(*base, 0.34), (*(base + out*0.45 + back*ln*0.3), 0.3),
+               (*(base + out*0.75 + back*ln*0.62 + Vector((wave, 0, 0))), 0.17), (*(base + out*0.85 + back*ln + Vector((-wave, 0.15, 0))), 0.02)]
+        sweep(parts[f"mane_{k}"], pts, "flame", side=rdir, sides=8, steps=3, flatten=0.5)
+        tip = [(*(base + out*0.72 + back*ln*0.58 + Vector((wave*.9, 0.04, 0))), 0.14),
+               (*(base + out*0.8 + back*ln*0.8 + Vector((0, 0.1, 0))), 0.1), (*(base + out*0.88 + back*ln*1.04 + Vector((-wave, 0.17, 0))), 0.01)]
+        sweep(parts[f"mane_{k}"], tip, "flame_tip", side=rdir, sides=8, steps=2, flatten=0.5)
+    HEAD["h_mane_l"] = ((-0.7, 0.1, -0.3), "h_head")
+    HEAD["h_mane_c"] = ((0, 0.6, -0.3), "h_head")
+    HEAD["h_mane_r"] = ((0.7, 0.1, -0.3), "h_head")
+    # The jaw: a cream-chinned lower jaw, the mouth and tongue inside, a little flame beard.
+    jaw = parts["jaw"]
+    bone_of["jaw"] = "h_jaw"
+    jaw.add("jade", lambda bm: ell(bm, (0, -0.86, -1.85), (0.6, 0.24, 1.02)))
+    jaw.add("belly", lambda bm: ell(bm, (0, -0.94, -1.95), (0.54, 0.2, 0.92)))
+    jaw.add("mouth", lambda bm: ell(bm, (0, -0.665, -1.85), (0.5, 0.07, 0.9)))
+    jaw.add("tongue", lambda bm: ell(bm, (0, -0.61, -1.8), (0.28, 0.06, 0.6)))
+    # the roof of the mouth (on the head): a dark cavity when the jaw drops
+    parts["face"].add("mouth", lambda bm: ell(bm, (0, -0.5, -1.95), (0.52, 0.12, 0.95)))
+    for s in (-1, 1):
+        t0 = Vector((s*0.36, -0.64, -2.5))
+        jaw.add("tooth", lambda bm, t0=t0: K.tube(bm, t0, t0 + Vector((0, 0.2, -0.02)), 0.06, 0.012, 8))
+    HEAD["h_beard"] = ((0, -1.0, -2.1), "h_jaw")
+    for k, dx in enumerate((-0.22, 0.0, 0.22)):
+        b = Vector((dx, -0.95, -2.3 + abs(dx)*0.5))
+        pts = [(*b, 0.13), (*(b + Vector((dx*0.4, -0.35, 0.25))), 0.11), (*(b + Vector((dx*0.6, -0.55, 0.65))), 0.06),
+               (*(b + Vector((dx*0.5, -0.6, 1.0))), 0.012)]
+        sweep(parts["beard"], pts, "flame" if k != 1 else "flame_tip", side=(1, 0, 0), sides=7, steps=2, flatten=0.5)
+    bone_of["beard"] = "h_beard"
+
+    # Assemble: the blob and every part, each on its bone (the blob blends neck to head).
+    def blob_w(p):
+        u = max(0.0, min(1.0, (p.z + 0.1) / 0.6))
+        if u <= 0:
+            return {"h_head": 1.0}
+        if u >= 1:
+            return {"h_neck": 1.0}
+        return {"h_head": 1 - u, "h_neck": u}
+    D.assign_local(blob, blob_w)
+    objs = [blob]
+    for name, mesh in parts.items():
+        ob = mesh.obj(f"head_{name}")
+        bone = bone_of[name]
+        D.assign_local(ob, lambda p, b=bone: {b: 1.0})
+        objs.append(ob)
+    whiskers = []
+    for s, side in ((-1, "l"), (1, "r")):
+        path = [(s*0.62, -0.28, -2.78, 0.085), (s*1.1, -0.22, -2.68, 0.08), (s*1.7, -0.05, -2.15, 0.07),
+                (s*2.1, -0.22, -1.2, 0.06), (s*2.3, -0.02, -0.15, 0.048), (s*2.62, -0.2, 0.85, 0.035),
+                (s*2.8, 0.0, 1.85, 0.014)]
+        names = [f"w{side}_{k}" for k in range(5)]
+        for k, idx in enumerate((0, 2, 3, 4, 5)):
+            HEAD[names[k]] = (path[idx][:3], names[k - 1] if k else "h_head")
+        m = Mesh()
+        sweep(m, path, "whisker", sides=8, steps=4)
+        whiskers.append((side, m, names, path))
+    wobjs = []
+    for side, m, names, path in whiskers:
+        ob = m.obj(f"whisker_{side}")
+        D.assign_local(ob, D.chain_weights([(n, HEAD[n][0]) for n in names], path[-1][:3]))
+        wobjs.append(ob)
+    # Sculpted at 1/HEAD_SCALE; grown about the neck so it meets seg_00.
+    for ob in objs + wobjs:
+        ob.data.transform(K.G2B @ GROW @ K.B2G)
+    for bone, (h, parent) in list(HEAD.items()):
+        HEAD[bone] = (tuple(GROW @ Vector(h)), parent)
+    arm = D.make_armature("head", HEAD)
+    K.bake_ao(objs + wobjs, rays=12, dist=0.4, floor=0.74)
+    skin = D.skin_to(arm, objs, "head_skin")
+    for ob in wobjs:
+        name = ob.name
+        D.skin_to(arm, [ob], name)
+    for name, pos, d in (("head_top", (0, 2.2, -1.0), (0, 0, -1)), ("mouth_tip", (0, -0.62, -3.05), (0, -0.15, -1))):
+        e = bpy.data.objects.new(name, None)
+        scene.collection.objects.link(e)
+        D.attach(e, arm, "h_head", D.aim(GROW @ Vector(pos), Vector(d)))
+    return arm, skin
+
+
+def _lid_edge(c, axis, R, angle, n=24):
+    d = Vector(axis).normalized()
+    q = Vector((0, 0, 1)).rotation_difference(d)
+    return [c + q @ Vector((R*sin(angle)*cos(tau*j/n), R*sin(angle)*sin(tau*j/n), R*cos(angle))) for j in range(n)]
+
+
+# --- Animation ---------------------------------------------------------------------------
+
+CLIPS = {"Idle": 48, "Laugh": 36, "DiveWindup": 24, "Dive": 16, "Crash": 24, "Stunned": 48,
+         "Liftoff": 24, "Sulk": 48, "Bolt": 20, "Rage": 36, "Defeated": 48}
+
+
+def whiskers(turn, t, amp, droop=0.0, speed=1, back=0.0):
+    for side, s in (("l", -1), ("r", 1)):
+        for k in range(5):
+            ph = t*tau*speed - k*0.9
+            turn[f"w{side}_{k}"] = (amp*sin(ph) - droop*(1 if k else 0.5), -s*(amp*0.7*cos(ph*1.1) + back), 0)
+
+
+def mane(turn, size, t, amp, lift=0.0, sc=1.0, speed=2):
+    for k, b in enumerate(("h_mane_l", "h_mane_c", "h_mane_r")):
+        s = (-1, 0, 1)[k]
+        turn[b] = (-lift + amp*sin(t*tau*speed + k*1.3), 0, s*(lift*0.6 + amp*0.5*sin(t*tau*speed + k)))
+        if sc != 1.0:
+            size[b] = (sc, sc, sc)
+
+
+def lids(turn, a):
+    turn["h_lid_l"] = (a, 0, 0)
+    turn["h_lid_r"] = (a, 0, 0)
+
+
+def legs(turn, prefix, l, r):
+    """l, r: (shoulder (x, y, z), elbow pitch, wrist pitch) per side."""
+    for side, v in (("l", l), ("r", r)):
+        s = -1 if side == "l" else 1
+        sh, el, wr = v
+        turn[f"{prefix}{side}_0"] = (sh[0], s*sh[1], s*sh[2])
+        turn[f"{prefix}{side}_1"] = (el, 0, 0)
+        turn[f"{prefix}{side}_2"] = (wr, 0, 0)
+
+
+def pose(clip, t, turn, shift, size):
+    w = sin(t*tau)
+    if clip == "Idle":
+        # Flying, pleased with herself: a lazy bob, a tilt to show her good side, a slow blink.
+        turn["h_neck"] = (4*w, 0, 0)
+        turn["h_head"] = (-3*sin(t*tau + .7), 6*sin(t*tau + .3), 7*sin(t*tau))
+        turn["h_jaw"] = (-3 - 2*w, 0, 0)
+        blink = curve(t, [(0, 0), (.8, 0), (.85, 1), (.9, 0), (1, 0)])
+        lids(turn, -8 - 55*blink)
+        whiskers(turn, t, 9)
+        mane(turn, size, t, 7)
+        paddle = sin(t*tau*2)
+        legs(turn, "f", ((20*paddle, 0, 0), -15 - 15*paddle, 10), ((8, 0, 0), -10, 0))
+        legs(turn, "h", ((-15 + 12*sin(t*tau*2 + 1), 0, 0), 10, 10), ((-15 + 12*sin(t*tau*2 + 2.5), 0, 0), 10, 10))
+    elif clip == "Laugh":
+        # Head thrown back, jaw open, shoulders shaking; the free claw waves "oh, stop".
+        ha = curve(t, [(0, 0), (.15, 1), (.8, 1), (1, 0)])
+        bounce = sin(t*tau*5) * ha
+        turn["h_neck"] = (22*ha + 4*bounce, 0, 0)
+        turn["h_head"] = (14*ha + 6*bounce, 0, 10*sin(t*tau*1.5)*ha)
+        turn["h_jaw"] = (-22*ha - 7*bounce, 0, 0)
+        lids(turn, -38*ha)
+        turn["h_brow_l"] = (10*ha, 0, 0)
+        turn["h_brow_r"] = (10*ha, 0, 0)
+        whiskers(turn, t, 14*ha + 4, speed=3)
+        mane(turn, size, t, 10*ha, lift=8*ha, speed=4)
+        wave = sin(t*tau*4)
+        legs(turn, "f", ((60*ha, 25*wave*ha, 0), -60*ha, 30*wave*ha), ((10*ha, 0, 0), -10, 0))
+        legs(turn, "h", ((-10, 0, 10*bounce), 10, 10), ((-10, 0, 10*bounce), 10, 10))
+    elif clip == "DiveWindup":
+        # Coils back and up, eyes on the Pearl, a cat's wiggle before the pounce.
+        a = curve(t, [(0, 0), (.6, 1), (1, 1)])
+        wig = sin(t*tau*4) * curve(t, [(0, 0), (.5, 0), (.7, 1), (1, 1)])
+        turn["h_neck"] = (24*a, 0, 0)
+        turn["h_head"] = (-16*a, 4*wig, 5*wig)
+        turn["h_jaw"] = (-2, 0, 0)
+        lids(turn, -26*a)
+        turn["h_brow_l"] = (-14*a, 0, 0)
+        turn["h_brow_r"] = (-14*a, 0, 0)
+        whiskers(turn, t, 6, back=12*a, speed=2)
+        mane(turn, size, t, 4, lift=-18*a, speed=3)
+        legs(turn, "f", ((-40*a, 0, 0), -50*a, 30*a), ((-40*a, 0, 0), -50*a, 30*a))
+        legs(turn, "h", ((-30*a, 0, 0), 30*a, 0), ((-30*a, 0, 0), 30*a, 0))
+    elif clip == "Dive":
+        # Straight down the lane: nose first, jaw open in glee, whiskers and mane streaming.
+        a = curve(t, [(0, .3), (.3, 1), (1, 1)])
+        turn["h_neck"] = (-14*a, 0, 0)
+        turn["h_head"] = (-10*a, 0, 0)
+        turn["h_jaw"] = (-18*a, 0, 0)
+        lids(turn, 6*a)
+        whiskers(turn, t, 4, back=28*a, speed=3)
+        mane(turn, size, t, 3, lift=22*a, speed=5)
+        legs(turn, "f", ((55*a, 0, 0), -10*a, -20*a), ((55*a, 0, 0), -10*a, -20*a))
+        legs(turn, "h", ((-45*a, 0, 0), 20, 20), ((-45*a, 0, 0), 20, 20))
+    elif clip == "Crash":
+        # Face-first into the cloud: a squash, the jaw flaps, the eyes pop then go dizzy.
+        hit = curve(t, [(0, 0), (.08, 1), (.3, .2), (.5, 0), (1, 0)])
+        size["h_head"] = (1 + .14*hit, 1 - .2*hit, 1 + .08*hit)
+        turn["h_neck"] = (-10*hit - 8*curve(t, [(0, 0), (.4, 1), (1, 1)]), 0, 0)
+        flap = sin(t*tau*3) * curve(t, [(0, 0), (.1, 1), (.7, 0)])
+        turn["h_jaw"] = (-20*abs(flap) - 6, 0, 0)
+        turn["h_head"] = (0, 6*flap, 14*sin(t*tau*1.5)*curve(t, [(0, 0), (.3, 1), (1, .6)]))
+        pop = curve(t, [(0, 0), (.1, 1), (.4, 1), (.6, 0), (1, 0)])
+        dizzy = curve(t, [(0, 0), (.5, 0), (.75, 1), (1, 1)])
+        lids(turn, 14*pop - 40*dizzy)
+        # ends as Stunned starts: the head propped up on its cheek, out of the cloud
+        lift = curve(t, [(0, 0), (.35, 0), (.85, 1), (1, 1)])
+        shift["h_neck"] = (0, 0.9*lift, 0)
+        turn["h_head"] = (0, 6*flap*(1 - lift), 14*sin(t*tau*1.5)*curve(t, [(0, 0), (.3, 1), (1, .6)])*(1 - lift) + 48*lift)
+        whiskers(turn, t, 18*(1 - t), droop=20*dizzy, speed=3)
+        mane(turn, size, t, 14*(1 - t), lift=-10*hit, speed=4)
+        legs(turn, "f", ((30*hit, 45*hit + 30*dizzy, 0), -20, -30*hit), ((30*hit, 45*hit + 30*dizzy, 0), -20, -30*hit))
+        legs(turn, "h", ((0, 40*dizzy, 0), 0, 0), ((0, 40*dizzy, 0), 0, 0))
+    elif clip == "Stunned":
+        # Lying across the gap, dazed: a slow head roll, half-shut eyes, slack whiskers and limbs.
+        # (the head lies on its cheek on the cloud, lifted clear of the floor the body is flush with)
+        shift["h_neck"] = (0, 0.9 + 0.04*sin(t*tau*2), 0)
+        turn["h_neck"] = (-8, 0, 0)
+        turn["h_head"] = (-4 + 3*sin(t*tau*2), 6*sin(t*tau), 48 + 6*sin(t*tau + .6))
+        turn["h_jaw"] = (-9 - 3*sin(t*tau*2), 0, 0)
+        lids(turn, -42 + 6*sin(t*tau*2))
+        whiskers(turn, t, 4, droop=22)
+        mane(turn, size, t, 3, lift=-12)
+        legs(turn, "f", ((10, 60, 0), -10, -10), ((10, 60, 0), -10, -10))
+        legs(turn, "h", ((0, 55, 0), 0, 0), ((0, 55, 0), 0, 0))
+    elif clip == "Liftoff":
+        # Shakes it off like a wet cat, then rises: mane flared, eyes bright.
+        shake = sin(t*tau*5) * curve(t, [(0, 0), (.1, 1), (.45, 1), (.6, 0), (1, 0)])
+        rise = curve(t, [(0, 0), (.45, 0), (.9, 1), (1, 1)])
+        turn["h_neck"] = (-8*(1 - rise) + 18*rise, 0, 0)
+        up = curve(t, [(0, 0), (.15, 1), (1, 1)])
+        shift["h_neck"] = (0, 0.9*(1 - up), 0)
+        turn["h_head"] = (6*rise, 22*shake, 48*(1 - up) + 14*shake)
+        turn["h_jaw"] = (-4 - 10*rise, 0, 0)
+        lids(turn, -30*(1 - rise) + 4*rise)
+        whiskers(turn, t, 10 + 10*abs(shake), speed=4)
+        mane(turn, size, t, 10*abs(shake) + 4, lift=16*rise, sc=1 + .12*rise, speed=5)
+        legs(turn, "f", ((-30*rise, 60*(1 - rise), 0), -40*rise, 20*rise), ((-30*rise, 60*(1 - rise), 0), -40*rise, 20*rise))
+        legs(turn, "h", ((-30*rise, 55*(1 - rise), 0), 20*rise, 0), ((-30*rise, 55*(1 - rise), 0), 20*rise, 0))
+    elif clip == "Sulk":
+        # Hit, offended: chin up, face turned away, eyes shut, a huff halfway.
+        a = curve(t, [(0, 0), (.2, 1), (1, 1)])
+        huff = curve(t, [(0, 0), (.45, 0), (.5, 1), (.6, 0), (1, 0)])
+        turn["h_neck"] = (8*a, 0, 0)
+        turn["h_head"] = (18*a + 6*huff, 38*a, -12*a)
+        turn["h_jaw"] = (0, 0, 0)
+        size["h_jaw"] = (1, 1 + .05*huff, 1)
+        lids(turn, -62*a)
+        turn["h_brow_l"] = (-10*a, 0, 0)
+        turn["h_brow_r"] = (12*a, 0, 0)
+        whiskers(turn, t, 3 + 8*huff, droop=10*a)
+        mane(turn, size, t, 3 + 10*huff, lift=-6*a)
+        legs(turn, "f", ((30*a, -20*a, 0), -70*a, 20*a), ((20*a, -20*a, 0), -60*a, 20*a))
+        legs(turn, "h", ((-20, 0, 0), 10, 10), ((-20, 0, 0), 10, 10))
+    elif clip == "Bolt":
+        # Draws the Pearl claw back, flicks it forward (release at t = .45), a smug grin.
+        back = curve(t, [(0, 0), (.3, 1), (.45, -1), (.7, -.6), (1, 0)])
+        turn["h_neck"] = (6*max(0, back), 0, 0)
+        turn["h_head"] = (-8*max(0, -back), 0, 6*back)
+        turn["h_jaw"] = (-4 - 8*max(0, -back), 0, 0)
+        lids(turn, -22)
+        whiskers(turn, t, 8, speed=2)
+        mane(turn, size, t, 6, lift=6*max(0, -back), speed=3)
+        legs(turn, "f", ((10, 0, 0), -10, 0), ((-50*back, 10*back, 0), -40*max(0, back), 30*back))
+        legs(turn, "h", ((-15, 0, 0), 10, 10), ((-15, 0, 0), 10, 10))
+    elif clip == "Rage":
+        # The mane blazes up, a roar, the head shakes, claws flex.
+        a = curve(t, [(0, 0), (.2, 1), (1, 1)])
+        sh = sin(t*tau*3)
+        roar = curve(t, [(0, 0), (.2, 1), (.75, 1), (1, .5)])
+        turn["h_neck"] = (16*a, 0, 0)
+        turn["h_head"] = (8*roar, 10*sh*a, 6*sh*a)
+        turn["h_jaw"] = (-27*roar, 0, 0)
+        lids(turn, -18*a)
+        turn["h_brow_l"] = (-20*a, 0, 0)
+        turn["h_brow_r"] = (-20*a, 0, 0)
+        whiskers(turn, t, 20*a, speed=4)
+        mane(turn, size, t, 10*a, lift=26*a, sc=1 + .4*a, speed=6)
+        flex = sin(t*tau*6)*a
+        legs(turn, "f", ((20*a, 30*a, 0), -30*a + 10*flex, 40*a), ((20*a, 30*a, 0), -30*a - 10*flex, 40*a))
+        legs(turn, "h", ((-10, 30*a, 0), 10, 10), ((-10, 30*a, 0), 10, 10))
+    elif clip == "Defeated":
+        # Droops, eyes close, mane gutters out, claws curl in (the client curls the body and fades it).
+        a = curve(t, [(0, 0), (.5, .8), (1, 1)])
+        turn["h_neck"] = (-24*a, 0, 0)
+        turn["h_head"] = (-12*a, 10*a, 22*a)
+        turn["h_jaw"] = (-8*a, 0, 0)
+        lids(turn, -72*a)
+        whiskers(turn, t, 4*(1 - a), droop=26*a, speed=1)
+        mane(turn, size, t, 4*(1 - a), lift=-14*a, sc=1 - .35*a)
+        legs(turn, "f", ((50*a, -20*a, 0), -90*a, 60*a), ((50*a, -20*a, 0), -90*a, 60*a))
+        legs(turn, "h", ((40*a, -10*a, 0), -70*a, 50*a), ((40*a, -10*a, 0), -70*a, 50*a))
+
+
+def animate(rigs):
+    keyed = {"loc": {"h_neck"}, "scale": {"h_head", "h_jaw", "h_mane_l", "h_mane_c", "h_mane_r"}}
+    for name, duration in CLIPS.items():
+        action = bpy.data.actions.new(name)
+        action.use_fake_user = True
+        for rig in rigs:
+            rig.animation_data_create().action = action
+        for frame in range(duration + 1):
+            scene.frame_set(frame)
+            t = frame / duration
+            turn, shift, size = {}, {}, {}
+            pose(name, t, turn, shift, size)
+            for rig in rigs:
+                D.key_armature(rig, turn, shift, size, keyed)
+    for rig in rigs:
+        rig.animation_data.action = None
+    scene.frame_set(0)
+
+
+# --- Build -----------------------------------------------------------------------------
+
+root = bpy.data.objects.new("Dragon", None)
+scene.collection.objects.link(root)
+root["seg_len"] = SEG_LEN
+root["seg_count"] = NSEG
+root["pearl_radius"] = PEARL_R
+head, head_skin = build_head()
+head.parent = root
+segs = build_segments(root)
+bpy.context.view_layer.update()
+fore = build_legs(segs[2], "f", 2, True)
+hind = build_legs(segs[10], "h", 10, False)
+rigs = [head, fore, hind]
+animate(rigs)
+D.to_nla(rigs, CLIPS)
+
+tri = 0
+for ob in scene.objects:
+    if ob.type == "MESH":
+        tri += K.tris(ob)
+surfaces = sum(len(o.data.materials) for o in scene.objects if o.type == "MESH")
+print(f"Dragon variant {VARIANT}: {tri} triangles, {surfaces} surfaces; head {K.tris(head_skin)} tris, "
+      f"seg_00 {K.tris(segs[0])} tris; back half-widths {BACK_HALF}")
+D.export(DESTINATION, animations=True)
+if SAVE_BLEND:
+    bpy.ops.wm.save_as_mainfile(filepath=str(HERE / f"dragon_{VARIANT}.blend"))
+print("Dragon exported:", DESTINATION)
