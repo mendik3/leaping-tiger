@@ -323,3 +323,378 @@ func test_junk_deck_prediction_replay_matches() -> void:
 	t.check(again.pos.is_equal_approx(first.pos) and again.state == first.state,
 		"replayed state equals the original on a tilted deck")
 	t.done()
+
+
+# --- Cargo crates (the back nine) ---------------------------------------------
+
+## The crates not in `keep` (crate index -> spot) parked along the stern, out
+## of the way, so a test can watch one or two alone.
+func _only_crates(s: RoundSim, keep: Dictionary) -> void:
+	var deck := _junk(s)
+	var parked := 0
+	for i in deck.crate_count():
+		if keep.has(i):
+			deck.crate_pos[i] = keep[i]
+		else:
+			deck.crate_pos[i] = Vector2(-11.0 + 1.6 * parked, -10.5)
+			parked += 1
+		deck.crate_vel[i] = Vector2.ZERO
+
+
+## One tick with the fighters in `pin` (ids) put back where they stood, so
+## bystanders neither slide off (ending the Round) nor wander.
+func _step_pinned(s: RoundSim, pin: Array, inputs: Dictionary = {}) -> void:
+	var spots: Dictionary = {}
+	for id: int in pin:
+		spots[id] = (s.fighters[id] as Fighter).pos
+	s.step(inputs)
+	for id: int in pin:
+		var f: Fighter = s.fighters[id]
+		f.pos = spots[id]
+		f.vel = Vector3.ZERO
+
+
+func _overlapping_crates(deck: JunkDeck) -> float:
+	var worst := 0.0
+	for i in deck.crate_count():
+		for j in range(i + 1, deck.crate_count()):
+			worst = maxf(worst, Rules.JUNK_CRATE_RADIUS * 2.0 - deck.crate_pos[i].distance_to(deck.crate_pos[j]))
+	return worst
+
+
+func test_junk_deck_crates_stand_clear_of_spawns_mast_and_tentacles() -> void:
+	print("junk deck: the cargo crates are lashed clear of the spawns, the mast, the head and the rail spots")
+	var r := _radius()
+	var spots := Rules.JUNK_CRATE_SPOTS
+	t.check(spots.size() >= 4, "%d crates" % spots.size())
+	var clear_spawn := true
+	for count in range(1, 5):
+		for i in count:
+			var sp := Vector2((float(i) - float(count - 1) * 0.5) * Rules.BOSS_SPAWN_SPACING, Rules.BOSS_SPAWN_Z)
+			for c: Vector2 in spots:
+				clear_spawn = clear_spawn and c.distance_to(sp) >= Rules.JUNK_CRATE_RADIUS + Rules.JUNK_CRATE_SPAWN_CLEARANCE
+	t.check(clear_spawn, "every spawn spot (1 to 4 fighters) is at least %.1f m clear of a crate" % Rules.JUNK_CRATE_SPAWN_CLEARANCE)
+	var clear := true
+	var head := Vector2.from_angle(deg_to_rad(Rules.OCTOPUS_HEAD_DEG)) * (r + Rules.OCTOPUS_HEAD_OUT - Rules.OCTOPUS_HEAD_FLOP)
+	for c: Vector2 in spots:
+		clear = clear and c.length() > Rules.JUNK_MAST_RADIUS + Rules.JUNK_CRATE_RADIUS + 1.5
+		clear = clear and c.distance_to(head) > Rules.OCTOPUS_HEAD_RADIUS + Rules.JUNK_CRATE_RADIUS + 1.0
+		for g in JunkDeck.grip_count():
+			var tentacle_end := JunkDeck.grip_spot(g, r) * (1.0 - Rules.OCTOPUS_TENTACLE_LEN / r)
+			clear = clear and c.distance_to(tentacle_end) > Rules.OCTOPUS_TENTACLE_RADIUS + Rules.JUNK_CRATE_RADIUS + 0.5
+		for d: Vector2 in spots:
+			clear = clear and (c == d or c.distance_to(d) > Rules.JUNK_CRATE_RADIUS * 2.0 + 1.5)
+	t.check(clear, "clear of the mast, the flopped head, the tentacles lying on deck and each other")
+	var s := RoundSim.new()
+	s.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}, {"id": 3, "animal": "mouse"},
+		{"id": 4, "animal": "rhino"}], "", Rules.BOSS_TEAM_STOCKS, "octopus")
+	var deck := _junk(s)
+	t.check(deck.crate_count() == spots.size() and not deck.crates_loose(), "a fresh Round: lashed at their spots")
+	t.done()
+
+
+func test_junk_deck_lashed_crates_are_solid_and_stay_put() -> void:
+	print("junk deck: lashed down, the crates are solid and never move, even at full tilt")
+	var c := Rules.JUNK_CRATE_SPOTS[0]
+	var s := _deck([Vector3(c.x - 3.0, 0, c.y), Vector3(-2, 0, 9)])
+	_junk(s).heave(Vector2(1, 0), 1.0)
+	var events := 0
+	var f: Fighter = s.fighters[1]
+	var inside := 0.0
+	for k in 30 * 6:
+		s.step({1: t.frame(Vector2(1, 0))})
+		if f.is_in():
+			inside = maxf(inside, Rules.JUNK_CRATE_RADIUS + f.stat("radius") - Vector2(f.pos.x, f.pos.z).distance_to(c))
+		for ev: Dictionary in s.events:
+			if String(ev["t"]).begins_with("junk_crate"):
+				events += 1
+	var deck := _junk(s)
+	var still := true
+	for i in deck.crate_count():
+		still = still and deck.crate_pos[i] == Rules.JUNK_CRATE_SPOTS[i] and deck.crate_vel[i] == Vector2.ZERO
+	t.check(still and events == 0, "6 s at full tilt: every crate where it was lashed")
+	t.check(inside < 0.001, "a fighter walking (and sliding) into one never gets inside it (%.3f)" % inside)
+	var hz := Hazard.make(ID)
+	var out := hz.resolve_solid(Vector3(c.x + 0.2, 0, c.y), 0.5)
+	t.check(is_equal_approx(Vector2(out.x, out.z).distance_to(c), Rules.JUNK_CRATE_RADIUS + 0.5), "a fighter is pushed out of one")
+	var over := hz.resolve_solid(Vector3(c.x + 0.2, Rules.JUNK_CRATE_HEIGHT + 0.1, c.y), 0.5)
+	t.check(is_equal_approx(over.x, c.x + 0.2) and is_equal_approx(over.z, c.y), "one in the air above it passes over")
+	t.done()
+
+
+func test_junk_deck_loose_crates_slide_downhill_in_a_heave() -> void:
+	print("junk deck: loose (the back nine), the crates slide downhill when the deck leans, and stop when level")
+	# The two fighters stand on the hinge line (neither side), out of the way.
+	var s := _deck([Vector3(-13, 0, 0), Vector3(13, 0, 0)])
+	var deck := _junk(s)
+	deck.loose_crates()
+	t.check(deck.crates_loose(), "loose_crates() looses them")
+	var loose_events := 0
+	for k in 30:
+		s.step({})
+		for ev: Dictionary in s.events:
+			loose_events += 1 if String(ev["t"]) == "junk_crates_loose" else 0
+	var still := true
+	for i in deck.crate_count():
+		still = still and deck.crate_pos[i] == Rules.JUNK_CRATE_SPOTS[i]
+	t.check(still, "on a level deck they stay put")
+	deck.loose_crates()
+	t.check(loose_events == 1 and deck.crate_time > 0.9, "one junk_crates_loose event; calling it again changes nothing")
+	deck.heave(Vector2(0, -1), 1.0)
+	var before: Array[Vector2] = deck.crate_pos.duplicate()
+	var fastest := 0.0
+	for k in 60:
+		_step_pinned(s, [1, 2])
+		for v: Vector2 in deck.crate_vel:
+			fastest = maxf(fastest, v.length())
+	var downhill := true
+	for i in deck.crate_count():
+		downhill = downhill and deck.crate_pos[i].y < before[i].y - 0.5
+	t.check(downhill, "2 s into a heave toward the stern every crate has slid that way")
+	t.check(fastest <= Rules.JUNK_CRATE_MAX_SPEED + 0.0001, "never faster than %.1f m/s (%.2f)" % [Rules.JUNK_CRATE_MAX_SPEED, fastest])
+	deck.heave(Vector2(0, -1), 0.0)
+	for k in 90:
+		_step_pinned(s, [1, 2])
+	var stopped := true
+	for v: Vector2 in deck.crate_vel:
+		stopped = stopped and v == Vector2.ZERO
+	t.check(stopped and deck.tilt == Vector2.ZERO, "the deck level again, they slow to a stop")
+	t.done()
+
+
+func test_junk_deck_crates_slide_only_past_their_grip() -> void:
+	print("junk deck: a slight lean does not move a crate; the steeper, the faster it goes")
+	var speeds: Array[float] = []
+	for lean: float in [Rules.JUNK_CRATE_GRIP * 0.9, 0.6, 1.0]:
+		var s := _deck([Vector3(0, 0, 9), Vector3(0, 0, 6)])
+		_only_crates(s, {0: Vector2(-6, 0)})
+		var deck := _junk(s)
+		deck.loose_crates()
+		deck.tilt = Vector2(lean, 0)
+		deck.heave(Vector2(1, 0), lean)
+		for k in 15:
+			_step_pinned(s, [1, 2])
+		speeds.append(deck.crate_vel[0].x)
+	t.check(speeds[0] == 0.0 and speeds[1] > 0.0 and speeds[2] > speeds[1], "speeds after 0.5 s: %s" % [speeds])
+	t.done()
+
+
+func test_junk_deck_crates_stop_against_the_mast_rail_and_each_other() -> void:
+	print("junk deck: a sliding crate stops against the mast, the rail and another crate, never overboard")
+	var s := _deck([Vector3(0, 0, 9), Vector3(0, 0, 6)])
+	var deck := _junk(s)
+	_only_crates(s, {0: Vector2(-6, 0), 1: Vector2(6, 0.3), 2: Vector2(9, 0.3)})
+	deck.loose_crates()
+	deck.heave(Vector2(1, 0), 1.0)
+	var thuds := 0
+	for k in 30 * 8:
+		_step_pinned(s, [1, 2])
+		for ev: Dictionary in s.events:
+			thuds += 1 if String(ev["t"]) == "junk_crate_thud" else 0
+	var r := Rules.JUNK_CRATE_RADIUS
+	var limit := s.arena_radius - r - Rules.JUNK_CRATE_RAIL_INSET
+	var p0 := deck.crate_pos[0]
+	t.check(p0.x < 0.0 and absf(p0.length() - (Rules.JUNK_MAST_RADIUS + r)) < 0.05,
+		"the crate uphill of the mast rests against it (%s)" % p0)
+	var front := deck.crate_pos[2]
+	var behind := deck.crate_pos[1]
+	t.check(front.length() <= limit + 0.0001 and front.length() > limit - 0.05, "the leading one at the rail (%.2f of %.2f)" % [front.length(), limit])
+	t.check(behind.distance_to(front) >= r * 2.0 - 0.05 and behind.distance_to(front) < r * 2.0 + 0.3,
+		"the other stopped against it (%.2f apart)" % behind.distance_to(front))
+	t.check(thuds >= 2, "they thudded (%d junk_crate_thud events)" % thuds)
+	t.done()
+
+
+func test_junk_deck_crates_never_go_overboard_or_through_each_other() -> void:
+	print("junk deck: heaved every which way for a minute, with the rim crumbling in, the crates stay aboard and apart")
+	# Only the deck steps (no fighters aboard to hold it or get in the way).
+	var s := _deck([Vector3(0, 0, 9), Vector3(0, 0, 6)])
+	for id: int in s.fighters:
+		(s.fighters[id] as Fighter).state = Fighter.State.OUT
+	var deck := _junk(s)
+	deck.loose_crates()
+	var worst_out := -INF
+	var worst_overlap := 0.0
+	var travelled := 0.0
+	for k in 30 * 60:
+		if k % 75 == 0:
+			deck.heave(JunkDeck.grip_dir((k / 75 * 3) % JunkDeck.grip_count()), 1.0)
+		if k == 30 * 20:
+			s.arena_radius = 14.0
+		if k == 30 * 40:
+			s.arena_radius = 13.0
+		var before: Array[Vector2] = deck.crate_pos.duplicate()
+		s.events.clear()
+		deck.round_step(s)
+		for i in deck.crate_count():
+			travelled += before[i].distance_to(deck.crate_pos[i])
+			worst_out = maxf(worst_out, deck.crate_pos[i].length() - (s.arena_radius - Rules.JUNK_CRATE_RADIUS))
+			worst_out = maxf(worst_out, Rules.JUNK_MAST_RADIUS + Rules.JUNK_CRATE_RADIUS - deck.crate_pos[i].length() - 0.001)
+		worst_overlap = maxf(worst_overlap, _overlapping_crates(deck))
+	t.check(travelled > 50.0, "they really slid about (%.0f m in all)" % travelled)
+	t.check(worst_out <= 0.0001, "never past the rail or into the mast (worst %.3f m)" % worst_out)
+	t.check(worst_overlap < 0.15, "never more than a sliver into each other (worst %.3f m)" % worst_overlap)
+	t.done()
+
+
+func test_junk_deck_sliding_crate_shoves_a_fighter() -> void:
+	print("junk deck: a sliding crate shoves the fighter it runs into (a shove, not a strike)")
+	var s := _deck([Vector3(4, 0, 3), Vector3(0, 0, 9)])
+	var deck := _junk(s)
+	_only_crates(s, {0: Vector2(-4, 3)})
+	deck.loose_crates()
+	deck.tilt = Vector2(1, 0)
+	deck.heave(Vector2(1, 0), 1.0)
+	var f: Fighter = s.fighters[1]
+	var shoved := {}
+	var launched := false
+	for k in 90:
+		# The fighter walks uphill into the crate's path, so the slide alone
+		# does not carry it away first.
+		_step_pinned(s, [2], {1: t.frame(Vector2(-1, 0))})
+		for ev: Dictionary in s.events:
+			if String(ev["t"]) == "junk_crate_shove":
+				shoved = ev
+		launched = launched or f.state == Fighter.State.KNOCKBACK
+		if not shoved.is_empty():
+			break
+	t.check(not shoved.is_empty() and int(shoved.get("id", 0)) == 1 and launched, "it was launched (%s)" % [shoved])
+	t.check(f.balance == Rules.BALANCE_MAX and not f.smashed, "no Balance lost: a shove, not a strike")
+	t.check(f.vel.x > 0.0 and f.vel.length() <= Rules.JUNK_CRATE_SHOVE_MAX * 1.1, "pushed on downhill (%.2f m/s)" % f.vel.x)
+	t.check(deck.crate_vel[0].x < float(shoved.get("s", 0.0)), "the crate lost speed in the shove")
+	# A crawling crate only nudges: no launch.
+	var slow := _deck([Vector3(-2.85, 0, 0), Vector3(-2, 0, 9)])
+	_only_crates(slow, {0: Vector2(-4, 0)})
+	_junk(slow).loose_crates()
+	_junk(slow).crate_vel[0] = Vector2(Rules.JUNK_CRATE_SHOVE_SPEED * 0.5, 0)
+	var g: Fighter = slow.fighters[1]
+	slow.step({})
+	t.check(g.state == Fighter.State.NORMAL
+		and g.pos.x - _junk(slow).crate_pos[0].x >= Rules.JUNK_CRATE_RADIUS + g.stat("radius") - 0.01,
+		"a crawling crate just nudges it along (x = %.2f)" % g.pos.x)
+	t.done()
+
+
+func test_junk_deck_rooted_fighter_stops_a_crate() -> void:
+	print("junk deck: a Crane in its Lotus Dance does not budge; the crate stops against it")
+	var s := _deck([Vector3(-2.2, 0, 0), Vector3(0, 0, 9)], ["crane", "panda"])
+	var deck := _junk(s)
+	_only_crates(s, {0: Vector2(-5, 0)})
+	deck.loose_crates()
+	deck.tilt = Vector2(1, 0)
+	deck.heave(Vector2(1, 0), 1.0)
+	var f: Fighter = s.fighters[1]
+	s.step({1: t.frame(Vector2.ZERO, Vector2(1, 0), false, false, false, true)})
+	var dancing := f.is_dancing()
+	var launched := false
+	for k in 50:
+		_step_pinned(s, [2], {1: t.frame()})
+		launched = launched or f.state == Fighter.State.KNOCKBACK
+	t.check(dancing and not launched, "it danced on, unmoved by the crate")
+	t.check(deck.crate_pos[0].distance_to(Vector2(f.pos.x, f.pos.z)) >= Rules.JUNK_CRATE_RADIUS + f.stat("radius") - 0.01
+		and deck.crate_pos[0].x < f.pos.x,
+		"the crate stopped against it (crate at %.2f, crane at %.2f)" % [deck.crate_pos[0].x, f.pos.x])
+	t.done()
+
+
+func test_junk_deck_crates_sync_and_restore_mid_slide() -> void:
+	print("junk deck: loose sliding crates survive to_array / apply_array and a save and restore mid-slide")
+	var s := _deck([Vector3(-6, 0, 3), Vector3(2, 0, -2)])
+	_junk(s).loose_crates()
+	_junk(s).heave(JunkDeck.grip_dir(2), 1.0)
+	for k in 50:
+		s.step({})
+	var moving := false
+	for v: Vector2 in _junk(s).crate_vel:
+		moving = moving or v.length() > 0.5
+	var copy := Hazard.make(ID) as JunkDeck
+	copy.apply_array(s.hazard.to_array())
+	t.check(moving and copy.to_array() == s.hazard.to_array() and copy.crates_loose(), "the round trip keeps crates mid-slide")
+	copy.apply_array([0.0, 0.0])
+	t.check(not copy.crates_loose() and copy.crate_pos[0] == Rules.JUNK_CRATE_SPOTS[0], "an old short array: lashed at their spots")
+	var saved := SimState.from_bytes(SimState.to_bytes(SimState.capture(s)))
+	var again := SimState.restore(saved) as RoundSim
+	var same := true
+	for k in 90:
+		s.step({1: t.frame(Vector2(0.3, 1))})
+		again.step({1: t.frame(Vector2(0.3, 1))})
+		same = same and s.hazard.to_array() == again.hazard.to_array() \
+			and (s.fighters[1] as Fighter).to_array() == (again.fighters[1] as Fighter).to_array()
+	t.check(same, "restored mid-slide, it slides on exactly the same")
+	t.done()
+
+
+func test_junk_deck_crates_are_deterministic() -> void:
+	print("junk deck: the same Round with loose crates and the same heaves slides them the same")
+	var a := _deck([Vector3(5, 0, -2), Vector3(-1, 0, 3)])
+	var b := _deck([Vector3(5, 0, -2), Vector3(-1, 0, 3)])
+	var inputs := t.random_inputs(600, 47)
+	var same := true
+	var thuds := 0
+	for k in inputs.size():
+		for s: RoundSim in [a, b]:
+			if k == 5:
+				_junk(s).loose_crates()
+			if k % 100 == 10:
+				_junk(s).heave(JunkDeck.grip_dir((k / 100 * 2) % JunkDeck.grip_count()), 1.0)
+			s.step({1: inputs[k], 2: inputs[(k * 7) % inputs.size()]})
+		for ev: Dictionary in a.events:
+			thuds += 1 if String(ev["t"]).begins_with("junk_crate") else 0
+		same = same and a.hazard.to_array() == b.hazard.to_array() \
+			and (a.fighters[1] as Fighter).to_array() == (b.fighters[1] as Fighter).to_array() \
+			and (a.fighters[2] as Fighter).to_array() == (b.fighters[2] as Fighter).to_array()
+	t.check(same and thuds > 0, "crates and fighters identical every tick (%d crate events)" % thuds)
+	t.done()
+
+
+func test_junk_deck_bots_step_out_of_a_sliding_crate() -> void:
+	print("junk deck: a bot steps sideways out of a crate sliding at it")
+	var hz := Hazard.make(ID) as JunkDeck
+	hz.loose_crates()
+	for i in hz.crate_count():
+		hz.crate_pos[i] = Vector2(-11.0 + 1.6 * i, -10.5)
+	hz.crate_pos[0] = Vector2(-3, 0.2)
+	hz.crate_vel[0] = Vector2(4, 0)
+	var away := hz.bot_avoid(Vector3(0, 0, 0))
+	t.check(absf(away.y) > 1.0 and absf(away.x) < 0.001, "it steps aside (%s)" % away)
+	t.check(hz.bot_avoid(Vector3(-6, 0, 0)) == Vector2.ZERO, "not for one sliding away from it")
+	t.done()
+
+
+func test_junk_deck_crates_leave_the_rim_free_for_the_ledge() -> void:
+	print("junk deck: a crate parked at the rail leaves room to hang on the ledge and climb back up")
+	var hz := Hazard.make(ID) as JunkDeck
+	var r := _radius()
+	hz.crate_pos[0] = Vector2(r - Rules.JUNK_CRATE_RADIUS - Rules.JUNK_CRATE_RAIL_INSET, 0)
+	var heavy := float(Rules.ARCHETYPES["heavy"]["radius"])
+	var hanging := Vector3(r + 0.01, -Rules.LEDGE_HANG_DEPTH, 0)
+	t.check(hz.resolve_solid(hanging, heavy) == hanging, "hanging below the deck, it is under the crate's reach")
+	var climbed := Vector3(r - heavy, 0, 0)
+	t.check(hz.resolve_solid(climbed, heavy) == climbed, "climbed up onto the rim, a heavy fighter fits beside it")
+	t.done()
+
+
+func test_junk_deck_crates_stay_out_of_the_octopus_head() -> void:
+	print("junk deck: sliding to the stern, a crate stops against the octopus's head, flopped or not")
+	var s := RoundSim.new()
+	s.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], "", Rules.BOSS_TEAM_STOCKS, "octopus")
+	s.phase = RoundSim.Phase.FIGHT
+	for id: int in s.fighters:
+		(s.fighters[id] as Fighter).state = Fighter.State.OUT
+	var deck := _junk(s)
+	var octopus := s.boss as OctopusBoss
+	deck.crate_pos[0] = Vector2(0.2, -6.0)
+	for i in range(1, deck.crate_count()):
+		deck.crate_pos[i] = Vector2(-8.0 + 2.0 * i, 6.0)  # the others parked toward the bow
+	deck.loose_crates()
+	deck.heave(Vector2(0, -1), 1.0)
+	deck.tilt = Vector2(0, -1)
+	var worst := 0.0
+	for k in 30 * 6:
+		if k == 30 * 3:
+			octopus.flop = 1.0  # Stunned: its head flops onto the deck, over the crate
+		deck.round_step(s)
+		worst = maxf(worst, Rules.OCTOPUS_HEAD_RADIUS + Rules.JUNK_CRATE_RADIUS - deck.crate_pos[0].distance_to(octopus.head_point()))
+	t.check(worst < 0.001, "never inside the head (worst %.3f m)" % worst)
+	t.check(deck.crate_pos[0].y < -6.5, "it did slide toward the stern (z = %.2f)" % deck.crate_pos[0].y)
+	t.done()
