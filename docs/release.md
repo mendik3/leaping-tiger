@@ -64,6 +64,50 @@ The templates must match the editor's version exactly.
 godot --headless --path . --script res://tools/release/make_icon.gd
 ```
 
+### Signed Windows builds
+
+Windows builds are signed for free by [SignPath Foundation](https://signpath.org), which signs open-source projects (the game is MIT, see `LICENSE`). Windows then names **SignPath Foundation** as the publisher. Signing happens only in CI: `.github/workflows/windows-release.yml` builds on a GitHub-hosted runner, uploads the unsigned build, sends a signing request to SignPath and waits up to an hour for an Approver to confirm it there. Without the `SIGNPATH_API_TOKEN` secret it uploads the unsigned build only.
+
+SignPath's conditions ([terms](https://signpath.org/terms)) in short: everything in the repository is under an OSI-approved license (no proprietary parts, assets included); the people who sign are the people who own and maintain the repository; everyone on the team uses two-factor authentication on GitHub and SignPath; each release is approved by hand; and the download pages say "Code signing policy" and link to one.
+
+Once, by the repository owner:
+
+1. **Publish the code signing policy page** before applying. It is at [leapingtiger.koretz.space/code-signing](https://leapingtiger.koretz.space/code-signing) (a static Vercel site, kept outside this repository), linked as "Code signing policy" from the home page and from the itch.io page. SignPath requires on it: the line "Free code signing provided by SignPath.io, certificate by SignPath Foundation"; the team roles with their members (committers and reviewers, approvers); and a privacy statement ("This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it." The game only connects to the Host a player chooses). Update the roles there when the team changes.
+2. **Apply** at [signpath.org/apply](https://signpath.org/apply) with the repository, the itch.io page and the code signing policy page.
+3. When approved, in SignPath:
+   - install the SignPath GitHub App on the repository, and add the predefined **GitHub.com** trusted build system to the organization;
+   - create the project `leaping-tiger`, link it to the GitHub.com build system and this repository;
+   - add the artifact configuration `windows-zip`:
+     ```xml
+     <?xml version="1.0" encoding="utf-8"?>
+     <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+       <zip-file>
+         <pe-file path="LeapingTiger.exe" product-name="Leaping Tiger">
+           <authenticode-sign/>
+         </pe-file>
+       </zip-file>
+     </artifact-configuration>
+     ```
+   - use the signing policy `release-signing` (manual approval);
+   - create a CI user with an API token, with Submitter rights on that policy.
+4. In GitHub: Settings > Secrets and variables > Actions, add the secret `SIGNPATH_API_TOKEN` and the variable `SIGNPATH_ORGANIZATION_ID`. Other slugs default to the names above; set `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG` or `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` if yours differ.
+
+For every release, push the tag (it must be `v` plus `config/version`, or the workflow stops), open the signing request in SignPath (the workflow log links it) and approve it. The signed zip is attached to the GitHub release.
+
+**Upload the signed build, not a local one.** `tools/release/build.sh` on your machine makes an unsigned `.exe`; pushing that to itch.io would replace the signed one. Put the signed build in the folder `itch_push.sh` uploads, then push only that channel:
+
+```sh
+VERSION=0.2.1   # the release
+rm -rf "build/release/$VERSION/windows" && mkdir -p "build/release/$VERSION/windows"
+gh release download "v$VERSION" -R mendik3/leaping-tiger -p "LeapingTiger-$VERSION-windows.zip" -O /tmp/lt-windows.zip
+unzip -q /tmp/lt-windows.zip -d "build/release/$VERSION/windows"
+ITCH_TARGET=mendik3/leaping-tiger tools/release/itch_push.sh windows
+```
+
+For the other channels, build those targets locally (`tools/release/build.sh macos linux server`), not `windows`.
+
+The `.exe` carries its product name, company and version (`application/product_name`, `application/company_name` in the Windows preset; the version is `config/version`), which SignPath checks.
+
 ### Uploading to itch.io
 
 Once, by hand:
@@ -79,7 +123,7 @@ ITCH_TARGET=yourname/leaping-tiger tools/release/itch_push.sh             # asks
 ITCH_TARGET=yourname/leaping-tiger tools/release/itch_push.sh macos       # one build only
 ```
 
-It pushes each build folder to its channel with the version from `project.godot`. butler uploads only what changed since the last push. On the project's Edit page, tick the right platform for each upload the first time and mark `linux-server` as "Other" or hide it if you would rather not offer it.
+It pushes each build folder to its channel with the version from `project.godot`. For a signed Windows release, first put the CI-signed build in the `windows` folder (see Signed Windows builds), or leave `windows` out. butler uploads only what changed since the last push. On the project's Edit page, tick the right platform for each upload the first time and mark `linux-server` as "Other" or hide it if you would rather not offer it.
 
 ### Known limits of these builds
 
@@ -155,6 +199,6 @@ Kung fu animals knock each other off floating arenas. A fast online party brawle
 > - **Windows:** if SmartScreen appears, choose More info > Run anyway.
 > - **Linux:** make the file executable (`chmod +x LeapingTiger.x86_64`) and run it.
 >
-> Made by the Leaping Tiger friends.
+> Made by the Leaping Tiger friends. [Code signing policy](https://leapingtiger.koretz.space/code-signing): free code signing provided by SignPath.io, certificate by SignPath Foundation.
 
 **Before publishing:** read the feature list against the version you upload and remove any line that is not true of it. Keep the AI-voice line, and answer yes to itch.io's AI generation disclosure (Edit game page, for the audio): the spoken lines are made with gpt-audio (see [audio.md](audio.md#voice)). Training and the tutorial are left out because they are not in the game yet. Gamepads work (controls are rebindable in Settings > Controls); add a line for them if you like. Add screenshots and the trailer (`tools/trailer/`).

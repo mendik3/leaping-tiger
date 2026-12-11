@@ -1,0 +1,119 @@
+# Builds the Windows game and has SignPath Foundation sign it (free code signing
+# for open-source projects). Runs on a v* tag and by hand (Actions > Windows
+# release > Run workflow). Until SignPath is set up (no SIGNPATH_API_TOKEN secret)
+# it uploads the unsigned build only. Setup: docs/release.md, "Signed Windows builds".
+#
+# SignPath checks that every job up to the signing request ran on a GitHub-hosted
+# runner from this repository's source, and an Approver confirms each request in
+# SignPath before the signature is made.
+name: Windows release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # attaching the zip to the GitHub release on a tag
+  actions: read    # SignPath reads the uploaded artifact
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SIGNPATH_ENABLED: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot
+        run: |
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          echo "GODOT=/tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Cache export templates
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-templates-${{ env.GODOT_VERSION }}-linux
+
+      - name: Install export templates
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/templates.tpz -d /tmp/templates
+          mkdir -p ~/.local/share/godot/export_templates
+          mv /tmp/templates/templates "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+
+      - name: Rule tests
+        run: |
+          "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
+          "$GODOT" --headless --path . --script res://tests/test_rules.gd
+
+      - name: Build
+        run: |
+          VERSION=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match config/version $VERSION in project.godot"; exit 1
+          fi
+          tools/release/build.sh windows
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # The artifact is a zip holding LeapingTiger.exe and VERSION.txt; the
+      # SignPath artifact configuration signs the .exe inside it.
+      - name: Upload unsigned build
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeapingTiger-${{ env.VERSION }}-windows-unsigned
+          path: build/release/${{ env.VERSION }}/windows/
+          if-no-files-found: error
+
+      - name: Sign with SignPath
+        if: env.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'leaping-tiger' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'windows-zip' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600  # an Approver confirms each request by hand
+          output-artifact-directory: build/release/${{ env.VERSION }}/windows-signed
+
+      - name: Check the signature and zip the signed build
+        if: env.SIGNPATH_ENABLED == 'true'
+        run: |
+          DIR="build/release/$VERSION/windows-signed"
+          sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode >/dev/null
+          # The signer must be SignPath Foundation. Full chain verification depends on
+          # the runner's CA bundle having the code-signing root, so it only warns.
+          osslsigncode verify -in "$DIR/LeapingTiger.exe" > /tmp/verify.txt 2>&1 || true
+          cat /tmp/verify.txt
+          grep -q "SignPath Foundation" /tmp/verify.txt || { echo "::error::LeapingTiger.exe is not signed by SignPath Foundation"; exit 1; }
+          grep -q "Signature verification: ok" /tmp/verify.txt || echo "::warning::Signer is SignPath Foundation, but the chain did not verify against the runner's CA bundle"
+          rm -f "build/release/$VERSION/LeapingTiger-$VERSION-windows.zip"
+          (cd "$DIR" && zip -q -r -y "../LeapingTiger-$VERSION-windows.zip" .)
+
+      - name: Upload signed build
+        if: env.SIGNPATH_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeapingTiger-${{ env.VERSION }}-windows
+          path: build/release/${{ env.VERSION }}/LeapingTiger-${{ env.VERSION }}-windows.zip
+          if-no-files-found: error
+
+      - name: Attach to the GitHub release
+        if: env.SIGNPATH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" "build/release/$VERSION/LeapingTiger-$VERSION-windows.zip" --clobber
