@@ -8,7 +8,7 @@ One Godot project gives four builds (presets in `export_presets.cfg`):
 
 | Build | Preset | itch.io channel | What it is |
 |---|---|---|---|
-| `macos` | macOS | `mac` | `Leaping Tiger.app`, universal (Apple silicon and Intel), ad-hoc signed |
+| `macos` | macOS | `mac` | `Leaping Tiger.app`, universal (Apple silicon and Intel), Developer ID signed when `MACOS_SIGN_IDENTITY` is set (and notarized when notary credentials are too), ad-hoc signed otherwise |
 | `windows` | Windows | `windows` | `LeapingTiger.exe` (64-bit) |
 | `linux` | Linux | `linux` | `LeapingTiger.x86_64` (64-bit) |
 | `server` | Linux Server | `linux-server` | `LeapingTigerServer.x86_64` (the same game, exported with the `dedicated_server` feature and always started `--headless`) and `start_server.sh` |
@@ -56,6 +56,42 @@ mv /tmp/godot_templates/templates "$HOME/Library/Application Support/Godot/expor
 
 The templates must match the editor's version exactly.
 
+### Signed macOS builds
+
+With an Apple Developer ID, `build.sh` signs the app with it, notarizes it with Apple and staples the ticket (`tools/release/sign_macos.sh`), so players open it without the "unidentified developer" warning.
+
+**On your Mac** (the Developer ID Application certificate in your login keychain), once:
+
+```sh
+xcrun notarytool store-credentials leaping-tiger --apple-id you@example.com --team-id TEAMID
+# asks for an app-specific password from account.apple.com
+```
+
+then for every release:
+
+```sh
+MACOS_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=leaping-tiger tools/release/build.sh macos
+```
+
+`NOTARIZE=0` signs without notarizing (quick check). `security find-identity -v -p codesigning` lists your identities; if several have the same name, pass the SHA-1 hash of the newest one instead.
+
+**In CI**: `.github/workflows/macos-release.yml` runs on every `v*` tag and by hand (Actions > macOS release > Run workflow). It runs the rule tests, builds, signs, notarizes, runs the smoke test with the exported app, uploads the zip as a workflow artifact and, on a tag, attaches it to the GitHub release. It needs these repository secrets (Settings > Secrets and variables > Actions):
+
+| Secret | What it is |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | The Developer ID Application certificate with its private key, exported as `.p12` and base64-encoded |
+| `MACOS_CERTIFICATE_PASSWORD` | The password chosen when exporting the `.p12` |
+| `NOTARY_KEY_ID` | Key ID of an App Store Connect API key |
+| `NOTARY_ISSUER_ID` | Issuer ID shown above the API keys list |
+| `NOTARY_KEY_P8` | Contents of the key's `AuthKey_<KEYID>.p8` file |
+
+To make them:
+
+1. **Certificate**: in Keychain Access > login > My Certificates, right-click "Developer ID Application: …" (the one with the latest expiry) > Export > `.p12` with a password. Then `base64 -i cert.p12 | gh secret set MACOS_CERTIFICATE_P12` and `gh secret set MACOS_CERTIFICATE_PASSWORD`. Delete `cert.p12` afterwards.
+2. **API key**: [App Store Connect > Users and Access > Integrations > App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api) > Team Keys > generate a key with the Developer role. Download the `.p8` (only possible once), then `gh secret set NOTARY_KEY_ID`, `gh secret set NOTARY_ISSUER_ID` and `gh secret set NOTARY_KEY_P8 < AuthKey_KEYID.p8`.
+
+Setting secrets needs admin rights on the GitHub repository.
+
 ### The app icon
 
 `assets/icons/app_icon.png` (the logo emblem on a paper tile) is the macOS and Windows icon. It is made from `assets/icons/logo_emblem.svg`; after changing the emblem, run:
@@ -83,7 +119,7 @@ It pushes each build folder to its channel with the version from `project.godot`
 
 ### Known limits of these builds
 
-- **macOS: not notarized.** The app is ad-hoc signed, so a Mac that downloaded it in a browser refuses to open it at first. The player opens it once, then allows it in System Settings > Privacy & Security > Open Anyway (or runs `xattr -dr com.apple.quarantine "Leaping Tiger.app"`). Installing through the itch.io app avoids this. To remove the warning, join the Apple Developer Program and turn on notarization in the macOS preset.
+- **macOS without a Developer ID** (no `MACOS_SIGN_IDENTITY`): the app is only ad-hoc signed, so a Mac that downloaded it in a browser refuses to open it at first. The player opens it once, then allows it in System Settings > Privacy & Security > Open Anyway (or runs `xattr -dr com.apple.quarantine "Leaping Tiger.app"`). Signed and notarized builds (see Signed macOS builds) open normally.
 - **Windows: not signed.** SmartScreen shows "Windows protected your PC"; the player picks More info > Run anyway.
 - **macOS bundle identifier** is `games.leapingtiger.game` (macOS preset, `application/bundle_identifier`). Change it to a domain you own before the first public release; changing it later moves where macOS keeps the app's permissions.
 - **Linux** builds are x86_64 only. A VPS on ARM needs `binary_format/architecture="arm64"` in the Linux Server preset.
