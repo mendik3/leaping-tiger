@@ -22,7 +22,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
-- **Tempos:** see the [Music](#music) table (72-140 BPM; the Boss Rush music 144 BPM for the Giant Boar, 160 BPM for the Giant AI).
+- **Tempos:** see the [Music](#music) table (72-140 BPM; the Boss Rush music 144 BPM for the Giant Boar, 6/8 at dotted quarter 72 for the Giant Octopus, 160 BPM for the Giant AI).
 
 ## Music
 
@@ -75,7 +75,7 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `volcano_rim_sd.ogg` | war | -15.8 LUFS, -3.1 dBFS |
 | `lantern_raft_sd.ogg` | drive | -16.5 LUFS, -2.8 dBFS |
 
-Total: 27 files, 23.2 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB).
+Total: 29 files, 25.0 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB, the Giant Octopus's two 1.8 MB). That is the folder's budget: the next Bosses' music needs room made for it (shorter loops, or a lower Ogg quality for the layers).
 
 ### The Giant AI (Boss Rush)
 
@@ -114,6 +114,24 @@ The Giant Boar's fight uses the Giant AI's chip voices and kit (`make_music.py`,
 Analysis (decoded Ogg): no clipping, DC under 0.0001, exactly 2 940 000 samples, every bar sounding (bar RMS -19 to -14 dB, the quietest the stomp break), seam steps 0.05 and 0.14 against 0.18 and 0.17 typical (99.9th percentile) inside the files, 2-5 kHz 2.7 % of the energy, 41 % below 120 Hz (the AI phases 30-39 %).
 
 **Playback:** the Rage layer is a Sudden death layer by another name: `MusicPlayer.arena(track, layer_on)` already plays `boss_boar` and `boss_boar_sd` in lockstep and fades the layer in over 3 s. The Boss's `music` field is `boss_boar`; the client has to pass `sd or raging` (the Boar's snapshot `raging` flag) as `layer_on` so it rises when Old Bristle Rages.
+
+### Master Eight-Iron, the Giant Octopus (Boss Rush)
+
+Rung 2 of the ladder (`docs/boss-octopus.md`), in `make_music.py` (`boss_octopus`): **a sea shanty played by the chip-versus-band duo**, a smug, prim country-club waltz at sea. The console side is the Boar's and the AI's (square and 12.5 % pulse leads, triangle bass, racing console chords, the noise kit, bitcrushed gongs); the band side is a **squeezebox** (`reed`: a sheng played like an accordion, two free reeds 13 cents apart for the musette beating plus a soft reed an octave down, no vibrato, a slowly breathing bellows) with a low erhu, an **ocean drum** (`sea_drum`: beads rolled across a frame drum, one swell every 2 bars, kept under 2.4 kHz), **creaking timbers** (`creak`: stick-slip clicks speeding up and slowing down through a woody resonance), a small dry **wood block**, muyu, dagu and opera gongs.
+
+- **Key and tempo:** G shang (G A C D F) in **6/8 at dotted quarter = 72** (the script counts eighths, 216 a minute; a bar is 1.667 s = 73 500 samples). 40 bars = 240 eighths = **66.67 s** (2 940 000 samples), the Boar's length; a seamless loop like the others.
+- **The Tiger call** moved to G shang in a lilting 6/8, its top note trilled like a raised little finger: `G4:2 A4:1 C5:2 D5:1 | F5:3 D5:3 | C5:2 A4:1 G4:3` (eighths), the square playing it with a pulse echo a dotted quarter behind; the squeezebox answers in the empty bar with a fussy turn and trill (`D5 C5 A4 G4`); then the call a step lower and a polite run up to G5. In B the squeezebox plays it in augmentation as a prim waltz (`G4 A4 | C5 D5 | F5 D5 | C5 A4 G4`, dotted quarters); in the clash the call's head (`G4 A4 C5 D5`) climbs a step every two bars on the square, the squeezebox and erhu answering with its top (`F5 D5 C5`, shifted too).
+- **Form:** intro (1-4): the sea, a crushed gong, the oom-pah starting, a fussy practice swing (two noise-channel swishes, twice) and a "tsk tsk" on the pulse · A (5-12): the call on the square, the squeezebox answering and playing the "pah"s · B (13-20): the squeezebox's waltz over a low erhu, the console takes the "pah"s and tuts ("tut-tut", every other bar); at bars 13 and 17 a **heave**: a low dagu, the timbers groaning, a daluo, and a triangle sagging from G3 to D3 and back like the deck tilting · A' (21-28): a big gong and a guzheng glissando in, the low erhu an octave under the square, the pulse an octave above from bar 25 · the clash (29-36): chip and band trade bars, a xiaoluo CLANG on each band answer, 16th chip arps, a busier kit, a run up to D6 into a held G5 · break (37-40): the jig's quarter-eighth as tutti stabs (console chord, squeezebox, bass, kick and dagu), a dagu roll and a chip pickup back to the top.
+- **Throughout:** a waltz-jig oom-pah (chip bass on the 1st and 4th eighths, root then fifth; a squeezebox or console chord on the 3rd and 6th), the ocean drum, the wood block on the "pah"s.
+
+| File | Plays | Length | Loudness, peak | What it adds |
+|---|---|---|---|---|
+| `boss_octopus.ogg` | The Giant Octopus's stage (The Drifting Junk) | 40 bars of 6/8, 66.7 s | -14.1 LUFS, -1.8 dBFS | The fight loop above |
+| `boss_octopus_sd.ogg` | Layered on top in its Rage (below 30 % of its health), and in Sudden death | 40 bars of 6/8, 66.7 s | -15.4 LUFS alone, -2.2 dBFS | The politeness drops: a driving 6/8 gallop (chip kicks on every eighth, the dagu on the dotted beats, a tanggu da-dada-da), 16th hats, a running 16th chip arp two octaves up, the chip bass in driving eighths, choked bo on the "pah"s, and loud gongs: a chau gong every 4 bars (plain and bitcrushed in turn), a daluo two bars after each, a nao and a dagu roll per 4-bar phrase. Track + layer is 2.5 dB louder than the track |
+
+Analysis (decoded Ogg): exactly 2 940 000 samples each, no clipping in either file (raw track + layer sum would pass full scale, as for the Boar; the game mixes them in float at -8 dB), DC under 0.0001, every bar sounding (bar RMS -21 to -15 dB on the track, the quietest the intro; -19 to -15 dB on the layer), seam steps 0.003 and 0.020 against 0.16 and 0.12 typical (99.9th percentile) inside the files, 2-5 kHz 2.3 % of the track's energy (0.8 % of the layer's), 29 % of the track below 120 Hz (the layer 50 %).
+
+**Playback:** the same as the Boar's: `Rules.BOSSES["octopus"].music` should be `boss_octopus`, and `MusicPlayer.arena(track, sd or raging)` plays the layer in lockstep and fades it in over 3 s when it Rages. Not wired yet.
 
 ### Sudden death layers
 
