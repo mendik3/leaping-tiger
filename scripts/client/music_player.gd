@@ -308,6 +308,11 @@ func _has(track: String) -> bool:
 	return ResourceLoader.exists(DIR % track)
 
 
+## Whether this track's file exists (a Boss's own may not be made yet).
+func has_track(track: String) -> bool:
+	return _has(track)
+
+
 ## One of the Giant AI's fight loops (its phases, its desperation).
 func _on_ai_grid(track: String) -> bool:
 	return track.begins_with(AI_PHASE.trim_suffix("%d")) or track == AI_DESPERATION

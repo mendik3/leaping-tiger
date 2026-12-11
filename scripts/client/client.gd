@@ -706,8 +706,11 @@ func _on_snapshot(data: Dictionary) -> void:
 	# the Arena's track (the Giant AI's own per phase), its Sudden death layer
 	# The Sudden death layer doubles as a Boss's Rage layer (the boar's has one).
 	var boss: Array = data.get("boss", [])
-	var raging := boss.size() > 17 and String(boss[0]) == "boar" and bool(boss[17])
-	_music.arena(_music.track_for(String(Rules.boss_of_arena(arena_id).get("music", arena_id)), data),
+	var raging := boss.size() > 17 and String(boss[0]) in ["boar", "octopus"] and bool(boss[17])
+	var track := String(Rules.boss_of_arena(arena_id).get("music", arena_id))
+	if not _music.has_track(track):
+		track = String(Rules.boss_of_arena(arena_id).get("music_fallback", track))  # its own track not made yet
+	_music.arena(_music.track_for(track, data),
 		bool(data.get("sd", false)) or raging)
 	_hazard.apply_array(data.get("hz", []))
 	_hazard.apply_puddles(data.get("pd", PackedFloat32Array()))  # rain puddles: the own prediction slides too
@@ -774,13 +777,17 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			var raged_just_now := String(_boss_banner[1]) == "怒" and LookTime.now() - _boss_floor_at < BOSS_FLOOR_BANNER
 			if not raged_just_now:  # the Rage's banner stays up
 				_boss_floor_at = LookTime.now()
-				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" else ["THE RIM CRUMBLES", "崩"]
+				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" \
+					else (["PLANKS BREAK AWAY", "崩"] if _boss_kind(data) == "octopus" else ["THE RIM CRUMBLES", "崩"])
 			_sfx.play("sudden_death")
 			_shake = maxf(_shake, 0.35)
 		"boar_rage":
 			_boss_floor_at = LookTime.now()
 			_boss_banner = ["OLD BRISTLE IS ENRAGED", "怒"]
-		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit":
+		"octopus_rage":
+			_boss_floor_at = LookTime.now()
+			_boss_banner = ["MASTER EIGHT-IRON IS OUTRAGED", "怒"]
+		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit", "octopus_hit":
 			if bool(ev.get("smash", false)):
 				_smash_fx(int(ev["id"]), data)
 		"win":
@@ -1826,7 +1833,9 @@ func _frame_boss_fight() -> void:
 		if v.visible:
 			pts.append(Vector2(v.position.x, v.position.z))
 	var boss: Array = latest.get("boss", [])
-	if boss.size() >= 9:
+	if boss.size() >= 11 and String(boss[0]) == "octopus":
+		pts.append(Vector2(float(boss[9]), float(boss[10])))  # its head (pos is only where it was last struck)
+	elif boss.size() >= 9:
 		pts.append(Vector2(float(boss[1]), float(boss[2])))
 	if boss.size() >= 9 and String(boss[0]) == "ai":
 		# Its screen wall towers: frame a point behind its face too, so its eyes show.
@@ -2383,7 +2392,9 @@ func _queue_boss_shot(kind: String) -> void:
 		"ai_big_%d" % AiBoss.Pattern.ADS: [1.0, 2], "ai_part_break": [0.3, 3], "ai_power_out": [0.8, 2],
 		"ai_ads": [0.6, 3], "ai_ctrl_z": [0.05, 2], "ai_desperation": [1.5, 2], "ai_tiles": [1.4, 2],
 		"ai_tile_gone": [0.5, 2], "ai_firewall": [0.6, 2], "ai_unplug": [0.2, 3], "ai_channel": [0.8, 3],
-		"ai_shutdown": [1.6, 1], "ai_shutdown_late": [3.6, 1], "ai_restore": [0.6, 1]}
+		"ai_shutdown": [1.6, 1], "ai_shutdown_late": [3.6, 1], "ai_restore": [0.6, 1],
+		"octopus_practice": [0.7, 4], "octopus_swing": [0.12, 3], "octopus_clash": [0.3, 3], "octopus_heave": [0.6, 2],
+		"octopus_heave_pull": [1.5, 2], "octopus_ink": [0.4, 2], "octopus_stunned": [0.8, 2], "octopus_rage": [0.3, 1]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))

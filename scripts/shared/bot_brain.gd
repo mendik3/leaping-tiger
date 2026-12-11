@@ -73,6 +73,14 @@ var _golf_swing_held := false
 ## Against the Giant AI: what it plans for each shot coming at it (shot serial
 ## -> true to Parry it, false to get out of the way), decided once a shot.
 var _shot_plans: Dictionary = {}
+## Against the Giant Octopus: the swing (its number) this bot last planned
+## for, whether it goes for the Club clash, and its timing error (s).
+var _octo_swing: int = -1
+var _octo_clash: bool = false
+var _octo_err: float = 0.0
+## How far off a bot's Club clash timing is (a spread in s; skill: lower is
+## better). Rules.OCTOPUS_BOT_CLASH_ERROR by default.
+var clash_error: float = Rules.OCTOPUS_BOT_CLASH_ERROR
 
 
 func _init(seed_value: int = 0) -> void:
@@ -372,6 +380,10 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 	if ai != null:
 		_ai_fight(me, sim, ai, f)
 		return
+	var octo := b as OctopusBoss
+	if octo != null:
+		_octopus_fight(me, sim, octo, f)
+		return
 	var boar := b as BoarBoss
 	if boar == null or not b.is_in() or b.is_stunned() \
 			or (me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING):
@@ -422,6 +434,114 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 		f.move = to.normalized()
 	if p.length() > sim.arena_radius - EDGE_MARGIN * 2.0:
 		f.move = (f.move - p.normalized()).normalized()
+
+
+## Against the Giant Octopus (OctopusBoss): when a practice swing starts, a
+## bot near the swinging tentacle sometimes goes for the Club clash (charging
+## and releasing as the club lands, off by its own timing error); otherwise it
+## gets out of the arc, rolling aside if still in it at the last moment. In a
+## heave the team stands spread on the high side. Stunned, it hits the head;
+## otherwise it strikes a bare tentacle (to sever it), else chips at the
+## nearest armed one, and steps out of the ink.
+func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -> void:
+	if o.is_defeated():
+		return
+	var p := Vector2(me.pos.x, me.pos.z)
+	var r := me.stat("radius")
+	var free := me.state == Fighter.State.NORMAL or me.state == Fighter.State.CHARGING
+	var coming := not o.swings.is_empty() \
+		and (o.act == OctopusBoss.Act.PRACTICE or (o.act == OctopusBoss.Act.SWING and not o.landed))
+	if coming and free:
+		if _octo_swing != o.swing_no:
+			_octo_swing = o.swing_no
+			var k := o.swings[0]
+			_octo_clash = o.t_state[k] == OctopusBoss.Grip.ARMED and p.distance_to(o.tip(k)) < Rules.OCTOPUS_BOT_CLASH_RANGE \
+				and _rng.randf() < Rules.OCTOPUS_BOT_CLASH_CHANCE
+			_octo_err = _rng.randfn(0.0, clash_error)
+		if _octo_clash:
+			_octo_try_clash(me, o, f)
+			return
+		var out := _octo_out_of_arcs(p, r, o)
+		if out != Vector2.ZERO:
+			f.move = out
+			f.aim = out
+			if o.swing_clock() > -Rules.OCTOPUS_BOT_DODGE_LEAD and me.dodge_cooldown <= 0.0 and me.state == Fighter.State.NORMAL:
+				f.dodge = true
+			return
+	if free and not o.is_stunned() and (o.act == OctopusBoss.Act.HEAVE_WINDUP or o.heave_left > 0.0):
+		# Hold the deck: spread out on the high side.
+		var across := Vector2(-o.heave_dir.y, o.heave_dir.x)
+		var spot := -o.heave_dir * Rules.OCTOPUS_BOT_HIGH_SIDE + across * (float(posmod(me.id, 4)) - 1.5) * Rules.OCTOPUS_BOT_HIGH_SPACING
+		var to := spot - p
+		f.move = to.normalized() if to.length() > 0.4 else Vector2.ZERO
+		f.aim = -o.heave_dir
+		return
+	var at := _octo_strike_spot(o, p)
+	think(me, [{"pos": Vector3(at.x, 0.0, at.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+	if free and f.move != Vector2.ZERO and o.in_ink(p + f.move * 0.5, r * Rules.OCTOPUS_INK_FOOT):
+		f.move = Vector2(-f.move.y, f.move.x)  # round the rough, not through it
+
+
+## Where to strike the octopus from p: its head while Stunned, else the
+## nearest bare tentacle, else the nearest armed one.
+static func _octo_strike_spot(o: OctopusBoss, p: Vector2) -> Vector2:
+	if o.is_stunned() or _octo_all_gone(o):
+		var h := o.head_point()
+		return h + (p - h).normalized() * Rules.OCTOPUS_HEAD_RADIUS
+	var best := Vector2.INF
+	for want: int in [OctopusBoss.Grip.BARE, OctopusBoss.Grip.ARMED]:
+		for k in OctopusBoss.TENTACLES:
+			if o.t_state[k] != want:
+				continue
+			var q := Geometry2D.get_closest_point_to_segment(p, o.base(k), o.tip(k))
+			if q.distance_to(p) < best.distance_to(p):
+				best = q
+		if best != Vector2.INF:
+			return best
+	var h2 := o.head_point()
+	return h2 + (p - h2).normalized() * Rules.OCTOPUS_HEAD_RADIUS
+
+
+static func _octo_all_gone(o: OctopusBoss) -> bool:
+	for k in OctopusBoss.TENTACLES:
+		if o.t_state[k] != OctopusBoss.Grip.SEVERED:
+			return false
+	return true
+
+
+## The Club clash: stand just past the swinging tentacle's end, face it, and
+## charge so the Swing is released as its club lands (plus this bot's error).
+func _octo_try_clash(me: Fighter, o: OctopusBoss, f: InputFrame) -> void:
+	var tp := o.tip(o.swings[0])
+	var p := Vector2(me.pos.x, me.pos.z)
+	var spot := tp + o.sw_aim[0] * Rules.OCTOPUS_BOT_CLASH_STAND
+	var to := spot - p
+	f.aim = (tp - p).normalized()
+	var clock := o.swing_clock()
+	if clock < _octo_err - me.stat("charge_time") - 0.05:
+		f.move = to.normalized() if to.length() > 0.3 else Vector2.ZERO
+		return
+	f.move = to.normalized() if to.length() > 0.6 else Vector2.ZERO
+	f.swing = clock < _octo_err
+
+
+## Which way to step out of the octopus's swing arcs (a unit vector), or ZERO
+## if clear of them: aside, and away from the rail spot it swings from.
+static func _octo_out_of_arcs(p: Vector2, r: float, o: OctopusBoss) -> Vector2:
+	var out := Vector2.ZERO
+	for j in o.swings.size():
+		var k := o.swings[j]
+		var b := o.base(k)
+		var aim := o.sw_aim[j]
+		var reach := Rules.OCTOPUS_SWING_REACH if o.t_state[k] == OctopusBoss.Grip.ARMED else Rules.OCTOPUS_SLAP_REACH
+		if not Hazard.in_sweep(b, aim, p, r + Rules.OCTOPUS_BOT_ARC_CLEAR, reach, Rules.OCTOPUS_SWING_HALF_ARC_DEG, 0.0):
+			continue
+		var d := p - b
+		var side := Vector2(-aim.y, aim.x)
+		if side.dot(d) < 0.0:
+			side = -side
+		out += side + (d.normalized() if d.length() > 0.05 else aim) * 0.6
+	return out.normalized() if out != Vector2.ZERO else Vector2.ZERO
 
 
 ## Against the Giant AI (AiBoss): while its guard is down (Overheated, its

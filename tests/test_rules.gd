@@ -945,7 +945,7 @@ func test_hazard_launch_and_drain() -> void:
 func test_every_arena_view_builds() -> void:
 	print("every arena's view loads and builds")
 	var ids: Array = Rules.ARENAS.keys()
-	for b: String in Rules.BOSS_ORDER:
+	for b: String in Rules.BOSSES:
 		ids.append(String(Rules.BOSSES[b]["arena"]))  # the Bosses' own arenas too
 	for id: String in ids:
 		var view := ArenaView.make(id)
