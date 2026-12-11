@@ -7,6 +7,8 @@
 #   build/release/VERSION/{macos,windows,linux,server}/   what itch_push.sh uploads
 #   build/release/VERSION/LeapingTiger-VERSION-<target>.zip   the same, zipped
 # Needs `godot` 4.7.2 on PATH (or GODOT=/path/to/godot) and its export templates.
+# With MACOS_SIGN_IDENTITY set, the macOS app is signed with that Developer ID and
+# notarized (tools/release/sign_macos.sh); without it, it stays ad-hoc signed.
 # See docs/release.md.
 set -euo pipefail
 
@@ -74,6 +76,9 @@ for target in "${TARGETS[@]}"; do
       if command -v ditto >/dev/null; then ditto -x -k "$OUT/macos-export.zip" "$OUT/macos"
       else unzip -q "$OUT/macos-export.zip" -d "$OUT/macos"; fi
       rm -f "$OUT/macos-export.zip"
+      if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then  # Developer ID instead of ad-hoc
+        "$DIR/tools/release/sign_macos.sh" "$OUT/macos/Leaping Tiger.app"
+      fi
       ;;
     windows)
       echo "-- Windows (x86_64)"
