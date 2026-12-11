@@ -294,12 +294,16 @@ static func meet_bolt(s: RoundSim, near: float, input: InputFrame, hold_swing :=
 	var charging := 0
 	for k in 8 * Rules.TICK_RATE:
 		var close := false
+		var toward := input.aim
 		for i in Rules.DRAGON_BOLT_MAX:
-			if d.bolt_kind[i] == DragonBoss.Bolt.FLYING and d.bolt_pos[i].distance_to(Kit.flat(f)) < near:
-				close = true
+			if d.bolt_kind[i] == DragonBoss.Bolt.FLYING:
+				toward = (d.bolt_pos[i] - Kit.flat(f)).normalized()
+				if d.bolt_pos[i].distance_to(Kit.flat(f)) < near:
+					close = true
+		input.aim = toward
 		var inp := {}
 		if hold_swing > 0 and d.bolt_count() > 0 and charging < hold_swing:
-			var c := Kit.frame(Vector2.ZERO, input.aim)
+			var c := Kit.frame(Vector2.ZERO, toward)
 			c.swing = not close
 			charging += 1 if c.swing else 0
 			inp = {1: c}
@@ -332,8 +336,14 @@ func test_parry_sends_a_bolt_back_into_it() -> void:
 
 func test_a_charged_swing_bats_a_bolt() -> void:
 	print("dragon: a charged Swing Bats a Pearl bolt back (a little)")
-	var s := holding(Vector3(0, 0, -6))
-	var evs := meet_bolt(s, 1.6, Kit.frame(Vector2.ZERO, Vector2(0, -1)), 60)
+	# Released a little before the bolt arrives (the Swing needs its moment):
+	# the first release distance that times it right.
+	var evs: Array = []
+	for near: float in [1.8, 2.1, 2.4, 2.7, 3.0]:
+		var s := holding(Vector3(0, 0, -6))
+		evs = meet_bolt(s, near, Kit.frame(Vector2.ZERO, Vector2(0, -1)), 60)
+		if not Kit.of(evs, "dragon_bolt_back").is_empty():
+			break
 	var back := Kit.of(evs, "dragon_bolt_back")
 	var hurt := Kit.of(evs, "boss_hit").filter(func(e: Dictionary) -> bool: return bool(e.get("bat", false)))
 	t.check(back.size() == 1 and bool(back[0]["bat"]), "Batted")

@@ -1483,16 +1483,20 @@ const DRAGON_WHISKER_SPREAD := 1.0
 const DRAGON_WHISKER_RADIUS := 0.5
 const DRAGON_WHISKER_LANE_MULT := 1.5
 const DRAGON_WHISKER_SPEED_MULT := 0.75
-## Holding the Pearl: it hovers with its head DRAGON_HOLD_OUT m past the rim,
-## its claw DRAGON_CLAW_REACH m in from its head at DRAGON_CLAW_Y m, and fires
+## Holding the Pearl: it glides round just inside the rim, its head
+## DRAGON_HOLD_IN m in from it and its body along the rim, the Pearl in its
+## fore claw DRAGON_CLAW_BACK m behind its head (the model's claw_pearl, on
+## seg_02), held out DRAGON_CLAW_SIDE m toward the centre, at DRAGON_CLAW_Y m,
+## where a strike from the floor reaches it. It fires
 ## Pearl bolts every DRAGON_HOLD_REST s, gliding DRAGON_HOLD_STEP rad round the
 ## rim between volleys. A strike on the claw counts toward its grip; once
 ## DRAGON_CLAW_GRIP is dealt the Pearl pops out of the claw, inward at
 ## DRAGON_CLAW_KNOCK m/s (its lift DRAGON_CLAW_KNOCK_LIFT), and it Sulks for
 ## DRAGON_SULK_TIME. After DRAGON_HOLD_TIME it drops it itself, to show off
 ## (DRAGON_SHOW_OFF_TIME, laughing), somewhere DRAGON_SHOW_OFF_IN m inside the rim.
-const DRAGON_HOLD_OUT := 1.5
-const DRAGON_CLAW_REACH := 2.6
+const DRAGON_HOLD_IN := 2.2
+const DRAGON_CLAW_BACK := 2.5
+const DRAGON_CLAW_SIDE := 1.2
 const DRAGON_CLAW_Y := 0.8
 const DRAGON_CLAW_RADIUS := 0.8
 const DRAGON_HOLD_REST := 1.4
@@ -1524,7 +1528,7 @@ const DRAGON_BOLT_BACK_DAMAGE := 14.0
 const DRAGON_BAT_CHARGE := 0.35
 const DRAGON_BOLT_BAT_DAMAGE := 5.0
 const DRAGON_BOLT_DRAIN := 14.0
-const DRAGON_BOLT_KNOCK := 6.0
+const DRAGON_BOLT_KNOCK := 5.0
 const DRAGON_BOLT_LIFT := 0.3
 ## A fighter higher than this is above its bolts, lanes, tail and fire.
 const DRAGON_TOUCH_HEIGHT := 0.6

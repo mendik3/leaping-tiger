@@ -45,6 +45,8 @@ var _head: Node3D
 var _whiskers: Array[Node3D] = []
 var _pearl: Node3D
 var _pearl_mat: StandardMaterial3D
+var _pearl_body: Node3D = null    ## dragon_pearl.glb's pearl and its glitch variant
+var _pearl_glitch: Node3D = null
 var _bolts: Array[MeshInstance3D] = []
 var _glb := false
 var _glb_root: Node3D = null
@@ -182,6 +184,8 @@ func _build_pearl() -> void:
 			var inst := ps.instantiate() as Node3D
 			if inst != null:
 				_pearl.add_child(inst)
+				_pearl_body = inst.find_child("pearl_body", true, false) as Node3D
+				_pearl_glitch = inst.find_child("glitch", true, false) as Node3D
 				loaded = true
 	if not loaded:
 		ModelKit.part(_pearl, ModelKit.sphere(Rules.GONG_BALL_RADIUS), _pearl_mat, Vector3.ZERO)
@@ -212,7 +216,10 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	var face := Vector2(float(a[3]), float(a[4])).slerp(Vector2(float(b[3]), float(b[4])), t)
 	var pts := _body_points(a[18] as PackedFloat32Array, b[18] as PackedFloat32Array, t)
 	var fade := clampf(1.0 - (act_time - 1.0) / 2.5, 0.0, 1.0) if act == DragonBoss.Act.DEFEATED else 1.0
-	_place_body(head, face, pts, act, act_time, fade)
+	if _glb:
+		_lay_glb(head, face, pts, act, act_time, fade)
+	else:
+		_place_body(head, face, pts, act, act_time, fade)
 	_place_pearl(a, b, t, s)
 	_place_bolts(s[23] as PackedFloat32Array)
 	_play_dragon(act)
@@ -285,6 +292,49 @@ func _place_body(head: Vector3, face: Vector2, pts: Array[Vector3], act: int, ac
 	_head.visible = fade > 0.02
 
 
+## The model laid along the sim's path (docs: the model's NOTES): its head
+## node's origin (the neck, on the back's top line) at the sim's head, and
+## seg_i at arc length (i + 0.5) m behind it, -Z toward the head, the path at
+## y = 0 when it lies as a bridge. The lift-off ripple, the Defeated fade and
+## a gentle flying sway are the client's.
+func _lay_glb(head: Vector3, face: Vector2, pts: Array[Vector3], act: int, act_time: float, fade: float) -> void:
+	var lying := act == DragonBoss.Act.CRASH or act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.LIFTOFF_WARN
+	var path: Array[Vector3] = [head]
+	path.append_array(pts)
+	if lying:
+		for i in path.size():
+			path[i].y = 0.0
+	var fwd := Vector3(face.x, 0.0, face.y)
+	var n := _segs.size()
+	var j := 0
+	var walked := 0.0
+	for i in n:
+		var want := (float(i) + 0.5) * Rules.DRAGON_MODEL_SCALE
+		while j < path.size() - 2 and walked + path[j].distance_to(path[j + 1]) < want:
+			walked += path[j].distance_to(path[j + 1])
+			j += 1
+		var a := path[mini(j, path.size() - 1)]
+		var b := path[mini(j + 1, path.size() - 1)]
+		var seg_len := a.distance_to(b)
+		var along := (b - a) / seg_len if seg_len > 0.001 else -fwd.normalized()
+		var p := a + along * (want - walked)  # past the path's end it carries straight on
+		if not lying and act != DragonBoss.Act.DEFEATED:
+			p.y += 0.3 * sin(_time * 3.0 - float(i) * 0.6)
+		elif act == DragonBoss.Act.LIFTOFF_WARN:
+			var k := act_time / Rules.DRAGON_LIFTOFF_WARN
+			p.y += 0.3 * exp(-pow((1.0 - float(i) / float(n)) - k, 2.0) * 60.0)
+		var seg := _segs[i]
+		seg.global_position = p
+		var to_head := -along
+		if to_head.length_squared() > 0.0001:
+			seg.global_basis = Basis.looking_at(to_head, Vector3.UP).scaled(Vector3.ONE * Rules.DRAGON_MODEL_SCALE * maxf(0.02, fade))
+	# The head last, in case the model hangs it on a segment.
+	_head.global_position = path[0]
+	if fwd.length_squared() > 0.001:
+		_head.global_basis = Basis.looking_at(fwd, Vector3.UP).scaled(Vector3.ONE * Rules.DRAGON_MODEL_SCALE * maxf(0.02, fade))
+	_glb_root.visible = fade > 0.02
+
+
 func _place_pearl(a: Array, b: Array, t: float, s: Array) -> void:
 	var at := Vector3(lerpf(float(a[13]), float(b[13]), t), lerpf(float(a[14]), float(b[14]), t), lerpf(float(a[15]), float(b[15]), t))
 	_pearl.global_position = at + Vector3(0, Rules.GONG_BALL_RADIUS, 0)
@@ -292,6 +342,10 @@ func _place_pearl(a: Array, b: Array, t: float, s: Array) -> void:
 	var glitch := float(s[25]) > 0.0 and fmod(_time * 23.0, 1.0) < 0.6
 	_pearl_mat.albedo_color = GLITCH_COL if glitch else PEARL_COL
 	_pearl_mat.emission = GLITCH_COL if glitch else Color(1.0, 0.85, 0.95)
+	if _pearl_glitch != null and _pearl_body != null:
+		# The model's glitch variant: a terminal-green ball of glyphs.
+		_pearl_glitch.visible = glitch
+		_pearl_body.visible = not glitch
 	# Whiskers hide as they break.
 	var wh: PackedFloat32Array = s[20]
 	for k in mini(2, _whiskers.size()):

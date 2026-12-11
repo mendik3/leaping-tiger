@@ -199,9 +199,26 @@ func whisker_point(k: int) -> Vector2:
 	return head + heading * Rules.DRAGON_HEAD_RADIUS * 0.6 + side * Rules.DRAGON_WHISKER_SPREAD
 
 
-## Its claw (holding the Pearl): in from its head, over the floor.
+## Its fore claw (holding the Pearl): DRAGON_CLAW_BACK m behind its head
+## along its body, held out DRAGON_CLAW_SIDE m to the side nearer the
+## arena's centre (so it shows from above, clear of its body).
 func claw_point() -> Vector2:
-	return head + heading * Rules.DRAGON_CLAW_REACH
+	var left := Rules.DRAGON_CLAW_BACK
+	var a := head
+	var on := head - heading * Rules.DRAGON_CLAW_BACK
+	var along := heading
+	for i in body.size():
+		var step := a.distance_to(body[i])
+		if step >= left and step > 0.0001:
+			on = a + (body[i] - a) * (left / step)
+			along = (a - body[i]) / step
+			break
+		left -= step
+		a = body[i]
+	var side := Vector2(-along.y, along.x)
+	if side.dot(-on) < 0.0:
+		side = -side
+	return on + side * Rules.DRAGON_CLAW_SIDE
 
 
 func grip_max() -> float:
@@ -742,11 +759,11 @@ func _start_hold() -> void:
 	_set_act(Act.HOLD, Rules.DRAGON_HOLD_REST)
 
 
-## Hovers at its spot past the rim, facing in, the claw over the floor.
+## Hovers at its spot just inside the rim, its body trailing round the rim
+## the way it came, the claw over the floor.
 func _hover_hold(sim: RoundSim) -> void:
-	var goal := Vector2.from_angle(hold_ang) * (sim.arena_radius + Rules.DRAGON_HOLD_OUT)
+	var goal := Vector2.from_angle(hold_ang) * maxf(1.0, sim.arena_radius - Rules.DRAGON_HOLD_IN)
 	_fly_to(goal, Rules.DRAGON_FLY_SPEED, Rules.DRAGON_HOLD_ALT)
-	heading = -head.normalized() if head.length() > 0.5 else heading  # it sidles round, facing in
 
 
 func _hold(sim: RoundSim) -> void:
