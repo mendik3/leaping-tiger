@@ -128,6 +128,7 @@ Kung fu animals knock each other off floating arenas. A fast online party brawle
 > - **Sudden death**: when a round runs long, the arena shrinks.
 > - An original soundtrack in a Chinese pentatonic style, one track per arena.
 > - The referee's and the Giant AI's voices are AI-generated (OpenAI gpt-audio); everything else you hear is synthesised in code.
+> - The fighters and arenas you play with are built in code. The fighter portraits and arena pictures in the menus, and this page's cover and key art, are AI-generated (Google Nano Banana 3) from renders of the game's own models.
 >
 > **Controls** (keyboard and mouse)
 >
@@ -157,4 +158,4 @@ Kung fu animals knock each other off floating arenas. A fast online party brawle
 >
 > Made by the Leaping Tiger friends.
 
-**Before publishing:** read the feature list against the version you upload and remove any line that is not true of it. Keep the AI-voice line, and answer yes to itch.io's AI generation disclosure (Edit game page, for the audio): the spoken lines are made with gpt-audio (see [audio.md](audio.md#voice)). Training and the tutorial are left out because they are not in the game yet. Gamepads work (controls are rebindable in Settings > Controls); add a line for them if you like. Add screenshots and the trailer (`tools/trailer/`).
+**Before publishing:** read the feature list against the version you upload and remove any line that is not true of it. Keep the AI-voice and AI-art lines, and answer yes to itch.io's AI generation disclosure (Edit game page) for both graphics and audio: the spoken lines are made with gpt-audio (see [audio.md](audio.md#voice)), the menu portraits, Arena splashes and the page art with Nano Banana 3 ([ADR 0018](adr/0018-menu-and-promo-art-through-openrouter.md)). **Page art:** `tools/art/promo/itch_cover.jpg` (630 x 500) is the cover image, `key_art.jpg` (1920 x 1080, logo top left) the banner or first screenshot, `capsule.jpg` (616 x 353) for anywhere a wide capsule is asked for; the `_clean` versions have no logo. Remake them with `python3 tools/art/make_images.py`. Training and the tutorial are left out because they are not in the game yet. Gamepads work (controls are rebindable in Settings > Controls); add a line for them if you like. Add screenshots and the trailer (`tools/trailer/`).

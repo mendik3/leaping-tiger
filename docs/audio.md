@@ -1,6 +1,6 @@
 # Leaping Tiger audio
 
-All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's call and LAO-9000's Speech and Taunts) are AI-generated, read by OpenAI gpt-audio and kept in a cache (see [Voice](#voice)). Regenerate everything with:
+All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's call and LAO-9000's Speech and Taunts) are AI-generated, read by OpenAI gpt-audio and kept in a cache (see [Voice](#voice)). From now on all voice acting, fighter calls and cries included, is generated through OpenRouter ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)). Regenerate everything with:
 
 ```sh
 /usr/bin/python3 tools/audio/make_music.py   # the soundtrack; needs soundfile (Ogg) too, see Music
@@ -379,6 +379,8 @@ Rendered by `tools/audio/make_voice.py` to `assets/audio/voice/` (16-bit, 44.1 k
 
 The spoken lines (the referee's call and every LAO-9000 line) are **AI-generated**: read by **OpenAI gpt-audio** (`openai/gpt-audio`) through **OpenRouter**, then shaped in numpy like everything else.
 
+**All voice acting goes through this engine** ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)): any new spoken line or character, and any fighter call, cry or grunt added or redone, is a cached OpenRouter take shaped in numpy. No macOS `say`, other local text-to-speech or other speech service. Another audio model on OpenRouter may replace gpt-audio if it performs better and its output terms allow release.
+
 - **One take per line, cached:** each line is fetched once as a dry *take* (24 kHz mono WAV) and kept in `tools/audio/voice_takes/`, with an entry in its `manifest.json`: the text, model, voice, the full context sent, the transcript the model returned, how well it matched, the date, and its stage (`dry`, or `referee chain` for the one finished shout below). The file name is a hash of model, voice, context and text, so later renders read the cache and need **no network and no key**, on any system; changing a line's text, voice or context makes the script fetch it again. The folder has a `.gdignore`, so Godot does not import the takes.
 - **Fetching:** a take missing from the cache is fetched when a clip needs it; set `OPENROUTER_API_KEY` in the environment (never in a file). To fetch a line again (a bad take, or for another reading), run `OPENROUTER_API_KEY=... python3 tools/audio/make_voice.py --refetch NAME` (a clip name, or `ai` for all of LAO-9000). Commit the new take, `manifest.json` and the WAV together.
 - **The request:** audio output needs `"stream": true`; the script asks for `{"voice": ..., "format": "pcm16"}` and gathers the base64 PCM and the transcript from the stream. The system message tells the model it is a text-to-speech engine that reads every user message word for word and never answers it, then gives the game, the character and the moment; the user message is the line alone. (Wrapped in `<script>` tags inside a longer prompt, the model sometimes read the tags aloud; without that framing it answers lines instead of reading them.) `openai/gpt-audio-mini` paraphrases, so it is not used.
@@ -403,7 +405,7 @@ The spoken lines (the referee's call and every LAO-9000 line) are **AI-generated
 
 ### Fighter sounds
 
-Pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and squeaks, flutter for growls and roars), filtered noise for snorts and breath, an additive brass voice for the elephant, and short percussive layers for the move. Pitch follows the archetype: Heavy calls sit about 80-200 Hz, Medium about 230-540 Hz (the unicorn's diva whinny is the highest), Light about 590-2900 Hz.
+The sounds below predate [ADR 0017](adr/0017-voice-acting-through-openrouter.md); a call or cry added or redone from now on starts as an OpenRouter take (see [Speech engine](#speech-engine)), with the move's layers still synthesised. These are pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and squeaks, flutter for growls and roars), filtered noise for snorts and breath, an additive brass voice for the elephant, and short percussive layers for the move. Pitch follows the archetype: Heavy calls sit about 80-200 Hz, Medium about 230-540 Hz (the unicorn's diva whinny is the highest), Light about 590-2900 Hz.
 
 Two files per animal; both are mono and positional (play them at the Fighter):
 

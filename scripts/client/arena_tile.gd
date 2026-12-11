@@ -1,7 +1,9 @@
 class_name ArenaTile
 extends PanelContainer
-## One choice in the Arena picker's grid (glossary: Arena): its round logo
-## with the seal, its name in a pill that turns lacquer red when chosen, and
+## One choice in the Arena picker's grid (glossary: Arena): its splash (from
+## assets/art/arenas/, AI-made from the game's own render of it, ADR 0018) with
+## its round logo and seal set over the splash's corner, or the logo alone where
+## there is no splash (Random), its name in a pill that turns lacquer red when chosen, and
 ## one line about its Hazard. Styled like the fighter cards (FighterCard):
 ## warm on hover, glowing with a lacquer border when chosen. Client only.
 ## Emits `chosen` when clicked.
@@ -10,9 +12,15 @@ signal chosen(arena_id: String)
 
 const LOGO := 96
 const WIDTH := 172
+const SPLASHES := "res://assets/art/arenas/%s.jpg"
+const SPLASH := Vector2(156, 88)  ## the splash's size on the tile (16:9)
+const SPLASH_LOGO := 50  ## the logo's size over a splash's lower left corner
+const SPLASH_DROP := 12  ## how far that logo hangs below the splash
 
 var arena_id: String = ""
 var _emblem: ArenaEmblem
+var _splash: Texture2D
+var _header: Control
 var _name_pill: PanelContainer
 var _name_label: Label
 var _selected: bool = false
@@ -33,9 +41,25 @@ func setup(id: String) -> void:
 	add_child(box)
 	_emblem = ArenaEmblem.new()
 	_emblem.arena_id = id
-	_emblem.custom_minimum_size = Vector2(LOGO, LOGO)
-	_emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(_emblem)
+	if ResourceLoader.exists(SPLASHES % id):
+		_splash = load(SPLASHES % id) as Texture2D
+	if _splash != null:
+		# The splash on top, the logo (no seal: too small) over its lower left corner.
+		_header = Control.new()
+		_header.custom_minimum_size = Vector2(SPLASH.x, SPLASH.y + SPLASH_DROP)
+		_header.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_header.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_header.draw.connect(_draw_splash)
+		box.add_child(_header)
+		_emblem.seal = false
+		_emblem.size = Vector2(SPLASH_LOGO, SPLASH_LOGO)
+		_emblem.position = Vector2(-6, SPLASH.y + SPLASH_DROP - SPLASH_LOGO)
+		_header.add_child(_emblem)
+	else:
+		_emblem.custom_minimum_size = Vector2(LOGO, LOGO)
+		_emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(_emblem)
 	_name_pill = PanelContainer.new()
 	_name_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -82,6 +106,23 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(_glow, target):
 		_glow = move_toward(_glow, target, delta * 5.0)
 		_emblem.glow = _glow
+		if _header != null:
+			_header.queue_redraw()
+
+
+## The splash, rounded, brightening a touch while hovered or chosen, with a thin
+## paper edge (gold when lit).
+func _draw_splash() -> void:
+	var rect := Rect2(Vector2.ZERO, SPLASH)
+	UiStyle.draw_texture_rounded(_header, _splash, rect, 14.0, Color(1, 1, 1).lerp(Color(1.1, 1.08, 1.04), _glow))
+	var edge := StyleBoxFlat.new()
+	edge.draw_center = false
+	edge.set_corner_radius_all(14)
+	edge.corner_detail = 10
+	edge.anti_aliasing = true
+	edge.set_border_width_all(2)
+	edge.border_color = Color(UiStyle.PAPER_EDGE, 0.8).lerp(UiStyle.GOLD, _glow)
+	_header.draw_style_box(edge, rect)
 
 
 func _restyle() -> void:
