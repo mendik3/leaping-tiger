@@ -121,7 +121,7 @@ It pushes each build folder to its channel with the version from `project.godot`
 
 - **macOS without a Developer ID** (no `MACOS_SIGN_IDENTITY`): the app is only ad-hoc signed, so a Mac that downloaded it in a browser refuses to open it at first. The player opens it once, then allows it in System Settings > Privacy & Security > Open Anyway (or runs `xattr -dr com.apple.quarantine "Leaping Tiger.app"`). Signed and notarized builds (see Signed macOS builds) open normally.
 - **Windows: not signed.** SmartScreen shows "Windows protected your PC"; the player picks More info > Run anyway.
-- **macOS bundle identifier** is `games.leapingtiger.game` (macOS preset, `application/bundle_identifier`). Change it to a domain you own before the first public release; changing it later moves where macOS keeps the app's permissions.
+- **macOS bundle identifier** is `space.koretz.leapingtiger` (macOS preset, `application/bundle_identifier`), from the domain `leapingtiger.koretz.space`. Keep it: changing it later moves where macOS keeps the app's permissions.
 - **Linux** builds are x86_64 only. A VPS on ARM needs `binary_format/architecture="arm64"` in the Linux Server preset.
 - Only the macOS build can be run on the Mac that builds it. Try the Windows and Linux builds on their own systems before a public release.
 
