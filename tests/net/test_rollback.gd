@@ -287,6 +287,71 @@ func test_determinism_junk_deck() -> void:
 	t.done()
 
 
+## The Giant Octopus's round-two state (docs/boss-octopus.md): tentacles
+## travelling along the rail, caddy crabs and barrels in their fixed pools,
+## the back nine's tee shots, the Ink squirt and its draining puddle, and its
+## Taunts (a second RNG) stay in step on two simulations fed the same bot
+## inputs, and a save taken in the back nine and restored from its bytes
+## carries on the same.
+func test_determinism_octopus_back_nine() -> void:
+	print("rollback: the octopus's crabs, barrels, travelling tentacles, ink and Taunts are the same on every peer")
+	var animals := ["tiger", "panda", "crane", "rabbit"]
+	var differ := 0
+	var restored_ok := true
+	var counts := {}
+	var live_at_save := 0
+	for run in 2:
+		var entries: Array = []
+		for k in 4:
+			entries.append({"id": k + 1, "animal": animals[(run + k) % animals.size()]})
+		var sims: Array[MatchSim] = []
+		for n in 2:
+			var m := MatchSim.new()
+			m.setup(entries, "", false, false, 500 + run, false, 3, false, false, "octopus")
+			# Just above its back nine, so it comes early.
+			m.sim.boss.health = m.sim.boss.max_health * (Rules.OCTOPUS_BACK_NINE_AT + 0.03)
+			sims.append(m)
+		var a := sims[0]
+		var brains := brains_for(a, 70 + run)
+		var save_at := 30 * int(Rules.COUNTDOWN + 40.0)
+		var saved: Array = []
+		var after_save: Array[int] = []
+		var replay: Array[Dictionary] = []
+		for i in save_at + 400:
+			if a.finished:
+				break
+			var inp := bot_inputs(a, brains)
+			if i == save_at:
+				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+				var o := a.sim.boss as OctopusBoss
+				live_at_save += o._crabs_out() + Rules.OCTOPUS_BARREL_MAX - o._barrels_free() + o.ink.size()
+			for m: MatchSim in sims:
+				m.step(frames_of(inp))
+			if sum_of(a) != sum_of(sims[1]):
+				differ += 1
+			for ev: Dictionary in a.events:
+				var t := String(ev["t"])
+				if t in ["octopus_crab_out", "octopus_fore", "octopus_ink_hit", "octopus_taunt", "octopus_back_nine",
+						"octopus_clash"]:
+					counts[t] = int(counts.get(t, 0)) + 1
+			if i >= save_at and i < save_at + 200:
+				replay.append(inp)
+				after_save.append(sum_of(a))
+		if saved.is_empty():
+			continue
+		var c := SimState.restore(saved) as MatchSim
+		for i in replay.size():
+			c.step(frames_of(replay[i]))
+			if sum_of(c) != after_save[i]:
+				restored_ok = false
+	t.check(differ == 0, "checksums never differ (%d did)" % differ)
+	t.check(restored_ok, "restored in the back nine (with %d crabs, barrels and puddles live) it carries on the same" % live_at_save)
+	t.check(int(counts.get("octopus_back_nine", 0)) > 0 and int(counts.get("octopus_fore", 0)) > 0
+		and int(counts.get("octopus_crab_out", 0)) > 0 and int(counts.get("octopus_taunt", 0)) > 0,
+		"its back nine came, with tee shots, crabs and Taunts (%s)" % str(counts))
+	t.done()
+
+
 func _heave_on_schedule(m: MatchSim, i: int) -> void:
 	var deck := m.sim.hazard as JunkDeck
 	if deck != null and i % 150 == 100:

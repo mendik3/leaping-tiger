@@ -158,6 +158,15 @@ func after_step(_sim: RoundSim) -> void:
 	pass
 
 
+## Once a tick in the fight, after its body and the arena's solid parts have
+## pushed fighters into their places and before their strikes land: whatever
+## it does that depends on where fighters stand and what they strike this
+## tick (the Giant Octopus's club landing, a Club clash, crabs and barrels
+## struck), so it sees the same positions as RoundSim._swing().
+func before_strikes(_sim: RoundSim) -> void:
+	pass
+
+
 ## Every tick, the fight or not: keeps fighters out of its body.
 func push_out(_sim: RoundSim) -> void:
 	pass
