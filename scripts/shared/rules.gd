@@ -910,6 +910,11 @@ const BOSSES := {
 		"arena_title": "Bamboo Grove Shrine", "radius": 15.0, "music": "boss_boar"},
 	"ai": {"title": "LAO-9000, the Giant AI", "short": "Giant AI", "arena": "server_shrine",
 		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
+	# Its arena (JunkDeck) is built; the Boss itself (bosses/octopus.gd) and
+	# its place in BOSS_ORDER come with the boss-octopus build. Until then
+	# Boss.make() gives a base Boss that stands still.
+	"octopus": {"title": "Master Eight-Iron, the Giant Octopus", "short": "Giant Octopus", "arena": "junk_deck",
+		"arena_title": "The Drifting Junk", "radius": 15.0, "music": "boss_octopus"},
 }
 ## The Boss's id as a strike target and in events. Never a fighter's: players
 ## are positive, bots count down from BOT_ID_BASE, the Gong Golf ball is 0.
@@ -947,6 +952,47 @@ const STUMP_HEIGHT := 1.0
 const STUMP_CRASHES := 3
 ## Least gap between a stump's edge and a spawn point.
 const STUMP_SPAWN_CLEARANCE := 2.0
+
+# The Drifting Junk (junk_deck): the Giant Octopus's arena in Boss Rush, the
+# round deck of a fishing junk (BOSSES "octopus" radius) with a solid mast in
+# the middle. Its Hazard is the deck tilt (JunkDeck): the octopus heaves one
+# rail down (JunkDeck.heave), the deck leans that way at JUNK_TILT_RATE, every
+# fighter on it slides downhill, and fighters standing on the high side wear
+# the octopus's pull down (JUNK_RIGHT_RATE), so the deck rights itself.
+## The mast: solid, at the centre, tall (a Swing across it is blocked).
+const JUNK_MAST_RADIUS := 0.8
+## How tall the mast is drawn (the sail hangs from its upper half).
+const JUNK_MAST_HEIGHT := 9.0
+## Full tilt in degrees: what the client leans the deck by, and the slope
+## Hazard.ground_height() draws fighters on. Tilt 1.0 in the sim is this.
+const JUNK_TILT_MAX_DEG := 9.0
+## How fast the tilt (0..1) leans toward the heave's pull, per second, and
+## how fast it settles back once the pull is smaller than the tilt.
+const JUNK_TILT_RATE := 0.55
+const JUNK_SETTLE_RATE := 0.7
+## Below this much tilt nobody slides (fighters keep their footing).
+const JUNK_GRIP := 0.15
+## Slide downhill in m/s at full tilt at the low rail (a medium fighter walks
+## 5.5, a heavy 4.5: walking uphill still beats it, standing still does not).
+## It ramps up from 0 at JUNK_GRIP.
+const JUNK_SLIDE_SPEED := 4.0
+## Share of that slide at the high rail: the slope eases toward the high side
+## (fighters there brace on the rail), from this up to 1.0 at the low rail.
+const JUNK_HIGH_SIDE_SLIDE := 0.3
+## Righting: each grounded fighter on the high side wears the octopus's pull
+## (0..1) down by JUNK_RIGHT_RATE a second, times its weight (medium 1.0) and
+## how far up it stands: counting fully from JUNK_HIGH_SIDE_FULL of the radius
+## uphill of the centre, nothing at the centre. One medium fighter rights a
+## full heave in about 5 s, a team of four in under 1.5 s.
+const JUNK_RIGHT_RATE := 0.2
+const JUNK_HIGH_SIDE_FULL := 0.4
+## A fighter higher than this off the deck weighs nothing (in the air).
+const JUNK_GROUNDED_Y := 0.05
+## The rail grip spots the octopus's tentacles hold, as directions from the
+## centre in degrees (+x right, +z toward the camera); the spot itself is on
+## the rail, at the arena's current radius. Round the far (stern) half and
+## the two sides, clear of the team's spawn (+z).
+const JUNK_GRIP_DEG: Array[float] = [-165.0, -130.0, -95.0, -60.0, -25.0, 10.0, 170.0]
 
 # The Giant Boar (scripts/shared/bosses/boar.gd). Its loop: pick a target
 # (the seeded RNG in the simulation), turn and wind up (the lane it will
@@ -2214,7 +2260,7 @@ static func clean_arena(id: String) -> String:
 
 ## Whether this arena is a Boss's own (BOSSES), fought only in Boss Rush.
 static func is_boss_arena(id: String) -> bool:
-	for b: String in BOSS_ORDER:
+	for b: String in BOSSES:
 		if String(BOSSES[b]["arena"]) == id:
 			return true
 	return false
@@ -2257,7 +2303,7 @@ static func boss(id: String) -> Dictionary:
 
 ## The Boss fought on this arena ({} if none): its BOSSES entry.
 static func boss_of_arena(arena_id: String) -> Dictionary:
-	for b: String in BOSS_ORDER:
+	for b: String in BOSSES:
 		if String(BOSSES[b]["arena"]) == arena_id:
 			return BOSSES[b]
 	return {}

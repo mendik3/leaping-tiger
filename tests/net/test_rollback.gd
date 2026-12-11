@@ -220,6 +220,70 @@ func test_determinism_boss_rush() -> void:
 	t.done()
 
 
+## The Drifting Junk (JunkDeck), the octopus's arena: a Boss Rush on it with
+## bots, the deck heaved toward a different grip spot every few seconds (by
+## hand on every simulation alike, as the octopus will from its boss_step),
+## stays in step on two simulations, and a save taken mid-heave and restored
+## from its bytes carries on the same.
+func test_determinism_junk_deck() -> void:
+	print("rollback: the Drifting Junk's deck tilt and slide are the same on every peer and restore mid-heave")
+	var animals := ["panda", "rabbit", "duck", "rhino"]
+	var entries: Array = []
+	for k in 4:
+		entries.append({"id": k + 1, "animal": animals[k]})
+	var sims: Array[MatchSim] = []
+	for n in 2:
+		var m := MatchSim.new()
+		m.setup(entries, "", false, false, 77, false, 3, false, false, "octopus")
+		# Until the octopus is built the stand-in Boss must not fall to one hit.
+		m.sim.boss.max_health = 1.0e9
+		m.sim.boss.health = 1.0e9
+		sims.append(m)
+	var a := sims[0]
+	var brains := brains_for(a, 9)
+	var save_at := 30 * int(Rules.COUNTDOWN + 6.0) + 20
+	var saved: Array = []
+	var after_save: Array[int] = []
+	var replay: Array[Dictionary] = []
+	var differ := 0
+	var peak := 0.0
+	var tilted_at_save := 0.0
+	for i in save_at + 600:
+		if a.finished:
+			break
+		var inp := bot_inputs(a, brains)
+		if i == save_at:
+			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			tilted_at_save = (a.sim.hazard as JunkDeck).tilt_amount()
+		for m: MatchSim in sims:
+			_heave_on_schedule(m, i)
+			m.step(frames_of(inp))
+		if sum_of(a) != sum_of(sims[1]):
+			differ += 1
+		peak = maxf(peak, (a.sim.hazard as JunkDeck).tilt_amount())
+		if i >= save_at and i < save_at + 200:
+			replay.append(inp)
+			after_save.append(sum_of(a))
+	var restored_ok := true
+	var c := SimState.restore(saved) as MatchSim
+	for i in replay.size():
+		_heave_on_schedule(c, save_at + i)
+		c.step(frames_of(replay[i]))
+		if sum_of(c) != after_save[i]:
+			restored_ok = false
+	t.check(a.sim.hazard is JunkDeck and peak > 0.5, "the deck really tilted (peak %.2f)" % peak)
+	t.check(differ == 0, "checksums never differ (%d did)" % differ)
+	t.check(tilted_at_save > 0.0 and restored_ok,
+		"restored mid-heave (tilt %.2f) it carries on exactly like the original" % tilted_at_save)
+	t.done()
+
+
+func _heave_on_schedule(m: MatchSim, i: int) -> void:
+	var deck := m.sim.hazard as JunkDeck
+	if deck != null and i % 150 == 100:
+		deck.heave(JunkDeck.grip_dir((i / 150) % JunkDeck.grip_count()), 1.0)
+
+
 ## The Giant AI with everything of ADR 0016 in play at once (deleted tiles,
 ## firewalls, ads, a plug pulled, a Part broken, its Desperation, the
 ## fighters' position history for Ctrl+Z): two simulations stay in step, and a
