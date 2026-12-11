@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Leaping Tiger soundtrack: one looping track per Arena (plus a Sudden death layer for
 each), the main/title theme, the Room's character-select loop, the victory
-fanfare and the Boss Rush music: the Giant AI's (ai_*) and the Giant
-Boar's (boss_boar, with its Rage layer). Everything is synthesised
+fanfare and the Boss Rush music: the Giant AI's (ai_*), the Giant
+Boar's (boss_boar) and the Pearl Dragon's (boss_dragon), each Boss loop
+with its Rage layer (<name>_sd). Everything is synthesised
 here from numpy; no samples.
 
     /usr/bin/python3 tools/audio/make_music.py ai_speech ai_phase1 ai_phase2 ai_phase3 ai_desperation ai_victory
@@ -60,6 +61,9 @@ The Giant AI's tracks are D yu at 160 BPM, one bar = 1.5 s = 66150 samples:
 ai_speech 48 beats = 18.0 s, ai_phase1/2/3 128 beats = 48.0 s each (same bar
 roots, so they switch at the same position), ai_desperation 40 beats = 15.0 s,
 ai_victory a one-shot of 8.6 s.
+boss_boar and boss_boar_sd: A jue, 144 BPM, 40 bars = 160 beats = 66.67 s
+(2 940 000 samples). boss_dragon and boss_dragon_sd: F gong, 150 BPM, 40 bars =
+160 beats = 64.0 s (2 822 400 samples).
 """
 
 from __future__ import annotations
@@ -2510,6 +2514,255 @@ def boss_boar_rage() -> Track:
     return tr
 
 
+# ======================================================================================
+# Lady Lung, the Pearl Dragon: the music
+# ======================================================================================
+#
+# The rush's duel of an old games console against the band, but up in the clouds:
+# here the band flies on top (a soaring dizi and guzheng runs) and the console
+# bounces underneath (a hopping triangle bass, racing chords, a shimmer of chip
+# arpeggios), with a dragon-dance festival kit. F gong (F G A C D, the brightest
+# mode) at 150 BPM, 4/4; one bar = 1.6 s = 70560 samples; 40 bars = 160 beats =
+# 64.0 s (2 822 400 samples). Its Rage layer (boss_dragon_sd) has the same length
+# and bar roots, so MusicPlayer plays it in lockstep like a Sudden death layer.
+
+DRAGON_BPM = 150
+DRAGON_BARS = 40
+DRAGON_ROOTS = roots_of("F F C F  F F D C F F C F  D D A A F F C C  F F D C F F C F  F G A C D D C C  F F C F")
+# A: the Tiger call moved to F gong (F G A C D C | A G F) on the dizi, the trill
+# a dragon's preen; the guzheng flies a run up to F6 in its empty bars; then the
+# call a step higher and a swoop up to A6 and home to F6.
+DRAGON_THEME = ("F5:.5 G5:.5 A5 C6:.5 D6:.5 C6 | A5:.5 G5:.5 F5:2!t - | -:4 | -:4"
+                " | G5:.5 A5:.5 C6 D6:.5 F6:.5 D6 | C6:.5 A5:.5 G5:2!v -"
+                " | C6:.5 D6:.5 F6:.5 G6:.5 A6:2!v | G6:.5 F6:.5 D6:.5 C6:.5 F6:2!v")
+# the guzheng's answer in the call's empty bars: a 16th run up two octaves, a
+# pressed F6, and a twirl back down to a ringing A5
+DRAGON_GUZ_RUN = ("F4:.25 G4:.25 A4:.25 C5:.25 D5:.25 F5:.25 G5:.25 A5:.25 C6:.25 D6:.25 F6:1.5!b"
+                  " | D6:.25 C6:.25 A5:.25 G5:.25 F5:.5 G5:.5 A5:2!v")
+# B, soaring: the call in augmentation (twice as slow), then a leap up and a long glide home
+DRAGON_DIZI_B = ("F5:1!s G5 A5:2 | C6 D6 C6:2!v | A5 G5 F5:2 | -:1 C6:.5 D6:.5 F6:2!s"
+                 " | G6:3!v F6 | D6:2 C6 D6 | F6:4!v | F6:2!d -:2")
+# the console's counter-line under A' (the band on top, the chip below)
+DRAGON_SQUARE_A2 = ("-:4 | -:2 C5:2 | D5:2 C5:2 | A4:2 G4:2 | -:4 | -:2 A4:2 | C5:2 D5:2 | F5:2 C5:2")
+# C, the chase: the console snatches the call's head, the dizi laughs it back,
+# a step higher each time; then both race up to F6.
+DRAGON_CHIP_GRAB = "F5:.5 G5:.5 A5 C6:.5 D6:.5 C6"
+DRAGON_BAND_LAUGH = "C6:.25!g D6:.25 C6:.25 A5:.25 G5:.5 A5:.5 C6:2!t"
+DRAGON_RACE = "F5:.25 G5:.25 A5:.25 C6:.25 D6:.25 F6:.25 G6:.25 A6:.25 G6:.5 F6:.5 D6:.5 C6:.5 | F6:4!v"
+DRAGON_STAB = [0, 1, 2, 2.5, 3.5]   # the dragon dance's "dong, dong, dong-dong, qiang" as tutti stabs (the break)
+
+
+def guz_runs(tr: Track, stem: str, roots: list[int], bars, gain: float = 1.0, rise: int = 9) -> None:
+    """Guzheng runs looping like a dragon: per bar, 16ths up `rise` strings from
+    the root an octave up, then back down (the down side softer)."""
+    for b in bars:
+        r0 = rung(roots[b] + 12)
+        path = list(range(rise)) + list(range(rise - 1, rise - 1 - (16 - rise), -1))
+        notes = [Note(bar(b) + i / 4, .5, (ladder(r0 + k),), "", (1.0 if i < rise else 0.7) * (0.65 + 0.35 * (i % 4 == 0)))
+                 for i, k in enumerate(path)]
+        tr.pluck(stem, "guzheng", notes, gain, humanize=0.05)
+
+
+def hop_bass(tr: Track, roots: list[int], bars, gain: float = 1.0) -> None:
+    """The triangle bass hopping: the root on the beat, its octave on the off-beat,
+    the fifth (three steps up) on beat 4."""
+    for b in bars:
+        r = roots[b] - 12
+        notes = []
+        for q in range(4):
+            lo = step(r, 3) if q == 3 else r
+            notes += [Note(bar(b) + q, .5, (lo,), "k", 1.0), Note(bar(b) + q + .5, .5, (lo + 12,), "k", 0.65)]
+        tr.pluck("chipbass", "chipbass", notes, gain)
+
+
+def cloud_shimmer(tr: Track, stem: str, roots: list[int], bars, gain: float = 1.0) -> None:
+    """A quiet chip arpeggio drifting up high, 16ths (the clouds glittering)."""
+    shape = (0, 3, 5, 8, 10, 8, 5, 3)
+    for b in bars:
+        r = roots[b] + 24
+        tr.pluck(stem, "chippluck", [Note(bar(b) + i / 4, .25, (step(r, shape[i % 8]),), "",
+                                          0.9 if i % 4 == 0 else 0.55) for i in range(16)], gain)
+
+
+def fire_sweep(rng, dur: float, top: str = "F6") -> np.ndarray:
+    """A burst of dragon fire on the console: a 25 % pulse leaping two octaves up to
+    `top` in frame steps over hissing noise whose clock rises with it."""
+    n = int(dur * SR)
+    x = tax(n) / dur
+    m = midi(top) - 24.0 * (1 - x) ** 2
+    tone = chip_wave(frame_hold(m), "pulse", 0.25, top=6000.0)
+    clock = frame_hold(3000.0 + 14000.0 * x)
+    hiss = lfsr(False)[(np.cumsum(clock) / SR + rng.integers(0, 32767)).astype(int) % 32767]
+    env = chip_env(np.clip(x / 0.15, 0, 1) * (1 - x) ** 0.8)
+    return env * (0.7 * tone + 0.35 * hiss)
+
+
+PRESETS.update({
+    "fire": (0.0, 0.3, (("hp", 300, 2), ("peak", 3000, -6, 1.5), ("lp", 7000, 2)), 0.0),
+})
+
+
+def boss_dragon() -> list[Track]:
+    """Lady Lung, the Pearl Dragon (Boss Rush, Sea of Clouds). F gong, 150 BPM, 40
+    bars: cloud intro (1-4) · A the call on the dizi, guzheng runs answering (5-12)
+    · B soaring, half time: the call in augmentation over looping guzheng runs
+    (13-20) · A' dizi on top, the square's counter-line below (21-28) · the chase,
+    console and dizi tossing the call (29-36) · dragon-dance drum break (37-40)."""
+    bpm, bars, roots = DRAGON_BPM, DRAGON_BARS, DRAGON_ROOTS
+    tr = Track("boss_dragon", bpm, bars)
+    # the guzheng flies high, so it gets a deeper presence dip than usual (room for the sound effects)
+    GUZ_HIGH_EQ = (("hp", 90, 2), ("peak", 250, 2, 1.5), ("peak", 3300, -8, 1.4), ("lp", 6500, 2))
+    tr.stem("guzheng", -0.2, 0.3, GUZ_HIGH_EQ, 0.8)
+    tr.stem("guzheng_run", 0.45, 0.4, GUZ_HIGH_EQ, 0.55)  # runs on the other side, wetter (further away)
+    stems(tr, dizi=1.25, yangqin=0.4, square=1.2, pulse=0.8, pulse_echo=0.45,
+          chipbass=0.3, chiparp=0.45, chippluck=0.25, blips=0.3, kick=0.45, snare=0.32, hat=0.18, dagu=0.36,
+          tanggu=0.35, metal=0.32, metal_luo=0.25, gong=0.45, crush=0.4, bells=0.2, wind=0.05)
+    # --- the leads: the band flies on top ------------------------------------------------
+    theme = seq(DRAGON_THEME, bars=8)
+    guz = seq(DRAGON_GUZ_RUN, bars=2)
+    tr.lead("dizi", "dizi", moved(theme, bar(4)))
+    tr.lead("dizi", "dizi", moved(flagged(theme, "g", 5), bar(20)))
+    tr.pluck("guzheng", "guzheng", moved(guz, bar(6)))
+    tr.pluck("guzheng", "guzheng", moved(shift(guz, 1), bar(22)))
+    tr.pluck("yangqin", "yangqin", moved(octave(theme, -1), bar(20)), 0.7)
+    tr.lead("square", "square", seq(DRAGON_SQUARE_A2, bar(20), bars=8), 0.7)
+    dizi_b = seq(DRAGON_DIZI_B, bar(12), bars=8)
+    tr.lead("dizi", "dizi", dizi_b)
+    tr.lead("pulse_echo", "pulse", moved(dizi_b, 0.75), 0.6, pan=0.55)  # the console echoes it from far off
+    guz_runs(tr, "guzheng_run", roots, range(12, 20))
+    for i, b in enumerate((28, 30, 32)):  # the chase
+        tr.lead("square", "square", shift(seq(DRAGON_CHIP_GRAB, bar(b), bars=1), i))
+        tr.lead("dizi", "dizi", shift(seq(DRAGON_BAND_LAUGH, bar(b + 1), bars=1), i))
+        tr.lead("pulse", "pulse", octave(shift(seq(DRAGON_CHIP_GRAB, bar(b + 1) + 0.5, bars=1)[:3], i), 1), 0.4)
+    race = seq(DRAGON_RACE, bar(34), bars=2)
+    tr.lead("dizi", "dizi", race)
+    tr.lead("square", "square", octave(race, -1), 0.7)
+    tr.pluck("guzheng", "guzheng", [Note(bar(35), 4, (midi("F5"),), "m", 0.7), Note(bar(35), 4, (midi("C5"),), "m", 0.5)])
+    # --- the break: the dance rhythm as tutti stabs, a dizi pickup into the top ----------
+    for b in range(36, 40):
+        for x in (DRAGON_STAB if b < 39 else DRAGON_STAB[:3]):
+            stab_chord(tr, "chiparp", roots[b] + 12, bar(b) + x, .25, 1.4)
+            tr.pluck("chipbass", "chipbass", [Note(bar(b) + x, .25, (roots[b] - 12,), "k")])
+    tr.lead("dizi", "dizi", seq("C5:.25 D5:.25 F5:.25 G5:.25 A5:.5!s C6:.5!d", bar(39) + 2), 0.8)
+    # --- the console underneath ---------------------------------------------------------
+    hop_bass(tr, roots, list(range(2, 12)) + list(range(20, 36)))
+    for b in range(12, 20):  # B: half time, the bass on 1 and 3
+        r = roots[b] - 12
+        tr.pluck("chipbass", "chipbass", [Note(bar(b), 2, (r,), ""), Note(bar(b) + 2, 1.5, (r + 12,), "k", .7),
+                                          Note(bar(b) + 3.5, .5, (step(r, 3),), "k", .7)], 0.8)
+    for b in list(range(4, 12)) + list(range(20, 36)):  # console chords on the off-beats, light
+        for x in (.5, 1.5, 2.5, 3.5):
+            stab_chord(tr, "chiparp", roots[b] + 12, bar(b) + x, .35, 0.7)
+    chord_bars(tr, "chiparp", roots, range(12, 20), 0.5)
+    cloud_shimmer(tr, "chippluck", roots, list(range(0, 4)) + list(range(12, 20)))
+    cloud_shimmer(tr, "chippluck", roots, range(28, 36), 0.7)
+    # the Pearl glitches: a stray chip stutter now and then (the AI hint)
+    for b in (3, 10, 17, 26, 33):
+        beat = bar(b) + 2.5 + 0.25 * int(tr.rng.integers(0, 4))
+        m = ladder(int(tr.rng.integers(17, 21)))
+        tr.pluck("blips", "chippluck", [Note(beat + k * 0.125, 0.125, (m,), "k", 0.8) for k in range(4)])
+    # --- drums: a light festival kit ----------------------------------------------------
+    K, S, H = tr.kit("chip_kick", chip_kick), tr.kit("chip_snare", chip_snare), tr.kit("chip_hat", chip_hat)
+    D, T = tr.kit("dagu", dagu), tr.kit("tanggu", tanggu)
+    BOC, XL = tr.kit("boc", lambda r: bo(r, True)), tr.kit("xiaoluo", xiaoluo, 3)
+    tr.pattern("hat", H, ["x...x...x...x..."], range(0, 2), 0.7)
+    tr.pattern("kick", K, ["X.......X......."], range(2, 4))
+    tr.pattern("hat", H, ["x.x.x.x.x.x.x.x."], range(2, 4))
+    tr.pattern("tanggu", T, ["........", "....x.x.x.x.xxxx"], range(2, 4), 0.8)
+    for sec in (range(4, 12), range(20, 28)):
+        tr.pattern("kick", K, ["X.....x.X.......", "X.....x.X.....x."], sec)
+        tr.pattern("snare", S, ["....X.......X..."], sec)
+        tr.pattern("hat", H, ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.xx"], sec)
+        tr.pattern("tanggu", T, ["..x...x...x.x.x."], sec, 0.7)
+        tr.pattern("metal", BOC, ["..x...x...x...x."], sec, 0.6)
+        tr.pattern("metal_luo", XL, ["x...............", "x.......x......."], sec, 0.7)
+        tr.roll("tanggu", T, bar(sec[-1]) + 3, 1, 4, 8, 0.4, 1.0)
+    tr.pattern("kick", K, ["X...............", "X.........x....."], range(12, 20))
+    tr.pattern("snare", S, ["........X......."], range(12, 20))
+    tr.pattern("hat", H, ["x...x...x...x..."], range(12, 20), 0.8)
+    tr.pattern("metal_luo", XL, ["x..............."], range(12, 20, 2), 0.6)
+    tr.roll("tanggu", T, bar(19) + 2, 2, 4, 10, 0.3, 1.0)
+    tr.pattern("kick", K, ["X.....x.X.x...x."], range(28, 36))
+    tr.pattern("snare", S, ["....X.......X...", "....X.......X.xx"], range(28, 34))
+    tr.pattern("snare", S, ["..x.X.x...x.X.xx"], range(34, 36))
+    tr.pattern("hat", H, ["xxxxxxxxxxxxxxxx"], range(28, 36), 0.6)
+    tr.pattern("dagu", D, ["X.......X.x....."], range(28, 36), 0.8)
+    tr.pattern("metal", BOC, ["..x...x...x...x."], range(28, 36), 0.7)
+    tr.roll("snare", S, bar(35) + 2, 2, 4, 14, 0.3, 1.0)
+    BO = tr.kit("bo", bo, 2)
+    for b in range(36, 40):  # the dance break: drum and cymbals together
+        xs = DRAGON_STAB if b < 39 else DRAGON_STAB[:3]
+        for j, x in enumerate(xs):
+            tr.hit("kick", K[0], bar(b) + x, 1.0)
+            tr.hit("dagu", D[j % len(D)], bar(b) + x, 0.9)
+            if x == xs[-1]:
+                tr.hit("metal", BO[b % 2], bar(b) + x, 0.8)
+            else:
+                tr.hit("metal_luo", XL[j % len(XL)], bar(b) + x, 0.5)
+    tr.roll("dagu", D, bar(39) + 2, 2, 4, 12, 0.3, 1.0)
+    # --- gongs, the Pearl's chimes, the wind up here -------------------------------------
+    CG, N = tr.kit("crushed_gong", lambda r: crushed_gong(r, 62.0, 5.0), 1), tr.kit("nao", nao, 2)
+    tr.hit("gong", tr.kit("biggong", lambda r: big_gong(r, 62.0, 7.0), 1)[0], bar(0), 0.8)
+    tr.hit("gong", tr.kit("biggong", lambda r: big_gong(r, 62.0, 7.0), 1)[0], bar(20), 0.7)
+    tr.hit("crush", CG[0], bar(28), 0.7)
+    for b in (4, 12, 28, 36):
+        tr.hit("metal", N[b // 4 % 2], bar(b), 0.6)
+    tr.gliss("guzheng", "guzheng", bar(0), midi("F3"), midi("F6"), 2.0, 0.8)
+    tr.gliss("guzheng", "guzheng", bar(4), midi("C4"), midi("F5"), 1.0, 0.6)
+    tr.gliss("guzheng", "guzheng", bar(20), midi("F3"), midi("F6"), 1.5, 0.8)
+    sparkle(tr, "bells", range(0, 4), (1, 2), 10, 15, 1.4)   # the Pearl's chimes, D6 to D7
+    sparkle(tr, "bells", range(12, 20), (0, 1), 10, 15, 1.4)
+    tr.wind("wind", 1.0, centres=(500.0, 1100.0, 2400.0), cycles=(3, 5, 7))
+    return [tr, boss_dragon_rage()]
+
+
+def boss_dragon_rage() -> Track:
+    """Lady Lung's Rage (below 30 % of its health), the lockstep layer: the dragon
+    dance. Big drum in the dance rhythm with tanggu answers, the cymbal pair
+    crashing on 2 and 4 and choked on the off-beats, a small gong on 1 and 3, a
+    fiery 16th-sextuplet chip arp climbing each beat two octaves up, a burst of
+    chip fire every 2 bars, the chip bass doubled an octave up in 8ths, a dagu
+    roll and a nao each phrase, a big gong every 8 bars, the Pearl glitching more."""
+    bpm, bars, roots = DRAGON_BPM, DRAGON_BARS, DRAGON_ROOTS
+    tr = Track("boss_dragon_sd", bpm, bars)
+    tr.out_gain = 0.6
+    stems(tr, kick=0.4, dagu=0.4, tanggu=0.42, metal=0.32, metal_luo=0.28, chippluck=0.55, chipbass=0.3,
+          fire=0.45, blips=0.3, gong=0.45)
+    K = tr.kit("chip_kick", chip_kick)
+    D, T = tr.kit("dagu", dagu), tr.kit("tanggu", tanggu)
+    BO, BOC, XL = tr.kit("bo", bo, 3), tr.kit("boc", lambda r: bo(r, True)), tr.kit("xiaoluo", xiaoluo, 3)
+    tr.pattern("kick", K, ["X.x.X.x.X.x.X.x."], range(bars), 0.7)
+    tr.pattern("dagu", D, ["X...X...X.X.X...", "X...X...X.X.X.xx"], range(bars), 0.9)   # dong dong dong-dong dong
+    tr.pattern("tanggu", T, ["..x...x.....x.x.", "..x...x...x.x.x."], range(bars), 0.75)
+    tr.pattern("metal", BO, ["....X.......X..."], range(bars), 0.75)                    # qiang on 2 and 4
+    tr.pattern("metal", BOC, ["..x...x...x...x."], range(bars), 0.55)
+    tr.pattern("metal_luo", XL, ["X.......X......."], range(bars), 0.7)
+    for b in range(bars):
+        r = roots[b] + 24
+        notes = []
+        for q in range(4):  # six notes a beat, climbing, each beat a step higher than the last
+            notes += [Note(bar(b) + q + k / 6, 1 / 6, (step(r, k + q % 2),), "k", 1.0 if k == 0 else 0.6)
+                      for k in range(6)]
+        tr.pluck("chippluck", "chippluck", notes)
+        rb = roots[b]
+        tr.pluck("chipbass", "chipbass", [Note(bar(b) + i * .5, .5, (rb if i % 4 != 3 else step(rb, 3),), "k",
+                                               1.0 if i % 2 == 0 else 0.7) for i in range(8)])
+    FIRE = [fire_sweep(np.random.default_rng(90 + i), 2 * tr.beat_s, top) for i, top in enumerate(("F6", "A6"))]
+    for b in range(1, bars, 2):
+        tr.add("fire", FIRE[b // 2 % 2], bar(b) + 2, 1.0, jitter=0.0)
+    for b in range(2, bars, 4):  # the Pearl glitching, more often now
+        beat = bar(b) + 1.5 + 0.25 * int(tr.rng.integers(0, 4))
+        m = ladder(int(tr.rng.integers(17, 21)))
+        tr.pluck("blips", "chippluck", [Note(beat + k * 0.125, 0.125, (m,), "k", 0.8) for k in range(6)])
+    N = tr.kit("nao", nao, 2)
+    for p in range(0, bars, 4):
+        tr.roll("dagu", D, bar(p + 4) - 2, 2, 4, 12, 0.3, 1.0)
+        tr.hit("metal", N[p // 4 % 2], bar(p), 0.8)
+    for p in range(0, bars, 8):
+        tr.hit("gong", tr.kit("biggong", lambda r: big_gong(r, 62.0, 6.0), 1)[0], bar(p), 0.8)
+    return tr
+
+
 TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "title": (title, {"rt60": 2.0, "damp": 0.5}),
     "select": (select, {"rt60": 1.5, "damp": 0.5}),
@@ -2533,6 +2786,8 @@ TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "ai_victory": (ai_victory, {"rt60": 2.2, "damp": 0.4}),
     # Old Bristle, the Giant Boar (Boss Rush): one loop and its Rage layer (boss_boar_sd).
     "boss_boar": (boss_boar, {"rt60": 1.4, "damp": 0.6}),
+    # Lady Lung, the Pearl Dragon (Boss Rush): one loop and its Rage layer (boss_dragon_sd).
+    "boss_dragon": (boss_dragon, {"rt60": 2.0, "damp": 0.4}),
 }
 
 # ======================================================================================

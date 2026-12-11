@@ -22,7 +22,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
-- **Tempos:** see the [Music](#music) table (72-140 BPM; the Boss Rush music 144 BPM for the Giant Boar, 160 BPM for the Giant AI).
+- **Tempos:** see the [Music](#music) table (72-140 BPM; the Boss Rush music 144 BPM for the Giant Boar, 150 BPM for the Pearl Dragon, 160 BPM for the Giant AI).
 
 ## Music
 
@@ -75,7 +75,7 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `volcano_rim_sd.ogg` | war | -15.8 LUFS, -3.1 dBFS |
 | `lantern_raft_sd.ogg` | drive | -16.5 LUFS, -2.8 dBFS |
 
-Total: 27 files, 23.2 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB).
+Total: 29 files, 25.0 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB, the Pearl Dragon's two 1.8 MB).
 
 ### The Giant AI (Boss Rush)
 
@@ -114,6 +114,26 @@ The Giant Boar's fight uses the Giant AI's chip voices and kit (`make_music.py`,
 Analysis (decoded Ogg): no clipping, DC under 0.0001, exactly 2 940 000 samples, every bar sounding (bar RMS -19 to -14 dB, the quietest the stomp break), seam steps 0.05 and 0.14 against 0.18 and 0.17 typical (99.9th percentile) inside the files, 2-5 kHz 2.7 % of the energy, 41 % below 120 Hz (the AI phases 30-39 %).
 
 **Playback:** the Rage layer is a Sudden death layer by another name: `MusicPlayer.arena(track, layer_on)` already plays `boss_boar` and `boss_boar_sd` in lockstep and fades the layer in over 3 s. The Boss's `music` field is `boss_boar`; the client has to pass `sd or raging` (the Boar's snapshot `raging` flag) as `layer_on` so it rises when Old Bristle Rages.
+
+### Lady Lung, the Pearl Dragon (Boss Rush)
+
+The Pearl Dragon's fight (`make_music.py`, `boss_dragon`) keeps the rush's duel of an old games console against the band, but turns it upside down and lifts it into the clouds: **the band flies on top** (a soaring dizi and guzheng runs looping like a dragon) and **the console bounces underneath** (a hopping triangle bass, light racing chords, a shimmer of chip arpeggios), with a dragon-dance festival kit, the Pearl's chimes and high wind. Light and airy; the vain, playful dragon preens with trills and laughs back the call.
+
+- **Key and tempo:** F gong (F G A C D, the brightest mode; no other Boss uses it) at **150 BPM**, 4/4; one bar = 1.6 s = 70 560 samples; 40 bars = 160 beats = **64.0 s** (2 822 400 samples), a seamless loop like the Arena tracks.
+- **The Tiger call:** the dizi plays it moved to F gong (`F5 G5 A5 C6 D6 C6 | A5 G5 F5`, the F trilled), the guzheng answers in the empty bars with a 16th run up two octaves to a pressed F6 and a twirl back down; then the call a step higher (`G5 A5 C6 D6 F6 D6 | C6 A5 G5`) and a swoop up to A6 and home to F6. In B the dizi plays it in augmentation (twice as slow), leaps to G6 and glides home, a 12.5 % pulse echoing it a dotted 8th later from far off. In the chase the square snatches the call's head and the dizi laughs it back (`C6 D6 C6 A5 G5 A5 C6`, trilled), a step higher each time, then both race up to F6.
+- **Form:** cloud intro: a big gong, a guzheng glissando up three octaves, the Pearl's chimes and a chip shimmer, the bass hopping in (1-4) · A the call on the dizi, guzheng runs answering (5-12) · B soaring, half time: the call in augmentation over guzheng runs looping up and down every bar, console chords held, the pulse echo (13-20) · A' the dizi with grace notes, a yangqin under it, the square's counter-line below and a second gong (21-28) · the chase: the square and the dizi tossing the call, the noise kit busier, dagu, a crushed gong (29-36) · the dragon-dance break: drum, small gongs and cymbals as tutti stabs ("dong, dong, dong-dong, qiang"), a dagu roll and a dizi pickup back to the top (37-40).
+- **Bar roots:** `F F C F | F F D C F F C F | D D A A F F C C | F F D C F F C F | F G A C D D C C | F F C F`.
+- **Throughout:** the triangle bass hops (root on the beat, its octave on the off-beat), console chord stabs on the off-beats, choked bo and xiaoluo, and five times in the loop a tiny chip stutter high up (the Pearl glitching, the AI hint).
+- **Mix:** the guzheng plays high, so its stems get a deeper 3.3 kHz dip (-8 dB) than the shared preset; 2-5 kHz is 3.6 % of the energy (the Boar 2.7 %, the AI phases about 4.4 %).
+
+| File | Plays | Length | Loudness, peak | What it adds |
+|---|---|---|---|---|
+| `boss_dragon.ogg` | The Pearl Dragon's stage (Sea of Clouds) | 40 bars, 64.0 s | -14.1 LUFS, -2.1 dBFS | The fight loop above |
+| `boss_dragon_sd.ogg` | Layered on top in its Rage (below 30 % of its health), and in Sudden death | 40 bars, 64.0 s | -15.5 LUFS alone, -2.6 dBFS | The dragon dance: the big drum in the dance rhythm (`X...X...X.X.X...`) with tanggu answers and chip kicks in 8ths, the cymbal pair crashing on 2 and 4 and choked on the off-beats, a small gong on 1 and 3; a fiery chip arp, six notes a beat climbing two octaves up; a burst of chip fire (a pulse leaping two octaves in frame steps over rising noise) every 2 bars; the chip bass doubled an octave up in 8ths; the Pearl glitching more often; a dagu roll into and a nao on every 4-bar phrase, a big gong every 8 bars. Track + layer is 2.5 dB louder than the track |
+
+Analysis (decoded Ogg): no clipping, DC under 0.0001, both files exactly 2 822 400 samples with their onsets on the same 16th grid, every bar sounding (bar RMS -22 to -15 dB in the loop, the quietest the intro; -19 to -17 dB in the layer), seam steps 0.03 and 0.04 against 0.17 and 0.08 typical (99.9th percentile) inside the files, 31 % of the loop's energy below 120 Hz.
+
+**Playback:** as for the Boar: the Boss's `music` field is `boss_dragon`, and `MusicPlayer.arena(track, layer_on)` plays `boss_dragon` and `boss_dragon_sd` in lockstep, fading the layer in over 3 s when the client passes `sd or raging`. Not wired into the client yet.
 
 ### Sudden death layers
 
