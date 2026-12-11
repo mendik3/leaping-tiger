@@ -30,6 +30,12 @@ and for moving a tentacle between rail spots: Sink (18 frames), Slither (24, a l
 grip lands on the rail at frame RISE_GRIP = 12). The body's tracks in those three hold Idle.
 Every clip moves all four tentacles alike; to swing one tentacle, play only the
 tracks under that tentacle's node (see the review NOTES.md).
+
+Round 3 (the polish pass) changed the mesh only: one lofted head and mantle (SPINE), bigger
+eyes with fatter pupils and brows, a bigger mouth, the bag's strap as a sash lying on the
+mantle, fatter arms with curled tips. Size, nodes, bones, materials and clips are as before.
+The soft shading baked into the vertex colour shows in the game since octopus_import.gd
+switches it on.
 """
 import os
 import sys
@@ -346,16 +352,41 @@ def aim(origin, direction, up=(0, 1, 0)):
 BODY = {}       # bone -> (head, parent)
 
 
+# The head and mantle are ONE lofted form (round 3): ellipses along a spine that rises from the sea
+# behind the rail, swells into the head over the rail, pinches a little where the visor sits and
+# swells again into the mantle leaning back. Stacked ellipsoids (rounds 1-2) left soft bands on the back.
+# (y, z of the spine, half-width in x, half-depth across the spine)
+SPINE = [(-2.0, 2.15, 0.55, 0.5), (-1.2, 2.05, 1.25, 1.05), (-0.2, 1.8, 1.55, 1.25), (0.95, 1.38, 1.78, 1.32),
+         (2.05, 0.98, 2.0, 1.56), (2.9, 1.3, 1.86, 1.52), (3.72, 1.78, 1.77, 1.48), (4.6, 2.3, 1.96, 1.68),
+         (5.4, 2.75, 1.8, 1.58), (6.0, 3.05, 1.34, 1.2), (6.3, 3.2, 0.7, 0.65)]
+
+
+def loft(bm, spine, around=32, steps=5):
+    rows = catmull(spine, steps)
+    rings = []
+    for i, row in enumerate(rows):
+        a, b = rows[max(i - 1, 0)], rows[min(i + 1, len(rows) - 1)]
+        t = Vector((0, b[0] - a[0], b[1] - a[1])).normalized()
+        depth = Vector((1, 0, 0)).cross(t).normalized()
+        c = Vector((0, row[0], row[1]))
+        rings.append([bm.verts.new(c + Vector((1, 0, 0))*row[2]*cos(tau*j/around) + depth*row[3]*sin(tau*j/around))
+                      for j in range(around)])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(around):
+            k = (j + 1) % around
+            bm.faces.new((a[j], a[k], b[k], b[j]))
+    for ring, row, nxt in ((rings[0], rows[0], rows[1]), (rings[-1], rows[-1], rows[-2])):
+        out = Vector((0, row[0] - nxt[0], row[1] - nxt[1])).normalized()
+        tip = bm.verts.new(Vector((0, row[0], row[1])) + out*row[3]*0.6)
+        for j in range(around):
+            bm.faces.new((tip, ring[j], ring[(j + 1) % around]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+
 def head_shape(bm):
-    ell(bm, (0, 2.05, 0.95), (1.95, 1.45, 1.55))                  # the head, eyes on its front
+    loft(bm, SPINE)
     for s in (-1, 1):
         ell(bm, (s*1.2, 1.7, 0.7), (0.95, 0.95, 0.95))             # cheeks
-    ell(bm, (0, 0.95, 1.35), (1.75, 1.05, 1.35))                   # the web under it, behind the rail
-    ell(bm, (0, -0.6, 1.9), (1.55, 1.4, 1.25))                     # down into the sea
-    ell(bm, (0, 3.3, 1.6), (1.88, 1.45, 1.66), (12, 0, 0))         # the mantle's neck
-    ell(bm, (0, 2.6, 1.75), (1.9, 1.5, 1.6), (8, 0, 0))            # fills the waist between head and neck
-    ell(bm, (0, 3.9, 2.15), (1.78, 1.5, 1.6), (20, 0, 0))          # and between neck and mantle
-    ell(bm, (0, 4.45, 2.25), (1.7, 1.95, 1.58), (25, 0, 0))        # the mantle, leaning back
 
 
 def build_body():
@@ -381,11 +412,11 @@ def build_body():
 
     # Eyes: big, set low on the front of the head over the rail, half-lidded and smug.
     eyes = {}
-    R = 0.5
+    R = 0.62
     for s, side in ((-1, "l"), (1, "r")):
         d = Vector((s*0.42, 0.12, -1)).normalized()
-        hit, _ = K.surface(tree, (s*0.72, 2.25, 0.6), d)
-        c = hit - d*0.2
+        hit, _ = K.surface(tree, (s*0.8, 2.22, 0.6), d)
+        c = hit - d*0.27
         eyes[side] = (c, d)
         BODY["eye_" + side] = (tuple(c), "head")
         BODY["lid_" + side] = (tuple(c), "head")
@@ -434,27 +465,30 @@ def closed_tube(bm, pts, r, sides=6):
             bm.faces.new((a[j], a[(j + 1) % sides], b[(j + 1) % sides], b[j]))
 
 
+LID = 52     # how far the upper lid's hood reaches down the eyeball (degrees): half-lidded, the pupil clear
+
+
 def face(parts, tree, eyes, R):
     """Iris (bar pupils), lids, brows, monocle, mouth: each on its own bone."""
     for side, s in (("l", -1), ("r", 1)):
         c, d, look = eyes[side]
         m = parts[f"eye_{side}"]
-        m.add(f"iris_{side}", lambda bm: cap_bm(bm, c, look, R*1.012, radians(34), 20, 4))
-        # The octopus's pupil: a dark horizontal bar.
-        m.add("ink", lambda bm: flat(bm, c + look*R*1.022, look, (1, 0, 0), (0.17, 0.055, 0.02), 14, 4))
-        m.add("eye", lambda bm: flat(bm, c + (look + Vector((-.25*s, .35, 0))).normalized()*R*1.03,
-                                    look, (1, 0, 0), (0.05, 0.04, 0.015), 8, 4))
+        m.add(f"iris_{side}", lambda bm: cap_bm(bm, c, look, R*1.012, radians(37), 24, 5))
+        # The octopus's pupil: a dark horizontal bar, fat enough to read from the boss camera.
+        m.add("ink", lambda bm: flat(bm, c + look*R*1.022, look, (1, 0, 0), (0.25, 0.085, 0.025), 16, 4))
+        m.add("eye", lambda bm: flat(bm, c + (look + Vector((-.3*s, .22, 0))).normalized()*R*1.03,
+                                    look, (1, 0, 0), (0.075, 0.06, 0.018), 8, 4))
         # The upper lid: a skin hood down to just above the pupil (smug), a dark lash line on its rim.
         up = Vector((0, 1, 0))
         axis = (up*cos(radians(28)) + d*sin(radians(28))).normalized()
         lid = parts[f"lid_{side}"]
-        lid.add("skin", lambda bm: cap_bm(bm, c, axis, R*1.07, radians(58), 22, 6))
-        edge = lid_edge(c, axis, R*1.075, radians(58))
-        lid.add("skin_dark", lambda bm: closed_tube(bm, edge, 0.045, 6))
+        lid.add("skin", lambda bm: cap_bm(bm, c, axis, R*1.07, radians(LID), 24, 6))
+        edge = lid_edge(c, axis, R*1.075, radians(LID))
+        lid.add("skin_dark", lambda bm: closed_tube(bm, edge, 0.06, 6))
         # A lower lid, a fat soft cheek pushing up under the eye.
         low = (Vector((0, -1, 0)) + d*0.5).normalized()
         lid_low = parts["head"]
-        lid_low.add("skin", lambda bm: cap_bm(bm, c, low, R*1.05, radians(38), 18, 4))
+        lid_low.add("skin", lambda bm: cap_bm(bm, c, low, R*1.05, radians(33), 18, 4))
         # Brows: thick dark bars. The left lifted high (snooty), the right pinched low over the monocle.
         hi = 1.0 if side == "l" else 0.0
         BODY["brow_" + side] = (tuple(c + up*R*1.15), "head")
@@ -464,16 +498,17 @@ def face(parts, tree, eyes, R):
             lift = R*(1.55 + 0.25*(1 - u*u)) if hi else R*(1.12 + 0.1*(1 - u*u) + 0.14*u)
             q, n = K.surface(tree, (x, c.y + lift, c.z + 0.7), (s*0.3, 0.25, -1))
             pts.append((q + n*0.07, n))
-        widths = (0.04, 0.10, 0.13, 0.10, 0.03)
+        widths = (0.06, 0.14, 0.18, 0.14, 0.05)
         sweep(parts["brow_" + side], [(*p, w) for (p, _), w in zip(pts, widths)], colour="skin_dark", sides=10, steps=3)
     # Monocle on the right eye: a gold ring with a chain down to the mantle.
     c, d, look = eyes["r"]
     BODY["monocle"] = (tuple(c + d*R*1.1), "head")
     mono = parts["monocle"]
-    ring_c = c + d*R*1.12
-    q = Vector((0, 0, 1)).rotation_difference(d)
+    rim = d.lerp(look, 0.6).normalized()      # square to the gaze, so the ring frames the iris from the deck
+    ring_c = c + rim*R*1.12
+    q = Vector((0, 0, 1)).rotation_difference(rim)
     pts = [ring_c + q @ Vector((R*0.92*cos(tau*j/28), R*0.92*sin(tau*j/28), 0)) for j in range(28)]
-    mono.add("gold", lambda bm: closed_tube(bm, pts, 0.055, 8))
+    mono.add("gold", lambda bm: closed_tube(bm, pts, 0.07, 8))
     low = min(pts, key=lambda p: p.y + 0.3*p.x)
     chain = [low]
     for k in range(1, 9):
@@ -486,12 +521,12 @@ def face(parts, tree, eyes, R):
         mono.add("gold", lambda bm, p=p, k=k: ell(bm, p, (0.045, 0.045, 0.045), segs=6, rings=4))
     # The mouth: a small pursed funnel just off-centre under the eyes.
     mdir = Vector((0.18, -0.22, -1)).normalized()
-    base, n = K.surface(tree, (0.22, 1.25, 0.5), mdir)
+    base, n = K.surface(tree, (0.2, 1.38, 0.5), mdir)
     BODY["mouth"] = (tuple(base), "head")
-    tip = base + mdir*0.42
-    sweep(parts["mouth"], [(*(base - mdir*0.2), 0.3), (*(base + mdir*0.1), 0.27), (*(base + mdir*0.3), 0.21)], colour="skin", sides=16, steps=2)
-    parts["mouth"].add("lips", lambda bm: flat(bm, tip - mdir*0.04, mdir, (1, 0, 0), (0.22, 0.16, 0.09), 16, 8))
-    parts["mouth"].add("mouth", lambda bm: flat(bm, tip + mdir*0.03, mdir, (1, 0, 0), (0.1, 0.055, 0.03), 12, 4))
+    tip = base + mdir*0.5
+    sweep(parts["mouth"], [(*(base - mdir*0.25), 0.4), (*(base + mdir*0.12), 0.35), (*(base + mdir*0.36), 0.27)], colour="skin", sides=18, steps=3)
+    parts["mouth"].add("lips", lambda bm: flat(bm, tip - mdir*0.05, mdir, (1, 0, 0), (0.29, 0.21, 0.11), 18, 8))
+    parts["mouth"].add("mouth", lambda bm: flat(bm, tip + mdir*0.035, mdir, (1, 0, 0), (0.14, 0.075, 0.035), 12, 4))
     return tip, mdir
 
 
@@ -543,9 +578,26 @@ def hat(parts, tree):
         hm.add("brim", lambda bm: flat(bm, seat + n*0.62, n, (1, 0, 0), (0.12, 0.12, 0.07), 10, 4))
 
 
+def surface_band(bm, pts, width, thick):
+    """A closed band lying on a surface: pts [(point, normal)] round the loop."""
+    n = len(pts)
+    rows = []
+    for i, (p, nrm) in enumerate(pts):
+        t = (pts[(i + 1) % n][0] - pts[i - 1][0]).normalized()
+        side = nrm.cross(t).normalized()
+        a, b = p + side*width/2, p - side*width/2
+        rows.append((bm.verts.new(a - nrm*thick), bm.verts.new(a + nrm*thick), bm.verts.new(b + nrm*thick), bm.verts.new(b - nrm*thick)))
+    for i in range(n):
+        r0, r1 = rows[i], rows[(i + 1) % n]
+        for j in range(4):
+            k = (j + 1) % 4
+            bm.faces.new((r0[j], r0[k], r1[k], r1[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+
 def caddy(parts, tree):
     """A tall auger shell slung on the right shoulder as a golf bag, a red strap across the mantle."""
-    top = Vector((2.05, 4.35, 2.55))
+    top = Vector((2.2, 4.35, 2.6))
     axis = Vector((0.42, -1, 0.42)).normalized()
     BODY["bag"] = (tuple(top - axis*0.3), "mantle")
     L = 3.0
@@ -570,15 +622,18 @@ def caddy(parts, tree):
                 for a in [tau*j/20 for j in range(20)]]
         m.add("shell_band", lambda bm, ring=ring, r=r: closed_tube(bm, ring, 0.07 * (1 - t*0.5), 6))
     # The strap: from the bag's top, over the mantle's front, round under the left.
+    # A closed sash over the mantle, all of it above the visor: low on the right where the bag
+    # hangs, up across the front of the dome and over its left shoulder, back down behind.
     pts = []
-    for k in range(9):
-        u = k / 8
-        a = 0.95 - 2.3*u
-        h = 4.3 - 0.9*u + 0.5*sin(u*pi)
-        p, n = K.surface(tree, (0, h, 2.0), (sin(a), 0.2, -cos(a) * 0.4 + 0.6))
-        pts.append(p + n*0.07)
+    n_strap = 44
+    centre = Vector((0, 5.05, 2.5))
+    fwd, slope = Vector((0, 0.12, -1)).normalized(), Vector((0.84, -0.54, 0)).normalized()
+    for k in range(n_strap):
+        a = tau * k / n_strap
+        p, n = K.surface(tree, centre, slope*cos(a) + fwd*sin(a))
+        pts.append((p, n))
     strap = parts["mantle"]
-    strap.add("strap", lambda bm: K.ribbon(bm, pts, [0.32], normal_hint=(0, 1, -0.5), thick=0.08))
+    strap.add("strap", lambda bm: surface_band(bm, pts, 0.32, 0.07))
     return top, axis
 
 
@@ -589,11 +644,11 @@ def body_arms(parts):
             x = s*xr
             zr = rail_z(x)
             name = f"arm_{side}{k}"
-            curl = s*(0.35 if k else -0.25)
-            path = [(x*0.45, 0.0, 1.5, 0.5), (x*0.8, 0.55, 0.9, 0.45), (x, RAIL_TOP + 0.3, zr + 0.25, 0.37),
-                    (x*1.02, 0.75, zr - 0.55, 0.31), (x*1.04, 0.24, zr - 1.15, 0.23),
-                    (x*1.05 + curl*0.4, 0.17, zr - 1.65, 0.14), (x*1.05 + curl, 0.22, zr - 1.75, 0.07),
-                    (x*1.05 + curl*1.1, 0.34, zr - 1.5, 0.03)]
+            curl = s*(0.55 if k else -0.42)
+            path = [(x*0.45, 0.0, 1.5, 0.6), (x*0.8, 0.55, 0.9, 0.54), (x, RAIL_TOP + 0.36, zr + 0.25, 0.45),
+                    (x*1.03, 0.8, zr - 0.6, 0.36), (x*1.06, 0.27, zr - 1.2, 0.26),
+                    (x*1.08 + curl*0.35, 0.17, zr - 1.75, 0.17), (x*1.08 + curl*0.95, 0.2, zr - 1.98, 0.105),
+                    (x*1.08 + curl*1.35, 0.36, zr - 1.72, 0.06), (x*1.08 + curl*1.05, 0.5, zr - 1.5, 0.03)]
             BODY[name] = (path[1][:3], "root")
             BODY[name + "b"] = (path[3][:3], name)
             m = parts[name]

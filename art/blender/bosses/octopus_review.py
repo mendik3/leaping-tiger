@@ -25,7 +25,8 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import tiger_kit as K
 
-ARENA = ROOT / "assets" / "arenas" / "junk_deck"
+ASSETS = Path(os.environ.get("OCTOPUS_ASSETS", ROOT / "assets"))     # a trial build, or the "before" copies
+ARENA = ASSETS / "arenas" / "junk_deck"
 DECK_R = 15.0
 # The octopus sits at the far (stern) rail, facing the camera (+Z): its root at (0, 0, -15) turned 180.
 BOSS_AT = (0.0, 0.0, -DECK_R)
@@ -65,6 +66,12 @@ def import_glb(path):
     bpy.ops.import_scene.gltf(filepath=str(path))
     new = [o for o in bpy.context.scene.objects if o not in before]
     colour_as_col(new)
+    for m in bpy.data.materials:      # one flat studio look for every file, whatever its roughness
+        bsdf = m.node_tree.nodes.get("Principled BSDF") if m.use_nodes else None
+        if bsdf is not None:
+            bsdf.inputs["Roughness"].default_value = 0.85
+            if "Specular IOR Level" in bsdf.inputs:
+                bsdf.inputs["Specular IOR Level"].default_value = 0.2
     roots = [o for o in new if o.parent is None]
     return new, roots
 
