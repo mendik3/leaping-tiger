@@ -34,7 +34,10 @@ extends ArenaView
 ## crate.glb, sailor.glb (clips Cower, Flee, Cheer), gull.glb (Fly, Scatter)
 ## and lantern.glb from assets/arenas/junk_deck/ replace their primitive
 ## stand-ins when present: built at game size in metres, origin at the foot
-## (a lantern's at its hook), front +Z.
+## (a lantern's at its hang point, where its `pivot` swings), front -Z (turned
+## round here, the stand-ins facing +Z); a crate is drawn at the sim's size and
+## its `lashing` hidden once loose. deck.glb's own two rail lanterns are left
+## out for the swinging ones.
 
 const PIECES := "res://assets/arenas/junk_deck/%s.glb"
 const SEA_Y := -1.4
@@ -70,8 +73,12 @@ var _radius := 15.0
 # Cargo crates.
 ## Each crate's turn on the deck (radians), so they don't stand in a grid.
 const CRATE_YAW: Array[float] = [0.25, -0.4, 0.6, -0.15, 0.95, 0.4, -0.7, 0.1]
-const CRATE_SIDE := 1.25
-const CRATE_TALL := 1.1
+const CRATE_SIDE := Rules.JUNK_CRATE_RADIUS * 2.0
+const CRATE_TALL := Rules.JUNK_CRATE_HEIGHT
+## crate.glb's box is CRATE_MODEL_SIDE m square (and 1.33 m high): drawn
+## scaled to the sim's solid crate, CRATE_SIDE across (and so about
+## JUNK_CRATE_HEIGHT high).
+const CRATE_MODEL_SIDE := 1.6
 const ROPE := Color("c9b07a")
 var _crates: Array[Node3D] = []
 var _lashings: Array[Node3D] = []
@@ -96,10 +103,15 @@ var _gull_speed := PackedFloat32Array()
 var _gull_off: Array[Vector3] = []
 var _gull_vel: Array[Vector3] = []
 var _scatter := 0.0
+## Seconds until a circling gull calls (junk_gull, every GULL_CALL s at random).
+const GULL_CALL := Vector2(6.0, 15.0)
+var _gull_call := 4.0
 
 # Waves over the low rail.
 const CRESTS := 6
 const WAVE_PERIOD := 2.2
+## junk_wave_crash.wav is played from this far in (s), its crash 0.35 s in.
+const WAVE_CRASH_FROM := 0.25
 var _crests: Array[MeshInstance3D] = []
 var _crest_mat: StandardMaterial3D
 var _spray: CPUParticles3D
@@ -115,7 +127,8 @@ const LANTERN_K := 6.0
 const LANTERN_DAMP := 0.8
 const LANTERN_TRAIL := 3.0
 var _lantern_poles: Array[Node3D] = []
-var _lanterns: Array[Node3D] = []     ## the swinging part, its origin at the hook
+var _lanterns: Array[Node3D] = []     ## the hooks, each holding a lantern
+var _lantern_pivots: Array[Node3D] = []  ## what swings: lantern.glb's `pivot`, or the code lantern
 var _lantern_ang: Array[Vector2] = []  ## world swing angle (the tilt's convention), radians
 var _lantern_spin: Array[Vector2] = []
 var _lantern_r := 0.0
@@ -221,6 +234,27 @@ func _find_rim(deck: Node3D) -> void:
 			continue
 		_rim_sectors.append(n as Node3D)
 		_rim_inner.append(floors[from])
+		_drop_baked_lanterns(n as MeshInstance3D)
+
+
+## deck.glb bakes two rail lanterns into its rim (surfaces "lantern" and
+## "lantern_gold" of rim_2_07 and rim_2_10); the swinging lanterns hang
+## there instead, so those surfaces are left out of its mesh.
+func _drop_baked_lanterns(m: MeshInstance3D) -> void:
+	var mesh := m.mesh as ArrayMesh if m != null else null
+	if mesh == null:
+		return
+	var drop: Array[int] = []
+	for i in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(i)
+		if mat != null and mat.resource_name.begins_with("lantern"):
+			drop.append(i)
+	if drop.is_empty():
+		return
+	var copy := mesh.duplicate() as ArrayMesh
+	for k in range(drop.size() - 1, -1, -1):
+		copy.surface_remove(drop[k])
+	m.mesh = copy
 
 
 ## A modelled piece from assets/arenas/junk_deck/, or null.
@@ -505,11 +539,11 @@ func on_event(ev: Dictionary) -> void:
 			_snap_lashings()
 		"junk_crate_thud":
 			var s := float(ev.get("s", 2.0))
-			_play("junk_crate_thud", lerpf(-12.0, 0.0, clampf(s / Rules.JUNK_CRATE_MAX_SPEED, 0.0, 1.0)),
-				randf_range(0.9, 1.1))
+			_play("junk_crate_thud", lerpf(-15.0, -3.0, clampf(s / Rules.JUNK_CRATE_MAX_SPEED, 0.0, 1.0)),
+				randf_range(0.94, 1.06))
 			_shake_camera(clampf(s / Rules.JUNK_CRATE_MAX_SPEED, 0.0, 1.0) * 0.15)
 		"junk_crate_shove":
-			_play("junk_crate_thud", -2.0, 0.85)
+			_play("junk_crate_thud", -3.0, 0.85)
 			_shake_camera(0.2)
 		"boss_hit":
 			if float(ev.get("dmg", 0.0)) >= GULL_SCATTER_DMG or bool(ev.get("stun", false)):
@@ -536,6 +570,8 @@ func _build_crates() -> void:
 		var root := Node3D.new()
 		root.name = "Crate%d" % i
 		var model := _piece("crate")
+		if model != null:
+			model.scale = Vector3.ONE * (CRATE_SIDE / CRATE_MODEL_SIDE)
 		root.add_child(model if model != null else _crate_box(i))
 		var lash := model.find_child("*ashing*", true, false) as Node3D if model != null else null
 		if lash == null:
@@ -621,8 +657,7 @@ func _crate_lashing() -> Node3D:
 func _snap_lashings() -> void:
 	if _crates_loose:
 		return
-	_crates_loose = true
-	_play("junk_crate_loose", -2.0)
+	_crates_loose = true  # no sound of its own: the back nine's stinger plays now
 	_shake_camera(0.25)
 	var rope := _mat(ROPE, 0.0)
 	var rng := RandomNumberGenerator.new()
@@ -660,7 +695,7 @@ func _update_crates(deck: JunkDeck, dt: float) -> void:
 		c.rotation.z = sin(_time * 11.0 + float(i) * 2.1) * 0.035 * rock
 	_slide_level = lerpf(_slide_level, clampf(fastest / Rules.JUNK_CRATE_MAX_SPEED, 0.0, 1.0), 1.0 - exp(-6.0 * dt))
 	if _slide_level > 0.08 and sfx != null:
-		sfx.play_loop("junk_crate_slide", 0.25, lerpf(-16.0, -3.0, _slide_level), lerpf(0.85, 1.1, _slide_level))
+		sfx.play_loop("junk_crate_slide", 0.1, lerpf(-18.0, -6.0, _slide_level), lerpf(0.8, 1.2, _slide_level))
 	for k in range(_rope_bits.size() - 1, -1, -1):
 		var b: Array = _rope_bits[k]
 		var node := b[0] as Node3D
@@ -758,7 +793,9 @@ func _crash(wash: float, centre: float, r: float) -> void:
 	_spray.amount = int(lerpf(40.0, 90.0, wash))
 	_spray.restart()
 	_spray.emitting = true
-	_play("junk_wave", lerpf(-12.0, -2.0, wash), randf_range(0.9, 1.08))
+	# From just before its crash (0.35 s in), so the crash lands with the spray.
+	if sfx != null:
+		sfx.play("junk_wave_crash", lerpf(-13.0, -3.0, wash), randf_range(0.94, 1.06), WAVE_CRASH_FROM)
 
 
 # --- Lanterns ------------------------------------------------------------------------
@@ -787,6 +824,9 @@ func _build_lanterns() -> void:
 	for i in _lanterns.size():
 		_lantern_ang.append(Vector2.ZERO)
 		_lantern_spin.append(Vector2.ZERO)
+		var body := _lanterns[i].get_child(0) as Node3D
+		var pivot := body.find_child("pivot", true, false) as Node3D
+		_lantern_pivots.append(pivot if pivot != null else body)
 	_place_lanterns(_radius)
 
 
@@ -855,7 +895,7 @@ func _update_lanterns(lean: Vector2, r: float, dt: float) -> void:
 		# In the ship's frame, which already leans by lean_rad.
 		var rel := phi - lean_rad
 		var hook := _lanterns[i]
-		var body := hook.get_child(0) as Node3D
+		var body := _lantern_pivots[i]
 		var pole := hook.get_parent() as Node3D
 		var yaw := pole.rotation.y if pole != _ship else 0.0
 		# The pole turns the hook; undo its turn so rel is in ship axes.
@@ -879,6 +919,7 @@ func _build_gulls() -> void:
 		var wings: Array = []
 		var anim: AnimationPlayer = null
 		if model != null:
+			model.rotation.y = PI  # its front is -Z; the gull's root flies +Z
 			g.add_child(model)
 			anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 			_play_clip(anim, "Fly")
@@ -924,7 +965,7 @@ func _scatter_gulls() -> void:
 	if _scatter > GULL_SCATTER_TIME - 1.5:
 		return  # still scattering from the last one
 	_scatter = GULL_SCATTER_TIME
-	_play("junk_gulls", -4.0, randf_range(0.95, 1.08))
+	_play("junk_gull_scatter", -6.0, randf_range(0.95, 1.05))
 	for i in _gulls.size():
 		var p := _gulls[i].position
 		var out := Vector3(p.x, 0.0, p.z).normalized()
@@ -940,6 +981,11 @@ func _update_gulls(dt: float) -> void:
 		return
 	var was := _scatter
 	_scatter = maxf(0.0, _scatter - dt)
+	_gull_call -= dt
+	if _gull_call <= 0.0:
+		_gull_call = randf_range(GULL_CALL.x, GULL_CALL.y)
+		if _scatter <= 0.0:
+			_play("junk_gull", -10.0, randf_range(0.9, 1.1))
 	for i in _gulls.size():
 		_gull_ang[i] += _gull_speed[i] * dt
 		var a := _gull_ang[i]
@@ -980,6 +1026,7 @@ func _build_sailors() -> void:
 		var parts := {}
 		var model := _piece("sailor")
 		if model != null:
+			model.rotation.y = PI  # its front is -Z; the sailor's root faces +Z
 			root.add_child(model)
 			parts["anim"] = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		else:
@@ -1130,7 +1177,7 @@ func _best_spot(i: int, threat: Vector2) -> int:
 
 func _cheer(seconds: float) -> void:
 	if _cheer_left <= 0.0:
-		_play("junk_sailors_cheer", -6.0)
+		_play("junk_sailor_cheer", -6.0)
 	_cheer_left = maxf(_cheer_left, seconds)
 
 

@@ -415,13 +415,21 @@ func _clash(sim: RoundSim, k: int, by: Fighter, big: bool, parry: bool) -> void:
 	say(sim, "clash", true)
 
 
+## A second clasher: a big clash's Stun is doubled; a small one (no Stun)
+## becomes a single big one only if this strike is charged, else it just reels.
 func _extend_clash(sim: RoundSim, k: int, by: Fighter) -> void:
 	clash_by.append(by.id)
 	var t := act_time
-	_set_act(Act.CLASH, Rules.OCTOPUS_CLASH_STUN * Rules.OCTOPUS_CLASH_DOUBLE)
-	act_time = t
+	var charged := by.released_swing >= Rules.OCTOPUS_CLASH_CHARGE
+	var big := act == Act.CLASH or charged
+	if act == Act.CLASH:
+		_set_act(Act.CLASH, Rules.OCTOPUS_CLASH_STUN * Rules.OCTOPUS_CLASH_DOUBLE)
+		act_time = t
+	elif charged:
+		_set_act(Act.CLASH, Rules.OCTOPUS_CLASH_STUN)
+		act_time = t
 	var at := tip(k)
-	sim.events.append({"t": "octopus_clash", "k": k, "by": by.id, "x": at.x, "z": at.y, "double": true, "big": true,
+	sim.events.append({"t": "octopus_clash", "k": k, "by": by.id, "x": at.x, "z": at.y, "double": true, "big": big,
 		"parry": false})
 
 
@@ -868,7 +876,7 @@ func _step_crabs(sim: RoundSim) -> void:
 			# The second of the pair: to another bare tentacle, or the same one.
 			var other := k
 			for o in TENTACLES:
-				if o != k and t_state[o] == Grip.BARE and crab_for(o) < 0:
+				if o != k and t_state[o] == Grip.BARE and crab_for(o) < 0 and t_regrip[o] <= 0.0:
 					other = o
 					break
 			if _spawn_crab(sim, other):
@@ -1116,8 +1124,9 @@ func _start_interlude(sim: RoundSim) -> void:
 	_end_heave(sim)
 	spare_clubs = Rules.OCTOPUS_SPARE_CLUBS
 	_set_act(Act.INTERLUDE, Rules.OCTOPUS_INTERLUDE_TIME)
-	if sim.hazard != null and sim.hazard.has_method("loose_crates"):
-		sim.hazard.call("loose_crates")
+	var deck := sim.hazard as JunkDeck
+	if deck != null:
+		deck.loose_crates()
 	var h := head_point()
 	sim.events.append({"t": "octopus_back_nine", "w": act_len, "x": h.x, "z": h.y})
 	say(sim, "back_nine", true)
@@ -1415,7 +1424,8 @@ func push_out(sim: RoundSim) -> void:
 ## landing), 25 ink squirt (from x, z, to x, z), 26 lesson swing, 27 back
 ## nine, 28 crabs (flat: serial, Crab, x, z, tentacle, seconds), 29 barrels
 ## (flat: serial, Barrel, x, z, vx, vz, seconds), 30 tee (x, z, then each
-## lane's dir x, z), 31 its latest Taunt [moment, line, count]].
+## lane's dir x, z), 31 its latest Taunt [moment, line, count], 32 each
+## tentacle's seconds of travel left (0 gripping), for its Rise to land on time].
 func to_snapshot() -> Array:
 	var h := head_point()
 	var tf := PackedFloat32Array()
@@ -1449,8 +1459,11 @@ func to_snapshot() -> Array:
 	for d in tee_dirs:
 		tee.append_array(PackedFloat32Array([d.x, d.y]))
 	var clock := swing_clock()
+	var travel := PackedFloat32Array()
+	for k in TENTACLES:
+		travel.append(travel_left(k) if is_travelling(k) else 0.0)
 	return [kind, pos.x, pos.z, -h.normalized().x, -h.normalized().y, act, act_time, health, max_health,
 		h.x, h.y, act_len, rim, spare_clubs, heave_left, heave_dir.x, heave_dir.y, raging,
 		tf, sf, inf, cf, swing_no, flop, clock if clock != INF else 99.0,
 		PackedFloat32Array([ink_from.x, ink_from.y, ink_to.x, ink_to.y]), lesson, back_nine,
-		crabs, barrels, tee, taunt.duplicate()]
+		crabs, barrels, tee, taunt.duplicate(), travel]

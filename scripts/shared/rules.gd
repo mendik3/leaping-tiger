@@ -1214,12 +1214,14 @@ const BOAR_BOT_RING_LEAD := 0.08
 # docs/boss-octopus.md), fought on the Drifting Junk. A snobbish golf pro
 # clinging to the stern rail, its head over the rail and four tentacles
 # gripping the rail spots (JUNK_GRIP_DEG), each holding a golf club. It never
-# walks: its tentacles shift between grip spots. Its loop: a practice swing
-# (the Telegraph: the arc marked on the deck), then a big club swing across
-# that arc; a Heave that tilts the deck; an Ink fairway that slows. A Club
-# clash (a charged Swing on the tentacle right as its swing lands) knocks the
-# club away: the tentacle is bare and can be severed (a Part). All four bare
-# or severed at once: Stunned.
+# walks: a tentacle moving to another grip spot sinks and travels under the
+# rail. Its loop: a practice swing (the Telegraph: the arc marked on the
+# deck), then a big club swing across that arc; a Heave that tilts the deck;
+# an Ink fairway whose squirt strikes and whose puddle slows and drains
+# Balance; in the Back nine, tee shots. A Club clash (any Swing, or a Parry,
+# on the tentacle right as its swing lands; charged, it also Stuns) knocks
+# the club away: the tentacle is bare and can be severed (a Part) until a
+# Caddy crab brings a fresh club. All four bare or severed at once: Stunned.
 ## Its health is OCTOPUS_HEALTH plus OCTOPUS_HEALTH_PER_FIGHTER for every fighter.
 const OCTOPUS_HEALTH := 100.0
 const OCTOPUS_HEALTH_PER_FIGHTER := 700.0
@@ -1515,6 +1517,14 @@ const OCTOPUS_BOT_INK_CLEAR := 0.6
 ## Bots stepping or rolling aside never head for the rail within
 ## OCTOPUS_BOT_RAIL_KEEP m of it, and roll only if they end that far inside.
 const OCTOPUS_BOT_RAIL_KEEP := 3.0
+## Bots strike a crab once it is this much inside their reach (m); ignore a
+## barrel more than OCTOPUS_BOT_BARREL_BEHIND m past them; and dodge a driven
+## barrel once it is within OCTOPUS_BOT_BARREL_DODGE_AT m plus
+## OCTOPUS_BOT_BARREL_DODGE_LEAD s of its travel.
+const OCTOPUS_BOT_CRAB_REACH_PAD := 0.2
+const OCTOPUS_BOT_BARREL_BEHIND := 0.5
+const OCTOPUS_BOT_BARREL_DODGE_AT := 1.0
+const OCTOPUS_BOT_BARREL_DODGE_LEAD := 0.3
 
 ## Master Eight-Iron's Taunts (glossary: Taunt; text only, no voice), picked
 ## in the simulation (OctopusBoss.say, its own seeded RNG) so everyone sees

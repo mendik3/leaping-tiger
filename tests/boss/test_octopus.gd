@@ -189,6 +189,27 @@ func test_two_clashers_double_the_stun() -> void:
 	t.done()
 
 
+func test_second_clasher_on_a_small_clash() -> void:
+	print("octopus: a second clasher on a small clash (no Stun) Stuns it once only with a charged strike")
+	for charge: float in [0.0, 1.0]:
+		var s := octo_sim([Vector3(7, 0, -6), Vector3(7, 0, -5)])
+		var o := oct(s)
+		o._start_swing(s, ids([1]))
+		var a: Fighter = s.fighters[1]
+		var b: Fighter = s.fighters[2]
+		var k := o.swings[0]
+		o._clash(s, k, a, false, true)  # a Parry: it only reels
+		b.released_swing = charge
+		t.check(o._double_clash(k, b), "a second clasher counts (charge %.1f)" % charge)
+		o._extend_clash(s, k, b)
+		if charge < Rules.OCTOPUS_CLASH_CHARGE:
+			t.check(o.act == OctopusBoss.Act.REEL, "an uncharged one: it still only reels")
+		else:
+			t.check(o.act == OctopusBoss.Act.CLASH and is_equal_approx(o.act_len, Rules.OCTOPUS_CLASH_STUN),
+				"a charged one: a single Stun, not a doubled one (%.1f s)" % o.act_len)
+	t.done()
+
+
 func test_bare_tentacle_is_severed() -> void:
 	print("octopus: a bare tentacle is a Part that strikes sever; an armed one barely feels them")
 	var s := octo_sim([Vector3(0, 0, 5)])

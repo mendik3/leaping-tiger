@@ -800,6 +800,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"octopus_back_nine":
 			_boss_floor_at = LookTime.now()
 			_boss_banner = ["THE BACK NINE", "九"]
+			_music.duck(3.0, -4.0)  # its stinger plays over the music (docs/audio.md)
 		"fight":
 			# The gong and the referee's "Hajime!" (begin).
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start")

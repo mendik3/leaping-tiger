@@ -532,7 +532,7 @@ func _octo_chase_crab(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame)
 	var to := spot - p
 	f.aim = (c - p).normalized() if c.distance_to(p) > 0.05 else c.normalized()
 	f.move = to.normalized() if to.length() > 0.3 else Vector2.ZERO
-	if c.distance_to(p) < me.stat("reach") + Rules.OCTOPUS_CRAB_RADIUS - 0.2:
+	if c.distance_to(p) < me.stat("reach") + Rules.OCTOPUS_CRAB_RADIUS - Rules.OCTOPUS_BOT_CRAB_REACH_PAD:
 		_octo_tap(f)
 	else:
 		_octo_tapped = false
@@ -572,7 +572,7 @@ func _octo_barrels(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 		var rel := p - bp
 		var ahead := rel.dot(d)
 		var across := rel.dot(Vector2(-d.y, d.x))
-		if ahead < -0.5 or absf(across) > Rules.OCTOPUS_BARREL_RADIUS + r + Rules.OCTOPUS_BOT_BARREL_LANE:
+		if ahead < -Rules.OCTOPUS_BOT_BARREL_BEHIND or absf(across) > Rules.OCTOPUS_BARREL_RADIUS + r + Rules.OCTOPUS_BOT_BARREL_LANE:
 			continue
 		if _octo_barrel != o.barrel_serial[i]:
 			# Planned on the tee (this tee shot's), or decided now.
@@ -589,7 +589,7 @@ func _octo_barrels(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 		var side := _octo_aside(p, Vector2(-d.y, d.x) * (1.0 if across >= 0.0 else -1.0), o.rim)
 		f.move = side
 		f.aim = side
-		if ahead < v.length() * 0.3 + 1.0 and me.dodge_cooldown <= 0.0 and me.state == Fighter.State.NORMAL:
+		if ahead < v.length() * Rules.OCTOPUS_BOT_BARREL_DODGE_LEAD + Rules.OCTOPUS_BOT_BARREL_DODGE_AT and me.dodge_cooldown <= 0.0 and me.state == Fighter.State.NORMAL:
 			f.dodge = _octo_safe_roll(p, side, o.rim)
 		return true
 	return false

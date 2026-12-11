@@ -6,16 +6,25 @@ extends AiTaunt
 ## card instead of a terminal: an ivory scorecard with a club-green border and
 ## a gold rule, his name in small capitals and the line in an italic serif,
 ## written out (no typing keys) and fading. Lines are Rules.OCTOPUS_TAUNTS;
-## there is no voice.
+## there is no voice. A small card in the top right corner, under the round
+## plaque (HudPlaque) and over the sea, so it never covers the deck, the
+## health bar, the team Stocks or the lesson prompt; a line wraps onto a
+## second row.
 
 const CARD := Color("f6f0dc")
 const CARD_EDGE := Color("1f4d36")
 const RULE := Color("c9a227")
 const INK := Color("2a1a14")
 const NAME := "MASTER EIGHT-IRON"
-const NAME_SIZE := 12
-const LINE_SIZE := 21
-const CARD_H := 56.0
+const NAME_SIZE := 10
+const LINE_SIZE := 16
+const CARD_W := 390.0
+const CARD_H := 66.0
+## Its gap to the right edge, and its top: under the plaque (8 + its 92 +
+## its twist line's 26, plus a gap).
+const RIGHT := 14.0
+const TOP := 132.0
+const PAD := 12.0
 
 static var _serif: Font = null
 static var _serif_italic: Font = null
@@ -55,9 +64,9 @@ static func serif(italic: bool) -> Font:
 
 func _place() -> void:
 	var screen := get_parent_area_size() if is_inside_tree() else Vector2(1600, 900)
-	var w := minf(W, screen.x - 40.0)
+	var w := minf(CARD_W, screen.x * 0.4)
 	size = Vector2(w, CARD_H)
-	position = Vector2((screen.x - w) * 0.5, screen.y - CARD_H - BOTTOM)
+	position = Vector2(screen.x - w - RIGHT, TOP)
 
 
 func _draw() -> void:
@@ -67,10 +76,11 @@ func _draw() -> void:
 	draw_rect(r, CARD_EDGE, false, 3.0)
 	draw_rect(r.grow(-5.0), Color(CARD_EDGE, 0.5), false, 1.0)
 	var name_font := serif(false)
-	draw_string(name_font, Vector2(18, 19), NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, CARD_EDGE)
+	draw_string(name_font, Vector2(PAD, 17), NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, CARD_EDGE)
 	var nw := name_font.get_string_size(NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
-	draw_line(Vector2(24 + nw, 14), Vector2(size.x - 18, 14), RULE, 1.5)
+	draw_line(Vector2(PAD + 6 + nw, 13), Vector2(size.x - PAD, 13), RULE, 1.5)
 	var line := "“" + _text.substr(0, _shown())
 	if _shown() >= _text.length():
 		line += "”"
-	draw_string(serif(true), Vector2(18, CARD_H - 14), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - 36.0, LINE_SIZE, INK)
+	draw_multiline_string(serif(true), Vector2(PAD, 36), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - PAD * 2.0, LINE_SIZE,
+		2, INK)

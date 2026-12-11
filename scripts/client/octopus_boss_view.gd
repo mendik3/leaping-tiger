@@ -17,7 +17,8 @@ extends BossView
 ##
 ## Its model, assets/bosses/octopus.glb (nodes tentacle_0..3, each with a
 ## `club` child; clips Idle, PracticeSwing, Swing, Clash, Heave, Ink, Regrip,
-## Stunned, Rage, Defeated), is used when it loads; until then a code model
+## Stunned, Rage, Defeated, and Sink, Slither and Rise for a tentacle's trip
+## along the hull), is used when it loads; until then a code model
 ## stands in. The model's origin is on the deck at the stern rail, its front
 ## (-Z) toward the deck's centre, built at game size: it is placed at the rail
 ## below its head, never centred or scaled. Each tentacle_k is put at its
@@ -52,7 +53,14 @@ const LOOSE_PROP_MID := 3.0
 ## The clip for each OctopusBoss.Act.
 const OCTO_CLIPS := ["Idle", "PracticeSwing", "Swing", "Heave", "Ink", "Ink", "Clash", "Stunned", "Idle", "Rage",
 	"Defeated", "Clash", "PracticeSwing", "Stunned", "Regrip"]
-const OCTO_LOOPS := ["Idle", "Stunned"]
+const OCTO_LOOPS := ["Idle", "Stunned", "Slither"]
+## Its tentacle travel clips: Sink (into the sea outboard), Slither (looping
+## along the hull) and Rise, whose grip slaps onto the rail GLB_RISE_GRIP s in:
+## Rise starts that long before the sim's tentacle arrives. A trip too short
+## for the whole Sink plays it faster, keeping at least half the trip to
+## slither in; the tentacle stays at its old spot while it sinks and is at its
+## new one as it rises, sliding between them while it slithers.
+const GLB_RISE_GRIP := 0.5
 const SKIN := Color("8a2a55")
 const SKIN_DARK := Color("5a1838")
 const SUCKER := Color("f2c9c9")
@@ -61,6 +69,14 @@ const CLASH_COL := Color(1.0, 1.0, 0.92)
 const HEAVE_COL := Color(0.95, 0.25, 0.2)
 const INK_COL := Color(0.02, 0.0, 0.05, 0.96)
 const GLITCH_COL := Color("33ff88")
+## Its sounds' playback levels (dB) and pitch spread (±, of 1) where
+## docs/audio.md suggests other than 0 dB and none.
+const CUE_DB := {"octopus_practice": -3.0, "octopus_clash": 2.0, "octopus_club_land": -4.0, "octopus_heave": -2.0,
+	"octopus_ink": -2.0, "octopus_regrip": -3.0, "octopus_crab_overboard": -2.0, "octopus_crab_delivered": -2.0, "octopus_tee_up": -3.0,
+	"octopus_fore": 1.0, "octopus_barrel_returned": 1.0, "octopus_barrel_smash": 1.0,
+	"octopus_barrel_overboard": -3.0, "octopus_ink_sizzle": -3.0}
+const CUE_PITCH := {"octopus_swing": 0.03, "octopus_club_land": 0.04, "octopus_tink": 0.03, "octopus_crab_out": 0.05, "octopus_barrel_hit": 0.04,
+	"octopus_ink_sizzle": 0.08}
 ## How many capsules draw each tentacle of the code model.
 const SEGMENTS := 6
 ## The timing ring: it starts RING_FROM m out from the club's landing spot
@@ -120,6 +136,16 @@ var _sunk := PackedFloat32Array()     ## per tentacle: 0 gripping .. 1 under the
 var _monocle: Node3D = null
 var _monocle_off := 0.0
 var _ring_said := -1                   ## the swing whose ring tick has played
+## Tentacle travel with the .glb's clips, per tentacle: seconds since it let go
+## (-1: not travelling), the rail angle it let go at and is heading to, how
+## long its Sink plays, its seconds into the Rise clip once arrived (-1: none),
+## and where it was last drawn on the rail.
+var _trav_t := PackedFloat32Array()
+var _trav_from := PackedFloat32Array()
+var _trav_to := PackedFloat32Array()
+var _trav_sink := PackedFloat32Array()
+var _rise_t := PackedFloat32Array()
+var _shown_base: Array[Vector2] = []
 var _delta := 0.0
 
 
@@ -227,6 +253,12 @@ func _load_glb() -> bool:
 		_tent_clips.append("")
 		_tent_face.append(Vector2.ZERO)
 		_regrip_t.append(-1.0)
+		_trav_t.append(-1.0)
+		_trav_from.append(0.0)
+		_trav_to.append(0.0)
+		_trav_sink.append(0.0)
+		_rise_t.append(-1.0)
+		_shown_base.append(Vector2.ZERO)
 	for n in Rules.OCTOPUS_SPARE_CLUBS:
 		var spare := inst.find_child("spare_%d" % n, true, false) as Node3D
 		if spare != null:
@@ -386,9 +418,11 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	var tents_b: PackedFloat32Array = b[18]
 	var swings: PackedFloat32Array = s[19]
 	var clock := float(s[24])
+	var travel: PackedFloat32Array = b[32] if b.size() >= 33 else PackedFloat32Array()
 	for k in OctopusBoss.TENTACLES:
 		if _glb:
-			_place_glb_tentacle(k, tents_a, tents_b, t, swings, act, act_time, float(s[11]), clock, delta)
+			_place_glb_tentacle(k, tents_a, tents_b, t, swings, act, act_time, float(s[11]), clock, delta,
+				travel[k] if k < travel.size() else 0.0)
 		else:
 			_place_tentacle(k, tents_a, tents_b, t, swings, act, act_time, clock)
 	_draw_arcs(s, act, clock)
@@ -539,9 +573,10 @@ func _place_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array, t: 
 ## player picks its clip: the practice swing, then the Swing clip timed so its
 ## club lands with the sim's; Clash when it was clashed; Heave while it pulls;
 ## Regrip (the club back in hand GLB_REGRIP_SHOW in); Stunned, Rage, Defeated
-## with the body; else Idle.
+## with the body; else Idle. Travelling (`left` s still to go): Sink, Slither
+## and Rise (see GLB_RISE_GRIP), or without those clips, sunk by hand.
 func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array, t: float, swings: PackedFloat32Array,
-		act: int, act_time: float, act_len: float, clock: float, delta: float) -> void:
+		act: int, act_time: float, act_len: float, clock: float, delta: float, left: float) -> void:
 	var i := k * 7
 	if tb.size() < i + 7:
 		return
@@ -553,8 +588,21 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 	node.visible = grip != OctopusBoss.Grip.SEVERED
 	if _regrip_t[k] >= 0.0:
 		_regrip_t[k] += delta
-	var sunk := _sink_step(k, busy == 3 and node.visible, base)
+	var p: AnimationPlayer = _tent_anims[k] if k < _tent_anims.size() else null
+	var clips := p != null and p.has_animation("Sink") and p.has_animation("Slither") and p.has_animation("Rise")
+	var trip := Vector2(-1.0, -1.0)  # (Sink clip seconds, or -1; Rise clip seconds, or -1)
+	if clips and node.visible:
+		trip = _travel_step(k, busy == 3, left, base, Vector2(tb[i], tb[i + 1]), p.get_animation("Sink").length, delta)
+		base = _shown_base[k]
+	# Under the rail (for the wake and the splashes): with the clips, from the
+	# moment it sinks until its Rise breaks the surface.
+	var under := busy == 3 and (not clips or trip.y < 0.0 or trip.y < GLB_RISE_GRIP * 0.4)
+	var sunk := _sink_step(k, under and node.visible, base)
+	if clips:
+		sunk = 0.0  # the clips take it under and back; the node stays on the rail
 	if not node.visible:
+		_trav_t[k] = -1.0
+		_rise_t[k] = -1.0
 		return
 	var j := -1
 	for n in range(0, swings.size() - 6, 7):
@@ -592,8 +640,17 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 	var at := -1.0
 	if act == OctopusBoss.Act.DEFEATED:
 		clip = "Defeated"
+	elif busy == 3 and trip.x >= 0.0:
+		clip = "Sink"
+		at = trip.x
+	elif busy == 3 and trip.y >= 0.0:
+		clip = "Rise"
+		at = trip.y
 	elif busy == 3:
 		clip = "Slither"  # the modeler's clip if it is there; else Idle, sunk by hand
+	elif _rise_t[k] >= 0.0 and not (swinging and GLB_SWING_IMPACT + clock >= 0.0):
+		clip = "Rise"  # settling after its grip landed (a swing's strike cuts it short)
+		at = _rise_t[k]
 	elif act == OctopusBoss.Act.RAGE:
 		clip = "Rage"
 	elif swinging and GLB_SWING_IMPACT + clock >= 0.0:
@@ -609,11 +666,12 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 		clip = "Heave"
 	elif _regrip_t[k] >= 0.0:
 		clip = "Regrip"
-	if clip != "Regrip":
-		_regrip_t[k] = -1.0  # something else took the tentacle over: the club is in hand
 	elif act == OctopusBoss.Act.STUNNED or act == OctopusBoss.Act.DAZED:
 		clip = "Stunned"
-	var p: AnimationPlayer = _tent_anims[k] if k < _tent_anims.size() else null
+	if clip != "Regrip":
+		_regrip_t[k] = -1.0  # something else took the tentacle over: the club is in hand
+	if clip != "Rise" and busy != 3:
+		_rise_t[k] = -1.0
 	var club := _clubs[k]
 	var held := grip == OctopusBoss.Grip.ARMED
 	if p != null:
@@ -639,6 +697,52 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 			p.advance(delta)
 	if club != null:
 		club.visible = held
+
+
+## Tentacle k's trip along the hull with the travel clips (see
+## GLB_RISE_GRIP): where it is drawn on the rail (_shown_base) and which clip
+## plays: (seconds into Sink, -1) while it sinks, (-1, seconds into Rise) as it
+## rises, else (-1, -1) (slithering, or not travelling; _rise_t carries a Rise
+## on after it arrives).
+func _travel_step(k: int, travelling: bool, left: float, base: Vector2, base_b: Vector2, sink_len: float,
+		delta: float) -> Vector2:
+	var rim := maxf(base.length(), 1.0)
+	if not travelling:
+		if _trav_t[k] >= 0.0:
+			_trav_t[k] = -1.0
+			_rise_t[k] = maxf(_rise_t[k], GLB_RISE_GRIP)  # it has gripped: the Rise settles
+		elif _rise_t[k] >= 0.0:
+			_rise_t[k] += delta
+		_shown_base[k] = base
+		return Vector2(-1.0, -1.0)
+	if _trav_t[k] < 0.0:
+		# It lets go: from where it was drawn, to its grip spot `left` s on
+		# from the latest snapshot's spot (base_b), in the way it has set off.
+		if _shown_base[k] == Vector2.ZERO:
+			_shown_base[k] = base
+		var from := _shown_base[k].angle()
+		var dir := signf(wrapf(base_b.angle() - from, -PI, PI))
+		if dir == 0.0:
+			return Vector2(0.0, -1.0)  # not off yet: the Sink's first frame
+		_trav_t[k] = 0.0
+		_trav_from[k] = from
+		_trav_to[k] = base_b.angle() + dir * left * Rules.OCTOPUS_TENTACLE_TRAVEL_SPEED / rim
+		_trav_sink[k] = minf(sink_len, maxf(left - GLB_RISE_GRIP, 0.0) * 0.5)
+		_rise_t[k] = -1.0
+	else:
+		_trav_t[k] += delta
+	var e := _trav_t[k]
+	var slither_end := e + maxf(left - GLB_RISE_GRIP, 0.0)  # when its Rise starts, from the start
+	var u := clampf((e - _trav_sink[k]) / maxf(slither_end - _trav_sink[k], 0.01), 0.0, 1.0)
+	var out := Vector2(-1.0, -1.0)
+	if left <= GLB_RISE_GRIP:
+		u = 1.0
+		out.y = GLB_RISE_GRIP - left
+	elif e < _trav_sink[k]:
+		u = 0.0
+		out.x = e * sink_len / maxf(_trav_sink[k], 0.01)
+	_shown_base[k] = Vector2.from_angle(lerp_angle(_trav_from[k], _trav_to[k], smoothstep(0.0, 1.0, u))) * rim
+	return out
 
 
 func _play_octo(act: int) -> void:
@@ -802,9 +906,13 @@ func _draw_loose(cl: PackedFloat32Array) -> void:
 # --- Events ------------------------------------------------------------------------
 
 ## Its own sound if made yet ("octopus_<what>"), else an older one.
+## Plays its own sound at its level from docs/audio.md (CUE_DB, a little
+## pitch spread from CUE_PITCH), or `fallback` at volume_db and pitch while
+## the file is missing.
 func _cue(sound: String, fallback: String, volume_db := 0.0, pitch := 1.0) -> void:
 	if sfx != null and sfx.has(sound):
-		_play(sound)
+		var spread := float(CUE_PITCH.get(sound, 0.0))
+		_play(sound, float(CUE_DB.get(sound, 0.0)), 1.0 + randf_range(-spread, spread))
 	elif fallback != "":
 		_play(fallback, volume_db, pitch)
 
@@ -836,7 +944,8 @@ func on_event(ev: Dictionary) -> void:
 			_flash = 1.0
 			_splinters(at + Vector3(0, 0.6, 0), 10 if big else 6)
 			if props != null:
-				props.pop("CLANG!" if not bool(ev.get("double", false)) else "DOUBLE CLANG!", at, Color("fff3b0"), 96)
+				props.pop("CLANG!" if not bool(ev.get("double", false)) else "DOUBLE CLANG!", at, Color("fff3b0"), 96,
+					OctopusProps.POP_LIFT_HIGH)
 				if big and _monocle != null and _monocle.is_inside_tree() and _monocle_off <= 0.0:
 					props.fling_monocle(_monocle.global_position)
 			if big:
@@ -844,7 +953,7 @@ func on_event(ev: Dictionary) -> void:
 		"octopus_tink":
 			_cue("octopus_tink", "brace", -4.0, 1.6)
 			if props != null:
-				props.pop("BLOCKED", at, Color(0.85, 0.88, 0.95), 56)
+				props.pop("BLOCKED", at, Color(0.9, 0.93, 1.0), 60, OctopusProps.POP_LIFT_HIGH)
 		"octopus_crab_out":
 			_cue("octopus_crab_out", "", -4.0)
 		"octopus_crab_hit":
@@ -856,6 +965,8 @@ func on_event(ev: Dictionary) -> void:
 				props.splash(Vector3(at.x, -0.2, at.z), 10)
 		"octopus_crab_delivered":
 			_cue("octopus_crab_delivered", "", -4.0)
+			if props != null:
+				props.crab_delivered(int(ev.get("s", -1)), Vector2(at.x, at.z))
 		"octopus_tee_up":
 			_cue("octopus_tee_up", "swing_charge", -8.0, 0.7)
 		"octopus_fore":
@@ -868,7 +979,7 @@ func on_event(ev: Dictionary) -> void:
 		"octopus_barrel_returned":
 			_cue("octopus_barrel_returned", "hit_full", 0.0, 1.2)
 			if props != null:
-				props.pop("GOLFED!", at, Color("b8ffcf"), 72)
+				props.pop("GOLFED!", at, Color("b8ffcf"), 72, OctopusProps.POP_LIFT_HIGH)
 		"octopus_barrel_smash":
 			_cue("octopus_barrel_smash", "tile_smash", 0.0, 0.8)
 			_shake = maxf(_shake, 0.45)
@@ -881,7 +992,8 @@ func on_event(ev: Dictionary) -> void:
 		"octopus_back_nine":
 			_cue("octopus_back_nine", "twist_gong", -2.0, 0.9)
 		"octopus_ink_hit":
-			_cue("octopus_ink_hit", "cheese_splat", -2.0, 1.1)
+			# No sound of its own: the toxic ink's acid fizz on the fighter.
+			_cue("octopus_ink_sizzle", "cheese_splat", -2.0, 1.1)
 		"octopus_club_land":
 			_cue("octopus_club_land", "tile_smash", -6.0, 1.4)
 		"octopus_club_whack":
@@ -906,7 +1018,8 @@ func on_event(ev: Dictionary) -> void:
 			var rk := int(ev.get("k", -1))
 			if _glb and rk >= 0 and rk < _regrip_t.size():
 				_regrip_t[rk] = 0.0
-			_cue("octopus_regrip", "pingpong_pok", -6.0, 0.8)
+			if sfx == null or not sfx.has("octopus_crab_delivered"):
+				_cue("octopus_regrip", "pingpong_pok", -6.0, 0.8)  # a crab's delivery sounds in its place
 		"octopus_stunned":
 			_cue("octopus_stunned", "smash_twinkle", -4.0, 0.8)
 			_shake = maxf(_shake, 0.35)
