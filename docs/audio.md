@@ -22,7 +22,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
-- **Tempos:** see the [Music](#music) table (72-140 BPM; the Boss Rush music 144 BPM for the Giant Boar, 160 BPM for the Giant AI).
+- **Tempos:** see the [Music](#music) table (72-140 BPM; the Boss Rush music 144 BPM for the Giant Boar, 132 BPM for the Marionette Nian, 160 BPM for the Giant AI).
 
 ## Music
 
@@ -75,7 +75,7 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `volcano_rim_sd.ogg` | war | -15.8 LUFS, -3.1 dBFS |
 | `lantern_raft_sd.ogg` | drive | -16.5 LUFS, -2.8 dBFS |
 
-Total: 27 files, 23.2 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB).
+Total: 29 files, 25.0 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB, the Marionette Nian's two 1.8 MB).
 
 ### The Giant AI (Boss Rush)
 
@@ -114,6 +114,25 @@ The Giant Boar's fight uses the Giant AI's chip voices and kit (`make_music.py`,
 Analysis (decoded Ogg): no clipping, DC under 0.0001, exactly 2 940 000 samples, every bar sounding (bar RMS -19 to -14 dB, the quietest the stomp break), seam steps 0.05 and 0.14 against 0.18 and 0.17 typical (99.9th percentile) inside the files, 2-5 kHz 2.7 % of the energy, 41 % below 120 Hz (the AI phases 30-39 %).
 
 **Playback:** the Rage layer is a Sudden death layer by another name: `MusicPlayer.arena(track, layer_on)` already plays `boss_boar` and `boss_boar_sd` in lockstep and fades the layer in over 3 s. The Boss's `music` field is `boss_boar`; the client has to pass `sd or raging` (the Boar's snapshot `raging` flag) as `layer_on` so it rises when Old Bristle Rages.
+
+### The Marionette Nian (Boss Rush)
+
+Rung 4 of the ladder (`docs/boss-nian.md`), in `make_music.py` (`boss_nian`): **a shadow-puppet theatre band turned uncanny, with LAO-9000's chip voice creeping in until it has taken the tune**. The band is the Peking-opera theatre's: a **jinghu** (`jinghu`: the small opera fiddle, brighter and thinner than the erhu, a quick narrow vibrato, sharp slides), a **suona** (`suona`: the double-reed shawm, an overdriven reed spectrum, scoops and a wailing vibrato), **paiban** clappers (`paiban`: two hardwood slabs meeting twice), a high and a low woodblock, tanggu, opera gongs (xiaoluo, daluo, nao) and a ruan bass. The uncanny part is a **music box** (`music_box`: a steel tine with its overtones at 6.27 and 17.55 times the note, a pin tick) whose **spring runs down**: through each passage its notes sag flat (up to 70 cents) and drag late (up to 90 ms), the last one bending down 2.6 semitones as it dies, until a **ratchet** (`ratchet`: the key winding, its clicks speeding up) winds it again. The console side is the Boar's and the AI's (square and 12.5 % pulse leads, triangle bass, racing console chords, the noise kit, bitcrushed gongs).
+
+- **Key and tempo:** D yu at **132 BPM**, 4/4: the AI's own key, so the Nian leads into the finale and the Rage layer can quote the AI at its own pitches. 36 bars = 144 beats = **65.45 s** (2 886 545 samples), a seamless loop like the others.
+- **Bar roots:** `D D C D | D D C D D D C A | F F G G A A C A | D D C D D D C A | G G A A C C | D D`.
+- **The Tiger call:** the music box plays it exactly (`D5 F5 G5 A5 C6 A5 | G5 F5 D5`), then from F (`F5 G5 A5 C6 D6 C6 | A5 G5 F5`), winding down; in A the jinghu plays it **clipped like a puppet's jerks** (every note cut to half its length), the suona answering a step lower (`C5 D5 F5 G5 A5 G5 | F5 D5 C5`) with slides and a wail; in B the music box plays it in augmentation (twice as slow) from F and then from A; in the yanks its head (`D5 F5 G5 A5 · C6 A5`) moves to each bar's root.
+- **The chip creeping in** (its share of the melody's energy, measured): 0 % in the intro and the first call · 2 % in bars 9-12 (a thin pulse shadowing the jinghu a 16th late, 15 dB under it) · 1 % and then 11 % in B (the pulse, then the square echoing the music box an 8th behind) · **66 %** in bars 21-24 (the square plays the call in unison with the jinghu; the suona gets two notes out, `C5 D5`, and falls off, and the square plays its answer) · **93 %** in bars 25-28 (the square leads, the jinghu an octave under it, and the pulse starts the AI's taunt, `C6 A5 D6`, and cuts off) · the yanks trade bars, band and chip · the music box alone again at the end, so the loop restarts with the band.
+- **Form:** the music box winds up, the clapper rolls in faster and faster (the opera's opening) to a "kuang!" (daluo, low dagu, nao, a big gong) on bar 5 (1-4) · A the puppet band: ban-yan time (the clapper on the one, the woodblock on the rest), tanggu, choked bo, a xiaoluo jerk off the last beat of each phrase (5-12) · B the music box running down over a tick-tock clock, ghostly jinghu long notes, low strings, a low dagu every 2 bars; the ratchet winds it again halfway; the noise kick creeps in (13-20) · A' the chip takes the tune: a crushed gong, the chip bass replaces the ruan, console chords on the off-beats, the noise kit (21-28) · the strings yanked: tutti stabs on a stiff rhythm (beats 1, 1¾, 2½, 4, 4½) and silence between them, the call's head tossed between jinghu with suona and the square (29-34) · the spring dies: the box's last notes (`G5 F5 D5`, the D5 bending down), the clock slowing, the ratchet and a low dagu roll back to the top (35-36).
+
+| File | Plays | Length | Loudness, peak | What it adds |
+|---|---|---|---|---|
+| `boss_nian.ogg` | The Marionette Nian's stage (Shadow Puppet Stage) | 36 bars, 65.5 s | -14.1 LUFS, -2.0 dBFS | The fight loop above |
+| `boss_nian_sd.ogg` | Layered on top in its Rage (below 30 % of its health, or with 2 strings left), and in Sudden death | 36 bars, 65.5 s | -15.4 LUFS alone, -2.0 dBFS | The chip has hijacked the band: the **square doubles every line** the music box, jinghu and suona play (clipped); the **pulse answers each call with the AI's taunt at its exact pitches**, `C6 A5 D6 C6 A5`, and its second figure `C6 C6 A5 D6 C6 A5` with the stepped "wah" fall (bars 2, 4, 6, 8, 10, 12, 22, 24 and 26), climbs it a step at a time through B like the AI's last section, mocks each band yank, and plays the AI's chip run to A6 (`D5 F5 G5 A5 C6 D6 F6 G6 A6`) into the dying spring. **Firecracker strings over noise-snare rolls** (`firecracker`: a paper-and-powder crack over a hollow pop, at uneven gaps of 14 to 30 a second, louder to a bang on the downbeat) into every 2-bar phrase, longer into each 4; a kick on every beat, 16th hats, racing console chords, the chip bass in 8ths; a nao each phrase and a crushed gong every 8 bars. Track + layer is 2.5 dB louder than the track |
+
+Analysis (decoded Ogg): exactly 2 886 545 samples each, no clipping (raw track + layer would peak at +2.2 dBFS, as the Boar's does; the game mixes them in float at -8 dB), DC under 0.0001, every bar sounding (bar RMS -20 to -15 dB on the track, -20 to -17 dB on the layer; the quietest 100 ms -35 dB, the breath before the suona's second answer in bar 11), seam steps 0.044 and 0.10 against 0.14 and 0.16 typical (99.9th percentile) inside the files, 2-5 kHz 2.5 % of the energy in both, 29 % of the track below 120 Hz (the layer 23 %).
+
+**Playback:** the same as the Boar's: `Rules.BOSSES["nian"].music` should be `boss_nian`, and `MusicPlayer.arena(track, sd or raging)` plays the layer in lockstep and fades it in over 3 s when the Nian Rages. Not wired yet.
 
 ### Sudden death layers
 

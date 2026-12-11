@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Leaping Tiger soundtrack: one looping track per Arena (plus a Sudden death layer for
 each), the main/title theme, the Room's character-select loop, the victory
-fanfare and the Boss Rush music: the Giant AI's (ai_*) and the Giant
-Boar's (boss_boar, with its Rage layer). Everything is synthesised
+fanfare and the Boss Rush music: the Giant AI's (ai_*), the Giant
+Boar's (boss_boar) and the Marionette Nian's (boss_nian), each Boss loop with
+its Rage layer (<name>_sd). Everything is synthesised
 here from numpy; no samples.
 
     /usr/bin/python3 tools/audio/make_music.py ai_speech ai_phase1 ai_phase2 ai_phase3 ai_desperation ai_victory
@@ -37,6 +38,9 @@ The toolkit (top half of this file):
   up), daluo (sliding down), a big chau gong with blooming partials, bell
   chimes and a singing bowl; rolls.
 - beds: wind gusts, water bubbles.
+- the puppet theatre (the Marionette Nian): a music box whose spring runs down
+  (tines that sag flat and drag late, wound again by a ratchet), the jinghu
+  fiddle and the suona shawm as phrase leads, paiban clappers, firecrackers.
 - chiptune (the Giant AI): band-limited pulse and triangle waves with pitch and
   volume in 1/60 s frame steps (square and 12.5 % pulse leads, a triangle
   arpeggio bass, chip plucks and racing console chords), a 15-bit LFSR noise
@@ -60,6 +64,9 @@ The Giant AI's tracks are D yu at 160 BPM, one bar = 1.5 s = 66150 samples:
 ai_speech 48 beats = 18.0 s, ai_phase1/2/3 128 beats = 48.0 s each (same bar
 roots, so they switch at the same position), ai_desperation 40 beats = 15.0 s,
 ai_victory a one-shot of 8.6 s.
+The Giant Boar's boss_boar (and boss_boar_sd): A jue at 144 BPM, 40 bars = 160
+beats = 66.67 s. The Marionette Nian's boss_nian (and boss_nian_sd): D yu at
+132 BPM, 36 bars = 144 beats = 65.45 s (2 886 545 samples).
 """
 
 from __future__ import annotations
@@ -2510,6 +2517,426 @@ def boss_boar_rage() -> Track:
     return tr
 
 
+# ======================================================================================
+# The Marionette Nian (Boss Rush, rung 4): the music
+# ======================================================================================
+#
+# A shadow-puppet theatre band (paiban clappers, woodblocks, a jinghu fiddle, a
+# suona) turned uncanny: a music box whose spring runs down (its notes sag flat and
+# drag late until the key is wound again with a ratchet), stiff clipped puppet
+# phrasing, and LAO-9000's chip voice creeping in until it has taken the tune. D yu
+# (the AI's own key, so the Nian leads into the finale) at 132 BPM, 4/4; 36 bars =
+# 144 beats = 65.45 s (2 886 545 samples). The Rage layer (boss_nian_sd) has the
+# same length and bar roots and plays in lockstep like the Boar's.
+
+NIAN_BPM = 132
+NIAN_BARS = 36
+NIAN_ROOTS = roots_of("D D C D  D D C D  D D C A  F F G G  A A C A  D D C D  D D C A  G G A A  C C  D D")
+
+# The Tiger call in D yu (CALL) and its answer a step lower, for the suona.
+NIAN_SUONA_1 = "C5:.5!s D5:.5 F5 G5:.5 A5:.5 G5!g | F5:.5 D5:.5 C5:2!v -"
+NIAN_SUONA_2 = "C6:.5!s A5:.5 G5 F5:.5 G5:.5 A5 | G5:.5 F5:.5 D5:2!d -"
+# The square's answer when it takes over (A', bars 27-28), its last note falling like the AI's.
+NIAN_CHIP_ANSWER = "C6:.5 A5:.5 G5 F5:.5 G5:.5 A5 | G5:.5 F5:.5 D5:2!d -"
+# B: the call in augmentation (twice as slow) on the music box, from F and then from A.
+NIAN_BOX_B = "D5 F5 G5:2 | A5 C6 A5:2 | G5 F5 D5:2 | -:4"
+# B: the jinghu's ghostly long notes under the box.
+NIAN_JINGHU_B = ("A4:4!v | C5:2!s A4:2 | G4:4!v | D5:2!s C5:2"
+                 " | C5:4!v | D5:2!s F5:2 | F5:2 D5:2!v | C5:2 A4:2!d")
+# The puppet's jerk (C, the strings yanked): the call's head in stiff 8ths and 16ths.
+NIAN_HEAD = "D5:.5 F5:.25 G5:.25 A5:.5 -:.5 C6:.5 A5:.5 -:1"
+NIAN_YANK = [0, .75, 1.5, 3, 3.5]   # the tutti stabs under it
+
+
+def clipped(notes: list[Note], frac: float = 0.5, least: float = 0.25) -> list[Note]:
+    """Stiff puppet phrasing: every note cut to `frac` of its length (never under
+    `least` beats), so each one stands alone like a yanked limb."""
+    return [Note(n.beat, max(n.beats * frac, min(least, n.beats)), n.pitches, n.flags, n.vel) for n in notes]
+
+
+BOX_MODES = ((1.0, 1.0, 1.0), (2.0, 0.05, 0.45), (6.27, 0.2, 0.12), (17.55, 0.035, 0.03))
+
+
+def music_box(m: int, cents: float, rng: np.random.Generator, dive: float = 0.0) -> np.ndarray:
+    """A music-box tine plucked by a pin: a steel cantilever (overtones at 6.27 and
+    17.55 times the note that die fast), a faint second harmonic from the box, the
+    pin's tick. `cents` detunes it (the spring running down); `dive` bends it down
+    by that many cents as it rings (the last note of a dying spring)."""
+    f = float(hz(m)) * 2 ** (cents / 1200)
+    tc = 1.0 * (587.0 / f) ** 0.4
+    n = int(min(3.0, tc * 3.5) * SR)
+    t = tax(n)
+    bend = 2 ** (dive * (1 - np.exp(-t / 0.5)) / 1200)
+    ph = 2 * np.pi * np.cumsum(f * bend) / SR
+    out = np.zeros(n)
+    for r, a, tcm in BOX_MODES:
+        if f * r < 16000:
+            out += a * np.sin(r * ph + rng.uniform(0, 6)) * np.exp(-t / (tc * tcm))
+    out *= np.clip(t / 0.0008, 0, 1)
+    out /= np.max(np.abs(out)) + 1e-9
+    tick = bandnoise(rng, n, 2500.0, 9000.0) * np.exp(-t / 0.0012)
+    return fade_out(out + 0.12 * tick / (np.max(np.abs(tick)) + 1e-9), 0.2)
+
+
+def run_down(b0: float, beats: float, cents: float, late: float) -> tuple[Callable, Callable]:
+    """The spring running down from beat b0 over `beats`: (sag(beat) in cents,
+    drag(beat) in seconds late), both growing with the square of the way through."""
+    x = lambda b: min(1.0, max(0.0, (b - b0) / beats)) ** 2  # noqa: E731
+    return (lambda b: -cents * x(b)), (lambda b: late * x(b))
+
+
+def box_line(tr: Track, stem: str, notes: list[Note], gain: float = 1.0,
+             spring: tuple[Callable, Callable] | None = None, dive_last: float = 0.0) -> None:
+    """Music-box notes, each a few cents off, sagging and dragging if `spring` is given."""
+    for i, nt in enumerate(notes):
+        c = spring[0](nt.beat) if spring else 0.0
+        late = spring[1](nt.beat) if spring else 0.0
+        dive = dive_last if i == len(notes) - 1 else 0.0
+        for m in nt.pitches:
+            sig = music_box(m, c + float(tr.rng.uniform(-6, 6)), tr.rng, dive)
+            tr.add(stem, sig, nt.beat, gain * nt.vel, offset_s=late, jitter=0.002)
+
+
+def ratchet(rng: np.random.Generator, dur: float, rate0: float = 9.0, rate1: float = 22.0) -> np.ndarray:
+    """Winding the music box's key: a pawl clicking over a ratchet wheel, faster as
+    the key turns."""
+    k = int(0.03 * SR)
+    tt = tax(k)
+    out = np.zeros(int(dur * SR) + k)
+    pos = 0.0
+    while pos < dur:
+        f = rng.uniform(1100.0, 1500.0)
+        click = np.sin(2 * np.pi * f * tt) * np.exp(-tt / 0.0035) + 0.5 * np.sin(2 * np.pi * f * 2.3 * tt) * \
+            np.exp(-tt / 0.002) + 0.5 * rng.standard_normal(k) * np.exp(-tt / 0.0008)
+        i = int(pos * SR)
+        out[i:i + k] += click * rng.uniform(0.6, 1.0) * (0.6 + 0.4 * pos / dur)
+        pos += 1.0 / (rate0 + (rate1 - rate0) * pos / dur)
+    return out / (np.max(np.abs(out)) + 1e-9)
+
+
+def paiban(rng) -> np.ndarray:
+    """The opera's clapper (paiban/bangzi): two hardwood slabs clacked, a double
+    crack and a short hollow ring."""
+    n = int(0.15 * SR)
+    t = tax(n)
+    out = np.zeros(n)
+    for lag, g in ((0.0, 1.0), (rng.uniform(0.003, 0.006), 0.55)):  # the slabs meet twice
+        i = int(lag * SR)
+        tl = t[: n - i]
+        f1 = rng.uniform(920.0, 1020.0)
+        body = np.sin(2 * np.pi * f1 * tl) * np.exp(-tl / 0.016) + 0.55 * np.sin(2 * np.pi * f1 * 1.67 * tl) * \
+            np.exp(-tl / 0.01) + 0.25 * np.sin(2 * np.pi * f1 * 2.8 * tl) * np.exp(-tl / 0.005)
+        out[i:] += g * body
+    crack = bandnoise(rng, n, 1000.0, 7000.0) * np.exp(-t / 0.002)
+    out = out / (np.max(np.abs(out)) + 1e-9) + 0.6 * crack / (np.max(np.abs(crack)) + 1e-9)
+    return out / (np.max(np.abs(out)) + 1e-9)
+
+
+def firecracker(rng) -> np.ndarray:
+    """One firecracker: a sharp crack of paper and powder over a hollow pop."""
+    n = int(0.1 * SR)
+    t = tax(n)
+    crack = bandnoise(rng, n, 600.0, 9000.0) * np.exp(-t / rng.uniform(0.003, 0.006))
+    pop = np.sin(2 * np.pi * rng.uniform(170.0, 320.0) * t) * np.exp(-t / 0.014)
+    out = crack / (np.max(np.abs(crack)) + 1e-9) + 0.55 * pop
+    return out * np.clip(t / 0.0003, 0, 1) / (np.max(np.abs(out)) + 1e-9)
+
+
+def firecracker_roll(tr: Track, stem: str, pops: list[np.ndarray], beat: float, beats: float,
+                     gain: float = 1.0, rate0: float = 14.0, rate1: float = 30.0, bang: bool = True) -> None:
+    """A string of firecrackers going off: pops at uneven gaps (rate0 -> rate1 a
+    second), louder towards the end, and (bang) a last big one on the next downbeat."""
+    t, end = 0.0, beats * tr.beat_s
+    while t < end:
+        x = t / end
+        b = beat + t / tr.beat_s
+        tr.hit(stem, pops[int(tr.rng.integers(0, len(pops)))], b, gain * (0.35 + 0.65 * x) * tr.rng.uniform(0.6, 1.0))
+        t += tr.rng.uniform(0.3, 1.7) / (rate0 + (rate1 - rate0) * x)
+    if bang:
+        tr.hit(stem, pops[0], beat + beats, gain * 1.2)
+
+
+JINGHU_AMPS = [1.0 / k ** 0.75 * (1 + 0.9 * math.exp(-((k - 5) / 2.5) ** 2)) for k in range(1, 40)]
+
+
+def jinghu_phrase(evs: list[Event], n: int, rng: np.random.Generator) -> np.ndarray:
+    """Jinghu, the Peking-opera fiddle: small, high and nasal, brighter and thinner
+    than the erhu, with a quick, narrow vibrato and sharp slides."""
+    m, env, artic = lead_contour(evs, n, rng, glide=0.045, vib_cents=26.0, vib_rate=6.8, vib_delay=0.1,
+                                 attack=0.03, release=0.14, rearticulate=0.3, scale_step=step)
+    tone = additive(m, JINGHU_AMPS, rng, top=9500.0, jitter=0.3)
+    bow = bandnoise(rng, n, 1500.0, 7000.0) * 0.05
+    scratch = smooth(artic, 0.02) * SR * 0.02 * bandnoise(rng, n, 900.0, 5000.0) * 0.08
+    return env * (tone + bow) + scratch * env
+
+
+SUONA_AMPS = [1.0 / k ** 0.5 for k in range(1, 36)]
+
+
+def suona_phrase(evs: list[Event], n: int, rng: np.random.Generator) -> np.ndarray:
+    """Suona, the double-reed shawm: loud, brassy and buzzing (a reed overdriven
+    into a soft clip), with scoops up into notes and a wide, wailing vibrato."""
+    m, env, artic = lead_contour(evs, n, rng, glide=0.06, vib_cents=30.0, vib_rate=5.6, vib_delay=0.18,
+                                 attack=0.03, release=0.12, rearticulate=0.4, scale_step=step)
+    tone = additive(m, SUONA_AMPS, rng, top=8000.0, jitter=0.25)
+    tone = np.tanh(2.0 * tone / (np.std(tone) + 1e-9))
+    breath = bandnoise(rng, n, 800.0, 5000.0)
+    breath /= np.std(breath) + 1e-9
+    return env * tone + 0.04 * env * breath
+
+
+LEADS["jinghu"] = jinghu_phrase
+LEADS["suona"] = suona_phrase
+
+PRESETS.update({
+    "musicbox": (0.25, 0.4, (("hp", 300, 2), ("peak", 3200, -4, 1.4), ("lp", 9000, 2)), 0.0),
+    "jinghu": (-0.15, 0.28, (("hp", 330, 2), ("peak", 1150, 4, 1.0), ("peak", 3000, -6, 1.3), ("lp", 7000, 2)), 0.0),
+    "suona": (0.2, 0.28, (("hp", 260, 2), ("peak", 1300, 3, 1.0), ("peak", 3000, -7, 1.4), ("lp", 5500, 2)), 0.0),
+    "clap": (-0.35, 0.18, (("hp", 400, 2), ("peak", 3000, -4, 1.4)), 0.0),
+    "block": (0.4, 0.2, (("hp", 300, 2), ("peak", 3000, -3, 1.4)), 0.0),
+    "ratchet": (0.3, 0.25, (("hp", 500, 2), ("peak", 3000, -4, 1.4), ("lp", 8000, 2)), 0.0),
+    "fire": (0.0, 0.2, (("hp", 120, 2), ("peak", 3200, -9, 1.8), ("lp", 7500, 2)), 0.9),
+})
+
+
+def nian_lines() -> dict[str, list[Note]]:
+    """The tune, by who plays it, shared by the loop and its Rage layer (which
+    doubles the band's lines on the square: the hijack)."""
+    call = seq(CALL, bars=2)
+    up = shift(call, 1)                                            # F5 G5 A5 C6 D6 C6 | A5 G5 F5
+    lines: dict[str, list[Note]] = {"box": [], "jinghu": [], "suona": [], "square": [], "pulse": []}
+    # intro (bars 1-4): the music box plays the call, then the call from F, winding down
+    lines["box"] += call + moved(up, bar(2))
+    # A (bars 5-12): the jinghu's stiff call, the suona answers; again a step up
+    lines["jinghu"] += moved(clipped(call), bar(4)) + moved(clipped(up), bar(8))
+    lines["suona"] += seq(NIAN_SUONA_1, bar(6), bars=2) + seq(NIAN_SUONA_2, bar(10), bars=2)
+    # B (bars 13-20): the call in augmentation on the box, from F then from A
+    lines["box"] += shift(seq(NIAN_BOX_B, bar(12), bars=4), 1) + shift(seq(NIAN_BOX_B, bar(16), bars=4), 3)
+    # A' (bars 21-28): the takeover. The jinghu starts the call with the square in
+    # unison; the suona gets two notes out and the square plays its answer; then
+    # the square leads with the jinghu an octave under it.
+    lines["jinghu"] += moved(clipped(call), bar(20)) + moved(clipped(octave(up, -1)), bar(24))
+    lines["square"] += moved(clipped(call), bar(20))
+    lines["suona"] += seq("C5:.5!s D5:.5!d", bar(22))
+    lines["square"] += [n for n in seq(NIAN_SUONA_1.replace("!s", "").replace("!g", ""), bar(22), bars=2)
+                        if n.beat >= bar(22) + 1]
+    lines["square"] += moved(clipped(up, 0.75), bar(24)) + seq(NIAN_CHIP_ANSWER, bar(26), bars=2)
+    lines["pulse"] += seq("C6:.5 A5:.5 D6:.5!d", bar(27) + 2.5)    # the AI's taunt, cut off: a foreshadow
+    # C (bars 29-34): the strings yanked: the call's head on the root, band and chip in turn
+    for b in range(28, 34):
+        k = rung(NIAN_ROOTS[b] + 24) - rung(midi("D5"))
+        head = shift(seq(NIAN_HEAD, bar(b), bars=1), k - 5 if k > 2 else k)  # G up, A and C down
+        if b % 2 == 0:
+            lines["jinghu"] += head
+            lines["suona"] += head
+        else:
+            lines["square"] += head
+    # end (bars 35-36): the box's last notes, the spring dying
+    lines["box"] += seq("G5:.5 F5:.5 D5:3", bar(34))
+    return lines
+
+
+def nian_tick(tr: Track, stem: str, blocks: list[np.ndarray], bars: range, every: float = 1.0,
+              gain: float = 1.0) -> None:
+    """The clockwork tick-tock: woodblock high and low in turn."""
+    for b in bars:
+        k = 0
+        while k * every < 4 - 1e-6:
+            tr.hit(stem, blocks[k % 2], bar(b) + k * every, gain * (1.0 if k % 2 == 0 else 0.8))
+            k += 1
+
+
+def boss_nian() -> list[Track]:
+    """The Marionette Nian (Boss Rush, Shadow Puppet Stage). D yu, 132 BPM, 36 bars
+    = 144 beats = 65.45 s: the music box winds up (1-4) · A the puppet band, jinghu
+    and suona (5-12) · B the music box running down, the square shadowing it
+    (13-20) · A' the chip takes the tune (21-28) · the strings yanked (29-34) ·
+    the spring dies and is wound again (35-36)."""
+    bpm, bars, roots = NIAN_BPM, NIAN_BARS, NIAN_ROOTS
+    tr = Track("boss_nian", bpm, bars)
+    stems(tr, musicbox=0.3, musicbox_acc=0.14, jinghu=1.4, jinghu_lo=0.8, suona=1.0, square=1.35, pulse=1.0,
+          pulse_echo=0.6, bass=0.9, chipbass=0.45, chiparp=0.45, clap=0.5, block=0.42, ratchet=0.5, tanggu=0.5,
+          dagu=0.45, dagu_low=0.6, kick=0.5, snare=0.5, hat=0.18, metal=0.32, gong=0.45, crush=0.4, pad=0.3,
+          blips=0.35)
+    lines = nian_lines()
+    # --- the music box and its spring -----------------------------------------------------
+    box = lines["box"]
+    intro = [n for n in box if n.beat < bar(4)]
+    box_b1 = [n for n in box if bar(12) <= n.beat < bar(16)]
+    box_b2 = [n for n in box if bar(16) <= n.beat < bar(20)]
+    end = [n for n in box if n.beat >= bar(34)]
+    box_line(tr, "musicbox", intro, 1.0, run_down(bar(2), 8, 45.0, 0.05))
+    box_line(tr, "musicbox", box_b1, 1.0, run_down(bar(12), 14, 70.0, 0.09))
+    box_line(tr, "musicbox", box_b2, 1.0, run_down(bar(16), 14, 55.0, 0.07))
+    box_line(tr, "musicbox", end, 1.1, run_down(bar(34), 2, 60.0, 0.06), dive_last=-260.0)
+    # its comb plays a broken chord under the tune (the box's left hand)
+    for b in list(range(0, 4)) + list(range(12, 20)) + [34]:
+        r = roots[b] + 12
+        spring = run_down(bar(b - b % 4), 16, 50.0, 0.06) if b < 34 else run_down(bar(34), 2, 60.0, 0.06)
+        box_line(tr, "musicbox_acc", [Note(bar(b) + k, 1, (step(r, (0, 3, 2, 3)[k]),), "", 0.9) for k in range(4)],
+                 1.0, spring)
+    R = tr.kit("ratchet", lambda r: ratchet(r, 2.2 * tr.beat_s), 2)
+    for b, beat in ((15, 2.0), (35, 1.6)):  # winding the key: B halfway, and over the seam into the top
+        tr.hit("ratchet", R[b // 20], bar(b) + beat, 1.0)
+    # --- the band's tune and the chip creeping in ------------------------------------------
+    tr.lead("jinghu", "jinghu", [n for n in lines["jinghu"] if not bar(24) <= n.beat < bar(26)])
+    tr.lead("jinghu_lo", "jinghu", [n for n in lines["jinghu"] if bar(24) <= n.beat < bar(26)], 0.8)
+    tr.lead("jinghu", "jinghu", seq(NIAN_JINGHU_B, bar(12), bars=8), 0.55)
+    tr.lead("suona", "suona", lines["suona"])
+    tr.lead("square", "square", lines["square"])
+    tr.lead("pulse", "pulse", lines["pulse"], 0.9)
+    # the creep: a thin pulse shadows the second call a 16th late, softly; then the
+    # square echoes the music box's B tune an 8th behind, louder each phrase
+    tr.lead("pulse_echo", "pulse", moved(clipped(shift(seq(CALL, bars=2), 1)), bar(8) + 0.25), 0.5)
+    tr.lead("pulse_echo", "pulse", moved(clipped(box_b1, 0.4), 0.5), 0.45)
+    tr.lead("square", "square", moved(clipped(box_b2, 0.5), 0.5), 0.55)
+    data_blips(tr, "blips", range(4, 12), (0, 1), 10, 15, 0.6)
+    data_blips(tr, "blips", range(12, 28), (1, 2), 11, 17, 0.8)
+    # --- harmony and bass: the ruan's stiff march gives way to the chip bass ----------------
+    for b in range(bars):
+        r = roots[b] - 12
+        if 4 <= b < 20 and not 12 <= b < 16:
+            tr.pluck("bass", "ruan", [Note(bar(b) + k, 1, (r if k % 2 == 0 else step(r, 3),), "k",
+                                           1.0 if k % 2 == 0 else 0.75) for k in range(4)])
+        elif 12 <= b < 16 or b < 4:
+            tr.pluck("bass", "ruan", [Note(bar(b), 2, (r,), "", 0.8), Note(bar(b) + 2, 2, (step(r, 3),), "", 0.6)])
+        elif 20 <= b < 28:
+            tr.pluck("chipbass", "chipbass", [Note(bar(b) + k / 2, .5, (r if k % 4 != 2 else step(r, 3),), "k",
+                                                   1.0 if k % 2 == 0 else 0.6) for k in range(8)])
+    drone(tr, "pad", "strings", roots, range(0, 4), (0, 3), 0, 0.8)
+    drone(tr, "pad", "strings", roots, range(12, 20), (0, 3), 0, 1.0)
+    chord_bars(tr, "chiparp", roots, range(16, 20), 0.5)
+    for b in range(20, 28):  # console chords on the off-beats, as for the boar
+        for x in (.5, 1.5, 2.5, 3.5):
+            stab_chord(tr, "chiparp", roots[b] + 12, bar(b) + x, .5, 0.8)
+    # --- the theatre's percussion ------------------------------------------------------------
+    CL = tr.kit("paiban", paiban)
+    WB = [tr.kit("block_hi", lambda r: muyu(r, 1180.0), 1)[0], tr.kit("block_lo", lambda r: muyu(r, 820.0), 1)[0]]
+    T, D, DL = tr.kit("tanggu", tanggu), tr.kit("dagu", dagu), tr.kit("dagu_low", lambda r: dagu(r, True))
+    XL, DLO, N = tr.kit("xiaoluo", xiaoluo, 2), tr.kit("daluo", daluo, 2), tr.kit("nao", nao, 2)
+    BC = tr.kit("boc", lambda r: bo(r, True))
+    nian_tick(tr, "block", WB, range(0, 3))
+    nian_tick(tr, "block", WB, range(12, 20), gain=0.9)
+    nian_tick(tr, "block", WB, range(34, 35), every=1.0, gain=0.8)
+    nian_tick(tr, "block", WB, range(35, 36), every=2.0, gain=0.6)
+    # the opera's opening: the clapper rolls in, speeding up, to a "kuang!" on bar 5
+    tr.roll("clap", CL, bar(3), 4, 2, 9, 0.35, 1.0)
+    for sec in (range(4, 12), range(20, 28)):  # ban-yan: the clapper on the one, the woodblock on the rest
+        tr.pattern("clap", CL, ["X..............x", "X.........x....."], sec)
+        tr.pattern("block", WB[:1], ["....x...x.x.x..."], sec, 0.8)
+        tr.pattern("tanggu", T, ["X.....x.X...x...", "X.....x.X.x.x..."], sec, 0.8)
+        tr.pattern("metal", BC, ["..x...x...x...x."], sec, 0.45)
+        for p in (sec[3], sec[7]):  # a jerk at the end of each phrase: xiaoluo "tai" off the beat
+            tr.hit("metal", XL[p % 2], bar(p) + 3.5, 0.7)
+            tr.roll("clap", CL, bar(p) + 2, 1.5, 4, 8, 0.4, 0.9)
+    tr.pattern("tanggu", T, ["X...............", "X.......x......."], range(12, 20), 0.6)
+    tr.pattern("dagu_low", DL, ["X..............."], range(12, 20, 2), 0.7)
+    tr.roll("clap", CL, bar(19), 4, 2, 9, 0.3, 0.9)
+    # the noise kit arrives with the chip (A')
+    K, S, H = tr.kit("chip_kick", chip_kick), tr.kit("chip_snare", chip_snare), tr.kit("chip_hat", chip_hat)
+    tr.pattern("kick", K, ["X...X.....x.X..."], range(16, 20), 0.6)
+    tr.pattern("kick", K, ["X..xX...X..xX.x."], range(20, 28))
+    tr.pattern("snare", S, ["....X.......X...", "....X.......X..x"], range(20, 28))
+    tr.pattern("hat", H, ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.xx"], range(20, 28))
+    tr.roll("snare", S, bar(27) + 2, 2, 4, 10, 0.3, 1.0)
+    # C: the strings yanked, tutti stabs and silence
+    for b in range(28, 34):
+        r = roots[b]
+        band = b % 2 == 0
+        for x in NIAN_YANK:
+            tr.hit("clap", CL[int(x * 4) % len(CL)], bar(b) + x, 1.0)
+            tr.hit("kick", K[0], bar(b) + x, 0.9)
+            tr.hit("dagu", D[int(x * 4) % len(D)], bar(b) + x, 0.8)
+            if band:
+                tr.pluck("bass", "ruan", [Note(bar(b) + x, .5, (r - 12,), "k")])
+            else:
+                tr.pluck("chipbass", "chipbass", [Note(bar(b) + x, .5, (r - 12,), "k")])
+                stab_chord(tr, "chiparp", r + 12, bar(b) + x, .25, 1.3)
+        tr.hit("metal", (XL if band else BC)[b % 2], bar(b) + 3, 0.8)
+    tr.roll("dagu", D, bar(33) + 2, 2, 4, 12, 0.3, 1.0)
+    # the spring dies (bars 35-36): only the box, a low pedal and the clock, then a
+    # low dagu roll under the ratchet back into the top
+    drone(tr, "pad", "strings", roots, range(34, 36), (0, 3), 0, 1.0)
+    tr.pluck("bass", "ruan", [Note(bar(34), 4, (roots[34] - 12,), "", 0.9), Note(bar(35), 4, (roots[35] - 12,), "", 0.7)])
+    tr.roll("dagu_low", DL, bar(35) + 1.5, 2.5, 3, 10, 0.25, 0.9)
+    # gongs: "kuang!" at the top of each section, chip-crushed once the AI is in
+    CG = tr.kit("crushed_gong", lambda r: crushed_gong(r, 55.0, 5.0), 2)
+    for b in (4, 12, 20, 28):
+        tr.hit("metal", DLO[b // 8 % 2], bar(b), 0.8)
+        tr.hit("dagu_low", DL[0], bar(b), 1.1)
+    for b in (4, 20, 28):
+        tr.hit("metal", N[b % 2], bar(b), 0.6)
+    tr.hit("gong", tr.kit("biggong", lambda r: big_gong(r, 58.0, 7.0), 1)[0], bar(4), 0.7)
+    tr.hit("crush", CG[0], bar(20), 0.9)
+    tr.hit("crush", CG[1], bar(28), 0.8)
+    tr.hit("crush", CG[1], bar(34), 0.5)
+    return [tr, boss_nian_rage(lines)]
+
+
+def soft_chords(tr: Track, stem: str, roots: list[int], bars: range, gain: float = 1.0) -> None:
+    """chord_bars with a 3 ms attack, so a chord starting on the loop's first sample
+    doesn't jump there from silence."""
+    for b in bars:
+        r = roots[b % len(roots)] + 24
+        sig = level(chip_chord((r, step(r, 1), step(r, 3), step(r, 5)), 4 * tr.beat_s))
+        tr.add(stem, sig * np.clip(tax(len(sig)) / 0.003, 0, 1), bar(b), gain, jitter=0.0)
+
+
+def boss_nian_rage(lines: dict[str, list[Note]]) -> Track:
+    """The Marionette Nian's Rage, the lockstep layer: the chip has hijacked the band.
+    The square doubles every line the band and the music box play, the pulse
+    answers each call with the AI's taunt (C6 A5 D6 C6 A5, its exact pitches) and
+    climbs it through B, and the AI's chip run ends it; firecracker strings over
+    snare rolls into every 2-bar phrase; double-time noise kit, racing console
+    chords and a chip bass in 8ths; a nao each phrase, a crushed gong every 8 bars."""
+    bpm, bars, roots = NIAN_BPM, NIAN_BARS, NIAN_ROOTS
+    tr = Track("boss_nian_sd", bpm, bars)
+    tr.out_gain = 0.6
+    # the snare and the taunting pulse darker than usual: the firecrackers carry the crackle,
+    # and 2-5 kHz stays clear for the sound effects
+    tr.stem("snare", 0.05, 0.12, (("hp", 140, 2), ("peak", 3200, -10, 1.8), ("lp", 6500, 2)), 0.4, drive=1.0)
+    tr.stem("pulse", -0.3, 0.25, (("hp", 300, 2), ("peak", 3000, -8, 1.6), ("lp", 6500, 2)), 1.2)
+    stems(tr, square=1.1, chipbass=0.33, chiparp=0.35, kick=0.5, hat=0.14, fire=1.1, metal=0.3, crush=0.4)
+    band = sorted(lines["box"] + lines["jinghu"] + lines["suona"], key=lambda n: n.beat)
+    band = [n for n in band if not any(abs(n.beat - s.beat) < 1e-6 for s in lines["square"])]
+    tr.lead("square", "square", clipped(band, 0.6))
+    # the AI's taunt answering each call, its second figure ending in the stepped fall
+    taunt2 = "C6:.25 C6:.25 A5:.5 D6:.5 C6:.5 A5:2!d"
+    for b in (1, 5, 9, 21, 25):
+        tr.lead("pulse", "pulse", seq(TAUNT, bar(b) + 1), 1.0)
+    for b in (3, 7, 11, 23):
+        tr.lead("pulse", "pulse", seq(taunt2, bar(b)), 0.9)
+    for i, b in enumerate((13, 15, 17, 19)):  # B: the taunt climbing a step at a time, as in the AI's C
+        tr.lead("pulse", "pulse", shift(seq(TAUNT, bar(b) + 1), i), 1.0)
+    for b in (28, 30, 32):  # C: mocking the band's yanks
+        tr.lead("pulse", "pulse", shift(seq(TAUNT, bar(b) + 1.5), (b - 28) // 2), 0.9)
+    tr.lead("pulse", "pulse", seq(AI_RUN, bar(34) + 2), 0.9)
+    # the console's rhythm section
+    K, S, H = tr.kit("chip_kick", chip_kick), tr.kit("chip_snare", chip_snare), tr.kit("chip_hat", chip_hat)
+    tr.pattern("kick", K, ["X...X...X...X...", "X...X...X...X.x."], range(bars))
+    tr.pattern("snare", S, ["..x...x...x...x."], range(bars), 0.6)
+    tr.pattern("hat", H, ["xoxoXoxoxoxoXoxo"], range(bars))
+    soft_chords(tr, "chiparp", roots, range(bars), 0.7)
+    for b in range(bars):
+        rb = roots[b]
+        tr.pluck("chipbass", "chipbass", [Note(bar(b) + i * .5, .5, (rb if i % 4 != 3 else step(rb, 3),), "k",
+                                               1.0 if i % 2 == 0 else 0.7) for i in range(8)])
+    # firecracker strings over snare rolls into every 2-bar phrase, longer into each 4
+    F = tr.kit("firecracker", firecracker, 8)
+    for b in range(1, bars, 2):
+        long_ = b % 4 == 3
+        start = bar(b) + (1.5 if long_ else 2.5)
+        tr.roll("snare", S, start, bar(b + 1) - start, 4, 12, 0.3, 1.0)
+        firecracker_roll(tr, "fire", F, start, bar(b + 1) - start, 1.0, bang=b + 1 < bars)  # none on the seam
+    N = tr.kit("nao", nao, 2)
+    CG = tr.kit("crushed_gong", lambda r: crushed_gong(r, 55.0, 5.0), 2)
+    for p in range(0, bars, 4):
+        tr.hit("metal", N[p // 4 % 2], bar(p), 0.8)
+    for p in range(0, bars, 8):
+        tr.hit("crush", CG[p // 8 % 2], bar(p), 0.8)
+    return tr
+
+
 TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "title": (title, {"rt60": 2.0, "damp": 0.5}),
     "select": (select, {"rt60": 1.5, "damp": 0.5}),
@@ -2533,6 +2960,8 @@ TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "ai_victory": (ai_victory, {"rt60": 2.2, "damp": 0.4}),
     # Old Bristle, the Giant Boar (Boss Rush): one loop and its Rage layer (boss_boar_sd).
     "boss_boar": (boss_boar, {"rt60": 1.4, "damp": 0.6}),
+    # The Marionette Nian (Boss Rush, rung 4): one loop and its Rage layer (boss_nian_sd).
+    "boss_nian": (boss_nian, {"rt60": 1.8, "damp": 0.5}),
 }
 
 # ======================================================================================
