@@ -210,11 +210,7 @@ func _trap(sim: RoundSim, f: Fighter) -> void:
 func _roll(sim: RoundSim) -> void:
 	var half := Rules.GONG_FIELD_HALF - Vector2.ONE * Rules.GONG_BALL_RADIUS
 	var at := Vector2(ball.pos.x, ball.pos.z)
-	var velocity := Vector2(ball.vel.x, ball.vel.z)
-	if ball.curve_time > 0.0 and velocity.length_squared() > 1.0:
-		var across := velocity.normalized().orthogonal() * -1.0  # left of travel: (-v.y, v.x)
-		velocity += across * ball.curve * (ball.curve_time / Rules.GONG_CURVE_TIME) * Rules.DT
-		ball.curve_time = maxf(0.0, ball.curve_time - Rules.DT)
+	var velocity := ball.bent(Rules.DT)
 	var next := at + velocity * Rules.DT
 	if absf(next.x) >= half.x and absf(next.x) > absf(at.x) and not is_zero_approx(velocity.x):
 		var end := signf(next.x) * half.x
@@ -228,16 +224,8 @@ func _roll(sim: RoundSim) -> void:
 		next.y = clampf(next.y, -half.y, half.y)
 		if velocity.y * next.y > 0.0:
 			velocity.y *= -Rules.GONG_WALL_BOUNCE
-	var up := ball.vel.y - Rules.GRAVITY * Rules.DT
-	var y := ball.pos.y + up * Rules.DT
-	if y <= 0.0:
-		y = 0.0
-		up = -up * Rules.GONG_BALL_BOUNCE if up < -Rules.GONG_BALL_HOP_MIN / Rules.GONG_BALL_BOUNCE else 0.0
-		if is_zero_approx(up):
-			var wet := Rules.PUDDLE_FRICTION_MULT if slippery(ball.pos) else 1.0  # Monsoon Trumpet's rain
-			velocity = velocity.move_toward(Vector2.ZERO, Rules.GONG_BALL_FRICTION * wet * Rules.DT)
-	ball.pos = Vector3(next.x, y, next.y)
-	ball.vel = Vector3(velocity.x, up, velocity.y)
+	var wet := Rules.PUDDLE_FRICTION_MULT if slippery(ball.pos) else 1.0  # Monsoon Trumpet's rain
+	ball.settle(next, velocity, Rules.GONG_BALL_FRICTION * wet, Rules.DT)
 
 
 func _goal(sim: RoundSim, team: int, at: Vector3) -> void:

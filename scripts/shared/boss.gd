@@ -85,6 +85,19 @@ func aim_from(_from: Vector2) -> void:
 	pass
 
 
+## A ball of its own that fighters strike like the Gong Golf ball (the Pearl
+## Dragon's Pearl), while it can be struck; null for most. RoundSim lists it
+## among the strike targets, so every Swing, projectile and Signature moves it
+## through GongBall's code; the Boss moves it in boss_step().
+func ball() -> GongBall:
+	return null
+
+
+## The event a strike on its ball makes (RoundSim, instead of "gong_ball_hit").
+func ball_hit_event() -> String:
+	return "gong_ball_hit"
+
+
 ## Whether it is in its Rage (glossary): its last, fiercest stretch.
 func is_raging() -> bool:
 	return false

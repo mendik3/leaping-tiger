@@ -902,7 +902,7 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 ## new Boss adds its entry to BOSSES, its script in scripts/shared/bosses/ and
 ## its id here, where it belongs on the ladder: that one line puts it on the
 ## ladder, the Boss picker and the starting-rung picker.
-const BOSS_ORDER: Array[String] = ["boar", "octopus", "ai"]
+const BOSS_ORDER: Array[String] = ["boar", "octopus", "dragon", "ai"]
 ## Each Boss: its names on the HUD, the arena it is fought on, that arena's
 ## name and radius (bigger than ARENA_RADIUS, like Gong Golf's pitch), and
 ## the music track it plays (client only; "music_fallback" stands in if its
@@ -913,6 +913,8 @@ const BOSSES := {
 	"octopus": {"title": "Master Eight-Iron, the Giant Octopus", "short": "Giant Octopus", "arena": "junk_deck",
 		"arena_title": "Drifting Junk", "radius": 15.0, "music": "boss_octopus",
 		"music_fallback": "lantern_raft"},
+	"dragon": {"title": "Lady Lung, the Pearl Dragon", "short": "Pearl Dragon", "arena": "cloud_sea",
+		"arena_title": "Sea of Clouds", "radius": 16.0, "music": "boss_dragon", "music_fallback": "boss_boar"},
 	"ai": {"title": "LAO-9000, the Giant AI", "short": "Giant AI", "arena": "server_shrine",
 		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
 }
@@ -1339,6 +1341,255 @@ const OCTOPUS_BOT_HIGH_SPACING := 2.2
 ## stop once within OCTOPUS_BOT_ARRIVE m of theirs.
 const OCTOPUS_BOT_HIGH_SLOTS := 4
 const OCTOPUS_BOT_ARRIVE := 0.4
+
+# The Sea of Clouds (cloud_sea): Lady Lung's arena in Boss Rush
+# (docs/boss-pearl-dragon.md). A flat round main floor of packed cloud (BOSSES
+# "dragon" radius) and drifting clouds: flat patches of cloud at floor height on fixed
+# paths, pure functions of the fight's time plus any Cloud puff offset. Off
+# any cloud is the void. CloudSea (scripts/shared/hazards/cloud_sea.gd) is a
+# stand-in on branch boss-dragon until the arena-builder's lands.
+## Each drifting cloud: its radius, the angle it starts at round the centre
+## (rad), and the phase of its swing in and out (rad).
+const CLOUD_SEA_CLOUDS: Array[Vector3] = [Vector3(3.4, 0.6, 0.0), Vector3(3.0, 2.7, 2.1), Vector3(3.2, 4.6, 4.2)]
+## Its centre circles the arena at CLOUD_SEA_ORBIT rad/s, CLOUD_SEA_MID m out,
+## swinging CLOUD_SEA_SWING m in and out at CLOUD_SEA_SWAY rad/s: at its
+## nearest it overlaps the main floor's rim (step on), at its farthest it is a
+## jump away.
+const CLOUD_SEA_ORBIT := 0.05
+const CLOUD_SEA_MID := 20.0
+const CLOUD_SEA_SWING := 4.0
+const CLOUD_SEA_SWAY := 0.22
+## A Cloud puff sends a cloud off at CLOUD_SEA_PUFF_SPEED m/s, slowing at
+## CLOUD_SEA_PUFF_DECEL m/s²; then it drifts back onto its path at
+## CLOUD_SEA_PUFF_RETURN m/s.
+const CLOUD_SEA_PUFF_SPEED := 7.0
+const CLOUD_SEA_PUFF_DECEL := 3.0
+const CLOUD_SEA_PUFF_RETURN := 1.2
+
+# Lady Lung, the Pearl Dragon (scripts/shared/bosses/dragon.gd;
+# docs/boss-pearl-dragon.md), Boss Rush's third rung, over the Sea of Clouds.
+# A long cloud dragon circling above the arena that wants its Pearl: wherever
+# a fighter's strike leaves the Pearl, it Telegraphs a dive at it down a lane
+# and dives. In the open it grabs it and flies off; near the edge of the main
+# floor or a drifting cloud it overshoots and crashes, its body lying across
+# the void as floor (a bridge) with its head at the far end: its opening.
+## Its health is DRAGON_HEALTH plus DRAGON_HEALTH_PER_FIGHTER for every fighter.
+const DRAGON_HEALTH := 400.0
+const DRAGON_HEALTH_PER_FIGHTER := 490.0
+## Below this share of its health, its Rage (glossary).
+const DRAGON_RAGE_AT := 0.3
+## The Crumbling rim: the main floor's radius at each step of its health.
+const DRAGON_FLOOR_AT: Array[float] = [0.66, 0.33]
+const DRAGON_FLOOR: Array[float] = [16.0, 14.5, 13.0]
+## Its body: DRAGON_SEGMENTS points DRAGON_SEG_LEN apart behind its head,
+## each following the one before (the client lays the model's seg_00... on
+## them). Lying as a bridge it is DRAGON_BRIDGE_WIDTH m wide.
+const DRAGON_SEGMENTS := 14
+const DRAGON_SEG_LEN := 1.15
+const DRAGON_BRIDGE_WIDTH := 2.0
+## Model size: the client scales assets/bosses/dragon.glb by this.
+const DRAGON_MODEL_SCALE := 1.0
+## Flying heights (m, of its head): circling high above everyone, low on a
+## dive, at the claw's height while it holds the Pearl, and how fast it climbs
+## and sinks (m/s). Its strike points count only up to DRAGON_REACH_Y.
+const DRAGON_FLY_ALT := 7.0
+const DRAGON_DIVE_ALT := 0.4
+const DRAGON_HOLD_ALT := 2.6
+const DRAGON_CLIMB := 9.0
+const DRAGON_REACH_Y := 1.5
+## Circling: its head goes round DRAGON_CIRCLE_R m from the centre at
+## DRAGON_ORBIT rad/s, flying at most DRAGON_FLY_SPEED m/s (DRAGON_RUSH_SPEED
+## getting to a dive's start).
+const DRAGON_CIRCLE_R := 11.0
+const DRAGON_ORBIT := 0.35
+const DRAGON_FLY_SPEED := 12.0
+const DRAGON_RUSH_SPEED := 22.0
+## Between moves it circles this long (s); its Rage a little less.
+const DRAGON_REST := 1.8
+const DRAGON_RAGE_REST := 1.5
+## Its first move waits this long into the fight.
+const DRAGON_FIRST_REST := 3.0
+
+## The Pearl (glossary): a GongBall the Boss owns, struck like Gong Golf's
+## ball. It starts at DRAGON_PEARL_START and rolls to a stop at
+## DRAGON_PEARL_FRICTION m/s²; slower than DRAGON_PEARL_REST_SPEED it lies at
+## rest. Off every cloud it falls, and DRAGON_PEARL_LOST_Y m down the dragon
+## catches it.
+const DRAGON_PEARL_START := Vector2(0.0, 2.0)
+const DRAGON_PEARL_FRICTION := 4.0
+const DRAGON_PEARL_REST_SPEED := 0.25
+const DRAGON_PEARL_LOST_Y := -4.0
+## A Pearl a fighter struck that comes to rest: it dives after
+## DRAGON_DIVE_DELAY s. One nobody has struck for DRAGON_SWOOP_AFTER s at rest
+## (where it dropped it, or knocked loose in a crash): it swoops and takes it.
+const DRAGON_DIVE_DELAY := 0.4
+## A Pearl struck again during a dive's Telegraph calls the dive off; it
+## looks again this many s later.
+const DRAGON_RECHECK_REST := 0.3
+const DRAGON_SWOOP_AFTER := 9.0
+## The dive. Its Telegraph is the glowing landing lane for DRAGON_DIVE_WARN s
+## (its Rage: DRAGON_RAGE_DIVE_WARN, and DRAGON_RAGE_SECOND_WARN before the
+## second dive of a landing). It runs in DRAGON_DIVE_RUN m before the Pearl at
+## DRAGON_DIVE_SPEED m/s, DRAGON_LANE_HALF m either side of its line.
+const DRAGON_DIVE_WARN := 1.5
+const DRAGON_RAGE_DIVE_WARN := 1.15
+const DRAGON_RAGE_SECOND_WARN := 0.9
+const DRAGON_DIVE_RUN := 12.0
+const DRAGON_DIVE_SPEED := 19.0
+const DRAGON_LANE_HALF := 1.2
+## Anyone in the lane as it dives is hit, once a dive (a Dodge passes it).
+const DRAGON_DIVE_KNOCK := 16.0
+const DRAGON_DIVE_DRAIN := 35.0
+const DRAGON_DIVE_LIFT := 0.35
+const DRAGON_DIVE_SIDE := 0.8
+## A Pearl within DRAGON_EDGE_NEAR m of the edge of the floor it lies on (the
+## main floor or a drifting cloud): it overshoots and crashes, its head
+## DRAGON_CRASH_OVERSHOOT m past the Pearl, or on a drifting cloud ahead (one
+## within DRAGON_BRIDGE_AIM rad of straight out, its centre at most
+## DRAGON_BRIDGE_REACH m away). In the open it runs DRAGON_GRAB_RUN_OUT m past
+## and climbs away with it.
+const DRAGON_EDGE_NEAR := 3.5
+const DRAGON_CRASH_OVERSHOOT := 7.0
+const DRAGON_BRIDGE_AIM := 0.8
+const DRAGON_BRIDGE_REACH := 11.0
+const DRAGON_GRAB_RUN_OUT := 3.0
+## A crash knocks the Pearl loose, rolling back inward at this speed.
+const DRAGON_CRASH_PEARL_KICK := 6.0
+## The opening: CRASH for DRAGON_CRASH_TIME, Stunned for DRAGON_STUN_TIME (its
+## Rage: DRAGON_RAGE_STUN_TIME), then the lift-off's Telegraph (its body
+## glows and ripples tail to head) for DRAGON_LIFTOFF_WARN, then it rises and
+## the bridge is gone. Its head takes strikes in full all that while; its body
+## only DRAGON_GUARD_MULT of them, as everything does outside it.
+const DRAGON_CRASH_TIME := 0.6
+const DRAGON_STUN_TIME := 5.0
+const DRAGON_RAGE_STUN_TIME := 4.2
+const DRAGON_LIFTOFF_WARN := 1.5
+const DRAGON_GUARD_MULT := 0.08
+const DRAGON_STUN_DAMAGE_MULT := 1.0
+## Climbing away after a dive or lift-off (s).
+const DRAGON_LIFT_TIME := 0.8
+## Its head as a strike target: this far round it a strike reaches it. A
+## strike from within DRAGON_HEAD_FIRST m of its head or a whisker goes there
+## (standing on its neck, you hit its head), else to the nearest of its body.
+const DRAGON_HEAD_RADIUS := 1.1
+const DRAGON_HEAD_FIRST := 3.2
+## Its two whiskers (Parts): DRAGON_WHISKER_HP each, DRAGON_WHISKER_SPREAD m
+## either side of its snout. One broken: its dives' lanes are
+## DRAGON_WHISKER_LANE_MULT as wide and DRAGON_WHISKER_SPEED_MULT as fast. Both
+## broken: the claw lets the Pearl go after DRAGON_CLAW_GRIP_BARE of strikes
+## instead of DRAGON_CLAW_GRIP.
+const DRAGON_WHISKER_HP := 45.0
+const DRAGON_WHISKER_SPREAD := 1.0
+const DRAGON_WHISKER_RADIUS := 0.5
+const DRAGON_WHISKER_LANE_MULT := 1.5
+const DRAGON_WHISKER_SPEED_MULT := 0.75
+## Holding the Pearl: it hovers with its head DRAGON_HOLD_OUT m past the rim,
+## its claw DRAGON_CLAW_REACH m in from its head at DRAGON_CLAW_Y m, and fires
+## Pearl bolts every DRAGON_HOLD_REST s, gliding DRAGON_HOLD_STEP rad round the
+## rim between volleys. A strike on the claw counts toward its grip; once
+## DRAGON_CLAW_GRIP is dealt the Pearl pops out of the claw, inward at
+## DRAGON_CLAW_KNOCK m/s (its lift DRAGON_CLAW_KNOCK_LIFT), and it Sulks for
+## DRAGON_SULK_TIME. After DRAGON_HOLD_TIME it drops it itself, to show off
+## (DRAGON_SHOW_OFF_TIME, laughing), somewhere DRAGON_SHOW_OFF_IN m inside the rim.
+const DRAGON_HOLD_OUT := 1.5
+const DRAGON_CLAW_REACH := 2.6
+const DRAGON_CLAW_Y := 0.8
+const DRAGON_CLAW_RADIUS := 0.8
+const DRAGON_HOLD_REST := 1.4
+const DRAGON_HOLD_STEP := 0.7
+const DRAGON_CLAW_GRIP := 30.0
+const DRAGON_CLAW_GRIP_BARE := 10.0
+const DRAGON_CLAW_KNOCK := 5.0
+const DRAGON_CLAW_KNOCK_LIFT := 4.0
+const DRAGON_SULK_TIME := 1.4
+const DRAGON_HOLD_TIME := 16.0
+const DRAGON_SHOW_OFF_TIME := 1.2
+const DRAGON_SHOW_OFF_IN := 5.0
+## ...within this angle (rad) either side of where it hovers.
+const DRAGON_SHOW_OFF_SPREAD := 0.6
+## Pearl bolts (a fixed pool of DRAGON_BOLT_MAX, ADR 0015): after a
+## DRAGON_BOLT_WARN Telegraph it fires one at a fighter (three, DRAGON_BOLT_FAN
+## rad apart, in its Rage), slow orbs at DRAGON_BOLT_SPEED m/s. A Parry sends
+## one back into it for DRAGON_BOLT_BACK_DAMAGE; a Swing charged
+## DRAGON_BAT_CHARGE or more Bats one back for DRAGON_BOLT_BAT_DAMAGE. One that
+## lands drains and knocks. Gone after DRAGON_BOLT_LIFE s.
+const DRAGON_BOLT_MAX := 12
+const DRAGON_BOLT_WARN := 0.9
+const DRAGON_BOLT_FAN := 0.3
+const DRAGON_BOLT_SPEED := 6.5
+const DRAGON_BOLT_RADIUS := 0.4
+const DRAGON_BOLT_LIFE := 5.0
+const DRAGON_BOLT_RETURN_SPEED := 18.0
+const DRAGON_BOLT_BACK_DAMAGE := 14.0
+const DRAGON_BAT_CHARGE := 0.35
+const DRAGON_BOLT_BAT_DAMAGE := 5.0
+const DRAGON_BOLT_DRAIN := 14.0
+const DRAGON_BOLT_KNOCK := 6.0
+const DRAGON_BOLT_LIFT := 0.3
+## A fighter higher than this is above its bolts, lanes, tail and fire.
+const DRAGON_TOUCH_HEIGHT := 0.6
+## The tail sweep: it swoops low at the rim nearest a fighter (its pivot
+## DRAGON_TAIL_OUT m past the rim) and, after its arc shows on the floor for
+## DRAGON_TAIL_WARN (its Rage: DRAGON_RAGE_TAIL_WARN), sweeps DRAGON_TAIL_REACH
+## m of tail through DRAGON_TAIL_SPAN rad in DRAGON_TAIL_TIME s.
+const DRAGON_TAIL_OUT := 1.0
+const DRAGON_TAIL_WARN := 1.3
+const DRAGON_RAGE_TAIL_WARN := 0.9
+const DRAGON_TAIL_REACH := 9.0
+const DRAGON_TAIL_SPAN := 2.5
+const DRAGON_TAIL_TIME := 0.6
+const DRAGON_TAIL_KNOCK := 14.5
+const DRAGON_TAIL_DRAIN := 30.0
+const DRAGON_TAIL_LIFT := 0.3
+## In its Rage the sweep leaves DRAGON_FIRE_COUNT fire clouds along its arc
+## (at DRAGON_FIRE_AT of its reach) that burn DRAGON_FIRE_TIME s: each burns a
+## fighter standing in it once.
+const DRAGON_FIRE_COUNT := 5
+const DRAGON_FIRE_AT := 0.65
+const DRAGON_FIRE_TIME := 2.5
+const DRAGON_FIRE_RADIUS := 1.1
+const DRAGON_FIRE_KNOCK := 4.0
+const DRAGON_FIRE_DRAIN := 12.0
+const DRAGON_FIRE_LIFT := 0.4
+## The Cloud puff: its Telegraph (it draws breath, the cloud ringed) for
+## DRAGON_PUFF_WARN, then it blows the cloud away from the main floor
+## (CloudSea.puff_cloud). A cloud with a fighter on it is its first choice;
+## an empty one only with DRAGON_PUFF_EMPTY_CHANCE.
+const DRAGON_PUFF_WARN := 1.4
+const DRAGON_PUFF_EMPTY_CHANCE := 0.15
+## Puffing, it hovers this far (m) off the cloud's edge, on the floor's side.
+const DRAGON_PUFF_STANDOFF := 2.5
+## How often a move (not a dive) is a tail sweep rather than a Cloud puff
+## (when a puff makes sense).
+const DRAGON_TAIL_CHANCE := 0.7
+## Its Rage's roar (s), and how its laughs thin out: the chance it laughs at a
+## Ring-out, a grab or a show-off, DRAGON_LAUGH_CHANCE, in its Rage
+## DRAGON_RAGE_LAUGH_CHANCE.
+const DRAGON_RAGE_TIME := 1.5
+const DRAGON_LAUGH_CHANCE := 0.75
+const DRAGON_RAGE_LAUGH_CHANCE := 0.2
+## The Pearl's glitch (LAO-9000's hand): on average once every
+## DRAGON_GLITCH_EVERY s, DRAGON_RAGE_GLITCH_EVERY in its Rage, lasting
+## DRAGON_GLITCH_TIME.
+const DRAGON_GLITCH_EVERY := 25.0
+const DRAGON_RAGE_GLITCH_EVERY := 7.0
+const DRAGON_GLITCH_TIME := 0.6
+## Bots against it: they golf the Pearl to stop DRAGON_BOT_EDGE_IN m inside an
+## edge (the swing's charge from its roll), go for the claw, Parry bolts
+## DRAGON_BOT_PARRY_AT s before they land (with DRAGON_BOT_PARRY_CHANCE, else
+## they Dodge), and step off the body as soon as its lift-off shows.
+const DRAGON_BOT_EDGE_IN := 1.8
+const DRAGON_BOT_PARRY_AT := 0.15
+const DRAGON_BOT_PARRY_CHANCE := 0.6
+## They keep this far (m) clear of a dive's lane, and Dodge one coming
+## within DRAGON_BOT_DODGE_NEAR m. The first DRAGON_BOT_CLAW_STRIKERS (in
+## RoundSim's order) go for its claw, and the first DRAGON_BOT_ON_BRIDGE run
+## up its body (the others keep off it).
+const DRAGON_BOT_LANE_CLEAR := 1.0
+const DRAGON_BOT_DODGE_NEAR := 6.0
+const DRAGON_BOT_CLAW_STRIKERS := 2
+const DRAGON_BOT_ON_BRIDGE := 3
+const DRAGON_BOT_GOLF_GAP := 0.5
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its

@@ -106,6 +106,13 @@ func floor_radius(_direction: Vector2, arena_radius: float) -> float:
 	return arena_radius
 
 
+## Whether this spot (x, z) is floor a fighter can stand on: inside the rim
+## (floor_radius) here. An arena with floor beyond its rim (the Sea of Clouds'
+## drifting clouds and the dragon lying across the void) says so too.
+func over_floor(at: Vector2, arena_radius: float) -> bool:
+	return at.length() <= floor_radius(at.normalized(), arena_radius)
+
+
 # --- Server only ----------------------------------------------------------
 
 ## Whether something solid stands between two fighters, stopping a swing.

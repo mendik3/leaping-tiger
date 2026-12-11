@@ -1,0 +1,517 @@
+extends BossView
+## Lady Lung, the Pearl Dragon (client only, look only; ADR 0014). Draws the
+## snapshot's "boss" array (DragonBoss.to_snapshot): its long body laid along
+## the sim's path (flying, or lying across the void as a bridge with a flat,
+## lit back that reads as walkable), its head with whiskers and mane, the
+## Pearl (with LAO-9000's green glitch now and then), its Pearl bolts, and on
+## the floor its Telegraphs: the dive's glowing landing lane, the tail's arc,
+## the cloud it means to puff, the lift-off ripple running tail to head, and
+## its Rage's fire clouds.
+##
+## Its model is assets/bosses/dragon.glb (docs/boss-pearl-dragon.md): body
+## nodes seg_00... laid on the sim's body points, a head node ("head", with
+## whisker_l / whisker_r hidden as they break, and the claw_pearl socket), its
+## clips played by act. Until that lands (or if it will not load) a code
+## dragon of primitives stands in. assets/bosses/dragon_pearl.glb is the
+## Pearl, a glowing sphere without it. Sounds play by event name
+## (dragon_<what>.wav, a missing one skipped for an older stand-in).
+
+const GLB := "res://assets/bosses/dragon.glb"
+const PEARL_GLB := "res://assets/bosses/dragon_pearl.glb"
+## The clip for each DragonBoss.Act, and the ones that loop.
+const DRAGON_CLIPS := ["Idle", "DiveWindup", "Dive", "Idle", "Idle", "Bolt", "Idle", "Idle", "Laugh", "Crash",
+	"Stunned", "Liftoff", "Sulk", "Laugh", "Rage", "Defeated"]
+const DRAGON_LOOPS := ["Idle", "Stunned"]
+const JADE := Color("2f9e6e")
+const JADE_DARK := Color("1d6b4a")
+const GOLD := Color("e3b23c")
+const BELLY := Color("f1d98a")
+const MANE := Color("ff6a2b")
+const PEARL_COL := Color("fff4f8")
+const GLITCH_COL := Color("33ff88")
+const LANE_COL := Color(0.95, 0.68, 0.12)
+const CRASH_COL := Color(1.0, 0.45, 0.25)
+const TAIL_COL := Color(0.95, 0.32, 0.1)
+const FIRE_COL := Color(1.0, 0.35, 0.08, 0.75)
+const BRIDGE_COL := Color(1.0, 0.93, 0.62, 0.55)
+const PUFF_COL := Color(0.75, 0.9, 1.0, 0.8)
+## Segment radii of the code dragon, head end to tail tip.
+const SEG_R0 := 0.85
+const SEG_R1 := 0.3
+
+var _ground: ImmediateMesh
+var _segs: Array[Node3D] = []        ## the code dragon's, or the .glb's seg_xx
+var _head: Node3D
+var _whiskers: Array[Node3D] = []
+var _pearl: Node3D
+var _pearl_mat: StandardMaterial3D
+var _bolts: Array[MeshInstance3D] = []
+var _glb := false
+var _glb_root: Node3D = null
+var _laughing := 0.0
+var _seen_act := -1
+
+
+func _build() -> void:
+	_rng.seed = 1717
+	_body = Node3D.new()
+	add_child(_body)
+	_flash_mat = StandardMaterial3D.new()
+	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flash_mat.albedo_color = Color(1.0, 0.95, 0.85, 0.0)
+	_dust_mat = StandardMaterial3D.new()
+	_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_dust_mat.albedo_color = Color(0.95, 0.97, 1.0, 0.6)  # cloud puffs
+	_wood_mat = ModelKit.mat(GOLD)
+	_ground = ImmediateMesh.new()
+	var gm := MeshInstance3D.new()
+	gm.mesh = _ground
+	var gmat := StandardMaterial3D.new()
+	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.vertex_color_use_as_albedo = true
+	gmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	gmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	gm.material_override = gmat
+	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(gm)
+	_stars = Node3D.new()
+	_stars.visible = false
+	add_child(_stars)
+	var gold := ModelKit.flat(Color("ffd76a"))
+	for i in 4:
+		var star := MeshInstance3D.new()
+		star.mesh = ModelKit.star_mesh(0.3, 0.08)
+		star.material_override = gold
+		_stars.add_child(star)
+	if not _load_glb():
+		_code_dragon()
+	_build_pearl()
+	_set_overlay(_body)
+
+
+## The .glb, with its seg_xx and head nodes found; false if missing or wrong.
+func _load_glb() -> bool:
+	if not ResourceLoader.exists(GLB):
+		return false
+	var ps := load(GLB) as PackedScene
+	if ps == null:
+		return false
+	var inst := ps.instantiate() as Node3D
+	if inst == null:
+		return false
+	var segs: Array[Node3D] = []
+	var k := 0
+	while true:
+		var n := inst.find_child("seg_%02d" % k, true, false) as Node3D
+		if n == null:
+			break
+		segs.append(n)
+		k += 1
+	var head := inst.find_child("head", true, false) as Node3D
+	if segs.size() < 2 or head == null:
+		inst.free()
+		return false
+	_glb_root = inst
+	_body.add_child(inst)
+	inst.scale = Vector3.ONE * Rules.DRAGON_MODEL_SCALE
+	_segs = segs
+	_head = head
+	for w: String in ["whisker_l", "whisker_r"]:
+		_whiskers.append(inst.find_child(w, true, false) as Node3D)
+	_anim = inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _anim != null:
+		for clip: String in DRAGON_LOOPS:
+			if _anim.has_animation(clip):
+				_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	_glb = true
+	return true
+
+
+## A cloud dragon of primitives: a jade chain of segments with a gold belly
+## and a flame mane down its back, a long head with gold horns and whiskers.
+func _code_dragon() -> void:
+	var jade := ModelKit.mat(JADE)
+	var belly := ModelKit.mat(BELLY)
+	var mane := ModelKit.flat(MANE)
+	for i in Rules.DRAGON_SEGMENTS:
+		var seg := Node3D.new()
+		_body.add_child(seg)
+		seg.top_level = true
+		var k := float(i) / float(Rules.DRAGON_SEGMENTS - 1)
+		var r := lerpf(SEG_R0, SEG_R1, k)
+		ModelKit.part(seg, ModelKit.sphere(r), jade, Vector3.ZERO)
+		ModelKit.part(seg, ModelKit.sphere(r * 0.8), belly, Vector3(0, -r * 0.35, 0))
+		ModelKit.part(seg, ModelKit.cyl(0.0, r * 0.35, r * 0.9), mane, Vector3(0, r * 1.05, 0))
+		_segs.append(seg)
+	_head = Node3D.new()
+	_head.top_level = true
+	_body.add_child(_head)
+	# Front is -Z, as for the models.
+	ModelKit.part(_head, ModelKit.capsule(0.75, 2.4), jade, Vector3(0, 0.1, -0.2), Vector3(PI * 0.5, 0, 0))
+	ModelKit.part(_head, ModelKit.box(Vector3(1.0, 0.35, 1.0)), belly, Vector3(0, -0.35, -0.9))
+	var gold := ModelKit.metal(GOLD)
+	for sx: float in [-1.0, 1.0]:
+		ModelKit.part(_head, ModelKit.cyl(0.02, 0.12, 1.1), gold, Vector3(0.35 * sx, 0.8, 0.5), Vector3(-0.6, 0, 0.3 * sx))
+		ModelKit.part(_head, ModelKit.sphere(0.16), ModelKit.flat(Color("ffef9a")), Vector3(0.42 * sx, 0.45, -0.7))
+		var w := Node3D.new()
+		_head.add_child(w)
+		w.position = Vector3(0.45 * sx, 0.0, -1.2)
+		ModelKit.part(w, ModelKit.cyl(0.03, 0.05, 1.6), gold, Vector3(0.5 * sx, 0, -0.5), Vector3(PI * 0.5, 0, -0.8 * sx))
+		_whiskers.append(w)
+	ModelKit.part(_head, ModelKit.cyl(0.0, 0.45, 1.2), mane, Vector3(0, 0.75, 0.6), Vector3(-0.9, 0, 0))
+
+
+func _build_pearl() -> void:
+	_pearl = Node3D.new()
+	_pearl.top_level = true
+	add_child(_pearl)
+	_pearl_mat = StandardMaterial3D.new()
+	_pearl_mat.albedo_color = PEARL_COL
+	_pearl_mat.emission_enabled = true
+	_pearl_mat.emission = Color(1.0, 0.85, 0.95)
+	_pearl_mat.emission_energy_multiplier = 1.2
+	_pearl_mat.metallic = 0.3
+	_pearl_mat.roughness = 0.15
+	var loaded := false
+	if ResourceLoader.exists(PEARL_GLB):
+		var ps := load(PEARL_GLB) as PackedScene
+		if ps != null:
+			var inst := ps.instantiate() as Node3D
+			if inst != null:
+				_pearl.add_child(inst)
+				loaded = true
+	if not loaded:
+		ModelKit.part(_pearl, ModelKit.sphere(Rules.GONG_BALL_RADIUS), _pearl_mat, Vector3.ZERO)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.9, 0.95)
+	glow.light_energy = 1.2
+	glow.omni_range = 4.0
+	_pearl.add_child(glow)
+
+
+# --- Each frame ---------------------------------------------------------------------
+
+func update_view(a: Array, b: Array, t: float, delta: float) -> void:
+	_time += delta
+	if b.size() < 30:
+		visible = false
+		return
+	visible = true
+	if a.size() < 30:
+		a = b
+	var s: Array = b if t > 0.5 else a
+	var act := int(s[5])
+	var act_time := float(s[6])
+	_flash = maxf(0.0, _flash - delta * 5.0)
+	_flash_mat.albedo_color.a = 0.28 * _flash
+	_laughing = maxf(0.0, _laughing - delta)
+	var head := Vector3(lerpf(float(a[1]), float(b[1]), t), lerpf(float(a[9]), float(b[9]), t), lerpf(float(a[2]), float(b[2]), t))
+	var face := Vector2(float(a[3]), float(a[4])).slerp(Vector2(float(b[3]), float(b[4])), t)
+	var pts := _body_points(a[18] as PackedFloat32Array, b[18] as PackedFloat32Array, t)
+	var fade := clampf(1.0 - (act_time - 1.0) / 2.5, 0.0, 1.0) if act == DragonBoss.Act.DEFEATED else 1.0
+	_place_body(head, face, pts, act, act_time, fade)
+	_place_pearl(a, b, t, s)
+	_place_bolts(s[23] as PackedFloat32Array)
+	_play_dragon(act)
+	_ground.clear_surfaces()
+	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tri([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO], Color(0, 0, 0, 0))  # never an empty surface
+	_draw_bridge(s, pts, head, act, act_time)
+	_draw_lane(s, act, act_time)
+	_draw_tail(s, act, act_time)
+	_draw_fire(s[22] as PackedFloat32Array)
+	_draw_puff(s, act)
+	_ground.surface_end()
+	_stars.visible = act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.CRASH
+	if _stars.visible:
+		var n := _stars.get_child_count()
+		for i in n:
+			var star := _stars.get_child(i) as Node3D
+			var ang := _time * 3.2 + TAU * float(i) / float(n)
+			star.position = head + Vector3(cos(ang) * 0.9, 1.6 + 0.12 * sin(ang * 2.0), sin(ang) * 0.9)
+			star.rotation = Vector3(0.4, _time * 5.0 + i, 0)
+	_update_dust(delta)
+
+
+## Its body's points (head end first), between two snapshots.
+static func _body_points(ba: PackedFloat32Array, bb: PackedFloat32Array, t: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var use_a := ba.size() == bb.size()
+	for i in range(0, bb.size() - 2, 3):
+		var p := Vector3(bb[i], bb[i + 2], bb[i + 1])
+		if use_a:
+			p = Vector3(ba[i], ba[i + 2], ba[i + 1]).lerp(p, t)
+		out.append(p)
+	return out
+
+
+func _place_body(head: Vector3, face: Vector2, pts: Array[Vector3], act: int, act_time: float, fade: float) -> void:
+	var lying := act == DragonBoss.Act.CRASH or act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.LIFTOFF_WARN
+	var lift := 0.45 if lying else 0.0  # lying, its back is the floor's height plus its own
+	var fwd := Vector3(face.x, 0.0, face.y)
+	_head.global_position = head + Vector3(0, lift + 0.5, 0)
+	if fwd.length_squared() > 0.001:
+		_head.global_basis = Basis.looking_at(fwd, Vector3.UP).scaled(Vector3.ONE * (Rules.DRAGON_MODEL_SCALE if _glb else 1.0))
+	var n := _segs.size()
+	for i in n:
+		# The model's segments spread over the sim's points.
+		var u := float(i) / maxf(1.0, float(n - 1)) * float(pts.size() - 1) if pts.size() > 1 else 0.0
+		var j := mini(int(u), maxi(0, pts.size() - 2))
+		var p := head
+		var prev := head
+		if pts.size() > 1:
+			p = pts[j].lerp(pts[j + 1], u - float(j))
+			prev = head if j == 0 and u < 0.5 else pts[maxi(0, j - 1)]
+		if not lying and act != DragonBoss.Act.DEFEATED:
+			# A gentle serpentine sway in flight.
+			p.y += 0.35 * sin(_time * 3.0 - float(i) * 0.6)
+		elif act == DragonBoss.Act.LIFTOFF_WARN:
+			# The ripple runs tail to head.
+			var k := act_time / Rules.DRAGON_LIFTOFF_WARN
+			var wave := exp(-pow((1.0 - float(i) / float(n)) - k, 2.0) * 60.0)
+			p.y += 0.35 * wave
+		p.y += lift
+		var seg := _segs[i]
+		seg.global_position = p
+		var dir := prev - p
+		if dir.length_squared() > 0.0004:
+			seg.global_basis = Basis.looking_at(dir.normalized(), Vector3.UP).scaled(Vector3.ONE * (Rules.DRAGON_MODEL_SCALE if _glb else 1.0))
+		seg.visible = fade > 0.02
+		if act == DragonBoss.Act.DEFEATED:
+			seg.scale = Vector3.ONE * maxf(0.02, fade)
+	_head.visible = fade > 0.02
+
+
+func _place_pearl(a: Array, b: Array, t: float, s: Array) -> void:
+	var at := Vector3(lerpf(float(a[13]), float(b[13]), t), lerpf(float(a[14]), float(b[14]), t), lerpf(float(a[15]), float(b[15]), t))
+	_pearl.global_position = at + Vector3(0, Rules.GONG_BALL_RADIUS, 0)
+	_pearl.visible = at.y > -6.0 and int(s[5]) != DragonBoss.Act.DEFEATED
+	var glitch := float(s[25]) > 0.0 and fmod(_time * 23.0, 1.0) < 0.6
+	_pearl_mat.albedo_color = GLITCH_COL if glitch else PEARL_COL
+	_pearl_mat.emission = GLITCH_COL if glitch else Color(1.0, 0.85, 0.95)
+	# Whiskers hide as they break.
+	var wh: PackedFloat32Array = s[20]
+	for k in mini(2, _whiskers.size()):
+		if _whiskers[k] != null:
+			_whiskers[k].visible = wh[k] > 0.0
+
+
+func _place_bolts(bf: PackedFloat32Array) -> void:
+	var n := bf.size() / 6
+	while _bolts.size() < n:
+		var m := MeshInstance3D.new()
+		m.mesh = ModelKit.sphere(Rules.DRAGON_BOLT_RADIUS)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.8, 0.95)
+		m.material_override = mat
+		m.top_level = true
+		add_child(m)
+		_bolts.append(m)
+	for i in _bolts.size():
+		_bolts[i].visible = i < n
+		if i < n:
+			var back := int(bf[i * 6 + 1]) != DragonBoss.Bolt.FLYING
+			_bolts[i].global_position = Vector3(bf[i * 6 + 2], 0.7, bf[i * 6 + 3])
+			(_bolts[i].material_override as StandardMaterial3D).albedo_color = Color(0.6, 1.0, 0.85) if back else Color(1.0, 0.8, 0.95)
+
+
+func _play_dragon(act: int) -> void:
+	if not _glb or _anim == null:
+		return
+	var clip := String(DRAGON_CLIPS[act]) if act < DRAGON_CLIPS.size() else "Idle"
+	if _laughing > 0.0 and (act == DragonBoss.Act.CIRCLE or act == DragonBoss.Act.HOLD):
+		clip = "Laugh"
+	if clip == _clip or not _anim.has_animation(clip):
+		return
+	_clip = clip
+	_anim.play(clip, BLEND)
+
+
+# --- On the floor -------------------------------------------------------------------
+
+func _tri(p: Array[Vector3], col: Color) -> void:
+	for v in p:
+		_ground.surface_set_color(col)
+		_ground.surface_add_vertex(v)
+
+
+func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, y := 0.06) -> void:
+	var va := Vector3(a.x, y, a.y)
+	var vb := Vector3(b.x, y, b.y)
+	var vc := Vector3(c.x, y, c.y)
+	var vd := Vector3(d.x, y, d.y)
+	_tri([va, vb, vc], col)
+	_tri([va, vc, vd], col)
+
+
+func _strip(p0: Vector2, p1: Vector2, half: float, col: Color, y := 0.06) -> void:
+	var d := (p1 - p0).normalized() if p1.distance_to(p0) > 0.001 else Vector2.RIGHT
+	var n := Vector2(-d.y, d.x) * half
+	_quad(p0 + n, p1 + n, p1 - n, p0 - n, col, y)
+
+
+func _ring(c: Vector2, r: float, half: float, col: Color, y := 0.06) -> void:
+	var steps := 28
+	for k in steps:
+		var a0 := TAU * k / steps
+		var a1 := TAU * (k + 1) / steps
+		_quad(c + Vector2.from_angle(a0) * (r - half), c + Vector2.from_angle(a1) * (r - half),
+			c + Vector2.from_angle(a1) * (r + half), c + Vector2.from_angle(a0) * (r + half), col, y)
+
+
+## Its body lying across the void: a flat, lit walkway the width of the
+## bridge under it, glowing as the lift-off nears.
+func _draw_bridge(s: Array, pts: Array[Vector3], head: Vector3, act: int, act_time: float) -> void:
+	if not bool(s[28]) or pts.is_empty():
+		return
+	var col := BRIDGE_COL
+	if act == DragonBoss.Act.LIFTOFF_WARN:
+		var k := act_time / Rules.DRAGON_LIFTOFF_WARN
+		col = BRIDGE_COL.lerp(Color(1.0, 0.35, 0.2, 0.8), 0.5 + 0.5 * sin(_time * 18.0) * k)
+	var prev := Vector2(head.x, head.z)
+	for p in pts:
+		var q := Vector2(p.x, p.z)
+		_strip(prev, q, Rules.DRAGON_BRIDGE_WIDTH * 0.5, col, 0.4)
+		prev = q
+
+
+## The dive's landing lane: gold, filling as it nears (orange-red if it ends
+## in a crash, so the team sees the opening coming).
+func _draw_lane(s: Array, act: int, act_time: float) -> void:
+	if act != DragonBoss.Act.DIVE_WINDUP and act != DragonBoss.Act.DIVE:
+		return
+	var l: PackedFloat32Array = s[19]
+	var from := Vector2(l[0], l[1])
+	var to := Vector2(l[2], l[3])
+	var crash := l[5] > 0.5
+	var near := clampf(act_time / maxf(float(s[10]), 0.01), 0.0, 1.0) if act == DragonBoss.Act.DIVE_WINDUP else 1.0
+	var col := CRASH_COL if crash else LANE_COL
+	col.a = 0.3 + 0.4 * near
+	_strip(from, to, l[4], col, 0.05)
+	var edge := col
+	edge.a = 0.85
+	var d := (to - from).normalized()
+	var n := Vector2(-d.y, d.x) * l[4]
+	_strip(from + n, to + n, 0.08, edge, 0.06)
+	_strip(from - n, to - n, 0.08, edge, 0.06)
+	_strip(from, from.lerp(to, near), 0.15, Color(1, 1, 1, 0.6), 0.07)
+
+
+func _draw_tail(s: Array, act: int, act_time: float) -> void:
+	if act != DragonBoss.Act.TAIL_WINDUP and act != DragonBoss.Act.TAIL:
+		return
+	var tl: PackedFloat32Array = s[21]
+	var c := Vector2(tl[0], tl[1])
+	var from := tl[2]
+	var span := tl[3]
+	var reach := tl[4]
+	var near := clampf(act_time / maxf(float(s[10]), 0.01), 0.0, 1.0) if act == DragonBoss.Act.TAIL_WINDUP else 1.0
+	var done := clampf(act_time / Rules.DRAGON_TAIL_TIME, 0.0, 1.0) if act == DragonBoss.Act.TAIL else 0.0
+	var steps := 18
+	for k in steps:
+		var a0 := from + span * float(k) / steps
+		var a1 := from + span * float(k + 1) / steps
+		var col := TAIL_COL
+		col.a = 0.25 + 0.35 * near if float(k + 1) / steps > done else 0.7
+		_tri([Vector3(c.x, 0.05, c.y), Vector3(c.x + cos(a0) * reach, 0.05, c.y + sin(a0) * reach),
+			Vector3(c.x + cos(a1) * reach, 0.05, c.y + sin(a1) * reach)], col)
+		var edge := TAIL_COL
+		edge.a = 0.9
+		_quad(c + Vector2.from_angle(a0) * (reach - 0.25), c + Vector2.from_angle(a1) * (reach - 0.25),
+			c + Vector2.from_angle(a1) * reach, c + Vector2.from_angle(a0) * reach, edge, 0.06)
+	_strip(c, c + Vector2.from_angle(from) * reach, 0.1, Color(TAIL_COL, 0.9), 0.06)
+	_strip(c, c + Vector2.from_angle(from + span) * reach, 0.1, Color(TAIL_COL, 0.9), 0.06)
+
+
+func _draw_fire(ff: PackedFloat32Array) -> void:
+	for i in range(0, ff.size() - 2, 3):
+		var col := FIRE_COL
+		col.a *= clampf(ff[i + 2] / 0.5, 0.0, 1.0)
+		_ring(Vector2(ff[i], ff[i + 1]), Rules.DRAGON_FIRE_RADIUS * 0.55, Rules.DRAGON_FIRE_RADIUS * 0.5, col, 0.08)
+
+
+## The cloud it is about to puff, ringed.
+func _draw_puff(s: Array, act: int) -> void:
+	var k := int(s[27])
+	var sea := hazard as CloudSea
+	if act != DragonBoss.Act.PUFF_WINDUP or k <= 0 or sea == null:
+		return
+	_ring(sea.cloud_center(k), sea.cloud_radius(k), 0.2 + 0.1 * sin(_time * 10.0), PUFF_COL, 0.08)
+
+
+# --- Events ------------------------------------------------------------------------
+
+## Its own sound if made yet, else an older one.
+func _cue(sound: String, fallback: String, volume_db := 0.0, pitch := 1.0, from := 0.0) -> void:
+	if sfx != null and sfx.has(sound):
+		sfx.play(sound, 0.0, pitch, from)
+	elif fallback != "":
+		_play(fallback, volume_db, pitch)
+
+
+func on_event(ev: Dictionary) -> void:
+	var at := Vector3(float(ev.get("x", 0.0)), 0.3, float(ev.get("z", 0.0)))
+	match String(ev["t"]):
+		"boss_hit":
+			_flash = 1.0 if bool(ev.get("stun", false)) else 0.35
+			if bool(ev.get("stun", false)):
+				_play("hit_full", -4.0, 0.9)
+				_shake = maxf(_shake, clampf(float(ev.get("dmg", 0.0)) / 60.0, 0.06, 0.3))
+			else:
+				_play("brace", -6.0, 1.1)
+		"dragon_pearl_hit":
+			# One file, a little random pitch so a rally never sounds the same.
+			_cue("dragon_pearl_hit", "pingpong_pok", -2.0, _rng.randf_range(0.96, 1.04))
+		"dragon_dive_windup":
+			# Its bloom lands as the dive starts: a shorter Telegraph starts it part-way in.
+			var w := float(ev.get("w", Rules.DRAGON_DIVE_WARN))
+			_cue("dragon_dive_windup", "swing_charge", -6.0, 0.5, maxf(0.0, 1.5 - w))
+		"dragon_dive":
+			_cue("dragon_dive", "intro_rush_short", -3.0, 1.0)
+			_shake = maxf(_shake, 0.1)
+		"dragon_crash":
+			_cue("dragon_crash", "impact_thud", 2.0, 0.6)
+			_shake = maxf(_shake, 0.45)
+			_puff(at, 22, 4.5)
+		"dragon_liftoff":
+			_cue("dragon_liftoff", "twist_gong", -6.0, 1.4)
+		"dragon_rise":
+			_puff(at, 12, 3.0)
+		"dragon_whisker_break":
+			_cue("dragon_whisker_break", "smash_whistle", -2.0, 1.4)
+			_shake = maxf(_shake, 0.25)
+			_splinters(at + Vector3(0, 0.6, 0), 5)
+		"dragon_bolt":
+			_cue("dragon_bolt", "pingpong_pok", -4.0, _rng.randf_range(0.97, 1.03))
+		"dragon_bolt_back":
+			_play("parry", -2.0, 1.2)
+		"dragon_tail_sweep":
+			_cue("dragon_tail_sweep", "intro_rush_short", -3.0, 0.7)
+		"dragon_tail_windup":
+			_play("swing_charge", -10.0, 0.6)
+		"dragon_hit":
+			_play("hit_full", 0.0, 0.8)
+			_shake = maxf(_shake, 0.25)
+		"dragon_laugh":
+			_laughing = 1.0
+			_cue("dragon_laugh", "smash_twinkle", -6.0, 1.3)
+		"dragon_pearl_glitch":
+			_cue("dragon_pearl_glitch", "", 0.0, 1.0)
+		"dragon_grab":
+			_cue("dragon_pearl_hit", "pingpong_pok", -4.0, 0.8)
+		"dragon_puff_windup":
+			_play("swing_charge", -8.0, 1.3)
+		"dragon_puff":
+			_play("intro_rush_short", -4.0, 1.4)
+			_puff(at, 16, 5.0)
+		"dragon_rage":
+			_play("twist_gong", 0.0, 0.8)
+			_shake = maxf(_shake, 0.5)
+		"dragon_defeated":
+			_cue("dragon_defeated", "smash_whistle", -2.0, 0.5)
+			_shake = maxf(_shake, 0.4)
+			_puff(at, 30, 3.5)

@@ -125,8 +125,7 @@ func is_in() -> bool:
 
 func over_arena(arena_radius: float, hz: Hazard = null) -> bool:
 	var at := Vector2(pos.x, pos.z)
-	var rim := hz.floor_radius(at.normalized(), arena_radius) if hz != null else arena_radius
-	return at.length() <= rim
+	return hz.over_floor(at, arena_radius) if hz != null else at.length() <= arena_radius
 
 
 func shove_weight() -> float:

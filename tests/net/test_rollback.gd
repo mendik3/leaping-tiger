@@ -165,6 +165,9 @@ func test_determinism_boss_rush() -> void:
 	var ai_shots_mid_save := 0
 	var octo_swings := 0
 	var octo_heaves := 0
+	var dragon_dives := 0
+	var dragon_crashes := 0
+	var dragon_mid_save := 0
 	var runs := 0
 	for boss_id: String in Rules.BOSS_ORDER:
 		# Saved mid-fight: past the Giant AI's opening speech, with shots in flight.
@@ -190,6 +193,8 @@ func test_determinism_boss_rush() -> void:
 					saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
 					if a.sim.boss is AiBoss:
 						ai_shots_mid_save += (a.sim.boss as AiBoss).shot_count() + (a.sim.boss as AiBoss).sweeps.size()
+					if a.sim.boss is DragonBoss:
+						dragon_mid_save += 1
 				a.step(frames_of(inp))
 				b.step(frames_of(inp))
 				ticks += 1
@@ -212,6 +217,10 @@ func test_determinism_boss_rush() -> void:
 							octo_swings += 1
 						"octopus_heave_pull":
 							octo_heaves += 1
+						"dragon_dive":
+							dragon_dives += 1
+						"dragon_crash":
+							dragon_crashes += 1
 			var c := SimState.restore(saved) as MatchSim
 			for i in replay.size():
 				c.step(frames_of(replay[i]))
@@ -222,6 +231,9 @@ func test_determinism_boss_rush() -> void:
 	t.check(charges > 0 and boss_hits > 0, "the boss charged (%d) and was struck (%d)" % [charges, boss_hits])
 	t.check(octo_swings > 0 and octo_heaves > 0,
 		"the Giant Octopus swung its clubs (%d) and heaved the deck (%d)" % [octo_swings, octo_heaves])
+	t.check(dragon_dives > 0 and dragon_crashes > 0 and dragon_mid_save > 0,
+		"the Pearl Dragon dove (%d), crashed into a bridge (%d) and was saved mid-fight (%d)" % [dragon_dives,
+			dragon_crashes, dragon_mid_save])
 	t.check(ai_patterns > 0 and ai_parries > 0 and ai_shots_mid_save > 0,
 		"the Giant AI fired Patterns (%d), shots were Parried (%d), and it was saved with %d shots and sweeps out" % [
 			ai_patterns, ai_parries, ai_shots_mid_save])

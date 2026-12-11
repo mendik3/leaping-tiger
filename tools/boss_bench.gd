@@ -31,7 +31,7 @@ func _init() -> void:
 						var t := String(e["t"])
 						if t == "ringout":
 							ringouts += 1
-						elif t in ["boar_hit", "ai_shot_hit", "ai_sweep_hit", "octopus_hit"] and bool(e.get("smash", false)):
+						elif t in ["boar_hit", "ai_shot_hit", "ai_sweep_hit", "octopus_hit", "dragon_hit"] and bool(e.get("smash", false)):
 							smashes += 1
 					if m.finished:
 						break

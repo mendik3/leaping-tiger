@@ -41,6 +41,7 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 
 - The arena owns the drifting clouds (paths, which fighters stand on which) and **extra floor shapes**: the arena's "is this point floor?" test must accept the dragon's body strip while the Boss says it's lying there (a capsule or a polyline of a given width). The Boss sets and clears it, and it is plain state in the sim.
 - The Pearl is owned by the Boss (its state lives in the Boss), but it's struck like the Gong Golf ball. Reuse that code path.
+- As built on `boss-dragon`: the hazard is `CloudSea` (`scripts/shared/hazards/cloud_sea.gd`) with `cloud_under(pos)`, `cloud_center(i)`, `cloud_radius(i)`, `drifting_cloud_count()`, `set_bridge(points, width)`, `clear_bridge()`, `puff_cloud(i, direction)`; the sim's floor test is the new `Hazard.over_floor(at, arena_radius)` (default: inside `floor_radius`), which `Fighter.over_arena` and the Pearl use, and which `CloudSea` widens to the drifting clouds and the bridge. A fighter (or the Pearl) on a drifting cloud rides it through `Hazard.drift`. The Pearl is a `GongBall` the Boss owns: `Boss.ball()` puts it in `RoundSim._combat_targets`, and its flight is `GongBall.bent()` / `settle()`, shared with Gong Golf's ball.
 
 ## The model (`modeler`)
 
@@ -65,6 +66,10 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 | `dragon_laugh.wav` | `dragon_laugh` | A playful, echoing chime-cascade "laugh" (not voice) |
 | `dragon_pearl_glitch.wav` | `dragon_pearl_glitch` | A tiny digital stutter (the AI hint, quiet) |
 | `dragon_defeated.wav` | `dragon_defeated` | A soft, falling wind chime, dissolving |
+
+Timing of the cued events (as built, `Rules.DRAGON_*`): `dragon_dive_windup` starts the dive's Telegraph (1.5 s; 1.15 s in her Rage and 0.9 s before a Rage's second dive; the event carries it as `w`, and the client starts the sound `1.5 - w` s in so its bloom lands as the dive starts); `dragon_dive` is the dive itself starting; `dragon_liftoff` starts the lift-off Telegraph (1.5 s before she rises); `dragon_tail_sweep` is the sweep itself starting, after its Telegraph; `dragon_bolt` fires the bolts; `dragon_pearl_hit` also plays when she grabs the Pearl and when a strike shakes it out of her claw.
+
+Events with no sound file of their own (the client uses older sounds or none): `dragon_hit` (her dive, tail, bolt or fire on a fighter, `w` saying which, `smash` if a Smash), `dragon_rage`, `dragon_grab` (she takes the Pearl; `lost`: caught below the edge), `dragon_rise` (the bridge is gone), `dragon_bolt_back` (Parried or Batted back), `dragon_tail_windup`, `dragon_puff_windup`, `dragon_puff`.
 
 ## Music (`music-composer`)
 
