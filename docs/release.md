@@ -127,6 +127,7 @@ Kung fu animals knock each other off floating arenas. A fast online party brawle
 > - **Teams**: two against two.
 > - **Sudden death**: when a round runs long, the arena shrinks.
 > - An original soundtrack in a Chinese pentatonic style, one track per arena.
+> - The referee's and the Giant AI's voices are AI-generated (OpenAI gpt-audio); everything else you hear is synthesised in code.
 >
 > **Controls** (keyboard and mouse)
 >
@@ -156,4 +157,4 @@ Kung fu animals knock each other off floating arenas. A fast online party brawle
 >
 > Made by the Leaping Tiger friends.
 
-**Before publishing:** read the feature list against the version you upload and remove any line that is not true of it. Training and the tutorial are left out because they are not in the game yet. Gamepads work (controls are rebindable in Settings > Controls); add a line for them if you like. Add screenshots and the trailer (`tools/trailer/`).
+**Before publishing:** read the feature list against the version you upload and remove any line that is not true of it. Keep the AI-voice line, and answer yes to itch.io's AI generation disclosure (Edit game page, for the audio): the spoken lines are made with gpt-audio (see [audio.md](audio.md#voice)). Training and the tutorial are left out because they are not in the game yet. Gamepads work (controls are rebindable in Settings > Controls); add a line for them if you like. Add screenshots and the trailer (`tools/trailer/`).
