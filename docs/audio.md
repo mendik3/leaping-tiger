@@ -78,23 +78,25 @@ Both start a whole number of bars from their track's loop and last a whole numbe
 
 Zen Garden, Frozen Pond, Bamboo Grove, Hot Spring, Tea House Roof and Lantern Raft have **no Sudden death loop yet**: their songs have no stretch that is both clearly more intense and loopable, and asking for second songs stopped at the OpenRouter key's spending limit. `fetch --sd` then `ship` adds them; until then their track plays on through Sudden death.
 
-Total: 20 files, 17.3 MB.
+Total: 20 files, 14.6 MB.
 
 ### Boss Rush
 
-The Boss music asks for the same duel as before: **ink-wash Chinese instruments against an old games console** (chiptune square and pulse leads, a triangle bass, 8-bit noise drums, bitcrushed gongs). As ADR 0019 asks, they were tried through Lyria before any fallback to synthesis; whether the duel comes across is judged by ear on the review page (`bosses.html`).
+The Giant Boar's music asks for the same duel as the synthesised version: **ink-wash Chinese instruments against an old games console** (chiptune square and pulse leads, a triangle bass, 8-bit noise drums, bitcrushed gongs).
+
+**The Giant AI's fight is one theme, cut from one song** (`ai_theme` in the script). The first Lyria takes were one song per track and were declined in review: the fight should sound like one theme, very chiptune like an old-school arcade game, slightly glitchy and robotic, close to the synthesised version, Chinese instruments only where they keep the arcade sound. So the AI's music is asked for as one song, laid out bar by bar (a quiet speech bed, phases 1-3 building, the alarm, the shutdown), and the cutter finds each track's loop inside its planned section (`AI_SECTIONS`: whole 4-bar phrases, the best match in the window). Lyria returns section markers without times and only roughly keeps to the plan, so these loops match less well than the other tracks' (0.54-0.65); their seam steps still pass.
 
 | File | Plays | Song (seed), key | Tempo, length | From, match | Character asked for |
 |---|---|---|---|---|---|
 | `boss_boar.ogg` | Old Bristle, the Giant Boar's Arena (Bamboo Grove Shrine) | `boss_boar_s5207`, D | 144 BPM, 76 bars, 126.6 s | 26.8 s, 0.89 | Earthy and galloping, in A jue: square lead and pulse echo, galloping triangle bass, console stabs, taiko stomps, opera gongs, a growling low erhu; a half-time Ground Pound section; a charge |
-| `ai_speech.ogg` | Loop under the Giant AI's opening speech (the countdown) | `ai_speech_s5301`, D | 163 BPM, 12 bars, 17.7 s | 73.5 s, 0.75 | Quiet and ominous: low strings and sheng on D, a soft chip arpeggio, data blips, a low heartbeat; the call creeps by on a low erhu, the square taunts slowly |
-| `ai_phase1.ogg` | Phase 1 | `ai_phase1_s5403`, D | 160 BPM, 40 bars, 60.0 s | 74.7 s, 0.91 | Driving but sparse: the square plays the call, the pulse answers with the AI's taunt (`C6 A5 D6 C6 A5`) and a stepped "wah" fall; triangle bass, noise kit, erhu in the middle |
-| `ai_phase2.ogg` | Phase 2 | `ai_phase2_s5506`, D | 160 BPM, 64 bars, 96.0 s | 15.8 s, 0.89 | Fuller and angrier: erhu under the call, square counter-melody, guzheng arpeggios, console chords, acoustic drums join |
-| `ai_phase3.ogg` | Phase 3 | `ai_phase3_s5607`, D | 160 BPM, 72 bars, 108.0 s | 29.7 s, 0.93 | Full and frantic: double-time drums, 16th chip bass, dizi on the call, the taunt climbing with guzheng answers |
-| `ai_desperation.ogg` | Below 10 % of its health | `ai_desperation_s5703`, D | 160 BPM, 8 bars, 12.0 s | 39.1 s, 0.77 | The alarm: the call in double time climbing, a ticking clock, a two-tone siren, an erhu trill |
-| `ai_victory.ogg` | Once, as it shuts down (the team won) | `ai_victory_s5801`, D | one-shot, 13.0 s | its ending (51.6 s of 66 s) | It powers down into silence, then the band answers the call upwards to a held F6 on a big gong |
+| `ai_speech.ogg` | Loop under the Giant AI's opening speech (the countdown) | `ai_theme_s5903`, D | 160 BPM, 8 bars, 12.0 s | 8.3 s, 0.58 | Quiet and ominous: a low drone on D, a soft chip arpeggio, data blips, a slow heartbeat; the call creeps by in half time on a low square |
+| `ai_phase1.ogg` | Phase 1 | same song | 160 BPM, 20 bars, 30.0 s | 26.1 s, 0.54 | Driving but sparse: the square plays the Tiger call, the pulse answers with the AI's taunt (`C6 A5 D6 C6 A5`) and a stepped "wah" fall; triangle bass, noise kit |
+| `ai_phase2.ogg` | Phase 2 | same song | 160 BPM, 16 bars, 24.0 s | 74.9 s, 0.64 | Fuller and angrier: a square counter-melody, racing console chords, a busier kit, the call an octave lower underneath |
+| `ai_phase3.ogg` | Phase 3 | same song | 160 BPM, 20 bars, 30.0 s | 104.7 s, 0.65 | Full and frantic: double-time drums, a 16th chip bass, the taunt climbing, glitch stutters at phrase ends |
+| `ai_desperation.ogg` | Below 10 % of its health | same song | 160 BPM, 8 bars, 12.0 s | 133.9 s, 0.55 | The alarm: the call in double time climbing over a ticking clock, a two-tone siren |
+| `ai_victory.ogg` | Once, as it shuts down (the team won) | same song | one-shot, 11.3 s | its ending (158.3 s of 171 s) | It powers down into silence, then the call answered upwards to a held F6, and a last falling chip blip |
 
-The Giant Boar has **no Rage loop yet** (`boss_boar_sd.ogg`, same reason as the Arenas above); its track plays on through its Rage. The Giant AI's phase loops no longer share one length, so a phase change starts the next loop at the same place within a 160 BPM bar, not at the same position (`MusicPlayer._ai_position`).
+The Giant Boar has **no Rage loop yet** (`boss_boar_sd.ogg`, same reason as the Arenas above); its track plays on through its Rage. The Giant AI's loops come from one song at 160 BPM but differ in length, so a phase change starts the next loop at the same place within a 160 BPM bar, not at the same position (`MusicPlayer._ai_position`).
 
 ### Playback (`MusicPlayer`, `scripts/client/music_player.gd`)
 

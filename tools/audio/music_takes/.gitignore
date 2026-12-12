@@ -1,11 +1,6 @@
 # Only the picked songs are committed (ADR 0019); make_music_lyria.py ship writes this.
 *.mp3
-!ai_desperation_s5703.mp3
-!ai_phase1_s5403.mp3
-!ai_phase2_s5506.mp3
-!ai_phase3_s5607.mp3
-!ai_speech_s5301.mp3
-!ai_victory_s5801.mp3
+!ai_theme_s5903.mp3
 !bamboo_grove_s4704.mp3
 !boss_boar_s5207.mp3
 !dojo_s4404.mp3

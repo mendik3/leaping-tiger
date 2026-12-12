@@ -2341,11 +2341,6 @@
   "volcano_rim": "volcano_rim_s5002",
   "lantern_raft": "lantern_raft_s5107",
   "boss_boar": "boss_boar_s5207",
-  "ai_speech": "ai_speech_s5301",
-  "ai_phase1": "ai_phase1_s5403",
-  "ai_phase2": "ai_phase2_s5506",
-  "ai_phase3": "ai_phase3_s5607",
-  "ai_desperation": "ai_desperation_s5703",
-  "ai_victory": "ai_victory_s5801"
+  "ai_theme": "ai_theme_s5903"
  }
 }

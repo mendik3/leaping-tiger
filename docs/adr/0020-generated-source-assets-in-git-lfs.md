@@ -1,6 +1,6 @@
 # Generated source assets in Git LFS
 
-The generated-asset pipelines (voices, ADR 0017; art, ADR 0018; music, ADR 0019) keep what a model delivered as the source, and the files the game loads are made from it by our scripts. Those sources are large binaries that are rarely edited and never merged: the 18 Lyria songs of the soundtrack are 66 MB, the voice takes 26 MB, and concept sheets and mesh trials add more. In plain git each version of each file stays in every clone forever. This records where such files live.
+The generated-asset pipelines (voices, ADR 0017; art, ADR 0018; music, ADR 0019) keep what a model delivered as the source, and the files the game loads are made from it by our scripts. Those sources are large binaries that are rarely edited and never merged: the 13 Lyria songs of the soundtrack are 48 MB, the voice takes 26 MB, and concept sheets and mesh trials add more. In plain git each version of each file stays in every clone forever. This records where such files live.
 
 ## The decision
 
