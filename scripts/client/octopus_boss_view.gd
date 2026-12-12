@@ -43,7 +43,7 @@ const GLB_REGRIP_SHOW := 0.55
 const GLB_STUN_LEAN := 1.2
 ## How far the Swing clip's club reaches from the grip spot (m): a swinging
 ## tentacle is stretched across the deck so its club reaches the arc's edge.
-const GLB_SWING_REACH := 4.44
+const GLB_SWING_REACH := 4.42
 ## Seconds either side of the landing over which that stretch eases in and out.
 const GLB_STRETCH_SPAN := 0.25
 ## How fast a tentacle turns to its swing's aim (1/s, eased).
@@ -93,9 +93,9 @@ const GLITCH_COL := Color("33ff88")
 const CUE_DB := {"octopus_practice": -3.0, "octopus_clash": 2.0, "octopus_club_land": -4.0, "octopus_heave": -2.0,
 	"octopus_ink": -2.0, "octopus_regrip": -3.0, "octopus_crab_overboard": -2.0, "octopus_crab_delivered": -2.0, "octopus_tee_up": -3.0,
 	"octopus_fore": 1.0, "octopus_barrel_returned": 1.0, "octopus_barrel_smash": 1.0,
-	"octopus_barrel_overboard": -3.0, "octopus_ink_sizzle": -3.0}
+	"octopus_barrel_overboard": -3.0, "octopus_ink_sizzle": -3.0, "octopus_grip": -2.0}
 const CUE_PITCH := {"octopus_swing": 0.03, "octopus_club_land": 0.04, "octopus_tink": 0.03, "octopus_crab_out": 0.05, "octopus_barrel_hit": 0.04,
-	"octopus_ink_sizzle": 0.08}
+	"octopus_ink_sizzle": 0.08, "octopus_grip": 0.05}
 ## How many capsules draw each tentacle of the code model.
 const SEGMENTS := 6
 ## The timing ring: it starts RING_FROM m out from the club's landing spot
@@ -780,7 +780,7 @@ func _travel_step(k: int, travelling: bool, left: float, base: Vector2, base_b: 
 ## smack, spray off the rail and a small jolt.
 func _grip_slap(base: Vector2) -> void:
 	var at := Vector3(base.x, _deck_y(base) + Rules.OCTOPUS_TOUCH_HEIGHT + 0.5, base.y)
-	_cue("octopus_grip", "brace", -9.0, 1.5)
+	_cue("octopus_grip", "", 0.0)
 	_shake = maxf(_shake, 0.07)
 	_puff(at, 7, 2.2)
 	if props != null:

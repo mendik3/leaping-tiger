@@ -25,7 +25,7 @@ The contract with the game:
         club_<k>               the held club (on the tip bone); octopus_import.gd renames it "club"
     Bones of tentacle k: t<k>_0 (in the sea) .. t<k>_7 (the coil round the grip), and (round 4) a
     mid joint in each bone of the lower stalk: t<k>_0b, _1b, _2b, _3b (t_ib is t_i's child and
-    t_i+1's parent, half-way between them). The clips key them at rest until the animator uses them.
+    t_i+1's parent, half-way between them). The clips key them (see CHAIN).
     Materials iris_l / iris_r: one per eye (the Rage glitch can turn one green).
 Clips (24 fps): Idle, PracticeSwing, Swing, Clash, Heave, Ink, Regrip, Stunned, Rage, Defeated,
 and for moving a tentacle between rail spots: Sink (18 frames), Slither (24, a loop), Rise (22, the
@@ -40,10 +40,13 @@ front-loaded (the game starts it 0.1 s before the club lands) and its Clash pops
 frames. Two clips were added: ClubChange (72 frames, the Interlude: every tentacle changes its
 club while the body rummages in its bag) and Sniff (18 frames, the body's, at a BLOCKED strike;
 the tentacles hold Idle in it). What the game measures on the clips is unchanged and printed by
-the build: Swing's club meets the deck at frame SWING_IMPACT = 11 (0.46 s), 40 degrees round,
-reaching 4.44 m (the SWING line marked "the impact"); Rise grips at frame RISE_GRIP = 12 (0.5 s);
+the build: Swing's club meets the deck at frame SNAKE_LAG = 0.15
+SWING_IMPACT = 11 (0.46 s), 40 degrees round,
+reaching 4.42 m (the SWING line marked "the impact"); Rise grips at frame RISE_GRIP = 12 (0.5 s);
 Regrip has the club back in hand 0.55 of the way through. The scale of head, eye_* and lid_* is
-keyed too (the Clash's squash and popping eyes).
+keyed too (the Clash's squash and popping eyes). With the lower stalk's mid joints (round 4) the
+tentacle clips key all twelve joints (CHAIN): Sink, Slither and Rise snake through them, the
+Swing's whip, the Heave's bow, the Stunned drape and Idle's ripple use them.
 
 Round 3 (the polish pass) changed the mesh only: one lofted head and mantle (SPINE), bigger
 eyes with fatter pupils and brows, a bigger mouth, the bag's strap as a sash lying on the
@@ -1105,8 +1108,18 @@ def spring(f, period, fade):
     return 0.0 if f <= 0 else sin(tau*f/period) * 2.718281828**(-f/fade)
 
 
+# The chain from the sea to the tip: the eight bones and the lower stalk's four mid joints
+# ("0b" is t<k>_0b, between t<k>_0 and t<k>_1). A pose has an entry for each.
+CHAIN = (0, "0b", 1, "1b", 2, "2b", 3, "3b", 4, 5, 6, 7)
+
+
+def along(key):
+    """Where a joint is along the chain, in bones: 0b is 0.5."""
+    return key if isinstance(key, int) else int(key[0]) + 0.5
+
+
 def zero_pose():
-    return {i: [0.0, 0.0, 0.0] for i in range(8)}
+    return {i: [0.0, 0.0, 0.0] for i in CHAIN}
 
 
 def posed(base):
@@ -1117,9 +1130,10 @@ def posed(base):
 
 
 def mix(A, B, w):
-    """From pose A to pose B: w a number, or a function of the bone index (per-bone lag)."""
+    """From pose A to pose B: w a number, or a function of where the joint is along the chain
+    (along(): per-joint lag)."""
     f = w if callable(w) else (lambda i: w)
-    return {i: [a + (b - a)*f(i) for a, b in zip(A[i], B[i])] for i in range(8)}
+    return {i: [a + (b - a)*f(along(i)) for a, b in zip(A[i], B[i])] for i in CHAIN}
 
 
 def ripple(P, phase, amp_z, amp_x=None, lag=0.2, bones=(2, 3, 4, 5, 6)):
@@ -1145,7 +1159,8 @@ def tent_idle(t, k):
     P[4][0] += 4*w
     P[5][0] -= 6*w
     P[6][1] += 14*sin(2*a)        # the waggle
-    ripple(P, t + ph, (2, 4, 9, 13, 14, 12), (1, 1, 3, 5, 6, 5), bones=(1, 2, 3, 4, 5, 6))
+    ripple(P, t + ph, (1.5, 2, 3, 3, 4, 6, 8, 10, 13, 11), (.5, 1, 1, 1, 1.5, 2, 3, 4, 6, 5), lag=0.11,
+           bones=("0b", 1, "1b", 2, "2b", 3, "3b", 4, 5, 6))
     return P
 
 
@@ -1153,38 +1168,44 @@ def tent_slither(t, k):
     """Slither: under the rail along the hull, an undulation rolling down its length, the body
     bobbing and the tip breaking the surface once a cycle. Returns (pose, the root's shift)."""
     P = posed(SUB_BASE)
-    for j, i in enumerate((1, 2, 3, 4, 5, 6)):
-        a = (t - 0.16*j)*tau
-        P[i][0] += 7*sin(a + 1.0)
-        P[i][2] += (10, 14, 18, 20, 20, 18)[j]*sin(a)
+    for j, i in enumerate(CHAIN[1:11]):      # every joint from the sea end up: a serpent's S
+        a = (t - 0.1*j)*tau
+        P[i][0] += 6*sin(a + 1.0)
+        P[i][2] += (9, 11, 13, 15, 16, 17, 18, 18, 20, 18)[j]*sin(a)
     breach = max(0.0, sin((t - .2)*tau))**2
     for i, a in ((3, -25), (4, -20), (5, -25), (6, -25)):
         P[i][0] += a*breach
     return P, (0, SUB_SHIFT[1] + .14*sin(t*tau), SUB_SHIFT[2])
 
 
-def club_pose(y3, y5, y6, low, hold):
+def club_pose(y3, y5, y6, low, hold, y4=None):
     """The swinging poses: the club's yaw shared between the root of the free length (y3), the
     middle (y5) and the wrist (y6) (each of -1..1, read at its own moment for the whip), how
     low the club is (1 skims the deck, negative is up over the shoulder), and how much of
     Idle's held-out club is left."""
     P = zero_pose()
-    P[1] = [0, 0, -6*y3]                    # the stalk leans against the swing, the length into it: an S
-    P[2] = [-8*max(0.0, low), 0, 12*y3]
-    P[3] = [-22 - 37*low, 70*y3, 0]
-    P[4] = [-12*low, 0, 16*y3]
+    y4 = y3 if y4 is None else y4
+    P["0b"] = [0, 0, -5*y3]                 # the stalk bows against the swing, the length into it: an S
+    P[1] = [0, 0, -6*y3]
+    P["1b"] = [0, 0, 5*y3]
+    P[2] = [-8*max(0.0, low), 0, 8*y3]
+    P["2b"] = [0, 0, 6*y3]
+    P[3] = [-22 - 37*low, 46*y3, 0]
+    P["3b"] = [0, 24*y4, 6*y4]              # the root's yaw, shared with its mid joint a beat behind
+    P[4] = [-12*low, 0, 12*y3]
     P[5] = [30*low, 22*y5, 12*y5]
     P[6] = [12 + 38*low + 24*hold, 30*y6, 0]
     P[7] = [25*max(0.0, low) + 15*hold, 0, 0]
     return P
 
 
-# Sinking and rising, the whole length corkscrews (a wave a quarter-cycle apart from bone to bone,
-# sideways and fore-and-aft at once): this many degrees at each bone from the sea end up. The
-# tentacle is as thick as its bones are long, so anything gentler still reads as a pole.
-SNAKE = (10, 38, 46, 44, 40, 36, 30)
+# Sinking and rising, the whole length corkscrews (a wave SNAKE_LAG of a cycle apart from joint to
+# joint, sideways and fore-and-aft at once): this many degrees at each joint of CHAIN from the sea
+# end up. With the lower stalk's mid joints (round 4) that is one and a half S-bends along it.
+SNAKE = (8, 20, 26, 28, 30, 28, 28, 26, 30, 30, 26)
+SNAKE_LAG = 0.15
 SWING_IMPACT = 11       # the frame of Swing where the club meets the deck (0.46 s: the game's GLB_SWING_IMPACT)
-SWING_YAW = [(0, 0), (3, .55), (6, 1.0), (7.5, 1.05), (9, .75), (10, .3), (11, -.42), (12, -.95), (13.5, -1.12),
+SWING_YAW = [(0, 0), (3, .55), (6, 1.0), (7.5, 1.05), (9, .75), (10, .3), (11, -.46), (12, -.95), (13.5, -1.12),
              (16, -.93), (19, -.99), (22, -.97)]
 SWING_LOW = [(0, .5), (4, -.1), (7.5, -.5), (9.3, .3), (10, .95), (11, 1), (12, 1), (13, .6), (14.5, .1),
              (16.5, -.35), (19, -.2), (22, -.27)]
@@ -1212,7 +1233,7 @@ def tentacle_pose(clip, t, k, turn, shift):
         ant = bump(t, 0, .13, .3)
         lean = ease((t - .08)/.3)
         drop = ease((t - .2)/.8)
-        P = mix(idle0, sub, lambda i: lean if i <= 3 else ease((t - .2 - .045*(i - 3))/.5))
+        P = mix(idle0, sub, lambda i: lean if i <= 2 else ease((t - .14 - .05*(i - 2))/.5))
         P[3][0] += 10*ant
         P[4][0] += 8*ant
         P[6][0] -= 35*ant
@@ -1223,10 +1244,10 @@ def tentacle_pose(clip, t, k, turn, shift):
         P[4][0] -= 28*trail
         P[5][0] -= 40*trail
         P[6][0] -= 36*sin(pi*clamp01(drop - .08))
-        for j in range(7):       # the whole length snakes, from the sea end up: never a pole
-            a = (1.5*t + ph - .25*j)*tau
-            P[j][2] += SNAKE[j]*trail*sin(a)
-            P[j][0] += SNAKE[j]*trail*cos(a)
+        for j, i in enumerate(CHAIN[:11]):       # the whole length snakes, from the sea end up: never a pole
+            a = (1.5*t + ph - SNAKE_LAG*j)*tau
+            P[i][2] += SNAKE[j]*trail*sin(a)
+            P[i][0] += SNAKE[j]*trail*cos(a)
         root = (0, .3*ant + sub_shift[1]*drop, .05*ant + sub_shift[2]*drop)
     elif clip == "Slither":
         P, root = tent_slither(t, k)
@@ -1235,8 +1256,8 @@ def tentacle_pose(clip, t, k, turn, shift):
         # rail like a cobra, then whips down: the grip slaps the rail at frame RISE_GRIP, the
         # tip arrives after it, overshoots and springs back into Idle's hold.
         sub, sub_shift = tent_slither(0, k)
-        rear = posed({0: (-8, 0, 0), 1: (26, 0, 0), 2: (30, 0, 0), 3: (-18, 0, 0), 4: (-30, 0, 0), 5: (-28, 0, 0),
-                      6: (40, 0, 0), 7: (10, 0, 0)})
+        rear = posed({0: (-8, 0, 0), "0b": (6, 0, 0), 1: (14, 0, 0), "1b": (14, 0, 0), 2: (18, 0, 0), "2b": (8, 0, 0),
+                      3: (-10, 0, 0), "3b": (-16, 0, 0), 4: (-24, 0, 0), 5: (-28, 0, 0), 6: (40, 0, 0), 7: (10, 0, 0)})
         g = RISE_GRIP
         up = mix(sub, rear, lambda i: ease((f - .55*i)/5.5))
         land = lambda i: g + .8*max(0, i - 3)            # when each bone lands: the grip, then on up
@@ -1247,10 +1268,10 @@ def tentacle_pose(clip, t, k, turn, shift):
             P[i][0] -= a*s
             P[i][2] += .45*a*s*(1 if k % 2 else -1)
         live = sin(pi*clamp01(f/(g - 1)))
-        for j in range(7):       # the whole length snakes on its way up
-            a = (1.6*t + ph - .25*j)*tau
-            P[j][2] += SNAKE[j]*live*sin(a)
-            P[j][0] += SNAKE[j]*live*cos(a)
+        for j, i in enumerate(CHAIN[:11]):       # the whole length snakes on its way up
+            a = (1.6*t + ph - SNAKE_LAG*j)*tau
+            P[i][2] += SNAKE[j]*live*sin(a)
+            P[i][0] += SNAKE[j]*live*cos(a)
         if f <= 7:
             h = 1.1*(1 - (1 - f/7)**2.6)                # the burst: fast, easing out above the rail
         elif f <= g:
@@ -1269,7 +1290,7 @@ def tentacle_pose(clip, t, k, turn, shift):
         low = spline(t, [(0, .1), (.12, .2), (.2, .78), (.27, .45), (.42, .15), (.5, .82), (.58, .45), (.72, .4),
                          (.84, .5), (1, .5)])
         hold = spline(t, [(0, 1), (.15, .5), (1, .5)])
-        P = club_pose(yaw(t), yaw(t - .03), yaw(t - .06), low, hold)
+        P = club_pose(yaw(t), yaw(t - .03), yaw(t - .06), low, hold, yaw(t - .015))
         if t > .86:
             P[6][0] += 7*max(0.0, sin((t - .86)/.14*tau*2))**2
         ripple(P, t*1.5 + ph, 3*(1 - ease((t - .8)/.2)), 1.5*(1 - ease((t - .8)/.2)))
@@ -1280,7 +1301,7 @@ def tentacle_pose(clip, t, k, turn, shift):
         lag = spline(f, SWING_LAG)
         yaw = lambda x: spline(x, SWING_YAW)
         low = spline(f, SWING_LOW)
-        P = club_pose(yaw(f), yaw(f - .5*lag), yaw(f - lag), low, .5*(1 - ease(f/5)))
+        P = club_pose(yaw(f), yaw(f - .5*lag), yaw(f - lag), low, .5*(1 - ease(f/5)), yaw(f - .25*lag))
         wrap = bump(f, SWING_IMPACT + .5, 14, 19)
         P[6][1] -= 22*wrap
         P[7][2] -= 18*wrap
@@ -1293,9 +1314,12 @@ def tentacle_pose(clip, t, k, turn, shift):
                 return 0.0
             return min(1.0, x/1.4) * (.25 + .75*2.718281828**(-max(0.0, x - 1.4)/6.5)) + .3*spring(x, 6, 5)
         P = zero_pose()
-        P[1] = [10*kick(3), 0, 0]
-        P[2] = [18*kick(3), 0, 0]
-        P[3] = [40*kick(3), 0, 0]
+        P[1] = [6*kick(3), 0, 0]
+        P["1b"] = [8*kick(3), 0, 0]
+        P[2] = [12*kick(3), 0, 0]
+        P["2b"] = [8*kick(3), 0, 0]
+        P[3] = [26*kick(3), 0, 0]
+        P["3b"] = [22*kick(3.5), 0, 10*spring(f - 1, 3.6, 8)]
         P[4] = [52*kick(4), 0, 0]
         P[5] = [40*kick(5), 0, 0]
         P[6] = [45*kick(6), 0, 0]
@@ -1316,6 +1340,11 @@ def tentacle_pose(clip, t, k, turn, shift):
         P[4][0] += 25*s
         P[5][0] -= 10*s
         P[6][0] -= 25*s
+        P["0b"][0] -= 9*s            # the stalk bows taut under the load
+        P["1b"][0] += 11*s
+        P["1b"][2] += 1.5*q
+        P["2b"][2] -= 2*q
+        P["3b"][0] += 8*s
         P[4][2] += 2.5*q
         P[5][2] -= 3.5*q
         P[6][2] += 4.5*q
@@ -1361,9 +1390,12 @@ def tentacle_pose(clip, t, k, turn, shift):
         sg = 1 if k % 2 == 0 else -1
         w = sin((t + ph)*tau)
         P = zero_pose()
-        P[2] = [-30, 0, 0]
+        P[2] = [-20, 0, 0]
+        P["2b"] = [-12, 0, 0]
         P[1] = [0, 0, -5*sg]
-        P[3] = [-47 + 3*w, 26*sg + 4*w, 8*sg]
+        P["1b"] = [0, 0, 6*sg]
+        P[3] = [-34 + 3*w, 16*sg + 4*w, 8*sg]
+        P["3b"] = [-13, 12*sg, 0]
         P[4] = [-10, 20*sg, -14*sg + 5*w]
         P[5] = [-13 + 2*w, -58*sg, 10*sg]
         P[6] = [-4, -44*sg + 8*sin((t + ph)*tau - 1), 0]
@@ -1396,7 +1428,7 @@ def tentacle_pose(clip, t, k, turn, shift):
         root = (0, -6.5*sink, 1.8*sink)
     else:       # a body-only clip (Sniff): the tentacles idle on under it
         P = idle_now
-    for i in range(8):
+    for i in CHAIN:
         turn[n(i)] = tuple(P[i])
     shift[n(0)] = root
 
