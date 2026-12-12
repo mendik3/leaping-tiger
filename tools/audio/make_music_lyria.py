@@ -284,6 +284,13 @@ SONGS["ai_theme"] = {
         "6. 2:30 to the end: it shuts down: the D minor chip arpeggio sags down two octaves in 8-bit steps, slows "
         "and crushes into silence with a click; then the motif answered upwards (D5 F5 G5 A5 C6 A5 | C6 D6 F6) "
         "triumphantly to a long held F6, and one last tiny falling chip blip.")}
+# Hot Spring's Sudden death: its brief centres the melody on C, and five songs asked for with it all came back far
+# off D (A-flat, A-flat, G, A, F). This one keeps the warm instruments but asks for plain D minor.
+SONGS["hot_spring"]["sd_prompt"] = (
+    f"{STYLE}\n\nThe Sudden death music for a hot-spring Arena: warm instruments, now urgent and intense throughout. "
+    "Firmly in D minor, with D as home. A low erhu and a driving ruan bass in 8ths, yangqin tremolo climbing a step "
+    "every bar, tanggu and small drums in double time, a cymbal swell every four bars, a sheng cushion, bubbling "
+    "water. " + LOOPING.format(bpm=88) + " " + CALL.format(notes=MOTIF_D))
 SD_TRACKS = [t for t, s in SONGS.items() if "sd_prompt" in s]
 SUITE_OF = {f: s for s, spec in SONGS.items() for f in spec.get("members", [])}
 GROUPS = {
@@ -382,7 +389,10 @@ def fetch_track(track: str, sd_song: bool = False) -> None:
     prompt = spec["sd_prompt"] if sd_song else spec["prompt"]
     base = 4101 + 100 * list(SONGS).index(track) + (50 if sd_song else 0)
     wanted, asks = (1, MAX_SD_ASKS) if sd_song else (TAKES_WANTED, MAX_ASKS)
-    for i in range(asks):
+    made = 0
+    for i in range(100):  # seeds in order; `asks` new requests at most (seeds already asked are skipped)
+        if made >= asks:
+            return
         with _lock:
             m = load()
             mine = [t for t in m["takes"].values() if t["track"] == name and t["status"] == "ok"]
@@ -393,6 +403,7 @@ def fetch_track(track: str, sd_song: bool = False) -> None:
         if seed in asked:
             continue
         take = f"{name}_s{seed}"
+        made += 1
         try:
             data, meta = request(prompt, seed)
         except (OSError, ValueError) as e:

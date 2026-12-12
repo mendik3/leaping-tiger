@@ -76,13 +76,14 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `frozen_pond_sd.ogg` | second song `frozen_pond_sd_s4652`, D, from 33.1 s | 41 bars, 115.8 s | 85.03 BPM, match 0.76 |
 | `bamboo_grove_sd.ogg` | second song `bamboo_grove_sd_s4753`, D, from 43.5 s | 22 bars, 62.1 s | 85.01 BPM, match 0.90 |
 | `tea_house_roof_sd.ogg` | second song `tea_house_roof_sd_s4853`, D, from 44.6 s | 52 bars, 91.8 s | 136.01 BPM, match 0.87 |
+| `hot_spring_sd.ogg` | second song `hot_spring_sd_s4957`, D, from 26.7 s | 32 bars, 85.3 s | 90.01 BPM, match 0.85 |
 | `volcano_rim_sd.ogg` | `volcano_rim_s5002` at 68.2 s, on the track's bar grid | 10 bars, 17.1 s | +2.2 dB, match 0.78 |
 | `lantern_raft_sd.ogg` | second song `lantern_raft_sd_s5154`, Eb, shifted -1, from 21.6 s | 50 bars, 100.0 s | 120.01 BPM, match 0.87 |
 | `boss_boar_sd.ogg` | second song `boss_boar_sd_s5253`, D, from 30.1 s | 58 bars, 99.4 s | 140.02 BPM, match 0.93 |
 
-Dojo's and Volcano Rim's loops come from their track's own song, starting a whole number of bars from the track's loop and lasting a whole number of its bars, so the two stay on one grid inside `AudioStreamSynchronized`. The others had no stretch that was both clearly more intense and loopable, so each is the main loop of a second song asked for with the brief made more intense (`fetch --sd`); it runs on its own tempo, and the 3 s crossfade carries the change. Hot Spring still has none (no second song came back in key within five asks); the track plays on through Sudden death.
+Dojo's and Volcano Rim's loops come from their track's own song, starting a whole number of bars from the track's loop and lasting a whole number of its bars, so the two stay on one grid inside `AudioStreamSynchronized`. The others had no stretch that was both clearly more intense and loopable, so each is the main loop of a second song asked for with the brief made more intense (`fetch --sd`); it runs on its own tempo, and the 3 s crossfade carries the change. Hot Spring's second song asks for plain D minor instead of centring on C: five songs asked for with its own brief all came back far off D.
 
-Total: 26 files, 22.3 MB.
+Total: 27 files, 23.6 MB.
 
 ### Boss Rush
 
