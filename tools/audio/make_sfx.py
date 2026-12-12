@@ -4134,6 +4134,27 @@ def junk_sailor_cheer(rng: np.random.Generator) -> np.ndarray:
     return reverb(out, rng, 0.5, 0.12, wet=0.2, brightness=4500)
 
 
+def octopus_grip(rng: np.random.Generator) -> np.ndarray:
+    """A tentacle rises out of the sea and slaps its grip onto the rail: a
+    wet, rubbery SLAP (a broad slap and a fleshy 'thwap' falling in pitch)
+    on wood (a knock rung through the hull timbers), the suckers clamping
+    with a squelch and a little suction 'tchk', then seawater dripping."""
+    out = silence(0.45)
+    place(out, _slap(rng, 0.07, 500.0, 6000.0, 0.018), 0.0, 1.0)
+    t = times(0.12)
+    thwap = osc(sweep(520.0, 180.0, len(t)), len(t)) * attack_decay(t, 0.001, 0.03)
+    place(out, _end_fade(thwap, 0.02), 0.0, 0.7)
+    knock = silence(0.3)
+    place(knock, _norm(click(rng, 0.004, 300.0, 4000.0)), 0.0, 1.0)
+    place(out, _norm(_resonate(knock, HULL_MODES, 0.3)), 0.0, 0.6)
+    place(out, body_thump(200.0, 70.0, 0.2, 0.04), 0.0, 0.5)
+    place(out, _squelch(rng, 0.12, 1300.0, 700.0, q=4.0, grit=120.0), 0.02, 0.45)
+    tp = times(0.06)
+    place(out, _end_fade(osc(sweep(900.0, 1700.0, len(tp)), len(tp)) * attack_decay(tp, 0.001, 0.012)), 0.1, 0.35)
+    _sprinkle(rng, out, 0.14, 0.4, 5, lambda: _bubble(rng.uniform(1200, 2600), 0.04, 1.6, 0.008), 0.35, 0.25)
+    return saturate(out, 1.8)
+
+
 INK_BUBBLE_SECONDS = 2.0   # octopus_ink_bubble's loop length
 INK_BLORPS = 11            # thick bubbles rising and bursting in one loop
 
@@ -4212,6 +4233,7 @@ OCTOPUS_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], fl
     "octopus_barrel_smash": (octopus_barrel_smash, 0.15),
     "octopus_barrel_overboard": (octopus_barrel_overboard, 0.15),
     "octopus_back_nine": (octopus_back_nine, 0.3),
+    "octopus_grip": (octopus_grip, 0.06),
     "octopus_ink_bubble": (octopus_ink_bubble, 0.0),  # loop: no fades, seamless by construction
     "octopus_ink_sizzle": (octopus_ink_sizzle, 0.08),
     "junk_crate_slide": (junk_crate_slide, 0.0),  # loop: no fades, seamless by construction
