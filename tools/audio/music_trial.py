@@ -10,13 +10,14 @@ the voices from macOS say to gpt-audio was (ADR 0017).
 
 Everything goes in art/trials/music_lyria/ (Godot ignores art/) with manifest.json: model,
 prompt, seed, generation id, cost and date per clip. Cached: a clip whose file exists is not
-asked for again. Key: OPENROUTER_API_KEY via tools/openrouter_env.py, never printed.
+asked for again. Key: OPENROUTER_API_KEY (ADR 0017; tools/openrouter_env.py when present), never printed.
 """
 from __future__ import annotations
 
 import base64
 import datetime
 import json
+import os
 import subprocess
 import sys
 import urllib.error
@@ -27,7 +28,18 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-import openrouter_env  # noqa: E402
+
+
+def api_key() -> str:
+    """The OpenRouter key: tools/openrouter_env.py where it exists, else OPENROUTER_API_KEY."""
+    try:
+        import openrouter_env  # noqa: PLC0415
+        return openrouter_env.api_key()
+    except ImportError:
+        key = os.environ.get("OPENROUTER_API_KEY", "")
+        if not key:
+            sys.exit("set OPENROUTER_API_KEY (ADR 0017)")
+        return key
 
 OUT = ROOT / "art" / "trials" / "music_lyria"
 MUSIC = ROOT / "assets" / "audio" / "music"
@@ -98,7 +110,7 @@ def request(model: str, prompt: str, seed: int) -> tuple[bytes, dict]:
     body = {"model": model, "modalities": ["text", "audio"], "stream": True, "seed": seed,
             "messages": [{"role": "user", "content": prompt}]}
     req = urllib.request.Request(URL, data=json.dumps(body).encode(), headers={
-        "Authorization": f"Bearer {openrouter_env.api_key()}", "Content-Type": "application/json"})
+        "Authorization": f"Bearer {api_key()}", "Content-Type": "application/json"})
     audio, text, meta = bytearray(), [], {}
     with urllib.request.urlopen(req, timeout=600) as r:
         for raw in r:

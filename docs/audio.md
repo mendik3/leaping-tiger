@@ -1,6 +1,6 @@
 # Leaping Tiger audio
 
-All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's call and LAO-9000's Speech and Taunts) are AI-generated, read by OpenAI gpt-audio and kept in a cache (see [Voice](#voice)). From now on all voice acting, fighter calls and cries included, is generated through OpenRouter ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)). Regenerate everything with:
+The music is moving to AI generation: from now on every new or redone track is generated with Google's Lyria 3 through OpenRouter, cached and shaped into on-key, seamless loops ([ADR 0019](adr/0019-music-through-openrouter.md); the menu music first, then the Arena tracks). The tracks listed under [Music](#music) are still the synthesised ones until each is replaced. Sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's call and LAO-9000's Speech and Taunts) are AI-generated, read by OpenAI gpt-audio and kept in a cache (see [Voice](#voice)). From now on all voice acting, fighter calls and cries included, is generated through OpenRouter ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)). Regenerate everything with:
 
 ```sh
 /usr/bin/python3 tools/audio/make_music.py   # the soundtrack; needs soundfile (Ogg) too, see Music
@@ -26,7 +26,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 
 ## Music
 
-The whole soundtrack is rendered by one script, `tools/audio/make_music.py` (numpy, plus `soundfile` for the Ogg Vorbis encoder and Pillow for `--check` images; run it with `/usr/bin/python3`, which has all three):
+Until each track moves to Lyria 3 (ADR 0019; trial and comparison in `art/trials/music_lyria/`, request code in `tools/audio/music_trial.py`), the whole soundtrack is rendered by one script, `tools/audio/make_music.py` (numpy, plus `soundfile` for the Ogg Vorbis encoder and Pillow for `--check` images; run it with `/usr/bin/python3`, which has all three):
 
 ```sh
 /usr/bin/python3 tools/audio/make_music.py                 # every track (about 4 min on 6 cores)
