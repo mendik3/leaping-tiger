@@ -243,12 +243,54 @@ SONGS: dict[str, dict] = {
         "sheng chord. One last tiny falling chip blip.",
         MOTIF_D, kind="oneshot", looping=False),
 }
+# The Giant AI's whole fight is one song (the user's review, December 2026: "one theme, very chip-tuney like an
+# old-school arcade game, slightly glitchy and robotic, not too different from the synthesised version"), laid out
+# bar by bar so each of its six tracks can be cut from its own section. Lyria returns section markers without
+# times, so the cutter looks for each loop inside the window the prompt asked for (seconds, ±slack).
+AI_SECTIONS = {  # file: (window start s, window end s, shortest loop s, longest loop s); 160 BPM, a bar = 1.5 s
+    "ai_speech": (0.0, 30.0, 12.0, 24.0),
+    "ai_phase1": (18.0, 66.0, 24.0, 40.0),
+    "ai_phase2": (54.0, 102.0, 24.0, 40.0),
+    "ai_phase3": (90.0, 138.0, 24.0, 40.0),
+    "ai_desperation": (126.0, 156.0, 9.0, 18.0),
+    "ai_victory": None,  # the song's own ending
+}
+SONGS["ai_theme"] = {
+    "label": "LAO-9000, the Giant AI: the whole fight as one theme", "bpm": 160, "kind": "suite", "loop": (0.0, 0.0),
+    "members": list(AI_SECTIONS),
+    "prompt": (
+        "Instrumental only: no vocals, no singing, no spoken words. Boss-fight music for a giant evil AI computer, "
+        "LAO-9000, in a cartoon martial-arts party brawler: very chiptune, like an old-school 8-bit arcade or games "
+        "console soundtrack (square and 12.5 % pulse leads, a triangle-wave bass, a noise-channel drum kit, fast "
+        "arpeggiated chords), slightly glitchy and robotic: bitcrushed hits, stuttering repeats, little computer "
+        "data blips. One theme throughout, developed section by section. A touch of Chinese colour may appear "
+        "(a bitcrushed gong, a short erhu line) only where it keeps the arcade sound. Key: D minor, tuned to "
+        "A = 440 Hz; every part uses only D, F, G, A and C (D minor pentatonic). Exactly 160 BPM in 4/4 from start "
+        "to finish, no tempo changes.\n\n"
+        "The theme: the square lead plays the main motif, 'the Tiger call', two bars (beats in brackets): "
+        + MOTIF_D + "; the thin pulse lead answers with the AI's playground taunt, C6 A5 D6 C6 A5 ('nyah nyah'), "
+        "ending in a stepped 8-bit 'wah-wah' fall.\n\n"
+        "Form, in this order (a bar is 1.5 seconds):\n"
+        "1. 0:00-0:24, 16 bars: quiet and ominous, a bed for a speech: a low drone on D, a soft chip arpeggio, data "
+        "blips, a slow low heartbeat drum; the motif creeps by in half time on a low square, the taunt answers slowly.\n"
+        "2. 0:24-1:00, 24 bars: phase one, driving but sparse: the square states the motif, the pulse taunts, "
+        "triangle bass in 8ths, noise kit with kick, backbeat snare and 8th hats.\n"
+        "3. 1:00-1:36, 24 bars: phase two, fuller and angrier: a square counter-melody, racing console chords, a "
+        "busier kit with 16th hats and fills, the motif an octave lower underneath.\n"
+        "4. 1:36-2:12, 24 bars: phase three, full and frantic: double-time drums, a 16th-note chip bass arpeggio, "
+        "the taunt climbing a step at a time, glitch stutters at phrase ends.\n"
+        "5. 2:12-2:30, 12 bars: the alarm, its last 10 % of health: the motif in double time climbing a step every "
+        "bar over a ticking clock, a two-tone siren (A5 D6).\n"
+        "6. 2:30 to the end: it shuts down: the D minor chip arpeggio sags down two octaves in 8-bit steps, slows "
+        "and crushes into silence with a click; then the motif answered upwards (D5 F5 G5 A5 C6 A5 | C6 D6 F6) "
+        "triumphantly to a long held F6, and one last tiny falling chip blip.")}
 SD_TRACKS = [t for t, s in SONGS.items() if "sd_prompt" in s]
+SUITE_OF = {f: s for s, spec in SONGS.items() for f in spec.get("members", [])}
 GROUPS = {
     "menu": ["title", "select", "victory"],
     "arenas": ["dojo", "zen_garden", "frozen_pond", "bamboo_grove", "tea_house_roof", "hot_spring", "volcano_rim",
                "lantern_raft"],
-    "bosses": ["boss_boar", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
+    "bosses": ["boss_boar", "ai_theme", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
 }
 
 
@@ -386,7 +428,7 @@ def fetch_track(track: str, sd_song: bool = False) -> None:
 
 
 def fetch(names: list[str], sd_songs: bool) -> None:
-    tracks = names or list(SONGS)
+    tracks = names or [t for t in SONGS if t not in SUITE_OF]
     if sd_songs:  # only where the picked song has no Sudden death stretch
         jobs = [(t, True) for t in (names or needs_sd_song(load()))]
     else:
@@ -539,13 +581,15 @@ def tempo(F: dict, bpm: float) -> float:
 
 def cut_loop(x: np.ndarray, F: dict, lo_s: float, hi_s: float, valid: np.ndarray, bpm: float,
              intensity: np.ndarray | None = None, min_gain: float = 0.0, base_int: float = 0.0,
-             main: dict | None = None) -> dict | None:
+             main: dict | None = None, phrase: int = 1, longest: bool = True) -> dict | None:
     """The loop: a whole number of bars (at the measured tempo) whose end flows back into its start. The
     longest within 0.02 of the best match, or for Sudden death the most intense stretch that still loops."""
     half = int(3 * FPS)
     bar = 4 * 60 / bpm * FPS
     lags = np.arange(int(lo_s * FPS), int(hi_s * FPS))
-    lags = lags[np.abs(lags - np.round(lags / bar) * bar) <= 2.0]
+    lags = lags[(np.abs(lags - np.round(lags / bar) * bar) <= 2.0) & (np.round(lags / bar) % phrase == 0)]
+    if not len(lags):
+        return None
     starts = None
     if main is not None:  # Sudden death: start a whole number of bars from the main loop's start
         bar_s = (main["b"] - main["a"]) / main["bars"]
@@ -557,7 +601,7 @@ def cut_loop(x: np.ndarray, F: dict, lo_s: float, hi_s: float, valid: np.ndarray
     if intensity is None:
         top = best.max()
         ok = np.flatnonzero(best >= top - 0.02)
-        i = int(ok.max())
+        i = int(ok.max()) if longest else int(np.argmax(best))
         a, l = int(at[i]), int(lags[i])
         gain = 0.0
     else:  # Sudden death: the most intense stretch that still loops well
@@ -610,6 +654,25 @@ def cut_take(take: str, t: dict) -> dict:
     x = decode(TAKES / t["file"], shift)
     F = features(x)
     cuts: dict[str, dict] = {}
+    if spec["kind"] == "suite":
+        bpm = tempo(F, spec["bpm"])
+        lv = F["level"]
+        alive = lv > lv.max() - 40
+        frames = np.arange(len(lv)) / FPS
+        for f, sec in AI_SECTIONS.items():
+            if sec is None:
+                cuts[f] = cut_oneshot(x, F)
+                continue
+            w0, w1, lo, hi = sec
+            valid = alive & (frames >= w0) & (frames <= w1)
+            c = cut_loop(x, F, lo, min(hi, valid.sum() / FPS - 1), valid, bpm, phrase=4, longest=False)
+            if c is not None:
+                cuts[f] = c
+            else:
+                print(f"{take}: no loop for {f} in {w0:.0f}-{w1:.0f} s", flush=True)
+        for c in cuts.values():
+            c["xfade_s"] = XFADE
+        return {"shift": shift, "cuts": cuts}
     if spec["kind"] == "oneshot":
         cuts[track] = cut_oneshot(x, F)
     else:
@@ -764,6 +827,8 @@ def page() -> None:
                 for f, c in t["cuts"].items():
                     y, loop = render(t, f)
                     what = "Sudden death loop" if f.endswith("_sd") else ("Loop" if loop else "One-shot")
+                    if spec["kind"] == "suite":
+                        what = f"{f} ({'loop' if loop else 'one-shot'})"
                     gain = f" (+{c['gain_db']:.1f} dB intensity over the loop)" if f.endswith("_sd") and f in t["cuts"] and t["track"] == track else ""
                     players += (f'<div class="lbl">{what}: {(c["b"] - c["a"]) / SR:.1f} s'
                                 f'{gain}</div>'
@@ -880,6 +945,8 @@ def pick(args: list[str]) -> None:
         if t is None or t["track"] not in (track, f"{track}_sd") or not t.get("cuts"):
             sys.exit(f"{take} is not a cut take of {track}")
         m["picks"][t["track"]] = take
+        for f in SONGS[t["track"].removesuffix("_sd")].get("members", []):
+            m["picks"].pop(f, None)  # its tracks now come from the suite's song
     save(m)
 
 
@@ -900,14 +967,19 @@ def ship(names: list[str]) -> None:
     """Write every picked (else recommended) take's Oggs, and keep only picked songs in git."""
     m = load()
     rows = []
-    for track in names or SONGS:
-        take = m["picks"].get(track) or recommended(m, track)
+    todo = []
+    for n in names or [t for t in SONGS if SONGS[t]["kind"] != "suite"]:
+        todo += SONGS[n].get("members", [n])
+    for track in todo:
+        suite = SUITE_OF.get(track)
+        take = m["picks"].get(track) or (m["picks"].get(suite) if suite else None) or recommended(m, track)
         if take is None:
             print(f"{track}: no cut take")
             continue
-        m["picks"][track] = take
+        if not (suite and m["picks"].get(suite) == take):
+            m["picks"][track] = take
         t = m["takes"][take]
-        files = dict(t["cuts"])
+        files = {f: c for f, c in t["cuts"].items() if f in (track, f"{track}_sd")}
         sd_take = m["picks"].get(f"{track}_sd") or recommended(m, f"{track}_sd")
         if track in SD_TRACKS and sd_take:  # a second song for Sudden death replaces the same-song stretch
             m["picks"][f"{track}_sd"] = sd_take

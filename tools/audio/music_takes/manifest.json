@@ -2116,6 +2116,216 @@
      "xfade_s": 0.05
     }
    }
+  },
+  "ai_theme_s5901": {
+   "track": "ai_theme",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5901,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words. Boss-fight music for a giant evil AI computer, LAO-9000, in a cartoon martial-arts party brawler: very chiptune, like an old-school 8-bit arcade or games console soundtrack (square and 12.5 % pulse leads, a triangle-wave bass, a noise-channel drum kit, fast arpeggiated chords), slightly glitchy and robotic: bitcrushed hits, stuttering repeats, little computer data blips. One theme throughout, developed section by section. A touch of Chinese colour may appear (a bitcrushed gong, a short erhu line) only where it keeps the arcade sound. Key: D minor, tuned to A = 440 Hz; every part uses only D, F, G, A and C (D minor pentatonic). Exactly 160 BPM in 4/4 from start to finish, no tempo changes.\n\nThe theme: the square lead plays the main motif, 'the Tiger call', two bars (beats in brackets): D5 (½), F5 (½), G5 (1), A5 (½), C6 (½), A5 (1) | G5 (½), F5 (½), D5 (2); the thin pulse lead answers with the AI's playground taunt, C6 A5 D6 C6 A5 ('nyah nyah'), ending in a stepped 8-bit 'wah-wah' fall.\n\nForm, in this order (a bar is 1.5 seconds):\n1. 0:00-0:24, 16 bars: quiet and ominous, a bed for a speech: a low drone on D, a soft chip arpeggio, data blips, a slow low heartbeat drum; the motif creeps by in half time on a low square, the taunt answers slowly.\n2. 0:24-1:00, 24 bars: phase one, driving but sparse: the square states the motif, the pulse taunts, triangle bass in 8ths, noise kit with kick, backbeat snare and 8th hats.\n3. 1:00-1:36, 24 bars: phase two, fuller and angrier: a square counter-melody, racing console chords, a busier kit with 16th hats and fills, the motif an octave lower underneath.\n4. 1:36-2:12, 24 bars: phase three, full and frantic: double-time drums, a 16th-note chip bass arpeggio, the taunt climbing a step at a time, glitch stutters at phrase ends.\n5. 2:12-2:30, 12 bars: the alarm, its last 10 % of health: the motif in double time climbing a step every bar over a ticking clock, a two-tone siren (A5 D6).\n6. 2:30 to the end: it shuts down: the D minor chip arpeggio sags down two octaves in 8-bit steps, slows and crushes into silence with a click; then the motif answered upwards (D5 F5 G5 A5 C6 A5 | C6 D6 F6) triumphantly to a long held F6, and one last tiny falling chip blip.",
+   "file": "ai_theme_s5901.mp3",
+   "status": "ok",
+   "seconds": 179.7,
+   "key": "Eb",
+   "key_share": 0.577,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797111460-PJ2Ao4KTCIWrzIMCutvD",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[E4]]\n[[F5]]",
+   "shift": -1,
+   "cuts": {
+    "ai_speech": {
+     "a": 18287,
+     "b": 619201,
+     "score": 0.654,
+     "gain_db": 0.0,
+     "bpm": 160.01,
+     "bars": 8,
+     "xfade_s": 0.05
+    },
+    "ai_phase1": {
+     "a": 1556499,
+     "b": 2879459,
+     "score": 0.605,
+     "gain_db": 0.0,
+     "bpm": 160.01,
+     "bars": 20,
+     "xfade_s": 0.05
+    },
+    "ai_phase2": {
+     "a": 2598163,
+     "b": 3656671,
+     "score": 0.584,
+     "gain_db": 0.0,
+     "bpm": 160.01,
+     "bars": 16,
+     "xfade_s": 0.05
+    },
+    "ai_phase3": {
+     "a": 4334611,
+     "b": 5393508,
+     "score": 0.693,
+     "gain_db": 0.0,
+     "bpm": 160.01,
+     "bars": 16,
+     "xfade_s": 0.05
+    },
+    "ai_desperation": {
+     "a": 5831059,
+     "b": 6359867,
+     "score": 0.421,
+     "gain_db": 0.0,
+     "bpm": 160.01,
+     "bars": 8,
+     "xfade_s": 0.05
+    },
+    "ai_victory": {
+     "a": 7608462,
+     "b": 7879598,
+     "score": 1.0,
+     "gain_db": 0.0,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "ai_theme_s5902": {
+   "track": "ai_theme",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5902,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words. Boss-fight music for a giant evil AI computer, LAO-9000, in a cartoon martial-arts party brawler: very chiptune, like an old-school 8-bit arcade or games console soundtrack (square and 12.5 % pulse leads, a triangle-wave bass, a noise-channel drum kit, fast arpeggiated chords), slightly glitchy and robotic: bitcrushed hits, stuttering repeats, little computer data blips. One theme throughout, developed section by section. A touch of Chinese colour may appear (a bitcrushed gong, a short erhu line) only where it keeps the arcade sound. Key: D minor, tuned to A = 440 Hz; every part uses only D, F, G, A and C (D minor pentatonic). Exactly 160 BPM in 4/4 from start to finish, no tempo changes.\n\nThe theme: the square lead plays the main motif, 'the Tiger call', two bars (beats in brackets): D5 (½), F5 (½), G5 (1), A5 (½), C6 (½), A5 (1) | G5 (½), F5 (½), D5 (2); the thin pulse lead answers with the AI's playground taunt, C6 A5 D6 C6 A5 ('nyah nyah'), ending in a stepped 8-bit 'wah-wah' fall.\n\nForm, in this order (a bar is 1.5 seconds):\n1. 0:00-0:24, 16 bars: quiet and ominous, a bed for a speech: a low drone on D, a soft chip arpeggio, data blips, a slow low heartbeat drum; the motif creeps by in half time on a low square, the taunt answers slowly.\n2. 0:24-1:00, 24 bars: phase one, driving but sparse: the square states the motif, the pulse taunts, triangle bass in 8ths, noise kit with kick, backbeat snare and 8th hats.\n3. 1:00-1:36, 24 bars: phase two, fuller and angrier: a square counter-melody, racing console chords, a busier kit with 16th hats and fills, the motif an octave lower underneath.\n4. 1:36-2:12, 24 bars: phase three, full and frantic: double-time drums, a 16th-note chip bass arpeggio, the taunt climbing a step at a time, glitch stutters at phrase ends.\n5. 2:12-2:30, 12 bars: the alarm, its last 10 % of health: the motif in double time climbing a step every bar over a ticking clock, a two-tone siren (A5 D6).\n6. 2:30 to the end: it shuts down: the D minor chip arpeggio sags down two octaves in 8-bit steps, slows and crushes into silence with a click; then the motif answered upwards (D5 F5 G5 A5 C6 A5 | C6 D6 F6) triumphantly to a long held F6, and one last tiny falling chip blip.",
+   "file": "ai_theme_s5902.mp3",
+   "status": "ok",
+   "seconds": 156.7,
+   "key": "D",
+   "key_share": 0.562,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797111498-7x62lWI9NHEV8BIAY6sx",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[E4]]\n[[F5]]",
+   "shift": 0,
+   "cuts": {
+    "ai_speech": {
+     "a": 2799,
+     "b": 883437,
+     "score": 0.641,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 12,
+     "xfade_s": 0.05
+    },
+    "ai_phase1": {
+     "a": 1601555,
+     "b": 2922858,
+     "score": 0.412,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 20,
+     "xfade_s": 0.05
+    },
+    "ai_phase2": {
+     "a": 2534675,
+     "b": 3857350,
+     "score": 0.532,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 20,
+     "xfade_s": 0.05
+    },
+    "ai_phase3": {
+     "a": 4757651,
+     "b": 6080652,
+     "score": 0.766,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 20,
+     "xfade_s": 0.05
+    },
+    "ai_desperation": {
+     "a": 5907091,
+     "b": 6436331,
+     "score": 0.56,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 8,
+     "xfade_s": 0.05
+    },
+    "ai_victory": {
+     "a": 6271118,
+     "b": 6863790,
+     "score": 1.0,
+     "gain_db": 0.0,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "ai_theme_s5903": {
+   "track": "ai_theme",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5903,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words. Boss-fight music for a giant evil AI computer, LAO-9000, in a cartoon martial-arts party brawler: very chiptune, like an old-school 8-bit arcade or games console soundtrack (square and 12.5 % pulse leads, a triangle-wave bass, a noise-channel drum kit, fast arpeggiated chords), slightly glitchy and robotic: bitcrushed hits, stuttering repeats, little computer data blips. One theme throughout, developed section by section. A touch of Chinese colour may appear (a bitcrushed gong, a short erhu line) only where it keeps the arcade sound. Key: D minor, tuned to A = 440 Hz; every part uses only D, F, G, A and C (D minor pentatonic). Exactly 160 BPM in 4/4 from start to finish, no tempo changes.\n\nThe theme: the square lead plays the main motif, 'the Tiger call', two bars (beats in brackets): D5 (½), F5 (½), G5 (1), A5 (½), C6 (½), A5 (1) | G5 (½), F5 (½), D5 (2); the thin pulse lead answers with the AI's playground taunt, C6 A5 D6 C6 A5 ('nyah nyah'), ending in a stepped 8-bit 'wah-wah' fall.\n\nForm, in this order (a bar is 1.5 seconds):\n1. 0:00-0:24, 16 bars: quiet and ominous, a bed for a speech: a low drone on D, a soft chip arpeggio, data blips, a slow low heartbeat drum; the motif creeps by in half time on a low square, the taunt answers slowly.\n2. 0:24-1:00, 24 bars: phase one, driving but sparse: the square states the motif, the pulse taunts, triangle bass in 8ths, noise kit with kick, backbeat snare and 8th hats.\n3. 1:00-1:36, 24 bars: phase two, fuller and angrier: a square counter-melody, racing console chords, a busier kit with 16th hats and fills, the motif an octave lower underneath.\n4. 1:36-2:12, 24 bars: phase three, full and frantic: double-time drums, a 16th-note chip bass arpeggio, the taunt climbing a step at a time, glitch stutters at phrase ends.\n5. 2:12-2:30, 12 bars: the alarm, its last 10 % of health: the motif in double time climbing a step every bar over a ticking clock, a two-tone siren (A5 D6).\n6. 2:30 to the end: it shuts down: the D minor chip arpeggio sags down two octaves in 8-bit steps, slows and crushes into silence with a click; then the motif answered upwards (D5 F5 G5 A5 C6 A5 | C6 D6 F6) triumphantly to a long held F6, and one last tiny falling chip blip.",
+   "file": "ai_theme_s5903.mp3",
+   "status": "ok",
+   "seconds": 171.0,
+   "key": "D",
+   "key_share": 0.607,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797111526-e83zGFyAAFr6bwqkcWpI",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[E4]]\n[[F5]]",
+   "shift": 0,
+   "cuts": {
+    "ai_speech": {
+     "a": 365971,
+     "b": 895195,
+     "score": 0.583,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 8,
+     "xfade_s": 0.05
+    },
+    "ai_phase1": {
+     "a": 1150611,
+     "b": 2473613,
+     "score": 0.536,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 20,
+     "xfade_s": 0.05
+    },
+    "ai_phase2": {
+     "a": 3301267,
+     "b": 4359801,
+     "score": 0.64,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 16,
+     "xfade_s": 0.05
+    },
+    "ai_phase3": {
+     "a": 4616467,
+     "b": 5939459,
+     "score": 0.652,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 20,
+     "xfade_s": 0.05
+    },
+    "ai_desperation": {
+     "a": 5906451,
+     "b": 6435563,
+     "score": 0.55,
+     "gain_db": 0.0,
+     "bpm": 159.96,
+     "bars": 8,
+     "xfade_s": 0.05
+    },
+    "ai_victory": {
+     "a": 6980750,
+     "b": 7480238,
+     "score": 1.0,
+     "gain_db": 0.0,
+     "xfade_s": 0.05
+    }
+   }
   }
  },
  "picks": {
