@@ -23,7 +23,9 @@ The contract with the game:
                                round from the stern on a RAIL_R circle. Clips never key these nodes, only
                                their bones, so the game may move them to any rail spot.
         club_<k>               the held club (on the tip bone); octopus_import.gd renames it "club"
-    Bones of tentacle k: t<k>_0 (in the sea) .. t<k>_7 (the coil round the grip).
+    Bones of tentacle k: t<k>_0 (in the sea) .. t<k>_7 (the coil round the grip), and (round 4) a
+    mid joint in each bone of the lower stalk: t<k>_0b, _1b, _2b, _3b (t_ib is t_i's child and
+    t_i+1's parent, half-way between them). The clips key them at rest until the animator uses them.
     Materials iris_l / iris_r: one per eye (the Rage glitch can turn one green).
 Clips (24 fps): Idle, PracticeSwing, Swing, Clash, Heave, Ink, Regrip, Stunned, Rage, Defeated,
 and for moving a tentacle between rail spots: Sink (18 frames), Slither (24, a loop), Rise (22, the
@@ -757,13 +759,48 @@ def tentacle_path():
     return base + coil
 
 
+STALK_SPLIT = (0, 1, 2, 3)      # the bones of the lower stalk that get a mid joint, t<k>_<i>b
+
+
+def stalk_weights(names, heads, end, split):
+    """chain_weights for the eight main bones, with the bones in `split` cut in two: t_i keeps
+    the lower half, t_ib (its child, the parent of t_i+1) takes the upper half, over a smooth
+    ramp. With every t_ib at rest (following its parent) the skin moves exactly as it did with
+    eight bones; turned, each bends the stalk half-way between two of the old joints."""
+    old = chain_weights(list(zip(names, heads)), end)
+    pts = [Vector(h) for h in heads] + [Vector(end)]
+
+    def weights(p):
+        out = {}
+        for bone, w in old(p).items():
+            i = names.index(bone)
+            if i not in split:
+                out[bone] = out.get(bone, 0.0) + w
+                continue
+            a, b = pts[i], pts[i + 1]
+            u = (p - a).dot(b - a) / (b - a).length_squared        # 0 at t_i's head, 1 at t_i+1's
+            up = max(0.0, min(1.0, (u - 0.2) / 0.6))
+            up = up*up*(3 - 2*up)
+            if w*(1 - up) > 1e-4:
+                out[bone] = w*(1 - up)
+            if w*up > 1e-4:
+                out[bone + "b"] = w*up
+        return out
+    return weights
+
+
 def build_tentacle(k):
     path = tentacle_path()
     names = [f"t{k}_{i}" for i in range(8)]
     heads = [path[i][:3] for i in (1, 2, 3, 4, 5, 6)] + [path[7][:3], path[10][:3]]
     joints = {}
+    parent = None
     for i, (n, h) in enumerate(zip(names, heads)):
-        joints[n] = (h, names[i - 1] if i else None)
+        joints[n] = (h, parent)
+        parent = n
+        if i in STALK_SPLIT:       # the mid joint, half-way to the next bone
+            joints[n + "b"] = (tuple((Vector(h) + Vector(heads[i + 1])) / 2), n)
+            parent = n + "b"
     a = radians(GRIPS[k])
     spot = Vector((RAIL_R*sin(a), 0, -RAIL_R + RAIL_R*cos(a)))
     place = Matrix.Translation(spot) @ Matrix.Rotation(a, 4, "Y")
@@ -772,7 +809,7 @@ def build_tentacle(k):
     sweep(m, path, colour="skin", belly="belly", suckers=1.05, sucker_from=0.2, sides=14, steps=4)
     ob = m.obj(f"tentacle_{k}_skin")
     ob.matrix_world = arm.matrix_world
-    assign_local(ob, chain_weights(list(zip(names, heads)), path[-1][:3]))
+    assign_local(ob, stalk_weights(names, heads, path[-1][:3], STALK_SPLIT))
     K.bake_ao([ob], rays=12, dist=0.5, floor=0.75)
     skin = skin_to(arm, [ob])
     skin.name = f"tentacle_{k}_skin"
