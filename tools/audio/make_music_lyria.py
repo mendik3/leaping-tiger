@@ -780,10 +780,13 @@ def page() -> None:
                 rows.append(f"""<div class="card{' rec' if k == rec else ''}" data-take="{k}">
  <div class="head"><b>Take {n}: {html.escape(k)}{' · ships now' if k == rec else ''}</b><span>song {t['seconds']:.0f} s · ${t.get('cost_usd') or 0:.2f}</span></div>
  <label class="pick"><input type="radio" name="{t['track']}" value="{k}" data-n="{n}"{' checked data-shipping="1"' if k == rec else ''}> Pick take {n}</label>
- {players}<div class="facts">Key {key} ({t['key_share']:.0%})<br>{'<br>'.join(facts)}</div></div>""")
+ {players}<div class="facts">Key {key} ({t['key_share']:.0%})<br>{'<br>'.join(facts)}</div>
+ <details class="prompt"><summary>Prompt{'' if t.get('prompt') == (spec.get('sd_prompt') if t['track'].endswith('_sd') else spec['prompt']) else ' (an earlier version)'}, seed {t['seed']}</summary><pre>{html.escape(t.get('prompt', ''))}</pre></details></div>""")
             sections.append(f"""<section><h2>{html.escape(spec['label'])} <small>{track}</small></h2>
-<details><summary>Prompt</summary><pre>{html.escape(spec['prompt'])}</pre></details>
-<div class="grid">{''.join(rows)}</div></section>""")
+<details><summary>Current prompt (what the next fetch asks for)</summary><pre>{html.escape(spec['prompt'])}</pre></details>
+<div class="grid">{''.join(rows)}</div>
+<div class="rowctl"><label class="pick decline"><input type="radio" name="{track}" value="decline"> Decline all takes</label>
+<textarea data-track="{track}" placeholder="Comment on {html.escape(spec['label'])} (what works, what doesn't, what to ask for instead)"></textarea></div></section>""")
         doc = f"""<!doctype html><html><head><meta charset="utf-8"><title>Soundtrack from Lyria 3 Pro: {group}</title>
 <style>
 body{{font:15px/1.5 -apple-system,system-ui,sans-serif;background:#f6f1e6;color:#2b2420;max-width:1240px;margin:0 auto;padding:28px}}
@@ -797,6 +800,10 @@ h1{{font-size:26px;margin:0 0 4px}} h2{{margin:34px 0 8px;border-bottom:2px soli
 #bar{{position:fixed;left:0;right:0;bottom:0;background:#2b2420;color:#f6f1e6;padding:10px 24px;display:flex;gap:12px;align-items:center;font-size:13.5px;box-shadow:0 -2px 8px #0004}}
 #bar code{{background:#463b34;color:#fff;flex:1;padding:6px 8px;white-space:pre-wrap;word-break:break-all}} #bar button{{padding:6px 14px;border:0;border-radius:4px;cursor:pointer;font-weight:600}}
 #copy{{background:#f6f1e6}} #reset{{background:#6b5d52;color:#fff}} body{{padding-bottom:120px}}
+details.prompt{{margin-top:8px;font-size:12.5px}} details.prompt summary{{cursor:pointer;color:#6b5d52}} details.prompt pre{{background:#f6f1e6;margin:6px 0 0;max-height:240px;overflow:auto}}
+.rowctl{{display:flex;gap:12px;align-items:flex-start;margin-top:10px}} .rowctl textarea{{flex:1;min-height:44px;font:14px/1.4 inherit;padding:6px 8px;border:1px solid #d8ccb6;border-radius:6px;background:#fff}}
+.pick.decline{{margin-top:4px;white-space:nowrap}} .pick.decline:has(input:checked){{background:#2b2420;color:#fff}} section.declined .card[data-take]{{opacity:.55}}
+#bar #msg{{flex:1;max-height:28vh;overflow:auto;background:#463b34;color:#fff;padding:6px 8px;margin:0;white-space:pre-wrap;word-break:break-word;font:12.5px/1.45 ui-monospace,Menlo,monospace}}
 .head{{display:flex;justify-content:space-between;gap:8px}} .head span{{color:#8a7b6e;font-size:13px}}
 .lbl{{font-size:13px;margin-top:8px;color:#4a3f37}} .lbl.sm{{color:#8a7b6e;font-size:12px;margin-top:2px}}
 audio{{width:100%;height:34px}} .facts{{font-size:12.5px;color:#6b5d52;margin-top:8px}} .ok{{color:#2f7d32}} .bad{{color:#b0302a}}
@@ -807,33 +814,46 @@ pre{{white-space:pre-wrap;background:#fff;padding:10px;font-size:12.5px}} code{{
 pages: {' · '.join(f'<code>{g}.html</code>' for g in GROUPS)} · ADR 0019</div>
 <div class="note">Every player is what would ship: the loop cut from the full song, mastered to -14 LUFS (Sudden death +2.5 dB), looping as the game loops it.
 The short "seam" player jumps straight to the join. The synthesised track is first in each row; the green outline is the take that ships now.
-<b>Pick</b> a take in any row: the bar at the bottom collects your changes into one command, which you can copy and paste to Claude or run yourself.
-Your picks are kept in this browser until you reset them.</div>
+<b>Pick</b> a take in any row, or <b>Decline all takes</b> if none will do, and add a comment under any track. The bar at the bottom collects
+picks, declines and comments into one message (the picks as a command): copy it and paste it to Claude. Everything is kept in this browser until you reset it.</div>
 {''.join(sections)}
-<div id="bar"><span id="summary"></span><code id="cmd"></code><button id="copy">Copy</button><button id="reset">Reset</button></div>
+<div id="bar"><span id="summary"></span><pre id="msg"></pre><button id="copy">Copy</button><button id="reset">Reset</button></div>
 <script>
-const KEY = "leaping-tiger-music-picks-{group}";
+const KEY = "leaping-tiger-music-review-{group}";
 const radios = [...document.querySelectorAll('input[type=radio]')];
+const notes = [...document.querySelectorAll('textarea[data-track]')];
 const saved = JSON.parse(localStorage.getItem(KEY) || "{{}}");
-radios.forEach(r => {{ if (saved[r.name] === r.value) r.checked = true; }});
+radios.forEach(r => {{ if ((saved.picks || {{}})[r.name] === r.value) r.checked = true; }});
+notes.forEach(n => {{ n.value = (saved.notes || {{}})[n.dataset.track] || ""; }});
 function update() {{
-  const picks = {{}}, changes = [], words = [];
+  const picks = {{}}, changes = [], declined = [], comments = [];
   radios.filter(r => r.checked).forEach(r => {{
     picks[r.name] = r.value;
-    if (!r.dataset.shipping) {{ changes.push(`${{r.name}}=${{r.value}}`); words.push(`${{r.name}} take ${{r.dataset.n}}`); }}
+    if (r.value === 'decline') declined.push(r.name);
+    else if (!r.dataset.shipping) changes.push(`${{r.name}}=${{r.value}}`);
   }});
-  localStorage.setItem(KEY, JSON.stringify(picks));
+  const noteMap = {{}};
+  notes.forEach(n => {{ const v = n.value.trim(); if (v) {{ noteMap[n.dataset.track] = v; comments.push(`- ${{n.dataset.track}}: ${{v}}`); }} }});
+  localStorage.setItem(KEY, JSON.stringify({{picks, notes: noteMap}}));
   document.querySelectorAll('.card[data-take]').forEach(c =>
     c.classList.toggle('chosen', !!radios.find(r => r.checked && r.value === c.dataset.take)));
-  const tracks = changes.map(c => c.split('=')[0]);
-  document.getElementById('summary').textContent = changes.length ? `${{changes.length}} change${{changes.length > 1 ? 's' : ''}}: ${{words.join(', ')}}` : 'No changes';
-  document.getElementById('cmd').textContent = changes.length
-    ? `uv run tools/audio/make_music_lyria.py pick ${{changes.join(' ')}} && uv run tools/audio/make_music_lyria.py ship ${{tracks.join(' ')}}`
+  document.querySelectorAll('section').forEach(s => {{
+    const d = s.querySelector('input[value=decline]'); s.classList.toggle('declined', !!(d && d.checked)); }});
+  const parts = [];
+  if (changes.length) parts.push('Picks:\\nuv run tools/audio/make_music_lyria.py pick ' + changes.join(' ') +
+    ' && uv run tools/audio/make_music_lyria.py ship ' + changes.map(c => c.split('=')[0]).join(' '));
+  if (declined.length) parts.push('Declined (none of the takes will do): ' + declined.join(', '));
+  if (comments.length) parts.push('Comments:\\n' + comments.join('\\n'));
+  const n = changes.length + declined.length + comments.length;
+  document.getElementById('summary').textContent = n ? `${{changes.length}} picked, ${{declined.length}} declined, ${{comments.length}} commented` : 'No changes';
+  document.getElementById('msg').textContent = parts.length
+    ? `Music review ({group}):\\n\\n` + parts.join('\\n\\n')
     : 'Every track keeps the take that ships now.';
 }}
 radios.forEach(r => r.addEventListener('change', update));
+notes.forEach(n => n.addEventListener('input', update));
 document.getElementById('copy').onclick = () => {{
-  const text = document.getElementById('cmd').textContent, b = document.getElementById('copy');
+  const text = document.getElementById('msg').textContent, b = document.getElementById('copy');
   const done = () => {{ b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); }};
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => fallback(text, done)); else fallback(text, done);
 }};
@@ -842,7 +862,7 @@ function fallback(text, done) {{
   document.execCommand('copy'); t.remove(); done();
 }}
 document.getElementById('reset').onclick = () => {{
-  localStorage.removeItem(KEY); radios.forEach(r => r.checked = !!r.dataset.shipping); update();
+  localStorage.removeItem(KEY); radios.forEach(r => r.checked = !!r.dataset.shipping); notes.forEach(n => n.value = ""); update();
 }};
 update();
 </script>
