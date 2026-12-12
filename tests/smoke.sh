@@ -8,6 +8,7 @@
 # then quits cleanly (exit code 0: a crash at quit is a failure).
 #   tests/smoke.sh            (needs `godot` on PATH, or GODOT=/path/to/godot)
 #   PORT=N tests/smoke.sh     part 1 uses port N, part 2 port N+1
+#   GAME_BIN=path tests/smoke.sh   plays with an exported game instead of the source
 set -uo pipefail
 
 GODOT=${GODOT:-godot}
@@ -22,7 +23,11 @@ cleanup() { kill $(jobs -p) 2>/dev/null; wait 2>/dev/null; }
 trap cleanup EXIT
 
 # exec, so each background job *is* the Godot process and cleanup kills it.
-run() { exec "$GODOT" --headless --path "$DIR" -- --speed "$SPEED" "$@"; }
+# GAME_BIN=/path/to/exported/game runs an exported build (its own .pck) instead.
+run() {
+  if [ -n "${GAME_BIN:-}" ]; then exec "$GAME_BIN" --headless -- --speed "$SPEED" "$@"; fi
+  exec "$GODOT" --headless --path "$DIR" -- --speed "$SPEED" "$@"
+}
 
 # clean_exit NAME PID: the game must quit by itself within 60 s with exit code 0
 # (134 is an abort inside Godot's shutdown: "quit unexpectedly" on a Mac).
