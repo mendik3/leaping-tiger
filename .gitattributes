@@ -1,1 +1,17 @@
+# Generated source assets live in Git LFS (ADR 0020): what a model delivered,
+# kept so our scripts can rebuild what the game loads. Manifests stay plain git.
 tools/audio/music_takes/*.mp3 filter=lfs diff=lfs merge=lfs -text
+tools/audio/voice_takes/*.wav filter=lfs diff=lfs merge=lfs -text
+tools/art/images/*.jpg filter=lfs diff=lfs merge=lfs -text
+tools/art/images/*.png filter=lfs diff=lfs merge=lfs -text
+tools/art/images/*.webp filter=lfs diff=lfs merge=lfs -text
+art/trials/**/*.glb filter=lfs diff=lfs merge=lfs -text
+art/trials/**/*.png filter=lfs diff=lfs merge=lfs -text
+art/trials/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+art/trials/**/*.webp filter=lfs diff=lfs merge=lfs -text
+art/trials/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
+art/trials/**/*.wav filter=lfs diff=lfs merge=lfs -text
+art/trials/**/*.ogg filter=lfs diff=lfs merge=lfs -text
+art/concepts/**/*.png filter=lfs diff=lfs merge=lfs -text
+art/concepts/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+art/concepts/**/*.webp filter=lfs diff=lfs merge=lfs -text
