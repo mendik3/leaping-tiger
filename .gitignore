@@ -7,3 +7,4 @@ __pycache__/
 *.pyc
 # the OpenRouter key (copy .env.example)
 /.env
+art/trials/music_lyria_full/

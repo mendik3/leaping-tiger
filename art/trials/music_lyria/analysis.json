@@ -1,0 +1,122 @@
+{
+ "current_title": {
+  "seconds": 76.8,
+  "lufs": -14.8,
+  "pentatonic_share": 0.82,
+  "best_minor_pentatonic": "D",
+  "best_share": 0.82,
+  "end_db": -9.7,
+  "start_db": -11.9,
+  "body_db": -17.0
+ },
+ "current_dojo": {
+  "seconds": 71.1,
+  "lufs": -14.7,
+  "pentatonic_share": 0.729,
+  "best_minor_pentatonic": "D",
+  "best_share": 0.729,
+  "end_db": -12.1,
+  "start_db": -14.4,
+  "body_db": -17.4
+ },
+ "current_zen_garden": {
+  "seconds": 66.7,
+  "lufs": -14.4,
+  "pentatonic_share": 0.919,
+  "best_minor_pentatonic": "D",
+  "best_share": 0.919,
+  "end_db": -15.8,
+  "start_db": -13.0,
+  "body_db": -17.9
+ },
+ "title_clip_a": {
+  "seconds": 29.9,
+  "lufs": -11.3,
+  "pentatonic_share": 0.751,
+  "best_minor_pentatonic": "A",
+  "best_share": 0.897,
+  "end_db": -12.3,
+  "start_db": -20.2,
+  "body_db": -14.3
+ },
+ "title_clip_b": {
+  "seconds": 30.8,
+  "lufs": -11.8,
+  "pentatonic_share": 0.843,
+  "best_minor_pentatonic": "D",
+  "best_share": 0.843,
+  "end_db": -15.1,
+  "start_db": -17.5,
+  "body_db": -14.3
+ },
+ "title_pro": {
+  "seconds": 172.7,
+  "lufs": -11.7,
+  "pentatonic_share": 0.154,
+  "best_minor_pentatonic": "C#",
+  "best_share": 0.722,
+  "end_db": -95.7,
+  "start_db": -26.8,
+  "body_db": -14.3
+ },
+ "dojo_clip_a": {
+  "seconds": 30.8,
+  "lufs": -11.3,
+  "pentatonic_share": 0.862,
+  "best_minor_pentatonic": "D",
+  "best_share": 0.862,
+  "end_db": -8.1,
+  "start_db": -16.6,
+  "body_db": -14.3
+ },
+ "dojo_clip_b": {
+  "seconds": 30.8,
+  "lufs": -11.9,
+  "pentatonic_share": 0.689,
+  "best_minor_pentatonic": "D",
+  "best_share": 0.689,
+  "end_db": -14.8,
+  "start_db": -15.5,
+  "body_db": -14.3
+ },
+ "dojo_pro": {
+  "seconds": 161.3,
+  "lufs": -12.7,
+  "pentatonic_share": 0.181,
+  "best_minor_pentatonic": "C#",
+  "best_share": 0.72,
+  "end_db": -180.0,
+  "start_db": -24.3,
+  "body_db": -14.3
+ },
+ "zen_garden_clip_a": {
+  "seconds": 30.8,
+  "lufs": -11.5,
+  "pentatonic_share": 0.53,
+  "best_minor_pentatonic": "B",
+  "best_share": 0.948,
+  "end_db": -10.4,
+  "start_db": -18.3,
+  "body_db": -14.3
+ },
+ "zen_garden_clip_b": {
+  "seconds": 30.0,
+  "lufs": -11.0,
+  "pentatonic_share": 0.977,
+  "best_minor_pentatonic": "D",
+  "best_share": 0.977,
+  "end_db": -52.6,
+  "start_db": -14.0,
+  "body_db": -14.3
+ },
+ "zen_garden_pro": {
+  "seconds": 178.7,
+  "lufs": -12.0,
+  "pentatonic_share": 0.051,
+  "best_minor_pentatonic": "Ab",
+  "best_share": 0.829,
+  "end_db": -93.9,
+  "start_db": -67.8,
+  "body_db": -14.3
+ }
+}
