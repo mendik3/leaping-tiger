@@ -91,6 +91,20 @@ Run a repeatable Bot balance pass across the roster and Arenas with `python3 too
 
 `tools/release/build.sh` exports the macOS, Windows and Linux games and a headless Linux server into `build/release/<version>/` (the version is `config/version` in `project.godot`, shown in the main menu), and `tools/release/itch_push.sh` uploads them to itch.io. The steps and the itch.io page text are in [docs/release.md](docs/release.md).
 
+## Generated voices and art (OpenRouter)
+
+The spoken lines, the menu portraits and Arena splashes, the promo art and concept art come from models on OpenRouter ([ADR 0017](docs/adr/0017-voice-acting-through-openrouter.md), [ADR 0018](docs/adr/0018-menu-and-promo-art-through-openrouter.md)). Every result is cached and committed, so rendering needs no key. To fetch something new, put the key in `.env` at the repo root, which git ignores:
+
+```sh
+cp .env.example .env      # then fill in OPENROUTER_API_KEY=
+python3 tools/audio/make_voice.py NAME                                  # a voice line (docs/audio.md)
+python3 tools/art/make_images.py NAME                                   # menu and promo art
+python3 tools/art/make_concepts.py "a pangolin Fighter with a folding-fan Club"   # concept options, before building anything new
+python3 tools/art/make_images.py --list-3d                              # any OpenRouter model that outputs 3D meshes
+```
+
+An `OPENROUTER_API_KEY` in the environment wins over `.env`; `tools/openrouter_env.py` finds the key for every script.
+
 ## Test
 
 ```sh

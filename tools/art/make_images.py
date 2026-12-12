@@ -26,11 +26,15 @@ was kept), or force it with --refetch.
     python3 tools/art/make_images.py                  # fetch what is missing, then compose
     python3 tools/art/make_images.py --list           # the image names
     python3 tools/art/make_images.py portrait_panda arena_dojo
-    OPENROUTER_API_KEY=... python3 tools/art/make_images.py --refetch portrait_frog
+    python3 tools/art/make_images.py --refetch portrait_frog
     python3 tools/art/make_images.py --no-compose     # skip the Godot step
+    python3 tools/art/make_images.py --list-3d        # any OpenRouter model that outputs 3D meshes
 
-The key comes from the macOS keychain, passed only through the environment:
-    export OPENROUTER_API_KEY=$(security find-generic-password -s openrouter-leaping-tiger-voice -w)
+Concept art for a new visual element (options to pick from before building it) is
+made by its sibling, tools/art/make_concepts.py.
+
+Fetching needs the OpenRouter key, from OPENROUTER_API_KEY or .env at the repo root
+(copy .env.example; see tools/openrouter_env.py). Composing from the cache needs none.
 Standard library only (no Pillow): resizing and the logo are done in Godot.
 """
 
@@ -51,6 +55,9 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from openrouter_env import api_key, find_key  # noqa: E402  (tools/openrouter_env.py)
+
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "tools" / "art"
 REFS = ART / "reference"
@@ -59,6 +66,9 @@ MANIFEST = IMAGES / "manifest.json"
 
 MODEL = "google/gemini-nano-banana-3"
 URL = "https://openrouter.ai/api/v1/chat/completions"
+MODELS_URL = "https://openrouter.ai/api/v1/models?output_modalities=all"
+# An output modality that names any of these is a 3D one (none exists on OpenRouter yet).
+MESH_WORDS = ("3d", "mesh", "glb", "gltf", "obj", "fbx", "usd", "ply", "stl", "voxel")
 TRIES = 3
 WORKERS = 4
 
@@ -247,10 +257,9 @@ EXT = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 
 
 def request(job: dict) -> tuple[bytes, str, dict]:
-    """One request: the image's bytes, its extension, and the response's metadata."""
-    key = os.environ.get("OPENROUTER_API_KEY")
-    if not key:
-        raise RuntimeError("an image is missing from tools/art/images/; set OPENROUTER_API_KEY to fetch it")
+    """One request: the image's bytes, its extension, and the response's metadata.
+    The job's refs are file names in tools/art/reference/."""
+    key = api_key()
     content: list[dict] = [{"type": "text", "text": job["prompt"]}]
     for r in job["refs"]:
         data = base64.b64encode((REFS / r).read_bytes()).decode()
@@ -313,13 +322,40 @@ def compose() -> None:
     subprocess.run(cmd, check=True)
 
 
+def list_3d() -> None:
+    """Print every OpenRouter model whose output includes a 3D mesh (ADR 0018, 3D meshes)."""
+    key = find_key()
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    with urllib.request.urlopen(urllib.request.Request(MODELS_URL, headers=headers), timeout=60) as r:
+        models = json.load(r)["data"]
+    seen: set[str] = set()
+    found = []
+    for m in models:
+        outs = [str(o) for o in (m.get("architecture") or {}).get("output_modalities") or []]
+        seen.update(outs)
+        mesh = [o for o in outs if any(w in o.lower() for w in MESH_WORDS)]
+        if mesh:
+            found.append((m["id"], m.get("name", ""), mesh))
+    print(f"{len(models)} models on OpenRouter; output modalities: {', '.join(sorted(seen))}")
+    if not found:
+        print("no model outputs a 3D mesh: build the model in code (ADR 0018)")
+        return
+    print("models with 3D output (check each one's output licence before using it, ADR 0018):")
+    for mid, name, mesh in found:
+        print(f"  {mid}  ({name}): {', '.join(mesh)}  https://openrouter.ai/{mid}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("names", nargs="*", help="images to make (default: all)")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--refetch", nargs="+", default=[], metavar="NAME", help="fetch these anew")
     ap.add_argument("--no-compose", action="store_true")
+    ap.add_argument("--list-3d", action="store_true", help="list OpenRouter models that output 3D meshes")
     args = ap.parse_args()
+    if args.list_3d:
+        list_3d()
+        return
     all_jobs = jobs()
     if args.list:
         print("\n".join(all_jobs))
@@ -331,6 +367,8 @@ def main() -> None:
     todo = [n for n in names if n in args.refetch or not cached(n, all_jobs[n])]
     todo += [n for n in args.refetch if n not in todo]
     print(f"{len(names) - len(todo)} cached, {len(todo)} to fetch with {MODEL}")
+    if todo:
+        api_key()                                     # find it (or stop) before the workers start
     with ThreadPoolExecutor(WORKERS) as pool:
         spent = sum(pool.map(lambda n: fetch(n, all_jobs[n]), todo))
     if todo:

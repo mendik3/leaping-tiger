@@ -1,0 +1,91 @@
+{
+ "brief": "a pangolin Fighter with a folding-fan Club",
+ "kind": "fighter",
+ "refs": [
+  "fighter_tiger.jpg",
+  "fighter_panda.jpg",
+  "fighter_rabbit.jpg"
+ ],
+ "options": {
+  "1": {
+   "file": "option_1.jpg",
+   "key": "6e31a4761c35e1a6",
+   "direction": "a disciplined kung fu master: clean, heroic and confident, closest to the current roster",
+   "model": "google/gemini-nano-banana-3",
+   "seed": 1,
+   "aspect_ratio": "16:9",
+   "image_size": "1K",
+   "references": {
+    "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+    "tools/art/reference/fighter_panda.jpg": "7dd3abe8ee2cd8e9",
+    "tools/art/reference/fighter_rabbit.jpg": "290fd2d28d8e5b75"
+   },
+   "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nConcept art for a new animal Fighter (a playable kung fu animal) and its Club: a pangolin Fighter with a folding-fan Club.\n\nThis is one of several options, each going a different way. This one's direction: a disciplined kung fu master: clean, heroic and confident, closest to the current roster.\n\nThe attached images are from the game, rendered in-game: use them only as style references. Match their style exactly: chunky, toy-like low-poly 3D with flat soft shading, simple shapes, the same eyes, proportions and level of detail. Design something new: do not copy them, and do not make it realistic, furry or a flat 2D drawing.\n\nShow it as a turnaround model sheet: the same Fighter three times side by side at the same scale, front view, side view (profile, facing left) and back view, full body, standing in a relaxed neutral stance with its Club held at its side, on a plain light cream background, evenly lit, like a 3D character model sheet. Keep the head, arms, legs and Club clearly readable as separate chunky parts, and give it a strong silhouette that reads from a high top-down camera.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+   "date": "2026-12-11",
+   "generation_id": "gen-1797024850-PNie3nFO6zhtmlZcYogm",
+   "provider": "Google AI Studio",
+   "cost_usd": 0.0459165,
+   "said": ""
+  },
+  "2": {
+   "file": "option_2.jpg",
+   "key": "e0d3fd6af8a97ff5",
+   "direction": "comic and chunky: rounder, squatter, exaggerated proportions, a big silly personality",
+   "model": "google/gemini-nano-banana-3",
+   "seed": 1,
+   "aspect_ratio": "16:9",
+   "image_size": "1K",
+   "references": {
+    "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+    "tools/art/reference/fighter_panda.jpg": "7dd3abe8ee2cd8e9",
+    "tools/art/reference/fighter_rabbit.jpg": "290fd2d28d8e5b75"
+   },
+   "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nConcept art for a new animal Fighter (a playable kung fu animal) and its Club: a pangolin Fighter with a folding-fan Club.\n\nThis is one of several options, each going a different way. This one's direction: comic and chunky: rounder, squatter, exaggerated proportions, a big silly personality.\n\nThe attached images are from the game, rendered in-game: use them only as style references. Match their style exactly: chunky, toy-like low-poly 3D with flat soft shading, simple shapes, the same eyes, proportions and level of detail. Design something new: do not copy them, and do not make it realistic, furry or a flat 2D drawing.\n\nShow it as a turnaround model sheet: the same Fighter three times side by side at the same scale, front view, side view (profile, facing left) and back view, full body, standing in a relaxed neutral stance with its Club held at its side, on a plain light cream background, evenly lit, like a 3D character model sheet. Keep the head, arms, legs and Club clearly readable as separate chunky parts, and give it a strong silhouette that reads from a high top-down camera.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+   "date": "2026-12-11",
+   "generation_id": "gen-1797024850-uzwI4p30TubL6AUwtsYK",
+   "provider": "Google AI Studio",
+   "cost_usd": 0.045924,
+   "said": ""
+  },
+  "3": {
+   "file": "option_3.jpg",
+   "key": "502330767de24e46",
+   "direction": "elegant and theatrical: tall and poised, with Chinese opera or court-dancer flair in outfit and pose",
+   "model": "google/gemini-nano-banana-3",
+   "seed": 1,
+   "aspect_ratio": "16:9",
+   "image_size": "1K",
+   "references": {
+    "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+    "tools/art/reference/fighter_panda.jpg": "7dd3abe8ee2cd8e9",
+    "tools/art/reference/fighter_rabbit.jpg": "290fd2d28d8e5b75"
+   },
+   "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nConcept art for a new animal Fighter (a playable kung fu animal) and its Club: a pangolin Fighter with a folding-fan Club.\n\nThis is one of several options, each going a different way. This one's direction: elegant and theatrical: tall and poised, with Chinese opera or court-dancer flair in outfit and pose.\n\nThe attached images are from the game, rendered in-game: use them only as style references. Match their style exactly: chunky, toy-like low-poly 3D with flat soft shading, simple shapes, the same eyes, proportions and level of detail. Design something new: do not copy them, and do not make it realistic, furry or a flat 2D drawing.\n\nShow it as a turnaround model sheet: the same Fighter three times side by side at the same scale, front view, side view (profile, facing left) and back view, full body, standing in a relaxed neutral stance with its Club held at its side, on a plain light cream background, evenly lit, like a 3D character model sheet. Keep the head, arms, legs and Club clearly readable as separate chunky parts, and give it a strong silhouette that reads from a high top-down camera.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+   "date": "2026-12-11",
+   "generation_id": "gen-1797024850-NCLkg5ZrINfLU0UvEqOE",
+   "provider": "Google AI Studio",
+   "cost_usd": 0.0451485,
+   "said": ""
+  },
+  "4": {
+   "file": "option_4.jpg",
+   "key": "4bc5db3e607b162d",
+   "direction": "a scrappy street brawler: patched clothes, cocky underdog grin, rough-and-ready",
+   "model": "google/gemini-nano-banana-3",
+   "seed": 1,
+   "aspect_ratio": "16:9",
+   "image_size": "1K",
+   "references": {
+    "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+    "tools/art/reference/fighter_panda.jpg": "7dd3abe8ee2cd8e9",
+    "tools/art/reference/fighter_rabbit.jpg": "290fd2d28d8e5b75"
+   },
+   "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nConcept art for a new animal Fighter (a playable kung fu animal) and its Club: a pangolin Fighter with a folding-fan Club.\n\nThis is one of several options, each going a different way. This one's direction: a scrappy street brawler: patched clothes, cocky underdog grin, rough-and-ready.\n\nThe attached images are from the game, rendered in-game: use them only as style references. Match their style exactly: chunky, toy-like low-poly 3D with flat soft shading, simple shapes, the same eyes, proportions and level of detail. Design something new: do not copy them, and do not make it realistic, furry or a flat 2D drawing.\n\nShow it as a turnaround model sheet: the same Fighter three times side by side at the same scale, front view, side view (profile, facing left) and back view, full body, standing in a relaxed neutral stance with its Club held at its side, on a plain light cream background, evenly lit, like a 3D character model sheet. Keep the head, arms, legs and Club clearly readable as separate chunky parts, and give it a strong silhouette that reads from a high top-down camera.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+   "date": "2026-12-11",
+   "generation_id": "gen-1797024850-5dDWQrHnwZX3bxJ62bXe",
+   "provider": "Google AI Studio",
+   "cost_usd": 0.046071,
+   "said": ""
+  }
+ }
+}
