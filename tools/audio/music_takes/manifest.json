@@ -1954,8 +1954,8 @@
      "xfade_s": 0.05
     },
     "boss_boar_sd": {
-     "a": 2566419,
-     "b": 3734301,
+     "a": 2548214,
+     "b": 3716104,
      "score": 0.764,
      "gain_db": 1.83,
      "bpm": 145.01,
@@ -2326,6 +2326,483 @@
      "xfade_s": 0.05
     }
    }
+  },
+  "zen_garden_sd_s4551": {
+   "track": "zen_garden_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4551,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a zen garden. Calm and sparse. Let the melody often come to rest on F for a gong mode colour, but stay in the key of D minor: only D F G A C, with D as home. Rolling guzheng arpeggios and glissandi, a soft xiao flute, a guzheng solo with pressed bends and tremolo, a singing bowl every eight bars, a soft tanggu heartbeat, the odd wooden fish, wind in pine trees. The guzheng plays the motif moved to F. Exactly 72 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): F5 (½), G5 (½), A5 (1), C6 (½), D6 (½), C6 (1) | A5 (½), G5 (½), F5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Still in its own gentle colour, but urgent: tom drums in double time, a running hammered-dulcimer tremolo climbing a step every bar, a driving bass pulse in 8ths, a cymbal swell every four bars.",
+   "file": "zen_garden_sd_s4551.mp3",
+   "status": "ok",
+   "seconds": 182.6,
+   "key": "Eb",
+   "key_share": 0.743,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112565-sNO2vGX0w0MKZwZgbafB",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[C3]]",
+   "shift": -1,
+   "cuts": {
+    "zen_garden_sd": {
+     "a": 1255443,
+     "b": 3513147,
+     "score": 0.697,
+     "gain_db": 0.0,
+     "bpm": 75.0,
+     "bars": 16,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "bamboo_grove_sd_s4751": {
+   "track": "bamboo_grove_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4751,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a bamboo grove. Flutes and wood. Let the melody often come to rest on G for a shang mode colour, but stay in the key of D minor: only D F G A C, with D as home. Dizi calls and the xiao answers; tuned bamboo knocks in a 3-3-2 pattern, wooden fish, soft tanggu, offbeat guzheng, ruan bass; wind gusts with clattering bamboo chimes every four bars. The dizi plays the motif moved to G, the xiao answers below. Exactly 96 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): G5 (½), A5 (½), C6 (1), D6 (½), F6 (½), D6 (1) | C6 (½), A5 (½), G5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "bamboo_grove_sd_s4751.mp3",
+   "status": "ok",
+   "seconds": 177.1,
+   "key": "C",
+   "key_share": 0.751,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112565-ma3YgnSqm9zcTyA8rSKS",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[B2]]\n[[B3]]\n[[B4]]\n[[C5]]"
+  },
+  "frozen_pond_sd_s4651": {
+   "track": "frozen_pond_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4651,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a frozen pond. Crystalline and airy. Let the melody often come to rest on A for a jue mode colour, but stay in the key of D minor: only D F G A C, with D as home. Yangqin (hammered dulcimer) 16th-note glitter high up, glassy bell chimes, a high sheng haze, high wind; a dizi melody and a xiao coda; soft tanggu and a small cymbal. The yangqin plays the motif moved to A, the guzheng an octave below. Exactly 84 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): A5 (½), C6 (½), D6 (1), F6 (½), G6 (½), F6 (1) | D6 (½), C6 (½), A5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Still in its own gentle colour, but urgent: tom drums in double time, a running hammered-dulcimer tremolo climbing a step every bar, a driving bass pulse in 8ths, a cymbal swell every four bars.",
+   "file": "frozen_pond_sd_s4651.mp3",
+   "status": "ok",
+   "seconds": 176.0,
+   "key": "C",
+   "key_share": 0.689,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112565-LRsMdm7qZ5fqGNbrlf7Q",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[B3]]\n[[C4]]\n[[D5]]"
+  },
+  "frozen_pond_sd_s4652": {
+   "track": "frozen_pond_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4652,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a frozen pond. Crystalline and airy. Let the melody often come to rest on A for a jue mode colour, but stay in the key of D minor: only D F G A C, with D as home. Yangqin (hammered dulcimer) 16th-note glitter high up, glassy bell chimes, a high sheng haze, high wind; a dizi melody and a xiao coda; soft tanggu and a small cymbal. The yangqin plays the motif moved to A, the guzheng an octave below. Exactly 84 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): A5 (½), C6 (½), D6 (1), F6 (½), G6 (½), F6 (1) | D6 (½), C6 (½), A5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Still in its own gentle colour, but urgent: tom drums in double time, a running hammered-dulcimer tremolo climbing a step every bar, a driving bass pulse in 8ths, a cymbal swell every four bars.",
+   "file": "frozen_pond_sd_s4652.mp3",
+   "status": "ok",
+   "seconds": 178.2,
+   "key": "D",
+   "key_share": 0.766,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112631-iNhGmcKh5cO7Z3Wul8aI",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[B4]]\n[[E5]]",
+   "shift": 0,
+   "cuts": {
+    "frozen_pond_sd": {
+     "a": 1460115,
+     "b": 6564948,
+     "score": 0.764,
+     "gain_db": 0.0,
+     "bpm": 85.03,
+     "bars": 41,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "zen_garden_sd_s4552": {
+   "track": "zen_garden_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4552,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a zen garden. Calm and sparse. Let the melody often come to rest on F for a gong mode colour, but stay in the key of D minor: only D F G A C, with D as home. Rolling guzheng arpeggios and glissandi, a soft xiao flute, a guzheng solo with pressed bends and tremolo, a singing bowl every eight bars, a soft tanggu heartbeat, the odd wooden fish, wind in pine trees. The guzheng plays the motif moved to F. Exactly 72 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): F5 (½), G5 (½), A5 (1), C6 (½), D6 (½), C6 (1) | A5 (½), G5 (½), F5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Still in its own gentle colour, but urgent: tom drums in double time, a running hammered-dulcimer tremolo climbing a step every bar, a driving bass pulse in 8ths, a cymbal swell every four bars.",
+   "file": "zen_garden_sd_s4552.mp3",
+   "status": "ok",
+   "seconds": 179.3,
+   "key": "D",
+   "key_share": 0.76,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112631-5A2BMFouqqLGrEVLjvZX",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[C4]]\n[[E5]]",
+   "shift": 0,
+   "cuts": {
+    "zen_garden_sd": {
+     "a": 572307,
+     "b": 4241345,
+     "score": 0.524,
+     "gain_db": 0.0,
+     "bpm": 75.0,
+     "bars": 26,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "lantern_raft_sd_s5151": {
+   "track": "lantern_raft_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5151,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a lantern raft at a night festival. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. Lion-dance dagu and tanggu, choked small cymbals on the off-beats, a small opera gong on the beats, big gongs every eight bars, a bright dizi tune doubled by the yangqin, erhu and pipa tremolo in the middle section, sheng, lantern bells. The dizi plays the motif in C, an octave up. Exactly 116 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C6 (½), D6 (½), F6 (1), G6 (½), A6 (½), G6 (1) | F6 (½), D6 (½), C6 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "lantern_raft_sd_s5151.mp3",
+   "status": "ok",
+   "seconds": 178.1,
+   "key": "Eb",
+   "key_share": 0.638,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112631-HIVgfedRsrJ6sR3ISBnF",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[B4]]\n[[E5]]\n[[F6]]",
+   "shift": -1,
+   "cuts": {
+    "lantern_raft_sd": {
+     "a": 1382035,
+     "b": 4910112,
+     "score": 0.742,
+     "gain_db": 0.0,
+     "bpm": 120.01,
+     "bars": 40,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "bamboo_grove_sd_s4752": {
+   "track": "bamboo_grove_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4752,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a bamboo grove. Flutes and wood. Let the melody often come to rest on G for a shang mode colour, but stay in the key of D minor: only D F G A C, with D as home. Dizi calls and the xiao answers; tuned bamboo knocks in a 3-3-2 pattern, wooden fish, soft tanggu, offbeat guzheng, ruan bass; wind gusts with clattering bamboo chimes every four bars. The dizi plays the motif moved to G, the xiao answers below. Exactly 96 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): G5 (½), A5 (½), C6 (1), D6 (½), F6 (½), D6 (1) | C6 (½), A5 (½), G5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "bamboo_grove_sd_s4752.mp3",
+   "status": "ok",
+   "seconds": 181.3,
+   "key": "G",
+   "key_share": 0.691,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112631-EU9V40Whpa09SD588G1p",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[E4]]"
+  },
+  "tea_house_roof_sd_s4851": {
+   "track": "tea_house_roof_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4851,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a tea-house roof. Playful and jaunty. Let the melody often come to rest on F for a gong mode colour, but stay in the key of D minor: only D F G A C, with D as home. A dotted, partly staccato pipa tune, dizi trills and grace notes, oom-pah ruan bass, offbeat guzheng chords, wooden fish off-beats, a bangu clapper, choked small cymbals on 2 and 4; a pipa and dizi chase that tosses the motif's fragments between them. The pipa plays the motif in F with dotted rhythms. Exactly 126 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): F5 (½), G5 (½), A5 (1), C6 (½), D6 (½), C6 (1) | A5 (½), G5 (½), F5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "tea_house_roof_sd_s4851.mp3",
+   "status": "ok",
+   "seconds": 181.9,
+   "key": "Eb",
+   "key_share": 0.727,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112631-YvVrYFq2Y1AWY4ke4mLW",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[B3]]\n[[C4]]\n[[B5]]\n[[D6]]",
+   "shift": -1,
+   "cuts": {
+    "tea_house_roof_sd": {
+     "a": 614675,
+     "b": 3805458,
+     "score": 0.884,
+     "gain_db": 0.0,
+     "bpm": 136.01,
+     "bars": 41,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "hot_spring_sd_s4951": {
+   "track": "hot_spring_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4951,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a hot spring. A warm, relaxed groove with swung 8th notes. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. A low warm erhu, a lazy syncopated ruan bass, yangqin comping, soft tanggu and ghosted small drums, a sheng cushion, bubbling water. The guzheng plays the motif moved to C. Exactly 88 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C5 (½), D5 (½), F5 (1), G5 (½), A5 (½), G5 (1) | F5 (½), D5 (½), C5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Still in its own gentle colour, but urgent: tom drums in double time, a running hammered-dulcimer tremolo climbing a step every bar, a driving bass pulse in 8ths, a cymbal swell every four bars.",
+   "file": "hot_spring_sd_s4951.mp3",
+   "status": "ok",
+   "seconds": 175.0,
+   "key": "Ab",
+   "key_share": 0.691,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112631-8Rv6OXgVnIvYMcUdZADq",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[B4]]\n[[E5]]\n[[F6]]"
+  },
+  "boss_boar_sd_s5251": {
+   "track": "boss_boar_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5251,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBoss-fight music against a giant boar: a Chinese band duelling an old 8-bit games console, earthy and galloping. Let the melody often come to rest on A for a jue mode colour, but stay in the key of D minor: only D F G A C, with D as home. A chiptune square-wave lead and a thin pulse echo, a triangle-wave bass galloping (an 8th and two 16ths on every beat), 8-bit noise drums, console chord stabs on the off-beats, against taiko stomps, opera gongs and a low growling erhu; a half-time Ground Pound section with heavy drum slams and the square snorting; a charge with galloping kicks and running chip arpeggios. The square plays the motif moved to A. Exactly 144 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): A4 (½), C5 (½), D5 (1), F5 (½), G5 (½), F5 (1) | D5 (½), C5 (½), A4 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. The Giant Boar's Rage: galloping double kicks, 16th hi-hats, a running chip arpeggio two octaves up, a drum roll into every phrase, crashes and gongs.",
+   "file": "boss_boar_sd_s5251.mp3",
+   "status": "ok",
+   "seconds": 160.8,
+   "key": "B",
+   "key_share": 0.586,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112661-9hlThbLvFLAG4ttkZbxh",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[E4]]\n[[B5]]\n[[F6]]"
+  },
+  "lantern_raft_sd_s5152": {
+   "track": "lantern_raft_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5152,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a lantern raft at a night festival. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. Lion-dance dagu and tanggu, choked small cymbals on the off-beats, a small opera gong on the beats, big gongs every eight bars, a bright dizi tune doubled by the yangqin, erhu and pipa tremolo in the middle section, sheng, lantern bells. The dizi plays the motif in C, an octave up. Exactly 116 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C6 (½), D6 (½), F6 (1), G6 (½), A6 (½), G6 (1) | F6 (½), D6 (½), C6 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "lantern_raft_sd_s5152.mp3",
+   "status": "ok",
+   "seconds": 181.4,
+   "key": "Eb",
+   "key_share": 0.752,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112662-HAuV3rIGpgxw1LfRiIOq",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[C4]]\n[[B5]]\n[[E6]]",
+   "shift": -1,
+   "cuts": {
+    "lantern_raft_sd": {
+     "a": 2402323,
+     "b": 5224776,
+     "score": 0.847,
+     "gain_db": 0.0,
+     "bpm": 120.01,
+     "bars": 32,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "tea_house_roof_sd_s4852": {
+   "track": "tea_house_roof_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4852,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a tea-house roof. Playful and jaunty. Let the melody often come to rest on F for a gong mode colour, but stay in the key of D minor: only D F G A C, with D as home. A dotted, partly staccato pipa tune, dizi trills and grace notes, oom-pah ruan bass, offbeat guzheng chords, wooden fish off-beats, a bangu clapper, choked small cymbals on 2 and 4; a pipa and dizi chase that tosses the motif's fragments between them. The pipa plays the motif in F with dotted rhythms. Exactly 126 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): F5 (½), G5 (½), A5 (1), C6 (½), D6 (½), C6 (1) | A5 (½), G5 (½), F5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "tea_house_roof_sd_s4852.mp3",
+   "status": "ok",
+   "seconds": 181.4,
+   "key": "F",
+   "key_share": 0.7,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112668-SHteYafZxQUwHUaON3Ck",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[B2]]\n[[B3]]\n[[B4]]\n[[B5]]\n[[C6]]"
+  },
+  "bamboo_grove_sd_s4753": {
+   "track": "bamboo_grove_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4753,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a bamboo grove. Flutes and wood. Let the melody often come to rest on G for a shang mode colour, but stay in the key of D minor: only D F G A C, with D as home. Dizi calls and the xiao answers; tuned bamboo knocks in a 3-3-2 pattern, wooden fish, soft tanggu, offbeat guzheng, ruan bass; wind gusts with clattering bamboo chimes every four bars. The dizi plays the motif moved to G, the xiao answers below. Exactly 96 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): G5 (½), A5 (½), C6 (1), D6 (½), F6 (½), D6 (1) | C6 (½), A5 (½), G5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "bamboo_grove_sd_s4753.mp3",
+   "status": "ok",
+   "seconds": 175.9,
+   "key": "D",
+   "key_share": 0.693,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112666-60vU34uh8RXUjShd8XK7",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[B3]]\n[[C4]]\n[[D5]]\n[[E6]]",
+   "shift": 0,
+   "cuts": {
+    "bamboo_grove_sd": {
+     "a": 1916819,
+     "b": 4656205,
+     "score": 0.901,
+     "gain_db": 0.0,
+     "bpm": 85.01,
+     "bars": 22,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "hot_spring_sd_s4952": {
+   "track": "hot_spring_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4952,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a hot spring. A warm, relaxed groove with swung 8th notes. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. A low warm erhu, a lazy syncopated ruan bass, yangqin comping, soft tanggu and ghosted small drums, a sheng cushion, bubbling water. The guzheng plays the motif moved to C. Exactly 88 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C5 (½), D5 (½), F5 (1), G5 (½), A5 (½), G5 (1) | F5 (½), D5 (½), C5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Still in its own gentle colour, but urgent: tom drums in double time, a running hammered-dulcimer tremolo climbing a step every bar, a driving bass pulse in 8ths, a cymbal swell every four bars.",
+   "file": "hot_spring_sd_s4952.mp3",
+   "status": "ok",
+   "seconds": 179.5,
+   "key": "Ab",
+   "key_share": 0.646,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112675-ebEl7msSrANy2AQ9Gbwk",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[B3]]\n[[C4]]\n[[B5]]"
+  },
+  "boss_boar_sd_s5252": {
+   "track": "boss_boar_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5252,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBoss-fight music against a giant boar: a Chinese band duelling an old 8-bit games console, earthy and galloping. Let the melody often come to rest on A for a jue mode colour, but stay in the key of D minor: only D F G A C, with D as home. A chiptune square-wave lead and a thin pulse echo, a triangle-wave bass galloping (an 8th and two 16ths on every beat), 8-bit noise drums, console chord stabs on the off-beats, against taiko stomps, opera gongs and a low growling erhu; a half-time Ground Pound section with heavy drum slams and the square snorting; a charge with galloping kicks and running chip arpeggios. The square plays the motif moved to A. Exactly 144 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): A4 (½), C5 (½), D5 (1), F5 (½), G5 (½), F5 (1) | D5 (½), C5 (½), A4 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. The Giant Boar's Rage: galloping double kicks, 16th hi-hats, a running chip arpeggio two octaves up, a drum roll into every phrase, crashes and gongs.",
+   "file": "boss_boar_sd_s5252.mp3",
+   "status": "ok",
+   "seconds": 182.6,
+   "key": "B",
+   "key_share": 0.584,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112691-M9ER4HTCE9aGCLiwSa8Q",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[B4]]\n[[C5]]\n[[E6]]\n[[F7]]"
+  },
+  "tea_house_roof_sd_s4853": {
+   "track": "tea_house_roof_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4853,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a tea-house roof. Playful and jaunty. Let the melody often come to rest on F for a gong mode colour, but stay in the key of D minor: only D F G A C, with D as home. A dotted, partly staccato pipa tune, dizi trills and grace notes, oom-pah ruan bass, offbeat guzheng chords, wooden fish off-beats, a bangu clapper, choked small cymbals on 2 and 4; a pipa and dizi chase that tosses the motif's fragments between them. The pipa plays the motif in F with dotted rhythms. Exactly 126 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): F5 (½), G5 (½), A5 (1), C6 (½), D6 (½), C6 (1) | A5 (½), G5 (½), F5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "tea_house_roof_sd_s4853.mp3",
+   "status": "ok",
+   "seconds": 179.9,
+   "key": "D",
+   "key_share": 0.795,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112699-U5yEGsY1V7UzOjSSK6z5",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[B4]]\n[[C5]]\n[[E6]]\n[[F7]]",
+   "shift": 0,
+   "cuts": {
+    "tea_house_roof_sd": {
+     "a": 1968659,
+     "b": 6015833,
+     "score": 0.869,
+     "gain_db": 0.0,
+     "bpm": 136.01,
+     "bars": 52,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "lantern_raft_sd_s5153": {
+   "track": "lantern_raft_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5153,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a lantern raft at a night festival. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. Lion-dance dagu and tanggu, choked small cymbals on the off-beats, a small opera gong on the beats, big gongs every eight bars, a bright dizi tune doubled by the yangqin, erhu and pipa tremolo in the middle section, sheng, lantern bells. The dizi plays the motif in C, an octave up. Exactly 116 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C6 (½), D6 (½), F6 (1), G6 (½), A6 (½), G6 (1) | F6 (½), D6 (½), C6 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "lantern_raft_sd_s5153.mp3",
+   "status": "ok",
+   "seconds": 174.0,
+   "key": "B",
+   "key_share": 0.786,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112694-9edNAHUNNBvYlHOgvE2q",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[B3]]\n[[D4]]"
+  },
+  "hot_spring_sd_s4953": {
+   "track": "hot_spring_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4953,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a hot spring. A warm, relaxed groove with swung 8th notes. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. A low warm erhu, a lazy syncopated ruan bass, yangqin comping, soft tanggu and ghosted small drums, a sheng cushion, bubbling water. The guzheng plays the motif moved to C. Exactly 88 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C5 (½), D5 (½), F5 (1), G5 (½), A5 (½), G5 (1) | F5 (½), D5 (½), C5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Still in its own gentle colour, but urgent: tom drums in double time, a running hammered-dulcimer tremolo climbing a step every bar, a driving bass pulse in 8ths, a cymbal swell every four bars.",
+   "file": "hot_spring_sd_s4953.mp3",
+   "status": "ok",
+   "seconds": 175.8,
+   "key": "G",
+   "key_share": 0.796,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112705-SZpw3do4LkOmf0EkOmYz",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[B3]]\n[[D4]]"
+  },
+  "lantern_raft_sd_s5154": {
+   "track": "lantern_raft_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5154,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a lantern raft at a night festival. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. Lion-dance dagu and tanggu, choked small cymbals on the off-beats, a small opera gong on the beats, big gongs every eight bars, a bright dizi tune doubled by the yangqin, erhu and pipa tremolo in the middle section, sheng, lantern bells. The dizi plays the motif in C, an octave up. Exactly 116 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C6 (½), D6 (½), F6 (1), G6 (½), A6 (½), G6 (1) | F6 (½), D6 (½), C6 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "lantern_raft_sd_s5154.mp3",
+   "status": "ok",
+   "seconds": 182.1,
+   "key": "Eb",
+   "key_share": 0.651,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112732-rhkcOmFH2IQiexaHuFUh",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[B4]]\n[[C5]]",
+   "shift": -1,
+   "cuts": {
+    "lantern_raft_sd": {
+     "a": 950675,
+     "b": 5360706,
+     "score": 0.868,
+     "gain_db": 0.0,
+     "bpm": 120.01,
+     "bars": 50,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "hot_spring_sd_s4954": {
+   "track": "hot_spring_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4954,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a hot spring. A warm, relaxed groove with swung 8th notes. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. A low warm erhu, a lazy syncopated ruan bass, yangqin comping, soft tanggu and ghosted small drums, a sheng cushion, bubbling water. The guzheng plays the motif moved to C. Exactly 88 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C5 (½), D5 (½), F5 (1), G5 (½), A5 (½), G5 (1) | F5 (½), D5 (½), C5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Still in its own gentle colour, but urgent: tom drums in double time, a running hammered-dulcimer tremolo climbing a step every bar, a driving bass pulse in 8ths, a cymbal swell every four bars.",
+   "file": "hot_spring_sd_s4954.mp3",
+   "status": "ok",
+   "seconds": 182.3,
+   "key": "A",
+   "key_share": 0.712,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112732-b0np7ZlmdOwlyK680fCb",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[C4]]\n[[E5]]"
+  },
+  "boss_boar_sd_s5253": {
+   "track": "boss_boar_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5253,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBoss-fight music against a giant boar: a Chinese band duelling an old 8-bit games console, earthy and galloping. Let the melody often come to rest on A for a jue mode colour, but stay in the key of D minor: only D F G A C, with D as home. A chiptune square-wave lead and a thin pulse echo, a triangle-wave bass galloping (an 8th and two 16ths on every beat), 8-bit noise drums, console chord stabs on the off-beats, against taiko stomps, opera gongs and a low growling erhu; a half-time Ground Pound section with heavy drum slams and the square snorting; a charge with galloping kicks and running chip arpeggios. The square plays the motif moved to A. Exactly 144 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): A4 (½), C5 (½), D5 (1), F5 (½), G5 (½), F5 (1) | D5 (½), C5 (½), A4 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. The Giant Boar's Rage: galloping double kicks, 16th hi-hats, a running chip arpeggio two octaves up, a drum roll into every phrase, crashes and gongs.",
+   "file": "boss_boar_sd_s5253.mp3",
+   "status": "ok",
+   "seconds": 177.8,
+   "key": "D",
+   "key_share": 0.548,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112727-Xmrzj7koEVqFITzQCowB",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[E4]]\n[[B5]]\n[[C6]]\n[[F7]]",
+   "shift": 0,
+   "cuts": {
+    "boss_boar_sd": {
+     "a": 1325843,
+     "b": 5710539,
+     "score": 0.932,
+     "gain_db": 0.0,
+     "bpm": 140.02,
+     "bars": 58,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "lantern_raft_sd_s5155": {
+   "track": "lantern_raft_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 5155,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting on a lantern raft at a night festival. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. Lion-dance dagu and tanggu, choked small cymbals on the off-beats, a small opera gong on the beats, big gongs every eight bars, a bright dizi tune doubled by the yangqin, erhu and pipa tremolo in the middle section, sheng, lantern bells. The dizi plays the motif in C, an octave up. Exactly 116 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C6 (½), D6 (½), F6 (1), G6 (½), A6 (½), G6 (1) | F6 (½), D6 (½), C6 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Double-time drums, running 16th notes on small drums, choked cymbals on the off-beats, a crash every four bars and a drum roll into each phrase, a tremolo line climbing a step every bar.",
+   "file": "lantern_raft_sd_s5155.mp3",
+   "status": "ok",
+   "seconds": 182.6,
+   "key": "C#",
+   "key_share": 0.643,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112765-3HpkJxaURcgyO7Pm6Yk7",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[B4]]\n[[C5]]",
+   "shift": 1,
+   "cuts": {
+    "lantern_raft_sd": {
+     "a": 1155475,
+     "b": 6623547,
+     "score": 0.539,
+     "gain_db": 0.0,
+     "bpm": 120.01,
+     "bars": 62,
+     "xfade_s": 0.05
+    }
+   }
+  },
+  "hot_spring_sd_s4955": {
+   "track": "hot_spring_sd",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 4955,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBackground music for fighting in a hot spring. A warm, relaxed groove with swung 8th notes. Let the melody often come to rest on C for a zhi mode colour, but stay in the key of D minor: only D F G A C, with D as home. A low warm erhu, a lazy syncopated ruan bass, yangqin comping, soft tanggu and ghosted small drums, a sheng cushion, bubbling water. The guzheng plays the motif moved to C. Exactly 88 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', two bars of 4/4 (beats in brackets): C5 (½), D5 (½), F5 (1), G5 (½), A5 (½), G5 (1) | F5 (½), D5 (½), C5 (2). A rising call and a falling answer; it must be clearly recognisable.\n\nThis is the Sudden death version: the same piece, mode, tempo and instruments, but at its most intense throughout. Still in its own gentle colour, but urgent: tom drums in double time, a running hammered-dulcimer tremolo climbing a step every bar, a driving bass pulse in 8ths, a cymbal swell every four bars.",
+   "file": "hot_spring_sd_s4955.mp3",
+   "status": "ok",
+   "seconds": 180.0,
+   "key": "F",
+   "key_share": 0.732,
+   "date": "2026-12-12",
+   "generation_id": "gen-1797112767-HaZM4OusZEinhnwPurqm",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[C4]]\n[[E5]]"
   }
  },
  "picks": {
@@ -2341,6 +2818,12 @@
   "volcano_rim": "volcano_rim_s5002",
   "lantern_raft": "lantern_raft_s5107",
   "boss_boar": "boss_boar_s5207",
-  "ai_theme": "ai_theme_s5903"
+  "ai_theme": "ai_theme_s5903",
+  "zen_garden_sd": "zen_garden_sd_s4552",
+  "frozen_pond_sd": "frozen_pond_sd_s4652",
+  "bamboo_grove_sd": "bamboo_grove_sd_s4753",
+  "tea_house_roof_sd": "tea_house_roof_sd_s4853",
+  "lantern_raft_sd": "lantern_raft_sd_s5154",
+  "boss_boar_sd": "boss_boar_sd_s5253"
  }
 }

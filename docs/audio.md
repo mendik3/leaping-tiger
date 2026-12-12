@@ -69,16 +69,20 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 | `volcano_rim.ogg` | Volcano Rim | `volcano_rim_s5002`, E♭ shifted -1 | 140 BPM, 48 bars, 82.3 s | 30.5 s, 0.82 | Heavy and intense: low dagu war drums, chugging pipa, big gongs, a sagging opera gong, a growling low erhu climbing | Low erhu from D4, climbing |
 | `lantern_raft.ogg` | Lantern Raft | `lantern_raft_s5107`, E♭ shifted -1 | 120 BPM, 32 bars, 64.0 s | 51.0 s, 0.88 | Festival night: lion-dance drums, choked bo, small opera gong, big gongs, bright dizi with yangqin, lantern bells | Dizi, an octave up, resting on C |
 
-| Sudden death loop | Cut from | Length | Intensity over the track, match |
+| Sudden death loop | Cut from | Length | Tempo or intensity, match |
 |---|---|---|---|
-| `dojo_sd.ogg` | `dojo_s4404` at 15.5 s (24 bars before the track's loop) | 24 bars, 54.9 s | +1.5 dB, 0.82 |
-| `volcano_rim_sd.ogg` | `volcano_rim_s5002` at 68.2 s (22 bars after) | 10 bars, 17.1 s | +2.2 dB, 0.78 |
+| `dojo_sd.ogg` | `dojo_s4404` at 15.5 s, on the track's bar grid | 24 bars, 54.9 s | +1.5 dB, match 0.82 |
+| `zen_garden_sd.ogg` | second song `zen_garden_sd_s4552`, D, from 13.0 s | 26 bars, 83.2 s | 75.0 BPM, match 0.52 |
+| `frozen_pond_sd.ogg` | second song `frozen_pond_sd_s4652`, D, from 33.1 s | 41 bars, 115.8 s | 85.03 BPM, match 0.76 |
+| `bamboo_grove_sd.ogg` | second song `bamboo_grove_sd_s4753`, D, from 43.5 s | 22 bars, 62.1 s | 85.01 BPM, match 0.90 |
+| `tea_house_roof_sd.ogg` | second song `tea_house_roof_sd_s4853`, D, from 44.6 s | 52 bars, 91.8 s | 136.01 BPM, match 0.87 |
+| `volcano_rim_sd.ogg` | `volcano_rim_s5002` at 68.2 s, on the track's bar grid | 10 bars, 17.1 s | +2.2 dB, match 0.78 |
+| `lantern_raft_sd.ogg` | second song `lantern_raft_sd_s5154`, Eb, shifted -1, from 21.6 s | 50 bars, 100.0 s | 120.01 BPM, match 0.87 |
+| `boss_boar_sd.ogg` | second song `boss_boar_sd_s5253`, D, from 30.1 s | 58 bars, 99.4 s | 140.02 BPM, match 0.93 |
 
-Both start a whole number of bars from their track's loop and last a whole number of its bars (its exact bar length, from the cut), so the two stay on one beat and bar grid inside `AudioStreamSynchronized` however long a Match runs.
+Dojo's and Volcano Rim's loops come from their track's own song, starting a whole number of bars from the track's loop and lasting a whole number of its bars, so the two stay on one grid inside `AudioStreamSynchronized`. The others had no stretch that was both clearly more intense and loopable, so each is the main loop of a second song asked for with the brief made more intense (`fetch --sd`); it runs on its own tempo, and the 3 s crossfade carries the change. Hot Spring still has none (no second song came back in key within five asks); the track plays on through Sudden death.
 
-Zen Garden, Frozen Pond, Bamboo Grove, Hot Spring, Tea House Roof and Lantern Raft have **no Sudden death loop yet**: their songs have no stretch that is both clearly more intense and loopable, and asking for second songs stopped at the OpenRouter key's spending limit. `fetch --sd` then `ship` adds them; until then their track plays on through Sudden death.
-
-Total: 20 files, 14.6 MB.
+Total: 26 files, 22.3 MB.
 
 ### Boss Rush
 
@@ -96,7 +100,7 @@ The Giant Boar's music asks for the same duel as the synthesised version: **ink-
 | `ai_desperation.ogg` | Below 10 % of its health | same song | 160 BPM, 8 bars, 12.0 s | 133.9 s, 0.55 | The alarm: the call in double time climbing over a ticking clock, a two-tone siren |
 | `ai_victory.ogg` | Once, as it shuts down (the team won) | same song | one-shot, 11.3 s | its ending (158.3 s of 171 s) | It powers down into silence, then the call answered upwards to a held F6, and a last falling chip blip |
 
-The Giant Boar has **no Rage loop yet** (`boss_boar_sd.ogg`, same reason as the Arenas above); its track plays on through its Rage. The Giant AI's loops come from one song at 160 BPM but differ in length, so a phase change starts the next loop at the same place within a 160 BPM bar, not at the same position (`MusicPlayer._ai_position`).
+The Giant Boar's Rage crossfades to `boss_boar_sd.ogg`, the main loop of a second, more intense song (see the Sudden death table). The Giant AI's loops come from one song at 160 BPM but differ in length, so a phase change starts the next loop at the same place within a 160 BPM bar, not at the same position (`MusicPlayer._ai_position`).
 
 ### Playback (`MusicPlayer`, `scripts/client/music_player.gd`)
 

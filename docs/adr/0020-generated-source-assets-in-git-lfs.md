@@ -1,12 +1,12 @@
 # Generated source assets in Git LFS
 
-The generated-asset pipelines (voices, ADR 0017; art, ADR 0018; music, ADR 0019) keep what a model delivered as the source, and the files the game loads are made from it by our scripts. Those sources are large binaries that are rarely edited and never merged: the 13 Lyria songs of the soundtrack are 48 MB, the voice takes 26 MB, and concept sheets and mesh trials add more. In plain git each version of each file stays in every clone forever. This records where such files live.
+The generated-asset pipelines (voices, ADR 0017; art, ADR 0018; music, ADR 0019) keep what a model delivered as the source, and the files the game loads are made from it by our scripts. Those sources are large binaries that are rarely edited and never merged: the 19 Lyria songs of the soundtrack are 72 MB, the voice takes 26 MB, and concept sheets and mesh trials add more. In plain git each version of each file stays in every clone forever. This records where such files live.
 
 ## The decision
 
 - **Generated source files go in Git LFS**: the full songs in `tools/audio/music_takes/` (`*.mp3`) first. Git keeps a small pointer per file; the content lives on GitHub's LFS storage and is fetched on checkout. The patterns are in `.gitattributes`.
 - **Their manifests stay in plain git**: model, prompt, seed, cost, measured values and cut points are small text that is read and reviewed like code.
-- **What the game loads stays in plain git** (`assets/`): the loops and Oggs are what a build needs, they are small (the music folder is about 15 MB), and every Godot export and CI job uses them. This moves to LFS only if `assets/` grows well beyond that.
+- **What the game loads stays in plain git** (`assets/`): the loops and Oggs are what a build needs, they are small (the music folder is about 22 MB), and every Godot export and CI job uses them. This moves to LFS only if `assets/` grows well beyond that.
 - **Review material stays out of the repository**: comparison pages, sample videos and extracted old versions are rebuilt by the scripts (`make_music_lyria.py page`) or published elsewhere, not committed.
 - **Rollout**: the music takes move with the soundtrack (PR #11), before its MP3s ever reach `main`'s history. The voice takes (`tools/audio/voice_takes/`, already in history) and the art trials follow in a separate change.
 - **Set-up**: `git lfs install` once per machine (Git LFS 3 or later). A checkout without it gets pointer files: the game still builds and runs, but `make_music_lyria.py ship` and `page` need the songs.
