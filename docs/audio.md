@@ -26,7 +26,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 
 ## Music
 
-The soundtrack is cut from full songs by **Lyria 3 Pro** (`google/lyria-3-pro-preview`, through OpenRouter, $0.08 a song), one song per track ([ADR 0019](adr/0019-music-through-openrouter.md)). The songs are the source and are kept as delivered (MP3, 2-3 min) in `tools/audio/music_takes/` (a `.gdignore` keeps them out of Godot) with `manifest.json`: model, prompt, seed, generation id, cost, date, measured key and the cut points. Only the picked song of each track is committed (`music_takes/.gitignore`, written by `ship`). `tools/audio/make_music_lyria.py` does everything else:
+The soundtrack is cut from full songs by **Lyria 3 Pro** (`google/lyria-3-pro-preview`, through OpenRouter, $0.08 a song), one song per track ([ADR 0019](adr/0019-music-through-openrouter.md)). The songs are the source and are kept as delivered (MP3, 2-3 min) in `tools/audio/music_takes/` (a `.gdignore` keeps them out of Godot) with `manifest.json`: model, prompt, seed, generation id, cost, date, measured key and the cut points. Only the picked song of each track is committed (`music_takes/.gitignore`, written by `ship`), in Git LFS ([ADR 0020](adr/0020-generated-source-assets-in-git-lfs.md); run `git lfs install` once, or the songs check out as pointer files). `tools/audio/make_music_lyria.py` does everything else:
 
 ```sh
 uv run tools/audio/make_music_lyria.py fetch [track ...]   # ask for songs until 2 per track are in D (at most 8 asks)

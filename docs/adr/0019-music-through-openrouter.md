@@ -17,7 +17,7 @@ Every track in Leaping Tiger (the title theme, the Room's loop, the victory fanf
 - **The brief stays the game's**: `docs/audio.md` keeps the musical brief (D minor pentatonic and its five modes, the Tiger call, the instruments, each track's tempo and character), and every prompt carries it, the Tiger call written out note by note. Players hear the motif across every track and in the sound effects, so a take that doesn't recognisably quote it is not kept.
 - **Pipeline like the voices**: the full song is the source, the loop is ours.
   - Each take is asked for once, with a fixed seed, and kept as delivered (the full song, MP3) in `tools/audio/music_takes/` (a `.gdignore` keeps Godot from importing it) with its manifest entry: model, prompt, seed, generation id, cost, date.
-  - The picked take of each track is committed. Rejected takes stay out of git: they are only needed until the pick.
+  - The picked take of each track is committed, in Git LFS ([ADR 0020](0020-generated-source-assets-in-git-lfs.md)). Rejected takes stay out of git: they are only needed until the pick.
   - `tools/audio/make_music_lyria.py` cuts what ships from the full song, in numpy:
     - checks the key;
     - finds the loop: the longest stretch after the intro and before the ending whose end flows back into its start (harmony, rhythm and density compared around both points, aligned to the beat), joined with a short crossfade and checked by the seam analysis of `make_music.py`;
