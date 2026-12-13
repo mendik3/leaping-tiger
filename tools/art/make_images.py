@@ -313,7 +313,18 @@ def fetch(name: str, job: dict) -> float:
     return float(meta["cost_usd"] or 0.0)
 
 
+def lfs_pointers() -> list[str]:
+    """Kept images that checked out as Git LFS pointer files (ADR 0020), not images."""
+    def is_pointer(path: Path) -> bool:
+        with open(path, "rb") as f:
+            return f.read(23) == b"version https://git-lfs"
+    return sorted(e["file"] for e in manifest().values() if (IMAGES / e["file"]).exists() and is_pointer(IMAGES / e["file"]))
+
+
 def compose() -> None:
+    if pointers := lfs_pointers():
+        sys.exit(f"{len(pointers)} images in tools/art/images/ are Git LFS pointer files (ADR 0020), "
+                 "not images: run `git lfs install && git lfs pull`")
     godot = shutil.which("godot")
     cmd = ["godot", "--headless", "--path", str(ROOT), "--script", "res://tools/art/compose.gd"]
     if godot is None:

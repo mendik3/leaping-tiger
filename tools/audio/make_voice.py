@@ -1545,7 +1545,12 @@ def take(text: str, voice: str, context: str) -> np.ndarray:
     """The take as a mono float array at SR, fetched first if it is not cached."""
     if need_fetch(text, voice, context):
         fetch_take(text, voice, context)
-    return read_wav_resampled(TAKES_DIR / f"{take_key(text, voice, context)}.wav")
+    path = TAKES_DIR / f"{take_key(text, voice, context)}.wav"
+    with open(path, "rb") as f:
+        if f.read(23) == b"version https://git-lfs":
+            sys.exit(f"error: {path.relative_to(ROOT)} is a Git LFS pointer file, not the take (ADR 0020): "
+                     "run `git lfs install && git lfs pull`")
+    return read_wav_resampled(path)
 
 
 def take_stage(text: str, voice: str, context: str) -> str:
