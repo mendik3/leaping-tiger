@@ -181,7 +181,7 @@ func _start_round() -> void:
 	events.append({"t": "round_start", "rn": round_number, "a": sim.hazard.arena_id})
 
 
-## Gong Golf's live score shows as the teams' wins.
+## Gongball's live score shows as the teams' wins.
 func _mirror_gong_score() -> void:
 	var pitch := sim.hazard as GongGolf
 	if pitch == null:

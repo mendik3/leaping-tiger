@@ -24,7 +24,7 @@ func begin(sim: RoundSim) -> void:
 		var slot := balls.size()
 		var offset := (float(slot) - (count - 1) * 0.5) * Rules.GOLF_FU_TEE_SPACING
 		var shot := GongBall.new()
-		shot.id = -2 - slot  # outside player IDs, bot IDs and the Gong Golf ball's ID
+		shot.id = -2 - slot  # outside player IDs, bot IDs and the Gongball's ball's ID
 		shot.pos = Vector3(tee.x, 0, tee.y + offset)
 		balls[id] = shot
 		slots[id] = slot

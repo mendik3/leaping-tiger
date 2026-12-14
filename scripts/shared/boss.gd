@@ -8,7 +8,7 @@ extends Fighter
 ## in RoundSim's order.
 ##
 ## It extends Fighter so that it is a strike target like any fighter (as the
-## Gong Golf ball is): RoundSim._combat_targets() lists it, so Swings, Combos,
+## Gongball's ball is): RoundSim._combat_targets() lists it, so Swings, Combos,
 ## projectiles, Flash Cuts, Signatures and Shockwaves reach it through the same
 ## code, and RoundSim._strike() / _shove() turn what reaches it into damage
 ## (take_damage) instead of Knockback. It is never in RoundSim.fighters, never

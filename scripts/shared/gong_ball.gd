@@ -7,7 +7,7 @@ const TARGET_ID := 0
 
 var pinned := false  ## positioned directly this tick by a hold
 var hit_this_tick := false
-## Gong Golf's ball leaves the ground: charged hits lob it and launches keep
+## Gongball's ball leaves the ground: charged hits lob it and launches keep
 ## their upward speed. Golf-Fu's balls stay on the ground (false).
 var lofts := false
 ## Sideways acceleration (m/s², + bends left of travel) of a bending shot and

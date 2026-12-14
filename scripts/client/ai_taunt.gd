@@ -9,7 +9,9 @@ extends Control
 ##
 ## The voice hook: as a Taunt starts, the sound "ai_taunt_<moment or
 ## animal>_<n>" (n from 1) plays on the Voice bus if it exists
-## (assets/audio/voice/), as AiSpeech does for "ai_speech_<n>".
+## (assets/audio/voice/), as AiSpeech does for "ai_speech_<n>". While
+## another voice line is still being spoken, a new Taunt is let go, words
+## and all, rather than talking over it (Sfx.play_voice_line()).
 
 const W := 740.0
 const H := 42.0
@@ -36,14 +38,14 @@ func say(m: String, n: int, animal: String, pool: int) -> void:
 	var text := Rules.ai_taunt_text(m, n, animal, pool)
 	if text == "":
 		return
+	var clip := "ai_taunt_%s_%d" % [m, n + 1]
+	if sfx != null and sfx.has(clip) and not sfx.play_voice_line(clip):
+		return  # still speaking: this one is let go
 	_text = text
 	_age = 0.0
 	_typed = 0
 	_life = float(text.length()) / Rules.AI_TAUNT_CPS + Rules.AI_TAUNT_SHOW
 	visible = true
-	var clip := "ai_taunt_%s_%d" % [m, n + 1]
-	if sfx != null and sfx.has(clip):
-		sfx.play(clip)
 	_place()
 	queue_redraw()
 

@@ -295,10 +295,10 @@ static func Kit_of(evs: Array, type: String) -> int:
 	return evs.filter(func(e: Dictionary) -> bool: return String(e["t"]) == type).size()
 
 
-## Gong Golf 2v2 with bots for a long stretch (gongs, kickoffs, carries):
+## Gongball 2v2 with bots for a long stretch (gongs, kickoffs, carries):
 ## same inputs, same checksums, and a restored state carries on the same.
 func test_determinism_gong_golf() -> void:
-	print("rollback: Gong Golf stays deterministic through gongs and kickoffs")
+	print("rollback: Gongball stays deterministic through gongs and kickoffs")
 	var entries: Array = []
 	var picks := ["rhino", "mouse", "kangaroo", "duck"]
 	for i in picks.size():

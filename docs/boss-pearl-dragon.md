@@ -15,7 +15,7 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 
 ## The Pearl
 
-- A Prop-like ball in the sim (like the Gong Golf ball: struck by Swings, projectiles and Signatures and sent flying golf-style, harder with more charge). It sits on the floor at the start.
+- A Prop-like ball in the sim (like the Gongball's ball: struck by Swings, projectiles and Signatures and sent flying golf-style, harder with more charge). It sits on the floor at the start.
 - **The dragon wants the Pearl.** Wherever it comes to rest, the dragon Telegraphs a **dive** at it (a glowing landing lane on the floor) and dives. Fighters in the lane get hit, as by the boar's charge.
 - **Golf aim is the whole fight.** Placing the Pearl decides where the dragon lands:
   - Pearl in the open: it dives, grabs the Pearl and lifts off again, with no opening.
@@ -40,7 +40,7 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 ## Boss ↔ arena interface
 
 - The arena owns the drifting clouds (paths, which fighters stand on which) and **extra floor shapes**: the arena's "is this point floor?" test must accept the dragon's body strip while the Boss says it's lying there (a capsule or a polyline of a given width). The Boss sets and clears it, and it is plain state in the sim.
-- The Pearl is owned by the Boss (its state lives in the Boss), but it's struck like the Gong Golf ball. Reuse that code path.
+- The Pearl is owned by the Boss (its state lives in the Boss), but it's struck like the Gongball's ball. Reuse that code path.
 
 ## The model (`modeler`)
 

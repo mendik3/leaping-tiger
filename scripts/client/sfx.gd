@@ -6,6 +6,12 @@ extends Node
 ##
 ## Sound effects play on the "SFX" audio bus and voices on "Voice", so the
 ## settings' volume sliders reach them (GameSettings).
+##
+## Voice lines (the Giant AI's speech and Taunts) play one at a time on a
+## player of their own (play_voice_line()): a line never cuts into the one
+## still being spoken. While one plays, the SFX and Music buses duck under it
+## (DUCK_DB), and the Voice bus is lifted VOICE_BOOST_DB over a limiter, so
+## the words stay clear over a fight.
 
 const DIRS: Array[String] = ["res://assets/audio/sfx/%s.wav", "res://assets/audio/voice/%s.wav"]
 const DIR_BUSES: Array[StringName] = [&"SFX", &"Voice"]  ## the bus of each of DIRS
@@ -19,6 +25,10 @@ const HIT_RUN_RESET := 2.0  ## seconds without landing a hit before the run star
 const HIT_NOTE_DB := -6.0   ## under the hit's impact body
 const HIT_GLISS_DB := -5.0
 const LOOP_FADE := 0.15  ## seconds a looping sound takes to fade out when its time is up
+const VOICE_BOOST_DB := 6.0  ## the Voice bus lifted over the rest (a limiter keeps it from clipping)
+const DUCK_DB := -9.0  ## the SFX and Music buses while a voice line plays
+const DUCK_BUSES: Array[StringName] = [&"SFX", &"Music"]
+const DUCK_SPEED := 30.0  ## dB a second the duck moves toward its target
 
 var _streams: Dictionary = {}  ## name -> AudioStream, loaded on first use
 var _buses: Dictionary = {}  ## name -> the bus it plays on
@@ -26,6 +36,10 @@ var _players: Array[AudioStreamPlayer] = []
 var _next: int = 0
 var _hit_runs: Dictionary = {}  ## attacker id -> {"n": note index, "k": tick of the last hit, "rn": round}
 var _loops: Dictionary = {}  ## sound -> {"p": its own player, "left": seconds still to play, "db": its level}
+var _line: AudioStreamPlayer  ## the voice line player: one line at a time
+var _line_queue: Array[String] = []  ## lines waiting for the one being spoken to finish
+var _ducks: Array[AudioEffectAmplify] = []  ## one on each of DUCK_BUSES
+var _duck := 0.0  ## dB the ducks are at now
 
 
 func _ready() -> void:
@@ -34,6 +48,74 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+	_line = AudioStreamPlayer.new()
+	_line.bus = &"Voice"
+	add_child(_line)
+	_setup_buses()
+
+
+## Lifts the Voice bus (with a limiter so it can't clip) and puts a duck on
+## the SFX and Music buses; each only once, however many Sfx nodes there are.
+func _setup_buses() -> void:
+	var voice := AudioServer.get_bus_index(&"Voice")
+	if voice >= 0 and not _bus_has(voice, "VoiceBoost"):
+		var boost := AudioEffectAmplify.new()
+		boost.resource_name = "VoiceBoost"
+		boost.volume_db = VOICE_BOOST_DB
+		AudioServer.add_bus_effect(voice, boost)
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -0.5
+		AudioServer.add_bus_effect(voice, limiter)
+	for bus: StringName in DUCK_BUSES:
+		var idx := AudioServer.get_bus_index(bus)
+		if idx < 0:
+			continue
+		var found: AudioEffectAmplify = null
+		for e in AudioServer.get_bus_effect_count(idx):
+			var fx := AudioServer.get_bus_effect(idx, e)
+			if fx.resource_name == "VoiceDuck":
+				found = fx as AudioEffectAmplify
+		if found == null:
+			found = AudioEffectAmplify.new()
+			found.resource_name = "VoiceDuck"
+			AudioServer.add_bus_effect(idx, found)
+		found.volume_db = 0.0
+		_ducks.append(found)
+
+
+func _bus_has(idx: int, effect_name: String) -> bool:
+	for e in AudioServer.get_bus_effect_count(idx):
+		if AudioServer.get_bus_effect(idx, e).resource_name == effect_name:
+			return true
+	return false
+
+
+## Whether a voice line is being spoken or waiting its turn.
+func voice_line_busy() -> bool:
+	return (_line != null and _line.playing) or not _line_queue.is_empty()
+
+
+## Speaks a voice line on its own player, never over another. If one is
+## being spoken: with `wait` it is queued to follow it, otherwise it is not
+## played. Returns whether it plays or waits (false for a missing file too).
+func play_voice_line(sound: String, wait := false) -> bool:
+	if _line == null or _stream(sound) == null:
+		return false
+	if voice_line_busy():
+		if not wait:
+			return false
+		_line_queue.append(sound)
+		return true
+	_line.stream = _stream(sound)
+	_line.play()
+	return true
+
+
+## Stops the voice line being spoken and forgets the waiting ones.
+func stop_voice_lines() -> void:
+	_line_queue.clear()
+	if _line != null:
+		_line.stop()
 
 
 ## Whether a sound of this name exists.
@@ -89,6 +171,13 @@ func stop_loop(sound: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _line != null and not _line.playing and not _line_queue.is_empty():
+		_line.stream = _stream(_line_queue.pop_front())
+		_line.play()
+	var want := DUCK_DB if voice_line_busy() else 0.0
+	_duck = move_toward(_duck, want, DUCK_SPEED * delta)
+	for duck in _ducks:
+		duck.volume_db = _duck
 	for sound: String in _loops:
 		var loop: Dictionary = _loops[sound]
 		var player: AudioStreamPlayer = loop["p"]
@@ -120,6 +209,11 @@ func play_hit_note(attacker: int, round_no: int, tick: int, big: bool) -> void:
 		play("hit_gliss_%d" % n, HIT_GLISS_DB)
 	else:
 		play("hit_note_%d" % n, HIT_NOTE_DB)
+
+
+func _exit_tree() -> void:
+	for duck in _ducks:
+		duck.volume_db = 0.0
 
 
 func _stream(sound: String) -> AudioStream:

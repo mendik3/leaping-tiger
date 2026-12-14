@@ -52,7 +52,7 @@ const AI_CHEER_AT := 2.8
 const AI_CAMERA_WALL_BIAS := 5.0
 const BOSS_CAMERA_MARGIN := 3.5
 
-## Gong Golf's broadcast camera: from GONG_CAMERA_POS's direction, as near as
+## Gongball's broadcast camera: from GONG_CAMERA_POS's direction, as near as
 ## frames the ball and every fighter on the pitch (GONG_CAM_PAD m round them),
 ## between GONG_CAM_NEAR and GONG_CAM_FAR m away, easing at GONG_CAM_EASE.
 ## Padding (m) beyond the action: GONG_CAM_PAD across (room for name tags),
@@ -142,7 +142,7 @@ var _gallery_near: float = 99.0  ## --anim-gallery: how far the pretend nearest 
 var _own_prev: Vector3 = Vector3.ZERO  ## the own fighter's predicted position before the last physics tick
 var _own_err: Vector3 = Vector3.ZERO  ## a server correction of the own fighter, eased away rather than snapped
 var _course_camera_x := INF
-var _gong_cam_look := Vector3.INF  ## Gong Golf camera: where it looks, eased
+var _gong_cam_look := Vector3.INF  ## Gongball camera: where it looks, eased
 var _gong_cam_distance := GONG_CAM_FAR
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
@@ -1458,7 +1458,7 @@ func _keyboard_input(f: InputFrame, b: InputBindings) -> void:
 	f.sprint = b.held(kb, "sprint")
 
 
-## Visible targets for the gamepad's aim assist, including the Gong Golf ball.
+## Visible targets for the gamepad's aim assist, including the Gongball's ball.
 func _aim_targets() -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var target_ball: GongBall
@@ -1774,7 +1774,7 @@ func _place_camera(jitter: Vector3) -> void:
 	_camera.look_at_from_position(at + jitter, look + jitter)
 
 
-## Eases the Gong Golf camera toward framing the ball and every fighter on
+## Eases the Gongball camera toward framing the ball and every fighter on
 ## the pitch, as near as that allows.
 func _frame_pitch() -> void:
 	var lo := Vector2(INF, INF)
@@ -4444,6 +4444,8 @@ func _clear_views() -> void:
 		_boss_view = null
 	if _ai_taunt != null:
 		_ai_taunt.clear()
+	if _sfx != null:
+		_sfx.stop_voice_lines()
 	if _projectile_fx != null:
 		_projectile_fx.clear()
 	_hair_clone.clear()
@@ -4982,7 +4984,7 @@ func _update_hud() -> void:
 			twist += "   ·   Back in %d" % back
 	elif _twists.kind != "":
 		twist = "%s  %ds" % [Rules.TWISTS[_twists.kind]["title"], ceili(_twists.time_left)]
-	var arena_title := "Gong Golf" if golf else String(Rules.ARENAS.get(_arena_id, {"title": "Dojo"})["title"])
+	var arena_title := "Gongball" if golf else String(Rules.ARENAS.get(_arena_id, {"title": "Dojo"})["title"])
 	if battle_golf:
 		arena_title = String(Rules.GOLF_FU_COURSES[_arena_id]["title"])
 	elif not boss.is_empty():
@@ -4993,8 +4995,8 @@ func _update_hud() -> void:
 		shown_secs = ceili(pitch.time_left() - 0.01)  # the match clock counts down, to 0:00
 	_plaque.set_info(rn, arena_title, shown_secs,
 		bool(latest["sd"]), twist, battle_golf)
-	if ph != RoundSim.Phase.COUNTDOWN:
-		_ai_speech.visible = false
+	if ph != RoundSim.Phase.COUNTDOWN and _ai_speech.visible:
+		_ai_speech.finish()
 	match ph:
 		RoundSim.Phase.COUNTDOWN when bool(latest.get("pr", false)):
 			_banner.show_round("TRAINING", "练", "Nobody wins: whoever is rung out stands again", ceili(Rules.COUNTDOWN - pt))
@@ -5015,7 +5017,7 @@ func _update_hud() -> void:
 			_banner.show_round("BOSS RUSH", "猪", "Bait its charge into a stump, then strike while it is stunned!",
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when golf:
-			_banner.show_round("GONG GOLF", "锣", "Ring the other team's gong. Most gongs in %d minutes wins." \
+			_banner.show_round("GONGBALL", "锣", "Ring the other team's gong. Most gongs in %d minutes wins." \
 				% roundi(Rules.GONG_MATCH_TIME / 60.0), ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when battle_golf:
 			_banner.show_round(arena_title.to_upper(), UiStyle.numeral(rn), "Race to the cup. Shove rivals off.", ceili(Rules.COUNTDOWN - pt))
@@ -5490,7 +5492,7 @@ func _build_room_extras(parent: Control) -> void:
 	_mode_picker = OptionButton.new()
 	_mode_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mode_picker.tooltip_text = "Match mode"
-	for title in ["Free-for-all", "Teams 2v2", "Gong Golf", "Golf-Fu", "Boss Rush"]:
+	for title in ["Free-for-all", "Teams 2v2", "Gongball", "Golf-Fu", "Boss Rush"]:
 		_mode_picker.add_item(title)
 	_mode_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
