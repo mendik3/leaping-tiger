@@ -28,11 +28,11 @@ func test_a_goal_scores_then_everyone_lines_up_for_a_kickoff() -> void:
 	room.add_player(1, "Red", "panda")
 	room.add_player(2, "Jade", "tiger")
 	room.set_mode(Rules.MODE_GONG_GOLF)
-	t.check(room.start_match().is_empty(), "Gong Golf starts from the Room")
+	t.check(room.start_match().is_empty(), "Gongball starts from the Room")
 	var match_sim := room.session.match_sim
 	var s := match_sim.sim
 	var pitch := s.hazard as GongGolf
-	t.check(pitch != null and s.stocks.is_empty() and not match_sim.twists_on, "Gong Golf uses its dedicated pitch and scoring")
+	t.check(pitch != null and s.stocks.is_empty() and not match_sim.twists_on, "Gongball uses its dedicated pitch and scoring")
 	s.phase = RoundSim.Phase.FIGHT
 	var red: Fighter = s.fighters[1]
 	var jade: Fighter = s.fighters[2]
@@ -292,10 +292,27 @@ func test_walking_carries_the_ball_and_sprinting_pushes_it_ahead() -> void:
 	t.done()
 
 
+## Dribbling is slow (GONG_DRIBBLE_MOVE_MULT): a fighter with the ball at its
+## feet walks slower than one without.
+func test_dribbling_is_slower_than_walking() -> void:
+	var walked := []
+	for with_ball: bool in [false, true]:
+		var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-10, 0, 0), Vector3(12, 0, 8)], ["tiger", "tiger"], {1: 0, 2: 1})
+		var pitch := s.hazard as GongGolf
+		pitch.ball.pos = Vector3(-9.0, 0, 0.3) if with_ball else Vector3(0, 0, 14)
+		var start := (s.fighters[1] as Fighter).pos.x
+		for tick in 30:
+			s.step({1: Kit.frame(Vector2.RIGHT, Vector2.RIGHT)})
+		walked.append((s.fighters[1] as Fighter).pos.x - start)
+	t.check(float(walked[1]) < float(walked[0]) * 0.85,
+		"dribbling walks slower (%.2f m against %.2f m in 1 s)" % [walked[1], walked[0]])
+	t.done()
+
+
 func test_golf_fu_balls_stay_on_the_ground() -> void:
 	var ball := GongBall.new()
 	ball.apply_hit(Vector2.RIGHT, 1.0, 1.0)
-	t.check(ball.vel.y == 0.0, "only Gong Golf's ball lofts")
+	t.check(ball.vel.y == 0.0, "only Gongball's ball lofts")
 	t.done()
 
 

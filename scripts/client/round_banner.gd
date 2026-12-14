@@ -57,7 +57,7 @@ func show_round(title: String, glyph: String, caption: String, digit: int) -> vo
 		_digit_t = 0.0
 
 
-## Sudden death; Gong Golf's Golden gong shows `text` "GOLDEN GONG" and the
+## Sudden death; Gongball's Golden gong shows `text` "GOLDEN GONG" and the
 ## gong glyph 锣 instead.
 func show_sudden_death(text := "SUDDEN DEATH", glyph := "崩") -> void:
 	_start(Mode.SUDDEN, "sd|" + text)

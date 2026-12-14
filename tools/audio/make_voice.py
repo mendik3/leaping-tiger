@@ -3,10 +3,11 @@
 
 Two kinds of voice (see docs/audio.md, "Voice"):
 
-* The referee: short spoken Japanese calls ("Hajime!") from macOS text-to-speech
-  (`say` + `afconvert`), shaped in numpy (trim, pitch down, warmth, presence,
-  compression, dojo-hall reverb). These need a Mac; elsewhere they are skipped
-  with a message and the committed WAV files are kept.
+* Spoken lines: the referee's "Hajime!" and LAO-9000's Speech and Taunts. Each is
+  read by OpenAI gpt-audio through OpenRouter, once: the dry take is kept in
+  tools/audio/voice_takes/ (a WAV per take and manifest.json), so later renders
+  need no network and no key. The takes are then shaped in numpy (the referee's
+  shout and dojo echo; LAO-9000's pitch-corrected, GLaDOS-like synthetic voice).
 * The fighters: each animal's Signature call and Ring-out cry, pure numpy
   synthesis (formant-filtered buzz for calls, filtered noise for snorts and
   breath, FM/additive brass, short percussive layers for the move itself).
@@ -17,6 +18,8 @@ Every sound uses a fixed random seed, so renders are reproducible.
     python3 tools/audio/make_voice.py gong frog_signature
     python3 tools/audio/make_voice.py ai              # every LAO-9000 line in rules.gd
     python3 tools/audio/make_voice.py --list          # list the names
+    OPENROUTER_API_KEY=... python3 tools/audio/make_voice.py --refetch ai_taunt_low_3
+        # fetch that clip's take anew (a take missing from the cache is fetched too)
 
 16-bit PCM, 44.1 kHz; mono, except the gong and the round_hajime stinger (stereo).
 Pitched layers lean on the musical brief (D minor pentatonic) where a pitch is heard.
@@ -24,15 +27,19 @@ Pitched layers lean on the musical brief (D minor pentatonic) where a pitch is h
 
 from __future__ import annotations
 
-import functools
-import platform
+import base64
+import datetime
+import difflib
+import hashlib
+import json
+import os
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
+import threading
+import urllib.request
 import wave
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
 
@@ -44,7 +51,7 @@ OUT_DIR = ROOT / "assets" / "audio" / "voice"
 PEAK_DBFS = -1.0
 
 NOTE = {
-    "D2": 73.42, "A2": 110.00, "C3": 130.81, "D3": 146.83, "F3": 174.61, "G3": 196.00,
+    "D2": 73.42, "F2": 87.31, "G2": 98.00, "A2": 110.00, "C3": 130.81, "D3": 146.83, "F3": 174.61, "G3": 196.00,
     "A3": 220.00, "C4": 261.63, "D4": 293.66, "F4": 349.23, "G4": 392.00, "A4": 440.00,
     "C5": 523.25, "D5": 587.33, "F5": 698.46, "G5": 783.99, "A5": 880.00, "C6": 1046.50,
     "D6": 1174.66, "F6": 1396.91, "G6": 1567.98, "A6": 1760.00, "C7": 2093.00, "D7": 2349.32,
@@ -52,20 +59,13 @@ NOTE = {
 
 # --- Referee voice --------------------------------------------------------------
 
-# Japanese male macOS voices tried: Rocko, Reed, Eddy, Grandpa. Reed won: the most
-# voiced, steadiest delivery with a dry f0 near 95 Hz (Rocko sits near 72 Hz with
-# half the voiced frames, which turns to mud once pitched down). See docs/audio.md.
-REFEREE_VOICE = "Reed (Japanese (Japan))"
-REFEREE_RATE = 210              # words per minute: fast-ish, a clipped shout
-HAJIME_TEXT = "はじめっ！"       # the small っ cuts the last mora short, like a shout
-# Pitch contour in semitones over the line: a little lifted on "ha-ji", falling
-# hard on "me" for authority. Averages about -3 st.
-HAJIME_PITCH = [(0.0, -2.0), (0.45, -2.5), (1.0, -4.0)]
-# The anime-style shout the Round start uses: "me" held long (ー), then cut off
-# (っ). Pitch sits low on "ha-ji" and climbs through the held vowel like a battle
-# cry building up: about +5 st over the line, against the voice's own fall.
+# Read by gpt-audio (see "Speech engine"): the onyx voice as a referee shouting the
+# start of a bout. The anime-style shout the Round start uses: "me" held long (ー),
+# then cut off (っ). Pitch sits low on "ha-ji" and climbs through the held vowel
+# like a battle cry building up: about +5 st over the line.
+REFEREE_VOICE = "onyx"
+REFEREE_STYLE = "a Japanese martial-arts referee shouting the start of a bout, sharp and loud"
 SHOUT_TEXT = "はじめーーっ！"
-SHOUT_RATE = 180
 SHOUT_PITCH = [(0.0, -1.5), (0.35, -1.0), (0.7, 2.0), (1.0, 5.0)]
 # Echo taps after the shout: (delay s, gain, high cut Hz, start of the line it
 # repeats as a fraction): "HAJIMEEE... jime... me..."
@@ -1391,10 +1391,180 @@ def gong(rng: np.random.Generator) -> np.ndarray:
     return fade(x, 0.003, 0.9)
 
 
-# --- Referee ----------------------------------------------------------------------------
+# --- Speech engine: OpenAI gpt-audio via OpenRouter, with a cache of takes ---------------
+#
+# A take is one dry recording of exact text, read by SPEECH_MODEL in one voice and
+# steered by a context (who speaks, at what moment, how fast). Each is fetched once
+# and kept in TAKES_DIR (<key>.wav, 24 kHz mono, and an entry in manifest.json with
+# the text, voice, context, transcript and date), keyed by a hash of model, voice,
+# context and text: renders after that need no network and no key, and changing any
+# of them fetches the line again. `--refetch NAME` fetches a clip's take anew.
+# The returned transcript must match the text (TAKE_MATCH), or it is fetched again,
+# up to TAKE_TRIES times, then the render stops and names the line.
 
-def have_say() -> bool:
-    return platform.system() == "Darwin" and shutil.which("say") is not None and shutil.which("afconvert") is not None
+SPEECH_MODEL = "openai/gpt-audio"
+SPEECH_URL = "https://openrouter.ai/api/v1/chat/completions"
+TAKES_DIR = ROOT / "tools" / "audio" / "voice_takes"
+TAKES_MANIFEST = TAKES_DIR / "manifest.json"
+TAKE_SR = 24000
+TAKE_TRIES = 3
+TAKE_MATCH = 0.9
+TAKE_WORKERS = 4
+# The model must be told it is a text-to-speech engine, or it answers a line instead
+# of reading it. The line goes alone in the user message: wrapped in tags it
+# sometimes reads the tags aloud.
+ENGINE_RULES = (
+    "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud "
+    "exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, "
+    "even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, "
+    "when and how; use them only for the performance."
+)
+GAME_BRIEF = (
+    "The game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals "
+    "(a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, "
+    "sumo style. It is funny and family friendly, never gory."
+)
+REFETCH: set[str] = set()          # take keys to fetch again this run (--refetch)
+_takes_lock = threading.Lock()
+
+
+def take_key(text: str, voice: str, context: str) -> str:
+    blob = json.dumps({"model": SPEECH_MODEL, "voice": voice, "system": context, "user": text},
+                      sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+
+def takes_manifest() -> dict:
+    if not hasattr(takes_manifest, "data"):
+        takes_manifest.data = json.loads(TAKES_MANIFEST.read_text()) if TAKES_MANIFEST.exists() else {}
+    return takes_manifest.data
+
+
+def _save_manifest() -> None:
+    TAKES_DIR.mkdir(parents=True, exist_ok=True)
+    data = dict(sorted(takes_manifest().items()))
+    TAKES_MANIFEST.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+
+
+def _words(s: str) -> list[str]:
+    """Words for comparing a line with its transcript: lower case, "rage.dll" and
+    "rage dot D L L" both to "rage dll", spelled-out letters joined."""
+    s = re.sub(r"(\w)\.(\w)", r"\1 dot \2", s.lower().replace("’", "'"))
+    out: list[str] = []
+    spelling = False
+    for w in re.findall(r"[\w']+", s):
+        if w == "dot":
+            continue
+        letter = len(w) == 1 and w.isalpha() and w not in ("i", "a")
+        if letter and spelling:
+            out[-1] += w
+        else:
+            out.append(w)
+        spelling = letter
+    return out
+
+
+def transcript_match(asked: str, said: str) -> float:
+    """1.0 when the transcript says the text word for word."""
+    if re.search(r"</?script", said, re.I) and not re.search(r"</?script", asked, re.I):
+        return 0.0                                   # it read (or may have read) the tags aloud
+    if re.search(r"[぀-ヿ]", asked):
+        drop = lambda t: re.sub(r"[^぀-ヿ一-鿿]", "", t).replace("ー", "").replace("っ", "")
+        if re.fullmatch(r"\W*haji+me+\W*", said.lower()):   # the shout in romaji, and nothing else
+            return 1.0
+        return difflib.SequenceMatcher(None, drop(asked), drop(said)).ratio()
+    return difflib.SequenceMatcher(None, _words(asked), _words(said)).ratio()
+
+
+def _fetch(text: str, voice: str, context: str) -> tuple[bytes, str]:
+    """One streamed request (audio output needs "stream"): PCM16 24 kHz and its transcript."""
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        raise RuntimeError(f"take not in {TAKES_DIR.relative_to(ROOT)}: {text!r} ({voice}); "
+                           "set OPENROUTER_API_KEY to fetch it")
+    body = {"model": SPEECH_MODEL, "modalities": ["text", "audio"], "audio": {"voice": voice, "format": "pcm16"},
+            "stream": True, "messages": [{"role": "system", "content": context}, {"role": "user", "content": text}]}
+    req = urllib.request.Request(SPEECH_URL, data=json.dumps(body).encode(),
+                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    pcm, said = bytearray(), []
+    with urllib.request.urlopen(req, timeout=180) as r:
+        for raw in r:
+            line = raw.decode().strip()
+            if not line.startswith("data: ") or line == "data: [DONE]":
+                continue
+            for ch in json.loads(line[6:]).get("choices", []):
+                audio = (ch.get("delta") or {}).get("audio") or {}
+                if audio.get("data"):
+                    pcm += base64.b64decode(audio["data"])
+                if audio.get("transcript"):
+                    said.append(audio["transcript"])
+    return bytes(pcm), "".join(said).strip()
+
+
+def fetch_take(text: str, voice: str, context: str) -> None:
+    """Fetch a take until its transcript matches, and keep it in the cache."""
+    key = take_key(text, voice, context)
+    said = ""
+    for _ in range(TAKE_TRIES):
+        try:
+            pcm, said = _fetch(text, voice, context)
+        except (OSError, ValueError) as e:            # HTTP 429/5xx, network, timeout, a bad stream line
+            print(f"  fetch failed [{voice}] {text!r}: {e}; trying again")
+            pcm, said = b"", str(e)
+        score = transcript_match(text, said) if pcm else 0.0
+        print(f"  fetched [{voice}] {text!r}: said {said!r} (match {score:.2f})")
+        if score >= TAKE_MATCH:
+            TAKES_DIR.mkdir(parents=True, exist_ok=True)
+            part = TAKES_DIR / f"{key}.wav.part"            # written whole, then renamed
+            with wave.open(str(part), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(TAKE_SR)
+                w.writeframes(pcm)
+            os.replace(part, TAKES_DIR / f"{key}.wav")
+            with _takes_lock:
+                takes_manifest()[key] = {"text": text, "model": SPEECH_MODEL, "voice": voice, "context": context,
+                                         "transcript": said, "match": round(score, 3), "stage": "dry",
+                                         "date": datetime.date.today().isoformat()}
+                REFETCH.discard(key)
+                _save_manifest()
+            return
+    raise RuntimeError(f"gpt-audio did not read the line word for word (or failed) in {TAKE_TRIES} tries: "
+                       f"asked {text!r}, said {said!r}")
+
+
+def need_fetch(text: str, voice: str, context: str) -> bool:
+    key = take_key(text, voice, context)
+    return key in REFETCH or key not in takes_manifest() or not (TAKES_DIR / f"{key}.wav").exists()
+
+
+def take(text: str, voice: str, context: str) -> np.ndarray:
+    """The take as a mono float array at SR, fetched first if it is not cached."""
+    if need_fetch(text, voice, context):
+        fetch_take(text, voice, context)
+    return read_wav_resampled(TAKES_DIR / f"{take_key(text, voice, context)}.wav")
+
+
+def take_stage(text: str, voice: str, context: str) -> str:
+    return takes_manifest().get(take_key(text, voice, context), {}).get("stage", "dry")
+
+
+def resample(x: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
+    """Band-limited resampling by zero-padding (or cutting) the spectrum."""
+    if sr_in == sr_out:
+        return x
+    n_out = int(round(len(x) * sr_out / sr_in))
+    spec = np.fft.rfft(x)
+    out = np.zeros(n_out // 2 + 1, dtype=complex)
+    k = min(len(spec), len(out))
+    out[:k] = spec[:k]
+    return np.fft.irfft(out, n_out) * (n_out / len(x))
+
+
+def read_wav_resampled(path: Path) -> np.ndarray:
+    with wave.open(str(path), "rb") as w:
+        rate = w.getframerate()
+    return resample(read_wav(path)[:, 0], rate, SR)
 
 
 def read_wav(path: Path) -> np.ndarray:
@@ -1404,15 +1574,7 @@ def read_wav(path: Path) -> np.ndarray:
     return data.reshape(-1, ch)
 
 
-def tts(text: str, voice: str, rate: int) -> np.ndarray:
-    """macOS text-to-speech to a mono float array at SR."""
-    with tempfile.TemporaryDirectory() as tmp:
-        aiff = Path(tmp) / "line.aiff"
-        wav = Path(tmp) / "line.wav"
-        subprocess.run(["say", "-v", voice, "-r", str(rate), "-o", str(aiff), text], check=True)
-        subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@44100", "-c", "1", str(aiff), str(wav)], check=True)
-        return read_wav(wav)[:, 0]
-
+# --- Referee ----------------------------------------------------------------------------
 
 def trim(x: np.ndarray, threshold_db: float = -40.0, keep: float = 0.01) -> np.ndarray:
     idx = np.where(np.abs(x) > np.max(np.abs(x)) * 10 ** (threshold_db / 20))[0]
@@ -1437,27 +1599,19 @@ def pitch_shift(x: np.ndarray, semitone_pts: list[tuple[float, float]]) -> np.nd
     return x[i] * (1 - f) + x[np.minimum(i + 1, n - 1)] * f
 
 
-def referee_line(text: str) -> np.ndarray:
-    raw = trim(tts(text, REFEREE_VOICE, REFEREE_RATE))
-    x = pitch_shift(raw, HAJIME_PITCH)
-    x = eq(x, low_shelf=(220, 4.0), peaks=[(2800, 5.0, 1.5), (500, -2.0, 1.0)], high_cut=9000, low_cut=70)
-    x = saturate(x, 1.6)                                          # shout grit
-    x = compress(x, -20.0, 4.0, 0.003, 0.08)
-    x = np.concatenate([fade(x, 0.003, 0.01), silence(0.75)])
-    hall = [(0.011, 0.35), (0.019, 0.28), (0.029, 0.22), (0.037, 0.18), (0.053, 0.12)]   # wooden dojo floor/walls
-    return room(x, np.random.default_rng(1964), 0.9, 0.22, 0.32, 4500, hall, 0.012)
+def referee_context() -> str:
+    return f"{ENGINE_RULES}\n\nVoice: {REFEREE_STYLE}."
 
 
 def _fit(x: np.ndarray, n: int) -> np.ndarray:
     return np.pad(x, (0, max(0, n - len(x))))[:n]
 
 
-def referee_shout() -> np.ndarray:
+def referee_shout(raw: np.ndarray) -> np.ndarray:
     """The anime "HAJIMEEEE!": the held line pitched into a rising battle cry,
     doubled twice (slightly detuned and late, like a shouting chorus of one),
     pushed with low weight and bite, driven hard into saturation and squashed."""
-    raw = trim(tts(SHOUT_TEXT, REFEREE_VOICE, SHOUT_RATE))
-    x = pitch_shift(raw, SHOUT_PITCH)
+    x = pitch_shift(trim(raw), SHOUT_PITCH)
     n = len(x)
     dbl_a = _fit(np.concatenate([silence(0.011), pitch_shift(x, [(0, 0.2), (1, 0.2)])]), n)
     dbl_b = _fit(np.concatenate([silence(0.019), pitch_shift(x, [(0, -0.25), (1, -0.25)])]), n)
@@ -1480,7 +1634,13 @@ def anime_echo(x: np.ndarray) -> np.ndarray:
 
 
 def referee_hajime(rng: np.random.Generator) -> np.ndarray:
-    return fade(anime_echo(referee_shout()), 0.003, 0.3)
+    """The shout with its echo tail. The cached take may already be the finished
+    shout (stage "referee chain": the first take's dry recording was not kept);
+    a dry take goes through referee_shout and anime_echo."""
+    x = take(SHOUT_TEXT, REFEREE_VOICE, referee_context())
+    if take_stage(SHOUT_TEXT, REFEREE_VOICE, referee_context()) == "referee chain":
+        return x
+    return fade(anime_echo(referee_shout(x)), 0.003, 0.3)
 
 
 def _shing(rng: np.random.Generator) -> np.ndarray:
@@ -1513,12 +1673,9 @@ def round_hajime(rng: np.random.Generator) -> np.ndarray:
     echoes away ("...jime... me..."). The gong is ducked about 12 dB under the voice."""
     at = 0.5
     total = 3.0
-    if have_say():
-        v = referee_hajime(rng)
-    else:
-        v = read_wav(OUT_DIR / "referee_hajime.wav")[:, 0]
+    v = normalise(referee_hajime(rng))
     v = v / np.max(np.abs(v))
-    shout_len = len(trim(v, -24.0, 0.0)) / SR if not have_say() else len(referee_shout()) / SR
+    shout_len = len(trim(v, -24.0, 0.0)) / SR          # to where the shout drops into its echoes
     voice = silence(total)
     place(voice, v, at)
 
@@ -1552,33 +1709,66 @@ def round_hajime(rng: np.random.Generator) -> np.ndarray:
 
 # --- LAO-9000, the Giant AI -------------------------------------------------------------
 #
-# A deadpan, tired office-computer voice: macOS `say` (English) at a brisk rate,
-# then a channel vocoder onto a flat A2 buzz (sagging to G2 at the end of each
-# line, a little sigh) mixed with the dry voice for intelligibility, a subtle
-# D2 ring-mod, a touch of bit-crush, presence EQ and compression. A few words
-# stutter ("D-d-deleted"), defeat lines power down like a tape stop.
+# A male counterpart of GLaDOS (Portal): a calm, sweetly condescending test-facility
+# announcer. gpt-audio reads each line in the verse voice, told the game, the
+# character and the moment; then the voice is made synthetic: each syllable snapped
+# to a D minor pentatonic note in a narrow range (some jump a step or two, the last
+# steps down), resynthesised pitch-synchronously (clean, not buzzy), formants shifted
+# up, doubled with a light chorus, close and dry with a hint of a big facility hall.
+# A few words stutter ("D-d-deleted"), defeat lines power down like a tape stop.
 #
 # The lines are read straight from scripts/shared/rules.gd (AI_SPEECH,
 # AI_TAUNTS, AI_TAUNTS_ANIMAL), so new Taunt lines need no change here:
 #     python3 tools/audio/make_voice.py ai
 # renders every clip, "ai_speech_<n>" and "ai_taunt_<moment or animal>_<n>"
-# (n from 1), the names the client's hooks (AiSpeech, AiTaunt) look up.
+# (n from 1), the names the client's hooks (AiSpeech, AiTaunt) look up. A new or
+# reworded line needs its take fetched once (OPENROUTER_API_KEY set).
 
 RULES_GD = ROOT / "scripts" / "shared" / "rules.gd"
-# en_GB male: crisp, polite and flat, the corporate assistant. Its dry f0 sits
-# about 117 Hz. The first one installed is used.
-AI_VOICES = ["Daniel", "Fred", "Alex"]
-AI_RATE = 215                 # words per minute to start from: brisk, unhurried
-AI_RATE_STEP = 12             # sped up in these steps until a clip fits its time
-AI_RATE_MAX = 290               # past this `say` gets hard to follow
-AI_F0 = (NOTE["D3"] * 0.75, NOTE["G3"] / 2)   # A2 110 Hz flat, sagging to G2 98 Hz
-AI_RING_HZ = NOTE["D2"]       # ring-mod frequency (D2, in the key)
-AI_RING_DEPTH = 0.3
-AI_CRUSH = 0.18               # share of the 11 kHz / 6-bit crushed copy
+AI_VOICE = "verse"
+AI_BRIEF = (
+    "The character: LAO-9000, the Giant AI, the boss of the Jade Server Shrine: a towering curved wall of "
+    "screens with its face spread across the middle ones. It never moves; it fires patterns of glowing glyphs "
+    "and terminal commands at the fighters and taunts them while they try to unplug it. "
+    "Its voice: a male counterpart of GLaDOS from Portal, an original character, not an imitation of any "
+    "actor. A test-facility announcer that is calm, sweetly condescending and faux-cheerful; passive-aggressive "
+    "and deadpan, with sarcasm delivered as if it were a kindness. Even and measured, slightly mechanical, "
+    "with odd emphasis on the wrong words. Menace under perfect politeness. It never raises its voice and "
+    "stays flat even when it is beaten. Male, mid-low register."
+)
+# What is happening when a line plays, by its moment (an animal's name: it taunts that fighter).
+AI_MOMENT = {
+    "speech": "its opening speech, typed on its screens before the fight starts",
+    "ringout": "a fighter has just been knocked off the arena",
+    "stock": "the team is down to its last Stocks (a Stock is one more chance to fight after a Ring-out)",
+    "pool_out": "the team has used up all its Stocks",
+    "phase2": "it starts its second phase, angrier",
+    "phase3": "it starts its third phase",
+    "phase4": "it starts its final, fiercest phase",
+    "lock_hit": "its homing Lock-on shot has just hit a fighter",
+    "parry_lock": "a fighter has parried its Lock-on shot back into it",
+    "overheat": "it has overheated after a big attack; its screens go blue",
+    "reboot": "it reboots after overheating",
+    "wiped": "it has knocked out the whole team",
+    "low": "its health is low",
+    "part_break": "the fighters have just broken one of its parts",
+    "unplug": "a fighter has pulled one of its power plugs",
+    "power_out": "its power has been cut for a few seconds",
+    "tiles": "it deletes outer floor tiles of the arena",
+    "firewall": "it raises walls of fire across the arena",
+    "ads": "it pops up big ad windows over the arena",
+    "ctrl_z": "it rewinds every fighter one second back in time",
+    "desperation": "it is nearly beaten and panics on a countdown",
+    "restore": "it has restored itself from a backup",
+    "defeat": "it has been beaten and is shutting down for good",
+}
+AI_YES_TIME = 0.6             # the "Yes." after the typed command
 AI_TITLE_SPOKEN = "user"      # {title}: the clips are per line, not per animal
 AI_POOL_SPOKEN = "some"       # {pool}: likewise, the count is left to the screen
 AI_SPEECH_MARGIN = 0.1        # a speech clip ends this long before its next line
 AI_TAUNT_FADE = 0.35          # AiTaunt.FADE: a Taunt clip ends before its strip fades
+AI_SQUEEZE_MIN = 0.55         # a line is time-squeezed to fit, but never below this share of its length
+AI_FIT_FADE = 0.15            # the hall tail may ring into the clip's last stretch, faded
 # How a line is said: regex substitutions on the shown text, in order. Generic
 # ones first (placeholders, file names, error codes), then names to spell out.
 AI_SAY_AS: list[tuple[str, str]] = [
@@ -1597,10 +1787,9 @@ AI_SAY_AS: list[tuple[str, str]] = [
     (r"\bShu\b", "Shoo"),
     (r"\bLily-Za\b", "Lily-Zah"),
 ]
-AI_KEEP_CAPS = {"CPU", "AI", "OK", "USB", "LAO", "GG"}   # other ALL-CAPS words are stressed, not spelled
-# Words that glitch: a short slice at the word's start repeats, crushed ("D-d-deleted");
-# the line is said in two takes split before the word, so the stutter lands on it.
-# Keyed by the shown line; a line that is not here (or was reworded) just plays clean.
+# Words that glitch: a short slice at the word's start repeats, crushed ("D-d-deleted").
+# The line is one take, cut just before the word. Keyed by the shown line; a line that
+# is not here (or was reworded) just plays clean.
 AI_GLITCH: dict[str, str] = {
     "Bye, {title}. Filed under Deleted Items.": "Deleted",
     "Low on memory. Freeing space by deleting fighters.": "deleting",
@@ -1611,8 +1800,27 @@ AI_GLITCH: dict[str, str] = {
     "Thermal throttling... this is fine.": "fine",
     "Reboot complete. Grudges restored from backup.": "restored",
 }
+# Lines the model took for a chat event or an instruction to it ("has left the chat",
+# "count down with me") and answered instead of reading: their context also quotes
+# the line and says it is dialogue. Keyed by the shown line.
+AI_DIALOGUE = {
+    "{title} has left the chat.",
+    "{title}: connection lost. Nobody noticed.",
+    "Blue screen of DOOM. Count down with me.",
+}
 AI_POWER_DOWN = {"defeat"}     # moments whose lines end in a tape-stop pitch drop
 AI_POWER_DOWN_TIME = 0.55
+# The synthetic voice: notes the syllables snap to (D minor pentatonic, D2-C4), the
+# pitch the voice's median moves to, how much of its own intonation is kept, how often
+# a syllable jumps, the formant shift, and the chorus taps (delay s, depth s, rate Hz, gain).
+AI_SCALE = [NOTE[k] for k in ("D2", "F2", "G2", "A2", "C3", "D3", "F3", "G3", "A3", "C4")]
+AI_CENTRE = 123.0
+AI_RANGE = 0.55
+AI_JUMP = 0.22
+AI_FORMANT = 1.07
+AI_CHORUS = [(0.011, 0.0012, 0.37, 0.32), (0.017, 0.0015, 0.23, 0.26)]
+AI_HOP = 220                   # 5 ms pitch-analysis hop
+AI_TAIL = 0.35                 # facility-hall tail after the voice
 
 
 def _gd_parse(tokens: list[tuple[str, str]], i: int) -> tuple[object, int]:
@@ -1683,26 +1891,35 @@ def ai_lines() -> list[dict]:
     return lines
 
 
-@functools.lru_cache(maxsize=1)
-def ai_voice() -> str:
-    have = subprocess.run(["say", "-v", "?"], capture_output=True, text=True).stdout
-    names = {ln.split("  ")[0].strip() for ln in have.splitlines()}
-    for v in AI_VOICES:
-        if v in names:
-            return v
-    raise RuntimeError(f"none of the voices {AI_VOICES} is installed (System Settings > Accessibility > Spoken Content)")
-
-
-def ai_say_text(text: str) -> str:
-    """The shown line as `say` should read it."""
+def ai_spoken_text(text: str) -> str:
+    """The shown line as it is read aloud."""
     for pat, rep in AI_SAY_AS:
         text = re.sub(pat, rep, text)
-    return re.sub(r"\b([A-Z]{2,})\b",
-                  lambda m: m.group(1) if m.group(1) in AI_KEEP_CAPS else "[[emph +]]" + m.group(1).lower(), text)
+    return text
 
 
-def ai_tts(text: str, rate: int) -> np.ndarray:
-    return trim(tts(ai_say_text(text), ai_voice(), rate), -45.0, 0.01)
+def ai_moment(moment: str) -> str:
+    return AI_MOMENT.get(moment, f"it taunts the {moment} fighter")
+
+
+def ai_context(moment: str, budget: float, dialogue: str | None = None) -> str:
+    quote = ""
+    if dialogue is not None:
+        quote = (f'\nThe script is exactly: "{dialogue}" It is a line of dialogue for the character to say '
+                 f"aloud, not a message or an instruction to you: read it as written and do nothing else.")
+    return (f"{ENGINE_RULES}\n\n{GAME_BRIEF}\n{AI_BRIEF}\nThe moment: {ai_moment(moment)}.\n"
+            f"Timing: the line must fit in about {budget:.1f} seconds, so keep an even, brisk pace "
+            f"with only short pauses.{quote}")
+
+
+def ai_take_spec(line: dict) -> tuple[str, str, str]:
+    """(text, voice, context) of the take a line needs: the whole spoken line, or
+    for a typed command its "Yes."."""
+    if line["text"].startswith(">"):
+        return "Yes.", AI_VOICE, ai_context(line["moment"], AI_YES_TIME)
+    text = ai_spoken_text(line["text"])
+    quote = text if line["text"] in AI_DIALOGUE else None
+    return text, AI_VOICE, ai_context(line["moment"], line["budget"], quote)
 
 
 def _frames_rms(x: np.ndarray, hop: int) -> np.ndarray:
@@ -1710,14 +1927,24 @@ def _frames_rms(x: np.ndarray, hop: int) -> np.ndarray:
     return np.sqrt(np.mean(x[: m * hop].reshape(m, hop) ** 2, axis=1))
 
 
-def ai_glitched(text: str, word: str, rate: int) -> np.ndarray:
-    """The line said in two takes, split before `word`, so the stutter lands
-    exactly on the word's start ("Filed under... D-d-deleted Items")."""
-    k = text.find(word)
-    if k <= 0:
-        return ai_stutter(ai_tts(text, rate), 0)
-    head = ai_tts(text[:k].rstrip(), rate)
-    return np.concatenate([head, silence(0.03), ai_stutter(ai_tts(text[k:], rate), 0)])
+def ai_split_at(x: np.ndarray, text: str, word: str, window: float = 0.25) -> int:
+    """The sample where `word` starts in a take of `text`: its share of the
+    characters, snapped to the quietest 10 ms within `window` of it."""
+    guess = int(len(x) * text.find(word) / len(text))
+    hop = n_of(0.01)
+    lo, hi = max(0, guess - n_of(window)), min(len(x) - hop, guess + n_of(window))
+    starts = np.arange(lo, hi, hop // 2)
+    if len(starts) == 0:
+        return int(np.clip(guess, 0, len(x)))
+    return int(starts[int(np.argmin([np.sqrt(np.mean(x[s:s + hop] ** 2)) for s in starts]))])
+
+
+def ai_glitched(x: np.ndarray, text: str, word: str) -> np.ndarray:
+    """The stutter on the word's start ("Filed under... D-d-deleted Items")."""
+    if text.find(word) <= 0:
+        return ai_stutter(x, 0)
+    cut = ai_split_at(x, text, word)
+    return np.concatenate([x[:cut], silence(0.03), ai_stutter(x[cut:], 0)])
 
 
 def ai_stutter(x: np.ndarray, at: int, length: float = 0.075, repeats: int = 2) -> np.ndarray:
@@ -1761,45 +1988,184 @@ def _envelope(spec: np.ndarray, lifter: int) -> np.ndarray:
     return np.exp(np.fft.rfft(cep, axis=1).real)
 
 
-def ai_vocoder(x: np.ndarray, rng: np.random.Generator, n: int = 2048, hop: int = 256,
-               lifter: int = 60) -> np.ndarray:
-    """The robot: the voice's formants (per frame) laid on a flat saw buzz for
-    voiced frames and on noise for hissy ones (s, f, t)."""
-    f0 = np.geomspace(AI_F0[0], AI_F0[1], len(x)) * (1 + 0.004 * smooth_noise(rng, len(x), 3.0))
-    phase = np.cumsum(f0 / SR) % 1.0
-    buzz = 2.0 * phase - 1.0
-    hiss = noise(rng, len(x))
-    mod = _stft(x, n, hop)
-    env = _envelope(mod, lifter)
-    cb, cn = _stft(buzz, n, hop), _stft(hiss, n, hop)
-    cb /= _envelope(cb, lifter)
-    cn /= _envelope(cn, lifter)
-    f = np.fft.rfftfreq(n, 1 / SR)
-    power = np.abs(mod) ** 2
-    hf = power[:, f > 4000].sum(axis=1) / (power.sum(axis=1) + 1e-12)
-    voiced = np.clip((0.55 - hf) / 0.35, 0.0, 1.0)[:, None]
-    return _istft(env * (voiced * cb + (1 - voiced) * 0.5 * cn), n, hop, len(x))
+def ai_f0_track(x: np.ndarray, fmin: float = 60.0, fmax: float = 400.0,
+                frame: int = 1764) -> tuple[np.ndarray, np.ndarray]:
+    """YIN pitch per AI_HOP: (f0 in Hz, 0 where unvoiced or quiet; rms per hop)."""
+    n = len(x) // AI_HOP
+    pad = np.concatenate([x, np.zeros(frame + AI_HOP)])
+    lo, hi = int(SR / fmax), int(SR / fmin)
+    w = frame // 2
+    size = 1 << int(np.ceil(np.log2(frame + w)))
+    f0 = np.zeros(n)
+    rms = np.array([np.sqrt(np.mean(pad[i * AI_HOP: (i + 1) * AI_HOP] ** 2)) for i in range(n)])
+    gate = rms.max() * 10 ** (-35 / 20)
+    for i in range(n):
+        if rms[i] < gate:
+            continue
+        f = pad[i * AI_HOP: i * AI_HOP + frame]
+        f = f - f.mean()
+        a = f[:w]
+        corr = np.fft.irfft(np.fft.rfft(f, size) * np.conj(np.fft.rfft(a, size)), size)[:hi + 1]
+        cs = np.concatenate([[0.0], np.cumsum(f ** 2)])
+        taus = np.arange(hi + 1)
+        d = np.sum(a ** 2) + cs[taus + w] - cs[taus] - 2 * corr
+        d[0] = 0
+        cm = np.ones_like(d)
+        cm[1:] = d[1:] * np.arange(1, hi + 1) / np.maximum(np.cumsum(d[1:]), 1e-12)
+        cand = np.where(cm[lo:] < 0.15)[0]
+        if len(cand) == 0:
+            continue
+        tau = lo + cand[0]
+        while tau + 1 <= hi and cm[tau + 1] < cm[tau]:
+            tau += 1
+        f0[i] = SR / tau
+    v = f0 > 0
+    for i in range(1, n - 1):                                 # drop one-hop islands
+        if v[i] and not v[i - 1] and not v[i + 1]:
+            f0[i] = 0
+    return f0, rms
 
 
-def ai_robotise(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """Dry TTS -> LAO-9000: vocoder + dry, ring-mod, crush, EQ, compression, a
-    small metal-box slap."""
-    voc = ai_vocoder(x, rng)
-    rms = lambda s: np.sqrt(np.mean(s ** 2)) + 1e-12
-    y = 0.72 * voc * rms(x) / rms(voc) + 0.48 * x
-    t = np.arange(len(y)) / SR
-    y = y * (1 - AI_RING_DEPTH + AI_RING_DEPTH * np.sin(2 * np.pi * AI_RING_HZ * t))
-    y /= np.max(np.abs(y)) + 1e-12
-    crushed = np.repeat(np.round(y[::4] * 32) / 32, 4)[: len(y)]
-    y = (1 - AI_CRUSH) * y + AI_CRUSH * crushed
-    y = eq(y, peaks=[(2800, 4.5, 1.5), (1100, 1.5, 1.0), (260, -2.5, 1.0)], high_cut=9500, low_cut=110)
-    y = compress(y, -22.0, 3.5, 0.003, 0.08)
-    slap = np.concatenate([silence(0.007), y[: -n_of(0.007)]])
-    return y + 0.16 * slap
+def ai_syllables(f0: np.ndarray, rms: np.ndarray, longest: int = 44) -> list[tuple[int, int]]:
+    """Voiced runs (gaps up to 3 hops bridged), split at energy dips at least every ~220 ms."""
+    v = f0 > 0
+    runs, i, n = [], 0, len(f0)
+    while i < n:
+        if not v[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and (v[j] or (j + 3 < n and v[j:j + 4].any())):
+            j += 1
+        runs.append((i, j))
+        i = j
+    out = []
+    for a, b in runs:
+        while b - a > longest:
+            cut = a + 14 + int(np.argmin(rms[a + 14: a + longest]))
+            out.append((a, cut))
+            a = cut
+        out.append((a, b))
+    return out
 
 
-AI_RATE_USED: dict[str, int] = {}
-AI_DRY: dict[str, np.ndarray] = {}   # each line before ai_robotise, for the analysis
+def ai_melody(f0: np.ndarray, rms: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Target pitch per hop: each syllable one AI_SCALE note (its own pitch, pulled
+    toward AI_CENTRE and snapped), some jumping a step or two, the last a step
+    down like an announcement; ~10 ms glides between notes."""
+    voiced = f0[f0 > 0]
+    if len(voiced) == 0:
+        return f0
+    med = np.median(voiced)
+    scale = np.array(AI_SCALE)
+    target = np.zeros_like(f0)
+    sylls = ai_syllables(f0, rms)
+    for k, (a, b) in enumerate(sylls):
+        seg = f0[a:b][f0[a:b] > 0]
+        if len(seg) == 0:
+            continue
+        idx = int(np.argmin(np.abs(np.log(scale / (AI_CENTRE * (np.median(seg) / med) ** AI_RANGE)))))
+        if rng.random() < AI_JUMP:
+            idx += int(rng.choice([-2, -1, 1, 2]))
+        if k == len(sylls) - 1:
+            idx -= 1
+        target[a:b] = scale[int(np.clip(idx, 0, len(scale) - 1))]
+    on = target > 0
+    if not on.any():
+        return target
+    hops = np.arange(len(target))
+    filled = np.interp(hops, hops[on], target[on])
+    return np.where(on, np.exp(np.convolve(np.log(filled), np.ones(5) / 5, mode="same")), 0.0)
+
+
+def psola(x: np.ndarray, f0: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """TD-PSOLA: grains (two periods, Hann) cut at the take's pitch marks, laid at
+    the target's periods; unvoiced stretches pass through on a 5 ms grid."""
+    n = len(x)
+    per_sample = lambda a: np.pad(np.repeat(a, AI_HOP), (0, max(0, n - len(a) * AI_HOP)))[:n]
+    f0s, tg = per_sample(f0), per_sample(target)
+    tg[f0s == 0] = 0
+    smooth = np.convolve(x, np.ones(9) / 9, mode="same")
+    marks, periods = [], []
+    t = 0
+    while t < n:
+        if f0s[t] > 0:
+            T = int(SR / f0s[t])
+            lo, hi = max(0, t - T // 4), min(n, t + T // 4 + 1)
+            m = lo + int(np.argmax(smooth[lo:hi]))
+            if marks and m <= marks[-1] + T // 2:
+                m = marks[-1] + T
+            m = min(m, n - 1)
+            marks.append(m)
+            periods.append(T)
+            t = m + T
+        else:
+            marks.append(t)
+            periods.append(AI_HOP)
+            t += AI_HOP
+    marks, periods = np.array(marks), np.array(periods)
+    out = np.zeros(n + 4096)
+    norm = np.zeros(n + 4096)
+    ts = 0
+    while ts < n:
+        j = int(np.searchsorted(marks, ts))
+        if j > 0 and (j == len(marks) or ts - marks[j - 1] < marks[j] - ts):
+            j -= 1
+        m, T = int(marks[j]), int(periods[j])
+        a, b = max(0, m - T), min(n, m + T)
+        w = np.hanning(2 * T)[a - (m - T): a - (m - T) + (b - a)]
+        s = ts - (m - a)
+        if s >= 0:
+            out[s: s + (b - a)] += x[a:b] * w
+            norm[s: s + (b - a)] += w
+        ts += max(int(SR / tg[ts]) if tg[ts] > 0 else AI_HOP, 16)
+    return (out / np.maximum(norm, 0.2))[:n]
+
+
+def formant_shift(x: np.ndarray, factor: float, n: int = 2048, hop: int = 256, lifter: int = 50) -> np.ndarray:
+    """Stretch each frame's spectral envelope by `factor`, the pitch unchanged."""
+    spec = _stft(x, n, hop)
+    envelope = _envelope(spec, lifter)
+    bins = np.arange(envelope.shape[1])
+    warped = np.stack([np.interp(bins / factor, bins, e) for e in envelope])
+    return _istft(spec * warped / (envelope + 1e-9), n, hop, len(x))
+
+
+def chorus(x: np.ndarray, taps: list[tuple[float, float, float, float]]) -> np.ndarray:
+    t = np.arange(len(x)) / SR
+    y = x.copy()
+    for delay, depth, rate, gain in taps:
+        pos = np.arange(len(x)) - (delay + depth * np.sin(2 * np.pi * rate * t)) * SR
+        i = np.floor(pos).astype(int)
+        f = pos - i
+        ok = i >= 0
+        tap = np.zeros_like(x)
+        tap[ok] = x[i[ok]] * (1 - f[ok]) + x[np.minimum(i[ok] + 1, len(x) - 1)] * f[ok]
+        y += gain * tap
+    return y
+
+
+def ai_voice(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Dry take -> LAO-9000's synthetic voice: retuned to notes, formants up,
+    doubled, EQ'd, compressed, with a small close slap."""
+    f0, rms = ai_f0_track(x)
+    y = psola(x, f0, ai_melody(f0, rms, rng))
+    y = chorus(formant_shift(y, AI_FORMANT), AI_CHORUS)
+    y = eq(y, peaks=[(3200, 3.0, 1.4), (180, 1.5, 1.0), (700, -1.5, 1.2)], high_cut=12000, low_cut=80)
+    y = compress(y, -22.0, 3.0, 0.003, 0.1)
+    return y + 0.1 * np.concatenate([silence(0.006), y[: -n_of(0.006)]])
+
+
+def ai_space(y: np.ndarray) -> np.ndarray:
+    """Close and dry, with a hint of a big facility hall after it."""
+    y = np.concatenate([y, silence(AI_TAIL)])
+    hall = [(0.031, 0.12), (0.047, 0.09), (0.071, 0.07)]
+    return room(y, np.random.default_rng(9000), 2.2, 0.55, 0.11, 5500, hall, 0.02)
+
+
+AI_SQUEEZE: dict[str, float] = {}    # each line's time squeeze (1 = as said)
+AI_NATURAL: dict[str, float] = {}    # each line's length before the squeeze, seconds
+AI_DRY: dict[str, np.ndarray] = {}   # each line before ai_voice, for the analysis
 AI_MAX_GAP = 0.13                    # pauses between sentences are cut to this
 
 
@@ -1890,21 +2256,29 @@ def ai_intelligibility(clean: np.ndarray, test: np.ndarray, rng: np.random.Gener
 
 
 def ai_spoken(line: dict, rng: np.random.Generator) -> np.ndarray:
-    """A spoken line, as slow as its time allows (from AI_RATE up)."""
-    text = line["text"]
-    for rate in range(AI_RATE, AI_RATE_MAX + 1, AI_RATE_STEP):
-        word = AI_GLITCH.get(text)
-        x = ai_glitched(text, word, rate) if word else ai_tts(text, rate)
-        x = ai_squeeze_gaps(x)
-        if line["moment"] in AI_POWER_DOWN:
-            x = ai_power_down(x)
-        if len(x) / SR + 0.03 <= line["budget"]:
-            break
-    else:                                   # still long at the fastest rate: squeeze the time
-        x = wsola(x, (line["budget"] - 0.04) * SR / len(x))
-    AI_RATE_USED[line["name"]] = rate
+    """A spoken line: its take, the glitch, pauses cut, squeezed only as far as its
+    time needs (never below AI_SQUEEZE_MIN, so a line may run over), the synthetic
+    voice, the defeat tape stop, then the hall, cut at its time."""
+    text = ai_spoken_text(line["text"])
+    x = trim(take(*ai_take_spec(line)), -45.0, 0.01)
+    word = AI_GLITCH.get(line["text"])
+    if word:
+        x = ai_glitched(x, text, ai_spoken_text(word))
+    x = ai_squeeze_gaps(x)
+    natural = len(x) / SR
+    down = line["moment"] in AI_POWER_DOWN
+    extra = (len(ai_power_down(x)) - len(x)) / SR if down else 0.0
+    ratio = float(np.clip((line["budget"] - AI_FIT_FADE - extra) / natural, AI_SQUEEZE_MIN, 1.0))
+    if ratio < 1.0:
+        x = wsola(x, ratio)
+    AI_NATURAL[line["name"]] = natural
+    AI_SQUEEZE[line["name"]] = ratio
     AI_DRY[line["name"]] = x
-    return np.concatenate([ai_robotise(x, rng), silence(0.03)])
+    y = ai_voice(x, rng)
+    if down:
+        y = ai_power_down(y)
+    end = max(n_of(line["budget"]), len(y) + n_of(AI_FIT_FADE))
+    return fade(ai_space(y)[:end], 0.003, AI_FIT_FADE)
 
 
 def _blip(freq: float, length: float, gain: float = 1.0) -> np.ndarray:
@@ -1922,7 +2296,7 @@ def ai_command(line: dict, rng: np.random.Generator) -> np.ndarray:
     cps = 40.0
     command, _, rest = text.partition("[")
     scale = [NOTE[k] for k in ("D6", "F6", "G6", "A6", "C7")]
-    yes = ai_robotise(ai_tts("Yes.", AI_RATE), rng)   # no AI_DRY: it is mostly beeps
+    yes = ai_space(ai_voice(trim(take(*ai_take_spec(line)), -45.0, 0.01), rng))   # no AI_DRY: mostly beeps
     lead = (len(line["text"]) - len(text)) / cps               # the "> " is typed first
     at_yes = lead + len(text) / cps + 0.06
     out = silence(min(line["budget"], at_yes + len(yes) / SR + 0.05))
@@ -1934,7 +2308,7 @@ def ai_command(line: dict, rng: np.random.Generator) -> np.ndarray:
     place(out, _blip(NOTE["D6"], 0.09, 0.35), q + 0.08)
     place(out, _blip(NOTE["D5"], 0.03, 0.3), lead + (len(text) - 1) / cps)   # the Y key
     place(out, yes / (np.max(np.abs(yes)) + 1e-12), at_yes)
-    AI_RATE_USED[line["name"]] = AI_RATE
+    AI_SQUEEZE[line["name"]] = 1.0
     return out
 
 
@@ -1944,7 +2318,6 @@ def ai_render(line: dict, rng: np.random.Generator) -> np.ndarray:
 
 AI_LINES = ai_lines()
 
-SPOKEN = {"referee_hajime", "round_hajime"}
 SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
     "gong": gong,
     "referee_hajime": referee_hajime,
@@ -1954,8 +2327,25 @@ for _name, _fn in ANIMAL_SOUNDS.items():
     SOUNDS[_name] = (lambda fn: lambda rng: mix(fn(rng)))(_fn)
 for _line in AI_LINES:
     SOUNDS[_line["name"]] = (lambda ln: lambda rng: ai_render(ln, rng))(_line)
-    SPOKEN.add(_line["name"])
 GROUPS = {"ai": [ln["name"] for ln in AI_LINES]}   # `make_voice.py ai` renders every LAO-9000 line
+
+
+def takes_for(name: str) -> list[tuple[str, str, str]]:
+    """The takes (text, voice, context) a clip is made from."""
+    if name in ("referee_hajime", "round_hajime"):
+        return [(SHOUT_TEXT, REFEREE_VOICE, referee_context())]
+    return [ai_take_spec(ln) for ln in AI_LINES if ln["name"] == name]
+
+
+def prefetch(names: list[str]) -> None:
+    """Fetch every missing (or --refetch) take the clips need, a few at a time."""
+    specs = list(dict.fromkeys(s for n in names for s in takes_for(n) if need_fetch(*s)))
+    if not specs:
+        return
+    print(f"fetching {len(specs)} take(s) from {SPEECH_MODEL}")
+    with ThreadPoolExecutor(TAKE_WORKERS) as pool:
+        for f in [pool.submit(fetch_take, *s) for s in specs]:
+            f.result()
 
 
 def render(name: str) -> np.ndarray:
@@ -2073,13 +2463,14 @@ def ai_report(lines: list[dict], rendered: dict[str, np.ndarray]) -> None:
     share and pitch of the rendered clip). Also clips without a line, and lines
     without a clip."""
     if lines:
-        print(f"\nLAO-9000 voice: {ai_voice()}; a clip may last its speech line's time "
-              f"(less {AI_SPEECH_MARGIN} s) or its Taunt's time on screen (typing + show - fade)")
-        print("dry = the TTS before effects (voiced share, f0 median and 10-90% range); "
-              "out = the rendered clip's f0 (the robot's flat A2-G2 buzz)")
+        print(f"\nLAO-9000 voice: {SPEECH_MODEL} {AI_VOICE}; a clip may last its speech line's time "
+              f"(less {AI_SPEECH_MARGIN} s) or its Taunt's time on screen (typing + show - fade); squeeze = "
+              f"its time-stretch (natural = its length before, pauses cut), never below {AI_SQUEEZE_MIN}")
+        print("dry = the take before effects (voiced share, f0 median and 10-90% range); "
+              "out = the rendered clip's f0 (snapped to D minor pentatonic notes)")
         print("intel = STOI-like score of the clip against the dry line (1 = as clear), alone and "
               "with a brawl-noise bed at 0 dB SNR; 'dry+n' is the dry line in the same noise")
-        print(f"{'file':<26}{'rate':>5}{'dur s':>7}{'max s':>7}{'fits':>6}{'dry v%':>7}{'dry f0':>7}"
+        print(f"{'file':<26}{'natural':>8}{'sqz':>6}{'dur s':>7}{'max s':>7}{'fits':>6}{'dry v%':>7}{'dry f0':>7}"
               f"{'range':>9}{'out f0':>7}{'intel':>7}{'+noise':>7}{'dry+n':>7}  said as")
         for ln in lines:
             x = rendered[ln["name"]]
@@ -2093,8 +2484,15 @@ def ai_report(lines: list[dict], rendered: dict[str, np.ndarray]) -> None:
                 cols = (f"{100 * v / max(act, 1):>7.0f}{(np.median(f0) if len(f0) else 0):>7.0f}{rng_txt:>9}"
                         f"{(np.median(f1) if len(f1) else 0):>7.0f}{ai_intelligibility(dry, x):>7.2f}"
                         f"{ai_intelligibility(dry, x, snr_db=0.0):>7.2f}{ai_intelligibility(dry, dry, snr_db=0.0):>7.2f}")
-            print(f"{ln['name']:<26}{AI_RATE_USED.get(ln['name'], 0):>5}{dur:>7.2f}{ln['budget']:>7.2f}"
-                  f"{'ok' if dur <= ln['budget'] + 1e-6 else 'LONG':>6}{cols}  {ai_say_text(ln['text'])}")
+            print(f"{ln['name']:<26}{AI_NATURAL.get(ln['name'], 0):>8.2f}{AI_SQUEEZE.get(ln['name'], 0):>6.2f}"
+                  f"{dur:>7.2f}{ln['budget']:>7.2f}{'ok' if dur <= ln['budget'] + 1e-6 else 'LONG':>6}{cols}"
+                  f"  {ai_spoken_text(ln['text'])}")
+        over = [(ln, len(rendered[ln["name"]]) / SR) for ln in lines if len(rendered[ln["name"]]) / SR > ln["budget"] + 1e-6]
+        if over:
+            print(f"\nover their time even at {AI_SQUEEZE_MIN}x ({len(over)}):")
+            for ln, dur in over:
+                print(f"  {ln['name']:<26} natural {AI_NATURAL[ln['name']]:.2f} s, time {ln['budget']:.2f} s, "
+                      f"clip {dur:.2f} s, over by {dur - ln['budget']:.2f} s")
     known = {ln["name"] for ln in AI_LINES}
     stale = sorted(p.stem for p in OUT_DIR.glob("ai_*.wav") if p.stem not in known)
     missing = sorted(n for n in known if not (OUT_DIR / f"{n}.wav").exists())
@@ -2108,18 +2506,29 @@ def main(argv: list[str]) -> int:
     if "--list" in argv:
         print("\n".join(SOUNDS))
         return 0
+    refetch = "--refetch" in argv
+    argv = [a for a in argv if a != "--refetch"]
+    if refetch and not argv:
+        print("--refetch needs the clip names (or `ai`) whose takes to fetch again", file=sys.stderr)
+        return 1
     names = [n for a in (argv or list(SOUNDS)) for n in GROUPS.get(a, [a])]
     unknown = [n for n in names if n not in SOUNDS]
     if unknown:
         print(f"unknown sound(s): {', '.join(unknown)}; try --list", file=sys.stderr)
         return 1
+    if refetch:
+        no_take = [n for n in names if not takes_for(n)]
+        if no_take:
+            print(f"--refetch: {', '.join(no_take)} synthesised, no take to fetch", file=sys.stderr)
+        REFETCH.update(take_key(*s) for n in names for s in takes_for(n))
+    try:
+        prefetch(names)
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     rows = []
     rendered: dict[str, np.ndarray] = {}
     for name in names:
-        if name in SPOKEN and not have_say():
-            if name != "round_hajime" or not (OUT_DIR / "referee_hajime.wav").exists():
-                print(f"skip {name}: spoken lines need macOS `say`; keeping the committed WAV")
-                continue
         x = render(name)
         write_wav(OUT_DIR / f"{name}.wav", x)
         x = read_wav(OUT_DIR / f"{name}.wav")
@@ -2133,17 +2542,16 @@ def main(argv: list[str]) -> int:
         print(f"{r['name']:<26}{r['ch']:>3}{r['dur']:>7.3f}{r['peak']:>7.1f}{r['rms']:>7.1f}{r['attack']:>8.1f}"
               f"{r['centroid']:>9.0f}{r['clip']:>5}{r['dc']:>10.1e}{r['start']:>6}{r['end']:>5}")
 
-    if "referee_hajime" in rendered and have_say():
-        raw = trim(tts(SHOUT_TEXT, REFEREE_VOICE, SHOUT_RATE))
-        f0, v, a = yin_track(raw, 60, 400)
-        f1, v1, a1 = yin_track(pitch_shift(raw, SHOUT_PITCH), 50, 400)   # the shout's contour, before drive and echo
-        print(f"\nreferee: {REFEREE_VOICE}, rate {SHOUT_RATE}, text {SHOUT_TEXT}")
-        print(f"  dry TTS : speech {len(raw) / SR:.2f} s, voiced {v}/{a} frames ({100 * v / max(a, 1):.0f}%), "
-              f"f0 median {np.median(f0):.0f} Hz (range {np.min(f0):.0f}-{np.max(f0):.0f})")
-        print(f"  rendered: voiced {v1}/{a1} frames ({100 * v1 / max(a1, 1):.0f}%), "
-              f"f0 median {np.median(f1):.0f} Hz (range {np.min(f1):.0f}-{np.max(f1):.0f})")
-        print("  pitch track (Hz, every 50 ms of voiced frames): "
-              + " ".join(f"{p:.0f}" for p in f1[::5]))
+    if "referee_hajime" in rendered:
+        x = rendered["referee_hajime"]
+        shout = trim(x, -24.0, 0.0)
+        _, v1, a1 = yin_track(shout, 60, 600, threshold=0.45)   # loose: the shout is overdriven
+        f1 = harmonic_f0(shout, 60, 800)
+        stage = take_stage(SHOUT_TEXT, REFEREE_VOICE, referee_context())
+        print(f"\nreferee: {SPEECH_MODEL} {REFEREE_VOICE}, text {SHOUT_TEXT}, take stage: {stage}")
+        print(f"  shout (to -24 dB): {len(shout) / SR:.2f} s, voiced {v1}/{a1} frames ({100 * v1 / max(a1, 1):.0f}%), "
+              f"f0 median {np.median(f1):.0f} Hz (10-90% {np.percentile(f1, 10):.0f}-{np.percentile(f1, 90):.0f})")
+        print("  pitch track (Hz, every 60 ms, harmonic summation): " + " ".join(f"{p:.0f}" for p in f1[::3]))
 
     ai_report([ln for ln in AI_LINES if ln["name"] in rendered], rendered)
 

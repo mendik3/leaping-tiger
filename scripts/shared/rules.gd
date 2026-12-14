@@ -149,7 +149,7 @@ const GOLF_FU_COURSES := {
 		"route": [Vector2(-14, 0), Vector2(2, 0), Vector2(14, 1)]},
 }
 
-## Gong Golf (glossary): a timed team Match on a pitch. Walls behind the gongs
+## Gongball (glossary): a timed team Match on a pitch. Walls behind the gongs
 ## stop fighters and the ball; along the sidelines a low rail turns the ball
 ## back in, but fighters knocked over it are rung out and return
 ## GONG_RESPAWN_TIME later beside their own gong. The circular fallback
@@ -186,9 +186,14 @@ const GONG_KICKOFF_GAP := 1.6
 ## longer touch), along its walk and drawn back toward the line it walks
 ## (GONG_DRIBBLE_CENTER: per m the ball is off that line). Standing still, or
 ## touched from the side, the ball rolls off at GONG_DRIBBLE_SPEED.
-const GONG_DRIBBLE_SPEED := 2.0
-const GONG_DRIBBLE_PUSH := 0.7
-const GONG_DRIBBLE_SPRINT_PUSH := 4.0
+## A fighter with the ball at its feet (centres within GONG_DRIBBLE_REACH m,
+## on the ground) walks at GONG_DRIBBLE_MOVE_MULT of its speed: dribbling
+## is slow, so shots and long passes come from Club hits.
+const GONG_DRIBBLE_SPEED := 1.5
+const GONG_DRIBBLE_PUSH := 0.35
+const GONG_DRIBBLE_SPRINT_PUSH := 2.5
+const GONG_DRIBBLE_MOVE_MULT := 0.7
+const GONG_DRIBBLE_REACH := 1.4
 const GONG_DRIBBLE_CENTER := 0.8
 ## Lobs: a Swing charged past GONG_LOB_FROM lifts the ball, up to
 ## GONG_LOB_LIFT m/s upward at full charge.
@@ -904,7 +909,7 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 ## ladder, the Boss picker and the starting-rung picker.
 const BOSS_ORDER: Array[String] = ["boar", "octopus", "ai"]
 ## Each Boss: its names on the HUD, the arena it is fought on, that arena's
-## name and radius (bigger than ARENA_RADIUS, like Gong Golf's pitch), and
+## name and radius (bigger than ARENA_RADIUS, like Gongball's pitch), and
 ## the music track it plays (client only; "music_fallback" stands in if its
 ## own track is missing).
 const BOSSES := {
@@ -917,7 +922,7 @@ const BOSSES := {
 		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
 }
 ## The Boss's id as a strike target and in events. Never a fighter's: players
-## are positive, bots count down from BOT_ID_BASE, the Gong Golf ball is 0.
+## are positive, bots count down from BOT_ID_BASE, the Gongball's ball is 0.
 const BOSS_ID := -500
 ## The team Stock pool (glossary): spare Stocks the whole team shares. A
 ## fighter rung out comes back (after STOCK_RESPAWN_TIME) if the pool has one

@@ -113,7 +113,7 @@ A charged, aimed hit that launches whatever it connects with, like a golf swing.
 _Avoid_: Shot, strike, attack (when meaning this specific move)
 
 **Projectile**:
-Release Swing inside the halfway mark to fire your fighter's projectile along your aim. The release window is 160 ms. A well-timed Parry sends it back, and it can move the Gong Golf ball.
+Release Swing inside the halfway mark to fire your fighter's projectile along your aim. The release window is 160 ms. A well-timed Parry sends it back, and it can move the Gongball's ball.
 
 **Combo**:
 Each animal's own three-hit chain, started by tapping Swing instead of charging it: a tap is the first hit, and tapping again during a hit or just after it throws the next. Hits 1 and 2 are quick, mostly drain Balance and barely move anyone (they may miss and still chain); hit 3, the finisher, knocks back, less than a half-charged Swing. Letting the moment pass, being hit, a Dodge, a Parry, a Signature or holding Swing to charge ends it. Each hit is a strike like a Swing's: a Parry turns it back and ends the Combo. Each animal's is named, such as Master Bao's Belly Bounce or Xiao Shu's Nibble Dash.
@@ -159,21 +159,21 @@ A hit that lands on a fighter whose balance is already at zero (a swing turned b
 _Avoid_: KO, finisher, fatality
 
 **Round**:
-One fight that ends when one fighter or team has Stocks left. Gong Golf is one timed Round: the whole Match.
+One fight that ends when one fighter or team has Stocks left. Gongball is one timed Round: the whole Match.
 _Avoid_: Game, match (a match is made of rounds)
 
 **Stock**:
 One remaining chance to fight in the Round. A Ring-out spends a Stock. A fighter with Stocks left returns at their spawn point with full Balance.
 
-**Gong Golf**:
+**Gongball**:
 A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing lobs it, a Swing released while running across your aim bends it, a Parry traps it, a fighter in its path blocks a low lob, walking carries it, and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
-_Avoid_: soccer, football (for the mode)
+_Avoid_: soccer, football (for the mode); Gong Golf (its old name)
 
 **Kickoff**:
-In Gong Golf, the moment after a goal when everyone is set back on their starting spots and held still, with the ball on the centre spot and the team that conceded lined up beside it.
+In Gongball, the moment after a goal when everyone is set back on their starting spots and held still, with the ball on the centre spot and the team that conceded lined up beside it.
 
 **Golden gong**:
-Gong Golf's Sudden death: the clock ran out level, so the next gong wins.
+Gongball's Sudden death: the clock ran out level, so the next gong wins.
 
 **Boss Rush**:
 A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against the Bosses, each on its own bigger arena, sharing the team Stock pool. Normally it is the Ladder: one Round a Boss, in order, and the team wins the Match by beating the last one. The Room can instead pick one Boss alone, for practice; that Match is its one Round. A Round is won when the Boss is Defeated and lost when the pool is spent and nobody is left standing, which ends the Match. No Twists, no Sudden death (ADR 0014, ADR 0017).

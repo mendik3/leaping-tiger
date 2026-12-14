@@ -23,7 +23,7 @@ extends RefCounted
 ## for scoring and logs on the host.
 
 ## Events shown only once their tick is confirmed: getting them wrong would
-## show a Ring-out or a result that did not happen (a Gong Golf gong, or its
+## show a Ring-out or a result that did not happen (a Gongball gong, or its
 ## Golden gong, included). Boss Rush's own results too: the Boss Defeated, the team beaten,
 ## the Giant AI's Taunts (they gloat over Ring-outs and results), and a Boss's
 ## Crumbling rim (a rolled-back phase would warn of a shrink that never comes).

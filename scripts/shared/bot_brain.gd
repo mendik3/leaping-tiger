@@ -35,7 +35,7 @@ const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close 
 const COMBO_CHANCE := 0.06     ## per tick, with an opponent within its Combo's first reach: tap out a Combo
 const COMBO_TAP_EVERY := 4     ## ticks between its Combo taps (held 2 of them)
 const COMBO_TAPS_TIME := 1.6   ## seconds it keeps tapping at most
-const GONG_SCRAP_RANGE := 3.0  ## Gong Golf: a bot not going for the ball scraps with an opponent this close
+const GONG_SCRAP_RANGE := 3.0  ## Gongball: a bot not going for the ball scraps with an opponent this close
 const GONG_GUARD_SHARE := 0.35 ## else guards this share of the way from its own gong to the ball
 const GONG_SIDELINE_MARGIN := 1.2  ## and keeps this far inside the sidelines
 const GONG_SHOT_ANGLE := 1.75  ## swings at the ball in reach if the gong is within this angle (rad) of it
@@ -1092,7 +1092,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	f.aim = shot
 
 
-## Gong Golf: the teammate nearest the ball goes for it, approaching from the
+## Gongball: the teammate nearest the ball goes for it, approaching from the
 ## side that gives a shot at the other gong. The others scrap with an opponent
 ## close by, or else guard the way from the ball to their own gong. Everyone
 ## keeps off the sidelines.

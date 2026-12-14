@@ -9,7 +9,8 @@ extends Control
 ## rollback still shows the right line.
 ##
 ## The voice hook: as line n (from 1) starts, the sound "ai_speech_<n>" plays
-## on the Voice bus if it exists (assets/audio/voice/ai_speech_<n>.wav).
+## on the Voice bus if it exists (assets/audio/voice/ai_speech_<n>.wav),
+## after the line before it has been spoken in full (Sfx.play_voice_line()).
 
 const W := 1000.0
 const H := 236.0
@@ -41,6 +42,8 @@ func _ready() -> void:
 func show_at(pt: float, votes: int, humans: int) -> void:
 	if pt < _pt - 0.5:
 		_voiced = -1  # a new speech (a rematch)
+		if sfx != null:
+			sfx.stop_voice_lines()
 		_typed = 0
 	_pt = pt
 	_votes = votes
@@ -50,8 +53,8 @@ func show_at(pt: float, votes: int, humans: int) -> void:
 	if line > _voiced and line >= 0:
 		_voiced = line
 		var clip := "ai_speech_%d" % (line + 1)
-		if sfx != null and sfx.has(clip):
-			sfx.play(clip)
+		if sfx != null:
+			sfx.play_voice_line(clip, true)
 	var typed := 0
 	for i in range(0, line + 1):
 		typed += _shown(i)
@@ -60,6 +63,14 @@ func show_at(pt: float, votes: int, humans: int) -> void:
 	_typed = typed
 	_place()
 	queue_redraw()
+
+
+## Hides it as the countdown ends; if the speech was skipped, its lines still
+## waiting to be spoken are dropped too.
+func finish() -> void:
+	visible = false
+	if sfx != null and _pt < Rules.ai_speech_time() - 0.25:
+		sfx.stop_voice_lines()
 
 
 func _line_at(pt: float) -> int:
