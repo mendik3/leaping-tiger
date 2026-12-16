@@ -397,6 +397,7 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 	var dragon := b as DragonBoss
 	if dragon != null:
 		_dragon_fight(me, sim, dragon, f)
+		return
 	var nian := b as NianBoss
 	if nian != null:
 		_nian_fight(me, sim, nian, f)

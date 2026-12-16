@@ -2045,8 +2045,8 @@ const NIAN_STRIKE_RADIUS := 0.35
 ## health off it, so cuts and flinches mix on the way to its defeat. All five
 ## cut: it collapses, Defeated, whatever its health.
 const NIAN_STRINGS: Array[String] = ["fl", "fr", "hl", "hr", "head"]
-const NIAN_STRING_HEALTH := 150.0
-const NIAN_STRING_HEALTH_PER_FIGHTER := 0.55
+const NIAN_STRING_HEALTH := 200.0
+const NIAN_STRING_HEALTH_PER_FIGHTER := 0.33
 const NIAN_CUT_HEALTH := 0.05
 ## Damage it takes: NIAN_GUARD_MULT normally, NIAN_FLINCH_DAMAGE_MULT while it
 ## flinches (its opening).
