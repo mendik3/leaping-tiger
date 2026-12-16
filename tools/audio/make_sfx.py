@@ -4248,6 +4248,295 @@ BOSS_LEVEL_OFFSET_DB = {"octopus_tink": TINK_LEVEL_DB, "octopus_clash_ring": CLA
 JUNK_LOOPS = {"junk_crate_slide", "octopus_ink_bubble"}  # the Junk fight's loops
 
 
+# --- Lady Lung, the Pearl Dragon (Boss Rush) ------------------------------------------
+# A vain, playful cloud dragon: airy and glassy, never menacing. Wind and
+# whooshes for its body, glass and chimes for its Pearl and its moods, a soft
+# cloud for a floor. Pitched parts sit on D minor pentatonic. File names are
+# the sim's event names (docs/boss-pearl-dragon.md, "Sounds").
+
+GLASS_CHIME_PARTIALS = [(1.0, 1.0, 1.0), (2.76, 0.35, 0.45), (5.40, 0.12, 0.2)]  # a glass rod: ratio, level, decay scale
+LAUGH_NOTES = ("A6", "D7", "C7", "A6", "C7", "A6", "G6", "A6", "G6", "F6", "D6")  # "oh-ho-ho-ho-ho...", tumbling down
+LAUGH_GAP = 0.085           # s between the laugh's first "ha"s
+LAUGH_SLOWDOWN = 1.06       # each gap this much longer, so the giggle runs out of breath
+LAUGH_ECHOES = ((0.24, 0.42, 4500.0), (0.48, 0.2, 3000.0))  # (delay s, level, low-pass Hz): the clouds echo it
+LIFTOFF_RUN = ("D5", "D7")  # the scale shimmer climbs the pentatonic between these
+DEFEAT_RUN = ("D7", "D5")   # the wind chimes fall between these
+WINDUP_HOWL = (450.0, 2200.0)  # Hz: the dive Telegraph's howl climbs between these (a second band a fifth above)
+WINDUP_RISE_POWER = 0.8     # under 1, so the howl is up within 0.1 s instead of creeping in
+WINDUP_FLOOR = 0.25         # the howl starts at this fraction of its full level
+WINDUP_GONG_LEVEL = 0.32    # the gong swell under the howl (howl = 1)
+TAIL_SWEEP_PEAK = 0.32      # s: the whoosh is loudest here, mid-way through the sim's 0.6 s sweep
+GLITCH_TRIM_DB = -9.0       # dragon_pearl_glitch sits this far under the other dragon cues: a hint, not a cue
+
+
+def _glass_chime(freq: float, duration: float, tc: float, scoop: float = 0.0) -> np.ndarray:
+    """A small glass chime on `freq`, peak 1. With `scoop` (a fraction) it
+    slides up into the note in the first 15 ms, like a giggle's 'ha'."""
+    t = times(duration)
+    contour = 1.0 - scoop * np.exp(-t / 0.015)
+    out = np.zeros_like(t)
+    for ratio, level, tc_mult in GLASS_CHIME_PARTIALS:
+        out += level * osc(freq * ratio * contour, len(t), ratio) * decay(t, tc * tc_mult)
+    return _end_fade(_norm(out * np.clip(t / 0.002, 0, 1)))
+
+
+def _echo(x: np.ndarray, taps: tuple[tuple[float, float, float], ...]) -> np.ndarray:
+    """Add darker, quieter copies of `x` at each (delay s, level, low-pass Hz)."""
+    out = x.copy()
+    for delay, level, high in taps:
+        place(out, fft_band(x, high=high), delay, level)
+    return out
+
+
+def _wind(rng: np.random.Generator, duration: float, centre_pts: list[tuple[float, float]],
+          q: float, howl_hz: float = 5.0, howl_depth: float = 0.04) -> np.ndarray:
+    """Wind: noise through a resonant band following `centre_pts` (time s, Hz),
+    wavering at `howl_hz` like a gust round a corner, peak 1."""
+    n = int(round(duration * SR))
+    t = np.arange(n) / SR
+    centre = vx.curve(centre_pts, n, log=True) * (1 + howl_depth * np.sin(2 * np.pi * howl_hz * t))
+    return _norm(svf_bandpass(noise(rng, n), centre, q))
+
+
+def dragon_pearl_hit(rng: np.random.Generator) -> np.ndarray:
+    """The Pearl struck like a golf ball: a clean, hard 'tok' on glass (a
+    click and a short knock, a glassy ping on D6) and a chime on A6 left
+    ringing, with a sparkle on D7 as it flies."""
+    out = silence(0.6)
+    place(out, _norm(click(rng, 0.003, 2500.0, 12000.0)), 0.0, 0.8)
+    place(out, _slap(rng, 0.03, 1500.0, 6000.0, 0.006), 0.0, 0.7)  # the knock of the club face
+    place(out, body_thump(320.0, 160.0, 0.08, 0.015), 0.0, 0.35)    # a little weight behind it
+    place(out, _pearl(pitch("D6"), 0.3, 0.05), 0.0, 1.0)
+    place(out, _glass_chime(pitch("A6"), 0.55, 0.16), 0.004, 0.45)
+    place(out, _glass_chime(pitch("D7"), 0.35, 0.08), 0.045, 0.22)
+    return reverb(out, rng, 0.4, 0.08, wet=0.1, brightness=7000)
+
+
+def dragon_dive_windup(rng: np.random.Generator) -> np.ndarray:
+    """The dive's Telegraph: a wind howl rising (two resonant bands of wind
+    climbing from about 450 Hz to 2.2 kHz and 680 Hz to 3.3 kHz, wavering)
+    and a gong swelling up under it (a D4 gong played backwards), blooming
+    at 1.25 s. The howl leads and is there from the first tenth of a second,
+    so the warning reads at once; the gong is the weight under it."""
+    out = silence(1.5)
+    t = times(1.35)
+    low_band = _wind(rng, 1.35, [(0.0, WINDUP_HOWL[0]), (1.35, WINDUP_HOWL[1])], 7.0, 5.0, 0.05)
+    high_band = _wind(rng, 1.35, [(0.0, WINDUP_HOWL[0] * 1.5), (1.35, WINDUP_HOWL[1] * 1.5)], 9.0, 6.5, 0.04)
+    howl = low_band + 0.7 * high_band
+    air = fft_band(noise(rng, len(t)), 600.0, 5000.0)
+    rise = swell(t, 1.25, WINDUP_RISE_POWER, 0.06)
+    rise = (WINDUP_FLOOR + (1 - WINDUP_FLOOR) * rise) * np.clip(t / 0.02, 0, 1) * np.clip(rise * 50, 0, 1)
+    place(out, _end_fade(_norm(_norm(howl) + 0.25 * _norm(air)) * rise, 0.06), 0.0, 1.0)
+    place(out, _swish(rng, 0.2, 700.0, 2600.0, q=2.0, peak_at=0.3), 0.0, 0.4)  # a gust as it tips over into the dive
+    g = gong(pitch("D4"), 1.25)[::-1]
+    place(out, _norm(g) * np.clip(times(1.25) / 0.3, 0, 1), 0.0, WINDUP_GONG_LEVEL)
+    place(out, _norm(gong(pitch("D4"), 0.25)) * decay(times(0.25), 0.07), 1.25, WINDUP_GONG_LEVEL)  # the bloom
+    return out
+
+
+def dragon_dive(rng: np.random.Generator) -> np.ndarray:
+    """The dive: a rushing whoosh as the long body pours past, its band
+    falling from about 2.6 kHz to 400 Hz like a Doppler pass, the mane
+    fluttering in it, and the weight of it going by."""
+    out = silence(0.8)
+    t = times(0.75)
+    n = len(t)
+    centre = 400.0 + 2200.0 * np.exp(-t / 0.25)
+    rush = svf_bandpass(noise(rng, n), centre, 1.3)
+    hiss = fft_band(noise(rng, n), 3500.0, 9000.0)
+    flutter = 1 + 0.25 * np.sin(2 * np.pi * 18.0 * t) * swell(t, 0.3, 1.0, 0.2)  # the mane flapping
+    env = swell(t, 0.3, 1.6, 0.13)
+    place(out, _end_fade(_norm(_norm(rush) + 0.3 * _norm(hiss) * env ** 0.5) * env * flutter, 0.04), 0.0, 1.0)
+    place(out, body_thump(110.0, 55.0, 0.4, 0.1), 0.25, 0.35)
+    return out
+
+
+def _sulk(duration: float, pts: list[tuple[float, float]], rng: np.random.Generator) -> np.ndarray:
+    """A sulky groan played, not voiced: a bowed, nasal tone (like an erhu)
+    sagging along `pts` (time s, Hz) with a pouting vibrato, peak 1."""
+    n = int(round(duration * SR))
+    t = np.arange(n) / SR
+    vib = 1 + 0.012 * np.sin(2 * np.pi * 5.5 * t) * np.clip(t / (duration * 0.5), 0, 1)
+    f = vx.curve(pts, n, log=True) * vib
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = sum(np.sin(k * ph) / k for k in range(1, 10))
+    tone = svf_bandpass(tone, 750.0, 1.5) + 0.6 * svf_bandpass(tone, 1600.0, 2.5)  # the snakeskin body
+    tone += 0.04 * fft_band(noise(rng, n), 2000.0, 6000.0)  # bow hair
+    return _norm(tone * swell(t, duration * 0.3, 1.3, duration * 0.35))
+
+
+def dragon_crash(rng: np.random.Generator) -> np.ndarray:
+    """The crash: it overshoots and flops onto the clouds. A soft, muffled
+    thump (a cloud 'pfoomph': a low body and a puff of air squeezed out of
+    the cloud), a bright cymbal splash on top, then a sulky, sagging groan
+    (C5 up to D5, down to D4) as it lies there pouting. The puff and the
+    splash carry the hit on small speakers and in a busy fight; the low
+    thump alone would not."""
+    out = silence(1.7)
+    t = times(0.5)
+    thump = body_thump(130.0, 45.0, 0.5, 0.13)
+    puff = fft_band(noise(rng, len(t)), 150.0, 1400.0) * attack_decay(t, 0.012, 0.12)  # cloud, not floorboards
+    whump = svf_bandpass(noise(rng, len(t)), 2600.0 * np.exp(-t / 0.07) + 500.0, 1.2) * attack_decay(t, 0.008, 0.09)  # air squeezed out
+    place(out, _norm(thump), 0.0, 0.6)
+    place(out, _end_fade(_norm(puff), 0.05), 0.0, 0.6)
+    place(out, _end_fade(_norm(whump), 0.05), 0.0, 0.85)
+    place(out, _norm(click(rng, 0.006, 400.0, 2500.0)), 0.0, 0.3)
+    place(out, _norm(cymbal(rng, 1.0, 0.22, low=2200.0)), 0.015, 0.7)
+    groan = _sulk(0.95, [(0.0, pitch("C5")), (0.18, pitch("D5")), (0.6, pitch("A4")), (0.95, pitch("D4"))], rng)
+    place(out, _end_fade(groan, 0.05), 0.5, 0.6)
+    return reverb(out, rng, 0.6, 0.12, wet=0.12, brightness=5000)
+
+
+def dragon_liftoff(rng: np.random.Generator) -> np.ndarray:
+    """The lift-off Telegraph: a rippling shimmer of scales running up the
+    pentatonic from D5 to D7 (glass chimes, each a little sooner than the
+    last), a glittering ripple of scales and an airy whoosh rising with it."""
+    out = silence(1.5)
+    notes = pentatonic_run(*LIFTOFF_RUN)
+    at = 0.0
+    for i, f in enumerate(notes):
+        place(out, _glass_chime(f, 0.45, 0.12), at, 0.5 + 0.03 * i)
+        place(out, _glass_chime(f * 2, 0.2, 0.04), at + 0.03, 0.15)  # each scale catching the light
+        at += 0.1 * 0.93 ** i
+    t = times(1.2)
+    n = len(t)
+    ripple_hz = 14.0 + 16.0 * t / 1.2  # the ripple running from tail to head, ever faster
+    ripple = 0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(ripple_hz) / SR)
+    glitter = fft_band(noise(rng, n), 5000.0, 12000.0) * ripple * swell(t, 1.0, 1.2, 0.15)
+    place(out, _end_fade(_norm(glitter), 0.05), 0.0, 0.25)
+    whoosh = _wind(rng, 1.2, [(0.0, 400.0), (1.2, 2600.0)], 2.0, 3.0, 0.03) * swell(t, 1.05, 1.5, 0.12)
+    place(out, _end_fade(_norm(whoosh), 0.05), 0.0, 0.4)
+    return reverb(out, rng, 0.8, 0.2, wet=0.18, brightness=8000)
+
+
+def dragon_whisker_break(rng: np.random.Generator) -> np.ndarray:
+    """A whisker breaks: a sharp SNAP and a twangy, wobbling 'boing' of the
+    whisker whipping loose (A5 sagging to D5, jaw-harp bright), with a little
+    swish as it flies off. Cartoon, never painful."""
+    out = silence(0.55)
+    place(out, _norm(click(rng, 0.003, 2500.0, 12000.0)), 0.0, 1.0)
+    place(out, _slap(rng, 0.025, 1800.0, 9000.0, 0.005), 0.0, 0.8)
+    path = [(0.0, pitch("A5")), (0.08, pitch("A5") * 1.02), (0.45, pitch("D5"))]
+    twang = _spring(0.45, path, wobble=13.0, depth=0.05, harmonics=2.4)
+    place(out, twang, 0.004, 0.75)
+    buzz = _spring(0.3, [(at, f * 4) for at, f in path[:2]] + [(0.3, pitch("D5") * 4.4)], wobble=13.0, depth=0.05, harmonics=0.3)
+    place(out, buzz * decay(times(0.3), 0.07), 0.004, 0.3)  # the reed's buzz two octaves up, the 'tw' of the twang
+    place(out, _swish(rng, 0.14, 1500.0, 4800.0, q=2.5, peak_at=0.4), 0.03, 0.35)
+    return out
+
+
+def dragon_bolt(rng: np.random.Generator) -> np.ndarray:
+    """A Pearl bolt: a glassy orb launched with a soft 'pyoo' (an FM glass
+    tone darting up from D5 to A6), a pearl ping as it leaves the claw and an
+    airy whoosh receding after it."""
+    out = silence(0.55)
+    t = times(0.4)
+    n = len(t)
+    f = pitch("A6") + (pitch("D5") - pitch("A6")) * np.exp(-t / 0.04)
+    index = 1.4 * np.exp(-t / 0.08)
+    mod = osc(f * 2.01, n)
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR + index * mod) * attack_decay(t, 0.004, 0.11)
+    place(out, _end_fade(_norm(tone), 0.03), 0.0, 0.8)
+    place(out, _pearl(pitch("D7"), 0.25, 0.04), 0.0, 0.35)
+    place(out, _recede(rng, 0.45, 3800.0, 900.0, q=1.8, attack=0.02, tc=0.12), 0.02, 0.5)
+    return reverb(out, rng, 0.4, 0.1, wet=0.12, brightness=7000)
+
+
+def dragon_tail_sweep(rng: np.random.Generator) -> np.ndarray:
+    """The tail sweep: a long, airy whoosh as the tail drags round its arc
+    (a band swelling from 300 Hz up to about 2.4 kHz and back), the scales
+    whispering along it and a soft weight in the middle."""
+    out = silence(1.05)
+    t = times(0.95)
+    n = len(t)
+    arc = np.where(t < TAIL_SWEEP_PEAK, t / TAIL_SWEEP_PEAK, 1 + (t - TAIL_SWEEP_PEAK) / (0.95 - TAIL_SWEEP_PEAK)) / 2  # 0..1, 0.5 at the peak
+    centre = 300.0 + 2100.0 * np.sin(np.pi * np.clip(arc, 0, 1)) ** 1.4
+    body = svf_bandpass(noise(rng, n), centre, 1.6)
+    crest = svf_bandpass(noise(rng, n), centre * 1.8, 3.0)
+    scales = fft_band(noise(rng, n), 4000.0, 10000.0) * _rough(rng, n, 90.0)  # scales whispering past
+    env = swell(t, TAIL_SWEEP_PEAK, 1.0, 0.2)
+    mix = _norm(body) + 0.6 * _norm(crest) + 0.2 * _norm(scales)
+    place(out, _end_fade(_norm(mix) * env, 0.05), 0.0, 1.0)
+    place(out, body_thump(140.0, 80.0, 0.5, 0.15), TAIL_SWEEP_PEAK - 0.12, 0.25)
+    return out
+
+
+def dragon_laugh(rng: np.random.Generator) -> np.ndarray:
+    """Its laugh, played on chimes, not a voice: a giggling cascade of glass
+    'ha's tumbling down the pentatonic (A6 D7 C7 A6 ... D6), each scooping
+    up into its note with a lighter chime a step above, running out of
+    breath as it goes, echoed back off the clouds."""
+    out = silence(1.9)
+    run = pentatonic_run("D6", "D8")
+    at = 0.0
+    gap = LAUGH_GAP
+    for i, name in enumerate(LAUGH_NOTES):
+        f = pitch(name)
+        accent = 1.0 if i in (0, 1) else 0.8 * 0.96 ** i
+        place(out, _glass_chime(f, 0.3, 0.07, scoop=0.05), at, accent)
+        above = next(x for x in run if x > f * 1.01)
+        place(out, _glass_chime(above, 0.2, 0.04, scoop=0.05), at + 0.012, 0.35 * accent)
+        at += gap if i else gap * 2.2  # a little intake after the first "oh"
+        gap *= LAUGH_SLOWDOWN
+    place(out, _sparkle_dust(rng, 0.6, 0.15), 0.0, 0.06)
+    return reverb(_echo(out, LAUGH_ECHOES), rng, 0.7, 0.18, wet=0.15, brightness=8000)
+
+
+def dragon_pearl_glitch(rng: np.random.Generator) -> np.ndarray:
+    """The Pearl flickering with green glyphs (the AI's hint): a tiny
+    digital stutter, a pearl ping and two square blips chopped, repeated and
+    bit-crushed. Rendered quiet (GLITCH_TRIM_DB): felt more than heard."""
+    src = silence(0.24)
+    place(src, _pearl(pitch("D7"), 0.2, 0.04), 0.0, 0.8)
+    place(src, _beep(pitch("A6"), 0.05, rolloff=1.5), 0.04, 0.4)
+    place(src, _beep(pitch("D6"), 0.04, rolloff=1.5), 0.11, 0.3)
+    glitch = _crush(_stutter(rng, src, (6.0, 22.0)), bits=4, hold=5)
+    out = silence(0.3)
+    place(out, fft_band(glitch, 600.0, 9000.0), 0.0, 1.0)
+    return out
+
+
+def dragon_defeated(rng: np.random.Generator) -> np.ndarray:
+    """Defeated, it curls up and fades into cloud: soft wind chimes falling
+    down the pentatonic from D7 to D5, a pair now and then, slowing and
+    growing dimmer and grainier as they dissolve, over a breath of wind
+    that sighs away, and a last soft D5 and A5 left hanging."""
+    out = silence(3.3)
+    notes = pentatonic_run(DEFEAT_RUN[1], DEFEAT_RUN[0])[::-1]
+    at = 0.0
+    for i, f in enumerate(notes):
+        k = i / (len(notes) - 1)
+        chime = _glass_chime(f * rng.uniform(0.998, 1.002), 0.9, 0.3 - 0.1 * k)
+        chime = fft_band(chime, high=9000.0 - 6000.0 * k)  # dimmer as it fades away
+        chime *= 1 - 0.6 * k * _rough(rng, len(chime), 40.0)  # grainier: the cloud breaking it up
+        place(out, chime, at, 0.6 * (1 - 0.45 * k))
+        if rng.uniform() < 0.35:  # a neighbour knocked by the same gust
+            place(out, _glass_chime(notes[max(i - 1, 0)], 0.6, 0.2), at + rng.uniform(0.03, 0.07), 0.2)
+        at += 0.17 + 0.09 * k + rng.uniform(0.0, 0.05)
+    t = times(3.0)
+    breath = _wind(rng, 3.0, [(0.0, 1400.0), (1.2, 900.0), (3.0, 450.0)], 1.2, 0.7, 0.08)
+    place(out, _end_fade(breath * swell(t, 0.7, 1.2, 0.8), 0.2), 0.0, 0.3)
+    last = at + 0.15
+    place(out, _glass_chime(pitch("D5"), 3.3 - last, 0.45), last, 0.35)
+    place(out, _glass_chime(pitch("A5"), 3.3 - last - 0.08, 0.35), last + 0.08, 0.22)
+    return reverb(out, rng, 1.2, 0.35, wet=0.3, brightness=6000)
+
+
+DRAGON_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
+    "dragon_pearl_hit": (dragon_pearl_hit, 0.15),
+    "dragon_dive_windup": (dragon_dive_windup, 0.1),
+    "dragon_dive": (dragon_dive, 0.08),
+    "dragon_crash": (dragon_crash, 0.25),
+    "dragon_liftoff": (dragon_liftoff, 0.2),
+    "dragon_whisker_break": (dragon_whisker_break, 0.1),
+    "dragon_bolt": (dragon_bolt, 0.1),
+    "dragon_tail_sweep": (dragon_tail_sweep, 0.08),
+    "dragon_laugh": (dragon_laugh, 0.3),
+    "dragon_pearl_glitch": (dragon_pearl_glitch, 0.03),
+    "dragon_defeated": (dragon_defeated, 0.5),
+}
+
+
 EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "projectile_panda": (projectile_panda, 0.035),
     "projectile_bear": (projectile_bear, 0.035),
@@ -4314,6 +4603,7 @@ EFFECTS.update(COMBO_EFFECTS)
 EFFECTS.update(AI_EFFECTS)
 EFFECTS.update(UNICORN_EFFECTS)
 EFFECTS.update(OCTOPUS_EFFECTS)
+EFFECTS.update(DRAGON_EFFECTS)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
 for _i in range(HIT_NOTE_COUNT):
@@ -4349,15 +4639,17 @@ def soft_limit(x: np.ndarray, ceiling: float, knee: float) -> np.ndarray:
     return y
 
 
-# The Bosses' cues (the Giant AI's `ai_*`, the Giant Octopus's `octopus_*`)
+# The Bosses' cues (the Giant AI's `ai_*`, the Giant Octopus's `octopus_*`, the Pearl Dragon's `dragon_*`)
 # are matched by loudness too, so they sit together and the client sets their
 # levels by role: each is scaled so its loudest 0.3 s
 # measures AI_LOUDNESS_DB (the same weighting as above), then soft-limited at
 # the ceiling, with at most AI_MAX_LIMIT_DB of limiting (a cue too peaky for
 # that, a crack or a click, lands a little under the target instead).
+# BOSS_TRIM_DB moves a cue off that target on purpose.
 AI_LOUDNESS_DB = -16.0
 AI_MAX_LIMIT_DB = 4.0
-BOSS_PREFIXES = ("ai_", "octopus_", "junk_")  # junk_: the Octopus's ship life
+BOSS_PREFIXES = ("ai_", "octopus_", "junk_", "dragon_")  # junk_: the Octopus's ship life
+BOSS_TRIM_DB = {"dragon_pearl_glitch": GLITCH_TRIM_DB}
 
 
 def window_loudness_db(x: np.ndarray, window: float = LOUDNESS_WINDOW) -> float:
@@ -4383,6 +4675,7 @@ def render(name: str) -> np.ndarray:
         target = AI_LOUDNESS_DB + BOSS_LEVEL_OFFSET_DB.get(name, 0.0)
         gain = min(10 ** ((target - window_loudness_db(x if x.ndim == 1 else x.mean(axis=1))) / 20),
                    ceiling / np.max(np.abs(x)) * 10 ** (AI_MAX_LIMIT_DB / 20))
+        gain *= 10 ** (BOSS_TRIM_DB.get(name, 0.0) / 20)
         return soft_limit(x * gain, ceiling, LIMIT_KNEE)
     if name.startswith(LEVELLED_PREFIXES):
         x *= 10 ** ((LEVELLED_LOUDNESS_DB - loudness_db(x)) / 20)
