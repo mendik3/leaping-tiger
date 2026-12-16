@@ -13,10 +13,11 @@ extends BossView
 ## Its model, assets/bosses/nian.glb (nodes leg_fl, leg_fr, leg_hl, leg_hr,
 ## head, each with a string attach point string_fl .. string_head; clips Idle,
 ## Swipe_L, Swipe_R, Stomp_L, Stomp_R, HornCharge, Dance, Flinch, Rage,
-## Collapse), is used when it loads, at game size with its origin on the
-## floor under its middle and its front -Z; until then a code model with the
-## same nodes stands in. A cut limb hangs limp (turned on its node after the
-## clip). The paper screen is the arena view's node "PaperScreen" (see
+## Collapse; HornRun and Cower if it has them), is used when it loads, at game
+## size with its origin on the floor under its middle and its front -Z; until
+## then a code model with the same nodes stands in. A cut limb plays the
+## model's LimbCut_<limb> then LimbLimp_<limb> over the main clip, or without
+## them hangs limp (turned on its node after the clip). The paper screen is the arena view's node "PaperScreen" (see
 ## arena_views/puppet_stage.gd); without one it puts up its own. Its sounds
 ## are by event (Rules: the spec's sound table), an older sound standing in
 ## while one is missing.
@@ -26,7 +27,15 @@ const LIMB_NODES: Array[String] = ["leg_fl", "leg_fr", "leg_hl", "leg_hr", "head
 const ATTACH_NODES: Array[String] = ["string_fl", "string_fr", "string_hl", "string_hr", "string_head"]
 ## The clip for each NianBoss.Act ("" plays its move's clip).
 const NIAN_CLIPS := ["Idle", "Idle", "", "", "", "", "", "Idle", "Flinch", "Rage", "Collapse"]
-const NIAN_LOOPS := ["Idle", "Dance", "Flinch"]
+const NIAN_LOOPS := ["Idle", "Dance", "HornRun", "Cower"]
+## The model's clip run while it is yanked along the lane (HornCharge, the
+## wind-up, stands in), and the one it cowers in after its Flinch jump.
+const RUN_CLIP := "HornRun"
+const COWER_CLIP := "Cower"
+## Per-limb overlays (keying only that limb's nodes): the one-shot flop as
+## its string is cut, then the looping dangle; played over the main clip.
+const CUT_CLIP := "LimbCut_%s"
+const LIMP_CLIP := "LimbLimp_%s"
 const CABLE_COL := Color("3dff8c")
 const CABLE_TAUT := Color("c8ffe0")
 ## How high the cables run into the sky (m above the arena).
@@ -80,6 +89,10 @@ var _eye_lid: Array[MeshInstance3D] = []
 var _rattle := 0.0                   ## seconds of a flinch's rattle left
 var _limp := PackedFloat32Array()    ## how limp each limb hangs now (0..1, eased)
 var _code_body: Node3D = null
+## Seconds since each limb's string was seen cut (the .glb's overlays), -1: on.
+var _cut_age := PackedFloat32Array()
+## The flinch clip has run through (Cower follows).
+var _flinch_age := 0.0
 
 
 func _build() -> void:
@@ -126,6 +139,7 @@ func _build() -> void:
 		_cables.append(c)
 		_cut.append(0)
 		_limp.append(0.0)
+		_cut_age.append(-1.0)
 
 
 static func _vertex_mat() -> StandardMaterial3D:
@@ -286,7 +300,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	var hp: PackedFloat32Array = s[13]
 	for k in NianBoss.STRINGS:
 		var gone := k < hp.size() and hp[k] <= 0.0
-		_limp[k] = move_toward(_limp[k], 1.0 if gone or act == NianBoss.Act.DEFEATED else 0.0, delta * 3.0)
+		_limp[k] = move_toward(_limp[k], 1.0 if gone or (act == NianBoss.Act.DEFEATED and not _glb) else 0.0, delta * 3.0)
 		if gone and _cut[k] == 0:
 			_drop_cable(k)
 	if _glb:
@@ -312,6 +326,15 @@ func _play_glb(act: int, mv: int, k: int, delta: float) -> void:
 	var clip: String = NIAN_CLIPS[clampi(act, 0, NIAN_CLIPS.size() - 1)]
 	if clip == "":
 		clip = _move_clip(mv, k)
+	if act == NianBoss.Act.CHARGE and _anim.has_animation(RUN_CLIP):
+		clip = RUN_CLIP
+	if act == NianBoss.Act.FLINCH:
+		_flinch_age += delta
+		if _anim.has_animation(COWER_CLIP) and _anim.has_animation("Flinch") \
+				and _flinch_age >= _anim.get_animation("Flinch").length:
+			clip = COWER_CLIP
+	else:
+		_flinch_age = 0.0
 	if not _anim.has_animation(clip):
 		clip = "Idle"
 	if clip != _clip:
@@ -321,6 +344,47 @@ func _play_glb(act: int, mv: int, k: int, delta: float) -> void:
 	for n in NianBoss.STRINGS:
 		if _limbs[n] != null:
 			_limb_rest[n] = _limbs[n].basis  # the clip's pose this frame, before it goes limp
+	_overlay_limbs(act, delta)
+
+
+## A cut limb plays its own overlay over the main clip (LimbCut_<limb>, then
+## LimbLimp_<limb> looping), sampled straight onto its nodes; true for each
+## limb it handled (the code flop is left for the others).
+func _overlay_limbs(act: int, delta: float) -> void:
+	var root := _anim.get_node_or_null(_anim.root_node)
+	for k in NianBoss.STRINGS:
+		if _cut[k] == 0 or act == NianBoss.Act.DEFEATED:
+			continue
+		_cut_age[k] = maxf(_cut_age[k], 0.0) + delta
+		var part := String(Rules.NIAN_STRINGS[k])
+		var cut := CUT_CLIP % part
+		var limp := LIMP_CLIP % part
+		var anim: Animation = null
+		var time := _cut_age[k]
+		if _anim.has_animation(cut) and time < _anim.get_animation(cut).length:
+			anim = _anim.get_animation(cut)
+		elif _anim.has_animation(limp):
+			anim = _anim.get_animation(limp)
+			if _anim.has_animation(cut):
+				time -= _anim.get_animation(cut).length
+			time = fposmod(time, maxf(anim.length, 0.01))
+		if anim == null or root == null:
+			continue
+		_limp[k] = 0.0  # the clip flops it: no code flop on top
+		for t in anim.get_track_count():
+			var path := anim.track_get_path(t)
+			var node := root.get_node_or_null(NodePath(String(path).get_slice(":", 0))) as Node3D
+			if node == null:
+				continue
+			match anim.track_get_type(t):
+				Animation.TYPE_POSITION_3D:
+					node.position = anim.position_track_interpolate(t, time)
+				Animation.TYPE_ROTATION_3D:
+					node.quaternion = anim.rotation_track_interpolate(t, time)
+				Animation.TYPE_SCALE_3D:
+					node.scale = anim.scale_track_interpolate(t, time)
+		if _limbs[k] != null:
+			_limb_rest[k] = _limbs[k].basis
 
 
 static func _move_clip(mv: int, k: int) -> String:

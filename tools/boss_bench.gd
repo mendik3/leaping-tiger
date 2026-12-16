@@ -6,10 +6,10 @@ extends SceneTree
 const ANIMALS: Array[String] = ["tiger", "panda", "crane", "rabbit"]
 func _init() -> void:
 	for boss_id: String in (OS.get_environment("BOSSES").split(",") if OS.get_environment("BOSSES") != "" else PackedStringArray(Rules.BOSS_ORDER)):
-		for team: int in [2, 4]:
+		for team: int in (Array(OS.get_environment("TEAMS").split(",")).map(func(s: String) -> int: return int(s)) if OS.get_environment("TEAMS") != "" else [2, 4]):
 			var wins := 0
 			var lines: Array[String] = []
-			for run: int in 4:
+			for run: int in (int(OS.get_environment("RUNS")) if OS.get_environment("RUNS") != "" else 4):
 				var m := MatchSim.new()
 				var entries: Array[Dictionary] = []
 				for k in team:
@@ -51,7 +51,7 @@ func _init() -> void:
 				lines.append("%s %5.0fs ringouts %2d smashes %2d boss %3.0f%%" % ["WIN " if won else ("LOSS" if m.finished else "TIME"),
 					ticks * Rules.DT, ringouts, smashes, 100.0 * b.health / b.max_health]
 					+ (" strings %d golfs %2d bursts %2d flinches %2d" % [(b as NianBoss).strings_left(), golfs, bursts, flinches] if b is NianBoss else ""))
-			print("%s, %d bots: team won %d/4" % [boss_id, team, wins])
+			print("%s, %d bots: team won %d/%d" % [boss_id, team, wins, lines.size()])
 			for l in lines:
 				print("    " + l)
 	quit()

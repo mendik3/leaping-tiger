@@ -2080,7 +2080,7 @@ const NIAN_SWIPE_REACH := 6.5
 const NIAN_SWIPE_HALF_ARC_DEG := 55.0
 const NIAN_SWIPE_AIM_MAX_DEG := 70.0
 const NIAN_SWIPE_OUT := 0.5
-const NIAN_SWIPE_KNOCK := 16.0
+const NIAN_SWIPE_KNOCK := 14.0
 const NIAN_SWIPE_DRAIN := 25.0
 const NIAN_SWIPE_LIFT := 0.3
 const NIAN_SWIPE_TIME := 0.5
@@ -2124,7 +2124,7 @@ const NIAN_CHARGE_CHANCE := 0.55
 const NIAN_DANCE_TIME := 2.4
 const NIAN_DANCE_SWEEPS := 3
 const NIAN_DANCE_REACH := 5.0
-const NIAN_DANCE_KNOCK := 10.0
+const NIAN_DANCE_KNOCK := 9.0
 const NIAN_DANCE_DRAIN := 15.0
 const NIAN_DANCE_LIFT := 0.35
 const NIAN_DANCE_LIMP_MULT := 0.5
@@ -2201,6 +2201,10 @@ const NIAN_BOT_LANE_CLEAR := 0.8
 const NIAN_BOT_RING_LEAD := 0.12
 ## Bots keep this far inside the rim (or the line it is crumbling to).
 const NIAN_BOT_RIM_MARGIN := 2.0
+## A bot stops pressing on (no more Combo hits, no Signature) while what the
+## shadow shows is coming would reach it, or while it strikes within
+## NIAN_BOT_COMMIT s, so it is free to step out in time.
+const NIAN_BOT_COMMIT := 0.8
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its

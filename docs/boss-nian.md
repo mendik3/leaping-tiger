@@ -60,6 +60,7 @@ As built on branch `arena-puppet_stage` (`scripts/shared/hazards/puppet_stage.gd
 - Clips: `Idle` (dangling, swaying), `Swipe_L`, `Swipe_R`, `Stomp_L`, `Stomp_R`, `HornCharge`, `Dance`, `Flinch`, `LimbLimp_<limb>` (or an additive flop per limb), `Rage`, `Collapse`.
 - Arena pieces in `assets/arenas/puppet_stage/`: the stage, the paper screen frame, a firecracker bundle Prop, and the green eye.
 - Readable from the top-down camera: the green strings must read clearly against the night sky and the stage.
+- As built (`NianBossView`): a horn charge plays `HornRun` while it runs (else `HornCharge`), a flinch plays `Flinch` then `Cower` if the model has it, and a cut limb plays `LimbCut_<limb>` then `LimbLimp_<limb>` (looping) sampled onto that limb's nodes over the main clip; without those clips, or without the `.glb`, the code model and a code flop stand in.
 
 ## Sounds (`sound-effects-master`)
 
@@ -89,3 +90,5 @@ The Boss's side of the interface (as built on `boss-nian`, matching `arena-puppe
 ## Bots
 
 Bots should golf firecrackers at the Nian, hit strings when near a limb, and back off from a dance.
+
+As built: even-slot bots golf, the rest strike the nearest string not about to strike; all step out of what the shadow shows, and stop pressing Combo hits or a Signature while a told move would reach them or lands within `NIAN_BOT_COMMIT` s nearby. Bench (`BOSSES=nian TEAMS=1,2,4 RUNS=8 tools/boss_bench.gd`, 2026-12-17): four bots win 5/8 in 175–310 s, two bots 2/8, one bot 0/8.

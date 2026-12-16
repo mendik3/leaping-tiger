@@ -751,6 +751,23 @@ func _nian_plan(me: Fighter, sim: RoundSim, n: NianBoss, f: InputFrame, p: Vecto
 		return
 	var at := _nian_strike_spot(n, p)
 	think(me, [{"pos": Vector3(at.x, 0.0, at.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+	if _nian_hold_off(me, p, r, n):
+		# Something is coming its way: no Combo or Signature to be caught in.
+		f.swing = false
+		f.signature = false
+
+
+## Whether a bot should not commit to an attack now: what the Nian's shadow
+## shows (or its dance, or a marked lash) would reach it, or the Nian strikes
+## within NIAN_BOT_COMMIT s anywhere near it.
+func _nian_hold_off(me: Fighter, p: Vector2, r: float, n: NianBoss) -> bool:
+	if n.is_stunned():
+		return false
+	if _nian_dodge(me, p, r, n, InputFrame.new()):
+		return true
+	var telling := n.act == NianBoss.Act.TELL or n.act == NianBoss.Act.POSE
+	return telling and float(n.shadow_ticks) * Rules.DT < Rules.NIAN_BOT_COMMIT \
+		and n.body_distance(p) < Rules.NIAN_DANCE_REACH + r
 
 
 ## Whether this bot golfs firecrackers: the even slots among the fighters in
