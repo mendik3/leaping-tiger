@@ -170,7 +170,7 @@ func step(inputs: Dictionary) -> void:
 			for id in fighters:
 				(fighters[id] as Fighter).balance = 0.0
 		if hazard.holds_play():
-			hazard.round_step(self)  # Gong Golf's kickoff: everyone stands still
+			hazard.round_step(self)  # Gongball's kickoff: everyone stands still
 			return
 
 	var idle := InputFrame.new()
@@ -191,6 +191,8 @@ func step(inputs: Dictionary) -> void:
 		var f: Fighter = fighters[id]
 		if f.is_in():
 			f.pos = hazard.resolve_solid(f.pos, f.stat("radius"))
+	if boss != null and phase == Phase.FIGHT:
+		boss.before_strikes(self)
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
@@ -212,7 +214,7 @@ func step(inputs: Dictionary) -> void:
 		return
 	hazard.round_step(self)
 	if phase != Phase.FIGHT:
-		return  # the clock or a Golden gong ended Gong Golf
+		return  # the clock or a Golden gong ended Gongball
 	twists.round_step(self)
 	_record_ringouts()
 	_respawn_due()
@@ -450,7 +452,9 @@ func _swing(f: Fighter) -> void:
 			continue
 		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
 			continue
-		if dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > half_arc:
+		# A spin skips the arc test: straight behind measures a hair over 180°
+		# in float32, which would let a fighter there slip the spin.
+		if not spin and dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > half_arc:
 			continue
 		if hazard.blocks_swing(f.pos, o.pos):
 			continue
@@ -1765,7 +1769,7 @@ func _respawn_due() -> void:
 ## Puts fighter id back in the Round as it started it: a fresh Fighter of the
 ## same animal on its spawn spot, facing the middle, at full Balance, with
 ## every hold another fighter's move had on it let go. announce: send the
-## "respawn" event (not for Gong Golf's kickoff line-up).
+## "respawn" event (not for Gongball's kickoff line-up).
 func respawn(id: int, spawn_override := Vector3.INF, announce := true) -> void:
 	var old: Fighter = fighters.get(id)
 	if old == null:
@@ -1882,7 +1886,7 @@ func _check_boss_end() -> void:
 	events.append({"t": "boss_win", "boss": boss.kind})
 
 
-## Gong Golf is won: by the team ahead when the clock runs out, or by a
+## Gongball is won: by the team ahead when the clock runs out, or by a
 ## Golden gong goal.
 func win_gong(team: int) -> void:
 	if phase != Phase.FIGHT or not hazard is GongGolf:

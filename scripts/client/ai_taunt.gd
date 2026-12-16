@@ -9,7 +9,9 @@ extends Control
 ##
 ## The voice hook: as a Taunt starts, the sound "ai_taunt_<moment or
 ## animal>_<n>" (n from 1) plays on the Voice bus if it exists
-## (assets/audio/voice/), as AiSpeech does for "ai_speech_<n>".
+## (assets/audio/voice/), as AiSpeech does for "ai_speech_<n>". While
+## another voice line is still being spoken, a new Taunt is let go, words
+## and all, rather than talking over it (Sfx.play_voice_line()).
 
 const W := 740.0
 const H := 42.0
@@ -33,17 +35,17 @@ func _ready() -> void:
 ## Starts typing Taunt line n of moment m (Rules.ai_taunt_text), about a
 ## fighter of `animal`, with `pool` team Stocks left.
 func say(m: String, n: int, animal: String, pool: int) -> void:
-	var text := Rules.ai_taunt_text(m, n, animal, pool)
+	var text := _line(m, n, animal, pool)
 	if text == "":
 		return
+	var clip := _voice(m, n)
+	if sfx != null and sfx.has(clip) and not sfx.play_voice_line(clip):
+		return  # still speaking: this one is let go
 	_text = text
 	_age = 0.0
 	_typed = 0
-	_life = float(text.length()) / Rules.AI_TAUNT_CPS + Rules.AI_TAUNT_SHOW
+	_life = float(text.length()) / _cps() + _show()
 	visible = true
-	var clip := "ai_taunt_%s_%d" % [m, n + 1]
-	if sfx != null and sfx.has(clip):
-		sfx.play(clip)
 	_place()
 	queue_redraw()
 
@@ -63,7 +65,7 @@ func _process(delta: float) -> void:
 		return
 	var typed := _shown()
 	if typed < _text.length():
-		AiSfx.typing(sfx, "typing_taunt", typed / 3 > _typed / 3)
+		_typing(typed)
 	_typed = typed
 	modulate.a = clampf((_life - _age) / FADE, 0.0, 1.0) * clampf(_age / 0.12, 0.0, 1.0)
 	_place()
@@ -71,7 +73,32 @@ func _process(delta: float) -> void:
 
 
 func _shown() -> int:
-	return clampi(int(_age * Rules.AI_TAUNT_CPS), 0, _text.length())
+	return clampi(int(_age * _cps()), 0, _text.length())
+
+
+# --- What a Boss's own strip changes (OctopusTaunt) ---------------------------
+
+## The text of line n of moment m.
+func _line(m: String, n: int, animal: String, pool: int) -> String:
+	return Rules.ai_taunt_text(m, n, animal, pool)
+
+
+## Its voice clip's name ("" for none).
+func _voice(m: String, n: int) -> String:
+	return "ai_taunt_%s_%d" % [m, n + 1]
+
+
+func _cps() -> float:
+	return Rules.AI_TAUNT_CPS
+
+
+func _show() -> float:
+	return Rules.AI_TAUNT_SHOW
+
+
+## A character typed (the terminal's keys).
+func _typing(typed: int) -> void:
+	AiSfx.typing(sfx, "typing_taunt", typed / 3 > _typed / 3)
 
 
 func _place() -> void:

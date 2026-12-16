@@ -35,7 +35,7 @@ const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close 
 const COMBO_CHANCE := 0.06     ## per tick, with an opponent within its Combo's first reach: tap out a Combo
 const COMBO_TAP_EVERY := 4     ## ticks between its Combo taps (held 2 of them)
 const COMBO_TAPS_TIME := 1.6   ## seconds it keeps tapping at most
-const GONG_SCRAP_RANGE := 3.0  ## Gong Golf: a bot not going for the ball scraps with an opponent this close
+const GONG_SCRAP_RANGE := 3.0  ## Gongball: a bot not going for the ball scraps with an opponent this close
 const GONG_GUARD_SHARE := 0.35 ## else guards this share of the way from its own gong to the ball
 const GONG_SIDELINE_MARGIN := 1.2  ## and keeps this far inside the sidelines
 const GONG_SHOT_ANGLE := 1.75  ## swings at the ball in reach if the gong is within this angle (rad) of it
@@ -78,6 +78,13 @@ var _shot_plans: Dictionary = {}
 var _octo_swing: int = -1
 var _octo_clash: bool = false
 var _octo_err: float = 0.0
+## The barrel (its serial) and tee shot (the octopus's move number) this bot
+## last planned for, and whether it golfs it
+## back; whether it pressed Swing last tick (each tap a fresh press).
+var _octo_barrel: int = -1
+var _octo_tee: int = -1
+var _octo_golf: bool = false
+var _octo_tapped: bool = false
 ## How far off a bot's Club clash timing is (a spread in s; skill: lower is
 ## better). Rules.OCTOPUS_BOT_CLASH_ERROR by default.
 var clash_error: float = Rules.OCTOPUS_BOT_CLASH_ERROR
@@ -455,6 +462,10 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 	var free := me.state == Fighter.State.NORMAL or me.state == Fighter.State.CHARGING
 	var coming := not o.swings.is_empty() \
 		and (o.act == OctopusBoss.Act.PRACTICE or (o.act == OctopusBoss.Act.SWING and not o.landed))
+	if free and _octo_barrels(me, o, f):
+		return
+	if free and _octo_dodge_ink(me, o, f):
+		return
 	if coming and free:
 		if _octo_swing != o.swing_no:
 			_octo_swing = o.swing_no
@@ -470,7 +481,7 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 			f.move = out
 			f.aim = out
 			if o.swing_clock() > -Rules.OCTOPUS_BOT_DODGE_LEAD and me.dodge_cooldown <= 0.0 and me.state == Fighter.State.NORMAL:
-				f.dodge = true
+				f.dodge = _octo_safe_roll(p, out, o.rim)
 			return
 	if free and not o.is_stunned() and (o.act == OctopusBoss.Act.HEAVE_WINDUP or o.heave_left > 0.0):
 		# Hold the deck: spread out on the high side.
@@ -480,10 +491,146 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 		f.move = to.normalized() if to.length() > Rules.OCTOPUS_BOT_ARRIVE else Vector2.ZERO
 		f.aim = -o.heave_dir
 		return
+	if free and not o.is_stunned() and _octo_chase_crab(me, sim, o, f):
+		return
 	var at := _octo_strike_spot(o, p)
 	think(me, [{"pos": Vector3(at.x, 0.0, at.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
 	if free and f.move != Vector2.ZERO and o.in_ink(p + f.move * 0.5, r * Rules.OCTOPUS_INK_FOOT):
 		f.move = Vector2(-f.move.y, f.move.x)  # round the rough, not through it
+
+
+## A tap of Swing: pressed one tick, released the next (a Combo's first hit,
+## which knocks crabs and barrels as a Swing does).
+func _octo_tap(f: InputFrame) -> void:
+	f.swing = not _octo_tapped
+	_octo_tapped = f.swing
+
+
+## Caddy crabs: the team's nearest fighter in play goes for each crab, from
+## its deck side (so the hit sends it over the rail), and taps it.
+func _octo_chase_crab(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -> bool:
+	var p := Vector2(me.pos.x, me.pos.z)
+	var best := -1
+	var best_d := Rules.OCTOPUS_BOT_CRAB_RANGE
+	for i in Rules.OCTOPUS_CRAB_MAX:
+		if o.crab_state[i] != OctopusBoss.Crab.RUN and o.crab_state[i] != OctopusBoss.Crab.DAZED:
+			continue
+		var c := o.crab_pos[i]
+		var d := p.distance_to(c)
+		if d >= best_d:
+			continue
+		var nearest := true
+		for id: int in sim.fighters:
+			var other: Fighter = sim.fighters[id]
+			if id != me.id and other.is_in() and Vector2(other.pos.x, other.pos.z).distance_to(c) < d - 0.01:
+				nearest = false
+				break
+		if nearest:
+			best = i
+			best_d = d
+	if best < 0:
+		_octo_tapped = false
+		return false
+	var c := o.crab_pos[best] + o.crab_vel[best] * Rules.OCTOPUS_BOT_CRAB_LEAD
+	var spot := c - c.normalized() * Rules.OCTOPUS_BOT_CRAB_STAND
+	var to := spot - p
+	f.aim = (c - p).normalized() if c.distance_to(p) > 0.05 else c.normalized()
+	f.move = to.normalized() if to.length() > 0.3 else Vector2.ZERO
+	if c.distance_to(p) < me.stat("reach") + Rules.OCTOPUS_CRAB_RADIUS - Rules.OCTOPUS_BOT_CRAB_REACH_PAD:
+		_octo_tap(f)
+	else:
+		_octo_tapped = false
+	return true
+
+
+## Barrels on the tee or rolling at this bot: once per barrel it decides to
+## golf it back (face it and tap Swing as it comes into reach) or to step out
+## of its lane (rolling aside at the last moment). True if it is busy so.
+func _octo_barrels(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
+	var p := Vector2(me.pos.x, me.pos.z)
+	var r := me.stat("radius")
+	# Teed up: lanes from the tee.
+	if o.act == OctopusBoss.Act.TEE:
+		for d: Vector2 in o.tee_dirs:
+			var rel := p - o.tee_at
+			var across := rel.dot(Vector2(-d.y, d.x))
+			if rel.dot(d) > 0.0 and absf(across) < Rules.OCTOPUS_BARREL_RADIUS + r + Rules.OCTOPUS_BOT_BARREL_LANE:
+				if _octo_tee != o.moves:
+					_octo_tee = o.moves
+					_octo_golf = _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
+				if _octo_golf:
+					f.aim = -d
+					f.move = Vector2.ZERO
+				else:
+					var side := _octo_aside(p, Vector2(-d.y, d.x) * (1.0 if across >= 0.0 else -1.0), o.rim)
+					f.move = side
+					f.aim = side
+				return true
+		return false
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		if o.barrel_state[i] != OctopusBoss.Barrel.DRIVEN:
+			continue
+		var bp := o.barrel_pos[i]
+		var v := o.barrel_vel[i]
+		var d := v.normalized() if v.length() > 0.01 else Vector2.ZERO
+		var rel := p - bp
+		var ahead := rel.dot(d)
+		var across := rel.dot(Vector2(-d.y, d.x))
+		if ahead < -Rules.OCTOPUS_BOT_BARREL_BEHIND or absf(across) > Rules.OCTOPUS_BARREL_RADIUS + r + Rules.OCTOPUS_BOT_BARREL_LANE:
+			continue
+		if _octo_barrel != o.barrel_serial[i]:
+			# Planned on the tee (this tee shot's), or decided now.
+			_octo_barrel = o.barrel_serial[i]
+			if _octo_tee != o.moves:
+				_octo_golf = _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
+			_octo_tee = o.moves
+		if _octo_golf:
+			f.aim = -d
+			f.move = Vector2.ZERO
+			if ahead < Rules.OCTOPUS_BOT_GOLF_AT + me.stat("reach") * 0.5:
+				_octo_tap(f)
+			return true
+		var side := _octo_aside(p, Vector2(-d.y, d.x) * (1.0 if across >= 0.0 else -1.0), o.rim)
+		f.move = side
+		f.aim = side
+		if ahead < v.length() * Rules.OCTOPUS_BOT_BARREL_DODGE_LEAD + Rules.OCTOPUS_BOT_BARREL_DODGE_AT and me.dodge_cooldown <= 0.0 and me.state == Fighter.State.NORMAL:
+			f.dodge = _octo_safe_roll(p, side, o.rim)
+		return true
+	return false
+
+
+## The ink about to squirt down a lane: step out of it.
+func _octo_dodge_ink(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
+	if o.act != OctopusBoss.Act.INK_WINDUP:
+		return false
+	var p := Vector2(me.pos.x, me.pos.z)
+	var q := Geometry2D.get_closest_point_to_segment(p, o.ink_from, o.ink_to)
+	var gap := p.distance_to(q)
+	if gap > Rules.OCTOPUS_INK_HALF_WIDTH + me.stat("radius") + Rules.OCTOPUS_BOT_INK_CLEAR:
+		return false
+	var lane := (o.ink_to - o.ink_from).normalized()
+	var side := Vector2(-lane.y, lane.x)
+	if side.dot(p - q) < 0.0:
+		side = -side
+	side = _octo_aside(p, side, o.rim)
+	f.move = side
+	f.aim = side
+	if o.act_len - o.act_time < Rules.OCTOPUS_BOT_DODGE_LEAD + 0.1 and me.dodge_cooldown <= 0.0 \
+			and me.state == Fighter.State.NORMAL and gap < Rules.OCTOPUS_INK_HALF_WIDTH + me.stat("radius"):
+		f.dodge = _octo_safe_roll(p, side, o.rim)
+	return true
+
+
+## A step aside out of a lane: the other way if this one heads for the rail.
+static func _octo_aside(p: Vector2, side: Vector2, rim: float) -> Vector2:
+	if p.length() > rim - Rules.OCTOPUS_BOT_RAIL_KEEP and side.dot(p) > 0.0:
+		return -side
+	return side
+
+
+## Whether a Dodge along dir from p ends still on the deck, clear of the rail.
+static func _octo_safe_roll(p: Vector2, dir: Vector2, rim: float) -> bool:
+	return (p + dir * Rules.DODGE_SPEED * Rules.DODGE_TIME).length() < rim - Rules.OCTOPUS_BOT_RAIL_KEEP * 0.5
 
 
 ## Where to strike the octopus from p: its head while Stunned, else the
@@ -1216,7 +1363,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	f.aim = shot
 
 
-## Gong Golf: the teammate nearest the ball goes for it, approaching from the
+## Gongball: the teammate nearest the ball goes for it, approaching from the
 ## side that gives a shot at the other gong. The others scrap with an opponent
 ## close by, or else guard the way from the ball to their own gong. Everyone
 ## keeps off the sidelines.

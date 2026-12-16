@@ -14,7 +14,7 @@ rung out (by a fresh hit, worn down, Smashed, or on their own), knockback
 taken, and how each Signature lands. Seeded: the same seed and rules give the
 same numbers. --save writes the summary; --compare prints win-rate deltas
 against a summary saved before a rules change.
---golf adds both teams for each 1v1 pairing on the Gong Golf pitch.
+--golf adds both teams for each 1v1 pairing on the Gongball pitch.
 """
 import argparse
 import json
@@ -154,7 +154,7 @@ def main():
     ap.add_argument("--reps", type=int, default=3, help="1v1 rounds per pair, per arena, per spawn side")
     ap.add_argument("--ffa", type=int, default=600, help="four-fighter free-for-all rounds (0: none)")
     ap.add_argument("--stocks", type=int, default=3, choices=range(1, 10), help="Stocks per fighter per round")
-    ap.add_argument("--golf", type=int, default=0, help="Gong Golf rounds per pair, per team")
+    ap.add_argument("--golf", type=int, default=0, help="Gongball rounds per pair, per team")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--twists", action="store_true", help="Twists on (off by default, for less noise)")
@@ -218,7 +218,7 @@ def main():
         goals = [r for r in golf if not r["draw"]]
         red_goals = sum(r["fighters"][0]["won"] for r in goals)
         avg = sum(r["length"] for r in golf) / len(golf)
-        print(f"\nGong Golf: {len(golf)} rounds, {len(goals)} goals, average {avg:.1f} s, "
+        print(f"\nGongball: {len(golf)} rounds, {len(goals)} goals, average {avg:.1f} s, "
               f"{sum(r['ball_hits'] for r in golf)} ball hits")
         print(f"  Red scored {red_goals}, Jade scored {len(goals) - red_goals}")
         print("  Bot scoring share by fighter (timed-out rounds count as draws)")

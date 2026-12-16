@@ -1,5 +1,5 @@
 extends RefCounted
-## Boss Rush's ladder (ADR 0017): the Bosses of Rules.BOSS_ORDER in one Match,
+## Boss Rush's ladder (ADR 0021): the Bosses of Rules.BOSS_ORDER in one Match,
 ## a Round a rung, the team Stock pool carried between rungs, a starting rung,
 ## the between-rungs screen every player can skip, and a single Boss kept for
 ## practice. Run by tests/test_rules.gd.

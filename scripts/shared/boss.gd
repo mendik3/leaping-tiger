@@ -8,7 +8,7 @@ extends Fighter
 ## in RoundSim's order.
 ##
 ## It extends Fighter so that it is a strike target like any fighter (as the
-## Gong Golf ball is): RoundSim._combat_targets() lists it, so Swings, Combos,
+## Gongball's ball is): RoundSim._combat_targets() lists it, so Swings, Combos,
 ## projectiles, Flash Cuts, Signatures and Shockwaves reach it through the same
 ## code, and RoundSim._strike() / _shove() turn what reaches it into damage
 ## (take_damage) instead of Knockback. It is never in RoundSim.fighters, never
@@ -176,6 +176,15 @@ static func hit_fighter(sim: RoundSim, f: Fighter, dir: Vector2, knock: float, d
 ## Round's end is checked, so it can react to this tick's events (the Giant
 ## AI's Taunts). It must not change fighters.
 func after_step(_sim: RoundSim) -> void:
+	pass
+
+
+## Once a tick in the fight, after its body and the arena's solid parts have
+## pushed fighters into their places and before their strikes land: whatever
+## it does that depends on where fighters stand and what they strike this
+## tick (the Giant Octopus's club landing, a Club clash, crabs and barrels
+## struck), so it sees the same positions as RoundSim._swing().
+func before_strikes(_sim: RoundSim) -> void:
 	pass
 
 

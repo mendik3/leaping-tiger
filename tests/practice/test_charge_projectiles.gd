@@ -49,7 +49,7 @@ func test_projectile_knocks_the_gong_golf_ball() -> void:
 	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-4, 0, 0), Vector3(6, 0, 4)], ["tiger"], {1: 0, 2: 1})
 	_release(s, 1, 0.5)
 	var hits := Kit.of(Kit.run(s, {}, 16), "gong_ball_hit")
-	t.check(hits.size() == 1 and (s.hazard as GongGolf).ball.vel.x > 0.0, "a ranged shot moves the Gong Golf ball")
+	t.check(hits.size() == 1 and (s.hazard as GongGolf).ball.vel.x > 0.0, "a ranged shot moves the Gongball's ball")
 	t.done()
 
 

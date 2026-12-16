@@ -78,12 +78,15 @@ func set_state(boss: Array, pool: int) -> void:
 		_phase = int(boss[10]) if boss.size() > 10 else 0
 		_title += "  ·  RAGE" if _phase >= Rules.AI_RAGE_PHASE else "  ·  PHASE %d" % _phase
 	elif kind == "octopus":
-		_stunned = act == OctopusBoss.Act.STUNNED or act == OctopusBoss.Act.CLASH
+		_stunned = act == OctopusBoss.Act.STUNNED or act == OctopusBoss.Act.CLASH or act == OctopusBoss.Act.DAZED
 		_defeated = act == OctopusBoss.Act.DEFEATED or h <= 0.0
-		_call = "CLUB CLASH  ·  STRIKE NOW!" if act == OctopusBoss.Act.CLASH else "STUNNED  ·  STRIKE NOW!"
+		_call = "CLUB CLASH  ·  STRIKE NOW!" if act == OctopusBoss.Act.CLASH \
+			else ("FORE! DAZED  ·  STRIKE NOW!" if act == OctopusBoss.Act.DAZED else "STUNNED  ·  STRIKE NOW!")
 		_phase = 0
 		if boss.size() > 17 and bool(boss[17]):
 			_title += "  ·  RAGE"
+		elif boss.size() > 27 and bool(boss[27]):
+			_title += "  ·  BACK NINE"
 	elif kind == "dragon":
 		_stunned = act == DragonBoss.Act.CRASH or act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.LIFTOFF_WARN
 		_defeated = act == DragonBoss.Act.DEFEATED or h <= 0.0

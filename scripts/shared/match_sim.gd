@@ -26,7 +26,7 @@ var course_winners: Array[int] = []
 var boss_id: String = ""
 ## "won" or "lost" once a Boss Rush is over, "" before (and between rungs).
 var boss_result: String = ""
-## Boss Rush's ladder (ADR 0017): the Match climbs Rules.BOSS_ORDER from
+## Boss Rush's ladder (ADR 0021): the Match climbs Rules.BOSS_ORDER from
 ## first_rung, one Round a rung. A won rung goes on to the next Boss, a lost
 ## one ends the Match, and beating the last Boss wins it. False for a single
 ## Boss (practice), whose Match is its one Round.
@@ -248,7 +248,7 @@ func _start_round() -> void:
 	events.append(ev)
 
 
-## Gong Golf's live score shows as the teams' wins.
+## Gongball's live score shows as the teams' wins.
 func _mirror_gong_score() -> void:
 	var pitch := sim.hazard as GongGolf
 	if pitch == null:

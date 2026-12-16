@@ -35,7 +35,7 @@ Rung 2 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 ## The model (`modeler`)
 
 - `assets/bosses/octopus.glb`: the octopus's head and mantle rising over the rail (stern side) and four tentacles that each end in a gripped club, built so the sim can place each tentacle at its rail spot (one node per tentacle: `tentacle_0`…`tentacle_3`, each with a `club` child that can be hidden). It has a caddy bag on its back with spare clubs. Its look: deep red-violet with pale suckers, a monocle or golf visor, and a smug face.
-- Clips: `Idle`, `PracticeSwing`, `Swing`, `Clash` (club knocked away, shocked face), `Heave`, `Ink`, `Regrip`, `Stunned`, `Rage`, `Defeated` (slides back into the sea with a gurgle).
+- Clips: `Idle`, `PracticeSwing`, `Swing`, `Clash` (club knocked away, shocked face), `Heave`, `Ink`, `Regrip`, `Stunned`, `Rage`, `Defeated` (slides back into the sea with a gurgle). Added since: `Sink`, `Slither` and `Rise` (a tentacle's trip along the hull to another rail spot), `ClubChange` (the Interlude: it changes its clubs) and `Sniff` (the body's, at a BLOCKED strike).
 - Arena pieces in `assets/arenas/junk_deck/`: the deck and rail, the mast and battened sail, a loose club Prop.
 - Readable from the top-down match camera: the tentacles must contrast with the deck planks.
 

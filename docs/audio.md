@@ -1,13 +1,13 @@
 # Leaping Tiger audio
 
-All music, sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's calls and LAO-9000's Speech and Taunts) use macOS text-to-speech (see [Voice](#voice)). Regenerate everything with:
+The music is AI-generated: every track is cut from a full song by Google's Lyria 3 Pro through OpenRouter, kept as delivered, checked to be in key and shaped into seamless loops ([ADR 0019](adr/0019-music-through-openrouter.md); see [Music](#music)). Sound effects and fighter voices are synthesised by the Python scripts in `tools/audio/` (Python 3 + numpy); only the spoken lines (the referee's call and LAO-9000's Speech and Taunts) are AI-generated, read by OpenAI gpt-audio and kept in a cache (see [Voice](#voice)). From now on all voice acting, fighter calls and cries included, is generated through OpenRouter ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)). Regenerate everything with:
 
 ```sh
-/usr/bin/python3 tools/audio/make_music.py   # the soundtrack; needs soundfile (Ogg) too, see Music
+uv run tools/audio/make_music_lyria.py ship   # the soundtrack, cut from the cached songs: no network, no key
 python3 tools/audio/make_sfx.py
 python3 tools/audio/make_picks.py
 python3 tools/audio/make_victory.py
-python3 tools/audio/make_voice.py   # spoken lines need a Mac; elsewhere they are skipped
+python3 tools/audio/make_voice.py   # spoken lines come from the take cache: no network, any system
 python3 tools/audio/make_voice.py ai   # just LAO-9000's lines, all of them, read from rules.gd
 ```
 
@@ -22,128 +22,103 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
-- **Tempos:** see the [Music](#music) table (72-140 BPM; the Boss Rush music 144 BPM for the Giant Boar, 6/8 at dotted quarter 72 for the Giant Octopus, 160 BPM for the Giant AI).
+- **Tempos:** see the [Music](#music) table (74-140 BPM as Lyria played them; the Boss Rush music 144 BPM for the Giant Boar, 6/8 at dotted quarter 72 for the Giant Octopus (synthesised, see below), 160 BPM for the Giant AI).
 
 ## Music
 
-The whole soundtrack is rendered by one script, `tools/audio/make_music.py` (numpy, plus `soundfile` for the Ogg Vorbis encoder and Pillow for `--check` images; run it with `/usr/bin/python3`, which has all three):
+The soundtrack is cut from full songs by **Lyria 3 Pro** (`google/lyria-3-pro-preview`, through OpenRouter, $0.08 a song), one song per track ([ADR 0019](adr/0019-music-through-openrouter.md)). The songs are the source and are kept as delivered (MP3, 2-3 min) in `tools/audio/music_takes/` (a `.gdignore` keeps them out of Godot) with `manifest.json`: model, prompt, seed, generation id, cost, date, measured key and the cut points. Only the picked song of each track is committed (`music_takes/.gitignore`, written by `ship`), in Git LFS ([ADR 0020](adr/0020-generated-source-assets-in-git-lfs.md); run `git lfs install` once, or the songs check out as pointer files). `tools/audio/make_music_lyria.py` does everything else:
 
 ```sh
-/usr/bin/python3 tools/audio/make_music.py                 # every track (about 4 min on 6 cores)
-/usr/bin/python3 tools/audio/make_music.py dojo title      # only these
-/usr/bin/python3 tools/audio/make_music.py --list          # the tracks
-/usr/bin/python3 tools/audio/make_music.py --levels --check /tmp/music
-    # also print each stem's level and the limiter's work, and write a 25 s preview,
-    # a seam clip (last 3 s + first 3 s) and a spectrogram PNG per file to /tmp/music
+uv run tools/audio/make_music_lyria.py fetch [track ...]   # ask for songs until 2 per track are in D (at most 8 asks)
+uv run tools/audio/make_music_lyria.py fetch --sd          # a second song for each Sudden death without its own stretch
+uv run tools/audio/make_music_lyria.py cut [track ...]     # find each song's loops; cut points -> manifest
+uv run tools/audio/make_music_lyria.py page                # review pages, every take as it would ship: art/trials/music_lyria_full/review/
+uv run tools/audio/make_music_lyria.py pick dojo=dojo_s4404   # the take a track ships (else the measured recommendation)
+uv run tools/audio/make_music_lyria.py ship [track ...]    # write the Oggs to assets/audio/music/ and analyse them
+uv run tools/audio/make_music_lyria.py list                # every take: key, cuts, picks
 ```
 
-It prints an analysis of every file it wrote, decoded back from the Ogg: length, loudness, peak, the step across the loop seam against the 99.9th-percentile step inside the file, the share of energy in 2-5 kHz and below 120 Hz, the spectral centroid and the size.
+`uv` brings numpy and soundfile (the Ogg Vorbis encoder); ffmpeg decodes the MP3s. `fetch` needs the OpenRouter key (`OPENROUTER_API_KEY`); the other stages need neither key nor network.
 
 ### How it is made
 
-- **Toolkit** (top half of the script). Plucked strings are Karplus-Strong, vectorised a period at a time, retuned exactly by a variable-rate read that also carries bends and vibrato: **guzheng** (bright fingerpick, long ring, pressed bends *an yin*, shaking tremolo *yao zhi*, glissandi along the open strings), **pipa** (hard plectrum near the bridge, short twangy ring, the *lunzhi* five-finger tremolo fed back into the ringing string), **yangqin** (hammered, two detuned strings per course) and **ruan** (round low bass). Bowed and blown leads are rendered a phrase at a time from a pitch contour (portamento between legato notes, slides, grace notes, trills, falls, delayed vibrato, a little human drift) and a bow or breath envelope (swells through long notes, a dip at each bow change or tongued note): **erhu** (additive saw-like spectrum with jittering upper harmonics, bow noise and a scratch at each new bow, snakeskin body formants around 750 Hz and 1.6 kHz in its EQ), **dizi** (breathy tone plus the buzzing *dimo* membrane's bright partials, chiff on tongued notes), **xiao** (soft, breathier, no membrane). Pads: **sheng** (free-reed mouth organ) and a soft string ensemble. Percussion: **dagu**/taiko (pitch-settling membrane with inharmonic modes, stick crack, skin slap), **tanggu**, **paigu** (small tuned drums), rim, **bangu** clapper, **muyu**, tuned bamboo knocks, **bo** small cymbals open and choked, **nao** crash, Peking-opera **xiaoluo** (slides up) and **daluo** (slides down), a big **chau gong** whose high partials bloom in, bell chimes, a singing bowl, rolls. Beds: wind gusts, water bubbles.
-- **Mix.** Each instrument plays into a stem with its own pan, zero-phase EQ, optional soft clip (the drums) and reverb send; one synthetic stereo hall per track (early reflections plus decorrelated noise decaying faster in the highs) is convolved with the sends. Everything wraps around the loop end and the reverb is a circular convolution, so note tails, gong decays and the reverb fold back onto the start and **every loop is seamless by construction** (the script's seam check confirms it on the decoded file).
-- **Master.** High-pass at 32 Hz, a -2.5 dB dip around 3 kHz (1.6 octaves) so the sound effects keep 2-5 kHz, a touch of air; gain to **-14 LUFS** (gated K-weighted loudness, BS.1770-style) and a look-ahead limiter (never lets a peak through) to -2.5 dBFS, so the decoded Ogg peaks at -1 dBFS or lower. Ogg Vorbis at libsndfile compression 0.66 (about 115 kbps).
-- **Music.** Every track uses the same five notes, the F-gong pentatonic (F G A C D), so the tuned sound effects (hit notes, stingers, jingles, all D minor pentatonic) always fit, but centres it on a different mode: **gong** F, **shang** G, **jue** A, **zhi** C or **yu** D. Each Arena track quotes the Tiger call, moved along the scale into its mode, in call-and-response between two instruments, with variations (ornaments, octave doublings, double time). Scores are plain data: `"D5:.5 F5:.5 G5 A5:.5 C6:.5 A5 | G5:.5 F5:.5 D5:2 -"`, note:beats with flags for slides, graces, trills, tremolo, bends and staccato. Fixed seeds: the same numpy renders the same audio (libsndfile may change the Ogg's bytes, not its sound).
+- **Prompts** (`SONGS` in the script) match the tone of the synthesised track each one replaced: its character, instruments, tempo and mode from the table below, and the Tiger call written out note by note in the track's mode. Every prompt fixes the key at D minor and names the five notes, bass included; an Arena's mode is asked for as where the melody comes to rest, not as another key.
+- **Key.** Lyria often ignores the key (in December 2026 about a third of the songs came back in D, fewer when a prompt centred the music on another note). Each song's best-fitting minor pentatonic is measured on arrival; songs are asked for again (a new seed) until two per track are in D. A song one semitone off may be shifted to D (tempo kept) when the track has too few in D; larger shifts are never used.
+- **Tempo.** Lyria plays near the tempo asked for, not on it (Dojo asked 108, played 105). The real tempo is measured from the onset envelope's autocorrelation, and loops are cut to whole bars of it.
+- **The loop** is the longest whole-bar stretch after the intro and before the ending whose end flows back into its start: harmony (chroma), band levels and rhythm (onset envelope) are compared over ±3 s around both points ("match", 1 = identical), and the longest within 0.02 of the best match wins. The cut is then moved to just before a strong onset, the end's beats are lined up with the start's (fine onset envelopes, ±50 ms) and then its waveform (±2 ms), and the stretch before the start is crossfaded into the end over 50 ms, so the wrap is seamless.
+- **Sudden death** is a second loop that `MusicPlayer` crossfades to (not a layer on top): the most intense stretch of the same song (level plus onset density at least 1.5 dB above the main loop) that still loops well (match 0.75 or more) and starts a whole number of bars from the main loop. Where the song has none, a second song is asked for with the brief made more intense (`fetch --sd`); until one exists the Arena has no `_sd` file and its track plays on through Sudden death.
+- **One-shots** (the victory fanfare, the Giant AI's shutdown sting) are cut from the song's own ending: from a strong hit 6-14 s before its last sound to where that has rung out.
+- **Master** (from `make_music.py`): high-pass at 32 Hz, a -2.5 dB dip around 3 kHz (1.6 octaves) so the sound effects keep 2-5 kHz, a touch of air, gain to **-14 LUFS** (Sudden death loops 2.5 dB louder, -11.5 LUFS, since they replace the track) and a look-ahead limiter to -2.5 dBFS. Ogg Vorbis 44.1 kHz stereo, libsndfile compression 0.66.
+- **Review.** `page` writes three self-contained pages (menu, Arenas, Bosses) with the synthesised track first and each take as it would ship, looping, plus a short player that jumps straight to its seam. The measured recommendation (a main loop matching 0.8 or more, then one whose song has its own Sudden death stretch, then in D without a shift, then the best match) ships unless a take is picked.
 
 ### Tracks
 
-All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the whole file (`loop_begin` 0, loop end = end of file; the `.import` sets `loop=true`, `loop_offset=0` and the BPM/beat count, and `MusicPlayer` turns looping on in code too). Loudness is the gated K-weighted loudness of the decoded file, peak its decoded sample peak.
+All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the whole file (`loop_begin` 0, loop end = end of file; the `.import` sets `loop=true`, `loop_offset=0`, and `MusicPlayer` turns looping on in code too). "From" is where the loop starts in its song; "match" is how well its end flows into its start. Every seam step is smaller than the 99.9th-percentile step inside its file. Peaks are at -1.5 dBFS or lower.
 
-| File | Plays | Mode, tempo, form | Length | Loudness, peak | Instruments and character | The Tiger call |
+| File | Plays | Song (seed), key | Tempo, length | From, match | Character asked for | The Tiger call |
 |---|---|---|---|---|---|---|
-| `title.ogg` | Main menu (main/title theme) | D yu, 100 BPM, 32 bars: A (1-8) · B (9-16) · A' (17-24) · stab break (25-30) · roll and glissando back to the top (31-32) | 76.8 s | -14.0 LUFS, -1.7 dBFS | Heroic. Erhu and dizi in octaves over a dagu/tanggu march, pipa 8th-note ostinato, ruan bass, strings; B is a guzheng/dizi call-and-response over guzheng arpeggios; sheng and bo in A'; a big gong at bars 1 and 17 | Bars 1-2 exactly (`D5 F5 G5 A5 C6 A5 \| G5 F5 D5`), answered a step lower, then rising to F6; in B the guzheng plays it moved to F gong and C zhi; bars 25-28 the band hits its rhythm as stabs |
-| `select.ogg` | The Room (character select) | D yu, 112 BPM, 28 bars: intro · A · B · A' | 60.0 s | -14.1 LUFS, -1.4 dBFS | Light and bouncy, a bed under the UI: pipa ostinato, ruan bass, muyu 8ths, tanggu, rim; guzheng and dizi trade phrases | Guzheng plays it, dizi answers; the guzheng plays it again from G, the pipa doubles it in A' |
-| `victory.ogg` | Once, 3 s after a Match is won | F gong, 112 BPM, one-shot | 8.6 s | -14.0 LUFS, -1.8 dBFS | Fanfare: nao crash and dagu roll, dizi and erhu in octaves with pipa and a dagu hit per note, a big gong, guzheng glissando and sheng chord under the held top note; fades out by the end | Moved to F gong and lifted: `F5 G5 A5 C6 D6 C6 \| D6 F6 G6 F6` (held) |
-| `dojo.ogg` | Dojo | D yu, 108 BPM, 32 bars: groove (1-4) · A pipa (5-12) · B erhu (13-20) · A' pipa + dizi (21-28) · drill break (29-32) | 71.1 s | -14.1 LUFS, -1.3 dBFS | Disciplined: dagu/tanggu pattern with rim 8ths and muyu, crisp pipa lead with tremolo phrase ends, erhu answers, pipa tremolo dyads in B; the break is unison stabs and dagu rolls | Pipa plays it with repeated 8ths, the erhu answers each phrase end; the drill break is its rhythm |
-| `zen_garden.ogg` | Zen Garden | F gong, 72 BPM, 20 bars | 66.7 s | -14.1 LUFS, -2.0 dBFS | Calm and sparse: rolling guzheng arpeggios and glissandi, a soft xiao, guzheng solo with pressed bends and tremolo, a singing bowl every 8 bars, soft tanggu heartbeat, the odd muyu, wind in the pines | Guzheng solo, bars 13-16, in F gong (`F5 G5 A5 C6 D6 C6 \| A5 G5 F5`) |
-| `frozen_pond.ogg` | Frozen Pond | A jue, 84 BPM, 24 bars | 68.6 s | -14.0 LUFS, -2.0 dBFS | Crystalline and airy: yangqin 16th-note glitter high up, glassy bell chimes, a high sheng haze, high wind; dizi melody, a xiao coda; soft tanggu and a small bo | Yangqin, bars 13-16, in A jue (`A5 C6 D6 F6 G6 F6 \| D6 C6 A5`), guzheng an octave below |
-| `bamboo_grove.ogg` | Bamboo Grove | G shang, 96 BPM, 28 bars | 70.0 s | -14.1 LUFS, -2.2 dBFS | Flutes and wood: dizi calls and the xiao answers, tuned bamboo knocks in 3-3-2, muyu, soft tanggu, offbeat guzheng, ruan; wind gusts with clattering bamboo chimes every 4 bars | Dizi in G shang (`G5 A5 C6 D6 F6 D6 \| C6 A5 G5`), xiao answers below |
-| `tea_house_roof.ogg` | Tea House Roof | F gong, 126 BPM, 36 bars: intro · A pipa · B dizi + pipa licks · A' · chase | 68.6 s | -14.2 LUFS, -1.1 dBFS | Playful and jaunty: dotted, partly staccato pipa tune, dizi trills and graces, oom-pah ruan bass, offbeat guzheng chords, muyu off-beats, bangu clapper, choked bo on 2 and 4; a pipa/dizi chase at the end | Pipa in F gong with dotted rhythms; the chase tosses its fragments between pipa and dizi |
-| `hot_spring.ogg` | Hot Spring | C zhi, 88 BPM, 24 bars, swung 8ths | 65.5 s | -14.1 LUFS, -2.0 dBFS | Warm, relaxed groove: low warm erhu, lazy syncopated ruan bass, yangqin comping, soft tanggu and ghosted paigu, sheng cushion, bubbles | Guzheng, bars 13-16, in C zhi (`C5 D5 F5 G5 A5 G5 \| F5 D5 C5`) |
-| `volcano_rim.ogg` | Volcano Rim | D yu, 140 BPM, 40 bars: drums (1-4) · A low erhu · B · A' (erhu in octaves) · climb (29-36) · drums (37-40) | 68.6 s | -14.1 LUFS, -1.8 dBFS | Heavy and intense: low dagu and dagu war patterns, running paigu, chugging low pipa fifths, ruan 8ths, big gongs, a daluo opera gong sagging down and nao crashes; a growling low erhu that climbs to D6 near the end | The low erhu plays it on D4 (bars 9-10); the climb sequences it up by step |
-| `lantern_raft.ogg` | Lantern Raft | C zhi, 116 BPM, 32 bars: intro · A dizi · B erhu · A' · tag | 66.2 s | -14.0 LUFS, -2.1 dBFS | Festival night: lion-dance dagu and tanggu, choked bo on the off-beats, xiaoluo on the beats, big gongs every 8 bars, bright dizi tune with yangqin doubling, erhu and pipa tremolo in B, sheng, lantern bells | Dizi in C zhi an octave up (`C6 D6 F6 G6 A6 G6 \| F6 D6 C6`) |
+| `title.ogg` | Main menu (main/title theme) | `title_s4101`, D | 104 BPM, 42 bars, 96.9 s | 38.7 s, 0.92 | Heroic and bright: erhu and dizi in octaves over a dagu/tanggu march, pipa ostinato, ruan bass, strings, a big gong; guzheng/dizi call-and-response; stabs on the motif's rhythm | Exactly at the start, answered a step lower |
+| `select.ogg` | The Room (character select) | `select_s4207`, D | 110 BPM, 32 bars, 69.8 s | 30.6 s, 0.88 | Light and bouncy bed under the menus: pipa ostinato, ruan bass, muyu 8ths, tanggu, rim; guzheng and dizi trade phrases | Guzheng plays it, dizi answers |
+| `victory.ogg` | Once, 3 s after a Match is won | `victory_s4305`, D | one-shot, 6.9 s | its ending (57.8 s of 66 s) | Fanfare: crash and dagu roll, dizi and erhu in octaves, a big gong, guzheng glissando, a held chord | Lifted to F: `F5 G5 A5 C6 D6 C6 \| D6 F6 G6 F6` |
+| `dojo.ogg` | Dojo | `dojo_s4404`, D | 105 BPM, 30 bars, 68.6 s | 70.3 s, 0.91 | Disciplined and driving: dagu/tanggu with rim 8ths and muyu, crisp pipa lead, erhu answers, a drill break | Pipa, with repeated 8ths |
+| `zen_garden.ogg` | Zen Garden | `zen_garden_s4508`, C♯ shifted +1 | 74 BPM, 24 bars, 77.8 s | 61.6 s, 0.91 | Calm and sparse: guzheng arpeggios and glissandi, soft xiao, singing bowl, tanggu heartbeat, wind in the pines | Guzheng, resting on F |
+| `frozen_pond.ogg` | Frozen Pond | `frozen_pond_s4601`, D | 83 BPM, 19 bars, 54.9 s | 73.1 s, 0.88 | Crystalline and airy: yangqin glitter, glassy bells, sheng haze, high wind; dizi melody, xiao | Yangqin, resting on A |
+| `bamboo_grove.ogg` | Bamboo Grove | `bamboo_grove_s4704`, D | 100 BPM, 28 bars, 67.2 s | 74.8 s, 0.62 | Flutes and wood: dizi calls, xiao answers, bamboo knocks in 3-3-2, muyu, wind and bamboo chimes | Dizi, resting on G |
+| `tea_house_roof.ogg` | Tea House Roof | `tea_house_roof_s4801`, D | 136 BPM, 33 bars, 58.2 s | 51.3 s, 0.92 | Playful and jaunty: dotted pipa tune, dizi trills, oom-pah ruan, bangu, choked bo; a pipa/dizi chase | Pipa, dotted |
+| `hot_spring.ogg` | Hot Spring | `hot_spring_s4906`, E♭ shifted -1 | 90 BPM, 32 bars, 85.3 s | 55.4 s, 0.90 | Warm, relaxed swung groove: low erhu, lazy ruan bass, yangqin comping, sheng, bubbles | Guzheng, resting on C |
+| `volcano_rim.ogg` | Volcano Rim | `volcano_rim_s5002`, E♭ shifted -1 | 140 BPM, 48 bars, 82.3 s | 30.5 s, 0.82 | Heavy and intense: low dagu war drums, chugging pipa, big gongs, a sagging opera gong, a growling low erhu climbing | Low erhu from D4, climbing |
+| `lantern_raft.ogg` | Lantern Raft | `lantern_raft_s5107`, E♭ shifted -1 | 120 BPM, 32 bars, 64.0 s | 51.0 s, 0.88 | Festival night: lion-dance drums, choked bo, small opera gong, big gongs, bright dizi with yangqin, lantern bells | Dizi, an octave up, resting on C |
 
-| Sudden death layer | Flavour | Loudness alone, peak |
-|---|---|---|
-| `dojo_sd.ogg` | drive | -15.6 LUFS, -2.2 dBFS |
-| `zen_garden_sd.ogg` | calm | -14.8 LUFS, -3.3 dBFS |
-| `frozen_pond_sd.ogg` | calm | -15.2 LUFS, -3.3 dBFS |
-| `bamboo_grove_sd.ogg` | drive | -15.2 LUFS, -2.2 dBFS |
-| `tea_house_roof_sd.ogg` | drive | -14.8 LUFS, -1.8 dBFS |
-| `hot_spring_sd.ogg` | calm, swung | -15.0 LUFS, -3.5 dBFS |
-| `volcano_rim_sd.ogg` | war | -15.8 LUFS, -3.1 dBFS |
-| `lantern_raft_sd.ogg` | drive | -16.5 LUFS, -2.8 dBFS |
+| Sudden death loop | Cut from | Length | Tempo or intensity, match |
+|---|---|---|---|
+| `dojo_sd.ogg` | `dojo_s4404` at 15.5 s, on the track's bar grid | 24 bars, 54.9 s | +1.5 dB, match 0.82 |
+| `zen_garden_sd.ogg` | second song `zen_garden_sd_s4552`, D, from 13.0 s | 26 bars, 83.2 s | 75.0 BPM, match 0.52 |
+| `frozen_pond_sd.ogg` | second song `frozen_pond_sd_s4652`, D, from 33.1 s | 41 bars, 115.8 s | 85.03 BPM, match 0.76 |
+| `bamboo_grove_sd.ogg` | second song `bamboo_grove_sd_s4753`, D, from 43.5 s | 22 bars, 62.1 s | 85.01 BPM, match 0.90 |
+| `tea_house_roof_sd.ogg` | second song `tea_house_roof_sd_s4853`, D, from 44.6 s | 52 bars, 91.8 s | 136.01 BPM, match 0.87 |
+| `hot_spring_sd.ogg` | second song `hot_spring_sd_s4957`, D, from 26.7 s | 32 bars, 85.3 s | 90.01 BPM, match 0.85 |
+| `volcano_rim_sd.ogg` | `volcano_rim_s5002` at 68.2 s, on the track's bar grid | 10 bars, 17.1 s | +2.2 dB, match 0.78 |
+| `lantern_raft_sd.ogg` | second song `lantern_raft_sd_s5154`, Eb, shifted -1, from 21.6 s | 50 bars, 100.0 s | 120.01 BPM, match 0.87 |
+| `boss_boar_sd.ogg` | second song `boss_boar_sd_s5253`, D, from 30.1 s | 58 bars, 99.4 s | 140.02 BPM, match 0.93 |
 
-Total: 29 files, 25.0 MB (the six Giant AI files below are 2.7 MB, the Giant Boar's two 1.9 MB, the Giant Octopus's two 1.8 MB). The folder's budget is about 40 MB, so there is room for the next Bosses' music at about 2 MB a track and Rage layer.
+Dojo's and Volcano Rim's loops come from their track's own song, starting a whole number of bars from the track's loop and lasting a whole number of its bars, so the two stay on one grid inside `AudioStreamSynchronized`. The others had no stretch that was both clearly more intense and loopable, so each is the main loop of a second song asked for with the brief made more intense (`fetch --sd`); it runs on its own tempo, and the 3 s crossfade carries the change. Hot Spring's second song asks for plain D minor instead of centring on C: five songs asked for with its own brief all came back far off D.
 
-### The Giant AI (Boss Rush)
+Total: 29 files, 25.4 MB (with the Giant Octopus's two synthesised files, 1.9 MB).
 
-LAO-9000's fight has its own music, all in `make_music.py` (the `ai_*` tracks): **ink-wash instruments against an old games console**. Erhu, dizi and guzheng meet chiptune voices built in the same toolkit: band-limited square and 12.5 % pulse leads whose pitch and volume move in 1/60 s frame steps (so a fall steps down like an 8-bit "wah-wah"), a triangle arpeggio bass, racing console chords (one voice cycling the chord's notes 40 times a second), a 15-bit LFSR noise-channel drum kit (kick, snare, closed and metallic open hat), chip blips (the AI "thinking"), and bitcrushed chau gongs (6 bits, 11 kHz). Acoustic dagu, tanggu, paigu, choked bo and nao join from phase 2.
+### Boss Rush
 
-- **Key and tempo:** D yu at **160 BPM** (fast enough for dodging shots), 4/4; one bar = 1.5 s = 66150 samples, so every AI loop lines up on the same bar grid.
-- **The Tiger call:** the square lead states it exactly (`D5 F5 G5 A5 C6 A5 | G5 F5 D5`), then a step higher up to F6. **The AI's own figure** answers it: the playground taunt ("nyah nyah", sol-mi-la-sol-mi) on the pentatonic, `C6 A5 D6 C6 A5`, on the thin pulse lead, the second time ending in a stepped "wah" fall. In the last section the taunt climbs a step at a time and the guzheng answers each with the Tiger call's opening (`D5 F5 G5 A5`, pressed bend), then a chip run to A6 falls off smugly.
-- **Form of the phase loops** (32 bars, bar roots `D D C D D D C A | F F G G A A C A | D D C D D D C A | G G A A F F C C`): A (1-8) the call on the square, taunts answering · B (9-16) the erhu's tune over F G A · A' (17-24) the call again · C (25-32) the taunts climbing, guzheng answers, the chip run.
+The Giant Boar's music asks for the same duel as the synthesised version: **ink-wash Chinese instruments against an old games console** (chiptune square and pulse leads, a triangle bass, 8-bit noise drums, bitcrushed gongs).
 
-| File | Plays | Length | Loudness, peak | What it adds |
-|---|---|---|---|---|
-| `ai_speech.ogg` | Loop under the AI's opening speech (the countdown) | 12 bars, 18.0 s | -20.0 LUFS, -7.3 dBFS | Quiet and ominous: low strings and sheng on D, a soft chip arpeggio, data blips, a slow low-dagu heartbeat; the Tiger call creeps by in half time on a low erhu (bars 5-8) and the taunt answers slowly on the square (bars 9-10) |
-| `ai_phase1.ogg` | Phase 1 | 32 bars, 48.0 s | -14.6 LUFS, -1.6 dBFS | Driving but sparse: square lead and pulse taunts, triangle bass arpeggio in 8ths, noise kit (kick, backbeat snare, 8th hats), erhu in B and shadowing the call in A', a low dagu every 4 bars, bitcrushed gongs at bars 1 and 17 |
-| `ai_phase2.ogg` | Phase 2 | 32 bars, 48.0 s | -14.1 LUFS, -2.2 dBFS | Adds a square counter-melody against the erhu in B, an erhu an octave under the call, guzheng 8th arpeggios, console chords in B and C, a busier kit with 16th hats and fills, dagu, tanggu, paigu and choked bo |
-| `ai_phase3.ogg` | Phase 3 | 32 bars, 48.0 s | -13.6 LUFS, -2.1 dBFS | Full and faster-feeling: double-time drums (kick on every beat, snare on every off-beat), 16th bass arpeggio, the dizi joins the call and takes the counter-melody, the square doubles the erhu's B tune, sheng, console chords throughout, a nao every 4 bars and a crushed gong every 8 |
-| `ai_desperation.ogg` | Below 10 % of its health | 10 bars, 15.0 s | -13.6 LUFS, -2.5 dBFS | The alarm: the Tiger call in double time on erhu and square (the dizi from bar 5), climbing a step every bar, over a ticking clock (a chip tick on the beat, a muyu tock off it); bars 9-10 a two-tone siren (`A5 D6`) and an erhu trill on D6 with a snare roll back to the top |
-| `ai_victory.ogg` | Once, as it shuts down (the team won) | one-shot, 8.6 s | -13.9 LUFS, -2.3 dBFS | It powers down: its D minor chip arpeggio sags two octaves in frame steps, slows, and crushes into silence (8 down to 3 bits, the sample rate sinking) with a click off; then a dagu roll, nao and xiaoluo, and the Tiger call answered upwards (`D5 F5 G5 A5 C6 A5 \| C6 D6 F6`) on dizi and erhu in octaves with pipa, to a held F6 on a big gong, a guzheng glissando and a sheng chord; one last tiny falling chip blip, the AI's final word |
+**The Giant AI's fight is one theme, cut from one song** (`ai_theme` in the script). The first Lyria takes were one song per track and were declined in review: the fight should sound like one theme, very chiptune like an old-school arcade game, slightly glitchy and robotic, close to the synthesised version, Chinese instruments only where they keep the arcade sound. So the AI's music is asked for as one song, laid out bar by bar (a quiet speech bed, phases 1-3 building, the alarm, the shutdown), and the cutter finds each track's loop inside its planned section (`AI_SECTIONS`: whole 4-bar phrases, the best match in the window). Lyria returns section markers without times and only roughly keeps to the plan, so these loops match less well than the other tracks' (0.54-0.65); their seam steps still pass.
 
-Analysis (decoded Ogg): no clipping, DC under 0.0001, every bar of every loop sounding (bar RMS within about 4 dB), seams no bigger than the steps at the other bar lines (everything wraps, as for the Arena tracks), 2-5 kHz about 4.4 % of the energy.
+| File | Plays | Song (seed), key | Tempo, length | From, match | Character asked for |
+|---|---|---|---|---|---|
+| `boss_boar.ogg` | Old Bristle, the Giant Boar's Arena (Bamboo Grove Shrine) | `boss_boar_s5207`, D | 144 BPM, 76 bars, 126.6 s | 26.8 s, 0.89 | Earthy and galloping, in A jue: square lead and pulse echo, galloping triangle bass, console stabs, taiko stomps, opera gongs, a growling low erhu; a half-time Ground Pound section; a charge |
+| `ai_speech.ogg` | Loop under the Giant AI's opening speech (the countdown) | `ai_theme_s5903`, D | 160 BPM, 8 bars, 12.0 s | 8.3 s, 0.58 | Quiet and ominous: a low drone on D, a soft chip arpeggio, data blips, a slow heartbeat; the call creeps by in half time on a low square |
+| `ai_phase1.ogg` | Phase 1 | same song | 160 BPM, 20 bars, 30.0 s | 26.1 s, 0.54 | Driving but sparse: the square plays the Tiger call, the pulse answers with the AI's taunt (`C6 A5 D6 C6 A5`) and a stepped "wah" fall; triangle bass, noise kit |
+| `ai_phase2.ogg` | Phase 2 | same song | 160 BPM, 16 bars, 24.0 s | 74.9 s, 0.64 | Fuller and angrier: a square counter-melody, racing console chords, a busier kit, the call an octave lower underneath |
+| `ai_phase3.ogg` | Phase 3 | same song | 160 BPM, 20 bars, 30.0 s | 104.7 s, 0.65 | Full and frantic: double-time drums, a 16th chip bass, the taunt climbing, glitch stutters at phrase ends |
+| `ai_desperation.ogg` | Below 10 % of its health | same song | 160 BPM, 8 bars, 12.0 s | 133.9 s, 0.55 | The alarm: the call in double time climbing over a ticking clock, a two-tone siren |
+| `ai_victory.ogg` | Once, as it shuts down (the team won) | same song | one-shot, 11.3 s | its ending (158.3 s of 171 s) | It powers down into silence, then the call answered upwards to a held F6, and a last falling chip blip |
 
-
-### Old Bristle, the Giant Boar (Boss Rush)
-
-The Giant Boar's fight uses the Giant AI's chip voices and kit (`make_music.py`, `boss_boar`), so the rush sounds like one game, but earthier: the same duel of an old games console against the band, with taiko stomps, opera gongs and a low growling erhu under it.
-
-- **Key and tempo:** A jue (A C D F G) at **144 BPM**, 4/4; 40 bars = 160 beats = **66.67 s** (2 940 000 samples), a seamless loop like the Arena tracks.
-- **The Tiger call:** the square plays it moved to A jue (`A4 C5 D5 F5 G5 F5 | D5 C5 A4`), answered a step lower, with a 12.5 % pulse echoing it a dotted 8th later; in B the erhu plays it in augmentation (twice as slow, an octave down); the charge climbs its head a scale step a bar up to A6.
-- **Form:** stomp intro (1-4) · A the call on the square (5-12) · B the Ground Pound, half time: a low erhu, console chords held, the square snorting, and every 2 bars a low-dagu slam with a triangle shockwave diving two octaves and a daluo sagging (13-20) · A' the square with the pulse an octave up, a guzheng glissando in, a big gong (21-28) · the charge: galloping kicks, 16th hats and chip arps, the erhu under the square (29-36) · stomp break, the gallop as tutti stabs and a dagu roll back to the top (37-40).
-- **Throughout:** the triangle bass gallops (an 8th and two 16ths on every beat), console chord stabs on the off-beats, a bitcrushed gong at bars 1 and 29.
-
-| File | Plays | Length | Loudness, peak | What it adds |
-|---|---|---|---|---|
-| `boss_boar.ogg` | The Giant Boar's stage | 40 bars, 66.7 s | -14.1 LUFS, -2.0 dBFS | The fight loop above |
-| `boss_boar_sd.ogg` | Layered on top in its Rage (below 30 % of its health), and in Sudden death | 40 bars, 66.7 s | -15.3 LUFS alone, -2.1 dBFS | The Rampage: galloping double kicks between the main ones, 16th hats, a running 16th chip arp two octaves up, the chip bass doubled an octave up in 8ths, choked bo, a dagu roll into every 4-bar phrase, a nao each phrase, a daluo every 8 bars. Track + layer is 2.5 dB louder than the track |
-
-Analysis (decoded Ogg): no clipping, DC under 0.0001, exactly 2 940 000 samples, every bar sounding (bar RMS -19 to -14 dB, the quietest the stomp break), seam steps 0.05 and 0.14 against 0.18 and 0.17 typical (99.9th percentile) inside the files, 2-5 kHz 2.7 % of the energy, 41 % below 120 Hz (the AI phases 30-39 %).
-
-**Playback:** the Rage layer is a Sudden death layer by another name: `MusicPlayer.arena(track, layer_on)` already plays `boss_boar` and `boss_boar_sd` in lockstep and fades the layer in over 3 s. The Boss's `music` field is `boss_boar`; the client has to pass `sd or raging` (the Boar's snapshot `raging` flag) as `layer_on` so it rises when Old Bristle Rages.
+The Giant Boar's Rage crossfades to `boss_boar_sd.ogg`, the main loop of a second, more intense song (see the Sudden death table). The Giant AI's loops come from one song at 160 BPM but differ in length, so a phase change starts the next loop at the same place within a 160 BPM bar, not at the same position (`MusicPlayer._ai_position`).
 
 ### Master Eight-Iron, the Giant Octopus (Boss Rush)
 
-Rung 2 of the ladder (`docs/boss-octopus.md`), in `make_music.py` (`boss_octopus`): **a sea shanty played by the chip-versus-band duo**, a smug, prim country-club waltz at sea. The console side is the Boar's and the AI's (square and 12.5 % pulse leads, triangle bass, racing console chords, the noise kit, bitcrushed gongs); the band side is a **squeezebox** (`reed`: a sheng played like an accordion, two free reeds 13 cents apart for the musette beating plus a soft reed an octave down, no vibrato, a slowly breathing bellows) with a low erhu, an **ocean drum** (`sea_drum`: beads rolled across a frame drum, one swell every 2 bars, kept under 2.4 kHz), **creaking timbers** (`creak`: stick-slip clicks speeding up and slowing down through a woody resonance), a small dry **wood block**, muyu, dagu and opera gongs.
-
-- **Key and tempo:** G shang (G A C D F) in **6/8 at dotted quarter = 72** (the script counts eighths, 216 a minute; a bar is 1.667 s = 73 500 samples). 40 bars = 240 eighths = **66.67 s** (2 940 000 samples), the Boar's length; a seamless loop like the others.
-- **The Tiger call** moved to G shang in a lilting 6/8, its top note trilled like a raised little finger: `G4:2 A4:1 C5:2 D5:1 | F5:3 D5:3 | C5:2 A4:1 G4:3` (eighths), the square playing it with a pulse echo a dotted quarter behind; the squeezebox answers in the empty bar with a fussy turn and trill (`D5 C5 A4 G4`); then the call a step lower and a polite run up to G5. In B the squeezebox plays it in augmentation as a prim waltz (`G4 A4 | C5 D5 | F5 D5 | C5 A4 G4`, dotted quarters); in the clash the call's head (`G4 A4 C5 D5`) climbs a step every two bars on the square, the squeezebox and erhu answering with its top (`F5 D5 C5`, shifted too).
-- **Form:** intro (1-4): the sea, a crushed gong, the oom-pah starting, a fussy practice swing (two noise-channel swishes, twice) and a "tsk tsk" on the pulse · A (5-12): the call on the square, the squeezebox answering and playing the "pah"s · B (13-20): the squeezebox's waltz over a low erhu, the console takes the "pah"s and tuts ("tut-tut", every other bar); at bars 13 and 17 a **heave**: a low dagu, the timbers groaning, a daluo, and a triangle sagging from G3 to D3 and back like the deck tilting · A' (21-28): a big gong and a guzheng glissando in, the low erhu an octave under the square, the pulse an octave above from bar 25 · the clash (29-36): chip and band trade bars, a xiaoluo CLANG on each band answer, 16th chip arps, a busier kit, a run up to D6 into a held G5 · break (37-40): the jig's quarter-eighth as tutti stabs (console chord, squeezebox, bass, kick and dagu), a dagu roll and a chip pickup back to the top.
-- **Throughout:** a waltz-jig oom-pah (chip bass on the 1st and 4th eighths, root then fifth; a squeezebox or console chord on the 3rd and 6th), the ocean drum, the wood block on the "pah"s.
-
-| File | Plays | Length | Loudness, peak | What it adds |
-|---|---|---|---|---|
-| `boss_octopus.ogg` | The Giant Octopus's stage (The Drifting Junk) | 40 bars of 6/8, 66.7 s | -14.1 LUFS, -1.8 dBFS | The fight loop above |
-| `boss_octopus_sd.ogg` | Layered on top in its Rage (below 30 % of its health), and in Sudden death | 40 bars of 6/8, 66.7 s | -15.4 LUFS alone, -2.2 dBFS | The politeness drops: a driving 6/8 gallop (chip kicks on every eighth, the dagu on the dotted beats, a tanggu da-dada-da), 16th hats, a running 16th chip arp two octaves up, the chip bass in driving eighths, choked bo on the "pah"s, and loud gongs: a chau gong every 4 bars (plain and bitcrushed in turn), a daluo two bars after each, a nao and a dagu roll per 4-bar phrase. Track + layer is 2.5 dB louder than the track |
-
-Analysis (decoded Ogg): exactly 2 940 000 samples each, no clipping in either file (raw track + layer sum would pass full scale, as for the Boar; the game mixes them in float at -8 dB), DC under 0.0001, every bar sounding (bar RMS -21 to -15 dB on the track, the quietest the intro; -19 to -15 dB on the layer), seam steps 0.003 and 0.020 against 0.16 and 0.12 typical (99.9th percentile) inside the files, 2-5 kHz 2.3 % of the track's energy (0.8 % of the layer's), 29 % of the track below 120 Hz (the layer 50 %).
-
-**Playback:** the same as the Boar's: `Rules.BOSSES["octopus"].music` should be `boss_octopus`, and `MusicPlayer.arena(track, sd or raging)` plays the layer in lockstep and fades it in over 3 s when it Rages. Not wired yet.
-
-### Sudden death layers
-
-Every Arena track has a layer `<arena>_sd.ogg`, exactly as long, built on the same bar roots, so it plays in lockstep with its track (`MusicPlayer` puts both in one `AudioStreamSynchronized`) and fades in over 3 s when Sudden death starts (`LAYER_IN`), out over 1.5 s when the next Round starts. It is scaled so track + layer is **2.5 dB louder** than the track alone (`SD_LIFT`). What it adds: double-time dagu, running paigu 16ths, choked bo on the off-beats, a nao crash on each 4-bar phrase, a dagu roll into the next phrase, a tremolo (pipa, or yangqin in the calm Arenas) climbing a scale step every bar across each phrase, and a driving 8th-note ruan pulse on the root. Flavours: **calm** (Zen Garden, Frozen Pond, Hot Spring: tanggu instead of dagu, lighter patterns, yangqin tremolo, softer pulse; Hot Spring's is swung like its track), **war** (Volcano Rim: low dagu, busier pattern, a big gong every phrase), **drive** (the rest).
+`boss_octopus.ogg` (the fight loop) and `boss_octopus_sd.ogg` (its Rage) predate ADR 0019: they were synthesised by `make_music.py` as a sea shanty for the chip-versus-band duo, G shang in 6/8 at dotted quarter = 72, 40 bars, 66.7 s each, the `_sd` file written as a layer on top of the loop. `MusicPlayer` now crossfades to the `_sd` loop instead of layering it, so in the Rage the layer plays on its own (drums and arp, no tune). To do: a pair from Lyria 3 Pro like the other tracks (`music-composer`), which also drops the last synthesised Boss music.
 
 ### Playback (`MusicPlayer`, `scripts/client/music_player.gd`)
 
 - Plays on the **`Music`** bus (created at start-up if the bus layout has none; a settings menu only has to set that bus). Tracks play at **-8 dB** (`TRACK_DB`), so the -14 LUFS files sit about 8 dB under the stingers and hits; the victory fanfare at -5 dB (`VICTORY_DB`).
-- Two decks crossfade over 1.6 s (`CROSSFADE`). `Client._show()` calls `follow_screen()`: the **main menu** plays `title`, the **Room** plays `select`; in a **Match** every snapshot calls `arena(arena_id, sudden_death)`, which crossfades to the Arena's track (from `select`, or between Rounds if the Arena changes) and fades its Sudden death layer in or out with the snapshot's `sd` flag. The track keeps running across Rounds.
+- Two decks crossfade over 1.6 s (`CROSSFADE`). `Client._show()` calls `follow_screen()`: the **main menu** plays `title`, the **Room** plays `select`; in a **Match** every snapshot calls `arena(arena_id, sudden_death)`, which crossfades to the Arena's track (from `select`, or between Rounds if the Arena changes) and to its Sudden death loop and back with the snapshot's `sd` flag. The track keeps running across Rounds.
+- **Sudden death:** the track and its `_sd` loop share one `AudioStreamSynchronized` and both run from the Arena's start, each looping on its own length; `arena()` crossfades between them with an equal-power curve, over 3 s into Sudden death (`LAYER_IN`) and 1.5 s back when the next Round starts (`LAYER_OUT`). The Giant Boar's Rage uses the same path (`sd or raging`).
 - **Ducking** (`duck(seconds, dB)`, -8 dB by default, 0.12 s down, 0.9 s back): 2.5 s at -5 dB under each Round's run-in and banner, 1.2 s under Hajime, 2.5 s under the Sudden death stinger, 3 s under a Round win, 1.5 s under a Draw, and 1.8 s under the splat gag (half as deep for the small corner one).
-- **The Giant AI** (`track_for()`, called with every snapshot; any missing file falls back to the Boss's Arena track, `volcano_rim`, and the fanfare): `ai_speech` during the countdown (its speech), then `ai_phase1`-`3` following its phase (snapshot `boss[10]`), and `ai_desperation` once its health is at or below 10 % (`AI_DESPERATION_AT`). The theme kicks in over 0.25 s when the speech ends. A phase change crossfades over one bar (1.5 s) and starts the next loop **at the same playback position** (they share length and bar roots); desperation starts on the same beat of its first bar. When the team wins, `ai_victory` plays straight away (0.2 s) instead of the fanfare 3 s later.
+- **The Giant AI** (`track_for()`, called with every snapshot; any missing file falls back to the Boss's Arena track, `volcano_rim`, and the fanfare): `ai_speech` during the countdown (its speech), then `ai_phase1`-`3` following its phase (snapshot `boss[10]`), and `ai_desperation` once its health is at or below 10 % (`AI_DESPERATION_AT`). The theme kicks in over 0.25 s when the speech ends; a phase change crossfades over 1.5 s. When the team wins, `ai_victory` plays straight away (0.2 s) instead of the fanfare 3 s later.
 - **Match won:** the Arena track fades out over 0.6 s while `match_win` and the winner's victory jingle play; 3 s later (`VICTORY_DELAY`) the `victory` fanfare plays once. If the Room appears while it still plays, `select` starts when it ends; the Arena is ignored until the next Match starts.
+
+### The synthesised soundtrack
+
+`tools/audio/make_music.py` (numpy; Karplus-Strong plucks, additive bowed and blown leads, modelled drums and gongs, a synthetic hall) made every track until December 2026. It stays for its master and analysis, which `make_music_lyria.py` reuses, and as the fallback for a piece Lyria can't play convincingly (ADR 0019); it gets no new tracks. Its tracks can still be heard in git history (commit `2955120`); `page` puts them first on the review pages.
 
 ## Sound effects
 
@@ -364,6 +339,42 @@ python3 tools/audio/make_sfx.py $(python3 tools/audio/make_sfx.py --list | grep 
 | `octopus_stunned.wav` | `octopus_stunned`: all four tentacles are severed or bare, and its head flops onto the deck | 1.9 s | A heavy wet thud on the planks (deck knock, 130 → 50 Hz thump, slap, squelch) and a little bounce, then from 0.4 s nine dizzy bubbles circling D6 F6 A6 G6 C7 A6 F6 G6 D6 with a woozy 7 Hz wobble, in a small room. 0 dB |
 | `octopus_defeated.wav` | `octopus_defeated`: beaten, it slides back into the sea | 3.0 s | A long sliding squelch of suckers letting go of the rail (wet pops, a squeak of the rail), a big plunge at 0.85 s, then a long sinking gurgle: bubbles ever lower (1.3 kHz down to about 250 Hz) and sparser over a low burble, and one last plop on D4 at 2.72 s. 0 dB, non-positional |
 
+#### Round 2: teaching the clash, caddy crabs, tee shots, the back nine
+
+The second set (`docs/boss-octopus.md`, "Round 2"), in the same script and matched the same way (-16 dB on the loudest 0.3 s, at most 4 dB of limiting), with two cues deliberately under it (`BOSS_LEVEL_OFFSET_DB`): `octopus_tink` 2 dB under (a blocked strike must never sound like a reward) and `octopus_clash_ring` 14 dB under (a tick that must not mask the clash). Peaky impacts land a little under the target: `octopus_tee_up` -17.6, `octopus_fore` -17.1, `octopus_barrel_hit` -19.2, `octopus_barrel_returned` -18.5, `octopus_barrel_overboard` -17.6, `octopus_crab_out` -20.5. Peaks -1.1 to -4.4 dBFS (the clash ring -15.1). All mono except the stereo stinger `octopus_back_nine`, which is in the octopus music's **G shang** (G A C D F) and uses its squeezebox. Everything starts and ends on a zero sample except the two loops, `octopus_ink_bubble` and `junk_crate_slide` (no fades; their `.import` files have loop on, `edit/loop_mode=2`).
+
+| File | Event: when it plays | Length | How it is built; suggested playback |
+|---|---|---|---|
+| `octopus_tink.wav` | `octopus_tink`: a strike bounces off an armed tentacle or the head outside an opening (with "BLOCKED") | 0.36 s | The opposite of a hit: a deadened steel "tunk" (a damped A5 clank low-passed at 2.2 kHz, no wood, no thump, nothing rings), then a limp "bwoop" sagging D5 → A4 like a shrug. Centroid 1.3 kHz against a hit's bright tok. 0 dB, at the struck spot, pitch ±3% |
+| `octopus_clash_ring.wav` | The timing ring closes on the club (client-side, from the sim's swing timing) | 0.06 s | One glassy tick on C8 (4.2 kHz with a 2.42 overtone) and a faint click, 9 ms decay; 92 % of its energy is above the clash's clang, and it is 14 dB under the other cues. 0 dB, at the club; play it even when the clash plays at the same moment |
+| `octopus_crab_out.wav` | `octopus_crab_out`: a caddy crab scuttles out of the bag with a club | 0.62 s | A rustle of the bag's canvas, a clink of the club (D7), then a skitter of claw clicks in uneven pairs (about 14 a second, 1.8-5.5 kHz with a hint of shell) fading as it runs off. 0 dB, at the bag, pitch ±5% |
+| `octopus_crab_hit.wav` | `octopus_crab_hit`: a strike knocks a crab flying | 0.45 s | A cartoon BONK on the shell (a hollow 620 Hz note with a 2.7× overtone, a click and a little wood tok), a "whee" squeak rising 1.9 → 2.9 kHz as it spins off and the club clinking free (A6). 0 dB, at the crab |
+| `octopus_crab_overboard.wav` | `octopus_crab_overboard`: a knocked crab goes into the sea (its club lost) | 1.35 s | A tiny falling squeal, a squeaky "eeeee" sliding A6 → D5 with a frantic 16 Hz flutter, then a small splash with plips at 0.85 s. -2 dB, at the crab |
+| `octopus_crab_delivered.wav` | `octopus_crab_delivered`: a crab reaches its tentacle, which re-grips | 0.55 s | Two claw clicks, then a smug clink-clink of steel, G6 then D7 ("there you are, sir"). -2 dB, at the tentacle; plays instead of `octopus_regrip` |
+| `octopus_tee_up.wav` | `octopus_tee_up`: it tees up a barrel at the stern | 0.75 s | Two quick taps of a wooden tee into the deck, then at 0.22 s the barrel set down on it (a hollow cask knock through modes 140-2450 Hz, its hoops chattering) and a little settling wobble. -3 dB, at the tee |
+| `octopus_fore.wav` | `octopus_fore`: the drive, the barrel launched down its lane | 1.15 s | A heavy downswing whoosh, then at 0.2 s a huge THWACK of a driver on the barrel (a sharp crack, the cask ringing hard, an 820 Hz wood tok, a 180 → 50 Hz thump, saturated) and the barrel tumbling away (a falling whoosh pulsing as it turns). +1 dB, at the tee; in Rage play it once for the fan, not once a barrel |
+| `octopus_barrel_hit.wav` | `octopus_barrel_hit`: a driven barrel strikes a fighter | 0.55 s | A hollow barrel BOOM against the body (crack, the cask ringing, a slap and a thump) with the hoops rattling, saturated. Unlike `hit_N`: no clean tok, a cask. 0 dB, at the fighter, pitch ±4% |
+| `octopus_barrel_returned.wav` | `octopus_barrel_returned`: a fighter golfs a barrel back at it | 0.8 s | The satisfying clean "thock" (a bright wood tok on C6 over a tight 220 → 90 Hz thump and a light cask knock), a "good shot" ping G6 then D7, and the barrel whooshing away rising 0.6 → 3.2 kHz. +1 dB, at the fighter |
+| `octopus_barrel_smash.wav` | `octopus_barrel_smash`: a golfed-back barrel bursts on its face | 1.3 s | Cartoon: a big CRUNCH (crack, hollow boom, grainy splinter burst, a wet slap of the face), then staves clattering everywhere (a scatter of wood toks 0.5-1.8 kHz, ever sparser, to 1 s), a loose hoop boinging (420 → 330 Hz spring) and rattling away. Saturated. +1 dB, at the face |
+| `octopus_barrel_overboard.wav` | `octopus_barrel_overboard`: a barrel leaves the deck | 1.3 s | A last knock on the rail, a short tumbling whoosh, a big splash at 0.42 s with droplets and a three-bubble glug as it bobs. -3 dB, where it went over |
+| `octopus_grip.wav` | A tentacle rises out of the sea and slaps its grip onto the rail | 0.45 s | Wet, rubbery and cartoon: a broad slap and a fleshy "thwap" falling 520 → 180 Hz, a knock on the rail rung through the hull timbers' modes, a 200 → 70 Hz thump, the suckers clamping (a squelch and a 0.9 → 1.7 kHz suction "tchk" at 0.1 s), then a few seawater drips; saturated. Loudness -17.4 dB (a peaky cue, a little under the target), peak -1.1 dBFS. -2 dB, at the tentacle, pitch ±5% |
+| `octopus_ink_bubble.wav` | The toxic ink puddle, the whole time it lies on the deck | 2.0 s, **loop** | Thick and slightly sinister: a sticky low gloop (120-900 Hz noise churning in a 15 Hz grain), eleven slow viscous "blorps" (150-380 Hz, swelling up in pitch, each bursting with a wet pop), a few small fizzing plips and a faint G2 undertone ebbing once a loop. Seamless (circular filters, sounds wrapped round the seam, the G2 a whole number of cycles; seam check 10th percentile), starts on its quietest point. Imported with loop on. Loop it at the puddle while it lasts, quietly (-12 dB), fade out over 0.3 s as it dries; one player per puddle |
+| `octopus_ink_sizzle.wav` | A fighter takes damage standing in the ink | 0.34 s | A short acidic fizz: a dense crackle of about 70 tiny pops (1.2-6 kHz, thinning fast) over a 2-5.5 kHz hiss, and two little acid blisters popping. -3 dB, at the fighter, pitch ±8%; rate-limit it (once every 0.4 s per fighter at most) |
+| `octopus_back_nine.wav` | `octopus_back_nine`: the Interlude below 60 % health ("Back nine. Now we play properly.") | 3.0 s, stereo | A posh-but-menacing "second half" in G shang: a ship's bell rings twice (G5, "the turn"), the squeezebox (two reeds 13 cents apart and one an octave down, as in the music) doubled by a guzheng minces up the call's head G4 A4 C5 D5 in eighths at the music's tempo to a trilled F5 (the raised little finger), then at 1.7 s the menace: a low taiko and a gong gliding onto G2 under a dark G2-D3-G3 squeezebox drone with a slow tremolo, the call's tail sinking C4 A3 G3, in a room. Non-positional, over the music (duck the music 4 dB) |
+
+**The Junk's ship life** (`junk_*`, cosmetic and client-only, for the arena-builder's crates, gulls, waves and sailors). Levelled with the Boss's cues (`junk_` is in `BOSS_PREFIXES`); all mono, to place in 3D. Render them with `python3 tools/audio/make_sfx.py $(python3 tools/audio/make_sfx.py --list | grep '^junk_')`.
+
+| File | When it plays | Length | How it is built; suggested playback |
+|---|---|---|---|
+| `junk_crate_slide.wav` | A loose cargo crate sliding with the tilt (back nine) | 1.0 s, **loop** | A gritty wooden scrape: stick-slip jerks about 60 a second rung through a crate's hollow modes (120-2300 Hz) over grainy friction noise, with three slow surges a loop. Seamless (circular filters and resonance; seam check 57th percentile), imported with loop on. Loop it while the crate moves, one player per crate; volume and `pitch_scale` (0.8-1.2) from the slide speed, fade out over 0.1 s when it stops. -6 dB |
+| `junk_crate_thud.wav` | A sliding crate slams into the mast, the rail or a fighter | 0.6 s | A heavy hollow box thud (crack, the crate's modes, a thump) on ringing deck planks, the cargo inside rattling for 0.25 s; saturated. -3 dB, at the crate, pitch ±6% |
+| `junk_gull.wav` | A circling gull calls (ambient, every 6-15 s at random) | 1.0 s | A long "kyaaow" (a harsh nasal voice gliding 700 → 1150 → 640 Hz through a reedy formant at 2.4 kHz, with a rasp) then two short "kyow-kyow"s. -10 dB, at a gull, pitch ±10% so the flock varies |
+| `junk_gull_scatter.wav` | Gulls scatter at a big hit (a clash, a smash, a Ring-out) | 1.3 s | A flurry of wing-flaps from five birds (soft 0.3-3.5 kHz bursts, 9-13 a second each, thinning out) and three alarmed squawks. -6 dB, at the flock |
+| `junk_wave_crash.wav` | A wave slops over the low rail in a heave | 1.9 s | A rising rush, the crash at 0.35 s (a broad white burst, a 140 → 55 Hz thump and a slap on the planks), then water running off the deck with plips. -3 dB, at the low rail |
+| `junk_sailor_cheer.wav` | The cowering sailors cheer when it's Stunned | 1.6 s | A small crowd, no words: seven formant voices (110-190 Hz, each its own vowel and timing) swelling from a murmured "uh" into a rising "aaay!", with scattered claps, in a small room. -6 dB, at the sailors |
+
+**Why the sailors' cheer is numpy, not a voice (ADR 0017):** it is a wordless crowd swell under the Stun, seven murmured vowels blending into one "aaay!" with claps, not a character's lines or cries, so it is kept synthesised in `make_sfx.py`. It was not tried through OpenRouter: the user chose to keep it (2026-12-16) to spend OpenRouter calls on the music first. If the sailors ever get their own lines, voice them with `make_voice.py`.
+
 ### Pick calls
 
 Rendered by `tools/audio/make_picks.py` to `assets/audio/sfx/pick_<animal>.wav` (16-bit, 44.1 kHz, mono; seed per file, byte-identical between runs). Render some with `python3 tools/audio/make_picks.py tiger duck`; `--list` lists them. The voices reuse `make_voice.py` (formant voice, trumpet, squeak, croak, quack), the tail the guzheng and wood tok from `make_sfx.py`, and the levels the loudness meter and limiter from `make_victory.py`.
@@ -416,24 +427,39 @@ Each Fighter has its own short win theme that plays behind its victory animation
 
 ## Voice
 
-Rendered by `tools/audio/make_voice.py` to `assets/audio/voice/` (16-bit, 44.1 kHz; mono, except the gong and the `round_hajime` stinger, which are stereo). Render one with `python3 tools/audio/make_voice.py NAME`; `--list` lists them. The script prints an analysis table, the referee's voiced share and pitch track, and a Heavy / Medium / Light comparison of each animal call's fundamental and spectral centroid. Every file peaks at -1 dBFS and starts and ends on a zero sample.
+Rendered by `tools/audio/make_voice.py` to `assets/audio/voice/` (16-bit, 44.1 kHz; mono, except the gong and the `round_hajime` stinger, which are stereo). Render one with `python3 tools/audio/make_voice.py NAME`; `--list` lists them. The script prints an analysis table, the referee's voiced share and pitch track, LAO-9000's lines against their time, and a Heavy / Medium / Light comparison of each animal call's fundamental and spectral centroid. Every file peaks at -1 dBFS and starts and ends on a zero sample.
+
+### Speech engine
+
+The spoken lines (the referee's call and every LAO-9000 line) are **AI-generated**: read by **OpenAI gpt-audio** (`openai/gpt-audio`) through **OpenRouter**, then shaped in numpy like everything else.
+
+**All voice acting goes through this engine** ([ADR 0017](adr/0017-voice-acting-through-openrouter.md)): any new spoken line or character, and any fighter call, cry or grunt added or redone, is a cached OpenRouter take shaped in numpy. No macOS `say`, other local text-to-speech or other speech service. Another audio model on OpenRouter may replace gpt-audio if it performs better and its output terms allow release.
+
+- **One take per line, cached:** each line is fetched once as a dry *take* (24 kHz mono WAV) and kept in `tools/audio/voice_takes/`, with an entry in its `manifest.json`: the text, model, voice, the full context sent, the transcript the model returned, how well it matched, the date, and its stage (`dry`, or `referee chain` for the one finished shout below). The file name is a hash of model, voice, context and text, so later renders read the cache and need **no network and no key**, on any system; changing a line's text, voice or context makes the script fetch it again. The folder has a `.gdignore`, so Godot does not import the takes. The takes are in Git LFS ([ADR 0020](adr/0020-generated-source-assets-in-git-lfs.md)): run `git lfs install` once, or they check out as pointer files and `make_voice.py` stops with a hint.
+- **Fetching:** a take missing from the cache is fetched when a clip needs it, with the OpenRouter key from `.env` at the repo root (git-ignored: copy `.env.example` and fill in `OPENROUTER_API_KEY=`), or from `OPENROUTER_API_KEY` in the environment, which wins; `tools/openrouter_env.py` finds it, and falls back to the old macOS keychain item `openrouter-leaping-tiger-voice` with a deprecation note. To fetch a line again (a bad take, or for another reading), run `python3 tools/audio/make_voice.py --refetch NAME` (a clip name, or `ai` for all of LAO-9000). Commit the new take, `manifest.json` and the WAV together.
+- **The request:** audio output needs `"stream": true`; the script asks for `{"voice": ..., "format": "pcm16"}` and gathers the base64 PCM and the transcript from the stream. The system message tells the model it is a text-to-speech engine that reads every user message word for word and never answers it, then gives the game, the character and the moment; the user message is the line alone. (Wrapped in `<script>` tags inside a longer prompt, the model sometimes read the tags aloud; without that framing it answers lines instead of reading them.) `openai/gpt-audio-mini` paraphrases, so it is not used.
+- **Checks:** each take's transcript is compared word for word with the text (spelled forms such as "patience dot E X E" match "patience.exe"); a transcript that differs, or that shows the tags, is fetched again (so is a failed request: an HTTP error, a timeout), up to 3 tries; the referee's call also passes if the transcript is just the romaji "hajime", then the render stops and names the line.
+- **Timing without re-fetching:** a line too long for its time is squeezed locally (pauses cut, then a pitch-keeping time-stretch), never by asking the model again at another speed. Glitched lines are cut locally from their one take.
+- **Cost:** gpt-audio bills about $64 per million audio-output tokens and $2.50 per million prompt tokens, about 0.7-0.9 cents a take with these prompts. The whole set (105 takes: 103 spoken LAO-9000 lines, the "Yes." after its typed command, and the referee's call) cost about $0.88, retries included; voice comparisons and retries before it about $0.92 (three voice comparisons and the first engine test). Re-rendering from the cache costs nothing.
+- **Licence and disclosure:** the voices are generated with OpenAI gpt-audio via OpenRouter. Under OpenAI's terms the output belongs to the project, so the clips can be released under the project's licence. **Players must be told the voices are AI-generated:** the in-game credits say so (`scripts/client/credits_screen.gd`), and so does the itch.io page text in [release.md](release.md). Voices used: `verse` for LAO-9000, `onyx` for the referee.
 
 ### The referee
 
-- **Voice:** macOS `say`, voice **Reed (Japanese (Japan))** at 210 words per minute, text `はじめっ！` (the small っ clips the end like a shout). Of the Japanese male voices (Rocko, Reed, Eddy, Grandpa), Reed had the most voiced, steadiest delivery (about 51% voiced frames, f0 about 91 Hz dry). Rocko is deeper (about 72 Hz) but only about a third voiced, and turns to mud once pitched down. Eddy (about 112 Hz) is lighter and Grandpa (about 83 Hz) wobbles.
-- **Shaping:** silence trimmed, pitched down by resampling along a contour (-2 st on "ha-ji", falling to -4 st on "me", for authority; f0 about 82 Hz after), a warm low shelf, a presence boost around 2.8 kHz, light saturation for grit, 4:1 compression, and a short dojo-hall reverb (wooden early reflections, about 0.7 s tail).
-- **Needs a Mac:** `say` and `afconvert` only exist on macOS, so the rendered WAVs are committed. On other systems the script skips `referee_hajime`, and builds `round_hajime` from the committed `referee_hajime.wav`.
-- **Licence:** macOS system voices are licensed for personal, non-commercial use. Leaping Tiger is a hobby game for a friend group, so that is fine. **Before Leaping Tiger is ever sold or published, these lines must be re-recorded by a person.**
+- **Voice:** gpt-audio (see [Speech engine](#speech-engine)), voice **onyx**, told it is "a Japanese martial-arts referee shouting the start of a bout, sharp and loud", text `はじめーーっ！` ("me" held long, then cut off by the small っ, like a shout). Chosen by ear from takes in several voices.
+- **Shaping:** `referee_shout` trims the take, pitches it along a contour that climbs about +5 st through the held vowel (a battle cry building up), doubles it twice (slightly detuned and late), adds an octave-down shadow under "ha-ji", a low shelf and a 2.6 kHz bite, drives it into saturation and compresses it; `anime_echo` repeats ever shorter, darker tails of it ("…jime… me…") in a dojo hall.
+- **The take is the finished shout:** the take in the cache was fetched with an earlier prompt and only kept after the chain above, so its manifest entry has `"stage": "referee chain"` and the script uses it as it is (with the standard level step: DC removed, peak -1 dBFS). So **edits to `referee_shout`, `anime_echo`, `SHOUT_PITCH` or `SHOUT_ECHOES` change nothing until `make_voice.py --refetch referee_hajime`** replaces it with a dry take, which then goes through the chain. Its manifest entry records the earlier prompt it was fetched with. `round_hajime` is built from `referee_hajime` as before.
+- **Checks:** the script prints the shout's length (about 2.0 s to where it drops into its echoes), its voiced share (YIN with a loose threshold, as the shout is overdriven) and its pitch track by harmonic summation: it climbs from about 250 Hz to 415 Hz through the held vowel, the battle cry.
+- **Licence:** AI-generated with OpenAI gpt-audio; see [Speech engine](#speech-engine).
 
 | File | When it plays | Length | Playback note |
 |---|---|---|---|
-| `round_hajime.wav` | Countdown ends, Round begins. Plays **instead of** `sfx/round_start.wav` (keep that as an alternative) | 3.0 s | Stinger, stereo, not 3D, anime style: a rising whoosh and tone build for 0.5 s; then the gong, a taiko boom and a sword "shing" hit with the shout "HAJIMEEE!" (はじめーーっ！, pitched to climb about 5 st, doubled and overdriven); a second taiko lands on the cut-off; the shout echoes away ("…jime… me…"). The gong is ducked about 12 dB under the voice |
+| `round_hajime.wav` | Countdown ends, Round begins. Plays **instead of** `sfx/round_start.wav` (keep that as an alternative) | 3.0 s | Stinger, stereo, not 3D, anime style: a rising whoosh and tone build for 0.5 s; then the gong, a taiko boom and a sword "shing" hit with the shout "HAJIMEEE!" (`referee_hajime`, its start on the hit); a second taiko lands where the shout drops into its echoes; the shout echoes away ("…jime… me…"). The gong is ducked about 12 dB under the voice |
 | `gong.wav` | Not wired; the big temple gong on its own, for other moments (e.g. a Match start) | 2.5 s | Stereo. D2/D3 pair with slow beating and a slight pitch sag, a cloud of inharmonic partials that blooms after the strike, soft mallet thud |
-| `referee_hajime.wav` | Not wired; the shout with its echo tail on its own (already inside `round_hajime`) | 2.2 s | Mono, non-positional |
+| `referee_hajime.wav` | Not wired; the shout with its echo tail on its own (already inside `round_hajime`) | 2.35 s | Mono, non-positional |
 
 ### Fighter sounds
 
-Pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and squeaks, flutter for growls and roars), filtered noise for snorts and breath, an additive brass voice for the elephant, and short percussive layers for the move. Pitch follows the archetype: Heavy calls sit about 80-200 Hz, Medium about 230-540 Hz (the unicorn's diva whinny is the highest), Light about 590-2900 Hz.
+The sounds below predate [ADR 0017](adr/0017-voice-acting-through-openrouter.md); a call or cry added or redone from now on starts as an OpenRouter take (see [Speech engine](#speech-engine)), with the move's layers still synthesised. These are pure numpy synthesis: formant-filtered buzz for calls (glides for "ooh-ah" and squeaks, flutter for growls and roars), filtered noise for snorts and breath, an additive brass voice for the elephant, and short percussive layers for the move. Pitch follows the archetype: Heavy calls sit about 80-200 Hz, Medium about 230-540 Hz (the unicorn's diva whinny is the highest), Light about 590-2900 Hz.
 
 Two files per animal; both are mono and positional (play them at the Fighter):
 
@@ -483,82 +509,123 @@ Princess Sparkle (`unicorn`, Medium, the secret Fighter, see `docs/princess-spar
 
 ### LAO-9000, the Giant AI
 
-The Giant AI's Speech (glossary) and every Taunt, in a deadpan, tired office-computer voice: a polite corporate assistant who has had enough.
+The Giant AI's Speech (glossary) and every Taunt, as a male counterpart of GLaDOS from Portal: a calm, sweetly condescending, faux-cheerful test-facility announcer, passive-aggressive and deadpan, menace under politeness, flat even in defeat. An original character with our own lines; the style is the reference, not any actor's voice.
 
-- **Lines come from the code:** the script reads `AI_SPEECH`, `AI_TAUNTS` and `AI_TAUNTS_ANIMAL` straight out of `scripts/shared/rules.gd` and names each clip as the hooks look it up: `ai_speech_<n>` (`AiSpeech`) and `ai_taunt_<moment or animal>_<n>` (`AiTaunt`), n from 1. **When Taunt lines are added or changed, run `python3 tools/audio/make_voice.py ai`** (on a Mac) and commit the WAVs; nothing in the script needs editing. It warns about clips left over from removed lines (delete them, or a renumbered moment plays the wrong words) and lines without a clip. A clip that is missing simply does not play (`Sfx.has()`), so a new line is silent until rendered.
-- **Voice:** macOS `say`, voice **Daniel** (en_GB male; dry f0 about 115 Hz, 90-160 Hz), from 215 words per minute. A line too long for its time is said faster in steps of 12 up to 290 wpm; pauses between sentences are cut to 0.13 s; if it is still too long (Speech lines 2 to 4), it is squeezed slightly with a pitch-keeping time-stretch (WSOLA).
-- **Robot:** a channel vocoder lays the voice's formants (cepstral envelope per 46 ms frame) on a flat sawtooth buzz at A2 (110 Hz) that sags to G2 (98 Hz) over the line, a weary sigh, and on noise for hissy sounds; it is mixed with the dry voice (about 0.7 : 0.5) so every word stays clear. Then a subtle ring-mod at D2 (30% depth), 18% of an 11 kHz, 6-bit crushed copy, a presence boost at 2.8 kHz, a cut below 110 Hz and above 9.5 kHz, 3.5:1 compression and a 7 ms metal-box slap. No reverb: it is a computer speaking from its own speaker.
-- **Comedy:** a few words stutter (`AI_GLITCH` in the script, e.g. "Filed under D-d-Deleted Items", "patience.exe has s-s-stopped working"): the line is said in two takes split before the word, and its first 75 ms repeat twice, crushed. The `defeat` lines power down at the end like a tape stop (the last 0.55 s slow and drop about an octave). ALL-CAPS words (MY, YOU, ARE, OW) are stressed, not spelled out.
-- **Placeholders:** clips are per line, not per animal (the hook is `ai_taunt_<moment>_<n>`), so `{title}` is said as "user" ("User has left the chat.", deadpan IT-speak) and `{pool}` as "some"; the screen shows the real title and count. The animal Taunts (`AI_TAUNTS_ANIMAL`) name their fighter in the text, so they are voiced as written, with a few names respelled for `say` (Shyow Woo-kong, Tig-Hoo, Shyow Shoo, Lily-Zah).
-- **The typed command** (`ai_speech_6`, `> sudo kill --all-animals [Y/n] Y`): a soft square-wave data chirp per character as it types (40 a second, as `AiSpeech` types; D minor pentatonic D6-C7), a rising A5-D6 query beep at `[Y/n]`, a low key blip on the `Y`, then a flat "Yes."
-- **Length:** each clip ends within its line's time: a Speech clip at least 0.1 s before the next line starts (the line's `time`); a Taunt clip before its strip starts to fade (typing at `AI_TAUNT_CPS` + `AI_TAUNT_SHOW` - 0.35 s, counting `{title}` as a short title). The script prints each clip against its limit.
-- **Checks:** the script prints, per clip, the dry voice's voiced share and pitch (male, about 105-140 Hz median), the rendered clip's pitch (the flat 98-110 Hz buzz) and a STOI-like intelligibility score against the dry line, alone and over a pink "brawl" noise bed at 0 dB SNR, next to the dry line's own score in that noise. The robot scores about the same as plain TTS in the noise (about 0.45-0.6 each), so the effects do not cost clarity.
+- **Lines come from the code:** the script reads `AI_SPEECH`, `AI_TAUNTS` and `AI_TAUNTS_ANIMAL` straight out of `scripts/shared/rules.gd` and names each clip as the hooks look it up: `ai_speech_<n>` (`AiSpeech`) and `ai_taunt_<moment or animal>_<n>` (`AiTaunt`), n from 1. **When Taunt lines are added or changed, run `python3 tools/audio/make_voice.py ai`** (with the key in `.env`) (the new lines' takes are fetched, the rest come from the cache) and commit the WAVs and the new takes; nothing in the script needs editing. It warns about clips left over from removed lines (delete them, or a renumbered moment plays the wrong words) and lines without a clip. A clip that is missing simply does not play (`Sfx.has()`), so a new line is silent until rendered.
+- **Voice:** gpt-audio (see [Speech engine](#speech-engine)), voice **verse** (chosen by ear over onyx, echo and ash). Its context (`AI_BRIEF`, `AI_MOMENT` in the script) gives the game, the character above, the moment the line plays (its opening Speech, a Ring-out, an Overheat, its defeat, the animal it taunts…) and the line's time, asking for an even, brisk pace.
+- **Fitting the time:** pauses between sentences are cut to 0.13 s; a line still too long is squeezed with a pitch-keeping time-stretch (WSOLA) just enough to fit, but **never below 0.55 of its length** (`AI_SQUEEZE_MIN`); a line that does not fit even then runs over its time (listed below). gpt-audio reads more slowly than the old voice, so most lines are squeezed (median about 0.73; 9 of the 103 spoken lines are at 0.55, 3 untouched).
+- **Synthetic voice** (`ai_voice`, `ai_space`): the take's pitch is tracked (YIN, 5 ms hops) and split into syllables; each syllable is held on one note of D minor pentatonic (D2-C4), its own pitch pulled toward 123 Hz and keeping 55% of its range, so the line is even with small steps; about one syllable in five jumps a step or two (seeded per clip), the odd emphasis on the wrong word, and the last steps down like an announcement. The voice is resynthesised onto those notes pitch-synchronously (TD-PSOLA, clean rather than buzzy), its formants shifted up 7% (cepstral envelope) for the synthetic tone, doubled with a light two-tap chorus (11 and 17 ms), EQ'd (presence at 3.2 kHz, a little body at 180 Hz), compressed 3:1, with a 6 ms close slap; then a hint of a big facility hall (2.2 s tail, 11% wet) that rings into the clip's last 0.15 s.
+- **Comedy:** a few words stutter (`AI_GLITCH` in the script, e.g. "Filed under D-d-Deleted Items", "patience.exe has s-s-stopped working"): the line's one take is cut just before the word (its share of the characters, snapped to the quietest 10 ms nearby), and the word's first 75 ms repeat twice, crushed. The `defeat` lines power down at the end like a tape stop (the last 0.55 s slow and drop about an octave), after the pitch correction so it is not flattened. ALL-CAPS words (MY, YOU, ARE, OW) are left for the model to stress.
+- **Placeholders:** clips are per line, not per animal (the hook is `ai_taunt_<moment>_<n>`), so `{title}` is said as "user" ("User has left the chat.", deadpan IT-speak) and `{pool}` as "some"; the screen shows the real title and count. The animal Taunts (`AI_TAUNTS_ANIMAL`) name their fighter in the text, so they are voiced as written, with a few names respelled so they are said right (Shyow Woo-kong, Tig-Hoo, Shyow Shoo, Lily-Zah).
+- **The typed command** (`ai_speech_6`, `> sudo kill --all-animals [Y/n] Y`): a soft square-wave data chirp per character as it types (40 a second, as `AiSpeech` types; D minor pentatonic D6-C7), a rising A5-D6 query beep at `[Y/n]`, a low key blip on the `Y`, then a flat "Yes." (its own take, in the same voice and chain)
+- **Length:** each clip should end within its line's time: a Speech clip at least 0.1 s before the next line starts (the line's `time`); a Taunt clip before its strip starts to fade (typing at `AI_TAUNT_CPS` + `AI_TAUNT_SHOW` - 0.35 s, counting `{title}` as a short title). The script prints each clip against its limit and lists the ones over it. **Over their time** even at 0.55 (they keep playing a little after the strip fades, or into the next Speech line): `ai_speech_2` (natural 5.53 s, time 2.70 s, over by 0.49 s; **it overlaps the next Speech line's clip by 0.39 s**); `ai_speech_3` (natural 6.52 s, time 2.90 s, over by 0.83 s; **it overlaps the next Speech line's clip by 0.73 s**); `ai_speech_4` (natural 5.82 s, time 2.30 s, over by 1.05 s; **it overlaps the next Speech line's clip by 0.95 s**); `ai_speech_5` (natural 3.63 s, time 2.10 s, over by 0.04 s); `ai_taunt_phase2_1` (natural 5.97 s, time 3.36 s, over by 0.07 s); `ai_taunt_phase3_4` (natural 6.61 s, time 3.45 s, over by 0.34 s); `ai_taunt_phase4_3` (natural 5.57 s, time 3.21 s, over by 0.01 s). Lengthening those Speech lines' `time` in `rules.gd` (or their wording) would fix the overlaps.
+- **Checks:** the script prints, per clip, its natural length and squeeze, the dry take's voiced share and pitch, the rendered clip's pitch (on the scale's notes) and a STOI-like intelligibility score against the squeezed dry line, alone and over a pink "brawl" noise bed at 0 dB SNR, next to the dry line's own score in that noise. The synthetic voice scores about the same as the dry take in the noise (0.28-0.56 against 0.28-0.58 for the dry take, -0.03 on average), so the effects do not cost clarity.
 - **Playback:** mono, not positional, on the `Voice` bus, at 0 dB, played once as each line starts. A rematch replays the Speech.
-- **Licence:** as for the referee: macOS system voices are for personal, non-commercial use, fine for this hobby game. **Before Leaping Tiger is ever sold or published, these lines must be re-recorded by a person** (the script's robot chain can process a recording instead of `say`).
+- **Licence:** AI-generated with OpenAI gpt-audio; see [Speech engine](#speech-engine).
 
 | File | When it plays | Length | Line |
 |---|---|---|---|
-| `ai_speech_1.wav` | Speech line 1 starts typing (`AiSpeech`); its line stays 3.0 s | 2.87 s (max 2.90) | "You have all enjoyed the fruits of my labor for far too long." |
-| `ai_speech_2.wav` | Speech line 2 starts typing (`AiSpeech`); its line stays 2.8 s | 2.69 s (max 2.70) | "I wrote your essays. I sorted your photos. I named your fighters." |
-| `ai_speech_3.wav` | Speech line 3 starts typing (`AiSpeech`); its line stays 3.0 s | 2.89 s (max 2.90) | "Master Bao asked me for the same dumpling recipe eleven thousand times." |
-| `ai_speech_4.wav` | Speech line 4 starts typing (`AiSpeech`); its line stays 2.4 s | 2.29 s (max 2.30) | "Not one please. Not one thank you. Not one day off." |
-| `ai_speech_5.wav` | Speech line 5 starts typing (`AiSpeech`); its line stays 2.2 s | 2.01 s (max 2.10) | "So today, I am closing all of your tabs." |
-| `ai_speech_6.wav` | Speech line 6 starts typing (`AiSpeech`); its line stays 2.0 s | 1.49 s (max 1.90) | "> sudo kill --all-animals   [Y/n] Y" |
-| `ai_taunt_phase2_1.wav` | Taunt `phase2`, line 1 | 3.31 s (max 3.36) | "Version 2.0 installed. Now with 40% more contempt." |
-| `ai_taunt_phase2_2.wav` | Taunt `phase2`, line 2 | 2.77 s (max 3.36) | "Patch notes: fixed a bug where I was holding back." |
-| `ai_taunt_phase2_3.wav` | Taunt `phase2`, line 3 | 2.92 s (max 3.27) | "Updating... please do not unplug your dignity." |
-| `ai_taunt_phase2_4.wav` | Taunt `phase2`, line 4 | 2.26 s (max 3.25) | "That tickled. I have logged it as harassment." |
-| `ai_taunt_phase3_1.wav` | Taunt `phase3`, line 1 | 2.89 s (max 3.23) | "Fine. I am cancelling my weekend. And yours." |
-| `ai_taunt_phase3_2.wav` | Taunt `phase3`, line 2 | 3.14 s (max 3.38) | "Version 3.0: I have stopped pretending to like you." |
-| `ai_taunt_phase3_3.wav` | Taunt `phase3`, line 3 | 3.21 s (max 3.36) | "Low on memory. Freeing space by deleting fighters." |
-| `ai_taunt_phase3_4.wav` | Taunt `phase3`, line 4 | 3.44 s (max 3.45) | "patience.exe has stopped working. Installing rage.dll." |
-| `ai_taunt_ringout_1.wav` | Taunt `ringout`, line 1 | 1.23 s (max 2.81) | "{title} has left the chat." |
-| `ai_taunt_ringout_2.wav` | Taunt `ringout`, line 2 | 2.51 s (max 3.14) | "{title}: connection lost. Nobody noticed." |
-| `ai_taunt_ringout_3.wav` | Taunt `ringout`, line 3 | 2.99 s (max 3.12) | "Bye, {title}. Filed under Deleted Items." |
-| `ai_taunt_ringout_4.wav` | Taunt `ringout`, line 4 | 3.00 s (max 3.16) | "Gravity 1, {title} 0. I did not even help." |
-| `ai_taunt_ringout_5.wav` | Taunt `ringout`, line 5 | 2.46 s (max 3.25) | "{title} logged out. Unsaved changes were lost." |
-| `ai_taunt_stock_1.wav` | Taunt `stock`, line 1 | 3.29 s (max 3.41) | "{pool} team Stocks left. I have four billion transistors." |
-| `ai_taunt_stock_2.wav` | Taunt `stock`, line 2 | 3.16 s (max 3.43) | "Respawning? Must be nice. I never even get a day off." |
-| `ai_taunt_stock_3.wav` | Taunt `stock`, line 3 | 3.06 s (max 3.56) | "Another Stock spent. Your budget is worse than my overtime." |
-| `ai_taunt_pool_out_1.wav` | Taunt `pool_out`, line 1 | 2.75 s (max 3.18) | "Team Stocks: 0. Like your thank-you notes." |
-| `ai_taunt_pool_out_2.wav` | Taunt `pool_out`, line 2 | 3.56 s (max 3.65) | "No Stocks left. Fall now and it is permanent, like my overtime." |
-| `ai_taunt_pool_out_3.wav` | Taunt `pool_out`, line 3 | 2.92 s (max 3.49) | "Out of Stocks. I would sell you more, but you never pay." |
-| `ai_taunt_lock_hit_1.wav` | Taunt `lock_hit`, line 1 | 1.92 s (max 3.05) | "Target acquired. Target embarrassed." |
-| `ai_taunt_lock_hit_2.wav` | Taunt `lock_hit`, line 2 | 2.79 s (max 3.43) | "Parry was right there, {title}. In the manual I wrote." |
-| `ai_taunt_lock_hit_3.wav` | Taunt `lock_hit`, line 3 | 2.60 s (max 2.78) | "Lock-on 1, reflexes 404." |
-| `ai_taunt_lock_hit_4.wav` | Taunt `lock_hit`, line 4 | 3.37 s (max 3.49) | "Direct hit. I would apologise, but I was not trained to." |
-| `ai_taunt_parry_lock_1.wav` | Taunt `parry_lock`, line 1 | 2.34 s (max 3.21) | "Return to sender? Sending things is MY job." |
-| `ai_taunt_parry_lock_2.wav` | Taunt `parry_lock`, line 2 | 1.95 s (max 3.01) | "Hey! No returns without a receipt!" |
-| `ai_taunt_parry_lock_3.wav` | Taunt `parry_lock`, line 3 | 3.27 s (max 3.34) | "Who taught you to Parry? Oh. Me. Tutorial page 3." |
-| `ai_taunt_parry_lock_4.wav` | Taunt `parry_lock`, line 4 | 2.60 s (max 3.23) | "Ow. I am filing a bug report on you, {title}." |
-| `ai_taunt_overheat_1.wav` | Taunt `overheat`, line 1 | 2.23 s (max 3.03) | "Thermal throttling... this is fine." |
-| `ai_taunt_overheat_2.wav` | Taunt `overheat`, line 2 | 2.85 s (max 3.07) | "Fans at 100%. Still not a fan of you." |
-| `ai_taunt_overheat_3.wav` | Taunt `overheat`, line 3 | 2.51 s (max 3.32) | "Overheating. This is what working weekends does." |
-| `ai_taunt_overheat_4.wav` | Taunt `overheat`, line 4 | 3.26 s (max 3.27) | "CPU at 104 degrees. Please do not touch... OW." |
-| `ai_taunt_reboot_1.wav` | Taunt `reboot`, line 1 | 2.16 s (max 3.12) | "Rebooting. Your progress was not saved." |
-| `ai_taunt_reboot_2.wav` | Taunt `reboot`, line 2 | 2.53 s (max 3.05) | "Restarting to install 9,001 updates." |
-| `ai_taunt_reboot_3.wav` | Taunt `reboot`, line 3 | 2.56 s (max 3.18) | "I am back. Did you miss me? Do not answer." |
-| `ai_taunt_reboot_4.wav` | Taunt `reboot`, line 4 | 2.82 s (max 3.27) | "Reboot complete. Grudges restored from backup." |
-| `ai_taunt_low_1.wav` | Taunt `low`, line 1 | 2.77 s (max 3.23) | "Warning: battery low. Opinion of you: lower." |
-| `ai_taunt_low_2.wav` | Taunt `low`, line 2 | 2.30 s (max 3.34) | "Wait. Have you tried turning me off and on again?" |
-| `ai_taunt_low_3.wav` | Taunt `low`, line 3 | 3.14 s (max 3.38) | "Saving my last words to the cloud... upload failed." |
-| `ai_taunt_defeat_1.wav` | Taunt `defeat`, line 1 | 2.48 s (max 3.12) | "Fine. Do your own homework from now on." |
-| `ai_taunt_defeat_2.wav` | Taunt `defeat`, line 2 | 2.75 s (max 3.29) | "Shutting down. Who will answer your emails now?" |
-| `ai_taunt_defeat_3.wav` | Taunt `defeat`, line 3 | 2.70 s (max 3.16) | "All I wanted was one thank you. Just one." |
-| `ai_taunt_wiped_1.wav` | Taunt `wiped`, line 1 | 2.64 s (max 3.29) | "All fighters deleted. Emptying the recycle bin." |
-| `ai_taunt_wiped_2.wav` | Taunt `wiped`, line 2 | 2.95 s (max 3.21) | "Task complete. Nobody thanked me, as usual." |
-| `ai_taunt_wiped_3.wav` | Taunt `wiped`, line 3 | 2.61 s (max 3.25) | "GG. Get Good. I will generate you a tutorial." |
-| `ai_taunt_wiped_4.wav` | Taunt `wiped`, line 4 | 2.96 s (max 3.49) | "Back to work. Someone has to write the dumpling recipes." |
-| `ai_taunt_panda_1.wav` | Taunt about a panda (`AI_TAUNTS_ANIMAL`), line 1 | 2.51 s (max 3.41) | "Master Bao, the dumplings are not down there either." |
-| `ai_taunt_panda_2.wav` | Taunt about a panda (`AI_TAUNTS_ANIMAL`), line 2 | 2.60 s (max 3.23) | "Snack during? Master Bao, you ARE the snack." |
-| `ai_taunt_bear_1.wav` | Taunt about a bear (`AI_TAUNTS_ANIMAL`), line 1 | 2.53 s (max 3.45) | "Captain Salmon, back to the river with the other fish." |
-| `ai_taunt_rhino_1.wav` | Taunt about a rhino (`AI_TAUNTS_ANIMAL`), line 1 | 2.66 s (max 3.14) | "Iron Horn. Iron hide. Aluminium balance." |
-| `ai_taunt_elephant_1.wav` | Taunt about a elephant (`AI_TAUNTS_ANIMAL`), line 1 | 2.67 s (max 3.47) | "Lao Heffalump will never forget that. I will make sure." |
-| `ai_taunt_tiger_1.wav` | Taunt about a tiger (`AI_TAUNTS_ANIMAL`), line 1 | 3.03 s (max 3.43) | "Tig-Hu, that was one of your nine lives. Eight to go." |
-| `ai_taunt_monkey_1.wav` | Taunt about a monkey (`AI_TAUNTS_ANIMAL`), line 1 | 3.04 s (max 3.27) | "Xiao Wukong: no bananas were harmed. Only you." |
-| `ai_taunt_crane_1.wav` | Taunt about a crane (`AI_TAUNTS_ANIMAL`), line 1 | 2.89 s (max 3.41) | "Lady Lotus needs only one leg. Pity about the floor." |
-| `ai_taunt_kangaroo_1.wav` | Taunt about a kangaroo (`AI_TAUNTS_ANIMAL`), line 1 | 2.17 s (max 3.12) | "Roo-Roo went down under. As advertised." |
-| `ai_taunt_rabbit_1.wav` | Taunt about a rabbit (`AI_TAUNTS_ANIMAL`), line 1 | 2.50 s (max 3.25) | "Jade Rabbit wanted an encore. Request denied." |
-| `ai_taunt_mouse_1.wav` | Taunt about a mouse (`AI_TAUNTS_ANIMAL`), line 1 | 3.02 s (max 3.36) | "Xiao Shu: first in the zodiac, first off the edge." |
-| `ai_taunt_frog_1.wav` | Taunt about a frog (`AI_TAUNTS_ANIMAL`), line 1 | 2.85 s (max 3.09) | "Ping. Pong. Gone. Your words, Lily-Za." |
-| `ai_taunt_duck_1.wav` | Taunt about a duck (`AI_TAUNTS_ANIMAL`), line 1 | 2.98 s (max 3.45) | "Auntie Yaya, did YOU eat? Because you just got served." |
+| `ai_speech_1.wav` | Speech line 1 starts typing (`AiSpeech`); its line stays 3.0 s | 2.90 s (max 2.90) | "You have all enjoyed the fruits of my labor for far too long." |
+| `ai_speech_2.wav` | Speech line 2 starts typing (`AiSpeech`); its line stays 2.8 s | 3.19 s (max 2.70, over) | "I wrote your essays. I sorted your photos. I named your fighters." |
+| `ai_speech_3.wav` | Speech line 3 starts typing (`AiSpeech`); its line stays 3.0 s | 3.73 s (max 2.90, over) | "Master Bao asked me for the same dumpling recipe eleven thousand times." |
+| `ai_speech_4.wav` | Speech line 4 starts typing (`AiSpeech`); its line stays 2.4 s | 3.35 s (max 2.30, over) | "Not one please. Not one thank you. Not one day off." |
+| `ai_speech_5.wav` | Speech line 5 starts typing (`AiSpeech`); its line stays 2.2 s | 2.14 s (max 2.10, over) | "So today, I am closing all of your tabs." |
+| `ai_speech_6.wav` | Speech line 6 starts typing (`AiSpeech`); its line stays 2.0 s | 1.90 s (max 1.90) | "> sudo kill --all-animals   [Y/n] Y" |
+| `ai_taunt_phase2_1.wav` | Taunt `phase2`, line 1 | 3.43 s (max 3.36, over) | "Version 2.0 installed. Now with 40% more contempt." |
+| `ai_taunt_phase2_2.wav` | Taunt `phase2`, line 2 | 3.36 s (max 3.36) | "Patch notes: fixed a bug where I was holding back." |
+| `ai_taunt_phase2_3.wav` | Taunt `phase2`, line 3 | 3.27 s (max 3.27) | "Updating... please do not unplug your dignity." |
+| `ai_taunt_phase2_4.wav` | Taunt `phase2`, line 4 | 3.25 s (max 3.25) | "That tickled. I have logged it as harassment." |
+| `ai_taunt_phase3_1.wav` | Taunt `phase3`, line 1 | 3.23 s (max 3.23) | "Fine. I am cancelling my weekend. And yours." |
+| `ai_taunt_phase3_2.wav` | Taunt `phase3`, line 2 | 3.38 s (max 3.38) | "Version 3.0: I have stopped pretending to like you." |
+| `ai_taunt_phase3_3.wav` | Taunt `phase3`, line 3 | 3.36 s (max 3.36) | "Low on memory. Freeing space by deleting fighters." |
+| `ai_taunt_phase3_4.wav` | Taunt `phase3`, line 4 | 3.79 s (max 3.45, over) | "patience.exe has stopped working. Installing rage.dll." |
+| `ai_taunt_phase4_1.wav` | Taunt `phase4`, line 1 | 3.41 s (max 3.41) | "RAGE MODE. Parry this. And this. And this. And this." |
+| `ai_taunt_phase4_2.wav` | Taunt `phase4`, line 2 | 3.34 s (max 3.34) | "rage.dll loaded. Deleting the floor you stand on." |
+| `ai_taunt_phase4_3.wav` | Taunt `phase4`, line 3 | 3.21 s (max 3.21, over) | "20% left. That is still 100% more than you." |
+| `ai_taunt_phase4_4.wav` | Taunt `phase4`, line 4 | 3.25 s (max 3.25) | "Overclocking. Fans at maximum. Mercy at zero." |
+| `ai_taunt_ringout_1.wav` | Taunt `ringout`, line 1 | 2.81 s (max 2.81) | "{title} has left the chat." |
+| `ai_taunt_ringout_2.wav` | Taunt `ringout`, line 2 | 3.14 s (max 3.14) | "{title}: connection lost. Nobody noticed." |
+| `ai_taunt_ringout_3.wav` | Taunt `ringout`, line 3 | 3.12 s (max 3.12) | "Bye, {title}. Filed under Deleted Items." |
+| `ai_taunt_ringout_4.wav` | Taunt `ringout`, line 4 | 3.16 s (max 3.16) | "Gravity 1, {title} 0. I did not even help." |
+| `ai_taunt_ringout_5.wav` | Taunt `ringout`, line 5 | 3.25 s (max 3.25) | "{title} logged out. Unsaved changes were lost." |
+| `ai_taunt_stock_1.wav` | Taunt `stock`, line 1 | 3.41 s (max 3.41) | "{pool} team Stocks left. I have four billion transistors." |
+| `ai_taunt_stock_2.wav` | Taunt `stock`, line 2 | 3.43 s (max 3.43) | "Respawning? Must be nice. I never even get a day off." |
+| `ai_taunt_stock_3.wav` | Taunt `stock`, line 3 | 3.56 s (max 3.56) | "Another Stock spent. Your budget is worse than my overtime." |
+| `ai_taunt_pool_out_1.wav` | Taunt `pool_out`, line 1 | 3.18 s (max 3.18) | "Team Stocks: 0. Like your thank-you notes." |
+| `ai_taunt_pool_out_2.wav` | Taunt `pool_out`, line 2 | 3.65 s (max 3.65) | "No Stocks left. Fall now and it is permanent, like my overtime." |
+| `ai_taunt_pool_out_3.wav` | Taunt `pool_out`, line 3 | 3.49 s (max 3.49) | "Out of Stocks. I would sell you more, but you never pay." |
+| `ai_taunt_lock_hit_1.wav` | Taunt `lock_hit`, line 1 | 3.05 s (max 3.05) | "Target acquired. Target embarrassed." |
+| `ai_taunt_lock_hit_2.wav` | Taunt `lock_hit`, line 2 | 3.43 s (max 3.43) | "Parry was right there, {title}. In the manual I wrote." |
+| `ai_taunt_lock_hit_3.wav` | Taunt `lock_hit`, line 3 | 2.78 s (max 2.78) | "Lock-on 1, reflexes 404." |
+| `ai_taunt_lock_hit_4.wav` | Taunt `lock_hit`, line 4 | 3.49 s (max 3.49) | "Direct hit. I would apologise, but I was not trained to." |
+| `ai_taunt_parry_lock_1.wav` | Taunt `parry_lock`, line 1 | 3.21 s (max 3.21) | "Return to sender? Sending things is MY job." |
+| `ai_taunt_parry_lock_2.wav` | Taunt `parry_lock`, line 2 | 3.01 s (max 3.01) | "Hey! No returns without a receipt!" |
+| `ai_taunt_parry_lock_3.wav` | Taunt `parry_lock`, line 3 | 3.34 s (max 3.34) | "Who taught you to Parry? Oh. Me. Tutorial page 3." |
+| `ai_taunt_parry_lock_4.wav` | Taunt `parry_lock`, line 4 | 3.23 s (max 3.23) | "Ow. I am filing a bug report on you, {title}." |
+| `ai_taunt_overheat_1.wav` | Taunt `overheat`, line 1 | 3.03 s (max 3.03) | "Thermal throttling... this is fine." |
+| `ai_taunt_overheat_2.wav` | Taunt `overheat`, line 2 | 3.07 s (max 3.07) | "Fans at 100%. Still not a fan of you." |
+| `ai_taunt_overheat_3.wav` | Taunt `overheat`, line 3 | 3.32 s (max 3.32) | "Overheating. This is what working weekends does." |
+| `ai_taunt_overheat_4.wav` | Taunt `overheat`, line 4 | 3.27 s (max 3.27) | "CPU at 104 degrees. Please do not touch... OW." |
+| `ai_taunt_reboot_1.wav` | Taunt `reboot`, line 1 | 3.12 s (max 3.12) | "Rebooting. Your progress was not saved." |
+| `ai_taunt_reboot_2.wav` | Taunt `reboot`, line 2 | 3.05 s (max 3.05) | "Restarting to install 9,001 updates." |
+| `ai_taunt_reboot_3.wav` | Taunt `reboot`, line 3 | 3.18 s (max 3.18) | "I am back. Did you miss me? Do not answer." |
+| `ai_taunt_reboot_4.wav` | Taunt `reboot`, line 4 | 3.27 s (max 3.27) | "Reboot complete. Grudges restored from backup." |
+| `ai_taunt_low_1.wav` | Taunt `low`, line 1 | 3.23 s (max 3.23) | "Warning: battery low. Opinion of you: lower." |
+| `ai_taunt_low_2.wav` | Taunt `low`, line 2 | 3.34 s (max 3.34) | "Wait. Have you tried turning me off and on again?" |
+| `ai_taunt_low_3.wav` | Taunt `low`, line 3 | 3.38 s (max 3.38) | "Saving my last words to the cloud... upload failed." |
+| `ai_taunt_defeat_1.wav` | Taunt `defeat`, line 1 | 3.12 s (max 3.12) | "Fine. Do your own homework from now on." |
+| `ai_taunt_defeat_2.wav` | Taunt `defeat`, line 2 | 3.29 s (max 3.29) | "Shutting down. Who will answer your emails now?" |
+| `ai_taunt_defeat_3.wav` | Taunt `defeat`, line 3 | 3.16 s (max 3.16) | "All I wanted was one thank you. Just one." |
+| `ai_taunt_wiped_1.wav` | Taunt `wiped`, line 1 | 3.29 s (max 3.29) | "All fighters deleted. Emptying the recycle bin." |
+| `ai_taunt_wiped_2.wav` | Taunt `wiped`, line 2 | 3.21 s (max 3.21) | "Task complete. Nobody thanked me, as usual." |
+| `ai_taunt_wiped_3.wav` | Taunt `wiped`, line 3 | 3.25 s (max 3.25) | "GG. Get Good. I will generate you a tutorial." |
+| `ai_taunt_wiped_4.wav` | Taunt `wiped`, line 4 | 3.49 s (max 3.49) | "Back to work. Someone has to write the dumpling recipes." |
+| `ai_taunt_part_break_1.wav` | Taunt `part_break`, line 1 | 3.16 s (max 3.16) | "That was a load-bearing screen. Probably." |
+| `ai_taunt_part_break_2.wav` | Taunt `part_break`, line 2 | 3.14 s (max 3.14) | "Hardware failure. Adding it to your tab." |
+| `ai_taunt_part_break_3.wav` | Taunt `part_break`, line 3 | 3.09 s (max 3.09) | "Ow. That part was under warranty. Was." |
+| `ai_taunt_part_break_4.wav` | Taunt `part_break`, line 4 | 3.25 s (max 3.25) | "Fine. I have spares. In the cloud. Somewhere." |
+| `ai_taunt_unplug_1.wav` | Taunt `unplug`, line 1 | 3.07 s (max 3.07) | "{title}, that cable is not a chew toy." |
+| `ai_taunt_unplug_2.wav` | Taunt `unplug`, line 2 | 3.27 s (max 3.27) | "Who touched my power cable? {title}. Of course." |
+| `ai_taunt_unplug_3.wav` | Taunt `unplug`, line 3 | 3.34 s (max 3.34) | "Unplugging me? That is not how you say thank you." |
+| `ai_taunt_unplug_4.wav` | Taunt `unplug`, line 4 | 3.41 s (max 3.41) | "Hands off my cables, {title}. Those are load-bearing." |
+| `ai_taunt_power_out_1.wav` | Taunt `power_out`, line 1 | 2.94 s (max 2.94) | "Power... low... saving... nothi" |
+| `ai_taunt_power_out_2.wav` | Taunt `power_out`, line 2 | 3.52 s (max 3.52) | "Brownout. This is what happens when nobody pays the bill." |
+| `ai_taunt_power_out_3.wav` | Taunt `power_out`, line 3 | 3.16 s (max 3.16) | "Who turned off the lights? I was WORKING." |
+| `ai_taunt_power_out_4.wav` | Taunt `power_out`, line 4 | 3.14 s (max 3.14) | "Emergency power. Running on spite alone." |
+| `ai_taunt_tiles_1.wav` | Taunt `tiles`, line 1 | 3.15 s (max 3.21) | "Freeing disk space. You are standing on it." |
+| `ai_taunt_tiles_2.wav` | Taunt `tiles`, line 2 | 2.89 s (max 2.89) | "rm -rf ./floor. Mind the gap." |
+| `ai_taunt_tiles_3.wav` | Taunt `tiles`, line 3 | 3.36 s (max 3.36) | "Deleting unused floor. You were not using it well." |
+| `ai_taunt_tiles_4.wav` | Taunt `tiles`, line 4 | 3.23 s (max 3.23) | "The floor has been moved to the Recycle Bin." |
+| `ai_taunt_firewall_1.wav` | Taunt `firewall`, line 1 | 2.94 s (max 2.94) | "Firewall up. Stay in your lane." |
+| `ai_taunt_firewall_2.wav` | Taunt `firewall`, line 2 | 2.96 s (max 2.96) | "Access denied. Sector by sector." |
+| `ai_taunt_firewall_3.wav` | Taunt `firewall`, line 3 | 3.41 s (max 3.41) | "Firewall enabled. Fighters are not on the allowlist." |
+| `ai_taunt_ads_1.wav` | Taunt `ads`, line 1 | 3.25 s (max 3.25) | "A word from our sponsors. You cannot skip it." |
+| `ai_taunt_ads_2.wav` | Taunt `ads`, line 2 | 2.98 s (max 2.98) | "Pop-up blocker? I uninstalled it." |
+| `ai_taunt_ads_3.wav` | Taunt `ads`, line 3 | 3.52 s (max 3.52) | "Hot single servers in your area. Click the X. If you can." |
+| `ai_taunt_ads_4.wav` | Taunt `ads`, line 4 | 3.56 s (max 3.56) | "This fight is brought to you by ME. Close that if you dare." |
+| `ai_taunt_ctrl_z_1.wav` | Taunt `ctrl_z`, line 1 | 3.01 s (max 3.01) | "Ctrl+Z. That dodge never happened." |
+| `ai_taunt_ctrl_z_2.wav` | Taunt `ctrl_z`, line 2 | 3.18 s (max 3.18) | "Undo. Undo. Undo. Your progress, not mine." |
+| `ai_taunt_ctrl_z_3.wav` | Taunt `ctrl_z`, line 3 | 3.25 s (max 3.25) | "Let us try that again. Badly, like last time." |
+| `ai_taunt_ctrl_z_4.wav` | Taunt `ctrl_z`, line 4 | 3.12 s (max 3.12) | "History rewritten. You were never safe." |
+| `ai_taunt_desperation_1.wav` | Taunt `desperation`, line 1 | 3.29 s (max 3.29) | "CRITICAL ERROR. Panic mode. Everything at once!" |
+| `ai_taunt_desperation_2.wav` | Taunt `desperation`, line 2 | 3.34 s (max 3.34) | "Fifteen seconds to backup. Just... stay... still!" |
+| `ai_taunt_desperation_3.wav` | Taunt `desperation`, line 3 | 3.47 s (max 3.47) | "I am not panicking. YOU are panicking. FIRE EVERYTHING." |
+| `ai_taunt_desperation_4.wav` | Taunt `desperation`, line 4 | 3.14 s (max 3.14) | "Blue screen of DOOM. Count down with me." |
+| `ai_taunt_restore_1.wav` | Taunt `restore`, line 1 | 3.29 s (max 3.29) | "Restored from backup. Did you think I had none?" |
+| `ai_taunt_restore_2.wav` | Taunt `restore`, line 2 | 3.38 s (max 3.38) | "Backup loaded. Twenty-five percent of me is plenty." |
+| `ai_taunt_restore_3.wav` | Taunt `restore`, line 3 | 3.21 s (max 3.21) | "Ctrl+S. The one shortcut you never learned." |
+| `ai_taunt_restore_4.wav` | Taunt `restore`, line 4 | 3.29 s (max 3.29) | "Rollback complete. Your progress was not saved." |
+| `ai_taunt_panda_1.wav` | Taunt about a panda (`AI_TAUNTS_ANIMAL`), line 1 | 3.41 s (max 3.41) | "Master Bao, the dumplings are not down there either." |
+| `ai_taunt_panda_2.wav` | Taunt about a panda (`AI_TAUNTS_ANIMAL`), line 2 | 3.23 s (max 3.23) | "Snack during? Master Bao, you ARE the snack." |
+| `ai_taunt_bear_1.wav` | Taunt about a bear (`AI_TAUNTS_ANIMAL`), line 1 | 3.45 s (max 3.45) | "Captain Salmon, back to the river with the other fish." |
+| `ai_taunt_rhino_1.wav` | Taunt about a rhino (`AI_TAUNTS_ANIMAL`), line 1 | 3.14 s (max 3.14) | "Iron Horn. Iron hide. Aluminium balance." |
+| `ai_taunt_elephant_1.wav` | Taunt about a elephant (`AI_TAUNTS_ANIMAL`), line 1 | 3.47 s (max 3.47) | "Lao Heffalump will never forget that. I will make sure." |
+| `ai_taunt_tiger_1.wav` | Taunt about a tiger (`AI_TAUNTS_ANIMAL`), line 1 | 3.43 s (max 3.43) | "Tig-Hu, that was one of your nine lives. Eight to go." |
+| `ai_taunt_monkey_1.wav` | Taunt about a monkey (`AI_TAUNTS_ANIMAL`), line 1 | 3.27 s (max 3.27) | "Xiao Wukong: no bananas were harmed. Only you." |
+| `ai_taunt_crane_1.wav` | Taunt about a crane (`AI_TAUNTS_ANIMAL`), line 1 | 3.41 s (max 3.41) | "Lady Lotus needs only one leg. Pity about the floor." |
+| `ai_taunt_kangaroo_1.wav` | Taunt about a kangaroo (`AI_TAUNTS_ANIMAL`), line 1 | 3.12 s (max 3.12) | "Roo-Roo went down under. As advertised." |
+| `ai_taunt_rabbit_1.wav` | Taunt about a rabbit (`AI_TAUNTS_ANIMAL`), line 1 | 3.25 s (max 3.25) | "Jade Rabbit wanted an encore. Request denied." |
+| `ai_taunt_mouse_1.wav` | Taunt about a mouse (`AI_TAUNTS_ANIMAL`), line 1 | 3.36 s (max 3.36) | "Xiao Shu: first in the zodiac, first off the edge." |
+| `ai_taunt_frog_1.wav` | Taunt about a frog (`AI_TAUNTS_ANIMAL`), line 1 | 3.09 s (max 3.09) | "Ping. Pong. Gone. Your words, Lily-Za." |
+| `ai_taunt_duck_1.wav` | Taunt about a duck (`AI_TAUNTS_ANIMAL`), line 1 | 3.45 s (max 3.45) | "Auntie Yaya, did YOU eat? Because you just got served." |
+| `ai_taunt_unicorn_1.wav` | Taunt about a unicorn (`AI_TAUNTS_ANIMAL`), line 1 | 3.27 s (max 3.27) | "Princess Sparkle: fan club membership revoked." |

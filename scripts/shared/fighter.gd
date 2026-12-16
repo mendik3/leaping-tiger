@@ -51,9 +51,12 @@ var sig_buff: float = 0.0      ## seconds left of a "buff" signature (Mouse's Sc
 var slow_time: float = 0.0
 ## This tick's walking velocity on the ground (m/s, world x and z), zero when
 ## not walking. On the tick a Swing or Combo hit is released it is the run
-## carried into the hit. Gong Golf reads it for dribbling and bending shots.
+## carried into the hit. Gongball reads it for dribbling and bending shots.
 var walk_vel: Vector2 = Vector2.ZERO
 var _walked: Vector2 = Vector2.ZERO  ## last tick's walk_vel
+## The top walking speed (m/s) of its last walk, before any sprint: what a
+## walk_vel is measured against to tell a sprint (Gongball's dribbling).
+var walk_top: float = 0.0
 ## Recovery (glossary): -1 while it is ready; seconds since the fighter used it
 ## (counting up until it lands); Rules.RECOVERY_SPENT once a Smash took it away.
 ## Synced in the snapshot (it decides whether prediction may use it).
@@ -568,7 +571,8 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 		speed *= Rules.CHEESE_SLOW_MULT  # cheese stuck to its feet
 	if state == State.CHARGING:
 		speed *= Rules.CHARGE_MOVE_MULT
-	elif input.sprint:
+	walk_top = speed
+	if state != State.CHARGING and input.sprint:
 		speed *= Rules.SPRINT_MOVE_MULT
 	var mv := input.move.limit_length(1.0)
 	var drift := hz.drift(pos)

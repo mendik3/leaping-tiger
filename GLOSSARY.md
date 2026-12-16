@@ -113,7 +113,7 @@ A charged, aimed hit that launches whatever it connects with, like a golf swing.
 _Avoid_: Shot, strike, attack (when meaning this specific move)
 
 **Projectile**:
-Release Swing inside the halfway mark to fire your fighter's projectile along your aim. The release window is 160 ms. A well-timed Parry sends it back, and it can move the Gong Golf ball.
+Release Swing inside the halfway mark to fire your fighter's projectile along your aim. The release window is 160 ms. A well-timed Parry sends it back, and it can move the Gongball's ball.
 
 **Combo**:
 Each animal's own three-hit chain, started by tapping Swing instead of charging it: a tap is the first hit, and tapping again during a hit or just after it throws the next. Hits 1 and 2 are quick, mostly drain Balance and barely move anyone (they may miss and still chain); hit 3, the finisher, knocks back, less than a half-charged Swing. Letting the moment pass, being hit, a Dodge, a Parry, a Signature or holding Swing to charge ends it. Each hit is a strike like a Swing's: a Parry turns it back and ends the Combo. Each animal's is named, such as Master Bao's Belly Bounce or Xiao Shu's Nibble Dash.
@@ -159,28 +159,28 @@ A hit that lands on a fighter whose balance is already at zero (a swing turned b
 _Avoid_: KO, finisher, fatality
 
 **Round**:
-One fight that ends when one fighter or team has Stocks left. Gong Golf is one timed Round: the whole Match.
+One fight that ends when one fighter or team has Stocks left. Gongball is one timed Round: the whole Match.
 _Avoid_: Game, match (a match is made of rounds)
 
 **Stock**:
 One remaining chance to fight in the Round. A Ring-out spends a Stock. A fighter with Stocks left returns at their spawn point with full Balance.
 
-**Gong Golf**:
+**Gongball**:
 A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing lobs it, a Swing released while running across your aim bends it, a Parry traps it, a fighter in its path blocks a low lob, walking carries it, and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
-_Avoid_: soccer, football (for the mode)
+_Avoid_: soccer, football (for the mode); Gong Golf (its old name)
 
 **Kickoff**:
-In Gong Golf, the moment after a goal when everyone is set back on their starting spots and held still, with the ball on the centre spot and the team that conceded lined up beside it.
+In Gongball, the moment after a goal when everyone is set back on their starting spots and held still, with the ball on the centre spot and the team that conceded lined up beside it.
 
 **Golden gong**:
-Gong Golf's Sudden death: the clock ran out level, so the next gong wins.
+Gongball's Sudden death: the clock ran out level, so the next gong wins.
 
 **Boss Rush**:
-A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against the Bosses, each on its own bigger arena, sharing the team Stock pool. Normally it is the Ladder: one Round a Boss, in order, and the team wins the Match by beating the last one. The Room can instead pick one Boss alone, for practice; that Match is its one Round. A Round is won when the Boss is Defeated and lost when the pool is spent and nobody is left standing, which ends the Match. No Twists, no Sudden death (ADR 0014, ADR 0017).
+A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against the Bosses, each on its own bigger arena, sharing the team Stock pool. Normally it is the Ladder: one Round a Boss, in order, and the team wins the Match by beating the last one. The Room can instead pick one Boss alone, for practice; that Match is its one Round. A Round is won when the Boss is Defeated and lost when the pool is spent and nobody is left standing, which ends the Match. No Twists, no Sudden death (ADR 0014, ADR 0021).
 _Avoid_: Raid, co-op mode, PvE
 
 **Ladder**:
-Boss Rush's run up every Boss in order, easiest first and LAO-9000 last, in one Match. Each Boss is one Rung, fought as one Round on its own arena. The team Stock pool carries from Rung to Rung, plus one Stock for each Boss beaten, and every fighter stands again for the next Rung. Between Rungs a screen shows the Boss beaten, the Stocks carried over and the next Boss; every player pressing Swing or Parry skips it. The Room can start a run at any Rung, so a long run can be split over a night; nothing is saved between runs (ADR 0017).
+Boss Rush's run up every Boss in order, easiest first and LAO-9000 last, in one Match. Each Boss is one Rung, fought as one Round on its own arena. The team Stock pool carries from Rung to Rung, plus one Stock for each Boss beaten, and every fighter stands again for the next Rung. Between Rungs a screen shows the Boss beaten, the Stocks carried over and the next Boss; every player pressing Swing or Parry skips it. The Room can start a run at any Rung, so a long run can be split over a night; nothing is saved between runs (ADR 0021).
 _Avoid_: Campaign, tower, gauntlet, levels, stages
 
 **Rung**:
@@ -192,23 +192,35 @@ The big opponent of a Boss Rush, part of the Round's simulation like the fighter
 _Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
 
 **Giant Octopus**:
-Master Eight-Iron, a Boss: a snobbish golf pro clinging to the stern of the Drifting Junk, its head over the rail and four tentacles gripping the rail, each holding a golf club, with a caddy bag of spare clubs on its back. It never walks; its tentacles shift between grip spots on the rail. It practice-swings (its Telegraph: the arc marked on the deck) before each big club swing, Heaves the deck, and squirts Ink fairways. A Club clash knocks a club out of a tentacle, which is then bare and can be severed; with all four bare or severed it is Stunned.
+Master Eight-Iron, a Boss: a snobbish golf pro clinging to the stern of the Drifting Junk, its head over the rail and four tentacles gripping the rail, each holding a golf club, with a caddy bag of spare clubs on its back. It never walks; a tentacle moving to another grip spot lets go, sinks and slithers along the hull outside the rail, and rises there. It practice-swings (its Telegraph: the arc marked on the deck) before each big club swing, Heaves the deck, and squirts Ink fairways. A Club clash knocks a club out of a tentacle, which is then bare and can be severed; Caddy crabs bring it fresh clubs; with all four bare or severed it is Stunned. Strikes on an armed tentacle or its head outside an opening bounce off ("BLOCKED"). Its fight has a front nine and a Back nine, and it says Taunts like the Giant AI's, as a prim golf pro.
 _Avoid_: Kraken, squid (in code: `octopus`, `OctopusBoss`)
 
 **Club clash**:
-The Giant Octopus's opening, a test of Swing timing: a charged Swing that meets a swinging tentacle within a short window of its club landing (the arc's edge flashes white) wins it. The club flies out onto the deck, the tentacle is bare, and the octopus is Stunned a moment, twice as long if a second fighter clashes the same swing. Mistimed, it is just a hit on the fighter.
+The Giant Octopus's opening, a test of timing: any Swing (or other strike) that meets a swinging club within the window around its landing (a timing ring closes on the landing spot and turns gold in the window; the club glows while it swings) knocks the club out onto the deck and leaves the tentacle bare. A charged Swing also Stuns the octopus a moment (the big clash); an uncharged one, or a Parry whose window covers the landing by a fighter within reach of the club, only sets it reeling (a small clash). Two fighters clashing the same swing Stun it twice as long. Mistimed, it is just a hit on the fighter. The fight's first swing is the **lesson swing**: a slower Telegraph and a "CLASH IT!" prompt on the HUD, back again whenever the team has gone a few swings without a clash.
 _Avoid_: Parry (a Parry is a fighter's guard), counter
 
 **Bare tentacle**:
-A Giant Octopus tentacle with no club, after a Club clash: it only slaps weakly, and it is a Part that strikes can sever, gone for the fight. After a while it re-grips a spare club from its caddy bag, while spares last.
+A Giant Octopus tentacle with no club, after a Club clash: it only slaps weakly, and it is a Part that strikes can sever, gone for the fight. A Caddy crab brings it a spare club, while the bag has any.
 _Avoid_: Disarmed arm, weak point
+
+**Caddy crab**:
+A small crab that scuttles out of the Giant Octopus's caddy bag carrying a spare club, a moment after a tentacle goes bare, and runs along the deck by the rail to it: when it arrives, the tentacle re-grips. A Swing or Combo hit knocks it far, usually overboard, club and all. In its Rage they come two at once. Never a fighter, only a light strike target.
+_Avoid_: Minion, add, pet
+
+**Tee shot**:
+The Giant Octopus's move from the Back nine on: it tees up a barrel by its head and waggles (its Telegraph: the lane marked across the deck), shouts "Fore!" and drives the barrel down the lane, striking every fighter in its path. A fighter's Swing on the barrel golfs it back into its face: damage, and a short daze when strikes do full damage. In its Rage, two or three barrels at once in a fan.
+_Avoid_: Barrel roll, projectile (a fighter's Projectile is its own)
+
+**Back nine**:
+The Giant Octopus's second phase, below 60% of its health, opened by an Interlude: it changes clubs (its caddy bag refilled), announces "Back nine. Now we play properly.", the Drifting Junk's cargo crates come loose (sliding downhill in every Heave; the arena's part), and its Tee shots begin. Its first phase is the front nine.
+_Avoid_: Phase 2, second half
 
 **Heave**:
 The Giant Octopus pulling one rail of the Drifting Junk down with two tentacles (its Telegraph: they tense on the rail): the deck tilts toward that side and everyone on it slides downhill toward the sea, harder the steeper it gets. Fighters standing on the high side weigh it back level, the faster the more of the team is there. Weaker with every severed tentacle.
 _Avoid_: Tilt attack, capsize
 
 **Ink fairway**:
-A line of ink the Giant Octopus squirts across the deck after a short Telegraph ("the rough"). Every fighter in it is slowed, as by a Mud puddle, until it dries.
+A line of toxic ink the Giant Octopus squirts across the deck after a short Telegraph ("the rough"). The squirt strikes everyone along its lane as it lands (a Balance drain and a small knock, a Smash on a drained fighter); the puddle it leaves slows whoever stands in it, as a Mud puddle does, and drains their Balance steadily (never a Smash by itself) until it dries.
 _Avoid_: Ink trap, oil slick
 
 **Giant AI**:
@@ -278,11 +290,11 @@ The Giant AI's opening lines before its fight, typed out on a terminal while the
 _Avoid_: Cutscene, intro, monologue
 
 **Taunt**:
-A line the Giant AI types to mock the fighters during its fight, without stopping play: at each new phase, a Ring-out, the team's last Stock, its Lock-on hitting or coming back, an Overheat, a Reboot, low health, a Part breaking, a Plug pulled, a Power out, tiles deleting, Firewalls, Pop-up ads, Ctrl+Z, its Desperation, a restore from backup, and either side's defeat. Shown on a terminal strip on the HUD; the simulation picks the line, so everyone sees the same.
+A line a Boss says to mock the fighters during its fight, without stopping play. The Giant Octopus's are a prim golf pro's, written on a scorecard strip at its moments (a BLOCKED strike, a Club clash, a sever, a crab, a Tee shot, the Back nine...). The Giant AI types its own: at each new phase, a Ring-out, the team's last Stock, its Lock-on hitting or coming back, an Overheat, a Reboot, low health, a Part breaking, a Plug pulled, a Power out, tiles deleting, Firewalls, Pop-up ads, Ctrl+Z, its Desperation, a restore from backup, and either side's defeat. Its are shown on a terminal strip on the HUD. Either way the simulation picks the line, so everyone sees the same.
 _Avoid_: Quip, bark, voice line (a Taunt may have one)
 
 **Rage**:
-A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Pearl Dragon's starts below 30%: two Dives for each landing of the Pearl, Pearl bolts in threes, fire clouds left burning behind her tail sweep, and far fewer laughs. The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often and re-grips twice as fast.
+A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Pearl Dragon's starts below 30%: two Dives for each landing of the Pearl, Pearl bolts in threes, fire clouds left burning behind her tail sweep, and far fewer laughs. The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often, its Caddy crabs come in pairs and its Tee shots fan out.
 _Avoid_: Enrage, berserk, phase 4 (in UI)
 
 **Ground Pound**:
@@ -310,7 +322,7 @@ As a Boss loses health, its arena's floor shrinks in steps: a warning, then the 
 _Avoid_: Shrinking arena, closing ring (Sudden death shrinks the arena too, but to end a Round)
 
 **Interlude**:
-The Giant AI's short pause at the start of each new phase: it types its phase Taunt on its screen while a light, telegraphed sprinkle of glyphs keeps everyone moving, then fires its next Pattern.
+A Boss's short pause at the start of a new phase. The Giant AI's: it types its phase Taunt on its screen while a light, telegraphed sprinkle of glyphs keeps everyone moving, then fires its next Pattern. The Giant Octopus's opens its Back nine.
 _Avoid_: Cutscene, phase transition
 
 **Pattern**:

@@ -1,6 +1,6 @@
 class_name GongGolf
 extends Hazard
-## The Gong Golf pitch (glossary: Gong Golf): the ball, the two gongs, the
+## The Gongball pitch (glossary: Gongball): the ball, the two gongs, the
 ## score and the match clock. Walls behind the gongs stop fighters and the
 ## ball; the sideline rail turns only the ball back, so fighters knocked over
 ## it are rung out and return beside their own gong. A goal stops the clock:
@@ -49,6 +49,18 @@ func live_ball(attacker: int = NOBODY) -> GongBall:
 	if attacker != NOBODY and attacker == holder and hold_kind != "feet":
 		return null
 	return ball
+
+
+## Movement hook: a fighter with the loose ball at its feet walks slower
+## (Rules.GONG_DRIBBLE_MOVE_MULT). Not in Golf-Fu, whose balls are hit, not
+## dribbled, nor for a Signature carrying the ball.
+func move_mult(pos: Vector3) -> float:
+	if self is GolfFu or holder != NOBODY or live_ball() == null:
+		return 1.0
+	if absf(ball.pos.y - pos.y) > Rules.PROP_CONTACT_HEIGHT:
+		return 1.0
+	var off := Vector2(ball.pos.x - pos.x, ball.pos.z - pos.z)
+	return Rules.GONG_DRIBBLE_MOVE_MULT if off.length() < Rules.GONG_DRIBBLE_REACH else 1.0
 
 
 func time_left() -> float:
@@ -154,7 +166,9 @@ func _touches(sim: RoundSim) -> void:
 		var carrying := run.dot(dir) > 0.0
 		if carrying:
 			# Running into it: carry it along the run, a longer touch when sprinting.
-			var sprinting := run.length() > f.stat("speed") * lerpf(1.0, Rules.SPRINT_MOVE_MULT, Rules.GONG_SPRINT_AT)
+			# Measured against its own walking top speed this tick (slowed or not by
+			# the dribble), so a full-speed walk never reads as a sprint.
+			var sprinting := run.length() > f.walk_top * lerpf(1.0, Rules.SPRINT_MOVE_MULT, Rules.GONG_SPRINT_AT)
 			# Along the run, drawn back toward the runner's line: close control.
 			var ahead := run.normalized()
 			var lateral := offset - ahead * offset.dot(ahead)

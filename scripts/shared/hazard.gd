@@ -90,7 +90,7 @@ func slippery(pos: Vector3) -> bool:
 	return false
 
 
-## Whether play is held this tick (Gong Golf's kickoff): fighters do not step,
+## Whether play is held this tick (Gongball's kickoff): fighters do not step,
 ## only round_step() runs.
 func holds_play() -> bool:
 	return false

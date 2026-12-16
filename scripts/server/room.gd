@@ -27,7 +27,7 @@ var training: bool = false
 var dummy: String = Rules.DUMMY_MODES[0]  ## what the training dummy does
 var teams: bool = false  ## Teams mode (glossary: Team): two teams, teammates cannot strike each other
 var mode: String = Rules.MODE_FREE_FOR_ALL
-## Boss Rush: the ladder (Rules.BOSS_LADDER, ADR 0017) or one Boss alone
+## Boss Rush: the ladder (Rules.BOSS_LADDER, ADR 0021) or one Boss alone
 ## for practice (Rules.BOSSES); the Boss picker.
 var boss_choice: String = Rules.BOSS_LADDER
 ## The ladder's starting rung (an index into Rules.BOSS_ORDER), so a long run
