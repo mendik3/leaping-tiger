@@ -15,7 +15,7 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 
 ## The Pearl
 
-- A Prop-like ball in the sim (like the Gong Golf ball: struck by Swings, projectiles and Signatures and sent flying golf-style, harder with more charge). It sits on the floor at the start.
+- A Prop-like ball in the sim (like the Gongball's ball: struck by Swings, projectiles and Signatures and sent flying golf-style, harder with more charge). It sits on the floor at the start.
 - **The dragon wants the Pearl.** Wherever it comes to rest, the dragon Telegraphs a **dive** at it (a glowing landing lane on the floor) and dives. Fighters in the lane get hit, as by the boar's charge.
 - **Golf aim is the whole fight.** Placing the Pearl decides where the dragon lands:
   - Pearl in the open: it dives, grabs the Pearl and lifts off again, with no opening.
@@ -40,7 +40,8 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 ## Boss ↔ arena interface
 
 - The arena owns the drifting clouds (paths, which fighters stand on which) and **extra floor shapes**: the arena's "is this point floor?" test must accept the dragon's body strip while the Boss says it's lying there (a capsule or a polyline of a given width). The Boss sets and clears it, and it is plain state in the sim.
-- The Pearl is owned by the Boss (its state lives in the Boss), but it's struck like the Gong Golf ball. Reuse that code path.
+- The Pearl is owned by the Boss (its state lives in the Boss), but it's struck like the Gongball's ball. Reuse that code path.
+- As built (`boss-dragon` merged with `arena-cloud_sea`): the hazard is `CloudSea` with `cloud_under(pos)`, `cloud_center(i)`, `cloud_radius(i)`, `drifting_cloud_count()`, `set_bridge(points, width)`, `clear_bridge()`, `has_bridge()`, `bridge_nearest()`, `cloud_motion()` and `puff_cloud(i, direction)`. The sim's floor test is `Hazard.on_floor(pos, arena_radius, margin)` (with `floor_inward`), used by `Fighter.over_arena`, the Panda's roll and the Pearl. `CloudSea.round_step` carries riders on a drifting cloud, fighters and `Boss.riders()` (the free Pearl, unless something holds it). A bridge whose head lies on a drifting cloud follows the cloud each tick (the tail stays; the body stretches up to `DRAGON_BRIDGE_STRETCH`), carrying whoever stands on it. The Pearl is a `GongBall` the Boss owns: `Boss.ball()` puts it in `RoundSim._combat_targets`, and its flight is `GongBall.bent()` / `settle()`, shared with Gong Golf's ball. The main floor's Crumbling rim is `Rules.CLOUD_SEA_FLOOR` at `CLOUD_SEA_FLOOR_AT`.
 
 ## The model (`modeler`)
 
@@ -65,6 +66,10 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 | `dragon_laugh.wav` | `dragon_laugh` | A playful, echoing chime-cascade "laugh" (not voice) |
 | `dragon_pearl_glitch.wav` | `dragon_pearl_glitch` | A tiny digital stutter (the AI hint, quiet) |
 | `dragon_defeated.wav` | `dragon_defeated` | A soft, falling wind chime, dissolving |
+
+Timing of the cued events (as built, `Rules.DRAGON_*`): `dragon_dive_windup` starts the dive's Telegraph (1.5 s; 1.15 s in her Rage and 0.9 s before a Rage's second dive; the event carries it as `w`, and the client starts the sound `1.5 - w` s in so its bloom lands as the dive starts); `dragon_dive` is the dive itself starting; `dragon_liftoff` starts the lift-off Telegraph (1.5 s before she rises); `dragon_tail_sweep` is the sweep itself starting, after its Telegraph; `dragon_bolt` fires the bolts; `dragon_pearl_hit` also plays when she grabs the Pearl and when a strike shakes it out of her claw.
+
+Events with no sound file of their own (the client uses older sounds or none): `dragon_hit` (her dive, tail, bolt or fire on a fighter, `w` saying which, `smash` if a Smash), `dragon_rage`, `dragon_grab` (she takes the Pearl; `lost`: caught below the edge), `dragon_rise` (the bridge is gone), `dragon_bolt_back` (Parried or Batted back), `dragon_tail_windup`, `dragon_puff_windup`, `dragon_puff`.
 
 ## Music (`music-composer`)
 

@@ -165,6 +165,9 @@ func test_determinism_boss_rush() -> void:
 	var ai_shots_mid_save := 0
 	var octo_swings := 0
 	var octo_heaves := 0
+	var dragon_dives := 0
+	var dragon_crashes := 0
+	var dragon_mid_save := 0
 	var nian_poses := 0
 	var nian_golfs := 0
 	var nian_flinches := 0
@@ -193,6 +196,8 @@ func test_determinism_boss_rush() -> void:
 					saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
 					if a.sim.boss is AiBoss:
 						ai_shots_mid_save += (a.sim.boss as AiBoss).shot_count() + (a.sim.boss as AiBoss).sweeps.size()
+					if a.sim.boss is DragonBoss:
+						dragon_mid_save += 1
 				a.step(frames_of(inp))
 				b.step(frames_of(inp))
 				ticks += 1
@@ -215,6 +220,10 @@ func test_determinism_boss_rush() -> void:
 							octo_swings += 1
 						"octopus_heave_pull":
 							octo_heaves += 1
+						"dragon_dive":
+							dragon_dives += 1
+						"dragon_crash":
+							dragon_crashes += 1
 						"nian_pose":
 							nian_poses += 1
 						"firecracker_hit":
@@ -231,6 +240,9 @@ func test_determinism_boss_rush() -> void:
 	t.check(charges > 0 and boss_hits > 0, "the boss charged (%d) and was struck (%d)" % [charges, boss_hits])
 	t.check(octo_swings > 0 and octo_heaves > 0,
 		"the Giant Octopus swung its clubs (%d) and heaved the deck (%d)" % [octo_swings, octo_heaves])
+	t.check(dragon_dives > 0 and dragon_crashes > 0 and dragon_mid_save > 0,
+		"the Pearl Dragon dove (%d), crashed into a bridge (%d) and was saved mid-fight (%d)" % [dragon_dives,
+			dragon_crashes, dragon_mid_save])
 	t.check(nian_poses > 0 and nian_golfs > 0 and nian_flinches > 0,
 		"the Marionette Nian struck its poses (%d), firecrackers were golfed (%d) and it flinched (%d)" % [
 			nian_poses, nian_golfs, nian_flinches])
@@ -245,9 +257,14 @@ func test_determinism_boss_rush() -> void:
 ## hand on every simulation alike, on top of the octopus's own Heaves, so the
 ## deck is sure to be tilted at the save),
 ## stays in step on two simulations, and a save taken mid-heave and restored
-## from its bytes carries on the same.
+## from its bytes carries on the same. The cargo crates are loosed early (at
+## JUNK_LOOSE_AT, as the octopus's back nine would), so they are sliding
+## and shoving at the save too.
+const JUNK_LOOSE_AT := 30 * int(Rules.COUNTDOWN + 2.0)
+
+
 func test_determinism_junk_deck() -> void:
-	print("rollback: the Drifting Junk's deck tilt and slide are the same on every peer and restore mid-heave")
+	print("rollback: the Drifting Junk's deck tilt, slide and crates are the same on every peer and restore mid-heave")
 	var animals := ["panda", "rabbit", "duck", "rhino"]
 	var entries: Array = []
 	for k in 4:
@@ -269,6 +286,8 @@ func test_determinism_junk_deck() -> void:
 	var differ := 0
 	var peak := 0.0
 	var tilted_at_save := 0.0
+	var sliding_at_save := 0.0
+	var crate_events := 0
 	for i in save_at + 600:
 		if a.finished:
 			break
@@ -276,11 +295,15 @@ func test_determinism_junk_deck() -> void:
 		if i == save_at:
 			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
 			tilted_at_save = (a.sim.hazard as JunkDeck).tilt_amount()
+			for v: Vector2 in (a.sim.hazard as JunkDeck).crate_vel:
+				sliding_at_save = maxf(sliding_at_save, v.length())
 		for m: MatchSim in sims:
 			_heave_on_schedule(m, i)
 			m.step(frames_of(inp))
 		if sum_of(a) != sum_of(sims[1]):
 			differ += 1
+		for ev: Dictionary in a.sim.events:
+			crate_events += 1 if String(ev["t"]).begins_with("junk_crate") else 0
 		peak = maxf(peak, (a.sim.hazard as JunkDeck).tilt_amount())
 		if i >= save_at and i < save_at + 200:
 			replay.append(inp)
@@ -296,16 +319,180 @@ func test_determinism_junk_deck() -> void:
 	t.check(differ == 0, "checksums never differ (%d did)" % differ)
 	t.check(tilted_at_save > 0.0 and restored_ok,
 		"restored mid-heave (tilt %.2f) it carries on exactly like the original" % tilted_at_save)
+	t.check(sliding_at_save > 0.1 and crate_events > 0,
+		"the cargo crates were sliding at the save (%.2f m/s) and thudded or shoved (%d events)" % [sliding_at_save, crate_events])
+	t.done()
+
+
+## The Giant Octopus's round-two state (docs/boss-octopus.md): tentacles
+## travelling along the rail, caddy crabs and barrels in their fixed pools,
+## the back nine's tee shots, the Ink squirt and its draining puddle, and its
+## Taunts (a second RNG) stay in step on two simulations fed the same bot
+## inputs, and a save taken in the back nine and restored from its bytes
+## carries on the same.
+func test_determinism_octopus_back_nine() -> void:
+	print("rollback: the octopus's crabs, barrels, travelling tentacles, ink and Taunts are the same on every peer")
+	var animals := ["tiger", "panda", "crane", "rabbit"]
+	var differ := 0
+	var restored_ok := true
+	var counts := {}
+	var live_at_save := 0
+	for run in 2:
+		var entries: Array = []
+		for k in 4:
+			entries.append({"id": k + 1, "animal": animals[(run + k) % animals.size()]})
+		var sims: Array[MatchSim] = []
+		for n in 2:
+			var m := MatchSim.new()
+			m.setup(entries, "", false, false, 500 + run, false, 3, false, false, "octopus")
+			# Just above its back nine, so it comes early.
+			m.sim.boss.health = m.sim.boss.max_health * (Rules.OCTOPUS_BACK_NINE_AT + 0.03)
+			sims.append(m)
+		var a := sims[0]
+		var brains := brains_for(a, 70 + run)
+		var save_at := 30 * int(Rules.COUNTDOWN + 40.0)
+		var saved: Array = []
+		var after_save: Array[int] = []
+		var replay: Array[Dictionary] = []
+		for i in save_at + 400:
+			if a.finished:
+				break
+			var inp := bot_inputs(a, brains)
+			if i == save_at:
+				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+				var o := a.sim.boss as OctopusBoss
+				live_at_save += o._crabs_out() + Rules.OCTOPUS_BARREL_MAX - o._barrels_free() + o.ink.size()
+			for m: MatchSim in sims:
+				m.step(frames_of(inp))
+			if sum_of(a) != sum_of(sims[1]):
+				differ += 1
+			for ev: Dictionary in a.events:
+				var t := String(ev["t"])
+				if t in ["octopus_crab_out", "octopus_fore", "octopus_ink_hit", "octopus_taunt", "octopus_back_nine",
+						"octopus_clash"]:
+					counts[t] = int(counts.get(t, 0)) + 1
+			if i >= save_at and i < save_at + 200:
+				replay.append(inp)
+				after_save.append(sum_of(a))
+		if saved.is_empty():
+			continue
+		var c := SimState.restore(saved) as MatchSim
+		for i in replay.size():
+			c.step(frames_of(replay[i]))
+			if sum_of(c) != after_save[i]:
+				restored_ok = false
+	t.check(differ == 0, "checksums never differ (%d did)" % differ)
+	t.check(restored_ok, "restored in the back nine (with %d crabs, barrels and puddles live) it carries on the same" % live_at_save)
+	t.check(int(counts.get("octopus_back_nine", 0)) > 0 and int(counts.get("octopus_fore", 0)) > 0
+		and int(counts.get("octopus_crab_out", 0)) > 0 and int(counts.get("octopus_taunt", 0)) > 0,
+		"its back nine came, with tee shots, crabs and Taunts (%s)" % str(counts))
 	t.done()
 
 
 func _heave_on_schedule(m: MatchSim, i: int) -> void:
 	var deck := m.sim.hazard as JunkDeck
+	if deck != null and i == JUNK_LOOSE_AT:
+		deck.loose_crates()  # as the octopus does at its back nine
 	if deck != null and i % 150 == 100:
 		deck.heave(JunkDeck.grip_dir((i / 150) % JunkDeck.grip_count()), 1.0)
 
 
-## Boss Rush's ladder (ADR 0017): the rung change happens inside the
+## The Sea of Clouds (CloudSea), the dragon's arena: a Boss Rush on it with
+## bots, clouds puffed and a bridge laid and cleared on a schedule (as the
+## dragon would), run on two simulations and through a save and restore taken
+## while fighters ride a drifting cloud.
+func test_determinism_cloud_sea() -> void:
+	print("rollback: the Sea of Clouds' drifting clouds, riders, puffs and bridge are the same on every peer and restore mid-ride")
+	var animals := ["panda", "rabbit", "duck", "rhino"]
+	var entries: Array = []
+	for k in 4:
+		entries.append({"id": k + 1, "animal": animals[k]})
+	var sims: Array[MatchSim] = []
+	for n in 2:
+		var m := MatchSim.new()
+		m.setup(entries, "", false, false, 91, false, 3, false, false, "dragon")
+		m.sim.boss.max_health = 1.0e9
+		m.sim.boss.health = 1.0e9
+		sims.append(m)
+	var a := sims[0]
+	var brains := brains_for(a, 13)
+	var save_at := 30 * int(Rules.COUNTDOWN + 3.0) + 10
+	var saved: Array = []
+	var after_save: Array[int] = []
+	var replay: Array[Dictionary] = []
+	var differ := 0
+	var rode := 0
+	var bridged_at_save := false
+	for i in save_at + 900:
+		if a.finished:
+			break
+		var inp := bot_inputs(a, brains)
+		if i >= save_at:
+			inp[1] = 0  # fighter 1 stands still from here: a rider
+		if i == save_at:
+			# One fighter onto a drifting cloud, so the save is taken mid-ride.
+			for m: MatchSim in sims:
+				_put_on_cloud(m)
+		for m: MatchSim in sims:
+			_clouds_on_schedule(m, i)
+		if i == save_at:
+			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			bridged_at_save = (a.sim.hazard as CloudSea).has_bridge()
+		for m: MatchSim in sims:
+			m.step(frames_of(inp))
+		if sum_of(a) != sum_of(sims[1]):
+			differ += 1
+		var sea := a.sim.hazard as CloudSea
+		for id: int in a.sim.fighters:
+			var f := a.sim.fighters[id] as Fighter
+			if f.is_in() and sea.cloud_under(Vector2(f.pos.x, f.pos.z)) >= 1:
+				rode += 1
+		if i >= save_at and i < save_at + 300:
+			replay.append(inp)
+			after_save.append(sum_of(a))
+	var restored_ok := true
+	var c := SimState.restore(saved) as MatchSim
+	for i in replay.size():
+		_clouds_on_schedule(c, save_at + i)
+		c.step(frames_of(replay[i]))
+		if sum_of(c) != after_save[i]:
+			restored_ok = false
+	t.check(a.sim.hazard is CloudSea and rode > 30, "fighters really rode drifting clouds (%d fighter-ticks)" % rode)
+	t.check(differ == 0, "checksums never differ (%d did)" % differ)
+	t.check(bridged_at_save and restored_ok,
+		"restored mid-ride with a bridge laid, it carries on exactly like the original")
+	t.done()
+
+
+## Puts fighter 1 in the middle of the drifting cloud furthest out, as if it
+## had walked there.
+func _put_on_cloud(m: MatchSim) -> void:
+	var sea := m.sim.hazard as CloudSea
+	var c := sea.cloud_center(1)
+	for k in range(2, CloudSea.drifting_cloud_count() + 1):
+		if sea.cloud_center(k).length() - sea.cloud_radius(k) > c.length() - sea.cloud_radius(1):
+			c = sea.cloud_center(k)
+	(m.sim.fighters[1] as Fighter).pos = Vector3(c.x, 0.0, c.y)
+
+
+## The dragon's part: a Cloud puff now and then, and its body laid from the
+## main floor's rim out to drifting cloud 2 for a while, then lifted.
+func _clouds_on_schedule(m: MatchSim, i: int) -> void:
+	var sea := m.sim.hazard as CloudSea
+	if sea == null:
+		return
+	if i % 240 == 200:
+		var k := 1 + (i / 240) % CloudSea.drifting_cloud_count()
+		sea.puff_cloud(k, sea.cloud_center(k))
+	if i % 300 >= 120 and i % 300 < 260:
+		var c := sea.cloud_center(2)
+		var pts: Array[Vector2] = [c.normalized() * (m.sim.arena_radius - 1.0), c]
+		sea.set_bridge(pts, 2.2)
+	elif sea.has_bridge():
+		sea.clear_bridge()
+
+
+## Boss Rush's ladder (ADR 0021): the rung change happens inside the
 ## simulation (MatchSim carries the team Stock pool, the between-rungs screen
 ## and its votes, then the next Boss's Round), so it must be as deterministic
 ## as a Round. From every rung but the last: two simulations fed the same bot
@@ -451,10 +638,10 @@ static func Kit_of(evs: Array, type: String) -> int:
 	return evs.filter(func(e: Dictionary) -> bool: return String(e["t"]) == type).size()
 
 
-## Gong Golf 2v2 with bots for a long stretch (gongs, kickoffs, carries):
+## Gongball 2v2 with bots for a long stretch (gongs, kickoffs, carries):
 ## same inputs, same checksums, and a restored state carries on the same.
 func test_determinism_gong_golf() -> void:
-	print("rollback: Gong Golf stays deterministic through gongs and kickoffs")
+	print("rollback: Gongball stays deterministic through gongs and kickoffs")
 	var entries: Array = []
 	var picks := ["rhino", "mouse", "kangaroo", "duck"]
 	for i in picks.size():

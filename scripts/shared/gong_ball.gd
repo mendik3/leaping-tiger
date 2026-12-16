@@ -7,7 +7,7 @@ const TARGET_ID := 0
 
 var pinned := false  ## positioned directly this tick by a hold
 var hit_this_tick := false
-## Gong Golf's ball leaves the ground: charged hits lob it and launches keep
+## Gongball's ball leaves the ground: charged hits lob it and launches keep
 ## their upward speed. Golf-Fu's balls stay on the ground (false).
 var lofts := false
 ## Sideways acceleration (m/s², + bends left of travel) of a bending shot and
@@ -72,3 +72,31 @@ func bend(run: Vector2, aim: Vector2, top_speed: float) -> void:
 
 func drain_balance(_amount: float) -> void:
 	pass
+
+
+# --- Flight (shared by Gong Golf's ball and the Pearl Dragon's Pearl) -------------
+
+## Its flat velocity for this tick with its bend applied (a bending shot
+## curves toward the run it was struck with, fading out over GONG_CURVE_TIME).
+func bent(dt: float) -> Vector2:
+	var velocity := Vector2(vel.x, vel.z)
+	if curve_time > 0.0 and velocity.length_squared() > 1.0:
+		var across := velocity.normalized().orthogonal() * -1.0  # left of travel: (-v.y, v.x)
+		velocity += across * curve * (curve_time / Rules.GONG_CURVE_TIME) * dt
+		curve_time = maxf(0.0, curve_time - dt)
+	return velocity
+
+
+## Ends a tick over the floor: it moves to `next` (x, z) at flat `velocity`,
+## falls, hops off the ground (GONG_BALL_BOUNCE, stopping below
+## GONG_BALL_HOP_MIN) and, rolling, slows by `friction` m/s².
+func settle(next: Vector2, velocity: Vector2, friction: float, dt: float) -> void:
+	var up := vel.y - Rules.GRAVITY * dt
+	var y := pos.y + up * dt
+	if y <= 0.0:
+		y = 0.0
+		up = -up * Rules.GONG_BALL_BOUNCE if up < -Rules.GONG_BALL_HOP_MIN / Rules.GONG_BALL_BOUNCE else 0.0
+		if is_zero_approx(up):
+			velocity = velocity.move_toward(Vector2.ZERO, friction * dt)
+	pos = Vector3(next.x, y, next.y)
+	vel = Vector3(velocity.x, up, velocity.y)

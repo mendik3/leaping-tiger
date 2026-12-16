@@ -90,7 +90,7 @@ func slippery(pos: Vector3) -> bool:
 	return false
 
 
-## Whether play is held this tick (Gong Golf's kickoff): fighters do not step,
+## Whether play is held this tick (Gongball's kickoff): fighters do not step,
 ## only round_step() runs.
 func holds_play() -> bool:
 	return false
@@ -104,6 +104,22 @@ func resolve_solid(pos: Vector3, _radius: float) -> Vector3:
 ## Distance from the center to the playable rim along this unit direction.
 func floor_radius(_direction: Vector2, arena_radius: float) -> float:
 	return arena_radius
+
+
+## The floor test, where Ring-outs are decided: whether a disc of `margin`
+## round this spot (x, z) lies on the floor (0: the spot itself). This one is
+## the round arena whose rim is floor_radius() in every direction; an arena of
+## any other shape (separate floating floors, a bridge across the void)
+## overrides it, and then also floor_inward(). Fighter.step() asks it, so it is
+## a movement hook: a pure function of its arguments and the hazard's state.
+func on_floor(pos: Vector2, arena_radius: float, margin := 0.0) -> bool:
+	return pos.length() + margin <= floor_radius(pos.normalized(), arena_radius)
+
+
+## Which way is back onto the floor from near its edge at this spot (unit; or
+## zero right in the middle), for a roll that bounces off the edge.
+func floor_inward(pos: Vector2, _arena_radius: float) -> Vector2:
+	return -pos.normalized() if pos.length() > 0.01 else Vector2.ZERO
 
 
 # --- Server only ----------------------------------------------------------

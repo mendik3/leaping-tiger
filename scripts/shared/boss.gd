@@ -8,7 +8,7 @@ extends Fighter
 ## in RoundSim's order.
 ##
 ## It extends Fighter so that it is a strike target like any fighter (as the
-## Gong Golf ball is): RoundSim._combat_targets() lists it, so Swings, Combos,
+## Gongball's ball is): RoundSim._combat_targets() lists it, so Swings, Combos,
 ## projectiles, Flash Cuts, Signatures and Shockwaves reach it through the same
 ## code, and RoundSim._strike() / _shove() turn what reaches it into damage
 ## (take_damage) instead of Knockback. It is never in RoundSim.fighters, never
@@ -85,6 +85,19 @@ func aim_from(_from: Vector2) -> void:
 	pass
 
 
+## A ball of its own that fighters strike like the Gong Golf ball (the Pearl
+## Dragon's Pearl), while it can be struck; null for most. RoundSim lists it
+## among the strike targets, so every Swing, projectile and Signature moves it
+## through GongBall's code; the Boss moves it in boss_step().
+func ball() -> GongBall:
+	return null
+
+
+## The event a strike on its ball makes (RoundSim, instead of "gong_ball_hit").
+func ball_hit_event() -> String:
+	return "gong_ball_hit"
+
+
 ## Whether it is in its Rage (glossary): its last, fiercest stretch.
 func is_raging() -> bool:
 	return false
@@ -104,6 +117,14 @@ func damage_mult() -> float:
 ## strikes land. Moves the Boss and does whatever it does to fighters.
 func boss_step(_sim: RoundSim) -> void:
 	pass
+
+
+## Its own things lying on its arena's floor that the arena should carry
+## along as it carries fighters (a ball resting on the Sea of Clouds'
+## drifting cloud rides it: CloudSea.round_step). Each is a Fighter (a
+## GongBall, say) held in its own state; none by default.
+func riders() -> Array[Fighter]:
+	return []
 
 
 ## The floor radius its health calls for now (0: its arena never shrinks).
@@ -163,6 +184,15 @@ func notice_burst(_at: Vector3) -> void:
 ## Round's end is checked, so it can react to this tick's events (the Giant
 ## AI's Taunts). It must not change fighters.
 func after_step(_sim: RoundSim) -> void:
+	pass
+
+
+## Once a tick in the fight, after its body and the arena's solid parts have
+## pushed fighters into their places and before their strikes land: whatever
+## it does that depends on where fighters stand and what they strike this
+## tick (the Giant Octopus's club landing, a Club clash, crabs and barrels
+## struck), so it sees the same positions as RoundSim._swing().
+func before_strikes(_sim: RoundSim) -> void:
 	pass
 
 

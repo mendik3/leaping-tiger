@@ -13,7 +13,7 @@ Rung 4 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 
 - A giant shadow-puppet theatre floating in the night sky: a round wooden stage (radius about 16) with a huge back-lit paper screen along the back.
 - **The shadow Telegraph:** every attack first shows on the paper screen as the Nian's shadow striking the pose, a beat before the puppet does it. Read the shadow, dodge the puppet.
-- **Firecrackers:** bundles of firecrackers appear on the floor at deterministic spots and times (seeded RNG in sim state). A Swing, projectile or Signature golfs a bundle, which flies like the Gong Golf ball and goes off where it lands or on hitting the Nian. A burst near the Nian makes it **flinch**: a few seconds of opening in which every strike does full damage. A burst also shoves nearby fighters (a Shockwave, not a strike).
+- **Firecrackers:** bundles of firecrackers appear on the floor at deterministic spots and times (seeded RNG in sim state). A Swing, projectile or Signature golfs a bundle, which flies like the Gongball's ball and goes off where it lands or on hitting the Nian. A burst near the Nian makes it **flinch**: a few seconds of opening in which every strike does full damage. A burst also shoves nearby fighters (a Shockwave, not a strike).
 - **Crumbling rim:** stage boards drop away at 2/3 and 1/3 of its health.
 
 ## The strings (Parts)
@@ -39,7 +39,7 @@ On its defeat the puppet collapses, the strings go slack and fall, and a **huge 
 
 ## Boss ↔ arena interface
 
-- The arena owns the paper screen and the firecracker spawns and flight (as the Gong Golf ball). The Boss reads bursts near it to flinch.
+- The arena owns the paper screen and the firecracker spawns and flight (as the Gongball's ball). The Boss reads bursts near it to flinch.
 - The Boss exposes its next pose and the time until it strikes, so the client can draw the shadow on the screen ahead of it.
 
 As built on branch `arena-puppet_stage` (`scripts/shared/hazards/puppet_stage.gd`, `PuppetStage`):

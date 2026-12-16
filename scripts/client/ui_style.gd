@@ -140,6 +140,29 @@ static func draw_art(canvas: CanvasItem, name: String, centre: Vector2, size: Ve
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## Draws a texture filling rect, cut to a rounded rectangle with corner radius
+## `radius` (half the shorter side: a circle or a pill). For the menu art
+## (portraits, Arena splashes).
+static func draw_texture_rounded(canvas: CanvasItem, tex: Texture2D, rect: Rect2, radius: float,
+		tint: Color = Color.WHITE, steps: int = 10) -> void:
+	radius = clampf(radius, 0.0, minf(rect.size.x, rect.size.y) * 0.5)
+	if radius < 0.5:
+		canvas.draw_texture_rect(tex, rect, false, tint)
+		return
+	var points := PackedVector2Array()
+	var corners: Array[Vector2] = [rect.end - Vector2(radius, radius),
+		Vector2(rect.position.x + radius, rect.end.y - radius), rect.position + Vector2(radius, radius),
+		Vector2(rect.end.x - radius, rect.position.y + radius)]
+	for c in 4:
+		for i in steps:  # each arc stops a step short: where it ends, the next one starts
+			var a := (float(c) + float(i) / steps) * PI * 0.5
+			points.append(corners[c] + Vector2(cos(a), sin(a)) * radius)
+	var uvs := PackedVector2Array()
+	for p: Vector2 in points:
+		uvs.append((p - rect.position) / rect.size)
+	canvas.draw_polygon(points, PackedColorArray([tint]), uvs, tex)
+
+
 ## An ink brush stroke painted left to right: `paint` 0..1 shows that share of
 ## it, from the heavy landing to the dry tail.
 static func draw_brush(canvas: CanvasItem, rect: Rect2, tint: Color, paint: float = 1.0) -> void:

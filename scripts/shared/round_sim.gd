@@ -170,7 +170,7 @@ func step(inputs: Dictionary) -> void:
 			for id in fighters:
 				(fighters[id] as Fighter).balance = 0.0
 		if hazard.holds_play():
-			hazard.round_step(self)  # Gong Golf's kickoff: everyone stands still
+			hazard.round_step(self)  # Gongball's kickoff: everyone stands still
 			return
 
 	var idle := InputFrame.new()
@@ -191,6 +191,8 @@ func step(inputs: Dictionary) -> void:
 		var f: Fighter = fighters[id]
 		if f.is_in():
 			f.pos = hazard.resolve_solid(f.pos, f.stat("radius"))
+	if boss != null and phase == Phase.FIGHT:
+		boss.before_strikes(self)
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
@@ -217,7 +219,7 @@ func step(inputs: Dictionary) -> void:
 		for at: Vector3 in (hazard as PuppetStage).bursts:
 			boss.notice_burst(at)  # the Boss decides whether it flinches
 	if phase != Phase.FIGHT:
-		return  # the clock or a Golden gong ended Gong Golf
+		return  # the clock or a Golden gong ended Gongball
 	twists.round_step(self)
 	_record_ringouts()
 	_respawn_due()
@@ -340,6 +342,8 @@ func _combat_targets(attacker: Fighter) -> Array:
 		ball = (hazard as GolfFu).ball_for(attacker.id)
 	elif hazard is GongGolf:
 		ball = (hazard as GongGolf).live_ball(attacker.id)
+	elif boss != null:
+		ball = boss.ball()  # the Pearl Dragon's Pearl, while it lies free
 	if ball != null:
 		targets.append(ball)
 	targets.append_array(hazard.strike_targets())  # the Puppet Stage's firecrackers
@@ -358,6 +362,8 @@ func _combat_target(id: int) -> Fighter:
 			return ball
 	elif id == GongBall.TARGET_ID and hazard is GongGolf:
 		return (hazard as GongGolf).live_ball()
+	elif id == GongBall.TARGET_ID and boss != null and boss.ball() != null:
+		return boss.ball()
 	var prop := hazard.strike_target(id)
 	if prop != null:
 		return prop
@@ -455,7 +461,9 @@ func _swing(f: Fighter) -> void:
 			continue
 		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
 			continue
-		if dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > half_arc:
+		# A spin skips the arc test: straight behind measures a hair over 180°
+		# in float32, which would let a fighter there slip the spin.
+		if not spin and dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > half_arc:
 			continue
 		if hazard.blocks_swing(f.pos, o.pos):
 			continue
@@ -733,7 +741,7 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 				(hazard as GolfFu).stroke(f.id)
 			elif f.released_swing >= 0.0 or f.combo_strike > 0:  # the striker's own hit, not a shot landing
 				(o as GongBall).bend(f.walk_vel, dir, f.stat("speed") * Rules.CHARGE_MOVE_MULT)
-			events.append({"t": (o as GongBall).hit_event, "by": f.id, "x": o.pos.x, "z": o.pos.z})
+			events.append({"t": _ball_hit_name(o as GongBall), "by": f.id, "x": o.pos.x, "z": o.pos.z})
 			return STRUCK
 		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig, "smash": o.smashed})
 		if o.is_armored():
@@ -752,6 +760,13 @@ func _strike_boss(f: Fighter, b: Boss, amount: float, sig: bool, shock := false)
 	events.append({"t": "boss_hit", "by": f.id, "dmg": dealt, "stun": b.is_stunned(), "sig": sig, "shock": shock,
 		"x": b.pos.x, "z": b.pos.z, "hp": b.health})
 	return STRUCK
+
+
+## The event a strike on a ball makes: the Boss's own for its ball (the Pearl
+## Dragon's "dragon_pearl_hit"), else the ball's (a Gong Golf ball's
+## "gong_ball_hit", the Marionette Nian's firecrackers' "firecracker_hit").
+func _ball_hit_name(o: GongBall) -> String:
+	return boss.ball_hit_event() if boss != null and o == boss.ball() else o.hit_event
 
 
 ## Whether a and b are teammates (glossary: Team). Every path by which one
@@ -1060,7 +1075,7 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 	if o is GongBall:
 		if hazard is GolfFu:
 			(hazard as GolfFu).stroke(f.id)
-		events.append({"t": (o as GongBall).hit_event, "by": f.id, "x": o.pos.x, "z": o.pos.z})
+		events.append({"t": _ball_hit_name(o as GongBall), "by": f.id, "x": o.pos.x, "z": o.pos.z})
 		return true
 	events.append({"t": "shove", "by": f.id, "to": o.id, "x": o.pos.x, "z": o.pos.z, "k": k})
 	return true
@@ -1764,7 +1779,7 @@ func _respawn_due() -> void:
 ## Puts fighter id back in the Round as it started it: a fresh Fighter of the
 ## same animal on its spawn spot, facing the middle, at full Balance, with
 ## every hold another fighter's move had on it let go. announce: send the
-## "respawn" event (not for Gong Golf's kickoff line-up).
+## "respawn" event (not for Gongball's kickoff line-up).
 func respawn(id: int, spawn_override := Vector3.INF, announce := true) -> void:
 	var old: Fighter = fighters.get(id)
 	if old == null:
@@ -1881,7 +1896,7 @@ func _check_boss_end() -> void:
 	events.append({"t": "boss_win", "boss": boss.kind})
 
 
-## Gong Golf is won: by the team ahead when the clock runs out, or by a
+## Gongball is won: by the team ahead when the clock runs out, or by a
 ## Golden gong goal.
 func win_gong(team: int) -> void:
 	if phase != Phase.FIGHT or not hazard is GongGolf:

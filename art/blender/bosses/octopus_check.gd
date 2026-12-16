@@ -46,6 +46,16 @@ func _run() -> void:
 		if t == null:
 			_fail("no tentacle_%d" % k)
 			continue
+		# Its bones: the eight main ones and the lower stalk's four mid joints (round 4).
+		var skel := t.find_child("Skeleton3D", true, false) as Skeleton3D
+		var bones: Array[String] = []
+		for i in 8:
+			bones.append("t%d_%d" % [k, i])
+		for i in 4:
+			bones.append("t%d_%db" % [k, i])
+		for b: String in bones:
+			if skel == null or skel.find_bone(b) < 0:
+				_fail("tentacle_%d has no bone %s" % [k, b])
 		var club := t.find_child("club", true, false) as Node3D
 		if club == null:
 			_fail("tentacle_%d has no club" % k)

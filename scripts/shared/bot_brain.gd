@@ -35,7 +35,7 @@ const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close 
 const COMBO_CHANCE := 0.06     ## per tick, with an opponent within its Combo's first reach: tap out a Combo
 const COMBO_TAP_EVERY := 4     ## ticks between its Combo taps (held 2 of them)
 const COMBO_TAPS_TIME := 1.6   ## seconds it keeps tapping at most
-const GONG_SCRAP_RANGE := 3.0  ## Gong Golf: a bot not going for the ball scraps with an opponent this close
+const GONG_SCRAP_RANGE := 3.0  ## Gongball: a bot not going for the ball scraps with an opponent this close
 const GONG_GUARD_SHARE := 0.35 ## else guards this share of the way from its own gong to the ball
 const GONG_SIDELINE_MARGIN := 1.2  ## and keeps this far inside the sidelines
 const GONG_SHOT_ANGLE := 1.75  ## swings at the ball in reach if the gong is within this angle (rad) of it
@@ -78,6 +78,13 @@ var _shot_plans: Dictionary = {}
 var _octo_swing: int = -1
 var _octo_clash: bool = false
 var _octo_err: float = 0.0
+## The barrel (its serial) and tee shot (the octopus's move number) this bot
+## last planned for, and whether it golfs it
+## back; whether it pressed Swing last tick (each tap a fresh press).
+var _octo_barrel: int = -1
+var _octo_tee: int = -1
+var _octo_golf: bool = false
+var _octo_tapped: bool = false
 ## Against the Marionette Nian: the charge this bot holds its Swing to as it
 ## golfs a firecracker (0: not golfing).
 var _nian_golf_charge: float = 0.0
@@ -387,6 +394,9 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 	if octo != null:
 		_octopus_fight(me, sim, octo, f)
 		return
+	var dragon := b as DragonBoss
+	if dragon != null:
+		_dragon_fight(me, sim, dragon, f)
 	var nian := b as NianBoss
 	if nian != null:
 		_nian_fight(me, sim, nian, f)
@@ -458,6 +468,10 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 	var free := me.state == Fighter.State.NORMAL or me.state == Fighter.State.CHARGING
 	var coming := not o.swings.is_empty() \
 		and (o.act == OctopusBoss.Act.PRACTICE or (o.act == OctopusBoss.Act.SWING and not o.landed))
+	if free and _octo_barrels(me, o, f):
+		return
+	if free and _octo_dodge_ink(me, o, f):
+		return
 	if coming and free:
 		if _octo_swing != o.swing_no:
 			_octo_swing = o.swing_no
@@ -473,7 +487,7 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 			f.move = out
 			f.aim = out
 			if o.swing_clock() > -Rules.OCTOPUS_BOT_DODGE_LEAD and me.dodge_cooldown <= 0.0 and me.state == Fighter.State.NORMAL:
-				f.dodge = true
+				f.dodge = _octo_safe_roll(p, out, o.rim)
 			return
 	if free and not o.is_stunned() and (o.act == OctopusBoss.Act.HEAVE_WINDUP or o.heave_left > 0.0):
 		# Hold the deck: spread out on the high side.
@@ -483,10 +497,146 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 		f.move = to.normalized() if to.length() > Rules.OCTOPUS_BOT_ARRIVE else Vector2.ZERO
 		f.aim = -o.heave_dir
 		return
+	if free and not o.is_stunned() and _octo_chase_crab(me, sim, o, f):
+		return
 	var at := _octo_strike_spot(o, p)
 	think(me, [{"pos": Vector3(at.x, 0.0, at.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
 	if free and f.move != Vector2.ZERO and o.in_ink(p + f.move * 0.5, r * Rules.OCTOPUS_INK_FOOT):
 		f.move = Vector2(-f.move.y, f.move.x)  # round the rough, not through it
+
+
+## A tap of Swing: pressed one tick, released the next (a Combo's first hit,
+## which knocks crabs and barrels as a Swing does).
+func _octo_tap(f: InputFrame) -> void:
+	f.swing = not _octo_tapped
+	_octo_tapped = f.swing
+
+
+## Caddy crabs: the team's nearest fighter in play goes for each crab, from
+## its deck side (so the hit sends it over the rail), and taps it.
+func _octo_chase_crab(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -> bool:
+	var p := Vector2(me.pos.x, me.pos.z)
+	var best := -1
+	var best_d := Rules.OCTOPUS_BOT_CRAB_RANGE
+	for i in Rules.OCTOPUS_CRAB_MAX:
+		if o.crab_state[i] != OctopusBoss.Crab.RUN and o.crab_state[i] != OctopusBoss.Crab.DAZED:
+			continue
+		var c := o.crab_pos[i]
+		var d := p.distance_to(c)
+		if d >= best_d:
+			continue
+		var nearest := true
+		for id: int in sim.fighters:
+			var other: Fighter = sim.fighters[id]
+			if id != me.id and other.is_in() and Vector2(other.pos.x, other.pos.z).distance_to(c) < d - 0.01:
+				nearest = false
+				break
+		if nearest:
+			best = i
+			best_d = d
+	if best < 0:
+		_octo_tapped = false
+		return false
+	var c := o.crab_pos[best] + o.crab_vel[best] * Rules.OCTOPUS_BOT_CRAB_LEAD
+	var spot := c - c.normalized() * Rules.OCTOPUS_BOT_CRAB_STAND
+	var to := spot - p
+	f.aim = (c - p).normalized() if c.distance_to(p) > 0.05 else c.normalized()
+	f.move = to.normalized() if to.length() > 0.3 else Vector2.ZERO
+	if c.distance_to(p) < me.stat("reach") + Rules.OCTOPUS_CRAB_RADIUS - Rules.OCTOPUS_BOT_CRAB_REACH_PAD:
+		_octo_tap(f)
+	else:
+		_octo_tapped = false
+	return true
+
+
+## Barrels on the tee or rolling at this bot: once per barrel it decides to
+## golf it back (face it and tap Swing as it comes into reach) or to step out
+## of its lane (rolling aside at the last moment). True if it is busy so.
+func _octo_barrels(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
+	var p := Vector2(me.pos.x, me.pos.z)
+	var r := me.stat("radius")
+	# Teed up: lanes from the tee.
+	if o.act == OctopusBoss.Act.TEE:
+		for d: Vector2 in o.tee_dirs:
+			var rel := p - o.tee_at
+			var across := rel.dot(Vector2(-d.y, d.x))
+			if rel.dot(d) > 0.0 and absf(across) < Rules.OCTOPUS_BARREL_RADIUS + r + Rules.OCTOPUS_BOT_BARREL_LANE:
+				if _octo_tee != o.moves:
+					_octo_tee = o.moves
+					_octo_golf = _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
+				if _octo_golf:
+					f.aim = -d
+					f.move = Vector2.ZERO
+				else:
+					var side := _octo_aside(p, Vector2(-d.y, d.x) * (1.0 if across >= 0.0 else -1.0), o.rim)
+					f.move = side
+					f.aim = side
+				return true
+		return false
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		if o.barrel_state[i] != OctopusBoss.Barrel.DRIVEN:
+			continue
+		var bp := o.barrel_pos[i]
+		var v := o.barrel_vel[i]
+		var d := v.normalized() if v.length() > 0.01 else Vector2.ZERO
+		var rel := p - bp
+		var ahead := rel.dot(d)
+		var across := rel.dot(Vector2(-d.y, d.x))
+		if ahead < -Rules.OCTOPUS_BOT_BARREL_BEHIND or absf(across) > Rules.OCTOPUS_BARREL_RADIUS + r + Rules.OCTOPUS_BOT_BARREL_LANE:
+			continue
+		if _octo_barrel != o.barrel_serial[i]:
+			# Planned on the tee (this tee shot's), or decided now.
+			_octo_barrel = o.barrel_serial[i]
+			if _octo_tee != o.moves:
+				_octo_golf = _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
+			_octo_tee = o.moves
+		if _octo_golf:
+			f.aim = -d
+			f.move = Vector2.ZERO
+			if ahead < Rules.OCTOPUS_BOT_GOLF_AT + me.stat("reach") * 0.5:
+				_octo_tap(f)
+			return true
+		var side := _octo_aside(p, Vector2(-d.y, d.x) * (1.0 if across >= 0.0 else -1.0), o.rim)
+		f.move = side
+		f.aim = side
+		if ahead < v.length() * Rules.OCTOPUS_BOT_BARREL_DODGE_LEAD + Rules.OCTOPUS_BOT_BARREL_DODGE_AT and me.dodge_cooldown <= 0.0 and me.state == Fighter.State.NORMAL:
+			f.dodge = _octo_safe_roll(p, side, o.rim)
+		return true
+	return false
+
+
+## The ink about to squirt down a lane: step out of it.
+func _octo_dodge_ink(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
+	if o.act != OctopusBoss.Act.INK_WINDUP:
+		return false
+	var p := Vector2(me.pos.x, me.pos.z)
+	var q := Geometry2D.get_closest_point_to_segment(p, o.ink_from, o.ink_to)
+	var gap := p.distance_to(q)
+	if gap > Rules.OCTOPUS_INK_HALF_WIDTH + me.stat("radius") + Rules.OCTOPUS_BOT_INK_CLEAR:
+		return false
+	var lane := (o.ink_to - o.ink_from).normalized()
+	var side := Vector2(-lane.y, lane.x)
+	if side.dot(p - q) < 0.0:
+		side = -side
+	side = _octo_aside(p, side, o.rim)
+	f.move = side
+	f.aim = side
+	if o.act_len - o.act_time < Rules.OCTOPUS_BOT_DODGE_LEAD + 0.1 and me.dodge_cooldown <= 0.0 \
+			and me.state == Fighter.State.NORMAL and gap < Rules.OCTOPUS_INK_HALF_WIDTH + me.stat("radius"):
+		f.dodge = _octo_safe_roll(p, side, o.rim)
+	return true
+
+
+## A step aside out of a lane: the other way if this one heads for the rail.
+static func _octo_aside(p: Vector2, side: Vector2, rim: float) -> Vector2:
+	if p.length() > rim - Rules.OCTOPUS_BOT_RAIL_KEEP and side.dot(p) > 0.0:
+		return -side
+	return side
+
+
+## Whether a Dodge along dir from p ends still on the deck, clear of the rail.
+static func _octo_safe_roll(p: Vector2, dir: Vector2, rim: float) -> bool:
+	return (p + dir * Rules.DODGE_SPEED * Rules.DODGE_TIME).length() < rim - Rules.OCTOPUS_BOT_RAIL_KEEP * 0.5
 
 
 ## Where to strike the octopus from p: its head while Stunned, else the
@@ -1024,6 +1174,273 @@ func _ai_dodge_shots(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFram
 		f.dodge = true
 
 
+# --- Lady Lung, the Pearl Dragon ----------------------------------------------------------
+
+## Against the Pearl Dragon (DragonBoss), as its spec's "Bots" says: the bot
+## nearest the Pearl golfs it toward an edge (a Swing charged for the roll it
+## wants, stopping DRAGON_BOT_EDGE_IN inside the rim); the others wait near
+## where it would crash, clear of its lane. When it crashes they run along its
+## body and strike its head, and step off as soon as its lift-off shows. While
+## it holds the Pearl they go for its claw; they Parry (or Dodge) its bolts,
+## get out of its lanes, tail arcs and fire, and off a cloud it means to puff.
+func _dragon_fight(me: Fighter, sim: RoundSim, d: DragonBoss, f: InputFrame) -> void:
+	if d.is_defeated():
+		return
+	var free := me.state == Fighter.State.NORMAL or me.state == Fighter.State.CHARGING
+	if not free:
+		think(me, [], sim.arena_radius, f, sim.hazard)  # its Recovery, a ledge
+		return
+	var p := Vector2(me.pos.x, me.pos.z)
+	var r := me.stat("radius")
+	var rim := sim.arena_radius
+	var slot := _dragon_slot(me, sim)
+	if d.lying:
+		_dragon_bridge(me, sim, d, p, f, slot)
+		return
+	var spot := p
+	var strike := Vector2.INF
+	var golf := false
+	if d.held and (d.act == DragonBoss.Act.HOLD or d.act == DragonBoss.Act.BOLT_WINDUP):
+		if slot < Rules.DRAGON_BOT_CLAW_STRIKERS:
+			strike = d.claw_point()
+		else:
+			spot = d.claw_point() * 0.6
+	elif not d.held and d.ball() != null:
+		var ball := d.pearl_at()
+		var busy := d.act == DragonBoss.Act.DIVE_WINDUP or d.act == DragonBoss.Act.DIVE
+		var aimed := d.armed and d.pearl_resting()
+		if _dragon_golfer(sim, d) == me.id and not busy and not aimed and ball.length() < rim - 0.5:
+			golf = _dragon_golf(me, d, ball, rim, p, f)
+			if golf:
+				spot = Vector2.INF
+		else:
+			var aim := _dragon_golf_target(ball, rim, _dragon_roll(_dragon_least_charge(me), me))
+			if me.state == Fighter.State.CHARGING:
+				f.aim = -p.normalized()  # a swing that meets the Pearl sends it inward
+			var side := 1.0 if slot % 2 == 0 else -1.0
+			spot = aim.normalized().rotated(side * (0.35 + 0.1 * float(slot))) * maxf(2.0, rim - 5.0)
+	if strike != Vector2.INF:
+		var to := strike - p
+		f.aim = to.normalized() if to.length() > 0.05 else f.aim
+		f.move = to.normalized() if to.length() > me.stat("reach") * 0.7 else Vector2.ZERO
+		_dragon_swing(me, to.length() <= me.stat("reach") + Rules.DRAGON_CLAW_RADIUS, f)
+	elif spot != Vector2.INF:
+		var to := spot - p
+		f.move = to.normalized() if to.length() > 0.6 else Vector2.ZERO
+	_dragon_keep_clear(me, sim, d, p, r, f, golf)
+
+
+## This bot's place among the fighters in play (RoundSim's order).
+static func _dragon_slot(me: Fighter, sim: RoundSim) -> int:
+	var n := 0
+	for id: int in sim.fighters:
+		if id == me.id:
+			return n
+		if (sim.fighters[id] as Fighter).is_in():
+			n += 1
+	return n
+
+
+## The fighter in play nearest the Pearl (the first in RoundSim's order on a tie).
+static func _dragon_golfer(sim: RoundSim, d: DragonBoss) -> int:
+	var best := Boss.NO_TARGET
+	var near := INF
+	var ball := d.pearl_at()
+	for id: int in sim.fighters:
+		var o: Fighter = sim.fighters[id]
+		if not o.is_in():
+			continue
+		var dist := ball.distance_to(Vector2(o.pos.x, o.pos.z))
+		if dist < near - 0.001:
+			near = dist
+			best = id
+	return best
+
+
+## Where to golf the Pearl from `ball`: DRAGON_BOT_EDGE_IN inside the rim,
+## straight out if that is a roll's length away, else along the rim.
+static func _dragon_golf_target(ball: Vector2, rim: float, least: float) -> Vector2:
+	var want := rim - Rules.DRAGON_BOT_EDGE_IN
+	var out := ball.normalized() if ball.length() > 0.5 else Vector2.UP
+	if want - ball.length() >= least:
+		return out * want
+	# A chord to a spot on that circle a roll and a bit away.
+	var reach := least + 1.0
+	var b := ball.length()
+	var x := (b * b + want * want - reach * reach) / (2.0 * maxf(b, 0.01))
+	var y := sqrt(maxf(0.0, want * want - x * x))
+	return out * x + Vector2(-out.y, out.x) * y
+
+
+## How far (m) a Pearl struck by me with a Swing of this charge rolls (no lob).
+static func _dragon_roll(c: float, me: Fighter) -> float:
+	var v := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, c) * sqrt(me.stat("power"))
+	return v * v / (2.0 * Rules.DRAGON_PEARL_FRICTION)
+
+
+## The least charge a held Swing (not a Combo's tap) of mine has.
+static func _dragon_least_charge(me: Fighter) -> float:
+	return maxf(Rules.SWING_MIN_CHARGE, (Rules.COMBO_TAP_TIME + 0.05 + Rules.DT) / me.stat("charge_time"))
+
+
+## Walks round behind the Pearl and swings it toward the edge, charged for
+## the distance. Returns whether it is golfing (not just walking up).
+func _dragon_golf(me: Fighter, d: DragonBoss, ball: Vector2, rim: float, p: Vector2, f: InputFrame) -> bool:
+	var least := _dragon_least_charge(me)
+	var target := _dragon_golf_target(ball, rim, _dragon_roll(least, me))
+	var u := (target - ball).normalized() if target.distance_to(ball) > 0.1 else ball.normalized()
+	var spot := ball - u * (me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.DRAGON_BOT_GOLF_GAP)
+	var to := spot - p
+	if me.state == Fighter.State.CHARGING:
+		f.aim = u
+		_hold -= Rules.DT
+		f.swing = _hold > 0.0
+		return true
+	if to.length() > 0.35 or not d.pearl_resting():
+		# Round the Pearl, not through it.
+		var side := Vector2(-u.y, u.x)
+		var go := to
+		if (p - ball).dot(u) > -0.2 and p.distance_to(ball) < 2.0:
+			go = side * signf(side.dot(p - ball) + 0.001) * 1.5 - u
+		f.move = go.normalized()
+		f.aim = u
+		return true
+	var want := ball.distance_to(target)
+	var v := sqrt(2.0 * Rules.DRAGON_PEARL_FRICTION * want) / sqrt(me.stat("power"))
+	var c := clampf((v - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN), least, Rules.GONG_LOB_FROM - 0.05)
+	_hold = c * me.stat("charge_time") - Rules.DT
+	f.aim = u
+	f.swing = true
+	return true
+
+
+## Holds a charged Swing (a short one) when its strike point is in reach.
+func _dragon_swing(me: Fighter, in_reach: bool, f: InputFrame) -> void:
+	if _hold > 0.0 and me.state == Fighter.State.CHARGING:
+		_hold -= Rules.DT
+		f.swing = _hold > 0.0
+		return
+	if in_reach and me.state == Fighter.State.NORMAL and _rng.randf() < SWING_CHANCE * 2.0:
+		_hold = _rng.randf_range(Rules.COMBO_TAP_TIME + 0.1, me.stat("charge_time"))
+		f.swing = true
+
+
+## Its opening: up the body (keeping on it) to the head, strike, and off as
+## soon as the lift-off shows.
+func _dragon_bridge(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, f: InputFrame, slot: int) -> void:
+	var tail := d.body[d.body.size() - 1]
+	var along := (d.head - tail).normalized()
+	var on := Geometry2D.get_closest_point_to_segment(p, tail, d.head)
+	if d.act == DragonBoss.Act.LIFTOFF_WARN or slot >= Rules.DRAGON_BOT_ON_BRIDGE:
+		# Off it, onto the main floor.
+		if p.length() > sim.arena_radius - 1.0 or slot < Rules.DRAGON_BOT_ON_BRIDGE:
+			var back := on - along * 2.0
+			var safe := back if back.length() < sim.arena_radius - 1.0 else -p.normalized() * 2.0 + p
+			f.move = (safe - p).normalized()
+			if p.length() > sim.arena_radius - 0.5:
+				f.move = (on - along * 3.0 - p).normalized()
+		f.swing = false
+		return
+	var head := d.head - along * 0.2
+	var aim := head
+	for k in 2:
+		if d.whisker_hp[k] > 0.0 and slot == k + 1:
+			aim = d.whisker_point(k)
+	var reach := me.stat("reach") + Rules.DRAGON_HEAD_RADIUS - 0.4
+	var to_aim := aim - p
+	f.aim = to_aim.normalized() if to_aim.length() > 0.05 else along
+	if to_aim.length() > reach:
+		# Ahead along the body, pulled back onto its line.
+		var ahead := on + along * 1.5
+		if ahead.distance_to(tail) > d.head.distance_to(tail):
+			ahead = d.head - along * 0.5
+		f.move = (ahead - p).normalized()
+	_dragon_swing(me, to_aim.length() <= reach + 0.3, f)
+
+
+## Out of the dive's lane, the tail's arc, the fire, the puffed cloud and the
+## way of its bolts (a Parry or a Dodge), and back from the rim.
+func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r: float, f: InputFrame, golf: bool) -> void:
+	var rim := sim.arena_radius
+	if d.act == DragonBoss.Act.DIVE_WINDUP or d.act == DragonBoss.Act.DIVE:
+		var q := Geometry2D.get_closest_point_to_segment(p, d.lane_from, d.lane_to)
+		var off := p - q
+		var clear := d.lane_half + r + Rules.DRAGON_BOT_LANE_CLEAR
+		if off.length() < clear:
+			var aside := off.normalized() if off.length() > 0.05 else Vector2(-d.lane_dir.y, d.lane_dir.x)
+			if (p + aside * 2.0).length() > rim - 1.0:
+				aside = -aside
+			f.move = aside
+			f.swing = false
+			if d.act == DragonBoss.Act.DIVE and me.dodge_cooldown <= 0.0 and d.head.distance_to(p) < Rules.DRAGON_BOT_DODGE_NEAR \
+					and (p - d.head).dot(d.lane_dir) > 0.0:
+				f.dodge = true
+			return
+	if d.act == DragonBoss.Act.TAIL_WINDUP or d.act == DragonBoss.Act.TAIL:
+		var from_c := p - d.tail_c
+		if from_c.length() < Rules.DRAGON_TAIL_REACH + r + 0.8:
+			var into := angle_difference(d.tail_from, from_c.angle()) * signf(d.tail_span)
+			if into > -0.4 and into < absf(d.tail_span) + 0.4:
+				f.move = -from_c.normalized()
+				f.swing = false
+				if d.act == DragonBoss.Act.TAIL and me.dodge_cooldown <= 0.0:
+					f.dodge = true
+				return
+	for g: Dictionary in d.fire:
+		var c := Vector2(float(g["x"]), float(g["z"]))
+		if p.distance_to(c) < Rules.DRAGON_FIRE_RADIUS + r + 0.6:
+			f.move = (p - c).normalized()
+	var sea := sim.hazard as CloudSea
+	if sea != null and d.act == DragonBoss.Act.PUFF_WINDUP and sea.cloud_under(p) == d.puff_k and d.puff_k > 0:
+		f.move = -p.normalized()
+	_dragon_bolts(me, d, p, r, f)
+	if not golf and p.length() > rim - EDGE_MARGIN * 1.5 and f.move.dot(p) > 0.0:
+		f.move = (f.move - p.normalized()).normalized()
+
+
+func _dragon_bolts(me: Fighter, d: DragonBoss, p: Vector2, r: float, f: InputFrame) -> void:
+	var soonest := INF
+	var dir := Vector2.ZERO
+	var serial := -1
+	for i in Rules.DRAGON_BOLT_MAX:
+		if d.bolt_kind[i] != DragonBoss.Bolt.FLYING:
+			continue
+		var q := d.bolt_pos[i] - p
+		var v := d.bolt_vel[i]
+		var vv := v.length_squared()
+		var tc := -q.dot(v) / maxf(vv, 0.01)
+		if tc < 0.0 or tc > 1.5:
+			continue
+		var reach := Rules.DRAGON_BOLT_RADIUS + r + 0.2
+		var miss := (q + v * tc).length()
+		if miss > reach:
+			continue
+		var eta := tc - sqrt(maxf(0.0, reach * reach - miss * miss)) / sqrt(maxf(vv, 0.01))
+		if eta < soonest:
+			soonest = eta
+			dir = v.normalized()
+			serial = d.bolt_serial[i]
+	if serial < 0:
+		return
+	if not _shot_plans.has(serial):
+		if _shot_plans.size() > 64:
+			_shot_plans.clear()
+		_shot_plans[serial] = _rng.randf() < Rules.DRAGON_BOT_PARRY_CHANCE
+	if bool(_shot_plans[serial]):
+		f.aim = -dir
+		if soonest <= Rules.DRAGON_BOT_PARRY_AT and me.parry_cooldown <= 0.0:
+			f.parry = true
+			f.swing = false
+			f.move = Vector2.ZERO
+		return
+	var aside := Vector2(-dir.y, dir.x)
+	if aside.dot(p) > 0.0:
+		aside = -aside
+	f.move = aside
+	if soonest < AI_SHOT_DODGE and me.dodge_cooldown <= 0.0:
+		f.dodge = true
+
+
 static func _ring_coming(p: Vector2, boar: BoarBoss) -> Vector2:
 	for g: Dictionary in boar.rings:
 		if float(g["wait"]) > 0.0:
@@ -1151,7 +1568,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	f.aim = shot
 
 
-## Gong Golf: the teammate nearest the ball goes for it, approaching from the
+## Gongball: the teammate nearest the ball goes for it, approaching from the
 ## side that gives a shot at the other gong. The others scrap with an opponent
 ## close by, or else guard the way from the ball to their own gong. Everyone
 ## keeps off the sidelines.

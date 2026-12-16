@@ -1,6 +1,6 @@
 class_name LadderScreen
 extends Control
-## Boss Rush's between-rungs screen (ADR 0017; client only, look only): a
+## Boss Rush's between-rungs screen (ADR 0021; client only, look only): a
 ## paper panel in the middle of the screen with the ladder's rungs in a row
 ## (Rules.BOSS_ORDER, the ones beaten this run sealed 胜, the next one lit),
 ## the Boss just beaten, the team Stocks carried over (with the one the win

@@ -1,6 +1,6 @@
 class_name GongGolf
 extends Hazard
-## The Gong Golf pitch (glossary: Gong Golf): the ball, the two gongs, the
+## The Gongball pitch (glossary: Gongball): the ball, the two gongs, the
 ## score and the match clock. Walls behind the gongs stop fighters and the
 ## ball; the sideline rail turns only the ball back, so fighters knocked over
 ## it are rung out and return beside their own gong. A goal stops the clock:
@@ -49,6 +49,18 @@ func live_ball(attacker: int = NOBODY) -> GongBall:
 	if attacker != NOBODY and attacker == holder and hold_kind != "feet":
 		return null
 	return ball
+
+
+## Movement hook: a fighter with the loose ball at its feet walks slower
+## (Rules.GONG_DRIBBLE_MOVE_MULT). Not in Golf-Fu, whose balls are hit, not
+## dribbled, nor for a Signature carrying the ball.
+func move_mult(pos: Vector3) -> float:
+	if self is GolfFu or holder != NOBODY or live_ball() == null:
+		return 1.0
+	if absf(ball.pos.y - pos.y) > Rules.PROP_CONTACT_HEIGHT:
+		return 1.0
+	var off := Vector2(ball.pos.x - pos.x, ball.pos.z - pos.z)
+	return Rules.GONG_DRIBBLE_MOVE_MULT if off.length() < Rules.GONG_DRIBBLE_REACH else 1.0
 
 
 func time_left() -> float:
@@ -154,7 +166,9 @@ func _touches(sim: RoundSim) -> void:
 		var carrying := run.dot(dir) > 0.0
 		if carrying:
 			# Running into it: carry it along the run, a longer touch when sprinting.
-			var sprinting := run.length() > f.stat("speed") * lerpf(1.0, Rules.SPRINT_MOVE_MULT, Rules.GONG_SPRINT_AT)
+			# Measured against its own walking top speed this tick (slowed or not by
+			# the dribble), so a full-speed walk never reads as a sprint.
+			var sprinting := run.length() > f.walk_top * lerpf(1.0, Rules.SPRINT_MOVE_MULT, Rules.GONG_SPRINT_AT)
 			# Along the run, drawn back toward the runner's line: close control.
 			var ahead := run.normalized()
 			var lateral := offset - ahead * offset.dot(ahead)
@@ -210,11 +224,7 @@ func _trap(sim: RoundSim, f: Fighter) -> void:
 func _roll(sim: RoundSim) -> void:
 	var half := Rules.GONG_FIELD_HALF - Vector2.ONE * Rules.GONG_BALL_RADIUS
 	var at := Vector2(ball.pos.x, ball.pos.z)
-	var velocity := Vector2(ball.vel.x, ball.vel.z)
-	if ball.curve_time > 0.0 and velocity.length_squared() > 1.0:
-		var across := velocity.normalized().orthogonal() * -1.0  # left of travel: (-v.y, v.x)
-		velocity += across * ball.curve * (ball.curve_time / Rules.GONG_CURVE_TIME) * Rules.DT
-		ball.curve_time = maxf(0.0, ball.curve_time - Rules.DT)
+	var velocity := ball.bent(Rules.DT)
 	var next := at + velocity * Rules.DT
 	if absf(next.x) >= half.x and absf(next.x) > absf(at.x) and not is_zero_approx(velocity.x):
 		var end := signf(next.x) * half.x
@@ -228,16 +238,8 @@ func _roll(sim: RoundSim) -> void:
 		next.y = clampf(next.y, -half.y, half.y)
 		if velocity.y * next.y > 0.0:
 			velocity.y *= -Rules.GONG_WALL_BOUNCE
-	var up := ball.vel.y - Rules.GRAVITY * Rules.DT
-	var y := ball.pos.y + up * Rules.DT
-	if y <= 0.0:
-		y = 0.0
-		up = -up * Rules.GONG_BALL_BOUNCE if up < -Rules.GONG_BALL_HOP_MIN / Rules.GONG_BALL_BOUNCE else 0.0
-		if is_zero_approx(up):
-			var wet := Rules.PUDDLE_FRICTION_MULT if slippery(ball.pos) else 1.0  # Monsoon Trumpet's rain
-			velocity = velocity.move_toward(Vector2.ZERO, Rules.GONG_BALL_FRICTION * wet * Rules.DT)
-	ball.pos = Vector3(next.x, y, next.y)
-	ball.vel = Vector3(velocity.x, up, velocity.y)
+	var wet := Rules.PUDDLE_FRICTION_MULT if slippery(ball.pos) else 1.0  # Monsoon Trumpet's rain
+	ball.settle(next, velocity, Rules.GONG_BALL_FRICTION * wet, Rules.DT)
 
 
 func _goal(sim: RoundSim, team: int, at: Vector3) -> void:
