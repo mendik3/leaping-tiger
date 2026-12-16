@@ -373,6 +373,8 @@ The second set (`docs/boss-octopus.md`, "Round 2"), in the same script and match
 | `junk_wave_crash.wav` | A wave slops over the low rail in a heave | 1.9 s | A rising rush, the crash at 0.35 s (a broad white burst, a 140 → 55 Hz thump and a slap on the planks), then water running off the deck with plips. -3 dB, at the low rail |
 | `junk_sailor_cheer.wav` | The cowering sailors cheer when it's Stunned | 1.6 s | A small crowd, no words: seven formant voices (110-190 Hz, each its own vowel and timing) swelling from a murmured "uh" into a rising "aaay!", with scattered claps, in a small room. -6 dB, at the sailors |
 
+**Why the sailors' cheer is numpy, not a voice (ADR 0017):** it is a wordless crowd swell under the Stun, seven murmured vowels blending into one "aaay!" with claps, not a character's lines or cries, so it is kept synthesised in `make_sfx.py`. It was not tried through OpenRouter: the user chose to keep it (2026-12-16) to spend OpenRouter calls on the music first. If the sailors ever get their own lines, voice them with `make_voice.py`.
+
 ### Pick calls
 
 Rendered by `tools/audio/make_picks.py` to `assets/audio/sfx/pick_<animal>.wav` (16-bit, 44.1 kHz, mono; seed per file, byte-identical between runs). Render some with `python3 tools/audio/make_picks.py tiger duck`; `--list` lists them. The voices reuse `make_voice.py` (formant voice, trumpet, squeak, croak, quack), the tail the guzheng and wood tok from `make_sfx.py`, and the levels the loudness meter and limiter from `make_victory.py`.

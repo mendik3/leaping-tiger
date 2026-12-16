@@ -291,13 +291,36 @@ SONGS["hot_spring"]["sd_prompt"] = (
     "Firmly in D minor, with D as home. A low erhu and a driving ruan bass in 8ths, yangqin tremolo climbing a step "
     "every bar, tanggu and small drums in double time, a cymbal swell every four bars, a sheng cushion, bubbling "
     "water. " + LOOPING.format(bpm=88) + " " + CALL.format(notes=MOTIF_D))
-SD_TRACKS = [t for t, s in SONGS.items() if "sd_prompt" in s]
+# Master Eight-Iron, the Giant Octopus (Boss Rush): the synthesised track's brief (a smug country-club sea shanty
+# in 6/8, docs/audio.md) asked of Lyria. 6/8 at dotted quarter 72: "bpm" counts dotted quarters, so the cutter's
+# "bar" of four beats is two bars of 6/8. One take, at most three asks (the user's budget); no second song for
+# its Rage: a Rage loop only if the song has a stretch intense enough (sd_stretch), else the track plays on.
+SONGS["boss_octopus"] = {
+    "label": "Master Eight-Iron, the Giant Octopus (Boss Rush)", "bpm": 72, "kind": "loop", "loop": (50.0, 130.0),
+    "takes": 1, "max_asks": 3, "sd_stretch": True,
+    "prompt": (
+        f"{STYLE}\n\n"
+        "Boss-fight music against a giant, snobbish octopus who is a golf pro, on a drifting junk ship at sea: a sea "
+        "shanty played as a smug, prim country-club waltz, a Chinese band duelling an old 8-bit games console. "
+        + centre("G", "shang mode") + " A lilting waltz-jig oom-pah throughout: a triangle-wave chip bass on the 1st "
+        "and 4th eighths (root, then fifth), squeezebox or console chords on the 3rd and 6th. A chiptune square-wave "
+        "lead with a thin pulse echo against a squeezebox (a sheng played like a musette accordion, no vibrato), a "
+        "low erhu, an ocean drum swelling every two bars, creaking ship's timbers, a small dry wood block on the "
+        "off-beats, muyu, a low dagu and opera gongs. Fussy trills and turns, like a raised little finger; now and "
+        "then the deck heaves (a low dagu, groaning timbers, a sagging bass); later chip and band trade bars, a gong "
+        "clang on each band answer, running chip arpeggios.\n\n"
+        "Exactly 72 dotted-quarter beats per minute in 6/8 (216 eighth notes a minute), the same tempo from start to "
+        "finish, no ritardando. It plays on a loop under gameplay: keep the energy and texture steady, a short intro "
+        "at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', moved to G, three bars of "
+        "6/8 (lengths in eighth notes in brackets): G4 (2), A4 (1), C5 (2), D5 (1) | F5 (3), D5 (3) | C5 (2), A4 (1), "
+        "G4 (3). A rising call and a falling answer on the square lead; it must be clearly recognisable.")}
+SD_TRACKS = [t for t, s in SONGS.items() if "sd_prompt" in s or s.get("sd_stretch")]
 SUITE_OF = {f: s for s, spec in SONGS.items() for f in spec.get("members", [])}
 GROUPS = {
     "menu": ["title", "select", "victory"],
     "arenas": ["dojo", "zen_garden", "frozen_pond", "bamboo_grove", "tea_house_roof", "hot_spring", "volcano_rim",
                "lantern_raft"],
-    "bosses": ["boss_boar", "ai_theme", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
+    "bosses": ["boss_boar", "boss_octopus", "ai_theme", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
 }
 
 
@@ -383,12 +406,13 @@ def key_of(x: np.ndarray) -> tuple[str, float]:
 
 
 def fetch_track(track: str, sd_song: bool = False) -> None:
-    """Ask for songs until TAKES_WANTED are in D (at most MAX_ASKS); each one is kept and recorded."""
+    """Ask for songs until TAKES_WANTED (or the spec's "takes") are in D, at most MAX_ASKS (or its "max_asks");
+    each one is kept and recorded."""
     spec = SONGS[track]
     name = f"{track}_sd" if sd_song else track
     prompt = spec["sd_prompt"] if sd_song else spec["prompt"]
     base = 4101 + 100 * list(SONGS).index(track) + (50 if sd_song else 0)
-    wanted, asks = (1, MAX_SD_ASKS) if sd_song else (TAKES_WANTED, MAX_ASKS)
+    wanted, asks = (1, MAX_SD_ASKS) if sd_song else (spec.get("takes", TAKES_WANTED), spec.get("max_asks", MAX_ASKS))
     made = 0
     for i in range(100):  # seeds in order; `asks` new requests at most (seeds already asked are skipped)
         if made >= asks:
@@ -788,6 +812,8 @@ def needs_sd_song(m: dict) -> list[str]:
     """Arenas (and the Giant Boar) whose recommended or picked take has no Sudden death stretch."""
     out = []
     for track in SD_TRACKS:
+        if "sd_prompt" not in SONGS[track]:
+            continue  # a Rage or Sudden death loop only from its own song's stretch, no second song
         take = m["picks"].get(track) or recommended(m, track)
         if take and f"{track}_sd" not in m["takes"][take]["cuts"]:
             out.append(track)
