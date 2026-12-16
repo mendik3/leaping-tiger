@@ -373,7 +373,7 @@ func _heave_on_schedule(m: MatchSim, i: int) -> void:
 		deck.heave(JunkDeck.grip_dir((i / 150) % JunkDeck.grip_count()), 1.0)
 
 
-## Boss Rush's ladder (ADR 0017): the rung change happens inside the
+## Boss Rush's ladder (ADR 0021): the rung change happens inside the
 ## simulation (MatchSim carries the team Stock pool, the between-rungs screen
 ## and its votes, then the next Boss's Round), so it must be as deterministic
 ## as a Round. From every rung but the last: two simulations fed the same bot

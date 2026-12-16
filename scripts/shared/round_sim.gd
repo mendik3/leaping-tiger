@@ -448,7 +448,9 @@ func _swing(f: Fighter) -> void:
 			continue
 		if absf(o.pos.y - f.pos.y) > Rules.SWING_MAX_HEIGHT_DIFF:
 			continue
-		if dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > half_arc:
+		# A spin skips the arc test: straight behind measures a hair over 180°
+		# in float32, which would let a fighter there slip the spin.
+		if not spin and dist > 0.01 and absf(rad_to_deg(f.facing.angle_to(d))) > half_arc:
 			continue
 		if hazard.blocks_swing(f.pos, o.pos):
 			continue

@@ -181,7 +181,7 @@ var _boss_view: BossView = null
 var _boss_hud: BossHud
 ## The Giant AI's opening speech, a terminal on the HUD during its countdown.
 var _ai_speech: AiSpeech
-## Boss Rush's ladder: the between-rungs screen (ADR 0017).
+## Boss Rush's ladder: the between-rungs screen (ADR 0021).
 var _ladder_screen: LadderScreen
 var _ai_taunt: AiTaunt  ## the Giant AI's Taunts, typed on the HUD
 var _octo_taunt: OctopusTaunt  ## the Giant Octopus's Taunts, written on a scorecard
@@ -717,8 +717,8 @@ func _on_snapshot(data: Dictionary) -> void:
 	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
-	# the Arena's track (the Giant AI's own per phase), its Sudden death layer
-	# The Sudden death layer doubles as a Boss's Rage layer (the boar's has one).
+	# the Arena's track (the Giant AI's own per phase), crossfading to its Sudden
+	# death loop if it has one; a Boss's Rage uses the same loop.
 	var boss: Array = data.get("boss", [])
 	var raging := boss.size() > 17 and String(boss[0]) in ["boar", "octopus"] and bool(boss[17])
 	var track := String(Rules.boss_of_arena(arena_id).get("music", arena_id))

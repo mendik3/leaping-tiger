@@ -902,7 +902,7 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 # team against a Boss that lives in the shared simulation (RoundSim.boss),
 # fought on the Boss's own arena. Coded in scripts/shared/boss.gd and
 # scripts/shared/bosses/<boss id>.gd, drawn by scripts/client/boss_view.gd.
-## The Bosses, easiest first: the ladder's rungs in order (ADR 0017), and
+## The Bosses, easiest first: the ladder's rungs in order (ADR 0021), and
 ## the order the Room's Boss picker lists them for practice against one. A
 ## new Boss adds its entry to BOSSES, its script in scripts/shared/bosses/ and
 ## its id here, where it belongs on the ladder: that one line puts it on the
@@ -928,7 +928,7 @@ const BOSS_ID := -500
 ## fighter rung out comes back (after STOCK_RESPAWN_TIME) if the pool has one
 ## to spend; the team loses once the pool is empty and nobody is left in.
 const BOSS_TEAM_STOCKS := 4
-## The Boss Rush ladder (glossary: Ladder, Rung; ADR 0017): the Room's Boss
+## The Boss Rush ladder (glossary: Ladder, Rung; ADR 0021): the Room's Boss
 ## choice for climbing every Boss of BOSS_ORDER in one Match, a Round a rung,
 ## the team Stock pool carried from rung to rung. The Room's other choices
 ## are a single Boss, for practice.

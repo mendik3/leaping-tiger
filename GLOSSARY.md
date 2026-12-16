@@ -176,11 +176,11 @@ In Gongball, the moment after a goal when everyone is set back on their starting
 Gongball's Sudden death: the clock ran out level, so the next gong wins.
 
 **Boss Rush**:
-A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against the Bosses, each on its own bigger arena, sharing the team Stock pool. Normally it is the Ladder: one Round a Boss, in order, and the team wins the Match by beating the last one. The Room can instead pick one Boss alone, for practice; that Match is its one Round. A Round is won when the Boss is Defeated and lost when the pool is spent and nobody is left standing, which ends the Match. No Twists, no Sudden death (ADR 0014, ADR 0017).
+A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against the Bosses, each on its own bigger arena, sharing the team Stock pool. Normally it is the Ladder: one Round a Boss, in order, and the team wins the Match by beating the last one. The Room can instead pick one Boss alone, for practice; that Match is its one Round. A Round is won when the Boss is Defeated and lost when the pool is spent and nobody is left standing, which ends the Match. No Twists, no Sudden death (ADR 0014, ADR 0021).
 _Avoid_: Raid, co-op mode, PvE
 
 **Ladder**:
-Boss Rush's run up every Boss in order, easiest first and LAO-9000 last, in one Match. Each Boss is one Rung, fought as one Round on its own arena. The team Stock pool carries from Rung to Rung, plus one Stock for each Boss beaten, and every fighter stands again for the next Rung. Between Rungs a screen shows the Boss beaten, the Stocks carried over and the next Boss; every player pressing Swing or Parry skips it. The Room can start a run at any Rung, so a long run can be split over a night; nothing is saved between runs (ADR 0017).
+Boss Rush's run up every Boss in order, easiest first and LAO-9000 last, in one Match. Each Boss is one Rung, fought as one Round on its own arena. The team Stock pool carries from Rung to Rung, plus one Stock for each Boss beaten, and every fighter stands again for the next Rung. Between Rungs a screen shows the Boss beaten, the Stocks carried over and the next Boss; every player pressing Swing or Parry skips it. The Room can start a run at any Rung, so a long run can be split over a night; nothing is saved between runs (ADR 0021).
 _Avoid_: Campaign, tower, gauntlet, levels, stages
 
 **Rung**:

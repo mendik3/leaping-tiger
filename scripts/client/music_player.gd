@@ -1,14 +1,17 @@
 class_name MusicPlayer
 extends Node
-## The soundtrack (assets/audio/music/, made by tools/audio/make_music.py; see
-## docs/audio.md): the main theme on the menu, the character-select loop in the
-## Room, one track per Arena during a Match with its Sudden death layer faded in
-## on top, and the victory fanfare when a Match is won. Client only.
+## The soundtrack (assets/audio/music/, cut from Lyria 3 Pro songs by
+## tools/audio/make_music_lyria.py, ADR 0019; see docs/audio.md): the main theme
+## on the menu, the character-select loop in the Room, one track per Arena during
+## a Match crossfading to its Sudden death loop and back, and the victory fanfare
+## when a Match is won. Client only.
 ##
 ## Plays on the "Music" audio bus (created here if the bus layout has none), so
 ## a settings slider only has to set that bus. Two decks crossfade between
-## tracks; an Arena track and its Sudden death layer share one
-## AudioStreamSynchronized, so the layer stays locked to the bar. ducking()
+## tracks; an Arena track and its Sudden death loop share one
+## AudioStreamSynchronized and crossfade inside it (equal power), so Sudden
+## death needs no second deck. Both loops run from the Arena's start and each
+## loops on its own length; only one is heard outside the fade. ducking()
 ## dips the music briefly under banners and the splat gag.
 ##
 ## Boss Rush against LAO-9000, the Giant AI, has its own music (track_for()):
@@ -28,8 +31,8 @@ const LAYER_SUFFIX := "_sd"
 const TRACK_DB := -8.0
 const VICTORY_DB := -5.0      ## the fanfare is the moment's main sound, a little louder
 const CROSSFADE := 1.6        ## seconds between two tracks
-const LAYER_IN := 3.0         ## Sudden death layer fade-in (about 1-2 bars)
-const LAYER_OUT := 1.5        ## and out again when the next Round starts
+const LAYER_IN := 3.0         ## crossfade to the Sudden death loop (about 1-2 bars)
+const LAYER_OUT := 1.5        ## and back to the track when the next Round starts
 const DUCK_DB := -8.0         ## how far a duck dips the music
 const DUCK_ATTACK := 0.12     ## seconds to dip
 const DUCK_RELEASE := 0.9     ## seconds to come back
@@ -38,10 +41,9 @@ const DUCK_RELEASE := 0.9     ## seconds to come back
 const VICTORY_DELAY := 3.0
 const SILENT := 0.0001        ## linear gain treated as silence (-80 dB)
 
-## The Giant AI's tracks (all 160 BPM, D yu). The phase loops share their
-## length and bar roots, so a phase change starts the next loop at the same
-## playback position; the desperation loop starts on the same beat of its
-## first bar.
+## The Giant AI's tracks (asked for at 160 BPM, D yu). A phase change starts
+## the next loop at the same playback position if it is as long as the one
+## playing, else at the same place within a 160 BPM bar.
 const AI_BOSS := "ai"                   ## the Giant AI's Boss kind
 const AI_PREFIX := "ai_"
 const AI_SPEECH := "ai_speech"          ## under its opening speech (the countdown)
@@ -61,7 +63,8 @@ const SNAP_AI_PHASE := 10
 const SNAP_DESPERATE := 25
 
 
-## One playing track: its player, its fade and its Sudden death layer's level.
+## One playing track: its player, its fade and how far it has crossfaded to its
+## Sudden death loop (`layer`, 0 = the track, 1 = the Sudden death loop).
 class Deck:
 	var player: AudioStreamPlayer
 	var track := ""
@@ -134,7 +137,7 @@ func _exit_tree() -> void:
 
 
 ## Called with every Match snapshot: plays the Arena's track (crossfading from
-## whatever played before) and fades its Sudden death layer in or out.
+## whatever played before) and crossfades to its Sudden death loop and back.
 func arena(arena_id: String, sudden_death: bool) -> void:
 	if _victory_lock:
 		return
@@ -260,7 +263,9 @@ func _process(delta: float) -> void:
 		var sync := d.player.stream as AudioStreamSynchronized
 		if sync != null and absf(d.layer - d.layer_applied) > 0.002:
 			d.layer_applied = d.layer
-			sync.set_sync_stream_volume(1, linear_to_db(maxf(SILENT, d.layer)))
+			# equal power: the track gives way as the Sudden death loop comes in
+			sync.set_sync_stream_volume(0, linear_to_db(maxf(SILENT, cos(d.layer * PI / 2.0))))
+			sync.set_sync_stream_volume(1, linear_to_db(maxf(SILENT, sin(d.layer * PI / 2.0))))
 	_sting.volume_db = VICTORY_DB + _duck_db
 
 
@@ -287,7 +292,8 @@ func _on_victory_finished() -> void:
 		play(next)
 
 
-## A track's stream: its loop, plus its Sudden death layer in lockstep if it has one.
+## A track's stream: its loop, plus its Sudden death loop (silent until
+## arena() crossfades to it) if it has one.
 func _stream(track: String) -> AudioStream:
 	var base := _load(track, true)
 	if base == null:

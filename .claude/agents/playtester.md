@@ -26,7 +26,7 @@ sleep 4; CODE=$(grep -o 'joined room [A-Z]\{4\}' $S/a.log | awk '{print $3}')
 godot --headless --path . -- --port $P --bot --connect 127.0.0.1 --join "$CODE" --name B --animal rabbit --quit-after-match >$S/b.log 2>&1 &
 ```
 
-Screenshots are saved 2, 6 and 12 seconds in, as `leapingtiger_1.png` to `leapingtiger_3.png`. Open each one with Read and describe what you actually see. Choose the animals the change is about (`--animal`, see `ANIMALS` in `scripts/shared/rules.gd`); `--speed N` (the same on every process) makes matches faster.
+Screenshots are saved 2, 6 and 12 seconds in, as `leapingtiger_1.png` to `leapingtiger_3.png`. Open each one with Read and describe what you actually see. When the change is a new visual element built from a concept (`art/concepts/<slug>/`, its `manifest.json` records the `pick`), compare the screenshots with the chosen option and say where the build differs. Choose the animals the change is about (`--animal`, see `ANIMALS` in `scripts/shared/rules.gd`); `--speed N` (the same on every process) makes matches faster.
 
 ## Always
 

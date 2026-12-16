@@ -1,6 +1,6 @@
 # The Boss Rush ladder: build plan
 
-Decided with the user on 2026-12-11. Boss Rush becomes a ladder of five Bosses fought in order, with LAO-9000 as the finale. Each Boss has its own spec; this file holds what they share and how the work is split. Use the glossary's terms, put every number in `scripts/shared/rules.gd`, and keep everything in `scripts/shared/` deterministic (CLAUDE.md, ADR 0011). The ladder changes ADR 0014 ("a Boss Rush Match is that one Round"); see the draft `docs/adr/0017-boss-rush-is-a-ladder.md`.
+Decided with the user on 2026-12-11. Boss Rush becomes a ladder of five Bosses fought in order, with LAO-9000 as the finale. Each Boss has its own spec; this file holds what they share and how the work is split. Use the glossary's terms, put every number in `scripts/shared/rules.gd`, and keep everything in `scripts/shared/` deterministic (CLAUDE.md, ADR 0011). The ladder changes ADR 0014 ("a Boss Rush Match is that one Round"); see the draft `docs/adr/0021-boss-rush-is-a-ladder.md`.
 
 ## The ladder
 
@@ -50,7 +50,7 @@ Each stage (one Boss) is built by a team of project agents (`.claude/agents/`), 
 
 Optional later: `voice-actor` for the Boss's own cries (the octopus's snooty "tsk", the dragon's laugh).
 
-**The ladder itself** (ADR 0017: rung order, Stock carry-over, the screens between rungs, starting a run at a rung) is built once, by a `boss-builder` on branch `boss-ladder`, before or alongside the first new Boss.
+**The ladder itself** (ADR 0021: rung order, Stock carry-over, the screens between rungs, starting a run at a rung) is built once, by a `boss-builder` on branch `boss-ladder`, before or alongside the first new Boss.
 
 **Order of work:** gameplay merges in sequence (ladder, octopus, dragon, Nian) because each one touches `rules.gd`, `round_sim.gd` and `boss.gd`. Models, sound and music can run ahead at any time.
 
