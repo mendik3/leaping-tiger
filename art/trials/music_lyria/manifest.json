@@ -1,0 +1,113 @@
+{
+ "trial": "A one-off trial of AI music through OpenRouter (Google Lyria 3) against the",
+ "clips": {
+  "title_clip_a": {
+   "track": "title",
+   "model": "google/lyria-3-clip-preview",
+   "seed": 1101,
+   "prompt": "Instrumental only, no vocals, no singing, no spoken words. Soundtrack for a light-hearted, fast online brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments, played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Strictly D minor pentatonic (D F G A C), no other notes.\n\nThe main menu theme. Heroic and bright, 100 BPM, D minor pentatonic (yu mode). Erhu and dizi in octaves state the main motif over a marching dagu and tanggu drum pattern, a pipa 8th-note ostinato, a bouncy ruan bass and soft strings; a big Chinese gong on the first downbeat; a guzheng and dizi call-and-response in the middle section. The main motif, 'the Tiger call', two bars of 4/4: D5 (half beat), F5 (half), G5 (one beat), A5 (half), C6 (half), A5 (one) | G5 (half), F5 (half), D5 (two beats): a rising call and a falling answer. Open with the motif exactly, then answer it a step lower.",
+   "file": "title_clip_a.mp3",
+   "status": "ok",
+   "date": "2026-12-12",
+   "generation_id": "gen-1797088793-R7Xh2QDzQJTxCBB63nPg",
+   "cost_usd": 0.04,
+   "text": "<instrumental>"
+  },
+  "title_clip_b": {
+   "track": "title",
+   "model": "google/lyria-3-clip-preview",
+   "seed": 2202,
+   "prompt": "Instrumental only, no vocals, no singing, no spoken words. Soundtrack for a light-hearted, fast online brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments, played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Strictly D minor pentatonic (D F G A C), no other notes.\n\nThe main menu theme. Heroic and bright, 100 BPM, D minor pentatonic (yu mode). Erhu and dizi in octaves state the main motif over a marching dagu and tanggu drum pattern, a pipa 8th-note ostinato, a bouncy ruan bass and soft strings; a big Chinese gong on the first downbeat; a guzheng and dizi call-and-response in the middle section. The main motif, 'the Tiger call', two bars of 4/4: D5 (half beat), F5 (half), G5 (one beat), A5 (half), C6 (half), A5 (one) | G5 (half), F5 (half), D5 (two beats): a rising call and a falling answer. Open with the motif exactly, then answer it a step lower.",
+   "file": "title_clip_b.mp3",
+   "status": "ok",
+   "date": "2026-12-12",
+   "generation_id": "gen-1797088801-11U6BrfboscYcalWIIcy",
+   "cost_usd": 0.04,
+   "text": "<instrumental>"
+  },
+  "title_pro": {
+   "track": "title",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 3303,
+   "prompt": "Instrumental only, no vocals, no singing, no spoken words. Soundtrack for a light-hearted, fast online brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments, played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Strictly D minor pentatonic (D F G A C), no other notes.\n\nThe main menu theme. Heroic and bright, 100 BPM, D minor pentatonic (yu mode). Erhu and dizi in octaves state the main motif over a marching dagu and tanggu drum pattern, a pipa 8th-note ostinato, a bouncy ruan bass and soft strings; a big Chinese gong on the first downbeat; a guzheng and dizi call-and-response in the middle section. The main motif, 'the Tiger call', two bars of 4/4: D5 (half beat), F5 (half), G5 (one beat), A5 (half), C6 (half), A5 (one) | G5 (half), F5 (half), D5 (two beats): a rising call and a falling answer. Open with the motif exactly, then answer it a step lower.",
+   "file": "title_pro.mp3",
+   "status": "ok",
+   "date": "2026-12-12",
+   "generation_id": "gen-1797088810-i9mDdLYApWSaIGtBvMRc",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[B3]]\n[[C4]]\n[[D5]]\n[[C6]]\n[[E7]]"
+  },
+  "dojo_clip_a": {
+   "track": "dojo",
+   "model": "google/lyria-3-clip-preview",
+   "seed": 1101,
+   "prompt": "Instrumental only, no vocals, no singing, no spoken words. Soundtrack for a light-hearted, fast online brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments, played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Strictly D minor pentatonic (D F G A C), no other notes.\n\nBackground music for fighting in a training dojo. Disciplined and driving, 108 BPM. A tight dagu and tanggu drum pattern with rim-clicks in 8ths and a wooden fish (muyu); a crisp pipa lead with tremolo at phrase ends, the erhu answering each phrase; unison stabs and drum rolls in a drill break. Steady energy throughout (it loops under gameplay), no intro build or fade-out. The main motif, 'the Tiger call', two bars of 4/4: D5 (half beat), F5 (half), G5 (one beat), A5 (half), C6 (half), A5 (one) | G5 (half), F5 (half), D5 (two beats): a rising call and a falling answer. The pipa plays it with repeated 8th notes.",
+   "file": "dojo_clip_a.mp3",
+   "status": "ok",
+   "date": "2026-12-12",
+   "generation_id": "gen-1797088834-0qEuOOrDCP59lbS3WouF",
+   "cost_usd": 0.04,
+   "text": "<instrumental>"
+  },
+  "dojo_clip_b": {
+   "track": "dojo",
+   "model": "google/lyria-3-clip-preview",
+   "seed": 2202,
+   "prompt": "Instrumental only, no vocals, no singing, no spoken words. Soundtrack for a light-hearted, fast online brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments, played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Strictly D minor pentatonic (D F G A C), no other notes.\n\nBackground music for fighting in a training dojo. Disciplined and driving, 108 BPM. A tight dagu and tanggu drum pattern with rim-clicks in 8ths and a wooden fish (muyu); a crisp pipa lead with tremolo at phrase ends, the erhu answering each phrase; unison stabs and drum rolls in a drill break. Steady energy throughout (it loops under gameplay), no intro build or fade-out. The main motif, 'the Tiger call', two bars of 4/4: D5 (half beat), F5 (half), G5 (one beat), A5 (half), C6 (half), A5 (one) | G5 (half), F5 (half), D5 (two beats): a rising call and a falling answer. The pipa plays it with repeated 8th notes.",
+   "file": "dojo_clip_b.mp3",
+   "status": "ok",
+   "date": "2026-12-12",
+   "generation_id": "gen-1797088841-Onlq5TSmme2rxq22eyhz",
+   "cost_usd": 0.04,
+   "text": "<instrumental>"
+  },
+  "dojo_pro": {
+   "track": "dojo",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 3303,
+   "prompt": "Instrumental only, no vocals, no singing, no spoken words. Soundtrack for a light-hearted, fast online brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments, played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Strictly D minor pentatonic (D F G A C), no other notes.\n\nBackground music for fighting in a training dojo. Disciplined and driving, 108 BPM. A tight dagu and tanggu drum pattern with rim-clicks in 8ths and a wooden fish (muyu); a crisp pipa lead with tremolo at phrase ends, the erhu answering each phrase; unison stabs and drum rolls in a drill break. Steady energy throughout (it loops under gameplay), no intro build or fade-out. The main motif, 'the Tiger call', two bars of 4/4: D5 (half beat), F5 (half), G5 (one beat), A5 (half), C6 (half), A5 (one) | G5 (half), F5 (half), D5 (two beats): a rising call and a falling answer. The pipa plays it with repeated 8th notes.",
+   "file": "dojo_pro.mp3",
+   "status": "ok",
+   "date": "2026-12-12",
+   "generation_id": "gen-1797088849-mXYkA6FBeiOS7eIeC7UD",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[A3]]\n[[D4]]\n[[B5]]\n[[A6]]\n[[E7]]"
+  },
+  "zen_garden_clip_a": {
+   "track": "zen_garden",
+   "model": "google/lyria-3-clip-preview",
+   "seed": 1101,
+   "prompt": "Instrumental only, no vocals, no singing, no spoken words. Soundtrack for a light-hearted, fast online brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments, played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Strictly D minor pentatonic (D F G A C), no other notes. Here centre it on F (F G A C D, the gong mode).\n\nBackground music for fighting in a zen garden. Calm and sparse, 72 BPM: rolling guzheng arpeggios and glissandi, a soft xiao flute, guzheng solo with pressed bends and tremolo, a singing bowl now and then, a soft tanggu heartbeat, the odd wooden fish, wind in pine trees. Steady throughout (it loops under gameplay), no build or fade-out. The guzheng plays the motif moved to F: F5 G5 A5 C6 D6 C6 | A5 G5 F5.",
+   "file": "zen_garden_clip_a.mp3",
+   "status": "ok",
+   "date": "2026-12-12",
+   "generation_id": "gen-1797088879-PeUXM2zjboN5KJmqlHpr",
+   "cost_usd": 0.04,
+   "text": "<instrumental>"
+  },
+  "zen_garden_clip_b": {
+   "track": "zen_garden",
+   "model": "google/lyria-3-clip-preview",
+   "seed": 2202,
+   "prompt": "Instrumental only, no vocals, no singing, no spoken words. Soundtrack for a light-hearted, fast online brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments, played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Strictly D minor pentatonic (D F G A C), no other notes. Here centre it on F (F G A C D, the gong mode).\n\nBackground music for fighting in a zen garden. Calm and sparse, 72 BPM: rolling guzheng arpeggios and glissandi, a soft xiao flute, guzheng solo with pressed bends and tremolo, a singing bowl now and then, a soft tanggu heartbeat, the odd wooden fish, wind in pine trees. Steady throughout (it loops under gameplay), no build or fade-out. The guzheng plays the motif moved to F: F5 G5 A5 C6 D6 C6 | A5 G5 F5.",
+   "file": "zen_garden_clip_b.mp3",
+   "status": "ok",
+   "date": "2026-12-12",
+   "generation_id": "gen-1797088886-Q1b12NfxodqxT83NyPNp",
+   "cost_usd": 0.04,
+   "text": "<instrumental>"
+  },
+  "zen_garden_pro": {
+   "track": "zen_garden",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 3303,
+   "prompt": "Instrumental only, no vocals, no singing, no spoken words. Soundtrack for a light-hearted, fast online brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments, played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Strictly D minor pentatonic (D F G A C), no other notes. Here centre it on F (F G A C D, the gong mode).\n\nBackground music for fighting in a zen garden. Calm and sparse, 72 BPM: rolling guzheng arpeggios and glissandi, a soft xiao flute, guzheng solo with pressed bends and tremolo, a singing bowl now and then, a soft tanggu heartbeat, the odd wooden fish, wind in pine trees. Steady throughout (it loops under gameplay), no build or fade-out. The guzheng plays the motif moved to F: F5 G5 A5 C6 D6 C6 | A5 G5 F5.",
+   "file": "zen_garden_pro.mp3",
+   "status": "ok",
+   "date": "2026-12-12",
+   "generation_id": "gen-1797088894-B9QToqtIPHgvuE2tehu7",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[D3]]\n[[B4]]\n[[E5]]"
+  }
+ }
+}

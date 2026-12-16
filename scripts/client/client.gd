@@ -703,8 +703,8 @@ func _on_snapshot(data: Dictionary) -> void:
 	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
 	if arena_id != _arena_id:
 		_set_arena(arena_id)
-	# the Arena's track (the Giant AI's own per phase), its Sudden death layer
-	# The Sudden death layer doubles as a Boss's Rage layer (the boar's has one).
+	# the Arena's track (the Giant AI's own per phase), crossfading to its Sudden
+	# death loop if it has one; a Boss's Rage uses the same loop.
 	var boss: Array = data.get("boss", [])
 	var raging := boss.size() > 17 and String(boss[0]) == "boar" and bool(boss[17])
 	_music.arena(_music.track_for(String(Rules.boss_of_arena(arena_id).get("music", arena_id)), data),
