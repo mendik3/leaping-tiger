@@ -314,13 +314,42 @@ SONGS["boss_octopus"] = {
         "at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', moved to G, three bars of "
         "6/8 (lengths in eighth notes in brackets): G4 (2), A4 (1), C5 (2), D5 (1) | F5 (3), D5 (3) | C5 (2), A4 (1), "
         "G4 (3). A rising call and a falling answer on the square lead; it must be clearly recognisable.")}
+# Lady Lung, the Pearl Dragon (Boss Rush rung 3, docs/boss-pearl-dragon.md "Music"): soaring and playful, dizi
+# and guzheng flying over the chip voice, a dragon-dance festival up in the clouds. F gong mode (major-sounding,
+# airy) at 120 BPM, against the Boar's A jue gallop at 144 and the Octopus's G shang 6/8 at 72. Like the Octopus:
+# one take, at most three asks, no second song. Its Rage (dragon-dance drums, cymbals, fiery chip arp) is asked
+# for as the song's last third, so the cutter's sd_stretch can find it; loops of 40-90 s keep the main loop
+# short enough to fit in the calm two thirds. The old synthesised music-dragon is not shipped.
+SONGS["boss_dragon"] = {
+    "label": "Lady Lung, the Pearl Dragon (Boss Rush)", "bpm": 120, "kind": "loop", "loop": (40.0, 90.0),
+    "takes": 1, "max_asks": 3, "sd_stretch": True,
+    "prompt": (
+        f"{STYLE}\n\n"
+        "Boss-fight music against a vain, playful cloud dragon who juggles a glowing pearl, high above a sea of "
+        "clouds: soaring, light and airy, like a dragon-dance festival up in the clouds, a Chinese band flying over "
+        "an old 8-bit games console. " + centre("F", "gong mode") + " A dizi bamboo flute leads, bright and "
+        "agile, with grace notes and long soaring held notes; guzheng runs and glissandi sweep up and down under it "
+        "like wind through the clouds. Underneath, the chip voice keeps a soft, bouncing bed: a triangle-wave chip "
+        "bass in 8ths (root and fifth), a gentle pulse-wave arpeggio, light 8-bit noise hats; a pipa ostinato, "
+        "small bells and wind chimes, a light tanggu on the beats, soft cymbal shimmers, and the dizi and a chip "
+        "square trading phrases now and then.\n\n"
+        "Two sections. For the first two thirds of the song it stays light, airy and playful, the energy and texture "
+        "steady. Then, for the last third and up to the very end, the dragon's Rage: the same tune, key and tempo, "
+        "but the full dragon-dance drum band comes in, a big dagu playing the lion and dragon dance rhythm, crashing "
+        "and choked cymbals and small gongs, and a fiery chiptune arpeggio running in 16ths two octaves up, the dizi "
+        "and guzheng playing higher and harder over it; keep that section at full intensity right to the end.\n\n"
+        "Exactly 120 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under "
+        "gameplay: a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', "
+        "moved to F, two bars of 4/4 (beats in brackets): F5 (½), G5 (½), A5 (1), C6 (½), D6 (½), C6 (1) | A5 (½), "
+        "G5 (½), F5 (2). A rising call and a falling answer on the dizi, answered by the guzheng; it must be clearly "
+        "recognisable, in both sections.")}
 SD_TRACKS = [t for t, s in SONGS.items() if "sd_prompt" in s or s.get("sd_stretch")]
 SUITE_OF = {f: s for s, spec in SONGS.items() for f in spec.get("members", [])}
 GROUPS = {
     "menu": ["title", "select", "victory"],
     "arenas": ["dojo", "zen_garden", "frozen_pond", "bamboo_grove", "tea_house_roof", "hot_spring", "volcano_rim",
                "lantern_raft"],
-    "bosses": ["boss_boar", "boss_octopus", "ai_theme", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
+    "bosses": ["boss_boar", "boss_octopus", "boss_dragon", "ai_theme", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
 }
 
 
