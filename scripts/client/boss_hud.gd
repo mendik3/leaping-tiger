@@ -84,6 +84,19 @@ func set_state(boss: Array, pool: int) -> void:
 		_phase = 0
 		if boss.size() > 17 and bool(boss[17]):
 			_title += "  ·  RAGE"
+	elif kind == "nian":
+		_stunned = act == NianBoss.Act.FLINCH
+		_defeated = act == NianBoss.Act.DEFEATED or h <= 0.0
+		_call = "IT FLINCHES  ·  STRIKE NOW!"
+		_phase = 0
+		var hp: PackedFloat32Array = boss[13] if boss.size() > 13 and boss[13] is PackedFloat32Array else PackedFloat32Array()
+		var left := 0
+		for v: float in hp:
+			if v > 0.0:
+				left += 1
+		_title += "  ·  STRINGS %d/%d" % [left, hp.size()]
+		if boss.size() > 12 and bool(boss[12]):
+			_title += "  ·  RAGE"
 	else:
 		_stunned = act == BoarBoss.Act.STUNNED or act == BoarBoss.Act.CRASH
 		_defeated = act == BoarBoss.Act.DEFEATED or h <= 0.0

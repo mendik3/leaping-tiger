@@ -165,6 +165,9 @@ func test_determinism_boss_rush() -> void:
 	var ai_shots_mid_save := 0
 	var octo_swings := 0
 	var octo_heaves := 0
+	var nian_poses := 0
+	var nian_golfs := 0
+	var nian_flinches := 0
 	var runs := 0
 	for boss_id: String in Rules.BOSS_ORDER:
 		# Saved mid-fight: past the Giant AI's opening speech, with shots in flight.
@@ -212,6 +215,12 @@ func test_determinism_boss_rush() -> void:
 							octo_swings += 1
 						"octopus_heave_pull":
 							octo_heaves += 1
+						"nian_pose":
+							nian_poses += 1
+						"firecracker_hit":
+							nian_golfs += 1
+						"nian_flinch":
+							nian_flinches += 1
 			var c := SimState.restore(saved) as MatchSim
 			for i in replay.size():
 				c.step(frames_of(replay[i]))
@@ -222,6 +231,9 @@ func test_determinism_boss_rush() -> void:
 	t.check(charges > 0 and boss_hits > 0, "the boss charged (%d) and was struck (%d)" % [charges, boss_hits])
 	t.check(octo_swings > 0 and octo_heaves > 0,
 		"the Giant Octopus swung its clubs (%d) and heaved the deck (%d)" % [octo_swings, octo_heaves])
+	t.check(nian_poses > 0 and nian_golfs > 0 and nian_flinches > 0,
+		"the Marionette Nian struck its poses (%d), firecrackers were golfed (%d) and it flinched (%d)" % [
+			nian_poses, nian_golfs, nian_flinches])
 	t.check(ai_patterns > 0 and ai_parries > 0 and ai_shots_mid_save > 0,
 		"the Giant AI fired Patterns (%d), shots were Parried (%d), and it was saved with %d shots and sweeps out" % [
 			ai_patterns, ai_parries, ai_shots_mid_save])

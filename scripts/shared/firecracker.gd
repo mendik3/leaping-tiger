@@ -1,0 +1,35 @@
+class_name Firecracker
+extends GongBall
+## A bundle of firecrackers on the Shadow Puppet Stage (PuppetStage): a
+## strike target like the Gong Golf ball, so a Swing, projectile, Signature
+## strike or Shockwave golfs it through the same code (GongBall.apply_hit and
+## launch), and RoundSim announces each hit as "firecracker_hit". Its Hazard
+## owns its flight and its burst.
+
+## Golfed: its fuse is burning and it bursts where it comes down.
+var lit := false
+## Seconds of fuse left once lit (Rules.PUPPET_FC_FUSE).
+var fuse := 0.0
+## It has left the boards since it was lit, so landing bursts it.
+var flew := false
+
+
+func _init() -> void:
+	lofts = true
+	hit_event = "firecracker_hit"
+
+
+func stat(key: String) -> float:
+	if key == "radius":
+		return Rules.PUPPET_FC_RADIUS
+	return super.stat(key)
+
+
+## As the Gong Golf ball, but every golf hop leaves the boards
+## (Rules.PUPPET_FC_MIN_LIFT): a bundle flies and bursts where it lands.
+func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0,
+		turned_back := false) -> bool:
+	var hit := super.apply_hit(dir, swing_charge, power, drain_mult, lift_mult, turned_back)
+	if hit:
+		vel.y = maxf(vel.y, Rules.PUPPET_FC_MIN_LIFT)
+	return hit
