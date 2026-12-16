@@ -24,8 +24,11 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import tiger_kit as K
 
-ARENA = ROOT / "assets" / "arenas" / "cloud_sea"
-PEARL = ROOT / "assets" / "bosses" / "dragon_pearl.glb"
+# DRAGON_REVIEW_ASSETS=<dir> renders another build's Pearl and arena (<dir>/dragon_pearl.glb,
+# <dir>/cloud_sea/*.glb) instead of the ones in assets/: for "before" shots.
+_ALT = os.environ.get("DRAGON_REVIEW_ASSETS")
+ARENA = Path(_ALT) / "cloud_sea" if _ALT else ROOT / "assets" / "arenas" / "cloud_sea"
+PEARL = Path(_ALT) / "dragon_pearl.glb" if _ALT else ROOT / "assets" / "bosses" / "dragon_pearl.glb"
 SEG_LEN, NSEG = 1.0, 16
 CLIP_FRAMES = {"Idle": 48, "Laugh": 36, "DiveWindup": 24, "Dive": 16, "Crash": 24, "Stunned": 48,
                "Liftoff": 24, "Sulk": 48, "Bolt": 20, "Rage": 36, "Defeated": 48}
@@ -238,7 +241,7 @@ def fighters():
     return objs
 
 
-def pearl_at(pos, glitch=False):
+def pearl_at(pos, glitch=False, held=False):
     if not PEARL.exists():
         return []
     new, roots = import_glb(PEARL)
@@ -246,6 +249,8 @@ def pearl_at(pos, glitch=False):
     for o in new:
         if o.name.startswith("glitch"):
             o.hide_render = not glitch
+        if held and o.name.startswith("ground_glow"):      # the seal lies on the floor only
+            o.hide_render = True
         if glitch and o.name.startswith("pearl_body"):
             o.hide_render = True
     return new
@@ -256,7 +261,7 @@ def pearl_in_claw(by, glitch=False):
     if e is None:
         return []
     m = K.B2G @ e.matrix_world
-    return pearl_at(tuple(m.to_translation()), glitch)
+    return pearl_at(tuple(m.to_translation()), glitch, held=True)
 
 
 def remove(objs):
@@ -295,6 +300,15 @@ def render(label, glb, out, only):
             K.shoot(cam, f"{out}/head_q34.png", (0, 0.1, -1.2), 40, 22, 9.5, lens=50)
             K.shoot(cam, f"{out}/head_top.png", (0, 0, -0.5), 0, 89, 10, lens=50)
             K.shoot(cam, f"{out}/head_side.png", (0, 0.1, -1.0), 90, 6, 9.5, lens=50)
+            # Seams: the body on a tight arc (radius 3.6 m, about 16 degrees a segment), close up.
+            remove(extra)
+            extra = []
+            arc = [Vector((3.6 - 3.6*math.cos(k*0.3), 0.5*math.sin(k*0.45), 3.6*math.sin(k*0.3))) for k in range(16)]
+            lay(by, Path3(arc))
+            K.shoot(cam, f"{out}/seam_top.png", (2.6, 0, 3.4), 0, 80, 13, lens=50)
+            K.shoot(cam, f"{out}/seam_out.png", (2.6, -0.3, 3.4), -60, 12, 11, lens=50)
+            K.shoot(cam, f"{out}/seam_in.png", (2.6, -0.3, 3.4), 120, 25, 11, lens=50)
+            lay(by, fly_path(at=(0, 0, 0), amp=2.0, rise=0.8))
         remove(extra)
         if "face" in only:
             fc = (0, 0.0, -1.8)
@@ -356,6 +370,8 @@ def render(label, glb, out, only):
                 K.shoot(cam, f"{out}/bridge_head.png", (0, 0.5, -26.5), 160, 35, 11, lens=50)
             else:
                 K.shoot_at(cam, f"{out}/match_{tag}.png", look + cam_pos, look, 50)
+                if tag == "windup":      # the same boss camera, zoomed in on the Pearl lying on the floor
+                    K.shoot_at(cam, f"{out}/pearl_floor.png", look + cam_pos, Vector((0, 0.3, 2.6)), 13)
             remove(extra)
         if "arena" in only:
             # Out of the way, for the arena on its own.
@@ -367,6 +383,13 @@ def render(label, glb, out, only):
             K.shoot(cam, f"{out}/arena_q34.png", (0, -1, -4), 150, 24, 62, lens=50)
             K.shoot(cam, f"{out}/arena_edge.png", (0, -0.5, -15), 20, 14, 18, lens=50)
             K.shoot_at(cam, f"{out}/arena_match.png", look + cam_pos, look, 50)
+            K.shoot_at(cam, f"{out}/arena_drift.png", look + cam_pos, Vector((24, -0.5, -5.2)), 13)
+            # The Crumbling rim: the outer ring gone (2/3 health), then both (1/3).
+            for step, ring in ((1, "rim_2_"), (2, "rim_1_")):
+                for o in scenery:
+                    if o.name.startswith(ring):
+                        o.hide_render = True
+                K.shoot_at(cam, f"{out}/arena_crumble{step}.png", look + cam_pos, look, 50)
         remove(scenery)
 
     if "pearl" in only:

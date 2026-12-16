@@ -32,6 +32,19 @@ func _count(root: Node) -> Vector2i:
 	return Vector2i(tris, surfaces)
 
 
+## The colours live in the vertex colour: every surface must have one and multiply it into its
+## albedo (the post-import scripts turn that on; without it the model is white in the game).
+func _painted(root: Node, what: String) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for si in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(si) as BaseMaterial3D
+			if m == null or not m.vertex_color_use_as_albedo:
+				_fail("%s: %s surface %d does not take its albedo from the vertex colour" % [what, mi.name, si])
+			if mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_COLOR] == null:
+				_fail("%s: %s surface %d has no vertex colour" % [what, mi.name, si])
+
+
 func _run() -> void:
 	var ps := load(PATH) as PackedScene
 	if ps == null:
@@ -75,6 +88,13 @@ func _run() -> void:
 	var claw := root.find_child("claw_pearl", true, false) as Node3D
 	if claw != null:
 		print("claw_pearl at %s (in the rest pose)" % claw.global_position.snapped(Vector3.ONE * 0.01))
+	_painted(root, "dragon")
+	for i in SEGMENTS:
+		var seg := root.find_child("seg_%02d" % i, true, false) as MeshInstance3D
+		if seg != null and seg.mesh.get_surface_count() != 1:
+			_fail("seg_%02d has %d surfaces (1 expected)" % [i, seg.mesh.get_surface_count()])
+		if seg != null and float((seg.get_meta("extras", {}) as Dictionary).get("back_half_width", 0.0)) <= 0.0:
+			_fail("seg_%02d has no back_half_width in its extras" % i)
 	var c := _count(root)
 	print("dragon: %d triangles, %d surfaces (draw calls)" % [c.x, c.y])
 	var pp := load(PEARL) as PackedScene
@@ -82,12 +102,13 @@ func _run() -> void:
 		_fail("dragon_pearl.glb does not load")
 	else:
 		var pearl := pp.instantiate() as Node3D
-		for name: String in ["pearl_body", "flames", "glitch"]:
+		for name: String in ["pearl_body", "flames", "ground_glow", "glitch"]:
 			if pearl.find_child(name, true, false) == null:
 				_fail("pearl: no " + name)
 		var g := pearl.find_child("glitch", true, false) as Node3D
 		if g != null and g.visible:
 			_fail("pearl: glitch is visible at import (dragon_pearl_import.gd)")
+		_painted(pearl, "pearl")
 		var pc := _count(pearl)
 		print("dragon_pearl: %d triangles, %d surfaces" % [pc.x, pc.y])
 		pearl.free()
@@ -102,6 +123,7 @@ func _run() -> void:
 					+ range(12).map(func(k: int) -> String: return "rim_2_%02d" % k):
 				if inst.find_child(name, true, false) == null:
 					_fail("floor: no " + name)
+		_painted(inst, piece)
 		var ac := _count(inst)
 		print("cloud_sea/%s: %d triangles, %d surfaces" % [piece, ac.x, ac.y])
 		inst.free()

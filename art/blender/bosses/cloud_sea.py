@@ -17,7 +17,7 @@ never reach past a piece's radius, so what looks like floor is floor.
     drift_0.glb  DriftCloud0, radius DRIFT_R[0]: a flat island, origin at the centre of its top
     drift_1.glb  DriftCloud1, radius DRIFT_R[1]
     drift_2.glb  DriftCloud2, radius DRIFT_R[2]
-                 Each trails a few wisps toward its +Z (turn it so +Z points away from where it drifts).
+                 Each trails a comma-shaped tail of puffs toward its +Z (turn it so +Z points away from where it drifts).
 """
 import random
 import sys
@@ -42,7 +42,11 @@ SECTORS = 12
 DRIFT_R = [4.0, 3.4, 3.0]
 SAVE_BLEND = "--blend" in sys.argv
 
-PALETTE = {"cloud": ("efe7d8", .95), "cloud_shade": ("dcd5e8", .95), "cloud_deep": ("b7b2d6", .95),
+# cloud_edge: the ink-wash band drawn along every piece's outer edge on its top; cloud_ink: the lip
+# rolling down from it. Together they are the line where you fall off. cloud_edge_soft: the faint
+# seam line between the floor's rings (see top()).
+PALETTE = {"cloud": ("efe7d8", .95), "cloud_shade": ("c6c0e0", .95), "cloud_deep": ("8d89c0", .95),
+           "cloud_edge": ("6a67b4", .95), "cloud_edge_soft": ("c3bee0", .95), "cloud_ink": ("3f3d82", .95),
            "swirl": ("b9aed3", .9), "swirl_gold": ("e3c27a", .8)}
 
 K.reset()
@@ -63,50 +67,69 @@ def scallop(a, r):
     return SCALLOP * sin(a * scallops(r) / 2) ** 2
 
 
-def top(m, r0, r1, a0, a1, edge_dark=0.35, segs_per_rad=10, rings=None):
+COVER_LIFT = 0.02
+
+
+def top(m, r0, r1, a0, a1, edge_dark=0.45, segs_per_rad=10, rings=None):
     """The flat walkable top: an annular sector (a disc when r0 = 0) at y = 0, with a rounded lip
-    rolling down at its outer edge. Returns {vertex: tone} (darker toward the outer edge)."""
+    rolling down at its outer edge. The outer edge_dark metres of the top are an ink-wash band
+    (cloud_edge; still floor: it is the edge's drawn line) and the lip below it is cloud_ink.
+    Every piece has that bold edge. A ring (r0 > 0) also carries a thin cream cover, COVER_LIFT
+    above the floor, reaching in over the edge band of the piece inside it, with a faint line
+    (cloud_edge_soft) where the two meet: while the ring is there the seam is only that faint
+    line, and when the ring crumbles away the cover goes with it and the inner piece's bold
+    edge shows. Returns {vertex: tone}."""
     bm = m.bm
     n = max(3, int((a1 - a0) * segs_per_rad * (1 + r1 / 8)), int((a1 - a0) / tau * scallops(r1) * 8))
     radii = rings or ([r0] if r0 > 0 else []) + [r0 + (r1 - r0) * t for t in (0.35, 0.7)] + [r1 - edge_dark, r1 - 0.12]
     radii = sorted(set(round(r, 3) for r in radii if r0 <= r <= r1
                        and not (r1 - edge_dark - SCALLOP - 0.1 < r < r1 - edge_dark - 1e-6)))   # no folds at the dips
-    lip = [(r1 - 0.12 + 0.12 * sin(b), -0.12 + 0.12 * cos(b)) for b in (radians(35), radians(65), radians(90))]
-    lip.append((r1 - 0.02, -0.32))
+    # The profile from the inside out: (radius, height, whose scallop it follows, the colour of the face to the next row)
+    profile = []
+    if r0 > 0:
+        profile += [(r0 - edge_dark - 0.17, COVER_LIFT, "inner", "cloud"), (r0 - 0.14, COVER_LIFT, "inner", "cloud_edge_soft"),
+                    (r0, COVER_LIFT, "inner", "cloud")]
+    for r in radii:
+        if r > 0:
+            band = r >= r1 - edge_dark - 1e-6
+            profile.append((r, 0.0, "outer" if band else None, "cloud_edge" if band else "cloud"))
+    profile[-1] = (*profile[-1][:3], "cloud_ink")
+    for bnd in (radians(35), radians(65), radians(90)):
+        profile.append((r1 - 0.12 + 0.12 * sin(bnd), -0.12 + 0.12 * cos(bnd), "outer", "cloud_ink"))
+    profile.append((r1 - 0.02, -0.32, "outer", "cloud_ink"))
     tone = {}
     rows = []
     centre = None
     if r0 <= 0:
         centre = bm.verts.new((0, 0, 0))
         tone[centre] = 1.0
-    profile = [(r, 0.0) for r in radii if r > 0] + lip
-    if r0 > 0:      # a ramp tucked under the inner piece's scalloped lip, so its dips show cloud, not holes
-        profile = [(r0 - SCALLOP - 0.2, -0.05)] + profile
-    for r, y in profile:
+    for r, y, follows, _ in profile:
         row = []
         for i in range(n + 1):
             a = a0 + (a1 - a0) * i / n
             rr = r
-            if r >= r1 - edge_dark - 1e-6 or y < 0:
+            if follows == "outer":
                 rr = r - scallop(a, r1)          # the soft scalloped edge of a cloud
+            elif follows == "inner":
+                rr = r - scallop(a, r0)          # ... and of the piece inside this one
             v = bm.verts.new((rr * cos(a), y, -rr * sin(a)))
-            tone[v] = 1.0 if r < r1 - edge_dark else (0.9 if y > -0.01 else 0.82)
+            tone[v] = 1.0
             row.append(v)
         rows.append(row)
-    ci = m.idx("cloud")
     if centre is not None:
         for i in range(n):
             f = bm.faces.new((centre, rows[0][i + 1], rows[0][i]))
-            f.material_index = ci
-    for ra, rb in zip(rows, rows[1:]):
+            f.material_index = m.idx("cloud")
+    for ra, rb, (_, _, _, colour) in zip(rows, rows[1:], profile):
+        kind = m.idx(colour)
         for i in range(n):
             f = bm.faces.new((ra[i], ra[i + 1], rb[i + 1], rb[i]))
-            f.material_index = ci
+            f.material_index = kind
     # close the underside roughly (never seen: the billows hide it)
     under = [bm.verts.new((rows[-1][i].co.x * 0.97, -0.34, rows[-1][i].co.z * 0.97)) for i in range(n + 1)]
     for i in range(n):
         f = bm.faces.new((rows[-1][i], rows[-1][i + 1], under[i + 1], under[i]))
-        f.material_index = ci
+        f.material_index = m.idx("cloud_ink")
     return tone
 
 
@@ -119,12 +142,12 @@ def billows(m, r0, r1, a0, a1, rnd, deep=1.0, bottom=True):
         a = a0 + (a1 - a0) * (i + 0.5) / k + rnd.uniform(-0.02, 0.02)
         rr = pr * rnd.uniform(0.85, 1.1)
         c = Vector(((r1 - rr) * cos(a), -0.32 - rr * 0.45, -(r1 - rr) * sin(a)))
-        m.add("cloud", lambda bm, c=c, rr=rr: ell(bm, c, (rr, rr * 0.6, rr), segs=10, rings=6))
+        m.add("cloud_shade", lambda bm, c=c, rr=rr: ell(bm, c, (rr, rr * 0.6, rr), segs=10, rings=6))
         if bottom:
             r2 = rr * rnd.uniform(1.05, 1.35)
             c2 = Vector(((r1 - r2 * 1.3) * cos(a + 0.5 * (a1 - a0) / k), -0.9 - r2 * 0.4 * deep,
                          -(r1 - r2 * 1.3) * sin(a + 0.5 * (a1 - a0) / k)))
-            m.add("cloud_shade", lambda bm, c=c2, rr=r2: ell(bm, c, (rr, rr * 0.7, rr), segs=10, rings=6))
+            m.add("cloud_deep", lambda bm, c=c2, rr=r2: ell(bm, c, (rr, rr * 0.7, rr), segs=10, rings=6))
 
 
 def swirl(m, centre, size, turn, colour="swirl", width=0.16, mirror=1):
@@ -161,6 +184,7 @@ def finish(m, name, tone, parent=None, smooth=True):
     for i, t in tone.items():
         r, g, b, a = col.data[i].color
         col.data[i].color = (r * t, g * t, b * t, a)
+    D.paint(ob, rough=0.95)       # every colour in the vertex colour: one surface per piece
     if parent is not None:
         ob.parent = parent
     return ob
@@ -176,7 +200,7 @@ def floor():
     root = bpy.data.objects.new("CloudSea", None)
     scene.collection.objects.link(root)
     m = Mesh()
-    tone = top(m, 0, RINGS[0], 0, tau, rings=[2.5, 5.5, 8.5, 11.0, RINGS[0] - 0.35])
+    tone = top(m, 0, RINGS[0], 0, tau, rings=[2.5, 5.5, 8.5, 11.0, RINGS[0] - 0.45])
     # The core's belly: big lumps below, so the floor floats.
     for i in range(26):
         a = rnd.uniform(0, tau)
@@ -213,18 +237,24 @@ def drift(k):
     root = bpy.data.objects.new(f"DriftCloud{k}", None)
     scene.collection.objects.link(root)
     m = Mesh()
-    tone = top(m, 0, R, 0, tau, rings=[R * 0.4, R * 0.75, R - 0.35])
+    tone = top(m, 0, R, 0, tau, rings=[R * 0.4, R * 0.75, R - 0.45])
     billows(m, 0, R, 0, tau, rnd, deep=1.2)
     for i in range(5):
         rr = rnd.uniform(1.0, 1.6) * R / 3.4
         a = rnd.uniform(0, tau)
         c = Vector((R * 0.35 * cos(a), -1.2 - rr * 0.4, -R * 0.35 * sin(a)))
         m.add("cloud_shade", lambda bm, c=c, rr=rr: ell(bm, c, (rr, rr * 0.6, rr), segs=12, rings=7))
-    # A trailing wisp (+Z), lower than the top so it is never mistaken for floor.
-    for i in range(3):
-        rr = 0.6 - 0.12 * i
-        c = Vector(((i % 2 - 0.5) * 0.9, -0.55 - 0.1 * i, R - 0.2 + 1.1 * i))
-        m.add("cloud_shade", lambda bm, c=c, rr=rr: ell(bm, c, (rr * 0.8, rr * 0.3, rr * 2.4), segs=10, rings=6))
+    # A trailing tail (+Z): one comma of overlapping puffs, each smaller and lower than the last and
+    # curling aside like a xiangyun's tail (separate long wisps read as legs from the boss camera).
+    # Lavender and well under the top, so it is never mistaken for floor.
+    side = 1 if k % 2 else -1
+    z, rr = R - 0.45, 0.95 * R / 3.4
+    for i in range(4):
+        c = Vector((side * 0.2 * i ** 1.6 * R / 3.4, -0.5 - 0.09 * i - rr * 0.1, z))
+        m.add("cloud_shade" if i < 3 else "cloud_deep",
+              lambda bm, c=c, rr=rr: ell(bm, c, (rr, rr * 0.5, rr * 1.15), segs=12, rings=7))
+        z += rr * 0.9
+        rr *= 0.74
     swirl(m, (-R * 0.3, 0, 0.1), R * 0.3, k * 1.7, mirror=1 if k % 2 else -1, width=0.16)
     finish(m, f"drift_{k}_mesh", tone_index(m, tone), root)
     return root

@@ -314,11 +314,54 @@ def white_col(ob):
     ob.data.color_attributes.active_color = col
 
 
-def glow(name, strength):
-    """Gives a material a soft emission in its own colour (the Pearl, the glitch glyphs)."""
+def paint(ob, gloss=(), rough=0.62, gloss_rough=0.38):
+    """Bakes every face's material colour into the vertex colour (times the occlusion already in
+    "Col") and leaves the object with one white material, "paint" (and "paint_gloss" for faces
+    whose colour name is in gloss): one draw call instead of one per colour. Godot's glTF
+    import multiplies COLOR_0 into the albedo, so the game shows the same colours.
+    Call it after bake_ao and any tone work on "Col", before joining or skinning."""
+    me = ob.data
+    for key, r in (("paint", rough), ("paint_gloss", gloss_rough)):
+        if key not in MATERIALS:
+            MATERIALS[key] = K.mat(key, "ffffff", r)
+    old = me.color_attributes.get("Col")
+    point = [tuple(d.color) for d in old.data] if old is not None else None
+    corner = old is not None and old.domain == "CORNER"
+    base, shiny = [], []
+    for m in me.materials:
+        bsdf = m.node_tree.nodes.get("Principled BSDF")
+        base.append(tuple(bsdf.inputs["Base Color"].default_value)[:3])
+        shiny.append(m.name in gloss)
+    if old is not None:
+        me.color_attributes.remove(old)
+    col = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    slot = []
+    for poly in me.polygons:
+        b = base[poly.material_index]
+        slot.append(1 if shiny[poly.material_index] else 0)
+        for li in poly.loop_indices:
+            k = (1, 1, 1) if point is None else point[li if corner else me.loops[li].vertex_index]
+            col.data[li].color = (b[0]*k[0], b[1]*k[1], b[2]*k[2], 1.0)
+    me.materials.clear()                      # (this resets every face to slot 0)
+    me.materials.append(MATERIALS["paint"])
+    if any(slot):
+        me.materials.append(MATERIALS["paint_gloss"])
+        for poly, k in zip(me.polygons, slot):
+            poly.material_index = k
+    me.color_attributes.active_color = col
+    me.color_attributes.render_color_index = list(me.color_attributes).index(col)
+    return ob
+
+
+def glow(name, strength, colour=None):
+    """Gives a material a soft emission, in its own colour or in the hex colour given
+    (the Pearl, the glitch glyphs)."""
     m = MATERIALS[name]
     bsdf = m.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs["Emission Color"].default_value = bsdf.inputs["Base Color"].default_value
+    c = bsdf.inputs["Base Color"].default_value
+    if colour is not None:
+        c = (*(K.srgb_to_linear(x) for x in K.hex_rgb(colour)), 1.0)
+    bsdf.inputs["Emission Color"].default_value = c
     bsdf.inputs["Emission Strength"].default_value = strength
 
 

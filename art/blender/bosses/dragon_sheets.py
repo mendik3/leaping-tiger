@@ -4,6 +4,9 @@
     blender -b --python art/blender/review_sheet.py -- /tmp/dragon_sheets.json
 
 <review_dir>/renders/{jade,imperial}/*.png -> <review_dir>/*.png and index.png.
+With <review_dir>/renders/before/ (the last round's files rendered by the same script, see
+DRAGON_REVIEW_ASSETS in dragon_review.py) it adds before_after.png; with renders/godot/
+(dragon_godot_shot.gd) it adds godot.png, the same files as the engine draws them.
 """
 import json
 import os
@@ -30,6 +33,12 @@ sheets.append({"out": f"{out}/turntable.png",
                "note": "rows: " + ", ".join(NAMES[lab] for lab in LABELS),
                "cols": 4, "cell": [400, 400],
                "cells": [cell(lab, p, t) for lab in LABELS for p, t in turn]})
+sheets.append({"out": f"{out}/seams.png",
+               "title": f"{TITLE}: seams at a bend (a tight arc, radius 3.6 m, about 16 degrees a segment)",
+               "note": "each segment's gold collar overlaps the tucked front of the next; the flame trim overlaps along the edge",
+               "cols": 3, "cell": [520, 520],
+               "cells": [cell(LABELS[0], p, t) for p, t in
+                         [("seam_top.png", "from above"), ("seam_out.png", "the outside of the bend"), ("seam_in.png", "the inside of the bend")]]})
 sheets.append({"out": f"{out}/match_camera.png",
                "title": f"{TITLE} over the Sea of Clouds: the boss camera (1.6 x (0,17,13), fov 50) at real distance",
                "note": "Tiger, Panda and Rabbit on the main floor (radius 16) for scale; the body laid along sample paths as the client would. "
@@ -42,7 +51,7 @@ sheets.append({"out": f"{out}/match_camera.png",
 sheets.append({"out": f"{out}/bridge.png",
                "title": f"{TITLE}: the bridge (Stunned): her back is floor",
                "note": "head on drift_0 past the rim, the body straight over the void and across the main floor, the back's top 6 cm over y = 0. "
-                       "The gold back with its collar bands reads as planks, the flame fins as its rails; the head lifts onto its cheek (Stunned)",
+                       "The gold back with its collar bands reads as planks, the flame trim along both edges as its rails; the head lifts onto its cheek (Stunned)",
                "cols": 3, "cell": [600, 340],
                "cells": [cell(LABELS[0], p, t) for p, t in
                          [("match_bridge.png", "boss camera"), ("match_bridge_near.png", "closer, from the floor's edge"),
@@ -66,18 +75,47 @@ for group, clips in (("a", CLIPS[:6]), ("b", CLIPS[6:])):
                            "(here a fixed S-curve), the client moves it",
                    "cols": 5, "cell": [300, 300], "cells": cells})
 sheets.append({"out": f"{out}/pearl.png", "title": "The Pearl (dragon_pearl.glb, radius 0.65 like the Gong Golf ball)",
-               "note": "a soft glow with a pink-to-blue lustre and a halo of flame wisps (node 'flames'); the glitch node: "
-                       "terminal green with pixel glyphs, hidden at import, shown for a flicker; in her right fore claw (claw_pearl)",
+               "note": "a lit orb (white crown, rose band, violet underside), a crown of flame petals (node 'flames') and a flat sun-seal "
+                       "on the floor under it (node 'ground_glow', out to 1.55 m; hidden while held). The ball itself is still radius 0.65. "
+                       "The glitch node: terminal green with pixel glyphs, hidden at import, shown for a flicker",
                "cols": 4, "cell": [400, 400],
                "cells": [cell(LABELS[0], p, t) for p, t in
                          [("pearl.png", "the Pearl"), ("pearl_top.png", "from above"), ("pearl_glitch.png", "glitch flicker"),
-                          ("pearl_claw.png", "held (claw_pearl)")]]})
+                          ("pearl_claw.png", "held (claw_pearl)"),
+                          ("pearl_floor.png", "on the floor, the boss camera zoomed in")]]})
 sheets.append({"out": f"{out}/arena.png", "title": "The Sea of Clouds (cloud_sea): main floor and drifting clouds",
                "note": "floor.glb: packed cloud, radius 16, scalloped edge, xiangyun curls drawn on it; the rim is two rings of 12 "
-                       "sectors (13-14.5, 14.5-16) that crumble away. drift_0..2 (radius 4, 3.4, 3): placed here only for the review",
+                       "sectors (13-14.5, 14.5-16) that crumble away; an ink band marks the outer edge, faint lines the seams, "
+                       "and each ring's dark lip shows once the ring outside it has gone. drift_0..2 (radius 4, 3.4, 3): placed here only for the review",
                "cols": 2, "cell": [700, 420],
                "cells": [cell(LABELS[0], "arena_top.png", "from above"), cell(LABELS[0], "arena_q34.png", "3/4"),
-                         cell(LABELS[0], "arena_edge.png", "the rim up close"), cell(LABELS[0], "arena_match.png", "boss camera")]})
+                         cell(LABELS[0], "arena_edge.png", "the rim up close"), cell(LABELS[0], "arena_match.png", "boss camera"),
+                         cell(LABELS[0], "arena_crumble1.png", "boss camera, the outer ring crumbled (2/3 health)"),
+                         cell(LABELS[0], "arena_crumble2.png", "boss camera, both rings crumbled (1/3 health)"),
+                         cell(LABELS[0], "arena_drift.png", "a drifting cloud and its tail, boss camera zoomed in")]})
+if os.path.isdir(os.path.join(R, "before")):
+    NAMES["before"] = "before (round 1)"
+    after = LABELS[0]
+    pairs = [("match_fly.png", "boss camera, flying"), ("match_windup.png", "boss camera, the Pearl on the floor"),
+             ("pearl_floor.png", "the Pearl on the floor, zoomed in"), ("pearl.png", "the Pearl"),
+             ("match_bridge.png", "the bridge"), ("arena_match.png", "the floor's edge"),
+             ("arena_drift.png", "a drifting cloud's tail"), ("turn_top.png", "from above: the flame trim"),
+             ("face_laugh.png", "Laugh (jaw)"), ("face_rage.png", "Rage (jaw)"), ("face_defeated.png", "Defeated (whiskers)"),
+             ("face_stunned.png", "Stunned (whiskers)")]
+    cells = []
+    for png, text in pairs:
+        cells += [cell("before", png, text), {"img": os.path.join(R, after, png), "label": f"after (round 1b): {text}"}]
+    sheets.append({"out": f"{out}/before_after.png", "title": f"{TITLE}: before (round 1) and after (round 1b)",
+                   "note": "left: round 1 as committed; right: this pass. Same script, same cameras",
+                   "cols": 4, "cell": [470, 300], "cells": cells})
+G = os.path.join(R, "godot")
+if os.path.isdir(G):
+    sheets.append({"out": f"{out}/godot.png", "title": f"{TITLE}: the same files in the engine (Godot, a plain sun and sky)",
+                   "note": "a check that the colours baked into the vertex colour, the Pearl's glow and the cloud's edge arrive in the game "
+                           "(no fighters, no game lighting or effects; the other sheets are Blender renders)",
+                   "cols": 3, "cell": [600, 340],
+                   "cells": [{"img": os.path.join(G, f"godot_{n}.png"), "label": t} for n, t in
+                             (("match", "the boss camera"), ("pearl", "the Pearl, zoomed in"), ("bridge", "the bridge (Stunned)"))]})
 ONLY = os.environ.get("DRAGON_SHEETS")
 if ONLY:
     sheets = [s for s in sheets if os.path.basename(s["out"])[:-4] in ONLY.split(",")]

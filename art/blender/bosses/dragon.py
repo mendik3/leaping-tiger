@@ -30,6 +30,11 @@ The contract with the game:
       (seg_15 carries the flame tail.)
     Clips (24 fps), keyed on the head and leg bones only (the body follows the path):
     Idle, Laugh, DiveWindup, Dive, Crash, Stunned, Liftoff, Sulk, Bolt, Rage, Defeated.
+
+Colours: every mesh has one white material, "paint" (the head a second, "paint_gloss", for its
+eyes, teeth, horns and gold), and carries its colours, pattern and baked occlusion in the vertex
+colour (dragon_kit.paint), which Godot's glTF import multiplies into the albedo. That is one draw
+call per segment: 22 for the whole dragon. The variants differ only in those colours.
 """
 import os
 import sys
@@ -68,6 +73,7 @@ VARIANTS = {
                  "belly": "f3e6c4", "flame": "cf3150", "flame_tip": "f39a4a",
                  "whisker": "efe9da", "iris": "d8443a"},
 }
+GLOSS = ("eye", "iris", "tooth", "horn", "gold")     # the head's shiny bits: its second surface
 SHINY = {"eye": .25, "iris": .3, "tooth": .35, "gold": .4, "horn": .5, "back": .7, "whisker": .45}
 
 
@@ -186,16 +192,17 @@ def segment_mesh(i):
     for ring, flip in ((rings[0], True), (rings[-1], False)):
         f = bm.faces.new(list(reversed(ring)) if flip else ring)
         f.material_index = m.idx("jade")
-    # Flame fins along both edges of the back: a low railing of flame tongues.
+    # Flame fins along both edges of the back: one broad lick per side, lying back along the
+    # body and overlapping the next segment's, so the edge reads as a flame trim (a rail), not
+    # as rows of legs. Wide across (the top-down camera sees their flat), tips lifted.
     w = half_width(u0 + 0.5 / NSEG)
+    fin = 0.75 + 0.25 * min(1.0, w / 0.9)
     for s in (-1, 1):
-        for dz in (-0.22, 0.2):
-            base = Vector((s * 0.74 * w, -0.16, dz))
-            pts = [(*base, 0.12), (s*0.93*w, 0.05, dz + 0.14, 0.11), (s*1.06*w, 0.2, dz + 0.36, 0.075),
-                   (s*1.12*w, 0.28, dz + 0.58, 0.02)]
-            sweep(m, pts[:3] + [(*pts[3][:3], 0.04)], "flame", side=(0, 1, 0), sides=6, steps=2, flatten=0.45)
-            sweep(m, [(s*1.03*w, 0.17, dz + 0.32, 0.07), (s*1.1*w, 0.26, dz + 0.5, 0.045), (s*1.16*w, 0.33, dz + 0.68, 0.012)],
-                  "flame_tip", side=(0, 1, 0), sides=6, steps=2, flatten=0.45)
+        pts = [(s*0.80*w, -0.20, -0.42, 0.15*fin), (s*0.97*w, 0.00, -0.18, 0.23*fin), (s*1.10*w, 0.13, 0.22, 0.19*fin),
+               (s*1.17*w, 0.24, 0.62, 0.10*fin), (s*1.19*w, 0.33, 0.92, 0.02)]
+        sweep(m, pts, "flame", side=(s, 0, 0), sides=8, steps=3, flatten=0.5)
+        tip = [(s*1.11*w, 0.165, 0.26, 0.12*fin), (s*1.18*w, 0.27, 0.64, 0.08*fin), (s*1.20*w, 0.36, 0.98, 0.012)]
+        sweep(m, tip, "flame_tip", side=(s, 0, 0), sides=8, steps=2, flatten=0.5)
     if i == NSEG - 1:
         tail(m, w)
     bmesh.ops.translate(bm, verts=list(bm.verts), vec=(0, BACK_LIFT, 0))
@@ -231,6 +238,7 @@ def build_segments(root):
         for vi, t in m.tone.items():
             r, g, b, a = col.data[vi].color
             col.data[vi].color = (r*t, g*t, b*t, a)
+        D.paint(ob)
         ob.parent = root
         ob.location = K.to_b(Vector((0, 0, NECK + (i + .5) * SEG_LEN)))
         ob["back_half_width"] = BACK_HALF[i]
@@ -316,6 +324,8 @@ def build_legs(seg, prefix, i, fore):
         D.assign_local(ob, mm.weights)
         objs.append(ob)
     K.bake_ao(objs, rays=8, dist=0.3, floor=0.78)
+    for ob in objs:
+        D.paint(ob)
     skin = D.skin_to(arm, objs, "fore_legs_skin" if fore else "hind_legs_skin")
     arm.parent = seg
     arm.matrix_parent_inverse = Matrix()
@@ -515,6 +525,8 @@ def build_head():
         HEAD[bone] = (tuple(GROW @ Vector(h)), parent)
     arm = D.make_armature("head", HEAD)
     K.bake_ao(objs + wobjs, rays=12, dist=0.4, floor=0.74)
+    for ob in objs + wobjs:
+        D.paint(ob, gloss=GLOSS)
     skin = D.skin_to(arm, objs, "head_skin")
     for ob in wobjs:
         name = ob.name
@@ -539,10 +551,11 @@ CLIPS = {"Idle": 48, "Laugh": 36, "DiveWindup": 24, "Dive": 16, "Crash": 24, "St
 
 
 def whiskers(turn, t, amp, droop=0.0, speed=1, back=0.0):
+    """droop: degrees each joint sags (a positive pitch turns the trailing end down)."""
     for side, s in (("l", -1), ("r", 1)):
         for k in range(5):
             ph = t*tau*speed - k*0.9
-            turn[f"w{side}_{k}"] = (amp*sin(ph) - droop*(1 if k else 0.5), -s*(amp*0.7*cos(ph*1.1) + back), 0)
+            turn[f"w{side}_{k}"] = (amp*sin(ph) + 0.6*droop*(1 if k else 0.5), -s*(amp*0.7*cos(ph*1.1) + back), 0)
 
 
 def mane(turn, size, t, amp, lift=0.0, sc=1.0, speed=2):
@@ -588,7 +601,7 @@ def pose(clip, t, turn, shift, size):
         bounce = sin(t*tau*5) * ha
         turn["h_neck"] = (22*ha + 4*bounce, 0, 0)
         turn["h_head"] = (14*ha + 6*bounce, 0, 10*sin(t*tau*1.5)*ha)
-        turn["h_jaw"] = (-22*ha - 7*bounce, 0, 0)
+        turn["h_jaw"] = (-13*ha - 4*bounce, 0, 0)
         lids(turn, -38*ha)
         turn["h_brow_l"] = (10*ha, 0, 0)
         turn["h_brow_r"] = (10*ha, 0, 0)
@@ -616,7 +629,7 @@ def pose(clip, t, turn, shift, size):
         a = curve(t, [(0, .3), (.3, 1), (1, 1)])
         turn["h_neck"] = (-14*a, 0, 0)
         turn["h_head"] = (-10*a, 0, 0)
-        turn["h_jaw"] = (-18*a, 0, 0)
+        turn["h_jaw"] = (-12*a, 0, 0)
         lids(turn, 6*a)
         whiskers(turn, t, 4, back=28*a, speed=3)
         mane(turn, size, t, 3, lift=22*a, speed=5)
@@ -628,7 +641,7 @@ def pose(clip, t, turn, shift, size):
         size["h_head"] = (1 + .14*hit, 1 - .2*hit, 1 + .08*hit)
         turn["h_neck"] = (-10*hit - 8*curve(t, [(0, 0), (.4, 1), (1, 1)]), 0, 0)
         flap = sin(t*tau*3) * curve(t, [(0, 0), (.1, 1), (.7, 0)])
-        turn["h_jaw"] = (-20*abs(flap) - 6, 0, 0)
+        turn["h_jaw"] = (-12*abs(flap) - 5, 0, 0)
         turn["h_head"] = (0, 6*flap, 14*sin(t*tau*1.5)*curve(t, [(0, 0), (.3, 1), (1, .6)]))
         pop = curve(t, [(0, 0), (.1, 1), (.4, 1), (.6, 0), (1, 0)])
         dizzy = curve(t, [(0, 0), (.5, 0), (.75, 1), (1, 1)])
@@ -700,7 +713,7 @@ def pose(clip, t, turn, shift, size):
         roar = curve(t, [(0, 0), (.2, 1), (.75, 1), (1, .5)])
         turn["h_neck"] = (16*a, 0, 0)
         turn["h_head"] = (8*roar, 10*sh*a, 6*sh*a)
-        turn["h_jaw"] = (-27*roar, 0, 0)
+        turn["h_jaw"] = (-17*roar, 0, 0)
         lids(turn, -18*a)
         turn["h_brow_l"] = (-20*a, 0, 0)
         turn["h_brow_r"] = (-20*a, 0, 0)
