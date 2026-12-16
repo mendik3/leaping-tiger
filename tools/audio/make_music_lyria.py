@@ -314,13 +314,46 @@ SONGS["boss_octopus"] = {
         "at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', moved to G, three bars of "
         "6/8 (lengths in eighth notes in brackets): G4 (2), A4 (1), C5 (2), D5 (1) | F5 (3), D5 (3) | C5 (2), A4 (1), "
         "G4 (3). A rising call and a falling answer on the square lead; it must be clearly recognisable.")}
+# The Marionette Nian (Boss Rush rung 4): the feel of docs/boss-nian.md and the synthesised draft on music-nian (a
+# shadow-puppet theatre band turned uncanny, a music box winding wrong, LAO-9000's chip voice creeping in until it
+# has the tune). D yu like the Giant AI it hands over to, plain D as home (an off-D centre costs asks, Hot Spring).
+# Planned as A B A B then C: the A-B cycle repeats so the main loop can close on itself, and C, the band hijacked by
+# the chip, is the most intense stretch, where the Rage loop is cut (sd_stretch). As the Octopus: one take, at most
+# three asks, no second song for the Rage.
+SONGS["boss_nian"] = {
+    "label": "The Marionette Nian (Boss Rush)", "bpm": 132, "kind": "loop", "loop": (50.0, 100.0),
+    "takes": 1, "max_asks": 3, "sd_stretch": True,
+    "prompt": (
+        f"{STYLE}\n\n"
+        "Boss-fight music against a giant brass-and-lacquer marionette of the Nian, the New Year beast, on a "
+        "shadow-puppet theatre stage in the night sky, its strings pulled by an evil AI: a Peking-opera theatre band "
+        "turned uncanny, duelling an old 8-bit games console that slowly takes over. Firmly in D minor, with D as "
+        "home. The band: a jinghu (the small, bright opera fiddle, sharp slides), a suona, paiban clappers and a "
+        "high and a low woodblock keeping stiff opera time, tanggu, opera gongs (a small gong jerking up at each "
+        "phrase end, a big gong, nao cymbals) and a ruan bass. The uncanny part: a tinkling music box whose notes "
+        "drag a little behind the beat as if its spring were running down, wound up again by a clicking ratchet. "
+        "The console: a chiptune square-wave lead, a thin 12.5 % pulse lead, a triangle-wave bass, an 8-bit noise "
+        "drum kit, racing console chords, bitcrushed gongs. Stiff and jerky like a puppet on strings: short "
+        "clipped notes, sudden stops, tutti stabs.\n\n"
+        "Form: a short intro (the music box alone, a ratchet, the clapper rolling in faster and faster to a big "
+        "opera gong-and-drum crash), then A, B, A, B, then C to the end. A, 8 bars: the puppet band; the jinghu "
+        "plays the Tiger call clipped short like a puppet's jerks and the suona answers a step lower; a thin chip "
+        "pulse shadows it quietly. B, 8 bars: the chip creeps in and takes the tune: the square plays the call in "
+        "unison with the jinghu, the triangle bass replaces the ruan, the noise kit joins, console chords on the "
+        "off-beats. C, the last minute or so, the most intense: the chip has hijacked the band: the square doubles "
+        "every line, the pulse answers every call with the AI's playground taunt, C6 A5 D6 C6 A5 ('nyah nyah'), "
+        "strings of firecracker crackles over snare rolls into every phrase, a kick on every beat, 16th hats, a "
+        "nao crash every four bars.\n\n"
+        "Exactly 132 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under "
+        "gameplay: a short intro at most, no breakdown to silence, no fade-out; C stays at full intensity to the "
+        "end. " + CALL.format(notes=MOTIF_D))}
 SD_TRACKS = [t for t, s in SONGS.items() if "sd_prompt" in s or s.get("sd_stretch")]
 SUITE_OF = {f: s for s, spec in SONGS.items() for f in spec.get("members", [])}
 GROUPS = {
     "menu": ["title", "select", "victory"],
     "arenas": ["dojo", "zen_garden", "frozen_pond", "bamboo_grove", "tea_house_roof", "hot_spring", "volcano_rim",
                "lantern_raft"],
-    "bosses": ["boss_boar", "boss_octopus", "ai_theme", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
+    "bosses": ["boss_boar", "boss_octopus", "boss_nian", "ai_theme", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
 }
 
 
