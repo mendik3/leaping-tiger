@@ -1,0 +1,36 @@
+# Handoff: paused work and new-computer setup
+
+Status as of 2026-12-16. Run `git fetch` first; anything here may have moved on since.
+
+## Paused work
+
+### Giant Octopus (Boss) — finished, waiting to be merged
+- All of it (Boss, Drifting Junk arena, models, animation, sounds, music) is on branch `octopus-anim`, which already has `main` merged in (Gongball rename, voice lines).
+- Next: run `tests/test_rules.gd`, `tests/smoke.sh` and rules-reviewer on `octopus-anim`; check `BOSS_ORDER` is `["boar","octopus","ai"]`; if anything still says "Gong Golf", fix only that exact phrase (don't touch other golf words). Then the user plays it, and only after that merge into `main` and push.
+
+### Pearl Dragon (Boss Rush rung 3) — paused mid-way
+Snapshots of unfinished work are on branches `wip/boss-dragon` and `wip/model-dragon`.
+- sfx-dragon, music-dragon: done and reviewed. arena-cloud_sea: done.
+- boss-dragon: built, but a merge of arena-cloud_sea into it was unfinished. To finish: keep the arena's `Hazard.on_floor` and drop the boss's `over_floor`; carry riders with `Boss.riders()` and drop the boss's own drift carry; use `CLOUD_SEA_FLOOR` for the crumbling rim; merge both camera changes in `client.gd`; re-run tests and the bench (health was lowered to 490 and not benched yet). Then a review of the combined boss and arena.
+- model-dragon: round 1 done; a touch-up was stopped part-way (goals: more visible Pearl, clearer cloud edges, cloud wisps that read like legs, wide-open jaw, cut the 122 draw calls). Open questions for the user: jade or imperial colours, the plank-style back, head size, the Pearl's flame halo, the cloud curls.
+- The dragon gets caught up to `main` after the octopus lands.
+
+### Nian — paused
+Snapshots on `wip/boss-nian` and `wip/model-nian`; see `docs/boss-nian.md`.
+
+### Golf-Fu terrain follow-ups (open)
+- rules-reviewer was never run on the terrain work.
+- Fighters stay on the flat sim floor (drawn at terrain height); really climbing would mean reworking `Fighter.step`. Only if asked.
+- Hit sparks and effects other than fighters/balls/projectiles aren't lifted onto terrain.
+- No new sounds for Risers/Sliders/landings yet.
+
+## Releasing on itch.io
+Page: https://mendik3.itch.io/leaping-tiger, butler target `mendik3/leaping-tiger`, channels `mac` and `windows`. See `docs/release.md`. butler needs a terminal for login, so the user logs in once by hand (`butler login`); after that push with `butler push build/release/<v>/<target> mendik3/leaping-tiger:<channel> --userversion <v>`.
+
+## Setting up on a new computer
+1. Install Git, Git LFS and Godot 4.7.2 (plus its export templates if releasing). On Windows, use Git Bash for `tests/smoke.sh`.
+2. `git lfs install`, then clone `git@github.com:mendik3/leaping-tiger.git` (set up a GitHub SSH key or `gh auth login` first).
+3. Copy `.env` (the OpenRouter key) over by hand from the old computer, never through GitHub. `.env.example` shows its shape.
+4. `godot --headless --import`, then the two test commands in `CLAUDE.md`.
+5. Python 3 for `tools/audio` and `tools/art`; Blender for the modeler and animator.
+6. Personal Claude Code settings to match, in `~/.claude/settings.json`: `"model": "opus"`, `"advisorModel": "fable"`, `"worktree": {"baseRef": "fresh"}`, `"autoCompactEnabled": true`.
