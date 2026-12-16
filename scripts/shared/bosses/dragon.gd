@@ -92,6 +92,13 @@ var dive_pass: bool = false
 var swoop: bool = false
 var dives_left: int = 0
 var struck: Dictionary = {}
+## A crash's head lying on a drifting cloud: that cloud (1..N; 0: none), the
+## head's offset from its centre and where its tail lies. The bridge follows
+## the cloud while it lies there.
+var dive_cloud: int = 0
+var bridge_cloud: int = 0
+var bridge_head_off: Vector2 = Vector2.ZERO
+var bridge_tail: Vector2 = Vector2.ZERO
 
 ## Holding: its spot's angle round the rim, how long it has held the Pearl,
 ## and the fighter its next bolts are for.
@@ -172,10 +179,10 @@ func damage_mult() -> float:
 func floor_for_health() -> float:
 	var h := health / maxf(max_health, 0.001)
 	var k := 0
-	for at: float in Rules.DRAGON_FLOOR_AT:
+	for at: float in Rules.CLOUD_SEA_FLOOR_AT:
 		if h < at:
 			k += 1
-	return Rules.DRAGON_FLOOR[k]
+	return Rules.CLOUD_SEA_FLOOR[k]
 
 
 func ball() -> GongBall:
@@ -186,6 +193,15 @@ func ball() -> GongBall:
 
 func ball_hit_event() -> String:
 	return "dragon_pearl_hit"
+
+
+## The Pearl, lying free, rides a drifting cloud like a fighter
+## (CloudSea.round_step carries it; not while something holds it, pinned).
+func riders() -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	if not held and not is_defeated() and not pearl.pinned:
+		out.append(pearl)
+	return out
 
 
 ## How many whiskers are broken (0, 1 or 2).
@@ -397,6 +413,8 @@ func boss_step(sim: RoundSim) -> void:
 		return
 	shrink_floor(sim)
 	rim = sim.arena_radius
+	if lying and bridge_cloud >= 1:
+		_follow_cloud(sim)
 	_glitch(sim)
 	_step_pearl(sim)
 	match act:
@@ -616,6 +634,7 @@ func _plan_dive(sim: RoundSim) -> void:
 	var p := pearl_at()
 	var dir := (p - head).normalized() if p.distance_to(head) > 0.5 else Vector2.from_angle(orbit + PI)
 	var crash := false
+	var cloud_at := 0
 	var end := p + dir * Rules.DRAGON_GRAB_RUN_OUT
 	if not swoop and not dive_pass:
 		var sea := sim.hazard as CloudSea
@@ -641,6 +660,7 @@ func _plan_dive(sim: RoundSim) -> void:
 							and absf(dir.angle_to(to)) <= Rules.DRAGON_BRIDGE_AIM and to.length() < best:
 						best = to.length()
 						end = sea.cloud_center(i)
+						cloud_at = i
 				if best < INF:
 					dir = (end - p).normalized()
 	lane_dir = dir
@@ -648,6 +668,7 @@ func _plan_dive(sim: RoundSim) -> void:
 	lane_to = end
 	lane_half = lane_half_now()
 	dive_crash = crash
+	dive_cloud = cloud_at
 
 
 func _dive_windup(sim: RoundSim) -> void:
@@ -729,8 +750,13 @@ func _crash(sim: RoundSim) -> void:
 		body_alt[i] = 0.0
 	lying = true
 	var sea := sim.hazard as CloudSea
+	bridge_cloud = 0
 	if sea != null:
 		sea.set_bridge(bridge_points(), Rules.DRAGON_BRIDGE_WIDTH)
+		if dive_cloud >= 1:
+			bridge_cloud = dive_cloud
+			bridge_head_off = head - sea.cloud_center(dive_cloud)
+			bridge_tail = body[body.size() - 1]
 	var p := pearl_at()
 	if pearl.pos.y > -0.5 and absf(lane_dir.cross(p - lane_from)) <= lane_half + 1.0:
 		var back := -p.normalized() if p.length() > 0.5 else -lane_dir
@@ -742,9 +768,50 @@ func _crash(sim: RoundSim) -> void:
 	sim.events.append({"t": "dragon_crash", "x": head.x, "z": head.y, "fx": lane_dir.x, "fz": lane_dir.y})
 
 
+## Its head lies on a drifting cloud: the bridge follows it, the tail where
+## it lay and the body straight between (stretching up to
+## DRAGON_BRIDGE_STRETCH of its length, then the cloud slides out from under
+## its head). Fighters standing on the body (not on a cloud or the main
+## floor) are carried with the part of it under them.
+func _follow_cloud(sim: RoundSim) -> void:
+	var sea := sim.hazard as CloudSea
+	if sea == null:
+		return
+	var want := sea.cloud_center(bridge_cloud) + bridge_head_off
+	var length := Rules.DRAGON_SEG_LEN * float(body.size())
+	if want.distance_to(bridge_tail) > length * Rules.DRAGON_BRIDGE_STRETCH or want.distance_to(bridge_tail) < length * 0.5:
+		bridge_cloud = 0
+		return
+	var old_head := head
+	var old_tail := bridge_tail
+	var span := old_head - old_tail
+	for id: int in sim.fighters:
+		var f: Fighter = sim.fighters[id]
+		if not f.is_in() or f.state == Fighter.State.LEDGE or absf(f.pos.y) > Rules.CLOUD_SEA_RIDE_Y:
+			continue
+		var p := Vector2(f.pos.x, f.pos.z)
+		if sea.cloud_under(p) >= 0:
+			continue  # the floor or a cloud carries it
+		var t := clampf((p - old_tail).dot(span) / maxf(span.length_squared(), 0.0001), 0.0, 1.0)
+		if p.distance_to(old_tail + span * t) > Rules.DRAGON_BRIDGE_WIDTH * 0.5:
+			continue
+		var m := (want - old_head) * t
+		f.pos.x += m.x
+		f.pos.z += m.y
+	head = want
+	var dir := (head - bridge_tail).normalized()
+	var step := head.distance_to(bridge_tail) / float(body.size())
+	for i in body.size():
+		body[i] = head - dir * step * float(i + 1)
+	heading = dir
+	lane_dir = dir
+	sea.set_bridge(bridge_points(), Rules.DRAGON_BRIDGE_WIDTH)
+
+
 ## The lift-off: the bridge is gone (anyone still on it falls) and it climbs.
 func _rise(sim: RoundSim) -> void:
 	lying = false
+	bridge_cloud = 0
 	var sea := sim.hazard as CloudSea
 	if sea != null:
 		sea.clear_bridge()
@@ -814,7 +881,8 @@ func _knock_pearl_out(sim: RoundSim, by: Fighter) -> void:
 
 
 ## The Pearl in the claw, or rolling: GongBall's flight on the arena's floor
-## (Hazard.over_floor), riding a drifting cloud, falling off any edge; the
+## (Hazard.on_floor), falling off any edge (a drifting cloud carries it: the
+## arena's own riding, through riders()); the
 ## dragon catches it once it has fallen DRAGON_PEARL_LOST_Y.
 func _step_pearl(sim: RoundSim) -> void:
 	if held:
@@ -834,11 +902,8 @@ func _step_pearl(sim: RoundSim) -> void:
 		var at := pearl_at()
 		var velocity := pearl.bent(Rules.DT)
 		var next := at + velocity * Rules.DT
-		if pearl.pos.y >= -0.05 and sim.hazard.over_floor(next, sim.arena_radius):
+		if pearl.pos.y >= -0.05 and sim.hazard.on_floor(next, sim.arena_radius):
 			pearl.settle(next, velocity, Rules.DRAGON_PEARL_FRICTION, Rules.DT)
-			if pearl.pos.y <= 0.001:
-				var ride := sim.hazard.drift(pearl.pos)
-				pearl.pos += Vector3(ride.x, 0.0, ride.y) * Rules.DT
 		else:
 			pearl.vel.y -= Rules.GRAVITY * Rules.DT
 			pearl.pos += Vector3(velocity.x, pearl.vel.y, velocity.y) * Rules.DT

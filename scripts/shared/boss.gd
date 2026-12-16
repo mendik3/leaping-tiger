@@ -119,6 +119,14 @@ func boss_step(_sim: RoundSim) -> void:
 	pass
 
 
+## Its own things lying on its arena's floor that the arena should carry
+## along as it carries fighters (a ball resting on the Sea of Clouds'
+## drifting cloud rides it: CloudSea.round_step). Each is a Fighter (a
+## GongBall, say) held in its own state; none by default.
+func riders() -> Array[Fighter]:
+	return []
+
+
 ## The floor radius its health calls for now (0: its arena never shrinks).
 func floor_for_health() -> float:
 	return 0.0

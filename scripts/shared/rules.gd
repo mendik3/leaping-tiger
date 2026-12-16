@@ -1010,6 +1010,49 @@ const JUNK_BOT_UPHILL := 2.0
 ## the two sides, clear of the team's spawn (+z).
 const JUNK_GRIP_DEG: Array[float] = [-165.0, -130.0, -95.0, -60.0, -25.0, 10.0, 170.0]
 
+# The Sea of Clouds (cloud_sea): the Pearl Dragon's arena in Boss Rush
+# (docs/boss-pearl-dragon.md). Flat: a round main floor of packed cloud
+# (BOSSES "dragon" radius) and CLOUD_SEA_CLOUDS, drifting clouds at floor
+# height on fixed paths (pure functions of the fight time). A fighter standing
+# on a drifting cloud rides it; off every cloud is the void (a Ring-out). The
+# dragon can lay its body across the void as floor (CloudSea.set_bridge) and
+# blow a drifting cloud away (CloudSea.puff_cloud).
+## Each drifting cloud: its radius (m) and its path. It circles the centre,
+## starting at `deg` (+x right, +z toward the camera) and turning `spin`
+## degrees a second, while its distance from the centre swings between
+## `near` and `far` (m) once every `period` seconds, starting at `phase`
+## degrees of the swing (0: halfway, heading out; 270: at its nearest).
+## Nearer than the main floor's radius plus its own, it touches the main floor
+## and fighters can step across. All spin alike, so they never run into each
+## other. The radii are the modelled islands' (assets/arenas/cloud_sea/drift_<k>.glb).
+const CLOUD_SEA_CLOUDS: Array[Dictionary] = [
+	{"radius": 4.0, "deg": -30.0, "spin": 4.0, "near": 16.0, "far": 26.5, "period": 22.0, "phase": 200.0},
+	{"radius": 3.4, "deg": -150.0, "spin": 4.0, "near": 15.5, "far": 26.0, "period": 26.0, "phase": 20.0},
+	{"radius": 3.0, "deg": 90.0, "spin": 4.0, "near": 15.3, "far": 26.0, "period": 19.0, "phase": 110.0},
+]
+## The Crumbling rim of the main floor: its radius to start, then once below
+## CLOUD_SEA_FLOOR_AT[k] of the Boss's health, CLOUD_SEA_FLOOR[k + 1]
+## (Boss.floor_for_health; the dragon reads these). The drifting clouds stay,
+## and still come near enough to touch the smallest floor. The modelled floor
+## (floor.glb) is cut to match: core to [2], rim_1_* from [2] to [1], rim_2_*
+## from [1] to [0].
+const CLOUD_SEA_FLOOR_AT: Array[float] = [0.66, 0.33]
+const CLOUD_SEA_FLOOR: Array[float] = [16.0, 14.5, 13.0]
+## A fighter this high off the floor or lower rides a drifting cloud under it
+## (higher, it is in the air and the cloud drifts on beneath it).
+const CLOUD_SEA_RIDE_Y := 0.05
+## A Cloud puff (CloudSea.puff_cloud): the cloud speeds off at this many m/s
+## and is pulled back onto its path by a damped spring of this rate (1/s):
+## about 7 m out after 3 s, back within a metre after about 14 s.
+const CLOUD_SEA_PUFF_SPEED := 7.0
+const CLOUD_SEA_PUFF_RETURN := 0.35
+## However often it is puffed, a cloud never ends up further than this off
+## its path (m).
+const CLOUD_SEA_PUFF_MAX := 14.0
+## Bots: how hard they keep to the middle of a drifting cloud that does not
+## touch the main floor (CloudSea.bot_avoid), and head back across when it does.
+const CLOUD_SEA_BOT_STAY := 1.5
+
 # The Giant Boar (scripts/shared/bosses/boar.gd). Its loop: pick a target
 # (the seeded RNG in the simulation), turn and wind up (the lane it will
 # charge down shows on the ground), charge in a straight line until it rams a
@@ -1342,30 +1385,6 @@ const OCTOPUS_BOT_HIGH_SPACING := 2.2
 const OCTOPUS_BOT_HIGH_SLOTS := 4
 const OCTOPUS_BOT_ARRIVE := 0.4
 
-# The Sea of Clouds (cloud_sea): Lady Lung's arena in Boss Rush
-# (docs/boss-pearl-dragon.md). A flat round main floor of packed cloud (BOSSES
-# "dragon" radius) and drifting clouds: flat patches of cloud at floor height on fixed
-# paths, pure functions of the fight's time plus any Cloud puff offset. Off
-# any cloud is the void. CloudSea (scripts/shared/hazards/cloud_sea.gd) is a
-# stand-in on branch boss-dragon until the arena-builder's lands.
-## Each drifting cloud: its radius, the angle it starts at round the centre
-## (rad), and the phase of its swing in and out (rad).
-const CLOUD_SEA_CLOUDS: Array[Vector3] = [Vector3(3.4, 0.6, 0.0), Vector3(3.0, 2.7, 2.1), Vector3(3.2, 4.6, 4.2)]
-## Its centre circles the arena at CLOUD_SEA_ORBIT rad/s, CLOUD_SEA_MID m out,
-## swinging CLOUD_SEA_SWING m in and out at CLOUD_SEA_SWAY rad/s: at its
-## nearest it overlaps the main floor's rim (step on), at its farthest it is a
-## jump away.
-const CLOUD_SEA_ORBIT := 0.05
-const CLOUD_SEA_MID := 20.0
-const CLOUD_SEA_SWING := 4.0
-const CLOUD_SEA_SWAY := 0.22
-## A Cloud puff sends a cloud off at CLOUD_SEA_PUFF_SPEED m/s, slowing at
-## CLOUD_SEA_PUFF_DECEL m/s²; then it drifts back onto its path at
-## CLOUD_SEA_PUFF_RETURN m/s.
-const CLOUD_SEA_PUFF_SPEED := 7.0
-const CLOUD_SEA_PUFF_DECEL := 3.0
-const CLOUD_SEA_PUFF_RETURN := 1.2
-
 # Lady Lung, the Pearl Dragon (scripts/shared/bosses/dragon.gd;
 # docs/boss-pearl-dragon.md), Boss Rush's third rung, over the Sea of Clouds.
 # A long cloud dragon circling above the arena that wants its Pearl: wherever
@@ -1378,15 +1397,17 @@ const DRAGON_HEALTH := 400.0
 const DRAGON_HEALTH_PER_FIGHTER := 490.0
 ## Below this share of its health, its Rage (glossary).
 const DRAGON_RAGE_AT := 0.3
-## The Crumbling rim: the main floor's radius at each step of its health.
-const DRAGON_FLOOR_AT: Array[float] = [0.66, 0.33]
-const DRAGON_FLOOR: Array[float] = [16.0, 14.5, 13.0]
+## The Crumbling rim: the main floor's radius at each step of its health is
+## the Sea of Clouds' CLOUD_SEA_FLOOR (at CLOUD_SEA_FLOOR_AT).
 ## Its body: DRAGON_SEGMENTS points DRAGON_SEG_LEN apart behind its head,
 ## each following the one before (the client lays the model's seg_00... on
 ## them). Lying as a bridge it is DRAGON_BRIDGE_WIDTH m wide.
 const DRAGON_SEGMENTS := 14
 const DRAGON_SEG_LEN := 1.15
 const DRAGON_BRIDGE_WIDTH := 2.0
+## A bridge whose head lies on a drifting cloud follows the cloud, its body
+## stretching between its tail and the cloud up to this share of its length.
+const DRAGON_BRIDGE_STRETCH := 1.35
 ## Model size: the client scales assets/bosses/dragon.glb by this.
 const DRAGON_MODEL_SCALE := 1.0
 ## Flying heights (m, of its head): circling high above everyone, low on a

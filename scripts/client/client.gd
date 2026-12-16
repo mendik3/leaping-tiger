@@ -46,6 +46,11 @@ const GONG_CAMERA_FOV := 32.5
 const BOSS_CAMERA_NEAR := 1.25
 const BOSS_CAMERA_FAR := 1.85
 const BOSS_CAMERA_DRIFT := 0.35
+## On the Sea of Clouds (CloudSea) a fighter can ride a drifting cloud well
+## past the main floor's rim: there the centre may drift this far (of the
+## radius) and the camera pull back to this far, so riders stay in view.
+const CLOUD_CAMERA_DRIFT := 1.0
+const CLOUD_CAMERA_FAR := 2.6
 ## Seconds into the Giant AI's shutdown when the whole team starts to dance.
 const AI_CHEER_AT := 2.8
 ## How far behind the Giant AI's face the boss camera also frames (m).
@@ -53,10 +58,8 @@ const AI_CAMERA_WALL_BIAS := 5.0
 ## How far behind the Giant Octopus's head the boss camera also frames (m),
 ## so its tall mantle and face stay below the top of the screen and its HUD.
 const OCTOPUS_CAMERA_BIAS := 7.0
-## The Pearl Dragon lying across the void as a bridge: the camera may drift
-## this share of the arena's radius off centre, and frames this far (m) past
-## its head, so the head out past the rim stays on screen.
-const DRAGON_CAMERA_DRIFT := 0.8
+## The Pearl Dragon lying across the void as a bridge: the camera frames this
+## far (m) past her head, so the head out past the rim stays on screen.
 const DRAGON_CAMERA_PAST_HEAD := 3.0
 const BOSS_CAMERA_MARGIN := 3.5
 
@@ -1884,11 +1887,14 @@ func _frame_boss_fight() -> void:
 		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
 	var radius := float(latest.get("r", Rules.ARENA_RADIUS))
 	var centre := (lo + hi) * 0.5
-	var lying := boss.size() >= 30 and String(boss[0]) == "dragon" and bool(boss[28])
-	centre = centre.limit_length(radius * (DRAGON_CAMERA_DRIFT if lying else BOSS_CAMERA_DRIFT))
+	# The Sea of Clouds: fighters ride drifting clouds far past the main
+	# floor's rim, and the Pearl Dragon lies across the void with her head
+	# out there, so the camera may follow them out and back further.
+	var clouds := _hazard is CloudSea
+	centre = centre.limit_length(radius * (CLOUD_CAMERA_DRIFT if clouds else BOSS_CAMERA_DRIFT))
 	# The usual camera frames about ARENA_RADIUS either side; the screen is wider than tall.
 	var half := maxf((hi.x - lo.x) * 0.5 / 1.5, (hi.y - lo.y) * 0.5) + BOSS_CAMERA_MARGIN
-	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR, BOSS_CAMERA_FAR)
+	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR, CLOUD_CAMERA_FAR if clouds else BOSS_CAMERA_FAR)
 	if boss.size() >= 9 and String(boss[0]) == "ai":
 		zoom = clampf(half / Rules.ARENA_RADIUS, AI_CAMERA_NEAR, AI_CAMERA_FAR)
 	var k := 1.0 - exp(-2.2 * _anim_dt)

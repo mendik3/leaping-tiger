@@ -106,11 +106,20 @@ func floor_radius(_direction: Vector2, arena_radius: float) -> float:
 	return arena_radius
 
 
-## Whether this spot (x, z) is floor a fighter can stand on: inside the rim
-## (floor_radius) here. An arena with floor beyond its rim (the Sea of Clouds'
-## drifting clouds and the dragon lying across the void) says so too.
-func over_floor(at: Vector2, arena_radius: float) -> bool:
-	return at.length() <= floor_radius(at.normalized(), arena_radius)
+## The floor test, where Ring-outs are decided: whether a disc of `margin`
+## round this spot (x, z) lies on the floor (0: the spot itself). This one is
+## the round arena whose rim is floor_radius() in every direction; an arena of
+## any other shape (separate floating floors, a bridge across the void)
+## overrides it, and then also floor_inward(). Fighter.step() asks it, so it is
+## a movement hook: a pure function of its arguments and the hazard's state.
+func on_floor(pos: Vector2, arena_radius: float, margin := 0.0) -> bool:
+	return pos.length() + margin <= floor_radius(pos.normalized(), arena_radius)
+
+
+## Which way is back onto the floor from near its edge at this spot (unit; or
+## zero right in the middle), for a roll that bounces off the edge.
+func floor_inward(pos: Vector2, _arena_radius: float) -> Vector2:
+	return -pos.normalized() if pos.length() > 0.01 else Vector2.ZERO
 
 
 # --- Server only ----------------------------------------------------------

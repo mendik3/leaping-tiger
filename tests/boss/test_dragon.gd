@@ -170,8 +170,8 @@ func test_near_the_edge_it_crashes_into_a_bridge() -> void:
 	t.check(d.head.length() > s.arena_radius + 2.0, "its head rests out past the rim (%.1f m out)" % d.head.length())
 	var mid := d.head - d.lane_dir * 2.5
 	var beside := mid + Vector2(-d.lane_dir.y, d.lane_dir.x) * 3.0
-	t.check(mid.length() > s.arena_radius and sea.over_floor(mid, s.arena_radius), "out over the void its body is floor")
-	t.check(sea.cloud_under(beside) != 0 and not (sea.cloud_under(beside) < 0 and sea.over_floor(beside, s.arena_radius)),
+	t.check(mid.length() > s.arena_radius and sea.on_floor(mid, s.arena_radius), "out over the void its body is floor")
+	t.check(sea.cloud_under(beside) != 0 and not (sea.cloud_under(beside) < 0 and sea.on_floor(beside, s.arena_radius)),
 		"beside it is not")
 	t.check(not d.armed and d.pearl.vel.length() > 1.0, "the Pearl is knocked loose, back inward")
 	t.done()
@@ -456,7 +456,7 @@ func test_pearl_off_the_edge_is_caught() -> void:
 	var spot := Vector2.ZERO
 	for k in 36:
 		var p := Vector2.from_angle(TAU * k / 36.0) * 17.0
-		if sea.cloud_under(p) < 0 and not sea.over_floor(p, s.arena_radius):
+		if sea.cloud_under(p) < 0 and not sea.on_floor(p, s.arena_radius):
 			spot = p
 			break
 	d.pearl.pos = Vector3(spot.x, 0.0, spot.y)
@@ -471,7 +471,7 @@ func test_crumbling_rim_and_defeat() -> void:
 	var d := dr(s)
 	d.health = d.max_health * 0.6
 	var evs := Kit.run(s, {}, roundi((Rules.BOSS_FLOOR_WARN + 2.0 / Rules.BOSS_FLOOR_SHRINK_SPEED) * Rules.TICK_RATE))
-	t.check(not Kit.of(evs, "boss_floor").is_empty() and absf(s.arena_radius - Rules.DRAGON_FLOOR[1]) < 0.01,
+	t.check(not Kit.of(evs, "boss_floor").is_empty() and absf(s.arena_radius - Rules.CLOUD_SEA_FLOOR[1]) < 0.01,
 		"the rim crumbles to %.1f" % s.arena_radius)
 	d.aimed_part = DragonBoss.Part.CLAW
 	d.pos.y = 0.0
@@ -491,7 +491,7 @@ func test_the_team_loses_when_the_pool_is_spent() -> void:
 	s.step({})
 	for k in 36:
 		var p := Vector2.from_angle(TAU * k / 36.0) * 19.0
-		if not sea.over_floor(p, s.arena_radius):
+		if not sea.on_floor(p, s.arena_radius):
 			(s.fighters[1] as Fighter).pos = Vector3(p.x, 0, p.y)
 			break
 	var evs := Kit.run(s, {}, 120)
@@ -541,4 +541,36 @@ func test_bots_golf_the_pearl_and_strike_the_head() -> void:
 	t.check(golfed >= 5 and crashes >= 3, "they golf it (%d strikes) into crashes (%d)" % [golfed, crashes])
 	t.check(head_hits >= 10, "and strike its head while it lies there (%d)" % head_hits)
 	t.check(rides > 0 and riders <= rides / 2, "few are left on it as it rises (%d in %d lift-offs)" % [riders, rides])
+	t.done()
+
+
+func test_a_bridge_onto_a_drifting_cloud_follows_it() -> void:
+	print("dragon: her head lying on a drifting cloud: the bridge follows the cloud, carrying whoever is on it")
+	var s := dragon_sim([Vector3(0, 0, 4)])
+	var d := dr(s)
+	var sea := s.hazard as CloudSea
+	s.step({})
+	var c := sea.cloud_center(1)
+	d.lane_dir = c.normalized()
+	d.lane_from = c - d.lane_dir * Rules.DRAGON_DIVE_RUN
+	d.lane_to = c
+	d.dive_cloud = 1
+	d._crash(s)
+	t.check(d.bridge_cloud == 1, "it crashed with its head on cloud 1")
+	var spot := Vector2.ZERO
+	for k in range(4, 12):
+		var p := d.body[k]
+		if sea.cloud_under(p) < 0:
+			spot = p
+			break
+	var f: Fighter = s.fighters[1]
+	f.pos = Vector3(spot.x, 0, spot.y)
+	var followed := true
+	for k in 90:
+		s.step({})
+		if d.bridge_cloud == 1:
+			followed = followed and d.head.distance_to(sea.cloud_center(1)) < 0.2
+	t.check(followed, "its head stays on the cloud as it drifts")
+	t.check(f.is_in() and f.state == Fighter.State.NORMAL and sea.on_floor(Kit.flat(f), s.arena_radius),
+		"the fighter on its body is carried along and still stands")
 	t.done()
