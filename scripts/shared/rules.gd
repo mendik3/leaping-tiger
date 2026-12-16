@@ -2144,6 +2144,8 @@ const NIAN_STEP_DIST := 4.0
 const NIAN_STEP_TIME := 1.0
 ## It keeps its centre this far inside the rim.
 const NIAN_EDGE_MARGIN := 3.0
+## The least room (m) the Nian keeps to roam however far the rim has crumbled.
+const NIAN_MIN_ROAM := 0.5
 ## Rage (glossary): below NIAN_RAGE_AT of its health, or with
 ## NIAN_RAGE_STRINGS_LEFT strings or fewer left. Yanked for NIAN_RAGE_TIME,
 ## then shorter shadows, quicker moves, Cable lashes, and the arena spawns
@@ -2205,6 +2207,21 @@ const NIAN_BOT_RIM_MARGIN := 2.0
 ## shadow shows is coming would reach it, or while it strikes within
 ## NIAN_BOT_COMMIT s, so it is free to step out in time.
 const NIAN_BOT_COMMIT := 0.8
+## How a bot dodges the Nian: the weight of the step straight away from a
+## swipe beside its sideways step; it is urgent (it runs or dodges) once the
+## move is this many s away (the dance, a swipe or charge, a Cable lash); the
+## slack (m) past a stomp ring's next lead.
+const NIAN_BOT_SIDESTEP_PULL := 0.6
+const NIAN_BOT_URGENT_DANCE := 0.3
+const NIAN_BOT_URGENT := 0.25
+const NIAN_BOT_URGENT_LASH := 0.2
+const NIAN_BOT_RING_SLACK := 0.3
+## How a bot golfs a bundle: it counts as behind the bundle past this share of
+## NIAN_BOT_GOLF_AROUND, walks round it at this share of that distance, and
+## it searches for the Swing charge that reaches in steps of this much.
+const NIAN_BOT_GOLF_BEHIND := 0.15
+const NIAN_BOT_GOLF_DETOUR := 0.8
+const NIAN_BOT_CHARGE_STEP := 0.02
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its

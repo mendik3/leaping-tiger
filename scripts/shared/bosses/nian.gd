@@ -662,7 +662,7 @@ func _drag(sim: RoundSim) -> void:
 
 ## As the arena crumbles, it keeps inside the rim.
 func _keep_on_floor(sim: RoundSim) -> void:
-	var limit := maxf(0.5, sim.arena_radius - Rules.NIAN_EDGE_MARGIN)
+	var limit := maxf(Rules.NIAN_MIN_ROAM, sim.arena_radius - Rules.NIAN_EDGE_MARGIN)
 	if centre.length() > limit:
 		centre = centre.limit_length(limit)
 

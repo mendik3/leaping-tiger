@@ -698,7 +698,7 @@ static func _octo_out_of_arcs(p: Vector2, r: float, o: OctopusBoss) -> Vector2:
 		var side := Vector2(-aim.y, aim.x)
 		if side.dot(d) < 0.0:
 			side = -side
-		out += side + (d.normalized() if d.length() > 0.05 else aim) * 0.6
+		out += side + (d.normalized() if d.length() > 0.05 else aim) * Rules.NIAN_BOT_SIDESTEP_PULL
 	return out.normalized() if out != Vector2.ZERO else Vector2.ZERO
 
 
@@ -794,7 +794,7 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 		var d := p - n.centre
 		if d.length() < Rules.NIAN_DANCE_REACH + r + Rules.NIAN_BOT_DANCE_CLEAR:
 			out += d.normalized() if d.length() > 0.05 else Vector2(0, 1)
-			urgent = n.act == NianBoss.Act.DANCE or soon < 0.3
+			urgent = n.act == NianBoss.Act.DANCE or soon < Rules.NIAN_BOT_URGENT_DANCE
 	elif telling and n.move == NianBoss.Move.SWIPE and n.limb >= 0:
 		var base := n.limb_point(n.limb)
 		if Hazard.in_sweep(base, n.swipe_aim, p, r + clear, Rules.NIAN_SWIPE_REACH, Rules.NIAN_SWIPE_HALF_ARC_DEG, 0.0):
@@ -802,8 +802,8 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 			var side := Vector2(-n.swipe_aim.y, n.swipe_aim.x)
 			if side.dot(d) < 0.0:
 				side = -side
-			out += side + (d.normalized() if d.length() > 0.05 else n.swipe_aim) * 0.6
-			urgent = soon < 0.25
+			out += side + (d.normalized() if d.length() > 0.05 else n.swipe_aim) * Rules.NIAN_BOT_SIDESTEP_PULL
+			urgent = soon < Rules.NIAN_BOT_URGENT
 	elif (telling and n.move == NianBoss.Move.HORN) or n.act == NianBoss.Act.CHARGE:
 		var a := n.centre - n.facing * Rules.NIAN_HALF_LENGTH
 		var b := n.lane_end + n.facing * (Rules.NIAN_HEAD_FORWARD + Rules.NIAN_HEAD_RADIUS)
@@ -813,7 +813,7 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 			if side.dot(p - q) < 0.0:
 				side = -side
 			out += side
-			urgent = n.act == NianBoss.Act.CHARGE or soon < 0.25
+			urgent = n.act == NianBoss.Act.CHARGE or soon < Rules.NIAN_BOT_URGENT
 	elif telling and n.move == NianBoss.Move.STOMP and n.limb >= 0:
 		var d := p - n.limb_point(n.limb)
 		if d.length() < Rules.NIAN_RING_REACH + r:
@@ -821,7 +821,7 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 	for g: Dictionary in n.rings:
 		var c := Vector2(float(g["x"]), float(g["z"]))
 		var gap := p.distance_to(c) - r * Rules.NIAN_RING_FOOT - float(g["r"]) - Rules.NIAN_RING_HALF
-		if gap > 0.0 and gap < Rules.NIAN_RING_SPEED * Rules.NIAN_BOT_RING_LEAD + 0.3 and me.dodge_cooldown <= 0.0:
+		if gap > 0.0 and gap < Rules.NIAN_RING_SPEED * Rules.NIAN_BOT_RING_LEAD + Rules.NIAN_BOT_RING_SLACK and me.dodge_cooldown <= 0.0:
 			f.move = (c - p).normalized()  # roll in through it
 			f.dodge = true
 			return true
@@ -830,7 +830,7 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 		if p.distance_to(q) < Rules.NIAN_LASH_HALF_WIDTH + r + clear:
 			out += (p - q).normalized() if p.distance_to(q) > 0.05 else Vector2(-(n.lash_to - n.lash_from).normalized().y,
 				(n.lash_to - n.lash_from).normalized().x)
-			urgent = urgent or n.lash_warn < 0.2
+			urgent = urgent or n.lash_warn < Rules.NIAN_BOT_URGENT_LASH
 	if out == Vector2.ZERO:
 		return false
 	f.move = out.normalized()
@@ -867,9 +867,9 @@ func _nian_golf(me: Fighter, p: Vector2, r: float, n: NianBoss, stage: PuppetSta
 	if to.length() > Rules.NIAN_BOT_GOLF_ARRIVE and me.state != Fighter.State.CHARGING:
 		# Round behind the bundle, not through it (a Swing on the way would knock it off line).
 		var detour := stand
-		if (p - at).dot(shot) > -Rules.NIAN_BOT_GOLF_AROUND * 0.15 and p.distance_to(at) < Rules.NIAN_BOT_GOLF_AROUND:
+		if (p - at).dot(shot) > -Rules.NIAN_BOT_GOLF_AROUND * Rules.NIAN_BOT_GOLF_BEHIND and p.distance_to(at) < Rules.NIAN_BOT_GOLF_AROUND:
 			var across := Vector2(-shot.y, shot.x)
-			detour = at + across * (Rules.NIAN_BOT_GOLF_AROUND if across.dot(p - at) >= 0.0 else -Rules.NIAN_BOT_GOLF_AROUND) * 0.8 \
+			detour = at + across * (Rules.NIAN_BOT_GOLF_AROUND if across.dot(p - at) >= 0.0 else -Rules.NIAN_BOT_GOLF_AROUND) * Rules.NIAN_BOT_GOLF_DETOUR \
 				- shot * Rules.NIAN_BOT_GOLF_STAND
 		f.move = (detour - p).normalized()
 		_nian_golf_charge = 0.0
@@ -880,7 +880,7 @@ func _nian_golf(me: Fighter, p: Vector2, r: float, n: NianBoss, stage: PuppetSta
 		var need := n.body_distance(at) + Rules.NIAN_BOT_GOLF_OVER
 		var c := least
 		while c < Rules.NIAN_BOT_GOLF_MAX_CHARGE and _fc_range(c, me.stat("power")) < need:
-			c += 0.02
+			c += Rules.NIAN_BOT_CHARGE_STEP
 		_nian_golf_charge = minf(c, Rules.NIAN_BOT_GOLF_MAX_CHARGE)
 	f.swing = me.state != Fighter.State.CHARGING or me.charge < _nian_golf_charge
 	if not f.swing:

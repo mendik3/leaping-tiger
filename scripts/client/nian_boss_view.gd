@@ -303,6 +303,8 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		_limp[k] = move_toward(_limp[k], 1.0 if gone or (act == NianBoss.Act.DEFEATED and not _glb) else 0.0, delta * 3.0)
 		if gone and _cut[k] == 0:
 			_drop_cable(k)
+		elif not gone and _cut[k] == 1 and act != NianBoss.Act.DEFEATED:
+			_cut[k] = 0  # a predicted cut was rolled back: the cable is whole again
 	if _glb:
 		_play_glb(act, int(s[10]), int(s[11]), delta)
 	else:
