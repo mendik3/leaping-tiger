@@ -17,7 +17,7 @@ never reach past a piece's radius, so what looks like floor is floor.
     drift_0.glb  DriftCloud0, radius DRIFT_R[0]: a flat island, origin at the centre of its top
     drift_1.glb  DriftCloud1, radius DRIFT_R[1]
     drift_2.glb  DriftCloud2, radius DRIFT_R[2]
-                 Each trails a comma-shaped tail of puffs toward its +Z (turn it so +Z points away from where it drifts).
+                 Each trails a flat xiangyun curl of puffs toward its +Z (turn it so +Z points away from where it drifts).
 """
 import random
 import sys
@@ -45,8 +45,8 @@ SAVE_BLEND = "--blend" in sys.argv
 # cloud_edge: the ink-wash band drawn along every piece's outer edge on its top; cloud_ink: the lip
 # rolling down from it. Together they are the line where you fall off. cloud_edge_soft: the faint
 # seam line between the floor's rings (see top()).
-PALETTE = {"cloud": ("efe7d8", .95), "cloud_shade": ("c6c0e0", .95), "cloud_deep": ("8d89c0", .95),
-           "cloud_edge": ("6a67b4", .95), "cloud_edge_soft": ("c3bee0", .95), "cloud_ink": ("3f3d82", .95),
+PALETTE = {"cloud": ("efe7d8", .95), "cloud_shade": ("a29dcc", .95), "cloud_deep": ("6a65a6", .95),
+           "cloud_edge": ("4c4898", .95), "cloud_edge_soft": ("c3bee0", .95), "cloud_ink": ("2a2862", .95),
            "swirl": ("b9aed3", .9), "swirl_gold": ("e3c27a", .8)}
 
 K.reset()
@@ -70,7 +70,7 @@ def scallop(a, r):
 COVER_LIFT = 0.02
 
 
-def top(m, r0, r1, a0, a1, edge_dark=0.45, segs_per_rad=10, rings=None):
+def top(m, r0, r1, a0, a1, edge_dark=0.6, segs_per_rad=10, rings=None):
     """The flat walkable top: an annular sector (a disc when r0 = 0) at y = 0, with a rounded lip
     rolling down at its outer edge. The outer edge_dark metres of the top are an ink-wash band
     (cloud_edge; still floor: it is the edge's drawn line) and the lip below it is cloud_ink.
@@ -200,7 +200,7 @@ def floor():
     root = bpy.data.objects.new("CloudSea", None)
     scene.collection.objects.link(root)
     m = Mesh()
-    tone = top(m, 0, RINGS[0], 0, tau, rings=[2.5, 5.5, 8.5, 11.0, RINGS[0] - 0.45])
+    tone = top(m, 0, RINGS[0], 0, tau, rings=[2.5, 5.5, 8.5, 11.0, RINGS[0] - 0.6])
     # The core's belly: big lumps below, so the floor floats.
     for i in range(26):
         a = rnd.uniform(0, tau)
@@ -237,24 +237,29 @@ def drift(k):
     root = bpy.data.objects.new(f"DriftCloud{k}", None)
     scene.collection.objects.link(root)
     m = Mesh()
-    tone = top(m, 0, R, 0, tau, rings=[R * 0.4, R * 0.75, R - 0.45])
+    tone = top(m, 0, R, 0, tau, rings=[R * 0.4, R * 0.75, R - 0.6])
     billows(m, 0, R, 0, tau, rnd, deep=1.2)
     for i in range(5):
         rr = rnd.uniform(1.0, 1.6) * R / 3.4
         a = rnd.uniform(0, tau)
         c = Vector((R * 0.35 * cos(a), -1.2 - rr * 0.4, -R * 0.35 * sin(a)))
         m.add("cloud_shade", lambda bm, c=c, rr=rr: ell(bm, c, (rr, rr * 0.6, rr), segs=12, rings=7))
-    # A trailing tail (+Z): one comma of overlapping puffs, each smaller and lower than the last and
-    # curling aside like a xiangyun's tail (separate long wisps read as legs from the boss camera).
-    # Lavender and well under the top, so it is never mistaken for floor.
+    # A trailing tail (+Z): a xiangyun curl, a flat spiral of overlapping puffs that leaves the rim
+    # and winds inward on itself, shrinking. A curl reads as cloud from the boss camera; straight
+    # wisps or a comma with a round end read as legs or feet. Its top stays well under the floor's
+    # top and its colours are the dark underside's, so it is never mistaken for floor.
     side = 1 if k % 2 else -1
-    z, rr = R - 0.45, 0.95 * R / 3.4
-    for i in range(4):
-        c = Vector((side * 0.2 * i ** 1.6 * R / 3.4, -0.5 - 0.09 * i - rr * 0.1, z))
-        m.add("cloud_shade" if i < 3 else "cloud_deep",
-              lambda bm, c=c, rr=rr: ell(bm, c, (rr, rr * 0.5, rr * 1.15), segs=12, rings=7))
-        z += rr * 0.9
-        rr *= 0.74
+    sc = R / 3.4
+    cx, cz, r_sp = side * 0.9 * sc, R + 0.55 * sc, 1.05 * sc
+    n = 11
+    for i in range(n):
+        t = i / (n - 1)
+        th = atan2(-cz, -cx) + side * 1.6 * pi * t     # from the cloud's side of the curl, winding round
+        rad = r_sp * (1 - 0.72 * t)
+        c = Vector((cx + rad * cos(th), -0.42 - 0.05 * t, cz + rad * sin(th)))
+        rr = 0.62 * sc * (1 - 0.55 * t)
+        m.add("cloud_shade" if i % 3 != 2 else "cloud_deep",
+              lambda bm, c=c, rr=rr: ell(bm, c, (rr, rr * 0.38, rr), segs=12, rings=6))
     swirl(m, (-R * 0.3, 0, 0.1), R * 0.3, k * 1.7, mirror=1 if k % 2 else -1, width=0.16)
     finish(m, f"drift_{k}_mesh", tone_index(m, tone), root)
     return root

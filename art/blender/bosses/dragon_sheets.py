@@ -35,7 +35,7 @@ sheets.append({"out": f"{out}/turntable.png",
                "cells": [cell(lab, p, t) for lab in LABELS for p, t in turn]})
 sheets.append({"out": f"{out}/seams.png",
                "title": f"{TITLE}: seams at a bend (a tight arc, radius 3.6 m, about 16 degrees a segment)",
-               "note": "each segment's gold collar overlaps the tucked front of the next; the flame trim overlaps along the edge",
+               "note": "each segment's scaled collar overlaps the tucked front of the next; the flame trim overlaps along the edge",
                "cols": 3, "cell": [520, 520],
                "cells": [cell(LABELS[0], p, t) for p, t in
                          [("seam_top.png", "from above"), ("seam_out.png", "the outside of the bend"), ("seam_in.png", "the inside of the bend")]]})
@@ -51,7 +51,7 @@ sheets.append({"out": f"{out}/match_camera.png",
 sheets.append({"out": f"{out}/bridge.png",
                "title": f"{TITLE}: the bridge (Stunned): her back is floor",
                "note": "head on drift_0 past the rim, the body straight over the void and across the main floor, the back's top 6 cm over y = 0. "
-                       "The gold back with its collar bands reads as planks, the flame trim along both edges as its rails; the head lifts onto its cheek (Stunned)",
+                       "The light gold back of soft round scales is the path, the flame trim along both edges its rails; the head lifts onto its cheek (Stunned)",
                "cols": 3, "cell": [600, 340],
                "cells": [cell(LABELS[0], p, t) for p, t in
                          [("match_bridge.png", "boss camera"), ("match_bridge_near.png", "closer, from the floor's edge"),
@@ -75,8 +75,8 @@ for group, clips in (("a", CLIPS[:6]), ("b", CLIPS[6:])):
                            "(here a fixed S-curve), the client moves it",
                    "cols": 5, "cell": [300, 300], "cells": cells})
 sheets.append({"out": f"{out}/pearl.png", "title": "The Pearl (dragon_pearl.glb, radius 0.65 like the Gong Golf ball)",
-               "note": "a lit orb (white crown, rose band, violet underside), a crown of flame petals (node 'flames') and a flat sun-seal "
-                       "on the floor under it (node 'ground_glow', out to 1.55 m; hidden while held). The ball itself is still radius 0.65. "
+               "note": "a lit orb (white crown, rose band, violet underside), a bolder crown of big flame petals and short gold ones (node 'flames', a warm glow) and a flat sun-seal "
+                       "outlined in ink on the floor under it (node 'ground_glow', out to 2.4 m; hidden while held). The ball itself is still radius 0.65. "
                        "The glitch node: terminal green with pixel glyphs, hidden at import, shown for a flicker",
                "cols": 4, "cell": [400, 400],
                "cells": [cell(LABELS[0], p, t) for p, t in
@@ -85,7 +85,7 @@ sheets.append({"out": f"{out}/pearl.png", "title": "The Pearl (dragon_pearl.glb,
                           ("pearl_floor.png", "on the floor, the boss camera zoomed in")]]})
 sheets.append({"out": f"{out}/arena.png", "title": "The Sea of Clouds (cloud_sea): main floor and drifting clouds",
                "note": "floor.glb: packed cloud, radius 16, scalloped edge, xiangyun curls drawn on it; the rim is two rings of 12 "
-                       "sectors (13-14.5, 14.5-16) that crumble away; an ink band marks the outer edge, faint lines the seams, "
+                       "sectors (13-14.5, 14.5-16) that crumble away; a bold 0.6 m ink band and a dark lip mark the outer edge, darker billows under it, faint lines the seams, "
                        "and each ring's dark lip shows once the ring outside it has gone. drift_0..2 (radius 4, 3.4, 3): placed here only for the review",
                "cols": 2, "cell": [700, 420],
                "cells": [cell(LABELS[0], "arena_top.png", "from above"), cell(LABELS[0], "arena_q34.png", "3/4"),
@@ -94,19 +94,19 @@ sheets.append({"out": f"{out}/arena.png", "title": "The Sea of Clouds (cloud_sea
                          cell(LABELS[0], "arena_crumble2.png", "boss camera, both rings crumbled (1/3 health)"),
                          cell(LABELS[0], "arena_drift.png", "a drifting cloud and its tail, boss camera zoomed in")]})
 if os.path.isdir(os.path.join(R, "before")):
-    NAMES["before"] = "before (round 1)"
+    NAMES["before"] = "before (round 2)"
     after = LABELS[0]
     pairs = [("match_fly.png", "boss camera, flying"), ("match_windup.png", "boss camera, the Pearl on the floor"),
              ("pearl_floor.png", "the Pearl on the floor, zoomed in"), ("pearl.png", "the Pearl"),
              ("match_bridge.png", "the bridge"), ("arena_match.png", "the floor's edge"),
-             ("arena_drift.png", "a drifting cloud's tail"), ("turn_top.png", "from above: the flame trim"),
+             ("arena_drift.png", "a drifting cloud's tail"), ("turn_top.png", "from above: scales and trim"), ("match_bridge_near.png", "the bridge, closer"),
              ("face_laugh.png", "Laugh (jaw)"), ("face_rage.png", "Rage (jaw)"), ("face_defeated.png", "Defeated (whiskers)"),
              ("face_stunned.png", "Stunned (whiskers)")]
     cells = []
     for png, text in pairs:
-        cells += [cell("before", png, text), {"img": os.path.join(R, after, png), "label": f"after (round 1b): {text}"}]
-    sheets.append({"out": f"{out}/before_after.png", "title": f"{TITLE}: before (round 1) and after (round 1b)",
-                   "note": "left: round 1 as committed; right: this pass. Same script, same cameras",
+        cells += [cell("before", png, text), {"img": os.path.join(R, after, png), "label": f"after (round 3): {text}"}]
+    sheets.append({"out": f"{out}/before_after.png", "title": f"{TITLE}: before (round 2) and after (round 3)",
+                   "note": "left: round 2 as reviewed; right: this pass. Same script, same cameras",
                    "cols": 4, "cell": [470, 300], "cells": cells})
 G = os.path.join(R, "godot")
 if os.path.isdir(G):

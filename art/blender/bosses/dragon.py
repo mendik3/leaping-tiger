@@ -1,7 +1,6 @@
 """Lady Lung, the Pearl Dragon (Boss Rush rung 3, docs/boss-pearl-dragon.md):
 
     blender -b --python art/blender/bosses/dragon.py                           # recommended -> assets/bosses/dragon.glb
-    blender -b --python art/blender/bosses/dragon.py -- --variant imperial     # -> build/bosses/dragon_imperial.glb
     blender -b --python art/blender/bosses/dragon.py -- --variant jade --out /tmp/d.glb --blend
 
 --blend also saves the source as art/blender/bosses/dragon_<variant>.blend.
@@ -64,14 +63,11 @@ BACK_LIFT = 0.06           # the back's top sits this far above the node origin 
 BASE = {"eye": "fff6e6", "ink": "1d171d", "tooth": "fbf6ea", "mouth": "5a1a24", "tongue": "d8606a",
         "blush": "f29aa3", "horn": "f1e2b8"}
 VARIANTS = {
-    # Jade and gold, the spec's dragon: a jade body, a warm gold back, a red-orange flame mane.
-    "jade": {"jade": "3e9a6b", "back": "ecc768", "gold": "d9a441",
+    # Jade and gold, the spec's dragon (chosen in round 2; option B "imperial" was dropped): a jade
+    # body, a light gold back of soft round scales, a red-orange flame mane and trim.
+    "jade": {"jade": "3e9a6b", "back": "f7de8e", "gold": "d39a3a",
              "belly": "f2dfaa", "flame": "e2542f", "flame_tip": "f7a93a",
              "whisker": "f3d273", "iris": "e9a92c"},
-    # Imperial: a deeper teal jade, a paler gold back, a crimson-rose mane, silver-white whiskers.
-    "imperial": {"jade": "2d8080", "back": "f1d888", "gold": "d9a441",
-                 "belly": "f3e6c4", "flame": "cf3150", "flame_tip": "f39a4a",
-                 "whisker": "efe9da", "iris": "d8443a"},
 }
 GLOSS = ("eye", "iris", "tooth", "horn", "gold")     # the head's shiny bits: its second surface
 SHINY = {"eye": .25, "iris": .3, "tooth": .35, "gold": .4, "horn": .5, "back": .7, "whisker": .45}
@@ -164,9 +160,7 @@ def segment_mesh(i):
             f = bm.faces.new((rings[r][j], rings[r][k], rings[r + 1][k], rings[r + 1][j]))
             a = tau * (j + .5) / SIDES + pi/2          # j = 0 is the top of the back
             s, c = sin(a), cos(a)
-            if kind in ("collar", "lip"):
-                col = "gold"
-            elif s > 0.62:
+            if s > 0.62:
                 col = "back"
             elif s < -0.55:
                 col = "belly"
@@ -174,19 +168,19 @@ def segment_mesh(i):
                 col = "jade"
             f.material_index = m.idx(col)
     # The pattern is a tone in the vertex colour (multiplied with the AO), not more materials:
-    # plank-like bands across the back and belly, a diamond of darker scales on the flanks.
+    # soft belly plates and a faint diamond of darker scales on the flanks.
     for r, ring in enumerate(rings):
         for j, v in enumerate(ring):
             a = tau * j / SIDES + pi/2
             s_ = sin(a)
-            if RINGS[r][2] != "body":
-                t = 1.0
+            if RINGS[r][2] == "lip":
+                t = 0.8                     # a soft shadow where one segment tucks under the next
             elif s_ > 0.6:
-                t = 1.0 if r % 2 == 0 else 0.93
+                t = 1.0                     # the back: no bands; its scales are modelled (back_scales)
             elif s_ < -0.6:
-                t = 1.0 if r % 2 == 0 else 0.9
+                t = 1.0 if r % 2 == 0 else 0.92
             else:
-                t = 1.0 if (j + r) % 2 == 0 else 0.76
+                t = 1.0 if (j + r) % 2 == 0 else 0.88
             tone[v] = t
     # Caps on both ends (the front cap is hidden inside the segment ahead).
     for ring, flip in ((rings[0], True), (rings[-1], False)):
@@ -203,12 +197,59 @@ def segment_mesh(i):
         sweep(m, pts, "flame", side=(s, 0, 0), sides=8, steps=3, flatten=0.5)
         tip = [(s*1.11*w, 0.165, 0.26, 0.12*fin), (s*1.18*w, 0.27, 0.64, 0.08*fin), (s*1.20*w, 0.36, 0.98, 0.012)]
         sweep(m, tip, "flame_tip", side=(s, 0, 0), sides=8, steps=2, flatten=0.5)
+    back_scales(m, u0)
     if i == NSEG - 1:
         tail(m, w)
     bmesh.ops.translate(bm, verts=list(bm.verts), vec=(0, BACK_LIFT, 0))
     bm.verts.index_update()
     m.tone = {v.index: t for v, t in tone.items()}
     return m
+
+
+def _surf(x, w, d):
+    """The back's top at x across (the section's upper half): (point y, normal) in the node frame."""
+    def y_at(xx):
+        c = min(1.0, (abs(xx) / w) ** 2)
+        return -d/2 + d/2 * sqrt(max(0.0, 1 - c*c)) ** 0.5
+    e = 0.01
+    dy = (y_at(x + e) - y_at(x - e)) / (2*e)
+    return y_at(x), Vector((-dy, 1, 0)).normalized()
+
+
+def back_scales(m, u0):
+    """Soft, round, overlapping scales over the walkable back: staggered rows of low domes, light
+    gold with a darker gold rim, each rounded edge lying toward the tail over the next row (like a
+    carp's). They replace the round-1 plank bands; the flame trim along both edges stays the rail."""
+    w = half_width(u0 + 0.5 / NSEG)
+    d = depth(u0 + 0.5 / NSEG)
+    bh = 0.8 * w
+    ax, az = 0.33 * bh, 0.2
+    for row, z in enumerate((-0.375, -0.125, 0.125, 0.375)):
+        xs = (-0.62, 0.0, 0.62) if row % 2 == 0 else (-0.31, 0.31)
+        for fx in xs:
+            cx = fx * bh
+            n_seg, fr = 14, (0.0, 0.5, 0.82, 1.0)
+            hts = (0.05, 0.046, 0.032, -0.015)
+            rows = []
+            for k, f in enumerate(fr):
+                ring = []
+                for j in range(n_seg if k else 1):
+                    phi = tau * j / n_seg
+                    x = cx + ax * f * sin(phi)
+                    zz = z + az * f * cos(phi)              # phi = 0 toward the tail (+Z)
+                    y, nrm = _surf(max(-w*0.99, min(w*0.99, x)), w, d)
+                    h = hts[k] + 0.018 * f * cos(phi)       # the tail-side edge lifts a little
+                    ring.append(m.bm.verts.new(Vector((x, y, zz)) + nrm * h))
+                rows.append(ring)
+            top_i, rim_i = m.idx("back"), m.idx("gold")
+            for j in range(n_seg):
+                f = m.bm.faces.new((rows[0][0], rows[1][j], rows[1][(j + 1) % n_seg]))
+                f.material_index = top_i
+            for k in range(1, len(rows) - 1):
+                for j in range(n_seg):
+                    jj = (j + 1) % n_seg
+                    f = m.bm.faces.new((rows[k][j], rows[k + 1][j], rows[k + 1][jj], rows[k][jj]))
+                    f.material_index = rim_i if k == len(rows) - 2 else top_i
 
 
 def tail(m, w):
@@ -486,6 +527,14 @@ def build_head():
                (*(b + Vector((dx*0.5, -0.6, 1.0))), 0.012)]
         sweep(parts["beard"], pts, "flame" if k != 1 else "flame_tip", side=(1, 0, 0), sides=7, steps=2, flatten=0.5)
     bone_of["beard"] = "h_beard"
+    # Rows of small teeth along the gums, so a wide-open mouth reads as a mouth.
+    for s in (-1, 1):
+        for z, hgt in ((-2.15, 0.13), (-1.85, 0.11), (-1.55, 0.09)):
+            hw = mouth_hw(z) - 0.03
+            b = Vector((s*hw, -0.6, z))
+            jaw.add("tooth", lambda bm, b=b, hgt=hgt: K.tube(bm, b, b + Vector((0, hgt, 0)), 0.05, 0.01, 6))
+            t = Vector((s*hw, -0.5, z - 0.12))
+            parts["face"].add("tooth", lambda bm, t=t, hgt=hgt: K.tube(bm, t, t - Vector((0, hgt*0.8, 0)), 0.045, 0.01, 6))
 
     # Assemble: the blob and every part, each on its bone (the blob blends neck to head).
     def blob_w(p):
@@ -502,6 +551,7 @@ def build_head():
         bone = bone_of[name]
         D.assign_local(ob, lambda p, b=bone: {b: 1.0})
         objs.append(ob)
+    objs.append(mouth_sack())
     whiskers = []
     for s, side in ((-1, "l"), (1, "r")):
         path = [(s*0.62, -0.28, -2.78, 0.085), (s*1.1, -0.22, -2.68, 0.08), (s*1.7, -0.05, -2.15, 0.07),
@@ -536,6 +586,56 @@ def build_head():
         scene.collection.objects.link(e)
         D.attach(e, arm, "h_head", D.aim(GROW @ Vector(pos), Vector(d)))
     return arm, skin
+
+
+def mouth_hw(z):
+    return curve(-z, [(0.95, 0.3), (1.5, 0.46), (2.2, 0.44), (2.6, 0.3)])
+
+
+def mouth_sack():
+    """The inside of the mouth: a dark, double-sided sleeve from the throat to the lips, its roof on
+    h_head and its floor on h_jaw, its sides blending between the two. Closed it lies flat between
+    the roof and the jaw; as the jaw drops it stretches into the cheeks and throat, so a wide-open
+    mouth (Laugh, Rage, Bolt) shows a deep mouth, not a gap."""
+    m = Mesh()
+    TOP, BOT = -0.5, -0.62
+    prof = []
+    for k in range(7):                       # the roof, right to left
+        ph = pi * k / 6
+        prof.append((cos(ph), TOP + 0.04*sin(ph)))
+    for yy in (-0.54, -0.58):                # the left wall
+        prof.append((-1.0, yy))
+    for k in range(7):                       # the floor, left to right
+        ph = pi + pi * k / 6
+        prof.append((cos(ph), BOT + 0.02*sin(ph)))
+    for yy in (-0.58, -0.54):                # the right wall
+        prof.append((1.0, yy))
+    zs = [-0.95 - 1.6 * t / 9 for t in range(10)]
+    def build(bm):
+        rings = [[bm.verts.new((mouth_hw(z) * x, y, z)) for x, y in prof] for z in zs]
+        n = len(prof)
+        walls = {6, 7, 8, 15, 16, 17}         # faces of the two side walls (between roof and floor)
+        def keep(a, j):                       # cheeks only at the back: open sides toward the lips
+            return j not in walls or a[0].co.z > -1.55
+        for a, b in zip(rings, rings[1:]):
+            for j in range(n):
+                if keep(a, j):
+                    bm.faces.new((a[j], a[(j + 1) % n], b[(j + 1) % n], b[j]))
+        bm.faces.new(rings[0])
+        # the inner side: the same faces, wound the other way and set a hair inward
+        inner = [[bm.verts.new(v.co.lerp(Vector((0, (TOP + BOT)/2, v.co.z)), 0.02)) for v in r] for r in rings]
+        for a, b in zip(inner, inner[1:]):
+            for j in range(n):
+                if keep(a, j):
+                    bm.faces.new((a[j], b[j], b[(j + 1) % n], a[(j + 1) % n]))
+        bm.faces.new(list(reversed(inner[0])))
+    m.add("mouth", build)
+    ob = m.obj("head_mouth_sack")
+    def w(p):
+        u = max(0.0, min(1.0, (TOP - 0.01 - p.y) / (TOP - BOT - 0.02)))
+        return {"h_head": 1 - u, "h_jaw": u} if 0 < u < 1 else ({"h_head": 1.0} if u <= 0 else {"h_jaw": 1.0})
+    D.assign_local(ob, w)
+    return ob
 
 
 def _lid_edge(c, axis, R, angle, n=24):
@@ -601,7 +701,7 @@ def pose(clip, t, turn, shift, size):
         bounce = sin(t*tau*5) * ha
         turn["h_neck"] = (22*ha + 4*bounce, 0, 0)
         turn["h_head"] = (14*ha + 6*bounce, 0, 10*sin(t*tau*1.5)*ha)
-        turn["h_jaw"] = (-13*ha - 4*bounce, 0, 0)
+        turn["h_jaw"] = (-32*ha - 5*bounce, 0, 0)
         lids(turn, -38*ha)
         turn["h_brow_l"] = (10*ha, 0, 0)
         turn["h_brow_r"] = (10*ha, 0, 0)
@@ -629,7 +729,7 @@ def pose(clip, t, turn, shift, size):
         a = curve(t, [(0, .3), (.3, 1), (1, 1)])
         turn["h_neck"] = (-14*a, 0, 0)
         turn["h_head"] = (-10*a, 0, 0)
-        turn["h_jaw"] = (-12*a, 0, 0)
+        turn["h_jaw"] = (-20*a, 0, 0)
         lids(turn, 6*a)
         whiskers(turn, t, 4, back=28*a, speed=3)
         mane(turn, size, t, 3, lift=22*a, speed=5)
@@ -700,7 +800,7 @@ def pose(clip, t, turn, shift, size):
         back = curve(t, [(0, 0), (.3, 1), (.45, -1), (.7, -.6), (1, 0)])
         turn["h_neck"] = (6*max(0, back), 0, 0)
         turn["h_head"] = (-8*max(0, -back), 0, 6*back)
-        turn["h_jaw"] = (-4 - 8*max(0, -back), 0, 0)
+        turn["h_jaw"] = (-6 - 26*max(0, -back), 0, 0)
         lids(turn, -22)
         whiskers(turn, t, 8, speed=2)
         mane(turn, size, t, 6, lift=6*max(0, -back), speed=3)
@@ -713,7 +813,7 @@ def pose(clip, t, turn, shift, size):
         roar = curve(t, [(0, 0), (.2, 1), (.75, 1), (1, .5)])
         turn["h_neck"] = (16*a, 0, 0)
         turn["h_head"] = (8*roar, 10*sh*a, 6*sh*a)
-        turn["h_jaw"] = (-17*roar, 0, 0)
+        turn["h_jaw"] = (-40*roar, 0, 0)
         lids(turn, -18*a)
         turn["h_brow_l"] = (-20*a, 0, 0)
         turn["h_brow_r"] = (-20*a, 0, 0)
