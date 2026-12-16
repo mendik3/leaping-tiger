@@ -34,3 +34,10 @@ Page: https://mendik3.itch.io/leaping-tiger, butler target `mendik3/leaping-tige
 4. `godot --headless --import`, then the two test commands in `CLAUDE.md`.
 5. Python 3 for `tools/audio` and `tools/art`; Blender for the modeler and animator.
 6. Personal Claude Code settings to match, in `~/.claude/settings.json`: `"model": "opus"`, `"advisorModel": "fable"`, `"worktree": {"baseRef": "fresh"}`, `"autoCompactEnabled": true`.
+
+## Your Claude settings (personal, set once on each computer)
+Paste this into Claude Code on the new computer:
+
+> Set my user settings in ~/.claude/settings.json: model "opus", advisorModel "fable", worktree baseRef "fresh", autoCompactEnabled true, tui "fullscreen", theme "auto", inputNeededNotifEnabled true, syncClaudeAiSkills false, syncClaudeAiPlugins false, disableClaudeAiConnectors true.
+
+Optional: the Warp terminal plugin (`warp@claude-code-warp`), only if you use Warp. On Windows, if `blender` or `godot` isn't found, tell Claude where they're installed.
