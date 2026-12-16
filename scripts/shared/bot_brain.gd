@@ -1178,8 +1178,13 @@ func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r
 			if into > -0.4 and into < absf(d.tail_span) + 0.4:
 				f.move = -from_c.normalized()
 				f.swing = false
+				# Dodge as the tail reaches me, not as the sweep starts: a
+				# Dodge spent early is over before the tail comes round.
 				if d.act == DragonBoss.Act.TAIL and me.dodge_cooldown <= 0.0:
-					f.dodge = true
+					var slack := asin(clampf(r / maxf(from_c.length(), 0.01), 0.0, 1.0))
+					var swept := absf(d.tail_span) * d.act_time / Rules.DRAGON_TAIL_TIME
+					var eta := (into - slack - swept) * Rules.DRAGON_TAIL_TIME / absf(d.tail_span)
+					f.dodge = eta <= Rules.DRAGON_BOT_TAIL_DODGE_AT
 				return
 	for g: Dictionary in d.fire:
 		var c := Vector2(float(g["x"]), float(g["z"]))

@@ -1693,8 +1693,12 @@ const OCTOPUS_TAUNTS := {
 # floor or a drifting cloud it overshoots and crashes, its body lying across
 # the void as floor (a bridge) with its head at the far end: its opening.
 ## Its health is DRAGON_HEALTH plus DRAGON_HEALTH_PER_FIGHTER for every fighter.
-const DRAGON_HEALTH := 400.0
-const DRAGON_HEALTH_PER_FIGHTER := 490.0
+## Nearly all its damage is taken in the opening, on one head at the end of a
+## narrow bridge, so a bigger team deals less than its share more there: the
+## base is large and each fighter adds less (bot bench: 2 and 4 bots both
+## about 5 minutes).
+const DRAGON_HEALTH := 980.0
+const DRAGON_HEALTH_PER_FIGHTER := 505.0
 ## Below this share of its health, its Rage (glossary).
 const DRAGON_RAGE_AT := 0.3
 ## The Crumbling rim: the main floor's radius at each step of its health is
@@ -1909,12 +1913,17 @@ const DRAGON_BOT_PARRY_CHANCE := 0.6
 ## They keep this far (m) clear of a dive's lane, and Dodge one coming
 ## within DRAGON_BOT_DODGE_NEAR m. The first DRAGON_BOT_CLAW_STRIKERS (in
 ## RoundSim's order) go for its claw, and the first DRAGON_BOT_ON_BRIDGE run
-## up its body (the others keep off it).
+## up its body (the others keep off it). The opening is where the damage is
+## done, so a full team of four all go: a bot kept off it only stood about.
 const DRAGON_BOT_LANE_CLEAR := 1.0
 const DRAGON_BOT_DODGE_NEAR := 6.0
 const DRAGON_BOT_CLAW_STRIKERS := 2
-const DRAGON_BOT_ON_BRIDGE := 3
+const DRAGON_BOT_ON_BRIDGE := 4
 const DRAGON_BOT_GOLF_GAP := 0.5
+## They Dodge a tail sweep when its tail is this many s from reaching them
+## (a Dodge lasts DODGE_TIME, so pressed as the sweep starts it would be
+## over before the tail comes round).
+const DRAGON_BOT_TAIL_DODGE_AT := 0.08
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its

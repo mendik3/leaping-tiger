@@ -3,13 +3,23 @@ extends SceneTree
 ## each Boss, how long it takes, its Ring-outs and Smashes (bots dodge better
 ## than people, so treat it as an upper bound on how easy a fight is). Headless:
 ##   godot --headless --path . --script res://tools/boss_bench.gd
+## BOSSES=dragon picks Bosses, TEAMS=2,4 the team sizes, RUNS=N the matches
+## per team (default 4), SEED=N shifts every seed (for a fresh sample).
 const ANIMALS: Array[String] = ["tiger", "panda", "crane", "rabbit"]
 func _init() -> void:
 	for boss_id: String in (OS.get_environment("BOSSES").split(",") if OS.get_environment("BOSSES") != "" else PackedStringArray(Rules.BOSS_ORDER)):
-		for team: int in [2, 4]:
+		var teams: Array[int] = [2, 4]
+		if OS.get_environment("TEAMS") != "":
+			teams.clear()
+			for t: String in OS.get_environment("TEAMS").split(","):
+				teams.append(int(t))
+		var runs := int(OS.get_environment("RUNS")) if OS.get_environment("RUNS") != "" else 4
+		var shift := int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 0
+		for team: int in teams:
 			var wins := 0
 			var lines: Array[String] = []
-			for run: int in 4:
+			for r: int in runs:
+				var run := r + shift
 				var m := MatchSim.new()
 				var entries: Array[Dictionary] = []
 				for k in team:
@@ -41,7 +51,7 @@ func _init() -> void:
 					wins += 1
 				lines.append("%s %5.0fs ringouts %2d smashes %2d boss %3.0f%%" % ["WIN " if won else ("LOSS" if m.finished else "TIME"),
 					ticks * Rules.DT, ringouts, smashes, 100.0 * b.health / b.max_health])
-			print("%s, %d bots: team won %d/4" % [boss_id, team, wins])
+			print("%s, %d bots: team won %d/%d" % [boss_id, team, wins, runs])
 			for l in lines:
 				print("    " + l)
 	quit()
