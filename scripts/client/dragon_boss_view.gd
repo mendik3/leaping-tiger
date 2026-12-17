@@ -34,6 +34,9 @@ const CRASH_COL := Color(1.0, 0.45, 0.25)
 const TAIL_COL := Color(0.95, 0.32, 0.1)
 const FIRE_COL := Color(1.0, 0.35, 0.08, 0.75)
 const BRIDGE_COL := Color(1.0, 0.93, 0.62, 0.55)
+const ZONE_COL := Color(1.0, 0.55, 0.15, 0.34)
+const ZONE_LINE := Color(1.0, 0.42, 0.1, 0.9)
+const ZONE_HOT := Color(1.0, 0.25, 0.15, 0.85)
 const PUFF_COL := Color(0.75, 0.9, 1.0, 0.8)
 ## Segment radii of the code dragon, head end to tail tip.
 const SEG_R0 := 0.85
@@ -249,6 +252,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_ground.clear_surfaces()
 	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_tri([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO], Color(0, 0, 0, 0))  # never an empty surface
+	_draw_crash_zone(s)
 	_draw_bridge(s, pts, head, act, act_time)
 	_glow_back(s, act, act_time)
 	_draw_lane(s, act, act_time)
@@ -432,13 +436,44 @@ func _strip(p0: Vector2, p1: Vector2, half: float, col: Color, y := 0.06) -> voi
 	_quad(p0 + n, p1 + n, p1 - n, p0 - n, col, y)
 
 
-func _ring(c: Vector2, r: float, half: float, col: Color, y := 0.06) -> void:
-	var steps := 28
+func _ring(c: Vector2, r: float, half: float, col: Color, y := 0.06, steps := 28) -> void:
 	for k in steps:
 		var a0 := TAU * k / steps
 		var a1 := TAU * (k + 1) / steps
 		_quad(c + Vector2.from_angle(a0) * (r - half), c + Vector2.from_angle(a1) * (r - half),
 			c + Vector2.from_angle(a1) * (r + half), c + Vector2.from_angle(a0) * (r + half), col, y)
+
+
+## The crash zone: while the Pearl is loose, a glowing band DRAGON_EDGE_NEAR
+## wide inside every edge (the main floor's Crumbling rim and each drifting
+## cloud's). A Pearl at rest in it makes her overshoot and crash; once the
+## Pearl is in it, a red ring round it says so. Drawn only, from the
+## snapshot and the client's hazard.
+func _draw_crash_zone(s: Array) -> void:
+	var p := Vector2(float(s[13]), float(s[15]))
+	if bool(s[12]) or bool(s[28]) or float(s[14]) < -0.5 or int(s[5]) == DragonBoss.Act.DEFEATED:
+		return
+	var sea := hazard as CloudSea
+	var near := Rules.DRAGON_EDGE_NEAR
+	var pulse := 0.75 + 0.25 * sin(_time * 4.0)
+	var col := Color(ZONE_COL, ZONE_COL.a * pulse)
+	_edge_band(Vector2.ZERO, floor_radius, near, col, 72)
+	var gap := floor_radius - p.length()
+	if sea != null:
+		for i in range(1, CloudSea.drifting_cloud_count() + 1):
+			_edge_band(sea.cloud_center(i), sea.cloud_radius(i), near, col, 32)
+		if gap < 0.0:
+			var under := sea.cloud_under(p)
+			gap = sea.cloud_radius(under) - p.distance_to(sea.cloud_center(under)) if under >= 1 else INF
+	if gap < near:
+		_ring(p, 1.1, 0.18, Color(ZONE_HOT, ZONE_HOT.a * pulse), 0.07, 20)
+
+
+func _edge_band(c: Vector2, r: float, width: float, col: Color, steps: int) -> void:
+	var w := minf(width, r)
+	_ring(c, r - w * 0.5, w * 0.5, col, 0.05, steps)
+	if w < r:  # a crisp line where the zone starts
+		_ring(c, r - w, 0.07, Color(ZONE_LINE, ZONE_LINE.a * col.a / ZONE_COL.a), 0.055, steps)
 
 
 ## The bridge's colour: warm gold, flashing red as the lift-off nears.
