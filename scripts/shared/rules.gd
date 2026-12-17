@@ -360,6 +360,12 @@ const LOW_BALANCE_CURVE := 1.6
 ## knockback by SMASH_MULT and its lift by SMASH_LIFT; it sends them off the Arena.
 const SMASH_MULT := 2.5
 const SMASH_LIFT := 1.6
+## However weak the hit (a jab, a tap on a heavy), a Smash always flies at least
+## SMASH_MIN_LIFT m/s up and far enough to cover the Arena's width plus
+## SMASH_MIN_FLIGHT_MARGIN metres before it would come back down to the floor,
+## so a fighter at zero balance is never Smashed and left standing on it at 0%.
+const SMASH_MIN_LIFT := 18.0
+const SMASH_MIN_FLIGHT_MARGIN := 4.0
 ## Knockback launch speed never exceeds this (m/s), so a hard hit cannot carry
 ## a fighter through a stalk in one tick; a Smash goes higher instead of faster.
 const KNOCKBACK_SPEED_MAX := 28.0

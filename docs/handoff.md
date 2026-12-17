@@ -18,6 +18,11 @@ Snapshots of unfinished work are on branches `wip/boss-dragon` and `wip/model-dr
 ### Nian — paused
 Snapshots on `wip/boss-nian` and `wip/model-nian`; see `docs/boss-nian.md`.
 
+### Monkey's Hair Clone rework (planned, not started; noted 2026-12-17)
+- **No more Parry on the decoy's spin.** Today the decoy's spin is a Signature strike, so a Parry turns it back and knocks the Monkey off. Take that away: the spin can't be Parried (a Dodge still avoids it). Update the glossary's Hair Clone entry and the tests that expect the turn-back.
+- **A second move while vanished.** While vanished, the Monkey's player can reappear with a staff strike: he stretches his staff out to full length in a long, narrow line along his aim (like the Monkey King's growing staff). It's a new strike, so decide with the user whether a Parry can turn it back, its reach, width, power and drain (tunables in `rules.gd`), and which button triggers it (Signature again already means "reappear"; Swing while vanished is one option).
+- A sound for the staff strike (sound-effects-master).
+
 ### Golf-Fu terrain follow-ups (open)
 - rules-reviewer was never run on the terrain work.
 - Fighters stay on the flat sim floor (drawn at terrain height); really climbing would mean reworking `Fighter.step`. Only if asked.

@@ -102,7 +102,7 @@ func _coconuts(sim: RoundSim) -> void:
 				continue
 			# Dead centre: knocked off any which way.
 			var dir := away if not away.is_zero_approx() else Vector2.from_angle(_rng.randf() * TAU)
-			if f.apply_hit(dir, Rules.COCONUT_CHARGE, 1.0):
+			if f.apply_hit(dir, Rules.COCONUT_CHARGE, 1.0, 1.0, 1.0, false, sim.arena_radius):
 				sim.events.append({"t": "hit", "by": 0, "to": f.id, "c": Rules.COCONUT_CHARGE, "twist": true})
 
 

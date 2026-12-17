@@ -414,6 +414,48 @@ func test_hit_at_zero_balance_is_a_smash() -> void:
 	fresh.balance = 0.0
 	var d := knockback_distance(fresh, 0.0)
 	check(d > Rules.ARENA_RADIUS * 2.0, "even the weakest Smash from the centre flies %.1fm, off the arena" % d)
+	# A Kangaroo jab (barely moves anyone) on a heavy at 0%, from the far rim
+	# across the Arena: it must still leave it, not land back on it at 0%.
+	var heavy := fighter("heavy", Vector3(-Rules.ARENA_RADIUS + 0.5, 0, 0))
+	heavy.balance = 0.0
+	var start_x := heavy.pos.x
+	heavy.apply_hit(Vector2(1, 0), 0.0, 0.55 * float(Rules.archetype("light")["power"]), 0.5, 0.3)
+	check(heavy.smashed, "a jab on a heavy at 0% is a Smash")
+	for i in 300:
+		heavy.step(frame(), Rules.DT, Rules.ARENA_RADIUS)
+		if not heavy.is_in() or heavy.state == Fighter.State.NORMAL:
+			break
+	check(heavy.state != Fighter.State.NORMAL,
+		"the weakest Smash carries a heavy off the Arena (flew %.1fm)" % (heavy.pos.x - start_x))
+	# The same across the widest Arena (the Gongball pitch), within the speed cap.
+	var wide := Rules.GONG_ARENA_RADIUS
+	var far := fighter("heavy", Vector3(-wide + 0.5, 0, 0))
+	far.balance = 0.0
+	far.apply_hit(Vector2(1, 0), 0.0, 0.5, 0.5, 0.3, false, wide)
+	check(Vector2(far.vel.x, far.vel.z).length() <= Rules.KNOCKBACK_SPEED_MAX + 0.001, "a wide-Arena Smash keeps under the speed cap")
+	for i in 600:
+		far.step(frame(), Rules.DT, wide)
+		if not far.is_in() or far.state == Fighter.State.NORMAL:
+			break
+	check(far.state != Fighter.State.NORMAL, "the weakest Smash clears a %.0fm-wide Arena too" % (wide * 2.0))
+	# Whatever stops a Smashed fighter on the Arena, it still goes out.
+	for stopped_in in [Fighter.State.KNOCKBACK, Fighter.State.NORMAL]:
+		var held := fighter("heavy", Vector3.ZERO)
+		held.balance = 0.0
+		held.apply_hit(Vector2(1, 0), 0.0, 0.3, 0.5, 0.0)
+		held.pos = Vector3(1.0, 0.0, 0.5)  # stopped dead mid-Arena, as by a hold or a solid
+		held.vel = Vector3.ZERO
+		held.state = stopped_in
+		var copy := fighter("heavy", Vector3.ZERO)
+		copy.apply_array(held.to_array())
+		check(copy.smash_out, "the Smash's way out is in the snapshot (rollback keeps it)")
+		var fell := false
+		for i in 400:
+			held.step(frame(), Rules.DT, Rules.ARENA_RADIUS)
+			fell = fell or held.just_fell
+			if not held.is_in():
+				break
+		check(fell and not held.is_in(), "a Smashed fighter stopped on the Arena (%s) is still rung out" % Fighter.State.keys()[stopped_in])
 	done()
 
 
