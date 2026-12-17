@@ -81,7 +81,7 @@ func set_state(boss: Array, pool: int) -> void:
 		_stunned = act == OctopusBoss.Act.STUNNED or act == OctopusBoss.Act.CLASH or act == OctopusBoss.Act.DAZED
 		_defeated = act == OctopusBoss.Act.DEFEATED or h <= 0.0
 		_call = "CLUB CLASH  ·  STRIKE NOW!" if act == OctopusBoss.Act.CLASH \
-			else ("FORE! DAZED  ·  STRIKE NOW!" if act == OctopusBoss.Act.DAZED else "STUNNED  ·  STRIKE NOW!")
+			else "STUNNED  ·  STRIKE NOW!"
 		_phase = 0
 		if boss.size() > 17 and bool(boss[17]):
 			_title += "  ·  RAGE"

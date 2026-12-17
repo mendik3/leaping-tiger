@@ -160,3 +160,11 @@ The user's third playtest: the tentacles felt irrelevant (golfing every barrel b
 - **Sounds** (synthesised in `tools/audio/make_sfx.py`): `octopus_ink_spit` (a hock and a wet PTOO), `octopus_ink` (now only the splat landing), `octopus_barrel_swat` (club on cask, a slap, the barrel whooshing off).
 - **Bots** golf a barrel back only when no armed tentacle covers it from where they stand (else they step out of its lane), try the Club clash more often (`OCTOPUS_BOT_CLASH_CHANCE` 0.4 to 0.55), and step out of the ink's target circle, rolling clear at the last moment.
 - Tuning: `OCTOPUS_HEALTH_PER_FIGHTER` 620 to 500. Bench (6 runs each): 1 bot wins 2/6, 2 bots 3/6, 4 bots 6/6; wins take 3.6 to 7 minutes, about 5 on average.
+
+### Round 4b: Stunned only by returned shots (2026-12-17)
+
+The user saw it Stunned "without any visible cause" (the old trigger: all four tentacles bare or severed at once). Now nothing Stuns it unseen:
+
+- A golfed-back barrel that gets past its goalies Stuns it for `OCTOPUS_STUN_TIME` (3 s; `OCTOPUS_RAGE_STUN_TIME` 2.5 in its Rage); a chip shot sent back into its face for `OCTOPUS_CHIP_STUN_TIME` (1.5 s). Its head flops onto the deck, every strike does full damage (event `octopus_stunned`, with `by`: barrel or chip). The barrel's old short daze is gone, and so are the all-bare trigger and `OCTOPUS_STUN_COOLDOWN`. A charged Club clash still reels it (the CLANG is its visible cause).
+- Client: a big "STUNNED!" pop-up, a flash, the `octopus_stunned` stinger and bigger dizzy stars circling its head.
+- Harder overall (the user found solo easy): health by team size, `OCTOPUS_HEALTH_BY_TEAM` = 620, 1400, 1950, 2480. Bench (6 runs each): 1 bot wins 2/6, 2 bots 5/6, 4 bots 3/6; wins in 4 to 7 minutes. A pair of bots stays strong: more health only stretches its fight, so evening it out further needs a threat that grows with the team (a proposal, not built).

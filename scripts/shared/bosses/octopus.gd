@@ -52,14 +52,15 @@ extends Boss
 ##   a barrel driven down the lane, striking fighters in its path; a Swing
 ##   golfs it back at its face, where an armed tentacle covering its path
 ##   keeps goal and swats it away (harmless); only past bare or severed ones
-##   does it hit: damage, and DAZED a moment: full damage),
+##   does it hit: damage, and STUNNED),
 ##   and chip shots putted at the fighter farthest away (a short aim line,
 ##   then a golf ball; a Swing or a Parry sends it back at its face). Fixed
 ##   pools too.
 ## - Below OCTOPUS_BACK_NINE_AT, the back nine: an INTERLUDE (it changes clubs,
 ##   the deck's cargo comes loose), and its tee shots come faster.
-## - STUNNED when all four tentacles are bare or severed at once: its head
-##   flops onto the deck and every strike does full damage.
+## - STUNNED when a returned shot reaches its face (a golfed-back barrel past
+##   its goalies, or a chip shot sent back): its head flops onto the deck and
+##   every strike does full damage. Nothing else Stuns it unseen.
 ## - RAGE below Rules.OCTOPUS_RAGE_AT: outraged a moment (one eye flickers
 ##   green), then shorter Telegraphs, two swings at once, more heaves, crabs
 ##   in pairs, fans of barrels, faster tee and chip shots.
@@ -169,8 +170,6 @@ var heave_k := PackedInt32Array()
 var heave_dir: Vector2 = Vector2(0, 1)
 var heave_left: float = 0.0
 var heave_cool: float = 0.0
-## Seconds before an all-bare deck can Stun it again.
-var stun_cool: float = 0.0
 ## The coming ink blob (INK_WINDUP): from its mouth to the target circle;
 ## then the blob in the air: from, to, and seconds of flight left (0: none).
 var ink_from: Vector2 = Vector2.ZERO
@@ -229,7 +228,9 @@ var _taunt_rng := RandomNumberGenerator.new()
 
 
 func begin(fighters: int) -> void:
-	max_health = Rules.OCTOPUS_HEALTH + Rules.OCTOPUS_HEALTH_PER_FIGHTER * fighters
+	var table := Rules.OCTOPUS_HEALTH_BY_TEAM
+	var n := clampi(fighters, 1, table.size())
+	max_health = table[n - 1] + Rules.OCTOPUS_HEALTH_PER_FIGHTER * float(maxi(fighters - table.size(), 0))
 	health = max_health
 	rim = float(Rules.boss("octopus").get("radius", Rules.OCTOPUS_RIM_FALLBACK))
 	t_hp_max = Rules.OCTOPUS_TENTACLE_HEALTH * (1.0 + Rules.OCTOPUS_TENTACLE_HEALTH_PER_FIGHTER * float(maxi(fighters - 1, 0)))
@@ -603,7 +604,6 @@ func boss_step(sim: RoundSim) -> void:
 	shrink_floor(sim)
 	rim = sim.arena_radius
 	flop = move_toward(flop, 1.0 if act == Act.STUNNED else 0.0, Rules.OCTOPUS_FLOP_RATE * Rules.DT)
-	stun_cool = maxf(0.0, stun_cool - Rules.DT)
 	heave_cool = maxf(0.0, heave_cool - Rules.DT)
 	_step_travel()
 	_step_heave(sim)
@@ -638,9 +638,7 @@ func boss_step(sim: RoundSim) -> void:
 				_set_act(Act.IDLE, idle_time())
 		Act.STUNNED:
 			if done:
-				stun_cool = Rules.OCTOPUS_STUN_COOLDOWN
 				_set_act(Act.RECOVER, Rules.OCTOPUS_RECOVER_TIME)
-	_check_stun(sim)
 	_step_tee(sim)
 	_step_wave(sim)
 	_step_crabs(sim)
@@ -1477,10 +1475,7 @@ func _barrel_smash(sim: RoundSim, i: int) -> void:
 	_hurt(sim, by, dmg)
 	if is_defeated():
 		return
-	if act in [Act.IDLE, Act.PRACTICE, Act.SWING, Act.HEAVE_WINDUP, Act.INK_WINDUP, Act.INK, Act.TEE, Act.REEL,
-			Act.RECOVER, Act.DAZED, Act.GRAB_WINDUP, Act.GRAB]:
-		_interrupt()
-		_set_act(Act.DAZED, Rules.OCTOPUS_BARREL_DAZE)
+	_stun(sim, Rules.OCTOPUS_RAGE_STUN_TIME if raging else Rules.OCTOPUS_STUN_TIME, "barrel")
 
 
 ## Driven barrels: a Swing released this tick that reaches one golfs it back;
@@ -1676,6 +1671,8 @@ func _chip_smash(sim: RoundSim, i: int) -> void:
 		"x": at.x, "z": at.y, "hp": maxf(0.0, health - dmg)})
 	say(sim, "chip_returned")
 	_hurt(sim, by, dmg)
+	if not is_defeated():
+		_stun(sim, Rules.OCTOPUS_CHIP_STUN_TIME, "chip")
 
 
 # --- Tentacle grab ---------------------------------------------------------------------
@@ -1837,18 +1834,17 @@ func _start_interlude(sim: RoundSim) -> void:
 
 # --- Stunned ---------------------------------------------------------------------------
 
-## Every tentacle bare or severed at once: its head flops onto the deck.
-func _check_stun(sim: RoundSim) -> void:
-	if act in [Act.STUNNED, Act.RECOVER, Act.RAGE, Act.CLASH, Act.INTERLUDE] or stun_cool > 0.0:
+## A returned shot reaches its face: Stunned for `length` s (its head flops
+## onto the deck, every strike does full damage), unless it is Stunned
+## already, in its Interlude or its outrage (then only the damage).
+func _stun(sim: RoundSim, length: float, cause: String) -> void:
+	if act in [Act.STUNNED, Act.INTERLUDE, Act.RAGE, Act.DEFEATED]:
 		return
-	for k in TENTACLES:
-		if t_state[k] == Grip.ARMED:
-			return
 	_interrupt()
 	_end_heave(sim)
-	_set_act(Act.STUNNED, Rules.OCTOPUS_RAGE_STUN_TIME if raging else Rules.OCTOPUS_STUN_TIME)
+	_set_act(Act.STUNNED, length)
 	var h := head_point()
-	sim.events.append({"t": "octopus_stunned", "x": h.x, "z": h.y, "w": act_len})
+	sim.events.append({"t": "octopus_stunned", "x": h.x, "z": h.y, "w": act_len, "by": cause})
 
 
 # --- Heave ---------------------------------------------------------------------------

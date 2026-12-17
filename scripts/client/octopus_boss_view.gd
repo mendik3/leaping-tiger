@@ -923,6 +923,7 @@ func _play_octo(act: int) -> void:
 func _update_stars_at(head: Vector2, flop: float, act: int, delta: float) -> void:
 	var on := act == OctopusBoss.Act.STUNNED or act == OctopusBoss.Act.CLASH
 	_stars.visible = on
+	var big := 1.8 if act == OctopusBoss.Act.STUNNED else 1.0  # big and plain while Stunned
 	if not on:
 		return
 	var c := Vector3(head.x, Rules.OCTOPUS_HEAD_RADIUS * (2.2 - flop * 0.8), head.y)
@@ -931,7 +932,8 @@ func _update_stars_at(head: Vector2, flop: float, act: int, delta: float) -> voi
 	for i in _stars.get_child_count():
 		var a := _time * 3.0 + TAU * float(i) / float(_stars.get_child_count())
 		var st := _stars.get_child(i) as Node3D
-		st.position = c + Vector3(cos(a) * 1.2, 0.15 * sin(a * 2.0), sin(a) * 1.2)
+		st.position = c + Vector3(cos(a) * 1.2 * big, 0.15 * sin(a * 2.0), sin(a) * 1.2 * big)
+		st.scale = Vector3.ONE * big
 		st.rotate_y(delta * 4.0)
 
 
@@ -1425,7 +1427,10 @@ func on_event(ev: Dictionary) -> void:
 		"octopus_stunned":
 			_cue("octopus_stunned", "smash_twinkle", -4.0, 0.8)
 			_shake = maxf(_shake, 0.35)
+			_flash = 1.0
 			_puff(at, 18, 3.0)
+			if props != null:
+				props.pop("STUNNED!", at + Vector3.UP * 2.0, Color("ffe066"), 120, OctopusProps.POP_LIFT_HIGH)
 		"octopus_rage":
 			_glitch = GLITCH_TIME  # one eye flickers green, a moment (LAO-9000's hand)
 			_play("twist_gong", 0.0, 0.7)

@@ -1226,10 +1226,12 @@ const BOAR_BOT_RING_LEAD := 0.08
 # Balance; in the Back nine, tee shots. A Club clash (any Swing, or a Parry,
 # on the tentacle right as its swing lands; charged, it also Stuns) knocks
 # the club away: the tentacle is bare and can be severed (a Part) until a
-# Caddy crab brings a fresh club. All four bare or severed at once: Stunned.
-## Its health is OCTOPUS_HEALTH plus OCTOPUS_HEALTH_PER_FIGHTER for every fighter.
-const OCTOPUS_HEALTH := 100.0
-const OCTOPUS_HEALTH_PER_FIGHTER := 500.0
+# Caddy crab brings a fresh club. A returned shot in its face: Stunned.
+## Its health by team size, OCTOPUS_HEALTH_BY_TEAM[fighters - 1] (tuned on the
+## bot bench: a pair of bots coordinates far better than one); past the table,
+## OCTOPUS_HEALTH_PER_FIGHTER more for each further fighter.
+const OCTOPUS_HEALTH_BY_TEAM: Array[float] = [620.0, 1400.0, 1950.0, 2480.0]
+const OCTOPUS_HEALTH_PER_FIGHTER := 620.0
 ## The deck's rim its head and grips start on, should BOSSES["octopus"] lack a
 ## radius (it never does; RoundSim.arena_radius takes over once it fights).
 const OCTOPUS_RIM_FALLBACK := 15.0
@@ -1366,7 +1368,8 @@ const OCTOPUS_GRAB_BITE_LIFT := 0.5
 ## (OCTOPUS_CHIP_KNOCK, OCTOPUS_CHIP_DRAIN, OCTOPUS_CHIP_LIFT) until it rolls
 ## overboard or into the mast. A Swing reaching it (plus OCTOPUS_CHIP_GOLF_PAD
 ## m), or a fighter Parrying as it arrives, sends it back at its face at
-## OCTOPUS_CHIP_RETURN_SPEED for OCTOPUS_CHIP_DAMAGE (no guard). A pool of
+## OCTOPUS_CHIP_RETURN_SPEED for OCTOPUS_CHIP_DAMAGE (no guard) and a short
+## Stun (OCTOPUS_CHIP_STUN_TIME). A pool of
 ## OCTOPUS_CHIP_MAX.
 const OCTOPUS_CHIP_FIRST := 6.0
 const OCTOPUS_CHIP_EVERY := 4.5
@@ -1491,7 +1494,7 @@ const OCTOPUS_CRAB_HOME := 0.5
 ## OCTOPUS_BARREL_SIDE of the knock aside), until it rolls overboard. A
 ## fighter's Swing that reaches it (plus OCTOPUS_BARREL_GOLF_PAD m) golfs it
 ## back at its face at OCTOPUS_BARREL_RETURN_SPEED: OCTOPUS_BARREL_DAMAGE (no
-## guard) and a daze of OCTOPUS_BARREL_DAZE s, when strikes do full damage.
+## guard) and a Stun (OCTOPUS_STUN_TIME).
 ## At most OCTOPUS_BARREL_MAX at once.
 const OCTOPUS_TEE_FIRST := 3.0
 const OCTOPUS_TEE_EVERY := 5.5
@@ -1516,7 +1519,6 @@ const OCTOPUS_BARREL_SIDE := 0.5
 const OCTOPUS_BARREL_GOLF_PAD := 0.4
 const OCTOPUS_BARREL_RETURN_SPEED := 18.0
 const OCTOPUS_BARREL_DAMAGE := 55.0
-const OCTOPUS_BARREL_DAZE := 1.6
 ## Tentacle goalies: a barrel golfed back is caught by an armed tentacle
 ## (holding its club, at its grip spot, not swinging, heaving or grabbing)
 ## that covers its path: seen from its head, one whose end lies within
@@ -1608,13 +1610,14 @@ const OCTOPUS_INK_LIFT := 0.2
 ## OCTOPUS_INK_PUDDLE_DRAIN Balance a second: not a strike (no knockback, never
 ## a Smash by itself), but it drains toward one.
 const OCTOPUS_INK_PUDDLE_DRAIN := 9.0
-## Stunned (every tentacle bare or severed at once): OCTOPUS_STUN_TIME
-## (OCTOPUS_RAGE_STUN_TIME in its Rage), then it lifts its head for
-## OCTOPUS_RECOVER_TIME and cannot be Stunned so again for OCTOPUS_STUN_COOLDOWN.
-const OCTOPUS_STUN_TIME := 5.0
-const OCTOPUS_RAGE_STUN_TIME := 3.5
+## Stunned only by a returned shot reaching its face: a golfed-back barrel past
+## its goalies for OCTOPUS_STUN_TIME (OCTOPUS_RAGE_STUN_TIME in its Rage), a
+## chip shot sent back for OCTOPUS_CHIP_STUN_TIME; then it lifts its head for
+## OCTOPUS_RECOVER_TIME.
+const OCTOPUS_STUN_TIME := 3.0
+const OCTOPUS_RAGE_STUN_TIME := 2.5
+const OCTOPUS_CHIP_STUN_TIME := 1.5
 const OCTOPUS_RECOVER_TIME := 0.8
-const OCTOPUS_STUN_COOLDOWN := 5.0
 ## Rage (glossary): below OCTOPUS_RAGE_AT of its health. It is outraged for
 ## OCTOPUS_RAGE_TIME (one eye flickers green), then swings two tentacles at once.
 const OCTOPUS_RAGE_AT := 0.3

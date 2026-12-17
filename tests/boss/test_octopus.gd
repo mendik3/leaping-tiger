@@ -243,26 +243,31 @@ func test_bare_tentacle_is_severed() -> void:
 	t.done()
 
 
-func test_all_bare_stuns_it() -> void:
-	print("octopus: every tentacle bare or severed at once: Stunned, its head on the deck, full damage")
+func test_all_bare_does_not_stun_it() -> void:
+	print("octopus: every tentacle bare or severed at once no longer Stuns it (nothing Stuns it unseen)")
 	var s := octo_sim([Vector3(0, 0, 5)])
 	var o := oct(s)
-	var h0 := o.head_point()
 	o.spare_clubs = 0
 	for k in 4:
 		o.t_state[k] = OctopusBoss.Grip.BARE if k < 3 else OctopusBoss.Grip.SEVERED
-	var evs := Kit.run(s, {}, 30)
-	t.check(not Kit.of(evs, "octopus_stunned").is_empty() and o.act == OctopusBoss.Act.STUNNED, "Stunned")
-	var h := o.head_point()
-	t.check(h.length() < h0.length() - Rules.OCTOPUS_HEAD_FLOP + 0.1, "its head flops onto the deck")
-	var f: Fighter = s.fighters[1]
-	var at := h - h.normalized() * (Rules.OCTOPUS_HEAD_RADIUS + 1.0)
-	f.pos = Vector3(at.x, 0, at.y)
-	var hit := Kit.of(swing_after(s, [1], [(h - at).normalized()], 40), "boss_hit")
-	t.check(hit.size() == 1 and bool(hit[0]["stun"]) and absf(float(hit[0]["dmg"]) - Boss.strike_damage(1.0, 1.0)) < 0.01,
-		"a strike on its head does full damage")
-	Kit.run(s, {}, roundi((Rules.OCTOPUS_STUN_TIME + Rules.OCTOPUS_RECOVER_TIME) * Rules.TICK_RATE))
-	t.check(not o.is_stunned() and o.stun_cool > 0.0, "it lifts its head, and is not Stunned again at once")
+	var evs := Kit.run(s, {}, 60)
+	t.check(Kit.of(evs, "octopus_stunned").is_empty() and o.act != OctopusBoss.Act.STUNNED, "not Stunned")
+	t.done()
+
+
+func test_a_returned_chip_shot_stuns_it_briefly() -> void:
+	print("octopus: a chip shot sent back into its face Stuns it briefly")
+	var s := octo_sim([Vector3(0, 0, 5)])
+	var o := oct(s)
+	o._set_act(OctopusBoss.Act.IDLE, 5.0)
+	o.chip_state[0] = OctopusBoss.Chip.BACK
+	o.chip_pos[0] = o.head_point() - o.head_point().normalized() * (Rules.OCTOPUS_HEAD_RADIUS + 1.0)
+	o.chip_by[0] = 1
+	var evs := Kit.run(s, {}, 10)
+	t.check(Kit.of(evs, "octopus_chip_smash").size() == 1 and Kit.of(evs, "octopus_stunned").size() == 1
+		and o.act == OctopusBoss.Act.STUNNED, "the ball hits its face: Stunned")
+	Kit.run(s, {}, roundi((Rules.OCTOPUS_CHIP_STUN_TIME + Rules.OCTOPUS_RECOVER_TIME) * Rules.TICK_RATE) + 2)
+	t.check(not o.is_stunned(), "for a moment only")
 	t.done()
 
 
@@ -755,7 +760,6 @@ static func golf_one(open: bool) -> Array:
 	into_back_nine(s)
 	o._set_act(OctopusBoss.Act.IDLE, 0.0)
 	o.spare_clubs = 0
-	o.stun_cool = 99.0
 	o._start_tee(s, ids([1]))
 	var lane := o.tee_dirs[0]
 	var at := o.tee_at + lane * 7.0
@@ -799,7 +803,7 @@ func test_a_goalie_tentacle_swats_a_golfed_barrel() -> void:
 	t.check(goal.size() == 1, "an armed tentacle keeps goal (its catch shown at once)")
 	t.check(Kit.of(evs, "octopus_barrel_swat").size() == 1 and Kit.of(evs, "octopus_barrel_smash").is_empty(),
 		"it swats the barrel away: nothing reaches its face")
-	t.check(o.health >= float(r[1]) - 0.01 and o.act != OctopusBoss.Act.DAZED, "no damage, no daze")
+	t.check(o.health >= float(r[1]) - 0.01 and o.act != OctopusBoss.Act.STUNNED, "no damage, no Stun")
 	if goal.size() == 1:
 		var k := int(goal[0]["k"])
 		t.check(o.t_state[k] == OctopusBoss.Grip.ARMED, "the goalie holds its club")
@@ -812,7 +816,7 @@ func test_a_goalie_tentacle_swats_a_golfed_barrel() -> void:
 
 
 func test_a_barrel_past_bare_tentacles_hits_its_face() -> void:
-	print("octopus: with the tentacles on that side bare, a golfed-back barrel gets through: damage and a short daze (full damage)")
+	print("octopus: with the tentacles on that side bare, a golfed-back barrel gets through: damage and a Stun (full damage)")
 	var r := golf_one(true)
 	var s: RoundSim = r[0]
 	var o := oct(s)
@@ -822,7 +826,9 @@ func test_a_barrel_past_bare_tentacles_hits_its_face() -> void:
 	t.check(Kit.of(evs, "octopus_goalie").is_empty(), "no armed tentacle covers it")
 	t.check(Kit.of(evs, "octopus_barrel_smash").size() == 1 and hp - o.health >= Rules.OCTOPUS_BARREL_DAMAGE - 0.01,
 		"it hits its face (%.0f damage)" % (hp - o.health))
-	t.check(Kit.of(evs, "octopus_barrel_smash").size() == 1, "dazed then (strikes do full damage)")
+	t.check(Kit.of(evs, "octopus_stunned").size() == 1, "and it is Stunned: its head on the deck, full damage")
+	t.check(Kit.of(evs, "octopus_stunned").size() == 1 and String(Kit.of(evs, "octopus_stunned")[0]["by"]) == "barrel",
+		"Stunned by the barrel")
 	t.done()
 
 
