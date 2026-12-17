@@ -474,10 +474,12 @@ func test_rhino_carries_the_ball_on_its_horn_then_stomps_a_lob() -> void:
 	t.done()
 
 
-func test_elephant_blows_the_ball_from_beyond_the_cone() -> void:
-	var r := _sig_ball("elephant", Vector3(-8, 0, 0), Vector3(-1.5, 0, 0.4), 16)
+func test_elephant_blows_the_ball_in_its_cone() -> void:
+	var r := _sig_ball("elephant", Vector3(-5.5, 0, 0), Vector3(-1.5, 0, 0.4), 16)
 	t.check(int(r["kicks"]) >= 1 and float(r["top"]) >= Rules.GONG_TRUMPET_SPEED - 0.5,
-		"a ball %.1f m off is blown along the aim at %.1f m/s" % [6.5, r["top"]])
+		"a ball %.1f m off is blown along the aim at %.1f m/s" % [4.0, r["top"]])
+	var far := _sig_ball("elephant", Vector3(-8, 0, 0), Vector3(-1.5, 0, 0.4), 16)
+	t.check(int(far["kicks"]) == 0, "a ball 6.5 m off is out of the trumpet's reach")
 	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-8, 0, 0), Vector3(12, 0, 8)], [], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf
 	pitch.puddles.append([0.0, 0.0, 6.0, 99.0])  # x, z, radius, dries at

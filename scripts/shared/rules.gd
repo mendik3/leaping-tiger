@@ -245,9 +245,10 @@ const GONG_HORN_HEIGHT := 0.7  ## m up: carried up on the horn, in view
 const GONG_STOMP_LOB := Vector2(7.0, 15.0)
 ## Monsoon Trumpet: the blast blows a ball within GONG_TRUMPET_RANGE m and its
 ## cone along the aim, low and fast. In a rain puddle the ball rolls with
-## PUDDLE_FRICTION_MULT of its friction.
-const GONG_TRUMPET_RANGE := 8.0
-const GONG_TRUMPET_SPEED := 15.0
+## PUDDLE_FRICTION_MULT of its friction. Its reach on the ball matches the
+## blast's on fighters, so it is no long-range cannon.
+const GONG_TRUMPET_RANGE := 5.0
+const GONG_TRUMPET_SPEED := 12.0
 ## Bounce Bounce Pounce: each landing by the ball pops it up (a juggle), the
 ## last one volleys it.
 const GONG_POUNCE_POP := Vector2(2.0, 9.0)
