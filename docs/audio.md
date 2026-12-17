@@ -629,3 +629,96 @@ The Giant AI's Speech (glossary) and every Taunt, as a male counterpart of GLaDO
 | `ai_taunt_frog_1.wav` | Taunt about a frog (`AI_TAUNTS_ANIMAL`), line 1 | 3.09 s (max 3.09) | "Ping. Pong. Gone. Your words, Lily-Za." |
 | `ai_taunt_duck_1.wav` | Taunt about a duck (`AI_TAUNTS_ANIMAL`), line 1 | 3.45 s (max 3.45) | "Auntie Yaya, did YOU eat? Because you just got served." |
 | `ai_taunt_unicorn_1.wav` | Taunt about a unicorn (`AI_TAUNTS_ANIMAL`), line 1 | 3.27 s (max 3.27) | "Princess Sparkle: fan club membership revoked." |
+
+### Master Eight-Iron, the Giant Octopus
+
+A voice for the Giant Octopus is being tried out: a huge sea monster who is an impeccably polite, upper-class English gentleman and snobbish golf pro (deep, cavernous, slow, plummy received pronunciation, condescending, a faint wet gurgle). Every Taunt in `OCTOPUS_TAUNTS` (`rules.gd`) is voiced (2026-12-17, 75 takes, about $0.41). Before that the user approved two test takes (2026-12-17: a serious reading, then a jolly, playful one, which `OCTOPUS_BRIEF` now asks for). The take is gpt-audio voice **ballad** (`OCTOPUS_VOICE`, brief `OCTOPUS_BRIEF` in `make_voice.py`), then `octopus_voice`: PSOLA down 2.5 semitones (`OCTOPUS_PITCH`), formants scaled 0.88 (a bigger throat), a light sub-octave shadow under 400 Hz, a quick watery chorus wobble and a fast wandering amplitude ripple (the bubbly gurgle), dark EQ (low shelf +5 dB at 140 Hz, cut at 2.4 kHz, high cut 8.5 kHz), light saturation and compression, then a small, dry ship's hold (close planking reflections, 0.32 s decay, 7% mix, 0.35 s tail). Second pass (the user: a little less serious, a little less echo); the first pass was -4 semitones, formants 0.84 and a 0.7 s hold.
+
+Each Taunt's take is asked for with the moment it plays (`OCTOPUS_MOMENT`) and its time on screen (`len / OCTOPUS_TAUNT_CPS + OCTOPUS_TAUNT_SHOW`); a line of two words or fewer ("I SAY!", "Fore!", "Divot!") is also quoted as dialogue in the context, and `*hack*`'s asterisks are dropped from the spoken text. The clips are `assets/audio/voice/octopus_taunt_<moment>_<n>.wav`, n counted from 1 in the file's order (the sim's `octopus_taunt` event carries n from 0). They are **not wired into the client yet** (the client shows the Taunt as text). Render them all with `python3 tools/audio/make_voice.py octopus`; `build/octopus_taunts_reel.wav` (all of them in order, 0.6 s apart) was made for listening.
+
+**Timing:** the reading is unhurried and nothing is squeezed, so 42 of the 75 clips run past their Taunt's time on screen (up to 6.85 s against 3.9 s for `wiped_1`; the 0.35 s hall tail not counted). If they are wired in, either let the voice outlast the text or squeeze them with `wsola` (as LAO-9000's are).
+
+The test line is not in the game and is left out of a full render: render it by name to a folder to listen to with `--out`. (The first, serious test take was deleted; the playful one is kept, as the reference for the voice.)
+
+```sh
+python3 tools/audio/make_voice.py octopus_voice_test --out build
+```
+
+| File | Plays | Length | Notes |
+|---|---|---|---|
+| `octopus_voice_test.wav` (in `build/`) | nothing yet: a test of the voice | 4.15 s | "Come along, the clubhouse is this way." Second take (a jolly, theatrical, mock-posh reading with a playful lilt), transcript match 1.00; pitch median 176 Hz dry, 119 Hz after the chain; peak -1.0 dBFS |
+| `octopus_taunt_start_1.wav` | Taunt, moment `start`: the fight begins; he greets the fighters on his ship | 5.28 s (shown 4.20 s) | "Good afternoon. Do try to keep up. The club is the long end." |
+| `octopus_taunt_start_2.wav` | Taunt, moment `start`: the fight begins; he greets the fighters on his ship | 6.38 s (shown 4.26 s) | "Ah, the new members. Tee times are strictly observed, you know." |
+| `octopus_taunt_start_3.wav` | Taunt, moment `start`: the fight begins; he greets the fighters on his ship | 5.61 s (shown 4.22 s) | "Shall we play a round? Mind the rough, and mind your manners." |
+| `octopus_taunt_practice_1.wav` | Taunt, moment `practice`: he takes a fussy practice swing before swinging a club at them | 4.93 s (shown 3.94 s) | "Observe the follow-through. You may take notes." |
+| `octopus_taunt_practice_2.wav` | Taunt, moment `practice`: he takes a fussy practice swing before swinging a club at them | 5.95 s (shown 4.06 s) | "Head down, eyes on the ball. Not that you would know." |
+| `octopus_taunt_practice_3.wav` | Taunt, moment `practice`: he takes a fussy practice swing before swinging a club at them | 4.14 s (shown 3.76 s) | "A practice swing. Some of us practise." |
+| `octopus_taunt_blocked_1.wav` | Taunt, moment `blocked`: a fighter hits his body, which does nothing; he tells them to clash with his club instead | 3.74 s (shown 3.56 s) | "Tsk. Meet my swing, amateur." |
+| `octopus_taunt_blocked_2.wav` | Taunt, moment `blocked`: a fighter hits his body, which does nothing; he tells them to clash with his club instead | 6.09 s (shown 4.36 s) | "One does not hack at a gentleman. Clash with the club as it lands." |
+| `octopus_taunt_blocked_3.wav` | Taunt, moment `blocked`: a fighter hits his body, which does nothing; he tells them to clash with his club instead | 5.56 s (shown 4.22 s) | "Your grip is an affront to the game. Strike the club, not me." |
+| `octopus_taunt_clash_1.wav` | Taunt, moment `clash`: a fighter has just clashed with his club as it landed, knocking it aside | 1.43 s (shown 3.12 s) | "I SAY!" |
+| `octopus_taunt_clash_2.wav` | Taunt, moment `clash`: a fighter has just clashed with his club as it landed, knocking it aside | 3.76 s (shown 3.80 s) | "I say! That was very nearly a golf shot." |
+| `octopus_taunt_clash_3.wav` | Taunt, moment `clash`: a fighter has just clashed with his club as it landed, knocking it aside | 4.10 s (shown 3.76 s) | "Good heavens. Beginner's luck, surely." |
+| `octopus_taunt_sever_1.wav` | Taunt, moment `sever`: a fighter has just knocked off one of his club-holding tentacles | 4.51 s (shown 3.78 s) | "That arm was a member of long standing!" |
+| `octopus_taunt_sever_2.wav` | Taunt, moment `sever`: a fighter has just knocked off one of his club-holding tentacles | 2.61 s (shown 3.48 s) | "How frightfully uncouth." |
+| `octopus_taunt_sever_3.wav` | Taunt, moment `sever`: a fighter has just knocked off one of his club-holding tentacles | 3.03 s (shown 3.94 s) | "I shall be writing to the committee about this." |
+| `octopus_taunt_heave_1.wav` | Taunt, moment `heave`: he tilts the deck of the ship so the fighters slide | 5.23 s (shown 3.94 s) | "Mind the slope. The fairway breaks to the left." |
+| `octopus_taunt_heave_2.wav` | Taunt, moment `heave`: he tilts the deck of the ship so the fighters slide | 4.78 s (shown 3.96 s) | "A little undulation. Keeps the riff-raff honest." |
+| `octopus_taunt_heave_3.wav` | Taunt, moment `heave`: he tilts the deck of the ship so the fighters slide | 3.91 s (shown 3.78 s) | "The green is rather fast today, I find." |
+| `octopus_taunt_ink_1.wav` | Taunt, moment `ink`: he squirts a slippery pool of ink on the deck | 1.80 s (shown 3.38 s) | "Do enjoy the rough." |
+| `octopus_taunt_ink_2.wav` | Taunt, moment `ink`: he squirts a slippery pool of ink on the deck | 5.21 s (shown 3.88 s) | "Off the fairway again? How very predictable." |
+| `octopus_taunt_ink_3.wav` | Taunt, moment `ink`: he squirts a slippery pool of ink on the deck | 3.60 s (shown 3.84 s) | "A spot of rough for the high-handicappers." |
+| `octopus_taunt_crab_delivered_1.wav` | Taunt, moment `crab_delivered`: his crab caddy has just brought him a fresh golf club | 4.21 s (shown 3.78 s) | "Thank you, Jenkins. Fresh club, please." |
+| `octopus_taunt_crab_delivered_2.wav` | Taunt, moment `crab_delivered`: his crab caddy has just brought him a fresh golf club | 5.79 s (shown 3.86 s) | "Ah, my caddy. Good help is so hard to find." |
+| `octopus_taunt_crab_delivered_3.wav` | Taunt, moment `crab_delivered`: his crab caddy has just brought him a fresh golf club | 4.86 s (shown 3.86 s) | "A new club. The old one had seen your sort." |
+| `octopus_taunt_crab_overboard_1.wav` | Taunt, moment `crab_overboard`: a fighter has knocked his crab caddy off the ship | 4.29 s (shown 3.88 s) | "Jenkins! We shall dock that from your wages." |
+| `octopus_taunt_crab_overboard_2.wav` | Taunt, moment `crab_overboard`: a fighter has knocked his crab caddy off the ship | 5.49 s (shown 3.98 s) | "You struck my caddy? Have you no breeding at all?" |
+| `octopus_taunt_crab_overboard_3.wav` | Taunt, moment `crab_overboard`: a fighter has knocked his crab caddy off the ship | 3.49 s (shown 3.76 s) | "That crab was on a very modest salary." |
+| `octopus_taunt_tee_1.wav` | Taunt, moment `tee`: he tees up a golf ball and drives it at the fighters | 1.10 s (shown 3.10 s) | "Fore!" |
+| `octopus_taunt_tee_2.wav` | Taunt, moment `tee`: he tees up a golf ball and drives it at the fighters | 3.87 s (shown 3.66 s) | "Fore! Not that you would hear it." |
+| `octopus_taunt_tee_3.wav` | Taunt, moment `tee`: he tees up a golf ball and drives it at the fighters | 5.20 s (shown 3.90 s) | "Driver, please. This one is going a long way." |
+| `octopus_taunt_returned_1.wav` | Taunt, moment `returned`: a fighter has hit his own golf ball back into him | 4.68 s (shown 3.90 s) | "You played it BACK? That is not in the rules!" |
+| `octopus_taunt_returned_2.wav` | Taunt, moment `returned`: a fighter has hit his own golf ball back into him | 5.64 s (shown 4.02 s) | "One does not return a drive. It simply is not done!" |
+| `octopus_taunt_returned_3.wav` | Taunt, moment `returned`: a fighter has hit his own golf ball back into him | 3.66 s (shown 3.74 s) | "Who taught you to putt like that? Ow." |
+| `octopus_taunt_back_nine_1.wav` | Taunt, moment `back_nine`: his second half of the fight begins, harder | 4.22 s (shown 3.64 s) | "Back nine. Now we play properly." |
+| `octopus_taunt_back_nine_2.wav` | Taunt, moment `back_nine`: his second half of the fight begins, harder | 5.77 s (shown 4.06 s) | "The front nine was a courtesy. The back nine is golf." |
+| `octopus_taunt_back_nine_3.wav` | Taunt, moment `back_nine`: his second half of the fight begins, harder | 3.35 s (shown 3.82 s) | "Back nine. Fetch the good clubs, Jenkins." |
+| `octopus_taunt_rage_1.wav` | Taunt, moment `rage`: he loses his temper for the last part of the fight | 4.59 s (shown 3.60 s) | "Right. Gloves off. Monocle in." |
+| `octopus_taunt_rage_2.wav` | Taunt, moment `rage`: he loses his temper for the last part of the fight | 3.97 s (shown 3.84 s) | "That is quite ENOUGH. Out of my clubhouse!" |
+| `octopus_taunt_rage_3.wav` | Taunt, moment `rage`: he loses his temper for the last part of the fight | 3.20 s (shown 3.64 s) | "I have been EXCEEDINGLY patient!" |
+| `octopus_taunt_ringout_1.wav` | Taunt, moment `ringout`: a fighter has just been knocked off the ship into the sea | 3.33 s (shown 3.74 s) | "Out of bounds. Take a penalty stroke." |
+| `octopus_taunt_ringout_2.wav` | Taunt, moment `ringout`: a fighter has just been knocked off the ship into the sea | 3.11 s (shown 3.54 s) | "Lost ball. Do drop another." |
+| `octopus_taunt_ringout_3.wav` | Taunt, moment `ringout`: a fighter has just been knocked off the ship into the sea | 3.83 s (shown 3.72 s) | "And into the water hazard. Splendid." |
+| `octopus_taunt_pool_out_1.wav` | Taunt, moment `pool_out`: the team is down to its last chance | 5.33 s (shown 4.02 s) | "Your last ball, I believe. Make it count, for once." |
+| `octopus_taunt_pool_out_2.wav` | Taunt, moment `pool_out`: the team is down to its last chance | 2.74 s (shown 3.52 s) | "No more mulligans for you." |
+| `octopus_taunt_pool_out_3.wav` | Taunt, moment `pool_out`: the team is down to its last chance | 4.31 s (shown 3.86 s) | "Final hole. I shall be gracious in victory." |
+| `octopus_taunt_low_1.wav` | Taunt, moment `low`: he is badly hurt | 4.80 s (shown 3.80 s) | "A minor setback. I am merely warming up." |
+| `octopus_taunt_low_2.wav` | Taunt, moment `low`: he is badly hurt | 4.47 s (shown 3.68 s) | "Caddy! A towel. And a stiff drink." |
+| `octopus_taunt_low_3.wav` | Taunt, moment `low`: he is badly hurt | 4.14 s (shown 3.90 s) | "I shan't be beaten by a public-course rabble!" |
+| `octopus_taunt_defeat_1.wav` | Taunt, moment `defeat`: he is beaten and sinks into the sea | 3.83 s (shown 3.84 s) | "Well played. I shall resign my membership." |
+| `octopus_taunt_defeat_2.wav` | Taunt, moment `defeat`: he is beaten and sinks into the sea | 4.48 s (shown 3.72 s) | "Disqualified... by ruffians... glub." |
+| `octopus_taunt_defeat_3.wav` | Taunt, moment `defeat`: he is beaten and sinks into the sea | 4.50 s (shown 3.88 s) | "Do not tell the club about this. Glub, glub." |
+| `octopus_taunt_wiped_1.wav` | Taunt, moment `wiped`: he has knocked out the whole team and won | 6.85 s (shown 3.94 s) | "Game, set and... no, wrong sport. Still, I win." |
+| `octopus_taunt_wiped_2.wav` | Taunt, moment `wiped`: he has knocked out the whole team and won | 3.32 s (shown 3.80 s) | "Do come back when you have had a lesson." |
+| `octopus_taunt_wiped_3.wav` | Taunt, moment `wiped`: he has knocked out the whole team and won | 6.71 s (shown 4.00 s) | "Eighteen holes, eighteen embarrassments. Good day." |
+| `octopus_taunt_sweep_1.wav` | Taunt, moment `sweep`: with no club left, he sweeps a bare tentacle across the deck | 5.20 s (shown 3.76 s) | "No club? No matter. Mind your footing." |
+| `octopus_taunt_sweep_2.wav` | Taunt, moment `sweep`: with no club left, he sweeps a bare tentacle across the deck | 6.17 s (shown 4.04 s) | "A bare-handed drive. Terribly vulgar, but effective." |
+| `octopus_taunt_sweep_3.wav` | Taunt, moment `sweep`: with no club left, he sweeps a bare tentacle across the deck | 2.19 s (shown 3.52 s) | "Clear the fairway, please!" |
+| `octopus_taunt_slam_1.wav` | Taunt, moment `slam`: he slams a tentacle down onto the deck | 0.94 s (shown 3.12 s) | "Divot!" |
+| `octopus_taunt_slam_2.wav` | Taunt, moment `slam`: he slams a tentacle down onto the deck | 3.39 s (shown 3.68 s) | "Replace your divots, I always say." |
+| `octopus_taunt_slam_3.wav` | Taunt, moment `slam`: he slams a tentacle down onto the deck | 4.68 s (shown 3.68 s) | "A firm hand on the green. Like so." |
+| `octopus_taunt_grab_1.wav` | Taunt, moment `grab`: he grabs a fighter with a tentacle and lifts them up | 4.28 s (shown 3.78 s) | "Come here, you. A word about your grip." |
+| `octopus_taunt_grab_2.wav` | Taunt, moment `grab`: he grabs a fighter with a tentacle and lifts them up | 3.71 s (shown 3.68 s) | "Caddy wanted. The pay is dreadful." |
+| `octopus_taunt_grab_3.wav` | Taunt, moment `grab`: he grabs a fighter with a tentacle and lifts them up | 3.65 s (shown 3.80 s) | "Let me show you the clubhouse. Up close." |
+| `octopus_taunt_grab_free_1.wav` | Taunt, moment `grab_free`: a fighter has broken free of his tentacle's grab | 5.01 s (shown 3.54 s) | "Unhand my... oh, very well." |
+| `octopus_taunt_grab_free_2.wav` | Taunt, moment `grab_free`: a fighter has broken free of his tentacle's grab | 4.08 s (shown 3.80 s) | "How dare you interrupt a private lesson!" |
+| `octopus_taunt_grab_free_3.wav` | Taunt, moment `grab_free`: a fighter has broken free of his tentacle's grab | 3.51 s (shown 3.58 s) | "Ow! That was a sensitive arm." |
+| `octopus_taunt_chip_1.wav` | Taunt, moment `chip`: he chips a golf ball at a fighter hiding far away at the back | 3.28 s (shown 3.70 s) | "A little chip for the back markers." |
+| `octopus_taunt_chip_2.wav` | Taunt, moment `chip`: he chips a golf ball at a fighter hiding far away at the back | 4.44 s (shown 3.82 s) | "Hiding at the back? I can putt from here." |
+| `octopus_taunt_chip_3.wav` | Taunt, moment `chip`: he chips a golf ball at a fighter hiding far away at the back | 5.87 s (shown 3.94 s) | "Lie on the far side all you like. I never miss." |
+| `octopus_taunt_chip_returned_1.wav` | Taunt, moment `chip_returned`: a fighter has hit his chipped ball back into him | 3.85 s (shown 3.60 s) | "You putted it BACK? Barbarian!" |
+| `octopus_taunt_chip_returned_2.wav` | Taunt, moment `chip_returned`: a fighter has hit his chipped ball back into him | 5.33 s (shown 3.64 s) | "Ow. My own ball. How mortifying." |
+| `octopus_taunt_chip_returned_3.wav` | Taunt, moment `chip_returned`: a fighter has hit his chipped ball back into him | 4.35 s (shown 3.92 s) | "That is a two-stroke penalty for impertinence!" |
+| `octopus_taunt_wave_1.wav` | Taunt, moment `wave`: he sends a wave washing over the deck | 4.47 s (shown 3.62 s) | "Mind the spray. I did warn you." |
+| `octopus_taunt_wave_2.wav` | Taunt, moment `wave`: he sends a wave washing over the deck | 3.74 s (shown 3.72 s) | "The water hazard comes to you today." |
+| `octopus_taunt_wave_3.wav` | Taunt, moment `wave`: he sends a wave washing over the deck | 5.02 s (shown 3.96 s) | "A bracing sea breeze. Do stand on the high side." |

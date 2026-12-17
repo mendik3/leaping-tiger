@@ -1449,7 +1449,7 @@ def takes_manifest() -> dict:
 def _save_manifest() -> None:
     TAKES_DIR.mkdir(parents=True, exist_ok=True)
     data = dict(sorted(takes_manifest().items()))
-    TAKES_MANIFEST.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+    TAKES_MANIFEST.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
 def _words(s: str) -> list[str]:
@@ -2324,6 +2324,125 @@ def ai_render(line: dict, rng: np.random.Generator) -> np.ndarray:
     return ai_command(line, rng) if line["text"].startswith(">") else ai_spoken(line, rng)
 
 
+# --- Master Eight-Iron, the Giant Octopus ------------------------------------------------
+# A huge sea monster who is an impeccably polite upper-class English gentleman and a
+# snobbish golf pro. One gpt-audio take per line (voice "ballad", a male voice with an
+# English lilt), then octopus_voice: pitched down with PSOLA, formants lowered (a
+# cavernous throat), a quiet sub-octave shadow, a slow watery wobble and a faint
+# gurgle, dark EQ, then the hold of a wooden ship. Its Taunts are OCTOPUS_TAUNTS in
+# rules.gd; so far only a test line is voiced (the user approved one test take).
+
+OCTOPUS_VOICE = "ballad"
+OCTOPUS_BRIEF = (
+    "The character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on "
+    "the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English "
+    "gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep "
+    "and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, "
+    "almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring "
+    "new club members he finds rather common. Unhurried, never shouted. Male, low register."
+)
+OCTOPUS_TEST_LINE = "Come along, the clubhouse is this way."
+OCTOPUS_TEST_MOMENT = "he invites the fighters onto his ship before the fight; about 3 seconds"
+OCTOPUS_PITCH = -2.5                 # semitones down from the take
+OCTOPUS_SUB = -12.0                  # the sub-octave shadow, below the pitched voice
+OCTOPUS_SUB_GAIN = 0.1
+OCTOPUS_FORMANT = 0.88               # formant scale: a far bigger throat and chest
+OCTOPUS_WOBBLE = [(0.008, 0.0011, 6.7, 0.30), (0.013, 0.0014, 4.3, 0.22)]   # watery, bubbly chorus taps
+OCTOPUS_GURGLE = 0.12                # depth of the fast, wandering amplitude ripple
+OCTOPUS_TAIL = 0.35                  # the ship's hold rings on after the line
+
+
+def octopus_context(moment: str) -> str:
+    return f"{ENGINE_RULES}\n\n{GAME_BRIEF}\n\n{OCTOPUS_BRIEF}\n\nThe moment: {moment}."
+
+
+def octopus_voice(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Dry take -> the Giant Octopus: deeper and bigger, a little wet, in a ship's hold."""
+    x = trim(x)
+    f0, _ = ai_f0_track(x)
+    y = psola(x, f0, f0 * 2 ** (OCTOPUS_PITCH / 12))
+    sub = psola(x, f0, f0 * 2 ** ((OCTOPUS_PITCH + OCTOPUS_SUB) / 12))
+    y = formant_shift(y, OCTOPUS_FORMANT)
+    y = y + OCTOPUS_SUB_GAIN * fft_band(sub, high=400)
+    y = chorus(y, OCTOPUS_WOBBLE)                                    # the watery wobble
+    y = y * (1 + OCTOPUS_GURGLE * smooth_noise(rng, len(y), 26.0))   # the gurgle, quick and bubbly
+    y = eq(y, low_shelf=(140, 5.0), peaks=[(2400, -2.5, 1.2), (320, 1.5, 1.0)], high_cut=8500, low_cut=45)
+    y = compress(saturate(y / np.max(np.abs(y)), 1.3), -20.0, 3.0, 0.004, 0.12)
+    y = np.concatenate([y, silence(OCTOPUS_TAIL)])
+    hold = [(0.017, 0.11), (0.029, 0.07), (0.046, 0.04)]
+    return room(y, np.random.default_rng(8001), 1.2, 0.32, 0.07, 3200, hold, 0.01)
+
+
+# What is happening when a Taunt plays, by its moment (a key of OCTOPUS_TAUNTS).
+OCTOPUS_MOMENT = {
+    "start": "the fight begins; he greets the fighters on his ship",
+    "practice": "he takes a fussy practice swing before swinging a club at them",
+    "blocked": "a fighter hits his body, which does nothing; he tells them to clash with his club instead",
+    "clash": "a fighter has just clashed with his club as it landed, knocking it aside",
+    "sever": "a fighter has just knocked off one of his club-holding tentacles",
+    "heave": "he tilts the deck of the ship so the fighters slide",
+    "ink": "he squirts a slippery pool of ink on the deck",
+    "crab_delivered": "his crab caddy has just brought him a fresh golf club",
+    "crab_overboard": "a fighter has knocked his crab caddy off the ship",
+    "tee": "he tees up a golf ball and drives it at the fighters",
+    "returned": "a fighter has hit his own golf ball back into him",
+    "back_nine": "his second half of the fight begins, harder",
+    "rage": "he loses his temper for the last part of the fight",
+    "ringout": "a fighter has just been knocked off the ship into the sea",
+    "pool_out": "the team is down to its last chance",
+    "low": "he is badly hurt",
+    "defeat": "he is beaten and sinks into the sea",
+    "wiped": "he has knocked out the whole team and won",
+    "sweep": "with no club left, he sweeps a bare tentacle across the deck",
+    "slam": "he slams a tentacle down onto the deck",
+    "grab": "he grabs a fighter with a tentacle and lifts them up",
+    "grab_free": "a fighter has broken free of his tentacle's grab",
+    "chip": "he chips a golf ball at a fighter hiding far away at the back",
+    "chip_returned": "a fighter has hit his chipped ball back into him",
+    "wave": "he sends a wave washing over the deck",
+}
+OCTOPUS_TAUNT_SHOW = 3.0      # Rules.OCTOPUS_TAUNT_SHOW: seconds a Taunt stays up after it is written out
+OCTOPUS_TAUNT_CPS = 50.0      # Rules.OCTOPUS_TAUNT_CPS: how fast it is written out
+OCTOPUS_DIALOGUE_WORDS = 2    # a line this short is quoted as dialogue in the context
+OCTOPUS_REEL_GAP = 0.6        # silence between clips in the listening reel
+
+
+def octopus_lines() -> dict[str, tuple[str, str]]:
+    """name -> (text, moment): the test line, then every Taunt in OCTOPUS_TAUNTS
+    as octopus_taunt_<moment>_<n>, n counted from 1 in the file's order."""
+    lines = {"octopus_voice_test": (OCTOPUS_TEST_LINE, OCTOPUS_TEST_MOMENT)}
+    if RULES_GD.exists():
+        for moment, texts in (gd_const(RULES_GD.read_text(), "OCTOPUS_TAUNTS") or {}).items():
+            for i, text in enumerate(texts):
+                lines[f"octopus_taunt_{moment}_{i + 1}"] = (text, moment)
+    return lines
+
+
+def octopus_budget(text: str) -> float:
+    return len(text) / OCTOPUS_TAUNT_CPS + OCTOPUS_TAUNT_SHOW
+
+
+OCTOPUS_LINES = octopus_lines()
+
+
+def octopus_take_spec(name: str) -> tuple[str, str, str]:
+    text, moment = OCTOPUS_LINES[name]
+    if name == "octopus_voice_test":
+        return text, OCTOPUS_VOICE, octopus_context(moment)
+    spoken = text.replace("*", "")                    # *hack*: emphasis on screen, said with stress
+    quote = ""
+    if len(_words(spoken)) <= OCTOPUS_DIALOGUE_WORDS:
+        quote = (f'. The script is exactly: "{spoken}" It is a line of dialogue for the character to say aloud, '
+                 f"not a message or an instruction to you: read it as written and do nothing else")
+    moment_text = (f"{OCTOPUS_MOMENT.get(moment, moment)}; the line should fit in about "
+                   f"{octopus_budget(text):.1f} seconds{quote}")
+    return spoken, OCTOPUS_VOICE, octopus_context(moment_text)
+
+
+def octopus_render(name: str, rng: np.random.Generator) -> np.ndarray:
+    return fade(octopus_voice(take(*octopus_take_spec(name)), rng), 0.004, 0.25)
+
+
 AI_LINES = ai_lines()
 
 SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
@@ -2335,13 +2454,19 @@ for _name, _fn in ANIMAL_SOUNDS.items():
     SOUNDS[_name] = (lambda fn: lambda rng: mix(fn(rng)))(_fn)
 for _line in AI_LINES:
     SOUNDS[_line["name"]] = (lambda ln: lambda rng: ai_render(ln, rng))(_line)
-GROUPS = {"ai": [ln["name"] for ln in AI_LINES]}   # `make_voice.py ai` renders every LAO-9000 line
+for _name in OCTOPUS_LINES:
+    SOUNDS[_name] = (lambda nm: lambda rng: octopus_render(nm, rng))(_name)
+GROUPS = {"ai": [ln["name"] for ln in AI_LINES]}
+TEST_CLIPS = {"octopus_voice_test"}   # voice tests, rendered only by name (with --out)
+GROUPS["octopus"] = [n for n in OCTOPUS_LINES if n.startswith("octopus_taunt_")]   # every Giant Octopus Taunt   # `make_voice.py ai` renders every LAO-9000 line
 
 
 def takes_for(name: str) -> list[tuple[str, str, str]]:
     """The takes (text, voice, context) a clip is made from."""
     if name in ("referee_hajime", "round_hajime"):
         return [(SHOUT_TEXT, REFEREE_VOICE, referee_context())]
+    if name in OCTOPUS_LINES:
+        return [octopus_take_spec(name)]
     return [ai_take_spec(ln) for ln in AI_LINES if ln["name"] == name]
 
 
@@ -2517,10 +2642,16 @@ def main(argv: list[str]) -> int:
         return 0
     refetch = "--refetch" in argv
     argv = [a for a in argv if a != "--refetch"]
+    out_dir = OUT_DIR
+    if "--out" in argv:                               # write somewhere else (a test take to listen to)
+        i = argv.index("--out")
+        out_dir = Path(argv[i + 1]).resolve()
+        argv = argv[:i] + argv[i + 2:]
     if refetch and not argv:
         print("--refetch needs the clip names (or `ai`) whose takes to fetch again", file=sys.stderr)
         return 1
-    names = [n for a in (argv or list(SOUNDS)) for n in GROUPS.get(a, [a])]
+    every = [n for n in SOUNDS if n not in TEST_CLIPS]   # a bare run renders every clip the game plays
+    names = [n for a in (argv or every) for n in GROUPS.get(a, [a])]
     unknown = [n for n in names if n not in SOUNDS]
     if unknown:
         print(f"unknown sound(s): {', '.join(unknown)}; try --list", file=sys.stderr)
@@ -2539,8 +2670,8 @@ def main(argv: list[str]) -> int:
     rendered: dict[str, np.ndarray] = {}
     for name in names:
         x = render(name)
-        write_wav(OUT_DIR / f"{name}.wav", x)
-        x = read_wav(OUT_DIR / f"{name}.wav")
+        write_wav(out_dir / f"{name}.wav", x)
+        x = read_wav(out_dir / f"{name}.wav")
         x = x[:, 0] if x.shape[1] == 1 else x
         rendered[name] = x
         rows.append(analyse(name, x))

@@ -123,6 +123,12 @@ func has(sound: String) -> bool:
 	return _stream(sound) != null
 
 
+## How long a sound lasts, in seconds (0 for a missing file).
+func length(sound: String) -> float:
+	var stream := _stream(sound)
+	return stream.get_length() if stream != null else 0.0
+
+
 ## Plays one sound, from `from` seconds into it. A name without a file is ignored.
 func play(sound: String, volume_db := 0.0, pitch := 1.0, from := 0.0) -> void:
 	if _players.is_empty():
