@@ -3,7 +3,7 @@ extends PanelContainer
 ## One fighter on the select screen: its emblem (the animal's spirit, a
 ## paper-cut over a splash of its own colour, from assets/icons/spirits/, as in
 ## 0.2), or where there is none its portrait (assets/art/portraits/, AI-made
-## from the game's own render of it, ADR 0018), cut round, a
+## from the game's own render of it), cut round, a
 ## badge for its Signature, dots in the colours of the players who picked it,
 ## its name (its title, wrapped onto two lines and shrunk to fit, so every card
 ## keeps the same width) and, under it, the animal and its archetype. Client only. Emits `chosen` when clicked

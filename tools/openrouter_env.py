@@ -1,4 +1,4 @@
-"""The OpenRouter key for Leaping Tiger's generator scripts (ADR 0017, ADR 0018).
+"""The OpenRouter key for Leaping Tiger's generator scripts (ADR 0017).
 
 Every script that calls OpenRouter (tools/audio/make_voice.py, tools/art/make_images.py,
 tools/art/make_concepts.py) gets its key here, from the first of these that has one:

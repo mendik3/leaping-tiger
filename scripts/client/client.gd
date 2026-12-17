@@ -50,6 +50,9 @@ const BOSS_CAMERA_DRIFT := 0.35
 const AI_CHEER_AT := 2.8
 ## How far behind the Giant AI's face the boss camera also frames (m).
 const AI_CAMERA_WALL_BIAS := 5.0
+## How far behind the Giant Octopus's head the boss camera also frames (m),
+## so its tall mantle and face stay below the top of the screen and its HUD.
+const OCTOPUS_CAMERA_BIAS := 7.0
 const BOSS_CAMERA_MARGIN := 3.5
 
 ## Gongball's broadcast camera: from GONG_CAMERA_POS's direction, as near as
@@ -178,9 +181,20 @@ var _boss_view: BossView = null
 var _boss_hud: BossHud
 ## The Giant AI's opening speech, a terminal on the HUD during its countdown.
 var _ai_speech: AiSpeech
+## Boss Rush's ladder: the between-rungs screen (ADR 0021).
+var _ladder_screen: LadderScreen
 var _ai_taunt: AiTaunt  ## the Giant AI's Taunts, typed on the HUD
-## Boss Rush: the Boss picker in the Room (Rules.BOSS_ORDER), shown in Boss Rush.
+var _octo_taunt: OctopusTaunt  ## the Giant Octopus's Taunts, written on a scorecard
+var _octo_prompt: OctopusPrompt  ## its lesson swing's "CLASH IT!"
+## Seconds of slow motion left (a Club clash), and how slow.
+var _slowmo: float = 0.0
+const CLASH_SLOWMO := 0.45
+const CLASH_SLOWMO_SCALE := 0.35
+## Boss Rush: the Boss picker in the Room, shown in Boss Rush: the ladder
+## first, then each Boss of Rules.BOSS_ORDER alone, for practice.
 var _boss_picker: OptionButton
+## Boss Rush's ladder: the rung to start the run at, shown for the ladder.
+var _rung_picker: OptionButton
 ## Boss Rush: where the camera frames the fight (centre on the floor, and how
 ## far out, 1 = the usual arena camera), eased.
 var _boss_cam_at := Vector3.ZERO
@@ -706,8 +720,11 @@ func _on_snapshot(data: Dictionary) -> void:
 	# the Arena's track (the Giant AI's own per phase), crossfading to its Sudden
 	# death loop if it has one; a Boss's Rage uses the same loop.
 	var boss: Array = data.get("boss", [])
-	var raging := boss.size() > 17 and String(boss[0]) == "boar" and bool(boss[17])
-	_music.arena(_music.track_for(String(Rules.boss_of_arena(arena_id).get("music", arena_id)), data),
+	var raging := boss.size() > 17 and String(boss[0]) in ["boar", "octopus"] and bool(boss[17])
+	var track := String(Rules.boss_of_arena(arena_id).get("music", arena_id))
+	if not _music.has_track(track):
+		track = String(Rules.boss_of_arena(arena_id).get("music_fallback", track))  # its own track not made yet
+	_music.arena(_music.track_for(track, data),
 		bool(data.get("sd", false)) or raging)
 	_hazard.apply_array(data.get("hz", []))
 	_hazard.apply_puddles(data.get("pd", PackedFloat32Array()))  # rain puddles: the own prediction slides too
@@ -730,6 +747,12 @@ func _on_snapshot(data: Dictionary) -> void:
 			_queue_boss_shot(String(ev["t"]))
 			if String(ev["t"]) == "ai_shutdown":
 				_queue_boss_shot("ai_shutdown_late")
+			if String(ev["t"]) == "octopus_practice" and bool(ev.get("lesson", false)):
+				# The lesson swing: its prompt and timing ring as the ring turns gold.
+				_boss_shots.append([_match_time + float(ev.get("w", 1.0)) - 0.12, "octopus_lesson_%d" % _boss_shot_tags.get("octopus_lesson", 0)])
+				_boss_shot_tags["octopus_lesson"] = int(_boss_shot_tags.get("octopus_lesson", 0)) + 1
+			if String(ev["t"]) == "octopus_ink":
+				_queue_boss_shot("octopus_ink_pool")
 			if String(ev["t"]) == "ai_telegraph" and int(ev.get("p", 0)) in [AiBoss.Pattern.UNDO, AiBoss.Pattern.ADS]:
 				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 			if String(ev["t"]) in ["ai_sweep", "ai_fire"] and int(ev.get("p", 0)) in [AiBoss.Pattern.WALL, AiBoss.Pattern.LOCK,
@@ -761,6 +784,23 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sig_fx.music_note_stop(int(ev["id"]))
 		"ai_taunt":
 			_ai_taunt.say(String(ev["m"]), int(ev["n"]), String(ev.get("a", "")), int(ev.get("pool", 0)))
+		"octopus_taunt":
+			_octo_taunt.say(String(ev["m"]), int(ev["n"]), "", 0)
+		"octopus_clash":
+			# Clash juice: a beat of hit-stop, then slow motion, a white flash
+			# and a hard shake (the monocle pops off in OctopusBossView).
+			var big := bool(ev.get("big", true))
+			_hitstop = maxf(_hitstop, 0.12 if big else 0.07)
+			_slowmo = maxf(_slowmo, CLASH_SLOWMO if big else CLASH_SLOWMO * 0.5)
+			_flash = maxf(_flash, 1.0 if big else 0.6)
+			_shake = maxf(_shake, 0.5 if big else 0.3)
+		"octopus_barrel_smash":
+			_hitstop = maxf(_hitstop, 0.08)
+			_flash = maxf(_flash, 0.5)
+		"octopus_back_nine":
+			_boss_floor_at = LookTime.now()
+			_boss_banner = ["THE BACK NINE", "九"]
+			_music.duck(3.0, -4.0)  # its stinger plays over the music (docs/audio.md)
 		"fight":
 			# The gong and the referee's "Hajime!" (begin).
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start")
@@ -774,13 +814,17 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			var raged_just_now := String(_boss_banner[1]) == "怒" and LookTime.now() - _boss_floor_at < BOSS_FLOOR_BANNER
 			if not raged_just_now:  # the Rage's banner stays up
 				_boss_floor_at = LookTime.now()
-				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" else ["THE RIM CRUMBLES", "崩"]
+				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" \
+					else (["PLANKS BREAK AWAY", "崩"] if _boss_kind(data) == "octopus" else ["THE RIM CRUMBLES", "崩"])
 			_sfx.play("sudden_death")
 			_shake = maxf(_shake, 0.35)
 		"boar_rage":
 			_boss_floor_at = LookTime.now()
 			_boss_banner = ["OLD BRISTLE IS ENRAGED", "怒"]
-		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit":
+		"octopus_rage":
+			_boss_floor_at = LookTime.now()
+			_boss_banner = ["MASTER EIGHT-IRON IS OUTRAGED", "怒"]
+		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit", "octopus_hit":
 			if bool(ev.get("smash", false)):
 				_smash_fx(int(ev["id"]), data)
 		"win":
@@ -1606,6 +1650,10 @@ func _process(delta: float) -> void:
 	if _hitstop > 0.0:
 		_hitstop -= delta
 		anim_delta = 0.0
+	elif _slowmo > 0.0:
+		_slowmo -= delta
+		if GameSettings.current().hitstop_on():
+			anim_delta *= CLASH_SLOWMO_SCALE
 	_render_tick += anim_delta * Rules.TICK_RATE
 	if absf(_render_tick - target) > 10.0:
 		_render_tick = target
@@ -1630,15 +1678,16 @@ func _process(delta: float) -> void:
 	if _arena_view != null:
 		_arena_view.update_view(_hazard, lerpf(float(a["ft"]), float(b["ft"]), t), radius, delta)
 		_shake = maxf(_shake, _arena_view.take_shake())
-	if _boss_view is AiBossView:
+	if _boss_view != null and _boss_view.has_method("set_fighters"):
 		var at := {}
 		for id: int in _views:
 			var v := _views[id] as Node3D
 			if v.visible:
 				at[id] = v.position
-		(_boss_view as AiBossView).set_fighters(at)
+		_boss_view.call("set_fighters", at)
 	if _boss_view != null:
 		_boss_view.floor_radius = radius
+		_boss_view.hazard = _hazard
 		_boss_view.update_view(a.get("boss", []), b.get("boss", []), t, delta)
 		_shake = maxf(_shake, _boss_view.take_shake())
 
@@ -1848,7 +1897,10 @@ func _frame_boss_fight() -> void:
 		if v.visible:
 			pts.append(Vector2(v.position.x, v.position.z))
 	var boss: Array = latest.get("boss", [])
-	if boss.size() >= 9:
+	if boss.size() >= 11 and String(boss[0]) == "octopus":
+		pts.append(Vector2(float(boss[9]), float(boss[10])))  # its head (pos is only where it was last struck)
+		pts.append(Vector2(float(boss[9]), float(boss[10])) + Vector2(0.0, -OCTOPUS_CAMERA_BIAS))  # and its tall mantle
+	elif boss.size() >= 9:
 		pts.append(Vector2(float(boss[1]), float(boss[2])))
 	if boss.size() >= 9 and String(boss[0]) == "ai":
 		# Its screen wall towers: frame a point behind its face too, so its eyes show.
@@ -2405,7 +2457,15 @@ func _queue_boss_shot(kind: String) -> void:
 		"ai_big_%d" % AiBoss.Pattern.ADS: [1.0, 2], "ai_part_break": [0.3, 3], "ai_power_out": [0.8, 2],
 		"ai_ads": [0.6, 3], "ai_ctrl_z": [0.05, 2], "ai_desperation": [1.5, 2], "ai_tiles": [1.4, 2],
 		"ai_tile_gone": [0.5, 2], "ai_firewall": [0.6, 2], "ai_unplug": [0.2, 3], "ai_channel": [0.8, 3],
-		"ai_shutdown": [1.6, 1], "ai_shutdown_late": [3.6, 1], "ai_restore": [0.6, 1]}
+		"ai_shutdown": [1.6, 1], "ai_shutdown_late": [3.6, 1], "ai_restore": [0.6, 1],
+		"octopus_practice": [0.7, 4], "octopus_swing": [0.12, 3], "octopus_clash": [0.3, 3], "octopus_heave": [0.6, 2],
+		"octopus_heave_pull": [1.5, 2], "octopus_ink": [0.4, 2], "octopus_stunned": [0.8, 2], "octopus_rage": [0.3, 1],
+		"octopus_tink": [0.25, 2], "octopus_crab_out": [1.6, 3], "octopus_crab_hit": [0.2, 2], "octopus_tee_up": [0.8, 2],
+		"octopus_fore": [0.35, 2], "octopus_barrel_returned": [0.25, 2], "octopus_back_nine": [1.0, 2],
+		"octopus_taunt": [1.0, 4], "octopus_lesson": [0.0, 2], "octopus_ink_pool": [1.5, 2],
+		"octopus_sweep_windup": [0.9, 2], "octopus_slam_windup": [0.8, 2], "octopus_grab_windup": [0.7, 2], "octopus_grab": [0.6, 2],
+		"octopus_chip_aim": [0.4, 2], "octopus_wave_warn": [0.6, 2], "octopus_ink_spit": [0.5, 3], "octopus_goalie": [0.12, 2],
+		"octopus_barrel_swat": [0.1, 2]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))
@@ -4466,6 +4526,8 @@ func _clear_views() -> void:
 		_boss_view = null
 	if _ai_taunt != null:
 		_ai_taunt.clear()
+	if _octo_taunt != null:
+		_octo_taunt.clear()
 	if _sfx != null:
 		_sfx.stop_voice_lines()
 	if _projectile_fx != null:
@@ -4610,8 +4672,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Esc (or Start) in a match opens the match menu; it closes itself.
-	if _screen == "match" and not _pause.visible and not _settings_menu.visible \
+	# Esc (or Start) in a match opens the match menu; it closes itself. Never for
+	# a --bot (a stray key on its window would cover its --screenshot frames).
+	if _screen == "match" and not _pause.visible and not _settings_menu.visible and not is_bot \
 			and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		MenuKit.click()
@@ -4784,6 +4847,7 @@ func _build_ui() -> void:
 	format.add_theme_constant_override("separation", 6)
 	format.add_child(_mode_picker)
 	format.add_child(_boss_picker)
+	format.add_child(_rung_picker)
 	format.add_child(_stock_picker)
 	lbox.add_child(format)
 	_arena_select = ArenaPicker.new()
@@ -4849,9 +4913,16 @@ func _build_ui() -> void:
 	_ai_speech = AiSpeech.new()
 	_ai_speech.sfx = _sfx
 	_hud.add_child(_ai_speech)
+	_ladder_screen = LadderScreen.new()
+	_hud.add_child(_ladder_screen)
 	_ai_taunt = AiTaunt.new()
 	_ai_taunt.sfx = _sfx
 	_hud.add_child(_ai_taunt)
+	_octo_taunt = OctopusTaunt.new()
+	_octo_taunt.sfx = _sfx
+	_hud.add_child(_octo_taunt)
+	_octo_prompt = OctopusPrompt.new()
+	_hud.add_child(_octo_prompt)
 	_banner = RoundBanner.new()
 	_hud.add_child(_banner)
 	_charge_bar = ProgressBar.new()
@@ -4981,6 +5052,7 @@ func _update_hud() -> void:
 	var golf := bool(latest.get("golf", false))
 	var boss: Array = latest.get("boss", [])
 	_boss_hud.set_state(boss, int(latest.get("pool", 0)))
+	_octo_prompt.set_state(boss)
 	if _boss_hud.visible:
 		var gauges_end := 0.0
 		for g: BalanceGauge in _balance_bars.values():
@@ -5019,6 +5091,16 @@ func _update_hud() -> void:
 		bool(latest["sd"]), twist, battle_golf)
 	if ph != RoundSim.Phase.COUNTDOWN and _ai_speech.visible:
 		_ai_speech.finish()
+	# Boss Rush's ladder: [the rung fought, the run's first rung], and between rungs its screen.
+	var lad: Array = latest.get("lad", [])
+	var brk: Array = latest.get("brk", [])
+	var boss_title := "BOSS RUSH"
+	if lad.size() >= 2:
+		boss_title = "BOSS %d OF %d" % [int(lad[0]) + 1, Rules.BOSS_ORDER.size()]
+	if brk.size() >= 4 and float(brk[0]) >= 0.0:
+		_ladder_screen.show_break(int(lad[0]), int(lad[1]), brk)
+	else:
+		_ladder_screen.visible = false
 	match ph:
 		RoundSim.Phase.COUNTDOWN when bool(latest.get("pr", false)):
 			_banner.show_round("TRAINING", "练", "Nobody wins: whoever is rung out stands again", ceili(Rules.COUNTDOWN - pt))
@@ -5033,10 +5115,13 @@ func _update_hud() -> void:
 					_queue_boss_shot("speech_shot")
 			else:
 				_ai_speech.visible = false
-				_banner.show_round("BOSS RUSH", "机", "Slip through its gaps, Parry the shot locked on you, strike when it overheats!",
+				_banner.show_round(boss_title, "机", "Slip through its gaps, Parry the shot locked on you, strike when it overheats!",
 					ceili(cd - pt))
+		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "octopus":
+			_banner.show_round(boss_title, "章", "Clash its club just as it lands, sever the bare tentacles, strike while it is stunned!",
+				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty():
-			_banner.show_round("BOSS RUSH", "猪", "Bait its charge into a stump, then strike while it is stunned!",
+			_banner.show_round(boss_title, "猪", "Bait its charge into a stump, then strike while it is stunned!",
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when golf:
 			_banner.show_round("GONGBALL", "锣", "Ring the other team's gong. Most gongs in %d minutes wins." \
@@ -5078,9 +5163,17 @@ func _update_hud() -> void:
 				result = "tie for first"
 			_banner.show_result(" & ".join(names) if not names.is_empty() else _tag_name(hole_winner), UiStyle.GOLD_LIGHT,
 				result, "胜", not winners.is_empty(), _course_totals(course))
+		RoundSim.Phase.OVER when not boss.is_empty() and brk.size() >= 4 and float(brk[0]) >= 0.0:
+			_banner.clear()  # the between-rungs screen says it all
 		RoundSim.Phase.OVER when not boss.is_empty():
 			var boss_name := String(Rules.boss(String(boss[0])).get("short", "Boss"))
-			if int(latest["w"]) != RoundSim.NO_WINNER:
+			if brk.size() >= 4:
+				_banner.show_result("The %s" % boss_name, UiStyle.GOLD_LIGHT, "is defeated!", "胜", false,
+					"On up the ladder")
+			elif int(latest["w"]) != RoundSim.NO_WINNER and lad.size() >= 2:
+				_banner.show_result("The ladder", UiStyle.GOLD_LIGHT, "is climbed!", "冠", true,
+					"Every Boss is defeated" if int(lad[1]) == 0 else "From rung %d to the top" % (int(lad[1]) + 1))
+			elif int(latest["w"]) != RoundSim.NO_WINNER:
 				_banner.show_result("The %s" % boss_name, UiStyle.GOLD_LIGHT, "is defeated!", "胜", true,
 					"The whole team wins")
 			else:
@@ -5521,13 +5614,22 @@ func _build_room_extras(parent: Control) -> void:
 		Net.set_mode(Rules.MATCH_MODES[index]))
 	_style_small_quiet(_mode_picker)
 	_boss_picker = OptionButton.new()
-	_boss_picker.tooltip_text = "The Boss to take on"
+	_boss_picker.tooltip_text = "The ladder of every Boss, or one Boss alone to practise"
+	_boss_picker.add_item("Ladder")
 	for b: String in Rules.BOSS_ORDER:
 		_boss_picker.add_item(String(Rules.boss(b)["short"]))
 	_boss_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.set_boss(Rules.BOSS_ORDER[index]))
+		Net.set_boss(Rules.BOSS_LADDER if index == 0 else Rules.BOSS_ORDER[index - 1]))
 	_style_small_quiet(_boss_picker)
+	_rung_picker = OptionButton.new()
+	_rung_picker.tooltip_text = "The Boss the ladder starts at"
+	for i in Rules.BOSS_ORDER.size():
+		_rung_picker.add_item("From %d: %s" % [i + 1, String(Rules.boss(Rules.BOSS_ORDER[i])["short"])])
+	_rung_picker.item_selected.connect(func(index: int) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_rung(index))
+	_style_small_quiet(_rung_picker)
 	_stock_picker = OptionButton.new()
 	_stock_picker.tooltip_text = "Stocks each fighter starts with every Round"
 	for count in range(Rules.MIN_STOCKS, Rules.MAX_STOCKS + 1):
@@ -5573,7 +5675,10 @@ func _refresh_room_buttons() -> void:
 	_mode_picker.visible = not training
 	_stock_picker.visible = not training and not golf and not boss
 	_boss_picker.visible = not training and boss
-	_boss_picker.select(maxi(0, Rules.BOSS_ORDER.find(String(room.get("boss", Rules.BOSS_ORDER[0])))))
+	var boss_choice := Rules.clean_boss(String(room.get("boss", Rules.BOSS_LADDER)))
+	_boss_picker.select(Rules.BOSS_ORDER.find(boss_choice) + 1)  # 0: the ladder
+	_rung_picker.visible = _boss_picker.visible and boss_choice == Rules.BOSS_LADDER
+	_rung_picker.select(Rules.clean_rung(int(room.get("rung", 0))))
 	_twists_check.visible = not training and not golf and not boss
 	_arena_select.visible = not golf and not boss
 	_dummy_button.visible = training
@@ -5597,6 +5702,9 @@ func _apply_room_opts() -> void:
 	# --boss B: Boss Rush's Boss (Rules.BOSSES).
 	if opts.has("boss"):
 		Net.set_boss(String(opts["boss"]))
+	# --rung N: the ladder's starting rung (1 for the first Boss).
+	if opts.has("rung"):
+		Net.set_rung(int(opts["rung"]) - 1)
 	for i in int(opts.get("add-bots", 0)):
 		Net.add_bot()
 	if opts.has("teams"):

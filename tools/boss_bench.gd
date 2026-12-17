@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/boss_bench.gd
 const ANIMALS: Array[String] = ["tiger", "panda", "crane", "rabbit"]
 func _init() -> void:
-	for boss_id: String in ["boar", "ai"]:
+	for boss_id: String in (OS.get_environment("BOSSES").split(",") if OS.get_environment("BOSSES") != "" else PackedStringArray(Rules.BOSS_ORDER)):
 		for team: int in [2, 4]:
 			var wins := 0
 			var lines: Array[String] = []
@@ -31,7 +31,7 @@ func _init() -> void:
 						var t := String(e["t"])
 						if t == "ringout":
 							ringouts += 1
-						elif (t == "boar_hit" or t == "ai_shot_hit" or t == "ai_sweep_hit") and bool(e.get("smash", false)):
+						elif t in ["boar_hit", "ai_shot_hit", "ai_sweep_hit", "octopus_hit"] and bool(e.get("smash", false)):
 							smashes += 1
 					if m.finished:
 						break

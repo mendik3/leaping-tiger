@@ -20,12 +20,31 @@ var gong_golf: bool = false
 var golf_fu: bool = false
 var course_scores: Dictionary = {}
 var course_winners: Array[int] = []
-## Boss Rush (ADR 0014): the Boss fought (Rules.BOSSES), "" otherwise. Every
-## fighter is on one team; the Match is one Round, won by defeating the Boss
-## and lost when the team Stock pool runs out.
+## Boss Rush (ADR 0014): the Boss fought this Round (Rules.BOSSES), ""
+## otherwise. Every fighter is on one team; a Round is won by defeating the
+## Boss and lost when the team Stock pool runs out.
 var boss_id: String = ""
-## "won" or "lost" once a Boss Rush is over, "" before.
+## "won" or "lost" once a Boss Rush is over, "" before (and between rungs).
 var boss_result: String = ""
+## Boss Rush's ladder (ADR 0021): the Match climbs Rules.BOSS_ORDER from
+## first_rung, one Round a rung. A won rung goes on to the next Boss, a lost
+## one ends the Match, and beating the last Boss wins it. False for a single
+## Boss (practice), whose Match is its one Round.
+var ladder: bool = false
+var first_rung: int = 0
+## The rung being fought: boss_id's index in Rules.BOSS_ORDER.
+var rung: int = 0
+## The team Stock pool each rung's Round starts with: Rules.BOSS_TEAM_STOCKS
+## for the first, then what the last rung left plus
+## Rules.BOSS_LADDER_WIN_STOCKS.
+var team_pool: int = Rules.BOSS_TEAM_STOCKS
+## Between rungs: the human players who pressed Swing or Parry to go on (id
+## -> true). Once every one has, the next rung starts.
+var break_votes: Dictionary = {}
+## Between rungs: the human players seen with Swing and Parry up since the
+## screen came up (id -> true); only a press after that votes, so a Swing
+## held from the fight never skips the screen (RoundSim.press_votes).
+var break_ready: Dictionary = {}
 ## Training (ADR 0012): its one Round never ends (RoundSim.practice), so
 ## neither does the Match until its players leave; no Twists.
 var practice: bool = false
@@ -51,14 +70,21 @@ var _last_arena: String = ""
 
 ## entries: [{"id", "animal", "team"?}, ...]; seed: from the host.
 ## practice: a training Match (no Twists, a Round that never ends).
-## boss: a Boss Rush against this Boss (Rules.BOSSES); stocks is then ignored
-## for the team Stock pool, Rules.BOSS_TEAM_STOCKS.
+## boss: a Boss Rush against this Boss (Rules.BOSSES), or up the ladder from
+## rung `start_rung` with Rules.BOSS_LADDER; stocks is then ignored for the
+## team Stock pool, Rules.BOSS_TEAM_STOCKS.
 func setup(entries: Array, choice: String, twists: bool, teams: bool, seed_value: int, practice_on := false,
-		stocks := 1, gong := false, course := false, boss := "") -> void:
+		stocks := 1, gong := false, course := false, boss := "", start_rung := 0) -> void:
 	practice = practice_on
 	gong_golf = gong and not practice
 	golf_fu = course and not practice
+	ladder = boss == Rules.BOSS_LADDER and not practice and not gong_golf and not golf_fu
+	first_rung = Rules.clean_rung(start_rung) if ladder else 0
+	if ladder:
+		boss = Rules.BOSS_ORDER[first_rung]
 	boss_id = boss if Rules.BOSSES.has(boss) and not practice and not gong_golf and not golf_fu else ""
+	rung = maxi(0, Rules.BOSS_ORDER.find(boss_id))
+	team_pool = Rules.BOSS_TEAM_STOCKS
 	teams_on = (teams or gong_golf) and boss_id == ""
 	roster.clear()
 	for e: Dictionary in entries:
@@ -114,13 +140,47 @@ func step(inputs: Dictionary) -> void:
 	if not was_over:
 		_on_round_over()
 	over_time += Rules.DT
-	var last_round := match_winner != NO_ONE or boss_id != ""  # a Boss Rush is one Round
+	if _between_rungs():
+		_break_step(inputs)
+		return
+	var last_round := match_winner != NO_ONE or boss_id != ""  # a single Boss, or the ladder's end
 	var wait := Rules.MATCH_OVER_TIME if last_round else Rules.ROUND_OVER_TIME
 	if over_time >= wait - 0.0001:
 		if last_round:
 			_end(false)
 		else:
 			_start_round()
+
+
+## Whether a ladder rung was won with another to come: its result, then the
+## between-rungs screen, then the next rung.
+func _between_rungs() -> bool:
+	return ladder and boss_result == "" and sim.phase == RoundSim.Phase.OVER
+
+
+## Once a tick between rungs: the won rung's result shows for
+## Rules.ROUND_OVER_TIME, then the between-rungs screen until every human
+## player has pressed Swing or Parry (as for the Giant AI's speech), or for
+## Rules.BOSS_LADDER_BREAK_TIME; then the next rung starts.
+func _break_step(inputs: Dictionary) -> void:
+	if over_time < Rules.ROUND_OVER_TIME - 0.0001:
+		return
+	for id: int in sim.press_votes(inputs, break_votes, break_ready):
+		events.append({"t": "ladder_vote", "id": id})
+	var n := sim.humans()
+	var all_in := n > 0 and sim.votes_in(break_votes) >= n
+	if all_in or over_time >= Rules.ROUND_OVER_TIME + Rules.BOSS_LADDER_BREAK_TIME - 0.0001:
+		rung += 1
+		boss_id = Rules.BOSS_ORDER[rung]
+		break_votes.clear()
+		break_ready.clear()
+		_start_round()
+
+
+## Seconds of the between-rungs screen so far (below 0 while the won rung's
+## result still shows).
+func break_time() -> float:
+	return over_time - Rules.ROUND_OVER_TIME
 
 
 ## Whether enough players are left to play on (Room's old rule: at least
@@ -145,6 +205,8 @@ func _end(abandoned: bool) -> void:
 	var ev := {"t": "match_over", "w": match_winner, "team": match_team, "abandoned": abandoned}
 	if boss_id != "":
 		ev["boss"] = boss_result
+	if ladder:
+		ev["rung"] = rung
 	events.append(ev)
 
 
@@ -170,7 +232,7 @@ func _start_round() -> void:
 		entries = by_team
 	sim = RoundSim.new()
 	if boss_id != "":
-		sim.setup(entries, "", Rules.BOSS_TEAM_STOCKS, boss_id)
+		sim.setup(entries, "", team_pool, boss_id)
 	else:
 		sim.setup(entries, _pick_arena(), stock_count if not practice and not gong_golf and not golf_fu else 0)
 	sim.practice = practice
@@ -178,7 +240,12 @@ func _start_round() -> void:
 	sim.twists.seed_with(_rng.randi())
 	if sim.boss != null:
 		sim.boss.seed_with(_rng.randi())
-	events.append({"t": "round_start", "rn": round_number, "a": sim.hazard.arena_id})
+	var ev := {"t": "round_start", "rn": round_number, "a": sim.hazard.arena_id}
+	if boss_id != "":
+		ev["boss"] = boss_id
+	if ladder:
+		ev["rung"] = rung
+	events.append(ev)
 
 
 ## Gongball's live score shows as the teams' wins.
@@ -211,13 +278,20 @@ func _pick_arena() -> String:
 
 
 func _on_round_over() -> void:
+	var rung_result := ""
 	if boss_id != "":
 		# The whole team shares the result: the Boss Defeated, or the pool spent.
-		boss_result = "won" if sim.boss.is_defeated() and sim.winner != RoundSim.NO_WINNER else "lost"
-		if boss_result == "won":
-			match_winner = sim.winner
+		rung_result = "won" if sim.boss.is_defeated() and sim.winner != RoundSim.NO_WINNER else "lost"
+		if rung_result == "won":
 			for id: int in wins:
-				wins[id] = 1
+				wins[id] = int(wins[id]) + 1  # on the ladder, the Bosses beaten this run
+		if ladder and rung_result == "won" and rung < Rules.BOSS_ORDER.size() - 1:
+			# On up the ladder: the pool carries over, plus a Stock for the win.
+			team_pool = maxi(0, sim.team_stocks) + Rules.BOSS_LADDER_WIN_STOCKS
+		else:
+			boss_result = rung_result
+			if boss_result == "won":
+				match_winner = sim.winner
 	elif golf_fu:
 		if course_scores.has(sim.winner):
 			course_scores[sim.winner] = int(course_scores[sim.winner]) + 1
@@ -258,7 +332,10 @@ func _on_round_over() -> void:
 	var ev := {"t": "round_over", "rn": round_number, "w": sim.winner, "team": sim.winner_team,
 		"d": sim.is_draw, "mw": match_winner}
 	if boss_id != "":
-		ev["boss"] = boss_result
+		ev["boss"] = rung_result
+	if ladder:
+		ev["rung"] = rung
+		ev["pool"] = team_pool
 	events.append(ev)
 
 
@@ -293,9 +370,17 @@ func snapshot(viewer: int, ev: Array = events) -> Dictionary:
 		snap["pool"] = sim.team_stocks
 		if sim.intro_time() > 0.0 and sim.phase == RoundSim.Phase.COUNTDOWN:
 			snap["cd"] = sim.countdown_time()  # the countdown waits for the Boss's speech
-			snap["skip"] = [sim.skip_votes.size(), sim.humans()]
+			snap["skip"] = [sim.votes_in(sim.skip_votes), sim.humans()]
 		if boss_result != "":
 			snap["br"] = boss_result
+	if ladder:
+		# The ladder: [the rung fought, the first rung of this run].
+		snap["lad"] = [rung, first_rung]
+		if _between_rungs():
+			# Between rungs: [seconds of the screen so far (below 0 while the
+			# result shows), votes to go on, human players, the pool the next
+			# rung starts with].
+			snap["brk"] = [break_time(), sim.votes_in(break_votes), sim.humans(), team_pool]
 	if not sim.hazard.puddles.is_empty():
 		snap["pd"] = sim.hazard.puddles_to_packed()
 	if (golf_fu or gong_golf or not sim.stocks.is_empty()) and not sim.ringout_times.is_empty():

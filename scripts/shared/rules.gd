@@ -933,17 +933,22 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 # team against a Boss that lives in the shared simulation (RoundSim.boss),
 # fought on the Boss's own arena. Coded in scripts/shared/boss.gd and
 # scripts/shared/bosses/<boss id>.gd, drawn by scripts/client/boss_view.gd.
-## The Bosses, easiest first: the order the Room's Boss picker lists them, the
-## first being its default. A Boss Rush fights the one the Room picked
-## (boss_of_mode). A later boss adds its entry to BOSSES and its script in
-## scripts/shared/bosses/.
-const BOSS_ORDER: Array[String] = ["boar", "ai"]
+## The Bosses, easiest first: the ladder's rungs in order (ADR 0021), and
+## the order the Room's Boss picker lists them for practice against one. A
+## new Boss adds its entry to BOSSES, its script in scripts/shared/bosses/ and
+## its id here, where it belongs on the ladder: that one line puts it on the
+## ladder, the Boss picker and the starting-rung picker.
+const BOSS_ORDER: Array[String] = ["boar", "octopus", "ai"]
 ## Each Boss: its names on the HUD, the arena it is fought on, that arena's
 ## name and radius (bigger than ARENA_RADIUS, like Gongball's pitch), and
-## the music track it plays (client only).
+## the music track it plays (client only; "music_fallback" stands in if its
+## own track is missing).
 const BOSSES := {
 	"boar": {"title": "Old Bristle, the Giant Boar", "short": "Giant Boar", "arena": "grove_shrine",
 		"arena_title": "Bamboo Grove Shrine", "radius": 15.0, "music": "boss_boar"},
+	"octopus": {"title": "Master Eight-Iron, the Giant Octopus", "short": "Giant Octopus", "arena": "junk_deck",
+		"arena_title": "Drifting Junk", "radius": 15.0, "music": "boss_octopus",
+		"music_fallback": "lantern_raft"},
 	"ai": {"title": "LAO-9000, the Giant AI", "short": "Giant AI", "arena": "server_shrine",
 		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
 }
@@ -954,6 +959,18 @@ const BOSS_ID := -500
 ## fighter rung out comes back (after STOCK_RESPAWN_TIME) if the pool has one
 ## to spend; the team loses once the pool is empty and nobody is left in.
 const BOSS_TEAM_STOCKS := 4
+## The Boss Rush ladder (glossary: Ladder, Rung; ADR 0021): the Room's Boss
+## choice for climbing every Boss of BOSS_ORDER in one Match, a Round a rung,
+## the team Stock pool carried from rung to rung. The Room's other choices
+## are a single Boss, for practice.
+const BOSS_LADDER := "ladder"
+## Stocks added to the team pool for each Boss beaten on the ladder.
+const BOSS_LADDER_WIN_STOCKS := 1
+## Between rungs: the won rung's result shows for ROUND_OVER_TIME, then the
+## between-rungs screen (the rung beaten, the Stocks carried over, the next
+## Boss) for at most this long (s), or until every human player has pressed
+## Swing or Parry to go on, as for the Giant AI's speech.
+const BOSS_LADDER_BREAK_TIME := 12.0
 ## The team spawns side by side this far toward the camera (+z) from the
 ## centre, BOSS_SPAWN_SPACING apart; the Boss starts at BOSS_START facing them.
 const BOSS_SPAWN_Z := 7.0
@@ -983,6 +1000,99 @@ const STUMP_HEIGHT := 1.0
 const STUMP_CRASHES := 3
 ## Least gap between a stump's edge and a spawn point.
 const STUMP_SPAWN_CLEARANCE := 2.0
+
+# The Drifting Junk (junk_deck): the Giant Octopus's arena in Boss Rush, the
+# round deck of a fishing junk (BOSSES "octopus" radius) with a solid mast in
+# the middle. Its Hazard is the deck tilt (JunkDeck): the octopus heaves one
+# rail down (JunkDeck.heave), the deck leans that way at JUNK_TILT_RATE, every
+# fighter on it slides downhill, and fighters standing on the high side wear
+# the octopus's pull down (JUNK_RIGHT_RATE), so the deck rights itself.
+## The mast: solid, at the centre, tall (a Swing across it is blocked).
+const JUNK_MAST_RADIUS := 0.8
+## How tall the mast is drawn (the sail hangs from its upper half).
+const JUNK_MAST_HEIGHT := 9.0
+## Full tilt in degrees: what the client leans the deck by, and the slope
+## Hazard.ground_height() draws fighters on. Tilt 1.0 in the sim is this.
+const JUNK_TILT_MAX_DEG := 9.0
+## How fast the tilt (0..1) leans toward the heave's pull, per second, and
+## how fast it settles back once the pull is smaller than the tilt.
+const JUNK_TILT_RATE := 0.55
+const JUNK_SETTLE_RATE := 0.7
+## Below this much tilt nobody slides (fighters keep their footing).
+const JUNK_GRIP := 0.15
+## Slide downhill in m/s at full tilt at the low rail (a medium fighter walks
+## 5.5, a heavy 4.5: walking uphill still beats it, standing still does not).
+## It ramps up from 0 at JUNK_GRIP.
+const JUNK_SLIDE_SPEED := 4.0
+## Share of that slide at the high rail: the slope eases toward the high side
+## (fighters there brace on the rail), from this up to 1.0 at the low rail.
+const JUNK_HIGH_SIDE_SLIDE := 0.3
+## Righting: each grounded fighter on the high side wears the octopus's pull
+## (0..1) down by JUNK_RIGHT_RATE a second, times its weight (medium 1.0) and
+## how far up it stands: counting fully from JUNK_HIGH_SIDE_FULL of the radius
+## uphill of the centre, nothing at the centre. One medium fighter rights a
+## full heave in about 5 s, a team of four in under 1.5 s.
+const JUNK_RIGHT_RATE := 0.2
+const JUNK_HIGH_SIDE_FULL := 0.4
+## A fighter higher than this off the deck weighs nothing (in the air).
+const JUNK_GROUNDED_Y := 0.05
+## Bots: how hard they head uphill while the deck leans (JunkDeck.bot_avoid).
+const JUNK_BOT_UPHILL := 2.0
+## The rail grip spots the octopus's tentacles hold, as directions from the
+## centre in degrees (+x right, +z toward the camera); the spot itself is on
+## the rail, at the arena's current radius. Round the far (stern) half and
+## the two sides, clear of the team's spawn (+z).
+const JUNK_GRIP_DEG: Array[float] = [-165.0, -130.0, -95.0, -60.0, -25.0, 10.0, 170.0]
+## Cargo crates (the back nine): lashed down on deck at these spots (solid,
+## never moving) until the octopus calls JunkDeck.loose_crates(); from then
+## on they slide downhill whenever the deck leans, as solid moving obstacles.
+## Clear of the mast, the team's spawn, the octopus's head and the tentacles'
+## rail spots.
+const JUNK_CRATE_SPOTS: Array[Vector2] = [
+	Vector2(7.5, 2.0), Vector2(-7.5, 2.0), Vector2(4.5, -5.5), Vector2(-4.5, -5.5), Vector2(9.5, -4.5),
+]
+## A crate's solid radius (m) in the sim; drawn as a box this wide across.
+const JUNK_CRATE_RADIUS := 0.7
+## How tall a crate is: a fighter higher off the deck than this passes over.
+const JUNK_CRATE_HEIGHT := 1.2
+## Least gap between a crate's edge and a spawn spot.
+const JUNK_CRATE_SPAWN_CLEARANCE := 2.0
+## Loose crates stay put below this much tilt (heavier than a fighter, they
+## grip harder than JUNK_GRIP), then slide downhill at up to JUNK_CRATE_ACCEL
+## m/s^2 (full tilt; ramping from 0 at JUNK_CRATE_GRIP), never faster than
+## JUNK_CRATE_MAX_SPEED. Once the deck is back below the grip they slow down
+## at JUNK_CRATE_FRICTION m/s^2.
+const JUNK_CRATE_GRIP := 0.2
+const JUNK_CRATE_ACCEL := 4.0
+const JUNK_CRATE_MAX_SPEED := 5.0
+const JUNK_CRATE_FRICTION := 4.0
+## They stop against the rail this far inside it (m): a gap a heavy fighter
+## fits through, so a fighter hanging on the ledge or climbing back up is
+## never pushed off the deck by a crate parked at the rail.
+const JUNK_CRATE_RAIL_INSET := 1.6
+## The shove (not a strike: no Balance lost, never a Smash): a crate running
+## into a fighter at least JUNK_CRATE_SHOVE_SPEED m/s (toward it) launches it
+## at JUNK_CRATE_SHOVE times that speed over its weight (at most
+## JUNK_CRATE_SHOVE_MAX m/s, JUNK_CRATE_SHOVE_LIFT of it upward), and the crate
+## loses JUNK_CRATE_SHOVE_LOSS of its speed into the fighter. Slower, it just
+## pushes the fighter along. A fighter nothing can move (rooted, Armor) stops
+## the crate instead.
+const JUNK_CRATE_SHOVE_SPEED := 1.5
+const JUNK_CRATE_SHOVE := 1.8
+const JUNK_CRATE_SHOVE_MAX := 8.0
+const JUNK_CRATE_SHOVE_LIFT := 0.2
+const JUNK_CRATE_SHOVE_LOSS := 0.5
+## A crate hitting the mast, the rail or another crate at least this fast
+## (m/s, into it) thuds (the "junk_crate_thud" event, for the client).
+const JUNK_CRATE_THUD_SPEED := 1.2
+## Bots: how hard they step out of a sliding crate's way (JunkDeck.bot_avoid),
+## for crates heading at them within JUNK_CRATE_BOT_LOOK m.
+const JUNK_CRATE_BOT_DODGE := 2.5
+const JUNK_CRATE_BOT_LOOK := 4.0
+## Bots dodge only crates sliding at least this fast (m/s), when standing
+## within this much (m) of the crate's path either side.
+const JUNK_CRATE_BOT_MIN_SPEED := 0.75
+const JUNK_CRATE_BOT_LANE := 1.9
 
 # The Giant Boar (scripts/shared/bosses/boar.gd). Its loop: pick a target
 # (the seeded RNG in the simulation), turn and wind up (the lane it will
@@ -1135,6 +1245,640 @@ const BOAR_BAIT_GAP := 1.4
 const BOAR_BOT_RUN_UP := 8.0
 ## They roll into a Quake ring this long (s) before it reaches them.
 const BOAR_BOT_RING_LEAD := 0.08
+
+# Master Eight-Iron, the Giant Octopus (scripts/shared/bosses/octopus.gd;
+# docs/boss-octopus.md), fought on the Drifting Junk. A snobbish golf pro
+# clinging to the stern rail, its head over the rail and four tentacles
+# gripping the rail spots (JUNK_GRIP_DEG), each holding a golf club. It never
+# walks: a tentacle moving to another grip spot sinks and travels under the
+# rail. Its loop: a practice swing (the Telegraph: the arc marked on the
+# deck), then a big club swing across that arc; a Heave that tilts the deck;
+# an Ink blob whose splat strikes and whose puddle slows and drains
+# Balance; in the Back nine, tee shots. A Club clash (any Swing, or a Parry,
+# on the tentacle right as its swing lands; charged, it also Stuns) knocks
+# the club away: the tentacle is bare and can be severed (a Part) until a
+# Caddy crab brings a fresh club. A returned shot in its face: Stunned.
+## Its health by team size, OCTOPUS_HEALTH_BY_TEAM[fighters - 1] (tuned on the
+## bot bench: a pair of bots coordinates far better than one); past the table,
+## OCTOPUS_HEALTH_PER_FIGHTER more for each further fighter.
+const OCTOPUS_HEALTH_BY_TEAM: Array[float] = [720.0, 1300.0, 2000.0, 2600.0]
+const OCTOPUS_HEALTH_PER_FIGHTER := 620.0
+## Against a crowd it plays faster: its rests between moves and the gaps
+## between its tee and chip shots are OCTOPUS_CROWD_PACE[fighters - 1] of their
+## solo length (the last entry for bigger teams; tuned on the bot bench). The
+## same moves, just more of them at once.
+const OCTOPUS_CROWD_PACE: Array[float] = [1.0, 0.6, 0.56, 0.53]
+## Annoyed: OCTOPUS_ANNOY_HITS BLOCKED strikes on one armed tentacle and it
+## turns on the last striker with its next move (at most OCTOPUS_ANNOY_DELAY s
+## away if it is resting): a club swing at that fighter, with the usual
+## Telegraph and timing ring, so a clash or Parry can knock the club loose. No
+## tentacle is annoyed again for OCTOPUS_ANNOY_COOLDOWN s after.
+const OCTOPUS_ANNOY_HITS := 2
+const OCTOPUS_ANNOY_DELAY := 0.3
+const OCTOPUS_ANNOY_COOLDOWN := 6.0
+## The deck's rim its head and grips start on, should BOSSES["octopus"] lack a
+## radius (it never does; RoundSim.arena_radius takes over once it fights).
+const OCTOPUS_RIM_FALLBACK := 15.0
+## The Crumbling rim: planks break away below OCTOPUS_FLOOR_AT[k] of its
+## health, leaving OCTOPUS_FLOOR[k + 1] of deck.
+const OCTOPUS_FLOOR_AT: Array[float] = [0.66, 0.33]
+const OCTOPUS_FLOOR: Array[float] = [15.0, 14.0, 13.0]
+## Its head and mantle rise over the stern rail at OCTOPUS_HEAD_DEG: a solid
+## disc of OCTOPUS_HEAD_RADIUS, its centre OCTOPUS_HEAD_OUT past the rim.
+## Stunned, its head flops OCTOPUS_HEAD_FLOP m onto the deck, at
+## OCTOPUS_FLOP_RATE of the way a second (and lifts back as fast).
+const OCTOPUS_HEAD_DEG := -90.0
+const OCTOPUS_HEAD_RADIUS := 2.4
+const OCTOPUS_HEAD_OUT := 0.5
+const OCTOPUS_HEAD_FLOP := 2.6
+const OCTOPUS_FLOP_RATE := 3.0
+## Strikes reach the nearest point of its head or a tentacle (Boss.aim_from),
+## within this much more.
+const OCTOPUS_STRIKE_RADIUS := 0.3
+## Its four tentacles start at these grip spots (indices into JUNK_GRIP_DEG):
+## either side of its head and on both flanks.
+const OCTOPUS_START_GRIPS: Array[int] = [1, 3, 5, 6]
+## A tentacle lies over the rail OCTOPUS_TENTACLE_LEN m onto the deck (a
+## capsule of OCTOPUS_TENTACLE_RADIUS); swinging, it reaches OCTOPUS_SWING_ARM
+## m out along its swing.
+const OCTOPUS_TENTACLE_LEN := 2.5
+const OCTOPUS_TENTACLE_RADIUS := 0.55
+const OCTOPUS_SWING_ARM := 3.6
+## A tentacle moving to a new grip spot lets go, sinks below the rail and
+## slithers along the hull at OCTOPUS_TENTACLE_TRAVEL_SPEED m/s (along the
+## rail) before it rises and grips: meanwhile it is under the rail (no strike
+## reaches it) and its Telegraph waits for it.
+const OCTOPUS_TENTACLE_TRAVEL_SPEED := 14.0
+## A bare tentacle (a Part) has OCTOPUS_TENTACLE_HEALTH, times (1 +
+## OCTOPUS_TENTACLE_HEALTH_PER_FIGHTER for every fighter after the first).
+const OCTOPUS_TENTACLE_HEALTH := 110.0
+const OCTOPUS_TENTACLE_HEALTH_PER_FIGHTER := 1.0
+## Damage it takes: OCTOPUS_GUARD_MULT on its head or an armed tentacle,
+## OCTOPUS_BARE_DAMAGE_MULT on a bare tentacle (which also takes it in full
+## as a Part), OCTOPUS_STUN_DAMAGE_MULT anywhere while Stunned.
+const OCTOPUS_GUARD_MULT := 0.1
+const OCTOPUS_BARE_DAMAGE_MULT := 0.6
+const OCTOPUS_STUN_DAMAGE_MULT := 1.0
+## It rests OCTOPUS_IDLE_TIME between moves (OCTOPUS_RAGE_IDLE_TIME in its Rage).
+const OCTOPUS_IDLE_TIME := 1.0
+const OCTOPUS_RAGE_IDLE_TIME := 0.55
+## Club swing: a practice swing of OCTOPUS_PRACTICE_TIME (the Telegraph;
+## OCTOPUS_RAGE_PRACTICE_TIME in its Rage), then the swing: its club lands
+## OCTOPUS_SWING_LAND in, and the swing is over at OCTOPUS_SWING_TIME. The
+## club sweeps an arc OCTOPUS_SWING_REACH m from the rail spot,
+## OCTOPUS_SWING_HALF_ARC_DEG either side of its aim, which points at its
+## target but never more than OCTOPUS_SWING_AIM_MAX_DEG off straight inward.
+## A fighter in it is knocked along the sweep (OCTOPUS_SWING_OUT of it away
+## from the rail spot) at OCTOPUS_SWING_KNOCK, losing OCTOPUS_SWING_DRAIN.
+const OCTOPUS_PRACTICE_TIME := 1.5
+const OCTOPUS_RAGE_PRACTICE_TIME := 0.85
+const OCTOPUS_SWING_LAND := 0.1
+const OCTOPUS_SWING_TIME := 0.6
+const OCTOPUS_SWING_REACH := 5.0
+const OCTOPUS_SWING_HALF_ARC_DEG := 38.0
+const OCTOPUS_SWING_AIM_MAX_DEG := 65.0
+const OCTOPUS_SWING_OUT := 0.45
+const OCTOPUS_SWING_KNOCK := 15.0
+const OCTOPUS_SWING_DRAIN := 45.0
+const OCTOPUS_SWING_LIFT := 0.35
+## Bare-tentacle attacks (it has no club to swing, so it lashes out): when a
+## bare tentacle is free, OCTOPUS_BARE_ATTACK_CHANCE of its moves are one,
+## alternating a sweep and a slam, each Telegraphed. Never a Club clash.
+const OCTOPUS_BARE_ATTACK_CHANCE := 0.6
+## The sweep: Telegraphed OCTOPUS_SWEEP_TELEGRAPH (OCTOPUS_RAGE_SWEEP_TELEGRAPH
+## in its Rage), it sweeps a wide arc OCTOPUS_SWEEP_REACH m from its rail spot,
+## OCTOPUS_SWEEP_HALF_ARC_DEG either side of its aim. Whoever is in it is
+## knocked hard toward the nearest rail (OCTOPUS_SWEEP_OUT of the knock
+## straight out from the deck's centre, the rest along the sweep): a real
+## Ring-out threat.
+const OCTOPUS_SWEEP_TELEGRAPH := 1.5
+const OCTOPUS_RAGE_SWEEP_TELEGRAPH := 1.0
+const OCTOPUS_SWEEP_REACH := 8.5
+const OCTOPUS_SWEEP_HALF_ARC_DEG := 70.0
+const OCTOPUS_SWEEP_KNOCK := 13.0
+const OCTOPUS_SWEEP_DRAIN := 25.0
+const OCTOPUS_SWEEP_LIFT := 0.3
+const OCTOPUS_SWEEP_OUT := 0.7
+## The slam: Telegraphed OCTOPUS_SLAM_TELEGRAPH (OCTOPUS_RAGE_SLAM_TELEGRAPH),
+## it slams down along a strip OCTOPUS_SLAM_LENGTH m in from its rail spot,
+## OCTOPUS_SLAM_HALF_WIDTH m either side: whoever it lands on is knocked aside
+## and up (OCTOPUS_SLAM_KNOCK, OCTOPUS_SLAM_DRAIN, OCTOPUS_SLAM_LIFT). Its
+## shockwave reaches OCTOPUS_SLAM_WAVE m further and knocks those fighters off
+## Balance (OCTOPUS_SLAM_WAVE_DRAIN, a small knock away).
+const OCTOPUS_SLAM_TELEGRAPH := 1.3
+const OCTOPUS_RAGE_SLAM_TELEGRAPH := 0.9
+const OCTOPUS_SLAM_LENGTH := 10.0
+const OCTOPUS_SLAM_HALF_WIDTH := 1.1
+const OCTOPUS_SLAM_KNOCK := 9.0
+const OCTOPUS_SLAM_DRAIN := 40.0
+const OCTOPUS_SLAM_LIFT := 0.7
+const OCTOPUS_SLAM_WAVE := 3.0
+const OCTOPUS_SLAM_WAVE_KNOCK := 6.0
+const OCTOPUS_SLAM_WAVE_DRAIN := 25.0
+const OCTOPUS_SLAM_WAVE_LIFT := 0.15
+## Tentacle grab: OCTOPUS_GRAB_CHANCE of its moves (from its OCTOPUS_GRAB_FROM
+## th move on). A free tentacle moves to the rail spot nearest a fighter and
+## rears up over a circle (OCTOPUS_GRAB_RADIUS) where that fighter stood, no
+## further than OCTOPUS_GRAB_REACH m from its rail spot: the Telegraph,
+## OCTOPUS_GRAB_TELEGRAPH (OCTOPUS_RAGE_GRAB_TELEGRAPH). Then it grabs the
+## fighter in the circle nearest its middle (a Dodge slips it) and drags it
+## toward its beak at OCTOPUS_GRAB_DRAG_SPEED m/s, squeezing out
+## OCTOPUS_GRAB_SQUEEZE Balance a second. Teammates' strikes on that tentacle
+## free the fighter once they add up to OCTOPUS_GRAB_FREE (before any damage
+## multiplier). Within OCTOPUS_GRAB_BITE_AT m of its beak, or after
+## OCTOPUS_GRAB_HOLD s, it bites and flings the fighter back across the deck
+## (OCTOPUS_GRAB_BITE_KNOCK, OCTOPUS_GRAB_BITE_DRAIN, OCTOPUS_GRAB_BITE_LIFT).
+const OCTOPUS_GRAB_CHANCE := 0.22
+const OCTOPUS_GRAB_FROM := 3
+const OCTOPUS_GRAB_RADIUS := 1.5
+const OCTOPUS_GRAB_REACH := 9.0
+const OCTOPUS_GRAB_TELEGRAPH := 1.2
+const OCTOPUS_RAGE_GRAB_TELEGRAPH := 0.85
+const OCTOPUS_GRAB_DRAG_SPEED := 3.0
+const OCTOPUS_GRAB_SQUEEZE := 6.0
+const OCTOPUS_GRAB_FREE := 16.0
+const OCTOPUS_GRAB_BITE_AT := 1.0
+const OCTOPUS_GRAB_HOLD := 4.0
+const OCTOPUS_GRAB_BITE_KNOCK := 6.0
+const OCTOPUS_GRAB_BITE_DRAIN := 30.0
+const OCTOPUS_GRAB_BITE_LIFT := 0.5
+## Chip shots (from the start, between its moves): every OCTOPUS_CHIP_EVERY s
+## (OCTOPUS_RAGE_CHIP_EVERY in its Rage; the first OCTOPUS_CHIP_FIRST s in) it
+## putts a golf ball at the fighter farthest from its head. First a short aim
+## line (OCTOPUS_CHIP_LINE m, OCTOPUS_CHIP_AIM s: the Telegraph), locked on
+## where that fighter stood; then the ball (OCTOPUS_CHIP_RADIUS) rolls at
+## OCTOPUS_CHIP_SPEED from OCTOPUS_CHIP_OUT m in front of its head and
+## OCTOPUS_CHIP_SIDE m aside, hitting the first fighter it meets
+## (OCTOPUS_CHIP_KNOCK, OCTOPUS_CHIP_DRAIN, OCTOPUS_CHIP_LIFT) until it rolls
+## overboard or into the mast. A Swing reaching it (plus OCTOPUS_CHIP_GOLF_PAD
+## m), or a fighter Parrying as it arrives, sends it back at its face at
+## OCTOPUS_CHIP_RETURN_SPEED for OCTOPUS_CHIP_DAMAGE (no guard) and a short
+## Stun (OCTOPUS_CHIP_STUN_TIME). A pool of
+## OCTOPUS_CHIP_MAX.
+const OCTOPUS_CHIP_FIRST := 6.0
+const OCTOPUS_CHIP_EVERY := 4.5
+const OCTOPUS_RAGE_CHIP_EVERY := 3.0
+const OCTOPUS_CHIP_AIM := 0.8
+const OCTOPUS_CHIP_LINE := 3.0
+const OCTOPUS_CHIP_SPEED := 13.0
+const OCTOPUS_CHIP_RADIUS := 0.3
+const OCTOPUS_CHIP_OUT := 0.6
+const OCTOPUS_CHIP_SIDE := 2.5
+const OCTOPUS_CHIP_KNOCK := 5.0
+const OCTOPUS_CHIP_DRAIN := 5.0
+const OCTOPUS_CHIP_LIFT := 0.2
+const OCTOPUS_CHIP_GOLF_PAD := 0.3
+const OCTOPUS_CHIP_RETURN_SPEED := 20.0
+const OCTOPUS_CHIP_DAMAGE := 20.0
+const OCTOPUS_CHIP_MAX := 4
+## Its swings reach fighters on the deck, no higher than this.
+const OCTOPUS_TOUCH_HEIGHT := 0.6
+## Club clash (the timed-Swing opening): a Swing charged at least
+## OCTOPUS_CLASH_CHARGE that reaches a swinging tentacle within
+## OCTOPUS_CLASH_WINDOW s of its club landing knocks the club away: Stunned
+## for OCTOPUS_CLASH_STUN, OCTOPUS_CLASH_DOUBLE times that if a second
+## fighter clashes the same swing.
+const OCTOPUS_CLASH_WINDOW := 0.3
+const OCTOPUS_CLASH_CHARGE := 0.6
+const OCTOPUS_CLASH_STUN := 2.0
+## Any Swing (charged or not) reaching the swinging club within
+## OCTOPUS_CLASH_WINDOW knocks it loose; only one charged to
+## OCTOPUS_CLASH_CHARGE also Stuns. The small clash leaves it reeling
+## OCTOPUS_REEL_TIME, not Stunned: an uncharged Swing, or the Parry disarm,
+## any Parry (no timing window: a fighter anywhere in its Parry as the club
+## lands) by a fighter the club would hit, or within its reach plus
+## OCTOPUS_PARRY_CLASH_PAD m of the club. Two clashers on one swing: Stunned
+## OCTOPUS_CLASH_STUN times OCTOPUS_CLASH_DOUBLE whatever their charge.
+const OCTOPUS_REEL_TIME := 0.8
+const OCTOPUS_PARRY_CLASH_PAD := 0.6
+## The club a Parry can meet runs from OCTOPUS_PARRY_CLASH_FROM m out from the
+## rail spot to its full reach.
+const OCTOPUS_PARRY_CLASH_FROM := 1.8
+## The lesson swing (teaching the Club clash): the fight's first swing, and
+## again whenever the team has not clashed in OCTOPUS_LESSON_REPEAT swings, has
+## a Telegraph OCTOPUS_LESSON_SLOW times as long and a HUD prompt. Never in its Rage.
+const OCTOPUS_LESSON_SLOW := 1.6
+const OCTOPUS_LESSON_REPEAT := 4
+const OCTOPUS_CLASH_DOUBLE := 2.0
+## The second clasher must strike within this long of the first.
+const OCTOPUS_CLASH_DOUBLE_WINDOW := 0.3
+## The knocked club flies OCTOPUS_CLUB_FLIGHT s and lands OCTOPUS_CLUB_THROW
+## m on (at least OCTOPUS_CLUB_RIM_INSET inside the rim). On the deck a Swing
+## whacks it (OCTOPUS_CLUB_RADIUS) at OCTOPUS_CLUB_WHACK m/s; it slides to a
+## stop at OCTOPUS_CLUB_FRICTION m/s^2, or over the rail. At most
+## OCTOPUS_CLUB_MAX lie about (the oldest sinks).
+const OCTOPUS_CLUB_FLIGHT := 0.8
+const OCTOPUS_CLUB_THROW := 5.0
+const OCTOPUS_CLUB_RIM_INSET := 1.5
+const OCTOPUS_CLUB_RADIUS := 0.5
+const OCTOPUS_CLUB_WHACK := 12.0
+const OCTOPUS_CLUB_FRICTION := 5.0
+const OCTOPUS_CLUB_MAX := 6
+## A knocked club lands no further out than OCTOPUS_CLUB_RIM_INSET inside the rim,
+## nor than OCTOPUS_CLUB_MIN_LAND m from the centre however far the rim has crumbled.
+const OCTOPUS_CLUB_MIN_LAND := 0.5
+## A knocked club flies off up to this many radians either side of straight
+## away from its clasher; a whack sends it at OCTOPUS_CLUB_WHACK_MIN of
+## OCTOPUS_CLUB_WHACK for the least charged Swing, all of it for a full one.
+const OCTOPUS_CLUB_SCATTER := 0.5
+const OCTOPUS_CLUB_WHACK_MIN := 0.4
+## Re-grip: its caddy bag holds OCTOPUS_SPARE_CLUBS spares; a caddy crab
+## sets out with one OCTOPUS_REGRIP_TIME (times OCTOPUS_RAGE_REGRIP_MULT in its
+## Rage) after a tentacle goes bare (below).
+const OCTOPUS_REGRIP_TIME := 3.0
+const OCTOPUS_RAGE_REGRIP_MULT := 0.5
+const OCTOPUS_SPARE_CLUBS := 4
+## Caddy crabs (the re-grip): OCTOPUS_REGRIP_TIME after a tentacle goes bare, a
+## crab scuttles out of the caddy bag (by its head) carrying a spare club, and
+## runs along the deck OCTOPUS_CRAB_RAIL_INSET m inside the rail at
+## OCTOPUS_CRAB_SPEED m/s (aiming OCTOPUS_CRAB_LEAD m ahead) to that tentacle;
+## within OCTOPUS_CRAB_DELIVER m of its grip spot it hands the club over and
+## the tentacle re-grips. At most OCTOPUS_CRAB_OUT crabs are out at once
+## (OCTOPUS_RAGE_CRAB_OUT in its Rage, when they come in pairs), in a pool of
+## OCTOPUS_CRAB_MAX. A crab (OCTOPUS_CRAB_RADIUS) is a light strike target: a
+## Swing launches it at OCTOPUS_CRAB_KNOCK m/s (OCTOPUS_CRAB_KNOCK_MIN of that
+## for the least charge) for OCTOPUS_CRAB_FLIGHT s; past the rail it goes
+## overboard with its club, else it is dazed OCTOPUS_CRAB_DAZE s and runs on.
+## A crab whose tentacle no longer needs it takes the club back to the bag.
+const OCTOPUS_CRAB_MAX := 4
+const OCTOPUS_CRAB_OUT := 1
+const OCTOPUS_RAGE_CRAB_OUT := 2
+const OCTOPUS_CRAB_SPEED := 3.2
+const OCTOPUS_CRAB_RAIL_INSET := 1.4
+const OCTOPUS_CRAB_LEAD := 2.0
+const OCTOPUS_CRAB_DELIVER := 1.7
+const OCTOPUS_CRAB_RADIUS := 0.5
+const OCTOPUS_CRAB_KNOCK := 18.0
+const OCTOPUS_CRAB_KNOCK_MIN := 0.75
+const OCTOPUS_CRAB_FLIGHT := 0.7
+const OCTOPUS_CRAB_DAZE := 1.2
+## A running crab nips any fighter in its path (touching it): a small knock
+## away (OCTOPUS_CRAB_NIP_KNOCK, OCTOPUS_CRAB_NIP_DRAIN, OCTOPUS_CRAB_NIP_LIFT),
+## then it nips nobody for OCTOPUS_CRAB_NIP_COOL s.
+const OCTOPUS_CRAB_NIP_KNOCK := 5.0
+const OCTOPUS_CRAB_NIP_DRAIN := 6.0
+const OCTOPUS_CRAB_NIP_LIFT := 0.1
+const OCTOPUS_CRAB_NIP_COOL := 1.0
+## Crabs come out of the caddy bag OCTOPUS_BAG_OUT m in front of its head, and
+## one taking its club back is home within OCTOPUS_CRAB_HOME m of it.
+const OCTOPUS_BAG_OUT := 0.3
+const OCTOPUS_CRAB_HOME := 0.5
+## "Fore!" tee shots (from the fight's start, alongside its other moves): the
+## first OCTOPUS_TEE_FIRST s in, then every OCTOPUS_TEE_EVERY s (from its back
+## nine OCTOPUS_BACK_TEE_EVERY, in its Rage OCTOPUS_RAGE_TEE_EVERY; the wait
+## runs from each drive and holds while it is Stunned, dazed, clashed or in
+## its Interlude). It tees up a barrel OCTOPUS_TEE_OUT m
+## in from its head and waggles for OCTOPUS_TEE_TIME (OCTOPUS_RAGE_TEE_TIME;
+## the Telegraph: its lane marked across the deck), aimed at a fighter but
+## never more than OCTOPUS_TEE_AIM_MAX_DEG off straight in; in its Rage it
+## drives OCTOPUS_RAGE_TEE_MIN to OCTOPUS_RAGE_TEE_MAX at once,
+## OCTOPUS_TEE_FAN_DEG apart. A barrel (OCTOPUS_BARREL_RADIUS) rolls at
+## OCTOPUS_BARREL_SPEED, striking each fighter in its path once like the boar's
+## charge (OCTOPUS_BARREL_KNOCK, OCTOPUS_BARREL_DRAIN, OCTOPUS_BARREL_LIFT;
+## OCTOPUS_BARREL_SIDE of the knock aside), until it rolls overboard. A
+## fighter's Swing that reaches it (plus OCTOPUS_BARREL_GOLF_PAD m) golfs it
+## back at its face at OCTOPUS_BARREL_RETURN_SPEED: OCTOPUS_BARREL_DAMAGE (no
+## guard) and a Stun (OCTOPUS_STUN_TIME).
+## At most OCTOPUS_BARREL_MAX at once.
+const OCTOPUS_TEE_FIRST := 3.0
+const OCTOPUS_TEE_EVERY := 5.5
+const OCTOPUS_BACK_TEE_EVERY := 4.0
+const OCTOPUS_RAGE_TEE_EVERY := 3.2
+const OCTOPUS_TEE_OUT := 1.0
+const OCTOPUS_TEE_TIME := 1.6
+const OCTOPUS_RAGE_TEE_TIME := 1.1
+const OCTOPUS_TEE_AIM_MAX_DEG := 60.0
+const OCTOPUS_RAGE_TEE_MIN := 2
+const OCTOPUS_RAGE_TEE_MAX := 3
+const OCTOPUS_TEE_FAN_DEG := 20.0
+## Barrels teed up side by side stand OCTOPUS_TEE_SPACING m apart.
+const OCTOPUS_TEE_SPACING := 1.4
+const OCTOPUS_BARREL_MAX := 4
+const OCTOPUS_BARREL_RADIUS := 0.65
+const OCTOPUS_BARREL_SPEED := 10.0
+const OCTOPUS_BARREL_KNOCK := 8.0
+const OCTOPUS_BARREL_DRAIN := 15.0
+const OCTOPUS_BARREL_LIFT := 0.3
+const OCTOPUS_BARREL_SIDE := 0.5
+const OCTOPUS_BARREL_GOLF_PAD := 0.4
+const OCTOPUS_BARREL_RETURN_SPEED := 18.0
+const OCTOPUS_BARREL_DAMAGE := 55.0
+## Tentacle goalies: a barrel golfed back is caught by an armed tentacle
+## (holding its club, at its grip spot, not swinging, heaving or grabbing)
+## that covers its path: seen from its head, one whose end lies within
+## OCTOPUS_GOALIE_DEG of the barrel's line in (the nearest such in angle; ties
+## to the lower tentacle). The two stern grips sit about 55 degrees either side
+## of straight in, the far ones about 80. The tentacle reaches to the point on the
+## path nearest it (at least OCTOPUS_GOALIE_MIN_CATCH m along it, the barrel
+## slowed to OCTOPUS_GOALIE_RETURN_SPEED so the catch reads) and swats it away
+## at OCTOPUS_GOALIE_SWAT_SPEED, back toward the deck (OCTOPUS_GOALIE_SWAT_BACK
+## of the way back along its path, the rest away from the tentacle): a harmless
+## barrel that rolls overboard. Only a barrel no armed tentacle covers (bare or
+## severed on that side) reaches its face.
+const OCTOPUS_GOALIE_DEG := 60.0
+const OCTOPUS_GOALIE_MIN_CATCH := 2.5
+const OCTOPUS_GOALIE_RETURN_SPEED := 11.0
+const OCTOPUS_GOALIE_SWAT_SPEED := 12.0
+const OCTOPUS_GOALIE_SWAT_BACK := 0.6
+## The back nine (a real phase): below OCTOPUS_BACK_NINE_AT of its health,
+## at its next move, an Interlude of OCTOPUS_INTERLUDE_TIME: it changes clubs
+## (its caddy bag is restocked to OCTOPUS_SPARE_CLUBS), the deck's cargo
+## crates come loose (JunkDeck.loose_crates) and its tee shots come faster.
+const OCTOPUS_BACK_NINE_AT := 0.6
+const OCTOPUS_INTERLUDE_TIME := 3.0
+## Heave: after a rest it heaves OCTOPUS_HEAVE_CHANCE of the time
+## (OCTOPUS_RAGE_HEAVE_CHANCE in its Rage), never within OCTOPUS_HEAVE_COOLDOWN
+## (OCTOPUS_RAGE_HEAVE_COOLDOWN) of the last. Two tentacles move to the rail
+## spots nearest the team's side (OCTOPUS_HEAVE_SPREAD_DEG either side), tense
+## for OCTOPUS_HEAVE_WINDUP (the Telegraph), then pull that rail down for
+## OCTOPUS_HEAVE_TIME with a pull of OCTOPUS_HEAVE_PULL times its share of
+## tentacles left.
+const OCTOPUS_HEAVE_CHANCE := 0.3
+const OCTOPUS_RAGE_HEAVE_CHANCE := 0.45
+const OCTOPUS_HEAVE_COOLDOWN := 7.0
+const OCTOPUS_RAGE_HEAVE_COOLDOWN := 4.0
+const OCTOPUS_HEAVE_SPREAD_DEG := 25.0
+const OCTOPUS_HEAVE_WINDUP := 1.3
+const OCTOPUS_RAGE_HEAVE_WINDUP := 0.9
+const OCTOPUS_HEAVE_TIME := 5.0
+const OCTOPUS_HEAVE_PULL := 1.0
+## How many tentacles haul the rail down in a heave.
+const OCTOPUS_HEAVE_TENTACLES := 2
+## Waves over the low rail: while the deck leans at least
+## OCTOPUS_WAVE_MIN_TILT, a wave builds for OCTOPUS_WAVE_WARN s (the
+## Telegraph: the low side marked) and washes over the low side: every
+## fighter on the deck more than OCTOPUS_WAVE_FROM of the radius out toward
+## the low rail is shoved toward the sea (OCTOPUS_WAVE_KNOCK, OCTOPUS_WAVE_DRAIN,
+## OCTOPUS_WAVE_LIFT). Another builds OCTOPUS_WAVE_EVERY s later while it
+## still leans that far: a team holding the high side keeps the waves off.
+const OCTOPUS_WAVE_MIN_TILT := 0.35
+const OCTOPUS_WAVE_WARN := 1.0
+const OCTOPUS_WAVE_EVERY := 3.0
+const OCTOPUS_WAVE_FROM := 0.35
+const OCTOPUS_WAVE_KNOCK := 5.0
+const OCTOPUS_WAVE_DRAIN := 5.0
+const OCTOPUS_WAVE_LIFT := 0.1
+## Ink blob ("the rough"): OCTOPUS_INK_CHANCE of its moves. It rears for
+## OCTOPUS_INK_WINDUP (the Telegraph: a target circle where a fighter stood,
+## pulled in OCTOPUS_INK_RIM_INSET m from the rim at most), then spits a blob
+## that arcs onto the circle in OCTOPUS_INK_FLIGHT s (its head free
+## meanwhile; it stands OCTOPUS_INK_RECOVER after it lands). The splat strikes
+## every fighter on the deck within OCTOPUS_INK_SPLAT_RADIUS (plus its radius):
+## OCTOPUS_INK_DRAIN and a knock of OCTOPUS_INK_KNOCK m/s outward (lifted
+## OCTOPUS_INK_LIFT), a Smash on a drained one. The round puddle it leaves
+## spreads to OCTOPUS_INK_PUDDLE_RADIUS over OCTOPUS_INK_SPREAD s and lies
+## OCTOPUS_INK_TIME s (at most OCTOPUS_INK_MAX), shrinking over its last
+## OCTOPUS_INK_DRY s to OCTOPUS_INK_DRY_MIN of its size as it dries. A fighter
+## whose centre plus OCTOPUS_INK_FOOT of its radius is in it is slowed (as by a
+## Mud puddle) for OCTOPUS_INK_SLOW_TIME after.
+const OCTOPUS_INK_CHANCE := 0.2
+const OCTOPUS_INK_WINDUP := 0.7
+const OCTOPUS_INK_FLIGHT := 0.9
+const OCTOPUS_INK_RIM_INSET := 1.5
+const OCTOPUS_INK_SPLAT_RADIUS := 1.9
+const OCTOPUS_INK_PUDDLE_RADIUS := 2.3
+const OCTOPUS_INK_SPREAD := 0.6
+## A puddle starts at OCTOPUS_INK_SPREAD_FROM of its full size as it lands.
+const OCTOPUS_INK_SPREAD_FROM := 0.15
+const OCTOPUS_INK_TIME := 8.0
+const OCTOPUS_INK_DRY := 5.0
+const OCTOPUS_INK_DRY_MIN := 0.3
+const OCTOPUS_INK_MAX := 3
+const OCTOPUS_INK_FOOT := 0.5
+const OCTOPUS_INK_SLOW_TIME := 0.4
+const OCTOPUS_INK_RECOVER := 0.5
+const OCTOPUS_INK_DRAIN := 18.0
+const OCTOPUS_INK_KNOCK := 6.0
+const OCTOPUS_INK_LIFT := 0.2
+## A fighter standing in an ink puddle (toxic ink) also loses
+## OCTOPUS_INK_PUDDLE_DRAIN Balance a second: not a strike (no knockback, never
+## a Smash by itself), but it drains toward one.
+const OCTOPUS_INK_PUDDLE_DRAIN := 9.0
+## Stunned only by a returned shot reaching its face: a golfed-back barrel past
+## its goalies for OCTOPUS_STUN_TIME (OCTOPUS_RAGE_STUN_TIME in its Rage), a
+## chip shot sent back for OCTOPUS_CHIP_STUN_TIME; then it lifts its head for
+## OCTOPUS_RECOVER_TIME.
+const OCTOPUS_STUN_TIME := 2.5
+const OCTOPUS_RAGE_STUN_TIME := 2.5
+const OCTOPUS_CHIP_STUN_TIME := 1.0
+const OCTOPUS_RECOVER_TIME := 0.8
+## Rage (glossary): below OCTOPUS_RAGE_AT of its health. It is outraged for
+## OCTOPUS_RAGE_TIME (one eye flickers green), then swings two tentacles at once.
+const OCTOPUS_RAGE_AT := 0.3
+const OCTOPUS_RAGE_TIME := 1.4
+## Bots (BotBrain, steering only, never part of the rules): each swing, a bot
+## in reach of the swinging tentacle tries a Club clash OCTOPUS_BOT_CLASH_CHANCE
+## of the time, releasing off by a random error of OCTOPUS_BOT_CLASH_ERROR s
+## (spread); otherwise it keeps OCTOPUS_BOT_ARC_CLEAR m out of the arc. In a
+## heave they stand OCTOPUS_BOT_HIGH_SIDE m from the centre on the high side.
+const OCTOPUS_BOT_CLASH_CHANCE := 0.55
+## A tentacle annoyed by a bot swings at it: the bot meets it (clash or Parry)
+## OCTOPUS_BOT_ANNOYED_CLASH_CHANCE of the time.
+const OCTOPUS_BOT_ANNOYED_CLASH_CHANCE := 0.85
+const OCTOPUS_BOT_CLASH_ERROR := 0.1
+const OCTOPUS_BOT_ARC_CLEAR := 1.0
+const OCTOPUS_BOT_HIGH_SIDE := 6.5
+## Bots try a clash only within OCTOPUS_BOT_CLASH_RANGE m of the tentacle's
+## end, standing OCTOPUS_BOT_CLASH_STAND past it; still in an arc
+## OCTOPUS_BOT_DODGE_LEAD s before the club lands, they roll; in a heave they
+## stand OCTOPUS_BOT_HIGH_SPACING m apart.
+const OCTOPUS_BOT_CLASH_RANGE := 5.0
+const OCTOPUS_BOT_CLASH_STAND := 1.0
+const OCTOPUS_BOT_DODGE_LEAD := 0.25
+const OCTOPUS_BOT_HIGH_SPACING := 2.2
+## Bots holding the deck stand in this many slots along the high side, and
+## stop once within OCTOPUS_BOT_ARRIVE m of theirs.
+const OCTOPUS_BOT_HIGH_SLOTS := 4
+const OCTOPUS_BOT_ARRIVE := 0.4
+## Bots chase a caddy crab when they are the team's nearest to it and within
+## OCTOPUS_BOT_CRAB_RANGE m, coming at it from OCTOPUS_BOT_CRAB_STAND m on its
+## deck side so the hit sends it over the rail. A barrel rolling at a bot
+## (within OCTOPUS_BOT_BARREL_LANE m of its path) is golfed back
+## OCTOPUS_BOT_GOLF_CHANCE of the time, swinging once it is within
+## OCTOPUS_BOT_GOLF_AT m; else the bot steps out of its lane. A bot clashing
+## charges its Swing to OCTOPUS_BOT_CLASH_HOLD of its full charge time.
+const OCTOPUS_BOT_CRAB_RANGE := 11.0
+const OCTOPUS_BOT_CRAB_STAND := 1.0
+const OCTOPUS_BOT_BARREL_LANE := 1.8
+const OCTOPUS_BOT_GOLF_CHANCE := 0.55
+const OCTOPUS_BOT_GOLF_AT := 2.2
+const OCTOPUS_BOT_CLASH_HOLD := 0.75
+## A bot chasing a crab aims OCTOPUS_BOT_CRAB_LEAD s ahead of it; with an ink
+## blob coming it steps OCTOPUS_BOT_INK_CLEAR m clear of its splat.
+const OCTOPUS_BOT_CRAB_LEAD := 0.25
+const OCTOPUS_BOT_INK_CLEAR := 0.6
+## Bots stepping or rolling aside never head for the rail within
+## OCTOPUS_BOT_RAIL_KEEP m of it, and roll only if they end that far inside.
+const OCTOPUS_BOT_RAIL_KEEP := 3.0
+## Bots strike a crab once it is this much inside their reach (m); ignore a
+## barrel more than OCTOPUS_BOT_BARREL_BEHIND m past them; and dodge a driven
+## barrel once it is within OCTOPUS_BOT_BARREL_DODGE_AT m plus
+## OCTOPUS_BOT_BARREL_DODGE_LEAD s of its travel.
+const OCTOPUS_BOT_CRAB_REACH_PAD := 0.2
+const OCTOPUS_BOT_BARREL_BEHIND := 0.5
+const OCTOPUS_BOT_BARREL_DODGE_AT := 1.0
+const OCTOPUS_BOT_BARREL_DODGE_LEAD := 0.3
+## A bot going for a club disarms it with a Parry instead of a Swing
+## OCTOPUS_BOT_PARRY_DISARM_CHANCE of the time, pressing Parry once the club
+## is OCTOPUS_BOT_PARRY_LEAD s from landing.
+const OCTOPUS_BOT_PARRY_DISARM_CHANCE := 0.4
+const OCTOPUS_BOT_PARRY_LEAD := 0.3
+## Chip shots: a ball lined up or rolling at a bot (within OCTOPUS_BOT_CHIP_LANE
+## m of its line) is Parried back OCTOPUS_BOT_CHIP_PARRY_CHANCE of the time,
+## pressing Parry once it is OCTOPUS_BOT_CHIP_PARRY_AT s away; else the bot
+## steps out of its line.
+const OCTOPUS_BOT_CHIP_LANE := 1.2
+const OCTOPUS_BOT_CHIP_PARRY_CHANCE := 0.5
+const OCTOPUS_BOT_CHIP_PARRY_AT := 0.15
+## A teammate held by a tentacle: bots within OCTOPUS_BOT_RESCUE_RANGE m go and
+## strike that tentacle, OCTOPUS_BOT_RESCUE_ALONG of the way from its rail spot
+## to the fighter it holds.
+const OCTOPUS_BOT_RESCUE_RANGE := 12.0
+const OCTOPUS_BOT_RESCUE_ALONG := 0.6
+
+## Master Eight-Iron's Taunts (glossary: Taunt; text only, no voice), picked
+## in the simulation (OctopusBoss.say, its own seeded RNG) so everyone sees
+## the same line: a posh, prim golf pro. It keeps quiet OCTOPUS_TAUNT_GAP s
+## after one except at the moments that force a line (the fight's start, a
+## clash, a sever, the back nine, its Rage, low health below
+## OCTOPUS_LOW_HEALTH, the team's last Stock, its defeat, the team's defeat);
+## a practice swing gets a line OCTOPUS_TAUNT_PRACTICE_CHANCE of the time, and
+## a BLOCKED strike at most once every OCTOPUS_TAUNT_BLOCKED_GAP s. The client
+## shows each for OCTOPUS_TAUNT_SHOW s after writing it out at
+## OCTOPUS_TAUNT_CPS characters a second.
+const OCTOPUS_TAUNT_GAP := 3.0
+const OCTOPUS_TAUNT_PRACTICE_CHANCE := 0.3
+const OCTOPUS_TAUNT_BLOCKED_GAP := 9.0
+const OCTOPUS_LOW_HEALTH := 0.12
+const OCTOPUS_TAUNT_SHOW := 3.0
+const OCTOPUS_TAUNT_CPS := 50.0
+const OCTOPUS_TAUNTS := {
+	"start": [
+		"Good afternoon. Do try to keep up. The club is the long end.",
+		"Ah, the new members. Tee times are strictly observed, you know.",
+		"Shall we play a round? Mind the rough, and mind your manners.",
+	],
+	"practice": [
+		"Observe the follow-through. You may take notes.",
+		"Head down, eyes on the ball. Not that you would know.",
+		"A practice swing. Some of us practise.",
+	],
+	"blocked": [
+		"Tsk. Meet my swing, amateur.",
+		"One does not *hack* at a gentleman. Clash with the club as it lands.",
+		"Your grip is an affront to the game. Strike the club, not me.",
+	],
+	"clash": [
+		"I SAY!",
+		"I say! That was very nearly a golf shot.",
+		"Good heavens. Beginner's luck, surely.",
+	],
+	"sever": [
+		"That arm was a member of long standing!",
+		"How frightfully uncouth.",
+		"I shall be writing to the committee about this.",
+	],
+	"heave": [
+		"Mind the slope. The fairway breaks to the left.",
+		"A little undulation. Keeps the riff-raff honest.",
+		"The green is rather fast today, I find.",
+	],
+	"ink": [
+		"Do enjoy the rough.",
+		"Off the fairway again? How very predictable.",
+		"A spot of rough for the high-handicappers.",
+	],
+	"crab_delivered": [
+		"Thank you, Jenkins. Fresh club, please.",
+		"Ah, my caddy. Good help is so hard to find.",
+		"A new club. The old one had seen your sort.",
+	],
+	"crab_overboard": [
+		"Jenkins! We shall dock that from your wages.",
+		"You struck my caddy? Have you no breeding at all?",
+		"That crab was on a very modest salary.",
+	],
+	"tee": [
+		"Fore!",
+		"Fore! Not that you would hear it.",
+		"Driver, please. This one is going a long way.",
+	],
+	"returned": [
+		"You played it BACK? That is not in the rules!",
+		"One does not return a drive. It simply is not done!",
+		"Who taught you to putt like that? Ow.",
+	],
+	"back_nine": [
+		"Back nine. Now we play properly.",
+		"The front nine was a courtesy. The back nine is golf.",
+		"Back nine. Fetch the good clubs, Jenkins.",
+	],
+	"rage": [
+		"Right. Gloves off. Monocle in.",
+		"That is quite ENOUGH. Out of my clubhouse!",
+		"I have been EXCEEDINGLY patient!",
+	],
+	"ringout": [
+		"Out of bounds. Take a penalty stroke.",
+		"Lost ball. Do drop another.",
+		"And into the water hazard. Splendid.",
+	],
+	"pool_out": [
+		"Your last ball, I believe. Make it count, for once.",
+		"No more mulligans for you.",
+		"Final hole. I shall be gracious in victory.",
+	],
+	"low": [
+		"A minor setback. I am merely warming up.",
+		"Caddy! A towel. And a stiff drink.",
+		"I shan't be beaten by a public-course rabble!",
+	],
+	"defeat": [
+		"Well played. I shall resign my membership.",
+		"Disqualified... by ruffians... glub.",
+		"Do not tell the club about this. Glub, glub.",
+	],
+	"wiped": [
+		"Game, set and... no, wrong sport. Still, I win.",
+		"Do come back when you have had a lesson.",
+		"Eighteen holes, eighteen embarrassments. Good day.",
+	],
+	"sweep": [
+		"No club? No matter. Mind your footing.",
+		"A bare-handed drive. Terribly vulgar, but effective.",
+		"Clear the fairway, please!",
+	],
+	"slam": [
+		"Divot!",
+		"Replace your divots, I always say.",
+		"A firm hand on the green. Like so.",
+	],
+	"grab": [
+		"Come here, you. A word about your grip.",
+		"Caddy wanted. The pay is dreadful.",
+		"Let me show you the clubhouse. Up close.",
+	],
+	"grab_free": [
+		"Unhand my... oh, very well.",
+		"How dare you interrupt a private lesson!",
+		"Ow! That was a sensitive arm.",
+	],
+	"chip": [
+		"A little chip for the back markers.",
+		"Hiding at the back? I can putt from here.",
+		"Lie on the far side all you like. I never miss.",
+	],
+	"chip_returned": [
+		"You putted it BACK? Barbarian!",
+		"Ow. My own ball. How mortifying.",
+		"That is a two-stroke penalty for impertinence!",
+	],
+	"wave": [
+		"Mind the spray. I did warn you.",
+		"The water hazard comes to you today.",
+		"A bracing sea breeze. Do stand on the high side.",
+	],
+}
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its
@@ -2262,21 +3006,27 @@ static func clean_arena(id: String) -> String:
 
 ## Whether this arena is a Boss's own (BOSSES), fought only in Boss Rush.
 static func is_boss_arena(id: String) -> bool:
-	for b: String in BOSS_ORDER:
+	for b: String in BOSSES:
 		if String(BOSSES[b]["arena"]) == id:
 			return true
 	return false
 
 
-## The Boss a mode fights ("" outside Boss Rush): the Room's choice if it is
-## a Boss (clean_boss), else the first of BOSS_ORDER.
+## What a mode fights ("" outside Boss Rush): the Room's choice, a Boss id or
+## BOSS_LADDER (clean_boss).
 static func boss_of_mode(mode: String, choice := "") -> String:
 	return clean_boss(choice) if mode == MODE_BOSS_RUSH else ""
 
 
-## A Room's Boss choice: a Boss id, or the first of BOSS_ORDER.
+## A Room's Boss choice: a Boss id (one Boss alone, for practice) or
+## BOSS_LADDER, which anything else falls back to.
 static func clean_boss(id: String) -> String:
-	return id if BOSSES.has(id) else BOSS_ORDER[0]
+	return id if BOSSES.has(id) else BOSS_LADDER
+
+
+## A ladder's starting rung: an index into BOSS_ORDER (0 for the first Boss).
+static func clean_rung(rung: int) -> int:
+	return clampi(rung, 0, BOSS_ORDER.size() - 1)
 
 
 ## Seconds of the Giant AI's opening speech (AI_SPEECH), all lines.
@@ -2285,6 +3035,13 @@ static func ai_speech_time() -> float:
 	for line: Dictionary in AI_SPEECH:
 		total += float(line["time"])
 	return total
+
+
+## Master Eight-Iron's Taunt line n of moment m (a key of OCTOPUS_TAUNTS):
+## "" if there is no such line.
+static func octopus_taunt_text(m: String, n: int) -> String:
+	var lines: Array = OCTOPUS_TAUNTS.get(m, [])
+	return String(lines[n]) if n >= 0 and n < lines.size() else ""
 
 
 ## The Giant AI's Taunt line n of moment m (a key of AI_TAUNTS, or an animal
@@ -2305,7 +3062,7 @@ static func boss(id: String) -> Dictionary:
 
 ## The Boss fought on this arena ({} if none): its BOSSES entry.
 static func boss_of_arena(arena_id: String) -> Dictionary:
-	for b: String in BOSS_ORDER:
+	for b: String in BOSSES:
 		if String(BOSSES[b]["arena"]) == arena_id:
 			return BOSSES[b]
 	return {}

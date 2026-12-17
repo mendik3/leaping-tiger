@@ -69,6 +69,10 @@ var _next_projectile := 0
 ## opening speech (Boss.intro_time): id -> true. Once every one has, the
 ## countdown jumps to its usual last Rules.COUNTDOWN.
 var skip_votes: Dictionary = {}
+## The human players seen with Swing and Parry up since the speech began (id
+## -> true): only a press after that votes, so a button held into the
+## countdown (from the ladder's between-rungs screen) never skips it.
+var skip_ready: Dictionary = {}
 
 var _confirm_time: float = -1.0
 var _dash_struck: Dictionary = {}  ## dashing fighter id -> {struck id: true}, this dash
@@ -187,6 +191,8 @@ func step(inputs: Dictionary) -> void:
 		var f: Fighter = fighters[id]
 		if f.is_in():
 			f.pos = hazard.resolve_solid(f.pos, f.stat("radius"))
+	if boss != null and phase == Phase.FIGHT:
+		boss.before_strikes(self)
 	for id in fighters:
 		var f: Fighter = fighters[id]
 		if f.released_swing >= 0.0:
@@ -241,17 +247,41 @@ func humans() -> int:
 ## During the Boss's speech: a human player pressing Swing or Parry votes to
 ## skip it; once all have, the countdown jumps past it.
 func _skip_votes(inputs: Dictionary, intro: float) -> void:
-	for id: int in fighters:
-		if id <= 0 or gone.has(id) or skip_votes.has(id) or not inputs.has(id):
-			continue
-		var input: InputFrame = inputs[id]
-		if input.swing or input.parry:
-			skip_votes[id] = true
-			events.append({"t": "speech_vote", "id": id})
+	for id: int in press_votes(inputs, skip_votes, skip_ready):
+		events.append({"t": "speech_vote", "id": id})
 	var n := humans()
-	if n > 0 and skip_votes.size() >= n:
+	if n > 0 and votes_in(skip_votes) >= n:
 		phase_time = maxf(phase_time, intro)
 		events.append({"t": "speech_skip"})
+
+
+## A vote by button (the Boss's speech, the ladder's between-rungs screen):
+## every human player still in who presses Swing or Parry now, having been
+## seen with both up since the vote began (`ready`), joins `votes` (id ->
+## true). A missing input counts as both up. Returns the new voters, in
+## fighters order.
+func press_votes(inputs: Dictionary, votes: Dictionary, ready: Dictionary) -> Array[int]:
+	var out: Array[int] = []
+	for id: int in fighters:
+		if id <= 0 or gone.has(id) or votes.has(id):
+			continue
+		var input: InputFrame = inputs.get(id)
+		if input == null or not (input.swing or input.parry):
+			ready[id] = true
+		elif ready.has(id):
+			votes[id] = true
+			out.append(id)
+	return out
+
+
+## How many of `votes` are human players still in (a player who left takes
+## their vote with them).
+func votes_in(votes: Dictionary) -> int:
+	var n := 0
+	for id: int in fighters:
+		if votes.has(id) and not gone.has(id):
+			n += 1
+	return n
 
 
 ## Debug-only practice: place the local player at the rim and launch outward.

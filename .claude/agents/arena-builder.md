@@ -14,16 +14,16 @@ Client prediction replays `Fighter.step()` for the player's own fighter (ADR 000
 - A hazard that **launches, drains or involves two fighters** (steam vents, lava that drains balance, a tilting raft) lives in `RoundSim` and runs on the server only. Its effects reach the client through snapshots and `events`.
 - Any timer-driven hazard must be a pure function of `fight_time` or tick count. No randomness that is not seeded from the round.
 
-## Concept art (optional, ADR 0018)
+## OpenRouter only when asked
 
-Concept options are no longer required: build a new Arena, Hazard look or Prop straight away. Only when the user asks for options, make them with `python3 tools/art/make_concepts.py "<brief>" --kind arena|hazard|prop` (4 sheets and a numbered `contact_sheet.jpg` in `art/concepts/<slug>/`; the OpenRouter key comes from `.env`), show the contact sheet, stop for their pick, record it with `--pick N[,N] --note "..."` and build from that sheet. A mesh from OpenRouter only under ADR 0018's conditions (`python3 tools/art/make_images.py --list-3d`); no generated 2D image goes into the game.
+No concept sheets, generated images or meshes unless the user asks for them. When they do, settle the direction with them first and get a yes on the cost (`tools/art/make_concepts.py`, `tools/art/make_images.py`).
 
 ## Steps
 
 1. Put every number (radius, hazard strength, timings) in `scripts/shared/rules.gd`.
 2. Give arena data a single shared home that the server, `RoundSim`, `Fighter.step()` and the client can all read. The server picks the arena and sends its name in room state and snapshots.
 3. Write the hazard and its tests in `tests/test_rules.gd` before tuning it. Always add a prediction test like `test_prediction_replay_matches_server` that runs on the new arena.
-4. Draw it in `client.gd` from primitives, following a chosen concept sheet if there is one, sized from the arena data, and keep sudden death's shrinking edge working.
+4. Draw it in `client.gd` from primitives, following the chosen concept sheet, sized from the arena data, and keep sudden death's shrinking edge working.
 5. Add the arena to lobby arena pick, if that exists yet.
 6. Run `godot --headless --import`, the rule tests and `tests/smoke.sh`. Look at it in a real window, using the `playtester` agent or `--screenshot DIR`.
 

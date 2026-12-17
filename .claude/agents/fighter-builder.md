@@ -18,14 +18,14 @@ You add Fighters to Leaping Tiger, a Godot 4.7 party brawler. Read `CLAUDE.md`, 
   - The front is -Z. The club points along -Z and is exactly `reach` long.
   - Slot colour goes only on the sash and the name label, never on the animal.
 
-## Concept art (optional, ADR 0018)
+## OpenRouter only when asked
 
-Concept options are no longer required: build a new Fighter or Club (or hand it to the `modeler` agent) straight away. Only when the user asks for options, make them with `python3 tools/art/make_concepts.py "<brief>" --kind fighter|club` (4 sheets and a numbered `contact_sheet.jpg` in `art/concepts/<slug>/`; the OpenRouter key comes from `.env`), show the contact sheet, stop for their pick, record it with `--pick N[,N] --note "..."` and build from that sheet. A mesh from OpenRouter only under ADR 0018's conditions (`python3 tools/art/make_images.py --list-3d`); no generated 2D image goes into the game.
+No concept sheets, generated images or meshes unless the user asks for them. When they do, settle the direction with them first and get a yes on the cost (`tools/art/make_concepts.py`, `tools/art/make_images.py`).
 
 ## Steps
 
 1. Add the animal to `ANIMALS`, plus any trait tunable it needs.
-2. Write its body builder and, if the club is new, its club builder, following a chosen concept sheet if there is one. Keep it to primitive meshes until the art pipeline exists, and keep it readable from the top-down camera.
+2. Write its body builder and, if the club is new, its club builder, following the chosen concept sheet. Keep it to primitive meshes until the art pipeline exists, and keep it readable from the top-down camera.
 3. Add it to `ANIMAL_NAMES`, and to the fighter table in `README.md`.
 4. Extend `test_animals_set_archetype` in `tests/test_rules.gd`. A trait that changes behaviour gets its own test.
 5. Run `godot --headless --import`, the rule tests and `tests/smoke.sh`. All must pass.

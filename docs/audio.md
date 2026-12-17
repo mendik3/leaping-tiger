@@ -22,7 +22,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
-- **Tempos:** see the [Music](#music) table (74-140 BPM as Lyria played them; the Boss Rush music 144 BPM for the Giant Boar, 160 BPM for the Giant AI).
+- **Tempos:** see the [Music](#music) table (74-140 BPM as Lyria played them; the Boss Rush music 144 BPM for the Giant Boar, 6/8 at dotted quarter 70.7 for the Giant Octopus, 160 BPM for the Giant AI).
 
 ## Music
 
@@ -83,7 +83,7 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 
 Dojo's and Volcano Rim's loops come from their track's own song, starting a whole number of bars from the track's loop and lasting a whole number of its bars, so the two stay on one grid inside `AudioStreamSynchronized`. The others had no stretch that was both clearly more intense and loopable, so each is the main loop of a second song asked for with the brief made more intense (`fetch --sd`); it runs on its own tempo, and the 3 s crossfade carries the change. Hot Spring's second song asks for plain D minor instead of centring on C: five songs asked for with its own brief all came back far off D.
 
-Total: 27 files, 23.6 MB.
+Total: 28 files, 25.2 MB.
 
 ### Boss Rush
 
@@ -103,6 +103,10 @@ The Giant Boar's music asks for the same duel as the synthesised version: **ink-
 
 The Giant Boar's Rage crossfades to `boss_boar_sd.ogg`, the main loop of a second, more intense song (see the Sudden death table). The Giant AI's loops come from one song at 160 BPM but differ in length, so a phase change starts the next loop at the same place within a 160 BPM bar, not at the same position (`MusicPlayer._ai_position`).
 
+### Master Eight-Iron, the Giant Octopus (Boss Rush)
+
+`boss_octopus.ogg` is cut from one Lyria 3 Pro song, `boss_octopus_s6001` (the user's brief, 2026-12-16: a rollicking 6/8 sea shanty, more sea than golf, the squeezebox leading, a chiptune square answering; D minor pentatonic resting on G for a shang colour). The loop starts at 39.7 s and runs 36 of the cutter's four-beat bars (72 bars of 6/8) at 70.7 dotted quarters a minute, 122.3 s, match 0.83, -14 LUFS. By the user's budget there is one song and no second one for the Rage: the song had no stretch intense enough for a Rage loop, so the track plays on through the Rage and Sudden death, and the old synthesised `boss_octopus_sd.ogg` is gone. `make_music.py` still holds the old synthesised version (as it does the Boar's); don't render `boss_octopus` from it.
+
 ### Playback (`MusicPlayer`, `scripts/client/music_player.gd`)
 
 - Plays on the **`Music`** bus (created at start-up if the bus layout has none; a settings menu only has to set that bus). Tracks play at **-8 dB** (`TRACK_DB`), so the -14 LUFS files sit about 8 dB under the stingers and hits; the victory fanfare at -5 dB (`VICTORY_DB`).
@@ -120,7 +124,7 @@ The Giant Boar's Rage crossfades to `boss_boar_sd.ogg`, the main loop of a secon
 
 **Buses:** every sound effect plays on the `SFX` audio bus and every voice (`assets/audio/voice/`) on `Voice`; music plays on `Music`. All three send to `Master`. The buses are in `default_bus_layout.tres` (and `GameSettings.ensure_buses()` makes any that are missing); the Settings' volume sliders set them.
 
-Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Most files peak at -1 dBFS. The hit notes and projectile casts use a -14.5 dB weighted RMS target followed by soft limiting at -1 dBFS, and the Giant AI's cues (`ai_*`) a -16 dB target on their loudest 0.3 s (see [LAO-9000](#lao-9000-the-giant-ai)). The script prints an analysis table and a pitch check of every hit note against the scale. A few effects reuse helpers from `make_voice.py` (formant voice, temple gong, wind chimes).
+Rendered by `tools/audio/make_sfx.py` to `assets/audio/sfx/` (16-bit, 44.1 kHz; gameplay and UI mono, stingers stereo). Render one with `python3 tools/audio/make_sfx.py NAME`; `--list` lists them. Most files peak at -1 dBFS. The hit notes and projectile casts use a -14.5 dB weighted RMS target followed by soft limiting at -1 dBFS, and the Bosses' cues (the Giant AI's `ai_*`, the Giant Octopus's `octopus_*`) a -16 dB target on their loudest 0.3 s (see [LAO-9000](#lao-9000-the-giant-ai)). The script prints an analysis table and a pitch check of every hit note against the scale. A few effects reuse helpers from `make_voice.py` (formant voice, temple gong, wind chimes).
 
 **Twist stingers** (`twist_<id>`, one per Twist in `Rules.TWISTS`) play as the Twist's title pops up, instead of the generic `twist.wav`. Like the other stingers they peak at -1 dBFS and start and end on a zero sample; on the gated K-weighted meter used for the victory jingles they sit with `twist` (-12.2) and `round_win` (-12.5): peach -11.6, coconuts -12.7, gong -11.4, quake -15.0 (kept lower on purpose). Play them non-positional at 0 dB and duck the Round music about 4 dB under them, as for `twist`.
 
@@ -309,6 +313,92 @@ python3 tools/audio/make_sfx.py $(python3 tools/audio/make_sfx.py --list | grep 
 | `ai_shutdown.wav` | `shutdown`: it is beaten and powers down | 3.0 s | A relay clunk, the start-up chimes in reverse (D6 C6 A5 F5 D5), the fans winding down, a CRT's 15.7 kHz whine (with 7.9 kHz under it) fading, then at 2.1 s the tube collapsing: a "thoomp" and a crackle of static discharge. 0 dB |
 | `ai_tile_delete.wav` | `tile_delete`: a floor tile is deleted | 0.7 s | A digital crumble: a bit-crushed crunch and a cascade of tiny square blips tumbling down the key from D7 to D4, ever quieter. -4 dB, pitch ±4% |
 | `ai_firewall.wav` | `firewall`: a firewall rises | 1.2 s | A rising energy barrier: a chorused saw humming up D3 → D5 over 0.7 s, crackling energy around it, settling in a shimmer of D5 and A5. -3 dB |
+
+### Master Eight-Iron, the Giant Octopus
+
+The Giant Octopus's fight (Boss Rush rung 2, `docs/boss-octopus.md`) sounds like a snobbish golf pro on a wet wooden ship: club whooshes and clangs, suckers squelching, deck planks, hull and rigging creaking, the sea. The tuned parts sit on D minor pentatonic: the clash's club heads (D6, A6) and its shimmer (D7, A7, C8), the stretching tentacle (G5 to D6), the dizzy bubbles (D6-C7) and the last plop (D4). Rendered by `make_sfx.py` (`octopus_*`, mono, so Godot can place them on the octopus or the tentacle); render them all with:
+
+```sh
+python3 tools/audio/make_sfx.py $(python3 tools/audio/make_sfx.py --list | grep '^octopus_')
+```
+
+**Levels:** matched by loudness like the Giant AI's cues (`BOSS_PREFIXES` in the script): the loudest 0.3 s of each measures -16 dB weighted RMS (the `wloud` column), soft-limited at -1 dBFS with at most 4 dB of limiting. The peaky ones land a little under that: `octopus_club_land` -18.4, `octopus_regrip` -19.1, `octopus_ink` -17.5. Peaks are -1.1 to -3.1 dBFS. Fades in 3 ms, out 40-300 ms, and every file starts and ends on a zero sample. None of them loops.
+
+**Playback:** each file is named after the sim event that plays it (the contract in `docs/boss-octopus.md`), and the client plays it when that event arrives (the boss-builder wires them; a missing file is skipped). Suggested levels are below; play `octopus_clash` loudest, since it is the reward.
+
+| File | Event: when it plays | Length | How it is built; suggested playback |
+|---|---|---|---|
+| `octopus_practice.wav` | `octopus_practice`: the practice swing, its club swing's Telegraph | 0.62 s | Two fussy practice whooshes (band-passed noise sweeping 0.5-2.6 kHz, then a quicker 0.7-3.4 kHz) and at 0.44 s a "tsk" (a tongue click) with a little sucker squelch. -3 dB, at the tentacle |
+| `octopus_swing.wav` | `octopus_swing`: the big swing sweeps across its arc | 0.62 s | A heavy wet whoosh: a low body and a bright crest gliding 250 Hz to 2.6 kHz and back, peaking at 0.3 s, the mass of it going by (a 110 Hz thump), spray droplets flying off and a squelch at the end. 0 dB, pitch ±3% (it swings two tentacles at once in its Rage) |
+| `octopus_clash.wav` | `octopus_clash`: a fighter's charged Swing wins a Club clash | 1.6 s | The reward: a huge CLANG (a crack, a steel slap, a 320 → 120 Hz thump, two inharmonic club heads on D6 and A6), saturated, then the ring-out shimmer of bells on D7, A7 and C8 beating slowly and fading over a second, with the knocked-away club whirling off. +2 dB, non-positional or at the tentacle |
+| `octopus_club_land.wav` | `octopus_club_land`: the knocked-away club lands on the deck | 0.7 s | A club clattering onto planks: four bounces, ever quicker and lower (0, 0.16, 0.27, 0.34 s), each a knock rung through the deck boards (modes 190-1350 Hz) with the steel head tinking on G6 and C7, then a short skid. -4 dB, at the club, pitch ±4% |
+| `octopus_sever.wav` | `octopus_sever`: a bare tentacle is severed | 0.95 s | Cartoon, never gory: a rubber band stretched until it squeaks up G5 → D6, a SNAP with a "thwup" falling 1.4 kHz → 220 Hz and a wobbly boing, then at 0.5 s a splash into the sea with droplets. 0 dB |
+| `octopus_heave.wav` | `octopus_heave`: it pulls a rail down (the deck tilt starts) | 2.2 s | Hull timbers groaning (stick-slip creaks at 18-70 jerks a second rung through the hull's 95-1100 Hz modes), four rigging squeaks (160-300 Hz creaks through a rope block), the sea sloshing along the side in two swells with plips, and a low 70 → 45 Hz shift of the ship's weight. -2 dB, at the low rail |
+| `octopus_ink.wav` | `octopus_ink`: it squirts the ink fairway ("the rough") | 0.72 s | A spluttering squirt (a jet rising 0.9 → 2.8 kHz, gated 24 times a second) over the siphon's squelch, then at 0.24 s a broad wet SPLAT with a thump and drips. -2 dB, at the ink line's start |
+| `octopus_regrip.wav` | `octopus_regrip`: a bare tentacle takes a fresh club from the caddy bag | 0.85 s | Clubs rattling in the bag (steel tinks A6-D7 and shaft knocks, muffled by the bag), then at 0.55 s a suction POP (a sine 260 → 1100 Hz) as the suckers close on the grip. -3 dB, at the bag |
+| `octopus_stunned.wav` | `octopus_stunned`: all four tentacles are severed or bare, and its head flops onto the deck | 1.9 s | A heavy wet thud on the planks (deck knock, 130 → 50 Hz thump, slap, squelch) and a little bounce, then from 0.4 s nine dizzy bubbles circling D6 F6 A6 G6 C7 A6 F6 G6 D6 with a woozy 7 Hz wobble, in a small room. 0 dB |
+| `octopus_defeated.wav` | `octopus_defeated`: beaten, it slides back into the sea | 3.0 s | A long sliding squelch of suckers letting go of the rail (wet pops, a squeak of the rail), a big plunge at 0.85 s, then a long sinking gurgle: bubbles ever lower (1.3 kHz down to about 250 Hz) and sparser over a low burble, and one last plop on D4 at 2.72 s. 0 dB, non-positional |
+
+#### Round 2: teaching the clash, caddy crabs, tee shots, the back nine
+
+The second set (`docs/boss-octopus.md`, "Round 2"), in the same script and matched the same way (-16 dB on the loudest 0.3 s, at most 4 dB of limiting), with two cues deliberately under it (`BOSS_LEVEL_OFFSET_DB`): `octopus_tink` 2 dB under (a blocked strike must never sound like a reward) and `octopus_clash_ring` 14 dB under (a tick that must not mask the clash). Peaky impacts land a little under the target: `octopus_tee_up` -17.6, `octopus_fore` -17.1, `octopus_barrel_hit` -19.2, `octopus_barrel_returned` -18.5, `octopus_barrel_overboard` -17.6, `octopus_crab_out` -20.5. Peaks -1.1 to -4.4 dBFS (the clash ring -15.1). All mono except the stereo stinger `octopus_back_nine`, which is in the octopus music's **G shang** (G A C D F) and uses its squeezebox. Everything starts and ends on a zero sample except the two loops, `octopus_ink_bubble` and `junk_crate_slide` (no fades; their `.import` files have loop on, `edit/loop_mode=2`).
+
+| File | Event: when it plays | Length | How it is built; suggested playback |
+|---|---|---|---|
+| `octopus_tink.wav` | `octopus_tink`: a strike bounces off an armed tentacle or the head outside an opening (with "BLOCKED") | 0.36 s | The opposite of a hit: a deadened steel "tunk" (a damped A5 clank low-passed at 2.2 kHz, no wood, no thump, nothing rings), then a limp "bwoop" sagging D5 → A4 like a shrug. Centroid 1.3 kHz against a hit's bright tok. 0 dB, at the struck spot, pitch ±3% |
+| `octopus_clash_ring.wav` | The timing ring closes on the club (client-side, from the sim's swing timing) | 0.06 s | One glassy tick on C8 (4.2 kHz with a 2.42 overtone) and a faint click, 9 ms decay; 92 % of its energy is above the clash's clang, and it is 14 dB under the other cues. 0 dB, at the club; play it even when the clash plays at the same moment |
+| `octopus_crab_out.wav` | `octopus_crab_out`: a caddy crab scuttles out of the bag with a club | 0.62 s | A rustle of the bag's canvas, a clink of the club (D7), then a skitter of claw clicks in uneven pairs (about 14 a second, 1.8-5.5 kHz with a hint of shell) fading as it runs off. 0 dB, at the bag, pitch ±5% |
+| `octopus_crab_hit.wav` | `octopus_crab_hit`: a strike knocks a crab flying | 0.45 s | A cartoon BONK on the shell (a hollow 620 Hz note with a 2.7× overtone, a click and a little wood tok), a "whee" squeak rising 1.9 → 2.9 kHz as it spins off and the club clinking free (A6). 0 dB, at the crab |
+| `octopus_crab_overboard.wav` | `octopus_crab_overboard`: a knocked crab goes into the sea (its club lost) | 1.35 s | A tiny falling squeal, a squeaky "eeeee" sliding A6 → D5 with a frantic 16 Hz flutter, then a small splash with plips at 0.85 s. -2 dB, at the crab |
+| `octopus_crab_delivered.wav` | `octopus_crab_delivered`: a crab reaches its tentacle, which re-grips | 0.55 s | Two claw clicks, then a smug clink-clink of steel, G6 then D7 ("there you are, sir"). -2 dB, at the tentacle; plays instead of `octopus_regrip` |
+| `octopus_tee_up.wav` | `octopus_tee_up`: it tees up a barrel at the stern | 0.75 s | Two quick taps of a wooden tee into the deck, then at 0.22 s the barrel set down on it (a hollow cask knock through modes 140-2450 Hz, its hoops chattering) and a little settling wobble. -3 dB, at the tee |
+| `octopus_fore.wav` | `octopus_fore`: the drive, the barrel launched down its lane | 1.15 s | A heavy downswing whoosh, then at 0.2 s a huge THWACK of a driver on the barrel (a sharp crack, the cask ringing hard, an 820 Hz wood tok, a 180 → 50 Hz thump, saturated) and the barrel tumbling away (a falling whoosh pulsing as it turns). +1 dB, at the tee; in Rage play it once for the fan, not once a barrel |
+| `octopus_barrel_hit.wav` | `octopus_barrel_hit`: a driven barrel strikes a fighter | 0.55 s | A hollow barrel BOOM against the body (crack, the cask ringing, a slap and a thump) with the hoops rattling, saturated. Unlike `hit_N`: no clean tok, a cask. 0 dB, at the fighter, pitch ±4% |
+| `octopus_barrel_returned.wav` | `octopus_barrel_returned`: a fighter golfs a barrel back at it | 0.8 s | The satisfying clean "thock" (a bright wood tok on C6 over a tight 220 → 90 Hz thump and a light cask knock), a "good shot" ping G6 then D7, and the barrel whooshing away rising 0.6 → 3.2 kHz. +1 dB, at the fighter |
+| `octopus_barrel_smash.wav` | `octopus_barrel_smash`: a golfed-back barrel bursts on its face | 1.3 s | Cartoon: a big CRUNCH (crack, hollow boom, grainy splinter burst, a wet slap of the face), then staves clattering everywhere (a scatter of wood toks 0.5-1.8 kHz, ever sparser, to 1 s), a loose hoop boinging (420 → 330 Hz spring) and rattling away. Saturated. +1 dB, at the face |
+| `octopus_barrel_overboard.wav` | `octopus_barrel_overboard`: a barrel leaves the deck | 1.3 s | A last knock on the rail, a short tumbling whoosh, a big splash at 0.42 s with droplets and a three-bubble glug as it bobs. -3 dB, where it went over |
+| `octopus_grip.wav` | A tentacle rises out of the sea and slaps its grip onto the rail | 0.45 s | Wet, rubbery and cartoon: a broad slap and a fleshy "thwap" falling 520 → 180 Hz, a knock on the rail rung through the hull timbers' modes, a 200 → 70 Hz thump, the suckers clamping (a squelch and a 0.9 → 1.7 kHz suction "tchk" at 0.1 s), then a few seawater drips; saturated. Loudness -17.4 dB (a peaky cue, a little under the target), peak -1.1 dBFS. -2 dB, at the tentacle, pitch ±5% |
+| `octopus_ink_bubble.wav` | The toxic ink puddle, the whole time it lies on the deck | 2.0 s, **loop** | Thick and slightly sinister: a sticky low gloop (120-900 Hz noise churning in a 15 Hz grain), eleven slow viscous "blorps" (150-380 Hz, swelling up in pitch, each bursting with a wet pop), a few small fizzing plips and a faint G2 undertone ebbing once a loop. Seamless (circular filters, sounds wrapped round the seam, the G2 a whole number of cycles; seam check 10th percentile), starts on its quietest point. Imported with loop on. Loop it at the puddle while it lasts, quietly (-12 dB), fade out over 0.3 s as it dries; one player per puddle |
+| `octopus_ink_sizzle.wav` | A fighter takes damage standing in the ink | 0.34 s | A short acidic fizz: a dense crackle of about 70 tiny pops (1.2-6 kHz, thinning fast) over a 2-5.5 kHz hiss, and two little acid blisters popping. -3 dB, at the fighter, pitch ±8%; rate-limit it (once every 0.4 s per fighter at most) |
+| `octopus_back_nine.wav` | `octopus_back_nine`: the Interlude below 60 % health ("Back nine. Now we play properly.") | 3.0 s, stereo | A posh-but-menacing "second half" in G shang: a ship's bell rings twice (G5, "the turn"), the squeezebox (two reeds 13 cents apart and one an octave down, as in the music) doubled by a guzheng minces up the call's head G4 A4 C5 D5 in eighths at the music's tempo to a trilled F5 (the raised little finger), then at 1.7 s the menace: a low taiko and a gong gliding onto G2 under a dark G2-D3-G3 squeezebox drone with a slow tremolo, the call's tail sinking C4 A3 G3, in a room. Non-positional, over the music (duck the music 4 dB) |
+
+#### Round 3: lashes, the grab, chip shots, crab nips, waves
+
+The third set (`docs/boss-octopus.md`, "Round 3"), in the same script and matched the same way (-16 dB on the loudest 0.3 s, at most 4 dB of limiting). Peaky impacts land under the target: `octopus_slam` -19.2, `octopus_grab_miss` -20.5, `octopus_chip` -18.5, `octopus_chip_gone` -18.8, `octopus_crab_nip` -23.0 (a small knock; it stays small). Peaks -1.1 to -4.5 dBFS, all mono, every file starts and ends on a zero sample, none loops. Pitched parts are in **G shang** (G A C D F). The four Telegraphs (`*_windup`, `octopus_chip_aim`, `octopus_wave_warn`) all climb in pitch and swell to their loudest at the very end (their first 0.3 s measure -21 to -41 dB), so the "now" is unmistakable; they are shorter than the shortest Telegraph so the move's own sound follows them. The rewards (`octopus_grab_free`, `octopus_chip_returned`) end on bright rising bells. The view already plays each by its event name (`_cue` in `octopus_boss_view.gd`, with an older sound while a file is missing).
+
+| File | Event: when it plays | Length | How it is built; suggested playback |
+|---|---|---|---|
+| `octopus_sweep_windup.wav` | `octopus_sweep_windup`: a bare tentacle draws back for a sweep (Telegraph) | 1.0 s | A rubbery tone climbing G4 A4 C5 D5 and swelling, a tightening squelch (0.5 → 1.8 kHz), six sucker pops ever quicker and louder, and a whoosh rising 0.3 → 2.4 kHz to the end. 0 dB, at the tentacle |
+| `octopus_sweep.wav` | `octopus_sweep`: the sweep rakes its 140° fan | 0.85 s | A huge wet whoosh, lower and broader than the club swing (180 Hz to 2.2 kHz and back, peak at 0.32 s), a 95 → 50 Hz mass going by, spray, a squelch and a water slap at the end; lightly saturated. 0 dB |
+| `octopus_slam_windup.wav` | `octopus_slam_windup`: a tentacle rears for a slam (Telegraph) | 0.95 s | A wet squelch rising 0.3 → 1.8 kHz, a tone climbing D4 G4 A4 D5, rigging creaking ever faster (20 → 80 jerks a second), drips, and a sharp suck of air at the top (0.75 s). 0 dB, at the tentacle |
+| `octopus_slam.wav` | `octopus_slam`: the slam hits its strip (and the shockwave) | 0.9 s | A deck-shaking SLAP: broad slap, a 420 → 140 Hz "thwap", the heavy plank knock, the hull timbers booming, a 90 → 35 Hz thump, loose things rattling (wood toks), spray; saturated. 0 dB, at the strip |
+| `octopus_grab_windup.wav` | `octopus_grab_windup`: a tentacle curls over its circle (Telegraph) | 0.9 s | Five suction squeaks climbing G5 A5 C6 D6 F6, each sooner and louder (the circle tightening), each with a little pop, over a creeping squelch. 0 dB, at the circle |
+| `octopus_grab.wav` | `octopus_grab`: it catches a fighter | 0.6 s | A wet slap and thump, a squelch sliding 1.4 kHz → 500 Hz as it wraps, the rubbery creak of the squeeze, and two sucker "tchk"s; saturated. 0 dB, at the fighter |
+| `octopus_grab_miss.wav` | `octopus_grab_miss`: it comes down on an empty circle | 0.5 s | A flat smack on the planks (slap and deck knock), a limp rubbery wobble (260 → 200 Hz) and spray. 0 dB |
+| `octopus_grab_free.wav` | `octopus_grab_free`: teammates' strikes free the held fighter (reward) | 0.7 s | A big release POP (sine 250 Hz → 1.2 kHz), a springy boing G5 → D6, and bright bells on D7 then A7. 0 dB, at the fighter |
+| `octopus_grab_bite.wav` | `octopus_grab_bite`: the held fighter is bitten and flung | 0.75 s | A cartoon CHOMP: two beak clacks (wood toks 0.9 and 1.1 kHz), a crunchy snap and a thump, then a whoosh as they are tossed; saturated. 0 dB |
+| `octopus_chip_aim.wav` | `octopus_chip_aim`: the putter waggle, aim line shown (Telegraph) | 0.62 s | Two dainty swishes, then three steel ticks climbing G6 A6 D7 (0.28, 0.40, 0.50 s), the last the loudest: "ready". 0 dB, at the head |
+| `octopus_chip.wav` | `octopus_chip`: the ball is putted | 0.4 s | A crisp tock on D6 with a steel tink on A6 and a click, and the ball whizzing off (4.5 → 1.8 kHz). 0 dB, at the head |
+| `octopus_chip_hit.wav` | `octopus_chip_hit`: the ball hits a fighter | 0.35 s | A hard little BONK (900 Hz with a 2.6× overtone, falling a touch), a sharp click and slap, a rebound tick. 0 dB, at the fighter, pitch ±4% |
+| `octopus_chip_returned.wav` | `octopus_chip_returned`: a Parry or Swing sends it back (reward) | 0.65 s | A clean bright tock on G6 over a tight thump, a sparkling "good shot" arpeggio D6 G6 D7 and the ball whizzing away rising 1.5 → 5 kHz. +1 dB, at the fighter |
+| `octopus_chip_smash.wav` | `octopus_chip_smash`: the returned ball bonks its head | 0.7 s | A rubbery BOINK on the dome (520 → 330 Hz), an offended voiced "oof" sagging 220 → 140 Hz through a wet squelch, and a little dizzy ding on A6. 0 dB, at the head |
+| `octopus_chip_gone.wav` | `octopus_chip_gone`: the ball goes over the side | 0.45 s | A soft plop (a 380 Hz bubble rising), a tiny splash and two plips. -4 dB, where it went |
+| `octopus_crab_nip.wav` | `octopus_crab_nip`: a crab nips a fighter it runs into | 0.22 s | A tiny "snip-snip": two shell clicks with wood toks and a scissor glint (2.5-5.5 kHz), and an indignant squeak 2.2 → 2.9 kHz. 0 dB, at the fighter, pitch ±6% |
+| `octopus_wave_warn.wav` | `octopus_wave_warn`: a wave builds on the low side (Telegraph) | 1.0 s | A rushing roar building (its band climbing 150 Hz → 1.8 kHz), the hull groaning, a low D2/D3 swelling and the ship's bell knocked twice on D6 by the roll. 0 dB, at the low rail |
+| `octopus_wave.wav` | `octopus_wave`: the wave washes over the low side | 1.2 s | A broad white crash (0.2-4.5 kHz), a 130 → 50 Hz thump and a slap on the planks, then water rushing across the deck with plips; lightly saturated. 0 dB, at the low rail; it may overlap the arena's cosmetic `junk_wave_crash` |
+
+**The Junk's ship life** (`junk_*`, cosmetic and client-only, for the arena-builder's crates, gulls, waves and sailors). Levelled with the Boss's cues (`junk_` is in `BOSS_PREFIXES`); all mono, to place in 3D. Render them with `python3 tools/audio/make_sfx.py $(python3 tools/audio/make_sfx.py --list | grep '^junk_')`.
+
+| File | When it plays | Length | How it is built; suggested playback |
+|---|---|---|---|
+| `junk_crate_slide.wav` | A loose cargo crate sliding with the tilt (back nine) | 1.0 s, **loop** | A gritty wooden scrape: stick-slip jerks about 60 a second rung through a crate's hollow modes (120-2300 Hz) over grainy friction noise, with three slow surges a loop. Seamless (circular filters and resonance; seam check 57th percentile), imported with loop on. Loop it while the crate moves, one player per crate; volume and `pitch_scale` (0.8-1.2) from the slide speed, fade out over 0.1 s when it stops. -6 dB |
+| `junk_crate_thud.wav` | A sliding crate slams into the mast, the rail or a fighter | 0.6 s | A heavy hollow box thud (crack, the crate's modes, a thump) on ringing deck planks, the cargo inside rattling for 0.25 s; saturated. -3 dB, at the crate, pitch ±6% |
+| `junk_gull.wav` | A circling gull calls (ambient, every 6-15 s at random) | 1.0 s | A long "kyaaow" (a harsh nasal voice gliding 700 → 1150 → 640 Hz through a reedy formant at 2.4 kHz, with a rasp) then two short "kyow-kyow"s. -10 dB, at a gull, pitch ±10% so the flock varies |
+| `junk_gull_scatter.wav` | Gulls scatter at a big hit (a clash, a smash, a Ring-out) | 1.3 s | A flurry of wing-flaps from five birds (soft 0.3-3.5 kHz bursts, 9-13 a second each, thinning out) and three alarmed squawks. -6 dB, at the flock |
+| `junk_wave_crash.wav` | A wave slops over the low rail in a heave | 1.9 s | A rising rush, the crash at 0.35 s (a broad white burst, a 140 → 55 Hz thump and a slap on the planks), then water running off the deck with plips. -3 dB, at the low rail |
+| `junk_sailor_cheer.wav` | The cowering sailors cheer when it's Stunned | 1.6 s | A small crowd, no words: seven formant voices (110-190 Hz, each its own vowel and timing) swelling from a murmured "uh" into a rising "aaay!", with scattered claps, in a small room. -6 dB, at the sailors |
+
+**Why the sailors' cheer is numpy, not a voice (ADR 0017):** it is a wordless crowd swell under the Stun, seven murmured vowels blending into one "aaay!" with claps, not a character's lines or cries, so it is kept synthesised in `make_sfx.py`. It was not tried through OpenRouter: the user chose to keep it (2026-12-16) to spend OpenRouter calls on the music first. If the sailors ever get their own lines, voice them with `make_voice.py`.
 
 ### Pick calls
 
@@ -565,3 +655,96 @@ The Giant AI's Speech (glossary) and every Taunt, as a male counterpart of GLaDO
 | `ai_taunt_frog_1.wav` | Taunt about a frog (`AI_TAUNTS_ANIMAL`), line 1 | 3.09 s (max 3.09) | "Ping. Pong. Gone. Your words, Lily-Za." |
 | `ai_taunt_duck_1.wav` | Taunt about a duck (`AI_TAUNTS_ANIMAL`), line 1 | 3.45 s (max 3.45) | "Auntie Yaya, did YOU eat? Because you just got served." |
 | `ai_taunt_unicorn_1.wav` | Taunt about a unicorn (`AI_TAUNTS_ANIMAL`), line 1 | 3.27 s (max 3.27) | "Princess Sparkle: fan club membership revoked." |
+
+### Master Eight-Iron, the Giant Octopus
+
+A voice for the Giant Octopus is being tried out: a huge sea monster who is an impeccably polite, upper-class English gentleman and snobbish golf pro (deep, cavernous, slow, plummy received pronunciation, condescending, a faint wet gurgle). Every Taunt in `OCTOPUS_TAUNTS` (`rules.gd`) is voiced (2026-12-17, 75 takes, about $0.41). Before that the user approved two test takes (2026-12-17: a serious reading, then a jolly, playful one, which `OCTOPUS_BRIEF` now asks for). The take is gpt-audio voice **ballad** (`OCTOPUS_VOICE`, brief `OCTOPUS_BRIEF` in `make_voice.py`), then `octopus_voice`: PSOLA down 2.5 semitones (`OCTOPUS_PITCH`), formants scaled 0.88 (a bigger throat), a light sub-octave shadow under 400 Hz, a quick watery chorus wobble and a fast wandering amplitude ripple (the bubbly gurgle), dark EQ (low shelf +5 dB at 140 Hz, cut at 2.4 kHz, high cut 8.5 kHz), light saturation and compression, then a small, dry ship's hold (close planking reflections, 0.32 s decay, 7% mix, 0.35 s tail). Second pass (the user: a little less serious, a little less echo); the first pass was -4 semitones, formants 0.84 and a 0.7 s hold.
+
+Each Taunt's take is asked for with the moment it plays (`OCTOPUS_MOMENT`) and its time on screen (`len / OCTOPUS_TAUNT_CPS + OCTOPUS_TAUNT_SHOW`); a line of two words or fewer ("I SAY!", "Fore!", "Divot!") is also quoted as dialogue in the context, and `*hack*`'s asterisks are dropped from the spoken text. The clips are `assets/audio/voice/octopus_taunt_<moment>_<n>.wav`, n counted from 1 in the file's order (the sim's `octopus_taunt` event carries n from 0). They are **not wired into the client yet** (the client shows the Taunt as text). Render them all with `python3 tools/audio/make_voice.py octopus`; `build/octopus_taunts_reel.wav` (all of them in order, 0.6 s apart) was made for listening.
+
+**Timing:** the reading is unhurried and nothing is squeezed, so 42 of the 75 clips run past their Taunt's time on screen (up to 6.85 s against 3.9 s for `wiped_1`; the 0.35 s hall tail not counted). If they are wired in, either let the voice outlast the text or squeeze them with `wsola` (as LAO-9000's are).
+
+The test line is not in the game and is left out of a full render: render it by name to a folder to listen to with `--out`. (The first, serious test take was deleted; the playful one is kept, as the reference for the voice.)
+
+```sh
+python3 tools/audio/make_voice.py octopus_voice_test --out build
+```
+
+| File | Plays | Length | Notes |
+|---|---|---|---|
+| `octopus_voice_test.wav` (in `build/`) | nothing yet: a test of the voice | 4.15 s | "Come along, the clubhouse is this way." Second take (a jolly, theatrical, mock-posh reading with a playful lilt), transcript match 1.00; pitch median 176 Hz dry, 119 Hz after the chain; peak -1.0 dBFS |
+| `octopus_taunt_start_1.wav` | Taunt, moment `start`: the fight begins; he greets the fighters on his ship | 5.28 s (shown 4.20 s) | "Good afternoon. Do try to keep up. The club is the long end." |
+| `octopus_taunt_start_2.wav` | Taunt, moment `start`: the fight begins; he greets the fighters on his ship | 6.38 s (shown 4.26 s) | "Ah, the new members. Tee times are strictly observed, you know." |
+| `octopus_taunt_start_3.wav` | Taunt, moment `start`: the fight begins; he greets the fighters on his ship | 5.61 s (shown 4.22 s) | "Shall we play a round? Mind the rough, and mind your manners." |
+| `octopus_taunt_practice_1.wav` | Taunt, moment `practice`: he takes a fussy practice swing before swinging a club at them | 4.93 s (shown 3.94 s) | "Observe the follow-through. You may take notes." |
+| `octopus_taunt_practice_2.wav` | Taunt, moment `practice`: he takes a fussy practice swing before swinging a club at them | 5.95 s (shown 4.06 s) | "Head down, eyes on the ball. Not that you would know." |
+| `octopus_taunt_practice_3.wav` | Taunt, moment `practice`: he takes a fussy practice swing before swinging a club at them | 4.14 s (shown 3.76 s) | "A practice swing. Some of us practise." |
+| `octopus_taunt_blocked_1.wav` | Taunt, moment `blocked`: a fighter hits his body, which does nothing; he tells them to clash with his club instead | 3.74 s (shown 3.56 s) | "Tsk. Meet my swing, amateur." |
+| `octopus_taunt_blocked_2.wav` | Taunt, moment `blocked`: a fighter hits his body, which does nothing; he tells them to clash with his club instead | 6.09 s (shown 4.36 s) | "One does not hack at a gentleman. Clash with the club as it lands." |
+| `octopus_taunt_blocked_3.wav` | Taunt, moment `blocked`: a fighter hits his body, which does nothing; he tells them to clash with his club instead | 5.56 s (shown 4.22 s) | "Your grip is an affront to the game. Strike the club, not me." |
+| `octopus_taunt_clash_1.wav` | Taunt, moment `clash`: a fighter has just clashed with his club as it landed, knocking it aside | 1.43 s (shown 3.12 s) | "I SAY!" |
+| `octopus_taunt_clash_2.wav` | Taunt, moment `clash`: a fighter has just clashed with his club as it landed, knocking it aside | 3.76 s (shown 3.80 s) | "I say! That was very nearly a golf shot." |
+| `octopus_taunt_clash_3.wav` | Taunt, moment `clash`: a fighter has just clashed with his club as it landed, knocking it aside | 4.10 s (shown 3.76 s) | "Good heavens. Beginner's luck, surely." |
+| `octopus_taunt_sever_1.wav` | Taunt, moment `sever`: a fighter has just knocked off one of his club-holding tentacles | 4.51 s (shown 3.78 s) | "That arm was a member of long standing!" |
+| `octopus_taunt_sever_2.wav` | Taunt, moment `sever`: a fighter has just knocked off one of his club-holding tentacles | 2.61 s (shown 3.48 s) | "How frightfully uncouth." |
+| `octopus_taunt_sever_3.wav` | Taunt, moment `sever`: a fighter has just knocked off one of his club-holding tentacles | 3.03 s (shown 3.94 s) | "I shall be writing to the committee about this." |
+| `octopus_taunt_heave_1.wav` | Taunt, moment `heave`: he tilts the deck of the ship so the fighters slide | 5.23 s (shown 3.94 s) | "Mind the slope. The fairway breaks to the left." |
+| `octopus_taunt_heave_2.wav` | Taunt, moment `heave`: he tilts the deck of the ship so the fighters slide | 4.78 s (shown 3.96 s) | "A little undulation. Keeps the riff-raff honest." |
+| `octopus_taunt_heave_3.wav` | Taunt, moment `heave`: he tilts the deck of the ship so the fighters slide | 3.91 s (shown 3.78 s) | "The green is rather fast today, I find." |
+| `octopus_taunt_ink_1.wav` | Taunt, moment `ink`: he squirts a slippery pool of ink on the deck | 1.80 s (shown 3.38 s) | "Do enjoy the rough." |
+| `octopus_taunt_ink_2.wav` | Taunt, moment `ink`: he squirts a slippery pool of ink on the deck | 5.21 s (shown 3.88 s) | "Off the fairway again? How very predictable." |
+| `octopus_taunt_ink_3.wav` | Taunt, moment `ink`: he squirts a slippery pool of ink on the deck | 3.60 s (shown 3.84 s) | "A spot of rough for the high-handicappers." |
+| `octopus_taunt_crab_delivered_1.wav` | Taunt, moment `crab_delivered`: his crab caddy has just brought him a fresh golf club | 4.21 s (shown 3.78 s) | "Thank you, Jenkins. Fresh club, please." |
+| `octopus_taunt_crab_delivered_2.wav` | Taunt, moment `crab_delivered`: his crab caddy has just brought him a fresh golf club | 5.79 s (shown 3.86 s) | "Ah, my caddy. Good help is so hard to find." |
+| `octopus_taunt_crab_delivered_3.wav` | Taunt, moment `crab_delivered`: his crab caddy has just brought him a fresh golf club | 4.86 s (shown 3.86 s) | "A new club. The old one had seen your sort." |
+| `octopus_taunt_crab_overboard_1.wav` | Taunt, moment `crab_overboard`: a fighter has knocked his crab caddy off the ship | 4.29 s (shown 3.88 s) | "Jenkins! We shall dock that from your wages." |
+| `octopus_taunt_crab_overboard_2.wav` | Taunt, moment `crab_overboard`: a fighter has knocked his crab caddy off the ship | 5.49 s (shown 3.98 s) | "You struck my caddy? Have you no breeding at all?" |
+| `octopus_taunt_crab_overboard_3.wav` | Taunt, moment `crab_overboard`: a fighter has knocked his crab caddy off the ship | 3.49 s (shown 3.76 s) | "That crab was on a very modest salary." |
+| `octopus_taunt_tee_1.wav` | Taunt, moment `tee`: he tees up a golf ball and drives it at the fighters | 1.10 s (shown 3.10 s) | "Fore!" |
+| `octopus_taunt_tee_2.wav` | Taunt, moment `tee`: he tees up a golf ball and drives it at the fighters | 3.87 s (shown 3.66 s) | "Fore! Not that you would hear it." |
+| `octopus_taunt_tee_3.wav` | Taunt, moment `tee`: he tees up a golf ball and drives it at the fighters | 5.20 s (shown 3.90 s) | "Driver, please. This one is going a long way." |
+| `octopus_taunt_returned_1.wav` | Taunt, moment `returned`: a fighter has hit his own golf ball back into him | 4.68 s (shown 3.90 s) | "You played it BACK? That is not in the rules!" |
+| `octopus_taunt_returned_2.wav` | Taunt, moment `returned`: a fighter has hit his own golf ball back into him | 5.64 s (shown 4.02 s) | "One does not return a drive. It simply is not done!" |
+| `octopus_taunt_returned_3.wav` | Taunt, moment `returned`: a fighter has hit his own golf ball back into him | 3.66 s (shown 3.74 s) | "Who taught you to putt like that? Ow." |
+| `octopus_taunt_back_nine_1.wav` | Taunt, moment `back_nine`: his second half of the fight begins, harder | 4.22 s (shown 3.64 s) | "Back nine. Now we play properly." |
+| `octopus_taunt_back_nine_2.wav` | Taunt, moment `back_nine`: his second half of the fight begins, harder | 5.77 s (shown 4.06 s) | "The front nine was a courtesy. The back nine is golf." |
+| `octopus_taunt_back_nine_3.wav` | Taunt, moment `back_nine`: his second half of the fight begins, harder | 3.35 s (shown 3.82 s) | "Back nine. Fetch the good clubs, Jenkins." |
+| `octopus_taunt_rage_1.wav` | Taunt, moment `rage`: he loses his temper for the last part of the fight | 4.59 s (shown 3.60 s) | "Right. Gloves off. Monocle in." |
+| `octopus_taunt_rage_2.wav` | Taunt, moment `rage`: he loses his temper for the last part of the fight | 3.97 s (shown 3.84 s) | "That is quite ENOUGH. Out of my clubhouse!" |
+| `octopus_taunt_rage_3.wav` | Taunt, moment `rage`: he loses his temper for the last part of the fight | 3.20 s (shown 3.64 s) | "I have been EXCEEDINGLY patient!" |
+| `octopus_taunt_ringout_1.wav` | Taunt, moment `ringout`: a fighter has just been knocked off the ship into the sea | 3.33 s (shown 3.74 s) | "Out of bounds. Take a penalty stroke." |
+| `octopus_taunt_ringout_2.wav` | Taunt, moment `ringout`: a fighter has just been knocked off the ship into the sea | 3.11 s (shown 3.54 s) | "Lost ball. Do drop another." |
+| `octopus_taunt_ringout_3.wav` | Taunt, moment `ringout`: a fighter has just been knocked off the ship into the sea | 3.83 s (shown 3.72 s) | "And into the water hazard. Splendid." |
+| `octopus_taunt_pool_out_1.wav` | Taunt, moment `pool_out`: the team is down to its last chance | 5.33 s (shown 4.02 s) | "Your last ball, I believe. Make it count, for once." |
+| `octopus_taunt_pool_out_2.wav` | Taunt, moment `pool_out`: the team is down to its last chance | 2.74 s (shown 3.52 s) | "No more mulligans for you." |
+| `octopus_taunt_pool_out_3.wav` | Taunt, moment `pool_out`: the team is down to its last chance | 4.31 s (shown 3.86 s) | "Final hole. I shall be gracious in victory." |
+| `octopus_taunt_low_1.wav` | Taunt, moment `low`: he is badly hurt | 4.80 s (shown 3.80 s) | "A minor setback. I am merely warming up." |
+| `octopus_taunt_low_2.wav` | Taunt, moment `low`: he is badly hurt | 4.47 s (shown 3.68 s) | "Caddy! A towel. And a stiff drink." |
+| `octopus_taunt_low_3.wav` | Taunt, moment `low`: he is badly hurt | 4.14 s (shown 3.90 s) | "I shan't be beaten by a public-course rabble!" |
+| `octopus_taunt_defeat_1.wav` | Taunt, moment `defeat`: he is beaten and sinks into the sea | 3.83 s (shown 3.84 s) | "Well played. I shall resign my membership." |
+| `octopus_taunt_defeat_2.wav` | Taunt, moment `defeat`: he is beaten and sinks into the sea | 4.48 s (shown 3.72 s) | "Disqualified... by ruffians... glub." |
+| `octopus_taunt_defeat_3.wav` | Taunt, moment `defeat`: he is beaten and sinks into the sea | 4.50 s (shown 3.88 s) | "Do not tell the club about this. Glub, glub." |
+| `octopus_taunt_wiped_1.wav` | Taunt, moment `wiped`: he has knocked out the whole team and won | 6.85 s (shown 3.94 s) | "Game, set and... no, wrong sport. Still, I win." |
+| `octopus_taunt_wiped_2.wav` | Taunt, moment `wiped`: he has knocked out the whole team and won | 3.32 s (shown 3.80 s) | "Do come back when you have had a lesson." |
+| `octopus_taunt_wiped_3.wav` | Taunt, moment `wiped`: he has knocked out the whole team and won | 6.71 s (shown 4.00 s) | "Eighteen holes, eighteen embarrassments. Good day." |
+| `octopus_taunt_sweep_1.wav` | Taunt, moment `sweep`: with no club left, he sweeps a bare tentacle across the deck | 5.20 s (shown 3.76 s) | "No club? No matter. Mind your footing." |
+| `octopus_taunt_sweep_2.wav` | Taunt, moment `sweep`: with no club left, he sweeps a bare tentacle across the deck | 6.17 s (shown 4.04 s) | "A bare-handed drive. Terribly vulgar, but effective." |
+| `octopus_taunt_sweep_3.wav` | Taunt, moment `sweep`: with no club left, he sweeps a bare tentacle across the deck | 2.19 s (shown 3.52 s) | "Clear the fairway, please!" |
+| `octopus_taunt_slam_1.wav` | Taunt, moment `slam`: he slams a tentacle down onto the deck | 0.94 s (shown 3.12 s) | "Divot!" |
+| `octopus_taunt_slam_2.wav` | Taunt, moment `slam`: he slams a tentacle down onto the deck | 3.39 s (shown 3.68 s) | "Replace your divots, I always say." |
+| `octopus_taunt_slam_3.wav` | Taunt, moment `slam`: he slams a tentacle down onto the deck | 4.68 s (shown 3.68 s) | "A firm hand on the green. Like so." |
+| `octopus_taunt_grab_1.wav` | Taunt, moment `grab`: he grabs a fighter with a tentacle and lifts them up | 4.28 s (shown 3.78 s) | "Come here, you. A word about your grip." |
+| `octopus_taunt_grab_2.wav` | Taunt, moment `grab`: he grabs a fighter with a tentacle and lifts them up | 3.71 s (shown 3.68 s) | "Caddy wanted. The pay is dreadful." |
+| `octopus_taunt_grab_3.wav` | Taunt, moment `grab`: he grabs a fighter with a tentacle and lifts them up | 3.65 s (shown 3.80 s) | "Let me show you the clubhouse. Up close." |
+| `octopus_taunt_grab_free_1.wav` | Taunt, moment `grab_free`: a fighter has broken free of his tentacle's grab | 5.01 s (shown 3.54 s) | "Unhand my... oh, very well." |
+| `octopus_taunt_grab_free_2.wav` | Taunt, moment `grab_free`: a fighter has broken free of his tentacle's grab | 4.08 s (shown 3.80 s) | "How dare you interrupt a private lesson!" |
+| `octopus_taunt_grab_free_3.wav` | Taunt, moment `grab_free`: a fighter has broken free of his tentacle's grab | 3.51 s (shown 3.58 s) | "Ow! That was a sensitive arm." |
+| `octopus_taunt_chip_1.wav` | Taunt, moment `chip`: he chips a golf ball at a fighter hiding far away at the back | 3.28 s (shown 3.70 s) | "A little chip for the back markers." |
+| `octopus_taunt_chip_2.wav` | Taunt, moment `chip`: he chips a golf ball at a fighter hiding far away at the back | 4.44 s (shown 3.82 s) | "Hiding at the back? I can putt from here." |
+| `octopus_taunt_chip_3.wav` | Taunt, moment `chip`: he chips a golf ball at a fighter hiding far away at the back | 5.87 s (shown 3.94 s) | "Lie on the far side all you like. I never miss." |
+| `octopus_taunt_chip_returned_1.wav` | Taunt, moment `chip_returned`: a fighter has hit his chipped ball back into him | 3.85 s (shown 3.60 s) | "You putted it BACK? Barbarian!" |
+| `octopus_taunt_chip_returned_2.wav` | Taunt, moment `chip_returned`: a fighter has hit his chipped ball back into him | 5.33 s (shown 3.64 s) | "Ow. My own ball. How mortifying." |
+| `octopus_taunt_chip_returned_3.wav` | Taunt, moment `chip_returned`: a fighter has hit his chipped ball back into him | 4.35 s (shown 3.92 s) | "That is a two-stroke penalty for impertinence!" |
+| `octopus_taunt_wave_1.wav` | Taunt, moment `wave`: he sends a wave washing over the deck | 4.47 s (shown 3.62 s) | "Mind the spray. I did warn you." |
+| `octopus_taunt_wave_2.wav` | Taunt, moment `wave`: he sends a wave washing over the deck | 3.74 s (shown 3.72 s) | "The water hazard comes to you today." |
+| `octopus_taunt_wave_3.wav` | Taunt, moment `wave`: he sends a wave washing over the deck | 5.02 s (shown 3.96 s) | "A bracing sea breeze. Do stand on the high side." |

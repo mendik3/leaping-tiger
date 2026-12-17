@@ -116,10 +116,13 @@ var _steam := 0.0  ## seconds to the next puff of Rage steam
 var _reared := false  ## the model is pitched up (put back once the Pound is done)
 ## The floor's radius now (the client sets it each frame): ground marks stop at it.
 var floor_radius := 99.0
+## The arena's Hazard (the client sets it each frame), for the floor's height
+## where it tilts (Hazard.ground_height); null before the first frame.
+var hazard: Hazard = null
 
 
 ## A Boss with its own view script (the rest are drawn by this one).
-const VIEWS := {"ai": "res://scripts/client/ai_boss_view.gd"}
+const VIEWS := {"ai": "res://scripts/client/ai_boss_view.gd", "octopus": "res://scripts/client/octopus_boss_view.gd"}
 
 
 static func make(boss_kind: String) -> BossView:

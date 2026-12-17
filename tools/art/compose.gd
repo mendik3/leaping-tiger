@@ -1,5 +1,5 @@
 extends SceneTree
-## Step 2 of the AI art (ADR 0018), after tools/art/make_images.py: from the cached
+## Step 2 of the AI art, after tools/art/make_images.py: from the cached
 ## images in tools/art/images/ it writes, with no network and no key:
 ##   assets/art/portraits/<animal>.jpg  each Fighter's portrait for the fighter select
 ##   assets/art/arenas/<id>.jpg         each Arena's splash for the Arena pick
