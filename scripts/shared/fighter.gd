@@ -141,10 +141,11 @@ func is_in() -> bool:
 	return state != State.FALLING and state != State.OUT
 
 
+## Whether the floor is under this fighter (Hazard.on_floor): off it, a
+## fighter on its feet falls, a Ring-out.
 func over_arena(arena_radius: float, hz: Hazard = null) -> bool:
 	var at := Vector2(pos.x, pos.z)
-	var rim := hz.floor_radius(at.normalized(), arena_radius) if hz != null else arena_radius
-	return at.length() <= rim
+	return hz.on_floor(at, arena_radius) if hz != null else at.length() <= arena_radius
 
 
 func shove_weight() -> float:
@@ -836,8 +837,9 @@ func _avalanche_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 	var at := Vector2(pos.x, pos.z)
 	if _hit_solid(hz):
 		_bounce(-facing)
-	elif at.length() + stat("radius") * roll_size() >= hz.floor_radius(at.normalized(), arena_radius):
-		_bounce(-at.normalized() if at.length() > 0.01 else -facing)
+	elif not hz.on_floor(at, arena_radius, stat("radius") * roll_size()):
+		var inward := hz.floor_inward(at, arena_radius)
+		_bounce(inward if inward.length_squared() > 0.0001 else -facing)
 	elif state_time >= sig_value("time") - 0.0001:
 		_bounce(-facing)
 
@@ -1150,7 +1152,10 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 		_keep_outside_rim(arena_radius, hz)
 	if pos.y > 0.0:
 		return
-	if not over_arena(arena_radius, hz):
+	# Already below the floor's level since last tick, it cannot land: a floor
+	# it drifts under (a separate cloud; the main rim keeps it outside above)
+	# is solid from below too.
+	if not over_arena(arena_radius, hz) or (previous_y < 0.0 and pos.y < 0.0 and not _rising_recovery()):
 		if pos.y >= Rules.RECOVERY_MIN_Y and recovery_time < Rules.RECOVERY_SPENT:
 			return  # Allow an unused or already-started Recovery to clear the rim.
 		if can_glide_back():
@@ -1158,7 +1163,7 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 		_start_falling()
 		return
 	# A Recovery below the platform must actually rise to its surface before landing.
-	if pos.y < 0.0 and vel.y > 0.0 and recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_SPENT:
+	if pos.y < 0.0 and _rising_recovery():
 		return
 	if smash_out:
 		_fling_out(arena_radius)  # a Smash never lands back on the Arena
@@ -1180,6 +1185,11 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 		flat = flat.normalized() * speed
 		vel.x = flat.x
 		vel.z = flat.y
+
+
+## Flying up in a Recovery it has started.
+func _rising_recovery() -> bool:
+	return vel.y > 0.0 and recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_SPENT
 
 
 ## Catch the rim only while moving toward it, close enough to reach, and after

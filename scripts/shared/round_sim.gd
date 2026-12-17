@@ -337,6 +337,8 @@ func _combat_targets(attacker: Fighter) -> Array:
 		ball = (hazard as GolfFu).ball_for(attacker.id)
 	elif hazard is GongGolf:
 		ball = (hazard as GongGolf).live_ball(attacker.id)
+	elif boss != null:
+		ball = boss.ball()  # the Pearl Dragon's Pearl, while it lies free
 	if ball != null:
 		targets.append(ball)
 	if boss != null and boss.is_in():
@@ -354,6 +356,8 @@ func _combat_target(id: int) -> Fighter:
 			return ball
 	elif id == GongBall.TARGET_ID and hazard is GongGolf:
 		return (hazard as GongGolf).live_ball()
+	elif id == GongBall.TARGET_ID and boss != null and boss.ball() != null:
+		return boss.ball()
 	return fighters.get(id)
 
 
@@ -741,7 +745,7 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 				(hazard as GolfFu).stroke(f.id)
 			elif f.released_swing >= 0.0 or f.combo_strike > 0:  # the striker's own hit, not a shot landing
 				(o as GongBall).bend(f.walk_vel, dir, f.stat("speed") * Rules.CHARGE_MOVE_MULT)
-			events.append({"t": "gong_ball_hit", "by": f.id, "x": o.pos.x, "z": o.pos.z})
+			events.append({"t": _ball_hit_name(), "by": f.id, "x": o.pos.x, "z": o.pos.z})
 			return STRUCK
 		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig, "smash": o.smashed})
 		if o.is_armored():
@@ -760,6 +764,12 @@ func _strike_boss(f: Fighter, b: Boss, amount: float, sig: bool, shock := false)
 	events.append({"t": "boss_hit", "by": f.id, "dmg": dealt, "stun": b.is_stunned(), "sig": sig, "shock": shock,
 		"x": b.pos.x, "z": b.pos.z, "hp": b.health})
 	return STRUCK
+
+
+## The event a strike on a ball makes: "gong_ball_hit", or the Boss's own
+## for its ball (the Pearl Dragon's "dragon_pearl_hit").
+func _ball_hit_name() -> String:
+	return boss.ball_hit_event() if boss != null and boss.ball() != null else "gong_ball_hit"
 
 
 ## Whether a and b are teammates (glossary: Team). Every path by which one
@@ -1071,7 +1081,7 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 	if o is GongBall:
 		if hazard is GolfFu:
 			(hazard as GolfFu).stroke(f.id)
-		events.append({"t": "gong_ball_hit", "by": f.id, "x": o.pos.x, "z": o.pos.z})
+		events.append({"t": _ball_hit_name(), "by": f.id, "x": o.pos.x, "z": o.pos.z})
 		return true
 	events.append({"t": "shove", "by": f.id, "to": o.id, "x": o.pos.x, "z": o.pos.z, "k": k})
 	return true

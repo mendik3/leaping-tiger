@@ -188,7 +188,7 @@ One Boss of the Ladder, and the Round the team fights it in: the first Rung is t
 _Avoid_: Level, stage, floor, wave
 
 **Boss**:
-The big opponent of a Boss Rush, part of the Round's simulation like the fighters but not one of them: it has health instead of Balance, is never knocked back, and has its own loop of attacks. The first is Old Bristle, the Giant Boar, fought in the Bamboo Grove Shrine; the second Master Eight-Iron, the Giant Octopus, on the Drifting Junk; the third LAO-9000, the Giant AI, in the Jade Server Shrine. Each is a Rung of the Ladder, or the Room picks one alone. A Boss that runs out of health is Defeated.
+The big opponent of a Boss Rush, part of the Round's simulation like the fighters but not one of them: it has health instead of Balance, is never knocked back, and has its own loop of attacks. The first is Old Bristle, the Giant Boar, fought in the Bamboo Grove Shrine; the second Master Eight-Iron, the Giant Octopus, on the Drifting Junk; the third Lady Lung, the Pearl Dragon, over the Sea of Clouds; the fourth LAO-9000, the Giant AI, in the Jade Server Shrine. Each is a Rung of the Ladder, or the Room picks one alone. A Boss that runs out of health is Defeated.
 _Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
 
 **Giant Octopus**:
@@ -254,8 +254,35 @@ _Avoid_: Robot, computer boss, final boss (in code: `ai`, `AiBoss`)
 The Giant AI's body: the arc of monitors across the back of its arena, solid from its face out past the rim. Strikes reach it wherever it is nearest; each Pattern leaves from its own screens (its mouth, its eyes, its side screens).
 _Avoid_: Monitor, body (alone)
 
+**Pearl Dragon**:
+Lady Lung, a Boss: a long, vain, playful cloud dragon (jade and gold, whiskers, a flame mane) circling high over the Sea of Clouds, out of every strike's reach, chasing her Pearl. Wherever a fighter's strike leaves the Pearl she Dives at it; near an edge she Crashes into a Bridge, her opening. Holding the Pearl she fires Pearl bolts; she also sweeps her tail through a marked arc and gives Cloud puffs, and her Thunder imps throw lightning orbs from the drifting clouds. Now and then her Pearl flickers with green glyphs.
+_Avoid_: Serpent, wyrm (in code: `dragon`, `DragonBoss`)
+
+**Pearl**:
+The Pearl Dragon's glowing orb, struck like the Gong Golf ball (Swings, projectiles and Signatures send it golf-style, harder with more charge). Placing it is the whole fight: where it comes to rest decides where she Dives. Left alone too long, she swoops and takes it anyway; in her claw, strikes on the claw shake it loose.
+_Avoid_: Ball, orb (in UI)
+
+**Dive**:
+The Pearl Dragon's swoop at her Pearl down a straight lane, its Telegraph the lane glowing on the floor; a fighter in the lane is hit. In the open she grabs the Pearl and flies off; at a Pearl near the edge of the floor it lies on (the main floor or a drifting cloud) she overshoots and Crashes. In her Rage each landing gets two: a pass, then the real one.
+
+**Bridge**:
+The Pearl Dragon's body lying across the void after a Crash, from the floor out to her head past the rim (often onto a drifting cloud): it is floor, a narrow strip fighters run along to strike her head (in full, she is Stunned) and whiskers. Her lift-off's Telegraph (her body glows and ripples tail to head) warns that it is going; anyone still on it then falls.
+
+**Pearl bolt**:
+A slow glowing orb the Pearl Dragon fires from the Pearl in her claw (three at once in her Rage). A Parry sends it back into her, which hurts; a charged Swing Bats it back, a little. A gentle rehearsal of the Giant AI's shots.
+
+**Cloud puff**:
+The Pearl Dragon blowing on a drifting cloud (its Telegraph: she draws breath, the cloud ringed): it speeds off away from the main floor, so its riders must hop off.
+
+**Thunder imp**:
+A small cloud sprite riding one of the Pearl Dragon's drifting clouds (one each): after its Telegraph (it trembles, its spark swells, a gold ring under it) it throws a slow lightning orb at a fighter. A strike, or its own orb Parried or Batted home, knocks it off its cloud; it comes back once she has flown a while. It holds its fire while she lies Stunned. Not a Boss or a Part: it has no health.
+_Avoid_: Minion, mob (in code: `imp`, `DragonBoss.Imp`)
+
+**Drifting cloud**:
+On the Sea of Clouds, a flat patch of cloud at floor height drifting slowly on a fixed path round the main floor, near enough at times to step onto and ride. Off every cloud is the void.
+
 **Part**:
-A piece of a Boss that breaks: the Giant AI's two side screens, two cooling fans and its antenna; the Giant Octopus's Bare tentacles. A Part takes strikes in full even when the AI is guarded, and breaking one changes the fight (a side screen's Patterns stop, the left fan brings Overheats sooner, the right fan makes them longer, the antenna slows its Lock-on). Not a Prop: Props belong to an arena.
+A piece of a Boss that breaks: the Giant AI's two side screens, two cooling fans and its antenna; the Giant Octopus's Bare tentacles; the Pearl Dragon's two whiskers (one broken: her Dives are wider but slower; both: she lets go of the Pearl sooner). A Part takes strikes in full even when the AI is guarded, and breaking one changes the fight (a side screen's Patterns stop, the left fan brings Overheats sooner, the right fan makes them longer, the antenna slows its Lock-on). Not a Prop: Props belong to an arena.
 _Avoid_: Weak point, component
 
 **Bat**:
@@ -294,7 +321,7 @@ A line a Boss says to mock the fighters during its fight, without stopping play.
 _Avoid_: Quip, bark, voice line (a Taunt may have one)
 
 **Rage**:
-A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often, its Caddy crabs come in pairs and its Tee shots fan out.
+A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Pearl Dragon's starts below 30%: two Dives for each landing of the Pearl, Pearl bolts in threes, fire clouds left burning behind her tail sweep, shorter rests, quicker Thunder imps, and far fewer laughs. The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often, its Caddy crabs come in pairs and its Tee shots fan out.
 _Avoid_: Enrage, berserk, phase 4 (in UI)
 
 **Ground Pound**:
@@ -318,7 +345,7 @@ What a mud glob the Giant Boar flings in its Rage leaves where it lands (the lan
 _Avoid_: Mud trap, swamp
 
 **Crumbling rim**:
-As a Boss loses health, its arena's floor shrinks in steps: a warning, then the rim crumbles inward slowly enough to walk away from it. Anyone still standing past the new rim falls, as off any edge. The Giant AI deletes a ring at each phase; planks break off the Drifting Junk's rail at two thirds and one third of the octopus's health; the boar's Grove crumbles at two thirds and one third of its health, never past a Stump.
+As a Boss loses health, its arena's floor shrinks in steps: a warning, then the rim crumbles inward slowly enough to walk away from it. Anyone still standing past the new rim falls, as off any edge. The Giant AI deletes a ring at each phase; planks break off the Drifting Junk's rail at two thirds and one third of the octopus's health; the boar's Grove crumbles at two thirds and one third of its health, never past a Stump; the Sea of Clouds' main floor thins away at two thirds and one third of the Pearl Dragon's health (the drifting clouds stay).
 _Avoid_: Shrinking arena, closing ring (Sudden death shrinks the arena too, but to end a Round)
 
 **Interlude**:
@@ -330,7 +357,7 @@ One of the Giant AI's attacks, borrowed from shoot-'em-ups: a Fan of glyphs, a S
 _Avoid_: Attack pattern, bullet pattern, wave (a fan fires in waves)
 
 **Telegraph**:
-What a Boss shows before an attack lands, so it can be read and dodged: the boar's glowing lane, the Giant Octopus's practice swing (its arc marked on the deck), its tensing tentacles before a Heave, the Giant AI's typed command, its aim lines, lock rings and each sweep's start line, gaps and safe corridors. Every Pattern has one.
+What a Boss shows before an attack lands, so it can be read and dodged: the boar's glowing lane, the Giant Octopus's practice swing (its arc marked on the deck), its tensing tentacles before a Heave, the Pearl Dragon's glowing dive lane, tail arc, ringed cloud, her body rippling before lift-off and her Thunder imps' swelling sparks, the Giant AI's typed command, its aim lines, lock rings and each sweep's start line, gaps and safe corridors. Every Pattern has one.
 _Avoid_: Warning, tell, wind-up (the boar's wind-up is its Telegraph)
 
 **Lock-on**:
@@ -350,7 +377,7 @@ A solid bundle of cut bamboo on the Bamboo Grove Shrine, part of its Hazard. Fig
 _Avoid_: Obstacle, pillar, cover (it is bait)
 
 **Stunned**:
-A Boss dazed after crashing (the boar into a Stump), or the Giant Octopus hit in the face by a returned shot (its head flops onto the deck) or for a moment after a Club clash: for a few seconds it does nothing and every Swing, projectile, Signature and Shockwave deals its full damage, the team's opening. Outside it, strikes barely scratch it.
+A Boss dazed after crashing (the boar into a Stump; the Pearl Dragon lying as a Bridge, until she lifts off), or the Giant Octopus hit in the face by a returned shot (its head flops onto the deck) or for a moment after a Club clash: for a few seconds it does nothing and every Swing, projectile, Signature and Shockwave deals its full damage, the team's opening. Outside it, strikes barely scratch it.
 _Avoid_: Vulnerable, weak point, stagger; a fighter turned back by a Parry is "stunned" only in code (parry_stun_left)
 
 **Sudden death**:

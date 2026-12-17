@@ -46,6 +46,11 @@ const GONG_CAMERA_FOV := 32.5
 const BOSS_CAMERA_NEAR := 1.25
 const BOSS_CAMERA_FAR := 1.85
 const BOSS_CAMERA_DRIFT := 0.35
+## On the Sea of Clouds (CloudSea) a fighter can ride a drifting cloud well
+## past the main floor's rim: there the centre may drift this far (of the
+## radius) and the camera pull back to this far, so riders stay in view.
+const CLOUD_CAMERA_DRIFT := 1.0
+const CLOUD_CAMERA_FAR := 2.6
 ## Seconds into the Giant AI's shutdown when the whole team starts to dance.
 const AI_CHEER_AT := 2.8
 ## How far behind the Giant AI's face the boss camera also frames (m).
@@ -53,6 +58,9 @@ const AI_CAMERA_WALL_BIAS := 5.0
 ## How far behind the Giant Octopus's head the boss camera also frames (m),
 ## so its tall mantle and face stay below the top of the screen and its HUD.
 const OCTOPUS_CAMERA_BIAS := 7.0
+## The Pearl Dragon lying across the void as a bridge: the camera frames this
+## far (m) past her head, so the head out past the rim stays on screen.
+const DRAGON_CAMERA_PAST_HEAD := 3.0
 const BOSS_CAMERA_MARGIN := 3.5
 
 ## Gongball's broadcast camera: from GONG_CAMERA_POS's direction, as near as
@@ -720,7 +728,7 @@ func _on_snapshot(data: Dictionary) -> void:
 	# the Arena's track (the Giant AI's own per phase), crossfading to its Sudden
 	# death loop if it has one; a Boss's Rage uses the same loop.
 	var boss: Array = data.get("boss", [])
-	var raging := boss.size() > 17 and String(boss[0]) in ["boar", "octopus"] and bool(boss[17])
+	var raging := boss.size() > 17 and String(boss[0]) in ["boar", "octopus", "dragon"] and bool(boss[17])
 	var track := String(Rules.boss_of_arena(arena_id).get("music", arena_id))
 	if not _music.has_track(track):
 		track = String(Rules.boss_of_arena(arena_id).get("music_fallback", track))  # its own track not made yet
@@ -815,7 +823,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			if not raged_just_now:  # the Rage's banner stays up
 				_boss_floor_at = LookTime.now()
 				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" \
-					else (["PLANKS BREAK AWAY", "崩"] if _boss_kind(data) == "octopus" else ["THE RIM CRUMBLES", "崩"])
+					else (["PLANKS BREAK AWAY", "崩"] if _boss_kind(data) == "octopus"
+						else (["THE CLOUDS THIN AWAY", "崩"] if _boss_kind(data) == "dragon" else ["THE RIM CRUMBLES", "崩"]))
 			_sfx.play("sudden_death")
 			_shake = maxf(_shake, 0.35)
 		"boar_rage":
@@ -824,7 +833,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"octopus_rage":
 			_boss_floor_at = LookTime.now()
 			_boss_banner = ["MASTER EIGHT-IRON IS OUTRAGED", "怒"]
-		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit", "octopus_hit":
+		"dragon_rage":
+			_boss_floor_at = LookTime.now()
+			_boss_banner = ["LADY LUNG IS NOT AMUSED", "怒"]
+		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit", "octopus_hit", "dragon_hit":
 			if bool(ev.get("smash", false)):
 				_smash_fx(int(ev["id"]), data)
 		"win":
@@ -1900,6 +1912,20 @@ func _frame_boss_fight() -> void:
 	if boss.size() >= 11 and String(boss[0]) == "octopus":
 		pts.append(Vector2(float(boss[9]), float(boss[10])))  # its head (pos is only where it was last struck)
 		pts.append(Vector2(float(boss[9]), float(boss[10])) + Vector2(0.0, -OCTOPUS_CAMERA_BIAS))  # and its tall mantle
+	elif boss.size() >= 30 and String(boss[0]) == "dragon":
+		# Its head only when it is down where the fight is; always its Pearl,
+		# and the far end of a dive's lane (where it will crash).
+		if float(boss[9]) < Rules.DRAGON_HOLD_ALT + 0.5:
+			var head := Vector2(float(boss[1]), float(boss[2]))
+			pts.append(head)
+			if bool(boss[28]):
+				# Lying across the void: its head is the target, out past the rim.
+				pts.append(head + Vector2(float(boss[3]), float(boss[4])) * DRAGON_CAMERA_PAST_HEAD)
+		if float(boss[14]) > -1.0:
+			pts.append(Vector2(float(boss[13]), float(boss[15])))
+		if int(boss[5]) in [DragonBoss.Act.DIVE_WINDUP, DragonBoss.Act.DIVE]:
+			var lane: PackedFloat32Array = boss[19]
+			pts.append(Vector2(lane[2], lane[3]))
 	elif boss.size() >= 9:
 		pts.append(Vector2(float(boss[1]), float(boss[2])))
 	if boss.size() >= 9 and String(boss[0]) == "ai":
@@ -1916,10 +1942,14 @@ func _frame_boss_fight() -> void:
 		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
 	var radius := float(latest.get("r", Rules.ARENA_RADIUS))
 	var centre := (lo + hi) * 0.5
-	centre = centre.limit_length(radius * BOSS_CAMERA_DRIFT)
+	# The Sea of Clouds: fighters ride drifting clouds far past the main
+	# floor's rim, and the Pearl Dragon lies across the void with her head
+	# out there, so the camera may follow them out and back further.
+	var clouds := _hazard is CloudSea
+	centre = centre.limit_length(radius * (CLOUD_CAMERA_DRIFT if clouds else BOSS_CAMERA_DRIFT))
 	# The usual camera frames about ARENA_RADIUS either side; the screen is wider than tall.
 	var half := maxf((hi.x - lo.x) * 0.5 / 1.5, (hi.y - lo.y) * 0.5) + BOSS_CAMERA_MARGIN
-	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR, BOSS_CAMERA_FAR)
+	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR, CLOUD_CAMERA_FAR if clouds else BOSS_CAMERA_FAR)
 	if boss.size() >= 9 and String(boss[0]) == "ai":
 		zoom = clampf(half / Rules.ARENA_RADIUS, AI_CAMERA_NEAR, AI_CAMERA_FAR)
 	var k := 1.0 - exp(-2.2 * _anim_dt)
@@ -2465,7 +2495,10 @@ func _queue_boss_shot(kind: String) -> void:
 		"octopus_taunt": [1.0, 4], "octopus_lesson": [0.0, 2], "octopus_ink_pool": [1.5, 2],
 		"octopus_sweep_windup": [0.9, 2], "octopus_slam_windup": [0.8, 2], "octopus_grab_windup": [0.7, 2], "octopus_grab": [0.6, 2],
 		"octopus_chip_aim": [0.4, 2], "octopus_wave_warn": [0.6, 2], "octopus_ink_spit": [0.5, 3], "octopus_goalie": [0.12, 2],
-		"octopus_barrel_swat": [0.1, 2]}
+		"octopus_barrel_swat": [0.1, 2],
+		"dragon_dive_windup": [1.0, 3], "dragon_dive": [0.3, 2], "dragon_crash": [1.2, 3], "dragon_liftoff": [0.8, 2],
+		"dragon_tail_windup": [0.8, 2], "dragon_tail_sweep": [0.3, 2], "dragon_bolt": [0.4, 2], "dragon_puff_windup": [1.0, 1], "dragon_rage": [0.3, 1],
+		"dragon_whisker_break": [0.2, 1], "dragon_grab": [0.2, 1], "dragon_imp_windup": [0.8, 3], "dragon_imp_orb": [0.5, 3]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))

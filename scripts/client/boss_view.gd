@@ -122,7 +122,8 @@ var hazard: Hazard = null
 
 
 ## A Boss with its own view script (the rest are drawn by this one).
-const VIEWS := {"ai": "res://scripts/client/ai_boss_view.gd", "octopus": "res://scripts/client/octopus_boss_view.gd"}
+const VIEWS := {"ai": "res://scripts/client/ai_boss_view.gd", "octopus": "res://scripts/client/octopus_boss_view.gd",
+	"dragon": "res://scripts/client/dragon_boss_view.gd"}
 
 
 static func make(boss_kind: String) -> BossView:

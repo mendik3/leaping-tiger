@@ -87,6 +87,13 @@ func set_state(boss: Array, pool: int) -> void:
 			_title += "  ·  RAGE"
 		elif boss.size() > 27 and bool(boss[27]):
 			_title += "  ·  BACK NINE"
+	elif kind == "dragon":
+		_stunned = act == DragonBoss.Act.CRASH or act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.LIFTOFF_WARN
+		_defeated = act == DragonBoss.Act.DEFEATED or h <= 0.0
+		_call = "SHE RISES  ·  GET OFF HER!" if act == DragonBoss.Act.LIFTOFF_WARN else "CRASHED  ·  RUN UP AND HIT HER HEAD!"
+		_phase = 0
+		if boss.size() > 17 and bool(boss[17]):
+			_title += "  ·  RAGE"
 	else:
 		_stunned = act == BoarBoss.Act.STUNNED or act == BoarBoss.Act.CRASH
 		_defeated = act == BoarBoss.Act.DEFEATED or h <= 0.0

@@ -35,12 +35,15 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 - **Tail sweep:** it circles low and sweeps its tail through a marked arc on the floor.
 - **Pearl bolts:** holding the Pearl, it fires slow glowing orbs at fighters. A Parry sends one back into it (it hurts), and a charged Swing can Bat one (a little). This is a gentle rehearsal of the AI's Parry and Bat.
 - **Cloud puff:** it blows on a drifting cloud, which speeds it off away from the main floor. Riders must hop off.
-- **Rage** (below 30% health): it dives twice per Pearl landing, its Pearl bolts come in threes, its tail sweep leaves a trail of fire clouds that burn briefly, and it laughs a lot less.
+- **Thunder imps** (added after the first playtest, which felt empty and left the drifting clouds unused): one small cloud sprite rides each drifting cloud (a fixed pool, ADR 0015). From a few seconds in, each in turn Telegraphs (it trembles, its eyes flash and the spark over its head swells, a gold ring under it) and throws a slow lightning orb at a fighter: a light drain and knock. A Swing (or any strike) knocks an imp off its cloud, silent, and stings her a little; a Parried or Batted orb flies home and knocks its imp off too. A knocked-off imp comes back after she has flown a while (`DRAGON_IMP_RETURN`), never while she lies Stunned, and the imps hold their fire while she is a bridge, so the opening stays clean. Fighters reach them from the rim when a cloud drifts close, or by walking out onto the cloud. In her Rage they throw more often, with a shorter Telegraph.
+- **Pace:** she rests only `DRAGON_REST` (1.2 s) between moves from the start, so with the imps' orbs there is always something to dodge; her Rage rests less still (`DRAGON_RAGE_REST`).
+- **Rage** (below 30% health): it dives twice per Pearl landing, its Pearl bolts come in threes, its tail sweep leaves a trail of fire clouds that burn briefly, it rests less, its Thunder imps throw more often, and it laughs a lot less.
 
 ## Boss ↔ arena interface
 
 - The arena owns the drifting clouds (paths, which fighters stand on which) and **extra floor shapes**: the arena's "is this point floor?" test must accept the dragon's body strip while the Boss says it's lying there (a capsule or a polyline of a given width). The Boss sets and clears it, and it is plain state in the sim.
 - The Pearl is owned by the Boss (its state lives in the Boss), but it's struck like the Gongball's ball. Reuse that code path.
+- As built (`boss-dragon` merged with `arena-cloud_sea`): the hazard is `CloudSea` with `cloud_under(pos)`, `cloud_center(i)`, `cloud_radius(i)`, `drifting_cloud_count()`, `set_bridge(points, width)`, `clear_bridge()`, `has_bridge()`, `bridge_nearest()`, `cloud_motion()` and `puff_cloud(i, direction)`. The sim's floor test is `Hazard.on_floor(pos, arena_radius, margin)` (with `floor_inward`), used by `Fighter.over_arena`, the Panda's roll and the Pearl. `CloudSea.round_step` carries riders on a drifting cloud, fighters and `Boss.riders()` (the free Pearl, unless something holds it). A bridge whose head lies on a drifting cloud follows the cloud each tick (the tail stays; the body stretches up to `DRAGON_BRIDGE_STRETCH`), carrying whoever stands on it. The Pearl is a `GongBall` the Boss owns: `Boss.ball()` puts it in `RoundSim._combat_targets`, and its flight is `GongBall.bent()` / `settle()`, shared with Gong Golf's ball. The main floor's Crumbling rim is `Rules.CLOUD_SEA_FLOOR` at `CLOUD_SEA_FLOOR_AT`.
 
 ## The model (`modeler`)
 
@@ -64,7 +67,15 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 | `dragon_tail_sweep.wav` | `dragon_tail_sweep` | A long whoosh |
 | `dragon_laugh.wav` | `dragon_laugh` | A playful, echoing chime-cascade "laugh" (not voice) |
 | `dragon_pearl_glitch.wav` | `dragon_pearl_glitch` | A tiny digital stutter (the AI hint, quiet) |
+| `dragon_imp_windup.wav` | `dragon_imp_windup` | A Thunder imp's crackle building (not made yet: the client plays an older sound) |
+| `dragon_imp_orb.wav` | `dragon_imp_orb` | A small zappy orb throw (not made yet) |
+| `dragon_imp_knocked.wav` | `dragon_imp_knocked` | A squeaky poof as an imp is knocked off (not made yet) |
+| `dragon_imp_return.wav` | `dragon_imp_return` | A tiny thunder pop as one comes back (not made yet) |
 | `dragon_defeated.wav` | `dragon_defeated` | A soft, falling wind chime, dissolving |
+
+Timing of the cued events (as built, `Rules.DRAGON_*`): `dragon_dive_windup` starts the dive's Telegraph (1.5 s; 1.15 s in her Rage and 0.9 s before a Rage's second dive; the event carries it as `w`, and the client starts the sound `1.5 - w` s in so its bloom lands as the dive starts); `dragon_dive` is the dive itself starting; `dragon_liftoff` starts the lift-off Telegraph (1.5 s before she rises); `dragon_tail_sweep` is the sweep itself starting, after its Telegraph; `dragon_bolt` fires the bolts; `dragon_pearl_hit` also plays when she grabs the Pearl and when a strike shakes it out of her claw.
+
+Events with no sound file of their own (the client uses older sounds or none): `dragon_hit` (her dive, tail, bolt or fire on a fighter, `w` saying which, `smash` if a Smash), `dragon_rage`, `dragon_grab` (she takes the Pearl; `lost`: caught below the edge), `dragon_rise` (the bridge is gone), `dragon_bolt_back` (Parried or Batted back), `dragon_tail_windup`, `dragon_puff_windup`, `dragon_puff`, `dragon_imp_orb_back` (an imp's orb Parried or Batted home). `dragon_hit`'s `w` is `imp_orb` for a Thunder imp's orb. `dragon_imp_windup` carries its Telegraph as `w` (1 s, 0.75 s in her Rage) and `to`, the fighter it will throw at.
 
 ## Music (`music-composer`)
 
@@ -72,4 +83,4 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 
 ## Bots
 
-Bots should golf the Pearl toward an edge, run onto the body when it crashes and hit the head, and get off when the lift-off Telegraph shows.
+Bots should golf the Pearl toward an edge, run onto the body when it crashes and hit the head, and get off when the lift-off Telegraph shows. They Parry or Dodge the Thunder imps' orbs like Pearl bolts, and the last bot in play (of two or more) goes to knock off an imp whose cloud has drifted close to the rim.

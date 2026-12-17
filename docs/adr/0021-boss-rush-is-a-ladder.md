@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-11, built on branch `boss-ladder`). It changes ADR 0014's "A Boss Rush Match is that one Round" and the Room's pick of a single Boss.
 
-Boss Rush becomes a ladder: the team fights the Bosses in `Rules.BOSS_ORDER` (planned: boar, octopus, dragon, nian, ai; built so far: boar, octopus, ai), each on its own arena, sharing one team Stock pool across the whole run (`docs/boss-ladder.md`).
+Boss Rush becomes a ladder: the team fights the Bosses in `Rules.BOSS_ORDER` (planned: boar, octopus, dragon, nian, ai; built so far: boar, octopus, dragon, ai), each on its own arena, sharing one team Stock pool across the whole run (`docs/boss-ladder.md`).
 
 ## What was built
 

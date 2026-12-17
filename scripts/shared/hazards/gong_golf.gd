@@ -242,11 +242,7 @@ func _header(sim: RoundSim, f: Fighter) -> void:
 func _roll(sim: RoundSim) -> void:
 	var half := Rules.GONG_FIELD_HALF - Vector2.ONE * Rules.GONG_BALL_RADIUS
 	var at := Vector2(ball.pos.x, ball.pos.z)
-	var velocity := Vector2(ball.vel.x, ball.vel.z)
-	if ball.curve_time > 0.0 and velocity.length_squared() > 1.0:
-		var across := velocity.normalized().orthogonal() * -1.0  # left of travel: (-v.y, v.x)
-		velocity += across * ball.curve * (ball.curve_time / Rules.GONG_CURVE_TIME) * Rules.DT
-		ball.curve_time = maxf(0.0, ball.curve_time - Rules.DT)
+	var velocity := ball.bent(Rules.DT)
 	var next := at + velocity * Rules.DT
 	if absf(next.x) >= half.x and absf(next.x) > absf(at.x) and not is_zero_approx(velocity.x):
 		var end := signf(next.x) * half.x
