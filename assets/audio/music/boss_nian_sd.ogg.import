@@ -2,6 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
+uid="uid://cqod7eye1q0jh"
+path="res://.godot/imported/boss_nian_sd.ogg-f24e7374da4891a6eecbf79d1306ff28.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/audio/music/boss_nian_sd.ogg"
+dest_files=["res://.godot/imported/boss_nian_sd.ogg-f24e7374da4891a6eecbf79d1306ff28.oggvorbisstr"]
 
 [params]
 
