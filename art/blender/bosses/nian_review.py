@@ -119,8 +119,11 @@ def import_glb(path, pos=(0, 0, 0), yaw=0.0):
     return new
 
 
-def place_root(root, pos=(0, 0, 0), yaw=0.0):
-    m = Matrix.Translation(Vector(pos)) @ Matrix.Rotation(math.radians(yaw), 4, "Y")
+BIG = 1.4
+
+
+def place_root(root, pos=(0, 0, 0), yaw=0.0, scale=1.0):
+    m = Matrix.Translation(Vector(pos)) @ Matrix.Rotation(math.radians(yaw), 4, "Y") @ Matrix.Scale(scale, 4)
     root.matrix_world = K.G2B @ m @ K.B2G
     bpy.context.view_layer.update()
 
@@ -216,4 +219,10 @@ def render_all(out, root, empties, parts):
     pose(empties, "Idle", .7)
     cables(empties)
     K.shoot_at(cam, f"{out}/match_toward_zoom.png", tuple(Vector((0, 17, 13)) * 1.4), (0, 0, -1.0), 24)
+    # What raising the sim's Nian 1.4x (body, head, legs, reaches) would look like at the same camera.
+    for clip, t, tag in (("Idle", .7, "toward"), ("Swipe_L", .74, "swipe")):
+        place_root(root, (0, 0, -2.5), 200, BIG)
+        pose(empties, clip, t)
+        cables(empties)
+        K.shoot_at(cam, f"{out}/match_big_{tag}_140.png", tuple(Vector((0, 17, 13)) * 1.4), (0, 0, 0), 50)
     place_root(root)

@@ -2,7 +2,7 @@
 
     blender -b --python art/blender/bosses/nian.py -- --render <review>/renders/nian
     blender -b --python art/blender/bosses/puppet_stage.py -- --render <review>/renders/stage
-    python3 art/blender/bosses/nian_sheets.py <review> > /tmp/nian_sheets.json
+    python3 art/blender/bosses/nian_sheets.py <review> [<concept.jpg> <round-1 turntable.png>] > /tmp/nian_sheets.json
     blender -b --python art/blender/review_sheet.py -- /tmp/nian_sheets.json
 
 -> <review>/*.png and <review>/index.png.
@@ -14,6 +14,8 @@ import sys
 out = os.path.abspath(sys.argv[1])
 N = os.path.join(out, "renders", "nian")
 S = os.path.join(out, "renders", "stage")
+CONCEPT = sys.argv[2] if len(sys.argv) > 2 else ""
+ROUND1 = sys.argv[3] if len(sys.argv) > 3 else ""
 
 
 def n(png, label):
@@ -39,7 +41,9 @@ sheets = [
                n("match_left_140.png", "facing screen-left"), n("match_swipe_140.png", "Swipe_L strike"),
                n("match_swipe_185.png", "Swipe_L, zoom 1.85"),
                n("match_stomp_140.png", "Stomp_R rearing"), n("match_dance_140.png", "Dance"),
-               n("match_collapse_140.png", "Collapse end, strings gone")]},
+               n("match_collapse_140.png", "Collapse end, strings gone"),
+               n("match_big_toward_140.png", "IF the sim were raised 1.4x: zoom 1.4"),
+               n("match_big_swipe_140.png", "IF raised 1.4x: Swipe_L")]},
     {"out": f"{out}/face.png", "title": "Marionette Nian: face close-ups (the jaw hangs open at rest: the painted grin)",
      "cols": 3, "cell": [460, 460],
      "cells": [n("face_front.png", "front"), n("face_q34.png", "3/4"), n("face_top.png", "from above")]},
@@ -58,16 +62,13 @@ sheets = [
                n("pose_LimbCut_hr_012.png", "LimbCut_hr 0.12"), n("pose_LimbLimp_hr_050.png", "LimbLimp_hr"),
                n("pose_LimbCut_head_012.png", "LimbCut_head 0.12"), n("pose_LimbLimp_head_050.png", "LimbLimp_head"),
                n("pose_ThreeCut_Swipe_R.png", "three cut, still swiping")]},
-    {"out": f"{out}/arena_pieces.png", "title": "Shadow Puppet Stage pieces (assets/arenas/puppet_stage/)",
-     "cols": 4, "cell": [400, 300],
-     "cells": [s("stage_top.png", "stage: top (r 16; rims at 13 / 14.5 / 16)"), s("stage_q34.png", "stage: 3/4"),
-               s("stage_edge.png", "stage: edge, skirting, a rim sector"),
-               s("screen_frame_front.png", "screen frame: front (paper lit)"),
-               s("screen_frame_q34.png", "screen frame: 3/4"), s("firecracker_q34.png", "firecracker bundle: 3/4"),
-               s("firecracker_top.png", "firecracker bundle: from above"),
-               s("green_eye_front.png", "green eye: open"), s("green_eye_closed.png", "green eye: Closed")]},
+    {"out": f"{out}/before_after.png", "title": "Marionette Nian: the picked concept, round 1 and round 2",
+     "cols": 3, "cell": [600, 340],
+     "cells": [{"img": CONCEPT, "label": "concept option 2, the shadow puppet (the pick)"},
+               {"img": ROUND1, "label": "before: round 1 turntable (red and gold lacquer, tassel mane)"},
+               n("turn_q34.png", "after: round 2, 3/4")]},
 ]
-sheets.append({"out": f"{out}/index.png", "title": "Marionette Nian and the Shadow Puppet Stage: review round 1 (2026-12-11)",
-               "note": "no before: the Nian had no model yet", "cols": 3, "cell": [640, 420],
+sheets.append({"out": f"{out}/index.png", "title": "Marionette Nian: review round 2 (2026-12-17)",
+               "note": "restyled toward concept option 2; the stage pieces are unchanged this round", "cols": 3, "cell": [640, 420],
                "cells": [{"img": sh["out"], "label": os.path.basename(sh["out"])} for sh in sheets]})
 json.dump(sheets, sys.stdout, indent=1)

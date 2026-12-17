@@ -8,8 +8,8 @@
 
 Space: the game's metres, Y up, the snout along -Z, its right is +X (tiger_kit's
 G2B turns that into Blender's frame and the glTF exporter turns it back). Built at
-1:1 for the game: about 7.8 m horn to tail, 5.6 m wide at the knees, 6.0 m to the
-horn tip. Origin on the floor under the middle of its body; paws on the floor (y = 0)
+1:1 for the game: about 8.1 m nose to tail, 4.8 m wide at the paws, 6.9 m to the
+horn tip. Styled after concept option 2 (art/concepts/nian/option_2.jpg), the shadow puppet. Origin on the floor under the middle of its body; paws on the floor (y = 0)
 at rest, and every clip hangs it HANG m higher, dangling, except Collapse.
 
 A marionette, so it is rigid parts on hinges, no skin: every part is a mesh hanging
@@ -69,15 +69,14 @@ def parse_args():
     return out, blend, render
 
 
-# Limited palette: vermilion and oxblood lacquer, gold leaf, old brass, black lacquer, ivory.
+# Limited palette (concept option 2, the shadow puppet): orange, red, teal and cream painted
+# plates on a dark wooden frame, gold rivets and horn.
 PALETTE = {
-    "lacquer": ("b8261d", .32), "lacquer_dark": ("6f1517", .38), "black": ("1d181b", .3),
-    "gold": ("e3ab3c", .3), "brass": ("9a7432", .4), "brass_dark": ("5a431f", .5),
-    "ivory": ("f6ecd3", .45), "pupil": ("120e10", .25), "mouth": ("3b0f15", .7),
-    "tongue": ("d9586a", .5), "tassel": ("d8352a", .85), "tassel_gold": ("f0c24e", .8),
-    "jade": ("2fae78", .4),
+    "orange": ("e3832b", .45), "red": ("c23b2b", .45), "teal": ("2a9184", .5), "cream": ("f0e0bd", .55),
+    "wood": ("5e3a24", .6), "gold": ("e3ab3c", .3), "brow": ("33201a", .5), "iris": ("c98a2a", .35),
+    "pupil": ("120e10", .25), "mouth": ("3b0f15", .7), "tongue": ("d9586a", .5), "claw": ("4a2e22", .5),
 }
-METAL = {"gold": .45, "brass": .5, "brass_dark": .4}
+METAL = {"gold": .45}
 
 meshes = defaultdict(bmesh.new)          # (pivot, material) -> bmesh, in Godot world space
 pivots = {}                              # name -> (Godot world position, parent name)
@@ -198,42 +197,47 @@ def sweep(piv, col, sections, across=(1, 0, 0), sides=12, steps=3):
     bm.faces.new(rings[-1])
 
 
-def tassel(piv, col, top, direction, length, r=.12, bead="gold"):
-    """A silk tassel: a gold bead knot, then a ridged skirt of threads flaring to its end."""
-    top = Vector(top)
-    d = Vector(direction).normalized()
-    ball(piv, bead, top, r * .75, segs=8, rings=5)
-    # Threads droop under their own weight: the path bends down toward its end.
-    prof = [(0, .55), (.15, .8), (.4, 1.0), (.7, 1.15), (.92, 1.22), (1, .7)]
-    secs = []
-    for t, k in prof:
-        p = top + d * r * .4 + d * length * t + Vector((0, -1, 0)) * length * .30 * t * t
-        secs.append((p.x, p.y, p.z, r * k, r * k * .8))
-    sweep(piv, col, secs, across=(d.z, 0, -d.x) if abs(d.x) + abs(d.z) > .1 else (1, 0, 0), sides=9, steps=2)
-
-
 def eyelet(piv, at):
     """The gold ring a green cable threads through, on a short black post."""
     at = Vector(at)
-    cyl(piv, "black", at - Vector((0, .22, 0)), at - Vector((0, .05, 0)), .09, .07, sides=10)
+    cyl(piv, "wood", at - Vector((0, .22, 0)), at - Vector((0, .05, 0)), .09, .07, sides=10)
     torus(piv, "gold", at + Vector((0, .04, 0)), (0, 1, 0), .17, .045, segs=20, sides=8)
     ball(piv, "gold", at - Vector((0, .02, 0)), .09)
 
 
+def petal(piv, col, base, d, n, length, width, thick=.04, curl=0.0):
+    """A flat painted frill petal (a shadow-puppet plate) from base along d, lying in the
+    plane with normal n, its tip curling along n by curl x length."""
+    base, d, n = Vector(base), Vector(d).normalized(), Vector(n).normalized()
+    secs = []
+    for t, k in ((0, .40), (.3, 1.0), (.62, .88), (.86, .48), (1, .05)):
+        p = base + d * length * t + n * curl * length * t * t
+        secs.append((p.x, p.y, p.z, thick, width * k))
+    sweep(piv, col, secs, across=tuple(n), sides=6, steps=1)
+
+
+def frill(piv, base, d, n, length, width, outer="teal", inner="cream", curl=.15):
+    """A two-tone frill petal: a coloured plate with a smaller cream plate painted on it."""
+    n = Vector(n).normalized()
+    petal(piv, outer, base, d, n, length, width, curl=curl)
+    petal(piv, inner, Vector(base) + n * .05 + Vector(d).normalized() * length * .06, d, n,
+          length * .66, width * .55, thick=.03, curl=curl)
+
+
 def hinge(piv, centre, axis, R, pins=6):
-    """A visible hinge plate: a brass disc with a gold rim, rivets round it and a black pin cap."""
+    """A riveted joint medallion, painted like the puppet's: a cream rim, a red ring, a gold boss."""
     c = Vector(centre)
     n = Vector(axis).normalized()
-    K.disc(meshes[piv, "brass"], c, n, (R, R, R * .22), segs=20, rings=6)
-    torus(piv, "gold", c + n * R * .12, n, R * .92, R * .1, segs=24, sides=6)
-    K.disc(meshes[piv, "black"], c + n * R * .2, n, (R * .3, R * .3, R * .15), segs=12, rings=5)
+    K.disc(meshes[piv, "cream"], c, n, (R, R, R * .22), segs=16, rings=5)
+    K.disc(meshes[piv, "red"], c + n * R * .12, n, (R * .72, R * .72, R * .16), segs=16, rings=4)
+    K.disc(meshes[piv, "gold"], c + n * R * .24, n, (R * .30, R * .30, R * .14), segs=12, rings=4)
     u, v = frame_of(n)
     for i in range(pins):
         a = tau * (i + .5) / pins
-        ball(piv, "gold", c + n * R * .16 + (u * cos(a) + v * sin(a)) * R * .62, R * .09, segs=6, rings=4)
+        ball(piv, "gold", c + n * R * .14 + (u * cos(a) + v * sin(a)) * R * .86, R * .075, segs=6, rings=4)
 
 
-# --- The body: a segmented barrel of lacquer panels on a brass frame ---------------------
+# --- The body: a barrel of painted plates on a wooden frame, petal scales down its back ---
 
 BODY_Y = 2.9
 SEGMENTS = [("body", -1.75, -0.55), ("body", -0.43, 0.47), ("hips", 0.59, 1.70)]
@@ -254,8 +258,8 @@ def se(theta, rx, ry, n=2.6):
     return x, y
 
 
-def panel(piv, col, z0, z1, a0, a1, lift=.05, thick=.07, nu=7, nz=4):
-    """A curved lacquer plate on the barrel between angles a0..a1 (deg from the top) and z0..z1."""
+def panel(piv, col, z0, z1, a0, a1, lift=.05, thick=.07, nu=5, nz=2):
+    """A flat-faceted plate on the barrel between angles a0..a1 (deg from the top) and z0..z1."""
     bm = meshes[piv, col]
     outer, inner = [], []
     for i in range(nz + 1):
@@ -291,7 +295,7 @@ def on_barrel(theta_deg, z, lift):
     return Vector((x, BODY_Y + y, z)) + n * lift, n
 
 
-def barrel_ring(piv, col, z, lift, r, n=40):
+def barrel_ring(piv, col, z, lift, r, n=28):
     bm = meshes[piv, col]
     pts = [on_barrel(360 * i / n, z, lift)[0] for i in range(n)]
     rings = []
@@ -307,50 +311,63 @@ def barrel_ring(piv, col, z, lift, r, n=40):
             bm.faces.new((r0[j], r0[k], r1[k], r1[j]))
 
 
-PANELS = [(-58, 58, "lacquer"), (63, 118, "lacquer"), (-118, -63, "lacquer"),
-          (123, 168, "lacquer_dark"), (-168, -123, "lacquer_dark")]
+PANELS = [(-58, 58, "orange"), (63, 118, "red"), (-118, -63, "red"),
+          (123, 168, "cream"), (-168, -123, "cream")]
+SCALE_COLS = ["red", "teal", "orange", "red", "cream"]
+
+
+def back_scales(piv, z0, z1, row0):
+    """Rows of petal plates lying back along the spine, like the puppet's painted scales:
+    the colourful top the match camera looks down on."""
+    rows = max(1, int(round((z1 - z0) / .36)))
+    for r in range(rows):
+        z = z0 + (z1 - z0) * r / rows
+        col = SCALE_COLS[(row0 + r) % len(SCALE_COLS)]
+        off = 8 if (row0 + r) % 2 else 0
+        for a in range(-72 + off, 73, 16):
+            p, n = on_barrel(a, z, .14)
+            d = Vector((0, 0, 1)) + n * .18
+            petal(piv, col, p, d, n, .62, .30, thick=.035, curl=-.12)
 
 
 def build_body():
+    row = 0
     for piv, z0, z1 in SEGMENTS:
-        # The brass frame under the panels.
+        # The wooden frame under the plates.
         secs = []
         for i in range(7):
             z = z0 - .05 + (z1 - z0 + .1) * i / 6
             rx, ry = radii_at(z)
             secs.append((0, BODY_Y, z, rx * .97, ry * .97))
-        sweep(piv, "brass_dark", secs, across=(1, 0, 0), sides=28, steps=2)
+        sweep(piv, "wood", secs, across=(1, 0, 0), sides=20, steps=2)
         for a0, a1, col in PANELS:
             panel(piv, col, z0 + .05, z1 - .05, a0, a1)
-            # Rivets at the plate's corners and a gold coin boss in its middle.
+            # Gold rivets at the plate's corners; a painted swirl boss on the side plates.
             for zz in (z0 + .14, z1 - .14):
                 for aa in (a0 + 5, a1 - 5):
                     p, n = on_barrel(aa, zz, .13)
-                    ball(piv, "gold", p, .05, segs=6, rings=4)
-            if col == "lacquer":
+                    ball(piv, "gold", p, .055, segs=6, rings=4)
+            if col == "red":
                 p, n = on_barrel((a0 + a1) / 2, (z0 + z1) / 2, .12)
-                K.disc(meshes[piv, "gold"], p, n, (.24, .24, .05), segs=16, rings=5)
-                K.disc(meshes[piv, "black"], p + n * .04, n, (.10, .10, .03), segs=4, rings=2)
+                K.disc(meshes[piv, "cream"], p, n, (.26, .26, .05), segs=12, rings=4)
+                K.disc(meshes[piv, "orange"], p + n * .04, n, (.16, .16, .03), segs=10, rings=3)
+                K.disc(meshes[piv, "gold"], p + n * .07, n, (.06, .06, .03), segs=6, rings=2)
         for z in (z0, z1):
-            barrel_ring(piv, "gold", z, .07, .065)
-        # Gold dorsal fins down the spine: the heading line seen from above.
-        for k in range(2 if piv == "hips" else 2):
-            z = z0 + (z1 - z0) * (.28 + .44 * k)
-            p, n = on_barrel(0, z, .10)
-            sweep(piv, "gold", [(p.x, p.y - .05, z + .26, .04, .05), (p.x, p.y + .16, z + .12, .05, .20),
-                                (p.x, p.y + .30, z - .08, .04, .16), (p.x, p.y + .26, z - .26, .02, .02)],
-                  across=(1, 0, 0), sides=8, steps=3)
-    # Domed lacquer caps on the chest and the rump.
-    oval("body", "lacquer_dark", (0, BODY_Y, -1.82), (1.05, .84, .26), segs=24, rings=10)
-    oval("hips", "lacquer", (0, BODY_Y - .02, 1.71), (1.0, .76, .34), segs=24, rings=10)
-    K.disc(meshes["hips", "gold"], (0, BODY_Y, 2.04), (0, 0, 1), (.30, .30, .05), segs=16, rings=5)
-    # The brass keel under the belly (the puppet's frame), and the neck: brass rings.
-    cyl("body", "brass", (0, BODY_Y - .92, -1.6), (0, BODY_Y - .92, .45), .09, sides=10)
+            barrel_ring(piv, "gold", z, .07, .06)
+        back_scales(piv, z0 + .1, z1 - .02, row)
+        row += 3
+    # Domed caps on the chest and the rump.
+    oval("body", "red", (0, BODY_Y, -1.82), (1.05, .84, .26), segs=16, rings=8)
+    oval("hips", "orange", (0, BODY_Y - .02, 1.71), (1.0, .76, .34), segs=16, rings=8)
+    K.disc(meshes["hips", "cream"], (0, BODY_Y, 2.03), (0, 0, 1), (.34, .34, .05), segs=12, rings=4)
+    K.disc(meshes["hips", "red"], (0, BODY_Y, 2.07), (0, 0, 1), (.20, .20, .04), segs=10, rings=3)
+    # The wooden keel under the belly (the puppet's frame), and the neck: gold and wood rings.
+    cyl("body", "wood", (0, BODY_Y - .92, -1.6), (0, BODY_Y - .92, .45), .09, sides=8)
     for k in range(3):
         z = -1.98 - k * .17
-        torus("body", "brass" if k % 2 else "gold", (0, 3.12 + k * .05, z), (0, .2, -1), .55 - k * .03, .09,
-              segs=24, sides=8)
-    cyl("body", "brass_dark", (0, 3.05, -1.85), (0, 3.25, -2.35), .5, .46, sides=20)
+        torus("body", "wood" if k % 2 else "gold", (0, 3.12 + k * .05, z), (0, .2, -1), .55 - k * .03, .09,
+              segs=20, sides=6)
+    cyl("body", "wood", (0, 3.05, -1.85), (0, 3.25, -2.35), .5, .46, sides=12)
 
 
 # --- Legs -------------------------------------------------------------------------------
@@ -364,59 +381,61 @@ def build_leg(side, front):
         S = Vector((s * 1.22, 2.55, -1.15))
         Kn = Vector((s * 1.92, 1.36, -1.32))
         A = Vector((s * 1.98, .44, -1.44))
-        r_up, r_low = (.44, .31), (.30, .25)
+        r_up, r_low = (.46, .33), (.32, .27)
     else:
         S = Vector((s * 1.18, 2.50, 1.15))
         Kn = Vector((s * 1.86, 1.50, .74))
         A = Vector((s * 1.94, .44, 1.20))
-        r_up, r_low = (.50, .33), (.30, .25)
+        r_up, r_low = (.52, .35), (.32, .27)
     pivot("leg_" + tag, S, parent)
     pivot("shin_" + tag, Kn, "leg_" + tag)
     pivot("paw_" + tag, A, "shin_" + tag)
     leg, shin, paw = "leg_" + tag, "shin_" + tag, "paw_" + tag
-    # The shoulder / hip hinge plate on the barrel's side, the thigh hanging from it.
+    # The big riveted joint medallion on the barrel's side, the thigh hanging from it.
     out = Vector((s, -.15, 0)).normalized()
-    hinge(parent, S + out * .14, out, .46, pins=8)
+    hinge(parent, S + out * .16, out, .64, pins=8)
     d = (Kn - S).normalized()
-    lathe(leg, "lacquer", S + d * .05, Kn - d * .12,
-          [(0, r_up[0] * .92), (.12, r_up[0]), (.6, (r_up[0] + r_up[1]) / 2 + .02), (1, r_up[1])], sides=18)
-    lathe(leg, "gold", S + d * .22, S + d * .36, [(0, r_up[0] * 1.04), (1, r_up[0] * 1.02)], sides=18)
-    lathe(leg, "gold", Kn - d * .34, Kn - d * .22, [(0, r_up[1] * 1.12), (1, r_up[1] * 1.12)], sides=18)
-    # A black-lacquer cloud swirl down the outside of the thigh.
+    # Faceted (8-sided) limbs: flat plates made solid.
+    lathe(leg, "orange", S + d * .05, Kn - d * .12,
+          [(0, r_up[0] * .92), (.12, r_up[0]), (.6, (r_up[0] + r_up[1]) / 2 + .02), (1, r_up[1])], sides=8)
+    lathe(leg, "gold", Kn - d * .34, Kn - d * .22, [(0, r_up[1] * 1.12), (1, r_up[1] * 1.12)], sides=8)
+    # A red plate riveted down the outside of the thigh.
     mid = S.lerp(Kn, .55)
-    K.disc(meshes[leg, "black"], mid + out * ((r_up[0] + r_up[1]) / 2 + .01), out, (.17, .26, .05), segs=12, rings=4)
-    K.disc(meshes[leg, "gold"], mid + out * ((r_up[0] + r_up[1]) / 2 + .045), out, (.08, .08, .03), segs=10, rings=3)
-    # The knee: a brass ball with hinge plates both sides (axis across the leg).
-    ball(shin, "brass", Kn, .27, segs=14, rings=8)
+    K.disc(meshes[leg, "red"], mid + out * ((r_up[0] + r_up[1]) / 2 + .01), out, (.24, .36, .06), segs=6, rings=2)
+    ball(leg, "gold", mid + out * ((r_up[0] + r_up[1]) / 2 + .07), .06, segs=6, rings=4)
+    # The knee: a wooden ball with medallions both sides (axis across the leg).
+    ball(shin, "wood", Kn, .27, segs=10, rings=6)
     axis = Vector((1, 0, 0))
-    hinge(shin, Kn + axis * s * .25, axis * s, .21, pins=5)
-    hinge(shin, Kn - axis * s * .25, -axis * s, .17, pins=4)
+    hinge(shin, Kn + axis * s * .25, axis * s, .24, pins=5)
+    hinge(shin, Kn - axis * s * .25, -axis * s, .18, pins=4)
     # The string's eyelet on top of the knee: on the thigh, so a yank lifts the knee.
     eye_at = Kn + Vector((s * .10, .42, 0))
     eyelet(leg, eye_at)
     pivot("string_" + tag, eye_at + Vector((0, .06, 0)), leg)
-    # The shin: black lacquer, a gold band, a red cuff of fur-tassels at the ankle.
+    # The shin: a red six-sided greave, gold bands, a cream cuff at the ankle.
     e = (A - Kn).normalized()
-    lathe(shin, "black", Kn + e * .1, A - e * .1, [(0, r_low[0]), (.5, (r_low[0] + r_low[1]) / 2), (1, r_low[1])],
-          sides=14)
-    lathe(shin, "gold", Kn.lerp(A, .45), Kn.lerp(A, .55), [(0, r_low[0] * 1.08), (1, r_low[1] * 1.12)], sides=14)
-    # The paw: an ankle ball, a carved lacquer paw, three gold claws forward.
-    ball(paw, "brass", A, .24, segs=12, rings=6)
-    torus(paw, "gold", A + Vector((0, -.08, 0)), (0, 1, 0), .27, .07, segs=18, sides=6)
+    lathe(shin, "red", Kn + e * .1, A - e * .1, [(0, r_low[0]), (.5, (r_low[0] + r_low[1]) / 2 + .02), (1, r_low[1])],
+          sides=6)
+    for t in (.2, .78):
+        lathe(shin, "gold", Kn.lerp(A, t - .04), Kn.lerp(A, t + .04), [(0, r_low[0] * 1.1), (1, r_low[1] * 1.12)],
+              sides=6)
+    # The paw: an ankle ball, a cream carved paw, four dark claws forward.
+    ball(paw, "wood", A, .24, segs=10, rings=6)
+    torus(paw, "gold", A + Vector((0, -.08, 0)), (0, 1, 0), .29, .07, segs=12, sides=6)
     pc = A + Vector((0, -.22, -.22))
-    rbox(paw, "lacquer_dark", pc, (.78, .40, .96), bevel=.17, segs=3)
-    rbox(paw, "black", pc + Vector((0, -.19, .02)), (.82, .06, 1.0), bevel=.03, segs=1)
-    for k in (-1, 0, 1):
-        base = pc + Vector((k * .24, -.02, -.45))
-        sweep(paw, "gold", [(*base, .085, .07), (*(base + Vector((0, -.02, -.16))), .07, .055),
-                            (*(base + Vector((0, -.12, -.27))), .01, .01)], across=(1, 0, 0), sides=8, steps=2)
+    rbox(paw, "cream", pc, (.84, .42, 1.0), bevel=.17, segs=2)
+    rbox(paw, "wood", pc + Vector((0, -.19, .02)), (.86, .06, 1.02), bevel=.03, segs=1)
+    for k in (-1.5, -.5, .5, 1.5):
+        base = pc + Vector((k * .19, -.06, -.47))
+        sweep(paw, "claw", [(*base, .065, .06), (*(base + Vector((0, -.04, -.12))), .05, .045),
+                            (*(base + Vector((0, -.12, -.20))), .01, .01)], across=(1, 0, 0), sides=6, steps=2)
     return S, Kn, A
 
 
 # --- The head -----------------------------------------------------------------------------
 
 NECK = Vector((0, 3.25, -2.15))
-HEAD_SCALE = 1.18
+HEAD_SCALE = 1.24
 JAW_OPEN = 16
 HEAD_PARTS = ["head", "jaw", "ear_l", "ear_r"]
 
@@ -425,110 +444,121 @@ def build_head():
     pivot("head", NECK, "body")
     pivot("jaw", (0, 3.42, -2.55), "head")
     h = "head"
-    # The skull of the lion-dance head: a broad, high dome, the snout below the eyes.
-    oval(h, "lacquer", (0, 4.00, -2.95), (1.12, .98, .95), segs=28, rings=16)
-    oval(h, "lacquer", (0, 4.45, -3.05), (.92, .60, .78), segs=24, rings=12)
-    oval(h, "lacquer", (0, 3.72, -3.62), (.88, .46, .50), segs=24, rings=12)      # the upper snout
-    # The black-lacquer back of the head (behind the mane) and a gold band round the face.
-    oval(h, "black", (0, 3.95, -2.40), (1.02, .92, .45), segs=24, rings=12)
-    sweep(h, "gold", [(se(radians(a), 1.12, .98)[0] * 1.02, 4.0 + se(radians(a), 1.12, .98)[1] * 1.02,
-                       -2.72, .07, .07) for a in range(-125, 126, 25)], across=(0, 0, 1), sides=8, steps=3)
-    # Puffed cheeks with gold swirl discs.
+    # The lion-dance skull: a broad, high orange dome, a cream muzzle below the eyes.
+    oval(h, "orange", (0, 4.00, -2.95), (1.12, .98, .95), segs=16, rings=10)
+    oval(h, "orange", (0, 4.45, -3.05), (.92, .60, .78), segs=16, rings=8)
+    oval(h, "cream", (0, 3.72, -3.62), (.88, .46, .50), segs=16, rings=8)      # the muzzle
+    oval(h, "red", (0, 3.95, -2.40), (1.02, .92, .45), segs=16, rings=8)        # behind the collar
+    # Puffed cream cheeks, a red swirl painted on each.
     for s in (-1, 1):
-        oval(h, "lacquer", (s * .92, 3.62, -3.22), (.44, .42, .46), segs=18, rings=10)
+        c = Vector((s * .92, 3.62, -3.22))
+        oval(h, "cream", c, (.46, .42, .46), segs=12, rings=8)
         n = Vector((s * .8, .1, -.6)).normalized()
-        K.disc(meshes[h, "gold"], Vector((s * .92, 3.62, -3.22)) + n * .43, n, (.22, .22, .05), segs=16, rings=5)
-        K.disc(meshes[h, "lacquer_dark"], Vector((s * .92, 3.62, -3.22)) + n * .47, n, (.11, .11, .03), segs=12, rings=3)
-    # Big bulging painted eyes high on the head (they read from the match camera above).
+        K.disc(meshes[h, "red"], c + n * .44, n, (.18, .18, .04), segs=10, rings=3)
+        K.disc(meshes[h, "cream"], c + n * .47, n, (.08, .08, .03), segs=8, rings=2)
+    # Big round painted eyes high on the head (they read from the match camera above):
+    # cream, an amber iris, a dark outline, a red lid, and bold dark brows with cream flicks.
     for s in (-1, 1):
         c = Vector((s * .52, 4.42, -3.48))
         R = .42
-        ball(h, "ivory", c, R, segs=20, rings=12)
-        look = Vector((s * .10, .30, -1)).normalized()
+        ball(h, "cream", c, R, segs=14, rings=8)
+        look = Vector((s * .10, .22, -1)).normalized()
         cap = c + look * R * .80
-        K.disc(meshes[h, "pupil"], cap, look, (R * .55, R * .55, R * .28), segs=16, rings=6)
-        K.disc(meshes[h, "jade"], cap + look * .055, look, (R * .2, R * .2, R * .08), segs=10, rings=4)
-        K.disc(meshes[h, "ivory"], cap + look * .07 + Vector((-s * .06, .08, 0)), look, (.05, .06, .03), segs=8, rings=4)
-        torus(h, "gold", c + Vector((0, 0, -.08)), (s * .15, .35, -1), R * .98, .055, segs=24, sides=6)
-        # A heavy red lid over the top (the grin's glower), and a gold brow curling up and out.
+        K.disc(meshes[h, "iris"], cap, look, (R * .60, R * .60, R * .28), segs=14, rings=5)
+        K.disc(meshes[h, "pupil"], cap + look * .11, look, (R * .34, R * .34, R * .08), segs=10, rings=4)
+        K.disc(meshes[h, "cream"], cap + look * .16 + Vector((-s * .07, .09, 0)), look, (.06, .07, .03), segs=8, rings=3)
+        torus(h, "brow", c + Vector((0, 0, -.08)), (s * .15, .35, -1), R * .98, .06, segs=18, sides=6)
         lid = Vector((s * .15, 1, -.1)).normalized()
-        K.disc(meshes[h, "lacquer_dark"], c + lid * R * .86, lid, (R * .95, R * .62, R * .25), segs=18, rings=8)
-        sweep(h, "ivory", [(s * .14, 4.80, -3.70, .07, .09), (s * .46, 4.98, -3.62, .12, .13),
-                           (s * .80, 4.98, -3.36, .11, .12), (s * 1.02, 5.08, -3.02, .07, .07),
-                           (s * 1.08, 5.26, -2.88, .015, .015)], across=(0, 0, 1), sides=10)
-    # The nose: a big gold ball with black nostrils.
-    ball(h, "gold", (0, 3.92, -4.06), .25, segs=18, rings=10)
+        K.disc(meshes[h, "red"], c + lid * R * .90, lid, (R * .90, R * .50, R * .18), segs=14, rings=6)
+        sweep(h, "brow", [(s * .10, 4.86, -3.74, .09, .10), (s * .42, 5.02, -3.70, .16, .14),
+                          (s * .78, 5.04, -3.44, .15, .13), (s * 1.02, 5.14, -3.06, .09, .08),
+                          (s * 1.10, 5.30, -2.90, .02, .02)], across=(0, 0, 1), sides=8)
+        # The cream fur painted above the brow (the mask's white flash).
+        sweep(h, "cream", [(s * .16, 4.98, -3.62, .07, .05), (s * .46, 5.14, -3.56, .13, .07),
+                           (s * .80, 5.15, -3.30, .12, .07), (s * 1.0, 5.22, -2.96, .06, .04),
+                           (s * 1.04, 5.34, -2.82, .015, .015)], across=(0, 0, 1), sides=6)
+    # The nose: a big red ball, dark nostrils, a teal mark painted up the bridge.
+    ball(h, "red", (0, 3.92, -4.06), .28, segs=12, rings=8)
     for s in (-1, 1):
-        K.disc(meshes[h, "black"], (s * .11, 3.82, -4.24), (s * .3, -.4, -1), (.07, .05, .03), segs=8, rings=4)
-    # The single horn: gold, ringed in black, curving forward off the forehead.
-    path = [(0, 4.88, -3.05, .30, .30), (0, 5.30, -3.25, .25, .25), (0, 5.66, -3.55, .17, .17),
-            (0, 5.86, -3.92, .09, .09), (0, 5.90, -4.22, .012, .012)]
-    sweep(h, "gold", path, across=(1, 0, 0), sides=16, steps=4)
-    for t, r in ((.36, .245), (.58, .19)):
-        lathe(h, "black", Vector((0, 4.88 + t * 1.7, -3.05 - t * .9)) - Vector((0, .035, -.02)),
-              Vector((0, 4.88 + t * 1.7, -3.05 - t * .9)) + Vector((0, .035, -.02)),
-              [(0, r + .02), (1, r + .02)], sides=16)
-    K.disc(meshes[h, "gold"], (0, 4.78, -3.12), (0, .6, -.8), (.42, .42, .07), segs=18, rings=5)
-    # The painted grin: a gold upper lip sweeping up at the corners, square ivory teeth, fangs.
+        K.disc(meshes[h, "brow"], (s * .11, 3.82, -4.26), (s * .3, -.4, -1), (.07, .05, .03), segs=8, rings=3)
+    K.disc(meshes[h, "teal"], (0, 4.26, -3.93), (0, .45, -1), (.14, .24, .05), segs=8, rings=3)
+    # The single gold horn: a faceted cone rising off the forehead from a red jewel collar.
+    path = [(0, 4.86, -3.05, .32, .32), (0, 5.32, -3.14, .25, .25), (0, 5.76, -3.24, .15, .15),
+            (0, 6.08, -3.34, .05, .05), (0, 6.22, -3.38, .01, .01)]
+    sweep(h, "gold", path, across=(1, 0, 0), sides=8, steps=3)
+    lathe(h, "red", Vector((0, 4.86, -3.05)), Vector((0, 5.08, -3.09)), [(0, .40), (1, .36)], sides=8)
+    K.disc(meshes[h, "red"], (0, 4.70, -3.30), (0, .6, -.8), (.20, .20, .06), segs=10, rings=3)
+    torus(h, "gold", (0, 4.72, -3.32), (0, .6, -.8), .21, .04, segs=12, sides=6)
+    # The painted grin: a red lip sweeping up at the corners, square cream teeth, fangs.
     lip = []
     for i in range(11):
         u = -1 + 2 * i / 10
-        x = u * .98
-        y = 3.40 + .30 * u ** 4 + .05 * u ** 2
-        z = -3.98 + .78 * u ** 2
-        lip.append(Vector((x, y, z)))
-    sweep(h, "gold", [(*p, .075, .075) for p in lip], across=(0, 0, 1), sides=8, steps=3)
+        lip.append(Vector((u * .98, 3.40 + .30 * u ** 4 + .05 * u ** 2, -3.98 + .78 * u ** 2)))
+    sweep(h, "red", [(*p, .09, .09) for p in lip], across=(0, 0, 1), sides=6, steps=3)
     for i in range(1, 10):
         p = lip[i]
         if i in (2, 8):
-            sweep(h, "ivory", [(p.x, p.y - .02, p.z, .08, .07), (p.x * 1.02, p.y - .22, p.z - .02, .05, .045),
-                               (p.x * 1.04, p.y - .36, p.z - .04, .01, .01)], across=(1, 0, 0), sides=8, steps=2)
+            sweep(h, "cream", [(p.x, p.y - .02, p.z, .08, .07), (p.x * 1.02, p.y - .22, p.z - .02, .05, .045),
+                               (p.x * 1.04, p.y - .38, p.z - .04, .01, .01)], across=(1, 0, 0), sides=6, steps=2)
         else:
-            rbox(h, "ivory", p + Vector((0, -.10, .03)), (.15, .15, .12), rot=(0, -math.degrees(math.atan2(p.x, 1.5)), 0),
+            rbox(h, "cream", p + Vector((0, -.11, .03)), (.15, .16, .12), rot=(0, -math.degrees(math.atan2(p.x, 1.5)), 0),
                  bevel=.035, segs=1)
-    oval(h, "mouth", (0, 3.30, -3.30), (.86, .34, .62), segs=20, rings=10)
-    # The jaw: a lacquer scoop on its hinge, a gold lip, lower teeth, a tongue, a tasselled beard.
+    oval(h, "mouth", (0, 3.30, -3.30), (.86, .34, .62), segs=14, rings=8)
+    # The jaw: a cream chin on its hinge, a red lip, lower teeth, a tongue, a frilled beard.
     j = "jaw"
-    oval(j, "lacquer", (0, 3.00, -3.30), (.86, .26, .74), segs=24, rings=10)
-    oval(j, "tongue", (0, 3.20, -3.32), (.46, .07, .48), segs=16, rings=8)
+    oval(j, "cream", (0, 3.00, -3.30), (.86, .26, .74), segs=16, rings=8)
+    oval(j, "tongue", (0, 3.20, -3.32), (.46, .07, .48), segs=12, rings=6)
     jlip = []
     for i in range(11):
         u = -1 + 2 * i / 10
         jlip.append(Vector((u * .90, 3.20 + .22 * u ** 4, -3.96 + .74 * u ** 2)))
-    sweep(j, "gold", [(*p, .07, .07) for p in jlip], across=(0, 0, 1), sides=8, steps=3)
+    sweep(j, "red", [(*p, .08, .08) for p in jlip], across=(0, 0, 1), sides=6, steps=3)
     for i in range(2, 9):
         p = jlip[i]
-        rbox(j, "ivory", p + Vector((0, .09, .03)), (.13, .13, .11), rot=(0, -math.degrees(math.atan2(p.x, 1.5)), 0),
+        rbox(j, "cream", p + Vector((0, .09, .03)), (.13, .13, .11), rot=(0, -math.degrees(math.atan2(p.x, 1.5)), 0),
              bevel=.03, segs=1)
-    for k, x in enumerate((-.42, 0, .42)):
-        tassel(j, "tassel", (x, 2.80, -3.55 + abs(x) * .3), (x * .3, -1, -.15), .55 + (.12 if k == 1 else 0), r=.11)
-    # Ears: lacquer leaves on hinges, gold inside.
+    for x in (-.40, 0, .40):
+        b = Vector((x, 2.86, -3.50 + abs(x) * .3))
+        frill(j, b, (x * .5, -1, -.25), (0, -.25, -1), .70 if x else .82, .26, curl=.2)
+    # Ears: upright orange cat ears on hinges, cream inside with a red mark.
     for s in (-1, 1):
         e = "ear_" + ("l" if s < 0 else "r")
-        base = Vector((s * .88, 4.72, -2.62))
+        base = Vector((s * .86, 4.74, -2.68))
         pivot(e, base, "head")
-        sweep(e, "lacquer", [(*base, .16, .10), (*(base + Vector((s * .22, .30, .05))), .22, .09),
-                             (*(base + Vector((s * .40, .52, .12))), .03, .03)], across=(0, 0, 1), sides=10)
-        sweep(e, "gold", [(*(base + Vector((0, .04, -.07))), .10, .04),
-                          (*(base + Vector((s * .22, .32, -.03))), .13, .04),
-                          (*(base + Vector((s * .36, .48, .03))), .02, .02)], across=(0, 0, 1), sides=8)
-        hinge(e, base + Vector((s * .02, -.04, .02)), (s, .3, .4), .12, pins=4)
-    # The mane: a shaggy ruff of red silk tassels (some gold) round the back of the head,
-    # flaring out and back, so the head reads as a lion's from above.
-    rows = [(-2.62, 19, 1.10, 1.0), (-2.30, 18, 1.18, 1.18), (-2.02, 14, 1.05, 1.32)]
-    count = 0
-    for r_i, (z, n, scale, length) in enumerate(rows):
-        for i in range(n):
-            a = radians(-128 + 256 * (i + (.5 if r_i == 1 else 0)) / (n - (0 if r_i == 1 else 1)))
-            if abs(math.degrees(a)) > 132:
-                continue
-            x, y = se(a, 1.10 * scale, .96 * scale, n=2.2)
-            top = Vector((x, 4.0 + y, z))
-            out = Vector((sin(a), cos(a), 0))
-            d = (out * .7 + Vector((0, -.75, .45 + .1 * r_i))).normalized()
-            col = "tassel_gold" if count % 5 == 2 else "tassel"
-            tassel(h, col, top, d, (.85 + .25 * abs(cos(a))) * length, r=.12 + .015 * r_i)
-            count += 1
+        sweep(e, "orange", [(*base, .24, .12), (*(base + Vector((s * .16, .34, -.02))), .26, .11),
+                            (*(base + Vector((s * .26, .66, .02))), .03, .03)], across=(0, 0, 1), sides=6)
+        sweep(e, "cream", [(*(base + Vector((0, .06, -.10))), .14, .04),
+                           (*(base + Vector((s * .15, .36, -.11))), .15, .04),
+                           (*(base + Vector((s * .23, .58, -.07))), .02, .02)], across=(0, 0, 1), sides=6)
+        K.disc(meshes[e, "red"], base + Vector((s * .12, .28, -.17)), (0, .1, -1), (.06, .10, .03), segs=8, rings=2)
+    # The frilled collar: a ring of teal-and-cream petal plates round the face, red and orange
+    # ones lying back over the crown and neck as the mane, so the head reads as a lion's from above.
+    C = Vector((0, 3.86, -2.62))
+    for ring, (n_p, rr, length, width, off) in enumerate(((16, 1.0, 1.05, .34, 0.0), (16, .92, .80, .26, .5))):
+        for i in range(n_p):
+            a = tau * (i + off) / n_p - math.pi      # 0 at the bottom, round through the sides
+            a_top = abs(((a + math.pi) % tau) - math.pi)   # 0 at the top
+            r = Vector((sin(a), cos(a), 0))
+            base = C + Vector((r.x * 1.06 * rr, r.y * .98 * rr, .10 * ring))
+            tang = Vector((cos(a), -sin(a), 0))
+            if a_top < radians(55):            # the mane: lying back over the crown
+                d = (r * .35 + Vector((0, .05, 1))).normalized()
+                outer, inner = ("red", "orange") if i % 2 else ("orange", "red")
+            else:
+                d = (r * .85 + Vector((0, 0, .55))).normalized()
+                outer, inner = ("teal", "cream") if ring == 0 else ("red", "orange")
+            n = d.cross(tang).normalized()
+            if n.z > 0:
+                n = -n
+            frill(h, base, d, n, length * (1.12 if a_top < radians(55) else 1.0), width, outer, inner,
+                  curl=.18 if ring == 0 else .10)
+    # A second row of mane plates down the back of the neck.
+    for k, a in enumerate(range(-50, 51, 25)):
+        ar = radians(a)
+        base = Vector((sin(ar) * .85, 3.86 + cos(ar) * .78, -2.05))
+        d = Vector((sin(ar) * .4, -.05, 1)).normalized()
+        n = Vector((sin(ar), cos(ar), 0)).normalized()
+        petal(h, "teal" if k % 2 else "red", base, d, n, .95, .32, curl=.1)
     # The crown: the head's string eyelet, behind the horn.
     at = Vector((0, 5.10, -2.62))
     eyelet(h, at)
@@ -544,15 +574,19 @@ def build_tail():
         pivot(nm, pts[k], "hips" if k == 0 else names[k - 1])
         a, b = pts[k], pts[k + 1]
         d = (b - a).normalized()
-        ball(nm, "brass", a, .17 - .025 * k, segs=12, rings=6)
-        lathe(nm, "lacquer" if k != 1 else "black", a + d * .1, b - d * .08,
-              [(0, .16 - .03 * k), (1, .13 - .03 * k)], sides=12)
-        lathe(nm, "gold", a.lerp(b, .5) - d * .04, a.lerp(b, .5) + d * .04, [(0, .17 - .03 * k), (1, .17 - .03 * k)],
-              sides=12)
+        ball(nm, "wood", a, .17 - .025 * k, segs=8, rings=5)
+        lathe(nm, "orange" if k != 1 else "red", a + d * .1, b - d * .08,
+              [(0, .17 - .03 * k), (1, .14 - .03 * k)], sides=6)
+        lathe(nm, "gold", a.lerp(b, .5) - d * .04, a.lerp(b, .5) + d * .04, [(0, .18 - .03 * k), (1, .18 - .03 * k)],
+              sides=6)
     tip = pts[-1]
-    ball("tail_3", "gold", tip, .14, segs=10, rings=6)
-    for k, d in enumerate([(0, -1, .5), (.6, -.8, .4), (-.6, -.8, .4), (0, -.5, 1), (.4, -.4, -.2), (-.4, -.4, -.2)]):
-        tassel("tail_3", "tassel" if k != 3 else "tassel_gold", tip + Vector(d) * .1, d, .75, r=.15)
+    ball("tail_3", "gold", tip, .14, segs=8, rings=5)
+    # The tuft: a fan of frilled plates, like the puppet's painted flame.
+    for k, a in enumerate(range(-70, 71, 28)):
+        ar = radians(a)
+        d = Vector((sin(ar) * .9, cos(ar) * .7 + .3, .45)).normalized()
+        frill("tail_3", tip, d, (0, 0, -1) if abs(a) < 60 else (cos(ar) * .3, 0, -1), .80, .30,
+              ("red", "teal", "orange")[k % 3], "cream", curl=.15)
 
 
 # --- Assembly -------------------------------------------------------------------------------
