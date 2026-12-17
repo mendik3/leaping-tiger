@@ -97,7 +97,7 @@ Run a repeatable Bot balance pass across the roster and Arenas with `python3 too
 
 ## Generated voices and art (OpenRouter)
 
-The spoken lines, the menu portraits and Arena splashes, the promo art and concept art come from models on OpenRouter ([ADR 0017](docs/adr/0017-voice-acting-through-openrouter.md), [ADR 0018](docs/adr/0018-menu-and-promo-art-through-openrouter.md)). Every result is cached and committed, so rendering needs no key. To fetch something new, put the key in `.env` at the repo root, which git ignores:
+The spoken lines, the menu portraits and Arena splashes, the promo art and concept art come from models on OpenRouter ([ADR 0017](docs/adr/0017-voice-acting-through-openrouter.md)). Every result is cached and committed, so rendering needs no key. To fetch something new, put the key in `.env` at the repo root, which git ignores:
 
 ```sh
 cp .env.example .env      # then fill in OPENROUTER_API_KEY=

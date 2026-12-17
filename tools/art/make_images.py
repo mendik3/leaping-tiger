@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Leaping Tiger's AI-made promotional and menu art (ADR 0018), through OpenRouter.
+"""Leaping Tiger's AI-made promotional and menu art, through OpenRouter.
 
 Three kinds of image, each asked for once:
 
@@ -334,7 +334,7 @@ def compose() -> None:
 
 
 def list_3d() -> None:
-    """Print every OpenRouter model whose output includes a 3D mesh (ADR 0018, 3D meshes)."""
+    """Print every OpenRouter model whose output includes a 3D mesh."""
     key = find_key()
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     with urllib.request.urlopen(urllib.request.Request(MODELS_URL, headers=headers), timeout=60) as r:
@@ -349,9 +349,9 @@ def list_3d() -> None:
             found.append((m["id"], m.get("name", ""), mesh))
     print(f"{len(models)} models on OpenRouter; output modalities: {', '.join(sorted(seen))}")
     if not found:
-        print("no model outputs a 3D mesh: build the model in code (ADR 0018)")
+        print("no model outputs a 3D mesh: build the model in code")
         return
-    print("models with 3D output (check each one's output licence before using it, ADR 0018):")
+    print("models with 3D output (check each one's output licence before using it):")
     for mid, name, mesh in found:
         print(f"  {mid}  ({name}): {', '.join(mesh)}  https://openrouter.ai/{mid}")
 

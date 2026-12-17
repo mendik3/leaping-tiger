@@ -14,13 +14,9 @@ Client prediction replays `Fighter.step()` for the player's own fighter (ADR 000
 - A hazard that **launches, drains or involves two fighters** (steam vents, lava that drains balance, a tilting raft) lives in `RoundSim` and runs on the server only. Its effects reach the client through snapshots and `events`.
 - Any timer-driven hazard must be a pure function of `fight_time` or tick count. No randomness that is not seeded from the round.
 
-## Concepts first (ADR 0018)
+## OpenRouter only when asked
 
-Before you build a new Arena, a Hazard's look, a Prop or any other new visual piece (or redesign one), make concept options and let the user choose; nothing gets built before that:
-
-- `python3 tools/art/make_concepts.py "<the Arena, Hazard or Prop>" --kind arena|hazard|prop` makes 4 sheets in `art/concepts/<slug>/` and a numbered `contact_sheet.jpg`. The OpenRouter key comes from `.env` (see `.env.example`); if it is missing, ask the user. Look at every option and `--reseed N` any that is off-style or shows text.
-- Show the user the contact sheet (`open` it and give its path) with a line on each option, then **stop and ask** which direction to build, or what to mix. Record the answer with `--pick N[,N] --note "..."`.
-- Then draw it from the chosen sheet in step 4 (or hand set pieces to the `modeler` agent). Hazard rules and tests (steps 1–3) don't depend on the look and may go first. A mesh from OpenRouter only under ADR 0018's conditions (`python3 tools/art/make_images.py --list-3d`); no generated 2D image goes into the game.
+No concept sheets, generated images or meshes unless the user asks for them. When they do, settle the direction with them first and get a yes on the cost (`tools/art/make_concepts.py`, `tools/art/make_images.py`).
 
 ## Steps
 

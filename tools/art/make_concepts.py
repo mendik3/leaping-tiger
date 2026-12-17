@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Concept art for a new visual element, before anyone builds it (ADR 0018, Concepts first).
+"""Concept art for a new visual element, before anyone builds it.
 
 Given a brief ("a pangolin fighter with a folding-fan club"), an image model on
 OpenRouter makes a few options (4 by default), each going in a different direction.
 Each option is a turnaround sheet (front, side, back) in the game's chunky low-poly
 look, made with in-game renders (tools/art/reference/) as style references. The
 user picks one, or a mix, and only then is the element built, in code (or Blender,
-or as an OpenRouter mesh when ADR 0018 allows it), with the chosen sheet as its
+or as an OpenRouter mesh), with the chosen sheet as its
 reference. Concept art never ships: it is never loaded by the game.
 
 Everything goes in art/concepts/<slug>/ (Godot ignores art/):

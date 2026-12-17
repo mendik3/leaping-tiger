@@ -1,7 +1,7 @@
 class_name FighterCard
 extends PanelContainer
 ## One fighter on the select screen: its portrait (from assets/art/portraits/,
-## AI-made from the game's own render of it, ADR 0018), cut round, or where there
+## AI-made from the game's own render of it), cut round, or where there
 ## is none its emblem (the animal's spirit, a paper-cut over a splash of its own
 ## colour, from assets/icons/spirits/), a
 ## badge for its Signature, dots in the colours of the players who picked it,

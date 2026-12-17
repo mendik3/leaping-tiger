@@ -1,5 +1,5 @@
 extends SceneTree
-## Screenshots of the menu art in place (ADR 0018): every FighterCard with its
+## Screenshots of the menu art in place: every FighterCard with its
 ## portrait as the Room's fighter select lays them out (one chosen, one hovered),
 ## and the Arena pick's grid (ArenaPicker opened, ArenaTile splashes). Needs a
 ## window (not --headless):

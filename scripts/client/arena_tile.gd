@@ -1,7 +1,7 @@
 class_name ArenaTile
 extends PanelContainer
 ## One choice in the Arena picker's grid (glossary: Arena): its splash (from
-## assets/art/arenas/, AI-made from the game's own render of it, ADR 0018) with
+## assets/art/arenas/, AI-made from the game's own render of it) with
 ## its round logo and seal set over the splash's corner, or the logo alone where
 ## there is no splash (Random), its name in a pill that turns lacquer red when chosen, and
 ## one line about its Hazard. Styled like the fighter cards (FighterCard):
