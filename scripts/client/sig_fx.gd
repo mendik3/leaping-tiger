@@ -51,6 +51,7 @@ const PETAL_PALE := Color("fde3ec")
 const GLOVE := Color("e0242c")              ## Pouch Punch's boxing gloves
 const STAFF_RED := Color("c8282c")          ## the Monkey's staff as it shoots out
 const STAFF_LIFE := 0.3                     ## its staff strike, out and back (a swing's recovery)
+const STAFF_HELD := 1.4                     ## the staff's length as it winds up
 const GLYPH_LIFE := 0.65
 const GLYPH_ALPHA := 0.55  ## the character stays a subtle accent, never covering the action
 const TRAIL_STEP := 1.0 / 30.0
@@ -346,6 +347,11 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 			if k == "reappear":
 				clone_puff(at + Vector3(0, 0.0, 0), 0.9)
 				return _juice(0.1, 0.0, 0.1)
+			if k == "staff_ready":
+				# The wind-up: a glint runs up the staff, held level along the aim.
+				staff_thrust(at, facing, 0.0, float(s.get("staff_windup", 0.2)))
+				_lines(at + Vector3(0, 0.9, 0), -_v3(facing), 4, 0.5, 0.2, float(s.get("staff_windup", 0.2)), HAIR)
+				return _juice(0.05, 0.0, 0.0)
 			if k == "staff":
 				# The staff strike: the staff shoots out to its full length along
 				# the aim and snaps back, golden streaks racing down the lane.
@@ -383,8 +389,10 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 
 ## The Monkey's staff strike (look only): its staff, red with golden bands of
 ## light, shoots out from its hands to `reach` m along facing in a blink, holds
-## and snaps back (the "staff" effect in _update).
-func staff_thrust(at: Vector3, facing: Vector2, reach: float) -> void:
+## and snaps back (the "staff" effect in _update). With `ready` (the wind-up's
+## length) it is instead held short and level, its glow brightening, for that
+## long: the Telegraph.
+func staff_thrust(at: Vector3, facing: Vector2, reach: float, ready := 0.0) -> void:
 	var node := Node3D.new()
 	add_child(node)
 	var mats: Array[StandardMaterial3D] = []
@@ -403,7 +411,8 @@ func staff_thrust(at: Vector3, facing: Vector2, reach: float) -> void:
 		mi.position = Vector3(0.5, 0, 0)
 		node.add_child(mi)
 		mats.append(m)
-	var e := {"node": node, "age": 0.0, "life": STAFF_LIFE, "kind": "staff", "mat": mats[0], "glow": mats[1],
+	var e := {"node": node, "age": 0.0, "life": ready if ready > 0.0 else STAFF_LIFE,
+		"kind": "staff_ready" if ready > 0.0 else "staff", "mat": mats[0], "glow": mats[1],
 		"alpha": 1.0, "base": at + Vector3(0, 0.9, 0), "dir": _v3(facing), "reach": reach}
 	_live.append(e)
 	_update(e)
@@ -1389,6 +1398,11 @@ func _update(e: Dictionary) -> bool:
 			node.transform = Transform3D(_axes(e["dir"] as Vector3, maxf(0.05, float(e["reach"]) * out), 1.0, 1.0),
 				e["base"] as Vector3)
 			(e["glow"] as StandardMaterial3D).albedo_color.a = 0.45 * (1.0 - p)
+		"staff_ready":
+			# Held short and level, drawn back a little, glowing brighter to the strike.
+			node.transform = Transform3D(_axes(e["dir"] as Vector3, STAFF_HELD, 1.0, 1.0),
+				(e["base"] as Vector3) - (e["dir"] as Vector3) * 0.25 * ease(p, 0.5))
+			(e["glow"] as StandardMaterial3D).albedo_color.a = 0.25 + 0.6 * p * (0.8 + 0.2 * sin(age * 60.0))
 		"stroke":
 			var mm := (node as MultiMeshInstance3D).multimesh
 			var p0: PackedVector3Array = e["p0"]

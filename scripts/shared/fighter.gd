@@ -93,8 +93,13 @@ var cut_from: Vector3 = Vector3.ZERO
 ## the spot its decoy was left on. Set by its own step (so a predicting client
 ## has it too); not part of the snapshot. RoundSim keeps the decoy itself.
 var vanish_at: Vector3 = Vector3.ZERO
-## Hair Clone: it reappeared this tick by Swing, so its staff shoots out along
-## its facing (RoundSim._staff_strike). Only on that tick, with sig_impact.
+## Hair Clone: it reappeared by Swing and is winding up its staff strike
+## (in State.SWING, until the strike and its recovery are over).
+var staff_poke: bool = false
+## Hair Clone: it reappeared by Swing this tick (the wind-up starts).
+var staff_started: bool = false
+## Hair Clone: its staff shoots out along its facing this tick
+## (RoundSim._staff_strike), with sig_impact.
 var staff_strike: bool = false
 ## Bounce Bounce Pounce (a "bounce" signature): the hop (0-based) whose landing
 ## strikes this tick, or -1. Output of step(), read by RoundSim.
@@ -296,6 +301,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	sig_started = false
 	sig_impact = false
 	staff_strike = false
+	staff_started = false
 	sig_pulse = 0
 	cutting = false
 	cut_started = false
@@ -347,7 +353,15 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				parry_cooldown = Rules.PARRY_COOLDOWN
 				_enter(State.NORMAL)
 		State.SWING:
-			if state_time >= Rules.SWING_RECOVERY:
+			if staff_poke:
+				# The Hair Clone's staff strike: wind up, strike, then a swing's recovery.
+				var wu := sig_value("staff_windup")
+				if state_time >= wu - 0.0001 and state_time - dt < wu - 0.0001:
+					sig_impact = true
+					staff_strike = true
+				if state_time >= wu + Rules.SWING_RECOVERY - 0.0001:
+					_enter(State.NORMAL)
+			elif state_time >= Rules.SWING_RECOVERY:
 				_enter(State.NORMAL)
 		State.PROJECTILE:
 			_drift_only(dt, hz)
@@ -751,11 +765,11 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 				sig_impact = true
 				end_signature()
 			elif swing_pressed and ready:
-				# Swing reappears with the staff strike, then a swing's recovery.
-				sig_impact = true
-				staff_strike = true
+				# Swing reappears, winding up the staff strike (State.SWING above).
+				staff_started = true
 				vel = Vector3.ZERO
 				_enter(State.SWING)
+				staff_poke = true
 		"bounce":
 			return _bounce_step(input, dt, arena_radius, hz)
 		"dance":
@@ -1266,3 +1280,4 @@ func _enter(new_state: int) -> void:
 		combo_end()  # charging, dodging, parrying, a Signature or being hit ends a Combo
 	state = new_state
 	state_time = 0.0
+	staff_poke = false  # set again by the Hair Clone's Swing, straight after
