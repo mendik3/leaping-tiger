@@ -196,9 +196,26 @@ const GONG_DRIBBLE_MOVE_MULT := 0.7
 const GONG_DRIBBLE_REACH := 1.4
 const GONG_DRIBBLE_CENTER := 0.8
 ## Lobs: a Swing charged past GONG_LOB_FROM lifts the ball, up to
-## GONG_LOB_LIFT m/s upward at full charge.
+## GONG_LOB_LIFT m/s upward at full charge. A lob is a chip, not a blast: the
+## lift is paid for in speed along the ground, down to GONG_LOB_FLAT_KEEP of it
+## at full charge. Long hard shots stay low.
 const GONG_LOB_FROM := 0.55
 const GONG_LOB_LIFT := 11.5
+const GONG_LOB_FLAT_KEEP := 0.7
+## A ball landing from a full lob's fall (GONG_LOB_LIFT m/s down) keeps
+## GONG_LAND_KEEP of its speed along the ground; a softer fall keeps more
+## (by the square of its share of that fall, so small hops barely slow it). A
+## chip checks up where it drops instead of rolling on into the gong.
+const GONG_LAND_KEEP := 0.6
+## Headers: a fighter inside its Parry window meeting a ball in the air between
+## GONG_HEADER_FROM and GONG_HEADER_HEIGHT m above its feet (within
+## GONG_TRAP_REACH of its edge) heads it along its aim at GONG_HEADER_SPEED m/s
+## with GONG_HEADER_LIFT m/s up. Lower, the Parry traps it. Counts as a
+## successful Parry. Reaches over a full lob's top (about 2.2 m).
+const GONG_HEADER_FROM := 1.2
+const GONG_HEADER_HEIGHT := 2.7
+const GONG_HEADER_SPEED := 8.0
+const GONG_HEADER_LIFT := 4.0
 ## A ball in the air that flies into a fighter below this height (m, its
 ## underside above the fighter's feet) is blocked: it bounces off the body,
 ## keeping GONG_BODY_BLOCK_KEEP of its speed, and drops. A full lob clears a

@@ -921,6 +921,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"gong_trap":
 			_sfx.play("parry", -4.0, 1.15)
 			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), 0.5))
+		"gong_header":
+			_sfx.play("parry", -3.0, 1.35)
+			_sfx.play("impact_thud", -9.0, 1.5)
+			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), 0.6))
 		"gong_kickoff":
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start", -3.0)  # the referee restarts play
 

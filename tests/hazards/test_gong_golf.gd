@@ -272,6 +272,46 @@ func test_a_timed_parry_traps_an_incoming_ball() -> void:
 	t.done()
 
 
+## A Parry meeting a ball in the air (a lob at head height) heads it along the
+## fighter's aim instead of trapping it.
+func test_a_timed_parry_heads_a_lob_away() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(4, 0, 0), Vector3(-8, 0, 6)], ["tiger", "tiger"], {1: 1, 2: 0})
+	var pitch := s.hazard as GongGolf
+	var keeper: Fighter = s.fighters[1]
+	keeper.facing = Vector2.DOWN  # aiming +z: out toward the sideline
+	pitch.ball.pos = Vector3(1.4, 2.1, 0)
+	pitch.ball.vel = Vector3(10, 1, 0)
+	var evs := Kit.run(s, {1: Kit.parry()}, 5)
+	t.check(Kit.of(evs, "gong_header").size() == 1 and Kit.of(evs, "gong_trap").is_empty(), "the Parry heads the high ball")
+	t.check(pitch.ball.vel.z > Rules.GONG_HEADER_SPEED * 0.8 and absf(pitch.ball.vel.x) < 1.0,
+		"along the keeper's aim (vel %s)" % str(pitch.ball.vel))
+	t.check(keeper.state == Fighter.State.NORMAL and keeper.parry_cooldown == 0.0, "and it counts as a successful Parry")
+
+	# Above the reach of a header the ball sails on.
+	var high := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(4, 0, 0), Vector3(-8, 0, 6)], ["tiger", "tiger"], {1: 1, 2: 0})
+	var over := (high.hazard as GongGolf).ball
+	over.pos = Vector3(1.4, Rules.GONG_HEADER_HEIGHT + 1.5, 0)
+	over.vel = Vector3(10, 2, 0)
+	evs = Kit.run(high, {1: Kit.parry()}, 5)
+	t.check(Kit.of(evs, "gong_header").is_empty() and over.vel.x > 5.0, "a ball far overhead is out of reach")
+	t.done()
+
+
+## A full lob from the kickoff spot with nobody in its way is a chip: it lands
+## and checks up short of the gong instead of rolling in.
+func test_a_kickoff_chip_stops_short_of_the_gong() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-Rules.GONG_KICKOFF_GAP, 0, 0), Vector3(8, 0, 9)], ["tiger", "panda"], {1: 0, 2: 1})
+	var pitch := s.hazard as GongGolf
+	_charged_swing(s, 1, Vector2.RIGHT, 40)
+	var first_speed := Vector2(pitch.ball.vel.x, pitch.ball.vel.z).length()
+	var evs := Kit.run(s, {}, 300)
+	t.check(first_speed < Rules.PROP_KICK_SPIN * 0.8, "a full lob leaves slower than a hard low shot (%.1f m/s)" % first_speed)
+	t.check(Kit.of(evs, "gong_goal").is_empty() and pitch.ball.pos.x < Rules.GONG_FIELD_HALF.x - 3.0,
+		"it stops well short of the gong (x %.1f)" % pitch.ball.pos.x)
+	t.check(pitch.ball.pos.x > 8.0, "but still lands deep in the other half (x %.1f)" % pitch.ball.pos.x)
+	t.done()
+
+
 func test_walking_carries_the_ball_and_sprinting_pushes_it_ahead() -> void:
 	var results := []
 	for sprint: bool in [false, true]:

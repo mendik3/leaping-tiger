@@ -128,9 +128,9 @@ func round_step(sim: RoundSim) -> void:
 			sim.events.append({"t": "sudden_death"})
 
 
-## Fighters touching the ball on the ground: one in its Parry window traps it
-## at its feet; anyone else dribbles it on. A standing Hair Clone decoy is
-## solid: the ball bounces off it.
+## Fighters touching the ball: one in its Parry window heads a ball in the air
+## along its aim or traps a lower one at its feet; anyone else dribbles it on.
+## A standing Hair Clone decoy is solid: the ball bounces off it.
 func _touches(sim: RoundSim) -> void:
 	for owner: int in sim.clones:
 		var c: Dictionary = sim.clones[owner]
@@ -151,6 +151,10 @@ func _touches(sim: RoundSim) -> void:
 		var offset := Vector2(ball.pos.x - f.pos.x, ball.pos.z - f.pos.z)
 		var contact := Rules.GONG_BALL_RADIUS + f.stat("radius")
 		var above := ball.pos.y - f.pos.y
+		if f.is_parrying() and above >= Rules.GONG_HEADER_FROM and above <= Rules.GONG_HEADER_HEIGHT \
+				and offset.length() < contact + Rules.GONG_TRAP_REACH:
+			_header(sim, f)
+			return
 		if f.is_parrying() and above >= -Rules.SWING_MAX_HEIGHT_DIFF and above <= Rules.GONG_TRAP_HEIGHT \
 				and offset.length() < contact + Rules.GONG_TRAP_REACH:
 			_trap(sim, f)
@@ -221,6 +225,15 @@ func _trap(sim: RoundSim, f: Fighter) -> void:
 	sim.events.append({"t": "gong_trap", "by": f.id, "x": ball.pos.x, "z": ball.pos.z})
 
 
+## A Parry meeting a ball in the air heads it along the fighter's aim.
+func _header(sim: RoundSim, f: Fighter) -> void:
+	_let_go()
+	var aim := f.facing.normalized() if not f.facing.is_zero_approx() else Vector2(-signf(f.pos.x), 0.0)
+	ball.launch(Vector3(aim.x, 0.0, aim.y) * Rules.GONG_HEADER_SPEED + Vector3.UP * Rules.GONG_HEADER_LIFT)
+	f.parry_succeeded()
+	sim.events.append({"t": "gong_header", "by": f.id, "x": ball.pos.x, "z": ball.pos.z})
+
+
 func _roll(sim: RoundSim) -> void:
 	var half := Rules.GONG_FIELD_HALF - Vector2.ONE * Rules.GONG_BALL_RADIUS
 	var at := Vector2(ball.pos.x, ball.pos.z)
@@ -246,6 +259,9 @@ func _roll(sim: RoundSim) -> void:
 	var y := ball.pos.y + up * Rules.DT
 	if y <= 0.0:
 		y = 0.0
+		if ball.pos.y > 0.0:  # landing: the harder the fall, the more pace it loses
+			var hard := clampf(-up / Rules.GONG_LOB_LIFT, 0.0, 1.0)
+			velocity *= lerpf(1.0, Rules.GONG_LAND_KEEP, hard * hard)  # small hops barely slow it
 		up = -up * Rules.GONG_BALL_BOUNCE if up < -Rules.GONG_BALL_HOP_MIN / Rules.GONG_BALL_BOUNCE else 0.0
 		if is_zero_approx(up):
 			var wet := Rules.PUDDLE_FRICTION_MULT if slippery(ball.pos) else 1.0  # Monsoon Trumpet's rain

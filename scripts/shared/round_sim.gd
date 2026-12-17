@@ -692,6 +692,8 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		# the course is worth the strokes it costs.
 		power *= Rules.GOLF_FU_KNOCK_MULT
 		drain *= Rules.GOLF_FU_DRAIN_MULT
+	if o is GongBall:
+		(o as GongBall).chip_next = f.released_swing >= 0.0 or f.combo_strike > 0  # a Swing's lob is a chip
 	if o.apply_hit(dir, c, power * twists.knock_mult(), drain, lift, false, arena_radius):
 		if o is GongBall:
 			if hazard is GolfFu:

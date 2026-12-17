@@ -14,6 +14,9 @@ var lofts := false
 ## the seconds of bend left (Rules.GONG_CURVE*).
 var curve := 0.0
 var curve_time := 0.0
+## Set by RoundSim just before a fighter's own Swing reaches the ball: that
+## hit's lob is a chip (Rules.GONG_LOB_FLAT_KEEP). Spent by apply_hit.
+var chip_next := false
 var _shot_sum := Vector2.ZERO
 var _shot_up := 0.0
 
@@ -35,7 +38,11 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, _drain_mult := 1
 		_turned_back := false, _arena_radius := Rules.ARENA_RADIUS) -> bool:
 	# Swing strength matters on the ball, with a smaller gap than in combat.
 	var speed := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, swing_charge) * sqrt(power)
-	var up := Rules.GONG_LOB_LIFT * smoothstep(Rules.GONG_LOB_FROM, 1.0, swing_charge)
+	var lob := smoothstep(Rules.GONG_LOB_FROM, 1.0, swing_charge) if lofts else 0.0
+	if chip_next:
+		speed *= lerpf(1.0, Rules.GONG_LOB_FLAT_KEEP, lob)  # a chip trades pace for height
+	chip_next = false
+	var up := Rules.GONG_LOB_LIFT * lob
 	return launch(Vector3(dir.x, 0.0, dir.y).normalized() * speed + Vector3.UP * up)
 
 
