@@ -36,6 +36,15 @@ const FIRE_COL := Color(1.0, 0.35, 0.08, 0.75)
 const BRIDGE_COL := Color(1.0, 0.93, 0.62, 0.55)
 const WHIP_EASE := 0.45   ## s to ease from the tail sweep back to flight
 const WHIP_LOW := 0.45    ## m: her tail's height as it sweeps the floor
+const WHIP_UNWIND := 0.1  ## s: the sweep catching up from the windup's wind-back
+const DRAGON_BLEND := 0.25  ## s: her head clips cross-fade a touch longer than a boar's
+const WHIP_BEND := 3.0   ## m: the bend from her tail's arm onto the arc's edge
+const PATH_SUBDIV := 6    ## curve samples between two of the sim's body points
+const SHAPE_LAG := 0.12   ## s: how far the tail tip's shape lags the head's (follow-through)
+const LIE_RATE := 7.0     ## /s: easing into and out of lying as a bridge, and of the sway
+const GUST_COL := Color(0.97, 0.98, 1.0)  ## the tail sweep's wind and cloud
+const GUST_OUT := 0.55   ## s the gust's wake lingers after the sweep
+const PUFF_MAX := 40
 const ZONE_COL := Color(1.0, 0.55, 0.15, 0.34)
 const ZONE_LINE := Color(1.0, 0.42, 0.1, 0.9)
 const ZONE_HOT := Color(1.0, 0.25, 0.15, 0.85)
@@ -59,6 +68,14 @@ var _laughing := 0.0
 var _seen_act := -1
 var _whip_out := 0.0                ## s left of the tail sweep's ease back to flight
 var _whip_last := PackedFloat32Array()  ## the last sweep: pivot x, z, angle, reach, trail sign
+var _laid: Array[Vector3] = []     ## each segment's eased centre, relative to the head
+var _lie := 0.0                     ## 0 flying, 1 lying as a bridge, eased
+var _sway := 1.0                    ## the flying sway's weight, eased
+var _gust := PackedFloat32Array()  ## the last sweep's arc: centre x, z, from, span, reach
+var _gust_out := 0.0                ## s left of its wake
+var _puffs: Array[MeshInstance3D] = []  ## pooled cloud puffs thrown by the gust
+var _puff_data := PackedFloat32Array()  ## per puff: age, life, velocity x y z, size
+var _puff_rng := RandomNumberGenerator.new()  ## the view's own: puffs are drawn only
 var _back_mat: StandardMaterial3D   ## her back's soft glow while she lies as a bridge
 
 
@@ -253,7 +270,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		face = face.slerp(-Vector2.from_angle(whip.z), whip.w)
 	var fade := clampf(1.0 - (act_time - 1.0) / 2.5, 0.0, 1.0) if act == DragonBoss.Act.DEFEATED else 1.0
 	if _glb:
-		_lay_glb(head, face, pts, act, act_time, fade)
+		_lay_glb(head, face, pts, act, act_time, fade, whip.w, delta)
 	else:
 		_place_body(head, face, pts, act, act_time, fade)
 	_place_pearl(a, b, t, s)
@@ -266,7 +283,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_draw_bridge(s, pts, head, act, act_time)
 	_glow_back(s, act, act_time)
 	_draw_lane(s, act, act_time)
-	_draw_tail(s, act, act_time)
+	_draw_tail(s, act, act_time, delta)
 	_draw_fire(s[22] as PackedFloat32Array)
 	_draw_puff(s, act)
 	_ground.surface_end()
@@ -333,44 +350,100 @@ func _place_body(head: Vector3, face: Vector2, pts: Array[Vector3], act: int, ac
 ## The model laid along the sim's path (docs: the model's NOTES): its head
 ## node's origin (the neck, on the back's top line) at the sim's head, and
 ## seg_i at arc length (i + 0.5) m behind it, -Z toward the head, the path at
-## y = 0 when it lies as a bridge. The lift-off ripple, the Defeated fade and
-## a gentle flying sway are the client's.
-func _lay_glb(head: Vector3, face: Vector2, pts: Array[Vector3], act: int, act_time: float, fade: float) -> void:
+## y = 0 when it lies as a bridge. The path is a Catmull-Rom curve through the
+## sim's points, not their polyline, and each segment lies along the curve's
+## chord across its own length, so the rigid segments bend as one body. The
+## laid shape (relative to the head) eases toward the target, lagging more
+## down the tail: turns, the whip and act changes flow instead of snapping.
+## The lift-off ripple, the Defeated fade and a flying sway are the client's.
+func _lay_glb(head: Vector3, face: Vector2, pts: Array[Vector3], act: int, act_time: float, fade: float, whip_w: float, delta: float) -> void:
 	var lying := act == DragonBoss.Act.CRASH or act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.LIFTOFF_WARN
-	var path: Array[Vector3] = [head]
-	path.append_array(pts)
-	if lying:
-		for i in path.size():
-			path[i].y = 0.0
+	_lie = _ease_to(_lie, 1.0 if lying else 0.0, LIE_RATE, delta)
+	var flying := not lying and act != DragonBoss.Act.DEFEATED
+	_sway = _ease_to(_sway, (1.0 - whip_w) if flying else 0.0, LIE_RATE, delta)
+	var ctrl: Array[Vector3] = [head]
+	ctrl.append_array(pts)
+	for i in ctrl.size():
+		ctrl[i].y = lerpf(ctrl[i].y, 0.0, _lie)
 	var fwd := Vector3(face.x, 0.0, face.y)
+	var tail_dir := -fwd.normalized() if fwd.length_squared() > 0.001 else Vector3.BACK
+	if ctrl.size() >= 2:
+		tail_dir = (ctrl[-1] - ctrl[-2]).normalized() if ctrl[-1].distance_to(ctrl[-2]) > 0.001 else tail_dir
+	var curve := _spline(ctrl, PATH_SUBDIV)
+	var lens := PackedFloat32Array([0.0])
+	for k in range(1, curve.size()):
+		lens.append(lens[k - 1] + curve[k].distance_to(curve[k - 1]))
 	var n := _segs.size()
-	var j := 0
-	var walked := 0.0
+	var unit := Rules.DRAGON_MODEL_SCALE
+	var total := float(n) * unit
+	var want: Array[Vector3] = []
+	# Each segment's centre on the curve, with the sway and ripple riding on it.
+	var lift_k := act_time / Rules.DRAGON_LIFTOFF_WARN if act == DragonBoss.Act.LIFTOFF_WARN else -9.0
 	for i in n:
-		var want := (float(i) + 0.5) * Rules.DRAGON_MODEL_SCALE
-		while j < path.size() - 2 and walked + path[j].distance_to(path[j + 1]) < want:
-			walked += path[j].distance_to(path[j + 1])
-			j += 1
-		var a := path[mini(j, path.size() - 1)]
-		var b := path[mini(j + 1, path.size() - 1)]
-		var seg_len := a.distance_to(b)
-		var along := (b - a) / seg_len if seg_len > 0.001 else -fwd.normalized()
-		var p := a + along * (want - walked)  # past the path's end it carries straight on
-		if not lying and act != DragonBoss.Act.DEFEATED:
-			p.y += 0.3 * sin(_time * 3.0 - float(i) * 0.6)
-		elif act == DragonBoss.Act.LIFTOFF_WARN:
-			var k := act_time / Rules.DRAGON_LIFTOFF_WARN
-			p.y += 0.3 * exp(-pow((1.0 - float(i) / float(n)) - k, 2.0) * 60.0)
+		var d := (float(i) + 0.5) * unit
+		var p := _at_len(curve, lens, d, tail_dir)
+		p.y += 0.3 * _sway * sin(_time * 3.0 - d * 0.6) * smoothstep(0.0, 2.0, d)
+		p.y += 0.3 * exp(-pow((1.0 - d / total) - lift_k, 2.0) * 60.0)
+		want.append(p - head)
+	if _laid.size() != n:
+		_laid = want.duplicate()
+	var tail_lag := SHAPE_LAG * (0.5 if act == DragonBoss.Act.TAIL else 1.0)
+	for i in n:
+		var tau := tail_lag * (float(i) + 1.0) / float(n)
+		_laid[i] = _laid[i].lerp(want[i], 1.0 - exp(-delta / maxf(tau, 0.001)))
+	var neck := ctrl[0] - head
+	for i in n:
+		var p := head + _laid[i]
+		# Along the body: from the next centre (or past the tail, straight on) to the last.
+		var prev := neck if i == 0 else _laid[i - 1]
+		var next := _laid[i + 1] if i + 1 < n else _laid[i] * 2.0 - prev
+		var to_head := prev - next
 		var seg := _segs[i]
 		seg.global_position = p
-		var to_head := -along
 		if to_head.length_squared() > 0.0001:
-			seg.global_basis = Basis.looking_at(to_head, Vector3.UP).scaled(Vector3.ONE * Rules.DRAGON_MODEL_SCALE * maxf(0.02, fade))
+			seg.global_basis = Basis.looking_at(to_head.normalized(), Vector3.UP).scaled(Vector3.ONE * Rules.DRAGON_MODEL_SCALE * maxf(0.02, fade))
 	# The head last, in case the model hangs it on a segment.
-	_head.global_position = path[0]
+	_head.global_position = ctrl[0]
 	if fwd.length_squared() > 0.001:
 		_head.global_basis = Basis.looking_at(fwd, Vector3.UP).scaled(Vector3.ONE * Rules.DRAGON_MODEL_SCALE * maxf(0.02, fade))
 	_glb_root.visible = fade > 0.02
+
+
+## v eased toward target at rate per second, frame-rate independent.
+static func _ease_to(v: float, target: float, rate: float, delta: float) -> float:
+	return lerpf(v, target, 1.0 - exp(-rate * delta))
+
+
+## A centripetal-free (uniform) Catmull-Rom curve through pts, sub samples a span.
+static func _spline(pts: Array[Vector3], sub: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var m := pts.size()
+	if m < 3:
+		return pts.duplicate()
+	for k in m - 1:
+		var p0 := pts[maxi(k - 1, 0)] if k > 0 else pts[0] * 2.0 - pts[1]
+		var p1 := pts[k]
+		var p2 := pts[k + 1]
+		var p3 := pts[k + 2] if k + 2 < m else pts[m - 1] * 2.0 - pts[m - 2]
+		for j in sub:
+			var t := float(j) / float(sub)
+			var t2 := t * t
+			var t3 := t2 * t
+			out.append(0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3))
+	out.append(pts[m - 1])
+	return out
+
+
+## The point at arc length d along a sampled curve (lens its running lengths),
+## carrying straight on along tail_dir past its end.
+static func _at_len(curve: Array[Vector3], lens: PackedFloat32Array, d: float, tail_dir: Vector3) -> Vector3:
+	var last := curve.size() - 1
+	if d >= lens[last]:
+		return curve[last] + tail_dir * (d - lens[last])
+	var k := lens.bsearch(d, true)
+	k = clampi(k, 1, last)
+	var span := lens[k] - lens[k - 1]
+	return curve[k - 1].lerp(curve[k], (d - lens[k - 1]) / span if span > 0.0001 else 0.0)
 
 
 func _place_pearl(a: Array, b: Array, t: float, s: Array) -> void:
@@ -420,7 +493,7 @@ func _play_dragon(act: int) -> void:
 	if clip == _clip or not _anim.has_animation(clip):
 		return
 	_clip = clip
-	_anim.play(clip, BLEND)
+	_anim.play(clip, DRAGON_BLEND)
 
 
 # --- On the floor -------------------------------------------------------------------
@@ -472,7 +545,10 @@ func _whip(s: Array, act: int, act_time: float, head: Vector3, delta: float) -> 
 		_whip_out = 0.0
 		return Vector4(head.x, head.z, ang, smoothstep(0.0, 0.6, near))
 	if act == DragonBoss.Act.TAIL:
-		var ang := from + span * clampf(act_time / Rules.DRAGON_TAIL_TIME, 0.0, 1.0)
+		# The sim's angle, less the windup's wind-back unwinding over the first
+		# WHIP_UNWIND s, so the body springs out of the windup instead of jumping.
+		var unwind := 1.0 - smoothstep(0.0, WHIP_UNWIND, act_time)
+		var ang := from + span * clampf(act_time / Rules.DRAGON_TAIL_TIME, 0.0, 1.0) - sgn * 0.35 * unwind
 		_whip_last = PackedFloat32Array([head.x, head.z, ang, tl[4], -sgn])
 		_whip_out = WHIP_EASE
 		return Vector4(head.x, head.z, ang, 1.0)
@@ -484,20 +560,28 @@ func _whip(s: Array, act: int, act_time: float, head: Vector3, delta: float) -> 
 
 ## Body points for the sweep: straight out along the arm, dropping from the
 ## head's height to near the floor at the arc's edge, then trailing round the
-## edge behind the sweep. One point every DRAGON_SEG_LEN, like the sim's.
+## edge behind the sweep. The turn from the arm onto the edge is a bend
+## WHIP_BEND m long centred on the edge, not a corner. One point every
+## DRAGON_SEG_LEN, like the sim's.
 func _whip_pose(head: Vector3, whip: Vector4) -> Array[Vector3]:
 	var out: Array[Vector3] = []
-	var pivot := Vector2(whip.x, whip.y)
 	var reach := _whip_last[3] if _whip_last.size() >= 5 else Rules.DRAGON_TAIL_REACH
 	var trail := _whip_last[4] if _whip_last.size() >= 5 else 1.0
+	var b0 := reach - WHIP_BEND * 0.5
+	var pos := Vector2(whip.x, whip.y)
+	var heading := whip.z
+	var d := 0.0
+	var step := Rules.DRAGON_SEG_LEN / 6.0
 	for i in Rules.DRAGON_SEGMENTS:
-		var d := Rules.DRAGON_SEG_LEN * float(i + 1)
-		if d <= reach:
-			var q := pivot + Vector2.from_angle(whip.z) * d
-			out.append(Vector3(q.x, lerpf(head.y, WHIP_LOW, d / reach), q.y))
-		else:
-			var q := pivot + Vector2.from_angle(whip.z + trail * (d - reach) / reach) * reach
-			out.append(Vector3(q.x, WHIP_LOW, q.y))
+		for _k in 6:
+			var mid := d + step * 0.5
+			# Curvature: a sin^2 bump turning a right angle over the bend, then round the edge.
+			var u := clampf((mid - b0) / WHIP_BEND, 0.0, 1.0)
+			var kappa := (PI / WHIP_BEND) * sin(PI * u) * sin(PI * u) + smoothstep(0.0, 1.0, u) / reach
+			heading += trail * kappa * step
+			pos += Vector2.from_angle(heading) * step
+			d += step
+		out.append(Vector3(pos.x, lerpf(head.y, WHIP_LOW, minf(d / reach, 1.0)), pos.y))
 	return out
 
 
@@ -585,30 +669,149 @@ func _draw_lane(s: Array, act: int, act_time: float) -> void:
 	_strip(from, from.lerp(to, near), 0.15, Color(1, 1, 1, 0.6), 0.07)
 
 
-func _draw_tail(s: Array, act: int, act_time: float) -> void:
+func _draw_tail(s: Array, act: int, act_time: float, delta: float) -> void:
+	_tick_puffs(delta)
 	if act != DragonBoss.Act.TAIL_WINDUP and act != DragonBoss.Act.TAIL:
+		# The gust's wake: streaks blowing on past the arc, thinning out.
+		if _gust_out > 0.0 and _gust.size() == 5:
+			_gust_out = maxf(0.0, _gust_out - delta)
+			var k := _gust_out / GUST_OUT
+			var gc := Vector2(_gust[0], _gust[1])
+			for m in 6:
+				var r := _gust[4] * (0.3 + 0.12 * float(m))
+				var a0 := _gust[2] + _gust[3] * (0.45 + 0.08 * float(m % 3) + 0.35 * (1.0 - k))
+				_streak(gc, r, a0, a0 + _gust[3] * 0.4, 0.16 * k, Color(GUST_COL, 0.75 * k), 0.08)
 		return
 	var tl: PackedFloat32Array = s[21]
 	var c := Vector2(tl[0], tl[1])
 	var from := tl[2]
 	var span := tl[3]
 	var reach := tl[4]
+	var sgn := signf(span) if span != 0.0 else 1.0
 	var near := clampf(act_time / maxf(float(s[10]), 0.01), 0.0, 1.0) if act == DragonBoss.Act.TAIL_WINDUP else 1.0
 	var done := clampf(act_time / Rules.DRAGON_TAIL_TIME, 0.0, 1.0) if act == DragonBoss.Act.TAIL else 0.0
-	var steps := 18
+	_gust = PackedFloat32Array([c.x, c.y, from, span, reach])
+	_gust_out = GUST_OUT
+	# The hit's area: a warm wash, stronger where the gust has already passed.
+	var steps := 24
 	for k in steps:
 		var a0 := from + span * float(k) / steps
 		var a1 := from + span * float(k + 1) / steps
 		var col := TAIL_COL
-		col.a = 0.25 + 0.35 * near if float(k + 1) / steps > done else 0.7
+		col.a = 0.24 + 0.3 * near if float(k + 1) / steps > done else 0.5
 		_tri([Vector3(c.x, 0.05, c.y), Vector3(c.x + cos(a0) * reach, 0.05, c.y + sin(a0) * reach),
 			Vector3(c.x + cos(a1) * reach, 0.05, c.y + sin(a1) * reach)], col)
-		var edge := TAIL_COL
-		edge.a = 0.9
-		_quad(c + Vector2.from_angle(a0) * (reach - 0.25), c + Vector2.from_angle(a1) * (reach - 0.25),
-			c + Vector2.from_angle(a1) * reach, c + Vector2.from_angle(a0) * reach, edge, 0.06)
+	if act == DragonBoss.Act.TAIL_WINDUP:
+		# Wind winding up inside it: curling streaks that race faster as the hit nears.
+		for m in 6:
+			var r := reach * (0.25 + 0.13 * float(m))
+			var ph := fmod(_time * (0.5 + 1.8 * near) * (1.0 + 0.15 * float(m)) + 0.37 * float(m), 1.0)
+			var t0 := clampf(ph * 1.3 - 0.3, 0.0, 1.0)
+			var t1 := clampf(ph * 1.3, 0.0, 1.0)
+			_streak(c, r, from + span * t0, from + span * t1, 0.22, Color(GUST_COL, 0.4 + 0.5 * near), 0.07)
+		if _puff_rng.randf() < delta * 16.0 * near:
+			var at := c + Vector2.from_angle(from + span * _puff_rng.randf()) * reach
+			_spawn_puff(Vector3(at.x, 0.2, at.y), Vector3(0.0, 0.8, 0.0), 0.75, 0.9)
+	else:
+		# The gust front: streaks trailing the tail, and cloud thrown off it.
+		var ang := from + span * done
+		for m in 7:
+			var r := reach * (0.2 + 0.12 * float(m))
+			var behind := (0.3 + 0.25 * float((m * 5) % 3)) * sgn
+			_streak(c, r, ang - behind, ang, 0.2, Color(GUST_COL, 0.85), 0.08)
+		for _q in 2:
+			var at := c + Vector2.from_angle(ang) * reach * _puff_rng.randf_range(0.55, 1.0)
+			var v := Vector2.from_angle(ang + sgn * PI * 0.5) * _puff_rng.randf_range(3.0, 6.0) + Vector2.from_angle(ang) * 1.5
+			_spawn_puff(Vector3(at.x, 0.4, at.y), Vector3(v.x, 1.2, v.y), _puff_rng.randf_range(0.9, 1.4), 0.6)
+	# Its edge: a bank of billowing cloud, haloed in the warning's colour.
+	var bumps := maxi(8, int(absf(span) * reach / 0.55))
+	for row in 2:
+		var rr := reach - 0.15 - 0.5 * float(row)
+		for k in bumps:
+			var at := c + Vector2.from_angle(from + span * (float(k) + 0.5 * float(row + 1)) / float(bumps)) * rr
+			var rb := (0.42 - 0.12 * float(row)) + 0.1 * sin(_time * 5.0 + float(k) * 1.7 + float(row))
+			if row == 0:
+				_disc(at, rb + 0.12, Color(TAIL_COL, 0.95), 0.06)
+			_disc(at, rb, Color(GUST_COL, 0.7 + 0.25 * near), 0.07 + 0.005 * float(row))
 	_strip(c, c + Vector2.from_angle(from) * reach, 0.1, Color(TAIL_COL, 0.9), 0.06)
 	_strip(c, c + Vector2.from_angle(from + span) * reach, 0.1, Color(TAIL_COL, 0.9), 0.06)
+
+
+## A wind streak along the arc of radius r round c from angle a0 to a1,
+## tapered at both ends.
+func _streak(c: Vector2, r: float, a0: float, a1: float, half: float, col: Color, y: float) -> void:
+	var n := 8
+	for k in n:
+		var t0 := float(k) / n
+		var t1 := float(k + 1) / n
+		var h0 := half * sin(PI * t0)
+		var h1 := half * sin(PI * t1)
+		var d0 := Vector2.from_angle(lerpf(a0, a1, t0))
+		var d1 := Vector2.from_angle(lerpf(a0, a1, t1))
+		_quad(c + d0 * (r - h0), c + d1 * (r - h1), c + d1 * (r + h1), c + d0 * (r + h0), col, y)
+
+
+## A flat filled disc.
+func _disc(c: Vector2, r: float, col: Color, y: float, steps := 10) -> void:
+	for k in steps:
+		var a0 := TAU * float(k) / steps
+		var a1 := TAU * float(k + 1) / steps
+		_tri([Vector3(c.x, y, c.y), Vector3(c.x + cos(a0) * r, y, c.y + sin(a0) * r),
+			Vector3(c.x + cos(a1) * r, y, c.y + sin(a1) * r)], col)
+
+
+## A cloud puff thrown by the gust: it grows, drifts, slows and fades.
+func _spawn_puff(at: Vector3, vel: Vector3, size: float, life: float) -> void:
+	var i := -1
+	for k in _puffs.size():
+		if not _puffs[k].visible:
+			i = k
+			break
+	if i < 0:
+		if _puffs.size() >= PUFF_MAX:
+			return
+		var m := MeshInstance3D.new()
+		m.mesh = ModelKit.sphere(1.0)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.material_override = mat
+		m.top_level = true
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_puffs.append(m)
+		_puff_data.append_array(PackedFloat32Array([0, 0, 0, 0, 0, 0]))
+		i = _puffs.size() - 1
+	_puffs[i].visible = true
+	_puffs[i].global_position = at
+	var o := i * 6
+	_puff_data[o] = 0.0
+	_puff_data[o + 1] = life
+	_puff_data[o + 2] = vel.x
+	_puff_data[o + 3] = vel.y
+	_puff_data[o + 4] = vel.z
+	_puff_data[o + 5] = size
+
+
+func _tick_puffs(delta: float) -> void:
+	for i in _puffs.size():
+		var m := _puffs[i]
+		if not m.visible:
+			continue
+		var o := i * 6
+		_puff_data[o] += delta
+		var k := _puff_data[o] / maxf(_puff_data[o + 1], 0.01)
+		if k >= 1.0:
+			m.visible = false
+			continue
+		var v := Vector3(_puff_data[o + 2], _puff_data[o + 3], _puff_data[o + 4])
+		m.global_position += v * delta
+		v *= exp(-3.0 * delta)
+		_puff_data[o + 2] = v.x
+		_puff_data[o + 3] = v.y
+		_puff_data[o + 4] = v.z
+		m.scale = Vector3(1.2, 0.8, 1.2) * _puff_data[o + 5] * (0.35 + 0.9 * sqrt(k))
+		(m.material_override as StandardMaterial3D).albedo_color = Color(GUST_COL, 0.85 * pow(1.0 - k, 1.5))
 
 
 func _draw_fire(ff: PackedFloat32Array) -> void:
