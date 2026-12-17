@@ -128,7 +128,7 @@ Kung fu animals knock each other off floating arenas. A fast online party brawle
 > - **Sudden death**: when a round runs long, the arena shrinks.
 > - An original soundtrack in a Chinese pentatonic style, one track per arena.
 > - The music is AI-generated (Google Lyria 3), and so are the referee's and the Giant AI's voices (OpenAI gpt-audio); the sound effects are synthesised in code.
-> - The fighters and arenas you play with are built in code. The fighter portraits and arena pictures in the menus, and this page's cover and key art, are AI-generated (Google Nano Banana 3) from renders of the game's own models.
+> - The fighters and arenas you play with are built in code. The arena pictures in the menus, and this page's cover and key art, are AI-generated (Google Nano Banana 3) from renders of the game's own models.
 >
 > **Controls** (keyboard and mouse)
 >
