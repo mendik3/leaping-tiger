@@ -1222,14 +1222,14 @@ const BOAR_BOT_RING_LEAD := 0.08
 # walks: a tentacle moving to another grip spot sinks and travels under the
 # rail. Its loop: a practice swing (the Telegraph: the arc marked on the
 # deck), then a big club swing across that arc; a Heave that tilts the deck;
-# an Ink fairway whose squirt strikes and whose puddle slows and drains
+# an Ink blob whose splat strikes and whose puddle slows and drains
 # Balance; in the Back nine, tee shots. A Club clash (any Swing, or a Parry,
 # on the tentacle right as its swing lands; charged, it also Stuns) knocks
 # the club away: the tentacle is bare and can be severed (a Part) until a
 # Caddy crab brings a fresh club. All four bare or severed at once: Stunned.
 ## Its health is OCTOPUS_HEALTH plus OCTOPUS_HEALTH_PER_FIGHTER for every fighter.
 const OCTOPUS_HEALTH := 100.0
-const OCTOPUS_HEALTH_PER_FIGHTER := 620.0
+const OCTOPUS_HEALTH_PER_FIGHTER := 500.0
 ## The deck's rim its head and grips start on, should BOSSES["octopus"] lack a
 ## radius (it never does; RoundSim.arena_radius takes over once it fights).
 const OCTOPUS_RIM_FALLBACK := 15.0
@@ -1515,8 +1515,25 @@ const OCTOPUS_BARREL_LIFT := 0.3
 const OCTOPUS_BARREL_SIDE := 0.5
 const OCTOPUS_BARREL_GOLF_PAD := 0.4
 const OCTOPUS_BARREL_RETURN_SPEED := 18.0
-const OCTOPUS_BARREL_DAMAGE := 40.0
+const OCTOPUS_BARREL_DAMAGE := 55.0
 const OCTOPUS_BARREL_DAZE := 1.6
+## Tentacle goalies: a barrel golfed back is caught by an armed tentacle
+## (holding its club, at its grip spot, not swinging, heaving or grabbing)
+## that covers its path: seen from its head, one whose end lies within
+## OCTOPUS_GOALIE_DEG of the barrel's line in (the nearest such in angle; ties
+## to the lower tentacle). The two stern grips sit about 55 degrees either side
+## of straight in, the far ones about 80. The tentacle reaches to the point on the
+## path nearest it (at least OCTOPUS_GOALIE_MIN_CATCH m along it, the barrel
+## slowed to OCTOPUS_GOALIE_RETURN_SPEED so the catch reads) and swats it away
+## at OCTOPUS_GOALIE_SWAT_SPEED, back toward the deck (OCTOPUS_GOALIE_SWAT_BACK
+## of the way back along its path, the rest away from the tentacle): a harmless
+## barrel that rolls overboard. Only a barrel no armed tentacle covers (bare or
+## severed on that side) reaches its face.
+const OCTOPUS_GOALIE_DEG := 60.0
+const OCTOPUS_GOALIE_MIN_CATCH := 2.5
+const OCTOPUS_GOALIE_RETURN_SPEED := 11.0
+const OCTOPUS_GOALIE_SWAT_SPEED := 12.0
+const OCTOPUS_GOALIE_SWAT_BACK := 0.6
 ## The back nine (a real phase): below OCTOPUS_BACK_NINE_AT of its health,
 ## at its next move, an Interlude of OCTOPUS_INTERLUDE_TIME: it changes clubs
 ## (its caddy bag is restocked to OCTOPUS_SPARE_CLUBS), the deck's cargo
@@ -1555,31 +1572,39 @@ const OCTOPUS_WAVE_FROM := 0.35
 const OCTOPUS_WAVE_KNOCK := 5.0
 const OCTOPUS_WAVE_DRAIN := 5.0
 const OCTOPUS_WAVE_LIFT := 0.1
-## Ink fairway ("the rough"): OCTOPUS_INK_CHANCE of its moves. It rears for
-## OCTOPUS_INK_WINDUP (the Telegraph), then squirts a lane OCTOPUS_INK_HALF_WIDTH
-## either side from its head across the deck at a fighter, which stays
-## OCTOPUS_INK_TIME s (at most OCTOPUS_INK_MAX). A fighter whose centre plus
-## OCTOPUS_INK_FOOT of its radius is in it is slowed (as by a Mud puddle) for
-## OCTOPUS_INK_SLOW_TIME after. It stands OCTOPUS_INK_RECOVER after squirting.
+## Ink blob ("the rough"): OCTOPUS_INK_CHANCE of its moves. It rears for
+## OCTOPUS_INK_WINDUP (the Telegraph: a target circle where a fighter stood,
+## pulled in OCTOPUS_INK_RIM_INSET m from the rim at most), then spits a blob
+## that arcs onto the circle in OCTOPUS_INK_FLIGHT s (its head free
+## meanwhile; it stands OCTOPUS_INK_RECOVER after it lands). The splat strikes
+## every fighter on the deck within OCTOPUS_INK_SPLAT_RADIUS (plus its radius):
+## OCTOPUS_INK_DRAIN and a knock of OCTOPUS_INK_KNOCK m/s outward (lifted
+## OCTOPUS_INK_LIFT), a Smash on a drained one. The round puddle it leaves
+## spreads to OCTOPUS_INK_PUDDLE_RADIUS over OCTOPUS_INK_SPREAD s and lies
+## OCTOPUS_INK_TIME s (at most OCTOPUS_INK_MAX), shrinking over its last
+## OCTOPUS_INK_DRY s to OCTOPUS_INK_DRY_MIN of its size as it dries. A fighter
+## whose centre plus OCTOPUS_INK_FOOT of its radius is in it is slowed (as by a
+## Mud puddle) for OCTOPUS_INK_SLOW_TIME after.
 const OCTOPUS_INK_CHANCE := 0.2
-const OCTOPUS_INK_WINDUP := 0.8
-const OCTOPUS_INK_HALF_WIDTH := 1.2
+const OCTOPUS_INK_WINDUP := 0.7
+const OCTOPUS_INK_FLIGHT := 0.9
+const OCTOPUS_INK_RIM_INSET := 1.5
+const OCTOPUS_INK_SPLAT_RADIUS := 1.9
+const OCTOPUS_INK_PUDDLE_RADIUS := 2.3
+const OCTOPUS_INK_SPREAD := 0.6
+## A puddle starts at OCTOPUS_INK_SPREAD_FROM of its full size as it lands.
+const OCTOPUS_INK_SPREAD_FROM := 0.15
 const OCTOPUS_INK_TIME := 8.0
+const OCTOPUS_INK_DRY := 5.0
+const OCTOPUS_INK_DRY_MIN := 0.3
 const OCTOPUS_INK_MAX := 3
 const OCTOPUS_INK_FOOT := 0.5
 const OCTOPUS_INK_SLOW_TIME := 0.4
 const OCTOPUS_INK_RECOVER := 0.5
-## The squirt itself is a strike along its lane as it lands: every fighter on
-## the deck within OCTOPUS_INK_HALF_WIDTH (plus its radius) of it loses
-## OCTOPUS_INK_DRAIN and is knocked OCTOPUS_INK_KNOCK m/s aside (lifted
-## OCTOPUS_INK_LIFT), a Smash on a drained one.
 const OCTOPUS_INK_DRAIN := 18.0
 const OCTOPUS_INK_KNOCK := 6.0
 const OCTOPUS_INK_LIFT := 0.2
-## The squirt knocks fighters aside, out of its lane, and OCTOPUS_INK_ALONG of
-## that along it.
-const OCTOPUS_INK_ALONG := 0.5
-## A fighter standing in an Ink fairway (toxic ink) also loses
+## A fighter standing in an ink puddle (toxic ink) also loses
 ## OCTOPUS_INK_PUDDLE_DRAIN Balance a second: not a strike (no knockback, never
 ## a Smash by itself), but it drains toward one.
 const OCTOPUS_INK_PUDDLE_DRAIN := 9.0
@@ -1599,7 +1624,7 @@ const OCTOPUS_RAGE_TIME := 1.4
 ## of the time, releasing off by a random error of OCTOPUS_BOT_CLASH_ERROR s
 ## (spread); otherwise it keeps OCTOPUS_BOT_ARC_CLEAR m out of the arc. In a
 ## heave they stand OCTOPUS_BOT_HIGH_SIDE m from the centre on the high side.
-const OCTOPUS_BOT_CLASH_CHANCE := 0.4
+const OCTOPUS_BOT_CLASH_CHANCE := 0.55
 const OCTOPUS_BOT_CLASH_ERROR := 0.1
 const OCTOPUS_BOT_ARC_CLEAR := 1.0
 const OCTOPUS_BOT_HIGH_SIDE := 6.5
@@ -1628,8 +1653,8 @@ const OCTOPUS_BOT_BARREL_LANE := 1.8
 const OCTOPUS_BOT_GOLF_CHANCE := 0.55
 const OCTOPUS_BOT_GOLF_AT := 2.2
 const OCTOPUS_BOT_CLASH_HOLD := 0.75
-## A bot chasing a crab aims OCTOPUS_BOT_CRAB_LEAD s ahead of it; with the ink
-## about to squirt it steps OCTOPUS_BOT_INK_CLEAR m clear of the lane.
+## A bot chasing a crab aims OCTOPUS_BOT_CRAB_LEAD s ahead of it; with an ink
+## blob coming it steps OCTOPUS_BOT_INK_CLEAR m clear of its splat.
 const OCTOPUS_BOT_CRAB_LEAD := 0.25
 const OCTOPUS_BOT_INK_CLEAR := 0.6
 ## Bots stepping or rolling aside never head for the rail within

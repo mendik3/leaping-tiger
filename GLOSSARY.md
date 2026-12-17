@@ -192,7 +192,7 @@ The big opponent of a Boss Rush, part of the Round's simulation like the fighter
 _Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
 
 **Giant Octopus**:
-Master Eight-Iron, a Boss: a snobbish golf pro clinging to the stern of the Drifting Junk, its head over the rail and four tentacles gripping the rail, each holding a golf club, with a caddy bag of spare clubs on its back. It never walks; a tentacle moving to another grip spot lets go, sinks and slithers along the hull outside the rail, and rises there. It practice-swings (its Telegraph: the arc marked on the deck) before each big club swing, Heaves the deck, and squirts Ink fairways. A Club clash knocks a club out of a tentacle, which is then bare and can be severed; Caddy crabs bring it fresh clubs; with all four bare or severed it is Stunned. Strikes on an armed tentacle or its head outside an opening bounce off ("BLOCKED"). Its fight has a front nine and a Back nine, and it says Taunts like the Giant AI's, as a prim golf pro.
+Master Eight-Iron, a Boss: a snobbish golf pro clinging to the stern of the Drifting Junk, its head over the rail and four tentacles gripping the rail, each holding a golf club, with a caddy bag of spare clubs on its back. It never walks; a tentacle moving to another grip spot lets go, sinks and slithers along the hull outside the rail, and rises there. It practice-swings (its Telegraph: the arc marked on the deck) before each big club swing, Heaves the deck, and spits Ink blobs. A Club clash knocks a club out of a tentacle, which is then bare and can be severed; Caddy crabs bring it fresh clubs; with all four bare or severed it is Stunned. Strikes on an armed tentacle or its head outside an opening bounce off ("BLOCKED"). Its fight has a front nine and a Back nine, and it says Taunts like the Giant AI's, as a prim golf pro.
 _Avoid_: Kraken, squid (in code: `octopus`, `OctopusBoss`)
 
 **Club clash**:
@@ -202,6 +202,9 @@ _Avoid_: Parry (a Parry is a fighter's guard), counter
 **Bare tentacle**:
 A Giant Octopus tentacle with no club, after a Club clash or a Parry disarm: it is a Part that strikes can sever, gone for the fight, but it lashes out harder than a club swing, by turns a Tentacle sweep and a Tentacle slam. A Caddy crab brings it a spare club, while the bag has any.
 _Avoid_: Disarmed arm, weak point
+
+**Goalie**:
+A Giant Octopus tentacle still holding its club that catches a barrel golfed back at its face and swats it away, harmless. It covers the barrel's path when, seen from the octopus's head, its end lies close to the barrel's line in; only a barrel past bare or severed tentacles gets through.
 
 **Caddy crab**:
 A small crab that scuttles out of the Giant Octopus's caddy bag carrying a spare club, a moment after a tentacle goes bare, and runs along the deck by the rail to it: when it arrives, the tentacle re-grips.  It nips any fighter in its path (a small knock). A Swing or Combo hit knocks it far, usually overboard, club and all. In its Rage they come two at once. Never a fighter, only a light strike target.
@@ -239,9 +242,9 @@ _Avoid_: Phase 2, second half
 The Giant Octopus pulling one rail of the Drifting Junk down with two tentacles (its Telegraph: they tense on the rail): the deck tilts toward that side and everyone on it slides downhill toward the sea, harder the steeper it gets. Fighters standing on the high side weigh it back level, the faster the more of the team is there. Weaker with every severed tentacle.
 _Avoid_: Tilt attack, capsize
 
-**Ink fairway**:
-A line of toxic ink the Giant Octopus squirts across the deck after a short Telegraph ("the rough"). The squirt strikes everyone along its lane as it lands (a Balance drain and a small knock, a Smash on a drained fighter); the puddle it leaves slows whoever stands in it, as a Mud puddle does, and drains their Balance steadily (never a Smash by itself) until it dries.
-_Avoid_: Ink trap, oil slick
+**Ink blob**:
+A glossy black blob of toxic ink the Giant Octopus rears and spits, arcing through the air onto a target circle (its Telegraph) where a fighter stood ("the rough"). The splat strikes everyone under it (a Balance drain and a knock outward, a Smash on a drained fighter); the round puddle it leaves spreads out, slows whoever stands in it, as a Mud puddle does, drains their Balance steadily (never a Smash by itself) and shrinks as it dries.
+_Avoid_: Ink fairway (its old form), ink trap, oil slick
 
 **Giant AI**:
 LAO-9000, Boss Rush's third Boss: a towering curved wall of screens across the back of the Jade Server Shrine (a bigger arena still, radius 18, its Crumbling rim deleted a ring a phase), its face spread across the middle screens; it never walks. It opens with a Speech, then fires Patterns of terminal glyphs, commands, scan lines and scrolling output from its screens, and Overheats after its big ones. A Parry sends its shots back into it, which always hurts it; a charged Swing can Bat a glyph back. Its Parts break, its plugs can be pulled, and its arena changes with each phase.

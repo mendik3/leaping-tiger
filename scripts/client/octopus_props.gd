@@ -4,7 +4,7 @@ extends Node3D
 ## docs/boss-octopus.md, round 2), owned by OctopusBossView: its caddy crabs
 ## and the barrels it drives (followed by serial from the snapshot), the golf
 ## tee, pop-up words over the deck ("BLOCKED", "FORE!", "CLANG!"), the toxic
-## ink's bubbles and fumes and the fizz on fighters standing in it, the wake
+## ink puddles' bubbles and fumes and the fizz on fighters standing in it, the wake
 ## of a tentacle slithering along the hull, and the monocle popping off.
 ##
 ## Models: assets/bosses/octopus_props/crab.glb (clips Scuttle, Carry,
@@ -377,9 +377,9 @@ func _update_tee(s: Array) -> void:
 func _update_barrels(fa: PackedFloat32Array, fb: PackedFloat32Array, t: float, delta: float) -> void:
 	for c: Dictionary in _barrels.values():
 		c["seen"] = false
-	for i in range(0, fb.size() - 6, 7):
+	for i in range(0, fb.size() - 9, 10):
 		var serial := int(fb[i])
-		var j := _find(fa, 7, serial)
+		var j := _find(fa, 10, serial)
 		var pb := Vector2(fb[i + 2], fb[i + 3])
 		var p := pb if j < 0 else Vector2(fa[j + 2], fa[j + 3]).lerp(pb, t)
 		var v := Vector2(fb[i + 4], fb[i + 5])
@@ -393,8 +393,8 @@ func _update_barrels(fa: PackedFloat32Array, fb: PackedFloat32Array, t: float, d
 		var y := _deck_y(p) + lie
 		if st == OctopusBoss.Barrel.TEED:
 			y = _deck_y(p) + _tee_seat  # on the tee
-		elif st == OctopusBoss.Barrel.RETURNED:
-			y += 1.2 + 0.6 * sin(float(fb[i + 6]) * 8.0)  # golfed: in the air
+		elif st == OctopusBoss.Barrel.RETURNED or st == OctopusBoss.Barrel.SWATTED:
+			y += 1.2 + 0.6 * sin(float(fb[i + 6]) * 8.0)  # golfed (or swatted): in the air
 		elif float(fb[i + 6]) < 0.35:
 			var k := float(fb[i + 6]) / 0.35
 			y += 2.0 * k * (1.0 - k) * 2.0  # the drive's first hop
@@ -486,24 +486,19 @@ func _update_ink(ink: PackedFloat32Array, delta: float) -> void:
 	in_ink.resize(_fighters.size())
 	in_ink.fill(false)
 	for i in range(0, ink.size() - 4, 5):
-		var from := Vector2(ink[i], ink[i + 1])
-		var to := Vector2(ink[i + 2], ink[i + 3])
-		var left := ink[i + 4]
-		var length := from.distance_to(to)
+		var c := Vector2(ink[i], ink[i + 1])
+		var r := ink[i + 2]
+		var left := ink[i + 3]
 		var drying := 1.0 + 2.0 * (1.0 - clampf(left / 2.0, 0.0, 1.0))
-		_bubble_carry += length * BUBBLE_RATE * drying * delta
-		total += length
+		_bubble_carry += r * 1.5 * BUBBLE_RATE * drying * delta
+		total += r
 		while _bubble_carry >= 1.0 and _bubbles.size() < BUBBLES_MAX:
 			_bubble_carry -= 1.0
-			var half := Rules.OCTOPUS_INK_HALF_WIDTH * ink_width(left) * 0.85
-			var along := _rng.randf()
-			var d := (to - from).normalized() if length > 0.01 else Vector2.RIGHT
-			var p := from.lerp(to, along) + Vector2(-d.y, d.x) * _rng.randf_range(-half, half)
+			var p := c + Vector2.from_angle(_rng.randf() * TAU) * r * 0.85 * sqrt(_rng.randf())
 			_bubble(Vector3(p.x, _deck_y(p) + 0.05, p.y), _rng.randf_range(0.12, 0.32), _bubble_mat)
 		for n in _fighters.size():
 			var f := _fighters[n]
-			var q := Geometry2D.get_closest_point_to_segment(Vector2(f.x, f.z), from, to)
-			if q.distance_to(Vector2(f.x, f.z)) <= Rules.OCTOPUS_INK_HALF_WIDTH * ink_width(left) + 0.3:
+			if c.distance_to(Vector2(f.x, f.z)) <= r + 0.3:
 				fizzing = true
 				in_ink[n] = true
 				if _rng.randf() < delta * 14.0:
@@ -536,9 +531,14 @@ func _update_ink(ink: PackedFloat32Array, delta: float) -> void:
 		n.scale = Vector3.ONE * float(bub["size"]) * (0.3 + 0.9 * k) * Vector3(1.0, 0.7, 1.0)
 
 
-## How much of its width a puddle still has (it shrinks as it dries).
-static func ink_width(left: float) -> float:
-	return clampf(left / 1.5, 0.25, 1.0)
+## The ink blob splats: glossy black gobbets thrown out all round, falling
+## back onto the planks.
+func ink_splat(at: Vector3) -> void:
+	_ensure()
+	for i in 14:
+		var d := Vector2.from_angle(TAU * float(i) / 14.0 + _rng.randf_range(-0.2, 0.2)) * _rng.randf_range(2.5, 5.5)
+		_fling(at + Vector3(0, 0.2, 0), Vector3(d.x, _rng.randf_range(2.5, 5.0), d.y), ModelKit.sphere(_rng.randf_range(0.12, 0.24)),
+			_bubble_mat, 0.45, -0.4, true)
 
 
 func _bubble(at: Vector3, size: float, mat: Material) -> void:

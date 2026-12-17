@@ -572,7 +572,7 @@ func _octo_barrels(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 			if rel.dot(d) > 0.0 and absf(across) < Rules.OCTOPUS_BARREL_RADIUS + r + Rules.OCTOPUS_BOT_BARREL_LANE:
 				if _octo_tee != o.tee_no:
 					_octo_tee = o.tee_no
-					_octo_golf = _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
+					_octo_golf = _octo_open_goal(o, p) and _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
 				if _octo_golf:
 					f.aim = -d
 					f.move = Vector2.ZERO
@@ -597,7 +597,7 @@ func _octo_barrels(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 			# Planned on the tee (this tee shot's), or decided now.
 			_octo_barrel = o.barrel_serial[i]
 			if _octo_tee != o.tee_no:
-				_octo_golf = _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
+				_octo_golf = _octo_open_goal(o, p) and _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
 			_octo_tee = o.tee_no
 		if _octo_golf:
 			f.aim = -d
@@ -614,25 +614,37 @@ func _octo_barrels(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 	return false
 
 
-## The ink about to squirt down a lane: step out of it.
+## Whether a barrel golfed back from p would get past its goalies: no armed
+## tentacle covers that path (bots disarm tentacles before relying on barrels).
+static func _octo_open_goal(o: OctopusBoss, p: Vector2) -> bool:
+	return o.goalie_for(p) < 0
+
+
+## The ink blob's target circle (rearing, or the blob in the air): step out
+## of it, radially, rolling clear at the last moment.
 func _octo_dodge_ink(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
-	if o.act != OctopusBoss.Act.INK_WINDUP:
+	var at := Vector2.INF
+	var left := 0.0
+	if o.act == OctopusBoss.Act.INK_WINDUP:
+		at = o.ink_to
+		left = o.act_len - o.act_time + Rules.OCTOPUS_INK_FLIGHT
+	elif o.blob_flying():
+		at = o.blob_to
+		left = o.blob_left
+	if at == Vector2.INF:
 		return false
 	var p := Vector2(me.pos.x, me.pos.z)
-	var q := Geometry2D.get_closest_point_to_segment(p, o.ink_from, o.ink_to)
-	var gap := p.distance_to(q)
-	if gap > Rules.OCTOPUS_INK_HALF_WIDTH + me.stat("radius") + Rules.OCTOPUS_BOT_INK_CLEAR:
+	var gap := p.distance_to(at)
+	if gap > Rules.OCTOPUS_INK_SPLAT_RADIUS + me.stat("radius") + Rules.OCTOPUS_BOT_INK_CLEAR:
 		return false
-	var lane := (o.ink_to - o.ink_from).normalized()
-	var side := Vector2(-lane.y, lane.x)
-	if side.dot(p - q) < 0.0:
-		side = -side
-	side = _octo_aside(p, side, o.rim)
-	f.move = side
-	f.aim = side
-	if o.act_len - o.act_time < Rules.OCTOPUS_BOT_DODGE_LEAD + 0.1 and me.dodge_cooldown <= 0.0 \
-			and me.state == Fighter.State.NORMAL and gap < Rules.OCTOPUS_INK_HALF_WIDTH + me.stat("radius"):
-		f.dodge = _octo_safe_roll(p, side, o.rim)
+	var away := (p - at).normalized() if gap > 0.05 else Vector2(-at.y, at.x).normalized()
+	if p.length() > o.rim - Rules.OCTOPUS_BOT_RAIL_KEEP and away.dot(p) > 0.0:
+		away = Vector2(-away.y, away.x) * (1.0 if Vector2(-away.y, away.x).dot(p) < 0.0 else -1.0)
+	f.move = away
+	f.aim = away
+	if left < Rules.OCTOPUS_BOT_DODGE_LEAD + 0.1 and me.dodge_cooldown <= 0.0 \
+			and me.state == Fighter.State.NORMAL and gap < Rules.OCTOPUS_INK_SPLAT_RADIUS + me.stat("radius"):
+		f.dodge = _octo_safe_roll(p, away, o.rim)
 	return true
 
 

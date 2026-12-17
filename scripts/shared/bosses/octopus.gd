@@ -42,13 +42,17 @@ extends Boss
 ##   down through JunkDeck.heave(), weaker with every severed tentacle. While
 ##   the deck leans far enough, waves wash over the low side (each Telegraphed),
 ##   shoving the fighters there toward the sea.
-## - INK_WINDUP, then an Ink fairway ("the rough"): the squirt strikes every
-##   fighter along its lane as it lands, and the toxic puddle it leaves slows
-##   and drains anyone standing in it until it dries.
+## - INK_WINDUP (it rears; the Telegraph: a target circle where a fighter
+##   stood), then an ink blob arcs through the air onto the circle: its splat
+##   strikes everyone in it, and the round toxic puddle it leaves ("the
+##   rough") spreads, slows and drains anyone standing in it, and shrinks as
+##   it dries.
 ## - Alongside its moves, from the start, its head keeps playing golf:
 ##   "Fore!" tee shots every few seconds (the Telegraph: its lane marked, then
 ##   a barrel driven down the lane, striking fighters in its path; a Swing
-##   golfs it back into its face: damage, and DAZED a moment: full damage),
+##   golfs it back at its face, where an armed tentacle covering its path
+##   keeps goal and swats it away (harmless); only past bare or severed ones
+##   does it hit: damage, and DAZED a moment: full damage),
 ##   and chip shots putted at the fighter farthest away (a short aim line,
 ##   then a golf ball; a Swing or a Parry sends it back at its face). Fixed
 ##   pools too.
@@ -80,8 +84,9 @@ enum Grip { ARMED, BARE, SEVERED }
 ## A caddy crab's slot: empty, running (to a tentacle, or home to the bag),
 ## knocked flying, or dazed where it landed.
 enum Crab { FREE, RUN, FLY, DAZED }
-## A barrel's slot: empty, on the tee, driven down its lane, golfed back.
-enum Barrel { FREE, TEED, DRIVEN, RETURNED }
+## A barrel's slot: empty, on the tee, driven down its lane, golfed back,
+## swatted away by a goalie tentacle (harmless, rolling overboard).
+enum Barrel { FREE, TEED, DRIVEN, RETURNED, SWATTED }
 
 const TENTACLES := 4
 ## Mixed into the Match's seed for its Taunts' own RNG.
@@ -166,10 +171,15 @@ var heave_left: float = 0.0
 var heave_cool: float = 0.0
 ## Seconds before an all-bare deck can Stun it again.
 var stun_cool: float = 0.0
-## The coming squirt (INK_WINDUP): from its head to the far rim.
+## The coming ink blob (INK_WINDUP): from its mouth to the target circle;
+## then the blob in the air: from, to, and seconds of flight left (0: none).
 var ink_from: Vector2 = Vector2.ZERO
 var ink_to: Vector2 = Vector2.ZERO
-## Ink fairways on the deck: {"fx", "fz", "tx", "tz", "left"}.
+var blob_from: Vector2 = Vector2.ZERO
+var blob_to: Vector2 = Vector2.ZERO
+var blob_left: float = 0.0
+## Ink puddles on the deck: {"x", "z", "age", "left"} (seconds since it
+## landed, and before it dries).
 var ink: Array[Dictionary] = []
 ## Knocked-away clubs: {"x", "z", "fx", "fz", "tx", "tz", "fly" (s of flight
 ## left), "vx", "vz"}.
@@ -198,6 +208,10 @@ var barrel_t := PackedFloat32Array()
 var barrel_mask := PackedInt32Array()
 var barrel_by := PackedInt32Array()
 var barrel_serial := PackedInt32Array()
+## A golfed-back barrel's goalie (the tentacle reaching to swat it, -1: none)
+## and where it will catch it.
+var barrel_goalie := PackedInt32Array()
+var barrel_catch := PackedVector2Array()
 var serials: int = 0
 ## The tee shot coming (TEE): the tee and each lane's direction.
 var tee_at: Vector2 = Vector2.ZERO
@@ -241,6 +255,8 @@ func begin(fighters: int) -> void:
 		barrel_mask.append(0)
 		barrel_by.append(NO_TARGET)
 		barrel_serial.append(0)
+		barrel_goalie.append(-1)
+		barrel_catch.append(Vector2.ZERO)
 	var h := head_point()
 	pos = Vector3(h.x, 0.0, h.y)
 	facing = -h.normalized()
@@ -346,6 +362,9 @@ func tip(k: int) -> Vector2:
 		return b + clash_aim * Rules.OCTOPUS_SWING_ARM  # reeling where it was clashed
 	if act == Act.GRAB and k == grab_k:
 		return grab_at  # wrapped round the fighter it drags (grab_at follows it)
+	var g := guarding(k)
+	if g >= 0:
+		return barrel_catch[g]  # a goalie, reaching to swat a barrel away
 	return b - b.normalized() * Rules.OCTOPUS_TENTACLE_LEN
 
 
@@ -554,6 +573,7 @@ func _defeat(sim: RoundSim, by: Fighter) -> void:
 	_clear_tee()
 	_end_heave(sim)
 	ink.clear()
+	blob_left = 0.0
 	wave_left = 0.0
 	for i in Rules.OCTOPUS_CHIP_MAX:
 		chip_state[i] = Chip.FREE
@@ -607,7 +627,7 @@ func boss_step(sim: RoundSim) -> void:
 				_start_pulling(sim)
 		Act.INK_WINDUP:
 			if done:
-				_squirt(sim)
+				_spit(sim)
 		Act.GRAB_WINDUP:
 			if done:
 				_grab(sim)
@@ -1348,12 +1368,100 @@ func _step_barrels(sim: RoundSim) -> void:
 					barrel_state[i] = Barrel.FREE
 					sim.events.append({"t": "octopus_barrel_overboard", "s": barrel_serial[i], "x": at.x, "z": at.y})
 			Barrel.RETURNED:
+				var k := barrel_goalie[i]
+				if k >= 0 and not can_keep_goal(k):
+					barrel_goalie[i] = -1  # its goalie was disarmed (or called away) in time: through it goes
+					k = -1
+				barrel_t[i] += Rules.DT
+				if k >= 0:
+					var gap := barrel_catch[i] - barrel_pos[i]
+					var step := Rules.OCTOPUS_GOALIE_RETURN_SPEED * Rules.DT
+					if gap.length() <= step:
+						barrel_pos[i] = barrel_catch[i]
+						_swat(sim, i)
+					else:
+						barrel_vel[i] = gap.normalized() * Rules.OCTOPUS_GOALIE_RETURN_SPEED
+						barrel_pos[i] += barrel_vel[i] * Rules.DT
+					continue
 				var to := h - barrel_pos[i]
 				barrel_vel[i] = to.normalized() * Rules.OCTOPUS_BARREL_RETURN_SPEED if to.length() > 0.01 else barrel_vel[i]
 				barrel_pos[i] += barrel_vel[i] * Rules.DT
-				barrel_t[i] += Rules.DT
 				if barrel_pos[i].distance_to(h) <= Rules.OCTOPUS_HEAD_RADIUS + Rules.OCTOPUS_BARREL_RADIUS:
 					_barrel_smash(sim, i)
+			Barrel.SWATTED:
+				barrel_pos[i] += barrel_vel[i] * Rules.DT
+				barrel_t[i] += Rules.DT
+				if barrel_pos[i].length() > rim + Rules.OCTOPUS_BARREL_RADIUS:
+					var at := barrel_pos[i]
+					barrel_state[i] = Barrel.FREE
+					sim.events.append({"t": "octopus_barrel_overboard", "s": barrel_serial[i], "x": at.x, "z": at.y})
+
+
+## Whether tentacle k can keep goal: holding its club at its grip spot, not
+## swinging, heaving or grabbing.
+func can_keep_goal(k: int) -> bool:
+	if t_state[k] != Grip.ARMED or is_travelling(k) or is_swinging(k) or heave_k.has(k):
+		return false
+	return not ((act == Act.GRAB_WINDUP or act == Act.GRAB) and k == grab_k)
+
+
+## The barrel tentacle k is reaching to swat (-1: none).
+func guarding(k: int) -> int:
+	for i in Rules.OCTOPUS_BARREL_MAX:
+		if barrel_state[i] == Barrel.RETURNED and barrel_goalie[i] == k:
+			return i
+	return -1
+
+
+## The goalie for a barrel golfed back from `from`: the armed tentacle that
+## covers its path (seen from its head, its end within OCTOPUS_GOALIE_DEG of
+## the barrel's line in; the nearest in angle, ties to the lower tentacle), or -1.
+func goalie_for(from: Vector2) -> int:
+	var h := head_point()
+	var line := from - h
+	if line.length() < 0.01:
+		return -1
+	var best := -1
+	var best_a := deg_to_rad(Rules.OCTOPUS_GOALIE_DEG)
+	for k in TENTACLES:
+		if not can_keep_goal(k) or guarding(k) >= 0:
+			continue  # one barrel at a time
+		var end := base(k) - base(k).normalized() * Rules.OCTOPUS_TENTACLE_LEN
+		var a := absf(line.angle_to(end - h))
+		if a <= best_a + 0.00001 and (best < 0 or a < best_a - 0.00001):
+			best = k
+			best_a = a
+	return best
+
+
+## Where goalie k catches a barrel golfed back from `from`: the point on its
+## path to the face nearest the tentacle's grip, at least
+## OCTOPUS_GOALIE_MIN_CATCH along it.
+func catch_point(k: int, from: Vector2) -> Vector2:
+	var h := head_point()
+	var to := h - (h - from).normalized() * (Rules.OCTOPUS_HEAD_RADIUS + Rules.OCTOPUS_BARREL_RADIUS)
+	var q := Geometry2D.get_closest_point_to_segment(base(k), from, to)
+	var along := (to - from).normalized() if to.distance_to(from) > 0.01 else Vector2.ZERO
+	var least := minf(Rules.OCTOPUS_GOALIE_MIN_CATCH, from.distance_to(to))
+	if from.distance_to(q) < least:
+		q = from + along * least
+	return q
+
+
+## A goalie swats barrel i away: back toward the deck and away from the
+## tentacle, harmless, rolling overboard.
+func _swat(sim: RoundSim, i: int) -> void:
+	var k := barrel_goalie[i]
+	var at := barrel_pos[i]
+	var back := -barrel_vel[i].normalized() if barrel_vel[i].length() > 0.01 else -head_point().normalized()
+	var off := (at - base(k)).normalized() if at.distance_to(base(k)) > 0.01 else back
+	var dir := (back * Rules.OCTOPUS_GOALIE_SWAT_BACK + off * (1.0 - Rules.OCTOPUS_GOALIE_SWAT_BACK)).normalized()
+	barrel_state[i] = Barrel.SWATTED
+	barrel_vel[i] = dir * Rules.OCTOPUS_GOALIE_SWAT_SPEED
+	barrel_goalie[i] = -1
+	sim.events.append({"t": "octopus_barrel_swat", "k": k, "by": barrel_by[i], "s": barrel_serial[i],
+		"x": at.x, "z": at.y, "dx": dir.x, "dz": dir.y})
+	say(sim, "blocked")
 
 
 ## A golfed-back barrel hits it in the face: damage, and a short daze.
@@ -1387,8 +1495,16 @@ func _strike_barrels(sim: RoundSim) -> void:
 			if swing_reaches(sim, f, at, Rules.OCTOPUS_BARREL_RADIUS + Rules.OCTOPUS_BARREL_GOLF_PAD):
 				barrel_state[i] = Barrel.RETURNED
 				barrel_by[i] = id
-				sim.events.append({"t": "octopus_barrel_returned", "by": id, "s": barrel_serial[i], "x": at.x, "z": at.y})
-				say(sim, "returned")
+				var k := goalie_for(at)
+				barrel_goalie[i] = k
+				sim.events.append({"t": "octopus_barrel_returned", "by": id, "s": barrel_serial[i], "x": at.x, "z": at.y,
+					"k": k})
+				if k >= 0:
+					barrel_catch[i] = catch_point(k, at)
+					sim.events.append({"t": "octopus_goalie", "k": k, "s": barrel_serial[i], "x": barrel_catch[i].x,
+						"z": barrel_catch[i].y, "w": at.distance_to(barrel_catch[i]) / Rules.OCTOPUS_GOALIE_RETURN_SPEED})
+				else:
+					say(sim, "returned")
 				break
 		if barrel_state[i] != Barrel.DRIVEN:
 			continue
@@ -1821,64 +1937,93 @@ func _end_heave(sim: RoundSim) -> void:
 		deck.heave(heave_dir, 0.0)
 
 
-# --- Ink fairway ----------------------------------------------------------------------
+# --- Ink blob ------------------------------------------------------------------------
 
+## It rears (INK_WINDUP, the Telegraph: a target circle on the deck where a
+## fighter stands, locked there), then spits.
 func _start_ink(sim: RoundSim, ids: Array[int]) -> void:
 	var f: Fighter = sim.fighters[_pick(ids)]
 	var h := head_point()
 	ink_from = h - h.normalized() * Rules.OCTOPUS_HEAD_RADIUS
 	var at := Vector2(f.pos.x, f.pos.z)
-	var dir := (at - ink_from).normalized() if at.distance_to(ink_from) > 0.1 else -h.normalized()
-	var b := ink_from.dot(dir)
-	var c := ink_from.length_squared() - rim * rim
-	ink_to = ink_from + dir * maxf(0.0, -b + sqrt(maxf(0.0, b * b - c)))
+	ink_to = at.limit_length(maxf(0.0, rim - Rules.OCTOPUS_INK_RIM_INSET))
 	_set_act(Act.INK_WINDUP, Rules.OCTOPUS_INK_WINDUP)
-	sim.events.append({"t": "octopus_ink_windup", "w": act_len, "x": ink_from.x, "z": ink_from.y,
+	sim.events.append({"t": "octopus_ink_windup", "w": act_len + Rules.OCTOPUS_INK_FLIGHT, "x": ink_from.x,
+		"z": ink_from.y, "tx": ink_to.x, "tz": ink_to.y})
+
+
+## Whether an ink blob is in the air.
+func blob_flying() -> bool:
+	return blob_left > 0.0
+
+
+## It spits: the blob arcs from its mouth to the target circle, landing
+## OCTOPUS_INK_FLIGHT s later (its head is free meanwhile).
+func _spit(sim: RoundSim) -> void:
+	if blob_left > 0.0:
+		_splat(sim)  # the last one lands first
+	blob_from = ink_from
+	blob_to = ink_to
+	blob_left = Rules.OCTOPUS_INK_FLIGHT
+	sim.events.append({"t": "octopus_ink_spit", "w": blob_left, "x": ink_from.x, "z": ink_from.y,
 		"tx": ink_to.x, "tz": ink_to.y})
+	say(sim, "ink")
+	_set_act(Act.INK, Rules.OCTOPUS_INK_FLIGHT + Rules.OCTOPUS_INK_RECOVER)
 
 
-## The squirt lands: a strike on everyone along its lane (aside, out of it),
-## then the toxic puddle it leaves.
-func _squirt(sim: RoundSim) -> void:
-	var along := (ink_to - ink_from).normalized() if ink_to.distance_to(ink_from) > 0.01 else Vector2(0, 1)
+## The blob in the air: it lands, a strike on everyone in its splat (knocked
+## outward), and a round puddle spreads where it fell.
+func _step_blob(sim: RoundSim) -> void:
+	if blob_left <= 0.0:
+		return
+	blob_left = maxf(0.0, blob_left - Rules.DT)
+	if blob_left <= 0.0:
+		_splat(sim)
+
+
+func _splat(sim: RoundSim) -> void:
+	blob_left = 0.0
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		if not _hittable(f):
 			continue
 		var p := Vector2(f.pos.x, f.pos.z)
-		var q := Geometry2D.get_closest_point_to_segment(p, ink_from, ink_to)
-		if p.distance_to(q) > Rules.OCTOPUS_INK_HALF_WIDTH + f.stat("radius"):
+		if p.distance_to(blob_to) > Rules.OCTOPUS_INK_SPLAT_RADIUS + f.stat("radius"):
 			continue
-		var side := Vector2(-along.y, along.x)
-		if side.dot(p - q) < 0.0:
-			side = -side
-		var dir := (side + along * Rules.OCTOPUS_INK_ALONG).normalized()
+		var dir := (p - blob_to).normalized() if p.distance_to(blob_to) > 0.05 else (blob_to - blob_from).normalized()
 		var moved := hit_fighter(sim, f, dir, Rules.OCTOPUS_INK_KNOCK, Rules.OCTOPUS_INK_DRAIN, Rules.OCTOPUS_INK_LIFT)
 		sim.events.append({"t": "octopus_ink_hit", "id": id, "x": f.pos.x, "z": f.pos.z, "dx": dir.x, "dz": dir.y,
 			"moved": moved, "smash": f.smashed})
-	ink.append({"fx": ink_from.x, "fz": ink_from.y, "tx": ink_to.x, "tz": ink_to.y, "left": Rules.OCTOPUS_INK_TIME})
+	ink.append({"x": blob_to.x, "z": blob_to.y, "age": 0.0, "left": Rules.OCTOPUS_INK_TIME})
 	if ink.size() > Rules.OCTOPUS_INK_MAX:
 		ink.remove_at(0)
-	sim.events.append({"t": "octopus_ink", "x": ink_from.x, "z": ink_from.y, "tx": ink_to.x, "tz": ink_to.y})
-	say(sim, "ink")
-	_set_act(Act.INK, Rules.OCTOPUS_INK_RECOVER)
+	sim.events.append({"t": "octopus_ink", "x": blob_to.x, "z": blob_to.y})
 
 
-## Whether a spot is in an Ink fairway (r: the fighter's foot).
+## A puddle's radius now: it spreads out over OCTOPUS_INK_SPREAD s, then
+## shrinks as it dries (its last OCTOPUS_INK_DRY s).
+static func puddle_radius(age: float, left: float) -> float:
+	var grow := clampf(age / Rules.OCTOPUS_INK_SPREAD, 0.0, 1.0)
+	var spread := 1.0 - (1.0 - grow) * (1.0 - grow)  # eased out
+	var dry := clampf(left / Rules.OCTOPUS_INK_DRY, Rules.OCTOPUS_INK_DRY_MIN, 1.0)
+	return Rules.OCTOPUS_INK_PUDDLE_RADIUS * maxf(spread, Rules.OCTOPUS_INK_SPREAD_FROM) * dry
+
+
+## Whether a spot is in an ink puddle (r: the fighter's foot).
 func in_ink(p: Vector2, r: float) -> bool:
 	for g: Dictionary in ink:
-		var q := Geometry2D.get_closest_point_to_segment(p, Vector2(float(g["fx"]), float(g["fz"])),
-			Vector2(float(g["tx"]), float(g["tz"])))
-		if p.distance_to(q) <= Rules.OCTOPUS_INK_HALF_WIDTH + r:
+		if p.distance_to(Vector2(float(g["x"]), float(g["z"]))) <= puddle_radius(float(g["age"]), float(g["left"])) + r:
 			return true
 	return false
 
 
-## The puddles dry; whoever stands in one is slowed and drained.
+## The puddles spread and dry; whoever stands in one is slowed and drained.
 func _step_ink(sim: RoundSim) -> void:
+	_step_blob(sim)
 	for i in range(ink.size() - 1, -1, -1):
 		var g: Dictionary = ink[i]
 		g["left"] = float(g["left"]) - Rules.DT
+		g["age"] = float(g["age"]) + Rules.DT
 		if float(g["left"]) <= 0.0:
 			ink.remove_at(i)
 	if ink.is_empty():
@@ -2006,17 +2151,20 @@ func push_out(sim: RoundSim) -> void:
 ## 18 tentacles (flat per tentacle: base x, z, tip x, z, Grip, Part health
 ## share, busy: 0 / 1 swinging / 2 heaving / 3 travelling under the rail),
 ## 19 swings (flat: tentacle, aim x, z, sign, reach, grip spot x, z), 20 ink
-## (flat: from x, z, to x, z, seconds left), 21 clubs (flat: x, z, seconds of
+## puddles (flat: x, z, radius now, seconds left, seconds since it landed), 21 clubs (flat: x, z, seconds of
 ## flight left), 22 swing number, 23 flop, 24 swing clock (s from its club
-## landing), 25 ink squirt (from x, z, to x, z), 26 lesson swing, 27 back
+## landing), 25 ink blob (its Telegraph's from x, z, target x,
+## z, then the blob in the air: from x, z, to x, z, seconds of flight left), 26 lesson swing, 27 back
 ## nine, 28 crabs (flat: serial, Crab, x, z, tentacle, seconds), 29 barrels
-## (flat: serial, Barrel, x, z, vx, vz, seconds), 30 tee (x, z, then each
+## (flat: serial, Barrel, x, z, vx, vz, seconds, goalie tentacle or -1, its
+## catch x, z), 30 tee (x, z, then each
 ## lane's dir x, z), 31 its latest Taunt [moment, line, count], 32 each
 ## tentacle's seconds of travel left (0 gripping), for its Rise to land on time,
 ## 33 chip shots (flat: serial, Chip, x, z, dir x, z, seconds), 34 the grab
 ## (tentacle or -1, fighter held or NO_TARGET, circle x, z), 35 the wave
 ## (seconds of build-up left, low side x, z), 36 each swing's Lash, 37 the
-## tee shot's waggle (seconds left, its length)]. A grabbing tentacle is busy 4.
+## tee shot's waggle (seconds left, its length)]. A grabbing tentacle is busy
+## 4, a goalie reaching to swat a barrel 5.
 func to_snapshot() -> Array:
 	var h := head_point()
 	var tf := PackedFloat32Array()
@@ -2026,6 +2174,8 @@ func to_snapshot() -> Array:
 		var busy := 3.0 if is_travelling(k) else (1.0 if is_swinging(k) else (2.0 if heave_k.has(k) else 0.0))
 		if k == grab_k and (act == Act.GRAB_WINDUP or act == Act.GRAB) and busy != 3.0:
 			busy = 4.0
+		if guarding(k) >= 0:
+			busy = 5.0
 		tf.append_array(PackedFloat32Array([b.x, b.y, e.x, e.y, t_state[k], t_hp[k] / maxf(t_hp_max, 0.001), busy]))
 	var sf := PackedFloat32Array()
 	var kinds := PackedFloat32Array()
@@ -2040,7 +2190,8 @@ func to_snapshot() -> Array:
 		kinds.append(sw_kind[j])
 	var inf := PackedFloat32Array()
 	for g: Dictionary in ink:
-		inf.append_array(PackedFloat32Array([g["fx"], g["fz"], g["tx"], g["tz"], g["left"]]))
+		inf.append_array(PackedFloat32Array([g["x"], g["z"], puddle_radius(float(g["age"]), float(g["left"])),
+			g["left"], g["age"]]))
 	var cf := PackedFloat32Array()
 	for c: Dictionary in clubs:
 		cf.append_array(PackedFloat32Array([c["x"], c["z"], c["fly"]]))
@@ -2053,7 +2204,7 @@ func to_snapshot() -> Array:
 	for i in Rules.OCTOPUS_BARREL_MAX:
 		if barrel_state[i] != Barrel.FREE:
 			barrels.append_array(PackedFloat32Array([barrel_serial[i], barrel_state[i], barrel_pos[i].x, barrel_pos[i].y,
-				barrel_vel[i].x, barrel_vel[i].y, barrel_t[i]]))
+				barrel_vel[i].x, barrel_vel[i].y, barrel_t[i], barrel_goalie[i], barrel_catch[i].x, barrel_catch[i].y]))
 	var tee := PackedFloat32Array([tee_at.x, tee_at.y])
 	for d in tee_dirs:
 		tee.append_array(PackedFloat32Array([d.x, d.y]))
@@ -2070,7 +2221,8 @@ func to_snapshot() -> Array:
 	return [kind, pos.x, pos.z, -h.normalized().x, -h.normalized().y, act, act_time, health, max_health,
 		h.x, h.y, act_len, rim, spare_clubs, heave_left, heave_dir.x, heave_dir.y, raging,
 		tf, sf, inf, cf, swing_no, flop, clock if clock != INF else 99.0,
-		PackedFloat32Array([ink_from.x, ink_from.y, ink_to.x, ink_to.y]), lesson, back_nine,
+		PackedFloat32Array([ink_from.x, ink_from.y, ink_to.x, ink_to.y, blob_from.x, blob_from.y, blob_to.x, blob_to.y,
+			blob_left]), lesson, back_nine,
 		crabs, barrels, tee, taunt.duplicate(), travel, chips,
 		PackedFloat32Array([grab_k if grabbing else -1, grab_id if grabbing else NO_TARGET, grab_at.x, grab_at.y]),
 		PackedFloat32Array([wave_left, wave_dir.x, wave_dir.y]), kinds, PackedFloat32Array([tee_left, tee_len])]

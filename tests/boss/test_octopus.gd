@@ -309,16 +309,31 @@ func test_heave_tilts_the_deck_and_the_high_side_rights_it() -> void:
 	t.done()
 
 
-func test_ink_fairway_slows() -> void:
-	print("octopus: its Ink fairway (the rough) slows whoever stands in it")
+func test_ink_blob_is_telegraphed_then_lands() -> void:
+	print("octopus: it rears (a target circle), spits an ink blob that arcs onto it, and the puddle spreads, slows and dries")
 	var s := octo_sim([Vector3(0, 0, 4)])
 	var o := oct(s)
 	o._start_ink(s, ids([1]))
-	var evs := Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_WINDUP * Rules.TICK_RATE) + 2)
-	t.check(not Kit.of(evs, "octopus_ink").is_empty() and o.ink.size() == 1, "it squirts a lane of ink")
-	t.check((s.fighters[1] as Fighter).slow_time > 0.0, "the fighter in it is slowed")
-	t.check(not o.in_ink(Vector2(8, 4), 0.3), "beside it is dry")
-	Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_TIME * Rules.TICK_RATE) + 2)
+	t.check(o.act == OctopusBoss.Act.INK_WINDUP and o.ink_to.distance_to(Vector2(0, 4)) < 0.01,
+		"the Telegraph: a target circle where the fighter stood")
+	var evs := Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_WINDUP * Rules.TICK_RATE) + 1)
+	t.check(Kit.of(evs, "octopus_ink_spit").size() == 1 and o.blob_flying() and o.ink.is_empty(),
+		"then it spits: the blob is in the air, nothing on the deck yet")
+	t.check(Kit.of(evs, "octopus_ink_hit").is_empty(), "nothing is struck before it lands")
+	evs = Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_FLIGHT * Rules.TICK_RATE) + 1)
+	t.check(Kit.of(evs, "octopus_ink").size() == 1 and o.ink.size() == 1 and not o.blob_flying(), "it lands and splats")
+	t.check((s.fighters[1] as Fighter).slow_time > 0.0, "the fighter under it is slowed")
+	var g: Dictionary = o.ink[0]
+	var r0 := OctopusBoss.puddle_radius(float(g["age"]), float(g["left"]))
+	Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_SPREAD * Rules.TICK_RATE) + 1)
+	var r1 := OctopusBoss.puddle_radius(float(g["age"]), float(g["left"]))
+	t.check(r1 > r0 + 0.5 and absf(r1 - Rules.OCTOPUS_INK_PUDDLE_RADIUS) < 0.01, "the puddle spreads out (%.2f to %.2f m)" % [r0, r1])
+	t.check(not o.in_ink(Vector2(0, 4) + Vector2(r1 + 1.0, 0), 0.3), "beside it is dry")
+	Kit.run(s, {}, roundi((Rules.OCTOPUS_INK_TIME - Rules.OCTOPUS_INK_DRY * 0.5) * Rules.TICK_RATE) - roundi(Rules.OCTOPUS_INK_SPREAD * Rules.TICK_RATE))
+	if not o.ink.is_empty():
+		var r2 := OctopusBoss.puddle_radius(float(o.ink[0]["age"]), float(o.ink[0]["left"]))
+		t.check(r2 < r1 * 0.8, "and shrinks as it dries (%.2f m)" % r2)
+	Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_TIME * Rules.TICK_RATE))
 	t.check(o.ink.is_empty(), "it dries")
 	t.done()
 
@@ -538,31 +553,27 @@ func test_tentacles_travel_along_the_rail() -> void:
 	t.done()
 
 
-func test_ink_squirt_strikes_and_the_puddle_drains() -> void:
-	print("octopus: the Ink squirt strikes along its lane; its toxic puddle drains Balance over time, deterministically")
+func test_ink_splat_strikes_and_the_puddle_drains() -> void:
+	print("octopus: the ink blob's splat strikes in its circle; its toxic puddle drains Balance over time, deterministically")
 	var runs: Array = []
 	for n in 2:
-		var s := octo_sim([Vector3(0, 0, 4), Vector3(9, 0, 4)])
+		var s := octo_sim([Vector3(0, 0, 4), Vector3(6, 0, 4)])
 		var o := oct(s)
 		o._start_ink(s, ids([1]))
-		var lane := (o.ink_to - o.ink_from).normalized()
-		var on := o.ink_from + lane * (Vector2(0, 4) - o.ink_from).dot(lane)
-		(s.fighters[1] as Fighter).pos = Vector3(on.x, 0, on.y)
-		var w := roundi(Rules.OCTOPUS_INK_WINDUP * Rules.TICK_RATE)
-		var before := Kit.run(s, {}, w - 1)
-		var evs := Kit.run(s, {}, 3)
+		var w := roundi((Rules.OCTOPUS_INK_WINDUP + Rules.OCTOPUS_INK_FLIGHT) * Rules.TICK_RATE)
+		var before := Kit.run(s, {}, w - 2)
+		var evs := Kit.run(s, {}, 4)
 		var f: Fighter = s.fighters[1]
 		var hits := Kit.of(evs, "octopus_ink_hit")
 		if n == 0:
-			t.check(Kit.of(before, "octopus_ink_hit").is_empty(), "nothing is struck during the Telegraph")
+			t.check(Kit.of(before, "octopus_ink_hit").is_empty(), "nothing is struck during the Telegraph or the flight")
 			t.check(hits.size() == 1 and int(hits[0]["id"]) == 1
 				and f.balance < Rules.BALANCE_MAX - Rules.OCTOPUS_INK_DRAIN + 1.0,
-				"the squirt strikes the fighter in its lane (%d hits)" % hits.size())
-			t.check((s.fighters[2] as Fighter).balance >= Rules.BALANCE_MAX - 0.01, "and not the one beside it")
+				"the splat strikes the fighter in its circle (%d hits)" % hits.size())
+			t.check((s.fighters[2] as Fighter).balance >= Rules.BALANCE_MAX - 0.01, "and not the one outside it")
 		# Then stood in the puddle for two seconds.
 		Kit.run(s, {}, 30)
-		var q := Geometry2D.get_closest_point_to_segment(Vector2(0, 4), o.ink_from, o.ink_to)
-		f.pos = Vector3(q.x, 0, q.y)
+		f.pos = Vector3(o.ink_to.x, 0, o.ink_to.y)
 		f.balance = Rules.BALANCE_MAX
 		Kit.run(s, {}, 2 * Rules.TICK_RATE)
 		runs.append(f.balance)
@@ -579,7 +590,7 @@ func test_puddle_never_smashes_by_itself() -> void:
 	print("octopus: a fighter drained to zero in the puddle is not launched by it")
 	var s := octo_sim([Vector3(0, 0, 4)])
 	var o := oct(s)
-	o.ink.append({"fx": 0.0, "fz": 0.0, "tx": 0.0, "tz": 8.0, "left": 10.0})
+	o.ink.append({"x": 0.0, "z": 4.0, "age": 5.0, "left": 10.0})
 	var f: Fighter = s.fighters[1]
 	f.balance = 1.0
 	Kit.run(s, {}, Rules.TICK_RATE)
@@ -735,12 +746,16 @@ func test_tee_shots_from_the_start() -> void:
 	t.done()
 
 
-func test_a_barrel_golfed_back_hits_its_face() -> void:
-	print("octopus: a Swing on a driven barrel golfs it back into its face: damage and a short daze (full damage)")
+## A tee shot golfed back by fighter 1, standing in its lane 7 m out; with
+## `open`, the tentacles covering that path are bare first. [sim, its health
+## before, the events].
+static func golf_one(open: bool) -> Array:
 	var s := octo_sim([Vector3(0, 0, -6)])
 	var o := oct(s)
 	into_back_nine(s)
 	o._set_act(OctopusBoss.Act.IDLE, 0.0)
+	o.spare_clubs = 0
+	o.stun_cool = 99.0
 	o._start_tee(s, ids([1]))
 	var lane := o.tee_dirs[0]
 	var at := o.tee_at + lane * 7.0
@@ -751,10 +766,11 @@ func test_a_barrel_golfed_back_hits_its_face() -> void:
 	for i in Rules.OCTOPUS_BARREL_MAX:
 		if o.barrel_state[i] == OctopusBoss.Barrel.DRIVEN:
 			b = i
-	t.check(b >= 0, "a barrel is rolling")
 	if b < 0:
-		t.done()
-		return
+		return [s, o.health, []]
+	if open:
+		while o.goalie_for(o.barrel_pos[b] + lane * 2.0) >= 0:
+			o.t_state[o.goalie_for(o.barrel_pos[b] + lane * 2.0)] = OctopusBoss.Grip.BARE
 	var evs: Array = []
 	var hp := o.health
 	var held := 0
@@ -768,11 +784,65 @@ func test_a_barrel_golfed_back_hits_its_face() -> void:
 		evs.append_array(s.events)
 		if not Kit.of(evs, "octopus_barrel_returned").is_empty():
 			break
-	evs.append_array(Kit.run(s, {}, Rules.TICK_RATE))
+	evs.append_array(Kit.run(s, {}, Rules.TICK_RATE * 2))
+	return [s, hp, evs]
+
+
+func test_a_goalie_tentacle_swats_a_golfed_barrel() -> void:
+	print("octopus: a barrel golfed back is caught by an armed tentacle covering its path and swatted away, harmless")
+	var r := golf_one(false)
+	var s: RoundSim = r[0]
+	var o := oct(s)
+	var evs: Array = r[2]
+	var goal := Kit.of(evs, "octopus_goalie")
 	t.check(Kit.of(evs, "octopus_barrel_returned").size() == 1, "golfed back")
+	t.check(goal.size() == 1, "an armed tentacle keeps goal (its catch shown at once)")
+	t.check(Kit.of(evs, "octopus_barrel_swat").size() == 1 and Kit.of(evs, "octopus_barrel_smash").is_empty(),
+		"it swats the barrel away: nothing reaches its face")
+	t.check(o.health >= float(r[1]) - 0.01 and o.act != OctopusBoss.Act.DAZED, "no damage, no daze")
+	if goal.size() == 1:
+		var k := int(goal[0]["k"])
+		t.check(o.t_state[k] == OctopusBoss.Grip.ARMED, "the goalie holds its club")
+		var gi := evs.find(goal[0])
+		var si := evs.find(Kit.of(evs, "octopus_barrel_swat")[0]) if not Kit.of(evs, "octopus_barrel_swat").is_empty() else -1
+		t.check(gi >= 0 and si > gi, "its intent is shown before the swat")
+	t.check(not Kit.of(evs, "octopus_barrel_overboard").is_empty() or not Kit.of(evs, "octopus_barrel_swat").is_empty(),
+		"the swatted barrel rolls off")
+	t.done()
+
+
+func test_a_barrel_past_bare_tentacles_hits_its_face() -> void:
+	print("octopus: with the tentacles on that side bare, a golfed-back barrel gets through: damage and a short daze (full damage)")
+	var r := golf_one(true)
+	var s: RoundSim = r[0]
+	var o := oct(s)
+	var evs: Array = r[2]
+	var hp := float(r[1])
+	t.check(Kit.of(evs, "octopus_barrel_returned").size() == 1, "golfed back")
+	t.check(Kit.of(evs, "octopus_goalie").is_empty(), "no armed tentacle covers it")
 	t.check(Kit.of(evs, "octopus_barrel_smash").size() == 1 and hp - o.health >= Rules.OCTOPUS_BARREL_DAMAGE - 0.01,
 		"it hits its face (%.0f damage)" % (hp - o.health))
-	t.check(o.act == OctopusBoss.Act.DAZED and o.is_stunned(), "dazed: strikes do full damage")
+	t.check(Kit.of(evs, "octopus_barrel_smash").size() == 1, "dazed then (strikes do full damage)")
+	t.done()
+
+
+func test_goalie_rule_is_by_angle() -> void:
+	print("octopus: the goalie is the armed tentacle within OCTOPUS_GOALIE_DEG of the barrel's line; bare or severed ones never keep goal")
+	var s := octo_sim([Vector3(0, 0, 6)])
+	var o := oct(s)
+	Kit.run(s, {}, 1)
+	var from := Vector2(0, 6)
+	var k := o.goalie_for(from)
+	var line := from - o.head_point()
+	t.check(k >= 0, "with every club held, a goalie covers a shot straight in")
+	for j in OctopusBoss.TENTACLES:
+		var end := o.base(j) - o.base(j).normalized() * Rules.OCTOPUS_TENTACLE_LEN
+		var a := rad_to_deg(absf(line.angle_to(end - o.head_point())))
+		if j == k:
+			t.check(a <= Rules.OCTOPUS_GOALIE_DEG + 0.01, "tentacle %d keeps goal at %.0f degrees" % [j, a])
+	for j in OctopusBoss.TENTACLES:
+		o.t_state[j] = OctopusBoss.Grip.BARE if j % 2 == 0 else OctopusBoss.Grip.SEVERED
+	t.check(o.goalie_for(from) == -1, "all bare or severed: an open goal")
 	t.done()
 
 

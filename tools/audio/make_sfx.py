@@ -3601,22 +3601,31 @@ def octopus_heave(rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+def octopus_ink_spit(rng: np.random.Generator) -> np.ndarray:
+    """It spits an ink blob: a throaty hock (a gurgling squelch drawn up
+    through the siphon), then a fat wet PTOO as the glob leaves its beak and
+    a rising airy wobble as it arcs away."""
+    out = silence(0.62)
+    place(out, _squelch(rng, 0.16, 300.0, 700.0, q=4.0, grit=55.0), 0.0, 0.55)  # drawing it up
+    place(out, _squelch(rng, 0.1, 900.0, 1500.0, q=3.5, grit=90.0), 0.12, 0.6)
+    place(out, _slap(rng, 0.05, 300.0, 3500.0, 0.015), 0.2, 0.9)  # the PTOO
+    place(out, body_thump(160.0, 90.0, 0.12, 0.03), 0.2, 0.55)
+    t = times(0.36)
+    arc = svf_bandpass(noise(rng, len(t)), sweep(700.0, 1600.0, len(t)), 2.5) * swell(t, 0.1, 1.0, 0.18)
+    place(out, _norm(arc), 0.24, 0.22)
+    return out
+
+
 def octopus_ink(rng: np.random.Generator) -> np.ndarray:
-    """The ink fairway ('the rough'): a pressurised squirt (a spluttering jet
-    whose band rises as it spurts) and a broad wet SPLAT across the deck
-    with a few drips."""
-    out = silence(0.72)
-    t = times(0.26)
-    n = len(t)
-    sputter = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * 24.0 * t)) * _rough(rng, n, 60.0)
-    jet = svf_bandpass(noise(rng, n), sweep(900.0, 2800.0, n), 3.0) * _soft_gate(sputter, 300.0)
-    place(out, _end_fade(_norm(jet) * attack_decay(t, 0.02, 0.2), 0.02), 0.0, 0.7)
-    place(out, _squelch(rng, 0.12, 500.0, 1100.0, q=4.0, grit=70.0), 0.0, 0.4)  # the siphon pushing
-    sp = 0.24
-    place(out, _slap(rng, 0.09, 400.0, 5000.0, 0.025), sp, 1.0)
-    place(out, body_thump(200.0, 80.0, 0.2, 0.04), sp, 0.6)
-    place(out, _squelch(rng, 0.2, 1400.0, 600.0, q=3.0, grit=110.0), sp + 0.01, 0.55)
-    _sprinkle(rng, out, sp + 0.08, sp + 0.42, 6, lambda: _bubble(rng.uniform(900, 2000), 0.04, 1.4, 0.008), 0.35, 0.25)
+    """The ink blob lands ('the rough'): a broad, heavy wet SPLAT on the
+    planks, the puddle spreading out with a thick slither, and a few drips
+    and bubbles."""
+    out = silence(0.7)
+    place(out, _slap(rng, 0.1, 350.0, 5000.0, 0.03), 0.0, 1.0)
+    place(out, body_thump(180.0, 70.0, 0.22, 0.05), 0.0, 0.7)
+    place(out, _squelch(rng, 0.22, 1400.0, 500.0, q=3.0, grit=110.0), 0.01, 0.6)
+    place(out, _squelch(rng, 0.3, 600.0, 300.0, q=2.5, grit=40.0), 0.08, 0.3)  # spreading out
+    _sprinkle(rng, out, 0.1, 0.5, 6, lambda: _bubble(rng.uniform(900, 2000), 0.04, 1.4, 0.008), 0.35, 0.25)
     return out
 
 
@@ -3925,6 +3934,19 @@ def octopus_barrel_returned(rng: np.random.Generator) -> np.ndarray:
     rise = svf_bandpass(noise(rng, len(t)), sweep(600.0, 3200.0, len(t)), 2.0) * swell(t, 0.12, 1.0, 0.15)
     place(out, _norm(rise), 0.05, 0.3)
     return out
+
+
+def octopus_barrel_swat(rng: np.random.Generator) -> np.ndarray:
+    """A goalie tentacle swats a golfed-back barrel away with its club: a
+    sharp steel-on-cask WHACK (a club's clink over a hollow barrel knock), a
+    rubbery tentacle slap, and the barrel whooshing off the other way."""
+    out = silence(0.75)
+    place(out, _norm(click(rng, 0.004, 1500.0, 11000.0)), 0.0, 0.9)
+    place(out, _ping(pitch("A5"), RING_BELL_MODES, 0.25, 0.05), 0.0, 0.3)  # the club face
+    place(out, _hollow_knock(rng, BARREL_MODES, 0.9, 0.45), 0.0, 1.0)
+    place(out, _slap(rng, 0.06, 300.0, 3000.0, 0.02), 0.01, 0.45)
+    place(out, _barrel_flight(rng, 0.45, 2200.0, 700.0), 0.06, 0.35)
+    return saturate(out, 1.6)
 
 
 def octopus_barrel_smash(rng: np.random.Generator) -> np.ndarray:
@@ -4530,6 +4552,7 @@ OCTOPUS_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], fl
     "octopus_sever": (octopus_sever, 0.12),
     "octopus_heave": (octopus_heave, 0.25),
     "octopus_ink": (octopus_ink, 0.1),
+    "octopus_ink_spit": (octopus_ink_spit, 0.06),
     "octopus_regrip": (octopus_regrip, 0.06),
     "octopus_stunned": (octopus_stunned, 0.2),
     "octopus_defeated": (octopus_defeated, 0.3),
@@ -4544,6 +4567,7 @@ OCTOPUS_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], fl
     "octopus_barrel_hit": (octopus_barrel_hit, 0.06),
     "octopus_barrel_returned": (octopus_barrel_returned, 0.1),
     "octopus_barrel_smash": (octopus_barrel_smash, 0.15),
+    "octopus_barrel_swat": (octopus_barrel_swat, 0.1),
     "octopus_barrel_overboard": (octopus_barrel_overboard, 0.15),
     "octopus_back_nine": (octopus_back_nine, 0.3),
     "octopus_grip": (octopus_grip, 0.06),
