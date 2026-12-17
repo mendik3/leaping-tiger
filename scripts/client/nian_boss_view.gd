@@ -21,6 +21,17 @@ extends BossView
 ## arena_views/puppet_stage.gd); without one it puts up its own. Its sounds
 ## are by event (Rules: the spec's sound table), an older sound standing in
 ## while one is missing.
+##
+## How it moves: the clips are sampled by hand (not played by the
+## AnimationPlayer) on the sim's own clock, so each blow lands on the sim's
+## strike tick: while the shadow tells a move the puppet slowly leans into the
+## move's coil (COIL_AT) and shivers, its string drawing taut; on the Pose it is
+## yanked into the full coil and held, trembling, then let go so the clip's
+## blow (STRIKE_AT) lands as the sim strikes. Every change of clip cross-fades
+## from the pose on screen. It turns on a spring, swings on its strings like a
+## pendulum when it starts, stops or turns, squashes on its blows, glides out
+## rollback corrections, and is reined back from the rim so its head stays on
+## the stage. The ground marks are soft ink-and-paper shapes (INK_SHADER).
 
 const GLB := "res://assets/bosses/nian.glb"
 const LIMB_NODES: Array[String] = ["leg_fl", "leg_fr", "leg_hl", "leg_hr", "head"]
@@ -44,10 +55,13 @@ const CABLE_RADIUS := 0.07
 const LACQUER := Color("b3261e")
 const GOLD := Color("d9a441")
 const BRASS := Color("a8823a")
-const NIAN_TELL_COL := Color(1.0, 0.42, 0.2)
-const NIAN_RING_COL := Color(0.95, 0.85, 0.65, 0.85)
 const LASH_COL := Color(0.24, 1.0, 0.55)
 const SHADOW_COL := Color(0.08, 0.05, 0.04)
+## The ground marks' inks on the pale boards: cinnabar washes, a hotter fill
+## as the blow nears, and dark red-brown strokes for the blows and Quake rings.
+const INK := Color(0.78, 0.12, 0.06)
+const INK_HOT := Color(0.98, 0.34, 0.08)
+const INK_DARK := Color(0.42, 0.08, 0.04)
 ## Where it puts its own paper screen if the arena has none.
 const OWN_SCREEN_SIZE := Vector2(Rules.PUPPET_SCREEN_WIDTH, Rules.PUPPET_SCREEN_HEIGHT)
 ## Its shadow figure's unit (about a metre of the puppet) as a share of the
@@ -66,6 +80,100 @@ void fragment() {
 ## The green eye: where it opens (above the paper screen) and its size.
 const EYE_AT := Vector3(0.0, 9.0, -5.0)
 const EYE_SIZE := 4.0
+## Its clips' own beats (s into the clip; art/blender/bosses/nian.py): where a
+## move's coil is fully drawn (held through the Pose) and where its blow lands
+## (the script's STRIKES), which the view puts on the sim's strike tick.
+const COIL_AT := {"Swipe_L": 0.62, "Swipe_R": 0.62, "Stomp_L": 0.77, "Stomp_R": 0.77, "HornCharge": 0.47, "Dance": 0.0}
+const STRIKE_AT := {"Swipe_L": 0.70, "Swipe_R": 0.70, "Stomp_L": 0.85, "Stomp_R": 0.85, "HornCharge": 0.78, "Dance": 0.0}
+## How far into the coil it leans while only its shadow tells the move (0..1).
+const TELL_COIL := 0.5
+## Cross-fades between clips (s): a smooth one, and a string's yank, which
+## overshoots a touch (ease-out-back of this strength).
+const FADE := 0.22
+const SNAP_FADE := 0.15
+const SNAP_BACK := 1.4
+## Turning: a spring (natural frequency rad/s, damping ratio) a little under
+## damped, so a yank round overshoots and settles as on strings. A target turning
+## faster than TURN_JUMP rad/s is a sudden re-aim, travelled, not followed.
+const TURN_FREQ := 11.0
+const TURN_DAMP := 0.68
+const TURN_JUMP := 12.0
+## Swinging on its strings: a damped pendulum hung PIVOT_Y above the floor
+## (natural frequency rad/s, damping ratio), kicked SWING_KICK rad/s for every m/s
+## its speed changes (and SWING_TURN for every rad/s its turning changes).
+const PIVOT_Y := 6.0
+const SWING_FREQ := 4.2
+const SWING_DAMP := 0.3
+const SWING_KICK := 0.022
+const SWING_TURN := 0.012
+const SWING_MAX := 0.2
+## Squash and stretch on its blows (spring frequency, damping) and the kick of each.
+const SQUASH_FREQ := 20.0
+const SQUASH_DAMP := 0.35
+const SQUASH_KICK := {"stomp": 3.2, "swipe": 1.4, "charge": -1.8, "pose": -1.4, "dance": 1.2}
+## A jump in its spot further than it could move in a frame (MAX_SPEED m/s plus
+## JUMP_SLACK m) is a rollback correction: it glides out at GLIDE_BACK /s.
+const MAX_SPEED := 22.0
+const JUMP_SLACK := 0.3
+const GLIDE_BACK := 9.0
+## The rim: its snout is kept RIM_KEEP m inside the floor's edge by reining the
+## puppet back on its strings (at most PULL_MAX m) and lifting its head (at most
+## LIFT_MAX rad); SNOUT is how far the head's meshes reach in front of the head
+## node when the model has none to measure.
+const RIM_KEEP := 0.35
+const PULL_MAX := 1.1
+const LIFT_MAX := 0.45
+const SNOUT := 2.0
+## The ground marks: soft ink washes with a brushed rim, and brush strokes, on
+## the floor (cut at the floor's edge). UV.x runs -1..1 across a shape (1 at its
+## outline), UV.y along it in metres (the brush's grain); UV2.x is a second
+## outline coordinate (a fan's sides, a lane's ends) and UV2.y the rim's width as
+## a share of the shape (1: the whole shape is one stroke).
+const INK_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float floor_r = 99.0;
+varying vec3 world;
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+	return 0.5 * noise(p) + 0.3 * noise(p * 2.3 + 7.1) + 0.2 * noise(p * 5.1 + 3.3);
+}
+void fragment() {
+	if (length(world.xz) > floor_r) {
+		discard;
+	}
+	float n = fbm(world.xz * 1.6);
+	float grain = noise(vec2(UV.y * 0.9, UV.x * 6.5));
+	bool stroke = UV2.y > 0.999;
+	float rw = stroke ? 0.35 : UV2.y;
+	float e = max(abs(UV.x), abs(UV2.x));
+	float ragged = e + (n - 0.5) * rw * 0.8 + (stroke ? (grain - 0.5) * 0.3 : 0.0);
+	float body = 1.0 - smoothstep(1.0 - rw * 0.35, 1.0, ragged);
+	float a;
+	float hot = 0.0;
+	if (stroke) {
+		a = body * (0.72 + 0.28 * grain) * (0.85 + 0.3 * n);
+	} else {
+		float rim = smoothstep(1.0 - rw * 1.6, 1.0 - rw * 0.55, ragged) * body;
+		float glow = mix(0.42, 0.8, e * e) * (0.8 + 0.4 * n);
+		a = max(glow * body, rim * (0.8 + 0.2 * grain));
+		hot = rim;
+	}
+	ALBEDO = mix(COLOR.rgb, COLOR.rgb * 0.45, hot * 0.75);  // the rim inked darker
+	ALPHA = clamp(COLOR.a * a, 0.0, 1.0);
+}
+"""
 
 var _ground: ImmediateMesh
 var _glb := false
@@ -93,6 +201,53 @@ var _code_body: Node3D = null
 var _cut_age := PackedFloat32Array()
 ## The flinch clip has run through (Cower follows).
 var _flinch_age := 0.0
+var _ground_mat: ShaderMaterial
+## Sampling the clips by hand: the nodes they key (with their rest), each
+## clip's tracks as [node index, track type, track], the pose being built, a
+## layer to blend in, and the pose a cross-fade starts from.
+var _pose_nodes: Array[Node3D] = []
+var _rest_p: Array[Vector3] = []
+var _rest_r: Array[Quaternion] = []
+var _rest_s: Array[Vector3] = []
+var _tracks := {}
+var _pp: Array[Vector3] = []
+var _pr: Array[Quaternion] = []
+var _ps: Array[Vector3] = []
+var _lp: Array[Vector3] = []
+var _lr: Array[Quaternion] = []
+var _ls: Array[Vector3] = []
+var _fp: Array[Vector3] = []
+var _fr: Array[Quaternion] = []
+var _fs: Array[Vector3] = []
+var _fade := 1.0        ## how far through the cross-fade (1: done)
+var _fade_len := FADE
+var _fade_snap := false
+var _idle_t := 0.0      ## the Idle clip runs on, never restarting
+var _last_act := -1
+var _yaw_v := 0.0
+var _want_prev := 0.0
+var _swing := Vector2.ZERO    ## pitch (about its x), roll (about its z), rad
+var _swing_v := Vector2.ZERO
+var _vel := Vector2.ZERO
+var _prev_raw := Vector2.ZERO
+var _has_prev := false
+var _raw_at := Vector2.ZERO
+var _pos_err := Vector2.ZERO  ## a rollback correction still gliding out
+var _squash := 0.0
+var _squash_v := 0.0
+var _shiver := 0.0
+var _pull := 0.0
+var _lift := 0.0
+var _snout := SNOUT
+## How far its snout would reach past the floor's edge before it is reined in (m; for checks).
+var snout_over := 0.0
+## The tell's whole length (shadow and pose, s), for how near the strike is.
+var _tell_total := 1.45
+var _cable_mats: Array[ShaderMaterial] = []
+var _tension := PackedFloat32Array()
+## The shadow figure's pose, eased toward the pose it strikes: tilt, lift, head drop, then the four feet.
+var _fig := PackedFloat32Array()
+var _grow := 0.0  ## the shadow's shapes are drawn this much bigger (its soft edge)
 
 
 func _build() -> void:
@@ -111,7 +266,11 @@ func _build() -> void:
 	_ground = ImmediateMesh.new()
 	var gm := MeshInstance3D.new()
 	gm.mesh = _ground
-	gm.material_override = _vertex_mat()
+	var ink := Shader.new()
+	ink.code = INK_SHADER
+	_ground_mat = ShaderMaterial.new()
+	_ground_mat.shader = ink
+	gm.material_override = _ground_mat
 	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gm.top_level = true
 	add_child(gm)
@@ -132,7 +291,12 @@ func _build() -> void:
 	for k in NianBoss.STRINGS:
 		var c := MeshInstance3D.new()
 		c.mesh = ModelKit.cyl(CABLE_RADIUS, CABLE_RADIUS, 1.0)
-		c.material_override = _cable_mat
+		var m := ShaderMaterial.new()  # its own, to draw taut by degrees
+		m.shader = cable_shader
+		m.set_shader_parameter("col", CABLE_COL)
+		_cable_mats.append(m)
+		_tension.append(0.0)
+		c.material_override = m
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		c.top_level = true
 		add_child(c)
@@ -175,6 +339,7 @@ func _load_glb() -> bool:
 		return false
 	_anim = anim
 	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_anim.stop()  # never played: _play_glb samples its clips
 	for clip: String in NIAN_LOOPS:
 		if _anim.has_animation(clip):
 			_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
@@ -184,8 +349,62 @@ func _load_glb() -> bool:
 	for n: Node3D in _limbs:
 		_limb_rest.append(n.basis if n != null else Basis())
 	_attach = attach
+	_cache_clips()
+	_snout = _measure_snout(limbs[NianBoss.HEAD])
 	_glb = true
 	return true
+
+
+## Every clip's transform tracks, resolved once to the nodes they key.
+func _cache_clips() -> void:
+	var root := _anim.get_node_or_null(_anim.root_node)
+	var index := {}
+	for clip in _anim.get_animation_list():
+		var anim := _anim.get_animation(clip)
+		var list: Array = []
+		for t in anim.get_track_count():
+			var ty := anim.track_get_type(t)
+			if ty != Animation.TYPE_POSITION_3D and ty != Animation.TYPE_ROTATION_3D and ty != Animation.TYPE_SCALE_3D:
+				continue
+			var node := root.get_node_or_null(NodePath(String(anim.track_get_path(t)).get_slice(":", 0))) as Node3D \
+				if root != null else null
+			if node == null:
+				continue
+			if not index.has(node):
+				index[node] = _pose_nodes.size()
+				_pose_nodes.append(node)
+				_rest_p.append(node.position)
+				_rest_r.append(node.quaternion)
+				_rest_s.append(node.scale)
+			list.append([int(index[node]), ty, t])
+		_tracks[String(clip)] = list
+	for arr: Array in [_pp, _lp, _fp]:
+		arr.resize(_pose_nodes.size())
+	for arr: Array in [_pr, _lr, _fr]:
+		arr.resize(_pose_nodes.size())
+	for arr: Array in [_ps, _ls, _fs]:
+		arr.resize(_pose_nodes.size())
+	for i in _pose_nodes.size():
+		_fp[i] = _rest_p[i]
+		_fr[i] = _rest_r[i]
+		_fs[i] = _rest_s[i]
+
+
+## How far the head's meshes reach in front of (-Z of) the head node, at rest.
+static func _measure_snout(head: Node3D) -> float:
+	if head == null:
+		return SNOUT
+	var reach := 0.0
+	for n in head.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var x := Transform3D.IDENTITY  # the mesh in the head's space (not in the tree yet)
+		var up: Node = mi
+		while up != null and up != head:
+			if up is Node3D:
+				x = (up as Node3D).transform * x
+			up = up.get_parent()
+		reach = maxf(reach, -(x * mi.get_aabb()).position.z)
+	return reach if reach > 0.1 else SNOUT
 
 
 ## A string attach point: a node of that name, or a bone (followed by a
@@ -281,16 +500,20 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	if a.size() < 27:
 		a = b
 	var s: Array = b if t > 0.5 else a
+	# Its act on a smooth clock: the act's time between the two snapshots.
 	var act := int(s[5])
 	var act_time := float(s[6])
-	var at := Vector2(lerpf(float(a[1]), float(b[1]), t), lerpf(float(a[2]), float(b[2]), t))
+	if int(a[5]) == int(b[5]) and float(b[6]) >= float(a[6]):
+		act_time = lerpf(float(a[6]), float(b[6]), t)
+	elif t > 0.5:
+		act_time = maxf(0.0, float(b[6]) - (1.0 - t) * Rules.DT)
+	else:
+		act_time = float(a[6]) + t * Rules.DT
+	var act_len := float(s[9])
+	var raw := Vector2(lerpf(float(a[1]), float(b[1]), t), lerpf(float(a[2]), float(b[2]), t))
 	var facing := Vector2(float(a[3]), float(a[4])).slerp(Vector2(float(b[3]), float(b[4])), t)
-	var want := atan2(-facing.x, -facing.y)
-	if not _placed:
-		_yaw = want
-		_placed = true
-	# A puppet snaps round: no easing but the shortest of blends.
-	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-30.0 * delta))
+	var at := _glide(raw, delta)
+	_turn(atan2(-facing.x, -facing.y), delta)
 	position = Vector3(at.x, 0.0, at.y)
 	_body.rotation.y = _yaw
 	_flash = maxf(0.0, _flash - delta * 5.0)
@@ -305,44 +528,230 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 			_drop_cable(k)
 		elif not gone and _cut[k] == 1 and act != NianBoss.Act.DEFEATED:
 			_cut[k] = 0  # a predicted cut was rolled back: the cable is whole again
+	var raging := bool(s[12])
+	var pose_len := Rules.NIAN_RAGE_POSE_TIME if raging else Rules.NIAN_POSE_TIME
+	if act == NianBoss.Act.TELL:
+		_tell_total = act_len + pose_len
+	# How near the strike is through the whole tell (0 as the shadow strikes its pose, 1 at the blow).
+	var left := act_len - act_time + (pose_len if act == NianBoss.Act.TELL else 0.0)
+	var near := clampf(1.0 - left / maxf(_tell_total, 0.05), 0.0, 1.0)
 	if _glb:
-		_play_glb(act, int(s[10]), int(s[11]), delta)
+		_play_glb(act, act_time, act_len, int(s[10]), int(s[11]), delta)
 	else:
-		_pose_nian(act, act_time, int(s[10]), int(s[11]), float(s[9]))
+		_pose_nian(act, act_time, int(s[10]), int(s[11]), act_len)
 	_apply_limp()
-	_update_cables(s, act)
+	_move_puppet(act, act_time, act_len, near, raw, delta)
+	_update_cables(s, act, near, delta)
 	_update_falling(delta)
+	_ground_mat.set_shader_parameter("floor_r", floor_radius)
 	_ground.clear_surfaces()
 	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	_tri([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO], Color(0, 0, 0, 0))  # never an empty surface
-	_draw_tells(a, b, t, s, act, act_time)
+	for i in 3:  # never an empty surface
+		_gv(Vector2.ZERO, 0.0, Color(0, 0, 0, 0), Vector2.ZERO, Vector2.ZERO)
+	_draw_tells(a, b, t, s, act, act_time, near)
 	_ground.surface_end()
 	_update_shadow(s, act, act_time, at, facing, delta)
 	_update_eye(s, delta)
 	_update_dust(delta)
+	_last_act = act
+
+
+# --- Travel ---------------------------------------------------------------------
+
+## Its spot: the snapshots' (interpolated), with any jump further than it could
+## move in a frame (a rollback correction) gliding out instead of popping.
+func _glide(raw: Vector2, delta: float) -> Vector2:
+	if not _placed:
+		_raw_at = raw
+	elif raw.distance_to(_raw_at) > MAX_SPEED * delta + JUMP_SLACK:
+		_pos_err = (_pos_err + _raw_at - raw).limit_length(4.0)
+	_raw_at = raw
+	_pos_err *= exp(-GLIDE_BACK * delta)
+	return raw + _pos_err
+
+
+## It turns on a slightly bouncy spring toward its facing, following a steady
+## spin (its dance) without lag and travelling a sudden re-aim.
+func _turn(want: float, delta: float) -> void:
+	if not _placed:
+		_yaw = want
+		_want_prev = want
+		_placed = true
+	var wv := angle_difference(_want_prev, want) / maxf(delta, 0.0001)
+	if absf(wv) > TURN_JUMP:
+		wv = 0.0
+	_want_prev = want
+	var before := _yaw_v
+	var steps := maxi(1, ceili(delta * 120.0))
+	var h := delta / float(steps)
+	for i in steps:
+		var acc := TURN_FREQ * TURN_FREQ * angle_difference(_yaw, want) + 2.0 * TURN_DAMP * TURN_FREQ * (wv - _yaw_v)
+		_yaw_v += acc * h
+		_yaw += _yaw_v * h
+	_yaw = wrapf(_yaw, -PI, PI)
+	_swing_v.y -= (_yaw_v - before) * SWING_TURN  # a yank round swings it out sideways
+
+
+## The puppet on its strings, on top of its clip: it swings like a pendulum
+## when it starts, stops or turns, shivers as a blow is drawn, squashes on its
+## blows, and is reined back from the rim.
+func _move_puppet(act: int, act_time: float, act_len: float, near: float, raw: Vector2, delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var fwd := Vector2(-sin(_yaw), -cos(_yaw))
+	var right := Vector2(cos(_yaw), -sin(_yaw))
+	# The pendulum: kicked by each change of its speed (its feet lag, then swing through).
+	var v := (raw - _prev_raw) / delta if _has_prev else Vector2.ZERO
+	_prev_raw = raw
+	_has_prev = true
+	var dv := v - _vel
+	_vel = v
+	if dv.length() < 40.0:  # not a jump (a correction glides out by itself)
+		_swing_v.x -= dv.dot(fwd) * SWING_KICK
+		_swing_v.y -= dv.dot(right) * SWING_KICK
+	var steps := maxi(1, ceili(delta * 120.0))
+	var h := delta / float(steps)
+	for i in steps:
+		_swing_v += (-SWING_FREQ * SWING_FREQ * _swing - 2.0 * SWING_DAMP * SWING_FREQ * _swing_v) * h
+		_swing += _swing_v * h
+		_squash_v += (-SQUASH_FREQ * SQUASH_FREQ * _squash - 2.0 * SQUASH_DAMP * SQUASH_FREQ * _squash_v) * h
+		_squash += _squash_v * h
+	_swing = _swing.limit_length(SWING_MAX)
+	_squash = clampf(_squash, -0.25, 0.25)
+	# Squash and stretch as a blow lands (on the interpolated clock, so with the picture).
+	if act != _last_act:
+		match act:
+			NianBoss.Act.POSE:
+				_squash_v += SQUASH_KICK["pose"]
+			NianBoss.Act.STOMP:
+				_squash_v += SQUASH_KICK["stomp"]
+			NianBoss.Act.SWIPE:
+				_squash_v += SQUASH_KICK["swipe"]
+			NianBoss.Act.CHARGE:
+				_squash_v += SQUASH_KICK["charge"]
+			NianBoss.Act.DANCE:
+				_squash_v += SQUASH_KICK["dance"]
+	# The shiver: building through the tell, strongest held in the pose.
+	var want := 0.0
+	if act == NianBoss.Act.TELL:
+		want = 0.45 * smoothstep(0.35, 1.0, near)
+	elif act == NianBoss.Act.POSE:
+		want = 0.55 + 0.45 * clampf(act_time / maxf(act_len, 0.05), 0.0, 1.0)
+	_shiver = move_toward(_shiver, want, delta * 4.0)
+	var sh := _shiver * _shiver
+	var jit_r := Vector3(sin(_time * 53.0) + 0.6 * sin(_time * 79.0 + 1.0), 0.0,
+		sin(_time * 61.0 + 2.0) + 0.6 * sin(_time * 87.0)) * deg_to_rad(1.1) * sh
+	var jit_p := Vector3(sin(_time * 67.0 + 0.5), 0.5 * absf(sin(_time * 43.0)), sin(_time * 59.0 + 1.5)) * 0.04 * sh
+	# Reined back from the rim: where its snout would reach, from the head's spot in the model.
+	var over := 0.0
+	var head := _limbs[NianBoss.HEAD] if _limbs.size() > NianBoss.HEAD else null
+	if head != null and head.is_inside_tree() and act != NianBoss.Act.DEFEATED:
+		var hl := _model.transform.affine_inverse() * (_body.global_transform.affine_inverse() * head.global_position)
+		var front := Vector2(hl.x, hl.z - _snout)  # in the body's space, front -z
+		var world := raw + right * front.x - fwd * front.y
+		over = world.length() - (floor_radius - RIM_KEEP)
+		snout_over = over
+		var out := world.normalized() if world.length() > 0.01 else fwd
+		var along := maxf(out.dot(fwd), 0.35)
+		var want_pull := clampf(over / along, 0.0, PULL_MAX)
+		var want_lift := clampf((over - want_pull * along) / maxf(_snout, 0.5), 0.0, LIFT_MAX) if over > 0.0 else 0.0
+		_pull = lerpf(_pull, want_pull, 1.0 - exp(-8.0 * delta))
+		_lift = lerpf(_lift, want_lift, 1.0 - exp(-8.0 * delta))
+	if head != null and _lift > 0.001:
+		head.basis = head.basis * Basis(Vector3.RIGHT, _lift)  # chin up: the head string reins it in
+		if _limb_rest.size() > NianBoss.HEAD:
+			_limb_rest[NianBoss.HEAD] = head.basis
+	# All of it onto the model's root: swung about the string point above it.
+	var rot := Basis.from_euler(Vector3(_swing.x, 0.0, _swing.y) + jit_r)
+	var sq := Basis.from_scale(Vector3(1.0 + 0.5 * _squash, 1.0 - _squash, 1.0 + 0.5 * _squash))
+	var pivot := Vector3(0.0, PIVOT_Y, 0.0)
+	_model.transform = Transform3D(rot * sq, pivot - rot * pivot + jit_p + Vector3(0.0, 0.0, _pull))
 
 
 # --- Its body ---------------------------------------------------------------------
 
-func _play_glb(act: int, mv: int, k: int, delta: float) -> void:
+## Its clips sampled on the sim's clock (see the header): the clip and the time
+## in it for this act, any coil leaned into on top, then a cross-fade from the
+## pose on screen whenever the clip changes.
+func _play_glb(act: int, act_time: float, act_len: float, mv: int, k: int, delta: float) -> void:
+	_idle_t += delta
+	var move := _move_clip(mv, k)
 	var clip: String = NIAN_CLIPS[clampi(act, 0, NIAN_CLIPS.size() - 1)]
-	if clip == "":
-		clip = _move_clip(mv, k)
-	if act == NianBoss.Act.CHARGE and _anim.has_animation(RUN_CLIP):
-		clip = RUN_CLIP
-	if act == NianBoss.Act.FLINCH:
-		_flinch_age += delta
-		if _anim.has_animation(COWER_CLIP) and _anim.has_animation("Flinch") \
-				and _flinch_age >= _anim.get_animation("Flinch").length:
-			clip = COWER_CLIP
-	else:
-		_flinch_age = 0.0
-	if not _anim.has_animation(clip):
+	var time := _idle_t
+	var snap := false
+	var coil := 0.0
+	match act:
+		NianBoss.Act.TELL:
+			# Only the shadow strikes the pose: the puppet leans slowly into its coil.
+			coil = TELL_COIL * smoothstep(0.0, 1.0, clampf(act_time / maxf(act_len, 0.05), 0.0, 1.0))
+		NianBoss.Act.POSE:
+			# Yanked into the full coil and held, then let go so the blow lands on the strike tick.
+			clip = move
+			snap = true
+			time = maxf(float(COIL_AT.get(move, 0.0)), float(STRIKE_AT.get(move, 0.0)) - maxf(0.0, act_len - act_time))
+		NianBoss.Act.SWIPE, NianBoss.Act.STOMP:
+			clip = move
+			var strike := float(STRIKE_AT.get(move, 0.0))
+			var length := _anim.get_animation(move).length if _anim.has_animation(move) else 1.0
+			# The follow-through fills the act, so the clip has settled as it hands back to Idle.
+			time = strike + act_time * clampf((length - strike) / maxf(act_len, 0.05), 0.7, 1.6)
+		NianBoss.Act.CHARGE:
+			clip = RUN_CLIP if _anim.has_animation(RUN_CLIP) else "HornCharge"
+			time = act_time if clip == RUN_CLIP else float(STRIKE_AT["HornCharge"]) + act_time
+		NianBoss.Act.DANCE:
+			clip = "Dance"
+			time = act_time
+		NianBoss.Act.FLINCH:
+			clip = "Flinch"
+			snap = true
+			time = act_time
+			if _anim.has_animation(COWER_CLIP) and _anim.has_animation("Flinch") \
+					and act_time >= _anim.get_animation("Flinch").length:
+				clip = COWER_CLIP
+				time = act_time - _anim.get_animation("Flinch").length
+		NianBoss.Act.RAGE:
+			# Its thrashing ends on the slam as the Rage hands back.
+			snap = true
+			time = act_time * clampf(1.45 / maxf(act_len, 0.1), 0.8, 1.6)
+		NianBoss.Act.DEFEATED:
+			time = act_time
+	_flinch_age = act_time if act == NianBoss.Act.FLINCH else 0.0
+	if not _anim.has_animation(clip) or not _tracks.has(clip):
 		clip = "Idle"
+		time = _idle_t
 	if clip != _clip:
-		_anim.play(clip, BLEND)
+		# Whatever is on screen now (a fade half done, a limb's flop) is where the new clip fades in from.
+		for i in _pose_nodes.size():
+			var n := _pose_nodes[i]
+			_fp[i] = n.position
+			_fr[i] = n.quaternion
+			_fs[i] = n.scale
+		_fade = 0.0 if _clip != "" else 1.0
+		_fade_snap = snap and clip != COWER_CLIP
+		_fade_len = SNAP_FADE if _fade_snap else FADE
 		_clip = clip
-	_anim.advance(delta)
+	_sample(clip, time, _pp, _pr, _ps)
+	if coil > 0.0 and _tracks.has(move):
+		_sample(move, float(COIL_AT.get(move, 0.0)), _lp, _lr, _ls)
+		for i in _pose_nodes.size():
+			_pp[i] = _pp[i].lerp(_lp[i], coil)
+			_pr[i] = _pr[i].slerp(_lr[i], coil)
+			_ps[i] = _ps[i].lerp(_ls[i], coil)
+	if _fade < 1.0:
+		_fade = minf(1.0, _fade + delta / _fade_len)
+		var w := _fade * _fade * (3.0 - 2.0 * _fade)
+		if _fade_snap:  # ease-out-back: there at once, a little past, settling
+			var x := _fade - 1.0
+			w = 1.0 + (SNAP_BACK + 1.0) * x * x * x + SNAP_BACK * x * x
+		for i in _pose_nodes.size():
+			_pp[i] = _fp[i].lerp(_pp[i], w)
+			_pr[i] = _fr[i].slerp(_pr[i], w)
+			_ps[i] = _fs[i].lerp(_ps[i], w)
+	for i in _pose_nodes.size():
+		var n := _pose_nodes[i]
+		n.position = _pp[i]
+		n.quaternion = _pr[i].normalized()
+		n.scale = _ps[i]
 	for n in NianBoss.STRINGS:
 		if _limbs[n] != null:
 			_limb_rest[n] = _limbs[n].basis  # the clip's pose this frame, before it goes limp
@@ -387,6 +796,28 @@ func _overlay_limbs(act: int, delta: float) -> void:
 					node.scale = anim.scale_track_interpolate(t, time)
 		if _limbs[k] != null:
 			_limb_rest[k] = _limbs[k].basis
+
+
+## Clip `clip` at `time` (looping clips wrap, the rest hold their ends) into the
+## pose arrays; nodes it doesn't key stand at rest.
+func _sample(clip: String, time: float, p: Array[Vector3], r: Array[Quaternion], s: Array[Vector3]) -> void:
+	for i in _pose_nodes.size():
+		p[i] = _rest_p[i]
+		r[i] = _rest_r[i]
+		s[i] = _rest_s[i]
+	var anim := _anim.get_animation(clip)
+	var length := maxf(anim.length, 0.001)
+	var tt := fposmod(time, length) if anim.loop_mode != Animation.LOOP_NONE else clampf(time, 0.0, length)
+	for e: Array in _tracks[clip]:
+		var i := int(e[0])
+		var tr := int(e[2])
+		match int(e[1]):
+			Animation.TYPE_POSITION_3D:
+				p[i] = anim.position_track_interpolate(tr, tt)
+			Animation.TYPE_ROTATION_3D:
+				r[i] = anim.rotation_track_interpolate(tr, tt)
+			Animation.TYPE_SCALE_3D:
+				s[i] = anim.scale_track_interpolate(tr, tt)
 
 
 static func _move_clip(mv: int, k: int) -> String:
@@ -483,21 +914,33 @@ func _apply_limp() -> void:
 
 # --- Cables ---------------------------------------------------------------------------
 
-## Each string on runs from its limb up into the sky, taut and pale for the
-## limb about to strike.
-func _update_cables(s: Array, act: int) -> void:
+## Each string on runs from its limb up into the sky, drawing taut, pale and
+## thrumming harder for the limb about to strike as the blow nears (the dance's
+## four legs at once), easing slack again after.
+func _update_cables(s: Array, act: int, near: float, delta: float) -> void:
 	var yanked := int(s[11]) if act == NianBoss.Act.TELL or act == NianBoss.Act.POSE else -1
+	var mv := int(s[10])
 	for k in NianBoss.STRINGS:
 		var c := _cables[k]
+		var want := 0.0
+		if k == yanked or (mv == NianBoss.Move.DANCE and k < 4 and act in [NianBoss.Act.TELL, NianBoss.Act.POSE]):
+			want = 0.25 + 0.75 * near
+		elif act == NianBoss.Act.DANCE and k < 4:
+			want = 1.0
+		elif act in [NianBoss.Act.SWIPE, NianBoss.Act.STOMP, NianBoss.Act.CHARGE] and k == int(s[11]):
+			want = 0.6
+		_tension[k] = move_toward(_tension[k], want, delta * (6.0 if want > _tension[k] else 2.5))
 		c.visible = _cut[k] == 0 and act != NianBoss.Act.DEFEATED and _attach[k] != null and _attach[k].is_inside_tree()
 		if not c.visible:
 			continue
+		var tt := _tension[k]
 		var from := _attach[k].global_position
-		var sway := Vector3(0.6 * sin(_time * 0.7 + float(k)), 0.0, 0.4 * cos(_time * 0.5 + float(k)))
-		if k == yanked or (act == NianBoss.Act.DANCE and k < 4):
-			sway = Vector3(0.15 * sin(_time * 40.0), 0.0, 0.0)  # yanked taut, thrumming
+		var slack := Vector3(0.6 * sin(_time * 0.7 + float(k)), 0.0, 0.4 * cos(_time * 0.5 + float(k)))
+		var thrum := Vector3(sin(_time * 38.0 + float(k)), 0.0, 0.5 * sin(_time * 45.0)) * (0.05 + 0.12 * tt)
+		var sway := slack.lerp(thrum, smoothstep(0.0, 0.6, tt))
 		_place_cable(c, from, from + Vector3(0.0, SKY_Y, 0.0) + sway * 4.0)
-		c.material_override = _taut_mat if k == yanked else _cable_mat
+		var col := CABLE_COL.lerp(CABLE_TAUT, tt)
+		_cable_mats[k].set_shader_parameter("col", col)
 
 
 static func _place_cable(c: MeshInstance3D, from: Vector3, to: Vector3) -> void:
@@ -549,85 +992,191 @@ func _update_falling(delta: float) -> void:
 
 # --- Ground marks -------------------------------------------------------------------
 
-func _tri(p: Array[Vector3], col: Color) -> void:
-	for v in p:
-		_ground.surface_set_color(col)
-		_ground.surface_add_vertex(v)
+## One vertex of the ground marks (see INK_SHADER for uv and uv2).
+func _gv(p: Vector2, y: float, col: Color, uv: Vector2, uv2: Vector2) -> void:
+	_ground.surface_set_color(col)
+	_ground.surface_set_uv(uv)
+	_ground.surface_set_uv2(uv2)
+	_ground.surface_add_vertex(Vector3(p.x, y, p.y))
 
 
-func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, y := 0.06) -> void:
-	var va := Vector3(a.x, y, a.y)
-	var vb := Vector3(b.x, y, b.y)
-	var vc := Vector3(c.x, y, c.y)
-	var vd := Vector3(d.x, y, d.y)
-	_tri([va, vb, vc], col)
-	_tri([va, vc, vd], col)
+## A quad: corners a, b, c, d with their uv and uv2.
+func _gq(pts: Array[Vector2], uvs: Array[Vector2], uv2s: Array[Vector2], col: Color, y: float) -> void:
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		_gv(pts[i], y, col, uvs[i], uv2s[i])
 
 
-func _strip(p0: Vector2, p1: Vector2, half: float, col: Color, y := 0.06) -> void:
-	var d := (p1 - p0).normalized() if p1.distance_to(p0) > 0.001 else Vector2.RIGHT
-	var n := Vector2(-d.y, d.x) * half
-	_quad(p0 + n, p1 + n, p1 - n, p0 - n, col, y)
+## The rim's width as a share of a shape `size` m across (its half width or radius).
+static func _rim(size: float) -> float:
+	return clampf(0.32 / maxf(size, 0.05), 0.04, 0.6)
 
 
-## A band from radius r0 to r1 round c (a ring, or a disc with r0 = 0).
-func _band(c: Vector2, r0: float, r1: float, col: Color, y := 0.06, steps := 40) -> void:
+## A brush stroke (stroke) or an inked wash along a path, `half` m either side
+## of it (half_at, if given, per point), its ends tapered off if `caps`.
+func _ink_path(pts: PackedVector2Array, half: float, col: Color, y: float, stroke: bool, caps := true,
+		half_at := PackedFloat32Array()) -> void:
+	var n := pts.size()
+	if n < 2:
+		return
+	var total := 0.0
+	for i in n - 1:
+		total += pts[i].distance_to(pts[i + 1])
+	var rim := 1.0 if stroke else _rim(half)
+	var along := 0.0
+	var sides: Array[Vector2] = []
+	for i in n:
+		var d := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)])
+		d = d.normalized() if d.length() > 0.0001 else Vector2.RIGHT
+		sides.append(Vector2(-d.y, d.x))
+	for i in n - 1:
+		var seg := pts[i].distance_to(pts[i + 1])
+		var h0 := half_at[i] if half_at.size() == n else half
+		var h1 := half_at[i + 1] if half_at.size() == n else half
+		var u0 := (along / total) * 2.0 - 1.0 if caps and not stroke else 0.0
+		var u1 := ((along + seg) / total) * 2.0 - 1.0 if caps and not stroke else 0.0
+		if caps and stroke:  # a stroke tapers in its geometry instead
+			h0 *= sqrt(clampf(sin(PI * along / total), 0.0, 1.0)) * 0.85 + 0.15
+			h1 *= sqrt(clampf(sin(PI * (along + seg) / total), 0.0, 1.0)) * 0.85 + 0.15
+		_gq([pts[i] + sides[i] * h0, pts[i + 1] + sides[i + 1] * h1, pts[i + 1] - sides[i + 1] * h1, pts[i] - sides[i] * h0],
+			[Vector2(1.0, along), Vector2(1.0, along + seg), Vector2(-1.0, along + seg), Vector2(-1.0, along)],
+			[Vector2(u0, rim), Vector2(u1, rim), Vector2(u1, rim), Vector2(u0, rim)], col, y)
+		along += seg
+
+
+## A straight lane from p0 to p1, `half` m either side.
+func _ink_lane(p0: Vector2, p1: Vector2, half: float, col: Color, y: float, stroke := false) -> void:
+	var length := p0.distance_to(p1)
+	var steps := maxi(1, ceili(length / 0.8))
+	var pts := PackedVector2Array()
+	for i in steps + 1:
+		pts.append(p0.lerp(p1, float(i) / steps))
+	_ink_path(pts, half, col, y, stroke)
+
+
+## A ring from radius r0 to r1 round c: a brush stroke (stroke) or a wash
+## inked at both its edges; only from angle a0 to a1 if given (a stroke tapering
+## off at its ends).
+func _ink_ring(c: Vector2, r0: float, r1: float, col: Color, y: float, stroke := true, a0 := 0.0, a1 := TAU) -> void:
+	var span := a1 - a0
+	var full := absf(span - TAU) < 0.001
+	var steps := maxi(8, ceili(absf(span) * maxf(r1, 1.0) / 0.6))
+	var mid := (r0 + r1) * 0.5
+	var half := (r1 - r0) * 0.5
+	var rim := 1.0 if stroke else _rim(half)
 	for i in steps:
-		var a0 := TAU * float(i) / steps
-		var a1 := TAU * float(i + 1) / steps
-		var d0 := Vector2.from_angle(a0)
-		var d1 := Vector2.from_angle(a1)
-		_quad(c + d0 * r0, c + d1 * r0, c + d1 * r1, c + d0 * r1, col, y)
+		var f0 := float(i) / steps
+		var f1 := float(i + 1) / steps
+		var d0 := Vector2.from_angle(a0 + span * f0)
+		var d1 := Vector2.from_angle(a0 + span * f1)
+		var h0 := half
+		var h1 := half
+		if not full:
+			h0 *= sqrt(sin(PI * f0)) * 0.85 + 0.15
+			h1 *= sqrt(sin(PI * f1)) * 0.85 + 0.15
+		var l0 := span * f0 * mid
+		var l1 := span * f1 * mid
+		_gq([c + d0 * (mid - h0), c + d1 * (mid - h1), c + d1 * (mid + h1), c + d0 * (mid + h0)],
+			[Vector2(-1.0, l0), Vector2(-1.0, l1), Vector2(1.0, l1), Vector2(1.0, l0)],
+			[Vector2(0.0, rim), Vector2(0.0, rim), Vector2(0.0, rim), Vector2(0.0, rim)], col, y)
 
 
-## What is coming, on the floor (the shadow says it first): a swipe's arc, a
-## stomp's reach, the horn charge's lane, the dance's circle; the Quake rings
-## rolling, and a Cable lash's lane, marked green, then lit as it lands.
-func _draw_tells(a: Array, b: Array, t: float, s: Array, act: int, act_time: float) -> void:
+## A wash disc of radius r round c, inked at its rim.
+func _ink_disc(c: Vector2, r: float, col: Color, y: float) -> void:
+	if r <= 0.01:
+		return
+	var steps := maxi(12, ceili(TAU * r / 0.6))
+	var rim := _rim(r)
+	for i in steps:
+		var d0 := Vector2.from_angle(TAU * float(i) / steps)
+		var d1 := Vector2.from_angle(TAU * float(i + 1) / steps)
+		_gv(c, y, col, Vector2(0.0, 0.0), Vector2(0.0, rim))
+		_gv(c + d0 * r, y, col, Vector2(1.0, TAU * r * float(i) / steps), Vector2(0.0, rim))
+		_gv(c + d1 * r, y, col, Vector2(1.0, TAU * r * float(i + 1) / steps), Vector2(0.0, rim))
+
+
+## A wash fan from `base`, `half` rad either side of `aim`, out to `reach`,
+## inked along its arc and its two sides.
+func _ink_fan(base: Vector2, aim: Vector2, half: float, reach: float, col: Color, y: float) -> void:
+	var steps := maxi(10, ceili(2.0 * half * reach / 0.6))
+	var rim := _rim(reach)
+	var side_rim := _rim(half * reach * 0.5)
+	for i in steps:
+		var f0 := float(i) / steps
+		var f1 := float(i + 1) / steps
+		var d0 := aim.rotated(-half + 2.0 * half * f0)
+		var d1 := aim.rotated(-half + 2.0 * half * f1)
+		var mid := (f0 + f1) - 1.0
+		_gv(base, y, col, Vector2(0.0, 0.0), Vector2(mid, minf(rim, side_rim)))
+		_gv(base + d0 * reach, y, col, Vector2(1.0, f0 * reach * half * 2.0), Vector2(f0 * 2.0 - 1.0, minf(rim, side_rim)))
+		_gv(base + d1 * reach, y, col, Vector2(1.0, f1 * reach * half * 2.0), Vector2(f1 * 2.0 - 1.0, minf(rim, side_rim)))
+
+
+## What is coming, on the floor (the shadow says it first), in ink on paper
+## light: a swipe's fan, a stomp's reach with a ring closing on the foot, the
+## horn charge's lane filling, the dance's circle; then the blow's own marks
+## (claw rakes, swirls); the Quake rings rolling; a Cable lash, a loose green
+## cable snaking along its lane that pulls straight as it is about to whip down.
+func _draw_tells(a: Array, b: Array, t: float, s: Array, act: int, act_time: float, near: float) -> void:
 	var mv := int(s[10])
 	var k := int(s[11])
 	var telling := act == NianBoss.Act.TELL or act == NianBoss.Act.POSE
-	var ticks := float(s[15])
-	var total := maxf(ticks * Rules.DT + act_time, 0.05) if telling else 1.0
-	var near := clampf(1.0 - ticks * Rules.DT / total, 0.0, 1.0) if telling else 1.0
 	var limbs: PackedFloat32Array = s[24]
 	var centre := Vector2(float(s[1]), float(s[2]))
-	var col := NIAN_TELL_COL
-	col.a = 0.16 + 0.32 * near if telling else 0.5
+	var col := INK
+	var ease_near := near * near * (3.0 - 2.0 * near)
+	# Fades in as the shadow strikes its pose, fully lit for the last beat.
+	var lit := clampf(act_time / 0.18, 0.0, 1.0) if act == NianBoss.Act.TELL else 1.0
+	var pulse := 0.5 + 0.5 * sin(_time * lerpf(5.0, 16.0, near))
 	if mv == NianBoss.Move.SWIPE and k >= 0 and (telling or act == NianBoss.Act.SWIPE):
 		var base := Vector2(limbs[k * 2], limbs[k * 2 + 1])
 		var aim := Vector2(float(s[16]), float(s[17]))
 		var half := deg_to_rad(Rules.NIAN_SWIPE_HALF_ARC_DEG)
 		var reach := Rules.NIAN_SWIPE_REACH
-		var steps := 16
-		for n in steps:
-			var d0 := aim.rotated(-half + 2.0 * half * float(n) / steps)
-			var d1 := aim.rotated(-half + 2.0 * half * float(n + 1) / steps)
-			var r := reach * (0.35 + 0.65 * near)
-			_tri([Vector3(base.x, 0.05, base.y), Vector3(base.x + d0.x * r, 0.05, base.y + d0.y * r),
-				Vector3(base.x + d1.x * r, 0.05, base.y + d1.y * r)], col)
-			var edge := Color(col, 0.85)
-			_quad(base + d0 * (reach - 0.2), base + d1 * (reach - 0.2), base + d1 * reach, base + d0 * reach, edge, 0.07)
+		if telling:
+			_ink_fan(base, aim, half, reach, Color(col, (0.35 + 0.35 * ease_near) * lit), 0.05)
+			_ink_fan(base, aim, half, reach * (0.12 + 0.88 * ease_near), Color(INK_HOT, (0.25 + 0.2 * pulse * near) * lit), 0.055)
+		else:
+			# The blow: three claw rakes swept across the arc, fading.
+			var fade := clampf(1.0 - act_time / maxf(Rules.NIAN_SWIPE_TIME, 0.05), 0.0, 1.0)
+			_ink_fan(base, aim, half, reach, Color(col, 0.3 * fade), 0.05)
+			var sweep := clampf(act_time / 0.12, 0.0, 1.0)
+			var ang := aim.angle()
+			for i in 3:
+				var r := reach * (0.55 + 0.17 * float(i))
+				_ink_ring(base, r - 0.16, r + 0.16, Color(INK_DARK, 0.9 * fade), 0.06, true,
+					ang - half * 0.9, ang - half * 0.9 + 2.0 * half * 0.9 * sweep)
 	if mv == NianBoss.Move.STOMP and k >= 0 and telling:
 		var foot := Vector2(limbs[k * 2], limbs[k * 2 + 1])
-		_band(foot, Rules.NIAN_RING_REACH - 0.25, Rules.NIAN_RING_REACH, Color(col, 0.4 + 0.5 * near), 0.07)
-		_band(foot, 0.0, Rules.NIAN_LIMB_RADIUS + near * 1.2, Color(col, 0.6), 0.075, 20)
+		var reach := Rules.NIAN_RING_REACH
+		_ink_disc(foot, reach, Color(col, (0.14 + 0.16 * ease_near) * lit), 0.05)
+		_ink_ring(foot, reach - 0.3, reach, Color(col, (0.55 + 0.4 * ease_near) * lit), 0.065)
+		# A ring closing in on the foot: when it gets there, the foot comes down.
+		var closing := lerpf(reach - 0.5, Rules.NIAN_LIMB_RADIUS + 0.2, ease_near)
+		_ink_ring(foot, closing - 0.18, closing + 0.18, Color(INK_HOT, (0.4 + 0.45 * near) * lit), 0.07)
+		_ink_disc(foot, Rules.NIAN_LIMB_RADIUS + near * 1.0, Color(INK_HOT, (0.4 + 0.3 * pulse) * lit), 0.075)
 	if mv == NianBoss.Move.HORN and (telling or act == NianBoss.Act.CHARGE):
 		var from := Vector2(float(s[18]), float(s[19]))
 		var end := Vector2(float(s[20]), float(s[21]))
 		var dir := (end - from).normalized() if end.distance_to(from) > 0.05 else Vector2(float(s[3]), float(s[4]))
 		var p0 := (centre if act == NianBoss.Act.CHARGE else from) - dir * Rules.NIAN_HALF_LENGTH
 		var p1 := end + dir * (Rules.NIAN_HEAD_FORWARD + Rules.NIAN_HEAD_RADIUS)
-		_strip(p0, p1, Rules.NIAN_HALF_WIDTH + 0.15, col, 0.05)
-		var fill := p0.lerp(p1, near)
-		_strip(p0, fill, Rules.NIAN_HALF_WIDTH * 0.5, Color(1.0, 0.8, 0.45, col.a), 0.06)
+		_ink_lane(p0, p1, Rules.NIAN_HALF_WIDTH + 0.15, Color(col, (0.55 + 0.35 * ease_near) * lit), 0.05)
+		if telling:
+			var fill := p0.lerp(p1, ease_near)
+			if fill.distance_to(p0) > 0.3:
+				_ink_lane(p0, fill, Rules.NIAN_HALF_WIDTH * 0.45, Color(INK_HOT, (0.5 + 0.25 * pulse * near) * lit), 0.06, true)
 	if mv == NianBoss.Move.DANCE and (telling or act == NianBoss.Act.DANCE):
 		var r := Rules.NIAN_DANCE_REACH
 		if telling:
-			_band(centre, r - 0.3, r, Color(col, 0.45 + 0.45 * near), 0.07)
-			_band(centre, 0.0, r * near, Color(col, 0.12), 0.05)
+			_ink_disc(centre, r * (0.15 + 0.85 * ease_near), Color(col, (0.2 + 0.15 * pulse * near) * lit), 0.05)
+			_ink_ring(centre, r - 0.32, r, Color(col, (0.55 + 0.4 * ease_near) * lit), 0.065)
 		else:
-			_band(centre, r - 0.5, r, Color(1.0, 0.6, 0.3, 0.55 + 0.2 * sin(_time * 25.0)), 0.07)
+			_ink_ring(centre, r - 0.45, r, Color(INK_HOT, 0.65 + 0.25 * sin(_time * 25.0)), 0.065)
+			# Swirls whirling round with it.
+			var spin := atan2(float(s[4]), float(s[3]))
+			for i in 3:
+				var a0 := spin + TAU * float(i) / 3.0
+				_ink_ring(centre, r * 0.62 - 0.14, r * 0.62 + 0.14, Color(INK_DARK, 0.6), 0.06, true, a0, a0 + 1.3)
 	var rings: PackedFloat32Array = s[22]
 	var ra: PackedFloat32Array = a[22]
 	var rb: PackedFloat32Array = b[22]
@@ -635,22 +1184,32 @@ func _draw_tells(a: Array, b: Array, t: float, s: Array, act: int, act_time: flo
 		var r := rings[i + 2]
 		if ra.size() == rb.size() and ra.size() > i + 2:
 			r = lerpf(ra[i + 2], rb[i + 2], t)
-		_band(Vector2(rings[i], rings[i + 1]), maxf(0.0, r - Rules.NIAN_RING_HALF), r + Rules.NIAN_RING_HALF, NIAN_RING_COL, 0.08)
+		var fade := 1.0 - 0.45 * clampf(r / Rules.NIAN_RING_REACH, 0.0, 1.0)
+		_ink_ring(Vector2(rings[i], rings[i + 1]), maxf(0.0, r - Rules.NIAN_RING_HALF), r + Rules.NIAN_RING_HALF,
+			Color(INK_DARK, 0.85 * fade), 0.08)
 	var lash: PackedFloat32Array = s[23]
 	if lash.size() >= 6 and (lash[4] > 0.0 or lash[5] > 0.0):
 		var p0 := Vector2(lash[0], lash[1])
 		var p1 := Vector2(lash[2], lash[3])
+		var length := p0.distance_to(p1)
+		var d := (p1 - p0) / maxf(length, 0.01)
+		var side := Vector2(-d.y, d.x)
 		if lash[4] > 0.0:
 			var k2 := clampf(1.0 - lash[4] / Rules.NIAN_LASH_WARN, 0.0, 1.0)
-			var length := p0.distance_to(p1)
-			var d := (p1 - p0) / maxf(length, 0.01)
-			var at := fmod(_time * 6.0, 1.4)
-			while at < length:
-				_strip(p0 + d * at, p0 + d * minf(at + 0.8, length), Rules.NIAN_LASH_HALF_WIDTH * (0.4 + 0.6 * k2),
-					Color(LASH_COL, 0.25 + 0.45 * k2), 0.065)
-				at += 1.4
+			# The lane it will whip down, washed in, and the loose cable snaking along it, pulling straight.
+			_ink_lane(p0, p1, Rules.NIAN_LASH_HALF_WIDTH, Color(LASH_COL, 0.1 + 0.3 * k2), 0.06)
+			var amp := Rules.NIAN_LASH_HALF_WIDTH * 0.9 * pow(1.0 - k2, 1.5)
+			var pts := PackedVector2Array()
+			var steps := maxi(8, ceili(length / 0.45))
+			for i in steps + 1:
+				var u := float(i) / steps
+				var wave := sin(u * length * 1.1 - _time * 9.0) * amp * sin(PI * u)
+				pts.append(p0.lerp(p1, u) + side * wave)
+			_ink_path(pts, 0.12 + 0.2 * k2, Color(LASH_COL, 0.45 + 0.5 * k2), 0.07, true)
 		else:
-			_strip(p0, p1, Rules.NIAN_LASH_HALF_WIDTH, Color(LASH_COL, 0.85), 0.07)
+			var fade := clampf(lash[5] / maxf(Rules.NIAN_LASH_SHOW, 0.05), 0.0, 1.0)
+			_ink_lane(p0, p1, Rules.NIAN_LASH_HALF_WIDTH, Color(LASH_COL, 0.35 * fade), 0.06)
+			_ink_lane(p0, p1, Rules.NIAN_LASH_HALF_WIDTH * 0.45, Color(0.85, 1.0, 0.9, 0.9 * fade), 0.07, true)
 
 
 # --- The shadow on the paper screen ------------------------------------------------------
@@ -708,7 +1267,7 @@ func _find_screen() -> Node3D:
 ## the move is picked, darkening as the strike nears and flushing red in the
 ## last beat; otherwise it mirrors the puppet. Profile figures, as shadow
 ## puppets are, facing the way it faces across the arena.
-func _update_shadow(s: Array, act: int, act_time: float, at: Vector2, facing: Vector2, _delta: float) -> void:
+func _update_shadow(s: Array, act: int, act_time: float, at: Vector2, facing: Vector2, delta: float) -> void:
 	var screen := _find_screen()
 	if screen == null or _shadow_im == null:
 		return
@@ -738,7 +1297,7 @@ func _update_shadow(s: Array, act: int, act_time: float, at: Vector2, facing: Ve
 		dark.a *= clampf(1.0 - (act_time - 1.0) / 3.0, 0.0, 1.0)
 	_shadow_im.clear_surfaces()
 	_shadow_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	_draw_figure(pose, Vector2(ox, 0.1 * u), u, _shadow_dir, dark, s[13] as PackedFloat32Array, size)
+	_draw_figure(pose, Vector2(ox, 0.1 * u), u, _shadow_dir, dark, s[13] as PackedFloat32Array, size, delta)
 	_shadow_im.surface_end()
 	_shadow_seen = true
 
@@ -751,26 +1310,30 @@ func _stri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
 
 ## A rotated rectangle: centre c, half size h, turned by ang.
 func _srect(c: Vector2, h: Vector2, ang: float, col: Color) -> void:
-	var x := Vector2.from_angle(ang) * h.x
-	var y := Vector2.from_angle(ang + PI * 0.5) * h.y
+	var x := Vector2.from_angle(ang) * (h.x + _grow)
+	var y := Vector2.from_angle(ang + PI * 0.5) * (h.y + _grow)
 	_stri(c - x - y, c + x - y, c + x + y, col)
 	_stri(c - x - y, c + x + y, c - x + y, col)
 
 
 func _sline(a: Vector2, b: Vector2, w: float, col: Color) -> void:
 	var d := (b - a)
-	_srect((a + b) * 0.5, Vector2(d.length() * 0.5 + w * 0.5, w * 0.5), d.angle(), col)
+	_srect((a + b) * 0.5, Vector2(d.length() * 0.5 + w * 0.5, w * 0.5), d.angle(), col)  # _srect adds _grow
 
 
 func _sdisc(c: Vector2, r: float, col: Color) -> void:
+	r += _grow
 	for i in 14:
 		_stri(c, c + Vector2.from_angle(TAU * i / 14.0) * r, c + Vector2.from_angle(TAU * (i + 1) / 14.0) * r, col)
 
 
 ## The Nian's profile in `pose`, standing at `base` (screen units), u metres
 ## to its unit, facing +x if dir > 0. Its strings run up to the top of the
-## screen from the limbs whose strings are on.
-func _draw_figure(pose: String, base: Vector2, u: float, dir: float, col: Color, hp: PackedFloat32Array, size: Vector2) -> void:
+## screen from the limbs whose strings are on. It eases into each pose (a
+## quick swing, never a pop), trembles as the blow is drawn, and is drawn twice:
+## a faint, bigger penumbra under the crisp figure, a lamp's soft edge.
+func _draw_figure(pose: String, base: Vector2, u: float, dir: float, col: Color, hp: PackedFloat32Array, size: Vector2,
+		delta := 0.0) -> void:
 	var tilt := 0.0       ## body pitch (rad, + nose up)
 	var lift := 0.0       ## body raised (units)
 	var head_drop := 0.0  ## head lowered (units)
@@ -808,8 +1371,34 @@ func _draw_figure(pose: String, base: Vector2, u: float, dir: float, col: Color,
 			tilt = -0.1
 			head_drop = 1.0
 			legs = [Vector2(1.5, -0.3), Vector2(1.2, -0.4), Vector2(-1.5, -0.3), Vector2(-1.2, -0.4)]
+	# Eased toward the pose it strikes.
+	var want := PackedFloat32Array([tilt, lift, head_drop])
+	for i in 4:
+		want.append_array(PackedFloat32Array([legs[i].x, legs[i].y]))
+	if _fig.size() != want.size() or delta <= 0.0:
+		_fig = want
+	else:
+		var k := 1.0 - exp(-16.0 * delta)
+		for i in _fig.size():
+			_fig[i] = lerpf(_fig[i], want[i], k)
+	tilt = _fig[0]
+	lift = _fig[1]
+	head_drop = _fig[2]
+	for i in 4:
+		legs[i] = Vector2(_fig[3 + i * 2], _fig[4 + i * 2])
+	base.x += (sin(_time * 57.0) + 0.5 * sin(_time * 83.0)) * 0.035 * u * _shiver
 	var f := func(p: Vector2) -> Vector2:
 		return base + Vector2(p.x * dir, p.y) * u
+	var shade := Color(col, col.a * 0.3)
+	for pass_i in 2:
+		_grow = 0.12 * u if pass_i == 0 else 0.0
+		_figure_body(f, tilt, lift, head_drop, legs, shade if pass_i == 0 else col, dir, u, hp, size, pass_i == 1)
+	_grow = 0.0
+
+
+## The figure's shapes (see _draw_figure); its strings only on the crisp pass.
+func _figure_body(f: Callable, tilt: float, lift: float, head_drop: float, legs: Array, col: Color, dir: float, u: float,
+		hp: PackedFloat32Array, size: Vector2, strings: bool) -> void:
 	var body_c := Vector2(0.0, 2.3 + lift)
 	var along := Vector2.from_angle(tilt)
 	var up := Vector2(-along.y, along.x)
@@ -839,6 +1428,8 @@ func _draw_figure(pose: String, base: Vector2, u: float, dir: float, col: Color,
 		_sdisc(f.call(foot), 0.26 * u, c)
 		feet.append(knee)
 	# The strings, up to the top of the paper.
+	if not strings:
+		return
 	var top := size.y - 0.05
 	var pts: Array[Vector2] = [f.call(feet[0]), f.call(feet[1]), f.call(feet[2]), f.call(feet[3]), f.call(head_c + up * 0.8)]
 	for k in NianBoss.STRINGS:

@@ -26,7 +26,7 @@ on a pivot node that the clips turn (object animation, not bones). The contract:
     <pivot>_mesh                 the meshes of each pivot (one per pivot, a surface per material)
 
 The string_* nodes are empties at the centre of a gold eyelet ring: the client draws
-the green cables from them up into the sky. Clips (24 fps, see CLIPS): Idle, Swipe_L,
+the green cables from them up into the sky. Clips (60 fps, see CLIPS): Idle, Swipe_L,
 Swipe_R, Stomp_L, Stomp_R, HornCharge, HornRun, Dance, Flinch, Cower, Rage,
 Collapse, and per limb (fl, fr, hl, hr, head) LimbCut_<limb> (the one-shot flop when its
 string is cut) and LimbLimp_<limb> (the looping dangle after). LimbCut_/LimbLimp_ key
@@ -50,7 +50,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent))
 import tiger_kit as K
 
-FPS = 24
+FPS = 60              # keyed every frame the game draws, so a snap's ease and overshoot show (24 lost them)
 HANG = 0.12            # how high its strings hold it in every clip: the paws dangle just off the floor
 
 
@@ -672,8 +672,9 @@ def lag_of(name):
 
 
 def snap_e(tau_s, span):
-    """A string yank: there in ~0.06 s, overshooting about 20 %, settled in ~0.25 s."""
-    return 1 - exp(-tau_s / .045) * cos(tau * tau_s / .17)
+    """A string yank: there in ~0.06 s, overshooting about 13 %, settled in ~0.3 s (a touch softer than
+    a pop, so the yank reads as travel, not a cut between poses)."""
+    return 1 - exp(-tau_s / .06) * cos(tau * tau_s / .24)
 
 
 def ease(kind, u, tau_s, span):
