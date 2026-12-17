@@ -22,7 +22,7 @@ Every track and pitched sound effect shares this, so the game sounds like one th
 - **Instruments:** plucked koto-like strings, bamboo flute, taiko and small drums, wood blocks, a bouncy bass. The sound effects add Chinese colours: guzheng and pipa (physically modelled plucks), dizi (bamboo flute with its buzzing membrane), Peking-opera gongs and cymbals, the bangu clapper drum and a muyu (wooden fish). The soundtrack and the victory jingles are played on these Chinese instruments (plus erhu, yangqin, xiao, ruan and sheng).
 - **In Chinese terms** the key's five notes are the F-gong pentatonic (gong F, shang G, jiao A, zhi C, yu D) played from yu, so "climbing the pentatonic" means D F G A C D…
 - **Modes:** the music keeps these five notes but centres each track on one of their five modes (gong F, shang G, jue or jiao A, zhi C, yu D), so every Arena has its own colour and the sound effects still fit. The main theme is in D yu like the effects.
-- **Tempos:** see the [Music](#music) table (74-140 BPM as Lyria played them; the Boss Rush music 144 BPM for the Giant Boar, 6/8 at dotted quarter 72 for the Giant Octopus (synthesised, see below), 160 BPM for the Giant AI).
+- **Tempos:** see the [Music](#music) table (74-140 BPM as Lyria played them; the Boss Rush music 144 BPM for the Giant Boar, 6/8 at dotted quarter 70.7 for the Giant Octopus, 160 BPM for the Giant AI).
 
 ## Music
 
@@ -83,7 +83,7 @@ All in `assets/audio/music/`, Ogg Vorbis 44.1 kHz stereo. **Loops** play the who
 
 Dojo's and Volcano Rim's loops come from their track's own song, starting a whole number of bars from the track's loop and lasting a whole number of its bars, so the two stay on one grid inside `AudioStreamSynchronized`. The others had no stretch that was both clearly more intense and loopable, so each is the main loop of a second song asked for with the brief made more intense (`fetch --sd`); it runs on its own tempo, and the 3 s crossfade carries the change. Hot Spring's second song asks for plain D minor instead of centring on C: five songs asked for with its own brief all came back far off D.
 
-Total: 29 files, 25.4 MB (with the Giant Octopus's two synthesised files, 1.9 MB).
+Total: 28 files, 25.2 MB.
 
 ### Boss Rush
 
@@ -105,7 +105,7 @@ The Giant Boar's Rage crossfades to `boss_boar_sd.ogg`, the main loop of a secon
 
 ### Master Eight-Iron, the Giant Octopus (Boss Rush)
 
-`boss_octopus.ogg` (the fight loop) and `boss_octopus_sd.ogg` (its Rage) predate ADR 0019: they were synthesised by `make_music.py` as a sea shanty for the chip-versus-band duo, G shang in 6/8 at dotted quarter = 72, 40 bars, 66.7 s each, the `_sd` file written as a layer on top of the loop. `MusicPlayer` now crossfades to the `_sd` loop instead of layering it, so in the Rage the layer plays on its own (drums and arp, no tune). To do: a pair from Lyria 3 Pro like the other tracks (`music-composer`), which also drops the last synthesised Boss music.
+`boss_octopus.ogg` is cut from one Lyria 3 Pro song, `boss_octopus_s6001` (the user's brief, 2026-12-16: a rollicking 6/8 sea shanty, more sea than golf, the squeezebox leading, a chiptune square answering; D minor pentatonic resting on G for a shang colour). The loop starts at 39.7 s and runs 36 of the cutter's four-beat bars (72 bars of 6/8) at 70.7 dotted quarters a minute, 122.3 s, match 0.83, -14 LUFS. By the user's budget there is one song and no second one for the Rage: the song had no stretch intense enough for a Rage loop, so the track plays on through the Rage and Sudden death, and the old synthesised `boss_octopus_sd.ogg` is gone. `make_music.py` still holds the old synthesised version (as it does the Boar's); don't render `boss_octopus` from it.
 
 ### Playback (`MusicPlayer`, `scripts/client/music_player.gd`)
 
