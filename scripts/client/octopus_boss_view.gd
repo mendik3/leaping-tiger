@@ -93,9 +93,10 @@ const GLITCH_COL := Color("33ff88")
 const CUE_DB := {"octopus_practice": -3.0, "octopus_clash": 2.0, "octopus_club_land": -4.0, "octopus_heave": -2.0,
 	"octopus_ink": -2.0, "octopus_regrip": -3.0, "octopus_crab_overboard": -2.0, "octopus_crab_delivered": -2.0, "octopus_tee_up": -3.0,
 	"octopus_fore": 1.0, "octopus_barrel_returned": 1.0, "octopus_barrel_smash": 1.0,
-	"octopus_barrel_overboard": -3.0, "octopus_ink_sizzle": -3.0, "octopus_grip": -2.0}
+	"octopus_barrel_overboard": -3.0, "octopus_ink_sizzle": -3.0, "octopus_grip": -2.0,
+	"octopus_chip_returned": 1.0, "octopus_chip_gone": -4.0}
 const CUE_PITCH := {"octopus_swing": 0.03, "octopus_club_land": 0.04, "octopus_tink": 0.03, "octopus_crab_out": 0.05, "octopus_barrel_hit": 0.04,
-	"octopus_ink_sizzle": 0.08, "octopus_grip": 0.05}
+	"octopus_ink_sizzle": 0.08, "octopus_grip": 0.05, "octopus_chip_hit": 0.04, "octopus_crab_nip": 0.06}
 ## How many capsules draw each tentacle of the code model.
 const SEGMENTS := 6
 ## The timing ring: it starts RING_FROM m out from the club's landing spot
