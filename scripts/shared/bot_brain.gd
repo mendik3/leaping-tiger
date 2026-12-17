@@ -896,7 +896,9 @@ func _on_pitch(spot: Vector2, me: Fighter) -> Vector2:
 
 ## Vanished in its Hair Clone: slip round to the far side of the opponent
 ## nearest the decoy, and reappear (so the decoy spins) as soon as that
-## opponent stands within the decoy's spin, or when it is in place behind them.
+## opponent stands within the decoy's spin, or when it is in place behind them;
+## or, with that opponent out of the spin but within the staff's reach,
+## reappear by Swing with the staff strike.
 func _while_hidden(me: Fighter, targets: Array, arena_radius: float, f: InputFrame) -> void:
 	var decoy := Vector2(me.vanish_at.x, me.vanish_at.z)
 	var best := INF
@@ -925,6 +927,8 @@ func _while_hidden(me: Fighter, targets: Array, arena_radius: float, f: InputFra
 	var early := me.state_time >= me.sig_value("min_time")
 	if early and (best < spin_reach or me2.distance_to(behind) < 0.5):
 		f.signature = true
+	elif early and me2.distance_to(target) < me.sig_value("staff_range") * 0.8:
+		f.swing = true  # out of the decoy's spin but in the staff's reach: reappear striking
 
 
 ## The Light archetype's Signatures, each used where it works best (for these

@@ -723,6 +723,35 @@ def monkey_clone_pop(rng: np.random.Generator) -> Stems:
     return {"voice": silence(total), "move": move}
 
 
+def monkey_staff(rng: np.random.Generator) -> Stems:
+    """The staff strike from the Hair Clone: the Monkey King's staff shoots out to
+    full length and snaps back. A wooden "tok" as it leaves the paw, a metallic
+    zing rising fast (a bar tone gliding D5 -> D6 with a 2.76x partial, over band
+    noise sweeping 1.2 -> 4 kHz), golden D6/A6 chimes at full length (the clone
+    spin's shimmer), a short hold, then a falling swish and a dry snap-back click.
+    No voice."""
+    total = 0.32
+    extend, hold_end = 0.09, 0.19                  # full length at 90 ms, snaps back from 190 ms
+    move = silence(total)
+    place(move, noise_burst(rng, 0.03, 900, 3200, 0.005), 0.0, 0.55)              # wooden tok off the paw
+    n = n_of(extend + 0.06)
+    f = curve([(0, NOTE["D5"]), (extend, NOTE["D6"]), (extend + 0.06, NOTE["D6"])], n, log=True)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    bar = np.sin(phase) + 0.45 * np.sin(2.76 * phase) + 0.18 * np.sin(5.40 * phase)
+    zing = bar * env([(0, 0), (0.004, 0.5), (extend, 1.0), (extend + 0.06, 0)], n)
+    place(move, zing, 0.0, 0.42)
+    place(move, whoosh(rng, extend + 0.03, [(0, 1200), (extend, 4000), (extend + 0.03, 3600)],
+                       [(0, 0), (extend * 0.8, 1.0), (extend + 0.03, 0)], q=3.5), 0.0, 1.1)
+    place(move, chime(NOTE["D6"], 0.22, 0.07), extend, 0.3)
+    place(move, chime(NOTE["A6"], 0.2, 0.06), extend + 0.025, 0.22)
+    back = 0.05
+    place(move, whoosh(rng, back, [(0, 4000), (back, 1500)], [(0, 0), (0.015, 1.0), (back, 0)], q=3.0),
+          hold_end, 0.7)
+    place(move, noise_burst(rng, 0.025, 2000, 6500, 0.004), hold_end + back, 1.3)  # snap-back click
+    place(move, noise_burst(rng, 0.03, 700, 2200, 0.006), hold_end + back, 0.7)   # its wooden body
+    return {"voice": silence(total), "move": move}
+
+
 def _swirl(rng: np.random.Generator, length: float, turns: float, lo: float, hi: float) -> np.ndarray:
     """Air whirled round: band noise whose centre sweeps up and down `turns`
     times, swelling and fading (a dancer's pirouette, a ribbon twirled)."""
@@ -1339,6 +1368,7 @@ for _a in ANIMALS:
     ANIMAL_SOUNDS[f"{_a}_ring_out"] = globals()[f"{_a}_ring_out"]
 ANIMAL_SOUNDS["monkey_clone_spin"] = monkey_clone_spin
 ANIMAL_SOUNDS["monkey_clone_pop"] = monkey_clone_pop
+ANIMAL_SOUNDS["monkey_staff"] = monkey_staff
 ANIMAL_SOUNDS["panda_bounce"] = panda_bounce
 ANIMAL_SOUNDS["bear_hook"] = bear_hook
 ANIMAL_SOUNDS["bear_slap"] = bear_slap

@@ -25,7 +25,7 @@ What a Signature has after its untouchable start-up, until its last strike lands
 _Avoid_: Super armor, hyper armor, poise, invincibility (the start-up is "untouchable")
 
 **Hair Clone**:
-The Monkey's Signature: like the Monkey King plucking a hair and blowing it into a double, it vanishes for a moment and leaves a decoy of itself where it stood. While vanished it cannot be touched and its opponents cannot see it; the decoy can be struck, and a strike pops it in a puff of smoke without hurting the Monkey. When the Monkey reappears (its time runs out, or its player presses the Signature again), a decoy still standing spins once, striking all round like a spin, and vanishes. Its spin is a Signature strike, so a Parry turns it back on the Monkey.
+The Monkey's Signature: like the Monkey King plucking a hair and blowing it into a double, it vanishes for a moment and leaves a decoy of itself where it stood. While vanished it cannot be touched and its opponents cannot see it; the decoy can be struck, and a strike pops it in a puff of smoke without hurting the Monkey. When the Monkey reappears (its time runs out, or its player presses the Signature again), a decoy still standing spins once, striking all round like a spin, and vanishes. The Monkey is not there to take a turn-back, so a Parry cannot turn the spin back (nor can a Lotus Dance); a Dodge still avoids it. Its player can also reappear by Swing: the Monkey's staff shoots out to full length in a long, narrow line along its aim, a Signature strike that a Parry turns back like any other (the decoy, if still standing, spins as well).
 _Avoid_: Shadow clone, illusion, invisibility (the move); in code the decoy is a "clone"
 
 **Power Chord**:

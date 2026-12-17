@@ -93,6 +93,9 @@ var cut_from: Vector3 = Vector3.ZERO
 ## the spot its decoy was left on. Set by its own step (so a predicting client
 ## has it too); not part of the snapshot. RoundSim keeps the decoy itself.
 var vanish_at: Vector3 = Vector3.ZERO
+## Hair Clone: it reappeared this tick by Swing, so its staff shoots out along
+## its facing (RoundSim._staff_strike). Only on that tick, with sig_impact.
+var staff_strike: bool = false
 ## Bounce Bounce Pounce (a "bounce" signature): the hop (0-based) whose landing
 ## strikes this tick, or -1. Output of step(), read by RoundSim.
 var bounce_landed: int = -1
@@ -292,6 +295,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	just_fell = false
 	sig_started = false
 	sig_impact = false
+	staff_strike = false
 	sig_pulse = 0
 	cutting = false
 	cut_started = false
@@ -361,7 +365,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				dodge_cooldown = Rules.DODGE_COOLDOWN * mod("dodge_cooldown")
 				_enter(State.NORMAL)
 		State.SIGNATURE:
-			if _signature_step(input, dt, arena_radius, hz, sig_pressed):
+			if _signature_step(input, dt, arena_radius, hz, sig_pressed, swing_pressed):
 				return
 		State.FLASH_CUT:
 			# Straight on, ignoring slopes and sand; a solid stops it dead.
@@ -686,7 +690,8 @@ func _start_signature(input: InputFrame) -> void:
 
 ## One tick of a running signature. Returns true when it already handled the
 ## edge (an airborne fighter is not over the arena or off it until it lands).
-func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, sig_pressed := false) -> bool:
+func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, sig_pressed := false,
+		swing_pressed := false) -> bool:
 	var t := sig_value("time")
 	match sig_kind():
 		"dash":
@@ -731,7 +736,8 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 		"clone":
 			# Vanished: walks freely (a little faster), then reappears when the
 			# time is up or the signature is pressed again; that is the tick the
-			# decoy spins (sig_impact, RoundSim).
+			# decoy spins (sig_impact, RoundSim). Swing reappears too, striking
+			# with the staff (staff_strike).
 			if input.aim.length_squared() > 0.0001:
 				facing = input.aim.normalized()
 			var speed := stat("speed") * sig_value("speed_mult", 1.0) * hz.move_mult(pos)
@@ -740,9 +746,16 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 			pos.x += (mv.x * speed + drift.x) * dt
 			pos.z += (mv.y * speed + drift.y) * dt
 			pos = hz.resolve_solid(pos, stat("radius"))
-			if state_time >= t - 0.0001 or (sig_pressed and state_time >= sig_value("min_time") - 0.0001):
+			var ready := state_time >= sig_value("min_time") - 0.0001
+			if state_time >= t - 0.0001 or (sig_pressed and ready):
 				sig_impact = true
 				end_signature()
+			elif swing_pressed and ready:
+				# Swing reappears with the staff strike, then a swing's recovery.
+				sig_impact = true
+				staff_strike = true
+				vel = Vector3.ZERO
+				_enter(State.SWING)
 		"bounce":
 			return _bounce_step(input, dt, arena_radius, hz)
 		"dance":

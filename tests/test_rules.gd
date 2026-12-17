@@ -88,7 +88,10 @@ func _init() -> void:
 		test_sig_monkey_decoy_pops_without_hurting_the_monkey,
 		test_sig_monkey_decoy_spins_on_reappear,
 		test_sig_monkey_decoy_spins_when_time_is_up,
-		test_sig_monkey_decoy_spin_is_parried,
+		test_sig_monkey_decoy_spin_goes_through_a_parry,
+		test_sig_monkey_staff_strike_on_swing,
+		test_sig_monkey_staff_strike_is_parried,
+		test_sig_monkey_spin_and_staff_strike_once,
 		test_sig_monkey_decoy_spares_teammates,
 		test_sig_monkey_hidden_from_opponents_in_snapshot,
 		test_sig_monkey_room_snapshot_hides_it,
@@ -1628,18 +1631,87 @@ func test_sig_monkey_decoy_spins_when_time_is_up() -> void:
 	done()
 
 
-func test_sig_monkey_decoy_spin_is_parried() -> void:
-	print("signature: a parry catches the decoy's spin and turns it back on the monkey")
+func test_sig_monkey_decoy_spin_goes_through_a_parry() -> void:
+	print("signature: the decoy's spin cannot be parried: it strikes the parrier, the monkey stays put")
 	var sim := duel("monkey", "panda", Vector3.ZERO, Vector3(0, 0, -1.8))
 	var m := vanish(sim)
 	var p: Fighter = sim.fighters[2]
 	run(sim, min_ticks(), Vector2(1, 0))
 	sim.step({1: frame(Vector2(1, 0)), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
+	check(p.is_parrying(), "the panda is parrying")
 	sim.step({1: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true), 2: frame()})
+	check(not has_event(sim, "parry"), "no parry")
+	check(p.state == Fighter.State.KNOCKBACK and p.vel.z < 0.0, "the parrying panda is struck away from the decoy")
+	check(m.state == Fighter.State.NORMAL, "the monkey is not thrown back")
+	var crane := duel("monkey", "crane", Vector3.ZERO, Vector3(0, 0, -1.8))
+	var cm := vanish(crane)
+	run(crane, min_ticks(), Vector2(1, 0))
+	crane.step({1: frame(Vector2(1, 0)), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true)})
+	for i in int(Rules.sig_iframes("crane") * Rules.TICK_RATE) + 1:
+		crane.step({1: frame(), 2: frame()})
+	check((crane.fighters[2] as Fighter).is_dancing(), "the crane is dancing")
+	crane.step({1: frame(Vector2.ZERO, Vector2.ZERO, false, false, false, true), 2: frame()})
+	check(not has_event(crane, "lotus") and cm.state == Fighter.State.NORMAL, "a Lotus Dance does not fling the monkey either")
+	done()
+
+
+func test_sig_monkey_staff_strike_on_swing() -> void:
+	print("signature: Swing while vanished reappears with a long, narrow staff strike along the aim")
+	var sim := brawl(["monkey", "tiger", "tiger", "tiger"],
+		[Vector3.ZERO, Vector3(-8, 0, 0), Vector3(-8, 0, 2), Vector3(-8, 0, -2)])
+	var m := vanish(sim)
+	sim.step({1: frame(Vector2.ZERO, Vector2(1, 0), true)})
+	check(m.is_hidden(), "a swing before min_time does nothing")
+	run(sim, min_ticks())
+	# Far from the decoy (out of its spin): one in the staff's line, one beside it, one past its tip.
+	m.pos = Vector3(0, 0, 6)
+	var line: Fighter = sim.fighters[2]
+	var beside: Fighter = sim.fighters[3]
+	var past: Fighter = sim.fighters[4]
+	var s := Rules.signature("monkey")
+	line.pos = Vector3(float(s["staff_range"]) - 0.3, 0, 6)
+	beside.pos = Vector3(1.5, 0, 6 + float(s["staff_width"]) + line.stat("radius") + 0.3)
+	past.pos = Vector3(float(s["staff_range"]) + line.stat("radius") + 0.5, 0, 6)
+	sim.step({1: frame(Vector2.ZERO, Vector2(1, 0), false)})
+	sim.step({1: frame(Vector2.ZERO, Vector2(1, 0), true)})
+	check(not m.is_hidden() and m.state == Fighter.State.SWING, "it reappears, recovering as from a swing")
+	check(m.pos.distance_to(Vector3(0, 0, 6)) < 0.01, "where it walked to")
+	check(line.state == Fighter.State.KNOCKBACK and line.vel.x > 0.0, "the fighter at the staff's tip is struck along it")
+	check(beside.state == Fighter.State.NORMAL and past.state == Fighter.State.NORMAL, "beside the staff and past its tip: untouched")
+	var hits := hits_by(sim, 1)
+	check(hits.size() == 1 and bool((hits[0] as Dictionary)["sig"]), "one Signature strike")
+	check(not sim.clones.has(1), "the decoy is gone (it spun, striking nobody)")
+	run(sim, int(Rules.SWING_RECOVERY * Rules.TICK_RATE) + 1)
+	check(m.state == Fighter.State.NORMAL, "then it can act again")
+	done()
+
+
+func test_sig_monkey_spin_and_staff_strike_once() -> void:
+	print("signature: a fighter both in the decoy's spin and the staff's lane is struck once")
+	var sim := duel("monkey", "tiger", Vector3.ZERO, Vector3(0, 0, -1.5))
+	var m := vanish(sim)
+	run(sim, min_ticks())
+	m.pos = Vector3(2.5, 0, -1.5)
+	sim.step({1: frame(Vector2.ZERO, Vector2(-1, 0)), 2: frame()})
+	sim.step({1: frame(Vector2.ZERO, Vector2(-1, 0), true), 2: frame()})
+	check(hits_by(sim, 1).size() == 1, "one hit, not two (%d)" % hits_by(sim, 1).size())
+	check((sim.fighters[2] as Fighter).state == Fighter.State.KNOCKBACK, "and it is struck")
+	done()
+
+
+func test_sig_monkey_staff_strike_is_parried() -> void:
+	print("signature: a parry turns the staff strike back on the monkey")
+	var sim := duel("monkey", "panda", Vector3.ZERO, Vector3(-8, 0, 0))
+	var m := vanish(sim)
+	run(sim, min_ticks())
+	m.pos = Vector3(0, 0, 6)
+	var p: Fighter = sim.fighters[2]
+	p.pos = Vector3(3.0, 0, 6)
+	sim.step({1: frame(Vector2.ZERO, Vector2(1, 0)), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
+	sim.step({1: frame(Vector2.ZERO, Vector2(1, 0), true), 2: frame()})
 	check(has_event(sim, "parry"), "a parry event is reported")
-	check(p.balance == Rules.BALANCE_MAX and p.state != Fighter.State.KNOCKBACK, "the parrying panda is untouched")
-	check(m.state == Fighter.State.KNOCKBACK, "the monkey is thrown back")
-	check(not shoved_ids(sim).has(2), "a parried spin sends no swirl")
+	check(p.state != Fighter.State.KNOCKBACK and p.balance == Rules.BALANCE_MAX, "the parrying panda is untouched")
+	check(m.state == Fighter.State.KNOCKBACK and m.vel.x < 0.0, "the monkey is thrown back the way it struck from")
 	done()
 
 

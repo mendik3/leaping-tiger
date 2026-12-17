@@ -1205,6 +1205,13 @@ func _signature_fx(ev: Dictionary) -> void:
 			# A Hair Clone's decoy spins as its fighter reappears.
 			_hair_clone.spin(int(ev["id"]))
 			_sfx.play("monkey_clone_spin" if _sfx.has("monkey_clone_spin") else "swing_release", 0.0)
+		"staff":
+			# It reappeared striking: its own staff is the one SigFx shoots out, so
+			# the one in its hands hides while that is out.
+			var view: Node3D = _views.get(int(ev["id"]))
+			if view != null:
+				view.set_meta("staff_until", LookTime.now() + SigFx.STAFF_LIFE)
+			_sfx.play("monkey_staff" if _sfx.has("monkey_staff") else "swing_release", 0.0, _rng.randf_range(0.97, 1.03))
 		"bounce":
 			# Bounce Bounce Pounce: a springy boing on each landing, higher each time.
 			_sfx.play("tiger_bounce" if _sfx.has("tiger_bounce") else "impact_thud", -2.0, 1.0 + 0.12 * float(ev.get("n", 0)))
@@ -2537,7 +2544,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		angle = 0.0
 		tilt = 1.1 if state_time <= parry_window else -0.9
 	var club: Node3D = view.get_node("Club")
-	club.visible = true
+	club.visible = not (state == Fighter.State.SWING and now < float(view.get_meta("staff_until", -1.0)))
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
 	club.position = Vector3(0, float(view.get_meta("club_y")) * squash.y, 0)
 

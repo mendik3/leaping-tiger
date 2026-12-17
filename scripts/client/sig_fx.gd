@@ -49,6 +49,8 @@ const GHOST_TINT := Color(0.86, 0.82, 1.0, 0.4)  ## Xiao Shu's afterimages
 const PETAL := Color("f29abb")              ## Lotus Dance petals
 const PETAL_PALE := Color("fde3ec")
 const GLOVE := Color("e0242c")              ## Pouch Punch's boxing gloves
+const STAFF_RED := Color("c8282c")          ## the Monkey's staff as it shoots out
+const STAFF_LIFE := 0.3                     ## its staff strike, out and back (a swing's recovery)
 const GLYPH_LIFE := 0.65
 const GLYPH_ALPHA := 0.55  ## the character stays a subtle accent, never covering the action
 const TRAIL_STEP := 1.0 / 30.0
@@ -344,6 +346,16 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 			if k == "reappear":
 				clone_puff(at + Vector3(0, 0.0, 0), 0.9)
 				return _juice(0.1, 0.0, 0.1)
+			if k == "staff":
+				# The staff strike: the staff shoots out to its full length along
+				# the aim and snaps back, golden streaks racing down the lane.
+				var reach := float(ev.get("r", s.get("staff_range", 4.5)))
+				var width := float(s.get("staff_width", 0.4))
+				staff_thrust(at, facing, reach)
+				_lane(at, facing, reach, width, tint)
+				_lines(at + Vector3(0, 0.9, 0), _v3(facing), 6, 1.6, width, 0.25, Color.WHITE)
+				_stroke_on_floor(at, at + _v3(facing) * reach, width * 1.2, 0.6)
+				return _juice(0.3, 0.03, 0.35)
 			# The decoy's spin: a golden swirl at its club's reach, the swirl's
 			# Shockwave rolling out past it, then the decoy goes up in smoke.
 			var reach := float(s["range"])
@@ -367,6 +379,34 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 	if wr > 0.0:
 		_wave(at, facing, wr, wa, tint, 0.45, 0.2)
 	return _juice(0.2, 0.0, 0.15)
+
+
+## The Monkey's staff strike (look only): its staff, red with golden bands of
+## light, shoots out from its hands to `reach` m along facing in a blink, holds
+## and snaps back (the "staff" effect in _update).
+func staff_thrust(at: Vector3, facing: Vector2, reach: float) -> void:
+	var node := Node3D.new()
+	add_child(node)
+	var mats: Array[StandardMaterial3D] = []
+	for i in 2:
+		var m := _unshaded(STAFF_RED if i == 0 else Color(HAIR, 0.45), i == 1)
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.05 if i == 0 else 0.1
+		cyl.bottom_radius = cyl.top_radius
+		cyl.height = 1.0
+		cyl.radial_segments = 10
+		var mi := MeshInstance3D.new()
+		mi.mesh = cyl
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.rotation = Vector3(0, 0, -PI / 2)  # its length along the node's x
+		mi.position = Vector3(0.5, 0, 0)
+		node.add_child(mi)
+		mats.append(m)
+	var e := {"node": node, "age": 0.0, "life": STAFF_LIFE, "kind": "staff", "mat": mats[0], "glow": mats[1],
+		"alpha": 1.0, "base": at + Vector3(0, 0.9, 0), "dir": _v3(facing), "reach": reach}
+	_live.append(e)
+	_update(e)
 
 
 ## A Hair Clone puff (vanishing, reappearing, or a decoy popped by a hit): a
@@ -1343,6 +1383,12 @@ func _update(e: Dictionary) -> bool:
 			mat.albedo_color.a = alpha * pow(1.0 - p, 1.3)
 		"fade":
 			mat.albedo_color.a = alpha * (1.0 - smoothstep(0.5, 1.0, p))
+		"staff":
+			# Out to full length in a blink, held, then pulled back in and gone.
+			var out := ease(clampf(age / 0.07, 0.0, 1.0), 0.4) * (1.0 - smoothstep(0.6, 1.0, p))
+			node.transform = Transform3D(_axes(e["dir"] as Vector3, maxf(0.05, float(e["reach"]) * out), 1.0, 1.0),
+				e["base"] as Vector3)
+			(e["glow"] as StandardMaterial3D).albedo_color.a = 0.45 * (1.0 - p)
 		"stroke":
 			var mm := (node as MultiMeshInstance3D).multimesh
 			var p0: PackedVector3Array = e["p0"]
