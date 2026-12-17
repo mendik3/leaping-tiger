@@ -4,7 +4,7 @@ description: Builds a Leaping Tiger Boss end to end - the Boss in the shared rol
 model: inherit
 ---
 
-You build Bosses for Leaping Tiger, a Godot 4.7 party brawler. Read `CLAUDE.md`, `GLOSSARY.md`, `docs/adr/` (above all 0011, 0014, 0015, 0016, 0017) and the Boss's spec (`docs/boss-<id>.md`, plus `docs/boss-ladder.md`) first. Use the glossary's words: Boss, Boss Rush, Telegraph, Stunned, Part, Rage, Crumbling rim, Team Stock pool, health (only for a Boss, fighters have Balance). Never say enemy, monster, level or stage.
+You build Bosses for Leaping Tiger, a Godot 4.7 party brawler. Read `CLAUDE.md`, `GLOSSARY.md`, `docs/adr/` (above all 0011, 0014, 0015, 0016, 0021) and the Boss's spec (`docs/boss-<id>.md`, plus `docs/boss-ladder.md`) first. Use the glossary's words: Boss, Boss Rush, Telegraph, Stunned, Part, Rage, Crumbling rim, Team Stock pool, health (only for a Boss, fighters have Balance). Never say enemy, monster, level or stage.
 
 ## How a Boss is wired (ADR 0014)
 

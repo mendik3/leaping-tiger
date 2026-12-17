@@ -62,6 +62,8 @@ const SEED := 20261204
 ## platform's underside; lacquer, gold and tile the pagodas; leaf the falling
 ## leaves; glow underlights the mist (black for none). depths: false hides
 ## the valley (an arena that sits on its own water), keeping sky and leaves.
+## fog_begin, fog_end and fog_density (optional) change the distance fog for
+## an arena that draws its own haze.
 const DEFAULT_PALETTE := {
 	"sky_top": Color("3f7f7a"),
 	"sky_horizon": Color("f2c48a"),
@@ -85,6 +87,11 @@ const DEFAULT_PALETTE := {
 	"glow": Color(0, 0, 0),
 	"depths": true,
 }
+
+## The distance fog every arena starts from (palette fog_begin, fog_end, fog_density).
+const FOG_BEGIN := 32.0
+const FOG_END := 210.0
+const FOG_DENSITY := 0.85
 
 ## Value noise and fbm shared by the shaders below.
 ## The horizon ring of painted ridges: radius and height range.
@@ -393,10 +400,10 @@ func setup(env: Environment, platform: Node3D = null) -> void:
 	# fighters stay crisp; height fog fills the valley below the platform.
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 32.0
-	env.fog_depth_end = 210.0
+	env.fog_depth_begin = FOG_BEGIN
+	env.fog_depth_end = FOG_END
 	env.fog_depth_curve = 1.0
-	env.fog_density = 0.85
+	env.fog_density = FOG_DENSITY
 	env.fog_sky_affect = 0.35
 	env.fog_height = -6.0
 	env.fog_height_density = 0.013
@@ -1084,6 +1091,9 @@ func _apply_palette() -> void:
 	_sky_mat.ground_horizon_color = haze
 	_sky_mat.ground_bottom_color = colour("deep")
 	_env.fog_light_color = haze
+	_env.fog_depth_begin = float(palette.get("fog_begin", FOG_BEGIN))
+	_env.fog_depth_end = float(palette.get("fog_end", FOG_END))
+	_env.fog_density = float(palette.get("fog_density", FOG_DENSITY))
 	_floor_mat.set_shader_parameter("light_col", colour("floor"))
 	_floor_mat.set_shader_parameter("shade_col", colour("floor_shade"))
 	_floor_mat.set_shader_parameter("energy", float(palette.get("floor_energy", 1.0)))

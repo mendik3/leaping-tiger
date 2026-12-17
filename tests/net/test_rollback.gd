@@ -163,6 +163,8 @@ func test_determinism_boss_rush() -> void:
 	var ai_patterns := 0
 	var ai_parries := 0
 	var ai_shots_mid_save := 0
+	var octo_swings := 0
+	var octo_heaves := 0
 	var runs := 0
 	for boss_id: String in Rules.BOSS_ORDER:
 		# Saved mid-fight: past the Giant AI's opening speech, with shots in flight.
@@ -206,6 +208,10 @@ func test_determinism_boss_rush() -> void:
 							ai_patterns += 1
 						"ai_parry":
 							ai_parries += 1
+						"octopus_swing":
+							octo_swings += 1
+						"octopus_heave_pull":
+							octo_heaves += 1
 			var c := SimState.restore(saved) as MatchSim
 			for i in replay.size():
 				c.step(frames_of(replay[i]))
@@ -214,9 +220,235 @@ func test_determinism_boss_rush() -> void:
 	t.check(differ == 0, "%d ticks in %d Boss Rushes, checksums never differ (%d did)" % [ticks, runs, differ])
 	t.check(restored_ok, "a Boss Rush restored from its saved bytes carries on exactly like the original")
 	t.check(charges > 0 and boss_hits > 0, "the boss charged (%d) and was struck (%d)" % [charges, boss_hits])
+	t.check(octo_swings > 0 and octo_heaves > 0,
+		"the Giant Octopus swung its clubs (%d) and heaved the deck (%d)" % [octo_swings, octo_heaves])
 	t.check(ai_patterns > 0 and ai_parries > 0 and ai_shots_mid_save > 0,
 		"the Giant AI fired Patterns (%d), shots were Parried (%d), and it was saved with %d shots and sweeps out" % [
 			ai_patterns, ai_parries, ai_shots_mid_save])
+	t.done()
+
+
+## The Drifting Junk (JunkDeck), the octopus's arena: a Boss Rush on it with
+## bots, the deck heaved toward a different grip spot every few seconds (by
+## hand on every simulation alike, on top of the octopus's own Heaves, so the
+## deck is sure to be tilted at the save),
+## stays in step on two simulations, and a save taken mid-heave and restored
+## from its bytes carries on the same. The cargo crates are loosed early (at
+## JUNK_LOOSE_AT, as the octopus's back nine would), so they are sliding
+## and shoving at the save too.
+const JUNK_LOOSE_AT := 30 * int(Rules.COUNTDOWN + 2.0)
+
+
+func test_determinism_junk_deck() -> void:
+	print("rollback: the Drifting Junk's deck tilt, slide and crates are the same on every peer and restore mid-heave")
+	var animals := ["panda", "rabbit", "duck", "rhino"]
+	var entries: Array = []
+	for k in 4:
+		entries.append({"id": k + 1, "animal": animals[k]})
+	var sims: Array[MatchSim] = []
+	for n in 2:
+		var m := MatchSim.new()
+		m.setup(entries, "", false, false, 77, false, 3, false, false, "octopus")
+		# The octopus must not fall before the save: the test is about the deck.
+		m.sim.boss.max_health = 1.0e9
+		m.sim.boss.health = 1.0e9
+		sims.append(m)
+	var a := sims[0]
+	var brains := brains_for(a, 9)
+	var save_at := 30 * int(Rules.COUNTDOWN + 6.0) + 5  # 25 ticks into a heave by hand (i % 150 == 100)
+	var saved: Array = []
+	var after_save: Array[int] = []
+	var replay: Array[Dictionary] = []
+	var differ := 0
+	var peak := 0.0
+	var tilted_at_save := 0.0
+	var sliding_at_save := 0.0
+	var crate_events := 0
+	for i in save_at + 600:
+		if a.finished:
+			break
+		var inp := bot_inputs(a, brains)
+		if i == save_at:
+			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			tilted_at_save = (a.sim.hazard as JunkDeck).tilt_amount()
+			for v: Vector2 in (a.sim.hazard as JunkDeck).crate_vel:
+				sliding_at_save = maxf(sliding_at_save, v.length())
+		for m: MatchSim in sims:
+			_heave_on_schedule(m, i)
+			m.step(frames_of(inp))
+		if sum_of(a) != sum_of(sims[1]):
+			differ += 1
+		for ev: Dictionary in a.sim.events:
+			crate_events += 1 if String(ev["t"]).begins_with("junk_crate") else 0
+		peak = maxf(peak, (a.sim.hazard as JunkDeck).tilt_amount())
+		if i >= save_at and i < save_at + 200:
+			replay.append(inp)
+			after_save.append(sum_of(a))
+	var restored_ok := true
+	var c := SimState.restore(saved) as MatchSim
+	for i in replay.size():
+		_heave_on_schedule(c, save_at + i)
+		c.step(frames_of(replay[i]))
+		if sum_of(c) != after_save[i]:
+			restored_ok = false
+	t.check(a.sim.hazard is JunkDeck and peak > 0.5, "the deck really tilted (peak %.2f)" % peak)
+	t.check(differ == 0, "checksums never differ (%d did)" % differ)
+	t.check(tilted_at_save > 0.0 and restored_ok,
+		"restored mid-heave (tilt %.2f) it carries on exactly like the original" % tilted_at_save)
+	t.check(sliding_at_save > 0.1 and crate_events > 0,
+		"the cargo crates were sliding at the save (%.2f m/s) and thudded or shoved (%d events)" % [sliding_at_save, crate_events])
+	t.done()
+
+
+## The Giant Octopus's round-two state (docs/boss-octopus.md): tentacles
+## travelling along the rail, caddy crabs and barrels in their fixed pools,
+## the back nine's tee shots, the Ink squirt and its draining puddle, and its
+## Taunts (a second RNG), its chip shots, grabs, bare lashes and waves stay
+## in step on two simulations fed the same bot
+## inputs, and a save taken in the back nine and restored from its bytes
+## carries on the same.
+func test_determinism_octopus_back_nine() -> void:
+	print("rollback: the octopus's crabs, barrels, travelling tentacles, ink and Taunts are the same on every peer")
+	var animals := ["tiger", "panda", "crane", "rabbit"]
+	var differ := 0
+	var restored_ok := true
+	var counts := {}
+	var live_at_save := 0
+	for run in 2:
+		var entries: Array = []
+		for k in 4:
+			entries.append({"id": k + 1, "animal": animals[(run + k) % animals.size()]})
+		var sims: Array[MatchSim] = []
+		for n in 2:
+			var m := MatchSim.new()
+			m.setup(entries, "", false, false, 500 + run, false, 3, false, false, "octopus")
+			# Just above its back nine, so it comes early.
+			m.sim.boss.health = m.sim.boss.max_health * (Rules.OCTOPUS_BACK_NINE_AT + 0.03)
+			sims.append(m)
+		var a := sims[0]
+		var brains := brains_for(a, 70 + run)
+		var save_at := 30 * int(Rules.COUNTDOWN + 40.0)
+		var saved: Array = []
+		var after_save: Array[int] = []
+		var replay: Array[Dictionary] = []
+		for i in save_at + 400:
+			if a.finished:
+				break
+			var inp := bot_inputs(a, brains)
+			if i == save_at:
+				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+				var o := a.sim.boss as OctopusBoss
+				live_at_save += o._crabs_out() + Rules.OCTOPUS_BARREL_MAX - o._barrels_free() + o.ink.size()
+				for ci in Rules.OCTOPUS_CHIP_MAX:
+					live_at_save += 1 if o.chip_state[ci] != OctopusBoss.Chip.FREE else 0
+			for m: MatchSim in sims:
+				m.step(frames_of(inp))
+			if sum_of(a) != sum_of(sims[1]):
+				differ += 1
+			for ev: Dictionary in a.events:
+				var t := String(ev["t"])
+				if t in ["octopus_crab_out", "octopus_fore", "octopus_ink_hit", "octopus_taunt", "octopus_back_nine",
+						"octopus_clash", "octopus_chip", "octopus_sweep_windup", "octopus_slam_windup", "octopus_grab_windup",
+						"octopus_grab", "octopus_wave", "octopus_crab_nip"]:
+					counts[t] = int(counts.get(t, 0)) + 1
+			if i >= save_at and i < save_at + 200:
+				replay.append(inp)
+				after_save.append(sum_of(a))
+		if saved.is_empty():
+			continue
+		var c := SimState.restore(saved) as MatchSim
+		for i in replay.size():
+			c.step(frames_of(replay[i]))
+			if sum_of(c) != after_save[i]:
+				restored_ok = false
+	t.check(differ == 0, "checksums never differ (%d did)" % differ)
+	t.check(restored_ok, "restored in the back nine (with %d crabs, barrels and puddles live) it carries on the same" % live_at_save)
+	t.check(int(counts.get("octopus_back_nine", 0)) > 0 and int(counts.get("octopus_fore", 0)) > 0
+		and int(counts.get("octopus_crab_out", 0)) > 0 and int(counts.get("octopus_taunt", 0)) > 0,
+		"its back nine came, with tee shots, crabs and Taunts (%s)" % str(counts))
+	t.check(int(counts.get("octopus_chip", 0)) > 0 and int(counts.get("octopus_grab_windup", 0)) > 0
+		and int(counts.get("octopus_sweep_windup", 0)) + int(counts.get("octopus_slam_windup", 0)) > 0,
+		"and its busier moves: chip shots, grabs, bare sweeps and slams (waves %d, nips %d)" % [
+			int(counts.get("octopus_wave", 0)), int(counts.get("octopus_crab_nip", 0))])
+	t.done()
+
+
+func _heave_on_schedule(m: MatchSim, i: int) -> void:
+	var deck := m.sim.hazard as JunkDeck
+	if deck != null and i == JUNK_LOOSE_AT:
+		deck.loose_crates()  # as the octopus does at its back nine
+	if deck != null and i % 150 == 100:
+		deck.heave(JunkDeck.grip_dir((i / 150) % JunkDeck.grip_count()), 1.0)
+
+
+## Boss Rush's ladder (ADR 0021): the rung change happens inside the
+## simulation (MatchSim carries the team Stock pool, the between-rungs screen
+## and its votes, then the next Boss's Round), so it must be as deterministic
+## as a Round. From every rung but the last: two simulations fed the same bot
+## inputs stay in step across the seam, and a state saved just after the rung
+## is won (the pool carried, the screen to come), restored from its bytes,
+## climbs onto the next Boss exactly like the original.
+func test_determinism_boss_ladder() -> void:
+	print("rollback: the Boss Rush ladder stays in step across a rung change, and restores across the seam")
+	var animals: Array = Rules.ANIMALS.keys()
+	var differ := 0
+	var restored_ok := true
+	var climbed := 0
+	var ticks := 0
+	var runs := 0
+	for start: int in range(0, Rules.BOSS_ORDER.size() - 1):
+		var entries: Array = []
+		for k in 4:
+			entries.append({"id": k + 1, "animal": animals[(start * 4 + k) % animals.size()]})
+		var a := MatchSim.new()
+		a.setup(entries, "", false, false, 500 + start, false, 3, false, false, Rules.BOSS_LADDER, start)
+		var b := MatchSim.new()
+		b.setup(entries, "", false, false, 500 + start, false, 3, false, false, Rules.BOSS_LADDER, start)
+		var brains := brains_for(a, 60 + start)
+		var saved: Array = []
+		var replay: Array[Dictionary] = []
+		var after_save: Array[int] = []
+		var weak_at := 400 if Rules.BOSS_ORDER[start] != "ai" else 30 * (int(Rules.ai_speech_time() + Rules.COUNTDOWN) + 6)
+		var save_at := -1
+		var on_next := -1
+		runs += 1
+		for i in 4000:
+			if a.finished or (on_next >= 0 and i >= on_next + 200 and save_at >= 0 and replay.size() >= 600):
+				break
+			if i == weak_at:
+				# The same nudge on both: the Boss is one strike from Defeat, so
+				# the rung is won by the bots' own next hit.
+				for m: MatchSim in [a, b]:
+					m.sim.boss.health = minf(m.sim.boss.health, 0.001)
+			var inp := bot_inputs(a, brains)
+			if save_at < 0 and a.sim.phase == RoundSim.Phase.OVER and a.round_number == 1 and a.boss_result == "":
+				save_at = i
+				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			a.step(frames_of(inp))
+			b.step(frames_of(inp))
+			ticks += 1
+			if sum_of(a) != sum_of(b):
+				differ += 1
+			if save_at >= 0 and replay.size() < 600:
+				replay.append(inp)
+				after_save.append(sum_of(a))
+			if on_next < 0 and a.round_number == 2:
+				on_next = i
+				if a.boss_id == Rules.BOSS_ORDER[start + 1] and a.sim.team_stocks == a.team_pool:
+					climbed += 1
+		if saved.is_empty():
+			restored_ok = false
+			continue
+		var c := SimState.restore(saved) as MatchSim
+		for i in replay.size():
+			c.step(frames_of(replay[i]))
+			if sum_of(c) != after_save[i]:
+				restored_ok = false
+		if c.round_number != 2 or c.boss_id != Rules.BOSS_ORDER[start + 1]:
+			restored_ok = false
+	t.check(differ == 0, "%d ticks on %d ladder runs, checksums never differ (%d did)" % [ticks, runs, differ])
+	t.check(climbed == runs, "every run climbed to the next rung with the pool carried (%d of %d)" % [climbed, runs])
+	t.check(restored_ok, "a ladder saved between rungs and restored from its bytes climbs on exactly like the original")
 	t.done()
 
 

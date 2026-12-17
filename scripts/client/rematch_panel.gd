@@ -128,10 +128,12 @@ func show_room(room: Dictionary, my_id: int, colors: Dictionary) -> void:
 		else:
 			_winner.text = "%s tie with %d holes won" % [" & ".join(names), int(totals.get(winner, 0))]
 	elif boss:
-		# Boss Rush: the whole team wins or loses together (one Round).
-		var title := String(Rules.boss(Rules.boss_of_mode(Rules.MODE_BOSS_RUSH,
-			String(room.get("boss", "")))).get("short", "the Boss"))
-		_winner.text = ("The %s is defeated!" % title) if winner != -1 else ("The %s wins. Try again!" % title)
+		# Boss Rush: the whole team wins or loses together, on the Boss it got to.
+		var title := String(Rules.boss(String(room.get("boss_reached", room.get("boss", "")))).get("short", "Boss"))
+		if winner != -1 and Rules.clean_boss(String(room.get("boss", ""))) == Rules.BOSS_LADDER:
+			_winner.text = "The ladder is climbed!"
+		else:
+			_winner.text = ("The %s is defeated!" % title) if winner != -1 else ("The %s wins. Try again!" % title)
 	elif team != Rules.NO_TEAM:
 		_winner.text = "Team %s wins the match!" % Rules.TEAM_NAMES[team]
 	else:

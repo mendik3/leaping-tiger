@@ -32,7 +32,7 @@ Every track in Leaping Tiger (the title theme, the Room's loop, the victory fanf
 - **Tracks that must sound like one theme come from one song**: the Giant AI's six tracks (speech bed, three phases, desperation, shutdown) are cut from one song laid out section by section, after separate songs per track were declined in review for not sounding like one fight.
 - **`make_music.py` stays** for its mastering and analysis, which the cutter reuses, and as the fallback below. It gets no new tracks. A piece the model can't perform convincingly may still be synthesised, but only after trying it through OpenRouter. The likely case is the Giant AI's chiptune-against-the-band music. The reason goes in `docs/audio.md`.
 - **One key**: the same OpenRouter key as the voices (ADR 0017, `OPENROUTER_API_KEY`), never printed or committed.
-- **Licence checked**: OpenRouter leaves output ownership to each model's terms. Lyria runs on Google AI Studio under the Gemini API terms, the same ones ADR 0018 checked for Nano Banana. Under them:
+- **Licence checked**: OpenRouter leaves output ownership to each model's terms. Lyria runs on Google AI Studio under the Gemini API terms, the same ones checked earlier for Nano Banana. Under them:
   - Google won't claim ownership of generated content.
   - The developer is responsible for its use.
   - Nothing in them bars commercial use, subject to Google's Prohibited Use Policy.
@@ -54,9 +54,9 @@ The first version of this decision allowed both Lyria models and moved the menu 
 - **Keep synthesising** (option 4 in the trial): free, exact, seamless and fully reproducible, but the trial showed the gap is as wide as `say` versus gpt-audio was for the voices.
 - **Synthesis, with Lyria only as a reference for the music-composer** (option 3): it would keep every guarantee of code, but closing that gap with Karplus-Strong and additive synthesis is open-ended work, and the result would still sound synthesised.
 - **Lyria for the menu only, for good** (option 1 as a final state): the least work, but the Arena loops are what players hear longest, so leaving them synthesised would leave most of the gap. Menu first is the order, not the end state.
-- **A dedicated music service (Suno, Udio, ElevenLabs Music) directly**: a second account, key and bill, and per-service terms. Several of these have had disputed licences over their training data. OpenRouter keeps one key and one bill, and its model can change without a new pipeline. The same reasoning as ADR 0017 and 0018.
+- **A dedicated music service (Suno, Udio, ElevenLabs Music) directly**: a second account, key and bill, and per-service terms. Several of these have had disputed licences over their training data. OpenRouter keeps one key and one bill, and its model can change without a new pipeline. The same reasoning as ADR 0017.
 - **Clip for short pieces and sketches** (the first version of this decision): cheaper, but 30 s holds no loop of useful length, and a one-shot cut from a song's real ending sounds finished where a clip has to be faded.
 - **Committing only the cut loop, not the song**: smaller, but every recut would need a new song, which would be a different song.
 - **A second song for every Sudden death**: the brief can ask for more intensity, but the two songs would differ in tempo, timbre and mix, so the crossfade would sound like a change of track, not a lift.
-- **Regenerating on demand instead of caching**: rejected, as for images (ADR 0018). Music models are not deterministic across versions even with a seed.
+- **Regenerating on demand instead of caching**: rejected, as for images. Music models are not deterministic across versions even with a seed.
 - **Pitch-correcting any take to D**: shifts over a semitone or two audibly change the instruments' timbre and the tempo feel. Asking again with a new seed is cheap ($0.04-0.08), so it comes first.

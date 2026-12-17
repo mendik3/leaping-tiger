@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Leaping Tiger soundtrack: one looping track per Arena (plus a Sudden death layer for
 each), the main/title theme, the Room's character-select loop, the victory
-fanfare and the Boss Rush music: the Giant AI's (ai_*) and the Giant
-Boar's (boss_boar, with its Rage layer). Everything is synthesised
+fanfare and the Boss Rush music: the Giant AI's (ai_*), the Giant
+Boar's (boss_boar) and the Giant Octopus's (boss_octopus), each Boss loop
+with its Rage layer (<name>_sd). Everything is synthesised
 here from numpy; no samples.
 
     /usr/bin/python3 tools/audio/make_music.py ai_speech ai_phase1 ai_phase2 ai_phase3 ai_desperation ai_victory
@@ -60,6 +61,10 @@ The Giant AI's tracks are D yu at 160 BPM, one bar = 1.5 s = 66150 samples:
 ai_speech 48 beats = 18.0 s, ai_phase1/2/3 128 beats = 48.0 s each (same bar
 roots, so they switch at the same position), ai_desperation 40 beats = 15.0 s,
 ai_victory a one-shot of 8.6 s.
+boss_boar and boss_boar_sd: A jue, 144 BPM, 40 bars = 160 beats = 66.67 s
+(2 940 000 samples). boss_octopus and boss_octopus_sd: G shang, 6/8 at dotted
+quarter 72 (216 eighths a minute), 40 bars = 240 eighths = 66.67 s (2 940 000
+samples).
 """
 
 from __future__ import annotations
@@ -2510,6 +2515,320 @@ def boss_boar_rage() -> Track:
     return tr
 
 
+# ======================================================================================
+# Master Eight-Iron, the Giant Octopus: the music
+# ======================================================================================
+#
+# A sea shanty played by the rush's chip-versus-band duo with a prim lilt, a
+# country-club waltz at sea. G shang (G A C D F) in 6/8, dotted quarter = 72
+# (eighths at 216 BPM; one "beat" in these scores is an eighth, a bar is 6 of
+# them = 1.667 s = 73500 samples). 40 bars = 240 eighths = 66.67 s = 2 940 000
+# samples, the same length as the Boar's loop.
+
+OCTO_BPM = 216      # eighth notes per minute: 6/8 at dotted quarter = 72
+OCTO_BPB = 6        # eighths per bar
+OCTO_BARS = 40
+OCTO_ROOTS = roots_of("G G C D  G D C G  F D C G  G C D G  F G D D  G D C G  F D C G"
+                      "  G G A A  C C D G  G G F D")
+
+
+def bar68(b: float) -> float:
+    """Bar number -> eighth-note beat in the 6/8 tracks."""
+    return b * OCTO_BPB
+
+
+def seq68(text: str, at: float = 0.0, bars: int | None = None) -> list[Note]:
+    """seq() for 6/8 scores counted in eighths (checks the phrase is `bars` bars of 6)."""
+    return seq(text, at, bars=None if bars is None else bars * OCTO_BPB / 4)
+
+
+# The Tiger call moved to G shang (G A C D F D | C A G) in a lilting 6/8, the
+# top note trilled like a raised little finger; answered a step lower, then a
+# polite run up to a high G.
+OCTO_THEME = ("G4:2 A4:1 C5:2 D5:1 | F5:3!t D5:3 | C5:2 A4:1 G4:3 | -:6"
+              " | F4:2 G4:1 A4:2 C5:1 | D5:3!t C5:3 | A4:2 C5:1 D5:2 F5:1 | G5:4!v -:2")
+# the squeezebox's fussy answer in the call's empty bar (a turn and a trill)
+OCTO_REED_ANSWER = "D5:1!g C5:1 A4:1 G4:3!t"
+# B: the squeezebox takes the call in augmentation, a prim waltz; the console tuts at it.
+OCTO_REED_B = ("G4:3!s A4:3 | C5:3 D5:3 | F5:3!t D5:3 | C5:2 A4:1 G4:3"
+               " | A4:2 C5:1 D5:2 F5:1 | G5:3!t F5:3 | D5:2 F5:1 D5:2 C5:1 | D5:6!v")
+OCTO_ERHU_B = "G3:6!s | C4:3 D4:3 | D4:6!v | G3:6 | F3:3 A3:3 | G3:6!v | A3:3 C4:3 | D4:6!d"
+OCTO_TUT = "-:3 D6:1!kg C6:1!k -:1"          # "tut-tut", every other bar of B
+# C, the clash: chip and band trade bars, the call's head climbing a step each pair
+OCTO_CLASH_CHIP = "G4:2 A4:1 C5:2 D5:1"
+OCTO_CLASH_BAND = "F5:2!g D5:1 C5:3!t"
+OCTO_RUN = "D5:.5 F5:.5 G5:.5 A5:.5 C6:.5 D6:.5 F6:1 D6:1 C6:1 | G5:6!v"
+OCTO_STAB = [0, 2, 3, 5]                     # the jig's quarter-eighth as tutti stabs (the break)
+
+REED_AMPS = [1.0, 0.62, 0.48, 0.3, 0.26, 0.16, 0.13, 0.08, 0.07, 0.04, 0.03, 0.02]
+MUSETTE = 0.13   # semitones: the second reed's detune, the squeezebox's wet beating
+
+
+def reed_phrase(evs: list[Event], n: int, rng: np.random.Generator) -> np.ndarray:
+    """Squeezebox lead (a sheng played like an accordion): two free reeds a
+    musette detune apart plus a soft reed an octave down; no portamento and no
+    vibrato (the beating does that), the bellows breathing slowly."""
+    m, env, _ = lead_contour(evs, n, rng, glide=0.0, vib_cents=0.0, vib_rate=5.0, vib_delay=0.3,
+                             attack=0.02, release=0.12, rearticulate=0.45, scale_step=step)
+    tone = (additive(m, REED_AMPS, rng, top=5500.0) + 0.8 * additive(m + MUSETTE, REED_AMPS, rng, top=5500.0)
+            + 0.3 * additive(m - 12, REED_AMPS[:8], rng, top=3000.0))
+    bellows = 1 + 0.05 * np.sin(2 * np.pi * 0.7 * tax(n))
+    return env * bellows * tone
+
+
+LEADS["reed"] = reed_phrase
+
+
+def squeezebox(ms: tuple[int, ...], dur: float) -> np.ndarray:
+    """A short squeezebox chord, the 'pah' of the oom-pah."""
+    n = int((dur + 0.06) * SR)
+    t = tax(n)
+    rng = np.random.default_rng(sum(ms))
+    out = np.zeros(n)
+    for m in ms:
+        out += additive(np.full(n, float(m)), REED_AMPS, rng, top=5000.0)
+        out += 0.8 * additive(np.full(n, m + MUSETTE), REED_AMPS, rng, top=5000.0)
+    env = np.clip(t / 0.012, 0, 1) * np.clip((dur + 0.06 - t) / 0.06, 0, 1) * (0.75 + 0.25 * np.exp(-t / 0.06))
+    return out * env / len(ms) ** 0.5
+
+
+def sea_drum(rng, dur: float) -> np.ndarray:
+    """Ocean drum: beads rolling across a frame drum as it is tipped, one swell
+    in and out over `dur`; kept below 2.5 kHz so it washes rather than hisses."""
+    n = int(dur * SR)
+    x = tax(n) / dur
+    beads = bandnoise(rng, n, 350.0, 2400.0)
+    beads /= np.std(beads) + 1e-9
+    grain = np.abs(smooth(rng.standard_normal(n), 0.003))
+    grain /= np.max(grain) + 1e-9
+    skin = bandnoise(rng, n, 60.0, 220.0)
+    skin /= np.std(skin) + 1e-9
+    return (beads * (0.4 + grain) + 0.35 * skin) * np.sin(np.pi * x) ** 2
+
+
+def creak(rng, dur: float, f0: float = 430.0) -> np.ndarray:
+    """Ship's timber creak: stick-slip clicks speeding up and slowing down,
+    each ringing a woody resonance."""
+    n = int(dur * SR)
+    x = tax(n) / dur
+    rate = 16.0 + 55.0 * np.sin(np.pi * x) ** 1.5           # clicks per second
+    tick = np.floor(np.cumsum(rate) / SR)
+    imp = np.zeros(n)
+    at = np.nonzero(np.diff(tick, prepend=0.0) > 0)[0]
+    imp[at] = rng.uniform(0.5, 1.0, len(at))
+    k = tax(int(0.04 * SR))
+    ker = np.sin(2 * np.pi * f0 * k) * np.exp(-k / 0.012) + 0.5 * np.sin(2 * np.pi * f0 * 2.3 * k) * np.exp(-k / 0.005)
+    out = np.convolve(imp, ker)[:n] * np.sin(np.pi * x) ** 0.5
+    return out / (np.max(np.abs(out)) + 1e-9)
+
+
+def wood_block(rng, f: float = 1150.0) -> np.ndarray:
+    """A small, dry wood block (higher and shorter than the muyu)."""
+    n = int(0.12 * SR)
+    t = tax(n)
+    out = np.sin(2 * np.pi * f * t) * np.exp(-t / 0.025) + 0.3 * np.sin(2 * np.pi * f * 2.7 * t) * np.exp(-t / 0.008)
+    out += 0.25 * bandnoise(rng, n, 1500.0, 5000.0) * np.exp(-t / 0.0015) / 0.25
+    return out / (np.max(np.abs(out)) + 1e-9)
+
+
+def heave_wave(dur: float) -> np.ndarray:
+    """The deck heaving, on the console: a triangle sagging from G3 down to D3
+    and back in frame steps."""
+    n = int(dur * SR)
+    x = tax(n) / dur
+    m = midi("G3") - 5.0 * np.sin(np.pi * x)
+    return chip_wave(frame_hold(m), "triangle", top=3000.0) * chip_env(np.sin(np.pi * x) ** 0.7)
+
+
+def chip_swish(rng, dur: float = 0.22) -> np.ndarray:
+    """A practice swing on the noise channel: the clock rising and falling in frame steps."""
+    n = int(dur * SR)
+    x = tax(n) / dur
+    clock = frame_hold(2500.0 + 16000.0 * np.sin(np.pi * x) ** 2)
+    nz = lfsr(False)[(np.cumsum(clock) / SR + rng.integers(0, 32767)).astype(int) % 32767]
+    return nz * chip_env(np.sin(np.pi * x) ** 2)
+
+
+PRESETS.update({
+    "reed": (-0.2, 0.28, (("hp", 150, 2), ("peak", 3000, -5, 1.5), ("lp", 6000, 2)), 0.0),
+    "sea": (0.0, 0.3, (("hp", 120, 2), ("lp", 2400, 2)), 0.0),
+    "creak": (0.45, 0.35, (("hp", 250, 2), ("lp", 3000, 2)), 0.0),
+    "swish": (-0.35, 0.2, (("hp", 800, 2), ("peak", 3000, -5, 1.4), ("lp", 7000, 2)), 0.0),
+})
+
+
+def octo_oompah(tr: Track, roots: list[int], bars, chip_pah: bool, pah_gain: float = 1.0) -> None:
+    """The waltz-jig accompaniment: a chip bass 'oom' on eighths 1 and 4 (the root,
+    then the fifth) and a 'pah' chord on 3 and 6, on the squeezebox or, when the
+    squeezebox has the tune, on the console."""
+    for b in bars:
+        r = roots[b] - 12
+        tr.pluck("chipbass", "chipbass", [Note(bar68(b), 1.5, (r,), "", 1.0),
+                                          Note(bar68(b) + 3, 1.5, (step(r, 3),), "", 0.8)])
+        hi = roots[b] + 12
+        for x in (2, 5):
+            if chip_pah:
+                stab_chord(tr, "chiparp", hi, bar68(b) + x, .8, 0.8 * pah_gain)
+            else:
+                tr.add("reed_pah", level(squeezebox((hi, step(hi, 2), step(hi, 3)), .8 * tr.beat_s)),
+                       bar68(b) + x, 0.8 * pah_gain, jitter=0.002)
+
+
+def boss_octopus() -> list[Track]:
+    """Master Eight-Iron, the Giant Octopus (Boss Rush, The Drifting Junk). G shang,
+    6/8 at dotted quarter 72, 40 bars: sea and practice-swing intro (1-4) · A
+    the call on the square, the squeezebox answering (5-12) · B the squeezebox's
+    prim waltz, the console tutting, a heave every 4 bars (13-20) · A' square and
+    low erhu (21-28) · the clash, chip and band trading bars (29-36) · stab break (37-40)."""
+    bpm, bars, roots = OCTO_BPM, OCTO_BARS, OCTO_ROOTS
+    tr = Track("boss_octopus", bpm, bars, beats_per_bar=OCTO_BPB)
+    stems(tr, square=1.6, pulse=0.9, pulse_echo=0.55, reed=1.25, reed_pah=0.55, erhu=1.2, erhu_lo=0.8,
+          chipbass=0.34, chiparp=0.5, chippluck=0.45, kick=0.5, snare=0.5, hat=0.2, dagu=0.38, dagu_low=0.5,
+          wood=0.45, muyu=0.4, metal=0.36, gong=0.5, crush=0.45, guzheng=0.6, sea=0.16, creak=0.3, swish=0.3)
+    tr.stem("wave", 0.0, 0.1, PRESETS["chipbass"][2], 0.6)
+    # --- the leads -------------------------------------------------------------------------
+    theme = seq68(OCTO_THEME, bars=8)
+    answer = seq68(OCTO_REED_ANSWER, bar68(3), bars=1)
+    for at in (4, 20):  # A and A'
+        tr.lead("square", "square", moved(theme, bar68(at)))
+        tr.lead("pulse_echo", "pulse", moved(theme, bar68(at) + 1.5), 0.75, pan=0.55)  # an echo a dotted quarter late
+        tr.lead("reed", "reed", moved(answer, bar68(at)))
+    tr.lead("erhu_lo", "erhu", moved(octave(theme, -1), bar68(20)), 0.9, low=True)
+    tr.lead("pulse", "pulse", moved(octave(theme, 1), bar68(24)), 0.55)
+    tr.lead("reed", "reed", seq68(OCTO_REED_B, bar68(12), bars=8))
+    tr.lead("erhu", "erhu", seq68(OCTO_ERHU_B, bar68(12), bars=8), 0.8, low=True)
+    for b in range(13, 20, 2):
+        tr.lead("square", "square", seq68(OCTO_TUT, bar68(b), bars=1), 0.7)
+    for i, b in enumerate((28, 30, 32)):  # the clash: the chip swings, the band answers
+        tr.lead("square", "square", shift(seq68(OCTO_CLASH_CHIP, bar68(b), bars=1), i))
+        tr.lead("reed", "reed", shift(seq68(OCTO_CLASH_BAND, bar68(b + 1), bars=1), i))
+        tr.lead("erhu", "erhu", octave(shift(seq68(OCTO_CLASH_BAND, bar68(b + 1), bars=1), i), -1), 0.6)
+    run = seq68(OCTO_RUN, bar68(34), bars=2)
+    tr.lead("square", "square", run)
+    tr.lead("reed", "reed", octave(run, -1), 0.7)
+    # the intro: a fussy practice swing (two swishes) and a "tsk tsk" on the pulse
+    SW = tr.kit("chip_swish", chip_swish, 2)
+    for b in (2, 3):
+        tr.hit("swish", SW[0], bar68(b) + 3, 1.0)
+        tr.hit("swish", SW[1], bar68(b) + 4, 0.8)
+    tr.lead("pulse", "pulse", seq68("-:5 D6:.5!k D6:.5!k", bar68(3), bars=1), 0.6)
+    # --- the break: the jig rhythm as tutti stabs, a pickup into the top ----------------------
+    for b in range(36, 40):
+        hi = roots[b] + 12
+        for x in (OCTO_STAB if b < 39 else OCTO_STAB[:3]):
+            stab_chord(tr, "chiparp", hi, bar68(b) + x, .7, 1.5)
+            tr.add("reed_pah", level(squeezebox((hi, step(hi, 2), step(hi, 3)), .7 * tr.beat_s)), bar68(b) + x,
+                   1.2, jitter=0.0)
+            tr.pluck("chipbass", "chipbass", [Note(bar68(b) + x, .7, (roots[b] - 12,), "k")])
+    tr.lead("square", "square", seq68("D5:.5!k F5:.5!k G5:.5!k A5:.5!k", bar68(39) + 4), 0.8)
+    # --- accompaniment -------------------------------------------------------------------------
+    octo_oompah(tr, roots, range(0, 12), chip_pah=False)
+    octo_oompah(tr, roots, range(12, 20), chip_pah=True)
+    octo_oompah(tr, roots, range(20, 28), chip_pah=False)
+    octo_oompah(tr, roots, range(28, 36), chip_pah=False, pah_gain=0.8)
+    shape = (0, 2, 3, 5, 3, 2)
+    for b in range(28, 36):  # 16th chip arps under the clash
+        r = roots[b] + 12
+        tr.pluck("chippluck", "chippluck", [Note(bar68(b) + i / 2, .5, (step(r, shape[i % 6]),), "k",
+                                                 1.0 if i % 6 == 0 else 0.7) for i in range(12)])
+    # --- drums: the noise kit, taiko, the sea and creaking wood -----------------------------
+    K, S, H = tr.kit("chip_kick", chip_kick), tr.kit("chip_snare", chip_snare), tr.kit("chip_hat", chip_hat)
+    D, DL = tr.kit("dagu", dagu), tr.kit("dagu_low", lambda r: dagu(r, True))
+    WB, MY = tr.kit("wood_block", wood_block), tr.kit("muyu", muyu)
+    CR = tr.kit("creak", lambda r: creak(r, 0.9), 3)
+    SEA = tr.kit("sea", lambda r: sea_drum(r, 2 * OCTO_BPB * tr.beat_s), 2)
+    for b in range(0, bars, 2):  # the sea rolls under everything, a swell every 2 bars
+        tr.hit("sea", SEA[b // 2 % 2], bar68(b), 1.0)
+    tr.pattern("dagu_low", DL, ["X.....", "X..x.."], range(0, 4), steps=6)
+    tr.pattern("kick", K, ["X..X.."], range(2, 4), steps=6)
+    tr.pattern("wood", WB, ["..x..x"], range(0, 4), steps=6)
+    for sec in (range(4, 12), range(20, 28)):
+        tr.pattern("kick", K, ["X..X..", "X..X.x"], sec, steps=6)
+        tr.pattern("snare", S, ["...X..", "...X.o"], sec, steps=6)
+        tr.pattern("hat", H, ["x.x.x.x.x.x.", "x.x.x.x.x.xx"], sec, steps=12)
+        tr.pattern("wood", WB, ["..x..x"], sec, steps=6)
+        tr.pattern("muyu", MY, ["x.....", "x....o"], sec, steps=6)
+        tr.pattern("dagu", D, ["X....."], sec, steps=6)
+        tr.roll("snare", S, bar68(sec[-1]) + 4, 2, 2, 5, 0.4, 1.0)
+    # B: half feel, a heave every 4 bars (a low dagu, the timbers groaning, the console sagging)
+    tr.pattern("kick", K, ["X.....", "X..x.."], range(12, 20), steps=6)
+    tr.pattern("snare", S, ["......", "...X.."], range(12, 20), steps=6)
+    tr.pattern("wood", WB, ["..x..x"], range(12, 20), 0.8, steps=6)
+    tr.pattern("hat", H, ["x.....x....."], range(12, 20), steps=12)
+    DLO = tr.kit("daluo", daluo, 2)
+    for b in (12, 16):
+        tr.hit("dagu_low", DL[0], bar68(b), 1.2)
+        tr.add("wave", heave_wave(2 * OCTO_BPB * tr.beat_s), bar68(b), 1.0, jitter=0.0)
+        tr.hit("creak", CR[b // 4 % 3], bar68(b) + 1, 1.0)
+        tr.hit("creak", CR[(b // 4 + 1) % 3], bar68(b + 1) + 1, 0.7, pan=-0.4)
+        tr.hit("metal", DLO[b // 4 % 2], bar68(b), 0.7)
+    for b in (2, 9, 25, 37):  # the rigging creaks now and then
+        tr.hit("creak", CR[b % 3], bar68(b) + 1, 0.6, pan=0.6 if b % 2 else -0.5)
+    tr.roll("dagu", D, bar68(19) + 3, 3, 3, 8, 0.3, 1.0)
+    # C: the clash, a busier kit, an opera-gong CLANG at each band answer
+    tr.pattern("kick", K, ["X..X..", "X.xX.x"], range(28, 36), steps=6)
+    tr.pattern("snare", S, ["...X..", "...X.x"], range(28, 34), steps=6)
+    tr.pattern("snare", S, ["x.xX.x", "xxxXxx"], range(34, 36), steps=6)
+    tr.pattern("hat", H, ["xxxxxxxxxxxx"], range(28, 36), 0.7, steps=12)
+    tr.pattern("dagu", D, ["X..X.."], range(28, 36), 0.8, steps=6)
+    tr.pattern("wood", WB, [".xx.xx"], range(28, 36), 0.8, steps=6)
+    XL = tr.kit("xiaoluo", xiaoluo, 2)
+    for b in (28, 30, 32):
+        tr.hit("metal", XL[b // 2 % 2], bar68(b + 1), 0.8)
+    for b in range(36, 40):
+        for x in (OCTO_STAB if b < 39 else OCTO_STAB[:3]):
+            tr.hit("kick", K[0], bar68(b) + x, 1.0)
+            tr.hit("dagu", D[x % len(D)], bar68(b) + x, 0.8)
+    tr.roll("dagu", D, bar68(39) + 3, 3, 3, 10, 0.3, 1.1)
+    # gongs and cymbals: the crushed gong opens the loop and the clash, a big gong A'
+    CG, N = tr.kit("crushed_gong", lambda r: crushed_gong(r, 49.0, 5.0), 2), tr.kit("nao", nao, 2)
+    tr.hit("crush", CG[0], bar68(0), 1.0)
+    tr.hit("gong", tr.kit("biggong", lambda r: big_gong(r, 49.0, 7.0), 1)[0], bar68(20), 0.9)
+    tr.hit("crush", CG[1], bar68(28), 0.8)
+    for b in (4, 12, 20, 28, 36):
+        tr.hit("metal", N[b // 4 % 2], bar68(b), 0.65)
+    tr.gliss("guzheng", "guzheng", bar68(20), midi("G3"), midi("G5"), 1.5, 0.9)
+    tr.gliss("guzheng", "guzheng", bar68(4), midi("D4"), midi("G5"), 1.5, 0.7)
+    return [tr, boss_octopus_rage()]
+
+
+def boss_octopus_rage() -> Track:
+    """Master Eight-Iron's Rage (below 30 % of its health), the lockstep layer: the
+    politeness drops. A driving 6/8 gallop (chip kicks on every eighth, a dagu
+    and tanggu gallop), 16th hats, a running 16th chip arp two octaves up, the
+    bass in driving eighths, choked bo, and loud gongs: a chau gong (plain and
+    crushed in turn) every 4 bars, a daluo between, a nao and a dagu roll per phrase."""
+    bpm, bars, roots = OCTO_BPM, OCTO_BARS, OCTO_ROOTS
+    tr = Track("boss_octopus_sd", bpm, bars, beats_per_bar=OCTO_BPB)
+    tr.out_gain = 0.6
+    stems(tr, kick=0.5, hat=0.16, chippluck=0.42, chipbass=0.35, dagu=0.42, tanggu=0.4, metal=0.35, gong=0.75,
+          crush=0.6)
+    K, H = tr.kit("chip_kick", chip_kick), tr.kit("chip_hat", chip_hat)
+    D, T = tr.kit("dagu", dagu), tr.kit("tanggu", tanggu)
+    tr.pattern("kick", K, ["XxxXxx"], range(bars), 0.8, steps=6)
+    tr.pattern("hat", H, ["xoxoxoXoxoxo"], range(bars), steps=12)
+    tr.pattern("dagu", D, ["X.....X.....", "X.....X...x."], range(bars), 0.8, steps=12)
+    tr.pattern("tanggu", T, ["..xx.x..xx.x"], range(bars), 0.7, steps=12)   # the gallop: da-dada-da
+    shape = (0, 2, 3, 5, 3, 2)
+    for b in range(bars):
+        r = roots[b] + 24
+        tr.pluck("chippluck", "chippluck", [Note(bar68(b) + i / 2, .5, (step(r, shape[i % 6] + (i >= 6)),), "k",
+                                                 1.0 if i % 3 == 0 else 0.7) for i in range(12)])
+        rb = roots[b]
+        tr.pluck("chipbass", "chipbass", [Note(bar68(b) + i, 1, (rb if i % 3 != 2 else step(rb, 3),), "k",
+                                               1.0 if i % 3 == 0 else 0.7) for i in range(6)])
+    tr.pattern("metal", tr.kit("boc", lambda r: bo(r, True)), ["..x..x"], range(bars), 0.7, steps=6)
+    N, DLO = tr.kit("nao", nao, 2), tr.kit("daluo", daluo, 2)
+    BG = tr.kit("biggong", lambda r: big_gong(r, 49.0, 6.0), 1)[0]
+    CG = tr.kit("crushed_gong", lambda r: crushed_gong(r, 52.0, 5.0), 1)[0]
+    for p in range(0, bars, 4):
+        tr.roll("dagu", D, bar68(p + 4) - 3, 3, 3, 10, 0.3, 1.0)
+        tr.hit("metal", N[p // 4 % 2], bar68(p), 0.8)
+        tr.hit("gong" if p % 8 == 0 else "crush", BG if p % 8 == 0 else CG, bar68(p), 1.0)
+        tr.hit("gong", DLO[p // 4 % 2], bar68(p + 2), 0.7)
+    return tr
+
+
 TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "title": (title, {"rt60": 2.0, "damp": 0.5}),
     "select": (select, {"rt60": 1.5, "damp": 0.5}),
@@ -2533,6 +2852,8 @@ TRACKS: dict[str, tuple[Callable[[], list[Track]], dict]] = {
     "ai_victory": (ai_victory, {"rt60": 2.2, "damp": 0.4}),
     # Old Bristle, the Giant Boar (Boss Rush): one loop and its Rage layer (boss_boar_sd).
     "boss_boar": (boss_boar, {"rt60": 1.4, "damp": 0.6}),
+    # Master Eight-Iron, the Giant Octopus (Boss Rush): one loop and its Rage layer (boss_octopus_sd).
+    "boss_octopus": (boss_octopus, {"rt60": 1.6, "damp": 0.55}),
 }
 
 # ======================================================================================
