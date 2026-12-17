@@ -107,6 +107,17 @@ The Giant Boar's Rage crossfades to `boss_boar_sd.ogg`, the main loop of a secon
 
 `boss_octopus.ogg` (the fight loop) and `boss_octopus_sd.ogg` (its Rage) predate ADR 0019: they were synthesised by `make_music.py` as a sea shanty for the chip-versus-band duo, G shang in 6/8 at dotted quarter = 72, 40 bars, 66.7 s each, the `_sd` file written as a layer on top of the loop. `MusicPlayer` now crossfades to the `_sd` loop instead of layering it, so in the Rage the layer plays on its own (drums and arp, no tune). To do: a pair from Lyria 3 Pro like the other tracks (`music-composer`), which also drops the last synthesised Boss music.
 
+### The Marionette Nian (Boss Rush)
+
+`boss_nian` in the script (`docs/boss-nian.md`): **a Peking-opera shadow-puppet band turned uncanny** (jinghu, suona, paiban clappers, woodblocks, tanggu, opera gongs, ruan bass, a music box dragging behind the beat and a ratchet winding it) **against the console**, whose chip creeps in until it has the tune. D yu, the Giant AI's key, since the Nian hands over to it. The prompt plans A B A B (the band, then the chip taking the call) and then C, the band hijacked, for the Rage. One take was asked for, at most three asks: seeds 6101 (A) and 6102 (B) came back off key, 6103 in D. Its C came out no more intense than its A-B (at most +0.8 dB against the 1.5 dB needed), so by the user's choice the Rage is a second song (`sd_prompt`, the brief as C throughout; one ask, `boss_nian_sd_s6151`, D). Four songs, $0.32.
+
+| File | Plays | Song (seed), key | Tempo, length | From, match | The Tiger call |
+|---|---|---|---|---|---|
+| `boss_nian.ogg` | The Marionette Nian's stage (Shadow Puppet Stage) | `boss_nian_s6103`, D | 128 BPM, 35 bars, 65.6 s | 52.3 s, 0.57 | Written out in D for the jinghu (clipped) and the chip square in unison; to be confirmed by ear |
+| `boss_nian_sd.ogg` | Its Rage (crossfade), and Sudden death | second song `boss_nian_sd_s6151`, D | 131 BPM, 32 bars, 58.6 s | 17.2 s, 0.91 | The chip doubling the band, the AI's taunt `C6 A5 D6 C6 A5` asked for |
+
+The fight loop's match is the lowest of the single-song loops: the song never comes back to the same texture, and every length from 20 to 35 bars scored 0.52-0.59. Its seam still passes (step 0.016 against 0.164 typical inside the file). The two loops differ in tempo (128 and 131 BPM), so they can't run in lockstep without stretching one; like the other second songs, the 3 s crossfade carries the change. Analysis (decoded Ogg): `boss_nian` -14.1 LUFS, peak -2.4 dBFS; `boss_nian_sd` -11.6 LUFS, peak -1.5 dBFS (seam step 0.015 against 0.247). No clipping, DC under 0.0001. The only near-silences are the puppet's sudden stops in the fight loop: 0.3 s at 21.4 s and 0.1 s at 50.6 s, about -39 dB. `Rules.BOSSES["nian"].music` is already `boss_nian`.
+
 ### Playback (`MusicPlayer`, `scripts/client/music_player.gd`)
 
 - Plays on the **`Music`** bus (created at start-up if the bus layout has none; a settings menu only has to set that bus). Tracks play at **-8 dB** (`TRACK_DB`), so the -14 LUFS files sit about 8 dB under the stingers and hits; the victory fanfare at -5 dB (`VICTORY_DB`).

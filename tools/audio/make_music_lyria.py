@@ -347,6 +347,15 @@ SONGS["boss_nian"] = {
         "Exactly 132 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under "
         "gameplay: a short intro at most, no breakdown to silence, no fade-out; C stays at full intensity to the "
         "end. " + CALL.format(notes=MOTIF_D))}
+# The take's C came out no louder than its A-B, so the Rage layer is a second song after all (the user chose it,
+# 2026-12-17), asked for once: an off-D answer is reported, not asked for again.
+SONGS["boss_nian"]["sd_max_asks"] = 1
+SONGS["boss_nian"]["sd_prompt"] = (
+    SONGS["boss_nian"]["prompt"] + "\n\nThis is the Rage version: the same piece, mode, tempo and instruments, "
+    "but at its most intense throughout, as section C from the first bar to the last with no intro: the chip has "
+    "fully hijacked the band, the square doubling every line, the pulse answering every call with the AI's taunt "
+    "C6 A5 D6 C6 A5, strings of firecracker crackles over snare rolls into every phrase, a kick on every beat, "
+    "16th hats, a nao crash every four bars, the jinghu and suona straining to be heard over the console.")
 SD_TRACKS = [t for t, s in SONGS.items() if "sd_prompt" in s or s.get("sd_stretch")]
 SUITE_OF = {f: s for s, spec in SONGS.items() for f in spec.get("members", [])}
 GROUPS = {
@@ -445,7 +454,7 @@ def fetch_track(track: str, sd_song: bool = False) -> None:
     name = f"{track}_sd" if sd_song else track
     prompt = spec["sd_prompt"] if sd_song else spec["prompt"]
     base = 4101 + 100 * list(SONGS).index(track) + (50 if sd_song else 0)
-    wanted, asks = (1, MAX_SD_ASKS) if sd_song else (spec.get("takes", TAKES_WANTED), spec.get("max_asks", MAX_ASKS))
+    wanted, asks = (1, spec.get("sd_max_asks", MAX_SD_ASKS)) if sd_song else (spec.get("takes", TAKES_WANTED), spec.get("max_asks", MAX_ASKS))
     made = 0
     for i in range(100):  # seeds in order; `asks` new requests at most (seeds already asked are skipped)
         if made >= asks:
