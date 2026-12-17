@@ -1211,6 +1211,21 @@ func _signature_fx(ev: Dictionary) -> void:
 			# A Hair Clone's decoy spins as its fighter reappears.
 			_hair_clone.spin(int(ev["id"]))
 			_sfx.play("monkey_clone_spin" if _sfx.has("monkey_clone_spin") else "swing_release", 0.0)
+		"staff_ready":
+			# It reappeared winding up its staff strike: SigFx draws the staff it
+			# holds and shoots out, so the one in its hands hides until that is done.
+			if bool(ev.get("decoy", false)):
+				_hair_clone.ready_poke(int(ev["id"]), facing)
+			else:
+				var view: Node3D = _views.get(int(ev["id"]))
+				if view != null:
+					view.set_meta("staff_until", LookTime.now() + float(s.get("staff_windup", 0.2)) + SigFx.STAFF_LIFE)
+				_sfx.play("swing_charge" if _sfx.has("swing_charge") else "impact_thud", -6.0, 1.4)
+		"staff":
+			if bool(ev.get("decoy", false)):
+				_hair_clone.poke(int(ev["id"]))  # its staff is the one SigFx shoots out
+			else:
+				_sfx.play("monkey_staff" if _sfx.has("monkey_staff") else "swing_release", 0.0, _rng.randf_range(0.97, 1.03))
 		"bounce":
 			# Bounce Bounce Pounce: a springy boing on each landing, higher each time.
 			_sfx.play("tiger_bounce" if _sfx.has("tiger_bounce") else "impact_thud", -2.0, 1.0 + 0.12 * float(ev.get("n", 0)))
@@ -1457,6 +1472,7 @@ func _keyboard_input(f: InputFrame, b: InputBindings) -> void:
 		var aim := Vector2(h.x - _own_pos.x, h.z - _own_pos.z)
 		if aim.length() > 0.1:
 			f.aim = aim.normalized()
+			f.aim_dist = aim.length()
 	f.swing = b.held(kb, "swing")
 	f.dodge = b.held(kb, "dodge")
 	f.parry = b.held(kb, "parry")
@@ -2543,7 +2559,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		angle = 0.0
 		tilt = 1.1 if state_time <= parry_window else -0.9
 	var club: Node3D = view.get_node("Club")
-	club.visible = true
+	club.visible = not (state == Fighter.State.SWING and now < float(view.get_meta("staff_until", -1.0)))
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
 	club.position = Vector3(0, float(view.get_meta("club_y")) * squash.y, 0)
 

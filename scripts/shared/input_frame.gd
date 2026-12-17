@@ -7,6 +7,9 @@ extends RefCounted
 var seq: int = 0
 var move: Vector2 = Vector2.ZERO  ## x = world x, y = world z
 var aim: Vector2 = Vector2.ZERO   ## direction on the ground; zero = keep facing
+## How far from the fighter the aim points (the mouse on the ground), in m;
+## 0 = not known (a stick or a bot). The Hair Clone's decoy pokes at that spot.
+var aim_dist: float = 0.0
 var swing: bool = false
 var dodge: bool = false
 var parry: bool = false
@@ -23,16 +26,19 @@ const NEUTRAL := 0  ## the packed idle frame: no stick, no aim, no buttons
 const QUIT_BIT := 16  ## pack()'s bit for `quit`
 const DUMMY_PARRY_BIT := 64
 const SPRINT_BIT := 128
+const AIM_DIST_STEP := 0.2  ## m per step of the packed aim distance
+const AIM_DIST_STEPS := 255  ## the farthest packed aim distance, in steps (51 m)
 
 
 func to_array() -> Array:
 	var buttons := int(swing) | (int(dodge) << 1) | (int(parry) << 2) | (int(signature) << 3) | (SPRINT_BIT if sprint else 0)
-	return [seq, move.x, move.y, aim.x, aim.y, buttons]
+	return [seq, move.x, move.y, aim.x, aim.y, buttons, aim_dist]
 
 
 ## The frame as one int, as rollback stores and sends it (ADR 0011): buttons in
 ## bits 0-4, "has aim" in bit 5, the stick in bits 8-23 (a signed byte per
-## axis) and the aim's angle in bits 24-35. 0 is the idle frame (NEUTRAL). Every peer simulates the unpacked frame, so
+## axis), the aim's angle in bits 24-35 and its distance in bits 36-43 (in
+## AIM_DIST_STEPs, 0 = not known). 0 is the idle frame (NEUTRAL). Every peer simulates the unpacked frame, so
 ## a frame's packed value is what decides the simulation.
 func pack() -> int:
 	var buttons := int(swing) | (int(dodge) << 1) | (int(parry) << 2) | (int(signature) << 3) | (int(quit) << 4)
@@ -53,6 +59,7 @@ func pack() -> int:
 	if aim.length_squared() > 0.0001:
 		var turn := fposmod(aim.angle() / TAU, 1.0)
 		v |= (1 << 5) | ((roundi(turn * AIM_STEPS) % AIM_STEPS) << 24)
+		v |= clampi(roundi(aim_dist / AIM_DIST_STEP), 0, AIM_DIST_STEPS) << 36
 	return v
 
 
@@ -74,6 +81,7 @@ static func unpack(v: int) -> InputFrame:
 		f.move = f.move.normalized()  # only from a hand-made int: pack() never gives one
 	if v & 32 != 0:
 		f.aim = Vector2.from_angle(float((v >> 24) & (AIM_STEPS - 1)) * TAU / AIM_STEPS)
+		f.aim_dist = float((v >> 36) & AIM_DIST_STEPS) * AIM_DIST_STEP
 	return f
 
 
@@ -102,4 +110,6 @@ static func from_array(a: Array) -> InputFrame:
 	f.parry = buttons & 4 != 0
 	f.signature = buttons & 8 != 0
 	f.sprint = buttons & SPRINT_BIT != 0
+	if a.size() > 6:
+		f.aim_dist = clampf(float(a[6]), 0.0, AIM_DIST_STEPS * AIM_DIST_STEP)
 	return f

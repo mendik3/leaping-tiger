@@ -1815,7 +1815,17 @@ const SECRET_PAD_CODE: Array[String] = ["up", "up", "down", "down", "left", "rig
 #           clients are not told where it is (ADR 0008). Pressing the
 #           signature again after `min_time` reappears early. As it reappears
 #           the decoy, if nothing popped it, spins once, striking every
-#           fighter within `range` of the decoy, then vanishes.
+#           fighter within `range` of the decoy (a Parry cannot turn the spin
+#           back), then vanishes. Swing after `min_time` reappears too, for
+#           the staff strike: it stands winding up for `staff_windup` s (in
+#           sight and touchable, long enough to Parry on a quick reaction),
+#           then its staff shoots out `staff_range` m along the aim, striking
+#           every opponent in a lane `staff_width` m either side with
+#           `staff_charge`, `staff_drain` and `staff_lift` (a Signature
+#           strike: a Parry turns it back), and it recovers as from a swing
+#           (SWING_RECOVERY). The decoy, if still up, pokes from its spot
+#           toward the aimed point (the mouse) instead of spinning (a Parry stops that poke but cannot
+#           turn it back).
 #   beam    Princess Sparkle's Horn Beam: stands and rears up for `windup`
 #           (the Telegraph; Armor after the start-up), then a beam fires from
 #           the horn for `beam_time` along facing, which turns toward the aim
@@ -1906,9 +1916,11 @@ const SIGNATURES := {
 			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
 			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
 			{"time": 0.55, "distance": 2.8, "range": 2.2, "charge": 0.8, "drain": 1.0, "lift": 1.1}]},
-	"monkey": {"name": "Hair Clone", "about": "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins",
+	"monkey": {"name": "Hair Clone", "about": "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins; Swing to reappear with a long staff strike",
 		"kind": "clone", "cooldown": 7.0, "time": 1.3, "min_time": 0.3, "speed_mult": 1.25,
-		"range": 2.5, "charge": 0.8, "drain": 1.0, "lift": 0.9},
+		"range": 2.5, "charge": 0.8, "drain": 1.0, "lift": 0.9,
+		"staff_range": 4.5, "staff_width": 0.4, "staff_windup": 0.2, "staff_charge": 0.75, "staff_drain": 0.72,
+		"staff_lift": 0.6},
 	"crane": {"name": "Lotus Dance", "about": "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung",
 		"kind": "dance", "cooldown": 10.0, "time": 2.0, "speed_mult": 0.3, "iframes": 0.0,
 		"charge": 0.75, "power": 1.2, "drain": 1.0, "lift": 1.4, "swirl": 50.0},

@@ -437,6 +437,9 @@ func _swing(f: Fighter) -> void:
 
 const PARRIED := "parry"
 const STRUCK := "hit"
+const PARRY_TURNS := 0
+const PARRY_BLOCKS := 1
+const PARRY_NONE := 2
 
 
 ## A hit of f's Combo (glossary: Combo) strikes this tick (f.combo_strike):
@@ -669,16 +672,24 @@ func flash_cut_through(at: Vector3, radius: float) -> Array[Fighter]:
 
 ## A swing or signature strike reaches o. A parry turns it back on f, away
 ## from o (back: that direction, if not simply -dir); else o takes the hit.
+## `parry` says what a Parry does to it: PARRY_TURNS (the rule), PARRY_BLOCKS
+## (it stops the strike, unhurt, but turns nothing back: the Hair Clone's
+## decoy poke) or PARRY_NONE (it goes through: the decoy's spin). Only
+## PARRY_TURNS is turned back by a Lotus Dance; the others glance off it.
 ## Returns PARRIED, STRUCK or "" (o could not be hit).
 func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain: float, lift: float, sig: bool,
-		back := Vector2.ZERO, parry_power_mult := 1.0) -> String:
+		back := Vector2.ZERO, parry_power_mult := 1.0, parry := PARRY_TURNS) -> String:
 	if is_ally(f, o):
 		return ""  # a teammate's strike passes through: no hit, no parry
 	if o is Boss:
 		return _strike_boss(f, o as Boss, Boss.strike_damage(c, drain), sig)
 	if o.is_dancing():
-		return _lotus_counter(f, o)
-	if o.is_parrying():
+		return _lotus_counter(f, o) if parry == PARRY_TURNS else ""
+	if o.is_parrying() and parry == PARRY_BLOCKS:
+		o.parry_succeeded()
+		events.append({"t": "parry", "by": o.id, "to": f.id, "x": o.pos.x, "z": o.pos.z, "smash": false, "block": true})
+		return PARRIED
+	if o.is_parrying() and parry == PARRY_TURNS:
 		var push := back if back.length_squared() > 0.0 else -dir
 		if f.apply_hit(push, maxf(c, Rules.PARRY_MIN_PUSH_CHARGE), Rules.PARRY_PUSH_POWER * parry_power_mult * twists.knock_mult(),
 				1.0, 1.0, true, arena_radius):  # turned back: a Signature's Armor does not hold
@@ -752,6 +763,8 @@ func _signature(f: Fighter) -> void:
 		if at == "start" and f.is_in():
 			_sig_fx(f, "start", w)
 			_shockwave(f, w, {})
+	if f.staff_started:
+		_staff_ready(f)
 	_avalanche(f, w)
 	_fishing_line(f)
 	if f.state == Fighter.State.SIGNATURE and f.sig_kind() == "dash" and not bool(f.signature().get("carry", false)) \
@@ -763,7 +776,7 @@ func _signature(f: Fighter) -> void:
 		_brush_past(f, w, f.stat("radius"))
 	# A decoy whose fighter is back without reappearing (it walked off the
 	# Arena, say) just vanishes.
-	if clones.has(f.id) and not f.is_hidden() and not (f.sig_impact and f.is_in()):
+	if clones.has(f.id) and not f.is_hidden() and not f.staff_poke and not (f.sig_impact and f.is_in()):
 		_end_clone(f.id)
 	if _lashed.has(f.id):
 		_paddle(f)
@@ -855,7 +868,8 @@ func _sig_fx(f: Fighter, kind: String, w: Dictionary = {}) -> void:
 
 ## Strikes every fighter within reach and arc of f's facing, pushing them away.
 ## Returns the ids it reached ({id: true}), parried or not.
-func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: float) -> Dictionary:
+func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: float,
+		parry := PARRY_TURNS) -> Dictionary:
 	var reached := {}
 	for o: Fighter in _combat_targets(f):
 		if not _can_reach(f, o):
@@ -868,7 +882,7 @@ func _area(f: Fighter, reach: float, arc: float, c: float, drain: float, lift: f
 			continue
 		var dir := d if dist > 0.01 else f.facing
 		reached[o.id] = true
-		if _strike(f, o, dir, c, f.stat("power"), drain, lift, true) == PARRIED:
+		if _strike(f, o, dir, c, f.stat("power"), drain, lift, true, Vector2.ZERO, 1.0, parry) == PARRIED:
 			break
 	_hit_clones(f, reach, arc)
 	return reached
@@ -1540,13 +1554,53 @@ func _horn_beam(f: Fighter) -> void:
 ## f reappears from its Hair Clone: a puff where it stands and, if its decoy is
 ## still up, the decoy's spin: a Signature strike all round from the decoy's
 ## spot (each fighter there struck once, knocked away from the decoy; a Parry
-## turns it back on f), then its Shockwave, then the decoy is gone.
+## cannot turn it back, as f is not there to take it), then its Shockwave,
+## then the decoy is gone. Reappeared by Swing, this is instead the tick of
+## the staff strike (its wind-up over): f's staff, then the decoy's poke the
+## same way from its spot (a fighter in both lanes struck once).
 func _clone_spin(f: Fighter, w: Dictionary) -> void:
 	var c: Dictionary = clones.get(f.id, {})
 	clones.erase(f.id)
-	_sig_fx(f, "reappear")
-	if c.is_empty() or not bool(c["up"]):
+	var up := not c.is_empty() and bool(c["up"])
+	if f.staff_strike:
+		var struck := _staff_strike(f, {}, PARRY_TURNS)
+		if up:
+			var home := f.pos
+			var face := f.facing
+			f.pos = c["pos"]
+			f.facing = _decoy_aim(f, c)
+			_staff_strike(f, struck, PARRY_BLOCKS)
+			f.pos = Vector3(home.x, f.pos.y, home.z)
+			f.facing = face
 		return
+	_sig_fx(f, "reappear")
+	if up:
+		_decoy_spin(f, c, w)
+
+
+## f reappeared by Swing and winds up its staff strike: the reappearing puff,
+## and the wind-up's glint on f and on its decoy (the Telegraph to Parry).
+func _staff_ready(f: Fighter) -> void:
+	_sig_fx(f, "reappear")
+	_sig_fx(f, "staff_ready")
+	var c: Dictionary = clones.get(f.id, {})
+	if not c.is_empty() and bool(c["up"]):
+		var at: Vector3 = c["pos"]
+		var aim := _decoy_aim(f, c)
+		events.append({"t": "sig_fx", "id": f.id, "k": "staff_ready", "x": at.x, "z": at.z,
+			"fx": aim.x, "fz": aim.y, "decoy": true})
+
+
+## Which way f's decoy c pokes: from its spot at f.staff_target (where the
+## mouse pointed), or f's own way if that spot is right on the decoy.
+func _decoy_aim(f: Fighter, c: Dictionary) -> Vector2:
+	var at: Vector3 = c["pos"]
+	var to := Vector2(f.staff_target.x - at.x, f.staff_target.z - at.z)
+	return to.normalized() if to.length_squared() > 0.01 else f.facing
+
+
+## The decoy c of f's Hair Clone spins: see _clone_spin.
+func _decoy_spin(f: Fighter, c: Dictionary, w: Dictionary) -> void:
 	var s := f.signature()
 	# Strike as if f stood on the decoy's spot, facing the way the decoy faces:
 	# every reach, height and cover check then runs from there. Only f's
@@ -1557,13 +1611,49 @@ func _clone_spin(f: Fighter, w: Dictionary) -> void:
 	f.facing = c["facing"]
 	_sig_fx(f, "spin", w)
 	var reach := float(s["range"])
-	var struck := _area(f, reach, 360.0, float(s["charge"]), float(s["drain"]), float(s["lift"]))
+	var struck := _area(f, reach, 360.0, float(s["charge"]), float(s["drain"]), float(s["lift"]), PARRY_NONE)
 	var cut := hazard.swept(self, f, reach, 180.0, 0.0, Rules.STALK_CUT_SIGNATURE)
-	var parried := f.state == Fighter.State.KNOCKBACK
-	if not w.is_empty() and not parried:
+	if not w.is_empty():
 		_shockwave(f, w, struck, cut)
 	f.pos = Vector3(home.x, f.pos.y, home.z)
 	f.facing = face
+
+
+## A Hair Clone staff strike from where f stands (or, borrowed, its decoy's
+## spot): the staff shoots out to full length along f's facing. Every opponent
+## in the lane, `staff_range` m long and `staff_width` m either side (to its
+## edge; something solid shields it), nearest first, takes a Signature strike
+## straight along the staff, unless it is in `skip`. A Parry does what `parry`
+## says (see _strike) and stops the staff there; the decoys in the lane pop
+## and it cuts what it sweeps. Returns `skip` plus the ids it reached.
+func _staff_strike(f: Fighter, skip: Dictionary, parry: int) -> Dictionary:
+	var s := f.signature()
+	var reach := float(s["staff_range"])
+	var width := float(s["staff_width"])
+	_sig_fx(f, "staff")
+	(events.back() as Dictionary)["r"] = reach
+	if parry != PARRY_TURNS:
+		(events.back() as Dictionary)["decoy"] = true
+	var reached := skip.duplicate()
+	var hits: Array = []  # [distance along the staff, fighter], nearest first
+	for o: Fighter in _combat_targets(f):
+		if not _can_reach(f, o) or skip.has(o.id):
+			continue
+		var d := Vector2(o.pos.x - f.pos.x, o.pos.z - f.pos.z)
+		var along := d.dot(f.facing)
+		if along <= 0.0 or along > reach + o.stat("radius") or absf(f.facing.cross(d)) > width + o.stat("radius"):
+			continue
+		hits.append([along, o])
+	hits.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	for e: Array in hits:
+		var o: Fighter = e[1]
+		reached[o.id] = true
+		if _strike(f, o, f.facing, float(s["staff_charge"]), f.stat("power"),
+				float(s["staff_drain"]), float(s["staff_lift"]), true, Vector2.ZERO, 1.0, parry) == PARRIED:
+			break
+	_hit_clones(f, reach, 0.0, width)
+	hazard.swept(self, f, reach, 0.0, width, Rules.STALK_CUT_SIGNATURE)
+	return reached
 
 
 ## The decoy of fighter `id` vanishes without spinning.

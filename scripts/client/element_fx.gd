@@ -226,6 +226,11 @@ static func sig_impact(fx: SigFx, animal: String, k: String, at: Vector3, facing
 			if k == "reappear":
 				_cloud_puff(fx, g + Vector3(0, 0.05, 0), 0.6)
 				return
+			if k == "staff_ready":
+				return
+			if k == "staff":
+				_cloud_puff(fx, g + d * float(Rules.signature("monkey").get("staff_range", 4.5)) + Vector3(0, 0.05, 0), 0.4)  # a wisp at the staff's tip
+				return
 			_cloud_puff(fx, g + Vector3(0, 0.05, 0), 1.1)
 		"crane":
 			fx._petals(g + Vector3(0, 1.0, 0), 8, 3.0, true)
