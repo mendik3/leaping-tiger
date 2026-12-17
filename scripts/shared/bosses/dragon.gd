@@ -29,6 +29,10 @@ extends Boss
 ## - TAIL_WINDUP (its arc marked on the floor), TAIL: the sweep; in its Rage
 ##   it leaves fire clouds that burn briefly.
 ## - PUFF_WINDUP (the cloud ringed): it blows a drifting cloud away.
+## - Thunder imps ride the drifting clouds (one each, a fixed pool): each
+##   Telegraphs, then throws a slow lightning orb at a fighter, all through
+##   the fight but while she lies Stunned. A strike knocks one off (silent
+##   until she has flown DRAGON_IMP_RETURN s); so does its orb sent back.
 ## - RAGE below DRAGON_RAGE_AT; the Crumbling rim at 2/3 and 1/3 of its
 ##   health; DEFEATED when its health is gone.
 ##
@@ -40,10 +44,13 @@ extends Boss
 enum Act { CIRCLE, DIVE_WINDUP, DIVE, LIFT, HOLD, BOLT_WINDUP, TAIL_WINDUP, TAIL, PUFF_WINDUP, CRASH, STUNNED,
 	LIFTOFF_WARN, SULK, LAUGH, RAGE, DEFEATED }
 ## What a strike reaches (aimed_part).
-enum Part { NONE = -1, HEAD, WHISKER_L, WHISKER_R, BODY, CLAW }
+enum Part { NONE = -1, HEAD, WHISKER_L, WHISKER_R, BODY, CLAW, IMP }
 ## A bolt's slot in the pool: free, flying at fighters, or sent back (+ BAT:
 ## batted rather than Parried).
 enum Bolt { FREE, FLYING, RETURNING, BATTED }
+## A Thunder imp: on its cloud (its next throw due), Telegraphing a throw, or
+## knocked off (silent).
+enum Imp { PERCHED, WINDUP, OFF }
 
 var act: int = Act.CIRCLE
 var act_time: float = 0.0
@@ -129,6 +136,26 @@ var _serial: int = 0
 ## Flavour (its laughs, the Pearl's glitch): from _fx, so they never change
 ## its moves. Seconds left of each, for the client.
 var _fx := RandomNumberGenerator.new()
+
+## Thunder imps, one per drifting cloud (imp i on cloud i + 1): its state,
+## seconds left of it (to its next throw, its Telegraph, or its return),
+## where it is, and whom it throws at. aimed_imp: the imp a strike reaches.
+## Their own RNG, so they never change her moves.
+var imp_state := PackedInt32Array()
+var imp_time := PackedFloat32Array()
+var imp_at := PackedVector2Array()
+var imp_target := PackedInt32Array()
+var aimed_imp: int = -1
+var _imp_rng := RandomNumberGenerator.new()
+## Their lightning orbs (a fixed pool, ADR 0015): Bolt.FREE, FLYING or
+## RETURNING (Parried or Batted back to the imp that threw it).
+var orb_kind := PackedInt32Array()
+var orb_pos := PackedVector2Array()
+var orb_vel := PackedVector2Array()
+var orb_age := PackedFloat32Array()
+var orb_imp := PackedInt32Array()
+var orb_who := PackedInt32Array()
+var orb_serial := PackedInt32Array()
 var glitch_left: float = 0.0
 var laugh_left: float = 0.0
 
@@ -152,12 +179,31 @@ func begin(fighters: int) -> void:
 	bolt_age.resize(Rules.DRAGON_BOLT_MAX)
 	bolt_who.resize(Rules.DRAGON_BOLT_MAX)
 	bolt_serial.resize(Rules.DRAGON_BOLT_MAX)
+	var n := CloudSea.drifting_cloud_count()
+	imp_state.resize(n)
+	imp_time.resize(n)
+	imp_at.resize(n)
+	imp_target.resize(n)
+	for i in n:
+		imp_state[i] = Imp.PERCHED
+		imp_time[i] = Rules.DRAGON_IMP_FIRST + Rules.DRAGON_IMP_STAGGER * float(i)
+		imp_target[i] = NO_TARGET
+		var c := CloudSea.path_center(i + 1, 0.0)
+		imp_at[i] = c - c.normalized() * float(Rules.CLOUD_SEA_CLOUDS[i]["radius"]) * Rules.DRAGON_IMP_IN
+	orb_kind.resize(Rules.DRAGON_IMP_ORB_MAX)
+	orb_pos.resize(Rules.DRAGON_IMP_ORB_MAX)
+	orb_vel.resize(Rules.DRAGON_IMP_ORB_MAX)
+	orb_age.resize(Rules.DRAGON_IMP_ORB_MAX)
+	orb_imp.resize(Rules.DRAGON_IMP_ORB_MAX)
+	orb_who.resize(Rules.DRAGON_IMP_ORB_MAX)
+	orb_serial.resize(Rules.DRAGON_IMP_ORB_MAX)
 	_place()
 
 
 func seed_with(value: int) -> void:
 	super.seed_with(value)
 	_fx.seed = value ^ 0x5bd1e995
+	_imp_rng.seed = value ^ 0x2545f491
 
 
 func hit_radius() -> float:
@@ -313,6 +359,16 @@ func aim_from(from: Vector2) -> void:
 		best = _surface(claw_point(), from, Rules.DRAGON_CLAW_RADIUS)
 		aimed_part = Part.CLAW
 		best_y = Rules.DRAGON_CLAW_Y
+	if not is_defeated():
+		for k in imp_state.size():
+			if imp_state[k] == Imp.OFF:
+				continue
+			var s := _surface(imp_at[k], from, Rules.DRAGON_IMP_RADIUS)
+			if aimed_part == Part.NONE or from.distance_to(s) < from.distance_to(best):
+				best = s
+				best_y = 0.0
+				aimed_part = Part.IMP
+				aimed_imp = k
 	if aimed_part == Part.NONE:
 		pos = Vector3(head.x, alt, head.y)
 		return
@@ -328,6 +384,10 @@ static func _surface(c: Vector2, from: Vector2, r: float) -> Vector2:
 func take_damage(sim: RoundSim, by: Fighter, amount: float) -> float:
 	if is_defeated() or aimed_part == Part.NONE or pos.y > Rules.DRAGON_REACH_Y:
 		return -1.0
+	if aimed_part == Part.IMP:
+		_knock_imp(sim, aimed_imp, by.id if by != null else NO_TARGET)
+		_lose(sim, by, Rules.DRAGON_IMP_KNOCK_DAMAGE)
+		return Rules.DRAGON_IMP_KNOCK_DAMAGE
 	var mult := damage_mult()
 	match aimed_part:
 		Part.BODY:
@@ -385,6 +445,10 @@ func _enter_rage(sim: RoundSim) -> void:
 func _defeat(sim: RoundSim, by: Fighter) -> void:
 	for i in Rules.DRAGON_BOLT_MAX:
 		bolt_kind[i] = Bolt.FREE
+	for i in Rules.DRAGON_IMP_ORB_MAX:
+		orb_kind[i] = Bolt.FREE
+	for k in imp_state.size():
+		imp_state[k] = Imp.OFF  # they flee with her
 	fire.clear()
 	if held:
 		held = false
@@ -461,6 +525,8 @@ func boss_step(sim: RoundSim) -> void:
 				_after_move()
 	_follow()
 	_step_bolts(sim)
+	_step_imps(sim)
+	_step_orbs(sim)
 	_bats(sim)
 	_step_fire(sim)
 	_place()
@@ -1034,6 +1100,10 @@ func _bats(sim: RoundSim) -> void:
 			if bolt_kind[i] == Bolt.FLYING and Hazard.in_sweep(at, f.facing, bolt_pos[i], Rules.DRAGON_BOLT_RADIUS,
 					reach, half, 0.0):
 				_send_back(sim, i, f, Bolt.BATTED)
+		for i in Rules.DRAGON_IMP_ORB_MAX:
+			if orb_kind[i] == Bolt.FLYING and Hazard.in_sweep(at, f.facing, orb_pos[i], Rules.DRAGON_IMP_ORB_RADIUS,
+					reach, half, 0.0):
+				_orb_back(sim, i, f)
 
 
 # --- Tail sweep, fire and Cloud puff -------------------------------------------------------
@@ -1137,6 +1207,173 @@ func _puff_windup(sim: RoundSim) -> void:
 		_set_act(Act.CIRCLE, rest_time())
 
 
+# --- Thunder imps -------------------------------------------------------------------
+
+## Where imp k perches: on its cloud, in from the centre toward the main floor.
+func _imp_spot(sea: CloudSea, k: int) -> Vector2:
+	var c := sea.cloud_center(k + 1)
+	var inward := -c.normalized() if c.length() > 0.5 else Vector2.ZERO
+	return c + inward * sea.cloud_radius(k + 1) * Rules.DRAGON_IMP_IN
+
+
+## Whether she is in the air (not lying as a bridge, Stunned or Defeated):
+## only then do the imps throw, and do knocked-off ones come back.
+func imps_awake() -> bool:
+	return not lying and not is_stunned() and not is_defeated()
+
+
+func _imp_every() -> float:
+	return (Rules.DRAGON_RAGE_IMP_EVERY if raging else Rules.DRAGON_IMP_EVERY) \
+		+ _imp_rng.randf_range(0.0, Rules.DRAGON_IMP_JITTER)
+
+
+func _step_imps(sim: RoundSim) -> void:
+	var sea := sim.hazard as CloudSea
+	if sea == null:
+		return
+	var awake := imps_awake()
+	for k in imp_state.size():
+		imp_at[k] = _imp_spot(sea, k)
+		match imp_state[k]:
+			Imp.OFF:
+				if not awake:
+					continue
+				imp_time[k] -= Rules.DT
+				if imp_time[k] <= 0.0:
+					imp_state[k] = Imp.PERCHED
+					imp_time[k] = Rules.DRAGON_IMP_GRACE
+					sim.events.append({"t": "dragon_imp_return", "i": k, "x": imp_at[k].x, "z": imp_at[k].y})
+			Imp.PERCHED:
+				if not awake:
+					continue
+				imp_time[k] -= Rules.DT
+				if imp_time[k] > 0.0:
+					continue
+				var ids: Array[int] = []
+				for id: int in sim.fighters:
+					var f: Fighter = sim.fighters[id]
+					if f.is_in() and not f.is_hidden() \
+							and imp_at[k].distance_to(Vector2(f.pos.x, f.pos.z)) <= Rules.DRAGON_IMP_RANGE:
+						ids.append(id)
+				if ids.is_empty():
+					imp_time[k] = 0.5
+					continue
+				imp_target[k] = ids[_imp_rng.randi_range(0, ids.size() - 1)]
+				imp_state[k] = Imp.WINDUP
+				imp_time[k] = Rules.DRAGON_RAGE_IMP_WARN if raging else Rules.DRAGON_IMP_WARN
+				sim.events.append({"t": "dragon_imp_windup", "i": k, "to": imp_target[k], "x": imp_at[k].x,
+					"z": imp_at[k].y, "w": imp_time[k]})
+			Imp.WINDUP:
+				if not awake:
+					# She crashed: it holds its throw until she is up again.
+					imp_state[k] = Imp.PERCHED
+					imp_time[k] = Rules.DRAGON_IMP_GRACE
+					continue
+				imp_time[k] -= Rules.DT
+				if imp_time[k] > 0.0:
+					continue
+				imp_state[k] = Imp.PERCHED
+				imp_time[k] = _imp_every()
+				var f: Fighter = sim.fighters.get(imp_target[k])
+				if f == null or not f.is_in():
+					continue
+				var aim := Vector2(f.pos.x, f.pos.z) - imp_at[k]
+				aim = aim.normalized() if aim.length() > 0.05 else -imp_at[k].normalized()
+				_spawn_orb(imp_at[k], aim * Rules.DRAGON_IMP_ORB_SPEED, k)
+				sim.events.append({"t": "dragon_imp_orb", "i": k, "to": imp_target[k], "x": imp_at[k].x,
+					"z": imp_at[k].y, "dx": aim.x, "dz": aim.y})
+
+
+## A strike, or its own orb sent back, knocks imp k off its cloud: silent
+## until she has flown DRAGON_IMP_RETURN s.
+func _knock_imp(sim: RoundSim, k: int, by: int) -> void:
+	if k < 0 or k >= imp_state.size() or imp_state[k] == Imp.OFF:
+		return
+	imp_state[k] = Imp.OFF
+	imp_time[k] = Rules.DRAGON_IMP_RETURN
+	sim.events.append({"t": "dragon_imp_knocked", "i": k, "by": by, "x": imp_at[k].x, "z": imp_at[k].y})
+
+
+## How many imps are on their clouds (not knocked off).
+func imps_up() -> int:
+	var n := 0
+	for k in imp_state.size():
+		if imp_state[k] != Imp.OFF:
+			n += 1
+	return n
+
+
+func _spawn_orb(at: Vector2, vel: Vector2, k: int) -> void:
+	for i in Rules.DRAGON_IMP_ORB_MAX:
+		if orb_kind[i] != Bolt.FREE:
+			continue
+		orb_kind[i] = Bolt.FLYING
+		orb_pos[i] = at
+		orb_vel[i] = vel
+		orb_age[i] = 0.0
+		orb_imp[i] = k
+		orb_who[i] = NO_TARGET
+		orb_serial[i] = _serial
+		_serial += 1
+		return
+
+
+## How many imp orbs are out.
+func orb_count() -> int:
+	var n := 0
+	for i in Rules.DRAGON_IMP_ORB_MAX:
+		if orb_kind[i] != Bolt.FREE:
+			n += 1
+	return n
+
+
+## A Parry or a charged Swing sends an orb back at the imp that threw it.
+func _orb_back(sim: RoundSim, i: int, f: Fighter) -> void:
+	orb_kind[i] = Bolt.RETURNING
+	orb_who[i] = f.id
+	sim.events.append({"t": "dragon_imp_orb_back", "by": f.id, "i": orb_imp[i], "x": orb_pos[i].x, "z": orb_pos[i].y})
+
+
+func _step_orbs(sim: RoundSim) -> void:
+	for i in Rules.DRAGON_IMP_ORB_MAX:
+		var kind := orb_kind[i]
+		if kind == Bolt.FREE:
+			continue
+		orb_age[i] += Rules.DT
+		var at := orb_pos[i]
+		if kind == Bolt.RETURNING:
+			var d := imp_at[orb_imp[i]] - at
+			var travel := Rules.DRAGON_IMP_ORB_RETURN_SPEED * Rules.DT
+			if d.length() <= Rules.DRAGON_IMP_RADIUS + travel or orb_age[i] > Rules.DRAGON_IMP_ORB_LIFE * 2.0:
+				orb_kind[i] = Bolt.FREE
+				_knock_imp(sim, orb_imp[i], orb_who[i])
+				continue
+			orb_vel[i] = d.normalized() * Rules.DRAGON_IMP_ORB_RETURN_SPEED
+			orb_pos[i] = at + orb_vel[i] * Rules.DT
+			continue
+		var to := at + orb_vel[i] * Rules.DT
+		orb_pos[i] = to
+		if orb_age[i] > Rules.DRAGON_IMP_ORB_LIFE:
+			orb_kind[i] = Bolt.FREE
+			continue
+		for id: int in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			if not _touchable(f):
+				continue
+			var p := Vector2(f.pos.x, f.pos.z)
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, at, to)) > Rules.DRAGON_IMP_ORB_RADIUS + f.stat("radius"):
+				continue
+			if f.is_parrying() or f.is_dancing():
+				if f.is_parrying():
+					f.parry_succeeded()
+				_orb_back(sim, i, f)
+			else:
+				orb_kind[i] = Bolt.FREE
+				_hit(sim, f, orb_vel[i].normalized(), Rules.DRAGON_IMP_ORB_KNOCK, Rules.DRAGON_IMP_ORB_DRAIN,
+					Rules.DRAGON_IMP_ORB_LIFT, "imp_orb")
+			break
+
+
 # --- Snapshot -------------------------------------------------------------------
 
 ## Boss.to_snapshot() (its head at 1, 2) plus [9 head height, 10 act length,
@@ -1146,7 +1383,9 @@ func _puff_windup(sim: RoundSim) -> void:
 ## whiskers' health (shares, left, right), 21 tail [pivot x, z, from angle,
 ## span, reach], 22 fire (flat x, z, seconds left), 23 bolts (flat serial,
 ## kind, x, z, vx, vz), 24 the bolts' target, 25 glitch s left, 26 laugh s
-## left, 27 the puffed cloud (0: none), 28 lying, 29 the Pearl armed].
+## left, 27 the puffed cloud (0: none), 28 lying, 29 the Pearl armed, 30
+## Thunder imps (flat state, x, z, seconds left, per imp), 31 imp orbs (flat
+## serial, kind, x, z, vx, vz)].
 func to_snapshot() -> Array:
 	var bf := PackedFloat32Array()
 	for i in body.size():
@@ -1159,10 +1398,18 @@ func to_snapshot() -> Array:
 		if bolt_kind[i] != Bolt.FREE:
 			sf.append_array(PackedFloat32Array([bolt_serial[i], bolt_kind[i], bolt_pos[i].x, bolt_pos[i].y,
 				bolt_vel[i].x, bolt_vel[i].y]))
+	var imf := PackedFloat32Array()
+	for k in imp_state.size():
+		imf.append_array(PackedFloat32Array([imp_state[k], imp_at[k].x, imp_at[k].y, imp_time[k]]))
+	var of := PackedFloat32Array()
+	for i in Rules.DRAGON_IMP_ORB_MAX:
+		if orb_kind[i] != Bolt.FREE:
+			of.append_array(PackedFloat32Array([orb_serial[i], orb_kind[i], orb_pos[i].x, orb_pos[i].y,
+				orb_vel[i].x, orb_vel[i].y]))
 	return [kind, head.x, head.y, heading.x, heading.y, act, act_time, health, max_health,
 		alt, act_len, rim, held, pearl.pos.x, pearl.pos.y, pearl.pos.z, grip / maxf(grip_max(), 0.001), raging,
 		bf, PackedFloat32Array([lane_from.x, lane_from.y, lane_to.x, lane_to.y, lane_half, float(dive_crash),
 			float(dive_pass), float(swoop)]),
 		PackedFloat32Array([whisker_health[0] / Rules.DRAGON_WHISKER_HEALTH, whisker_health[1] / Rules.DRAGON_WHISKER_HEALTH]),
 		PackedFloat32Array([tail_c.x, tail_c.y, tail_from, tail_span, Rules.DRAGON_TAIL_REACH]),
-		ff, sf, bolt_target, glitch_left, laugh_left, puff_k, lying, armed]
+		ff, sf, bolt_target, glitch_left, laugh_left, puff_k, lying, armed, imf, of]

@@ -6,7 +6,10 @@ extends BossView
 ## Pearl (with LAO-9000's green glitch now and then), its Pearl bolts, and on
 ## the floor its Telegraphs: the dive's glowing landing lane, the tail's arc,
 ## the cloud it means to puff, the lift-off ripple running tail to head, and
-## its Rage's fire clouds.
+## its Rage's fire clouds. Her Thunder imps ride the drifting clouds: little
+## puffy cloud sprites made here from primitives (no model), jade, white and
+## gold like her, two glowing eyes and a spark that swells in their Telegraph;
+## their lightning orbs crackle across the floor.
 ##
 ## Its model is assets/bosses/dragon.glb (docs/boss-pearl-dragon.md): body
 ## nodes seg_00... laid on the sim's body points, a head node ("head", with
@@ -77,6 +80,11 @@ var _puffs: Array[MeshInstance3D] = []  ## pooled cloud puffs thrown by the gust
 var _puff_data := PackedFloat32Array()  ## per puff: age, life, velocity x y z, size
 var _puff_rng := RandomNumberGenerator.new()  ## the view's own: puffs are drawn only
 var _back_mat: StandardMaterial3D   ## her back's soft glow while she lies as a bridge
+var _imps: Array[Node3D] = []        ## one per Thunder imp: [body, spark] under each
+var _imp_eyes: Array[StandardMaterial3D] = []
+var _imp_seen := PackedInt32Array()   ## the state each was last drawn in
+var _imp_fall := PackedFloat32Array() ## s since knocked off (its tumble), or since back (its pop)
+var _orbs: Array[MeshInstance3D] = []
 
 
 func _build() -> void:
@@ -275,6 +283,9 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		_place_body(head, face, pts, act, act_time, fade)
 	_place_pearl(a, b, t, s)
 	_place_bolts(s[23] as PackedFloat32Array)
+	if s.size() >= 32:
+		_place_imps(a, b, t, s, delta)
+		_place_orbs(s[31] as PackedFloat32Array)
 	_play_dragon(act)
 	_ground.clear_surfaces()
 	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -286,6 +297,8 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_draw_tail(s, act, act_time, delta)
 	_draw_fire(s[22] as PackedFloat32Array)
 	_draw_puff(s, act)
+	if s.size() >= 32:
+		_draw_imp_warn(s[30] as PackedFloat32Array)
 	_ground.surface_end()
 	_stars.visible = act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.CRASH
 	if _stars.visible:
@@ -881,8 +894,24 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_tail_windup":
 			_play("swing_charge", -10.0, 0.6)
 		"dragon_hit":
-			_play("hit_full", 0.0, 0.8)
-			_shake = maxf(_shake, 0.25)
+			if String(ev.get("w", "")) == "imp_orb":
+				_play("hit_full", -5.0, 1.3)
+				_shake = maxf(_shake, 0.12)
+			else:
+				_play("hit_full", 0.0, 0.8)
+				_shake = maxf(_shake, 0.25)
+		"dragon_imp_windup":
+			_cue("dragon_imp_windup", "swing_charge", -12.0, 1.8)
+		"dragon_imp_orb":
+			_cue("dragon_imp_orb", "pingpong_pok", -6.0, _rng.randf_range(1.35, 1.5))
+		"dragon_imp_orb_back":
+			_play("parry", -4.0, 1.4)
+		"dragon_imp_knocked":
+			_cue("dragon_imp_knocked", "smash_twinkle", -4.0, 1.6)
+			_puff(at + Vector3(0, 0.5, 0), 8, 2.5)
+		"dragon_imp_return":
+			_cue("dragon_imp_return", "smash_twinkle", -10.0, 2.0)
+			_puff(at + Vector3(0, 0.5, 0), 6, 1.5)
 		"dragon_laugh":
 			_laughing = 1.0
 			_cue("dragon_laugh", "smash_twinkle", -6.0, 1.3)
@@ -902,3 +931,149 @@ func on_event(ev: Dictionary) -> void:
 			_cue("dragon_defeated", "smash_whistle", -2.0, 0.5)
 			_shake = maxf(_shake, 0.4)
 			_puff(at, 30, 3.5)
+
+
+# --- Thunder imps -------------------------------------------------------------------
+
+const IMP_CLOUD := Color(0.97, 0.98, 1.0)
+const IMP_EYE := Color(1.0, 0.86, 0.35)
+const IMP_SPARK := Color(1.0, 0.9, 0.45)
+const IMP_WARN_COL := Color(1.0, 0.85, 0.3, 0.55)
+const ORB_COL := Color(1.0, 0.95, 0.6)
+const ORB_BACK_COL := Color(0.55, 1.0, 0.8)
+const IMP_SCALE := 1.6  ## the code imp's size (its parts are laid out at 1)
+
+
+## A Thunder imp from primitives: a puffy white cloud body with a jade tuft,
+## two glowing gold eyes and a gold spark above. Its children: 0 the body, 1
+## the spark.
+func _make_imp() -> Node3D:
+	var root := Node3D.new()
+	root.top_level = true
+	root.scale = Vector3.ONE * IMP_SCALE
+	add_child(root)
+	var body := Node3D.new()
+	root.add_child(body)
+	var cloud := ModelKit.mat(IMP_CLOUD)
+	cloud.emission_enabled = true
+	cloud.emission = Color(0.55, 0.6, 0.7)
+	var jade := ModelKit.mat(JADE)
+	ModelKit.part(body, ModelKit.sphere(0.42), cloud, Vector3(0, 0.55, 0))
+	ModelKit.part(body, ModelKit.sphere(0.28), cloud, Vector3(0.34, 0.47, 0.02))
+	ModelKit.part(body, ModelKit.sphere(0.28), cloud, Vector3(-0.34, 0.47, 0.02))
+	ModelKit.part(body, ModelKit.sphere(0.3), cloud, Vector3(0, 0.6, -0.24))
+	ModelKit.part(body, ModelKit.sphere(0.24), cloud, Vector3(0.12, 0.86, 0.02))
+	ModelKit.part(body, ModelKit.sphere(0.2), cloud, Vector3(-0.15, 0.82, -0.05))
+	ModelKit.part(body, ModelKit.sphere(0.16), jade, Vector3(0, 0.45, -0.45))
+	ModelKit.part(body, ModelKit.sphere(0.1), jade, Vector3(0, 0.38, -0.6))
+	var eye := StandardMaterial3D.new()
+	eye.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	eye.albedo_color = IMP_EYE
+	_imp_eyes.append(eye)
+	for side: float in [-1.0, 1.0]:
+		ModelKit.part(body, ModelKit.sphere(0.09), eye, Vector3(0.15 * side, 0.62, 0.36), Vector3.ZERO,
+			Vector3(1.0, 1.5, 0.6))
+	var spark := Node3D.new()
+	spark.position = Vector3(0, 1.3, 0)
+	root.add_child(spark)
+	var gold := StandardMaterial3D.new()
+	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gold.albedo_color = IMP_SPARK
+	ModelKit.part(spark, ModelKit.star_mesh(0.22, 0.08), gold, Vector3.ZERO)
+	ModelKit.part(spark, ModelKit.box(Vector3(0.05, 0.3, 0.05)), gold, Vector3(0.04, -0.2, 0), Vector3(0, 0, 0.5))
+	return root
+
+
+## Each imp on its cloud: bobbing when perched, trembling and lit up with its
+## spark swelling in its Telegraph, tumbling off when knocked, popping back.
+func _place_imps(a: Array, b: Array, t: float, s: Array, delta: float) -> void:
+	var pb: PackedFloat32Array = b[30]
+	var pa: PackedFloat32Array = a[30] if a.size() >= 32 and (a[30] as PackedFloat32Array).size() == pb.size() else pb
+	var n := pb.size() / 4
+	var cur: PackedFloat32Array = s[30]
+	while _imps.size() < n:
+		_imps.append(_make_imp())
+		_imp_seen.append(DragonBoss.Imp.PERCHED)
+		_imp_fall.append(1.0)
+	for k in n:
+		var st := int(cur[k * 4]) if cur.size() == pb.size() else int(pb[k * 4])
+		var at := Vector3(lerpf(pa[k * 4 + 1], pb[k * 4 + 1], t), 0.0, lerpf(pa[k * 4 + 2], pb[k * 4 + 2], t))
+		if st != _imp_seen[k]:
+			if st == DragonBoss.Imp.OFF or _imp_seen[k] == DragonBoss.Imp.OFF:
+				_imp_fall[k] = 0.0
+			_imp_seen[k] = st
+		_imp_fall[k] += delta
+		var imp := _imps[k]
+		var body := imp.get_child(0) as Node3D
+		var spark := imp.get_child(1) as Node3D
+		var out := Vector2(at.x, at.z)
+		# Mostly toward the camera (+z), so its eyes read, turned a little inward.
+		var face := (Vector2(0, 1) - out.normalized() * 0.5).normalized() if out.length() > 0.5 else Vector2(0, 1)
+		imp.rotation = Vector3(0, atan2(face.x, face.y), 0)
+		var f := _imp_fall[k]
+		if st == DragonBoss.Imp.OFF:
+			# Knocked off: tumbles out and down past the cloud.
+			imp.visible = f < 1.4
+			var away := Vector3(out.normalized().x, 0, out.normalized().y) if out.length() > 0.5 else Vector3.RIGHT
+			imp.position = at + away * f * 2.5 + Vector3(0, 1.2 * f - 5.0 * f * f, 0)
+			body.rotation = Vector3(f * 9.0, 0, f * 5.0)
+			spark.visible = false
+			continue
+		imp.visible = true
+		var pop := clampf(f / 0.35, 0.0, 1.0)
+		var bob := 0.12 * sin(_time * 2.6 + float(k) * 1.9)
+		var warn := st == DragonBoss.Imp.WINDUP
+		var shake := Vector3(sin(_time * 53.0 + k) * 0.05, 0, cos(_time * 47.0 + k) * 0.05) if warn else Vector3.ZERO
+		imp.position = at + Vector3(0, bob + (0.25 if warn else 0.0), 0) + shake
+		var squash := 1.0 + 0.06 * sin(_time * 5.2 + float(k))
+		body.rotation = Vector3.ZERO
+		body.scale = Vector3(squash, 2.0 - squash, squash) * (0.2 + 0.8 * pop)
+		spark.visible = true
+		var swell := 1.0
+		if warn:
+			var left := cur[k * 4 + 3] if cur.size() == pb.size() else pb[k * 4 + 3]
+			swell = 1.0 + 1.6 * clampf(1.0 - left / Rules.DRAGON_IMP_WARN, 0.0, 1.0)
+		spark.scale = Vector3.ONE * swell * (0.85 + 0.15 * sin(_time * 21.0 + k)) * pop
+		spark.rotation = Vector3(0, _time * 4.0, 0)
+		_imp_eyes[k].albedo_color = IMP_EYE.lerp(Color.WHITE, 0.7) if warn and fmod(_time * 10.0, 1.0) < 0.5 else IMP_EYE
+
+
+## A Thunder imp's Telegraph on its cloud: a pulsing gold ring under it.
+func _draw_imp_warn(imf: PackedFloat32Array) -> void:
+	for k in imf.size() / 4:
+		if int(imf[k * 4]) != DragonBoss.Imp.WINDUP:
+			continue
+		var c := Vector2(imf[k * 4 + 1], imf[k * 4 + 2])
+		var col := IMP_WARN_COL
+		col.a *= 0.6 + 0.4 * sin(_time * 18.0)
+		_ring(c, 1.3, 0.16, col, 0.22, 20)
+
+
+## Its orbs: crackling gold-white balls of lightning (jade sent back).
+func _place_orbs(of: PackedFloat32Array) -> void:
+	var n := of.size() / 6
+	while _orbs.size() < n:
+		var m := MeshInstance3D.new()
+		m.mesh = ModelKit.sphere(Rules.DRAGON_IMP_ORB_RADIUS)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = ORB_COL
+		m.material_override = mat
+		m.top_level = true
+		var core := MeshInstance3D.new()
+		core.mesh = ModelKit.star_mesh(Rules.DRAGON_IMP_ORB_RADIUS * 1.5, 0.05)
+		var cm := StandardMaterial3D.new()
+		cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cm.albedo_color = Color(1.0, 0.82, 0.2)
+		core.material_override = cm
+		m.add_child(core)
+		add_child(m)
+		_orbs.append(m)
+	for i in _orbs.size():
+		_orbs[i].visible = i < n
+		if i < n:
+			var back := int(of[i * 6 + 1]) != DragonBoss.Bolt.FLYING
+			_orbs[i].global_position = Vector3(of[i * 6 + 2], 0.65 + 0.06 * sin(_time * 30.0 + i), of[i * 6 + 3])
+			_orbs[i].scale = Vector3.ONE * (0.85 + 0.25 * absf(sin(_time * 37.0 + float(i) * 2.1)))
+			(_orbs[i].get_child(0) as Node3D).rotation = Vector3(_time * 9.0, _time * 13.0 + i, 0)
+			(_orbs[i].material_override as StandardMaterial3D).albedo_color = ORB_BACK_COL if back else ORB_COL

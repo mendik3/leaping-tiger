@@ -232,7 +232,7 @@ The Giant AI's body: the arc of monitors across the back of its arena, solid fro
 _Avoid_: Monitor, body (alone)
 
 **Pearl Dragon**:
-Lady Lung, a Boss: a long, vain, playful cloud dragon (jade and gold, whiskers, a flame mane) circling high over the Sea of Clouds, out of every strike's reach, chasing her Pearl. Wherever a fighter's strike leaves the Pearl she Dives at it; near an edge she Crashes into a Bridge, her opening. Holding the Pearl she fires Pearl bolts; she also sweeps her tail through a marked arc and gives Cloud puffs. Now and then her Pearl flickers with green glyphs.
+Lady Lung, a Boss: a long, vain, playful cloud dragon (jade and gold, whiskers, a flame mane) circling high over the Sea of Clouds, out of every strike's reach, chasing her Pearl. Wherever a fighter's strike leaves the Pearl she Dives at it; near an edge she Crashes into a Bridge, her opening. Holding the Pearl she fires Pearl bolts; she also sweeps her tail through a marked arc and gives Cloud puffs, and her Thunder imps throw lightning orbs from the drifting clouds. Now and then her Pearl flickers with green glyphs.
 _Avoid_: Serpent, wyrm (in code: `dragon`, `DragonBoss`)
 
 **Pearl**:
@@ -250,6 +250,10 @@ A slow glowing orb the Pearl Dragon fires from the Pearl in her claw (three at o
 
 **Cloud puff**:
 The Pearl Dragon blowing on a drifting cloud (its Telegraph: she draws breath, the cloud ringed): it speeds off away from the main floor, so its riders must hop off.
+
+**Thunder imp**:
+A small cloud sprite riding one of the Pearl Dragon's drifting clouds (one each): after its Telegraph (it trembles, its spark swells, a gold ring under it) it throws a slow lightning orb at a fighter. A strike, or its own orb Parried or Batted home, knocks it off its cloud; it comes back once she has flown a while. It holds its fire while she lies Stunned. Not a Boss or a Part: it has no health.
+_Avoid_: Minion, mob (in code: `imp`, `DragonBoss.Imp`)
 
 **Drifting cloud**:
 On the Sea of Clouds, a flat patch of cloud at floor height drifting slowly on a fixed path round the main floor, near enough at times to step onto and ride. Off every cloud is the void.
@@ -294,7 +298,7 @@ A line a Boss says to mock the fighters during its fight, without stopping play.
 _Avoid_: Quip, bark, voice line (a Taunt may have one)
 
 **Rage**:
-A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Pearl Dragon's starts below 30%: two Dives for each landing of the Pearl, Pearl bolts in threes, fire clouds left burning behind her tail sweep, and far fewer laughs. The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often, its Caddy crabs come in pairs and its Tee shots fan out.
+A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Pearl Dragon's starts below 30%: two Dives for each landing of the Pearl, Pearl bolts in threes, fire clouds left burning behind her tail sweep, shorter rests, quicker Thunder imps, and far fewer laughs. The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often, its Caddy crabs come in pairs and its Tee shots fan out.
 _Avoid_: Enrage, berserk, phase 4 (in UI)
 
 **Ground Pound**:
@@ -330,7 +334,7 @@ One of the Giant AI's attacks, borrowed from shoot-'em-ups: a Fan of glyphs, a S
 _Avoid_: Attack pattern, bullet pattern, wave (a fan fires in waves)
 
 **Telegraph**:
-What a Boss shows before an attack lands, so it can be read and dodged: the boar's glowing lane, the Giant Octopus's practice swing (its arc marked on the deck), its tensing tentacles before a Heave, the Pearl Dragon's glowing dive lane, tail arc, ringed cloud and her body rippling before lift-off, the Giant AI's typed command, its aim lines, lock rings and each sweep's start line, gaps and safe corridors. Every Pattern has one.
+What a Boss shows before an attack lands, so it can be read and dodged: the boar's glowing lane, the Giant Octopus's practice swing (its arc marked on the deck), its tensing tentacles before a Heave, the Pearl Dragon's glowing dive lane, tail arc, ringed cloud, her body rippling before lift-off and her Thunder imps' swelling sparks, the Giant AI's typed command, its aim lines, lock rings and each sweep's start line, gaps and safe corridors. Every Pattern has one.
 _Avoid_: Warning, tell, wind-up (the boar's wind-up is its Telegraph)
 
 **Lock-on**:

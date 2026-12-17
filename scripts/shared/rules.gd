@@ -1698,7 +1698,7 @@ const OCTOPUS_TAUNTS := {
 ## base is large and each fighter adds less (bot bench: 2 and 4 bots both
 ## about 5 minutes).
 const DRAGON_HEALTH := 980.0
-const DRAGON_HEALTH_PER_FIGHTER := 505.0
+const DRAGON_HEALTH_PER_FIGHTER := 475.0
 ## Below this share of its health, its Rage (glossary).
 const DRAGON_RAGE_AT := 0.3
 ## The Crumbling rim: the main floor's radius at each step of its health is
@@ -1752,11 +1752,12 @@ const DRAGON_CIRCLE_R := 11.0
 const DRAGON_ORBIT := 0.35
 const DRAGON_FLY_SPEED := 12.0
 const DRAGON_RUSH_SPEED := 22.0
-## Between moves it circles this long (s); its Rage a little less.
-const DRAGON_REST := 1.8
-const DRAGON_RAGE_REST := 1.5
+## Between moves it circles this long (s): short, so with its Thunder imps'
+## orbs there is always something to dodge; its Rage rests less still.
+const DRAGON_REST := 1.2
+const DRAGON_RAGE_REST := 1.0
 ## Its first move waits this long into the fight.
-const DRAGON_FIRST_REST := 3.0
+const DRAGON_FIRST_REST := 2.0
 
 ## The Pearl (glossary): a GongBall the Boss owns, struck like Gong Golf's
 ## ball. It starts at DRAGON_PEARL_START and rolls to a stop at
@@ -1947,6 +1948,45 @@ const DRAGON_BOT_GOLF_GAP := 0.5
 ## (a Dodge lasts DODGE_TIME, so pressed as the sweep starts it would be
 ## over before the tail comes round).
 const DRAGON_BOT_TAIL_DODGE_AT := 0.08
+## Thunder imps (glossary): one small cloud sprite rides each drifting cloud
+## (a fixed pool, one per cloud, ADR 0015), perched DRAGON_IMP_IN of the
+## cloud's radius in from its centre toward the main floor. Every
+## DRAGON_IMP_EVERY s (plus up to DRAGON_IMP_JITTER; its Rage:
+## DRAGON_RAGE_IMP_EVERY), the first DRAGON_IMP_FIRST s in and the next imps
+## DRAGON_IMP_STAGGER s apart, it Telegraphs for DRAGON_IMP_WARN (its Rage:
+## DRAGON_RAGE_IMP_WARN), then throws a slow lightning orb (DRAGON_IMP_ORB_*;
+## a pool of DRAGON_IMP_ORB_MAX) at a fighter within DRAGON_IMP_RANGE m.
+## While the dragon is Stunned (a bridge) they hold their fire. A strike
+## (within DRAGON_IMP_RADIUS) knocks one off its cloud, silent, and deals the
+## dragon DRAGON_IMP_KNOCK_DAMAGE; so does its own orb Parried or Batted back
+## into it. It comes back after DRAGON_IMP_RETURN s of the dragon flying, and
+## throws DRAGON_IMP_GRACE s later.
+const DRAGON_IMP_IN := 0.4
+const DRAGON_IMP_RADIUS := 0.55
+const DRAGON_IMP_FIRST := 4.0
+const DRAGON_IMP_STAGGER := 1.8
+const DRAGON_IMP_EVERY := 6.0
+const DRAGON_RAGE_IMP_EVERY := 3.5
+const DRAGON_IMP_JITTER := 1.2
+const DRAGON_IMP_WARN := 1.0
+const DRAGON_RAGE_IMP_WARN := 0.75
+const DRAGON_IMP_RANGE := 24.0
+const DRAGON_IMP_RETURN := 14.0
+const DRAGON_IMP_GRACE := 2.0
+const DRAGON_IMP_KNOCK_DAMAGE := 4.0
+const DRAGON_IMP_ORB_MAX := 9
+const DRAGON_IMP_ORB_SPEED := 5.0
+const DRAGON_IMP_ORB_RADIUS := 0.35
+const DRAGON_IMP_ORB_LIFE := 7.0
+const DRAGON_IMP_ORB_RETURN_SPEED := 16.0
+const DRAGON_IMP_ORB_DRAIN := 6.0
+const DRAGON_IMP_ORB_KNOCK := 3.0
+const DRAGON_IMP_ORB_LIFT := 0.3
+## Bots: the last bot in play (of two or more) hunts an imp whose cloud
+## overlaps the main floor by DRAGON_BOT_IMP_OVERLAP m and lies within
+## DRAGON_BOT_IMP_NEAR m of it, while it is not golfing or on the claw.
+const DRAGON_BOT_IMP_OVERLAP := 0.8
+const DRAGON_BOT_IMP_NEAR := 12.0
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its

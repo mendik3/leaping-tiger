@@ -1014,6 +1014,17 @@ func _dragon_fight(me: Fighter, sim: RoundSim, d: DragonBoss, f: InputFrame) -> 
 				f.aim = -p.normalized()  # a swing that meets the Pearl sends it inward
 			var side := 1.0 if slot % 2 == 0 else -1.0
 			spot = aim.normalized().rotated(side * (0.35 + 0.1 * float(slot))) * maxf(2.0, rim - 5.0)
+	var hunt := -1
+	if not golf and _dragon_golfer(sim, d) != me.id and (not d.held or slot >= Rules.DRAGON_BOT_CLAW_STRIKERS):
+		hunt = _dragon_imp_hunt(sim, d, p, slot)
+	if hunt >= 0:
+		# Out over the rim where its cloud overlaps the floor, then at it.
+		var imp := d.imp_at[hunt]
+		var gate := (sim.hazard as CloudSea).cloud_center(hunt + 1).normalized() * (rim - 0.6)
+		if (sim.hazard as CloudSea).cloud_under(p) == hunt + 1 or p.distance_to(imp) < 2.5 or p.distance_to(gate) < 0.8:
+			strike = imp
+		else:
+			spot = gate
 	if strike != Vector2.INF:
 		var to := strike - p
 		f.aim = to.normalized() if to.length() > 0.05 else f.aim
@@ -1022,7 +1033,35 @@ func _dragon_fight(me: Fighter, sim: RoundSim, d: DragonBoss, f: InputFrame) -> 
 	elif spot != Vector2.INF:
 		var to := spot - p
 		f.move = to.normalized() if to.length() > 0.6 else Vector2.ZERO
-	_dragon_keep_clear(me, sim, d, p, r, f, golf)
+	_dragon_keep_clear(me, sim, d, p, r, f, golf or hunt >= 0)
+
+
+## The Thunder imp this bot goes to knock off (-1: none): only the last bot
+## in play, of two or more, hunts, the nearest imp (within
+## DRAGON_BOT_IMP_NEAR) whose cloud overlaps the main floor.
+static func _dragon_imp_hunt(sim: RoundSim, d: DragonBoss, p: Vector2, slot: int) -> int:
+	var sea := sim.hazard as CloudSea
+	if sea == null:
+		return -1
+	var n := 0
+	for id: int in sim.fighters:
+		if (sim.fighters[id] as Fighter).is_in():
+			n += 1
+	if n < 2 or slot != n - 1:
+		return -1
+	var best := -1
+	var near := Rules.DRAGON_BOT_IMP_NEAR
+	for k in d.imp_state.size():
+		if d.imp_state[k] == DragonBoss.Imp.OFF:
+			continue
+		var c := sea.cloud_center(k + 1)
+		if c.length() - sea.cloud_radius(k + 1) > sim.arena_radius - Rules.DRAGON_BOT_IMP_OVERLAP:
+			continue
+		var dist := p.distance_to(d.imp_at[k])
+		if dist < near:
+			near = dist
+			best = k
+	return best
 
 
 ## This bot's place among the fighters in play (RoundSim's order).
@@ -1202,16 +1241,20 @@ func _dragon_bolts(me: Fighter, d: DragonBoss, p: Vector2, r: float, f: InputFra
 	var soonest := INF
 	var dir := Vector2.ZERO
 	var serial := -1
-	for i in Rules.DRAGON_BOLT_MAX:
-		if d.bolt_kind[i] != DragonBoss.Bolt.FLYING:
+	# Her Pearl bolts and her Thunder imps' orbs alike.
+	var n := Rules.DRAGON_BOLT_MAX + Rules.DRAGON_IMP_ORB_MAX
+	for j in n:
+		var bolt := j < Rules.DRAGON_BOLT_MAX
+		var i := j if bolt else j - Rules.DRAGON_BOLT_MAX
+		if (d.bolt_kind[i] if bolt else d.orb_kind[i]) != DragonBoss.Bolt.FLYING:
 			continue
-		var q := d.bolt_pos[i] - p
-		var v := d.bolt_vel[i]
+		var q := (d.bolt_pos[i] if bolt else d.orb_pos[i]) - p
+		var v := d.bolt_vel[i] if bolt else d.orb_vel[i]
 		var vv := v.length_squared()
 		var tc := -q.dot(v) / maxf(vv, 0.01)
 		if tc < 0.0 or tc > 1.5:
 			continue
-		var reach := Rules.DRAGON_BOLT_RADIUS + r + 0.2
+		var reach := (Rules.DRAGON_BOLT_RADIUS if bolt else Rules.DRAGON_IMP_ORB_RADIUS) + r + 0.2
 		var miss := (q + v * tc).length()
 		if miss > reach:
 			continue
@@ -1219,7 +1262,7 @@ func _dragon_bolts(me: Fighter, d: DragonBoss, p: Vector2, r: float, f: InputFra
 		if eta < soonest:
 			soonest = eta
 			dir = v.normalized()
-			serial = d.bolt_serial[i]
+			serial = d.bolt_serial[i] if bolt else d.orb_serial[i]
 	if serial < 0:
 		return
 	if not _shot_plans.has(serial):

@@ -166,6 +166,8 @@ func test_determinism_boss_rush() -> void:
 	var octo_swings := 0
 	var octo_heaves := 0
 	var dragon_dives := 0
+	var dragon_orbs := 0
+	var dragon_imp_knocks := 0
 	var dragon_crashes := 0
 	var dragon_mid_save := 0
 	var runs := 0
@@ -221,6 +223,10 @@ func test_determinism_boss_rush() -> void:
 							dragon_dives += 1
 						"dragon_crash":
 							dragon_crashes += 1
+						"dragon_imp_orb":
+							dragon_orbs += 1
+						"dragon_imp_knocked":
+							dragon_imp_knocks += 1
 			var c := SimState.restore(saved) as MatchSim
 			for i in replay.size():
 				c.step(frames_of(replay[i]))
@@ -231,6 +237,8 @@ func test_determinism_boss_rush() -> void:
 	t.check(charges > 0 and boss_hits > 0, "the boss charged (%d) and was struck (%d)" % [charges, boss_hits])
 	t.check(octo_swings > 0 and octo_heaves > 0,
 		"the Giant Octopus swung its clubs (%d) and heaved the deck (%d)" % [octo_swings, octo_heaves])
+	t.check(dragon_orbs > 0 and dragon_imp_knocks > 0,
+		"the Pearl Dragon's Thunder imps threw orbs (%d) and were knocked off (%d)" % [dragon_orbs, dragon_imp_knocks])
 	t.check(dragon_dives > 0 and dragon_crashes > 0 and dragon_mid_save > 0,
 		"the Pearl Dragon dove (%d), crashed into a bridge (%d) and was saved mid-fight (%d)" % [dragon_dives,
 			dragon_crashes, dragon_mid_save])

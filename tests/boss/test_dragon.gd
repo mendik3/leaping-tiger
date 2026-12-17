@@ -80,7 +80,7 @@ func test_dragon_rush_starts_from_the_room() -> void:
 	t.check(s.hazard is CloudSea and is_equal_approx(s.arena_radius, 16.0),
 		"over the Sea of Clouds (radius %.1f)" % s.arena_radius)
 	var snap := m.snapshot(1)
-	t.check((snap["boss"] as Array).size() == 30, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
+	t.check((snap["boss"] as Array).size() == 32, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
 	var d := dr(s)
 	t.check(d.alt >= Rules.DRAGON_FLY_ALT - 0.01 and d.pearl.pos.y == 0.0 and not d.held,
 		"it circles high, its Pearl lying on the floor")
@@ -105,6 +105,8 @@ func test_high_in_the_sky_no_strike_reaches_it() -> void:
 	print("dragon: circling high, no strike reaches it")
 	var s := dragon_sim([Vector3(0, 0, 4)])
 	var d := dr(s)
+	for k in d.imp_state.size():
+		d.imp_state[k] = DragonBoss.Imp.OFF  # an imp would be the nearest thing to strike
 	d.aim_from(d.head + Vector2(1, 0))
 	t.check(d.take_damage(s, s.fighters[1], 50.0) < 0.0 and d.health == d.max_health, "nothing lands")
 	t.done()
@@ -573,4 +575,126 @@ func test_a_bridge_onto_a_drifting_cloud_follows_it() -> void:
 	t.check(followed, "its head stays on the cloud as it drifts")
 	t.check(f.is_in() and f.state == Fighter.State.NORMAL and sea.on_floor(Kit.flat(f), s.arena_radius),
 		"the fighter on its body is carried along and still stands")
+	t.done()
+
+
+# --- Thunder imps ---------------------------------------------------------------------
+
+## Steps n ticks with her circling and doing nothing else (no move, no swoop):
+## every event.
+static func calm(s: RoundSim, n: int, inputs: Dictionary = {}) -> Array:
+	var d := dr(s)
+	var evs: Array = []
+	for k in n:
+		d.act_len = 99.0
+		d.pearl_idle = 0.0
+		s.step(inputs)
+		evs.append_array(s.events)
+	return evs
+
+
+## Only imp `keep` stays on its cloud (the others knocked off for long).
+static func one_imp(d: DragonBoss, keep: int) -> void:
+	for k in d.imp_state.size():
+		if k != keep:
+			d.imp_state[k] = DragonBoss.Imp.OFF
+			d.imp_time[k] = 999.0
+
+
+func test_imps_telegraph_then_throw_an_orb() -> void:
+	print("dragon: a Thunder imp on a drifting cloud Telegraphs, then throws a slow lightning orb that drains")
+	var s := dragon_sim([Vector3(0, 0, 0)])
+	var d := dr(s)
+	t.check(d.imp_state.size() == CloudSea.drifting_cloud_count() and d.imps_up() == d.imp_state.size(),
+		"one imp rides each drifting cloud (%d)" % d.imp_state.size())
+	one_imp(d, 0)
+	var f: Fighter = s.fighters[1]
+	var windup := -1
+	var thrown := -1
+	var hit := -1
+	for k in 16 * Rules.TICK_RATE:
+		var evs := calm(s, 1)
+		if windup < 0 and not Kit.of(evs, "dragon_imp_windup").is_empty():
+			windup = k
+		if thrown < 0 and not Kit.of(evs, "dragon_imp_orb").is_empty():
+			thrown = k
+		if hit < 0 and not Kit.of(evs, "dragon_hit").filter(func(e: Dictionary) -> bool: return String(e["w"]) == "imp_orb").is_empty():
+			hit = k
+			break
+	var sea := s.hazard as CloudSea
+	t.check(sea.cloud_under(d.imp_at[0]) == 1, "the imp perches on its cloud")
+	t.check(windup >= 0 and thrown > windup and float(thrown - windup) * Rules.DT >= Rules.DRAGON_IMP_WARN - 0.05,
+		"its Telegraph (%.2f s) comes before the throw" % (float(thrown - windup) * Rules.DT))
+	t.check(hit > thrown and f.balance < Rules.BALANCE_MAX, "the orb lands later and drains Balance (%.0f)" % f.balance)
+	t.done()
+
+
+func test_a_swing_knocks_an_imp_off_until_she_flies_again() -> void:
+	print("dragon: a Swing knocks an imp off its cloud; it stays silent while she lies Stunned, back once she has flown a while")
+	var s := dragon_sim([Vector3(0, 0, 0)])
+	var d := dr(s)
+	calm(s, 1)
+	var f: Fighter = s.fighters[1]
+	var at := d.imp_at[0]
+	var stand := at - at.normalized() * 1.0
+	f.pos = Vector3(stand.x, 0, stand.y)
+	var evs := swing(s, 1, at.normalized(), 10)
+	var knocked := Kit.of(evs, "dragon_imp_knocked")
+	t.check(knocked.size() == 1 and int(knocked[0]["i"]) == 0 and int(knocked[0]["by"]) == 1,
+		"the Swing knocks imp 0 off")
+	t.check(d.imp_state[0] == DragonBoss.Imp.OFF and d.health < d.max_health,
+		"it is off, and she feels it a little (%.0f)" % (d.max_health - d.health))
+	f.pos = Vector3.ZERO
+	d._set_act(DragonBoss.Act.STUNNED, 999.0)
+	var quiet := 0
+	for k in int((Rules.DRAGON_IMP_RETURN + 2.0) * Rules.TICK_RATE):
+		d.pearl_idle = 0.0
+		s.step({})
+		quiet += Kit.of(s.events, "dragon_imp_windup").size() + Kit.of(s.events, "dragon_imp_return").size()
+	t.check(quiet == 0 and d.imp_state[0] == DragonBoss.Imp.OFF, "while she is Stunned no imp throws or comes back")
+	d._set_act(DragonBoss.Act.CIRCLE, 99.0)
+	var back := calm(s, int((Rules.DRAGON_IMP_RETURN + 0.5) * Rules.TICK_RATE))
+	t.check(Kit.of(back, "dragon_imp_return").filter(func(e: Dictionary) -> bool: return int(e["i"]) == 0).size() == 1,
+		"after she has flown DRAGON_IMP_RETURN s it comes back")
+	t.done()
+
+
+func test_a_parried_orb_knocks_its_imp_off() -> void:
+	print("dragon: a Parry sends an imp's orb back, knocking that imp off its cloud")
+	var s := dragon_sim([Vector3(0, 0, 0)])
+	var d := dr(s)
+	one_imp(d, 1)
+	var f: Fighter = s.fighters[1]
+	var evs: Array = []
+	for k in 16 * Rules.TICK_RATE:
+		var inp := {}
+		for i in Rules.DRAGON_IMP_ORB_MAX:
+			if d.orb_kind[i] == DragonBoss.Bolt.FLYING and d.orb_pos[i].distance_to(Kit.flat(f)) < 1.3:
+				var p := Kit.parry()
+				p.aim = (d.orb_pos[i] - Kit.flat(f)).normalized()
+				inp = {1: p}
+		evs.append_array(calm(s, 1, inp))
+		if not inp.is_empty():
+			evs.append_array(calm(s, 2 * Rules.TICK_RATE))
+			break
+	t.check(Kit.of(evs, "dragon_imp_orb_back").size() == 1, "the orb is Parried back")
+	var knocked := Kit.of(evs, "dragon_imp_knocked")
+	t.check(knocked.size() == 1 and int(knocked[0]["i"]) == 1 and int(knocked[0]["by"]) == 1 and d.imps_up() == 0,
+		"it flies home and knocks its imp off")
+	t.done()
+
+
+func test_imps_quicken_in_her_rage_and_flee_at_defeat() -> void:
+	print("dragon: in her Rage the imps' Telegraph is shorter; Defeated, they and their orbs are gone")
+	var s := dragon_sim([Vector3(0, 0, 0)])
+	var d := dr(s)
+	d.raging = true
+	var r := until(s, "dragon_imp_windup", 10 * Rules.TICK_RATE)
+	var w := Kit.of(r[1], "dragon_imp_windup")
+	t.check(not w.is_empty() and is_equal_approx(float(w[0]["w"]), Rules.DRAGON_RAGE_IMP_WARN), "a Rage Telegraph")
+	t.check(Rules.DRAGON_RAGE_IMP_EVERY < Rules.DRAGON_IMP_EVERY and Rules.DRAGON_RAGE_REST < Rules.DRAGON_REST,
+		"they throw more often and she rests less")
+	calm(s, 2 * Rules.TICK_RATE)
+	d._lose(s, s.fighters[1], d.health + 1.0)
+	t.check(d.is_defeated() and d.imps_up() == 0 and d.orb_count() == 0, "Defeated: no imps, no orbs")
 	t.done()
