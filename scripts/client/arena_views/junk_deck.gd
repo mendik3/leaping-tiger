@@ -174,6 +174,7 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	if deck != null:
 		_ship.add_child(deck)  # modelled at the full radius, in metres
 		_find_rim(deck)
+		_dress_deck(deck)
 	else:
 		# The primitives are built bow +x; turned so the bow points +z.
 		_fallback = Node3D.new()
@@ -207,6 +208,95 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_build_lanterns()
 	_build_gulls()
 	_build_sailors()
+
+
+## The deck's planks (deck.glb's plank_a/_b/_c surfaces): warm lacquered wood,
+## each tone kept from the model, with grain that sways round knots, a butt
+## joint with two pegs here and there along every plank, a worn, paler path
+## where feet go in the middle and darker, oilier boards toward the rail, and
+## a band of black lacquer with a gold key-fret (回 motif) painted round the
+## rim. In world metres (the ship only leans a few degrees), quiet enough
+## that fighters, shadows and Telegraphs read first.
+const PLANK_SHADER := """
+shader_type spatial;
+uniform vec4 base : source_color = vec4(0.55, 0.4, 0.27, 1.0);
+uniform float plank_w = 1.0;
+uniform float trim_in = 13.9;
+uniform float trim_out = 14.8;
+uniform vec4 lacquer : source_color = vec4(0.13, 0.07, 0.05, 1.0);
+uniform vec4 gold : source_color = vec4(0.79, 0.62, 0.3, 1.0);
+varying vec3 wpos;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+float line(float d, float w) {
+	float aa = fwidth(d) + 0.0001;
+	return 1.0 - smoothstep(w - aa, w + aa, d);
+}
+void fragment() {
+	vec2 p = wpos.xz;
+	float r = length(p);
+	float ix = floor(p.x / plank_w);
+	float fx = p.x / plank_w - ix;
+	// Grain along the plank, swaying, with a tone of its own per plank.
+	float sway = fbm(vec2(ix * 3.1, p.y * 0.25)) * 1.6;
+	float grain = sin((fx + sway) * 34.0 + fbm(vec2(fx * 4.0, p.y * 0.8) + ix) * 5.0);
+	float fine = fbm(vec2(fx * 30.0, p.y * 0.6 + ix * 7.0));
+	vec3 col = base.rgb * (0.9 + 0.12 * hash(vec2(ix, 3.0)));
+	col *= 0.88 + 0.08 * grain + 0.14 * fine;
+	// A knot now and then.
+	vec2 kc = vec2((ix + 0.3 + 0.4 * hash(vec2(ix, 5.0))) * plank_w, floor(p.y / 4.0) * 4.0 + 4.0 * hash(vec2(ix, floor(p.y / 4.0))));
+	float kd = length((p - kc) * vec2(1.0, 0.45));
+	col *= 1.0 - 0.3 * line(kd, 0.12) * step(0.55, hash(kc));
+	// Butt joints, staggered plank to plank, with two pegs beside each.
+	float run = 3.4 + 1.2 * hash(vec2(ix, 9.0));
+	float jz = (p.y + hash(vec2(ix, 2.0)) * run) / run;
+	float jd = abs(fract(jz + 0.5) - 0.5) * run;
+	col *= 1.0 - 0.45 * line(jd, 0.025);
+	vec2 pq = vec2((fx - 0.5) * plank_w, jd - 0.12);
+	float peg = line(length(vec2(abs(pq.x) - plank_w * 0.25, pq.y)), 0.045);
+	col = mix(col, base.rgb * 0.45, peg * 0.8);
+	// Worn pale where feet go, darker and oilier toward the rail.
+	col *= mix(1.08, 0.84, smoothstep(3.0, 13.5, r)) * (0.97 + 0.06 * fbm(p * 0.4));
+	float rough = 0.5 - 0.15 * smoothstep(5.0, 13.0, r) + 0.1 * fine;
+	// The painted rim: black lacquer, gold borders and a running key-fret.
+	float band = smoothstep(trim_in - 0.02, trim_in + 0.02, r) * (1.0 - smoothstep(trim_out - 0.02, trim_out + 0.02, r));
+	if (band > 0.0) {
+		float v = (r - trim_in) / (trim_out - trim_in);
+		float u = atan(p.y, p.x) * r / (trim_out - trim_in);
+		vec2 q = vec2(fract(u * 0.9), (v - 0.18) / 0.64);
+		float dq = max(abs(q.x - 0.5), abs(q.y - 0.5));
+		float fret = (line(abs(dq - 0.42), 0.05) + line(abs(dq - 0.2), 0.05)) * step(abs(q.y - 0.5), 0.5);
+		fret = max(fret, line(abs(v - 0.08), 0.035) + line(abs(v - 0.92), 0.035));
+		vec3 trim = mix(lacquer.rgb * (0.9 + 0.2 * fine), gold.rgb, clamp(fret, 0.0, 1.0) * 0.85);
+		col = mix(col, trim, band * 0.9);
+		rough = mix(rough, 0.3, band);
+	}
+	ALBEDO = col;
+	ROUGHNESS = rough;
+	SPECULAR = 0.45;
+}
+""" % Backdrop.NOISE_LIB
+
+
+func _dress_deck(deck: Node3D) -> void:
+	var sh := Shader.new()
+	sh.code = PLANK_SHADER
+	var mats := {}
+	for m: MeshInstance3D in deck.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or not (m.name == "deck_core" or String(m.name).begins_with("rim_")):
+			continue
+		for i in m.mesh.get_surface_count():
+			var src := m.mesh.surface_get_material(i) as BaseMaterial3D
+			if src == null or not src.resource_name.begins_with("plank_") or src.resource_name == "plank_edge":
+				continue
+			if not mats.has(src.resource_name):
+				var mat := ShaderMaterial.new()
+				mat.shader = sh
+				mat.set_shader_parameter("base", src.albedo_color)
+				mats[src.resource_name] = mat
+			m.set_surface_override_material(i, mats[src.resource_name])
 
 
 ## deck.glb's rim sectors, rim_<ring>_<sector>: ring 1 from

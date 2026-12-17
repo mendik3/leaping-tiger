@@ -110,11 +110,17 @@ const GLOW_COL := Color(1.0, 0.85, 0.3)
 const LANE_COL := Color(1.0, 0.35, 0.15)
 const INK_SHEEN := Color(0.45, 0.2, 0.62, 0.3)
 ## Round 3 Telegraphs: a bare sweep or slam (harsher red than a club arc), a
-## grab's circle, a chip shot's aim line and ball, a wave's low side.
-const LASH_COL := Color(0.95, 0.15, 0.25)
-const GRAB_COL := Color(0.75, 0.3, 1.0)
+## grab's circle, a chip shot's aim line and ball, a wave's low side. Warm and
+## bright so they read on the planks and the sea, every edge drawn over a dark
+## OUTLINE.
+const LASH_COL := Color(1.0, 0.12, 0.05)
+const GRAB_COL := Color(1.0, 0.55, 0.0)
 const CHIP_COL := Color(1.0, 1.0, 1.0)
-const WAVE_COL := Color(0.35, 0.75, 1.0)
+const WAVE_COL := Color(1.0, 0.93, 0.75)
+const INK_LANE_COL := Color(1.0, 0.75, 0.15)
+const OUTLINE := Color(0.1, 0.03, 0.0, 0.7)
+## How much wider the dark outline is than the bright edge it sits under (m).
+const OUTLINE_PAD := 0.07
 ## How deep a travelling tentacle sinks below the rail (m), and how fast it
 ## goes under and comes back up (of the way a second).
 const SINK_DEPTH := 3.0
@@ -878,6 +884,9 @@ func _draw_arcs(s: Array, act: int, clock: float) -> void:
 		var col := ARC_COL if lash == OctopusBoss.Lash.CLUB else LASH_COL
 		var fill := col
 		fill.a = 0.12 + 0.3 * near if act == OctopusBoss.Act.PRACTICE else 0.55
+		if lash != OctopusBoss.Lash.CLUB:
+			fill.a = (0.18 + 0.4 * near) * (0.85 + 0.15 * sin(_time * lerpf(6.0, 20.0, near))) \
+				if act == OctopusBoss.Act.PRACTICE else 0.7
 		var edge := CLASH_COL if window else col
 		edge.a = 0.95 if window else 0.5 + 0.4 * near
 		if lash == OctopusBoss.Lash.SLAM:
@@ -886,8 +895,8 @@ func _draw_arcs(s: Array, act: int, clock: float) -> void:
 			_strip(base, to, Rules.OCTOPUS_SLAM_HALF_WIDTH + Rules.OCTOPUS_SLAM_WAVE, wave, 0.05)
 			_strip(base, base.lerp(to, 0.3 + 0.7 * near), Rules.OCTOPUS_SLAM_HALF_WIDTH, fill, 0.06)
 			var side := Vector2(-aim.y, aim.x) * Rules.OCTOPUS_SLAM_HALF_WIDTH
-			_strip(base + side, to + side, 0.08, edge, 0.07)
-			_strip(base - side, to - side, 0.08, edge, 0.07)
+			_edge_strip(base + side, to + side, 0.09, edge, 0.07)
+			_edge_strip(base - side, to - side, 0.09, edge, 0.07)
 			continue
 		var half := deg_to_rad(Rules.OCTOPUS_SWEEP_HALF_ARC_DEG if lash == OctopusBoss.Lash.SWEEP
 			else Rules.OCTOPUS_SWING_HALF_ARC_DEG)
@@ -900,9 +909,12 @@ func _draw_arcs(s: Array, act: int, clock: float) -> void:
 			var r := reach * (0.3 + 0.7 * near)
 			_tri([Vector3(base.x, 0.05, base.y), Vector3(base.x + d0.x * r, 0.05, base.y + d0.y * r),
 				Vector3(base.x + d1.x * r, 0.05, base.y + d1.y * r)], fill)
+			if lash != OctopusBoss.Lash.CLUB:
+				_quad(base + d0 * (reach - 0.32), base + d1 * (reach - 0.32), base + d1 * (reach + 0.07),
+					base + d0 * (reach + 0.07), OUTLINE, 0.065)
 			_quad(base + d0 * (reach - 0.25), base + d1 * (reach - 0.25), base + d1 * reach, base + d0 * reach, edge, 0.07)
-		_strip(base, base + aim.rotated(-half) * reach, 0.08, edge, 0.07)
-		_strip(base, base + aim.rotated(half) * reach, 0.08, edge, 0.07)
+		_edge_strip(base, base + aim.rotated(-half) * reach, 0.09, edge, 0.07)
+		_edge_strip(base, base + aim.rotated(half) * reach, 0.09, edge, 0.07)
 
 
 ## Chip shots: a short dashed aim line while it lines one up, then the ball
@@ -915,8 +927,9 @@ func _draw_chips(ch: PackedFloat32Array) -> void:
 			var col := Color(CHIP_COL, 0.45 + 0.45 * absf(sin(_time * 14.0)))
 			var u := 0.0
 			while u < Rules.OCTOPUS_CHIP_LINE:
-				_strip(at + d * u, at + d * minf(u + 0.35, Rules.OCTOPUS_CHIP_LINE), 0.07, col, 0.08)
+				_edge_strip(at + d * u, at + d * minf(u + 0.35, Rules.OCTOPUS_CHIP_LINE), 0.09, col, 0.08)
 				u += 0.6
+		_annulus(at, Rules.OCTOPUS_CHIP_RADIUS * 0.5, Rules.OCTOPUS_CHIP_RADIUS + OUTLINE_PAD * 2.0, OUTLINE, 0.115)
 		_annulus(at, Rules.OCTOPUS_CHIP_RADIUS * 0.5, Rules.OCTOPUS_CHIP_RADIUS, CHIP_COL, 0.12)
 
 
@@ -930,14 +943,19 @@ func _draw_grab(s: Array, act: int, act_time: float) -> void:
 	var at := Vector2(g[2], g[3])
 	if act == OctopusBoss.Act.GRAB_WINDUP:
 		var near := clampf(act_time / maxf(float(s[11]), 0.01), 0.0, 1.0)
-		var col := Color(GRAB_COL, 0.4 + 0.4 * absf(sin(_time * lerpf(6.0, 18.0, near))))
-		_annulus(at, Rules.OCTOPUS_GRAB_RADIUS, 0.25, col, 0.09)
-		_annulus(at, Rules.OCTOPUS_GRAB_RADIUS * (1.0 - 0.8 * near), 0.12, Color(GRAB_COL, 0.3 + 0.5 * near), 0.085)
+		var pulse := absf(sin(_time * lerpf(6.0, 18.0, near)))
+		# The whole circle fills as the tentacle comes down; a bright rim over a
+		# dark one; a ring closing in on the spot.
+		_disc(at, Rules.OCTOPUS_GRAB_RADIUS, Color(GRAB_COL, 0.12 + 0.35 * near * (0.7 + 0.3 * pulse)), 0.08)
+		_annulus(at, Rules.OCTOPUS_GRAB_RADIUS, 0.3 + OUTLINE_PAD * 2.0, OUTLINE, 0.085)
+		_annulus(at, Rules.OCTOPUS_GRAB_RADIUS, 0.3, Color(GRAB_COL, 0.75 + 0.25 * pulse), 0.09)
+		_annulus(at, Rules.OCTOPUS_GRAB_RADIUS * (1.0 - 0.8 * near), 0.14, Color(1.0, 0.95, 0.8, 0.5 + 0.5 * near), 0.095)
 	elif act == OctopusBoss.Act.GRAB:
 		var tents: PackedFloat32Array = s[18]
 		var b := Vector2(tents[k * 7], tents[k * 7 + 1])
-		_strip(b, at, 0.25, Color(GRAB_COL, 0.55), 0.08)
-		_annulus(at, 0.9, 0.18, Color(GRAB_COL, 0.7 + 0.3 * sin(_time * 10.0)), 0.09)
+		_edge_strip(b, at, 0.25, Color(GRAB_COL, 0.8), 0.08)
+		_annulus(at, 0.9, 0.18 + OUTLINE_PAD * 2.0, OUTLINE, 0.085)
+		_annulus(at, 0.9, 0.18, Color(GRAB_COL, 0.8 + 0.2 * sin(_time * 10.0)), 0.09)
 
 
 ## A wave building over the low rail: the low side marked, chevrons pointing
@@ -959,7 +977,9 @@ func _draw_wave(s: Array) -> void:
 		var ha := sqrt(maxf(0.0, rim * rim - a * a))
 		var hb := sqrt(maxf(0.0, rim * rim - b * b))
 		_quad(dir * a - across * ha, dir * b - across * hb, dir * b + across * hb, dir * a + across * ha, col, 0.075)
-	var c := Color(WAVE_COL, 0.5 + 0.4 * near)
+	var hf := sqrt(maxf(0.0, rim * rim - from * from))
+	_edge_strip(dir * from - across * hf, dir * from + across * hf, 0.12, Color(WAVE_COL, 0.6 + 0.4 * near), 0.078)
+	var c := Color(WAVE_COL, 0.6 + 0.4 * near)
 	for m in 5:
 		var p := dir * (from + 1.0) + across * (float(m) - 2.0) * 2.5
 		_tri([Vector3(p.x + across.x * 0.6, 0.08, p.y + across.y * 0.6), Vector3(p.x - across.x * 0.6, 0.08, p.y - across.y * 0.6),
@@ -1003,13 +1023,13 @@ func _draw_ink(s: Array, act: int, act_time: float) -> void:
 		var from := Vector2(sq[0], sq[1])
 		var to := Vector2(sq[2], sq[3])
 		var k := clampf(act_time / Rules.OCTOPUS_INK_WINDUP, 0.0, 1.0)
-		var col := Color(0.35, 0.2, 0.5, 0.25 + 0.35 * k)
+		var col := Color(INK_LANE_COL, 0.35 + 0.45 * k)
 		# Dashes along the lane it will squirt: "the rough".
 		var length := from.distance_to(to)
 		var d := (to - from) / maxf(length, 0.01)
 		var at := 0.0
 		while at < length:
-			_strip(from + d * at, from + d * minf(at + 0.7, length), Rules.OCTOPUS_INK_HALF_WIDTH * 0.5, col, 0.06)
+			_edge_strip(from + d * at, from + d * minf(at + 0.7, length), Rules.OCTOPUS_INK_HALF_WIDTH * 0.5, col, 0.06)
 			at += 1.4
 
 
@@ -1282,6 +1302,23 @@ func _draw_ring(s: Array, act: int, clock: float) -> void:
 		_annulus(land, r, 0.28 if not gold else 0.45, col, 0.09)
 		# The target the ring closes on.
 		_annulus(land, RING_TO, 0.08, Color(RING_GOLD, 0.6), 0.085)
+
+
+## A bright strip over a slightly wider dark one, so its edges read on any
+## ground.
+func _edge_strip(p0: Vector2, p1: Vector2, half: float, col: Color, y := 0.06) -> void:
+	var d := (p1 - p0).normalized() * OUTLINE_PAD if p1.distance_to(p0) > 0.001 else Vector2.ZERO
+	_strip(p0 - d, p1 + d, half + OUTLINE_PAD, Color(OUTLINE, OUTLINE.a * clampf(col.a * 1.3, 0.0, 1.0)), y - 0.004)
+	_strip(p0, p1, half, col, y)
+
+
+## A filled circle on the deck.
+func _disc(c: Vector2, r: float, col: Color, y: float) -> void:
+	var steps := 32
+	for n in steps:
+		var d0 := Vector2.from_angle(TAU * float(n) / steps) * r
+		var d1 := Vector2.from_angle(TAU * float(n + 1) / steps) * r
+		_tri([Vector3(c.x, y, c.y), Vector3(c.x + d0.x, y, c.y + d0.y), Vector3(c.x + d1.x, y, c.y + d1.y)], col)
 
 
 func _annulus(c: Vector2, r: float, w: float, col: Color, y: float) -> void:
