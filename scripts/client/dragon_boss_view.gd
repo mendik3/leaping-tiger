@@ -34,6 +34,8 @@ const CRASH_COL := Color(1.0, 0.45, 0.25)
 const TAIL_COL := Color(0.95, 0.32, 0.1)
 const FIRE_COL := Color(1.0, 0.35, 0.08, 0.75)
 const BRIDGE_COL := Color(1.0, 0.93, 0.62, 0.55)
+const WHIP_EASE := 0.45   ## s to ease from the tail sweep back to flight
+const WHIP_LOW := 0.45    ## m: her tail's height as it sweeps the floor
 const ZONE_COL := Color(1.0, 0.55, 0.15, 0.34)
 const ZONE_LINE := Color(1.0, 0.42, 0.1, 0.9)
 const ZONE_HOT := Color(1.0, 0.25, 0.15, 0.85)
@@ -55,6 +57,8 @@ var _glb := false
 var _glb_root: Node3D = null
 var _laughing := 0.0
 var _seen_act := -1
+var _whip_out := 0.0                ## s left of the tail sweep's ease back to flight
+var _whip_last := PackedFloat32Array()  ## the last sweep: pivot x, z, angle, reach, trail sign
 var _back_mat: StandardMaterial3D   ## her back's soft glow while she lies as a bridge
 
 
@@ -241,6 +245,12 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	var head := Vector3(lerpf(float(a[1]), float(b[1]), t), lerpf(float(a[9]), float(b[9]), t), lerpf(float(a[2]), float(b[2]), t))
 	var face := Vector2(float(a[3]), float(a[4])).slerp(Vector2(float(b[3]), float(b[4])), t)
 	var pts := _body_points(a[18] as PackedFloat32Array, b[18] as PackedFloat32Array, t)
+	var whip := _whip(s, act, act_time, head, delta)
+	if whip.w > 0.0:
+		var pose := _whip_pose(head, whip)
+		for i in mini(pts.size(), pose.size()):
+			pts[i] = pts[i].lerp(pose[i], whip.w)
+		face = face.slerp(-Vector2.from_angle(whip.z), whip.w)
 	var fade := clampf(1.0 - (act_time - 1.0) / 2.5, 0.0, 1.0) if act == DragonBoss.Act.DEFEATED else 1.0
 	if _glb:
 		_lay_glb(head, face, pts, act, act_time, fade)
@@ -442,6 +452,53 @@ func _ring(c: Vector2, r: float, half: float, col: Color, y := 0.06, steps := 28
 		var a1 := TAU * (k + 1) / steps
 		_quad(c + Vector2.from_angle(a0) * (r - half), c + Vector2.from_angle(a1) * (r - half),
 			c + Vector2.from_angle(a1) * (r + half), c + Vector2.from_angle(a0) * (r + half), col, y)
+
+
+## The tail sweep, as she does it: the sim's sweep is an arm DRAGON_TAIL_REACH
+## long turning about the spot it hovers over, so her body is laid along that
+## arm (head at the pivot, looking out) and swings with it, its tail whipping
+## round the arc's edge behind. Wound back and trembling in the windup, at the
+## sim's own angle in the sweep (so the body is where the hit is), eased back
+## to flight after. Returns (pivot x, pivot z, angle, weight); drawn only.
+func _whip(s: Array, act: int, act_time: float, head: Vector3, delta: float) -> Vector4:
+	var tl: PackedFloat32Array = s[21]
+	var from := tl[2]
+	var span := tl[3]
+	var sgn := signf(span) if span != 0.0 else 1.0
+	if act == DragonBoss.Act.TAIL_WINDUP:
+		var near := clampf(act_time / maxf(float(s[10]), 0.01), 0.0, 1.0)
+		var ang := from - sgn * 0.35 * near + 0.06 * sin(_time * 40.0) * near
+		_whip_last = PackedFloat32Array([head.x, head.z, ang, tl[4], -sgn])
+		_whip_out = 0.0
+		return Vector4(head.x, head.z, ang, smoothstep(0.0, 0.6, near))
+	if act == DragonBoss.Act.TAIL:
+		var ang := from + span * clampf(act_time / Rules.DRAGON_TAIL_TIME, 0.0, 1.0)
+		_whip_last = PackedFloat32Array([head.x, head.z, ang, tl[4], -sgn])
+		_whip_out = WHIP_EASE
+		return Vector4(head.x, head.z, ang, 1.0)
+	if _whip_out <= 0.0 or _whip_last.size() < 5:
+		return Vector4.ZERO
+	_whip_out = maxf(0.0, _whip_out - delta)
+	return Vector4(_whip_last[0], _whip_last[1], _whip_last[2], smoothstep(0.0, WHIP_EASE, _whip_out))
+
+
+## Body points for the sweep: straight out along the arm, dropping from the
+## head's height to near the floor at the arc's edge, then trailing round the
+## edge behind the sweep. One point every DRAGON_SEG_LEN, like the sim's.
+func _whip_pose(head: Vector3, whip: Vector4) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var pivot := Vector2(whip.x, whip.y)
+	var reach := _whip_last[3] if _whip_last.size() >= 5 else Rules.DRAGON_TAIL_REACH
+	var trail := _whip_last[4] if _whip_last.size() >= 5 else 1.0
+	for i in Rules.DRAGON_SEGMENTS:
+		var d := Rules.DRAGON_SEG_LEN * float(i + 1)
+		if d <= reach:
+			var q := pivot + Vector2.from_angle(whip.z) * d
+			out.append(Vector3(q.x, lerpf(head.y, WHIP_LOW, d / reach), q.y))
+		else:
+			var q := pivot + Vector2.from_angle(whip.z + trail * (d - reach) / reach) * reach
+			out.append(Vector3(q.x, WHIP_LOW, q.y))
+	return out
 
 
 ## The crash zone: while the Pearl is loose, a glowing band DRAGON_EDGE_NEAR
