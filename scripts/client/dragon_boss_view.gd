@@ -52,6 +52,7 @@ var _glb := false
 var _glb_root: Node3D = null
 var _laughing := 0.0
 var _seen_act := -1
+var _back_mat: StandardMaterial3D   ## her back's soft glow while she lies as a bridge
 
 
 func _build() -> void:
@@ -92,6 +93,28 @@ func _build() -> void:
 		_code_dragon()
 	_build_pearl()
 	_set_overlay(_body)
+	_build_back_glow()
+
+
+## Her back glows softly while she lies as a bridge, so the team sees it is
+## floor to run on: an additive overlay on the body segments only (the head
+## stays plain, it is the opening), chained to the hit flash so both show.
+func _build_back_glow() -> void:
+	_back_mat = StandardMaterial3D.new()
+	_back_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_back_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_back_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_back_mat.albedo_color = Color(BRIDGE_COL, 0.0)
+	_back_mat.next_pass = _flash_mat
+	for seg in _segs:
+		_set_back_overlay(seg)
+
+
+func _set_back_overlay(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).material_overlay = _back_mat
+	for c in node.get_children():
+		_set_back_overlay(c)
 
 
 ## The .glb, with its seg_xx and head nodes found; false if missing or wrong.
@@ -227,6 +250,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_tri([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO], Color(0, 0, 0, 0))  # never an empty surface
 	_draw_bridge(s, pts, head, act, act_time)
+	_glow_back(s, act, act_time)
 	_draw_lane(s, act, act_time)
 	_draw_tail(s, act, act_time)
 	_draw_fire(s[22] as PackedFloat32Array)
@@ -417,15 +441,29 @@ func _ring(c: Vector2, r: float, half: float, col: Color, y := 0.06) -> void:
 			c + Vector2.from_angle(a1) * (r + half), c + Vector2.from_angle(a0) * (r + half), col, y)
 
 
+## The bridge's colour: warm gold, flashing red as the lift-off nears.
+func _bridge_col(act: int, act_time: float) -> Color:
+	if act == DragonBoss.Act.LIFTOFF_WARN:
+		var k := act_time / Rules.DRAGON_LIFTOFF_WARN
+		return BRIDGE_COL.lerp(Color(1.0, 0.35, 0.2, 0.8), 0.5 + 0.5 * sin(_time * 18.0) * k)
+	return BRIDGE_COL
+
+
+## The back glow: a slow soft pulse while the bridge is up, off otherwise.
+func _glow_back(s: Array, act: int, act_time: float) -> void:
+	if not bool(s[28]):
+		_back_mat.albedo_color.a = 0.0
+		return
+	var col := _bridge_col(act, act_time)
+	_back_mat.albedo_color = Color(col, 0.22 + 0.1 * sin(_time * 3.0))
+
+
 ## Its body lying across the void: a flat, lit walkway the width of the
 ## bridge under it, glowing as the lift-off nears.
 func _draw_bridge(s: Array, pts: Array[Vector3], head: Vector3, act: int, act_time: float) -> void:
 	if not bool(s[28]) or pts.is_empty():
 		return
-	var col := BRIDGE_COL
-	if act == DragonBoss.Act.LIFTOFF_WARN:
-		var k := act_time / Rules.DRAGON_LIFTOFF_WARN
-		col = BRIDGE_COL.lerp(Color(1.0, 0.35, 0.2, 0.8), 0.5 + 0.5 * sin(_time * 18.0) * k)
+	var col := _bridge_col(act, act_time)
 	var prev := Vector2(head.x, head.z)
 	for p in pts:
 		var q := Vector2(p.x, p.z)

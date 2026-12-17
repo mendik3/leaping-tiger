@@ -1779,8 +1779,12 @@ const OCTOPUS_TAUNTS := {
 # floor or a drifting cloud it overshoots and crashes, its body lying across
 # the void as floor (a bridge) with its head at the far end: its opening.
 ## Its health is DRAGON_HEALTH plus DRAGON_HEALTH_PER_FIGHTER for every fighter.
-const DRAGON_HEALTH := 400.0
-const DRAGON_HEALTH_PER_FIGHTER := 490.0
+## Nearly all its damage is taken in the opening, on one head at the end of a
+## narrow bridge, so a bigger team deals less than its share more there: the
+## base is large and each fighter adds less (bot bench: 2 and 4 bots both
+## about 5 minutes).
+const DRAGON_HEALTH := 980.0
+const DRAGON_HEALTH_PER_FIGHTER := 505.0
 ## Below this share of its health, its Rage (glossary).
 const DRAGON_RAGE_AT := 0.3
 ## The Crumbling rim: the main floor's radius at each step of its health is
@@ -1794,6 +1798,29 @@ const DRAGON_BRIDGE_WIDTH := 2.0
 ## A bridge whose head lies on a drifting cloud follows the cloud, its body
 ## stretching between its tail and the cloud up to this share of its length.
 const DRAGON_BRIDGE_STRETCH := 1.35
+## Below this share of its length the bridge's cloud has come too close to its
+## tail, and the bridge stops following it.
+const DRAGON_BRIDGE_SQUASH := 0.5
+## A crash's bridge reaches for a drifting cloud at least this far (m) away.
+const DRAGON_BRIDGE_MIN := 2.0
+## Its head's hit radius (m).
+const DRAGON_HIT_RADIUS := 0.3
+## The Pearl below this height (m) has fallen into the void: no one can hit it.
+const DRAGON_PEARL_UNHITTABLE_Y := -1.0
+## Rising, it flies at a point this far (m) ahead of its head.
+const DRAGON_LIFT_AHEAD := 6.0
+## Winding up a dive it flies at this share of DRAGON_FLY_ALT.
+const DRAGON_WINDUP_ALT := 0.6
+## A crash kicks the Pearl out of a lane this much (m) wider than the lane's
+## half-width, with this much lift (share of DRAGON_CRASH_PEARL_KICK).
+const DRAGON_CRASH_KICK_MARGIN := 1.0
+const DRAGON_CRASH_KICK_LIFT := 0.4
+## Lifting off as its bridge, it takes this many times DRAGON_LIFT_TIME.
+const DRAGON_RISE_SLOW := 1.5
+## Showing off, it drops the Pearl from this height (m).
+const DRAGON_SHOW_OFF_DROP := 1.5
+## A bolt this far (m) past the arena's edge is gone.
+const DRAGON_BOLT_OUT := 6.0
 ## Model size: the client scales assets/bosses/dragon.glb by this.
 const DRAGON_MODEL_SCALE := 1.0
 ## Flying heights (m, of its head): circling high above everyone, low on a
@@ -1880,12 +1907,12 @@ const DRAGON_LIFT_TIME := 0.8
 ## (standing on its neck, you hit its head), else to the nearest of its body.
 const DRAGON_HEAD_RADIUS := 1.1
 const DRAGON_HEAD_FIRST := 3.2
-## Its two whiskers (Parts): DRAGON_WHISKER_HP each, DRAGON_WHISKER_SPREAD m
+## Its two whiskers (Parts): DRAGON_WHISKER_HEALTH each, DRAGON_WHISKER_SPREAD m
 ## either side of its snout. One broken: its dives' lanes are
 ## DRAGON_WHISKER_LANE_MULT as wide and DRAGON_WHISKER_SPEED_MULT as fast. Both
 ## broken: the claw lets the Pearl go after DRAGON_CLAW_GRIP_BARE of strikes
 ## instead of DRAGON_CLAW_GRIP.
-const DRAGON_WHISKER_HP := 45.0
+const DRAGON_WHISKER_HEALTH := 45.0
 const DRAGON_WHISKER_SPREAD := 1.0
 const DRAGON_WHISKER_RADIUS := 0.5
 const DRAGON_WHISKER_LANE_MULT := 1.5
@@ -1995,12 +2022,17 @@ const DRAGON_BOT_PARRY_CHANCE := 0.6
 ## They keep this far (m) clear of a dive's lane, and Dodge one coming
 ## within DRAGON_BOT_DODGE_NEAR m. The first DRAGON_BOT_CLAW_STRIKERS (in
 ## RoundSim's order) go for its claw, and the first DRAGON_BOT_ON_BRIDGE run
-## up its body (the others keep off it).
+## up its body (the others keep off it). The opening is where the damage is
+## done, so a full team of four all go: a bot kept off it only stood about.
 const DRAGON_BOT_LANE_CLEAR := 1.0
 const DRAGON_BOT_DODGE_NEAR := 6.0
 const DRAGON_BOT_CLAW_STRIKERS := 2
-const DRAGON_BOT_ON_BRIDGE := 3
+const DRAGON_BOT_ON_BRIDGE := 4
 const DRAGON_BOT_GOLF_GAP := 0.5
+## They Dodge a tail sweep when its tail is this many s from reaching them
+## (a Dodge lasts DODGE_TIME, so pressed as the sweep starts it would be
+## over before the tail comes round).
+const DRAGON_BOT_TAIL_DODGE_AT := 0.08
 
 # The Marionette Nian (scripts/shared/bosses/nian.gd; docs/boss-nian.md),
 # fought on the Shadow Puppet Stage (puppet_stage). The New Year beast rebuilt

@@ -63,7 +63,7 @@ var lying: bool = false
 ## Its circling angle round the centre (rad).
 var orbit: float = 0.0
 var aimed_part: int = Part.NONE
-var whisker_hp := PackedFloat32Array([Rules.DRAGON_WHISKER_HP, Rules.DRAGON_WHISKER_HP])
+var whisker_health := PackedFloat32Array([Rules.DRAGON_WHISKER_HEALTH, Rules.DRAGON_WHISKER_HEALTH])
 
 ## The Pearl, and whether it is in the claw. armed: a fighter struck it since
 ## the dragon last went for it (its rest then brings a dive). pearl_rest: s
@@ -161,7 +161,7 @@ func seed_with(value: int) -> void:
 
 
 func hit_radius() -> float:
-	return 0.3
+	return Rules.DRAGON_HIT_RADIUS
 
 
 func is_raging() -> bool:
@@ -186,7 +186,7 @@ func floor_for_health() -> float:
 
 
 func ball() -> GongBall:
-	if held or is_defeated() or pearl.pos.y < -1.0:
+	if held or is_defeated() or pearl.pos.y < Rules.DRAGON_PEARL_UNHITTABLE_Y:
 		return null
 	return pearl
 
@@ -206,7 +206,7 @@ func riders() -> Array[Fighter]:
 
 ## How many whiskers are broken (0, 1 or 2).
 func whiskers_broken() -> int:
-	return int(whisker_hp[0] <= 0.0) + int(whisker_hp[1] <= 0.0)
+	return int(whisker_health[0] <= 0.0) + int(whisker_health[1] <= 0.0)
 
 
 ## Where whisker k (0 left, 1 right) is.
@@ -289,7 +289,7 @@ func aim_from(from: Vector2) -> void:
 		best = _surface(head, from, Rules.DRAGON_HEAD_RADIUS)
 		aimed_part = Part.HEAD
 		for k in 2:
-			if whisker_hp[k] <= 0.0:
+			if whisker_health[k] <= 0.0:
 				continue
 			var w := _surface(whisker_point(k), from, Rules.DRAGON_WHISKER_RADIUS)
 			if from.distance_to(w) < from.distance_to(best):
@@ -354,10 +354,10 @@ func _lose(sim: RoundSim, by: Fighter, dealt: float) -> void:
 
 
 func _hurt_whisker(sim: RoundSim, k: int, amount: float, by: Fighter) -> void:
-	if whisker_hp[k] <= 0.0:
+	if whisker_health[k] <= 0.0:
 		return
-	whisker_hp[k] = maxf(0.0, whisker_hp[k] - amount)
-	if whisker_hp[k] > 0.0:
+	whisker_health[k] = maxf(0.0, whisker_health[k] - amount)
+	if whisker_health[k] > 0.0:
 		return
 	var at := whisker_point(k)
 	sim.events.append({"t": "dragon_whisker_break", "k": k, "by": by.id if by != null else NO_TARGET,
@@ -425,7 +425,7 @@ func boss_step(sim: RoundSim) -> void:
 		Act.DIVE:
 			_dive(sim)
 		Act.LIFT:
-			_fly_to(head + heading * 6.0, Rules.DRAGON_FLY_SPEED, Rules.DRAGON_FLY_ALT)
+			_fly_to(head + heading * Rules.DRAGON_LIFT_AHEAD, Rules.DRAGON_FLY_SPEED, Rules.DRAGON_FLY_ALT)
 			if act_time >= act_len - 0.0001:
 				orbit = head.angle()
 				_after_move()
@@ -648,7 +648,9 @@ func _plan_dive(sim: RoundSim) -> void:
 			gap = sea.cloud_radius(under) - p.distance_to(sea.cloud_center(under))
 		if gap < Rules.DRAGON_EDGE_NEAR:
 			crash = true
-			dir = p.normalized() if p.length() > 0.5 else dir
+			# past the edge the Pearl is near: away from the centre of the floor under it
+			var out := p - sea.cloud_center(under) if under >= 1 else p
+			dir = out.normalized() if out.length() > 0.5 else dir
 			end = p + dir * Rules.DRAGON_CRASH_OVERSHOOT
 			if sea != null:
 				var best := INF
@@ -656,7 +658,7 @@ func _plan_dive(sim: RoundSim) -> void:
 					if i == under:
 						continue
 					var to := sea.cloud_center(i) - p
-					if to.length() > 2.0 and to.length() <= Rules.DRAGON_BRIDGE_REACH \
+					if to.length() > Rules.DRAGON_BRIDGE_MIN and to.length() <= Rules.DRAGON_BRIDGE_REACH \
 							and absf(dir.angle_to(to)) <= Rules.DRAGON_BRIDGE_AIM and to.length() < best:
 						best = to.length()
 						end = sea.cloud_center(i)
@@ -672,7 +674,7 @@ func _plan_dive(sim: RoundSim) -> void:
 
 
 func _dive_windup(sim: RoundSim) -> void:
-	_fly_to(lane_from, Rules.DRAGON_RUSH_SPEED, Rules.DRAGON_FLY_ALT * 0.6)
+	_fly_to(lane_from, Rules.DRAGON_RUSH_SPEED, Rules.DRAGON_FLY_ALT * Rules.DRAGON_WINDUP_ALT)
 	if struck_now or held:
 		# Struck again before it could dive: it waits for it to rest again.
 		_set_act(Act.CIRCLE, Rules.DRAGON_RECHECK_REST)
@@ -758,9 +760,9 @@ func _crash(sim: RoundSim) -> void:
 			bridge_head_off = head - sea.cloud_center(dive_cloud)
 			bridge_tail = body[body.size() - 1]
 	var p := pearl_at()
-	if pearl.pos.y > -0.5 and absf(lane_dir.cross(p - lane_from)) <= lane_half + 1.0:
+	if pearl.pos.y > -0.5 and absf(lane_dir.cross(p - lane_from)) <= lane_half + Rules.DRAGON_CRASH_KICK_MARGIN:
 		var back := -p.normalized() if p.length() > 0.5 else -lane_dir
-		pearl.vel = Vector3(back.x, 0.4, back.y) * Rules.DRAGON_CRASH_PEARL_KICK
+		pearl.vel = Vector3(back.x, Rules.DRAGON_CRASH_KICK_LIFT, back.y) * Rules.DRAGON_CRASH_PEARL_KICK
 		pearl.curve_time = 0.0
 	armed = false
 	pearl_idle = 0.0
@@ -779,7 +781,7 @@ func _follow_cloud(sim: RoundSim) -> void:
 		return
 	var want := sea.cloud_center(bridge_cloud) + bridge_head_off
 	var length := Rules.DRAGON_SEG_LEN * float(body.size())
-	if want.distance_to(bridge_tail) > length * Rules.DRAGON_BRIDGE_STRETCH or want.distance_to(bridge_tail) < length * 0.5:
+	if want.distance_to(bridge_tail) > length * Rules.DRAGON_BRIDGE_STRETCH or want.distance_to(bridge_tail) < length * Rules.DRAGON_BRIDGE_SQUASH:
 		bridge_cloud = 0
 		return
 	var old_head := head
@@ -815,7 +817,7 @@ func _rise(sim: RoundSim) -> void:
 	var sea := sim.hazard as CloudSea
 	if sea != null:
 		sea.clear_bridge()
-	_set_act(Act.LIFT, Rules.DRAGON_LIFT_TIME * 1.5)
+	_set_act(Act.LIFT, Rules.DRAGON_LIFT_TIME * Rules.DRAGON_RISE_SLOW)
 	sim.events.append({"t": "dragon_rise", "x": head.x, "z": head.y})
 
 
@@ -853,7 +855,7 @@ func _show_off(sim: RoundSim) -> void:
 	held = false
 	var to := Vector2.from_angle(hold_ang + _rng.randf_range(-Rules.DRAGON_SHOW_OFF_SPREAD, Rules.DRAGON_SHOW_OFF_SPREAD)) \
 		* maxf(1.0, sim.arena_radius - Rules.DRAGON_SHOW_OFF_IN)
-	pearl.pos = Vector3(to.x, 1.5, to.y)
+	pearl.pos = Vector3(to.x, Rules.DRAGON_SHOW_OFF_DROP, to.y)
 	pearl.vel = Vector3.ZERO
 	pearl.curve_time = 0.0
 	armed = false
@@ -988,7 +990,7 @@ func _step_bolts(sim: RoundSim) -> void:
 			continue
 		var to := at + bolt_vel[i] * Rules.DT
 		bolt_pos[i] = to
-		if bolt_age[i] > Rules.DRAGON_BOLT_LIFE or to.length() > sim.arena_radius + 6.0:
+		if bolt_age[i] > Rules.DRAGON_BOLT_LIFE or to.length() > sim.arena_radius + Rules.DRAGON_BOLT_OUT:
 			bolt_kind[i] = Bolt.FREE
 			continue
 		for id: int in sim.fighters:
@@ -1161,6 +1163,6 @@ func to_snapshot() -> Array:
 		alt, act_len, rim, held, pearl.pos.x, pearl.pos.y, pearl.pos.z, grip / maxf(grip_max(), 0.001), raging,
 		bf, PackedFloat32Array([lane_from.x, lane_from.y, lane_to.x, lane_to.y, lane_half, float(dive_crash),
 			float(dive_pass), float(swoop)]),
-		PackedFloat32Array([whisker_hp[0] / Rules.DRAGON_WHISKER_HP, whisker_hp[1] / Rules.DRAGON_WHISKER_HP]),
+		PackedFloat32Array([whisker_health[0] / Rules.DRAGON_WHISKER_HEALTH, whisker_health[1] / Rules.DRAGON_WHISKER_HEALTH]),
 		PackedFloat32Array([tail_c.x, tail_c.y, tail_from, tail_span, Rules.DRAGON_TAIL_REACH]),
 		ff, sf, bolt_target, glitch_left, laugh_left, puff_k, lying, armed]

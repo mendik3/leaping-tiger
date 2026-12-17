@@ -2845,6 +2845,42 @@
      "xfade_s": 0.05
     }
    }
+  },
+  "boss_dragon_s6101": {
+   "track": "boss_dragon",
+   "model": "google/lyria-3-pro-preview",
+   "seed": 6101,
+   "prompt": "Instrumental only: no vocals, no singing, no spoken words, no choir. Soundtrack for a light-hearted, fast online party brawler in which cartoon animals fight with clubs in a Chinese martial-arts setting. Traditional Chinese instruments played by a small virtuoso ensemble, crisply recorded and mixed like a modern game soundtrack. Key: D minor, tuned to A = 440 Hz. Every part, bass and drones included, uses only the five notes D, F, G, A and C (D minor pentatonic): no B, E, E-flat, F-sharp, C-sharp or A-flat.\n\nBoss-fight music against a vain, playful cloud dragon who juggles a glowing pearl, high above a sea of clouds: soaring, light and airy, like a dragon-dance festival up in the clouds, a Chinese band flying over an old 8-bit games console. Let the melody often come to rest on F for a gong mode colour, but stay in the key of D minor: only D F G A C, with D as home. A dizi bamboo flute leads, bright and agile, with grace notes and long soaring held notes; guzheng runs and glissandi sweep up and down under it like wind through the clouds. Underneath, the chip voice keeps a soft, bouncing bed: a triangle-wave chip bass in 8ths (root and fifth), a gentle pulse-wave arpeggio, light 8-bit noise hats; a pipa ostinato, small bells and wind chimes, a light tanggu on the beats, soft cymbal shimmers, and the dizi and a chip square trading phrases now and then.\n\nTwo sections. For the first two thirds of the song it stays light, airy and playful, the energy and texture steady. Then, for the last third and up to the very end, the dragon's Rage: the same tune, key and tempo, but the full dragon-dance drum band comes in, a big dagu playing the lion and dragon dance rhythm, crashing and choked cymbals and small gongs, and a fiery chiptune arpeggio running in 16ths two octaves up, the dizi and guzheng playing higher and harder over it; keep that section at full intensity right to the end.\n\nExactly 120 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under gameplay: a short intro at most, no breakdown to silence, no fade-out. The main motif, 'the Tiger call', moved to F, two bars of 4/4 (beats in brackets): F5 (½), G5 (½), A5 (1), C6 (½), D6 (½), C6 (1) | A5 (½), G5 (½), F5 (2). A rising call and a falling answer on the dizi, answered by the guzheng; it must be clearly recognisable, in both sections.",
+   "file": "boss_dragon_s6101.mp3",
+   "status": "ok",
+   "seconds": 181.0,
+   "key": "D",
+   "key_share": 0.839,
+   "date": "2026-12-16",
+   "generation_id": "gen-1797455607-YrOPYTrINynxnSA8WjI8",
+   "cost_usd": 0.08,
+   "text": "[[A0]]\n[[B1]]\n[[C2]]\n[[B3]]\n[[B4]]\n[[C5]]",
+   "shift": 0,
+   "cuts": {
+    "boss_dragon": {
+     "a": 2967315,
+     "b": 6495305,
+     "score": 0.801,
+     "gain_db": 0.0,
+     "bpm": 120.01,
+     "bars": 40,
+     "xfade_s": 0.05
+    },
+    "boss_dragon_sd": {
+     "a": 6495305,
+     "b": 7200903,
+     "score": 0.779,
+     "gain_db": 2.05,
+     "bpm": 120.01,
+     "bars": 8,
+     "xfade_s": 0.05
+    }
+   }
   }
  },
  "picks": {
@@ -2867,6 +2903,7 @@
   "tea_house_roof_sd": "tea_house_roof_sd_s4853",
   "lantern_raft_sd": "lantern_raft_sd_s5154",
   "boss_boar_sd": "boss_boar_sd_s5253",
-  "hot_spring_sd": "hot_spring_sd_s4957"
+  "hot_spring_sd": "hot_spring_sd_s4957",
+  "boss_dragon": "boss_dragon_s6101"
  }
 }

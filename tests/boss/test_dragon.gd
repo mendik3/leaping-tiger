@@ -204,12 +204,12 @@ func test_whiskers_are_parts() -> void:
 	var w0 := d.whisker_point(0)
 	d.aim_from(w0 + (w0 - d.head).normalized() * 1.2)
 	t.check(d.aimed_part == DragonBoss.Part.WHISKER_L, "a strike at its left whisker reaches it")
-	d.take_damage(s, f, Rules.DRAGON_WHISKER_HP)
+	d.take_damage(s, f, Rules.DRAGON_WHISKER_HEALTH)
 	t.check(not Kit.of(s.events, "dragon_whisker_break").is_empty() and d.whiskers_broken() == 1, "it breaks")
 	t.check(d.lane_half_now() > Rules.DRAGON_LANE_HALF and d.dive_speed() < Rules.DRAGON_DIVE_SPEED,
 		"its lane is wider (%.1f) and its dive slower (%.1f)" % [d.lane_half_now(), d.dive_speed()])
 	d.aimed_part = DragonBoss.Part.WHISKER_R
-	d.take_damage(s, f, Rules.DRAGON_WHISKER_HP)
+	d.take_damage(s, f, Rules.DRAGON_WHISKER_HEALTH)
 	t.check(d.whiskers_broken() == 2 and d.grip_max() < Rules.DRAGON_CLAW_GRIP, "both broken: its grip is weaker")
 	t.done()
 
