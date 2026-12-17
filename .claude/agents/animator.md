@@ -28,5 +28,5 @@ You are the animator for Leaping Tiger, a Godot 4.7 party brawler: kung-fu anima
 2. Capture "before" frames or strips of what you're changing.
 3. Animate, re-export, run `godot --headless --path . --import`, and wire it up in the view.
 4. Check it in motion: render clip strips and, in the real game, a burst of `--screenshot` frames across the moves. Look at them yourself and fix what's off.
-5. Run `godot --headless --path . --script res://tests/test_rules.gd` and `TIMEOUT=600 tests/smoke.sh` on your own port.
+5. Run `godot --headless --path . --script res://tests/test_rules.gd`. Skip `tests/smoke.sh` (it is only for major changes, see CLAUDE.md).
 6. Commit on your branch, and report before/after strips, what changed, and anything the sim needs.
