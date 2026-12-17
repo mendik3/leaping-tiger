@@ -507,11 +507,58 @@ func test_the_lesson_swing() -> void:
 	t.done()
 
 
+func test_crowd_quickens_its_pace() -> void:
+	print("octopus: against more fighters it rests less and tees and chips more often (same moves, more of them)")
+	var one := oct(octo_sim([Vector3(0, 0, 5)]))
+	var four := oct(octo_sim([Vector3(0, 0, 5), Vector3(3, 0, 5), Vector3(-3, 0, 5), Vector3(0, 0, 2)]))
+	t.check(is_equal_approx(one.pace, 1.0) and four.pace < 1.0, "solo at its own pace, four faster (%.2f)" % four.pace)
+	t.check(four.idle_time() < one.idle_time() and four.tee_every() < one.tee_every() and four.chip_every() < one.chip_every(),
+		"shorter rests and shot gaps")
+	t.done()
+
+
+func test_struck_tentacle_turns_on_you() -> void:
+	print("octopus: an armed tentacle struck twice is annoyed and swings its club at the striker next (Telegraphed), then cools down")
+	var s := octo_sim([Vector3(0, 0, 5), Vector3(-6, 0, -3)])
+	var o := oct(s)
+	o._set_act(OctopusBoss.Act.IDLE, 30.0)
+	o.tee_wait = 99.0
+	o.chip_wait = 99.0
+	var f: Fighter = s.fighters[1]
+	var tp := o.tip(1)
+	var at := tp - tp.normalized() * 1.2
+	var dir := (tp - at).normalized()
+	var evs: Array = []
+	for n in Rules.OCTOPUS_ANNOY_HITS:
+		f.pos = Vector3(at.x, 0, at.y)
+		evs.append_array(swing_after(s, [1], [dir], 12))
+		evs.append_array(Kit.run(s, {}, 10))
+		if not Kit.of(evs, "octopus_practice").is_empty():
+			break
+	var ann := Kit.of(evs, "octopus_annoyed")
+	t.check(ann.size() == 1 and int(ann[0]["k"]) == 1 and int(ann[0]["by"]) == 1, "annoyed after %d BLOCKED strikes" % Rules.OCTOPUS_ANNOY_HITS)
+	var said := Kit.of(evs, "octopus_taunt").filter(func(e: Dictionary) -> bool: return String(e["m"]) == "blocked")
+	t.check(not said.is_empty(), "with a Taunt")
+	var pr := Kit.of(evs, "octopus_practice")
+	t.check(pr.size() == 1 and int(pr[0]["k"]) == 1 and int(pr[0]["to"]) == 1 and bool(pr[0]["annoyed"]),
+		"it turns on the striker at once: a Telegraphed club swing at it")
+	t.check(o.annoy_cool > 0.0, "then a cooldown")
+	o._clear_swings()
+	o._set_act(OctopusBoss.Act.IDLE, 30.0)
+	evs = []
+	for n in Rules.OCTOPUS_ANNOY_HITS:
+		f.pos = Vector3(at.x, 0, at.y)
+		evs.append_array(swing_after(s, [1], [dir], 12))
+	t.check(Kit.of(evs, "octopus_annoyed").is_empty(), "not annoyed again during it")
+	t.done()
+
+
 func test_strikes_bounce_off_blocked() -> void:
 	print("octopus: a strike on an armed tentacle outside an opening is BLOCKED, with a Taunt (rate-limited)")
 	var s := octo_sim([Vector3(0, 0, 5)])
 	var o := oct(s)
 	var f: Fighter = s.fighters[1]
+	o.annoy_cool = 99.0  # not annoyed here (see test_struck_tentacle_turns_on_you)
 	var tp := o.tip(1)
 	var at := tp - tp.normalized() * 1.2
 	var dir := (tp - at).normalized()

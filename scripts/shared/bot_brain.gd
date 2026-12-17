@@ -476,8 +476,10 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 		if _octo_swing != o.swing_no:
 			_octo_swing = o.swing_no
 			var k := o.swings[0]
+			var mine := o.annoyed_swing and o.sw_target[0] == me.id  # it turned on this bot: meet it
 			_octo_clash = o.sw_kind[0] == OctopusBoss.Lash.CLUB and o.t_state[k] == OctopusBoss.Grip.ARMED \
-				and p.distance_to(o.tip(k)) < Rules.OCTOPUS_BOT_CLASH_RANGE and _rng.randf() < Rules.OCTOPUS_BOT_CLASH_CHANCE
+				and (mine or p.distance_to(o.tip(k)) < Rules.OCTOPUS_BOT_CLASH_RANGE) \
+				and _rng.randf() < (Rules.OCTOPUS_BOT_ANNOYED_CLASH_CHANCE if mine else Rules.OCTOPUS_BOT_CLASH_CHANCE)
 			_octo_parry = _rng.randf() < Rules.OCTOPUS_BOT_PARRY_DISARM_CHANCE
 			_octo_err = _rng.randfn(0.0, clash_error)
 		if _octo_clash:

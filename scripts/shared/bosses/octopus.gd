@@ -102,6 +102,19 @@ var rim: float = 0.0
 ## How far its head has flopped onto the deck (0 up .. 1 down, Stunned).
 var flop: float = 0.0
 var raging: bool = false
+## Its pace against a crowd: its rests and the gaps between its tee and chip
+## shots are this share of their solo length (1 alone, shorter with more
+## fighters: Rules.OCTOPUS_CROWD_PACE).
+var pace: float = 1.0
+## Annoyed tentacles: BLOCKED strikes on each armed one since it last turned on
+## anyone, the tentacle that will turn on its attacker next (-1: none) and that
+## fighter, whether the swing now is such a one, and seconds before another
+## tentacle may be annoyed.
+var annoy_hits := PackedInt32Array([0, 0, 0, 0])
+var annoy_k: int = -1
+var annoy_id: int = NO_TARGET
+var annoyed_swing: bool = false
+var annoy_cool: float = 0.0
 var moves: int = 0
 var last_target: int = NO_TARGET
 ## The Part a strike is reaching now (aim_from): a tentacle, or -1 its head.
@@ -231,6 +244,7 @@ func begin(fighters: int) -> void:
 	var table := Rules.OCTOPUS_HEALTH_BY_TEAM
 	var n := clampi(fighters, 1, table.size())
 	max_health = table[n - 1] + Rules.OCTOPUS_HEALTH_PER_FIGHTER * float(maxi(fighters - table.size(), 0))
+	pace = Rules.OCTOPUS_CROWD_PACE[clampi(fighters, 1, Rules.OCTOPUS_CROWD_PACE.size()) - 1]
 	health = max_health
 	rim = float(Rules.boss("octopus").get("radius", Rules.OCTOPUS_RIM_FALLBACK))
 	t_hp_max = Rules.OCTOPUS_TENTACLE_HEALTH * (1.0 + Rules.OCTOPUS_TENTACLE_HEALTH_PER_FIGHTER * float(maxi(fighters - 1, 0)))
@@ -310,7 +324,7 @@ func regrip_time() -> float:
 
 
 func idle_time() -> float:
-	return Rules.OCTOPUS_RAGE_IDLE_TIME if raging else Rules.OCTOPUS_IDLE_TIME
+	return (Rules.OCTOPUS_RAGE_IDLE_TIME if raging else Rules.OCTOPUS_IDLE_TIME) * pace
 
 
 # --- Where it is ------------------------------------------------------------------
@@ -428,11 +442,32 @@ func take_damage(sim: RoundSim, by: Fighter, amount: float) -> float:
 	if blocked:
 		sim.events.append({"t": "octopus_tink", "by": by.id if by != null else NO_TARGET, "k": k,
 			"x": pos.x, "z": pos.z})
-		if sim.fight_time - blocked_at >= Rules.OCTOPUS_TAUNT_BLOCKED_GAP:
+		var annoyed := k >= 0 and t_state[k] == Grip.ARMED and by != null and _annoy(sim, k, by)
+		if not annoyed and sim.fight_time - blocked_at >= Rules.OCTOPUS_TAUNT_BLOCKED_GAP:
 			blocked_at = sim.fight_time
 			say(sim, "blocked", true)
 	_hurt(sim, by, dealt)
 	return dealt
+
+
+## A BLOCKED strike on armed tentacle k by `by`: after OCTOPUS_ANNOY_HITS of
+## them (and its cooldown), the tentacle is annoyed and turns on `by` with its
+## next move: a club swing at that fighter (the usual Telegraph, so it can be
+## clashed or Parried loose). True if it is annoyed now.
+func _annoy(sim: RoundSim, k: int, by: Fighter) -> bool:
+	annoy_hits[k] += 1
+	if annoy_hits[k] < Rules.OCTOPUS_ANNOY_HITS or annoy_cool > 0.0 or annoy_k >= 0:
+		return false
+	annoy_hits[k] = 0
+	annoy_k = k
+	annoy_id = by.id
+	var b := tip(k)
+	sim.events.append({"t": "octopus_annoyed", "k": k, "by": by.id, "x": b.x, "z": b.y})
+	blocked_at = sim.fight_time
+	say(sim, "blocked", true)
+	if act == Act.IDLE:
+		act_len = minf(act_len, act_time + Rules.OCTOPUS_ANNOY_DELAY)  # it turns on them at once
+	return true
 
 
 ## Takes `dealt` off its health: defeated at none; its back nine, Rage and
@@ -605,6 +640,7 @@ func boss_step(sim: RoundSim) -> void:
 	rim = sim.arena_radius
 	flop = move_toward(flop, 1.0 if act == Act.STUNNED else 0.0, Rules.OCTOPUS_FLOP_RATE * Rules.DT)
 	heave_cool = maxf(0.0, heave_cool - Rules.DT)
+	annoy_cool = maxf(0.0, annoy_cool - Rules.DT)
 	_step_travel()
 	_step_heave(sim)
 	var done := act_time >= act_len - 0.0001
@@ -695,6 +731,14 @@ func _next_move(sim: RoundSim) -> void:
 	if ids.is_empty():
 		return  # nobody to play for: it polishes its clubs
 	moves += 1
+	if annoy_k >= 0:
+		var k := annoy_k
+		var who := annoy_id
+		annoy_k = -1
+		annoy_cool = Rules.OCTOPUS_ANNOY_COOLDOWN
+		if t_state[k] == Grip.ARMED and ids.has(who) and not heave_k.has(k):
+			_start_swing(sim, ids, k, who)
+			return
 	var heave := Rules.OCTOPUS_RAGE_HEAVE_CHANCE if raging else Rules.OCTOPUS_HEAVE_CHANCE
 	if moves > 1 and _can_heave(sim) and _rng.randf() < heave:
 		_start_heave(sim, ids)
@@ -761,11 +805,14 @@ func _free_grip_near(at: Vector2, k: int) -> int:
 ## A practice swing (the Telegraph) at a fighter: in its Rage, two at once.
 ## It waits for a tentacle still slithering to its spot, so the Telegraph
 ## always shows in full once it is there.
-func _start_swing(sim: RoundSim, ids: Array[int]) -> void:
+## A club swing (two in its Rage) at fighters it picks; or, annoyed, tentacle
+## `force_k` alone at fighter `force_at`.
+func _start_swing(sim: RoundSim, ids: Array[int], force_k := -1, force_at := NO_TARGET) -> void:
 	_clear_swings()
-	var first := _pick(ids)
+	annoyed_swing = force_k >= 0
+	var first := force_at if annoyed_swing else _pick(ids)
 	var picks: Array[int] = [first]
-	if raging:
+	if raging and not annoyed_swing:
 		var rest := ids.duplicate()
 		rest.erase(first)
 		picks.append(rest[_rng.randi_range(0, rest.size() - 1)] if not rest.is_empty() else first)
@@ -773,7 +820,7 @@ func _start_swing(sim: RoundSim, ids: Array[int]) -> void:
 	for target: int in picks:
 		var f: Fighter = sim.fighters[target]
 		var at := Vector2(f.pos.x, f.pos.z)
-		var k := _nearest(_swingers(), at)
+		var k := force_k if annoyed_swing else _nearest(_swingers(), at)
 		if k < 0:
 			break
 		t_grip[k] = _free_grip_near(at, k)
@@ -795,7 +842,7 @@ func _start_swing(sim: RoundSim, ids: Array[int]) -> void:
 	_set_act(Act.PRACTICE, practice_time() * (Rules.OCTOPUS_LESSON_SLOW if lesson else 1.0) + travel)
 	var b0 := home(swings[0])
 	sim.events.append({"t": "octopus_practice", "k": swings[0], "n": swings.size(), "to": sw_target[0],
-		"w": act_len, "rage": raging, "lesson": lesson, "x": b0.x, "z": b0.y})
+		"w": act_len, "rage": raging, "lesson": lesson, "annoyed": annoyed_swing, "x": b0.x, "z": b0.y})
 	if not lesson and _taunt_rng.randf() < Rules.OCTOPUS_TAUNT_PRACTICE_CHANCE:
 		say(sim, "practice")
 
@@ -862,6 +909,7 @@ func _start_lash(sim: RoundSim, ids: Array[int]) -> void:
 
 
 func _clear_swings() -> void:
+	annoyed_swing = false
 	swings.clear()
 	sw_aim.clear()
 	sw_sign.clear()
@@ -1302,8 +1350,8 @@ func _start_tee(sim: RoundSim, ids: Array[int]) -> void:
 ## Seconds between its tee shots now.
 func tee_every() -> float:
 	if raging:
-		return Rules.OCTOPUS_RAGE_TEE_EVERY
-	return Rules.OCTOPUS_BACK_TEE_EVERY if back_nine else Rules.OCTOPUS_TEE_EVERY
+		return Rules.OCTOPUS_RAGE_TEE_EVERY * pace
+	return (Rules.OCTOPUS_BACK_TEE_EVERY if back_nine else Rules.OCTOPUS_TEE_EVERY) * pace
 
 
 ## Its tee shots run alongside its moves: it tees up every tee_every() s
@@ -1528,7 +1576,7 @@ func _strike_barrels(sim: RoundSim) -> void:
 
 ## Seconds between its chip shots now.
 func chip_every() -> float:
-	return Rules.OCTOPUS_RAGE_CHIP_EVERY if raging else Rules.OCTOPUS_CHIP_EVERY
+	return (Rules.OCTOPUS_RAGE_CHIP_EVERY if raging else Rules.OCTOPUS_CHIP_EVERY) * pace
 
 
 ## The fighter in play farthest from its head (the first such in RoundSim's

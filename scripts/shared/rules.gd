@@ -1230,8 +1230,21 @@ const BOAR_BOT_RING_LEAD := 0.08
 ## Its health by team size, OCTOPUS_HEALTH_BY_TEAM[fighters - 1] (tuned on the
 ## bot bench: a pair of bots coordinates far better than one); past the table,
 ## OCTOPUS_HEALTH_PER_FIGHTER more for each further fighter.
-const OCTOPUS_HEALTH_BY_TEAM: Array[float] = [620.0, 1400.0, 1950.0, 2480.0]
+const OCTOPUS_HEALTH_BY_TEAM: Array[float] = [720.0, 1300.0, 2000.0, 2600.0]
 const OCTOPUS_HEALTH_PER_FIGHTER := 620.0
+## Against a crowd it plays faster: its rests between moves and the gaps
+## between its tee and chip shots are OCTOPUS_CROWD_PACE[fighters - 1] of their
+## solo length (the last entry for bigger teams; tuned on the bot bench). The
+## same moves, just more of them at once.
+const OCTOPUS_CROWD_PACE: Array[float] = [1.0, 0.6, 0.56, 0.53]
+## Annoyed: OCTOPUS_ANNOY_HITS BLOCKED strikes on one armed tentacle and it
+## turns on the last striker with its next move (at most OCTOPUS_ANNOY_DELAY s
+## away if it is resting): a club swing at that fighter, with the usual
+## Telegraph and timing ring, so a clash or Parry can knock the club loose. No
+## tentacle is annoyed again for OCTOPUS_ANNOY_COOLDOWN s after.
+const OCTOPUS_ANNOY_HITS := 2
+const OCTOPUS_ANNOY_DELAY := 0.3
+const OCTOPUS_ANNOY_COOLDOWN := 6.0
 ## The deck's rim its head and grips start on, should BOSSES["octopus"] lack a
 ## radius (it never does; RoundSim.arena_radius takes over once it fights).
 const OCTOPUS_RIM_FALLBACK := 15.0
@@ -1614,9 +1627,9 @@ const OCTOPUS_INK_PUDDLE_DRAIN := 9.0
 ## its goalies for OCTOPUS_STUN_TIME (OCTOPUS_RAGE_STUN_TIME in its Rage), a
 ## chip shot sent back for OCTOPUS_CHIP_STUN_TIME; then it lifts its head for
 ## OCTOPUS_RECOVER_TIME.
-const OCTOPUS_STUN_TIME := 3.0
+const OCTOPUS_STUN_TIME := 2.5
 const OCTOPUS_RAGE_STUN_TIME := 2.5
-const OCTOPUS_CHIP_STUN_TIME := 1.5
+const OCTOPUS_CHIP_STUN_TIME := 1.0
 const OCTOPUS_RECOVER_TIME := 0.8
 ## Rage (glossary): below OCTOPUS_RAGE_AT of its health. It is outraged for
 ## OCTOPUS_RAGE_TIME (one eye flickers green), then swings two tentacles at once.
@@ -1628,6 +1641,9 @@ const OCTOPUS_RAGE_TIME := 1.4
 ## (spread); otherwise it keeps OCTOPUS_BOT_ARC_CLEAR m out of the arc. In a
 ## heave they stand OCTOPUS_BOT_HIGH_SIDE m from the centre on the high side.
 const OCTOPUS_BOT_CLASH_CHANCE := 0.55
+## A tentacle annoyed by a bot swings at it: the bot meets it (clash or Parry)
+## OCTOPUS_BOT_ANNOYED_CLASH_CHANCE of the time.
+const OCTOPUS_BOT_ANNOYED_CLASH_CHANCE := 0.85
 const OCTOPUS_BOT_CLASH_ERROR := 0.1
 const OCTOPUS_BOT_ARC_CLEAR := 1.0
 const OCTOPUS_BOT_HIGH_SIDE := 6.5

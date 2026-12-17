@@ -167,4 +167,11 @@ The user saw it Stunned "without any visible cause" (the old trigger: all four t
 
 - A golfed-back barrel that gets past its goalies Stuns it for `OCTOPUS_STUN_TIME` (3 s; `OCTOPUS_RAGE_STUN_TIME` 2.5 in its Rage); a chip shot sent back into its face for `OCTOPUS_CHIP_STUN_TIME` (1.5 s). Its head flops onto the deck, every strike does full damage (event `octopus_stunned`, with `by`: barrel or chip). The barrel's old short daze is gone, and so are the all-bare trigger and `OCTOPUS_STUN_COOLDOWN`. A charged Club clash still reels it (the CLANG is its visible cause).
 - Client: a big "STUNNED!" pop-up, a flash, the `octopus_stunned` stinger and bigger dizzy stars circling its head.
-- Harder overall (the user found solo easy): health by team size, `OCTOPUS_HEALTH_BY_TEAM` = 620, 1400, 1950, 2480. Bench (6 runs each): 1 bot wins 2/6, 2 bots 5/6, 4 bots 3/6; wins in 4 to 7 minutes. A pair of bots stays strong: more health only stretches its fight, so evening it out further needs a threat that grows with the team (a proposal, not built).
+- Harder overall (the user found solo easy): see round 4c for the final tuning.
+
+### Round 4c: annoyed tentacles and a faster octopus against a crowd (2026-12-17)
+
+- **Annoyed tentacles** (`OCTOPUS_ANNOY_*`): two BLOCKED strikes on one armed tentacle annoy it (`octopus_annoyed`: an "ANNOYED!" pop-up, a puff, a `blocked` Taunt). Its next move (at most `OCTOPUS_ANNOY_DELAY` away if it is resting) is a club swing by that tentacle at the striker, with the usual practice swing Telegraph and timing ring (`octopus_practice` with `annoyed`), so a clash or a Parry knocks the club loose. That is the dependable way to disarm a tentacle on demand. No tentacle is annoyed again for `OCTOPUS_ANNOY_COOLDOWN` (6 s). Bots meet a swing they provoked with a clash or Parry most of the time (`OCTOPUS_BOT_ANNOYED_CLASH_CHANCE`).
+- **A threat that grows with the team** (`OCTOPUS_CROWD_PACE` = 1, 0.6, 0.56, 0.53 by team size): its rests between moves and the gaps between tee and chip shots shrink, so a team faces the same moves, more of them. No new attacks.
+- Shorter Stuns: `OCTOPUS_STUN_TIME` 2.5 s (Rage 2.5), chip 1 s. Health by team size, `OCTOPUS_HEALTH_BY_TEAM` = 720, 1300, 2000, 2600.
+- Bench (6 runs each): 1 bot wins 2/6, 2 bots 3/6, 4 bots 4/6; wins in 4 to 7.5 minutes.

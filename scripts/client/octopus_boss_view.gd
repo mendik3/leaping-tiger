@@ -1392,6 +1392,11 @@ func on_event(ev: Dictionary) -> void:
 				var gb := Vector2(_tentacles[gk].global_position.x, _tentacles[gk].global_position.z)
 				var to := Vector2(at.x, at.z) - gb
 				_guard_face[gk] = to.normalized() if to.length() > 0.01 else Vector2.ZERO
+		"octopus_annoyed":
+			_cue("octopus_tink", "brace", -2.0, 0.7)
+			_puff(at + Vector3.UP * 0.8, 10, 2.0)
+			if props != null:
+				props.pop("ANNOYED!", at, Color("ff7a4a"), 84, OctopusProps.POP_LIFT_HIGH)
 		"octopus_barrel_swat":
 			_cue("octopus_barrel_swat", "hit_full", 0.0, 1.3)
 			_shake = maxf(_shake, 0.15)
