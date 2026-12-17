@@ -95,8 +95,8 @@ static func build(bd: Backdrop, id: String) -> void:
 			_volcano_rim(bd)
 		"lantern_raft":
 			_lantern_raft(bd)
-		"server_shrine":
-			pass  # the Giant AI's arena builds its own (ServerShrine view's build_backdrop)
+		"server_shrine", "junk_deck":
+			pass  # a Boss's arena builds its own (its view's build_backdrop)
 		_:
 			_dojo(bd)
 

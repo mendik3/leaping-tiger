@@ -198,8 +198,65 @@ PROMO = {
 }
 
 
+# Painted backdrop layers round an Arena (tools/art/compose_backdrops.gd places
+# them in assets/art/backdrops/<arena>/ for the Arena's view). Each is a wide
+# panorama that wraps round the camera; every layer in front of the sky is
+# painted on plain white paper, which compose_backdrops.gd keys out to
+# transparency, so the ink thins into the mist as it would in an ink painting.
+BACKDROP_STYLE = (
+    "A painted backdrop layer for the game Leaping Tiger, a cartoon kung fu party brawler with a "
+    "cinematic Chinese look. Style: Chinese ink-and-colour landscape painting (shanshui) crossed with the "
+    "lighting of a big animated kung fu film: confident wet ink brushwork, layered silhouettes fading into "
+    "mist, rich but soft colour, golden-hour light. Original artwork: do not copy any film's or artist's "
+    "art. The attached image is the Arena as it looks in the game (a Chinese junk's round deck seen from "
+    "above): match its warm wood, lacquer red and gold, and its stylised, simple shapes. Its grey sea and "
+    "fog are what this backdrop replaces, so do not copy that grey. Very wide panorama: its left and right "
+    "edges must continue into each other seamlessly, as it wraps all the way round the viewer. Nothing in "
+    "it but what is asked for: no characters, animals, birds or people, no octopus, no deck."
+)
+PAPER = (
+    "Paint it on plain, flat, pure white paper: everything that is not part of the subject must be pure "
+    "white (#FFFFFF), with no sky colour, no sun, no clouds, no paper texture, no shadow and no vignette."
+)
+BACKDROPS = {
+    "backdrop_junk_deck_sky": (
+        "21:9", "2K", ["arena_junk_deck.jpg"],
+        f"{BACKDROP_STYLE}\n\nThis layer: the sky only, at golden hour over a sea of the South China coast. "
+        "A big soft pale-gold sun low in the left third, glowing through haze. The sky is graded from deep "
+        "teal-blue at the very top, through jade and soft apricot, to warm gold and peach along the bottom "
+        "edge (the horizon). Stylised Chinese auspicious clouds (xiangyun) with curling spiral ends and long, "
+        "wavy horizontal ribbons of cloud with gold rims and rosy undersides, drifting across in a few "
+        "layers, more of them toward the bottom. Soft, low contrast, painterly brush texture. No land, no "
+        "sea, no mountains, no boats, no birds: only sky and cloud, filling the whole image."
+        f"\n\n{NO_TEXT}"),
+    "backdrop_junk_deck_peaks": (
+        "21:9", "2K", ["arena_junk_deck.jpg"],
+        f"{BACKDROP_STYLE}\n\nThis layer: a long band of distant limestone karst peaks, like the sea "
+        "pillars of Ha Long Bay or the hills of Guilin, along the bottom of the image. Three overlapping "
+        "ranges: the nearest in dark blue-green ink with a warm gold rim light on their left edges, the "
+        "farther ones paler and bluer, the farthest a faint violet-grey. Tall, rounded, steep pillar shapes "
+        "of varied heights, the tallest reaching about halfway up the image, a few tiny pine silhouettes on "
+        "the tops and one tiny distant red pagoda on a peak. The feet of every range dissolve completely "
+        "into mist (into the white paper) well before the bottom edge, and the top half of the image is "
+        f"empty above the peaks. No water. {PAPER}\n\n{NO_TEXT}"),
+    "backdrop_junk_deck_stacks": (
+        "21:9", "2K", ["arena_junk_deck.jpg"],
+        f"{BACKDROP_STYLE}\n\nThis layer: the nearer sea stacks round the junk, seen from a little "
+        "above. Four separate clusters of steep, jagged limestone sea stacks spread across the width with "
+        "empty white gaps between them, about two thirds of the image tall: dark teal-green ink rock with "
+        "ochre and gold highlights on the lit left sides, ledges with gnarled windswept pines and hanging "
+        "vines, one stack with a tiny red shrine and a string of glowing red paper lanterns, one with a thin "
+        "white waterfall. In two of the gaps, small distant Chinese junks with red-ochre battened fan sails "
+        "and a glowing red lantern at the stern. The bases of the stacks and the junks' hulls fade into "
+        "white sea mist and curling white surf, with no visible water surface; the top third above the "
+        f"stacks is empty. {PAPER}\n\n{NO_TEXT}"),
+}
+
+
 def jobs() -> dict[str, dict]:
     out: dict[str, dict] = {}
+    for name, (aspect, size, refs, prompt) in BACKDROPS.items():
+        out[name] = {"prompt": prompt, "refs": refs, "aspect": aspect, "size": size}
     for a in FIGHTERS:
         out[f"portrait_{a}"] = {"prompt": portrait_prompt(a), "refs": [f"fighter_{a}.jpg"], "aspect": "1:1",
                                 "size": "1K"}
