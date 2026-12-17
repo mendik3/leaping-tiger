@@ -1,0 +1,93 @@
+{
+ "brief": "the Marionette Nian, a giant Boss: the lion-like New Year beast of Chinese folklore (one horn, a big grin, a shaggy mane) rebuilt as a giant four-legged marionette, with green cables running up from its four legs and head into the sky; about four times a Fighter's height",
+ "kind": "prop",
+ "refs": [
+  "fighter_tiger.jpg",
+  "arena_hot_spring.jpg"
+ ],
+ "options": {
+  "1": {
+   "file": "option_1.jpg",
+   "key": "29ea64b4c1238a78",
+   "direction": "lion-dance lacquer: red and gold lacquer panels on brass, visible hinge joints and rivets, a painted grin, a mane of red tassels",
+   "model": "google/gemini-nano-banana-3",
+   "seed": 1,
+   "aspect_ratio": "16:9",
+   "image_size": "1K",
+   "references": {
+    "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+    "tools/art/reference/arena_hot_spring.jpg": "14b9d2b0701c1d97"
+   },
+   "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nConcept art for a new Prop (a thing on an Arena that Fighters knock about or break): the Marionette Nian, a giant Boss: the lion-like New Year beast of Chinese folklore (one horn, a big grin, a shaggy mane) rebuilt as a giant four-legged marionette, with green cables running up from its four legs and head into the sky; about four times a Fighter's height.\n\nThis is one of several options, each going a different way. This one's direction: lion-dance lacquer: red and gold lacquer panels on brass, visible hinge joints and rivets, a painted grin, a mane of red tassels.\n\nThe attached images are from the game, rendered in-game: use them only as style references. Match their style exactly: chunky, toy-like low-poly 3D with flat soft shading, simple shapes, the same eyes, proportions and level of detail. Design something new: do not copy them, and do not make it realistic, furry or a flat 2D drawing.\n\nShow it as a turnaround model sheet: the same Prop three times side by side at the same scale, front, side and back, on a plain light cream background, evenly lit.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+   "date": "2026-12-17",
+   "generation_id": "gen-1797465837-HvtnQAkhzL6fMa0sqXVU",
+   "provider": "Google AI Studio",
+   "cost_usd": 0.043023,
+   "said": ""
+  },
+  "2": {
+   "file": "option_2.jpg",
+   "key": "94c1cdb04dc8522c",
+   "direction": "shadow puppet: flat painted translucent leather plates riveted at the joints, like a Chinese shadow puppet made solid",
+   "model": "google/gemini-nano-banana-3",
+   "seed": 1,
+   "aspect_ratio": "16:9",
+   "image_size": "1K",
+   "references": {
+    "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+    "tools/art/reference/arena_hot_spring.jpg": "14b9d2b0701c1d97"
+   },
+   "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nConcept art for a new Prop (a thing on an Arena that Fighters knock about or break): the Marionette Nian, a giant Boss: the lion-like New Year beast of Chinese folklore (one horn, a big grin, a shaggy mane) rebuilt as a giant four-legged marionette, with green cables running up from its four legs and head into the sky; about four times a Fighter's height.\n\nThis is one of several options, each going a different way. This one's direction: shadow puppet: flat painted translucent leather plates riveted at the joints, like a Chinese shadow puppet made solid.\n\nThe attached images are from the game, rendered in-game: use them only as style references. Match their style exactly: chunky, toy-like low-poly 3D with flat soft shading, simple shapes, the same eyes, proportions and level of detail. Design something new: do not copy them, and do not make it realistic, furry or a flat 2D drawing.\n\nShow it as a turnaround model sheet: the same Prop three times side by side at the same scale, front, side and back, on a plain light cream background, evenly lit.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+   "date": "2026-12-17",
+   "generation_id": "gen-1797465837-fQ2wD0PLrYbMu2uqTEZe",
+   "provider": "Google",
+   "cost_usd": 0.0428085,
+   "said": ""
+  },
+  "3": {
+   "file": "option_3.jpg",
+   "key": "45ee6771081fc84d",
+   "direction": "clockwork automaton: more machine than beast, exposed brass gears and pistons, a faint green glow in its joints",
+   "model": "google/gemini-nano-banana-3",
+   "seed": 1,
+   "aspect_ratio": "16:9",
+   "image_size": "1K",
+   "references": {
+    "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+    "tools/art/reference/arena_hot_spring.jpg": "14b9d2b0701c1d97"
+   },
+   "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nConcept art for a new Prop (a thing on an Arena that Fighters knock about or break): the Marionette Nian, a giant Boss: the lion-like New Year beast of Chinese folklore (one horn, a big grin, a shaggy mane) rebuilt as a giant four-legged marionette, with green cables running up from its four legs and head into the sky; about four times a Fighter's height.\n\nThis is one of several options, each going a different way. This one's direction: clockwork automaton: more machine than beast, exposed brass gears and pistons, a faint green glow in its joints.\n\nThe attached images are from the game, rendered in-game: use them only as style references. Match their style exactly: chunky, toy-like low-poly 3D with flat soft shading, simple shapes, the same eyes, proportions and level of detail. Design something new: do not copy them, and do not make it realistic, furry or a flat 2D drawing.\n\nShow it as a turnaround model sheet: the same Prop three times side by side at the same scale, front, side and back, on a plain light cream background, evenly lit.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+   "date": "2026-12-17",
+   "generation_id": "gen-1797465837-qtTgvznYTwNsSHaRgW4O",
+   "provider": "Google",
+   "cost_usd": 0.043065,
+   "said": ""
+  },
+  "4": {
+   "file": "option_4.jpg",
+   "key": "2978ed926dc74b7a",
+   "direction": "folk-toy marionette: chunky carved and painted wood, rope tassels, wobbly peg hinges",
+   "model": "google/gemini-nano-banana-3",
+   "seed": 1,
+   "aspect_ratio": "16:9",
+   "image_size": "1K",
+   "references": {
+    "tools/art/reference/fighter_tiger.jpg": "315a8073da9ec872",
+    "tools/art/reference/arena_hot_spring.jpg": "14b9d2b0701c1d97"
+   },
+   "prompt": "The game is Leaping Tiger, a cartoon party brawler: kung fu animals knock each other off small floating arenas in a misty Chinese bamboo valley, sumo style, swinging themed golf clubs. Funny and family friendly, never gory. Its look: chunky, stylised low-poly 3D with soft shading, bright saturated colours and warm sunlight, with lacquer red, gold and cream ink-painting accents.\n\nConcept art for a new Prop (a thing on an Arena that Fighters knock about or break): the Marionette Nian, a giant Boss: the lion-like New Year beast of Chinese folklore (one horn, a big grin, a shaggy mane) rebuilt as a giant four-legged marionette, with green cables running up from its four legs and head into the sky; about four times a Fighter's height.\n\nThis is one of several options, each going a different way. This one's direction: folk-toy marionette: chunky carved and painted wood, rope tassels, wobbly peg hinges.\n\nThe attached images are from the game, rendered in-game: use them only as style references. Match their style exactly: chunky, toy-like low-poly 3D with flat soft shading, simple shapes, the same eyes, proportions and level of detail. Design something new: do not copy them, and do not make it realistic, furry or a flat 2D drawing.\n\nShow it as a turnaround model sheet: the same Prop three times side by side at the same scale, front, side and back, on a plain light cream background, evenly lit.\n\nAbsolutely no text: no letters, words, numbers, captions, logos, signatures, watermarks, seals or Chinese characters anywhere in the image. No border or frame.",
+   "date": "2026-12-17",
+   "generation_id": "gen-1797465837-VWHzWk1IHwgkuwgH6ZOz",
+   "provider": "Google",
+   "cost_usd": 0.0431205,
+   "said": ""
+  }
+ },
+ "pick": {
+  "options": [
+   "1"
+  ],
+  "note": "1, the lion-dance lacquer, as is",
+  "date": "2026-12-17"
+ }
+}
