@@ -919,7 +919,9 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			else:
 				_music.duck(Rules.GONG_CELEBRATE_TIME)
 		"gong_trap":
-			_sfx.play("parry", -4.0, 1.15)
+			# A soft, low catch: not the Parry's ping.
+			_sfx.play("impact_thud", -3.0, 0.7)
+			_sfx.play("impact_thud", -12.0, 1.25)
 			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), 0.5))
 		"gong_header":
 			_sfx.play("parry", -3.0, 1.35)

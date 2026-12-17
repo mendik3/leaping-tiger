@@ -564,6 +564,33 @@ func test_duck_floats_the_ball_under_her_umbrella_and_drops_it_ahead() -> void:
 	t.done()
 
 
+## The Mouse's and the Duck's carries are short: the ball comes off after
+## GONG_FEET_CARRY_TIME / GONG_UMBRELLA_CARRY_TIME and is not scooped straight back up.
+func test_mouse_and_duck_carries_run_out() -> void:
+	for animal: String in ["mouse", "duck"]:
+		var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-3, 0, 0), Vector3(12, 0, 8)], [animal, "panda"], {1: 0, 2: 1})
+		var pitch := s.hazard as GongGolf
+		pitch.ball.pos = Vector3(-2.0 if animal == "mouse" else -1.0, 0, 0)
+		Kit.signature(s, 1, Vector2.RIGHT, 1)
+		var held := 0
+		var longest := 0
+		var carries := 0
+		for tick in 60:
+			s.step({1: Kit.frame(Vector2.RIGHT, Vector2.RIGHT)})
+			if pitch.holder == 1:
+				if held == 0:
+					carries += 1
+				held += 1
+				longest = maxi(longest, held)
+			else:
+				held = 0
+		var limit := Rules.GONG_FEET_CARRY_TIME if animal == "mouse" else Rules.GONG_UMBRELLA_CARRY_TIME
+		t.check(longest > 0 and longest <= roundi(limit / Rules.DT) + 1,
+			"%s: the carry lasts %.2f s at most (held %.2f s)" % [animal, limit, longest * Rules.DT])
+		t.check(carries == 1, "%s: and the ball is not scooped straight back up (%d carries)" % [animal, carries])
+	t.done()
+
+
 func test_the_monkey_decoy_blocks_the_ball() -> void:
 	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(0, 0, 0), Vector3(12, 0, 8)], ["monkey", "panda"], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf

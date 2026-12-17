@@ -263,11 +263,18 @@ const GONG_DANCE_CURVE := 1.2
 ## Power Chord: popping up under the ball throws it straight up.
 const GONG_CHORD_POP := Vector2(1.5, 15.0)
 ## Cheesy Scurry: the ball sticks to the scurrying mouse's feet (within
-## GONG_GLUE_REACH m of her edge) until the scurry ends or she shoots.
+## GONG_GLUE_REACH m of her edge) until the scurry ends or she shoots, or for
+## GONG_FEET_CARRY_TIME s at most.
 const GONG_GLUE_REACH := 0.35
+const GONG_FEET_CARRY_TIME := 0.6
 ## Umbrella Glide: the gliding duck scoops up a ball within GONG_UMBRELLA_REACH
 ## m of her (across) and carries it under her umbrella; the whack drops it ahead.
+## She holds it GONG_UMBRELLA_CARRY_TIME s at most.
 const GONG_UMBRELLA_REACH := 1.3
+const GONG_UMBRELLA_CARRY_TIME := 0.8
+## A Mouse or Duck carry that ran out lets the ball go: the same fighter's
+## Signature cannot pick it up again for GONG_REGRAB_TIME s.
+const GONG_REGRAB_TIME := 1.5
 const GONG_UMBRELLA_DROP := Vector2(9.0, 2.0)
 ## A Signature's own shot is capped at this speed (m/s, along the ground).
 const GONG_SIG_SHOT_MAX := 18.0
