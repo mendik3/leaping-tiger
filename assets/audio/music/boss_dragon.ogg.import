@@ -2,6 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
+uid="uid://du5572rp7o4ex"
+path="res://.godot/imported/boss_dragon.ogg-1887f42043b93e1a4cb95782363fc605.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/audio/music/boss_dragon.ogg"
+dest_files=["res://.godot/imported/boss_dragon.ogg-1887f42043b93e1a4cb95782363fc605.oggvorbisstr"]
 
 [params]
 

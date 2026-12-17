@@ -1139,7 +1139,7 @@ func _dragon_bridge(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, f: In
 	var head := d.head - along * 0.2
 	var aim := head
 	for k in 2:
-		if d.whisker_hp[k] > 0.0 and slot == k + 1:
+		if d.whisker_health[k] > 0.0 and slot == k + 1:
 			aim = d.whisker_point(k)
 	var reach := me.stat("reach") + Rules.DRAGON_HEAD_RADIUS - 0.4
 	var to_aim := aim - p
