@@ -144,7 +144,8 @@ static func hit_fighter(sim: RoundSim, f: Fighter, dir: Vector2, knock: float, d
 		up *= Rules.SMASH_LIFT
 	speed = minf(speed, Rules.KNOCKBACK_SPEED_MAX)
 	f.drain_balance(drain)
-	var moved := f.launch(Vector3(dir.x * speed, speed * up, dir.y * speed))
+	var v := Vector3(dir.x * speed, speed * up, dir.y * speed)
+	var moved := f.launch(Fighter.smash_velocity(v, sim.arena_radius) if smash else v)
 	f.smashed = smash and moved
 	if f.smashed:
 		f.recovery_time = Rules.RECOVERY_SPENT
@@ -207,7 +208,7 @@ func hit_radius() -> float:
 ## Never knocked back. RoundSim._strike() deals its damage with the event;
 ## this is only the fallback for anything else that calls it.
 func apply_hit(_dir: Vector2, _swing_charge: float, _power: float, _drain_mult := 1.0, _lift_mult := 1.0,
-		_turned_back := false) -> bool:
+		_turned_back := false, _arena_radius := Rules.ARENA_RADIUS) -> bool:
 	return not is_defeated()
 
 

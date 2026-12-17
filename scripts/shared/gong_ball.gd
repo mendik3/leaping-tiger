@@ -32,7 +32,7 @@ func stat(key: String) -> float:
 
 
 func apply_hit(dir: Vector2, swing_charge: float, power: float, _drain_mult := 1.0, _lift_mult := 1.0,
-		_turned_back := false) -> bool:
+		_turned_back := false, _arena_radius := Rules.ARENA_RADIUS) -> bool:
 	# Swing strength matters on the ball, with a smaller gap than in combat.
 	var speed := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, swing_charge) * sqrt(power)
 	var up := Rules.GONG_LOB_LIFT * smoothstep(Rules.GONG_LOB_FROM, 1.0, swing_charge)

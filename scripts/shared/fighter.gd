@@ -421,8 +421,9 @@ func wobble(bonus := Rules.LOW_BALANCE_BONUS) -> float:
 ## drain_mult and lift_mult come from the swinging fighter's trait.
 ## turned_back: its own strike turned back on it (a Parry's push-back, a Lotus
 ## Dance's fling), which neither a Signature's start-up nor its Armor stops.
+## arena_radius: how wide the Arena is, so a Smash always clears it.
 func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0,
-		turned_back := false) -> bool:
+		turned_back := false, arena_radius := Rules.ARENA_RADIUS) -> bool:
 	if respawn_protection > 0.0001 or state == State.DODGE or not is_in():
 		return false
 	if is_untouchable() and not (turned_back and is_sig_starting()):
@@ -450,9 +451,25 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 	charge = 0.0
 	var d := dir.normalized()
 	vel = Vector3(d.x * strength, strength * Rules.KNOCKBACK_LIFT * lift_mult, d.y * strength)
+	if smashed:
+		vel = smash_velocity(vel, arena_radius)
 	pos.y = maxf(pos.y, 0.0)
 	_enter(State.KNOCKBACK)
 	return true
+
+
+## A Smash's launch raised to its floor (Rules.SMASH_MIN_LIFT, SMASH_MIN_FLIGHT_MARGIN),
+## so even the weakest one carries the fighter off an Arena of arena_radius.
+## On a wide Arena it goes higher rather than past KNOCKBACK_SPEED_MAX. Keeps
+## the direction; a launch with no direction only gets the lift.
+static func smash_velocity(v: Vector3, arena_radius := Rules.ARENA_RADIUS) -> Vector3:
+	var flight := arena_radius * 2.0 + Rules.SMASH_MIN_FLIGHT_MARGIN
+	var up := maxf(maxf(v.y, Rules.SMASH_MIN_LIFT), flight * Rules.GRAVITY / (2.0 * Rules.KNOCKBACK_SPEED_MAX))
+	var flat := Vector2(v.x, v.z)
+	var min_flat := flight * Rules.GRAVITY / (2.0 * up)
+	if flat.length() > 0.0001 and flat.length() < min_flat:
+		flat = flat.normalized() * min_flat
+	return Vector3(flat.x, up, flat.y)
 
 
 ## Launched by a hazard (a steam vent, say) with this velocity. Server only,
