@@ -200,19 +200,39 @@ The Giant Octopus's opening, a test of timing: any Swing (or other strike) that 
 _Avoid_: Parry (a Parry is a fighter's guard), counter
 
 **Bare tentacle**:
-A Giant Octopus tentacle with no club, after a Club clash: it only slaps weakly, and it is a Part that strikes can sever, gone for the fight. A Caddy crab brings it a spare club, while the bag has any.
+A Giant Octopus tentacle with no club, after a Club clash or a Parry disarm: it is a Part that strikes can sever, gone for the fight, but it lashes out harder than a club swing, by turns a Tentacle sweep and a Tentacle slam. A Caddy crab brings it a spare club, while the bag has any.
 _Avoid_: Disarmed arm, weak point
 
 **Caddy crab**:
-A small crab that scuttles out of the Giant Octopus's caddy bag carrying a spare club, a moment after a tentacle goes bare, and runs along the deck by the rail to it: when it arrives, the tentacle re-grips. A Swing or Combo hit knocks it far, usually overboard, club and all. In its Rage they come two at once. Never a fighter, only a light strike target.
+A small crab that scuttles out of the Giant Octopus's caddy bag carrying a spare club, a moment after a tentacle goes bare, and runs along the deck by the rail to it: when it arrives, the tentacle re-grips.  It nips any fighter in its path (a small knock). A Swing or Combo hit knocks it far, usually overboard, club and all. In its Rage they come two at once. Never a fighter, only a light strike target.
 _Avoid_: Minion, add, pet
 
 **Tee shot**:
-The Giant Octopus's move from the Back nine on: it tees up a barrel by its head and waggles (its Telegraph: the lane marked across the deck), shouts "Fore!" and drives the barrel down the lane, striking every fighter in its path. A fighter's Swing on the barrel golfs it back into its face: damage, and a short daze when strikes do full damage. In its Rage, two or three barrels at once in a fan.
+The Giant Octopus's shot from the fight's start, every few seconds alongside its other moves (faster in the Back nine and its Rage): it tees up a barrel by its head and waggles (its Telegraph: the lane marked across the deck), shouts "Fore!" and drives the barrel down the lane, striking every fighter in its path. A fighter's Swing on the barrel golfs it back into its face: damage, and a short daze when strikes do full damage. In its Rage, two or three barrels at once in a fan.
 _Avoid_: Barrel roll, projectile (a fighter's Projectile is its own)
 
+**Parry disarm**:
+Any Parry by a fighter the Giant Octopus's club is landing on (or within reach of it), anywhere in the Parry, with no timing ring to meet: the club is knocked loose and the tentacle is bare, as by a small Club clash (no Stun). A Swing clash stays the bigger reward.
+_Avoid_: Parry clash, block
+
+**Tentacle sweep**, **Tentacle slam**:
+A Bare tentacle's two attacks, by turns, each Telegraphed on the deck. The sweep crosses a wide fan and knocks fighters hard toward the rail; the slam comes down along a long strip, and its shockwave knocks fighters beside it off Balance.
+_Avoid_: Slap (its old, weak attack)
+
+**Chip shot**:
+The Giant Octopus's putt at the fighter farthest from it, every few seconds alongside its other moves: a short aim line (its Telegraph), then a golf ball rolls along it. A Parry or a Swing sends the ball back into its face.
+_Avoid_: Bullet, projectile
+
+**Tentacle grab**:
+A Giant Octopus move: a tentacle rears over a circle where a fighter stands (its Telegraph), then grabs whoever is in it and drags them toward its beak to bite and fling them. Teammates striking that tentacle free them; a Dodge slips the grab.
+_Avoid_: Grapple, hold
+
+**Wave** (on the Drifting Junk):
+While the Giant Octopus's Heave leans the deck far enough, a wave builds over the low rail (its Telegraph: the low side marked) and washes over it, shoving fighters there toward the sea. A team holding the high side keeps the waves off.
+_Avoid_: Tsunami, splash
+
 **Back nine**:
-The Giant Octopus's second phase, below 60% of its health, opened by an Interlude: it changes clubs (its caddy bag refilled), announces "Back nine. Now we play properly.", the Drifting Junk's cargo crates come loose (sliding downhill in every Heave; the arena's part), and its Tee shots begin. Its first phase is the front nine.
+The Giant Octopus's second phase, below 60% of its health, opened by an Interlude: it changes clubs (its caddy bag refilled), announces "Back nine. Now we play properly.", the Drifting Junk's cargo crates come loose (sliding downhill in every Heave; the arena's part), and its Tee shots come faster. Its first phase is the front nine.
 _Avoid_: Phase 2, second half
 
 **Heave**:

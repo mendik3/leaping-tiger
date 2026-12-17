@@ -54,7 +54,7 @@ const GLITCH_TIME := 1.2
 const LOOSE_PROP_MID := 3.0
 ## The clip for each OctopusBoss.Act.
 const OCTO_CLIPS := ["Idle", "PracticeSwing", "Swing", "Heave", "Ink", "Ink", "Clash", "Stunned", "Idle", "Rage",
-	"Defeated", "Clash", "PracticeSwing", "Stunned", "ClubChange"]
+	"Defeated", "Clash", "PracticeSwing", "Stunned", "ClubChange", "PracticeSwing", "Heave"]
 const OCTO_LOOPS := ["Idle", "Stunned", "Slither"]
 ## A tentacle hauls for as long as the deck is heaved: its Heave loops too.
 const TENT_LOOPS := ["Idle", "Stunned", "Slither", "Heave"]
@@ -108,6 +108,12 @@ const RING_GOLD := Color(1.0, 0.8, 0.15, 1.0)
 const GLOW_COL := Color(1.0, 0.85, 0.3)
 const LANE_COL := Color(1.0, 0.35, 0.15)
 const INK_SHEEN := Color(0.45, 0.2, 0.62, 0.3)
+## Round 3 Telegraphs: a bare sweep or slam (harsher red than a club arc), a
+## grab's circle, a chip shot's aim line and ball, a wave's low side.
+const LASH_COL := Color(0.95, 0.15, 0.25)
+const GRAB_COL := Color(0.75, 0.3, 1.0)
+const CHIP_COL := Color(1.0, 1.0, 1.0)
+const WAVE_COL := Color(0.35, 0.75, 1.0)
 ## How deep a travelling tentacle sinks below the rail (m), and how fast it
 ## goes under and comes back up (of the way a second).
 const SINK_DEPTH := 3.0
@@ -434,7 +440,8 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		_place_glb(rim, flop, act, s)
 	else:
 		_place_head(head, flop, act, act_time)
-	_play_octo(act)
+	var waggling := s.size() >= 38 and act == OctopusBoss.Act.IDLE and float((s[37] as PackedFloat32Array)[0]) > 0.0
+	_play_octo(OctopusBoss.Act.TEE if waggling else act)  # its tee shot's waggle runs alongside its moves
 	_ground.clear_surfaces()
 	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_tri([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO], Color(0, 0, 0, 0))  # never an empty surface
@@ -456,6 +463,10 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	if s.size() >= 32:
 		_draw_ring(s, act, clock)
 		_draw_tee_lanes(s, act, act_time)
+	if s.size() >= 38:
+		_draw_chips(s[33] as PackedFloat32Array)
+		_draw_grab(s, act, act_time)
+		_draw_wave(s)
 	_draw_loose(s[21] as PackedFloat32Array)
 	_ground.surface_end()
 	_update_stars_at(head, flop, act, delta)
@@ -688,6 +699,8 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 		at = clampf(act_time / practice, 0.0, 1.0)  # a fraction, scaled below
 	elif (act == OctopusBoss.Act.CLASH or act == OctopusBoss.Act.REEL) and k == _clash_k:
 		clip = "Clash"
+	elif busy == 4:
+		clip = "Heave" if act == OctopusBoss.Act.GRAB else "PracticeSwing"  # hauling a fighter in, or rearing to grab
 	elif busy == 2:
 		clip = "Heave"
 	elif _regrip_t[k] >= 0.0:
@@ -844,26 +857,40 @@ func _strip(p0: Vector2, p1: Vector2, half: float, col: Color, y := 0.06) -> voi
 	_quad(p0 + n, p1 + n, p1 - n, p0 - n, col, y)
 
 
-## Each swing's arc: a fan from its rail spot, filling toward the rim as its
-## club nears; its edge flashes white while a Club clash would win.
+## Each swing's area: a club's arc (a fan from its rail spot, filling toward
+## the rim as its club nears; its edge flashes white while a Club clash would
+## win), a bare sweep's much wider fan or a slam's long strip with its
+## shockwave's reach, in a harsher red (no clash on those).
 func _draw_arcs(s: Array, act: int, clock: float) -> void:
 	if act != OctopusBoss.Act.PRACTICE and act != OctopusBoss.Act.SWING:
 		return
 	var sw: PackedFloat32Array = s[19]
+	var kinds: PackedFloat32Array = s[36] if s.size() >= 38 else PackedFloat32Array()
 	var length := maxf(float(s[11]), 0.01)
 	var near := clampf(1.0 + clock / length, 0.0, 1.0)
-	var window := absf(clock) <= Rules.OCTOPUS_CLASH_WINDOW
 	for j in range(0, sw.size() - 6, 7):
-		var k := int(sw[j])
+		var lash := int(kinds[j / 7]) if j / 7 < kinds.size() else OctopusBoss.Lash.CLUB
 		var base := Vector2(sw[j + 5], sw[j + 6])  # its grip spot (the tentacle may still be on its way)
 		var aim := Vector2(sw[j + 1], sw[j + 2])
 		var reach := sw[j + 4]
-		var half := deg_to_rad(Rules.OCTOPUS_SWING_HALF_ARC_DEG)
-		var steps := 14
-		var fill := ARC_COL
+		var window := lash == OctopusBoss.Lash.CLUB and absf(clock) <= Rules.OCTOPUS_CLASH_WINDOW
+		var col := ARC_COL if lash == OctopusBoss.Lash.CLUB else LASH_COL
+		var fill := col
 		fill.a = 0.12 + 0.3 * near if act == OctopusBoss.Act.PRACTICE else 0.55
-		var edge := CLASH_COL if window else ARC_COL
+		var edge := CLASH_COL if window else col
 		edge.a = 0.95 if window else 0.5 + 0.4 * near
+		if lash == OctopusBoss.Lash.SLAM:
+			var to := base + aim * reach
+			var wave := Color(col, 0.08 + 0.15 * near)
+			_strip(base, to, Rules.OCTOPUS_SLAM_HALF_WIDTH + Rules.OCTOPUS_SLAM_WAVE, wave, 0.05)
+			_strip(base, base.lerp(to, 0.3 + 0.7 * near), Rules.OCTOPUS_SLAM_HALF_WIDTH, fill, 0.06)
+			var side := Vector2(-aim.y, aim.x) * Rules.OCTOPUS_SLAM_HALF_WIDTH
+			_strip(base + side, to + side, 0.08, edge, 0.07)
+			_strip(base - side, to - side, 0.08, edge, 0.07)
+			continue
+		var half := deg_to_rad(Rules.OCTOPUS_SWEEP_HALF_ARC_DEG if lash == OctopusBoss.Lash.SWEEP
+			else Rules.OCTOPUS_SWING_HALF_ARC_DEG)
+		var steps := 20 if lash == OctopusBoss.Lash.SWEEP else 14
 		for n in steps:
 			var a0 := -half + 2.0 * half * float(n) / steps
 			var a1 := -half + 2.0 * half * float(n + 1) / steps
@@ -875,6 +902,67 @@ func _draw_arcs(s: Array, act: int, clock: float) -> void:
 			_quad(base + d0 * (reach - 0.25), base + d1 * (reach - 0.25), base + d1 * reach, base + d0 * reach, edge, 0.07)
 		_strip(base, base + aim.rotated(-half) * reach, 0.08, edge, 0.07)
 		_strip(base, base + aim.rotated(half) * reach, 0.08, edge, 0.07)
+
+
+## Chip shots: a short dashed aim line while it lines one up, then the ball
+## (a small white disc on the deck).
+func _draw_chips(ch: PackedFloat32Array) -> void:
+	for i in range(0, ch.size() - 6, 7):
+		var at := Vector2(ch[i + 2], ch[i + 3])
+		var d := Vector2(ch[i + 4], ch[i + 5])
+		if int(ch[i + 1]) == OctopusBoss.Chip.AIM:
+			var col := Color(CHIP_COL, 0.45 + 0.45 * absf(sin(_time * 14.0)))
+			var u := 0.0
+			while u < Rules.OCTOPUS_CHIP_LINE:
+				_strip(at + d * u, at + d * minf(u + 0.35, Rules.OCTOPUS_CHIP_LINE), 0.07, col, 0.08)
+				u += 0.6
+		_annulus(at, Rules.OCTOPUS_CHIP_RADIUS * 0.5, Rules.OCTOPUS_CHIP_RADIUS, CHIP_COL, 0.12)
+
+
+## A grab: its circle pulsing, tightening as the tentacle comes down; while it
+## drags a fighter, a line from its rail spot to the fighter.
+func _draw_grab(s: Array, act: int, act_time: float) -> void:
+	var g: PackedFloat32Array = s[34]
+	var k := int(g[0])
+	if k < 0:
+		return
+	var at := Vector2(g[2], g[3])
+	if act == OctopusBoss.Act.GRAB_WINDUP:
+		var near := clampf(act_time / maxf(float(s[11]), 0.01), 0.0, 1.0)
+		var col := Color(GRAB_COL, 0.4 + 0.4 * absf(sin(_time * lerpf(6.0, 18.0, near))))
+		_annulus(at, Rules.OCTOPUS_GRAB_RADIUS, 0.25, col, 0.09)
+		_annulus(at, Rules.OCTOPUS_GRAB_RADIUS * (1.0 - 0.8 * near), 0.12, Color(GRAB_COL, 0.3 + 0.5 * near), 0.085)
+	elif act == OctopusBoss.Act.GRAB:
+		var tents: PackedFloat32Array = s[18]
+		var b := Vector2(tents[k * 7], tents[k * 7 + 1])
+		_strip(b, at, 0.25, Color(GRAB_COL, 0.55), 0.08)
+		_annulus(at, 0.9, 0.18, Color(GRAB_COL, 0.7 + 0.3 * sin(_time * 10.0)), 0.09)
+
+
+## A wave building over the low rail: the low side marked, chevrons pointing
+## seaward, pulsing faster as it is about to break.
+func _draw_wave(s: Array) -> void:
+	var w: PackedFloat32Array = s[35]
+	if float(w[0]) <= 0.0:
+		return
+	var dir := Vector2(w[1], w[2])
+	var rim := float(s[12])
+	var near := 1.0 - clampf(float(w[0]) / Rules.OCTOPUS_WAVE_WARN, 0.0, 1.0)
+	var col := Color(WAVE_COL, 0.15 + 0.3 * near + 0.15 * absf(sin(_time * lerpf(5.0, 15.0, near))))
+	var across := Vector2(-dir.y, dir.x)
+	var from := rim * Rules.OCTOPUS_WAVE_FROM
+	var steps := 8
+	for n in steps:
+		var a := from + (rim - from) * float(n) / steps
+		var b := from + (rim - from) * float(n + 1) / steps
+		var ha := sqrt(maxf(0.0, rim * rim - a * a))
+		var hb := sqrt(maxf(0.0, rim * rim - b * b))
+		_quad(dir * a - across * ha, dir * b - across * hb, dir * b + across * hb, dir * a + across * ha, col, 0.075)
+	var c := Color(WAVE_COL, 0.5 + 0.4 * near)
+	for m in 5:
+		var p := dir * (from + 1.0) + across * (float(m) - 2.0) * 2.5
+		_tri([Vector3(p.x + across.x * 0.6, 0.08, p.y + across.y * 0.6), Vector3(p.x - across.x * 0.6, 0.08, p.y - across.y * 0.6),
+			Vector3(p.x + dir.x * 0.9, 0.08, p.y + dir.y * 0.9)], c)
 
 
 ## The rail it is about to pull down (Telegraph), and the low side while it heaves.
@@ -1080,6 +1168,51 @@ func on_event(ev: Dictionary) -> void:
 			_glitch = GLITCH_TIME  # one eye flickers green, a moment (LAO-9000's hand)
 			_play("twist_gong", 0.0, 0.7)
 			_shake = maxf(_shake, 0.5)
+		# Round 3: busier. Its own sounds when made (docs/boss-octopus.md), older ones meanwhile.
+		"octopus_sweep_windup":
+			_cue("octopus_sweep_windup", "swing_charge", -4.0, 0.6)
+		"octopus_sweep":
+			_cue("octopus_sweep", "intro_rush_short", 0.0, 0.7)
+			_shake = maxf(_shake, 0.2)
+		"octopus_slam_windup":
+			_cue("octopus_slam_windup", "swing_charge", -4.0, 0.5)
+		"octopus_slam":
+			_cue("octopus_slam", "twist_quake", 0.0, 1.1)
+			_shake = maxf(_shake, 0.45)
+			_puff(at, 18, 3.5)
+		"octopus_grab_windup":
+			_cue("octopus_grab_windup", "swing_charge", -6.0, 0.7)
+		"octopus_grab":
+			_cue("octopus_grab", "cheese_splat", -2.0, 0.6)
+		"octopus_grab_miss":
+			_cue("octopus_grab_miss", "brace", -6.0, 0.7)
+		"octopus_grab_free":
+			_cue("octopus_grab_free", "hit_full", -2.0, 1.3)
+			if props != null:
+				props.pop("FREED!", at, Color("e6c6ff"), 64)
+		"octopus_grab_bite":
+			_cue("octopus_grab_bite", "hit_full", 0.0, 0.6)
+			_shake = maxf(_shake, 0.3)
+		"octopus_chip_aim":
+			_cue("octopus_chip_aim", "", -8.0)
+		"octopus_chip":
+			_cue("octopus_chip", "pingpong_pok", -4.0, 1.2)
+		"octopus_chip_hit":
+			_cue("octopus_chip_hit", "hit_1", -3.0, 1.4)
+		"octopus_chip_returned":
+			_cue("octopus_chip_returned", "pingpong_pok", 0.0, 1.5)
+		"octopus_chip_smash":
+			_cue("octopus_chip_smash", "brace", 0.0, 1.3)
+		"octopus_chip_gone":
+			_cue("octopus_chip_gone", "", -8.0)
+		"octopus_crab_nip":
+			_cue("octopus_crab_nip", "hit_1", -6.0, 1.8)
+		"octopus_wave_warn":
+			_cue("octopus_wave_warn", "twist_quake", -8.0, 0.6)
+		"octopus_wave":
+			_cue("octopus_wave", "knockback", -2.0, 0.6)
+			if props != null:
+				props.splash(Vector3(at.x, 0.3, at.z), 14)
 		"octopus_defeated":
 			_cue("octopus_defeated", "smash_whistle", -2.0, 0.5)
 			_shake = maxf(_shake, 0.5)
@@ -1162,15 +1295,16 @@ func _annulus(c: Vector2, r: float, w: float, col: Color, y: float) -> void:
 
 ## A tee shot's lanes (its Telegraph): dashes and chevrons from the tee to
 ## the rail, pulsing faster as the drive nears.
-func _draw_tee_lanes(s: Array, act: int, act_time: float) -> void:
-	if act != OctopusBoss.Act.TEE:
+func _draw_tee_lanes(s: Array, _act: int, _act_time: float) -> void:
+	if s.size() < 38:
 		return
+	var waggle: PackedFloat32Array = s[37]  # [seconds left, its length]: tee shots run alongside its moves
 	var tee: PackedFloat32Array = s[30]
-	if tee.size() < 4:
+	if waggle[0] <= 0.0 or tee.size() < 4:
 		return
 	var from := Vector2(tee[0], tee[1])
 	var rim := float(s[12])
-	var k := clampf(act_time / maxf(float(s[11]), 0.01), 0.0, 1.0)
+	var k := clampf(1.0 - waggle[0] / maxf(waggle[1], 0.01), 0.0, 1.0)
 	var col := LANE_COL
 	col.a = 0.3 + 0.4 * absf(sin(_time * lerpf(5.0, 16.0, k)))
 	for i in range(2, tee.size() - 1, 2):

@@ -2440,7 +2440,9 @@ func _queue_boss_shot(kind: String) -> void:
 		"octopus_heave_pull": [1.5, 2], "octopus_ink": [0.4, 2], "octopus_stunned": [0.8, 2], "octopus_rage": [0.3, 1],
 		"octopus_tink": [0.25, 2], "octopus_crab_out": [1.6, 3], "octopus_crab_hit": [0.2, 2], "octopus_tee_up": [0.8, 2],
 		"octopus_fore": [0.35, 2], "octopus_barrel_returned": [0.25, 2], "octopus_back_nine": [1.0, 2],
-		"octopus_taunt": [1.0, 4], "octopus_lesson": [0.0, 2], "octopus_ink_pool": [1.5, 2]}
+		"octopus_taunt": [1.0, 4], "octopus_lesson": [0.0, 2], "octopus_ink_pool": [1.5, 2],
+		"octopus_sweep_windup": [0.9, 2], "octopus_slam_windup": [0.8, 2], "octopus_grab_windup": [0.7, 2], "octopus_grab": [0.6, 2],
+		"octopus_chip_aim": [0.4, 2], "octopus_wave_warn": [0.6, 2]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))

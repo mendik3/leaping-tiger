@@ -368,7 +368,7 @@ func _make_tee() -> Node3D:
 
 func _update_tee(s: Array) -> void:
 	var tee: PackedFloat32Array = s[30]
-	_tee.visible = int(s[5]) == OctopusBoss.Act.TEE and tee.size() >= 2
+	_tee.visible = s.size() >= 38 and (s[37] as PackedFloat32Array)[0] > 0.0 and tee.size() >= 2  # teed up (alongside its moves)
 	if _tee.visible:
 		var at := Vector2(tee[0], tee[1])
 		_tee.position = Vector3(at.x, _deck_y(at), at.y)

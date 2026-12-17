@@ -85,6 +85,11 @@ var _octo_barrel: int = -1
 var _octo_tee: int = -1
 var _octo_golf: bool = false
 var _octo_tapped: bool = false
+## The chip shot (its serial) this bot last planned for, and whether it Parries
+## it back; whether it disarms the coming club with a Parry.
+var _octo_chip: int = -1
+var _octo_chip_parry: bool = false
+var _octo_parry: bool = false
 ## How far off a bot's Club clash timing is (a spread in s; skill: lower is
 ## better). Rules.OCTOPUS_BOT_CLASH_ERROR by default.
 var clash_error: float = Rules.OCTOPUS_BOT_CLASH_ERROR
@@ -445,11 +450,14 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 
 ## Against the Giant Octopus (OctopusBoss): when a practice swing starts, a
 ## bot near the swinging tentacle sometimes goes for the Club clash (charging
-## and releasing as the club lands, off by its own timing error); otherwise it
-## gets out of the arc, rolling aside if still in it at the last moment. In a
-## heave the team stands spread on the high side. Stunned, it hits the head;
-## otherwise it strikes a bare tentacle (to sever it), else chips at the
-## nearest armed one, and steps out of the ink.
+## and releasing as the club lands, off by its own timing error, or Parrying
+## it loose); otherwise it gets out of the arc (or a bare tentacle's sweep or
+## slam), rolling aside if still in it at the last moment. It steps out of a
+## grab's circle and goes to free a teammate held by one; it Parries a chip
+## shot back or steps out of its line. In a heave the team stands spread on
+## the high side. Stunned, it hits the head; otherwise it strikes a bare
+## tentacle (to sever it), else chips at the nearest armed one, and steps out
+## of the ink.
 func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -> void:
 	if o.is_defeated():
 		return
@@ -462,12 +470,15 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 		return
 	if free and _octo_dodge_ink(me, o, f):
 		return
+	if free and _octo_dodge_grab(me, o, f):
+		return
 	if coming and free:
 		if _octo_swing != o.swing_no:
 			_octo_swing = o.swing_no
 			var k := o.swings[0]
-			_octo_clash = o.t_state[k] == OctopusBoss.Grip.ARMED and p.distance_to(o.tip(k)) < Rules.OCTOPUS_BOT_CLASH_RANGE \
-				and _rng.randf() < Rules.OCTOPUS_BOT_CLASH_CHANCE
+			_octo_clash = o.sw_kind[0] == OctopusBoss.Lash.CLUB and o.t_state[k] == OctopusBoss.Grip.ARMED \
+				and p.distance_to(o.tip(k)) < Rules.OCTOPUS_BOT_CLASH_RANGE and _rng.randf() < Rules.OCTOPUS_BOT_CLASH_CHANCE
+			_octo_parry = _rng.randf() < Rules.OCTOPUS_BOT_PARRY_DISARM_CHANCE
 			_octo_err = _rng.randfn(0.0, clash_error)
 		if _octo_clash:
 			_octo_try_clash(me, o, f)
@@ -479,6 +490,12 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 			if o.swing_clock() > -Rules.OCTOPUS_BOT_DODGE_LEAD and me.dodge_cooldown <= 0.0 and me.state == Fighter.State.NORMAL:
 				f.dodge = _octo_safe_roll(p, out, o.rim)
 			return
+	if free and o.act == OctopusBoss.Act.GRAB and o.grab_id != me.id and o.grab_k >= 0 \
+			and p.distance_to(o.grab_at) < Rules.OCTOPUS_BOT_RESCUE_RANGE:
+		# A teammate held: strike the tentacle dragging it.
+		var on := o.base(o.grab_k).lerp(o.grab_at, Rules.OCTOPUS_BOT_RESCUE_ALONG)
+		think(me, [{"pos": Vector3(on.x, 0.0, on.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+		return
 	if free and not o.is_stunned() and (o.act == OctopusBoss.Act.HEAVE_WINDUP or o.heave_left > 0.0):
 		# Hold the deck: spread out on the high side.
 		var across := Vector2(-o.heave_dir.y, o.heave_dir.x)
@@ -486,6 +503,8 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 		var to := spot - p
 		f.move = to.normalized() if to.length() > Rules.OCTOPUS_BOT_ARRIVE else Vector2.ZERO
 		f.aim = -o.heave_dir
+		return
+	if free and _octo_chips(me, o, f):
 		return
 	if free and not o.is_stunned() and _octo_chase_crab(me, sim, o, f):
 		return
@@ -546,13 +565,13 @@ func _octo_barrels(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 	var p := Vector2(me.pos.x, me.pos.z)
 	var r := me.stat("radius")
 	# Teed up: lanes from the tee.
-	if o.act == OctopusBoss.Act.TEE:
+	if o.tee_left > 0.0:
 		for d: Vector2 in o.tee_dirs:
 			var rel := p - o.tee_at
 			var across := rel.dot(Vector2(-d.y, d.x))
 			if rel.dot(d) > 0.0 and absf(across) < Rules.OCTOPUS_BARREL_RADIUS + r + Rules.OCTOPUS_BOT_BARREL_LANE:
-				if _octo_tee != o.moves:
-					_octo_tee = o.moves
+				if _octo_tee != o.tee_no:
+					_octo_tee = o.tee_no
 					_octo_golf = _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
 				if _octo_golf:
 					f.aim = -d
@@ -577,9 +596,9 @@ func _octo_barrels(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 		if _octo_barrel != o.barrel_serial[i]:
 			# Planned on the tee (this tee shot's), or decided now.
 			_octo_barrel = o.barrel_serial[i]
-			if _octo_tee != o.moves:
+			if _octo_tee != o.tee_no:
 				_octo_golf = _rng.randf() < Rules.OCTOPUS_BOT_GOLF_CHANCE
-			_octo_tee = o.moves
+			_octo_tee = o.tee_no
 		if _octo_golf:
 			f.aim = -d
 			f.move = Vector2.ZERO
@@ -665,6 +684,11 @@ func _octo_try_clash(me: Fighter, o: OctopusBoss, f: InputFrame) -> void:
 	var to := spot - p
 	f.aim = (tp - p).normalized()
 	var clock := o.swing_clock()
+	if _octo_parry:
+		# The Parry disarm: any Parry as the club lands, no timing ring.
+		f.move = to.normalized() if to.length() > 0.3 else Vector2.ZERO
+		f.parry = clock > -Rules.OCTOPUS_BOT_PARRY_LEAD + _octo_err and clock < 0.0
+		return
 	if clock < _octo_err - me.stat("charge_time") - 0.05:
 		f.move = to.normalized() if to.length() > 0.3 else Vector2.ZERO
 		return
@@ -672,23 +696,92 @@ func _octo_try_clash(me: Fighter, o: OctopusBoss, f: InputFrame) -> void:
 	f.swing = clock < _octo_err
 
 
-## Which way to step out of the octopus's swing arcs (a unit vector), or ZERO
-## if clear of them: aside, and away from the rail spot it swings from.
+## Which way to step out of the octopus's swing arcs, sweeps and slam strips
+## (a unit vector), or ZERO if clear of them: aside, and away from the rail
+## spot it swings from.
 static func _octo_out_of_arcs(p: Vector2, r: float, o: OctopusBoss) -> Vector2:
 	var out := Vector2.ZERO
 	for j in o.swings.size():
 		var k := o.swings[j]
 		var b := o.base(k)
 		var aim := o.sw_aim[j]
-		var reach := Rules.OCTOPUS_SWING_REACH if o.t_state[k] == OctopusBoss.Grip.ARMED else Rules.OCTOPUS_SLAP_REACH
-		if not Hazard.in_sweep(b, aim, p, r + Rules.OCTOPUS_BOT_ARC_CLEAR, reach, Rules.OCTOPUS_SWING_HALF_ARC_DEG, 0.0):
-			continue
 		var d := p - b
-		var side := Vector2(-aim.y, aim.x)
-		if side.dot(d) < 0.0:
-			side = -side
-		out += side + (d.normalized() if d.length() > 0.05 else aim) * 0.6
+		var away := d.normalized() if d.length() > 0.05 else aim
+		match o.sw_kind[j]:
+			OctopusBoss.Lash.SLAM:
+				var strip := o.slam_strip(j)
+				var q := Geometry2D.get_closest_point_to_segment(p, strip[0], strip[1])
+				if p.distance_to(q) - r - Rules.OCTOPUS_BOT_ARC_CLEAR > Rules.OCTOPUS_SLAM_HALF_WIDTH + Rules.OCTOPUS_SLAM_WAVE:
+					continue
+				var side := Vector2(-aim.y, aim.x)
+				if side.dot(p - q) < 0.0:
+					side = -side
+				out += side
+			OctopusBoss.Lash.SWEEP:
+				if not o.in_sweep_area(j, p, r + Rules.OCTOPUS_BOT_ARC_CLEAR):
+					continue
+				out += away  # out of its reach, in toward the middle
+			_:
+				if not Hazard.in_sweep(b, aim, p, r + Rules.OCTOPUS_BOT_ARC_CLEAR, Rules.OCTOPUS_SWING_REACH,
+						Rules.OCTOPUS_SWING_HALF_ARC_DEG, 0.0):
+					continue
+				var side := Vector2(-aim.y, aim.x)
+				if side.dot(d) < 0.0:
+					side = -side
+				out += side + away * 0.6
 	return out.normalized() if out != Vector2.ZERO else Vector2.ZERO
+
+
+## A chip shot lined up or rolling at this bot: once per ball it decides to
+## Parry it back (facing it, Parrying as it arrives) or to step out of its line.
+func _octo_chips(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
+	var p := Vector2(me.pos.x, me.pos.z)
+	var r := me.stat("radius")
+	for i in Rules.OCTOPUS_CHIP_MAX:
+		var st := o.chip_state[i]
+		if st != OctopusBoss.Chip.AIM and st != OctopusBoss.Chip.ROLL:
+			continue
+		var d := o.chip_dir[i]
+		var across_dir := Vector2(-d.y, d.x)
+		var rel := p - o.chip_pos[i]
+		var ahead := rel.dot(d)
+		var across := rel.dot(across_dir)
+		if ahead < 0.0 or absf(across) > Rules.OCTOPUS_CHIP_RADIUS + r + Rules.OCTOPUS_BOT_CHIP_LANE:
+			continue
+		if _octo_chip != o.chip_serial[i]:
+			_octo_chip = o.chip_serial[i]
+			_octo_chip_parry = _rng.randf() < Rules.OCTOPUS_BOT_CHIP_PARRY_CHANCE
+		if _octo_chip_parry:
+			f.aim = -d
+			f.move = Vector2.ZERO
+			f.parry = st == OctopusBoss.Chip.ROLL and ahead / Rules.OCTOPUS_CHIP_SPEED < Rules.OCTOPUS_BOT_CHIP_PARRY_AT \
+				and me.state == Fighter.State.NORMAL
+			return true
+		var side := _octo_aside(p, across_dir * (1.0 if across >= 0.0 else -1.0), o.rim)
+		f.move = side
+		f.aim = side
+		return true
+	return false
+
+
+## A grab coming down on a circle this bot stands in: step out of it, rolling
+## at the last moment if still inside.
+func _octo_dodge_grab(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
+	if o.act != OctopusBoss.Act.GRAB_WINDUP:
+		return false
+	var p := Vector2(me.pos.x, me.pos.z)
+	var gap := p.distance_to(o.grab_at)
+	var r := me.stat("radius")
+	if gap > Rules.OCTOPUS_GRAB_RADIUS + r + Rules.OCTOPUS_BOT_ARC_CLEAR:
+		return false
+	var out := (p - o.grab_at).normalized() if gap > 0.05 else -p.normalized()
+	out = _octo_aside(p, out, o.rim)
+	f.move = out
+	f.aim = out
+	if o.act_len - o.act_time < Rules.OCTOPUS_BOT_DODGE_LEAD + 0.1 and me.dodge_cooldown <= 0.0 \
+			and me.state == Fighter.State.NORMAL and gap < Rules.OCTOPUS_GRAB_RADIUS + r:
+		f.dodge = _octo_safe_roll(p, out, o.rim)
+	return true
 
 
 ## Against the Giant AI (AiBoss): while its guard is down (Overheated, its

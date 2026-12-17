@@ -98,3 +98,53 @@ The octopus has a Taunt strip like the Giant AI's (glossary **Taunt**). The simu
 - **`arena-builder`** (branch `junk-v2`): the cargo crates as part of `JunkDeck`. They are dormant in the front nine; the Boss calls `JunkDeck.loose_crates()` at the back nine; they then slide with the tilt, are solid, shove fighters and get stuck against the mast and rail. Also the ship life (gulls, waves over the low rail, lanterns swinging with the tilt, the cowering sailors).
 - **`modeler`** (branch `model-octopus-v2`): the caddy crab (clips `Scuttle`, `Carry`, `Launched`, `Deliver`), a barrel and a golf tee, a cargo crate, a sailor (clips `Cower`, `Flee`, `Cheer`), a gull (`Fly`, `Scatter`) and a ship lantern, all in `assets/bosses/octopus_props/` or `assets/arenas/junk_deck/`.
 - **`sound-effects-master`** (branch `sfx-octopus-v2`): `octopus_tink`, the crab sounds, the tee-shot sounds, `octopus_back_nine` (a stinger), crate slide and thud, gulls, wave crash, `octopus_clash_ring` (a tiny tick as the timing ring closes) and the sailors' "cheer" murmur.
+
+## Round 3: busier (2026-12-17)
+
+The user's second playtest: "very barebones and empty, pretty boring; if you choose not to get close to the tentacles, there's almost nothing threatening you." Their decisions: tee shots constant from the start; any Parry on the club disarms it; bare tentacles alternate a big sweep and a slam; and four new threats (chip shots, tentacle grab, crabs that nip, waves over the deck). Busier, same fight length, health about the same.
+
+### What changed (all in `OctopusBoss`, tunables in `rules.gd`)
+
+- **Tee shots alongside its moves, from the start** (`OCTOPUS_TEE_FIRST`, `OCTOPUS_TEE_EVERY`, `OCTOPUS_BACK_TEE_EVERY`, `OCTOPUS_RAGE_TEE_EVERY`). No longer an act: the head waggles and drives while the tentacles keep fighting. Its clock holds while its head is busy (Stunned, dazed, clashed, Interlude, Rage). Rage still drives fans. Golfing one back still damages and dazes it.
+- **Parry disarm.** Any fighter in its Parry (anywhere in the Parry state, no timing window) as an armed club lands on it or within its reach knocks the club loose: a small clash (REEL, no Stun). A Swing clash stays the bigger reward (a charged one Stuns).
+- **Bare-tentacle lashes** replace the weak slap (`OCTOPUS_BARE_ATTACK_CHANCE`): by turns a **sweep** (a 140° fan 8.5 m out, knocking hard toward the nearest rail) and a **slam** (a 10 m strip; its shockwave reaches 3 m beyond and drains Balance). Both use the practice/swing acts with `sw_kind` (`Lash`), with longer Telegraphs than a club swing. Never a Club clash.
+- **Chip shots** (`OCTOPUS_CHIP_*`): every few seconds it putts a golf ball at the fighter farthest from its head: a short aim line, locked on where they stood, then the ball. A Parry or a Swing sends it back into its face (`OCTOPUS_CHIP_DAMAGE`, no guard). A fixed pool.
+- **Tentacle grab** (`OCTOPUS_GRAB_*`, acts `GRAB_WINDUP`, `GRAB`): a tentacle rears over a circle where a fighter stands; whoever is in it when it comes down (Dodge slips it) is dragged toward the beak and squeezed, then bitten and flung back across the deck. Teammates' strikes on that tentacle free them (`OCTOPUS_GRAB_FREE`).
+- **Crabs nip** fighters they run into (`OCTOPUS_CRAB_NIP_*`): a small knock.
+- **Waves** (`OCTOPUS_WAVE_*`): while the deck leans at least `OCTOPUS_WAVE_MIN_TILT`, a wave builds (Telegraph) and washes over the low side, shoving fighters there toward the sea. This is gameplay in the Boss's sim (it reads `JunkDeck.low_side()` and `tilt_amount()`); the arena's cosmetic spray stays the arena's.
+- Tuning: `OCTOPUS_HEALTH_PER_FIGHTER` 700 to 620 (health about the same; the new threats cost the team more Stocks), barrels and chips drain little Balance but come often. Bench (`build/dbg` style, 6 runs each): 1 bot wins 3/6, 2 bots 5/6, 4 bots 2/6, wins in about 4 to 5.5 minutes; losses mostly end with the octopus below 20%.
+- Moved into `rules.gd`: the heave's tentacle count (`OCTOPUS_HEAVE_TENTACLES`) and the rim fallback (`OCTOPUS_RIM_FALLBACK`). Removed: `OCTOPUS_SLAP_*`, `OCTOPUS_TEE_CHANCE`, `OCTOPUS_RAGE_TEE_CHANCE`, `OCTOPUS_BARE_SWING_PENALTY`.
+- Taunts: new moments `sweep`, `slam`, `grab`, `grab_free`, `chip`, `chip_returned`, `wave` (3 lines each). The wording is final (voiced next).
+
+### Telegraphs (client, primitives only, no new models)
+
+Sweep: a wide red fan; slam: a red strip inside a fainter shockwave band; grab: a purple pulsing circle that tightens, then a purple line from the rail to the held fighter; chip shot: a dashed white aim line, then a small white disc; wave: the low side washed in blue with seaward chevrons. Tee lanes as before, now drawn from the snapshot's waggle timer. Real art wanted later (needs concepts first): a golf ball and putter, a proper wave/spray effect, a grab "wrap".
+
+### Sounds (round 3, `sound-effects-master`)
+
+| File | Event | What it is |
+|---|---|---|
+| `octopus_sweep_windup.wav` | `octopus_sweep_windup` | A long rubbery wind-up stretch, suckers popping |
+| `octopus_sweep.wav` | `octopus_sweep` | A huge wet whoosh across the deck |
+| `octopus_slam_windup.wav` | `octopus_slam_windup` | A tentacle rearing up, a rising squelch |
+| `octopus_slam.wav` | `octopus_slam` | A deck-shaking slap on planks, timbers boom |
+| `octopus_grab_windup.wav` | `octopus_grab_windup` | A curling, creeping suction squeak |
+| `octopus_grab.wav` | `octopus_grab` | A wet wrap-and-squeeze |
+| `octopus_grab_miss.wav` | `octopus_grab_miss` | A tentacle smacking empty planks |
+| `octopus_grab_free.wav` | `octopus_grab_free` | A rubbery release pop |
+| `octopus_grab_bite.wav` | `octopus_grab_bite` | A cartoon chomp and toss |
+| `octopus_chip_aim.wav` | `octopus_chip_aim` | A prim little putter waggle tick |
+| `octopus_chip.wav` | `octopus_chip` | A crisp putter tock |
+| `octopus_chip_hit.wav` | `octopus_chip_hit` | A golf ball bonking a fighter |
+| `octopus_chip_returned.wav` | `octopus_chip_returned` | A bright ping, ball sent back |
+| `octopus_chip_smash.wav` | `octopus_chip_smash` | A ball bonking its head, an offended "oof" squelch |
+| `octopus_chip_gone.wav` | `octopus_chip_gone` | A soft plop into the sea (or a tock off the mast) |
+| `octopus_crab_nip.wav` | `octopus_crab_nip` | A tiny claw snip |
+| `octopus_wave_warn.wav` | `octopus_wave_warn` | A swell rising against the hull |
+| `octopus_wave.wav` | `octopus_wave` | A wave crashing over the rail |
+
+Fighters hit by the new moves use the existing `octopus_hit` (with `kind`: club, sweep, slam, shockwave), plus `octopus_wave_hit`, which needs no file of its own.
+
+### Bots
+
+They Parry-disarm clubs some of the time, get out of sweeps and slam strips, step out of grab circles (rolling at the last moment), go and free a held teammate, Parry chip shots back half the time (else step out of the line), and still hold the high side in a heave first.

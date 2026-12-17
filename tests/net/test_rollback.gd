@@ -255,7 +255,7 @@ func test_determinism_junk_deck() -> void:
 		sims.append(m)
 	var a := sims[0]
 	var brains := brains_for(a, 9)
-	var save_at := 30 * int(Rules.COUNTDOWN + 6.0) + 20
+	var save_at := 30 * int(Rules.COUNTDOWN + 6.0) + 5  # 25 ticks into a heave by hand (i % 150 == 100)
 	var saved: Array = []
 	var after_save: Array[int] = []
 	var replay: Array[Dictionary] = []
@@ -303,7 +303,8 @@ func test_determinism_junk_deck() -> void:
 ## The Giant Octopus's round-two state (docs/boss-octopus.md): tentacles
 ## travelling along the rail, caddy crabs and barrels in their fixed pools,
 ## the back nine's tee shots, the Ink squirt and its draining puddle, and its
-## Taunts (a second RNG) stay in step on two simulations fed the same bot
+## Taunts (a second RNG), its chip shots, grabs, bare lashes and waves stay
+## in step on two simulations fed the same bot
 ## inputs, and a save taken in the back nine and restored from its bytes
 ## carries on the same.
 func test_determinism_octopus_back_nine() -> void:
@@ -338,6 +339,8 @@ func test_determinism_octopus_back_nine() -> void:
 				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
 				var o := a.sim.boss as OctopusBoss
 				live_at_save += o._crabs_out() + Rules.OCTOPUS_BARREL_MAX - o._barrels_free() + o.ink.size()
+				for ci in Rules.OCTOPUS_CHIP_MAX:
+					live_at_save += 1 if o.chip_state[ci] != OctopusBoss.Chip.FREE else 0
 			for m: MatchSim in sims:
 				m.step(frames_of(inp))
 			if sum_of(a) != sum_of(sims[1]):
@@ -345,7 +348,8 @@ func test_determinism_octopus_back_nine() -> void:
 			for ev: Dictionary in a.events:
 				var t := String(ev["t"])
 				if t in ["octopus_crab_out", "octopus_fore", "octopus_ink_hit", "octopus_taunt", "octopus_back_nine",
-						"octopus_clash"]:
+						"octopus_clash", "octopus_chip", "octopus_sweep_windup", "octopus_slam_windup", "octopus_grab_windup",
+						"octopus_grab", "octopus_wave", "octopus_crab_nip"]:
 					counts[t] = int(counts.get(t, 0)) + 1
 			if i >= save_at and i < save_at + 200:
 				replay.append(inp)
@@ -362,6 +366,10 @@ func test_determinism_octopus_back_nine() -> void:
 	t.check(int(counts.get("octopus_back_nine", 0)) > 0 and int(counts.get("octopus_fore", 0)) > 0
 		and int(counts.get("octopus_crab_out", 0)) > 0 and int(counts.get("octopus_taunt", 0)) > 0,
 		"its back nine came, with tee shots, crabs and Taunts (%s)" % str(counts))
+	t.check(int(counts.get("octopus_chip", 0)) > 0 and int(counts.get("octopus_grab_windup", 0)) > 0
+		and int(counts.get("octopus_sweep_windup", 0)) + int(counts.get("octopus_slam_windup", 0)) > 0,
+		"and its busier moves: chip shots, grabs, bare sweeps and slams (waves %d, nips %d)" % [
+			int(counts.get("octopus_wave", 0)), int(counts.get("octopus_crab_nip", 0))])
 	t.done()
 
 
