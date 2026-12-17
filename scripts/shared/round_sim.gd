@@ -1564,9 +1564,12 @@ func _clone_spin(f: Fighter, w: Dictionary) -> void:
 		var struck := _staff_strike(f, {}, PARRY_TURNS)
 		if up:
 			var home := f.pos
+			var face := f.facing
 			f.pos = c["pos"]
+			f.facing = _decoy_aim(f, c)
 			_staff_strike(f, struck, PARRY_BLOCKS)
 			f.pos = Vector3(home.x, f.pos.y, home.z)
+			f.facing = face
 		return
 	_sig_fx(f, "reappear")
 	if up:
@@ -1581,8 +1584,17 @@ func _staff_ready(f: Fighter) -> void:
 	var c: Dictionary = clones.get(f.id, {})
 	if not c.is_empty() and bool(c["up"]):
 		var at: Vector3 = c["pos"]
+		var aim := _decoy_aim(f, c)
 		events.append({"t": "sig_fx", "id": f.id, "k": "staff_ready", "x": at.x, "z": at.z,
-			"fx": f.facing.x, "fz": f.facing.y, "decoy": true})
+			"fx": aim.x, "fz": aim.y, "decoy": true})
+
+
+## Which way f's decoy c pokes: from its spot at f.staff_target (where the
+## mouse pointed), or f's own way if that spot is right on the decoy.
+func _decoy_aim(f: Fighter, c: Dictionary) -> Vector2:
+	var at: Vector3 = c["pos"]
+	var to := Vector2(f.staff_target.x - at.x, f.staff_target.z - at.z)
+	return to.normalized() if to.length_squared() > 0.01 else f.facing
 
 
 ## The decoy c of f's Hair Clone spins: see _clone_spin.

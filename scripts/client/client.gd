@@ -1209,7 +1209,7 @@ func _signature_fx(ev: Dictionary) -> void:
 			# It reappeared winding up its staff strike: SigFx draws the staff it
 			# holds and shoots out, so the one in its hands hides until that is done.
 			if bool(ev.get("decoy", false)):
-				_hair_clone.ready_poke(int(ev["id"]))
+				_hair_clone.ready_poke(int(ev["id"]), facing)
 			else:
 				var view: Node3D = _views.get(int(ev["id"]))
 				if view != null:
@@ -1466,6 +1466,7 @@ func _keyboard_input(f: InputFrame, b: InputBindings) -> void:
 		var aim := Vector2(h.x - _own_pos.x, h.z - _own_pos.z)
 		if aim.length() > 0.1:
 			f.aim = aim.normalized()
+			f.aim_dist = aim.length()
 	f.swing = b.held(kb, "swing")
 	f.dodge = b.held(kb, "dodge")
 	f.parry = b.held(kb, "parry")

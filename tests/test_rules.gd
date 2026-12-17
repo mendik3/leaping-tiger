@@ -93,6 +93,7 @@ func _init() -> void:
 		test_sig_monkey_staff_strike_drain,
 		test_sig_monkey_staff_strike_is_parried,
 		test_sig_monkey_decoy_pokes_too,
+		test_sig_monkey_decoy_pokes_at_the_mouse,
 		test_sig_monkey_decoy_poke_is_blocked_by_a_parry,
 		test_sig_monkey_struck_in_the_windup,
 		test_sig_monkey_decoy_spares_teammates,
@@ -1759,6 +1760,28 @@ func test_sig_monkey_decoy_pokes_too() -> void:
 	done()
 
 
+func test_sig_monkey_decoy_pokes_at_the_mouse() -> void:
+	print("signature: the decoy pokes from its spot at where the mouse pointed, which a packed frame keeps")
+	var f := frame(Vector2.ZERO, Vector2(1, 0), true)
+	f.aim_dist = 4.0
+	var q := f.quantized()
+	check(absf(q.aim_dist - 4.0) < 0.11, "the aim's distance survives packing (%.2f)" % q.aim_dist)
+	check(frame(Vector2.ZERO, Vector2(1, 0)).quantized().aim_dist == 0.0, "a stick's aim has none")
+	var sim := brawl(["monkey", "tiger"], [Vector3.ZERO, Vector3(-8, 0, 0)])
+	var m := vanish(sim)
+	run(sim, min_ticks())
+	m.pos = Vector3(0, 0, 5)
+	var to := Vector2(4, 5).normalized()  # from the decoy (at 0, 0) to the mouse (4, 5)
+	var t: Fighter = sim.fighters[2]
+	t.pos = Vector3(to.x * 3.0, 0, to.y * 3.0)  # on that line, well off the monkey's own lane
+	sim.step({1: q})
+	for i in windup_ticks():
+		sim.step({1: frame()})
+	check(t.state == Fighter.State.KNOCKBACK and Vector2(t.vel.x, t.vel.z).normalized().dot(to) > 0.95,
+		"the fighter between the decoy and the mouse is struck toward the mouse")
+	done()
+
+
 func test_sig_monkey_decoy_poke_is_blocked_by_a_parry() -> void:
 	print("signature: a parry stops the decoy's poke but cannot turn it back on the monkey")
 	var sim := duel("monkey", "panda", Vector3.ZERO, Vector3(2.5, 0, 0))
@@ -1766,7 +1789,9 @@ func test_sig_monkey_decoy_poke_is_blocked_by_a_parry() -> void:
 	var p: Fighter = sim.fighters[2]
 	run(sim, min_ticks())
 	m.pos = Vector3(0, 0, 5)
-	sim.step({1: frame(Vector2.ZERO, Vector2(1, 0), true), 2: frame()})
+	var press := frame(Vector2.ZERO, Vector2(7, -5).normalized(), true)
+	press.aim_dist = Vector2(7, -5).length()  # the mouse at (7, 0): the decoy pokes along +x at the panda
+	sim.step({1: press.quantized(), 2: frame()})
 	for i in windup_ticks() - 3:
 		sim.step({1: frame(), 2: frame()})
 	sim.step({1: frame(), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})

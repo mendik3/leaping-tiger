@@ -1798,8 +1798,8 @@ const SECRET_PAD_CODE: Array[String] = ["up", "up", "down", "down", "left", "rig
 #           every opponent in a lane `staff_width` m either side with
 #           `staff_charge`, `staff_drain` and `staff_lift` (a Signature
 #           strike: a Parry turns it back), and it recovers as from a swing
-#           (SWING_RECOVERY). The decoy, if still up, pokes the same way from
-#           its spot instead of spinning (a Parry stops that poke but cannot
+#           (SWING_RECOVERY). The decoy, if still up, pokes from its spot
+#           toward the aimed point (the mouse) instead of spinning (a Parry stops that poke but cannot
 #           turn it back).
 #   beam    Princess Sparkle's Horn Beam: stands and rears up for `windup`
 #           (the Telegraph; Armor after the start-up), then a beam fires from

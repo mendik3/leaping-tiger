@@ -79,10 +79,12 @@ func spin(id: int) -> void:
 		(_decoys[id] as Dictionary)["spin"] = 0.0
 
 
-## The decoy of fighter id winds up its staff strike, holding the staff level.
-func ready_poke(id: int) -> void:
+## The decoy of fighter id turns to face `facing` (where it will poke) and
+## winds up its staff strike, holding the staff level.
+func ready_poke(id: int, facing: Vector2) -> void:
 	if _decoys.has(id):
 		(_decoys[id] as Dictionary)["held"] = true
+		(_decoys[id] as Dictionary)["facing"] = facing
 
 
 ## The decoy of fighter id strikes with its staff, then vanishes.

@@ -98,6 +98,9 @@ var vanish_at: Vector3 = Vector3.ZERO
 var staff_poke: bool = false
 ## Hair Clone: it reappeared by Swing this tick (the wind-up starts).
 var staff_started: bool = false
+## Hair Clone: the spot its decoy pokes at, taken as it reappeared by Swing:
+## where the mouse pointed, or without one the tip of its own staff.
+var staff_target: Vector3 = Vector3.ZERO
 ## Hair Clone: its staff shoots out along its facing this tick
 ## (RoundSim._staff_strike), with sig_impact.
 var staff_strike: bool = false
@@ -767,6 +770,9 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 			elif swing_pressed and ready:
 				# Swing reappears, winding up the staff strike (State.SWING above).
 				staff_started = true
+				var reach := input.aim_dist if input.aim_dist > 0.0 and input.aim.length_squared() > 0.0001 \
+					else sig_value("staff_range")
+				staff_target = pos + Vector3(facing.x, 0.0, facing.y) * reach
 				vel = Vector3.ZERO
 				_enter(State.SWING)
 				staff_poke = true
