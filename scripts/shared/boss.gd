@@ -149,6 +149,7 @@ static func hit_fighter(sim: RoundSim, f: Fighter, dir: Vector2, knock: float, d
 	f.smashed = smash and moved
 	if f.smashed:
 		f.recovery_time = Rules.RECOVERY_SPENT
+		f.smash_out = true
 	return moved
 
 

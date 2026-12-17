@@ -31,6 +31,10 @@ var since_hit: float = 999.0
 ## Set by apply_hit(): true if that hit was a Smash (it landed at zero balance).
 ## Server only, read right after the hit; not part of the snapshot.
 var smashed: bool = false
+## Smashed and not yet rung out (synced, in the flags): a Smash always ends in
+## a Ring-out, so until then the fighter cannot come back down on the Arena or
+## stop anywhere on it; whatever halts its flight there, it is flung out again.
+var smash_out: bool = false
 var dodge_cooldown: float = 0.0
 var parry_cooldown: float = 0.0
 ## Remaining lockout after an attack is turned back by a Parry.
@@ -296,6 +300,8 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	combo_strike = 0
 	_walked = walk_vel
 	walk_vel = Vector2.ZERO
+	if smash_out and is_in() and state != State.KNOCKBACK:
+		_fling_out(arena_radius)  # nothing it was doing keeps a Smashed fighter in
 	var swing_pressed := input.swing and not prev_swing
 	var dodge_pressed := input.dodge and not prev_dodge
 	var parry_pressed := input.parry and not prev_parry
@@ -433,6 +439,7 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 	smashed = balance <= 0.0 and not is_rooted()
 	if smashed:
 		recovery_time = Rules.RECOVERY_SPENT  # a Smash means "you're gone": no Recovery
+		smash_out = true
 		strength *= Rules.SMASH_MULT
 		lift_mult *= Rules.SMASH_LIFT
 	strength = minf(strength, Rules.KNOCKBACK_SPEED_MAX)
@@ -456,6 +463,22 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 	pos.y = maxf(pos.y, 0.0)
 	_enter(State.KNOCKBACK)
 	return true
+
+
+## Flings a Smashed fighter (smash_out) off the Arena from where it is: outward
+## from the middle (along its flight if it is in the middle), at the least
+## Smash launch for this Arena (smash_velocity).
+func _fling_out(arena_radius: float) -> void:
+	var out := Vector2(pos.x, pos.z)
+	if out.length() < 0.5:
+		out = Vector2(vel.x, vel.z) if Vector2(vel.x, vel.z).length() > 0.01 else -facing
+	out = out.normalized()
+	if out.length_squared() < 0.5:
+		out = Vector2.RIGHT
+	pos.y = maxf(pos.y, 0.0)
+	vel = smash_velocity(Vector3(out.x, 0.0, out.y) * 0.01, arena_radius)
+	recovery_time = Rules.RECOVERY_SPENT
+	_enter(State.KNOCKBACK)
 
 
 ## A Smash's launch raised to its floor (Rules.SMASH_MIN_LIFT, SMASH_MIN_FLIGHT_MARGIN),
@@ -501,7 +524,7 @@ func eliminate() -> void:
 
 func to_array() -> Array:
 	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2) | (int(prev_signature) << 3) \
-		| (int(combo_queued) << 4)
+		| (int(combo_queued) << 4) | (int(smash_out) << 5)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
 		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
 		sig_cooldown, sig_buff, slow_time, recovery_time, combo_hit, combo_window, parry_stun_left, ledge_grab_cooldown,
@@ -525,6 +548,7 @@ func apply_array(a: Array) -> void:
 	prev_parry = flags & 4 != 0
 	prev_signature = flags & 8 != 0
 	combo_queued = flags & 16 != 0
+	smash_out = flags & 32 != 0
 	parry_cooldown = float(a[16])
 	sig_cooldown = float(a[17]) if a.size() > 17 else 0.0
 	sig_buff = float(a[18]) if a.size() > 18 else 0.0
@@ -1102,6 +1126,9 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 		return
 	# A Recovery below the platform must actually rise to its surface before landing.
 	if pos.y < 0.0 and vel.y > 0.0 and recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_SPENT:
+		return
+	if smash_out:
+		_fling_out(arena_radius)  # a Smash never lands back on the Arena
 		return
 	# Back over the Arena.
 	pos.y = 0.0

@@ -438,6 +438,24 @@ func test_hit_at_zero_balance_is_a_smash() -> void:
 		if not far.is_in() or far.state == Fighter.State.NORMAL:
 			break
 	check(far.state != Fighter.State.NORMAL, "the weakest Smash clears a %.0fm-wide Arena too" % (wide * 2.0))
+	# Whatever stops a Smashed fighter on the Arena, it still goes out.
+	for stopped_in in [Fighter.State.KNOCKBACK, Fighter.State.NORMAL]:
+		var held := fighter("heavy", Vector3.ZERO)
+		held.balance = 0.0
+		held.apply_hit(Vector2(1, 0), 0.0, 0.3, 0.5, 0.0)
+		held.pos = Vector3(1.0, 0.0, 0.5)  # stopped dead mid-Arena, as by a hold or a solid
+		held.vel = Vector3.ZERO
+		held.state = stopped_in
+		var copy := fighter("heavy", Vector3.ZERO)
+		copy.apply_array(held.to_array())
+		check(copy.smash_out, "the Smash's way out is in the snapshot (rollback keeps it)")
+		var fell := false
+		for i in 400:
+			held.step(frame(), Rules.DT, Rules.ARENA_RADIUS)
+			fell = fell or held.just_fell
+			if not held.is_in():
+				break
+		check(fell and not held.is_in(), "a Smashed fighter stopped on the Arena (%s) is still rung out" % Fighter.State.keys()[stopped_in])
 	done()
 
 
