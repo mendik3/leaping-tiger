@@ -53,6 +53,15 @@ eyes with fatter pupils and brows, a bigger mouth, the bag's strap as a sash lyi
 mantle, fatter arms with curled tips. Size, nodes, bones, materials and clips are as before.
 The soft shading baked into the vertex colour shows in the game since octopus_import.gd
 switches it on.
+
+Round 5 (read from the boss camera): the body mesh, the clubs (golf_club.py) and the tentacle skins: the mantle is a squat dome
+1.5 m (sculpt) lower and leaning back less, the head broader at the face; the eyes are bigger
+(R 0.84), higher and tilted up toward the camera, their lids' edges set against the camera's
+line (LID_EDGE), fatter pupils and brows, a bigger monocle, a fatter cocked mouth; the visor
+sits pushed back on the dome with a short upturned brim, the bag and strap lower. The mantle
+bone and the head/mantle skin blend moved up with the face. The tentacles got a wider, lighter belly,
+bigger suckers with dark cups (skin, no extra surface) and a tip curling on past the grip (on the last bone).
+Nodes, bones, material names, clips and the measured swing as before.
 """
 import os
 import sys
@@ -78,7 +87,7 @@ BODY_SCALE = 1.25                     # the body is sculpted small and grown abo
 BODY_PIVOT = Vector((0, RAIL_TOP, 0))
 GRIPS = [-62.0, -27.0, 27.0, 62.0]   # degrees round from the stern, the octopus's left to right
 
-SKIN = {"skin": "8c2f5e", "skin_dark": "571a42", "belly": "9e3b69", "sucker": "dca0b2", "lips": "c4587a",
+SKIN = {"skin": "8c2f5e", "skin_dark": "571a42", "belly": "c46a90", "sucker": "f4d2da", "lips": "c4587a",
         "mouth": "3a1027", "eye": "fff6e6", "iris_l": "e9b23c", "iris_r": "e9b23c", "ink": "1d171d",
         "gold": "d9a441", "shell": "efe3c8", "shell_band": "c0643a", "shell_lip": "f6c9a8", "strap": "7a1b1f"}
 VARIANTS = {
@@ -196,7 +205,7 @@ def catmull(points, steps):
 
 
 def sweep(mesh, sections, colour="skin", belly=None, side=(1, 0, 0), sides=14, steps=4, belly_cos=0.72,
-          suckers=None, sucker_from=0.0):
+          suckers=None, sucker_from=0.0, sucker_ang=0.38, sucker_size=0.36, sucker_cup=None):
     """A tube through (x, y, z, radius) sections (Catmull-Rom), one bmesh. Faces on the
     inner side (tangent x side) get `belly`; suckers: pale discs in two rows along it.
     Returns the sampled centreline [(point, radius)]."""
@@ -235,11 +244,14 @@ def sweep(mesh, sections, colour="skin", belly=None, side=(1, 0, 0), sides=14, s
             run += (line[i+1][0] - c).length
             if run < nxt or r < 0.07:
                 continue
-            ang = 0.38 * (1 if row % 2 else -1)
+            ang = sucker_ang * (1 if row % 2 else -1)
             d = (inner*cos(ang) + other*sin(ang)).normalized()
-            rr = r * 0.36
+            rr = r * sucker_size
             mesh.add("sucker", lambda tmp, c=c, d=d, t=t, r=r, rr=rr:
                      flat(tmp, c + d*r*0.98, d, t, (rr, rr, rr*0.32), segs=8, rings=4))
+            if sucker_cup:     # a darker cup in the middle, so each sucker reads as a ring
+                mesh.add(sucker_cup, lambda tmp, c=c, d=d, t=t, r=r, rr=rr:
+                         flat(tmp, c + d*(r*0.98 + rr*0.3), d, t, (rr*0.45, rr*0.45, rr*0.08), segs=8, rings=3))
             nxt = run + max(0.13, r * suckers)
             row += 1
     return line
@@ -373,9 +385,14 @@ BODY = {}       # bone -> (head, parent)
 # behind the rail, swells into the head over the rail, pinches a little where the visor sits and
 # swells again into the mantle leaning back. Stacked ellipsoids (rounds 1-2) left soft bands on the back.
 # (y, z of the spine, half-width in x, half-depth across the spine)
-SPINE = [(-2.0, 2.15, 0.55, 0.5), (-1.2, 2.05, 1.25, 1.05), (-0.2, 1.8, 1.55, 1.25), (0.95, 1.38, 1.78, 1.32),
-         (2.05, 0.98, 2.0, 1.56), (2.9, 1.3, 1.86, 1.52), (3.72, 1.78, 1.77, 1.48), (4.6, 2.3, 1.96, 1.68),
-         (5.4, 2.75, 1.8, 1.58), (6.0, 3.05, 1.34, 1.2), (6.3, 3.2, 0.7, 0.65)]
+# Round 5 (face from the boss camera): the mantle is a squat dome leaning back, its crown
+# 1.5 m lower and leaning back less (from above, what leans back stands taller on screen), and the head is broader where the face is, the front sloping back above the eyes
+# so the face looks up toward the camera.
+SPINE = [(-2.0, 2.15, 0.55, 0.5), (-1.2, 2.05, 1.25, 1.05), (-0.2, 1.8, 1.55, 1.25), (0.95, 1.38, 1.86, 1.36),
+         (2.0, 1.02, 2.18, 1.6), (2.85, 1.12, 2.22, 1.66), (3.55, 1.45, 2.08, 1.7), (4.1, 1.85, 1.9, 1.62),
+         (4.5, 2.25, 1.55, 1.36), (4.72, 2.55, 1.0, 0.9), (4.8, 2.68, 0.5, 0.45)]
+TOP = SPINE[-1][0]       # the crown's height in the sculpt (round 4: 6.3)
+CAM = Vector((0, 0.55, -0.84)).normalized()   # toward the boss camera from the face (~33 degrees up)
 
 
 def loft(bm, spine, around=32, steps=5):
@@ -409,7 +426,7 @@ def head_shape(bm):
 def build_body():
     BODY["root"] = ((0, 0.6, 1.5), None)
     BODY["head"] = ((0, 1.6, 1.1), "root")
-    BODY["mantle"] = ((0, 3.2, 1.6), "head")
+    BODY["mantle"] = ((0, 3.8, 1.9), "head")
     meshes = Mesh()
     blob = K.blob("octo_head", head_shape, voxel=0.06, smooth=18, faces=5200, material=materials["skin"])
     tree = K.bvh_of(blob)
@@ -419,26 +436,27 @@ def build_body():
     rnd = random.Random(8)
     for i in range(22):
         a = rnd.uniform(-2.4, 2.4)
-        h = rnd.uniform(3.0, 6.0)
-        dirv = Vector((sin(a), 0.25 + (h - 3) * 0.35, cos(a) * 0.9 + 0.25)).normalized()
+        h = rnd.uniform(3.0, TOP - 0.3)
+        dirv = Vector((sin(a), 0.25 + (h - 3) * 0.6, cos(a) * 0.9 + 0.25)).normalized()
         p, n = K.surface(tree, (0, h, 2.1), dirv)
-        if p.z < 0.6 and p.y < 3.9:
-            continue    # keep the face clear
-        r = 0.12 + 0.12 * (h - 3) / 3 + rnd.uniform(0, .08)
+        if p.z < 1.3 and p.y < 4.5:
+            continue    # keep the face and visor clear
+        r = 0.12 + 0.12 * (h - 3) / 2 + rnd.uniform(0, .08)
         meshes.add("skin_dark", lambda bm, p=p, n=n, r=r: flat(bm, p + n*0.01, n, (1, 0, 0), (r, r*0.8, 0.03), 10, 4))
 
-    # Eyes: big, set low on the front of the head over the rail, half-lidded and smug.
+    # Eyes: big, high on the broad front of the head, tilted up toward the camera, half-lidded and smug.
     eyes = {}
-    R = 0.62
+    R = 0.84
     for s, side in ((-1, "l"), (1, "r")):
-        d = Vector((s*0.42, 0.12, -1)).normalized()
-        hit, _ = K.surface(tree, (s*0.8, 2.22, 0.6), d)
-        c = hit - d*0.27
+        d = Vector((s*0.36, 0.42, -1)).normalized()
+        hit, _ = K.surface(tree, (s*1.02, 2.72, 0.8), d)
+        c = hit - d*0.36
         eyes[side] = (c, d)
         BODY["eye_" + side] = (tuple(c), "head")
         BODY["lid_" + side] = (tuple(c), "head")
         meshes.add("eye", lambda bm, c=c: ell(bm, c, (R, R, R), segs=18, rings=12))
-        look = d.lerp(Vector((0, -0.3, -1)).normalized(), 0.45).normalized()
+        # Gazing out over the deck, a touch up: square enough to the camera that the iris reads.
+        look = Vector((s*0.12, 0.27, -1)).normalized()
         eyes[side] = (c, d, look)
     return meshes, blob, tree, eyes, R
 
@@ -482,6 +500,7 @@ def closed_tube(bm, pts, r, sides=6):
             bm.faces.new((a[j], a[(j + 1) % sides], b[(j + 1) % sides], b[j]))
 
 
+LID_EDGE = 30   # round 5: the lid's edge, degrees above level (the camera looks down at ~33)
 LID = 52     # how far the upper lid's hood reaches down the eyeball (degrees): half-lidded, the pupil clear
 
 
@@ -492,30 +511,38 @@ def face(parts, tree, eyes, R):
         m = parts[f"eye_{side}"]
         m.add(f"iris_{side}", lambda bm: cap_bm(bm, c, look, R*1.012, radians(37), 24, 5))
         # The octopus's pupil: a dark horizontal bar, fat enough to read from the boss camera.
-        m.add("ink", lambda bm: flat(bm, c + look*R*1.022, look, (1, 0, 0), (0.25, 0.085, 0.025), 16, 4))
-        m.add("eye", lambda bm: flat(bm, c + (look + Vector((-.3*s, .22, 0))).normalized()*R*1.03,
-                                    look, (1, 0, 0), (0.075, 0.06, 0.018), 8, 4))
+        m.add("ink", lambda bm: flat(bm, c + look*R*1.022, look, (1, 0, 0), (0.36, 0.13, 0.03), 16, 4))
+        m.add("eye", lambda bm: flat(bm, c + (look + Vector((-.3*s, .24, 0))).normalized()*R*1.03,
+                                    look, (1, 0, 0), (0.11, 0.085, 0.02), 8, 4))
         # The upper lid: a skin hood down to just above the pupil (smug), a dark lash line on its rim.
+        # Its edge sits LID_EDGE degrees up from straight ahead: just over the pupil as the camera sees it.
         up = Vector((0, 1, 0))
-        axis = (up*cos(radians(28)) + d*sin(radians(28))).normalized()
+        flat_d = Vector((d.x, 0, d.z)).normalized()
+        axis = (up*sin(radians(LID_EDGE + LID)) + flat_d*cos(radians(LID_EDGE + LID))).normalized()
         lid = parts[f"lid_{side}"]
         lid.add("skin", lambda bm: cap_bm(bm, c, axis, R*1.07, radians(LID), 24, 6))
-        edge = lid_edge(c, axis, R*1.075, radians(LID))
-        lid.add("skin_dark", lambda bm: closed_tube(bm, edge, 0.06, 6))
+        # The lash line: only the rim's front arc (round 5: with the lid tipped up toward the camera
+        # the back of a closed ring pokes out of the head when the lids close).
+        edge = lid_edge(c, axis, R*1.075, radians(LID), 40)
+        keep = [(p - c).dot(flat_d) > -0.15*R for p in edge]
+        start = next(i for i in range(len(edge)) if keep[i] and not keep[i - 1])
+        arc = [edge[(start + i) % len(edge)] for i in range(len(edge)) if keep[(start + i) % len(edge)]]
+        lash = [(*p, 0.09*min(1.0, 0.35 + 3*min(i, len(arc) - 1 - i)/len(arc))) for i, p in enumerate(arc)]
+        sweep(lid, lash, colour="skin_dark", side=axis, sides=6, steps=1)
         # A lower lid, a fat soft cheek pushing up under the eye.
         low = (Vector((0, -1, 0)) + d*0.5).normalized()
         lid_low = parts["head"]
         lid_low.add("skin", lambda bm: cap_bm(bm, c, low, R*1.05, radians(33), 18, 4))
         # Brows: thick dark bars. The left lifted high (snooty), the right pinched low over the monocle.
         hi = 1.0 if side == "l" else 0.0
-        BODY["brow_" + side] = (tuple(c + up*R*1.15), "head")
+        BODY["brow_" + side] = (tuple(c + up*R*1.1), "head")
         pts = []
         for u in (-1.0, -0.5, 0.0, 0.5, 1.0):
-            x = c.x + s*u*R*1.05
-            lift = R*(1.55 + 0.25*(1 - u*u)) if hi else R*(1.12 + 0.1*(1 - u*u) + 0.14*u)
-            q, n = K.surface(tree, (x, c.y + lift, c.z + 0.7), (s*0.3, 0.25, -1))
-            pts.append((q + n*0.07, n))
-        widths = (0.06, 0.14, 0.18, 0.14, 0.05)
+            x = c.x + s*u*R*1.08
+            lift = R*(1.32 + 0.22*(1 - u*u)) if hi else R*(1.0 + 0.1*(1 - u*u) + 0.16*u)
+            q, n = K.surface(tree, (x, c.y + lift, c.z + 0.9), (s*0.3, 0.6, -1))
+            pts.append((q + n*0.09, n))
+        widths = (0.09, 0.2, 0.25, 0.2, 0.08)
         sweep(parts["brow_" + side], [(*p, w) for (p, _), w in zip(pts, widths)], colour="skin_dark", sides=10, steps=3)
     # Monocle on the right eye: a gold ring with a chain down to the mantle.
     c, d, look = eyes["r"]
@@ -524,8 +551,8 @@ def face(parts, tree, eyes, R):
     rim = d.lerp(look, 0.6).normalized()      # square to the gaze, so the ring frames the iris from the deck
     ring_c = c + rim*R*1.12
     q = Vector((0, 0, 1)).rotation_difference(rim)
-    pts = [ring_c + q @ Vector((R*0.92*cos(tau*j/28), R*0.92*sin(tau*j/28), 0)) for j in range(28)]
-    mono.add("gold", lambda bm: closed_tube(bm, pts, 0.07, 8))
+    pts = [ring_c + q @ Vector((R*0.98*cos(tau*j/28), R*0.98*sin(tau*j/28), 0)) for j in range(28)]
+    mono.add("gold", lambda bm: closed_tube(bm, pts, 0.11, 8))
     low = min(pts, key=lambda p: p.y + 0.3*p.x)
     chain = [low]
     for k in range(1, 9):
@@ -535,23 +562,23 @@ def face(parts, tree, eyes, R):
         hit, n = K.surface(tree, p, (p.x*0.6, 0, -1))
         chain.append(hit + n*0.06 if hit.z > p.z - 0.4 else p)
     for k, p in enumerate(chain):
-        mono.add("gold", lambda bm, p=p, k=k: ell(bm, p, (0.045, 0.045, 0.045), segs=6, rings=4))
-    # The mouth: a small pursed funnel just off-centre under the eyes.
-    mdir = Vector((0.18, -0.22, -1)).normalized()
-    base, n = K.surface(tree, (0.2, 1.38, 0.5), mdir)
+        mono.add("gold", lambda bm, p=p, k=k: ell(bm, p, (0.06, 0.06, 0.06), segs=6, rings=4))
+    # The mouth: a fat pursed funnel off-centre under the eyes, cocked up and to the side (smug).
+    mdir = Vector((0.3, 0.05, -1)).normalized()
+    base, n = K.surface(tree, (0.32, 1.55, 0.5), mdir)
     BODY["mouth"] = (tuple(base), "head")
-    tip = base + mdir*0.5
-    sweep(parts["mouth"], [(*(base - mdir*0.25), 0.4), (*(base + mdir*0.12), 0.35), (*(base + mdir*0.36), 0.27)], colour="skin", sides=18, steps=3)
-    parts["mouth"].add("lips", lambda bm: flat(bm, tip - mdir*0.05, mdir, (1, 0, 0), (0.29, 0.21, 0.11), 18, 8))
-    parts["mouth"].add("mouth", lambda bm: flat(bm, tip + mdir*0.035, mdir, (1, 0, 0), (0.14, 0.075, 0.035), 12, 4))
+    tip = base + mdir*0.58
+    sweep(parts["mouth"], [(*(base - mdir*0.25), 0.5), (*(base + mdir*0.14), 0.44), (*(base + mdir*0.42), 0.34)], colour="skin", sides=18, steps=3)
+    parts["mouth"].add("lips", lambda bm: flat(bm, tip - mdir*0.05, mdir, (1, 0, 0), (0.37, 0.27, 0.13), 18, 8))
+    parts["mouth"].add("mouth", lambda bm: flat(bm, tip + mdir*0.04, mdir, (1, 0, 0), (0.2, 0.1, 0.04), 12, 4))
     return tip, mdir
 
 
 def hat(parts, tree):
     """Variant headwear on the mantle bone."""
     if V["hat"] == "visor":
-        centre = Vector((0, 3.72, 1.7))
-        tilt = Matrix.Rotation(radians(14), 3, "X")
+        centre = Vector((0, 3.95, 1.8))
+        tilt = Matrix.Rotation(radians(30), 3, "X")   # pushed back on the dome, off the brows
         band = []
         for i in range(48):
             a = tau * i / 48
@@ -570,7 +597,7 @@ def hat(parts, tree):
             a = tau * i / 48
             f = cos(a)
             dv = Vector((sin(a)*0.6, 0, -1)).normalized()
-            outer.append(band[i] + dv*(0.35 + 0.75*max(0, f)**0.8) + Vector((0, -0.3 - 0.15*max(0, f), 0)))
+            outer.append(band[i] + dv*(0.32 + 0.72*max(0, f)**0.8) + Vector((0, 0.04 + 0.12*max(0, f), 0)))
         def brim(bm, inner=inner, outer=outer):
             top = [(bm.verts.new(a + Vector((0, .035, 0))), bm.verts.new(b + Vector((0, .035, 0)))) for a, b in zip(inner, outer)]
             bot = [(bm.verts.new(a - Vector((0, .035, 0))), bm.verts.new(b - Vector((0, .035, 0)))) for a, b in zip(inner, outer)]
@@ -585,7 +612,7 @@ def hat(parts, tree):
         p = band[0]
         hm.add("brim_dark", lambda bm: flat(bm, p + Vector((0, 0.02, -0.11)), (0, 0, -1), (1, 0, 0), (0.18, 0.14, 0.04), 12, 4))
     else:
-        top, n = K.surface(tree, (0, 4.6, 2.3), (0, 0.9, 0.42))
+        top, n = K.surface(tree, (0, 4.1, 2.2), (0, 0.9, 0.42))
         hm = parts["mantle"]
         seat = top - n*0.3
         hm.add("band", lambda bm: flat(bm, seat, n, (1, 0, 0), (1.42, 1.5, 0.62), 22, 10))
@@ -614,7 +641,7 @@ def surface_band(bm, pts, width, thick):
 
 def caddy(parts, tree):
     """A tall auger shell slung on the right shoulder as a golf bag, a red strap across the mantle."""
-    top = Vector((2.2, 4.35, 2.6))
+    top = Vector((2.2, 3.8, 2.3))
     axis = Vector((0.42, -1, 0.42)).normalized()
     BODY["bag"] = (tuple(top - axis*0.3), "mantle")
     L = 3.0
@@ -643,7 +670,7 @@ def caddy(parts, tree):
     # hangs, up across the front of the dome and over its left shoulder, back down behind.
     pts = []
     n_strap = 44
-    centre = Vector((0, 5.05, 2.5))
+    centre = Vector((0, 4.15, 2.2))
     fwd, slope = Vector((0, 0.12, -1)).normalized(), Vector((0.84, -0.54, 0)).normalized()
     for k in range(n_strap):
         a = tau * k / n_strap
@@ -693,8 +720,8 @@ def build_body_object():
         if p.y < 0.4:
             u = max(0.0, min(1.0, (p.y + 0.6) / 1.0))
             return {"root": 1 - u, "head": u} if u > 0 else {"root": 1.0}
-        if p.y > 2.9:
-            u = max(0.0, min(1.0, (p.y - 2.9) / 0.9))
+        if p.y > 3.75:
+            u = max(0.0, min(1.0, (p.y - 3.75) / 0.8))
             return {"head": 1 - u, "mantle": u} if u < 1 else {"mantle": 1.0}
         return {"head": 1.0}
     assign(blob, head_w)
@@ -725,7 +752,7 @@ def build_body_object():
         attach(ob, arm, "bag", m @ Matrix.Rotation(radians(60*i - 40), 4, "Z"))
         spares.append(ob)
     # Effect anchors.
-    for name, bone, pos in (("head_top", "mantle", tuple(grow @ Vector((0, 6.5, 3.0)))), ("ink_muzzle", "mouth", tuple(tip + mdir*0.1))):
+    for name, bone, pos in (("head_top", "mantle", tuple(grow @ Vector((0, TOP + 0.2, 3.0)))), ("ink_muzzle", "mouth", tuple(tip + mdir*0.1))):
         e = bpy.data.objects.new(name, None)
         scene.collection.objects.link(e)
         m = aim(Vector(pos), mdir if name == "ink_muzzle" else Vector((0, 0, -1)))
@@ -759,7 +786,18 @@ def tentacle_path():
         r = 0.2 - 0.12*u
         p = GRIP_O + GRIP_D*s + (e1*cos(phi) + e2*sin(phi)) * (0.085 + r)
         coil.append((*p, r))
-    return base + coil
+    # Round 5: the tip doesn't end in the coil: it curls on out past the grip's butt, a little
+    # fern-curl that reads from above (weighted to the last bone, like the coil).
+    curl = []
+    phi_end, rad_end = phi0 + tau*1.2, 0.085 + 0.08
+    for k in range(1, 7):
+        v = k / 6
+        phi = phi_end + v * tau * 0.55
+        s = 0.15 - 0.6*v
+        rad = rad_end + 0.42*sin(v*pi*0.85)
+        p = GRIP_O + GRIP_D*s + (e1*cos(phi) + e2*sin(phi)) * rad
+        curl.append((*p, 0.1 - 0.07*v))
+    return base + coil + curl
 
 
 STALK_SPLIT = (0, 1, 2, 3)      # the bones of the lower stalk that get a mid joint, t<k>_<i>b
@@ -809,10 +847,13 @@ def build_tentacle(k):
     place = Matrix.Translation(spot) @ Matrix.Rotation(a, 4, "Y")
     arm = make_armature(f"tentacle_{k}", joints, place)
     m = Mesh()
-    sweep(m, path, colour="skin", belly="belly", suckers=1.05, sucker_from=0.2, sides=14, steps=4)
+    # Round 5: a wider, lighter belly and bigger, denser suckers set wider apart (dark cups), so the
+    # underside reads from the boss camera.
+    sweep(m, path, colour="skin", belly="belly", suckers=0.8, sucker_from=0.2, sides=14, steps=4, belly_cos=0.35,
+          sucker_ang=0.62, sucker_size=0.44, sucker_cup="skin")
     ob = m.obj(f"tentacle_{k}_skin")
     ob.matrix_world = arm.matrix_world
-    assign_local(ob, stalk_weights(names, heads, path[-1][:3], STALK_SPLIT))
+    assign_local(ob, stalk_weights(names, heads, path[13][:3], STALK_SPLIT))
     K.bake_ao([ob], rays=12, dist=0.5, floor=0.75)
     skin = skin_to(arm, [ob])
     skin.name = f"tentacle_{k}_skin"
