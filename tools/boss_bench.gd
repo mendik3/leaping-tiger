@@ -30,6 +30,9 @@ func _init() -> void:
 					brains[k + 1] = BotBrain.new(500 + run * 10 + k)
 				var ringouts := 0
 				var smashes := 0
+				var sunk := 0
+				var spat := 0
+				var grabs := 0
 				var ticks := 0
 				for k in 420 * Rules.TICK_RATE:
 					var inputs := {}
@@ -41,6 +44,12 @@ func _init() -> void:
 						var t := String(e["t"])
 						if t == "ringout":
 							ringouts += 1
+						elif t == "dragon_pearl_sunk":
+							sunk += 1
+						elif t == "dragon_pearl_rejected":
+							spat += 1
+						elif t == "dragon_grab":
+							grabs += 1
 						elif t in ["boar_hit", "ai_shot_hit", "ai_sweep_hit", "octopus_hit", "dragon_hit"] and bool(e.get("smash", false)):
 							smashes += 1
 					if m.finished:
@@ -49,8 +58,11 @@ func _init() -> void:
 				var won := b.is_defeated()
 				if won:
 					wins += 1
-				lines.append("%s %5.0fs ringouts %2d smashes %2d boss %3.0f%%" % ["WIN " if won else ("LOSS" if m.finished else "TIME"),
-					ticks * Rules.DT, ringouts, smashes, 100.0 * b.health / b.max_health])
+				var line := "%s %5.0fs ringouts %2d smashes %2d boss %3.0f%%" % ["WIN " if won else ("LOSS" if m.finished else "TIME"),
+					ticks * Rules.DT, ringouts, smashes, 100.0 * b.health / b.max_health]
+				if b is DragonBoss:
+					line += "  Pearl sunk %2d spat out %2d grabbed %2d" % [sunk, spat, grabs]
+				lines.append(line)
 			print("%s, %d bots: team won %d/%d" % [boss_id, team, wins, runs])
 			for l in lines:
 				print("    " + l)
