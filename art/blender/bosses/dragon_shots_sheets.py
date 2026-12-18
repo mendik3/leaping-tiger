@@ -1,6 +1,6 @@
 ﻿"""Lays dragon_shots_review.py's renders out in labelled sheets (system Python + PIL):
 
-    python art/blender/bosses/dragon_shots_sheets.py <render_dir> <review_dir>
+    python art/blender/bosses/dragon_shots_sheets.py <render_dir> <review_dir> [<pearl_render_dir>]
 """
 import os
 import sys
@@ -58,6 +58,13 @@ S.append(sheet("03_cloud_wave.png", "Cloud wave (new): three 2 m segments tiled"
 S.append(sheet("04_match_view.png", "At the match camera, beside two Fighters, on white cloud",
     "before: the old unshaded pink bolts and yellow orbs (no wave existed). after: two Pearl bolts, three imp orbs, a 12 m Cloud wave line",
     [[("match_before", "BEFORE"), ("match_after", "AFTER")]], cell=860))
+if len(sys.argv) > 3:      # the Pearl's fire aura (dragon_pearl_review.py renders)
+    SRC = sys.argv[3]
+    S.append(sheet("05_pearl_aura.png", "The Pearl: flat flame petals + sun-seal  ->  3D fire aura",
+        "after: 3 ragged fire walls (white-gold, orange, vermilion-red) open on top, embers, scorched ring + licks. 3 flicker frames",
+        [[("pearl_before_3q", "BEFORE 3/4"), ("pearl_before_top", "BEFORE top"), ("pearl_before_match", "BEFORE match cam")],
+         [("pearl_after_3q", "AFTER 3/4"), ("pearl_after_top", "AFTER top"), ("pearl_after_match", "AFTER match cam")],
+         [("pearl_frame1_3q", "flicker frame 1"), ("pearl_frame2_3q", "flicker frame 2"), ("pearl_after_side", "AFTER side")]], cell=520))
 # index: the four sheets in a column, scaled down
 w = 1600
 th = [s.resize((w, int(s.height * w / s.width))) for s in S]
