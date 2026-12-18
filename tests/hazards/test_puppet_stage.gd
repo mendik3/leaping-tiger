@@ -480,6 +480,20 @@ func test_puppet_stage_predicts_where_a_bundle_bursts() -> void:
 	var lying := _place(s3, Vector2(2, 2))
 	s3.step({})
 	t.check(not lying.lit and lying.land_in == 0.0, "a lying bundle predicts nothing")
+	# Mid-flight it counts down without predicting anew; struck again, it predicts again.
+	var s4 := _stage([Vector3(0, 0, 6)])
+	var fly := _place(s4, Vector2(0, 0))
+	fly.apply_hit(Vector2(1, 0), 0.9, 1.0)
+	s4.step({})
+	var at0 := fly.land
+	var in0 := fly.land_in
+	for k in 5:
+		s4.step({})
+	t.check(fly.land.is_equal_approx(at0) and absf(fly.land_in - (in0 - 5.0 * Rules.DT)) < 0.0001,
+		"in flight: the same spot, %.2f s left of %.2f" % [fly.land_in, in0])
+	fly.apply_hit(Vector2(0, 1), 0.9, 1.0)
+	s4.step({})
+	t.check(fly.land.z > at0.z + 1.0, "struck again: a new spot (z %.2f)" % fly.land.z)
 	t.done()
 
 
@@ -527,6 +541,22 @@ func test_puppet_stage_curtain_shoves_who_is_in_its_lane() -> void:
 		s2.step({})
 		got += _events(s2, "curtain_shove").size()
 	t.check(got == 0, "a Dodge slips through it")
+	# Near the rim at the lane's end, on the line's far side: shoved along the rim, never out.
+	var s3 := _stage([Vector3(12.3, 0, 1.5)])
+	s3.arena_radius = 13.0
+	var g := s3.fighters[1] as Fighter
+	_curtain(s3, Vector2(0, 1), -0.5, 1.0)
+	var was := Vector2(g.pos.x, g.pos.z).length()
+	var shoved := 0
+	for k in int((Rules.PUPPET_CURTAIN_SWEEP + 0.1) * Rules.TICK_RATE):
+		s3.step({})
+		shoved += _events(s3, "curtain_shove").size()
+		if shoved > 0 and Vector2(g.vel.x, g.vel.z).length_squared() > 0.0:
+			t.check(Vector2(g.vel.x, g.vel.z).dot(Vector2(g.pos.x, g.pos.z)) <= 0.001,
+				"near the rim its shove has no outward part")
+			break
+	t.check(shoved == 1 and g.is_in(), "shoved once and still on (%.2f from the centre, was %.2f)"
+		% [Vector2(g.pos.x, g.pos.z).length(), was])
 	t.done()
 
 

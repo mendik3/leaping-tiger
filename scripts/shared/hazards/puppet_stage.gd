@@ -108,7 +108,11 @@ func round_step(sim: RoundSim) -> void:
 		b.hit_this_tick = false
 		b.pinned = false
 		if b.lit:
-			predict(b, sim.arena_radius)
+			if b.land_in != 0.0 and b.vel.is_equal_approx(b.land_vel):
+				b.land_in = b.land_in - Rules.DT if b.land_in > 0.0 else b.land_in  # flying as foreseen
+				b.land_vel = _next_vel(b)
+			else:
+				predict(b, sim.arena_radius)  # just lit, struck again, or nudged
 
 
 func _step_bundle(sim: RoundSim, i: int) -> void:
@@ -247,6 +251,17 @@ func _is_clear(sim: RoundSim, p: Vector2) -> bool:
 	return true
 
 
+## Its velocity after one more tick of flight, untouched (Firecracker.land_vel).
+func _next_vel(b: Firecracker) -> Vector3:
+	var c := Firecracker.new()
+	c.pos = b.pos
+	c.vel = b.vel
+	c.curve = b.curve
+	c.curve_time = b.curve_time
+	_fly(c)
+	return c.vel
+
+
 ## Where a lit bundle will burst and when, if nothing strikes it again and it
 ## misses the Boss: its flight run on, tick by tick, on a scratch copy, by the
 ## very rules of _step_bundle (_fly, the fuse, landing, resting, the rim).
@@ -266,6 +281,8 @@ func predict(b: Firecracker, arena_radius: float) -> void:
 		c.state_time += Rules.DT
 		t += Rules.DT
 		_fly(c)
+		if k == 0:
+			b.land_vel = c.vel  # what its velocity will be next tick if nothing touches it
 		if c.pos.y <= 0.0 and Vector2(c.pos.x, c.pos.z).length() > arena_radius:
 			b.land = c.pos
 			b.land_in = -1.0
@@ -326,7 +343,7 @@ func _mark_curtain(sim: RoundSim) -> void:
 	if not standing.is_empty():
 		var f := standing[mini(int(pick * standing.size()), standing.size() - 1)]
 		curtain_o = clampf(Vector2(f.pos.x, f.pos.z).dot(curtain_n), -omax, omax)
-	curtain_dir = -signf(curtain_o) if absf(curtain_o) > 0.3 else side
+	curtain_dir = -signf(curtain_o) if absf(curtain_o) > Rules.PUPPET_CURTAIN_MID else side
 	curtain_warn = Rules.PUPPET_CURTAIN_WARN
 	var every := Rules.PUPPET_CURTAIN_RAGE_EVERY if boss_raging else Rules.PUPPET_CURTAIN_EVERY
 	curtain_at = clock + Rules.PUPPET_CURTAIN_WARN + Rules.PUPPET_CURTAIN_SWEEP \
@@ -364,11 +381,16 @@ func _sweep_curtain(sim: RoundSim) -> void:
 		if off < lo - r or off > hi + r or not in_curtain_lane(p, r):
 			continue
 		curtain_shoved.append(id)
+		var way := push
+		var radial := p.normalized() if p.length() > 0.01 else Vector2.ZERO
+		if way.dot(radial) > 0.0:
+			way -= radial * way.dot(radial)  # never outward: only along the rim
 		var speed := Rules.PUPPET_CURTAIN_SPEED * f.wobble(Rules.SHOCK_LOW_BALANCE_BONUS) \
 			* sim.twists.knock_mult() / f.stat("weight")
-		speed = minf(speed, Rules.KNOCKBACK_SPEED_MAX)
+		speed = minf(speed, Rules.KNOCKBACK_SPEED_MAX) * way.length()
+		way = way.normalized() if way.length() > 0.001 else Vector2.ZERO
 		f.drain_balance(Rules.PUPPET_CURTAIN_DRAIN * (Rules.SIG_ARMOR_DRAIN_MULT if f.is_armored() else 1.0))
-		f.launch(Vector3(push.x * speed, speed * Rules.PUPPET_CURTAIN_LIFT, push.y * speed))
+		f.launch(Vector3(way.x * speed, speed * Rules.PUPPET_CURTAIN_LIFT, way.y * speed))
 		sim.events.append({"t": "curtain_shove", "id": id, "x": f.pos.x, "z": f.pos.z})
 
 
@@ -387,9 +409,9 @@ func bot_avoid(pos: Vector3) -> Vector2:
 	if (curtain_warn > 0.0 or curtain_sweep > 0.0) \
 			and in_curtain_lane(p, Rules.PUPPET_BOT_CURTAIN_MARGIN):
 		var off := p.dot(curtain_n) - curtain_o
-		var out := signf(off) if absf(off) > 0.05 else -curtain_dir
+		var out := signf(off) if not is_zero_approx(off) else -curtain_dir
 		var reach := Rules.PUPPET_CURTAIN_HALF_WIDTH + Rules.PUPPET_BOT_CURTAIN_MARGIN
-		away += curtain_n * out * (1.0 - absf(off) / reach + 0.3) * Rules.PUPPET_BOT_CURTAIN_AVOID
+		away += curtain_n * out * maxf(1.0 - absf(off) / reach, Rules.PUPPET_BOT_CURTAIN_MIN) * Rules.PUPPET_BOT_CURTAIN_AVOID
 	for b: Firecracker in bundles:
 		if not b.lit:
 			continue

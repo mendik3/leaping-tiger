@@ -1250,6 +1250,10 @@ const PUPPET_CURTAIN_LIFT := 0.25
 const PUPPET_CURTAIN_DRAIN := 8.0
 const PUPPET_CURTAIN_OFFSET_MAX := 8.0
 const PUPPET_CURTAIN_RIM_INSET := 1.5
+## A line within PUPPET_CURTAIN_MID m of the centre sweeps whichever way the
+## RNG picks. Its shove never carries a fighter outward: near the rim only the
+## part of it along the rim is kept.
+const PUPPET_CURTAIN_MID := 0.3
 ## When: rarely before the Boss's Rage (the first not before
 ## PUPPET_CURTAIN_FIRST s into the fight, then every PUPPET_CURTAIN_EVERY.x..y
 ## s), often in it (PUPPET_CURTAIN_RAGE_FIRST s after the Rage starts, then
@@ -1265,6 +1269,9 @@ const PUPPET_CURTAIN_SEED_MIX := 0x5A17
 ## (m) past its edge.
 const PUPPET_BOT_CURTAIN_AVOID := 2.0
 const PUPPET_BOT_CURTAIN_MARGIN := 0.8
+## ...at least PUPPET_BOT_CURTAIN_MIN of PUPPET_BOT_CURTAIN_AVOID however
+## near the lane's edge (a bot on its line steps out behind the curtain).
+const PUPPET_BOT_CURTAIN_MIN := 0.3
 
 # The Giant Boar (scripts/shared/bosses/boar.gd). Its loop: pick a target
 # (the seeded RNG in the simulation), turn and wind up (the lane it will
