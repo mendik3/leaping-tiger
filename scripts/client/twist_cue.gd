@@ -6,15 +6,18 @@ extends Control
 ##   coconuts  a wooden sign that shakes, coconuts bouncing round it; 椰子
 ##   firecrackers  a string of red crackers behind the title, a fuse spark racing
 ##             along it and popping them one by one; red-gold lettering; 鞭炮
+##   quake     stone-grey letters that shudder, cracks running out; 地震
 ##   gong      a bronze gong with ripples behind red lettering; 怒
 ## Call play(kind, title).
 
 const LIFE := 2.2
-const GLYPHS := {"peach": "仙桃", "coconuts": "椰子", "firecrackers": "鞭炮", "gong": "怒"}
+const GLYPHS := {"peach": "仙桃", "coconuts": "椰子", "firecrackers": "鞭炮", "quake": "地震", "gong": "怒"}
 
 var _t: float = LIFE
 var _kind: String = ""
 var _title: String = ""
+var _rng := RandomNumberGenerator.new()
+var _cracks: Array[PackedVector2Array] = []
 
 
 func _ready() -> void:
@@ -26,6 +29,17 @@ func play(kind: String, title: String) -> void:
 	_kind = kind
 	_title = title
 	_t = 0.0
+	_rng.randomize()
+	_cracks.clear()
+	for i in 9:
+		var line := PackedVector2Array([Vector2.ZERO])
+		var ang := TAU * i / 9.0 + _rng.randf_range(-0.25, 0.25)
+		var p := Vector2.ZERO
+		for k in 5:
+			ang += _rng.randf_range(-0.45, 0.45)
+			p += Vector2(cos(ang), sin(ang) * 0.45) * _rng.randf_range(40.0, 90.0)
+			line.append(p)
+		_cracks.append(line)
 	queue_redraw()
 
 
@@ -51,6 +65,8 @@ func _draw() -> void:
 			_draw_coconuts(c, unit, fade)
 		"firecrackers":
 			_draw_firecrackers(c, unit, fade)
+		"quake":
+			_draw_quake(c, unit, fade)
 		"gong":
 			_draw_gong(c, unit, fade)
 	_draw_title(c, unit, scale_in, fade)
@@ -70,6 +86,11 @@ func _draw_title(c: Vector2, unit: float, s: float, fade: float) -> void:
 			fill = Color("fff1d0")
 			edge = Color("4a2a12")
 			jolt = Vector2(sin(_t * 40.0), 0.0) * 4.0 * maxf(0.0, 1.0 - _t)
+		"quake":
+			fill = Color("d9d2c4")
+			edge = Color("2b2620")
+			var shake := maxf(0.0, 1.2 - _t)
+			jolt = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 9.0 * shake
 		"firecrackers":
 			fill = Color("ffd24a").lerp(Color("fff3c4"), 0.5 + 0.5 * sin(_t * 14.0))
 			edge = Color("7a0d0d")
@@ -169,6 +190,22 @@ func _draw_coconuts(c: Vector2, unit: float, fade: float) -> void:
 		for e in 3:
 			draw_circle(at + Vector2(cos(e * 2.1) * cr * 0.35, sin(e * 2.1) * cr * 0.35 + cr * 0.2), cr * 0.09,
 				Color("2a160a", fade))
+
+
+func _draw_quake(c: Vector2, unit: float, fade: float) -> void:
+	var grow := clampf(_t / 0.4, 0.0, 1.0)
+	for line in _cracks:
+		var pts := PackedVector2Array()
+		var n := maxi(2, int(line.size() * grow))
+		for k in n:
+			pts.append(c + line[k] * (unit / 720.0))
+		draw_polyline(pts, Color("1a1612", 0.85 * fade), 5.0, true)
+		draw_polyline(pts, Color("c9bba3", 0.5 * fade), 1.5, true)
+	# Dust puffs kicked up along the bottom.
+	for i in 8:
+		var x := c.x + (i - 3.5) * unit * 0.09
+		var rise := _t * unit * 0.05
+		draw_circle(Vector2(x, c.y + unit * 0.11 - rise), unit * (0.025 + 0.02 * _t), Color(0.75, 0.7, 0.6, 0.35 * fade))
 
 
 ## The cue's own firecracker string: when its spark is lit (s), and the time

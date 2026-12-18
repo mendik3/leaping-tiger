@@ -41,6 +41,16 @@ var _nian_anim: AnimationPlayer
 var _nian_tail: Node3D
 var _nian_tried := false            ## loaded on the first Firecracker String
 var _fc_time := 0.0                 ## the synced twist time last seen
+## Earthquake: cracks in the floor, each a list of segment boxes, laid out
+## afresh for every quake (look only, so the client's own randomness).
+var arena_radius: float = Rules.ARENA_RADIUS  ## set by the client with each Round's arena
+var _cracks: Array = []
+var _crack_mat: StandardMaterial3D
+var _crack_glow: StandardMaterial3D
+var _quake_seen: float = INF
+var _look_rng := RandomNumberGenerator.new()
+const QUAKE_CRACKS := 9
+const QUAKE_CRACK_SEGMENTS := 6
 var _fc_seen_at := 0.0              ## _clock when it was seen, to draw between ticks
 
 
@@ -237,11 +247,92 @@ func update_twist(tw: Twists) -> void:
 		(_shadows[i].material_override as StandardMaterial3D).albedo_color.a = lerpf(0.15, 0.6, near)
 		_coconuts[i].position = at + Vector3(0, 0.35 + COCONUT_DROP_HEIGHT * (t / 0.5) * (t / 0.5), 0)
 		_coconuts[i].rotation.x = t * 12.0
+	_update_quake(tw)
 	_peach.visible = tw.kind == "peach"
 	if _peach.visible:
 		_peach.position = Vector3(tw.peach.x, 0.6 + 0.15 * sin(_clock * 4.0), tw.peach.y)
 		_peach.rotation.y = _clock * 2.0
 	_update_firecrackers(tw)
+
+
+## Dust thrown up at a Fighter's feet as the Earthquake jolts it along dir.
+func dust(at: Vector3, dir: Vector2) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = maxi(1, int(14 * GameSettings.particle_density()))
+	p.lifetime = 0.6
+	p.direction = Vector3(-dir.x, 0.8, -dir.y)  # kicked up behind it as it lurches
+	p.spread = 35.0
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 3.5
+	p.gravity = Vector3(0, -3, 0)
+	p.damping_min = 2.0
+	p.damping_max = 3.0
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 2.2
+	var puff := SphereMesh.new()
+	puff.radius = 0.12
+	puff.height = 0.24
+	puff.radial_segments = 6
+	puff.rings = 3
+	puff.material = _unshaded(Color(0.78, 0.7, 0.56, 0.6))
+	p.mesh = puff
+	p.position = Vector3(at.x, 0.1, at.z)
+	add_child(p)
+	p.emitting = true
+	_live.append({"node": p, "age": 0.0, "life": 1.0, "kind": "sparks"})
+
+
+## Earthquake: cracks race out across the floor during the rumble, glowing
+## hot while the ground jolts, and go when it stops.
+func _update_quake(tw: Twists) -> void:
+	var on := tw.kind == "quake"
+	if on and tw.quake_time < _quake_seen:
+		_lay_cracks()
+	_quake_seen = tw.quake_time if on else INF
+	if _crack_mat == null:
+		return
+	var grow := clampf(tw.quake_time / Rules.QUAKE_WARN, 0.0, 1.0) if on else 0.0
+	_crack_glow.albedo_color.a = 0.35 + 0.5 * tw.quake_strength()
+	for crack: Array in _cracks:
+		for k in crack.size():
+			var seg := crack[k] as MeshInstance3D
+			seg.visible = on and k < ceili(grow * crack.size())
+
+
+func _lay_cracks() -> void:
+	if _crack_mat == null:
+		_crack_mat = _unshaded(Color(0.12, 0.08, 0.05, 0.9))
+		_crack_glow = _unshaded(Color(1.0, 0.55, 0.2, 0.5), true)
+		for i in QUAKE_CRACKS:
+			var crack: Array = []
+			for k in QUAKE_CRACK_SEGMENTS:
+				var seg := _flat_box(_crack_mat)
+				var glow := MeshInstance3D.new()
+				var gbox := BoxMesh.new()
+				gbox.size = Vector3(1.0, 0.01, 0.35)
+				glow.mesh = gbox
+				glow.material_override = _crack_glow
+				glow.position.y = 0.004
+				seg.add_child(glow)
+				crack.append(seg)
+			_cracks.append(crack)
+	_look_rng.randomize()
+	for crack: Array in _cracks:
+		var ang := _look_rng.randf() * TAU
+		var p := Vector2.from_angle(_look_rng.randf() * TAU) * sqrt(_look_rng.randf()) * arena_radius * 0.75
+		for seg: MeshInstance3D in crack:
+			ang += _look_rng.randf_range(-0.6, 0.6)
+			var length := _look_rng.randf_range(0.5, 1.0)
+			var q := p + Vector2.from_angle(ang) * length
+			if q.length() > arena_radius - 0.2:
+				q = p  # stays on the stage
+			var mid := (p + q) * 0.5
+			seg.position = Vector3(mid.x, 0.015, mid.y)
+			seg.rotation = Vector3(0.0, -ang, 0.0)
+			seg.scale = Vector3(maxf(0.05, p.distance_to(q)), 1.0, 0.1)
+			p = q
 
 
 ## A cracker on the Firecracker String pops at `at` (on the ground).

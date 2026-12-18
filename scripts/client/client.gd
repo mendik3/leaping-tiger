@@ -124,6 +124,7 @@ var _shake: float = 0.0
 var _hitstop: float = 0.0       ## seconds the other fighters freeze after a parry
 var _flash: float = 0.0         ## screen flash strength (parry)
 var _fov_kick: float = 0.0      ## camera punch-in strength (parry)
+var _rumble: float = 0.0        ## low steady shake (an earthquake building)
 var _twist_title: String = ""
 var _twists := Twists.new()     ## synced from snapshots, for drawing
 var _parry_miss_played: bool = false
@@ -160,6 +161,8 @@ var _shots_taken: int = 0
 ## --screenshot: frames saved of awakened props (leapingtiger_wake_N.png), and when the next is due.
 var _wake_shots: int = 0
 var _wake_shot_at: float = -1.0
+## How far (m) the drawn stage lurches with each Earthquake jolt (look only).
+const QUAKE_LURCH := 0.18
 ## --screenshot: shots this many seconds into each Twist (its Telegraph, mid-run, the pops).
 const TWIST_SHOT_TIMES: Array[float] = [0.6, 1.9, 3.4]
 var _twist_shot_from: float = -1.0
@@ -965,7 +968,7 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			var k := String(ev["k"])
 			_twist_title = String(Rules.TWISTS.get(k, {}).get("title", k)).to_upper() + "!"
 			_twist_cue.play(k, _twist_title)  # its own look replaces the plain banner
-			_sfx.play("twist_" + k if _sfx.has("twist_" + k) else "twist")
+			_sfx.play("twist_" + k if _sfx.has("twist_" + k) else ("ground_quake" if k == "quake" else "twist"))
 			if opts.has("screenshot") and _twist_shots == 0:
 				_twist_shot_from = _match_time
 		"twist_fx":
@@ -1423,6 +1426,15 @@ func _twist_fx(ev: Dictionary) -> void:
 			_fx.cracker_pop(at)
 			_sfx.play("firecracker_light", -3.0, _rng.randf_range(0.9, 1.2))
 			_shake = maxf(_shake, 0.08)
+		"jolt":
+			# The Earthquake's ground lurches a new way: a thud, a kick of the
+			# camera, dust thrown up under everyone standing on it.
+			_sfx.play("impact_thud", -4.0, _rng.randf_range(0.55, 0.7))
+			_shake = maxf(_shake, 0.3)
+			for id in _views:
+				var v := _views[id] as Node3D
+				if v.visible and v.position.y < 0.3:
+					_fx.dust(v.position, Vector2.from_angle(float(ev["a"])))
 		"nian_bump":
 			var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
 			_fx.ring(at, Color(1.0, 0.35, 0.2, 0.85), 1.6, 0.3)
@@ -1701,6 +1713,7 @@ func _process(delta: float) -> void:
 
 	var radius := lerpf(float(a["r"]), float(b["r"]), t)
 	_arena.scale = Vector3(radius, 1.0, radius)
+	_fx.arena_radius = radius
 	if _arena_view != null:
 		_arena_view.update_view(_hazard, lerpf(float(a["ft"]), float(b["ft"]), t), radius, delta)
 		_shake = maxf(_shake, _arena_view.take_shake())
@@ -1808,7 +1821,14 @@ func _process(delta: float) -> void:
 	_maybe_screenshot()
 	_shake = maxf(0.0, _shake - delta)
 	_fx.update_twist(_twists)
-	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * _shake * 0.6 \
+	# An earthquake rumbles before it strikes, then the stage itself lurches
+	# with each jolt (look only: the jolt's shove is in the simulation).
+	_rumble = 0.12 if _twists.kind == "quake" else 0.0
+	var lurch := Vector2.from_angle(_twists.quake_dir) * QUAKE_LURCH * _twists.quake_strength()
+	_arena.position = Vector3(lurch.x, 0.0, lurch.y)
+	if _arena_view != null:
+		_arena_view.position = _arena.position
+	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * maxf(_shake, _rumble) * 0.6 \
 		* GameSettings.current().shake()
 	# The camera eases in to frame the Round's winner while it dances, and back out.
 	var dancing := _victory_id != -1 and _views.has(_victory_id)

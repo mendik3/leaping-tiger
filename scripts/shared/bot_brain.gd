@@ -382,7 +382,7 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 				targets.append({"pos": c["pos"], "state": Fighter.State.NORMAL})
 			continue
 		targets.append({"pos": o.pos, "state": o.state})
-	_twist_away = sim.twists.bot_avoid(Vector2(me.pos.x, me.pos.z)) if sim.twists.enabled else Vector2.ZERO
+	_twist_away = sim.twists.bot_avoid(Vector2(me.pos.x, me.pos.z), sim.arena_radius) if sim.twists.enabled else Vector2.ZERO
 	think(me, targets, sim.arena_radius, f, sim.hazard)
 	return f
 

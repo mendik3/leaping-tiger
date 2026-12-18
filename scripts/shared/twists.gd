@@ -29,6 +29,11 @@ var fc_time: float = 0.0
 var popped: int = 0
 var bumped: Array[int] = []        ## fighters the Nian has already bumped (this run)
 var runs_left: int = 0             ## Firecracker String: runs still to come after this one
+## Earthquake: the running jolt's heading (rad), the seeded offset of how its
+## direction varies across the stage, and seconds into the twist.
+var quake_dir: float = 0.0
+var quake_wave: float = 0.0
+var quake_time: float = 0.0
 
 var _rng := RandomNumberGenerator.new()
 var _last: String = ""
@@ -57,6 +62,8 @@ func round_step(sim: RoundSim) -> void:
 			_coconuts(sim)
 		"firecrackers":
 			_firecrackers(sim)
+		"quake":
+			_quake(sim)
 		"peach":
 			_peach(sim)
 	# Sudden death ends a twist early: the round's finale belongs to the arena.
@@ -93,6 +100,10 @@ func begin(sim: RoundSim, k: String) -> void:
 				drops.append([spot.x, spot.y, Rules.COCONUT_WARN + i * Rules.COCONUT_SPACING])
 		"peach":
 			peach = _random_spot(sim.arena_radius * Rules.PEACH_SPAWN_FRAC)
+		"quake":
+			quake_time = 0.0
+			quake_dir = _rng.randf() * TAU
+			quake_wave = _rng.randf() * TAU
 		"firecrackers":
 			runs_left = Rules.FC_RUNS - 1
 			_random_lane(sim, false)
@@ -151,6 +162,50 @@ func _coconuts(sim: RoundSim) -> void:
 			var dir := away if not away.is_zero_approx() else Vector2.from_angle(_rng.randf() * TAU)
 			if f.apply_hit(dir, Rules.COCONUT_CHARGE, 1.0, 1.0, 1.0, false, sim.arena_radius):
 				sim.events.append({"t": "hit", "by": 0, "to": f.id, "c": Rules.COCONUT_CHARGE, "twist": true})
+
+
+# --- Earthquake -------------------------------------------------------------
+
+## Whether the ground is jolting yet (the rumble before it is only a warning).
+func quake_shaking() -> bool:
+	return kind == "quake" and quake_time >= Rules.QUAKE_WARN
+
+
+## How far (0..1) the running jolt is through its back-and-forth swing: 0 at
+## its start and end, 1 at its peak.
+func quake_strength() -> float:
+	if not quake_shaking():
+		return 0.0
+	var into := fmod(quake_time - Rules.QUAKE_WARN, Rules.QUAKE_JOLT_EVERY) / Rules.QUAKE_JOLT_EVERY
+	return sin(PI * into)
+
+
+## The shove (m/s, x and z) the jolting ground gives a Fighter standing at p.
+func quake_push(p: Vector2) -> Vector2:
+	var k := quake_strength()
+	if k <= 0.0:
+		return Vector2.ZERO
+	var w := Rules.QUAKE_WAVE
+	var turn := Rules.QUAKE_SPREAD * sin(p.x * w + quake_wave) * cos(p.y * w - quake_wave)
+	return Vector2.from_angle(quake_dir + turn) * Rules.QUAKE_SPEED * k
+
+
+func _quake(sim: RoundSim) -> void:
+	var before := quake_time
+	quake_time += Rules.DT
+	if quake_time < Rules.QUAKE_WARN:
+		return
+	# A new jolt: the ground heads back the other way, turned at random.
+	var jolt := floori((quake_time - Rules.QUAKE_WARN) / Rules.QUAKE_JOLT_EVERY)
+	if before < Rules.QUAKE_WARN or jolt != floori((before - Rules.QUAKE_WARN) / Rules.QUAKE_JOLT_EVERY):
+		if before >= Rules.QUAKE_WARN:
+			quake_dir = wrapf(quake_dir + PI + _rng.randf_range(-Rules.QUAKE_TURN, Rules.QUAKE_TURN), 0.0, TAU)
+		sim.events.append({"t": "twist_fx", "k": "jolt", "a": quake_dir})
+	for f: Fighter in _alive(sim):
+		if f.pos.y > Rules.TWIST_GROUND_Y or f.is_untouchable() or f.is_rooted() or f.state == Fighter.State.LEDGE:
+			continue
+		var push := quake_push(Vector2(f.pos.x, f.pos.z)) * Rules.DT
+		f.pos = sim.hazard.resolve_solid(f.pos + Vector3(push.x, 0.0, push.y), f.stat("radius"))
 
 
 # --- Firecracker String ---------------------------------------------------
@@ -251,8 +306,14 @@ func _pop(sim: RoundSim, i: int, side: Vector2) -> void:
 
 ## Bots: which way to step to keep out of the running twist's way at p (ZERO
 ## if it is nowhere near): the Nian's lane ahead of it, and the unpopped
-## string behind it.
-func bot_avoid(p: Vector2) -> Vector2:
+## string behind it. In an Earthquake: inward, from the outer part of the
+## stage (arena_radius), harder the nearer the edge.
+func bot_avoid(p: Vector2, arena_radius := 0.0) -> Vector2:
+	if kind == "quake":
+		var out := p.length() / maxf(arena_radius, 0.001) - Rules.QUAKE_BOT_KEEP_IN
+		if arena_radius <= 0.0 or out <= 0.0:
+			return Vector2.ZERO
+		return -p.normalized() * minf(1.0, out / (1.0 - Rules.QUAKE_BOT_KEEP_IN))
 	if kind != "firecrackers":
 		return Vector2.ZERO
 	var dir := lane_dir()
@@ -299,16 +360,18 @@ func _random_spot(max_r: float) -> Vector2:
 # --- Sync -----------------------------------------------------------------
 
 ## [kind, time_left, peach x, peach z, lane from x, z, lane to x, z,
-## firecracker time, crackers popped, then x, z, t for each coconut].
+## firecracker time, crackers popped, quake heading, wave and time, then x, z,
+## t for each coconut].
 func to_array() -> Array:
-	var a: Array = [kind, time_left, peach.x, peach.y, lane_from.x, lane_from.y, lane_to.x, lane_to.y, fc_time, popped]
+	var a: Array = [kind, time_left, peach.x, peach.y, lane_from.x, lane_from.y, lane_to.x, lane_to.y, fc_time, popped,
+		quake_dir, quake_wave, quake_time]
 	for d: Array in drops:
 		a.append_array(d)
 	return a
 
 
 func apply_array(a: Array) -> void:
-	if a.size() < 10:
+	if a.size() < 13:
 		kind = ""
 		drops.clear()
 		return
@@ -319,8 +382,11 @@ func apply_array(a: Array) -> void:
 	lane_to = Vector2(float(a[6]), float(a[7]))
 	fc_time = float(a[8])
 	popped = int(a[9])
+	quake_dir = float(a[10])
+	quake_wave = float(a[11])
+	quake_time = float(a[12])
 	drops.clear()
-	var i := 10
+	var i := 13
 	while i + 2 < a.size():
 		drops.append([float(a[i]), float(a[i + 1]), float(a[i + 2])])
 		i += 3
