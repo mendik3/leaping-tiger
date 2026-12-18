@@ -10,6 +10,7 @@ const NIAN := {"boss": ["nian"]}
 ## A NianLaoLines on its own (no strip, no sounds) on a clock the test moves.
 static func lines_at(clock: float) -> NianLaoLines:
 	LookTime.movie_clock = clock
+	NianKnockoffs.reset()
 	return NianLaoLines.new()
 
 
@@ -76,4 +77,21 @@ func test_nian_lao_lines_follow_the_nians_events() -> void:
 	t.check(not said(l).has("rage"), "after the collapse the green eye has the last word")
 	LookTime.movie_clock = -1.0
 	l.free()
+	t.done()
+
+
+func test_one_hit_counts_for_one_knock_off() -> void:
+	print("nian knock-offs: the bow and LAO-9000's line read one record; a hit counts for one Ring-out")
+	LookTime.movie_clock = 100.0
+	NianKnockoffs.reset()
+	NianKnockoffs.note({"t": "nian_hit", "id": 2})
+	LookTime.movie_clock = 101.0
+	t.check(NianKnockoffs.by_nian(2) and NianKnockoffs.by_nian(2), "both readers of the Ring-out hear it is the Nian's")
+	LookTime.movie_clock = 102.0
+	t.check(not NianKnockoffs.by_nian(2), "a second Ring-out with no new hit is not")
+	NianKnockoffs.note({"t": "nian_hit", "id": 3})
+	LookTime.movie_clock = 102.0 + Rules.NIAN_KNOCKOFF_WINDOW + 0.5
+	t.check(not NianKnockoffs.by_nian(3), "nor one past NIAN_KNOCKOFF_WINDOW")
+	NianKnockoffs.reset()
+	LookTime.movie_clock = -1.0
 	t.done()
