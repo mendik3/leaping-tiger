@@ -281,7 +281,7 @@ const FINISH := {"skin": [0.36, 0.0, 0.35], "skin_dark": [0.4, 0.0, 0.3], "belly
 const RAGE_SKINS: Array[String] = ["skin", "skin_dark", "belly"]
 const RAGE_SKIN := Color("c01f3a")
 ## How far in over the deck from its head the STUNNED! pop-up shows (m).
-const STUNNED_POP_IN := 6.5
+const STUNNED_POP_IN := 8.0
 
 # --- Animation pass 2: flinch, the Stunned face, its arrival (look only) ---------------
 ## A strike landing on it: the body flinches on a spring (its head snaps back
