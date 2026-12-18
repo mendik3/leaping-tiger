@@ -79,7 +79,7 @@ const LAUNCH_FOR := 1.1   ## s the lift-off's whip runs down her body
 const BREATH_HZ := 0.42   ## her slow, limp breathing as a bridge
 const WAVE_GROW := 0.3    ## s a wave segment takes to swell to full
 const WAVE_UNFURL := 0.22 ## s the wave takes to unfurl along its front from her tail's side
-const WAVE_WAKE := 3.0    ## m of churned wake behind the front
+const WAVE_WAKE := 1.0    ## m of churned wake behind the front
 ## Pearl holes, drawn only, in the Sea of Clouds' own look: a dark opening
 ## onto the night sky below, cloud curls (the floor's lavender scrolls)
 ## swirling round it into the dark, and a faint jade and gold glow at its lip;
@@ -107,12 +107,14 @@ const STORM_MID := Color(0.31, 0.31, 0.5)
 const STORM_TOP := Color(0.47, 0.46, 0.64)
 const STORM_SPRAY := Color(0.5, 0.5, 0.7, 0.85)  ## the spray and foam it throws
 const STORM_BOLT := Color(0.85, 0.75, 1.0, 0.95)
-const BILLOW_BACK: Array[float] = [0.25, 0.75, 1.3, 1.9]   ## m behind the front, per row (foot first)
+## Kept slim, close to the sim's band (DRAGON_WAVE_HALF either side of the
+## front), so it reads as a line a Dodge carries you through.
+const BILLOW_BACK: Array[float] = [-0.05, 0.15, 0.35, 0.55]   ## m behind the front, per row (foot first)
 const BILLOW_RAD: Array[float] = [0.62, 0.7, 0.66, 0.5]     ## radius, per row
 const BILLOW_HGT: Array[float] = [0.32, 0.72, 1.12, 1.4]    ## height, per row (for a 1.4 m wall)
-const BILLOW_STEP := 0.62  ## m between billows along the front
-const BILLOW_R := 0.62     ## m: a front billow's radius
-const WAVE_TALL := 1.55    ## m: the wall's crest height, full grown
+const BILLOW_STEP := 0.42  ## m between billows along the front
+const BILLOW_R := 0.36     ## m: a front billow's radius
+const WAVE_TALL := 0.85    ## m: the wall's crest height, full grown
 const DASH_COL := Color(0.78, 0.04, 0.22)
 const BOLT_COL := Color(0.72, 0.05, 0.55)
 const BOLT_BACK_COL := Color(0.0, 0.55, 0.4)
@@ -1671,8 +1673,8 @@ func _draw_waves(wf: PackedFloat32Array, delta: float) -> void:
 			var g := clampf((age - absf(angle_difference(tip_a, am)) / span * WAVE_UNFURL) / WAVE_GROW, 0.0, 1.0)
 			# Its shadow on the floor ahead: dark right at the front, fading out.
 			var sh := 0.18 + 0.32 * g
-			var q0 := c + Vector2.from_angle(a0) * (r + 1.1)
-			var q1 := c + Vector2.from_angle(a1) * (r + 1.1)
+			var q0 := c + Vector2.from_angle(a0) * (r + 0.35)
+			var q1 := c + Vector2.from_angle(a1) * (r + 0.35)
 			var dark := Color(WAVE_FOOT, sh)
 			var clear := Color(WAVE_FOOT, 0.0)
 			var w0 := Vector3(p0.x, 0.045, p0.y)
@@ -1709,12 +1711,12 @@ func _draw_waves(wf: PackedFloat32Array, delta: float) -> void:
 			# Lightning now and then, flickering through the crest.
 			var flick := fmod(sin(seed_k * 12.9898 + floorf(_time * 7.0) * 78.233) * 43758.5453, 1.0)
 			if absf(flick) > 0.93 and pop > 0.6:
-				var top := Vector3(c.x, 0.0, c.y) + out3 * (r - 1.2) + Vector3(0, WAVE_TALL * 1.15, 0)
+				var top := Vector3(c.x, 0.0, c.y) + out3 * (r - 0.5) + Vector3(0, WAVE_TALL * 1.15, 0)
 				_fx.arc(top, top - out3 * 0.4 + side3 * 0.5 - Vector3(0, WAVE_TALL * 0.8, 0), STORM_BOLT, 0.09, 5, 0.25, k + i * 100)
 				_fx.halo(top - Vector3(0, 0.4, 0), 1.6, Color(STORM_BOLT, 0.5))
 			# Storm spray thrown off the crest, left behind as it rolls on.
 			if _puff_rng.randf() < delta * 2.0 * pop:
-				var top := Vector3(c.x, 0.0, c.y) + out3 * (r - 0.6) + Vector3(0, WAVE_TALL, 0)
+				var top := Vector3(c.x, 0.0, c.y) + out3 * (r - 0.3) + Vector3(0, WAVE_TALL, 0)
 				_spawn_puff(top + side3 * _puff_rng.randf_range(-0.5, 0.5), out3 * _puff_rng.randf_range(2.0, 4.5) + Vector3(0, _puff_rng.randf_range(0.8, 1.8), 0),
 					_puff_rng.randf_range(0.3, 0.5), 0.55, STORM_SPRAY)
 
