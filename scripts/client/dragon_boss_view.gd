@@ -496,6 +496,7 @@ const BOLT_RELEASE := 0.45
 const FINISH_CLIPS := ["Bolt", "Laugh", "Sulk", "Rage", "Intro"]
 const SLAM_HEAD := 0.12   ## s: crashing, her head onto the sim's place...
 const SLAM_TAIL := 0.45   ## ...and her tail onto the bridge
+const LEAD_DASH := 0.6    ## s: the same before a Streak, her whole length straightening onto the lane
 const LEAD := 0.25         ## s: before a dive or Streak she travels onto the sim's lane start
 ## Her flinch when struck: a damped spring on her head (yaw, pitch, roll) and
 ## a jolt back along her neck. Underdamped, so a big hit shakes her head.
@@ -919,7 +920,8 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	if pact == DragonBoss.Act.DIVE_WINDUP or pact == DragonBoss.Act.DASH_WINDUP:
 		var lane: PackedFloat32Array = ps[19]
 		var alen := float(ps[10])
-		var lw := smoothstep(alen - LEAD - Rules.DT, alen - Rules.DT, pact_time)
+		var lead := LEAD_DASH if pact == DragonBoss.Act.DASH_WINDUP else LEAD
+		var lw := smoothstep(alen - minf(lead, 0.8 * alen) - Rules.DT, alen - Rules.DT, pact_time)
 		var ld := Vector2(lane[2] - lane[0], lane[3] - lane[1])
 		if lw > 0.0 and ld.length() > 0.01:
 			ld = ld.normalized()
@@ -932,11 +934,13 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 					pts[i] = pts[i].lerp(straight, lw)
 	_pdelta = pdelta
 	_moves.glide(head, face, pts, pdelta)
-	if pact == DragonBoss.Act.CRASH and _slam_act != DragonBoss.Act.CRASH:
+	# (Keyed on the newer snapshot: the snap starts as soon as it is drawn toward.)
+	var slam_act := int(pb[5])
+	if slam_act == DragonBoss.Act.CRASH and _slam_act != DragonBoss.Act.CRASH:
 		# The sim lays her straight as a bridge the tick she crashes: her body
 		# slams down onto it head to tail instead.
 		_moves.slam(SLAM_HEAD, SLAM_TAIL)  # (this frame's pose already carries the snap)
-	_slam_act = pact
+	_slam_act = slam_act
 	head = _moves.head
 	face = _moves.face
 	_intro_pitch = 0.0

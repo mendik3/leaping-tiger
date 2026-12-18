@@ -14,7 +14,10 @@ extends RefCounted
 
 const JUMP_SPEED := 40.0   ## m/s: faster than any of her moves (the Streak is 26): a snap, glided
 const PEARL_JUMP := 70.0   ## m/s: the same for the Pearl (a struck Pearl flies fast)
-const JUMP_TURN := 9.0     ## rad/s her heading can turn before the rest is glided
+const JUMP_TURN := 7.0     ## rad/s her heading turns at most
+const TURN_RATE := 14.0    ## /s her heading eases onto the sim's
+const SLAM_CATCH := 0.08  ## s after a slam starts that further snaps join it
+const RETURN_SPEED := 32.0  ## m/s at most the glided difference closes at
 const JUMP_RATE := 11.0    ## /s the glided difference eases away
 
 ## Her entrance, s into the countdown (Rules.COUNTDOWN is 3 s; on a first
@@ -44,7 +47,6 @@ var _off_head := Vector3.ZERO
 var _raw_pts: Array[Vector3] = []
 var _off_pts: Array[Vector3] = []
 var _raw_yaw := INF
-var _off_yaw := 0.0
 var _raw_pearl := Vector3.INF
 var _off_pearl := Vector3.ZERO
 ## A slam (slam()): the snap the glide had absorbed, eased out on its own
@@ -58,7 +60,8 @@ var _slam_for := Vector2.ZERO   ## s the head's and the tail's share take
 ## The difference a move faster than max_step makes, added to off (which
 ## first eases toward zero by k): off keeps the drawn place continuous.
 static func _absorb(raw: Vector3, last: Vector3, off: Vector3, max_step: float, k: float) -> Vector3:
-	off *= k
+	# (Eased away, but never faster than RETURN_SPEED: a big snap travels, it doesn't whip.)
+	off -= (off * (1.0 - k)).limit_length(RETURN_SPEED * max_step / JUMP_SPEED)
 	if last.x != INF:
 		var d := raw - last
 		off -= d - d.limit_length(max_step)
@@ -80,18 +83,26 @@ func glide(h: Vector3, f: Vector2, pts: Array[Vector3], delta: float) -> void:
 		for i in pts.size():
 			_off_pts[i] = _absorb(pts[i], _raw_pts[i], _off_pts[i], step, k)
 			_raw_pts[i] = pts[i]
+		# Her heading follows the sim's eased (fast when far off, settling when
+		# near) and never faster than JUMP_TURN: no snapped turns.
 		var yaw := f.angle()
-		_off_yaw *= k
-		if _raw_yaw != INF:
+		if _raw_yaw == INF or f.length_squared() < 0.0001:
+			_raw_yaw = yaw
+		else:
 			var dy := wrapf(yaw - _raw_yaw, -PI, PI)
-			_off_yaw -= dy - clampf(dy, -JUMP_TURN * delta, JUMP_TURN * delta)
-		_off_yaw = wrapf(_off_yaw, -PI, PI)
-		_raw_yaw = yaw
+			_raw_yaw = wrapf(_raw_yaw + clampf(dy * (1.0 - exp(-TURN_RATE * delta)), -JUMP_TURN * delta, JUMP_TURN * delta), -PI, PI)
 	head = h + _off_head
-	face = Vector2.from_angle(f.angle() + _off_yaw) if f.length_squared() > 0.0001 else f
+	face = Vector2.from_angle(_raw_yaw) if f.length_squared() > 0.0001 and _raw_yaw != INF else f
 	for i in mini(pts.size(), _off_pts.size()):
 		pts[i] += _off_pts[i]
 	if _slam_t >= 0.0:
+		if _slam_t < SLAM_CATCH:
+			# The rest of the snap still coming in (between two snapshots) joins the slam.
+			_slam_head += _off_head
+			_off_head = Vector3.ZERO
+			for i in mini(_slam_pts.size(), _off_pts.size()):
+				_slam_pts[i] += _off_pts[i]
+				_off_pts[i] = Vector3.ZERO
 		_slam_t += delta
 		var n := maxi(1, _slam_pts.size())
 		head += _slam_head * (1.0 - _ease_out(_slam_t / _slam_for.x))
@@ -133,7 +144,6 @@ func reset() -> void:
 	_raw_pts.clear()
 	_raw_yaw = INF
 	_off_head = Vector3.ZERO
-	_off_yaw = 0.0
 
 
 # --- Her entrance ------------------------------------------------------------------
