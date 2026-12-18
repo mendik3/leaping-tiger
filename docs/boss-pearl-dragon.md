@@ -71,19 +71,23 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 | `dragon_tail_sweep.wav` | `dragon_tail_sweep` | A long whoosh |
 | `dragon_laugh.wav` | `dragon_laugh` | A playful, echoing chime-cascade "laugh" (not voice) |
 | `dragon_pearl_glitch.wav` | `dragon_pearl_glitch` | A tiny digital stutter (the AI hint, quiet) |
-| `dragon_imp_windup.wav` | `dragon_imp_windup` | A Thunder imp's crackle building (not made yet: the client plays an older sound) |
-| `dragon_imp_orb.wav` | `dragon_imp_orb` | A small zappy orb throw (not made yet) |
-| `dragon_imp_knocked.wav` | `dragon_imp_knocked` | A squeaky poof as an imp is knocked off (not made yet) |
-| `dragon_imp_return.wav` | `dragon_imp_return` | A tiny thunder pop as one comes back (not made yet) |
-| `dragon_wave.wav` | `dragon_wave` | A deep rolling rumble of cloud, like surf (not made yet: the client plays an older sound) |
-| `dragon_lock.wav` | `dragon_lock` | A rising, narrowing whine as she marks a fighter (not made yet) |
-| `dragon_dash_windup.wav` | `dragon_dash_windup` | A short taut hum as each lane shows (not made yet) |
-| `dragon_dash.wav` | `dragon_dash` | A fast tearing whoosh, louder than the dive (not made yet) |
+| `dragon_imp_windup.wav` | `dragon_imp_windup` | A Thunder imp's crackle building |
+| `dragon_imp_orb.wav` | `dragon_imp_orb` | A small zappy orb throw |
+| `dragon_imp_knocked.wav` | `dragon_imp_knocked` | A squeaky poof as an imp is knocked off |
+| `dragon_imp_return.wav` | `dragon_imp_return` | A tiny thunder pop as one comes back |
+| `dragon_wave.wav` | `dragon_wave` | A deep rolling rumble of cloud, like surf |
+| `dragon_lock.wav` | `dragon_lock` | A rising, narrowing whine as she marks a fighter |
+| `dragon_dash_windup.wav` | `dragon_dash_windup` | A short taut hum as each lane shows |
+| `dragon_dash.wav` | `dragon_dash` | A fast tearing whoosh, louder than the dive |
+| `dragon_rage.wav` | `dragon_rage` | A thunder crack, a dragon-dance drum and a furious brassy roar (played, not voiced) |
+| `dragon_intro.wav` | (her entrance, no event) | A deep, long roar over a gong and thunder, then a bright pearl chime |
+| `dragon_pearl_sunk.wav` | `dragon_pearl_sunk` | A hollow "plok" down the hole and a rising run of pearl pings |
+| `dragon_pearl_rejected.wav` | `dragon_pearl_rejected` | A "plok" in, then a cartoon "ptoo!" spit and a springy boing as it pops back out |
 | `dragon_defeated.wav` | `dragon_defeated` | A soft, falling wind chime, dissolving |
 
 Timing of the cued events (as built, `Rules.DRAGON_*`): `dragon_dive_windup` starts the dive's Telegraph (1.5 s; 1.15 s in her Rage and 0.9 s before a Rage's second dive; the event carries it as `w`, and the client starts the sound `1.5 - w` s in so its bloom lands as the dive starts); `dragon_dive` is the dive itself starting; `dragon_liftoff` starts the lift-off Telegraph (1.5 s before she rises); `dragon_tail_sweep` is the sweep itself starting, after its Telegraph; `dragon_bolt` fires the bolts; `dragon_pearl_hit` also plays when she grabs the Pearl and when a strike shakes it out of her claw.
 
-Events with no sound file of their own (the client uses older sounds or none): `dragon_pearl_sunk` (the Pearl drops into Pearl hole `k` at `x`, `z`), `dragon_hit` (her dive, tail, bolt or fire on a fighter, `w` saying which, `smash` if a Smash), `dragon_rage`, `dragon_grab` (she takes the Pearl; `lost`: caught below the edge), `dragon_rise` (the bridge is gone), `dragon_bolt_back` (Parried or Batted back), `dragon_tail_windup`, `dragon_puff_windup`, `dragon_puff`, `dragon_imp_orb_back` (an imp's orb Parried or Batted home). `dragon_hit`'s `w` is `imp_orb` for a Thunder imp's orb. `dragon_imp_windup` carries its Telegraph as `w` (1 s, 0.75 s in her Rage) and `to`, the fighter it will throw at. `dragon_wave` is the Cloud wave setting off as the sweep ends (`n` waves, from `x`, `z` along `dx`, `dz` at `speed`); `dragon_lock` is the Streak's mark (`to`, its Telegraph `w`, `n` passes); `dragon_dash_windup` each pass's lane showing (`w`); `dragon_dash` each pass running. `dragon_hit`'s `w` is `wave` or `dash` for those.
+Events with no sound file of their own (the client uses older sounds or none): `dragon_hit` (her dive, tail, bolt or fire on a fighter, `w` saying which, `smash` if a Smash), `dragon_grab` (she takes the Pearl; `lost`: caught below the edge), `dragon_rise` (the bridge is gone), `dragon_bolt_back` (Parried or Batted back), `dragon_tail_windup`, `dragon_puff_windup`, `dragon_puff`, `dragon_imp_orb_back` (an imp's orb Parried or Batted home). `dragon_pearl_sunk` is the Pearl dropping into Pearl hole `k` at `x`, `z`. `dragon_hit`'s `w` is `imp_orb` for a Thunder imp's orb. `dragon_imp_windup` carries its Telegraph as `w` (1 s, 0.75 s in her Rage) and `to`, the fighter it will throw at. `dragon_wave` is the Cloud wave setting off as the sweep ends (`n` waves, from `x`, `z` along `dx`, `dz` at `speed`); `dragon_lock` is the Streak's mark (`to`, its Telegraph `w`, `n` passes); `dragon_dash_windup` each pass's lane showing (`w`); `dragon_dash` each pass running. `dragon_hit`'s `w` is `wave` or `dash` for those.
 
 ## Music (`music-composer`)
 
