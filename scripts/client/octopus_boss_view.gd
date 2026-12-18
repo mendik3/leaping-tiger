@@ -213,6 +213,19 @@ void fragment() {
 	ALBEDO = mix(vec3(0.0, 0.08, 0.03), glyph.rgb * bright * 1.4, g);
 }
 """
+## Props from assets/bosses/octopus_props/: the coil round a held fighter
+## (nodes coil, stub: 1 m along -Z; clip Squeeze) and its chip-shot putter
+## (origin the grip's top, shaft down, face -Z; clip Putt, its impact PUTT_IMPACT s in).
+const WRAP_GLB := "res://assets/bosses/octopus_props/grab_wrap.glb"
+const PUTTER_GLB := "res://assets/bosses/octopus_props/putter.glb"
+## The coil is built round the heaviest Fighters; this fits most of them.
+const WRAP_SCALE := 0.85
+## How high its stub leaves the rail (m), where the tentacle comes over it.
+const WRAP_RAIL_Y := 1.0
+const PUTT_IMPACT := 0.71
+## The putter stands this far behind its ball (m), and stays this long after the stroke (s).
+const PUTTER_BACK := 0.35
+const PUTTER_LINGER := 0.7
 ## An ink puddle's quad is this much wider than its radius (room for its lobes and soaked rim).
 const PUDDLE_PAD := 1.35
 ## Ink: near-black purple, mirror-glossy, a thin-film rainbow sheen swirling
@@ -268,6 +281,10 @@ var _glitch := 0.0                     ## seconds left of the green eye flicker
 var _sink := 0.0                       ## how far it has slid back into the sea (Defeated)
 var _rage_glow := 0.0
 var _wave_slide := 0.0  ## the wave warning's chevrons, 0..1 of their slide seaward
+var _wrap: Node3D = null            ## the coil round a held fighter (WRAP_GLB)
+var _wrap_stub: Node3D = null
+var _wrap_anim: AnimationPlayer = null
+var _putter_scene: PackedScene = null
 var _puddles: Array[MeshInstance3D] = []  ## one per ink puddle (_puddle)
 var _puddle_mat: ShaderMaterial
 var _matrix_t := -1.0  ## seconds into its defeat (-1: not defeated)
@@ -326,6 +343,7 @@ func _build() -> void:
 	_rng.seed = 808
 	_body = Node3D.new()
 	add_child(_body)
+	_load_props()
 	_flash_mat = StandardMaterial3D.new()
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -682,6 +700,94 @@ func _deck_y(p: Vector2) -> float:
 ## inward as far as its head flops in the sim (less the Stunned clip's own
 ## loll). Its spare clubs show while its bag holds them; its left iris glows
 ## green a moment in its Rage.
+## The grab's coil and the chip shots' putter, when their models are there
+## (else the Telegraph lines alone show them).
+func _load_props() -> void:
+	if ResourceLoader.exists(WRAP_GLB):
+		var ps := load(WRAP_GLB) as PackedScene
+		if ps != null:
+			_wrap = ps.instantiate() as Node3D
+			_wrap.top_level = true
+			_wrap.visible = false
+			add_child(_wrap)
+			_wrap_stub = _wrap.find_child("stub", true, false) as Node3D
+			_wrap_anim = _wrap.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if _wrap_anim != null and _wrap_anim.has_animation("Squeeze"):
+				_wrap_anim.get_animation("Squeeze").loop_mode = Animation.LOOP_LINEAR
+	if ResourceLoader.exists(PUTTER_GLB):
+		_putter_scene = load(PUTTER_GLB) as PackedScene
+
+
+## The coil squeezing the held fighter at `at`, its stub reaching back over
+## the rail to the tentacle's grip spot `base`; hidden when `on` is false.
+func _place_wrap(on: bool, at: Vector2, base: Vector2) -> void:
+	if _wrap == null:
+		return
+	if not on:
+		if _wrap.visible:
+			_wrap.visible = false
+			if _wrap_anim != null:
+				_wrap_anim.stop()
+		return
+	var to_rail := base - at
+	var face := to_rail.normalized() if to_rail.length() > 0.01 else Vector2.UP
+	if not _wrap.visible:
+		_wrap.visible = true
+		if _wrap_anim != null and _wrap_anim.has_animation("Squeeze"):
+			_wrap_anim.play("Squeeze")
+	# The coil's stub leaves on its -X side: turn it so that side faces the rail.
+	var x := Vector3(-face.x, 0.0, -face.y)
+	var turn := Basis(x, Vector3.UP, x.cross(Vector3.UP))
+	_wrap.global_transform = Transform3D(turn * Basis.from_scale(Vector3.ONE * WRAP_SCALE),
+		Vector3(at.x, _deck_y(at), at.y))
+	if _wrap_stub != null:
+		var from := _wrap_stub.global_position
+		var rail := Vector3(base.x, _deck_y(base) + WRAP_RAIL_Y, base.y)
+		var reach := rail - from
+		if reach.length() > 0.05:
+			var b := Basis.looking_at(reach.normalized(), Vector3.UP if absf(reach.normalized().y) < 0.99 else Vector3.BACK)
+			_wrap_stub.global_basis = b * Basis.from_scale(Vector3(WRAP_SCALE, WRAP_SCALE, reach.length()))
+
+
+## Chip shot c's putter: addressing its ball at `at` along `d` with little
+## waggles while it aims, then the stroke through as the ball rolls off.
+func _place_putter(c: Dictionary, st: int, at: Vector2, d: Vector2) -> void:
+	if _putter_scene == null:
+		return
+	if not c.has("putter"):
+		if st != OctopusBoss.Chip.AIM:
+			return  # joined mid-roll: no stroke to show
+		var p := _putter_scene.instantiate() as Node3D
+		p.top_level = true
+		add_child(p)
+		c["putter"] = p
+		c["putter_anim"] = p.find_child("AnimationPlayer", true, false)
+		c["putt_t"] = -1.0
+		c["putt_at"] = at
+		c["putt_d"] = d
+	var p: Node3D = c["putter"]
+	var anim := c["putter_anim"] as AnimationPlayer
+	if st == OctopusBoss.Chip.AIM:
+		c["putt_at"] = at
+		c["putt_d"] = d
+	else:
+		c["putt_t"] = maxf(float(c["putt_t"]), 0.0) + _delta
+	var t := float(c["putt_t"])
+	p.visible = t < PUTTER_LINGER
+	var ball: Vector2 = c["putt_at"]
+	var dir: Vector2 = c["putt_d"]
+	var stand := ball - dir * PUTTER_BACK
+	p.global_transform = Transform3D(Basis.looking_at(Vector3(dir.x, 0.0, dir.y)),
+		Vector3(stand.x, _deck_y(stand) + 3.0, stand.y))
+	if anim != null and anim.has_animation("Putt"):
+		if anim.current_animation != "Putt":
+			anim.play("Putt")
+		# Aiming: small waggles over the take-back; then the stroke, met at impact as the ball goes.
+		var at_s := PUTT_IMPACT * 0.25 * (1.0 - cos(_time * 5.0)) if t < 0.0 else PUTT_IMPACT + t
+		anim.seek(minf(at_s, anim.current_animation_length), true)
+		anim.pause()
+
+
 func _matrix_on(t: float) -> bool:
 	for b: Vector2 in MATRIX_BURSTS:
 		if t >= b.x and t < b.y:
@@ -1182,6 +1288,7 @@ func _draw_chips(fa: PackedFloat32Array, ch: PackedFloat32Array, t: float) -> vo
 		if st == OctopusBoss.Chip.BACK:
 			hop = BALL_HOP * absf(sin(ch[i + 6] * 6.0))
 		node.position = Vector3(at.x, _deck_y(at) + r + hop, at.y)
+		_place_putter(c, st, at, d)
 		if st != OctopusBoss.Chip.AIM:
 			# Rolling (or sent back): it spins about the axis across its way.
 			var axis := Vector3(d.y, 0.0, -d.x).normalized() * (-1.0 if st == OctopusBoss.Chip.BACK else 1.0)
@@ -1205,6 +1312,8 @@ func _draw_chips(fa: PackedFloat32Array, ch: PackedFloat32Array, t: float) -> vo
 		var c: Dictionary = _balls[serial]
 		if not bool(c["seen"]):
 			(c["node"] as Node3D).queue_free()
+			if c.has("putter"):
+				(c["putter"] as Node3D).queue_free()
 			_balls.erase(serial)
 
 
@@ -1257,6 +1366,9 @@ func _draw_goalies(s: Array) -> void:
 func _draw_grab(s: Array, act: int, act_time: float) -> void:
 	var g: PackedFloat32Array = s[34]
 	var k := int(g[0])
+	var held := k >= 0 and act == OctopusBoss.Act.GRAB
+	if not held:
+		_place_wrap(false, Vector2.ZERO, Vector2.ZERO)
 	if k < 0:
 		return
 	var at := Vector2(g[2], g[3])
@@ -1272,7 +1384,9 @@ func _draw_grab(s: Array, act: int, act_time: float) -> void:
 	elif act == OctopusBoss.Act.GRAB:
 		var tents: PackedFloat32Array = s[18]
 		var b := Vector2(tents[k * 7], tents[k * 7 + 1])
-		_edge_strip(b, at, 0.25, Color(GRAB_COL, 0.8), 0.08)
+		_place_wrap(true, at, b)
+		if _wrap == null:
+			_edge_strip(b, at, 0.25, Color(GRAB_COL, 0.8), 0.08)
 		_annulus(at, 0.9, 0.18 + OUTLINE_PAD * 2.0, OUTLINE, 0.085)
 		_annulus(at, 0.9, 0.18, Color(GRAB_COL, 0.8 + 0.2 * sin(_time * 10.0)), 0.09)
 
