@@ -58,7 +58,8 @@ static func swing(s: RoundSim, who: int, dir: Vector2, hold: int) -> Array:
 	return out
 
 
-## Crashes it on a Pearl lying near the main floor's rim: the events.
+## Crashes it on a Pearl sunk in Pearl hole 1 (at 90 degrees, 0, 13.5 on the
+## full floor): the events.
 static func crash(s: RoundSim) -> Array:
 	var d := dr(s)
 	lay_pearl(d, Vector2(0, 13.5), true)
@@ -80,7 +81,7 @@ func test_dragon_rush_starts_from_the_room() -> void:
 	t.check(s.hazard is CloudSea and is_equal_approx(s.arena_radius, 16.0),
 		"over the Sea of Clouds (radius %.1f)" % s.arena_radius)
 	var snap := m.snapshot(1)
-	t.check((snap["boss"] as Array).size() == 35, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
+	t.check((snap["boss"] as Array).size() == 36, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
 	var d := dr(s)
 	t.check(d.alt >= Rules.DRAGON_FLY_ALT - 0.01 and d.pearl.pos.y == 0.0 and not d.held,
 		"it circles high, its Pearl lying on the floor")
@@ -157,14 +158,101 @@ func test_a_drained_fighter_is_smashed_by_the_dive() -> void:
 	t.done()
 
 
-func test_near_the_edge_it_crashes_into_a_bridge() -> void:
-	print("dragon: a Pearl near the edge: it overshoots, crashes, and its body lies across the void as floor")
+func test_pearl_holes_lie_near_the_rim_and_follow_it_in() -> void:
+	print("dragon: Pearl holes, evenly spaced just inside the main floor's rim, follow the Crumbling rim in")
+	var s := dragon_sim([Vector3(0, 0, 4)])
+	var d := dr(s)
+	s.step({})
+	var n := DragonBoss.hole_count()
+	t.check(n >= 8 and n <= 12, "%d holes, all round the rim" % n)
+	var ok := true
+	for k in range(1, n + 1):
+		var h := d.hole_at(k)
+		ok = ok and absf(h.length() - (s.arena_radius - Rules.DRAGON_HOLE_IN)) < 0.01
+		var next := d.hole_at(k % n + 1)
+		ok = ok and absf(absf(h.angle_to(next)) - TAU / n) < 0.01
+	t.check(ok, "each %.1f m inside the rim, %.0f degrees apart" % [Rules.DRAGON_HOLE_IN, 360.0 / n])
+	t.check(Rules.DRAGON_HOLE_RADIUS > Rules.GONG_BALL_RADIUS and Rules.DRAGON_HOLE_RADIUS < Rules.GONG_BALL_RADIUS * 1.5,
+		"a hole is a little bigger than the Pearl")
+	t.check(is_equal_approx(DragonBoss.hole_point(1, 13.0).length(), 13.0 - Rules.DRAGON_HOLE_IN),
+		"on a crumbled floor the holes sit as far inside its new rim")
+	t.done()
+
+
+func test_a_struck_pearl_rolls_into_a_hole_and_stays() -> void:
+	print("dragon: a struck Pearl rolling slowly over a Pearl hole drops in and stays; no one can strike it there")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	s.step({})
+	var h := d.hole_at(2)
+	var from := h * 0.7
+	lay_pearl(d, from, true)
+	d.pearl_rest = 0.0
+	var v := sqrt(2.0 * Rules.DRAGON_PEARL_FRICTION * from.distance_to(h))
+	d.pearl.vel = Vector3((h - from).normalized().x * v, 0.0, (h - from).normalized().y * v)
+	var r := until(s, "dragon_pearl_sunk", 4 * Rules.TICK_RATE)
+	t.check(int(r[0]) >= 0 and d.sunk == 2, "it drops into hole 2")
+	Kit.run(s, {}, 5)
+	t.check(d.sunk == 2 and d.pearl_at().distance_to(h) < 0.01 and d.pearl.pos.y < 0.0, "it stays down in it")
+	t.check(d.ball() == null, "no strike reaches it there")
+	t.done()
+
+
+func test_a_fast_or_unstruck_pearl_does_not_sink() -> void:
+	print("dragon: a Pearl rolling too fast skips over a hole; one nobody struck never sinks")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	s.step({})
+	var h := d.hole_at(1)
+	var from := h * 0.75
+	lay_pearl(d, from, true)
+	d.pearl_rest = 0.0
+	var dir := (h - from).normalized()
+	var v := Rules.DRAGON_HOLE_CATCH_SPEED + 3.0
+	d.pearl.vel = Vector3(dir.x * v, 0.0, dir.y * v)
+	var evs := Kit.run(s, {}, Rules.TICK_RATE)
+	t.check(Kit.of(evs, "dragon_pearl_sunk").is_empty() and d.sunk == 0, "too fast: it skips over")
+	var s2 := dragon_sim([Vector3(-6, 0, 2)])
+	var d2 := dr(s2)
+	d2.act_len = 99.0
+	s2.step({})
+	lay_pearl(d2, d2.hole_at(1), false)
+	var evs2 := Kit.run(s2, {}, 10)
+	t.check(Kit.of(evs2, "dragon_pearl_sunk").is_empty() and d2.sunk == 0, "unstruck: it lies over the hole")
+	t.done()
+
+
+func test_a_hole_lip_draws_a_struck_pearl_in() -> void:
+	print("dragon: a struck Pearl stopping near a hole's lip creeps in")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	d.since_move = -99.0
+	s.step({})
+	var h := d.hole_at(3)
+	lay_pearl(d, h + (h.normalized().orthogonal() * (Rules.DRAGON_HOLE_PULL_R - 0.3)), true)
+	d.pearl_rest = 0.0
+	var r := until(s, "dragon_pearl_sunk", 2 * Rules.TICK_RATE)
+	t.check(int(r[0]) >= 0 and d.sunk == 3, "it is drawn into hole 3 (%.2f s)" % ((int(r[0]) + 1) * Rules.DT))
+	t.check(Kit.of(r[1], "dragon_dive_windup").is_empty(), "before she could dive at it in the open")
+	t.done()
+
+
+func test_a_sunk_pearl_makes_her_crash_into_a_bridge() -> void:
+	print("dragon: she dives for a sunk Pearl, misses, crashes past the rim, and her body lies across the void as floor")
 	var s := dragon_sim([Vector3(-6, 0, 2)])
 	var d := dr(s)
 	d.act_len = 99.0
 	var evs := crash(s)
+	var sunk := Kit.of(evs, "dragon_pearl_sunk")
 	var w := Kit.of(evs, "dragon_dive_windup")
-	t.check(not w.is_empty() and bool((w[0] as Dictionary)["crash"]), "its Telegraph says it will crash")
+	t.check(not sunk.is_empty() and not w.is_empty() and bool((w[0] as Dictionary)["crash"]),
+		"it sinks, then her Telegraph says she will crash")
+	t.check(evs.find(sunk[0]) < evs.find(w[0]) and evs.find(w[0]) < evs.find(Kit.of(evs, "dragon_crash")[0]),
+		"sunk, Telegraph, crash, in that order")
+	t.check(Kit.of(evs, "dragon_grab").is_empty(), "she misses the Pearl")
 	t.check(not Kit.of(evs, "dragon_crash").is_empty() and d.lying and d.is_stunned(), "it crashes, Stunned")
 	var sea := s.hazard as CloudSea
 	t.check(sea.bridge.size() == Rules.DRAGON_SEGMENTS + 1 and sea.bridge[sea.bridge.size() - 1] == d.head,
@@ -175,7 +263,24 @@ func test_near_the_edge_it_crashes_into_a_bridge() -> void:
 	t.check(mid.length() > s.arena_radius and sea.on_floor(mid, s.arena_radius), "out over the void its body is floor")
 	t.check(sea.cloud_under(beside) != 0 and not (sea.cloud_under(beside) < 0 and sea.on_floor(beside, s.arena_radius)),
 		"beside it is not")
-	t.check(not d.armed and d.pearl.vel.length() > 1.0, "the Pearl is knocked loose, back inward")
+	t.check(d.sunk == 0 and not d.armed and d.pearl.vel.length() > 1.0 and d.pearl.vel.z < 0.0,
+		"the Pearl pops out of its hole, rolling back inward")
+	Kit.run(s, {}, 2 * Rules.TICK_RATE)
+	t.check(d.sunk == 0 and d.ball() != null and d.pearl_at().length() < s.arena_radius - 1.0,
+		"and lies free on the floor to golf again")
+	t.done()
+
+
+func test_an_open_pearl_by_the_rim_is_grabbed() -> void:
+	print("dragon: a struck Pearl by the rim but not in a hole: she grabs it, no crash")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	d.since_move = -99.0
+	s.step({})
+	lay_pearl(d, Vector2.from_angle(deg_to_rad(36.0)) * 14.5, true)
+	var evs := Kit.run(s, {}, 4 * Rules.TICK_RATE)
+	t.check(Kit.of(evs, "dragon_crash").is_empty() and d.held, "she takes it")
 	t.done()
 
 
@@ -502,7 +607,7 @@ func test_the_team_loses_when_the_pool_is_spent() -> void:
 
 
 func test_bots_golf_the_pearl_and_strike_the_head() -> void:
-	print("dragon bots: they golf the Pearl to the edge, hit its head on the bridge and get off at lift-off")
+	print("dragon bots: they golf the Pearl into its holes, hit its head on the bridge and get off at lift-off")
 	var m := MatchSim.new()
 	var entries: Array = []
 	for k in 4:
@@ -513,6 +618,7 @@ func test_bots_golf_the_pearl_and_strike_the_head() -> void:
 		brains[k + 1] = BotBrain.new(900 + k)
 	var golfed := 0
 	var crashes := 0
+	var sunk := 0
 	var head_hits := 0
 	var rides := 0
 	var riders := 0
@@ -528,6 +634,8 @@ func test_bots_golf_the_pearl_and_strike_the_head() -> void:
 					golfed += 1
 				"dragon_crash":
 					crashes += 1
+				"dragon_pearl_sunk":
+					sunk += 1
 				"boss_hit":
 					if bool(e["stun"]) and float(e["dmg"]) > 5.0:
 						head_hits += 1
@@ -540,7 +648,8 @@ func test_bots_golf_the_pearl_and_strike_the_head() -> void:
 							riders += 1
 		if d == null or m.finished:
 			break
-	t.check(golfed >= 5 and crashes >= 3, "they golf it (%d strikes) into crashes (%d)" % [golfed, crashes])
+	t.check(golfed >= 5 and sunk >= 3 and crashes >= 3, "they golf it (%d strikes) into holes (%d) and crashes (%d)" % [
+		golfed, sunk, crashes])
 	t.check(head_hits >= 10, "and strike its head while it lies there (%d)" % head_hits)
 	t.check(rides > 0 and riders <= rides / 2, "few are left on it as it rises (%d in %d lift-offs)" % [riders, rides])
 	t.done()

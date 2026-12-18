@@ -206,7 +206,7 @@ const GONG_LOB_LIFT := 11.5
 const GONG_BODY_BLOCK_HEIGHT := 1.6
 const GONG_BODY_BLOCK_KEEP := 0.3
 ## Bending shots: hit while walking across your aim and the ball curves toward
-## your run: sideways acceleration GONG_CURVE m/s² at a full-speed run square to
+## your run: sideways acceleration GONG_CURVE m/sֲ² at a full-speed run square to
 ## the aim, fading out over GONG_CURVE_TIME s.
 const GONG_CURVE := 9.0
 const GONG_CURVE_TIME := 1.1
@@ -593,7 +593,7 @@ const ZEN_STONE_KICK_MULT := 1.0
 ## Ground deceleration (m/s^2); sand multiplies it by ZEN_STONE_SAND_MULT.
 const ZEN_STONE_FRICTION := 3.0
 const ZEN_STONE_SAND_MULT := 2.5
-## Awakened (dashed through): the stone glows jade with 武 and rolls at the
+## Awakened (dashed through): the stone glows jade with ז­¦ and rolls at the
 ## dasher's nearest opponent, turning toward them at most ZEN_STONE_WAKE_TURN
 ## rad/s (a sidestep beats it), ignoring sand, for ZEN_STONE_WAKE_TIME seconds
 ## or until it bowls an opponent over (ZEN_STONE_WAKE_KNOCK m/s knockback for
@@ -776,7 +776,7 @@ const HS_BUCKET_FRICTION := 7.0
 const HS_BUCKET_POP := 13.0
 ## Awakened: a dashed-through bucket hops up (HS_BUCKET_WAKE_UP m/s) and
 ## steers in the air onto the dasher's nearest opponent's head. It lands
-## upside down (福, luck has arrived) on whoever of the dasher's opponents it
+## upside down (ח¦, luck has arrived) on whoever of the dasher's opponents it
 ## comes down on (a dodge rolls clear, a parry sends it back for the
 ## parrier): they are knocked dizzy (an HS_BUCKET_WAKE_DAZE m/s hop straight
 ## up), lose HS_BUCKET_WAKE_DRAIN balance, and scalding water keeps dripping
@@ -889,7 +889,7 @@ const RAFT_CRATE_WEIGHT := 0.6
 const RAFT_CRATE_FRICTION := 8.0
 ## Crates slide downhill at this share of a fighter's drift.
 const RAFT_CRATE_DRIFT := 1.0
-## Awakened: a dashed-through crate becomes a jade-glowing battering ram (力) that
+## Awakened: a dashed-through crate becomes a jade-glowing battering ram (ו›) that
 ## slides hard at the dasher's nearest opponent, steering only a little, for
 ## RAFT_CRATE_WAKE_TIME seconds or until it rams an opponent.
 const RAFT_CRATE_WAKE_SPEED := 10.0
@@ -1697,10 +1697,10 @@ const OCTOPUS_TAUNTS := {
 ## narrow bridge, so a bigger team deals less than its share more there.
 ## Health follows the team still fighting: when a fighter is out for good (no
 ## Stock left, the pool spent) its share comes off, her health keeping the
-## same share of the smaller whole. Bot bench (48 runs each): 2 bots win
-## about 50% in about 3.8 min, 4 bots about 52% in about 4.4 min.
-const DRAGON_HEALTH := 600.0
-const DRAGON_HEALTH_PER_FIGHTER := 270.0
+## same share of the smaller whole. Bot bench with ten Pearl holes (8 runs
+## each): 2 bots win about 50% and 4 bots about 62%, wins in about 3.8 min.
+const DRAGON_HEALTH := 780.0
+const DRAGON_HEALTH_PER_FIGHTER := 275.0
 ## Below this share of its health, its Rage (glossary).
 const DRAGON_RAGE_AT := 0.3
 ## The Crumbling rim: the main floor's radius at each step of its health is
@@ -1727,9 +1727,8 @@ const DRAGON_PEARL_UNHITTABLE_Y := -1.0
 const DRAGON_LIFT_AHEAD := 6.0
 ## Winding up a dive it flies at this share of DRAGON_FLY_ALT.
 const DRAGON_WINDUP_ALT := 0.6
-## A crash kicks the Pearl out of a lane this much (m) wider than the lane's
-## half-width, with this much lift (share of DRAGON_CRASH_PEARL_KICK).
-const DRAGON_CRASH_KICK_MARGIN := 1.0
+## The Pearl popping out of its hole has this much lift (share of
+## DRAGON_CRASH_PEARL_KICK).
 const DRAGON_CRASH_KICK_LIFT := 0.4
 ## Lifting off as its bridge, it takes this many times DRAGON_LIFT_TIME.
 const DRAGON_RISE_SLOW := 1.5
@@ -1767,7 +1766,7 @@ const DRAGON_FIRST_REST := 2.0
 
 ## The Pearl (glossary): a GongBall the Boss owns, struck like Gong Golf's
 ## ball. It starts at DRAGON_PEARL_START and rolls to a stop at
-## DRAGON_PEARL_FRICTION m/s²; slower than DRAGON_PEARL_REST_SPEED it lies at
+## DRAGON_PEARL_FRICTION m/sֲ²; slower than DRAGON_PEARL_REST_SPEED it lies at
 ## rest. Off every cloud it falls, and DRAGON_PEARL_LOST_Y m down the dragon
 ## catches it.
 const DRAGON_PEARL_START := Vector2(0.0, 2.0)
@@ -1797,18 +1796,35 @@ const DRAGON_DIVE_KNOCK := 16.0
 const DRAGON_DIVE_DRAIN := 35.0
 const DRAGON_DIVE_LIFT := 0.35
 const DRAGON_DIVE_SIDE := 0.8
-## A Pearl within DRAGON_EDGE_NEAR m of the edge of the floor it lies on (the
-## main floor or a drifting cloud): it overshoots and crashes, its head
-## DRAGON_CRASH_OVERSHOOT m past the Pearl, or on a drifting cloud ahead (one
-## within DRAGON_BRIDGE_AIM rad of straight out, its centre at most
-## DRAGON_BRIDGE_REACH m away). In the open it runs DRAGON_GRAB_RUN_OUT m past
-## and climbs away with it.
-const DRAGON_EDGE_NEAR := 3.5
+## Pearl holes: DRAGON_HOLE_COUNT evenly round the main floor, the first at
+## DRAGON_HOLE_FIRST_DEG (deg, as the drifting clouds' "deg"), each DRAGON_HOLE_IN m inside its rim (they follow the
+## Crumbling rim in), DRAGON_HOLE_RADIUS m round (about 1.2 times the Pearl).
+## A Pearl a fighter struck, rolling on the floor slower than
+## DRAGON_HOLE_CATCH_SPEED m/s with its centre over a hole, drops in and stays
+## (faster it skips over). Within DRAGON_HOLE_PULL_R m of a hole's centre the
+## lip draws a struck Pearl in at DRAGON_HOLE_PULL m/sֲ² (more than its
+## friction, so one that stops there creeps in). DRAGON_HOLE_DIVE_DELAY s
+## after it sinks she dives for it, misses (it is sunk) and overshoots out
+## past the rim: her head DRAGON_CRASH_OVERSHOOT m past the hole, or on a
+## drifting cloud ahead (one within DRAGON_BRIDGE_AIM rad of straight out, its
+## centre at most DRAGON_BRIDGE_REACH m away). Her crash pops the Pearl out,
+## rolling inward at DRAGON_CRASH_PEARL_KICK m/s. In the open she runs
+## DRAGON_GRAB_RUN_OUT m past the Pearl and climbs away with it.
+const DRAGON_HOLE_COUNT := 10
+const DRAGON_HOLE_FIRST_DEG := 90.0
+const DRAGON_HOLE_IN := 2.5
+const DRAGON_HOLE_RADIUS := 0.8
+const DRAGON_HOLE_CATCH_SPEED := 8.0
+const DRAGON_HOLE_PULL_R := 1.4
+const DRAGON_HOLE_PULL := 9.0
+const DRAGON_HOLE_DIVE_DELAY := 0.6
+## A sunk Pearl lies this far (m) down in its hole (its top still showing).
+const DRAGON_HOLE_SINK_Y := -0.6
 const DRAGON_CRASH_OVERSHOOT := 7.0
 const DRAGON_BRIDGE_AIM := 0.8
 const DRAGON_BRIDGE_REACH := 11.0
 const DRAGON_GRAB_RUN_OUT := 3.0
-## A crash knocks the Pearl loose, rolling back inward at this speed.
+## A crash pops the Pearl out of its hole, rolling back inward at this speed.
 const DRAGON_CRASH_PEARL_KICK := 6.0
 ## The opening: CRASH for DRAGON_CRASH_TIME, Stunned for DRAGON_STUN_TIME (its
 ## Rage: DRAGON_RAGE_STUN_TIME), then the lift-off's Telegraph (its body
@@ -1995,11 +2011,10 @@ const DRAGON_RAGE_LAUGH_CHANCE := 0.2
 const DRAGON_GLITCH_EVERY := 25.0
 const DRAGON_RAGE_GLITCH_EVERY := 7.0
 const DRAGON_GLITCH_TIME := 0.6
-## Bots against it: they golf the Pearl to stop DRAGON_BOT_EDGE_IN m inside an
-## edge (the swing's charge from its roll), go for the claw, Parry bolts
+## Bots against it: they golf the Pearl into the Pearl hole nearest it (the
+## swing's charge from its roll), go for the claw, Parry bolts
 ## DRAGON_BOT_PARRY_AT s before they land (with DRAGON_BOT_PARRY_CHANCE, else
 ## they Dodge), and step off the body as soon as its lift-off shows.
-const DRAGON_BOT_EDGE_IN := 1.8
 const DRAGON_BOT_PARRY_AT := 0.15
 const DRAGON_BOT_PARRY_CHANCE := 0.6
 ## They keep this far (m) clear of a dive's lane, and Dodge one coming

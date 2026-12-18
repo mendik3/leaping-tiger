@@ -4,7 +4,8 @@ extends BossView
 ## the sim's path (flying, or lying across the void as a bridge with a flat,
 ## lit back that reads as walkable), its head with whiskers and mane, the
 ## Pearl (with LAO-9000's green glitch now and then), its Pearl bolts, and on
-## the floor its Telegraphs: the dive's glowing landing lane, the tail's arc,
+## the floor its Pearl holes (cups with pennants) and its Telegraphs: the
+## dive's glowing landing lane, the tail's arc,
 ## the cloud it means to puff, the lift-off ripple running tail to head, and
 ## its Rage's fire clouds. Her Thunder imps ride the drifting clouds: little
 ## puffy cloud sprites made here from primitives (no model), jade, white and
@@ -48,9 +49,21 @@ const LIE_RATE := 7.0     ## /s: easing into and out of lying as a bridge, and o
 const GUST_COL := Color(0.97, 0.98, 1.0)  ## the tail sweep's wind and cloud
 const GUST_OUT := 0.55   ## s the gust's wake lingers after the sweep
 const PUFF_MAX := 40
-const ZONE_COL := Color(1.0, 0.55, 0.15, 0.34)
-const ZONE_LINE := Color(1.0, 0.42, 0.1, 0.9)
-const ZONE_HOT := Color(1.0, 0.25, 0.15, 0.85)
+## Pearl holes, drawn only, in the Sea of Clouds' own look: a dark opening
+## onto the night sky below, cloud curls (the floor's lavender scrolls)
+## swirling round it into the dark, and a faint jade and gold glow at its lip;
+## a jade ring where its lip draws a struck Pearl in. The one holding the
+## Pearl glows pearl-pink, its curls spinning faster.
+const HOLE_SKY := Color(0.07, 0.06, 0.2, 0.97)
+const HOLE_DEEP := Color(0.01, 0.01, 0.06, 1.0)
+const HOLE_STAR := Color(0.85, 0.85, 1.0, 0.8)
+const HOLE_CURL := Color(0.56, 0.5, 0.78, 0.95)
+const HOLE_CURL_DARK := Color(0.33, 0.28, 0.58, 0.95)
+const HOLE_JADE := Color(0.2, 0.75, 0.5, 0.55)
+const HOLE_GOLD := Color(0.95, 0.75, 0.3, 0.7)
+const HOLE_PULL_COL := Color(0.2, 0.7, 0.48, 0.35)
+const HOLE_SUNK_COL := Color(1.0, 0.6, 0.85, 0.9)
+const HOLE_ARMS := 4       ## cloud curls swirling round each hole
 const PUFF_COL := Color(0.75, 0.9, 1.0, 0.8)
 ## Placeholders for the modeler to redo, dark and saturated against the white
 ## cloud: the Cloud wave's wall (storm indigo, a violet crest), the Lock-on
@@ -301,7 +314,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_ground.clear_surfaces()
 	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_tri([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO], Color(0, 0, 0, 0))  # never an empty surface
-	_draw_crash_zone(s)
+	_draw_holes(s)
 	_draw_bridge(s, pts, head, act, act_time)
 	_glow_back(s, act, act_time)
 	_draw_lane(s, act, act_time)
@@ -612,36 +625,64 @@ func _whip_pose(head: Vector3, whip: Vector4) -> Array[Vector3]:
 	return out
 
 
-## The crash zone: while the Pearl is loose, a glowing band DRAGON_EDGE_NEAR
-## wide inside every edge (the main floor's Crumbling rim and each drifting
-## cloud's). A Pearl at rest in it makes her overshoot and crash; once the
-## Pearl is in it, a red ring round it says so. Drawn only, from the
-## snapshot and the client's hazard.
-func _draw_crash_zone(s: Array) -> void:
-	var p := Vector2(float(s[13]), float(s[15]))
-	if bool(s[12]) or bool(s[28]) or float(s[14]) < -0.5 or int(s[5]) == DragonBoss.Act.DEFEATED:
+## The Pearl holes (DragonBoss.hole_point on the sim's rim, s[11]), each a
+## little cloud vortex: the sky-dark opening with a star or two, curls of
+## cloud spiralling in round it, a jade and gold glow at its lip, and the
+## ring where its lip draws a struck Pearl in (brighter while one is loose and
+## struck). The hole holding the Pearl glows pearl-pink and spins faster.
+func _draw_holes(s: Array) -> void:
+	var rim := float(s[11])
+	if rim <= 1.0 or int(s[5]) == DragonBoss.Act.DEFEATED:
 		return
-	var sea := hazard as CloudSea
-	var near := Rules.DRAGON_EDGE_NEAR
-	var pulse := 0.75 + 0.25 * sin(_time * 4.0)
-	var col := Color(ZONE_COL, ZONE_COL.a * pulse)
-	_edge_band(Vector2.ZERO, floor_radius, near, col, 72)
-	var gap := floor_radius - p.length()
-	if sea != null:
-		for i in range(1, CloudSea.drifting_cloud_count() + 1):
-			_edge_band(sea.cloud_center(i), sea.cloud_radius(i), near, col, 32)
-		if gap < 0.0:
-			var under := sea.cloud_under(p)
-			gap = sea.cloud_radius(under) - p.distance_to(sea.cloud_center(under)) if under >= 1 else INF
-	if gap < near:
-		_ring(p, 1.1, 0.18, Color(ZONE_HOT, ZONE_HOT.a * pulse), 0.07, 20)
+	var sunk := int(s[35]) if s.size() >= 36 else 0
+	var armed := not bool(s[12]) and sunk == 0 and bool(s[29])
+	var pulse := 0.5 + 0.5 * sin(_time * 4.0)
+	var r := Rules.DRAGON_HOLE_RADIUS
+	for k in range(1, DragonBoss.hole_count() + 1):
+		var c := DragonBoss.hole_point(k, rim)
+		var here := sunk == k
+		if armed:
+			_ring(c, Rules.DRAGON_HOLE_PULL_R, 0.07, Color(HOLE_PULL_COL, HOLE_PULL_COL.a * (0.6 + 0.4 * pulse)), 0.045, 36)
+		# The glow at its lip, under the curls.
+		_ring(c, r + 0.55, 0.3, Color(HOLE_JADE, HOLE_JADE.a * (0.7 + 0.3 * pulse)), 0.048, 28)
+		_ring(c, r + 0.12, 0.08, HOLE_GOLD, 0.052, 28)
+		# The opening onto the sky below.
+		_disc(c, r, HOLE_SKY, 0.055, 28)
+		_disc(c, r * 0.55, HOLE_DEEP, 0.058, 20)
+		for i in 2:
+			var a := _time * 0.3 + float(k) * 2.1 + PI * float(i)
+			_disc(c + Vector2.from_angle(a) * r * (0.35 + 0.25 * float(i)), 0.04, HOLE_STAR, 0.06, 5)
+		# Cloud curls spiralling in, turning slowly (fast round the Pearl).
+		var spin := _time * (2.4 if here else 0.6) * (1.0 if k % 2 == 0 else -1.0)
+		for arm in HOLE_ARMS:
+			_hole_curl(c, r, spin + TAU * float(arm) / float(HOLE_ARMS) + float(k), k % 2 == 0)
+		if here:
+			var grow := fmod(_time * 1.3, 1.0)
+			_ring(c, r + 0.2 + grow * 1.3, 0.09, Color(HOLE_SUNK_COL, HOLE_SUNK_COL.a * (1.0 - grow)), 0.07, 32)
+			_ring(c, r + 0.12, 0.12, Color(HOLE_SUNK_COL, 0.6 + 0.4 * pulse), 0.07, 28)
 
 
-func _edge_band(c: Vector2, r: float, width: float, col: Color, steps: int) -> void:
-	var w := minf(width, r)
-	_ring(c, r - w * 0.5, w * 0.5, col, 0.05, steps)
-	if w < r:  # a crisp line where the zone starts
-		_ring(c, r - w, 0.07, Color(ZONE_LINE, ZONE_LINE.a * col.a / ZONE_COL.a), 0.055, steps)
+## One cloud curl: a tapering band spiralling from outside the lip in over
+## the edge of the opening, ending in a little curled-up tip like the floor's
+## scrolls.
+func _hole_curl(c: Vector2, r: float, start: float, ccw: bool) -> void:
+	var turn := 1.0 if ccw else -1.0
+	var steps := 9
+	var prev := Vector2.ZERO
+	for i in steps + 4:
+		var u := float(i) / float(steps)
+		var ang := start + turn * u * 2.2
+		var rad := r * (1.75 - 0.95 * minf(u, 1.0))
+		if i > steps:  # the curled tip
+			var v := float(i - steps) / 3.0
+			ang = start + turn * (2.2 + v * 2.6)
+			rad = r * 0.8 + r * 0.22 * (1.0 - v)
+		var p := c + Vector2.from_angle(ang) * rad
+		if i > 0:
+			var w := 0.17 * (1.0 - 0.6 * minf(float(i) / float(steps + 3), 1.0))
+			_strip(prev, p, w + 0.04, HOLE_CURL_DARK, 0.06)
+			_strip(prev, p, w, HOLE_CURL, 0.062)
+		prev = p
 
 
 ## The bridge's colour: warm gold, flashing red as the lift-off nears.
@@ -950,6 +991,9 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_dive":
 			_cue("dragon_dive", "intro_rush_short", -3.0, 1.0)
 			_shake = maxf(_shake, 0.1)
+		"dragon_pearl_sunk":
+			_cue("dragon_pearl_sunk", "pingpong_pok", -1.0, 0.55)
+			_puff(at, 6, 1.5)
 		"dragon_crash":
 			_cue("dragon_crash", "impact_thud", 2.0, 0.6)
 			_shake = maxf(_shake, 0.45)

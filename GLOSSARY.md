@@ -232,7 +232,7 @@ The Giant AI's body: the arc of monitors across the back of its arena, solid fro
 _Avoid_: Monitor, body (alone)
 
 **Pearl Dragon**:
-Lady Lung, a Boss: a long, vain, playful cloud dragon (jade and gold, whiskers, a flame mane) circling high over the Sea of Clouds, out of every strike's reach, chasing her Pearl. Wherever a fighter's strike leaves the Pearl she Dives at it; near an edge she Crashes into a Bridge, her opening. Holding the Pearl she fires Pearl bolts; she also sweeps her tail through a marked arc and gives Cloud puffs, and her Thunder imps throw lightning orbs from the drifting clouds. Now and then her Pearl flickers with green glyphs.
+Lady Lung, a Boss: a long, vain, playful cloud dragon (jade and gold, whiskers, a flame mane) circling high over the Sea of Clouds, out of every strike's reach, chasing her Pearl. Wherever a fighter's strike leaves the Pearl she Dives at it; at a Pearl sunk in a Pearl hole she Crashes into a Bridge, her opening. Holding the Pearl she fires Pearl bolts; she also sweeps her tail through a marked arc and gives Cloud puffs, and her Thunder imps throw lightning orbs from the drifting clouds. Now and then her Pearl flickers with green glyphs.
 _Avoid_: Serpent, wyrm (in code: `dragon`, `DragonBoss`)
 
 **Pearl**:
@@ -240,7 +240,11 @@ The Pearl Dragon's glowing orb, struck like the Gong Golf ball (Swings, projecti
 _Avoid_: Ball, orb (in UI)
 
 **Dive**:
-The Pearl Dragon's swoop at her Pearl down a straight lane, its Telegraph the lane glowing on the floor; a fighter in the lane is hit. In the open she grabs the Pearl and flies off; at a Pearl near the edge of the floor it lies on (the main floor or a drifting cloud) she overshoots and Crashes. In her Rage each landing gets two: a pass, then the real one.
+The Pearl Dragon's swoop at her Pearl down a straight lane, its Telegraph the lane glowing on the floor; a fighter in the lane is hit. In the open she grabs the Pearl and flies off; at a Pearl sunk in a Pearl hole she misses, overshoots past the rim and Crashes. In her Rage each landing gets two: a pass, then the real one.
+
+**Pearl hole**:
+One of ten round openings like golf holes, evenly all round just inside the Sea of Clouds' main floor rim (moving in with the Crumbling rim): a little cloud vortex, a bit bigger than the Pearl, curls of cloud swirling into a dark opening onto the sky. A Pearl a fighter struck, rolling slowly over one, drops in and stays; the Pearl Dragon dives for it, misses, and Crashes into a Bridge. Her crash pops the Pearl back out. Fighters walk over a hole as over the floor.
+_Avoid_: cup, pit (in UI)
 
 **Bridge**:
 The Pearl Dragon's body lying across the void after a Crash, from the floor out to her head past the rim (often onto a drifting cloud): it is floor, a narrow strip fighters run along to strike her head (in full, she is Stunned) and whiskers. Her lift-off's Telegraph (her body glows and ripples tail to head) warns that it is going; anyone still on it then falls.

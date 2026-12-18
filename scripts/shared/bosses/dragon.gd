@@ -14,10 +14,13 @@ extends Boss
 ##   Otherwise, every DRAGON_REST s, a tail sweep or a Cloud puff.
 ## - DIVE_WINDUP (the Telegraph: its landing lane glows on the floor), then
 ##   DIVE down the lane, hitting anyone in it once. In the open it grabs the
-##   Pearl and climbs away (LIFT, then HOLD). Within DRAGON_EDGE_NEAR of the
-##   edge of the floor the Pearl lies on (the main floor or a drifting cloud)
-##   it overshoots: CRASH, then STUNNED with its body lying across the void as
-##   floor (CloudSea.set_bridge) and its head at the far end, then the
+##   Pearl and climbs away (LIFT, then HOLD).
+## - Pearl holes (Rules.DRAGON_HOLE_COUNT), evenly all round just inside the
+##   main floor's rim: a struck Pearl rolling slowly over one drops in (sunk). She
+##   dives for it, misses, and overshoots out past the rim: CRASH, then
+##   STUNNED with its body lying across the void as floor
+##   (CloudSea.set_bridge) and its head at the far end, the Pearl popping out
+##   of its hole, then the
 ##   LIFTOFF_WARN Telegraph, then it rises and the bridge is gone. Its head
 ##   takes strikes in full while it lies there; its two whiskers are Parts.
 ##   In its Rage each landing gets two dives: a pass, then the real one.
@@ -89,6 +92,9 @@ var held: bool = false
 var armed: bool = false
 var pearl_rest: float = 0.0
 var pearl_idle: float = 0.0
+## The Pearl hole the Pearl lies sunk in (1..N; 0: none), and for how long.
+var sunk: int = 0
+var sunk_time: float = 0.0
 ## Strikes the claw can still take before the Pearl flies out.
 var grip: float = Rules.DRAGON_CLAW_GRIP
 ## A fighter's strike moved the Pearl since the last tick.
@@ -272,7 +278,7 @@ func floor_for_health() -> float:
 
 
 func ball() -> GongBall:
-	if held or is_defeated() or pearl.pos.y < Rules.DRAGON_PEARL_UNHITTABLE_Y:
+	if held or sunk >= 1 or is_defeated() or pearl.pos.y < Rules.DRAGON_PEARL_UNHITTABLE_Y:
 		return null
 	return pearl
 
@@ -285,7 +291,7 @@ func ball_hit_event() -> String:
 ## (CloudSea.round_step carries it; not while something holds it, pinned).
 func riders() -> Array[Fighter]:
 	var out: Array[Fighter] = []
-	if not held and not is_defeated() and not pearl.pinned:
+	if not held and sunk == 0 and not is_defeated() and not pearl.pinned:
 		out.append(pearl)
 	return out
 
@@ -333,7 +339,31 @@ func pearl_at() -> Vector2:
 
 ## Whether the Pearl lies still on a floor.
 func pearl_resting() -> bool:
-	return not held and pearl.pos.y <= 0.001 and Vector2(pearl.vel.x, pearl.vel.z).length() < Rules.DRAGON_PEARL_REST_SPEED
+	return not held and sunk == 0 and pearl.pos.y <= 0.001 and Vector2(pearl.vel.x, pearl.vel.z).length() < Rules.DRAGON_PEARL_REST_SPEED
+
+
+## Where Pearl hole k (1..N) is on a main floor of radius r.
+static func hole_point(k: int, r: float) -> Vector2:
+	var deg := Rules.DRAGON_HOLE_FIRST_DEG + 360.0 * float(k - 1) / float(Rules.DRAGON_HOLE_COUNT)
+	return Vector2.from_angle(deg_to_rad(deg)) * maxf(0.5, r - Rules.DRAGON_HOLE_IN)
+
+
+static func hole_count() -> int:
+	return Rules.DRAGON_HOLE_COUNT
+
+
+## Where Pearl hole k is now.
+func hole_at(k: int) -> Vector2:
+	return hole_point(k, rim)
+
+
+## The Pearl hole nearest p (1..N).
+func nearest_hole(p: Vector2) -> int:
+	var best := 1
+	for k in range(2, hole_count() + 1):
+		if hole_at(k).distance_to(p) < hole_at(best).distance_to(p) - 0.0001:
+			best = k
+	return best
 
 
 ## The dive's lane for the current whiskers.
@@ -504,6 +534,7 @@ func _defeat(sim: RoundSim, by: Fighter) -> void:
 	fire.clear()
 	if held:
 		held = false
+		sunk = 0
 		pearl.pos = Vector3(claw_point().x, Rules.DRAGON_CLAW_Y, claw_point().y)
 		pearl.vel = Vector3.ZERO
 	sim.events.append({"t": "dragon_defeated", "x": head.x, "z": head.y, "lying": lying})
@@ -719,6 +750,9 @@ func _circle(sim: RoundSim) -> void:
 			and not _in_play(sim).is_empty():
 		_next_move(sim)  # her move is due: the Pearl can wait
 		return
+	if sunk >= 1 and sunk_time >= Rules.DRAGON_HOLE_DIVE_DELAY - 0.0001:
+		_start_dive(sim, false)
+		return
 	if pearl_resting():
 		if armed and pearl_rest >= Rules.DRAGON_DIVE_DELAY - 0.0001:
 			_start_dive(sim, false)
@@ -802,43 +836,32 @@ func _windup_event(sim: RoundSim) -> void:
 
 
 ## Where the dive runs: through the Pearl from DRAGON_DIVE_RUN before it.
-## Near the edge of the floor it lies on, it runs straight out past that
-## edge (toward a drifting cloud ahead, if one is near) and will crash.
+## At a Pearl sunk in its hole it runs straight out through the hole past the
+## rim (toward a drifting cloud ahead, if one is near) and will crash.
 func _plan_dive(sim: RoundSim) -> void:
 	var p := pearl_at()
 	var dir := (p - head).normalized() if p.distance_to(head) > 0.5 else Vector2.from_angle(orbit + PI)
 	var crash := false
 	var cloud_at := 0
 	var end := p + dir * Rules.DRAGON_GRAB_RUN_OUT
-	if not swoop and not dive_pass:
+	if sunk >= 1:
+		p = hole_at(sunk)
+		dir = p.normalized()
+		end = p + dir * (Rules.DRAGON_CRASH_OVERSHOOT if not dive_pass else Rules.DRAGON_GRAB_RUN_OUT)
+	if sunk >= 1 and not dive_pass:
+		crash = true
 		var sea := sim.hazard as CloudSea
-		var under := 0 if p.length() <= sim.arena_radius else -1
-		if sea != null and under < 0:
-			under = sea.cloud_under(p)
-		var gap := INF
-		if under == 0:
-			gap = sim.arena_radius - p.length()
-		elif under >= 1:
-			gap = sea.cloud_radius(under) - p.distance_to(sea.cloud_center(under))
-		if gap < Rules.DRAGON_EDGE_NEAR:
-			crash = true
-			# past the edge the Pearl is near: away from the centre of the floor under it
-			var out := p - sea.cloud_center(under) if under >= 1 else p
-			dir = out.normalized() if out.length() > 0.5 else dir
-			end = p + dir * Rules.DRAGON_CRASH_OVERSHOOT
-			if sea != null:
-				var best := INF
-				for i in range(1, sea.drifting_cloud_count() + 1):
-					if i == under:
-						continue
-					var to := sea.cloud_center(i) - p
-					if to.length() > Rules.DRAGON_BRIDGE_MIN and to.length() <= Rules.DRAGON_BRIDGE_REACH \
-							and absf(dir.angle_to(to)) <= Rules.DRAGON_BRIDGE_AIM and to.length() < best:
-						best = to.length()
-						end = sea.cloud_center(i)
-						cloud_at = i
-				if best < INF:
-					dir = (end - p).normalized()
+		if sea != null:
+			var best := INF
+			for i in range(1, sea.drifting_cloud_count() + 1):
+				var to := sea.cloud_center(i) - p
+				if to.length() > Rules.DRAGON_BRIDGE_MIN and to.length() <= Rules.DRAGON_BRIDGE_REACH \
+						and absf(dir.angle_to(to)) <= Rules.DRAGON_BRIDGE_AIM and to.length() < best:
+					best = to.length()
+					end = sea.cloud_center(i)
+					cloud_at = i
+			if best < INF:
+				dir = (end - p).normalized()
 	lane_dir = dir
 	lane_from = p - dir * Rules.DRAGON_DIVE_RUN
 	lane_to = end
@@ -917,7 +940,7 @@ func _ram(sim: RoundSim, a: Vector2, b: Vector2, knock: float, drain: float, lif
 
 
 ## It overshoots and crashes: its body lies straight back along the lane as
-## floor, its head at the far end; the Pearl is knocked loose, back inward.
+## floor, its head at the far end; the Pearl pops out of its hole, inward.
 func _crash(sim: RoundSim) -> void:
 	head = lane_to
 	heading = lane_dir
@@ -934,11 +957,15 @@ func _crash(sim: RoundSim) -> void:
 			bridge_cloud = dive_cloud
 			bridge_head_off = head - sea.cloud_center(dive_cloud)
 			bridge_tail = body[body.size() - 1]
-	var p := pearl_at()
-	if pearl.pos.y > -0.5 and absf(lane_dir.cross(p - lane_from)) <= lane_half + Rules.DRAGON_CRASH_KICK_MARGIN:
+	if sunk >= 1:
+		# She missed it: it pops out of its hole, rolling back inward.
+		var p := hole_at(sunk)
 		var back := -p.normalized() if p.length() > 0.5 else -lane_dir
+		sunk = 0
+		pearl.pos = Vector3(p.x, 0.05, p.y)
 		pearl.vel = Vector3(back.x, Rules.DRAGON_CRASH_KICK_LIFT, back.y) * Rules.DRAGON_CRASH_PEARL_KICK
 		pearl.curve_time = 0.0
+		pearl_rest = 0.0
 	armed = false
 	pearl_idle = 0.0
 	_set_act(Act.CRASH, Rules.DRAGON_CRASH_TIME)
@@ -1070,6 +1097,15 @@ func _step_pearl(sim: RoundSim) -> void:
 		pearl.hit_this_tick = false
 		struck_now = false
 		return
+	if sunk >= 1:
+		var h := hole_at(sunk)
+		pearl.pos = Vector3(h.x, Rules.DRAGON_HOLE_SINK_Y, h.y)
+		pearl.vel = Vector3.ZERO
+		pearl.pinned = false
+		pearl.hit_this_tick = false
+		struck_now = false
+		sunk_time += Rules.DT
+		return
 	struck_now = pearl.hit_this_tick
 	pearl.hit_this_tick = false
 	if struck_now:
@@ -1077,6 +1113,8 @@ func _step_pearl(sim: RoundSim) -> void:
 		pearl_idle = 0.0
 	if not pearl.pinned:
 		var at := pearl_at()
+		if armed and pearl.pos.y <= 0.05:
+			_hole_pull(at)
 		var velocity := pearl.bent(Rules.DT)
 		var next := at + velocity * Rules.DT
 		if pearl.pos.y >= -0.05 and sim.hazard.on_floor(next, sim.arena_radius):
@@ -1087,6 +1125,8 @@ func _step_pearl(sim: RoundSim) -> void:
 			pearl.vel.x = velocity.x
 			pearl.vel.z = velocity.y
 	pearl.pinned = false
+	if armed and _sinks(sim):
+		return
 	if pearl_resting():
 		pearl_rest += Rules.DT
 		if not armed:
@@ -1101,6 +1141,45 @@ func _step_pearl(sim: RoundSim) -> void:
 		hold_time = 0.0
 		sim.events.append({"t": "dragon_grab", "x": pearl.pos.x, "z": pearl.pos.z, "lost": true})
 		_laugh(sim)
+
+
+## Near a Pearl hole's lip a struck Pearl rolling on the floor is drawn in.
+func _hole_pull(at: Vector2) -> void:
+	for k in range(1, hole_count() + 1):
+		var to := hole_at(k) - at
+		if to.length() < Rules.DRAGON_HOLE_PULL_R and to.length() > 0.001:
+			var dv := to.normalized() * Rules.DRAGON_HOLE_PULL * Rules.DT
+			pearl.vel.x += dv.x
+			pearl.vel.z += dv.y
+			return
+
+
+## A struck Pearl on the floor, its centre over a Pearl hole and slow enough,
+## drops in. Returns whether it sank.
+func _sinks(sim: RoundSim) -> bool:
+	if pearl.pos.y > 0.05 or Vector2(pearl.vel.x, pearl.vel.z).length() >= Rules.DRAGON_HOLE_CATCH_SPEED:
+		return false
+	var at := pearl_at()
+	for k in range(1, hole_count() + 1):
+		if hole_at(k).distance_to(at) <= Rules.DRAGON_HOLE_RADIUS:
+			sink(sim, k)
+			return true
+	return false
+
+
+## The Pearl drops into Pearl hole k and stays there.
+func sink(sim: RoundSim, k: int) -> void:
+	sunk = k
+	sunk_time = 0.0
+	armed = false
+	pearl_rest = 0.0
+	pearl_idle = 0.0
+	var h := hole_at(k)
+	pearl.pos = Vector3(h.x, Rules.DRAGON_HOLE_SINK_Y, h.y)
+	pearl.vel = Vector3.ZERO
+	pearl.curve = 0.0
+	pearl.curve_time = 0.0
+	sim.events.append({"t": "dragon_pearl_sunk", "k": k, "x": h.x, "z": h.y})
 
 
 # --- Pearl bolts ------------------------------------------------------------------
@@ -1692,7 +1771,8 @@ func _step_orbs(sim: RoundSim) -> void:
 ## Thunder imps (flat state, x, z, seconds left, per imp), 31 imp orbs (flat
 ## serial, kind, x, z, vx, vz), 32 Cloud waves (flat tail x, z, in x, z,
 ## front's distance, how far it rolls, per wave on), 33 the Streak's
-## mark (NO_TARGET: none), 34 dash passes left].
+## mark (NO_TARGET: none), 34 dash passes left, 35 the Pearl hole the Pearl
+## lies sunk in (0: none)].
 func to_snapshot() -> Array:
 	var bf := PackedFloat32Array()
 	for i in body.size():
@@ -1725,4 +1805,4 @@ func to_snapshot() -> Array:
 			float(dive_pass), float(swoop)]),
 		PackedFloat32Array([whisker_health[0] / Rules.DRAGON_WHISKER_HEALTH, whisker_health[1] / Rules.DRAGON_WHISKER_HEALTH]),
 		PackedFloat32Array([tail_c.x, tail_c.y, tail_from, tail_span, Rules.DRAGON_TAIL_REACH]),
-		ff, sf, bolt_target, glitch_left, laugh_left, puff_k, lying, armed, imf, of, wf, mark, dashes_left]
+		ff, sf, bolt_target, glitch_left, laugh_left, puff_k, lying, armed, imf, of, wf, mark, dashes_left, sunk]
