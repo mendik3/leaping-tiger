@@ -183,17 +183,26 @@ func _start_defeat(head: Vector3, pts: Array[Vector3], lying: bool) -> void:
 		if _defeat_side.z > 0.0:
 			_defeat_side = -_defeat_side
 	else:
-		# The camera eases in on the Round's winner (the fighter who struck the
-		# last blow): she coils up just behind it, where that camera looks; with
-		# no such fighter, down over the floor near where she was.
+		# The camera eases in on the Round's winner (the `win` event's fighter):
+		# she coils up just behind it, where that camera looks. Until that comes,
+		# behind whoever struck her last, else down over the floor near her.
+		_defeat_head = head
+		_won_by = -1
 		var near := Vector2(head.x, head.z).limit_length(DEFEAT_IN)
-		_defeat_c = Vector3(near.x, DEFEAT_LOW, near.y)
-		if fighters_at.has(_last_by):
-			var w := fighters_at[_last_by] as Vector3
-			var side := DEFEAT_ASIDE * (1.0 if head.x >= w.x else -1.0)
-			_defeat_c = Vector3(w.x + side, DEFEAT_LOW, w.z - DEFEAT_BEHIND)
+		_defeat_goal = Vector3(near.x, DEFEAT_LOW, near.y)
+		_defeat_aim(_last_by)
+		_defeat_c = _defeat_goal
 		face = Vector2(_defeat_c.x - head.x, _defeat_c.z - head.z)
 	_defeat_turn = face.angle() - PI * 0.5
+
+
+## Her coil's place behind fighter id (where the victory camera will look).
+func _defeat_aim(id: int) -> void:
+	if _defeat_lying or not fighters_at.has(id):
+		return
+	var w := fighters_at[id] as Vector3
+	var side := DEFEAT_ASIDE * (1.0 if _defeat_head.x >= w.x else -1.0)
+	_defeat_goal = Vector3(w.x + side, DEFEAT_LOW, w.z - DEFEAT_BEHIND)
 
 
 ## Her pose while Defeated (head in _moves.head, the points changed in place):
@@ -207,6 +216,8 @@ func _defeat_pose(head: Vector3, face: Vector2, pts: Array[Vector3]) -> Vector2:
 	var out_face := face
 	var wc := smoothstep(0.0, DEFEAT_COIL, _defeat_t)
 	if not _defeat_lying:
+		# (Eased onto a late-known winner, so the coil never jumps.)
+		_defeat_c = _defeat_c.lerp(_defeat_goal, 1.0 - exp(-6.0 * _pdelta))
 		var cp: Array[Vector3] = []
 		_moves.coil(_defeat_c, n, DEFEAT_TALL, _defeat_turn, _defeat_t, cp)
 		out_head = head.lerp(_moves.head, smoothstep(0.0, 0.75, wc))
@@ -605,6 +616,9 @@ var _defeat_c := Vector3.ZERO       ## the coil's centre
 var _defeat_turn := 0.0
 var _defeat_side := Vector3.ZERO     ## lying: the side her head swings out to
 var _slam_act := -1                 ## the act her slam last looked at
+var _defeat_goal := Vector3.ZERO      ## where the coil is easing to (behind the winner)
+var _defeat_head := Vector3.ZERO      ## her head as she was defeated
+var _won_by := -1                     ## the `win` event's fighter, once it came
 var _last_by := -1                  ## the fighter who struck her last (boss_hit), for her defeat
 var _melted := 0                    ## pieces already burst into cloud (tail first; n + 1 is the head)
 var _pearl_burst := false
@@ -928,8 +942,9 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_intro_pitch = 0.0
 	if _intro_on:
 		if pact != DragonBoss.Act.CIRCLE or pact_time > 0.0:
-			# The fight is on before she is done (a late view): swoop in now, quickly.
-			_intro_t = maxf(_intro_t, MOVES.INTRO_SWOOP) + delta * 2.0
+			# The fight is on before she is done (a late view): the rest at triple
+			# speed, or, still hidden in the sea, none of it.
+			_intro_t = _intro_t + delta * 3.0 if _intro_t >= MOVES.INTRO_RISE else MOVES.INTRO_END
 		else:
 			_intro_t += delta
 		if not MOVES.intro_on(_intro_t):
@@ -2285,8 +2300,14 @@ func _cue(sound: String, fallback: String, volume_db := 0.0, pitch := 1.0, from 
 func on_event(ev: Dictionary) -> void:
 	var at := Vector3(float(ev.get("x", 0.0)), 0.3, float(ev.get("z", 0.0)))
 	match String(ev["t"]):
+		"win":
+			if _defeat_t >= 0.0:
+				_won_by = int(ev.get("id", -1))
+				_defeat_aim(_won_by)
 		"boss_hit":
 			_last_by = int(ev.get("by", -1))
+			if _defeat_t >= 0.0 and _won_by < 0:
+				_defeat_aim(_last_by)  # (the killing blow's event comes after her defeat's)
 			_flash = 1.0 if bool(ev.get("stun", false)) else 0.35
 			var hp := _head.global_position + Vector3(0, 0.6, 0) if _head != null else at
 			if bool(ev.get("stun", false)):
