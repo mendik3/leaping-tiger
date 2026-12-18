@@ -172,38 +172,58 @@ func _start_defeat(head: Vector3, pts: Array[Vector3], lying: bool) -> void:
 	_defeat_lying = lying
 	_melted = 0
 	_pearl_burst = false
-	_defeat_c = Vector3(head.x, maxf(head.y - 2.2, 0.8), head.z)
-	if lying:
-		_defeat_c = Vector3(head.x, 0.4, head.z)
 	var face := Vector2.RIGHT
 	if not pts.is_empty():
 		face = Vector2(head.x - pts[0].x, head.z - pts[0].z)
+	if lying:
+		# Riders stand on her: her body stays, her head rears up and out to her side.
+		_defeat_c = Vector3(head.x, 0.4, head.z)
+		var along := Vector3(face.x, 0.0, face.y).normalized() if face.length_squared() > 0.0001 else Vector3.FORWARD
+		_defeat_side = Vector3(-along.z, 0.0, along.x)
+		if _defeat_side.z > 0.0:
+			_defeat_side = -_defeat_side
+	else:
+		# The camera eases in on the Round's winner (the fighter who struck the
+		# last blow): she coils up just behind it, where that camera looks; with
+		# no such fighter, down over the floor near where she was.
+		var near := Vector2(head.x, head.z).limit_length(DEFEAT_IN)
+		_defeat_c = Vector3(near.x, DEFEAT_LOW, near.y)
+		if fighters_at.has(_last_by):
+			var w := fighters_at[_last_by] as Vector3
+			var side := DEFEAT_ASIDE * (1.0 if head.x >= w.x else -1.0)
+			_defeat_c = Vector3(w.x + side, DEFEAT_LOW, w.z - DEFEAT_BEHIND)
+		face = Vector2(_defeat_c.x - head.x, _defeat_c.z - head.z)
 	_defeat_turn = face.angle() - PI * 0.5
-	_defeat_from.clear()
 
 
 ## Her pose while Defeated (head in _moves.head, the points changed in place):
-## flying, she winds up into a coil with her head on top, swooning; lying as
-## a bridge she stays put (riders stay on her) and only shudders. The Pearl's
-## burst, then her pieces popping into cloud and petals, tail first.
+## flying, she swoops down into a coil with her head on top, swooning; lying
+## as a bridge her body stays (riders stand on it) and shudders while her
+## head rears up and swoons. Then the Pearl's burst, and her pieces pop into
+## cloud and petals, tail first, head last.
 func _defeat_pose(head: Vector3, face: Vector2, pts: Array[Vector3]) -> Vector2:
 	var n := pts.size()
 	var out_head := head
 	var out_face := face
+	var wc := smoothstep(0.0, DEFEAT_COIL, _defeat_t)
 	if not _defeat_lying:
-		var wc := smoothstep(0.0, DEFEAT_COIL, _defeat_t)
 		var cp: Array[Vector3] = []
-		_moves.coil(_defeat_c, n, 3.0, _defeat_turn, _defeat_t, cp)
-		out_head = head.lerp(_moves.head, smoothstep(0.0, 0.7, wc))
+		_moves.coil(_defeat_c, n, DEFEAT_TALL, _defeat_turn, _defeat_t, cp)
+		out_head = head.lerp(_moves.head, smoothstep(0.0, 0.75, wc))
 		out_face = face.slerp(_moves.face, wc) if face.length_squared() > 0.0001 else _moves.face
 		for i in n:
 			var lag := 0.35 * float(i + 1) / float(n)
 			pts[i] = pts[i].lerp(cp[i], smoothstep(lag, lag + 0.65, wc))
 	else:
-		# A last shudder down her length.
+		# A last shudder down her length, and her head and neck rearing up.
 		var sh := 0.18 * exp(-_defeat_t * 2.5)
+		# (Swung out to her side, away from the camera, so her head never hides
+		# the winner striking it from her body.)
+		var rear := (Vector3(0, DEFEAT_REAR, 0) + _defeat_side * DEFEAT_LEAN) * wc
 		for i in n:
+			pts[i] += rear * exp(-float(i + 1) * 1.6)  # the neck only: riders stand further down
 			pts[i].y += sh * sin(_defeat_t * 26.0 - float(i) * 0.8)
+		out_head = head + rear
 	_moves.head = out_head
 	if not _pearl_burst and _defeat_t >= DEFEAT_BURST:
 		_pearl_burst = true
@@ -211,17 +231,19 @@ func _defeat_pose(head: Vector3, face: Vector2, pts: Array[Vector3]) -> Vector2:
 	if _pearl_burst and _defeat_t < DEFEAT_BURST + 0.6:
 		_pearl_rays(_defeat_t - DEFEAT_BURST)
 	# Pieces into cloud and petals: the tail's segment first, the head last.
-	while _melted <= n and _defeat_t >= _melt_at(n - _melted, n):
-		var i := n - _melted
+	while _melted <= n and _defeat_t >= DEFEAT_MELT + (DEFEAT_GONE - DEFEAT_MELT) * float(_melted) / float(maxi(n, 1)):
+		var i := n - 1 - _melted if _melted < n else n
 		var at := out_head if i >= n else (_segs[i].global_position if i < _segs.size() else out_head)
 		_melt_piece(at, i >= n)
 		_melted += 1
 	return out_face
 
 
-## When piece i (0 the neck's segment, n the head) starts to come apart.
+## When piece i (0 the neck's segment, n - 1 the tail's, n the head) starts to
+## come apart: the tail's first, the head last.
 func _melt_at(i: int, n: int) -> float:
-	return DEFEAT_MELT + (DEFEAT_GONE - DEFEAT_MELT) * float(n - i) / float(maxi(n, 1))
+	var rank := n if i >= n else n - 1 - i
+	return DEFEAT_MELT + (DEFEAT_GONE - DEFEAT_MELT) * float(rank) / float(maxi(n, 1))
 
 
 ## Piece i's size while Defeated: a swell, then gone (1 when not Defeated).
@@ -461,6 +483,8 @@ const FIT_CLIPS := ["DiveWindup", "Crash", "Liftoff", "Bolt"]
 const BOLT_RELEASE := 0.45
 ## One-shots that play to their end before she goes back to Idle.
 const FINISH_CLIPS := ["Bolt", "Laugh", "Sulk", "Rage", "Intro"]
+const SLAM_HEAD := 0.12   ## s: crashing, her head onto the sim's place...
+const SLAM_TAIL := 0.45   ## ...and her tail onto the bridge
 const LEAD := 0.25         ## s: before a dive or Streak she travels onto the sim's lane start
 ## Her flinch when struck: a damped spring on her head (yaw, pitch, roll) and
 ## a jolt back along her neck. Underdamped, so a big hit shakes her head.
@@ -471,10 +495,19 @@ const STUB_COL := Color(1.0, 0.7, 0.3)
 ## Her defeat, s from the blow (a Round's end shows for Rules.ROUND_OVER_TIME):
 ## she coils up swooning, her Pearl rises into the coil glowing, bursts into
 ## light, and she comes apart into cloud and petals from the tail up.
-const DEFEAT_COIL := 1.1     ## s to wind up
-const DEFEAT_BURST := 1.35   ## the Pearl bursts
-const DEFEAT_MELT := 1.45    ## her tail starts to come apart...
-const DEFEAT_GONE := 2.55    ## ...and her head is gone
+## The camera eases in on the winner over 0.9 s (client.gd VICTORY_CAM_EASE),
+## so it all happens close behind the winner and early.
+const DEFEAT_COIL := 0.9     ## s to wind up
+const DEFEAT_BURST := 1.05   ## the Pearl bursts
+const DEFEAT_MELT := 1.15    ## her tail starts to come apart...
+const DEFEAT_GONE := 2.3     ## ...and her head is gone
+const DEFEAT_BEHIND := 6.5   ## m behind the winner (away from the camera) she coils...
+const DEFEAT_ASIDE := 2.0    ## ...and to the side she came from
+const DEFEAT_IN := 9.0       ## m from the centre at most she coils with no winner known
+const DEFEAT_LOW := 0.3      ## m: the coil's foot
+const DEFEAT_TALL := 2.6     ## m: the coil's height
+const DEFEAT_REAR := 1.5     ## m her head rears up lying as a bridge...
+const DEFEAT_LEAN := 2.4     ## ...and out to her side, away from the camera
 const DEFEAT_POP := 0.22     ## s each piece takes to swell and vanish
 const PETAL_COLS: Array[Color] = [Color(1.0, 0.72, 0.84, 0.95), Color(1.0, 0.92, 0.96, 0.95), Color(1.0, 0.85, 0.45, 0.95)]
 
@@ -570,7 +603,9 @@ var _defeat_t := -1.0               ## s since the defeating blow, -1 not defeat
 var _defeat_lying := false
 var _defeat_c := Vector3.ZERO       ## the coil's centre
 var _defeat_turn := 0.0
-var _defeat_from: Array[Vector3] = []  ## the head and points as the blow landed
+var _defeat_side := Vector3.ZERO     ## lying: the side her head swings out to
+var _slam_act := -1                 ## the act her slam last looked at
+var _last_by := -1                  ## the fighter who struck her last (boss_hit), for her defeat
 var _melted := 0                    ## pieces already burst into cloud (tail first; n + 1 is the head)
 var _pearl_burst := false
 var _clip_speed := 1.0
@@ -883,6 +918,11 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 					pts[i] = pts[i].lerp(straight, lw)
 	_pdelta = pdelta
 	_moves.glide(head, face, pts, pdelta)
+	if pact == DragonBoss.Act.CRASH and _slam_act != DragonBoss.Act.CRASH:
+		# The sim lays her straight as a bridge the tick she crashes: her body
+		# slams down onto it head to tail instead.
+		_moves.slam(SLAM_HEAD, SLAM_TAIL)  # (this frame's pose already carries the snap)
+	_slam_act = pact
 	head = _moves.head
 	face = _moves.face
 	_intro_pitch = 0.0
@@ -963,30 +1003,6 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 			star.rotation = Vector3(0.4, _time * 5.0 + i, 0)
 	_update_dust(delta)
 	_fx.end_frame(delta)
-	_dbg_log(act, delta)
-
-
-# TEMP (animator): log pops, DRAGON_LOG=1.
-var _dbg_prev: Array[Vector3] = []
-var _dbg_yaw := 0.0
-func _dbg_log(act: int, delta: float) -> void:
-	if OS.get_environment("DRAGON_LOG") == "" or delta <= 0.0 or _head == null:
-		return
-	var now: Array[Vector3] = [_head.global_position]
-	for sg in _segs:
-		now.append(sg.global_position)
-	var fz := -_head.global_basis.z
-	var yaw := atan2(fz.x, fz.z)
-	if _dbg_prev.size() == now.size():
-		var hv := now[0].distance_to(_dbg_prev[0]) / delta
-		var sv := 0.0
-		for i in range(1, now.size()):
-			sv = maxf(sv, now[i].distance_to(_dbg_prev[i]) / delta)
-		var yr := absf(wrapf(yaw - _dbg_yaw, -PI, PI)) / delta
-		if hv > 35.0 or sv > 40.0 or yr > 7.0:
-			print("POP act=%d time=%.2f dt=%.3f head=%.1f seg=%.1f yaw=%.1f" % [act, _time, delta, hv, sv, yr])
-	_dbg_prev = now
-	_dbg_yaw = yaw
 
 
 ## Her own hit-stop, s (the longest asked for wins; off with the hit-stop setting).
@@ -1391,7 +1407,7 @@ func _place_pearl(a: Array, b: Array, t: float, s: Array) -> void:
 	if _defeat_t >= 0.0:
 		# Her defeat: it floats up into her coil, swelling and glowing, and bursts.
 		var k := smoothstep(0.15, DEFEAT_BURST, _defeat_t)
-		var top := _defeat_c + Vector3(0, (1.2 if _defeat_lying else 4.6), 0)
+		var top := _defeat_c + Vector3(0, (DEFEAT_REAR + 1.3 if _defeat_lying else DEFEAT_TALL + 1.6), 0)
 		_pearl.global_position = _pearl.global_position.lerp(top, k)
 		_pearl.scale = Vector3.ONE * (1.0 + 0.8 * k * k + 0.12 * k * sin(_time * 30.0))
 		_pearl.visible = _defeat_t < DEFEAT_BURST
@@ -2270,6 +2286,7 @@ func on_event(ev: Dictionary) -> void:
 	var at := Vector3(float(ev.get("x", 0.0)), 0.3, float(ev.get("z", 0.0)))
 	match String(ev["t"]):
 		"boss_hit":
+			_last_by = int(ev.get("by", -1))
 			_flash = 1.0 if bool(ev.get("stun", false)) else 0.35
 			var hp := _head.global_position + Vector3(0, 0.6, 0) if _head != null else at
 			if bool(ev.get("stun", false)):

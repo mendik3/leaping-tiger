@@ -47,6 +47,12 @@ var _raw_yaw := INF
 var _off_yaw := 0.0
 var _raw_pearl := Vector3.INF
 var _off_pearl := Vector3.ZERO
+## A slam (slam()): the snap the glide had absorbed, eased out on its own
+## clock instead, the head first and the tail last.
+var _slam_t := -1.0
+var _slam_head := Vector3.ZERO
+var _slam_pts: Array[Vector3] = []
+var _slam_for := Vector2.ZERO   ## s the head's and the tail's share take
 
 
 ## The difference a move faster than max_step makes, added to off (which
@@ -85,6 +91,32 @@ func glide(h: Vector3, f: Vector2, pts: Array[Vector3], delta: float) -> void:
 	face = Vector2.from_angle(f.angle() + _off_yaw) if f.length_squared() > 0.0001 else f
 	for i in mini(pts.size(), _off_pts.size()):
 		pts[i] += _off_pts[i]
+	if _slam_t >= 0.0:
+		_slam_t += delta
+		var n := maxi(1, _slam_pts.size())
+		head += _slam_head * (1.0 - _ease_out(_slam_t / _slam_for.x))
+		for i in mini(pts.size(), _slam_pts.size()):
+			var dur := lerpf(_slam_for.x, _slam_for.y, float(i + 1) / float(n))
+			pts[i] += _slam_pts[i] * (1.0 - _ease_out(_slam_t / dur))
+		if _slam_t > _slam_for.y:
+			_slam_t = -1.0
+
+
+## Out of a snap the sim just made (the glide has absorbed it this frame):
+## the head travels it in head_s, her length in up to tail_s, eased (a crash
+## slamming her body down onto its bridge, head to tail, not a 0.1 s pop).
+func slam(head_s: float, tail_s: float) -> void:
+	_slam_head = _off_head
+	_off_head = Vector3.ZERO
+	_slam_pts = _off_pts.duplicate()
+	_off_pts.fill(Vector3.ZERO)
+	_slam_for = Vector2(head_s, tail_s)
+	_slam_t = 0.0
+
+
+static func _ease_out(u: float) -> float:
+	var k := clampf(u, 0.0, 1.0)
+	return 1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k)
 
 
 ## The Pearl's drawn place, its snaps (into her claw, out of a hole) glided.
