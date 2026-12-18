@@ -243,6 +243,12 @@ void fragment() {
 	ALPHA = max(ink * 0.97, soak * 0.45);
 }
 """
+## The .glb's finish, by material name: [roughness, metallic, rim]. Its skin
+## is wet (glossy, a soft rim of light against the deck and sea), its eyes
+## glassy, its monocle and trim gold.
+const FINISH := {"skin": [0.36, 0.0, 0.35], "skin_dark": [0.4, 0.0, 0.3], "belly": [0.36, 0.0, 0.3],
+	"sucker": [0.45, 0.0, 0.0], "lips": [0.35, 0.0, 0.0], "eye": [0.12, 0.0, 0.0], "iris_r": [0.12, 0.0, 0.0],
+	"gold": [0.3, 0.35, 0.0], "shell": [0.45, 0.0, 0.0]}
 ## The .glb's skins that flush red in its Rage, and that red.
 const RAGE_SKINS: Array[String] = ["skin", "skin_dark", "belly"]
 const RAGE_SKIN := Color("c01f3a")
@@ -261,6 +267,7 @@ var _glb := false
 var _glitch := 0.0                     ## seconds left of the green eye flicker
 var _sink := 0.0                       ## how far it has slid back into the sea (Defeated)
 var _rage_glow := 0.0
+var _wave_slide := 0.0  ## the wave warning's chevrons, 0..1 of their slide seaward
 var _puddles: Array[MeshInstance3D] = []  ## one per ink puddle (_puddle)
 var _puddle_mat: ShaderMaterial
 var _matrix_t := -1.0  ## seconds into its defeat (-1: not defeated)
@@ -448,6 +455,7 @@ func _load_glb() -> bool:
 		var spare := inst.find_child("spare_%d" % n, true, false) as Node3D
 		if spare != null:
 			_spares.append(spare)
+	var finished := {}  # material name -> its finished copy
 	for mi: Node in inst.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for i in m.mesh.get_surface_count() if m.mesh != null else 0:
@@ -455,11 +463,21 @@ func _load_glb() -> bool:
 			if sm != null and sm.resource_name == "iris_l":
 				_iris = m
 				_iris_surface = i
-			elif sm is StandardMaterial3D and sm.resource_name in RAGE_SKINS:
-				# Its own copy of each skin, flushed red in its Rage (update_view).
-				if not _rage_skins.has(sm.resource_name):
-					_rage_skins[sm.resource_name] = [sm.duplicate(), (sm as StandardMaterial3D).albedo_color]
-				m.set_surface_override_material(i, _rage_skins[sm.resource_name][0])
+			if sm is StandardMaterial3D and FINISH.has(sm.resource_name) and sm.resource_name != "iris_l":
+				# Its own copy of each, with its finish; the skins flush red in its Rage (update_view).
+				var nm := sm.resource_name
+				if not finished.has(nm):
+					var dup := sm.duplicate() as StandardMaterial3D
+					var f: Array = FINISH[nm]
+					dup.roughness = float(f[0])
+					dup.metallic = float(f[1])
+					dup.rim_enabled = float(f[2]) > 0.0
+					dup.rim = float(f[2])
+					dup.rim_tint = 0.6
+					finished[nm] = dup
+					if nm in RAGE_SKINS:
+						_rage_skins[nm] = [dup, dup.albedo_color]
+				m.set_surface_override_material(i, finished[nm])
 	_iris_green = StandardMaterial3D.new()
 	_iris_green.albedo_color = GLITCH_COL
 	_iris_green.emission_enabled = true
@@ -673,7 +691,7 @@ func _matrix_on(t: float) -> bool:
 
 ## Every mesh of its model (body, tentacles, clubs) drawn as green digits, or not.
 func _matrix_overlay(on: bool) -> void:
-	if on == _matrix_shown or _model == null:
+	if on == _matrix_shown or _model == null or not _glb:  # the code model's parts keep their own overrides
 		return
 	_matrix_shown = on
 	if on and _matrix_mat == null:
@@ -1281,9 +1299,10 @@ func _draw_wave(s: Array) -> void:
 	var hf := sqrt(maxf(0.0, rim * rim - from * from))
 	_edge_strip(dir * from - across * hf, dir * from + across * hf, 0.12, Color(WAVE_COL, 0.6 + 0.4 * near), 0.078)
 	var c := Color(WAVE_COL, 0.6 + 0.4 * near)
+	_wave_slide = fmod(_wave_slide + _delta * lerpf(0.6, 1.6, near), 1.0)
 	for m in 10:
 		# Two rows of chevrons sliding seaward (where it will shove fighters).
-		var slide := fmod(_time * lerpf(0.6, 1.6, near) + (0.5 if m >= 5 else 0.0), 1.0)
+		var slide := fmod(_wave_slide + (0.5 if m >= 5 else 0.0), 1.0)
 		var out := from + 0.6 + slide * maxf(rim - from - 1.5, 0.5)
 		var side := (float(m % 5) - 2.0) * 2.5
 		if absf(side) > sqrt(maxf(0.0, rim * rim - out * out)) - 0.8:
@@ -1374,6 +1393,7 @@ func _puddle(_count: int, n: int, c: Vector2, r: float, seed: float) -> void:
 			sh.code = PUDDLE_SHADER
 			_puddle_mat = ShaderMaterial.new()
 			_puddle_mat.shader = sh
+			_puddle_mat.render_priority = -1  # under the Telegraphs drawn over it
 		var q := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(2.0, 2.0)
