@@ -2080,6 +2080,17 @@ const DRAGON_BRIDGE_REACH := 11.0
 const DRAGON_GRAB_RUN_OUT := 3.0
 ## A crash pops the Pearl out of its hole, rolling back inward at this speed.
 const DRAGON_CRASH_PEARL_KICK := 6.0
+## Only one Pearl hole counts, the target hole: drawn by her seeded RNG at
+## the start of the fight and again each time she rises from a bridge (never
+## the last one, nor the hole nearest the Pearl then). A struck Pearl that
+## drops into any other hole is spat back out: it pops up
+## DRAGON_REJECT_LIFT x DRAGON_REJECT_SPEED and rolls back inward at
+## DRAGON_REJECT_SPEED m/s (about DRAGON_REJECT_SPEED^2 / 2 / friction m), still
+## struck (so she dives at it where it stops, as at any Pearl left in the
+## open). That hole neither draws it in nor takes it again until a fighter
+## strikes it. No harm to anyone.
+const DRAGON_REJECT_SPEED := 4.0
+const DRAGON_REJECT_LIFT := 0.6
 ## The opening: CRASH for DRAGON_CRASH_TIME, Stunned for DRAGON_STUN_TIME (its
 ## Rage: DRAGON_RAGE_STUN_TIME), then the lift-off's Telegraph (its body
 ## glows and ripples tail to head) for DRAGON_LIFTOFF_WARN, then it rises and
@@ -2265,8 +2276,11 @@ const DRAGON_RAGE_LAUGH_CHANCE := 0.2
 const DRAGON_GLITCH_EVERY := 25.0
 const DRAGON_RAGE_GLITCH_EVERY := 7.0
 const DRAGON_GLITCH_TIME := 0.6
-## Bots against it: they golf the Pearl into the Pearl hole nearest it (the
-## swing's charge from its roll), go for the claw, Parry bolts
+## Bots against it: they golf the Pearl into her target hole (the swing's
+## charge from its roll; a putt too long for one roll goes as far as a roll
+## can), putting again if it stops short: while her dive's Telegraph still
+## has DRAGON_BOT_REGOLF_LEFT s to run, a golfer within DRAGON_BOT_REGOLF_NEAR
+## m of its spot behind the Pearl strikes it again (which calls her dive off), go for the claw, Parry bolts
 ## DRAGON_BOT_PARRY_AT s before they land (with DRAGON_BOT_PARRY_CHANCE, else
 ## they Dodge), and step off the body as soon as its lift-off shows.
 const DRAGON_BOT_PARRY_AT := 0.15
@@ -2281,6 +2295,8 @@ const DRAGON_BOT_DODGE_NEAR := 6.0
 const DRAGON_BOT_CLAW_STRIKERS := 2
 const DRAGON_BOT_ON_BRIDGE := 4
 const DRAGON_BOT_GOLF_GAP := 0.5
+const DRAGON_BOT_REGOLF_LEFT := 0.8
+const DRAGON_BOT_REGOLF_NEAR := 2.0
 ## They Dodge a tail sweep when its tail is this many s from reaching them
 ## (a Dodge lasts DODGE_TIME, so pressed as the sweep starts it would be
 ## over before the tail comes round).

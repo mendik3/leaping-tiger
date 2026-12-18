@@ -266,7 +266,10 @@ _Avoid_: Ball, orb (in UI)
 The Pearl Dragon's swoop at her Pearl down a straight lane, its Telegraph the lane glowing on the floor; a fighter in the lane is hit. In the open she grabs the Pearl and flies off; at a Pearl sunk in a Pearl hole she misses, overshoots past the rim and Crashes. In her Rage each landing gets two: a pass, then the real one.
 
 **Pearl hole**:
-One of ten round openings like golf holes, evenly all round just inside the Sea of Clouds' main floor rim (moving in with the Crumbling rim): a little cloud vortex, a bit bigger than the Pearl, curls of cloud swirling into a dark opening onto the sky. A Pearl a fighter struck, rolling slowly over one, drops in and stays; the Pearl Dragon dives for it, misses, and Crashes into a Bridge. Her crash pops the Pearl back out. Fighters walk over a hole as over the floor.
+One of ten round openings like golf holes, evenly all round just inside the Sea of Clouds' main floor rim (moving in with the Crumbling rim): a little cloud vortex, a bit bigger than the Pearl, curls of cloud swirling into a dark opening onto the sky. Only one counts at a time, the Target hole. A Pearl a fighter struck, rolling slowly into the Target hole, drops in and stays; the Pearl Dragon dives for it, misses, and Crashes into a Bridge. Her crash pops the Pearl back out. Any other hole spits the Pearl back out, harmlessly. Fighters walk over a hole as over the floor.
+
+**Target hole**:
+The one Pearl hole that counts, drawn at random (by the Pearl Dragon's own seeded draw) at the start of the fight and again each time she rises from a Bridge: never the same one twice running, nor the one nearest the Pearl. It is to glow, so players can tell it from the others.
 _Avoid_: cup, pit (in UI)
 
 **Bridge**:

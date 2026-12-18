@@ -59,9 +59,10 @@ static func swing(s: RoundSim, who: int, dir: Vector2, hold: int) -> Array:
 
 
 ## Crashes it on a Pearl sunk in Pearl hole 1 (at 90 degrees, 0, 13.5 on the
-## full floor): the events.
+## full floor), made her target hole: the events.
 static func crash(s: RoundSim) -> Array:
 	var d := dr(s)
+	d.target_hole = 1
 	lay_pearl(d, Vector2(0, 13.5), true)
 	var r := until(s, "dragon_crash", 6 * Rules.TICK_RATE)
 	return r[1]
@@ -81,7 +82,7 @@ func test_dragon_rush_starts_from_the_room() -> void:
 	t.check(s.hazard is CloudSea and is_equal_approx(s.arena_radius, 16.0),
 		"over the Sea of Clouds (radius %.1f)" % s.arena_radius)
 	var snap := m.snapshot(1)
-	t.check((snap["boss"] as Array).size() == 36, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
+	t.check((snap["boss"] as Array).size() == 37, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
 	var d := dr(s)
 	t.check(d.alt >= Rules.DRAGON_FLY_ALT - 0.01 and d.pearl.pos.y == 0.0 and not d.held,
 		"it circles high, its Pearl lying on the floor")
@@ -185,6 +186,7 @@ func test_a_struck_pearl_rolls_into_a_hole_and_stays() -> void:
 	var d := dr(s)
 	d.act_len = 99.0
 	s.step({})
+	d.target_hole = 2
 	var h := d.hole_at(2)
 	var from := h * 0.7
 	lay_pearl(d, from, true)
@@ -205,6 +207,7 @@ func test_a_fast_or_unstruck_pearl_does_not_sink() -> void:
 	var d := dr(s)
 	d.act_len = 99.0
 	s.step({})
+	d.target_hole = 1
 	var h := d.hole_at(1)
 	var from := h * 0.75
 	lay_pearl(d, from, true)
@@ -218,6 +221,7 @@ func test_a_fast_or_unstruck_pearl_does_not_sink() -> void:
 	var d2 := dr(s2)
 	d2.act_len = 99.0
 	s2.step({})
+	d2.target_hole = 1
 	lay_pearl(d2, d2.hole_at(1), false)
 	var evs2 := Kit.run(s2, {}, 10)
 	t.check(Kit.of(evs2, "dragon_pearl_sunk").is_empty() and d2.sunk == 0, "unstruck: it lies over the hole")
@@ -231,6 +235,7 @@ func test_a_hole_lip_draws_a_struck_pearl_in() -> void:
 	d.act_len = 99.0
 	d.since_move = -99.0
 	s.step({})
+	d.target_hole = 3
 	var h := d.hole_at(3)
 	lay_pearl(d, h + (h.normalized().orthogonal() * (Rules.DRAGON_HOLE_PULL_R - 0.3)), true)
 	d.pearl_rest = 0.0
@@ -1083,4 +1088,134 @@ func test_her_health_follows_the_team_still_fighting() -> void:
 	var one := Rules.DRAGON_HEALTH + Rules.DRAGON_HEALTH_PER_FIGHTER
 	t.check(is_equal_approx(d.max_health, one) and absf(d.health / d.max_health - 0.5) < 0.01,
 		"now for one: %.0f of %.0f" % [d.health, d.max_health])
+	t.done()
+
+
+# --- The target hole ----------------------------------------------------------------
+
+func test_her_target_hole_is_drawn_from_her_seed() -> void:
+	print("dragon: only one Pearl hole counts, drawn from her seed: the same seed, the same hole; never the one by the Pearl")
+	var picks := {}
+	for seed in 12:
+		var a := dragon_sim([Vector3(-6, 0, 2)])
+		var b := dragon_sim([Vector3(-6, 0, 2)])
+		a.boss.seed_with(seed * 7919)
+		b.boss.seed_with(seed * 7919)
+		var ka := dr(a).target_hole
+		t.check(ka == dr(b).target_hole, "seed %d: the same target hole on every machine" % seed)
+		t.check(ka >= 1 and ka <= DragonBoss.hole_count() and ka != dr(a).nearest_hole(Rules.DRAGON_PEARL_START),
+			"seed %d: hole %d, not the one nearest the Pearl" % [seed, ka])
+		picks[ka] = true
+	t.check(picks.size() >= 4, "different seeds pick different holes (%d of them)" % picks.size())
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	t.check(int(dr(s).to_snapshot()[36]) == dr(s).target_hole, "the client sees it (snapshot 36)")
+	t.done()
+
+
+func test_a_wrong_hole_spits_the_pearl_out() -> void:
+	print("dragon: a struck Pearl rolling into any other hole is spat back out, harmless, and lies free to golf again")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	d.since_move = -99.0
+	s.step({})
+	d.target_hole = 5
+	var f: Fighter = s.fighters[1]
+	f.pos = Vector3(d.hole_at(2).x * 0.8 + 1.0, 0.0, d.hole_at(2).y * 0.8)
+	var balance := f.balance
+	var h := d.hole_at(2)
+	var from := h * 0.7
+	lay_pearl(d, from, true)
+	d.pearl_rest = 0.0
+	var v := sqrt(2.0 * Rules.DRAGON_PEARL_FRICTION * from.distance_to(h))
+	d.pearl.vel = Vector3((h - from).normalized().x * v, 0.0, (h - from).normalized().y * v)
+	var r := until(s, "dragon_pearl_rejected", 4 * Rules.TICK_RATE)
+	var rej := Kit.of(r[1], "dragon_pearl_rejected")
+	t.check(int(r[0]) >= 0 and rej.size() == 1 and int(rej[0]["k"]) == 2
+		and Vector2(float(rej[0]["x"]), float(rej[0]["z"])).distance_to(h) < 0.01, "hole 2 spits it out (x, z on the event)")
+	t.check(Kit.of(r[1], "dragon_pearl_sunk").is_empty() and d.sunk == 0, "it never sinks")
+	t.check(d.pearl.vel.y > 0.0 and Vector2(d.pearl.vel.x, d.pearl.vel.z).dot(-h) > 0.0, "it pops up, rolling back inward")
+	var evs := Kit.run(s, {}, 3 * Rules.TICK_RATE)
+	t.check(Kit.of(evs, "dragon_pearl_rejected").is_empty() and Kit.of(evs, "dragon_pearl_sunk").is_empty(),
+		"spat out once: the hole does not take it back")
+	t.check(d.ball() != null and d.pearl_resting() and d.pearl_at().distance_to(h) > Rules.DRAGON_HOLE_RADIUS
+		and d.pearl_at().distance_to(h) < 4.0 and d.pearl_at().length() < s.arena_radius,
+		"it lies free a little way in from the hole (%.1f m)" % d.pearl_at().distance_to(h))
+	t.check(is_equal_approx(f.balance, balance) and Kit.of(evs, "dragon_hit").is_empty(), "no harm to anyone")
+	t.done()
+
+
+func test_the_target_hole_still_makes_her_crash() -> void:
+	print("dragon: a Pearl rolling into the target hole sinks, and she crashes into a bridge")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	d.since_move = -99.0
+	s.step({})
+	d.target_hole = 4
+	var h := d.hole_at(4)
+	lay_pearl(d, h * 0.7, true)
+	d.pearl_rest = 0.0
+	var v := sqrt(2.0 * Rules.DRAGON_PEARL_FRICTION * (h * 0.7).distance_to(h))
+	d.pearl.vel = Vector3((h * 0.3).normalized().x * v, 0.0, (h * 0.3).normalized().y * v)
+	var r := until(s, "dragon_crash", 6 * Rules.TICK_RATE)
+	t.check(int(r[0]) >= 0 and not Kit.of(r[1], "dragon_pearl_sunk").is_empty()
+		and Kit.of(r[1], "dragon_pearl_rejected").is_empty(), "it sinks in hole 4 and she crashes")
+	t.done()
+
+
+func test_she_picks_a_new_target_hole_each_time_she_rises() -> void:
+	print("dragon: each time she rises from a bridge she picks a new target hole, never the last one twice running")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	crash(s)
+	t.check(d.lying, "she lies as a bridge")
+	var before := d.target_hole
+	var r := until(s, "dragon_rise", 10 * Rules.TICK_RATE)
+	t.check(int(r[0]) >= 0 and d.target_hole != before and d.target_hole >= 1, "she rises: hole %d, not %d" % [d.target_hole, before])
+	var repeats := 0
+	var by_pearl := 0
+	for k in 200:
+		var last := d.target_hole
+		d.pearl.pos = Vector3(d.hole_at(last).x * 0.9, 0.0, d.hole_at(last).y * 0.9)
+		d._rise(s)
+		if d.target_hole == last:
+			repeats += 1
+		if d.target_hole == d.nearest_hole(d.pearl_at()):
+			by_pearl += 1
+	t.check(repeats == 0 and by_pearl == 0, "in 200 rises: never the last hole (%d), never the Pearl's (%d)" % [repeats, by_pearl])
+	t.done()
+
+
+func test_a_pearl_sunk_in_the_old_target_is_spat_out_as_she_rises() -> void:
+	print("dragon: a Pearl sunk while she lies as a bridge is in the old target: it is spat out as she rises")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	crash(s)
+	d.sink(s, d.target_hole)
+	var old := d.target_hole
+	var r := until(s, "dragon_rise", 10 * Rules.TICK_RATE)
+	var rej := Kit.of(r[1], "dragon_pearl_rejected")
+	t.check(int(r[0]) >= 0 and d.sunk == 0 and rej.size() == 1 and int(rej[0]["k"]) == old,
+		"hole %d spits it out as hole %d becomes the target" % [old, d.target_hole])
+	t.done()
+
+
+func test_her_target_hole_survives_a_rollback() -> void:
+	print("dragon: her target hole and its draws are saved and restored with the rest of the Match (rollback)")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	var saved := SimState.capture(d)
+	var first: Array[int] = []
+	for k in 5:
+		d._rise(s)
+		first.append(d.target_hole)
+	SimState.restore_into(d, saved)
+	var again: Array[int] = []
+	for k in 5:
+		d._rise(s)
+		again.append(d.target_hole)
+	t.check(first == again, "the same holes after a restore: %s" % str(first))
 	t.done()
