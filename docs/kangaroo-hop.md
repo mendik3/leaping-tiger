@@ -52,3 +52,4 @@ Pouch Punch: "big boxing gloves pop out of its pouch, it crouches and bounds abo
 ## Decided since
 
 - 2026-12-18: the bound **clears gaps** in the floor (Boss or Hazard holes); only landing in one makes it fall.
+- 2026-12-18: after playing it, the user kept the flurry **without Armor** (only the bound has Armor).
