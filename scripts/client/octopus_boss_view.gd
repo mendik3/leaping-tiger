@@ -188,7 +188,8 @@ const SWAY_RATE := 1.3
 const MONOCLE_OFF := 3.0
 ## Defeated: the [from, to] seconds its model shows as LAO-9000's green
 ## scrolling 1s and 0s, and how long it holds before sinking.
-const MATRIX_BURSTS: Array[Vector2] = [Vector2(0.15, 0.5), Vector2(0.62, 0.7), Vector2(0.82, 1.3)]
+const MATRIX_BURSTS: Array[Vector2] = [Vector2(0.15, 0.5), Vector2(0.62, 0.7), Vector2(0.82, 1.3), Vector2(1.6, 1.95),
+	Vector2(2.25, 2.35), Vector2(2.6, 3.2)]
 const MATRIX_HOLD := 1.35
 const MATRIX_SHADER := """
 shader_type spatial;
@@ -212,6 +213,36 @@ void fragment() {
 	ALBEDO = mix(vec3(0.0, 0.08, 0.03), glyph.rgb * bright * 1.4, g);
 }
 """
+## An ink puddle's quad is this much wider than its radius (room for its lobes and soaked rim).
+const PUDDLE_PAD := 1.35
+## Ink: near-black purple, mirror-glossy, a thin-film rainbow sheen swirling
+## on it, a lobed splashed edge and a dark soaked ring in the wood round it.
+const PUDDLE_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, specular_schlick_ggx;
+instance uniform float seed = 0.0;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float a = atan(p.y, p.x);
+	float edge = 0.74 * (1.0 + 0.11 * sin(a * 7.0 + seed) + 0.06 * sin(a * 13.0 + seed * 2.3)
+		+ 0.035 * sin(a * 23.0 + seed * 0.7));
+	float d = length(p) - edge;
+	float ink = 1.0 - smoothstep(-0.015, 0.015, d);
+	float soak = (1.0 - smoothstep(0.0, 0.14, d)) * (1.0 - ink);
+	// The oily sheen: swirling thin-film colours, strongest at a glancing look.
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	float swirl = sin(p.x * 5.0 + TIME * 0.6 + seed) + sin(p.y * 6.0 - TIME * 0.45 + seed * 1.7)
+		+ sin((p.x + p.y) * 9.0 + TIME * 0.3);
+	vec3 film = 0.5 + 0.5 * cos(6.2832 * (swirl * 0.18 + fres + vec3(0.0, 0.33, 0.67)));
+	float sheen = 0.12 + 0.25 * fres;
+	vec3 base = vec3(0.025, 0.0, 0.045);
+	ALBEDO = mix(vec3(0.16, 0.07, 0.05), mix(base, film * 0.5, sheen), ink);
+	ROUGHNESS = mix(0.8, 0.04, ink);
+	SPECULAR = mix(0.2, 0.9, ink);
+	EMISSION = film * sheen * 0.12 * ink;
+	ALPHA = max(ink * 0.97, soak * 0.45);
+}
+"""
 ## The .glb's skins that flush red in its Rage, and that red.
 const RAGE_SKINS: Array[String] = ["skin", "skin_dark", "belly"]
 const RAGE_SKIN := Color("c01f3a")
@@ -230,6 +261,8 @@ var _glb := false
 var _glitch := 0.0                     ## seconds left of the green eye flicker
 var _sink := 0.0                       ## how far it has slid back into the sea (Defeated)
 var _rage_glow := 0.0
+var _puddles: Array[MeshInstance3D] = []  ## one per ink puddle (_puddle)
+var _puddle_mat: ShaderMaterial
 var _matrix_t := -1.0  ## seconds into its defeat (-1: not defeated)
 var _matrix_mat: ShaderMaterial
 var _matrix_shown := false
@@ -1279,17 +1312,14 @@ func _draw_heave(s: Array, act: int) -> void:
 ## landing nears), and the blob itself arcing there with its shadow under it.
 func _draw_ink(s: Array, act: int, act_time: float, a: Array, b: Array, t: float) -> void:
 	var ink: PackedFloat32Array = s[20]
+	for n in range(ink.size() / 5, _puddles.size()):
+		_puddles[n].visible = false
 	for i in range(0, ink.size() - 4, 5):
 		var c := Vector2(ink[i], ink[i + 1])
 		var r := ink[i + 2]
 		var age := ink[i + 4]
 		var sd := c.x * 3.1 + c.y * 1.7
-		_disc(c, r, INK_COL, 0.055)
-		for n in 7:
-			# Splash lobes round its edge.
-			var ang := sd + TAU * float(n) / 7.0
-			var lobe := r * (0.28 + 0.12 * sin(sd * 2.0 + float(n) * 1.9))
-			_disc(c + Vector2.from_angle(ang) * r * 0.82, lobe, INK_COL, 0.0552)
+		_puddle(ink.size() / 5, i / 5, c, r, sd)
 		for n in 2:
 			# Ripples running outward.
 			var k := fmod(_time * 0.5 + float(n) * 0.5 + sd, 1.0)
@@ -1298,10 +1328,6 @@ func _draw_ink(s: Array, act: int, act_time: float, a: Array, b: Array, t: float
 			# The splash ring as it lands and spreads.
 			var k := age / Rules.OCTOPUS_INK_SPREAD
 			_annulus(c, r * 1.05, 0.3 * (1.0 - k), Color(0.02, 0.0, 0.05, 0.8 * (1.0 - k)), 0.059)
-		# Glossy glints: wet highlights drifting on it.
-		var g := c + Vector2(r * 0.3 * sin(_time * 0.7 + sd), r * 0.25 * cos(_time * 0.9 + sd))
-		_disc(g, r * 0.16, Color(0.85, 0.75, 1.0, 0.22 + 0.1 * sin(_time * 3.0 + sd)), 0.06)
-		_disc(g + Vector2(r * 0.18, -r * 0.1), r * 0.06, Color(1.0, 1.0, 1.0, 0.35), 0.061)
 	var sq: PackedFloat32Array = s[25]
 	var sb: PackedFloat32Array = b[25]
 	var sa: PackedFloat32Array = a[25] if (a[25] as PackedFloat32Array).size() >= 9 else sb
@@ -1330,6 +1356,38 @@ func _draw_ink(s: Array, act: int, act_time: float, a: Array, b: Array, t: float
 	# Its shadow on the deck: smaller and darker as it comes down.
 	var hk := clampf(y / (BLOB_ARC + BLOB_MOUTH_Y), 0.0, 1.0)
 	_disc(at, BLOB_SIZE * (1.6 - 0.7 * (1.0 - hk)), Color(0.0, 0.0, 0.0, 0.2 + 0.35 * (1.0 - hk)), 0.07)
+
+
+## Puddle n of `count`: a quad lying on the tilted deck at c, drawn by
+## PUDDLE_SHADER as glossy oily ink with a lobed edge and a soaked rim.
+func _puddle(_count: int, n: int, c: Vector2, r: float, seed: float) -> void:
+	while _puddles.size() <= n:
+		if _puddle_mat == null:
+			var sh := Shader.new()
+			sh.code = PUDDLE_SHADER
+			_puddle_mat = ShaderMaterial.new()
+			_puddle_mat.shader = sh
+		var q := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(2.0, 2.0)
+		q.mesh = pm
+		q.material_override = _puddle_mat
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.top_level = true
+		add_child(q)
+		_puddles.append(q)
+	var q := _puddles[n]
+	q.visible = r > 0.01
+	var half := r * PUDDLE_PAD
+	var y := _deck_y(c)
+	# Lying on the deck: its slope from the heights either side.
+	var dx := (_deck_y(c + Vector2(1, 0)) - _deck_y(c - Vector2(1, 0))) * 0.5
+	var dz := (_deck_y(c + Vector2(0, 1)) - _deck_y(c - Vector2(0, 1))) * 0.5
+	var up := Vector3(-dx, 1.0, -dz).normalized()
+	var x := Vector3(1, dx, 0).normalized()
+	var z := x.cross(up).normalized()
+	q.global_transform = Transform3D(Basis(x * half, up, z * half), Vector3(c.x, y + 0.055, c.y))
+	q.set_instance_shader_parameter("seed", seed)
 
 
 ## The ink's target circle (the Telegraph): k 0 as it rears .. 1 as it lands.
