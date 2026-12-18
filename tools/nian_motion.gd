@@ -11,7 +11,7 @@ extends SceneTree
 ## (any 5th word): it is also hurt on cue, to see the rest of its acts: a string
 ## cut at 6 s, a firecracker scare at 9 s, its Rage at 14 s, its collapse at 26 s;
 ## and for the client's juice: its front-right string struck at 2.5, 3.2 and 3.9 s
-## (wear), a lit bundle flung past it at 11 s (it cowers), and at 12.5 s a fighter
+## (wear), a lit bundle flung past it at 13 s (it cowers), and at 10 s a fighter
 ## it hit knocked off (the view alone hears it: it bows).
 
 const FPS := 60.0
@@ -153,7 +153,7 @@ func _hurt_on_cue() -> void:
 		n.aimed_part = NianBoss.FR
 		n.take_damage(_sim, null, n.string_max * 0.27)
 		n.aimed_part = -1
-	elif is_equal_approx(sec, 11.0):
+	elif is_equal_approx(sec, 13.0):
 		# A lit bundle flung past its side (not at it: a near miss).
 		var b := Firecracker.new()
 		b.id = Rules.PUPPET_FC_ID_BASE
@@ -166,7 +166,7 @@ func _hurt_on_cue() -> void:
 		b.fuse = 3.0
 		(_sim.hazard as PuppetStage).bundles.append(b)
 		_sim.events.append({"t": "firecracker_hit", "by": 1, "x": from.x, "z": from.y})
-	elif is_equal_approx(sec, 12.5):
+	elif is_equal_approx(sec, 10.0):
 		_sim.events.append({"t": "nian_hit", "id": 2, "what": "swipe", "x": 0.0, "z": 0.0, "dx": 0.0, "dz": 1.0})
 		_sim.events.append({"t": "ringout", "id": 2})
 	elif is_equal_approx(sec, 6.0):

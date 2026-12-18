@@ -1643,6 +1643,7 @@ var _scare_t := 0.0                   ## a bundle just lit near it: scared this 
 var _scare_at := Vector2.ZERO
 var _centre_seen := Vector2.ZERO
 var _hit_by_nian := {}                ## fighter id: _time it last hit them
+var _fc_track := {}                   ## bundle id: [last x, z seen, _time then, velocity (Vector2)] (the snapshots carry no velocity)
 var _bow_pending := -1.0
 var _bow_t := -1.0
 
@@ -1982,27 +1983,40 @@ func _maybe_bow(id: int) -> void:
 
 
 ## The nearest lit bundle where it will be in FEAR_LEAD s (x, z) and its distance
-## from `centre` (z: INF if none).
+## from `centre` (z: INF if none). Its velocity is judged from where it was seen.
 func _nearest_lit(centre: Vector2) -> Vector3:
 	var best := Vector3(0.0, 0.0, INF)
 	var stage := hazard as PuppetStage
 	if stage == null:
 		return best
+	var seen := {}
 	for b: Firecracker in stage.lit_bundles():
-		var p := Vector2(b.pos.x + b.vel.x * FEAR_LEAD, b.pos.z + b.vel.z * FEAR_LEAD)
-		var d := minf(p.distance_to(centre), Vector2(b.pos.x, b.pos.z).distance_to(centre))
+		var at := Vector2(b.pos.x, b.pos.z)
+		var tr: Array = _fc_track.get(b.id, [at, _time, Vector2.ZERO])
+		if at.distance_to(tr[0] as Vector2) > 0.001:
+			var v := (at - (tr[0] as Vector2)) / maxf(_time - float(tr[1]), 1.0 / 60.0)
+			tr = [at, _time, (tr[2] as Vector2).lerp(v.limit_length(40.0), 0.6)]
+		_fc_track[b.id] = tr
+		seen[b.id] = true
+		var p := at + (tr[2] as Vector2) * FEAR_LEAD
+		var d := minf(p.distance_to(centre), at.distance_to(centre))
 		if d < best.z:
 			best = Vector3(p.x, p.y, d)
+	for id: int in _fc_track.keys():
+		if not seen.has(id):
+			_fc_track.erase(id)
 	return best
 
 
-## Its reactions, over the clip's pose, only while it is idle or stepping (eased
-## out within a tenth of a second when a move starts, so no Telegraph is hidden).
+## Its reactions, over the clip's pose, only while it is idle or stepping and its
+## shadow tells nothing (eased out within a tenth of a second when a move starts,
+## so no Telegraph is hidden).
 func _react(s: Array, act: int, delta: float) -> void:
 	_juice_init()
 	if not _rx.has("_found"):
 		_find_rx_nodes()
-	var calm := act == NianBoss.Act.IDLE or act == NianBoss.Act.STEP
+	# Idle or stepping, and its shadow not yet telling a move.
+	var calm := (act == NianBoss.Act.IDLE or act == NianBoss.Act.STEP) and String(s[14]) == "" and int(s[15]) <= 0
 	_calm = move_toward(_calm, 1.0 if calm else 0.0, delta * (4.0 if calm else 10.0))
 	var centre := Vector2(float(s[1]), float(s[2]))
 	_centre_seen = centre
@@ -2063,6 +2077,22 @@ func _rx_add(nm: String, deg: Vector3, w: float, drop := 0.0) -> void:
 		n.position.y -= drop * w
 
 
+## Its head's string is on (a cut head hangs limp in its own overlay: left alone).
+func _head_on() -> bool:
+	return _cut.size() > NianBoss.HEAD and _cut[NianBoss.HEAD] == 0
+
+
+## Which of its sides faces the camera (+1 right), so the covering foreleg shows.
+func _camera_side() -> float:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var fl := _rx.get("leg_fl") as Node3D
+	var fr := _rx.get("leg_fr") as Node3D
+	if cam == null or fl == null or fr == null or not fl.is_inside_tree():
+		return _fear_side
+	var at := cam.global_position
+	return 1.0 if fr.global_position.distance_to(at) < fl.global_position.distance_to(at) else -1.0
+
+
 ## Which foreleg it uses for `side` (+1 right), or "" if both strings are cut.
 func _foreleg(side: float) -> String:
 	var first := NianBoss.FR if side > 0.0 else NianBoss.FL
@@ -2073,22 +2103,24 @@ func _foreleg(side: float) -> String:
 	return ""
 
 
-## Cowering from the bundle: it shies away and covers its face with the foreleg on
-## the bundle's side, its head turned away, ears flat, trembling.
+## Cowering from the bundle: it shies away, head dipped and turned from the bundle,
+## ears flat, trembling, and covers its face with the foreleg nearer the camera
+## (so it shows from the match camera).
 func _cower_pose(w: float) -> void:
 	var sd := _fear_side
 	var tremble := Vector3(sin(_time * 47.0), 0.0, sin(_time * 39.0 + 1.0)) * 1.8
 	_rx_add("body", Vector3(9.0, 4.0 * sd, -3.0 * sd) + tremble, w, -0.12)
-	_rx_toward("head", Vector3(-34.0, 10.0 * sd, 10.0 * sd), w)
-	_rx_toward("jaw", Vector3.ZERO, w)
-	_rx_toward("ear_l", Vector3(-40, 0, 30), w)
-	_rx_toward("ear_r", Vector3(-40, 0, -30), w)
-	var leg := _foreleg(sd)
+	if _head_on():
+		_rx_toward("head", Vector3(-34.0, 10.0 * sd, 10.0 * sd), w)
+		_rx_toward("jaw", Vector3.ZERO, w)
+		_rx_toward("ear_l", Vector3(-40, 0, 30), w)
+		_rx_toward("ear_r", Vector3(-40, 0, -30), w)
+	var leg := _foreleg(_camera_side())
 	if leg != "":
 		var inward := 1.0 if leg == "fl" else -1.0
-		_rx_toward("leg_" + leg, Vector3(125.0, 0.0, 72.0 * inward), w)
-		_rx_toward("shin_" + leg, Vector3(-90.0, 0.0, 0.0), w)
-		_rx_toward("paw_" + leg, Vector3(-30.0, 0.0, 0.0), w)
+		_rx_toward("leg_" + leg, Vector3(140.0, 0.0, 24.0 * inward), w)
+		_rx_toward("shin_" + leg, Vector3(-65.0, 0.0, 0.0), w)
+		_rx_toward("paw_" + leg, Vector3(-25.0, 0.0, 0.0), w)
 
 
 ## A mocking little bow, jerked through BOW_KEYS: chin up, a flourish of a
@@ -2108,7 +2140,8 @@ func _bow_pose(w: float) -> void:
 	var cb: Array = cur["body"]
 	var body := Vector3(lerpf(pb[0], cb[0], k), lerpf(pb[1], cb[1], k), lerpf(pb[2], cb[2], k))
 	_rx_add("body", body, w, lerpf(pb[3], cb[3], k))
-	_rx_toward("head", (prev["head"] as Vector3).lerp(cur["head"] as Vector3, k), w)
+	if _head_on():
+		_rx_toward("head", (prev["head"] as Vector3).lerp(cur["head"] as Vector3, k), w)
 	if leg != "":
 		var pl: Vector3 = prev["lead"]
 		var cl: Vector3 = cur["lead"]

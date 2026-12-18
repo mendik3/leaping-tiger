@@ -247,11 +247,11 @@ func _draw_string_pips(bar: Rect2, t: float) -> void:
 		var r := Rect2(Vector2(bar.position.x + float(slot) * (w + gap), y) + jolt, Vector2(w, h))
 		draw_rect(r.grow(2.0), Color(UiStyle.INK, 0.9))
 		draw_rect(r, Color(0.06, 0.12, 0.08, 0.95))
-		var name := STRING_NAMES[k] if k < STRING_NAMES.size() else str(k + 1)
+		var label := STRING_NAMES[k] if k < STRING_NAMES.size() else str(k + 1)
 		if hp <= 0.0:
 			# Cut: a red slash through a dark pip.
 			draw_line(r.position + Vector2(4.0, h - 2.0), r.end - Vector2(4.0, h - 2.0), Color(UiStyle.LACQUER_HOT, 0.9), 2.0)
-			draw_string(font, r.position + Vector2(0.0, h - 1.5), name, HORIZONTAL_ALIGNMENT_CENTER, w, 10,
+			draw_string(font, r.position + Vector2(0.0, h - 1.5), label, HORIZONTAL_ALIGNMENT_CENTER, w, 10,
 				Color(0.55, 0.55, 0.5, 0.8))
 			continue
 		var col := Color("3dff8c")
@@ -265,5 +265,5 @@ func _draw_string_pips(bar: Rect2, t: float) -> void:
 		draw_rect(fill, col)
 		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 3.0)), Color(1, 1, 1, 0.25))
 		var at := r.position + Vector2(0.0, h - 1.5)
-		draw_string_outline(font, at, name, HORIZONTAL_ALIGNMENT_CENTER, w, 10, 3, UiStyle.INK)
-		draw_string(font, at, name, HORIZONTAL_ALIGNMENT_CENTER, w, 10, UiStyle.CREAM)
+		draw_string_outline(font, at, label, HORIZONTAL_ALIGNMENT_CENTER, w, 10, 3, UiStyle.INK)
+		draw_string(font, at, label, HORIZONTAL_ALIGNMENT_CENTER, w, 10, UiStyle.CREAM)
