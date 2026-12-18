@@ -64,13 +64,18 @@ BASE = {"eye": "fff6e6", "ink": "1d171d", "tooth": "fbf6ea", "mouth": "5a1a24", 
         "blush": "f29aa3", "horn": "f1e2b8"}
 VARIANTS = {
     # Jade and gold, the spec's dragon (chosen in round 2; option B "imperial" was dropped): a jade
-    # body, a light gold back of soft round scales, a red-orange flame mane and trim.
+    # body, a red-orange flame mane and trim. Round 4 (the pale gold back read as a washed-out
+    # plank when she lies as a bridge): a back of jade scales with deep jade rims ("scale",
+    # "scale_rim"), an amber gold ridge down the spine ("ridge") and dark jade curbs at its edges.
+    # "back" stays the pale gold of the head's forehead blaze.
     "jade": {"jade": "3e9a6b", "back": "f7de8e", "gold": "d39a3a",
+             "scale": "4fae78", "scale_rim": "154a33", "ridge": "eaa21c",
              "belly": "f2dfaa", "flame": "e2542f", "flame_tip": "f7a93a",
              "whisker": "f3d273", "iris": "e9a92c"},
 }
 GLOSS = ("eye", "iris", "tooth", "horn", "gold")     # the head's shiny bits: its second surface
-SHINY = {"eye": .25, "iris": .3, "tooth": .35, "gold": .4, "horn": .5, "back": .7, "whisker": .45}
+SHINY = {"eye": .25, "iris": .3, "tooth": .35, "gold": .4, "horn": .5, "back": .7, "whisker": .45,
+         "scale": .5, "ridge": .35, "scale_rim": .8}
 
 
 def parse_args():
@@ -161,7 +166,7 @@ def segment_mesh(i):
             a = tau * (j + .5) / SIDES + pi/2          # j = 0 is the top of the back
             s, c = sin(a), cos(a)
             if s > 0.62:
-                col = "back"
+                col = "scale_rim"           # deep jade between the scales
             elif s < -0.55:
                 col = "belly"
             else:
@@ -198,6 +203,8 @@ def segment_mesh(i):
         tip = [(s*1.11*w, 0.165, 0.26, 0.12*fin), (s*1.18*w, 0.27, 0.64, 0.08*fin), (s*1.20*w, 0.36, 0.98, 0.012)]
         sweep(m, tip, "flame_tip", side=(s, 0, 0), sides=8, steps=2, flatten=0.5)
     back_scales(m, u0)
+    ridge(m, u0, i)
+    curbs(m, u0)
     if i == NSEG - 1:
         tail(m, w)
     bmesh.ops.translate(bm, verts=list(bm.verts), vec=(0, BACK_LIFT, 0))
@@ -218,7 +225,7 @@ def _surf(x, w, d):
 
 def back_scales(m, u0):
     """Soft, round, overlapping scales over the walkable back: staggered rows of low domes, light
-    gold with a darker gold rim, each rounded edge lying toward the tail over the next row (like a
+    jade with a deep jade rim (round 4; pale gold in rounds 2-3), each rounded edge lying toward the tail over the next row (like a
     carp's). They replace the round-1 plank bands; the flame trim along both edges stays the rail."""
     w = half_width(u0 + 0.5 / NSEG)
     d = depth(u0 + 0.5 / NSEG)
@@ -241,7 +248,7 @@ def back_scales(m, u0):
                     h = hts[k] + 0.018 * f * cos(phi)       # the tail-side edge lifts a little
                     ring.append(m.bm.verts.new(Vector((x, y, zz)) + nrm * h))
                 rows.append(ring)
-            top_i, rim_i = m.idx("back"), m.idx("gold")
+            top_i, rim_i = m.idx("scale"), m.idx("scale_rim")
             for j in range(n_seg):
                 f = m.bm.faces.new((rows[0][0], rows[1][j], rows[1][(j + 1) % n_seg]))
                 f.material_index = top_i
@@ -250,6 +257,42 @@ def back_scales(m, u0):
                     jj = (j + 1) % n_seg
                     f = m.bm.faces.new((rows[k][j], rows[k + 1][j], rows[k + 1][jj], rows[k][jj]))
                     f.material_index = rim_i if k == len(rows) - 2 else top_i
+
+
+def ridge(m, u0, i):
+    """The lit path down her spine: a low, wide, rounded rail of warm amber gold along x = 0, a few
+    cm proud of the scales (Fighters stand on y = 0), on a wider band of deep jade that shows as a
+    dark line down each side of it, so it reads as a lit stripe even under the client's pale bridge
+    glow. It runs past both ends of the segment so it overlaps the next one's in a bend, with a stud
+    at the segment's middle; on seg_00 it starts inside the neck."""
+    w = half_width(u0 + 0.5 / NSEG)
+    d = depth(u0 + 0.5 / NSEG)
+    top, _ = _surf(0.0, w, d)
+    r = 0.15 * (0.7 + 0.3 * min(1.0, w / 0.9))
+    y = top + 0.02
+    z0 = -L2 - (0.45 if i == 0 else 0.3)
+    z1 = L2 + 0.26
+    band = [(0, y - 0.05, z0, r * 0.9), (0, y - 0.025, z0 + 0.25, r * 1.6), (0, y - 0.025, 0.0, r * 1.65),
+            (0, y - 0.025, z1 - 0.25, r * 1.6), (0, y - 0.05, z1, r * 0.9)]
+    sweep(m, band, "scale_rim", side=(1, 0, 0), sides=12, steps=3, flatten=0.3)
+    pts = [(0, y - 0.04, z0, r * 0.55), (0, y, z0 + 0.25, r), (0, y, 0.0, r * 1.05),
+           (0, y, z1 - 0.25, r), (0, y - 0.04, z1, r * 0.55)]
+    sweep(m, pts, "ridge", side=(1, 0, 0), sides=12, steps=3, flatten=0.4)
+    m.add("ridge", lambda bm: ell(bm, (0, y + 0.015, 0.0), (r * 1.25, 0.075, r * 1.6), segs=14, rings=8))
+
+
+def curbs(m, u0):
+    """The back's edges: a low, dark jade curb along each side, just outside the walkable width
+    (BACK_HALF) and inside the flame trim, so the edge of the path reads as an edge from above."""
+    w = half_width(u0 + 0.5 / NSEG)
+    d = depth(u0 + 0.5 / NSEG)
+    for sg in (-1, 1):
+        x = sg * 0.83 * w
+        y, _ = _surf(abs(x), w, d)
+        r = 0.075 * (0.75 + 0.25 * min(1.0, w / 0.9))
+        pts = [(x, y - 0.03, -L2 - 0.18, r * 0.6), (x, y + 0.01, -L2 + 0.1, r), (x, y + 0.015, 0.0, r),
+               (x, y + 0.01, L2 - 0.05, r), (x, y - 0.03, L2 + 0.2, r * 0.6)]
+        sweep(m, pts, "scale_rim", side=(1, 0, 0), sides=10, steps=3, flatten=0.6)
 
 
 def tail(m, w):
