@@ -315,10 +315,9 @@ const TENT_RECOIL := 0.6
 const TENT_FLINCH_HZ := 3.4
 const TENT_FLINCH_DAMP := 0.28
 const TENT_KICK: Array[float] = [0.45, 1.0, 1.0]
-## Stunned: this long after it is Stunned its head hits the planks (a squash
+## Stunned: once its head is down (FLOP_LANDED) it hits the planks (a squash
 ## and a wobble), and its tongue lolls out (TONGUE_*: its two segments'
 ## radius and length (m), its colour, how fast it comes out and goes back in).
-const FLOP_HIT := 0.3
 const TONGUE_R := 0.3
 const TONGUE_LEN := 0.75
 const TONGUE_COL := Color("ec6a8a")
@@ -419,7 +418,7 @@ var _guard_t := PackedFloat32Array()
 var _guard_face: Array[Vector2] = []
 var _balls := {}   ## chip shot serial -> {"node", "spin" (Node3D), "seen"}
 var _ball_mat: ShaderMaterial
-## Animation pass 2 (see FLINCH_HZ, FLOP_HIT, ARRIVE_AT): the body's bone
+## Animation pass 2 (see FLINCH_HZ, FLOP_LANDED, ARRIVE_AT): the body's bone
 ## touches, its flinch and wobble springs (x, velocity), how shut its eyes are
 ## and for how long more, each tentacle's recoil spring and the way it
 ## recoils, where the parts were last drawn (to tell what a strike hit), the
@@ -442,7 +441,8 @@ var _clash_pending := false
 var _daze := 0.0
 var _arrive_last := -INF
 var _fighter_at := {}
-var _flop_in := -1.0
+var _flop_landed := false  ## its Stunned head has come down on the planks (from the snapshot's flop)
+var _cur_act := -1  ## the act drawn this frame
 var _tongue: Node3D = null
 var _tongue_tip: Node3D = null
 var _tongue_out := 0.0
@@ -1893,7 +1893,6 @@ func on_event(ev: Dictionary) -> void:
 			if sfx == null or not sfx.has("octopus_crab_delivered"):
 				_cue("octopus_regrip", "pingpong_pok", -6.0, 0.8)  # a crab's delivery sounds in its place
 		"octopus_stunned":
-			_flop_in = FLOP_HIT
 			_cue("octopus_stunned", "smash_twinkle", -4.0, 0.8)
 			_shake = maxf(_shake, 0.35)
 			_flash = 1.0
@@ -2142,6 +2141,13 @@ func _arrive_time() -> float:
 ## Each frame, after _place_glb: the springs and the eyes step on, the
 ## flop hits the planks, the tongue lolls, the arrival lifts it out of the
 ## sea, and the touches go on its model and bones.
+## The flinch springs: stepped at most this long at a time, and over at most SPRING_MAX_DT a frame.
+const SPRING_STEP := 1.0 / 240.0
+const SPRING_MAX_DT := 0.1
+## Its Stunned head counts as down on the planks from this much of the sim's flop.
+const FLOP_LANDED := 0.95
+
+
 func _anim2_body(act: int, delta: float, s: Array) -> void:
 	_last_tents = s[18]
 	_last_head = Vector2(float(s[9]), float(s[10]))
@@ -2152,10 +2158,15 @@ func _anim2_body(act: int, delta: float, s: Array) -> void:
 		_tfl[k] = _spring(_tfl[k], TENT_FLINCH_HZ, TENT_FLINCH_DAMP, delta)
 	_squeeze_left = maxf(0.0, _squeeze_left - delta)
 	_squeeze = move_toward(_squeeze, 1.0 if _squeeze_left > 0.0 else 0.0, (SQUEEZE_IN if _squeeze_left > 0.0 else SQUEEZE_OUT) * delta)
-	if _flop_in >= 0.0:
-		_flop_in -= delta
-		if _flop_in < 0.0 and act == OctopusBoss.Act.STUNNED:
-			_kick(1, 0.9)  # its head hits the planks
+	# A clash or tink with no boss_hit this frame (a Parry disarm) mustn't hold over to a later hit.
+	_clash_pending = false
+	_tink_pending = false
+	_cur_act = act
+	# Its head hits the planks as the sim's flop comes down (not on a frame timer, so a hitch can't run ahead).
+	var landed := act == OctopusBoss.Act.STUNNED and s.size() > 23 and float(s[23]) >= FLOP_LANDED
+	if landed and not _flop_landed:
+		_kick(1, 0.9)
+	_flop_landed = landed
 	var out3 := _model.global_basis.z.normalized()  # out over the sea
 	var a := _arrive_time()
 	var lift := 0.0
@@ -2206,11 +2217,19 @@ func _anim2_body(act: int, delta: float, s: Array) -> void:
 
 
 ## A damped spring (x, velocity) stepped on by dt toward 0.
+## Stepped in slices of at most SPRING_STEP s, so a slow frame (or a long
+## hitch) never lets it blow up.
 func _spring(v: Vector2, hz: float, damp: float, dt: float) -> Vector2:
 	var om := TAU * hz
-	var vel := v.y + (-om * om * v.x - 2.0 * damp * om * v.y) * minf(dt, 0.05)
-	var x := v.x + vel * minf(dt, 0.05)
-	if absf(x) < 0.0005 and absf(vel) < 0.005:
+	var left := minf(dt, SPRING_MAX_DT)
+	var x := v.x
+	var vel := v.y
+	while left > 0.0:
+		var h := minf(left, SPRING_STEP)
+		vel += (-om * om * x - 2.0 * damp * om * vel) * h
+		x += vel * h
+		left -= h
+	if not is_finite(x) or not is_finite(vel) or (absf(x) < 0.0005 and absf(vel) < 0.005):
 		return Vector2.ZERO
 	return Vector2(x, vel)
 
@@ -2224,7 +2243,8 @@ func _kick(tier: int, amount := 1.0) -> void:
 	var wk := WOBBLE_KICK[tier] * amount
 	if wk > 0.0:
 		_wob.y = maxf(_wob.y, wk * TAU * WOBBLE_HZ)
-	_squeeze_left = maxf(_squeeze_left, SQUEEZE_TIME[tier])
+	if _cur_act != OctopusBoss.Act.STUNNED:
+		_squeeze_left = maxf(_squeeze_left, SQUEEZE_TIME[tier])  # Stunned, its eyes keep spinning
 
 
 ## Tentacle k's tip away from its striker (a rotation about its grip spot),
@@ -2299,7 +2319,7 @@ func _ease_out_back(u: float, over: float) -> float:
 func _loll_tongue(act: int, delta: float) -> void:
 	if _tongue == null:
 		return
-	var want := 1.0 if act == OctopusBoss.Act.STUNNED and _flop_in < 0.0 else 0.0
+	var want := 1.0 if _flop_landed else 0.0
 	_tongue_out = move_toward(_tongue_out, want, TONGUE_RATE * delta)
 	_tongue.visible = _tongue_out > 0.01 and _model.visible
 	if not _tongue.visible:
