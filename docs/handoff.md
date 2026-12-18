@@ -18,8 +18,8 @@ Snapshots of unfinished work are on branches `wip/boss-dragon` and `wip/model-dr
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
 The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.
 
-### Nian — paused
-Snapshots on `wip/boss-nian` and `wip/model-nian`; see `docs/boss-nian.md`.
+### Marionette Nian — built, waiting for the user to play it (2026-12-18)
+All on branch `claude/nian-72a645` (worktree `.claude/worktrees/nian`), caught up with main on 2026-12-18: the Boss and its bots, the Shadow Puppet Stage, the round-2 model (concept 2, the shadow puppet), Lyria music, sound effects and the smoothed animation pass. The `wip/*-nian`, `boss-nian`, `model-nian`, `music-nian` and `sfx-nian` branches are older and superseded. Spec: `docs/boss-nian.md`. Open: the user plays it; `tests/smoke.sh` before it goes into main; the green eye's line has no voice clip (`nian_eye_line_<n>`, paid, only if asked).
 
 ### Monkey's Hair Clone rework (done 2026-12-17, in main)
 - **No more Parry on the decoy's spin.** Today the decoy's spin is a Signature strike, so a Parry turns it back and knocks the Monkey off. Take that away: the spin can't be Parried (a Dodge still avoids it). Update the glossary's Hair Clone entry and the tests that expect the turn-back.
