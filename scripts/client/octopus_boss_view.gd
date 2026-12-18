@@ -46,6 +46,8 @@ const GLB_STUN_LEAN := 1.2
 const GLB_SWING_REACH := 4.42
 ## Seconds either side of the landing over which that stretch eases in and out.
 const GLB_STRETCH_SPAN := 0.25
+## How much of a reach's stretch also thickens the tentacle (0: none, 1: as much as it lengthens).
+const GLB_STRETCH_GIRTH := 0.15
 ## How fast a tentacle turns to its swing's aim (1/s, eased).
 const GLB_TURN_RATE := 10.0
 ## One eye's iris turns green this long in its Rage (LAO-9000's hand).
@@ -184,6 +186,37 @@ const SWAY := 0.09
 const SWAY_RATE := 1.3
 ## The monocle is off its face this long after a big clash (s).
 const MONOCLE_OFF := 3.0
+## Defeated: the [from, to] seconds its model shows as LAO-9000's green
+## scrolling 1s and 0s, and how long it holds before sinking.
+const MATRIX_BURSTS: Array[Vector2] = [Vector2(0.15, 0.5), Vector2(0.62, 0.7), Vector2(0.82, 1.3)]
+const MATRIX_HOLD := 1.35
+const MATRIX_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform vec4 glyph : source_color = vec4(0.2, 1.0, 0.53, 1.0);
+uniform float cell = 14.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void fragment() {
+	vec2 px = FRAGCOORD.xy / cell;
+	float col = floor(px.x);
+	float speed = 2.0 + 4.0 * hash(vec2(col, 1.0));
+	px.y += TIME * speed;  // each column falls at its own pace
+	vec2 id = floor(px);
+	vec2 f = fract(px) - 0.5;
+	float bit = step(0.5, hash(id + floor(TIME * 6.0) * 0.37));
+	// a 1: a bar; a 0: a ring
+	float one = step(abs(f.x), 0.07) * step(abs(f.y), 0.32);
+	float zero = step(abs(length(f * vec2(1.6, 1.0)) - 0.3), 0.07);
+	float g = mix(zero, one, bit);
+	float bright = 0.35 + 0.65 * hash(vec2(col, id.y));
+	ALBEDO = mix(vec3(0.0, 0.08, 0.03), glyph.rgb * bright * 1.4, g);
+}
+"""
+## The .glb's skins that flush red in its Rage, and that red.
+const RAGE_SKINS: Array[String] = ["skin", "skin_dark", "belly"]
+const RAGE_SKIN := Color("c01f3a")
+## How far in over the deck from its head the STUNNED! pop-up shows (m).
+const STUNNED_POP_IN := 4.0
 
 var _ground: ImmediateMesh
 var _head: Node3D            ## head, eyes, monocle and caddy bag
@@ -197,6 +230,10 @@ var _glb := false
 var _glitch := 0.0                     ## seconds left of the green eye flicker
 var _sink := 0.0                       ## how far it has slid back into the sea (Defeated)
 var _rage_glow := 0.0
+var _matrix_t := -1.0  ## seconds into its defeat (-1: not defeated)
+var _matrix_mat: ShaderMaterial
+var _matrix_shown := false
+var _rage_skins := {}  ## the .glb's skin material name -> [its copy, its own colour]
 var _swing_seen := -1
 var _club_mat: StandardMaterial3D
 var _skin_mat: StandardMaterial3D
@@ -385,6 +422,11 @@ func _load_glb() -> bool:
 			if sm != null and sm.resource_name == "iris_l":
 				_iris = m
 				_iris_surface = i
+			elif sm is StandardMaterial3D and sm.resource_name in RAGE_SKINS:
+				# Its own copy of each skin, flushed red in its Rage (update_view).
+				if not _rage_skins.has(sm.resource_name):
+					_rage_skins[sm.resource_name] = [sm.duplicate(), (sm as StandardMaterial3D).albedo_color]
+				m.set_surface_override_material(i, _rage_skins[sm.resource_name][0])
 	_iris_green = StandardMaterial3D.new()
 	_iris_green.albedo_color = GLITCH_COL
 	_iris_green.emission_enabled = true
@@ -520,7 +562,15 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_glitch = maxf(0.0, _glitch - delta)
 	_sniff = maxf(0.0, _sniff - delta)
 	_sniff_wait = maxf(0.0, _sniff_wait - delta)
-	_sink = minf(1.0, _sink + delta * 0.5) if act == OctopusBoss.Act.DEFEATED else 0.0
+	# Defeated: it glitches into LAO-9000's green digits a moment (a nudge
+	# toward the Giant AI), then slides back into the sea.
+	if act == OctopusBoss.Act.DEFEATED:
+		_matrix_t = maxf(_matrix_t, 0.0) + delta
+	else:
+		_matrix_t = -1.0
+	_matrix_overlay(_matrix_on(_matrix_t))
+	var sinking := act == OctopusBoss.Act.DEFEATED and _matrix_t >= MATRIX_HOLD
+	_sink = minf(1.0, _sink + delta * 0.5) if sinking else (_sink if act == OctopusBoss.Act.DEFEATED else 0.0)
 	var raging := bool(s[17])
 	_rage_glow = move_toward(_rage_glow, 1.0 if raging else 0.0, delta)
 	var rim := float(s[12])
@@ -581,6 +631,32 @@ func _deck_y(p: Vector2) -> float:
 ## inward as far as its head flops in the sim (less the Stunned clip's own
 ## loll). Its spare clubs show while its bag holds them; its left iris glows
 ## green a moment in its Rage.
+func _matrix_on(t: float) -> bool:
+	for b: Vector2 in MATRIX_BURSTS:
+		if t >= b.x and t < b.y:
+			return true
+	return false
+
+
+## Every mesh of its model (body, tentacles, clubs) drawn as green digits, or not.
+func _matrix_overlay(on: bool) -> void:
+	if on == _matrix_shown or _model == null:
+		return
+	_matrix_shown = on
+	if on and _matrix_mat == null:
+		var sh := Shader.new()
+		sh.code = MATRIX_SHADER
+		_matrix_mat = ShaderMaterial.new()
+		_matrix_mat.shader = sh
+	var roots: Array[Node] = [_model]
+	roots.append_array(_tentacles)
+	for r: Node in roots:
+		for n: Node in r.find_children("*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).material_override = _matrix_mat if on else null
+	if on:
+		_glitch = maxf(_glitch, 0.2)
+
+
 func _place_glb(rim: float, flop: float, act: int, s: Array) -> void:
 	var out := Vector2.from_angle(deg_to_rad(Rules.OCTOPUS_HEAD_DEG))
 	var at := out * (rim - flop * maxf(0.0, Rules.OCTOPUS_HEAD_FLOP - GLB_STUN_LEAN))
@@ -591,6 +667,10 @@ func _place_glb(rim: float, flop: float, act: int, s: Array) -> void:
 	var spares := int(s[13])
 	for n in _spares.size():
 		_spares[n].visible = n < spares
+	for nm: String in _rage_skins:
+		var pair: Array = _rage_skins[nm]
+		(pair[0] as StandardMaterial3D).albedo_color = (pair[1] as Color).lerp(RAGE_SKIN,
+			_rage_glow * (0.45 + 0.15 * sin(_time * 6.0)))
 	if _iris != null:
 		var green := _glitch > 0.0 and fmod(_time, 0.2) < 0.15
 		_iris.set_surface_override_material(_iris_surface, _iris_green if green else null)
@@ -611,7 +691,7 @@ func _place_head(head: Vector2, flop: float, act: int, act_time: float) -> void:
 		var green := _glitch > 0.0 and fmod(_time, 0.12) < 0.07
 		_eye_mat.albedo_color = GLITCH_COL if green else Color("fff8ec").lerp(Color("ffb3b3"), _rage_glow * 0.6)
 	if _skin_mat != null:
-		_skin_mat.albedo_color = SKIN.lerp(Color("c01f3a"), _rage_glow * (0.5 + 0.2 * sin(_time * 6.0)))
+		_skin_mat.albedo_color = SKIN.lerp(RAGE_SKIN, _rage_glow * (0.5 + 0.2 * sin(_time * 6.0)))
 
 
 ## Tentacle k: from below the rail, up over it, and down onto the deck to its
@@ -763,8 +843,15 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 		_tent_face[k] = face
 	_tent_face[k] = _tent_face[k].slerp(face, 1.0 - exp(-GLB_TURN_RATE * delta)).normalized()
 	var f := _tent_face[k]
-	var st := stretch
-	var basis := Basis.looking_at(Vector3(f.x, 0.0, f.y)) * Basis.from_scale(Vector3(-st if mirror else st, 1.0, st))
+	# Stretched along its reach only (the line its club meets), so a long reach
+	# makes it longer, not fatter: GLB_STRETCH_GIRTH of the stretch goes into its girth.
+	var reach_at := f.rotated(deg_to_rad(GLB_SWING_IMPACT_DEG) * (-1.0 if mirror else 1.0))
+	var girth := lerpf(1.0, stretch, GLB_STRETCH_GIRTH)
+	var along := Vector3(reach_at.x, 0.0, reach_at.y)
+	var widen := Basis.from_scale(Vector3(girth, 1.0, girth))
+	widen.x += along * along.x * (stretch - girth)
+	widen.z += along * along.z * (stretch - girth)
+	var basis := widen * Basis.looking_at(Vector3(f.x, 0.0, f.y)) * Basis.from_scale(Vector3(-1.0 if mirror else 1.0, 1.0, 1.0))
 	# Travelling: sunk below the rail, leaning out over the hull.
 	basis = Basis(Vector3.RIGHT.rotated(Vector3.UP, atan2(f.x, f.y)), -0.6 * sunk) * basis
 	node.global_transform = Transform3D(basis, Vector3(base.x, _deck_y(base) - SINK_DEPTH * sunk, base.y))
@@ -1435,7 +1522,9 @@ func on_event(ev: Dictionary) -> void:
 			_flash = 1.0
 			_puff(at, 18, 3.0)
 			if props != null:
-				props.pop("STUNNED!", at + Vector3.UP * 2.0, Color("ffe066"), 120, OctopusProps.POP_LIFT_HIGH)
+				# Out over the deck in front of its head, clear of the Boss bar above it.
+				var inward := -Vector3(at.x, 0.0, at.z).normalized() if Vector2(at.x, at.z).length() > 0.1 else Vector3.BACK
+				props.pop("STUNNED!", at + inward * STUNNED_POP_IN, Color("ffe066"), 120)
 		"octopus_rage":
 			_glitch = GLITCH_TIME  # one eye flickers green, a moment (LAO-9000's hand)
 			_play("twist_gong", 0.0, 0.7)

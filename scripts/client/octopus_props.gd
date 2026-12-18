@@ -45,6 +45,11 @@ const POP_LIFE := 0.9
 const POP_LIFT := 1.4
 const POP_LIFT_HIGH := 5.5
 const POP_OUTLINE := 26
+## A pop-up within POP_STACK_NEAR m (across the deck) of one younger than
+## POP_STACK_AGE s goes POP_STACK_GAP m (at font size 64) above it instead.
+const POP_STACK_NEAR := 3.0
+const POP_STACK_AGE := 0.6
+const POP_STACK_GAP := 1.1
 ## Ink bubbles a second per metre of puddle, and the most at once.
 const BUBBLE_RATE := 1.6
 const BUBBLES_MAX := 60
@@ -455,6 +460,13 @@ func pop(text: String, at: Vector3, col: Color, size := 64, lift := POP_LIFT) ->
 	l.top_level = true
 	add_child(l)
 	l.position = at + Vector3(0, lift, 0)
+	# Stacked above any fresh pop-up close by, never drawn over it.
+	for p: Dictionary in _pops:
+		var other := p["node"] as Label3D
+		var flat := Vector2(other.position.x - l.position.x, other.position.z - l.position.z)
+		if float(p["age"]) < POP_STACK_AGE and flat.length() < POP_STACK_NEAR \
+				and absf(other.position.y - l.position.y) < POP_STACK_GAP * float(size) / 64.0:
+			l.position.y = other.position.y + POP_STACK_GAP * float(size + other.font_size) / 128.0
 	_pops.append({"node": l, "age": 0.0})
 
 
