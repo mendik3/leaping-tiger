@@ -440,7 +440,6 @@ var _tink_pending := false
 var _clash_pending := false
 var _daze := 0.0
 var _arrive_last := -INF
-var _fighter_at := {}
 var _flop_landed := false  ## its Stunned head has come down on the planks (from the snapshot's flop)
 var _cur_act := -1  ## the act drawn this frame
 var _tongue: Node3D = null
@@ -544,7 +543,6 @@ func set_fighters(at: Dictionary) -> void:
 	for id: int in at:
 		pts.append(at[id] as Vector3)
 	props.set_fighters(pts)
-	_fighter_at = at
 
 
 ## Each fighter's drawn model by id (from the client), to size the grab's coil to it.
@@ -848,11 +846,6 @@ func _deck_y(p: Vector2) -> float:
 	return hazard.ground_height(Vector3(p.x, 0.0, p.y)) if hazard != null else 0.0
 
 
-## The .glb: its origin at the stern rail below its head (Rules.OCTOPUS_HEAD_DEG,
-## at the rim now), on the deck, facing the deck's centre. Stunned, it slumps
-## inward as far as its head flops in the sim (less the Stunned clip's own
-## loll). Its spare clubs show while its bag holds them; its left iris glows
-## green a moment in its Rage.
 ## The grab's coil and the chip shots' putter, when their models are there
 ## (else the Telegraph lines alone show them).
 func _load_props() -> void:
@@ -935,6 +928,8 @@ func _place_putter(c: Dictionary, st: int, at: Vector2, d: Vector2) -> void:
 	p.visible = t < PUTTER_LINGER
 	var ball: Vector2 = c["putt_at"]
 	var dir: Vector2 = c["putt_d"]
+	if dir.length() < 0.01:
+		dir = Vector2.DOWN
 	var face := Basis.looking_at(Vector3(dir.x, 0.0, dir.y))
 	var stand := ball - dir * PUTTER_BACK
 	var grip := Vector3(stand.x, _deck_y(stand) + 3.0, stand.y) - face.x * PUTTER_BLADE_X
@@ -979,6 +974,11 @@ func _matrix_overlay(on: bool) -> void:
 		_glitch = maxf(_glitch, 0.2)
 
 
+## The .glb: its origin at the stern rail below its head (Rules.OCTOPUS_HEAD_DEG,
+## at the rim now), on the deck, facing the deck's centre. Stunned, it slumps
+## inward as far as its head flops in the sim (less the Stunned clip's own
+## loll). Its spare clubs show while its bag holds them; its left iris glows
+## green a moment in its Rage.
 func _place_glb(rim: float, flop: float, act: int, s: Array) -> void:
 	var out := Vector2.from_angle(deg_to_rad(Rules.OCTOPUS_HEAD_DEG))
 	var at := out * (rim - flop * maxf(0.0, Rules.OCTOPUS_HEAD_FLOP - GLB_STUN_LEAN))
@@ -1633,7 +1633,7 @@ func _draw_ink(s: Array, act: int, act_time: float, a: Array, b: Array, t: float
 		var r := ink[i + 2]
 		var age := ink[i + 4]
 		var sd := c.x * 3.1 + c.y * 1.7
-		_puddle(ink.size() / 5, i / 5, c, r, sd)
+		_puddle(i / 5, c, r, sd)
 		for n in 2:
 			# Ripples running outward.
 			var k := fmod(_time * 0.5 + float(n) * 0.5 + sd, 1.0)
@@ -1672,9 +1672,9 @@ func _draw_ink(s: Array, act: int, act_time: float, a: Array, b: Array, t: float
 	_disc(at, BLOB_SIZE * (1.6 - 0.7 * (1.0 - hk)), Color(0.0, 0.0, 0.0, 0.2 + 0.35 * (1.0 - hk)), 0.07)
 
 
-## Puddle n of `count`: a quad lying on the tilted deck at c, drawn by
+## Puddle n: a quad lying on the tilted deck at c, drawn by
 ## PUDDLE_SHADER as glossy oily ink with a lobed edge and a soaked rim.
-func _puddle(_count: int, n: int, c: Vector2, r: float, seed: float) -> void:
+func _puddle(n: int, c: Vector2, r: float, seed: float) -> void:
 	while _puddles.size() <= n:
 		if _puddle_mat == null:
 			var sh := Shader.new()
@@ -2283,7 +2283,7 @@ func _flinch(p: Vector2, by: int, full: bool) -> void:
 			best_d = dk
 	if best < 0 or best >= _tfl.size():
 		return
-	var from: Variant = _fighter_at.get(by)
+	var from: Variant = _drawn_at.get(by)
 	var dir := p - Vector2((from as Vector3).x, (from as Vector3).z) if from is Vector3 else p
 	_tfl_dir[best] = dir.normalized() if dir.length() > 0.01 else p.normalized()
 	_tfl[best].y = maxf(_tfl[best].y, TENT_KICK[tier] * TAU * TENT_FLINCH_HZ)
