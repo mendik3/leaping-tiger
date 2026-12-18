@@ -1254,6 +1254,10 @@ const PUPPET_CURTAIN_RIM_INSET := 1.5
 ## RNG picks. Its shove never carries a fighter outward: near the rim only the
 ## part of it along the rim is kept.
 const PUPPET_CURTAIN_MID := 0.3
+## Nor off the stage: a shove is capped so the fighter stops at least
+## PUPPET_CURTAIN_RIM_KEEP m (plus its radius) inside the rim
+## (PuppetStage._safe_speed), whatever its animal or Balance.
+const PUPPET_CURTAIN_RIM_KEEP := 0.6
 ## When: rarely before the Boss's Rage (the first not before
 ## PUPPET_CURTAIN_FIRST s into the fight, then every PUPPET_CURTAIN_EVERY.x..y
 ## s), often in it (PUPPET_CURTAIN_RAGE_FIRST s after the Rage starts, then

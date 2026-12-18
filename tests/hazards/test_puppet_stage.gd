@@ -725,3 +725,69 @@ func test_puppet_stage_prediction_replay_matches_with_a_curtain() -> void:
 	t.check(again.pos.is_equal_approx(first.pos) and again.state == first.state,
 		"replayed state equals the original with a curtain on the stage")
 	t.done()
+
+
+## Every animal, at zero and full Balance, on the whole stage and the last
+## crumbled one, standing where a lane meets the rim at either end and on
+## either side of its line: the curtain's shove leaves it standing on the
+## boards once it has stopped (Rules.PUPPET_CURTAIN_RIM_KEEP).
+func test_puppet_stage_curtain_never_rings_anyone_out() -> void:
+	print("puppet stage: a curtain's shove never carries a fighter off the stage, any animal, any Balance")
+	var off := 0
+	var tried := 0
+	var shoved := 0
+	var worst := ""
+	for animal: String in Rules.ANIMALS:
+		for radius: float in [Rules.PUPPET_FLOOR[0], Rules.PUPPET_FLOOR[Rules.PUPPET_FLOOR.size() - 1]]:
+			for balance: float in [0.0, Rules.BALANCE_MAX]:
+				for end: float in [-1.0, 1.0]:
+					for side: float in [-1.0, 1.0]:
+						var s := RoundSim.new()
+						s.setup([{"id": 1, "animal": animal}], ID)
+						s.arena_radius = radius
+						s.phase = RoundSim.Phase.FIGHT
+						s.practice = true
+						_ps(s).next_at = 1.0e9
+						_ps(s).curtain_at = 1.0e9
+						var f := s.fighters[1] as Fighter
+						var z := 1.0 + side * 1.6
+						var x := end * (sqrt(radius * radius - z * z) - f.stat("radius") - 0.15)
+						f.pos = Vector3(x, 0, z)
+						f.balance = balance
+						_curtain(s, Vector2(0, 1), 1.0, -1.0)
+						var got := 0
+						for k in int(4.0 * Rules.TICK_RATE):
+							s.step({})
+							got += _events(s, "curtain_shove").size()
+							f.balance = balance if k < int(Rules.PUPPET_CURTAIN_SWEEP * Rules.TICK_RATE) + 2 else f.balance
+						tried += 1
+						shoved += got
+						if not f.is_in() or f.state == Fighter.State.KNOCKBACK:
+							off += 1
+							worst = "%s r%.0f bal %.0f end %+.0f side %+.0f" % [animal, radius, balance, end, side]
+	t.check(off == 0 and shoved == tried, "%d stands, %d shoved, %d carried off (%s)" % [tried, shoved, off, worst])
+	t.done()
+
+
+func test_puppet_stage_rests_once_the_boss_is_defeated() -> void:
+	print("puppet stage: no curtain and no new bundle once the Boss is Defeated (its collapse, the green eye)")
+	var s := _stage([Vector3(0, 0, 5)], true)
+	var ear := EarBoss.new()
+	ear.raging = true
+	ear.pos = Vector3(0, 0, -8)
+	s.boss = ear
+	_ps(s).curtain_at = 0.5
+	_ps(s).next_at = 0.5
+	for k in int(1.0 * Rules.TICK_RATE):
+		s.step({})
+	var marked := _ps(s).curtain_warn > 0.0
+	ear.state = Fighter.State.OUT
+	var spawns := 0
+	var curtains := 0
+	for k in int(8.0 * Rules.TICK_RATE):
+		s.step({})
+		spawns += _events(s, "firecracker_spawn").size()
+		curtains += _events(s, "curtain_warn").size() + _events(s, "curtain_sweep").size() + _events(s, "curtain_shove").size()
+	t.check(marked and _ps(s).curtain_warn == 0.0 and _ps(s).curtain_sweep == 0.0, "the marked curtain is called off")
+	t.check(spawns == 0 and curtains == 0, "nothing new for 8 s (%d bundles, %d curtain events)" % [spawns, curtains])
+	t.done()

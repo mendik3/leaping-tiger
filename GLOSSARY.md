@@ -219,6 +219,14 @@ _Avoid_: Feint (a fighter's move), fake-out
 A bundle of firecrackers on the Shadow Puppet Stage, part of its Hazard, appearing at set moments and spots. A Swing, projectile or Signature golfs it, flying like the Gong Golf ball; it goes off where it lands, on hitting the Marionette Nian or when its fuse runs out, shoving fighters near it (a Shockwave, not a strike).
 _Avoid_: Bomb, explosive, grenade
 
+**Landing mark**:
+Where a golfed Firecracker will burst, drawn on the Shadow Puppet Stage: a dotted arc down to a ring the size of its burst, with a glowing ring inside that tightens as its fuse runs out.
+_Avoid_: Target, reticle
+
+**Sweeping curtain**:
+Part of the Shadow Puppet Stage's Hazard: now and then (rarely before the Marionette Nian's Rage, often in it) a lane across the stage is marked, then a red theatre curtain sweeps across it toward the centre and shoves every fighter it reaches (a Shockwave, not a strike). Its shove never carries anyone off the stage.
+_Avoid_: Wall, wave, sweep attack
+
 **Flinch**:
 The Marionette Nian's opening: a Firecracker going off near it startles it for a few seconds, dropping whatever it was doing, and every strike does full damage. It cannot flinch again for a moment after.
 _Avoid_: Stun (for the Nian), scare
