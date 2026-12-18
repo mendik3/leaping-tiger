@@ -197,11 +197,18 @@ func _bridge_distance(pos: Vector2) -> float:
 	return pos.distance_to(bridge_nearest(pos))
 
 
+## Whether this spot (x, z) is on the dragon's body lying as a bridge: one
+## standing there rides the bridge, never a drifting cloud beneath it.
+func on_bridge(pos: Vector2) -> bool:
+	return has_bridge() and _bridge_distance(pos) <= bridge_width * 0.5
+
+
 # --- Rules (every peer) -------------------------------------------------------
 
 ## Moves the drifting clouds to the fight time now and carries their riders:
 ## every fighter on its feet (or sliding) on a drifting cloud, not on the main
-## floor, moves with it, and so does whatever the Boss has lying there
+## floor nor on the dragon's body lying across it (DragonBoss carries those),
+## moves with it, and so does whatever the Boss has lying there
 ## (Boss.riders(): its Pearl, a ball, unless something holds it). Riding is
 ## done here, not through drift(), so it carries a fighter in every state
 ## (mid-Swing, Dodge or slide too) and never twice.
@@ -218,8 +225,9 @@ func round_step(sim: RoundSim) -> void:
 		if not f.is_in() or f.state == Fighter.State.LEDGE or absf(f.pos.y) > Rules.CLOUD_SEA_RIDE_Y \
 				or (f is GongBall and (f as GongBall).pinned):
 			continue
-		var k := _under(Vector2(f.pos.x, f.pos.z), floor_r)
-		if k >= 1:
+		var at := Vector2(f.pos.x, f.pos.z)
+		var k := _under(at, floor_r)
+		if k >= 1 and not on_bridge(at):  # on her body it rides the bridge alone
 			riders.append(f)
 			rides.append(k)
 	var before: Array[Vector2] = []

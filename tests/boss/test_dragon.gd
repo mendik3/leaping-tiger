@@ -8,10 +8,10 @@ var t: RuleTests
 
 ## A Boss Rush Round against the dragon, already fighting: fighter k + 1 at
 ## spots[k] (pandas).
-static func dragon_sim(spots: Array) -> RoundSim:
+static func dragon_sim(spots: Array, animal := "panda") -> RoundSim:
 	var entries: Array = []
 	for k in spots.size():
-		entries.append({"id": k + 1, "animal": "panda"})
+		entries.append({"id": k + 1, "animal": animal})
 	var s := RoundSim.new()
 	s.setup(entries, "", Rules.BOSS_TEAM_STOCKS, "dragon")
 	s.boss.seed_with(4321)
@@ -684,6 +684,110 @@ func test_a_bridge_onto_a_drifting_cloud_follows_it() -> void:
 	t.check(followed, "its head stays on the cloud as it drifts")
 	t.check(f.is_in() and f.state == Fighter.State.NORMAL and sea.on_floor(Kit.flat(f), s.arena_radius),
 		"the fighter on its body is carried along and still stands")
+	t.done()
+
+
+## She lies Stunned as a still bridge (its head on cloud 1 if `on_cloud`, else
+## wherever the crash put it), for good, the imps away: the sim.
+static func still_bridge(spots: Array, on_cloud: bool, animal := "panda") -> RoundSim:
+	var s := dragon_sim(spots, animal)
+	var d := dr(s)
+	var sea := s.hazard as CloudSea
+	if on_cloud:
+		s.step({})
+		var c := sea.cloud_center(1)
+		d.lane_dir = c.normalized()
+		d.lane_from = c - d.lane_dir * Rules.DRAGON_DIVE_RUN
+		d.lane_to = c
+		d.dive_cloud = 1
+		d._crash(s)
+	else:
+		d.act_len = 99.0
+		crash(s)
+	d.bridge_cloud = 0  # the bridge stays where it lies
+	d._set_act(DragonBoss.Act.STUNNED, 999.0)
+	for k in d.imp_state.size():
+		d.imp_state[k] = DragonBoss.Imp.OFF
+		d.imp_time[k] = 999.0
+	return s
+
+
+## How far along the bridge toward her head (0 at its centre, negative behind).
+static func along_head(d: DragonBoss, f: Fighter) -> float:
+	return (Kit.flat(f) - d.head).dot(d.heading)
+
+
+func test_a_cloud_drifting_under_the_bridge_does_not_carry_its_riders() -> void:
+	print("dragon: a drifting cloud sliding under her body lying as a bridge leaves those standing on the body where they are")
+	var s := still_bridge([Vector3(0, 0, 4)], true)
+	var d := dr(s)
+	var sea := s.hazard as CloudSea
+	var spot := Vector2.INF
+	for k in d.body.size():
+		var p := d.body[k]
+		if sea.cloud_under(p) == 1 and p.distance_to(d.head) > Rules.DRAGON_HEAD_WALL + 1.0:
+			spot = p
+			break
+	t.check(spot != Vector2.INF, "a point of her body lies over cloud 1")
+	var f: Fighter = s.fighters[1]
+	f.pos = Vector3(spot.x, 0, spot.y)
+	var from := sea.cloud_center(1)
+	var still := true
+	for k in 60:
+		s.step({})
+		still = still and Kit.flat(f).distance_to(spot) < 0.01
+	t.check(sea.cloud_center(1).distance_to(from) > 0.3,
+		"the cloud drifts on (%.2f m)" % sea.cloud_center(1).distance_to(from))
+	t.check(still and f.is_in() and f.state == Fighter.State.NORMAL and sea.on_bridge(Kit.flat(f)),
+		"the fighter on her body keeps its place (%.2f m off)" % Kit.flat(f).distance_to(spot))
+	t.done()
+
+
+func test_her_head_is_a_wall_at_the_bridge_end() -> void:
+	print("dragon: walking along her body toward her head stops at her head; it never walks off through it")
+	for on_cloud: bool in [false, true]:
+		var s := still_bridge([Vector3(0, 0, 4)], on_cloud)
+		var d := dr(s)
+		var f: Fighter = s.fighters[1]
+		var start := d.body[4]
+		f.pos = Vector3(start.x, 0, start.y)
+		var stop := Rules.DRAGON_HEAD_WALL + f.stat("radius")
+		var past := 0.0
+		for k in 3 * Rules.TICK_RATE:
+			s.step({1: Kit.frame(d.heading, d.heading)})
+			past = maxf(past, along_head(d, f) + stop)
+		var sea := s.hazard as CloudSea
+		t.check(past < 0.01 and absf(along_head(d, f) + stop) < 0.05,
+			"%s: it stops %.2f m short of her head's centre (%.3f past)" % [
+				"on a cloud" if on_cloud else "over the sea", -along_head(d, f), past])
+		t.check(f.is_in() and f.state == Fighter.State.NORMAL and sea.on_bridge(Kit.flat(f)),
+			"and still stands on her body")
+	t.done()
+
+
+func test_a_combo_at_her_head_stays_on_the_bridge() -> void:
+	print("dragon: three-hit Combos at her head never carry the striker past it and off the bridge")
+	for animal: String in ["rhino", "panda", "tiger"]:
+		var s := still_bridge([Vector3(0, 0, 4)], false, animal)
+		var d := dr(s)
+		var f: Fighter = s.fighters[1]
+		var stop := Rules.DRAGON_HEAD_WALL + f.stat("radius")
+		var start := d.head - d.heading * (stop + 0.3)
+		f.pos = Vector3(start.x, 0, start.y)
+		f.facing = d.heading
+		var hp := d.health
+		var past := -99.0
+		var off := false
+		for k in 4 * 3 * 8 + 30:
+			var press := k < 4 * 3 * 8 and k % 8 < 2
+			var fr := Kit.frame(d.heading if k % 24 >= 20 else Vector2.ZERO, d.heading)
+			fr.swing = press
+			s.step({1: fr})
+			past = maxf(past, along_head(d, f) + stop)
+			off = off or not f.is_in() or f.state == Fighter.State.FALLING
+		t.check(d.health < hp, "%s: its Combos strike her head (%.0f off)" % [animal, hp - d.health])
+		t.check(past < 0.01 and not off and (s.hazard as CloudSea).on_bridge(Kit.flat(f)),
+			"%s: it stays on her body, never past her head (%.3f past)" % [animal, past])
 	t.done()
 
 

@@ -708,6 +708,35 @@ func _pick(ids: Array[int]) -> int:
 	return pick
 
 
+## Lying as a bridge, its head is a wall at the bridge's end: a fighter on
+## its body (within the bridge's width of its line) behind its head is held
+## DRAGON_HEAD_WALL + its radius short of the head's centre, straight back
+## along the body, so no walk, Combo step, lunge or knock carries it past;
+## anyone else is pushed out of that disc round the head. Runs after the
+## fighters and the Boss have moved (RoundSim.step), so it also holds those
+## the bridge carried.
+func push_out(sim: RoundSim) -> void:
+	if not lying or is_defeated():
+		return
+	for id: int in sim.fighters:
+		var f: Fighter = sim.fighters[id]
+		if not f.is_in() or f.state == Fighter.State.LEDGE:
+			continue
+		var p := Vector2(f.pos.x, f.pos.z)
+		var stop := Rules.DRAGON_HEAD_WALL + f.stat("radius")
+		var rel := p - head
+		var along := rel.dot(heading)
+		var side := rel - heading * along
+		var to := p
+		if along <= 0.0 and side.length() <= Rules.DRAGON_BRIDGE_WIDTH * 0.5 + f.stat("radius"):
+			if along > -stop:
+				to = head + side - heading * stop
+		elif rel.length() < stop:
+			to = head + (rel / rel.length() if rel.length() > 0.0001 else heading) * stop
+		f.pos.x = to.x
+		f.pos.z = to.y
+
+
 ## Whether fighter f is on the ground where its lane, tail, bolts and fire
 ## reach (not dodging, hanging on or untouchable).
 static func _touchable(f: Fighter) -> bool:
@@ -975,8 +1004,9 @@ func _crash(sim: RoundSim) -> void:
 ## Its head lies on a drifting cloud: the bridge follows it, the tail where
 ## it lay and the body straight between (stretching up to
 ## DRAGON_BRIDGE_STRETCH of its length, then the cloud slides out from under
-## its head). Fighters standing on the body (not on a cloud or the main
-## floor) are carried with the part of it under them.
+## its head). Fighters standing on the body (not on the main floor; over a
+## cloud too, which never carries them there: CloudSea.on_bridge) are carried
+## with the part of it under them.
 func _follow_cloud(sim: RoundSim) -> void:
 	var sea := sim.hazard as CloudSea
 	if sea == null:
@@ -994,8 +1024,8 @@ func _follow_cloud(sim: RoundSim) -> void:
 		if not f.is_in() or f.state == Fighter.State.LEDGE or absf(f.pos.y) > Rules.CLOUD_SEA_RIDE_Y:
 			continue
 		var p := Vector2(f.pos.x, f.pos.z)
-		if sea.cloud_under(p) >= 0:
-			continue  # the floor or a cloud carries it
+		if sea.cloud_under(p) == 0 or (sea.cloud_under(p) >= 1 and not sea.on_bridge(p)):
+			continue  # the main floor holds it, or a cloud carries it
 		var t := clampf((p - old_tail).dot(span) / maxf(span.length_squared(), 0.0001), 0.0, 1.0)
 		if p.distance_to(old_tail + span * t) > Rules.DRAGON_BRIDGE_WIDTH * 0.5:
 			continue

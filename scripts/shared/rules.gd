@@ -1711,6 +1711,12 @@ const DRAGON_RAGE_AT := 0.3
 const DRAGON_SEGMENTS := 14
 const DRAGON_SEG_LEN := 1.15
 const DRAGON_BRIDGE_WIDTH := 2.0
+## Lying as a bridge her head is a wall at its end: a fighter on her body
+## stops DRAGON_HEAD_WALL + its own radius short of her head's centre (walking,
+## a Combo's step or lunge, a Dodge or a knock alike), and anyone else is kept
+## that far out of it. Bigger than half DRAGON_BRIDGE_WIDTH, so the bridge's
+## rounded end past her head is never reachable. Only its sides drop off.
+const DRAGON_HEAD_WALL := 1.1
 ## A bridge whose head lies on a drifting cloud follows the cloud, its body
 ## stretching between its tail and the cloud up to this share of its length.
 const DRAGON_BRIDGE_STRETCH := 1.35
