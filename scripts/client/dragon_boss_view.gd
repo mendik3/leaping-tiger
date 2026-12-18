@@ -107,6 +107,9 @@ const STORM_MID := Color(0.31, 0.31, 0.5)
 const STORM_TOP := Color(0.47, 0.46, 0.64)
 const STORM_SPRAY := Color(0.5, 0.5, 0.7, 0.85)  ## the spray and foam it throws
 const STORM_BOLT := Color(0.85, 0.75, 1.0, 0.95)
+const BILLOW_BACK: Array[float] = [0.25, 0.75, 1.3, 1.9]   ## m behind the front, per row (foot first)
+const BILLOW_RAD: Array[float] = [0.62, 0.7, 0.66, 0.5]     ## radius, per row
+const BILLOW_HGT: Array[float] = [0.32, 0.72, 1.12, 1.4]    ## height, per row (for a 1.4 m wall)
 const BILLOW_STEP := 0.62  ## m between billows along the front
 const BILLOW_R := 0.62     ## m: a front billow's radius
 const WAVE_TALL := 1.55    ## m: the wall's crest height, full grown
@@ -128,6 +131,7 @@ const XRAY_EDGE := Color(0.1, 0.07, 0.2, 0.8)
 ## Impacts (the effects' pools, DRAGON_FX): colours, and her own small
 ## hit-stop, s her pose and clips hold on a big impact (the client's own
 ## freeze is the fighters'; this one is hers).
+const LIFT_COL := Color(1.0, 0.25, 0.1)  ## her back's flash in the lift-off Telegraph
 const DUST_COL := Color(0.86, 0.84, 0.95)   ## cloud dust kicked up by her landings
 const SPARK_GOLD := Color(1.0, 0.8, 0.3)
 const SPARK_HOT := Color(1.0, 0.55, 0.2)
@@ -197,7 +201,10 @@ const IMP_AIM := Color(1.0, 0.8, 0.2, 0.75)
 const IMP_INK := Color(0.3, 0.2, 0.02, 0.6)
 const FX := preload("res://scripts/client/dragon_fx.gd")
 
-var _ground: ImmediateMesh
+var _ground: ArrayMesh               ## the floor's marks, rebuilt each frame from _gv / _gc in one go
+var _gv := PackedVector3Array()
+var _gc := PackedColorArray()
+var _garr: Array = []
 var _segs: Array[Node3D] = []        ## the code dragon's, or the .glb's seg_xx
 var _head: Node3D
 var _whiskers: Array[Node3D] = []
@@ -243,7 +250,14 @@ var _last_act := -1
 var _bank: Array[Vector3] = []  ## per segment: its eased up vector, leaning into turns
 var _flutter: Node = null
 var fighters_at: Dictionary = {}  ## id -> where its view stands (the client's, for the dash's mark)
-var _fx: Node3D                     ## the effects' pools (dragon_fx.gd)
+var _fx: FX                         ## the effects' pools (dragon_fx.gd)
+var _intro_played := false
+var _billow_cols: Array[Color] = [STORM_FOOT, STORM_FOOT.lerp(STORM_MID, 0.6), STORM_MID.lerp(STORM_TOP, 0.4), STORM_TOP]
+var _xr_want := PackedFloat32Array()   ## see-through scratch, kept between frames
+var _xr_screen := PackedVector2Array()
+var _xr_rad := PackedFloat32Array()
+var _xr_dist := PackedFloat32Array()
+var _xr_covered: Array[Vector3] = []
 var _seg_geo: Array = []            ## per body segment, then her head: its GeometryInstance3Ds
 var _seg_fade := PackedFloat32Array()  ## each one's eased see-through
 var _xray: ImmediateMesh            ## the rings and markers drawn through her
@@ -276,7 +290,8 @@ func _build() -> void:
 	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_dust_mat.albedo_color = Color(0.95, 0.97, 1.0, 0.6)  # cloud puffs
 	_wood_mat = ModelKit.mat(GOLD)
-	_ground = ImmediateMesh.new()
+	_ground = ArrayMesh.new()
+	_garr.resize(Mesh.ARRAY_MAX)
 	var gm := MeshInstance3D.new()
 	gm.mesh = _ground
 	var gmat := StandardMaterial3D.new()
@@ -499,6 +514,10 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		visible = false
 		return
 	visible = true
+	if not _intro_played:
+		# Her entrance (the view is made once per Rung).
+		_intro_played = true
+		_cue("dragon_intro", "")
 	if a.size() < 30:
 		a = b
 	var cam := get_viewport().get_camera_3d()
@@ -508,8 +527,8 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	var s: Array = b if t > 0.5 else a
 	var act := int(s[5])
 	var act_time := float(s[6])
-	# Her own hit-stop: her body holds the pose it had (the floor, the
-	# Telegraphs and the effects run on, as the sim does).
+	# Her own hit-stop: her body holds the pose it had, the lift-off ripple
+	# on it too (the floor marks and the effects run on, as the sim does).
 	var pa := a
 	var pb := b
 	var pt := t
@@ -548,7 +567,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		_lay_glb(head, face, pts, pact, pact_time, fade, whip.w, pdelta)
 	else:
 		_place_body(head, face, pts, pact, pact_time, fade)
-	_see_through(cam, delta)
+	_see_through(cam, delta, pact)
 	_place_pearl(a, b, t, s)
 	_place_bolts(s[23] as PackedFloat32Array)
 	if s.size() >= 32:
@@ -556,9 +575,8 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		_place_orbs(s[31] as PackedFloat32Array)
 	_shot_trails(s, delta)
 	_play_dragon(act)
-	_ground.clear_surfaces()
-	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	_tri([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO], Color(0, 0, 0, 0))  # never an empty surface
+	_gv.clear()
+	_gc.clear()
 	_draw_holes(s)
 	_draw_bridge(s, pts, head, act, act_time)
 	_glow_back(s, act, act_time)
@@ -573,7 +591,11 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_draw_puff(s, act)
 	if s.size() >= 32:
 		_draw_imp_warn(s[30] as PackedFloat32Array)
-	_ground.surface_end()
+	_ground.clear_surfaces()
+	if not _gv.is_empty():
+		_garr[Mesh.ARRAY_VERTEX] = _gv
+		_garr[Mesh.ARRAY_COLOR] = _gc
+		_ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _garr)
 	_stars.visible = act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.CRASH
 	if _stars.visible:
 		var n := _stars.get_child_count()
@@ -596,42 +618,53 @@ func _hold(sec: float) -> void:
 ## Fighters under her stay readable: a segment (or her head) nearer the
 ## camera than a fighter and over it on screen eases see-through, and the
 ## fighter gets a ring at its feet and a marker over its head drawn through her.
-func _see_through(cam: Camera3D, delta: float) -> void:
+func _see_through(cam: Camera3D, delta: float, act: int) -> void:
 	_xray.clear_surfaces()
 	if cam == null or _seg_geo.is_empty():
 		return
 	var n := _seg_geo.size()
-	var want := PackedFloat32Array()
-	want.resize(n)
-	var centres: Array[Vector3] = []
-	var reach := PackedFloat32Array()
-	for i in n:
-		var node: Node3D = _segs[i] if i < _segs.size() else _head
-		centres.append(node.global_position)
-		reach.append((XRAY_SEG_R if i < _segs.size() else XRAY_HEAD_R) * Rules.DRAGON_MODEL_SCALE)
+	if _xr_want.size() != n:
+		_xr_want.resize(n)
+		_xr_screen.resize(n)
+		_xr_rad.resize(n)
+		_xr_dist.resize(n)
+	_xr_want.fill(0.0)
+	_xr_covered.clear()
+	# Lying as a bridge she is low floor that fighters run along, and once
+	# Defeated she is gone: never faded or ringed then.
+	var lying := act == DragonBoss.Act.CRASH or act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.LIFTOFF_WARN
 	var right := cam.global_basis.x
-	var covered: Array[Vector3] = []
-	for id: int in fighters_at:
-		var at := fighters_at[id] as Vector3
-		var mid := at + Vector3(0, 0.7, 0)
-		# Lying as a bridge she is low floor that fighters run along: never faded or ringed.
-		if cam.is_position_behind(mid) or _lie > 0.5:
-			continue
-		var sf := cam.unproject_position(mid)
-		var fr := (cam.unproject_position(mid + right * 0.6) - sf).length()
-		var df := _cam_at.distance_to(mid)
-		var hit := false
+	if not lying and act != DragonBoss.Act.DEFEATED and not fighters_at.is_empty():
+		# Each segment on screen once: where, how big, how far.
 		for i in n:
-			var c := centres[i]
-			if _cam_at.distance_to(c) > df - 0.3 or cam.is_position_behind(c):
+			var node: Node3D = _segs[i] if i < _segs.size() else _head
+			var c := node.global_position
+			_xr_dist[i] = INF if cam.is_position_behind(c) else _cam_at.distance_to(c)
+			if _xr_dist[i] == INF:
 				continue
 			var sc := cam.unproject_position(c)
-			var rs := (cam.unproject_position(c + right * reach[i]) - sc).length()
-			if sc.distance_to(sf) < rs + fr:
-				want[i] = 1.0
-				hit = true
-		if hit:
-			covered.append(at)
+			_xr_screen[i] = sc
+			var reach := (XRAY_SEG_R if i < _segs.size() else XRAY_HEAD_R) * Rules.DRAGON_MODEL_SCALE
+			_xr_rad[i] = (cam.unproject_position(c + right * reach) - sc).length()
+		for id: int in fighters_at:
+			var at := fighters_at[id] as Vector3
+			var mid := at + Vector3(0, 0.7, 0)
+			if cam.is_position_behind(mid):
+				continue
+			var sf := cam.unproject_position(mid)
+			var fr := (cam.unproject_position(mid + right * 0.6) - sf).length()
+			var df := _cam_at.distance_to(mid) - 0.3
+			var hit := false
+			for i in n:
+				if _xr_dist[i] > df:
+					continue
+				if _xr_screen[i].distance_to(sf) < _xr_rad[i] + fr:
+					_xr_want[i] = 1.0
+					hit = true
+			if hit:
+				_xr_covered.append(at)
+	var want := _xr_want
+	var covered := _xr_covered
 	for i in n:
 		var f := _ease_to(_seg_fade[i], want[i], XRAY_RATE, delta)
 		if absf(f - _seg_fade[i]) < 0.0005 and (f == 0.0 or f == 1.0):
@@ -646,18 +679,25 @@ func _see_through(cam: Camera3D, delta: float) -> void:
 	for at in covered:
 		var c := Vector2(at.x, at.z)
 		var steps := 24
+		var y := at.y + 0.08
 		for k in steps:
 			var d0 := Vector2.from_angle(TAU * k / steps)
 			var d1 := Vector2.from_angle(TAU * (k + 1) / steps)
-			for band: Array in [[0.74, 0.9, XRAY_EDGE], [0.78, 0.86, XRAY_COL]]:
-				var r0 := float(band[0]) * pulse
-				var r1 := float(band[1]) * pulse
-				var col: Color = band[2]
-				var v := [Vector3(c.x + d0.x * r0, at.y + 0.08, c.y + d0.y * r0), Vector3(c.x + d1.x * r0, at.y + 0.08, c.y + d1.y * r0),
-					Vector3(c.x + d1.x * r1, at.y + 0.08, c.y + d1.y * r1), Vector3(c.x + d0.x * r1, at.y + 0.08, c.y + d0.y * r1)]
-				for q: int in [0, 1, 2, 0, 2, 3]:
-					_xray.surface_set_color(col)
-					_xray.surface_add_vertex(v[q])
+			for band in 2:
+				var r0 := (0.74 if band == 0 else 0.78) * pulse
+				var r1 := (0.9 if band == 0 else 0.86) * pulse
+				var col := XRAY_EDGE if band == 0 else XRAY_COL
+				var v0 := Vector3(c.x + d0.x * r0, y, c.y + d0.y * r0)
+				var v1 := Vector3(c.x + d1.x * r0, y, c.y + d1.y * r0)
+				var v2 := Vector3(c.x + d1.x * r1, y, c.y + d1.y * r1)
+				var v3 := Vector3(c.x + d0.x * r1, y, c.y + d0.y * r1)
+				_xray.surface_set_color(col)
+				_xray.surface_add_vertex(v0)
+				_xray.surface_add_vertex(v1)
+				_xray.surface_add_vertex(v2)
+				_xray.surface_add_vertex(v0)
+				_xray.surface_add_vertex(v2)
+				_xray.surface_add_vertex(v3)
 		# A marker over its head, pointing down at it, facing the camera.
 		var top := at + Vector3(0, 2.3 + 0.12 * sin(_time * 6.0), 0)
 		var sd := right * 0.32
@@ -1007,6 +1047,8 @@ func _shot_trails(s: Array, delta: float) -> void:
 			var col := BACK_GLOW if back else ORB_GLOW
 			var serial := int(of[i * 6])
 			_fx.halo(at, 2.3 + 0.4 * absf(sin(_time * 23.0 + float(i))), col)
+			# Its bright heart is as big as what it hits with (DRAGON_IMP_ORB_RADIUS).
+			_fx.halo(at, Rules.DRAGON_IMP_ORB_RADIUS * 2.0 / 0.3, Color(ORB_ARC, 0.9))
 			_trail(100000 + serial, at, step, live, col, 0.36)
 			# Crackling: arcs leaping off it, re-struck many times a second.
 			for q in 3:
@@ -1154,17 +1196,37 @@ func _play_dragon(act: int) -> void:
 
 func _tri(p: Array[Vector3], col: Color) -> void:
 	for v in p:
-		_ground.surface_set_color(col)
-		_ground.surface_add_vertex(v)
+		_gv.append(v)
+		_gc.append(col)
+
+
+## One floor triangle.
+func _tri3(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	_gv.append(a)
+	_gv.append(b)
+	_gv.append(c)
+	_gc.append(col)
+	_gc.append(col)
+	_gc.append(col)
+
+
+## One floor vertex.
+func _gvert(v: Vector3, col: Color) -> void:
+	_gv.append(v)
+	_gc.append(col)
 
 
 func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, y := 0.06) -> void:
 	var va := Vector3(a.x, y, a.y)
-	var vb := Vector3(b.x, y, b.y)
 	var vc := Vector3(c.x, y, c.y)
-	var vd := Vector3(d.x, y, d.y)
-	_tri([va, vb, vc], col)
-	_tri([va, vc, vd], col)
+	_gv.append(va)
+	_gv.append(Vector3(b.x, y, b.y))
+	_gv.append(vc)
+	_gv.append(va)
+	_gv.append(vc)
+	_gv.append(Vector3(d.x, y, d.y))
+	for _i in 6:
+		_gc.append(col)
 
 
 func _strip(p0: Vector2, p1: Vector2, half: float, col: Color, y := 0.06) -> void:
@@ -1313,6 +1375,12 @@ func _glow_back(s: Array, act: int, act_time: float) -> void:
 		_back_mat.albedo_color.a = 0.0
 		return
 	var col := _bridge_col(act, act_time)
+	if act == DragonBoss.Act.LIFTOFF_WARN:
+		# The lift-off Telegraph: her whole back flashes red-hot, faster and
+		# stronger as she nears rising, over the new jade scales.
+		var k := clampf(act_time / Rules.DRAGON_LIFTOFF_WARN, 0.0, 1.0)
+		_back_mat.albedo_color = Color(LIFT_COL, 0.12 + 0.4 * k * (0.5 + 0.5 * sin(_time * (10.0 + 14.0 * k))))
+		return
 	_back_mat.albedo_color = Color(col, 0.06 + 0.04 * sin(_time * 3.0))
 
 
@@ -1322,14 +1390,24 @@ func _draw_bridge(s: Array, pts: Array[Vector3], head: Vector3, act: int, act_ti
 	if not bool(s[28]) or pts.is_empty():
 		return
 	var col := _bridge_col(act, act_time)
+	var edge := 0.05
+	if act == DragonBoss.Act.LIFTOFF_WARN:
+		# Lifting off: the edges thicken and flash, and dust shakes off her sides.
+		var k := clampf(act_time / Rules.DRAGON_LIFTOFF_WARN, 0.0, 1.0)
+		edge = 0.07 + 0.13 * k
+		col.a = 0.9
+		if _puff_rng.randf() < get_process_delta_time() * (6.0 + 18.0 * k):
+			var p := pts[_puff_rng.randi() % pts.size()]
+			var side := Vector3(_puff_rng.randf_range(-1, 1), 0, _puff_rng.randf_range(-1, 1)).normalized()
+			_fx.puff(Vector3(p.x, 0.5, p.z) + side * 0.9, side * 2.0 + Vector3(0, 1.5, 0), 0.4, 0.5, Color(DUST_COL, 0.85))
 	var prev := Vector2(head.x, head.z)
 	for p in pts:
 		var q := Vector2(p.x, p.z)
 		# Two thin edge lines, not a full-width strip, so her jade back and gold spine show.
 		var dd := (q - prev).normalized() if q.distance_to(prev) > 0.001 else Vector2.RIGHT
 		var nn := Vector2(-dd.y, dd.x) * (Rules.DRAGON_BRIDGE_WIDTH * 0.5)
-		_strip(prev + nn, q + nn, 0.05, col, 0.4)
-		_strip(prev - nn, q - nn, 0.05, col, 0.4)
+		_strip(prev + nn, q + nn, edge, col, 0.4)
+		_strip(prev - nn, q - nn, edge, col, 0.4)
 		prev = q
 
 
@@ -1437,8 +1515,8 @@ func _draw_tail(s: Array, act: int, act_time: float, delta: float) -> void:
 		var a1 := from + span * float(k + 1) / steps
 		var col := TAIL_COL
 		col.a = 0.24 + 0.3 * near if float(k + 1) / steps > done else 0.5
-		_tri([Vector3(c.x, 0.05, c.y), Vector3(c.x + cos(a0) * reach, 0.05, c.y + sin(a0) * reach),
-			Vector3(c.x + cos(a1) * reach, 0.05, c.y + sin(a1) * reach)], col)
+		_tri3(Vector3(c.x, 0.05, c.y), Vector3(c.x + cos(a0) * reach, 0.05, c.y + sin(a0) * reach),
+			Vector3(c.x + cos(a1) * reach, 0.05, c.y + sin(a1) * reach), col)
 	if act == DragonBoss.Act.TAIL_WINDUP:
 		# Wind winding up inside it: curling streaks that race faster as the hit nears.
 		for m in 6:
@@ -1494,8 +1572,8 @@ func _disc(c: Vector2, r: float, col: Color, y: float, steps := 10) -> void:
 	for k in steps:
 		var a0 := TAU * float(k) / steps
 		var a1 := TAU * float(k + 1) / steps
-		_tri([Vector3(c.x, y, c.y), Vector3(c.x + cos(a0) * r, y, c.y + sin(a0) * r),
-			Vector3(c.x + cos(a1) * r, y, c.y + sin(a1) * r)], col)
+		_tri3(Vector3(c.x, y, c.y), Vector3(c.x + cos(a0) * r, y, c.y + sin(a0) * r),
+			Vector3(c.x + cos(a1) * r, y, c.y + sin(a1) * r), col)
 
 
 ## A cloud puff thrown by the gust (or a wave, in its storm colour): it
@@ -1595,10 +1673,16 @@ func _draw_waves(wf: PackedFloat32Array, delta: float) -> void:
 			var sh := 0.18 + 0.32 * g
 			var q0 := c + Vector2.from_angle(a0) * (r + 1.1)
 			var q1 := c + Vector2.from_angle(a1) * (r + 1.1)
-			for v: Array in [[p0, sh], [p1, sh], [q1, 0.0], [p0, sh], [q1, 0.0], [q0, 0.0]]:
-				var pv: Vector2 = v[0]
-				_ground.surface_set_color(Color(WAVE_FOOT, float(v[1])))
-				_ground.surface_add_vertex(Vector3(pv.x, 0.045, pv.y))
+			var dark := Color(WAVE_FOOT, sh)
+			var clear := Color(WAVE_FOOT, 0.0)
+			var w0 := Vector3(p0.x, 0.045, p0.y)
+			var w1 := Vector3(q1.x, 0.045, q1.y)
+			_gvert(w0, dark)
+			_gvert(Vector3(p1.x, 0.045, p1.y), dark)
+			_gvert(w1, clear)
+			_gvert(w0, dark)
+			_gvert(w1, clear)
+			_gvert(Vector3(q0.x, 0.045, q0.y), clear)
 			if g <= 0.0:
 				continue
 			var pop := _back_out(g)
@@ -1610,11 +1694,11 @@ func _draw_waves(wf: PackedFloat32Array, delta: float) -> void:
 			for row in 4:
 				var ph := _time * (2.2 + 0.3 * float(row)) + seed_k * (1.0 + 0.21 * float(row))
 				var churn := sin(ph)
-				var back := [0.25, 0.75, 1.3, 1.9][row] as float
+				var back := BILLOW_BACK[row]
 				var vary := 0.75 + 0.5 * absf(fmod(sin(seed_k * 7.31 + float(row) * 3.7) * 437.58, 1.0))
-				var rad := ([0.62, 0.7, 0.66, 0.5][row] as float) * (1.0 + 0.12 * churn) * vary
-				var hgt := ([0.32, 0.72, 1.12, 1.4][row] as float) * WAVE_TALL / 1.4
-				var col: Color = [STORM_FOOT, STORM_FOOT.lerp(STORM_MID, 0.6), STORM_MID.lerp(STORM_TOP, 0.4), STORM_TOP][row]
+				var rad := BILLOW_RAD[row] * (1.0 + 0.12 * churn) * vary
+				var hgt := BILLOW_HGT[row] * WAVE_TALL / 1.4
+				var col := _billow_cols[row]
 				# Each billow rolls up the face and over: forward and up, then back down.
 				var roll := 0.12 * churn * float(row)
 				var jitter := side3 * 0.18 * sin(seed_k * 2.3 + float(row))
@@ -1657,9 +1741,12 @@ func _wave_wake(c: Vector2, mid: float, r: float, grow: float, seed_k: float) ->
 		var vb1 := Vector3(c.x + d1.x * r0, y, c.y + d1.y * r0)
 		var vf0 := Vector3(c.x + d0.x * r, y, c.y + d0.y * r)
 		var vf1 := Vector3(c.x + d1.x * r, y, c.y + d1.y * r)
-		for v: Array in [[vb0, back], [vb1, back], [vf1, front], [vb0, back], [vf1, front], [vf0, front]]:
-			_ground.surface_set_color(v[1])
-			_ground.surface_add_vertex(v[0])
+		_gvert(vb0, back)
+		_gvert(vb1, back)
+		_gvert(vf1, front)
+		_gvert(vb0, back)
+		_gvert(vf1, front)
+		_gvert(vf0, front)
 		# Broken foam lines, drifting along the front as they fall behind.
 		for row in 2:
 			var rr := r - (0.7 + 1.1 * float(row)) * lerpf(0.4, 1.0, grow)
@@ -1738,9 +1825,18 @@ func set_fighters(at: Dictionary) -> void:
 # --- Events ------------------------------------------------------------------------
 
 ## Its own sound if made yet, else an older one.
+## Her own files' levels (dB) and pitch spread (each play a little apart).
+const CUE_DB := {"dragon_crash": 1.0, "dragon_bolt": -2.0, "dragon_laugh": -1.0}
+const CUE_PITCH := {"dragon_pearl_hit": 0.04, "dragon_dive": 0.03, "dragon_bolt": 0.03, "dragon_imp_orb": 0.04,
+	"dragon_imp_knocked": 0.05, "dragon_imp_return": 0.05, "dragon_dash": 0.02}
+
+
 func _cue(sound: String, fallback: String, volume_db := 0.0, pitch := 1.0, from := 0.0) -> void:
 	if sfx != null and sfx.has(sound):
-		sfx.play(sound, 0.0, pitch, from)
+		# Her own file at its own pitch (the pitch argument is the stand-in's), a
+		# touch of spread on the ones that repeat, and its own level.
+		var spread := float(CUE_PITCH.get(sound, 0.0))
+		sfx.play(sound, float(CUE_DB.get(sound, 0.0)), 1.0 + _rng.randf_range(-spread, spread), from)
 	elif fallback != "":
 		_play(fallback, volume_db, pitch)
 
@@ -1766,7 +1862,8 @@ func on_event(ev: Dictionary) -> void:
 			else:
 				_play("brace", -6.0, 1.1)
 				# Barely a scratch: a few dull glints off her scales.
-				_fx.spark_burst(Vector3(at.x, 1.0, at.z), 5, 4.0, Color(0.85, 0.9, 0.85, 0.8), 0.25, 0.25)
+				var gp := _head.global_position + Vector3(0, 0.5, 0) if _head != null else Vector3(at.x, 1.0, at.z)
+				_fx.spark_burst(gp, 5, 4.0, Color(0.85, 0.9, 0.85, 0.8), 0.25, 0.25)
 		"dragon_pearl_hit":
 			# One file, a little random pitch so a rally never sounds the same.
 			_cue("dragon_pearl_hit", "pingpong_pok", -2.0, _rng.randf_range(0.96, 1.04))
@@ -1851,7 +1948,9 @@ func on_event(ev: Dictionary) -> void:
 			_wave_spray(Vector2(float(ev.get("x", 0.0)), float(ev.get("z", 0.0))),
 				Vector2(float(ev.get("dx", 0.0)), float(ev.get("dz", 1.0))))
 		"dragon_lock":
-			_cue("dragon_lock", "swing_charge", -6.0, 1.6)
+			# The sound's peak lands as her mark closes: a shorter Telegraph starts it part-way in.
+			var lw := float(ev.get("w", Rules.DRAGON_LOCK_WARN))
+			_cue("dragon_lock", "swing_charge", -6.0, 1.6, maxf(0.0, Rules.DRAGON_LOCK_WARN - lw))
 		"dragon_dash_windup":
 			_cue("dragon_dash_windup", "swing_charge", -8.0, 1.1)
 		"dragon_dash":
@@ -1878,7 +1977,8 @@ func on_event(ev: Dictionary) -> void:
 				if what == "wave" or what == "tail":
 					_fx.puff_burst(Vector3(at.x, 0.5, at.z), 6, 3.0, STORM_SPRAY if what == "wave" else Color(DUST_COL, 0.8), 0.5, 0.6)
 		"dragon_imp_windup":
-			_cue("dragon_imp_windup", "swing_charge", -12.0, 1.8)
+			var iw := float(ev.get("w", Rules.DRAGON_IMP_WARN))
+			_cue("dragon_imp_windup", "swing_charge", -12.0, 1.8, maxf(0.0, Rules.DRAGON_IMP_WARN - iw))
 			_imp_aim[int(ev.get("i", -1))] = int(ev.get("to", -1))
 		"dragon_imp_orb":
 			_cue("dragon_imp_orb", "pingpong_pok", -6.0, _rng.randf_range(1.35, 1.5))
@@ -1913,8 +2013,11 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_puff":
 			_play("intro_rush_short", -4.0, 1.4)
 			_puff(at, 16, 5.0)
+		"dragon_pearl_rejected":
+			_cue("dragon_pearl_rejected", "pingpong_pok", -2.0, 1.3)
+			_puff(at, 6, 2.0)
 		"dragon_rage":
-			_play("twist_gong", 0.0, 0.8)
+			_cue("dragon_rage", "twist_gong", 0.0, 0.8)
 			_shake = maxf(_shake, 0.5)
 			if _head != null:
 				var rp := _head.global_position

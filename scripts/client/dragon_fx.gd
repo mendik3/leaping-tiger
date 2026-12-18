@@ -55,10 +55,15 @@ var _sh_col := PackedColorArray()
 var _sh_next := 0
 var _billows_used := 0
 var _halos_used := 0
-var _strokes: ImmediateMesh
+var _strokes: ArrayMesh
 var _sv := PackedVector3Array()        ## this frame's stroke triangles
 var _sc := PackedColorArray()
-var _rings: ImmediateMesh
+var _rings: ArrayMesh
+var _rv := PackedVector3Array()        ## this frame's shock ring triangles
+var _rc := PackedColorArray()
+var _arrays: Array = []
+var _bill_buf := PackedFloat32Array()  ## the billows' MultiMesh buffer: 12 transform + 4 colour floats each
+var _arc_rng := RandomNumberGenerator.new()
 var _cam := Vector3(0, 30, 30)
 var _time := 0.0
 var rng := RandomNumberGenerator.new()  ## the view's own: effects are drawn only
@@ -106,9 +111,11 @@ func _ready() -> void:
 	_sh_col.resize(SHOCKS)
 	for i in SHOCKS:
 		_sh_data[i * 8 + 4] = -1.0
-	_strokes = ImmediateMesh.new()
-	_rings = ImmediateMesh.new()
-	for m: ImmediateMesh in [_strokes, _rings]:
+	_strokes = ArrayMesh.new()
+	_rings = ArrayMesh.new()
+	_arrays.resize(Mesh.ARRAY_MAX)
+	_bill_buf.resize(BILLOWS * 16)
+	for m: ArrayMesh in [_strokes, _rings]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
 		var mat := StandardMaterial3D.new()
@@ -217,8 +224,24 @@ func begin_frame(cam: Vector3, time: float) -> void:
 func billow(at: Vector3, scale: Vector3, col: Color) -> void:
 	if _billows_used >= BILLOWS:
 		return
-	_billow_mm.set_instance_transform(_billows_used, Transform3D(Basis.from_scale(scale), at))
-	_billow_mm.set_instance_color(_billows_used, col)
+	var o := _billows_used * 16
+	var b := _bill_buf
+	b[o] = scale.x
+	b[o + 1] = 0.0
+	b[o + 2] = 0.0
+	b[o + 3] = at.x
+	b[o + 4] = 0.0
+	b[o + 5] = scale.y
+	b[o + 6] = 0.0
+	b[o + 7] = at.y
+	b[o + 8] = 0.0
+	b[o + 9] = 0.0
+	b[o + 10] = scale.z
+	b[o + 11] = at.z
+	b[o + 12] = col.r
+	b[o + 13] = col.g
+	b[o + 14] = col.b
+	b[o + 15] = col.a
 	_billows_used += 1
 
 
@@ -247,7 +270,7 @@ func ribbon(pts: PackedVector3Array, width: float, col: Color) -> void:
 ## A jagged lightning arc from a to b: `segs` kinks, each off the line by up
 ## to `jag` m, re-struck about 18 times a second (seed k keeps arcs apart).
 func arc(a: Vector3, b: Vector3, col: Color, width: float, segs: int, jag: float, k: int) -> void:
-	var r := RandomNumberGenerator.new()
+	var r := _arc_rng
 	r.seed = hash(Vector2i(k, int(_time * 18.0)))
 	var prev := a
 	var along := b - a
@@ -271,11 +294,23 @@ func _band(p0: Vector3, p1: Vector3, w0: float, w1: float, c0: Color, c1: Color)
 	var b0 := p0 - side * w0 * 0.5
 	var a1 := p1 + side * w1 * 0.5
 	var b1 := p1 - side * w1 * 0.5
-	_sv.append_array(PackedVector3Array([a0, b0, b1, a0, b1, a1]))
-	_sc.append_array(PackedColorArray([c0, c0, c1, c0, c1, c1]))
+	_sv.append(a0)
+	_sv.append(b0)
+	_sv.append(b1)
+	_sv.append(a0)
+	_sv.append(b1)
+	_sv.append(a1)
+	_sc.append(c0)
+	_sc.append(c0)
+	_sc.append(c1)
+	_sc.append(c0)
+	_sc.append(c1)
+	_sc.append(c1)
 
 
 func end_frame(delta: float) -> void:
+	if _billows_used > 0:
+		_billow_mm.buffer = _bill_buf
 	_billow_mm.visible_instance_count = _billows_used
 	# Puffs: drift, slow, swell, fade.
 	var hidden := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -100, 0))
@@ -323,9 +358,10 @@ func end_frame(delta: float) -> void:
 		_glow_mm.set_instance_color(i, Color(c, c.a * (1.0 - k * k)))
 	_glow_mm.visible_instance_count = GLOWS + _halos_used
 	# Shock rings, flat, easing out.
-	_rings.clear_surfaces()
-	var rv := PackedVector3Array()
-	var rc := PackedColorArray()
+	var rv := _rv
+	var rc := _rc
+	rv.clear()
+	rc.clear()
 	for i in SHOCKS:
 		var o := i * 8
 		var life := _sh_data[o + 4]
@@ -359,12 +395,10 @@ func end_frame(delta: float) -> void:
 	_flush(_strokes, _sv, _sc)
 
 
-static func _flush(m: ImmediateMesh, v: PackedVector3Array, c: PackedColorArray) -> void:
+func _flush(m: ArrayMesh, v: PackedVector3Array, c: PackedColorArray) -> void:
 	m.clear_surfaces()
 	if v.is_empty():
 		return
-	m.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in v.size():
-		m.surface_set_color(c[i])
-		m.surface_add_vertex(v[i])
-	m.surface_end()
+	_arrays[Mesh.ARRAY_VERTEX] = v
+	_arrays[Mesh.ARRAY_COLOR] = c
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)
