@@ -6,8 +6,11 @@ Status as of 2026-12-18. Run `git fetch` first; anything here may have moved on 
 
 ### Giant Octopus and Pearl Dragon (in main)
 Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
-- Pearl Dragon visual pass (started 2026-12-18): sky and Sea of Clouds backdrop, the Cloud wave (reads as a black rope today), the crashed bridge's back, hit and crash effects, fighters hidden under her body. Pieces in their own worktrees, collected on branch `dragon-look` for the user to play before it goes into `main`.
-- Still missing dragon sounds (imp, wave, lock, dash) and the `twist_firecrackers` stinger: being made on a sound-effects branch.
+- Pearl Dragon look pass (restarted 2026-12-18 evening; the first session died, its unsaved drafts are in `build/dragon-look-leftovers/`, before-shots in `build/dragon-look-before/`). Each piece in its own worktree, Fable-reviewed, then collected on branch `dragon-look` for the user to play before `main`:
+  - on `dragon-look` (2026-12-19, tests pass): new jade back, Sea of Clouds backdrop, new Pearl/bolt/imp orb models, the fight view effects (storm-cloud wave, fighters seen under her, hit/crash effects, Telegraphs, glow), 12 new sounds wired plus a pitch fix, and the **target hole** gameplay rule (wrong hole spits the Pearl out and she dives at it, user's choice). Each was Fable-reviewed and fixed. Review notes: `build/reviews/`.
+  - **paused 2026-12-19 by the user.** The animator pass (smoother movement, entrance rising from the clouds, bigger defeat, whisker-break damage) was stopped mid-way; its unfinished, unreviewed work is on `wip/dragon-anim` (built on `dragon-look`; it was about to do the Blender clips). Resume by giving a fresh animator that branch, then Fable review.
+  - queued after it: camera framing the crashed bridge and her head (arrow if off-screen), Rage look (red glow, embers, darker sky, thunder), the target hole's glow (client reads snapshot[36] and `dragon_pearl_rejected`; must land before `main`), a sky run-in instead of the bamboo one on this Arena, bolts hard to see in flight.
+  - before `main`: user plays it, rules-reviewer, smoke test (gameplay change). Roars stay code-built for now (user).
 
 ### Giant Octopus look pass (2026-12-19, in main)
 New face and clubs, wet skin, defeat glitch into green digits, curling wave, oily ink, grab coil and putter props, restyled Taunt box, hit flinch, a Stunned flop showing the face, rising from the sea at the start (all on `octopus-look`, reviewed by Fable three times and the rules-reviewer). See `docs/boss-octopus.md` round 5. The user played it (2026-12-19) and it went into `main`. Open: the BOSS RUSH countdown banner hides its arrival (a shared banner; the user's call); its banner hint is stale ("sever the bare tentacles"); the monocle fling never fires on the .glb (older); the grab coil doesn't flush in Rage. `tests/twists/test_firecrackers.gd` ("the second run starts on the side the first one left by") fails about 1 run in 5 with no shared code changed: a flaky test in main, worth a look.
@@ -24,8 +27,11 @@ Follow-ups planned (from the reviews; none blocking):
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
 The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.
 
-### Nian — paused
-Snapshots on `wip/boss-nian` and `wip/model-nian`; see `docs/boss-nian.md`.
+### Marionette Nian — ready for the user to play (2026-12-19)
+Everything is on branch `claude/nian-72a645` (worktree `.claude/worktrees/nian`). Spec: `docs/boss-nian.md`. Older `wip/*-nian`, `boss-nian`, `model-nian`, `music-nian`, `sfx-nian` branches are superseded.
+- Added after the user's first play: painted night backdrop, the shadow as the model's silhouette framed below the Boss bar, Puppet routines and a Lying shadow in Rage (lies only on single attacks, never a dance), string-cut juice, string wear and pips, cower and bow, LAO-9000 typed and voiced lines (24 clips, $0.21), firecracker landing arc and fuse, rim boards cracking with the real rim, Sweeping curtains (never ring out; rare before Rage: first at 90 s, then every 70-100 s, user's call), four stage sounds.
+- Fable review (`.claude/worktrees/nian/build/review/NOTES.md`) all fixed. test_rules and smoke.sh pass. Bench: four bots win 10/16 (12/16 before this work).
+- Next: the user plays it; tune from that; only then into `main`.
 
 ### Monkey's Hair Clone rework (done 2026-12-17, in main)
 - **No more Parry on the decoy's spin.** Today the decoy's spin is a Signature strike, so a Parry turns it back and knocks the Monkey off. Take that away: the spin can't be Parried (a Dodge still avoids it). Update the glossary's Hair Clone entry and the tests that expect the turn-back.

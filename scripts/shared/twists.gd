@@ -116,6 +116,10 @@ func _random_lane(sim: RoundSim, come_back: bool) -> void:
 	var dir := Vector2.from_angle(_rng.randf() * TAU)
 	var off := _rng.randf_range(-Rules.FC_LANE_OFFSET, Rules.FC_LANE_OFFSET) * sim.arena_radius
 	var mid := Vector2(-dir.y, dir.x) * off
+	# Coming back, the chord passes on the side the last run left by, so the end
+	# it starts from (the nearer one) is on that side too, never across the arena.
+	if come_back and mid.dot(lane_to) < 0.0:
+		mid = -mid
 	var half := sqrt(maxf(0.0, sim.arena_radius * sim.arena_radius - off * off))
 	var a := mid - dir * half
 	var b := mid + dir * half
