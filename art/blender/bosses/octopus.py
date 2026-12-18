@@ -54,12 +54,14 @@ mantle, fatter arms with curled tips. Size, nodes, bones, materials and clips ar
 The soft shading baked into the vertex colour shows in the game since octopus_import.gd
 switches it on.
 
-Round 5 (the face from the boss camera) changed the body mesh only: the mantle is a squat dome
+Round 5 (read from the boss camera): the body mesh, the clubs (golf_club.py) and the tentacle skins: the mantle is a squat dome
 1.5 m (sculpt) lower and leaning back less, the head broader at the face; the eyes are bigger
 (R 0.84), higher and tilted up toward the camera, their lids' edges set against the camera's
 line (LID_EDGE), fatter pupils and brows, a bigger monocle, a fatter cocked mouth; the visor
 sits pushed back on the dome with a short upturned brim, the bag and strap lower. The mantle
-bone and the head/mantle skin blend moved up with the face. Nodes, bones, materials, clips as before.
+bone and the head/mantle skin blend moved up with the face. The tentacles got a wider, lighter belly,
+bigger suckers with dark cups (the lips material) and a tip curling on past the grip (on the last bone).
+Nodes, bones, material names, clips and the measured swing as before.
 """
 import os
 import sys
@@ -85,7 +87,7 @@ BODY_SCALE = 1.25                     # the body is sculpted small and grown abo
 BODY_PIVOT = Vector((0, RAIL_TOP, 0))
 GRIPS = [-62.0, -27.0, 27.0, 62.0]   # degrees round from the stern, the octopus's left to right
 
-SKIN = {"skin": "8c2f5e", "skin_dark": "571a42", "belly": "9e3b69", "sucker": "dca0b2", "lips": "c4587a",
+SKIN = {"skin": "8c2f5e", "skin_dark": "571a42", "belly": "c46a90", "sucker": "f4d2da", "lips": "c4587a",
         "mouth": "3a1027", "eye": "fff6e6", "iris_l": "e9b23c", "iris_r": "e9b23c", "ink": "1d171d",
         "gold": "d9a441", "shell": "efe3c8", "shell_band": "c0643a", "shell_lip": "f6c9a8", "strap": "7a1b1f"}
 VARIANTS = {
@@ -203,7 +205,7 @@ def catmull(points, steps):
 
 
 def sweep(mesh, sections, colour="skin", belly=None, side=(1, 0, 0), sides=14, steps=4, belly_cos=0.72,
-          suckers=None, sucker_from=0.0):
+          suckers=None, sucker_from=0.0, sucker_ang=0.38, sucker_size=0.36, sucker_cup=None):
     """A tube through (x, y, z, radius) sections (Catmull-Rom), one bmesh. Faces on the
     inner side (tangent x side) get `belly`; suckers: pale discs in two rows along it.
     Returns the sampled centreline [(point, radius)]."""
@@ -242,11 +244,14 @@ def sweep(mesh, sections, colour="skin", belly=None, side=(1, 0, 0), sides=14, s
             run += (line[i+1][0] - c).length
             if run < nxt or r < 0.07:
                 continue
-            ang = 0.38 * (1 if row % 2 else -1)
+            ang = sucker_ang * (1 if row % 2 else -1)
             d = (inner*cos(ang) + other*sin(ang)).normalized()
-            rr = r * 0.36
+            rr = r * sucker_size
             mesh.add("sucker", lambda tmp, c=c, d=d, t=t, r=r, rr=rr:
                      flat(tmp, c + d*r*0.98, d, t, (rr, rr, rr*0.32), segs=8, rings=4))
+            if sucker_cup:     # a darker cup in the middle, so each sucker reads as a ring
+                mesh.add(sucker_cup, lambda tmp, c=c, d=d, t=t, r=r, rr=rr:
+                         flat(tmp, c + d*(r*0.98 + rr*0.3), d, t, (rr*0.45, rr*0.45, rr*0.08), segs=8, rings=1))
             nxt = run + max(0.13, r * suckers)
             row += 1
     return line
@@ -781,7 +786,18 @@ def tentacle_path():
         r = 0.2 - 0.12*u
         p = GRIP_O + GRIP_D*s + (e1*cos(phi) + e2*sin(phi)) * (0.085 + r)
         coil.append((*p, r))
-    return base + coil
+    # Round 5: the tip doesn't end in the coil: it curls on out past the grip's butt, a little
+    # fern-curl that reads from above (weighted to the last bone, like the coil).
+    curl = []
+    phi_end, rad_end = phi0 + tau*1.2, 0.085 + 0.08
+    for k in range(1, 7):
+        v = k / 6
+        phi = phi_end + v * tau * 0.55
+        s = 0.15 - 0.6*v
+        rad = rad_end + 0.42*sin(v*pi*0.85)
+        p = GRIP_O + GRIP_D*s + (e1*cos(phi) + e2*sin(phi)) * rad
+        curl.append((*p, 0.1 - 0.07*v))
+    return base + coil + curl
 
 
 STALK_SPLIT = (0, 1, 2, 3)      # the bones of the lower stalk that get a mid joint, t<k>_<i>b
@@ -831,10 +847,13 @@ def build_tentacle(k):
     place = Matrix.Translation(spot) @ Matrix.Rotation(a, 4, "Y")
     arm = make_armature(f"tentacle_{k}", joints, place)
     m = Mesh()
-    sweep(m, path, colour="skin", belly="belly", suckers=1.05, sucker_from=0.2, sides=14, steps=4)
+    # Round 5: a wider, lighter belly and bigger, denser suckers set wider apart (dark cups), so the
+    # underside reads from the boss camera.
+    sweep(m, path, colour="skin", belly="belly", suckers=0.8, sucker_from=0.2, sides=14, steps=4, belly_cos=0.35,
+          sucker_ang=0.62, sucker_size=0.44, sucker_cup="lips")
     ob = m.obj(f"tentacle_{k}_skin")
     ob.matrix_world = arm.matrix_world
-    assign_local(ob, stalk_weights(names, heads, path[-1][:3], STALK_SPLIT))
+    assign_local(ob, stalk_weights(names, heads, path[13][:3], STALK_SPLIT))
     K.bake_ao([ob], rays=12, dist=0.5, floor=0.75)
     skin = skin_to(arm, [ob])
     skin.name = f"tentacle_{k}_skin"
