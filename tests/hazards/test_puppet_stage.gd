@@ -44,6 +44,7 @@ func _stage(spots: Array, spawns := false) -> RoundSim:
 	s.twists.seed_with(5)  # off, but its RNG is saved: same on every simulation
 	if not spawns:
 		_ps(s).next_at = 1.0e9
+	_ps(s).curtain_at = 1.0e9  # no curtain unless a test calls one (or a Rage pulls one in)
 	return s
 
 
@@ -345,6 +346,16 @@ func test_puppet_stage_sync_round_trip() -> void:
 	t.check(ca.id == a.id and ca.pos.is_equal_approx(a.pos) and not ca.lit, "the lying one as it lies")
 	t.check(cb.id == b.id and cb.pos.is_equal_approx(b.pos) and cb.lit and is_equal_approx(cb.fuse, b.fuse),
 		"the flying one lit, at its spot, its fuse burning")
+	t.check(cb.land.is_equal_approx(b.land) and is_equal_approx(cb.land_in, b.land_in) and b.land_in > 0.0,
+		"and where and when it will burst")
+	_ps(s).curtain_n = Vector2(0.6, 0.8)
+	_ps(s).curtain_o = -2.5
+	_ps(s).curtain_dir = 1.0
+	_ps(s).curtain_warn = 0.7
+	client.apply_array(_ps(s).to_array())
+	t.check(client.curtain_n.is_equal_approx(Vector2(0.6, 0.8)) and is_equal_approx(client.curtain_o, -2.5)
+		and is_equal_approx(client.curtain_dir, 1.0) and is_equal_approx(client.curtain_warn, 0.7)
+		and is_equal_approx(client.curtain_sweep, 0.0), "the curtain's lane and mark")
 	t.done()
 
 
@@ -418,4 +429,269 @@ func test_puppet_stage_prediction_replay_matches() -> void:
 		again.step(inputs[k], Rules.DT, _radius(), again_hz)
 	t.check(again.pos.is_equal_approx(first.pos) and again.state == first.state,
 		"replayed state equals the original on the stage")
+	t.done()
+
+
+# --- Readable firecrackers ----------------------------------------------------
+
+## Steps until bundle b bursts or falls (or n ticks); returns [kind, event, ticks].
+func _until_gone(s: RoundSim, b: Firecracker, n: int) -> Array:
+	for k in n:
+		s.step({})
+		for kind: String in ["firecracker_burst", "firecracker_fall"]:
+			for e: Dictionary in _events(s, kind):
+				if int(e["id"]) == b.id:
+					return [kind, e, k + 1]
+	return ["", {}, n]
+
+
+func test_puppet_stage_predicts_where_a_bundle_bursts() -> void:
+	print("puppet stage: a golfed bundle knows where and when it will burst (straight, curving, off the rim)")
+	for curving: bool in [false, true]:
+		var s := _stage([Vector3(0, 0, 6)])
+		var b := _place(s, Vector2(-3, 2))
+		b.apply_hit(Vector2(1, -0.3).normalized(), 0.8, 1.0)
+		if curving:
+			b.curve = Rules.GONG_CURVE * 0.8
+			b.curve_time = Rules.GONG_CURVE_TIME
+		s.step({})
+		var land := b.land
+		var land_in := b.land_in
+		var gone := _until_gone(s, b, 400)
+		var e: Dictionary = gone[1]
+		var took := float(int(gone[2])) * Rules.DT
+		t.check(String(gone[0]) == "firecracker_burst" and land_in > 0.0
+			and Vector2(float(e["x"]), float(e["z"])).distance_to(Vector2(land.x, land.z)) < 0.01
+			and absf(took - land_in) < Rules.DT * 0.5,
+			"%s: predicted (%.2f, %.2f) in %.2f s, burst at (%.2f, %.2f) after %.2f s" % [
+				"curving" if curving else "straight", land.x, land.z, land_in,
+				float(e.get("x", 0.0)), float(e.get("z", 0.0)), took])
+	# Golfed hard past the rim: it says it will fall, and it does.
+	var s2 := _stage([Vector3(0, 0, 0)])
+	s2.arena_radius = 13.0
+	var off := _place(s2, Vector2(11.5, 0))
+	off.apply_hit(Vector2(1, 0), 1.0, 1.0)
+	s2.step({})
+	var said := off.land_in
+	var gone2 := _until_gone(s2, off, 200)
+	t.check(said < 0.0 and String(gone2[0]) == "firecracker_fall", "past the rim: predicted to fall (%.2f), fell" % said)
+	# A lying bundle has no prediction.
+	var s3 := _stage([Vector3(0, 0, 4)])
+	var lying := _place(s3, Vector2(2, 2))
+	s3.step({})
+	t.check(not lying.lit and lying.land_in == 0.0, "a lying bundle predicts nothing")
+	t.done()
+
+
+# --- Sweeping curtains --------------------------------------------------------
+
+## Marks a curtain lane by hand: normal n, offset o, sweeping dir, due now.
+func _curtain(s: RoundSim, n: Vector2, o: float, dir: float) -> void:
+	var ps := _ps(s)
+	ps.curtain_n = n
+	ps.curtain_o = o
+	ps.curtain_dir = dir
+	ps.curtain_warn = Rules.DT * 0.5  # the sweep starts next tick
+
+
+func test_puppet_stage_curtain_shoves_who_is_in_its_lane() -> void:
+	print("puppet stage: a sweeping curtain shoves each fighter in its lane once, along its way")
+	var s := _stage([Vector3(0.5, 0, 3), Vector3(6, 0, -2), Vector3(-1.5, 0, -4)])
+	_curtain(s, Vector2(1, 0), 0.0, 1.0)
+	var shoves: Array = []
+	var sweeps := 0
+	var b1 := (s.fighters[1] as Fighter).balance
+	for k in int((Rules.PUPPET_CURTAIN_SWEEP + 0.2) * Rules.TICK_RATE):
+		s.step({})
+		shoves.append_array(_events(s, "curtain_shove"))
+		sweeps += _events(s, "curtain_sweep").size()
+	var ids := shoves.map(func(e: Dictionary) -> int: return int(e["id"]))
+	ids.sort()
+	t.check(sweeps == 1 and ids == [1, 3], "fighters 1 and 3 in the lane shoved once each, 2 left alone (%s)" % str(ids))
+	var f1 := s.fighters[1] as Fighter
+	t.check(f1.pos.x > 0.5 + 0.5 and f1.balance < b1, "shoved along the sweep (x %.2f) and lost Balance" % f1.pos.x)
+	t.check(_ps(s).curtain_sweep == 0.0 and _ps(s).curtain_warn == 0.0, "the sweep is over")
+	# A full-Balance fighter in the lane's middle is shoved, not rung out.
+	for k in int(3.0 * Rules.TICK_RATE):
+		s.step({})
+	t.check(f1.is_in() and Vector2(f1.pos.x, f1.pos.z).length() < _radius() - 1.0,
+		"still on the stage after (%.2f, %.2f)" % [f1.pos.x, f1.pos.z])
+	# Dodging through it: untouched.
+	var s2 := _stage([Vector3(0, 0, 2)])
+	var f := s2.fighters[1] as Fighter
+	_curtain(s2, Vector2(0, 1), 2.0, -1.0)
+	var got := 0
+	for k in int((Rules.PUPPET_CURTAIN_SWEEP + 0.1) * Rules.TICK_RATE):
+		f.state = Fighter.State.DODGE
+		f.state_time = 0.0
+		s2.step({})
+		got += _events(s2, "curtain_shove").size()
+	t.check(got == 0, "a Dodge slips through it")
+	t.done()
+
+
+func test_puppet_stage_curtain_is_marked_first_through_a_fighter() -> void:
+	print("puppet stage: a curtain's lane is marked PUPPET_CURTAIN_WARN through a fighter, then sweeps toward the centre")
+	var s := _stage([Vector3(5, 0, 5), Vector3(-4, 0, 1)])
+	var ps := _ps(s)
+	ps.curtain_at = 0.0
+	s.step({})
+	var warn := _events(s, "curtain_warn")
+	var lane_on := false
+	for id: int in s.fighters:
+		var f := s.fighters[id] as Fighter
+		lane_on = lane_on or ps.in_curtain_lane(Vector2(f.pos.x, f.pos.z))
+	t.check(warn.size() == 1 and lane_on and ps.curtain_warn > 0.0, "marked, through a fighter")
+	t.check(absf(ps.curtain_o) <= 0.3 or signf(ps.curtain_dir) == -signf(ps.curtain_o),
+		"it sweeps toward the centre (o %.2f, way %.0f)" % [ps.curtain_o, ps.curtain_dir])
+	var e: Dictionary = warn[0]
+	t.check(is_equal_approx(float(e["o"]), ps.curtain_o) and is_equal_approx(float(e["w"]), Rules.PUPPET_CURTAIN_HALF_WIDTH)
+		and is_equal_approx(float(e["s"]), Rules.PUPPET_CURTAIN_WARN), "the warn event carries the lane")
+	var swept_at := -1
+	var early := 0
+	for k in int((Rules.PUPPET_CURTAIN_WARN + 0.5) * Rules.TICK_RATE):
+		s.step({})
+		if swept_at < 0 and not _events(s, "curtain_sweep").is_empty():
+			swept_at = k + 1
+		if swept_at < 0:
+			early += _events(s, "curtain_shove").size()
+	t.check(early == 0 and absf(float(swept_at) * Rules.DT - Rules.PUPPET_CURTAIN_WARN) < Rules.DT * 1.5,
+		"no shove while marked; it sweeps %.2f s later" % (float(swept_at) * Rules.DT))
+	t.done()
+
+
+func test_puppet_stage_curtains_rare_before_the_rage_often_in_it() -> void:
+	print("puppet stage: curtains come rarely before the Boss's Rage and often in it")
+	var counts: Array[int] = []
+	for raging: bool in [false, true]:
+		var s := _stage([Vector3(0, 0, 5)])
+		_ps(s).curtain_at = Rules.PUPPET_CURTAIN_FIRST
+		var ear := EarBoss.new()
+		ear.raging = raging
+		ear.pos = Vector3(0, 0, -8)
+		s.boss = ear
+		var n := 0
+		var first := -1.0
+		for k in int(60.0 * Rules.TICK_RATE):
+			s.step({})
+			if not _events(s, "curtain_warn").is_empty():
+				n += 1
+				if first < 0.0:
+					first = s.fight_time
+		counts.append(n)
+		if raging:
+			t.check(first > 0.0 and first <= Rules.PUPPET_CURTAIN_RAGE_FIRST + 0.1, "the Rage brings one soon (%.2f s)" % first)
+		else:
+			t.check(first < 0.0 or first >= Rules.PUPPET_CURTAIN_FIRST - 0.1, "none before PUPPET_CURTAIN_FIRST (%.2f)" % first)
+	t.check(counts[0] <= 1 and counts[1] >= 4, "a minute: %d calm, %d in the Rage" % [counts[0], counts[1]])
+	t.done()
+
+
+func test_puppet_stage_bots_step_out_of_a_curtain_lane() -> void:
+	print("puppet stage: bot_avoid steers out of a marked lane and away from a lit bundle")
+	var s := _stage([Vector3(0, 0, 4)])
+	var ps := _ps(s)
+	ps.curtain_n = Vector2(1, 0)
+	ps.curtain_o = 1.0
+	ps.curtain_dir = -1.0
+	t.check(ps.bot_avoid(Vector3(1.5, 0, 0)) == Vector2.ZERO, "no lane marked: nothing")
+	ps.curtain_warn = 1.0
+	var a := ps.bot_avoid(Vector3(1.5, 0, 0))
+	var b := ps.bot_avoid(Vector3(0.2, 0, 3))
+	t.check(a.x > 0.0 and absf(a.y) < 0.001 and b.x < 0.0, "out to the nearer side (%s, %s)" % [a, b])
+	t.check(ps.bot_avoid(Vector3(1.0 + Rules.PUPPET_CURTAIN_HALF_WIDTH + Rules.PUPPET_BOT_CURTAIN_MARGIN + 0.5, 0, 0))
+		== Vector2.ZERO, "clear of the lane: nothing")
+	ps.curtain_warn = 0.0
+	var fc := _place(s, Vector2(-6, 0))
+	fc.apply_hit(Vector2(1, 0), 0.8, 1.0)
+	s.step({})
+	var away := ps.bot_avoid(Vector3(fc.pos.x + 1.0, 0, fc.pos.z))
+	t.check(away.x > 0.0, "and away from a lit bundle (%s)" % away)
+	t.done()
+
+
+## Pulls the next curtain in to 2 s away, as a Rage would (with no Boss).
+func _often(s: RoundSim) -> void:
+	var ps := _ps(s)
+	ps.curtain_at = minf(ps.curtain_at, s.fight_time + 2.0)
+
+
+func test_puppet_stage_curtains_are_deterministic_and_restore_mid_sweep() -> void:
+	print("puppet stage: curtains agree on two simulations and restore mid-mark and mid-sweep")
+	var sims: Array[RoundSim] = []
+	for n in 2:
+		var s := _stage([Vector3(0, 0, 5), Vector3(4, 0, 2), Vector3(-5, 0, -1)], true)
+		_ps(s).seed_with(77)
+		_ps(s).curtain_at = 1.0
+		sims.append(s)
+	var differ := 0
+	var warns := 0
+	var shoves := 0
+	var saves: Array = []  # [tick, saved state, kind]
+	var checks: Dictionary = {}  # tick -> checksum on sims[0]
+	for k in int(40.0 * Rules.TICK_RATE):
+		for s: RoundSim in sims:
+			for id: int in s.fighters:
+				var f := s.fighters[id] as Fighter
+				if Vector2(f.pos.x, f.pos.z).length() > 9.0:
+					f.pos = Vector3(f.pos.x * 0.5, 0, f.pos.z * 0.5)  # keep them on, to be shoved again
+			_often(s)
+			s.step({})
+		warns += _events(sims[0], "curtain_warn").size()
+		shoves += _events(sims[0], "curtain_shove").size()
+		var sum := SimState.checksum(SimState.capture(sims[0]))
+		if sum != SimState.checksum(SimState.capture(sims[1])):
+			differ += 1
+		checks[k] = sum
+		var ps := _ps(sims[0])
+		var want := "warn" if ps.curtain_warn > 0.3 else ("sweep" if ps.curtain_sweep > 0.2 else "")
+		if want != "" and saves.filter(func(x: Array) -> bool: return x[2] == want).is_empty() and k > 120:
+			saves.append([k, SimState.from_bytes(SimState.to_bytes(SimState.capture(sims[0]))), want])
+	t.check(warns >= 3 and shoves >= 2 and differ == 0, "%d curtains, %d shoves, checksums never differ (%d did)"
+		% [warns, shoves, differ])
+	var all_same := saves.size() == 2
+	for sv: Array in saves:
+		var c := SimState.restore(sv[1]) as RoundSim
+		var same := c != null
+		for k in range(int(sv[0]) + 1, mini(int(sv[0]) + 240, int(40.0 * Rules.TICK_RATE))):
+			for id: int in c.fighters:
+				var f := c.fighters[id] as Fighter
+				if Vector2(f.pos.x, f.pos.z).length() > 9.0:
+					f.pos = Vector3(f.pos.x * 0.5, 0, f.pos.z * 0.5)
+			_often(c)
+			c.step({})
+			if SimState.checksum(SimState.capture(c)) != int(checks[k]):
+				same = false
+				break
+		t.check(same, "restored mid-%s (tick %d), it carries on exactly the same" % [sv[2], sv[0]])
+		all_same = all_same and same
+	t.check(all_same, "saved both mid-mark and mid-sweep")
+	t.done()
+
+
+## As test_prediction_replay_matches_server, with a curtain marked and
+## sweeping: the curtains have no movement hooks, so a fighter replayed from a
+## saved state on a synced copy of the stage carries on the same.
+func test_puppet_stage_prediction_replay_matches_with_a_curtain() -> void:
+	print("puppet stage: replaying a fighter while a curtain sweeps matches")
+	var inputs := t.random_inputs(90, 47)
+	var s := _stage([Vector3(0, 0, 4)])
+	_curtain(s, Vector2(0, 1), 0.0, 1.0)
+	s.step({})
+	var hz := s.hazard
+	var first := t.fighter("light", Vector3(1, 0, -1))
+	var saved: Array = []
+	for k in inputs.size():
+		first.step(inputs[k], Rules.DT, _radius(), hz)
+		if k == 39:
+			saved = first.to_array()
+	var again := Fighter.new()
+	again.archetype = "light"
+	again.apply_array(saved)
+	var again_hz := Hazard.make(ID)
+	again_hz.apply_array(hz.to_array())
+	for k in range(40, inputs.size()):
+		again.step(inputs[k], Rules.DT, _radius(), again_hz)
+	t.check(again.pos.is_equal_approx(first.pos) and again.state == first.state,
+		"replayed state equals the original with a curtain on the stage")
 	t.done()
