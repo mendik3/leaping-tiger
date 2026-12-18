@@ -2571,7 +2571,7 @@ func _queue_boss_shot(kind: String) -> void:
 		"dragon_whisker_break": [0.2, 1], "dragon_grab": [0.2, 1], "dragon_imp_windup": [0.8, 3], "dragon_imp_orb": [0.5, 3],
 		"dragon_pearl_sunk": [0.3, 3], "dragon_wave": [0.7, 3], "dragon_lock": [0.6, 2], "dragon_dash_windup": [0.55, 3], "dragon_dash": [0.3, 3],
 		"nian_shadow": [0.3, 4], "nian_pose": [0.1, 3], "nian_flinch": [0.5, 2], "nian_string_cut": [0.4, 3],
-		"nian_rage": [0.6, 1], "nian_lash_warn": [0.6, 2], "nian_collapse": [0.8, 1], "nian_eye": [1.5, 1],
+		"nian_rage": [0.6, 1], "nian_lash_warn": [0.6, 2], "nian_collapse": [0.8, 1], "nian_eye": [1.5, 1], "nian_routine": [0.5, 3], "nian_lie": [0.05, 2],
 		"firecracker_hit": [0.25, 2]}
 	if not plan.has(kind):
 		return

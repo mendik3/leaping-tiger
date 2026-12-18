@@ -1565,8 +1565,8 @@ var _routine_im: ImmediateMesh = null
 var _routine_node: MeshInstance3D = null
 
 
-## The routine's poses still to come as a row of small shadow glyphs along the
-## paper's foot, the next one first and darkening red as it nears, each with
+## The routine's poses still to come as a row of small shadow glyphs on the
+## paper's right, the next one first and darkening red as it nears, each with
 ## a bar for how long until it strikes; and a lie's green flicker over the
 ## whole paper as the shadow changes to the true pose.
 func _update_routine(s: Array) -> void:
@@ -1588,11 +1588,11 @@ func _update_routine(s: Array) -> void:
 	_routine_im.clear_surfaces()
 	_routine_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_rtri(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Color(0, 0, 0, 0))  # never an empty surface
-	var g := size.y * 0.05
-	var step := g * 2.6
-	var x0 := -step * float(poses.size() - 1) * 0.5
+	# On the paper's right, clear of the Boss bar over its middle.
+	var g := size.y * 0.075
+	var step := g * 2.3
 	for i in poses.size():
-		var c := Vector2(x0 + step * float(i), size.y * 0.07)
+		var c := Vector2(size.x * 0.34 + step * float(i), size.y * 0.25)
 		var left := float(ticks[i]) * Rules.DT if i < ticks.size() else 0.0
 		var col := SHADOW_COL
 		col.a = 0.85 if i == 0 else 0.5

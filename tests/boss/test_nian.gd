@@ -527,7 +527,7 @@ func test_a_lie_shows_the_true_pose_before_the_strike() -> void:
 
 
 func test_routines_and_lies_survive_save_and_restore() -> void:
-	print("nian: a routine mid-preview and a lie before its reveal carry on exactly after a save and restore")
+	print("nian: a routine mid-rehearsal and a lie before its reveal carry on exactly after a save and restore")
 	for lie: bool in [false, true]:
 		var s := nian_sim([Vector3(0, 0, 9), Vector3(4, 0, 6)])
 		var n := nian(s)

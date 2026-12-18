@@ -2592,7 +2592,7 @@ const NIAN_EYE_TIME := 4.2
 ## (NIAN_RAGE_ROUTINE_CHANCE in its Rage) chain NIAN_ROUTINE_MIN to
 ## NIAN_ROUTINE_MAX moves back to back, each from a string still on (never the
 ## dance). Before the first, its shadow acts out every pose of the routine in
-## turn, NIAN_ROUTINE_PREVIEW s each (NIAN_RAGE_ROUTINE_PREVIEW in its Rage),
+## turn, NIAN_ROUTINE_REHEARSAL s each (NIAN_RAGE_ROUTINE_REHEARSAL in its Rage),
 ## then tells the first as a lone move is told; after each move it snaps
 ## straight into the next pose NIAN_ROUTINE_GAP s later
 ## (NIAN_RAGE_ROUTINE_GAP), plus the pose beat before the blow.
@@ -2600,8 +2600,8 @@ const NIAN_ROUTINE_CHANCE := 0.3
 const NIAN_RAGE_ROUTINE_CHANCE := 0.4
 const NIAN_ROUTINE_MIN := 2
 const NIAN_ROUTINE_MAX := 3
-const NIAN_ROUTINE_PREVIEW := 0.45
-const NIAN_RAGE_ROUTINE_PREVIEW := 0.35
+const NIAN_ROUTINE_REHEARSAL := 0.45
+const NIAN_RAGE_ROUTINE_REHEARSAL := 0.35
 const NIAN_ROUTINE_GAP := 0.4
 const NIAN_RAGE_ROUTINE_GAP := 0.3
 ## Lying shadow (glossary, its Rage only): NIAN_LIE_CHANCE of its lone moves

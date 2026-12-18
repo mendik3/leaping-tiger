@@ -105,13 +105,13 @@ var lash_from: Vector2 = Vector2.ZERO
 var lash_to: Vector2 = Vector2.ZERO
 ## Puppet routine: the moves (Move) and limbs still to come after the one
 ## under way, struck back to back; whether a routine is under way; and its
-## preview, in which the shadow acts out every pose in turn for preview_step
-## s each (preview_n poses) at the start of the first move's tell.
+## rehearsal, in which the shadow acts out every pose in turn for rehearsal_step
+## s each (rehearsal_n poses) at the start of the first move's tell.
 var routine_moves := PackedInt32Array()
 var routine_limbs := PackedInt32Array()
 var in_routine: bool = false
-var preview_step: float = 0.0
-var preview_n: int = 0
+var rehearsal_step: float = 0.0
+var rehearsal_n: int = 0
 ## Lying shadow: the move and limb it will really strike (Move.NONE while
 ## not lying; move and limb hold the lie meanwhile), aimed at true_at, and the
 ## seconds left of the green flicker after a lie is revealed.
@@ -177,12 +177,12 @@ func routine_gap() -> float:
 	return Rules.NIAN_RAGE_ROUTINE_GAP if raging else Rules.NIAN_ROUTINE_GAP
 
 
-func routine_preview() -> float:
-	return Rules.NIAN_RAGE_ROUTINE_PREVIEW if raging else Rules.NIAN_ROUTINE_PREVIEW
+func routine_rehearsal() -> float:
+	return Rules.NIAN_RAGE_ROUTINE_REHEARSAL if raging else Rules.NIAN_ROUTINE_REHEARSAL
 
 
 ## Ticks until the move under way strikes (0: striking now, or none). Unlike
-## shadow_ticks, never about a pose the routine preview shows ahead.
+## shadow_ticks, never about a pose the routine rehearsal shows ahead.
 func strike_ticks() -> int:
 	match act:
 		Act.TELL:
@@ -404,7 +404,7 @@ func _clear_move() -> void:
 	limb = -1
 	true_move = Move.NONE
 	true_limb = -1
-	preview_n = 0
+	rehearsal_n = 0
 	struck.clear()
 
 
@@ -413,7 +413,7 @@ func _drop_routine() -> void:
 	routine_moves.clear()
 	routine_limbs.clear()
 	in_routine = false
-	preview_n = 0
+	rehearsal_n = 0
 
 
 ## Its move is over (or broken off): it dangles a while (`extra` longer).
@@ -440,8 +440,12 @@ func _move_done(sim: RoundSim, extra := 0.0) -> void:
 		target = _pick(ids)
 	var f: Fighter = sim.fighters[target]
 	var tp := Vector2(f.pos.x, f.pos.z)
-	if (m == Move.SWIPE or m == Move.HORN) and tp.distance_to(centre) > 0.05:
-		facing = (tp - centre).normalized()
+	var dir := (tp - centre).normalized() if tp.distance_to(centre) > 0.05 else facing
+	if m == Move.HORN and _lane_run(dir, sim.arena_radius) < Rules.NIAN_CHARGE_MIN_RUN:
+		_move_done(sim, extra)  # no room left to charge: on to the routine's next move
+		return
+	if m == Move.SWIPE or m == Move.HORN:
+		facing = dir
 	_start(sim, m, k, tp, routine_gap() + extra)
 
 
@@ -502,15 +506,15 @@ func boss_step(sim: RoundSim) -> void:
 
 
 ## The shadow on the screen: the coming pose and the ticks until it strikes
-## (during a routine's preview, the pose it is acting out ahead).
+## (during a routine's rehearsal, the pose it is acting out ahead).
 func _update_shadow() -> void:
 	match act:
 		Act.TELL:
-			if preview_n > 0 and act_time < preview_step * float(preview_n) - 0.0001:
+			if rehearsal_n > 0 and act_time < rehearsal_step * float(rehearsal_n) - 0.0001:
 				var poses := routine_poses()
 				var ticks := routine_ticks()
 				if not poses.is_empty():
-					var i := mini(floori(act_time / preview_step + 0.0001), poses.size() - 1)
+					var i := mini(floori(act_time / rehearsal_step + 0.0001), poses.size() - 1)
 					shadow_pose = poses[i]
 					shadow_ticks = ticks[i]
 					return
@@ -684,7 +688,7 @@ func start_routine(sim: RoundSim, plan: PackedInt32Array, at: Vector2) -> void:
 		routine_moves.append(keep[i])
 		routine_limbs.append(keep[i + 1])
 	in_routine = true
-	_start(sim, keep[0], keep[1], at, -1.0, routine_preview())
+	_start(sim, keep[0], keep[1], at, -1.0, routine_rehearsal())
 	sim.events.append({"t": "nian_routine", "poses": routine_poses(), "w": act_len + pose_time(),
 		"x": centre.x, "z": centre.y})
 
@@ -720,18 +724,18 @@ func _reveal(sim: RoundSim) -> void:
 
 
 ## Its shadow strikes the move's pose (the Telegraph): told for `tell` s (its
-## shadow time if negative), plus `preview` s for each routine pose acted out
+## shadow time if negative), plus `rehearsal` s for each routine pose acted out
 ## first.
-func _start(sim: RoundSim, m: int, k: int, at: Vector2, tell := -1.0, preview := 0.0) -> void:
+func _start(sim: RoundSim, m: int, k: int, at: Vector2, tell := -1.0, rehearsal := 0.0) -> void:
 	_clear_move()
 	move = m
 	limb = k
 	sweeps_done = 0
 	_aim(sim, m, k, at)
-	if preview > 0.0:
-		preview_step = preview
-		preview_n = 1 + routine_moves.size()
-	_set_act(Act.TELL, (tell if tell >= 0.0 else shadow_time()) + preview_step * float(preview_n))
+	if rehearsal > 0.0:
+		rehearsal_step = rehearsal
+		rehearsal_n = 1 + routine_moves.size()
+	_set_act(Act.TELL, (tell if tell >= 0.0 else shadow_time()) + rehearsal_step * float(rehearsal_n))
 	var ev := {"t": "nian_shadow", "pose": pose_name(m, k), "k": k, "to": target, "w": act_len + pose_time(),
 		"rage": raging, "x": centre.x, "z": centre.y}
 	if m == Move.HORN:
