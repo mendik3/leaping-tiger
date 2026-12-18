@@ -110,6 +110,13 @@ var bounce_landed: int = -1
 ## Pouch Punch (a "flurry" signature): the blow (0-based) that lands this
 ## tick, or -1. Output of step(), read by RoundSim.
 var flurry_blow: int = -1
+## Pouch Punch's bound this tick: BOUND_TAKEOFF as it springs off,
+## BOUND_LANDED as it lands (with sig_impact), else BOUND_NONE. Output of
+## step(), read by RoundSim (the take-off and landing effects).
+var bound_event: int = 0
+const BOUND_NONE := 0
+const BOUND_TAKEOFF := 1
+const BOUND_LANDED := 2
 ## Combo: the hit (1..3) that strikes this tick, or 0. Output of step(), read
 ## by RoundSim._combo().
 var combo_strike: int = 0
@@ -311,6 +318,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	cut_started = false
 	bounce_landed = -1
 	flurry_blow = -1
+	bound_event = BOUND_NONE
 	combo_strike = 0
 	_walked = walk_vel
 	walk_vel = Vector2.ZERO
@@ -695,6 +703,11 @@ func _start_signature(input: InputFrame) -> void:
 			vanish_at = pos
 		"bounce":
 			_bounce_vel(0, 0.0)
+		"flurry":
+			# Pouch Punch bounds along the aim as pressed; the bound cannot be steered.
+			if input.aim.length_squared() > 0.0001:
+				facing = input.aim.normalized()
+			vel = Vector3.ZERO
 		"flap":
 			# Keep a little of any launch, steer with the move stick, hop up.
 			var steer := input.move.limit_length(1.0) * sig_value("steer")
@@ -782,7 +795,7 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 		"dance":
 			_dance_step(input, dt, hz)
 		"flurry":
-			_flurry_step(input, dt, hz)
+			return _flurry_step(input, dt, arena_radius, hz)
 		"burrow":
 			_burrow_step(input, dt, hz)
 		"beam":
@@ -1048,10 +1061,43 @@ func _dance_step(input: InputFrame, dt: float, hz: Hazard) -> void:
 
 # --- Pouch Punch (Kangaroo) ---------------------------------------------------
 
-## One tick of Pouch Punch: steps forward along facing (which follows the aim)
-## until `plant`, then stands on its tail for the kick. flurry_blow names the
-## blow landing this tick (RoundSim strikes); the move ends at its time.
-func _flurry_step(input: InputFrame, dt: float, hz: Hazard) -> void:
+## One tick of Pouch Punch. First the bound (if it has one): it crouches for
+## `crouch`, then bounds `hop` m along facing (fixed at the press) over
+## `hop_time`, its height straight from the clock (a parabola landing exactly
+## when the time is up), so a replay from any snapshot agrees. On landing it
+## falls if it is off the Arena. Then it steps forward along facing (which
+## follows the aim) until `plant`, and stands on its tail for the kick.
+## flurry_blow names the blow landing this tick (RoundSim strikes); the move
+## ends at its time. Returns true while it handles the edge itself (airborne).
+func _flurry_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard) -> bool:
+	var hop_time := sig_value("hop_time")
+	var crouch := sig_value("crouch")
+	if hop_time > 0.0 and state_time - dt < crouch + hop_time - 0.0001:
+		var tau := clampf(state_time - crouch, 0.0, hop_time)
+		if tau <= 0.0:
+			vel = Vector3.ZERO  # crouching: the Telegraph
+			_drift_only(dt, hz)
+			return false
+		var tau0 := clampf(state_time - dt - crouch, 0.0, hop_time)
+		if tau0 <= 0.0:
+			bound_event = BOUND_TAKEOFF
+		var across := sig_value("hop") / hop_time
+		pos.x += facing.x * across * (tau - tau0)
+		pos.z += facing.y * across * (tau - tau0)
+		if tau < hop_time - 0.0001:
+			pos.y = 0.5 * Rules.GRAVITY * tau * (hop_time - tau)
+			vel = Vector3(facing.x * across, Rules.GRAVITY * (hop_time * 0.5 - tau), facing.y * across)
+			_hit_solid(hz)
+			return true
+		pos.y = 0.0
+		vel = Vector3.ZERO
+		_hit_solid(hz)
+		bound_event = BOUND_LANDED
+		sig_impact = true
+		if not over_arena(arena_radius, hz):
+			end_signature()
+			_start_falling()
+		return true
 	if state_time < sig_value("plant") - 0.0001:
 		if input.aim.length_squared() > 0.0001:
 			facing = input.aim.normalized()
@@ -1070,6 +1116,7 @@ func _flurry_step(input: InputFrame, dt: float, hz: Hazard) -> void:
 			sig_impact = true
 	if state_time >= sig_value("time") - 0.0001:
 		end_signature()
+	return false
 
 
 # --- Combo (glossary: Combo) -------------------------------------------------

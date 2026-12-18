@@ -238,6 +238,9 @@ static func sig_impact(fx: SigFx, animal: String, k: String, at: Vector3, facing
 			if k == "punch":
 				fx._dust(g + d * 0.4, 3, 1.4, RED_DUST, 0.3, 0.35, 0.28)
 				return
+			if k == "bound" or k == "bound_land":
+				fx._dust(g, 8 if k == "bound_land" else 5, 2.5, RED_DUST, 0.3, 0.45, 0.35)
+				return
 			fx._spray(g + d * 0.4, f2, 14, 120.0, RED_DUST)
 		"rabbit":
 			if k == "pulse":

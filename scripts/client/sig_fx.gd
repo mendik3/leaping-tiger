@@ -331,6 +331,15 @@ func impact(ev: Dictionary, animal: String) -> Dictionary:
 			var blow: Dictionary = blows[clampi(int(ev.get("n", blows.size() - 1)), 0, blows.size() - 1)] if not blows.is_empty() else {}
 			var reach := float(blow.get("range", 2.0))
 			var arc := float(blow.get("arc", 100.0))
+			if k == "bound":
+				# Springing off its tail: a puff of dust behind it.
+				_dust(at - _v3(facing) * 0.3, 10, 2.5, DUST, 0.3, 0.4, 0.35)
+				return _juice(0.05, 0.0, 0.05)
+			if k == "bound_land":
+				# The bound lands with a thud: a dust ring, a small hit-stop and a light shake.
+				_wave(at, facing, 1.6, 360.0, Color(1, 1, 1, 0.85), 0.25, 0.22)
+				_dust(at, 18, 3.5, DUST, 0.35, 0.5, 0.45)
+				return _juice(0.25, 0.03, 0.2)
 			if k == "punch":
 				var pow := at + _v3(facing) * reach * 0.75 + Vector3(0, 0.9, 0)
 				_lines(pow, _v3(facing), 5, 0.6, 0.35, 0.16, Color(1, 1, 1, 0.95))
@@ -562,6 +571,7 @@ func demo(animal: String, at: Vector3, facing: Vector2, t: float, head_top: floa
 		"flurry":
 			var blows: Array = s.get("blows", [])
 			lead = float(blows[blows.size() - 1]["at"]) if not blows.is_empty() else 0.6
+			from = at - d3 * float(s.get("hop", 0.0))  # it bounds in
 		"dash":
 			lead = dur * 0.8
 			from = at - d3 * float(s.get("speed", 10.0)) * lead

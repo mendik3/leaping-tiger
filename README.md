@@ -43,7 +43,7 @@ Each fighter plays as its archetype, plus one small trait and its own signature 
 | Tiger | Tig-Hu | Medium | Golf driver | None: the baseline fighter | Bounce Bounce Pounce: three steerable bounces (E, then aim); each landing strikes all round, the last one biggest |
 | Monkey | Xiao Wukong | Medium | Bo staff | Wider swing arc | Hair Clone: vanishes for 1.3 s, leaving a decoy that pops if hit; when it reappears (or E again) the decoy spins all round; Swing while vanished reappears with a long staff strike |
 | Crane | Lady Lotus | Medium | Fishing rod | Longer dodge | Lotus Dance: 2 s spinning on one leg, unmovable; whoever strikes it is spun round and flung |
-| Kangaroo | Roo-Roo | Medium | Cricket bat | Knocks fighters lower and flatter | Pouch Punch: big boxing gloves pop out for a three-jab flurry stepping in, then a double kick that launches |
+| Kangaroo | Roo-Roo | Medium | Cricket bat | Knocks fighters lower and flatter | Pouch Punch: big boxing gloves pop out, an armored 4 m bound along the aim, then a three-jab flurry stepping in and a double kick that launches |
 | Rabbit | Jade Rabbit | Light | Guitar | Shortest dodge cooldown | Power Chord: burrows (untouchable, moving), pops up striking, then slams a chord whose three sound pulses push ever further |
 | Mouse | Xiao Shu | Light | Chopstick | Fastest charge | Cheesy Scurry: 2 s of speed, slipping through fighters, leaving a cheese puddle that slows opponents |
 | Frog | Lily-Za | Light | Ping-pong paddle | Stops sliding sooner after knockback | Ping-Pong Smash: the tongue pulls the first fighter in a lane in, then the paddle smacks them back out along the line |

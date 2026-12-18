@@ -497,11 +497,15 @@ func test_tiger_juggles_the_ball_with_its_bounces() -> void:
 
 
 func test_kangaroo_pockets_the_ball_then_kicks_the_hardest_shot() -> void:
-	var r := _sig_ball("kangaroo", Vector3(-2, 0, 0), Vector3(-0.9, 0, 0), 30)
+	var r := _sig_ball("kangaroo", Vector3(-2, 0, 0), Vector3(-0.9, 0, 0), 55)
 	t.check((r["holds"] as Dictionary).has("pouch") and float(r["near"]) < 1.5, "the jabs carry it in the pouch")
 	t.check(float(r["top"]) > Rules.PROP_KICK_SPIN, "the double kick fires it harder than any swing (%.1f m/s)" % r["top"])
 	var s: RoundSim = r["sim"]
 	t.check((s.hazard as GongGolf).holder == GongGolf.NOBODY, "and lets it go")
+	var hop := float(Rules.signature("kangaroo")["hop"])
+	var landed := _sig_ball("kangaroo", Vector3(-6, 0, 0), Vector3(-6 + hop + 0.9, 0, 0), 55)
+	t.check((landed["holds"] as Dictionary).has("pouch"), "the bound lands on a ball %.1f m off and pockets it" % (hop + 0.9))
+	t.check(float(landed["top"]) > Rules.PROP_KICK_SPIN, "then kicks it (%.1f m/s)" % landed["top"])
 	t.done()
 
 

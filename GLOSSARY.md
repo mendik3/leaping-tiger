@@ -21,7 +21,7 @@ Each animal's own special move, on its own button with a cooldown, such as Rhino
 _Avoid_: Special, ultimate, super, ability, skill
 
 **Armor**:
-What a Signature has after its untouchable start-up, until its last strike lands (a dash, a bounce chain, a cast, a flurry; not a burrow, a Hair Clone, an Umbrella Glide or a Lotus Dance, which are untouchable or rooted already): a strike still lands and drains some Balance, but it neither knocks the fighter back nor stops the move, and a Shockwave or a hazard cannot launch it. A strike on a fighter already at zero Balance is still a Smash and launches it, and a Parry (or a Lotus Dance) still turns the Signature's strike back and ends it.
+What a Signature has after its untouchable start-up, until its last strike lands (a dash, a bounce chain, a cast, Pouch Punch's bound but not its flurry; not a burrow, a Hair Clone, an Umbrella Glide or a Lotus Dance, which are untouchable or rooted already): a strike still lands and drains some Balance, but it neither knocks the fighter back nor stops the move, and a Shockwave or a hazard cannot launch it. A strike on a fighter already at zero Balance is still a Smash and launches it, and a Parry (or a Lotus Dance) still turns the Signature's strike back and ends it.
 _Avoid_: Super armor, hyper armor, poise, invincibility (the start-up is "untouchable")
 
 **Hair Clone**:
@@ -61,7 +61,7 @@ The Crane's Signature: a spinning dance on one leg, in which nothing can move th
 _Avoid_: Rooted Stance (the move it replaced), counter, stance
 
 **Pouch Punch**:
-The Kangaroo's Signature: big boxing gloves pop out of its pouch for a flurry of three quick jabs as it steps in (each barely moves anyone, so the next one still lands), then it rocks back on its tail for a double kick that launches, with the Kangaroo's Shockwave. A Parry on any blow turns it back and ends the flurry.
+The Kangaroo's Signature: big boxing gloves pop out of its pouch, it crouches and bounds about 4 m along its aim with Armor (it cannot be steered, and a strike in mid-air drains its Balance but does not stop it), then lands into a flurry of three quick jabs as it steps in (each barely moves anyone, so the next one still lands; the flurry has no Armor) and rocks back on its tail for a double kick that launches, with the Kangaroo's Shockwave. A Parry on any blow turns it back and ends the flurry.
 _Avoid_: Tail Kick (the move it replaced), combo
 
 **Shockwave**:
