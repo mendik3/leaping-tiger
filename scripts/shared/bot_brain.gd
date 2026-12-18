@@ -1156,9 +1156,9 @@ func _dragon_fight(me: Fighter, sim: RoundSim, d: DragonBoss, f: InputFrame) -> 
 	elif spot != Vector2.INF:
 		var to := spot - p
 		f.move = to.normalized() if to.length() > 0.6 else Vector2.ZERO
-	if golf and d.act == DragonBoss.Act.DIVE_WINDUP:
-		return  # putting again calls her dive off
-	_dragon_keep_clear(me, sim, d, p, r, f, golf or hunt >= 0)
+	# Putting again in her dive's Telegraph calls the dive off: the golfer
+	# stays in her lane, but still heeds everything else.
+	_dragon_keep_clear(me, sim, d, p, r, f, golf or hunt >= 0, golf and d.act == DragonBoss.Act.DIVE_WINDUP)
 
 
 ## The Thunder imp this bot goes to knock off (-1: none): only the last bot
@@ -1226,7 +1226,7 @@ static func _dragon_may_golf(me: Fighter, d: DragonBoss, ball: Vector2, p: Vecto
 		return true
 	if me.state == Fighter.State.CHARGING:
 		# A charge starts with REGOLF_LEFT to go and lasts less; never stay in her lane as she comes.
-		return d.act_len - d.act_time > 0.15
+		return d.act_len - d.act_time > Rules.DRAGON_BOT_REGOLF_BAIL
 	return d.act_len - d.act_time >= Rules.DRAGON_BOT_REGOLF_LEFT and p.distance_to(ball) <= Rules.DRAGON_BOT_REGOLF_NEAR \
 		+ me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.DRAGON_BOT_GOLF_GAP
 
@@ -1314,9 +1314,10 @@ func _dragon_bridge(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, f: In
 
 ## Out of the dive's lane, the tail's arc, the fire, the puffed cloud and the
 ## way of its bolts (a Parry or a Dodge), and back from the rim.
-func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r: float, f: InputFrame, golf: bool) -> void:
+func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r: float, f: InputFrame, golf: bool,
+		reputt := false) -> void:
 	var rim := sim.arena_radius
-	if d.act == DragonBoss.Act.DIVE_WINDUP or d.act == DragonBoss.Act.DIVE:
+	if not reputt and (d.act == DragonBoss.Act.DIVE_WINDUP or d.act == DragonBoss.Act.DIVE):
 		var q := Geometry2D.get_closest_point_to_segment(p, d.lane_from, d.lane_to)
 		var off := p - q
 		var clear := d.lane_half + r + Rules.DRAGON_BOT_LANE_CLEAR

@@ -1219,3 +1219,94 @@ func test_her_target_hole_survives_a_rollback() -> void:
 		again.append(d.target_hole)
 	t.check(first == again, "the same holes after a restore: %s" % str(first))
 	t.done()
+
+
+## Steps s with a bot for fighter 1 for n ticks: every event.
+static func bot_run(s: RoundSim, brain: BotBrain, n: int) -> Array:
+	var evs: Array = []
+	for k in n:
+		s.step({1: brain.think_in_sim(s, 1)})
+		evs.append_array(s.events)
+	return evs
+
+
+## A putt that stopped short, the golfer bot at its spot behind the Pearl, as
+## her dive's Telegraph starts: [sim, brain].
+static func short_putt() -> Array:
+	var s := dragon_sim([Vector3(0, 0, -1)])
+	var d := dr(s)
+	d.act_len = 99.0
+	d.since_move = -99.0
+	s.step({})
+	d.target_hole = 1
+	lay_pearl(d, Vector2.ZERO, true)
+	var u := d.hole_at(1).normalized()
+	var me: Fighter = s.fighters[1]
+	var back := -u * (me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.DRAGON_BOT_GOLF_GAP)
+	me.pos = Vector3(back.x, 0.0, back.y)
+	d._start_dive(s, false)
+	return [s, BotBrain.new(11)]
+
+
+func test_a_bot_putts_again_in_her_dive_telegraph() -> void:
+	print("dragon bots: a putt that stopped short is struck again in her dive's Telegraph, calling the dive off")
+	var r := short_putt()
+	var s: RoundSim = r[0]
+	var d := dr(s)
+	var evs := bot_run(s, r[1], roundi(Rules.DRAGON_DIVE_WARN * Rules.TICK_RATE))
+	var hit := Kit.of(evs, "dragon_pearl_hit")
+	t.check(not hit.is_empty() and Kit.of(evs, "dragon_dive").is_empty() and d.act != DragonBoss.Act.DIVE_WINDUP,
+		"struck again (%d), she calls her dive off" % hit.size())
+	t.check(Kit.of(evs, "dragon_hit").is_empty(), "and nobody is hit")
+	t.done()
+
+
+func test_a_bot_putting_again_still_dodges_a_cloud_wave() -> void:
+	print("dragon bots: a golfer putting again in her dive's Telegraph still Dodges a Cloud wave about to reach it")
+	var r := short_putt()
+	var s: RoundSim = r[0]
+	var d := dr(s)
+	var me: Fighter = s.fighters[1]
+	var p := Vector2(me.pos.x, me.pos.z)
+	var c := p + Vector2(8.0, 0.0)
+	var front := 8.0 - me.stat("radius") - Rules.DRAGON_WAVE_HALF - Rules.DRAGON_WAVE_SPEED * Rules.DRAGON_BOT_WAVE_DODGE_AT * 0.5
+	d._spawn_wave(c, Vector2.LEFT, front, 30.0)
+	var f := (r[1] as BotBrain).think_in_sim(s, 1)
+	t.check(d.act == DragonBoss.Act.DIVE_WINDUP and f.dodge, "it Dodges into the wave's front")
+	t.done()
+
+
+func test_a_forced_spit_is_deterministic_through_a_rollback() -> void:
+	print("dragon: a wrong hole spitting the Pearl out plays out the same after a save and restore (rollback)")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	d.since_move = -99.0
+	s.step({})
+	d.target_hole = 6
+	var h := d.hole_at(3)
+	lay_pearl(d, h * 0.7, true)
+	d.pearl_rest = 0.0
+	var v := sqrt(2.0 * Rules.DRAGON_PEARL_FRICTION * (h * 0.7).distance_to(h))
+	d.pearl.vel = Vector3((h * 0.3).normalized().x * v, 0.0, (h * 0.3).normalized().y * v)
+	var saved := SimState.capture(s)
+	var sums: Array[int] = []
+	var spits := 0
+	for k in 3 * Rules.TICK_RATE:
+		s.step({})
+		spits += Kit.of(s.events, "dragon_pearl_rejected").size()
+		sums.append(SimState.checksum(SimState.capture(s)))
+	t.check(spits == 1 and d.sunk == 0, "hole 3 spits it out once")
+	var c := SimState.restore(saved) as RoundSim
+	var again: Array[int] = []
+	var spits2 := 0
+	for k in 3 * Rules.TICK_RATE:
+		c.step({})
+		spits2 += Kit.of(c.events, "dragon_pearl_rejected").size()
+		again.append(SimState.checksum(SimState.capture(c)))
+	t.check(spits2 == 1 and sums == again, "restored, the same spit and the same checksum every tick")
+	# Forced straight in: the Pearl leaves the hole, armed, and that hole ignores it.
+	d._spit(s, 2)
+	t.check(d.spat == 2 and d.armed and d.sunk == 0 and not Kit.of(s.events, "dragon_pearl_rejected").is_empty(),
+		"_spit: out of hole 2, still struck, hole 2 ignoring it")
+	t.done()

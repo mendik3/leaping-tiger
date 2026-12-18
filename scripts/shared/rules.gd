@@ -2297,6 +2297,9 @@ const DRAGON_BOT_ON_BRIDGE := 4
 const DRAGON_BOT_GOLF_GAP := 0.5
 const DRAGON_BOT_REGOLF_LEFT := 0.8
 const DRAGON_BOT_REGOLF_NEAR := 2.0
+## A golfer still charging lets go and steps out of her lane once her dive's
+## Telegraph has less than this (s) left.
+const DRAGON_BOT_REGOLF_BAIL := 0.15
 ## They Dodge a tail sweep when its tail is this many s from reaching them
 ## (a Dodge lasts DODGE_TIME, so pressed as the sweep starts it would be
 ## over before the tail comes round).

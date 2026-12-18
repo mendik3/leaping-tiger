@@ -267,10 +267,11 @@ The Pearl Dragon's swoop at her Pearl down a straight lane, its Telegraph the la
 
 **Pearl hole**:
 One of ten round openings like golf holes, evenly all round just inside the Sea of Clouds' main floor rim (moving in with the Crumbling rim): a little cloud vortex, a bit bigger than the Pearl, curls of cloud swirling into a dark opening onto the sky. Only one counts at a time, the Target hole. A Pearl a fighter struck, rolling slowly into the Target hole, drops in and stays; the Pearl Dragon dives for it, misses, and Crashes into a Bridge. Her crash pops the Pearl back out. Any other hole spits the Pearl back out, harmlessly. Fighters walk over a hole as over the floor.
+_Avoid_: cup, pit (in UI)
 
 **Target hole**:
 The one Pearl hole that counts, drawn at random (by the Pearl Dragon's own seeded draw) at the start of the fight and again each time she rises from a Bridge: never the same one twice running, nor the one nearest the Pearl. It is to glow, so players can tell it from the others.
-_Avoid_: cup, pit (in UI)
+_Avoid_: flag, goal, the right hole (in UI)
 
 **Bridge**:
 The Pearl Dragon's body lying across the void after a Crash, from the floor out to her head past the rim (often onto a drifting cloud): it is floor, a narrow strip fighters run along to strike her head (in full, she is Stunned) and whiskers. Her lift-off's Telegraph (her body glows and ripples tail to head) warns that it is going; anyone still on it then falls.
