@@ -2454,9 +2454,10 @@ NIAN_AI_SAY = {
 AI_GLITCH.update({
     "puppet.exe has stopped responding. fine. come up.": "responding",
     "string_{part}.dll not found.": "found",
-    "puppet.exe is struggling. i am not. yet.": "struggling",
 })
-AI_DIALOGUE.update({                 # short lines the model might answer or obey
+AI_DIALOGUE.update({                 # short lines the model might answer or obey, or cut short
+    "remote session open. operator: me. hello again.",       # read only "Hello again." 3 times
+    "string_{part}: connection reset by peer. rude.",        # dropped the leading "String:"
     "strings attached. say hi to my puppet.",
     "fine. manual override. hold still.",
     "stop. setting. off. fireworks.",
