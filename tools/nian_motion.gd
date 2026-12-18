@@ -10,6 +10,9 @@ extends SceneTree
 ## every: one cell per this many frames (default 6, 10 cells a second). story
 ## (any 5th word): it is also hurt on cue, to see the rest of its acts: a string
 ## cut at 6 s, a firecracker scare at 9 s, its Rage at 14 s, its collapse at 26 s.
+## Add the word "paper" anywhere after out_dir for the shadow on the paper screen
+## instead: the camera frames the screen as the boss camera does, and each cell
+## is the paper's lower part (its shadow Telegraph) with the puppet below it.
 
 const FPS := 60.0
 const SIZE := Vector2i(1280, 720)
@@ -41,6 +44,8 @@ var _story := false
 var _ticks := 0
 var _label: Label
 var _over := -99.0  ## how far its snout reached past the rim at most (before it is reined in)
+var _paper := false
+const PAPER_CELL := Vector2i(640, 300)
 
 
 func _init() -> void:
@@ -51,7 +56,8 @@ func _init() -> void:
 	var seed := int(args[2]) if args.size() > 2 else 2468
 	if args.size() > 3:
 		_every = maxi(1, int(args[3]))
-	_story = args.size() > 4
+	_paper = args.has("paper")
+	_story = args.size() > 4 and args[4] != "paper"
 	_frames_left = int(seconds * FPS)
 	DirAccess.make_dir_recursive_absolute(_out)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -102,6 +108,8 @@ func _init() -> void:
 	world.add_child(_cam)
 	_cam.fov = 50.0
 	_cam.look_at_from_position(Vector3(0, 17, 13) * 1.4, Vector3(0, 0, 0.5))  # Client.CAMERA_POS at the Boss camera's usual zoom, CAMERA_LOOK
+	if _paper:  # framing the paper screen too, as the boss camera does on this stage
+		_cam.look_at_from_position(Vector3(0, 17, 13) * 1.75 + Vector3(0, 0, -6.5), Vector3(0, 0, -6.5))
 	_cam.current = true
 	var entries: Array = []
 	for k in SPOTS.size():
@@ -212,12 +220,19 @@ func _tick() -> void:
 	if "snout_over" in _view:
 		_over = maxf(_over, float(_view.get("snout_over")))
 	_label.text = "%s  %.2fs  strike in %.2fs" % [ACTS[act], float(_cur[6]), float(_cur[15]) * Rules.DT]
+	if _paper and _arena.get_node_or_null("PaperScreen") != null:
+		_label.text += "  " + String(_cur[14])
+		_label.position = _cam.unproject_position((_arena.get_node("PaperScreen") as Node3D).to_global(
+			Vector3(-Rules.PUPPET_SCREEN_WIDTH * 0.5 + 0.3, Rules.PUPPET_SCREEN_HEIGHT * 0.72, 0.1)))
 	for w: Dictionary in _windows:
 		if _frame <= int(w["until"]) and (_frame - int(w["start"])) % _every == 0:
 			_pending.append([w, "%s %.2f" % [ACTS[act], float(_cur[6])]])
 
 
 func _grab(img: Image, w: Dictionary, label: String) -> void:
+	if _paper:
+		_grab_paper(img, w, label)
+		return
 	var at := _cam.unproject_position(_view.global_position + Vector3(0, 2.5, 0))
 	var k := float(img.get_width()) / float(SIZE.x)
 	var crop := Vector2i(Vector2(CROP) * k)
@@ -229,18 +244,38 @@ func _grab(img: Image, w: Dictionary, label: String) -> void:
 	(w["labels"] as Array).append(label)
 
 
+## The paper's lower part and the stage's back below it, the cell's label drawn in by the caller's Label.
+func _grab_paper(img: Image, w: Dictionary, label: String) -> void:
+	var screen := _arena.get_node_or_null("PaperScreen") as Node3D
+	if screen == null:
+		return
+	var k := float(img.get_width()) / float(SIZE.x)
+	var a := _cam.unproject_position(screen.to_global(Vector3(-Rules.PUPPET_SCREEN_WIDTH * 0.5, Rules.PUPPET_SCREEN_HEIGHT * 0.75, 0)))
+	var b := _cam.unproject_position(screen.to_global(Vector3(Rules.PUPPET_SCREEN_WIDTH * 0.5, -1.5, 0)))
+	var r := Rect2i(Vector2i(a * k), Vector2i((b - a) * k))
+	r = r.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	var cell := img.get_region(r)
+	cell.resize(PAPER_CELL.x, PAPER_CELL.y, Image.INTERPOLATE_BILINEAR)
+	(w["cells"] as Array).append(cell)
+	(w["labels"] as Array).append(label)
+
+
 func _finish() -> void:
+	if _paper and _view._sh_vp != null:  # the silhouette texture as it stands at the end
+		_view._sh_vp.get_texture().get_image().save_png("%s/silhouette_texture.png" % _out)
+	var cell_size := PAPER_CELL if _paper else CELL
+	var cols := 3 if _paper else COLS
 	for w: Dictionary in _windows:
 		var cells: Array = w["cells"]
 		if cells.is_empty():
 			continue
-		var rows := ceili(float(cells.size()) / COLS)
-		var sheet := Image.create(CELL.x * COLS, CELL.y * rows, false, Image.FORMAT_RGBA8)
+		var rows := ceili(float(cells.size()) / cols)
+		var sheet := Image.create(cell_size.x * cols, cell_size.y * rows, false, Image.FORMAT_RGBA8)
 		sheet.fill(Color.BLACK)
 		for i in cells.size():
 			var c: Image = cells[i]
 			c.convert(Image.FORMAT_RGBA8)
-			sheet.blit_rect(c, Rect2i(Vector2i.ZERO, CELL), Vector2i((i % COLS) * CELL.x, (i / COLS) * CELL.y))
+			sheet.blit_rect(c, Rect2i(Vector2i.ZERO, cell_size), Vector2i((i % cols) * cell_size.x, (i / cols) * cell_size.y))
 		var path := "%s/%s.png" % [_out, String(w["name"])]
 		sheet.save_png(path)
 		print("[nian_motion] %s (%d cells: %s .. %s)" % [path, cells.size(), w["labels"][0], w["labels"][-1]])

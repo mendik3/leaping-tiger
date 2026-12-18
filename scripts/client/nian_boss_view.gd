@@ -67,6 +67,89 @@ const OWN_SCREEN_SIZE := Vector2(Rules.PUPPET_SCREEN_WIDTH, Rules.PUPPET_SCREEN_
 ## Its shadow figure's unit (about a metre of the puppet) as a share of the
 ## paper's height: the figure stands about 0.6 of it tall, below the HUD's Boss bar.
 const SHADOW_UNIT := 0.12
+## The shadow-puppet silhouette (with the .glb): a second Nian posed in its own
+## little world and drawn flat from its side (SHADOW_YAW off a pure profile, so
+## its far legs peek out) by an orthographic camera SHADOW_VIEW m tall, its feet
+## SHADOW_FLOOR m above the view's bottom, into a SHADOW_TEX texture laid on the
+## paper as one quad from SHADOW_BOTTOM to SHADOW_TOP of the paper's height (the
+## HUD's Boss bar covers the rest).
+const SHADOW_TEX := Vector2i(640, 384)
+const SHADOW_VIEW := 9.2
+const SHADOW_FLOOR := 0.35
+const SHADOW_YAW := 0.22
+const SHADOW_BOTTOM := 0.0
+const SHADOW_TOP := 0.6
+## Its jerk into a told pose (s, ease-out-back of this strength), the pose
+## pushed this much past the clip's coil so it reads, and the ease back to
+## mirroring the puppet (s).
+const SHADOW_JERK := 0.11
+const SHADOW_JERK_BACK := 2.2
+const SHADOW_EXAGGERATE := 1.45
+const SHADOW_EASE := 0.16
+## The flat card turning over when it changes the way it faces (s).
+const SHADOW_FLIP := 0.14
+## Lamp-black on the glowing paper, and the hot flush of its last beat.
+const SHADOW_INK := Color(0.1, 0.055, 0.035)
+const SHADOW_HOT := Color(0.42, 0.05, 0.02)
+## Each told pose: the clip it holds, when in it (-1: played on, looping), and
+## how far past it the pose is pushed (SHADOW_EXAGGERATE for the rest): a
+## swipe's paw flung out low, a stomp's rear, the horn's head-down lunge.
+const SHADOW_POSES := {"swipe_fl": ["Swipe_L", 0.76], "swipe_fr": ["Swipe_R", 0.76], "stomp_hl": ["Stomp_L", 0.77, 1.0],
+	"stomp_hr": ["Stomp_R", 0.77, 1.0], "horn": ["HornCharge", 0.72], "dance": ["Dance", -1.0]}
+## Drawn into the shadow texture: flat, its depth from the paper in red (0 at
+## the near side, 1 at the far one) so far limbs fall paler and softer.
+const SHADOW_FLAT_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec3 toward_cam = vec3(1.0, 0.0, 0.0);
+varying vec3 world;
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	ALBEDO = vec3(clamp(0.5 - dot(world, toward_cam) * 0.32, 0.0, 1.0), 0.0, 0.0);
+}
+"""
+## The silhouette on the paper: a crisp core, a lamp's soft penumbra round it
+## (wider as the flame flares), far parts paler and softer.
+const SHADOW_PAPER_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform sampler2D mask : filter_linear, repeat_disable;
+uniform vec4 ink = vec4(0.01, 0.004, 0.002, 1.0);  // linear (set from GDScript)
+uniform vec3 far_ink = vec3(0.16, 0.085, 0.045);  // linear
+uniform float soft = 0.008;
+uniform float aspect = 1.667;
+void fragment() {
+	vec4 c = texture(mask, UV);
+	float pen = 0.0;
+	for (int i = 0; i < 12; i++) {
+		float a = float(i) * 0.5236 + 0.26;
+		vec2 o = vec2(cos(a), sin(a) * aspect) * soft;
+		vec4 s1 = texture(mask, UV + o * 0.5);
+		vec4 s2 = texture(mask, UV + o);
+		pen += s1.a + s2.a;
+	}
+	pen /= 24.0;
+	// The lamp's wide falloff: a faint dusk round the figure, which also keeps
+	// the paper's bloom from washing the shadow out.
+	float halo = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7854;
+		halo += texture(mask, UV + vec2(cos(a), sin(a) * aspect) * soft * 5.0).a;
+	}
+	halo /= 8.0;
+	// The texture holds it sRGB-encoded: back to the depth written.
+	float far = c.a > 0.01 ? pow(clamp(c.r / c.a, 0.0, 1.0), 2.2) : 0.0;
+	float pale = smoothstep(0.58, 0.85, far);
+	// Far parts: their own edge softened toward the penumbra, and lighter. The
+	// paper behind glows far past white, so the core is drawn fully opaque.
+	float core = mix(c.a, smoothstep(0.15, 0.85, pen), pale * 0.6);
+	float a = max(max(core, pen * pen * 0.5), halo * 0.28);
+	ALBEDO = mix(ink.rgb, far_ink, pale);
+	ALPHA = clamp(a * ink.a, 0.0, 1.0);
+}
+"""
 ## A cable: solid green at the limb, fading out as it climbs into the sky.
 const CABLE_SHADER := """
 shader_type spatial;
@@ -248,6 +331,29 @@ var _tension := PackedFloat32Array()
 ## The shadow figure's pose, eased toward the pose it strikes: tilt, lift, head drop, then the four feet.
 var _fig := PackedFloat32Array()
 var _grow := 0.0  ## the shadow's shapes are drawn this much bigger (its soft edge)
+## The silhouette shadow (with the .glb; see SHADOW_TEX): its little world and
+## camera, its puppet (nodes matching _pose_nodes, its string points), the quad
+## on the paper, which limb each posed node hangs from (-1: none), the told pose
+## it holds ("" mirrors the puppet), the pose it eases from, and the card's turn.
+var _sh_vp: SubViewport = null
+var _sh_cam: Camera3D = null
+var _sh_model: Node3D = null
+var _sh_nodes: Array[Node3D] = []
+var _sh_attach: Array[Node3D] = []
+var _sh_quad: MeshInstance3D = null
+var _sh_mat: ShaderMaterial = null
+var _sh_limb_of := PackedInt32Array()
+var _sh_key := "-"
+var _sh_blend := 1.0
+var _sh_snap := false
+var _sh_from_p: Array[Vector3] = []
+var _sh_from_r: Array[Quaternion] = []
+var _sh_from_s: Array[Vector3] = []
+var _sh_p: Array[Vector3] = []
+var _sh_r: Array[Quaternion] = []
+var _sh_s: Array[Vector3] = []
+var _sh_face := 1.0     ## the card's turn: +1 facing right on the paper, -1 left, between while it turns
+var _sh_jolt := 0.0     ## a kick of the whole card as it jerks into a pose (eases out)
 
 
 func _build() -> void:
@@ -1256,11 +1362,95 @@ func _find_screen() -> Node3D:
 		_shadow_node = MeshInstance3D.new()
 		_shadow_node.name = "NianShadow"
 		_shadow_node.mesh = _shadow_im
-		_shadow_node.material_override = _vertex_mat()
+		var sm := _vertex_mat()
+		sm.disable_fog = true  # lamp-black, not washed out by the night's distance fog
+		# Drawn after the backdrop's painted veil (its pale haze over the top of the
+		# screen, where the paper is), so the shadow stays lamp-black.
+		sm.render_priority = Material.RENDER_PRIORITY_MAX
+		_shadow_node.material_override = sm
 		_shadow_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_shadow_node.position = Vector3(0, 0, 0.04)
 		_screen.add_child(_shadow_node)
+		if _glb:
+			_build_silhouette()
 	return _screen
+
+
+## The silhouette shadow's pieces (see SHADOW_TEX): a second Nian in a little
+## world of its own, its camera, and the quad on the paper showing it.
+func _build_silhouette() -> void:
+	if _sh_quad != null and is_instance_valid(_sh_quad):
+		_sh_quad.queue_free()
+	_sh_quad = null
+	if _sh_vp == null:
+		var inst := (load(GLB) as PackedScene).instantiate() as Node3D
+		if inst == null:
+			return
+		var ap := inst.find_child("AnimationPlayer", true, false)
+		if ap != null:
+			ap.free()  # posed by hand from the puppet's clips
+		_sh_vp = SubViewport.new()
+		_sh_vp.name = "NianShadowStage"
+		_sh_vp.size = SHADOW_TEX
+		_sh_vp.own_world_3d = true
+		_sh_vp.transparent_bg = true
+		_sh_vp.msaa_3d = Viewport.MSAA_4X
+		_sh_vp.positional_shadow_atlas_size = 0
+		_sh_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(_sh_vp)
+		_sh_model = inst
+		_sh_vp.add_child(inst)
+		var toward := Vector3(cos(SHADOW_YAW), 0.0, -sin(SHADOW_YAW))
+		var flat := ShaderMaterial.new()
+		flat.shader = Shader.new()
+		flat.shader.code = SHADOW_FLAT_SHADER
+		flat.set_shader_parameter("toward_cam", toward)
+		for n in inst.find_children("*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).material_override = flat
+			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Its nodes, matched by path to the puppet's posed nodes.
+		_sh_nodes.clear()
+		_sh_limb_of.clear()
+		for n: Node3D in _pose_nodes:
+			_sh_nodes.append(inst.get_node_or_null(_model.get_path_to(n)) as Node3D)
+			var limb := -1
+			var up: Node = n
+			while up != null and up != _model and limb < 0:
+				limb = LIMB_NODES.find(String(up.name))
+				up = up.get_parent()
+			_sh_limb_of.append(limb)
+		_sh_attach.clear()
+		for k in NianBoss.STRINGS:
+			_sh_attach.append(_attach_point(inst, ATTACH_NODES[k]))
+		for arr: Array in [_sh_p, _sh_from_p]:
+			arr.resize(_pose_nodes.size())
+		for arr: Array in [_sh_r, _sh_from_r]:
+			arr.resize(_pose_nodes.size())
+		for arr: Array in [_sh_s, _sh_from_s]:
+			arr.resize(_pose_nodes.size())
+		# Side on, a touch from the front, so it faces the texture's right (+x on the paper).
+		_sh_cam = Camera3D.new()
+		_sh_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_sh_cam.size = SHADOW_VIEW
+		_sh_cam.near = 1.0
+		_sh_cam.far = 60.0
+		_sh_vp.add_child(_sh_cam)
+		var aim := Vector3(0.0, SHADOW_VIEW * 0.5 - SHADOW_FLOOR, 0.0)
+		_sh_cam.look_at_from_position(aim + toward * 30.0, aim)
+		_sh_cam.current = true
+	_sh_mat = ShaderMaterial.new()
+	_sh_mat.shader = Shader.new()
+	_sh_mat.shader.code = SHADOW_PAPER_SHADER
+	_sh_mat.render_priority = Material.RENDER_PRIORITY_MAX  # after the backdrop's veil (see _find_screen)
+	_sh_mat.set_shader_parameter("mask", _sh_vp.get_texture())
+	_sh_mat.set_shader_parameter("aspect", float(SHADOW_TEX.x) / float(SHADOW_TEX.y))
+	_sh_quad = MeshInstance3D.new()
+	_sh_quad.name = "NianSilhouette"
+	_sh_quad.mesh = QuadMesh.new()
+	_sh_quad.material_override = _sh_mat
+	_sh_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shadow_node.add_child(_sh_quad)
+	_sh_quad.position.z = -0.01
 
 
 ## Its shadow strikes the coming pose on the paper (shadow_pose) as soon as
@@ -1295,11 +1485,173 @@ func _update_shadow(s: Array, act: int, act_time: float, at: Vector2, facing: Ve
 		dark.a = 0.88 + 0.1 * beat
 	if act == NianBoss.Act.DEFEATED:
 		dark.a *= clampf(1.0 - (act_time - 1.0) / 3.0, 0.0, 1.0)
+	if _sh_quad != null and is_instance_valid(_sh_quad):
+		_update_silhouette(s, act, act_time, at, delta, size)
+		return
 	_shadow_im.clear_surfaces()
 	_shadow_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_draw_figure(pose, Vector2(ox, 0.1 * u), u, _shadow_dir, dark, s[13] as PackedFloat32Array, size, delta)
 	_shadow_im.surface_end()
 	_shadow_seen = true
+
+
+## The silhouette shadow, each frame: its puppet jerks into the told pose as
+## the shadow Telegraph starts (a beat before the puppet) and holds it,
+## trembling and flushing hot in the last beat; otherwise it mirrors the
+## puppet, cut limbs hanging limp as the puppet's do. Laid on the paper where
+## the puppet stands across the stage, its card turning over to face the way
+## it faces, under a flickering lamp; its strings run up the paper.
+func _update_silhouette(s: Array, act: int, act_time: float, at: Vector2, delta: float, size: Vector2) -> void:
+	var pose := String(s[14])
+	var ticks := int(s[15])
+	var hp: PackedFloat32Array = s[13]
+	var key := pose if ticks > 0 and SHADOW_POSES.has(pose) else ""
+	if key != _sh_key:
+		for i in _sh_nodes.size():
+			var n := _sh_nodes[i]
+			if n != null:
+				_sh_from_p[i] = n.position
+				_sh_from_r[i] = n.quaternion
+				_sh_from_s[i] = n.scale
+		_sh_blend = 0.0 if _sh_key != "-" else 1.0
+		_sh_snap = key != ""
+		if key != "":
+			_sh_jolt = 1.0
+		_sh_key = key
+	# The pose it wants: the told one (pushed past the clip's coil), or the puppet's own.
+	if key != "":
+		var spec: Array = SHADOW_POSES[key]
+		var clip := String(spec[0])
+		var when := float(spec[1])
+		var push := float(spec[2]) if spec.size() > 2 else SHADOW_EXAGGERATE
+		if _tracks.has(clip):
+			_sample(clip, _time if when < 0.0 else when, _sh_p, _sh_r, _sh_s)
+		if when >= 0.0:
+			for i in _sh_p.size():
+				_sh_p[i] = _rest_p[i] + (_sh_p[i] - _rest_p[i]) * push
+				var d := (_rest_r[i].normalized().inverse() * _sh_r[i].normalized()).normalized()
+				if d.w < 0.0:
+					d = -d  # the short way round
+				var ang := d.get_angle()
+				if ang > 0.001 and ang < PI:
+					_sh_r[i] = _rest_r[i] * Quaternion(d.get_axis().normalized(), minf(ang * push, PI * 0.9))
+	for i in _pose_nodes.size():
+		# The puppet's own pose (and always a cut limb's: it hangs limp in the shadow too).
+		if key == "" or (_sh_limb_of[i] >= 0 and _sh_limb_of[i] < hp.size() and hp[_sh_limb_of[i]] <= 0.0):
+			var n := _pose_nodes[i]
+			_sh_p[i] = n.position
+			_sh_r[i] = n.quaternion
+			_sh_s[i] = n.scale
+	_sh_blend = minf(1.0, _sh_blend + delta / (SHADOW_JERK if _sh_snap else SHADOW_EASE))
+	var w := _sh_blend * _sh_blend * (3.0 - 2.0 * _sh_blend)
+	if _sh_snap:  # ease-out-back: there at once, a little past, settling
+		var x := _sh_blend - 1.0
+		w = 1.0 + (SHADOW_JERK_BACK + 1.0) * x * x * x + SHADOW_JERK_BACK * x * x
+	for i in _sh_nodes.size():
+		var n := _sh_nodes[i]
+		if n == null:
+			continue
+		n.position = _sh_from_p[i].lerp(_sh_p[i], w)
+		n.quaternion = _sh_from_r[i].slerp(_sh_r[i], w).normalized()
+		n.scale = _sh_from_s[i].lerp(_sh_s[i], w)
+	# Its root swings, squashes and shivers as the puppet's does.
+	_sh_model.transform = Transform3D(_model.transform.basis, Vector3(0.0, _model.transform.origin.y, 0.0))
+	_sh_jolt = maxf(0.0, _sh_jolt - delta / 0.25)
+	# The lamp: a flame's slow flicker, the shadow's edge breathing with it.
+	var flick := 0.5 + 0.25 * sin(_time * 7.3) + 0.15 * sin(_time * 13.1 + 1.0) + 0.1 * sin(_time * 23.7 + 2.0)
+	var ink := SHADOW_INK
+	if ticks > 0:
+		var beat := clampf(1.0 - float(ticks) * Rules.DT / 0.4, 0.0, 1.0)
+		ink = ink.lerp(SHADOW_HOT, beat * 0.85)
+	if act == NianBoss.Act.DEFEATED:
+		ink.a = clampf(1.0 - (act_time - 1.0) / 3.0, 0.0, 1.0)
+	var lin := ink.srgb_to_linear()
+	lin.a = ink.a
+	_sh_mat.set_shader_parameter("ink", lin)
+	_sh_mat.set_shader_parameter("soft", 0.006 + 0.006 * flick)
+	# Where on the paper: across it as across the stage, a little bigger near the back.
+	var radius := Rules.PUPPET_FLOOR[0]
+	var h := (SHADOW_TOP - SHADOW_BOTTOM) * size.y * lerpf(1.06, 0.94, clampf((at.y + radius) / (2.0 * radius), 0.0, 1.0))
+	h *= 1.0 + 0.012 * (flick - 0.5)
+	var wdt := h * float(SHADOW_TEX.x) / float(SHADOW_TEX.y)
+	var cx := clampf(at.x / radius, -1.0, 1.0) * (size.x * 0.5 - wdt * 0.4)
+	cx += (sin(_time * 57.0) + 0.5 * sin(_time * 83.0)) * 0.03 * h * _shiver
+	# The card turns over to face the other way (never mid-dance: it spins there).
+	if pose != "dance" and act != NianBoss.Act.DANCE:
+		_sh_face = move_toward(_sh_face, _shadow_dir, delta * 2.0 / SHADOW_FLIP)
+	var face := signf(_sh_face) * maxf(absf(_sh_face), 0.04)
+	(_sh_quad.mesh as QuadMesh).size = Vector2(wdt, h)
+	var bottom := SHADOW_BOTTOM * size.y
+	_sh_quad.position = Vector3(cx, bottom + h * 0.5, -0.01)
+	_sh_quad.rotation.z = -0.05 * _sh_jolt * sin(_sh_jolt * 9.0) * face
+	_sh_quad.scale = Vector3(face, 1.0 + 0.04 * _sh_jolt * sin(_sh_jolt * 12.0), 1.0)
+	_draw_shadow_strings(s, act, hp, Vector2(cx, bottom), Vector2(wdt, h), face, ink, size)
+	_shadow_seen = true
+
+
+## A point of the shadow's puppet on the paper (screen local; see _update_silhouette).
+func _sh_on_paper(p: Vector3, base: Vector2, quad: Vector2, face: float) -> Vector2:
+	var aim := Vector3(0.0, SHADOW_VIEW * 0.5 - SHADOW_FLOOR, 0.0)
+	var rel := p - aim
+	var view_w := SHADOW_VIEW * float(SHADOW_TEX.x) / float(SHADOW_TEX.y)
+	var u := rel.dot(_sh_cam.global_basis.x) / view_w
+	var v := rel.dot(_sh_cam.global_basis.y) / SHADOW_VIEW + 0.5
+	return Vector2(base.x + u * quad.x * face, base.y + v * quad.y)
+
+
+## Its strings on the paper: thin and dark from each limb up the paper, fading
+## as they climb under the HUD; the one about to strike drawn taut and
+## thrumming; a cut one a slack end swinging from the limb, its upper part
+## dangling from above.
+func _draw_shadow_strings(s: Array, act: int, hp: PackedFloat32Array, base: Vector2, quad: Vector2, face: float,
+		ink: Color, size: Vector2) -> void:
+	_shadow_im.clear_surfaces()
+	_shadow_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_stri(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Color(0, 0, 0, 0))  # never an empty surface
+	var top := size.y - 0.05
+	var yanked := int(s[11]) if act == NianBoss.Act.TELL or act == NianBoss.Act.POSE else -1
+	var slack := act == NianBoss.Act.DEFEATED
+	for k in NianBoss.STRINGS:
+		var a := _sh_attach[k] if k < _sh_attach.size() else null
+		if a == null or not a.is_inside_tree():
+			continue
+		var p := _sh_on_paper(a.global_position, base, quad, face)
+		var col := Color(ink, ink.a * 0.85)
+		var cut := k < hp.size() and hp[k] <= 0.0
+		if cut or slack:
+			# A slack end swinging from the limb, and the upper part hanging from above.
+			var sw := sin(_time * 2.6 + float(k) * 1.7)
+			var end := p + Vector2(0.25 * sw, -0.9) * quad.y * 0.25
+			_sline_fade(p, p.lerp(end, 0.5) + Vector2(0.08 * sw * quad.y * 0.25, 0.0), 0.035, col, col)
+			_sline_fade(p.lerp(end, 0.5) + Vector2(0.08 * sw * quad.y * 0.25, 0.0), end, 0.03, col, col)
+			var hang := Vector2(p.x + (float(k) - 2.0) * 0.15, top)
+			var low := hang + Vector2(0.4 * sin(_time * 1.9 + float(k)), -1.6)
+			_sline_fade(low, hang, 0.035, Color(col, col.a * 0.6), Color(col, 0.0))
+			continue
+		var x_top := p.x + (float(k) - 2.0) * 0.15
+		var taut := k == yanked or (int(s[10]) == NianBoss.Move.DANCE and k < 4 and yanked >= 0)
+		var w := 0.06 if taut else 0.035
+		var segs := 6
+		var prev := p
+		for i in segs:
+			var f := float(i + 1) / float(segs)
+			var q := p.lerp(Vector2(x_top, top), f)
+			if taut:
+				q.x += sin(_time * 40.0 + float(k)) * 0.06 * sin(f * PI)
+			var c0 := Color(col, col.a * lerpf(1.0, 0.15, float(i) / float(segs)))
+			var c1 := Color(col, col.a * lerpf(1.0, 0.15, f))
+			_sline_fade(prev, q, w, c0, c1)
+			prev = q
+	_shadow_im.surface_end()
+
+
+## A line from a to b, w wide, its colour running from ca to cb.
+func _sline_fade(a: Vector2, b: Vector2, w: float, ca: Color, cb: Color) -> void:
+	var n := (b - a).normalized().orthogonal() * w * 0.5
+	for v: Array in [[a - n, ca], [b - n, cb], [b + n, cb], [a - n, ca], [b + n, cb], [a + n, ca]]:
+		_shadow_im.surface_set_color(v[1] as Color)
+		var pt: Vector2 = v[0]
+		_shadow_im.surface_add_vertex(Vector3(pt.x, pt.y, 0.0))
 
 
 func _stri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
