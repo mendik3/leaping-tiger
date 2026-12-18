@@ -42,6 +42,18 @@ multiplies the vertex colour into the albedo of a glTF material on import. So a 
                    Clips: Fly (1.0 s loop, slow flaps and a glide), Scatter (0.33 s loop, frantic, climbing)
       lantern.glb  Lantern     origin = the hang point
                      pivot     at the hang point; swing it (the lantern hangs 1.25 m down its -Y)
+    assets/bosses/octopus_props/ (the octopus's own skin, on the glossier white material "prop_wet")
+      grab_wrap.glb  GrabWrap  origin on the coil's axis at the held Fighter's feet; sized for the Fighters at their
+                               game size (a 1.7 m clear core); scale the whole GrabWrap ~0.7 for small Fighters
+                     coil      2.25 turns, suckers inward; origin where it leaves for the stub (-1.11, 1.5, 0)
+                     stub      same origin, 1.0 m along its -Z (scale Z = its length in m): aim the GrabWrap's yaw at
+                               the rail, then stretch this
+                   Clip: Squeeze (1.0 s loop, coil only, scaled about the stub's root: the core drifts ~0.14 m
+                   toward -X at the tightest)
+      putter.glb   Putter      origin at the grip's top
+                     putter    the club (prop_steel), 3.0 m: shaft along -Y, blade face -Z, toe -X
+                       tip     the octopus's tentacle tip wound round the grip; hide it when its own arm holds it
+                   Clip: Putt (1.25 s, one-shot from address to address; impact at frame 17 = 0.71 s)
 """
 import os
 import sys
@@ -925,6 +937,19 @@ def lantern():
 
 # --- The octopus's grab coil and its putter -----------------------------------------------------
 
+def catmull(points, steps):
+    """Catmull-Rom through points, `steps` samples per span (octopus.py's)."""
+    pts = [Vector(p) for p in points]
+    out = []
+    for i, a in enumerate(pts[:-1]):
+        p, b, q = pts[max(0, i - 1)], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        for k in range(steps):
+            t = k / steps
+            out.append((2 * a + (-p + b) * t + (2 * p - 5 * a + 4 * b - q) * t * t + (-p + 3 * a - 3 * b + q) * t * t * t) * 0.5)
+    out.append(pts[-1])
+    return out
+
+
 def tentacle(m, line, sides=14, suckers=True, sucker_from=0.0, spacing=1.1, tip=True):
     """A tentacle tube through line = [(centre, radius, inner)] (dense samples, Godot space):
     the faces toward `inner` are the paler belly, with suckers in two staggered rows on it.
@@ -1029,7 +1054,7 @@ def grab_wrap():
 
 
 PUTTER_LEN = 3.0        # grip top to the sole (the iron is 3.1)
-PUTTER_BLADE = (1.2, 0.3, 0.24)    # toe length (along -X), height, depth (m)
+PUTTER_BLADE = (1.25, 0.3, 0.44)   # toe length (along -X), height, depth (m): deep, to read from above
 
 
 def putter():
@@ -1055,7 +1080,7 @@ def putter():
     K.sphere(parts["iron"], (0.0, -0.07, nz - 0.07), 0.07, segs=10, rings=6)
     K.tube(parts["iron"], (0.0, -0.07, nz - 0.07), (0.1, -0.07, -L + th - 0.02), 0.07, 0.065, sides=10)
     # The blade: a chunky bevelled slab, the heel at the shaft, out to the toe; a flange behind
-    # the sole, a dark face insert, a dark sight line on top and a gold badge on the back.
+    # the sole, a dark face insert, a dark sight line across the top (the aim line, face to back) and a gold badge on the back.
     x0 = -0.12
     cx, cz = x0 + tl / 2, -L + th / 2
     blade = parts["iron"]
@@ -1068,7 +1093,7 @@ def putter():
     blade.from_mesh(me)
     bpy.data.meshes.remove(me)
     tmp = bmesh.new()
-    bmesh.ops.create_cube(tmp, size=1.0, matrix=Matrix.Translation((cx, td / 2 + 0.06, -L + 0.08)) @ Matrix.Diagonal((tl * 0.86, 0.16, 0.15, 1)))
+    bmesh.ops.create_cube(tmp, size=1.0, matrix=Matrix.Translation((cx, td / 2 + 0.05, -L + 0.08)) @ Matrix.Diagonal((tl * 0.86, 0.2, 0.15, 1)))
     bmesh.ops.bevel(tmp, geom=list(tmp.edges), offset=0.04, segments=2, affect="EDGES", profile=0.5)
     me = bpy.data.meshes.new("_t")
     tmp.to_mesh(me)
@@ -1082,7 +1107,7 @@ def putter():
     tmp.free()
     parts["putter_dark"].from_mesh(me)
     bpy.data.meshes.remove(me)
-    K.tube(parts["putter_dark"], (cx - 0.12, -0.02, -L + th + 0.006), (cx + 0.12, -0.02, -L + th + 0.006), 0.03, 0.03, sides=6)
+    K.tube(parts["putter_dark"], (cx, -td / 2 + 0.07, -L + th + 0.004), (cx, td / 2 - 0.07, -L + th + 0.004), 0.035, 0.035, sides=6)
     K.disc(parts["ferrule"], (cx + 0.15, td / 2 + 0.005, cz + 0.04), (0, 1, 0), (0.09, 0.07, 0.02), segs=10, rings=3)
     # Stand it up: -Z -> -Y (shaft), -Y -> -Z (face), +X -> -X (toe).
     stand = Matrix.Rotation(pi, 4, "Y") @ Matrix.Rotation(-pi / 2, 4, "X")
@@ -1105,13 +1130,9 @@ def putter():
         rc = 0.13 - 0.03 * (-y / 0.85) + r - 0.012
         pts.append(Vector((rc * cos(phi), y, rc * sin(phi))))
     line = []
-    dense = []
-    for i in range(len(pts) - 1):        # the lead-in: a straight-ish arm easing into the helix
-        a, b = pts[i], pts[i + 1]
-        steps = 6 if i < 2 else 1
-        for s in range(steps):
-            dense.append(a.lerp(b, s / steps))
-    dense.append(pts[-1])
+    # The lead-in eases into the helix: drop the helix's first samples so the arm can curve in.
+    pts = pts[:2] + pts[6:]
+    dense = [Vector(p) for p in catmull(pts[:4], 8)[:-1]] + pts[3:]
     for i, p in enumerate(dense):
         u = i / (len(dense) - 1)
         r = 0.12 * (1 - u) + 0.05 * u

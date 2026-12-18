@@ -33,10 +33,11 @@ for prop, title in (("grab_wrap", "Grab wrap"), ("putter", "Putter")):
                                       "`tip` = the octopus's tentacle tip round the grip (hideable)"}[prop],
                    "cols": 5, "cell": [320, 320], "cells": cells})
 sheets.append({"out": f"{out}/grab_wrap_held.png", "title": "Grab wrap round real Fighters (their game size), match angle",
-               "note": "the heavies (Panda, Bear) fill the core; small Fighters (Mouse) rattle in it: scale the coil about 0.7 for them",
-               "cols": 4, "cell": [380, 380],
-               "cells": [{"img": img("grab_wrap", f"hold_{a}.png"), "label": f"Grab wrap + {a.title()}"} for a in ("panda", "bear", "tiger", "mouse")]
-               + [{"img": img("grab_wrap", f"hold_{a}_side.png"), "label": f"Grab wrap + {a.title()}: side"} for a in ("panda", "bear", "tiger", "mouse")]})
+               "note": "built at scale 1 for the big Fighters; 'small' = the whole GrabWrap scaled 0.7 (stub length / 0.7)",
+               "cols": 4, "cell": [360, 360],
+               "cells": [c for a in ("panda", "bear", "elephant", "tiger", "mouse", "frog", "mouse_small", "frog_small")
+                         for c in ({"img": img("grab_wrap", f"hold_{a}.png"), "label": f"Grab wrap + {a.replace('_small', ' (wrap x0.7)').title()}"},
+                                   {"img": img("grab_wrap", f"hold_{a}_side.png"), "label": "side"})]})
 sheets.append({"out": f"{out}/clips.png", "title": "Clips: Squeeze (grab wrap, 1.0 s loop) and Putt (putter, 1.25 s)",
                "note": "Squeeze: tightens 0-30%, strains, relaxes; scaled about the stub's origin so the stub never moves. "
                        "Putt (from the side): take-back, impact at frame 17 (0.71 s), follow-through, back to address",

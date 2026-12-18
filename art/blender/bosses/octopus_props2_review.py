@@ -138,6 +138,17 @@ def wrap_renders(out, only):
             for o in fnew:
                 bpy.data.objects.remove(o)
         pose_clip(new, acts, None, 0)
+        for animal, k in (("elephant", 1.0), ("frog", 1.0), ("frog", 0.7), ("mouse", 0.7)):
+            fnew, froots = OR.import_glb(FIGHTERS / f"{animal}.glb")
+            for r in roots:
+                r.scale = (k, k, k)
+            tag = f"{animal}" if k == 1.0 else f"{animal}_small"
+            K.shoot(cam, f"{out}/hold_{tag}.png", (0, 1.1, -0.2), 25, GAME_PITCH, 7.0, lens=50)
+            K.shoot(cam, f"{out}/hold_{tag}_side.png", (0, 1.2, -0.2), 70, 12, 7.0, lens=50)
+            for o in fnew:
+                bpy.data.objects.remove(o)
+        for r in roots:
+            r.scale = (1, 1, 1)
         stretch_stub(new, 4.0)
         K.shoot(cam, f"{out}/stub_4m.png", (-1.0, 1.0, -2.0), 30, GAME_PITCH, 10.0, lens=50)
         stretch_stub(new, 1.0)
