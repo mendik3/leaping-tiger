@@ -1059,16 +1059,28 @@ def body_pose(clip, t, turn, shift, size):
         turn["arm_l0b"] = (-35*fuss, 0, 0)
         size["mouth"] = (1 + .12*tall, 1 - .2*tall, 1)
     elif clip == "Stunned":
-        shift["root"] = (.05*w, -.7, -.95)
-        turn["root"] = (-9, 0, 4*w)
-        turn["head"] = (-14 + 2*cos(t*tau), 0, 7*w)
-        size["mantle"] = (1.05 + .02*w, .92 - .02*w, 1.05 + .02*w)
-        turn["mantle"] = (-8, 0, -6*sin(t*tau - .7))
+        # Knocked silly (animation pass 2): slumped down onto the planks, the chin on the deck
+        # and the face rolled UP to the boss camera (the old pose nodded it down, so the camera
+        # saw the top of the mantle). The head lolls round in a slow drunken circle, the eyes
+        # spin opposite ways (one lid drooping, the other wide), brows hoisted, the mouth hangs
+        # open (the game hangs a lolling tongue out of it: OctopusBossView).
+        loll, lollc = sin(t*tau), cos(t*tau)
+        shift["root"] = (.06*loll, -1.5, -2.5)
+        turn["root"] = (-4, 0, 5*loll)
+        turn["head"] = (30 + 4*lollc, 7*sin(t*tau + .6), 13*loll)
+        size["mantle"] = (1.08 + .03*loll, .88 - .03*loll, 1.08 + .03*loll)
+        turn["mantle"] = (-14, 0, -8*sin(t*tau - .7))
         w2, c2 = sin(2*t*tau), cos(2*t*tau)
-        turn["eye_l"] = (22*w2, 22*c2, 0)
-        turn["eye_r"] = (-22*w2, -22*c2, 0)
-        lids(-20)
-        size["mouth"] = (1.1, 1.35 + .1*sin(2*t*tau), 1)
+        turn["eye_l"] = (28*w2, 28*c2, 0)
+        turn["eye_r"] = (-28*w2, -28*c2, 0)
+        turn["lid_l"] = (-26 + 6*sin(t*tau + 1.0), 0, 0)
+        turn["lid_r"] = (8, 0, 0)
+        turn["brow_l"] = (0, 0, -16 + 4*loll)
+        turn["brow_r"] = (0, 0, 14 - 4*loll)
+        shift["brow_l"] = (0, .22, 0)
+        shift["brow_r"] = (0, .12, 0)
+        size["mouth"] = (1.25, 1.6 + .12*sin(2*t*tau), 1.1)
+        turn["mouth"] = (0, 8*loll, 0)
         turn["monocle"] = (0, 0, 22*sin(t*tau - 1.1))
         shift["monocle"] = (0, -.35, -.2)
         turn["bag"] = (0, 0, 5*sin(t*tau - 1.4))
