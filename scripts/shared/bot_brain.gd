@@ -1210,6 +1210,10 @@ func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r
 					and (p - d.head).dot(d.lane_dir) > 0.0:
 				f.dodge = true
 			return
+	if (d.act == DragonBoss.Act.DASH_WINDUP or d.act == DragonBoss.Act.DASH) and _dragon_dash_clear(me, d, p, r, rim, f):
+		return
+	if d.wave_count() > 0 and _dragon_wave(me, sim, d, p, r, f):
+		return
 	if d.act == DragonBoss.Act.TAIL_WINDUP or d.act == DragonBoss.Act.TAIL:
 		var from_c := p - d.tail_c
 		if from_c.length() < Rules.DRAGON_TAIL_REACH + r + 0.8:
@@ -1235,6 +1239,48 @@ func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r
 	_dragon_bolts(me, d, p, r, f)
 	if not golf and p.length() > rim - EDGE_MARGIN * 1.5 and f.move.dot(p) > 0.0:
 		f.move = (f.move - p.normalized()).normalized()
+
+
+## Out of a Streak's lane (sideways, away from the rim), and a Dodge
+## as her head comes if still in it. True while it is busy with the lane.
+func _dragon_dash_clear(me: Fighter, d: DragonBoss, p: Vector2, r: float, rim: float, f: InputFrame) -> bool:
+	var q := Geometry2D.get_closest_point_to_segment(p, d.lane_from, d.lane_to)
+	var off := p - q
+	if off.length() >= d.lane_half + r + Rules.DRAGON_BOT_LANE_CLEAR:
+		return false
+	var aside := off.normalized() if off.length() > 0.05 else Vector2(-d.lane_dir.y, d.lane_dir.x)
+	if (p + aside * 2.0).length() > rim - 1.0:
+		aside = -aside
+	f.move = aside
+	f.swing = false
+	if d.act == DragonBoss.Act.DASH and me.dodge_cooldown <= 0.0 and off.length() < d.lane_half + r:
+		var ahead := (p - d.head).dot(d.lane_dir)
+		if ahead > -r and (ahead - d.lane_half - r) / Rules.DRAGON_DASH_SPEED <= Rules.DRAGON_BOT_DASH_DODGE_AT:
+			f.dodge = true
+	return true
+
+
+## A Cloud wave rolling at it on the main floor: a Dodge into its front just
+## before it arrives, so the Dodge carries it through. True when it Dodges.
+func _dragon_wave(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r: float, f: InputFrame) -> bool:
+	if me.dodge_cooldown > 0.0:
+		return false
+	var sea := sim.hazard as CloudSea
+	if sea != null and sea.cloud_under(p) != 0:
+		return false
+	for i in Rules.DRAGON_WAVE_MAX:
+		if d.wave_on[i] == 0 or (d.wave_struck[i] as Dictionary).has(me.id):
+			continue
+		var to := p - d.wave_c[i]
+		if absf(d.wave_dir[i].angle_to(to)) > Rules.DRAGON_WAVE_HALF_ARC:
+			continue
+		var eta := (to.length() - r - Rules.DRAGON_WAVE_HALF - d.wave_r[i]) / Rules.DRAGON_WAVE_SPEED
+		if eta >= 0.0 and eta <= Rules.DRAGON_BOT_WAVE_DODGE_AT:
+			f.move = -to.normalized() if to.length() > 0.05 else -d.wave_dir[i]
+			f.swing = false
+			f.dodge = true
+			return true
+	return false
 
 
 func _dragon_bolts(me: Fighter, d: DragonBoss, p: Vector2, r: float, f: InputFrame) -> void:

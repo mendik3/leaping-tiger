@@ -1694,11 +1694,13 @@ const OCTOPUS_TAUNTS := {
 # the void as floor (a bridge) with its head at the far end: its opening.
 ## Its health is DRAGON_HEALTH plus DRAGON_HEALTH_PER_FIGHTER for every fighter.
 ## Nearly all its damage is taken in the opening, on one head at the end of a
-## narrow bridge, so a bigger team deals less than its share more there: the
-## base is large and each fighter adds less (bot bench: 2 and 4 bots both
-## about 5 minutes).
-const DRAGON_HEALTH := 980.0
-const DRAGON_HEALTH_PER_FIGHTER := 475.0
+## narrow bridge, so a bigger team deals less than its share more there.
+## Health follows the team still fighting: when a fighter is out for good (no
+## Stock left, the pool spent) its share comes off, her health keeping the
+## same share of the smaller whole. Bot bench (48 runs each): 2 bots win
+## about 50% in about 3.8 min, 4 bots about 52% in about 4.4 min.
+const DRAGON_HEALTH := 600.0
+const DRAGON_HEALTH_PER_FIGHTER := 270.0
 ## Below this share of its health, its Rage (glossary).
 const DRAGON_RAGE_AT := 0.3
 ## The Crumbling rim: the main floor's radius at each step of its health is
@@ -1754,8 +1756,12 @@ const DRAGON_FLY_SPEED := 12.0
 const DRAGON_RUSH_SPEED := 22.0
 ## Between moves it circles this long (s): short, so with its Thunder imps'
 ## orbs there is always something to dodge; its Rage rests less still.
-const DRAGON_REST := 1.2
-const DRAGON_RAGE_REST := 1.0
+const DRAGON_REST := 0.6
+const DRAGON_RAGE_REST := 0.5
+## Her rests and her Thunder imps' throws are 1 / (1 + DRAGON_TEAM_QUICKEN x
+## (fighters still fighting - 2)) as long: each fighter of a big team meets
+## fewer of her moves, and a fighter left alone meets a calmer dragon.
+const DRAGON_TEAM_QUICKEN := 0.5
 ## Its first move waits this long into the fight.
 const DRAGON_FIRST_REST := 2.0
 
@@ -1813,6 +1819,9 @@ const DRAGON_CRASH_TIME := 0.6
 const DRAGON_STUN_TIME := 5.0
 const DRAGON_RAGE_STUN_TIME := 4.2
 const DRAGON_LIFTOFF_WARN := 1.5
+## Each fighter past two still fighting takes this share off her Stunned
+## spell (a bigger team crowds her head and deals more in less time).
+const DRAGON_TEAM_STUN := 0.08
 const DRAGON_GUARD_MULT := 0.08
 const DRAGON_STUN_DAMAGE_MULT := 1.0
 ## Climbing away after a dive or lift-off (s).
@@ -1891,7 +1900,7 @@ const DRAGON_RAGE_TAIL_WARN := 0.9
 const DRAGON_TAIL_REACH := 9.0
 const DRAGON_TAIL_SPAN := 2.5
 const DRAGON_TAIL_TIME := 0.6
-const DRAGON_TAIL_KNOCK := 14.5
+const DRAGON_TAIL_KNOCK := 16.0
 const DRAGON_TAIL_DRAIN := 30.0
 const DRAGON_TAIL_LIFT := 0.3
 ## In its Rage the sweep leaves DRAGON_FIRE_COUNT fire clouds along its arc
@@ -1902,7 +1911,7 @@ const DRAGON_FIRE_AT := 0.65
 const DRAGON_FIRE_TIME := 2.5
 const DRAGON_FIRE_RADIUS := 1.1
 const DRAGON_FIRE_KNOCK := 4.0
-const DRAGON_FIRE_DRAIN := 12.0
+const DRAGON_FIRE_DRAIN := 16.0
 const DRAGON_FIRE_LIFT := 0.4
 ## The Cloud puff: its Telegraph (it draws breath, the cloud ringed) for
 ## DRAGON_PUFF_WARN, then it blows the cloud away from the main floor
@@ -1912,9 +1921,68 @@ const DRAGON_PUFF_WARN := 1.4
 const DRAGON_PUFF_EMPTY_CHANCE := 0.15
 ## Puffing, it hovers this far (m) off the cloud's edge, on the floor's side.
 const DRAGON_PUFF_STANDOFF := 2.5
-## How often a move (not a dive) is a tail sweep rather than a Cloud puff
-## (when a puff makes sense).
-const DRAGON_TAIL_CHANCE := 0.7
+## Her moves while circling (not a dive) are drawn by weight: a tail sweep,
+## a Streak, or a Cloud puff (at a cloud a fighter stands on; with
+## nobody on one, only DRAGON_PUFF_EMPTY_CHANCE of its weight, at any cloud).
+## The move she made last weighs DRAGON_REPEAT_MULT as much, so the same move
+## rarely comes twice in a row. Her first move is a tail sweep.
+const DRAGON_MOVE_TAIL := 1.0
+const DRAGON_MOVE_DASH := 1.0
+const DRAGON_MOVE_PUFF := 0.7
+const DRAGON_REPEAT_MULT := 0.15
+## A move is due every DRAGON_MOVE_EVERY s (DRAGON_RAGE_MOVE_EVERY in her
+## Rage) even while the team keeps her diving at the Pearl: a due move comes
+## first, the dive after.
+const DRAGON_MOVE_EVERY := 7.0
+const DRAGON_RAGE_MOVE_EVERY := 5.0
+## The Cloud wave (glossary): as a tail sweep ends, a low wall of cloud rolls
+## out from her tail across the main floor, an arc front DRAGON_WAVE_HALF_ARC
+## rad either side of straight in, starting DRAGON_WAVE_START m from the tail
+## and rolling at DRAGON_WAVE_SPEED m/s until it has crossed the floor. Its
+## front is DRAGON_WAVE_HALF m either side of its line: it knocks every
+## fighter on the main floor it rolls past once (a Dodge's invulnerable frames
+## let it roll by; a drifting cloud stands above it). In her
+## Rage a second wave follows DRAGON_RAGE_WAVE_GAP s behind. A fixed pool of
+## DRAGON_WAVE_MAX (ADR 0015).
+const DRAGON_WAVE_MAX := 3
+const DRAGON_WAVE_START := 1.5
+const DRAGON_WAVE_SPEED := 10.0
+const DRAGON_WAVE_HALF := 0.25
+const DRAGON_WAVE_HALF_ARC := 1.45
+const DRAGON_WAVE_KNOCK := 18.0
+const DRAGON_WAVE_DRAIN := 25.0
+const DRAGON_WAVE_LIFT := 0.35
+const DRAGON_RAGE_WAVE_GAP := 0.7
+## The Streak (glossary): she marks one fighter (a ring round it, for
+## DRAGON_LOCK_WARN s), then dashes DRAGON_DASH_PASSES times
+## (DRAGON_RAGE_DASH_PASSES in her Rage) in a straight line across the main
+## floor through where it stands, from DRAGON_DASH_OUT m outside the rim to as
+## far past the other side: each pass after the first comes from a new point
+## on the rim at a new angle (DRAGON_DASH_TURN_*), its lane shown DRAGON_DASH_WARN s first (Rage: DRAGON_RAGE_DASH_WARN)
+## and following the mark until DRAGON_DASH_SET, then run at DRAGON_DASH_SPEED
+## m/s, DRAGON_DASH_HALF m either side of its line, her whole body streaming
+## down it behind her head (a Dodge in place is over before her tail passes),
+## hitting hard (DRAGON_DASH_*) whoever it meets.
+const DRAGON_LOCK_WARN := 1.0
+const DRAGON_DASH_PASSES := 3
+const DRAGON_RAGE_DASH_PASSES := 4
+const DRAGON_DASH_WARN := 1.0
+const DRAGON_RAGE_DASH_WARN := 0.8
+const DRAGON_DASH_SPEED := 26.0
+const DRAGON_DASH_OUT := 2.0
+const DRAGON_DASH_HALF := 1.3
+const DRAGON_DASH_KNOCK := 17.0
+const DRAGON_DASH_DRAIN := 38.0
+const DRAGON_DASH_LIFT := 0.4
+const DRAGON_DASH_SIDE := 0.6
+## Each pass after the first crosses the floor at a new angle: its line
+## through her mark is turned between these (rad, either way) from the last
+## pass's, so she never shuttles back and forth along one line.
+const DRAGON_DASH_TURN_MIN := 1.05
+const DRAGON_DASH_TURN_MAX := 2.1
+## Each lane slides with her mark until this many s before she runs it, then
+## holds: a late step aside or a Dodge gets out of it.
+const DRAGON_DASH_SET := 0.4
 ## Its Rage's roar (s), and how its laughs thin out: the chance it laughs at a
 ## Ring-out, a grab or a show-off, DRAGON_LAUGH_CHANCE, in its Rage
 ## DRAGON_RAGE_LAUGH_CHANCE.
@@ -1948,6 +2016,11 @@ const DRAGON_BOT_GOLF_GAP := 0.5
 ## (a Dodge lasts DODGE_TIME, so pressed as the sweep starts it would be
 ## over before the tail comes round).
 const DRAGON_BOT_TAIL_DODGE_AT := 0.08
+## They Dodge a Cloud wave when its front is this many s from them (pressed
+## toward it, so the Dodge carries them through), and a Streak when her
+## head is this many s from them, if they could not step out of its lane.
+const DRAGON_BOT_WAVE_DODGE_AT := 0.06
+const DRAGON_BOT_DASH_DODGE_AT := 0.1
 ## Thunder imps (glossary): one small cloud sprite rides each drifting cloud
 ## (a fixed pool, one per cloud, ADR 0015), perched DRAGON_IMP_IN of the
 ## cloud's radius in from its centre toward the main floor. Every
@@ -1965,7 +2038,7 @@ const DRAGON_IMP_IN := 0.4
 const DRAGON_IMP_RADIUS := 0.55
 const DRAGON_IMP_FIRST := 4.0
 const DRAGON_IMP_STAGGER := 1.8
-const DRAGON_IMP_EVERY := 6.0
+const DRAGON_IMP_EVERY := 5.0
 const DRAGON_RAGE_IMP_EVERY := 3.5
 const DRAGON_IMP_JITTER := 1.2
 const DRAGON_IMP_WARN := 1.0
@@ -1979,7 +2052,7 @@ const DRAGON_IMP_ORB_SPEED := 5.0
 const DRAGON_IMP_ORB_RADIUS := 0.35
 const DRAGON_IMP_ORB_LIFE := 7.0
 const DRAGON_IMP_ORB_RETURN_SPEED := 16.0
-const DRAGON_IMP_ORB_DRAIN := 6.0
+const DRAGON_IMP_ORB_DRAIN := 10.0
 const DRAGON_IMP_ORB_KNOCK := 3.0
 const DRAGON_IMP_ORB_LIFT := 0.3
 ## Bots: the last bot in play (of two or more) hunts an imp whose cloud

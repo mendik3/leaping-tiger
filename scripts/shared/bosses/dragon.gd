@@ -27,7 +27,14 @@ extends Boss
 ##   the claw loosen its grip until the Pearl flies out (then it SULKs);
 ##   after DRAGON_HOLD_TIME it drops it itself to show off (LAUGH).
 ## - TAIL_WINDUP (its arc marked on the floor), TAIL: the sweep; in its Rage
-##   it leaves fire clouds that burn briefly.
+##   it leaves fire clouds that burn briefly. As it ends a Cloud wave rolls
+##   out from her tail across the whole main floor (two in her Rage): Dodge
+##   through it, or stand on a drifting cloud.
+## - DASH_LOCK (a ring round the fighter she marks), then DASH_WINDUP (the
+##   lane through it glows) and DASH, edge to edge, 3 passes (4 in her Rage),
+##   each through it at a new angle (60-120 degrees off the last): the Streak.
+## - Her moves are drawn by weight, the last one weighing far less, so the
+##   same move rarely comes twice running.
 ## - PUFF_WINDUP (the cloud ringed): it blows a drifting cloud away.
 ## - Thunder imps ride the drifting clouds (one each, a fixed pool): each
 ##   Telegraphs, then throws a slow lightning orb at a fighter, all through
@@ -42,7 +49,9 @@ extends Boss
 
 ## New acts go at the end (the client maps each to a clip by number).
 enum Act { CIRCLE, DIVE_WINDUP, DIVE, LIFT, HOLD, BOLT_WINDUP, TAIL_WINDUP, TAIL, PUFF_WINDUP, CRASH, STUNNED,
-	LIFTOFF_WARN, SULK, LAUGH, RAGE, DEFEATED }
+	LIFTOFF_WARN, SULK, LAUGH, RAGE, DEFEATED, DASH_LOCK, DASH_WINDUP, DASH }
+## Her moves while circling (_next_move), for not repeating herself.
+enum Move { NONE = -1, TAIL, DASH, PUFF }
 ## What a strike reaches (aimed_part).
 enum Part { NONE = -1, HEAD, WHISKER_L, WHISKER_R, BODY, CLAW, IMP }
 ## A bolt's slot in the pool: free, flying at fighters, or sent back (+ BAT:
@@ -123,6 +132,28 @@ var tail_span: float = 0.0
 var fire: Array[Dictionary] = []
 ## The cloud a Cloud puff is for (1..N; 0: none).
 var puff_k: int = 0
+## The move she made last (Move), so the next rarely repeats it.
+var last_move: int = Move.NONE
+## Seconds since her last move: once it reaches move_every() her next move
+## comes before any dive at the Pearl.
+var since_move: float = 0.0
+## Cloud waves (a fixed pool, ADR 0015): on or not, the tail they roll from,
+## straight in from it, the front's distance from it (below
+## DRAGON_WAVE_START: still to come, a Rage's second wave), how far it rolls,
+## and whom each has knocked.
+var wave_on := PackedInt32Array()
+var wave_c := PackedVector2Array()
+var wave_dir := PackedVector2Array()
+var wave_r := PackedFloat32Array()
+var wave_end := PackedFloat32Array()
+var wave_struck: Array[Dictionary] = []
+## The Streak: the fighter she marked, and passes still to run (its
+## lane is the dive's: lane_from, lane_to, lane_dir, lane_half).
+var dash_target: int = NO_TARGET
+var dashes_left: int = 0
+## How many fighters her health is for now (it drops as fighters go out for
+## good).
+var team_now: int = 1
 
 ## The Pearl bolt pool (ADR 0015).
 var bolt_kind := PackedInt32Array()
@@ -163,6 +194,15 @@ var laugh_left: float = 0.0
 func begin(fighters: int) -> void:
 	max_health = Rules.DRAGON_HEALTH + Rules.DRAGON_HEALTH_PER_FIGHTER * fighters
 	health = max_health
+	team_now = fighters
+	wave_on.resize(Rules.DRAGON_WAVE_MAX)
+	wave_c.resize(Rules.DRAGON_WAVE_MAX)
+	wave_dir.resize(Rules.DRAGON_WAVE_MAX)
+	wave_r.resize(Rules.DRAGON_WAVE_MAX)
+	wave_end.resize(Rules.DRAGON_WAVE_MAX)
+	wave_struck.clear()
+	for i in Rules.DRAGON_WAVE_MAX:
+		wave_struck.append({})
 	orbit = -PI * 0.5
 	head = Vector2.from_angle(orbit) * Rules.DRAGON_CIRCLE_R
 	heading = Vector2.from_angle(orbit + PI * 0.5)
@@ -305,12 +345,22 @@ func dive_speed() -> float:
 	return Rules.DRAGON_DIVE_SPEED * (Rules.DRAGON_WHISKER_SPEED_MULT if whiskers_broken() > 0 else 1.0)
 
 
+## Her Stunned spell: shorter against a bigger team (more of them on her
+## head at once), DRAGON_TEAM_STUN less for each fighter past two.
 func stun_time() -> float:
-	return Rules.DRAGON_RAGE_STUN_TIME if raging else Rules.DRAGON_STUN_TIME
+	var team := maxf(0.5, 1.0 - Rules.DRAGON_TEAM_STUN * float(team_now - 2))
+	return (Rules.DRAGON_RAGE_STUN_TIME if raging else Rules.DRAGON_STUN_TIME) * minf(1.0, team)
 
 
 func rest_time() -> float:
-	return Rules.DRAGON_RAGE_REST if raging else Rules.DRAGON_REST
+	return (Rules.DRAGON_RAGE_REST if raging else Rules.DRAGON_REST) * team_pace()
+
+
+## Her rests and her Thunder imps' throws are this much as long for the team
+## still fighting (Rules.DRAGON_TEAM_QUICKEN): quicker against a big team,
+## slower against one fighter left.
+func team_pace() -> float:
+	return 1.0 / maxf(0.67, 1.0 + Rules.DRAGON_TEAM_QUICKEN * float(team_now - 2))
 
 
 ## The bridge's points, tail to head (empty when it is not lying).
@@ -351,7 +401,7 @@ func aim_from(from: Vector2) -> void:
 					best = s
 					aimed_part = Part.BODY
 		best_y = 0.0
-	elif act == Act.DIVE and alt <= Rules.DRAGON_REACH_Y:
+	elif (act == Act.DIVE or act == Act.DASH) and alt <= Rules.DRAGON_REACH_Y:
 		best = _surface(head, from, Rules.DRAGON_HEAD_RADIUS)
 		aimed_part = Part.HEAD
 		best_y = alt
@@ -449,6 +499,8 @@ func _defeat(sim: RoundSim, by: Fighter) -> void:
 		orb_kind[i] = Bolt.FREE
 	for k in imp_state.size():
 		imp_state[k] = Imp.OFF  # they flee with her
+	for i in Rules.DRAGON_WAVE_MAX:
+		wave_on[i] = 0
 	fire.clear()
 	if held:
 		held = false
@@ -470,11 +522,13 @@ func _set_act(a: int, length := 0.0) -> void:
 
 func boss_step(sim: RoundSim) -> void:
 	act_time += Rules.DT
+	since_move += Rules.DT
 	glitch_left = maxf(0.0, glitch_left - Rules.DT)
 	laugh_left = maxf(0.0, laugh_left - Rules.DT)
 	if is_defeated():
 		_place()
 		return
+	_follow_team(sim)
 	shrink_floor(sim)
 	rim = sim.arena_radius
 	if lying and bridge_cloud >= 1:
@@ -509,6 +563,12 @@ func boss_step(sim: RoundSim) -> void:
 			_tail(sim)
 		Act.PUFF_WINDUP:
 			_puff_windup(sim)
+		Act.DASH_LOCK:
+			_dash_lock(sim)
+		Act.DASH_WINDUP:
+			_dash_windup(sim)
+		Act.DASH:
+			_dash(sim)
 		Act.CRASH:
 			if act_time >= act_len - 0.0001:
 				_set_act(Act.STUNNED, stun_time())
@@ -529,7 +589,24 @@ func boss_step(sim: RoundSim) -> void:
 	_step_orbs(sim)
 	_bats(sim)
 	_step_fire(sim)
+	_step_waves(sim)
 	_place()
+
+
+## When a fighter is out for good (no Stock left and the pool spent), its
+## share of her health comes off, the same share of it left.
+func _follow_team(sim: RoundSim) -> void:
+	var n := 0
+	for id: int in sim.fighters:
+		if (sim.fighters[id] as Fighter).is_in() or int(sim.stocks.get(id, 0)) > 0:
+			n += 1
+	n = maxi(1, n)
+	if n >= team_now:
+		return
+	var want := Rules.DRAGON_HEALTH + Rules.DRAGON_HEALTH_PER_FIGHTER * float(n)
+	health *= want / maxf(max_health, 0.001)
+	max_health = want
+	team_now = n
 
 
 ## Back to its loop after a move: holding the Pearl, to HOLD; else circling.
@@ -637,6 +714,11 @@ func _circle(sim: RoundSim) -> void:
 	if held:
 		_start_hold()
 		return
+	var rested := act_time >= act_len - 0.0001
+	if act_time >= minf(act_len, Rules.DRAGON_DIVE_DELAY) - 0.0001 and since_move >= move_every() \
+			and not _in_play(sim).is_empty():
+		_next_move(sim)  # her move is due: the Pearl can wait
+		return
 	if pearl_resting():
 		if armed and pearl_rest >= Rules.DRAGON_DIVE_DELAY - 0.0001:
 			_start_dive(sim, false)
@@ -644,17 +726,30 @@ func _circle(sim: RoundSim) -> void:
 		if not armed and pearl_idle >= Rules.DRAGON_SWOOP_AFTER - 0.0001:
 			_start_dive(sim, true)
 			return
-	if act_time >= act_len - 0.0001 and not _in_play(sim).is_empty():
+	if rested and not _in_play(sim).is_empty():
 		_next_move(sim)
 
 
-## A tail sweep, or a Cloud puff at a cloud someone stands on (now and then
-## an empty one). Its first move is a tail sweep.
+## How long she goes between moves at most, dives or not (shorter in her
+## Rage; team_pace() for the team still fighting).
+func move_every() -> float:
+	return (Rules.DRAGON_RAGE_MOVE_EVERY if raging else Rules.DRAGON_MOVE_EVERY) * team_pace()
+
+
+## Her next move, drawn by weight (Rules.DRAGON_MOVE_*): a tail sweep, a
+## Streak, or a Cloud puff at a cloud someone stands on (now and then an
+## empty one); the move she made last weighs DRAGON_REPEAT_MULT as much. Her
+## first move is a tail sweep.
 func _next_move(sim: RoundSim) -> void:
 	moves += 1
+	since_move = 0.0
 	var sea := sim.hazard as CloudSea
-	if sea != null and moves > 1:
-		var ridden := 0
+	if moves <= 1:
+		_start_tail(sim)
+		last_move = Move.TAIL
+		return
+	var ridden := 0
+	if sea != null:
 		for id: int in sim.fighters:
 			var f: Fighter = sim.fighters[id]
 			if f.is_in() and f.pos.y <= Rules.DRAGON_TOUCH_HEIGHT:
@@ -662,14 +757,27 @@ func _next_move(sim: RoundSim) -> void:
 				if k >= 1:
 					ridden = k
 					break
-		var roll := _rng.randf()
-		if ridden >= 1 and roll >= Rules.DRAGON_TAIL_CHANCE:
-			_start_puff(sim, ridden)
-			return
-		if ridden < 1 and roll < Rules.DRAGON_PUFF_EMPTY_CHANCE and sea.drifting_cloud_count() > 0:
-			_start_puff(sim, _rng.randi_range(1, sea.drifting_cloud_count()))
-			return
-	_start_tail(sim)
+	var w := PackedFloat32Array([Rules.DRAGON_MOVE_TAIL, Rules.DRAGON_MOVE_DASH, 0.0])
+	if ridden >= 1:
+		w[Move.PUFF] = Rules.DRAGON_MOVE_PUFF
+	elif sea != null and sea.drifting_cloud_count() > 0:
+		w[Move.PUFF] = Rules.DRAGON_MOVE_PUFF * Rules.DRAGON_PUFF_EMPTY_CHANCE
+	if last_move != Move.NONE:
+		w[last_move] *= Rules.DRAGON_REPEAT_MULT
+	var roll := _rng.randf() * (w[0] + w[1] + w[2])
+	var pick := Move.TAIL
+	if roll >= w[0] + w[1]:
+		pick = Move.PUFF
+	elif roll >= w[0]:
+		pick = Move.DASH
+	last_move = pick
+	match pick:
+		Move.PUFF:
+			_start_puff(sim, ridden if ridden >= 1 else _rng.randi_range(1, sea.drifting_cloud_count()))
+		Move.DASH:
+			_start_dash(sim)
+		_:
+			_start_tail(sim)
 
 
 # --- The dive ----------------------------------------------------------------------
@@ -763,7 +871,8 @@ func _dive(sim: RoundSim) -> void:
 	head = lane_from + lane_dir * along
 	heading = lane_dir
 	alt = Rules.DRAGON_DIVE_ALT
-	_ram(sim, prev, head)
+	_ram(sim, prev, head, Rules.DRAGON_DIVE_KNOCK, Rules.DRAGON_DIVE_DRAIN, Rules.DRAGON_DIVE_LIFT,
+		Rules.DRAGON_DIVE_SIDE, "dive")
 	if not held and not dive_pass and not dive_crash and pearl.pos.y < Rules.DRAGON_REACH_Y and pearl.pos.y > -0.5:
 		var p := pearl_at()
 		var past := (p - lane_from).dot(lane_dir) <= along
@@ -790,8 +899,9 @@ func _dive(sim: RoundSim) -> void:
 
 
 ## Its head sweeping from a to b runs into every fighter in the lane (once a
-## dive; a Dodge, or anything untouchable, lets it pass).
-func _ram(sim: RoundSim, a: Vector2, b: Vector2) -> void:
+## dive or a dash pass; a Dodge, or anything untouchable, lets it pass).
+func _ram(sim: RoundSim, a: Vector2, b: Vector2, knock: float, drain: float, lift: float, side: float,
+		what: String) -> void:
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		if struck.has(id) or not _touchable(f):
@@ -803,8 +913,7 @@ func _ram(sim: RoundSim, a: Vector2, b: Vector2) -> void:
 		var across := Vector2(-lane_dir.y, lane_dir.x)
 		if across.dot(p - b) < 0.0:
 			across = -across
-		_hit(sim, f, (lane_dir + across * Rules.DRAGON_DIVE_SIDE).normalized(), Rules.DRAGON_DIVE_KNOCK,
-			Rules.DRAGON_DIVE_DRAIN, Rules.DRAGON_DIVE_LIFT, "dive")
+		_hit(sim, f, (lane_dir + across * side).normalized(), knock, drain, lift, what)
 
 
 ## It overshoots and crashes: its body lies straight back along the lane as
@@ -1157,6 +1266,7 @@ func _tail(sim: RoundSim) -> void:
 				var a := tail_angle((float(j) + 0.5) / float(Rules.DRAGON_FIRE_COUNT))
 				var at := tail_c + Vector2.from_angle(a) * Rules.DRAGON_TAIL_REACH * Rules.DRAGON_FIRE_AT
 				fire.append({"x": at.x, "z": at.y, "left": Rules.DRAGON_FIRE_TIME, "struck": {}})
+		_start_waves(sim)
 		_set_act(Act.CIRCLE, rest_time())
 		orbit = head.angle()
 
@@ -1207,6 +1317,201 @@ func _puff_windup(sim: RoundSim) -> void:
 		_set_act(Act.CIRCLE, rest_time())
 
 
+# --- The Cloud wave -----------------------------------------------------------------
+
+## The sweep's end sends a Cloud wave rolling in from her tail across the
+## main floor (and a second, DRAGON_RAGE_WAVE_GAP behind, in her Rage).
+func _start_waves(sim: RoundSim) -> void:
+	var inward := -tail_c.normalized() if tail_c.length() > 0.5 else -heading
+	var n := 2 if raging else 1
+	for j in n:
+		_spawn_wave(tail_c, inward, Rules.DRAGON_WAVE_START - Rules.DRAGON_RAGE_WAVE_GAP * Rules.DRAGON_WAVE_SPEED * float(j),
+			sim.arena_radius * 2.0 + Rules.DRAGON_TAIL_OUT + 1.0)
+	sim.events.append({"t": "dragon_wave", "n": n, "x": tail_c.x, "z": tail_c.y, "dx": inward.x, "dz": inward.y,
+		"speed": Rules.DRAGON_WAVE_SPEED})
+
+
+func _spawn_wave(c: Vector2, dir: Vector2, r: float, reach: float) -> void:
+	for i in Rules.DRAGON_WAVE_MAX:
+		if wave_on[i] != 0:
+			continue
+		wave_on[i] = 1
+		wave_c[i] = c
+		wave_dir[i] = dir
+		wave_r[i] = r
+		wave_end[i] = reach
+		wave_struck[i] = {}
+		return
+
+
+## How many Cloud waves are rolling (or about to).
+func wave_count() -> int:
+	var n := 0
+	for i in Rules.DRAGON_WAVE_MAX:
+		n += wave_on[i]
+	return n
+
+
+## Whether a fighter at p is where Cloud waves roll: the main floor (not a
+## drifting cloud over it).
+static func _on_main_floor(sim: RoundSim, p: Vector2) -> bool:
+	var sea := sim.hazard as CloudSea
+	return p.length() <= sim.arena_radius + 0.5 if sea == null else sea.cloud_under(p) == 0
+
+
+## Each wave's front rolls on; every fighter on the main floor it passed this
+## tick (within its arc) is knocked over, away from her tail, once.
+func _step_waves(sim: RoundSim) -> void:
+	for i in Rules.DRAGON_WAVE_MAX:
+		if wave_on[i] == 0:
+			continue
+		var r0 := wave_r[i]
+		var r1 := r0 + Rules.DRAGON_WAVE_SPEED * Rules.DT
+		wave_r[i] = r1
+		if r1 > wave_end[i]:
+			wave_on[i] = 0
+			continue
+		if r1 < Rules.DRAGON_WAVE_START:
+			continue
+		var lo := maxf(r0, Rules.DRAGON_WAVE_START)
+		var hit: Dictionary = wave_struck[i]
+		for id: int in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			if hit.has(id) or not _touchable(f):
+				continue
+			var p := Vector2(f.pos.x, f.pos.z)
+			var d := p - wave_c[i]
+			var rad := f.stat("radius")
+			if d.length() + rad < lo - Rules.DRAGON_WAVE_HALF or d.length() - rad > r1 + Rules.DRAGON_WAVE_HALF:
+				continue
+			if absf(wave_dir[i].angle_to(d)) > Rules.DRAGON_WAVE_HALF_ARC or not _on_main_floor(sim, p):
+				continue
+			hit[id] = true
+			_hit(sim, f, d.normalized() if d.length() > 0.05 else wave_dir[i], Rules.DRAGON_WAVE_KNOCK,
+				Rules.DRAGON_WAVE_DRAIN, Rules.DRAGON_WAVE_LIFT, "wave")
+
+
+# --- The Streak ------------------------------------------------------------------
+
+## She marks a fighter: a ring round it for DRAGON_LOCK_WARN, then the dashes.
+func _start_dash(sim: RoundSim) -> void:
+	dash_target = _pick(_in_play(sim))
+	dashes_left = Rules.DRAGON_RAGE_DASH_PASSES if raging else Rules.DRAGON_DASH_PASSES
+	_set_act(Act.DASH_LOCK, Rules.DRAGON_LOCK_WARN)
+	var f: Fighter = sim.fighters[dash_target]
+	sim.events.append({"t": "dragon_lock", "to": dash_target, "x": f.pos.x, "z": f.pos.z, "w": act_len,
+		"n": dashes_left})
+
+
+func dash_warn() -> float:
+	return Rules.DRAGON_RAGE_DASH_WARN if raging else Rules.DRAGON_DASH_WARN
+
+
+## Her mark, still in play (else the next fighter in play; NO_TARGET: none).
+func _dash_mark(sim: RoundSim) -> int:
+	var f: Fighter = sim.fighters.get(dash_target)
+	if f != null and f.is_in() and not f.is_hidden():
+		return dash_target
+	var ids := _in_play(sim)
+	return NO_TARGET if ids.is_empty() else ids[0]
+
+
+func _dash_lock(sim: RoundSim) -> void:
+	orbit += Rules.DRAGON_ORBIT * Rules.DT
+	_fly_to(Vector2.from_angle(orbit) * Rules.DRAGON_CIRCLE_R, Rules.DRAGON_RUSH_SPEED,
+		Rules.DRAGON_FLY_ALT * Rules.DRAGON_WINDUP_ALT)
+	if act_time >= act_len - 0.0001:
+		_next_dash(sim)
+
+
+## The next pass: its lane, edge to edge through where her mark stands now,
+## the first from where she is, each later one turned DRAGON_DASH_TURN_MIN
+## to DRAGON_DASH_TURN_MAX from the last (a new angle, never back and forth), shown
+## for dash_warn() and following the mark until DRAGON_DASH_SET before the
+## run. With nobody left to mark she flies off.
+func _next_dash(sim: RoundSim) -> void:
+	dash_target = _dash_mark(sim)
+	if dash_target == NO_TARGET or dashes_left <= 0:
+		dashes_left = 0
+		_set_act(Act.LIFT, Rules.DRAGON_LIFT_TIME)
+		return
+	var f: Fighter = sim.fighters[dash_target]
+	var t := Vector2(f.pos.x, f.pos.z)
+	var dir := Vector2.ZERO
+	if act == Act.DASH:
+		# A later pass: a new line through the mark, turned well away from the
+		# last (never back along it), from a new point on the rim.
+		var sgn := 1.0 if _rng.randf() < 0.5 else -1.0
+		dir = lane_dir.rotated(sgn * _rng.randf_range(Rules.DRAGON_DASH_TURN_MIN, Rules.DRAGON_DASH_TURN_MAX))
+	else:
+		dir = (t - head).normalized() if t.distance_to(head) > 1.5 else -t.normalized()
+		if dir == Vector2.ZERO:
+			dir = Vector2.from_angle(orbit + PI)
+	_lay_dash_lane(sim, t, dir)
+	_set_act(Act.DASH_WINDUP, dash_warn())
+	sim.events.append({"t": "dragon_dash_windup", "to": dash_target, "fx": lane_from.x, "fz": lane_from.y,
+		"tx": lane_to.x, "tz": lane_to.y, "w": act_len, "left": dashes_left})
+
+
+## The dash's lane along dir through t, from DRAGON_DASH_OUT outside the
+## rim to as far past the other side.
+func _lay_dash_lane(sim: RoundSim, t: Vector2, dir: Vector2) -> void:
+	var r := maxf(sim.arena_radius, t.length()) + Rules.DRAGON_DASH_OUT
+	var b := t.dot(dir)
+	var root := sqrt(maxf(0.0, b * b - t.length_squared() + r * r))
+	lane_dir = dir
+	lane_from = t + dir * (-b - root)
+	lane_to = t + dir * (-b + root)
+	lane_half = Rules.DRAGON_DASH_HALF
+
+
+## Her lane follows her mark (sliding sideways, the same way across) until
+## DRAGON_DASH_SET s before she runs it; then it is set.
+func _dash_windup(sim: RoundSim) -> void:
+	var f: Fighter = sim.fighters.get(dash_target)
+	if act_len - act_time > Rules.DRAGON_DASH_SET and f != null and f.is_in():
+		_lay_dash_lane(sim, Vector2(f.pos.x, f.pos.z), lane_dir)
+	# round the rim to the new lane's start, in time for the run
+	var speed := maxf(Rules.DRAGON_RUSH_SPEED, head.distance_to(lane_from) / maxf(act_len - act_time, Rules.DT))
+	_fly_to(lane_from, speed, Rules.DRAGON_FLY_ALT * Rules.DRAGON_WINDUP_ALT)
+	if act_time >= act_len - 0.0001:
+		head = lane_from
+		heading = lane_dir
+		alt = Rules.DRAGON_DIVE_ALT
+		for i in body.size():
+			# her body streams in straight behind her, down the lane
+			body[i] = head - lane_dir * Rules.DRAGON_SEG_LEN * float(i + 1)
+			body_alt[i] = alt
+		struck.clear()
+		_set_act(Act.DASH, lane_from.distance_to(lane_to) / Rules.DRAGON_DASH_SPEED)
+		sim.events.append({"t": "dragon_dash", "to": dash_target, "fx": lane_from.x, "fz": lane_from.y,
+			"tx": lane_to.x, "tz": lane_to.y})
+
+
+func _dash(sim: RoundSim) -> void:
+	var prev := head
+	var length := lane_from.distance_to(lane_to)
+	var along := minf(length, (head - lane_from).dot(lane_dir) + Rules.DRAGON_DASH_SPEED * Rules.DT)
+	head = lane_from + lane_dir * along
+	heading = lane_dir
+	alt = Rules.DRAGON_DIVE_ALT
+	_ram(sim, prev, head, Rules.DRAGON_DASH_KNOCK, Rules.DRAGON_DASH_DRAIN, Rules.DRAGON_DASH_LIFT,
+		Rules.DRAGON_DASH_SIDE, "dash")
+	# Her whole body streams down the lane behind her head: a Dodge in place
+	# is over before her tail has passed, so get out of the lane.
+	var a := head
+	for i in body.size():
+		var b := body[i] + lane_dir * Rules.DRAGON_DASH_SPEED * Rules.DT
+		if (b - lane_from).dot(lane_dir) > 0.0:
+			_ram(sim, a, b, Rules.DRAGON_DASH_KNOCK, Rules.DRAGON_DASH_DRAIN, Rules.DRAGON_DASH_LIFT,
+				Rules.DRAGON_DASH_SIDE, "dash")
+		a = b
+	if along < length - 0.0001:
+		return
+	dashes_left -= 1
+	_next_dash(sim)
+
+
 # --- Thunder imps -------------------------------------------------------------------
 
 ## Where imp k perches: on its cloud, in from the centre toward the main floor.
@@ -1223,7 +1528,7 @@ func imps_awake() -> bool:
 
 
 func _imp_every() -> float:
-	return (Rules.DRAGON_RAGE_IMP_EVERY if raging else Rules.DRAGON_IMP_EVERY) \
+	return (Rules.DRAGON_RAGE_IMP_EVERY if raging else Rules.DRAGON_IMP_EVERY) * team_pace() \
 		+ _imp_rng.randf_range(0.0, Rules.DRAGON_IMP_JITTER)
 
 
@@ -1385,7 +1690,9 @@ func _step_orbs(sim: RoundSim) -> void:
 ## kind, x, z, vx, vz), 24 the bolts' target, 25 glitch s left, 26 laugh s
 ## left, 27 the puffed cloud (0: none), 28 lying, 29 the Pearl armed, 30
 ## Thunder imps (flat state, x, z, seconds left, per imp), 31 imp orbs (flat
-## serial, kind, x, z, vx, vz)].
+## serial, kind, x, z, vx, vz), 32 Cloud waves (flat tail x, z, in x, z,
+## front's distance, how far it rolls, per wave on), 33 the Streak's
+## mark (NO_TARGET: none), 34 dash passes left].
 func to_snapshot() -> Array:
 	var bf := PackedFloat32Array()
 	for i in body.size():
@@ -1406,10 +1713,16 @@ func to_snapshot() -> Array:
 		if orb_kind[i] != Bolt.FREE:
 			of.append_array(PackedFloat32Array([orb_serial[i], orb_kind[i], orb_pos[i].x, orb_pos[i].y,
 				orb_vel[i].x, orb_vel[i].y]))
+	var wf := PackedFloat32Array()
+	for i in Rules.DRAGON_WAVE_MAX:
+		if wave_on[i] != 0:
+			wf.append_array(PackedFloat32Array([wave_c[i].x, wave_c[i].y, wave_dir[i].x, wave_dir[i].y, wave_r[i],
+				wave_end[i]]))
+	var mark := dash_target if act == Act.DASH_LOCK or act == Act.DASH_WINDUP or act == Act.DASH else NO_TARGET
 	return [kind, head.x, head.y, heading.x, heading.y, act, act_time, health, max_health,
 		alt, act_len, rim, held, pearl.pos.x, pearl.pos.y, pearl.pos.z, grip / maxf(grip_max(), 0.001), raging,
 		bf, PackedFloat32Array([lane_from.x, lane_from.y, lane_to.x, lane_to.y, lane_half, float(dive_crash),
 			float(dive_pass), float(swoop)]),
 		PackedFloat32Array([whisker_health[0] / Rules.DRAGON_WHISKER_HEALTH, whisker_health[1] / Rules.DRAGON_WHISKER_HEALTH]),
 		PackedFloat32Array([tail_c.x, tail_c.y, tail_from, tail_span, Rules.DRAGON_TAIL_REACH]),
-		ff, sf, bolt_target, glitch_left, laugh_left, puff_k, lying, armed, imf, of]
+		ff, sf, bolt_target, glitch_left, laugh_left, puff_k, lying, armed, imf, of, wf, mark, dashes_left]

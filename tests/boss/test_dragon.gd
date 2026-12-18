@@ -80,7 +80,7 @@ func test_dragon_rush_starts_from_the_room() -> void:
 	t.check(s.hazard is CloudSea and is_equal_approx(s.arena_radius, 16.0),
 		"over the Sea of Clouds (radius %.1f)" % s.arena_radius)
 	var snap := m.snapshot(1)
-	t.check((snap["boss"] as Array).size() == 32, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
+	t.check((snap["boss"] as Array).size() == 35, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
 	var d := dr(s)
 	t.check(d.alt >= Rules.DRAGON_FLY_ALT - 0.01 and d.pearl.pos.y == 0.0 and not d.held,
 		"it circles high, its Pearl lying on the floor")
@@ -697,4 +697,144 @@ func test_imps_quicken_in_her_rage_and_flee_at_defeat() -> void:
 	calm(s, 2 * Rules.TICK_RATE)
 	d._lose(s, s.fighters[1], d.health + 1.0)
 	t.check(d.is_defeated() and d.imps_up() == 0 and d.orb_count() == 0, "Defeated: no imps, no orbs")
+	t.done()
+
+
+func test_tail_sweep_sends_a_cloud_wave_across_the_floor() -> void:
+	print("dragon: the tail sweep ends in a Cloud wave rolling across the whole main floor; a Dodge lets it pass")
+	var s := dragon_sim([Vector3(0, 0, 10), Vector3(0, 0, 0), Vector3(0, 0, 0)])
+	var d := dr(s)
+	d._start_tail(s)
+	var inward := -d.tail_c.normalized()
+	var side := Vector2(-inward.y, inward.x)
+	var far := d.tail_c + inward * (s.arena_radius * 2.0 - 2.0)
+	var mid := d.tail_c + inward * (s.arena_radius + 1.0) + side * 3.0
+	(s.fighters[2] as Fighter).pos = Vector3(far.x, 0, far.y)
+	(s.fighters[3] as Fighter).pos = Vector3(mid.x, 0, mid.y)
+	var r := until(s, "dragon_wave", 4 * Rules.TICK_RATE)
+	var sweep_at := -1
+	for k in (r[1] as Array).size():
+		if String((r[1] as Array)[k]["t"]) == "dragon_tail_sweep":
+			sweep_at = k
+	t.check(int(r[0]) >= 0 and sweep_at >= 0 and d.wave_count() == 1, "the sweep came first, then one Cloud wave rolls out")
+	d.act_len = 999.0  # she circles on, no new move while it rolls
+	var far_m := far.distance_to(d.tail_c)
+	# Fighter 3 Dodges into the front just before it arrives; fighter 2 stands.
+	var evs: Array = []
+	var dodged := false
+	for k in 5 * Rules.TICK_RATE:
+		var inputs := {}
+		var p3 := Vector2((s.fighters[3] as Fighter).pos.x, (s.fighters[3] as Fighter).pos.z)
+		var eta := (p3.distance_to(d.wave_c[0]) - 0.55 - Rules.DRAGON_WAVE_HALF - d.wave_r[0]) / Rules.DRAGON_WAVE_SPEED
+		if not dodged and d.wave_on[0] != 0 and eta <= 0.05:
+			var fr := Kit.frame(-inward, -inward)
+			fr.dodge = true
+			inputs[3] = fr
+			dodged = true
+		s.step(inputs)
+		evs.append_array(s.events)
+		if d.wave_count() == 0:
+			break
+	var hits := Kit.of(evs, "dragon_hit").filter(func(e: Dictionary) -> bool: return e["w"] == "wave")
+	t.check(hits.any(func(e: Dictionary) -> bool: return int(e["id"]) == 2),
+		"it knocks over a fighter standing far across the floor (%.1f m from her tail)" % far_m)
+	t.check(dodged and not hits.any(func(e: Dictionary) -> bool: return int(e["id"]) == 3), "a well-timed Dodge lets it roll past")
+	t.check(d.wave_count() == 0, "it is gone once it has crossed the floor")
+	var sea := s.hazard as CloudSea
+	t.check(not DragonBoss._on_main_floor(s, sea.cloud_center(1)), "a drifting cloud stands above it")
+	var s2 := dragon_sim([Vector3(0, 0, 4)])
+	var d2 := dr(s2)
+	d2.raging = true
+	d2._start_tail(s2)
+	until(s2, "dragon_wave", 4 * Rules.TICK_RATE)
+	t.check(d2.wave_count() == 2, "in her Rage two waves roll, one behind the other")
+	t.done()
+
+
+func test_lock_on_dash_marks_then_dashes_edge_to_edge() -> void:
+	print("dragon: the Streak marks a fighter, shows each lane through it, then dashes edge to edge")
+	var s := dragon_sim([Vector3(3, 0, 2), Vector3(-6, 0, -6)])
+	var d := dr(s)
+	d._start_dash(s)
+	var lock := Kit.of(s.events, "dragon_lock")
+	var mark := d.dash_target
+	var spot: Vector3 = (s.fighters[mark] as Fighter).pos
+	var r := until(s, "dragon_dash_windup", 3 * Rules.TICK_RATE)
+	var waited := (int(r[0]) + 1) * Rules.DT
+	t.check(lock.size() == 1 and int(r[0]) >= 0 and waited >= Rules.DRAGON_LOCK_WARN - 0.05,
+		"she marks a fighter, and its first lane shows %.2f s later" % waited)
+	var off := absf(d.lane_dir.cross(Vector2(spot.x, spot.z) - d.lane_from))
+	t.check(off < 0.2, "the lane runs through her mark (%.2f m off)" % off)
+	t.check(d.lane_from.length() > s.arena_radius and d.lane_to.length() > s.arena_radius,
+		"it runs edge to edge, past the rim at both ends")
+	var r2 := until(s, "dragon_dash", 2 * Rules.TICK_RATE)
+	var w2 := (int(r2[0]) + 1) * Rules.DT
+	t.check(int(r2[0]) >= 0 and w2 >= Rules.DRAGON_DASH_WARN - 0.05, "the dash runs %.2f s after its lane showed" % w2)
+	var r3 := until(s, "dragon_hit", 2 * Rules.TICK_RATE)
+	t.check(int(r3[0]) >= 0 and String(Kit.of(r3[1], "dragon_hit")[0]["w"]) == "dash", "it hits the fighter standing in its lane")
+	var evs: Array = []
+	evs.append_array(lock)
+	var dirs: Array[Vector2] = [d.lane_dir]
+	for k in 20 * Rules.TICK_RATE:
+		s.step({})
+		evs.append_array(s.events)
+		if not Kit.of(s.events, "dragon_dash").is_empty():
+			dirs.append(d.lane_dir)
+		if d.act != DragonBoss.Act.DASH_WINDUP and d.act != DragonBoss.Act.DASH:
+			break
+	var passes := 1 + Kit.of(evs, "dragon_dash").size()
+	t.check(passes == Rules.DRAGON_DASH_PASSES, "%d passes" % passes)
+	var least := PI
+	for k in range(1, dirs.size()):
+		var turn := absf(dirs[k].angle_to(dirs[k - 1]))
+		least = minf(least, minf(turn, PI - turn))  # between the lines, whichever way run
+	t.check(dirs.size() == passes and least >= minf(Rules.DRAGON_DASH_TURN_MIN, PI - Rules.DRAGON_DASH_TURN_MAX) - 0.01,
+		"each pass crosses at a new angle, never back along the last line (the least turn %.0f degrees)" % rad_to_deg(least))
+	var s2 := dragon_sim([Vector3(3, 0, 2), Vector3(-6, 0, -6)])
+	var d2 := dr(s2)
+	d2.raging = true
+	d2._start_dash(s2)
+	var n := 0
+	for k in 25 * Rules.TICK_RATE:
+		s2.step({})
+		n += Kit.of(s2.events, "dragon_dash").size()
+		if d2.act == DragonBoss.Act.LIFT:
+			break
+	t.check(n == Rules.DRAGON_RAGE_DASH_PASSES, "in her Rage, %d passes" % n)
+	t.done()
+
+
+func test_her_moves_rarely_repeat() -> void:
+	print("dragon: her moves are mixed, the same move rarely twice in a row")
+	var s := dragon_sim([Vector3(0, 0, 4), Vector3(4, 0, 0)])
+	var d := dr(s)
+	s.step({})
+	d.moves = 1
+	var seen := {}
+	var repeats := 0
+	var prev := -1
+	for k in 300:
+		d._next_move(s)
+		seen[d.last_move] = true
+		if d.last_move == prev:
+			repeats += 1
+		prev = d.last_move
+	t.check(seen.has(DragonBoss.Move.TAIL) and seen.has(DragonBoss.Move.DASH), "she sweeps her tail and dashes")
+	t.check(repeats < 300 / 5, "the same move twice running %d times in 300" % repeats)
+	t.done()
+
+
+func test_her_health_follows_the_team_still_fighting() -> void:
+	print("dragon: a fighter out for good takes its share of her health off, the same share left")
+	var s := dragon_sim([Vector3(0, 0, 4), Vector3(4, 0, 0)])
+	var d := dr(s)
+	var two := Rules.DRAGON_HEALTH + Rules.DRAGON_HEALTH_PER_FIGHTER * 2.0
+	t.check(is_equal_approx(d.max_health, two), "her health is for two fighters")
+	d.health = d.max_health * 0.5
+	s.step({})
+	s.eliminate(2)
+	s.step({})
+	var one := Rules.DRAGON_HEALTH + Rules.DRAGON_HEALTH_PER_FIGHTER
+	t.check(is_equal_approx(d.max_health, one) and absf(d.health / d.max_health - 0.5) < 0.01,
+		"now for one: %.0f of %.0f" % [d.health, d.max_health])
 	t.done()

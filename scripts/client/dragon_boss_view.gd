@@ -23,7 +23,7 @@ const GLB := "res://assets/bosses/dragon.glb"
 const PEARL_GLB := "res://assets/bosses/dragon_pearl.glb"
 ## The clip for each DragonBoss.Act, and the ones that loop.
 const DRAGON_CLIPS := ["Idle", "DiveWindup", "Dive", "Idle", "Idle", "Bolt", "Idle", "Idle", "Laugh", "Crash",
-	"Stunned", "Liftoff", "Sulk", "Laugh", "Rage", "Defeated"]
+	"Stunned", "Liftoff", "Sulk", "Laugh", "Rage", "Defeated", "DiveWindup", "DiveWindup", "Dive"]
 const DRAGON_LOOPS := ["Idle", "Stunned"]
 const JADE := Color("2f9e6e")
 const JADE_DARK := Color("1d6b4a")
@@ -52,6 +52,16 @@ const ZONE_COL := Color(1.0, 0.55, 0.15, 0.34)
 const ZONE_LINE := Color(1.0, 0.42, 0.1, 0.9)
 const ZONE_HOT := Color(1.0, 0.25, 0.15, 0.85)
 const PUFF_COL := Color(0.75, 0.9, 1.0, 0.8)
+## Placeholders for the modeler to redo, dark and saturated against the white
+## cloud: the Cloud wave's wall (storm indigo, a violet crest), the Lock-on
+## dash's mark and lanes (crimson), her Pearl bolts (deep magenta).
+const WAVE_FOOT := Color(0.12, 0.14, 0.42, 0.9)
+const WAVE_CREST := Color(0.45, 0.2, 0.85, 0.75)
+const WAVE_HEIGHT := 1.1   ## m: the wave wall's height
+const WAVE_STEPS := 40     ## segments along its arc
+const DASH_COL := Color(0.78, 0.04, 0.22)
+const BOLT_COL := Color(0.72, 0.05, 0.55)
+const BOLT_BACK_COL := Color(0.0, 0.55, 0.4)
 ## Segment radii of the code dragon, head end to tail tip.
 const SEG_R0 := 0.85
 const SEG_R1 := 0.3
@@ -85,6 +95,7 @@ var _imp_eyes: Array[StandardMaterial3D] = []
 var _imp_seen := PackedInt32Array()   ## the state each was last drawn in
 var _imp_fall := PackedFloat32Array() ## s since knocked off (its tumble), or since back (its pop)
 var _orbs: Array[MeshInstance3D] = []
+var fighters_at: Dictionary = {}  ## id -> where its view stands (the client's, for the dash's mark)
 
 
 func _build() -> void:
@@ -294,6 +305,9 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_draw_bridge(s, pts, head, act, act_time)
 	_glow_back(s, act, act_time)
 	_draw_lane(s, act, act_time)
+	if s.size() >= 35:
+		_draw_lock(int(s[33]), act, act_time, float(s[10]))
+		_draw_waves(s[32] as PackedFloat32Array)
 	_draw_tail(s, act, act_time, delta)
 	_draw_fire(s[22] as PackedFloat32Array)
 	_draw_puff(s, act)
@@ -484,7 +498,7 @@ func _place_bolts(bf: PackedFloat32Array) -> void:
 		m.mesh = ModelKit.sphere(Rules.DRAGON_BOLT_RADIUS)
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color(1.0, 0.8, 0.95)
+		mat.albedo_color = BOLT_COL
 		m.material_override = mat
 		m.top_level = true
 		add_child(m)
@@ -494,7 +508,7 @@ func _place_bolts(bf: PackedFloat32Array) -> void:
 		if i < n:
 			var back := int(bf[i * 6 + 1]) != DragonBoss.Bolt.FLYING
 			_bolts[i].global_position = Vector3(bf[i * 6 + 2], 0.7, bf[i * 6 + 3])
-			(_bolts[i].material_override as StandardMaterial3D).albedo_color = Color(0.6, 1.0, 0.85) if back else Color(1.0, 0.8, 0.95)
+			(_bolts[i].material_override as StandardMaterial3D).albedo_color = BOLT_BACK_COL if back else BOLT_COL
 
 
 func _play_dragon(act: int) -> void:
@@ -663,15 +677,17 @@ func _draw_bridge(s: Array, pts: Array[Vector3], head: Vector3, act: int, act_ti
 ## The dive's landing lane: gold, filling as it nears (orange-red if it ends
 ## in a crash, so the team sees the opening coming).
 func _draw_lane(s: Array, act: int, act_time: float) -> void:
-	if act != DragonBoss.Act.DIVE_WINDUP and act != DragonBoss.Act.DIVE:
+	var dash := act == DragonBoss.Act.DASH_WINDUP or act == DragonBoss.Act.DASH
+	if act != DragonBoss.Act.DIVE_WINDUP and act != DragonBoss.Act.DIVE and not dash:
 		return
 	var l: PackedFloat32Array = s[19]
 	var from := Vector2(l[0], l[1])
 	var to := Vector2(l[2], l[3])
 	var crash := l[5] > 0.5
-	var near := clampf(act_time / maxf(float(s[10]), 0.01), 0.0, 1.0) if act == DragonBoss.Act.DIVE_WINDUP else 1.0
-	var col := CRASH_COL if crash else LANE_COL
-	col.a = 0.3 + 0.4 * near
+	var windup := act == DragonBoss.Act.DIVE_WINDUP or act == DragonBoss.Act.DASH_WINDUP
+	var near := clampf(act_time / maxf(float(s[10]), 0.01), 0.0, 1.0) if windup else 1.0
+	var col := DASH_COL if dash else (CRASH_COL if crash else LANE_COL)
+	col.a = (0.5 + 0.35 * near) if dash else (0.3 + 0.4 * near)
 	_strip(from, to, l[4], col, 0.05)
 	var edge := col
 	edge.a = 0.85
@@ -843,6 +859,67 @@ func _draw_puff(s: Array, act: int) -> void:
 	_ring(sea.cloud_center(k), sea.cloud_radius(k), 0.2 + 0.1 * sin(_time * 10.0), PUFF_COL, 0.08)
 
 
+## The Streak's mark: a crimson ring closing in round the fighter she
+## marked, with four ticks, while she locks on and between her passes.
+func _draw_lock(mark: int, act: int, act_time: float, act_len: float) -> void:
+	if mark < 0 or not fighters_at.has(mark):
+		return
+	var at := fighters_at[mark] as Vector3
+	var c := Vector2(at.x, at.z)
+	var k := clampf(act_time / maxf(act_len, 0.01), 0.0, 1.0) if act == DragonBoss.Act.DASH_LOCK else 1.0
+	var r := lerpf(2.6, 1.1, k)
+	var col := DASH_COL
+	col.a = 0.55 + 0.35 * absf(sin(_time * 12.0))
+	_ring(c, r, 0.09, col, 0.12, 32)
+	for j in 4:
+		var d := Vector2.from_angle(_time * 2.0 + TAU * j / 4.0)
+		_strip(c + d * (r + 0.1), c + d * (r + 0.6), 0.07, col, 0.12)
+
+
+## The Cloud waves: each a low wall of storm cloud along its arc front (only
+## over the main floor, where it strikes), dark at its foot, a violet crest.
+## A placeholder for the modeler (built in the ground ImmediateMesh).
+func _draw_waves(wf: PackedFloat32Array) -> void:
+	for i in range(0, wf.size() - 5, 6):
+		var r := wf[i + 4]
+		if r < Rules.DRAGON_WAVE_START:
+			continue
+		var c := Vector2(wf[i], wf[i + 1])
+		var mid := Vector2(wf[i + 2], wf[i + 3]).angle()
+		var h := WAVE_HEIGHT * (0.85 + 0.15 * sin(_time * 9.0 + float(i)))
+		for k in WAVE_STEPS:
+			var a0 := mid - Rules.DRAGON_WAVE_HALF_ARC + 2.0 * Rules.DRAGON_WAVE_HALF_ARC * k / WAVE_STEPS
+			var a1 := mid - Rules.DRAGON_WAVE_HALF_ARC + 2.0 * Rules.DRAGON_WAVE_HALF_ARC * (k + 1) / WAVE_STEPS
+			var p0 := c + Vector2.from_angle(a0) * r
+			var p1 := c + Vector2.from_angle(a1) * r
+			if p0.length() > floor_radius + 0.3 or p1.length() > floor_radius + 0.3:
+				continue
+			var lip := 0.18 * sin(_time * 14.0 + float(k) * 0.9)
+			var q0 := Vector3(p0.x, 0.05, p0.y)
+			var q1 := Vector3(p1.x, 0.05, p1.y)
+			var t0 := q0 + Vector3(0, h + lip, 0)
+			var t1 := q1 + Vector3(0, h - lip, 0)
+			_ground.surface_set_color(WAVE_FOOT)
+			_ground.surface_add_vertex(q0)
+			_ground.surface_set_color(WAVE_FOOT)
+			_ground.surface_add_vertex(q1)
+			_ground.surface_set_color(WAVE_CREST)
+			_ground.surface_add_vertex(t1)
+			_ground.surface_set_color(WAVE_FOOT)
+			_ground.surface_add_vertex(q0)
+			_ground.surface_set_color(WAVE_CREST)
+			_ground.surface_add_vertex(t1)
+			_ground.surface_set_color(WAVE_CREST)
+			_ground.surface_add_vertex(t0)
+			# its shadow band on the floor ahead
+			_quad(p0, p1, c + Vector2.from_angle(a1) * (r + 0.7), c + Vector2.from_angle(a0) * (r + 0.7),
+				Color(WAVE_FOOT, 0.35), 0.04)
+
+
+func set_fighters(at: Dictionary) -> void:
+	fighters_at = at
+
+
 # --- Events ------------------------------------------------------------------------
 
 ## Its own sound if made yet, else an older one.
@@ -893,6 +970,16 @@ func on_event(ev: Dictionary) -> void:
 			_cue("dragon_tail_sweep", "intro_rush_short", -3.0, 0.7)
 		"dragon_tail_windup":
 			_play("swing_charge", -10.0, 0.6)
+		"dragon_wave":
+			_cue("dragon_wave", "intro_rush_short", -4.0, 0.55)
+			_shake = maxf(_shake, 0.15)
+		"dragon_lock":
+			_cue("dragon_lock", "swing_charge", -6.0, 1.6)
+		"dragon_dash_windup":
+			_cue("dragon_dash_windup", "swing_charge", -8.0, 1.1)
+		"dragon_dash":
+			_cue("dragon_dash", "intro_rush_short", -2.0, 1.25)
+			_shake = maxf(_shake, 0.12)
 		"dragon_hit":
 			if String(ev.get("w", "")) == "imp_orb":
 				_play("hit_full", -5.0, 1.3)
@@ -939,8 +1026,8 @@ const IMP_CLOUD := Color(0.97, 0.98, 1.0)
 const IMP_EYE := Color(1.0, 0.86, 0.35)
 const IMP_SPARK := Color(1.0, 0.9, 0.45)
 const IMP_WARN_COL := Color(1.0, 0.85, 0.3, 0.55)
-const ORB_COL := Color(1.0, 0.95, 0.6)
-const ORB_BACK_COL := Color(0.55, 1.0, 0.8)
+const ORB_COL := Color(0.32, 0.12, 0.85)
+const ORB_BACK_COL := Color(0.0, 0.55, 0.4)
 const IMP_SCALE := 1.6  ## the code imp's size (its parts are laid out at 1)
 
 

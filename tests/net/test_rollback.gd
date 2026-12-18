@@ -170,6 +170,8 @@ func test_determinism_boss_rush() -> void:
 	var dragon_imp_knocks := 0
 	var dragon_crashes := 0
 	var dragon_mid_save := 0
+	var dragon_waves := 0
+	var dragon_dashes := 0
 	var runs := 0
 	for boss_id: String in Rules.BOSS_ORDER:
 		# Saved mid-fight: past the Giant AI's opening speech, with shots in flight.
@@ -227,6 +229,10 @@ func test_determinism_boss_rush() -> void:
 							dragon_orbs += 1
 						"dragon_imp_knocked":
 							dragon_imp_knocks += 1
+						"dragon_wave":
+							dragon_waves += 1
+						"dragon_dash":
+							dragon_dashes += 1
 			var c := SimState.restore(saved) as MatchSim
 			for i in replay.size():
 				c.step(frames_of(replay[i]))
@@ -242,6 +248,8 @@ func test_determinism_boss_rush() -> void:
 	t.check(dragon_dives > 0 and dragon_crashes > 0 and dragon_mid_save > 0,
 		"the Pearl Dragon dove (%d), crashed into a bridge (%d) and was saved mid-fight (%d)" % [dragon_dives,
 			dragon_crashes, dragon_mid_save])
+	t.check(dragon_waves > 0 and dragon_dashes > 0,
+		"the Pearl Dragon rolled Cloud waves (%d) and ran Streaks (%d)" % [dragon_waves, dragon_dashes])
 	t.check(ai_patterns > 0 and ai_parries > 0 and ai_shots_mid_save > 0,
 		"the Giant AI fired Patterns (%d), shots were Parried (%d), and it was saved with %d shots and sweeps out" % [
 			ai_patterns, ai_parries, ai_shots_mid_save])
