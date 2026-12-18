@@ -1,19 +1,13 @@
 # Handoff: paused work and new-computer setup
 
-Status as of 2026-12-16. Run `git fetch` first; anything here may have moved on since.
+Status as of 2026-12-18. Run `git fetch` first; anything here may have moved on since.
 
 ## Paused work
 
-### Giant Octopus (Boss) — finished, waiting to be merged
-- All of it (Boss, Drifting Junk arena, models, animation, sounds, music) is on branch `octopus-anim`, which already has `main` merged in (Gongball rename, voice lines).
-- Next: run `tests/test_rules.gd`, `tests/smoke.sh` and rules-reviewer on `octopus-anim`; check `BOSS_ORDER` is `["boar","octopus","ai"]`; if anything still says "Gong Golf", fix only that exact phrase (don't touch other golf words). Then the user plays it, and only after that merge into `main` and push.
-
-### Pearl Dragon (Boss Rush rung 3) — paused mid-way
-Snapshots of unfinished work are on branches `wip/boss-dragon` and `wip/model-dragon`.
-- sfx-dragon, music-dragon: done and reviewed. arena-cloud_sea: done.
-- boss-dragon: built, but a merge of arena-cloud_sea into it was unfinished. To finish: keep the arena's `Hazard.on_floor` and drop the boss's `over_floor`; carry riders with `Boss.riders()` and drop the boss's own drift carry; use `CLOUD_SEA_FLOOR` for the crumbling rim; merge both camera changes in `client.gd`; re-run tests and the bench (health was lowered to 490 and not benched yet). Then a review of the combined boss and arena.
-- model-dragon: round 1 done; a touch-up was stopped part-way (goals: more visible Pearl, clearer cloud edges, cloud wisps that read like legs, wide-open jaw, cut the 122 draw calls). Open questions for the user: jade or imperial colours, the plank-style back, head size, the Pearl's flame halo, the cloud curls.
-- The dragon gets caught up to `main` after the octopus lands.
+### Giant Octopus and Pearl Dragon (in main)
+Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
+- Pearl Dragon visual pass (started 2026-12-18): sky and Sea of Clouds backdrop, the Cloud wave (reads as a black rope today), the crashed bridge's back, hit and crash effects, fighters hidden under her body. Pieces in their own worktrees, collected on branch `dragon-look` for the user to play before it goes into `main`.
+- Still missing dragon sounds (imp, wave, lock, dash) and the `twist_firecrackers` stinger: being made on a sound-effects branch.
 
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
 The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.
