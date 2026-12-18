@@ -60,7 +60,7 @@ Round 5 (read from the boss camera): the body mesh, the clubs (golf_club.py) and
 line (LID_EDGE), fatter pupils and brows, a bigger monocle, a fatter cocked mouth; the visor
 sits pushed back on the dome with a short upturned brim, the bag and strap lower. The mantle
 bone and the head/mantle skin blend moved up with the face. The tentacles got a wider, lighter belly,
-bigger suckers with dark cups (the lips material) and a tip curling on past the grip (on the last bone).
+bigger suckers with dark cups (skin, no extra surface) and a tip curling on past the grip (on the last bone).
 Nodes, bones, material names, clips and the measured swing as before.
 """
 import os
@@ -251,7 +251,7 @@ def sweep(mesh, sections, colour="skin", belly=None, side=(1, 0, 0), sides=14, s
                      flat(tmp, c + d*r*0.98, d, t, (rr, rr, rr*0.32), segs=8, rings=4))
             if sucker_cup:     # a darker cup in the middle, so each sucker reads as a ring
                 mesh.add(sucker_cup, lambda tmp, c=c, d=d, t=t, r=r, rr=rr:
-                         flat(tmp, c + d*(r*0.98 + rr*0.3), d, t, (rr*0.45, rr*0.45, rr*0.08), segs=8, rings=1))
+                         flat(tmp, c + d*(r*0.98 + rr*0.3), d, t, (rr*0.45, rr*0.45, rr*0.08), segs=8, rings=3))
             nxt = run + max(0.13, r * suckers)
             row += 1
     return line
@@ -528,7 +528,7 @@ def face(parts, tree, eyes, R):
         start = next(i for i in range(len(edge)) if keep[i] and not keep[i - 1])
         arc = [edge[(start + i) % len(edge)] for i in range(len(edge)) if keep[(start + i) % len(edge)]]
         lash = [(*p, 0.09*min(1.0, 0.35 + 3*min(i, len(arc) - 1 - i)/len(arc))) for i, p in enumerate(arc)]
-        sweep(lid, lash, colour="skin_dark", sides=6, steps=1)
+        sweep(lid, lash, colour="skin_dark", side=axis, sides=6, steps=1)
         # A lower lid, a fat soft cheek pushing up under the eye.
         low = (Vector((0, -1, 0)) + d*0.5).normalized()
         lid_low = parts["head"]
@@ -850,7 +850,7 @@ def build_tentacle(k):
     # Round 5: a wider, lighter belly and bigger, denser suckers set wider apart (dark cups), so the
     # underside reads from the boss camera.
     sweep(m, path, colour="skin", belly="belly", suckers=0.8, sucker_from=0.2, sides=14, steps=4, belly_cos=0.35,
-          sucker_ang=0.62, sucker_size=0.44, sucker_cup="lips")
+          sucker_ang=0.62, sucker_size=0.44, sucker_cup="skin")
     ob = m.obj(f"tentacle_{k}_skin")
     ob.matrix_world = arm.matrix_world
     assign_local(ob, stalk_weights(names, heads, path[13][:3], STALK_SPLIT))

@@ -34,14 +34,14 @@ for tag, text in shots:
             cells.append({"img": f, "label": f"{NAME[lab]}: in game, {text}"})
 sheets.append({"out": f"{out}/in_game.png", "cols": 2, "cell": [768, 432],
                "title": "Master Eight-Iron in a real bot fight (boss_rush, octopus): before | after",
-               "note": "the crown no longer slides under the Boss bar; eyes, monocle and mouth read at a glance",
+               "note": "the crown sits much lower (fully clearing the bar needs a smaller OCTOPUS_CAMERA_BIAS); the face reads. The after Stunned shot is from the first fight (new face, old clubs and tentacles)",
                "cells": cells})
 cl = os.path.join(R, "clubs")
 sheets.append({"out": f"{out}/clubs_tentacles.png", "cols": 2, "cell": [768, 430],
                "title": "Clubs and tentacles in Godot (octopus_engine_shot.gd): before | after",
                "note": "before = the new face with the old white clubs and plain tentacles; after = chunky rimmed iron heads, "
                        "ink shafts, jade grips; lighter belly, cupped suckers, curled tips",
-               "cells": [{"img": os.path.join(cl, f"{lab}_{t}.png"), "label": f"{NAME[lab]}: {txt}"}
+               "cells": [{"img": os.path.join(cl, f"{lab}_{t}.png"), "label": ("FACE ONLY (old clubs, tentacles)" if lab == "before" else NAME[lab]) + f": {txt}"}
                          for t, txt in (("stern", "the stern rail"), ("mast", "loose club and crab's club"),
                                         ("boss", "boss camera")) for lab in ("before", "after")]})
 turn = [("turn_front.png", "front"), ("turn_q34.png", "3/4"), ("turn_side.png", "side"), ("turn_back.png", "back"),
