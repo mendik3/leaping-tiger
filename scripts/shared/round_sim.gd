@@ -803,6 +803,8 @@ func _signature(f: Fighter) -> void:
 		if at == "start" and f.is_in():
 			_sig_fx(f, "start", w)
 			_shockwave(f, w, {})
+	if f.bound_event == Fighter.BOUND_TAKEOFF and f.state == Fighter.State.SIGNATURE:
+		_sig_fx(f, "bound")  # Pouch Punch springs off
 	if f.staff_started:
 		_staff_ready(f)
 	_avalanche(f, w)
@@ -1513,6 +1515,8 @@ func _lotus_counter(f: Fighter, o: Fighter) -> String:
 ## still reaches; the last blow is the double kick, which launches and brings
 ## the Shockwave w. A Parry turns a blow back, which ends the flurry.
 func _flurry_strike(f: Fighter, w: Dictionary) -> void:
+	if f.bound_event == Fighter.BOUND_LANDED and f.state == Fighter.State.SIGNATURE:
+		_sig_fx(f, "bound_land")  # the bound's thud: no strike of its own
 	var blows: Array = f.signature().get("blows", [])
 	var i := f.flurry_blow
 	if i < 0 or i >= blows.size():

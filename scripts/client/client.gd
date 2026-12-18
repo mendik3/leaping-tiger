@@ -1294,6 +1294,12 @@ func _signature_fx(ev: Dictionary) -> void:
 				float([1.0, 1.08, 0.94][clampi(int(ev.get("n", 0)), 0, 2)]) * _rng.randf_range(0.97, 1.03))
 		"kick":
 			_sfx.play("kangaroo_kick" if _sfx.has("kangaroo_kick") else "impact_thud", 0.0)
+		"bound":
+			# Pouch Punch springs off: a springy boing (Tig-Hu's bounce for now).
+			_sfx.play("tiger_bounce" if _sfx.has("tiger_bounce") else "impact_thud", -3.0, 0.85)
+		"bound_land":
+			# and lands with a heavy thump before the jabs.
+			_sfx.play("impact_thud", 0.0, _rng.randf_range(0.7, 0.78))
 		"beam":
 			# Horn Beam ignites on its first pulse; its loop then runs while it fires.
 			if int(ev.get("n", 0)) == 0:
@@ -2416,6 +2422,13 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 					pos.y = Rules.GRAVITY * dur * 0.5 * st - Rules.GRAVITY * st * st * 0.5
 				"bounce":
 					pos.y = FighterAnim.bounce_height(animal, t * dur)
+				"flurry":
+					# Pouch Punch's bound (Fighter._flurry_step).
+					var st := t * dur
+					var c := float(sig.get("crouch", 0.0))
+					var ht := float(sig.get("hop_time", 0.0))
+					if ht > 0.0 and st > c and st < c + ht:
+						pos.y = 0.5 * Rules.GRAVITY * (st - c) * (c + ht - st)
 				"flap":
 					dur = 2.0 * float(sig.get("lift", 8.0)) / Rules.GRAVITY
 					var st := t * dur

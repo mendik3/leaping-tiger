@@ -592,15 +592,23 @@ static func glove_scale(st: float) -> float:
 	return clampf(ease(pop, 0.5) * grow * (1.0 - smoothstep(dur - 0.14, dur, st)), 0.02, 1.4)
 
 
-## Roo-Roo the eager kid boxer: big red gloves pop out of the pouch, a bouncing
-## stance up on the toes, jab-jab-cross (left, right, left), the body twisting
-## into each and the face tucked behind the gloves, then up onto the tail for a
-## two-footed kick, and the gloves shrink back into the pouch.
+## Roo-Roo the eager kid boxer: big red gloves pop out of the pouch as he sinks
+## onto his tail, coiled (the Telegraph), then a big bound with the feet tucked
+## and the tail trailing (the sim lifts him: pos.y), a squash on landing, then
+## a bouncing stance up on the toes, jab-jab-cross (left, right, left), the
+## body twisting into each and the face tucked behind the gloves, then up onto
+## the tail for a two-footed kick, and the gloves shrink back into the pouch.
 static func pouch_punch(view: Node3D, st: float) -> void:
 	var s := Rules.signature("kangaroo")
 	var blows: Array = s.get("blows", [])
 	var plant := float(s.get("plant", 0.55))
 	var dur := float(s.get("time", 1.0))
+	var crouch := float(s.get("crouch", 0.0))
+	var hop_t := float(s.get("hop_time", 0.0))
+	var land := crouch + hop_t
+	if hop_t > 0.0 and st < land + 0.06:
+		_pouch_bound(view, st, crouch, hop_t)
+		return
 	var g := glove_scale(st)
 	for side: String in ["l", "r"]:
 		var e: Array = (view.get_meta("rig", {}) as Dictionary).get("glove_" + side, [])
@@ -621,7 +629,7 @@ static func pouch_punch(view: Node3D, st: float) -> void:
 	var lean := smoothstep(plant - 0.05, kick_at - 0.04, st) * (1.0 - smoothstep(kick_at + 0.15, dur, st))
 	var kick := sin(PI * clampf((st - kick_at + 0.05) / 0.22, 0.0, 1.0))
 	var boxing := 1.0 - smoothstep(plant - 0.05, plant + 0.05, st)
-	var bob := absf(sin(st * 22.0)) * boxing
+	var bob := absf(sin(st * 22.0)) * boxing * smoothstep(land + 0.06, land + 0.15, st)
 	var twist := 0.35 * (jab_l - jab_r)
 	body(view, Vector3(0, 0.06 * bob + 0.28 * lean, 0),
 		Vector3(-0.18 * boxing + 0.75 * lean + 0.1 * kick, twist, 0), Vector3(1.0, 1.0 + 0.04 * bob, 1.0))
@@ -632,6 +640,35 @@ static func pouch_punch(view: Node3D, st: float) -> void:
 	rig(view, "arm_r", Vector3(-0.08, 0.12, -0.7) * jab_r + Vector3(0, 0.05, 0.05) * guard * (1.0 - jab_r),
 		Vector3(-0.8 * jab_r + 0.25 * guard, 0, 0))
 	rig(view, "feet", Vector3(0, 0.05 * bob + 0.25 * kick, -0.45 * kick), Vector3(1.6 * kick - 0.3 * lean * (1.0 - kick), 0, 0))
+	hide_club(view)
+
+
+## Pouch Punch's bound, st seconds in: sinking onto the tail with the gloves
+## up (crouch), stretched out of the spring then tucked in the air with the
+## feet drawn up and the tail trailing (hop_t), and a squash as it lands.
+static func _pouch_bound(view: Node3D, st: float, crouch: float, hop_t: float) -> void:
+	var land := crouch + hop_t
+	var g := glove_scale(st)
+	for side: String in ["l", "r"]:
+		var e: Array = (view.get_meta("rig", {}) as Dictionary).get("glove_" + side, [])
+		var from: Vector3 = (e[0] as Node3D).get_meta("from", Vector3.ZERO) if not e.is_empty() else Vector3.ZERO
+		rig(view, "glove_" + side, from * (1.0 - smoothstep(0.0, 0.12, st)), Vector3.ZERO, g)
+	var sink := smoothstep(0.0, crouch * 0.8, st) * (1.0 - smoothstep(crouch, crouch + 0.05, st))
+	var u := clampf((st - crouch) / hop_t, 0.0, 1.0) if st >= crouch else 0.0
+	var air := sin(PI * u) if st >= crouch and st < land else 0.0
+	var spring := (1.0 - smoothstep(crouch, crouch + 0.1, st)) * (1.0 if st >= crouch else 0.0)
+	var thud := 1.0 - smoothstep(land, land + 0.06, st) if st >= land else 0.0
+	# Body: coiled low and back on the tail, stretched as it springs, leaning
+	# into the flight, squashed on landing.
+	body(view, Vector3(0, -0.12 * sink - 0.1 * thud, 0),
+		Vector3(0.12 * sink - 0.35 * air - 0.12 * thud, 0, 0),
+		Vector3(1.0 + 0.1 * sink + 0.12 * thud, 1.0 - 0.14 * sink + 0.15 * spring - 0.12 * thud, 1.0 + 0.1 * sink))
+	# Gloves held up by the face all through the bound.
+	rig(view, "arm_l", Vector3(0, 0.08, 0.05), Vector3(0.35 + 0.3 * air, 0, 0))
+	rig(view, "arm_r", Vector3(0, 0.08, 0.05), Vector3(0.35 + 0.3 * air, 0, 0))
+	# Feet: braced under the crouch, kicked back off the ground, tucked up in the
+	# air (which swings the tail out behind), planted wide on landing.
+	rig(view, "feet", Vector3(0, 0.2 * air, 0.1 * air), Vector3(-0.6 * spring + 0.7 * air - 0.2 * thud, 0, 0))
 	hide_club(view)
 
 

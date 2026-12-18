@@ -2895,12 +2895,18 @@ const SECRET_PAD_CODE: Array[String] = ["up", "up", "down", "down", "left", "rig
 #           that reaches it is turned back like a Parry: the striker is
 #           struck away from it, `swirl` degrees round in the spin, with
 #           `charge`, fixed `power`, `drain` and `lift`; the crane loses nothing.
-#   flurry  Kangaroo's Pouch Punch: `blows` land `at` seconds in, each a
-#           strike within `range` and `arc` of facing with its own charge,
-#           fixed `power` (a jab barely moves anyone), drain and lift. Until
-#           `plant` it steps forward at `step` m/s, facing the aim; then it
-#           stands on its tail for the kick (the last blow, which brings the
-#           Shockwave). A parried blow stops the flurry.
+#   flurry  Kangaroo's Pouch Punch: it crouches for `crouch` s (the
+#           Telegraph), then bounds `hop` m straight along facing (the aim as
+#           it pressed; it cannot be steered) over `hop_time` s, with Armor
+#           through the bound and none after it (the flurry is open). A solid
+#           stops the bound; landing off the Arena, it falls. Then `blows`
+#           land `at` seconds into the move, each a strike within `range` and
+#           `arc` of facing with its own charge, fixed `power` (a jab barely
+#           moves anyone), drain and lift. Until `plant` it steps forward at
+#           `step` m/s, facing the aim; then it stands on its tail for the
+#           kick (the last blow, which brings the Shockwave). A parried blow
+#           stops the flurry. With no `hop_time` there is no bound, and Armor
+#           lasts until the last blow.
 #   clone   vanishes for `time`, leaving a decoy of itself where it stood
 #           (RoundSim.clones, glossary: Hair Clone). While hidden it is
 #           untouchable, walks at `speed_mult` of its speed and opponents'
@@ -2935,7 +2941,8 @@ const SECRET_PAD_CODE: Array[String] = ["up", "up", "down", "down", "left", "rig
 # Signature start-up and Armor (glossary: Armor). For its first SIG_IFRAMES
 # seconds every Signature is untouchable, like a Dodge: strikes, Shockwaves and
 # hazard launches pass through. After that, until `armor_until` seconds into
-# the move (by kind: a strike's `windup`, a flurry's last blow, the whole of a
+# the move (by kind: a strike's `windup`, a flurry's bound (its last blow if
+# it has no bound), the whole of a
 # dash, bounce or leap; burrow, clone, flap, dance and stance have none: they
 # are untouchable or rooted already), it has Armor: a strike still lands and
 # drains SIG_ARMOR_DRAIN_MULT of its Balance, but neither knocks it back nor
@@ -3016,12 +3023,13 @@ const SIGNATURES := {
 	"crane": {"name": "Lotus Dance", "about": "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung",
 		"kind": "dance", "cooldown": 10.0, "time": 2.0, "speed_mult": 0.3, "iframes": 0.0,
 		"charge": 0.75, "power": 1.2, "drain": 1.0, "lift": 1.4, "swirl": 50.0},
-	"kangaroo": {"name": "Pouch Punch", "about": "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches",
-		"kind": "flurry", "cooldown": 6.5, "time": 0.95, "step": 3.0, "plant": 0.55, "blows": [
-			{"at": 0.12, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
-			{"at": 0.27, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
-			{"at": 0.42, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
-			{"at": 0.66, "range": 2.1, "arc": 110.0, "charge": 0.85, "power": 1.0, "drain": 0.9, "lift": 0.75}]},
+	"kangaroo": {"name": "Pouch Punch", "about": "boxing gloves out of the pouch: an armored 4 m bound along the aim, a three-punch flurry stepping in, then a double kick that launches",
+		"kind": "flurry", "cooldown": 6.5, "crouch": 0.2, "hop": 4.0, "hop_time": 0.4,
+		"time": 1.55, "step": 3.0, "plant": 1.15, "bot_range": 5.5, "blows": [
+			{"at": 0.72, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 0.87, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 1.02, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 1.26, "range": 2.1, "arc": 110.0, "charge": 0.85, "power": 1.3, "drain": 0.9, "lift": 1.0}]},
 	"rabbit": {"name": "Power Chord", "about": "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further",
 		"kind": "burrow", "cooldown": 6.0, "time": 0.9, "speed": 8.0, "range": 1.6, "charge": 0.6, "drain": 0.7, "lift": 1.2,
 		"chord_time": 0.95, "pulses": 3, "pulse_gap": 0.4},
@@ -3333,6 +3341,8 @@ static func sig_armor_until(animal_name: String) -> float:
 		"strike":
 			return float(s.get("windup", 0.0))
 		"flurry":
+			if float(s.get("hop_time", 0.0)) > 0.0:
+				return float(s.get("crouch", 0.0)) + float(s["hop_time"])  # the bound; the flurry is open
 			var blows: Array = s.get("blows", [])
 			return float((blows.back() as Dictionary)["at"]) if not blows.is_empty() else 0.0
 		"dash", "bounce", "leap":

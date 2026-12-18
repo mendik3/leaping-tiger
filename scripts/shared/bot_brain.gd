@@ -29,7 +29,10 @@ const LIGHT_SIG_KEEN := 1.5    ## the Light Signatures' chance per tick, in SIG_
 const BOUNCE_EDGE := 3.0       ## Bounce Bounce Pounce: no bouncing from this close to the edge, and steers in mid-chain
 const BOUNCE_MIN := 1.2        ## nor at an opponent closer than this (it would hop past them)
 const DANCE_CHANCE := 0.08     ## per tick, Lotus Dance against a nearby charging opponent
-const FLURRY_RANGE := 2.6      ## Pouch Punch only with an opponent this close
+const FLURRY_RANGE := 2.6      ## Pouch Punch without a bound: only with an opponent this close
+const BOUND_LAND_REACH := 1.4  ## Pouch Punch: bounds only if it would land this close to the opponent
+const BOUND_EDGE_MARGIN := 1.2 ## and never toward a landing or step-in this close to the edge
+const BOUND_KEEN := 4.0        ## its chance per tick, in SIG_CHANCEs, while a bound would land in jabbing range
 const RECOVER_CHANCE := 0.5    ## per tick, knocked toward a Ring-out with its Recovery ready (a beat of reaction)
 const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close to the edge as headed off
 const COMBO_CHANCE := 0.06     ## per tick, with an opponent within its Combo's first reach: tap out a Combo
@@ -226,7 +229,7 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 	if target_state == Fighter.State.CHARGING and to.length() < reach + 1.5 and _rng.randf() < PARRY_CHANCE:
 		f.parry = true
 		f.swing = false
-	_medium_signature(me, to, target_state, arena_radius, f)
+	_medium_signature(me, to, target_state, arena_radius, f, hazard)
 	if _combo_left > 0.0:
 		# Mid-Combo it commits: a Dodge, Parry or Signature would end it.
 		f.dodge = false
@@ -1660,8 +1663,10 @@ func _light_signature(me: Fighter, to: Vector2, arena_radius: float, f: InputFra
 ## not from near the edge nor at an opponent right on top of it, and mid-chain
 ## each hop steers at the opponent but turns back in near the edge. Lotus
 ## Dance: as an opponent close by charges its swing (it turns the swing back,
-## like a Parry). Pouch Punch: only with an opponent in jabbing range.
-func _medium_signature(me: Fighter, to: Vector2, target_state: int, arena_radius: float, f: InputFrame) -> void:
+## like a Parry). Pouch Punch: bounds in only when it would land in jabbing
+## range of the opponent, and never toward an edge it would fall off.
+func _medium_signature(me: Fighter, to: Vector2, target_state: int, arena_radius: float, f: InputFrame,
+		hazard: Hazard = null) -> void:
 	var at := Vector2(me.pos.x, me.pos.z)
 	match me.sig_kind():
 		"bounce":
@@ -1678,8 +1683,36 @@ func _medium_signature(me: Fighter, to: Vector2, target_state: int, arena_radius
 				f.swing = false
 				f.parry = false
 		"flurry":
-			if to.length() > FLURRY_RANGE:
-				f.signature = false
+			if me.state == Fighter.State.SIGNATURE or not me.can_signature():
+				return
+			var sensible := _bound_sensible(me, to, arena_radius, hazard, f)
+			f.signature = sensible and (f.signature or _rng.randf() < SIG_CHANCE * (BOUND_KEEN - 1.0))
+			if f.signature:
+				f.swing = false
+
+
+## Whether Pouch Punch is worth pressing now, aimed along f.aim: its bound
+## (fixed `hop` m along the aim) lands within BOUND_LAND_REACH of the opponent
+## (to: from me to it), and both the landing and the end of the flurry's step-in
+## are at least BOUND_EDGE_MARGIN inside the floor. Without a bound: only up close.
+func _bound_sensible(me: Fighter, to: Vector2, arena_radius: float, hazard: Hazard, f: InputFrame) -> bool:
+	var s := me.signature()
+	var hop := float(s.get("hop", 0.0))
+	if hop <= 0.0:
+		return to.length() <= FLURRY_RANGE
+	var dir := f.aim.normalized() if f.aim.length_squared() > 0.0001 else to.normalized()
+	if (to - dir * hop).length() > BOUND_LAND_REACH:
+		return false
+	var land := float(s.get("crouch", 0.0)) + float(s.get("hop_time", 0.0))
+	var step := float(s.get("step", 0.0)) * maxf(0.0, float(s.get("plant", 0.0)) - land)
+	var at := Vector2(me.pos.x, me.pos.z)
+	for d: float in [hop, hop + step]:
+		var p := at + dir * d
+		var safe := hazard.on_floor(p, arena_radius, BOUND_EDGE_MARGIN) if hazard != null \
+			else p.length() + BOUND_EDGE_MARGIN <= arena_radius
+		if not safe:
+			return false
+	return true
 
 
 ## How far from half charge (in charge) a release must be to stay a Swing, not

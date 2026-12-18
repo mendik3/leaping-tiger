@@ -108,7 +108,11 @@ func _init() -> void:
 		test_sig_crane_lotus_dance_rooted_and_teammates,
 		test_sig_crane_lotus_dance_glides_slowly_and_replays,
 		test_sig_kangaroo_pouch_punch_flurry_then_kick,
+		test_sig_kangaroo_bound_is_fixed_and_armored,
+		test_sig_kangaroo_dodge_clears_the_landing,
 		test_sig_kangaroo_parried_punch_ends_the_flurry,
+		test_sig_kangaroo_strike_interrupts_the_flurry,
+		test_sig_kangaroo_bound_off_the_edge_falls,
 		test_sig_kangaroo_pouch_punch_spares_teammates,
 		test_sig_kangaroo_pouch_punch_prediction_replay,
 		test_sig_medium_bots_pick_their_moment,
@@ -3894,11 +3898,18 @@ func test_sig_crane_lotus_dance_glides_slowly_and_replays() -> void:
 
 # --- Pouch Punch (Kangaroo) ------------------------------------------------------
 
+## Seconds into Pouch Punch at which its bound lands.
+func kangaroo_land() -> float:
+	var s := Rules.signature("kangaroo")
+	return float(s["crouch"]) + float(s["hop_time"])
+
+
 func test_sig_kangaroo_pouch_punch_flurry_then_kick() -> void:
-	print("signature: Kangaroo's Pouch Punch: three jabs stepping in, then a double kick that launches")
+	print("signature: Kangaroo's Pouch Punch: a bound in, three jabs stepping in, then a double kick that launches")
 	var s := Rules.signature("kangaroo")
 	var blows: Array = s["blows"]
-	var sim := duel("kangaroo", "tiger", Vector3.ZERO, Vector3(0, 0, -1.4))
+	var hop := float(s["hop"])
+	var sim := duel("kangaroo", "tiger", Vector3.ZERO, Vector3(0, 0, -hop - 1.4))
 	var k: Fighter = sim.fighters[1]
 	var t: Fighter = sim.fighters[2]
 	use_sig(sim)
@@ -3907,48 +3918,119 @@ func test_sig_kangaroo_pouch_punch_flurry_then_kick() -> void:
 	var shoves_before_kick := 0
 	var after_jabs := Vector3.ZERO
 	var kicked := Vector3.ZERO
-	for i in 40:
+	var landed_at := Vector3.ZERO
+	var first_jab_at := Vector3.ZERO
+	var peak := 0.0
+	for i in 70:
 		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+		peak = maxf(peak, k.pos.y)
 		for ev: Dictionary in sim.events:
 			if String(ev["t"]) == "sig_fx":
 				fx.append(String(ev["k"]))
+				if String(ev["k"]) == "bound_land":
+					landed_at = k.pos
 				if fx.size() == 3:
+					first_jab_at = k.pos
+				if fx.size() == 5:
 					after_jabs = t.vel
-				if fx.size() == 4:
+				if fx.size() == 6:
 					kicked = t.vel
 			if String(ev["t"]) == "hit" and int(ev["by"]) == 1:
 				hits.append(ev)
-			if String(ev["t"]) == "shove" and fx.size() < 4:
+			if String(ev["t"]) == "shove" and fx.size() < 6:
 				shoves_before_kick += 1
 		if k.state != Fighter.State.SIGNATURE:
 			break
-	check(fx == ["punch", "punch", "punch", "kick"], "punch, punch, punch, kick (%s)" % str(fx))
+	check(fx == ["bound", "bound_land", "punch", "punch", "punch", "kick"],
+		"bound, landing, punch, punch, punch, kick (%s)" % str(fx))
+	check(peak > 0.4, "it bounds through the air (peak %.2f m)" % peak)
+	check(absf(-landed_at.z - hop) < 0.05 and absf(landed_at.x) < 0.01, "the bound covers %.2f m along the aim (%.2f)" % [-landed_at.z, hop])
+	check(-first_jab_at.z > hop - 0.05 and -first_jab_at.z < hop + 0.6, "and ends in the first jab (%.2f m)" % -first_jab_at.z)
 	check(hits.size() == 4, "all four blows land on the tiger (%d)" % hits.size())
 	check(flat(after_jabs).length() < 2.5, "the jabs barely move it (%.1f m/s)" % flat(after_jabs).length())
 	check(hits.size() == 4 and is_equal_approx(float(hits[3]["c"]), float(blows[3]["charge"])), "the kick is the big one")
-	check(kicked.z < -7.0 and kicked.y > 1.0, "and launches it (vel %s)" % str(kicked))
+	check(kicked.z < -8.0 and kicked.y > 1.5, "and launches it (vel %s)" % str(kicked))
 	check(t.balance < Rules.BALANCE_MAX - 25.0, "the flurry drains a lot of balance (%.0f)" % t.balance)
-	var want := float(s["step"]) * float(s["plant"])
-	check(-k.pos.z > 0.8, "the kangaroo stepped in, pushing the tiger along (%.2f m)" % -k.pos.z)
-	var alone := duel("kangaroo", "tiger", Vector3.ZERO, Vector3(0, 0, 6))
+	var want := hop + float(s["step"]) * (float(s["plant"]) - kangaroo_land())
+	var alone := duel("kangaroo", "tiger", Vector3.ZERO, Vector3(0, 0, 8))
 	use_sig(alone)
-	sig_fx_until_done(alone, 40)
+	sig_fx_until_done(alone, 70)
 	var stepped := -(alone.fighters[1] as Fighter).pos.z
-	check(absf(stepped - want) < 0.15, "unopposed it steps %.2f m (%.2f)" % [stepped, want])
+	check(absf(stepped - want) < 0.15, "unopposed it travels %.2f m (%.2f)" % [stepped, want])
 	check(shoves_before_kick == 0, "only the kick sends a Shockwave")
 	done()
 
 
+func test_sig_kangaroo_bound_is_fixed_and_armored() -> void:
+	print("signature: Pouch Punch's bound goes where it was aimed; a swing mid-bound drains Balance but the bound carries on")
+	var hop := float(Rules.signature("kangaroo")["hop"])
+	# Steering the aim mid-bound does not turn it.
+	var sim := duel("kangaroo", "tiger", Vector3.ZERO, Vector3(0, 0, 8))
+	var k: Fighter = sim.fighters[1]
+	use_sig(sim)
+	while k.state_time < kangaroo_land() - 0.0001 and k.state == Fighter.State.SIGNATURE:
+		sim.step({1: frame(Vector2(1, 0), Vector2(1, 0))})
+	check(absf(k.pos.x) < 0.01 and absf(-k.pos.z - hop) < 0.05, "steering mid-bound changes nothing (%s)" % str(k.pos))
+	# A tiger swings at it as it flies over.
+	sim = duel("kangaroo", "tiger", Vector3.ZERO, Vector3(1.2, 0, -2.6))  # beside its path, not under it
+	k = sim.fighters[1]
+	var t: Fighter = sim.fighters[2]
+	use_sig(sim)
+	while k.pos.z > -1.4 and k.state == Fighter.State.SIGNATURE:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	check(k.pos.y > 0.1 and k.is_armored(), "mid-bound, in the air and armored (y %.2f)" % k.pos.y)
+	t.facing = (Vector2(k.pos.x, k.pos.z) - Vector2(t.pos.x, t.pos.z)).normalized()
+	t.state = Fighter.State.CHARGING
+	t.charge = 0.65
+	t.state_time = 1.0
+	t.prev_swing = true
+	sim.step({1: frame(Vector2.ZERO, Vector2(0, -1)), 2: frame(Vector2.ZERO, t.facing, false)})
+	var hits := hits_by(sim, 2)
+	check(hits.size() == 1 and bool((hits[0] as Dictionary).get("armor", false)), "the swing lands, reported as armored")
+	check(k.state == Fighter.State.SIGNATURE and k.balance < Rules.BALANCE_MAX, "it loses Balance but bounds on")
+	while k.state_time < kangaroo_land() - 0.0001 and k.state == Fighter.State.SIGNATURE:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	check(absf(-k.pos.z - hop) < 0.05 and absf(k.pos.x) < 0.01, "and lands where it was going (%s)" % str(k.pos))
+	sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	check(k.state == Fighter.State.SIGNATURE and not k.is_armored(), "the flurry after it has no Armor")
+	done()
+
+
+func test_sig_kangaroo_dodge_clears_the_landing() -> void:
+	print("signature: a Dodge out of the landing spot leaves Pouch Punch hitting air")
+	var hop := float(Rules.signature("kangaroo")["hop"])
+	var sim := duel("kangaroo", "tiger", Vector3.ZERO, Vector3(0, 0, -hop - 1.2))
+	var k: Fighter = sim.fighters[1]
+	var t: Fighter = sim.fighters[2]
+	use_sig(sim)
+	var hit := 0
+	var dodged := false
+	for i in 70:
+		var dodge := not dodged and k.pos.y > 0.0  # it dodges as the kangaroo takes off
+		dodged = dodged or dodge
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1)), 2: frame(Vector2(1, 0), Vector2.ZERO, false, dodge)})
+		hit += hits_by(sim, 1).size()
+		if k.state != Fighter.State.SIGNATURE:
+			break
+	check(dodged and hit == 0 and is_equal_approx(t.balance, Rules.BALANCE_MAX),
+		"the tiger rolled clear and nothing touched it (%d hits, %.0f balance)" % [hit, t.balance])
+	done()
+
+
 func test_sig_kangaroo_parried_punch_ends_the_flurry() -> void:
-	print("signature: a parried jab throws the kangaroo back and ends the flurry")
-	var sim := duel("kangaroo", "panda", Vector3.ZERO, Vector3(0, 0, -1.4))
+	print("signature: a Parry on the first jab after the bound throws the kangaroo back and ends the flurry")
+	var s := Rules.signature("kangaroo")
+	var first := float((s["blows"] as Array)[0]["at"])
+	var sim := duel("kangaroo", "panda", Vector3.ZERO, Vector3(0, 0, -float(s["hop"]) - 1.4))
 	var k: Fighter = sim.fighters[1]
 	var p: Fighter = sim.fighters[2]
 	use_sig(sim)
-	sim.step({1: frame(Vector2.ZERO, Vector2(0, -1)), 2: frame(Vector2.ZERO, Vector2.ZERO, false, false, true)})
 	var kicks := 0
-	for i in 30:
-		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	var parried := false
+	for i in 60:
+		var parry := not parried and k.state == Fighter.State.SIGNATURE and k.state_time >= first - 0.1
+		parried = parried or parry
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1)), 2: frame(Vector2.ZERO, Vector2(0, 1), false, false, parry)})
 		for ev: Dictionary in sim.events:
 			kicks += 1 if String(ev["t"]) == "sig_fx" and String(ev["k"]) == "kick" else 0
 	check(k.state != Fighter.State.SIGNATURE and k.balance < Rules.BALANCE_MAX, "the kangaroo is thrown back")
@@ -3956,19 +4038,41 @@ func test_sig_kangaroo_parried_punch_ends_the_flurry() -> void:
 	done()
 
 
+func test_sig_kangaroo_strike_interrupts_the_flurry() -> void:
+	print("signature: a strike during the flurry (after the bound) interrupts it")
+	var k := sig_fighter("kangaroo", kangaroo_land() + 0.1)
+	check(k.state == Fighter.State.SIGNATURE and not k.is_armored(), "in the flurry, open")
+	check(k.apply_hit(Vector2(0, 1), 0.6, 1.0), "the hit lands")
+	check(k.state == Fighter.State.KNOCKBACK, "and knocks it out of the flurry")
+	done()
+
+
+func test_sig_kangaroo_bound_off_the_edge_falls() -> void:
+	print("signature: Pouch Punch bounded off the edge falls, like a Flash Cut")
+	var sim := duel("kangaroo", "tiger", Vector3(Rules.ARENA_RADIUS - 1.5, 0, 0), Vector3(-6, 0, 0))
+	var k: Fighter = sim.fighters[1]
+	use_sig(sim, Vector2(1, 0))
+	for i in 30:
+		sim.step({1: frame(Vector2.ZERO, Vector2(1, 0))})
+	check(k.state != Fighter.State.SIGNATURE and k.pos.y < 0.0 and k.pos.x > Rules.ARENA_RADIUS,
+		"it landed past the rim and is falling (state %d, %s)" % [k.state, str(k.pos)])
+	done()
+
+
 func test_sig_kangaroo_pouch_punch_spares_teammates() -> void:
 	print("teams: Pouch Punch's jabs, kick and Shockwave spare a teammate")
+	var hop := float(Rules.signature("kangaroo")["hop"])
 	var sim := RoundSim.new()
 	sim.setup([{"id": 1, "animal": "kangaroo", "team": 0}, {"id": 2, "animal": "tiger", "team": 0},
 		{"id": 3, "animal": "tiger", "team": 1}])
 	(sim.fighters[1] as Fighter).pos = Vector3.ZERO
-	(sim.fighters[2] as Fighter).pos = Vector3(0.6, 0, -1.4)
-	(sim.fighters[3] as Fighter).pos = Vector3(-0.6, 0, -1.4)
+	(sim.fighters[2] as Fighter).pos = Vector3(0.6, 0, -hop - 1.4)
+	(sim.fighters[3] as Fighter).pos = Vector3(-0.6, 0, -hop - 1.4)
 	sim.phase = RoundSim.Phase.FIGHT
 	use_sig(sim)
 	var touched := false
 	var foe_hits := 0
-	for i in 40:
+	for i in 70:
 		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
 		for ev: Dictionary in sim.events:
 			touched = touched or int(ev.get("to", 0)) == 2
@@ -3979,14 +4083,14 @@ func test_sig_kangaroo_pouch_punch_spares_teammates() -> void:
 
 
 func test_sig_kangaroo_pouch_punch_prediction_replay() -> void:
-	print("signature: client replay matches the server through a Pouch Punch, steering as it steps in")
+	print("signature: client replay matches the server through a Pouch Punch: crouch, bound, flurry, steering as it steps in")
 	var inputs: Array[InputFrame] = []
-	for i in 50:
+	for i in 70:
 		var f := frame(Vector2(0.5, 0.5), Vector2(sin(i * 0.4), -1.0))
 		f.signature = i == 4
 		inputs.append(f)
 	var all_ok := true
-	for snap_at: int in [7, 15, 22]:
+	for snap_at: int in [7, 12, 15, 22, 27, 40]:
 		var server := animal_fighter("kangaroo", Vector3.ZERO)
 		var snapshot: Array = []
 		for i in inputs.size():
@@ -4037,9 +4141,13 @@ func test_sig_medium_bots_pick_their_moment() -> void:
 	var calm := bot_sig_presses(crane, 400, func() -> void: foe.state = Fighter.State.NORMAL)
 	var charging := bot_sig_presses(crane, 400, func() -> void: foe.state = Fighter.State.CHARGING)
 	check(calm == 0 and charging > 0, "the crane dances only at a charging swing (%d vs %d)" % [charging, calm])
-	var close := bot_sig_presses(duel("kangaroo", "panda", Vector3.ZERO, Vector3(0, 0, -1.8)), 600)
-	var far := bot_sig_presses(duel("kangaroo", "panda", Vector3.ZERO, Vector3(0, 0, -3.6)), 600)
-	check(close > 0 and far == 0, "the kangaroo punches only up close (%d vs %d)" % [close, far])
+	var hop := float(Rules.signature("kangaroo")["hop"])
+	var bound := bot_sig_presses(duel("kangaroo", "panda", Vector3.ZERO, Vector3(0, 0, -hop)), 600)
+	var close := bot_sig_presses(duel("kangaroo", "panda", Vector3.ZERO, Vector3(0, 0, -1.0)), 600)
+	var toward_edge := bot_sig_presses(duel("kangaroo", "panda", Vector3(Rules.ARENA_RADIUS - 1.0 - hop, 0, 0),
+		Vector3(Rules.ARENA_RADIUS - 1.0, 0, 0)), 600)
+	check(bound > 0 and close == 0, "the kangaroo bounds in from about %.0f m, not from right on top (%d vs %d)" % [hop, bound, close])
+	check(toward_edge == 0, "and never bounds toward an edge it would fall off")
 	check(tiger.state == Fighter.State.SIGNATURE, "(the tiger was mid-chain)")
 	done()
 
@@ -5252,7 +5360,7 @@ func test_sig_armor_numbers() -> void:
 	check(ok, "burrow, clone, glide, dance and buff have no Armor (untouchable or rooted already)")
 	check(is_equal_approx(Rules.sig_armor_until("bear"), float(Rules.signature("bear")["windup"])),
 		"a strike's Armor lasts to its strike")
-	check(is_equal_approx(Rules.sig_armor_until("kangaroo"), 0.66), "a flurry's Armor lasts to its last blow")
+	check(is_equal_approx(Rules.sig_armor_until("kangaroo"), kangaroo_land()), "a flurry's Armor lasts through its bound")
 	check(is_equal_approx(Rules.sig_armor_until("rhino"), float(Rules.signature("rhino")["time"])),
 		"a dash's Armor lasts the whole dash (the stomp's stand after it is open)")
 	ok = true
@@ -5290,7 +5398,7 @@ func test_sig_armor_drains_but_holds() -> void:
 		"no Knockback: the flurry carries on")
 	check(not k.launch(Vector3(5, 5, 0)), "a hazard or Shockwave cannot launch it either")
 	var kicked := false
-	for i in 20:
+	for i in 40:
 		k.step(frame(Vector2.ZERO, Vector2(0, -1)), Rules.DT, 100.0)
 		kicked = kicked or k.flurry_blow == 3
 	check(kicked, "the double kick still comes")

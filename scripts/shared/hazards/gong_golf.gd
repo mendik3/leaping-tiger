@@ -424,7 +424,8 @@ func _pouch(sim: RoundSim, f: Fighter, s: Dictionary) -> void:
 		if holder == f.id or _near(f, float(kick["range"])):
 			_kick(sim, f, _ahead(f, Rules.GONG_POUCH_KICK.x) + Vector3.UP * Rules.GONG_POUCH_KICK.y)
 	elif holder == NOBODY and not ball.hit_this_tick and f.state_time < float((blows.back() as Dictionary)["at"]) \
-			and _in_front(f, Rules.GONG_POUCH_REACH):
+			and f.pos.y < Rules.GONG_POUCH_HEIGHT and _in_front(f, Rules.GONG_POUCH_REACH):
+		# Pocketed on the ground: in the crouch, or as the bound lands on it.
 		_hold(f, "pouch")
 
 
@@ -469,7 +470,7 @@ func _carry(f: Fighter) -> void:
 			y = Rules.GONG_HORN_HEIGHT
 		"pouch":
 			r = f.stat("radius") + Rules.GONG_BALL_RADIUS * 0.5
-			y = Rules.GONG_POUCH_HEIGHT
+			y = f.pos.y + Rules.GONG_POUCH_HEIGHT  # rides the bound in the pouch
 		"feet":
 			moving = f.walk_vel
 			if moving.length_squared() > 0.01:
