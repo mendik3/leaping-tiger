@@ -189,4 +189,4 @@ Client and art only; the fight's rules are unchanged.
 - **Props** (`model-octopus-props2`, `assets/bosses/octopus_props/`): `grab_wrap` coils and squeezes the held fighter (fitted to its drawn width, the client passing the fighters' models via `set_fighter_nodes`), its stub reaching back to the rail and that tentacle's club hidden; `putter` addresses each chip shot with waggles and strokes it through.
 - **Pop-ups** stack instead of overlapping; STUNNED! shows over the deck in front of its head.
 - **Taunt box** restyled like the round plaque: ink brush strokes, a club-green 八 seal, gold name, cream line.
-- Animation (hit flinch, a Stunned flop that shows the face, rising from the sea at the start): branch `octopus-anim2`.
+- **Animation** (`octopus-anim2`): a hit flinch (three strengths, sub-stepped springs), a Stunned flop with the face rolled up to the camera, spinning eyes and a lolling tongue (its thump and tongue follow the sim's flop), and it rises from the sea and slaps its tentacles onto the rail in the first countdown.
