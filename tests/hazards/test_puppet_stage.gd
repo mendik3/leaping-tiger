@@ -555,7 +555,7 @@ func test_puppet_stage_curtain_shoves_who_is_in_its_lane() -> void:
 			t.check(Vector2(g.vel.x, g.vel.z).dot(Vector2(g.pos.x, g.pos.z)) <= 0.001,
 				"near the rim its shove has no outward part")
 			break
-	t.check(shoved == 1 and g.is_in(), "shoved once and still on (%.2f from the centre, was %.2f)"
+	t.check(shoved <= 1 and g.is_in(), "at most one (capped) shove, and still on (%.2f from the centre, was %.2f)"
 		% [Vector2(g.pos.x, g.pos.z).length(), was])
 	t.done()
 
@@ -735,13 +735,17 @@ func test_puppet_stage_curtain_never_rings_anyone_out() -> void:
 	print("puppet stage: a curtain's shove never carries a fighter off the stage, any animal, any Balance")
 	var off := 0
 	var tried := 0
-	var shoved := 0
+	var moved := 0
 	var worst := ""
+	var fastest := 0.0
 	for animal: String in Rules.ANIMALS:
 		for radius: float in [Rules.PUPPET_FLOOR[0], Rules.PUPPET_FLOOR[Rules.PUPPET_FLOOR.size() - 1]]:
 			for balance: float in [0.0, Rules.BALANCE_MAX]:
 				for end: float in [-1.0, 1.0]:
-					for side: float in [-1.0, 1.0]:
+					for spot: Array in [[-1.0, 0.15], [1.0, 0.15], [-1.0, 2.0], [1.0, 3.5], [-1.0, 6.0], [1.0, 9.0]]:
+						var side: float = spot[0]
+						var inset: float = spot[1]
+						var rain := inset > 5.0  # a rain puddle in the way, as Monsoon Trumpet's
 						var s := RoundSim.new()
 						s.setup([{"id": 1, "animal": animal}], ID)
 						s.arena_radius = radius
@@ -751,21 +755,37 @@ func test_puppet_stage_curtain_never_rings_anyone_out() -> void:
 						_ps(s).curtain_at = 1.0e9
 						var f := s.fighters[1] as Fighter
 						var z := 1.0 + side * 1.6
-						var x := end * (sqrt(radius * radius - z * z) - f.stat("radius") - 0.15)
+						var x := end * (sqrt(radius * radius - z * z) - f.stat("radius") - inset)
 						f.pos = Vector3(x, 0, z)
 						f.balance = balance
+						if rain:
+							s.hazard.puddles.append([x * 0.5, z, 4.0, 1.0e9])
 						_curtain(s, Vector2(0, 1), 1.0, -1.0)
-						var got := 0
-						for k in int(4.0 * Rules.TICK_RATE):
+						var top := 0.0
+						for k in int(5.0 * Rules.TICK_RATE):
 							s.step({})
-							got += _events(s, "curtain_shove").size()
+							top = maxf(top, Vector2(f.vel.x, f.vel.z).length())
 							f.balance = balance if k < int(Rules.PUPPET_CURTAIN_SWEEP * Rules.TICK_RATE) + 2 else f.balance
 						tried += 1
-						shoved += got
+						fastest = maxf(fastest, top)
+						if top > Rules.KNOCKBACK_END_SPEED:
+							moved += 1
 						if not f.is_in() or f.state == Fighter.State.KNOCKBACK:
 							off += 1
-							worst = "%s r%.0f bal %.0f end %+.0f side %+.0f" % [animal, radius, balance, end, side]
-	t.check(off == 0 and shoved == tried, "%d stands, %d shoved, %d carried off (%s)" % [tried, shoved, off, worst])
+							worst = "%s r%.0f bal %.0f end %+.0f side %+.0f inset %.1f" % [animal, radius, balance, end, side, inset]
+	t.check(off == 0, "%d stands, %d carried off (%s)" % [tried, off, worst])
+	t.check(moved > tried / 2 and fastest > 5.0, "the cap leaves real shoves: %d of %d moved, fastest %.1f m/s"
+		% [moved, tried, fastest])
+	# While the rim crumbles in, the cap keeps to where it is going.
+	var s2 := _stage([Vector3(0, 0, 0)])
+	var ear := EarBoss.new()
+	ear.pos = Vector3(0, 0, -30)
+	ear.floor_to = 13.0
+	s2.boss = ear
+	var g := s2.fighters[1] as Fighter
+	g.pos = Vector3(-12.0, 0, 1.0)
+	var near := _ps(s2)._safe_speed(s2, g, Vector2(-12.0, 1.0), Vector2(-1, 0))
+	t.check(near == 0.0, "no shove toward a rim that is crumbling past the fighter")
 	t.done()
 
 

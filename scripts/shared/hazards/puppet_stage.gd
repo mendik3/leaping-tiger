@@ -396,20 +396,24 @@ func _sweep_curtain(sim: RoundSim) -> void:
 		way = way.normalized() if way.length() > 0.001 else Vector2.ZERO
 		speed = minf(speed, _safe_speed(sim, f, p, way))
 		f.drain_balance(Rules.PUPPET_CURTAIN_DRAIN * (Rules.SIG_ARMOR_DRAIN_MULT if f.is_armored() else 1.0))
-		if speed >= Rules.KNOCKBACK_END_SPEED:
-			f.launch(Vector3(way.x * speed, speed * Rules.PUPPET_CURTAIN_LIFT, way.y * speed))
-		sim.events.append({"t": "curtain_shove", "id": id, "x": f.pos.x, "z": f.pos.z})
+		if speed >= Rules.KNOCKBACK_END_SPEED \
+				and f.launch(Vector3(way.x * speed, speed * Rules.PUPPET_CURTAIN_LIFT, way.y * speed)):
+			sim.events.append({"t": "curtain_shove", "id": id, "x": f.pos.x, "z": f.pos.z})
 
 
 ## The fastest shove along `way` from p after which fighter f still comes to a
 ## stop on the boards, PUPPET_CURTAIN_RIM_KEEP m plus its radius inside the
-## rim: the ground ahead along `way` (to that inner circle) must hold its hop
-## (lifted PUPPET_CURTAIN_LIFT of the speed) and its slide (its own knockback
-## friction, a puddle's too), with a tick of slack for each.
+## rim (the rim it is crumbling to, if it is): the ground ahead along `way`
+## (to that inner circle) must hold its hop (lifted PUPPET_CURTAIN_LIFT of the
+## speed) and its slide (its own knockback friction, a puddle's while there is
+## any rain puddle on the stage), with a tick of slack for each.
 func _safe_speed(sim: RoundSim, f: Fighter, p: Vector2, way: Vector2) -> float:
 	if way == Vector2.ZERO:
 		return 0.0
-	var keep := sim.arena_radius - Rules.PUPPET_CURTAIN_RIM_KEEP - f.stat("radius")
+	var rim := sim.arena_radius
+	if sim.boss != null and sim.boss.floor_to > 0.0:
+		rim = minf(rim, sim.boss.floor_to)  # the rim crumbling in: where it is going
+	var keep := rim - Rules.PUPPET_CURTAIN_RIM_KEEP - f.stat("radius")
 	var along := p.dot(way)
 	var under := along * along - (p.length_squared() - keep * keep)
 	if under <= 0.0:
@@ -418,8 +422,8 @@ func _safe_speed(sim: RoundSim, f: Fighter, p: Vector2, way: Vector2) -> float:
 	if room <= 0.0:
 		return 0.0
 	var friction := Rules.GROUND_FRICTION * f.mod("knockback_friction") * friction_mult(f.pos)
-	if slippery(f.pos):
-		friction *= Rules.PUDDLE_FRICTION_MULT
+	if not puddles.is_empty():
+		friction *= Rules.PUDDLE_FRICTION_MULT  # a rain puddle anywhere might lie on its way
 	friction = maxf(friction, 0.01)
 	# room = a v^2 + b v: the hop (2 lift v / g) and the slide (v^2 / 2 friction).
 	var a := 2.0 * Rules.PUPPET_CURTAIN_LIFT / Rules.GRAVITY + 0.5 / friction
