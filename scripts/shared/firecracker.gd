@@ -12,6 +12,15 @@ var lit := false
 var fuse := 0.0
 ## It has left the boards since it was lit, so landing bursts it.
 var flew := false
+## Once lit, where it will burst (on the boards, or in the air if its fuse
+## runs out first) and in how many seconds; land_in < 0: it will drop past
+## the rim unburst. PuppetStage.predict() works it out at the end of every
+## round_step from its flight so far, for the view's landing marker.
+var land := Vector3.ZERO
+var land_in := 0.0
+## Its velocity next tick as the prediction foresaw it: a lit bundle is only
+## predicted again once its flight differs (struck again, held, a puddle).
+var land_vel := Vector3.ZERO
 
 
 func _init() -> void:

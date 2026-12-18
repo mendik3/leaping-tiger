@@ -18,6 +18,12 @@ extends Hazard
 ##   strike) and goes in `bursts`, which RoundSim passes to the Boss
 ##   (Boss.notice_burst) to decide whether it flinches;
 ## - a bundle past the rim drops into the sky ("firecracker_fall").
+## Sweeping curtains: now and then (rarely before the Boss's Rage, often in
+## it) a red theatre curtain on an overhead rail sweeps across a lane of the
+## stage: the lane is marked ("curtain_warn"), then the curtain crosses it
+## toward the centre ("curtain_sweep") and shoves each grounded fighter it
+## reaches once ("curtain_shove"; a Shockwave, not a strike). Its own seeded
+## RNG (Rules.PUPPET_CURTAIN_*), so it never shifts the firecrackers.
 ## The Crumbling rim's radii are floor_for() (Rules.PUPPET_FLOOR), which the
 ## Boss's floor_for_health() returns.
 ##
@@ -38,15 +44,30 @@ var clock := 0.0
 var next_at := Rules.PUPPET_FC_FIRST
 var _spawned := 0
 var _rng := RandomNumberGenerator.new()
+## The sweeping curtain: when the next lane is marked (fight_time), seconds of
+## its mark left and of its sweep left (0: none), the lane's unit normal n,
+## its line's offset along n from the centre, and which way along n it
+## sweeps (+1 / -1). Fighters it has shoved this sweep, by id.
+var curtain_at := Rules.PUPPET_CURTAIN_FIRST
+var curtain_warn := 0.0
+var curtain_sweep := 0.0
+var curtain_n := Vector2(1, 0)
+var curtain_o := 0.0
+var curtain_dir := 1.0
+var curtain_shoved: Array[int] = []
+var _was_raging := false
+var _curtain_rng := RandomNumberGenerator.new()
 
 
 func _init() -> void:
-	_rng.seed = Rules.PUPPET_FC_SEED
+	seed_with(Rules.PUPPET_FC_SEED)
 
 
-## Seeds where and when bundles appear; MatchSim does it from the Match's seed.
+## Seeds where and when bundles and curtains appear; MatchSim does it from the
+## Match's seed.
 func seed_with(value: int) -> void:
 	_rng.seed = value
+	_curtain_rng.seed = value ^ Rules.PUPPET_CURTAIN_SEED_MIX
 
 
 ## The stage's floor radius for a Boss with this share of its health left
@@ -82,9 +103,16 @@ func round_step(sim: RoundSim) -> void:
 		_step_bundle(sim, i)
 	if clock >= next_at - 0.0001:
 		_spawn(sim)
+	_step_curtain(sim)
 	for b: Firecracker in bundles:
 		b.hit_this_tick = false
 		b.pinned = false
+		if b.lit:
+			if b.land_in != 0.0 and b.vel.is_equal_approx(b.land_vel):
+				b.land_in = b.land_in - Rules.DT if b.land_in > 0.0 else b.land_in  # flying as foreseen
+				b.land_vel = _next_vel(b)
+			else:
+				predict(b, sim.arena_radius)  # just lit, struck again, or nudged
 
 
 func _step_bundle(sim: RoundSim, i: int) -> void:
@@ -223,6 +251,51 @@ func _is_clear(sim: RoundSim, p: Vector2) -> bool:
 	return true
 
 
+## Its velocity after one more tick of flight, untouched (Firecracker.land_vel).
+func _next_vel(b: Firecracker) -> Vector3:
+	var c := Firecracker.new()
+	c.pos = b.pos
+	c.vel = b.vel
+	c.curve = b.curve
+	c.curve_time = b.curve_time
+	_fly(c)
+	return c.vel
+
+
+## Where a lit bundle will burst and when, if nothing strikes it again and it
+## misses the Boss: its flight run on, tick by tick, on a scratch copy, by the
+## very rules of _step_bundle (_fly, the fuse, landing, resting, the rim).
+## Sets b.land and b.land_in (< 0: it drops past the rim unburst).
+func predict(b: Firecracker, arena_radius: float) -> void:
+	var c := Firecracker.new()
+	c.pos = b.pos
+	c.vel = b.vel
+	c.curve = b.curve
+	c.curve_time = b.curve_time
+	c.flew = b.flew
+	c.fuse = b.fuse
+	c.state_time = b.state_time
+	var t := 0.0
+	for k in int(ceil(Rules.PUPPET_FC_FUSE / Rules.DT)) + 2:
+		c.fuse -= Rules.DT
+		c.state_time += Rules.DT
+		t += Rules.DT
+		_fly(c)
+		if k == 0:
+			b.land_vel = c.vel  # what its velocity will be next tick if nothing touches it
+		if c.pos.y <= 0.0 and Vector2(c.pos.x, c.pos.z).length() > arena_radius:
+			b.land = c.pos
+			b.land_in = -1.0
+			return
+		var slow := Vector2(c.vel.x, c.vel.z).length() < Rules.PUPPET_FC_STOP_SPEED
+		var landed := c.flew and c.pos.y <= 0.0
+		var resting := not c.flew and c.pos.y <= 0.0 and slow and c.state_time > Rules.PUPPET_FC_REST_AFTER
+		if landed or resting or c.fuse <= 0.0:
+			break
+	b.land = Vector3(c.pos.x, maxf(c.pos.y, 0.0), c.pos.z)
+	b.land_in = t
+
+
 ## The lit bundles: [Firecracker, ...] (for bots and the Boss's bots).
 func lit_bundles() -> Array[Firecracker]:
 	var out: Array[Firecracker] = []
@@ -232,15 +305,118 @@ func lit_bundles() -> Array[Firecracker]:
 	return out
 
 
+# --- Sweeping curtains --------------------------------------------------------
+
+func _step_curtain(sim: RoundSim) -> void:
+	if boss_raging and not _was_raging:
+		curtain_at = minf(curtain_at, clock + Rules.PUPPET_CURTAIN_RAGE_FIRST)  # the Rage: one soon
+	_was_raging = boss_raging
+	if curtain_sweep > 0.0:
+		_sweep_curtain(sim)
+		return
+	if curtain_warn > 0.0:
+		curtain_warn = maxf(0.0, curtain_warn - Rules.DT)
+		if curtain_warn <= 0.0:
+			curtain_sweep = Rules.PUPPET_CURTAIN_SWEEP
+			curtain_shoved.clear()
+			sim.events.append(_curtain_event("curtain_sweep", Rules.PUPPET_CURTAIN_SWEEP))
+		return
+	if clock >= curtain_at - 0.0001:
+		_mark_curtain(sim)
+
+
+## Marks the next lane: through a fighter the curtains' RNG picks, at an
+## angle it picks; the curtain will sweep toward the centre.
+func _mark_curtain(sim: RoundSim) -> void:
+	var standing: Array[Fighter] = []
+	for id: int in sim.fighters:
+		var f: Fighter = sim.fighters[id]
+		if f.is_in():
+			standing.append(f)
+	var pick := _curtain_rng.randf()
+	var ang := _curtain_rng.randf() * TAU
+	var side := 1.0 if _curtain_rng.randf() < 0.5 else -1.0
+	curtain_n = Vector2.from_angle(ang)
+	var omax := maxf(0.0, minf(Rules.PUPPET_CURTAIN_OFFSET_MAX,
+		sim.arena_radius - Rules.PUPPET_CURTAIN_HALF_WIDTH - Rules.PUPPET_CURTAIN_RIM_INSET))
+	curtain_o = 0.0
+	if not standing.is_empty():
+		var f := standing[mini(int(pick * standing.size()), standing.size() - 1)]
+		curtain_o = clampf(Vector2(f.pos.x, f.pos.z).dot(curtain_n), -omax, omax)
+	curtain_dir = -signf(curtain_o) if absf(curtain_o) > Rules.PUPPET_CURTAIN_MID else side
+	curtain_warn = Rules.PUPPET_CURTAIN_WARN
+	var every := Rules.PUPPET_CURTAIN_RAGE_EVERY if boss_raging else Rules.PUPPET_CURTAIN_EVERY
+	curtain_at = clock + Rules.PUPPET_CURTAIN_WARN + Rules.PUPPET_CURTAIN_SWEEP \
+		+ _curtain_rng.randf_range(every.x, every.y)
+	sim.events.append(_curtain_event("curtain_warn", Rules.PUPPET_CURTAIN_WARN))
+
+
+## The curtain's line now, as an offset along curtain_n: from the lane's
+## start edge (0 swept) to its far edge (all swept).
+func curtain_line() -> float:
+	var done := 1.0 - curtain_sweep / Rules.PUPPET_CURTAIN_SWEEP if curtain_sweep > 0.0 else 0.0
+	return curtain_o + curtain_dir * Rules.PUPPET_CURTAIN_HALF_WIDTH * (2.0 * done - 1.0)
+
+
+## Whether this spot (x, z) is in the curtain's lane (plus margin either side).
+func in_curtain_lane(p: Vector2, margin := 0.0) -> bool:
+	return absf(p.dot(curtain_n) - curtain_o) <= Rules.PUPPET_CURTAIN_HALF_WIDTH + margin
+
+
+func _sweep_curtain(sim: RoundSim) -> void:
+	var was := curtain_line()
+	curtain_sweep = maxf(0.0, curtain_sweep - Rules.DT)
+	var now := curtain_o + curtain_dir * Rules.PUPPET_CURTAIN_HALF_WIDTH if curtain_sweep <= 0.0 else curtain_line()
+	var lo := minf(was, now)
+	var hi := maxf(was, now)
+	var push := curtain_n * curtain_dir
+	for id: int in sim.fighters:
+		var f: Fighter = sim.fighters[id]
+		if curtain_shoved.has(id) or not f.is_in() or f.is_untouchable() or f.is_parrying() \
+				or f.state == Fighter.State.DODGE or f.pos.y > Rules.SHOCK_MAX_HEIGHT:
+			continue
+		var p := Vector2(f.pos.x, f.pos.z)
+		var r := f.stat("radius")
+		var off := p.dot(curtain_n)
+		if off < lo - r or off > hi + r or not in_curtain_lane(p, r):
+			continue
+		curtain_shoved.append(id)
+		var way := push
+		var radial := p.normalized() if p.length() > 0.01 else Vector2.ZERO
+		if way.dot(radial) > 0.0:
+			way -= radial * way.dot(radial)  # never outward: only along the rim
+		var speed := Rules.PUPPET_CURTAIN_SPEED * f.wobble(Rules.SHOCK_LOW_BALANCE_BONUS) \
+			* sim.twists.knock_mult() / f.stat("weight")
+		speed = minf(speed, Rules.KNOCKBACK_SPEED_MAX) * way.length()
+		way = way.normalized() if way.length() > 0.001 else Vector2.ZERO
+		f.drain_balance(Rules.PUPPET_CURTAIN_DRAIN * (Rules.SIG_ARMOR_DRAIN_MULT if f.is_armored() else 1.0))
+		f.launch(Vector3(way.x * speed, speed * Rules.PUPPET_CURTAIN_LIFT, way.y * speed))
+		sim.events.append({"t": "curtain_shove", "id": id, "x": f.pos.x, "z": f.pos.z})
+
+
+func _curtain_event(kind: String, secs: float) -> Dictionary:
+	return {"t": kind, "nx": curtain_n.x, "nz": curtain_n.y, "o": curtain_o, "d": curtain_dir,
+		"w": Rules.PUPPET_CURTAIN_HALF_WIDTH, "s": secs}
+
+
 # --- Bots ---------------------------------------------------------------------
 
-## Step away from a lit bundle that would catch this spot in its burst.
+## Step away from a lit bundle that would catch this spot in its burst, and
+## out of a marked or sweeping curtain's lane (to its nearer side).
 func bot_avoid(pos: Vector3) -> Vector2:
 	var away := Vector2.ZERO
+	var p := Vector2(pos.x, pos.z)
+	if (curtain_warn > 0.0 or curtain_sweep > 0.0) \
+			and in_curtain_lane(p, Rules.PUPPET_BOT_CURTAIN_MARGIN):
+		var off := p.dot(curtain_n) - curtain_o
+		var out := signf(off) if not is_zero_approx(off) else -curtain_dir
+		var reach := Rules.PUPPET_CURTAIN_HALF_WIDTH + Rules.PUPPET_BOT_CURTAIN_MARGIN
+		away += curtain_n * out * maxf(1.0 - absf(off) / reach, Rules.PUPPET_BOT_CURTAIN_MIN) * Rules.PUPPET_BOT_CURTAIN_AVOID
 	for b: Firecracker in bundles:
 		if not b.lit:
 			continue
-		var d := Vector2(pos.x - b.pos.x, pos.z - b.pos.z)
+		var at := b.pos  # (b.land would be smarter, but the Nian's bot balance is tuned to this)
+		var d := Vector2(pos.x - at.x, pos.z - at.z)
 		var dist := d.length()
 		var reach := Rules.PUPPET_BURST_RADIUS + Rules.PUPPET_BOT_AVOID_MARGIN
 		if dist < reach:
@@ -251,21 +427,34 @@ func bot_avoid(pos: Vector3) -> Vector2:
 
 # --- Sync ---------------------------------------------------------------------
 
-## [boss raging (0/1), then per bundle: id, x, y, z, lit (0/1), fuse left].
+const SYNC_HEAD := 7
+const SYNC_BUNDLE := 10
+
+## [boss raging (0/1), curtain mark left, sweep left, lane normal x, z, its
+## offset, sweep way (+1/-1), then per bundle: id, x, y, z, lit (0/1), fuse
+## left, where it will burst x, y, z, and in how many seconds (< 0: it falls)].
 func to_array() -> Array:
-	var out: Array = [1 if boss_raging else 0]
+	var out: Array = [1 if boss_raging else 0, curtain_warn, curtain_sweep, curtain_n.x, curtain_n.y,
+		curtain_o, curtain_dir]
 	for b: Firecracker in bundles:
-		out.append_array([b.id, b.pos.x, b.pos.y, b.pos.z, 1 if b.lit else 0, b.fuse])
+		out.append_array([b.id, b.pos.x, b.pos.y, b.pos.z, 1 if b.lit else 0, b.fuse,
+			b.land.x, b.land.y, b.land.z, b.land_in])
 	return out
 
 
 func apply_array(a: Array) -> void:
 	boss_raging = a.size() > 0 and int(a[0]) != 0
+	if a.size() >= SYNC_HEAD:
+		curtain_warn = float(a[1])
+		curtain_sweep = float(a[2])
+		curtain_n = Vector2(float(a[3]), float(a[4]))
+		curtain_o = float(a[5])
+		curtain_dir = float(a[6])
 	var keep: Dictionary = {}
 	for b: Firecracker in bundles:
 		keep[b.id] = b
 	bundles.clear()
-	for i in range(1, a.size() - 5, 6):
+	for i in range(SYNC_HEAD, a.size() - SYNC_BUNDLE + 1, SYNC_BUNDLE):
 		var id := int(a[i])
 		var b: Firecracker = keep.get(id, null)
 		if b == null:
@@ -274,4 +463,6 @@ func apply_array(a: Array) -> void:
 		b.pos = Vector3(float(a[i + 1]), float(a[i + 2]), float(a[i + 3]))
 		b.lit = int(a[i + 4]) != 0
 		b.fuse = float(a[i + 5])
+		b.land = Vector3(float(a[i + 6]), float(a[i + 7]), float(a[i + 8]))
+		b.land_in = float(a[i + 9])
 		bundles.append(b)

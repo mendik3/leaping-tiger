@@ -24,6 +24,22 @@ extends ArenaView
 ## ("firecracker_burst") flash, throw red paper and sparks, ring out on the
 ## boards to the burst's reach and shake the camera a little.
 ##
+## Readable firecrackers: a lit bundle's fuse burns down with a spark, and
+## where it will burst (PuppetStage.predict, synced as Firecracker.land and
+## land_in) shows as a dotted arc down to a ring on the boards the size of
+## its burst, with a glowing ring inside that tightens to the spot as its
+## time runs out.
+##
+## The Crumbling rim cracks in stages: on "boss_floor" the boards about to go
+## creak, shake and shed dust for its warning, then crack one after another
+## from the side nearest the Boss, throwing splinters, and tumble away into
+## the night.
+##
+## Sweeping curtains: a marked lane ("curtain_warn") shows as a pulsing strip
+## with chevrons pointing the way it will sweep, while a red velvet curtain
+## lowers from its gold rail at the lane's start edge; then it sweeps across
+## (PuppetStage.curtain_line) and rises away.
+##
 ## Modelled pieces load from assets/arenas/puppet_stage/ when present
 ## (stage.glb: the stage at full radius in metres, its rim sectors named
 ## rim_1_xx and rim_2_xx as the Drifting Junk's; screen.glb: the screen's
@@ -38,7 +54,6 @@ const WOOD: Array[Color] = [Color("9a6a3e"), Color("8c5f36"), Color("a5744a"), C
 const LACQUER := Color("8e1f1a")
 const GOLD := Color("d9a441")
 const PAPER := Color("ffe2a8")
-const DROP_TIME := 1.4
 const LANTERNS := 10
 const SPARKS := 26
 
@@ -68,6 +83,35 @@ var _spark_mat: StandardMaterial3D
 var _ring_mat: StandardMaterial3D
 var _bit_mats: Array[StandardMaterial3D] = []
 var _rng := RandomNumberGenerator.new()
+## The Crumbling rim's warning: per sector, when it cracks (view time; INF:
+## not due) and when its warning started.
+var _sector_crack_at := PackedFloat32Array()
+var _sector_warned_at := PackedFloat32Array()
+var _sector_spin: Array[Vector3] = []
+var _sector_out: Array[Vector3] = []  ## its outward push as it tumbles
+var _sector_basis: Array[Basis] = []  ## its own turn and scale at home
+var _last_r := 0.0
+var _quad_centre := Vector3.ZERO  ## what _quad() takes off each vertex (a sector's middle)
+var _dust_left := 0.0
+## Loose bits (dust, splinters): {"node", "vel", "spin", "left", "life", "grav", "grow"}.
+var _bits: Array[Dictionary] = []
+var _dust_mat: StandardMaterial3D
+var _splinter_mats: Array[StandardMaterial3D] = []
+var _mark_mat: StandardMaterial3D
+var _arc_mat: StandardMaterial3D
+var _count_mat: StandardMaterial3D
+var _dash_mesh: SphereMesh
+## The sweeping curtain: its root (lane strip, chevrons, rail, drape), the
+## drape's materials, its line as drawn, and how far it has risen after.
+var _curtain: Node3D
+var _curtain_lane: MeshInstance3D
+var _curtain_lane_mat: StandardMaterial3D
+var _curtain_chevrons: Array[MeshInstance3D] = []
+var _curtain_drape: Node3D
+var _curtain_rail: MeshInstance3D
+var _curtain_shown := 0.0
+var _curtain_drop := 0.0  ## 0 up out of sight .. 1 hanging on the boards
+var _curtain_was := false
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -99,6 +143,7 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_build_screen()
 	if ResourceLoader.exists(PIECES % "firecracker"):
 		_bundle_scene = load(PIECES % "firecracker") as PackedScene
+	_build_play_mats()
 
 
 # --- The stage ----------------------------------------------------------------
@@ -155,7 +200,9 @@ func _build_stage() -> void:
 			var a0 := TAU * float(k) / BOARD_SECTORS
 			var a1 := TAU * float(k + 1) / BOARD_SECTORS
 			var sector := MeshInstance3D.new()
-			sector.mesh = _sector_mesh(r0 + 0.02, r1, a0 + 0.004, a1 - 0.004, BOARD_THICK)
+			var mid := Vector3.RIGHT.rotated(Vector3.UP, -(a0 + a1) * 0.5) * (r0 + r1) * 0.5
+			sector.mesh = _sector_mesh(r0 + 0.02, r1, a0 + 0.004, a1 - 0.004, BOARD_THICK, mid)
+			sector.position = mid  # its own middle, so it tumbles about itself
 			sector.material_override = _mat(WOOD[(k + ring_i) % WOOD.size()].darkened(0.05 * ring_i), 0.15)
 			add_child(sector)
 			_add_sector(sector, r0)
@@ -179,6 +226,11 @@ func _add_sector(n: Node3D, inner: float) -> void:
 	_sector_inner.append(inner)
 	_sector_drop.append(-1.0)
 	_sector_home.append(n.position)
+	_sector_crack_at.append(INF)
+	_sector_warned_at.append(INF)
+	_sector_spin.append(Vector3.ZERO)
+	_sector_out.append(Vector3.ZERO)
+	_sector_basis.append(n.basis)
 
 
 ## stage.glb's rim sectors, rim_<ring>_<sector> (ring 1 or inner, 2 or outer): ring 1 from
@@ -199,7 +251,8 @@ func _find_rim(stage: Node3D) -> void:
 
 ## A flat annulus sector (top, bottom and its four sides) from radius r0 to
 ## r1 and angle a0 to a1, top at y = 0.
-func _sector_mesh(r0: float, r1: float, a0: float, a1: float, thick: float) -> ArrayMesh:
+func _sector_mesh(r0: float, r1: float, a0: float, a1: float, thick: float, centre := Vector3.ZERO) -> ArrayMesh:
+	_quad_centre = centre
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steps := 6
@@ -221,13 +274,14 @@ func _sector_mesh(r0: float, r1: float, a0: float, a1: float, thick: float) -> A
 			_quad(st, q0 + Vector3.UP * y0, q1 + Vector3.UP * y0, q1 + Vector3.UP * y1, q0 + Vector3.UP * y1)
 		else:
 			_quad(st, q1 + Vector3.UP * y0, q0 + Vector3.UP * y0, q0 + Vector3.UP * y1, q1 + Vector3.UP * y1)
+	_quad_centre = Vector3.ZERO
 	st.generate_normals()
 	return st.commit()
 
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	for v: Vector3 in [a, b, c, a, c, d]:
-		st.add_vertex(v)
+		st.add_vertex(v - _quad_centre)
 
 
 func _build_gold_line() -> void:
@@ -485,11 +539,13 @@ func _sync_bundles(stage: PuppetStage, delta: float) -> void:
 		spark.visible = b.lit
 		if b.lit:
 			spark.scale = Vector3.ONE * (0.7 + 0.5 * absf(sin(_time * 37.0)))
+		_fuse_marks(b, d, shown, delta)
 	for id: int in _bundles.keys():
 		if seen.has(id):
 			continue
 		var d: Dictionary = _bundles[id]
 		_bundles.erase(id)
+		_free_marks(d)
 		var node := d["node"] as Node3D
 		if Vector2(node.position.x, node.position.z).length() > _r_now - 0.3:
 			_falling.append({"node": node, "vel": Vector3(node.position.x, 0.0, node.position.z).normalized() * 2.0,
@@ -579,25 +635,7 @@ func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta:
 		_gold_line.scale = Vector3(arena_radius, 0.5, arena_radius)
 	if _apron != null:
 		_apron.scale = Vector3(arena_radius, 1.0, arena_radius)
-	for i in _sectors.size():
-		var s := _sectors[i]
-		var stands := arena_radius > _sector_inner[i] + 0.01
-		if stands:
-			if _sector_drop[i] >= 0.0:  # a new Round: back in place
-				_sector_drop[i] = -1.0
-				s.position = _sector_home[i]
-				s.rotation = Vector3.ZERO
-			s.visible = true
-			continue
-		if _sector_drop[i] < 0.0:
-			_sector_drop[i] = 0.0
-		if _sector_drop[i] > DROP_TIME:
-			s.visible = false
-			continue
-		_sector_drop[i] += delta
-		var t := _sector_drop[i]
-		s.position = _sector_home[i] + Vector3.DOWN * 7.0 * t * t
-		s.rotation = Vector3(t * 0.6 * sin(float(i)), 0.0, t * 0.6 * cos(float(i)))
+	_step_rim(arena_radius, delta)
 	# The lamp behind the paper flickers like a flame.
 	var flicker := 1.0 + 0.06 * sin(_time * 7.3) + 0.04 * sin(_time * 13.1 + 1.0)
 	_paper_mat.emission_energy_multiplier = 1.1 * flicker
@@ -605,6 +643,7 @@ func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta:
 	var stage := hazard as PuppetStage
 	if stage != null:
 		_sync_bundles(stage, delta)
+		_sync_curtain(stage, arena_radius, delta)
 	for i in range(_falling.size() - 1, -1, -1):
 		var f: Dictionary = _falling[i]
 		var n := f["node"] as Node3D
@@ -618,6 +657,7 @@ func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta:
 			n.queue_free()
 			_falling.remove_at(i)
 	_step_bursts(delta)
+	_step_bits(delta)
 
 
 func on_event(ev: Dictionary) -> void:
@@ -629,6 +669,473 @@ func on_event(ev: Dictionary) -> void:
 			_shake_camera(0.28)
 		"firecracker_hit":
 			_play("firecracker_light")
+		"boss_floor":
+			_rim_warn(float(ev["r"]), float(ev.get("from", _r_now)), float(ev.get("w", Rules.BOSS_FLOOR_WARN)),
+				Vector2(float(ev.get("x", 0.0)), float(ev.get("z", 0.0))))
+		"curtain_warn":
+			_play("curtain_warn")
+		"curtain_sweep":
+			_play("curtain_sweep")
+			_shake_camera(0.12)
+		"curtain_shove":
+			_dust_puff(Vector3(float(ev["x"]), 0.1, float(ev["z"])), 6, 0.7)
+
+
+# --- Readable firecrackers, the crumbling rim, the curtain: shared bits --------
+
+func _build_play_mats() -> void:
+	_dust_mat = StandardMaterial3D.new()
+	_dust_mat.albedo_color = Color(0.72, 0.6, 0.46, 0.55)
+	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_splinter_mats = [_mat(WOOD[0], 0.15), _mat(WOOD[2].lightened(0.15), 0.15), _mat(Color("5a3a22"), 0.1)]
+	_mark_mat = _glow(Color("ff6a2a"), 1.6)
+	_mark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mark_mat.albedo_color.a = 0.55
+	_mark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_count_mat = _glow(Color("ffd45a"), 3.0)
+	_count_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_count_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_arc_mat = _glow(Color("ffe08a"), 2.5)
+	_arc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_dash_mesh = SphereMesh.new()
+	_dash_mesh.radius = 0.09
+	_dash_mesh.height = 0.18
+	_dash_mesh.radial_segments = 6
+	_dash_mesh.rings = 3
+
+
+## A flat ring on the boards, radius 1 (scale it), for the landing marks.
+func _flat_ring(thick: float, mat: StandardMaterial3D) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.0 - thick
+	tm.outer_radius = 1.0
+	tm.rings = 48
+	tm.ring_segments = 6
+	tm.material = mat
+	ring.mesh = tm
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ring
+
+
+## A loose bit flying off: dust grows and fades, splinters fall and spin.
+func _add_bit(mesh: Mesh, mat: StandardMaterial3D, at: Vector3, vel: Vector3, life: float, grav: float,
+		grow: float) -> void:
+	var n := MeshInstance3D.new()
+	n.mesh = mesh
+	n.material_override = mat
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.position = at
+	add_child(n)
+	_bits.append({"node": n, "vel": vel, "left": life, "life": life, "grav": grav, "grow": grow,
+		"spin": Vector3(_rng.randf_range(-9, 9), _rng.randf_range(-9, 9), _rng.randf_range(-9, 9))})
+
+
+func _step_bits(delta: float) -> void:
+	for i in range(_bits.size() - 1, -1, -1):
+		var b: Dictionary = _bits[i]
+		var n := b["node"] as Node3D
+		b["left"] = float(b["left"]) - delta
+		if float(b["left"]) <= 0.0:
+			n.queue_free()
+			_bits.remove_at(i)
+			continue
+		var v: Vector3 = b["vel"]
+		v.y -= float(b["grav"]) * delta
+		v *= 1.0 - 1.2 * delta
+		b["vel"] = v
+		n.position += v * delta
+		var k := float(b["left"]) / float(b["life"])  # 1 .. 0
+		if float(b["grow"]) > 0.0:
+			n.scale = Vector3.ONE * (1.0 + float(b["grow"]) * (1.0 - k)) * clampf(k * 3.0, 0.0, 1.0)
+		else:
+			n.rotation += (b["spin"] as Vector3) * delta
+			n.scale = Vector3.ONE * clampf(k * 4.0, 0.0, 1.0)
+
+
+func _dust_puff(at: Vector3, count: int, size: float) -> void:
+	var m := SphereMesh.new()
+	m.radius = 0.35 * size
+	m.height = 0.7 * size
+	m.radial_segments = 8
+	m.rings = 4
+	for k in count:
+		var dir := Vector3(_rng.randf_range(-1, 1), 0.0, _rng.randf_range(-1, 1)).normalized()
+		_add_bit(m, _dust_mat, at + dir * _rng.randf_range(0.0, 0.6 * size),
+			dir * _rng.randf_range(0.4, 1.6) + Vector3.UP * _rng.randf_range(0.5, 1.8),
+			_rng.randf_range(0.7, 1.3), -0.6, 1.8)
+
+
+# --- Readable firecrackers ----------------------------------------------------
+
+## A lit bundle's fuse burns down; where it will burst shows as a dotted arc
+## down to a ring the size of its burst, with a ring inside tightening to the
+## spot as its time runs out.
+func _fuse_marks(b: Firecracker, d: Dictionary, shown: Vector3, delta: float) -> void:
+	var spark := d["spark"] as Node3D
+	var r := Rules.PUPPET_FC_RADIUS
+	if b.lit:
+		var burning := clampf(b.fuse / Rules.PUPPET_FC_FUSE, 0.0, 1.0)
+		spark.position.y = lerpf(r * 1.55, r * 2.3, burning)  # the spark runs down the fuse
+	if not b.lit or b.land_in < 0.0:
+		_free_marks(d)
+		return
+	if not d.has("mark"):
+		_make_marks(d)
+	# Seconds left: the synced one, counted down smoothly between ticks.
+	var left := float(d.get("left", b.land_in))
+	left = b.land_in if absf(left - b.land_in) > 0.15 else maxf(0.0, lerpf(left - delta, b.land_in, 0.2))
+	d["left"] = left
+	var mark := d["mark"] as Node3D
+	mark.position = Vector3(b.land.x, 0.04, b.land.z)
+	var hurry := 1.0 - clampf(left / Rules.PUPPET_FC_FUSE, 0.0, 1.0)
+	var count := d["count"] as Node3D
+	var shrink := clampf(left / maxf(float(d.get("from", left)), 0.01), 0.0, 1.0)
+	if not d.has("from") or left > float(d["from"]):
+		d["from"] = maxf(left, 0.3)
+	count.scale = Vector3.ONE * maxf(Rules.PUPPET_BURST_RADIUS * shrink, 0.15)
+	var beat := 0.5 + 0.5 * sin(_time * lerpf(8.0, 30.0, hurry))
+	(d["count_mat"] as StandardMaterial3D).albedo_color.a = lerpf(0.5, 1.0, beat * hurry + (1.0 - hurry) * 0.5)
+	(d["edge"] as Node3D).scale = Vector3.ONE * Rules.PUPPET_BURST_RADIUS * (1.0 + 0.03 * beat)
+	# The dotted arc: the flight's own parabola from here down to the spot.
+	var dashes: Array = d["dashes"]
+	var y0 := shown.y
+	var ly := b.land.y
+	var t_all := maxf(left, 0.05)
+	var vy := (ly - y0 + 0.5 * Rules.GRAVITY * t_all * t_all) / t_all
+	var from := Vector2(shown.x, shown.z)
+	var to := Vector2(b.land.x, b.land.z)
+	var slide := fmod(_time * 2.0, 1.0)  # the dashes creep along the path
+	for k in dashes.size():
+		var u := (float(k) + slide) / float(dashes.size())
+		var t := u * t_all
+		var p := from.lerp(to, u)
+		var dash := dashes[k] as Node3D
+		dash.position = Vector3(p.x, maxf(y0 + vy * t - 0.5 * Rules.GRAVITY * t * t, 0.05) + 0.15, p.y)
+		dash.visible = from.distance_to(to) > 0.6 or y0 > 0.5
+
+
+func _make_marks(d: Dictionary) -> void:
+	var mark := Node3D.new()
+	add_child(mark)
+	var edge := _flat_ring(0.06, _mark_mat)
+	edge.scale = Vector3.ONE * Rules.PUPPET_BURST_RADIUS
+	mark.add_child(edge)
+	var cm := _count_mat.duplicate() as StandardMaterial3D
+	var count := _flat_ring(0.12, cm)
+	count.position.y = 0.02
+	mark.add_child(count)
+	var dot := MeshInstance3D.new()
+	var dm := CylinderMesh.new()
+	dm.top_radius = 0.28
+	dm.bottom_radius = 0.28
+	dm.height = 0.02
+	dm.material = _mark_mat
+	dot.mesh = dm
+	mark.add_child(dot)
+	var dashes: Array = []
+	for k in 14:
+		var dash := MeshInstance3D.new()
+		dash.mesh = _dash_mesh
+		dash.material_override = _arc_mat
+		dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(dash)
+		dashes.append(dash)
+	d["mark"] = mark
+	d["edge"] = edge
+	d["count"] = count
+	d["count_mat"] = cm
+	d["dashes"] = dashes
+
+
+func _free_marks(d: Dictionary) -> void:
+	if not d.has("mark"):
+		return
+	(d["mark"] as Node3D).queue_free()
+	for dash: Node3D in d["dashes"]:
+		dash.queue_free()
+	for k: String in ["mark", "edge", "count", "count_mat", "dashes", "left", "from"]:
+		d.erase(k)
+
+
+# --- The Crumbling rim --------------------------------------------------------
+
+const RIM_FALL_TIME := 2.6
+
+## "boss_floor": the boards from r out to from are going. They creak and
+## shake for its warning w, then crack one after another, from the side
+## nearest the Boss round both ways, as the rim crumbles in.
+func _rim_warn(r: float, from: float, w: float, boss: Vector2) -> void:
+	var shrink := maxf(from - r, 0.0) / Rules.BOSS_FLOOR_SHRINK_SPEED
+	var toward := boss.angle() if boss.length() > 0.5 else PI * 0.5
+	_play("stage_creak")
+	for i in _sectors.size():
+		if _sector_inner[i] < r - 0.01 or _sector_inner[i] >= from - 0.01 or _sector_drop[i] >= 0.0:
+			continue
+		var c := _sector_centre(i)
+		var apart := absf(wrapf(Vector2(c.x, c.z).angle() - toward, -PI, PI)) / PI  # 0 nearest .. 1 across
+		_sector_warned_at[i] = _time
+		_sector_crack_at[i] = _time + w + shrink * (0.15 + 0.85 * apart)
+
+
+func _sector_centre(i: int) -> Vector3:
+	var s := _sectors[i]
+	return to_local(s.global_position) if s.is_inside_tree() else s.position
+
+
+func _step_rim(arena_radius: float, delta: float) -> void:
+	var grew := arena_radius > _last_r + 0.5  # a new Round: the whole stage again
+	_last_r = arena_radius
+	var shaking := false
+	for i in _sectors.size():
+		var s := _sectors[i]
+		if grew or (arena_radius > _sector_inner[i] + 0.01 and _sector_drop[i] < 0.0 and _sector_crack_at[i] == INF):
+			if grew or _sector_drop[i] >= 0.0:
+				_sector_drop[i] = -1.0
+				_sector_crack_at[i] = INF
+				_sector_warned_at[i] = INF
+			s.transform = Transform3D(_sector_basis[i], _sector_home[i])
+			s.visible = true
+			continue
+		if _sector_drop[i] < 0.0:
+			var due := _time >= _sector_crack_at[i] or arena_radius <= _sector_inner[i] + 0.01
+			if not due:
+				# Warned: it creaks and shakes, harder as its moment nears.
+				var k := clampf((_time - _sector_warned_at[i]) / maxf(_sector_crack_at[i] - _sector_warned_at[i], 0.1), 0.0, 1.0)
+				var amp := 0.02 + 0.07 * k * k
+				var wobble := Basis.from_euler(Vector3(sin(_time * 31.0 + i), 0.0, cos(_time * 37.0 + i)) * amp * 0.5)
+				s.transform = Transform3D(wobble * _sector_basis[i], _sector_home[i]
+					+ Vector3(sin(_time * 53.0 + i), sin(_time * 71.0 + i * 2.0) * 0.6, cos(_time * 47.0 + i)) * amp)
+				shaking = true
+				continue
+			_crack(i)
+		if _sector_drop[i] > RIM_FALL_TIME:
+			s.visible = false
+			continue
+		_sector_drop[i] += delta
+		var t := _sector_drop[i]
+		# It tips over its outer edge, then drops away spinning into the night.
+		var tip := minf(t / 0.35, 1.0)
+		var out := _sector_out[i]
+		var hinge := Vector3.UP.cross(out).normalized() if out.length() > 0.01 else Vector3.RIGHT
+		var turn := Basis.from_euler(_sector_spin[i] * maxf(t - 0.15, 0.0)) * Basis(hinge, 0.5 * tip)
+		var fade := maxf(clampf((RIM_FALL_TIME - t) / 0.6, 0.0, 1.0), 0.01)
+		s.transform = Transform3D(turn * _sector_basis[i].scaled(Vector3.ONE * fade),
+			_sector_home[i] + out * t * 1.6 + Vector3.DOWN * (0.3 * tip + 9.0 * maxf(t - 0.2, 0.0) ** 2))
+	if shaking:
+		_dust_left -= delta
+		if _dust_left <= 0.0:
+			_dust_left = 0.12
+			_rim_dust()
+
+
+## A little dust from under one of the shaking boards.
+func _rim_dust() -> void:
+	var shaking: Array[int] = []
+	for i in _sectors.size():
+		if _sector_drop[i] < 0.0 and _sector_crack_at[i] != INF:
+			shaking.append(i)
+	if shaking.is_empty():
+		return
+	var i := shaking[_rng.randi() % shaking.size()]
+	var c := _sector_centre(i)
+	_dust_puff(Vector3(c.x, -0.15, c.z), 2, 0.6)
+	if _rng.randf() < 0.25:
+		_play("stage_creak", -6.0, _rng.randf_range(0.85, 1.15))
+
+
+## A board cracks: splinters and dust fly, and it starts to tumble away.
+func _crack(i: int) -> void:
+	_sector_drop[i] = 0.0
+	_sector_crack_at[i] = INF
+	var c := _sector_centre(i)
+	var out := Vector3(c.x, 0.0, c.z).normalized()
+	_sector_out[i] = out
+	_sector_spin[i] = Vector3(_rng.randf_range(-2.5, 2.5), _rng.randf_range(-1.0, 1.0), _rng.randf_range(-2.5, 2.5))
+	_play("stage_crack", 0.0, _rng.randf_range(0.9, 1.1))
+	_shake_camera(0.1)
+	var splinter := BoxMesh.new()
+	splinter.size = Vector3(0.08, 0.06, 0.55)
+	for k in 10:
+		var dir := (out * _rng.randf_range(0.3, 1.0) + Vector3(_rng.randf_range(-0.8, 0.8), 0.0, _rng.randf_range(-0.8, 0.8))).normalized()
+		_add_bit(splinter, _splinter_mats[k % _splinter_mats.size()],
+			c + Vector3(_rng.randf_range(-0.6, 0.6), 0.1, _rng.randf_range(-0.6, 0.6)),
+			dir * _rng.randf_range(2.0, 5.0) + Vector3.UP * _rng.randf_range(2.5, 6.0), _rng.randf_range(0.9, 1.5), 16.0, 0.0)
+	_dust_puff(Vector3(c.x, 0.0, c.z), 5, 1.0)
+
+
+# --- Sweeping curtains --------------------------------------------------------
+
+const CURTAIN_HIGH := 2.6  ## the drape's height (low enough not to hide fighters for long)
+const CURTAIN_RAIL := 3.4  ## the rail above the boards
+const CURTAIN_FOLDS := 18
+
+func _build_curtain() -> void:
+	_curtain = Node3D.new()
+	_curtain.name = "Curtain"
+	add_child(_curtain)
+	_curtain_lane_mat = StandardMaterial3D.new()
+	_curtain_lane_mat.albedo_color = Color(0.75, 0.08, 0.06, 0.3)
+	_curtain_lane_mat.emission_enabled = true
+	_curtain_lane_mat.emission = Color("ff3a20")
+	_curtain_lane_mat.emission_energy_multiplier = 0.6
+	_curtain_lane_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_curtain_lane_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_curtain_lane_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_curtain_lane = MeshInstance3D.new()
+	_curtain_lane.mesh = ImmediateMesh.new()
+	_curtain_lane.material_override = _curtain_lane_mat
+	_curtain_lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_curtain.add_child(_curtain_lane)
+	# Gold chevrons down the lane, pointing the way it will sweep.
+	var chev := PrismMesh.new()
+	chev.size = Vector3(1.1, 0.7, 0.02)
+	chev.material = _count_mat
+	for k in 5:
+		var c := MeshInstance3D.new()
+		c.mesh = chev
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_curtain.add_child(c)
+		_curtain_chevrons.append(c)
+	# The rail and the drape hang from it (local x along the lane).
+	_curtain_rail = MeshInstance3D.new()
+	var rm := CylinderMesh.new()
+	rm.top_radius = 0.09
+	rm.bottom_radius = 0.09
+	rm.height = 1.0
+	rm.radial_segments = 8
+	rm.material = _gold_mat
+	_curtain_rail.mesh = rm
+	_curtain_rail.rotation.z = PI * 0.5
+	_curtain_rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_curtain.add_child(_curtain_rail)
+	_curtain_drape = Node3D.new()
+	_curtain.add_child(_curtain_drape)
+	var velvet := _mat(Color("a3121a"), 0.35)
+	var velvet_dark := _mat(Color("6e0b12"), 0.3)
+	var fold := CylinderMesh.new()
+	fold.top_radius = 0.5
+	fold.bottom_radius = 0.56
+	fold.height = CURTAIN_HIGH
+	fold.radial_segments = 10
+	for k in CURTAIN_FOLDS:
+		var f := MeshInstance3D.new()
+		f.mesh = fold
+		f.material_override = velvet if k % 2 == 0 else velvet_dark
+		f.scale = Vector3(1.15 / CURTAIN_FOLDS, 1.0, 0.6)
+		f.position = Vector3((float(k) + 0.5) / CURTAIN_FOLDS - 0.5, CURTAIN_HIGH * 0.5, 0.0)
+		_curtain_drape.add_child(f)
+	var fringe := MeshInstance3D.new()
+	var fm := BoxMesh.new()
+	fm.size = Vector3(1.0, 0.16, 0.42)
+	fm.material = _gold_mat
+	fringe.mesh = fm
+	fringe.position.y = 0.1
+	_curtain_drape.add_child(fringe)
+	# A gold-trimmed valance along the top: what reads from the camera above.
+	var valance := MeshInstance3D.new()
+	var vm := BoxMesh.new()
+	vm.size = Vector3(1.0, 0.45, 0.9)
+	vm.material = _mat(Color("7a0d14"), 0.4)
+	valance.mesh = vm
+	valance.position.y = CURTAIN_HIGH + 0.15
+	_curtain_drape.add_child(valance)
+	var trim := MeshInstance3D.new()
+	var trm := BoxMesh.new()
+	trm.size = Vector3(1.0, 0.08, 0.5)
+	trm.material = _gold_mat
+	trim.mesh = trm
+	trim.position.y = CURTAIN_HIGH + 0.4
+	_curtain_drape.add_child(trim)
+	_curtain.visible = false
+
+
+## The lane's strip on the boards, cut to the stage's circle, in the
+## curtain's frame (x along the lane, z = -offset along its normal).
+func _lane_mesh(im: ImmediateMesh, o: float, w: float, radius: float) -> void:
+	im.clear_surfaces()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 32
+	for k in steps:
+		var xs: Array[float] = [lerpf(-radius, radius, float(k) / steps), lerpf(-radius, radius, float(k + 1) / steps)]
+		var lo: Array[float] = []
+		var hi: Array[float] = []
+		for x: float in xs:
+			var h := sqrt(maxf(radius * radius - x * x, 0.0))
+			lo.append(maxf(o - w, -h))
+			hi.append(minf(o + w, h))
+		if lo[0] >= hi[0] and lo[1] >= hi[1]:
+			continue
+		var a := Vector3(xs[0], 0.03, -lo[0])
+		var b := Vector3(xs[0], 0.03, -maxf(hi[0], lo[0]))
+		var c := Vector3(xs[1], 0.03, -maxf(hi[1], lo[1]))
+		var d := Vector3(xs[1], 0.03, -lo[1])
+		for v: Vector3 in [a, c, b, a, d, c]:
+			im.surface_add_vertex(v)
+	im.surface_end()
+
+
+## The curtain from the synced stage: its lane marked while warned, the drape
+## lowering at the start edge, then sweeping across to the far edge, then
+## rising away.
+func _sync_curtain(stage: PuppetStage, arena_radius: float, delta: float) -> void:
+	var on := stage.curtain_warn > 0.0 or stage.curtain_sweep > 0.0
+	if not on and not _curtain_was and (_curtain == null or not _curtain.visible):
+		return
+	if _curtain == null:
+		_build_curtain()
+	var n := stage.curtain_n
+	var along := Vector2(-n.y, n.x)
+	var w := Rules.PUPPET_CURTAIN_HALF_WIDTH
+	if on and not _curtain_was:
+		_curtain_shown = stage.curtain_o - stage.curtain_dir * w
+		_curtain_drop = 0.0
+	_curtain_was = on
+	_curtain.visible = true
+	# The drape: down during the mark, across in the sweep, up after.
+	var target := stage.curtain_line() if stage.curtain_sweep > 0.0 else (
+		stage.curtain_o - stage.curtain_dir * w if on else stage.curtain_o + stage.curtain_dir * w)
+	_curtain_shown = lerpf(_curtain_shown, target, 1.0 - exp(-30.0 * delta))
+	if on:
+		_curtain_drop = minf(1.0, _curtain_drop + delta / (Rules.PUPPET_CURTAIN_WARN * 0.7))
+	else:
+		_curtain_drop = maxf(0.0, _curtain_drop - delta / 0.6)
+		if _curtain_drop <= 0.0:
+			_curtain.visible = false
+			return
+	var yaw := -along.angle()  # local +x along the lane
+	_curtain.rotation = Vector3(0.0, yaw, 0.0)
+	_curtain.position = Vector3.ZERO
+	# Positions below are in the curtain's frame: x along the lane, z = -offset along n.
+	var half_at := func(off: float) -> float: return sqrt(maxf(arena_radius * arena_radius - off * off, 1.0))
+	var lane_half: float = half_at.call(absf(stage.curtain_o) + w * 0.5)
+	_curtain_lane.visible = stage.curtain_warn > 0.0 or stage.curtain_sweep > 0.0
+	if _curtain_lane.visible:
+		_lane_mesh(_curtain_lane.mesh as ImmediateMesh, stage.curtain_o, w, arena_radius)
+	var beat := 0.5 + 0.5 * sin(_time * 14.0)
+	_curtain_lane_mat.albedo_color.a = 0.18 + 0.2 * beat if stage.curtain_warn > 0.0 else 0.12
+	for k in _curtain_chevrons.size():
+		var c := _curtain_chevrons[k]
+		c.visible = stage.curtain_warn > 0.0
+		var x := lerpf(-lane_half * 0.7, lane_half * 0.7, float(k) / maxf(_curtain_chevrons.size() - 1, 1))
+		var creep := fmod(_time * 1.5 + float(k) * 0.3, 1.0) - 0.5
+		c.position = Vector3(x, 0.06, -(stage.curtain_o + stage.curtain_dir * w * creep))
+		# Flat on the boards, its tip pointing along n * dir.
+		c.rotation = Vector3(-PI * 0.5, 0.0, PI if stage.curtain_dir < 0.0 else 0.0)
+	var drape_half: float = half_at.call(absf(_curtain_shown)) - 0.3
+	var hang := CURTAIN_RAIL + 6.0 * (1.0 - _curtain_drop) * (1.0 - _curtain_drop)
+	_curtain_rail.position = Vector3(0.0, hang, -_curtain_shown)
+	_curtain_rail.scale = Vector3(1.0, drape_half * 2.0 + 0.6, 1.0)
+	_curtain_drape.position = Vector3(0.0, hang - CURTAIN_RAIL + 0.05, -_curtain_shown)
+	_curtain_drape.scale = Vector3(drape_half * 2.0, 1.0, 1.0)
+	# The velvet ripples as it moves.
+	var moving := stage.curtain_sweep > 0.0
+	var k2 := 0
+	for f: Node3D in _curtain_drape.get_children():
+		if f is MeshInstance3D and (f as MeshInstance3D).mesh is CylinderMesh:
+			f.rotation.z = sin(_time * (9.0 if moving else 2.0) + k2 * 0.9) * (0.12 if moving else 0.03) * -stage.curtain_dir
+			k2 += 1
 
 
 func _piece(id: String) -> Node3D:
