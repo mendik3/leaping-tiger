@@ -5145,9 +5145,9 @@ def dragon_intro(rng: np.random.Generator) -> np.ndarray:
     roar = _roar(rng, 2.0, [(0.0, pitch("D2")), (0.45, pitch("D3")), (1.2, pitch("A2")), (2.0, pitch("D2"))], 24.0, rasp=0.9)
     place(out, roar, 0.6, 1.0)
     place(out, _end_fade(_norm(gong(pitch("D2") * 2, 2.3)), 0.3), 0.62, 0.4)
-    for at, note, gain in ((2.3, "D7", 0.5), (2.42, "A6", 0.4), (2.54, "D7", 0.55)):
+    for at, note, gain in ((2.1, "D7", 0.5), (2.22, "A6", 0.4), (2.34, "D7", 0.55)):
         place(out, _pearl(pitch(note), 0.45, 0.12), at, gain)
-    place(out, _glass_chime(pitch("D6"), 0.45, 0.15), 2.3, 0.3)
+    place(out, _glass_chime(pitch("D6"), 0.45, 0.15), 2.1, 0.3)
     return reverb(out, rng, 1.1, 0.28, wet=0.22, brightness=6500)
 
 
@@ -5179,7 +5179,7 @@ def dragon_pearl_rejected(rng: np.random.Generator) -> np.ndarray:
     """The Pearl goes into the wrong Pearl hole and pops back out: a hollow
     'plok' in (D5 to A4), then a cartoon 'ptoo!' spit (a pop of air and a
     quick blip up), a springy 'boing' sagging A5 to D5 as it flies back out
-    and a sour pearl ping on C6. Funny: a raspberry, not a fail buzzer."""
+    and a cheeky pearl ping on C6. Funny: a raspberry, not a fail buzzer."""
     out = silence(0.6)
     place(out, _norm(click(rng, 0.004, 2500.0, 10000.0)), 0.0, 0.35)
     place(out, _hollow_knock(pitch("D5"), pitch("A4"), 0.12, 0.04), 0.0, 0.7)
@@ -5220,7 +5220,7 @@ DRAGON_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], flo
     "dragon_dash_windup": (dragon_dash_windup, 0.05),
     "dragon_dash": (dragon_dash, 0.08),
     "dragon_rage": (dragon_rage, 0.3),
-    "dragon_intro": (dragon_intro, 0.4),
+    "dragon_intro": (dragon_intro, 0.25),
     "dragon_pearl_sunk": (dragon_pearl_sunk, 0.15),
     "dragon_pearl_rejected": (dragon_pearl_rejected, 0.1),
 }
