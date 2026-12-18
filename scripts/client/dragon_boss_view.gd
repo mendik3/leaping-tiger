@@ -128,6 +128,290 @@ const BOLT_BACK_COL := Color(0.0, 0.55, 0.4)
 ## Segment radii of the code dragon, head end to tail tip.
 const SEG_R0 := 0.85
 const SEG_R1 := 0.3
+# --- Her entrance ------------------------------------------------------------------
+
+## Cloud bursting where she breaks up through the sea and past the floor's
+## height, cloud streaming off her as she climbs, and her roar's shock wave.
+func _intro_fx(e: float, head: Vector3, pts: Array[Vector3]) -> void:
+	var c := _moves.rise_at
+	var inward := Vector3(_moves.rise_in.x, 0.0, _moves.rise_in.y)
+	if _intro_puffed == 0 and e >= MOVES.INTRO_RISE + 0.1:
+		# Breaking up through the sea of cloud below: a swirl of cloud flung up.
+		_intro_puffed = 1
+		var sea := Vector3(c.x, -22.0, c.z)
+		_fx.shock(sea, 1.0, 9.0, 0.8, 0.7, Color(DUST_COL, 0.8))
+		for _q in 24:
+			var v := Vector3(_puff_rng.randf_range(-5, 5), _puff_rng.randf_range(8, 18), _puff_rng.randf_range(-5, 5))
+			_fx.puff(sea + Vector3(0, 2, 0), v, _puff_rng.randf_range(1.4, 2.4), 1.4, Color(0.95, 0.94, 1.0, 0.9), 1.6)
+	if _intro_puffed == 1 and head.y > -1.0:
+		# Past the floor's height, by the rim: a ring of cloud and spray.
+		_intro_puffed = 2
+		_fx.shock(Vector3(c.x, 0.1, c.z), 0.8, 6.0, 0.6, 0.35, Color(DUST_COL, 0.85))
+		for _q in 18:
+			var v := Vector3(_puff_rng.randf_range(-4, 4), _puff_rng.randf_range(3, 9), _puff_rng.randf_range(-4, 4))
+			_fx.puff(Vector3(c.x, 0.0, c.z), v, _puff_rng.randf_range(0.9, 1.6), 1.1, Color(0.97, 0.97, 1.0, 0.9), 2.2)
+		_fx.spark_burst(Vector3(c.x, 1.0, c.z), 16, 9.0, SPARK_GOLD, 0.4, 0.6, 0.9)
+	if _intro_puffed == 2 and e >= MOVES.INTRO_ROAR + 0.05:
+		# The roar: a shock wave from her jaws over the floor, a shake, gold sparks.
+		_intro_puffed = 3
+		_shake = maxf(_shake, 0.35)
+		var mouth := head + inward * 1.6
+		_fx.shock(mouth, 0.6, 7.0, 0.55, 0.3, Color(1.0, 0.9, 0.7, 0.8))
+		_fx.shock(Vector3(mouth.x, 0.12, mouth.z) + inward * 2.0, 1.0, 11.0, 0.9, 0.45, Color(SPARK_GOLD, 0.7))
+		_fx.spark_burst(mouth, 20, 10.0, SPARK_GOLD, 0.45, 0.6, 0.3)
+		_fx.flash(mouth, 3.0, Color(1.0, 0.95, 0.8, 0.85), 0.25)
+	if _intro_puffed == 3 and e >= MOVES.INTRO_ROAR + 0.3:
+		_intro_puffed = 4
+		var mouth := head + inward * 1.6
+		_fx.shock(mouth, 0.6, 9.0, 0.6, 0.25, Color(1.0, 0.85, 0.6, 0.6))
+	# Cloud streaming off her length as she climbs out of the sea.
+	if e > MOVES.INTRO_RISE and e < MOVES.INTRO_SWOOP and _puff_rng.randf() < 0.55:
+		var i := _puff_rng.randi_range(0, maxi(0, pts.size() - 1))
+		if i < pts.size() and pts[i].y > -20.0 and pts[i].y < 4.0:
+			var v := Vector3(_puff_rng.randf_range(-1.5, 1.5), _puff_rng.randf_range(-2.5, 0.5), _puff_rng.randf_range(-1.5, 1.5))
+			_fx.puff(pts[i], v, _puff_rng.randf_range(0.6, 1.1), 0.9, Color(0.96, 0.96, 1.0, 0.8), 2.5)
+
+
+# --- Her defeat ----------------------------------------------------------------------
+
+func _start_defeat(head: Vector3, pts: Array[Vector3], lying: bool) -> void:
+	_defeat_t = 0.0
+	_defeat_lying = lying
+	_melted = 0
+	_pearl_burst = false
+	var face := Vector2.RIGHT
+	if not pts.is_empty():
+		face = Vector2(head.x - pts[0].x, head.z - pts[0].z)
+	if lying:
+		# Riders stand on her: her body stays, her head rears up and out to her side.
+		_defeat_c = Vector3(head.x, 0.4, head.z)
+		var along := Vector3(face.x, 0.0, face.y).normalized() if face.length_squared() > 0.0001 else Vector3.FORWARD
+		_defeat_side = Vector3(-along.z, 0.0, along.x)
+		if _defeat_side.z > 0.0:
+			_defeat_side = -_defeat_side
+	else:
+		# The camera eases in on the Round's winner (the `win` event's fighter):
+		# she coils up just behind it, where that camera looks. Until that comes,
+		# behind whoever struck her last, else down over the floor near her.
+		_defeat_head = head
+		_won_by = -1
+		var near := Vector2(head.x, head.z).limit_length(DEFEAT_IN)
+		_defeat_goal = Vector3(near.x, DEFEAT_LOW, near.y)
+		_defeat_aim(_last_by)
+		_defeat_c = _defeat_goal
+		face = Vector2(_defeat_c.x - head.x, _defeat_c.z - head.z)
+	_defeat_turn = face.angle() - PI * 0.5
+
+
+## Her coil's place behind fighter id (where the victory camera will look).
+func _defeat_aim(id: int) -> void:
+	if _defeat_lying or not fighters_at.has(id):
+		return
+	var w := fighters_at[id] as Vector3
+	var side := DEFEAT_ASIDE * (1.0 if _defeat_head.x >= w.x else -1.0)
+	_defeat_goal = Vector3(w.x + side, DEFEAT_LOW, w.z - DEFEAT_BEHIND)
+
+
+## Her pose while Defeated (head in _moves.head, the points changed in place):
+## flying, she swoops down into a coil with her head on top, swooning; lying
+## as a bridge her body stays (riders stand on it) and shudders while her
+## head rears up and swoons. Then the Pearl's burst, and her pieces pop into
+## cloud and petals, tail first, head last.
+func _defeat_pose(head: Vector3, face: Vector2, pts: Array[Vector3]) -> Vector2:
+	var n := pts.size()
+	var out_head := head
+	var out_face := face
+	var wc := smoothstep(0.0, DEFEAT_COIL, _defeat_t)
+	if not _defeat_lying:
+		# (Eased onto a late-known winner, so the coil never jumps.)
+		_defeat_c = _defeat_c.lerp(_defeat_goal, 1.0 - exp(-6.0 * _pdelta))
+		var cp: Array[Vector3] = []
+		_moves.coil(_defeat_c, n, DEFEAT_TALL, _defeat_turn, _defeat_t, cp)
+		out_head = head.lerp(_moves.head, smoothstep(0.0, 0.75, wc))
+		out_face = face.slerp(_moves.face, wc) if face.length_squared() > 0.0001 else _moves.face
+		for i in n:
+			var lag := 0.35 * float(i + 1) / float(n)
+			pts[i] = pts[i].lerp(cp[i], smoothstep(lag, lag + 0.65, wc))
+	else:
+		# A last shudder down her length, and her head and neck rearing up.
+		var sh := 0.18 * exp(-_defeat_t * 2.5)
+		# (Swung out to her side, away from the camera, so her head never hides
+		# the winner striking it from her body.)
+		var rear := (Vector3(0, DEFEAT_REAR, 0) + _defeat_side * DEFEAT_LEAN) * wc
+		for i in n:
+			pts[i] += rear * exp(-float(i + 1) * 1.6)  # the neck only: riders stand further down
+			pts[i].y += sh * sin(_defeat_t * 26.0 - float(i) * 0.8)
+		out_head = head + rear
+	_moves.head = out_head
+	if not _pearl_burst and _defeat_t >= DEFEAT_BURST:
+		_pearl_burst = true
+		_burst_pearl()
+	if _pearl_burst and _defeat_t < DEFEAT_BURST + 0.6:
+		_pearl_rays(_defeat_t - DEFEAT_BURST)
+	# Pieces into cloud and petals: the tail's segment first, the head last.
+	while _melted <= n and _defeat_t >= DEFEAT_MELT + (DEFEAT_GONE - DEFEAT_MELT) * float(_melted) / float(maxi(n, 1)):
+		var i := n - 1 - _melted if _melted < n else n
+		var at := out_head if i >= n else (_segs[i].global_position if i < _segs.size() else out_head)
+		_melt_piece(at, i >= n)
+		_melted += 1
+	return out_face
+
+
+## When piece i (0 the neck's segment, n - 1 the tail's, n the head) starts to
+## come apart: the tail's first, the head last.
+func _melt_at(i: int, n: int) -> float:
+	var rank := n if i >= n else n - 1 - i
+	return DEFEAT_MELT + (DEFEAT_GONE - DEFEAT_MELT) * float(rank) / float(maxi(n, 1))
+
+
+## Piece i's size while Defeated: a swell, then gone (1 when not Defeated).
+func _piece_scale(i: int, n: int) -> float:
+	if _defeat_t < 0.0:
+		return 1.0
+	var u := (_defeat_t - _melt_at(i, n)) / DEFEAT_POP
+	if u <= 0.0:
+		return 1.0
+	if u >= 1.0:
+		return 0.0
+	return (1.0 + 0.35 * u) * (1.0 - smoothstep(0.3, 1.0, u))
+
+
+func _melt_piece(at: Vector3, is_head: bool) -> void:
+	var puffs := 6 if is_head else 3
+	for _q in puffs:
+		var v := Vector3(_puff_rng.randf_range(-1.6, 1.6), _puff_rng.randf_range(0.4, 2.0), _puff_rng.randf_range(-1.6, 1.6))
+		_fx.puff(at, v, _puff_rng.randf_range(0.8, 1.3), _puff_rng.randf_range(1.1, 1.6), Color(0.97, 0.96, 1.0, 0.92), 1.8)
+	var petals := 12 if is_head else 5
+	for q in petals:
+		# Petals: soft pink, white and gold, drifting down slowly and sideways.
+		var v := Vector3(_puff_rng.randf_range(-2.5, 2.5), _puff_rng.randf_range(1.0, 3.5), _puff_rng.randf_range(-2.5, 2.5))
+		_fx.spark(at, v, _puff_rng.randf_range(0.14, 0.24), _puff_rng.randf_range(1.6, 2.6), PETAL_COLS[q % PETAL_COLS.size()], 1.4)
+	_fx.flash(at, 1.6 if not is_head else 3.0, Color(1.0, 0.92, 0.96, 0.7), 0.2)
+	if is_head:
+		_fx.shock(Vector3(at.x, maxf(at.y - 0.5, 0.15), at.z), 0.4, 3.0, 0.5, 0.2, Color(1.0, 0.8, 0.9, 0.8))
+
+
+## The Pearl bursting into light: a white flash, rings, gold and pink sparks
+## drifting down.
+func _burst_pearl() -> void:
+	var p := _pearl.global_position
+	_shake = maxf(_shake, 0.4)
+	_fx.flash(p, 9.0, Color(1.0, 0.98, 0.92, 1.0), 0.35)
+	_fx.flash(p, 5.0, Color(1.0, 0.7, 0.88, 0.9), 0.6)
+	_fx.shock(p, 0.5, 8.0, 0.6, 0.35, Color(1.0, 0.85, 0.95, 0.9))
+	_fx.shock(Vector3(p.x, 0.15, p.z), 1.0, 12.0, 0.9, 0.5, Color(SPARK_GOLD, 0.85))
+	_fx.spark_burst(p, 36, 12.0, SPARK_GOLD, 0.45, 0.9, 0.5)
+	_fx.spark_burst(p, 24, 8.0, Color(1.0, 0.7, 0.88), 0.4, 1.1, 0.5)
+	_cue("dragon_pearl_sunk", "pingpong_pok", -2.0, 1.25)
+
+
+## Rays of light out of the burst, turning and fading, s after it.
+func _pearl_rays(s: float) -> void:
+	var p := _pearl.global_position
+	var a := 1.0 - s / 0.6
+	for k in 10:
+		var ang := TAU * float(k) / 10.0 + s * 0.8
+		var dir := Vector3(cos(ang), 0.35 * sin(ang * 3.0), sin(ang))
+		var length := 3.0 + 9.0 * sqrt(s / 0.6)
+		_fx.ribbon(PackedVector3Array([p + dir * length, p + dir * 0.6]), 0.5 * a + 0.1,
+			Color(1.0, 0.93, 0.75, 0.8 * a))
+
+
+# --- Her hurts ----------------------------------------------------------------------
+
+## Where whisker k (0 left, 1 right) grows from her face.
+func _whisker_root(k: int) -> Vector3:
+	if _skel != null:
+		var bone := _skel.find_bone("wl_0" if k == 0 else "wr_0")
+		if bone >= 0:
+			return _skel.global_transform * _skel.get_bone_global_pose(bone).origin
+	if k < _whiskers.size() and _whiskers[k] != null:
+		return _whiskers[k].global_position
+	return _head.global_position if _head != null else global_position
+
+
+## Her flinch from a blow struck by fighter `by` (or from side: -1 her left,
+## 1 her right): her head snaps away from it, rocks back and squashes, by
+## `big` (1 a full hit).
+func _flinch_from(by: int, big: float, side := 0.0) -> void:
+	if _head == null:
+		return
+	if side == 0.0:
+		side = 1.0 if _rng.randf() < 0.5 else -1.0
+		if fighters_at.has(by):
+			var rel := (fighters_at[by] as Vector3) - _head.global_position
+			side = 1.0 if rel.dot(_head.global_basis.x) > 0.0 else -1.0
+	# Struck from her right, her head yaws to her left (and the other way).
+	_flinch_v += Vector3(side * 7.0, 4.0, side * 8.0) * big
+	_jolt_v += 5.5 * big
+	_squash = maxf(_squash, minf(1.0, 0.7 * big))
+
+
+## Her flinch springs, a broken whisker's crackle and the pieces flying off.
+func _damage_fx(s: Array, delta: float) -> void:
+	for c in 3:
+		var sp := _spring(_flinch[c], _flinch_v[c], 0.0, FLINCH_K, FLINCH_C, delta)
+		_flinch[c] = clampf(sp.x, -0.7, 0.7)
+		_flinch_v[c] = sp.y
+	var sj := _spring(_jolt, _jolt_v, 0.0, 200.0, 13.0, delta)
+	_jolt = clampf(sj.x, -0.4, 0.9)
+	_jolt_v = sj.y
+	_squash = _ease_to(_squash, 0.0, 7.0, delta)
+	if _flutter != null:
+		_flutter.set("hurt", absf(_flinch.x) + absf(_flinch.z))
+	var wh: PackedFloat32Array = s[20]
+	for k in mini(2, wh.size()):
+		if wh[k] > 0.0 or _defeat_t >= 0.0 or _head == null:
+			continue
+		# The broken stump crackles now and then: sparks and a little zap.
+		_stub_next[k] -= delta
+		if _stub_next[k] <= 0.0:
+			_stub_next[k] = _puff_rng.randf_range(STUB_EVERY.x, STUB_EVERY.y)
+			var root := _whisker_root(k)
+			_fx.spark_burst(root, 4, 3.5, STUB_COL, 0.22, 0.35, 0.4)
+			var d := Vector3(_puff_rng.randf_range(-1, 1), _puff_rng.randf_range(-0.3, 0.8), _puff_rng.randf_range(-1, 1)).normalized()
+			_zaps.append([root, root + d * 0.7, 0.1, k + 20])
+	for i in range(_bits.size() - 1, -1, -1):
+		var bit: Array = _bits[i]
+		var node := bit[0] as Node3D
+		bit[3] = float(bit[3]) + delta
+		var v := bit[1] as Vector3
+		v.y -= 14.0 * delta
+		bit[1] = v
+		node.global_position += v * delta
+		node.rotate(bit[2] as Vector3, 9.0 * delta)
+		var age := float(bit[3])
+		node.scale = Vector3.ONE * Rules.DRAGON_MODEL_SCALE * clampf(1.4 - age, 0.0, 1.0)
+		if age > 1.4:
+			node.queue_free()
+			_bits.remove_at(i)
+
+
+## Whisker k snaps: her head jerks away, cloud bursts off the stump, a
+## crack of sparks, and the gold whisker spins away and falls.
+func _snap_whisker(k: int) -> void:
+	var root := _whisker_root(k)
+	var side := 1.0 if k == 0 else -1.0  # her left one gone: the blow came from her left
+	_flinch_from(-1, 1.3, -side)
+	_fx.puff_burst(root, 8, 3.0, Color(DUST_COL, 0.9), 0.55, 0.7)
+	for q in 5:
+		var d := Vector3(_puff_rng.randf_range(-1, 1), _puff_rng.randf_range(-0.2, 1.0), _puff_rng.randf_range(-1, 1)).normalized()
+		_zaps.append([root, root + d * 1.3, 0.22, q + 30])
+	_stub_next[k] = 0.4
+	if _head == null:
+		return
+	var bit := MeshInstance3D.new()
+	bit.mesh = ModelKit.cyl(0.03, 0.06, 1.5)
+	bit.material_override = ModelKit.metal(GOLD)
+	bit.top_level = true
+	add_child(bit)
+	bit.global_position = root
+	var out := _head.global_basis.x.normalized() * (-1.0 if k == 0 else 1.0)
+	var vel := out * 5.0 + Vector3(0, 6.0, 0) + _head.global_basis.z.normalized() * 1.5
+	bit.global_basis = Basis(Vector3.FORWARD, 1.2)  # lying along her face, tipped out
+	_bits.append([bit, vel, Vector3(0.4, 1.0, 0.2).normalized(), 0.0])
+
+
 ## Fighters under her stay readable: a body segment (or her head) covering
 ## one on screen eases to XRAY_FADE see-through, and a ring at its feet and a
 ## marker over it show through her (no depth test).
@@ -209,6 +493,42 @@ const BACK_GLOW := Color(0.15, 0.85, 0.6, 0.85)
 const IMP_AIM := Color(1.0, 0.8, 0.2, 0.75)
 const IMP_INK := Color(0.3, 0.2, 0.02, 0.6)
 const FX := preload("res://scripts/client/dragon_fx.gd")
+const MOVES := preload("res://scripts/client/dragon_moves.gd")
+## Head clips timed to the sim: these one-shots are stretched to their act's
+## length (Liftoff's rise lands as she launches, the windup's pounce as she
+## dives); Bolt's flick (at BOLT_RELEASE of the clip) lands as the bolts fly.
+const FIT_CLIPS := ["DiveWindup", "Crash", "Liftoff", "Bolt"]
+const BOLT_RELEASE := 0.45
+## One-shots that play to their end before she goes back to Idle.
+const FINISH_CLIPS := ["Bolt", "Laugh", "Sulk", "Rage", "Intro"]
+const SLAM_HEAD := 0.12   ## s: crashing, her head onto the sim's place...
+const SLAM_TAIL := 0.45   ## ...and her tail onto the bridge
+const LEAD_DASH := 0.6    ## s: the same before a Streak, her whole length straightening onto the lane
+const LEAD := 0.25         ## s: before a dive or Streak she travels onto the sim's lane start
+## Her flinch when struck: a damped spring on her head (yaw, pitch, roll) and
+## a jolt back along her neck. Underdamped, so a big hit shakes her head.
+const FLINCH_K := 260.0
+const FLINCH_C := 9.0
+const STUB_EVERY := Vector2(0.35, 0.9)  ## s between crackles at a broken whisker's root
+const STUB_COL := Color(1.0, 0.7, 0.3)
+## Her defeat, s from the blow (a Round's end shows for Rules.ROUND_OVER_TIME):
+## she coils up swooning, her Pearl rises into the coil glowing, bursts into
+## light, and she comes apart into cloud and petals from the tail up.
+## The camera eases in on the winner over 0.9 s (client.gd VICTORY_CAM_EASE),
+## so it all happens close behind the winner and early.
+const DEFEAT_COIL := 0.9     ## s to wind up
+const DEFEAT_BURST := 1.05   ## the Pearl bursts
+const DEFEAT_MELT := 1.15    ## her tail starts to come apart...
+const DEFEAT_GONE := 2.3     ## ...and her head is gone
+const DEFEAT_BEHIND := 6.5   ## m behind the winner (away from the camera) she coils...
+const DEFEAT_ASIDE := 2.0    ## ...and to the side she came from
+const DEFEAT_IN := 9.0       ## m from the centre at most she coils with no winner known
+const DEFEAT_LOW := 0.3      ## m: the coil's foot
+const DEFEAT_TALL := 2.6     ## m: the coil's height
+const DEFEAT_REAR := 1.5     ## m her head rears up lying as a bridge...
+const DEFEAT_LEAN := 2.4     ## ...and out to her side, away from the camera
+const DEFEAT_POP := 0.22     ## s each piece takes to swell and vanish
+const PETAL_COLS: Array[Color] = [Color(1.0, 0.72, 0.84, 0.95), Color(1.0, 0.92, 0.96, 0.95), Color(1.0, 0.85, 0.45, 0.95)]
 
 var _ground: ArrayMesh               ## the floor's marks, rebuilt each frame from _gv / _gc in one go
 var _gv := PackedVector3Array()
@@ -260,7 +580,6 @@ var _bank: Array[Vector3] = []  ## per segment: its eased up vector, leaning int
 var _flutter: Node = null
 var fighters_at: Dictionary = {}  ## id -> where its view stands (the client's, for the dash's mark)
 var _fx: FX                         ## the effects' pools (dragon_fx.gd)
-var _intro_played := false
 var _target_was := 0  ## the target hole last frame, to ring out a new pick
 var _billow_cols: Array[Color] = [STORM_FOOT, STORM_FOOT.lerp(STORM_MID, 0.6), STORM_MID.lerp(STORM_TOP, 0.4), STORM_TOP]
 var _xr_want := PackedFloat32Array()   ## see-through scratch, kept between frames
@@ -285,6 +604,36 @@ var _trail_clock := 0.0
 var _imp_aim: Dictionary = {}       ## imp -> the fighter its Telegraph aims at
 var _cam_at := Vector3(0, 30, 30)
 var _zaps: Array = []               ## short lightning cracks: [from, to, s left, seed]
+var _moves := MOVES.new()           ## glides over the sim's snaps; the entrance and defeat poses
+var _intro_on := false              ## her entrance under way (only if the first snapshot is the countdown)
+var _intro_seen := false            ## the first snapshot has been looked at
+var _intro_t := 0.0                 ## s into the countdown, on the view's own clock from its first snapshot
+var _intro_cued := false
+var _intro_pitch := 0.0             ## rad of chin-up the entrance gives her head
+var _intro_puffed := 0              ## the entrance's bursts fired so far
+var _flinch := Vector3.ZERO         ## head yaw, pitch, roll (rad), sprung
+var _flinch_v := Vector3.ZERO
+var _jolt := 0.0                    ## m her head is knocked back along her neck (sprung)
+var _jolt_v := 0.0
+var _squash := 0.0                  ## her head's squash from a big hit, easing out
+var _skel: Skeleton3D = null
+var _whisker_was := PackedFloat32Array([1.0, 1.0])
+var _stub_next := PackedFloat32Array([0.0, 0.0])  ## s to each broken whisker's next crackle
+var _defeat_t := -1.0               ## s since the defeating blow, -1 not defeated
+var _defeat_lying := false
+var _defeat_c := Vector3.ZERO       ## the coil's centre
+var _defeat_turn := 0.0
+var _defeat_side := Vector3.ZERO     ## lying: the side her head swings out to
+var _slam_act := -1                 ## the act her slam last looked at
+var _defeat_goal := Vector3.ZERO      ## where the coil is easing to (behind the winner)
+var _defeat_head := Vector3.ZERO      ## her head as she was defeated
+var _won_by := -1                     ## the `win` event's fighter, once it came
+var _last_by := -1                  ## the fighter who struck her last (boss_hit), for her defeat
+var _melted := 0                    ## pieces already burst into cloud (tail first; n + 1 is the head)
+var _pearl_burst := false
+var _clip_speed := 1.0
+var _pdelta := 0.0                  ## this frame's delta for her pose (0 in her hit-stop)
+var _bits: Array = []               ## broken whisker pieces tumbling away: [node, vel, spin, age]
 
 
 func _build() -> void:
@@ -437,6 +786,7 @@ func _load_glb() -> bool:
 	for w: String in ["whisker_l", "whisker_r"]:
 		_whiskers.append(inst.find_child(w, true, false) as Node3D)
 	var skel := head.find_child("Skeleton3D", true, false) as Skeleton3D
+	_skel = skel
 	if skel != null:
 		_flutter = FLUTTER.new()
 		skel.add_child(_flutter)
@@ -524,19 +874,25 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		visible = false
 		return
 	visible = true
-	if not _intro_played:
-		# Her entrance (the view is made once per Rung).
-		_intro_played = true
-		_cue("dragon_intro", "")
 	if a.size() < 30:
 		a = b
+	if not _intro_seen:
+		# Her entrance, once per view (made once per Rung), only if it opens on
+		# the countdown (the sim has not moved her yet): not on a rejoin mid-fight.
+		_intro_seen = true
+		# (The sim doesn't step her in the countdown: CIRCLE at act time 0.)
+		_intro_on = int(b[5]) == DragonBoss.Act.CIRCLE and float(b[6]) == 0.0
+		if not _intro_on:
+			_intro_cued = true
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		_cam_at = cam.global_position
 	_fx.begin_frame(_cam_at, _time)
 	var s: Array = b if t > 0.5 else a
 	var act := int(s[5])
-	var act_time := float(s[6])
+	# Act time between the two snapshots (it steps at the tick rate otherwise,
+	# and the Telegraphs, the whip and the ripple driven by it with it).
+	var act_time := lerpf(float(a[6]), float(b[6]), t) if int(a[5]) == int(b[5]) else float(s[6])
 	# Her own hit-stop: her body holds the pose it had, the lift-off ripple
 	# on it too (the floor marks and the effects run on, as the sim does).
 	var pa := a
@@ -555,28 +911,86 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		_held_b = b
 		_held_t = t
 	if _anim != null:
-		_anim.speed_scale = 0.0 if pdelta == 0.0 else 1.0
+		_anim.speed_scale = 0.0 if pdelta == 0.0 else _clip_speed
 	var ps: Array = pb if pt > 0.5 else pa
 	var pact := int(ps[5])
-	var pact_time := float(ps[6])
+	var pact_time := lerpf(float(pa[6]), float(pb[6]), pt) if int(pa[5]) == int(pb[5]) else float(ps[6])
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_flash_mat.albedo_color.a = 0.4 * _flash
 	_laughing = maxf(0.0, _laughing - delta)
 	var head := Vector3(lerpf(float(pa[1]), float(pb[1]), pt), lerpf(float(pa[9]), float(pb[9]), pt), lerpf(float(pa[2]), float(pb[2]), pt))
 	var face := Vector2(float(pa[3]), float(pa[4])).slerp(Vector2(float(pb[3]), float(pb[4])), pt)
 	var pts := _body_points(pa[18] as PackedFloat32Array, pb[18] as PackedFloat32Array, pt)
+	# Onto the lane before a dive or Streak: the sim puts her there (low, on
+	# the line, her body behind her for the Streak) the tick it starts; she
+	# travels there over the windup's last LEAD s instead, so the first frame
+	# of the run is where the sim has her.
+	if pact == DragonBoss.Act.DIVE_WINDUP or pact == DragonBoss.Act.DASH_WINDUP:
+		var lane: PackedFloat32Array = ps[19]
+		var alen := float(ps[10])
+		var lead := LEAD_DASH if pact == DragonBoss.Act.DASH_WINDUP else LEAD
+		var lw := smoothstep(alen - minf(lead, 0.8 * alen) - Rules.DT, alen - Rules.DT, pact_time)
+		var ld := Vector2(lane[2] - lane[0], lane[3] - lane[1])
+		if lw > 0.0 and ld.length() > 0.01:
+			ld = ld.normalized()
+			var lf := Vector3(lane[0], Rules.DRAGON_DIVE_ALT, lane[1])
+			head = head.lerp(lf, lw)
+			face = face.normalized().slerp(ld, lw) if face.length_squared() > 0.0001 else ld
+			if pact == DragonBoss.Act.DASH_WINDUP:
+				for i in pts.size():
+					var straight := lf - Vector3(ld.x, 0.0, ld.y) * Rules.DRAGON_SEG_LEN * float(i + 1)
+					pts[i] = pts[i].lerp(straight, lw)
+	_pdelta = pdelta
+	_moves.glide(head, face, pts, pdelta)
+	# (Keyed on the newer snapshot: the snap starts as soon as it is drawn toward.)
+	var slam_act := int(pb[5])
+	if slam_act == DragonBoss.Act.CRASH and _slam_act != DragonBoss.Act.CRASH:
+		# The sim lays her straight as a bridge the tick she crashes: her body
+		# slams down onto it head to tail instead.
+		_moves.slam(SLAM_HEAD, SLAM_TAIL)  # (this frame's pose already carries the snap)
+	_slam_act = slam_act
+	head = _moves.head
+	face = _moves.face
+	_intro_pitch = 0.0
+	if _intro_on:
+		if pact != DragonBoss.Act.CIRCLE or pact_time > 0.0:
+			# The fight is on before she is done (a late view): the rest at triple
+			# speed, or, still hidden in the sea, none of it.
+			_intro_t = _intro_t + delta * 3.0 if _intro_t >= MOVES.INTRO_RISE else MOVES.INTRO_END
+		else:
+			_intro_t += delta
+		if not MOVES.intro_on(_intro_t):
+			_intro_on = false
+		else:
+			_moves.intro(_intro_t, head, face, pts, _time)
+			head = _moves.head
+			face = _moves.face
+			_intro_pitch = _moves.pitch
+			_intro_fx(_intro_t, head, pts)
+	if not _intro_cued and _intro_t >= MOVES.INTRO_CUE:
+		_intro_cued = true
+		_cue("dragon_intro", "")
 	var whip := _whip(ps, pact, pact_time, head, pdelta)
 	if whip.w > 0.0:
 		var pose := _whip_pose(head, whip)
 		for i in mini(pts.size(), pose.size()):
 			pts[i] = pts[i].lerp(pose[i], whip.w)
 		face = face.slerp(-Vector2.from_angle(whip.z), whip.w)
-	var fade := clampf(1.0 - (pact_time - 1.0) / 2.5, 0.0, 1.0) if pact == DragonBoss.Act.DEFEATED else 1.0
+	if pact == DragonBoss.Act.DEFEATED and _defeat_t < 0.0:
+		_start_defeat(head, pts, false)  # no event seen (joined late): from here
+	var fade := 1.0
+	if _defeat_t >= 0.0:
+		_defeat_t += pdelta
+		face = _defeat_pose(head, face, pts)
+		head = _moves.head
 	_pose_springs(pact, pact_time, float(ps[10]), head, pdelta)
 	if _glb:
 		_lay_glb(head, face, pts, pact, pact_time, fade, whip.w, pdelta)
 	else:
+		if _defeat_t >= 0.0:
+			fade = clampf(1.0 - (_defeat_t - DEFEAT_MELT) / (DEFEAT_GONE - DEFEAT_MELT), 0.0, 1.0)
 		_place_body(head, face, pts, pact, pact_time, fade)
+	_damage_fx(s, pdelta)
 	_see_through(cam, delta, pact)
 	_place_pearl(a, b, t, s)
 	_place_bolts(s[23] as PackedFloat32Array)
@@ -584,7 +998,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		_place_imps(a, b, t, s, delta)
 		_place_orbs(s[31] as PackedFloat32Array)
 	_shot_trails(s, delta)
-	_play_dragon(act)
+	_play_dragon(act, act_time, float(s[10]))
 	_gv.clear()
 	_gc.clear()
 	_draw_holes(s)
@@ -797,7 +1211,12 @@ func _lay_glb(head: Vector3, face: Vector2, pts: Array[Vector3], act: int, act_t
 	for i in ctrl.size():
 		var fall := exp(-float(i) * 0.75)
 		ctrl[i] += Vector3(hoff.x * fall, hoff.y * exp(-float(i) * 0.45), hoff.z * fall)
-		ctrl[i].y = maxf(ctrl[i].y, 0.0)
+		if not _intro_on:
+			ctrl[i].y = maxf(ctrl[i].y, 0.0)  # (rising out of the sea she is below the floor)
+	# A hit knocks her head back along her neck, the neck giving with it.
+	ctrl[0] -= fwd_n * _jolt
+	if ctrl.size() > 1:
+		ctrl[1] -= fwd_n * _jolt * 0.4
 	var tail_dir := -fwd_n
 	if ctrl.size() >= 2:
 		tail_dir = (ctrl[-1] - ctrl[-2]).normalized() if ctrl[-1].distance_to(ctrl[-2]) > 0.001 else tail_dir
@@ -866,10 +1285,14 @@ func _lay_glb(head: Vector3, face: Vector2, pts: Array[Vector3], act: int, act_t
 		var br := _limp * breath * (1.0 - 0.5 * float(i) / float(n))
 		var sx := (1.0 / sqrt(spacing)) * (1.0 + 0.6 * sq) * (1.0 + 0.04 * br)
 		var sy := (1.0 / sqrt(spacing)) * (1.0 - sq) * (1.0 + 0.07 * br)
+		var ps := _piece_scale(i, n) * fade
+		seg.visible = ps > 0.02
 		if to_head.length_squared() > 0.0001:
-			var up := _bank[i] if absf(to_head.normalized().dot(_bank[i])) < 0.95 else Vector3.UP
+			var up := _bank[i]
+			if absf(to_head.normalized().dot(up)) >= 0.95:
+				up = -fwd_n  # straight up or down (rising from the sea): her back faces out
 			seg.global_basis = Basis.looking_at(to_head.normalized(), up) * Basis.from_scale(
-				Vector3(sx, sy, spacing) * Rules.DRAGON_MODEL_SCALE * maxf(0.02, fade))
+				Vector3(sx, sy, spacing) * Rules.DRAGON_MODEL_SCALE * maxf(0.02, ps))
 	# The head last, in case the model hangs it on a segment.
 	var head_at := ctrl[0]
 	head_at.y += _crash_bounce(0.0) + 0.04 * _limp * breath
@@ -877,11 +1300,16 @@ func _lay_glb(head: Vector3, face: Vector2, pts: Array[Vector3], act: int, act_t
 	if fwd.length_squared() > 0.001:
 		# Chin up rearing and launching, eyes down on the mark coiled, lolling limp.
 		var launch := sin(PI * clampf(_launch_t / 0.6, 0.0, 1.0)) if _launch_t < LAUNCH_FOR else 0.0
-		var pitch := 0.45 * _rear - 0.22 * coil_up * air + 0.4 * launch - 0.12 * _crash_squash(0.0) - 0.06 * _limp
-		var roll := 0.12 * _limp * sin(_time * 0.9)
+		var pitch := 0.45 * _rear - 0.22 * coil_up * air + 0.4 * launch - 0.12 * _crash_squash(0.0) - 0.06 * _limp \
+			+ _intro_pitch + _flinch.y
+		var roll := 0.12 * _limp * sin(_time * 0.9) + _flinch.z
 		var up := _bank[0] if n > 0 else Vector3.UP
-		_head.global_basis = Basis.looking_at(fwd_n, up) * Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, pitch) \
-			* Basis.from_scale(Vector3.ONE * Rules.DRAGON_MODEL_SCALE * maxf(0.02, fade))
+		# A big hit squashes her head flat and wide a moment (cartoon weight).
+		var hs := _piece_scale(n, n) * fade
+		var sq := Vector3(1.0 + 0.14 * _squash, 1.0 - 0.2 * _squash, 1.0 + 0.08 * _squash)
+		_head.global_basis = Basis.looking_at(fwd_n, up) * Basis(Vector3.UP, _flinch.x) * Basis(Vector3.BACK, roll) \
+			* Basis(Vector3.RIGHT, pitch) * Basis.from_scale(sq * Rules.DRAGON_MODEL_SCALE * maxf(0.02, hs))
+		_head.visible = hs > 0.02
 	_glb_root.visible = fade > 0.02
 
 
@@ -999,8 +1427,19 @@ static func _at_len(curve: Array[Vector3], lens: PackedFloat32Array, d: float, t
 
 func _place_pearl(a: Array, b: Array, t: float, s: Array) -> void:
 	var at := Vector3(lerpf(float(a[13]), float(b[13]), t), lerpf(float(a[14]), float(b[14]), t), lerpf(float(a[15]), float(b[15]), t))
+	at = _moves.glide_pearl(at, _pdelta)
 	_pearl.global_position = at + Vector3(0, Rules.GONG_BALL_RADIUS, 0)
 	_pearl.visible = at.y > -6.0 and int(s[5]) != DragonBoss.Act.DEFEATED
+	_pearl.scale = Vector3.ONE
+	if _defeat_t >= 0.0:
+		# Her defeat: it floats up into her coil, swelling and glowing, and bursts.
+		var k := smoothstep(0.15, DEFEAT_BURST, _defeat_t)
+		var top := _defeat_c + Vector3(0, (DEFEAT_REAR + 1.3 if _defeat_lying else DEFEAT_TALL + 1.6), 0)
+		_pearl.global_position = _pearl.global_position.lerp(top, k)
+		_pearl.scale = Vector3.ONE * (1.0 + 0.8 * k * k + 0.12 * k * sin(_time * 30.0))
+		_pearl.visible = _defeat_t < DEFEAT_BURST
+		if _pearl.visible:
+			_fx.halo(_pearl.global_position, 2.0 + 5.0 * k * k, Color(1.0, 0.85, 0.95, 0.5 + 0.45 * k))
 	var glitch := float(s[25]) > 0.0 and fmod(_time * 23.0, 1.0) < 0.6
 	_pearl_mat.albedo_color = GLITCH_COL if glitch else PEARL_COL
 	_pearl_mat.emission = GLITCH_COL if glitch else Color(1.0, 0.85, 0.95)
@@ -1190,16 +1629,35 @@ static func _overlay(node: Node, mat: Material) -> void:
 		_overlay(c, mat)
 
 
-func _play_dragon(act: int) -> void:
+## Her head clip for the act, cross-faded. The one-shots in FIT_CLIPS are
+## stretched to the act's length (so the Liftoff clip's rise lands as she
+## launches); the ones in FINISH_CLIPS play out before she goes back to Idle.
+## Her entrance plays Intro, her defeat Defeated.
+func _play_dragon(act: int, act_time: float, act_len: float) -> void:
 	if not _glb or _anim == null:
 		return
 	var clip := String(DRAGON_CLIPS[act]) if act < DRAGON_CLIPS.size() else "Idle"
 	if _laughing > 0.0 and (act == DragonBoss.Act.CIRCLE or act == DragonBoss.Act.HOLD):
 		clip = "Laugh"
+	if _intro_on:
+		clip = "Intro"
+	if _defeat_t >= 0.0:
+		clip = "Defeated"
+	if clip == "Idle" and _clip in FINISH_CLIPS and _anim.current_animation == _clip \
+			and _anim.current_animation_position < _anim.current_animation_length - DRAGON_BLEND:
+		if _clip == "Bolt" and act != DragonBoss.Act.BOLT_WINDUP:
+			_clip_speed = 1.0  # the bolts are away: the flick's follow-through at its own pace
+		return
 	if clip == _clip or not _anim.has_animation(clip):
 		return
 	_clip = clip
+	_clip_speed = 1.0
+	if clip in FIT_CLIPS and act_len > 0.05:
+		var share := BOLT_RELEASE if clip == "Bolt" else 1.0
+		_clip_speed = clampf(_anim.get_animation(clip).length * share / maxf(act_len - act_time, 0.1), 0.4, 2.5)
 	_anim.play(clip, DRAGON_BLEND)
+	if clip == "Intro":
+		_anim.seek(_intro_t, true)  # the clip is timed to the countdown from its start
 
 
 # --- On the floor -------------------------------------------------------------------
@@ -1878,7 +2336,14 @@ func _cue(sound: String, fallback: String, volume_db := 0.0, pitch := 1.0, from 
 func on_event(ev: Dictionary) -> void:
 	var at := Vector3(float(ev.get("x", 0.0)), 0.3, float(ev.get("z", 0.0)))
 	match String(ev["t"]):
+		"win":
+			if _defeat_t >= 0.0:
+				_won_by = int(ev.get("id", -1))
+				_defeat_aim(_won_by)
 		"boss_hit":
+			_last_by = int(ev.get("by", -1))
+			if _defeat_t >= 0.0 and _won_by < 0:
+				_defeat_aim(_last_by)  # (the killing blow's event comes after her defeat's)
 			_flash = 1.0 if bool(ev.get("stun", false)) else 0.35
 			var hp := _head.global_position + Vector3(0, 0.6, 0) if _head != null else at
 			if bool(ev.get("stun", false)):
@@ -1892,12 +2357,17 @@ func on_event(ev: Dictionary) -> void:
 				_fx.flash(hp, 3.0 * big, Color(1.0, 0.95, 0.8, 0.9))
 				_fx.shock(Vector3(hp.x, 0.5, hp.z), 0.6, 2.6 * big, 0.35, 0.22, Color(SPARK_GOLD, 0.9))
 				_fx.puff_burst(Vector3(hp.x, 0.6, hp.z), 6, 3.5, Color(DUST_COL, 0.8), 0.45, 0.5)
+				_fx.puff_burst(hp, 5, 2.5, Color(0.97, 0.97, 1.0, 0.9), 0.55, 0.6)
+				_flinch_from(int(ev.get("by", -1)), clampf(dmg / 30.0, 0.6, 1.4))
 				_hold(STOP_STUN_HIT)
 			else:
 				_play("brace", -6.0, 1.1)
 				# Barely a scratch: a few dull glints off her scales.
 				var gp := _head.global_position + Vector3(0, 0.5, 0) if _head != null else Vector3(at.x, 1.0, at.z)
 				_fx.spark_burst(gp, 5, 4.0, Color(0.85, 0.9, 0.85, 0.8), 0.25, 0.25)
+				# A small, offended flinch and a puff of cloud off her scales.
+				_fx.puff_burst(gp, 3, 1.8, Color(0.97, 0.97, 1.0, 0.8), 0.4, 0.5)
+				_flinch_from(int(ev.get("by", -1)), 0.35)
 		"dragon_pearl_hit":
 			# One file, a little random pitch so a rally never sounds the same.
 			_cue("dragon_pearl_hit", "pingpong_pok", -2.0, _rng.randf_range(0.96, 1.04))
@@ -1953,8 +2423,11 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_whisker_break":
 			_cue("dragon_whisker_break", "smash_whistle", -2.0, 1.4)
 			_shake = maxf(_shake, 0.3)
-			# A Part breaks: a hot snap of sparks and gold, a ring, a beat of freeze.
-			var wp := _head.global_position + Vector3(0, 0.6, 0) if _head != null else at + Vector3(0, 0.6, 0)
+			# A Part breaks: a hot snap of sparks and gold at its root, a ring, a beat
+			# of freeze, her head jerking away and the whisker spinning off.
+			var wk := clampi(int(ev.get("k", 0)), 0, 1)
+			var wp := _whisker_root(wk)
+			_snap_whisker(wk)
 			_fx.spark_burst(wp, 26, 12.0, SPARK_GOLD, 0.4, 0.65, 0.8)
 			_fx.spark_burst(wp, 10, 7.0, SPARK_HOT, 0.6, 0.35)
 			_fx.flash(wp, 4.0, Color(1.0, 0.92, 0.6, 0.95))
@@ -2036,7 +2509,7 @@ func on_event(ev: Dictionary) -> void:
 			_cue("dragon_imp_return", "smash_twinkle", -10.0, 2.0)
 			_puff(at + Vector3(0, 0.5, 0), 6, 1.5)
 		"dragon_laugh":
-			_laughing = 1.0
+			_laughing = _anim.get_animation("Laugh").length if _anim != null and _anim.has_animation("Laugh") else 1.0
 			_cue("dragon_laugh", "smash_twinkle", -6.0, 1.3)
 		"dragon_pearl_glitch":
 			_cue("dragon_pearl_glitch", "", 0.0, 1.0)
@@ -2061,19 +2534,21 @@ func on_event(ev: Dictionary) -> void:
 			_cue("dragon_defeated", "smash_whistle", -2.0, 0.5)
 			_shake = maxf(_shake, 0.6)
 			# Defeated: rings of light out over the floor, a burst of gold and
-			# jade, and her whole length bursting into cloud as she fades.
+			# jade, her head snapping back.
 			var dp := _head.global_position if _head != null else at
 			_fx.shock(Vector3(dp.x, 0.15, dp.z), 1.0, 10.0, 1.0, 0.45, Color(SPARK_GOLD, 0.9))
 			_fx.shock(Vector3(dp.x, 0.15, dp.z), 0.6, 6.0, 0.7, 0.3, Color(DEFEAT_COL, 0.9))
 			_fx.spark_burst(dp, 40, 13.0, SPARK_GOLD, 0.5, 0.9, 0.9)
 			_fx.spark_burst(dp, 20, 9.0, DEFEAT_COL, 0.5, 0.8, 0.9)
 			_fx.flash(dp, 3.5, Color(1.0, 0.97, 0.85, 0.95), 0.3)
-			_puff(at, 30, 3.5)
-			for seg in _segs:
-				var sp := seg.global_position
-				for _q in 3:
-					var v := Vector3(_puff_rng.randf_range(-2.5, 2.5), _puff_rng.randf_range(1.0, 3.5), _puff_rng.randf_range(-2.5, 2.5))
-					_fx.puff(sp, v, _puff_rng.randf_range(0.7, 1.2), 1.6, Color(0.95, 0.95, 1.0, 0.9), 1.5)
+			_puff(at, 12, 3.5)
+			# Then she coils, her Pearl bursts and she comes apart (_defeat_pose).
+			if _defeat_t < 0.0:
+				var pts: Array[Vector3] = []
+				for seg in _segs:
+					pts.append(seg.global_position)
+				_start_defeat(dp, pts, bool(ev.get("lying", false)))
+			_flinch_from(int(ev.get("by", -1)), 1.4)
 			_hold(STOP_DEFEAT)
 
 
