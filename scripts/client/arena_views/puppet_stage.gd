@@ -85,8 +85,10 @@ var _bit_mats: Array[StandardMaterial3D] = []
 var _rng := RandomNumberGenerator.new()
 ## The Crumbling rim's warning: per sector, when it cracks (view time; INF:
 ## not due) and when its warning started.
-var _sector_crack_at := PackedFloat32Array()
+var _sector_crack_at := PackedFloat32Array()  ## when its warning lapses (view time; INF: not warned)
 var _sector_warned_at := PackedFloat32Array()
+var _sector_outer := PackedFloat32Array()  ## its outer edge's radius
+var _sector_depth := PackedFloat32Array()  ## how far (0..1 of its width) the rim gets into it before it cracks
 var _sector_spin: Array[Vector3] = []
 var _sector_out: Array[Vector3] = []  ## its outward push as it tumbles
 var _sector_basis: Array[Basis] = []  ## its own turn and scale at home
@@ -205,7 +207,7 @@ func _build_stage() -> void:
 			sector.position = mid  # its own middle, so it tumbles about itself
 			sector.material_override = _mat(WOOD[(k + ring_i) % WOOD.size()].darkened(0.05 * ring_i), 0.15)
 			add_child(sector)
-			_add_sector(sector, r0)
+			_add_sector(sector, r0, r1)
 	# The red lacquer apron hanging round the rim, scaled to the radius.
 	_apron = MeshInstance3D.new()
 	var am := CylinderMesh.new()
@@ -221,9 +223,12 @@ func _build_stage() -> void:
 	add_child(_apron)
 
 
-func _add_sector(n: Node3D, inner: float) -> void:
+func _add_sector(n: Node3D, inner: float, outer: float) -> void:
 	_sectors.append(n)
 	_sector_inner.append(inner)
+	_sector_outer.append(outer)
+	# Each board gives way at its own depth, so they go one after another.
+	_sector_depth.append(lerpf(RIM_CRACK_DEPTH.x, RIM_CRACK_DEPTH.y, fposmod(sin(float(_sectors.size()) * 12.9898) * 43758.5453, 1.0)))
 	_sector_drop.append(-1.0)
 	_sector_home.append(n.position)
 	_sector_crack_at.append(INF)
@@ -244,9 +249,9 @@ func _find_rim(stage: Node3D) -> void:
 		# rim_1_xx / rim_inner_xx: ring 1; rim_2_xx / rim_outer_xx: ring 2.
 		var ring := {"inner": 1, "outer": 2}.get(parts[1], int(parts[1]) if parts[1].is_valid_int() else 0) as int
 		var from := floors.size() - ring
-		if ring <= 0 or from < 0 or from >= floors.size():
+		if ring <= 0 or from < 1 or from >= floors.size():
 			continue
-		_add_sector(n as Node3D, floors[from])
+		_add_sector(n as Node3D, floors[from], floors[from - 1])
 
 
 ## A flat annulus sector (top, bottom and its four sides) from radius r0 to
@@ -795,7 +800,7 @@ func _fuse_marks(b: Firecracker, d: Dictionary, shown: Vector3, delta: float) ->
 	if not d.has("from") or left > float(d["from"]):
 		d["from"] = maxf(left, 0.3)
 	count.scale = Vector3.ONE * maxf(Rules.PUPPET_BURST_RADIUS * shrink, 0.15)
-	var beat := 0.5 + 0.5 * sin(_time * lerpf(8.0, 30.0, hurry))
+	var beat := 0.5 + 0.5 * sin(_time * lerpf(8.0, 30.0, hurry)) * GameSettings.current().flash_scale()
 	(d["count_mat"] as StandardMaterial3D).albedo_color.a = lerpf(0.5, 1.0, beat * hurry + (1.0 - hurry) * 0.5)
 	(d["edge"] as Node3D).scale = Vector3.ONE * Rules.PUPPET_BURST_RADIUS * (1.0 + 0.03 * beat)
 	# The dotted arc: the flight's own parabola from here down to the spot.
@@ -862,21 +867,25 @@ func _free_marks(d: Dictionary) -> void:
 # --- The Crumbling rim --------------------------------------------------------
 
 const RIM_FALL_TIME := 2.6
+## A board cracks once the true rim (arena_radius) is this far into it (a
+## share of its width, each board its own between x and y), so the floor and
+## the boards drawn never disagree by more than that.
+const RIM_CRACK_DEPTH := Vector2(0.15, 0.4)
+## A warning lapses this long after the rim should have reached its boards
+## (a boss_floor that was rolled back): they stop shaking and stay.
+const RIM_WARN_SLACK := 1.0
 
-## "boss_floor": the boards from r out to from are going. They creak and
-## shake for its warning w, then crack one after another, from the side
-## nearest the Boss round both ways, as the rim crumbles in.
-func _rim_warn(r: float, from: float, w: float, boss: Vector2) -> void:
+## "boss_floor": the boards from r out to from are going. They creak, shake
+## and shed dust for its warning; each cracks once the real rim has eaten
+## into it (_step_rim).
+func _rim_warn(r: float, from: float, w: float, _boss: Vector2) -> void:
 	var shrink := maxf(from - r, 0.0) / Rules.BOSS_FLOOR_SHRINK_SPEED
-	var toward := boss.angle() if boss.length() > 0.5 else PI * 0.5
 	_play("stage_creak")
 	for i in _sectors.size():
 		if _sector_inner[i] < r - 0.01 or _sector_inner[i] >= from - 0.01 or _sector_drop[i] >= 0.0:
 			continue
-		var c := _sector_centre(i)
-		var apart := absf(wrapf(Vector2(c.x, c.z).angle() - toward, -PI, PI)) / PI  # 0 nearest .. 1 across
 		_sector_warned_at[i] = _time
-		_sector_crack_at[i] = _time + w + shrink * (0.15 + 0.85 * apart)
+		_sector_crack_at[i] = _time + w + shrink + RIM_WARN_SLACK
 
 
 func _sector_centre(i: int) -> Vector3:
@@ -890,19 +899,22 @@ func _step_rim(arena_radius: float, delta: float) -> void:
 	var shaking := false
 	for i in _sectors.size():
 		var s := _sectors[i]
-		if grew or (arena_radius > _sector_inner[i] + 0.01 and _sector_drop[i] < 0.0 and _sector_crack_at[i] == INF):
-			if grew or _sector_drop[i] >= 0.0:
-				_sector_drop[i] = -1.0
-				_sector_crack_at[i] = INF
-				_sector_warned_at[i] = INF
+		var gives := _sector_outer[i] - _sector_depth[i] * (_sector_outer[i] - _sector_inner[i])
+		if grew or (_sector_drop[i] < 0.0 and _sector_crack_at[i] != INF and _time >= _sector_crack_at[i]
+				and arena_radius > gives):
+			_sector_crack_at[i] = INF  # a new Round, or a warning the rim never followed: it stays
+			_sector_warned_at[i] = INF
+		if grew or (arena_radius > gives and _sector_drop[i] < 0.0 and _sector_crack_at[i] == INF):
+			_sector_drop[i] = -1.0
 			s.transform = Transform3D(_sector_basis[i], _sector_home[i])
 			s.visible = true
 			continue
 		if _sector_drop[i] < 0.0:
-			var due := _time >= _sector_crack_at[i] or arena_radius <= _sector_inner[i] + 0.01
+			var due := arena_radius <= gives + 0.001
 			if not due:
-				# Warned: it creaks and shakes, harder as its moment nears.
-				var k := clampf((_time - _sector_warned_at[i]) / maxf(_sector_crack_at[i] - _sector_warned_at[i], 0.1), 0.0, 1.0)
+				# Warned: it creaks and shakes, harder as the rim nears it.
+				var near := clampf((_sector_outer[i] - arena_radius) / maxf(_sector_outer[i] - gives, 0.01), 0.0, 1.0)
+				var k := maxf(clampf((_time - _sector_warned_at[i]) / 1.5, 0.0, 1.0) * 0.6, near)
 				var amp := 0.02 + 0.07 * k * k
 				var wobble := Basis.from_euler(Vector3(sin(_time * 31.0 + i), 0.0, cos(_time * 37.0 + i)) * amp * 0.5)
 				s.transform = Transform3D(wobble * _sector_basis[i], _sector_home[i]
@@ -1113,7 +1125,7 @@ func _sync_curtain(stage: PuppetStage, arena_radius: float, delta: float) -> voi
 	_curtain_lane.visible = stage.curtain_warn > 0.0 or stage.curtain_sweep > 0.0
 	if _curtain_lane.visible:
 		_lane_mesh(_curtain_lane.mesh as ImmediateMesh, stage.curtain_o, w, arena_radius)
-	var beat := 0.5 + 0.5 * sin(_time * 14.0)
+	var beat := 0.5 + 0.5 * sin(_time * 14.0) * GameSettings.current().flash_scale()
 	_curtain_lane_mat.albedo_color.a = 0.18 + 0.2 * beat if stage.curtain_warn > 0.0 else 0.12
 	for k in _curtain_chevrons.size():
 		var c := _curtain_chevrons[k]
