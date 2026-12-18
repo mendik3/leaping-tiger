@@ -28,7 +28,7 @@ The contract with the game:
         hind_legs   (on seg_10)  armature: bones hl_0..2, hr_0..2
       (seg_15 carries the flame tail.)
     Clips (24 fps), keyed on the head and leg bones only (the body follows the path):
-    Idle, Laugh, DiveWindup, Dive, Crash, Stunned, Liftoff, Sulk, Bolt, Rage, Defeated.
+    Idle, Laugh, DiveWindup, Dive, Crash, Stunned, Liftoff, Sulk, Bolt, Rage, Defeated, Intro.
 
 Colours: every mesh has one white material, "paint" (the head a second, "paint_gloss", for its
 eyes, teeth, horns and gold), and carries its colours, pattern and baked occlusion in the vertex
@@ -690,7 +690,7 @@ def _lid_edge(c, axis, R, angle, n=24):
 # --- Animation ---------------------------------------------------------------------------
 
 CLIPS = {"Idle": 48, "Laugh": 36, "DiveWindup": 24, "Dive": 16, "Crash": 24, "Stunned": 48,
-         "Liftoff": 24, "Sulk": 48, "Bolt": 20, "Rage": 36, "Defeated": 48}
+         "Liftoff": 24, "Sulk": 48, "Bolt": 20, "Rage": 36, "Defeated": 48, "Intro": 66}
 
 
 def whiskers(turn, t, amp, droop=0.0, speed=1, back=0.0):
@@ -866,16 +866,48 @@ def pose(clip, t, turn, shift, size):
         legs(turn, "f", ((20*a, 30*a, 0), -30*a + 10*flex, 40*a), ((20*a, 30*a, 0), -30*a - 10*flex, 40*a))
         legs(turn, "h", ((-10, 30*a, 0), 10, 10), ((-10, 30*a, 0), 10, 10))
     elif clip == "Defeated":
-        # Droops, eyes close, mane gutters out, claws curl in (the client curls the body and fades it).
-        a = curve(t, [(0, 0), (.5, .8), (1, 1)])
-        turn["h_neck"] = (-24*a, 0, 0)
-        turn["h_head"] = (-12*a, 10*a, 22*a)
-        turn["h_jaw"] = (-8*a, 0, 0)
-        lids(turn, -72*a)
-        whiskers(turn, t, 4*(1 - a), droop=26*a, speed=1)
-        mane(turn, size, t, 4*(1 - a), lift=-14*a, sc=1 - .35*a)
-        legs(turn, "f", ((50*a, -20*a, 0), -90*a, 60*a), ((50*a, -20*a, 0), -90*a, 60*a))
+        # A diva's exit: a shocked "oh!", then a theatrical swoon, the back of one claw
+        # to her brow, eyes shut, mane guttering out (the client coils her body, bursts
+        # her Pearl and turns her into cloud and petals, tail first, head last).
+        shock = curve(t, [(0, 0), (.04, 1), (.14, 1), (.24, 0), (1, 0)])
+        swoon = curve(t, [(0, 0), (.12, 0), (.34, 1), (1, 1)])
+        sway = sin(t*tau*1.5) * swoon
+        a = curve(t, [(0, 0), (.4, .4), (1, 1)])
+        turn["h_neck"] = (16*shock + 26*swoon - 6*a, 0, 0)
+        turn["h_head"] = (12*shock + 18*swoon + 3*sway, 6*sway, 24*swoon + 4*sway)
+        turn["h_jaw"] = (-30*shock - 10*swoon, 0, 0)
+        lids(turn, 12*shock - 74*swoon)
+        turn["h_brow_l"] = (16*shock + 14*swoon, 0, 0)
+        turn["h_brow_r"] = (16*shock + 14*swoon, 0, 0)
+        whiskers(turn, t, 18*shock + 4*(1 - a), droop=26*a, speed=1 + 3*shock)
+        mane(turn, size, t, 4*(1 - a) + 8*shock, lift=14*shock - 14*a, sc=1 - .35*a)
+        # left fore claw up to her brow, the right one limp
+        legs(turn, "f", ((95*swoon + 20*shock, 30*swoon, 0), -95*swoon, 50*swoon),
+             ((30*shock + 40*a, -20*a, 0), -30*shock - 70*a, 50*a))
         legs(turn, "h", ((40*a, -10*a, 0), -70*a, 50*a), ((40*a, -10*a, 0), -70*a, 50*a))
+    elif clip == "Intro":
+        # Her entrance, timed to the countdown (66 frames = 2.75 s; the client moves her
+        # body): streamlined as she bursts up out of the sea, a breath drawn at the top,
+        # a huge roar with her head shaking and her mane blazing, then a smug settle.
+        rise = curve(t, [(0, 1), (.40, 1), (.47, 0), (1, 0)])
+        ant = curve(t, [(0, 0), (.39, 0), (.45, 1), (.49, 0), (1, 0)])
+        roar = curve(t, [(0, 0), (.46, 0), (.50, 1), (.66, 1), (.75, 0), (1, 0)])
+        settle = curve(t, [(0, 0), (.68, 0), (.82, 1), (1, 1)])
+        shake = sin(t*tau*12) * roar
+        turn["h_neck"] = (-10*rise + 22*ant - 8*roar + 4*settle*sin(t*tau*2), 0, 0)
+        turn["h_head"] = (-6*rise + 10*ant - 6*roar - 2*settle, 9*shake + 2*settle, 6*shake + 6*settle)
+        turn["h_jaw"] = (-2*rise - 6*ant - 48*roar - 5*settle, 0, 0)
+        lids(turn, -20*rise + 8*ant - 4*roar - 12*settle)
+        turn["h_brow_l"] = (12*ant - 22*roar - 6*settle, 0, 0)
+        turn["h_brow_r"] = (12*ant - 22*roar + 4*settle, 0, 0)
+        whiskers(turn, t, 4*rise + 20*roar + 9*settle + 6*ant, back=30*rise, speed=5)
+        mane(turn, size, t, 3*rise + 12*roar + 7*settle, lift=22*rise + 30*roar, sc=1 + .45*roar, speed=6)
+        flex = sin(t*tau*8)*roar
+        paddle = sin(t*tau*2)*settle
+        legs(turn, "f", ((55*rise + 30*roar + 20*paddle*settle, 35*roar, 0), -10*rise - 25*roar + 10*flex - 15*settle, -20*rise + 40*roar + 10*settle),
+             ((55*rise + 30*roar + 8*settle, 35*roar, 0), -10*rise - 25*roar - 10*flex - 10*settle, -20*rise + 40*roar))
+        legs(turn, "h", ((-45*rise - 10*roar - 15*settle, 30*roar, 0), 20*rise + 10*settle + 10*roar, 20*rise + 10*settle + 10*roar),
+             ((-45*rise - 10*roar - 15*settle, 30*roar, 0), 20*rise + 10*settle + 10*roar, 20*rise + 10*settle + 10*roar))
 
 
 def animate(rigs):

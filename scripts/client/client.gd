@@ -684,6 +684,7 @@ func _enter_match() -> void:
 	if _tour_active:
 		_tour_time = float(opts.get("tour-seconds", 20.0))
 	_match_time = 0.0
+	_queue_boss_shot("start")
 	_snaps.clear()
 	latest = {}
 	me = null
@@ -1733,6 +1734,9 @@ func _process(delta: float) -> void:
 			if v.visible:
 				at[id] = v.position
 		_boss_view.call("set_fighters", at)
+	if _boss_view != null and _boss_view.has_method("set_round_clock"):
+		# The countdown's clock, for an entrance timed to it (the dragon's).
+		_boss_view.call("set_round_clock", int(b.get("ph", -1)), lerpf(float(a.get("pt", 0.0)), float(b.get("pt", 0.0)), t))
 	if _boss_view != null:
 		_boss_view.floor_radius = radius
 		_boss_view.hazard = _hazard
@@ -2531,6 +2535,20 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 ## match camera), then quit.
 ## Boss Rush (--screenshot): a shot a moment after the boar's big beats, a few of each.
 func _queue_boss_shot(kind: String) -> void:
+	# TEMP (animator, not committed): DRAGON_BURST="event:delay:n:times;..." bursts of n frames 1/15 s apart.
+	for spec: String in OS.get_environment("DRAGON_BURST").split(";", false):
+		var q := spec.split(":")
+		if q[0] != kind:
+			continue
+		var seen := int(_boss_shot_tags.get("B_" + kind, 0))
+		if seen >= int(q[3]):
+			return
+		_boss_shot_tags["B_" + kind] = seen + 1
+		for i in int(q[2]):
+			_boss_shots.append([_match_time + float(q[1]) + float(i) / 15.0, "B_%s_%d_%02d" % [kind, seen + 1, i]])
+		return
+	if OS.get_environment("DRAGON_BURST") != "":
+		return
 	var plan := {"boar_windup": [1.0, 3], "boar_crash": [0.6, 3], "boss_defeated": [1.4, 1], "boss_win": [1.0, 1],
 		"boar_hit": [0.15, 2], "ai_telegraph": [0.5, 8], "ai_fire": [0.9, 8], "ai_sweep": [0.9, 12], "ai_overheat": [1.0, 2],
 		"ai_phase": [0.4, 2], "ai_parry": [0.05, 3], "speech_shot": [0.0, 2], "ai_interlude": [1.2, 2], "ai_taunt": [0.9, 6],
@@ -2562,6 +2580,17 @@ func _queue_boss_shot(kind: String) -> void:
 
 
 func _maybe_screenshot() -> void:
+	if OS.get_environment("DRAGON_BURST") != "":
+		# TEMP (animator): the earliest due burst frame, one a frame.
+		var bi := -1
+		for i in _boss_shots.size():
+			if _match_time >= float(_boss_shots[i][0]) and (bi < 0 or float(_boss_shots[i][0]) < float(_boss_shots[bi][0])):
+				bi = i
+		if bi >= 0:
+			var bp := "%s/leapingtiger_%s.png" % [String(opts["screenshot"]), String(_boss_shots[bi][1])]
+			get_viewport().get_texture().get_image().save_png(bp)
+			_boss_shots.remove_at(bi)
+		return
 	for i in range(_boss_shots.size() - 1, -1, -1):
 		if _match_time >= float(_boss_shots[i][0]):
 			var bp := "%s/leapingtiger_%s.png" % [String(opts["screenshot"]), String(_boss_shots[i][1])]
