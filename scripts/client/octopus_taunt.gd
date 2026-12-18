@@ -5,8 +5,10 @@ extends AiTaunt
 ## line and the "octopus_taunt" event names it) dressed as a posh golf pro's
 ## card instead of a terminal: an ivory scorecard with a club-green border and
 ## a gold rule, his name in small capitals and the line in an italic serif,
-## written out (no typing keys) and fading. Lines are Rules.OCTOPUS_TAUNTS;
-## there is no voice. A small card in the top right corner, under the round
+## written out (no typing keys) and fading. Lines are Rules.OCTOPUS_TAUNTS,
+## each spoken by its clip "octopus_taunt_<moment>_<n>" (n from 1;
+## assets/audio/voice/, docs/audio.md) on the Voice bus, which ducks the
+## music and effects under it (Sfx), with the card up until it ends. A small card in the top right corner, under the round
 ## plaque (HudPlaque) and over the sea, so it never covers the deck, the
 ## health bar, the team Stocks or the lesson prompt; a line wraps onto a
 ## second row.
@@ -34,8 +36,8 @@ func _line(m: String, n: int, _animal: String, _pool: int) -> String:
 	return Rules.octopus_taunt_text(m, n)
 
 
-func _voice(_m: String, _n: int) -> String:
-	return ""
+func _voice(m: String, n: int) -> String:
+	return "octopus_taunt_%s_%d" % [m, n + 1]
 
 
 func _cps() -> float:

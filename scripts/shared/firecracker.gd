@@ -28,8 +28,8 @@ func stat(key: String) -> float:
 ## As the Gong Golf ball, but every golf hop leaves the boards
 ## (Rules.PUPPET_FC_MIN_LIFT): a bundle flies and bursts where it lands.
 func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0,
-		turned_back := false) -> bool:
-	var hit := super.apply_hit(dir, swing_charge, power, drain_mult, lift_mult, turned_back)
+		turned_back := false, arena_radius := Rules.ARENA_RADIUS) -> bool:
+	var hit := super.apply_hit(dir, swing_charge, power, drain_mult, lift_mult, turned_back, arena_radius)
 	if hit:
 		vel.y = maxf(vel.y, Rules.PUPPET_FC_MIN_LIFT)
 	return hit

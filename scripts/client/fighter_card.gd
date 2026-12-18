@@ -1,9 +1,9 @@
 class_name FighterCard
 extends PanelContainer
-## One fighter on the select screen: its portrait (from assets/art/portraits/,
-## AI-made from the game's own render of it, ADR 0018), cut round, or where there
-## is none its emblem (the animal's spirit, a paper-cut over a splash of its own
-## colour, from assets/icons/spirits/), a
+## One fighter on the select screen: its emblem (the animal's spirit, a
+## paper-cut over a splash of its own colour, from assets/icons/spirits/, as in
+## 0.2), or where there is none its portrait (assets/art/portraits/, AI-made
+## from the game's own render of it), cut round, a
 ## badge for its Signature, dots in the colours of the players who picked it,
 ## its name (its title, wrapped onto two lines and shrunk to fit, so every card
 ## keeps the same width) and, under it, the animal and its archetype. Client only. Emits `chosen` when clicked
@@ -49,10 +49,10 @@ func setup(animal_name: String) -> void:
 	_emblem.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_emblem.draw.connect(_draw_emblem)
 	box.add_child(_emblem)
-	if ResourceLoader.exists(PORTRAITS % animal):
-		_portrait = load(PORTRAITS % animal) as Texture2D
-	elif ResourceLoader.exists(SPIRITS % animal):
+	if ResourceLoader.exists(SPIRITS % animal):
 		_spirit = load(SPIRITS % animal) as Texture2D
+	elif ResourceLoader.exists(PORTRAITS % animal):
+		_portrait = load(PORTRAITS % animal) as Texture2D
 	var badge := SigIcon.new()
 	badge.animal = animal
 	badge.size = Vector2(40, 40)
@@ -183,8 +183,8 @@ func _restyle() -> void:
 		scale = target
 
 
-## The emblem: the animal's portrait cut round (or its spirit over its splash
-## of colour), and one dot per player who picked this fighter, in their colour.
+## The emblem: the animal's spirit over its splash of colour (or its portrait
+## cut round), and one dot per player who picked this fighter, in their colour.
 ## Hovered or chosen, a warm halo breathes behind it and the picture swells a
 ## touch; chosen, a lacquer ring closes round it.
 func _draw_emblem() -> void:

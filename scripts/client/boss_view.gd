@@ -596,7 +596,7 @@ func on_event(ev: Dictionary) -> void:
 			_play("swing_charge", -4.0, 0.35)
 		"boar_pound":
 			_play("impact_thud", 3.0, 0.5)
-			_play("twist_quake", -4.0, 1.0)
+			_play("ground_quake", -4.0, 1.0)
 			_shake = maxf(_shake, 0.5)
 			_puff(Vector3(float(ev["x"]), 0.2, float(ev["z"])), 18, 6.0)
 		"boar_ring":

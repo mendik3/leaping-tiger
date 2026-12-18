@@ -216,7 +216,7 @@ func test_bamboo_head_on_knockback_is_pinned() -> void:
 		var f := t.fighter("light", Vector3.ZERO)
 		var start := c - dir * (_radius(i) + f.stat("radius") + 0.01)
 		f.pos = Vector3(start.x, 0, start.y)
-		f.balance = 0.0
+		f.balance = 1.0  # all but empty: the fastest knockback, but not a Smash (a Smash always goes out)
 		f.apply_hit(dir, 1.0, Rules.archetype("heavy")["power"])
 		for k in 120:
 			f.step(t.frame(), Rules.DT, Rules.ARENA_RADIUS, hz)

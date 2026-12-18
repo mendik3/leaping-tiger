@@ -18,7 +18,9 @@ const GHOST_SHIMMER := 0.12
 var _make_view: Callable
 var _pose: Callable
 ## owner id -> {"view": Node3D, "pos": Vector3, "facing": Vector2, "age": float,
-## "spin": float (seconds into its spin, < 0 while it stands)}
+## "spin": float (seconds into its spin, < 0 while it stands), "poke": float
+## (seconds into its staff strike, < 0 until then; it holds the staff level
+## from ready_poke() on, its own club hidden, as SigFx draws the staff)}
 var _decoys: Dictionary = {}
 var _ghosts: Dictionary = {}  ## fighter id -> true while drawn as a ghost
 
@@ -37,17 +39,27 @@ func update(cl: Array, animal_of: Callable, delta: float) -> void:
 		listed[id] = true
 		if not _decoys.has(id):
 			_decoys[id] = {"view": _make_view.call(id), "pos": Vector3(float(c[1]), 0.0, float(c[2])),
-				"facing": Vector2(float(c[3]), float(c[4])), "age": 0.0, "spin": -1.0}
+				"facing": Vector2(float(c[3]), float(c[4])), "age": 0.0, "spin": -1.0, "poke": -1.0, "held": false}
 	for id: int in _decoys.keys():
 		var d: Dictionary = _decoys[id]
 		var spinning := float(d["spin"]) >= 0.0
-		if not listed.has(id) and not spinning:
+		var poking := float(d["poke"]) >= 0.0
+		if not listed.has(id) and not spinning and not poking:
 			_drop(id)  # gone without a word (its fighter walked off the Arena)
 			continue
 		var animal := String(animal_of.call(id))
 		var view: Node3D = d["view"]
 		d["age"] = float(d["age"]) + delta
-		if spinning:
+		if poking or bool(d["held"]):
+			if poking:
+				d["poke"] = float(d["poke"]) + delta
+				if float(d["poke"]) >= SigFx.STAFF_LIFE:
+					_drop(id)
+					continue
+			_pose.call(view, d["pos"], d["facing"], Fighter.State.NORMAL, 0.0, 0.0, 0.0, animal, 0.0, false,
+				Vector3.ZERO, -1.0)
+			(view.get_node("Club") as Node3D).visible = false
+		elif spinning:
 			d["spin"] = float(d["spin"]) + delta
 			if float(d["spin"]) >= Rules.SWING_RECOVERY:
 				_drop(id)
@@ -65,6 +77,20 @@ func update(cl: Array, animal_of: Callable, delta: float) -> void:
 func spin(id: int) -> void:
 	if _decoys.has(id):
 		(_decoys[id] as Dictionary)["spin"] = 0.0
+
+
+## The decoy of fighter id turns to face `facing` (where it will poke) and
+## winds up its staff strike, holding the staff level.
+func ready_poke(id: int, facing: Vector2) -> void:
+	if _decoys.has(id):
+		(_decoys[id] as Dictionary)["held"] = true
+		(_decoys[id] as Dictionary)["facing"] = facing
+
+
+## The decoy of fighter id strikes with its staff, then vanishes.
+func poke(id: int) -> void:
+	if _decoys.has(id):
+		(_decoys[id] as Dictionary)["poke"] = 0.0
 
 
 ## The decoy of fighter id was popped: gone at once (SigFx draws the puff).

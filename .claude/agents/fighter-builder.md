@@ -18,13 +18,9 @@ You add Fighters to Leaping Tiger, a Godot 4.7 party brawler. Read `CLAUDE.md`, 
   - The front is -Z. The club points along -Z and is exactly `reach` long.
   - Slot colour goes only on the sash and the name label, never on the animal.
 
-## Concepts first (ADR 0018)
+## OpenRouter only when asked
 
-Before you build a new Fighter or Club (or redesign one), make its concept options and let the user choose; nothing gets built before that:
-
-- `python3 tools/art/make_concepts.py "<the animal, its persona and its Club>" --kind fighter` (or `--kind club` for a Club alone) makes 4 front/side/back sheets in `art/concepts/<slug>/` and a numbered `contact_sheet.jpg`. The OpenRouter key comes from `.env` (see `.env.example`); if it is missing, ask the user. Look at every option and `--reseed N` any that is off-style or shows text.
-- Show the user the contact sheet (`open` it and give its path) with a line on each option, then **stop and ask** which direction to build, or what to mix. Record the answer with `--pick N[,N] --note "..."`.
-- Then build the model from the chosen sheet: hand it to the `modeler` agent, or follow it yourself in step 2. Run `python3 tools/art/make_images.py --list-3d` first: a mesh from OpenRouter is allowed only under ADR 0018's conditions (licence allows shipping, low-poly and within budget, separate parts for animation, cached with a manifest, approved by the user); otherwise build it in code. No generated 2D image goes into the game.
+No concept sheets, generated images or meshes unless the user asks for them. When they do, settle the direction with them first and get a yes on the cost (`tools/art/make_concepts.py`, `tools/art/make_images.py`).
 
 ## Steps
 

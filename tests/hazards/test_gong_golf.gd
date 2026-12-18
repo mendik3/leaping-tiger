@@ -272,6 +272,46 @@ func test_a_timed_parry_traps_an_incoming_ball() -> void:
 	t.done()
 
 
+## A Parry meeting a ball in the air (a lob at head height) heads it along the
+## fighter's aim instead of trapping it.
+func test_a_timed_parry_heads_a_lob_away() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(4, 0, 0), Vector3(-8, 0, 6)], ["tiger", "tiger"], {1: 1, 2: 0})
+	var pitch := s.hazard as GongGolf
+	var keeper: Fighter = s.fighters[1]
+	keeper.facing = Vector2.DOWN  # aiming +z: out toward the sideline
+	pitch.ball.pos = Vector3(1.4, 2.1, 0)
+	pitch.ball.vel = Vector3(10, 1, 0)
+	var evs := Kit.run(s, {1: Kit.parry()}, 5)
+	t.check(Kit.of(evs, "gong_header").size() == 1 and Kit.of(evs, "gong_trap").is_empty(), "the Parry heads the high ball")
+	t.check(pitch.ball.vel.z > Rules.GONG_HEADER_SPEED * 0.8 and absf(pitch.ball.vel.x) < 1.0,
+		"along the keeper's aim (vel %s)" % str(pitch.ball.vel))
+	t.check(keeper.state == Fighter.State.NORMAL and keeper.parry_cooldown == 0.0, "and it counts as a successful Parry")
+
+	# Above the reach of a header the ball sails on.
+	var high := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(4, 0, 0), Vector3(-8, 0, 6)], ["tiger", "tiger"], {1: 1, 2: 0})
+	var over := (high.hazard as GongGolf).ball
+	over.pos = Vector3(1.4, Rules.GONG_HEADER_HEIGHT + 1.5, 0)
+	over.vel = Vector3(10, 2, 0)
+	evs = Kit.run(high, {1: Kit.parry()}, 5)
+	t.check(Kit.of(evs, "gong_header").is_empty() and over.vel.x > 5.0, "a ball far overhead is out of reach")
+	t.done()
+
+
+## A full lob from the kickoff spot with nobody in its way is a chip: it lands
+## and checks up short of the gong instead of rolling in.
+func test_a_kickoff_chip_stops_short_of_the_gong() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-Rules.GONG_KICKOFF_GAP, 0, 0), Vector3(8, 0, 9)], ["tiger", "panda"], {1: 0, 2: 1})
+	var pitch := s.hazard as GongGolf
+	_charged_swing(s, 1, Vector2.RIGHT, 40)
+	var first_speed := Vector2(pitch.ball.vel.x, pitch.ball.vel.z).length()
+	var evs := Kit.run(s, {}, 300)
+	t.check(first_speed < Rules.PROP_KICK_SPIN * 0.8, "a full lob leaves slower than a hard low shot (%.1f m/s)" % first_speed)
+	t.check(Kit.of(evs, "gong_goal").is_empty() and pitch.ball.pos.x < Rules.GONG_FIELD_HALF.x - 3.0,
+		"it stops well short of the gong (x %.1f)" % pitch.ball.pos.x)
+	t.check(pitch.ball.pos.x > 8.0, "but still lands deep in the other half (x %.1f)" % pitch.ball.pos.x)
+	t.done()
+
+
 func test_walking_carries_the_ball_and_sprinting_pushes_it_ahead() -> void:
 	var results := []
 	for sprint: bool in [false, true]:
@@ -434,10 +474,12 @@ func test_rhino_carries_the_ball_on_its_horn_then_stomps_a_lob() -> void:
 	t.done()
 
 
-func test_elephant_blows_the_ball_from_beyond_the_cone() -> void:
-	var r := _sig_ball("elephant", Vector3(-8, 0, 0), Vector3(-1.5, 0, 0.4), 16)
+func test_elephant_blows_the_ball_in_its_cone() -> void:
+	var r := _sig_ball("elephant", Vector3(-5.5, 0, 0), Vector3(-1.5, 0, 0.4), 16)
 	t.check(int(r["kicks"]) >= 1 and float(r["top"]) >= Rules.GONG_TRUMPET_SPEED - 0.5,
-		"a ball %.1f m off is blown along the aim at %.1f m/s" % [6.5, r["top"]])
+		"a ball %.1f m off is blown along the aim at %.1f m/s" % [4.0, r["top"]])
+	var far := _sig_ball("elephant", Vector3(-8, 0, 0), Vector3(-1.5, 0, 0.4), 16)
+	t.check(int(far["kicks"]) == 0, "a ball 6.5 m off is out of the trumpet's reach")
 	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-8, 0, 0), Vector3(12, 0, 8)], [], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf
 	pitch.puddles.append([0.0, 0.0, 6.0, 99.0])  # x, z, radius, dries at
@@ -455,11 +497,15 @@ func test_tiger_juggles_the_ball_with_its_bounces() -> void:
 
 
 func test_kangaroo_pockets_the_ball_then_kicks_the_hardest_shot() -> void:
-	var r := _sig_ball("kangaroo", Vector3(-2, 0, 0), Vector3(-0.9, 0, 0), 30)
+	var r := _sig_ball("kangaroo", Vector3(-2, 0, 0), Vector3(-0.9, 0, 0), 55)
 	t.check((r["holds"] as Dictionary).has("pouch") and float(r["near"]) < 1.5, "the jabs carry it in the pouch")
 	t.check(float(r["top"]) > Rules.PROP_KICK_SPIN, "the double kick fires it harder than any swing (%.1f m/s)" % r["top"])
 	var s: RoundSim = r["sim"]
 	t.check((s.hazard as GongGolf).holder == GongGolf.NOBODY, "and lets it go")
+	var hop := float(Rules.signature("kangaroo")["hop"])
+	var landed := _sig_ball("kangaroo", Vector3(-6, 0, 0), Vector3(-6 + hop + 0.9, 0, 0), 55)
+	t.check((landed["holds"] as Dictionary).has("pouch"), "the bound lands on a ball %.1f m off and pockets it" % (hop + 0.9))
+	t.check(float(landed["top"]) > Rules.PROP_KICK_SPIN, "then kicks it (%.1f m/s)" % landed["top"])
 	t.done()
 
 
@@ -521,6 +567,33 @@ func test_duck_floats_the_ball_under_her_umbrella_and_drops_it_ahead() -> void:
 	var ball := (s.hazard as GongGolf).ball
 	t.check((r["holds"] as Dictionary).has("umbrella"), "the glide scoops the ball up")
 	t.check(int(r["kicks"]) >= 1 and ball.pos.x > f.pos.x + 1.0, "the whack drops it ahead of her")
+	t.done()
+
+
+## The Mouse's and the Duck's carries are short: the ball comes off after
+## GONG_FEET_CARRY_TIME / GONG_UMBRELLA_CARRY_TIME and is not scooped straight back up.
+func test_mouse_and_duck_carries_run_out() -> void:
+	for animal: String in ["mouse", "duck"]:
+		var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-3, 0, 0), Vector3(12, 0, 8)], [animal, "panda"], {1: 0, 2: 1})
+		var pitch := s.hazard as GongGolf
+		pitch.ball.pos = Vector3(-2.0 if animal == "mouse" else -1.0, 0, 0)
+		Kit.signature(s, 1, Vector2.RIGHT, 1)
+		var held := 0
+		var longest := 0
+		var carries := 0
+		for tick in 60:
+			s.step({1: Kit.frame(Vector2.RIGHT, Vector2.RIGHT)})
+			if pitch.holder == 1:
+				if held == 0:
+					carries += 1
+				held += 1
+				longest = maxi(longest, held)
+			else:
+				held = 0
+		var limit := Rules.GONG_FEET_CARRY_TIME if animal == "mouse" else Rules.GONG_UMBRELLA_CARRY_TIME
+		t.check(longest > 0 and longest <= roundi(limit / Rules.DT) + 1,
+			"%s: the carry lasts %.2f s at most (held %.2f s)" % [animal, limit, longest * Rules.DT])
+		t.check(carries == 1, "%s: and the ball is not scooped straight back up (%d carries)" % [animal, carries])
 	t.done()
 
 

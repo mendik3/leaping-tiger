@@ -21,6 +21,11 @@ var kickoff_spots: Dictionary = {}
 ## "horn" (Rhino), "pouch" (Kangaroo), "feet" (Mouse) or "umbrella" (Duck).
 var holder: int = NOBODY
 var hold_kind: String = ""
+var hold_time: float = 0.0  ## seconds the current carry has lasted
+## The fighter whose carry just ran out (Rules.GONG_*_CARRY_TIME) and the
+## seconds left before its Signature can pick the ball up again.
+var dropped_by: int = NOBODY
+var regrab: float = 0.0
 
 const NOBODY := GongBall.TARGET_ID  ## no fighter has this id
 
@@ -128,9 +133,9 @@ func round_step(sim: RoundSim) -> void:
 			sim.events.append({"t": "sudden_death"})
 
 
-## Fighters touching the ball on the ground: one in its Parry window traps it
-## at its feet; anyone else dribbles it on. A standing Hair Clone decoy is
-## solid: the ball bounces off it.
+## Fighters touching the ball: one in its Parry window heads a ball in the air
+## along its aim or traps a lower one at its feet; anyone else dribbles it on.
+## A standing Hair Clone decoy is solid: the ball bounces off it.
 func _touches(sim: RoundSim) -> void:
 	for owner: int in sim.clones:
 		var c: Dictionary = sim.clones[owner]
@@ -151,6 +156,10 @@ func _touches(sim: RoundSim) -> void:
 		var offset := Vector2(ball.pos.x - f.pos.x, ball.pos.z - f.pos.z)
 		var contact := Rules.GONG_BALL_RADIUS + f.stat("radius")
 		var above := ball.pos.y - f.pos.y
+		if f.is_parrying() and above >= Rules.GONG_HEADER_FROM and above <= Rules.GONG_HEADER_HEIGHT \
+				and offset.length() < contact + Rules.GONG_TRAP_REACH:
+			_header(sim, f)
+			return
 		if f.is_parrying() and above >= -Rules.SWING_MAX_HEIGHT_DIFF and above <= Rules.GONG_TRAP_HEIGHT \
 				and offset.length() < contact + Rules.GONG_TRAP_REACH:
 			_trap(sim, f)
@@ -221,6 +230,15 @@ func _trap(sim: RoundSim, f: Fighter) -> void:
 	sim.events.append({"t": "gong_trap", "by": f.id, "x": ball.pos.x, "z": ball.pos.z})
 
 
+## A Parry meeting a ball in the air heads it along the fighter's aim.
+func _header(sim: RoundSim, f: Fighter) -> void:
+	_let_go()
+	var aim := f.facing.normalized() if not f.facing.is_zero_approx() else Vector2(-signf(f.pos.x), 0.0)
+	ball.launch(Vector3(aim.x, 0.0, aim.y) * Rules.GONG_HEADER_SPEED + Vector3.UP * Rules.GONG_HEADER_LIFT)
+	f.parry_succeeded()
+	sim.events.append({"t": "gong_header", "by": f.id, "x": ball.pos.x, "z": ball.pos.z})
+
+
 func _roll(sim: RoundSim) -> void:
 	var half := Rules.GONG_FIELD_HALF - Vector2.ONE * Rules.GONG_BALL_RADIUS
 	var at := Vector2(ball.pos.x, ball.pos.z)
@@ -238,8 +256,19 @@ func _roll(sim: RoundSim) -> void:
 		next.y = clampf(next.y, -half.y, half.y)
 		if velocity.y * next.y > 0.0:
 			velocity.y *= -Rules.GONG_WALL_BOUNCE
-	var wet := Rules.PUDDLE_FRICTION_MULT if slippery(ball.pos) else 1.0  # Monsoon Trumpet's rain
-	ball.settle(next, velocity, Rules.GONG_BALL_FRICTION * wet, Rules.DT)
+	var up := ball.vel.y - Rules.GRAVITY * Rules.DT
+	var y := ball.pos.y + up * Rules.DT
+	if y <= 0.0:
+		y = 0.0
+		if ball.pos.y > 0.0:  # landing: the harder the fall, the more pace it loses
+			var hard := clampf(-up / Rules.GONG_LOB_LIFT, 0.0, 1.0)
+			velocity *= lerpf(1.0, Rules.GONG_LAND_KEEP, hard * hard)  # small hops barely slow it
+		up = -up * Rules.GONG_BALL_BOUNCE if up < -Rules.GONG_BALL_HOP_MIN / Rules.GONG_BALL_BOUNCE else 0.0
+		if is_zero_approx(up):
+			var wet := Rules.PUDDLE_FRICTION_MULT if slippery(ball.pos) else 1.0  # Monsoon Trumpet's rain
+			velocity = velocity.move_toward(Vector2.ZERO, Rules.GONG_BALL_FRICTION * wet * Rules.DT)
+	ball.pos = Vector3(next.x, y, next.y)
+	ball.vel = Vector3(velocity.x, up, velocity.y)
 
 
 func _goal(sim: RoundSim, team: int, at: Vector3) -> void:
@@ -297,6 +326,13 @@ func _signature_ball(sim: RoundSim) -> void:
 		if h == null or not h.is_in() or h.state == Fighter.State.KNOCKBACK or (ball.hit_this_tick and not ball.pinned) \
 				or not _still_carrying(h):
 			_let_go()
+		else:
+			hold_time += Rules.DT
+			if hold_time > _carry_limit() + 0.0001:
+				dropped_by = holder
+				regrab = Rules.GONG_REGRAB_TIME
+				_let_go()  # it rolls or drops on with its carrier's motion
+	regrab = maxf(0.0, regrab - Rules.DT)
 	for f: Fighter in sim.fighters.values():
 		if not f.is_in() or f.state == Fighter.State.KNOCKBACK:
 			continue
@@ -327,6 +363,21 @@ func _signature_ball(sim: RoundSim) -> void:
 					_glide(sim, f)
 	if holder != NOBODY:
 		_carry(sim.fighters[holder] as Fighter)
+
+
+## How long a carry of this kind may last; INF: as long as the move does.
+func _carry_limit() -> float:
+	match hold_kind:
+		"feet":
+			return Rules.GONG_FEET_CARRY_TIME
+		"umbrella":
+			return Rules.GONG_UMBRELLA_CARRY_TIME
+	return INF
+
+
+## Whether f's carry ran out a moment ago, so it cannot scoop the ball up again yet.
+func _regrab_blocked(f: Fighter) -> bool:
+	return f.id == dropped_by and regrab > 0.0
 
 
 func _still_carrying(f: Fighter) -> bool:
@@ -373,7 +424,8 @@ func _pouch(sim: RoundSim, f: Fighter, s: Dictionary) -> void:
 		if holder == f.id or _near(f, float(kick["range"])):
 			_kick(sim, f, _ahead(f, Rules.GONG_POUCH_KICK.x) + Vector3.UP * Rules.GONG_POUCH_KICK.y)
 	elif holder == NOBODY and not ball.hit_this_tick and f.state_time < float((blows.back() as Dictionary)["at"]) \
-			and _in_front(f, Rules.GONG_POUCH_REACH):
+			and f.pos.y < Rules.GONG_POUCH_HEIGHT and _in_front(f, Rules.GONG_POUCH_REACH):
+		# Pocketed on the ground: in the crouch, or as the bound lands on it.
 		_hold(f, "pouch")
 
 
@@ -391,7 +443,7 @@ func _dance(sim: RoundSim, f: Fighter) -> void:
 
 
 func _scurry(f: Fighter) -> void:
-	if holder == NOBODY and f.sig_buff > 0.0 and not ball.hit_this_tick \
+	if holder == NOBODY and f.sig_buff > 0.0 and not ball.hit_this_tick and not _regrab_blocked(f) \
 			and (f.state == Fighter.State.NORMAL or f.state == Fighter.State.CHARGING) \
 			and _near(f, f.stat("radius") + Rules.GONG_GLUE_REACH) and ball.pos.y < Rules.PROP_CONTACT_HEIGHT:
 		_hold(f, "feet")
@@ -401,7 +453,7 @@ func _glide(sim: RoundSim, f: Fighter) -> void:
 	if f.sig_impact:
 		if holder == f.id or _near(f, Rules.UMBRELLA_WHACK_RANGE):
 			_kick(sim, f, _ahead(f, Rules.GONG_UMBRELLA_DROP.x) + Vector3.UP * Rules.GONG_UMBRELLA_DROP.y)
-	elif holder == NOBODY and not ball.hit_this_tick and f.state == Fighter.State.SIGNATURE and f.is_gliding() \
+	elif holder == NOBODY and not ball.hit_this_tick and not _regrab_blocked(f) and f.state == Fighter.State.SIGNATURE and f.is_gliding() \
 			and _flat_to_ball(f).length() < Rules.GONG_UMBRELLA_REACH \
 			and ball.pos.y <= f.pos.y + Rules.GONG_UMBRELLA_HANG.x:
 		_hold(f, "umbrella")
@@ -418,7 +470,7 @@ func _carry(f: Fighter) -> void:
 			y = Rules.GONG_HORN_HEIGHT
 		"pouch":
 			r = f.stat("radius") + Rules.GONG_BALL_RADIUS * 0.5
-			y = Rules.GONG_POUCH_HEIGHT
+			y = f.pos.y + Rules.GONG_POUCH_HEIGHT  # rides the bound in the pouch
 		"feet":
 			moving = f.walk_vel
 			if moving.length_squared() > 0.01:
@@ -436,6 +488,7 @@ func _carry(f: Fighter) -> void:
 func _hold(f: Fighter, kind: String) -> void:
 	holder = f.id
 	hold_kind = kind
+	hold_time = 0.0
 	ball.state = Fighter.State.NORMAL
 
 

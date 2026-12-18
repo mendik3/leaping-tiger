@@ -21,11 +21,11 @@ Each animal's own special move, on its own button with a cooldown, such as Rhino
 _Avoid_: Special, ultimate, super, ability, skill
 
 **Armor**:
-What a Signature has after its untouchable start-up, until its last strike lands (a dash, a bounce chain, a cast, a flurry; not a burrow, a Hair Clone, an Umbrella Glide or a Lotus Dance, which are untouchable or rooted already): a strike still lands and drains some Balance, but it neither knocks the fighter back nor stops the move, and a Shockwave or a hazard cannot launch it. A strike on a fighter already at zero Balance is still a Smash and launches it, and a Parry (or a Lotus Dance) still turns the Signature's strike back and ends it.
+What a Signature has after its untouchable start-up, until its last strike lands (a dash, a bounce chain, a cast, Pouch Punch's bound but not its flurry; not a burrow, a Hair Clone, an Umbrella Glide or a Lotus Dance, which are untouchable or rooted already): a strike still lands and drains some Balance, but it neither knocks the fighter back nor stops the move, and a Shockwave or a hazard cannot launch it. A strike on a fighter already at zero Balance is still a Smash and launches it, and a Parry (or a Lotus Dance) still turns the Signature's strike back and ends it.
 _Avoid_: Super armor, hyper armor, poise, invincibility (the start-up is "untouchable")
 
 **Hair Clone**:
-The Monkey's Signature: like the Monkey King plucking a hair and blowing it into a double, it vanishes for a moment and leaves a decoy of itself where it stood. While vanished it cannot be touched and its opponents cannot see it; the decoy can be struck, and a strike pops it in a puff of smoke without hurting the Monkey. When the Monkey reappears (its time runs out, or its player presses the Signature again), a decoy still standing spins once, striking all round like a spin, and vanishes. Its spin is a Signature strike, so a Parry turns it back on the Monkey.
+The Monkey's Signature: like the Monkey King plucking a hair and blowing it into a double, it vanishes for a moment and leaves a decoy of itself where it stood. While vanished it cannot be touched and its opponents cannot see it; the decoy can be struck, and a strike pops it in a puff of smoke without hurting the Monkey. When the Monkey reappears (its time runs out, or its player presses the Signature again), a decoy still standing spins once, striking all round like a spin, and vanishes. The Monkey is not there to take a turn-back, so a Parry cannot turn the spin back (nor can a Lotus Dance); a Dodge still avoids it. Its player can also reappear by Swing: the Monkey stands in sight for a blink, winding up (time to Parry on a quick reaction), then its staff shoots out to full length in a long, narrow line along its aim, a Signature strike that a Parry turns back like any other. The decoy, if still standing, pokes from its spot toward where its player aimed (the mouse) instead of spinning; a Parry stops that poke but turns nothing back.
 _Avoid_: Shadow clone, illusion, invisibility (the move); in code the decoy is a "clone"
 
 **Power Chord**:
@@ -61,7 +61,7 @@ The Crane's Signature: a spinning dance on one leg, in which nothing can move th
 _Avoid_: Rooted Stance (the move it replaced), counter, stance
 
 **Pouch Punch**:
-The Kangaroo's Signature: big boxing gloves pop out of its pouch for a flurry of three quick jabs as it steps in (each barely moves anyone, so the next one still lands), then it rocks back on its tail for a double kick that launches, with the Kangaroo's Shockwave. A Parry on any blow turns it back and ends the flurry.
+The Kangaroo's Signature: big boxing gloves pop out of its pouch, it crouches and bounds about 4 m along its aim with Armor (it cannot be steered, and a strike in mid-air drains its Balance but does not stop it), then lands into a flurry of three quick jabs as it steps in (each barely moves anyone, so the next one still lands; the flurry has no Armor) and rocks back on its tail for a double kick that launches, with the Kangaroo's Shockwave. A Parry on any blow turns it back and ends the flurry.
 _Avoid_: Tail Kick (the move it replaced), combo
 
 **Shockwave**:
@@ -89,7 +89,7 @@ A small floating platform that fighters fight on, with its own theme and one haz
 _Avoid_: Ring, map, level, stage, island
 
 **Twist**:
-A random happening during a round that every fighter has to deal with, such as a storm of falling coconuts, an earthquake or a golden peach to grab. One runs at a time, none in sudden death, and a room can switch them off: the Room's switch for them is called "Wacko mode".
+A random happening during a round that every fighter has to deal with, such as a storm of falling coconuts, a golden peach to grab, or the Firecracker String: a little Nian runs in panic straight across the arena, bumping whoever is in its lane, and the firecracker string tied to its tail pops cracker by cracker behind it, or an Earthquake: after a rumble the ground jolts back and forth and throws everyone standing on it about, without striking anyone, so the danger is the edge. One runs at a time, none in sudden death, and a room can switch them off: the Room's switch for them is called "Wacko mode". Part of the Match simulation on every peer (ADR 0005).
 _Avoid_: Event (in code, events are what the round reports to clients), random event, modifier
 
 **Hazard**:
@@ -155,7 +155,7 @@ How steady a fighter is on their feet. Hits drain it, it slowly recovers, and th
 _Avoid_: Health, HP, damage, stamina (in code and rules; "%" is only how the HUD displays it)
 
 **Smash**:
-A hit that lands on a fighter whose balance is already at zero (a swing turned back by a Parry counts, and so does a Boss's own hit: the boar's charge, the Giant AI's shots and sweeps). It launches them far higher than any normal hit, off the arena, and the client plays the splat gag: the fighter flies off into the sky with a twinkle, then comes back and smooshes face first against the screen. A Ring-out launched off the arena fast enough (a really strong hit) plays the gag too. If it ends the Round (no other side is left in) the smoosh is big in the middle of the screen; otherwise it is a quicker, smaller one in the screen corner nearest where the fighter flew off, so the fight stays readable.
+A hit that lands on a fighter whose balance is already at zero (a swing turned back by a Parry counts, and so does a Boss's own hit: the boar's charge, the Giant AI's shots and sweeps). It launches them far higher than any normal hit, off the arena, however weak the hit was, and it always ends in a Ring-out: a Smashed fighter cannot come back down on the Arena (whatever stops its flight there, it is flung out again) and cannot Recover or catch the rim. The client plays the splat gag: the fighter flies off into the sky with a twinkle, then comes back and smooshes face first against the screen. A Ring-out launched off the arena fast enough (a really strong hit) plays the gag too. If it ends the Round (no other side is left in) the smoosh is big in the middle of the screen; otherwise it is a quicker, smaller one in the screen corner nearest where the fighter flew off, so the fight stays readable.
 _Avoid_: KO, finisher, fatality
 
 **Round**:
@@ -166,7 +166,7 @@ _Avoid_: Game, match (a match is made of rounds)
 One remaining chance to fight in the Round. A Ring-out spends a Stock. A fighter with Stocks left returns at their spawn point with full Balance.
 
 **Gongball**:
-A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing lobs it, a Swing released while running across your aim bends it, a Parry traps it, a fighter in its path blocks a low lob, walking carries it, and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
+A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing chips it up (a lob trades pace for height and checks up where it lands), a Swing released while running across your aim bends it, a Parry traps it, or heads it away along your aim when it comes in the air, a fighter in its path blocks a low lob, walking carries it, and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
 _Avoid_: soccer, football (for the mode); Gong Golf (its old name)
 
 **Kickoff**:
@@ -192,7 +192,7 @@ The big opponent of a Boss Rush, part of the Round's simulation like the fighter
 _Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
 
 **Giant Octopus**:
-Master Eight-Iron, a Boss: a snobbish golf pro clinging to the stern of the Drifting Junk, its head over the rail and four tentacles gripping the rail, each holding a golf club, with a caddy bag of spare clubs on its back. It never walks; a tentacle moving to another grip spot lets go, sinks and slithers along the hull outside the rail, and rises there. It practice-swings (its Telegraph: the arc marked on the deck) before each big club swing, Heaves the deck, and squirts Ink fairways. A Club clash knocks a club out of a tentacle, which is then bare and can be severed; Caddy crabs bring it fresh clubs; with all four bare or severed it is Stunned. Strikes on an armed tentacle or its head outside an opening bounce off ("BLOCKED"). Its fight has a front nine and a Back nine, and it says Taunts like the Giant AI's, as a prim golf pro.
+Master Eight-Iron, a Boss: a snobbish golf pro clinging to the stern of the Drifting Junk, its head over the rail and four tentacles gripping the rail, each holding a golf club, with a caddy bag of spare clubs on its back. It never walks; a tentacle moving to another grip spot lets go, sinks and slithers along the hull outside the rail, and rises there. It practice-swings (its Telegraph: the arc marked on the deck) before each big club swing, Heaves the deck, and spits Ink blobs. A Club clash knocks a club out of a tentacle, which is then bare and can be severed; Caddy crabs bring it fresh clubs; a returned shot in its face (a golfed-back barrel past its Goalies, or a chip shot) Stuns it. Strikes on an armed tentacle or its head outside an opening bounce off ("BLOCKED"). Its fight has a front nine and a Back nine, and it says Taunts like the Giant AI's, as a prim golf pro.
 _Avoid_: Kraken, squid (in code: `octopus`, `OctopusBoss`)
 
 **Marionette Nian**:
@@ -228,28 +228,51 @@ The Giant Octopus's opening, a test of timing: any Swing (or other strike) that 
 _Avoid_: Parry (a Parry is a fighter's guard), counter
 
 **Bare tentacle**:
-A Giant Octopus tentacle with no club, after a Club clash: it only slaps weakly, and it is a Part that strikes can sever, gone for the fight. A Caddy crab brings it a spare club, while the bag has any.
+A Giant Octopus tentacle with no club, after a Club clash or a Parry disarm: it is a Part that strikes can sever, gone for the fight, but it lashes out harder than a club swing, by turns a Tentacle sweep and a Tentacle slam. A Caddy crab brings it a spare club, while the bag has any.
 _Avoid_: Disarmed arm, weak point
 
+**Goalie**:
+A Giant Octopus tentacle still holding its club that catches a barrel golfed back at its face and swats it away, harmless. It covers the barrel's path when, seen from the octopus's head, its end lies close to the barrel's line in; only a barrel past bare or severed tentacles gets through.
+
 **Caddy crab**:
-A small crab that scuttles out of the Giant Octopus's caddy bag carrying a spare club, a moment after a tentacle goes bare, and runs along the deck by the rail to it: when it arrives, the tentacle re-grips. A Swing or Combo hit knocks it far, usually overboard, club and all. In its Rage they come two at once. Never a fighter, only a light strike target.
+A small crab that scuttles out of the Giant Octopus's caddy bag carrying a spare club, a moment after a tentacle goes bare, and runs along the deck by the rail to it: when it arrives, the tentacle re-grips.  It nips any fighter in its path (a small knock). A Swing or Combo hit knocks it far, usually overboard, club and all. In its Rage they come two at once. Never a fighter, only a light strike target.
 _Avoid_: Minion, add, pet
 
 **Tee shot**:
-The Giant Octopus's move from the Back nine on: it tees up a barrel by its head and waggles (its Telegraph: the lane marked across the deck), shouts "Fore!" and drives the barrel down the lane, striking every fighter in its path. A fighter's Swing on the barrel golfs it back into its face: damage, and a short daze when strikes do full damage. In its Rage, two or three barrels at once in a fan.
+The Giant Octopus's shot from the fight's start, every few seconds alongside its other moves (faster in the Back nine and its Rage): it tees up a barrel by its head and waggles (its Telegraph: the lane marked across the deck), shouts "Fore!" and drives the barrel down the lane, striking every fighter in its path. A fighter's Swing on the barrel golfs it back into its face: damage, and a short daze when strikes do full damage. In its Rage, two or three barrels at once in a fan.
 _Avoid_: Barrel roll, projectile (a fighter's Projectile is its own)
 
+**Parry disarm**:
+Any Parry by a fighter the Giant Octopus's club is landing on (or within reach of it), anywhere in the Parry, with no timing ring to meet: the club is knocked loose and the tentacle is bare, as by a small Club clash (no Stun). A Swing clash stays the bigger reward.
+_Avoid_: Parry clash, block
+
+**Tentacle sweep**, **Tentacle slam**:
+A Bare tentacle's two attacks, by turns, each Telegraphed on the deck. The sweep crosses a wide fan and knocks fighters hard toward the rail; the slam comes down along a long strip, and its shockwave knocks fighters beside it off Balance.
+_Avoid_: Slap (its old, weak attack)
+
+**Chip shot**:
+The Giant Octopus's putt at the fighter farthest from it, every few seconds alongside its other moves: a short aim line (its Telegraph), then a golf ball rolls along it. A Parry or a Swing sends the ball back into its face.
+_Avoid_: Bullet, projectile
+
+**Tentacle grab**:
+A Giant Octopus move: a tentacle rears over a circle where a fighter stands (its Telegraph), then grabs whoever is in it and drags them toward its beak to bite and fling them. Teammates striking that tentacle free them; a Dodge slips the grab.
+_Avoid_: Grapple, hold
+
+**Wave** (on the Drifting Junk):
+While the Giant Octopus's Heave leans the deck far enough, a wave builds over the low rail (its Telegraph: the low side marked) and washes over it, shoving fighters there toward the sea. A team holding the high side keeps the waves off.
+_Avoid_: Tsunami, splash
+
 **Back nine**:
-The Giant Octopus's second phase, below 60% of its health, opened by an Interlude: it changes clubs (its caddy bag refilled), announces "Back nine. Now we play properly.", the Drifting Junk's cargo crates come loose (sliding downhill in every Heave; the arena's part), and its Tee shots begin. Its first phase is the front nine.
+The Giant Octopus's second phase, below 60% of its health, opened by an Interlude: it changes clubs (its caddy bag refilled), announces "Back nine. Now we play properly.", the Drifting Junk's cargo crates come loose (sliding downhill in every Heave; the arena's part), and its Tee shots come faster. Its first phase is the front nine.
 _Avoid_: Phase 2, second half
 
 **Heave**:
 The Giant Octopus pulling one rail of the Drifting Junk down with two tentacles (its Telegraph: they tense on the rail): the deck tilts toward that side and everyone on it slides downhill toward the sea, harder the steeper it gets. Fighters standing on the high side weigh it back level, the faster the more of the team is there. Weaker with every severed tentacle.
 _Avoid_: Tilt attack, capsize
 
-**Ink fairway**:
-A line of toxic ink the Giant Octopus squirts across the deck after a short Telegraph ("the rough"). The squirt strikes everyone along its lane as it lands (a Balance drain and a small knock, a Smash on a drained fighter); the puddle it leaves slows whoever stands in it, as a Mud puddle does, and drains their Balance steadily (never a Smash by itself) until it dries.
-_Avoid_: Ink trap, oil slick
+**Ink blob**:
+A glossy black blob of toxic ink the Giant Octopus rears and spits, arcing through the air onto a target circle (its Telegraph) where a fighter stood ("the rough"). The splat strikes everyone under it (a Balance drain and a knock outward, a Smash on a drained fighter); the round puddle it leaves spreads out, slows whoever stands in it, as a Mud puddle does, drains their Balance steadily (never a Smash by itself) and shrinks as it dries.
+_Avoid_: Ink fairway (its old form), ink trap, oil slick
 
 **Giant AI**:
 LAO-9000, Boss Rush's third Boss: a towering curved wall of screens across the back of the Jade Server Shrine (a bigger arena still, radius 18, its Crumbling rim deleted a ring a phase), its face spread across the middle screens; it never walks. It opens with a Speech, then fires Patterns of terminal glyphs, commands, scan lines and scrolling output from its screens, and Overheats after its big ones. A Parry sends its shots back into it, which always hurts it; a charged Swing can Bat a glyph back. Its Parts break, its plugs can be pulled, and its arena changes with each phase.
@@ -260,7 +283,7 @@ The Giant AI's body: the arc of monitors across the back of its arena, solid fro
 _Avoid_: Monitor, body (alone)
 
 **Pearl Dragon**:
-Lady Lung, a Boss: a long, vain, playful cloud dragon (jade and gold, whiskers, a flame mane) circling high over the Sea of Clouds, out of every strike's reach, chasing her Pearl. Wherever a fighter's strike leaves the Pearl she Dives at it; near an edge she Crashes into a Bridge, her opening. Holding the Pearl she fires Pearl bolts; she also sweeps her tail through a marked arc and gives Cloud puffs. Now and then her Pearl flickers with green glyphs.
+Lady Lung, a Boss: a long, vain, playful cloud dragon (jade and gold, whiskers, a flame mane) circling high over the Sea of Clouds, out of every strike's reach, chasing her Pearl. Wherever a fighter's strike leaves the Pearl she Dives at it; at a Pearl sunk in a Pearl hole she Crashes into a Bridge, her opening. Holding the Pearl she fires Pearl bolts; she also sweeps her tail through a marked arc and gives Cloud puffs, and her Thunder imps throw lightning orbs from the drifting clouds. Now and then her Pearl flickers with green glyphs.
 _Avoid_: Serpent, wyrm (in code: `dragon`, `DragonBoss`)
 
 **Pearl**:
@@ -268,7 +291,11 @@ The Pearl Dragon's glowing orb, struck like the Gong Golf ball (Swings, projecti
 _Avoid_: Ball, orb (in UI)
 
 **Dive**:
-The Pearl Dragon's swoop at her Pearl down a straight lane, its Telegraph the lane glowing on the floor; a fighter in the lane is hit. In the open she grabs the Pearl and flies off; at a Pearl near the edge of the floor it lies on (the main floor or a drifting cloud) she overshoots and Crashes. In her Rage each landing gets two: a pass, then the real one.
+The Pearl Dragon's swoop at her Pearl down a straight lane, its Telegraph the lane glowing on the floor; a fighter in the lane is hit. In the open she grabs the Pearl and flies off; at a Pearl sunk in a Pearl hole she misses, overshoots past the rim and Crashes. In her Rage each landing gets two: a pass, then the real one.
+
+**Pearl hole**:
+One of ten round openings like golf holes, evenly all round just inside the Sea of Clouds' main floor rim (moving in with the Crumbling rim): a little cloud vortex, a bit bigger than the Pearl, curls of cloud swirling into a dark opening onto the sky. A Pearl a fighter struck, rolling slowly over one, drops in and stays; the Pearl Dragon dives for it, misses, and Crashes into a Bridge. Her crash pops the Pearl back out. Fighters walk over a hole as over the floor.
+_Avoid_: cup, pit (in UI)
 
 **Bridge**:
 The Pearl Dragon's body lying across the void after a Crash, from the floor out to her head past the rim (often onto a drifting cloud): it is floor, a narrow strip fighters run along to strike her head (in full, she is Stunned) and whiskers. Her lift-off's Telegraph (her body glows and ripples tail to head) warns that it is going; anyone still on it then falls.
@@ -278,6 +305,18 @@ A slow glowing orb the Pearl Dragon fires from the Pearl in her claw (three at o
 
 **Cloud puff**:
 The Pearl Dragon blowing on a drifting cloud (its Telegraph: she draws breath, the cloud ringed): it speeds off away from the main floor, so its riders must hop off.
+
+**Cloud wave**:
+A low wall of storm cloud the Pearl Dragon's tail sweep sends rolling across the whole main floor as it ends (two in her Rage): its front knocks over every fighter on the main floor it rolls past, however far away. Dodge into it (the Dodge's invulnerable frames let it pass) or stand on a drifting cloud, which it rolls under.
+_Avoid_: Shockwave, ripple (in code: `wave`)
+
+**Streak**:
+The Pearl Dragon's mark-and-dash move: she marks one fighter (a crimson ring closing in round it), then streaks edge to edge across the main floor through it, three passes (four in her Rage), each through it from a new point on the rim at a new angle (never back and forth along one line), its lane shown first. Her whole body follows her head down the lane, so step or Dodge out of the lane. Not the Giant AI's Lock-on.
+_Avoid_: Lock-on (that is the Giant AI's), charge (the boar's) (in code: `dash`)
+
+**Thunder imp**:
+A small cloud sprite riding one of the Pearl Dragon's drifting clouds (one each): after its Telegraph (it trembles, its spark swells, a gold ring under it) it throws a slow lightning orb at a fighter. A strike, or its own orb Parried or Batted home, knocks it off its cloud; it comes back once she has flown a while. It holds its fire while she lies Stunned. Not a Boss or a Part: it has no health.
+_Avoid_: Minion, mob (in code: `imp`, `DragonBoss.Imp`)
 
 **Drifting cloud**:
 On the Sea of Clouds, a flat patch of cloud at floor height drifting slowly on a fixed path round the main floor, near enough at times to step onto and ride. Off every cloud is the void.
@@ -322,7 +361,7 @@ A line a Boss says to mock the fighters during its fight, without stopping play.
 _Avoid_: Quip, bark, voice line (a Taunt may have one)
 
 **Rage**:
-A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Pearl Dragon's starts below 30%: two Dives for each landing of the Pearl, Pearl bolts in threes, fire clouds left burning behind her tail sweep, and far fewer laughs. The Marionette Nian's starts below 30% or with two Strings left: its Strings are yanked harder (shorter Shadow Telegraphs, quicker moves), Cable lashes whip down and Firecrackers come more often. The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often, its Caddy crabs come in pairs and its Tee shots fan out.
+A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Pearl Dragon's starts below 30%: two Dives for each landing of the Pearl, Pearl bolts in threes, fire clouds left burning behind her tail sweep and two Cloud waves, four-pass Streaks, shorter rests, quicker Thunder imps, and far fewer laughs. The Marionette Nian's starts below 30% or with two Strings left: its Strings are yanked harder (shorter Shadow Telegraphs, quicker moves), Cable lashes whip down and Firecrackers come more often. The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often, its Caddy crabs come in pairs and its Tee shots fan out.
 _Avoid_: Enrage, berserk, phase 4 (in UI)
 
 **Ground Pound**:
@@ -358,7 +397,7 @@ One of the Giant AI's attacks, borrowed from shoot-'em-ups: a Fan of glyphs, a S
 _Avoid_: Attack pattern, bullet pattern, wave (a fan fires in waves)
 
 **Telegraph**:
-What a Boss shows before an attack lands, so it can be read and dodged: the boar's glowing lane, the Giant Octopus's practice swing (its arc marked on the deck), its tensing tentacles before a Heave, the Pearl Dragon's glowing dive lane, tail arc, ringed cloud and her body rippling before lift-off, the Marionette Nian's shadow on the paper screen (its Shadow Telegraph), the Giant AI's typed command, its aim lines, lock rings and each sweep's start line, gaps and safe corridors. Every Pattern has one.
+What a Boss shows before an attack lands, so it can be read and dodged: the boar's glowing lane, the Giant Octopus's practice swing (its arc marked on the deck), its tensing tentacles before a Heave, the Pearl Dragon's glowing dive lane, tail arc, ringed cloud, the Streak's crimson mark and lanes, the Cloud wave's rolling front, her body rippling before lift-off and her Thunder imps' swelling sparks, the Marionette Nian's shadow on the paper screen (its Shadow Telegraph), the Giant AI's typed command, its aim lines, lock rings and each sweep's start line, gaps and safe corridors. Every Pattern has one.
 _Avoid_: Warning, tell, wind-up (the boar's wind-up is its Telegraph)
 
 **Lock-on**:
@@ -378,7 +417,7 @@ A solid bundle of cut bamboo on the Bamboo Grove Shrine, part of its Hazard. Fig
 _Avoid_: Obstacle, pillar, cover (it is bait)
 
 **Stunned**:
-A Boss dazed after crashing (the boar into a Stump; the Pearl Dragon lying as a Bridge, until she lifts off), or the Giant Octopus with all four tentacles bare or severed (its head flops onto the deck) or for a moment after a Club clash: for a few seconds it does nothing and every Swing, projectile, Signature and Shockwave deals its full damage, the team's opening. Outside it, strikes barely scratch it.
+A Boss dazed after crashing (the boar into a Stump; the Pearl Dragon lying as a Bridge, until she lifts off), or the Giant Octopus hit in the face by a returned shot (its head flops onto the deck) or for a moment after a Club clash: for a few seconds it does nothing and every Swing, projectile, Signature and Shockwave deals its full damage, the team's opening. Outside it, strikes barely scratch it.
 _Avoid_: Vulnerable, weak point, stagger; a fighter turned back by a Parry is "stunned" only in code (parry_stun_left)
 
 **Sudden death**:

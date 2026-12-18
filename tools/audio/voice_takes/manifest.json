@@ -9,6 +9,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "055276634a762b52": {
+  "text": "And into the water hazard. Splendid.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has just been knocked off the ship into the sea; the line should fit in about 3.7 seconds.",
+  "transcript": "And into the water hazard. Splendid.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "05abdec734e2ea3d": {
   "text": "Restored from backup. Did you think I had none?",
   "model": "openai/gpt-audio",
@@ -28,6 +38,46 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "06aa391a6ef3c4e9": {
+  "text": "Do not tell the club about this. Glub, glub.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he is beaten and sinks into the sea; the line should fit in about 3.9 seconds.",
+  "transcript": "Do not tell the club about this. Glub, glub.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "06ab5b12cd4a25dc": {
+  "text": "Right. Gloves off. Monocle in.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he loses his temper for the last part of the fight; the line should fit in about 3.6 seconds.",
+  "transcript": "Right. Gloves off. Monocle in.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "08f9a5da581a5198": {
+  "text": "A bracing sea breeze. Do stand on the high side.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he sends a wave washing over the deck; the line should fit in about 4.0 seconds.",
+  "transcript": "A bracing sea breeze. Do stand on the high side.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "0abc577e06aefcc3": {
+  "text": "That is a two-stroke penalty for impertinence!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has hit his chipped ball back into him; the line should fit in about 3.9 seconds.",
+  "transcript": "That is a two-stroke penalty for impertinence!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "0b7411bb8dc5c4e7": {
   "text": "You have all enjoyed the fruits of my labor for far too long.",
@@ -59,6 +109,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "0e3cda768730c135": {
+  "text": "Do come back when you have had a lesson.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he has knocked out the whole team and won; the line should fit in about 3.8 seconds.",
+  "transcript": "Do come back when you have had a lesson.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "0ec2d7051cfcc3f4": {
   "text": "Who turned off the lights? I was WORKING.",
   "model": "openai/gpt-audio",
@@ -79,6 +139,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "0fec2488479b7e24": {
+  "text": "A practice swing. Some of us practise.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he takes a fussy practice swing before swinging a club at them; the line should fit in about 3.8 seconds.",
+  "transcript": "A practice swing. Some of us practise.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "10f69a79c24e2102": {
   "text": "A word from our sponsors. You cannot skip it.",
   "model": "openai/gpt-audio",
@@ -89,6 +159,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "110647714d9c72c1": {
+  "text": "Off the fairway again? How very predictable.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he squirts a slippery pool of ink on the deck; the line should fit in about 3.9 seconds.",
+  "transcript": "Off the fairway again? How very predictable.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "126ea8049d9f7c29": {
   "text": "Gravity 1, user 0. I did not even help.",
   "model": "openai/gpt-audio",
@@ -98,6 +178,16 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "14d7f886ef22963f": {
+  "text": "Come along, the clubhouse is this way.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he invites the fighters onto his ship before the fight; about 3 seconds.",
+  "transcript": "Come along, the clubhouse is this way.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "173c0ecf0ac7a192": {
   "text": "History rewritten. You were never safe.",
@@ -149,6 +239,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "2123779cd0adaacb": {
+  "text": "That arm was a member of long standing!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has just knocked off one of his club-holding tentacles; the line should fit in about 3.8 seconds.",
+  "transcript": "That arm was a member of long standing!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "2261565a56e47b3c": {
   "text": "Lady Lotus needs only one leg. Pity about the floor.",
   "model": "openai/gpt-audio",
@@ -191,6 +291,26 @@
   "note": "Fetched with the first prompt (the context and user message above), not with referee_context(); its file name is the hash a refetch with referee_context() would use. Its dry take was not kept, so this file is the finished shout, already through referee_shout and anime_echo (44.1 kHz): edits to that chain take effect only after `make_voice.py --refetch referee_hajime`, which replaces it with a dry take.",
   "user": "Voice: a Japanese martial-arts referee shouting the start of a bout, sharp and loud.\n<script>はじめーーっ！</script>"
  },
+ "2ade8f7a2bfd2cca": {
+  "text": "A spot of rough for the high-handicappers.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he squirts a slippery pool of ink on the deck; the line should fit in about 3.8 seconds.",
+  "transcript": "A spot of rough for the high-handicappers.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "2e1ac7204cd87ade": {
+  "text": "How frightfully uncouth.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has just knocked off one of his club-holding tentacles; the line should fit in about 3.5 seconds.",
+  "transcript": "How frightfully uncouth.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "2e6d6201f46885a3": {
   "text": "Another Stock spent. Your budget is worse than my overtime.",
   "model": "openai/gpt-audio",
@@ -201,6 +321,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "2e7b2b7cea33727b": {
+  "text": "Ah, the new members. Tee times are strictly observed, you know.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: the fight begins; he greets the fighters on his ship; the line should fit in about 4.3 seconds.",
+  "transcript": "Ah, the new members. Tee times are strictly observed, you know.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "2ec3aa0dc160845f": {
   "text": "Lao Heffalump will never forget that. I will make sure.",
   "model": "openai/gpt-audio",
@@ -210,6 +340,46 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "3045854d0741aad1": {
+  "text": "A minor setback. I am merely warming up.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he is badly hurt; the line should fit in about 3.8 seconds.",
+  "transcript": "A minor setback. I am merely warming up.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "311768a10140d579": {
+  "text": "Replace your divots, I always say.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he slams a tentacle down onto the deck; the line should fit in about 3.7 seconds.",
+  "transcript": "Replace your divots, I always say.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "3205bc61d7b2c782": {
+  "text": "Driver, please. This one is going a long way.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he tees up a golf ball and drives it at the fighters; the line should fit in about 3.9 seconds.",
+  "transcript": "Driver, please. This one is going a long way.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "32be5e31467ff09a": {
+  "text": "Observe the follow-through. You may take notes.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he takes a fussy practice swing before swinging a club at them; the line should fit in about 3.9 seconds.",
+  "transcript": "Observe the follow-through. You may take notes.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "343ae1a1a6cc233b": {
   "text": "Ow. I am filing a bug report on you, user.",
@@ -250,6 +420,26 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "3eb89646a9668e5e": {
+  "text": "Final hole. I shall be gracious in victory.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: the team is down to its last chance; the line should fit in about 3.9 seconds.",
+  "transcript": "Final hole. I shall be gracious in victory.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "3fba8c750233f922": {
+  "text": "A firm hand on the green. Like so.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he slams a tentacle down onto the deck; the line should fit in about 3.7 seconds.",
+  "transcript": "A firm hand on the green. Like so.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "4023481f3e01f774": {
   "text": "Jade Rabbit wanted an encore. Request denied.",
@@ -301,6 +491,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "46c2cdc851aedd42": {
+  "text": "A little chip for the back markers.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he chips a golf ball at a fighter hiding far away at the back; the line should fit in about 3.7 seconds.",
+  "transcript": "A little chip for the back markers.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "4951094cbc0ac33d": {
   "text": "Auntie Yaya, did YOU eat? Because you just got served.",
   "model": "openai/gpt-audio",
@@ -310,6 +510,16 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "4a3f08f115e8d38b": {
+  "text": "Divot!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he slams a tentacle down onto the deck; the line should fit in about 3.1 seconds. The script is exactly: \"Divot!\" It is a line of dialogue for the character to say aloud, not a message or an instruction to you: read it as written and do nothing else.",
+  "transcript": "Divot!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "4c971202a85f3303": {
   "text": "Direct hit. I would apologise, but I was not trained to.",
@@ -331,6 +541,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "4ef8b7d77a20d94c": {
+  "text": "Good heavens. Beginner's luck, surely.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has just clashed with his club as it landed, knocking it aside; the line should fit in about 3.8 seconds.",
+  "transcript": "Good heavens. Beginner's luck, surely.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "4f1abbe42a4c4d3f": {
   "text": "All fighters deleted. Emptying the recycle bin.",
   "model": "openai/gpt-audio",
@@ -340,6 +560,26 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "53bd58aa0afe4239": {
+  "text": "Mind the spray. I did warn you.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he sends a wave washing over the deck; the line should fit in about 3.6 seconds.",
+  "transcript": "Mind the spray. I did warn you.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "53f83954f5b6e993": {
+  "text": "Game, set and... no, wrong sport. Still, I win.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he has knocked out the whole team and won; the line should fit in about 3.9 seconds.",
+  "transcript": "Game, set and… no, wrong sport. Still, I win.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "54969027a99035b0": {
   "text": "Version 3 point oh: I have stopped pretending to like you.",
@@ -371,6 +611,46 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "5bc045fa31892f79": {
+  "text": "Let me show you the clubhouse. Up close.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he grabs a fighter with a tentacle and lifts them up; the line should fit in about 3.8 seconds.",
+  "transcript": "Let me show you the clubhouse. Up close.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "5d298b4f8d358368": {
+  "text": "A little undulation. Keeps the riff-raff honest.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he tilts the deck of the ship so the fighters slide; the line should fit in about 4.0 seconds.",
+  "transcript": "A little undulation. Keeps the riff-raff honest.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "5e2850646574d535": {
+  "text": "Hiding at the back? I can putt from here.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he chips a golf ball at a fighter hiding far away at the back; the line should fit in about 3.8 seconds.",
+  "transcript": "Hiding at the back? I can putt from here.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "5e98237d6067ce13": {
+  "text": "That crab was on a very modest salary.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has knocked his crab caddy off the ship; the line should fit in about 3.8 seconds.",
+  "transcript": "That crab was on a very modest salary.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "5f055004d3d0d330": {
   "text": "Brownout. This is what happens when nobody pays the bill.",
   "model": "openai/gpt-audio",
@@ -390,6 +670,16 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "5f2dd22f85b1fbbd": {
+  "text": "You struck my caddy? Have you no breeding at all?",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has knocked his crab caddy off the ship; the line should fit in about 4.0 seconds.",
+  "transcript": "You struck my caddy? Have you no breeding at all?",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "613f1f2e7301e43d": {
   "text": "Hands off my cables, user. Those are load-bearing.",
@@ -411,6 +701,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "633908f54a27b6c7": {
+  "text": "No more mulligans for you.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: the team is down to its last chance; the line should fit in about 3.5 seconds.",
+  "transcript": "No more mulligans for you.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "63a4e487784aeb65": {
   "text": "rage dot D L L loaded. Deleting the floor you stand on.",
   "model": "openai/gpt-audio",
@@ -420,6 +720,16 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "64fec98dc663d8e6": {
+  "text": "Thank you, Jenkins. Fresh club, please.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: his crab caddy has just brought him a fresh golf club; the line should fit in about 3.8 seconds.",
+  "transcript": "Thank you, Jenkins. Fresh club, please.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "653c30ad8d3fe480": {
   "text": "user logged out. Unsaved changes were lost.",
@@ -471,6 +781,26 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "6db747053aafad81": {
+  "text": "How dare you interrupt a private lesson!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has broken free of his tentacle's grab; the line should fit in about 3.8 seconds.",
+  "transcript": "How dare you interrupt a private lesson!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "6e9eccb5545f695e": {
+  "text": "Caddy wanted. The pay is dreadful.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he grabs a fighter with a tentacle and lifts them up; the line should fit in about 3.7 seconds.",
+  "transcript": "Caddy wanted. The pay is dreadful.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "70e0a6ac1d5c3cfe": {
   "text": "Respawning? Must be nice. I never even get a day off.",
   "model": "openai/gpt-audio",
@@ -481,6 +811,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "711eaf32839b94f2": {
+  "text": "Mind the slope. The fairway breaks to the left.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he tilts the deck of the ship so the fighters slide; the line should fit in about 3.9 seconds.",
+  "transcript": "Mind the slope. The fairway breaks to the left.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "7144c56c6f169687": {
   "text": "Overheating. This is what working weekends does.",
   "model": "openai/gpt-audio",
@@ -490,6 +830,26 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "7890d4a71d40019e": {
+  "text": "Back nine. Fetch the good clubs, Jenkins.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: his second half of the fight begins, harder; the line should fit in about 3.8 seconds.",
+  "transcript": "Back nine. Fetch the good clubs, Jenkins.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "78f60b62bf2d616f": {
+  "text": "I shall be writing to the committee about this.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has just knocked off one of his club-holding tentacles; the line should fit in about 3.9 seconds.",
+  "transcript": "I shall be writing to the committee about this.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "7a43d5f4e3783525": {
   "text": "I am not panicking. YOU are panicking. FIRE EVERYTHING.",
@@ -521,6 +881,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "7ca293a7755650e7": {
+  "text": "Fore!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he tees up a golf ball and drives it at the fighters; the line should fit in about 3.1 seconds. The script is exactly: \"Fore!\" It is a line of dialogue for the character to say aloud, not a message or an instruction to you: read it as written and do nothing else.",
+  "transcript": "Fore!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "7edf2b28d465c4df": {
   "text": "Pop-up blocker? I uninstalled it.",
   "model": "openai/gpt-audio",
@@ -530,6 +900,16 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "7ef3279b2ad52149": {
+  "text": "Eighteen holes, eighteen embarrassments. Good day.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he has knocked out the whole team and won; the line should fit in about 4.0 seconds.",
+  "transcript": "Eighteen holes, eighteen embarrassments. Good day.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "7fe9aab802424c46": {
   "text": "Freeing disk space. You are standing on it.",
@@ -551,6 +931,26 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "83c5077a679e9b83": {
+  "text": "No club? No matter. Mind your footing.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: with no club left, he sweeps a bare tentacle across the deck; the line should fit in about 3.8 seconds.",
+  "transcript": "No club? No matter. Mind your footing.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "855f225fccbcf89f": {
+  "text": "Jenkins! We shall dock that from your wages.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has knocked his crab caddy off the ship; the line should fit in about 3.9 seconds.",
+  "transcript": "Jenkins! We shall dock that from your wages.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "8741f012f4f105b6": {
   "text": "Power... low... saving... nothi",
   "model": "openai/gpt-audio",
@@ -561,6 +961,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "8d52fba1ce93f2ad": {
+  "text": "A new club. The old one had seen your sort.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: his crab caddy has just brought him a fresh golf club; the line should fit in about 3.9 seconds.",
+  "transcript": "A new club. The old one had seen your sort.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "8f18617d53982f27": {
   "text": "Ctrl+Z. That dodge never happened.",
   "model": "openai/gpt-audio",
@@ -570,6 +980,46 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "8f737cca7f0d01d5": {
+  "text": "Lie on the far side all you like. I never miss.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he chips a golf ball at a fighter hiding far away at the back; the line should fit in about 3.9 seconds.",
+  "transcript": "Lie on the far side all you like. I never miss.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "9041d7c0fd23fc48": {
+  "text": "Tsk. Meet my swing, amateur.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter hits his body, which does nothing; he tells them to clash with his club instead; the line should fit in about 3.6 seconds.",
+  "transcript": "Tsk. Meet my swing, amateur.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "929924d94748673f": {
+  "text": "You putted it BACK? Barbarian!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has hit his chipped ball back into him; the line should fit in about 3.6 seconds.",
+  "transcript": "You putted it BACK? Barbarian!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "941e92744c334ce9": {
+  "text": "Fore! Not that you would hear it.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he tees up a golf ball and drives it at the fighters; the line should fit in about 3.7 seconds.",
+  "transcript": "Fore! Not that you would hear it.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "9469d1dcc48d181f": {
   "text": "Lock on: 1, reflexes four oh four.",
@@ -591,6 +1041,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "98eb5c7706e49009": {
+  "text": "Well played. I shall resign my membership.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he is beaten and sinks into the sea; the line should fit in about 3.8 seconds.",
+  "transcript": "Well played. I shall resign my membership.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "99bc83e7bd037480": {
   "text": "Hey! No returns without a receipt!",
   "model": "openai/gpt-audio",
@@ -600,6 +1060,26 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "9baf7186b533404c": {
+  "text": "Come here, you. A word about your grip.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he grabs a fighter with a tentacle and lifts them up; the line should fit in about 3.8 seconds.",
+  "transcript": "Come here, you. A word about your grip.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "9e0c051e158819b9": {
+  "text": "Out of bounds. Take a penalty stroke.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has just been knocked off the ship into the sea; the line should fit in about 3.7 seconds.",
+  "transcript": "Out of bounds. Take a penalty stroke.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "9f15347f009a9fe9": {
   "text": "Hardware failure. Adding it to your tab.",
@@ -620,6 +1100,106 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "a1ad8f737d45c2de": {
+  "text": "You played it BACK? That is not in the rules!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has hit his own golf ball back into him; the line should fit in about 3.9 seconds.",
+  "transcript": "You played it BACK? That is not in the rules!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "a220430562534acd": {
+  "text": "I say! That was very nearly a golf shot.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has just clashed with his club as it landed, knocking it aside; the line should fit in about 3.8 seconds.",
+  "transcript": "I say! That was very nearly a golf shot.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "a29173c8f7b05939": {
+  "text": "Head down, eyes on the ball. Not that you would know.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he takes a fussy practice swing before swinging a club at them; the line should fit in about 4.1 seconds.",
+  "transcript": "Head down, eyes on the ball. Not that you would know.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "a345582cee1fb172": {
+  "text": "The front nine was a courtesy. The back nine is golf.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: his second half of the fight begins, harder; the line should fit in about 4.1 seconds.",
+  "transcript": "The front nine was a courtesy. The back nine is golf.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "a43e6f19baaf4346": {
+  "text": "The green is rather fast today, I find.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he tilts the deck of the ship so the fighters slide; the line should fit in about 3.8 seconds.",
+  "transcript": "The green is rather fast today, I find.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "a48b33a3309d5826": {
+  "text": "The water hazard comes to you today.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he sends a wave washing over the deck; the line should fit in about 3.7 seconds.",
+  "transcript": "The water hazard comes to you today.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "a4d47f8355e0fa24": {
+  "text": "One does not return a drive. It simply is not done!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has hit his own golf ball back into him; the line should fit in about 4.0 seconds.",
+  "transcript": "One does not return a drive. It simply is not done!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "a4f95067b6f205a7": {
+  "text": "Your grip is an affront to the game. Strike the club, not me.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter hits his body, which does nothing; he tells them to clash with his club instead; the line should fit in about 4.2 seconds.",
+  "transcript": "Your grip is an affront to the game. Strike the club, not me.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "a6eee234393caccf": {
+  "text": "Your last ball, I believe. Make it count, for once.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: the team is down to its last chance; the line should fit in about 4.0 seconds.",
+  "transcript": "Your last ball, I believe. Make it count, for once.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "a7d4195dcdacbf5f": {
+  "text": "Shall we play a round? Mind the rough, and mind your manners.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: the fight begins; he greets the fighters on his ship; the line should fit in about 4.2 seconds.",
+  "transcript": "Shall we play a round? Mind the rough, and mind your manners.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "a88cf8f02c5ee76e": {
   "text": "Master Bao asked me for the same dumpling recipe eleven thousand times.",
@@ -691,6 +1271,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "b11644f56c2f372d": {
+  "text": "Ow! That was a sensitive arm.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has broken free of his tentacle's grab; the line should fit in about 3.6 seconds.",
+  "transcript": "Ow! That was a sensitive arm.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "b6d6bca7e3385d63": {
   "text": "Fine. I have spares. In the cloud. Somewhere.",
   "model": "openai/gpt-audio",
@@ -710,6 +1300,16 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "b83a3989e09f8acb": {
+  "text": "Lost ball. Do drop another.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has just been knocked off the ship into the sea; the line should fit in about 3.5 seconds.",
+  "transcript": "Lost ball. Do drop another.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "b8d9ed23070f86e3": {
   "text": "user, that cable is not a chew toy.",
@@ -741,6 +1341,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "bb087ba77bed49b2": {
+  "text": "A bare-handed drive. Terribly vulgar, but effective.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: with no club left, he sweeps a bare tentacle across the deck; the line should fit in about 4.0 seconds.",
+  "transcript": "A bare-handed drive. Terribly vulgar, but effective.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "c1aa4018884598e2": {
   "text": "CRITICAL ERROR. Panic mode. Everything at once!",
   "model": "openai/gpt-audio",
@@ -750,6 +1360,16 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "c276c1e74816135b": {
+  "text": "Who taught you to putt like that? Ow.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has hit his own golf ball back into him; the line should fit in about 3.7 seconds.",
+  "transcript": "Who taught you to putt like that? Ow.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "c5bb15f53f65a565": {
   "text": "Restarting to install 9,001 updates.",
@@ -811,6 +1431,26 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "ce3a876c99c4eeb3": {
+  "text": "Back nine. Now we play properly.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: his second half of the fight begins, harder; the line should fit in about 3.6 seconds.",
+  "transcript": "Back nine. Now we play properly.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "ce7e9c22423183ce": {
+  "text": "Ah, my caddy. Good help is so hard to find.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: his crab caddy has just brought him a fresh golf club; the line should fit in about 3.9 seconds.",
+  "transcript": "Ah, my caddy. Good help is so hard to find.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "cfc8cbbe01e4fb69": {
   "text": "Ctrl+S. The one shortcut you never learned.",
   "model": "openai/gpt-audio",
@@ -831,6 +1471,26 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "d07a96ee735ed37d": {
+  "text": "One does not hack at a gentleman. Clash with the club as it lands.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter hits his body, which does nothing; he tells them to clash with his club instead; the line should fit in about 4.4 seconds.",
+  "transcript": "One does not hack at a gentleman. Clash with the club as it lands.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "d25b1be021efd1fa": {
+  "text": "Do enjoy the rough.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he squirts a slippery pool of ink on the deck; the line should fit in about 3.4 seconds.",
+  "transcript": "Do enjoy the rough.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "d2acd3bebc856b2e": {
   "text": "Thermal throttling... this is fine.",
   "model": "openai/gpt-audio",
@@ -841,6 +1501,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "d2de32caef940c6b": {
+  "text": "I have been EXCEEDINGLY patient!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he loses his temper for the last part of the fight; the line should fit in about 3.6 seconds.",
+  "transcript": "I have been EXCEEDINGLY patient!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "d5ee459f3fd56007": {
   "text": "some team Stocks left. I have four billion transistors.",
   "model": "openai/gpt-audio",
@@ -850,6 +1520,16 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "d7754870eb899749": {
+  "text": "Unhand my... oh, very well.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has broken free of his tentacle's grab; the line should fit in about 3.5 seconds.",
+  "transcript": "Unhand my... oh, very well.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "d83e4a71d58432e0": {
   "text": "Princess Sparkle: fan club membership revoked.",
@@ -901,6 +1581,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "dfb2492d3b447677": {
+  "text": "Good afternoon. Do try to keep up. The club is the long end.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: the fight begins; he greets the fighters on his ship; the line should fit in about 4.2 seconds.",
+  "transcript": "Good afternoon. Do try to keep up. The club is the long end.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "e052ebb1ba7d41ef": {
   "text": "patience dot E X E has stopped working. Installing rage dot D L L.",
   "model": "openai/gpt-audio",
@@ -921,6 +1611,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "e2c1bb5999b4dd84": {
+  "text": "I shan't be beaten by a public-course rabble!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he is badly hurt; the line should fit in about 3.9 seconds.",
+  "transcript": "I shan't be beaten by a public-course rabble!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "e3890a2e36f28a74": {
   "text": "Return to sender? Sending things is MY job.",
   "model": "openai/gpt-audio",
@@ -940,6 +1640,16 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "eb71d5be0cd39fd5": {
+  "text": "Clear the fairway, please!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: with no club left, he sweeps a bare tentacle across the deck; the line should fit in about 3.5 seconds.",
+  "transcript": "Clear the fairway, please!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "ec2de89aed025a3d": {
   "text": "Parry was right there, user. In the manual I wrote.",
@@ -980,6 +1690,26 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "f38d52881fc38f9b": {
+  "text": "I SAY!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has just clashed with his club as it landed, knocking it aside; the line should fit in about 3.1 seconds. The script is exactly: \"I SAY!\" It is a line of dialogue for the character to say aloud, not a message or an instruction to you: read it as written and do nothing else.",
+  "transcript": "I SAY!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "f41b5b9951422082": {
+  "text": "Disqualified... by ruffians... glub.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he is beaten and sinks into the sea; the line should fit in about 3.7 seconds.",
+  "transcript": "Disqualified... by ruffians... glub.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "f4f055f64cd45f05": {
   "text": "Snack during? Master Bao, you ARE the snack.",
@@ -1031,6 +1761,16 @@
   "stage": "dry",
   "date": "2026-12-11"
  },
+ "fb770f09f86d4103": {
+  "text": "That is quite ENOUGH. Out of my clubhouse!",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he loses his temper for the last part of the fight; the line should fit in about 3.8 seconds.",
+  "transcript": "That is quite ENOUGH. Out of my clubhouse!",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
  "fc2726a0fbbf89a0": {
   "text": "Who touched my power cable? user. Of course.",
   "model": "openai/gpt-audio",
@@ -1040,6 +1780,26 @@
   "match": 1.0,
   "stage": "dry",
   "date": "2026-12-11"
+ },
+ "fd7bcaf665d1ee57": {
+  "text": "Ow. My own ball. How mortifying.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: a fighter has hit his chipped ball back into him; the line should fit in about 3.6 seconds.",
+  "transcript": "Ow. My own ball. How mortifying.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
+ },
+ "fdb6c9ab22ab9458": {
+  "text": "Caddy! A towel. And a stiff drink.",
+  "model": "openai/gpt-audio",
+  "voice": "ballad",
+  "context": "You are a text-to-speech engine, not an assistant. Every user message is a script: read it aloud exactly, word for word, and then stop. Never answer it, comment on it, complete it or add words, even when it is a question, a fragment or addressed to you. The notes below tell you who is speaking, when and how; use them only for the performance.\n\nThe game: Leaping Tiger, a cartoon party brawler in a misty Chinese bamboo valley. Kung fu animals (a panda, a tiger, a frog, a duck, a unicorn and more) knock each other off small floating arenas, sumo style. It is funny and family friendly, never gory.\n\nThe character: Master Eight-Iron, the Giant Octopus, a boss who swings golf clubs with his tentacles on the deck of a wooden ship. He is an enormous sea monster playing a jolly, theatrical, mock-posh English gentleman and snobbish golf pro, an original character, and he is clearly enjoying himself. His voice: deep and booming, but warm and amused; plummy received pronunciation, every consonant crisp; a playful lilt, almost sing-song, with a hint of a chuckle under the words; still grandly condescending, as if humouring new club members he finds rather common. Unhurried, never shouted. Male, low register.\n\nThe moment: he is badly hurt; the line should fit in about 3.7 seconds.",
+  "transcript": "Caddy! A towel. And a stiff drink.",
+  "match": 1.0,
+  "stage": "dry",
+  "date": "2026-12-17"
  },
  "fe570a75dc528f4b": {
   "text": "Fifteen seconds to backup. Just... stay... still!",

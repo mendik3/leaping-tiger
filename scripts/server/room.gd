@@ -367,7 +367,7 @@ func start_match() -> String:
 	_ran_at.clear()
 	_hits.clear()
 	var start := {"seed": _rng.randi(), "entries": entries, "arena": arena_choice, "twists": twists,
-		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash, "practice": training,
+		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash, "demo_twist": Rules.demo_twist, "practice": training,
 		"mode": mode, "stocks": stock_count, "boss": boss_choice, "rung": boss_rung}
 	session = RollbackSession.new(match_from(start))
 	print("[room %s] match started with %d players" % [code, players.size()])
@@ -387,6 +387,7 @@ static func match_from(start: Dictionary) -> MatchSim:
 		String(start.get("mode", "")) == Rules.MODE_GONG_GOLF, String(start.get("mode", "")) == Rules.MODE_GOLF_FU,
 		Rules.boss_of_mode(String(start.get("mode", "")), String(start.get("boss", ""))), int(start.get("rung", 0)))
 	m.demo_smash = bool(start.get("demo_smash", false))
+	m.use_demo_twist(String(start.get("demo_twist", "")))
 	return m
 
 

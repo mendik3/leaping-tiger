@@ -11,7 +11,8 @@ extends Control
 ## animal>_<n>" (n from 1) plays on the Voice bus if it exists
 ## (assets/audio/voice/), as AiSpeech does for "ai_speech_<n>". While
 ## another voice line is still being spoken, a new Taunt is let go, words
-## and all, rather than talking over it (Sfx.play_voice_line()).
+## and all, rather than talking over it (Sfx.play_voice_line()). A Taunt
+## that is spoken stays up at least as long as its clip, and its fade.
 
 const W := 740.0
 const H := 42.0
@@ -39,12 +40,15 @@ func say(m: String, n: int, animal: String, pool: int) -> void:
 	if text == "":
 		return
 	var clip := _voice(m, n)
-	if sfx != null and sfx.has(clip) and not sfx.play_voice_line(clip):
+	var spoken := sfx != null and sfx.has(clip)
+	if spoken and not sfx.play_voice_line(clip):
 		return  # still speaking: this one is let go
 	_text = text
 	_age = 0.0
 	_typed = 0
 	_life = float(text.length()) / _cps() + _show()
+	if spoken:
+		_life = maxf(_life, sfx.length(clip) + FADE)
 	visible = true
 	_place()
 	queue_redraw()

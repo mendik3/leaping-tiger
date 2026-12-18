@@ -31,6 +31,10 @@ var since_hit: float = 999.0
 ## Set by apply_hit(): true if that hit was a Smash (it landed at zero balance).
 ## Server only, read right after the hit; not part of the snapshot.
 var smashed: bool = false
+## Smashed and not yet rung out (synced, in the flags): a Smash always ends in
+## a Ring-out, so until then the fighter cannot come back down on the Arena or
+## stop anywhere on it; whatever halts its flight there, it is flung out again.
+var smash_out: bool = false
 var dodge_cooldown: float = 0.0
 var parry_cooldown: float = 0.0
 ## Remaining lockout after an attack is turned back by a Parry.
@@ -89,12 +93,30 @@ var cut_from: Vector3 = Vector3.ZERO
 ## the spot its decoy was left on. Set by its own step (so a predicting client
 ## has it too); not part of the snapshot. RoundSim keeps the decoy itself.
 var vanish_at: Vector3 = Vector3.ZERO
+## Hair Clone: it reappeared by Swing and is winding up its staff strike
+## (in State.SWING, until the strike and its recovery are over).
+var staff_poke: bool = false
+## Hair Clone: it reappeared by Swing this tick (the wind-up starts).
+var staff_started: bool = false
+## Hair Clone: the spot its decoy pokes at, taken as it reappeared by Swing:
+## where the mouse pointed, or without one the tip of its own staff.
+var staff_target: Vector3 = Vector3.ZERO
+## Hair Clone: its staff shoots out along its facing this tick
+## (RoundSim._staff_strike), with sig_impact.
+var staff_strike: bool = false
 ## Bounce Bounce Pounce (a "bounce" signature): the hop (0-based) whose landing
 ## strikes this tick, or -1. Output of step(), read by RoundSim.
 var bounce_landed: int = -1
 ## Pouch Punch (a "flurry" signature): the blow (0-based) that lands this
 ## tick, or -1. Output of step(), read by RoundSim.
 var flurry_blow: int = -1
+## Pouch Punch's bound this tick: BOUND_TAKEOFF as it springs off,
+## BOUND_LANDED as it lands (with sig_impact), else BOUND_NONE. Output of
+## step(), read by RoundSim (the take-off and landing effects).
+var bound_event: int = 0
+const BOUND_NONE := 0
+const BOUND_TAKEOFF := 1
+const BOUND_LANDED := 2
 ## Combo: the hit (1..3) that strikes this tick, or 0. Output of step(), read
 ## by RoundSim._combo().
 var combo_strike: int = 0
@@ -289,14 +311,19 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	just_fell = false
 	sig_started = false
 	sig_impact = false
+	staff_strike = false
+	staff_started = false
 	sig_pulse = 0
 	cutting = false
 	cut_started = false
 	bounce_landed = -1
 	flurry_blow = -1
+	bound_event = BOUND_NONE
 	combo_strike = 0
 	_walked = walk_vel
 	walk_vel = Vector2.ZERO
+	if smash_out and is_in() and state != State.KNOCKBACK:
+		_fling_out(arena_radius)  # nothing it was doing keeps a Smashed fighter in
 	var swing_pressed := input.swing and not prev_swing
 	var dodge_pressed := input.dodge and not prev_dodge
 	var parry_pressed := input.parry and not prev_parry
@@ -338,7 +365,15 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				parry_cooldown = Rules.PARRY_COOLDOWN
 				_enter(State.NORMAL)
 		State.SWING:
-			if state_time >= Rules.SWING_RECOVERY:
+			if staff_poke:
+				# The Hair Clone's staff strike: wind up, strike, then a swing's recovery.
+				var wu := sig_value("staff_windup")
+				if state_time >= wu - 0.0001 and state_time - dt < wu - 0.0001:
+					sig_impact = true
+					staff_strike = true
+				if state_time >= wu + Rules.SWING_RECOVERY - 0.0001:
+					_enter(State.NORMAL)
+			elif state_time >= Rules.SWING_RECOVERY:
 				_enter(State.NORMAL)
 		State.PROJECTILE:
 			_drift_only(dt, hz)
@@ -356,7 +391,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 				dodge_cooldown = Rules.DODGE_COOLDOWN * mod("dodge_cooldown")
 				_enter(State.NORMAL)
 		State.SIGNATURE:
-			if _signature_step(input, dt, arena_radius, hz, sig_pressed):
+			if _signature_step(input, dt, arena_radius, hz, sig_pressed, swing_pressed):
 				return
 		State.FLASH_CUT:
 			# Straight on, ignoring slopes and sand; a solid stops it dead.
@@ -422,8 +457,9 @@ func wobble(bonus := Rules.LOW_BALANCE_BONUS) -> float:
 ## drain_mult and lift_mult come from the swinging fighter's trait.
 ## turned_back: its own strike turned back on it (a Parry's push-back, a Lotus
 ## Dance's fling), which neither a Signature's start-up nor its Armor stops.
+## arena_radius: how wide the Arena is, so a Smash always clears it.
 func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.0, lift_mult := 1.0,
-		turned_back := false) -> bool:
+		turned_back := false, arena_radius := Rules.ARENA_RADIUS) -> bool:
 	if respawn_protection > 0.0001 or state == State.DODGE or not is_in():
 		return false
 	if is_untouchable() and not (turned_back and is_sig_starting()):
@@ -433,6 +469,7 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 	smashed = balance <= 0.0 and not is_rooted()
 	if smashed:
 		recovery_time = Rules.RECOVERY_SPENT  # a Smash means "you're gone": no Recovery
+		smash_out = true
 		strength *= Rules.SMASH_MULT
 		lift_mult *= Rules.SMASH_LIFT
 	strength = minf(strength, Rules.KNOCKBACK_SPEED_MAX)
@@ -451,9 +488,41 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, drain_mult := 1.
 	charge = 0.0
 	var d := dir.normalized()
 	vel = Vector3(d.x * strength, strength * Rules.KNOCKBACK_LIFT * lift_mult, d.y * strength)
+	if smashed:
+		vel = smash_velocity(vel, arena_radius)
 	pos.y = maxf(pos.y, 0.0)
 	_enter(State.KNOCKBACK)
 	return true
+
+
+## Flings a Smashed fighter (smash_out) off the Arena from where it is: outward
+## from the middle (along its flight if it is in the middle), at the least
+## Smash launch for this Arena (smash_velocity).
+func _fling_out(arena_radius: float) -> void:
+	var out := Vector2(pos.x, pos.z)
+	if out.length() < 0.5:
+		out = Vector2(vel.x, vel.z) if Vector2(vel.x, vel.z).length() > 0.01 else -facing
+	out = out.normalized()
+	if out.length_squared() < 0.5:
+		out = Vector2.RIGHT
+	pos.y = maxf(pos.y, 0.0)
+	vel = smash_velocity(Vector3(out.x, 0.0, out.y) * 0.01, arena_radius)
+	recovery_time = Rules.RECOVERY_SPENT
+	_enter(State.KNOCKBACK)
+
+
+## A Smash's launch raised to its floor (Rules.SMASH_MIN_LIFT, SMASH_MIN_FLIGHT_MARGIN),
+## so even the weakest one carries the fighter off an Arena of arena_radius.
+## On a wide Arena it goes higher rather than past KNOCKBACK_SPEED_MAX. Keeps
+## the direction; a launch with no direction only gets the lift.
+static func smash_velocity(v: Vector3, arena_radius := Rules.ARENA_RADIUS) -> Vector3:
+	var flight := arena_radius * 2.0 + Rules.SMASH_MIN_FLIGHT_MARGIN
+	var up := maxf(maxf(v.y, Rules.SMASH_MIN_LIFT), flight * Rules.GRAVITY / (2.0 * Rules.KNOCKBACK_SPEED_MAX))
+	var flat := Vector2(v.x, v.z)
+	var min_flat := flight * Rules.GRAVITY / (2.0 * up)
+	if flat.length() > 0.0001 and flat.length() < min_flat:
+		flat = flat.normalized() * min_flat
+	return Vector3(flat.x, up, flat.y)
 
 
 ## Launched by a hazard (a steam vent, say) with this velocity. Server only,
@@ -485,7 +554,7 @@ func eliminate() -> void:
 
 func to_array() -> Array:
 	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2) | (int(prev_signature) << 3) \
-		| (int(combo_queued) << 4)
+		| (int(combo_queued) << 4) | (int(smash_out) << 5)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
 		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
 		sig_cooldown, sig_buff, slow_time, recovery_time, combo_hit, combo_window, parry_stun_left, ledge_grab_cooldown,
@@ -509,6 +578,7 @@ func apply_array(a: Array) -> void:
 	prev_parry = flags & 4 != 0
 	prev_signature = flags & 8 != 0
 	combo_queued = flags & 16 != 0
+	smash_out = flags & 32 != 0
 	parry_cooldown = float(a[16])
 	sig_cooldown = float(a[17]) if a.size() > 17 else 0.0
 	sig_buff = float(a[18]) if a.size() > 18 else 0.0
@@ -633,6 +703,11 @@ func _start_signature(input: InputFrame) -> void:
 			vanish_at = pos
 		"bounce":
 			_bounce_vel(0, 0.0)
+		"flurry":
+			# Pouch Punch bounds along the aim as pressed; the bound cannot be steered.
+			if input.aim.length_squared() > 0.0001:
+				facing = input.aim.normalized()
+			vel = Vector3.ZERO
 		"flap":
 			# Keep a little of any launch, steer with the move stick, hop up.
 			var steer := input.move.limit_length(1.0) * sig_value("steer")
@@ -646,7 +721,8 @@ func _start_signature(input: InputFrame) -> void:
 
 ## One tick of a running signature. Returns true when it already handled the
 ## edge (an airborne fighter is not over the arena or off it until it lands).
-func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, sig_pressed := false) -> bool:
+func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard, sig_pressed := false,
+		swing_pressed := false) -> bool:
 	var t := sig_value("time")
 	match sig_kind():
 		"dash":
@@ -691,7 +767,8 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 		"clone":
 			# Vanished: walks freely (a little faster), then reappears when the
 			# time is up or the signature is pressed again; that is the tick the
-			# decoy spins (sig_impact, RoundSim).
+			# decoy spins (sig_impact, RoundSim). Swing reappears too, striking
+			# with the staff (staff_strike).
 			if input.aim.length_squared() > 0.0001:
 				facing = input.aim.normalized()
 			var speed := stat("speed") * sig_value("speed_mult", 1.0) * hz.move_mult(pos)
@@ -700,15 +777,25 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 			pos.x += (mv.x * speed + drift.x) * dt
 			pos.z += (mv.y * speed + drift.y) * dt
 			pos = hz.resolve_solid(pos, stat("radius"))
-			if state_time >= t - 0.0001 or (sig_pressed and state_time >= sig_value("min_time") - 0.0001):
+			var ready := state_time >= sig_value("min_time") - 0.0001
+			if state_time >= t - 0.0001 or (sig_pressed and ready):
 				sig_impact = true
 				end_signature()
+			elif swing_pressed and ready:
+				# Swing reappears, winding up the staff strike (State.SWING above).
+				staff_started = true
+				var reach := input.aim_dist if input.aim_dist > 0.0 and input.aim.length_squared() > 0.0001 \
+					else sig_value("staff_range")
+				staff_target = pos + Vector3(facing.x, 0.0, facing.y) * reach
+				vel = Vector3.ZERO
+				_enter(State.SWING)
+				staff_poke = true
 		"bounce":
 			return _bounce_step(input, dt, arena_radius, hz)
 		"dance":
 			_dance_step(input, dt, hz)
 		"flurry":
-			_flurry_step(input, dt, hz)
+			return _flurry_step(input, dt, arena_radius, hz)
 		"burrow":
 			_burrow_step(input, dt, hz)
 		"beam":
@@ -974,10 +1061,43 @@ func _dance_step(input: InputFrame, dt: float, hz: Hazard) -> void:
 
 # --- Pouch Punch (Kangaroo) ---------------------------------------------------
 
-## One tick of Pouch Punch: steps forward along facing (which follows the aim)
-## until `plant`, then stands on its tail for the kick. flurry_blow names the
-## blow landing this tick (RoundSim strikes); the move ends at its time.
-func _flurry_step(input: InputFrame, dt: float, hz: Hazard) -> void:
+## One tick of Pouch Punch. First the bound (if it has one): it crouches for
+## `crouch`, then bounds `hop` m along facing (fixed at the press) over
+## `hop_time`, its height straight from the clock (a parabola landing exactly
+## when the time is up), so a replay from any snapshot agrees. On landing it
+## falls if it is off the Arena. Then it steps forward along facing (which
+## follows the aim) until `plant`, and stands on its tail for the kick.
+## flurry_blow names the blow landing this tick (RoundSim strikes); the move
+## ends at its time. Returns true while it handles the edge itself (airborne).
+func _flurry_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard) -> bool:
+	var hop_time := sig_value("hop_time")
+	var crouch := sig_value("crouch")
+	if hop_time > 0.0 and state_time - dt < crouch + hop_time - 0.0001:
+		var tau := clampf(state_time - crouch, 0.0, hop_time)
+		if tau <= 0.0:
+			vel = Vector3.ZERO  # crouching: the Telegraph
+			_drift_only(dt, hz)
+			return false
+		var tau0 := clampf(state_time - dt - crouch, 0.0, hop_time)
+		if tau0 <= 0.0:
+			bound_event = BOUND_TAKEOFF
+		var across := sig_value("hop") / hop_time
+		pos.x += facing.x * across * (tau - tau0)
+		pos.z += facing.y * across * (tau - tau0)
+		if tau < hop_time - 0.0001:
+			pos.y = 0.5 * Rules.GRAVITY * tau * (hop_time - tau)
+			vel = Vector3(facing.x * across, Rules.GRAVITY * (hop_time * 0.5 - tau), facing.y * across)
+			_hit_solid(hz)
+			return true
+		pos.y = 0.0
+		vel = Vector3.ZERO
+		_hit_solid(hz)
+		bound_event = BOUND_LANDED
+		sig_impact = true
+		if not over_arena(arena_radius, hz):
+			end_signature()
+			_start_falling()
+		return true
 	if state_time < sig_value("plant") - 0.0001:
 		if input.aim.length_squared() > 0.0001:
 			facing = input.aim.normalized()
@@ -996,6 +1116,7 @@ func _flurry_step(input: InputFrame, dt: float, hz: Hazard) -> void:
 			sig_impact = true
 	if state_time >= sig_value("time") - 0.0001:
 		end_signature()
+	return false
 
 
 # --- Combo (glossary: Combo) -------------------------------------------------
@@ -1090,6 +1211,9 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 		return
 	# A Recovery below the platform must actually rise to its surface before landing.
 	if pos.y < 0.0 and _rising_recovery():
+		return
+	if smash_out:
+		_fling_out(arena_radius)  # a Smash never lands back on the Arena
 		return
 	# Back over the Arena.
 	pos.y = 0.0
@@ -1219,3 +1343,4 @@ func _enter(new_state: int) -> void:
 		combo_end()  # charging, dodging, parrying, a Signature or being hit ends a Combo
 	state = new_state
 	state_time = 0.0
+	staff_poke = false  # set again by the Hair Clone's Swing, straight after

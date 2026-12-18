@@ -5,6 +5,13 @@ extends RefCounted
 ## at 0 during the fight, so every hit that lands is a Smash. For showing the
 ## Smash splat; never set in a real match.
 static var demo_smash := false
+## Debug only (`-- --twist ID` on the host, with Twists on): every Twist is
+## this one (a Rules.TWISTS key) and the first starts DEMO_TWIST_FIRST seconds
+## into a Round. Travels in match_start like demo_smash, so every peer plays it.
+static var demo_twist := ""
+const DEMO_TWIST_FIRST := 2.0
+## With --twist, each Twist starts this many seconds after the last one started.
+const DEMO_TWIST_EVERY := 10.0
 ## Local recovery practice: repeatedly launches the player toward the rim.
 static var demo_recovery := false
 ## Every tunable number of the game in one place. Server and client both read
@@ -196,9 +203,26 @@ const GONG_DRIBBLE_MOVE_MULT := 0.7
 const GONG_DRIBBLE_REACH := 1.4
 const GONG_DRIBBLE_CENTER := 0.8
 ## Lobs: a Swing charged past GONG_LOB_FROM lifts the ball, up to
-## GONG_LOB_LIFT m/s upward at full charge.
+## GONG_LOB_LIFT m/s upward at full charge. A lob is a chip, not a blast: the
+## lift is paid for in speed along the ground, down to GONG_LOB_FLAT_KEEP of it
+## at full charge. Long hard shots stay low.
 const GONG_LOB_FROM := 0.55
 const GONG_LOB_LIFT := 11.5
+const GONG_LOB_FLAT_KEEP := 0.7
+## A ball landing from a full lob's fall (GONG_LOB_LIFT m/s down) keeps
+## GONG_LAND_KEEP of its speed along the ground; a softer fall keeps more
+## (by the square of its share of that fall, so small hops barely slow it). A
+## chip checks up where it drops instead of rolling on into the gong.
+const GONG_LAND_KEEP := 0.6
+## Headers: a fighter inside its Parry window meeting a ball in the air between
+## GONG_HEADER_FROM and GONG_HEADER_HEIGHT m above its feet (within
+## GONG_TRAP_REACH of its edge) heads it along its aim at GONG_HEADER_SPEED m/s
+## with GONG_HEADER_LIFT m/s up. Lower, the Parry traps it. Counts as a
+## successful Parry. Reaches over a full lob's top (about 2.2 m).
+const GONG_HEADER_FROM := 1.2
+const GONG_HEADER_HEIGHT := 2.7
+const GONG_HEADER_SPEED := 8.0
+const GONG_HEADER_LIFT := 4.0
 ## A ball in the air that flies into a fighter below this height (m, its
 ## underside above the fighter's feet) is blocked: it bounces off the body,
 ## keeping GONG_BODY_BLOCK_KEEP of its speed, and drops. A full lob clears a
@@ -206,7 +230,7 @@ const GONG_LOB_LIFT := 11.5
 const GONG_BODY_BLOCK_HEIGHT := 1.6
 const GONG_BODY_BLOCK_KEEP := 0.3
 ## Bending shots: hit while walking across your aim and the ball curves toward
-## your run: sideways acceleration GONG_CURVE m/s² at a full-speed run square to
+## your run: sideways acceleration GONG_CURVE m/sֲ² at a full-speed run square to
 ## the aim, fading out over GONG_CURVE_TIME s.
 const GONG_CURVE := 9.0
 const GONG_CURVE_TIME := 1.1
@@ -228,9 +252,10 @@ const GONG_HORN_HEIGHT := 0.7  ## m up: carried up on the horn, in view
 const GONG_STOMP_LOB := Vector2(7.0, 15.0)
 ## Monsoon Trumpet: the blast blows a ball within GONG_TRUMPET_RANGE m and its
 ## cone along the aim, low and fast. In a rain puddle the ball rolls with
-## PUDDLE_FRICTION_MULT of its friction.
-const GONG_TRUMPET_RANGE := 8.0
-const GONG_TRUMPET_SPEED := 15.0
+## PUDDLE_FRICTION_MULT of its friction. Its reach on the ball matches the
+## blast's on fighters, so it is no long-range cannon.
+const GONG_TRUMPET_RANGE := 5.0
+const GONG_TRUMPET_SPEED := 12.0
 ## Bounce Bounce Pounce: each landing by the ball pops it up (a juggle), the
 ## last one volleys it.
 const GONG_POUNCE_POP := Vector2(2.0, 9.0)
@@ -246,11 +271,18 @@ const GONG_DANCE_CURVE := 1.2
 ## Power Chord: popping up under the ball throws it straight up.
 const GONG_CHORD_POP := Vector2(1.5, 15.0)
 ## Cheesy Scurry: the ball sticks to the scurrying mouse's feet (within
-## GONG_GLUE_REACH m of her edge) until the scurry ends or she shoots.
+## GONG_GLUE_REACH m of her edge) until the scurry ends or she shoots, or for
+## GONG_FEET_CARRY_TIME s at most.
 const GONG_GLUE_REACH := 0.35
+const GONG_FEET_CARRY_TIME := 0.6
 ## Umbrella Glide: the gliding duck scoops up a ball within GONG_UMBRELLA_REACH
 ## m of her (across) and carries it under her umbrella; the whack drops it ahead.
+## She holds it GONG_UMBRELLA_CARRY_TIME s at most.
 const GONG_UMBRELLA_REACH := 1.3
+const GONG_UMBRELLA_CARRY_TIME := 0.8
+## A Mouse or Duck carry that ran out lets the ball go: the same fighter's
+## Signature cannot pick it up again for GONG_REGRAB_TIME s.
+const GONG_REGRAB_TIME := 1.5
 const GONG_UMBRELLA_DROP := Vector2(9.0, 2.0)
 ## A Signature's own shot is capped at this speed (m/s, along the ground).
 const GONG_SIG_SHOT_MAX := 18.0
@@ -360,6 +392,12 @@ const LOW_BALANCE_CURVE := 1.6
 ## knockback by SMASH_MULT and its lift by SMASH_LIFT; it sends them off the Arena.
 const SMASH_MULT := 2.5
 const SMASH_LIFT := 1.6
+## However weak the hit (a jab, a tap on a heavy), a Smash always flies at least
+## SMASH_MIN_LIFT m/s up and far enough to cover the Arena's width plus
+## SMASH_MIN_FLIGHT_MARGIN metres before it would come back down to the floor,
+## so a fighter at zero balance is never Smashed and left standing on it at 0%.
+const SMASH_MIN_LIFT := 18.0
+const SMASH_MIN_FLIGHT_MARGIN := 4.0
 ## Knockback launch speed never exceeds this (m/s), so a hard hit cannot carry
 ## a fighter through a stalk in one tick; a Smash goes higher instead of faster.
 const KNOCKBACK_SPEED_MAX := 28.0
@@ -593,7 +631,7 @@ const ZEN_STONE_KICK_MULT := 1.0
 ## Ground deceleration (m/s^2); sand multiplies it by ZEN_STONE_SAND_MULT.
 const ZEN_STONE_FRICTION := 3.0
 const ZEN_STONE_SAND_MULT := 2.5
-## Awakened (dashed through): the stone glows jade with 武 and rolls at the
+## Awakened (dashed through): the stone glows jade with ז­¦ and rolls at the
 ## dasher's nearest opponent, turning toward them at most ZEN_STONE_WAKE_TURN
 ## rad/s (a sidestep beats it), ignoring sand, for ZEN_STONE_WAKE_TIME seconds
 ## or until it bowls an opponent over (ZEN_STONE_WAKE_KNOCK m/s knockback for
@@ -776,7 +814,7 @@ const HS_BUCKET_FRICTION := 7.0
 const HS_BUCKET_POP := 13.0
 ## Awakened: a dashed-through bucket hops up (HS_BUCKET_WAKE_UP m/s) and
 ## steers in the air onto the dasher's nearest opponent's head. It lands
-## upside down (福, luck has arrived) on whoever of the dasher's opponents it
+## upside down (ח¦, luck has arrived) on whoever of the dasher's opponents it
 ## comes down on (a dodge rolls clear, a parry sends it back for the
 ## parrier): they are knocked dizzy (an HS_BUCKET_WAKE_DAZE m/s hop straight
 ## up), lose HS_BUCKET_WAKE_DRAIN balance, and scalding water keeps dripping
@@ -889,7 +927,7 @@ const RAFT_CRATE_WEIGHT := 0.6
 const RAFT_CRATE_FRICTION := 8.0
 ## Crates slide downhill at this share of a fighter's drift.
 const RAFT_CRATE_DRIFT := 1.0
-## Awakened: a dashed-through crate becomes a jade-glowing battering ram (力) that
+## Awakened: a dashed-through crate becomes a jade-glowing battering ram (ו›) that
 ## slides hard at the dasher's nearest opponent, steering only a little, for
 ## RAFT_CRATE_WAKE_TIME seconds or until it rams an opponent.
 const RAFT_CRATE_WAKE_SPEED := 10.0
@@ -1353,14 +1391,32 @@ const BOAR_BOT_RING_LEAD := 0.08
 # walks: a tentacle moving to another grip spot sinks and travels under the
 # rail. Its loop: a practice swing (the Telegraph: the arc marked on the
 # deck), then a big club swing across that arc; a Heave that tilts the deck;
-# an Ink fairway whose squirt strikes and whose puddle slows and drains
+# an Ink blob whose splat strikes and whose puddle slows and drains
 # Balance; in the Back nine, tee shots. A Club clash (any Swing, or a Parry,
 # on the tentacle right as its swing lands; charged, it also Stuns) knocks
 # the club away: the tentacle is bare and can be severed (a Part) until a
-# Caddy crab brings a fresh club. All four bare or severed at once: Stunned.
-## Its health is OCTOPUS_HEALTH plus OCTOPUS_HEALTH_PER_FIGHTER for every fighter.
-const OCTOPUS_HEALTH := 100.0
-const OCTOPUS_HEALTH_PER_FIGHTER := 700.0
+# Caddy crab brings a fresh club. A returned shot in its face: Stunned.
+## Its health by team size, OCTOPUS_HEALTH_BY_TEAM[fighters - 1] (tuned on the
+## bot bench: a pair of bots coordinates far better than one); past the table,
+## OCTOPUS_HEALTH_PER_FIGHTER more for each further fighter.
+const OCTOPUS_HEALTH_BY_TEAM: Array[float] = [720.0, 1300.0, 2000.0, 2600.0]
+const OCTOPUS_HEALTH_PER_FIGHTER := 620.0
+## Against a crowd it plays faster: its rests between moves and the gaps
+## between its tee and chip shots are OCTOPUS_CROWD_PACE[fighters - 1] of their
+## solo length (the last entry for bigger teams; tuned on the bot bench). The
+## same moves, just more of them at once.
+const OCTOPUS_CROWD_PACE: Array[float] = [1.0, 0.6, 0.56, 0.53]
+## Annoyed: OCTOPUS_ANNOY_HITS BLOCKED strikes on one armed tentacle and it
+## turns on the last striker with its next move (at most OCTOPUS_ANNOY_DELAY s
+## away if it is resting): a club swing at that fighter, with the usual
+## Telegraph and timing ring, so a clash or Parry can knock the club loose. No
+## tentacle is annoyed again for OCTOPUS_ANNOY_COOLDOWN s after.
+const OCTOPUS_ANNOY_HITS := 2
+const OCTOPUS_ANNOY_DELAY := 0.3
+const OCTOPUS_ANNOY_COOLDOWN := 6.0
+## The deck's rim its head and grips start on, should BOSSES["octopus"] lack a
+## radius (it never does; RoundSim.arena_radius takes over once it fights).
+const OCTOPUS_RIM_FALLBACK := 15.0
 ## The Crumbling rim: planks break away below OCTOPUS_FLOOR_AT[k] of its
 ## health, leaving OCTOPUS_FLOOR[k + 1] of deck.
 const OCTOPUS_FLOOR_AT: Array[float] = [0.66, 0.33]
@@ -1423,11 +1479,96 @@ const OCTOPUS_SWING_OUT := 0.45
 const OCTOPUS_SWING_KNOCK := 15.0
 const OCTOPUS_SWING_DRAIN := 45.0
 const OCTOPUS_SWING_LIFT := 0.35
-## A bare tentacle only slaps: OCTOPUS_SLAP_REACH, weakly.
-const OCTOPUS_SLAP_REACH := 4.5
-const OCTOPUS_SLAP_KNOCK := 6.0
-const OCTOPUS_SLAP_DRAIN := 12.0
-const OCTOPUS_SLAP_LIFT := 0.2
+## Bare-tentacle attacks (it has no club to swing, so it lashes out): when a
+## bare tentacle is free, OCTOPUS_BARE_ATTACK_CHANCE of its moves are one,
+## alternating a sweep and a slam, each Telegraphed. Never a Club clash.
+const OCTOPUS_BARE_ATTACK_CHANCE := 0.6
+## The sweep: Telegraphed OCTOPUS_SWEEP_TELEGRAPH (OCTOPUS_RAGE_SWEEP_TELEGRAPH
+## in its Rage), it sweeps a wide arc OCTOPUS_SWEEP_REACH m from its rail spot,
+## OCTOPUS_SWEEP_HALF_ARC_DEG either side of its aim. Whoever is in it is
+## knocked hard toward the nearest rail (OCTOPUS_SWEEP_OUT of the knock
+## straight out from the deck's centre, the rest along the sweep): a real
+## Ring-out threat.
+const OCTOPUS_SWEEP_TELEGRAPH := 1.5
+const OCTOPUS_RAGE_SWEEP_TELEGRAPH := 1.0
+const OCTOPUS_SWEEP_REACH := 8.5
+const OCTOPUS_SWEEP_HALF_ARC_DEG := 70.0
+const OCTOPUS_SWEEP_KNOCK := 13.0
+const OCTOPUS_SWEEP_DRAIN := 25.0
+const OCTOPUS_SWEEP_LIFT := 0.3
+const OCTOPUS_SWEEP_OUT := 0.7
+## The slam: Telegraphed OCTOPUS_SLAM_TELEGRAPH (OCTOPUS_RAGE_SLAM_TELEGRAPH),
+## it slams down along a strip OCTOPUS_SLAM_LENGTH m in from its rail spot,
+## OCTOPUS_SLAM_HALF_WIDTH m either side: whoever it lands on is knocked aside
+## and up (OCTOPUS_SLAM_KNOCK, OCTOPUS_SLAM_DRAIN, OCTOPUS_SLAM_LIFT). Its
+## shockwave reaches OCTOPUS_SLAM_WAVE m further and knocks those fighters off
+## Balance (OCTOPUS_SLAM_WAVE_DRAIN, a small knock away).
+const OCTOPUS_SLAM_TELEGRAPH := 1.3
+const OCTOPUS_RAGE_SLAM_TELEGRAPH := 0.9
+const OCTOPUS_SLAM_LENGTH := 10.0
+const OCTOPUS_SLAM_HALF_WIDTH := 1.1
+const OCTOPUS_SLAM_KNOCK := 9.0
+const OCTOPUS_SLAM_DRAIN := 40.0
+const OCTOPUS_SLAM_LIFT := 0.7
+const OCTOPUS_SLAM_WAVE := 3.0
+const OCTOPUS_SLAM_WAVE_KNOCK := 6.0
+const OCTOPUS_SLAM_WAVE_DRAIN := 25.0
+const OCTOPUS_SLAM_WAVE_LIFT := 0.15
+## Tentacle grab: OCTOPUS_GRAB_CHANCE of its moves (from its OCTOPUS_GRAB_FROM
+## th move on). A free tentacle moves to the rail spot nearest a fighter and
+## rears up over a circle (OCTOPUS_GRAB_RADIUS) where that fighter stood, no
+## further than OCTOPUS_GRAB_REACH m from its rail spot: the Telegraph,
+## OCTOPUS_GRAB_TELEGRAPH (OCTOPUS_RAGE_GRAB_TELEGRAPH). Then it grabs the
+## fighter in the circle nearest its middle (a Dodge slips it) and drags it
+## toward its beak at OCTOPUS_GRAB_DRAG_SPEED m/s, squeezing out
+## OCTOPUS_GRAB_SQUEEZE Balance a second. Teammates' strikes on that tentacle
+## free the fighter once they add up to OCTOPUS_GRAB_FREE (before any damage
+## multiplier). Within OCTOPUS_GRAB_BITE_AT m of its beak, or after
+## OCTOPUS_GRAB_HOLD s, it bites and flings the fighter back across the deck
+## (OCTOPUS_GRAB_BITE_KNOCK, OCTOPUS_GRAB_BITE_DRAIN, OCTOPUS_GRAB_BITE_LIFT).
+const OCTOPUS_GRAB_CHANCE := 0.22
+const OCTOPUS_GRAB_FROM := 3
+const OCTOPUS_GRAB_RADIUS := 1.5
+const OCTOPUS_GRAB_REACH := 9.0
+const OCTOPUS_GRAB_TELEGRAPH := 1.2
+const OCTOPUS_RAGE_GRAB_TELEGRAPH := 0.85
+const OCTOPUS_GRAB_DRAG_SPEED := 3.0
+const OCTOPUS_GRAB_SQUEEZE := 6.0
+const OCTOPUS_GRAB_FREE := 16.0
+const OCTOPUS_GRAB_BITE_AT := 1.0
+const OCTOPUS_GRAB_HOLD := 4.0
+const OCTOPUS_GRAB_BITE_KNOCK := 6.0
+const OCTOPUS_GRAB_BITE_DRAIN := 30.0
+const OCTOPUS_GRAB_BITE_LIFT := 0.5
+## Chip shots (from the start, between its moves): every OCTOPUS_CHIP_EVERY s
+## (OCTOPUS_RAGE_CHIP_EVERY in its Rage; the first OCTOPUS_CHIP_FIRST s in) it
+## putts a golf ball at the fighter farthest from its head. First a short aim
+## line (OCTOPUS_CHIP_LINE m, OCTOPUS_CHIP_AIM s: the Telegraph), locked on
+## where that fighter stood; then the ball (OCTOPUS_CHIP_RADIUS) rolls at
+## OCTOPUS_CHIP_SPEED from OCTOPUS_CHIP_OUT m in front of its head and
+## OCTOPUS_CHIP_SIDE m aside, hitting the first fighter it meets
+## (OCTOPUS_CHIP_KNOCK, OCTOPUS_CHIP_DRAIN, OCTOPUS_CHIP_LIFT) until it rolls
+## overboard or into the mast. A Swing reaching it (plus OCTOPUS_CHIP_GOLF_PAD
+## m), or a fighter Parrying as it arrives, sends it back at its face at
+## OCTOPUS_CHIP_RETURN_SPEED for OCTOPUS_CHIP_DAMAGE (no guard) and a short
+## Stun (OCTOPUS_CHIP_STUN_TIME). A pool of
+## OCTOPUS_CHIP_MAX.
+const OCTOPUS_CHIP_FIRST := 6.0
+const OCTOPUS_CHIP_EVERY := 4.5
+const OCTOPUS_RAGE_CHIP_EVERY := 3.0
+const OCTOPUS_CHIP_AIM := 0.8
+const OCTOPUS_CHIP_LINE := 3.0
+const OCTOPUS_CHIP_SPEED := 13.0
+const OCTOPUS_CHIP_RADIUS := 0.3
+const OCTOPUS_CHIP_OUT := 0.6
+const OCTOPUS_CHIP_SIDE := 2.5
+const OCTOPUS_CHIP_KNOCK := 5.0
+const OCTOPUS_CHIP_DRAIN := 5.0
+const OCTOPUS_CHIP_LIFT := 0.2
+const OCTOPUS_CHIP_GOLF_PAD := 0.3
+const OCTOPUS_CHIP_RETURN_SPEED := 20.0
+const OCTOPUS_CHIP_DAMAGE := 20.0
+const OCTOPUS_CHIP_MAX := 4
 ## Its swings reach fighters on the deck, no higher than this.
 const OCTOPUS_TOUCH_HEIGHT := 0.6
 ## Club clash (the timed-Swing opening): a Swing charged at least
@@ -1440,11 +1581,12 @@ const OCTOPUS_CLASH_CHARGE := 0.6
 const OCTOPUS_CLASH_STUN := 2.0
 ## Any Swing (charged or not) reaching the swinging club within
 ## OCTOPUS_CLASH_WINDOW knocks it loose; only one charged to
-## OCTOPUS_CLASH_CHARGE also Stuns. The small clash (an uncharged Swing, or a
-## Parry whose window covers the landing by a fighter within its reach plus
-## OCTOPUS_PARRY_CLASH_PAD m of the club) leaves it reeling OCTOPUS_REEL_TIME,
-## not Stunned. Two clashers on one swing: Stunned OCTOPUS_CLASH_STUN times
-## OCTOPUS_CLASH_DOUBLE whatever their charge.
+## OCTOPUS_CLASH_CHARGE also Stuns. The small clash leaves it reeling
+## OCTOPUS_REEL_TIME, not Stunned: an uncharged Swing, or the Parry disarm,
+## any Parry (no timing window: a fighter anywhere in its Parry as the club
+## lands) by a fighter the club would hit, or within its reach plus
+## OCTOPUS_PARRY_CLASH_PAD m of the club. Two clashers on one swing: Stunned
+## OCTOPUS_CLASH_STUN times OCTOPUS_CLASH_DOUBLE whatever their charge.
 const OCTOPUS_REEL_TIME := 0.8
 const OCTOPUS_PARRY_CLASH_PAD := 0.6
 ## The club a Parry can meet runs from OCTOPUS_PARRY_CLASH_FROM m out from the
@@ -1478,9 +1620,6 @@ const OCTOPUS_CLUB_MIN_LAND := 0.5
 ## OCTOPUS_CLUB_WHACK for the least charged Swing, all of it for a full one.
 const OCTOPUS_CLUB_SCATTER := 0.5
 const OCTOPUS_CLUB_WHACK_MIN := 0.4
-## Choosing which tentacle swings, a bare one counts as this many metres
-## further from the target, so an armed one is picked while there is one.
-const OCTOPUS_BARE_SWING_PENALTY := 100.0
 ## Re-grip: its caddy bag holds OCTOPUS_SPARE_CLUBS spares; a caddy crab
 ## sets out with one OCTOPUS_REGRIP_TIME (times OCTOPUS_RAGE_REGRIP_MULT in its
 ## Rage) after a tentacle goes bare (below).
@@ -1511,12 +1650,22 @@ const OCTOPUS_CRAB_KNOCK := 18.0
 const OCTOPUS_CRAB_KNOCK_MIN := 0.75
 const OCTOPUS_CRAB_FLIGHT := 0.7
 const OCTOPUS_CRAB_DAZE := 1.2
+## A running crab nips any fighter in its path (touching it): a small knock
+## away (OCTOPUS_CRAB_NIP_KNOCK, OCTOPUS_CRAB_NIP_DRAIN, OCTOPUS_CRAB_NIP_LIFT),
+## then it nips nobody for OCTOPUS_CRAB_NIP_COOL s.
+const OCTOPUS_CRAB_NIP_KNOCK := 5.0
+const OCTOPUS_CRAB_NIP_DRAIN := 6.0
+const OCTOPUS_CRAB_NIP_LIFT := 0.1
+const OCTOPUS_CRAB_NIP_COOL := 1.0
 ## Crabs come out of the caddy bag OCTOPUS_BAG_OUT m in front of its head, and
 ## one taking its club back is home within OCTOPUS_CRAB_HOME m of it.
 const OCTOPUS_BAG_OUT := 0.3
 const OCTOPUS_CRAB_HOME := 0.5
-## "Fore!" tee shots (from the back nine): OCTOPUS_TEE_CHANCE of its moves
-## (OCTOPUS_RAGE_TEE_CHANCE in its Rage). It tees up a barrel OCTOPUS_TEE_OUT m
+## "Fore!" tee shots (from the fight's start, alongside its other moves): the
+## first OCTOPUS_TEE_FIRST s in, then every OCTOPUS_TEE_EVERY s (from its back
+## nine OCTOPUS_BACK_TEE_EVERY, in its Rage OCTOPUS_RAGE_TEE_EVERY; the wait
+## runs from each drive and holds while it is Stunned, dazed, clashed or in
+## its Interlude). It tees up a barrel OCTOPUS_TEE_OUT m
 ## in from its head and waggles for OCTOPUS_TEE_TIME (OCTOPUS_RAGE_TEE_TIME;
 ## the Telegraph: its lane marked across the deck), aimed at a fighter but
 ## never more than OCTOPUS_TEE_AIM_MAX_DEG off straight in; in its Rage it
@@ -1527,10 +1676,12 @@ const OCTOPUS_CRAB_HOME := 0.5
 ## OCTOPUS_BARREL_SIDE of the knock aside), until it rolls overboard. A
 ## fighter's Swing that reaches it (plus OCTOPUS_BARREL_GOLF_PAD m) golfs it
 ## back at its face at OCTOPUS_BARREL_RETURN_SPEED: OCTOPUS_BARREL_DAMAGE (no
-## guard) and a daze of OCTOPUS_BARREL_DAZE s, when strikes do full damage.
+## guard) and a Stun (OCTOPUS_STUN_TIME).
 ## At most OCTOPUS_BARREL_MAX at once.
-const OCTOPUS_TEE_CHANCE := 0.3
-const OCTOPUS_RAGE_TEE_CHANCE := 0.3
+const OCTOPUS_TEE_FIRST := 3.0
+const OCTOPUS_TEE_EVERY := 5.5
+const OCTOPUS_BACK_TEE_EVERY := 4.0
+const OCTOPUS_RAGE_TEE_EVERY := 3.2
 const OCTOPUS_TEE_OUT := 1.0
 const OCTOPUS_TEE_TIME := 1.6
 const OCTOPUS_RAGE_TEE_TIME := 1.1
@@ -1543,18 +1694,34 @@ const OCTOPUS_TEE_SPACING := 1.4
 const OCTOPUS_BARREL_MAX := 4
 const OCTOPUS_BARREL_RADIUS := 0.65
 const OCTOPUS_BARREL_SPEED := 10.0
-const OCTOPUS_BARREL_KNOCK := 12.0
-const OCTOPUS_BARREL_DRAIN := 30.0
+const OCTOPUS_BARREL_KNOCK := 8.0
+const OCTOPUS_BARREL_DRAIN := 15.0
 const OCTOPUS_BARREL_LIFT := 0.3
 const OCTOPUS_BARREL_SIDE := 0.5
 const OCTOPUS_BARREL_GOLF_PAD := 0.4
 const OCTOPUS_BARREL_RETURN_SPEED := 18.0
-const OCTOPUS_BARREL_DAMAGE := 40.0
-const OCTOPUS_BARREL_DAZE := 2.0
+const OCTOPUS_BARREL_DAMAGE := 55.0
+## Tentacle goalies: a barrel golfed back is caught by an armed tentacle
+## (holding its club, at its grip spot, not swinging, heaving or grabbing)
+## that covers its path: seen from its head, one whose end lies within
+## OCTOPUS_GOALIE_DEG of the barrel's line in (the nearest such in angle; ties
+## to the lower tentacle). The two stern grips sit about 55 degrees either side
+## of straight in, the far ones about 80. The tentacle reaches to the point on the
+## path nearest it (at least OCTOPUS_GOALIE_MIN_CATCH m along it, the barrel
+## slowed to OCTOPUS_GOALIE_RETURN_SPEED so the catch reads) and swats it away
+## at OCTOPUS_GOALIE_SWAT_SPEED, back toward the deck (OCTOPUS_GOALIE_SWAT_BACK
+## of the way back along its path, the rest away from the tentacle): a harmless
+## barrel that rolls overboard. Only a barrel no armed tentacle covers (bare or
+## severed on that side) reaches its face.
+const OCTOPUS_GOALIE_DEG := 60.0
+const OCTOPUS_GOALIE_MIN_CATCH := 2.5
+const OCTOPUS_GOALIE_RETURN_SPEED := 11.0
+const OCTOPUS_GOALIE_SWAT_SPEED := 12.0
+const OCTOPUS_GOALIE_SWAT_BACK := 0.6
 ## The back nine (a real phase): below OCTOPUS_BACK_NINE_AT of its health,
 ## at its next move, an Interlude of OCTOPUS_INTERLUDE_TIME: it changes clubs
 ## (its caddy bag is restocked to OCTOPUS_SPARE_CLUBS), the deck's cargo
-## crates come loose (JunkDeck.loose_crates) and its tee shots begin.
+## crates come loose (JunkDeck.loose_crates) and its tee shots come faster.
 const OCTOPUS_BACK_NINE_AT := 0.6
 const OCTOPUS_INTERLUDE_TIME := 3.0
 ## Heave: after a rest it heaves OCTOPUS_HEAVE_CHANCE of the time
@@ -1573,41 +1740,66 @@ const OCTOPUS_HEAVE_WINDUP := 1.3
 const OCTOPUS_RAGE_HEAVE_WINDUP := 0.9
 const OCTOPUS_HEAVE_TIME := 5.0
 const OCTOPUS_HEAVE_PULL := 1.0
-## Ink fairway ("the rough"): OCTOPUS_INK_CHANCE of its moves. It rears for
-## OCTOPUS_INK_WINDUP (the Telegraph), then squirts a lane OCTOPUS_INK_HALF_WIDTH
-## either side from its head across the deck at a fighter, which stays
-## OCTOPUS_INK_TIME s (at most OCTOPUS_INK_MAX). A fighter whose centre plus
-## OCTOPUS_INK_FOOT of its radius is in it is slowed (as by a Mud puddle) for
-## OCTOPUS_INK_SLOW_TIME after. It stands OCTOPUS_INK_RECOVER after squirting.
+## How many tentacles haul the rail down in a heave.
+const OCTOPUS_HEAVE_TENTACLES := 2
+## Waves over the low rail: while the deck leans at least
+## OCTOPUS_WAVE_MIN_TILT, a wave builds for OCTOPUS_WAVE_WARN s (the
+## Telegraph: the low side marked) and washes over the low side: every
+## fighter on the deck more than OCTOPUS_WAVE_FROM of the radius out toward
+## the low rail is shoved toward the sea (OCTOPUS_WAVE_KNOCK, OCTOPUS_WAVE_DRAIN,
+## OCTOPUS_WAVE_LIFT). Another builds OCTOPUS_WAVE_EVERY s later while it
+## still leans that far: a team holding the high side keeps the waves off.
+const OCTOPUS_WAVE_MIN_TILT := 0.35
+const OCTOPUS_WAVE_WARN := 1.0
+const OCTOPUS_WAVE_EVERY := 3.0
+const OCTOPUS_WAVE_FROM := 0.35
+const OCTOPUS_WAVE_KNOCK := 5.0
+const OCTOPUS_WAVE_DRAIN := 5.0
+const OCTOPUS_WAVE_LIFT := 0.1
+## Ink blob ("the rough"): OCTOPUS_INK_CHANCE of its moves. It rears for
+## OCTOPUS_INK_WINDUP (the Telegraph: a target circle where a fighter stood,
+## pulled in OCTOPUS_INK_RIM_INSET m from the rim at most), then spits a blob
+## that arcs onto the circle in OCTOPUS_INK_FLIGHT s (its head free
+## meanwhile; it stands OCTOPUS_INK_RECOVER after it lands). The splat strikes
+## every fighter on the deck within OCTOPUS_INK_SPLAT_RADIUS (plus its radius):
+## OCTOPUS_INK_DRAIN and a knock of OCTOPUS_INK_KNOCK m/s outward (lifted
+## OCTOPUS_INK_LIFT), a Smash on a drained one. The round puddle it leaves
+## spreads to OCTOPUS_INK_PUDDLE_RADIUS over OCTOPUS_INK_SPREAD s and lies
+## OCTOPUS_INK_TIME s (at most OCTOPUS_INK_MAX), shrinking over its last
+## OCTOPUS_INK_DRY s to OCTOPUS_INK_DRY_MIN of its size as it dries. A fighter
+## whose centre plus OCTOPUS_INK_FOOT of its radius is in it is slowed (as by a
+## Mud puddle) for OCTOPUS_INK_SLOW_TIME after.
 const OCTOPUS_INK_CHANCE := 0.2
-const OCTOPUS_INK_WINDUP := 0.8
-const OCTOPUS_INK_HALF_WIDTH := 1.2
+const OCTOPUS_INK_WINDUP := 0.7
+const OCTOPUS_INK_FLIGHT := 0.9
+const OCTOPUS_INK_RIM_INSET := 1.5
+const OCTOPUS_INK_SPLAT_RADIUS := 1.9
+const OCTOPUS_INK_PUDDLE_RADIUS := 2.3
+const OCTOPUS_INK_SPREAD := 0.6
+## A puddle starts at OCTOPUS_INK_SPREAD_FROM of its full size as it lands.
+const OCTOPUS_INK_SPREAD_FROM := 0.15
 const OCTOPUS_INK_TIME := 8.0
+const OCTOPUS_INK_DRY := 5.0
+const OCTOPUS_INK_DRY_MIN := 0.3
 const OCTOPUS_INK_MAX := 3
 const OCTOPUS_INK_FOOT := 0.5
 const OCTOPUS_INK_SLOW_TIME := 0.4
 const OCTOPUS_INK_RECOVER := 0.5
-## The squirt itself is a strike along its lane as it lands: every fighter on
-## the deck within OCTOPUS_INK_HALF_WIDTH (plus its radius) of it loses
-## OCTOPUS_INK_DRAIN and is knocked OCTOPUS_INK_KNOCK m/s aside (lifted
-## OCTOPUS_INK_LIFT), a Smash on a drained one.
 const OCTOPUS_INK_DRAIN := 18.0
 const OCTOPUS_INK_KNOCK := 6.0
 const OCTOPUS_INK_LIFT := 0.2
-## The squirt knocks fighters aside, out of its lane, and OCTOPUS_INK_ALONG of
-## that along it.
-const OCTOPUS_INK_ALONG := 0.5
-## A fighter standing in an Ink fairway (toxic ink) also loses
+## A fighter standing in an ink puddle (toxic ink) also loses
 ## OCTOPUS_INK_PUDDLE_DRAIN Balance a second: not a strike (no knockback, never
 ## a Smash by itself), but it drains toward one.
 const OCTOPUS_INK_PUDDLE_DRAIN := 9.0
-## Stunned (every tentacle bare or severed at once): OCTOPUS_STUN_TIME
-## (OCTOPUS_RAGE_STUN_TIME in its Rage), then it lifts its head for
-## OCTOPUS_RECOVER_TIME and cannot be Stunned so again for OCTOPUS_STUN_COOLDOWN.
-const OCTOPUS_STUN_TIME := 5.0
-const OCTOPUS_RAGE_STUN_TIME := 3.5
+## Stunned only by a returned shot reaching its face: a golfed-back barrel past
+## its goalies for OCTOPUS_STUN_TIME (OCTOPUS_RAGE_STUN_TIME in its Rage), a
+## chip shot sent back for OCTOPUS_CHIP_STUN_TIME; then it lifts its head for
+## OCTOPUS_RECOVER_TIME.
+const OCTOPUS_STUN_TIME := 2.5
+const OCTOPUS_RAGE_STUN_TIME := 2.5
+const OCTOPUS_CHIP_STUN_TIME := 1.0
 const OCTOPUS_RECOVER_TIME := 0.8
-const OCTOPUS_STUN_COOLDOWN := 5.0
 ## Rage (glossary): below OCTOPUS_RAGE_AT of its health. It is outraged for
 ## OCTOPUS_RAGE_TIME (one eye flickers green), then swings two tentacles at once.
 const OCTOPUS_RAGE_AT := 0.3
@@ -1617,7 +1809,10 @@ const OCTOPUS_RAGE_TIME := 1.4
 ## of the time, releasing off by a random error of OCTOPUS_BOT_CLASH_ERROR s
 ## (spread); otherwise it keeps OCTOPUS_BOT_ARC_CLEAR m out of the arc. In a
 ## heave they stand OCTOPUS_BOT_HIGH_SIDE m from the centre on the high side.
-const OCTOPUS_BOT_CLASH_CHANCE := 0.4
+const OCTOPUS_BOT_CLASH_CHANCE := 0.55
+## A tentacle annoyed by a bot swings at it: the bot meets it (clash or Parry)
+## OCTOPUS_BOT_ANNOYED_CLASH_CHANCE of the time.
+const OCTOPUS_BOT_ANNOYED_CLASH_CHANCE := 0.85
 const OCTOPUS_BOT_CLASH_ERROR := 0.1
 const OCTOPUS_BOT_ARC_CLEAR := 1.0
 const OCTOPUS_BOT_HIGH_SIDE := 6.5
@@ -1646,8 +1841,8 @@ const OCTOPUS_BOT_BARREL_LANE := 1.8
 const OCTOPUS_BOT_GOLF_CHANCE := 0.55
 const OCTOPUS_BOT_GOLF_AT := 2.2
 const OCTOPUS_BOT_CLASH_HOLD := 0.75
-## A bot chasing a crab aims OCTOPUS_BOT_CRAB_LEAD s ahead of it; with the ink
-## about to squirt it steps OCTOPUS_BOT_INK_CLEAR m clear of the lane.
+## A bot chasing a crab aims OCTOPUS_BOT_CRAB_LEAD s ahead of it; with an ink
+## blob coming it steps OCTOPUS_BOT_INK_CLEAR m clear of its splat.
 const OCTOPUS_BOT_CRAB_LEAD := 0.25
 const OCTOPUS_BOT_INK_CLEAR := 0.6
 ## Bots stepping or rolling aside never head for the rail within
@@ -1661,6 +1856,23 @@ const OCTOPUS_BOT_CRAB_REACH_PAD := 0.2
 const OCTOPUS_BOT_BARREL_BEHIND := 0.5
 const OCTOPUS_BOT_BARREL_DODGE_AT := 1.0
 const OCTOPUS_BOT_BARREL_DODGE_LEAD := 0.3
+## A bot going for a club disarms it with a Parry instead of a Swing
+## OCTOPUS_BOT_PARRY_DISARM_CHANCE of the time, pressing Parry once the club
+## is OCTOPUS_BOT_PARRY_LEAD s from landing.
+const OCTOPUS_BOT_PARRY_DISARM_CHANCE := 0.4
+const OCTOPUS_BOT_PARRY_LEAD := 0.3
+## Chip shots: a ball lined up or rolling at a bot (within OCTOPUS_BOT_CHIP_LANE
+## m of its line) is Parried back OCTOPUS_BOT_CHIP_PARRY_CHANCE of the time,
+## pressing Parry once it is OCTOPUS_BOT_CHIP_PARRY_AT s away; else the bot
+## steps out of its line.
+const OCTOPUS_BOT_CHIP_LANE := 1.2
+const OCTOPUS_BOT_CHIP_PARRY_CHANCE := 0.5
+const OCTOPUS_BOT_CHIP_PARRY_AT := 0.15
+## A teammate held by a tentacle: bots within OCTOPUS_BOT_RESCUE_RANGE m go and
+## strike that tentacle, OCTOPUS_BOT_RESCUE_ALONG of the way from its rail spot
+## to the fighter it holds.
+const OCTOPUS_BOT_RESCUE_RANGE := 12.0
+const OCTOPUS_BOT_RESCUE_ALONG := 0.6
 
 ## Master Eight-Iron's Taunts (glossary: Taunt; text only, no voice), picked
 ## in the simulation (OctopusBoss.say, its own seeded RNG) so everyone sees
@@ -1769,6 +1981,41 @@ const OCTOPUS_TAUNTS := {
 		"Do come back when you have had a lesson.",
 		"Eighteen holes, eighteen embarrassments. Good day.",
 	],
+	"sweep": [
+		"No club? No matter. Mind your footing.",
+		"A bare-handed drive. Terribly vulgar, but effective.",
+		"Clear the fairway, please!",
+	],
+	"slam": [
+		"Divot!",
+		"Replace your divots, I always say.",
+		"A firm hand on the green. Like so.",
+	],
+	"grab": [
+		"Come here, you. A word about your grip.",
+		"Caddy wanted. The pay is dreadful.",
+		"Let me show you the clubhouse. Up close.",
+	],
+	"grab_free": [
+		"Unhand my... oh, very well.",
+		"How dare you interrupt a private lesson!",
+		"Ow! That was a sensitive arm.",
+	],
+	"chip": [
+		"A little chip for the back markers.",
+		"Hiding at the back? I can putt from here.",
+		"Lie on the far side all you like. I never miss.",
+	],
+	"chip_returned": [
+		"You putted it BACK? Barbarian!",
+		"Ow. My own ball. How mortifying.",
+		"That is a two-stroke penalty for impertinence!",
+	],
+	"wave": [
+		"Mind the spray. I did warn you.",
+		"The water hazard comes to you today.",
+		"A bracing sea breeze. Do stand on the high side.",
+	],
 }
 
 # Lady Lung, the Pearl Dragon (scripts/shared/bosses/dragon.gd;
@@ -1780,11 +2027,13 @@ const OCTOPUS_TAUNTS := {
 # the void as floor (a bridge) with its head at the far end: its opening.
 ## Its health is DRAGON_HEALTH plus DRAGON_HEALTH_PER_FIGHTER for every fighter.
 ## Nearly all its damage is taken in the opening, on one head at the end of a
-## narrow bridge, so a bigger team deals less than its share more there: the
-## base is large and each fighter adds less (bot bench: 2 and 4 bots both
-## about 5 minutes).
-const DRAGON_HEALTH := 980.0
-const DRAGON_HEALTH_PER_FIGHTER := 505.0
+## narrow bridge, so a bigger team deals less than its share more there.
+## Health follows the team still fighting: when a fighter is out for good (no
+## Stock left, the pool spent) its share comes off, her health keeping the
+## same share of the smaller whole. Bot bench with ten Pearl holes (8 runs
+## each): 2 bots win about 50% and 4 bots about 62%, wins in about 3.8 min.
+const DRAGON_HEALTH := 780.0
+const DRAGON_HEALTH_PER_FIGHTER := 275.0
 ## Below this share of its health, its Rage (glossary).
 const DRAGON_RAGE_AT := 0.3
 ## The Crumbling rim: the main floor's radius at each step of its health is
@@ -1795,12 +2044,19 @@ const DRAGON_RAGE_AT := 0.3
 const DRAGON_SEGMENTS := 14
 const DRAGON_SEG_LEN := 1.15
 const DRAGON_BRIDGE_WIDTH := 2.0
-## A bridge whose head lies on a drifting cloud follows the cloud, its body
-## stretching between its tail and the cloud up to this share of its length.
-const DRAGON_BRIDGE_STRETCH := 1.35
-## Below this share of its length the bridge's cloud has come too close to its
-## tail, and the bridge stops following it.
-const DRAGON_BRIDGE_SQUASH := 0.5
+## Lying as a bridge her head is a wall at its end: a fighter on her body
+## stops DRAGON_HEAD_WALL + its own radius short of her head's centre (walking,
+## a Combo's step or lunge, a Dodge or a knock alike), and anyone else is kept
+## that far out of it. Bigger than half DRAGON_BRIDGE_WIDTH, so the bridge's
+## rounded end past her head is never reachable.
+const DRAGON_HEAD_WALL := 1.1
+## Nor do its sides drop off: no one on her body falls into the sea. Her body
+## counts as floor DRAGON_BRIDGE_GRIP m past its sides (CloudSea.on_floor),
+## more than anyone moves in a tick (a Dodge or a knock), and each tick
+## whoever stands in that strip over the open sea is held back to her body's
+## edge (DragonBoss.push_out). Once landed she lies still for the whole
+## spell: drifting clouds pass under her without moving her.
+const DRAGON_BRIDGE_GRIP := 1.0
 ## A crash's bridge reaches for a drifting cloud at least this far (m) away.
 const DRAGON_BRIDGE_MIN := 2.0
 ## Its head's hit radius (m).
@@ -1811,9 +2067,8 @@ const DRAGON_PEARL_UNHITTABLE_Y := -1.0
 const DRAGON_LIFT_AHEAD := 6.0
 ## Winding up a dive it flies at this share of DRAGON_FLY_ALT.
 const DRAGON_WINDUP_ALT := 0.6
-## A crash kicks the Pearl out of a lane this much (m) wider than the lane's
-## half-width, with this much lift (share of DRAGON_CRASH_PEARL_KICK).
-const DRAGON_CRASH_KICK_MARGIN := 1.0
+## The Pearl popping out of its hole has this much lift (share of
+## DRAGON_CRASH_PEARL_KICK).
 const DRAGON_CRASH_KICK_LIFT := 0.4
 ## Lifting off as its bridge, it takes this many times DRAGON_LIFT_TIME.
 const DRAGON_RISE_SLOW := 1.5
@@ -1838,15 +2093,20 @@ const DRAGON_CIRCLE_R := 11.0
 const DRAGON_ORBIT := 0.35
 const DRAGON_FLY_SPEED := 12.0
 const DRAGON_RUSH_SPEED := 22.0
-## Between moves it circles this long (s); its Rage a little less.
-const DRAGON_REST := 1.8
-const DRAGON_RAGE_REST := 1.5
+## Between moves it circles this long (s): short, so with its Thunder imps'
+## orbs there is always something to dodge; its Rage rests less still.
+const DRAGON_REST := 0.6
+const DRAGON_RAGE_REST := 0.5
+## Her rests and her Thunder imps' throws are 1 / (1 + DRAGON_TEAM_QUICKEN x
+## (fighters still fighting - 2)) as long: each fighter of a big team meets
+## fewer of her moves, and a fighter left alone meets a calmer dragon.
+const DRAGON_TEAM_QUICKEN := 0.5
 ## Its first move waits this long into the fight.
-const DRAGON_FIRST_REST := 3.0
+const DRAGON_FIRST_REST := 2.0
 
 ## The Pearl (glossary): a GongBall the Boss owns, struck like Gong Golf's
 ## ball. It starts at DRAGON_PEARL_START and rolls to a stop at
-## DRAGON_PEARL_FRICTION m/s²; slower than DRAGON_PEARL_REST_SPEED it lies at
+## DRAGON_PEARL_FRICTION m/sֲ²; slower than DRAGON_PEARL_REST_SPEED it lies at
 ## rest. Off every cloud it falls, and DRAGON_PEARL_LOST_Y m down the dragon
 ## catches it.
 const DRAGON_PEARL_START := Vector2(0.0, 2.0)
@@ -1876,18 +2136,35 @@ const DRAGON_DIVE_KNOCK := 16.0
 const DRAGON_DIVE_DRAIN := 35.0
 const DRAGON_DIVE_LIFT := 0.35
 const DRAGON_DIVE_SIDE := 0.8
-## A Pearl within DRAGON_EDGE_NEAR m of the edge of the floor it lies on (the
-## main floor or a drifting cloud): it overshoots and crashes, its head
-## DRAGON_CRASH_OVERSHOOT m past the Pearl, or on a drifting cloud ahead (one
-## within DRAGON_BRIDGE_AIM rad of straight out, its centre at most
-## DRAGON_BRIDGE_REACH m away). In the open it runs DRAGON_GRAB_RUN_OUT m past
-## and climbs away with it.
-const DRAGON_EDGE_NEAR := 3.5
+## Pearl holes: DRAGON_HOLE_COUNT evenly round the main floor, the first at
+## DRAGON_HOLE_FIRST_DEG (deg, as the drifting clouds' "deg"), each DRAGON_HOLE_IN m inside its rim (they follow the
+## Crumbling rim in), DRAGON_HOLE_RADIUS m round (about 1.2 times the Pearl).
+## A Pearl a fighter struck, rolling on the floor slower than
+## DRAGON_HOLE_CATCH_SPEED m/s with its centre over a hole, drops in and stays
+## (faster it skips over). Within DRAGON_HOLE_PULL_R m of a hole's centre the
+## lip draws a struck Pearl in at DRAGON_HOLE_PULL m/sֲ² (more than its
+## friction, so one that stops there creeps in). DRAGON_HOLE_DIVE_DELAY s
+## after it sinks she dives for it, misses (it is sunk) and overshoots out
+## past the rim: her head DRAGON_CRASH_OVERSHOOT m past the hole, or on a
+## drifting cloud ahead (one within DRAGON_BRIDGE_AIM rad of straight out, its
+## centre at most DRAGON_BRIDGE_REACH m away). Her crash pops the Pearl out,
+## rolling inward at DRAGON_CRASH_PEARL_KICK m/s. In the open she runs
+## DRAGON_GRAB_RUN_OUT m past the Pearl and climbs away with it.
+const DRAGON_HOLE_COUNT := 10
+const DRAGON_HOLE_FIRST_DEG := 90.0
+const DRAGON_HOLE_IN := 2.5
+const DRAGON_HOLE_RADIUS := 0.8
+const DRAGON_HOLE_CATCH_SPEED := 8.0
+const DRAGON_HOLE_PULL_R := 1.4
+const DRAGON_HOLE_PULL := 9.0
+const DRAGON_HOLE_DIVE_DELAY := 0.6
+## A sunk Pearl lies this far (m) down in its hole (its top still showing).
+const DRAGON_HOLE_SINK_Y := -0.6
 const DRAGON_CRASH_OVERSHOOT := 7.0
 const DRAGON_BRIDGE_AIM := 0.8
 const DRAGON_BRIDGE_REACH := 11.0
 const DRAGON_GRAB_RUN_OUT := 3.0
-## A crash knocks the Pearl loose, rolling back inward at this speed.
+## A crash pops the Pearl out of its hole, rolling back inward at this speed.
 const DRAGON_CRASH_PEARL_KICK := 6.0
 ## The opening: CRASH for DRAGON_CRASH_TIME, Stunned for DRAGON_STUN_TIME (its
 ## Rage: DRAGON_RAGE_STUN_TIME), then the lift-off's Telegraph (its body
@@ -1898,6 +2175,9 @@ const DRAGON_CRASH_TIME := 0.6
 const DRAGON_STUN_TIME := 5.0
 const DRAGON_RAGE_STUN_TIME := 4.2
 const DRAGON_LIFTOFF_WARN := 1.5
+## Each fighter past two still fighting takes this share off her Stunned
+## spell (a bigger team crowds her head and deals more in less time).
+const DRAGON_TEAM_STUN := 0.08
 const DRAGON_GUARD_MULT := 0.08
 const DRAGON_STUN_DAMAGE_MULT := 1.0
 ## Climbing away after a dive or lift-off (s).
@@ -1976,7 +2256,7 @@ const DRAGON_RAGE_TAIL_WARN := 0.9
 const DRAGON_TAIL_REACH := 9.0
 const DRAGON_TAIL_SPAN := 2.5
 const DRAGON_TAIL_TIME := 0.6
-const DRAGON_TAIL_KNOCK := 14.5
+const DRAGON_TAIL_KNOCK := 16.0
 const DRAGON_TAIL_DRAIN := 30.0
 const DRAGON_TAIL_LIFT := 0.3
 ## In its Rage the sweep leaves DRAGON_FIRE_COUNT fire clouds along its arc
@@ -1987,7 +2267,7 @@ const DRAGON_FIRE_AT := 0.65
 const DRAGON_FIRE_TIME := 2.5
 const DRAGON_FIRE_RADIUS := 1.1
 const DRAGON_FIRE_KNOCK := 4.0
-const DRAGON_FIRE_DRAIN := 12.0
+const DRAGON_FIRE_DRAIN := 16.0
 const DRAGON_FIRE_LIFT := 0.4
 ## The Cloud puff: its Telegraph (it draws breath, the cloud ringed) for
 ## DRAGON_PUFF_WARN, then it blows the cloud away from the main floor
@@ -1997,9 +2277,68 @@ const DRAGON_PUFF_WARN := 1.4
 const DRAGON_PUFF_EMPTY_CHANCE := 0.15
 ## Puffing, it hovers this far (m) off the cloud's edge, on the floor's side.
 const DRAGON_PUFF_STANDOFF := 2.5
-## How often a move (not a dive) is a tail sweep rather than a Cloud puff
-## (when a puff makes sense).
-const DRAGON_TAIL_CHANCE := 0.7
+## Her moves while circling (not a dive) are drawn by weight: a tail sweep,
+## a Streak, or a Cloud puff (at a cloud a fighter stands on; with
+## nobody on one, only DRAGON_PUFF_EMPTY_CHANCE of its weight, at any cloud).
+## The move she made last weighs DRAGON_REPEAT_MULT as much, so the same move
+## rarely comes twice in a row. Her first move is a tail sweep.
+const DRAGON_MOVE_TAIL := 1.0
+const DRAGON_MOVE_DASH := 1.0
+const DRAGON_MOVE_PUFF := 0.7
+const DRAGON_REPEAT_MULT := 0.15
+## A move is due every DRAGON_MOVE_EVERY s (DRAGON_RAGE_MOVE_EVERY in her
+## Rage) even while the team keeps her diving at the Pearl: a due move comes
+## first, the dive after.
+const DRAGON_MOVE_EVERY := 7.0
+const DRAGON_RAGE_MOVE_EVERY := 5.0
+## The Cloud wave (glossary): as a tail sweep ends, a low wall of cloud rolls
+## out from her tail across the main floor, an arc front DRAGON_WAVE_HALF_ARC
+## rad either side of straight in, starting DRAGON_WAVE_START m from the tail
+## and rolling at DRAGON_WAVE_SPEED m/s until it has crossed the floor. Its
+## front is DRAGON_WAVE_HALF m either side of its line: it knocks every
+## fighter on the main floor it rolls past once (a Dodge's invulnerable frames
+## let it roll by; a drifting cloud stands above it). In her
+## Rage a second wave follows DRAGON_RAGE_WAVE_GAP s behind. A fixed pool of
+## DRAGON_WAVE_MAX (ADR 0015).
+const DRAGON_WAVE_MAX := 3
+const DRAGON_WAVE_START := 1.5
+const DRAGON_WAVE_SPEED := 10.0
+const DRAGON_WAVE_HALF := 0.25
+const DRAGON_WAVE_HALF_ARC := 1.45
+const DRAGON_WAVE_KNOCK := 18.0
+const DRAGON_WAVE_DRAIN := 25.0
+const DRAGON_WAVE_LIFT := 0.35
+const DRAGON_RAGE_WAVE_GAP := 0.7
+## The Streak (glossary): she marks one fighter (a ring round it, for
+## DRAGON_LOCK_WARN s), then dashes DRAGON_DASH_PASSES times
+## (DRAGON_RAGE_DASH_PASSES in her Rage) in a straight line across the main
+## floor through where it stands, from DRAGON_DASH_OUT m outside the rim to as
+## far past the other side: each pass after the first comes from a new point
+## on the rim at a new angle (DRAGON_DASH_TURN_*), its lane shown DRAGON_DASH_WARN s first (Rage: DRAGON_RAGE_DASH_WARN)
+## and following the mark until DRAGON_DASH_SET, then run at DRAGON_DASH_SPEED
+## m/s, DRAGON_DASH_HALF m either side of its line, her whole body streaming
+## down it behind her head (a Dodge in place is over before her tail passes),
+## hitting hard (DRAGON_DASH_*) whoever it meets.
+const DRAGON_LOCK_WARN := 1.0
+const DRAGON_DASH_PASSES := 3
+const DRAGON_RAGE_DASH_PASSES := 4
+const DRAGON_DASH_WARN := 1.0
+const DRAGON_RAGE_DASH_WARN := 0.8
+const DRAGON_DASH_SPEED := 26.0
+const DRAGON_DASH_OUT := 2.0
+const DRAGON_DASH_HALF := 1.3
+const DRAGON_DASH_KNOCK := 17.0
+const DRAGON_DASH_DRAIN := 38.0
+const DRAGON_DASH_LIFT := 0.4
+const DRAGON_DASH_SIDE := 0.6
+## Each pass after the first crosses the floor at a new angle: its line
+## through her mark is turned between these (rad, either way) from the last
+## pass's, so she never shuttles back and forth along one line.
+const DRAGON_DASH_TURN_MIN := 1.05
+const DRAGON_DASH_TURN_MAX := 2.1
+## Each lane slides with her mark until this many s before she runs it, then
+## holds: a late step aside or a Dodge gets out of it.
+const DRAGON_DASH_SET := 0.4
 ## Its Rage's roar (s), and how its laughs thin out: the chance it laughs at a
 ## Ring-out, a grab or a show-off, DRAGON_LAUGH_CHANCE, in its Rage
 ## DRAGON_RAGE_LAUGH_CHANCE.
@@ -2012,11 +2351,10 @@ const DRAGON_RAGE_LAUGH_CHANCE := 0.2
 const DRAGON_GLITCH_EVERY := 25.0
 const DRAGON_RAGE_GLITCH_EVERY := 7.0
 const DRAGON_GLITCH_TIME := 0.6
-## Bots against it: they golf the Pearl to stop DRAGON_BOT_EDGE_IN m inside an
-## edge (the swing's charge from its roll), go for the claw, Parry bolts
+## Bots against it: they golf the Pearl into the Pearl hole nearest it (the
+## swing's charge from its roll), go for the claw, Parry bolts
 ## DRAGON_BOT_PARRY_AT s before they land (with DRAGON_BOT_PARRY_CHANCE, else
 ## they Dodge), and step off the body as soon as its lift-off shows.
-const DRAGON_BOT_EDGE_IN := 1.8
 const DRAGON_BOT_PARRY_AT := 0.15
 const DRAGON_BOT_PARRY_CHANCE := 0.6
 ## They keep this far (m) clear of a dive's lane, and Dodge one coming
@@ -2033,6 +2371,50 @@ const DRAGON_BOT_GOLF_GAP := 0.5
 ## (a Dodge lasts DODGE_TIME, so pressed as the sweep starts it would be
 ## over before the tail comes round).
 const DRAGON_BOT_TAIL_DODGE_AT := 0.08
+## They Dodge a Cloud wave when its front is this many s from them (pressed
+## toward it, so the Dodge carries them through), and a Streak when her
+## head is this many s from them, if they could not step out of its lane.
+const DRAGON_BOT_WAVE_DODGE_AT := 0.06
+const DRAGON_BOT_DASH_DODGE_AT := 0.1
+## Thunder imps (glossary): one small cloud sprite rides each drifting cloud
+## (a fixed pool, one per cloud, ADR 0015), perched DRAGON_IMP_IN of the
+## cloud's radius in from its centre toward the main floor. Every
+## DRAGON_IMP_EVERY s (plus up to DRAGON_IMP_JITTER; its Rage:
+## DRAGON_RAGE_IMP_EVERY), the first DRAGON_IMP_FIRST s in and the next imps
+## DRAGON_IMP_STAGGER s apart, it Telegraphs for DRAGON_IMP_WARN (its Rage:
+## DRAGON_RAGE_IMP_WARN), then throws a slow lightning orb (DRAGON_IMP_ORB_*;
+## a pool of DRAGON_IMP_ORB_MAX) at a fighter within DRAGON_IMP_RANGE m.
+## While the dragon is Stunned (a bridge) they hold their fire. A strike
+## (within DRAGON_IMP_RADIUS) knocks one off its cloud, silent, and deals the
+## dragon DRAGON_IMP_KNOCK_DAMAGE; so does its own orb Parried or Batted back
+## into it. It comes back after DRAGON_IMP_RETURN s of the dragon flying, and
+## throws DRAGON_IMP_GRACE s later.
+const DRAGON_IMP_IN := 0.4
+const DRAGON_IMP_RADIUS := 0.55
+const DRAGON_IMP_FIRST := 4.0
+const DRAGON_IMP_STAGGER := 1.8
+const DRAGON_IMP_EVERY := 5.0
+const DRAGON_RAGE_IMP_EVERY := 3.5
+const DRAGON_IMP_JITTER := 1.2
+const DRAGON_IMP_WARN := 1.0
+const DRAGON_RAGE_IMP_WARN := 0.75
+const DRAGON_IMP_RANGE := 24.0
+const DRAGON_IMP_RETURN := 14.0
+const DRAGON_IMP_GRACE := 2.0
+const DRAGON_IMP_KNOCK_DAMAGE := 4.0
+const DRAGON_IMP_ORB_MAX := 9
+const DRAGON_IMP_ORB_SPEED := 5.0
+const DRAGON_IMP_ORB_RADIUS := 0.35
+const DRAGON_IMP_ORB_LIFE := 7.0
+const DRAGON_IMP_ORB_RETURN_SPEED := 16.0
+const DRAGON_IMP_ORB_DRAIN := 10.0
+const DRAGON_IMP_ORB_KNOCK := 3.0
+const DRAGON_IMP_ORB_LIFT := 0.3
+## Bots: the last bot in play (of two or more) hunts an imp whose cloud
+## overlaps the main floor by DRAGON_BOT_IMP_OVERLAP m and lies within
+## DRAGON_BOT_IMP_NEAR m of it, while it is not golfing or on the claw.
+const DRAGON_BOT_IMP_OVERLAP := 0.8
+const DRAGON_BOT_IMP_NEAR := 12.0
 
 # The Marionette Nian (scripts/shared/bosses/nian.gd; docs/boss-nian.md),
 # fought on the Shadow Puppet Stage (puppet_stage). The New Year beast rebuilt
@@ -2768,8 +3150,9 @@ const AI_TAUNTS_ANIMAL := {
 # (end of hazard tunables)
 
 # Twists (glossary: Twist): random happenings during a round, on in a Room by
-# default and switched off from the Room screen. One runs at a time; none
-# start in sudden death. Coded in scripts/shared/twists.gd (server only).
+# default and switched off from the Room screen (Wacko mode). One runs at a
+# time; none start in sudden death. Coded in scripts/shared/twists.gd, part of
+# the deterministic Match simulation on every peer (ADR 0005, ADR 0011).
 const TWISTS_DEFAULT_ON := true
 ## fight_time of the first twist, then a random gap between the end of one and
 ## the start of the next.
@@ -2779,9 +3162,10 @@ const TWIST_GAP_MAX := 18.0
 ## Every twist and how long it runs, in seconds.
 const TWISTS := {
 	"coconuts": {"title": "Coconut Storm", "time": 4.5},
-	"quake": {"title": "Earthquake", "time": 2.0},
+	"firecrackers": {"title": "Firecracker String", "time": 6.5},
 	"peach": {"title": "Golden Peach", "time": 8.0},
 	"gong": {"title": "Gong of Fury", "time": 8.0},
+	"quake": {"title": "Earthquake", "time": 4.2},
 }
 # Coconut Storm: coconuts drop one after another; a shadow warns where.
 const COCONUT_COUNT := 6
@@ -2791,13 +3175,44 @@ const COCONUT_RADIUS := 1.1    ## a fighter this close to the impact is struck
 const COCONUT_CHARGE := 0.6    ## struck as if by a swing of this charge
 const COCONUT_AIMED := 0.5     ## share of coconuts dropped on a fighter's spot
 const COCONUT_EDGE_MARGIN := 0.8  ## random drops stay this far inside the edge
-## Fighters at most this high count as on the ground (quake) or reachable (peach).
+# Earthquake: a rumble (QUAKE_WARN s: cracks and dust, nothing moves yet), then
+# the ground jolts back and forth, every jolt a new, semi-random way, and
+# shoves every Fighter standing on it along. It never strikes or drains Balance:
+# the danger is being jolted over the edge. Each spot of the Arena lurches a
+# little differently (QUAKE_SPREAD), so Fighters get thrown about, not just slid
+# together. Fighters in the air, hanging on the ledge, untouchable or rooted
+# feel nothing.
+const QUAKE_WARN := 1.0
+const QUAKE_JOLT_EVERY := 0.28   ## seconds per jolt
+const QUAKE_SPEED := 5.0         ## m/s a Fighter is shoved at a jolt's peak (walking is 4.5-6.8)
+const QUAKE_TURN := 1.3          ## each jolt heads back the other way, turned up to this (rad) at random
+const QUAKE_SPREAD := 1.1        ## how far (rad) the shove's direction varies across the Arena
+const QUAKE_WAVE := 0.45         ## how quickly it varies, per metre
+const QUAKE_BOT_KEEP_IN := 0.6   ## bots head inward once past this share of the radius
+## Fighters at most this high count as on the ground (Earthquake).
 const TWIST_GROUND_Y := 0.05
+## Fighters at most this high can reach the golden peach.
 const PEACH_MAX_Y := 0.5
-# Earthquake: a rumble, then every fighter on the ground loses balance
-# (a burrowing Rabbit is untouchable and feels nothing).
-const QUAKE_WARN := 1.2
-const QUAKE_DRAIN := 30.0
+# Firecracker String: a little Nian, a lit string of firecrackers tied to its
+# tail, panics straight across the arena along a chord (its lane), bumping
+# whoever it runs into; the crackers it lays behind it pop one after another as
+# the fuse spark catches up. Jump over either (same height rule as coconuts).
+# It runs FC_RUNS times, each on a new lane starting near where the last one
+# left. "time" in TWISTS caps each run: a run ends when its last cracker pops.
+const FC_RUNS := 2
+const FC_TELEGRAPH := 1.0        ## seconds the lane shows, the Nian at its edge, before it runs
+const FC_LANE_OFFSET := 0.5      ## the lane passes at most this share of the radius from the centre
+const FC_RUN_SPEED := 9.0        ## m/s the Nian runs along the lane
+const FC_BUMP_RADIUS := 0.7      ## a fighter this close (beyond its own radius) is bumped, once
+const FC_BUMP_CHARGE := 1.0      ## the bump strikes as a swing of this charge
+const FC_BUMP_ALONG := 0.5       ## the bump's push along the run, against 1.0 sideways out of the lane
+const FC_SPACING := 1.3          ## metres between crackers on the string
+const FC_FUSE_DELAY := 0.5       ## seconds after the Nian sets off that the spark starts at the entry end
+const FC_FUSE_SPEED := 5.0       ## m/s the spark runs along the string (slower than the Nian)
+const FC_POP_RADIUS := 0.75      ## a cracker pops on fighters this close (beyond their radius)
+const FC_POP_CHARGE := 0.5       ## each pop strikes as a swing of this charge
+const FC_BOT_MARGIN := 1.1       ## bots keep this much farther from the lane than the bump or pop reaches
+const FC_BOT_BEHIND := 0.8       ## and heed it from this far behind the Nian (or the spark)
 # Golden Peach: the first fighter to reach it gets full balance and its
 # signature back at once.
 const PEACH_REACH := 0.5       ## pickup distance beyond the fighter's radius
@@ -2922,19 +3337,36 @@ const SECRET_PAD_CODE: Array[String] = ["up", "up", "down", "down", "left", "rig
 #           that reaches it is turned back like a Parry: the striker is
 #           struck away from it, `swirl` degrees round in the spin, with
 #           `charge`, fixed `power`, `drain` and `lift`; the crane loses nothing.
-#   flurry  Kangaroo's Pouch Punch: `blows` land `at` seconds in, each a
-#           strike within `range` and `arc` of facing with its own charge,
-#           fixed `power` (a jab barely moves anyone), drain and lift. Until
-#           `plant` it steps forward at `step` m/s, facing the aim; then it
-#           stands on its tail for the kick (the last blow, which brings the
-#           Shockwave). A parried blow stops the flurry.
+#   flurry  Kangaroo's Pouch Punch: it crouches for `crouch` s (the
+#           Telegraph), then bounds `hop` m straight along facing (the aim as
+#           it pressed; it cannot be steered) over `hop_time` s, with Armor
+#           through the bound and none after it (the flurry is open). A solid
+#           pushes it aside; it sails over gaps in the floor, and landing off
+#           the Arena or in a gap, it falls. Then `blows`
+#           land `at` seconds into the move, each a strike within `range` and
+#           `arc` of facing with its own charge, fixed `power` (a jab barely
+#           moves anyone), drain and lift. Until `plant` it steps forward at
+#           `step` m/s, facing the aim; then it stands on its tail for the
+#           kick (the last blow, which brings the Shockwave). A parried blow
+#           stops the flurry. With no `hop_time` there is no bound, and Armor
+#           lasts until the last blow.
 #   clone   vanishes for `time`, leaving a decoy of itself where it stood
 #           (RoundSim.clones, glossary: Hair Clone). While hidden it is
 #           untouchable, walks at `speed_mult` of its speed and opponents'
 #           clients are not told where it is (ADR 0008). Pressing the
 #           signature again after `min_time` reappears early. As it reappears
 #           the decoy, if nothing popped it, spins once, striking every
-#           fighter within `range` of the decoy, then vanishes.
+#           fighter within `range` of the decoy (a Parry cannot turn the spin
+#           back), then vanishes. Swing after `min_time` reappears too, for
+#           the staff strike: it stands winding up for `staff_windup` s (in
+#           sight and touchable, long enough to Parry on a quick reaction),
+#           then its staff shoots out `staff_range` m along the aim, striking
+#           every opponent in a lane `staff_width` m either side with
+#           `staff_charge`, `staff_drain` and `staff_lift` (a Signature
+#           strike: a Parry turns it back), and it recovers as from a swing
+#           (SWING_RECOVERY). The decoy, if still up, pokes from its spot
+#           toward the aimed point (the mouse) instead of spinning (a Parry stops that poke but cannot
+#           turn it back).
 #   beam    Princess Sparkle's Horn Beam: stands and rears up for `windup`
 #           (the Telegraph; Armor after the start-up), then a beam fires from
 #           the horn for `beam_time` along facing, which turns toward the aim
@@ -2952,7 +3384,8 @@ const SECRET_PAD_CODE: Array[String] = ["up", "up", "down", "down", "left", "rig
 # Signature start-up and Armor (glossary: Armor). For its first SIG_IFRAMES
 # seconds every Signature is untouchable, like a Dodge: strikes, Shockwaves and
 # hazard launches pass through. After that, until `armor_until` seconds into
-# the move (by kind: a strike's `windup`, a flurry's last blow, the whole of a
+# the move (by kind: a strike's `windup`, a flurry's bound (its last blow if
+# it has no bound), the whole of a
 # dash, bounce or leap; burrow, clone, flap, dance and stance have none: they
 # are untouchable or rooted already), it has Armor: a strike still lands and
 # drains SIG_ARMOR_DRAIN_MULT of its Balance, but neither knocks it back nor
@@ -3025,18 +3458,21 @@ const SIGNATURES := {
 			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
 			{"time": 0.4, "distance": 1.9, "range": 1.5, "charge": 0.3, "drain": 0.5, "lift": 0.8},
 			{"time": 0.55, "distance": 2.8, "range": 2.2, "charge": 0.8, "drain": 1.0, "lift": 1.1}]},
-	"monkey": {"name": "Hair Clone", "about": "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins",
+	"monkey": {"name": "Hair Clone", "about": "vanishes, leaving a decoy of itself; when you reappear (time up, or press again) the decoy spins; Swing to reappear with a long staff strike",
 		"kind": "clone", "cooldown": 7.0, "time": 1.3, "min_time": 0.3, "speed_mult": 1.25,
-		"range": 2.5, "charge": 0.8, "drain": 1.0, "lift": 0.9},
+		"range": 2.5, "charge": 0.8, "drain": 1.0, "lift": 0.9,
+		"staff_range": 4.5, "staff_width": 0.4, "staff_windup": 0.2, "staff_charge": 0.75, "staff_drain": 0.72,
+		"staff_lift": 0.6},
 	"crane": {"name": "Lotus Dance", "about": "2 s of spinning on one leg: nothing moves you, and whoever strikes you is spun round and flung",
 		"kind": "dance", "cooldown": 10.0, "time": 2.0, "speed_mult": 0.3, "iframes": 0.0,
 		"charge": 0.75, "power": 1.2, "drain": 1.0, "lift": 1.4, "swirl": 50.0},
-	"kangaroo": {"name": "Pouch Punch", "about": "boxing gloves out of the pouch: a three-punch flurry stepping in, then a double kick that launches",
-		"kind": "flurry", "cooldown": 6.5, "time": 0.95, "step": 3.0, "plant": 0.55, "blows": [
-			{"at": 0.12, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
-			{"at": 0.27, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
-			{"at": 0.42, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
-			{"at": 0.66, "range": 2.1, "arc": 110.0, "charge": 0.85, "power": 1.0, "drain": 0.9, "lift": 0.75}]},
+	"kangaroo": {"name": "Pouch Punch", "about": "boxing gloves out of the pouch: an armored 4 m bound along the aim, a three-punch flurry stepping in, then a double kick that launches",
+		"kind": "flurry", "cooldown": 6.5, "crouch": 0.2, "hop": 4.0, "hop_time": 0.4,
+		"time": 1.55, "step": 3.0, "plant": 1.15, "bot_range": 5.5, "blows": [
+			{"at": 0.72, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 0.87, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 1.02, "range": 1.5, "arc": 80.0, "charge": 0.0, "power": 0.55, "drain": 0.5, "lift": 0.3},
+			{"at": 1.26, "range": 2.1, "arc": 110.0, "charge": 0.85, "power": 1.3, "drain": 0.9, "lift": 1.0}]},
 	"rabbit": {"name": "Power Chord", "about": "burrows underground, untouchable, then pops up and slams a power chord: pulses of sound push fighters further and further",
 		"kind": "burrow", "cooldown": 6.0, "time": 0.9, "speed": 8.0, "range": 1.6, "charge": 0.6, "drain": 0.7, "lift": 1.2,
 		"chord_time": 0.95, "pulses": 3, "pulse_gap": 0.4},
@@ -3348,6 +3784,8 @@ static func sig_armor_until(animal_name: String) -> float:
 		"strike":
 			return float(s.get("windup", 0.0))
 		"flurry":
+			if float(s.get("hop_time", 0.0)) > 0.0:
+				return float(s.get("crouch", 0.0)) + float(s["hop_time"])  # the bound; the flurry is open
 			var blows: Array = s.get("blows", [])
 			return float((blows.back() as Dictionary)["at"]) if not blows.is_empty() else 0.0
 		"dash", "bounce", "leap":

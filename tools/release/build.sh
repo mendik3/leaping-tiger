@@ -25,6 +25,7 @@ TARGETS=("$@")
 ENGINE=$("$GODOT" --version | cut -d. -f1-4)  # 4.7.2.stable.official.hash -> 4.7.2.stable
 case "$(uname -s)" in
   Darwin) TEMPLATES="$HOME/Library/Application Support/Godot/export_templates/$ENGINE" ;;
+  MINGW*|MSYS*|CYGWIN*) TEMPLATES="$APPDATA/Godot/export_templates/$ENGINE" ;;  # Git Bash on Windows
   *) TEMPLATES="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/$ENGINE" ;;
 esac
 if [ ! -d "$TEMPLATES" ]; then
@@ -56,6 +57,9 @@ export_preset() {
 zip_dir() {
   local target=$1 zip="$OUT/$NAME-$VERSION-$1.zip"
   rm -f "$zip"
+  if ! command -v zip >/dev/null && ! command -v ditto >/dev/null; then
+    echo "   (no zip tool: skipped $zip; itch_push.sh uploads the folder)"; return
+  fi
   if [ "$target" = macos ] && command -v ditto >/dev/null; then
     ditto -c -k --norsrc --noextattr "$OUT/macos" "$zip"  # keeps the links inside the app
   else

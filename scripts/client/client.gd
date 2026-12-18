@@ -165,6 +165,14 @@ var _shots_taken: int = 0
 ## --screenshot: frames saved of awakened props (leapingtiger_wake_N.png), and when the next is due.
 var _wake_shots: int = 0
 var _wake_shot_at: float = -1.0
+## How far (m) the drawn stage lurches with each Earthquake jolt (look only).
+const QUAKE_LURCH := 0.3
+## And how far it trembles on top of that, every frame, while the ground shakes.
+const QUAKE_TREMBLE := 0.06
+## --screenshot: shots this many seconds into each Twist (its Telegraph, mid-run, the pops).
+const TWIST_SHOT_TIMES: Array[float] = [0.6, 1.9, 3.4]
+var _twist_shot_from: float = -1.0
+var _twist_shots: int = 0
 ## Boss Rush screenshots (--screenshot): [match time due, file tag], taken a
 ## moment after the boar winds up, crashes, is defeated or wins.
 var _boss_shots: Array = []
@@ -977,7 +985,9 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			var k := String(ev["k"])
 			_twist_title = String(Rules.TWISTS.get(k, {}).get("title", k)).to_upper() + "!"
 			_twist_cue.play(k, _twist_title)  # its own look replaces the plain banner
-			_sfx.play("twist_" + k if _sfx.has("twist_" + k) else "twist")
+			_sfx.play("twist_" + k if _sfx.has("twist_" + k) else ("ground_quake" if k == "quake" else "twist"))
+			if opts.has("screenshot") and _twist_shots == 0:
+				_twist_shot_from = _match_time
 		"twist_fx":
 			_twist_fx(ev)
 		"respawn":
@@ -990,8 +1000,14 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			else:
 				_music.duck(Rules.GONG_CELEBRATE_TIME)
 		"gong_trap":
-			_sfx.play("parry", -4.0, 1.15)
+			# A soft, low catch: not the Parry's ping.
+			_sfx.play("impact_thud", -3.0, 0.7)
+			_sfx.play("impact_thud", -12.0, 1.25)
 			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), 0.5))
+		"gong_header":
+			_sfx.play("parry", -3.0, 1.35)
+			_sfx.play("impact_thud", -9.0, 1.5)
+			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), 0.6))
 		"gong_kickoff":
 			_sfx.play("round_hajime" if _sfx.has("round_hajime") else "round_start", -3.0)  # the referee restarts play
 
@@ -1276,6 +1292,21 @@ func _signature_fx(ev: Dictionary) -> void:
 			# A Hair Clone's decoy spins as its fighter reappears.
 			_hair_clone.spin(int(ev["id"]))
 			_sfx.play("monkey_clone_spin" if _sfx.has("monkey_clone_spin") else "swing_release", 0.0)
+		"staff_ready":
+			# It reappeared winding up its staff strike: SigFx draws the staff it
+			# holds and shoots out, so the one in its hands hides until that is done.
+			if bool(ev.get("decoy", false)):
+				_hair_clone.ready_poke(int(ev["id"]), facing)
+			else:
+				var view: Node3D = _views.get(int(ev["id"]))
+				if view != null:
+					view.set_meta("staff_until", LookTime.now() + float(s.get("staff_windup", 0.2)) + SigFx.STAFF_LIFE)
+				_sfx.play("swing_charge" if _sfx.has("swing_charge") else "impact_thud", -6.0, 1.4)
+		"staff":
+			if bool(ev.get("decoy", false)):
+				_hair_clone.poke(int(ev["id"]))  # its staff is the one SigFx shoots out
+			else:
+				_sfx.play("monkey_staff" if _sfx.has("monkey_staff") else "swing_release", 0.0, _rng.randf_range(0.97, 1.03))
 		"bounce":
 			# Bounce Bounce Pounce: a springy boing on each landing, higher each time.
 			_sfx.play("tiger_bounce" if _sfx.has("tiger_bounce") else "impact_thud", -2.0, 1.0 + 0.12 * float(ev.get("n", 0)))
@@ -1288,6 +1319,12 @@ func _signature_fx(ev: Dictionary) -> void:
 				float([1.0, 1.08, 0.94][clampi(int(ev.get("n", 0)), 0, 2)]) * _rng.randf_range(0.97, 1.03))
 		"kick":
 			_sfx.play("kangaroo_kick" if _sfx.has("kangaroo_kick") else "impact_thud", 0.0)
+		"bound":
+			# Pouch Punch springs off: a springy boing (Tig-Hu's bounce for now).
+			_sfx.play("tiger_bounce" if _sfx.has("tiger_bounce") else "impact_thud", -3.0, 0.85)
+		"bound_land":
+			# and lands with a heavy thump before the jabs.
+			_sfx.play("impact_thud", 0.0, _rng.randf_range(0.7, 0.78))
 		"beam":
 			# Horn Beam ignites on its first pulse; its loop then runs while it fires.
 			if int(ev.get("n", 0)) == 0:
@@ -1406,9 +1443,28 @@ func _twist_fx(ev: Dictionary) -> void:
 			_fx.sparks(at + Vector3(0, 0.3, 0), Color(0.95, 0.95, 0.85), 24, 6.0)
 			_sfx.play("impact_thud", -2.0, _rng.randf_range(0.95, 1.15))
 			_shake = maxf(_shake, 0.2)
-		"quake":
-			_sfx.play("impact_thud", 0.0, 0.7)
-			_shake = maxf(_shake, 0.7)
+		"pop":
+			# A cracker on the Firecracker String pops.
+			var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+			_fx.cracker_pop(at)
+			_sfx.play("firecracker_light", -3.0, _rng.randf_range(0.9, 1.2))
+			_shake = maxf(_shake, 0.08)
+		"jolt":
+			# The Earthquake's ground lurches a new way: a thud, a kick of the
+			# camera, dust thrown up under everyone standing on it.
+			_sfx.play("impact_thud", -4.0, _rng.randf_range(0.55, 0.7))
+			_shake = maxf(_shake, 0.45)
+			_fx.crack_chips()
+			for id in _views:
+				var v := _views[id] as Node3D
+				if v.visible and v.position.y < 0.3:
+					_fx.dust(v.position, Vector2.from_angle(float(ev["a"])))
+		"nian_bump":
+			var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+			_fx.ring(at, Color(1.0, 0.35, 0.2, 0.85), 1.6, 0.3)
+			_fx.sparks(at + Vector3(0, 0.6, 0), Color(1.0, 0.8, 0.3), 30, 7.0)
+			_sfx.play("firecracker_burst", 0.0 if int(ev["id"]) == my_id else -4.0, _rng.randf_range(0.95, 1.05))
+			_shake = maxf(_shake, 0.25)
 		"peach":
 			_fx.sparks(Vector3(float(ev["x"]), 0.6, float(ev["z"])), Color(1.0, 0.8, 0.4), 40, 7.0)
 			_sfx.play("signature_ready", 0.0 if int(ev["id"]) == my_id else -6.0)
@@ -1522,6 +1578,7 @@ func _keyboard_input(f: InputFrame, b: InputBindings) -> void:
 		var aim := Vector2(h.x - _own_pos.x, h.z - _own_pos.z)
 		if aim.length() > 0.1:
 			f.aim = aim.normalized()
+			f.aim_dist = aim.length()
 	f.swing = b.held(kb, "swing")
 	f.dodge = b.held(kb, "dodge")
 	f.parry = b.held(kb, "parry")
@@ -1680,6 +1737,7 @@ func _process(delta: float) -> void:
 
 	var radius := lerpf(float(a["r"]), float(b["r"]), t)
 	_arena.scale = Vector3(radius, 1.0, radius)
+	_fx.arena_radius = radius
 	if _arena_view != null:
 		_arena_view.update_view(_hazard, lerpf(float(a["ft"]), float(b["ft"]), t), radius, delta)
 		_shake = maxf(_shake, _arena_view.take_shake())
@@ -1786,9 +1844,18 @@ func _process(delta: float) -> void:
 	_match_time += delta
 	_maybe_screenshot()
 	_shake = maxf(0.0, _shake - delta)
+	if _arena_view != null:
+		_fx.floor_parent = _arena_view.floor_node()
 	_fx.update_twist(_twists)
-	# An earthquake rumbles before it strikes.
-	_rumble = 0.12 if _twists.kind == "quake" else 0.0
+	# An earthquake rumbles before it strikes, then the stage itself lurches
+	# with each jolt (look only: the jolt's shove is in the simulation).
+	_rumble = (0.25 if _twists.quake_shaking() else 0.12) if _twists.kind == "quake" else 0.0
+	var lurch := Vector2.from_angle(_twists.quake_dir) * QUAKE_LURCH * _twists.quake_strength()
+	if _twists.quake_shaking():
+		lurch += Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * QUAKE_TREMBLE
+	_arena.position = Vector3(lurch.x, 0.0, lurch.y)
+	if _arena_view != null:
+		_arena_view.position = _arena.position
 	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * maxf(_shake, _rumble) * 0.6 \
 		* GameSettings.current().shake()
 	# The camera eases in to frame the Round's winner while it dances, and back out.
@@ -2412,6 +2479,13 @@ func _gallery_pose(view: Node3D, animal: String, spot: Vector3, kind: String, t:
 					pos.y = Rules.GRAVITY * dur * 0.5 * st - Rules.GRAVITY * st * st * 0.5
 				"bounce":
 					pos.y = FighterAnim.bounce_height(animal, t * dur)
+				"flurry":
+					# Pouch Punch's bound (Fighter._flurry_step).
+					var st := t * dur
+					var c := float(sig.get("crouch", 0.0))
+					var ht := float(sig.get("hop_time", 0.0))
+					if ht > 0.0 and st > c and st < c + ht:
+						pos.y = 0.5 * Rules.GRAVITY * (st - c) * (c + ht - st)
 				"flap":
 					dur = 2.0 * float(sig.get("lift", 8.0)) / Rules.GRAVITY
 					var st := t * dur
@@ -2489,9 +2563,13 @@ func _queue_boss_shot(kind: String) -> void:
 		"octopus_tink": [0.25, 2], "octopus_crab_out": [1.6, 3], "octopus_crab_hit": [0.2, 2], "octopus_tee_up": [0.8, 2],
 		"octopus_fore": [0.35, 2], "octopus_barrel_returned": [0.25, 2], "octopus_back_nine": [1.0, 2],
 		"octopus_taunt": [1.0, 4], "octopus_lesson": [0.0, 2], "octopus_ink_pool": [1.5, 2],
+		"octopus_sweep_windup": [0.9, 2], "octopus_slam_windup": [0.8, 2], "octopus_grab_windup": [0.7, 2], "octopus_grab": [0.6, 2],
+		"octopus_chip_aim": [0.4, 2], "octopus_wave_warn": [0.6, 2], "octopus_ink_spit": [0.5, 3], "octopus_goalie": [0.12, 2],
+		"octopus_barrel_swat": [0.1, 2],
 		"dragon_dive_windup": [1.0, 3], "dragon_dive": [0.3, 2], "dragon_crash": [1.2, 3], "dragon_liftoff": [0.8, 2],
-		"dragon_tail_windup": [0.8, 2], "dragon_bolt": [0.4, 2], "dragon_puff_windup": [1.0, 1], "dragon_rage": [0.3, 1],
-		"dragon_whisker_break": [0.2, 1], "dragon_grab": [0.2, 1],
+		"dragon_tail_windup": [0.8, 2], "dragon_tail_sweep": [0.3, 2], "dragon_bolt": [0.4, 2], "dragon_puff_windup": [1.0, 1], "dragon_rage": [0.3, 1],
+		"dragon_whisker_break": [0.2, 1], "dragon_grab": [0.2, 1], "dragon_imp_windup": [0.8, 3], "dragon_imp_orb": [0.5, 3],
+		"dragon_pearl_sunk": [0.3, 3], "dragon_wave": [0.7, 3], "dragon_lock": [0.6, 2], "dragon_dash_windup": [0.55, 3], "dragon_dash": [0.3, 3],
 		"nian_shadow": [0.3, 4], "nian_pose": [0.1, 3], "nian_flinch": [0.5, 2], "nian_string_cut": [0.4, 3],
 		"nian_rage": [0.6, 1], "nian_lash_warn": [0.6, 2], "nian_collapse": [0.8, 1], "nian_eye": [1.5, 1],
 		"firecracker_hit": [0.25, 2]}
@@ -2533,6 +2611,12 @@ func _maybe_screenshot() -> void:
 		var wake_path := "%s/leapingtiger_wake_%d.png" % [String(opts["screenshot"]), _wake_shots]
 		get_viewport().get_texture().get_image().save_png(wake_path)
 		print("[client] screenshot saved to %s" % wake_path)
+	if opts.has("screenshot") and _twist_shot_from >= 0.0 and _twist_shots < TWIST_SHOT_TIMES.size() \
+			and _match_time >= _twist_shot_from + TWIST_SHOT_TIMES[_twist_shots]:
+		_twist_shots += 1
+		var twist_path := "%s/leapingtiger_twist_%d.png" % [String(opts["screenshot"]), _twist_shots]
+		get_viewport().get_texture().get_image().save_png(twist_path)
+		print("[client] screenshot saved to %s" % twist_path)
 	if opts.has("screenshot") and not _cut_shots.is_empty() and _match_time >= _cut_shots[0]:
 		_cut_shots.pop_front()
 		_cut_shots_taken += 1
@@ -2648,7 +2732,7 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		angle = 0.0
 		tilt = 1.1 if state_time <= parry_window else -0.9
 	var club: Node3D = view.get_node("Club")
-	club.visible = true
+	club.visible = not (state == Fighter.State.SWING and now < float(view.get_meta("staff_until", -1.0)))
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
 	club.position = Vector3(0, float(view.get_meta("club_y")) * squash.y, 0)
 

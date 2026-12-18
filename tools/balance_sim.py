@@ -28,6 +28,7 @@ ARCH = {
     "panda": "heavy", "bear": "heavy", "rhino": "heavy", "elephant": "heavy",
     "tiger": "medium", "monkey": "medium", "crane": "medium", "kangaroo": "medium",
     "rabbit": "light", "mouse": "light", "frog": "light", "duck": "light",
+    "unicorn": "medium",
 }
 ORDER = list(ARCH)
 FRESH = 66.0  # a ring-out from a hit landing at or above this balance counts as "one fresh hit"

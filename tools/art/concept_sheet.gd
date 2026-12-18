@@ -1,5 +1,5 @@
 extends SceneTree
-## The contact sheet of a concept set (tools/art/make_concepts.py, ADR 0018): every
+## The contact sheet of a concept set (tools/art/make_concepts.py): every
 ## option in art/concepts/<slug>/ side by side, two to a row, each numbered in a red
 ## badge (digits drawn as segments, so no font is needed), saved as
 ## art/concepts/<slug>/contact_sheet.jpg. Headless, no network:

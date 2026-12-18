@@ -243,26 +243,31 @@ func test_bare_tentacle_is_severed() -> void:
 	t.done()
 
 
-func test_all_bare_stuns_it() -> void:
-	print("octopus: every tentacle bare or severed at once: Stunned, its head on the deck, full damage")
+func test_all_bare_does_not_stun_it() -> void:
+	print("octopus: every tentacle bare or severed at once no longer Stuns it (nothing Stuns it unseen)")
 	var s := octo_sim([Vector3(0, 0, 5)])
 	var o := oct(s)
-	var h0 := o.head_point()
 	o.spare_clubs = 0
 	for k in 4:
 		o.t_state[k] = OctopusBoss.Grip.BARE if k < 3 else OctopusBoss.Grip.SEVERED
-	var evs := Kit.run(s, {}, 30)
-	t.check(not Kit.of(evs, "octopus_stunned").is_empty() and o.act == OctopusBoss.Act.STUNNED, "Stunned")
-	var h := o.head_point()
-	t.check(h.length() < h0.length() - Rules.OCTOPUS_HEAD_FLOP + 0.1, "its head flops onto the deck")
-	var f: Fighter = s.fighters[1]
-	var at := h - h.normalized() * (Rules.OCTOPUS_HEAD_RADIUS + 1.0)
-	f.pos = Vector3(at.x, 0, at.y)
-	var hit := Kit.of(swing_after(s, [1], [(h - at).normalized()], 40), "boss_hit")
-	t.check(hit.size() == 1 and bool(hit[0]["stun"]) and absf(float(hit[0]["dmg"]) - Boss.strike_damage(1.0, 1.0)) < 0.01,
-		"a strike on its head does full damage")
-	Kit.run(s, {}, roundi((Rules.OCTOPUS_STUN_TIME + Rules.OCTOPUS_RECOVER_TIME) * Rules.TICK_RATE))
-	t.check(not o.is_stunned() and o.stun_cool > 0.0, "it lifts its head, and is not Stunned again at once")
+	var evs := Kit.run(s, {}, 60)
+	t.check(Kit.of(evs, "octopus_stunned").is_empty() and o.act != OctopusBoss.Act.STUNNED, "not Stunned")
+	t.done()
+
+
+func test_a_returned_chip_shot_stuns_it_briefly() -> void:
+	print("octopus: a chip shot sent back into its face Stuns it briefly")
+	var s := octo_sim([Vector3(0, 0, 5)])
+	var o := oct(s)
+	o._set_act(OctopusBoss.Act.IDLE, 5.0)
+	o.chip_state[0] = OctopusBoss.Chip.BACK
+	o.chip_pos[0] = o.head_point() - o.head_point().normalized() * (Rules.OCTOPUS_HEAD_RADIUS + 1.0)
+	o.chip_by[0] = 1
+	var evs := Kit.run(s, {}, 10)
+	t.check(Kit.of(evs, "octopus_chip_smash").size() == 1 and Kit.of(evs, "octopus_stunned").size() == 1
+		and o.act == OctopusBoss.Act.STUNNED, "the ball hits its face: Stunned")
+	Kit.run(s, {}, roundi((Rules.OCTOPUS_CHIP_STUN_TIME + Rules.OCTOPUS_RECOVER_TIME) * Rules.TICK_RATE) + 2)
+	t.check(not o.is_stunned(), "for a moment only")
 	t.done()
 
 
@@ -309,16 +314,31 @@ func test_heave_tilts_the_deck_and_the_high_side_rights_it() -> void:
 	t.done()
 
 
-func test_ink_fairway_slows() -> void:
-	print("octopus: its Ink fairway (the rough) slows whoever stands in it")
+func test_ink_blob_is_telegraphed_then_lands() -> void:
+	print("octopus: it rears (a target circle), spits an ink blob that arcs onto it, and the puddle spreads, slows and dries")
 	var s := octo_sim([Vector3(0, 0, 4)])
 	var o := oct(s)
 	o._start_ink(s, ids([1]))
-	var evs := Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_WINDUP * Rules.TICK_RATE) + 2)
-	t.check(not Kit.of(evs, "octopus_ink").is_empty() and o.ink.size() == 1, "it squirts a lane of ink")
-	t.check((s.fighters[1] as Fighter).slow_time > 0.0, "the fighter in it is slowed")
-	t.check(not o.in_ink(Vector2(8, 4), 0.3), "beside it is dry")
-	Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_TIME * Rules.TICK_RATE) + 2)
+	t.check(o.act == OctopusBoss.Act.INK_WINDUP and o.ink_to.distance_to(Vector2(0, 4)) < 0.01,
+		"the Telegraph: a target circle where the fighter stood")
+	var evs := Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_WINDUP * Rules.TICK_RATE) + 1)
+	t.check(Kit.of(evs, "octopus_ink_spit").size() == 1 and o.blob_flying() and o.ink.is_empty(),
+		"then it spits: the blob is in the air, nothing on the deck yet")
+	t.check(Kit.of(evs, "octopus_ink_hit").is_empty(), "nothing is struck before it lands")
+	evs = Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_FLIGHT * Rules.TICK_RATE) + 1)
+	t.check(Kit.of(evs, "octopus_ink").size() == 1 and o.ink.size() == 1 and not o.blob_flying(), "it lands and splats")
+	t.check((s.fighters[1] as Fighter).slow_time > 0.0, "the fighter under it is slowed")
+	var g: Dictionary = o.ink[0]
+	var r0 := OctopusBoss.puddle_radius(float(g["age"]), float(g["left"]))
+	Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_SPREAD * Rules.TICK_RATE) + 1)
+	var r1 := OctopusBoss.puddle_radius(float(g["age"]), float(g["left"]))
+	t.check(r1 > r0 + 0.5 and absf(r1 - Rules.OCTOPUS_INK_PUDDLE_RADIUS) < 0.01, "the puddle spreads out (%.2f to %.2f m)" % [r0, r1])
+	t.check(not o.in_ink(Vector2(0, 4) + Vector2(r1 + 1.0, 0), 0.3), "beside it is dry")
+	Kit.run(s, {}, roundi((Rules.OCTOPUS_INK_TIME - Rules.OCTOPUS_INK_DRY * 0.5) * Rules.TICK_RATE) - roundi(Rules.OCTOPUS_INK_SPREAD * Rules.TICK_RATE))
+	if not o.ink.is_empty():
+		var r2 := OctopusBoss.puddle_radius(float(o.ink[0]["age"]), float(o.ink[0]["left"]))
+		t.check(r2 < r1 * 0.8, "and shrinks as it dries (%.2f m)" % r2)
+	Kit.run(s, {}, roundi(Rules.OCTOPUS_INK_TIME * Rules.TICK_RATE))
 	t.check(o.ink.is_empty(), "it dries")
 	t.done()
 
@@ -487,11 +507,58 @@ func test_the_lesson_swing() -> void:
 	t.done()
 
 
+func test_crowd_quickens_its_pace() -> void:
+	print("octopus: against more fighters it rests less and tees and chips more often (same moves, more of them)")
+	var one := oct(octo_sim([Vector3(0, 0, 5)]))
+	var four := oct(octo_sim([Vector3(0, 0, 5), Vector3(3, 0, 5), Vector3(-3, 0, 5), Vector3(0, 0, 2)]))
+	t.check(is_equal_approx(one.pace, 1.0) and four.pace < 1.0, "solo at its own pace, four faster (%.2f)" % four.pace)
+	t.check(four.idle_time() < one.idle_time() and four.tee_every() < one.tee_every() and four.chip_every() < one.chip_every(),
+		"shorter rests and shot gaps")
+	t.done()
+
+
+func test_struck_tentacle_turns_on_you() -> void:
+	print("octopus: an armed tentacle struck twice is annoyed and swings its club at the striker next (Telegraphed), then cools down")
+	var s := octo_sim([Vector3(0, 0, 5), Vector3(-6, 0, -3)])
+	var o := oct(s)
+	o._set_act(OctopusBoss.Act.IDLE, 30.0)
+	o.tee_wait = 99.0
+	o.chip_wait = 99.0
+	var f: Fighter = s.fighters[1]
+	var tp := o.tip(1)
+	var at := tp - tp.normalized() * 1.2
+	var dir := (tp - at).normalized()
+	var evs: Array = []
+	for n in Rules.OCTOPUS_ANNOY_HITS:
+		f.pos = Vector3(at.x, 0, at.y)
+		evs.append_array(swing_after(s, [1], [dir], 12))
+		evs.append_array(Kit.run(s, {}, 10))
+		if not Kit.of(evs, "octopus_practice").is_empty():
+			break
+	var ann := Kit.of(evs, "octopus_annoyed")
+	t.check(ann.size() == 1 and int(ann[0]["k"]) == 1 and int(ann[0]["by"]) == 1, "annoyed after %d BLOCKED strikes" % Rules.OCTOPUS_ANNOY_HITS)
+	var said := Kit.of(evs, "octopus_taunt").filter(func(e: Dictionary) -> bool: return String(e["m"]) == "blocked")
+	t.check(not said.is_empty(), "with a Taunt")
+	var pr := Kit.of(evs, "octopus_practice")
+	t.check(pr.size() == 1 and int(pr[0]["k"]) == 1 and int(pr[0]["to"]) == 1 and bool(pr[0]["annoyed"]),
+		"it turns on the striker at once: a Telegraphed club swing at it")
+	t.check(o.annoy_cool > 0.0, "then a cooldown")
+	o._clear_swings()
+	o._set_act(OctopusBoss.Act.IDLE, 30.0)
+	evs = []
+	for n in Rules.OCTOPUS_ANNOY_HITS:
+		f.pos = Vector3(at.x, 0, at.y)
+		evs.append_array(swing_after(s, [1], [dir], 12))
+	t.check(Kit.of(evs, "octopus_annoyed").is_empty(), "not annoyed again during it")
+	t.done()
+
+
 func test_strikes_bounce_off_blocked() -> void:
 	print("octopus: a strike on an armed tentacle outside an opening is BLOCKED, with a Taunt (rate-limited)")
 	var s := octo_sim([Vector3(0, 0, 5)])
 	var o := oct(s)
 	var f: Fighter = s.fighters[1]
+	o.annoy_cool = 99.0  # not annoyed here (see test_struck_tentacle_turns_on_you)
 	var tp := o.tip(1)
 	var at := tp - tp.normalized() * 1.2
 	var dir := (tp - at).normalized()
@@ -538,31 +605,27 @@ func test_tentacles_travel_along_the_rail() -> void:
 	t.done()
 
 
-func test_ink_squirt_strikes_and_the_puddle_drains() -> void:
-	print("octopus: the Ink squirt strikes along its lane; its toxic puddle drains Balance over time, deterministically")
+func test_ink_splat_strikes_and_the_puddle_drains() -> void:
+	print("octopus: the ink blob's splat strikes in its circle; its toxic puddle drains Balance over time, deterministically")
 	var runs: Array = []
 	for n in 2:
-		var s := octo_sim([Vector3(0, 0, 4), Vector3(9, 0, 4)])
+		var s := octo_sim([Vector3(0, 0, 4), Vector3(6, 0, 4)])
 		var o := oct(s)
 		o._start_ink(s, ids([1]))
-		var lane := (o.ink_to - o.ink_from).normalized()
-		var on := o.ink_from + lane * (Vector2(0, 4) - o.ink_from).dot(lane)
-		(s.fighters[1] as Fighter).pos = Vector3(on.x, 0, on.y)
-		var w := roundi(Rules.OCTOPUS_INK_WINDUP * Rules.TICK_RATE)
-		var before := Kit.run(s, {}, w - 1)
-		var evs := Kit.run(s, {}, 3)
+		var w := roundi((Rules.OCTOPUS_INK_WINDUP + Rules.OCTOPUS_INK_FLIGHT) * Rules.TICK_RATE)
+		var before := Kit.run(s, {}, w - 2)
+		var evs := Kit.run(s, {}, 4)
 		var f: Fighter = s.fighters[1]
 		var hits := Kit.of(evs, "octopus_ink_hit")
 		if n == 0:
-			t.check(Kit.of(before, "octopus_ink_hit").is_empty(), "nothing is struck during the Telegraph")
+			t.check(Kit.of(before, "octopus_ink_hit").is_empty(), "nothing is struck during the Telegraph or the flight")
 			t.check(hits.size() == 1 and int(hits[0]["id"]) == 1
 				and f.balance < Rules.BALANCE_MAX - Rules.OCTOPUS_INK_DRAIN + 1.0,
-				"the squirt strikes the fighter in its lane (%d hits)" % hits.size())
-			t.check((s.fighters[2] as Fighter).balance >= Rules.BALANCE_MAX - 0.01, "and not the one beside it")
+				"the splat strikes the fighter in its circle (%d hits)" % hits.size())
+			t.check((s.fighters[2] as Fighter).balance >= Rules.BALANCE_MAX - 0.01, "and not the one outside it")
 		# Then stood in the puddle for two seconds.
 		Kit.run(s, {}, 30)
-		var q := Geometry2D.get_closest_point_to_segment(Vector2(0, 4), o.ink_from, o.ink_to)
-		f.pos = Vector3(q.x, 0, q.y)
+		f.pos = Vector3(o.ink_to.x, 0, o.ink_to.y)
 		f.balance = Rules.BALANCE_MAX
 		Kit.run(s, {}, 2 * Rules.TICK_RATE)
 		runs.append(f.balance)
@@ -579,7 +642,7 @@ func test_puddle_never_smashes_by_itself() -> void:
 	print("octopus: a fighter drained to zero in the puddle is not launched by it")
 	var s := octo_sim([Vector3(0, 0, 4)])
 	var o := oct(s)
-	o.ink.append({"fx": 0.0, "fz": 0.0, "tx": 0.0, "tz": 8.0, "left": 10.0})
+	o.ink.append({"x": 0.0, "z": 4.0, "age": 5.0, "left": 10.0})
 	var f: Fighter = s.fighters[1]
 	f.balance = 1.0
 	Kit.run(s, {}, Rules.TICK_RATE)
@@ -694,26 +757,35 @@ func test_back_nine_interlude() -> void:
 	t.done()
 
 
-func test_tee_shots_only_in_the_back_nine() -> void:
-	print("octopus: no tee shots in the front nine; in the back nine, a Telegraphed tee shot drives a barrel down its lane")
-	var front := 0
+func test_tee_shots_from_the_start() -> void:
+	print("octopus: tee shots from the fight's start, every few seconds alongside its moves; a Telegraphed tee shot drives a barrel down its lane")
 	var s := octo_sim([Vector3(0, 0, 5), Vector3(4, 0, 0)])
 	var o := oct(s)
 	o.max_health = 1.0e9
 	o.health = 1.0e9
-	for i in 90 * Rules.TICK_RATE:
+	var tees := 0
+	var first := -1.0
+	var other_moves := 0
+	for i in 60 * Rules.TICK_RATE:
 		s.step({})
-		front += Kit.of(s.events, "octopus_tee_up").size()
-	t.check(front == 0, "front nine: none in 90 s")
+		var n := Kit.of(s.events, "octopus_tee_up").size()
+		if n > 0 and first < 0.0:
+			first = s.fight_time
+		tees += n
+		other_moves += Kit.of(s.events, "octopus_practice").size() + Kit.of(s.events, "octopus_ink_windup").size()
+	t.check(first > 0.0 and first <= Rules.OCTOPUS_TEE_FIRST + 0.1, "the first one %.1f s in" % first)
+	t.check(tees >= 6 and other_moves >= 6, "%d tee shots in a minute of the front nine, alongside %d other moves" % [tees, other_moves])
+	o.back_nine = true
+	var back := o.tee_every()
+	o.raging = true
+	t.check(back < Rules.OCTOPUS_TEE_EVERY and o.tee_every() < back, "faster in the back nine, faster still in its Rage")
 	var s2 := octo_sim([Vector3(0, 0, -6), Vector3(9, 0, 4)])
 	var o2 := oct(s2)
-	into_back_nine(s2)
-	o2._set_act(OctopusBoss.Act.IDLE, 0.0)
 	o2._start_tee(s2, ids([1]))
-	t.check(o2.act == OctopusBoss.Act.TEE and o2.tee_dirs.size() == 1, "it tees up a barrel and waggles (the Telegraph)")
+	t.check(o2.tee_left > 0.0 and o2.tee_dirs.size() == 1, "it tees up a barrel and waggles (the Telegraph)")
 	var lane_at := o2.tee_at + o2.tee_dirs[0] * 6.0
 	(s2.fighters[1] as Fighter).pos = Vector3(lane_at.x, 0, lane_at.y)
-	var w := roundi(o2.act_len * Rules.TICK_RATE)
+	var w := roundi(o2.tee_left * Rules.TICK_RATE)
 	var before := Kit.run(s2, {}, w - 1)
 	t.check(Kit.of(before, "octopus_barrel_hit").is_empty() and Kit.of(before, "octopus_fore").is_empty(),
 		"nothing rolls during the Telegraph")
@@ -726,26 +798,30 @@ func test_tee_shots_only_in_the_back_nine() -> void:
 	t.done()
 
 
-func test_a_barrel_golfed_back_hits_its_face() -> void:
-	print("octopus: a Swing on a driven barrel golfs it back into its face: damage and a short daze (full damage)")
+## A tee shot golfed back by fighter 1, standing in its lane 7 m out; with
+## `open`, the tentacles covering that path are bare first. [sim, its health
+## before, the events].
+static func golf_one(open: bool) -> Array:
 	var s := octo_sim([Vector3(0, 0, -6)])
 	var o := oct(s)
 	into_back_nine(s)
 	o._set_act(OctopusBoss.Act.IDLE, 0.0)
+	o.spare_clubs = 0
 	o._start_tee(s, ids([1]))
 	var lane := o.tee_dirs[0]
 	var at := o.tee_at + lane * 7.0
 	var f: Fighter = s.fighters[1]
 	f.pos = Vector3(at.x, 0, at.y)
-	Kit.run(s, {}, roundi(o.act_len * Rules.TICK_RATE) + 1)
+	Kit.run(s, {}, roundi(o.tee_left * Rules.TICK_RATE) + 1)
 	var b := -1
 	for i in Rules.OCTOPUS_BARREL_MAX:
 		if o.barrel_state[i] == OctopusBoss.Barrel.DRIVEN:
 			b = i
-	t.check(b >= 0, "a barrel is rolling")
 	if b < 0:
-		t.done()
-		return
+		return [s, o.health, []]
+	if open:
+		while o.goalie_for(o.barrel_pos[b] + lane * 2.0) >= 0:
+			o.t_state[o.goalie_for(o.barrel_pos[b] + lane * 2.0)] = OctopusBoss.Grip.BARE
 	var evs: Array = []
 	var hp := o.health
 	var held := 0
@@ -759,11 +835,67 @@ func test_a_barrel_golfed_back_hits_its_face() -> void:
 		evs.append_array(s.events)
 		if not Kit.of(evs, "octopus_barrel_returned").is_empty():
 			break
-	evs.append_array(Kit.run(s, {}, Rules.TICK_RATE))
+	evs.append_array(Kit.run(s, {}, Rules.TICK_RATE * 2))
+	return [s, hp, evs]
+
+
+func test_a_goalie_tentacle_swats_a_golfed_barrel() -> void:
+	print("octopus: a barrel golfed back is caught by an armed tentacle covering its path and swatted away, harmless")
+	var r := golf_one(false)
+	var s: RoundSim = r[0]
+	var o := oct(s)
+	var evs: Array = r[2]
+	var goal := Kit.of(evs, "octopus_goalie")
 	t.check(Kit.of(evs, "octopus_barrel_returned").size() == 1, "golfed back")
+	t.check(goal.size() == 1, "an armed tentacle keeps goal (its catch shown at once)")
+	t.check(Kit.of(evs, "octopus_barrel_swat").size() == 1 and Kit.of(evs, "octopus_barrel_smash").is_empty(),
+		"it swats the barrel away: nothing reaches its face")
+	t.check(o.health >= float(r[1]) - 0.01 and o.act != OctopusBoss.Act.STUNNED, "no damage, no Stun")
+	if goal.size() == 1:
+		var k := int(goal[0]["k"])
+		t.check(o.t_state[k] == OctopusBoss.Grip.ARMED, "the goalie holds its club")
+		var gi := evs.find(goal[0])
+		var si := evs.find(Kit.of(evs, "octopus_barrel_swat")[0]) if not Kit.of(evs, "octopus_barrel_swat").is_empty() else -1
+		t.check(gi >= 0 and si > gi, "its intent is shown before the swat")
+	t.check(not Kit.of(evs, "octopus_barrel_overboard").is_empty() or not Kit.of(evs, "octopus_barrel_swat").is_empty(),
+		"the swatted barrel rolls off")
+	t.done()
+
+
+func test_a_barrel_past_bare_tentacles_hits_its_face() -> void:
+	print("octopus: with the tentacles on that side bare, a golfed-back barrel gets through: damage and a Stun (full damage)")
+	var r := golf_one(true)
+	var s: RoundSim = r[0]
+	var o := oct(s)
+	var evs: Array = r[2]
+	var hp := float(r[1])
+	t.check(Kit.of(evs, "octopus_barrel_returned").size() == 1, "golfed back")
+	t.check(Kit.of(evs, "octopus_goalie").is_empty(), "no armed tentacle covers it")
 	t.check(Kit.of(evs, "octopus_barrel_smash").size() == 1 and hp - o.health >= Rules.OCTOPUS_BARREL_DAMAGE - 0.01,
 		"it hits its face (%.0f damage)" % (hp - o.health))
-	t.check(o.act == OctopusBoss.Act.DAZED and o.is_stunned(), "dazed: strikes do full damage")
+	t.check(Kit.of(evs, "octopus_stunned").size() == 1, "and it is Stunned: its head on the deck, full damage")
+	t.check(Kit.of(evs, "octopus_stunned").size() == 1 and String(Kit.of(evs, "octopus_stunned")[0]["by"]) == "barrel",
+		"Stunned by the barrel")
+	t.done()
+
+
+func test_goalie_rule_is_by_angle() -> void:
+	print("octopus: the goalie is the armed tentacle within OCTOPUS_GOALIE_DEG of the barrel's line; bare or severed ones never keep goal")
+	var s := octo_sim([Vector3(0, 0, 6)])
+	var o := oct(s)
+	Kit.run(s, {}, 1)
+	var from := Vector2(0, 6)
+	var k := o.goalie_for(from)
+	var line := from - o.head_point()
+	t.check(k >= 0, "with every club held, a goalie covers a shot straight in")
+	for j in OctopusBoss.TENTACLES:
+		var end := o.base(j) - o.base(j).normalized() * Rules.OCTOPUS_TENTACLE_LEN
+		var a := rad_to_deg(absf(line.angle_to(end - o.head_point())))
+		if j == k:
+			t.check(a <= Rules.OCTOPUS_GOALIE_DEG + 0.01, "tentacle %d keeps goal at %.0f degrees" % [j, a])
+	for j in OctopusBoss.TENTACLES:
+		o.t_state[j] = OctopusBoss.Grip.BARE if j % 2 == 0 else OctopusBoss.Grip.SEVERED
+	t.check(o.goalie_for(from) == -1, "all bare or severed: an open goal")
 	t.done()
 
 
@@ -776,7 +908,7 @@ func test_rage_drives_a_fan_of_barrels() -> void:
 	o._start_tee(s, ids([1]))
 	var n := o.tee_dirs.size()
 	t.check(n >= Rules.OCTOPUS_RAGE_TEE_MIN and n <= Rules.OCTOPUS_RAGE_TEE_MAX, "%d lanes" % n)
-	var evs := Kit.run(s, {}, roundi(o.act_len * Rules.TICK_RATE) + 1)
+	var evs := Kit.run(s, {}, roundi(o.tee_left * Rules.TICK_RATE) + 1)
 	var fore := Kit.of(evs, "octopus_fore")
 	t.check(fore.size() == 1 and int(fore[0]["n"]) == n, "all driven at once")
 	t.done()
@@ -814,4 +946,245 @@ func test_clash_on_the_landing_tick_spares_the_clasher() -> void:
 	var evs := swing_after(s, [1], [dir], land_ticks(o) - 1)
 	t.check(Kit.of(evs, "octopus_clash").size() == 1 and Kit.of(evs, "octopus_hit").is_empty(),
 		"a clash on the landing tick spares the clasher")
+	t.done()
+
+
+# --- Round 3: busier (docs/boss-octopus.md, "Round 3") -------------------------------
+
+## Holds the octopus's own moves, tee shots and putts off, so a test sees only
+## what it sets up.
+static func hush(o: OctopusBoss) -> void:
+	o._set_act(OctopusBoss.Act.IDLE, 999.0)
+	o.tee_wait = 999.0
+	o.chip_wait = 999.0
+
+
+func test_any_parry_disarms_the_club() -> void:
+	print("octopus: the Parry disarm: any Parry as the club lands (no timing window) knocks it loose")
+	var s := octo_sim([Vector3(7, 0, -6)])
+	var o := oct(s)
+	o._start_swing(s, ids([1]))
+	var k := o.swings[0]
+	in_the_arc(s, 1)
+	var f: Fighter = s.fighters[1]
+	# Parry pressed well before the landing: past its timing window, still in its Parry.
+	var early := roundi((Rules.PARRY_WINDOW + 0.15) * Rules.TICK_RATE)
+	Kit.run(s, {}, land_ticks(o) - early)
+	var evs := Kit.run(s, {1: Kit.parry()}, early + 3)
+	var clash := Kit.of(evs, "octopus_clash")
+	t.check(clash.size() == 1 and bool(clash[0]["parry"]) and not bool(clash[0]["big"]),
+		"disarmed by a Parry %.2f s early" % (float(early) / Rules.TICK_RATE))
+	t.check(Kit.of(evs, "octopus_hit").is_empty() and o.t_state[k] == OctopusBoss.Grip.BARE and not o.is_stunned(),
+		"the parrier is spared, the tentacle bare, no Stun (a Swing clash stays the bigger reward)")
+	t.check(f.balance >= Rules.BALANCE_MAX - 0.01, "and keeps its Balance")
+	t.done()
+
+
+## Makes tentacle k the only bare one, with no crab coming for it.
+static func bare(o: OctopusBoss, k: int) -> void:
+	o.t_state[k] = OctopusBoss.Grip.BARE
+	o.t_regrip[k] = 999.0
+	o.spare_clubs = 0
+
+
+func test_bare_tentacle_sweeps_then_slams() -> void:
+	print("octopus: a bare tentacle lashes out: a wide Telegraphed sweep toward the rail, then a slam whose shockwave drains Balance")
+	var s := octo_sim([Vector3(9, 0, -3), Vector3(-6, 0, 9)])
+	var o := oct(s)
+	hush(o)
+	bare(o, 3)
+	o._start_lash(s, ids([1]))
+	t.check(o.act == OctopusBoss.Act.PRACTICE and o.sw_kind[0] == OctopusBoss.Lash.SWEEP and o.swings[0] == 3,
+		"first a sweep, with the bare tentacle")
+	var b := o.home(3)
+	var at := b + o.sw_aim[0] * Rules.OCTOPUS_SWEEP_REACH * 0.8
+	var f: Fighter = s.fighters[1]
+	f.pos = Vector3(at.x, 0, at.y)
+	t.check(at.distance_to(b) > Rules.OCTOPUS_SWING_REACH, "it reaches further than a club swing")
+	var n := land_ticks(o)
+	var before := Kit.run(s, {}, n - 1)
+	t.check(Kit.of(before, "octopus_hit").is_empty(),
+		"nothing is hit during its Telegraph")
+	var evs := Kit.run(s, {}, 3)
+	var hits := Kit.of(evs, "octopus_hit")
+	t.check(not Kit.of(evs, "octopus_sweep").is_empty() and hits.size() == 1 and String(hits[0]["kind"]) == "sweep",
+		"the sweep lands on the fighter")
+	var out := Vector2(f.vel.x, f.vel.z).normalized().dot(Vector2(f.pos.x, f.pos.z).normalized())
+	t.check(f.state == Fighter.State.KNOCKBACK and out > 0.6 and Vector2(f.vel.x, f.vel.z).length() > Rules.OCTOPUS_SWING_KNOCK * 0.5,
+		"knocked hard toward the rail (%.2f outward)" % out)
+	# The slam next.
+	var s2 := octo_sim([Vector3(9, 0, -3), Vector3(-6, 0, 9)])
+	var o2 := oct(s2)
+	hush(o2)
+	bare(o2, 3)
+	o2.bare_no = 1
+	o2._start_lash(s2, ids([1]))
+	t.check(o2.sw_kind[0] == OctopusBoss.Lash.SLAM, "then a slam")
+	var strip := o2.slam_strip(0)
+	var mid := strip[0].lerp(strip[1], 0.6)
+	var side := Vector2(-o2.sw_aim[0].y, o2.sw_aim[0].x)
+	var f1: Fighter = s2.fighters[1]
+	var f2: Fighter = s2.fighters[2]
+	f1.pos = Vector3(mid.x, 0, mid.y)
+	var near := mid + side * (Rules.OCTOPUS_SLAM_HALF_WIDTH + Rules.OCTOPUS_SLAM_WAVE * 0.5 + f2.stat("radius"))
+	f2.pos = Vector3(near.x, 0, near.y)
+	var n2 := land_ticks(o2)
+	var before2 := Kit.run(s2, {}, n2 - 1)
+	t.check(Kit.of(before2, "octopus_hit").is_empty(), "nothing is hit during its Telegraph")
+	var evs2 := Kit.run(s2, {}, 3)
+	var kinds := {}
+	for h: Dictionary in Kit.of(evs2, "octopus_hit"):
+		kinds[int(h["id"])] = String(h["kind"])
+	t.check(not Kit.of(evs2, "octopus_slam").is_empty() and kinds.get(1, "") == "slam" and kinds.get(2, "") == "shockwave",
+		"the slam lands on the strip; its shockwave reaches the fighter beside it (%s)" % str(kinds))
+	t.check(f2.balance <= Rules.BALANCE_MAX - Rules.OCTOPUS_SLAM_WAVE_DRAIN + 0.5, "knocking it off Balance")
+	t.done()
+
+
+func test_chip_shots_at_the_farthest() -> void:
+	print("octopus: it putts a golf ball at the fighter farthest away, a short aim line first; a Parry sends it back into its face")
+	var s := octo_sim([Vector3(-6, 0, -9), Vector3(6, 0, 6)])
+	var o := oct(s)
+	hush(o)
+	o.chip_wait = 0.0
+	s.step({})
+	var aim := Kit.of(s.events, "octopus_chip_aim")
+	t.check(aim.size() == 1 and int(aim[0]["to"]) == 2, "it lines up on the farthest fighter")
+	var i := 0
+	for c in Rules.OCTOPUS_CHIP_MAX:
+		if o.chip_state[c] != OctopusBoss.Chip.FREE:
+			i = c
+	var before := Kit.run(s, {}, roundi(Rules.OCTOPUS_CHIP_AIM * Rules.TICK_RATE) - 2)
+	t.check(Kit.of(before, "octopus_chip").is_empty() and o.chip_state[i] == OctopusBoss.Chip.AIM, "nothing rolls while it aims")
+	var evs := Kit.run(s, {}, 2 * Rules.TICK_RATE)
+	var hits := Kit.of(evs, "octopus_chip_hit")
+	t.check(not Kit.of(evs, "octopus_chip").is_empty() and hits.size() == 1 and int(hits[0]["id"]) == 2,
+		"then the ball rolls and strikes it")
+	# Again, Parried back.
+	var s2 := octo_sim([Vector3(-6, 0, -9), Vector3(6, 0, 6)])
+	var o2 := oct(s2)
+	hush(o2)
+	o2.chip_wait = 0.0
+	var f: Fighter = s2.fighters[2]
+	var hp := o2.health
+	var all: Array = []
+	var pressed := false
+	for n in 4 * Rules.TICK_RATE:
+		var inputs := {}
+		for c in Rules.OCTOPUS_CHIP_MAX:
+			if not pressed and o2.chip_state[c] == OctopusBoss.Chip.ROLL \
+					and o2.chip_pos[c].distance_to(Vector2(f.pos.x, f.pos.z)) < 2.5:
+				inputs[2] = Kit.parry()
+				pressed = true
+		s2.step(inputs)
+		all.append_array(s2.events)
+	t.check(Kit.of(all, "octopus_chip_returned").size() == 1 and Kit.of(all, "octopus_chip_hit").is_empty(),
+		"a Parry sends it back")
+	t.check(Kit.of(all, "octopus_chip_smash").size() == 1 and absf(hp - o2.health - Rules.OCTOPUS_CHIP_DAMAGE) < 0.01,
+		"into its face (%.0f damage)" % (hp - o2.health))
+	t.done()
+
+
+func test_tentacle_grab_drags_and_teammates_free() -> void:
+	print("octopus: a Telegraphed tentacle grab drags a fighter toward its beak; a teammate's strikes free it, else it bites")
+	var s := octo_sim([Vector3(4, 0, -7), Vector3(-3, 0, 2)])
+	var o := oct(s)
+	hush(o)
+	var f: Fighter = s.fighters[1]
+	o._start_grab(s, ids([1]))
+	var k := o.grab_k
+	t.check(o.act == OctopusBoss.Act.GRAB_WINDUP and o.grab_at.distance_to(Vector2(4, -7)) < 0.01,
+		"it rears over a circle where the fighter stands (the Telegraph)")
+	var w := roundi(o.act_len * Rules.TICK_RATE)
+	var before := Kit.run(s, {}, w - 1)
+	t.check(Kit.of(before, "octopus_grab").is_empty(), "nothing is grabbed during the Telegraph")
+	var evs := Kit.run(s, {}, 2)
+	var grab := Kit.of(evs, "octopus_grab")
+	t.check(grab.size() == 1 and int(grab[0]["id"]) == 1 and o.act == OctopusBoss.Act.GRAB, "then it grabs the fighter")
+	var d0 := Vector2(f.pos.x, f.pos.z).distance_to(o.beak())
+	Kit.run(s, {}, 10)
+	var d1 := Vector2(f.pos.x, f.pos.z).distance_to(o.beak())
+	t.check(d1 < d0 - 0.5 and f.balance < Rules.BALANCE_MAX, "dragged toward its beak (%.1f m to %.1f m), squeezed" % [d0, d1])
+	t.check(o.tip(k).distance_to(Vector2(f.pos.x, f.pos.z)) < 0.5, "the tentacle is wrapped round it (a strike can reach it)")
+	var mate: Fighter = s.fighters[2]
+	o.aimed_part = k
+	o.take_damage(s, mate, Rules.OCTOPUS_GRAB_FREE * 0.5)
+	t.check(o.act == OctopusBoss.Act.GRAB, "one strike is not enough")
+	o.aimed_part = k
+	o.take_damage(s, mate, Rules.OCTOPUS_GRAB_FREE * 0.6)
+	t.check(o.act != OctopusBoss.Act.GRAB and o.grab_k < 0 and not Kit.of(s.events, "octopus_grab_free").is_empty(),
+		"the teammate frees it")
+	# Nobody helps: bitten.
+	var s2 := octo_sim([Vector3(4, 0, -7)])
+	var o2 := oct(s2)
+	hush(o2)
+	o2._start_grab(s2, ids([1]))
+	var all := Kit.run(s2, {}, roundi((o2.act_len + Rules.OCTOPUS_GRAB_HOLD) * Rules.TICK_RATE) + 3)
+	var bite := Kit.of(all, "octopus_grab_bite")
+	var f2: Fighter = s2.fighters[1]
+	t.check(bite.size() == 1 and f2.balance <= Rules.BALANCE_MAX - Rules.OCTOPUS_GRAB_BITE_DRAIN + 0.01,
+		"alone, it is bitten and flung back")
+	# Stepped out of the circle: a miss.
+	var s3 := octo_sim([Vector3(4, 0, -7)])
+	var o3 := oct(s3)
+	hush(o3)
+	o3._start_grab(s3, ids([1]))
+	(s3.fighters[1] as Fighter).pos = Vector3(-4, 0, 3)
+	var miss := Kit.run(s3, {}, roundi(o3.act_len * Rules.TICK_RATE) + 2)
+	t.check(Kit.of(miss, "octopus_grab_miss").size() == 1 and Kit.of(miss, "octopus_grab").is_empty(),
+		"out of the circle in time: it misses")
+	t.done()
+
+
+func test_crabs_nip_fighters_in_their_path() -> void:
+	print("octopus: a running caddy crab nips a fighter in its path: a small knock")
+	var s := octo_sim([Vector3(0, 0, 5)])
+	var o := oct(s)
+	hush(o)
+	bare(o, 3)
+	o.spare_clubs = 1
+	o._spawn_crab(s, 3)
+	var i := o.crab_for(3)
+	var f: Fighter = s.fighters[1]
+	var at := o.crab_pos[i]
+	f.pos = Vector3(at.x, 0, at.y + 0.3)
+	var evs := Kit.run(s, {}, 3)
+	var nip := Kit.of(evs, "octopus_crab_nip")
+	t.check(nip.size() == 1 and int(nip[0]["id"]) == 1, "nipped")
+	t.check(f.balance >= Rules.BALANCE_MAX - Rules.OCTOPUS_CRAB_NIP_DRAIN - 0.01 and f.balance < Rules.BALANCE_MAX
+		and Vector2(f.vel.x, f.vel.z).length() < Rules.OCTOPUS_SWING_KNOCK * 0.6, "a small knock, a little Balance")
+	t.check(o.crab_state[i] == OctopusBoss.Crab.RUN, "and the crab runs on")
+	t.done()
+
+
+func test_waves_wash_over_the_low_side() -> void:
+	print("octopus: while the deck leans, a Telegraphed wave washes over the low side and shoves fighters there seaward")
+	var s := octo_sim([Vector3(0, 0, 9), Vector3(0, 0, -5)])
+	var o := oct(s)
+	hush(o)
+	var deck := s.hazard as JunkDeck
+	Kit.run(s, {}, roundi(Rules.OCTOPUS_WAVE_WARN * Rules.TICK_RATE) + 5)
+	t.check(o.wave_left <= 0.0, "a level deck: no waves")
+	deck.heave(Vector2(0, 1), 1.0)
+	deck.tilt = Vector2(0, 0.8)
+	s.step({})
+	var warn := Kit.of(s.events, "octopus_wave_warn")
+	t.check(warn.size() == 1 and float(warn[0]["dz"]) > 0.9, "a wave builds on the low side (the Telegraph)")
+	var before := Kit.run(s, {}, roundi(Rules.OCTOPUS_WAVE_WARN * Rules.TICK_RATE) - 2)
+	t.check(Kit.of(before, "octopus_wave_hit").is_empty(), "nobody is hit while it builds")
+	var evs := Kit.run(s, {}, 4)
+	var hits := Kit.of(evs, "octopus_wave_hit")
+	var f: Fighter = s.fighters[1]
+	t.check(not Kit.of(evs, "octopus_wave").is_empty() and hits.size() == 1 and int(hits[0]["id"]) == 1 and f.vel.z > 1.0,
+		"it shoves the fighter on the low side toward the sea, not the one up high")
+	t.done()
+
+
+func test_tunables_live_in_rules() -> void:
+	print("octopus: the heave's tentacle count and its starting rim come from Rules")
+	var s := octo_sim([Vector3(0, 0, 5), Vector3(3, 0, 4)])
+	var o := oct(s)
+	hush(o)
+	o._start_heave(s, ids([1, 2]))
+	t.check(o.heave_k.size() == Rules.OCTOPUS_HEAVE_TENTACLES, "%d tentacles heave" % o.heave_k.size())
 	t.done()

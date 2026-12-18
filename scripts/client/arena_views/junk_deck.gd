@@ -161,18 +161,7 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		m.alpha_scissor_threshold = 0.5
 		m.albedo_color = Color(0, 0, 0, 0)
 
-	_sea = MeshInstance3D.new()
-	var sm := CylinderMesh.new()
-	sm.top_radius = 70.0
-	sm.bottom_radius = 70.0
-	sm.height = 0.1
-	sm.radial_segments = 48
-	var sea_mat := _mat(Color("2a4a48"), 0.8)
-	sea_mat.metallic = 0.2
-	sm.material = sea_mat
-	_sea.mesh = sm
-	_sea.position.y = SEA_Y
-	add_child(_sea)
+	_build_sea()
 
 	_ship = Node3D.new()
 	add_child(_ship)
@@ -185,6 +174,7 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	if deck != null:
 		_ship.add_child(deck)  # modelled at the full radius, in metres
 		_find_rim(deck)
+		_dress_deck(deck)
 	else:
 		# The primitives are built bow +x; turned so the bow points +z.
 		_fallback = Node3D.new()
@@ -218,6 +208,95 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_build_lanterns()
 	_build_gulls()
 	_build_sailors()
+
+
+## The deck's planks (deck.glb's plank_a/_b/_c surfaces): warm lacquered wood,
+## each tone kept from the model, with grain that sways round knots, a butt
+## joint with two pegs here and there along every plank, a worn, paler path
+## where feet go in the middle and darker, oilier boards toward the rail, and
+## a band of black lacquer with a gold key-fret (回 motif) painted round the
+## rim. In world metres (the ship only leans a few degrees), quiet enough
+## that fighters, shadows and Telegraphs read first.
+const PLANK_SHADER := """
+shader_type spatial;
+uniform vec4 base : source_color = vec4(0.55, 0.4, 0.27, 1.0);
+uniform float plank_w = 1.0;
+uniform float trim_in = 13.9;
+uniform float trim_out = 14.8;
+uniform vec4 lacquer : source_color = vec4(0.13, 0.07, 0.05, 1.0);
+uniform vec4 gold : source_color = vec4(0.79, 0.62, 0.3, 1.0);
+varying vec3 wpos;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+float line(float d, float w) {
+	float aa = fwidth(d) + 0.0001;
+	return 1.0 - smoothstep(w - aa, w + aa, d);
+}
+void fragment() {
+	vec2 p = wpos.xz;
+	float r = length(p);
+	float ix = floor(p.x / plank_w);
+	float fx = p.x / plank_w - ix;
+	// Grain along the plank, swaying, with a tone of its own per plank.
+	float sway = fbm(vec2(ix * 3.1, p.y * 0.25)) * 1.6;
+	float grain = sin((fx + sway) * 34.0 + fbm(vec2(fx * 4.0, p.y * 0.8) + ix) * 5.0);
+	float fine = fbm(vec2(fx * 30.0, p.y * 0.6 + ix * 7.0));
+	vec3 col = base.rgb * (0.9 + 0.12 * hash(vec2(ix, 3.0)));
+	col *= 0.88 + 0.08 * grain + 0.14 * fine;
+	// A knot now and then.
+	vec2 kc = vec2((ix + 0.3 + 0.4 * hash(vec2(ix, 5.0))) * plank_w, floor(p.y / 4.0) * 4.0 + 4.0 * hash(vec2(ix, floor(p.y / 4.0))));
+	float kd = length((p - kc) * vec2(1.0, 0.45));
+	col *= 1.0 - 0.3 * line(kd, 0.12) * step(0.55, hash(kc));
+	// Butt joints, staggered plank to plank, with two pegs beside each.
+	float run = 3.4 + 1.2 * hash(vec2(ix, 9.0));
+	float jz = (p.y + hash(vec2(ix, 2.0)) * run) / run;
+	float jd = abs(fract(jz + 0.5) - 0.5) * run;
+	col *= 1.0 - 0.45 * line(jd, 0.025);
+	vec2 pq = vec2((fx - 0.5) * plank_w, jd - 0.12);
+	float peg = line(length(vec2(abs(pq.x) - plank_w * 0.25, pq.y)), 0.045);
+	col = mix(col, base.rgb * 0.45, peg * 0.8);
+	// Worn pale where feet go, darker and oilier toward the rail.
+	col *= mix(1.08, 0.84, smoothstep(3.0, 13.5, r)) * (0.97 + 0.06 * fbm(p * 0.4));
+	float rough = 0.5 - 0.15 * smoothstep(5.0, 13.0, r) + 0.1 * fine;
+	// The painted rim: black lacquer, gold borders and a running key-fret.
+	float band = smoothstep(trim_in - 0.02, trim_in + 0.02, r) * (1.0 - smoothstep(trim_out - 0.02, trim_out + 0.02, r));
+	if (band > 0.0) {
+		float v = (r - trim_in) / (trim_out - trim_in);
+		float u = atan(p.y, p.x) * r / (trim_out - trim_in);
+		vec2 q = vec2(fract(u * 0.9), (v - 0.18) / 0.64);
+		float dq = max(abs(q.x - 0.5), abs(q.y - 0.5));
+		float fret = (line(abs(dq - 0.42), 0.05) + line(abs(dq - 0.2), 0.05)) * step(abs(q.y - 0.5), 0.5);
+		fret = max(fret, line(abs(v - 0.08), 0.035) + line(abs(v - 0.92), 0.035));
+		vec3 trim = mix(lacquer.rgb * (0.9 + 0.2 * fine), gold.rgb, clamp(fret, 0.0, 1.0) * 0.85);
+		col = mix(col, trim, band * 0.9);
+		rough = mix(rough, 0.3, band);
+	}
+	ALBEDO = col;
+	ROUGHNESS = rough;
+	SPECULAR = 0.45;
+}
+""" % Backdrop.NOISE_LIB
+
+
+func _dress_deck(deck: Node3D) -> void:
+	var sh := Shader.new()
+	sh.code = PLANK_SHADER
+	var mats := {}
+	for m: MeshInstance3D in deck.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or not (m.name == "deck_core" or String(m.name).begins_with("rim_")):
+			continue
+		for i in m.mesh.get_surface_count():
+			var src := m.mesh.surface_get_material(i) as BaseMaterial3D
+			if src == null or not src.resource_name.begins_with("plank_") or src.resource_name == "plank_edge":
+				continue
+			if not mats.has(src.resource_name):
+				var mat := ShaderMaterial.new()
+				mat.shader = sh
+				mat.set_shader_parameter("base", src.albedo_color)
+				mats[src.resource_name] = mat
+			m.set_surface_override_material(i, mats[src.resource_name])
 
 
 ## deck.glb's rim sectors, rim_<ring>_<sector>: ring 1 from
@@ -481,7 +560,7 @@ func _build_mast() -> Node3D:
 	return root
 
 
-func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
+func update_view(hazard: Hazard, _fight_time: float, arena_radius: float, delta: float) -> void:
 	_time += delta
 	var a := hazard.to_array()
 	var tilt := Vector2(float(a[0]), float(a[1])) if a.size() >= 2 else Vector2.ZERO
@@ -519,8 +598,8 @@ func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: 
 		var d := Vector3(cos(ang), 0.0, sin(ang))
 		f.position = d * (arena_radius - reach * 0.6) + Vector3.UP * 0.02
 		f.basis = Basis(Vector3.UP, -ang) * Basis.from_scale(Vector3(reach, 0.04, 1.1))
-	_sea.position.y = SEA_Y + sin(fight_time * 0.9) * 0.06
 	var dt := maxf(delta, 0.0)
+	_update_hull_spray(dt)
 	if dt > 0.0:
 		_lean_vel = _lean_vel.lerp((lean - _lean_prev) / dt, 1.0 - exp(-8.0 * dt))
 	_lean_prev = lean
@@ -1290,41 +1369,380 @@ func _mat(c: Color, rough_less: float) -> StandardMaterial3D:
 	return m
 
 
-## Backdrop: a misty grey-green sea at morning; the junk has its own water, so
-## the valley below is hidden.
+# --- The sea and the painted backdrop ------------------------------------------
+
+## The sea: rolling swells (moved in the vertex shader), deep jade water that
+## mirrors the painted sky (sky.webp), and the old Chinese wave pattern drawn
+## on it: a brushed foam line along every swell's crest with fainter lines
+## echoing it, curling spiral crests riding the swells, gold glints, foam and
+## rings round the hull, and its own warm haze far off.
+const SEA_SHADER := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled, fog_disabled;
+uniform sampler2D sky_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool has_sky = false;
+uniform vec4 deep_col : source_color = vec4(0.08, 0.25, 0.28, 1.0);
+uniform vec4 jade_col : source_color = vec4(0.18, 0.45, 0.44, 1.0);
+uniform vec4 foam_col : source_color = vec4(0.97, 0.92, 0.80, 1.0);
+uniform vec4 glint_col : source_color = vec4(1.0, 0.82, 0.5, 1.0);
+uniform vec4 haze_col : source_color = vec4(0.85, 0.7, 0.6, 1.0);
+uniform vec4 sky_tint : source_color = vec4(0.5, 0.65, 0.68, 1.0);
+uniform vec2 hull_centre = vec2(0.0, 1.2);
+uniform vec2 hull_axes = vec2(15.0, 16.4);
+uniform float sky_mix = 0.35;
+uniform float foam_alpha = 0.55;
+varying vec3 wpos;
+%s
+const vec2 D1 = vec2(0.8, 0.6);
+const vec2 D2 = vec2(-0.5, 0.866);
+const vec2 D3 = vec2(0.95, -0.31);
+const vec3 K = vec3(0.30, 0.48, 0.9);
+const vec3 A = vec3(0.42, 0.22, 0.09);
+const vec3 W = vec3(0.85, 1.1, 1.6);
+
+float hull_dist(vec2 p) {
+	vec2 q = (p - hull_centre) / hull_axes;
+	return (length(q) - 1.0) * min(hull_axes.x, hull_axes.y);
+}
+
+float swell_amp(vec2 p) {
+	return mix(0.3, 1.0, smoothstep(0.0, 12.0, hull_dist(p))) * (1.0 - smoothstep(110.0, 160.0, length(p)));
+}
+
+// The swells' height at p, and its slope (x, z).
+vec3 swells(vec2 p, float t, float k) {
+	vec3 ph = vec3(dot(D1, p), dot(D2, p), dot(D3, p)) * K - t * W;
+	vec3 a = A * vec3(1.0, 1.0, k);
+	vec3 c = a * K * cos(ph);
+	return vec3(dot(a, sin(ph)), D1 * c.x + D2 * c.y + D3 * c.z);
+}
+
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// The short third swell is only shaded, not moved: the mesh is too coarse for it.
+	float h = swell_amp(w.xz) * swells(w.xz, TIME, 0.0).x;
+	VERTEX.y += h;
+	wpos = w + vec3(0.0, h, 0.0);
+}
+
+float stroke(float d, float w) {
+	float aa = fwidth(d) * 1.2 + 0.0001;
+	return 1.0 - smoothstep(w - aa, w + aa, d);
+}
+
+void fragment() {
+	vec2 p = wpos.xz;
+	float t = TIME;
+	float dist = length(CAMERA_POSITION_WORLD - wpos);
+	float hd = hull_dist(p);
+	// Fine chop on top of the swells, for the reflection.
+	vec2 chop = vec2(fbm(p * 0.3 + vec2(t * 0.25, 0.0)), fbm(p * 0.3 + vec2(3.1, -t * 0.2))) - 0.5;
+	float am = swell_amp(p);
+	vec3 sw = swells(p, t, 1.0) * am;
+	float swell = sw.x / (am * (A.x + A.y + A.z) + 0.0001);
+	vec3 n = normalize(vec3(-sw.y, 1.0, -sw.z) + vec3(chop.x, 0.0, chop.y) * 0.5);
+	vec3 v = normalize(CAMERA_POSITION_WORLD - wpos);
+	vec3 col = mix(deep_col.rgb, jade_col.rgb, smoothstep(-0.6, 0.9, swell));
+	// The painted sky, mirrored and broken up by the waves.
+	vec3 r = reflect(-v, n);
+	float el = asin(clamp(r.y, 0.0, 1.0));
+	vec2 suv = vec2(fract(atan(r.x, -r.z) / 3.14159 + 0.5), 1.0 - clamp(el / 1.3, 0.0, 1.0));
+	vec3 sky = has_sky ? textureLod(sky_tex, suv, 4.5).rgb * sky_tint.rgb * 1.5 : sky_tint.rgb;
+	float fres = 0.35 + 0.65 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
+	col = mix(col, sky, clamp(fres * sky_mix, 0.0, 1.0));
+
+	// The wave pattern, in the main swell's frame: a along its travel, b across.
+	vec2 perp = vec2(-D1.y, D1.x);
+	float warp = (fbm(p * 0.035 + vec2(0.0, t * 0.015)) - 0.5) * 16.0;
+	float a = dot(D1, p) + warp;
+	float b = dot(perp, p);
+	float wl = 6.28318 / K.x;
+	float ph = (a * K.x - t * W.x) / 6.28318 - 0.25;  // whole numbers on a crest
+	float crest_i = floor(ph + 0.5);
+	float f = ph - crest_i;                             // -0.5..0.5, 0 on the crest, < 0 ahead of it
+	float brk = smoothstep(0.3, 0.6, noise(vec2(b * 0.09, crest_i * 7.31)));
+	float brk2 = smoothstep(0.35, 0.65, noise(vec2(b * 0.13 + 4.0, crest_i * 3.7)));
+	float lines = stroke(abs(f), 0.012 + 0.012 * brk) * mix(0.25, 1.0, brk);
+	lines = max(lines, stroke(abs(f - 0.06), 0.006) * 0.55 * brk2);
+	lines = max(lines, stroke(abs(f - 0.11), 0.004) * 0.3 * brk);
+	// Curling crests: a spiral riding just behind the crest, here and there.
+	float cell = 11.0;
+	float m = floor(b / cell);
+	float hs = hash(vec2(crest_i, m) * 0.37 + 0.11);
+	float life = 0.5 + 0.5 * sin(t * 0.35 + hs * 40.0);
+	float curl = 0.0;
+	if (hs < 0.45 && life > 0.15) {
+		float rc = 1.5 + 1.0 * hash(vec2(m, crest_i) + 3.3);
+		vec2 q = vec2(f * wl - rc * 0.55, b - (m + 0.3 + 0.4 * hash(vec2(crest_i, m) + 9.1)) * cell);
+		float rr = length(q);
+		float ang = atan(q.y, q.x) / 6.28318;
+		float s = rr / rc * 2.2 + ang;
+		float arm = abs(fract(s) - 0.5) * 2.0;     // 1 on the arm, 0 between
+		curl = stroke(1.0 - arm, 0.18) * (1.0 - smoothstep(rc * 0.8, rc, rr)) * smoothstep(0.15, 0.6, life);
+	}
+	lines = max(lines, curl);
+	// Fainter cross-swell lines, and gold glints where the sun catches.
+	float f2 = fract((dot(D2, p) + warp * 0.6) * K.y / 6.28318 - t * W.y / 6.28318);
+	lines = max(lines, stroke(abs(f2 - 0.5), 0.01) * 0.22 * brk2);
+	float far_fade = 1.0 - smoothstep(55.0, 120.0, dist);
+	col = mix(col, foam_col.rgb, clamp(lines * foam_alpha * far_fade, 0.0, 1.0));
+	vec2 gq = vec2(p.x * 3.0, p.y * 7.0) + vec2(t * 0.5, t * 1.4) + chop * 5.0;
+	float glint = smoothstep(0.88, 0.97, noise(gq) * noise(gq * 0.47 + 5.2) * 1.8) * smoothstep(0.55, 0.8, fbm(p * 0.02 + 7.0));
+	col += glint_col.rgb * glint * 0.35 * far_fade;
+
+	// Foam where the hull meets the water, and rings spreading from it.
+	float edge = (1.0 - smoothstep(-0.3, 0.3 + 0.7 * noise(p * 0.5 + vec2(t * 0.6, 0.0)), hd)) * 0.6;
+	float ring_f = fract(hd * 0.42 - t * 0.32);
+	float rings = stroke(abs(ring_f - 0.5), 0.05) * (1.0 - smoothstep(1.0, 9.0, hd)) * brk2;
+	col = mix(col, foam_col.rgb, clamp(edge + rings * 0.4, 0.0, 1.0));
+
+	// Its own warm haze, far off.
+	float far = smoothstep(45.0, 240.0, dist);
+	col = mix(col, haze_col.rgb, far * 0.9);
+	ALBEDO = col;
+}
+""" % Backdrop.NOISE_LIB
+
+## A painted backdrop card cut from a panorama (rect: u0, v0, u1, v1), turned
+## to face the camera with its foot at the node's origin, so it stands up in
+## the frame like a flat in a paper theatre; hazed toward the distance, its
+## foot dissolving into the mist. Where it is opaque it hides the mist behind it.
+const CARD_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_prepass_alpha;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 haze_col : source_color = vec4(0.85, 0.75, 0.65, 1.0);
+uniform float haze = 0.0;
+uniform vec4 mist_col : source_color = vec4(0.95, 0.88, 0.78, 1.0);
+uniform float foot = 0.22;
+uniform float opacity = 1.0;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+void fragment() {
+	vec4 c = texture(tex, mix(rect.xy, rect.zw, UV));
+	float f = smoothstep(1.0 - foot, 1.0, UV.y);
+	vec3 col = mix(c.rgb, haze_col.rgb, haze);
+	col = mix(col, mist_col.rgb, f * 0.7);
+	float side = smoothstep(0.0, 0.04, UV.x) * smoothstep(1.0, 0.96, UV.x) * smoothstep(0.0, 0.03, UV.y);
+	ALBEDO = col;
+	ALPHA = c.a * opacity * (1.0 - f * f) * side;
+}
+"""
+
+## Mist lying in long wavy ribbons on the water, as in an ink painting,
+## drifting slowly; it thins out round the junk so the deck stays clear.
+const MIST_RIBBON_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 light_col : source_color = vec4(1.0, 0.92, 0.8, 1.0);
+uniform vec4 shade_col : source_color = vec4(0.7, 0.6, 0.65, 1.0);
+uniform float alpha_max = 0.5;
+uniform float speed = 1.0;
+uniform float clear_r = 20.0;
+uniform float seed = 0.0;
+uniform float scale = 1.0;
+varying vec3 wpos;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = wpos.xz * scale;
+	float t = TIME * speed;
+	float y = p.y + sin(p.x * 0.045 + t * 0.12 + seed) * 5.0 + sin(p.x * 0.11 - t * 0.07 + seed * 2.0) * 1.6;
+	float n = fbm(vec2(p.x * 0.016 - t * 0.04 + seed, y * 0.085));
+	float band = smoothstep(0.45, 0.7, n);
+	float streak = 0.7 + 0.3 * noise(vec2(p.x * 0.05 - t * 0.15, y * 0.7));
+	float lit = smoothstep(0.4, 0.75, fbm(vec2(p.x * 0.03 - t * 0.05, y * 0.12) + 3.1));
+	float d = length(wpos.xz - vec2(0.0, 1.2));
+	ALBEDO = mix(shade_col.rgb, light_col.rgb, lit);
+	ALPHA = band * streak * alpha_max * smoothstep(clear_r, clear_r + 9.0, d) * (1.0 - smoothstep(130.0, 230.0, d));
+}
+""" % Backdrop.NOISE_LIB
+
+const BACKDROPS := "res://assets/art/backdrops/junk_deck/%s.webp"
+const SEA_SIZE := 500.0
+const SEA_CELLS := 220
+## The hull at the waterline as an ellipse: centre (x, z) and half-widths.
+const HULL_CENTRE := Vector2(0.0, 1.14)
+const HULL_AXES := Vector2(14.1, 15.25)
+## The painted cards: [layer, rect (u0, v0, u1, v1), foot on the sea (x, z),
+## height in metres, haze]. Sea stacks (stacks.webp) round the sides and the
+## far corners, two junks sailing between them, and paler karst ranges
+## (peaks.webp) behind, all where the match camera sees the sea, clear of the
+## deck and of the octopus at the stern.
+const CARDS := [
+	["peaks", Rect2(0.02, 0.38, 0.46, 0.55), Vector2(-32.0, -19.0), 11.0, 0.5],
+	["peaks", Rect2(0.52, 0.38, 0.46, 0.55), Vector2(33.0, -18.0), 11.0, 0.5],
+	["stacks", Rect2(0.243, 0.49, 0.05, 0.13), Vector2(-20.0, -22.0), 4.5, 0.3],
+	["stacks", Rect2(0.797, 0.49, 0.043, 0.13), Vector2(21.0, -23.0), 4.2, 0.3],
+	["stacks", Rect2(0.29, 0.25, 0.255, 0.68), Vector2(-24.0, -8.0), 14.0, 0.2],
+	["stacks", Rect2(0.555, 0.28, 0.235, 0.65), Vector2(24.0, -7.0), 13.0, 0.2],
+	["stacks", Rect2(0.0, 0.22, 0.235, 0.71), Vector2(-20.0, 8.0), 12.0, 0.15],
+	["stacks", Rect2(0.85, 0.24, 0.15, 0.69), Vector2(20.0, 9.0), 12.0, 0.15],
+]
+## Spray thrown up where a swell slaps the hull, every so often (seconds).
+const HULL_SPRAY_EVERY := Vector2(0.9, 2.4)
+var _sea_mat: ShaderMaterial
+var _hull_spray: CPUParticles3D
+var _hull_spray_in := 1.0
+
+
+func _build_sea() -> void:
+	_sea_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = SEA_SHADER
+	_sea_mat.shader = sh
+	var sky := _backdrop_tex("sky")
+	_sea_mat.set_shader_parameter("has_sky", sky != null)
+	_sea_mat.set_shader_parameter("sky_tex", sky)
+	_sea_mat.set_shader_parameter("hull_centre", HULL_CENTRE)
+	_sea_mat.set_shader_parameter("hull_axes", HULL_AXES)
+	_sea_mat.set_shader_parameter("deep_col", Color("123c47"))
+	_sea_mat.set_shader_parameter("jade_col", Color("2b6e6c"))
+	_sea_mat.set_shader_parameter("foam_col", Color("f6ead0"))
+	_sea_mat.set_shader_parameter("glint_col", Color("ffcf7a"))
+	_sea_mat.set_shader_parameter("haze_col", Color("d9b496"))
+	_sea_mat.set_shader_parameter("sky_tint", Color("a9c4c2"))
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(SEA_SIZE, SEA_SIZE)
+	plane.subdivide_width = SEA_CELLS
+	plane.subdivide_depth = SEA_CELLS
+	plane.material = _sea_mat
+	_sea = MeshInstance3D.new()
+	_sea.name = "Sea"
+	_sea.mesh = plane
+	_sea.position.y = SEA_Y
+	_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sea.extra_cull_margin = 2.0
+	add_child(_sea)
+	# Spray where a swell slaps the hull.
+	_hull_spray = CPUParticles3D.new()
+	_hull_spray.name = "HullSpray"
+	_hull_spray.emitting = false
+	_hull_spray.one_shot = true
+	_hull_spray.amount = 36
+	_hull_spray.lifetime = 1.0
+	_hull_spray.explosiveness = 0.8
+	_hull_spray.local_coords = false
+	_hull_spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_hull_spray.emission_box_extents = Vector3(0.3, 0.1, 1.6)
+	_hull_spray.direction = Vector3(1.0, 1.6, 0.0)  # out from the hull (+x in its frame) and up
+	_hull_spray.spread = 25.0
+	_hull_spray.initial_velocity_min = 2.5
+	_hull_spray.initial_velocity_max = 5.0
+	_hull_spray.gravity = Vector3(0, -11.0, 0)
+	_hull_spray.scale_amount_min = 0.4
+	_hull_spray.scale_amount_max = 1.1
+	var drop := SphereMesh.new()
+	drop.radius = 0.18
+	drop.height = 0.36
+	drop.radial_segments = 6
+	drop.rings = 3
+	var dm := _mat(Color(0.97, 0.95, 0.88, 0.8), 0.0)
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop.material = dm
+	_hull_spray.mesh = drop
+	add_child(_hull_spray)
+
+
+## Every so often a swell slaps the hull somewhere along its sides and throws
+## up a little spray.
+func _update_hull_spray(dt: float) -> void:
+	_hull_spray_in -= dt
+	if _hull_spray_in > 0.0:
+		return
+	_hull_spray_in = randf_range(HULL_SPRAY_EVERY.x, HULL_SPRAY_EVERY.y)
+	# Along the sides and the bow, where the camera sees the waterline.
+	var ang := randf_range(-0.35, 0.35) + (0.0 if randf() < 0.5 else PI) if randf() < 0.75 \
+		else PI * 0.5 + randf_range(-0.3, 0.3)
+	var d := Vector2(cos(ang), sin(ang))
+	var at := HULL_CENTRE + Vector2(d.x * HULL_AXES.x, d.y * HULL_AXES.y)
+	_hull_spray.position = Vector3(at.x, SEA_Y + 0.2, at.y)
+	_hull_spray.basis = Basis(Vector3.UP, -ang)
+	_hull_spray.restart()
+	_hull_spray.emitting = true
+
+
+func _backdrop_tex(id: String) -> Texture2D:
+	var path := BACKDROPS % id
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## Backdrop: golden hour over a jade sea among karst sea stacks; the junk has
+## its own water, so the valley below is hidden. The haze is warm and light,
+## the sea drawing its own.
 func backdrop_palette() -> Dictionary:
 	return {
-		"sky_top": Color("4d6b72"),
-		"sky_horizon": Color("c9d2c4"),
-		"haze": Color("8a9a94"),
-		"deep": Color("1c2c2c"),
-		"mist": Color("c4cfc8"),
-		"mist_shade": Color("6f807c"),
-		"karst": Color("55605c"),
-		"karst_top": Color("3d4f44"),
+		"sky_top": Color("3d7c86"),
+		"sky_horizon": Color("f3c08e"),
+		"haze": Color("cfae96"),
+		"deep": Color("123c47"),
+		"mist": Color("f6e3c6"),
+		"mist_shade": Color("d0a99a"),
+		"karst": Color("4d6a66"),
+		"karst_top": Color("3d5a44"),
+		"leaf": Color("e9b25a"),
 		"depths": false,
+		"fog_begin": 55.0,
+		"fog_end": 260.0,
+		"fog_density": 0.35,
 	}
 
 
-## Backdrop props: sea stacks in the mist, a couple of far-off junks with
-## their sails, and low mist rolling on the water.
+## Backdrop: the painted sea stacks, junks and far karst peaks
+## (assets/art/backdrops/junk_deck/, made by tools/art/make_images.py and
+## compose_backdrops.gd) as cards round the arena, and two layers of mist
+## ribbons drifting over the water at their own speeds.
 func build_backdrop(bd: Backdrop) -> void:
-	var stacks: Array[Vector3] = [Vector3(-22, 4.0, -14), Vector3(24, 5.0, -9), Vector3(-26, 3.0, 8),
-		Vector3(21, 3.5, 13), Vector3(-6, 4.0, -26)]
-	for p in stacks:
-		bd.karst(Vector3(p.x, SEA_Y + p.y, p.z), SEA_Y - 1.0, bd.rand(2.4, 3.6))
-	var drift := Node3D.new()
-	bd.layer.add_child(drift)
-	bd.orbit(drift, 0.01)
-	var hull := bd.mat(Color("3a2c22"))
-	var sail := bd.mat(Color("9a5a3a"))
-	for spot: Vector3 in [Vector3(-30, 0, -6), Vector3(14, 0, -30)]:
-		var junk := Node3D.new()
-		junk.position = Vector3(spot.x, SEA_Y, spot.z)
-		drift.add_child(junk)
-		bd.bob(junk, 0.1, bd.rand(0.5, 0.8))
-		bd.part(junk, BoxMesh.new(), hull, Vector3(0, 0.3, 0)).scale = Vector3(4.0, 0.8, 1.4)
-		bd.part(junk, bd.cyl(0.08, 0.1, 4.0, 6), hull, Vector3(0, 2.2, 0))
-		bd.part(junk, BoxMesh.new(), sail, Vector3(0, 2.6, 0)).scale = Vector3(2.2, 2.6, 0.05)
-	bd.noise_sheet(Vector3(0, SEA_Y + 0.4, 0), 120.0, Color("dfe6e0"), bd.colour("mist"),
-		0.35, 0.35, Vector2(0.5, 0.15))
+	var shader := Shader.new()
+	shader.code = CARD_SHADER
+	var haze := bd.colour("haze")
+	for c: Array in CARDS:
+		var tex := _backdrop_tex(String(c[0]))
+		if tex == null:
+			continue
+		var r := c[1] as Rect2
+		var h := float(c[3])
+		var px := Vector2(r.size.x * tex.get_width(), r.size.y * tex.get_height())
+		var m := ShaderMaterial.new()
+		m.shader = shader
+		m.set_shader_parameter("tex", tex)
+		m.set_shader_parameter("rect", Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
+		m.set_shader_parameter("haze_col", haze)
+		m.set_shader_parameter("haze", float(c[4]))
+		m.set_shader_parameter("mist_col", bd.colour("mist"))
+		var quad := QuadMesh.new()
+		quad.size = Vector2(h * px.x / px.y, h)
+		quad.center_offset = Vector3(0.0, h * 0.5, 0.0)
+		quad.material = m
+		var card := MeshInstance3D.new()
+		card.mesh = quad
+		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		card.extra_cull_margin = h
+		var foot := c[2] as Vector2
+		card.position = Vector3(foot.x, SEA_Y - 0.4, foot.y)
+		bd.layer.add_child(card)
+		if h < 5.0:
+			bd.bob(card, 0.15, bd.rand(0.6, 0.9))  # the junks ride the swell
+	var ribbons := Shader.new()
+	ribbons.code = MIST_RIBBON_SHADER
+	# [height over the sea, alpha, drift speed, clear radius, seed, scale]
+	for l: Array in [[0.7, 0.38, 1.0, 19.0, 0.0, 1.0], [2.4, 0.24, 1.7, 23.0, 5.3, 0.7]]:
+		var m := ShaderMaterial.new()
+		m.shader = ribbons
+		m.set_shader_parameter("light_col", bd.colour("mist"))
+		m.set_shader_parameter("shade_col", bd.colour("mist_shade"))
+		m.set_shader_parameter("alpha_max", float(l[1]))
+		m.set_shader_parameter("speed", float(l[2]))
+		m.set_shader_parameter("clear_r", float(l[3]))
+		m.set_shader_parameter("seed", float(l[4]))
+		m.set_shader_parameter("scale", float(l[5]))
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(460.0, 460.0)
+		bd.part(bd.layer, plane, m, Vector3(0.0, SEA_Y + float(l[0]), 0.0)).cast_shadow = \
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
