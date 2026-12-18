@@ -8,6 +8,11 @@ func _post_import(scene: Node) -> Object:
 	var glitch := scene.find_child("glitch", true, false) as Node3D
 	if glitch != null:
 		glitch.visible = false
+	# The fire aura's flicker frames: "flames" shows, cycle it with flames_1 and flames_2.
+	for n in ["flames_1", "flames_2"]:
+		var f := scene.find_child(n, true, false) as Node3D
+		if f != null:
+			f.visible = false
 	_paint(scene)
 	return scene
 

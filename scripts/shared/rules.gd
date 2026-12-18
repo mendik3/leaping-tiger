@@ -230,7 +230,7 @@ const GONG_HEADER_LIFT := 4.0
 const GONG_BODY_BLOCK_HEIGHT := 1.6
 const GONG_BODY_BLOCK_KEEP := 0.3
 ## Bending shots: hit while walking across your aim and the ball curves toward
-## your run: sideways acceleration GONG_CURVE m/s² at a full-speed run square to
+## your run: sideways acceleration GONG_CURVE m/sֲ² at a full-speed run square to
 ## the aim, fading out over GONG_CURVE_TIME s.
 const GONG_CURVE := 9.0
 const GONG_CURVE_TIME := 1.1
@@ -631,7 +631,7 @@ const ZEN_STONE_KICK_MULT := 1.0
 ## Ground deceleration (m/s^2); sand multiplies it by ZEN_STONE_SAND_MULT.
 const ZEN_STONE_FRICTION := 3.0
 const ZEN_STONE_SAND_MULT := 2.5
-## Awakened (dashed through): the stone glows jade with 武 and rolls at the
+## Awakened (dashed through): the stone glows jade with ז­¦ and rolls at the
 ## dasher's nearest opponent, turning toward them at most ZEN_STONE_WAKE_TURN
 ## rad/s (a sidestep beats it), ignoring sand, for ZEN_STONE_WAKE_TIME seconds
 ## or until it bowls an opponent over (ZEN_STONE_WAKE_KNOCK m/s knockback for
@@ -814,7 +814,7 @@ const HS_BUCKET_FRICTION := 7.0
 const HS_BUCKET_POP := 13.0
 ## Awakened: a dashed-through bucket hops up (HS_BUCKET_WAKE_UP m/s) and
 ## steers in the air onto the dasher's nearest opponent's head. It lands
-## upside down (福, luck has arrived) on whoever of the dasher's opponents it
+## upside down (ח¦, luck has arrived) on whoever of the dasher's opponents it
 ## comes down on (a dodge rolls clear, a parry sends it back for the
 ## parrier): they are knocked dizzy (an HS_BUCKET_WAKE_DAZE m/s hop straight
 ## up), lose HS_BUCKET_WAKE_DRAIN balance, and scalding water keeps dripping
@@ -927,7 +927,7 @@ const RAFT_CRATE_WEIGHT := 0.6
 const RAFT_CRATE_FRICTION := 8.0
 ## Crates slide downhill at this share of a fighter's drift.
 const RAFT_CRATE_DRIFT := 1.0
-## Awakened: a dashed-through crate becomes a jade-glowing battering ram (力) that
+## Awakened: a dashed-through crate becomes a jade-glowing battering ram (ו›) that
 ## slides hard at the dasher's nearest opponent, steering only a little, for
 ## RAFT_CRATE_WAKE_TIME seconds or until it rams an opponent.
 const RAFT_CRATE_WAKE_SPEED := 10.0
@@ -1941,11 +1941,13 @@ const OCTOPUS_TAUNTS := {
 # the void as floor (a bridge) with its head at the far end: its opening.
 ## Its health is DRAGON_HEALTH plus DRAGON_HEALTH_PER_FIGHTER for every fighter.
 ## Nearly all its damage is taken in the opening, on one head at the end of a
-## narrow bridge, so a bigger team deals less than its share more there: the
-## base is large and each fighter adds less (bot bench: 2 and 4 bots both
-## about 5 minutes).
-const DRAGON_HEALTH := 980.0
-const DRAGON_HEALTH_PER_FIGHTER := 475.0
+## narrow bridge, so a bigger team deals less than its share more there.
+## Health follows the team still fighting: when a fighter is out for good (no
+## Stock left, the pool spent) its share comes off, her health keeping the
+## same share of the smaller whole. Bot bench with ten Pearl holes (8 runs
+## each): 2 bots win about 50% and 4 bots about 62%, wins in about 3.8 min.
+const DRAGON_HEALTH := 780.0
+const DRAGON_HEALTH_PER_FIGHTER := 275.0
 ## Below this share of its health, its Rage (glossary).
 const DRAGON_RAGE_AT := 0.3
 ## The Crumbling rim: the main floor's radius at each step of its health is
@@ -1956,12 +1958,19 @@ const DRAGON_RAGE_AT := 0.3
 const DRAGON_SEGMENTS := 14
 const DRAGON_SEG_LEN := 1.15
 const DRAGON_BRIDGE_WIDTH := 2.0
-## A bridge whose head lies on a drifting cloud follows the cloud, its body
-## stretching between its tail and the cloud up to this share of its length.
-const DRAGON_BRIDGE_STRETCH := 1.35
-## Below this share of its length the bridge's cloud has come too close to its
-## tail, and the bridge stops following it.
-const DRAGON_BRIDGE_SQUASH := 0.5
+## Lying as a bridge her head is a wall at its end: a fighter on her body
+## stops DRAGON_HEAD_WALL + its own radius short of her head's centre (walking,
+## a Combo's step or lunge, a Dodge or a knock alike), and anyone else is kept
+## that far out of it. Bigger than half DRAGON_BRIDGE_WIDTH, so the bridge's
+## rounded end past her head is never reachable.
+const DRAGON_HEAD_WALL := 1.1
+## Nor do its sides drop off: no one on her body falls into the sea. Her body
+## counts as floor DRAGON_BRIDGE_GRIP m past its sides (CloudSea.on_floor),
+## more than anyone moves in a tick (a Dodge or a knock), and each tick
+## whoever stands in that strip over the open sea is held back to her body's
+## edge (DragonBoss.push_out). Once landed she lies still for the whole
+## spell: drifting clouds pass under her without moving her.
+const DRAGON_BRIDGE_GRIP := 1.0
 ## A crash's bridge reaches for a drifting cloud at least this far (m) away.
 const DRAGON_BRIDGE_MIN := 2.0
 ## Its head's hit radius (m).
@@ -1972,9 +1981,8 @@ const DRAGON_PEARL_UNHITTABLE_Y := -1.0
 const DRAGON_LIFT_AHEAD := 6.0
 ## Winding up a dive it flies at this share of DRAGON_FLY_ALT.
 const DRAGON_WINDUP_ALT := 0.6
-## A crash kicks the Pearl out of a lane this much (m) wider than the lane's
-## half-width, with this much lift (share of DRAGON_CRASH_PEARL_KICK).
-const DRAGON_CRASH_KICK_MARGIN := 1.0
+## The Pearl popping out of its hole has this much lift (share of
+## DRAGON_CRASH_PEARL_KICK).
 const DRAGON_CRASH_KICK_LIFT := 0.4
 ## Lifting off as its bridge, it takes this many times DRAGON_LIFT_TIME.
 const DRAGON_RISE_SLOW := 1.5
@@ -2001,14 +2009,18 @@ const DRAGON_FLY_SPEED := 12.0
 const DRAGON_RUSH_SPEED := 22.0
 ## Between moves it circles this long (s): short, so with its Thunder imps'
 ## orbs there is always something to dodge; its Rage rests less still.
-const DRAGON_REST := 1.2
-const DRAGON_RAGE_REST := 1.0
+const DRAGON_REST := 0.6
+const DRAGON_RAGE_REST := 0.5
+## Her rests and her Thunder imps' throws are 1 / (1 + DRAGON_TEAM_QUICKEN x
+## (fighters still fighting - 2)) as long: each fighter of a big team meets
+## fewer of her moves, and a fighter left alone meets a calmer dragon.
+const DRAGON_TEAM_QUICKEN := 0.5
 ## Its first move waits this long into the fight.
 const DRAGON_FIRST_REST := 2.0
 
 ## The Pearl (glossary): a GongBall the Boss owns, struck like Gong Golf's
 ## ball. It starts at DRAGON_PEARL_START and rolls to a stop at
-## DRAGON_PEARL_FRICTION m/s²; slower than DRAGON_PEARL_REST_SPEED it lies at
+## DRAGON_PEARL_FRICTION m/sֲ²; slower than DRAGON_PEARL_REST_SPEED it lies at
 ## rest. Off every cloud it falls, and DRAGON_PEARL_LOST_Y m down the dragon
 ## catches it.
 const DRAGON_PEARL_START := Vector2(0.0, 2.0)
@@ -2038,18 +2050,35 @@ const DRAGON_DIVE_KNOCK := 16.0
 const DRAGON_DIVE_DRAIN := 35.0
 const DRAGON_DIVE_LIFT := 0.35
 const DRAGON_DIVE_SIDE := 0.8
-## A Pearl within DRAGON_EDGE_NEAR m of the edge of the floor it lies on (the
-## main floor or a drifting cloud): it overshoots and crashes, its head
-## DRAGON_CRASH_OVERSHOOT m past the Pearl, or on a drifting cloud ahead (one
-## within DRAGON_BRIDGE_AIM rad of straight out, its centre at most
-## DRAGON_BRIDGE_REACH m away). In the open it runs DRAGON_GRAB_RUN_OUT m past
-## and climbs away with it.
-const DRAGON_EDGE_NEAR := 3.5
+## Pearl holes: DRAGON_HOLE_COUNT evenly round the main floor, the first at
+## DRAGON_HOLE_FIRST_DEG (deg, as the drifting clouds' "deg"), each DRAGON_HOLE_IN m inside its rim (they follow the
+## Crumbling rim in), DRAGON_HOLE_RADIUS m round (about 1.2 times the Pearl).
+## A Pearl a fighter struck, rolling on the floor slower than
+## DRAGON_HOLE_CATCH_SPEED m/s with its centre over a hole, drops in and stays
+## (faster it skips over). Within DRAGON_HOLE_PULL_R m of a hole's centre the
+## lip draws a struck Pearl in at DRAGON_HOLE_PULL m/sֲ² (more than its
+## friction, so one that stops there creeps in). DRAGON_HOLE_DIVE_DELAY s
+## after it sinks she dives for it, misses (it is sunk) and overshoots out
+## past the rim: her head DRAGON_CRASH_OVERSHOOT m past the hole, or on a
+## drifting cloud ahead (one within DRAGON_BRIDGE_AIM rad of straight out, its
+## centre at most DRAGON_BRIDGE_REACH m away). Her crash pops the Pearl out,
+## rolling inward at DRAGON_CRASH_PEARL_KICK m/s. In the open she runs
+## DRAGON_GRAB_RUN_OUT m past the Pearl and climbs away with it.
+const DRAGON_HOLE_COUNT := 10
+const DRAGON_HOLE_FIRST_DEG := 90.0
+const DRAGON_HOLE_IN := 2.5
+const DRAGON_HOLE_RADIUS := 0.8
+const DRAGON_HOLE_CATCH_SPEED := 8.0
+const DRAGON_HOLE_PULL_R := 1.4
+const DRAGON_HOLE_PULL := 9.0
+const DRAGON_HOLE_DIVE_DELAY := 0.6
+## A sunk Pearl lies this far (m) down in its hole (its top still showing).
+const DRAGON_HOLE_SINK_Y := -0.6
 const DRAGON_CRASH_OVERSHOOT := 7.0
 const DRAGON_BRIDGE_AIM := 0.8
 const DRAGON_BRIDGE_REACH := 11.0
 const DRAGON_GRAB_RUN_OUT := 3.0
-## A crash knocks the Pearl loose, rolling back inward at this speed.
+## A crash pops the Pearl out of its hole, rolling back inward at this speed.
 const DRAGON_CRASH_PEARL_KICK := 6.0
 ## The opening: CRASH for DRAGON_CRASH_TIME, Stunned for DRAGON_STUN_TIME (its
 ## Rage: DRAGON_RAGE_STUN_TIME), then the lift-off's Telegraph (its body
@@ -2060,6 +2089,9 @@ const DRAGON_CRASH_TIME := 0.6
 const DRAGON_STUN_TIME := 5.0
 const DRAGON_RAGE_STUN_TIME := 4.2
 const DRAGON_LIFTOFF_WARN := 1.5
+## Each fighter past two still fighting takes this share off her Stunned
+## spell (a bigger team crowds her head and deals more in less time).
+const DRAGON_TEAM_STUN := 0.08
 const DRAGON_GUARD_MULT := 0.08
 const DRAGON_STUN_DAMAGE_MULT := 1.0
 ## Climbing away after a dive or lift-off (s).
@@ -2138,7 +2170,7 @@ const DRAGON_RAGE_TAIL_WARN := 0.9
 const DRAGON_TAIL_REACH := 9.0
 const DRAGON_TAIL_SPAN := 2.5
 const DRAGON_TAIL_TIME := 0.6
-const DRAGON_TAIL_KNOCK := 14.5
+const DRAGON_TAIL_KNOCK := 16.0
 const DRAGON_TAIL_DRAIN := 30.0
 const DRAGON_TAIL_LIFT := 0.3
 ## In its Rage the sweep leaves DRAGON_FIRE_COUNT fire clouds along its arc
@@ -2149,7 +2181,7 @@ const DRAGON_FIRE_AT := 0.65
 const DRAGON_FIRE_TIME := 2.5
 const DRAGON_FIRE_RADIUS := 1.1
 const DRAGON_FIRE_KNOCK := 4.0
-const DRAGON_FIRE_DRAIN := 12.0
+const DRAGON_FIRE_DRAIN := 16.0
 const DRAGON_FIRE_LIFT := 0.4
 ## The Cloud puff: its Telegraph (it draws breath, the cloud ringed) for
 ## DRAGON_PUFF_WARN, then it blows the cloud away from the main floor
@@ -2159,9 +2191,68 @@ const DRAGON_PUFF_WARN := 1.4
 const DRAGON_PUFF_EMPTY_CHANCE := 0.15
 ## Puffing, it hovers this far (m) off the cloud's edge, on the floor's side.
 const DRAGON_PUFF_STANDOFF := 2.5
-## How often a move (not a dive) is a tail sweep rather than a Cloud puff
-## (when a puff makes sense).
-const DRAGON_TAIL_CHANCE := 0.7
+## Her moves while circling (not a dive) are drawn by weight: a tail sweep,
+## a Streak, or a Cloud puff (at a cloud a fighter stands on; with
+## nobody on one, only DRAGON_PUFF_EMPTY_CHANCE of its weight, at any cloud).
+## The move she made last weighs DRAGON_REPEAT_MULT as much, so the same move
+## rarely comes twice in a row. Her first move is a tail sweep.
+const DRAGON_MOVE_TAIL := 1.0
+const DRAGON_MOVE_DASH := 1.0
+const DRAGON_MOVE_PUFF := 0.7
+const DRAGON_REPEAT_MULT := 0.15
+## A move is due every DRAGON_MOVE_EVERY s (DRAGON_RAGE_MOVE_EVERY in her
+## Rage) even while the team keeps her diving at the Pearl: a due move comes
+## first, the dive after.
+const DRAGON_MOVE_EVERY := 7.0
+const DRAGON_RAGE_MOVE_EVERY := 5.0
+## The Cloud wave (glossary): as a tail sweep ends, a low wall of cloud rolls
+## out from her tail across the main floor, an arc front DRAGON_WAVE_HALF_ARC
+## rad either side of straight in, starting DRAGON_WAVE_START m from the tail
+## and rolling at DRAGON_WAVE_SPEED m/s until it has crossed the floor. Its
+## front is DRAGON_WAVE_HALF m either side of its line: it knocks every
+## fighter on the main floor it rolls past once (a Dodge's invulnerable frames
+## let it roll by; a drifting cloud stands above it). In her
+## Rage a second wave follows DRAGON_RAGE_WAVE_GAP s behind. A fixed pool of
+## DRAGON_WAVE_MAX (ADR 0015).
+const DRAGON_WAVE_MAX := 3
+const DRAGON_WAVE_START := 1.5
+const DRAGON_WAVE_SPEED := 10.0
+const DRAGON_WAVE_HALF := 0.25
+const DRAGON_WAVE_HALF_ARC := 1.45
+const DRAGON_WAVE_KNOCK := 18.0
+const DRAGON_WAVE_DRAIN := 25.0
+const DRAGON_WAVE_LIFT := 0.35
+const DRAGON_RAGE_WAVE_GAP := 0.7
+## The Streak (glossary): she marks one fighter (a ring round it, for
+## DRAGON_LOCK_WARN s), then dashes DRAGON_DASH_PASSES times
+## (DRAGON_RAGE_DASH_PASSES in her Rage) in a straight line across the main
+## floor through where it stands, from DRAGON_DASH_OUT m outside the rim to as
+## far past the other side: each pass after the first comes from a new point
+## on the rim at a new angle (DRAGON_DASH_TURN_*), its lane shown DRAGON_DASH_WARN s first (Rage: DRAGON_RAGE_DASH_WARN)
+## and following the mark until DRAGON_DASH_SET, then run at DRAGON_DASH_SPEED
+## m/s, DRAGON_DASH_HALF m either side of its line, her whole body streaming
+## down it behind her head (a Dodge in place is over before her tail passes),
+## hitting hard (DRAGON_DASH_*) whoever it meets.
+const DRAGON_LOCK_WARN := 1.0
+const DRAGON_DASH_PASSES := 3
+const DRAGON_RAGE_DASH_PASSES := 4
+const DRAGON_DASH_WARN := 1.0
+const DRAGON_RAGE_DASH_WARN := 0.8
+const DRAGON_DASH_SPEED := 26.0
+const DRAGON_DASH_OUT := 2.0
+const DRAGON_DASH_HALF := 1.3
+const DRAGON_DASH_KNOCK := 17.0
+const DRAGON_DASH_DRAIN := 38.0
+const DRAGON_DASH_LIFT := 0.4
+const DRAGON_DASH_SIDE := 0.6
+## Each pass after the first crosses the floor at a new angle: its line
+## through her mark is turned between these (rad, either way) from the last
+## pass's, so she never shuttles back and forth along one line.
+const DRAGON_DASH_TURN_MIN := 1.05
+const DRAGON_DASH_TURN_MAX := 2.1
+## Each lane slides with her mark until this many s before she runs it, then
+## holds: a late step aside or a Dodge gets out of it.
+const DRAGON_DASH_SET := 0.4
 ## Its Rage's roar (s), and how its laughs thin out: the chance it laughs at a
 ## Ring-out, a grab or a show-off, DRAGON_LAUGH_CHANCE, in its Rage
 ## DRAGON_RAGE_LAUGH_CHANCE.
@@ -2174,11 +2265,10 @@ const DRAGON_RAGE_LAUGH_CHANCE := 0.2
 const DRAGON_GLITCH_EVERY := 25.0
 const DRAGON_RAGE_GLITCH_EVERY := 7.0
 const DRAGON_GLITCH_TIME := 0.6
-## Bots against it: they golf the Pearl to stop DRAGON_BOT_EDGE_IN m inside an
-## edge (the swing's charge from its roll), go for the claw, Parry bolts
+## Bots against it: they golf the Pearl into the Pearl hole nearest it (the
+## swing's charge from its roll), go for the claw, Parry bolts
 ## DRAGON_BOT_PARRY_AT s before they land (with DRAGON_BOT_PARRY_CHANCE, else
 ## they Dodge), and step off the body as soon as its lift-off shows.
-const DRAGON_BOT_EDGE_IN := 1.8
 const DRAGON_BOT_PARRY_AT := 0.15
 const DRAGON_BOT_PARRY_CHANCE := 0.6
 ## They keep this far (m) clear of a dive's lane, and Dodge one coming
@@ -2195,6 +2285,11 @@ const DRAGON_BOT_GOLF_GAP := 0.5
 ## (a Dodge lasts DODGE_TIME, so pressed as the sweep starts it would be
 ## over before the tail comes round).
 const DRAGON_BOT_TAIL_DODGE_AT := 0.08
+## They Dodge a Cloud wave when its front is this many s from them (pressed
+## toward it, so the Dodge carries them through), and a Streak when her
+## head is this many s from them, if they could not step out of its lane.
+const DRAGON_BOT_WAVE_DODGE_AT := 0.06
+const DRAGON_BOT_DASH_DODGE_AT := 0.1
 ## Thunder imps (glossary): one small cloud sprite rides each drifting cloud
 ## (a fixed pool, one per cloud, ADR 0015), perched DRAGON_IMP_IN of the
 ## cloud's radius in from its centre toward the main floor. Every
@@ -2212,7 +2307,7 @@ const DRAGON_IMP_IN := 0.4
 const DRAGON_IMP_RADIUS := 0.55
 const DRAGON_IMP_FIRST := 4.0
 const DRAGON_IMP_STAGGER := 1.8
-const DRAGON_IMP_EVERY := 6.0
+const DRAGON_IMP_EVERY := 5.0
 const DRAGON_RAGE_IMP_EVERY := 3.5
 const DRAGON_IMP_JITTER := 1.2
 const DRAGON_IMP_WARN := 1.0
@@ -2226,7 +2321,7 @@ const DRAGON_IMP_ORB_SPEED := 5.0
 const DRAGON_IMP_ORB_RADIUS := 0.35
 const DRAGON_IMP_ORB_LIFE := 7.0
 const DRAGON_IMP_ORB_RETURN_SPEED := 16.0
-const DRAGON_IMP_ORB_DRAIN := 6.0
+const DRAGON_IMP_ORB_DRAIN := 10.0
 const DRAGON_IMP_ORB_KNOCK := 3.0
 const DRAGON_IMP_ORB_LIFT := 0.3
 ## Bots: the last bot in play (of two or more) hunts an imp whose cloud

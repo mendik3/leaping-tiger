@@ -8,10 +8,10 @@ var t: RuleTests
 
 ## A Boss Rush Round against the dragon, already fighting: fighter k + 1 at
 ## spots[k] (pandas).
-static func dragon_sim(spots: Array) -> RoundSim:
+static func dragon_sim(spots: Array, animal := "panda") -> RoundSim:
 	var entries: Array = []
 	for k in spots.size():
-		entries.append({"id": k + 1, "animal": "panda"})
+		entries.append({"id": k + 1, "animal": animal})
 	var s := RoundSim.new()
 	s.setup(entries, "", Rules.BOSS_TEAM_STOCKS, "dragon")
 	s.boss.seed_with(4321)
@@ -58,7 +58,8 @@ static func swing(s: RoundSim, who: int, dir: Vector2, hold: int) -> Array:
 	return out
 
 
-## Crashes it on a Pearl lying near the main floor's rim: the events.
+## Crashes it on a Pearl sunk in Pearl hole 1 (at 90 degrees, 0, 13.5 on the
+## full floor): the events.
 static func crash(s: RoundSim) -> Array:
 	var d := dr(s)
 	lay_pearl(d, Vector2(0, 13.5), true)
@@ -80,7 +81,7 @@ func test_dragon_rush_starts_from_the_room() -> void:
 	t.check(s.hazard is CloudSea and is_equal_approx(s.arena_radius, 16.0),
 		"over the Sea of Clouds (radius %.1f)" % s.arena_radius)
 	var snap := m.snapshot(1)
-	t.check((snap["boss"] as Array).size() == 32, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
+	t.check((snap["boss"] as Array).size() == 36, "the snapshot carries the dragon (%d)" % (snap["boss"] as Array).size())
 	var d := dr(s)
 	t.check(d.alt >= Rules.DRAGON_FLY_ALT - 0.01 and d.pearl.pos.y == 0.0 and not d.held,
 		"it circles high, its Pearl lying on the floor")
@@ -157,14 +158,101 @@ func test_a_drained_fighter_is_smashed_by_the_dive() -> void:
 	t.done()
 
 
-func test_near_the_edge_it_crashes_into_a_bridge() -> void:
-	print("dragon: a Pearl near the edge: it overshoots, crashes, and its body lies across the void as floor")
+func test_pearl_holes_lie_near_the_rim_and_follow_it_in() -> void:
+	print("dragon: Pearl holes, evenly spaced just inside the main floor's rim, follow the Crumbling rim in")
+	var s := dragon_sim([Vector3(0, 0, 4)])
+	var d := dr(s)
+	s.step({})
+	var n := DragonBoss.hole_count()
+	t.check(n >= 8 and n <= 12, "%d holes, all round the rim" % n)
+	var ok := true
+	for k in range(1, n + 1):
+		var h := d.hole_at(k)
+		ok = ok and absf(h.length() - (s.arena_radius - Rules.DRAGON_HOLE_IN)) < 0.01
+		var next := d.hole_at(k % n + 1)
+		ok = ok and absf(absf(h.angle_to(next)) - TAU / n) < 0.01
+	t.check(ok, "each %.1f m inside the rim, %.0f degrees apart" % [Rules.DRAGON_HOLE_IN, 360.0 / n])
+	t.check(Rules.DRAGON_HOLE_RADIUS > Rules.GONG_BALL_RADIUS and Rules.DRAGON_HOLE_RADIUS < Rules.GONG_BALL_RADIUS * 1.5,
+		"a hole is a little bigger than the Pearl")
+	t.check(is_equal_approx(DragonBoss.hole_point(1, 13.0).length(), 13.0 - Rules.DRAGON_HOLE_IN),
+		"on a crumbled floor the holes sit as far inside its new rim")
+	t.done()
+
+
+func test_a_struck_pearl_rolls_into_a_hole_and_stays() -> void:
+	print("dragon: a struck Pearl rolling slowly over a Pearl hole drops in and stays; no one can strike it there")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	s.step({})
+	var h := d.hole_at(2)
+	var from := h * 0.7
+	lay_pearl(d, from, true)
+	d.pearl_rest = 0.0
+	var v := sqrt(2.0 * Rules.DRAGON_PEARL_FRICTION * from.distance_to(h))
+	d.pearl.vel = Vector3((h - from).normalized().x * v, 0.0, (h - from).normalized().y * v)
+	var r := until(s, "dragon_pearl_sunk", 4 * Rules.TICK_RATE)
+	t.check(int(r[0]) >= 0 and d.sunk == 2, "it drops into hole 2")
+	Kit.run(s, {}, 5)
+	t.check(d.sunk == 2 and d.pearl_at().distance_to(h) < 0.01 and d.pearl.pos.y < 0.0, "it stays down in it")
+	t.check(d.ball() == null, "no strike reaches it there")
+	t.done()
+
+
+func test_a_fast_or_unstruck_pearl_does_not_sink() -> void:
+	print("dragon: a Pearl rolling too fast skips over a hole; one nobody struck never sinks")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	s.step({})
+	var h := d.hole_at(1)
+	var from := h * 0.75
+	lay_pearl(d, from, true)
+	d.pearl_rest = 0.0
+	var dir := (h - from).normalized()
+	var v := Rules.DRAGON_HOLE_CATCH_SPEED + 3.0
+	d.pearl.vel = Vector3(dir.x * v, 0.0, dir.y * v)
+	var evs := Kit.run(s, {}, Rules.TICK_RATE)
+	t.check(Kit.of(evs, "dragon_pearl_sunk").is_empty() and d.sunk == 0, "too fast: it skips over")
+	var s2 := dragon_sim([Vector3(-6, 0, 2)])
+	var d2 := dr(s2)
+	d2.act_len = 99.0
+	s2.step({})
+	lay_pearl(d2, d2.hole_at(1), false)
+	var evs2 := Kit.run(s2, {}, 10)
+	t.check(Kit.of(evs2, "dragon_pearl_sunk").is_empty() and d2.sunk == 0, "unstruck: it lies over the hole")
+	t.done()
+
+
+func test_a_hole_lip_draws_a_struck_pearl_in() -> void:
+	print("dragon: a struck Pearl stopping near a hole's lip creeps in")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	d.since_move = -99.0
+	s.step({})
+	var h := d.hole_at(3)
+	lay_pearl(d, h + (h.normalized().orthogonal() * (Rules.DRAGON_HOLE_PULL_R - 0.3)), true)
+	d.pearl_rest = 0.0
+	var r := until(s, "dragon_pearl_sunk", 2 * Rules.TICK_RATE)
+	t.check(int(r[0]) >= 0 and d.sunk == 3, "it is drawn into hole 3 (%.2f s)" % ((int(r[0]) + 1) * Rules.DT))
+	t.check(Kit.of(r[1], "dragon_dive_windup").is_empty(), "before she could dive at it in the open")
+	t.done()
+
+
+func test_a_sunk_pearl_makes_her_crash_into_a_bridge() -> void:
+	print("dragon: she dives for a sunk Pearl, misses, crashes past the rim, and her body lies across the void as floor")
 	var s := dragon_sim([Vector3(-6, 0, 2)])
 	var d := dr(s)
 	d.act_len = 99.0
 	var evs := crash(s)
+	var sunk := Kit.of(evs, "dragon_pearl_sunk")
 	var w := Kit.of(evs, "dragon_dive_windup")
-	t.check(not w.is_empty() and bool((w[0] as Dictionary)["crash"]), "its Telegraph says it will crash")
+	t.check(not sunk.is_empty() and not w.is_empty() and bool((w[0] as Dictionary)["crash"]),
+		"it sinks, then her Telegraph says she will crash")
+	t.check(evs.find(sunk[0]) < evs.find(w[0]) and evs.find(w[0]) < evs.find(Kit.of(evs, "dragon_crash")[0]),
+		"sunk, Telegraph, crash, in that order")
+	t.check(Kit.of(evs, "dragon_grab").is_empty(), "she misses the Pearl")
 	t.check(not Kit.of(evs, "dragon_crash").is_empty() and d.lying and d.is_stunned(), "it crashes, Stunned")
 	var sea := s.hazard as CloudSea
 	t.check(sea.bridge.size() == Rules.DRAGON_SEGMENTS + 1 and sea.bridge[sea.bridge.size() - 1] == d.head,
@@ -175,7 +263,24 @@ func test_near_the_edge_it_crashes_into_a_bridge() -> void:
 	t.check(mid.length() > s.arena_radius and sea.on_floor(mid, s.arena_radius), "out over the void its body is floor")
 	t.check(sea.cloud_under(beside) != 0 and not (sea.cloud_under(beside) < 0 and sea.on_floor(beside, s.arena_radius)),
 		"beside it is not")
-	t.check(not d.armed and d.pearl.vel.length() > 1.0, "the Pearl is knocked loose, back inward")
+	t.check(d.sunk == 0 and not d.armed and d.pearl.vel.length() > 1.0 and d.pearl.vel.z < 0.0,
+		"the Pearl pops out of its hole, rolling back inward")
+	Kit.run(s, {}, 2 * Rules.TICK_RATE)
+	t.check(d.sunk == 0 and d.ball() != null and d.pearl_at().length() < s.arena_radius - 1.0,
+		"and lies free on the floor to golf again")
+	t.done()
+
+
+func test_an_open_pearl_by_the_rim_is_grabbed() -> void:
+	print("dragon: a struck Pearl by the rim but not in a hole: she grabs it, no crash")
+	var s := dragon_sim([Vector3(-6, 0, 2)])
+	var d := dr(s)
+	d.act_len = 99.0
+	d.since_move = -99.0
+	s.step({})
+	lay_pearl(d, Vector2.from_angle(deg_to_rad(36.0)) * 14.5, true)
+	var evs := Kit.run(s, {}, 4 * Rules.TICK_RATE)
+	t.check(Kit.of(evs, "dragon_crash").is_empty() and d.held, "she takes it")
 	t.done()
 
 
@@ -502,7 +607,7 @@ func test_the_team_loses_when_the_pool_is_spent() -> void:
 
 
 func test_bots_golf_the_pearl_and_strike_the_head() -> void:
-	print("dragon bots: they golf the Pearl to the edge, hit its head on the bridge and get off at lift-off")
+	print("dragon bots: they golf the Pearl into its holes, hit its head on the bridge and get off at lift-off")
 	var m := MatchSim.new()
 	var entries: Array = []
 	for k in 4:
@@ -513,6 +618,7 @@ func test_bots_golf_the_pearl_and_strike_the_head() -> void:
 		brains[k + 1] = BotBrain.new(900 + k)
 	var golfed := 0
 	var crashes := 0
+	var sunk := 0
 	var head_hits := 0
 	var rides := 0
 	var riders := 0
@@ -528,6 +634,8 @@ func test_bots_golf_the_pearl_and_strike_the_head() -> void:
 					golfed += 1
 				"dragon_crash":
 					crashes += 1
+				"dragon_pearl_sunk":
+					sunk += 1
 				"boss_hit":
 					if bool(e["stun"]) and float(e["dmg"]) > 5.0:
 						head_hits += 1
@@ -540,14 +648,15 @@ func test_bots_golf_the_pearl_and_strike_the_head() -> void:
 							riders += 1
 		if d == null or m.finished:
 			break
-	t.check(golfed >= 5 and crashes >= 3, "they golf it (%d strikes) into crashes (%d)" % [golfed, crashes])
+	t.check(golfed >= 5 and sunk >= 3 and crashes >= 3, "they golf it (%d strikes) into holes (%d) and crashes (%d)" % [
+		golfed, sunk, crashes])
 	t.check(head_hits >= 10, "and strike its head while it lies there (%d)" % head_hits)
 	t.check(rides > 0 and riders <= rides / 2, "few are left on it as it rises (%d in %d lift-offs)" % [riders, rides])
 	t.done()
 
 
-func test_a_bridge_onto_a_drifting_cloud_follows_it() -> void:
-	print("dragon: her head lying on a drifting cloud: the bridge follows the cloud, carrying whoever is on it")
+func test_a_stunned_bridge_lies_still_as_its_cloud_drifts_away() -> void:
+	print("dragon: lying Stunned with her head on a drifting cloud, her body stays put as the cloud drifts on under it")
 	var s := dragon_sim([Vector3(0, 0, 4)])
 	var d := dr(s)
 	var sea := s.hazard as CloudSea
@@ -558,23 +667,160 @@ func test_a_bridge_onto_a_drifting_cloud_follows_it() -> void:
 	d.lane_to = c
 	d.dive_cloud = 1
 	d._crash(s)
-	t.check(d.bridge_cloud == 1, "it crashed with its head on cloud 1")
-	var spot := Vector2.ZERO
-	for k in range(4, 12):
+	d._set_act(DragonBoss.Act.STUNNED, 999.0)
+	t.check(sea.cloud_under(d.head) == 1, "it crashed with its head on cloud 1")
+	var head := d.head
+	var body := d.body.duplicate()
+	var from := sea.cloud_center(1)
+	var still := true
+	for k in 4 * Rules.TICK_RATE:
+		s.step({})
+		still = still and d.head == head and d.body == body and sea.bridge == d.bridge_points()
+	t.check(sea.cloud_center(1).distance_to(from) > 0.5,
+		"the cloud drifts on (%.2f m)" % sea.cloud_center(1).distance_to(from))
+	t.check(still and d.lying, "every point of her body stays where it landed")
+	t.done()
+
+
+func test_no_one_falls_off_the_sides_of_the_bridge() -> void:
+	print("dragon: walked, Dodged or knocked sideways over the open sea, a fighter on her body stays on it")
+	var s := still_bridge([Vector3(0, 0, 4)], false)
+	var d := dr(s)
+	var sea := s.hazard as CloudSea
+	var k := -1
+	for i in d.body.size():
+		var across := Vector2(-d.heading.y, d.heading.x)
+		var q := d.body[i]
+		if sea.cloud_under(q) < 0 and sea.cloud_under(q + across * 3.0) < 0 and sea.cloud_under(q - across * 3.0) < 0:
+			k = i
+			break
+	t.check(k >= 0, "a point of her body lies over the open sea")
+	var across := Vector2(-d.heading.y, d.heading.x)
+	var f: Fighter = s.fighters[1]
+	var spot := d.body[k]
+	# Walking straight off the side.
+	f.pos = Vector3(spot.x, 0, spot.y)
+	for n in 2 * Rules.TICK_RATE:
+		s.step({1: Kit.frame(across, across)})
+	t.check(f.is_in() and sea.on_bridge(Kit.flat(f)), "walking off its side, it stays on her body")
+	# Dodging off the other side.
+	f.pos = Vector3(spot.x, 0, spot.y)
+	s.step({1: Kit.frame(-across, -across, true)})
+	for n in Rules.TICK_RATE:
+		s.step({1: Kit.frame(-across, -across)})
+	t.check(f.is_in() and sea.on_bridge(Kit.flat(f)), "Dodging off its side, it stays on her body")
+	# Knocked hard sideways.
+	f.pos = Vector3(spot.x, 0, spot.y)
+	f.launch(Vector3(across.x, 0.0, across.y) * Rules.KNOCKBACK_MAX * 2.0)
+	var off := false
+	for n in 2 * Rules.TICK_RATE:
+		s.step({})
+		off = off or not f.is_in()
+	t.check(not off and f.is_in() and sea.on_bridge(Kit.flat(f)),
+		"knocked sideways over the sea, it stays on her body (%.2f m from its line)" % Kit.flat(f).distance_to(sea.bridge_nearest(Kit.flat(f))))
+	t.done()
+
+
+## She lies Stunned as a still bridge (its head on cloud 1 if `on_cloud`, else
+## wherever the crash put it), for good, the imps away: the sim.
+static func still_bridge(spots: Array, on_cloud: bool, animal := "panda") -> RoundSim:
+	var s := dragon_sim(spots, animal)
+	var d := dr(s)
+	var sea := s.hazard as CloudSea
+	if on_cloud:
+		s.step({})
+		var c := sea.cloud_center(1)
+		d.lane_dir = c.normalized()
+		d.lane_from = c - d.lane_dir * Rules.DRAGON_DIVE_RUN
+		d.lane_to = c
+		d.dive_cloud = 1
+		d._crash(s)
+	else:
+		d.act_len = 99.0
+		crash(s)
+	d._set_act(DragonBoss.Act.STUNNED, 999.0)
+	for k in d.imp_state.size():
+		d.imp_state[k] = DragonBoss.Imp.OFF
+		d.imp_time[k] = 999.0
+	return s
+
+
+## How far along the bridge toward her head (0 at its centre, negative behind).
+static func along_head(d: DragonBoss, f: Fighter) -> float:
+	return (Kit.flat(f) - d.head).dot(d.heading)
+
+
+func test_a_cloud_drifting_under_the_bridge_does_not_carry_its_riders() -> void:
+	print("dragon: a drifting cloud sliding under her body lying as a bridge leaves those standing on the body where they are")
+	var s := still_bridge([Vector3(0, 0, 4)], true)
+	var d := dr(s)
+	var sea := s.hazard as CloudSea
+	var spot := Vector2.INF
+	for k in d.body.size():
 		var p := d.body[k]
-		if sea.cloud_under(p) < 0:
+		if sea.cloud_under(p) == 1 and p.distance_to(d.head) > Rules.DRAGON_HEAD_WALL + 1.0:
 			spot = p
 			break
+	t.check(spot != Vector2.INF, "a point of her body lies over cloud 1")
 	var f: Fighter = s.fighters[1]
 	f.pos = Vector3(spot.x, 0, spot.y)
-	var followed := true
-	for k in 90:
+	var from := sea.cloud_center(1)
+	var still := true
+	for k in 60:
 		s.step({})
-		if d.bridge_cloud == 1:
-			followed = followed and d.head.distance_to(sea.cloud_center(1)) < 0.2
-	t.check(followed, "its head stays on the cloud as it drifts")
-	t.check(f.is_in() and f.state == Fighter.State.NORMAL and sea.on_floor(Kit.flat(f), s.arena_radius),
-		"the fighter on its body is carried along and still stands")
+		still = still and Kit.flat(f).distance_to(spot) < 0.01
+	t.check(sea.cloud_center(1).distance_to(from) > 0.3,
+		"the cloud drifts on (%.2f m)" % sea.cloud_center(1).distance_to(from))
+	t.check(still and f.is_in() and f.state == Fighter.State.NORMAL and sea.on_bridge(Kit.flat(f)),
+		"the fighter on her body keeps its place (%.2f m off)" % Kit.flat(f).distance_to(spot))
+	t.done()
+
+
+func test_her_head_is_a_wall_at_the_bridge_end() -> void:
+	print("dragon: walking along her body toward her head stops at her head; it never walks off through it")
+	for on_cloud: bool in [false, true]:
+		var s := still_bridge([Vector3(0, 0, 4)], on_cloud)
+		var d := dr(s)
+		var f: Fighter = s.fighters[1]
+		var start := d.body[4]
+		f.pos = Vector3(start.x, 0, start.y)
+		var stop := Rules.DRAGON_HEAD_WALL + f.stat("radius")
+		var past := 0.0
+		for k in 3 * Rules.TICK_RATE:
+			s.step({1: Kit.frame(d.heading, d.heading)})
+			past = maxf(past, along_head(d, f) + stop)
+		var sea := s.hazard as CloudSea
+		t.check(past < 0.01 and absf(along_head(d, f) + stop) < 0.05,
+			"%s: it stops %.2f m short of her head's centre (%.3f past)" % [
+				"on a cloud" if on_cloud else "over the sea", -along_head(d, f), past])
+		t.check(f.is_in() and f.state == Fighter.State.NORMAL and sea.on_bridge(Kit.flat(f)),
+			"and still stands on her body")
+	t.done()
+
+
+func test_a_combo_at_her_head_stays_on_the_bridge() -> void:
+	print("dragon: three-hit Combos at her head never carry the striker past it and off the bridge")
+	for animal: String in ["rhino", "panda", "tiger"]:
+		var s := still_bridge([Vector3(0, 0, 4)], false, animal)
+		var d := dr(s)
+		var f: Fighter = s.fighters[1]
+		var stop := Rules.DRAGON_HEAD_WALL + f.stat("radius")
+		var start := d.head - d.heading * (stop + 0.3)
+		f.pos = Vector3(start.x, 0, start.y)
+		f.facing = d.heading
+		var hp := d.health
+		var past := -99.0
+		var off := false
+		for k in 4 * 3 * 8 + 30:
+			var press := k < 4 * 3 * 8 and k % 8 < 2
+			var fr := Kit.frame(d.heading if k % 24 >= 20 else Vector2.ZERO, d.heading)
+			fr.swing = press
+			s.step({1: fr})
+			past = maxf(past, along_head(d, f) + stop)
+			off = off or not f.is_in() or f.state == Fighter.State.FALLING
+		t.check(d.health < hp, "%s: its Combos strike her head (%.0f off)" % [animal, hp - d.health])
+		t.check(past < 0.01 and not off and (s.hazard as CloudSea).on_bridge(Kit.flat(f)),
+			"%s: it stays on her body, never past her head (%.3f past)" % [animal, past])
 	t.done()
 
 
@@ -697,4 +943,144 @@ func test_imps_quicken_in_her_rage_and_flee_at_defeat() -> void:
 	calm(s, 2 * Rules.TICK_RATE)
 	d._lose(s, s.fighters[1], d.health + 1.0)
 	t.check(d.is_defeated() and d.imps_up() == 0 and d.orb_count() == 0, "Defeated: no imps, no orbs")
+	t.done()
+
+
+func test_tail_sweep_sends_a_cloud_wave_across_the_floor() -> void:
+	print("dragon: the tail sweep ends in a Cloud wave rolling across the whole main floor; a Dodge lets it pass")
+	var s := dragon_sim([Vector3(0, 0, 10), Vector3(0, 0, 0), Vector3(0, 0, 0)])
+	var d := dr(s)
+	d._start_tail(s)
+	var inward := -d.tail_c.normalized()
+	var side := Vector2(-inward.y, inward.x)
+	var far := d.tail_c + inward * (s.arena_radius * 2.0 - 2.0)
+	var mid := d.tail_c + inward * (s.arena_radius + 1.0) + side * 3.0
+	(s.fighters[2] as Fighter).pos = Vector3(far.x, 0, far.y)
+	(s.fighters[3] as Fighter).pos = Vector3(mid.x, 0, mid.y)
+	var r := until(s, "dragon_wave", 4 * Rules.TICK_RATE)
+	var sweep_at := -1
+	for k in (r[1] as Array).size():
+		if String((r[1] as Array)[k]["t"]) == "dragon_tail_sweep":
+			sweep_at = k
+	t.check(int(r[0]) >= 0 and sweep_at >= 0 and d.wave_count() == 1, "the sweep came first, then one Cloud wave rolls out")
+	d.act_len = 999.0  # she circles on, no new move while it rolls
+	var far_m := far.distance_to(d.tail_c)
+	# Fighter 3 Dodges into the front just before it arrives; fighter 2 stands.
+	var evs: Array = []
+	var dodged := false
+	for k in 5 * Rules.TICK_RATE:
+		var inputs := {}
+		var p3 := Vector2((s.fighters[3] as Fighter).pos.x, (s.fighters[3] as Fighter).pos.z)
+		var eta := (p3.distance_to(d.wave_c[0]) - 0.55 - Rules.DRAGON_WAVE_HALF - d.wave_r[0]) / Rules.DRAGON_WAVE_SPEED
+		if not dodged and d.wave_on[0] != 0 and eta <= 0.05:
+			var fr := Kit.frame(-inward, -inward)
+			fr.dodge = true
+			inputs[3] = fr
+			dodged = true
+		s.step(inputs)
+		evs.append_array(s.events)
+		if d.wave_count() == 0:
+			break
+	var hits := Kit.of(evs, "dragon_hit").filter(func(e: Dictionary) -> bool: return e["w"] == "wave")
+	t.check(hits.any(func(e: Dictionary) -> bool: return int(e["id"]) == 2),
+		"it knocks over a fighter standing far across the floor (%.1f m from her tail)" % far_m)
+	t.check(dodged and not hits.any(func(e: Dictionary) -> bool: return int(e["id"]) == 3), "a well-timed Dodge lets it roll past")
+	t.check(d.wave_count() == 0, "it is gone once it has crossed the floor")
+	var sea := s.hazard as CloudSea
+	t.check(not DragonBoss._on_main_floor(s, sea.cloud_center(1)), "a drifting cloud stands above it")
+	var s2 := dragon_sim([Vector3(0, 0, 4)])
+	var d2 := dr(s2)
+	d2.raging = true
+	d2._start_tail(s2)
+	until(s2, "dragon_wave", 4 * Rules.TICK_RATE)
+	t.check(d2.wave_count() == 2, "in her Rage two waves roll, one behind the other")
+	t.done()
+
+
+func test_lock_on_dash_marks_then_dashes_edge_to_edge() -> void:
+	print("dragon: the Streak marks a fighter, shows each lane through it, then dashes edge to edge")
+	var s := dragon_sim([Vector3(3, 0, 2), Vector3(-6, 0, -6)])
+	var d := dr(s)
+	d._start_dash(s)
+	var lock := Kit.of(s.events, "dragon_lock")
+	var mark := d.dash_target
+	var spot: Vector3 = (s.fighters[mark] as Fighter).pos
+	var r := until(s, "dragon_dash_windup", 3 * Rules.TICK_RATE)
+	var waited := (int(r[0]) + 1) * Rules.DT
+	t.check(lock.size() == 1 and int(r[0]) >= 0 and waited >= Rules.DRAGON_LOCK_WARN - 0.05,
+		"she marks a fighter, and its first lane shows %.2f s later" % waited)
+	var off := absf(d.lane_dir.cross(Vector2(spot.x, spot.z) - d.lane_from))
+	t.check(off < 0.2, "the lane runs through her mark (%.2f m off)" % off)
+	t.check(d.lane_from.length() > s.arena_radius and d.lane_to.length() > s.arena_radius,
+		"it runs edge to edge, past the rim at both ends")
+	var r2 := until(s, "dragon_dash", 2 * Rules.TICK_RATE)
+	var w2 := (int(r2[0]) + 1) * Rules.DT
+	t.check(int(r2[0]) >= 0 and w2 >= Rules.DRAGON_DASH_WARN - 0.05, "the dash runs %.2f s after its lane showed" % w2)
+	var r3 := until(s, "dragon_hit", 2 * Rules.TICK_RATE)
+	t.check(int(r3[0]) >= 0 and String(Kit.of(r3[1], "dragon_hit")[0]["w"]) == "dash", "it hits the fighter standing in its lane")
+	var evs: Array = []
+	evs.append_array(lock)
+	var dirs: Array[Vector2] = [d.lane_dir]
+	for k in 20 * Rules.TICK_RATE:
+		s.step({})
+		evs.append_array(s.events)
+		if not Kit.of(s.events, "dragon_dash").is_empty():
+			dirs.append(d.lane_dir)
+		if d.act != DragonBoss.Act.DASH_WINDUP and d.act != DragonBoss.Act.DASH:
+			break
+	var passes := 1 + Kit.of(evs, "dragon_dash").size()
+	t.check(passes == Rules.DRAGON_DASH_PASSES, "%d passes" % passes)
+	var least := PI
+	for k in range(1, dirs.size()):
+		var turn := absf(dirs[k].angle_to(dirs[k - 1]))
+		least = minf(least, minf(turn, PI - turn))  # between the lines, whichever way run
+	t.check(dirs.size() == passes and least >= minf(Rules.DRAGON_DASH_TURN_MIN, PI - Rules.DRAGON_DASH_TURN_MAX) - 0.01,
+		"each pass crosses at a new angle, never back along the last line (the least turn %.0f degrees)" % rad_to_deg(least))
+	var s2 := dragon_sim([Vector3(3, 0, 2), Vector3(-6, 0, -6)])
+	var d2 := dr(s2)
+	d2.raging = true
+	d2._start_dash(s2)
+	var n := 0
+	for k in 25 * Rules.TICK_RATE:
+		s2.step({})
+		n += Kit.of(s2.events, "dragon_dash").size()
+		if d2.act == DragonBoss.Act.LIFT:
+			break
+	t.check(n == Rules.DRAGON_RAGE_DASH_PASSES, "in her Rage, %d passes" % n)
+	t.done()
+
+
+func test_her_moves_rarely_repeat() -> void:
+	print("dragon: her moves are mixed, the same move rarely twice in a row")
+	var s := dragon_sim([Vector3(0, 0, 4), Vector3(4, 0, 0)])
+	var d := dr(s)
+	s.step({})
+	d.moves = 1
+	var seen := {}
+	var repeats := 0
+	var prev := -1
+	for k in 300:
+		d._next_move(s)
+		seen[d.last_move] = true
+		if d.last_move == prev:
+			repeats += 1
+		prev = d.last_move
+	t.check(seen.has(DragonBoss.Move.TAIL) and seen.has(DragonBoss.Move.DASH), "she sweeps her tail and dashes")
+	t.check(repeats < 300 / 5, "the same move twice running %d times in 300" % repeats)
+	t.done()
+
+
+func test_her_health_follows_the_team_still_fighting() -> void:
+	print("dragon: a fighter out for good takes its share of her health off, the same share left")
+	var s := dragon_sim([Vector3(0, 0, 4), Vector3(4, 0, 0)])
+	var d := dr(s)
+	var two := Rules.DRAGON_HEALTH + Rules.DRAGON_HEALTH_PER_FIGHTER * 2.0
+	t.check(is_equal_approx(d.max_health, two), "her health is for two fighters")
+	d.health = d.max_health * 0.5
+	s.step({})
+	s.eliminate(2)
+	s.step({})
+	var one := Rules.DRAGON_HEALTH + Rules.DRAGON_HEALTH_PER_FIGHTER
+	t.check(is_equal_approx(d.max_health, one) and absf(d.health / d.max_health - 0.5) < 0.01,
+		"now for one: %.0f of %.0f" % [d.health, d.max_health])
 	t.done()

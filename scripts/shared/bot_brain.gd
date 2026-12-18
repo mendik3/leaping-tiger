@@ -1093,9 +1093,9 @@ func _ai_dodge_shots(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFram
 # --- Lady Lung, the Pearl Dragon ----------------------------------------------------------
 
 ## Against the Pearl Dragon (DragonBoss), as its spec's "Bots" says: the bot
-## nearest the Pearl golfs it toward an edge (a Swing charged for the roll it
-## wants, stopping DRAGON_BOT_EDGE_IN inside the rim); the others wait near
-## where it would crash, clear of its lane. When it crashes they run along its
+## nearest the Pearl golfs it into the Pearl hole nearest it (a Swing charged
+## for the roll it wants); the others wait near where she would crash, clear
+## of her lane. When it crashes they run along its
 ## body and strike its head, and step off as soon as its lift-off shows. While
 ## it holds the Pearl they go for its claw; they Parry (or Dodge) its bolts,
 ## get out of its lanes, tail arcs and fire, and off a cloud it means to puff.
@@ -1126,15 +1126,19 @@ func _dragon_fight(me: Fighter, sim: RoundSim, d: DragonBoss, f: InputFrame) -> 
 		var busy := d.act == DragonBoss.Act.DIVE_WINDUP or d.act == DragonBoss.Act.DIVE
 		var aimed := d.armed and d.pearl_resting()
 		if _dragon_golfer(sim, d) == me.id and not busy and not aimed and ball.length() < rim - 0.5:
-			golf = _dragon_golf(me, d, ball, rim, p, f)
+			golf = _dragon_golf(me, d, ball, p, f)
 			if golf:
 				spot = Vector2.INF
 		else:
-			var aim := _dragon_golf_target(ball, rim, _dragon_roll(_dragon_least_charge(me), me))
+			var aim := d.hole_at(d.nearest_hole(ball))
 			if me.state == Fighter.State.CHARGING:
 				f.aim = -p.normalized()  # a swing that meets the Pearl sends it inward
 			var side := 1.0 if slot % 2 == 0 else -1.0
 			spot = aim.normalized().rotated(side * (0.35 + 0.1 * float(slot))) * maxf(2.0, rim - 5.0)
+	elif not d.held and d.sunk >= 1:
+		# Sunk: wait beside the hole, clear of her lane out through it.
+		var side := 1.0 if slot % 2 == 0 else -1.0
+		spot = d.hole_at(d.sunk).normalized().rotated(side * (0.35 + 0.1 * float(slot))) * maxf(2.0, rim - 5.0)
 	var hunt := -1
 	if not golf and _dragon_golfer(sim, d) != me.id and (not d.held or slot >= Rules.DRAGON_BOT_CLAW_STRIKERS):
 		hunt = _dragon_imp_hunt(sim, d, p, slot)
@@ -1212,37 +1216,17 @@ static func _dragon_golfer(sim: RoundSim, d: DragonBoss) -> int:
 	return best
 
 
-## Where to golf the Pearl from `ball`: DRAGON_BOT_EDGE_IN inside the rim,
-## straight out if that is a roll's length away, else along the rim.
-static func _dragon_golf_target(ball: Vector2, rim: float, least: float) -> Vector2:
-	var want := rim - Rules.DRAGON_BOT_EDGE_IN
-	var out := ball.normalized() if ball.length() > 0.5 else Vector2.UP
-	if want - ball.length() >= least:
-		return out * want
-	# A chord to a spot on that circle a roll and a bit away.
-	var reach := least + 1.0
-	var b := ball.length()
-	var x := (b * b + want * want - reach * reach) / (2.0 * maxf(b, 0.01))
-	var y := sqrt(maxf(0.0, want * want - x * x))
-	return out * x + Vector2(-out.y, out.x) * y
-
-
-## How far (m) a Pearl struck by me with a Swing of this charge rolls (no lob).
-static func _dragon_roll(c: float, me: Fighter) -> float:
-	var v := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, c) * sqrt(me.stat("power"))
-	return v * v / (2.0 * Rules.DRAGON_PEARL_FRICTION)
-
-
 ## The least charge a held Swing (not a Combo's tap) of mine has.
 static func _dragon_least_charge(me: Fighter) -> float:
 	return maxf(Rules.SWING_MIN_CHARGE, (Rules.COMBO_TAP_TIME + 0.05 + Rules.DT) / me.stat("charge_time"))
 
 
-## Walks round behind the Pearl and swings it toward the edge, charged for
-## the distance. Returns whether it is golfing (not just walking up).
-func _dragon_golf(me: Fighter, d: DragonBoss, ball: Vector2, rim: float, p: Vector2, f: InputFrame) -> bool:
+## Walks round behind the Pearl and swings it into the nearest Pearl hole,
+## charged for the distance. Returns whether it is golfing (not just walking
+## up).
+func _dragon_golf(me: Fighter, d: DragonBoss, ball: Vector2, p: Vector2, f: InputFrame) -> bool:
 	var least := _dragon_least_charge(me)
-	var target := _dragon_golf_target(ball, rim, _dragon_roll(least, me))
+	var target := d.hole_at(d.nearest_hole(ball))
 	var u := (target - ball).normalized() if target.distance_to(ball) > 0.1 else ball.normalized()
 	var spot := ball - u * (me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.DRAGON_BOT_GOLF_GAP)
 	var to := spot - p
@@ -1331,6 +1315,10 @@ func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r
 					and (p - d.head).dot(d.lane_dir) > 0.0:
 				f.dodge = true
 			return
+	if (d.act == DragonBoss.Act.DASH_WINDUP or d.act == DragonBoss.Act.DASH) and _dragon_dash_clear(me, d, p, r, rim, f):
+		return
+	if d.wave_count() > 0 and _dragon_wave(me, sim, d, p, r, f):
+		return
 	if d.act == DragonBoss.Act.TAIL_WINDUP or d.act == DragonBoss.Act.TAIL:
 		var from_c := p - d.tail_c
 		if from_c.length() < Rules.DRAGON_TAIL_REACH + r + 0.8:
@@ -1356,6 +1344,48 @@ func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r
 	_dragon_bolts(me, d, p, r, f)
 	if not golf and p.length() > rim - EDGE_MARGIN * 1.5 and f.move.dot(p) > 0.0:
 		f.move = (f.move - p.normalized()).normalized()
+
+
+## Out of a Streak's lane (sideways, away from the rim), and a Dodge
+## as her head comes if still in it. True while it is busy with the lane.
+func _dragon_dash_clear(me: Fighter, d: DragonBoss, p: Vector2, r: float, rim: float, f: InputFrame) -> bool:
+	var q := Geometry2D.get_closest_point_to_segment(p, d.lane_from, d.lane_to)
+	var off := p - q
+	if off.length() >= d.lane_half + r + Rules.DRAGON_BOT_LANE_CLEAR:
+		return false
+	var aside := off.normalized() if off.length() > 0.05 else Vector2(-d.lane_dir.y, d.lane_dir.x)
+	if (p + aside * 2.0).length() > rim - 1.0:
+		aside = -aside
+	f.move = aside
+	f.swing = false
+	if d.act == DragonBoss.Act.DASH and me.dodge_cooldown <= 0.0 and off.length() < d.lane_half + r:
+		var ahead := (p - d.head).dot(d.lane_dir)
+		if ahead > -r and (ahead - d.lane_half - r) / Rules.DRAGON_DASH_SPEED <= Rules.DRAGON_BOT_DASH_DODGE_AT:
+			f.dodge = true
+	return true
+
+
+## A Cloud wave rolling at it on the main floor: a Dodge into its front just
+## before it arrives, so the Dodge carries it through. True when it Dodges.
+func _dragon_wave(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r: float, f: InputFrame) -> bool:
+	if me.dodge_cooldown > 0.0:
+		return false
+	var sea := sim.hazard as CloudSea
+	if sea != null and sea.cloud_under(p) != 0:
+		return false
+	for i in Rules.DRAGON_WAVE_MAX:
+		if d.wave_on[i] == 0 or (d.wave_struck[i] as Dictionary).has(me.id):
+			continue
+		var to := p - d.wave_c[i]
+		if absf(d.wave_dir[i].angle_to(to)) > Rules.DRAGON_WAVE_HALF_ARC:
+			continue
+		var eta := (to.length() - r - Rules.DRAGON_WAVE_HALF - d.wave_r[i]) / Rules.DRAGON_WAVE_SPEED
+		if eta >= 0.0 and eta <= Rules.DRAGON_BOT_WAVE_DODGE_AT:
+			f.move = -to.normalized() if to.length() > 0.05 else -d.wave_dir[i]
+			f.swing = false
+			f.dodge = true
+			return true
+	return false
 
 
 func _dragon_bolts(me: Fighter, d: DragonBoss, p: Vector2, r: float, f: InputFrame) -> void:

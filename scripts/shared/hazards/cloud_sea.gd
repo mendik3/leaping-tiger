@@ -136,15 +136,17 @@ func puff_cloud(i: int, direction: Vector2) -> void:
 # --- The floor test (shared, deterministic) -------------------------------------
 
 ## Floor is the main floor (its rim at floor_radius(), the Crumbling rim), every
-## drifting cloud and the dragon's body while it lies as a bridge. A disc of
-## `margin` must fit inside one of them.
+## drifting cloud and the dragon's body while it lies as a bridge (with
+## Rules.DRAGON_BRIDGE_GRIP past its sides, where DragonBoss.push_out holds a
+## fighter back onto it: no one falls off her). A disc of `margin` must fit
+## inside one of them.
 func on_floor(pos: Vector2, arena_radius: float, margin := 0.0) -> bool:
 	if pos.length() + margin <= floor_radius(pos.normalized(), arena_radius):
 		return true
 	for i in range(1, drifting_cloud_count() + 1):
 		if pos.distance_to(cloud_center(i)) + margin <= cloud_radius(i):
 			return true
-	return has_bridge() and _bridge_distance(pos) + margin <= bridge_width * 0.5
+	return has_bridge() and _bridge_distance(pos) + margin <= bridge_width * 0.5 + Rules.DRAGON_BRIDGE_GRIP
 
 
 ## Back toward the middle of whichever piece this spot is deepest in.
@@ -197,11 +199,18 @@ func _bridge_distance(pos: Vector2) -> float:
 	return pos.distance_to(bridge_nearest(pos))
 
 
+## Whether this spot (x, z) is on the dragon's body lying as a bridge: one
+## standing there rides the bridge, never a drifting cloud beneath it.
+func on_bridge(pos: Vector2) -> bool:
+	return has_bridge() and _bridge_distance(pos) <= bridge_width * 0.5
+
+
 # --- Rules (every peer) -------------------------------------------------------
 
 ## Moves the drifting clouds to the fight time now and carries their riders:
 ## every fighter on its feet (or sliding) on a drifting cloud, not on the main
-## floor, moves with it, and so does whatever the Boss has lying there
+## floor nor on the dragon's body lying across it (DragonBoss carries those),
+## moves with it, and so does whatever the Boss has lying there
 ## (Boss.riders(): its Pearl, a ball, unless something holds it). Riding is
 ## done here, not through drift(), so it carries a fighter in every state
 ## (mid-Swing, Dodge or slide too) and never twice.
@@ -218,8 +227,9 @@ func round_step(sim: RoundSim) -> void:
 		if not f.is_in() or f.state == Fighter.State.LEDGE or absf(f.pos.y) > Rules.CLOUD_SEA_RIDE_Y \
 				or (f is GongBall and (f as GongBall).pinned):
 			continue
-		var k := _under(Vector2(f.pos.x, f.pos.z), floor_r)
-		if k >= 1:
+		var at := Vector2(f.pos.x, f.pos.z)
+		var k := _under(at, floor_r)
+		if k >= 1 and not on_bridge(at):  # on her body it rides the bridge alone
 			riders.append(f)
 			rides.append(k)
 	var before: Array[Vector2] = []
