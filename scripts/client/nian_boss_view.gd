@@ -155,9 +155,21 @@ const CABLE_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 uniform vec4 col : source_color = vec4(0.24, 1.0, 0.55, 1.0);
+// Its wear (0 whole .. 1 nearly cut): twisted strands showing, nicks of broken
+// strand along it, flickering at nick_rate a second; flash: white when struck.
+uniform float wear = 0.0;
+uniform float flash = 0.0;
+uniform float seed = 0.0;
+uniform float nick_rate = 7.0;
+float h1(float x) {
+	return fract(sin(x * 91.7 + seed * 13.1) * 43758.5453);
+}
 void fragment() {
-	ALBEDO = col.rgb;
-	ALPHA = col.a * smoothstep(0.0, 0.75, UV.y);
+	float strand = 0.7 + 0.3 * sin(UV.x * 6.2832 * 3.0 + UV.y * 260.0);
+	float cell = floor(UV.y * 140.0);
+	float nick = step(1.0 - wear * 0.5, h1(cell + floor(TIME * nick_rate) * 3.7));
+	ALBEDO = mix(col.rgb * mix(1.0, strand, wear), vec3(1.0), clamp(flash, 0.0, 1.0));
+	ALPHA = col.a * smoothstep(0.0, 0.75, UV.y) * (1.0 - nick * 0.85 * (1.0 - flash));
 }
 """
 ## The green eye: where it opens (above the paper screen) and its size.
@@ -632,7 +644,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		_limp[k] = move_toward(_limp[k], 1.0 if gone or (act == NianBoss.Act.DEFEATED and not _glb) else 0.0, delta * 3.0)
 		if gone and _cut[k] == 0:
 			_drop_cable(k)
-		elif not gone and _cut[k] == 1 and act != NianBoss.Act.DEFEATED:
+		elif not gone and _cut[k] == 1 and act != NianBoss.Act.DEFEATED and not _cut_is_fresh(k):
 			_cut[k] = 0  # a predicted cut was rolled back: the cable is whole again
 	var raging := bool(s[12])
 	var pose_len := Rules.NIAN_RAGE_POSE_TIME if raging else Rules.NIAN_POSE_TIME
@@ -646,9 +658,12 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	else:
 		_pose_nian(act, act_time, int(s[10]), int(s[11]), act_len)
 	_apply_limp()
+	_react(s, act, delta)
 	_move_puppet(act, act_time, act_len, near, raw, delta)
 	_update_cables(s, act, near, delta)
 	_update_falling(delta)
+	_wear_cables(s, act, delta)
+	_update_snap_fx(delta)
 	_ground_mat.set_shader_parameter("floor_r", floor_radius)
 	_ground.clear_surfaces()
 	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1064,7 +1079,7 @@ func _drop_cable(k: int) -> void:
 	if _attach[k] == null or not _attach[k].is_inside_tree():
 		return
 	var from := _attach[k].global_position
-	for piece in 2:
+	for piece in (1 if _whip_owned(k) else 2):  # a cut's own whip (_cut_juice) replaces the upper piece
 		var n := MeshInstance3D.new()
 		n.mesh = _cables[k].mesh
 		n.material_override = _cable_mat
@@ -1871,16 +1886,19 @@ func on_event(ev: Dictionary) -> void:
 			_cue("nian_dance", "swing_charge", -4.0, 1.6)
 		"nian_hit":
 			_play("hit_full", 0.0, 0.8)
+			_hit_by_nian[int(ev.get("id", -1))] = _time
 			_shake = maxf(_shake, 0.22)
 		"nian_string_hit":
 			_play("hit_2", -6.0, 1.5)
+			_string_struck(int(ev.get("k", -1)))
 		"nian_string_cut":
 			var k := int(ev.get("k", -1))
+			_cut_juice(k)
 			if k >= 0 and k < _cut.size() and _cut[k] == 0:
 				_drop_cable(k)
 			_cue("nian_string_cut", "smash_whistle", -2.0, 1.4)
-			_shake = maxf(_shake, 0.3)
-			_flash = 1.0
+			_shake = maxf(_shake, CUT_SHAKE)
+			_flash = GameSettings.current().flash_scale()
 		"nian_flinch":
 			_rattle = 0.6
 			_cue("nian_flinch", "tile_smash", -2.0, 1.3)
@@ -1901,6 +1919,10 @@ func on_event(ev: Dictionary) -> void:
 			_shake = maxf(_shake, 0.5)
 			_puff(at, 24, 4.0)
 			_splinters(at + Vector3(0, 1.0, 0), 12)
+		"ringout":
+			_maybe_bow(int(ev.get("id", -1)))
+		"firecracker_hit":
+			_firecracker_lit(Vector2(float(ev.get("x", 0.0)), float(ev.get("z", 0.0))))
 		"nian_eye":
 			if not _eye_on:
 				_open_eye()
@@ -1999,3 +2021,577 @@ func _rglyph(pose: String, c: Vector2, g: float, col: Color) -> void:
 		for j in 3:
 			var a := TAU * float(j) / 3.0
 			_rtri(c, c + Vector2.from_angle(a) * g, c + Vector2.from_angle(a + 0.7) * g * 0.6, col)
+
+
+# --- Juice: string cuts, string wear, its reactions --------------------------------------
+# Kept to their own functions (and the state below) so they merge apart from the
+# rest: a cut string snaps (a hit-stop, the cable whipping up into the sky, sparks
+# and rivets off the joint, a camera jolt); each cable shows its own string's wear
+# (glowing less steadily, nicked and frayed, flashing when struck); and overlays on
+# the model, only while it is idle or stepping so they never hide a coming
+# attack's pose: it cowers behind a foreleg from a lit bundle flying near, and
+# bows, mocking, after knocking a fighter off.
+
+## A cut: the client's hit-stop (s, its setting applies) and camera jolt (its
+## shake setting applies).
+const CUT_HITSTOP := 0.09
+const CUT_SHAKE := 0.5
+## The cut cable's whip: segments, how long it lasts (s), how hard its free end
+## is flung out sideways (m) and how much it writhes (m).
+const WHIP_SEGS := 16
+const WHIP_TIME := 1.15
+const WHIP_FLING := 3.2
+const WHIP_WAVE := 1.5
+const WHIP_RECOIL := 3.0
+const SPARK_COL := Color(1.0, 0.93, 0.6)
+const SPARKS := 18
+const RIVETS := 6
+## A worn string's fray: how far up the cable from its eyelet (m), and its strands.
+const FRAY_UP := 1.3
+const FRAY_STRANDS := 7
+## Cowering: a lit bundle this near its middle (m, where it will be FEAR_LEAD s on).
+const COWER_NEAR := 7.5
+const FEAR_LEAD := 0.25
+## Bowing: after a Ring-out of a fighter it hit within BOW_WINDOW s, as soon as it
+## is idle (waiting at most BOW_WAIT s); the bow lasts BOW_LEN s.
+const BOW_WINDOW := 6.0
+const BOW_WAIT := 4.0
+const BOW_LEN := 1.5
+## The bow's beats, jerked into one after another (time s; body: pitch, yaw, roll
+## added in degrees, then a drop in m; the rest: each node's pose in degrees, "lead"
+## the flourishing foreleg, "lead_shin" its knee, "other" the other foreleg; a lead
+## pose's roll is outward-positive).
+const BOW_KEYS := [
+	[0.00, {"body": [6.0, 0.0, 0.0, 0.0], "head": Vector3(18, 0, -8), "lead": Vector3(30, 0, 45), "lead_shin": Vector3(-20, 0, 0)}],
+	[0.24, {"body": [-10.0, 0.0, 0.0, 0.08], "head": Vector3(-15, 0, 0), "lead": Vector3(80, 0, 15), "lead_shin": Vector3(-30, 0, 0)}],
+	[0.40, {"body": [-20.0, 0.0, 0.0, 0.16], "head": Vector3(-35, 0, 0), "lead": Vector3(55, 0, -35), "lead_shin": Vector3(-65, 0, 0)}],
+	[0.56, {"body": [-28.0, 0.0, 0.0, 0.25], "head": Vector3(-50, 0, 10), "lead": Vector3(45, 0, -45), "lead_shin": Vector3(-85, 0, 0)}],
+	[0.95, {"body": [-27.0, 0.0, 0.0, 0.25], "head": Vector3(-44, 0, -16), "lead": Vector3(45, 0, -45), "lead_shin": Vector3(-85, 0, 0)}],
+	[1.15, {"body": [4.0, 0.0, 0.0, 0.0], "head": Vector3(12, 0, 0), "lead": Vector3(10, 0, 10), "lead_shin": Vector3(-10, 0, 0)}],
+]
+
+var _hitstop_req := 0.0
+var _juiced := PackedFloat32Array()   ## _time each string's cut was juiced (-1: never)
+var _whips: Array[Dictionary] = []    ## {"segs", "mat", "from", "side", "age"}
+var _bits: Array[Dictionary] = []     ## sparks, rivets and pops: {"node", "vel", "age", "life", "kind", "spin"}
+var _spark_mat: StandardMaterial3D
+var _zap_mat: StandardMaterial3D      ## the AI's green sparks, among the gold ones
+var _rivet_mat: StandardMaterial3D
+var _pop_mat: StandardMaterial3D
+var _fray_mat: StandardMaterial3D
+var _struck := PackedFloat32Array()   ## each string's strike flash (1 .. 0)
+var _twang := PackedFloat32Array()    ## each string's twang as it is struck (1 .. 0)
+var _frays: Array[Node3D] = []
+var _rx := {}                         ## the nodes the overlays pose, by name
+var _calm := 0.0                      ## 1 while it is idle or stepping (eased)
+var _fear := 0.0
+var _fear_side := 1.0                 ## the scare is on its right (+1) or left (-1)
+var _scare_t := 0.0                   ## a bundle just lit near it: scared this long at least
+var _scare_at := Vector2.ZERO
+var _centre_seen := Vector2.ZERO
+var _hit_by_nian := {}                ## fighter id: _time it last hit them
+var _fc_track := {}                   ## bundle id: [last x, z seen, _time then, velocity (Vector2)] (the snapshots carry no velocity)
+var _bow_pending := -1.0
+var _bow_t := -1.0
+
+
+func _juice_init() -> void:
+	if _struck.size() == NianBoss.STRINGS:
+		return
+	for k in NianBoss.STRINGS:
+		_juiced.append(-1.0)
+		_struck.append(0.0)
+		_twang.append(0.0)
+	_spark_mat = StandardMaterial3D.new()
+	_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_spark_mat.albedo_color = SPARK_COL
+	_zap_mat = _spark_mat.duplicate() as StandardMaterial3D
+	_zap_mat.albedo_color = CABLE_TAUT
+	_rivet_mat = ModelKit.metal(GOLD)
+	_rivet_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_pop_mat = StandardMaterial3D.new()
+	_pop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_pop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_pop_mat.albedo_color = Color(0.9, 1.0, 0.92, 0.9)
+	_fray_mat = StandardMaterial3D.new()
+	_fray_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_fray_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_fray_mat.albedo_color = Color(CABLE_COL, 0.9)
+	var strand := ModelKit.cyl(0.0, 0.035, 0.8)
+	for k in NianBoss.STRINGS:
+		var f := Node3D.new()
+		f.top_level = true
+		f.visible = false
+		add_child(f)
+		for i in FRAY_STRANDS:
+			var pivot := Node3D.new()
+			f.add_child(pivot)
+			var a := TAU * (float(i) + 0.3 * float(k)) / FRAY_STRANDS
+			pivot.rotation = Vector3(0.0, a, 0.55 + 0.5 * fposmod(float(i) * 0.618 + float(k) * 0.3, 1.0))
+			var m := MeshInstance3D.new()
+			m.mesh = strand
+			m.material_override = _fray_mat
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.position = Vector3(0.0, 0.4, 0.0)
+			pivot.add_child(m)
+		_frays.append(f)
+
+
+## The client's hit-stop asked for since the last call (s).
+func take_hitstop() -> float:
+	var h := _hitstop_req
+	_hitstop_req = 0.0
+	return h
+
+
+## This string's cut was juiced a moment ago (its cable stays cut while the
+## snapshots, drawn a little behind, catch up).
+func _cut_is_fresh(k: int) -> bool:
+	return k >= 0 and k < _juiced.size() and _juiced[k] >= 0.0 and _time - _juiced[k] < 1.0
+
+
+## Its cut's whip stands in for _drop_cable's upper piece.
+func _whip_owned(k: int) -> bool:
+	return _cut_is_fresh(k)
+
+
+## String k is cut: the hit-stop, its cable whipping away into the sky, and
+## sparks and rivets off the joint.
+func _cut_juice(k: int) -> void:
+	_juice_init()
+	if k < 0 or k >= NianBoss.STRINGS or k >= _cut.size() or _cut[k] == 1 or _cut_is_fresh(k):
+		return
+	if _attach.size() <= k or _attach[k] == null or not _attach[k].is_inside_tree():
+		return
+	_juiced[k] = _time
+	_hitstop_req = maxf(_hitstop_req, CUT_HITSTOP)
+	var joint := _attach[k].global_position
+	_start_whip(joint)
+	_joint_burst(joint)
+	_puff(joint, 6, 2.5)
+
+
+func _start_whip(joint: Vector3) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1, 1, 1, 1)
+	var mesh := ModelKit.cyl(CABLE_RADIUS * 1.25, CABLE_RADIUS * 1.25, 1.0)
+	var segs: Array[MeshInstance3D] = []
+	for i in WHIP_SEGS:
+		var n := MeshInstance3D.new()
+		n.mesh = mesh
+		n.material_override = mat
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.top_level = true
+		add_child(n)
+		segs.append(n)
+	# Flung out away from its middle, with a little chance in it.
+	var out := joint - global_position
+	out.y = 0.0
+	var side := Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0))
+	if out.length() > 0.2:
+		side = out.normalized() + side * 0.5
+	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+	_whips.append({"segs": segs, "mat": mat, "from": joint, "side": side, "age": 0.0})
+	_update_whip(_whips.back() as Dictionary, 0.0)
+
+
+## A whip's cable this frame: held taut and white through the hit-stop, then its
+## free end snaps up toward the sky, flung out sideways and back, writhing.
+func _update_whip(w: Dictionary, delta: float) -> bool:
+	w["age"] = float(w["age"]) + delta
+	var age := float(w["age"])
+	var segs: Array = w["segs"]
+	var mat: StandardMaterial3D = w["mat"]
+	if age > WHIP_TIME + CUT_HITSTOP:
+		for n: MeshInstance3D in segs:
+			n.queue_free()
+		return false
+	var from: Vector3 = w["from"]
+	var side: Vector3 = w["side"]
+	var perp := side.cross(Vector3.UP)
+	var t := age - CUT_HITSTOP
+	var top := from + Vector3(0.0, SKY_Y, 0.0)
+	var end := from + Vector3(0.0, 0.45, 0.0)
+	var amp := 0.0
+	var tremble := Vector3.ZERO
+	if t < 0.0:
+		tremble = perp * 0.05 * sin(age * 90.0)
+	else:
+		# A recoil of a few metres at once, lashing about by the puppet, then yanked away up into the sky.
+		var rise := WHIP_RECOIL * (1.0 - exp(-t / 0.05)) + (SKY_Y * 0.85 - WHIP_RECOIL) * pow(smoothstep(0.25, WHIP_TIME, t), 1.6)
+		var fling := WHIP_FLING * sin(clampf(t / 0.6, 0.0, 1.0) * PI) * exp(-t * 0.6)
+		end += Vector3(0.0, rise, 0.0) + side * fling
+		amp = WHIP_WAVE * exp(-t * 1.6) * minf(1.0, t / 0.05)
+	var prev := end + tremble
+	for i in WHIP_SEGS:
+		var u := float(i + 1) / WHIP_SEGS
+		var p := end.lerp(top, u)
+		var free := pow(1.0 - u, 1.4)
+		var ph := u * 15.0 - maxf(t, 0.0) * 28.0
+		p += (side * sin(ph) + perp * 0.6 * cos(ph * 0.8 + 1.0)) * amp * free + tremble * (1.0 - u)
+		_place_cable(segs[i] as MeshInstance3D, prev, p)
+		(segs[i] as MeshInstance3D).visible = u < 0.85 or t < 0.0  # fading into the sky as the cable does
+		prev = p
+	var hot := 1.0 if t < 0.0 else clampf(1.0 - t / 0.25, 0.0, 1.0)
+	hot *= GameSettings.current().flash_scale()
+	var col := CABLE_COL.lerp(Color(1, 1, 1), hot)
+	col.a = clampf(1.0 - (t - 0.55) / (WHIP_TIME - 0.55), 0.0, 1.0)
+	mat.albedo_color = col
+	return true
+
+
+## Sparks, rivets popping out and a flash off a joint as its string is cut;
+## they hang there through the hit-stop, then fly.
+func _joint_burst(joint: Vector3) -> void:
+	var density := clampf(GameSettings.particle_density(), 0.3, 1.0)
+	var spark := ModelKit.box(Vector3(0.09, 0.09, 0.55))
+	for i in int(SPARKS * density):
+		var d := Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(0.2, 1.3), _rng.randf_range(-1.0, 1.0)).normalized()
+		_add_bit(spark, _spark_mat if i % 3 != 0 else _zap_mat, joint, d * _rng.randf_range(5.0, 11.0),
+			_rng.randf_range(0.28, 0.5), "spark")
+	var rivet := ModelKit.cyl(0.17, 0.17, 0.12)
+	for i in RIVETS:
+		var d := Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(2.0, 4.5)
+		_add_bit(rivet, _rivet_mat, joint, Vector3(d.x, _rng.randf_range(5.0, 8.0), d.y), _rng.randf_range(1.2, 1.6), "rivet")
+	var pop := _add_bit(ModelKit.sphere(0.5), _pop_mat, joint, Vector3.ZERO, 0.16, "pop")
+	pop["node"].scale = Vector3.ONE * 0.4
+
+
+## A few sparks off a struck string's frayed spot.
+func _string_sparks(at: Vector3, count: int) -> void:
+	var spark := ModelKit.box(Vector3(0.04, 0.04, 0.28))
+	for i in count:
+		var d := Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-0.3, 1.0), _rng.randf_range(-1.0, 1.0)).normalized()
+		var b := _add_bit(spark, _spark_mat, at, d * _rng.randf_range(3.0, 6.0), _rng.randf_range(0.2, 0.35), "spark")
+		b["age"] = 0.0  # no hit-stop to hang through
+
+
+func _add_bit(mesh: Mesh, mat: Material, at: Vector3, vel: Vector3, life: float, kind: String) -> Dictionary:
+	var n := MeshInstance3D.new()
+	n.mesh = mesh
+	n.material_override = mat if kind != "pop" else (mat.duplicate() as Material)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.top_level = true
+	add_child(n)
+	n.position = at
+	n.rotation = Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0.0)
+	var b := {"node": n, "vel": vel, "age": -CUT_HITSTOP, "life": life, "kind": kind,
+		"spin": Vector3(_rng.randf_range(-14.0, 14.0), _rng.randf_range(-14.0, 14.0), 0.0)}
+	_bits.append(b)
+	return b
+
+
+func _update_snap_fx(delta: float) -> void:
+	for i in range(_whips.size() - 1, -1, -1):
+		if not _update_whip(_whips[i], delta):
+			_whips.remove_at(i)
+	for i in range(_bits.size() - 1, -1, -1):
+		var b: Dictionary = _bits[i]
+		var n: MeshInstance3D = b["node"]
+		b["age"] = float(b["age"]) + delta
+		var age := float(b["age"])
+		var k := age / float(b["life"])
+		if k >= 1.0:
+			n.queue_free()
+			_bits.remove_at(i)
+			continue
+		if age < 0.0:
+			continue  # held through the hit-stop
+		var v: Vector3 = b["vel"]
+		match String(b["kind"]):
+			"spark":
+				v.y -= 16.0 * delta
+				n.position += v * delta
+				if v.length() > 0.1:
+					n.basis = Basis.looking_at(v.normalized(), Vector3.UP if absf(v.normalized().y) < 0.95 else Vector3.RIGHT) \
+						* Basis.from_scale(Vector3(1.0, 1.0, 0.6 + v.length() * 0.12))
+				n.transparency = k * k
+			"rivet":
+				v.y -= 20.0 * delta
+				var p := n.position + v * delta
+				var ground := 0.06
+				if p.y < ground and v.y < 0.0:
+					p.y = ground
+					v = Vector3(v.x * 0.55, -v.y * 0.4, v.z * 0.55)
+					b["spin"] = (b["spin"] as Vector3) * 0.5
+				n.position = p
+				var spin: Vector3 = b["spin"]
+				n.rotate_x(spin.x * delta)
+				n.rotate_y(spin.y * delta)
+				n.transparency = clampf((k - 0.75) / 0.25, 0.0, 1.0)
+			"pop":
+				n.scale = Vector3.ONE * lerpf(0.4, 2.6, sqrt(k))
+				var m := n.material_override as StandardMaterial3D
+				m.albedo_color.a = 0.85 * (1.0 - k) * GameSettings.current().flash_scale()
+		b["vel"] = v
+
+
+## A string struck (not cut): its cable flashes and twangs, sparks fly off its fray.
+func _string_struck(k: int) -> void:
+	_juice_init()
+	if k < 0 or k >= NianBoss.STRINGS:
+		return
+	_struck[k] = 1.0
+	_twang[k] = 1.0
+	if k < _frays.size() and _cables[k].visible:
+		_string_sparks(_frays[k].global_position, 5)
+
+
+## Each cable shows its own string's health: it thins, its strands show, it
+## glows less steadily, flickers and is nicked as it wears, frays at its eyelet,
+## and flashes and twangs when struck. A cable drawn taut for a Telegraph holds
+## steady.
+func _wear_cables(s: Array, act: int, delta: float) -> void:
+	_juice_init()
+	var hp: PackedFloat32Array = s[13]
+	var fs := GameSettings.current().flash_scale()
+	var reduced := fs < 0.99
+	for k in NianBoss.STRINGS:
+		_struck[k] = maxf(0.0, _struck[k] - delta * 5.0)
+		_twang[k] = maxf(0.0, _twang[k] - delta * 2.2)
+		var c := _cables[k]
+		var fray := _frays[k]
+		if not c.visible:
+			fray.visible = false
+			continue
+		var wear := clampf(1.0 - (hp[k] if k < hp.size() else 1.0), 0.0, 1.0)
+		var steady := 1.0 - smoothstep(0.1, 0.6, _tension[k])  # a Telegraph's taut string holds steady
+		# Glowing less steadily: a slow waver, then dropouts as it wears thin.
+		var waver := 0.5 + 0.3 * sin(_time * (8.0 + float(k)) + float(k) * 2.0) + 0.2 * sin(_time * 23.0 + float(k) * 5.0)
+		var dim := wear * (0.15 + 0.35 * waver)
+		if not reduced and wear > 0.4:
+			var beat := floorf(_time * 9.0 + float(k) * 13.0)
+			if fposmod(sin(beat * 12.9898 + float(k)) * 43758.5453, 1.0) < (wear - 0.4) * 0.6:
+				dim = 0.7
+		dim *= steady
+		var m := _cable_mats[k]
+		var col: Color = m.get_shader_parameter("col")
+		col = col.lerp(Color(0.1, 0.45, 0.25), dim * 0.5)
+		col.a = 1.0 - dim * 0.7
+		m.set_shader_parameter("col", col)
+		m.set_shader_parameter("wear", wear * lerpf(0.4, 1.0, steady))
+		m.set_shader_parameter("flash", _struck[k] * fs)
+		m.set_shader_parameter("seed", float(k))
+		m.set_shader_parameter("nick_rate", 0.0 if reduced else 7.0)
+		# Thinner as it wears, and twanging when struck (swung about its eyelet).
+		var bottom := _attach[k].global_position
+		var th := 1.0 - 0.35 * wear
+		c.basis = c.basis * Basis.from_scale(Vector3(th, 1.0, th))
+		if _twang[k] > 0.0:
+			var axis := Vector3(cos(float(k) * 1.3), 0.0, sin(float(k) * 1.3))
+			var r := Basis(axis, 0.07 * _twang[k] * _twang[k] * sin(_time * 48.0))
+			c.position = bottom + r * (c.position - bottom)
+			c.basis = r * c.basis
+		# The fray: strands splaying out a little above the eyelet, more as it wears.
+		var grow := smoothstep(0.1, 0.85, wear)
+		fray.visible = grow > 0.01
+		if fray.visible:
+			var up := c.basis.y.normalized()
+			fray.position = bottom + up * FRAY_UP
+			var twitch := 0.25 * sin(_time * (17.0 + float(k) * 3.0)) * wear
+			fray.basis = Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, _time * 0.7 + twitch) \
+				* Basis.from_scale(Vector3.ONE * (0.25 + 0.85 * grow) * (1.0 + 0.3 * _twang[k]))
+			# Sputtering now and then, worn thin.
+			if not reduced and wear > 0.6 and _rng.randf() < delta * (wear - 0.5) * 3.0 * steady:
+				_string_sparks(fray.position, 2)
+	_fray_mat.albedo_color = Color(CABLE_COL, 0.85)
+
+
+# --- Its reactions (overlays on the model) -----------------------------------------------
+
+## The nodes the overlays pose: the .glb's pivots, or the code model's.
+func _find_rx_nodes() -> void:
+	if _model == null:
+		return
+	for nm: String in ["body", "head", "leg_fl", "leg_fr", "shin_fl", "shin_fr", "paw_fl", "paw_fr", "ear_l", "ear_r", "jaw"]:
+		var n := _model.find_child(nm, true, false) as Node3D
+		if n != null:
+			_rx[nm] = n
+	if not _rx.has("body") and _code_body != null:
+		_rx["body"] = _code_body
+	_rx["_found"] = null
+
+
+## A lit bundle golfed at `at`: if near, it is scared before the snapshots show it flying.
+func _firecracker_lit(at: Vector2) -> void:
+	if at.distance_to(_centre_seen) < COWER_NEAR + 2.0:
+		_scare_t = 0.45
+		_scare_at = at
+
+
+## A fighter it hit lately was knocked off: it will bow.
+func _maybe_bow(id: int) -> void:
+	if _hit_by_nian.has(id) and _time - float(_hit_by_nian[id]) < BOW_WINDOW:
+		_bow_pending = _time
+		_hit_by_nian.erase(id)
+
+
+## The nearest lit bundle where it will be in FEAR_LEAD s (x, z) and its distance
+## from `centre` (z: INF if none). Its velocity is judged from where it was seen.
+func _nearest_lit(centre: Vector2) -> Vector3:
+	var best := Vector3(0.0, 0.0, INF)
+	var stage := hazard as PuppetStage
+	if stage == null:
+		return best
+	var seen := {}
+	for b: Firecracker in stage.lit_bundles():
+		var at := Vector2(b.pos.x, b.pos.z)
+		var tr: Array = _fc_track.get(b.id, [at, _time, Vector2.ZERO])
+		if at.distance_to(tr[0] as Vector2) > 0.001:
+			var v := (at - (tr[0] as Vector2)) / maxf(_time - float(tr[1]), 1.0 / 60.0)
+			tr = [at, _time, (tr[2] as Vector2).lerp(v.limit_length(40.0), 0.6)]
+		_fc_track[b.id] = tr
+		seen[b.id] = true
+		var p := at + (tr[2] as Vector2) * FEAR_LEAD
+		var d := minf(p.distance_to(centre), at.distance_to(centre))
+		if d < best.z:
+			best = Vector3(p.x, p.y, d)
+	for id: int in _fc_track.keys():
+		if not seen.has(id):
+			_fc_track.erase(id)
+	return best
+
+
+## Its reactions, over the clip's pose, only while it is idle or stepping and its
+## shadow tells nothing (eased out within a tenth of a second when a move starts,
+## so no Telegraph is hidden).
+func _react(s: Array, act: int, delta: float) -> void:
+	_juice_init()
+	if not _rx.has("_found"):
+		_find_rx_nodes()
+	# Idle or stepping, and its shadow not yet telling a move.
+	var calm := (act == NianBoss.Act.IDLE or act == NianBoss.Act.STEP) and String(s[14]) == "" and int(s[15]) <= 0
+	_calm = move_toward(_calm, 1.0 if calm else 0.0, delta * (4.0 if calm else 10.0))
+	var centre := Vector2(float(s[1]), float(s[2]))
+	_centre_seen = centre
+	var right := Vector2(cos(_yaw), -sin(_yaw))
+	# Fear: a lit bundle flying near.
+	_scare_t = maxf(0.0, _scare_t - delta)
+	var near := _nearest_lit(centre)
+	var want := 0.0
+	if near.z < COWER_NEAR:
+		want = 1.0
+		_fear_side = 1.0 if (Vector2(near.x, near.y) - centre).dot(right) >= 0.0 else -1.0
+	elif _scare_t > 0.0:
+		want = 1.0
+		_fear_side = 1.0 if (_scare_at - centre).dot(right) >= 0.0 else -1.0
+	_fear = move_toward(_fear, want, delta * (9.0 if want > _fear else 2.2))
+	# The bow, once it is free to.
+	if _bow_pending >= 0.0:
+		if _bow_t < 0.0 and calm and act != NianBoss.Act.DEFEATED:
+			_bow_t = 0.0
+			_bow_pending = -1.0
+		elif _time - _bow_pending > BOW_WAIT:
+			_bow_pending = -1.0
+	var bow_w := 0.0
+	if _bow_t >= 0.0:
+		_bow_t += delta
+		if _bow_t > BOW_LEN or (_calm <= 0.0 and not calm):
+			_bow_t = -1.0
+		else:
+			bow_w = _snap_ease(_bow_t) * (1.0 - smoothstep(1.15, BOW_LEN, _bow_t))
+	var wf := _fear * _calm
+	var wb := bow_w * _calm * (1.0 - _fear)
+	if wf > 0.001:
+		_cower_pose(wf)
+	if wb > 0.001:
+		_bow_pose(wb)
+
+
+## A string's yank (as the clips' own, art/blender/bosses/nian.py): there in about
+## 0.06 s, overshooting a touch, settled in about 0.3 s.
+static func _snap_ease(t: float) -> float:
+	if t <= 0.0:
+		return 0.0
+	return 1.0 - exp(-t / 0.06) * cos(TAU * t / 0.24)
+
+
+## A node turned toward `deg` (its whole pose, degrees) by w.
+func _rx_toward(nm: String, deg: Vector3, w: float) -> void:
+	var n := _rx.get(nm) as Node3D
+	if n != null:
+		n.quaternion = n.quaternion.slerp(Quaternion.from_euler(deg * (PI / 180.0)), clampf(w, 0.0, 1.0)).normalized()
+
+
+## A node turned by `deg` on top of its pose, and dropped `drop` m.
+func _rx_add(nm: String, deg: Vector3, w: float, drop := 0.0) -> void:
+	var n := _rx.get(nm) as Node3D
+	if n != null:
+		n.quaternion = (n.quaternion * Quaternion.from_euler(deg * (PI / 180.0) * w)).normalized()
+		n.position.y -= drop * w
+
+
+## Its head's string is on (a cut head hangs limp in its own overlay: left alone).
+func _head_on() -> bool:
+	return _cut.size() > NianBoss.HEAD and _cut[NianBoss.HEAD] == 0
+
+
+## Which of its sides faces the camera (+1 right), so the covering foreleg shows.
+func _camera_side() -> float:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var fl := _rx.get("leg_fl") as Node3D
+	var fr := _rx.get("leg_fr") as Node3D
+	if cam == null or fl == null or fr == null or not fl.is_inside_tree():
+		return _fear_side
+	var at := cam.global_position
+	return 1.0 if fr.global_position.distance_to(at) < fl.global_position.distance_to(at) else -1.0
+
+
+## Which foreleg it uses for `side` (+1 right), or "" if both strings are cut.
+func _foreleg(side: float) -> String:
+	var first := NianBoss.FR if side > 0.0 else NianBoss.FL
+	var second := NianBoss.FL if side > 0.0 else NianBoss.FR
+	for k: int in [first, second]:
+		if k < _cut.size() and _cut[k] == 0:
+			return "fr" if k == NianBoss.FR else "fl"
+	return ""
+
+
+## Cowering from the bundle: it shies away, head dipped and turned from the bundle,
+## ears flat, trembling, and covers its face with the foreleg nearer the camera
+## (so it shows from the match camera).
+func _cower_pose(w: float) -> void:
+	var sd := _fear_side
+	var tremble := Vector3(sin(_time * 47.0), 0.0, sin(_time * 39.0 + 1.0)) * 1.8
+	_rx_add("body", Vector3(9.0, 4.0 * sd, -3.0 * sd) + tremble, w, -0.12)
+	if _head_on():
+		_rx_toward("head", Vector3(-34.0, 10.0 * sd, 10.0 * sd), w)
+		_rx_toward("jaw", Vector3.ZERO, w)
+		_rx_toward("ear_l", Vector3(-40, 0, 30), w)
+		_rx_toward("ear_r", Vector3(-40, 0, -30), w)
+	var leg := _foreleg(_camera_side())
+	if leg != "":
+		var inward := 1.0 if leg == "fl" else -1.0
+		_rx_toward("leg_" + leg, Vector3(140.0, 0.0, 24.0 * inward), w)
+		_rx_toward("shin_" + leg, Vector3(-65.0, 0.0, 0.0), w)
+		_rx_toward("paw_" + leg, Vector3(-25.0, 0.0, 0.0), w)
+
+
+## A mocking little bow, jerked through BOW_KEYS: chin up, a flourish of a
+## foreleg, three jerks down into a deep bow with a cheeky head tilt, then
+## snapped back up.
+func _bow_pose(w: float) -> void:
+	var leg := _foreleg(1.0)
+	var out := -1.0 if leg == "fl" else 1.0  # a leg's outward roll: fl rolls out negative
+	var t := _bow_t
+	var i := 0
+	while i + 1 < BOW_KEYS.size() and t >= float(BOW_KEYS[i + 1][0]):
+		i += 1
+	var cur: Dictionary = BOW_KEYS[i][1]
+	var prev: Dictionary = BOW_KEYS[maxi(i - 1, 0)][1]
+	var k := _snap_ease(t - float(BOW_KEYS[i][0])) if i > 0 else 1.0
+	var pb: Array = prev["body"]
+	var cb: Array = cur["body"]
+	var body := Vector3(lerpf(pb[0], cb[0], k), lerpf(pb[1], cb[1], k), lerpf(pb[2], cb[2], k))
+	_rx_add("body", body, w, lerpf(pb[3], cb[3], k))
+	if _head_on():
+		_rx_toward("head", (prev["head"] as Vector3).lerp(cur["head"] as Vector3, k), w)
+	if leg != "":
+		var pl: Vector3 = prev["lead"]
+		var cl: Vector3 = cur["lead"]
+		var lead := pl.lerp(cl, k)
+		_rx_toward("leg_" + leg, Vector3(lead.x, lead.y, lead.z * out), w)
+		_rx_toward("shin_" + leg, (prev["lead_shin"] as Vector3).lerp(cur["lead_shin"] as Vector3, k), w)
