@@ -136,15 +136,17 @@ func puff_cloud(i: int, direction: Vector2) -> void:
 # --- The floor test (shared, deterministic) -------------------------------------
 
 ## Floor is the main floor (its rim at floor_radius(), the Crumbling rim), every
-## drifting cloud and the dragon's body while it lies as a bridge. A disc of
-## `margin` must fit inside one of them.
+## drifting cloud and the dragon's body while it lies as a bridge (with
+## Rules.DRAGON_BRIDGE_GRIP past its sides, where DragonBoss.push_out holds a
+## fighter back onto it: no one falls off her). A disc of `margin` must fit
+## inside one of them.
 func on_floor(pos: Vector2, arena_radius: float, margin := 0.0) -> bool:
 	if pos.length() + margin <= floor_radius(pos.normalized(), arena_radius):
 		return true
 	for i in range(1, drifting_cloud_count() + 1):
 		if pos.distance_to(cloud_center(i)) + margin <= cloud_radius(i):
 			return true
-	return has_bridge() and _bridge_distance(pos) + margin <= bridge_width * 0.5
+	return has_bridge() and _bridge_distance(pos) + margin <= bridge_width * 0.5 + Rules.DRAGON_BRIDGE_GRIP
 
 
 ## Back toward the middle of whichever piece this spot is deepest in.

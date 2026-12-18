@@ -114,13 +114,9 @@ var dive_pass: bool = false
 var swoop: bool = false
 var dives_left: int = 0
 var struck: Dictionary = {}
-## A crash's head lying on a drifting cloud: that cloud (1..N; 0: none), the
-## head's offset from its centre and where its tail lies. The bridge follows
-## the cloud while it lies there.
+## The drifting cloud a crash's lane aims its head at (1..N; 0: none). Once
+## landed the bridge lies still: the cloud drifts on under it, never moving it.
 var dive_cloud: int = 0
-var bridge_cloud: int = 0
-var bridge_head_off: Vector2 = Vector2.ZERO
-var bridge_tail: Vector2 = Vector2.ZERO
 
 ## Holding: its spot's angle round the rim, how long it has held the Pearl,
 ## and the fighter its next bolts are for.
@@ -562,8 +558,6 @@ func boss_step(sim: RoundSim) -> void:
 	_follow_team(sim)
 	shrink_floor(sim)
 	rim = sim.arena_radius
-	if lying and bridge_cloud >= 1:
-		_follow_cloud(sim)
 	_glitch(sim)
 	_step_pearl(sim)
 	match act:
@@ -708,31 +702,49 @@ func _pick(ids: Array[int]) -> int:
 	return pick
 
 
-## Lying as a bridge, its head is a wall at the bridge's end: a fighter on
-## its body (within the bridge's width of its line) behind its head is held
-## DRAGON_HEAD_WALL + its radius short of the head's centre, straight back
-## along the body, so no walk, Combo step, lunge or knock carries it past;
-## anyone else is pushed out of that disc round the head. Runs after the
-## fighters and the Boss have moved (RoundSim.step), so it also holds those
-## the bridge carried.
+## Lying as a bridge, no one on it falls into the sea: a fighter over the
+## open sea within Rules.DRAGON_BRIDGE_GRIP of its sides (where
+## CloudSea.on_floor still holds it up) is held back to its edge, its speed
+## off the side gone, so no walk, Combo, Dodge or knock carries it off; real
+## floor (the main floor or a cloud) beside it it may step onto freely. And
+## its head is a wall at the bridge's end: a fighter on its body (within the
+## bridge's width of its line) behind its head is held DRAGON_HEAD_WALL + its
+## radius short of the head's centre, straight back along the body; anyone
+## else is pushed out of that disc round the head (back along the body if
+## that would leave it over the sea). Runs after the fighters and the Boss
+## have moved (RoundSim.step).
 func push_out(sim: RoundSim) -> void:
 	if not lying or is_defeated():
 		return
+	var sea := sim.hazard as CloudSea
+	var half := Rules.DRAGON_BRIDGE_WIDTH * 0.5
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		if not f.is_in() or f.state == Fighter.State.LEDGE:
 			continue
 		var p := Vector2(f.pos.x, f.pos.z)
+		if sea != null and sea.has_bridge() and f.pos.y >= 0.0 and sea.cloud_under(p) < 0:
+			var near := sea.bridge_nearest(p)
+			var out := p - near
+			if out.length() > half and out.length() <= half + Rules.DRAGON_BRIDGE_GRIP + 0.0001:
+				var n := out / out.length()
+				p = near + n * half
+				var into := Vector2(f.vel.x, f.vel.z).dot(n)
+				if into > 0.0:
+					f.vel.x -= n.x * into
+					f.vel.z -= n.y * into
 		var stop := Rules.DRAGON_HEAD_WALL + f.stat("radius")
 		var rel := p - head
 		var along := rel.dot(heading)
 		var side := rel - heading * along
 		var to := p
-		if along <= 0.0 and side.length() <= Rules.DRAGON_BRIDGE_WIDTH * 0.5 + f.stat("radius"):
+		if along <= 0.0 and side.length() <= half + f.stat("radius"):
 			if along > -stop:
 				to = head + side - heading * stop
 		elif rel.length() < stop:
 			to = head + (rel / rel.length() if rel.length() > 0.0001 else heading) * stop
+			if sea != null and sea.cloud_under(to) < 0 and not sea.on_bridge(to):
+				to = head + side.limit_length(half) - heading * stop
 		f.pos.x = to.x
 		f.pos.z = to.y
 
@@ -979,13 +991,8 @@ func _crash(sim: RoundSim) -> void:
 		body_alt[i] = 0.0
 	lying = true
 	var sea := sim.hazard as CloudSea
-	bridge_cloud = 0
 	if sea != null:
 		sea.set_bridge(bridge_points(), Rules.DRAGON_BRIDGE_WIDTH)
-		if dive_cloud >= 1:
-			bridge_cloud = dive_cloud
-			bridge_head_off = head - sea.cloud_center(dive_cloud)
-			bridge_tail = body[body.size() - 1]
 	if sunk >= 1:
 		# She missed it: it pops out of its hole, rolling back inward.
 		var p := hole_at(sunk)
@@ -1001,51 +1008,9 @@ func _crash(sim: RoundSim) -> void:
 	sim.events.append({"t": "dragon_crash", "x": head.x, "z": head.y, "fx": lane_dir.x, "fz": lane_dir.y})
 
 
-## Its head lies on a drifting cloud: the bridge follows it, the tail where
-## it lay and the body straight between (stretching up to
-## DRAGON_BRIDGE_STRETCH of its length, then the cloud slides out from under
-## its head). Fighters standing on the body (not on the main floor; over a
-## cloud too, which never carries them there: CloudSea.on_bridge) are carried
-## with the part of it under them.
-func _follow_cloud(sim: RoundSim) -> void:
-	var sea := sim.hazard as CloudSea
-	if sea == null:
-		return
-	var want := sea.cloud_center(bridge_cloud) + bridge_head_off
-	var length := Rules.DRAGON_SEG_LEN * float(body.size())
-	if want.distance_to(bridge_tail) > length * Rules.DRAGON_BRIDGE_STRETCH or want.distance_to(bridge_tail) < length * Rules.DRAGON_BRIDGE_SQUASH:
-		bridge_cloud = 0
-		return
-	var old_head := head
-	var old_tail := bridge_tail
-	var span := old_head - old_tail
-	for id: int in sim.fighters:
-		var f: Fighter = sim.fighters[id]
-		if not f.is_in() or f.state == Fighter.State.LEDGE or absf(f.pos.y) > Rules.CLOUD_SEA_RIDE_Y:
-			continue
-		var p := Vector2(f.pos.x, f.pos.z)
-		if sea.cloud_under(p) == 0 or (sea.cloud_under(p) >= 1 and not sea.on_bridge(p)):
-			continue  # the main floor holds it, or a cloud carries it
-		var t := clampf((p - old_tail).dot(span) / maxf(span.length_squared(), 0.0001), 0.0, 1.0)
-		if p.distance_to(old_tail + span * t) > Rules.DRAGON_BRIDGE_WIDTH * 0.5:
-			continue
-		var m := (want - old_head) * t
-		f.pos.x += m.x
-		f.pos.z += m.y
-	head = want
-	var dir := (head - bridge_tail).normalized()
-	var step := head.distance_to(bridge_tail) / float(body.size())
-	for i in body.size():
-		body[i] = head - dir * step * float(i + 1)
-	heading = dir
-	lane_dir = dir
-	sea.set_bridge(bridge_points(), Rules.DRAGON_BRIDGE_WIDTH)
-
-
 ## The lift-off: the bridge is gone (anyone still on it falls) and it climbs.
 func _rise(sim: RoundSim) -> void:
 	lying = false
-	bridge_cloud = 0
 	var sea := sim.hazard as CloudSea
 	if sea != null:
 		sea.clear_bridge()

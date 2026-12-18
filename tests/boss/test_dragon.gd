@@ -655,8 +655,8 @@ func test_bots_golf_the_pearl_and_strike_the_head() -> void:
 	t.done()
 
 
-func test_a_bridge_onto_a_drifting_cloud_follows_it() -> void:
-	print("dragon: her head lying on a drifting cloud: the bridge follows the cloud, carrying whoever is on it")
+func test_a_stunned_bridge_lies_still_as_its_cloud_drifts_away() -> void:
+	print("dragon: lying Stunned with her head on a drifting cloud, her body stays put as the cloud drifts on under it")
 	var s := dragon_sim([Vector3(0, 0, 4)])
 	var d := dr(s)
 	var sea := s.hazard as CloudSea
@@ -667,23 +667,57 @@ func test_a_bridge_onto_a_drifting_cloud_follows_it() -> void:
 	d.lane_to = c
 	d.dive_cloud = 1
 	d._crash(s)
-	t.check(d.bridge_cloud == 1, "it crashed with its head on cloud 1")
-	var spot := Vector2.ZERO
-	for k in range(4, 12):
-		var p := d.body[k]
-		if sea.cloud_under(p) < 0:
-			spot = p
-			break
-	var f: Fighter = s.fighters[1]
-	f.pos = Vector3(spot.x, 0, spot.y)
-	var followed := true
-	for k in 90:
+	d._set_act(DragonBoss.Act.STUNNED, 999.0)
+	t.check(sea.cloud_under(d.head) == 1, "it crashed with its head on cloud 1")
+	var head := d.head
+	var body := d.body.duplicate()
+	var from := sea.cloud_center(1)
+	var still := true
+	for k in 4 * Rules.TICK_RATE:
 		s.step({})
-		if d.bridge_cloud == 1:
-			followed = followed and d.head.distance_to(sea.cloud_center(1)) < 0.2
-	t.check(followed, "its head stays on the cloud as it drifts")
-	t.check(f.is_in() and f.state == Fighter.State.NORMAL and sea.on_floor(Kit.flat(f), s.arena_radius),
-		"the fighter on its body is carried along and still stands")
+		still = still and d.head == head and d.body == body and sea.bridge == d.bridge_points()
+	t.check(sea.cloud_center(1).distance_to(from) > 0.5,
+		"the cloud drifts on (%.2f m)" % sea.cloud_center(1).distance_to(from))
+	t.check(still and d.lying, "every point of her body stays where it landed")
+	t.done()
+
+
+func test_no_one_falls_off_the_sides_of_the_bridge() -> void:
+	print("dragon: walked, Dodged or knocked sideways over the open sea, a fighter on her body stays on it")
+	var s := still_bridge([Vector3(0, 0, 4)], false)
+	var d := dr(s)
+	var sea := s.hazard as CloudSea
+	var k := -1
+	for i in d.body.size():
+		var across := Vector2(-d.heading.y, d.heading.x)
+		var q := d.body[i]
+		if sea.cloud_under(q) < 0 and sea.cloud_under(q + across * 3.0) < 0 and sea.cloud_under(q - across * 3.0) < 0:
+			k = i
+			break
+	t.check(k >= 0, "a point of her body lies over the open sea")
+	var across := Vector2(-d.heading.y, d.heading.x)
+	var f: Fighter = s.fighters[1]
+	var spot := d.body[k]
+	# Walking straight off the side.
+	f.pos = Vector3(spot.x, 0, spot.y)
+	for n in 2 * Rules.TICK_RATE:
+		s.step({1: Kit.frame(across, across)})
+	t.check(f.is_in() and sea.on_bridge(Kit.flat(f)), "walking off its side, it stays on her body")
+	# Dodging off the other side.
+	f.pos = Vector3(spot.x, 0, spot.y)
+	s.step({1: Kit.frame(-across, -across, true)})
+	for n in Rules.TICK_RATE:
+		s.step({1: Kit.frame(-across, -across)})
+	t.check(f.is_in() and sea.on_bridge(Kit.flat(f)), "Dodging off its side, it stays on her body")
+	# Knocked hard sideways.
+	f.pos = Vector3(spot.x, 0, spot.y)
+	f.launch(Vector3(across.x, 0.0, across.y) * Rules.KNOCKBACK_MAX * 2.0)
+	var off := false
+	for n in 2 * Rules.TICK_RATE:
+		s.step({})
+		off = off or not f.is_in()
+	t.check(not off and f.is_in() and sea.on_bridge(Kit.flat(f)),
+		"knocked sideways over the sea, it stays on her body (%.2f m from its line)" % Kit.flat(f).distance_to(sea.bridge_nearest(Kit.flat(f))))
 	t.done()
 
 
@@ -704,7 +738,6 @@ static func still_bridge(spots: Array, on_cloud: bool, animal := "panda") -> Rou
 	else:
 		d.act_len = 99.0
 		crash(s)
-	d.bridge_cloud = 0  # the bridge stays where it lies
 	d._set_act(DragonBoss.Act.STUNNED, 999.0)
 	for k in d.imp_state.size():
 		d.imp_state[k] = DragonBoss.Imp.OFF

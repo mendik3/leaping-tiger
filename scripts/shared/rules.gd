@@ -1715,14 +1715,15 @@ const DRAGON_BRIDGE_WIDTH := 2.0
 ## stops DRAGON_HEAD_WALL + its own radius short of her head's centre (walking,
 ## a Combo's step or lunge, a Dodge or a knock alike), and anyone else is kept
 ## that far out of it. Bigger than half DRAGON_BRIDGE_WIDTH, so the bridge's
-## rounded end past her head is never reachable. Only its sides drop off.
+## rounded end past her head is never reachable.
 const DRAGON_HEAD_WALL := 1.1
-## A bridge whose head lies on a drifting cloud follows the cloud, its body
-## stretching between its tail and the cloud up to this share of its length.
-const DRAGON_BRIDGE_STRETCH := 1.35
-## Below this share of its length the bridge's cloud has come too close to its
-## tail, and the bridge stops following it.
-const DRAGON_BRIDGE_SQUASH := 0.5
+## Nor do its sides drop off: no one on her body falls into the sea. Her body
+## counts as floor DRAGON_BRIDGE_GRIP m past its sides (CloudSea.on_floor),
+## more than anyone moves in a tick (a Dodge or a knock), and each tick
+## whoever stands in that strip over the open sea is held back to her body's
+## edge (DragonBoss.push_out). Once landed she lies still for the whole
+## spell: drifting clouds pass under her without moving her.
+const DRAGON_BRIDGE_GRIP := 1.0
 ## A crash's bridge reaches for a drifting cloud at least this far (m) away.
 const DRAGON_BRIDGE_MIN := 2.0
 ## Its head's hit radius (m).
