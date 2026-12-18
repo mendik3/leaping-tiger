@@ -773,6 +773,8 @@ func _on_snapshot(data: Dictionary) -> void:
 				_queue_boss_shot("octopus_ink_pool")
 			if String(ev["t"]) == "octopus_stunned":
 				_queue_boss_shot("octopus_tongue")
+			if String(ev["t"]) == "boss_hit" and float(ev.get("dmg", 0.0)) >= 5.0:
+				_queue_boss_shot("boss_hit_full" if bool(ev.get("stun", false)) else "boss_hit_hard")
 			if String(ev["t"]) == "ai_telegraph" and int(ev.get("p", 0)) in [AiBoss.Pattern.UNDO, AiBoss.Pattern.ADS]:
 				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 			if String(ev["t"]) in ["ai_sweep", "ai_fire"] and int(ev.get("p", 0)) in [AiBoss.Pattern.WALL, AiBoss.Pattern.LOCK,
@@ -2534,7 +2536,8 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 ## from T seconds in, once a fighter is on the move (fighters walking through the
 ## match camera), then quit.
 ## Boss Rush (--screenshot): a shot a moment after the boar's big beats, a few of each.
-var _arrive_shot := 1.2  ## the countdown time of the next arrival screenshot
+var _arrive_shot := 1.6  ## the countdown time of the next arrival screenshot
+var _arrive_imgs: Array = []  ## [countdown time, Image] taken, saved once the fight is on
 
 
 func _queue_boss_shot(kind: String) -> void:
@@ -2554,7 +2557,7 @@ func _queue_boss_shot(kind: String) -> void:
 		"octopus_taunt": [1.0, 4], "octopus_lesson": [0.0, 2], "octopus_ink_pool": [1.5, 2],
 		"octopus_sweep_windup": [0.9, 2], "octopus_slam_windup": [0.8, 2], "octopus_grab_windup": [0.7, 2], "octopus_grab": [0.6, 2],
 		"octopus_chip_aim": [0.4, 2], "octopus_wave_warn": [0.6, 2], "octopus_ink_spit": [0.5, 3], "octopus_goalie": [0.12, 2],
-		"octopus_barrel_swat": [0.1, 2], "octopus_defeated": [0.35, 1], "boss_hit": [0.07, 8], "octopus_tongue": [1.6, 2],
+		"octopus_barrel_swat": [0.1, 2], "octopus_defeated": [0.35, 1], "boss_hit_hard": [0.07, 4], "boss_hit_full": [0.07, 3], "octopus_barrel_smash": [0.25, 2], "octopus_tongue": [1.6, 2],
 		"dragon_dive_windup": [1.0, 3], "dragon_dive": [0.3, 2], "dragon_crash": [1.2, 3], "dragon_liftoff": [0.8, 2],
 		"dragon_tail_windup": [0.8, 2], "dragon_tail_sweep": [0.3, 2], "dragon_bolt": [0.4, 2], "dragon_puff_windup": [1.0, 1], "dragon_rage": [0.3, 1],
 		"dragon_whisker_break": [0.2, 1], "dragon_grab": [0.2, 1], "dragon_imp_windup": [0.8, 3], "dragon_imp_orb": [0.5, 3],
@@ -2570,11 +2573,17 @@ func _queue_boss_shot(kind: String) -> void:
 
 func _maybe_screenshot() -> void:
 	# Boss Rush: the Boss's arrival through the first countdown, a frame every 0.12 s from the mist's tearing.
-	if opts.has("screenshot") and _boss_view != null and _arrive_shot < 3.2 and int(latest.get("ph", -1)) == RoundSim.Phase.COUNTDOWN \
-			and float(latest.get("pt", 0.0)) >= _arrive_shot:
-		var ap := "%s/leapingtiger_arrive_%.2f.png" % [String(opts["screenshot"]), float(latest["pt"])]
-		get_viewport().get_texture().get_image().save_png(ap)
-		_arrive_shot = float(latest["pt"]) + 0.12
+	# (Kept in memory and saved once the fight is on, so the countdown doesn't hitch.)
+	if opts.has("screenshot") and _boss_view != null and _arrive_shot < 3.2:
+		var ph := int(latest.get("ph", -1))
+		if ph == RoundSim.Phase.COUNTDOWN and float(latest.get("pt", 0.0)) >= _arrive_shot:
+			_arrive_imgs.append([float(latest["pt"]), get_viewport().get_texture().get_image()])
+			_arrive_shot = float(latest["pt"]) + 0.06
+		elif ph != RoundSim.Phase.COUNTDOWN and not _arrive_imgs.is_empty():
+			for shot: Array in _arrive_imgs:
+				(shot[1] as Image).save_png("%s/leapingtiger_arrive_%.2f.png" % [String(opts["screenshot"]), float(shot[0])])
+			_arrive_imgs.clear()
+			_arrive_shot = 99.0
 	for i in range(_boss_shots.size() - 1, -1, -1):
 		if _match_time >= float(_boss_shots[i][0]):
 			var bp := "%s/leapingtiger_%s.png" % [String(opts["screenshot"]), String(_boss_shots[i][1])]

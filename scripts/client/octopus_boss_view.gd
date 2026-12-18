@@ -327,6 +327,12 @@ const ARRIVE_TENTS: Array[float] = [0.4, 0.22, 0.3, 0.48]
 const ARRIVE_RISE_SPEED := 1.35
 const ARRIVE_SNIFF := 0.75
 const ARRIVE_LEN := 1.2
+## Dazed (a barrel or a chip shot in the face) it plays the Stunned clip but
+## its head stays over the rail in the sim (no flop): the slump the clip puts
+## in is taken back out (m out and up), eased in at DAZE_RATE a second.
+const DAZE_OUT := 2.2
+const DAZE_UP := 1.2
+const DAZE_RATE := 4.0
 
 var _ground: ImmediateMesh
 var _head: Node3D            ## head, eyes, monocle and caddy bag
@@ -415,8 +421,10 @@ var _tfl: Array[Vector2] = []
 var _tfl_dir: Array[Vector2] = []
 var _last_tents := PackedFloat32Array()
 var _last_head := Vector2.ZERO
-var _tink_frame := -1
-var _clash_frame := -1
+var _tink_pending := false
+var _clash_pending := false
+var _daze := 0.0
+var _arrive_last := -INF
 var _fighter_at := {}
 var _flop_in := -1.0
 var _tongue: Node3D = null
@@ -1706,7 +1714,7 @@ func on_event(ev: Dictionary) -> void:
 			_play("hit_full", 0.0, 0.7 if not bool(ev.get("slap", false)) else 1.1)
 			_shake = maxf(_shake, 0.12 if bool(ev.get("slap", false)) else 0.3)
 		"octopus_clash":
-			_clash_frame = Engine.get_process_frames()
+			_clash_pending = true
 			_clash_k = int(ev.get("k", -1))
 			if _glb and _clash_k >= 0 and _clash_k < _clubs.size() and _clubs[_clash_k] != null:
 				_clubs[_clash_k].visible = false  # knocked away: it flies on as a loose club
@@ -1723,7 +1731,7 @@ func on_event(ev: Dictionary) -> void:
 			if big:
 				_monocle_off = MONOCLE_OFF
 		"octopus_tink":
-			_tink_frame = Engine.get_process_frames()
+			_tink_pending = true
 			_cue("octopus_tink", "brace", -4.0, 1.6)
 			if _sniff_wait <= 0.0 and _anim != null and _anim.has_animation("Sniff"):
 				_sniff = _anim.get_animation("Sniff").length
@@ -2054,9 +2062,11 @@ func set_round_clock(phase: int, phase_time: float) -> void:
 
 ## Seconds into its arrival (negative: not yet), or INF once it has arrived.
 func _arrive_time() -> float:
-	if _arrival != 1:
-		return INF if _arrival == 2 or not _glb else -1.0
-	var a := _arrive_pt + minf(_arrive_age, 0.25) - ARRIVE_AT
+	if _arrival != 1 or not _glb:
+		return INF  # arrived, or never told of a countdown
+	# Never backward (a resync can step the countdown back a little): no pops.
+	var a := maxf(_arrive_pt + minf(_arrive_age, 0.25) - ARRIVE_AT, _arrive_last)
+	_arrive_last = a
 	if a >= ARRIVE_LEN:
 		_arrival = 2
 		return INF
@@ -2117,7 +2127,9 @@ func _anim2_body(act: int, delta: float, s: Array) -> void:
 	var tf := _model.global_transform
 	tf.basis = Basis(side, FLINCH_TIP * r) * tf.basis * Basis.from_scale(Vector3(1.0 + sq * 0.6, 1.0 - sq,
 		1.0 + sq * 0.6))
-	tf.origin += out3 * (FLINCH_SHOVE * r + away) + Vector3.UP * lift
+	_daze = move_toward(_daze, 1.0 if act == OctopusBoss.Act.DAZED else 0.0, DAZE_RATE * delta)
+	var dz := _daze * _daze * (3.0 - 2.0 * _daze)
+	tf.origin += out3 * (FLINCH_SHOVE * r + away + DAZE_OUT * dz) + Vector3.UP * (lift + DAZE_UP * dz)
 	_model.global_transform = tf
 	if _touch != null:
 		_touch.set("recoil", FLINCH_RECOIL * r)
@@ -2163,10 +2175,13 @@ func _tentacle_recoil(k: int, swinging: bool, clock: float) -> Basis:
 ## -1, or tentacle k: the nearest one drawn, as the sim aims at the nearest)
 ## and its flinch.
 func _flinch(p: Vector2, by: int, full: bool) -> void:
-	var frame := Engine.get_process_frames()
-	if frame == _clash_frame:
+	# The sim reports a BLOCKED strike or a Club clash just before its boss_hit.
+	var clashed := _clash_pending
+	var tier := 0 if _tink_pending else (2 if full else 1)
+	_clash_pending = false
+	_tink_pending = false
+	if clashed:
 		return  # the Club clash's own shock plays
-	var tier := 0 if frame == _tink_frame else (2 if full else 1)
 	_kick(tier)
 	var best := -1
 	var best_d := p.distance_to(_last_head) - Rules.OCTOPUS_HEAD_RADIUS
