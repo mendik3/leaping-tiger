@@ -41,16 +41,25 @@ var _nian_anim: AnimationPlayer
 var _nian_tail: Node3D
 var _nian_tried := false            ## loaded on the first Firecracker String
 var _fc_time := 0.0                 ## the synced twist time last seen
-## Earthquake: cracks in the floor, each a list of segment boxes, laid out
-## afresh for every quake (look only, so the client's own randomness).
+## Earthquake: cracks in the floor drawn like ink-brush strokes, laid out
+## afresh for every quake (look only, so the client's own randomness). Each is
+## {"pts": PackedVector2Array, "w": width at its root, "from": how far into
+## the rumble (0..1) it starts to run}. Branches fork off the main cracks.
 var arena_radius: float = Rules.ARENA_RADIUS  ## set by the client with each Round's arena
+var floor_parent: Node3D = null  ## ArenaView.floor_node(): the cracks ride on it, lurching and leaning with the floor
 var _cracks: Array = []
-var _crack_mat: StandardMaterial3D
-var _crack_glow: StandardMaterial3D
+var _crack_mesh: ImmediateMesh
+var _crack_node: MeshInstance3D
 var _quake_seen: float = INF
+var _crack_fade: float = 0.0       ## 1 while the quake runs, falling to 0 after it
+var _crack_grow: float = 0.0
+var _crack_open: float = 0.0       ## how wide the jolts are pulling the cracks right now
 var _look_rng := RandomNumberGenerator.new()
-const QUAKE_CRACKS := 9
-const QUAKE_CRACK_SEGMENTS := 6
+const QUAKE_CRACKS := 7
+const CRACK_INK := Color(0.09, 0.06, 0.05, 0.94)   ## the brush's ink
+const CRACK_LIP := Color(0.97, 0.91, 0.79, 0.3)     ## the pale broken edge beside it
+const CRACK_Y := 0.035   ## above the sand, ice and lava-crack layers of the Arena floors
+const CRACK_CHIP := Color(0.55, 0.47, 0.38)         ## bits of floor thrown up by a jolt
 var _fc_seen_at := 0.0              ## _clock when it was seen, to draw between ticks
 
 
@@ -284,55 +293,181 @@ func dust(at: Vector3, dir: Vector2) -> void:
 	_live.append({"node": p, "age": 0.0, "life": 1.0, "kind": "sparks"})
 
 
-## Earthquake: cracks race out across the floor during the rumble, glowing
-## hot while the ground jolts, and go when it stops.
+## Earthquake: ink-brush cracks race out across the floor during the rumble,
+## gape a little wider with every jolt, and fade once it stops.
 func _update_quake(tw: Twists) -> void:
 	var on := tw.kind == "quake"
 	if on and tw.quake_time < _quake_seen:
 		_lay_cracks()
 	_quake_seen = tw.quake_time if on else INF
-	if _crack_mat == null:
+	if _crack_node != null and not is_instance_valid(_crack_node):
+		_crack_node = null  # went with the last Round's Arena
+	if _crack_node == null:
 		return
-	var grow := clampf(tw.quake_time / Rules.QUAKE_WARN, 0.0, 1.0) if on else 0.0
-	_crack_glow.albedo_color.a = 0.35 + 0.5 * tw.quake_strength()
-	for crack: Array in _cracks:
-		for k in crack.size():
-			var seg := crack[k] as MeshInstance3D
-			seg.visible = on and k < ceili(grow * crack.size())
+	if on:
+		_crack_fade = 1.0
+		_crack_grow = clampf(tw.quake_time / Rules.QUAKE_WARN, 0.0, 1.0)
+		_crack_open = tw.quake_strength()
+	else:
+		_crack_fade = maxf(0.0, _crack_fade - get_process_delta_time() / 0.6)
+		_crack_open = 0.0
+	_crack_node.visible = _crack_fade > 0.0
+	if _crack_node.visible:
+		_draw_cracks()
 
 
 func _lay_cracks() -> void:
-	if _crack_mat == null:
-		_crack_mat = _unshaded(Color(0.12, 0.08, 0.05, 0.9))
-		_crack_glow = _unshaded(Color(1.0, 0.55, 0.2, 0.5), true)
-		for i in QUAKE_CRACKS:
-			var crack: Array = []
-			for k in QUAKE_CRACK_SEGMENTS:
-				var seg := _flat_box(_crack_mat)
-				var glow := MeshInstance3D.new()
-				var gbox := BoxMesh.new()
-				gbox.size = Vector3(1.0, 0.01, 0.35)
-				glow.mesh = gbox
-				glow.material_override = _crack_glow
-				glow.position.y = 0.004
-				seg.add_child(glow)
-				crack.append(seg)
-			_cracks.append(crack)
+	if _crack_node != null and not is_instance_valid(_crack_node):
+		_crack_node = null
+	if _crack_node == null:
+		_crack_mesh = ImmediateMesh.new()
+		_crack_node = MeshInstance3D.new()
+		_crack_node.mesh = _crack_mesh
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.vertex_color_use_as_albedo = true
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_crack_node.material_override = mat
+		_crack_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var host: Node3D = floor_parent if floor_parent != null and is_instance_valid(floor_parent) else self
+	if _crack_node.get_parent() != host:
+		if _crack_node.get_parent() != null:
+			_crack_node.get_parent().remove_child(_crack_node)
+		host.add_child(_crack_node)
 	_look_rng.randomize()
-	for crack: Array in _cracks:
-		var ang := _look_rng.randf() * TAU
-		var p := Vector2.from_angle(_look_rng.randf() * TAU) * sqrt(_look_rng.randf()) * arena_radius * 0.75
-		for seg: MeshInstance3D in crack:
-			ang += _look_rng.randf_range(-0.6, 0.6)
-			var length := _look_rng.randf_range(0.5, 1.0)
-			var q := p + Vector2.from_angle(ang) * length
-			if q.length() > arena_radius - 0.2:
-				q = p  # stays on the stage
-			var mid := (p + q) * 0.5
-			seg.position = Vector3(mid.x, 0.015, mid.y)
-			seg.rotation = Vector3(0.0, -ang, 0.0)
-			seg.scale = Vector3(maxf(0.05, p.distance_to(q)), 1.0, 0.1)
-			p = q
+	_cracks.clear()
+	for i in QUAKE_CRACKS:
+		# Spread round the Arena, rooted towards the middle, running outward.
+		var root_ang := TAU * (i + _look_rng.randf_range(-0.3, 0.3)) / QUAKE_CRACKS
+		var root := Vector2.from_angle(root_ang) * arena_radius * _look_rng.randf_range(0.1, 0.45)
+		var heading := root_ang + _look_rng.randf_range(-0.7, 0.7)
+		var main := _crack_line(root, heading, _look_rng.randi_range(6, 9), 0.55)
+		_cracks.append({"pts": main, "w": _look_rng.randf_range(0.18, 0.26), "from": _look_rng.randf_range(0.0, 0.25)})
+		# One or two forks off its middle, thinner, starting once the crack reaches them.
+		for k in _look_rng.randi_range(1, 2):
+			var at := _look_rng.randi_range(2, main.size() - 3)
+			var u := float(at) / float(main.size() - 1)
+			var dir := (main[at + 1] - main[at]).angle() + _look_rng.randf_range(0.5, 1.0) * (1.0 if k == 0 else -1.0)
+			_cracks.append({"pts": _crack_line(main[at], dir, _look_rng.randi_range(3, 5), 0.4),
+				"w": _look_rng.randf_range(0.08, 0.12), "from": 0.25 + 0.6 * u})
+
+
+## A jagged line from p heading roughly `heading`, `count` points, each step
+## about `step` m; kept on the Arena.
+func _crack_line(p: Vector2, heading: float, count: int, step: float) -> PackedVector2Array:
+	var pts := PackedVector2Array([p])
+	for k in count - 1:
+		# Mostly small wanders, now and then a sharp zig.
+		heading += _look_rng.randf_range(-0.35, 0.35) + (_look_rng.randf_range(-0.9, 0.9) if _look_rng.randf() < 0.3 else 0.0)
+		var q := pts[-1] + Vector2.from_angle(heading) * step * _look_rng.randf_range(0.6, 1.3)
+		if q.length() > arena_radius - 0.3:
+			break
+		pts.append(q)
+	if pts.size() < 2:
+		pts.append(p + Vector2.from_angle(heading) * 0.2)
+	return pts
+
+
+func _draw_cracks() -> void:
+	_crack_mesh.clear_surfaces()
+	if _crack_grow <= 0.0:
+		return  # nothing has run yet (an empty surface is an error)
+	_crack_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	# One invisible triangle, so the surface is never empty while the first
+	# cracks are still to start.
+	for k in 3:
+		_crack_mesh.surface_set_color(Color(0, 0, 0, 0))
+		_crack_mesh.surface_add_vertex(Vector3(0.0, -1.0, 0.001 * k))
+	var lip := Color(CRACK_LIP, CRACK_LIP.a * _crack_fade)
+	var ink := Color(CRACK_INK, CRACK_INK.a * _crack_fade)
+	# The pale broken edge first, a little wider and set off towards the
+	# camera, then the ink on top: it reads as a fissure, not a painted line.
+	for c: Dictionary in _cracks:
+		_stroke(c, 1.5, Vector2(0.0, 0.03), CRACK_Y, lip)
+	for c: Dictionary in _cracks:
+		_stroke(c, 1.0, Vector2.ZERO, CRACK_Y + 0.004, ink)
+	_crack_mesh.surface_end()
+
+
+## One crack as a brush stroke: widest at its root, tapering to a sharp tip,
+## swelling and thinning a little along the way like a loaded brush; only as
+## far as it has run so far.
+func _stroke(c: Dictionary, wide: float, shift: Vector2, y: float, col: Color) -> void:
+	var pts: PackedVector2Array = c["pts"]
+	var from := float(c["from"])
+	var run := clampf((_crack_grow - from) / maxf(0.001, 1.0 - from), 0.0, 1.0)
+	if run <= 0.0:
+		return
+	var total := 0.0
+	for k in pts.size() - 1:
+		total += pts[k].distance_to(pts[k + 1])
+	var reach := total * run
+	var width := float(c["w"]) * wide * (1.0 + 0.45 * _crack_open)
+	var along := 0.0
+	var left: Array[Vector2] = []
+	var right: Array[Vector2] = []
+	for k in pts.size():
+		var p := pts[k]
+		if k > 0:
+			var seg := pts[k - 1].distance_to(p)
+			if along + seg > reach:
+				p = pts[k - 1].lerp(p, (reach - along) / maxf(seg, 0.001))
+				along = reach
+			else:
+				along += seg
+		var dir := (pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]).normalized()
+		var u := along / maxf(total, 0.001)
+		var w := width * pow(1.0 - u, 0.7) * (0.8 + 0.2 * sin(float(k) * 2.3 + float(c["w"]) * 50.0))
+		if along >= reach:
+			w = 0.0  # the running tip comes to a point
+		var side := Vector2(-dir.y, dir.x) * w * 0.5
+		left.append(p + side + shift)
+		right.append(p - side + shift)
+		if along >= reach:
+			break
+	for k in left.size() - 1:
+		var a := Vector3(left[k].x, y, left[k].y)
+		var b := Vector3(right[k].x, y, right[k].y)
+		var a2 := Vector3(left[k + 1].x, y, left[k + 1].y)
+		var b2 := Vector3(right[k + 1].x, y, right[k + 1].y)
+		for v: Vector3 in [a, b, a2, b, b2, a2]:
+			_crack_mesh.surface_set_color(col)
+			_crack_mesh.surface_add_vertex(v)
+
+
+## A jolt throws up chips of floor along the cracks.
+func crack_chips() -> void:
+	if _cracks.is_empty() or _crack_node == null or not is_instance_valid(_crack_node) or not _crack_node.visible:
+		return
+	for i in 4:
+		var c: Dictionary = _cracks[_look_rng.randi_range(0, _cracks.size() - 1)]
+		var pts: PackedVector2Array = c["pts"]
+		var at := pts[_look_rng.randi_range(0, pts.size() - 1)]
+		var p := CPUParticles3D.new()
+		p.one_shot = true
+		p.explosiveness = 1.0
+		p.amount = maxi(1, int(5 * GameSettings.particle_density()))
+		p.lifetime = 0.5
+		p.direction = Vector3.UP
+		p.spread = 30.0
+		p.initial_velocity_min = 2.0
+		p.initial_velocity_max = 3.5
+		p.gravity = Vector3(0, -14, 0)
+		p.angular_velocity_min = -400.0
+		p.angular_velocity_max = 400.0
+		p.scale_amount_min = 0.6
+		p.scale_amount_max = 1.3
+		var chip := BoxMesh.new()
+		chip.size = Vector3(0.09, 0.05, 0.07)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = CRACK_CHIP
+		chip.material = mat
+		p.mesh = chip
+		p.position = _crack_node.global_transform * Vector3(at.x, 0.05, at.y)
+		add_child(p)
+		p.emitting = true
+		_live.append({"node": p, "age": 0.0, "life": 1.0, "kind": "sparks"})
 
 
 ## A cracker on the Firecracker String pops at `at` (on the ground).

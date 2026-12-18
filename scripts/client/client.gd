@@ -162,7 +162,9 @@ var _shots_taken: int = 0
 var _wake_shots: int = 0
 var _wake_shot_at: float = -1.0
 ## How far (m) the drawn stage lurches with each Earthquake jolt (look only).
-const QUAKE_LURCH := 0.18
+const QUAKE_LURCH := 0.3
+## And how far it trembles on top of that, every frame, while the ground shakes.
+const QUAKE_TREMBLE := 0.06
 ## --screenshot: shots this many seconds into each Twist (its Telegraph, mid-run, the pops).
 const TWIST_SHOT_TIMES: Array[float] = [0.6, 1.9, 3.4]
 var _twist_shot_from: float = -1.0
@@ -1430,7 +1432,8 @@ func _twist_fx(ev: Dictionary) -> void:
 			# The Earthquake's ground lurches a new way: a thud, a kick of the
 			# camera, dust thrown up under everyone standing on it.
 			_sfx.play("impact_thud", -4.0, _rng.randf_range(0.55, 0.7))
-			_shake = maxf(_shake, 0.3)
+			_shake = maxf(_shake, 0.45)
+			_fx.crack_chips()
 			for id in _views:
 				var v := _views[id] as Node3D
 				if v.visible and v.position.y < 0.3:
@@ -1820,11 +1823,15 @@ func _process(delta: float) -> void:
 	_match_time += delta
 	_maybe_screenshot()
 	_shake = maxf(0.0, _shake - delta)
+	if _arena_view != null:
+		_fx.floor_parent = _arena_view.floor_node()
 	_fx.update_twist(_twists)
 	# An earthquake rumbles before it strikes, then the stage itself lurches
 	# with each jolt (look only: the jolt's shove is in the simulation).
-	_rumble = 0.12 if _twists.kind == "quake" else 0.0
+	_rumble = (0.25 if _twists.quake_shaking() else 0.12) if _twists.kind == "quake" else 0.0
 	var lurch := Vector2.from_angle(_twists.quake_dir) * QUAKE_LURCH * _twists.quake_strength()
+	if _twists.quake_shaking():
+		lurch += Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * QUAKE_TREMBLE
 	_arena.position = Vector3(lurch.x, 0.0, lurch.y)
 	if _arena_view != null:
 		_arena_view.position = _arena.position

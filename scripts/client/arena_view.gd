@@ -66,6 +66,13 @@ func update_view(_hazard: Hazard, _fight_time: float, arena_radius: float, _delt
 
 
 ## A snapshot event, including the hazard's own events from round_step().
+## The node the floor rides on, its origin the Arena's centre at floor level
+## (a raft's leaning deck): marks laid on the floor, like an Earthquake's
+## cracks, go under it so they move with it.
+func floor_node() -> Node3D:
+	return self
+
+
 func on_event(_ev: Dictionary) -> void:
 	pass
 

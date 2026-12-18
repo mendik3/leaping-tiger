@@ -2781,8 +2781,8 @@ const COCONUT_EDGE_MARGIN := 0.8  ## random drops stay this far inside the edge
 # together. Fighters in the air, hanging on the ledge, untouchable or rooted
 # feel nothing.
 const QUAKE_WARN := 1.0
-const QUAKE_JOLT_EVERY := 0.4    ## seconds per jolt
-const QUAKE_SPEED := 4.0         ## m/s a Fighter is shoved at a jolt's peak (walking is 4.5-6.8)
+const QUAKE_JOLT_EVERY := 0.28   ## seconds per jolt
+const QUAKE_SPEED := 5.0         ## m/s a Fighter is shoved at a jolt's peak (walking is 4.5-6.8)
 const QUAKE_TURN := 1.3          ## each jolt heads back the other way, turned up to this (rad) at random
 const QUAKE_SPREAD := 1.1        ## how far (rad) the shove's direction varies across the Arena
 const QUAKE_WAVE := 0.45         ## how quickly it varies, per metre
