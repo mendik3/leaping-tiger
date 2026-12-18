@@ -1,4 +1,4 @@
-"""Lays dragon_shots_review.py's renders out in labelled sheets (system Python + PIL):
+﻿"""Lays dragon_shots_review.py's renders out in labelled sheets (system Python + PIL):
 
     python art/blender/bosses/dragon_shots_sheets.py <render_dir> <review_dir>
 """
@@ -40,10 +40,12 @@ def sheet(out, title, note, rows, cell=420):
 
 S = []
 S.append(sheet("01_pearl_bolt.png", "Pearl bolt: before / after",
-    "after: deep teal pearl, gold flame swirls (emissive), vermilion + gold wisp trailing behind (+Z), ink rim. r = 0.4 m, at 0.7 m",
+    "round 2: a full fire wrapping the pearl - 10 tongues flaring round its sides and 3 trailing (+Z), gold core > orange > vermilion > deep red, emissive gold licks; 3 flicker frames. r = 0.4 m",
     [[("bolt_before_3q", "BEFORE 3/4"), ("bolt_before_side", "BEFORE side"), ("bolt_before_top", "BEFORE top (match cam)"), (None, ""), (None, "")],
      [("bolt_after_3q", "AFTER 3/4"), ("bolt_after_side", "AFTER side"), ("bolt_after_top", "AFTER top (match cam)"),
-      ("bolt_after_front", "AFTER front"), ("bolt_after_back", "AFTER back")]]))
+      ("bolt_after_front", "AFTER front"), ("bolt_after_back", "AFTER back")],
+     [("bolt_frame0_3q", "flicker frame 0"), ("bolt_frame1_3q", "flicker frame 1"), ("bolt_frame2_3q", "flicker frame 2"),
+      ("bolt_frame1_top", "frame 1 top"), ("bolt_frame2_top", "frame 2 top")]]))
 S.append(sheet("02_imp_orb.png", "Thunder imp lightning orb: before / after",
     "after: faceted near-black indigo core cracked violet, 8 jagged electric-violet arms with cyan sparks, zigzag ring, short jagged trail (+Z). r = 0.35 m",
     [[("orb_before_3q", "BEFORE 3/4"), ("orb_before_side", "BEFORE side"), ("orb_before_top", "BEFORE top (match cam)"), (None, ""), (None, "")],

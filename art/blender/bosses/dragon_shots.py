@@ -53,7 +53,7 @@ OUT = ROOT / "assets" / "bosses"
 
 PALETTE = {
     # bolt
-    "teal": ("0f7a7c", .45), "ink_teal": ("06161e", .9), "vermilion": ("d8361a", .6),
+    "teal": ("0f7a7c", .45), "ink_teal": ("06161e", .9), "flame": ("ffffff", .6),
     "bolt_gold": ("ffb81f", .4),
     # orb
     "indigo": ("1c1052", .5), "crack": ("6a2cff", .5), "ink_orb": ("0a0620", .9), "cyan": ("2ec8ff", .4),
@@ -183,22 +183,12 @@ TEAL_TOP, TEAL, TEAL_DEEP, NAVY, SHINE = lin("1fb5a2"), lin("0f7a7c"), lin("0b46
 m = Mesh()
 m.add("teal", lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=BOLT_R))
 m.add("ink_teal", lambda bm: inv_sphere(bm, (0, 0, 0), (BOLT_R * 1.09,) * 3, 20, 12))
-# vermilion outer flame tongues, behind (+Z), under the gold core flames
-for k, (sx, lift, ln) in enumerate(((0.0, 0.10, 0.8), (-0.17, -0.02, 0.58), (0.17, -0.02, 0.58))):
-    pts = []
-    for i in range(6):
-        t = i / 5
-        z = BOLT_R * 0.55 + ln * t
-        pts.append((sx * (1 + 0.8 * t) + 0.07 * sin(t * 2.6 * pi + k), lift + 0.22 * t * t + 0.05 * sin(t * 3 * pi),
-                    z, (0.25 if k == 0 else 0.17) * (1 - t) ** 0.8 + 0.01))
-    sweep(m, pts, "vermilion", side=(0, 1, 0), sides=8, steps=3, flatten=0.55)
 body = m.obj("bolt_body")
 
 
 def bolt_tone(p):
     n = p.normalized() if p.length > 1e-6 else Vector((0, 1, 0))
     h = n.y
-
     if h > 0.2:
         c = TEAL.lerp(TEAL_TOP, smooth((h - 0.2) / 0.7))
     elif h > -0.45:
@@ -214,30 +204,98 @@ def bolt_tone(p):
 shade(body, bolt_tone, {"teal"})
 D.paint(body)
 
-g = Mesh()
-# two gold swirls wrapping the pearl (a flaming-pearl S), sitting just proud of the shell
-for k in range(2):
-    pts = []
-    for i in range(9):
-        t = i / 8
-        lon = k * pi + 1.6 * pi * t
-        lat = 1.05 - 1.6 * t
-        rr = BOLT_R * 1.03
-        pts.append((rr * cos(lat) * sin(lon), rr * sin(lat), rr * cos(lat) * cos(lon), 0.012 + 0.05 * sin(pi * min(1.0, 0.1 + t)) ** 0.7))
-    sweep(g, pts, "bolt_gold", side=(0, 1, 0), sides=6, steps=2, flatten=0.4)
-# the gold flame wisp: a core tongue curling up out of the back, and two small licks
-for k, (sx, ln, r0) in enumerate(((0.0, 0.65, 0.15), (-0.12, 0.4, 0.09), (0.12, 0.4, 0.09))):
-    pts = []
-    for i in range(6):
-        t = i / 5
-        pts.append((sx * (1 + 0.6 * t) + 0.05 * sin(t * 2.6 * pi + k + 1), 0.13 + 0.26 * t * t,
-                    BOLT_R * 0.75 + ln * t, r0 * (1 - t) ** 0.8 + 0.008))
-    sweep(g, pts, "bolt_gold", side=(0, 1, 0), sides=7, steps=3, flatten=0.6)
-glow = g.obj("bolt_glow")
-finish("PearlBolt", [body, glow], OUT / "dragon_bolt.glb")
-for o in (body, glow):
-    o.hide_set(True)
+# The flame: a full fire wrapping the pearl. Tongues rise all round it just behind its equator,
+# flare out to the sides and lick back along the flight (+Z), swirling one way round; three long
+# ones stream off the back. Each tongue runs gold at the pearl, orange, vermilion, deep red at the
+# tip (vertex colour, in "paint"); a bright emissive gold lick rides the outside of each, and a ring
+# of gold petals hugs the pearl where they rise (the hot core). FLAME_FRAMES shapes of it, for a
+# flicker: flame_0 shows, the others are hidden at import (cycle them, ~12 a second).
+FLAME_FRAMES = 3
+CORE, ORANGE, VERM, DEEPRED = lin("ffe066"), lin("ff8a1e"), lin("e8401c"), lin("9c1a10")
 
+
+def flame_tone(p):
+    d = p.length / BOLT_R
+    if d < 1.15:
+        c = CORE.lerp(ORANGE, smooth((d - 0.95) / 0.2))
+    elif d < 1.55:
+        c = ORANGE.lerp(VERM, smooth((d - 1.15) / 0.4))
+    else:
+        c = VERM.lerp(DEEPRED, smooth((d - 1.55) / 0.8))
+    return tuple(c)
+
+
+def tongue(mesh, colour, a, z0, ln, flare, twist, r0, ph, rad_off=0.0, frac=1.0, sides=6):
+    rho0 = sqrt(max(0.0, BOLT_R ** 2 - z0 ** 2)) * 0.9
+    pts = []
+    n = 7
+    for i in range(n):
+        t = frac * i / (n - 1)
+        rho = rho0 + flare * sin(pi * min(1.0, t * 1.15)) * (1 - 0.35 * t) + 0.035 * sin(t * 3 * pi + ph) + rad_off
+        az = a + twist * t
+        z = z0 + ln * t ** 1.35
+        r = r0 * (0.55 + 0.75 * sin(pi * min(1.0, t * 1.1))) * (1 - t) ** 0.85 + 0.006
+        pts.append((rho * cos(az), rho * sin(az), z, r))
+    radial = Vector((cos(a), sin(a), 0))
+    sweep(mesh, pts, colour, side=radial, sides=sides, steps=2, flatten=0.5)
+
+
+flames = []
+for fr in range(FLAME_FRAMES):
+    fr_rnd = random.Random(500 + fr)
+    fm, gm = Mesh(), Mesh()
+    TONGUES = 10
+    for k in range(TONGUES):
+        a = k * tau / TONGUES + fr_rnd.uniform(-0.15, 0.15) + fr * 0.21
+        up = 0.5 + 0.5 * sin(a)                 # the top (+Y, seen by the camera) burns taller
+        ln = (0.42 + 0.3 * up) * fr_rnd.uniform(0.8, 1.2)
+        flare = (0.13 + 0.1 * up) * fr_rnd.uniform(0.75, 1.25)
+        z0 = fr_rnd.uniform(-0.04, 0.12)
+        ph = fr_rnd.uniform(0, tau)
+        tw = 0.55 + fr_rnd.uniform(-0.15, 0.2)
+        r0 = 0.1 + 0.03 * up
+        tongue(fm, "flame", a, z0, ln, flare, tw, r0, ph)
+        tongue(gm, "bolt_gold", a, z0, ln, flare, tw, r0 * 0.5, ph, rad_off=0.03, frac=0.6, sides=5)
+    for k in range(3):                         # the trail: three long tongues off the back
+        a = pi / 2 + (k - 1) * 0.9 + fr_rnd.uniform(-0.2, 0.2)
+        ln = (0.85 if k == 1 else 0.62) * fr_rnd.uniform(0.85, 1.15)
+        tongue(fm, "flame", a, BOLT_R * 0.55, ln, 0.06, 0.4, 0.14 if k == 1 else 0.11, fr_rnd.uniform(0, tau))
+        tongue(gm, "bolt_gold", a, BOLT_R * 0.55, ln, 0.06, 0.4, 0.06, fr_rnd.uniform(0, tau), rad_off=0.02, frac=0.55, sides=5)
+    # the hot core: a ring of gold petals where the tongues rise
+    for k in range(12):
+        a = k * tau / 12 + fr * 0.13
+        rho = BOLT_R * 0.97
+        gm.add("bolt_gold", lambda bm, a=a, rho=rho: D.flat(bm, (rho * cos(a), rho * sin(a), 0.1),
+               (cos(a), sin(a), 0.35), (0, 0, 1), (0.08, 0.06, 0.035), segs=8, rings=4))
+    # two gold swirls wrapping the pearl (a flaming-pearl S), sitting just proud of the shell
+    for k in range(2):
+        pts = []
+        for i in range(9):
+            t = i / 8
+            lon = k * pi + 1.6 * pi * t
+            lat = 1.05 - 1.6 * t
+            rr = BOLT_R * 1.03
+            pts.append((rr * cos(lat) * sin(lon), rr * sin(lat), rr * cos(lat) * cos(lon), 0.012 + 0.05 * sin(pi * min(1.0, 0.1 + t)) ** 0.7))
+        sweep(gm, pts, "bolt_gold", side=(0, 1, 0), sides=6, steps=2, flatten=0.4)
+    fo = fm.obj(f"flame_{fr}_fire")
+    shade(fo, flame_tone, {"flame"})
+    D.paint(fo)
+    go = gm.obj(f"flame_{fr}_glow")
+    # one node per frame: join fire (paint) and glow (bolt_gold) into one mesh, two surfaces
+    bpy.ops.object.select_all(action="DESELECT")
+    go.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    for d in go.data.color_attributes["Col"].data:
+        d.color = (1, 1, 1, 1)
+    fo.select_set(True)
+    go.select_set(True)
+    bpy.context.view_layer.objects.active = fo
+    bpy.ops.object.join()
+    fo.name = f"flame_{fr}"
+    flames.append(fo)
+
+finish("PearlBolt", [body, *flames], OUT / "dragon_bolt.glb")
+for o in (body, *flames):
+    o.hide_set(True)
 
 # --- 2. The imp's lightning orb --------------------------------------------------------------
 rr = random.Random(77)

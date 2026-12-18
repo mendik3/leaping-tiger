@@ -164,6 +164,9 @@ old_bolt_roots = [old_bolt]
 HIDE_ALL = bolt + orb + wave + tiger + panda + [old_bolt, old_orb]
 
 
+FRAME = ["flame_0"]     # which flicker frame of the Pearl bolt's flame shows
+
+
 def show(*groups):
     vis = set()
     for g in groups:
@@ -172,7 +175,7 @@ def show(*groups):
             vis.update(r.children_recursive)
     for o in sc.objects:
         if o.type in ("MESH", "EMPTY") and not o.name.startswith(("floor", "lump")):
-            o.hide_render = o not in vis
+            o.hide_render = o not in vis or (o.name.startswith("flame_") and not o.name.startswith(FRAME[0]))
 
 
 def shot(name, target, yaw, pitch, dist, lens=60):
@@ -189,6 +192,15 @@ for subj, roots, h, d in (("bolt_after", bolt, 0.7, 4.2), ("bolt_before", old_bo
         if subj.endswith("before") and tag in ("front", "back"):
             continue
         shot(f"{subj}_{tag}", (0, h, 0.15 if "after" in subj else 0), yaw, pitch, d)
+
+# the flame's flicker frames, from the 3/4 and the top
+place(bolt, (0, 0.7, 0))
+for fr in range(3):
+    FRAME[0] = f"flame_{fr}"
+    show(bolt)
+    shot(f"bolt_frame{fr}_3q", (0, 0.7, 0.15), 35, 22, 4.2)
+    shot(f"bolt_frame{fr}_top", (0, 0.7, 0.15), 0, 89, 4.2)
+FRAME[0] = "flame_0"
 
 # the wave: three segments side by side, so the tiling shows
 segs = [wave] + [load(A / "bosses" / "dragon_cloud_wave.glb") for _ in range(2)]
