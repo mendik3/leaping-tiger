@@ -181,16 +181,18 @@ func _add_sector(n: Node3D, inner: float) -> void:
 	_sector_home.append(n.position)
 
 
-## stage.glb's rim sectors, rim_<ring>_<sector>: ring 1 from
+## stage.glb's rim sectors, rim_<ring>_<sector> (ring 1 or inner, 2 or outer): ring 1 from
 ## PUPPET_FLOOR's last step to the next, ring 2 from there to the rim.
 func _find_rim(stage: Node3D) -> void:
 	var floors := Rules.PUPPET_FLOOR
 	for n: Node in stage.find_children("rim_*", "Node3D", true, false):
 		var parts := String(n.name).split("_")
-		if parts.size() < 3 or not parts[1].is_valid_int():
+		if parts.size() < 3:
 			continue
-		var from := floors.size() - int(parts[1])
-		if from < 0 or from >= floors.size():
+		# rim_1_xx / rim_inner_xx: ring 1; rim_2_xx / rim_outer_xx: ring 2.
+		var ring := {"inner": 1, "outer": 2}.get(parts[1], int(parts[1]) if parts[1].is_valid_int() else 0) as int
+		var from := floors.size() - ring
+		if ring <= 0 or from < 0 or from >= floors.size():
 			continue
 		_add_sector(n as Node3D, floors[from])
 
@@ -689,21 +691,25 @@ const LANTERN_STRINGS: Array[Array] = [
 ]
 ## Where the cables hang from: high above, out of the match camera's sight.
 const CABLE_TOP := 90.0
-## The proscenium curtains: how far out each reaches (x), from its inner
-## edge (x), and how far back they hang (z).
-const CURTAIN_OUTER := 46.0
-const CURTAIN_INNER := 15.0
-const CURTAIN_Z := -34.0
+## The curtains each side of the paper screen: their inner and outer edge
+## (x), how far back they hang (z), their top and hem (y), where they are tied
+## back (y), and how many pleats.
+const CURTAIN_INNER := 14.2
+const CURTAIN_OUTER := 23.5
+const CURTAIN_Z := -19.5
+const CURTAIN_TOP := 30.0
+const CURTAIN_HEM := -9.0
+const CURTAIN_TIE := 0.5
+const CURTAIN_PLEATS := 8
 
 const TOWN_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
+uniform vec4 ground_col : source_color;
 uniform vec4 roof_col : source_color;
-uniform vec4 ridge_col : source_color;
-uniform vec4 street_col : source_color;
+uniform vec4 window_col : source_color;
 uniform vec4 lamp_col : source_color;
-uniform vec4 gold_col : source_color;
-uniform vec4 water_col : source_color;
+uniform vec4 glow_col : source_color;
 uniform vec4 haze_col : source_color;
 varying vec3 wpos;
 %s
@@ -712,45 +718,37 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = wpos.xz;
-	// Lanes wander, as in an old town, and quarters differ: busy lantern-lit
-	// ones and dark, sleeping ones.
+	// Where the town is: quarters and villages, dark country between them.
+	float town = smoothstep(0.47, 0.66, fbm(p * 0.008 + vec2(3.1, 7.7)));
+	float dense = smoothstep(0.5, 0.78, fbm(p * 0.022 + vec2(9.2, 1.3)));
+	vec3 col = ground_col.rgb * (0.75 + 0.5 * noise(p * 0.04));
+	// Rooftops: soft, uneven dark patches along the wandering lanes, never a grid.
 	vec2 w = p + (vec2(fbm(p * 0.015), fbm(p * 0.015 + 4.7)) - 0.5) * 40.0;
-	float district = smoothstep(0.42, 0.72, fbm(p * 0.009 + vec2(3.1, 7.7)));
-	vec2 block = vec2(15.0, 11.0);
-	vec2 cell = floor(w / block);
-	vec2 f = w - cell * block;
-	vec2 e = min(f, block - f);
-	float street_d = min(e.x, e.y);
-	float street = 1.0 - smoothstep(0.4, 1.1, street_d);
-	// Dark tiled roofs, each block's a little different, a pale ridge or two.
-	float hh = hash(cell * 7.13);
-	vec2 hf = fract(f / (block * 0.5));
-	float across = mix(hf.x, hf.y, step(0.5, hh));
-	float ridge = 1.0 - smoothstep(0.03, 0.09, abs(across - 0.5));
-	vec3 col = roof_col.rgb * (0.7 + 0.6 * hh);
-	col = mix(col, ridge_col.rgb, ridge * 0.35);
-	// A warm glow along the lanes, and lanterns strung down them.
-	col += street_col.rgb * street * (0.04 + 0.3 * district);
-	float run = e.x < e.y ? w.y : w.x;
-	float slot = floor(run / 3.0);
-	float dot_d = length(vec2((fract(run / 3.0) - 0.5) * 3.0, street_d));
-	float flick = 0.75 + 0.25 * sin(TIME * (0.8 + 1.5 * hash(vec2(slot, cell.x + cell.y))) + slot);
-	float on = step(0.35, hash(vec2(slot, cell.y * 3.1 + cell.x)));
-	float lamp = ((1.0 - smoothstep(0.2, 0.45, dot_d)) * 0.8 + exp(-dot_d * 1.1) * 0.25) * flick * on * district;
-	col += mix(lamp_col.rgb, gold_col.rgb, step(0.65, hash(vec2(slot, 3.3)))) * lamp;
-	// Squares and temple courts lit up for the festival, glowing softly.
-	float plaza = step(0.86, hash(cell + 0.37)) * exp(-length(f - block * 0.5) * 0.35) * district;
-	col += street_col.rgb * plaza * 1.4;
-	// A river winding through, floating lanterns drifting down it.
-	float bank = p.x - (30.0 * sin(p.y * 0.012 + 1.3) + 10.0 * sin(p.y * 0.04) - 20.0);
-	float river = 1.0 - smoothstep(7.0, 9.0, abs(bank));
-	vec2 lp = vec2(bank, p.y - TIME * 0.8);
-	vec2 lc = floor(lp / vec2(3.2, 3.6));
-	vec2 lf = (fract(lp / vec2(3.2, 3.6)) - 0.5) * vec2(3.2, 3.6) + (vec2(hash(lc), hash(lc + 5.1)) - 0.5) * 1.4;
-	float floating = (1.0 - smoothstep(0.25, 0.5, length(lf))) * step(0.6, hash(lc + 9.9));
-	col = mix(col, water_col.rgb + gold_col.rgb * floating * 0.8, river);
+	float roofs = smoothstep(0.45, 0.65, noise(w * 0.18)) * smoothstep(0.3, 0.6, noise(w * 0.07 + 3.0));
+	col = mix(col, roof_col.rgb, roofs * town * 0.6);
+	// Faint lanes: a wandering, broken trace between the houses.
+	vec2 edge = (0.5 - abs(fract(w / vec2(17.0, 13.0)) - 0.5)) * vec2(17.0, 13.0);
+	float lane = (1.0 - smoothstep(0.15, 0.6, min(edge.x, edge.y))) * smoothstep(0.55, 0.72, noise(w * 0.07)) * town;
+	col += lamp_col.rgb * lane * 0.12;
+	// Window lights scattered through the quarters, thick where it is busy.
+	vec2 wc = floor(p / 2.4);
+	vec2 at = (vec2(hash(wc + 2.1), hash(wc + 7.7)) * 0.7 + 0.15) * 2.4;
+	float d = length(p - wc * 2.4 - at);
+	float on = step(1.0 - town * (0.08 + 0.5 * dense), hash(wc + 4.4));
+	float flick = 0.8 + 0.2 * sin(TIME * (0.4 + 1.2 * hash(wc)) + hash(wc + 3.0) * 6.28);
+	float win = on * ((1.0 - smoothstep(0.1, 0.24, d)) * 0.9 + exp(-d * 1.8) * 0.22) * flick;
+	col += mix(window_col.rgb, lamp_col.rgb, step(0.72, hash(wc + 9.1))) * win;
+	// Lantern-lit courts glowing softly here and there.
+	vec2 gc = floor(p / 20.0);
+	vec2 gp = (vec2(hash(gc + 0.5), hash(gc + 1.7)) * 0.3 + 0.35) * 20.0;
+	float gd = length(p - gc * 20.0 - gp);  // under 7 m, so it never meets its cell's edge
+	float glow = step(0.62, hash(gc + 3.3)) * town * (1.0 - smoothstep(0.0, 6.5, gd)) * (1.0 - smoothstep(0.0, 6.5, gd));
+	col += glow_col.rgb * glow * 0.55;
+	// Mist lying over the town, breaking it up, drifting very slowly.
+	float mist = smoothstep(0.38, 0.72, fbm(p * 0.011 + vec2(TIME * 0.004, 2.0)));
+	col = mix(col, haze_col.rgb, mist * 0.75);
 	float dist = length(CAMERA_POSITION_WORLD - wpos);
-	col = mix(col, haze_col.rgb, 0.3 + 0.65 * smoothstep(130.0, 400.0, dist));
+	col = mix(col, haze_col.rgb, 0.25 + 0.7 * smoothstep(130.0, 400.0, dist));
 	ALBEDO = col;
 }
 """ % Backdrop.NOISE_LIB
@@ -790,45 +788,6 @@ void fragment() {
 	ALPHA = body * alpha_max * (1.0 - smoothstep(280.0, 370.0, length(wpos.xz)));
 }
 """ % Backdrop.NOISE_LIB
-
-## A theatre curtain of dark red velvet tied back to its pillar: full width at
-## the top, gathered at the tie, flaring below it and falling away into the
-## clouds; deep folds, gold trim on its inner edge, warm light from below.
-## UV x runs from the pillar (0) to the inner edge (1), unless flip is on.
-const CURTAIN_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_prepass_alpha;
-uniform vec4 velvet : source_color;
-uniform vec4 fold_col : source_color;
-uniform vec4 trim : source_color;
-uniform vec4 glow_col : source_color;
-uniform vec4 haze_col : source_color;
-uniform float tie = 0.45;
-uniform bool flip = false;
-%s
-void fragment() {
-	float u = flip ? 1.0 - UV.x : UV.x;
-	float v = UV.y;
-	float d = (v - tie) / (v < tie ? 0.3 : 0.22);
-	float w = 1.0 - 0.7 * exp(-d * d);
-	float x = u / w;
-	float inside = 1.0 - smoothstep(0.985, 1.0, x);
-	float wob = noise(vec2(x * 5.0, v * 2.0)) * 1.4;
-	float folds = sin(x * 21.0 + wob);
-	float shade = 0.5 + 0.5 * folds;
-	shade = shade * shade * (3.0 - 2.0 * shade);
-	vec3 col = mix(fold_col.rgb, velvet.rgb, shade);
-	col = mix(col, trim.rgb, smoothstep(0.92, 0.95, x) * (1.0 - smoothstep(0.975, 0.99, x)) * 0.7 * (1.0 - smoothstep(tie, tie + 0.2, v)));
-	float rope = (1.0 - smoothstep(0.004, 0.009, abs(v - tie))) * step(x, 1.0);
-	col = mix(col, trim.rgb, rope);
-	col += glow_col.rgb * smoothstep(0.35, 1.0, v) * (0.15 + 0.25 * shade);
-	float foot = 1.0 - smoothstep(tie + 0.08, 0.95, v);
-	col = mix(col, haze_col.rgb, 0.15 + 0.5 * smoothstep(tie, 1.0, v));
-	ALBEDO = col;
-	ALPHA = inside * foot;
-}
-""" % Backdrop.NOISE_LIB
-
 
 ## Backdrop: a deep indigo night, warm plum toward the horizon; the stage
 ## floats in it, so the valley is hidden. The theatre's lamps light the stage
@@ -879,12 +838,11 @@ func _build_town(bd: Backdrop, haze: Color) -> void:
 	sh.code = TOWN_SHADER
 	var m := ShaderMaterial.new()
 	m.shader = sh
-	m.set_shader_parameter("roof_col", Color("15122a"))
-	m.set_shader_parameter("ridge_col", Color("3c3862"))
-	m.set_shader_parameter("street_col", Color("7a3a22"))
+	m.set_shader_parameter("ground_col", Color("0e0c1e"))
+	m.set_shader_parameter("roof_col", Color("1c1832"))
+	m.set_shader_parameter("window_col", Color("ffb45a"))
 	m.set_shader_parameter("lamp_col", Color("ff6a3a"))
-	m.set_shader_parameter("gold_col", Color("ffc066"))
-	m.set_shader_parameter("water_col", Color("10142a"))
+	m.set_shader_parameter("glow_col", Color("c8582e"))
 	m.set_shader_parameter("haze_col", haze)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(TOWN_SIZE, TOWN_SIZE)
@@ -911,31 +869,82 @@ func _cloud_sheet(bd: Backdrop, c: Array, haze: Color) -> void:
 	bd.part(bd.layer, plane, m, Vector3(0.0, float(c[0]), 0.0)).name = "Clouds"
 
 
-## A velvet curtain each side of the paper screen, tied back, hanging from
-## out of sight and falling away into the clouds: the theatre's proscenium.
-func _build_proscenium(bd: Backdrop, haze: Color) -> void:
-	var sh := Shader.new()
-	sh.code = CURTAIN_SHADER
+## A velvet curtain each side of the paper screen, hanging from out of sight,
+## tied back with a gold rope at the boards' height and flaring below to
+## a gold hem: the theatre's proscenium. Real pleated meshes, lit by the scene
+## and the lamp behind the paper, so the folds read from the steep camera.
+func _build_proscenium(bd: Backdrop, _haze: Color) -> void:
+	var velvet := StandardMaterial3D.new()
+	velvet.vertex_color_use_as_albedo = true
+	velvet.roughness = 0.85
+	velvet.rim_enabled = true
+	velvet.rim = 0.25
+	velvet.rim_tint = 0.8
+	velvet.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for side: float in [-1.0, 1.0]:
-		var m := ShaderMaterial.new()
-		m.shader = sh
-		m.set_shader_parameter("velvet", Color("5e1820"))
-		m.set_shader_parameter("fold_col", Color("1a0710"))
-		m.set_shader_parameter("trim", Color("8a6630"))
-		m.set_shader_parameter("glow_col", Color("8a4028"))
-		m.set_shader_parameter("haze_col", haze)
-		m.set_shader_parameter("flip", side < 0.0)
-		var w := CURTAIN_OUTER - CURTAIN_INNER
-		var quad := QuadMesh.new()
-		quad.size = Vector2(w, 90.0)
-		quad.material = m
-		var card := MeshInstance3D.new()
-		card.mesh = quad
-		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		card.position = Vector3(side * (CURTAIN_INNER + w * 0.5), -8.0, CURTAIN_Z)
-		card.rotation.y = -side * 0.25  # turned a little toward the stage, as a proscenium
-		card.name = "Curtain"
-		bd.layer.add_child(card)
+		var curtain := bd.part(bd.layer, _curtain_mesh(side), velvet, Vector3(0.0, 0.0, CURTAIN_Z))
+		curtain.name = "Curtain"
+
+
+func _tie_v() -> float:
+	return (CURTAIN_TOP - CURTAIN_TIE) / (CURTAIN_TOP - CURTAIN_HEM)
+
+
+## How much of its full width the curtain spans at height v (0 top, 1 hem):
+## gathered in at the tie, wider above and below.
+func _curtain_width(v: float) -> float:
+	var d := (v - _tie_v()) / (0.45 if v < _tie_v() else 0.22)
+	return 1.0 - 0.62 * exp(-d * d)
+
+
+## One curtain: a grid hung from the top, its pleats deeper where it is
+## gathered, swept toward its outer edge (side: -1 left, 1 right). Vertex
+## colours give the velvet its shading and the gold trim on the inner edge
+## and the hem.
+func _curtain_mesh(side: float) -> ArrayMesh:
+	var cols := CURTAIN_PLEATS * 10
+	var rows := 60
+	var full := CURTAIN_OUTER - CURTAIN_INNER
+	var velvet := Color("521220")
+	var deep := Color("22060c")
+	var trim := Color("9a7434")
+	var pts: Array[PackedVector3Array] = []
+	var tints: Array[PackedColorArray] = []
+	for r in rows + 1:
+		var v := float(r) / rows
+		var w := _curtain_width(v)
+		var amp := 0.35 + 0.9 * (1.0 - w)
+		var row := PackedVector3Array()
+		var tint := PackedColorArray()
+		for c in cols + 1:
+			var u := float(c) / cols  # 0 the inner edge, 1 the outer
+			var fold := sin(u * CURTAIN_PLEATS * TAU)
+			var from_outer := (1.0 - u) * w * full
+			var y := lerpf(CURTAIN_TOP, CURTAIN_HEM, v)
+			if v > _tie_v():  # below the tie the inner edge swings out and down
+				y -= (1.0 - u) * 1.2 * (v - _tie_v()) / (1.0 - _tie_v())
+			row.append(Vector3(side * (CURTAIN_OUTER - from_outer), y, amp * fold))
+			var t := velvet.lerp(deep, 0.5 - 0.5 * fold)
+			var rope := absi(r - roundi(_tie_v() * rows)) <= 1  # the gold tie-back rope round its waist
+			if u < 0.015 or v > 0.975 or rope:
+				t = trim.lerp(deep, 0.25 - 0.25 * fold)
+			tint.append(t)
+		pts.append(row)
+		tints.append(tint)
+	var order: Array[int] = [0, 1, 2, 0, 2, 3]
+	if side < 0.0:
+		order = [0, 2, 1, 0, 3, 2]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rows:
+		for c in cols:
+			var quad: Array[Vector2i] = [Vector2i(c, r), Vector2i(c + 1, r), Vector2i(c + 1, r + 1), Vector2i(c, r + 1)]
+			for k in order:
+				var q := quad[k]
+				st.set_color(tints[q.y][q.x])
+				st.add_vertex(pts[q.y][q.x])
+	st.generate_normals()
+	return st.commit()
 
 
 ## Giant red lanterns hung from the sky on thin green cables round the sides,
