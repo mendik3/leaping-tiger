@@ -31,7 +31,7 @@ We gain: hits, parries and knockbacks show at once instead of a round trip later
 - **CPU.** Re-simulating the whole 10-tick window costs about 2.8 ms with four fighters (a tick about 0.11 ms, a save about 0.12 ms, on an M3 Pro), well inside a 16.7 ms frame; typical rollbacks are 1 to 5 ticks.
 - **Measured** over the lag simulator (`tests/net/test_rollback.gd`): 2 players at 40 ms each way with 2% loss roll back about 3 ticks at a time and never wait; 4 players at 120 ms each way with 10% loss roll back about 5 ticks, wait 2 ticks in 50 s and get 4 stand-ins; about 20 to 60 KiB/s in total. Checksums agreed everywhere.
 - **Range.** Up to 4 players (`Rules.MAX_PLAYERS`, the host's ENet server takes 3 peers). Round trips beyond about 300 ms to the host make players wait for inputs and get stand-ins. A host whose own game hitches (a slow frame) makes everyone wait for that long; the host's stand-in deadline counts its clock as well as its ticks, so its hitch does not replace inputs that are still on their way.
-- **Debug flags** that change the rules travel with the Match: `--demo-smash` on the host is in `match_start`.
+- **Debug flags** that change the rules travel with the Match: `--demo-smash` and `--twist ID` on the host are in `match_start`.
 
 ## Considered Options
 

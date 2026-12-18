@@ -1,13 +1,14 @@
 class_name Twists
 extends RefCounted
 ## Twists (glossary: Twist): random happenings during a Round, such as a storm
-## of coconuts or an earthquake. Runs on the server only, once per tick after
-## the hazard. A twist acts only through hits, launches and balance, never
-## through movement hooks, so client prediction (ADR 0003) is untouched.
-## Clients draw the running twist from to_array() and its events.
+## of coconuts or a little Nian dragging a firecracker string across the arena.
+## Part of the deterministic Match simulation on every peer (ADR 0005, ADR
+## 0011), run once per tick after the hazard: state only in these script
+## variables, randomness only from the seeded _rng. Clients draw the running
+## twist from to_array() and its events.
 ##
 ## Off unless the Room turns it on (Room.twists), so a plain RoundSim (tests)
-## has none. Seeded by the Room so a round can be replayed.
+## has none. Seeded from the Match so a round can be replayed.
 
 var enabled: bool = false
 var kind: String = ""        ## the running twist (a Rules.TWISTS key), "" = none
@@ -17,10 +18,18 @@ var drops: Array = []        ## coconuts: [x, z, seconds until it lands], one pe
 var peach: Vector2 = Vector2.ZERO  ## where the golden peach sits
 var history: Array[String] = []    ## every twist this round, in order (playtest log)
 var seed_value: int = 0            ## replays this round's twists (playtest log)
+var only: String = ""              ## debug (--twist): every twist is this one
+## Firecracker String: the Nian's lane, a chord from lane_from (where it
+## appears) to lane_to (where it runs off), seconds since the twist began, and
+## how many crackers have popped so far (they pop in order from the entry end).
+var lane_from: Vector2 = Vector2.ZERO
+var lane_to: Vector2 = Vector2.ZERO
+var fc_time: float = 0.0
+var popped: int = 0
+var bumped: Array[int] = []        ## fighters the Nian has already bumped
 
 var _rng := RandomNumberGenerator.new()
 var _last: String = ""
-var _quaked: bool = false
 
 
 func seed_with(value: int) -> void:
@@ -44,9 +53,8 @@ func round_step(sim: RoundSim) -> void:
 	match kind:
 		"coconuts":
 			_coconuts(sim)
-		"quake":
-			if not _quaked and time_left <= float(Rules.TWISTS["quake"]["time"]) - Rules.QUAKE_WARN:
-				_quake(sim)
+		"firecrackers":
+			_firecrackers(sim)
 		"peach":
 			_peach(sim)
 	# Sudden death ends a twist early: the round's finale belongs to the arena.
@@ -55,14 +63,18 @@ func round_step(sim: RoundSim) -> void:
 
 
 func _start(sim: RoundSim) -> void:
-	var pool: Array = Rules.TWISTS.keys()
+	var pool: Array = Rules.TWISTS.keys() if only == "" else [only]
 	if pool.size() > 1:
 		pool.erase(_last)
-	kind = String(pool[_rng.randi_range(0, pool.size() - 1)])
+	begin(sim, String(pool[_rng.randi_range(0, pool.size() - 1)]))
+
+
+## Starts twist k now (tests call this to force one).
+func begin(sim: RoundSim, k: String) -> void:
+	kind = k
 	_last = kind
 	history.append(kind)
 	time_left = float(Rules.TWISTS[kind]["time"])
-	_quaked = false
 	drops.clear()
 	match kind:
 		"coconuts":
@@ -78,7 +90,25 @@ func _start(sim: RoundSim) -> void:
 				drops.append([spot.x, spot.y, Rules.COCONUT_WARN + i * Rules.COCONUT_SPACING])
 		"peach":
 			peach = _random_spot(sim.arena_radius * Rules.PEACH_SPAWN_FRAC)
+		"firecrackers":
+			var dir := Vector2.from_angle(_rng.randf() * TAU)
+			var off := _rng.randf_range(-Rules.FC_LANE_OFFSET, Rules.FC_LANE_OFFSET) * sim.arena_radius
+			var mid := Vector2(-dir.y, dir.x) * off
+			var half := sqrt(maxf(0.0, sim.arena_radius * sim.arena_radius - off * off))
+			set_lane(mid - dir * half, mid + dir * half)
 	sim.events.append({"t": "twist", "k": kind})
+
+
+## Firecracker String: lays the lane from a to b and restarts the run on it.
+func set_lane(a: Vector2, b: Vector2) -> void:
+	lane_from = a
+	lane_to = b
+	fc_time = 0.0
+	popped = 0
+	bumped.clear()
+	# Runs until the spark reaches the last cracker (Rules.TWISTS' time is a cap).
+	time_left = minf(float(Rules.TWISTS["firecrackers"]["time"]),
+		Rules.FC_TELEGRAPH + Rules.FC_FUSE_DELAY + cracker_s(cracker_count() - 1) / Rules.FC_FUSE_SPEED + 2.0 * Rules.DT)
 
 
 func _end(sim: RoundSim) -> void:
@@ -106,12 +136,116 @@ func _coconuts(sim: RoundSim) -> void:
 				sim.events.append({"t": "hit", "by": 0, "to": f.id, "c": Rules.COCONUT_CHARGE, "twist": true})
 
 
-func _quake(sim: RoundSim) -> void:
-	_quaked = true
-	sim.events.append({"t": "twist_fx", "k": "quake"})
+# --- Firecracker String ---------------------------------------------------
+
+func lane_dir() -> Vector2:
+	return (lane_to - lane_from).normalized()
+
+
+func lane_length() -> float:
+	return lane_from.distance_to(lane_to)
+
+
+## How many crackers the string has: one every FC_SPACING along the lane.
+func cracker_count() -> int:
+	return maxi(1, int(lane_length() / Rules.FC_SPACING))
+
+
+## How far along the lane cracker i lies (the first nearest the entry end).
+func cracker_s(i: int) -> float:
+	return Rules.FC_SPACING * (float(i) + 0.5)
+
+
+func cracker_at(i: int) -> Vector2:
+	return lane_from + lane_dir() * cracker_s(i)
+
+
+## Whether the Nian has set off (the Telegraph is over).
+func nian_running() -> bool:
+	return fc_time >= Rules.FC_TELEGRAPH
+
+
+## How far along the lane the Nian is (0 at the entry edge, past
+## lane_length() once it has run off).
+func nian_s() -> float:
+	return nian_s_at(fc_time)
+
+
+## How far along the lane the fuse spark is (negative before it is lit).
+func fuse_s() -> float:
+	return fuse_s_at(fc_time)
+
+
+## nian_s() and fuse_s() at a given time into the twist (the client draws
+## between ticks with these).
+static func nian_s_at(time: float) -> float:
+	return Rules.FC_RUN_SPEED * maxf(0.0, time - Rules.FC_TELEGRAPH)
+
+
+static func fuse_s_at(time: float) -> float:
+	return Rules.FC_FUSE_SPEED * (time - Rules.FC_TELEGRAPH - Rules.FC_FUSE_DELAY)
+
+
+func _firecrackers(sim: RoundSim) -> void:
+	fc_time += Rules.DT
+	var dir := lane_dir()
+	var side := Vector2(-dir.y, dir.x)
+	if nian_running() and nian_s() <= lane_length():
+		var at := lane_from + dir * nian_s()
+		for f: Fighter in _alive(sim):
+			if bumped.has(f.id) or f.pos.y > Rules.SWING_MAX_HEIGHT_DIFF or f.is_untouchable():
+				continue
+			var fp := Vector2(f.pos.x, f.pos.z)
+			if fp.distance_to(at) > Rules.FC_BUMP_RADIUS + f.stat("radius"):
+				continue
+			# Knocked aside out of the lane (to whichever side it stands on) and along the run.
+			var out := side if side.dot(fp - at) >= 0.0 else -side
+			if f.apply_hit(out + dir * Rules.FC_BUMP_ALONG, Rules.FC_BUMP_CHARGE, 1.0, 1.0, 1.0, false, sim.arena_radius):
+				bumped.append(f.id)
+				sim.events.append({"t": "twist_fx", "k": "nian_bump", "x": at.x, "z": at.y, "id": f.id})
+				sim.events.append({"t": "hit", "by": 0, "to": f.id, "c": Rules.FC_BUMP_CHARGE, "twist": true})
+	var count := cracker_count()
+	while popped < count and fuse_s() >= cracker_s(popped):
+		_pop(sim, popped, side)
+		popped += 1
+	if popped >= count:
+		time_left = 0.0
+
+
+## Cracker i pops: a small strike pushing out from it.
+func _pop(sim: RoundSim, i: int, side: Vector2) -> void:
+	var at := cracker_at(i)
+	sim.events.append({"t": "twist_fx", "k": "pop", "x": at.x, "z": at.y, "i": i})
 	for f: Fighter in _alive(sim):
-		if f.pos.y <= Rules.TWIST_GROUND_Y and not f.is_untouchable():
-			f.drain_balance(Rules.QUAKE_DRAIN)
+		if f.pos.y > Rules.SWING_MAX_HEIGHT_DIFF or f.is_untouchable():
+			continue
+		var away := Vector2(f.pos.x, f.pos.z) - at
+		if away.length() > Rules.FC_POP_RADIUS + f.stat("radius"):
+			continue
+		# Right on top of it: blown out of the lane, to the lane's left.
+		var dir := away if not away.is_zero_approx() else side
+		if f.apply_hit(dir, Rules.FC_POP_CHARGE, 1.0, 1.0, 1.0, false, sim.arena_radius):
+			sim.events.append({"t": "hit", "by": 0, "to": f.id, "c": Rules.FC_POP_CHARGE, "twist": true})
+
+
+## Bots: which way to step to keep out of the running twist's way at p (ZERO
+## if it is nowhere near): the Nian's lane ahead of it, and the unpopped
+## string behind it.
+func bot_avoid(p: Vector2) -> Vector2:
+	if kind != "firecrackers":
+		return Vector2.ZERO
+	var dir := lane_dir()
+	var along := (p - lane_from).dot(dir)
+	var side := Vector2(-dir.y, dir.x)
+	var off := side.dot(p - lane_from)
+	var width := 0.0
+	if along >= nian_s() - Rules.FC_BOT_BEHIND and along <= lane_length():
+		width = Rules.FC_BUMP_RADIUS + Rules.FC_BOT_MARGIN  # the Nian is still to come here
+	elif along >= maxf(0.0, fuse_s()) - Rules.FC_BOT_BEHIND and along < nian_s() and popped < cracker_count():
+		width = Rules.FC_POP_RADIUS + Rules.FC_BOT_MARGIN  # a cracker here has yet to pop
+	if width <= 0.0 or absf(off) >= width:
+		return Vector2.ZERO
+	return (side if off >= 0.0 else -side) * (width - absf(off)) / width
 
 
 func _peach(sim: RoundSim) -> void:
@@ -143,24 +277,29 @@ func _random_spot(max_r: float) -> Vector2:
 
 # --- Sync -----------------------------------------------------------------
 
-## [kind, time_left, peach x, peach z, then x, z, t for each coconut].
+## [kind, time_left, peach x, peach z, lane from x, z, lane to x, z,
+## firecracker time, crackers popped, then x, z, t for each coconut].
 func to_array() -> Array:
-	var a: Array = [kind, time_left, peach.x, peach.y]
+	var a: Array = [kind, time_left, peach.x, peach.y, lane_from.x, lane_from.y, lane_to.x, lane_to.y, fc_time, popped]
 	for d: Array in drops:
 		a.append_array(d)
 	return a
 
 
 func apply_array(a: Array) -> void:
-	if a.size() < 4:
+	if a.size() < 10:
 		kind = ""
 		drops.clear()
 		return
 	kind = String(a[0])
 	time_left = float(a[1])
 	peach = Vector2(float(a[2]), float(a[3]))
+	lane_from = Vector2(float(a[4]), float(a[5]))
+	lane_to = Vector2(float(a[6]), float(a[7]))
+	fc_time = float(a[8])
+	popped = int(a[9])
 	drops.clear()
-	var i := 4
+	var i := 10
 	while i + 2 < a.size():
 		drops.append([float(a[i]), float(a[i + 1]), float(a[i + 2])])
 		i += 3

@@ -49,7 +49,7 @@ MOTIF_ANSWER = [("G5", 0.5), ("F5", 0.5), ("D5", 2.0)]
 
 # Effects renamed after they were rendered keep their first name's seed, so a
 # re-render is still byte-identical to the committed file.
-SEED_NAMES = {"unlock_sparkle": "unicorn_unlock"}
+SEED_NAMES = {"unlock_sparkle": "unicorn_unlock", "ground_quake": "twist_quake"}
 
 
 def rng_for(name: str) -> np.random.Generator:
@@ -1065,10 +1065,12 @@ def stone_crack(rng: np.random.Generator, size: float) -> np.ndarray:
 QUAKE_DRIVE = 3.0  # overtones on the sub rumble, so laptop speakers hear it too
 
 
-def twist_quake(rng: np.random.Generator) -> np.ndarray:
-    """Earthquake: a deep sub rumble swelling and shuddering (D1/D2 under shaken
-    low noise), stone cracks thickening as it grows, a big crack and a taiko boom
-    at the peak, then it settles. Short and low, so the Round still reads."""
+def ground_quake(rng: np.random.Generator) -> np.ndarray:
+    """The ground quaking: a deep sub rumble swelling and shuddering (D1/D2 under
+    shaken low noise), stone cracks thickening as it grows, a big crack and a
+    taiko boom at the peak, then it settles. Short and low, so the Round still
+    reads. Once the Earthquake Twist's stinger (twist_quake); the Bosses' slams
+    and rumbles (the boar's Ground Pound, the octopus, the AI's firewall) use it."""
     total = 1.5
     t = times(total)
     peak = 0.9
@@ -4933,7 +4935,7 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "twist": (twist, 0.3),
     "twist_peach": (twist_peach, 0.35),
     "twist_coconuts": (twist_coconuts, 0.15),
-    "twist_quake": (twist_quake, 0.3),
+    "ground_quake": (ground_quake, 0.3),
     "twist_gong": (twist_gong, 0.4),
     "ui_click": (ui_click, 0.02),
     "ui_join": (ui_join, 0.1),

@@ -124,7 +124,6 @@ var _shake: float = 0.0
 var _hitstop: float = 0.0       ## seconds the other fighters freeze after a parry
 var _flash: float = 0.0         ## screen flash strength (parry)
 var _fov_kick: float = 0.0      ## camera punch-in strength (parry)
-var _rumble: float = 0.0        ## low steady shake (an earthquake building)
 var _twist_title: String = ""
 var _twists := Twists.new()     ## synced from snapshots, for drawing
 var _parry_miss_played: bool = false
@@ -161,6 +160,10 @@ var _shots_taken: int = 0
 ## --screenshot: frames saved of awakened props (leapingtiger_wake_N.png), and when the next is due.
 var _wake_shots: int = 0
 var _wake_shot_at: float = -1.0
+## --screenshot: shots this many seconds into each Twist (its Telegraph, mid-run, the pops).
+const TWIST_SHOT_TIMES: Array[float] = [0.6, 1.9, 3.4]
+var _twist_shot_from: float = -1.0
+var _twist_shots: int = 0
 ## Boss Rush screenshots (--screenshot): [match time due, file tag], taken a
 ## moment after the boar winds up, crashes, is defeated or wins.
 var _boss_shots: Array = []
@@ -963,6 +966,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_twist_title = String(Rules.TWISTS.get(k, {}).get("title", k)).to_upper() + "!"
 			_twist_cue.play(k, _twist_title)  # its own look replaces the plain banner
 			_sfx.play("twist_" + k if _sfx.has("twist_" + k) else "twist")
+			if opts.has("screenshot") and _twist_shots == 0:
+				_twist_shot_from = _match_time
 		"twist_fx":
 			_twist_fx(ev)
 		"respawn":
@@ -1412,9 +1417,18 @@ func _twist_fx(ev: Dictionary) -> void:
 			_fx.sparks(at + Vector3(0, 0.3, 0), Color(0.95, 0.95, 0.85), 24, 6.0)
 			_sfx.play("impact_thud", -2.0, _rng.randf_range(0.95, 1.15))
 			_shake = maxf(_shake, 0.2)
-		"quake":
-			_sfx.play("impact_thud", 0.0, 0.7)
-			_shake = maxf(_shake, 0.7)
+		"pop":
+			# A cracker on the Firecracker String pops.
+			var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+			_fx.cracker_pop(at)
+			_sfx.play("firecracker_light", -3.0, _rng.randf_range(0.9, 1.2))
+			_shake = maxf(_shake, 0.08)
+		"nian_bump":
+			var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+			_fx.ring(at, Color(1.0, 0.35, 0.2, 0.85), 1.6, 0.3)
+			_fx.sparks(at + Vector3(0, 0.6, 0), Color(1.0, 0.8, 0.3), 30, 7.0)
+			_sfx.play("firecracker_burst", 0.0 if int(ev["id"]) == my_id else -4.0, _rng.randf_range(0.95, 1.05))
+			_shake = maxf(_shake, 0.25)
 		"peach":
 			_fx.sparks(Vector3(float(ev["x"]), 0.6, float(ev["z"])), Color(1.0, 0.8, 0.4), 40, 7.0)
 			_sfx.play("signature_ready", 0.0 if int(ev["id"]) == my_id else -6.0)
@@ -1794,9 +1808,7 @@ func _process(delta: float) -> void:
 	_maybe_screenshot()
 	_shake = maxf(0.0, _shake - delta)
 	_fx.update_twist(_twists)
-	# An earthquake rumbles before it strikes.
-	_rumble = 0.12 if _twists.kind == "quake" else 0.0
-	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * maxf(_shake, _rumble) * 0.6 \
+	var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * _shake * 0.6 \
 		* GameSettings.current().shake()
 	# The camera eases in to frame the Round's winner while it dances, and back out.
 	var dancing := _victory_id != -1 and _views.has(_victory_id)
@@ -2537,6 +2549,12 @@ func _maybe_screenshot() -> void:
 		var wake_path := "%s/leapingtiger_wake_%d.png" % [String(opts["screenshot"]), _wake_shots]
 		get_viewport().get_texture().get_image().save_png(wake_path)
 		print("[client] screenshot saved to %s" % wake_path)
+	if opts.has("screenshot") and _twist_shot_from >= 0.0 and _twist_shots < TWIST_SHOT_TIMES.size() \
+			and _match_time >= _twist_shot_from + TWIST_SHOT_TIMES[_twist_shots]:
+		_twist_shots += 1
+		var twist_path := "%s/leapingtiger_twist_%d.png" % [String(opts["screenshot"]), _twist_shots]
+		get_viewport().get_texture().get_image().save_png(twist_path)
+		print("[client] screenshot saved to %s" % twist_path)
 	if opts.has("screenshot") and not _cut_shots.is_empty() and _match_time >= _cut_shots[0]:
 		_cut_shots.pop_front()
 		_cut_shots_taken += 1

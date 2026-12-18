@@ -89,7 +89,7 @@ A small floating platform that fighters fight on, with its own theme and one haz
 _Avoid_: Ring, map, level, stage, island
 
 **Twist**:
-A random happening during a round that every fighter has to deal with, such as a storm of falling coconuts, an earthquake or a golden peach to grab. One runs at a time, none in sudden death, and a room can switch them off: the Room's switch for them is called "Wacko mode".
+A random happening during a round that every fighter has to deal with, such as a storm of falling coconuts, a golden peach to grab, or the Firecracker String: a little Nian runs in panic straight across the arena, bumping whoever is in its lane, and the firecracker string tied to its tail pops cracker by cracker behind it. One runs at a time, none in sudden death, and a room can switch them off: the Room's switch for them is called "Wacko mode". Part of the Match simulation on every peer (ADR 0005).
 _Avoid_: Event (in code, events are what the round reports to clients), random event, modifier
 
 **Hazard**:

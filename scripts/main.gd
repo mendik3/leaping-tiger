@@ -22,6 +22,8 @@ func _ready() -> void:
 		opts["training"] = "still"
 	if opts.has("demo-smash"):
 		Rules.demo_smash = true  # debug only: every landed hit is a Smash
+	if opts.has("twist"):
+		Rules.demo_twist = String(opts["twist"])  # debug only: every Twist is this one, the first early
 	if opts.has("speed"):
 		Engine.time_scale = float(opts["speed"])  # tests only: run rounds faster
 	var headless := DisplayServer.get_name() == "headless"

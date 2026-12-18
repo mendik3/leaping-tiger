@@ -17,6 +17,7 @@ const SIG_RANGE := 4.0         ## uses the Signature only with an opponent this 
 const SIG_CHANCE := 0.02       ## per tick
 const PARRY_CHANCE := 0.06     ## per tick, against a nearby charging opponent
 const AVOID_WEIGHT := 2.0      ## how hard Hazard.bot_avoid() steers, per metre of it
+const TWIST_AVOID_WEIGHT := 3.0  ## how hard Twists.bot_avoid() steers (a Firecracker String's lane)
 const WAKE_CHANCE := 0.05      ## per tick, with a prop to awaken lined up with an opponent
 const WAKE_RANGE := 3.2        ## dashes at a prop at most this far away (a dodge rolls 3.5 m)
 const WAKE_LINE_DEG := 30.0    ## the opponent must be within this angle beyond the prop
@@ -60,6 +61,13 @@ var mode: String = "fights"
 ## How keen the bot is on Flash Cuts (0 never; 1 normal), so a difficulty
 ## setting can scale them.
 var cut_keen: float = 1.0
+
+## How much the bot heeds a running Twist's danger (Twists.bot_avoid: 1 fully,
+## 0 not at all), so a difficulty setting can make an easy bot only partly
+## dodge it (docs/bot-difficulty.md).
+var twist_heed: float = 1.0
+## This tick's step out of the running Twist's way, set by think_in_sim.
+var _twist_away: Vector2 = Vector2.ZERO
 
 var _hold: float = 0.0  ## seconds left to keep charging the current swing
 var _rest: float = 0.0  ## a "swings" dummy: seconds until it may swing again
@@ -165,6 +173,8 @@ func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haza
 		var away := hazard.bot_avoid(me.pos)
 		if away.length_squared() > 0.0001:
 			f.move = (f.move + away * AVOID_WEIGHT).normalized()
+	if _twist_away.length_squared() > 0.0001 and twist_heed > 0.0:
+		f.move = (f.move + _twist_away * TWIST_AVOID_WEIGHT * twist_heed).normalized()
 	var cut_range := Rules.FLASH_CUT_DISTANCE - 0.5
 	var combo_reach := float(Rules.combo_hit(me.animal, 1).get("range", 0.0))
 	if _combo_left > 0.0:
@@ -372,6 +382,7 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 				targets.append({"pos": c["pos"], "state": Fighter.State.NORMAL})
 			continue
 		targets.append({"pos": o.pos, "state": o.state})
+	_twist_away = sim.twists.bot_avoid(Vector2(me.pos.x, me.pos.z)) if sim.twists.enabled else Vector2.ZERO
 	think(me, targets, sim.arena_radius, f, sim.hazard)
 	return f
 

@@ -1123,7 +1123,7 @@ func on_event(ev: Dictionary) -> void:
 		"ai_firewall_rise":
 			_play("swing_charge", -8.0, 0.5)
 		"ai_firewall":
-			_cue("firewall", "twist_quake", -4.0, 1.2)
+			_cue("firewall", "ground_quake", -4.0, 1.2)
 		"ai_shutdown":
 			# Its shutdown cutscene starts (Defeated): the one sound for it.
 			_cue_loop("desperation", 0.0, "")

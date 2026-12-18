@@ -59,6 +59,9 @@ var over_time: float = 0.0  ## seconds the current Round has been over
 var left: Dictionary = {}  ## fighter id -> the tick its player left the Match
 ## Debug (--demo-smash on the host): the host's setting, so every peer plays it.
 var demo_smash: bool = false
+## Debug (--twist ID on the host): every Twist is this one, the first early.
+## Set with use_demo_twist().
+var demo_twist: String = ""
 var sim: RoundSim = null
 ## This tick's events: the Round's own (RoundSim.events) plus the Match's
 ## ("round_over", "match_over", "left"). For effects, scoring and logs only.
@@ -238,6 +241,7 @@ func _start_round() -> void:
 	sim.practice = practice
 	sim.twists.enabled = twists_on
 	sim.twists.seed_with(_rng.randi())
+	_demo_twist_round()
 	if sim.boss != null:
 		sim.boss.seed_with(_rng.randi())
 	var ev := {"t": "round_start", "rn": round_number, "a": sim.hazard.arena_id}
@@ -392,3 +396,16 @@ func snapshot(viewer: int, ev: Array = events) -> Dictionary:
 	if sim.phase == RoundSim.Phase.FIGHT and not sim.projectiles.is_empty():
 		snap["shots"] = sim.projectiles_to_array()
 	return snap
+
+
+## Debug (--twist ID on the host): every Twist from now on is this one, the
+## next early (the Round already built too).
+func use_demo_twist(id: String) -> void:
+	demo_twist = id
+	_demo_twist_round()
+
+
+func _demo_twist_round() -> void:
+	if sim != null and demo_twist != "" and Rules.TWISTS.has(demo_twist):
+		sim.twists.only = demo_twist
+		sim.twists.next_at = Rules.DEMO_TWIST_FIRST
