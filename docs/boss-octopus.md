@@ -180,13 +180,13 @@ The user saw it Stunned "without any visible cause" (the old trigger: all four t
 
 Client and art only; the fight's rules are unchanged.
 
-- **Model** (`model-octopus-v5`): a squat mantle about 1.9 m lower and a bigger face tilted up to the boss camera (larger eyes, brows, monocle and mouth); chunky clubs that read on the deck (bright iron head with a dark rim, ink-dark shaft, jade grip; also the spares, the loose club and the crab's); tentacles with a lighter belly, cupped suckers and curling tips. `OCTOPUS_CAMERA_BIAS` (client) 7 to 5, so its crown clears the Boss bar.
+- **Model** (`model-octopus-v5`): a squat mantle about 1.9 m lower and a bigger face tilted up to the boss camera (larger eyes, brows, monocle and mouth); chunky clubs that read on the deck (bright iron head with a dark rim, ink-dark shaft, jade grip; also the spares, the loose club and the crab's); tentacles with a lighter belly, cupped suckers and curling tips. With the shorter mantle its crown clears the Boss bar (`OCTOPUS_CAMERA_BIAS` stays 7: lowering it moves the head up the screen).
 - **Finish** (`OctopusBossView.FINISH`, applied as the view loads the model): wet glossy skin with a soft rim light, glassy eyes, gold monocle. Its Rage flushes the real model's skin red (it only did on the stand-in).
 - **Defeat:** it flickers into green scrolling 1s and 0s (`MATRIX_*`), a nod to the Giant AI who comes next, for about 3 s, then sinks.
 - **Reaching tentacles** stretch along their reach only (`GLB_STRETCH_GIRTH`), no longer ballooning.
 - **The wave** over the low rail (junk deck arena view) is one curling wave with a foamy lip instead of sphere crests; its Telegraph is sea-foam with chevrons sliding seaward.
 - **Ink puddles:** a shader (`PUDDLE_SHADER`): near-black, glossy, a thin-film rainbow sheen, a lobed edge and a soaked ring in the wood.
-- **Props** (`model-octopus-props2`, `assets/bosses/octopus_props/`): `grab_wrap` coils and squeezes the held fighter, its stub reaching back to the rail; `putter` addresses each chip shot with waggles and strokes it through.
+- **Props** (`model-octopus-props2`, `assets/bosses/octopus_props/`): `grab_wrap` coils and squeezes the held fighter (fitted to its drawn width, the client passing the fighters' models via `set_fighter_nodes`), its stub reaching back to the rail and that tentacle's club hidden; `putter` addresses each chip shot with waggles and strokes it through.
 - **Pop-ups** stack instead of overlapping; STUNNED! shows over the deck in front of its head.
 - **Taunt box** restyled like the round plaque: ink brush strokes, a club-green 八 seal, gold name, cream line.
 - Animation (hit flinch, a Stunned flop that shows the face, rising from the sea at the start): branch `octopus-anim2`.
