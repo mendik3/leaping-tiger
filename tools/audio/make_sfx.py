@@ -4890,6 +4890,7 @@ LOCK_WHINE = ("A5", "D7")   # the mark's whine rises between these
 DASH_WINDUP_LEN = 0.6       # s: short, under the Rage's 0.8 s lane Telegraph
 DASH_TRIM_DB = 2.0          # dragon_dash over the other cues: louder than the dive
 WAVE_LEN = 1.6              # s: the Cloud wave's rumble
+WAVE_BREAK_ATTACK = 0.008   # s: its crest breaks this fast, so the wave is heard as it sets off
 
 
 def _crackle(rng: np.random.Generator, duration: float, rate_start: float, rate_end: float,
@@ -4986,19 +4987,21 @@ def dragon_imp_return(rng: np.random.Generator) -> np.ndarray:
 
 
 def dragon_wave(rng: np.random.Generator) -> np.ndarray:
-    """A Cloud wave sets off: a deep rolling rumble like surf (low noise
-    swelling to 0.35 s and rolling away, heaving 4 then 2 times a second),
-    its crest curling over (a band climbing to 3 kHz and falling back), a
-    fizz of foam along it and a soft weight as it rises."""
+    """A Cloud wave sets off: its crest breaking at once (a rushing band
+    starting at 1.8 kHz, climbing to 3 kHz by 0.15 s and falling back, with
+    a fizz of foam), over a deep rolling rumble like surf (low noise
+    swelling to 0.35 s and rolling away, heaving 4 then 2 times a second)
+    and a soft weight as it rises."""
     out = silence(WAVE_LEN)
     t = times(WAVE_LEN - 0.05)
     n = len(t)
     roll = 0.75 + 0.25 * np.sin(2 * np.pi * np.cumsum(4.0 - 2.0 * t / t[-1]) / SR)
     env = swell(t, 0.35, 1.4, 0.45)
     low = fft_band(noise(rng, n), 50.0, 500.0)
-    crest = svf_bandpass(noise(rng, n), vx.curve([(0.0, 600.0), (0.4, 3000.0), (t[-1], 900.0)], n, log=True), 1.3)
-    foam = fft_band(noise(rng, n), 3000.0, 9000.0) * _rough(rng, n, 60.0) * swell(t, 0.5, 1.2, 0.35)
-    mix = _norm(low) * env * roll + 0.7 * _norm(crest) * env + 0.3 * _norm(foam)
+    crest = svf_bandpass(noise(rng, n), vx.curve([(0.0, 1800.0), (0.15, 3000.0), (t[-1], 900.0)], n, log=True), 1.3)
+    crest_env = 0.75 * attack_decay(t, WAVE_BREAK_ATTACK, 0.3) + 0.5 * env  # it breaks at once, then rolls on
+    foam = fft_band(noise(rng, n), 3000.0, 9000.0) * _rough(rng, n, 60.0) * attack_decay(t, WAVE_BREAK_ATTACK, 0.4)
+    mix = _norm(low) * env * roll + 0.9 * _norm(crest) * crest_env + 0.35 * _norm(foam)
     place(out, _end_fade(_norm(mix), 0.15), 0.0, 1.0)
     place(out, _norm(body_thump(95.0, 45.0, 0.6, 0.18)), 0.02, 0.4)
     return reverb(out, rng, 0.6, 0.15, wet=0.12, brightness=5000)
@@ -5073,6 +5076,8 @@ def dragon_dash(rng: np.random.Generator) -> np.ndarray:
 # voiced (like the groan and the laugh): a brassy horn growl with a rasp, gongs
 # and thunder, so ADR 0017's voice acting does not apply (docs/audio.md).
 ROAR_RASP = (1200.0, 4200.0)  # Hz: the rasp band that carries a roar over a fight
+ROAR_LOW_CUT = 160.0        # Hz: the roars' lows are cut here so they carry on laptop speakers, not just subwoofers
+ROAR_WEIGHT = 0.25          # the roar's octave-down weight, under its brass
 RAGE_LEN = 2.4              # s
 INTRO_LEN = 3.0             # s
 REJECT_SPIT_AT = 0.13       # s: the Pearl pops back out of the wrong hole
@@ -5094,10 +5099,10 @@ def _roar(rng: np.random.Generator, duration: float, pts: list[tuple[float, floa
     k = t / duration
     throat = svf_bandpass(tone, 500.0 + 900.0 * np.sin(np.pi * np.clip(k * 1.4, 0, 1)), 1.8) \
         + 0.7 * svf_bandpass(tone, 1500.0 + 1200.0 * np.sin(np.pi * np.clip(k * 1.2, 0, 1)), 2.5)
-    weight = np.sin(ph / 2) * 0.6
+    weight = np.sin(ph / 2)
     chop = 0.55 + 0.45 * np.abs(growl)
     hiss = fft_band(noise(rng, n), *ROAR_RASP) * chop * _rough(rng, n, 90.0)
-    mix = _norm(throat) * chop + 0.4 * _norm(weight) + rasp * _norm(hiss)
+    mix = _norm(throat) * chop + ROAR_WEIGHT * _norm(weight) + rasp * _norm(hiss)
     env = swell(t, duration * 0.3, 0.7, duration * 0.3) * np.clip(t / 0.03, 0, 1)
     return _end_fade(_norm(saturate(_norm(mix) * env, 2.0)), 0.1)
 
@@ -5128,19 +5133,22 @@ def dragon_rage(rng: np.random.Generator) -> np.ndarray:
     for i, at in enumerate((1.45, 1.58, 1.69, 1.78, 1.86)):  # the dragon-dance drums rolling on
         place(out, _norm(taiko(rng, 95.0, 0.3, 0.08)), at, 0.25 + 0.06 * i)
     place(out, _norm(cymbal(rng, 0.5, 0.12, low=3000.0)), 1.86, 0.3)
-    return reverb(out, rng, 0.9, 0.22, wet=0.18, brightness=6000)
+    return reverb(fft_band(out, ROAR_LOW_CUT), rng, 0.9, 0.22, wet=0.18, brightness=6000)
 
 
 def dragon_intro(rng: np.random.Generator) -> np.ndarray:
     """Lady Lung arrives: wind rushing in over the clouds (a band rising
-    300 Hz to 2.2 kHz, heard from the first moment), a deep, long roar (D2 swelling up to D3, sagging to
+    700 Hz to 2.2 kHz, loud from the first moment, with a shimmer of
+    cymbal and an A6 glint as she sweeps in), a deep, long roar (D2 swelling up to D3, sagging to
     A2 and D2, growling 24 times a second) over a big D3 gong and a thunder
     roll, then, vain as ever, a bright pearl chime (D7, A6, D7) as she shows
     off her Pearl."""
     out = silence(INTRO_LEN)
     t = times(1.0)
-    rush = _wind(rng, 1.0, [(0.0, 300.0), (1.0, 2200.0)], 2.0, 4.0, 0.04) * (0.3 + 0.7 * swell(t, 0.8, 1.5, 0.15))
-    place(out, _end_fade(_norm(rush), 0.1), 0.0, 0.55)
+    rush = _wind(rng, 1.0, [(0.0, 700.0), (1.0, 2200.0)], 2.0, 4.0, 0.04) * (0.7 + 0.3 * swell(t, 0.8, 1.5, 0.15))
+    place(out, _end_fade(_norm(rush), 0.1), 0.0, 0.8)
+    place(out, _norm(cymbal(rng, 1.0, 0.3, low=2500.0)), 0.0, 0.35)  # a shimmer of scales as she sweeps in
+    place(out, _glass_chime(pitch("A6"), 0.4, 0.1), 0.0, 0.3)
     place(out, _thunder_crack(rng, 1.6), 0.6, 0.6)
     roar = _roar(rng, 2.0, [(0.0, pitch("D2")), (0.45, pitch("D3")), (1.2, pitch("A2")), (2.0, pitch("D2"))], 24.0, rasp=0.9)
     place(out, roar, 0.6, 1.0)
@@ -5148,10 +5156,10 @@ def dragon_intro(rng: np.random.Generator) -> np.ndarray:
     for at, note, gain in ((2.1, "D7", 0.5), (2.22, "A6", 0.4), (2.34, "D7", 0.55)):
         place(out, _pearl(pitch(note), 0.45, 0.12), at, gain)
     place(out, _glass_chime(pitch("D6"), 0.45, 0.15), 2.1, 0.3)
-    return reverb(out, rng, 1.1, 0.28, wet=0.22, brightness=6500)
+    return reverb(fft_band(out, ROAR_LOW_CUT), rng, 1.1, 0.28, wet=0.22, brightness=6500)
 
 
-def _hollow_knock(freq_start: float, freq_end: float, duration: float, tc: float) -> np.ndarray:
+def _pearl_plok(freq_start: float, freq_end: float, duration: float, tc: float) -> np.ndarray:
     """A hollow 'plok', like a ball dropping into a bamboo tube: a body that
     falls in pitch with a strong second partial, peak 1."""
     t = times(duration)
@@ -5167,9 +5175,9 @@ def dragon_pearl_sunk(rng: np.random.Generator) -> np.ndarray:
     out = silence(0.9)
     place(out, _pearl(pitch("D6"), 0.15, 0.03), 0.0, 0.5)
     place(out, _norm(click(rng, 0.004, 2500.0, 10000.0)), 0.0, 0.4)
-    place(out, _hollow_knock(pitch("D5"), pitch("A4"), 0.25, 0.06), 0.05, 0.8)
+    place(out, _pearl_plok(pitch("D5"), pitch("A4"), 0.25, 0.06), 0.05, 0.8)
     for at, gain in ((0.11, 0.35), (0.15, 0.25), (0.18, 0.15)):  # rattling round the hole
-        place(out, _hollow_knock(pitch("A5"), pitch("D5"), 0.06, 0.012), at, gain)
+        place(out, _pearl_plok(pitch("A5"), pitch("D5"), 0.06, 0.012), at, gain)
     for i, note in enumerate(("D6", "A6", "D7")):
         place(out, _pearl(pitch(note), 0.4, 0.1), 0.24 + 0.08 * i, 0.5 + 0.1 * i)
     return reverb(out, rng, 0.5, 0.12, wet=0.12, brightness=8000)
@@ -5182,7 +5190,7 @@ def dragon_pearl_rejected(rng: np.random.Generator) -> np.ndarray:
     and a cheeky pearl ping on C6. Funny: a raspberry, not a fail buzzer."""
     out = silence(0.6)
     place(out, _norm(click(rng, 0.004, 2500.0, 10000.0)), 0.0, 0.35)
-    place(out, _hollow_knock(pitch("D5"), pitch("A4"), 0.12, 0.04), 0.0, 0.7)
+    place(out, _pearl_plok(pitch("D5"), pitch("A4"), 0.12, 0.04), 0.0, 0.7)
     tp = times(0.06)
     pop = fft_band(noise(rng, len(tp)), 600.0, 5000.0) * attack_decay(tp, 0.002, 0.012)
     place(out, _norm(pop), REJECT_SPIT_AT, 0.9)
