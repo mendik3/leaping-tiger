@@ -15,7 +15,7 @@ extends Node3D
 ## and arcs, then end_frame(delta); bursts may be fired any time between.
 
 const PUFFS := 260
-const BILLOWS := 420
+const BILLOWS := 1200  ## DRAGON_WAVE_MAX waves of up to ~75 billows a row, 4 rows, across the whole floor
 const GLOWS := 320
 const HALOS := 64
 const SHOCKS := 20

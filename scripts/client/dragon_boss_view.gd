@@ -138,6 +138,7 @@ const STOP_STUN_HIT := 0.07
 const STOP_CRASH := 0.12
 const STOP_WHISKER := 0.09
 const STOP_DEFEAT := 0.16
+const HOLD_GAP := 0.35   ## s at least between two of her hit-stops, so a flurry of hits never freezes her for long
 ## The lane Telegraph (dive, Streak): a shader strip with a crisp edge at the
 ## sim's half-width, a dark outline just outside it, chevrons racing along
 ## it toward where she ends, a fill sweeping up it to the hit, and a glow
@@ -250,6 +251,7 @@ var _lane_mi: MeshInstance3D
 var _lane_im: ImmediateMesh
 var _lane_sh: ShaderMaterial
 var _freeze := 0.0                  ## s left of her own hit-stop
+var _held_at := -9.0                ## when her last hit-stop began
 var _held_a: Array = []             ## the snapshots she is frozen in
 var _held_b: Array = []
 var _held_t := 0.0
@@ -586,8 +588,9 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 
 ## Her own hit-stop, s (the longest asked for wins; off with the hit-stop setting).
 func _hold(sec: float) -> void:
-	if GameSettings.current().hitstop_on():
+	if GameSettings.current().hitstop_on() and _time - _held_at >= HOLD_GAP:
 		_freeze = maxf(_freeze, sec)
+		_held_at = _time
 
 
 ## Fighters under her stay readable: a segment (or her head) nearer the
@@ -611,8 +614,8 @@ func _see_through(cam: Camera3D, delta: float) -> void:
 	for id: int in fighters_at:
 		var at := fighters_at[id] as Vector3
 		var mid := at + Vector3(0, 0.7, 0)
-		# Up on her back as a bridge, she is its floor: no need to see through.
-		if cam.is_position_behind(mid) or (_lie > 0.5 and at.y > 0.25):
+		# Lying as a bridge she is low floor that fighters run along: never faded or ringed.
+		if cam.is_position_behind(mid) or _lie > 0.5:
 			continue
 		var sf := cam.unproject_position(mid)
 		var fr := (cam.unproject_position(mid + right * 0.6) - sf).length()
@@ -1310,7 +1313,7 @@ func _glow_back(s: Array, act: int, act_time: float) -> void:
 		_back_mat.albedo_color.a = 0.0
 		return
 	var col := _bridge_col(act, act_time)
-	_back_mat.albedo_color = Color(col, 0.22 + 0.1 * sin(_time * 3.0))
+	_back_mat.albedo_color = Color(col, 0.06 + 0.04 * sin(_time * 3.0))
 
 
 ## Its body lying across the void: a flat, lit walkway the width of the
@@ -1322,7 +1325,11 @@ func _draw_bridge(s: Array, pts: Array[Vector3], head: Vector3, act: int, act_ti
 	var prev := Vector2(head.x, head.z)
 	for p in pts:
 		var q := Vector2(p.x, p.z)
-		_strip(prev, q, Rules.DRAGON_BRIDGE_WIDTH * 0.5, col, 0.4)
+		# Two thin edge lines, not a full-width strip, so her jade back and gold spine show.
+		var dd := (q - prev).normalized() if q.distance_to(prev) > 0.001 else Vector2.RIGHT
+		var nn := Vector2(-dd.y, dd.x) * (Rules.DRAGON_BRIDGE_WIDTH * 0.5)
+		_strip(prev + nn, q + nn, 0.05, col, 0.4)
+		_strip(prev - nn, q - nn, 0.05, col, 0.4)
 		prev = q
 
 
