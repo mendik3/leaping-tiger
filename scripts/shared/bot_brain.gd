@@ -96,6 +96,9 @@ var _octo_barrel: int = -1
 var _octo_tee: int = -1
 var _octo_golf: bool = false
 var _octo_tapped: bool = false
+## Against the Marionette Nian: the charge this bot holds its Swing to as it
+## golfs a firecracker (0: not golfing).
+var _nian_golf_charge: float = 0.0
 ## The chip shot (its serial) this bot last planned for, and whether it Parries
 ## it back; whether it disarms the coming club with a Parry.
 var _octo_chip: int = -1
@@ -413,6 +416,10 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 	var dragon := b as DragonBoss
 	if dragon != null:
 		_dragon_fight(me, sim, dragon, f)
+		return
+	var nian := b as NianBoss
+	if nian != null:
+		_nian_fight(me, sim, nian, f)
 		return
 	var boar := b as BoarBoss
 	if boar == null or not b.is_in() or b.is_stunned() \
@@ -814,6 +821,226 @@ func _octo_dodge_grab(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 			and me.state == Fighter.State.NORMAL and gap < Rules.OCTOPUS_GRAB_RADIUS + r:
 		f.dodge = _octo_safe_roll(p, out, o.rim)
 	return true
+
+
+## Against the Marionette Nian (NianBoss): first out of whatever its shadow
+## says is coming (out of a swipe's arc or a charge's lane, well clear of a
+## dance, rolling through a stomp's Quake ring, off a marked Cable lash).
+## While it flinches everyone strikes it. Otherwise the bots in even slots
+## golf the firecracker nearest them at it (from behind the bundle, a Swing
+## charged to carry the distance), and the rest strike the string of the
+## nearest limb that is not about to strike.
+func _nian_fight(me: Fighter, sim: RoundSim, n: NianBoss, f: InputFrame) -> void:
+	if n.is_defeated():
+		return
+	var p := Vector2(me.pos.x, me.pos.z)
+	var free := me.state == Fighter.State.NORMAL or me.state == Fighter.State.CHARGING
+	_nian_plan(me, sim, n, f, p, free)
+	# Never off the rim, nor onto boards about to crumble away.
+	var rim := _nian_rim(sim, n)
+	if free and f.move != Vector2.ZERO and p.length() > rim - Rules.NIAN_BOT_RIM_MARGIN and f.move.dot(p) > 0.0:
+		f.move = (f.move - p.normalized() * 2.0 * f.move.dot(p.normalized())).normalized()
+		f.dodge = f.dodge and f.move.dot(p) < 0.0
+
+
+## The rim a bot should keep inside: the arena's, or where it is crumbling to.
+static func _nian_rim(sim: RoundSim, n: NianBoss) -> float:
+	return sim.arena_radius if n.floor_to <= 0.0 else minf(sim.arena_radius, n.floor_to)
+
+
+func _nian_plan(me: Fighter, sim: RoundSim, n: NianBoss, f: InputFrame, p: Vector2, free: bool) -> void:
+	var r := me.stat("radius")
+	if free and _nian_dodge(me, p, r, n, f):
+		_nian_golf_charge = 0.0
+		return
+	if free and not n.is_stunned() and n.flinch_cool <= Rules.NIAN_BOT_GOLF_COOL and _nian_golfer(me, sim):
+		var golf_stage := sim.hazard as PuppetStage
+		if golf_stage != null and _nian_golf(me, p, r, n, golf_stage, _nian_rim(sim, n), f):
+			return
+	_nian_golf_charge = 0.0
+	var away := sim.hazard.bot_avoid(me.pos)
+	var stage := sim.hazard as PuppetStage
+	if stage != null and not stage.lit_bundles().is_empty() and not n.is_stunned() \
+			and n.body_distance(p) < Rules.PUPPET_BURST_RADIUS + Rules.PUPPET_BOT_AVOID_MARGIN:
+		# A teammate's firecracker is on its way to the Nian: out of its burst.
+		var near: Vector2 = n.nearest_point(p)[0]
+		away += (p - near).normalized() if p.distance_to(near) > 0.05 else -n.facing
+	if free and away.length_squared() > 0.0001 and not n.is_stunned():
+		# A lit firecracker is coming down near: step clear of its burst first.
+		f.move = away.normalized()
+		f.aim = Vector2(n.centre.x - p.x, n.centre.y - p.y).normalized()
+		return
+	var at := _nian_strike_spot(n, p)
+	think(me, [{"pos": Vector3(at.x, 0.0, at.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+	if _nian_hold_off(me, p, r, n):
+		# Something is coming its way: no Combo or Signature to be caught in.
+		f.swing = false
+		f.signature = false
+
+
+## Whether a bot should not commit to an attack now: what the Nian's shadow
+## shows (or its dance, or a marked lash) would reach it, the Nian strikes
+## within NIAN_BOT_COMMIT s anywhere near it, or a Puppet routine is under way
+## near it. Bots read the tell as it is shown (move, limb, aim and lane hold a
+## lie until its reveal), so a Lying shadow fools them until it flickers.
+func _nian_hold_off(me: Fighter, p: Vector2, r: float, n: NianBoss) -> bool:
+	if n.is_stunned():
+		return false
+	if _nian_dodge(me, p, r, n, InputFrame.new()):
+		return true
+	if n.in_routine and n.body_distance(p) < Rules.NIAN_DANCE_REACH + r + Rules.NIAN_BOT_ROUTINE_CLEAR:
+		return true  # a Puppet routine has more blows to come: stay free to step out of each
+	var telling := n.act == NianBoss.Act.TELL or n.act == NianBoss.Act.POSE
+	return telling and float(n.strike_ticks()) * Rules.DT < Rules.NIAN_BOT_COMMIT \
+		and n.body_distance(p) < Rules.NIAN_DANCE_REACH + r
+
+
+## Whether this bot golfs firecrackers: the even slots among the fighters in
+## play, so about half the team.
+static func _nian_golfer(me: Fighter, sim: RoundSim) -> bool:
+	var slot := 0
+	for id: int in sim.fighters:
+		if id == me.id:
+			return slot % 2 == 0
+		if (sim.fighters[id] as Fighter).is_in():
+			slot += 1
+	return false
+
+
+## Steps (or rolls) out of what the Nian's shadow shows is coming; true if it
+## had to.
+func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) -> bool:
+	var out := Vector2.ZERO
+	var urgent := false
+	var telling := n.act == NianBoss.Act.TELL or n.act == NianBoss.Act.POSE
+	var soon := float(n.strike_ticks()) * Rules.DT
+	var clear := Rules.NIAN_BOT_LANE_CLEAR
+	if (telling and n.move == NianBoss.Move.DANCE) or n.act == NianBoss.Act.DANCE:
+		var d := p - n.centre
+		if d.length() < Rules.NIAN_DANCE_REACH + r + Rules.NIAN_BOT_DANCE_CLEAR:
+			out += d.normalized() if d.length() > 0.05 else Vector2(0, 1)
+			urgent = n.act == NianBoss.Act.DANCE or soon < Rules.NIAN_BOT_URGENT_DANCE
+	elif telling and n.move == NianBoss.Move.SWIPE and n.limb >= 0:
+		var base := n.limb_point(n.limb)
+		if Hazard.in_sweep(base, n.swipe_aim, p, r + clear, Rules.NIAN_SWIPE_REACH, Rules.NIAN_SWIPE_HALF_ARC_DEG, 0.0):
+			var d := p - base
+			var side := Vector2(-n.swipe_aim.y, n.swipe_aim.x)
+			if side.dot(d) < 0.0:
+				side = -side
+			out += side + (d.normalized() if d.length() > 0.05 else n.swipe_aim) * Rules.NIAN_BOT_SIDESTEP_PULL
+			urgent = soon < Rules.NIAN_BOT_URGENT
+	elif (telling and n.move == NianBoss.Move.HORN) or n.act == NianBoss.Act.CHARGE:
+		var a := n.centre - n.facing * Rules.NIAN_HALF_LENGTH
+		var b := n.lane_end + n.facing * (Rules.NIAN_HEAD_FORWARD + Rules.NIAN_HEAD_RADIUS)
+		var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+		if p.distance_to(q) < Rules.NIAN_HALF_WIDTH + r + clear and (p - n.centre).dot(n.facing) > -Rules.NIAN_HALF_LENGTH:
+			var side := Vector2(-n.facing.y, n.facing.x)
+			if side.dot(p - q) < 0.0:
+				side = -side
+			out += side
+			urgent = n.act == NianBoss.Act.CHARGE or soon < Rules.NIAN_BOT_URGENT
+	elif telling and n.move == NianBoss.Move.STOMP and n.limb >= 0:
+		var d := p - n.limb_point(n.limb)
+		if d.length() < Rules.NIAN_RING_REACH + r:
+			out += d.normalized() if d.length() > 0.05 else -n.facing
+	for g: Dictionary in n.rings:
+		var c := Vector2(float(g["x"]), float(g["z"]))
+		var gap := p.distance_to(c) - r * Rules.NIAN_RING_FOOT - float(g["r"]) - Rules.NIAN_RING_HALF
+		if gap > 0.0 and gap < Rules.NIAN_RING_SPEED * Rules.NIAN_BOT_RING_LEAD + Rules.NIAN_BOT_RING_SLACK and me.dodge_cooldown <= 0.0:
+			f.move = (c - p).normalized()  # roll in through it
+			f.dodge = true
+			return true
+	if n.lash_warn > 0.0:
+		var q := Geometry2D.get_closest_point_to_segment(p, n.lash_from, n.lash_to)
+		if p.distance_to(q) < Rules.NIAN_LASH_HALF_WIDTH + r + clear:
+			out += (p - q).normalized() if p.distance_to(q) > 0.05 else Vector2(-(n.lash_to - n.lash_from).normalized().y,
+				(n.lash_to - n.lash_from).normalized().x)
+			urgent = urgent or n.lash_warn < Rules.NIAN_BOT_URGENT_LASH
+	if out == Vector2.ZERO:
+		return false
+	f.move = out.normalized()
+	f.aim = f.move
+	if urgent and me.dodge_cooldown <= 0.0 and me.state == Fighter.State.NORMAL:
+		f.dodge = true
+	return true
+
+
+## Golfs the firecracker lying nearest it (one its Swing can carry into the
+## Nian) at the Nian: walks round behind it, then charges a Swing just hard
+## enough to carry it into the Nian's body. False if there is none to golf.
+func _nian_golf(me: Fighter, p: Vector2, r: float, n: NianBoss, stage: PuppetStage, rim: float, f: InputFrame) -> bool:
+	var best: Firecracker = null
+	var best_d := Rules.NIAN_BOT_GOLF_RANGE
+	var longest := _fc_range(Rules.NIAN_BOT_GOLF_MAX_CHARGE, me.stat("power"))
+	for b: Firecracker in stage.bundles:
+		if b.lit:
+			continue
+		var at := Vector2(b.pos.x, b.pos.z)
+		var behind := at - (n.centre - at).normalized() * (r + Rules.NIAN_BOT_GOLF_STAND)
+		if n.body_distance(at) > longest or at.distance_to(p) > best_d \
+				or behind.length() > rim - Rules.NIAN_BOT_RIM_MARGIN:
+			continue
+		best_d = at.distance_to(p)
+		best = b
+	if best == null:
+		return false
+	var at := Vector2(best.pos.x, best.pos.z)
+	var shot := (n.centre - at).normalized() if n.centre.distance_to(at) > 0.1 else Vector2(0, -1)
+	var stand := at - shot * (r + Rules.NIAN_BOT_GOLF_STAND)
+	var to := stand - p
+	f.aim = (at - p).normalized() if at.distance_to(p) > 0.1 else shot
+	if to.length() > Rules.NIAN_BOT_GOLF_ARRIVE and me.state != Fighter.State.CHARGING:
+		# Round behind the bundle, not through it (a Swing on the way would knock it off line).
+		var detour := stand
+		if (p - at).dot(shot) > -Rules.NIAN_BOT_GOLF_AROUND * Rules.NIAN_BOT_GOLF_BEHIND and p.distance_to(at) < Rules.NIAN_BOT_GOLF_AROUND:
+			var across := Vector2(-shot.y, shot.x)
+			detour = at + across * (Rules.NIAN_BOT_GOLF_AROUND if across.dot(p - at) >= 0.0 else -Rules.NIAN_BOT_GOLF_AROUND) * Rules.NIAN_BOT_GOLF_DETOUR \
+				- shot * Rules.NIAN_BOT_GOLF_STAND
+		f.move = (detour - p).normalized()
+		_nian_golf_charge = 0.0
+		return true
+	if me.state == Fighter.State.NORMAL and _nian_golf_charge <= 0.0:
+		# How hard: the least charge whose lob comes down past the Nian's near side.
+		var least := maxf(Rules.NIAN_BOT_GOLF_MIN_CHARGE, Rules.PROJECTILE_CHARGE + _projectile_margin(me))
+		var need := n.body_distance(at) + Rules.NIAN_BOT_GOLF_OVER
+		var c := least
+		while c < Rules.NIAN_BOT_GOLF_MAX_CHARGE and _fc_range(c, me.stat("power")) < need:
+			c += Rules.NIAN_BOT_CHARGE_STEP
+		_nian_golf_charge = minf(c, Rules.NIAN_BOT_GOLF_MAX_CHARGE)
+	f.swing = me.state != Fighter.State.CHARGING or me.charge < _nian_golf_charge
+	if not f.swing:
+		_nian_golf_charge = 0.0
+	return true
+
+
+## How far a Swing of this charge and power golfs a firecracker before it
+## comes down (Firecracker.apply_hit, as the Gong Golf ball's lob).
+static func _fc_range(charge: float, power: float) -> float:
+	var speed := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, charge) * sqrt(power)
+	var up := maxf(Rules.GONG_LOB_LIFT * smoothstep(Rules.GONG_LOB_FROM, 1.0, charge), Rules.PUPPET_FC_MIN_LIFT)
+	return minf(speed, Rules.PROP_SPEED_MAX) * 2.0 * up / Rules.GRAVITY
+
+
+## Where to strike the Nian from p: anywhere on it while it flinches (the
+## nearest point), else the nearest limb whose string is on and that is not
+## about to strike.
+static func _nian_strike_spot(n: NianBoss, p: Vector2) -> Vector2:
+	if n.is_stunned() or n.strings_left() == 0:
+		return n.nearest_point(p)[0]
+	var best := Vector2.INF
+	for k in NianBoss.STRINGS:
+		if not n.string_on(k):
+			continue
+		var busy := k == n.limb and n.act in [NianBoss.Act.TELL, NianBoss.Act.POSE, NianBoss.Act.SWIPE,
+			NianBoss.Act.STOMP, NianBoss.Act.CHARGE]
+		if busy:
+			continue
+		var c := n.limb_point(k)
+		if c.distance_to(p) < best.distance_to(p):
+			best = c
+	if best == Vector2.INF:
+		return n.centre
+	return best
 
 
 ## Against the Giant AI (AiBoss): while its guard is down (Overheated, its

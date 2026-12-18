@@ -188,12 +188,56 @@ One Boss of the Ladder, and the Round the team fights it in: the first Rung is t
 _Avoid_: Level, stage, floor, wave
 
 **Boss**:
-The big opponent of a Boss Rush, part of the Round's simulation like the fighters but not one of them: it has health instead of Balance, is never knocked back, and has its own loop of attacks. The first is Old Bristle, the Giant Boar, fought in the Bamboo Grove Shrine; the second Master Eight-Iron, the Giant Octopus, on the Drifting Junk; the third Lady Lung, the Pearl Dragon, over the Sea of Clouds; the fourth LAO-9000, the Giant AI, in the Jade Server Shrine. Each is a Rung of the Ladder, or the Room picks one alone. A Boss that runs out of health is Defeated.
+The big opponent of a Boss Rush, part of the Round's simulation like the fighters but not one of them: it has health instead of Balance, is never knocked back, and has its own loop of attacks. The first is Old Bristle, the Giant Boar, fought in the Bamboo Grove Shrine; the second Master Eight-Iron, the Giant Octopus, on the Drifting Junk; the third Lady Lung, the Pearl Dragon, over the Sea of Clouds; the fourth the Marionette Nian on the Shadow Puppet Stage; and last LAO-9000, the Giant AI, in the Jade Server Shrine. Each is a Rung of the Ladder, or the Room picks one alone. A Boss that runs out of health is Defeated.
 _Avoid_: Enemy, monster, mob, NPC; "health" is only for a Boss (fighters have Balance)
 
 **Giant Octopus**:
 Master Eight-Iron, a Boss: a snobbish golf pro clinging to the stern of the Drifting Junk, its head over the rail and four tentacles gripping the rail, each holding a golf club, with a caddy bag of spare clubs on its back. It never walks; a tentacle moving to another grip spot lets go, sinks and slithers along the hull outside the rail, and rises there. It practice-swings (its Telegraph: the arc marked on the deck) before each big club swing, Heaves the deck, and spits Ink blobs. A Club clash knocks a club out of a tentacle, which is then bare and can be severed; Caddy crabs bring it fresh clubs; a returned shot in its face (a golfed-back barrel past its Goalies, or a chip shot) Stuns it. Strikes on an armed tentacle or its head outside an opening bounce off ("BLOCKED"). Its fight has a front nine and a Back nine, and it says Taunts like the Giant AI's, as a prim golf pro.
 _Avoid_: Kraken, squid (in code: `octopus`, `OctopusBoss`)
+
+**Marionette Nian**:
+A Boss: the New Year beast of legend (a lion-like head, one horn, a big grin, a shaggy mane) rebuilt as a giant brass-and-lacquer marionette on the Shadow Puppet Stage, silent and jerky, worked from the sky on five green Strings by LAO-9000. Every attack shows first as its shadow on the paper screen (the Shadow Telegraph): a claw swipe, a stomp with a small Quake ring, a horn charge along a lane, a Puppet dance. Like the Nian of legend it fears loud noise: a Firecracker burst near it makes it Flinch. Cutting all five Strings Defeats it, whatever its health; then a huge green eye opens in the clouds above the arena.
+_Avoid_: Lion dance, dragon, puppet boss (in code: `nian`, `NianBoss`)
+
+**String**:
+One of the Marionette Nian's five green cables (front legs, hind legs, head), a Part: a strike that reaches its limb hurts it in full. Cut, it stays cut, its limb flops limp and that limb's attack is gone (a front leg's swipe, a hind leg's stomp, the head's horn charge).
+_Avoid_: Wire, thread, rope (a Cable lash is a loose cable, not a String)
+
+**Shadow Telegraph**:
+The Marionette Nian's Telegraph: its shadow on the Shadow Puppet Stage's paper screen strikes each attack's pose a beat before the puppet snaps into it and strikes. Read the shadow, dodge the puppet.
+_Avoid_: Preview, ghost
+
+**Puppet routine**:
+The Marionette Nian now and then chains two or three moves back to back (say a swipe with each front leg, then a stomp), each from a String still on. Its shadow first acts out every pose of the routine in turn (the routine's rehearsal), then the puppet strikes them one after another with only short gaps between.
+_Avoid_: Combo (a fighter's string of hits), chain, sequence
+
+**Lying shadow**:
+In its Rage, LAO-9000 now and then cheats: the Nian's Shadow Telegraph (and the whole tell) shows one pose, then shortly before the blow the shadow switches to the true pose with a green flicker on the paper. Watch for the flicker.
+_Avoid_: Feint (a fighter's move), fake-out
+
+**Firecracker**:
+A bundle of firecrackers on the Shadow Puppet Stage, part of its Hazard, appearing at set moments and spots. A Swing, projectile or Signature golfs it, flying like the Gong Golf ball; it goes off where it lands, on hitting the Marionette Nian or when its fuse runs out, shoving fighters near it (a Shockwave, not a strike).
+_Avoid_: Bomb, explosive, grenade
+
+**Landing mark**:
+Where a golfed Firecracker will burst, drawn on the Shadow Puppet Stage: a dotted arc down to a ring the size of its burst, with a glowing ring inside that tightens as its fuse runs out.
+_Avoid_: Target, reticle
+
+**Sweeping curtain**:
+Part of the Shadow Puppet Stage's Hazard: now and then (rarely before the Marionette Nian's Rage, often in it) a lane across the stage is marked, then a red theatre curtain sweeps across it toward the centre and shoves every fighter it reaches (a Shockwave, not a strike). Its shove never carries anyone off the stage.
+_Avoid_: Wall, wave, sweep attack
+
+**Flinch**:
+The Marionette Nian's opening: a Firecracker going off near it startles it for a few seconds, dropping whatever it was doing, and every strike does full damage. It cannot flinch again for a moment after.
+_Avoid_: Stun (for the Nian), scare
+
+**Puppet dance**:
+The Marionette Nian's spinning dance, sweeping its limbs all round it a few times. Back off out of its reach, or make it Flinch first.
+_Avoid_: Spin attack, whirlwind
+
+**Cable lash**:
+In the Marionette Nian's Rage, a loose green cable whipping down from the sky (LAO-9000's, not the puppet's) across a lane of the arena, marked first; whoever stands in it is knocked aside.
+_Avoid_: Whip, laser
 
 **Club clash**:
 The Giant Octopus's opening, a test of timing: any Swing (or other strike) that meets a swinging club within the window around its landing (a timing ring closes on the landing spot and turns gold in the window; the club glows while it swings) knocks the club out onto the deck and leaves the tentacle bare. A charged Swing also Stuns the octopus a moment (the big clash); an uncharged one, or a Parry whose window covers the landing by a fighter within reach of the club, only sets it reeling (a small clash). Two fighters clashing the same swing Stun it twice as long. Mistimed, it is just a hit on the fighter. The fight's first swing is the **lesson swing**: a slower Telegraph and a "CLASH IT!" prompt on the HUD, back again whenever the team has gone a few swings without a clash.
@@ -294,7 +338,7 @@ _Avoid_: Minion, mob (in code: `imp`, `DragonBoss.Imp`)
 On the Sea of Clouds, a flat patch of cloud at floor height drifting slowly on a fixed path round the main floor, near enough at times to step onto and ride. Off every cloud is the void.
 
 **Part**:
-A piece of a Boss that breaks: the Giant AI's two side screens, two cooling fans and its antenna; the Giant Octopus's Bare tentacles; the Pearl Dragon's two whiskers (one broken: her Dives are wider but slower; both: she lets go of the Pearl sooner). A Part takes strikes in full even when the AI is guarded, and breaking one changes the fight (a side screen's Patterns stop, the left fan brings Overheats sooner, the right fan makes them longer, the antenna slows its Lock-on). Not a Prop: Props belong to an arena.
+A piece of a Boss that breaks: the Giant AI's two side screens, two cooling fans and its antenna; the Giant Octopus's Bare tentacles; the Pearl Dragon's two whiskers (one broken: her Dives are wider but slower; both: she lets go of the Pearl sooner); the Marionette Nian's five Strings. A Part takes strikes in full even when the AI is guarded, and breaking one changes the fight (a side screen's Patterns stop, the left fan brings Overheats sooner, the right fan makes them longer, the antenna slows its Lock-on). Not a Prop: Props belong to an arena.
 _Avoid_: Weak point, component
 
 **Bat**:
@@ -329,11 +373,11 @@ The Giant AI's opening lines before its fight, typed out on a terminal while the
 _Avoid_: Cutscene, intro, monologue
 
 **Taunt**:
-A line a Boss says to mock the fighters during its fight, without stopping play. The Giant Octopus's are a prim golf pro's, written on a scorecard strip at its moments (a BLOCKED strike, a Club clash, a sever, a crab, a Tee shot, the Back nine...). The Giant AI types its own: at each new phase, a Ring-out, the team's last Stock, its Lock-on hitting or coming back, an Overheat, a Reboot, low health, a Part breaking, a Plug pulled, a Power out, tiles deleting, Firewalls, Pop-up ads, Ctrl+Z, its Desperation, a restore from backup, and either side's defeat. Its are shown on a terminal strip on the HUD. Either way the simulation picks the line, so everyone sees the same.
+A line a Boss says to mock the fighters during its fight, without stopping play. The Giant Octopus's are a prim golf pro's, written on a scorecard strip at its moments (a BLOCKED strike, a Club clash, a sever, a crab, a Tee shot, the Back nine...). The Giant AI types its own (and, during the Marionette Nian's fight, short lines as the puppet slips from its grip: at the start, a String cut, the Nian's Rage, a Flinch and a fighter the Nian knocks off, then its green eye's line as the Nian collapses; those are picked on each player's own screen): at each new phase, a Ring-out, the team's last Stock, its Lock-on hitting or coming back, an Overheat, a Reboot, low health, a Part breaking, a Plug pulled, a Power out, tiles deleting, Firewalls, Pop-up ads, Ctrl+Z, its Desperation, a restore from backup, and either side's defeat. Its are shown on a terminal strip on the HUD. Either way the simulation picks the line, so everyone sees the same.
 _Avoid_: Quip, bark, voice line (a Taunt may have one)
 
 **Rage**:
-A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Pearl Dragon's starts below 30%: two Dives for each landing of the Pearl, Pearl bolts in threes, fire clouds left burning behind her tail sweep and two Cloud waves, four-pass Streaks, shorter rests, quicker Thunder imps, and far fewer laughs. The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often, its Caddy crabs come in pairs and its Tee shots fan out.
+A Boss's last, fiercest stretch, called out on the HUD. The Giant Boar's starts below 30% of its health: every charge is a Rampage, every wind-up flings mud, it Ground Pounds more (three Quake rings) and shakes off a stun sooner. The Giant AI's is its last phase, below 20% (its Desperation, from branch ai-v2, is to follow it below 10%): its quickest shots and shortest Telegraphs, a scan line with every fan and spiral, its smallest floor, and it opens with its biggest Lock-on (ten shots at each fighter). The Pearl Dragon's starts below 30%: two Dives for each landing of the Pearl, Pearl bolts in threes, fire clouds left burning behind her tail sweep and two Cloud waves, four-pass Streaks, shorter rests, quicker Thunder imps, and far fewer laughs. The Marionette Nian's starts below 30% or with two Strings left: its Strings are yanked harder (shorter Shadow Telegraphs, quicker moves), Cable lashes whip down and Firecrackers come more often. The Giant Octopus's starts below 30%: it is outraged (one eye flickers green a moment), stops practice-swinging (shorter Telegraphs), swings two clubs at once, Heaves more often, its Caddy crabs come in pairs and its Tee shots fan out.
 _Avoid_: Enrage, berserk, phase 4 (in UI)
 
 **Ground Pound**:
@@ -357,7 +401,7 @@ What a mud glob the Giant Boar flings in its Rage leaves where it lands (the lan
 _Avoid_: Mud trap, swamp
 
 **Crumbling rim**:
-As a Boss loses health, its arena's floor shrinks in steps: a warning, then the rim crumbles inward slowly enough to walk away from it. Anyone still standing past the new rim falls, as off any edge. The Giant AI deletes a ring at each phase; planks break off the Drifting Junk's rail at two thirds and one third of the octopus's health; the boar's Grove crumbles at two thirds and one third of its health, never past a Stump; the Sea of Clouds' main floor thins away at two thirds and one third of the Pearl Dragon's health (the drifting clouds stay).
+As a Boss loses health, its arena's floor shrinks in steps: a warning, then the rim crumbles inward slowly enough to walk away from it. Anyone still standing past the new rim falls, as off any edge. The Giant AI deletes a ring at each phase; planks break off the Drifting Junk's rail at two thirds and one third of the octopus's health, and floor boards off the Shadow Puppet Stage at two thirds and one third of the Marionette Nian's; the boar's Grove crumbles at two thirds and one third of its health, never past a Stump; the Sea of Clouds' main floor thins away at two thirds and one third of the Pearl Dragon's health (the drifting clouds stay).
 _Avoid_: Shrinking arena, closing ring (Sudden death shrinks the arena too, but to end a Round)
 
 **Interlude**:
@@ -369,7 +413,7 @@ One of the Giant AI's attacks, borrowed from shoot-'em-ups: a Fan of glyphs, a S
 _Avoid_: Attack pattern, bullet pattern, wave (a fan fires in waves)
 
 **Telegraph**:
-What a Boss shows before an attack lands, so it can be read and dodged: the boar's glowing lane, the Giant Octopus's practice swing (its arc marked on the deck), its tensing tentacles before a Heave, the Pearl Dragon's glowing dive lane, tail arc, ringed cloud, the Streak's crimson mark and lanes, the Cloud wave's rolling front, her body rippling before lift-off and her Thunder imps' swelling sparks, the Giant AI's typed command, its aim lines, lock rings and each sweep's start line, gaps and safe corridors. Every Pattern has one.
+What a Boss shows before an attack lands, so it can be read and dodged: the boar's glowing lane, the Giant Octopus's practice swing (its arc marked on the deck), its tensing tentacles before a Heave, the Pearl Dragon's glowing dive lane, tail arc, ringed cloud, the Streak's crimson mark and lanes, the Cloud wave's rolling front, her body rippling before lift-off and her Thunder imps' swelling sparks, the Marionette Nian's shadow on the paper screen (its Shadow Telegraph), the Giant AI's typed command, its aim lines, lock rings and each sweep's start line, gaps and safe corridors. Every Pattern has one.
 _Avoid_: Warning, tell, wind-up (the boar's wind-up is its Telegraph)
 
 **Lock-on**:

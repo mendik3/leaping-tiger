@@ -212,7 +212,12 @@ func step(inputs: Dictionary) -> void:
 
 	if phase != Phase.FIGHT:
 		return
+	if hazard is PuppetStage:
+		(hazard as PuppetStage).boss_raging = boss != null and boss.is_raging()
 	hazard.round_step(self)
+	if hazard is PuppetStage and boss != null:
+		for at: Vector3 in (hazard as PuppetStage).bursts:
+			boss.notice_burst(at)  # the Boss decides whether it flinches
 	if phase != Phase.FIGHT:
 		return  # the clock or a Golden gong ended Gongball
 	twists.round_step(self)
@@ -341,6 +346,7 @@ func _combat_targets(attacker: Fighter) -> Array:
 		ball = boss.ball()  # the Pearl Dragon's Pearl, while it lies free
 	if ball != null:
 		targets.append(ball)
+	targets.append_array(hazard.strike_targets())  # the Puppet Stage's firecrackers
 	if boss != null and boss.is_in():
 		boss.aim_from(Vector2(attacker.pos.x, attacker.pos.z))
 		targets.append(boss)
@@ -358,6 +364,9 @@ func _combat_target(id: int) -> Fighter:
 		return (hazard as GongGolf).live_ball()
 	elif id == GongBall.TARGET_ID and boss != null and boss.ball() != null:
 		return boss.ball()
+	var prop := hazard.strike_target(id)
+	if prop != null:
+		return prop
 	return fighters.get(id)
 
 
@@ -745,7 +754,7 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 				(hazard as GolfFu).stroke(f.id)
 			elif f.released_swing >= 0.0 or f.combo_strike > 0:  # the striker's own hit, not a shot landing
 				(o as GongBall).bend(f.walk_vel, dir, f.stat("speed") * Rules.CHARGE_MOVE_MULT)
-			events.append({"t": _ball_hit_name(), "by": f.id, "x": o.pos.x, "z": o.pos.z})
+			events.append({"t": _ball_hit_name(o as GongBall), "by": f.id, "x": o.pos.x, "z": o.pos.z})
 			return STRUCK
 		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig, "smash": o.smashed})
 		if o.is_armored():
@@ -766,10 +775,11 @@ func _strike_boss(f: Fighter, b: Boss, amount: float, sig: bool, shock := false)
 	return STRUCK
 
 
-## The event a strike on a ball makes: "gong_ball_hit", or the Boss's own
-## for its ball (the Pearl Dragon's "dragon_pearl_hit").
-func _ball_hit_name() -> String:
-	return boss.ball_hit_event() if boss != null and boss.ball() != null else "gong_ball_hit"
+## The event a strike on a ball makes: the Boss's own for its ball (the Pearl
+## Dragon's "dragon_pearl_hit"), else the ball's (a Gong Golf ball's
+## "gong_ball_hit", the Marionette Nian's firecrackers' "firecracker_hit").
+func _ball_hit_name(o: GongBall) -> String:
+	return boss.ball_hit_event() if boss != null and o == boss.ball() else o.hit_event
 
 
 ## Whether a and b are teammates (glossary: Team). Every path by which one
@@ -1083,7 +1093,7 @@ func _shove(f: Fighter, o: Fighter, dir: Vector2, k: float, w: Dictionary) -> bo
 	if o is GongBall:
 		if hazard is GolfFu:
 			(hazard as GolfFu).stroke(f.id)
-		events.append({"t": _ball_hit_name(), "by": f.id, "x": o.pos.x, "z": o.pos.z})
+		events.append({"t": _ball_hit_name(o as GongBall), "by": f.id, "x": o.pos.x, "z": o.pos.z})
 		return true
 	events.append({"t": "shove", "by": f.id, "to": o.id, "x": o.pos.x, "z": o.pos.z, "k": k})
 	return true

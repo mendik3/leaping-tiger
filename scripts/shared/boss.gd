@@ -174,6 +174,14 @@ static func hit_fighter(sim: RoundSim, f: Fighter, dir: Vector2, knock: float, d
 	return moved
 
 
+## A firecracker burst on its arena this tick (the Shadow Puppet Stage,
+## PuppetStage.bursts), at `at`: RoundSim passes each one, after the Hazard's
+## round_step. The Boss decides whether it is near enough to flinch. Most
+## ignore it.
+func notice_burst(_at: Vector3) -> void:
+	pass
+
+
 ## Once a tick in the fight, last: after Ring-outs are counted and the
 ## Round's end is checked, so it can react to this tick's events (the Giant
 ## AI's Taunts). It must not change fighters.

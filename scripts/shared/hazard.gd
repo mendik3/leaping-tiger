@@ -124,6 +124,19 @@ func floor_inward(pos: Vector2, _arena_radius: float) -> Vector2:
 
 # --- Server only ----------------------------------------------------------
 
+## Strike targets of this arena's own (the Puppet Stage's firecrackers): RoundSim
+## lists them with the fighters, so Swings, projectiles, Signatures and
+## Shockwaves reach them through the same code. Each is a GongBall with an id
+## no fighter has.
+func strike_targets() -> Array:
+	return []
+
+
+## The strike target of strike_targets() with this id, or null.
+func strike_target(_id: int) -> Fighter:
+	return null
+
+
 ## Whether something solid stands between two fighters, stopping a swing.
 func blocks_swing(_from: Vector3, _to: Vector3) -> bool:
 	return false
