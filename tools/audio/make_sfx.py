@@ -4602,7 +4602,9 @@ OCTOPUS_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], fl
 }
 # Cues levelled on purpose under the Bosses' loudness target (dB; see the constants).
 BOSS_LEVEL_OFFSET_DB = {"octopus_tink": TINK_LEVEL_DB, "octopus_clash_ring": CLASH_RING_LEVEL_DB,
-                        "firecracker_burst": 2.0}  # firecracker_burst: cartoon-loud, like `parry`
+                        "firecracker_burst": 2.0,  # firecracker_burst: cartoon-loud, like `parry`
+                        # The Shadow Puppet Stage sits under the Nian and the fight (the view plays them at 0 dB).
+                        "curtain_warn": -2.0, "curtain_sweep": 0.0, "stage_creak": -3.0, "stage_crack": -1.0}
 JUNK_LOOPS = {"junk_crate_slide", "octopus_ink_bubble"}  # the Junk fight's loops
 
 
@@ -5261,6 +5263,131 @@ def nian_eye(rng: np.random.Generator) -> np.ndarray:
     return reverb(out, rng, length=1.2, time_constant=0.35, wet=0.3)
 
 
+# --- The Shadow Puppet Stage's own sounds (the Nian's arena) ---------------------
+# An old theatre stage: brass curtain rails, velvet drapes, hemp rope over
+# wooden pulleys and worn floorboards. Built like the puppet's own sounds (stick-
+# slip creaks through resonant modes, wood toks, metal pings), levelled under
+# the Nian's cues: these are the stage, the Boss and the fight come first.
+
+ROPE_MODES = [(310.0, 0.02), (540.0, 0.016), (910.0, 0.012), (1520.0, 0.008), (2400.0, 0.005)]  # hemp on a pulley
+BOARD_GROAN_MODES = [(118.0, 0.09), (205.0, 0.07), (340.0, 0.05), (560.0, 0.035), (930.0, 0.022),
+                     (1480.0, 0.012)]  # a long worn floorboard flexing (higher than STAGE_MODES, so it reads)
+CURTAIN_RING_NOTES = ("D6", "F6", "G6", "A6", "C7")  # the brass rings, on D minor pentatonic
+CURTAIN_RINGS = 16            # rings rattling along the rail as the lane is marked
+CURTAIN_FLAP_HZ = 11.0        # velvet folds flapping as the drape sweeps
+STAGE_SPLINTERS = 14          # splinter grains as a board breaks away
+
+
+def _curtain_ring(rng: np.random.Generator, note: str) -> np.ndarray:
+    """One brass curtain ring knocking along the rail: a small bell-like ping
+    on its note with a short scrape of metal on metal."""
+    out = _ping(pitch(note) * rng.uniform(0.995, 1.005), RING_BELL_MODES, 0.12, rng.uniform(0.018, 0.032))
+    t = times(0.03)
+    scrape = fft_band(noise(rng, len(t)), 3000.0, 8000.0) * _rough(rng, len(t), 800.0) * decay(t, 0.008)
+    place(out, _end_fade(_norm(scrape)), 0.0, 0.35)
+    return _end_fade(_norm(out))
+
+
+def _rail_scrape(rng: np.random.Generator, duration: float) -> np.ndarray:
+    """The rings sliding on the brass rail: a thin, grainy metallic hiss."""
+    t = times(duration)
+    n = len(t)
+    s = svf_bandpass(noise(rng, n), 3800.0 + 900.0 * np.sin(2 * np.pi * 3.0 * t), 3.0) * _rough(rng, n, 140.0)
+    return _end_fade(_norm(fft_band(s, 2000.0, 9000.0) * swell(t, duration * 0.4, 1.5, duration * 0.3)))
+
+
+def curtain_warn(rng: np.random.Generator) -> np.ndarray:
+    """A lane is marked: a stagehand hauls the rope (a hemp creak over a wooden
+    pulley, twice), and the curtain's brass rings rattle along the rail,
+    bunching up and spreading out, on D minor pentatonic."""
+    out = silence(1.35)
+    place(out, _nian_creak(rng, 0.45, 32.0, 70.0, ROPE_MODES, jitter=0.35), 0.0, 0.7)
+    place(out, _nian_creak(rng, 0.32, 60.0, 40.0, ROPE_MODES, jitter=0.35), 0.62, 0.5)
+    place(out, _rail_scrape(rng, 1.0), 0.1, 0.18)
+    at = 0.12
+    for i in range(CURTAIN_RINGS):
+        gain = rng.uniform(0.45, 0.85) * (0.5 + 0.5 * np.sin(np.pi * min(i / CURTAIN_RINGS * 1.15, 1.0)))
+        place(out, _curtain_ring(rng, CURTAIN_RING_NOTES[rng.integers(len(CURTAIN_RING_NOTES))]), at, gain)
+        if rng.uniform() < 0.3:  # two rings knocking together
+            place(out, _curtain_ring(rng, CURTAIN_RING_NOTES[rng.integers(len(CURTAIN_RING_NOTES))]),
+                  at + rng.uniform(0.008, 0.02), gain * 0.5)
+        at += rng.uniform(0.035, 0.075)
+    return reverb(out, rng, length=0.7, time_constant=0.15, wet=0.2, brightness=5000.0)
+
+
+def curtain_sweep(rng: np.random.Generator) -> np.ndarray:
+    """The curtain sweeps across: a heavy velvet whoosh (a low, slow band of
+    noise for the weight, its folds flapping), the rings zipping along the
+    rail with it, and the hem's soft thump as it reaches the far side."""
+    out = silence(1.0)
+    t = times(0.85)
+    n = len(t)
+    env = swell(t, 0.34, 1.6, 0.16)
+    centre = 260.0 + 1100.0 * np.sin(np.pi * np.clip(t / 0.75, 0, 1)) ** 1.3
+    whoosh = svf_bandpass(noise(rng, n), centre, 1.1)
+    weight = fft_band(noise(rng, n), 50.0, 260.0)
+    flap = 0.65 + 0.35 * np.sin(2 * np.pi * CURTAIN_FLAP_HZ * t + 2.0 * np.sin(2 * np.pi * 1.7 * t))
+    folds = fft_band(noise(rng, n), 900.0, 4500.0) * _rough(rng, n, 220.0) * flap
+    body = _norm(whoosh) + 0.55 * _norm(weight) + 0.4 * _norm(folds)
+    place(out, _end_fade(_norm(body * env), 0.05), 0.0, 1.0)
+    at = 0.08
+    while at < 0.62:
+        place(out, _curtain_ring(rng, CURTAIN_RING_NOTES[rng.integers(len(CURTAIN_RING_NOTES))]), at,
+              0.16 * rng.uniform(0.6, 1.0))
+        at += rng.uniform(0.025, 0.05)
+    place(out, _end_fade(_norm(body_thump(150.0, 70.0, 0.18, 0.04))), 0.74, 0.35)
+    place(out, _end_fade(_cloth_rustle(rng, 0.14)), 0.72, 0.2)
+    return reverb(out, rng, length=0.7, time_constant=0.15, wet=0.15, brightness=4000.0)
+
+
+def stage_creak(rng: np.random.Generator) -> np.ndarray:
+    """Old floorboards groaning under strain: a slow stick-slip groan swelling
+    through a long board's modes, a shorter, higher board answering it, and a
+    tick or two of grit. Soft onset, so repeats overlap without stacking up."""
+    out = silence(1.1)
+    place(out, _nian_creak(rng, 0.8, 16.0, 34.0, BOARD_GROAN_MODES, jitter=0.4), 0.0, 1.0)
+    place(out, _nian_creak(rng, 0.42, 42.0, 24.0, [(f * 1.6, tc * 0.7) for f, tc in BOARD_GROAN_MODES],
+                           jitter=0.4), 0.55, 0.45)
+    for _ in range(3):
+        place(out, _end_fade(_norm(click(rng, 0.004, 1500.0, 6000.0)), 0.002), rng.uniform(0.3, 0.9), 0.08)
+    return reverb(out, rng, length=0.6, time_constant=0.12, wet=0.18, brightness=3500.0)
+
+
+def _splinter(rng: np.random.Generator) -> np.ndarray:
+    """A sliver of wood snapping off or landing: a tiny high tok and a tick."""
+    out = _norm(wood_tok(rng.uniform(1400, 3400), 0.04, rng.uniform(0.003, 0.006)))
+    place(out, _norm(click(rng, 0.003, 2000.0, 8000.0)), 0.0, 0.5)
+    return _end_fade(_norm(out))
+
+
+def stage_crack(rng: np.random.Generator) -> np.ndarray:
+    """A board breaks away: a dry, sharp crack (a snap of noise and a hollow
+    board tok ringing the stage's modes), the fibres tearing in a fast crackle,
+    and splinters flicking off as it tips."""
+    out = silence(0.45)
+    t = times(0.06)
+    snap = fft_band(noise(rng, len(t)), 700.0, 4800.0) * decay(t, 0.005)
+    place(out, _end_fade(_norm(snap)), 0.0, 1.0)
+    place(out, _clack(rng, 620.0, 0.02), 0.0, 0.8)
+    knock = np.zeros(int(0.3 * SR))
+    knock[0] = 1.0
+    place(out, _end_fade(_norm(_convolve(knock, _nian_modes_ir(STAGE_MODES[1:], 1.4)))), 0.002, 0.45)
+    at = 0.012
+    for _ in range(9):  # the fibres tearing
+        place(out, _end_fade(_norm(stone_crack(rng, rng.uniform(0.0, 0.4)))), at, rng.uniform(0.25, 0.55))
+        at += rng.uniform(0.006, 0.014)
+    _sprinkle(rng, out, 0.09, 0.36, STAGE_SPLINTERS, lambda: _splinter(rng), 0.22, 0.15)
+    return saturate(out, 1.6)
+
+
+PUPPET_STAGE_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
+    "curtain_warn": (curtain_warn, 0.15),
+    "curtain_sweep": (curtain_sweep, 0.12),
+    "stage_creak": (stage_creak, 0.2),
+    "stage_crack": (stage_crack, 0.08),
+}
+
+
 NIAN_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "nian_creak": (nian_creak, 0.06),
     "nian_swipe": (nian_swipe, 0.06),
@@ -5345,6 +5472,7 @@ EFFECTS.update(UNICORN_EFFECTS)
 EFFECTS.update(OCTOPUS_EFFECTS)
 EFFECTS.update(DRAGON_EFFECTS)
 EFFECTS.update(NIAN_EFFECTS)
+EFFECTS.update(PUPPET_STAGE_EFFECTS)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
 for _i in range(HIT_NOTE_COUNT):
@@ -5389,8 +5517,8 @@ def soft_limit(x: np.ndarray, ceiling: float, knee: float) -> np.ndarray:
 # BOSS_TRIM_DB moves a cue off that target on purpose.
 AI_LOUDNESS_DB = -16.0
 AI_MAX_LIMIT_DB = 4.0
-BOSS_PREFIXES = ("ai_", "octopus_", "junk_", "dragon_", "nian_", "firecracker_")  # junk_: the Octopus's ship life;
-# nian_ and firecracker_: the Marionette Nian and its stage's firecrackers
+BOSS_PREFIXES = ("ai_", "octopus_", "junk_", "dragon_", "nian_", "firecracker_", "curtain_", "stage_")
+# junk_: the Octopus's ship life; nian_, firecracker_, curtain_ and stage_: the Marionette Nian and its stage
 BOSS_TRIM_DB = {"dragon_pearl_glitch": GLITCH_TRIM_DB}
 
 
