@@ -34,6 +34,12 @@ const SEA_TOP := Color("ded4d8")
 const SEA_LIT := Color("f4c48c")
 const SEA_SHADE := Color("9896c4")
 const SEA_DEEP := Color("55639f")
+## The sea in the floor's shade, right under and round the arena.
+const SEA_UNDER := Color("8a86b4")
+## Heights of the deep, the sea and its nearer layer (m).
+const SEA_DEEP_Y := -110.0
+const SEA_Y := -44.0
+const SEA_UPPER_Y := -26.0
 ## Cloud heaps rising out of the sea round the arena: x, top height, z,
 ## width (m). Their feet are in the sea; all well clear of the play area, and
 ## their tops far below the floor.
@@ -41,9 +47,13 @@ const TOWERS: Array[Vector4] = [Vector4(-62, -17, -58, 13), Vector4(30, -21, -78
 	Vector4(78, -24, -30, 12), Vector4(-84, -22, 8, 12), Vector4(74, -27, 40, 11),
 	Vector4(-46, -26, 62, 11), Vector4(-10, -14, -104, 19)]
 
-## The sea of cloud (look only). Each layer is a sheet of billowing fbm cloud,
+## The sea of cloud (look only). Each layer is a sheet of heaped cumulus,
 ## shaded as a height field lit by a low golden sun, with its own aerial haze;
-## billow 0 makes it the deep below the sea instead.
+## billow 0 makes it the deep below the sea instead. Kept cheap: the height is
+## worked out once per pixel, its slope coming from the domes themselves,
+## with short 3-octave noise; cheap (Low quality) also drops the finer domes and
+## the warp. Under the arena the sea lies in the floor's shade (darker, cooler),
+## so the floor's edge and Telegraphs running off it stand out.
 const SEA_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
@@ -52,68 +62,104 @@ uniform vec4 lit_col : source_color = vec4(1.0, 0.8, 0.5, 1.0);
 uniform vec4 shade_col : source_color = vec4(0.6, 0.6, 0.8, 1.0);
 uniform vec4 deep_col : source_color = vec4(0.3, 0.35, 0.6, 1.0);
 uniform vec4 haze_col : source_color = vec4(0.9, 0.8, 0.7, 1.0);
+uniform vec4 under_col : source_color = vec4(0.55, 0.55, 0.75, 1.0);
 uniform float coverage = 0.45;
 uniform float alpha_max = 1.0;
 uniform float noise_scale = 0.02;
 uniform vec2 drift = vec2(0.3, 0.1);
 uniform float billow = 1.0;
+uniform bool cheap = false;
+uniform float under_r = 60.0;
+uniform float under_strength = 0.5;
 varying vec3 wpos;
-%s
-// Heaped cumulus seen from above: a dome in every cell of a jittered grid,
-// the tallest one wins.
-float domes(vec2 p) {
+float hash(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	float h = 0.0;
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm3(vec2 p) {
+	return noise(p) * 0.57 + noise(p * 2.03 + vec2(1.7, 9.2)) * 0.29 + noise(p * 4.1 + vec2(5.2, 1.3)) * 0.14;
+}
+// A dome in every cell of a jittered grid, blended by a smooth maximum so
+// the seams between billows stay soft. Returns the height and its slope
+// (worked out from the domes themselves, so there is one pass and no seams).
+vec3 domes(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float wsum = 0.0;
+	float hsum = 0.0;
+	vec2 gsum = vec2(0.0);
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
-			vec2 g = vec2(float(x), float(y));
-			vec2 o = vec2(hash(i + g), hash(i + g + 17.3));
-			float r = 0.6 + 0.4 * hash(i + g + 5.1);
-			vec2 d = (g + o - f) / r;
-			h = max(h, sqrt(max(0.0, 1.0 - dot(d, d))) * (0.55 + 0.45 * hash(i + g + 9.7)));
+			vec2 c = i + vec2(float(x), float(y));
+			float k = hash(c);
+			vec2 o = vec2(k, fract(k * 7.31 + 0.13));
+			float r = 0.6 + 0.4 * fract(k * 13.7 + 0.41);
+			float s = 0.55 + 0.45 * fract(k * 29.3 + 0.77);
+			vec2 d = (vec2(float(x), float(y)) + o - f) / r;
+			float t = 1.0 - dot(d, d);
+			float h = 0.0;
+			vec2 g = vec2(0.0);
+			if (t > 0.0) {
+				float st = sqrt(t);
+				h = st * s;
+				g = s * d / (r * max(st, 0.2));
+			}
+			float w = exp(10.0 * h);
+			wsum += w;
+			hsum += w * h;
+			gsum += w * g;
 		}
 	}
-	return h;
-}
-float heap(vec2 p) {
-	return domes(p) * 0.7 + domes(p * 2.4 + vec2(3.1, 7.7)) * 0.14 + fbm(p * 3.0) * 0.2;
+	return vec3(hsum, gsum) / wsum;
 }
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
 	vec2 p = (wpos.xz + drift * TIME) * noise_scale;
-	p += (vec2(fbm(p * 0.5 + vec2(4.1, 1.3)), fbm(p * 0.5 + vec2(8.7, 3.9))) - 0.5) * 0.8;
 	float far = smoothstep(50.0, 300.0, length(CAMERA_POSITION_WORLD - wpos));
 	float r = length(UV - vec2(0.5)) * 2.0;
 	float rim = 1.0 - smoothstep(0.7, 1.0, r);
+	float under = (1.0 - smoothstep(under_r * 0.4, under_r, length(wpos.xz))) * under_strength;
 	vec3 col;
 	float a;
 	if (billow > 0.5) {
-		float h = heap(p);
-		float e = 0.03;
-		float bump = 5.0;
-		vec3 n = normalize(vec3((h - heap(p + vec2(e, 0.0))) / e * 0.1 * bump, 1.0,
-			(h - heap(p + vec2(0.0, e))) / e * 0.1 * bump));
+		if (!cheap) {
+			p += (vec2(noise(p * 0.5 + vec2(4.1, 1.3)), noise(p * 0.5 + vec2(8.7, 3.9))) - 0.5) * 0.8;
+		}
+		vec3 dh = domes(p) * (cheap ? 0.85 : 0.75);
+		if (!cheap) {
+			dh += domes(p * 2.4 + vec2(3.1, 7.7)) * vec3(0.12, 0.29, 0.29);
+		}
+		float h = dh.x + fbm3(p * 3.0) * 0.2;
+		// Its slope in metres: the height field is 0.5 / noise_scale m tall.
+		vec3 n = normalize(vec3(-dh.y * 0.5, 1.0, -dh.z * 0.5));
 		float lit = clamp(dot(n, normalize(vec3(-0.6, 0.6, -0.5))) * 0.8 + 0.2, 0.0, 1.0);
 		float body = smoothstep(coverage - 0.04, coverage + 0.1, h);
 		float thick = smoothstep(coverage, coverage + 0.3, h);
 		col = mix(shade_col.rgb, top_col.rgb, smoothstep(0.1, 0.85, lit));
-		col = mix(col, lit_col.rgb, smoothstep(0.75, 1.0, lit) * 0.4);
+		col = mix(col, lit_col.rgb, smoothstep(0.75, 1.0, lit) * 0.4 * (1.0 - under));
 		// Thin edges let the low sun through: a warm glow; the hollows go lilac.
-		col = mix(col, lit_col.rgb, (1.0 - thick) * 0.2);
+		col = mix(col, lit_col.rgb, (1.0 - thick) * 0.2 * (1.0 - under));
 		col = mix(col, shade_col.rgb, (1.0 - smoothstep(coverage, coverage + 0.45, h)) * 0.2);
 		a = body;
 	} else {
-		float h = fbm(p);
-		col = mix(deep_col.rgb, mix(deep_col.rgb, shade_col.rgb, 0.5), smoothstep(0.3, 0.8, h));
+		col = mix(deep_col.rgb, mix(deep_col.rgb, shade_col.rgb, 0.5), smoothstep(0.3, 0.8, noise(p * 2.0)));
 		a = 1.0;
 	}
+	col = mix(col, under_col.rgb * mix(vec3(1.0), col, 0.35), under);
 	ALBEDO = mix(col, haze_col.rgb, far * 0.8);
 	ALPHA = a * alpha_max * rim;
 }
-""" % Backdrop.NOISE_LIB
+"""
 
 ## The far cloud towers' puffs: lit gold on the sun's side, lilac in shade,
 ## lumpy with noise, melting into the sea at their feet and into the haze.
@@ -165,6 +211,8 @@ var _bridge_shape: Array = []
 var _billow_mesh: SphereMesh
 var _billow_mat: StandardMaterial3D
 var _top_mat: StandardMaterial3D
+var _sea_mats: Array[ShaderMaterial] = []
+var _upper_sea: MeshInstance3D
 
 
 func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
@@ -427,45 +475,69 @@ func backdrop_palette() -> Dictionary:
 ## soft cloud heaps rising out of it well clear of the play area. The sea
 ## layers and heaps are unshaded and paint their own aerial haze, so the
 ## scene's fog never greys them; they stay lower in contrast than the floor.
-## BackdropScenery adds nothing here (no dojo hall), and Low quality drops
-## the nearer sea layer.
+## BackdropScenery adds nothing here (no dojo hall). Low quality takes the
+## sea's cheap path and drops the nearer layer.
 func build_backdrop(bd: Backdrop) -> void:
+	_sea_mats.clear()
 	var sea := Shader.new()
 	sea.code = SEA_SHADER
 	# The deep: blue-violet far below, seen through the gaps.
-	_sea_layer(bd, sea, -110.0, 900.0, 0.0, 1.0, 0.012, Vector2(0.15, 0.05), 0.0, -3)
+	_sea_layer(bd, sea, SEA_DEEP_Y, 900.0, 0.0, 1.0, 0.012, Vector2(0.15, 0.05), 0.0, -3)
 	# The sea itself, and (above Low quality) a sparser, nearer layer drifting
 	# faster over it.
-	_sea_layer(bd, sea, -44.0, 700.0, 0.3, 1.0, 0.035, Vector2(0.35, 0.12), 1.0, -2)
-	if int(GameSettings.current().get_value("video/quality")) > 0:
-		_sea_layer(bd, sea, -26.0, 420.0, 0.62, 0.8, 0.05, Vector2(0.8, 0.25), 1.0, -1)
+	_sea_layer(bd, sea, SEA_Y, 700.0, 0.3, 1.0, 0.035, Vector2(0.35, 0.12), 1.0, -2)
+	_upper_sea = _sea_layer(bd, sea, SEA_UPPER_Y, 420.0, 0.62, 0.8, 0.05, Vector2(0.8, 0.25), 1.0, -1)
 	_build_towers(bd)
-	# A thin veil of mist just under the floor, so the floor floats.
-	var veil := bd.noise_sheet(Vector3(0, -10.0, 0), 160.0, Color("fff4e6"), Color("c9c3e0"), 0.62, 0.3,
+	# A thin veil of mist just under the floor, so the floor floats; faint, so
+	# it doesn't pale the shade the floor's edge stands out against.
+	var veil := bd.noise_sheet(Vector3(0, -10.0, 0), 160.0, Color("f4ecee"), Color("c9c3e0"), 0.66, 0.18,
 		Vector2(0.6, 0.15))
 	var vm := veil.material_override as ShaderMaterial
 	vm.set_shader_parameter("edge_fade", 0.7)
 	vm.render_priority = -1
+	var settings := GameSettings.current()
+	if not settings.changed.is_connected(_on_setting_changed):
+		settings.changed.connect(_on_setting_changed)
+	_apply_quality()
+
+
+## Low quality: the cheap sea path and no nearer layer. Follows a change made
+## mid-Match.
+func _apply_quality() -> void:
+	var low := int(GameSettings.current().get_value("video/quality")) == 0
+	for m in _sea_mats:
+		m.set_shader_parameter("cheap", low)
+	if is_instance_valid(_upper_sea):
+		_upper_sea.visible = not low
+
+
+func _on_setting_changed(key: String) -> void:
+	if key == "video/quality":
+		_apply_quality()
 
 
 func _sea_layer(bd: Backdrop, sh: Shader, y: float, size: float, coverage: float, alpha: float,
-		scale: float, drift: Vector2, billow: float, priority: int) -> void:
+		noise_scale: float, drift: Vector2, billow: float, priority: int) -> MeshInstance3D:
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.render_priority = priority  # drawn before every other see-through thing
 	m.set_shader_parameter("coverage", coverage)
 	m.set_shader_parameter("alpha_max", alpha)
-	m.set_shader_parameter("noise_scale", scale)
+	m.set_shader_parameter("noise_scale", noise_scale)
 	m.set_shader_parameter("drift", drift)
 	m.set_shader_parameter("billow", billow)
 	m.set_shader_parameter("top_col", SEA_TOP)
 	m.set_shader_parameter("lit_col", SEA_LIT)
 	m.set_shader_parameter("shade_col", SEA_SHADE)
 	m.set_shader_parameter("deep_col", SEA_DEEP)
+	m.set_shader_parameter("under_col", SEA_UNDER)
 	m.set_shader_parameter("haze_col", bd.colour("haze"))
+	# The floor's shade reaches further on the far sea than on the near layer.
+	m.set_shader_parameter("under_r", 2.2 * _full_radius * (-y / -SEA_Y) + 20.0)
+	_sea_mats.append(m)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(size, size)
-	bd.part(bd.layer, plane, m, Vector3(0, y, 0))
+	return bd.part(bd.layer, plane, m, Vector3(0, y, 0))
 
 
 ## Towering cumulus far off round the arena, rising out of the sea: clusters
@@ -487,8 +559,8 @@ func _build_towers(bd: Backdrop) -> void:
 	puff.rings = 8
 	var xforms: Array[Transform3D] = []
 	for t in TOWERS:
-		var base := Vector3(t.x, -44.0, t.z)
-		var h := t.y + 44.0
+		var base := Vector3(t.x, SEA_Y, t.z)
+		var h := t.y - SEA_Y
 		var w := t.w
 		var n := 22
 		for k in n:
