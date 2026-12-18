@@ -22,6 +22,17 @@ extends BossView
 
 const GLB := "res://assets/bosses/dragon.glb"
 const PEARL_GLB := "res://assets/bosses/dragon_pearl.glb"
+const BOLT_GLB := "res://assets/bosses/dragon_bolt.glb"
+const ORB_GLB := "res://assets/bosses/dragon_imp_orb.glb"
+const WAVE_GLB := "res://assets/bosses/dragon_cloud_wave.glb"
+const FLAME_SWAY_HZ := 1.8     ## the flames' slow breathing (no frame swaps: they jittered)
+const FLAME_SWAY := 0.07      ## how far they breathe, a fraction of their size
+const FLAME_SPIN := 0.5       ## rad/s the Pearl's aura turns, so its tongues flow round
+const PEARL_FLAME_H := 0.5    ## the Pearl aura's height, scaled so it hugs the Pearl
+const BOLT_FLAME_LEN := 0.7   ## the bolt flame's tongues, shortened along its trail (+Z)
+const WAVE_SEG := 2.0      ## m: one dragon_cloud_wave.glb segment's width
+const WAVE_SEG_STEP := 1.6 ## m at most between segment centres, so their ends overlap
+const BACK_TINT_A := 0.45  ## a returned shot's tint over its model
 ## The clip for each DragonBoss.Act, and the ones that loop.
 const DRAGON_CLIPS := ["Idle", "DiveWindup", "Dive", "Idle", "Idle", "Bolt", "Idle", "Idle", "Laugh", "Crash",
 	"Stunned", "Liftoff", "Sulk", "Laugh", "Rage", "Defeated", "DiveWindup", "DiveWindup", "Dive"]
@@ -87,7 +98,13 @@ var _pearl: Node3D
 var _pearl_mat: StandardMaterial3D
 var _pearl_body: Node3D = null    ## dragon_pearl.glb's pearl and its glitch variant
 var _pearl_glitch: Node3D = null
-var _bolts: Array[MeshInstance3D] = []
+var _bolts: Array[Node3D] = []
+var _bolt_flames: Array[Node3D] = []  ## per bolt: its .glb's flame_0 (null without the .glb)
+var _pearl_flame: Node3D = null     ## dragon_pearl.glb's flames (flames_1, flames_2 stay hidden)
+var _pearl_flame_at := Transform3D.IDENTITY
+var _waves: Array[Node3D] = []      ## pooled dragon_cloud_wave.glb segments
+var _wave_scene: PackedScene = null
+var _back_tint: StandardMaterial3D = null
 var _glb := false
 var _glb_root: Node3D = null
 var _laughing := 0.0
@@ -107,7 +124,7 @@ var _imps: Array[Node3D] = []        ## one per Thunder imp: [body, spark] under
 var _imp_eyes: Array[StandardMaterial3D] = []
 var _imp_seen := PackedInt32Array()   ## the state each was last drawn in
 var _imp_fall := PackedFloat32Array() ## s since knocked off (its tumble), or since back (its pop)
-var _orbs: Array[MeshInstance3D] = []
+var _orbs: Array[Node3D] = []
 var fighters_at: Dictionary = {}  ## id -> where its view stands (the client's, for the dash's mark)
 
 
@@ -265,6 +282,9 @@ func _build_pearl() -> void:
 				_pearl.add_child(inst)
 				_pearl_body = inst.find_child("pearl_body", true, false) as Node3D
 				_pearl_glitch = inst.find_child("glitch", true, false) as Node3D
+				_pearl_flame = inst.find_child("flames", true, false) as Node3D
+				if _pearl_flame != null:
+					_pearl_flame_at = _pearl_flame.transform
 				loaded = true
 	if not loaded:
 		ModelKit.part(_pearl, ModelKit.sphere(Rules.GONG_BALL_RADIUS), _pearl_mat, Vector3.ZERO)
@@ -493,6 +513,12 @@ func _place_pearl(a: Array, b: Array, t: float, s: Array) -> void:
 	var glitch := float(s[25]) > 0.0 and fmod(_time * 23.0, 1.0) < 0.6
 	_pearl_mat.albedo_color = GLITCH_COL if glitch else PEARL_COL
 	_pearl_mat.emission = GLITCH_COL if glitch else Color(1.0, 0.85, 0.95)
+	if _pearl_flame != null:
+		# A slow, flowing breath and turn, squashed low so the fire hugs the Pearl.
+		var br := sin(_time * TAU * FLAME_SWAY_HZ)
+		var br2 := sin(_time * TAU * FLAME_SWAY_HZ * 0.61 + 1.3)
+		_pearl_flame.transform = Transform3D(Basis(Vector3.UP, _time * FLAME_SPIN).scaled(Vector3(
+			1.0 + FLAME_SWAY * 0.5 * br2, PEARL_FLAME_H * (1.0 + FLAME_SWAY * br), 1.0 - FLAME_SWAY * 0.5 * br2)), Vector3.ZERO) * _pearl_flame_at
 	if _pearl_glitch != null and _pearl_body != null:
 		# The model's glitch variant: a terminal-green ball of glyphs.
 		_pearl_glitch.visible = glitch
@@ -507,21 +533,68 @@ func _place_pearl(a: Array, b: Array, t: float, s: Array) -> void:
 func _place_bolts(bf: PackedFloat32Array) -> void:
 	var n := bf.size() / 6
 	while _bolts.size() < n:
-		var m := MeshInstance3D.new()
-		m.mesh = ModelKit.sphere(Rules.DRAGON_BOLT_RADIUS)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = BOLT_COL
-		m.material_override = mat
+		var m := _shot_model(BOLT_GLB)
+		if m == null:
+			var mi := MeshInstance3D.new()
+			mi.mesh = ModelKit.sphere(Rules.DRAGON_BOLT_RADIUS)
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = BOLT_COL
+			mi.material_override = mat
+			m = mi
 		m.top_level = true
 		add_child(m)
 		_bolts.append(m)
+		_bolt_flames.append(m.find_child("flame_0", true, false) as Node3D)
 	for i in _bolts.size():
 		_bolts[i].visible = i < n
 		if i < n:
 			var back := int(bf[i * 6 + 1]) != DragonBoss.Bolt.FLYING
-			_bolts[i].global_position = Vector3(bf[i * 6 + 2], 0.7, bf[i * 6 + 3])
-			(_bolts[i].material_override as StandardMaterial3D).albedo_color = BOLT_BACK_COL if back else BOLT_COL
+			var at := Vector3(bf[i * 6 + 2], 0.7, bf[i * 6 + 3])
+			_face_along(_bolts[i], at, Vector2(bf[i * 6 + 4], bf[i * 6 + 5]), 0.0)
+			_tint_back(_bolts[i], back, BOLT_BACK_COL, BOLT_COL)
+			var f := _bolt_flames[i]
+			if f != null:
+				# One flame, shortened, breathing slowly (flame_1 and flame_2 stay hidden).
+				var br := sin(_time * TAU * FLAME_SWAY_HZ * 1.3 + float(i) * 2.0)
+				f.scale = Vector3(1.0 + FLAME_SWAY * 0.5 * br, 1.0 + FLAME_SWAY * 0.5 * br, BOLT_FLAME_LEN * (1.0 + FLAME_SWAY * br))
+
+
+## A shot's model from its .glb (pointing -Z along its flight, trail on +Z), or null.
+func _shot_model(path: String) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var ps := load(path) as PackedScene
+	return ps.instantiate() as Node3D if ps != null else null
+
+
+## Places a shot at `at`, -Z along its velocity (the trail behind), rolled `spin` about it.
+static func _face_along(n: Node3D, at: Vector3, vel: Vector2, spin: float) -> void:
+	n.global_position = at
+	if vel.length_squared() > 0.0001:
+		n.global_basis = Basis.looking_at(Vector3(vel.x, 0, vel.y).normalized(), Vector3.UP) * Basis(Vector3.BACK, spin)
+
+
+## A shot sent back by a fighter: the .glb gets a jade overlay; the fallback sphere its colour.
+func _tint_back(n: Node3D, back: bool, back_col: Color, col: Color) -> void:
+	var mi := n as MeshInstance3D
+	if mi != null and mi.material_override is StandardMaterial3D:
+		(mi.material_override as StandardMaterial3D).albedo_color = back_col if back else col
+		return
+	if _back_tint == null:
+		_back_tint = StandardMaterial3D.new()
+		_back_tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_back_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_back_tint.albedo_color = Color(BOLT_BACK_COL, BACK_TINT_A)
+	_overlay(n, _back_tint if back else null)
+
+
+static func _overlay(node: Node, mat: Material) -> void:
+	var gi := node as GeometryInstance3D
+	if gi != null and gi.material_overlay != mat:
+		gi.material_overlay = mat
+	for c in node.get_children():
+		_overlay(c, mat)
 
 
 func _play_dragon(act: int) -> void:
@@ -917,44 +990,66 @@ func _draw_lock(mark: int, act: int, act_time: float, act_len: float) -> void:
 		_strip(c + d * (r + 0.1), c + d * (r + 0.6), 0.07, col, 0.12)
 
 
-## The Cloud waves: each a low wall of storm cloud along its arc front (only
-## over the main floor, where it strikes), dark at its foot, a violet crest.
-## A placeholder for the modeler (built in the ground ImmediateMesh).
+## The Cloud waves: each a line of dragon_cloud_wave.glb segments (2 m, front
+## -Z) along its arc front, only over the main floor where it strikes, spaced
+## at most WAVE_SEG_STEP so their ends overlap, with a dark shadow band on the
+## floor ahead. Without the .glb, a low wall in the ground ImmediateMesh.
 func _draw_waves(wf: PackedFloat32Array) -> void:
+	if _wave_scene == null and ResourceLoader.exists(WAVE_GLB):
+		_wave_scene = load(WAVE_GLB) as PackedScene
+	var used := 0
 	for i in range(0, wf.size() - 5, 6):
 		var r := wf[i + 4]
 		if r < Rules.DRAGON_WAVE_START:
 			continue
 		var c := Vector2(wf[i], wf[i + 1])
 		var mid := Vector2(wf[i + 2], wf[i + 3]).angle()
-		var h := WAVE_HEIGHT * (0.85 + 0.15 * sin(_time * 9.0 + float(i)))
-		for k in WAVE_STEPS:
-			var a0 := mid - Rules.DRAGON_WAVE_HALF_ARC + 2.0 * Rules.DRAGON_WAVE_HALF_ARC * k / WAVE_STEPS
-			var a1 := mid - Rules.DRAGON_WAVE_HALF_ARC + 2.0 * Rules.DRAGON_WAVE_HALF_ARC * (k + 1) / WAVE_STEPS
+		var span := 2.0 * Rules.DRAGON_WAVE_HALF_ARC
+		var n := maxi(2, ceili(span * r / WAVE_SEG_STEP))
+		var h := 0.85 + 0.15 * sin(_time * 9.0 + float(i))
+		for k in n:
+			var a0 := mid - Rules.DRAGON_WAVE_HALF_ARC + span * k / n
+			var a1 := mid - Rules.DRAGON_WAVE_HALF_ARC + span * (k + 1) / n
 			var p0 := c + Vector2.from_angle(a0) * r
 			var p1 := c + Vector2.from_angle(a1) * r
 			if p0.length() > floor_radius + 0.3 or p1.length() > floor_radius + 0.3:
 				continue
-			var lip := 0.18 * sin(_time * 14.0 + float(k) * 0.9)
-			var q0 := Vector3(p0.x, 0.05, p0.y)
-			var q1 := Vector3(p1.x, 0.05, p1.y)
-			var t0 := q0 + Vector3(0, h + lip, 0)
-			var t1 := q1 + Vector3(0, h - lip, 0)
-			_ground.surface_set_color(WAVE_FOOT)
-			_ground.surface_add_vertex(q0)
-			_ground.surface_set_color(WAVE_FOOT)
-			_ground.surface_add_vertex(q1)
-			_ground.surface_set_color(WAVE_CREST)
-			_ground.surface_add_vertex(t1)
-			_ground.surface_set_color(WAVE_FOOT)
-			_ground.surface_add_vertex(q0)
-			_ground.surface_set_color(WAVE_CREST)
-			_ground.surface_add_vertex(t1)
-			_ground.surface_set_color(WAVE_CREST)
-			_ground.surface_add_vertex(t0)
 			# its shadow band on the floor ahead
 			_quad(p0, p1, c + Vector2.from_angle(a1) * (r + 0.7), c + Vector2.from_angle(a0) * (r + 0.7),
 				Color(WAVE_FOOT, 0.35), 0.04)
+			if _wave_scene == null:
+				_wave_wall(p0, p1, h, k)
+				continue
+			if used >= _waves.size():
+				var seg := _wave_scene.instantiate() as Node3D
+				seg.top_level = true
+				add_child(seg)
+				_waves.append(seg)
+			var w := _waves[used]
+			used += 1
+			w.visible = true
+			var am := (a0 + a1) * 0.5
+			var out := Vector2.from_angle(am)
+			var at := c + out * r
+			var wide := maxf(1.0, (p1 - p0).length() * 1.25 / WAVE_SEG)
+			w.global_position = Vector3(at.x, 0.0, at.y)
+			w.global_basis = Basis.looking_at(Vector3(out.x, 0, out.y), Vector3.UP).scaled(
+				Vector3(wide, h * (1.0 + 0.08 * sin(_time * 11.0 + float(k) * 1.7)), 1.0))
+	for j in range(used, _waves.size()):
+		_waves[j].visible = false
+
+
+## The fallback wave: one wall quad, dark foot to a violet crest.
+func _wave_wall(p0: Vector2, p1: Vector2, hs: float, k: int) -> void:
+	var h := WAVE_HEIGHT * hs
+	var lip := 0.18 * sin(_time * 14.0 + float(k) * 0.9)
+	var q0 := Vector3(p0.x, 0.05, p0.y)
+	var q1 := Vector3(p1.x, 0.05, p1.y)
+	var t0 := q0 + Vector3(0, h + lip, 0)
+	var t1 := q1 + Vector3(0, h - lip, 0)
+	for v in [[q0, WAVE_FOOT], [q1, WAVE_FOOT], [t1, WAVE_CREST], [q0, WAVE_FOOT], [t1, WAVE_CREST], [t0, WAVE_CREST]]:
+		_ground.surface_set_color(v[1])
+		_ground.surface_add_vertex(v[0])
 
 
 func set_fighters(at: Dictionary) -> void:
@@ -1180,31 +1275,28 @@ func _draw_imp_warn(imf: PackedFloat32Array) -> void:
 		_ring(c, 1.3, 0.16, col, 0.22, 20)
 
 
-## Its orbs: crackling gold-white balls of lightning (jade sent back).
+## Its orbs: dragon_imp_orb.glb's violet balls of lightning, trail behind and
+## spinning a little about their flight (jade-tinted when sent back).
 func _place_orbs(of: PackedFloat32Array) -> void:
 	var n := of.size() / 6
 	while _orbs.size() < n:
-		var m := MeshInstance3D.new()
-		m.mesh = ModelKit.sphere(Rules.DRAGON_IMP_ORB_RADIUS)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = ORB_COL
-		m.material_override = mat
+		var m := _shot_model(ORB_GLB)
+		if m == null:
+			var mi := MeshInstance3D.new()
+			mi.mesh = ModelKit.sphere(Rules.DRAGON_IMP_ORB_RADIUS)
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = ORB_COL
+			mi.material_override = mat
+			m = mi
 		m.top_level = true
-		var core := MeshInstance3D.new()
-		core.mesh = ModelKit.star_mesh(Rules.DRAGON_IMP_ORB_RADIUS * 1.5, 0.05)
-		var cm := StandardMaterial3D.new()
-		cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		cm.albedo_color = Color(1.0, 0.82, 0.2)
-		core.material_override = cm
-		m.add_child(core)
 		add_child(m)
 		_orbs.append(m)
 	for i in _orbs.size():
 		_orbs[i].visible = i < n
 		if i < n:
 			var back := int(of[i * 6 + 1]) != DragonBoss.Bolt.FLYING
-			_orbs[i].global_position = Vector3(of[i * 6 + 2], 0.65 + 0.06 * sin(_time * 30.0 + i), of[i * 6 + 3])
-			_orbs[i].scale = Vector3.ONE * (0.85 + 0.25 * absf(sin(_time * 37.0 + float(i) * 2.1)))
-			(_orbs[i].get_child(0) as Node3D).rotation = Vector3(_time * 9.0, _time * 13.0 + i, 0)
-			(_orbs[i].material_override as StandardMaterial3D).albedo_color = ORB_BACK_COL if back else ORB_COL
+			var at := Vector3(of[i * 6 + 2], 0.65 + 0.06 * sin(_time * 30.0 + i), of[i * 6 + 3])
+			_face_along(_orbs[i], at, Vector2(of[i * 6 + 4], of[i * 6 + 5]), _time * 6.0 + float(i) * 1.3)
+			_orbs[i].scale = Vector3.ONE * (0.9 + 0.15 * absf(sin(_time * 37.0 + float(i) * 2.1)))
+			_tint_back(_orbs[i], back, ORB_BACK_COL, ORB_COL)
