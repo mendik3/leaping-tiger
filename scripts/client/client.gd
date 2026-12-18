@@ -57,7 +57,7 @@ const AI_CHEER_AT := 2.8
 const AI_CAMERA_WALL_BIAS := 5.0
 ## How far behind the Giant Octopus's head the boss camera also frames (m),
 ## so its tall mantle and face stay below the top of the screen and its HUD.
-const OCTOPUS_CAMERA_BIAS := 7.0
+const OCTOPUS_CAMERA_BIAS := 5.0
 ## The Pearl Dragon lying across the void as a bridge: the camera frames this
 ## far (m) past her head, so the head out past the rim stays on screen.
 const DRAGON_CAMERA_PAST_HEAD := 3.0
