@@ -1417,7 +1417,7 @@ func on_event(ev: Dictionary) -> void:
 			_shake = maxf(_shake, 0.3)
 			_puff(at, 14, 3.0)
 		"octopus_heave":
-			_cue("octopus_heave", "twist_quake", -4.0, 0.7)
+			_cue("octopus_heave", "ground_quake", -4.0, 0.7)
 		"octopus_heave_pull":
 			_shake = maxf(_shake, 0.25)
 			_puff(Vector3(float(ev["x"]), 0.2, float(ev["z"])), 16, 3.5)
@@ -1449,7 +1449,7 @@ func on_event(ev: Dictionary) -> void:
 		"octopus_slam_windup":
 			_cue("octopus_slam_windup", "swing_charge", -4.0, 0.5)
 		"octopus_slam":
-			_cue("octopus_slam", "twist_quake", 0.0, 1.1)
+			_cue("octopus_slam", "ground_quake", 0.0, 1.1)
 			_shake = maxf(_shake, 0.45)
 			_puff(at, 18, 3.5)
 		"octopus_grab_windup":
@@ -1480,7 +1480,7 @@ func on_event(ev: Dictionary) -> void:
 		"octopus_crab_nip":
 			_cue("octopus_crab_nip", "hit_1", -6.0, 1.8)
 		"octopus_wave_warn":
-			_cue("octopus_wave_warn", "twist_quake", -8.0, 0.6)
+			_cue("octopus_wave_warn", "ground_quake", -8.0, 0.6)
 		"octopus_wave":
 			_cue("octopus_wave", "knockback", -2.0, 0.6)
 			if props != null:

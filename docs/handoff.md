@@ -15,6 +15,9 @@ Snapshots of unfinished work are on branches `wip/boss-dragon` and `wip/model-dr
 - model-dragon: round 1 done; a touch-up was stopped part-way (goals: more visible Pearl, clearer cloud edges, cloud wisps that read like legs, wide-open jaw, cut the 122 draw calls). Open questions for the user: jade or imperial colours, the plank-style back, head size, the Pearl's flame halo, the cloud curls.
 - The dragon gets caught up to `main` after the octopus lands.
 
+### Twists: Firecracker String + shaking Earthquake — paused 2026-12-18
+Branch `twist-firecrackers` (worktree `.claude/worktrees/agent-a083d2217165a69b6`). Done and played: Firecracker String (little Nian, 2 runs, bump 1.0 / pops 0.5), ADR 0005 rewritten, `--twist ID` debug repeats every 10 s. In progress (last commit, WIP, tests not yet confirmed): the Earthquake back as a no-damage Twist that jolts grounded Fighters back and forth (Rules.QUAKE_*, `Twists._quake`, `quake_push`), floor cracks + dust + stage lurch in the client, 地震 cue, bots head inward, `tests/twists/test_quake.gd`. Next: run test_rules, fix failures, play with `--twist quake`, update GLOSSARY/README/wacko tooltip/audio.md for the quake, rules-reviewer, then the user plays before it goes into main.
+
 ### Nian — paused
 Snapshots on `wip/boss-nian` and `wip/model-nian`; see `docs/boss-nian.md`.
 

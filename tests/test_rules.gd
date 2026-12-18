@@ -3,7 +3,8 @@ extends SceneTree
 ## Rule tests for the shared simulation. Run with:
 ##   godot --headless --path . --script res://tests/test_rules.gd
 ##
-## Each arena's hazard tests live in tests/hazards/test_<arena id>.gd: a
+## Each arena's hazard tests live in tests/hazards/test_<arena id>.gd (and
+## some Twists' in tests/twists/test_<twist id>.gd): a
 ## RefCounted script with `var t: RuleTests`, whose test_* methods are found and
 ## run here. They use t.check(), t.frame(), t.fight_on() and the other helpers,
 ## and must call t.done() at the end of every test.
@@ -15,6 +16,8 @@ const NET_TESTS := "res://tests/net"
 const PRACTICE_TESTS := "res://tests/practice"
 ## Boss Rush and its Bosses (ADR 0014).
 const BOSS_TESTS := "res://tests/boss"
+## Twists (ADR 0005), one suite per Twist that needs more than a test or two.
+const TWIST_TESTS := "res://tests/twists"
 
 ## Keeps hazard suites alive: a Callable alone does not hold its object.
 var _suites: Array[Object] = []
@@ -127,7 +130,6 @@ func _init() -> void:
 		test_twists_off_unless_turned_on,
 		test_twists_take_turns_and_stop_for_sudden_death,
 		test_twist_coconut_strikes_under_it,
-		test_twist_quake_drains_grounded_fighters,
 		test_twist_peach_restores_and_recharges,
 		test_twist_gong_hits_harder,
 		test_twist_sync_round_trip,
@@ -135,7 +137,6 @@ func _init() -> void:
 		test_struck_on_windup_tick_does_not_slam,
 		test_dash_strikes_after_a_dodge,
 		test_gong_scales_parry_push_too,
-		test_quake_spares_a_burrowing_rabbit,
 		test_snapshot_compatibility,
 		test_full_charge_spins_all_round_and_further,
 		test_every_backdrop_stays_clear_of_the_arena,
@@ -271,10 +272,10 @@ func done() -> void:
 
 
 ## Every test_* method of every script in tests/hazards/, tests/net/,
-## tests/practice/ and tests/boss/.
+## tests/practice/, tests/boss/ and tests/twists/.
 func _hazard_tests() -> Array[Callable]:
 	var out: Array[Callable] = []
-	for dir: String in [HAZARD_TESTS, NET_TESTS, PRACTICE_TESTS, BOSS_TESTS]:
+	for dir: String in [HAZARD_TESTS, NET_TESTS, PRACTICE_TESTS, BOSS_TESTS, TWIST_TESTS]:
 		out.append_array(_suite_tests(dir))
 	return out
 
@@ -2195,20 +2196,6 @@ func test_twist_coconut_strikes_under_it() -> void:
 	done()
 
 
-func test_twist_quake_drains_grounded_fighters() -> void:
-	print("twist: an earthquake drains balance from fighters on the ground")
-	var sim := fight(Vector3(2, 0, 0), Vector3(-2, 0, 0))
-	force_twist(sim, "quake")
-	(sim.fighters[2] as Fighter).pos.y = 1.0  # in the air when it hits
-	(sim.fighters[2] as Fighter).state = Fighter.State.KNOCKBACK
-	(sim.fighters[2] as Fighter).vel = Vector3(0, 20, 0)
-	for i in int(Rules.QUAKE_WARN * Rules.TICK_RATE) + 2:
-		sim.step({})
-	check((sim.fighters[1] as Fighter).balance < Rules.BALANCE_MAX - Rules.QUAKE_DRAIN + 1.0, "the grounded fighter wobbles")
-	check((sim.fighters[2] as Fighter).balance == Rules.BALANCE_MAX, "the airborne one does not")
-	done()
-
-
 func test_twist_peach_restores_and_recharges() -> void:
 	print("twist: the golden peach restores balance and the signature")
 	var sim := fight(Vector3(2, 0, 0), Vector3(-4, 0, 0))
@@ -2315,17 +2302,6 @@ func test_gong_scales_parry_push_too() -> void:
 	var a := flat((calm.fighters[1] as Fighter).vel).length()
 	var b := flat((gong.fighters[1] as Fighter).vel).length()
 	check(b > a * 1.2, "the attacker flies back faster (%.1f vs %.1f m/s)" % [b, a])
-	done()
-
-
-func test_quake_spares_a_burrowing_rabbit() -> void:
-	print("twist: an earthquake does not reach a burrowing rabbit")
-	var sim := duel("rabbit", "tiger", Vector3(-3, 0, 0), Vector3(3, 0, 0))
-	force_twist(sim, "quake")
-	sim.twists.time_left = float(Rules.TWISTS["quake"]["time"]) - Rules.QUAKE_WARN + 0.5 * Rules.DT  # strikes next tick
-	use_sig(sim)
-	check((sim.fighters[1] as Fighter).balance == Rules.BALANCE_MAX, "the rabbit keeps its balance")
-	check((sim.fighters[2] as Fighter).balance < Rules.BALANCE_MAX, "the tiger does not")
 	done()
 
 

@@ -394,6 +394,10 @@ func _paint_planks(art: FloorArt) -> void:
 	art.speckle(Vector2.ZERO, 8.6, 500, 0.02, [Color(Color("1a0f08"), 0.2)])
 
 
+func floor_node() -> Node3D:
+	return _deck
+
+
 func update_view(hazard: Hazard, fight_time: float, arena_radius: float, delta: float) -> void:
 	var a := hazard.to_array()
 	var tilt := Vector2(float(a[0]), float(a[1])) if a.size() >= 2 else Vector2.ZERO

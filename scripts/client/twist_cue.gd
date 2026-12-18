@@ -4,12 +4,14 @@ extends Control
 ## with its own look, instead of plain text. Client only, look only.
 ##   peach     gold sunrays, a halo and a glowing peach; gold lettering; 仙桃
 ##   coconuts  a wooden sign that shakes, coconuts bouncing round it; 椰子
+##   firecrackers  a string of red crackers behind the title, a fuse spark racing
+##             along it and popping them one by one; red-gold lettering; 鞭炮
 ##   quake     stone-grey letters that shudder, cracks running out; 地震
 ##   gong      a bronze gong with ripples behind red lettering; 怒
 ## Call play(kind, title).
 
 const LIFE := 2.2
-const GLYPHS := {"peach": "仙桃", "coconuts": "椰子", "quake": "地震", "gong": "怒"}
+const GLYPHS := {"peach": "仙桃", "coconuts": "椰子", "firecrackers": "鞭炮", "quake": "地震", "gong": "怒"}
 
 var _t: float = LIFE
 var _kind: String = ""
@@ -61,6 +63,8 @@ func _draw() -> void:
 			_draw_peach(c, unit, fade)
 		"coconuts":
 			_draw_coconuts(c, unit, fade)
+		"firecrackers":
+			_draw_firecrackers(c, unit, fade)
 		"quake":
 			_draw_quake(c, unit, fade)
 		"gong":
@@ -87,6 +91,13 @@ func _draw_title(c: Vector2, unit: float, s: float, fade: float) -> void:
 			edge = Color("2b2620")
 			var shake := maxf(0.0, 1.2 - _t)
 			jolt = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 9.0 * shake
+		"firecrackers":
+			fill = Color("ffd24a").lerp(Color("fff3c4"), 0.5 + 0.5 * sin(_t * 14.0))
+			edge = Color("7a0d0d")
+			# A little kick each time a cracker behind it pops.
+			var since := fmod(_t - FC_CUE_LIT, FC_CUE_POP_EVERY)
+			if _t > FC_CUE_LIT and since < 0.08:
+				jolt = Vector2(0.0, -5.0 * (1.0 - since / 0.08))
 		"gong":
 			fill = Color("ff5a3c").lerp(Color("ffd0a0"), 0.3 + 0.3 * sin(_t * 12.0))
 			edge = Color("3a0b05")
@@ -195,6 +206,59 @@ func _draw_quake(c: Vector2, unit: float, fade: float) -> void:
 		var x := c.x + (i - 3.5) * unit * 0.09
 		var rise := _t * unit * 0.05
 		draw_circle(Vector2(x, c.y + unit * 0.11 - rise), unit * (0.025 + 0.02 * _t), Color(0.75, 0.7, 0.6, 0.35 * fade))
+
+
+## The cue's own firecracker string: when its spark is lit (s), and the time
+## between pops as it runs along the crackers.
+const FC_CUE_LIT := 0.3
+const FC_CUE_POP_EVERY := 0.11
+const FC_CUE_CRACKERS := 12
+
+
+func _draw_firecrackers(c: Vector2, unit: float, fade: float) -> void:
+	var w := unit * 0.9
+	var sag := unit * 0.05
+	var left := c + Vector2(-w * 0.5, -unit * 0.075)
+	# The string: a cord sagging behind the title, the crackers hanging from it.
+	var cord := PackedVector2Array()
+	for k in 25:
+		var u := k / 24.0
+		cord.append(left + Vector2(w * u, sag * 4.0 * u * (1.0 - u)))
+	draw_polyline(cord, Color("3a1a0a", 0.8 * fade), 3.0, true)
+	var popped := int(floor((_t - FC_CUE_LIT) / FC_CUE_POP_EVERY)) if _t > FC_CUE_LIT else -1
+	for i in FC_CUE_CRACKERS:
+		var u := (i + 0.5) / float(FC_CUE_CRACKERS)
+		var at := left + Vector2(w * u, sag * 4.0 * u * (1.0 - u))
+		var cw := unit * 0.022
+		var ch := unit * 0.06
+		var swing := 0.12 * sin(_t * 7.0 + i * 1.3)
+		if i > popped:
+			# Still whole: a red tube with a gold band, hanging and swaying.
+			draw_set_transform(at, swing, Vector2.ONE)
+			draw_rect(Rect2(-cw * 0.5, 0.0, cw, ch), Color("d01818", fade))
+			draw_rect(Rect2(-cw * 0.5, ch * 0.42, cw, ch * 0.16), Color("ffc83a", fade))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			# Popped: a starburst fading out, red paper scraps falling.
+			var age := (_t - FC_CUE_LIT) - i * FC_CUE_POP_EVERY
+			var k := clampf(age / 0.35, 0.0, 1.0)
+			var mid := at + Vector2(0, ch * 0.5)
+			for r in 8:
+				var a := TAU * r / 8.0 + i
+				var d := unit * (0.02 + 0.06 * ease(k, 0.4))
+				draw_line(mid + Vector2(cos(a), sin(a)) * d * 0.4, mid + Vector2(cos(a), sin(a)) * d,
+					Color(1.0, 0.85, 0.4, (1.0 - k) * fade), 3.0, true)
+			for r in 3:
+				var drop := Vector2((r - 1) * unit * 0.02, unit * 0.12 * age * age * 6.0)
+				draw_rect(Rect2(mid + drop, Vector2(cw * 0.5, cw * 0.35)), Color("c41a1a", maxf(0.0, 1.0 - age) * fade))
+	# The fuse spark, racing along to the next cracker.
+	if popped < FC_CUE_CRACKERS - 1:
+		var u := clampf((_t - FC_CUE_LIT) / (FC_CUE_POP_EVERY * FC_CUE_CRACKERS), 0.0, 1.0)
+		u = (maxf(0.0, u * FC_CUE_CRACKERS - 0.5) + 0.5) / float(FC_CUE_CRACKERS) if _t > FC_CUE_LIT else 0.0
+		var sp := left + Vector2(w * u, sag * 4.0 * u * (1.0 - u))
+		var flick := 0.6 + 0.4 * sin(_t * 60.0)
+		draw_circle(sp, unit * 0.014 * (1.0 + flick), Color(1.0, 0.7, 0.2, 0.5 * fade))
+		_sparkle(sp, unit * 0.008 * (0.8 + flick), Color(1.0, 0.97, 0.75, fade))
 
 
 func _draw_gong(c: Vector2, unit: float, fade: float) -> void:

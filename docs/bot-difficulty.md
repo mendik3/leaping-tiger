@@ -45,7 +45,7 @@ Each animal gets a small profile in `rules.gd` that shapes how its bot plays: ho
 ### Smarter with the Arena
 
 - Never Dodge, Flash Cut or bound toward an edge it would fall off (generalise `CUT_EDGE_MARGIN` to every move that travels).
-- Respect every Hazard's warning through `Hazard.bot_avoid()`, and every Twist (stay away from coconut shadows, keep footing in a quake, go for the Golden Peach).
+- Respect every Hazard's warning through `Hazard.bot_avoid()`, and every Twist (stay away from coconut shadows, keep out of a Firecracker String's lane and off its unpopped crackers, head inward from the edge in an Earthquake (`Twists.bot_avoid()`, scaled by `BotBrain.twist_heed`), go for the Golden Peach).
 - Fight toward the middle when low on Balance, and push opponents toward the edge when ahead.
 
 ### Better Signatures

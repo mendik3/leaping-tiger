@@ -31,7 +31,7 @@ const CUES := {
 	# Sweeps starting (ai_sweep).
 	"sweep_scan": {"f": "ai_scan", "db": -4.0, "old": [["flash_cut", -4.0, 0.55]]},
 	"sweep_load": {"f": "ai_load_sweep", "db": -5.0, "old": [["flash_cut", -4.0, 0.55]]},
-	"sweep_wall": {"f": "ai_wall", "db": -3.0, "old": [["flash_cut", -4.0, 0.55], ["twist_quake", -8.0, 1.3]]},
+	"sweep_wall": {"f": "ai_wall", "db": -3.0, "old": [["flash_cut", -4.0, 0.55], ["ground_quake", -8.0, 1.3]]},
 	# Hits on fighters (ai_shot_hit, ai_sweep_hit). The sweep's ding is a
 	# fifth lower (A6 -> D6), so it stays in the key.
 	"shot_hit": {"f": "ai_shot_hit", "db": -3.0, "old": [["hit_1", -3.0, 1.2]]},
