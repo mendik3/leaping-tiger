@@ -9,8 +9,17 @@ Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
 - Pearl Dragon visual pass (started 2026-12-18): sky and Sea of Clouds backdrop, the Cloud wave (reads as a black rope today), the crashed bridge's back, hit and crash effects, fighters hidden under her body. Pieces in their own worktrees, collected on branch `dragon-look` for the user to play before it goes into `main`.
 - Still missing dragon sounds (imp, wave, lock, dash) and the `twist_firecrackers` stinger: being made on a sound-effects branch.
 
-### Giant Octopus look pass (2026-12-19, branch `octopus-look`, not in main)
-New face and clubs, wet skin, defeat glitch into green digits, curling wave, oily ink, grab coil and putter props, restyled Taunt box, hit flinch, a Stunned flop showing the face, rising from the sea at the start (all on `octopus-look`, reviewed by Fable three times and the rules-reviewer). See `docs/boss-octopus.md` round 5. Waiting for the user to play it before it goes into `main`. Open: the BOSS RUSH countdown banner hides its arrival (a shared banner; the user's call); its banner hint is stale ("sever the bare tentacles"); the monocle fling never fires on the .glb (older); the grab coil doesn't flush in Rage. `tests/twists/test_firecrackers.gd` ("the second run starts on the side the first one left by") fails about 1 run in 5 with no shared code changed: a flaky test in main, worth a look.
+### Giant Octopus look pass (2026-12-19, in main)
+New face and clubs, wet skin, defeat glitch into green digits, curling wave, oily ink, grab coil and putter props, restyled Taunt box, hit flinch, a Stunned flop showing the face, rising from the sea at the start (all on `octopus-look`, reviewed by Fable three times and the rules-reviewer). See `docs/boss-octopus.md` round 5. The user played it (2026-12-19) and it went into `main`. Open: the BOSS RUSH countdown banner hides its arrival (a shared banner; the user's call); its banner hint is stale ("sever the bare tentacles"); the monocle fling never fires on the .glb (older); the grab coil doesn't flush in Rage. `tests/twists/test_firecrackers.gd` ("the second run starts on the side the first one left by") fails about 1 run in 5 with no shared code changed: a flaky test in main, worth a look.
+Follow-ups planned (from the reviews; none blocking):
+- The BOSS RUSH countdown banner hides its rise from the sea (moving or shortening it changes every Boss's banner: the user's call), and its hint is stale ("sever the bare tentacles": it is Stunned only by returned barrels and chip shots now).
+- The monocle fling never fires on the .glb (the monocle is a bone, not a node; older than this pass).
+- The grab coil doesn't flush red in its Rage, vanishes in one frame on a bite or free, and its stub has no taper.
+- The putter floats (its tentacle tip joined to nothing) and stands upright on a tilted deck.
+- A goalie's swat isn't faded out of a tentacle's hit recoil; `octopus_body_touch.gd` has unnamed numbers and small per-frame allocations.
+- `boss_hit` could carry the struck part (`k`), so the view needn't guess it (boss-builder, shared code).
+- A real modelled tongue (the view builds one); about 5-6k triangles recoverable from the suckers and club rims.
+- The `--screenshot` boss shots are timed in real time, so a saved frame can show an earlier moment than its name says.
 
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
 The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.
