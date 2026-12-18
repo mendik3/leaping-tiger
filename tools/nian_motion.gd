@@ -9,7 +9,10 @@ extends SceneTree
 ##     godot --path . --script res://tools/nian_motion.gd -- <out_dir> [seconds] [seed] [every] [story]
 ## every: one cell per this many frames (default 6, 10 cells a second). story
 ## (any 5th word): it is also hurt on cue, to see the rest of its acts: a string
-## cut at 6 s, a firecracker scare at 9 s, its Rage at 14 s, its collapse at 26 s.
+## cut at 6 s, a firecracker scare at 9 s, its Rage at 14 s, its collapse at 26 s;
+## and for the client's juice: its front-right string struck at 2.5, 3.2 and 3.9 s
+## (wear), a lit bundle flung past it at 11 s (it cowers), and at 12.5 s a fighter
+## it hit knocked off (the view alone hears it: it bows).
 
 const FPS := 60.0
 const SIZE := Vector2i(1280, 720)
@@ -146,7 +149,27 @@ func _place_fighters() -> void:
 func _hurt_on_cue() -> void:
 	var n := _sim.boss as NianBoss
 	var sec := float(_ticks) * Rules.DT
-	if is_equal_approx(sec, 6.0):
+	if is_equal_approx(sec, 2.5) or is_equal_approx(sec, 3.2) or is_equal_approx(sec, 3.9):
+		n.aimed_part = NianBoss.FR
+		n.take_damage(_sim, null, n.string_max * 0.27)
+		n.aimed_part = -1
+	elif is_equal_approx(sec, 11.0):
+		# A lit bundle flung past its side (not at it: a near miss).
+		var b := Firecracker.new()
+		b.id = Rules.PUPPET_FC_ID_BASE
+		var side := Vector2(-n.facing.y, n.facing.x)
+		var from := n.centre + side * 10.0 - n.facing * 6.0
+		b.pos = Vector3(from.x, 1.0, from.y)
+		var v := (n.centre + side * 6.0 - from).normalized() * 9.0
+		b.vel = Vector3(v.x, 6.0, v.y)
+		b.lit = true
+		b.fuse = 3.0
+		(_sim.hazard as PuppetStage).bundles.append(b)
+		_sim.events.append({"t": "firecracker_hit", "by": 1, "x": from.x, "z": from.y})
+	elif is_equal_approx(sec, 12.5):
+		_sim.events.append({"t": "nian_hit", "id": 2, "what": "swipe", "x": 0.0, "z": 0.0, "dx": 0.0, "dz": 1.0})
+		_sim.events.append({"t": "ringout", "id": 2})
+	elif is_equal_approx(sec, 6.0):
 		n.aimed_part = NianBoss.FL
 		n.take_damage(_sim, null, n.string_hp[NianBoss.FL] + 0.1)
 		n.aimed_part = -1
@@ -187,7 +210,8 @@ func _tick() -> void:
 		for ev: Dictionary in cued + _sim.events:
 			_view.on_event(ev)
 			var ty := String(ev["t"])
-			if ty in ["nian_string_cut", "nian_flinch", "nian_rage", "nian_collapse"]:
+			if ty in ["nian_string_cut", "nian_flinch", "nian_rage", "nian_collapse", "ringout", "firecracker_hit"] \
+					or (ty == "nian_string_hit" and _story):
 				_moves += 1
 				_windows.append({"name": "%02d_%s" % [_moves, ty], "until": _frame + int(2.6 * FPS), "cells": [],
 					"labels": [], "start": _frame})
@@ -199,6 +223,7 @@ func _tick() -> void:
 		_prev = _cur
 		_cur = (_sim.boss as NianBoss).to_snapshot()
 	_view.floor_radius = _sim.arena_radius
+	_view.hazard = _sim.hazard
 	_arena.update_view(_sim.hazard, 0.0, _sim.arena_radius, dt)
 	_view.update_view(_prev, _cur, clampf(_acc / Rules.DT, 0.0, 1.0), dt)
 	for k in SPOTS.size():

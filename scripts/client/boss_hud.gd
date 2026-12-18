@@ -24,6 +24,13 @@ var _pool_max := Rules.BOSS_TEAM_STOCKS
 var _hit := 0.0         ## a jolt when struck in full
 var _call := "STUNNED  ·  STRIKE NOW!"  ## the opening, called out
 var _phase := 0         ## the Giant AI's phase (0: a Boss without phases)
+## The Marionette Nian's strings, each one's health (0..1; empty for other
+## Bosses), and a flash on each as it is struck (1 .. 0).
+var _strings := PackedFloat32Array()
+var _string_hit := PackedFloat32Array()
+const STRING_NAMES: Array[String] = ["FRONT L", "FRONT R", "HIND L", "HIND R", "HEAD"]
+## The order the pips stand in, left to right: the legs either side, the head in the middle.
+const STRING_ORDER: Array[int] = [2, 0, 4, 1, 3]
 
 
 func _ready() -> void:
@@ -105,6 +112,7 @@ func set_state(boss: Array, pool: int) -> void:
 			if v > 0.0:
 				left += 1
 		_title += "  ·  STRINGS %d/%d" % [left, hp.size()]
+		_set_strings(hp)
 		if boss.size() > 12 and bool(boss[12]):
 			_title += "  ·  RAGE"
 	else:
@@ -114,8 +122,21 @@ func set_state(boss: Array, pool: int) -> void:
 		_phase = 0
 		if boss.size() > 17 and bool(boss[17]):
 			_title += "  ·  RAGE"
+	if kind != "nian":
+		_strings = PackedFloat32Array()
 	_pool = maxi(pool, 0)
 	_pool_max = maxi(_pool_max, _pool)
+
+
+## The Nian's strings' health; a pip flashes as its string loses some.
+func _set_strings(hp: PackedFloat32Array) -> void:
+	if _string_hit.size() != hp.size():
+		_string_hit.resize(hp.size())
+		_string_hit.fill(0.0)
+	for k in hp.size():
+		if k < _strings.size() and hp[k] < _strings[k] - 0.001:
+			_string_hit[k] = 1.0
+	_strings = hp.duplicate()
 
 
 func _process(delta: float) -> void:
@@ -123,6 +144,8 @@ func _process(delta: float) -> void:
 		return
 	_trail = move_toward(_trail, _health, delta * 0.35) if _trail > _health else _health
 	_hit = maxf(0.0, _hit - delta * 4.0)
+	for k in _string_hit.size():
+		_string_hit[k] = maxf(0.0, _string_hit[k] - delta * 3.0)
 	queue_redraw()
 
 
@@ -164,12 +187,17 @@ func _draw() -> void:
 		for k in range(1, 4):
 			var x := bar.position.x + bar.size.x * float(k) / 4.0
 			draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(UiStyle.INK, 0.55), 2.0)
+	# The Nian's strings: a pip each under the bar, so the team can pick one.
+	var below := 0.0
+	if not _strings.is_empty():
+		_draw_string_pips(bar, t)
+		below = 13.0
 	# Stunned: the opening, called out.
 	if _stunned or _defeated:
 		var call := "DEFEATED" if _defeated else _call
 		var cs := 17
 		var cw := body.get_string_size(call, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x
-		var at := Vector2((_w - cw) * 0.5, bar.end.y + 22.0)
+		var at := Vector2((_w - cw) * 0.5, bar.end.y + 22.0 + below)
 		var pulse := 1.0 if _defeated else 0.75 + 0.25 * sin(t * 10.0)
 		draw_string_outline(body, at, call, HORIZONTAL_ALIGNMENT_LEFT, -1, cs, 6, UiStyle.INK)
 		draw_string(body, at, call, HORIZONTAL_ALIGNMENT_LEFT, -1, cs,
@@ -183,7 +211,7 @@ func _draw() -> void:
 	var gap := 6.0
 	var row := lw + 12.0 + float(_pool_max) * (r * 2.0 + gap) - gap
 	var x0 := (_w - row) * 0.5
-	var y := bar.end.y + 18.0
+	var y := bar.end.y + 18.0 + below
 	draw_string_outline(body, Vector2(x0, y + 5.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, 5, UiStyle.INK)
 	draw_string(body, Vector2(x0, y + 5.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(UiStyle.CREAM, 0.9))
 	for i in _pool_max:
@@ -198,3 +226,44 @@ func _draw() -> void:
 		var at := Vector2(x0 + row + 12.0, y + 5.0)
 		draw_string_outline(body, at, last, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, 5, UiStyle.INK)
 		draw_string(body, at, last, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, UiStyle.LACQUER_HOT.lightened(0.2))
+
+
+## A pip per string, legs either side and the head in the middle: a jade gauge
+## of its health (amber, then red, as it wears thin) with its name on it,
+## flashing and jolting when struck; a cut one dark, slashed through.
+func _draw_string_pips(bar: Rect2, t: float) -> void:
+	var font := UiStyle.body_font()
+	var n := _strings.size()
+	var gap := 6.0
+	var w := (bar.size.x - gap * float(n - 1)) / float(n)
+	var h := 11.0
+	var y := bar.end.y + 5.0
+	var flash := GameSettings.current().flash_scale()
+	for slot in n:
+		var k: int = STRING_ORDER[slot] if n == STRING_ORDER.size() else slot
+		var hp := _strings[k]
+		var hit := _string_hit[k] if k < _string_hit.size() else 0.0
+		var jolt := Vector2(sin(t * 90.0 + float(k)), 0.0) * 2.0 * hit
+		var r := Rect2(Vector2(bar.position.x + float(slot) * (w + gap), y) + jolt, Vector2(w, h))
+		draw_rect(r.grow(2.0), Color(UiStyle.INK, 0.9))
+		draw_rect(r, Color(0.06, 0.12, 0.08, 0.95))
+		var name := STRING_NAMES[k] if k < STRING_NAMES.size() else str(k + 1)
+		if hp <= 0.0:
+			# Cut: a red slash through a dark pip.
+			draw_line(r.position + Vector2(4.0, h - 2.0), r.end - Vector2(4.0, h - 2.0), Color(UiStyle.LACQUER_HOT, 0.9), 2.0)
+			draw_string(font, r.position + Vector2(0.0, h - 1.5), name, HORIZONTAL_ALIGNMENT_CENTER, w, 10,
+				Color(0.55, 0.55, 0.5, 0.8))
+			continue
+		var col := Color("3dff8c")
+		if hp < 0.5:
+			col = col.lerp(Color("ffb02e"), clampf((0.5 - hp) / 0.25, 0.0, 1.0))
+		if hp < 0.25:
+			col = col.lerp(Color("ff4a2a"), clampf((0.25 - hp) / 0.15, 0.0, 1.0))
+		col = col.lerp(Color(1, 1, 1), hit * flash)
+		var fill := r
+		fill.size.x *= clampf(hp, 0.0, 1.0)
+		draw_rect(fill, col)
+		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 3.0)), Color(1, 1, 1, 0.25))
+		var at := r.position + Vector2(0.0, h - 1.5)
+		draw_string_outline(font, at, name, HORIZONTAL_ALIGNMENT_CENTER, w, 10, 3, UiStyle.INK)
+		draw_string(font, at, name, HORIZONTAL_ALIGNMENT_CENTER, w, 10, UiStyle.CREAM)

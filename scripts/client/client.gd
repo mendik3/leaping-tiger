@@ -773,6 +773,8 @@ func _on_snapshot(data: Dictionary) -> void:
 				# The lesson swing: its prompt and timing ring as the ring turns gold.
 				_boss_shots.append([_match_time + float(ev.get("w", 1.0)) - 0.12, "octopus_lesson_%d" % _boss_shot_tags.get("octopus_lesson", 0)])
 				_boss_shot_tags["octopus_lesson"] = int(_boss_shot_tags.get("octopus_lesson", 0)) + 1
+			if String(ev["t"]) == "nian_string_cut":
+				_queue_boss_shot("nian_cut_snap")  # the whip and sparks, a moment after the snap
 			if String(ev["t"]) == "octopus_ink":
 				_queue_boss_shot("octopus_ink_pool")
 			if String(ev["t"]) == "ai_telegraph" and int(ev.get("p", 0)) in [AiBoss.Pattern.UNDO, AiBoss.Pattern.ADS]:
@@ -1753,6 +1755,8 @@ func _process(delta: float) -> void:
 		_boss_view.hazard = _hazard
 		_boss_view.update_view(a.get("boss", []), b.get("boss", []), t, delta)
 		_shake = maxf(_shake, _boss_view.take_shake())
+		if _boss_view.has_method("take_hitstop"):  # a Boss's own big moments (the Nian's string cut)
+			_hitstop = maxf(_hitstop, float(_boss_view.call("take_hitstop")))
 
 	var seen := {}
 	for fa in latest["f"]:
@@ -2570,7 +2574,7 @@ func _queue_boss_shot(kind: String) -> void:
 		"dragon_tail_windup": [0.8, 2], "dragon_tail_sweep": [0.3, 2], "dragon_bolt": [0.4, 2], "dragon_puff_windup": [1.0, 1], "dragon_rage": [0.3, 1],
 		"dragon_whisker_break": [0.2, 1], "dragon_grab": [0.2, 1], "dragon_imp_windup": [0.8, 3], "dragon_imp_orb": [0.5, 3],
 		"dragon_pearl_sunk": [0.3, 3], "dragon_wave": [0.7, 3], "dragon_lock": [0.6, 2], "dragon_dash_windup": [0.55, 3], "dragon_dash": [0.3, 3],
-		"nian_shadow": [0.3, 4], "nian_pose": [0.1, 3], "nian_flinch": [0.5, 2], "nian_string_cut": [0.4, 3],
+		"nian_shadow": [0.3, 4], "nian_pose": [0.1, 3], "nian_flinch": [0.5, 2], "nian_string_cut": [0.4, 3], "nian_cut_snap": [0.12, 3], "nian_string_hit": [0.04, 3],
 		"nian_rage": [0.6, 1], "nian_lash_warn": [0.6, 2], "nian_collapse": [0.8, 1], "nian_eye": [1.5, 1],
 		"firecracker_hit": [0.25, 2]}
 	if not plan.has(kind):
