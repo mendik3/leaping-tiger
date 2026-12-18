@@ -28,6 +28,124 @@ const GOLD := Color("e9c46a")
 ## Billows round a rim: how many per metre of rim, and their size (m).
 const BILLOWS_PER_M := 0.55
 const BILLOW_R := 0.95
+## The sea of cloud far below: its sunlit tops, the gold on slopes facing the
+## low sun, lilac shadows, and the deep blue seen through its gaps.
+const SEA_TOP := Color("ded4d8")
+const SEA_LIT := Color("f4c48c")
+const SEA_SHADE := Color("9896c4")
+const SEA_DEEP := Color("55639f")
+## Cloud heaps rising out of the sea round the arena: x, top height, z,
+## width (m). Their feet are in the sea; all well clear of the play area, and
+## their tops far below the floor.
+const TOWERS: Array[Vector4] = [Vector4(-62, -17, -58, 13), Vector4(30, -21, -78, 15),
+	Vector4(78, -24, -30, 12), Vector4(-84, -22, 8, 12), Vector4(74, -27, 40, 11),
+	Vector4(-46, -26, 62, 11), Vector4(-10, -14, -104, 19)]
+
+## The sea of cloud (look only). Each layer is a sheet of billowing fbm cloud,
+## shaded as a height field lit by a low golden sun, with its own aerial haze;
+## billow 0 makes it the deep below the sea instead.
+const SEA_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 top_col : source_color = vec4(1.0);
+uniform vec4 lit_col : source_color = vec4(1.0, 0.8, 0.5, 1.0);
+uniform vec4 shade_col : source_color = vec4(0.6, 0.6, 0.8, 1.0);
+uniform vec4 deep_col : source_color = vec4(0.3, 0.35, 0.6, 1.0);
+uniform vec4 haze_col : source_color = vec4(0.9, 0.8, 0.7, 1.0);
+uniform float coverage = 0.45;
+uniform float alpha_max = 1.0;
+uniform float noise_scale = 0.02;
+uniform vec2 drift = vec2(0.3, 0.1);
+uniform float billow = 1.0;
+varying vec3 wpos;
+%s
+// Heaped cumulus seen from above: a dome in every cell of a jittered grid,
+// the tallest one wins.
+float domes(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float h = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 o = vec2(hash(i + g), hash(i + g + 17.3));
+			float r = 0.6 + 0.4 * hash(i + g + 5.1);
+			vec2 d = (g + o - f) / r;
+			h = max(h, sqrt(max(0.0, 1.0 - dot(d, d))) * (0.55 + 0.45 * hash(i + g + 9.7)));
+		}
+	}
+	return h;
+}
+float heap(vec2 p) {
+	return domes(p) * 0.7 + domes(p * 2.4 + vec2(3.1, 7.7)) * 0.14 + fbm(p * 3.0) * 0.2;
+}
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = (wpos.xz + drift * TIME) * noise_scale;
+	p += (vec2(fbm(p * 0.5 + vec2(4.1, 1.3)), fbm(p * 0.5 + vec2(8.7, 3.9))) - 0.5) * 0.8;
+	float far = smoothstep(50.0, 300.0, length(CAMERA_POSITION_WORLD - wpos));
+	float r = length(UV - vec2(0.5)) * 2.0;
+	float rim = 1.0 - smoothstep(0.7, 1.0, r);
+	vec3 col;
+	float a;
+	if (billow > 0.5) {
+		float h = heap(p);
+		float e = 0.03;
+		float bump = 5.0;
+		vec3 n = normalize(vec3((h - heap(p + vec2(e, 0.0))) / e * 0.1 * bump, 1.0,
+			(h - heap(p + vec2(0.0, e))) / e * 0.1 * bump));
+		float lit = clamp(dot(n, normalize(vec3(-0.6, 0.6, -0.5))) * 0.8 + 0.2, 0.0, 1.0);
+		float body = smoothstep(coverage - 0.04, coverage + 0.1, h);
+		float thick = smoothstep(coverage, coverage + 0.3, h);
+		col = mix(shade_col.rgb, top_col.rgb, smoothstep(0.1, 0.85, lit));
+		col = mix(col, lit_col.rgb, smoothstep(0.75, 1.0, lit) * 0.4);
+		// Thin edges let the low sun through: a warm glow; the hollows go lilac.
+		col = mix(col, lit_col.rgb, (1.0 - thick) * 0.2);
+		col = mix(col, shade_col.rgb, (1.0 - smoothstep(coverage, coverage + 0.45, h)) * 0.2);
+		a = body;
+	} else {
+		float h = fbm(p);
+		col = mix(deep_col.rgb, mix(deep_col.rgb, shade_col.rgb, 0.5), smoothstep(0.3, 0.8, h));
+		a = 1.0;
+	}
+	ALBEDO = mix(col, haze_col.rgb, far * 0.8);
+	ALPHA = a * alpha_max * rim;
+}
+""" % Backdrop.NOISE_LIB
+
+## The far cloud towers' puffs: lit gold on the sun's side, lilac in shade,
+## lumpy with noise, melting into the sea at their feet and into the haze.
+const TOWER_SHADER := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 top_col : source_color = vec4(1.0);
+uniform vec4 lit_col : source_color = vec4(1.0, 0.8, 0.5, 1.0);
+uniform vec4 shade_col : source_color = vec4(0.6, 0.6, 0.8, 1.0);
+uniform vec4 haze_col : source_color = vec4(0.9, 0.8, 0.7, 1.0);
+varying vec3 wpos;
+varying vec3 wnorm;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnorm = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+}
+void fragment() {
+	vec3 n = normalize(wnorm);
+	float lump = fbm(wpos.xz * 0.12 + wpos.y * 0.09);
+	float lit = clamp(dot(n, normalize(vec3(-0.65, 0.5, -0.55))) * 0.5 + 0.5 + (lump - 0.5) * 0.35, 0.0, 1.0);
+	vec3 col = mix(shade_col.rgb, top_col.rgb, smoothstep(0.25, 0.85, lit));
+	col = mix(col, lit_col.rgb, smoothstep(0.7, 1.0, lit) * 0.6);
+	// Their feet melt into the sea, and distance pales them into the haze.
+	col = mix(col, mix(shade_col.rgb, haze_col.rgb, 0.5), 1.0 - smoothstep(-44.0, -30.0, wpos.y));
+	float far = smoothstep(60.0, 320.0, length(CAMERA_POSITION_WORLD - wpos));
+	ALBEDO = mix(col, haze_col.rgb, 0.1 + far * 0.55);
+	// Soft, ragged silhouettes: each puff thins out toward its outline.
+	float facing = abs(dot(n, normalize(CAMERA_POSITION_WORLD - wpos)));
+	ALPHA = smoothstep(0.05, 0.55, facing + (lump - 0.5) * 0.4);
+}
+""" % Backdrop.NOISE_LIB
 
 var _full_radius := 16.0
 var _radius := 16.0
@@ -276,36 +394,120 @@ func paint_floor(art: FloorArt) -> void:
 		art.soft_spot(at, art.rng.randf_range(1.5, 3.0), Color(Color("aebdd0"), 0.12))
 
 
-## Backdrop: a bright high sky at golden hour, and no valley: far below lies
-## a sea of cloud.
+## Backdrop: high above a sea of cloud at golden hour. The fight camera never
+## sees the sky, so the light is painted into what lies below: warm gold on
+## the cloud tops, cool lilac in their shadows, deep blue in the gaps. karst
+## tints the horizon's ridge ring (seen only from the low cameras) a far,
+## pale blue-violet, like peaks standing out of the clouds.
 func backdrop_palette() -> Dictionary:
 	return {
-		"sky_top": Color("4f86c6"),
-		"sky_horizon": Color("ffd9a8"),
-		"haze": Color("c9d6e6"),
-		"deep": Color("8fa6c4"),
-		"mist": Color("fbf4ea"),
-		"mist_shade": Color("b6c3d6"),
-		"karst": Color("9aa3b0"),
-		"karst_top": Color("6f8f74"),
+		"sky_top": Color("3f78c8"),
+		"sky_horizon": Color("ffcf94"),
+		"haze": Color("e9cfb8"),
+		"deep": Color("4b5aa0"),
+		"mist": Color("fff3e2"),
+		"mist_shade": Color("b7b4d8"),
+		"karst": Color("9a9cc8"),
+		"karst_top": Color("8d93c2"),
 		"rock": CLOUD_SHADE,
 		"rock_top": CLOUD_WHITE,
-		"leaf": Color("f3d9e4"),
-		"glow": Color(0.35, 0.3, 0.2),
+		"leaf": Color(1.0, 0.9, 0.7, 0.45),
+		"glow": Color(0.3, 0.2, 0.1),
 		"depths": false,
 		"lake": false,
+		"fog_begin": 70.0,
+		"fog_end": 320.0,
+		"fog_density": 0.3,
 	}
 
 
-## Backdrop props: layers of cloud sea far below drifting at their own
-## speeds, a few karst peaks poking up through it, and a far pagoda on one.
+## Backdrop: the sea of cloud far below in layers drifting at their own
+## speeds (deep blue gaps, a sea of heaped cumulus lit gold from the low sun,
+## a sparser nearer layer, a thin veil of mist just under the floor), and
+## soft cloud heaps rising out of it well clear of the play area. The sea
+## layers and heaps are unshaded and paint their own aerial haze, so the
+## scene's fog never greys them; they stay lower in contrast than the floor.
+## BackdropScenery adds nothing here (no dojo hall), and Low quality drops
+## the nearer sea layer.
 func build_backdrop(bd: Backdrop) -> void:
-	bd.noise_sheet(Vector3(0, -14.0, 0), 220.0, Color("fffaf2"), Color("aab8cc"), 0.75, 1.0, Vector2(0.12, 0.05))
-	bd.noise_sheet(Vector3(0, -9.0, 0), 200.0, Color("ffffff"), Color("c3cede"), 0.4, 0.8, Vector2(-0.2, 0.08))
-	bd.noise_sheet(Vector3(0, -5.0, 0), 180.0, Color("fff5e6"), Color("d0d9e6"), 0.22, 0.5, Vector2(0.3, -0.1))
-	var peaks: Array[Vector3] = [Vector3(-46, 2.0, -30), Vector3(50, 4.0, -22), Vector3(-58, 0.0, 14),
-		Vector3(44, 1.0, 30), Vector3(-10, 6.0, -60)]
-	for p in peaks:
-		var crown := bd.karst(p, -20.0, bd.rand(3.0, 5.0))
-		if p.y > 5.0:
-			bd.pagoda(crown, Vector3.ZERO, 3, 0.9)
+	var sea := Shader.new()
+	sea.code = SEA_SHADER
+	# The deep: blue-violet far below, seen through the gaps.
+	_sea_layer(bd, sea, -110.0, 900.0, 0.0, 1.0, 0.012, Vector2(0.15, 0.05), 0.0, -3)
+	# The sea itself, and (above Low quality) a sparser, nearer layer drifting
+	# faster over it.
+	_sea_layer(bd, sea, -44.0, 700.0, 0.3, 1.0, 0.035, Vector2(0.35, 0.12), 1.0, -2)
+	if int(GameSettings.current().get_value("video/quality")) > 0:
+		_sea_layer(bd, sea, -26.0, 420.0, 0.62, 0.8, 0.05, Vector2(0.8, 0.25), 1.0, -1)
+	_build_towers(bd)
+	# A thin veil of mist just under the floor, so the floor floats.
+	var veil := bd.noise_sheet(Vector3(0, -10.0, 0), 160.0, Color("fff4e6"), Color("c9c3e0"), 0.62, 0.3,
+		Vector2(0.6, 0.15))
+	var vm := veil.material_override as ShaderMaterial
+	vm.set_shader_parameter("edge_fade", 0.7)
+	vm.render_priority = -1
+
+
+func _sea_layer(bd: Backdrop, sh: Shader, y: float, size: float, coverage: float, alpha: float,
+		scale: float, drift: Vector2, billow: float, priority: int) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.render_priority = priority  # drawn before every other see-through thing
+	m.set_shader_parameter("coverage", coverage)
+	m.set_shader_parameter("alpha_max", alpha)
+	m.set_shader_parameter("noise_scale", scale)
+	m.set_shader_parameter("drift", drift)
+	m.set_shader_parameter("billow", billow)
+	m.set_shader_parameter("top_col", SEA_TOP)
+	m.set_shader_parameter("lit_col", SEA_LIT)
+	m.set_shader_parameter("shade_col", SEA_SHADE)
+	m.set_shader_parameter("deep_col", SEA_DEEP)
+	m.set_shader_parameter("haze_col", bd.colour("haze"))
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(size, size)
+	bd.part(bd.layer, plane, m, Vector3(0, y, 0))
+
+
+## Towering cumulus far off round the arena, rising out of the sea: clusters
+## of puffs in one MultiMesh (one draw call), lit gold from the low sun.
+func _build_towers(bd: Backdrop) -> void:
+	var sh := Shader.new()
+	sh.code = TOWER_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("top_col", SEA_TOP)
+	m.set_shader_parameter("lit_col", SEA_LIT)
+	m.set_shader_parameter("shade_col", SEA_SHADE)
+	m.set_shader_parameter("haze_col", bd.colour("haze"))
+	m.render_priority = -1
+	var puff := SphereMesh.new()
+	puff.radius = 1.0
+	puff.height = 2.0
+	puff.radial_segments = 16
+	puff.rings = 8
+	var xforms: Array[Transform3D] = []
+	for t in TOWERS:
+		var base := Vector3(t.x, -44.0, t.z)
+		var h := t.y + 44.0
+		var w := t.w
+		var n := 22
+		for k in n:
+			var f := float(k) / float(n - 1)
+			var up := pow(f, 0.8) * h
+			var r := w * (0.75 - 0.4 * f) * bd.rand(0.6, 1.0)
+			var off := Vector3(bd.rand(-1.0, 1.0), 0, bd.rand(-1.0, 1.0)) * w * (0.8 - 0.4 * f)
+			xforms.append(Transform3D(Basis.from_scale(Vector3(r, r * 0.8, r)), base + off + Vector3.UP * up))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = puff
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+	var drift := Node3D.new()
+	bd.layer.add_child(drift)
+	bd.orbit(drift, 0.004)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	drift.add_child(mi)
