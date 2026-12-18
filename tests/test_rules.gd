@@ -113,6 +113,7 @@ func _init() -> void:
 		test_sig_kangaroo_parried_punch_ends_the_flurry,
 		test_sig_kangaroo_strike_interrupts_the_flurry,
 		test_sig_kangaroo_bound_off_the_edge_falls,
+		test_sig_kangaroo_bound_clears_gaps,
 		test_sig_kangaroo_pouch_punch_spares_teammates,
 		test_sig_kangaroo_pouch_punch_prediction_replay,
 		test_sig_medium_bots_pick_their_moment,
@@ -4056,6 +4057,49 @@ func test_sig_kangaroo_bound_off_the_edge_falls() -> void:
 		sim.step({1: frame(Vector2.ZERO, Vector2(1, 0))})
 	check(k.state != Fighter.State.SIGNATURE and k.pos.y < 0.0 and k.pos.x > Rules.ARENA_RADIUS,
 		"it landed past the rim and is falling (state %d, %s)" % [k.state, str(k.pos)])
+	done()
+
+
+## A floor with a hole across it: a band of open air from z_near to z_far
+## (z_far < z_near < 0), like a Boss's or a Hazard's gap.
+class GapHazard extends Hazard:
+	var z_near := 0.0
+	var z_far := 0.0
+	func on_floor(at: Vector2, arena_radius: float, margin := 0.0) -> bool:
+		if at.y < z_near and at.y > z_far:
+			return false
+		return super(at, arena_radius, margin)
+
+
+func test_sig_kangaroo_bound_clears_gaps() -> void:
+	print("signature: Pouch Punch's bound sails over a gap in the floor, but landing in one falls")
+	var hop := float(Rules.signature("kangaroo")["hop"])
+	var sim := duel("kangaroo", "tiger", Vector3.ZERO, Vector3(6, 0, 0))
+	var gap := GapHazard.new()
+	gap.z_near = -hop * 0.3
+	gap.z_far = -hop * 0.7
+	sim.hazard = gap
+	var k: Fighter = sim.fighters[1]
+	use_sig(sim)
+	var crossed := false
+	while k.state_time < kangaroo_land() - 0.0001 and k.state == Fighter.State.SIGNATURE:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+		crossed = crossed or (k.pos.z < gap.z_near and k.pos.z > gap.z_far)
+	check(crossed, "it passed over the gap")
+	sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	check(k.state == Fighter.State.SIGNATURE and absf(k.pos.y) < 0.01 and absf(-k.pos.z - hop) < 0.1,
+		"and landed beyond it, still punching (state %d, %s)" % [k.state, str(k.pos)])
+	# The same bound with the gap where it lands.
+	sim = duel("kangaroo", "tiger", Vector3.ZERO, Vector3(6, 0, 0))
+	gap = GapHazard.new()
+	gap.z_near = -hop + 0.6
+	gap.z_far = -hop - 0.6
+	sim.hazard = gap
+	k = sim.fighters[1]
+	use_sig(sim)
+	for i in 30:
+		sim.step({1: frame(Vector2.ZERO, Vector2(0, -1))})
+	check(k.state != Fighter.State.SIGNATURE and k.pos.y < 0.0, "landing in the gap, it falls (state %d, %s)" % [k.state, str(k.pos)])
 	done()
 
 

@@ -2899,7 +2899,8 @@ const SECRET_PAD_CODE: Array[String] = ["up", "up", "down", "down", "left", "rig
 #           Telegraph), then bounds `hop` m straight along facing (the aim as
 #           it pressed; it cannot be steered) over `hop_time` s, with Armor
 #           through the bound and none after it (the flurry is open). A solid
-#           stops the bound; landing off the Arena, it falls. Then `blows`
+#           pushes it aside; it sails over gaps in the floor, and landing off
+#           the Arena or in a gap, it falls. Then `blows`
 #           land `at` seconds into the move, each a strike within `range` and
 #           `arc` of facing with its own charge, fixed `power` (a jab barely
 #           moves anyone), drain and lift. Until `plant` it steps forward at

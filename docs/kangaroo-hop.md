@@ -47,3 +47,8 @@ Pouch Punch: "big boxing gloves pop out of its pouch, it crouches and bounds abo
 
 - Does the bound go over low Hazards (a Hot Spring vent) or through them?
 - Should a Kangaroo near the edge get an automatic short hop, or can it really bound itself out?
+- A solid in the bound's path pushes the Kangaroo aside rather than stopping it. Keep that, or stop it dead?
+
+## Decided since
+
+- 2026-12-18: the bound **clears gaps** in the floor (Boss or Hazard holes); only landing in one makes it fall.
