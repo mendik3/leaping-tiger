@@ -117,7 +117,7 @@ As built on branch `arena-puppet_stage` (`scripts/shared/hazards/puppet_stage.gd
 
 Other sim events, with no sound file of their own (as built on `boss-nian`, plus `nian_routine` and `nian_lie` from `nian-harder`): `nian_shadow` (the shadow strikes a pose: the Telegraph starts), `nian_hit` (a fighter hit by a swipe, stomp ring, horn, dance or lash), `nian_string_hit`, `nian_rage` and `nian_lash_warn` (a Cable lash marked). The green eye's typed line may have a voice clip `nian_eye_line_<n>` (n from 1), played if it exists. `firecracker_light` and `firecracker_burst` are played by the arena view, not the Boss's.
 
-The stage's own sounds, from branch `nian-stage-play` (not made yet; the arena view plays them if they exist):
+The stage's own sounds, from branch `nian-stage-play` (made on `sfx-puppet-stage` by `make_sfx.py`, see `docs/audio.md`; the arena view plays them if they exist):
 
 | File | Event | What it is |
 |---|---|---|
