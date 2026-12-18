@@ -55,14 +55,15 @@ func say(m: String, n: int, animal: String, pool: int) -> void:
 
 
 ## Starts typing a line of LAO-9000's said away from its own fight (the
-## green eye over the Shadow Puppet Stage), with its voice clip if made.
-func say_line(text: String, clip: String) -> void:
+## green eye over the Shadow Puppet Stage), with its voice clip if made. It
+## stays up at least `min_life` s (a clip its caller already plays).
+func say_line(text: String, clip: String, min_life := 0.0) -> void:
 	if text == "":
 		return
 	_text = text
 	_age = 0.0
 	_typed = 0
-	_life = float(text.length()) / Rules.AI_TAUNT_CPS + Rules.AI_TAUNT_SHOW
+	_life = maxf(float(text.length()) / Rules.AI_TAUNT_CPS + Rules.AI_TAUNT_SHOW, min_life + FADE if min_life > 0.0 else 0.0)
 	visible = true
 	if sfx != null and sfx.has(clip):
 		sfx.play(clip)
