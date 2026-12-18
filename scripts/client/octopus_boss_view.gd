@@ -36,11 +36,13 @@ const CLUB_PROP := "res://assets/arenas/junk_deck/club_prop.glb"
 ## GLB_SWING_IMPACT s in, GLB_SWING_IMPACT_DEG round (toward the tentacle's
 ## +X) from straight ahead of its grip spot, sweeping toward +X; the Regrip
 ## clip has the club back in hand GLB_REGRIP_SHOW of the way through; the
-## Stunned clip already lolls its head GLB_STUN_LEAN m toward the deck.
+## Stunned clip already slumps its head GLB_STUN_LEAN m toward the deck (the
+## rest of OCTOPUS_HEAD_FLOP is the view's, so its head lies on the planks over
+## the sim's flopped head, its face rolled up to the camera).
 const GLB_SWING_IMPACT := 0.46
 const GLB_SWING_IMPACT_DEG := 40.0
 const GLB_REGRIP_SHOW := 0.55
-const GLB_STUN_LEAN := 1.2
+const GLB_STUN_LEAN := 0.6
 ## How far the Swing clip's club reaches from the grip spot (m): a swinging
 ## tentacle is stretched across the deck so its club reaches the arc's edge.
 const GLB_SWING_REACH := 4.42
@@ -266,7 +268,65 @@ const FINISH := {"skin": [0.36, 0.0, 0.35], "skin_dark": [0.4, 0.0, 0.3], "belly
 const RAGE_SKINS: Array[String] = ["skin", "skin_dark", "belly"]
 const RAGE_SKIN := Color("c01f3a")
 ## How far in over the deck from its head the STUNNED! pop-up shows (m).
-const STUNNED_POP_IN := 4.0
+const STUNNED_POP_IN := 6.5
+
+# --- Animation pass 2: flinch, the Stunned face, its arrival (look only) ---------------
+## A strike landing on it: the body flinches on a spring (its head snaps back
+## and squashes, the eyes screw shut a moment, OctopusBodyTouch), and a struck
+## tentacle recoils away from the striker on its own spring. Three tiers: a
+## BLOCKED strike (it barely notices), a hit, and a full-damage hit (Stunned,
+## or a barrel golfed into its face), which also sets the mantle wobbling.
+const BODY_TOUCH := preload("res://scripts/client/octopus_body_touch.gd")
+const FLINCH_HZ := 4.5
+const FLINCH_DAMP := 0.38
+const WOBBLE_HZ := 2.4
+const WOBBLE_DAMP := 0.13
+## Per tier (BLOCKED, hit, full): the flinch's kick (of a full one), the
+## wobble's, and how long the eyes stay shut (s).
+const FLINCH_KICK: Array[float] = [0.3, 0.65, 1.0]
+const WOBBLE_KICK: Array[float] = [0.0, 0.25, 1.0]
+const SQUEEZE_TIME: Array[float] = [0.0, 0.18, 0.45]
+## At a full flinch: the head tips back this far (rad), the whole body is
+## shoved this far out over the sea (m), tips back this far (rad) and squashes
+## this much (of its height).
+const FLINCH_RECOIL := 0.42
+const FLINCH_SHOVE := 0.7
+const FLINCH_TIP := 0.1
+const FLINCH_SQUASH := 0.1
+## How fast its eyes screw shut and open again (of the way a second).
+const SQUEEZE_IN := 16.0
+const SQUEEZE_OUT := 6.0
+## A struck tentacle: how far it tips away from the striker at a full recoil
+## (rad), its spring, and the kick per tier.
+const TENT_RECOIL := 0.6
+const TENT_FLINCH_HZ := 3.4
+const TENT_FLINCH_DAMP := 0.28
+const TENT_KICK: Array[float] = [0.45, 1.0, 1.0]
+## Stunned: this long after it is Stunned its head hits the planks (a squash
+## and a wobble), and its tongue lolls out (TONGUE_*: its two segments'
+## radius and length (m), its colour, how fast it comes out and goes back in).
+const FLOP_HIT := 0.3
+const TONGUE_R := 0.3
+const TONGUE_LEN := 0.75
+const TONGUE_COL := Color("ec6a8a")
+const TONGUE_RATE := 3.0
+## Its arrival, at the first Round's countdown (cosmetic: it is done before
+## Hajime): from ARRIVE_AT s into the countdown (once the mist is torn away)
+## it surges up out of the sea behind the stern, ARRIVE_DEPTH m down and
+## ARRIVE_OUT m out, in ARRIVE_RISE s (overshooting, then a squash as it
+## settles), and its tentacles come up over the rail one by one, each
+## slapping its grip down (their Rise clips) ARRIVE_TENTS s into it, in that
+## order; then a haughty sniff.
+const ARRIVE_AT := 1.8
+const ARRIVE_DEPTH := 7.5
+const ARRIVE_OUT := 2.5
+const ARRIVE_RISE := 0.5
+const ARRIVE_BREACH := 0.12
+const ARRIVE_TENTS: Array[float] = [0.4, 0.22, 0.3, 0.48]
+## Its tentacles' Rise clips play this much faster in the arrival.
+const ARRIVE_RISE_SPEED := 1.35
+const ARRIVE_SNIFF := 0.75
+const ARRIVE_LEN := 1.2
 
 var _ground: ImmediateMesh
 var _head: Node3D            ## head, eyes, monocle and caddy bag
@@ -337,6 +397,39 @@ var _guard_t := PackedFloat32Array()
 var _guard_face: Array[Vector2] = []
 var _balls := {}   ## chip shot serial -> {"node", "spin" (Node3D), "seen"}
 var _ball_mat: ShaderMaterial
+## Animation pass 2 (see FLINCH_HZ, FLOP_HIT, ARRIVE_AT): the body's bone
+## touches, its flinch and wobble springs (x, velocity), how shut its eyes are
+## and for how long more, each tentacle's recoil spring and the way it
+## recoils, where the parts were last drawn (to tell what a strike hit), the
+## frame of the latest BLOCKED and Club clash events, the fighters' spots,
+## the head's flop to come, its tongue; and its arrival: 0 not known yet, 1
+## arriving, 2 arrived (or joined too late), the countdown's time at the
+## latest snapshot and how long ago that was, and the tentacles that have
+## slapped down.
+var _touch: SkeletonModifier3D = null
+var _fl := Vector2.ZERO
+var _wob := Vector2.ZERO
+var _squeeze := 0.0
+var _squeeze_left := 0.0
+var _tfl: Array[Vector2] = []
+var _tfl_dir: Array[Vector2] = []
+var _last_tents := PackedFloat32Array()
+var _last_head := Vector2.ZERO
+var _tink_frame := -1
+var _clash_frame := -1
+var _fighter_at := {}
+var _flop_in := -1.0
+var _tongue: Node3D = null
+var _tongue_tip: Node3D = null
+var _tongue_out := 0.0
+var _muzzle: Node3D = null
+var _arrival := 0
+var _arrive_pt := 0.0
+var _arrive_age := 0.0
+var _arrive_slapped: Array[bool] = [false, false, false, false]
+var _arrive_splashed := false
+var _arrive_sniffed := false
+var _arrive_landed := false
 
 
 func _build() -> void:
@@ -379,6 +472,7 @@ func _build() -> void:
 		_stars.add_child(star)
 	if not _load_glb():
 		_code_octopus()
+	_setup_anim2()
 	_set_overlay(_body)
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -425,6 +519,7 @@ func set_fighters(at: Dictionary) -> void:
 	for id: int in at:
 		pts.append(at[id] as Vector3)
 	props.set_fighters(pts)
+	_fighter_at = at
 
 
 ## The .glb, with its tentacle nodes found; false if it is missing or wrong.
@@ -645,6 +740,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	var rim := float(s[12])
 	if _glb:
 		_place_glb(rim, flop, act, s)
+		_anim2_body(act, delta, s)
 	else:
 		_place_head(head, flop, act, act_time)
 	var waggling := s.size() >= 38 and act == OctopusBoss.Act.IDLE and float((s[37] as PackedFloat32Array)[0]) > 0.0
@@ -948,6 +1044,9 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 	var busy := int(tb[i + 6])
 	var node := _tentacles[k]
 	node.visible = grip != OctopusBoss.Grip.SEVERED
+	if node.visible and not _arrive_tentacle(k, base):
+		node.visible = false  # still under the sea, arriving
+		return
 	if _regrip_t[k] >= 0.0:
 		_regrip_t[k] += delta
 	var p: AnimationPlayer = _tent_anims[k] if k < _tent_anims.size() else null
@@ -1011,6 +1110,7 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 	var basis := widen * Basis.looking_at(Vector3(f.x, 0.0, f.y)) * Basis.from_scale(Vector3(-1.0 if mirror else 1.0, 1.0, 1.0))
 	# Travelling: sunk below the rail, leaning out over the hull.
 	basis = Basis(Vector3.RIGHT.rotated(Vector3.UP, atan2(f.x, f.y)), -0.6 * sunk) * basis
+	basis = _tentacle_recoil(k, swinging, clock) * basis
 	node.global_transform = Transform3D(basis, Vector3(base.x, _deck_y(base) - SINK_DEPTH * sunk, base.y))
 	_glow(k, swinging and grip == OctopusBoss.Grip.ARMED, clock)
 	# Its clip, and where in it (-1: let it run).
@@ -1591,6 +1691,7 @@ func on_event(ev: Dictionary) -> void:
 	var at := Vector3(float(ev.get("x", 0.0)), 0.3, float(ev.get("z", 0.0)))
 	match String(ev["t"]):
 		"boss_hit":
+			_flinch(Vector2(at.x, at.z), int(ev.get("by", -1)), bool(ev.get("stun", false)))
 			_flash = 1.0 if bool(ev.get("stun", false)) else 0.35
 			if bool(ev.get("stun", false)):
 				_play("hit_full", -4.0, 0.8)
@@ -1605,6 +1706,7 @@ func on_event(ev: Dictionary) -> void:
 			_play("hit_full", 0.0, 0.7 if not bool(ev.get("slap", false)) else 1.1)
 			_shake = maxf(_shake, 0.12 if bool(ev.get("slap", false)) else 0.3)
 		"octopus_clash":
+			_clash_frame = Engine.get_process_frames()
 			_clash_k = int(ev.get("k", -1))
 			if _glb and _clash_k >= 0 and _clash_k < _clubs.size() and _clubs[_clash_k] != null:
 				_clubs[_clash_k].visible = false  # knocked away: it flies on as a loose club
@@ -1621,6 +1723,7 @@ func on_event(ev: Dictionary) -> void:
 			if big:
 				_monocle_off = MONOCLE_OFF
 		"octopus_tink":
+			_tink_frame = Engine.get_process_frames()
 			_cue("octopus_tink", "brace", -4.0, 1.6)
 			if _sniff_wait <= 0.0 and _anim != null and _anim.has_animation("Sniff"):
 				_sniff = _anim.get_animation("Sniff").length
@@ -1716,6 +1819,7 @@ func on_event(ev: Dictionary) -> void:
 			if sfx == null or not sfx.has("octopus_crab_delivered"):
 				_cue("octopus_regrip", "pingpong_pok", -6.0, 0.8)  # a crab's delivery sounds in its place
 		"octopus_stunned":
+			_flop_in = FLOP_HIT
 			_cue("octopus_stunned", "smash_twinkle", -4.0, 0.8)
 			_shake = maxf(_shake, 0.35)
 			_flash = 1.0
@@ -1898,3 +2002,237 @@ func _draw_tee_lanes(s: Array, _act: int, _act_time: float) -> void:
 			_tri([Vector3(p.x + side.x, 0.07, p.y + side.y), Vector3(p.x - side.x, 0.07, p.y - side.y),
 				Vector3(p.x + d.x * 0.7, 0.07, p.y + d.y * 0.7)], col)
 			at += 1.8
+
+
+# --- Animation pass 2: flinch, the Stunned face, its arrival -------------------------
+
+## The .glb's extras: the bone touches over its clips (OctopusBodyTouch), each
+## tentacle's recoil spring, and the tongue it lolls out while Stunned (the
+## model has none: two pink lobes hung from its mouth, ink_muzzle).
+func _setup_anim2() -> void:
+	for k in OctopusBoss.TENTACLES:
+		_tfl.append(Vector2.ZERO)
+		_tfl_dir.append(Vector2.ZERO)
+	if not _glb:
+		return
+	for n: Node in _model.find_children("*", "Skeleton3D", true, false):
+		var sk := n as Skeleton3D
+		if sk.find_bone("head") >= 0 and sk.find_bone("lid_l") >= 0:
+			_touch = BODY_TOUCH.new()
+			_touch.name = "OctopusBodyTouch"
+			sk.add_child(_touch)
+	_muzzle = _model.find_child("ink_muzzle", true, false) as Node3D
+	if _muzzle == null:
+		return
+	var mat := ModelKit.mat(TONGUE_COL)
+	_tongue = Node3D.new()
+	_tongue.top_level = true
+	_tongue.visible = false
+	add_child(_tongue)
+	var lobe := ModelKit.capsule(TONGUE_R, TONGUE_LEN + TONGUE_R * 2.0)
+	# Each lobe hangs down (-Y) from its pivot, flat across (thin in Z).
+	ModelKit.part(_tongue, lobe, mat, Vector3(0, -TONGUE_LEN * 0.5, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.45))
+	_tongue_tip = Node3D.new()
+	_tongue_tip.position = Vector3(0, -TONGUE_LEN, 0)
+	_tongue.add_child(_tongue_tip)
+	ModelKit.part(_tongue_tip, lobe, mat, Vector3(0, -TONGUE_LEN * 0.45, 0), Vector3.ZERO, Vector3(1.05, 0.9, 0.45))
+	# A darker groove down its middle.
+	ModelKit.part(_tongue, ModelKit.box(Vector3(0.05, TONGUE_LEN, 0.05)), ModelKit.mat(TONGUE_COL.darkened(0.35)),
+		Vector3(0, -TONGUE_LEN * 0.5, -TONGUE_R * 0.42))
+
+
+## Called by the client with every snapshot's Round phase and time: the
+## arrival plays at the first Round's countdown seen from its start.
+func set_round_clock(phase: int, phase_time: float) -> void:
+	if _arrival == 0:
+		_arrival = 1 if phase == RoundSim.Phase.COUNTDOWN and phase_time < ARRIVE_AT + ARRIVE_RISE * 0.5 else 2
+	if _arrival == 1 and phase != RoundSim.Phase.COUNTDOWN:
+		_arrival = 2  # the fight is on: it is there, whatever the countdown showed
+	_arrive_pt = phase_time
+	_arrive_age = 0.0
+
+
+## Seconds into its arrival (negative: not yet), or INF once it has arrived.
+func _arrive_time() -> float:
+	if _arrival != 1:
+		return INF if _arrival == 2 or not _glb else -1.0
+	var a := _arrive_pt + minf(_arrive_age, 0.25) - ARRIVE_AT
+	if a >= ARRIVE_LEN:
+		_arrival = 2
+		return INF
+	return a
+
+
+## Each frame, after _place_glb: the springs and the eyes step on, the
+## flop hits the planks, the tongue lolls, the arrival lifts it out of the
+## sea, and the touches go on its model and bones.
+func _anim2_body(act: int, delta: float, s: Array) -> void:
+	_last_tents = s[18]
+	_last_head = Vector2(float(s[9]), float(s[10]))
+	_arrive_age += delta
+	_fl = _spring(_fl, FLINCH_HZ, FLINCH_DAMP, delta)
+	_wob = _spring(_wob, WOBBLE_HZ, WOBBLE_DAMP, delta)
+	for k in _tfl.size():
+		_tfl[k] = _spring(_tfl[k], TENT_FLINCH_HZ, TENT_FLINCH_DAMP, delta)
+	_squeeze_left = maxf(0.0, _squeeze_left - delta)
+	_squeeze = move_toward(_squeeze, 1.0 if _squeeze_left > 0.0 else 0.0, (SQUEEZE_IN if _squeeze_left > 0.0 else SQUEEZE_OUT) * delta)
+	if _flop_in >= 0.0:
+		_flop_in -= delta
+		if _flop_in < 0.0 and act == OctopusBoss.Act.STUNNED:
+			_kick(1, 0.9)  # its head hits the planks
+	var out3 := _model.global_basis.z.normalized()  # out over the sea
+	var a := _arrive_time()
+	var lift := 0.0
+	var away := 0.0
+	var stretch := 0.0
+	if a < INF:
+		_model.visible = a > 0.0
+		var u := clampf(a / ARRIVE_RISE, 0.0, 1.0)
+		lift = -ARRIVE_DEPTH * (1.0 - _ease_out_back(u, 1.4))
+		away = ARRIVE_OUT * pow(1.0 - u, 2.0)
+		stretch = 0.2 * sin(PI * u) if u < 1.0 else 0.0  # stretched as it surges up
+		if a >= ARRIVE_BREACH and not _arrive_splashed:
+			_arrive_splashed = true
+			var at := _model.global_position + out3 * 1.5
+			_cue("octopus_heave", "knockback", -6.0, 1.2)
+			_play("splash" if sfx != null and sfx.has("splash") else "knockback", -2.0, 0.7)
+			_shake = maxf(_shake, 0.2)
+			_puff(at + Vector3.UP * 0.5, 16, 4.0)
+			if props != null:
+				props.splash(Vector3(at.x, 0.3, at.z), 18)
+		if u >= 1.0 and not _arrive_landed:
+			_arrive_landed = true
+			_kick(1, 0.8)  # it lands on the rail: a squash and a wobble
+		if a >= ARRIVE_SNIFF and not _arrive_sniffed:
+			_arrive_sniffed = true
+			if _anim != null and _anim.has_animation("Sniff"):
+				_sniff = _anim.get_animation("Sniff").length  # haughty: here it is
+	elif not _model.visible and act != OctopusBoss.Act.DEFEATED:
+		_model.visible = true
+	# The flinch: shoved out, tipped back and squashed about its foot on the rail.
+	var r := _fl.x
+	var w := _wob.x
+	var sq := FLINCH_SQUASH * (r + 0.8 * w) - stretch
+	var side := _model.global_basis.x.normalized()
+	var tf := _model.global_transform
+	tf.basis = Basis(side, FLINCH_TIP * r) * tf.basis * Basis.from_scale(Vector3(1.0 + sq * 0.6, 1.0 - sq,
+		1.0 + sq * 0.6))
+	tf.origin += out3 * (FLINCH_SHOVE * r + away) + Vector3.UP * lift
+	_model.global_transform = tf
+	if _touch != null:
+		_touch.set("recoil", FLINCH_RECOIL * r)
+		_touch.set("squash", r + 0.6 * w)
+		_touch.set("wobble", w)
+		_touch.set("squeeze", _squeeze)
+	_loll_tongue(act, delta)
+
+
+## A damped spring (x, velocity) stepped on by dt toward 0.
+func _spring(v: Vector2, hz: float, damp: float, dt: float) -> Vector2:
+	var om := TAU * hz
+	var vel := v.y + (-om * om * v.x - 2.0 * damp * om * v.y) * minf(dt, 0.05)
+	var x := v.x + vel * minf(dt, 0.05)
+	if absf(x) < 0.0005 and absf(vel) < 0.005:
+		return Vector2.ZERO
+	return Vector2(x, vel)
+
+
+## The flinch of tier `tier` (0 BLOCKED, 1 a hit, 2 a full-damage hit),
+## scaled by `amount`. A new hit restarts the kick (never adds to it), so a
+## flurry of hits keeps it flinching without flying off.
+func _kick(tier: int, amount := 1.0) -> void:
+	var k := FLINCH_KICK[tier] * amount
+	_fl.y = maxf(_fl.y, k * TAU * FLINCH_HZ)
+	var wk := WOBBLE_KICK[tier] * amount
+	if wk > 0.0:
+		_wob.y = maxf(_wob.y, wk * TAU * WOBBLE_HZ)
+	_squeeze_left = maxf(_squeeze_left, SQUEEZE_TIME[tier])
+
+
+## Tentacle k's tip away from its striker (a rotation about its grip spot),
+## faded out round a swing's landing so its club still meets the ring.
+func _tentacle_recoil(k: int, swinging: bool, clock: float) -> Basis:
+	if k >= _tfl.size() or absf(_tfl[k].x) < 0.001 or _tfl_dir[k] == Vector2.ZERO:
+		return Basis.IDENTITY
+	var fade := clampf(absf(clock) / GLB_STRETCH_SPAN, 0.0, 1.0) if swinging else 1.0
+	var d := Vector3(_tfl_dir[k].x, 0.0, _tfl_dir[k].y)
+	return Basis(Vector3.UP.cross(d).normalized(), TENT_RECOIL * _tfl[k].x * fade)
+
+
+## A strike (boss_hit) at `p` by fighter `by`: which part it hit (the head,
+## -1, or tentacle k: the nearest one drawn, as the sim aims at the nearest)
+## and its flinch.
+func _flinch(p: Vector2, by: int, full: bool) -> void:
+	var frame := Engine.get_process_frames()
+	if frame == _clash_frame:
+		return  # the Club clash's own shock plays
+	var tier := 0 if frame == _tink_frame else (2 if full else 1)
+	_kick(tier)
+	var best := -1
+	var best_d := p.distance_to(_last_head) - Rules.OCTOPUS_HEAD_RADIUS
+	for k in mini(OctopusBoss.TENTACLES, _last_tents.size() / 7):
+		var i := k * 7
+		if int(_last_tents[i + 4]) == OctopusBoss.Grip.SEVERED:
+			continue
+		var b := Vector2(_last_tents[i], _last_tents[i + 1])
+		var e := Vector2(_last_tents[i + 2], _last_tents[i + 3])
+		var dk := p.distance_to(Geometry2D.get_closest_point_to_segment(p, b, e)) - Rules.OCTOPUS_TENTACLE_RADIUS
+		if dk < best_d - 0.05:
+			best = k
+			best_d = dk
+	if best < 0 or best >= _tfl.size():
+		return
+	var from: Variant = _fighter_at.get(by)
+	var dir := p - Vector2((from as Vector3).x, (from as Vector3).z) if from is Vector3 else p
+	_tfl_dir[best] = dir.normalized() if dir.length() > 0.01 else p.normalized()
+	_tfl[best].y = maxf(_tfl[best].y, TENT_KICK[tier] * TAU * TENT_FLINCH_HZ)
+
+
+## Tentacle k in the arrival: false while it is still under the sea; it
+## starts its Rise clip at its turn and slaps its grip down on the rail.
+func _arrive_tentacle(k: int, base: Vector2) -> bool:
+	var a := _arrive_time()
+	if a == INF or k >= ARRIVE_TENTS.size():
+		return true
+	var ta := a - ARRIVE_TENTS[k]
+	if ta < 0.0:
+		_rise_t[k] = -1.0
+		return false
+	ta *= ARRIVE_RISE_SPEED
+	if ta < _tent_anim_len(k, "Rise"):
+		_rise_t[k] = ta  # its Rise clip, quicker; after it, Idle (_place_glb_tentacle)
+	if ta >= GLB_RISE_GRIP and not _arrive_slapped[k]:
+		_arrive_slapped[k] = true
+		_grip_slap(base)
+		_kick(0, 0.5)
+	return ta >= 0.06  # past the Rise's first frames' blend from Idle
+
+
+func _ease_out_back(u: float, over: float) -> float:
+	var v := u - 1.0
+	return 1.0 + (over + 1.0) * v * v * v + over * v * v
+
+
+## The tongue: out while Stunned (after the flop), lolling and swinging a beat
+## behind; back in otherwise.
+func _loll_tongue(act: int, delta: float) -> void:
+	if _tongue == null:
+		return
+	var want := 1.0 if act == OctopusBoss.Act.STUNNED and _flop_in < 0.0 else 0.0
+	_tongue_out = move_toward(_tongue_out, want, TONGUE_RATE * delta)
+	_tongue.visible = _tongue_out > 0.01 and _model.visible
+	if not _tongue.visible:
+		return
+	var e := _tongue_out * _tongue_out * (3.0 - 2.0 * _tongue_out)
+	var inward := -_model.global_basis.z
+	inward.y = 0.0
+	var look := Basis.looking_at(inward.normalized() if inward.length() > 0.01 else Vector3.FORWARD)
+	var sway := sin(_time * 1.9)
+	_tongue.global_transform = Transform3D(look * Basis.from_euler(Vector3(0.95 + 0.15 * sin(_time * 2.6), 0.0,
+		0.3 * sway)) * Basis.from_scale(Vector3(1.0, maxf(e, 0.01), 1.0)), _muzzle.global_position)
+	_tongue_tip.rotation = Vector3(0.35 + 0.25 * sin(_time * 2.6 - 0.9), 0.0, 0.35 * sin(_time * 1.9 - 0.8))
+
+
+func _tent_anim_len(k: int, clip: String) -> float:
+	var p: AnimationPlayer = _tent_anims[k] if k < _tent_anims.size() else null
+	return p.get_animation(clip).length if p != null and p.has_animation(clip) else 0.0

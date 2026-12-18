@@ -746,6 +746,8 @@ func _on_snapshot(data: Dictionary) -> void:
 	_hazard.apply_puddles(data.get("pd", PackedFloat32Array()))  # rain puddles: the own prediction slides too
 	_twists.apply_array(data.get("tw", []))
 	_sync_boss_view(data)
+	if _boss_view != null and _boss_view.has_method("set_round_clock"):
+		_boss_view.call("set_round_clock", int(data["ph"]), float(data["pt"]))  # e.g. the octopus's arrival
 	latest = data
 	_snaps.append(data)
 	while _snaps.size() > 30:
@@ -769,6 +771,8 @@ func _on_snapshot(data: Dictionary) -> void:
 				_boss_shot_tags["octopus_lesson"] = int(_boss_shot_tags.get("octopus_lesson", 0)) + 1
 			if String(ev["t"]) == "octopus_ink":
 				_queue_boss_shot("octopus_ink_pool")
+			if String(ev["t"]) == "octopus_stunned":
+				_queue_boss_shot("octopus_tongue")
 			if String(ev["t"]) == "ai_telegraph" and int(ev.get("p", 0)) in [AiBoss.Pattern.UNDO, AiBoss.Pattern.ADS]:
 				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 			if String(ev["t"]) in ["ai_sweep", "ai_fire"] and int(ev.get("p", 0)) in [AiBoss.Pattern.WALL, AiBoss.Pattern.LOCK,
@@ -2530,6 +2534,9 @@ func _gallery_moment(animal: String, kind: String, t: float) -> Dictionary:
 ## from T seconds in, once a fighter is on the move (fighters walking through the
 ## match camera), then quit.
 ## Boss Rush (--screenshot): a shot a moment after the boar's big beats, a few of each.
+var _arrive_shot := 1.2  ## the countdown time of the next arrival screenshot
+
+
 func _queue_boss_shot(kind: String) -> void:
 	var plan := {"boar_windup": [1.0, 3], "boar_crash": [0.6, 3], "boss_defeated": [1.4, 1], "boss_win": [1.0, 1],
 		"boar_hit": [0.15, 2], "ai_telegraph": [0.5, 8], "ai_fire": [0.9, 8], "ai_sweep": [0.9, 12], "ai_overheat": [1.0, 2],
@@ -2547,7 +2554,7 @@ func _queue_boss_shot(kind: String) -> void:
 		"octopus_taunt": [1.0, 4], "octopus_lesson": [0.0, 2], "octopus_ink_pool": [1.5, 2],
 		"octopus_sweep_windup": [0.9, 2], "octopus_slam_windup": [0.8, 2], "octopus_grab_windup": [0.7, 2], "octopus_grab": [0.6, 2],
 		"octopus_chip_aim": [0.4, 2], "octopus_wave_warn": [0.6, 2], "octopus_ink_spit": [0.5, 3], "octopus_goalie": [0.12, 2],
-		"octopus_barrel_swat": [0.1, 2], "octopus_defeated": [0.35, 1],
+		"octopus_barrel_swat": [0.1, 2], "octopus_defeated": [0.35, 1], "boss_hit": [0.07, 8], "octopus_tongue": [1.6, 2],
 		"dragon_dive_windup": [1.0, 3], "dragon_dive": [0.3, 2], "dragon_crash": [1.2, 3], "dragon_liftoff": [0.8, 2],
 		"dragon_tail_windup": [0.8, 2], "dragon_tail_sweep": [0.3, 2], "dragon_bolt": [0.4, 2], "dragon_puff_windup": [1.0, 1], "dragon_rage": [0.3, 1],
 		"dragon_whisker_break": [0.2, 1], "dragon_grab": [0.2, 1], "dragon_imp_windup": [0.8, 3], "dragon_imp_orb": [0.5, 3],
@@ -2562,6 +2569,12 @@ func _queue_boss_shot(kind: String) -> void:
 
 
 func _maybe_screenshot() -> void:
+	# Boss Rush: the Boss's arrival through the first countdown, a frame every 0.12 s from the mist's tearing.
+	if opts.has("screenshot") and _boss_view != null and _arrive_shot < 3.2 and int(latest.get("ph", -1)) == RoundSim.Phase.COUNTDOWN \
+			and float(latest.get("pt", 0.0)) >= _arrive_shot:
+		var ap := "%s/leapingtiger_arrive_%.2f.png" % [String(opts["screenshot"]), float(latest["pt"])]
+		get_viewport().get_texture().get_image().save_png(ap)
+		_arrive_shot = float(latest["pt"]) + 0.12
 	for i in range(_boss_shots.size() - 1, -1, -1):
 		if _match_time >= float(_boss_shots[i][0]):
 			var bp := "%s/leapingtiger_%s.png" % [String(opts["screenshot"]), String(_boss_shots[i][1])]
