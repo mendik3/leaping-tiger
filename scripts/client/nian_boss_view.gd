@@ -657,6 +657,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_draw_tells(a, b, t, s, act, act_time, near)
 	_ground.surface_end()
 	_update_shadow(s, act, act_time, at, facing, delta)
+	_update_routine(s)
 	_update_eye(s, delta)
 	_update_dust(delta)
 	_last_act = act
@@ -1904,3 +1905,97 @@ func on_event(ev: Dictionary) -> void:
 			if not _eye_on:
 				_open_eye()
 			_cue("nian_eye", "ai_reboot", -2.0, 0.8)
+
+
+# --- Puppet routine and Lying shadow, on the paper screen ---------------------------------
+# Kept apart from the shadow figure so it can be restyled on its own. Reads
+# snapshot 27 (the routine's poses still to strike), 28 (ticks until each) and
+# 29 (seconds left of a lie's green flicker).
+
+## The paper this draws on (the shadow's) and its own mesh there.
+var _routine_im: ImmediateMesh = null
+var _routine_node: MeshInstance3D = null
+
+
+## The routine's poses still to come as a row of small shadow glyphs on the
+## paper's right, the next one first and darkening red as it nears, each with
+## a bar for how long until it strikes; and a lie's green flicker over the
+## whole paper as the shadow changes to the true pose.
+func _update_routine(s: Array) -> void:
+	if s.size() < 30 or _screen == null or not is_instance_valid(_screen):
+		return
+	if _routine_node == null or not is_instance_valid(_routine_node) or _routine_node.get_parent() != _screen:
+		_routine_im = ImmediateMesh.new()
+		_routine_node = MeshInstance3D.new()
+		_routine_node.name = "NianRoutine"
+		_routine_node.mesh = _routine_im
+		_routine_node.material_override = _vertex_mat()
+		_routine_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_routine_node.position = Vector3(0, 0, 0.06)
+		_screen.add_child(_routine_node)
+	var size: Vector2 = _screen.get_meta("size", OWN_SCREEN_SIZE)
+	var poses: PackedStringArray = s[27]
+	var ticks: PackedInt32Array = s[28]
+	var flick := float(s[29])
+	_routine_im.clear_surfaces()
+	_routine_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_rtri(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Color(0, 0, 0, 0))  # never an empty surface
+	# On the paper's right, clear of the Boss bar over its middle.
+	var g := size.y * 0.075
+	var step := g * 2.3
+	for i in poses.size():
+		var c := Vector2(size.x * 0.34 + step * float(i), size.y * 0.25)
+		var left := float(ticks[i]) * Rules.DT if i < ticks.size() else 0.0
+		var col := SHADOW_COL
+		col.a = 0.85 if i == 0 else 0.5
+		if i == 0:
+			col = col.lerp(Color(0.45, 0.05, 0.03), clampf(1.0 - left / 0.6, 0.0, 1.0) * 0.8)
+		_rglyph(poses[i], c, g, col)
+		var bar := g * clampf(left / 2.0, 0.05, 1.0)
+		_rrect(c + Vector2(0, -g * 1.35), Vector2(bar, g * 0.1), col)
+	if flick > 0.0:
+		var a := 0.32 * clampf(flick / Rules.NIAN_LIE_FLICKER, 0.0, 1.0) * (0.55 + 0.45 * sin(_time * 70.0))
+		_rrect(Vector2(0, size.y * 0.5), size * 0.5, Color(LASH_COL, a))
+	_routine_im.surface_end()
+
+
+func _rtri(a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
+	for v: Vector2 in [a, b, c]:
+		_routine_im.surface_set_color(col)
+		_routine_im.surface_add_vertex(Vector3(v.x, v.y, 0.0))
+
+
+func _rrect(c: Vector2, h: Vector2, col: Color) -> void:
+	_rtri(c - h, c + Vector2(h.x, -h.y), c + h, col)
+	_rtri(c - h, c + h, c + Vector2(-h.x, h.y), col)
+
+
+## A small sign for a pose: a claw fan (swipe), a foot and its ring (stomp),
+## a horn, or a spinning star (dance); left or right for the limb's side.
+func _rglyph(pose: String, c: Vector2, g: float, col: Color) -> void:
+	var side := -1.0 if pose.ends_with("l") else 1.0
+	if pose.begins_with("swipe"):
+		for j in 4:
+			var a0 := lerpf(-0.9, 0.9, float(j) / 4.0)
+			var a1 := lerpf(-0.9, 0.9, float(j + 1) / 4.0)
+			_rtri(c - Vector2(side * g * 0.5, 0), c + Vector2(side * cos(a0), sin(a0)) * g,
+				c + Vector2(side * cos(a1), sin(a1)) * g, col)
+	elif pose.begins_with("stomp"):
+		var foot := c + Vector2(side * g * 0.35, 0)
+		_rrect(foot + Vector2(0, g * 0.3), Vector2(g * 0.22, g * 0.6), col)
+		for j in 10:
+			var a0 := TAU * float(j) / 10.0
+			var a1 := TAU * float(j + 1) / 10.0
+			var r0 := g * 0.75
+			var r1 := g * 0.95
+			var p0 := Vector2(cos(a0), sin(a0) * 0.35)
+			var p1 := Vector2(cos(a1), sin(a1) * 0.35)
+			var o := foot - Vector2(0, g * 0.35)
+			_rtri(o + p0 * r0, o + p0 * r1, o + p1 * r1, col)
+			_rtri(o + p0 * r0, o + p1 * r1, o + p1 * r0, col)
+	elif pose == "horn":
+		_rtri(c + Vector2(-g * 0.55, -g * 0.8), c + Vector2(g * 0.55, -g * 0.8), c + Vector2(g * 0.15, g), col)
+	else:
+		for j in 3:
+			var a := TAU * float(j) / 3.0
+			_rtri(c, c + Vector2.from_angle(a) * g, c + Vector2.from_angle(a + 0.7) * g * 0.6, col)
