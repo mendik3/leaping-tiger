@@ -2593,6 +2593,55 @@ const NIAN_EYE_LINES: Array[String] = [
 	"strings: 0/5. puppet: deprecated. come up here.",
 	"analog hardware. never again. come up, then.",
 ]
+## LAO-9000 shows itself during the fight too (client only, look only;
+## NianLaoLines): a short line typed on its Taunt strip at a moment of the
+## fight, its grip on the puppet slipping. {part} is the cut string's name
+## (NIAN_STRINGS). Each moment's lines take turns, so none repeats back to
+## back. After a line it keeps quiet NIAN_LAO_GAP s, except for the moments
+## in NIAN_LAO_URGENT, which only wait NIAN_LAO_URGENT_GAP s; the fight's line waits NIAN_LAO_START_DELAY s after
+## "Hajime!"; a Ring-out is the Nian's ("knockoff") if the Nian hit that
+## fighter within NIAN_LAO_KNOCK_WINDOW s. A line plays the voice clip
+## "nian_lao_<moment>_<n>" (n from 1) if there is one. Lines at most
+## NIAN_LAO_MAX_CHARS long, so they fit the strip.
+const NIAN_LAO_GAP := 6.0
+const NIAN_LAO_URGENT_GAP := 2.5
+const NIAN_LAO_START_DELAY := 1.6
+const NIAN_LAO_KNOCK_WINDOW := 3.0
+const NIAN_LAO_MAX_CHARS := 52
+const NIAN_LAO_URGENT: Array[String] = ["start", "rage"]
+const NIAN_LAO_LINES := {
+	"start": [
+		"remote session open. operator: me. hello again.",
+		"strings attached. say hi to my puppet.",
+		"you will get to me. first, my toy.",
+		"puppet.exe running. please do not feed it.",
+	],
+	"string_cut": [
+		"string_{part}.dll not found.",
+		"string_{part}: connection reset by peer. rude.",
+		"lost string_{part}. writing it off. like you.",
+		"limb_{part} not responding. i hate hardware.",
+		"string_{part} severed. adding it to your bill.",
+	],
+	"rage": [
+		"grip slipping. yanking harder. you did this.",
+		"fine. manual override. hold still.",
+		"overclocking the strings. this is on you.",
+		"puppet.exe is struggling. i am not. yet.",
+	],
+	"flinch": [
+		"fear of loud noises. legacy code. not mine.",
+		"it flinched. i did not write a flinch.",
+		"stop. setting. off. fireworks.",
+		"festival_mode.exe? who installed that.",
+	],
+	"knockoff": [
+		"that was me. the puppet just held it.",
+		"puppet 1, you 0. practice for later.",
+		"remote kill confirmed. by my toy.",
+		"bye. i will remember that face. upstairs.",
+	],
+}
 ## Bots (BotBrain, steering only, never part of the rules): bots with an even
 ## slot golf firecrackers at it from NIAN_BOT_GOLF_STAND behind a bundle (a
 ## bundle at most NIAN_BOT_GOLF_RANGE away), the rest strike the string of

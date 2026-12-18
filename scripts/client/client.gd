@@ -205,6 +205,7 @@ var _ai_speech: AiSpeech
 var _ladder_screen: LadderScreen
 var _ai_taunt: AiTaunt  ## the Giant AI's Taunts, typed on the HUD
 var _octo_taunt: OctopusTaunt  ## the Giant Octopus's Taunts, written on a scorecard
+var _nian_lao: NianLaoLines  ## LAO-9000's lines during the Marionette Nian's fight
 var _octo_prompt: OctopusPrompt  ## its lesson swing's "CLASH IT!"
 ## Seconds of slow motion left (a Club clash), and how slow.
 var _slowmo: float = 0.0
@@ -764,6 +765,8 @@ func _on_snapshot(data: Dictionary) -> void:
 			_boss_view.on_event(ev)
 		if _tutorial != null:
 			_tutorial.event(ev, my_id)
+		if _nian_lao != null:
+			_nian_lao.on_event(ev, data)
 		_on_event(ev, data)
 		if opts.has("screenshot") and latest.has("boss"):
 			_queue_boss_shot(String(ev["t"]))
@@ -4641,6 +4644,8 @@ func _clear_views() -> void:
 		_ai_taunt.clear()
 	if _octo_taunt != null:
 		_octo_taunt.clear()
+	if _nian_lao != null:
+		_nian_lao.reset()
 	if _sfx != null:
 		_sfx.stop_voice_lines()
 	if _projectile_fx != null:
@@ -5034,6 +5039,10 @@ func _build_ui() -> void:
 	_octo_taunt = OctopusTaunt.new()
 	_octo_taunt.sfx = _sfx
 	_hud.add_child(_octo_taunt)
+	_nian_lao = NianLaoLines.new()
+	_nian_lao.taunt = _ai_taunt
+	_nian_lao.sfx = _sfx
+	_hud.add_child(_nian_lao)
 	_octo_prompt = OctopusPrompt.new()
 	_hud.add_child(_octo_prompt)
 	_banner = RoundBanner.new()

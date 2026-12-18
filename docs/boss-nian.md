@@ -37,6 +37,36 @@ Rung 4 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 
 On its defeat the puppet collapses, the strings go slack and fall, and a **huge green eye** opens in the clouds above the stage. It looks at the team and types one line in LAO-9000's terminal style, e.g. `> puppet.exe has stopped responding. fine. come up.` The ladder then moves to the AI. The `boss-builder` adds the event `nian_eye` and its Taunt text, and the client draws the eye.
 
+## LAO-9000 during the fight
+
+LAO-9000 shows itself before the handover too: at moments of the fight it types a short, dry line on its Taunt strip (the "LAO>" strip low in the middle of the HUD, clear of the Boss bar and the paper screen), annoyed, losing its grip on the puppet and promising the team they will meet it. Client only, driven by the Nian's events (`NianLaoLines`, `scripts/client/nian_lao_lines.gd`); the lines are `Rules.NIAN_LAO_LINES`. Each moment's lines take turns (never the same twice in a row); after a line it keeps quiet `NIAN_LAO_GAP` (6 s), except the start and Rage, which only wait for the line before to be read (`NIAN_LAO_URGENT_GAP`, 2.5 s). It goes quiet once the Nian collapses (the green eye has the last word).
+
+Voice clips (for the `voice-actor`, none made yet): each line plays `assets/audio/voice/nian_lao_<moment>_<n>.wav` if it exists, n from 1 in the order below; while another voice line is speaking the line is let go. In the `string_cut` lines `{part}` is the cut string (`fl`, `fr`, `hl`, `hr` or `head`) on screen, but one clip serves every string, so the take should leave the name out or keep it vague (e.g. "string... dot d-l-l not found").
+
+| Clip | When | Line |
+|---|---|---|
+| `nian_lao_start_1` | the fight starts (1.6 s after Hajime) | `remote session open. operator: me. hello again.` |
+| `nian_lao_start_2` | the fight starts (1.6 s after Hajime) | `strings attached. say hi to my puppet.` |
+| `nian_lao_start_3` | the fight starts (1.6 s after Hajime) | `you will get to me. first, my toy.` |
+| `nian_lao_start_4` | the fight starts (1.6 s after Hajime) | `puppet.exe running. please do not feed it.` |
+| `nian_lao_string_cut_1` | a string is cut (`nian_string_cut`) | `string_{part}.dll not found.` |
+| `nian_lao_string_cut_2` | a string is cut (`nian_string_cut`) | `string_{part}: connection reset by peer. rude.` |
+| `nian_lao_string_cut_3` | a string is cut (`nian_string_cut`) | `lost string_{part}. writing it off. like you.` |
+| `nian_lao_string_cut_4` | a string is cut (`nian_string_cut`) | `limb_{part} not responding. i hate hardware.` |
+| `nian_lao_string_cut_5` | a string is cut (`nian_string_cut`) | `string_{part} severed. adding it to your bill.` |
+| `nian_lao_rage_1` | its Rage starts (`nian_rage`) | `grip slipping. yanking harder. you did this.` |
+| `nian_lao_rage_2` | its Rage starts (`nian_rage`) | `fine. manual override. hold still.` |
+| `nian_lao_rage_3` | its Rage starts (`nian_rage`) | `overclocking the strings. this is on you.` |
+| `nian_lao_rage_4` | its Rage starts (`nian_rage`) | `puppet.exe is struggling. i am not. yet.` |
+| `nian_lao_flinch_1` | a firecracker makes it flinch (`nian_flinch`) | `fear of loud noises. legacy code. not mine.` |
+| `nian_lao_flinch_2` | a firecracker makes it flinch (`nian_flinch`) | `it flinched. i did not write a flinch.` |
+| `nian_lao_flinch_3` | a firecracker makes it flinch (`nian_flinch`) | `stop. setting. off. fireworks.` |
+| `nian_lao_flinch_4` | a firecracker makes it flinch (`nian_flinch`) | `festival_mode.exe? who installed that.` |
+| `nian_lao_knockoff_1` | a fighter rings out within 3 s of a Nian hit (`nian_hit` then `ringout`) | `that was me. the puppet just held it.` |
+| `nian_lao_knockoff_2` | a fighter rings out within 3 s of a Nian hit (`nian_hit` then `ringout`) | `puppet 1, you 0. practice for later.` |
+| `nian_lao_knockoff_3` | a fighter rings out within 3 s of a Nian hit (`nian_hit` then `ringout`) | `remote kill confirmed. by my toy.` |
+| `nian_lao_knockoff_4` | a fighter rings out within 3 s of a Nian hit (`nian_hit` then `ringout`) | `bye. i will remember that face. upstairs.` |
+
 ## Boss ↔ arena interface
 
 - The arena owns the paper screen and the firecracker spawns and flight (as the Gongball's ball). The Boss reads bursts near it to flinch.
