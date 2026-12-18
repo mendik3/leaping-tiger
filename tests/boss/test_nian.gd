@@ -579,11 +579,10 @@ func test_routines_and_lies_survive_save_and_restore() -> void:
 
 func test_bots_win_and_lose() -> void:
 	print("nian bots: a full bot team can beat it, and a lone bot loses")
-	# A full team wins about 2 fights in 5 since Puppet routines, the Lying
-	# shadow and the Sweeping curtain (tools/boss_bench.gd), so it gets up to
-	# six seeded fights to show it can.
+	# A full team wins about 3 fights in 5 (tools/boss_bench.gd), so three
+	# seeded fights are enough to show it can.
 	var four := ""
-	for tries in 6:
+	for tries in 3:
 		four = _bot_fight(4, tries)
 		if four == "won":
 			break

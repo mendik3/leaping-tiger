@@ -1262,8 +1262,8 @@ const PUPPET_CURTAIN_RIM_KEEP := 0.6
 ## PUPPET_CURTAIN_FIRST s into the fight, then every PUPPET_CURTAIN_EVERY.x..y
 ## s), often in it (PUPPET_CURTAIN_RAGE_FIRST s after the Rage starts, then
 ## every PUPPET_CURTAIN_RAGE_EVERY.x..y s).
-const PUPPET_CURTAIN_FIRST := 60.0
-const PUPPET_CURTAIN_EVERY := Vector2(40.0, 60.0)
+const PUPPET_CURTAIN_FIRST := 90.0
+const PUPPET_CURTAIN_EVERY := Vector2(70.0, 100.0)
 const PUPPET_CURTAIN_RAGE_FIRST := 3.0
 const PUPPET_CURTAIN_RAGE_EVERY := Vector2(8.0, 12.0)
 ## The curtains' RNG is seeded with the hazard's seed XOR this, so it never
