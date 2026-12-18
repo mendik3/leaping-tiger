@@ -205,6 +205,14 @@ _Avoid_: Wire, thread, rope (a Cable lash is a loose cable, not a String)
 
 **Shadow Telegraph**:
 The Marionette Nian's Telegraph: its shadow on the Shadow Puppet Stage's paper screen strikes each attack's pose a beat before the puppet snaps into it and strikes. Read the shadow, dodge the puppet.
+
+**Puppet routine**:
+The Marionette Nian now and then chains two or three moves back to back (say a swipe with each front leg, then a stomp), each from a String still on. Its shadow acts out every pose of the routine in turn first, then the puppet strikes them one after another with only short gaps between.
+_Avoid_: Combo (a fighter's string of hits), chain, sequence
+
+**Lying shadow**:
+In its Rage, LAO-9000 now and then cheats: the Nian's Shadow Telegraph (and the whole tell) shows one pose, then shortly before the blow the shadow switches to the true pose with a green flicker on the paper. Watch for the flicker.
+_Avoid_: Feint (a fighter's move), fake-out
 _Avoid_: Preview, ghost
 
 **Firecracker**:

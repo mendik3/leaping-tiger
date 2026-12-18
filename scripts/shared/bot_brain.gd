@@ -879,15 +879,19 @@ func _nian_plan(me: Fighter, sim: RoundSim, n: NianBoss, f: InputFrame, p: Vecto
 
 
 ## Whether a bot should not commit to an attack now: what the Nian's shadow
-## shows (or its dance, or a marked lash) would reach it, or the Nian strikes
-## within NIAN_BOT_COMMIT s anywhere near it.
+## shows (or its dance, or a marked lash) would reach it, the Nian strikes
+## within NIAN_BOT_COMMIT s anywhere near it, or a Puppet routine is under way
+## near it. Bots read the tell as it is shown (move, limb, aim and lane hold a
+## lie until its reveal), so a Lying shadow fools them until it flickers.
 func _nian_hold_off(me: Fighter, p: Vector2, r: float, n: NianBoss) -> bool:
 	if n.is_stunned():
 		return false
 	if _nian_dodge(me, p, r, n, InputFrame.new()):
 		return true
+	if n.in_routine and n.body_distance(p) < Rules.NIAN_DANCE_REACH + r + Rules.NIAN_BOT_ROUTINE_CLEAR:
+		return true  # a Puppet routine has more blows to come: stay free to step out of each
 	var telling := n.act == NianBoss.Act.TELL or n.act == NianBoss.Act.POSE
-	return telling and float(n.shadow_ticks) * Rules.DT < Rules.NIAN_BOT_COMMIT \
+	return telling and float(n.strike_ticks()) * Rules.DT < Rules.NIAN_BOT_COMMIT \
 		and n.body_distance(p) < Rules.NIAN_DANCE_REACH + r
 
 
@@ -909,7 +913,7 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 	var out := Vector2.ZERO
 	var urgent := false
 	var telling := n.act == NianBoss.Act.TELL or n.act == NianBoss.Act.POSE
-	var soon := float(n.shadow_ticks) * Rules.DT
+	var soon := float(n.strike_ticks()) * Rules.DT
 	var clear := Rules.NIAN_BOT_LANE_CLEAR
 	if (telling and n.move == NianBoss.Move.DANCE) or n.act == NianBoss.Act.DANCE:
 		var d := p - n.centre

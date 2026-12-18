@@ -69,7 +69,7 @@ func test_nian_rush_starts_from_the_room() -> void:
 	t.check(s.hazard is PuppetStage and is_equal_approx(s.arena_radius, 16.0),
 		"on the Shadow Puppet Stage (radius %.1f)" % s.arena_radius)
 	var snap := m.snapshot(1)
-	t.check((snap["boss"] as Array).size() >= 27, "the snapshot carries the Nian (%d)" % (snap["boss"] as Array).size())
+	t.check((snap["boss"] as Array).size() >= 30, "the snapshot carries the Nian (%d)" % (snap["boss"] as Array).size())
 	var n := nian(s)
 	t.check(n.strings_left() == 5 and n.string_hp.size() == Rules.NIAN_STRINGS.size(), "five strings, all on")
 	var at := Rules.BOSS_ORDER.find("nian")
@@ -365,6 +365,191 @@ func test_bots_golf_cut_and_back_off() -> void:
 	t.done()
 
 
+func test_a_routine_is_acted_out_on_the_shadow_first() -> void:
+	print("nian routine: its shadow acts out every pose of a Puppet routine first, then the puppet strikes them back to back")
+	var s := nian_sim([Vector3(0, 0, 9)])
+	var n := nian(s)
+	n.target = 1
+	var plan := PackedInt32Array([NianBoss.Move.SWIPE, NianBoss.FL, NianBoss.Move.SWIPE, NianBoss.FR,
+		NianBoss.Move.STOMP, NianBoss.HL])
+	n.start_routine(s, plan, Vector2(0, 9))
+	var poses := n.routine_poses()
+	t.check(poses == PackedStringArray(["swipe_fl", "swipe_fr", "stomp_hl"]), "the routine's poses (%s)" % [poses])
+	var said := n.routine_ticks()
+	var snap := n.to_snapshot()
+	t.check(snap.size() == 30 and snap[27] == poses and snap[28] == said and float(snap[29]) == 0.0,
+		"the snapshot carries the routine's poses, ticks until each, and no flicker")
+	var shown: Array[String] = [n.shadow_pose]
+	var strikes: Array[int] = []
+	var struck: Array[String] = []
+	var posed_at := -1
+	var pose_before_each := true
+	for k in 400:
+		s.step({})
+		if shown[shown.size() - 1] != n.shadow_pose and n.shadow_pose != "" and strikes.is_empty():
+			shown.append(n.shadow_pose)
+		for ev: Dictionary in s.events:
+			var ty := String(ev["t"])
+			if ty == "nian_pose":
+				posed_at = k
+			elif ty in ["nian_swipe", "nian_stomp"]:
+				pose_before_each = pose_before_each and posed_at >= 0 and k - posed_at >= roundi(n.pose_time() * Rules.TICK_RATE) - 1
+				posed_at = -1
+				strikes.append(k + 1)
+				struck.append(("swipe_" if ty == "nian_swipe" else "stomp_") + Rules.NIAN_STRINGS[int(ev["k"])])
+		if not n.in_routine:
+			break
+	t.check(shown == ["swipe_fl", "swipe_fr", "stomp_hl", "swipe_fl"],
+		"before the first blow the shadow showed each pose in turn, then the first again (%s)" % [shown])
+	t.check(struck == ["swipe_fl", "swipe_fr", "stomp_hl"], "the puppet struck them in that order (%s)" % [struck])
+	t.check(pose_before_each, "each blow came a pose beat after its pose snap")
+	var close := strikes.size() == 3
+	for i in mini(strikes.size(), said.size()):
+		close = close and absi(strikes[i] - said[i]) <= 2
+	t.check(close, "each struck when the routine said (%s vs %s)" % [strikes, said])
+	t.check(strikes.size() == 3 and strikes[1] - strikes[0] < roundi((Rules.NIAN_IDLE_TIME + Rules.NIAN_SHADOW_TIME) * Rules.TICK_RATE),
+		"back to back: much sooner than a lone move after a rest")
+	t.check(n.act == NianBoss.Act.IDLE and n.routine_poses().is_empty(), "then it rests")
+	t.done()
+
+
+func test_routines_respect_cut_strings() -> void:
+	print("nian routine: only moves whose strings are still on, and a cut drops what that string would strike")
+	var s := nian_sim([Vector3(0, 0, 9)])
+	var n := nian(s)
+	var f: Fighter = s.fighters[1]
+	n.target = 1
+	n.string_hp[NianBoss.FR] = 0.0
+	n.start_routine(s, PackedInt32Array([NianBoss.Move.SWIPE, NianBoss.FL, NianBoss.Move.SWIPE, NianBoss.FR,
+		NianBoss.Move.STOMP, NianBoss.HL, NianBoss.Move.HORN, NianBoss.HEAD]), Vector2(0, 9))
+	t.check(n.routine_poses() == PackedStringArray(["swipe_fl", "stomp_hl", "horn"]),
+		"a cut string's move is left out (%s)" % [n.routine_poses()])
+	# Cutting a queued move's string mid-routine drops that move.
+	n.string_hp[NianBoss.HL] = 1.0
+	var hl := n.limb_point(NianBoss.HL)
+	n.aim_from(hl + (hl - n.centre).normalized() * 1.2)
+	n.take_damage(s, f, 5.0)
+	t.check(n.routine_poses() == PackedStringArray(["swipe_fl", "horn"]), "cut mid-routine, its stomp drops (%s)" % [n.routine_poses()])
+	# Cutting the string of the move under way ends the routine.
+	n.string_hp[NianBoss.FL] = 1.0
+	var fl := n.limb_point(NianBoss.FL)
+	n.aim_from(fl + (fl - n.centre).normalized() * 1.2)
+	n.take_damage(s, f, 5.0)
+	t.check(not n.in_routine and n.move == NianBoss.Move.NONE and n.routine_poses().is_empty(), "cut the limb that was striking: the routine is over")
+	# Picked on its own: only strings still on ever appear.
+	var s2 := nian_sim([Vector3(0, 0, 9)])
+	var n2 := nian(s2)
+	n2.target = 1
+	n2.moves = 5
+	n2.string_hp[NianBoss.FL] = 0.0
+	n2.string_hp[NianBoss.HEAD] = 0.0
+	var routines := 0
+	var only_on := true
+	for k in 300:
+		n2._begin(s2, NianBoss.Move.STOMP, NianBoss.HL, Vector2(0, 9))
+		if n2.in_routine:
+			routines += 1
+			for p: String in n2.routine_poses():
+				only_on = only_on and p in ["swipe_fr", "stomp_hl", "stomp_hr"]
+		n2._rest()
+	t.check(routines > 30 and routines < 150, "a routine about %d%% of the time (%d of 300)" % [roundi(Rules.NIAN_ROUTINE_CHANCE * 100.0), routines])
+	t.check(only_on, "never a swipe or horn on a cut string, never the dance")
+	t.done()
+
+
+func test_lies_only_in_rage() -> void:
+	print("nian lie: its shadow lies only in its Rage, and only about moves its strings can still strike")
+	var s := nian_sim([Vector3(0, 0, 9)])
+	var n := nian(s)
+	n.target = 1
+	n.moves = 5
+	var calm_lies := 0
+	for k in 300:
+		n._begin(s, NianBoss.Move.STOMP, NianBoss.HL, Vector2(0, 9))
+		if n.lying():
+			calm_lies += 1
+		n._rest()
+	t.check(calm_lies == 0, "calm: it never lies (%d)" % calm_lies)
+	n.raging = true
+	n.string_hp[NianBoss.FR] = 0.0
+	var lies := 0
+	var fair := true
+	for k in 300:
+		n._begin(s, NianBoss.Move.STOMP, NianBoss.HL, Vector2(0, 9))
+		if n.lying():
+			lies += 1
+			fair = fair and n.shadow_pose != "stomp_hl" and n.shadow_pose != "swipe_fr" and not n.in_routine
+		n._rest()
+	t.check(lies > 50 and lies < 140, "raging: it lies about %d%% of the time (%d of 300)" % [roundi(Rules.NIAN_LIE_CHANCE * 100.0), lies])
+	t.check(fair, "the lie is another pose, never one on a cut string, never in a routine")
+	t.done()
+
+
+func test_a_lie_shows_the_true_pose_before_the_strike() -> void:
+	print("nian lie: the shadow switches to the true pose with a green flicker, NIAN_LIE_REVEAL before the blow")
+	var s := nian_sim([Vector3(1.5, 0, -11.0)])
+	var n := nian(s)
+	n.raging = true
+	n.target = 1
+	n.start_lie(s, NianBoss.Move.SWIPE, NianBoss.FL, NianBoss.Move.STOMP, NianBoss.HL, Vector2(1.5, -11.0))
+	var snap := n.to_snapshot()
+	t.check(n.shadow_pose == "swipe_fl" and int(snap[10]) == NianBoss.Move.SWIPE and int(snap[11]) == NianBoss.FL,
+		"its shadow and its whole tell show the lie (%s)" % n.shadow_pose)
+	var lie_at := -1
+	var strike_at := -1
+	var swiped := false
+	var flickered := false
+	var true_pose := ""
+	var snapped := ""
+	for k in 120:
+		s.step({})
+		for ev: Dictionary in s.events:
+			match String(ev["t"]):
+				"nian_lie":
+					lie_at = k
+					true_pose = n.shadow_pose
+					flickered = float(n.to_snapshot()[29]) > 0.0 and String(ev["was"]) == "swipe_fl"
+				"nian_pose":
+					snapped = String(ev["pose"])
+				"nian_stomp":
+					strike_at = k
+				"nian_swipe":
+					swiped = true
+		if strike_at >= 0:
+			break
+	t.check(lie_at >= 0 and true_pose == "stomp_hl" and flickered, "it flickers green and shows the true pose (%s)" % true_pose)
+	t.check(strike_at - lie_at >= roundi(Rules.NIAN_LIE_REVEAL * Rules.TICK_RATE),
+		"the true pose shows %d ticks before the stomp (at least %d)" % [strike_at - lie_at, roundi(Rules.NIAN_LIE_REVEAL * Rules.TICK_RATE)])
+	t.check(snapped == "stomp_hl" and not swiped, "the puppet snaps only into the true pose, and never swipes")
+	t.check(Rules.NIAN_LIE_REVEAL >= Rules.NIAN_RAGE_POSE_TIME and Rules.NIAN_LIE_REVEAL < Rules.NIAN_RAGE_SHADOW_TIME + Rules.NIAN_RAGE_POSE_TIME,
+		"the reveal falls inside the tell, before the pose snap")
+	t.done()
+
+
+func test_routines_and_lies_survive_save_and_restore() -> void:
+	print("nian: a routine mid-preview and a lie before its reveal carry on exactly after a save and restore")
+	for lie: bool in [false, true]:
+		var s := nian_sim([Vector3(0, 0, 9), Vector3(4, 0, 6)])
+		var n := nian(s)
+		n.target = 1
+		if lie:
+			n.raging = true
+			n.start_lie(s, NianBoss.Move.HORN, NianBoss.HEAD, NianBoss.Move.SWIPE, NianBoss.FR, Vector2(0, 9))
+		else:
+			n.start_routine(s, PackedInt32Array([NianBoss.Move.SWIPE, NianBoss.FR, NianBoss.Move.STOMP,
+				NianBoss.HR, NianBoss.Move.HORN, NianBoss.HEAD]), Vector2(0, 9))
+		Kit.run(s, {}, 5)
+		var c := SimState.restore(SimState.capture(s)) as RoundSim
+		var same := (c.boss as NianBoss).lying() == lie and (c.boss as NianBoss).in_routine == not lie
+		for k in 240:
+			s.step({})
+			c.step({})
+			same = same and SimState.checksum(SimState.capture(s)) == SimState.checksum(SimState.capture(c)) \
+				and str(s.events) == str(c.events)
+		t.check(same, "%s: restored, it carries on tick for tick" % ("a lie" if lie else "a routine"))
+	t.done()
+
+
 func test_bots_win_and_lose() -> void:
 	print("nian bots: a full bot team can beat it, and a lone bot loses")
 	# A full team wins about 3 fights in 5 (tools/boss_bench.gd), so it gets
@@ -402,6 +587,14 @@ func test_boss_view_and_stage_view_build() -> void:
 	t.check(v is NianBossView and v.visible, "drawn by its own view")
 	t.check(stage.find_child("PaperScreen", true, false) != null, "the arena has its paper screen")
 	t.check((v as NianBossView).shadow_drawn(), "its shadow is on the paper screen")
+	n.string_hp[0] = 1.0
+	n.start_routine(s, PackedInt32Array([NianBoss.Move.SWIPE, NianBoss.FR, NianBoss.Move.STOMP, NianBoss.HL]), Vector2(0, 4))
+	n.flicker = Rules.NIAN_LIE_FLICKER
+	snap = n.to_snapshot()
+	v.update_view(snap, snap, 0.5, Rules.DT)
+	var row := stage.find_child("NianRoutine", true, false) as MeshInstance3D
+	t.check(row != null and row.mesh != null and (row.mesh as ImmediateMesh).get_surface_count() > 0,
+		"the routine's poses and a lie's flicker are drawn on the paper")
 	v.free()
 	stage.free()
 	t.done()

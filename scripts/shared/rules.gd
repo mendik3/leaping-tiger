@@ -2588,6 +2588,31 @@ const NIAN_LASH_SHOW := 0.4
 ## sees the handover.
 const NIAN_COLLAPSE_TIME := 1.8
 const NIAN_EYE_TIME := 4.2
+## Puppet routine (glossary): NIAN_ROUTINE_CHANCE of its moves after the first
+## (NIAN_RAGE_ROUTINE_CHANCE in its Rage) chain NIAN_ROUTINE_MIN to
+## NIAN_ROUTINE_MAX moves back to back, each from a string still on (never the
+## dance). Before the first, its shadow acts out every pose of the routine in
+## turn, NIAN_ROUTINE_PREVIEW s each (NIAN_RAGE_ROUTINE_PREVIEW in its Rage),
+## then tells the first as a lone move is told; after each move it snaps
+## straight into the next pose NIAN_ROUTINE_GAP s later
+## (NIAN_RAGE_ROUTINE_GAP), plus the pose beat before the blow.
+const NIAN_ROUTINE_CHANCE := 0.3
+const NIAN_RAGE_ROUTINE_CHANCE := 0.4
+const NIAN_ROUTINE_MIN := 2
+const NIAN_ROUTINE_MAX := 3
+const NIAN_ROUTINE_PREVIEW := 0.45
+const NIAN_RAGE_ROUTINE_PREVIEW := 0.35
+const NIAN_ROUTINE_GAP := 0.4
+const NIAN_RAGE_ROUTINE_GAP := 0.3
+## Lying shadow (glossary, its Rage only): NIAN_LIE_CHANCE of its lone moves
+## first show another pose (one its strings can still strike), and the whole
+## tell (ground marks, the puppet's lean) follows the lie; NIAN_LIE_REVEAL s
+## before the blow the shadow switches to the true pose with a green flicker
+## lasting NIAN_LIE_FLICKER s ("nian_lie"). NIAN_LIE_REVEAL is at least
+## NIAN_RAGE_POSE_TIME, so the puppet only ever snaps into the true pose.
+const NIAN_LIE_CHANCE := 0.3
+const NIAN_LIE_REVEAL := 0.5
+const NIAN_LIE_FLICKER := 0.35
 const NIAN_EYE_LINES: Array[String] = [
 	"puppet.exe has stopped responding. fine. come up.",
 	"strings: 0/5. puppet: deprecated. come up here.",
@@ -2636,6 +2661,9 @@ const NIAN_BOT_RING_SLACK := 0.3
 const NIAN_BOT_GOLF_BEHIND := 0.15
 const NIAN_BOT_GOLF_DETOUR := 0.8
 const NIAN_BOT_CHARGE_STEP := 0.02
+## While a Puppet routine still has moves to come, a bot within this much of
+## the Nian's dance reach of it does not commit to an attack.
+const NIAN_BOT_ROUTINE_CLEAR := 1.0
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its

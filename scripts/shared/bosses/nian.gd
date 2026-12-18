@@ -14,6 +14,15 @@ extends Boss
 ##   - CHARGE (its head): yanked straight along a Telegraphed lane, horn low;
 ##   - DANCE: a spinning dance sweeping its limbs all round it.
 ##   With nothing that reaches (strings cut), it drags itself closer (STEP).
+## - PUPPET ROUTINE: now and then it chains 2-3 moves of strings still on back
+##   to back. Its shadow first acts out every pose of the routine in turn,
+##   then tells the first; each next pose follows a short gap after the last
+##   blow (routine_moves, routine_poses(), routine_ticks()).
+## - LYING SHADOW (its Rage only): now and then LAO-9000 cheats. The shadow,
+##   the ground marks and the puppet's lean all show another pose (move and
+##   limb hold the lie, true_move and true_limb the truth); Rules.NIAN_LIE_REVEAL
+##   before the blow the shadow switches to the true pose with a green
+##   flicker ("nian_lie", flicker).
 ## - Its strings are Parts (as the Giant AI's): a strike reaching a limb
 ##   takes its string's health in full. A cut string stays cut, its limb
 ##   limp, and that limb's attack is gone (front legs: their swipe; hind legs:
@@ -94,6 +103,22 @@ var lash_warn: float = 0.0
 var lash_show: float = 0.0
 var lash_from: Vector2 = Vector2.ZERO
 var lash_to: Vector2 = Vector2.ZERO
+## Puppet routine: the moves (Move) and limbs still to come after the one
+## under way, struck back to back; whether a routine is under way; and its
+## preview, in which the shadow acts out every pose in turn for preview_step
+## s each (preview_n poses) at the start of the first move's tell.
+var routine_moves := PackedInt32Array()
+var routine_limbs := PackedInt32Array()
+var in_routine: bool = false
+var preview_step: float = 0.0
+var preview_n: int = 0
+## Lying shadow: the move and limb it will really strike (Move.NONE while
+## not lying; move and limb hold the lie meanwhile), aimed at true_at, and the
+## seconds left of the green flicker after a lie is revealed.
+var true_move: int = Move.NONE
+var true_limb: int = -1
+var true_at: Vector2 = Vector2.ZERO
+var flicker: float = 0.0
 ## Its defeat: the line the green eye types (Rules.NIAN_EYE_LINES), and
 ## whether the eye has opened.
 var eye_line: int = -1
@@ -146,6 +171,30 @@ func pose_time() -> float:
 
 func idle_time() -> float:
 	return Rules.NIAN_RAGE_IDLE_TIME if raging else Rules.NIAN_IDLE_TIME
+
+
+func routine_gap() -> float:
+	return Rules.NIAN_RAGE_ROUTINE_GAP if raging else Rules.NIAN_ROUTINE_GAP
+
+
+func routine_preview() -> float:
+	return Rules.NIAN_RAGE_ROUTINE_PREVIEW if raging else Rules.NIAN_ROUTINE_PREVIEW
+
+
+## Ticks until the move under way strikes (0: striking now, or none). Unlike
+## shadow_ticks, never about a pose the routine preview shows ahead.
+func strike_ticks() -> int:
+	match act:
+		Act.TELL:
+			return maxi(1, roundi((act_len - act_time + pose_time()) * Rules.TICK_RATE))
+		Act.POSE:
+			return maxi(1, roundi((act_len - act_time) * Rules.TICK_RATE))
+	return 0
+
+
+## Whether it is lying now (the shadow shows a move it will not strike).
+func lying() -> bool:
+	return true_move != Move.NONE
 
 
 func string_on(k: int) -> bool:
@@ -275,9 +324,14 @@ func _hurt_string(sim: RoundSim, k: int, amount: float, by: Fighter) -> void:
 	if health <= 0.0:
 		_defeat(sim, by)
 		return
-	# That limb's attack is gone: a move it was making drops, the limb limp.
-	if limb == k and act in [Act.TELL, Act.POSE, Act.SWIPE, Act.STOMP, Act.CHARGE]:
+	# That limb's attack is gone: a move it was making (or lying about) drops,
+	# the limb limp, and a routine's moves with it too.
+	if (limb == k or true_limb == k) and act in [Act.TELL, Act.POSE, Act.SWIPE, Act.STOMP, Act.CHARGE]:
 		_rest()
+	for i in range(routine_limbs.size() - 1, -1, -1):
+		if routine_limbs[i] == k:
+			routine_limbs.remove_at(i)
+			routine_moves.remove_at(i)
 	_check_rage(sim)
 
 
@@ -288,6 +342,7 @@ func _check_rage(sim: RoundSim) -> void:
 		return
 	raging = true
 	lash_wait = Rules.NIAN_LASH_FIRST
+	_drop_routine()
 	sim.events.append({"t": "nian_rage", "x": centre.x, "z": centre.y})
 	if act == Act.IDLE or act == Act.TELL or act == Act.POSE:
 		_clear_move()
@@ -313,6 +368,7 @@ func _take_fright(sim: RoundSim) -> void:
 	burst_due = false
 	if act == Act.FLINCH or flinch_cool > 0.0:
 		return
+	_drop_routine()
 	_clear_move()
 	_set_act(Act.FLINCH, Rules.NIAN_RAGE_FLINCH_TIME if raging else Rules.NIAN_FLINCH_TIME)
 	sim.events.append({"t": "nian_flinch", "w": act_len, "x": centre.x, "z": centre.y,
@@ -320,7 +376,9 @@ func _take_fright(sim: RoundSim) -> void:
 
 
 func _defeat(sim: RoundSim, by: Fighter) -> void:
+	_drop_routine()
 	_clear_move()
+	flicker = 0.0
 	rings.clear()
 	lash_warn = 0.0
 	lash_show = 0.0
@@ -344,13 +402,47 @@ func _set_act(a: int, length := 0.0) -> void:
 func _clear_move() -> void:
 	move = Move.NONE
 	limb = -1
+	true_move = Move.NONE
+	true_limb = -1
+	preview_n = 0
 	struck.clear()
 
 
-## Its move is over: it dangles a while (`extra` longer).
+## Its routine is over or broken off: nothing more to come.
+func _drop_routine() -> void:
+	routine_moves.clear()
+	routine_limbs.clear()
+	in_routine = false
+	preview_n = 0
+
+
+## Its move is over (or broken off): it dangles a while (`extra` longer).
 func _rest(extra := 0.0) -> void:
+	_drop_routine()
 	_clear_move()
 	_set_act(Act.IDLE, idle_time() + extra)
+
+
+## Its blow is done: the routine's next move, if any is left, else a rest.
+func _move_done(sim: RoundSim, extra := 0.0) -> void:
+	if routine_moves.is_empty():
+		_rest(extra)
+		return
+	var m := routine_moves[0]
+	var k := routine_limbs[0]
+	routine_moves.remove_at(0)
+	routine_limbs.remove_at(0)
+	var ids := _in_play(sim)
+	if ids.is_empty():
+		_rest(extra)
+		return
+	if not ids.has(target):
+		target = _pick(ids)
+	var f: Fighter = sim.fighters[target]
+	var tp := Vector2(f.pos.x, f.pos.z)
+	if (m == Move.SWIPE or m == Move.HORN) and tp.distance_to(centre) > 0.05:
+		facing = (tp - centre).normalized()
+	_start(sim, m, k, tp, routine_gap() + extra)
 
 
 func boss_step(sim: RoundSim) -> void:
@@ -364,6 +456,7 @@ func boss_step(sim: RoundSim) -> void:
 	shrink_floor(sim)
 	_take_fright(sim)
 	flinch_cool = maxf(0.0, flinch_cool - Rules.DT)
+	flicker = maxf(0.0, flicker - Rules.DT)
 	if act != Act.CHARGE:
 		_keep_on_floor(sim)
 	var done := act_time >= act_len - 0.0001
@@ -372,6 +465,9 @@ func boss_step(sim: RoundSim) -> void:
 			if done:
 				_next_move(sim)
 		Act.TELL:
+			# A lie shows the true pose at least NIAN_LIE_REVEAL before the blow.
+			if lying() and (done or act_len - act_time + pose_time() < Rules.NIAN_LIE_REVEAL + Rules.DT - 0.0001):
+				_reveal(sim)
 			if done:
 				_set_act(Act.POSE, pose_time())
 				sim.events.append({"t": "nian_pose", "pose": pose_name(move, limb), "k": limb, "w": act_len,
@@ -379,7 +475,10 @@ func boss_step(sim: RoundSim) -> void:
 		Act.POSE:
 			if done:
 				_strike(sim)
-		Act.SWIPE, Act.STOMP, Act.RAGE:
+		Act.SWIPE, Act.STOMP:
+			if done:
+				_move_done(sim)
+		Act.RAGE:
 			if done:
 				_rest()
 		Act.CHARGE:
@@ -387,7 +486,7 @@ func boss_step(sim: RoundSim) -> void:
 		Act.DANCE:
 			_dance(sim)
 			if done:
-				_rest()
+				_move_done(sim)
 		Act.STEP:
 			_drag(sim)
 			if done:
@@ -402,10 +501,19 @@ func boss_step(sim: RoundSim) -> void:
 	_update_shadow()
 
 
-## The shadow on the screen: the coming pose and the ticks until it strikes.
+## The shadow on the screen: the coming pose and the ticks until it strikes
+## (during a routine's preview, the pose it is acting out ahead).
 func _update_shadow() -> void:
 	match act:
 		Act.TELL:
+			if preview_n > 0 and act_time < preview_step * float(preview_n) - 0.0001:
+				var poses := routine_poses()
+				var ticks := routine_ticks()
+				if not poses.is_empty():
+					var i := mini(floori(act_time / preview_step + 0.0001), poses.size() - 1)
+					shadow_pose = poses[i]
+					shadow_ticks = ticks[i]
+					return
 			shadow_pose = pose_name(move, limb)
 			shadow_ticks = maxi(1, roundi((act_len - act_time + pose_time()) * Rules.TICK_RATE))
 		Act.POSE:
@@ -459,29 +567,29 @@ func _next_move(sim: RoundSim) -> void:
 			near += 1
 	var roll := _rng.randf()
 	if moves > 1 and ((near >= Rules.NIAN_DANCE_CROWD and roll < Rules.NIAN_DANCE_CROWD_CHANCE) or roll < Rules.NIAN_DANCE_CHANCE):
-		_start(sim, Move.DANCE, -1, tp)
+		_begin(sim, Move.DANCE, -1, tp)
 		return
 	var hind := _nearest_on([HL, HR], tp)
 	if facing.dot(dir) < Rules.NIAN_BEHIND_DOT and hind >= 0:
-		_start(sim, Move.STOMP, hind, tp)
+		_begin(sim, Move.STOMP, hind, tp)
 		return
 	var can_charge := string_on(HEAD) and _lane_run(dir, sim.arena_radius) >= Rules.NIAN_CHARGE_MIN_RUN
 	if can_charge and dist >= Rules.NIAN_CHARGE_MIN_RANGE and _rng.randf() < Rules.NIAN_CHARGE_CHANCE:
 		facing = dir
-		_start(sim, Move.HORN, HEAD, tp)
+		_begin(sim, Move.HORN, HEAD, tp)
 		return
 	var swipe_reach := Rules.NIAN_SWIPE_REACH + Rules.NIAN_LEG_FORWARD
 	if (string_on(FL) or string_on(FR)) and dist <= swipe_reach:
 		facing = dir
-		_start(sim, Move.SWIPE, _nearest_on([FL, FR], tp), tp)
+		_begin(sim, Move.SWIPE, _nearest_on([FL, FR], tp), tp)
 		return
 	if hind >= 0 and dist <= Rules.NIAN_RING_REACH:
-		_start(sim, Move.STOMP, hind, tp)
+		_begin(sim, Move.STOMP, hind, tp)
 	elif can_charge:
 		facing = dir
-		_start(sim, Move.HORN, HEAD, tp)
+		_begin(sim, Move.HORN, HEAD, tp)
 	elif dist <= Rules.NIAN_DANCE_REACH + Rules.NIAN_HALF_WIDTH:
-		_start(sim, Move.DANCE, -1, tp)
+		_begin(sim, Move.DANCE, -1, tp)
 	else:
 		# Nothing that reaches: it drags itself closer, limp limbs trailing.
 		step_dir = dir
@@ -515,12 +623,126 @@ func _lane_run(dir: Vector2, arena_radius := -1.0) -> float:
 	return maxf(0.0, -b + sqrt(maxf(0.0, b * b - c)))
 
 
-## Its shadow strikes the move's pose (the Telegraph).
-func _start(sim: RoundSim, m: int, k: int, at: Vector2) -> void:
+## A move it picked: a lie now and then in its Rage, else now and then the
+## first of a Puppet routine, else a lone move.
+func _begin(sim: RoundSim, m: int, k: int, at: Vector2) -> void:
+	if raging and _rng.randf() < Rules.NIAN_LIE_CHANCE:
+		var fakes := _poses_on(true)
+		for i in range(fakes.size() - 2, -1, -2):
+			if fakes[i] == m and fakes[i + 1] == k:
+				fakes.remove_at(i + 1)
+				fakes.remove_at(i)
+		if not fakes.is_empty():
+			var pick := _rng.randi_range(0, (fakes.size() >> 1) - 1) * 2
+			start_lie(sim, fakes[pick], fakes[pick + 1], m, k, at)
+			return
+	var chance := Rules.NIAN_RAGE_ROUTINE_CHANCE if raging else Rules.NIAN_ROUTINE_CHANCE
+	if m != Move.DANCE and moves > 1 and _rng.randf() < chance:
+		var pool := _poses_on(false)
+		var n := _rng.randi_range(Rules.NIAN_ROUTINE_MIN, Rules.NIAN_ROUTINE_MAX)
+		var plan := PackedInt32Array([m, k])
+		for j in n - 1:
+			var at_i := _rng.randi_range(0, (pool.size() >> 1) - 1) * 2
+			if pool.size() > 2 and pool[at_i] == plan[plan.size() - 2] and pool[at_i + 1] == plan[plan.size() - 1]:
+				at_i = (at_i + 2) % pool.size()  # never the same pose twice running
+			plan.append_array(PackedInt32Array([pool[at_i], pool[at_i + 1]]))
+		start_routine(sim, plan, at)
+		return
+	_start(sim, m, k, at)
+
+
+## The moves its strings can still strike, flat (Move, limb) pairs, in a fixed
+## order: swipes, stomps, the horn, and the dance if `dance`.
+func _poses_on(dance: bool) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for k: int in [FL, FR]:
+		if string_on(k):
+			out.append_array(PackedInt32Array([Move.SWIPE, k]))
+	for k: int in [HL, HR]:
+		if string_on(k):
+			out.append_array(PackedInt32Array([Move.STOMP, k]))
+	if string_on(HEAD):
+		out.append_array(PackedInt32Array([Move.HORN, HEAD]))
+	if dance:
+		out.append_array(PackedInt32Array([Move.DANCE, -1]))
+	return out
+
+
+## Starts a Puppet routine at `at`: plan is flat (Move, limb) pairs, the first
+## told now (after the shadow acts them all out), the rest back to back.
+## Moves on a cut string are left out.
+func start_routine(sim: RoundSim, plan: PackedInt32Array, at: Vector2) -> void:
+	var keep := PackedInt32Array()
+	for i in range(0, plan.size(), 2):
+		if plan[i] != Move.DANCE and plan[i + 1] >= 0 and string_on(plan[i + 1]):
+			keep.append_array(PackedInt32Array([plan[i], plan[i + 1]]))
+	if keep.is_empty():
+		_rest()
+		return
+	_drop_routine()
+	for i in range(2, keep.size(), 2):
+		routine_moves.append(keep[i])
+		routine_limbs.append(keep[i + 1])
+	in_routine = true
+	_start(sim, keep[0], keep[1], at, -1.0, routine_preview())
+	sim.events.append({"t": "nian_routine", "poses": routine_poses(), "w": act_len + pose_time(),
+		"x": centre.x, "z": centre.y})
+
+
+## Starts a lie at `at`: the shadow (and the whole tell) shows `fake_m` with
+## limb `fake_k`, and it will strike `m` with limb `k`.
+func start_lie(sim: RoundSim, fake_m: int, fake_k: int, m: int, k: int, at: Vector2) -> void:
+	_start(sim, fake_m, fake_k, at)
+	true_move = m
+	true_limb = k
+	true_at = at
+
+
+## The lie is up: the shadow switches to the true pose with a green flicker,
+## and the tell (aim, lane) to the true move's.
+func _reveal(sim: RoundSim) -> void:
+	var was := pose_name(move, limb)
+	var m := true_move
+	var k := true_limb
+	true_move = Move.NONE
+	true_limb = -1
+	move = m
+	limb = k
+	_aim(sim, m, k, true_at)
+	flicker = Rules.NIAN_LIE_FLICKER
+	var ev := {"t": "nian_lie", "pose": pose_name(m, k), "was": was, "k": k, "w": act_len - act_time + pose_time(),
+		"x": centre.x, "z": centre.y}
+	if m == Move.HORN:
+		ev["ex"] = lane_end.x
+		ev["ez"] = lane_end.y
+	sim.events.append(ev)
+	_update_shadow()
+
+
+## Its shadow strikes the move's pose (the Telegraph): told for `tell` s (its
+## shadow time if negative), plus `preview` s for each routine pose acted out
+## first.
+func _start(sim: RoundSim, m: int, k: int, at: Vector2, tell := -1.0, preview := 0.0) -> void:
 	_clear_move()
 	move = m
 	limb = k
 	sweeps_done = 0
+	_aim(sim, m, k, at)
+	if preview > 0.0:
+		preview_step = preview
+		preview_n = 1 + routine_moves.size()
+	_set_act(Act.TELL, (tell if tell >= 0.0 else shadow_time()) + preview_step * float(preview_n))
+	var ev := {"t": "nian_shadow", "pose": pose_name(m, k), "k": k, "to": target, "w": act_len + pose_time(),
+		"rage": raging, "x": centre.x, "z": centre.y}
+	if m == Move.HORN:
+		ev["ex"] = lane_end.x
+		ev["ez"] = lane_end.y
+	sim.events.append(ev)
+	_update_shadow()
+
+
+## A move's aim: a swipe's arc toward `at`, a horn charge's lane along its facing.
+func _aim(sim: RoundSim, m: int, k: int, at: Vector2) -> void:
 	if m == Move.SWIPE:
 		var base := limb_point(k)
 		var want := (at - base).normalized() if at.distance_to(base) > 0.1 else facing
@@ -530,14 +752,6 @@ func _start(sim: RoundSim, m: int, k: int, at: Vector2) -> void:
 	if m == Move.HORN:
 		lane_from = centre
 		lane_end = centre + facing * _lane_run(facing, sim.arena_radius)
-	_set_act(Act.TELL, shadow_time())
-	var ev := {"t": "nian_shadow", "pose": pose_name(m, k), "k": k, "to": target, "w": act_len + pose_time(),
-		"rage": raging, "x": centre.x, "z": centre.y}
-	if m == Move.HORN:
-		ev["ex"] = lane_end.x
-		ev["ez"] = lane_end.y
-	sim.events.append(ev)
-	_update_shadow()
 
 
 ## The puppet strikes the pose its shadow showed.
@@ -603,7 +817,7 @@ func _charge(sim: RoundSim) -> void:
 	if step >= left:
 		centre = lane_end
 		_ram(sim)
-		_rest(Rules.NIAN_CHARGE_RECOVER)
+		_move_done(sim, Rules.NIAN_CHARGE_RECOVER)
 		return
 	centre += facing * step
 	_ram(sim)
@@ -780,6 +994,59 @@ func push_out(sim: RoundSim) -> void:
 		f.pos.z = to.y
 
 
+# --- Puppet routine, for the paper screen ------------------------------------------------
+
+## The poses of the routine under way still to strike, in order: the move
+## being told first (as shown, so a lie until it is revealed), then the rest.
+## Empty with no routine under way.
+func routine_poses() -> PackedStringArray:
+	var out := PackedStringArray()
+	if not in_routine:
+		return out
+	if (act == Act.TELL or act == Act.POSE) and move != Move.NONE:
+		out.append(pose_name(move, limb))
+	for i in routine_moves.size():
+		out.append(pose_name(routine_moves[i], routine_limbs[i]))
+	return out
+
+
+## Ticks until each of routine_poses() strikes: exact for the move being
+## told, estimated for the rest (a horn charge's run is guessed from where it
+## stands now).
+func routine_ticks() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if not in_routine:
+		return out
+	var t := act_len - act_time  # seconds until what it is doing now is over
+	if act == Act.TELL or act == Act.POSE:
+		if move != Move.NONE:
+			t += pose_time() if act == Act.TELL else 0.0
+			out.append(maxi(1, roundi(t * Rules.TICK_RATE)))
+			t += _move_time(move, centre.distance_to(lane_end))
+	elif act == Act.CHARGE:
+		t = (lane_end - centre).dot(facing) / Rules.NIAN_CHARGE_SPEED + Rules.NIAN_CHARGE_RECOVER
+	for i in routine_moves.size():
+		t += routine_gap() + pose_time()
+		out.append(maxi(1, roundi(t * Rules.TICK_RATE)))
+		t += _move_time(routine_moves[i], _lane_run(facing))
+	return out
+
+
+## How long move m takes from its blow until it could tell the next (a horn
+## charge running `run` m).
+static func _move_time(m: int, run: float) -> float:
+	match m:
+		Move.SWIPE:
+			return Rules.NIAN_SWIPE_TIME
+		Move.STOMP:
+			return Rules.NIAN_STOMP_TIME
+		Move.HORN:
+			return run / Rules.NIAN_CHARGE_SPEED + Rules.NIAN_CHARGE_RECOVER
+		Move.DANCE:
+			return Rules.NIAN_DANCE_TIME
+	return 0.0
+
+
 # --- Snapshot ---------------------------------------------------------------------------
 
 ## Boss.to_snapshot() (its centre as the spot) plus [9 act length, 10 Move,
@@ -787,7 +1054,9 @@ func push_out(sim: RoundSim) -> void:
 ## 14 shadow pose, 15 shadow ticks, 16 swipe aim x, 17 z, 18 lane from x,
 ## 19 z, 20 lane end x, 21 z, 22 rings (flat x, z, radius), 23 lash (from x,
 ## z, to x, z, seconds of mark left, seconds shown left), 24 limbs (flat x, z
-## per string index), 25 the eye's line (-1: none yet), 26 flinch cooldown].
+## per string index), 25 the eye's line (-1: none yet), 26 flinch cooldown,
+## 27 the Puppet routine's poses still to strike (routine_poses()), 28 ticks
+## until each (routine_ticks()), 29 seconds left of a lie's green flicker].
 func to_snapshot() -> Array:
 	var hp := PackedFloat32Array()
 	var limbs := PackedFloat32Array()
@@ -802,4 +1071,4 @@ func to_snapshot() -> Array:
 		act_len, move, limb, raging, hp, shadow_pose, shadow_ticks, swipe_aim.x, swipe_aim.y,
 		lane_from.x, lane_from.y, lane_end.x, lane_end.y, rf,
 		PackedFloat32Array([lash_from.x, lash_from.y, lash_to.x, lash_to.y, lash_warn, lash_show]),
-		limbs, eye_line if eye_open else -1, flinch_cool]
+		limbs, eye_line if eye_open else -1, flinch_cool, routine_poses(), routine_ticks(), flicker]
