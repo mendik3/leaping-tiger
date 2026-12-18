@@ -8,7 +8,7 @@ The friend group and strangers on itch.io equally. 1.0 has to work for a strange
 
 ## Decisions
 
-- **The Brawl is the hook.** Most of the polish goes into the classic mode: balance, bots, feel and readability. No new Brawl content for 1.0: no new Arenas, Twists or match options.
+- **The Brawl is the hook.** Most of the polish goes into the classic mode: balance, bots, feel and readability. No new Arenas or match options for 1.0. New Twists are welcome (decided 2026-12-18): the Earthquake is being swapped for the Firecracker String, and ADR 0005 now lets a Twist change movement, so wind or slippery rain are possible too.
 - **Every mode is on the Play menu:** Brawl, Gongball, Golf-Fu and Boss Rush. Each must be finished to the same standard, with no loose ends. That means Nian and the LAO-9000 finale in Boss Rush, and the open Golf-Fu terrain items in `handoff.md`.
 - **The roster stays 12 Fighters plus Princess Sparkle (secret).** Fix the weak ones rather than add new ones.
 - **Nothing is saved between play sessions** apart from settings: no unlocks, records or cosmetics. It's a party game; you pick it up and play. Princess Sparkle stays a per-session cheat-code unlock.
