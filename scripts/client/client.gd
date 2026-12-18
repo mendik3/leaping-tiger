@@ -254,7 +254,7 @@ var _own_beam_frame := -10  ## last frame the local player's Horn Beam set the b
 var _arena_select: ArenaPicker
 var _start_button: Button
 var _leave_button: Button
-var _help: RichTextLabel  ## the controls along the foot of the HUD
+var _help: RichTextLabel  ## the controls along the foot of the HUD (Training, the tutorial and the match menu only)
 var _prompt_revision: int = -1  ## InputPrompts.revision the HUD's button names were last written for
 var _stale_held: Dictionary = {}  ## action -> true: held since a menu was open, ignored until let go
 var _start_pulse: Tween
@@ -5121,6 +5121,9 @@ func _rebuild_hud_rows() -> void:
 func _update_hud() -> void:
 	if _prompt_revision != InputPrompts.revision:
 		_refresh_prompts()
+	# The controls only where they teach (Training, the tutorial in it) or are
+	# looked up (the match menu); a real fight keeps the foot of the screen clear.
+	_help.visible = _training_on() or _pause.visible
 	var ft := float(latest["ft"])
 	var ringouts: Dictionary = latest.get("ringouts", {})
 	var stock_counts: Dictionary = latest.get("stocks", {})

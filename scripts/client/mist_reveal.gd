@@ -22,7 +22,8 @@ extends Node3D
 ## built when a run-in starts and freed when it ends.
 ##
 ## Parts:
-## - the forest, BambooRunIn: three MultiMeshes (stalks, leaf sprays, leaves);
+## - the forest, BambooRunIn: four MultiMeshes (stalks, leaf sprays, leaves,
+##   shafts of light), lit so it has depth;
 ## - the veil, a screen-filling canvas shader: mist streaming outward as the
 ##   camera runs, light shafts, and the hole that opens to the corners;
 ## - the puffs, billboarded mist clouds over the Arena (one MultiMesh), a bank
@@ -91,7 +92,8 @@ func setup(camera: Camera3D, backdrop: Backdrop = null) -> void:
 	_veil_mat.shader = _shader(VEIL_SHADER)
 	_veil.material = _veil_mat
 	_layer.add_child(_veil)
-	_shaders = {"stalk": _shader(BambooRunIn.STALK_SHADER), "leaf": _shader(BambooRunIn.LEAF_SHADER)}
+	_shaders = {"stalk": _shader(BambooRunIn.STALK_SHADER), "leaf": _shader(BambooRunIn.LEAF_SHADER),
+		"shaft": _shader(BambooRunIn.SHAFT_SHADER)}
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2207
@@ -269,19 +271,22 @@ func _apply() -> void:
 		add_child(_forest)
 		_forest.build(_backdrop, float(_p["z0"]) + 6.0, _backdrop.leaf_spray_mesh(), _shaders)
 		_tint()
+	var shafts := smoothstep(0.05, 0.4, _t) * (1.0 - smoothstep(gust_t, gust_t + 0.35, _t))
 	if _forest != null:
-		_forest.update(_camera.global_position, g, 1.0 - smoothstep(float(_p["settle"]) - 0.45, float(_p["settle"]), _t), _t)
+		_forest.update(_camera.global_position, g, 1.0 - smoothstep(float(_p["settle"]) - 0.45, float(_p["settle"]), _t), _t,
+			0.35 + 0.65 * shafts)
 	var vp := _veil.get_viewport_rect().size
 	_veil_mat.set_shader_parameter("aspect", vp.x / maxf(vp.y, 1.0))
 	_veil_mat.set_shader_parameter("t", _t)
 	_veil_mat.set_shader_parameter("white", 1.0 - smoothstep(0.0, float(_p["white"]), _t))
-	_veil_mat.set_shader_parameter("haze", 0.42 + 0.3 * smoothstep(gust_t - 0.45, gust_t, _t))
+	# Light while running (the forest fades into its own mist with depth), thickening for the gust.
+	_veil_mat.set_shader_parameter("haze", 0.24 + 0.48 * smoothstep(gust_t - 0.45, gust_t, _t))
 	# The mist streams outward as the camera runs, then pours off with the gust.
 	var run_z := float(_p["z0"]) - _camera.global_position.z
 	_veil_mat.set_shader_parameter("flow", run_z * 0.07 + (2.2 * g + 1.5 * g * g if g > 0.0 else 0.0))
 	var pour := clampf(g / float(_p["pour"]), 0.0, 1.0)
 	_veil_mat.set_shader_parameter("open", 0.05 + 2.1 * (1.0 - pow(1.0 - pour, 2.2)) if g > 0.0 else -1.0)
-	_veil_mat.set_shader_parameter("shafts", 0.95 * smoothstep(0.05, 0.4, _t) * (1.0 - smoothstep(gust_t, gust_t + 0.35, _t)))
+	_veil_mat.set_shader_parameter("shafts", 0.45 * shafts)  # the forest's own shafts do most of it
 	_veil_mat.set_shader_parameter("flash", exp(-g * 12.0) * 0.3 if g > 0.0 else 0.0)
 	_veil_mat.set_shader_parameter("fade", fade)
 	_place_puffs(g, 0.35 * _t)
