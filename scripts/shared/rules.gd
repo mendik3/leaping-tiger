@@ -2665,14 +2665,14 @@ const NIAN_EYE_LINES: Array[String] = [
 ## (NIAN_STRINGS). Each moment's lines take turns, so none repeats back to
 ## back. After a line it keeps quiet NIAN_LAO_GAP s, except for the moments
 ## in NIAN_LAO_URGENT, which only wait NIAN_LAO_URGENT_GAP s; the fight's line waits NIAN_LAO_START_DELAY s after
-## "Hajime!"; a Ring-out is the Nian's ("knockoff") if the Nian hit that
-## fighter within NIAN_LAO_KNOCK_WINDOW s. A line plays the voice clip
+## "Hajime!"; a Ring-out is the Nian's ("knockoff", and the Nian bows) if
+## the Nian hit that fighter within NIAN_KNOCKOFF_WINDOW s (NianKnockoffs). A line plays the voice clip
 ## "nian_lao_<moment>_<n>" (n from 1) if there is one. Lines at most
 ## NIAN_LAO_MAX_CHARS long, so they fit the strip.
 const NIAN_LAO_GAP := 6.0
 const NIAN_LAO_URGENT_GAP := 2.5
 const NIAN_LAO_START_DELAY := 1.6
-const NIAN_LAO_KNOCK_WINDOW := 3.0
+const NIAN_KNOCKOFF_WINDOW := 3.0
 const NIAN_LAO_MAX_CHARS := 52
 const NIAN_LAO_URGENT: Array[String] = ["start", "rage"]
 const NIAN_LAO_LINES := {

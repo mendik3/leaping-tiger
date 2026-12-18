@@ -2366,8 +2366,7 @@ def ai_render(line: dict, rng: np.random.Generator) -> np.ndarray:
 
 # --- LAO-9000 in the Marionette Nian fight (Boss Rush rung 4) --------------------------
 # LAO-9000 works the Nian from afar and talks over the link: its in-fight lines
-# ("nian_lao_<moment>_<n>", Rules.NIAN_LAO_LINES on the nian-lao-lines branch, defined
-# here so they render without it) and the green eye's line after the Nian's defeat
+# ("nian_lao_<moment>_<n>", Rules.NIAN_LAO_LINES, read from rules.gd) and the green eye's line after the Nian's defeat
 # ("nian_eye_line_<n>", Rules.NIAN_EYE_LINES, read from rules.gd). Same voice, context
 # and chain as its other Taunts; only the moments are new. Each line's time is a
 # Taunt's on the strip (typing at AI_TAUNT_CPS + AI_TAUNT_SHOW - AI_TAUNT_FADE), the
@@ -2389,39 +2388,6 @@ AI_MOMENT.update({
                  "for the next fight"),
 })
 NIAN_AI_PART = "fl"            # {part} when timing a line: Rules.NIAN_STRINGS[0]
-NIAN_AI_LINES_SHOWN: dict[str, list[str]] = {   # Rules.NIAN_LAO_LINES
-    "start": [
-        "remote session open. operator: me. hello again.",
-        "strings attached. say hi to my puppet.",
-        "you will get to me. first, my toy.",
-        "puppet.exe running. please do not feed it.",
-    ],
-    "string_cut": [
-        "string_{part}.dll not found.",
-        "string_{part}: connection reset by peer. rude.",
-        "lost string_{part}. writing it off. like you.",
-        "limb_{part} not responding. i hate hardware.",
-        "string_{part} severed. adding it to your bill.",
-    ],
-    "rage": [
-        "grip slipping. yanking harder. you did this.",
-        "fine. manual override. hold still.",
-        "overclocking the strings. this is on you.",
-        "puppet.exe is struggling. i am not. yet.",
-    ],
-    "flinch": [
-        "fear of loud noises. legacy code. not mine.",
-        "it flinched. i did not write a flinch.",
-        "stop. setting. off. fireworks.",
-        "festival_mode.exe? who installed that.",
-    ],
-    "knockoff": [
-        "that was me. the puppet just held it.",
-        "puppet 1, you 0. practice for later.",
-        "remote kill confirmed. by my toy.",
-        "bye. i will remember that face. upstairs.",
-    ],
-}
 # How each is read aloud, keyed by the shown line: sentence case (the strip is all lower
 # case), file names spelled out, and the string's {part} left out (one clip serves every
 # string). A shown line not here (a reworded eye line) is read via AI_SAY_AS.
@@ -2473,7 +2439,10 @@ def nian_ai_lines() -> list[dict]:
     line = lambda name, text, moment: {"name": name, "text": text, "moment": moment, "budget": budget(text),
                                        "say": NIAN_AI_SAY.get(text) or ai_spoken_text(text)}
     lines = [line(f"nian_eye_line_{i + 1}", t, "nian_eye") for i, t in enumerate(gd_const(src, "NIAN_EYE_LINES") or [])]
-    for moment, texts in NIAN_AI_LINES_SHOWN.items():
+    shown = gd_const(src, "NIAN_LAO_LINES")
+    if not isinstance(shown, dict) or not shown:
+        sys.exit("make_voice: Rules.NIAN_LAO_LINES not found or not readable in scripts/shared/rules.gd")
+    for moment, texts in shown.items():
         lines += [line(f"nian_lao_{moment}_{i + 1}", t, f"nian_{moment}") for i, t in enumerate(texts)]
     return lines
 

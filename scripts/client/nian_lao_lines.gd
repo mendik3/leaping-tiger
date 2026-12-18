@@ -19,7 +19,6 @@ var sfx: Sfx = null
 var _said := {}  ## moment -> how many of its lines were picked (kept across fights)
 var _last_at := -1000.0  ## LookTime of the last line
 var _start_at := -1.0  ## LookTime the fight's line is due (-1: none)
-var _hit_at := {}  ## fighter id -> LookTime the Nian last hit it
 var _quiet := false  ## the Nian has collapsed: the green eye has the last word
 var _held := ""  ## an urgent moment waiting for the line before it to be read
 var _held_fill := {}
@@ -30,7 +29,7 @@ var _held_at := -1.0
 ## lines is kept, so the next fight starts on fresh ones.
 func reset() -> void:
 	_start_at = -1.0
-	_hit_at.clear()
+	NianKnockoffs.reset()
 	_quiet = false
 	_last_at = -1000.0
 	_held = ""
@@ -55,11 +54,9 @@ func on_event(ev: Dictionary, data: Dictionary) -> void:
 		"nian_flinch":
 			say("flinch", now)
 		"nian_hit":
-			_hit_at[int(ev.get("id", -1))] = now
+			NianKnockoffs.note(ev)
 		"ringout":
-			var id := int(ev.get("id", -1))
-			if _hit_at.has(id) and now - float(_hit_at[id]) <= Rules.NIAN_LAO_KNOCK_WINDOW:
-				_hit_at.erase(id)
+			if NianKnockoffs.by_nian(int(ev.get("id", -1))):
 				say("knockoff", now)
 		"nian_collapse", "nian_eye", "boss_defeated", "win":
 			_quiet = true

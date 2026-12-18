@@ -485,6 +485,33 @@ func test_lies_only_in_rage() -> void:
 	t.done()
 
 
+func test_no_lie_ever_reveals_a_dance() -> void:
+	print("nian lie: a lie never turns into the dance (its reach can't be walked out of in the reveal)")
+	var s := nian_sim([Vector3(0, 0, 9)])
+	var n := nian(s)
+	n.target = 1
+	n.moves = 5
+	n.raging = true
+	var lies := 0
+	var honest_dances := 0
+	var dance_hidden := false
+	for k in 400:
+		var m := NianBoss.Move.DANCE if k % 2 == 0 else NianBoss.Move.STOMP
+		n._begin(s, m, -1 if m == NianBoss.Move.DANCE else NianBoss.HL, Vector2(0, 9))
+		if n.lying():
+			lies += 1
+			dance_hidden = dance_hidden or n.true_move == NianBoss.Move.DANCE
+		elif m == NianBoss.Move.DANCE and n.move == NianBoss.Move.DANCE:
+			honest_dances += 1
+		n._rest()
+	n.start_lie(s, NianBoss.Move.SWIPE, NianBoss.FL, NianBoss.Move.DANCE, -1, Vector2(0, 9))
+	t.check(not dance_hidden and lies > 0, "of %d lies, none hid a dance" % lies)
+	t.check(honest_dances == 200, "every dance it picked was told honestly (%d of 200)" % honest_dances)
+	t.check(not n.lying() and n.move == NianBoss.Move.DANCE and n.shadow_pose == "dance",
+		"asked to lie about a dance, it tells the dance instead")
+	t.done()
+
+
 func test_a_lie_shows_the_true_pose_before_the_strike() -> void:
 	print("nian lie: the shadow switches to the true pose with a green flicker, NIAN_LIE_REVEAL before the blow")
 	var s := nian_sim([Vector3(1.5, 0, -11.0)])
@@ -552,10 +579,11 @@ func test_routines_and_lies_survive_save_and_restore() -> void:
 
 func test_bots_win_and_lose() -> void:
 	print("nian bots: a full bot team can beat it, and a lone bot loses")
-	# A full team wins about 3 fights in 5 (tools/boss_bench.gd), so it gets
-	# up to three seeded fights to show it can.
+	# A full team wins about 2 fights in 5 since Puppet routines, the Lying
+	# shadow and the Sweeping curtain (tools/boss_bench.gd), so it gets up to
+	# six seeded fights to show it can.
 	var four := ""
-	for tries in 3:
+	for tries in 6:
 		four = _bot_fight(4, tries)
 		if four == "won":
 			break

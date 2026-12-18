@@ -1974,7 +1974,7 @@ func on_event(ev: Dictionary) -> void:
 			_cue("nian_dance", "swing_charge", -4.0, 1.6)
 		"nian_hit":
 			_play("hit_full", 0.0, 0.8)
-			_hit_by_nian[int(ev.get("id", -1))] = _time
+			NianKnockoffs.note(ev)
 			_shake = maxf(_shake, 0.22)
 		"nian_string_hit":
 			_play("hit_2", -6.0, 1.5)
@@ -2186,9 +2186,8 @@ const FRAY_STRANDS := 7
 ## Cowering: a lit bundle this near its middle (m, where it will be FEAR_LEAD s on).
 const COWER_NEAR := 7.5
 const FEAR_LEAD := 0.25
-## Bowing: after a Ring-out of a fighter it hit within BOW_WINDOW s, as soon as it
+## Bowing: after a Ring-out that is its doing (NianKnockoffs), as soon as it
 ## is idle (waiting at most BOW_WAIT s); the bow lasts BOW_LEN s.
-const BOW_WINDOW := 6.0
 const BOW_WAIT := 4.0
 const BOW_LEN := 1.5
 ## The bow's beats, jerked into one after another (time s; body: pitch, yaw, roll
@@ -2223,7 +2222,6 @@ var _fear_side := 1.0                 ## the scare is on its right (+1) or left 
 var _scare_t := 0.0                   ## a bundle just lit near it: scared this long at least
 var _scare_at := Vector2.ZERO
 var _centre_seen := Vector2.ZERO
-var _hit_by_nian := {}                ## fighter id: _time it last hit them
 var _fc_track := {}                   ## bundle id: [last x, z seen, _time then, velocity (Vector2)] (the snapshots carry no velocity)
 var _bow_pending := -1.0
 var _bow_t := -1.0
@@ -2558,9 +2556,8 @@ func _firecracker_lit(at: Vector2) -> void:
 
 ## A fighter it hit lately was knocked off: it will bow.
 func _maybe_bow(id: int) -> void:
-	if _hit_by_nian.has(id) and _time - float(_hit_by_nian[id]) < BOW_WINDOW:
+	if NianKnockoffs.by_nian(id):
 		_bow_pending = _time
-		_hit_by_nian.erase(id)
 
 
 ## The nearest lit bundle where it will be in FEAR_LEAD s (x, z) and its distance
