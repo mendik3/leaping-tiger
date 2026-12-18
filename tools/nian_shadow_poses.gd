@@ -24,6 +24,8 @@ const ROWS := [
 	["flinch", "", NianBoss.Act.FLINCH, -1, -1, 0, []],
 	["rage", "", NianBoss.Act.RAGE, -1, -1, 0, []],
 	["collapse", "", NianBoss.Act.DEFEATED, -1, -1, 0, []],
+	["routine: 3 poses", "stomp_hl", NianBoss.Act.TELL, NianBoss.Move.STOMP, NianBoss.HL, 40, [], "routine"],
+	["lie found out", "swipe_fr", NianBoss.Act.TELL, NianBoss.Move.SWIPE, NianBoss.FR, 40, [], "lie"],
 ]
 const GRABS := [2, 6, 20, 36]
 
@@ -110,6 +112,13 @@ func _snap(row: Array, f: int) -> Array:
 	for k: int in row[6]:
 		hp[k] = 0.0
 	s[13] = hp
+	var extra := String(row[7]) if row.size() > 7 else ""
+	if s.size() > 29:
+		if extra == "routine":
+			s[27] = PackedStringArray(["stomp_hl", "swipe_fr", "horn"])
+			s[28] = PackedInt32Array([ticks, ticks + 30, ticks + 60])
+		if extra == "lie":
+			s[29] = Rules.NIAN_LIE_FLICKER * clampf(1.0 - float(f) / 30.0, 0.0, 1.0)
 	return s
 
 
@@ -120,7 +129,7 @@ func _tick() -> void:
 	if _row >= ROWS.size():
 		_sheet.save_png(_out)
 		# Also in two halves (told poses; the rest), easier to look at.
-		var half := 6 * CELL.y
+		var half := 6 * CELL.y  # told poses; then the rest (cuts, flinch, Rage, collapse, routine, lie)
 		_sheet.get_region(Rect2i(0, 0, _sheet.get_width(), half)).save_png(_out.get_basename() + "_told.png")
 		_sheet.get_region(Rect2i(0, half, _sheet.get_width(), _sheet.get_height() - half)).save_png(
 			_out.get_basename() + "_rest.png")
