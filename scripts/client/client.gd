@@ -775,6 +775,8 @@ func _on_snapshot(data: Dictionary) -> void:
 				_boss_shot_tags["octopus_lesson"] = int(_boss_shot_tags.get("octopus_lesson", 0)) + 1
 			if String(ev["t"]) == "octopus_ink":
 				_queue_boss_shot("octopus_ink_pool")
+			if String(ev["t"]) == "boss_floor" and _arena_id == "puppet_stage":
+				_queue_boss_shot("puppet_rim_crack")  # the Puppet Stage's boards cracking away
 			if String(ev["t"]) == "ai_telegraph" and int(ev.get("p", 0)) in [AiBoss.Pattern.UNDO, AiBoss.Pattern.ADS]:
 				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 			if String(ev["t"]) in ["ai_sweep", "ai_fire"] and int(ev.get("p", 0)) in [AiBoss.Pattern.WALL, AiBoss.Pattern.LOCK,
@@ -2572,7 +2574,8 @@ func _queue_boss_shot(kind: String) -> void:
 		"dragon_pearl_sunk": [0.3, 3], "dragon_wave": [0.7, 3], "dragon_lock": [0.6, 2], "dragon_dash_windup": [0.55, 3], "dragon_dash": [0.3, 3],
 		"nian_shadow": [0.3, 4], "nian_pose": [0.1, 3], "nian_flinch": [0.5, 2], "nian_string_cut": [0.4, 3],
 		"nian_rage": [0.6, 1], "nian_lash_warn": [0.6, 2], "nian_collapse": [0.8, 1], "nian_eye": [1.5, 1],
-		"firecracker_hit": [0.25, 2]}
+		"firecracker_hit": [0.25, 2], "curtain_warn": [0.9, 2], "curtain_sweep": [0.4, 2], "boss_floor": [1.0, 2],
+		"puppet_rim_crack": [2.7, 2]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))

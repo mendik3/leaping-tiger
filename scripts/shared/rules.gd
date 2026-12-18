@@ -1254,7 +1254,7 @@ const PUPPET_CURTAIN_RIM_INSET := 1.5
 ## PUPPET_CURTAIN_FIRST s into the fight, then every PUPPET_CURTAIN_EVERY.x..y
 ## s), often in it (PUPPET_CURTAIN_RAGE_FIRST s after the Rage starts, then
 ## every PUPPET_CURTAIN_RAGE_EVERY.x..y s).
-const PUPPET_CURTAIN_FIRST := 45.0
+const PUPPET_CURTAIN_FIRST := 60.0
 const PUPPET_CURTAIN_EVERY := Vector2(40.0, 60.0)
 const PUPPET_CURTAIN_RAGE_FIRST := 3.0
 const PUPPET_CURTAIN_RAGE_EVERY := Vector2(8.0, 12.0)
