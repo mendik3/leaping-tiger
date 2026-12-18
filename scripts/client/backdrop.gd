@@ -63,7 +63,9 @@ const SEED := 20261204
 ## leaves; glow underlights the mist (black for none). depths: false hides
 ## the valley (an arena that sits on its own water), keeping sky and leaves.
 ## fog_begin, fog_end and fog_density (optional) change the distance fog for
-## an arena that draws its own haze.
+## an arena that draws its own haze. ambient and ambient_energy (optional) set
+## the world's ambient light, sun and sun_energy (optional) the sun's (the
+## client reads those two after apply()), for an arena at night.
 const DEFAULT_PALETTE := {
 	"sky_top": Color("3f7f7a"),
 	"sky_horizon": Color("f2c48a"),
@@ -92,6 +94,12 @@ const DEFAULT_PALETTE := {
 const FOG_BEGIN := 32.0
 const FOG_END := 210.0
 const FOG_DENSITY := 0.85
+## The ambient light and sun every arena starts from (palette ambient,
+## ambient_energy, sun, sun_energy): a soft, warm dawn.
+const AMBIENT := Color(0.65, 0.7, 0.8)
+const AMBIENT_ENERGY := 0.7
+const SUN := Color("fff0d8")
+const SUN_ENERGY := 1.0
 
 ## Value noise and fbm shared by the shaders below.
 ## The horizon ring of painted ridges: radius and height range.
@@ -1094,6 +1102,8 @@ func _apply_palette() -> void:
 	_env.fog_depth_begin = float(palette.get("fog_begin", FOG_BEGIN))
 	_env.fog_depth_end = float(palette.get("fog_end", FOG_END))
 	_env.fog_density = float(palette.get("fog_density", FOG_DENSITY))
+	_env.ambient_light_color = palette.get("ambient", AMBIENT) as Color
+	_env.ambient_light_energy = float(palette.get("ambient_energy", AMBIENT_ENERGY))
 	_floor_mat.set_shader_parameter("light_col", colour("floor"))
 	_floor_mat.set_shader_parameter("shade_col", colour("floor_shade"))
 	_floor_mat.set_shader_parameter("energy", float(palette.get("floor_energy", 1.0)))

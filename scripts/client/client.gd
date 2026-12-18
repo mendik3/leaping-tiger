@@ -4628,6 +4628,9 @@ func _set_arena(id: String) -> void:
 		_fishing_line.ball_target = _arena_view.get_node_or_null("GongBall") as Node3D
 		_fishing_line.course_ball_targets = _arena_view.get("ball_targets") if _hazard is GolfFu else {}
 	_backdrop.apply(_arena_view)
+	if _sun != null:  # an arena at night dims and warms it (its backdrop palette)
+		_sun.light_color = _backdrop.palette.get("sun", Backdrop.SUN) as Color
+		_sun.light_energy = float(_backdrop.palette.get("sun_energy", Backdrop.SUN_ENERGY))
 
 
 func _clear_views() -> void:

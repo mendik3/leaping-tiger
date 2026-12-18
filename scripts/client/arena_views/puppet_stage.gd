@@ -653,54 +653,417 @@ func _glow(c: Color, energy: float) -> StandardMaterial3D:
 	return m
 
 
-## Backdrop: the night sky, deep indigo over a violet horizon; the stage
-## floats in it, so the valley is hidden.
+# --- The backdrop -------------------------------------------------------------
+# The match camera looks steeply down, so what shows round the stage is what
+# lies below and beside it: the theatre's red curtains and pillars falling away
+# into a sea of night cloud, lit warm from beneath by a town keeping New Year
+# far below (seen through the gaps), with giant lanterns hung from the sky on
+# thin green cables, as if LAO-9000 works the whole theatre. The low victory
+# camera also sees the moon and the stars. All of it is painted by shaders
+# on a few big planes and cards (no image files), unshaded, and darker and
+# softer than the stage, so the boards, the fighters, the Nian and the paper
+# screen stay the brightest and sharpest things in view.
+
+## The town far below: its height, and how far it reaches.
+const TOWN_Y := -120.0
+const TOWN_SIZE := 760.0
+## Cloud sheets: [height, coverage, alpha, drift x, drift z, noise scale].
+const CLOUDS: Array[Array] = [
+	[-78.0, 0.40, 0.92, 0.35, 0.12, 0.012],
+	[-52.0, 0.47, 0.85, -0.55, 0.2, 0.018],
+	[-30.0, 0.58, 0.6, 0.8, -0.25, 0.026],
+]
+## Giant lanterns hung from the sky on green cables, round the sides and the
+## back (x, y, z of the lantern's hook; never over the stage).
+const HUNG_LANTERNS: Array[Vector3] = [Vector3(-40.0, -30.0, -2.0), Vector3(43.0, -34.0, 4.0),
+	Vector3(-34.0, -42.0, 28.0), Vector3(36.0, -40.0, 30.0), Vector3(-52.0, -46.0, -24.0),
+	Vector3(55.0, -48.0, -18.0)]
+## Loose cables trailing down out of the sky into the clouds (x, z).
+const LOOSE_CABLES: Array[Vector2] = [Vector2(-46.0, 12.0), Vector2(49.0, -6.0), Vector2(-28.0, 40.0)]
+## Strings of little lanterns slung between the hung lanterns' cables (from, to).
+const LANTERN_STRINGS: Array[Array] = [
+	[Vector3(-40.0, -24.0, -2.0), Vector3(-34.0, -36.0, 28.0)],
+	[Vector3(43.0, -27.0, 4.0), Vector3(36.0, -34.0, 30.0)],
+	[Vector3(-52.0, -38.0, -24.0), Vector3(-40.0, -24.0, -2.0)],
+	[Vector3(55.0, -40.0, -18.0), Vector3(43.0, -27.0, 4.0)],
+]
+## Where the cables hang from: high above, out of the match camera's sight.
+const CABLE_TOP := 90.0
+## The proscenium curtains: how far out each reaches (x), from its inner
+## edge (x), and how far back they hang (z).
+const CURTAIN_OUTER := 46.0
+const CURTAIN_INNER := 15.0
+const CURTAIN_Z := -34.0
+
+const TOWN_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
+uniform vec4 roof_col : source_color;
+uniform vec4 ridge_col : source_color;
+uniform vec4 street_col : source_color;
+uniform vec4 lamp_col : source_color;
+uniform vec4 gold_col : source_color;
+uniform vec4 water_col : source_color;
+uniform vec4 haze_col : source_color;
+varying vec3 wpos;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = wpos.xz;
+	// Lanes wander, as in an old town, and quarters differ: busy lantern-lit
+	// ones and dark, sleeping ones.
+	vec2 w = p + (vec2(fbm(p * 0.015), fbm(p * 0.015 + 4.7)) - 0.5) * 40.0;
+	float district = smoothstep(0.42, 0.72, fbm(p * 0.009 + vec2(3.1, 7.7)));
+	vec2 block = vec2(15.0, 11.0);
+	vec2 cell = floor(w / block);
+	vec2 f = w - cell * block;
+	vec2 e = min(f, block - f);
+	float street_d = min(e.x, e.y);
+	float street = 1.0 - smoothstep(0.4, 1.1, street_d);
+	// Dark tiled roofs, each block's a little different, a pale ridge or two.
+	float hh = hash(cell * 7.13);
+	vec2 hf = fract(f / (block * 0.5));
+	float across = mix(hf.x, hf.y, step(0.5, hh));
+	float ridge = 1.0 - smoothstep(0.03, 0.09, abs(across - 0.5));
+	vec3 col = roof_col.rgb * (0.7 + 0.6 * hh);
+	col = mix(col, ridge_col.rgb, ridge * 0.35);
+	// A warm glow along the lanes, and lanterns strung down them.
+	col += street_col.rgb * street * (0.04 + 0.3 * district);
+	float run = e.x < e.y ? w.y : w.x;
+	float slot = floor(run / 3.0);
+	float dot_d = length(vec2((fract(run / 3.0) - 0.5) * 3.0, street_d));
+	float flick = 0.75 + 0.25 * sin(TIME * (0.8 + 1.5 * hash(vec2(slot, cell.x + cell.y))) + slot);
+	float on = step(0.35, hash(vec2(slot, cell.y * 3.1 + cell.x)));
+	float lamp = ((1.0 - smoothstep(0.2, 0.45, dot_d)) * 0.8 + exp(-dot_d * 1.1) * 0.25) * flick * on * district;
+	col += mix(lamp_col.rgb, gold_col.rgb, step(0.65, hash(vec2(slot, 3.3)))) * lamp;
+	// Squares and temple courts lit up for the festival, glowing softly.
+	float plaza = step(0.86, hash(cell + 0.37)) * exp(-length(f - block * 0.5) * 0.35) * district;
+	col += street_col.rgb * plaza * 1.4;
+	// A river winding through, floating lanterns drifting down it.
+	float bank = p.x - (30.0 * sin(p.y * 0.012 + 1.3) + 10.0 * sin(p.y * 0.04) - 20.0);
+	float river = 1.0 - smoothstep(7.0, 9.0, abs(bank));
+	vec2 lp = vec2(bank, p.y - TIME * 0.8);
+	vec2 lc = floor(lp / vec2(3.2, 3.6));
+	vec2 lf = (fract(lp / vec2(3.2, 3.6)) - 0.5) * vec2(3.2, 3.6) + (vec2(hash(lc), hash(lc + 5.1)) - 0.5) * 1.4;
+	float floating = (1.0 - smoothstep(0.25, 0.5, length(lf))) * step(0.6, hash(lc + 9.9));
+	col = mix(col, water_col.rgb + gold_col.rgb * floating * 0.8, river);
+	float dist = length(CAMERA_POSITION_WORLD - wpos);
+	col = mix(col, haze_col.rgb, 0.3 + 0.65 * smoothstep(130.0, 400.0, dist));
+	ALBEDO = col;
+}
+""" % Backdrop.NOISE_LIB
+
+## A sheet of night cloud, seen from above: moonlit where it heaps up toward
+## the moon, dark in its body, and warm at its thin edges where the town's
+## light comes up through it; fading into the haze far off.
+const CLOUD_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 top_col : source_color;
+uniform vec4 shade_col : source_color;
+uniform vec4 under_col : source_color;
+uniform vec4 haze_col : source_color;
+uniform float coverage = 0.5;
+uniform float alpha_max = 0.85;
+uniform float scale = 0.02;
+uniform vec2 drift = vec2(0.3, 0.1);
+uniform vec2 moon_dir = vec2(-0.55, -0.83);
+varying vec3 wpos;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = (wpos.xz + drift * TIME) * scale;
+	float n = fbm(p);
+	float body = smoothstep(coverage - 0.1, coverage + 0.16, n);
+	float thick = smoothstep(coverage, coverage + 0.3, n);
+	float lit = clamp((n - fbm(p - moon_dir * 0.06)) * 7.0 + 0.45, 0.0, 1.0);
+	vec3 col = mix(under_col.rgb, shade_col.rgb, smoothstep(0.0, 0.55, thick));
+	col = mix(col, top_col.rgb, lit * thick * 0.85);
+	col *= 0.88 + 0.12 * noise(p * vec2(11.0, 2.5));
+	float dist = length(CAMERA_POSITION_WORLD - wpos);
+	col = mix(col, haze_col.rgb, smoothstep(100.0, 320.0, dist) * 0.85);
+	ALBEDO = col;
+	ALPHA = body * alpha_max * (1.0 - smoothstep(280.0, 370.0, length(wpos.xz)));
+}
+""" % Backdrop.NOISE_LIB
+
+## A theatre curtain of dark red velvet tied back to its pillar: full width at
+## the top, gathered at the tie, flaring below it and falling away into the
+## clouds; deep folds, gold trim on its inner edge, warm light from below.
+## UV x runs from the pillar (0) to the inner edge (1), unless flip is on.
+const CURTAIN_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_prepass_alpha;
+uniform vec4 velvet : source_color;
+uniform vec4 fold_col : source_color;
+uniform vec4 trim : source_color;
+uniform vec4 glow_col : source_color;
+uniform vec4 haze_col : source_color;
+uniform float tie = 0.45;
+uniform bool flip = false;
+%s
+void fragment() {
+	float u = flip ? 1.0 - UV.x : UV.x;
+	float v = UV.y;
+	float d = (v - tie) / (v < tie ? 0.3 : 0.22);
+	float w = 1.0 - 0.7 * exp(-d * d);
+	float x = u / w;
+	float inside = 1.0 - smoothstep(0.985, 1.0, x);
+	float wob = noise(vec2(x * 5.0, v * 2.0)) * 1.4;
+	float folds = sin(x * 21.0 + wob);
+	float shade = 0.5 + 0.5 * folds;
+	shade = shade * shade * (3.0 - 2.0 * shade);
+	vec3 col = mix(fold_col.rgb, velvet.rgb, shade);
+	col = mix(col, trim.rgb, smoothstep(0.92, 0.95, x) * (1.0 - smoothstep(0.975, 0.99, x)) * 0.7 * (1.0 - smoothstep(tie, tie + 0.2, v)));
+	float rope = (1.0 - smoothstep(0.004, 0.009, abs(v - tie))) * step(x, 1.0);
+	col = mix(col, trim.rgb, rope);
+	col += glow_col.rgb * smoothstep(0.35, 1.0, v) * (0.15 + 0.25 * shade);
+	float foot = 1.0 - smoothstep(tie + 0.08, 0.95, v);
+	col = mix(col, haze_col.rgb, 0.15 + 0.5 * smoothstep(tie, 1.0, v));
+	ALBEDO = col;
+	ALPHA = inside * foot;
+}
+""" % Backdrop.NOISE_LIB
+
+
+## Backdrop: a deep indigo night, warm plum toward the horizon; the stage
+## floats in it, so the valley is hidden. The theatre's lamps light the stage
+## warm, the night's ambient is cool and violet.
 func backdrop_palette() -> Dictionary:
 	return {
-		"sky_top": Color("0b0d24"),
-		"sky_horizon": Color("3b2a55"),
-		"haze": Color("1d1a36"),
-		"deep": Color("06061a"),
-		"mist": Color("4a4470"),
+		"sky_top": Color("0a0c22"),
+		"sky_horizon": Color("4a2a52"),
+		"haze": Color("231d3c"),
+		"deep": Color("17132c"),
+		"mist": Color("575282"),
 		"mist_shade": Color("231f40"),
 		"karst": Color("2a2a44"),
 		"karst_top": Color("1c2236"),
 		"rock": Color("1e1a26"),
 		"rock_top": Color("2a2436"),
-		"leaf": Color("c0463a"),
+		"lacquer": Color("6e1a1c"),
+		"gold": Color("b8863a"),
+		"tile": Color("1a1a2a"),
+		"leaf": Color("d23a2a"),  # red firecracker paper drifting down
 		"glow": Color(0.5, 0.3, 0.15),
 		"depths": false,
 		"lake": false,
+		"fog_begin": 70.0,
+		"fog_end": 320.0,
+		"fog_density": 0.45,
+		"ambient": Color(0.46, 0.45, 0.72),
+		"ambient_energy": 0.75,
+		"sun": Color("ffd9a8"),
+		"sun_energy": 0.92,
 	}
 
 
-## Backdrop props: a big full moon, stars, slow clouds below, and sky
-## lanterns drifting up far off.
 func build_backdrop(bd: Backdrop) -> void:
-	var moon := bd.part(bd.layer, SphereMesh.new(), bd.glow_mat(Color("fff1c8"), 2.2), Vector3(-48, 26, -70))
-	moon.scale = Vector3.ONE * 9.0
-	var star := bd.glow_mat(Color("e8ecff"), 3.0)
+	var haze := bd.colour("haze")
+	var full := GameSettings.particle_density() >= 1.0  # the graphics quality preset
+	_build_town(bd, haze)
+	for c: Array in CLOUDS if full else CLOUDS.slice(1):
+		_cloud_sheet(bd, c, haze)
+	_build_proscenium(bd, haze)
+	_build_hung_lanterns(bd, full)
+	_build_night_sky(bd)
+	_sky_lanterns(bd, 14)
+
+
+func _build_town(bd: Backdrop, haze: Color) -> void:
+	var sh := Shader.new()
+	sh.code = TOWN_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("roof_col", Color("15122a"))
+	m.set_shader_parameter("ridge_col", Color("3c3862"))
+	m.set_shader_parameter("street_col", Color("7a3a22"))
+	m.set_shader_parameter("lamp_col", Color("ff6a3a"))
+	m.set_shader_parameter("gold_col", Color("ffc066"))
+	m.set_shader_parameter("water_col", Color("10142a"))
+	m.set_shader_parameter("haze_col", haze)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(TOWN_SIZE, TOWN_SIZE)
+	var town := bd.part(bd.layer, plane, m, Vector3(0.0, TOWN_Y, 0.0))
+	town.name = "Town"
+	town.extra_cull_margin = 10.0
+
+
+func _cloud_sheet(bd: Backdrop, c: Array, haze: Color) -> void:
+	var sh := Shader.new()
+	sh.code = CLOUD_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("top_col", Color("a3a0d0"))
+	m.set_shader_parameter("shade_col", Color("3a3462"))
+	m.set_shader_parameter("under_col", Color("8a4434"))
+	m.set_shader_parameter("haze_col", haze)
+	m.set_shader_parameter("coverage", float(c[1]))
+	m.set_shader_parameter("alpha_max", float(c[2]))
+	m.set_shader_parameter("drift", Vector2(float(c[3]), float(c[4])))
+	m.set_shader_parameter("scale", float(c[5]))
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(TOWN_SIZE, TOWN_SIZE)
+	bd.part(bd.layer, plane, m, Vector3(0.0, float(c[0]), 0.0)).name = "Clouds"
+
+
+## A velvet curtain each side of the paper screen, tied back, hanging from
+## out of sight and falling away into the clouds: the theatre's proscenium.
+func _build_proscenium(bd: Backdrop, haze: Color) -> void:
+	var sh := Shader.new()
+	sh.code = CURTAIN_SHADER
+	for side: float in [-1.0, 1.0]:
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("velvet", Color("5e1820"))
+		m.set_shader_parameter("fold_col", Color("1a0710"))
+		m.set_shader_parameter("trim", Color("8a6630"))
+		m.set_shader_parameter("glow_col", Color("8a4028"))
+		m.set_shader_parameter("haze_col", haze)
+		m.set_shader_parameter("flip", side < 0.0)
+		var w := CURTAIN_OUTER - CURTAIN_INNER
+		var quad := QuadMesh.new()
+		quad.size = Vector2(w, 90.0)
+		quad.material = m
+		var card := MeshInstance3D.new()
+		card.mesh = quad
+		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		card.position = Vector3(side * (CURTAIN_INNER + w * 0.5), -8.0, CURTAIN_Z)
+		card.rotation.y = -side * 0.25  # turned a little toward the stage, as a proscenium
+		card.name = "Curtain"
+		bd.layer.add_child(card)
+
+
+## Giant red lanterns hung from the sky on thin green cables round the sides,
+## swaying slowly, and a few loose cables trailing down into the clouds.
+func _build_hung_lanterns(bd: Backdrop, full: bool) -> void:
+	var cable := bd.mat(Color(0.3, 0.8, 0.5, 0.28), Color.BLACK, 0.0, true)
+	var red := bd.glow_mat(Color("e0452a"), 1.35)
+	var gold := bd.glow_mat(Color("e8a640"), 1.2)
+	var n := HUNG_LANTERNS.size() if full else HUNG_LANTERNS.size() - 2
+	for i in n:
+		var at := HUNG_LANTERNS[i]
+		# The whole thing hangs from the cable's top, so it sways from up there.
+		var top := Node3D.new()
+		top.position = Vector3(at.x, CABLE_TOP, at.z)
+		bd.layer.add_child(top)
+		var drop := CABLE_TOP - at.y
+		var line := bd.part(top, BoxMesh.new(), cable, Vector3(0, -drop * 0.5, 0))
+		line.scale = Vector3(0.06, drop, 0.06)
+		BackdropScenery.lantern(bd, top, Vector3(0, -drop, 0), bd.rand(3.0, 4.2), red if i % 3 != 2 else gold)
+		bd.sway(top, 0.004, bd.rand(0.25, 0.4))
+	for i in LOOSE_CABLES.size() if full else 2:
+		var at := LOOSE_CABLES[i]
+		var bottom := bd.rand(-50.0, -36.0)
+		var drop := CABLE_TOP - bottom
+		var top := Node3D.new()
+		top.position = Vector3(at.x, CABLE_TOP, at.y)
+		bd.layer.add_child(top)
+		bd.part(top, BoxMesh.new(), cable, Vector3(0, -drop * 0.5, 0)).scale = Vector3(0.05, drop, 0.05)
+		bd.sway(top, 0.02, bd.rand(0.2, 0.35))
+	# Festival strings of little lanterns slung between the hung lanterns' cables.
+	var cord := bd.mat(Color("2a1a14"))
+	for st: Array in LANTERN_STRINGS if full else LANTERN_STRINGS.slice(0, 2):
+		_lantern_string(bd, st[0] as Vector3, st[1] as Vector3, 7, 3.5, cord, red, gold)
+
+
+## A cord sagging from a to b with n little lanterns hanging off it, red and
+## gold in turn: three draw calls (the cord, and each colour's lanterns).
+func _lantern_string(bd: Backdrop, a: Vector3, b: Vector3, n: int, sag: float, cord: Material,
+		red: Material, gold: Material) -> void:
+	var at := func(t: float) -> Vector3: return a.lerp(b, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 16
+	var r := 0.06
+	for i in segs:
+		var p0: Vector3 = at.call(float(i) / segs)
+		var p1: Vector3 = at.call(float(i + 1) / segs)
+		var side := (p1 - p0).cross(Vector3.UP).normalized() * r
+		var up := Vector3.UP * r
+		for q: Array in [[side, up], [up, -side], [-side, -up], [-up, side]]:
+			var o0 := q[0] as Vector3
+			var o1 := q[1] as Vector3
+			_quad(st, p0 + o0, p1 + o0, p1 + o1, p0 + o1)
+	st.generate_normals()
+	bd.part(bd.layer, st.commit(), cord, Vector3.ZERO)
+	var body := SphereMesh.new()
+	body.radial_segments = 10
+	body.rings = 6
+	for k in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = body
+		mm.instance_count = (n + 1 - k) / 2
+		for j in mm.instance_count:
+			var i := j * 2 + k
+			var p: Vector3 = at.call((float(i) + 0.5) / n)
+			var size := bd.rand(1.0, 1.3)
+			mm.set_instance_transform(j, Transform3D(Basis.IDENTITY.scaled(Vector3(0.85, 0.95, 0.85) * size),
+				p + Vector3.DOWN * size * 0.7))
+		var lanterns := MultiMeshInstance3D.new()
+		lanterns.multimesh = mm
+		lanterns.material_override = red if k == 0 else gold
+		lanterns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bd.layer.add_child(lanterns)
+
+
+## For the low victory camera: a big low moon with a soft halo, and stars
+## (one draw call), mostly where it looks past the stage.
+func _build_night_sky(bd: Backdrop) -> void:
+	var moon_at := Vector3(-70.0, 34.0, -120.0)
+	var moon := bd.part(bd.layer, SphereMesh.new(), bd.glow_mat(Color("fff1c8"), 2.0), moon_at)
+	moon.scale = Vector3.ONE * 11.0
+	var halo := QuadMesh.new()
+	halo.size = Vector2(46.0, 46.0)
+	var hm := StandardMaterial3D.new()
+	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	hm.albedo_texture = bd.soft_dot()
+	hm.albedo_color = Color(1.0, 0.85, 0.6, 0.35)
+	hm.disable_fog = true
+	bd.part(bd.layer, halo, hm, moon_at + Vector3(0, 0, 6.0))
 	var dot := SphereMesh.new()
 	dot.radius = 0.25
 	dot.height = 0.5
 	dot.radial_segments = 4
 	dot.rings = 2
-	for k in 110:
+	dot.material = bd.mat(Color("e8ecff"), Color("e8ecff"), 2.5)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = dot
+	mm.instance_count = 140
+	for k in mm.instance_count:
 		var a := bd.rand(0.0, TAU)
-		var d := bd.rand(60.0, 120.0)
-		var p := Vector3(cos(a) * d, bd.rand(4.0, 50.0), sin(a) * d)
-		if p.z > 10.0:
-			p.y -= 30.0  # behind the camera, they would only show low
-		var s := bd.part(bd.layer, dot, star, p)
-		s.scale = Vector3.ONE * bd.rand(0.6, 1.6)
-	var drift := Node3D.new()
-	bd.layer.add_child(drift)
-	bd.orbit(drift, 0.008)
-	var lantern := bd.glow_mat(Color("ff7a3a"), 2.5)
-	for k in 14:
-		var a := bd.rand(0.0, TAU)
-		var d := bd.rand(30.0, 70.0)
-		var l := bd.part(drift, bd.cyl(0.5, 0.4, 0.9, 8), lantern, Vector3(cos(a) * d, bd.rand(-12.0, 6.0), sin(a) * d))
-		bd.bob(l, 0.6, bd.rand(0.2, 0.4))
-	bd.noise_sheet(Vector3(0, -14.0, 0), 160.0, Color("3a3660"), bd.colour("mist_shade"),
-		0.45, 0.4, Vector2(0.3, 0.1))
+		var d := bd.rand(110.0, 170.0)
+		var p := Vector3(cos(a) * d, bd.rand(10.0, 80.0), sin(a) * d)
+		mm.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * bd.rand(0.6, 1.8)), p))
+	var stars := MultiMeshInstance3D.new()
+	stars.multimesh = mm
+	stars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bd.layer.add_child(stars)
+
+
+## Sky lanterns let go from the town, rising slowly through the clouds round
+## the stage (never over it), warm and dim.
+func _sky_lanterns(bd: Backdrop, count: int) -> void:
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_radius = 70.0
+	pm.emission_ring_inner_radius = 30.0
+	pm.emission_ring_height = 8.0
+	pm.direction = Vector3(0.1, 1, 0.05)
+	pm.spread = 6.0
+	pm.initial_velocity_min = 0.7
+	pm.initial_velocity_max = 1.0
+	pm.gravity = Vector3(0.03, 0, 0)
+	pm.scale_min = 0.8
+	pm.scale_max = 1.2
+	pm.color_ramp = bd.fade_ramp(Color(0.62, 0.3, 0.12), 0.25)
+	bd.particles(Vector3(0, -60.0, 0), count, 40.0, pm, 1.5, Color.WHITE, true)
