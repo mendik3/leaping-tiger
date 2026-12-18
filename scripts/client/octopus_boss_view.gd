@@ -173,7 +173,7 @@ const INK_SHEEN := Color(0.45, 0.2, 0.62, 0.3)
 const LASH_COL := Color(1.0, 0.12, 0.05)
 const GRAB_COL := Color(1.0, 0.55, 0.0)
 const CHIP_COL := Color(1.0, 1.0, 1.0)
-const WAVE_COL := Color(1.0, 0.93, 0.75)
+const WAVE_COL := Color(0.72, 0.95, 0.93)  # sea foam
 const OUTLINE := Color(0.1, 0.03, 0.0, 0.7)
 ## How much wider the dark outline is than the bright edge it sits under (m).
 const OUTLINE_PAD := 0.07
@@ -1281,8 +1281,15 @@ func _draw_wave(s: Array) -> void:
 	var hf := sqrt(maxf(0.0, rim * rim - from * from))
 	_edge_strip(dir * from - across * hf, dir * from + across * hf, 0.12, Color(WAVE_COL, 0.6 + 0.4 * near), 0.078)
 	var c := Color(WAVE_COL, 0.6 + 0.4 * near)
-	for m in 5:
-		var p := dir * (from + 1.0) + across * (float(m) - 2.0) * 2.5
+	for m in 10:
+		# Two rows of chevrons sliding seaward (where it will shove fighters).
+		var slide := fmod(_time * lerpf(0.6, 1.6, near) + (0.5 if m >= 5 else 0.0), 1.0)
+		var out := from + 0.6 + slide * maxf(rim - from - 1.5, 0.5)
+		var side := (float(m % 5) - 2.0) * 2.5
+		if absf(side) > sqrt(maxf(0.0, rim * rim - out * out)) - 0.8:
+			continue  # past the rail there
+		var p := dir * out + across * side
+		c.a = (0.6 + 0.4 * near) * sin(slide * PI)
 		_tri([Vector3(p.x + across.x * 0.6, 0.08, p.y + across.y * 0.6), Vector3(p.x - across.x * 0.6, 0.08, p.y - across.y * 0.6),
 			Vector3(p.x + dir.x * 0.9, 0.08, p.y + dir.y * 0.9)], c)
 
