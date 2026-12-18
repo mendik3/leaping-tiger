@@ -1,6 +1,6 @@
 # Handoff: paused work and new-computer setup
 
-Status as of 2026-12-18. Run `git fetch` first; anything here may have moved on since.
+Status as of 2026-12-19. Run `git fetch` first; anything here may have moved on since.
 
 ## Paused work
 
@@ -15,11 +15,16 @@ Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
 The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.
 
-### Marionette Nian — ready for the user to play (2026-12-19)
-Everything is on branch `claude/nian-72a645` (worktree `.claude/worktrees/nian`). Spec: `docs/boss-nian.md`. Older `wip/*-nian`, `boss-nian`, `model-nian`, `music-nian`, `sfx-nian` branches are superseded.
-- Added after the user's first play: painted night backdrop, the shadow as the model's silhouette framed below the Boss bar, Puppet routines and a Lying shadow in Rage (lies only on single attacks, never a dance), string-cut juice, string wear and pips, cower and bow, LAO-9000 typed and voiced lines (24 clips, $0.21), firecracker landing arc and fuse, rim boards cracking with the real rim, Sweeping curtains (never ring out; rare before Rage: first at 90 s, then every 70-100 s, user's call), four stage sounds.
-- Fable review (`.claude/worktrees/nian/build/review/NOTES.md`) all fixed. test_rules and smoke.sh pass. Bench: four bots win 10/16 (12/16 before this work).
-- Next: the user plays it; tune from that; only then into `main`.
+### Marionette Nian (in main, 2026-12-19)
+In `main` and on the Boss Rush ladder (`BOSS_ORDER` is `["boar","octopus","dragon","nian","ai"]`). Spec: `docs/boss-nian.md`; Fable review and its fixes: `.claude/worktrees/nian/build/review/NOTES.md`. test_rules and smoke.sh passed; four bots win 10/16. Merged at the user's request before they had played the final version.
+Open follow-ups:
+- The user plays it and we tune from that (difficulty, the curtains' timing, how readable the shadow, routine signs and lie glitch are).
+- Bots dodge a lit firecracker bundle, not its landing spot (teaching them the landing spot made a lone bot outlast the Nian).
+- A curtain's shove is weak or none near the rim (the price of never ringing anyone out).
+- Each player's screen picks its own LAO-9000 line, so two players can see different lines.
+- The lie's reveal reuses `ai_lock_on` and a creak; it could get a sound of its own.
+- The bench and the motion tools (`tools/boss_bench.gd`, `tools/nian_motion.gd`, `tools/nian_shadow_poses.gd`) are where to check changes.
+- Stale branches and worktrees can be cleaned up: `claude/nian-72a645`, `nian-*`, `sfx-puppet-stage`, `wip/*-nian`, `boss-nian`, `model-nian`, `music-nian`, `sfx-nian`, `arena-puppet_stage`.
 
 ### Monkey's Hair Clone rework (done 2026-12-17, in main)
 - **No more Parry on the decoy's spin.** Today the decoy's spin is a Signature strike, so a Parry turns it back and knocks the Monkey off. Take that away: the spin can't be Parried (a Dodge still avoids it). Update the glossary's Hair Clone entry and the tests that expect the turn-back.
