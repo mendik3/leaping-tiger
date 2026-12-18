@@ -95,6 +95,13 @@ const HOLE_GOLD := Color(0.95, 0.75, 0.3, 0.7)
 const HOLE_PULL_COL := Color(0.2, 0.7, 0.48, 0.35)
 const HOLE_SUNK_COL := Color(1.0, 0.6, 0.85, 0.9)
 const HOLE_ARMS := 4       ## cloud curls swirling round each hole
+## The target hole (the only one that takes the Pearl, s[36]) glows gold: a
+## thick gold lip, a soft gold halo and rings pulsing out; the other holes'
+## glow dims to HOLE_DIM so it stands out.
+const TARGET_GOLD := Color(1.0, 0.82, 0.3, 0.95)
+const HOLE_DIM := 0.35
+const TARGET_RIM := Color(0.85, 0.5, 0.12, 1.0)   ## its opening, glowing up from below
+const TARGET_CORE := Color(1.0, 0.96, 0.75, 1.0)
 const PUFF_COL := Color(0.75, 0.9, 1.0, 0.8)
 ## The Cloud wave: a surging wall of storm cloud, billows of lit cloud
 ## piled along its arc front (slate indigo at the foot, lavender grey up its
@@ -254,6 +261,7 @@ var _flutter: Node = null
 var fighters_at: Dictionary = {}  ## id -> where its view stands (the client's, for the dash's mark)
 var _fx: FX                         ## the effects' pools (dragon_fx.gd)
 var _intro_played := false
+var _target_was := 0  ## the target hole last frame, to ring out a new pick
 var _billow_cols: Array[Color] = [STORM_FOOT, STORM_FOOT.lerp(STORM_MID, 0.6), STORM_MID.lerp(STORM_TOP, 0.4), STORM_TOP]
 var _xr_want := PackedFloat32Array()   ## see-through scratch, kept between frames
 var _xr_screen := PackedVector2Array()
@@ -1316,17 +1324,29 @@ func _draw_holes(s: Array) -> void:
 	var armed := not bool(s[12]) and sunk == 0 and bool(s[29])
 	var pulse := 0.5 + 0.5 * sin(_time * 4.0)
 	var r := Rules.DRAGON_HOLE_RADIUS
+	var target := int(s[36]) if s.size() >= 37 else 0
+	if target != _target_was and target > 0:
+		# A new pick: a burst of gold rings and light so everyone looks.
+		var tc := DragonBoss.hole_point(target, rim)
+		var t3 := Vector3(tc.x, 0.1, tc.y)
+		_fx.shock(t3, 0.4, 4.0, 0.8, 0.22, TARGET_GOLD)
+		_fx.flash(t3 + Vector3(0, 0.6, 0), 3.0, Color(TARGET_GOLD, 0.8), 0.35)
+		_fx.spark_burst(t3, 16, 5.0, TARGET_GOLD, 0.35, 0.7, 1.2)
+	_target_was = target
 	for k in range(1, DragonBoss.hole_count() + 1):
 		var c := DragonBoss.hole_point(k, rim)
 		var here := sunk == k
-		if armed:
+		var is_target := target == 0 or target == k
+		var dim := 1.0 if is_target else HOLE_DIM
+		if armed and is_target:
 			_ring(c, Rules.DRAGON_HOLE_PULL_R, 0.07, Color(HOLE_PULL_COL, HOLE_PULL_COL.a * (0.6 + 0.4 * pulse)), 0.045, 36)
 		# The glow at its lip, under the curls.
-		_ring(c, r + 0.55, 0.3, Color(HOLE_JADE, HOLE_JADE.a * (0.7 + 0.3 * pulse)), 0.048, 28)
-		_ring(c, r + 0.12, 0.08, HOLE_GOLD, 0.052, 28)
+		_ring(c, r + 0.55, 0.3, Color(HOLE_JADE, HOLE_JADE.a * (0.7 + 0.3 * pulse) * dim), 0.048, 28)
+		_ring(c, r + 0.12, 0.08, Color(HOLE_GOLD, HOLE_GOLD.a * dim), 0.052, 28)
 		# The opening onto the sky below.
-		_disc(c, r, HOLE_SKY, 0.055, 28)
-		_disc(c, r * 0.55, HOLE_DEEP, 0.058, 20)
+		var lit := target == k and sunk != k
+		_disc(c, r, TARGET_RIM.lerp(TARGET_GOLD, 0.5 + 0.5 * pulse) if lit else HOLE_SKY, 0.055, 28)
+		_disc(c, r * 0.55, TARGET_CORE if lit else HOLE_DEEP, 0.058, 20)
 		for i in 2:
 			var a := _time * 0.3 + float(k) * 2.1 + PI * float(i)
 			_disc(c + Vector2.from_angle(a) * r * (0.35 + 0.25 * float(i)), 0.04, HOLE_STAR, 0.06, 5)
@@ -1334,10 +1354,22 @@ func _draw_holes(s: Array) -> void:
 		var spin := _time * (2.4 if here else 0.6) * (1.0 if k % 2 == 0 else -1.0)
 		for arm in HOLE_ARMS:
 			_hole_curl(c, r, spin + TAU * float(arm) / float(HOLE_ARMS) + float(k), k % 2 == 0)
+		if lit:
+			_draw_target(c, r, pulse)
 		if here:
 			var grow := fmod(_time * 1.3, 1.0)
 			_ring(c, r + 0.2 + grow * 1.3, 0.09, Color(HOLE_SUNK_COL, HOLE_SUNK_COL.a * (1.0 - grow)), 0.07, 32)
 			_ring(c, r + 0.12, 0.12, Color(HOLE_SUNK_COL, 0.6 + 0.4 * pulse), 0.07, 28)
+
+
+## The target hole's glow: a thick gold lip, gold rings pulsing out over the
+## floor and a soft gold halo over it.
+func _draw_target(c: Vector2, r: float, pulse: float) -> void:
+	_ring(c, r + 0.12, 0.1, Color(TARGET_GOLD, 0.85 + 0.15 * pulse), 0.075, 32)
+	for i in 2:
+		var grow := fmod(_time * 0.8 + 0.5 * float(i), 1.0)
+		_ring(c, r + 0.3 + grow * 1.8, 0.12, Color(TARGET_GOLD, 0.95 * (1.0 - grow)), 0.074, 32)
+	_fx.halo(Vector3(c.x, 0.3, c.y), 2.2, Color(TARGET_GOLD, 0.45 + 0.2 * pulse))
 
 
 ## One cloud curl: a tapering band spiralling from outside the lip in over
