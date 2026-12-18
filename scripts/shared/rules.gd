@@ -2645,7 +2645,7 @@ const NIAN_ROUTINE_REHEARSAL := 0.45
 const NIAN_RAGE_ROUTINE_REHEARSAL := 0.35
 const NIAN_ROUTINE_GAP := 0.4
 const NIAN_RAGE_ROUTINE_GAP := 0.3
-## Lying shadow (glossary, its Rage only): NIAN_LIE_CHANCE of its lone moves
+## Lying shadow (glossary, its Rage only): NIAN_LIE_CHANCE of its lone moves (never a dance)
 ## first show another pose (one its strings can still strike), and the whole
 ## tell (ground marks, the puppet's lean) follows the lie; NIAN_LIE_REVEAL s
 ## before the blow the shadow switches to the true pose with a green flicker

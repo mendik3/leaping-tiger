@@ -628,9 +628,10 @@ func _lane_run(dir: Vector2, arena_radius := -1.0) -> float:
 
 
 ## A move it picked: a lie now and then in its Rage, else now and then the
-## first of a Puppet routine, else a lone move.
+## first of a Puppet routine, else a lone move. A lie never hides the dance:
+## its reach could not be walked out of in the reveal.
 func _begin(sim: RoundSim, m: int, k: int, at: Vector2) -> void:
-	if raging and _rng.randf() < Rules.NIAN_LIE_CHANCE:
+	if raging and m != Move.DANCE and _rng.randf() < Rules.NIAN_LIE_CHANCE:
 		var fakes := _poses_on(true)
 		for i in range(fakes.size() - 2, -1, -2):
 			if fakes[i] == m and fakes[i + 1] == k:
@@ -696,6 +697,9 @@ func start_routine(sim: RoundSim, plan: PackedInt32Array, at: Vector2) -> void:
 ## Starts a lie at `at`: the shadow (and the whole tell) shows `fake_m` with
 ## limb `fake_k`, and it will strike `m` with limb `k`.
 func start_lie(sim: RoundSim, fake_m: int, fake_k: int, m: int, k: int, at: Vector2) -> void:
+	if m == Move.DANCE:
+		_start(sim, m, k, at)  # never a lie about the dance: told honestly
+		return
 	_start(sim, fake_m, fake_k, at)
 	true_move = m
 	true_limb = k

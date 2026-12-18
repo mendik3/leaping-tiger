@@ -688,7 +688,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_draw_tells(a, b, t, s, act, act_time, near)
 	_ground.surface_end()
 	_update_shadow(s, act, act_time, at, facing, delta)
-	_update_routine(s)
+	_update_routine(s, delta)
 	_update_eye(s, delta)
 	_update_dust(delta)
 	_last_act = act
@@ -1523,6 +1523,8 @@ func _update_shadow(s: Array, act: int, act_time: float, at: Vector2, facing: Ve
 	if _sh_quad != null and is_instance_valid(_sh_quad):
 		_update_silhouette(s, act, act_time, at, delta, size)
 		return
+	_clear_band(size, delta)  # the band and centre the routine's row keeps to
+	_sh_cx = ox
 	_shadow_im.clear_surfaces()
 	_shadow_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_draw_figure(pose, Vector2(ox, 0.1 * u), u, _shadow_dir, dark, s[13] as PackedFloat32Array, size, delta)
@@ -1603,9 +1605,12 @@ func _update_silhouette(s: Array, act: int, act_time: float, at: Vector2, delta:
 	# A lie found out: the shadow glitches LAO-green in steps as it changes to the true pose.
 	var lie := clampf(float(s[29]) / maxf(Rules.NIAN_LIE_FLICKER, 0.01), 0.0, 1.0) if s.size() > 29 else 0.0
 	var glitch := 0.0
+	var fs := GameSettings.current().flash_scale()
 	if lie > 0.0:
+		# Stepped at 14 Hz, or a steady, fainter tint with reduced flashing.
 		var step := floorf(_time * 14.0)
-		glitch = lie * (0.55 + 0.45 * fposmod(sin(step * 12.9898) * 43758.5453, 1.0))
+		var stepped := 0.55 + 0.45 * fposmod(sin(step * 12.9898) * 43758.5453, 1.0) if fs >= 1.0 else 0.7
+		glitch = lie * stepped * fs
 		ink = ink.lerp(SHADOW_LIE, glitch)
 	var lin := ink.srgb_to_linear()
 	lin.a = ink.a
@@ -1622,7 +1627,8 @@ func _update_silhouette(s: Array, act: int, act_time: float, at: Vector2, delta:
 	var cx := clampf(at.x / radius, -1.0, 1.0) * size.x * SHADOW_ACROSS
 	_sh_cx = cx
 	cx += (sin(_time * 57.0) + 0.5 * sin(_time * 83.0)) * 0.03 * h * _shiver
-	cx += (fposmod(sin(floorf(_time * 14.0) * 78.233) * 43758.5453, 1.0) - 0.5) * 0.08 * h * glitch
+	if fs >= 1.0:
+		cx += (fposmod(sin(floorf(_time * 14.0) * 78.233) * 43758.5453, 1.0) - 0.5) * 0.08 * h * glitch
 	# The card turns over to face the other way (never mid-dance: it spins there);
 	# a swipe's lunge faces the side its claws sweep, so left and right differ.
 	var want_face := _shadow_dir
@@ -1951,6 +1957,10 @@ func on_event(ev: Dictionary) -> void:
 				_play("brace", -6.0, 1.2)  # a hollow clack off lacquered wood
 		"nian_pose":
 			_cue("nian_creak", "pingpong_pok", -6.0, 0.6)
+		"nian_lie":
+			# The Lying shadow is caught out: LAO-9000's lock-on glitch and a snap of the joints.
+			_play("ai_lock_on", -4.0, 1.25)
+			_cue("nian_creak", "pingpong_pok", -6.0, 1.3)
 		"nian_swipe":
 			_cue("nian_swipe", "intro_rush_short", -4.0, 1.2)
 		"nian_stomp":
@@ -2015,7 +2025,10 @@ func on_event(ev: Dictionary) -> void:
 ## The paper this draws on (the shadow's) and its own mesh there.
 var _routine_im: ImmediateMesh = null
 var _routine_node: MeshInstance3D = null
-var _routine_side := 0.0  ## which side of the paper's middle its row runs (eased)
+var _routine_side := 0.0  ## which side of the paper's middle its row runs (+1 / -1)
+var _routine_fade := 1.0  ## the row's opacity: it fades out, swaps sides, fades back in
+## How fast (per second) the row fades out and back in as it swaps sides.
+const ROUTINE_FADE_RATE := 8.0
 
 
 ## The routine's poses still to come as a row of shadow-ink glyphs in the
@@ -2023,7 +2036,7 @@ var _routine_side := 0.0  ## which side of the paper's middle its row runs (ease
 ## the next one first, biggest and flushing hot as it nears, each with an ink
 ## bar for how long until it strikes; and, as a lie is found out, a stepped
 ## LAO-green glitch round the shadow while it changes to the true pose.
-func _update_routine(s: Array) -> void:
+func _update_routine(s: Array, delta: float) -> void:
 	if s.size() < 30 or _screen == null or not is_instance_valid(_screen):
 		return
 	if _routine_node == null or not is_instance_valid(_routine_node) or _routine_node.get_parent() != _screen:
@@ -2048,8 +2061,18 @@ func _update_routine(s: Array) -> void:
 	_routine_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_rtri(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Color(0, 0, 0, 0))  # never an empty surface
 	# The row runs outward from the paper's middle, on the side the shadow is not.
+	# When the shadow crosses the middle, the row fades out, then reappears on
+	# the other side, never sliding through the shadow.
 	var side := -1.0 if _sh_cx > 0.0 else 1.0
-	_routine_side = lerpf(_routine_side, side, 0.12) if _routine_side != 0.0 else side
+	if _routine_side == 0.0:
+		_routine_side = side
+	if side != _routine_side:
+		_routine_fade = maxf(0.0, _routine_fade - ROUTINE_FADE_RATE * delta)
+		if _routine_fade <= 0.0:
+			_routine_side = side
+	else:
+		_routine_fade = minf(1.0, _routine_fade + ROUTINE_FADE_RATE * delta)
+	var fs := GameSettings.current().flash_scale()
 	var g := band * 0.22
 	var y := band * 0.42
 	var x := size.x * 0.12 * _routine_side
@@ -2063,15 +2086,17 @@ func _update_routine(s: Array) -> void:
 			col = Color(col.lerp(SHADOW_HOT, clampf(1.0 - left / 0.6, 0.0, 1.0) * 0.85), col.a)
 		var lie := clampf(flick / maxf(Rules.NIAN_LIE_FLICKER, 0.01), 0.0, 1.0)
 		if lie > 0.0 and i == 0:
-			col = Color(col.lerp(SHADOW_LIE, lie * (0.5 + 0.5 * signf(sin(_time * 18.0)))), col.a)
+			var blink := 0.5 + 0.5 * signf(sin(_time * 18.0)) if fs >= 1.0 else 0.6
+			col = Color(col.lerp(SHADOW_LIE, lie * blink * fs), col.a)
+		col.a *= _routine_fade
 		_rglyph(poses[i], c, gi, Color(col, col.a * 0.25), gi * 0.12)  # its lamp-soft edge
 		_rglyph(poses[i], c, gi, col)
 		var bar := gi * clampf(left / 2.0, 0.05, 1.0)
 		_rrect(c + Vector2(0, -gi * 1.45), Vector2(bar, gi * 0.12), col)
 	if flick > 0.0:
 		# Round the shadow only (not the whole paper): stepped glitch bars, LAO-green.
-		var lie := clampf(flick / maxf(Rules.NIAN_LIE_FLICKER, 0.01), 0.0, 1.0)
-		var step := floorf(_time * 14.0)
+		var lie := clampf(flick / maxf(Rules.NIAN_LIE_FLICKER, 0.01), 0.0, 1.0) * fs
+		var step := floorf(_time * 14.0) if fs >= 1.0 else 0.0  # held still with reduced flashing
 		for j in 4:
 			var r := fposmod(sin((step + float(j) * 7.0) * 12.9898) * 43758.5453, 1.0)
 			var r2 := fposmod(sin((step + float(j) * 3.0) * 78.233) * 12543.11, 1.0)
@@ -2138,6 +2163,12 @@ func _rglyph(pose: String, c: Vector2, g: float, col: Color, grow := 0.0) -> voi
 ## A cut: the client's hit-stop (s, its setting applies) and camera jolt (its
 ## shake setting applies).
 const CUT_HITSTOP := 0.09
+
+
+## How long the cut's whip and sparks hang before flying: the cut's hit-stop,
+## or none with hit-stop switched off in the settings.
+static func _cut_hold() -> float:
+	return CUT_HITSTOP if GameSettings.current().hitstop_on() else 0.0
 const CUT_SHAKE := 0.5
 ## The cut cable's whip: segments, how long it lasts (s), how hard its free end
 ## is flung out sideways (m) and how much it writhes (m).
@@ -2308,14 +2339,14 @@ func _update_whip(w: Dictionary, delta: float) -> bool:
 	var age := float(w["age"])
 	var segs: Array = w["segs"]
 	var mat: StandardMaterial3D = w["mat"]
-	if age > WHIP_TIME + CUT_HITSTOP:
+	if age > WHIP_TIME + _cut_hold():
 		for n: MeshInstance3D in segs:
 			n.queue_free()
 		return false
 	var from: Vector3 = w["from"]
 	var side: Vector3 = w["side"]
 	var perp := side.cross(Vector3.UP)
-	var t := age - CUT_HITSTOP
+	var t := age - _cut_hold()
 	var top := from + Vector3(0.0, SKY_Y, 0.0)
 	var end := from + Vector3(0.0, 0.45, 0.0)
 	var amp := 0.0
@@ -2381,7 +2412,7 @@ func _add_bit(mesh: Mesh, mat: Material, at: Vector3, vel: Vector3, life: float,
 	add_child(n)
 	n.position = at
 	n.rotation = Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0.0)
-	var b := {"node": n, "vel": vel, "age": -CUT_HITSTOP, "life": life, "kind": kind,
+	var b := {"node": n, "vel": vel, "age": -_cut_hold(), "life": life, "kind": kind,
 		"spin": Vector3(_rng.randf_range(-14.0, 14.0), _rng.randf_range(-14.0, 14.0), 0.0)}
 	_bits.append(b)
 	return b
