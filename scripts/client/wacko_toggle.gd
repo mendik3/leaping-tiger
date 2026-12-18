@@ -24,7 +24,7 @@ func _init() -> void:
 	custom_minimum_size = Vector2(0, 108)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tooltip_text = "Twists: random happenings mid-round (coconuts, a firecracker string, peaches, the gong)"
+	tooltip_text = "Twists: random happenings mid-round (coconuts, a firecracker string, quakes, peaches, the gong)"
 	MenuKit.tile_focus(self, func(on: bool) -> void:
 		_hover = on
 		queue_redraw(), _flip)

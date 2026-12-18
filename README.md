@@ -62,7 +62,7 @@ Princess Sparkle is hidden: in fighter select type `eternalflame`, or press Up U
 | Ctrl or right mouse (tap) | Parry: tap just before a swing or signature strike lands to knock the attacker back. A miss leaves you open for a moment |
 | E, Q or middle mouse | Signature: your animal's special move, then a cooldown (shown at the bottom of the screen) |
 
-Twists, random happenings mid-round, are on by default: falling coconuts, a panicked little Nian dragging a popping firecracker string across the arena, a golden peach that restores balance and your signature, and a gong that makes every hit harder. Untick them in the Room to play without.
+Twists, random happenings mid-round, are on by default: falling coconuts, a panicked little Nian dragging a popping firecracker string across the arena, an earthquake that throws everyone about the Arena, a golden peach that restores balance and your signature, and a gong that makes every hit harder. Untick them in the Room to play without.
 
 ## Run a dedicated server
 

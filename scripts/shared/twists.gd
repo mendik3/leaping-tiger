@@ -30,7 +30,7 @@ var popped: int = 0
 var bumped: Array[int] = []        ## fighters the Nian has already bumped (this run)
 var runs_left: int = 0             ## Firecracker String: runs still to come after this one
 ## Earthquake: the running jolt's heading (rad), the seeded offset of how its
-## direction varies across the stage, and seconds into the twist.
+## direction varies across the Arena, and seconds into the twist.
 var quake_dir: float = 0.0
 var quake_wave: float = 0.0
 var quake_time: float = 0.0
@@ -307,7 +307,7 @@ func _pop(sim: RoundSim, i: int, side: Vector2) -> void:
 ## Bots: which way to step to keep out of the running twist's way at p (ZERO
 ## if it is nowhere near): the Nian's lane ahead of it, and the unpopped
 ## string behind it. In an Earthquake: inward, from the outer part of the
-## stage (arena_radius), harder the nearer the edge.
+## Arena (arena_radius), harder the nearer the edge.
 func bot_avoid(p: Vector2, arena_radius := 0.0) -> Vector2:
 	if kind == "quake":
 		var out := p.length() / maxf(arena_radius, 0.001) - Rules.QUAKE_BOT_KEEP_IN

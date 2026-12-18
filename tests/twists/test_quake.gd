@@ -49,7 +49,9 @@ func test_it_shakes_fighters_without_hurting_them() -> void:
 	var jolt_dirs: Array[float] = []
 	var moved_most := 0.0
 	var differ := false
-	while sim.twists.kind == "quake":
+	for _tick in int(10.0 * Rules.TICK_RATE):
+		if sim.twists.kind != "quake":
+			break
 		var pa := a.pos
 		var pb := b.pos
 		sim.step({})
@@ -100,7 +102,9 @@ func test_it_can_shake_a_fighter_off_the_edge() -> void:
 		sim.twists.seed_with(seed_value)
 		sim.twists.begin(sim, "quake")
 		var f: Fighter = sim.fighters[1]
-		while sim.twists.kind == "quake":
+		for _tick in int(10.0 * Rules.TICK_RATE):
+			if sim.twists.kind != "quake":
+				break
 			sim.step({})
 		if not f.is_in() or f.state == Fighter.State.FALLING or f.state == Fighter.State.LEDGE:
 			shaken_off += 1

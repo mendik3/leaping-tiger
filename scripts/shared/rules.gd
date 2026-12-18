@@ -2776,7 +2776,7 @@ const COCONUT_EDGE_MARGIN := 0.8  ## random drops stay this far inside the edge
 # Earthquake: a rumble (QUAKE_WARN s: cracks and dust, nothing moves yet), then
 # the ground jolts back and forth, every jolt a new, semi-random way, and
 # shoves every Fighter standing on it along. It never strikes or drains Balance:
-# the danger is being jolted over the edge. Each spot of the stage lurches a
+# the danger is being jolted over the edge. Each spot of the Arena lurches a
 # little differently (QUAKE_SPREAD), so Fighters get thrown about, not just slid
 # together. Fighters in the air, hanging on the ledge, untouchable or rooted
 # feel nothing.
@@ -2784,7 +2784,7 @@ const QUAKE_WARN := 1.0
 const QUAKE_JOLT_EVERY := 0.4    ## seconds per jolt
 const QUAKE_SPEED := 4.0         ## m/s a Fighter is shoved at a jolt's peak (walking is 4.5-6.8)
 const QUAKE_TURN := 1.3          ## each jolt heads back the other way, turned up to this (rad) at random
-const QUAKE_SPREAD := 1.1        ## how far (rad) the shove's direction varies across the stage
+const QUAKE_SPREAD := 1.1        ## how far (rad) the shove's direction varies across the Arena
 const QUAKE_WAVE := 0.45         ## how quickly it varies, per metre
 const QUAKE_BOT_KEEP_IN := 0.6   ## bots head inward once past this share of the radius
 ## Fighters at most this high count as on the ground (Earthquake).

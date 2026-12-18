@@ -123,7 +123,7 @@ Kung fu animals knock each other off floating arenas. A fast online party brawle
 > - **Online for 2 to 4 players.** One player hosts, friends join by address. Rollback netcode keeps your own moves instant.
 > - **Play alone against bots**, or add bots to fill an online Room.
 > - **Eight arenas**, from a plain dojo to arenas that fight back: a zen garden, a frozen pond, a bamboo grove, a tea house roof, a hot spring, a volcano rim and a lantern raft, each with its own hazard and its own music.
-> - **Twists**: falling coconuts, a little Nian dragging a firecracker string across the arena, a golden peach and a gong that makes every hit harder. Turn them off for a pure duel.
+> - **Twists**: falling coconuts, a little Nian dragging a firecracker string across the arena, an earthquake that throws everyone about, a golden peach and a gong that makes every hit harder. Turn them off for a pure duel.
 > - **Teams**: two against two.
 > - **Sudden death**: when a round runs long, the arena shrinks.
 > - An original soundtrack in a Chinese pentatonic style, one track per arena.
