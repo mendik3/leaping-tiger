@@ -5210,6 +5210,192 @@ def dragon_pearl_rejected(rng: np.random.Generator) -> np.ndarray:
     return reverb(out, rng, 0.4, 0.08, wet=0.1, brightness=8000)
 
 
+# Her remaining cues: hits on a fighter, the grab, the rise, the Parried bolts
+# and orbs, and the tail and puff Telegraphs. Helpers here are prefixed
+# `_lung_` so they cannot shadow an older helper of the same name.
+LUNG_TAIL_WINDUP_LEN = 1.3  # s: Rules.DRAGON_TAIL_WARN; the client starts it (1.3 - w) s in for her Rage's 0.9 s
+LUNG_PUFF_WINDUP_LEN = 1.4  # s: Rules.DRAGON_PUFF_WARN; the blow (dragon_puff) follows at its end
+LUNG_RATTLE_HZ = (22.0, 48.0)  # the tail's scale rattle quickens between these (taps a second)
+LUNG_INHALE_BAND = (500.0, 2600.0)  # Hz: the puff's inhale climbs between these
+LUNG_BLOW_FLAP_HZ = 32.0    # the lips flapping in her 'pfff' (a raspberry, not a gust)
+LUNG_RISE_PEAK = 0.3        # s: the rise's whoosh is loudest here, as the cloud bursts off her
+LUNG_GRAB_CHIME = ("A6", "D7")  # her smug little "mine!" after the snatch
+LUNG_IMP_HIT_TRIM_DB = -3.0  # dragon_hit_imp: an imp's orb, under her own hits
+LUNG_ORB_BACK_TRIM_DB = -3.0  # dragon_imp_orb_back: an imp's orb Parried, under her bolt's
+IMP_TRIM_DB.update({"dragon_hit_imp": LUNG_IMP_HIT_TRIM_DB, "dragon_imp_orb_back": LUNG_ORB_BACK_TRIM_DB})
+
+
+def _lung_puff_of_cloud(rng: np.random.Generator, duration: float, top: float, tc: float) -> np.ndarray:
+    """A puff of cloud squeezed out: noise through a band falling from `top`
+    to 500 Hz, quick in and gone with `tc`, peak 1."""
+    t = times(duration)
+    puff = svf_bandpass(noise(rng, len(t)), (top - 500.0) * np.exp(-t / 0.07) + 500.0, 1.2)
+    return _end_fade(_norm(puff * attack_decay(t, 0.006, tc)), 0.03)
+
+
+def _lung_glide(pts: list[tuple[float, float]], duration: float, partials: tuple[float, ...] = (1.0, 0.35, 0.12)) -> np.ndarray:
+    """A clean, glassy tone gliding along `pts` (time s, Hz) with a few
+    harmonics, flat level (shape it after), peak 1."""
+    n = int(round(duration * SR))
+    ph = 2 * np.pi * np.cumsum(vx.curve(pts, n, log=True)) / SR
+    return _norm(sum(level * np.sin((k + 1) * ph) for k, level in enumerate(partials)))
+
+
+def dragon_hit(rng: np.random.Generator) -> np.ndarray:
+    """Her dive, tail, bolt or fire lands on a fighter: a big cartoon
+    'WHUMP-tok'. A crack and a slap, a round 170 -> 60 Hz body, a puff of
+    cloud knocked out of them (falling 2.8 kHz -> 500 Hz) and a short glass
+    clank on D6 and A6, her scales. Funny, never painful."""
+    out = silence(0.5)
+    place(out, _norm(click(rng, 0.004, 1500.0, 6000.0)), 0.0, 0.3)
+    place(out, _slap(rng, 0.06, 1000.0, 4500.0, 0.018), 0.0, 0.7)
+    place(out, _norm(body_thump(170.0, 60.0, 0.3, 0.08)), 0.006, 0.3)
+    place(out, _lung_puff_of_cloud(rng, 0.35, 2800.0, 0.1), 0.01, 1.0)
+    place(out, _pearl(pitch("D6"), 0.2, 0.05), 0.02, 0.4)
+    place(out, _glass_chime(pitch("A6"), 0.25, 0.06), 0.03, 0.3)
+    return reverb(out, rng, 0.35, 0.07, wet=0.08, brightness=6000)
+
+
+def dragon_hit_imp(rng: np.random.Generator) -> np.ndarray:
+    """A Thunder imp's orb zaps a fighter: a snap, a quick buzzing jolt (an
+    electric tone sagging A6 -> D6, chopped at 50 Hz), a burst of sparks
+    and a small thump. Lighter than her own hits (IMP_TRIM_DB)."""
+    out = silence(0.4)
+    place(out, _norm(click(rng, 0.003, 2500.0, 10000.0)), 0.0, 0.7)
+    t = times(0.22)
+    f = vx.curve([(0.0, pitch("A6")), (0.22, pitch("D6"))], len(t), log=True)
+    place(out, _end_fade(_zap(f, 50.0) * attack_decay(t, 0.002, 0.06), 0.02), 0.0, 0.8)
+    place(out, _crackle(rng, 0.2, 600.0, 80.0) * decay(times(0.2), 0.05), 0.0, 0.7)
+    place(out, _norm(body_thump(220.0, 90.0, 0.15, 0.04)), 0.0, 0.45)
+    return out
+
+
+def dragon_grab(rng: np.random.Generator) -> np.ndarray:
+    """She snatches the Pearl: a quick claw swipe (a swish 1 -> 4.5 kHz),
+    the clack of claws on glass (a click and a pearl 'tink' on D6) and her
+    smug little "mine!" on two glass chimes, A6 then D7."""
+    out = silence(0.55)
+    place(out, _swish(rng, 0.09, 1000.0, 4500.0, q=2.2, peak_at=0.7), 0.0, 0.6)
+    place(out, _norm(click(rng, 0.003, 2500.0, 11000.0)), 0.06, 0.8)
+    place(out, _slap(rng, 0.02, 1800.0, 7000.0, 0.004), 0.06, 0.5)
+    place(out, _pearl(pitch("D6"), 0.25, 0.05), 0.06, 0.9)
+    place(out, _glass_chime(pitch(LUNG_GRAB_CHIME[0]), 0.25, 0.06), 0.14, 0.45)
+    place(out, _glass_chime(pitch(LUNG_GRAB_CHIME[1]), 0.3, 0.09), 0.21, 0.55)
+    return reverb(out, rng, 0.4, 0.08, wet=0.1, brightness=8000)
+
+
+def dragon_rise(rng: np.random.Generator) -> np.ndarray:
+    """The bridge lifts off and is gone: a soft 'pfoomph' as she shakes the
+    cloud off her length (a puff under 1.4 kHz and air squeezed out), then
+    a big whoosh rising 350 Hz -> 3 kHz as she soars up, loudest at
+    LUNG_RISE_PEAK, scales glittering in it, and a last glint on D7 up high."""
+    out = silence(1.1)
+    t = times(0.4)
+    puff = fft_band(noise(rng, len(t)), 150.0, 1400.0) * attack_decay(t, 0.008, 0.1)
+    place(out, _end_fade(_norm(puff), 0.05), 0.0, 0.6)
+    place(out, _lung_puff_of_cloud(rng, 0.4, 2400.0, 0.1), 0.0, 0.7)
+    place(out, _norm(body_thump(120.0, 60.0, 0.3, 0.08)), 0.0, 0.35)
+    tw = times(1.0)
+    whoosh = _wind(rng, 1.0, [(0.0, 350.0), (LUNG_RISE_PEAK, 1200.0), (1.0, 3000.0)], 1.6, 4.0, 0.04)
+    env = swell(tw, LUNG_RISE_PEAK, 1.3, 0.25) * np.clip(tw / 0.01, 0, 1)
+    place(out, _end_fade(whoosh * env, 0.1), 0.0, 0.9)
+    glitter = fft_band(noise(rng, len(tw)), 5000.0, 12000.0) * _rough(rng, len(tw), 60.0) * swell(tw, 0.35, 1.2, 0.2)
+    place(out, _end_fade(_norm(glitter), 0.1), 0.0, 0.2)
+    place(out, _glass_chime(pitch("D7"), 0.5, 0.12), 0.45, 0.3)
+    return reverb(out, rng, 0.6, 0.15, wet=0.12, brightness=7000)
+
+
+def dragon_bolt_back(rng: np.random.Generator) -> np.ndarray:
+    """A Pearl bolt Parried or Batted back: a bright glassy 'TANG' (a crack,
+    a club-face slap, a glass chime on A6 over a pearl ping on D7), then the
+    bolt ricocheting home with a falling 'pteeow' (D7 -> A5) and a whoosh
+    after it. The player's win: bright and satisfying."""
+    out = silence(0.6)
+    place(out, _norm(click(rng, 0.003, 2500.0, 12000.0)), 0.0, 0.9)
+    place(out, _slap(rng, 0.03, 1500.0, 7000.0, 0.006), 0.0, 0.8)
+    place(out, _glass_chime(pitch("A6"), 0.45, 0.12), 0.0, 0.8)
+    place(out, _pearl(pitch("D7"), 0.3, 0.07), 0.0, 0.5)
+    t = times(0.3)
+    pteeow = _lung_glide([(0.0, pitch("D7")), (0.3, pitch("A5"))], 0.3) * attack_decay(t, 0.01, 0.09)
+    place(out, _end_fade(pteeow, 0.03), 0.03, 0.45)
+    place(out, _recede(rng, 0.4, 4500.0, 1000.0, q=1.8, attack=0.015, tc=0.1), 0.03, 0.4)
+    return reverb(out, rng, 0.4, 0.1, wet=0.12, brightness=8000)
+
+
+def dragon_imp_orb_back(rng: np.random.Generator) -> np.ndarray:
+    """An imp's orb Parried home: a small 'tzing' (a snap, a click and a
+    spark on A6), the orb buzzing away on a tone falling A6 -> D6 (the throw
+    played backwards) and a little receding whoosh."""
+    out = silence(0.45)
+    place(out, _norm(click(rng, 0.003, 2500.0, 11000.0)), 0.0, 0.8)
+    place(out, _crackle(rng, 0.06, 500.0, 200.0) * decay(times(0.06), 0.02), 0.0, 0.6)
+    place(out, _pearl(pitch("A6"), 0.2, 0.05), 0.0, 0.6)
+    t = times(0.3)
+    f = vx.curve([(0.0, pitch("A6")), (0.3, pitch("D6"))], len(t), log=True)
+    place(out, _end_fade(_zap(f, 60.0) * attack_decay(t, 0.01, 0.08), 0.03), 0.02, 0.6)
+    place(out, _recede(rng, 0.3, 4200.0, 1200.0, q=2.0, attack=0.01, tc=0.07), 0.02, 0.35)
+    return out
+
+
+def dragon_tail_windup(rng: np.random.Generator) -> np.ndarray:
+    """The tail sweep's Telegraph: she coils her tail back, scales rattling
+    (dry ticks in 1.5-5 kHz quickening 22 -> 48 a second) over a low drawn
+    wind tightening 250 -> 900 Hz, opened by a scaly 'shff' so the warning
+    reads at once and building to the sweep at LUNG_TAIL_WINDUP_LEN. Her
+    Rage's shorter Telegraph starts it part-way in."""
+    out = silence(LUNG_TAIL_WINDUP_LEN + 0.05)
+    t = times(LUNG_TAIL_WINDUP_LEN)
+    n = len(t)
+    k = t / LUNG_TAIL_WINDUP_LEN
+    rate = LUNG_RATTLE_HZ[0] + (LUNG_RATTLE_HZ[1] - LUNG_RATTLE_HZ[0]) * k
+    taps = np.maximum(0.0, np.sin(2 * np.pi * np.cumsum(rate) / SR)) ** 6  # a sharp tick each cycle
+    rattle = fft_band(noise(rng, n), 1500.0, 5000.0, slope=3.0) * taps * (0.7 + 0.3 * _rough(rng, n, 50.0))
+    drawn = _wind(rng, LUNG_TAIL_WINDUP_LEN, [(0.0, 250.0), (LUNG_TAIL_WINDUP_LEN, 900.0)], 3.0, 3.0, 0.05)
+    build = (0.55 + 0.45 * k ** 1.4) * np.clip(t / 0.02, 0, 1)
+    place(out, _end_fade(_norm(_norm(rattle) + 0.45 * drawn) * build, 0.04), 0.0, 1.0)
+    place(out, _swish(rng, 0.15, 1500.0, 5000.0, q=2.0, peak_at=0.3), 0.0, 0.5)  # the 'shff' of her scales: heard at once
+    return out
+
+
+def dragon_puff_windup(rng: np.random.Generator) -> np.ndarray:
+    """The puff's Telegraph: a huge cartoon inhale, 'hhhhuuuup', air
+    rushing in through a band climbing 500 Hz -> 2.6 kHz, her cheeks
+    filling (a rising D4 -> A4 hum under it), opened by a quick sniff so it
+    reads at once, swelling to the blow at LUNG_PUFF_WINDUP_LEN."""
+    out = silence(LUNG_PUFF_WINDUP_LEN + 0.05)
+    t = times(LUNG_PUFF_WINDUP_LEN)
+    k = t / LUNG_PUFF_WINDUP_LEN
+    air = _wind(rng, LUNG_PUFF_WINDUP_LEN, [(0.0, LUNG_INHALE_BAND[0]), (LUNG_PUFF_WINDUP_LEN, LUNG_INHALE_BAND[1])], 2.5, 2.5, 0.05)
+    hiss = fft_band(noise(rng, len(t)), 2500.0, 7000.0)
+    cheeks = _lung_glide([(0.0, pitch("D4")), (LUNG_PUFF_WINDUP_LEN, pitch("A4"))], LUNG_PUFF_WINDUP_LEN, (1.0, 0.6, 0.4, 0.25, 0.15))
+    cheeks = svf_bandpass(cheeks, 900.0, 1.5)
+    build = (0.65 + 0.35 * k ** 1.5) * np.clip(t / 0.02, 0, 1)
+    mix = _norm(air) + 0.25 * _norm(hiss) * k + 0.3 * _norm(cheeks) * k
+    place(out, _end_fade(_norm(mix) * build, 0.03), 0.0, 1.0)
+    ts = times(0.12)
+    sniff = svf_bandpass(noise(rng, len(ts)), vx.curve([(0.0, 1200.0), (0.12, 3000.0)], len(ts), log=True), 2.0)
+    place(out, _end_fade(_norm(sniff) * attack_decay(ts, 0.01, 0.04), 0.02), 0.0, 1.0)
+    return out
+
+
+def dragon_puff(rng: np.random.Generator) -> np.ndarray:
+    """She blows the cloud away: a big cartoon 'PFFOOOH', lips flapping
+    (LUNG_BLOW_FLAP_HZ) at the front of a gust falling 2.4 kHz -> 400 Hz,
+    a soft pop as it starts and the cloud's own 'fwoomp' as it is shoved
+    off, sliding away."""
+    out = silence(1.0)
+    t = times(0.9)
+    n = len(t)
+    gust = svf_bandpass(noise(rng, n), 400.0 + 2000.0 * np.exp(-t / 0.25), 1.3)
+    flap = 1 - 0.5 * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * LUNG_BLOW_FLAP_HZ * t))) * decay(t, 0.18)
+    env = swell(t, 0.06, 1.0, 0.3) * np.clip(t / 0.004, 0, 1)
+    place(out, _end_fade(_norm(_norm(gust) * flap) * env, 0.1), 0.0, 1.0)
+    place(out, _norm(body_thump(300.0, 120.0, 0.08, 0.02)), 0.0, 0.4)  # the lips' pop
+    place(out, _lung_puff_of_cloud(rng, 0.45, 1800.0, 0.14), 0.08, 0.5)
+    place(out, _norm(body_thump(110.0, 55.0, 0.4, 0.1)), 0.08, 0.3)
+    return reverb(out, rng, 0.5, 0.12, wet=0.1, brightness=5000)
+
+
 DRAGON_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "dragon_pearl_hit": (dragon_pearl_hit, 0.15),
     "dragon_dive_windup": (dragon_dive_windup, 0.1),
@@ -5234,6 +5420,15 @@ DRAGON_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], flo
     "dragon_intro": (dragon_intro, 0.25),
     "dragon_pearl_sunk": (dragon_pearl_sunk, 0.15),
     "dragon_pearl_rejected": (dragon_pearl_rejected, 0.1),
+    "dragon_hit": (dragon_hit, 0.08),
+    "dragon_hit_imp": (dragon_hit_imp, 0.06),
+    "dragon_grab": (dragon_grab, 0.1),
+    "dragon_rise": (dragon_rise, 0.2),
+    "dragon_bolt_back": (dragon_bolt_back, 0.1),
+    "dragon_imp_orb_back": (dragon_imp_orb_back, 0.06),
+    "dragon_tail_windup": (dragon_tail_windup, 0.03),
+    "dragon_puff_windup": (dragon_puff_windup, 0.03),
+    "dragon_puff": (dragon_puff, 0.2),
 }
 
 
