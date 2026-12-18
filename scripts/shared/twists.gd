@@ -19,6 +19,7 @@ var peach: Vector2 = Vector2.ZERO  ## where the golden peach sits
 var history: Array[String] = []    ## every twist this round, in order (playtest log)
 var seed_value: int = 0            ## replays this round's twists (playtest log)
 var only: String = ""              ## debug (--twist): every twist is this one
+var began_at: float = 0.0          ## fight_time the running twist started at
 ## Firecracker String: the Nian's lane, a chord from lane_from (where it
 ## appears) to lane_to (where it runs off), seconds since the twist began, and
 ## how many crackers have popped so far (they pop in order from the entry end).
@@ -26,7 +27,8 @@ var lane_from: Vector2 = Vector2.ZERO
 var lane_to: Vector2 = Vector2.ZERO
 var fc_time: float = 0.0
 var popped: int = 0
-var bumped: Array[int] = []        ## fighters the Nian has already bumped
+var bumped: Array[int] = []        ## fighters the Nian has already bumped (this run)
+var runs_left: int = 0             ## Firecracker String: runs still to come after this one
 
 var _rng := RandomNumberGenerator.new()
 var _last: String = ""
@@ -66,6 +68,7 @@ func _start(sim: RoundSim) -> void:
 	var pool: Array = Rules.TWISTS.keys() if only == "" else [only]
 	if pool.size() > 1:
 		pool.erase(_last)
+	began_at = sim.fight_time
 	begin(sim, String(pool[_rng.randi_range(0, pool.size() - 1)]))
 
 
@@ -91,12 +94,24 @@ func begin(sim: RoundSim, k: String) -> void:
 		"peach":
 			peach = _random_spot(sim.arena_radius * Rules.PEACH_SPAWN_FRAC)
 		"firecrackers":
-			var dir := Vector2.from_angle(_rng.randf() * TAU)
-			var off := _rng.randf_range(-Rules.FC_LANE_OFFSET, Rules.FC_LANE_OFFSET) * sim.arena_radius
-			var mid := Vector2(-dir.y, dir.x) * off
-			var half := sqrt(maxf(0.0, sim.arena_radius * sim.arena_radius - off * off))
-			set_lane(mid - dir * half, mid + dir * half)
+			runs_left = Rules.FC_RUNS - 1
+			_random_lane(sim, false)
 	sim.events.append({"t": "twist", "k": kind})
+
+
+## Firecracker String: a random chord across the arena. With come_back, it
+## starts from the end nearer where the last run left, so the Nian turns round.
+func _random_lane(sim: RoundSim, come_back: bool) -> void:
+	var dir := Vector2.from_angle(_rng.randf() * TAU)
+	var off := _rng.randf_range(-Rules.FC_LANE_OFFSET, Rules.FC_LANE_OFFSET) * sim.arena_radius
+	var mid := Vector2(-dir.y, dir.x) * off
+	var half := sqrt(maxf(0.0, sim.arena_radius * sim.arena_radius - off * off))
+	var a := mid - dir * half
+	var b := mid + dir * half
+	if come_back and b.distance_to(lane_to) < a.distance_to(lane_to):
+		set_lane(b, a)
+	else:
+		set_lane(a, b)
 
 
 ## Firecracker String: lays the lane from a to b and restarts the run on it.
@@ -115,6 +130,8 @@ func _end(sim: RoundSim) -> void:
 	kind = ""
 	drops.clear()
 	next_at = sim.fight_time + _rng.randf_range(Rules.TWIST_GAP_MIN, Rules.TWIST_GAP_MAX)
+	if only != "":  # debug (--twist): one every DEMO_TWIST_EVERY seconds
+		next_at = maxf(sim.fight_time, began_at + Rules.DEMO_TWIST_EVERY)
 	sim.events.append({"t": "twist_end"})
 
 
@@ -209,7 +226,11 @@ func _firecrackers(sim: RoundSim) -> void:
 		_pop(sim, popped, side)
 		popped += 1
 	if popped >= count:
-		time_left = 0.0
+		if runs_left > 0:
+			runs_left -= 1
+			_random_lane(sim, true)
+		else:
+			time_left = 0.0
 
 
 ## Cracker i pops: a small strike pushing out from it.

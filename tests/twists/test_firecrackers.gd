@@ -7,12 +7,14 @@ var t: RuleTests
 
 
 ## A round with fighters at p1 and p2 and the Firecracker String just begun on
-## a lane along x through z = lane_z, from the left edge to the right.
-func _string(p1: Vector3, p2: Vector3, lane_z := 0.0) -> RoundSim:
+## a lane along x through z = lane_z, from the left edge to the right. A
+## single run unless `runs` says otherwise.
+func _string(p1: Vector3, p2: Vector3, lane_z := 0.0, runs := 1) -> RoundSim:
 	var sim := t.fight(p1, p2)
 	sim.twists.enabled = true
 	sim.twists.next_at = 1000.0
 	sim.twists.begin(sim, "firecrackers")
+	sim.twists.runs_left = runs - 1
 	var half := sqrt(sim.arena_radius * sim.arena_radius - lane_z * lane_z)
 	sim.twists.set_lane(Vector2(-half, lane_z), Vector2(half, lane_z))
 	return sim
@@ -258,7 +260,7 @@ func test_deterministic_on_every_arena() -> void:
 				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
 			a.step(_frames(inp))
 			b.step(_frames(inp))
-			if since >= 45 and since < 145:
+			if since >= 45 and since < 345:  # spans the turn onto the second run
 				replay.append(inp)
 				sums.append(_sum(a))
 			if since >= 0:
@@ -268,7 +270,7 @@ func test_deterministic_on_every_arena() -> void:
 						popped_all += 1
 			if _sum(a) != _sum(b):
 				differ += 1
-			if since > 200:
+			if since > 400:
 				break
 		if saved.is_empty():
 			restored_ok = false
@@ -281,6 +283,28 @@ func test_deterministic_on_every_arena() -> void:
 	t.check(differ == 0, "%d arenas, checksums never differ (%d ticks did)" % [arenas.size(), differ])
 	t.check(restored_ok, "restored mid-run, it carries on exactly like the original")
 	t.check(popped_all >= arenas.size(), "the string ran out on every arena (%d)" % popped_all)
+	t.done()
+
+
+func test_it_runs_twice_coming_back() -> void:
+	print("firecrackers: the Nian makes FC_RUNS runs, the next from near where the last left")
+	var sim := _string(Vector3(0, 0, -7), Vector3(0, 0, 7), 0.0, Rules.FC_RUNS)
+	var tw := sim.twists
+	var first_exit := tw.lane_to
+	var lanes: Array[Vector2] = [tw.lane_from]
+	var ends := 0
+	for i in int(20.0 * Rules.TICK_RATE):
+		sim.step({})
+		if tw.kind != "" and not tw.lane_from.is_equal_approx(lanes[-1]):
+			lanes.append(tw.lane_from)
+		ends += _of(sim.events, "twist_end").size()
+		if tw.kind == "":
+			break
+	t.check(lanes.size() == Rules.FC_RUNS, "%d runs (%d)" % [Rules.FC_RUNS, lanes.size()])
+	t.check(ends == 1, "one twist_end, after the last run")
+	if lanes.size() > 1:
+		t.check(lanes[1].distance_to(first_exit) <= lanes[1].distance_to(-first_exit),
+			"the second run starts on the side the first one left by")
 	t.done()
 
 

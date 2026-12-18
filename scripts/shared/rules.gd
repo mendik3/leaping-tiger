@@ -10,6 +10,8 @@ static var demo_smash := false
 ## into a Round. Travels in match_start like demo_smash, so every peer plays it.
 static var demo_twist := ""
 const DEMO_TWIST_FIRST := 2.0
+## With --twist, each Twist starts this many seconds after the last one started.
+const DEMO_TWIST_EVERY := 10.0
 ## Local recovery practice: repeatedly launches the player toward the rim.
 static var demo_recovery := false
 ## Every tunable number of the game in one place. Server and client both read
@@ -2776,18 +2778,20 @@ const PEACH_MAX_Y := 0.5
 # tail, panics straight across the arena along a chord (its lane), bumping
 # whoever it runs into; the crackers it lays behind it pop one after another as
 # the fuse spark catches up. Jump over either (same height rule as coconuts).
-# "time" in TWISTS is only a cap: it ends when its last cracker pops.
+# It runs FC_RUNS times, each on a new lane starting near where the last one
+# left. "time" in TWISTS caps each run: a run ends when its last cracker pops.
+const FC_RUNS := 2
 const FC_TELEGRAPH := 1.0        ## seconds the lane shows, the Nian at its edge, before it runs
 const FC_LANE_OFFSET := 0.5      ## the lane passes at most this share of the radius from the centre
 const FC_RUN_SPEED := 9.0        ## m/s the Nian runs along the lane
 const FC_BUMP_RADIUS := 0.7      ## a fighter this close (beyond its own radius) is bumped, once
-const FC_BUMP_CHARGE := 0.6      ## the bump strikes as a swing of this charge
+const FC_BUMP_CHARGE := 1.0      ## the bump strikes as a swing of this charge
 const FC_BUMP_ALONG := 0.5       ## the bump's push along the run, against 1.0 sideways out of the lane
 const FC_SPACING := 1.3          ## metres between crackers on the string
 const FC_FUSE_DELAY := 0.5       ## seconds after the Nian sets off that the spark starts at the entry end
 const FC_FUSE_SPEED := 5.0       ## m/s the spark runs along the string (slower than the Nian)
 const FC_POP_RADIUS := 0.75      ## a cracker pops on fighters this close (beyond their radius)
-const FC_POP_CHARGE := 0.3       ## each pop strikes as a swing of this charge
+const FC_POP_CHARGE := 0.5       ## each pop strikes as a swing of this charge
 const FC_BOT_MARGIN := 1.1       ## bots keep this much farther from the lane than the bump or pop reaches
 const FC_BOT_BEHIND := 0.8       ## and heed it from this far behind the Nian (or the spark)
 # Golden Peach: the first fighter to reach it gets full balance and its
