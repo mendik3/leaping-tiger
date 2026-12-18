@@ -5481,7 +5481,10 @@ func _splat_fx(victim: int, data: Dictionary) -> void:
 	splat.cue.connect(_on_splat_cue.bind(splat))
 	var model := build_fighter_model(animal, colour)
 	FighterFace.of(model).preview(model, "pained")
-	splat.launch(victim, animal, colour, model, from, _camera, _ends_round(victim, data))
+	# Boss Rush never takes the big centre-screen smoosh, only the corner one: the Boss
+	# fight goes on behind it.
+	var big_gag := _ends_round(victim, data) and String(room.get("mode", "")) != Rules.MODE_BOSS_RUSH
+	splat.launch(victim, animal, colour, model, from, _camera, big_gag)
 	_music.duck(1.8, MusicPlayer.DUCK_DB if splat.big else MusicPlayer.DUCK_DB * 0.5)
 
 
