@@ -218,13 +218,26 @@ void fragment() {
 ## (origin the grip's top, shaft down, face -Z; clip Putt, its impact PUTT_IMPACT s in).
 const WRAP_GLB := "res://assets/bosses/octopus_props/grab_wrap.glb"
 const PUTTER_GLB := "res://assets/bosses/octopus_props/putter.glb"
-## The coil is built round the heaviest Fighters; this fits most of them.
+## The coil is built round the heaviest Fighters (its hole WRAP_CORE m across
+## at scale 1); each is fitted to its fighter's drawn width times WRAP_HUG,
+## within WRAP_SCALE_MIN..MAX (WRAP_SCALE when its model can't be measured).
 const WRAP_SCALE := 0.85
+const WRAP_CORE := 1.7
+const WRAP_HUG := 0.95
+const WRAP_SCALE_MIN := 0.55
+const WRAP_SCALE_MAX := 1.05
+## The stub's mesh runs on this far (m) behind its origin, into the coil; kept that long when stretched.
+const WRAP_STUB_TUCK := 0.2
 ## How high its stub leaves the rail (m), where the tentacle comes over it.
 const WRAP_RAIL_Y := 1.0
 const PUTT_IMPACT := 0.71
 ## The putter stands this far behind its ball (m), and stays this long after the stroke (s).
-const PUTTER_BACK := 0.35
+const PUTTER_BACK := 0.62
+## Its blade's centre lies this far along its own X from the grip (m): shifted so the blade, not the neck, meets the ball.
+const PUTTER_BLADE_X := -0.5
+## The stroke's downswing (from PUTT_DOWN s into Putt to its impact) is played in this long (s) as the ball goes.
+const PUTT_DOWN := 0.5
+const PUTT_DOWN_TIME := 0.08
 const PUTTER_LINGER := 0.7
 ## An ink puddle's quad is this much wider than its radius (room for its lobes and soaked rim).
 const PUDDLE_PAD := 1.35
@@ -285,6 +298,9 @@ var _wrap: Node3D = null            ## the coil round a held fighter (WRAP_GLB)
 var _wrap_stub: Node3D = null
 var _wrap_anim: AnimationPlayer = null
 var _putter_scene: PackedScene = null
+var _drawn_at := {}       ## fighter id -> where it is drawn (set_fighters)
+var _fighter_nodes := {}  ## fighter id -> its drawn model (set_fighter_nodes)
+var _wrap_fit := {}       ## fighter id -> its coil scale (_wrap_scale)
 var _puddles: Array[MeshInstance3D] = []  ## one per ink puddle (_puddle)
 var _puddle_mat: ShaderMaterial
 var _matrix_t := -1.0  ## seconds into its defeat (-1: not defeated)
@@ -419,12 +435,45 @@ func _build() -> void:
 
 ## Where fighters stand now (the ink's fizz on them).
 func set_fighters(at: Dictionary) -> void:
+	_drawn_at = at
 	if props == null:
 		return
 	var pts: Array[Vector3] = []
 	for id: int in at:
 		pts.append(at[id] as Vector3)
 	props.set_fighters(pts)
+
+
+## Each fighter's drawn model by id (from the client), to size the grab's coil to it.
+func set_fighter_nodes(nodes: Dictionary) -> void:
+	_fighter_nodes = nodes
+
+
+## How much the coil is scaled to hug fighter `id`: from its drawn model's
+## width (measured once), WRAP_CORE being the coil's hole at scale 1.
+func _wrap_scale(id: int) -> float:
+	if _wrap_fit.has(id):
+		return float(_wrap_fit[id])
+	var got: Variant = _fighter_nodes.get(id)
+	if not is_instance_valid(got) or not (got is Node3D):
+		return WRAP_SCALE
+	var node := got as Node3D
+	var box := AABB()
+	var first := true
+	var inv := node.global_transform.affine_inverse()
+	for n: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var b := (inv * mi.global_transform) * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	if first:
+		return WRAP_SCALE
+	var width := maxf(box.size.x, box.size.z) * node.scale.x
+	var fit := clampf(width * WRAP_HUG / WRAP_CORE, WRAP_SCALE_MIN, WRAP_SCALE_MAX)
+	_wrap_fit[id] = fit
+	return fit
 
 
 ## The .glb, with its tentacle nodes found; false if it is missing or wrong.
@@ -720,7 +769,7 @@ func _load_props() -> void:
 
 ## The coil squeezing the held fighter at `at`, its stub reaching back over
 ## the rail to the tentacle's grip spot `base`; hidden when `on` is false.
-func _place_wrap(on: bool, at: Vector2, base: Vector2) -> void:
+func _place_wrap(on: bool, at: Vector2, base: Vector2, id: int = -1) -> void:
 	if _wrap == null:
 		return
 	if not on:
@@ -738,15 +787,21 @@ func _place_wrap(on: bool, at: Vector2, base: Vector2) -> void:
 	# The coil's stub leaves on its -X side: turn it so that side faces the rail.
 	var x := Vector3(-face.x, 0.0, -face.y)
 	var turn := Basis(x, Vector3.UP, x.cross(Vector3.UP))
-	_wrap.global_transform = Transform3D(turn * Basis.from_scale(Vector3.ONE * WRAP_SCALE),
+	var fit := _wrap_scale(id)
+	_wrap.global_transform = Transform3D(turn * Basis.from_scale(Vector3.ONE * fit),
 		Vector3(at.x, _deck_y(at), at.y))
 	if _wrap_stub != null:
 		var from := _wrap_stub.global_position
 		var rail := Vector3(base.x, _deck_y(base) + WRAP_RAIL_Y, base.y)
 		var reach := rail - from
 		if reach.length() > 0.05:
-			var b := Basis.looking_at(reach.normalized(), Vector3.UP if absf(reach.normalized().y) < 0.99 else Vector3.BACK)
-			_wrap_stub.global_basis = b * Basis.from_scale(Vector3(WRAP_SCALE, WRAP_SCALE, reach.length()))
+			var aim := reach.normalized()
+			var b := Basis.looking_at(aim, Vector3.UP if absf(aim.y) < 0.99 else Vector3.BACK)
+			# Stretched by its length, but its tuck into the coil kept WRAP_STUB_TUCK long:
+			# slid along its aim by what the stretch would add to the tuck.
+			var span := reach.length()
+			_wrap_stub.global_transform = Transform3D(b * Basis.from_scale(Vector3(fit, fit, span)),
+				from + aim * WRAP_STUB_TUCK * (span - 1.0))
 
 
 ## Chip shot c's putter: addressing its ball at `at` along `d` with little
@@ -776,14 +831,20 @@ func _place_putter(c: Dictionary, st: int, at: Vector2, d: Vector2) -> void:
 	p.visible = t < PUTTER_LINGER
 	var ball: Vector2 = c["putt_at"]
 	var dir: Vector2 = c["putt_d"]
+	var face := Basis.looking_at(Vector3(dir.x, 0.0, dir.y))
 	var stand := ball - dir * PUTTER_BACK
-	p.global_transform = Transform3D(Basis.looking_at(Vector3(dir.x, 0.0, dir.y)),
-		Vector3(stand.x, _deck_y(stand) + 3.0, stand.y))
+	var grip := Vector3(stand.x, _deck_y(stand) + 3.0, stand.y) - face.x * PUTTER_BLADE_X
+	p.global_transform = Transform3D(face, grip)
+	if not p.visible:
+		return
 	if anim != null and anim.has_animation("Putt"):
 		if anim.current_animation != "Putt":
 			anim.play("Putt")
 		# Aiming: small waggles over the take-back; then the stroke, met at impact as the ball goes.
-		var at_s := PUTT_IMPACT * 0.25 * (1.0 - cos(_time * 5.0)) if t < 0.0 else PUTT_IMPACT + t
+		var at_s := PUTT_IMPACT * 0.25 * (1.0 - cos(_time * 5.0))
+		if t >= 0.0:
+			# The downswing, quickly, then on through the follow-through.
+			at_s = lerpf(PUTT_DOWN, PUTT_IMPACT, t / PUTT_DOWN_TIME) if t < PUTT_DOWN_TIME else PUTT_IMPACT + t - PUTT_DOWN_TIME
 		anim.seek(minf(at_s, anim.current_animation_length), true)
 		anim.pause()
 
@@ -1384,7 +1445,12 @@ func _draw_grab(s: Array, act: int, act_time: float) -> void:
 	elif act == OctopusBoss.Act.GRAB:
 		var tents: PackedFloat32Array = s[18]
 		var b := Vector2(tents[k * 7], tents[k * 7 + 1])
-		_place_wrap(true, at, b)
+		var id := int(g[1])
+		var drawn: Variant = _drawn_at.get(id)
+		var hold := Vector2((drawn as Vector3).x, (drawn as Vector3).z) if drawn is Vector3 else at
+		_place_wrap(true, hold, b, id)
+		if _clubs[k] != null:
+			_clubs[k].visible = false  # its whole end is round the fighter
 		if _wrap == null:
 			_edge_strip(b, at, 0.25, Color(GRAB_COL, 0.8), 0.08)
 		_annulus(at, 0.9, 0.18 + OUTLINE_PAD * 2.0, OUTLINE, 0.085)
