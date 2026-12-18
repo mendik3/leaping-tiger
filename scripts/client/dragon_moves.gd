@@ -17,17 +17,24 @@ const PEARL_JUMP := 70.0   ## m/s: the same for the Pearl (a struck Pearl flies 
 const JUMP_TURN := 9.0     ## rad/s her heading can turn before the rest is glided
 const JUMP_RATE := 11.0    ## /s the glided difference eases away
 
-## Her entrance, s into the countdown (Rules.COUNTDOWN is 3 s; the match
-## camera settles by 2.2 s on the first Round and 1.36 s on later ones).
-const INTRO_RISE := 0.35   ## she starts up out of the sea
-const INTRO_TOP := 1.2     ## her head at the top of the rise
-const INTRO_SWOOP := 1.95  ## the roar done, she swoops down to her start
-const INTRO_END := 2.75    ## at her start pose, well before the fight starts
-const INTRO_OUT := 20.5    ## m from the centre she rises, past the rim
-const INTRO_DEEP := -40.0  ## where her head starts, down in the sea (its top is at -26)
-const INTRO_PEAK := 12.5   ## m: her head's height at the top of the rise
-const INTRO_BEND := 3.2    ## m: the radius she bends over the rim with
-const INTRO_CUE := 0.62    ## the roar sound's start: its roar (0.6 to 1.4 s in) over her Intro clip's roar
+## Her entrance, s into the countdown (Rules.COUNTDOWN is 3 s; on a first
+## Round the match camera flies in through the mist and shows the floor from
+## about 1.3 s, settling by 2.2 s). It plays where that camera looks: she
+## bursts up out of the Sea of Clouds just past the rim on her tail's side
+## (the far left), rears over the rim to roar at the fighters, then swoops
+## away along her path onto her start (high over the far rim), arriving as
+## the fight starts. Her Intro clip (dragon.py) is keyed to these times.
+const INTRO_RISE := 1.0    ## she starts up out of the sea
+const INTRO_TOP := 1.75    ## her head at the top of the rise
+const INTRO_ROAR := 1.95   ## the roar (a breath drawn before it)
+const INTRO_SWOOP := 2.45  ## the roar done, she swoops off onto her start
+const INTRO_END := 3.0     ## at her start pose as the fight starts
+const INTRO_OUT := 17.5    ## m from the centre she rises, just past the rim
+const INTRO_TURN := 0.05   ## rad her rise spot is turned from her tail's side toward the far rim (less: toward the camera, clear of the HUD)
+const INTRO_DEEP := -34.0  ## where her head starts, down in the sea (its top is at -26)
+const INTRO_PEAK := 5.5    ## m: her head's height at the top of the rise
+const INTRO_BEND := 2.6    ## m: the radius she bends over the rim with
+const INTRO_CUE := 1.35    ## the roar sound's start: its roar (0.6 to 1.4 s in) over her Intro clip's roar
 
 var head := Vector3.ZERO
 var face := Vector2.RIGHT
@@ -99,24 +106,53 @@ func reset() -> void:
 
 # --- Her entrance ------------------------------------------------------------------
 
-## The track she rises along, top first: from her head's place at the top of
-## the rise (bent over the rim, facing in), round the bend and straight down
-## the column into the sea. Its points and their running lengths.
-static func _track(out: Vector2) -> Array:
-	var c := Vector3(out.x * INTRO_OUT, 0.0, out.y * INTRO_OUT)
-	var inward := Vector3(-out.x, 0.0, -out.y)
+var rise_at := Vector3.ZERO   ## where her column breaks the floor's height
+var rise_in := Vector2.ZERO   ## the way she faces over the rim (toward the floor)
+var _itrack: Array = []       ## the entrance's path, head end first: [points, running lengths]
+var _itrack_s := 0.0          ## arc length of the top of the rise along it
+var _ideep_s := 0.0           ## arc length of her head's start, deep in the sea
+
+
+## Her path for the entrance, head end first: from her start head (h, facing
+## f) back along a swoop to the top of her rise, round the bend over the rim
+## and straight down the column into the sea.
+func _build_track(h: Vector3, f: Vector2) -> void:
+	var fn := f.normalized() if f.length_squared() > 0.0001 else Vector2.RIGHT
+	var tail := -fn
+	var far := Vector2(h.x, h.z).normalized() if Vector2(h.x, h.z).length() > 0.5 else Vector2(0, -1)
+	# Her tail's side, turned a little toward the far rim she starts over.
+	var turn := INTRO_TURN * signf(tail.cross(far)) if absf(tail.cross(far)) > 0.01 else INTRO_TURN
+	var out := tail.rotated(turn)
+	rise_in = -out
+	rise_at = Vector3(out.x * INTRO_OUT, 0.0, out.y * INTRO_OUT)
+	var inward := Vector3(rise_in.x, 0.0, rise_in.y)
+	var top := rise_at + inward * (INTRO_BEND + 1.0) + Vector3(0, INTRO_PEAK, 0)
 	var pts: Array[Vector3] = []
-	# The bend: a quarter circle from heading in (at the top) to heading up the column.
-	var bend_c := c + inward * INTRO_BEND + Vector3(0, INTRO_PEAK - INTRO_BEND, 0)
-	pts.append(bend_c + Vector3(0, INTRO_BEND, 0) + inward * 1.2)
-	for k in 9:
+	# The swoop, from her start head back to the top (a cubic: leaving the top
+	# the way she faces over the rim, up a little, arriving along her heading).
+	var c0 := h
+	var c1 := h - Vector3(fn.x, 0.0, fn.y) * 9.0
+	var c2 := top + inward * 6.0 + Vector3(0, 2.5, 0)
+	var c3 := top
+	for k in 24:
+		var u := float(k) / 24.0
+		var v := 1.0 - u
+		pts.append(c0 * v * v * v + c1 * 3.0 * v * v * u + c2 * 3.0 * v * u * u + c3 * u * u * u)
+	pts.append(top)
+	var top_k := pts.size() - 1
+	# The bend: a quarter circle from heading inward (at the top) to heading up the column.
+	var bend_c := rise_at + inward * INTRO_BEND + Vector3(0, INTRO_PEAK - INTRO_BEND, 0)
+	pts.append(bend_c + Vector3(0, INTRO_BEND, 0))
+	for k in range(1, 9):
 		var a := PI * 0.5 * float(k) / 8.0
 		pts.append(bend_c + Vector3(0, INTRO_BEND * cos(a), 0) - inward * INTRO_BEND * sin(a))
-	pts.append(Vector3(c.x, INTRO_DEEP - 30.0, c.z))
+	pts.append(Vector3(rise_at.x, INTRO_DEEP - 30.0, rise_at.z))
 	var lens := PackedFloat32Array([0.0])
 	for k in range(1, pts.size()):
 		lens.append(lens[k - 1] + pts[k].distance_to(pts[k - 1]))
-	return [pts, lens]
+	_itrack = [pts, lens]
+	_itrack_s = lens[top_k]
+	_ideep_s = lens[top_k + 9] + (INTRO_PEAK - INTRO_BEND - INTRO_DEEP)
 
 
 static func _on_track(tr: Array, s: float) -> Vector3:
@@ -132,43 +168,46 @@ static func _on_track(tr: Array, s: float) -> Vector3:
 
 
 ## Her entrance at e s into the countdown, over the sim's start pose (h, f,
-## pts, changed in place): the results in head, face and pitch. 0 at its end.
+## pts, changed in place): the results in head, face and pitch. Nothing moves
+## faster than a swoop and the last frame is the sim's pose.
 func intro(e: float, h: Vector3, f: Vector2, pts: Array[Vector3], time: float) -> void:
-	var out := Vector2(h.x, h.z).normalized() if Vector2(h.x, h.z).length() > 0.5 else Vector2(0, -1)
-	var tr := _track(out)
-	var lens: PackedFloat32Array = tr[1]
-	var top_s := 0.0
-	var deep_s := lens[lens.size() - 2] + (INTRO_PEAK - INTRO_BEND - INTRO_DEEP)
-	# The head along the track: hidden in the sea, then a burst up that slows to the top.
+	if _itrack.is_empty():
+		_build_track(h, f)
+	# The head along the track: hidden in the sea, then a burst up that slows to the top...
 	var u := clampf((e - INTRO_RISE) / (INTRO_TOP - INTRO_RISE), 0.0, 1.0)
-	var s_head := lerpf(deep_s, top_s, 1.0 - pow(1.0 - u, 2.6))
-	# At the top: a pull back as she draws breath, a lunge forward with the roar.
-	var roar := clampf((e - INTRO_TOP) / (INTRO_SWOOP - INTRO_TOP), 0.0, 1.0)
-	s_head += 0.9 * sin(PI * clampf(roar / 0.3, 0.0, 1.0)) - 1.2 * sin(PI * clampf((roar - 0.25) / 0.75, 0.0, 1.0))
-	var inward := Vector2(-out.x, -out.y)
-	var side := Vector3(-inward.y, 0.0, inward.x)
-	var ih := _on_track(tr, s_head)
-	var ipts: Array[Vector3] = []
+	var s_head := lerpf(_ideep_s, _itrack_s, 1.0 - pow(1.0 - u, 2.4))
+	# ...a pull back as she draws breath, a lunge at the fighters with the roar...
+	var br := clampf((e - INTRO_TOP) / (INTRO_ROAR - INTRO_TOP), 0.0, 1.0)
+	var ro := clampf((e - INTRO_ROAR) / (INTRO_SWOOP - INTRO_ROAR), 0.0, 1.0)
+	s_head += 0.8 * sin(PI * 0.5 * br) * (1.0 - smoothstep(0.0, 0.25, ro)) - 1.3 * sin(PI * smoothstep(0.0, 1.0, ro))
+	# ...and the swoop: off along the track onto her start, easing in and out.
+	var g := clampf((e - INTRO_SWOOP) / (INTRO_END - INTRO_SWOOP), 0.0, 1.0)
+	var sw := g * g * (3.0 - 2.0 * g)
+	s_head = lerpf(s_head, 0.0, sw)
+	var side := Vector3(-rise_in.y, 0.0, rise_in.x)
 	var gap := Rules.DRAGON_SEG_LEN
+	head = _on_track(_itrack, s_head)
+	# The last stretch of the swoop settles her length onto the sim's (her
+	# body lies along the swoop's curve, near but not on it).
+	var settle := smoothstep(0.55, 1.0, g)
 	for i in pts.size():
 		var d := float(i + 1) * gap
-		var p := _on_track(tr, s_head + d)
-		# A serpent's S down the rising column.
-		p += side * 0.7 * sin(d * 0.45 - time * 5.0) * smoothstep(0.0, 4.0, d)
-		ipts.append(p)
-	# Her chin: up the column as she rises, level over the rim, a little up for the roar.
-	var tan := _on_track(tr, s_head - 0.5) - _on_track(tr, s_head + 0.5)
-	var rise_pitch := atan2(tan.y, maxf(Vector2(tan.x, tan.z).length(), 0.001))
-	# The swoop down to her start: the head first, her length following.
-	var g := clampf((e - INTRO_SWOOP) / (INTRO_END - INTRO_SWOOP), 0.0, 1.0)
-	var w0 := smoothstep(0.0, 0.6, g)
-	head = ih.lerp(h, w0)
-	face = inward.slerp(f.normalized(), w0) if f.length_squared() > 0.0001 else inward
-	pitch = rise_pitch * (1.0 - w0)
-	for i in pts.size():
-		var lag := 0.4 * float(i + 1) / float(pts.size())
-		var wi := smoothstep(lag, lag + 0.6, g)
-		pts[i] = ipts[i].lerp(pts[i], wi)
+		var p := _on_track(_itrack, s_head + d)
+		# A serpent's S down the rising column, gone by the time she swoops.
+		var in_column := smoothstep(_itrack_s, _itrack_s + 3.0, s_head + d)
+		p += side * 0.6 * sin(d * 0.5 - time * 5.0) * in_column * (1.0 - sw)
+		pts[i] = p.lerp(pts[i], settle)
+	var ahead := _on_track(_itrack, s_head - 0.6)
+	var behind := _on_track(_itrack, s_head + 0.6)
+	var tan := ahead - behind
+	var fl := Vector2(tan.x, tan.z)
+	if fl.length() < 0.05:
+		fl = rise_in  # straight up the column: she faces over the rim
+	var fwant := fl.normalized()
+	face = fwant.slerp(f.normalized(), settle) if f.length_squared() > 0.0001 else fwant
+	# Her chin up the column, level over the rim.
+	pitch = atan2(tan.y, maxf(Vector2(tan.x, tan.z).length(), 0.001)) * (1.0 - settle)
+	head = head.lerp(h, settle)
 
 
 ## Whether the entrance is under way at e s into the countdown.

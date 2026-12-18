@@ -690,7 +690,7 @@ def _lid_edge(c, axis, R, angle, n=24):
 # --- Animation ---------------------------------------------------------------------------
 
 CLIPS = {"Idle": 48, "Laugh": 36, "DiveWindup": 24, "Dive": 16, "Crash": 24, "Stunned": 48,
-         "Liftoff": 24, "Sulk": 48, "Bolt": 20, "Rage": 36, "Defeated": 48, "Intro": 66}
+         "Liftoff": 24, "Sulk": 48, "Bolt": 20, "Rage": 36, "Defeated": 48, "Intro": 72}
 
 
 def whiskers(turn, t, amp, droop=0.0, speed=1, back=0.0):
@@ -886,13 +886,14 @@ def pose(clip, t, turn, shift, size):
              ((30*shock + 40*a, -20*a, 0), -30*shock - 70*a, 50*a))
         legs(turn, "h", ((40*a, -10*a, 0), -70*a, 50*a), ((40*a, -10*a, 0), -70*a, 50*a))
     elif clip == "Intro":
-        # Her entrance, timed to the countdown (66 frames = 2.75 s; the client moves her
-        # body): streamlined as she bursts up out of the sea, a breath drawn at the top,
-        # a huge roar with her head shaking and her mane blazing, then a smug settle.
-        rise = curve(t, [(0, 1), (.40, 1), (.47, 0), (1, 0)])
-        ant = curve(t, [(0, 0), (.39, 0), (.45, 1), (.49, 0), (1, 0)])
-        roar = curve(t, [(0, 0), (.46, 0), (.50, 1), (.66, 1), (.75, 0), (1, 0)])
-        settle = curve(t, [(0, 0), (.68, 0), (.82, 1), (1, 1)])
+        # Her entrance, timed to the countdown (72 frames = 3 s, as dragon_moves.gd's
+        # INTRO_*; the client moves her body): streamlined as she bursts up out of the
+        # sea (1.0 to 1.75 s), a breath drawn at the top, a huge roar (1.95 to 2.45 s)
+        # with her head shaking and her mane blazing, then a smug settle as she swoops off.
+        rise = curve(t, [(0, 1), (.56, 1), (.62, 0), (1, 0)])
+        ant = curve(t, [(0, 0), (.57, 0), (.62, 1), (.66, 0), (1, 0)])
+        roar = curve(t, [(0, 0), (.64, 0), (.68, 1), (.79, 1), (.85, 0), (1, 0)])
+        settle = curve(t, [(0, 0), (.82, 0), (.93, 1), (1, 1)])
         shake = sin(t*tau*12) * roar
         turn["h_neck"] = (-10*rise + 22*ant - 8*roar + 4*settle*sin(t*tau*2), 0, 0)
         turn["h_head"] = (-6*rise + 10*ant - 6*roar - 2*settle, 9*shake + 2*settle, 6*shake + 6*settle)

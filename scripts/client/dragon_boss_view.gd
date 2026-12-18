@@ -121,53 +121,46 @@ const BOLT_BACK_COL := Color(0.0, 0.55, 0.4)
 ## Segment radii of the code dragon, head end to tail tip.
 const SEG_R0 := 0.85
 const SEG_R1 := 0.3
-## The Round's phase and time in it, from the client each frame: her entrance
-## is timed to the countdown.
-func set_round_clock(phase: int, phase_time: float) -> void:
-	_round_ph = phase
-	_round_pt = phase_time
-
-
 # --- Her entrance ------------------------------------------------------------------
 
 ## Cloud bursting where she breaks up through the sea and past the floor's
 ## height, cloud streaming off her as she climbs, and her roar's shock wave.
 func _intro_fx(e: float, head: Vector3, pts: Array[Vector3]) -> void:
-	var out := Vector2(head.x, head.z).normalized() if Vector2(head.x, head.z).length() > 0.5 else Vector2(0, -1)
-	var c := Vector3(out.x * MOVES.INTRO_OUT, 0.0, out.y * MOVES.INTRO_OUT)
-	if _intro_puffed == 0 and e >= MOVES.INTRO_RISE + 0.25:
-		# Breaking through the sea of cloud far below: a swirl of cloud flung up.
+	var c := _moves.rise_at
+	var inward := Vector3(_moves.rise_in.x, 0.0, _moves.rise_in.y)
+	if _intro_puffed == 0 and e >= MOVES.INTRO_RISE + 0.1:
+		# Breaking up through the sea of cloud below: a swirl of cloud flung up.
 		_intro_puffed = 1
-		var sea := Vector3(c.x, -24.0, c.z)
+		var sea := Vector3(c.x, -22.0, c.z)
 		_fx.shock(sea, 1.0, 9.0, 0.8, 0.7, Color(DUST_COL, 0.8))
 		for _q in 24:
-			var v := Vector3(_puff_rng.randf_range(-5, 5), _puff_rng.randf_range(6, 16), _puff_rng.randf_range(-5, 5))
+			var v := Vector3(_puff_rng.randf_range(-5, 5), _puff_rng.randf_range(8, 18), _puff_rng.randf_range(-5, 5))
 			_fx.puff(sea + Vector3(0, 2, 0), v, _puff_rng.randf_range(1.4, 2.4), 1.4, Color(0.95, 0.94, 1.0, 0.9), 1.6)
 	if _intro_puffed == 1 and head.y > -1.0:
-		# Past the floor's height, out by the rim: a ring of cloud and spray.
+		# Past the floor's height, by the rim: a ring of cloud and spray.
 		_intro_puffed = 2
 		_fx.shock(Vector3(c.x, 0.1, c.z), 0.8, 6.0, 0.6, 0.35, Color(DUST_COL, 0.85))
 		for _q in 18:
 			var v := Vector3(_puff_rng.randf_range(-4, 4), _puff_rng.randf_range(3, 9), _puff_rng.randf_range(-4, 4))
 			_fx.puff(Vector3(c.x, 0.0, c.z), v, _puff_rng.randf_range(0.9, 1.6), 1.1, Color(0.97, 0.97, 1.0, 0.9), 2.2)
 		_fx.spark_burst(Vector3(c.x, 1.0, c.z), 16, 9.0, SPARK_GOLD, 0.4, 0.6, 0.9)
-	if _intro_puffed == 2 and e >= MOVES.INTRO_TOP + 0.08:
-		# The roar: a shock wave from her jaws, a shake, gold sparks.
+	if _intro_puffed == 2 and e >= MOVES.INTRO_ROAR + 0.05:
+		# The roar: a shock wave from her jaws over the floor, a shake, gold sparks.
 		_intro_puffed = 3
 		_shake = maxf(_shake, 0.35)
-		var mouth := head + Vector3(-out.x, 0.0, -out.y) * 1.6
-		_fx.shock(Vector3(mouth.x, mouth.y, mouth.z), 0.6, 7.0, 0.55, 0.3, Color(1.0, 0.9, 0.7, 0.8))
-		_fx.shock(Vector3(mouth.x, 0.12, mouth.z), 1.0, 11.0, 0.9, 0.45, Color(SPARK_GOLD, 0.7))
+		var mouth := head + inward * 1.6
+		_fx.shock(mouth, 0.6, 7.0, 0.55, 0.3, Color(1.0, 0.9, 0.7, 0.8))
+		_fx.shock(Vector3(mouth.x, 0.12, mouth.z) + inward * 2.0, 1.0, 11.0, 0.9, 0.45, Color(SPARK_GOLD, 0.7))
 		_fx.spark_burst(mouth, 20, 10.0, SPARK_GOLD, 0.45, 0.6, 0.3)
 		_fx.flash(mouth, 3.0, Color(1.0, 0.95, 0.8, 0.85), 0.25)
-	if _intro_puffed == 3 and e >= MOVES.INTRO_TOP + 0.4:
+	if _intro_puffed == 3 and e >= MOVES.INTRO_ROAR + 0.3:
 		_intro_puffed = 4
-		var mouth := head + Vector3(-out.x, 0.0, -out.y) * 1.6
-		_fx.shock(Vector3(mouth.x, mouth.y, mouth.z), 0.6, 9.0, 0.6, 0.25, Color(1.0, 0.85, 0.6, 0.6))
+		var mouth := head + inward * 1.6
+		_fx.shock(mouth, 0.6, 9.0, 0.6, 0.25, Color(1.0, 0.85, 0.6, 0.6))
 	# Cloud streaming off her length as she climbs out of the sea.
 	if e > MOVES.INTRO_RISE and e < MOVES.INTRO_SWOOP and _puff_rng.randf() < 0.55:
 		var i := _puff_rng.randi_range(0, maxi(0, pts.size() - 1))
-		if i < pts.size() and pts[i].y > -20.0:
+		if i < pts.size() and pts[i].y > -20.0 and pts[i].y < 4.0:
 			var v := Vector3(_puff_rng.randf_range(-1.5, 1.5), _puff_rng.randf_range(-2.5, 0.5), _puff_rng.randf_range(-1.5, 1.5))
 			_fx.puff(pts[i], v, _puff_rng.randf_range(0.6, 1.1), 0.9, Color(0.96, 0.96, 1.0, 0.8), 2.5)
 
@@ -559,11 +552,9 @@ var _imp_aim: Dictionary = {}       ## imp -> the fighter its Telegraph aims at
 var _cam_at := Vector3(0, 30, 30)
 var _zaps: Array = []               ## short lightning cracks: [from, to, s left, seed]
 var _moves := MOVES.new()           ## glides over the sim's snaps; the entrance and defeat poses
-var _round_ph := -1                 ## the Round's phase and time in it (set_round_clock), -1 unknown
-var _round_pt := 0.0
 var _intro_on := false              ## her entrance under way (only if the first snapshot is the countdown)
 var _intro_seen := false            ## the first snapshot has been looked at
-var _intro_t := 0.0                 ## s into the countdown (the view's own clock without set_round_clock)
+var _intro_t := 0.0                 ## s into the countdown, on the view's own clock from its first snapshot
 var _intro_cued := false
 var _intro_pitch := 0.0             ## rad of chin-up the entrance gives her head
 var _intro_puffed := 0              ## the entrance's bursts fired so far
@@ -831,8 +822,8 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		# Her entrance, once per view (made once per Rung), only if it opens on
 		# the countdown (the sim has not moved her yet): not on a rejoin mid-fight.
 		_intro_seen = true
-		_intro_on = (_round_ph == RoundSim.Phase.COUNTDOWN or (_round_ph < 0 and float(b[6]) == 0.0)) \
-			and int(b[5]) == DragonBoss.Act.CIRCLE
+		# (The sim doesn't step her in the countdown: CIRCLE at act time 0.)
+		_intro_on = int(b[5]) == DragonBoss.Act.CIRCLE and float(b[6]) == 0.0
 		if not _intro_on:
 			_intro_cued = true
 	var cam := get_viewport().get_camera_3d()
@@ -896,9 +887,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	face = _moves.face
 	_intro_pitch = 0.0
 	if _intro_on:
-		if _round_ph == RoundSim.Phase.COUNTDOWN:
-			_intro_t = maxf(_intro_t, _round_pt)
-		elif _round_ph > RoundSim.Phase.COUNTDOWN:
+		if pact != DragonBoss.Act.CIRCLE or pact_time > 0.0:
 			# The fight is on before she is done (a late view): swoop in now, quickly.
 			_intro_t = maxf(_intro_t, MOVES.INTRO_SWOOP) + delta * 2.0
 		else:
