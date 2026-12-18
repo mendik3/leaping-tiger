@@ -427,7 +427,7 @@ python3 tools/audio/make_sfx.py $(python3 tools/audio/make_sfx.py --list | grep 
 
 **Roars played, not voiced:** `dragon_rage` and `dragon_intro` are a brassy horn growl with a rasp band, gongs and thunder (`_roar` in the script), like her groan and laugh, not a voice. They are a dragon's instrument-like roar, not a character's lines or cries, so they stay synthesised rather than going through OpenRouter (ADR 0017). If she ever gets a real voice, voice it with `make_voice.py`.
 
-**Pitch 1:** her own cues have their keys and Telegraph timing baked in, so the client plays each at pitch 1 (a small random spread on the repeated ones, as noted below), never at an older stand-in sound's pitch. Telegraph cues built to land on their move (`dragon_dive_windup`, `dragon_imp_windup`, `dragon_lock`) start part-way in for a shorter Telegraph: `play(full_length_warning - w)`.
+**Pitch 1:** her own cues have their keys and Telegraph timing baked in, so the client plays each at pitch 1 (a small random spread on the repeated ones, as noted below), never at an older stand-in sound's pitch. Telegraph cues built to land on their move (`dragon_dive_windup`, `dragon_imp_windup`, `dragon_lock`, `dragon_tail_windup`, `dragon_puff_windup`) start part-way in for a shorter Telegraph: `play(full_length_warning - w)`.
 
 **Playback:** each file is named after the sim event that plays it (the contract in `docs/boss-pearl-dragon.md`), and the client plays it when that event arrives (the boss-builder wires them; a missing file is skipped). Suggested levels are below.
 

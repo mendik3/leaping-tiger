@@ -5349,7 +5349,7 @@ def dragon_tail_windup(rng: np.random.Generator) -> np.ndarray:
     k = t / LUNG_TAIL_WINDUP_LEN
     rate = LUNG_RATTLE_HZ[0] + (LUNG_RATTLE_HZ[1] - LUNG_RATTLE_HZ[0]) * k
     taps = np.maximum(0.0, np.sin(2 * np.pi * np.cumsum(rate) / SR)) ** 6  # a sharp tick each cycle
-    rattle = fft_band(noise(rng, n), 1500.0, 5000.0) * taps * (0.7 + 0.3 * _rough(rng, n, 50.0))
+    rattle = fft_band(noise(rng, n), 1500.0, 5000.0, slope=3.0) * taps * (0.7 + 0.3 * _rough(rng, n, 50.0))
     drawn = _wind(rng, LUNG_TAIL_WINDUP_LEN, [(0.0, 250.0), (LUNG_TAIL_WINDUP_LEN, 900.0)], 3.0, 3.0, 0.05)
     build = (0.55 + 0.45 * k ** 1.4) * np.clip(t / 0.02, 0, 1)
     place(out, _end_fade(_norm(_norm(rattle) + 0.45 * drawn) * build, 0.04), 0.0, 1.0)
