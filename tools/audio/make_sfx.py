@@ -4879,6 +4879,334 @@ def dragon_defeated(rng: np.random.Generator) -> np.ndarray:
     return reverb(out, rng, 1.2, 0.35, wet=0.3, brightness=6000)
 
 
+# Her Thunder imps, Cloud wave and Streak. The imps are small and zappy, so
+# their cues sit under hers (IMP_TRIM_DB); the Streak's dash is the loudest
+# whoosh she has (DASH_TRIM_DB), over the dive.
+IMP_WINDUP_LEN = 1.0        # s: Rules.DRAGON_IMP_WARN; the client starts it (1.0 - w) s in for a shorter Telegraph
+IMP_WINDUP_HUM = ("D5", "D6")  # the imp's charge hum climbs between these
+IMP_TRIM_DB = {"dragon_imp_windup": -3.0, "dragon_imp_orb": -4.0, "dragon_imp_knocked": -2.0, "dragon_imp_return": -4.0}
+LOCK_LEN = 1.0              # s: Rules.DRAGON_LOCK_WARN; the 'ting' of her mark lands here
+LOCK_WHINE = ("A5", "D7")   # the mark's whine rises between these
+DASH_WINDUP_LEN = 0.6       # s: short, under the Rage's 0.8 s lane Telegraph
+DASH_TRIM_DB = 2.0          # dragon_dash over the other cues: louder than the dive
+WAVE_LEN = 1.6              # s: the Cloud wave's rumble
+WAVE_BREAK_ATTACK = 0.008   # s: its crest breaks this fast, so the wave is heard as it sets off
+
+
+def _crackle(rng: np.random.Generator, duration: float, rate_start: float, rate_end: float,
+             low: float = 1500.0, high: float = 9000.0) -> np.ndarray:
+    """Electric crackle: random sparks (tiny decaying ticks, each a random
+    level and sign) whose rate climbs from `rate_start` to `rate_end` a
+    second, band-passed `low`..`high`, peak 1."""
+    n = int(round(duration * SR))
+    t = np.arange(n) / SR
+    rate = rate_start * (rate_end / rate_start) ** (t / duration)
+    sparks = (rng.uniform(size=n) < rate / SR) * rng.uniform(0.3, 1.0, n) * rng.choice([-1.0, 1.0], n)
+    tick = decay(times(0.004), 0.0006)
+    return _norm(fft_band(np.convolve(sparks, tick)[:n], low, high))
+
+
+def _zap(f: np.ndarray, buzz_hz: float, drive: float = 2.5) -> np.ndarray:
+    """An electric tone on the pitch path `f` (Hz per sample): a driven sine
+    (bright, odd-heavy) chopped by a `buzz_hz` mains-like buzz, peak 1."""
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    t = np.arange(len(f)) / SR
+    buzz = 0.6 + 0.4 * np.sign(np.sin(2 * np.pi * buzz_hz * t))
+    return _norm(np.tanh(drive * np.sin(ph + 0.8 * np.sin(1.5 * ph))) * buzz)
+
+
+def dragon_imp_windup(rng: np.random.Generator) -> np.ndarray:
+    """A Thunder imp winds up a throw: a little electric hum climbing D5 to D6
+    and a crackle of sparks thickening round it (15 to 250 a second), a snap
+    of sparks at the very start so the warning reads at once, building to the throw
+    at IMP_WINDUP_LEN. A shorter Telegraph starts it part-way in."""
+    out = silence(IMP_WINDUP_LEN + 0.05)
+    t = times(IMP_WINDUP_LEN)
+    n = len(t)
+    k = t / IMP_WINDUP_LEN
+    f = pitch(IMP_WINDUP_HUM[0]) * (pitch(IMP_WINDUP_HUM[1]) / pitch(IMP_WINDUP_HUM[0])) ** (k ** 1.3)
+    hum = _zap(f, 40.0)
+    build = (0.65 + 0.35 * k ** 1.5) * np.clip(t / 0.02, 0, 1)
+    sparks = _crackle(rng, IMP_WINDUP_LEN, 15.0, 250.0)
+    fizz = fft_band(noise(rng, n), 3000.0, 9000.0) * k ** 2  # the charge hissing up as it gathers
+    place(out, _end_fade(_norm(0.7 * hum + 0.55 * sparks + 0.15 * _norm(fizz)) * build, 0.03), 0.0, 1.0)
+    place(out, _crackle(rng, 0.06, 500.0, 200.0) * decay(times(0.06), 0.02), 0.0, 0.7)  # the spark catching: heard at once
+    return out
+
+
+def dragon_imp_orb(rng: np.random.Generator) -> np.ndarray:
+    """A Thunder imp throws its orb: a small zappy 'bzzip', an electric tone
+    darting up D6 to A6 then sagging back towards D6 as it flies, buzzing at
+    60 Hz, a snap of sparks as it leaves the paw and a little whoosh after it."""
+    out = silence(0.4)
+    t = times(0.32)
+    f = pitch("D6") + (pitch("A6") - pitch("D6")) * (1 - np.exp(-t / 0.015)) * np.exp(-t / 0.18)
+    tone = _zap(f, 60.0) * attack_decay(t, 0.003, 0.09)
+    place(out, _end_fade(tone, 0.03), 0.0, 0.8)
+    place(out, _crackle(rng, 0.08, 400.0, 150.0) * decay(times(0.08), 0.025), 0.0, 0.6)
+    place(out, _norm(click(rng, 0.003, 2500.0, 10000.0)), 0.0, 0.5)
+    place(out, _recede(rng, 0.3, 4200.0, 1200.0, q=2.0, attack=0.01, tc=0.07), 0.01, 0.35)
+    return out
+
+
+def dragon_imp_knocked(rng: np.random.Generator) -> np.ndarray:
+    """A Thunder imp knocked off its cloud: a slap, a squeaky rubber-toy
+    'eek' (a chirp up G6 to C7, wobbling down to D6), a puff of cloud and its
+    charge fizzling out in a few last sparks. Cartoon, never painful."""
+    out = silence(0.6)
+    place(out, _norm(click(rng, 0.004, 1800.0, 9000.0)), 0.0, 0.7)
+    place(out, _slap(rng, 0.03, 1200.0, 6000.0, 0.006), 0.0, 0.6)
+    t = times(0.32)
+    f = vx.curve([(0.0, pitch("G6")), (0.05, pitch("C7")), (0.32, pitch("D6"))], len(t), log=True)
+    f = f * (1 + 0.04 * np.sin(2 * np.pi * 24.0 * t))  # the squeak's rubbery wobble
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    squeak = (np.sin(ph) + 0.35 * np.sin(2 * ph) + 0.15 * np.sin(3 * ph)) * swell(t, 0.04, 1.0, 0.11)
+    place(out, _end_fade(_norm(squeak), 0.03), 0.015, 0.7)
+    tp = times(0.4)
+    puff = svf_bandpass(noise(rng, len(tp)), 2200.0 * np.exp(-tp / 0.08) + 500.0, 1.1) * attack_decay(tp, 0.01, 0.1)
+    place(out, _end_fade(_norm(puff), 0.04), 0.0, 0.6)
+    place(out, _crackle(rng, 0.35, 120.0, 10.0) * decay(times(0.35), 0.12), 0.08, 0.3)
+    return out
+
+
+def dragon_imp_return(rng: np.random.Generator) -> np.ndarray:
+    """A Thunder imp comes back: a tiny thunder pop (a sharp crack, a small
+    low rumble rolling away with two echoing cracks) and a spark on A6."""
+    out = silence(0.5)
+    t = times(0.04)
+    place(out, _norm(fft_band(noise(rng, len(t)), 1000.0, 8000.0) * decay(t, 0.005)), 0.0, 1.0)
+    place(out, _norm(click(rng, 0.004, 2000.0, 10000.0)), 0.0, 0.5)
+    place(out, _norm(body_thump(180.0, 70.0, 0.3, 0.07)), 0.0, 0.5)
+    tr = times(0.42)
+    rumble = fft_band(noise(rng, len(tr)), 120.0, 1600.0) * attack_decay(tr, 0.01, 0.1) * (0.7 + 0.3 * _rough(rng, len(tr), 30.0))
+    place(out, _end_fade(_norm(rumble), 0.05), 0.0, 0.55)
+    for at, gain in ((0.07, 0.4), (0.15, 0.22)):  # the crack echoing off the clouds
+        place(out, _norm(fft_band(noise(rng, len(t)), 1500.0, 6000.0) * decay(t, 0.004)), at, gain)
+    place(out, _pearl(pitch("A6"), 0.25, 0.05), 0.01, 0.6)
+    return out
+
+
+def dragon_wave(rng: np.random.Generator) -> np.ndarray:
+    """A Cloud wave sets off: its crest breaking at once (a rushing band
+    starting at 1.8 kHz, climbing to 3 kHz by 0.15 s and falling back, with
+    a fizz of foam), over a deep rolling rumble like surf (low noise
+    swelling to 0.35 s and rolling away, heaving 4 then 2 times a second)
+    and a soft weight as it rises."""
+    out = silence(WAVE_LEN)
+    t = times(WAVE_LEN - 0.05)
+    n = len(t)
+    roll = 0.75 + 0.25 * np.sin(2 * np.pi * np.cumsum(4.0 - 2.0 * t / t[-1]) / SR)
+    env = swell(t, 0.35, 1.4, 0.45)
+    low = fft_band(noise(rng, n), 50.0, 500.0)
+    crest = svf_bandpass(noise(rng, n), vx.curve([(0.0, 1800.0), (0.15, 3000.0), (t[-1], 900.0)], n, log=True), 1.3)
+    crest_env = 0.75 * attack_decay(t, WAVE_BREAK_ATTACK, 0.3) + 0.5 * env  # it breaks at once, then rolls on
+    foam = fft_band(noise(rng, n), 3000.0, 9000.0) * _rough(rng, n, 60.0) * attack_decay(t, WAVE_BREAK_ATTACK, 0.4)
+    mix = _norm(low) * env * roll + 0.9 * _norm(crest) * crest_env + 0.35 * _norm(foam)
+    place(out, _end_fade(_norm(mix), 0.15), 0.0, 1.0)
+    place(out, _norm(body_thump(95.0, 45.0, 0.6, 0.18)), 0.02, 0.4)
+    return reverb(out, rng, 0.6, 0.15, wet=0.12, brightness=5000)
+
+
+def dragon_lock(rng: np.random.Generator) -> np.ndarray:
+    """She marks a fighter for the Streak: a glassy whine rising A5 to D7
+    over LOCK_LEN, its vibrato narrowing to a fine, ever-faster shiver as the
+    crimson ring closes in, an airy band tightening round it, opened by a
+    glint on A6 and closed by a sharp glass 'ting' on D7 as the mark is set. A shorter Telegraph starts it
+    part-way in."""
+    out = silence(LOCK_LEN + 0.45)
+    t = times(LOCK_LEN)
+    n = len(t)
+    k = t / LOCK_LEN
+    f0 = pitch(LOCK_WHINE[0]) * (pitch(LOCK_WHINE[1]) / pitch(LOCK_WHINE[0])) ** (k ** 1.6)
+    vib_rate = 6.0 + 18.0 * k
+    f = f0 * (1 + 0.03 * (1 - k) ** 1.5 * np.sin(2 * np.pi * np.cumsum(vib_rate) / SR))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    whine = np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.08 * np.sin(2.76 * ph)  # a touch of glass rod
+    hiss = noise(rng, n)
+    air = (1 - k) * _norm(svf_bandpass(hiss, f0, 2.0)) + k * _norm(svf_bandpass(hiss, f0, 20.0))  # the band narrowing round the whine
+    build = (0.6 + 0.4 * k ** 1.3) * np.clip(t / 0.02, 0, 1)
+    place(out, _end_fade(_norm(_norm(whine) + 0.4 * _norm(air)) * build, 0.01), 0.0, 0.8)
+    place(out, _glass_chime(pitch("A6"), 0.25, 0.05), 0.0, 0.45)  # a glint as the ring appears: heard at once
+    place(out, _glass_chime(pitch("D7"), 0.45, 0.1), LOCK_LEN, 1.0)
+    place(out, _norm(click(rng, 0.003, 3000.0, 12000.0)), LOCK_LEN, 0.5)
+    return reverb(out, rng, 0.4, 0.1, wet=0.1, brightness=8000)
+
+
+def dragon_dash_windup(rng: np.random.Generator) -> np.ndarray:
+    """A Streak lane shows: a short, taut hum like a bowstring drawn (D4 and
+    A4 bowed together, brightening as it tightens, trembling at 9 Hz) with a
+    thin hiss of tension. Short, so it fits the Rage's 0.8 s Telegraph."""
+    out = silence(DASH_WINDUP_LEN)
+    t = times(DASH_WINDUP_LEN - 0.02)
+    n = len(t)
+    tremble = 1 + 0.004 * np.sin(2 * np.pi * 9.0 * t)
+    tone = np.zeros(n)
+    for note, level in (("D4", 1.0), ("A4", 0.7)):
+        ph = 2 * np.pi * np.cumsum(pitch(note) * tremble) / SR
+        tone += level * sum(np.sin(h * ph) / h ** 0.9 for h in range(1, 14))
+    bright = vx.curve([(0.0, 900.0), (t[-1], 3200.0)], n, log=True)
+    taut = svf_bandpass(tone, bright, 1.2) + 0.3 * tone
+    hiss = fft_band(noise(rng, n), 2500.0, 6000.0)
+    env = swell(t, 0.3, 1.0, 0.25) * np.clip(t / 0.03, 0, 1)
+    place(out, _end_fade(_norm(_norm(taut) + 0.08 * _norm(hiss)) * env, 0.08), 0.0, 1.0)
+    return out
+
+
+def dragon_dash(rng: np.random.Generator) -> np.ndarray:
+    """She runs a Streak lane: a fast, tearing whoosh, sharper and louder
+    than the dive (a band ripping down from 4.5 kHz to 500 Hz with a ragged,
+    tearing grain, peaking at 0.08 s), the mane fluttering fast, a crack of
+    air as she sets off and a heavy weight going by."""
+    out = silence(0.7)
+    t = times(0.66)
+    n = len(t)
+    centre = 500.0 + 4000.0 * np.exp(-t / 0.12)
+    rush = svf_bandpass(noise(rng, n), centre, 1.4)
+    tear = 0.55 + 0.45 * _rough(rng, n, 140.0)  # air ripping, not a smooth pass
+    hiss = fft_band(noise(rng, n), 4000.0, 10000.0) * decay(t, 0.1)
+    flutter = 1 + 0.25 * np.sin(2 * np.pi * 26.0 * t)
+    env = swell(t, 0.08, 1.2, 0.14)
+    place(out, _end_fade(_norm(_norm(rush) * tear + 0.35 * _norm(hiss)) * env * flutter, 0.05), 0.0, 1.0)
+    place(out, _norm(click(rng, 0.005, 1500.0, 9000.0)), 0.0, 0.5)
+    place(out, _norm(body_thump(120.0, 50.0, 0.4, 0.09)), 0.03, 0.45)
+    return out
+
+
+# Her Rage, her entrance and the Pearl in the holes. Her roars are played, not
+# voiced (like the groan and the laugh): a brassy horn growl with a rasp, gongs
+# and thunder, so ADR 0017's voice acting does not apply (docs/audio.md).
+ROAR_RASP = (1200.0, 4200.0)  # Hz: the rasp band that carries a roar over a fight
+ROAR_LOW_CUT = 160.0        # Hz: the roars' lows are cut here so they carry on laptop speakers, not just subwoofers
+ROAR_WEIGHT = 0.25          # the roar's octave-down weight, under its brass
+RAGE_LEN = 2.4              # s
+INTRO_LEN = 3.0             # s
+REJECT_SPIT_AT = 0.13       # s: the Pearl pops back out of the wrong hole
+
+
+def _roar(rng: np.random.Generator, duration: float, pts: list[tuple[float, float]],
+          growl_hz: float, rasp: float = 0.6) -> np.ndarray:
+    """A dragon roar played, not voiced: a brassy horn tone (a sawtooth's
+    harmonics through two moving 'throat' bands) gliding along `pts` (time s,
+    Hz), growled by a `growl_hz` flutter in pitch and level, with an octave-
+    down weight and a rasp of noise in ROAR_RASP chopped by the same growl,
+    driven a little, peak 1. Swells to a third of the way and dies away."""
+    n = int(round(duration * SR))
+    t = np.arange(n) / SR
+    growl = np.sin(2 * np.pi * growl_hz * t + 0.6 * np.sin(2 * np.pi * growl_hz * 0.37 * t))
+    f = vx.curve(pts, n, log=True) * (1 + 0.025 * growl)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = sum(np.sin(h * ph) / h ** 0.8 for h in range(1, 24))
+    k = t / duration
+    throat = svf_bandpass(tone, 500.0 + 900.0 * np.sin(np.pi * np.clip(k * 1.4, 0, 1)), 1.8) \
+        + 0.7 * svf_bandpass(tone, 1500.0 + 1200.0 * np.sin(np.pi * np.clip(k * 1.2, 0, 1)), 2.5)
+    weight = np.sin(ph / 2)
+    chop = 0.55 + 0.45 * np.abs(growl)
+    hiss = fft_band(noise(rng, n), *ROAR_RASP) * chop * _rough(rng, n, 90.0)
+    mix = _norm(throat) * chop + ROAR_WEIGHT * _norm(weight) + rasp * _norm(hiss)
+    env = swell(t, duration * 0.3, 0.7, duration * 0.3) * np.clip(t / 0.03, 0, 1)
+    return _end_fade(_norm(saturate(_norm(mix) * env, 2.0)), 0.1)
+
+
+def _thunder_crack(rng: np.random.Generator, duration: float = 0.9) -> np.ndarray:
+    """A thunder crack: a sharp bright crack, then a low rolling rumble that
+    breaks up as it rolls away, peak 1."""
+    t = times(duration)
+    n = len(t)
+    crack = fft_band(noise(rng, n), 900.0, 9000.0) * decay(t, 0.02)
+    rumble = fft_band(noise(rng, n), 40.0, 700.0) * attack_decay(t, 0.02, duration * 0.3) * _rough(rng, n, 18.0)
+    return _end_fade(_norm(_norm(crack) + 0.8 * _norm(rumble)), 0.1)
+
+
+def dragon_rage(rng: np.random.Generator) -> np.ndarray:
+    """She flies into her Rage: a thunder crack and a dragon-dance drum hit
+    ('dong!' with a cymbal crash), then a furious brassy roar climbing D3 to
+    A3 and snarling down to D3 (growling 32 times a second, rasping at
+    1-4 kHz), a D3 gong under it and a quick drum roll as it dies away.
+    Angry, but still a cartoon dragon."""
+    out = silence(RAGE_LEN)
+    place(out, _thunder_crack(rng, 1.0), 0.0, 0.7)
+    place(out, _norm(taiko(rng, 70.0, 0.6, 0.18)), 0.0, 0.7)
+    place(out, _norm(cymbal(rng, 1.2, 0.35, low=2500.0)), 0.01, 0.45)
+    roar = _roar(rng, 1.9, [(0.0, pitch("D3")), (0.35, pitch("A3")), (1.1, pitch("G3")), (1.9, pitch("D3"))], 32.0, rasp=0.85)
+    place(out, roar, 0.12, 1.0)
+    place(out, _end_fade(_norm(gong(pitch("D3"), 2.1)), 0.2), 0.1, 0.35)
+    for i, at in enumerate((1.45, 1.58, 1.69, 1.78, 1.86)):  # the dragon-dance drums rolling on
+        place(out, _norm(taiko(rng, 95.0, 0.3, 0.08)), at, 0.25 + 0.06 * i)
+    place(out, _norm(cymbal(rng, 0.5, 0.12, low=3000.0)), 1.86, 0.3)
+    return reverb(fft_band(out, ROAR_LOW_CUT), rng, 0.9, 0.22, wet=0.18, brightness=6000)
+
+
+def dragon_intro(rng: np.random.Generator) -> np.ndarray:
+    """Lady Lung arrives: wind rushing in over the clouds (a band rising
+    700 Hz to 2.2 kHz, loud from the first moment, with a shimmer of
+    cymbal and an A6 glint as she sweeps in), a deep, long roar (D2 swelling up to D3, sagging to
+    A2 and D2, growling 24 times a second) over a big D3 gong and a thunder
+    roll, then, vain as ever, a bright pearl chime (D7, A6, D7) as she shows
+    off her Pearl."""
+    out = silence(INTRO_LEN)
+    t = times(1.0)
+    rush = _wind(rng, 1.0, [(0.0, 700.0), (1.0, 2200.0)], 2.0, 4.0, 0.04) * (0.7 + 0.3 * swell(t, 0.8, 1.5, 0.15))
+    place(out, _end_fade(_norm(rush), 0.1), 0.0, 0.8)
+    place(out, _norm(cymbal(rng, 1.0, 0.3, low=2500.0)), 0.0, 0.35)  # a shimmer of scales as she sweeps in
+    place(out, _glass_chime(pitch("A6"), 0.4, 0.1), 0.0, 0.3)
+    place(out, _thunder_crack(rng, 1.6), 0.6, 0.6)
+    roar = _roar(rng, 2.0, [(0.0, pitch("D2")), (0.45, pitch("D3")), (1.2, pitch("A2")), (2.0, pitch("D2"))], 24.0, rasp=0.9)
+    place(out, roar, 0.6, 1.0)
+    place(out, _end_fade(_norm(gong(pitch("D2") * 2, 2.3)), 0.3), 0.62, 0.4)
+    for at, note, gain in ((2.1, "D7", 0.5), (2.22, "A6", 0.4), (2.34, "D7", 0.55)):
+        place(out, _pearl(pitch(note), 0.45, 0.12), at, gain)
+    place(out, _glass_chime(pitch("D6"), 0.45, 0.15), 2.1, 0.3)
+    return reverb(fft_band(out, ROAR_LOW_CUT), rng, 1.1, 0.28, wet=0.22, brightness=6500)
+
+
+def _pearl_plok(freq_start: float, freq_end: float, duration: float, tc: float) -> np.ndarray:
+    """A hollow 'plok', like a ball dropping into a bamboo tube: a body that
+    falls in pitch with a strong second partial, peak 1."""
+    t = times(duration)
+    f = freq_end + (freq_start - freq_end) * np.exp(-t / 0.02)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    return _norm((np.sin(ph) + 0.5 * np.sin(2.02 * ph) + 0.2 * np.sin(3.1 * ph)) * attack_decay(t, 0.001, tc))
+
+
+def dragon_pearl_sunk(rng: np.random.Generator) -> np.ndarray:
+    """The Pearl drops into a Pearl hole: a glassy click on the rim, a hollow
+    'plok' down the hole (D5 sinking to A4) with a little rattle round it,
+    then a bright run of pearl pings rising D6 A6 D7: it's in."""
+    out = silence(0.9)
+    place(out, _pearl(pitch("D6"), 0.15, 0.03), 0.0, 0.5)
+    place(out, _norm(click(rng, 0.004, 2500.0, 10000.0)), 0.0, 0.4)
+    place(out, _pearl_plok(pitch("D5"), pitch("A4"), 0.25, 0.06), 0.05, 0.8)
+    for at, gain in ((0.11, 0.35), (0.15, 0.25), (0.18, 0.15)):  # rattling round the hole
+        place(out, _pearl_plok(pitch("A5"), pitch("D5"), 0.06, 0.012), at, gain)
+    for i, note in enumerate(("D6", "A6", "D7")):
+        place(out, _pearl(pitch(note), 0.4, 0.1), 0.24 + 0.08 * i, 0.5 + 0.1 * i)
+    return reverb(out, rng, 0.5, 0.12, wet=0.12, brightness=8000)
+
+
+def dragon_pearl_rejected(rng: np.random.Generator) -> np.ndarray:
+    """The Pearl goes into the wrong Pearl hole and pops back out: a hollow
+    'plok' in (D5 to A4), then a cartoon 'ptoo!' spit (a pop of air and a
+    quick blip up), a springy 'boing' sagging A5 to D5 as it flies back out
+    and a cheeky pearl ping on C6. Funny: a raspberry, not a fail buzzer."""
+    out = silence(0.6)
+    place(out, _norm(click(rng, 0.004, 2500.0, 10000.0)), 0.0, 0.35)
+    place(out, _pearl_plok(pitch("D5"), pitch("A4"), 0.12, 0.04), 0.0, 0.7)
+    tp = times(0.06)
+    pop = fft_band(noise(rng, len(tp)), 600.0, 5000.0) * attack_decay(tp, 0.002, 0.012)
+    place(out, _norm(pop), REJECT_SPIT_AT, 0.9)
+    place(out, _norm(body_thump(320.0, 140.0, 0.08, 0.02)), REJECT_SPIT_AT, 0.5)
+    tb = times(0.05)
+    blip = np.sin(2 * np.pi * np.cumsum(vx.curve([(0.0, 700.0), (0.05, 2400.0)], len(tb), log=True)) / SR)
+    place(out, _end_fade(blip * decay(tb, 0.02), 0.01), REJECT_SPIT_AT, 0.4)
+    tw = times(0.38)
+    f = vx.curve([(0.0, pitch("A5")), (0.38, pitch("D5"))], len(tw), log=True) * (1 + 0.05 * np.sin(2 * np.pi * 16.0 * tw))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    boing = (np.sin(ph) + 0.6 * np.sin(2 * ph) + 0.35 * np.sin(3 * ph) + 0.2 * np.sin(5 * ph)) * attack_decay(tw, 0.004, 0.12)
+    place(out, _end_fade(_norm(boing), 0.05), REJECT_SPIT_AT + 0.02, 0.6)
+    place(out, _pearl(pitch("C6"), 0.3, 0.07), REJECT_SPIT_AT + 0.05, 0.4)
+    return reverb(out, rng, 0.4, 0.08, wet=0.1, brightness=8000)
+
+
 DRAGON_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "dragon_pearl_hit": (dragon_pearl_hit, 0.15),
     "dragon_dive_windup": (dragon_dive_windup, 0.1),
@@ -4891,6 +5219,18 @@ DRAGON_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], flo
     "dragon_laugh": (dragon_laugh, 0.3),
     "dragon_pearl_glitch": (dragon_pearl_glitch, 0.03),
     "dragon_defeated": (dragon_defeated, 0.5),
+    "dragon_imp_windup": (dragon_imp_windup, 0.03),
+    "dragon_imp_orb": (dragon_imp_orb, 0.05),
+    "dragon_imp_knocked": (dragon_imp_knocked, 0.08),
+    "dragon_imp_return": (dragon_imp_return, 0.08),
+    "dragon_wave": (dragon_wave, 0.2),
+    "dragon_lock": (dragon_lock, 0.1),
+    "dragon_dash_windup": (dragon_dash_windup, 0.05),
+    "dragon_dash": (dragon_dash, 0.08),
+    "dragon_rage": (dragon_rage, 0.3),
+    "dragon_intro": (dragon_intro, 0.25),
+    "dragon_pearl_sunk": (dragon_pearl_sunk, 0.15),
+    "dragon_pearl_rejected": (dragon_pearl_rejected, 0.1),
 }
 
 
@@ -5006,7 +5346,7 @@ def soft_limit(x: np.ndarray, ceiling: float, knee: float) -> np.ndarray:
 AI_LOUDNESS_DB = -16.0
 AI_MAX_LIMIT_DB = 4.0
 BOSS_PREFIXES = ("ai_", "octopus_", "junk_", "dragon_")  # junk_: the Octopus's ship life
-BOSS_TRIM_DB = {"dragon_pearl_glitch": GLITCH_TRIM_DB}
+BOSS_TRIM_DB = {"dragon_pearl_glitch": GLITCH_TRIM_DB, "dragon_dash": DASH_TRIM_DB, **IMP_TRIM_DB}
 
 
 def window_loudness_db(x: np.ndarray, window: float = LOUDNESS_WINDOW) -> float:
