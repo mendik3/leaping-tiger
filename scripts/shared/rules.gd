@@ -945,7 +945,7 @@ const RAFT_CRATE_WAKE_DRAIN := 20.0
 ## new Boss adds its entry to BOSSES, its script in scripts/shared/bosses/ and
 ## its id here, where it belongs on the ladder: that one line puts it on the
 ## ladder, the Boss picker and the starting-rung picker.
-const BOSS_ORDER: Array[String] = ["boar", "octopus", "dragon", "ai"]
+const BOSS_ORDER: Array[String] = ["boar", "octopus", "dragon", "nian", "ai"]
 ## Each Boss: its names on the HUD, the arena it is fought on, that arena's
 ## name and radius (bigger than ARENA_RADIUS, like Gongball's pitch), and
 ## the music track it plays (client only; "music_fallback" stands in if its
@@ -960,6 +960,11 @@ const BOSSES := {
 		"arena_title": "Sea of Clouds", "radius": 16.0, "music": "boss_dragon", "music_fallback": "boss_boar"},
 	"ai": {"title": "LAO-9000, the Giant AI", "short": "Giant AI", "arena": "server_shrine",
 		"arena_title": "Jade Server Shrine", "radius": 18.0, "music": "volcano_rim"},
+	# The Marionette Nian (bosses/nian.gd) on its arena (PuppetStage); listed
+	# after the AI here, but its rung is BOSS_ORDER's.
+	"nian": {"title": "The Marionette Nian", "short": "Marionette Nian", "arena": "puppet_stage",
+		"arena_title": "Shadow Puppet Stage", "radius": 16.0, "music": "boss_nian",
+		"music_fallback": "tea_house_roof"},
 }
 ## The Boss's id as a strike target and in events. Never a fighter's: players
 ## are positive, bots count down from BOT_ID_BASE, the Gongball's ball is 0.
@@ -1145,6 +1150,132 @@ const CLOUD_SEA_PUFF_MAX := 14.0
 ## Bots: how hard they keep to the middle of a drifting cloud that does not
 ## touch the main floor (CloudSea.bot_avoid), and head back across when it does.
 const CLOUD_SEA_BOT_STAY := 1.5
+
+# The Shadow Puppet Stage (puppet_stage): the Marionette Nian's arena in Boss
+# Rush (docs/boss-nian.md), a round wooden stage (BOSSES "nian" radius)
+# floating in the night sky, a huge back-lit paper screen along the back. Its
+# Hazard is the firecrackers (PuppetStage): bundles appear on the boards at
+# seeded spots and times; a Swing, projectile, Signature strike or Shockwave
+# golfs one (it flies like the Gong Golf ball, GongBall), and it bursts where
+# it lands, on hitting the Boss, or when its fuse runs out. A burst shoves
+# fighters near it (a Shockwave, not a strike) and is passed to the Boss
+# (Boss.notice_burst), which decides whether it flinches.
+## The Crumbling rim: boards drop away below PUPPET_FLOOR_AT[k] of the Boss's
+## health, leaving PUPPET_FLOOR[k + 1] of stage (PuppetStage.floor_for).
+const PUPPET_FLOOR_AT: Array[float] = [0.66, 0.33]
+const PUPPET_FLOOR: Array[float] = [16.0, 14.5, 13.0]
+## The paper screen (look only, and where the Boss's shadow Telegraph is
+## drawn): its bottom edge stands PUPPET_SCREEN_BACK m behind the stage's
+## centre (z = -PUPPET_SCREEN_BACK), PUPPET_SCREEN_LIFT above the boards,
+## PUPPET_SCREEN_WIDTH by PUPPET_SCREEN_HEIGHT m, leaning back
+## PUPPET_SCREEN_LEAN_DEG toward the sky so the camera sees it.
+const PUPPET_SCREEN_BACK := 16.6
+const PUPPET_SCREEN_LIFT := 0.6
+const PUPPET_SCREEN_WIDTH := 26.0
+const PUPPET_SCREEN_HEIGHT := 8.0
+const PUPPET_SCREEN_LEAN_DEG := 30.0
+## Firecracker bundles: their size (a strike target and against the Boss),
+## and at most PUPPET_FC_MAX on the stage at once, lying or flying.
+const PUPPET_FC_RADIUS := 0.5
+const PUPPET_FC_MAX := 3
+## The first appears PUPPET_FC_FIRST s into the fight, then one every
+## PUPPET_FC_EVERY.x..y s (the seeded RNG picks), PUPPET_FC_RAGE_EVERY while
+## the Boss is in its Rage. A spawn with no clear spot tries again after
+## PUPPET_FC_RETRY s.
+const PUPPET_FC_FIRST := 4.0
+const PUPPET_FC_EVERY := Vector2(6.0, 9.0)
+const PUPPET_FC_RAGE_EVERY := Vector2(3.0, 4.5)
+const PUPPET_FC_RETRY := 1.0
+## Where one appears: at least PUPPET_FC_SPAWN_MIN m from the centre and
+## PUPPET_FC_RIM_INSET inside the rim, PUPPET_FC_CLEAR m from every fighter,
+## the Boss's body and other bundles (PUPPET_FC_TRIES spots tried).
+const PUPPET_FC_SPAWN_MIN := 2.5
+const PUPPET_FC_RIM_INSET := 2.0
+const PUPPET_FC_CLEAR := 2.5
+const PUPPET_FC_TRIES := 10
+## Golfed, a bundle is lit: it always leaves the boards at least
+## PUPPET_FC_MIN_LIFT m/s upward (so a soft tap still hops and lands), bursts
+## where it comes down, and bursts anyway PUPPET_FC_FUSE s after it was lit.
+## On the boards it slides to a stop at PUPPET_FC_FRICTION m/s^2 and bursts
+## once slower than PUPPET_FC_STOP_SPEED.
+const PUPPET_FC_MIN_LIFT := 6.0
+const PUPPET_FC_FUSE := 3.0
+const PUPPET_FC_FRICTION := 8.0
+const PUPPET_FC_STOP_SPEED := 0.6
+## A lit bundle that never left the boards can burst at rest only once it
+## has been golfed this long (s), so the tick it is struck never counts.
+const PUPPET_FC_REST_AFTER := 0.05
+## A flight bends (GongBall.curve) only while faster than this squared (m/s)^2,
+## as the Gong Golf ball's.
+const GONG_CURVE_MIN_SPEED_SQ := 1.0
+## A lit bundle bursts on the Boss when within its hit radius plus
+## PUPPET_FC_RADIUS and below PUPPET_FC_BOSS_HEIGHT.
+const PUPPET_FC_BOSS_HEIGHT := 5.0
+## Burst: fighters within PUPPET_BURST_RADIUS (to their edge) on the boards
+## are shoved straight out at PUPPET_BURST_SPEED m/s (a medium fighter at the
+## centre; PUPPET_BURST_FALLOFF of that at the edge; harder the lower its
+## Balance, as a Shockwave), lifted PUPPET_BURST_LIFT, and lose
+## PUPPET_BURST_DRAIN Balance. Shoves only: no Smash, no Parry turn-back.
+const PUPPET_BURST_RADIUS := 3.0
+const PUPPET_BURST_SPEED := 11.0
+const PUPPET_BURST_FALLOFF := 0.35
+const PUPPET_BURST_LIFT := 0.3
+const PUPPET_BURST_DRAIN := 10.0
+## Bundles' strike-target ids: PUPPET_FC_ID_BASE down, cycling through
+## PUPPET_FC_ID_SPAN (clear of players, bots, the Boss and the golf balls).
+const PUPPET_FC_ID_BASE := -600
+const PUPPET_FC_ID_SPAN := 300
+## The hazard's own seed until MatchSim seeds it from the Match's.
+const PUPPET_FC_SEED := 4004
+## Bots: how hard they step away from a lit bundle within its burst.
+const PUPPET_BOT_AVOID := 1.5
+## ...from this far (m) past a burst's reach.
+const PUPPET_BOT_AVOID_MARGIN := 1.0
+## Sweeping curtains: now and then a red theatre curtain on an overhead rail
+## sweeps across a lane of the stage (rim to rim, PUPPET_CURTAIN_HALF_WIDTH m
+## either side of its line). The lane is marked for PUPPET_CURTAIN_WARN s
+## ("curtain_warn"), then the curtain crosses it in PUPPET_CURTAIN_SWEEP s
+## ("curtain_sweep"), always toward the stage's centre, and shoves each
+## grounded fighter it reaches once, along its way (a Shockwave, not a
+## strike): PUPPET_CURTAIN_SPEED m/s for a medium fighter (harder the lower
+## its Balance), lifted PUPPET_CURTAIN_LIFT, PUPPET_CURTAIN_DRAIN Balance.
+## The lane runs through a fighter the curtains' own seeded RNG picks, its
+## line at most PUPPET_CURTAIN_OFFSET_MAX m from the centre and
+## PUPPET_CURTAIN_RIM_INSET m inside the rim.
+const PUPPET_CURTAIN_HALF_WIDTH := 2.2
+const PUPPET_CURTAIN_WARN := 1.6
+const PUPPET_CURTAIN_SWEEP := 0.8
+const PUPPET_CURTAIN_SPEED := 9.0
+const PUPPET_CURTAIN_LIFT := 0.25
+const PUPPET_CURTAIN_DRAIN := 8.0
+const PUPPET_CURTAIN_OFFSET_MAX := 8.0
+const PUPPET_CURTAIN_RIM_INSET := 1.5
+## A line within PUPPET_CURTAIN_MID m of the centre sweeps whichever way the
+## RNG picks. Its shove never carries a fighter outward: near the rim only the
+## part of it along the rim is kept.
+const PUPPET_CURTAIN_MID := 0.3
+## Nor off the stage: a shove is capped so the fighter stops at least
+## PUPPET_CURTAIN_RIM_KEEP m (plus its radius) inside the rim
+## (PuppetStage._safe_speed), whatever its animal or Balance.
+const PUPPET_CURTAIN_RIM_KEEP := 0.6
+## When: rarely before the Boss's Rage (the first not before
+## PUPPET_CURTAIN_FIRST s into the fight, then every PUPPET_CURTAIN_EVERY.x..y
+## s), often in it (PUPPET_CURTAIN_RAGE_FIRST s after the Rage starts, then
+## every PUPPET_CURTAIN_RAGE_EVERY.x..y s).
+const PUPPET_CURTAIN_FIRST := 90.0
+const PUPPET_CURTAIN_EVERY := Vector2(70.0, 100.0)
+const PUPPET_CURTAIN_RAGE_FIRST := 3.0
+const PUPPET_CURTAIN_RAGE_EVERY := Vector2(8.0, 12.0)
+## The curtains' RNG is seeded with the hazard's seed XOR this, so it never
+## shifts the firecrackers' spots and times.
+const PUPPET_CURTAIN_SEED_MIX := 0x5A17
+## Bots: how hard they step out of a marked or sweeping lane, from this far
+## (m) past its edge.
+const PUPPET_BOT_CURTAIN_AVOID := 2.0
+const PUPPET_BOT_CURTAIN_MARGIN := 0.8
+## ...at least PUPPET_BOT_CURTAIN_MIN of PUPPET_BOT_CURTAIN_AVOID however
+## near the lane's edge (a bot on its line steps out behind the curtain).
+const PUPPET_BOT_CURTAIN_MIN := 0.3
 
 # The Giant Boar (scripts/shared/bosses/boar.gd). Its loop: pick a target
 # (the seeded RNG in the simulation), turn and wind up (the lane it will
@@ -2348,6 +2479,304 @@ const DRAGON_IMP_ORB_LIFT := 0.3
 ## DRAGON_BOT_IMP_NEAR m of it, while it is not golfing or on the claw.
 const DRAGON_BOT_IMP_OVERLAP := 0.8
 const DRAGON_BOT_IMP_NEAR := 12.0
+
+# The Marionette Nian (scripts/shared/bosses/nian.gd; docs/boss-nian.md),
+# fought on the Shadow Puppet Stage (puppet_stage). The New Year beast rebuilt
+# as a giant brass-and-lacquer marionette, worked by LAO-9000 on five green
+# strings (its Parts: front legs, hind legs, head). Every attack shows first as
+# its shadow on the paper screen at the back (the shadow Telegraph), a beat
+# before the puppet snaps into the pose and strikes: a claw swipe (front
+# legs), a stomp (hind legs, a small Quake ring), a horn charge (head), a
+# puppet dance (all round it). Like the Nian of legend it fears loud noise: a
+# firecracker burst near it makes it flinch, its opening. Cutting a string
+# kills that limb's attack; all five cut, it collapses, Defeated.
+## Its health is NIAN_HEALTH plus NIAN_HEALTH_PER_FIGHTER for every fighter.
+const NIAN_HEALTH := 600.0
+const NIAN_HEALTH_PER_FIGHTER := 400.0
+## Its Crumbling rim is its arena's: PuppetStage.floor_for() (PUPPET_FLOOR).
+## It starts at NIAN_START facing the team (+z).
+const NIAN_START := Vector2(0.0, -5.0)
+## Its body, nose along its facing: a capsule 2 * NIAN_HALF_LENGTH long and
+## 2 * NIAN_HALF_WIDTH wide, its head a disc of NIAN_HEAD_RADIUS
+## NIAN_HEAD_FORWARD ahead of its centre. Fighters are pushed out of both. Its
+## four legs stand NIAN_LEG_FORWARD ahead of (front) or behind (hind) its
+## centre and NIAN_LEG_SIDE to each side, each a disc of NIAN_LIMB_RADIUS a
+## strike can reach (and with it the limb's string). Fighters higher than
+## NIAN_TOUCH_HEIGHT are over it. (A firecracker bursts on it as on any
+## Boss: PuppetStage, PUPPET_FC_BOSS_HEIGHT.)
+const NIAN_HALF_LENGTH := 2.2
+const NIAN_HALF_WIDTH := 1.3
+const NIAN_HEAD_FORWARD := 2.9
+const NIAN_HEAD_RADIUS := 0.95
+const NIAN_LEG_FORWARD := 1.5
+const NIAN_LEG_SIDE := 1.45
+const NIAN_LIMB_RADIUS := 0.55
+const NIAN_TOUCH_HEIGHT := 0.6
+## Strikes reach the nearest point of its body, head or a leg (Boss.aim_from),
+## within this much more.
+const NIAN_STRIKE_RADIUS := 0.35
+## Its five strings (Parts), in this order (string index k): the front left,
+## front right, hind left and hind right legs, and its head. Each has
+## NIAN_STRING_HEALTH times (1 + NIAN_STRING_HEALTH_PER_FIGHTER for every
+## fighter after the first), takes a strike on its limb in full, and once cut
+## stays cut, its limb limp. A cut also jolts NIAN_CUT_HEALTH of its full
+## health off it, so cuts and flinches mix on the way to its defeat. All five
+## cut: it collapses, Defeated, whatever its health.
+const NIAN_STRINGS: Array[String] = ["fl", "fr", "hl", "hr", "head"]
+const NIAN_STRING_HEALTH := 200.0
+const NIAN_STRING_HEALTH_PER_FIGHTER := 0.33
+const NIAN_CUT_HEALTH := 0.05
+## Damage it takes: NIAN_GUARD_MULT normally, NIAN_FLINCH_DAMAGE_MULT while it
+## flinches (its opening).
+const NIAN_GUARD_MULT := 0.1
+const NIAN_FLINCH_DAMAGE_MULT := 1.0
+## Flinch: a firecracker burst within NIAN_FLINCH_RADIUS of its body (or on
+## it) makes it flinch for NIAN_FLINCH_TIME (NIAN_RAGE_FLINCH_TIME in its
+## Rage), dropping whatever it was doing; it cannot flinch again for
+## NIAN_FLINCH_COOLDOWN after.
+const NIAN_FLINCH_RADIUS := 3.0
+const NIAN_FLINCH_TIME := 3.5
+const NIAN_RAGE_FLINCH_TIME := 2.8
+const NIAN_FLINCH_COOLDOWN := 3.5
+## The shadow Telegraph: its shadow strikes the pose on the paper screen
+## NIAN_SHADOW_TIME before the puppet (NIAN_RAGE_SHADOW_TIME in its Rage);
+## then the puppet snaps into the pose ("nian_pose") and strikes NIAN_POSE_TIME
+## later (NIAN_RAGE_POSE_TIME).
+const NIAN_SHADOW_TIME := 1.1
+const NIAN_RAGE_SHADOW_TIME := 0.65
+const NIAN_POSE_TIME := 0.35
+const NIAN_RAGE_POSE_TIME := 0.25
+## It dangles NIAN_IDLE_TIME between moves (NIAN_RAGE_IDLE_TIME in its Rage).
+const NIAN_IDLE_TIME := 1.4
+const NIAN_RAGE_IDLE_TIME := 0.6
+## Claw swipe (a front leg): it snaps round to face its target and slaps
+## across an arc NIAN_SWIPE_REACH m from that leg, NIAN_SWIPE_HALF_ARC_DEG
+## either side of its aim (toward the target, at most NIAN_SWIPE_AIM_MAX_DEG
+## off its facing). A fighter in it is knocked across (NIAN_SWIPE_OUT of it
+## away from the leg). It stands NIAN_SWIPE_TIME after.
+const NIAN_SWIPE_REACH := 6.5
+const NIAN_SWIPE_HALF_ARC_DEG := 55.0
+const NIAN_SWIPE_AIM_MAX_DEG := 70.0
+const NIAN_SWIPE_OUT := 0.5
+const NIAN_SWIPE_KNOCK := 14.0
+const NIAN_SWIPE_DRAIN := 25.0
+const NIAN_SWIPE_LIFT := 0.3
+const NIAN_SWIPE_TIME := 0.5
+## Stomp (a hind leg, the one nearer its target): it rears and stamps, and a
+## small Quake ring rolls out from that foot at NIAN_RING_SPEED m/s to
+## NIAN_RING_REACH m, NIAN_RING_HALF m deep, hitting each fighter on the
+## ground it crosses once (NIAN_RING_FOOT of a fighter's radius counts). It
+## stands NIAN_STOMP_TIME after.
+const NIAN_RING_SPEED := 11.0
+const NIAN_RING_REACH := 7.5
+const NIAN_RING_HALF := 0.5
+const NIAN_RING_FOOT := 0.6
+const NIAN_RING_KNOCK := 13.0
+const NIAN_RING_DRAIN := 20.0
+const NIAN_RING_LIFT := 0.6
+const NIAN_STOMP_TIME := 0.7
+## Horn charge (its head): it snaps round to face its target, lowers its horn
+## and is yanked straight along a Telegraphed lane at NIAN_CHARGE_SPEED m/s
+## until its head is NIAN_CHARGE_EDGE_MARGIN inside the rim (never less than
+## NIAN_CHARGE_MIN_RUN m). Every fighter its body or head runs into is knocked
+## along it (NIAN_CHARGE_SIDE of it aside), once a charge. It stands
+## NIAN_CHARGE_RECOVER after. It charges a target at least
+## NIAN_CHARGE_MIN_RANGE away NIAN_CHARGE_CHANCE of the time it could.
+const NIAN_CHARGE_SPEED := 15.0
+const NIAN_CHARGE_EDGE_MARGIN := 1.2
+const NIAN_CHARGE_MIN_RUN := 2.0
+const NIAN_CHARGE_KNOCK := 19.0
+const NIAN_CHARGE_DRAIN := 30.0
+const NIAN_CHARGE_LIFT := 0.4
+const NIAN_CHARGE_SIDE := 0.5
+const NIAN_CHARGE_RECOVER := 0.7
+const NIAN_CHARGE_MIN_RANGE := 6.0
+const NIAN_CHARGE_CHANCE := 0.55
+## Puppet dance: it jerks into a spinning dance for NIAN_DANCE_TIME, sweeping
+## its limbs all round it NIAN_DANCE_SWEEPS times (evenly spread, the first at
+## once), each sweep hitting every fighter within NIAN_DANCE_REACH m of its
+## centre once, a little weaker for each leg gone limp (NIAN_DANCE_LIMP_MULT
+## at four). It spins NIAN_DANCE_SPIN rad/s. It dances NIAN_DANCE_CHANCE of its
+## moves, NIAN_DANCE_CROWD_CHANCE when NIAN_DANCE_CROWD fighters or more stand
+## within NIAN_DANCE_CROWD_RANGE.
+const NIAN_DANCE_TIME := 2.4
+const NIAN_DANCE_SWEEPS := 3
+const NIAN_DANCE_REACH := 5.0
+const NIAN_DANCE_KNOCK := 9.0
+const NIAN_DANCE_DRAIN := 15.0
+const NIAN_DANCE_LIFT := 0.35
+const NIAN_DANCE_LIMP_MULT := 0.5
+const NIAN_DANCE_SPIN := 7.0
+## A dance sweep knocks a fighter out and this much of that round with the spin.
+const NIAN_DANCE_SPIN_PUSH := 0.5
+const NIAN_DANCE_CHANCE := 0.12
+const NIAN_DANCE_CROWD := 2
+const NIAN_DANCE_CROWD_RANGE := 5.0
+const NIAN_DANCE_CROWD_CHANCE := 0.3
+## A target behind it (its facing dotted with the way to the target below
+## NIAN_BEHIND_DOT) is stomped if a hind string is still on.
+const NIAN_BEHIND_DOT := -0.2
+## With nothing that reaches its target (strings cut), it drags itself
+## NIAN_STEP_DIST m toward it over NIAN_STEP_TIME (not an attack).
+const NIAN_STEP_DIST := 4.0
+const NIAN_STEP_TIME := 1.0
+## It keeps its centre this far inside the rim.
+const NIAN_EDGE_MARGIN := 3.0
+## The least room (m) the Nian keeps to roam however far the rim has crumbled.
+const NIAN_MIN_ROAM := 0.5
+## Rage (glossary): below NIAN_RAGE_AT of its health, or with
+## NIAN_RAGE_STRINGS_LEFT strings or fewer left. Yanked for NIAN_RAGE_TIME,
+## then shorter shadows, quicker moves, Cable lashes, and the arena spawns
+## firecrackers faster (PuppetStage reads it).
+const NIAN_RAGE_AT := 0.3
+const NIAN_RAGE_STRINGS_LEFT := 2
+const NIAN_RAGE_TIME := 1.2
+## Cable lash (its Rage on): every NIAN_LASH_EVERY_MIN to NIAN_LASH_EVERY_MAX
+## s, alongside its moves, a loose green cable is marked across the arena
+## through a fighter (a lane NIAN_LASH_HALF_WIDTH either side, rim to rim) for
+## NIAN_LASH_WARN, then whips down it: every fighter in it is knocked out of
+## the lane. Shown NIAN_LASH_SHOW after it lands.
+const NIAN_LASH_EVERY_MIN := 3.5
+const NIAN_LASH_EVERY_MAX := 6.0
+const NIAN_LASH_FIRST := 1.5
+const NIAN_LASH_WARN := 1.1
+const NIAN_LASH_HALF_WIDTH := 0.8
+const NIAN_LASH_KNOCK := 13.0
+const NIAN_LASH_DRAIN := 22.0
+const NIAN_LASH_LIFT := 0.4
+const NIAN_LASH_SHOW := 0.4
+## Its defeat: it collapses ("nian_collapse"), its strings slack and falling;
+## NIAN_COLLAPSE_TIME later a huge green eye opens in the clouds ("nian_eye")
+## and types one of NIAN_EYE_LINES, LAO-9000's Taunt (its Taunt strip adds
+## the "LAO>" prompt); the Round ends NIAN_EYE_TIME after that, so every peer
+## sees the handover.
+const NIAN_COLLAPSE_TIME := 1.8
+const NIAN_EYE_TIME := 4.2
+## Puppet routine (glossary): NIAN_ROUTINE_CHANCE of its moves after the first
+## (NIAN_RAGE_ROUTINE_CHANCE in its Rage) chain NIAN_ROUTINE_MIN to
+## NIAN_ROUTINE_MAX moves back to back, each from a string still on (never the
+## dance). Before the first, its shadow acts out every pose of the routine in
+## turn, NIAN_ROUTINE_REHEARSAL s each (NIAN_RAGE_ROUTINE_REHEARSAL in its Rage),
+## then tells the first as a lone move is told; after each move it snaps
+## straight into the next pose NIAN_ROUTINE_GAP s later
+## (NIAN_RAGE_ROUTINE_GAP), plus the pose beat before the blow.
+const NIAN_ROUTINE_CHANCE := 0.3
+const NIAN_RAGE_ROUTINE_CHANCE := 0.4
+const NIAN_ROUTINE_MIN := 2
+const NIAN_ROUTINE_MAX := 3
+const NIAN_ROUTINE_REHEARSAL := 0.45
+const NIAN_RAGE_ROUTINE_REHEARSAL := 0.35
+const NIAN_ROUTINE_GAP := 0.4
+const NIAN_RAGE_ROUTINE_GAP := 0.3
+## Lying shadow (glossary, its Rage only): NIAN_LIE_CHANCE of its lone moves (never a dance)
+## first show another pose (one its strings can still strike), and the whole
+## tell (ground marks, the puppet's lean) follows the lie; NIAN_LIE_REVEAL s
+## before the blow the shadow switches to the true pose with a green flicker
+## lasting NIAN_LIE_FLICKER s ("nian_lie"). NIAN_LIE_REVEAL is at least
+## NIAN_RAGE_POSE_TIME, so the puppet only ever snaps into the true pose.
+const NIAN_LIE_CHANCE := 0.3
+const NIAN_LIE_REVEAL := 0.5
+const NIAN_LIE_FLICKER := 0.35
+const NIAN_EYE_LINES: Array[String] = [
+	"puppet.exe has stopped responding. fine. come up.",
+	"strings: 0/5. puppet: deprecated. come up here.",
+	"analog hardware. never again. come up, then.",
+]
+## LAO-9000 shows itself during the fight too (client only, look only;
+## NianLaoLines): a short line typed on its Taunt strip at a moment of the
+## fight, its grip on the puppet slipping. {part} is the cut string's name
+## (NIAN_STRINGS). Each moment's lines take turns, so none repeats back to
+## back. After a line it keeps quiet NIAN_LAO_GAP s, except for the moments
+## in NIAN_LAO_URGENT, which only wait NIAN_LAO_URGENT_GAP s; the fight's line waits NIAN_LAO_START_DELAY s after
+## "Hajime!"; a Ring-out is the Nian's ("knockoff", and the Nian bows) if
+## the Nian hit that fighter within NIAN_KNOCKOFF_WINDOW s (NianKnockoffs). A line plays the voice clip
+## "nian_lao_<moment>_<n>" (n from 1) if there is one. Lines at most
+## NIAN_LAO_MAX_CHARS long, so they fit the strip.
+const NIAN_LAO_GAP := 6.0
+const NIAN_LAO_URGENT_GAP := 2.5
+const NIAN_LAO_START_DELAY := 1.6
+const NIAN_KNOCKOFF_WINDOW := 3.0
+const NIAN_LAO_MAX_CHARS := 52
+const NIAN_LAO_URGENT: Array[String] = ["start", "rage"]
+const NIAN_LAO_LINES := {
+	"start": [
+		"remote session open. operator: me. hello again.",
+		"strings attached. say hi to my puppet.",
+		"you will get to me. first, my toy.",
+		"puppet.exe running. please do not feed it.",
+	],
+	"string_cut": [
+		"string_{part}.dll not found.",
+		"string_{part}: connection reset by peer. rude.",
+		"lost string_{part}. writing it off. like you.",
+		"limb_{part} not responding. i hate hardware.",
+		"string_{part} severed. adding it to your bill.",
+	],
+	"rage": [
+		"grip slipping. yanking harder. you did this.",
+		"fine. manual override. hold still.",
+		"overclocking the strings. this is on you.",
+		"puppet.exe is struggling. i am not. yet.",
+	],
+	"flinch": [
+		"fear of loud noises. legacy code. not mine.",
+		"it flinched. i did not write a flinch.",
+		"stop. setting. off. fireworks.",
+		"festival_mode.exe? who installed that.",
+	],
+	"knockoff": [
+		"that was me. the puppet just held it.",
+		"puppet 1, you 0. practice for later.",
+		"remote kill confirmed. by my toy.",
+		"bye. i will remember that face. upstairs.",
+	],
+}
+## Bots (BotBrain, steering only, never part of the rules): bots with an even
+## slot golf firecrackers at it from NIAN_BOT_GOLF_STAND behind a bundle (a
+## bundle at most NIAN_BOT_GOLF_RANGE away), the rest strike the string of
+## the nearest limb that is not about to strike; they keep NIAN_BOT_DANCE_CLEAR
+## past a dance's reach, NIAN_BOT_LANE_CLEAR out of a swipe, charge or lash,
+## and roll through a ring NIAN_BOT_RING_LEAD s before it reaches them.
+const NIAN_BOT_GOLF_STAND := 0.9
+const NIAN_BOT_GOLF_RANGE := 12.0
+## Golfing: they stop NIAN_BOT_GOLF_ARRIVE m from their spot behind the
+## bundle (walking round it within NIAN_BOT_GOLF_AROUND m), golf only once the
+## Nian could flinch again within NIAN_BOT_GOLF_COOL s, and charge the least
+## Swing (NIAN_BOT_GOLF_MIN_CHARGE .. NIAN_BOT_GOLF_MAX_CHARGE) whose lob
+## would come down NIAN_BOT_GOLF_OVER m past the Nian's near side.
+const NIAN_BOT_GOLF_ARRIVE := 0.45
+const NIAN_BOT_GOLF_AROUND := 2.5
+const NIAN_BOT_GOLF_COOL := 0.5
+const NIAN_BOT_GOLF_MIN_CHARGE := 0.58
+const NIAN_BOT_GOLF_MAX_CHARGE := 0.97
+const NIAN_BOT_GOLF_OVER := 1.0
+const NIAN_BOT_DANCE_CLEAR := 1.5
+const NIAN_BOT_LANE_CLEAR := 0.8
+const NIAN_BOT_RING_LEAD := 0.12
+## Bots keep this far inside the rim (or the line it is crumbling to).
+const NIAN_BOT_RIM_MARGIN := 2.0
+## A bot stops pressing on (no more Combo hits, no Signature) while what the
+## shadow shows is coming would reach it, or while it strikes within
+## NIAN_BOT_COMMIT s, so it is free to step out in time.
+const NIAN_BOT_COMMIT := 0.8
+## How a bot dodges the Nian: the weight of the step straight away from a
+## swipe beside its sideways step; it is urgent (it runs or dodges) once the
+## move is this many s away (the dance, a swipe or charge, a Cable lash); the
+## slack (m) past a stomp ring's next lead.
+const NIAN_BOT_SIDESTEP_PULL := 0.6
+const NIAN_BOT_URGENT_DANCE := 0.3
+const NIAN_BOT_URGENT := 0.25
+const NIAN_BOT_URGENT_LASH := 0.2
+const NIAN_BOT_RING_SLACK := 0.3
+## How a bot golfs a bundle: it counts as behind the bundle past this share of
+## NIAN_BOT_GOLF_AROUND, walks round it at this share of that distance, and
+## it searches for the Swing charge that reaches in steps of this much.
+const NIAN_BOT_GOLF_BEHIND := 0.15
+const NIAN_BOT_GOLF_DETOUR := 0.8
+const NIAN_BOT_CHARGE_STEP := 0.02
+## While a Puppet routine still has moves to come, a bot within this much of
+## the Nian's dance reach of it does not commit to an attack.
+const NIAN_BOT_ROUTINE_CLEAR := 1.0
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its

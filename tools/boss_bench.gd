@@ -33,6 +33,9 @@ func _init() -> void:
 				var sunk := 0
 				var spat := 0
 				var grabs := 0
+				var flinches := 0  # the Marionette Nian's
+				var bursts := 0
+				var golfs := 0
 				var ticks := 0
 				for k in 420 * Rules.TICK_RATE:
 					var inputs := {}
@@ -50,8 +53,14 @@ func _init() -> void:
 							spat += 1
 						elif t == "dragon_grab":
 							grabs += 1
-						elif t in ["boar_hit", "ai_shot_hit", "ai_sweep_hit", "octopus_hit", "dragon_hit"] and bool(e.get("smash", false)):
+						elif t in ["boar_hit", "ai_shot_hit", "ai_sweep_hit", "octopus_hit", "dragon_hit", "nian_hit"] and bool(e.get("smash", false)):
 							smashes += 1
+						elif t == "nian_flinch":
+							flinches += 1
+						elif t == "firecracker_burst":
+							bursts += 1
+						elif t == "firecracker_hit":
+							golfs += 1
 					if m.finished:
 						break
 				var b: Boss = m.sim.boss
@@ -62,6 +71,8 @@ func _init() -> void:
 					ticks * Rules.DT, ringouts, smashes, 100.0 * b.health / b.max_health]
 				if b is DragonBoss:
 					line += "  Pearl sunk %2d spat out %2d grabbed %2d" % [sunk, spat, grabs]
+				if b is NianBoss:
+					line += " strings %d golfs %2d bursts %2d flinches %2d" % [(b as NianBoss).strings_left(), golfs, bursts, flinches]
 				lines.append(line)
 			print("%s, %d bots: team won %d/%d" % [boss_id, team, wins, runs])
 			for l in lines:

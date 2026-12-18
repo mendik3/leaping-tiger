@@ -288,23 +288,34 @@ func test_deterministic_on_every_arena() -> void:
 
 func test_it_runs_twice_coming_back() -> void:
 	print("firecrackers: the Nian makes FC_RUNS runs, the next from near where the last left")
-	var sim := _string(Vector3(0, 0, -7), Vector3(0, 0, 7), 0.0, Rules.FC_RUNS)
-	var tw := sim.twists
-	var first_exit := tw.lane_to
-	var lanes: Array[Vector2] = [tw.lane_from]
-	var ends := 0
-	for i in int(20.0 * Rules.TICK_RATE):
-		sim.step({})
-		if tw.kind != "" and not tw.lane_from.is_equal_approx(lanes[-1]):
-			lanes.append(tw.lane_from)
-		ends += _of(sim.events, "twist_end").size()
-		if tw.kind == "":
-			break
-	t.check(lanes.size() == Rules.FC_RUNS, "%d runs (%d)" % [Rules.FC_RUNS, lanes.size()])
-	t.check(ends == 1, "one twist_end, after the last run")
-	if lanes.size() > 1:
-		t.check(lanes[1].distance_to(first_exit) <= lanes[1].distance_to(-first_exit),
-			"the second run starts on the side the first one left by")
+	# Over many seeds, so the second lane's random draw can't pass or fail by luck.
+	var bad_runs := 0
+	var bad_ends := 0
+	var bad_side := 0
+	for s in 40:
+		var sim := _string(Vector3(0, 0, -7), Vector3(0, 0, 7), 0.0, Rules.FC_RUNS)
+		var tw := sim.twists
+		tw.seed_with(1000 + s)
+		var first_exit := tw.lane_to
+		var lanes: Array[Vector2] = [tw.lane_from]
+		var ends := 0
+		for i in int(30.0 * Rules.TICK_RATE):
+			sim.step({})
+			if tw.kind != "" and not tw.lane_from.is_equal_approx(lanes[-1]):
+				lanes.append(tw.lane_from)
+			ends += _of(sim.events, "twist_end").size()
+			if tw.kind == "":
+				break
+		if lanes.size() != Rules.FC_RUNS:
+			bad_runs += 1
+		# A pop that knocks a fighter off ends the Round, and the Twist with it.
+		if ends != 1 and sim.phase == RoundSim.Phase.FIGHT:
+			bad_ends += 1
+		if lanes.size() > 1 and lanes[1].distance_to(first_exit) > lanes[1].distance_to(-first_exit):
+			bad_side += 1
+	t.check(bad_runs == 0, "%d runs every time (%d seeds didn't)" % [Rules.FC_RUNS, bad_runs])
+	t.check(bad_ends == 0, "one twist_end, after the last run (%d seeds didn't)" % bad_ends)
+	t.check(bad_side == 0, "the second run starts on the side the first one left by (%d of 40 didn't)" % bad_side)
 	t.done()
 
 
