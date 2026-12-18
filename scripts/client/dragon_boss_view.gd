@@ -19,19 +19,22 @@ extends BossView
 ## dragon of primitives stands in. assets/bosses/dragon_pearl.glb is the
 ## Pearl, a glowing sphere without it. Sounds play by event name
 ## (dragon_<what>.wav, a missing one skipped for an older stand-in).
+##
+## The Cloud wave is drawn here as a wall of storm-cloud billows (no longer
+## dragon_cloud_wave.glb, whose thin inked roll read as a dark rope). Her
+## segments covering a fighter fade see-through, with a ring and marker drawn
+## through her. Impacts, glows, trails and lightning go through dragon_fx.gd's
+## fixed pools, and a big impact holds her pose a beat (her own hit-stop).
 
 const GLB := "res://assets/bosses/dragon.glb"
 const PEARL_GLB := "res://assets/bosses/dragon_pearl.glb"
 const BOLT_GLB := "res://assets/bosses/dragon_bolt.glb"
 const ORB_GLB := "res://assets/bosses/dragon_imp_orb.glb"
-const WAVE_GLB := "res://assets/bosses/dragon_cloud_wave.glb"
 const FLAME_SWAY_HZ := 1.8     ## the flames' slow breathing (no frame swaps: they jittered)
 const FLAME_SWAY := 0.07      ## how far they breathe, a fraction of their size
 const FLAME_SPIN := 0.5       ## rad/s the Pearl's aura turns, so its tongues flow round
 const PEARL_FLAME_H := 0.5    ## the Pearl aura's height, scaled so it hugs the Pearl
 const BOLT_FLAME_LEN := 0.7   ## the bolt flame's tongues, shortened along its trail (+Z)
-const WAVE_SEG := 2.0      ## m: one dragon_cloud_wave.glb segment's width
-const WAVE_SEG_STEP := 1.6 ## m at most between segment centres, so their ends overlap
 const BACK_TINT_A := 0.45  ## a returned shot's tint over its model
 ## The clip for each DragonBoss.Act, and the ones that loop.
 const DRAGON_CLIPS := ["Idle", "DiveWindup", "Dive", "Idle", "Idle", "Bolt", "Idle", "Idle", "Laugh", "Crash",
@@ -59,7 +62,6 @@ const SHAPE_LAG := 0.12   ## s: how far the tail tip's shape lags the head's (fo
 const LIE_RATE := 7.0     ## /s: easing into and out of lying as a bridge, and of the sway
 const GUST_COL := Color(0.97, 0.98, 1.0)  ## the tail sweep's wind and cloud
 const GUST_OUT := 0.8    ## s the gust's wake lingers after the sweep, handing off to the wave
-const PUFF_MAX := 90
 const FLUTTER := preload("res://scripts/client/dragon_flutter.gd")
 ## Her poses (view only): springs toward each act's pose, so a release
 ## overshoots into follow-through instead of stopping dead.
@@ -77,7 +79,7 @@ const LAUNCH_FOR := 1.1   ## s the lift-off's whip runs down her body
 const BREATH_HZ := 0.42   ## her slow, limp breathing as a bridge
 const WAVE_GROW := 0.3    ## s a wave segment takes to swell to full
 const WAVE_UNFURL := 0.22 ## s the wave takes to unfurl along its front from her tail's side
-const WAVE_WAKE := 3.0    ## m of churned wake behind the front
+const WAVE_WAKE := 1.0    ## m of churned wake behind the front
 ## Pearl holes, drawn only, in the Sea of Clouds' own look: a dark opening
 ## onto the night sky below, cloud curls (the floor's lavender scrolls)
 ## swirling round it into the dark, and a faint jade and gold glow at its lip;
@@ -93,23 +95,125 @@ const HOLE_GOLD := Color(0.95, 0.75, 0.3, 0.7)
 const HOLE_PULL_COL := Color(0.2, 0.7, 0.48, 0.35)
 const HOLE_SUNK_COL := Color(1.0, 0.6, 0.85, 0.9)
 const HOLE_ARMS := 4       ## cloud curls swirling round each hole
+## The target hole (the only one that takes the Pearl, s[36]) glows gold: a
+## thick gold lip, a soft gold halo and rings pulsing out; the other holes'
+## glow dims to HOLE_DIM so it stands out.
+const TARGET_GOLD := Color(1.0, 0.82, 0.3, 0.95)
+const HOLE_DIM := 0.35
+const TARGET_RIM := Color(0.85, 0.5, 0.12, 1.0)   ## its opening, glowing up from below
+const TARGET_CORE := Color(1.0, 0.96, 0.75, 1.0)
 const PUFF_COL := Color(0.75, 0.9, 1.0, 0.8)
-## Placeholders for the modeler to redo, dark and saturated against the white
-## cloud: the Cloud wave's wall (storm indigo, a violet crest), the Lock-on
-## dash's mark and lanes (crimson), her Pearl bolts (deep magenta).
-const WAVE_FOOT := Color(0.12, 0.14, 0.42, 0.9)
-const WAVE_CREST := Color(0.45, 0.2, 0.85, 0.75)
-const WAKE_COL := Color(0.5, 0.52, 0.92)  ## the churned wake behind a Cloud wave
-const WAVE_HEIGHT := 1.1   ## m: the wave wall's height
-const WAVE_STEPS := 40     ## segments along its arc
+## The Cloud wave: a surging wall of storm cloud, billows of lit cloud
+## piled along its arc front (slate indigo at the foot, lavender grey up its
+## face, never white, so it stands out on the cream floor), a dark band of its
+## shadow ahead, a churned wake behind and lightning flickering in its crest.
+const WAVE_FOOT := Color(0.2, 0.21, 0.38, 0.9)
+const WAKE_COL := Color(0.36, 0.37, 0.6)  ## the churned wake behind a Cloud wave
+const STORM_FOOT := Color(0.17, 0.17, 0.32)
+const STORM_MID := Color(0.31, 0.31, 0.5)
+const STORM_TOP := Color(0.47, 0.46, 0.64)
+const STORM_SPRAY := Color(0.5, 0.5, 0.7, 0.85)  ## the spray and foam it throws
+const STORM_BOLT := Color(0.85, 0.75, 1.0, 0.95)
+## Kept slim, close to the sim's band (DRAGON_WAVE_HALF either side of the
+## front), so it reads as a line a Dodge carries you through.
+const BILLOW_BACK: Array[float] = [-0.05, 0.15, 0.35, 0.55]   ## m behind the front, per row (foot first)
+const BILLOW_RAD: Array[float] = [0.62, 0.7, 0.66, 0.5]     ## radius, per row
+const BILLOW_HGT: Array[float] = [0.32, 0.72, 1.12, 1.4]    ## height, per row (for a 1.4 m wall)
+const BILLOW_STEP := 0.42  ## m between billows along the front
+const BILLOW_R := 0.36     ## m: a front billow's radius
+const WAVE_TALL := 0.85    ## m: the wall's crest height, full grown
 const DASH_COL := Color(0.78, 0.04, 0.22)
 const BOLT_COL := Color(0.72, 0.05, 0.55)
 const BOLT_BACK_COL := Color(0.0, 0.55, 0.4)
 ## Segment radii of the code dragon, head end to tail tip.
 const SEG_R0 := 0.85
 const SEG_R1 := 0.3
+## Fighters under her stay readable: a body segment (or her head) covering
+## one on screen eases to XRAY_FADE see-through, and a ring at its feet and a
+## marker over it show through her (no depth test).
+const XRAY_FADE := 0.68
+const XRAY_RATE := 12.0    ## /s: easing in and out of see-through
+const XRAY_SEG_R := 1.35   ## m: a body segment's reach on screen
+const XRAY_HEAD_R := 2.3   ## m: her head's (with its mane and whiskers)
+const XRAY_COL := Color(1.0, 0.97, 0.86, 0.95)
+const XRAY_EDGE := Color(0.1, 0.07, 0.2, 0.8)
+## Impacts (the effects' pools, DRAGON_FX): colours, and her own small
+## hit-stop, s her pose and clips hold on a big impact (the client's own
+## freeze is the fighters'; this one is hers).
+const LIFT_COL := Color(1.0, 0.25, 0.1)  ## her back's flash in the lift-off Telegraph
+const DUST_COL := Color(0.86, 0.84, 0.95)   ## cloud dust kicked up by her landings
+const SPARK_GOLD := Color(1.0, 0.8, 0.3)
+const SPARK_HOT := Color(1.0, 0.55, 0.2)
+const SHOCK_COL := Color(0.42, 0.36, 0.7, 0.85)
+const SUNK_COL := Color(1.0, 0.45, 0.78)
+const DEFEAT_COL := Color(0.55, 0.85, 0.7)
+const STOP_STUN_HIT := 0.07
+const STOP_CRASH := 0.12
+const STOP_WHISKER := 0.09
+const STOP_DEFEAT := 0.16
+const HOLD_GAP := 0.35   ## s at least between two of her hit-stops, so a flurry of hits never freezes her for long
+## The lane Telegraph (dive, Streak): a shader strip with a crisp edge at the
+## sim's half-width, a dark outline just outside it, chevrons racing along
+## it toward where she ends, a fill sweeping up it to the hit, and a glow
+## LANE_PAD m out onto the floor.
+const LANE_PAD := 0.75
+const DRAGON_LANE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec4 tint : source_color = vec4(0.95, 0.68, 0.12, 1.0);
+uniform vec4 ink : source_color = vec4(0.25, 0.08, 0.04, 1.0);
+uniform float near = 0.0;
+uniform float len_m = 10.0;
+uniform float half_m = 1.0;
+uniform float pad_m = 0.7;
+uniform float lock = 0.0;
+uniform float live = 0.0;
+void fragment() {
+	float x_m = abs(UV.x - 0.5) * 2.0 * (half_m + pad_m);
+	float along_m = UV.y * len_m;
+	float de = x_m - half_m;
+	float inside = step(de, 0.0);
+	float flow = TIME * (1.0 + 3.0 * near + 3.0 * live);
+	float cph = fract(along_m / 1.6 + x_m / max(half_m, 0.1) * 0.55 - flow);
+	float chev = smoothstep(0.0, 0.05, cph) * smoothstep(0.28, 0.2, cph) * inside * smoothstep(0.98, 0.75, x_m / max(half_m, 0.1));
+	float edge = smoothstep(0.1, 0.04, abs(de + 0.06));
+	float outline = smoothstep(0.02, 0.05, de) * smoothstep(0.17, 0.12, de);
+	float glow = exp(-max(de, 0.0) * 4.0) * (1.0 - inside) * (1.0 - outline);
+	float front = near * len_m;
+	float behind = step(along_m, front) * inside;
+	float front_line = smoothstep(0.35, 0.0, abs(along_m - front)) * inside * (1.0 - live);
+	float urgent = smoothstep(0.65, 1.0, max(near, lock)) * (0.5 + 0.5 * sin(TIME * 26.0)) * (1.0 - live);
+	float fill = inside * (0.24 + 0.26 * behind + 0.2 * urgent + 0.3 * live);
+	float ends = smoothstep(0.0, 0.4, along_m) * smoothstep(0.0, 0.4, len_m - along_m);
+	vec3 col = tint.rgb;
+	col = mix(col, vec3(1.0, 0.97, 0.85), clamp(front_line + chev * 0.55 + urgent * 0.3, 0.0, 1.0));
+	col = mix(col, ink.rgb, outline);
+	float a = fill + chev * (0.4 + 0.35 * near + 0.2 * live) + edge * 0.95 + outline * 0.75
+		+ glow * (0.25 + 0.3 * near) + front_line * 0.8;
+	ALBEDO = col;
+	ALPHA = clamp(a * ends, 0.0, 0.95);
+}
+"""
+const DIVE_INK := Color(0.32, 0.14, 0.02)
+const DASH_INK := Color(0.22, 0.0, 0.06)
+## The Pearl, her bolts and the imps' orbs: glows, trails and crackle.
+const PEARL_GLOW := Color(1.0, 0.72, 0.88, 0.75)
+const PEARL_TRAIL := Color(1.0, 0.8, 0.92, 0.8)
+const PEARL_GROUND := Color(1.0, 0.55, 0.8, 0.4)
+const TRAIL_N := 14         ## trail points kept per shot (and for the Pearl)
+const TRAIL_EVERY := 0.025  ## s between trail points
+const BOLT_GLOW := Color(0.95, 0.15, 0.7, 0.8)
+const ORB_GLOW := Color(0.55, 0.35, 1.0, 0.85)
+const ORB_ARC := Color(0.75, 0.65, 1.0, 0.95)
+const BACK_GLOW := Color(0.15, 0.85, 0.6, 0.85)
+const IMP_AIM := Color(1.0, 0.8, 0.2, 0.75)
+const IMP_INK := Color(0.3, 0.2, 0.02, 0.6)
+const FX := preload("res://scripts/client/dragon_fx.gd")
 
-var _ground: ImmediateMesh
+var _ground: ArrayMesh               ## the floor's marks, rebuilt each frame from _gv / _gc in one go
+var _gv := PackedVector3Array()
+var _gc := PackedColorArray()
+var _garr: Array = []
 var _segs: Array[Node3D] = []        ## the code dragon's, or the .glb's seg_xx
 var _head: Node3D
 var _whiskers: Array[Node3D] = []
@@ -121,8 +225,6 @@ var _bolts: Array[Node3D] = []
 var _bolt_flames: Array[Node3D] = []  ## per bolt: its .glb's flame_0 (null without the .glb)
 var _pearl_flame: Node3D = null     ## dragon_pearl.glb's flames (flames_1, flames_2 stay hidden)
 var _pearl_flame_at := Transform3D.IDENTITY
-var _waves: Array[Node3D] = []      ## pooled dragon_cloud_wave.glb segments
-var _wave_scene: PackedScene = null
 var _back_tint: StandardMaterial3D = null
 var _glb := false
 var _glb_root: Node3D = null
@@ -135,8 +237,6 @@ var _lie := 0.0                     ## 0 flying, 1 lying as a bridge, eased
 var _sway := 1.0                    ## the flying sway's weight, eased
 var _gust := PackedFloat32Array()  ## the last sweep's arc: centre x, z, from, span, reach
 var _gust_out := 0.0                ## s left of its wake
-var _puffs: Array[MeshInstance3D] = []  ## pooled cloud puffs thrown by the gust
-var _puff_data := PackedFloat32Array()  ## per puff: age, life, velocity x y z, size
 var _puff_rng := RandomNumberGenerator.new()  ## the view's own: puffs are drawn only
 var _back_mat: StandardMaterial3D   ## her back's soft glow while she lies as a bridge
 var _imps: Array[Node3D] = []        ## one per Thunder imp: [body, spark] under each
@@ -144,8 +244,6 @@ var _imp_eyes: Array[StandardMaterial3D] = []
 var _imp_seen := PackedInt32Array()   ## the state each was last drawn in
 var _imp_fall := PackedFloat32Array() ## s since knocked off (its tumble), or since back (its pop)
 var _orbs: Array[Node3D] = []
-var _wave_crests: Array[Node3D] = []  ## per pooled wave segment: its wave_crest (or null)
-var _crest_at: Array[Transform3D] = []
 var _wave_front := -1.0  ## m: the youngest rolling wave's radius this frame (-1: none)
 var _coil := 0.0          ## spring: 1 coiled back before a dive or Streak, below 0 stretched
 var _coil_v := 0.0
@@ -161,6 +259,32 @@ var _last_act := -1
 var _bank: Array[Vector3] = []  ## per segment: its eased up vector, leaning into turns
 var _flutter: Node = null
 var fighters_at: Dictionary = {}  ## id -> where its view stands (the client's, for the dash's mark)
+var _fx: FX                         ## the effects' pools (dragon_fx.gd)
+var _intro_played := false
+var _target_was := 0  ## the target hole last frame, to ring out a new pick
+var _billow_cols: Array[Color] = [STORM_FOOT, STORM_FOOT.lerp(STORM_MID, 0.6), STORM_MID.lerp(STORM_TOP, 0.4), STORM_TOP]
+var _xr_want := PackedFloat32Array()   ## see-through scratch, kept between frames
+var _xr_screen := PackedVector2Array()
+var _xr_rad := PackedFloat32Array()
+var _xr_dist := PackedFloat32Array()
+var _xr_covered: Array[Vector3] = []
+var _seg_geo: Array = []            ## per body segment, then her head: its GeometryInstance3Ds
+var _seg_fade := PackedFloat32Array()  ## each one's eased see-through
+var _xray: ImmediateMesh            ## the rings and markers drawn through her
+var _lane_mi: MeshInstance3D
+var _lane_im: ImmediateMesh
+var _lane_sh: ShaderMaterial
+var _freeze := 0.0                  ## s left of her own hit-stop
+var _held_at := -9.0                ## when her last hit-stop began
+var _held_a: Array = []             ## the snapshots she is frozen in
+var _held_b: Array = []
+var _held_t := 0.0
+var _trails: Dictionary = {}        ## shot serial (or -1 the Pearl) -> PackedVector3Array, newest first
+var _trail_seen: Dictionary = {}    ## serial -> [last place, colour] (the frame it vanishes, a burst)
+var _trail_clock := 0.0
+var _imp_aim: Dictionary = {}       ## imp -> the fighter its Telegraph aims at
+var _cam_at := Vector3(0, 30, 30)
+var _zaps: Array = []               ## short lightning cracks: [from, to, s left, seed]
 
 
 func _build() -> void:
@@ -176,7 +300,8 @@ func _build() -> void:
 	_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_dust_mat.albedo_color = Color(0.95, 0.97, 1.0, 0.6)  # cloud puffs
 	_wood_mat = ModelKit.mat(GOLD)
-	_ground = ImmediateMesh.new()
+	_ground = ArrayMesh.new()
+	_garr.resize(Mesh.ARRAY_MAX)
 	var gm := MeshInstance3D.new()
 	gm.mesh = _ground
 	var gmat := StandardMaterial3D.new()
@@ -202,6 +327,63 @@ func _build() -> void:
 	_build_pearl()
 	_set_overlay(_body)
 	_build_back_glow()
+	_fx = FX.new()
+	_fx.top_level = true
+	add_child(_fx)
+	_build_xray()
+	_build_lane()
+
+
+## Who covers a fighter: each body segment's meshes (with the legs hung on
+## them), then her head's; and the mesh drawn through her over them.
+func _build_xray() -> void:
+	for seg in _segs:
+		_seg_geo.append(_geos(seg))
+	# Not her head: seen through, its ink rim and open mouth show as a dark
+	# blob. The ring and marker drawn through her show a fighter under it.
+	_seg_geo.append([] as Array[GeometryInstance3D])
+	_seg_fade.resize(_seg_geo.size())
+	_xray = ImmediateMesh.new()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _xray
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true
+	mat.render_priority = 10
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 16384.0
+	mi.top_level = true
+	add_child(mi)
+
+
+static func _geos(node: Node) -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	if node == null:
+		return out
+	if node is GeometryInstance3D:
+		out.append(node as GeometryInstance3D)
+	for c in node.get_children():
+		out.append_array(_geos(c))
+	return out
+
+
+func _build_lane() -> void:
+	_lane_im = ImmediateMesh.new()
+	_lane_mi = MeshInstance3D.new()
+	_lane_mi.mesh = _lane_im
+	_lane_sh = ShaderMaterial.new()
+	_lane_sh.shader = Shader.new()
+	_lane_sh.shader.code = DRAGON_LANE_SHADER
+	_lane_mi.material_override = _lane_sh
+	_lane_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lane_mi.extra_cull_margin = 16384.0
+	_lane_mi.top_level = true
+	_lane_mi.visible = false
+	add_child(_lane_mi)
 
 
 ## Her back glows softly while she lies as a bridge, so the team sees it is
@@ -342,42 +524,74 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		visible = false
 		return
 	visible = true
+	if not _intro_played:
+		# Her entrance (the view is made once per Rung).
+		_intro_played = true
+		_cue("dragon_intro", "")
 	if a.size() < 30:
 		a = b
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		_cam_at = cam.global_position
+	_fx.begin_frame(_cam_at, _time)
 	var s: Array = b if t > 0.5 else a
 	var act := int(s[5])
 	var act_time := float(s[6])
+	# Her own hit-stop: her body holds the pose it had, the lift-off ripple
+	# on it too (the floor marks and the effects run on, as the sim does).
+	var pa := a
+	var pb := b
+	var pt := t
+	var pdelta := delta
+	if _freeze > 0.0 and not _held_b.is_empty():
+		_freeze -= delta
+		pa = _held_a
+		pb = _held_b
+		pt = _held_t
+		pdelta = 0.0
+	else:
+		_freeze = 0.0
+		_held_a = a
+		_held_b = b
+		_held_t = t
+	if _anim != null:
+		_anim.speed_scale = 0.0 if pdelta == 0.0 else 1.0
+	var ps: Array = pb if pt > 0.5 else pa
+	var pact := int(ps[5])
+	var pact_time := float(ps[6])
 	_flash = maxf(0.0, _flash - delta * 5.0)
-	_flash_mat.albedo_color.a = 0.28 * _flash
+	_flash_mat.albedo_color.a = 0.4 * _flash
 	_laughing = maxf(0.0, _laughing - delta)
-	var head := Vector3(lerpf(float(a[1]), float(b[1]), t), lerpf(float(a[9]), float(b[9]), t), lerpf(float(a[2]), float(b[2]), t))
-	var face := Vector2(float(a[3]), float(a[4])).slerp(Vector2(float(b[3]), float(b[4])), t)
-	var pts := _body_points(a[18] as PackedFloat32Array, b[18] as PackedFloat32Array, t)
-	var whip := _whip(s, act, act_time, head, delta)
+	var head := Vector3(lerpf(float(pa[1]), float(pb[1]), pt), lerpf(float(pa[9]), float(pb[9]), pt), lerpf(float(pa[2]), float(pb[2]), pt))
+	var face := Vector2(float(pa[3]), float(pa[4])).slerp(Vector2(float(pb[3]), float(pb[4])), pt)
+	var pts := _body_points(pa[18] as PackedFloat32Array, pb[18] as PackedFloat32Array, pt)
+	var whip := _whip(ps, pact, pact_time, head, pdelta)
 	if whip.w > 0.0:
 		var pose := _whip_pose(head, whip)
 		for i in mini(pts.size(), pose.size()):
 			pts[i] = pts[i].lerp(pose[i], whip.w)
 		face = face.slerp(-Vector2.from_angle(whip.z), whip.w)
-	var fade := clampf(1.0 - (act_time - 1.0) / 2.5, 0.0, 1.0) if act == DragonBoss.Act.DEFEATED else 1.0
-	_pose_springs(act, act_time, float(s[10]), head, delta)
+	var fade := clampf(1.0 - (pact_time - 1.0) / 2.5, 0.0, 1.0) if pact == DragonBoss.Act.DEFEATED else 1.0
+	_pose_springs(pact, pact_time, float(ps[10]), head, pdelta)
 	if _glb:
-		_lay_glb(head, face, pts, act, act_time, fade, whip.w, delta)
+		_lay_glb(head, face, pts, pact, pact_time, fade, whip.w, pdelta)
 	else:
-		_place_body(head, face, pts, act, act_time, fade)
+		_place_body(head, face, pts, pact, pact_time, fade)
+	_see_through(cam, delta, pact)
 	_place_pearl(a, b, t, s)
 	_place_bolts(s[23] as PackedFloat32Array)
 	if s.size() >= 32:
 		_place_imps(a, b, t, s, delta)
 		_place_orbs(s[31] as PackedFloat32Array)
+	_shot_trails(s, delta)
 	_play_dragon(act)
-	_ground.clear_surfaces()
-	_ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	_tri([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO], Color(0, 0, 0, 0))  # never an empty surface
+	_gv.clear()
+	_gc.clear()
 	_draw_holes(s)
 	_draw_bridge(s, pts, head, act, act_time)
 	_glow_back(s, act, act_time)
 	_draw_lane(s, act, act_time)
+	_draw_pearl_ground(s)
 	if s.size() >= 35:
 		_draw_lock(int(s[33]), act, act_time, float(s[10]))
 		_draw_waves(s[32] as PackedFloat32Array, delta)
@@ -387,7 +601,11 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_draw_puff(s, act)
 	if s.size() >= 32:
 		_draw_imp_warn(s[30] as PackedFloat32Array)
-	_ground.surface_end()
+	_ground.clear_surfaces()
+	if not _gv.is_empty():
+		_garr[Mesh.ARRAY_VERTEX] = _gv
+		_garr[Mesh.ARRAY_COLOR] = _gc
+		_ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _garr)
 	_stars.visible = act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.CRASH
 	if _stars.visible:
 		var n := _stars.get_child_count()
@@ -397,6 +615,108 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 			star.position = head + Vector3(cos(ang) * 0.9, 1.6 + 0.12 * sin(ang * 2.0), sin(ang) * 0.9)
 			star.rotation = Vector3(0.4, _time * 5.0 + i, 0)
 	_update_dust(delta)
+	_fx.end_frame(delta)
+
+
+## Her own hit-stop, s (the longest asked for wins; off with the hit-stop setting).
+func _hold(sec: float) -> void:
+	if GameSettings.current().hitstop_on() and _time - _held_at >= HOLD_GAP:
+		_freeze = maxf(_freeze, sec)
+		_held_at = _time
+
+
+## Fighters under her stay readable: a segment (or her head) nearer the
+## camera than a fighter and over it on screen eases see-through, and the
+## fighter gets a ring at its feet and a marker over its head drawn through her.
+func _see_through(cam: Camera3D, delta: float, act: int) -> void:
+	_xray.clear_surfaces()
+	if cam == null or _seg_geo.is_empty():
+		return
+	var n := _seg_geo.size()
+	if _xr_want.size() != n:
+		_xr_want.resize(n)
+		_xr_screen.resize(n)
+		_xr_rad.resize(n)
+		_xr_dist.resize(n)
+	_xr_want.fill(0.0)
+	_xr_covered.clear()
+	# Lying as a bridge she is low floor that fighters run along, and once
+	# Defeated she is gone: never faded or ringed then.
+	var lying := act == DragonBoss.Act.CRASH or act == DragonBoss.Act.STUNNED or act == DragonBoss.Act.LIFTOFF_WARN
+	var right := cam.global_basis.x
+	if not lying and act != DragonBoss.Act.DEFEATED and not fighters_at.is_empty():
+		# Each segment on screen once: where, how big, how far.
+		for i in n:
+			var node: Node3D = _segs[i] if i < _segs.size() else _head
+			var c := node.global_position
+			_xr_dist[i] = INF if cam.is_position_behind(c) else _cam_at.distance_to(c)
+			if _xr_dist[i] == INF:
+				continue
+			var sc := cam.unproject_position(c)
+			_xr_screen[i] = sc
+			var reach := (XRAY_SEG_R if i < _segs.size() else XRAY_HEAD_R) * Rules.DRAGON_MODEL_SCALE
+			_xr_rad[i] = (cam.unproject_position(c + right * reach) - sc).length()
+		for id: int in fighters_at:
+			var at := fighters_at[id] as Vector3
+			var mid := at + Vector3(0, 0.7, 0)
+			if cam.is_position_behind(mid):
+				continue
+			var sf := cam.unproject_position(mid)
+			var fr := (cam.unproject_position(mid + right * 0.6) - sf).length()
+			var df := _cam_at.distance_to(mid) - 0.3
+			var hit := false
+			for i in n:
+				if _xr_dist[i] > df:
+					continue
+				if _xr_screen[i].distance_to(sf) < _xr_rad[i] + fr:
+					_xr_want[i] = 1.0
+					hit = true
+			if hit:
+				_xr_covered.append(at)
+	var want := _xr_want
+	var covered := _xr_covered
+	for i in n:
+		var f := _ease_to(_seg_fade[i], want[i], XRAY_RATE, delta)
+		if absf(f - _seg_fade[i]) < 0.0005 and (f == 0.0 or f == 1.0):
+			continue
+		_seg_fade[i] = f if f > 0.002 else 0.0
+		for g: GeometryInstance3D in _seg_geo[i]:
+			g.transparency = XRAY_FADE * _seg_fade[i]
+	if covered.is_empty():
+		return
+	_xray.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pulse := 0.85 + 0.15 * sin(_time * 8.0)
+	for at in covered:
+		var c := Vector2(at.x, at.z)
+		var steps := 24
+		var y := at.y + 0.08
+		for k in steps:
+			var d0 := Vector2.from_angle(TAU * k / steps)
+			var d1 := Vector2.from_angle(TAU * (k + 1) / steps)
+			for band in 2:
+				var r0 := (0.74 if band == 0 else 0.78) * pulse
+				var r1 := (0.9 if band == 0 else 0.86) * pulse
+				var col := XRAY_EDGE if band == 0 else XRAY_COL
+				var v0 := Vector3(c.x + d0.x * r0, y, c.y + d0.y * r0)
+				var v1 := Vector3(c.x + d1.x * r0, y, c.y + d1.y * r0)
+				var v2 := Vector3(c.x + d1.x * r1, y, c.y + d1.y * r1)
+				var v3 := Vector3(c.x + d0.x * r1, y, c.y + d0.y * r1)
+				_xray.surface_set_color(col)
+				_xray.surface_add_vertex(v0)
+				_xray.surface_add_vertex(v1)
+				_xray.surface_add_vertex(v2)
+				_xray.surface_add_vertex(v0)
+				_xray.surface_add_vertex(v2)
+				_xray.surface_add_vertex(v3)
+		# A marker over its head, pointing down at it, facing the camera.
+		var top := at + Vector3(0, 2.3 + 0.12 * sin(_time * 6.0), 0)
+		var sd := right * 0.32
+		for tri: Array in [[top + sd * 1.25 + Vector3(0, 0.08, 0), top - sd * 1.25 + Vector3(0, 0.08, 0), top + Vector3(0, -0.5, 0), XRAY_EDGE],
+				[top + sd, top - sd, top + Vector3(0, -0.36, 0), XRAY_COL]]:
+			for q in 3:
+				_xray.surface_set_color(tri[3])
+				_xray.surface_add_vertex(tri[q])
+	_xray.surface_end()
 
 
 ## Its body's points (head end first), between two snapshots.
@@ -701,6 +1021,108 @@ func _place_pearl(a: Array, b: Array, t: float, s: Array) -> void:
 			_whiskers[k].visible = wh[k] > 0.0
 
 
+## The Pearl's, her bolts' and the imps' orbs' light: a glow round each, a
+## ribbon trail behind each in flight (the Pearl's only while struck and
+## flying), sparkles off the Pearl, an orb's crackling arcs and the sparks it
+## sheds, and a burst where a bolt or orb ends. Plus the short lightning
+## cracks of a throw or an orb's hit.
+func _shot_trails(s: Array, delta: float) -> void:
+	_trail_clock += delta
+	var step := _trail_clock >= TRAIL_EVERY
+	if step:
+		_trail_clock = 0.0
+	var live := {}
+	if _pearl.visible:
+		var pp := _pearl.global_position
+		var glitch := float(s[25]) > 0.0
+		var pc := GLITCH_COL if glitch else PEARL_GLOW
+		_fx.halo(pp, 1.5 + 0.18 * sin(_time * 3.4), Color(pc, pc.a * 0.85))
+		_fx.halo(pp, 0.75, Color(1.0, 0.95, 1.0, 0.7))
+		_trail(-1, pp, step, live, Color(PEARL_TRAIL, 0.75), 0.4)
+		if _puff_rng.randf() < delta * 7.0:
+			var off := Vector3(_puff_rng.randf_range(-0.4, 0.4), _puff_rng.randf_range(-0.1, 0.3), _puff_rng.randf_range(-0.4, 0.4))
+			_fx.spark(pp + off, Vector3(0, 0.7, 0), _puff_rng.randf_range(0.14, 0.24), 0.8, Color(pc, 0.95), -0.3)
+	var bf: PackedFloat32Array = s[23]
+	for i in bf.size() / 6:
+		var back := int(bf[i * 6 + 1]) != DragonBoss.Bolt.FLYING
+		var at := Vector3(bf[i * 6 + 2], 0.7, bf[i * 6 + 3])
+		var col := BACK_GLOW if back else BOLT_GLOW
+		_fx.halo(at, 1.45 + 0.15 * sin(_time * 11.0 + float(i)), col)
+		_trail(int(bf[i * 6]), at, step, live, col, 0.42)
+	if s.size() >= 32:
+		var of: PackedFloat32Array = s[31]
+		for i in of.size() / 6:
+			var back := int(of[i * 6 + 1]) != DragonBoss.Bolt.FLYING
+			var at := _orbs[i].global_position if i < _orbs.size() else Vector3(of[i * 6 + 2], 0.65, of[i * 6 + 3])
+			var col := BACK_GLOW if back else ORB_GLOW
+			var serial := int(of[i * 6])
+			_fx.halo(at, 2.3 + 0.4 * absf(sin(_time * 23.0 + float(i))), col)
+			# Its bright heart is as big as what it hits with (DRAGON_IMP_ORB_RADIUS).
+			_fx.halo(at, Rules.DRAGON_IMP_ORB_RADIUS * 2.0 / 0.3, Color(ORB_ARC, 0.9))
+			_trail(100000 + serial, at, step, live, col, 0.36)
+			# Crackling: arcs leaping off it, re-struck many times a second.
+			for q in 3:
+				var ang := float(serial * 7 + q) * 2.1 + floorf(_time * 18.0) * 1.3
+				var d := Vector3(cos(ang), 0.5 * sin(ang * 1.7), sin(ang)).normalized()
+				_fx.arc(at, at + d * 0.85, Color(ORB_ARC if not back else BACK_GLOW, 0.9), 0.06, 4, 0.16, serial * 10 + q)
+			if _puff_rng.randf() < delta * 22.0:
+				var v := Vector3(_puff_rng.randf_range(-2, 2), _puff_rng.randf_range(0.5, 2.5), _puff_rng.randf_range(-2, 2))
+				_fx.spark(at, v, 0.2, 0.3, Color(ORB_ARC, 0.9), 6.0)
+	# Bolts and orbs gone since last frame: a burst where each ended.
+	for key: int in _trail_seen.keys():
+		if live.has(key):
+			continue
+		var last: Array = _trail_seen[key]
+		if key != -1:
+			var at: Vector3 = last[0]
+			var col: Color = last[1]
+			_fx.spark_burst(at, 12, 6.5, col, 0.4, 0.35)
+			_fx.flash(at, 2.2, Color(col, 0.9), 0.15)
+			_fx.shock(Vector3(at.x, 0.1, at.z), 0.2, 1.6, 0.3, 0.1, Color(col, 0.75))
+		_trail_seen.erase(key)
+		_trails.erase(key)
+	for k in range(_zaps.size() - 1, -1, -1):
+		var z: Array = _zaps[k]
+		z[2] = float(z[2]) - delta
+		if float(z[2]) <= 0.0:
+			_zaps.remove_at(k)
+			continue
+		_fx.arc(z[0], z[1], ORB_ARC, 0.08, 5, 0.3, int(z[3]) + 500)
+
+
+## One trail: its point pushed every TRAIL_EVERY s, newest first, drawn as a ribbon.
+func _trail(key: int, at: Vector3, step: bool, live: Dictionary, col: Color, width: float) -> void:
+	live[key] = true
+	_trail_seen[key] = [at, col]
+	var pts: PackedVector3Array = _trails.get(key, PackedVector3Array())
+	if pts.is_empty() or pts[0].distance_to(at) > 3.0:  # new, or snapped (grabbed, popped out)
+		pts = PackedVector3Array()
+		pts.append(at)
+	if step:
+		pts.insert(0, at)
+		if pts.size() > TRAIL_N:
+			pts.resize(TRAIL_N)
+	else:
+		pts[0] = at
+	_trails[key] = pts
+	_fx.ribbon(pts, width, col)
+
+
+## Under the Pearl on the floor, a soft pink pool of its light.
+func _draw_pearl_ground(s: Array) -> void:
+	if not _pearl.visible:
+		return
+	var pp := _pearl.global_position
+	if pp.y > 2.0:
+		return
+	var c := Vector2(pp.x, pp.z)
+	var k := 1.0 - clampf(pp.y / 2.0, 0.0, 1.0)
+	var pc := GLITCH_COL if float(s[25]) > 0.0 else PEARL_GROUND
+	for j in 3:
+		_disc(c, 1.5 - 0.4 * float(j), Color(pc, 0.14 * k), 0.065 + 0.001 * float(j), 20)
+	_ring(c, 1.0 + 0.12 * sin(_time * 3.4), 0.05, Color(pc, 0.5 * k), 0.068, 28)
+
+
 func _place_bolts(bf: PackedFloat32Array) -> void:
 	var n := bf.size() / 6
 	while _bolts.size() < n:
@@ -784,17 +1206,37 @@ func _play_dragon(act: int) -> void:
 
 func _tri(p: Array[Vector3], col: Color) -> void:
 	for v in p:
-		_ground.surface_set_color(col)
-		_ground.surface_add_vertex(v)
+		_gv.append(v)
+		_gc.append(col)
+
+
+## One floor triangle.
+func _tri3(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	_gv.append(a)
+	_gv.append(b)
+	_gv.append(c)
+	_gc.append(col)
+	_gc.append(col)
+	_gc.append(col)
+
+
+## One floor vertex.
+func _gvert(v: Vector3, col: Color) -> void:
+	_gv.append(v)
+	_gc.append(col)
 
 
 func _quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, y := 0.06) -> void:
 	var va := Vector3(a.x, y, a.y)
-	var vb := Vector3(b.x, y, b.y)
 	var vc := Vector3(c.x, y, c.y)
-	var vd := Vector3(d.x, y, d.y)
-	_tri([va, vb, vc], col)
-	_tri([va, vc, vd], col)
+	_gv.append(va)
+	_gv.append(Vector3(b.x, y, b.y))
+	_gv.append(vc)
+	_gv.append(va)
+	_gv.append(vc)
+	_gv.append(Vector3(d.x, y, d.y))
+	for _i in 6:
+		_gc.append(col)
 
 
 func _strip(p0: Vector2, p1: Vector2, half: float, col: Color, y := 0.06) -> void:
@@ -882,17 +1324,29 @@ func _draw_holes(s: Array) -> void:
 	var armed := not bool(s[12]) and sunk == 0 and bool(s[29])
 	var pulse := 0.5 + 0.5 * sin(_time * 4.0)
 	var r := Rules.DRAGON_HOLE_RADIUS
+	var target := int(s[36]) if s.size() >= 37 else 0
+	if target != _target_was and target > 0:
+		# A new pick: a burst of gold rings and light so everyone looks.
+		var tc := DragonBoss.hole_point(target, rim)
+		var t3 := Vector3(tc.x, 0.1, tc.y)
+		_fx.shock(t3, 0.4, 4.0, 0.8, 0.22, TARGET_GOLD)
+		_fx.flash(t3 + Vector3(0, 0.6, 0), 3.0, Color(TARGET_GOLD, 0.8), 0.35)
+		_fx.spark_burst(t3, 16, 5.0, TARGET_GOLD, 0.35, 0.7, 1.2)
+	_target_was = target
 	for k in range(1, DragonBoss.hole_count() + 1):
 		var c := DragonBoss.hole_point(k, rim)
 		var here := sunk == k
-		if armed:
+		var is_target := target == 0 or target == k
+		var dim := 1.0 if is_target else HOLE_DIM
+		if armed and is_target:
 			_ring(c, Rules.DRAGON_HOLE_PULL_R, 0.07, Color(HOLE_PULL_COL, HOLE_PULL_COL.a * (0.6 + 0.4 * pulse)), 0.045, 36)
 		# The glow at its lip, under the curls.
-		_ring(c, r + 0.55, 0.3, Color(HOLE_JADE, HOLE_JADE.a * (0.7 + 0.3 * pulse)), 0.048, 28)
-		_ring(c, r + 0.12, 0.08, HOLE_GOLD, 0.052, 28)
+		_ring(c, r + 0.55, 0.3, Color(HOLE_JADE, HOLE_JADE.a * (0.7 + 0.3 * pulse) * dim), 0.048, 28)
+		_ring(c, r + 0.12, 0.08, Color(HOLE_GOLD, HOLE_GOLD.a * dim), 0.052, 28)
 		# The opening onto the sky below.
-		_disc(c, r, HOLE_SKY, 0.055, 28)
-		_disc(c, r * 0.55, HOLE_DEEP, 0.058, 20)
+		var lit := target == k and sunk != k
+		_disc(c, r, TARGET_RIM.lerp(TARGET_GOLD, 0.5 + 0.5 * pulse) if lit else HOLE_SKY, 0.055, 28)
+		_disc(c, r * 0.55, TARGET_CORE if lit else HOLE_DEEP, 0.058, 20)
 		for i in 2:
 			var a := _time * 0.3 + float(k) * 2.1 + PI * float(i)
 			_disc(c + Vector2.from_angle(a) * r * (0.35 + 0.25 * float(i)), 0.04, HOLE_STAR, 0.06, 5)
@@ -900,10 +1354,22 @@ func _draw_holes(s: Array) -> void:
 		var spin := _time * (2.4 if here else 0.6) * (1.0 if k % 2 == 0 else -1.0)
 		for arm in HOLE_ARMS:
 			_hole_curl(c, r, spin + TAU * float(arm) / float(HOLE_ARMS) + float(k), k % 2 == 0)
+		if lit:
+			_draw_target(c, r, pulse)
 		if here:
 			var grow := fmod(_time * 1.3, 1.0)
 			_ring(c, r + 0.2 + grow * 1.3, 0.09, Color(HOLE_SUNK_COL, HOLE_SUNK_COL.a * (1.0 - grow)), 0.07, 32)
 			_ring(c, r + 0.12, 0.12, Color(HOLE_SUNK_COL, 0.6 + 0.4 * pulse), 0.07, 28)
+
+
+## The target hole's glow: a thick gold lip, gold rings pulsing out over the
+## floor and a soft gold halo over it.
+func _draw_target(c: Vector2, r: float, pulse: float) -> void:
+	_ring(c, r + 0.12, 0.1, Color(TARGET_GOLD, 0.85 + 0.15 * pulse), 0.075, 32)
+	for i in 2:
+		var grow := fmod(_time * 0.8 + 0.5 * float(i), 1.0)
+		_ring(c, r + 0.3 + grow * 1.8, 0.12, Color(TARGET_GOLD, 0.95 * (1.0 - grow)), 0.074, 32)
+	_fx.halo(Vector3(c.x, 0.3, c.y), 2.2, Color(TARGET_GOLD, 0.45 + 0.2 * pulse))
 
 
 ## One cloud curl: a tapering band spiralling from outside the lip in over
@@ -943,7 +1409,13 @@ func _glow_back(s: Array, act: int, act_time: float) -> void:
 		_back_mat.albedo_color.a = 0.0
 		return
 	var col := _bridge_col(act, act_time)
-	_back_mat.albedo_color = Color(col, 0.22 + 0.1 * sin(_time * 3.0))
+	if act == DragonBoss.Act.LIFTOFF_WARN:
+		# The lift-off Telegraph: her whole back flashes red-hot, faster and
+		# stronger as she nears rising, over the new jade scales.
+		var k := clampf(act_time / Rules.DRAGON_LIFTOFF_WARN, 0.0, 1.0)
+		_back_mat.albedo_color = Color(LIFT_COL, 0.12 + 0.4 * k * (0.5 + 0.5 * sin(_time * (10.0 + 14.0 * k))))
+		return
+	_back_mat.albedo_color = Color(col, 0.06 + 0.04 * sin(_time * 3.0))
 
 
 ## Its body lying across the void: a flat, lit walkway the width of the
@@ -952,39 +1424,86 @@ func _draw_bridge(s: Array, pts: Array[Vector3], head: Vector3, act: int, act_ti
 	if not bool(s[28]) or pts.is_empty():
 		return
 	var col := _bridge_col(act, act_time)
+	var edge := 0.05
+	if act == DragonBoss.Act.LIFTOFF_WARN:
+		# Lifting off: the edges thicken and flash, and dust shakes off her sides.
+		var k := clampf(act_time / Rules.DRAGON_LIFTOFF_WARN, 0.0, 1.0)
+		edge = 0.07 + 0.13 * k
+		col.a = 0.9
+		if _puff_rng.randf() < get_process_delta_time() * (6.0 + 18.0 * k):
+			var p := pts[_puff_rng.randi() % pts.size()]
+			var side := Vector3(_puff_rng.randf_range(-1, 1), 0, _puff_rng.randf_range(-1, 1)).normalized()
+			_fx.puff(Vector3(p.x, 0.5, p.z) + side * 0.9, side * 2.0 + Vector3(0, 1.5, 0), 0.4, 0.5, Color(DUST_COL, 0.85))
 	var prev := Vector2(head.x, head.z)
 	for p in pts:
 		var q := Vector2(p.x, p.z)
-		_strip(prev, q, Rules.DRAGON_BRIDGE_WIDTH * 0.5, col, 0.4)
+		# Two thin edge lines, not a full-width strip, so her jade back and gold spine show.
+		var dd := (q - prev).normalized() if q.distance_to(prev) > 0.001 else Vector2.RIGHT
+		var nn := Vector2(-dd.y, dd.x) * (Rules.DRAGON_BRIDGE_WIDTH * 0.5)
+		_strip(prev + nn, q + nn, edge, col, 0.4)
+		_strip(prev - nn, q - nn, edge, col, 0.4)
 		prev = q
 
 
-## The dive's landing lane: gold, filling as it nears (orange-red if it ends
-## in a crash, so the team sees the opening coming).
+## The lane Telegraph, dive and Streak alike: the shader strip (gold for a
+## dive, orange-red for one that will end in a crash, crimson for the
+## Streak) filling up toward the hit as it nears, its chevrons racing the way
+## she will come, a dark outline so it reads on the pale cloud. A dive's end
+## gets a closing target; the Streak's lane flashes once it stops sliding.
 func _draw_lane(s: Array, act: int, act_time: float) -> void:
 	var dash := act == DragonBoss.Act.DASH_WINDUP or act == DragonBoss.Act.DASH
 	if act != DragonBoss.Act.DIVE_WINDUP and act != DragonBoss.Act.DIVE and not dash:
+		_lane_mi.visible = false
 		return
 	var l: PackedFloat32Array = s[19]
 	var from := Vector2(l[0], l[1])
 	var to := Vector2(l[2], l[3])
+	var half := l[4]
 	var crash := l[5] > 0.5
 	var windup := act == DragonBoss.Act.DIVE_WINDUP or act == DragonBoss.Act.DASH_WINDUP
-	var near := clampf(act_time / maxf(float(s[10]), 0.01), 0.0, 1.0) if windup else 1.0
+	var act_len := maxf(float(s[10]), 0.01)
+	var near := clampf(act_time / act_len, 0.0, 1.0) if windup else 1.0
 	var col := DASH_COL if dash else (CRASH_COL if crash else LANE_COL)
-	col.a = (0.5 + 0.35 * near) if dash else (0.3 + 0.4 * near)
-	_strip(from, to, l[4], col, 0.05)
-	var edge := col
-	edge.a = 0.85
-	var d := (to - from).normalized()
-	var n := Vector2(-d.y, d.x) * l[4]
-	_strip(from + n, to + n, 0.08, edge, 0.06)
-	_strip(from - n, to - n, 0.08, edge, 0.06)
-	_strip(from, from.lerp(to, near), 0.15, Color(1, 1, 1, 0.6), 0.07)
+	var length := from.distance_to(to)
+	if length < 0.1:
+		_lane_mi.visible = false
+		return
+	var d := (to - from) / length
+	var side := Vector2(-d.y, d.x) * (half + LANE_PAD)
+	_lane_mi.visible = true
+	_lane_im.clear_surfaces()
+	_lane_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var y := 0.075
+	var c := [Vector3(from.x + side.x, y, from.y + side.y), Vector3(from.x - side.x, y, from.y - side.y),
+		Vector3(to.x - side.x, y, to.y - side.y), Vector3(to.x + side.x, y, to.y + side.y)]
+	var uv := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	for q: int in [0, 1, 2, 0, 2, 3]:
+		_lane_im.surface_set_uv(uv[q])
+		_lane_im.surface_add_vertex(c[q])
+	_lane_im.surface_end()
+	var lock := 0.0
+	if act == DragonBoss.Act.DASH_WINDUP:
+		lock = 1.0 if act_len - act_time <= Rules.DRAGON_DASH_SET else 0.0
+	_lane_sh.set_shader_parameter("tint", Color(col, 1.0))
+	_lane_sh.set_shader_parameter("ink", DASH_INK if dash else DIVE_INK)
+	_lane_sh.set_shader_parameter("near", near)
+	_lane_sh.set_shader_parameter("len_m", length)
+	_lane_sh.set_shader_parameter("half_m", half)
+	_lane_sh.set_shader_parameter("pad_m", LANE_PAD)
+	_lane_sh.set_shader_parameter("lock", lock)
+	_lane_sh.set_shader_parameter("live", 0.0 if windup else 1.0)
+	if not dash and windup:
+		# Where she lands: a target closing in on the Pearl's spot.
+		var r := lerpf(half * 2.4, half * 1.05, smoothstep(0.0, 1.0, near))
+		var tc := Color(col, 0.6 + 0.35 * absf(sin(_time * (6.0 + 14.0 * near))))
+		_ring(to, r + 0.06, 0.12, Color(DIVE_INK, 0.55), 0.08, 36)
+		_ring(to, r, 0.09, tc, 0.085, 36)
+		for j in 4:
+			var dj := Vector2.from_angle(TAU * j / 4.0 + PI * 0.25)
+			_strip(to + dj * (r + 0.15), to + dj * (r + 0.75), 0.1, tc, 0.085)
 
 
 func _draw_tail(s: Array, act: int, act_time: float, delta: float) -> void:
-	_tick_puffs(delta)
 	if act != DragonBoss.Act.TAIL_WINDUP and act != DragonBoss.Act.TAIL:
 		# The gust's hand-off to the Cloud wave: the cone's wash and its bank of
 		# cloud linger, fading, only ahead of the wave's front, so the wave rolls
@@ -1030,8 +1549,8 @@ func _draw_tail(s: Array, act: int, act_time: float, delta: float) -> void:
 		var a1 := from + span * float(k + 1) / steps
 		var col := TAIL_COL
 		col.a = 0.24 + 0.3 * near if float(k + 1) / steps > done else 0.5
-		_tri([Vector3(c.x, 0.05, c.y), Vector3(c.x + cos(a0) * reach, 0.05, c.y + sin(a0) * reach),
-			Vector3(c.x + cos(a1) * reach, 0.05, c.y + sin(a1) * reach)], col)
+		_tri3(Vector3(c.x, 0.05, c.y), Vector3(c.x + cos(a0) * reach, 0.05, c.y + sin(a0) * reach),
+			Vector3(c.x + cos(a1) * reach, 0.05, c.y + sin(a1) * reach), col)
 	if act == DragonBoss.Act.TAIL_WINDUP:
 		# Wind winding up inside it: curling streaks that race faster as the hit nears.
 		for m in 6:
@@ -1087,62 +1606,23 @@ func _disc(c: Vector2, r: float, col: Color, y: float, steps := 10) -> void:
 	for k in steps:
 		var a0 := TAU * float(k) / steps
 		var a1 := TAU * float(k + 1) / steps
-		_tri([Vector3(c.x, y, c.y), Vector3(c.x + cos(a0) * r, y, c.y + sin(a0) * r),
-			Vector3(c.x + cos(a1) * r, y, c.y + sin(a1) * r)], col)
+		_tri3(Vector3(c.x, y, c.y), Vector3(c.x + cos(a0) * r, y, c.y + sin(a0) * r),
+			Vector3(c.x + cos(a1) * r, y, c.y + sin(a1) * r), col)
 
 
-## A cloud puff thrown by the gust: it grows, drifts, slows and fades.
-func _spawn_puff(at: Vector3, vel: Vector3, size: float, life: float) -> void:
-	var i := -1
-	for k in _puffs.size():
-		if not _puffs[k].visible:
-			i = k
-			break
-	if i < 0:
-		if _puffs.size() >= PUFF_MAX:
-			return
-		var m := MeshInstance3D.new()
-		m.mesh = ModelKit.sphere(1.0)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.material_override = mat
-		m.top_level = true
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(m)
-		_puffs.append(m)
-		_puff_data.append_array(PackedFloat32Array([0, 0, 0, 0, 0, 0]))
-		i = _puffs.size() - 1
-	_puffs[i].visible = true
-	_puffs[i].global_position = at
-	var o := i * 6
-	_puff_data[o] = 0.0
-	_puff_data[o + 1] = life
-	_puff_data[o + 2] = vel.x
-	_puff_data[o + 3] = vel.y
-	_puff_data[o + 4] = vel.z
-	_puff_data[o + 5] = size
+## A cloud puff thrown by the gust (or a wave, in its storm colour): it
+## grows, drifts, slows and fades, in the effects' pool.
+func _spawn_puff(at: Vector3, vel: Vector3, size: float, life: float, col := Color(GUST_COL, 0.85)) -> void:
+	_fx.puff(at, vel, size, life, col)
 
 
-func _tick_puffs(delta: float) -> void:
-	for i in _puffs.size():
-		var m := _puffs[i]
-		if not m.visible:
-			continue
-		var o := i * 6
-		_puff_data[o] += delta
-		var k := _puff_data[o] / maxf(_puff_data[o + 1], 0.01)
-		if k >= 1.0:
-			m.visible = false
-			continue
-		var v := Vector3(_puff_data[o + 2], _puff_data[o + 3], _puff_data[o + 4])
-		m.global_position += v * delta
-		v *= exp(-3.0 * delta)
-		_puff_data[o + 2] = v.x
-		_puff_data[o + 3] = v.y
-		_puff_data[o + 4] = v.z
-		m.scale = Vector3(1.2, 0.8, 1.2) * _puff_data[o + 5] * (0.35 + 0.9 * sqrt(k))
-		(m.material_override as StandardMaterial3D).albedo_color = Color(GUST_COL, 0.85 * pow(1.0 - k, 1.5))
+## The base view's dust and splinters make a node apiece: here they go to the pools.
+func _puff(at: Vector3, count: int, speed: float) -> void:
+	_fx.puff_burst(at, count, speed, Color(DUST_COL, 0.85), 0.55, 0.8)
+
+
+func _splinters(at: Vector3, count: int) -> void:
+	_fx.spark_burst(at, count * 3, 7.0, SPARK_GOLD, 0.3, 0.7, 0.8)
 
 
 func _draw_fire(ff: PackedFloat32Array) -> void:
@@ -1161,34 +1641,43 @@ func _draw_puff(s: Array, act: int) -> void:
 	_ring(sea.cloud_center(k), sea.cloud_radius(k), 0.2 + 0.1 * sin(_time * 10.0), PUFF_COL, 0.08)
 
 
-## The Streak's mark: a crimson ring closing in round the fighter she
-## marked, with four ticks, while she locks on and between her passes.
+## The Streak's mark: a crimson crosshair closing in round the fighter she
+## marked (dark-edged so it reads on the cloud), four pointers sweeping in,
+## and a faint fill, while she locks on and between her passes.
 func _draw_lock(mark: int, act: int, act_time: float, act_len: float) -> void:
 	if mark < 0 or not fighters_at.has(mark):
 		return
 	var at := fighters_at[mark] as Vector3
 	var c := Vector2(at.x, at.z)
 	var k := clampf(act_time / maxf(act_len, 0.01), 0.0, 1.0) if act == DragonBoss.Act.DASH_LOCK else 1.0
-	var r := lerpf(2.6, 1.1, k)
+	var r := lerpf(3.0, 1.1, smoothstep(0.0, 1.0, k))
 	var col := DASH_COL
-	col.a = 0.55 + 0.35 * absf(sin(_time * 12.0))
-	_ring(c, r, 0.09, col, 0.12, 32)
+	col.a = 0.6 + 0.35 * absf(sin(_time * (8.0 + 10.0 * k)))
+	_disc(c, r, Color(DASH_COL, 0.12 + 0.1 * k), 0.11, 28)
+	_ring(c, r + 0.05, 0.14, Color(DASH_INK, 0.6), 0.115, 36)
+	_ring(c, r, 0.1, col, 0.12, 36)
+	_ring(c, r * 0.45, 0.05, Color(col, col.a * 0.7), 0.12, 24)
+	var spin := _time * 1.5
 	for j in 4:
-		var d := Vector2.from_angle(_time * 2.0 + TAU * j / 4.0)
-		_strip(c + d * (r + 0.1), c + d * (r + 0.6), 0.07, col, 0.12)
+		var d := Vector2.from_angle(spin + TAU * j / 4.0)
+		var n := Vector2(-d.y, d.x)
+		var tip := c + d * (r + 0.12)
+		var back := c + d * (r + 0.9)
+		_quad(tip, back + n * 0.32, back + n * 0.08, tip, Color(DASH_INK, 0.6), 0.118)
+		_quad(tip, back - n * 0.08, back - n * 0.32, tip, Color(DASH_INK, 0.6), 0.118)
+		_quad(tip, back + n * 0.24, back - n * 0.24, tip, col, 0.12)
 
 
-## The Cloud waves: each a line of dragon_cloud_wave.glb segments (2 m, front
-## -Z) along its arc front, only over the main floor where it strikes, spaced
-## at most WAVE_SEG_STEP so their ends overlap, with a dark shadow band on the
-## floor ahead and a churned wake behind. Born small, each segment swells to
-## full over WAVE_GROW s, unfurling along the front from her tail's side of the
-## sweep (WAVE_UNFURL); rolling, it bobs, rocks and curls its crest, throwing
-## foam off the top. Without the .glb, a low wall in the ground ImmediateMesh.
+## The Cloud waves: each a surging wall of storm cloud along its arc front,
+## only over the main floor where it strikes: rows of lit cloud billows (the
+## effects' pool), dark slate at the foot, lavender grey up the face, piled
+## higher behind the front (its leading edge stays on the sim's front, so a
+## Dodge times true), each billow churning up and over as it rolls; a dark
+## shadow band on the floor ahead, a churned wake behind, lightning
+## flickering in the crest and storm spray thrown off it. Born small, it
+## swells to full over WAVE_GROW s, unfurling along the front from her
+## tail's side of the sweep (WAVE_UNFURL).
 func _draw_waves(wf: PackedFloat32Array, delta: float) -> void:
-	if _wave_scene == null and ResourceLoader.exists(WAVE_GLB):
-		_wave_scene = load(WAVE_GLB) as PackedScene
-	var used := 0
 	_wave_front = -1.0
 	# Where her tail tip finished the sweep: the wave starts from that side.
 	var tip := _gust[2] + _gust[3] if _gust.size() == 5 else INF
@@ -1203,9 +1692,8 @@ func _draw_waves(wf: PackedFloat32Array, delta: float) -> void:
 		var mid := Vector2(wf[i + 2], wf[i + 3]).angle()
 		var span := 2.0 * Rules.DRAGON_WAVE_HALF_ARC
 		var tip_a := tip if tip != INF else mid
-		var n := maxi(2, ceili(span * r / WAVE_SEG_STEP))
-		var h := 0.85 + 0.15 * sin(_time * 9.0 + float(i))
 		_wave_wake(c, mid, r, smoothstep(0.0, WAVE_GROW + WAVE_UNFURL, age), float(i))
+		var n := maxi(2, ceili(span * r / BILLOW_STEP))
 		for k in n:
 			var a0 := mid - Rules.DRAGON_WAVE_HALF_ARC + span * k / n
 			var a1 := mid - Rules.DRAGON_WAVE_HALF_ARC + span * (k + 1) / n
@@ -1215,52 +1703,54 @@ func _draw_waves(wf: PackedFloat32Array, delta: float) -> void:
 				continue
 			var am := (a0 + a1) * 0.5
 			var g := clampf((age - absf(angle_difference(tip_a, am)) / span * WAVE_UNFURL) / WAVE_GROW, 0.0, 1.0)
-			# its shadow band on the floor ahead, darkening as it swells
-			_quad(p0, p1, c + Vector2.from_angle(a1) * (r + 0.7), c + Vector2.from_angle(a0) * (r + 0.7),
-				Color(WAVE_FOOT, 0.12 + 0.23 * g), 0.04)
+			# Its shadow on the floor ahead: dark right at the front, fading out.
+			var sh := 0.18 + 0.32 * g
+			var q0 := c + Vector2.from_angle(a0) * (r + 0.35)
+			var q1 := c + Vector2.from_angle(a1) * (r + 0.35)
+			var dark := Color(WAVE_FOOT, sh)
+			var clear := Color(WAVE_FOOT, 0.0)
+			var w0 := Vector3(p0.x, 0.045, p0.y)
+			var w1 := Vector3(q1.x, 0.045, q1.y)
+			_gvert(w0, dark)
+			_gvert(Vector3(p1.x, 0.045, p1.y), dark)
+			_gvert(w1, clear)
+			_gvert(w0, dark)
+			_gvert(w1, clear)
+			_gvert(Vector3(q0.x, 0.045, q0.y), clear)
 			if g <= 0.0:
 				continue
 			var pop := _back_out(g)
-			var roll := float(k) * 0.9 + float(i) * 2.3
-			var hk := h * lerpf(0.12, 1.0, pop) * (1.0 + 0.14 * sin(_time * 4.5 - float(k) * 0.8 + float(i)))
-			if _wave_scene == null:
-				_wave_wall(p0, p1, hk, k)
-				continue
-			if used >= _waves.size():
-				var seg := _wave_scene.instantiate() as Node3D
-				seg.top_level = true
-				add_child(seg)
-				_waves.append(seg)
-				var crest := seg.find_child("wave_crest", true, false) as Node3D
-				_wave_crests.append(crest)
-				_crest_at.append(crest.transform if crest != null else Transform3D.IDENTITY)
-			var w := _waves[used]
-			used += 1
-			w.visible = true
 			var out := Vector2.from_angle(am)
-			var at := c + out * r
-			var wide := maxf(1.0, (p1 - p0).length() * 1.25 / WAVE_SEG) * lerpf(0.4, 1.0, pop)
 			var out3 := Vector3(out.x, 0, out.y)
-			# Rolling: a bob and a rock forward and back, each segment a beat off its neighbour.
-			var bob := 0.12 * sin(_time * 5.2 + roll) * pop
-			var rock := 0.16 * sin(_time * 6.4 + roll * 1.3)
-			w.global_position = Vector3(at.x, maxf(0.0, bob), at.y) - out3 * 0.15 * (1.0 - pop)
-			w.global_basis = Basis.looking_at(out3, Vector3.UP) * Basis(Vector3.RIGHT, rock) * Basis.from_scale(
-				Vector3(wide, hk, lerpf(0.55, 1.0, pop)))
-			var crest := _wave_crests[used - 1]
-			if crest != null:
-				# The crest curls over and back, churning ahead of the body.
-				var curl := sin(_time * 7.5 + roll)
-				crest.transform = Transform3D(Basis(Vector3.RIGHT, -0.28 * curl), Vector3(0, 0.06 * curl, -0.14 * curl)) \
-					* _crest_at[used - 1]
-			# Foam thrown off the crest, left behind as it rolls on.
-			if _puff_rng.randf() < delta * 2.2 * pop:
-				var top := Vector3(at.x, 0.9 * hk, at.y) + out3 * 0.2
-				var side := Vector3(-out.y, 0, out.x) * _puff_rng.randf_range(-0.8, 0.8)
-				_spawn_puff(top + side, out3 * _puff_rng.randf_range(3.0, 6.0) + Vector3(0, _puff_rng.randf_range(1.0, 2.2), 0),
-					_puff_rng.randf_range(0.28, 0.45), 0.5)
-	for j in range(used, _waves.size()):
-		_waves[j].visible = false
+			var side3 := Vector3(-out.y, 0, out.x)
+			var seed_k := float(k) * 1.7 + float(i) * 3.1
+			# Rows from the front back: the foot at the front, piling up behind.
+			for row in 4:
+				var ph := _time * (2.2 + 0.3 * float(row)) + seed_k * (1.0 + 0.21 * float(row))
+				var churn := sin(ph)
+				var back := BILLOW_BACK[row]
+				var vary := 0.75 + 0.5 * absf(fmod(sin(seed_k * 7.31 + float(row) * 3.7) * 437.58, 1.0))
+				var rad := BILLOW_RAD[row] * (1.0 + 0.12 * churn) * vary
+				var hgt := BILLOW_HGT[row] * WAVE_TALL / 1.4
+				var col := _billow_cols[row]
+				# Each billow rolls up the face and over: forward and up, then back down.
+				var roll := 0.12 * churn * float(row)
+				var jitter := side3 * 0.18 * sin(seed_k * 2.3 + float(row))
+				var at := Vector3(c.x, 0.0, c.y) + out3 * (r - BILLOW_R * 0.6 - back * pop + roll) + jitter
+				at.y = hgt * lerpf(0.15, 1.0, pop) + 0.1 * cos(ph)
+				var sz := rad * BILLOW_R / 0.62 * lerpf(0.3, 1.0, pop)
+				_fx.billow(at, Vector3(sz * 1.25, sz * 0.95, sz * 1.1), col.darkened(0.08 * (0.5 + 0.5 * churn)))
+			# Lightning now and then, flickering through the crest.
+			var flick := fmod(sin(seed_k * 12.9898 + floorf(_time * 7.0) * 78.233) * 43758.5453, 1.0)
+			if absf(flick) > 0.93 and pop > 0.6:
+				var top := Vector3(c.x, 0.0, c.y) + out3 * (r - 0.5) + Vector3(0, WAVE_TALL * 1.15, 0)
+				_fx.arc(top, top - out3 * 0.4 + side3 * 0.5 - Vector3(0, WAVE_TALL * 0.8, 0), STORM_BOLT, 0.09, 5, 0.25, k + i * 100)
+				_fx.halo(top - Vector3(0, 0.4, 0), 1.6, Color(STORM_BOLT, 0.5))
+			# Storm spray thrown off the crest, left behind as it rolls on.
+			if _puff_rng.randf() < delta * 2.0 * pop:
+				var top := Vector3(c.x, 0.0, c.y) + out3 * (r - 0.3) + Vector3(0, WAVE_TALL, 0)
+				_spawn_puff(top + side3 * _puff_rng.randf_range(-0.5, 0.5), out3 * _puff_rng.randf_range(2.0, 4.5) + Vector3(0, _puff_rng.randf_range(0.8, 1.8), 0),
+					_puff_rng.randf_range(0.3, 0.5), 0.55, STORM_SPRAY)
 
 
 ## A wave's churned wake on the floor: a band WAVE_WAKE m deep behind its
@@ -1271,7 +1761,7 @@ func _wave_wake(c: Vector2, mid: float, r: float, grow: float, seed_k: float) ->
 		return
 	var span := 2.0 * Rules.DRAGON_WAVE_HALF_ARC
 	var n := maxi(4, ceili(span * r / 0.9))
-	var front := Color(WAKE_COL, 0.32 * grow)
+	var front := Color(WAKE_COL, 0.4 * grow)
 	var back := Color(WAKE_COL, 0.0)
 	for k in n:
 		var a0 := mid - Rules.DRAGON_WAVE_HALF_ARC + span * k / n
@@ -1285,9 +1775,12 @@ func _wave_wake(c: Vector2, mid: float, r: float, grow: float, seed_k: float) ->
 		var vb1 := Vector3(c.x + d1.x * r0, y, c.y + d1.y * r0)
 		var vf0 := Vector3(c.x + d0.x * r, y, c.y + d0.y * r)
 		var vf1 := Vector3(c.x + d1.x * r, y, c.y + d1.y * r)
-		for v: Array in [[vb0, back], [vb1, back], [vf1, front], [vb0, back], [vf1, front], [vf0, front]]:
-			_ground.surface_set_color(v[1])
-			_ground.surface_add_vertex(v[0])
+		_gvert(vb0, back)
+		_gvert(vb1, back)
+		_gvert(vf1, front)
+		_gvert(vb0, back)
+		_gvert(vf1, front)
+		_gvert(vf0, front)
 		# Broken foam lines, drifting along the front as they fall behind.
 		for row in 2:
 			var rr := r - (0.7 + 1.1 * float(row)) * lerpf(0.4, 1.0, grow)
@@ -1298,7 +1791,7 @@ func _wave_wake(c: Vector2, mid: float, r: float, grow: float, seed_k: float) ->
 				continue
 			var fa := lerpf(a0, a1, 0.15)
 			var fb := lerpf(a0, a1, 0.85)
-			_streak(c, rr, fa, fb, 0.07 + 0.03 * float(row), Color(GUST_COL, (0.5 - 0.18 * float(row)) * grow), 0.05)
+			_streak(c, rr, fa, fb, 0.07 + 0.03 * float(row), Color(STORM_MID, (0.55 - 0.18 * float(row)) * grow), 0.05)
 
 
 ## 0 to 1 with a little overshoot: a swell that bulges past full and settles.
@@ -1349,27 +1842,14 @@ func _wave_spray(c: Vector2, dir: Vector2) -> void:
 		var a := dir.angle() + _puff_rng.randf_range(-Rules.DRAGON_WAVE_HALF_ARC, Rules.DRAGON_WAVE_HALF_ARC)
 		var p := c + Vector2.from_angle(a) * Rules.DRAGON_WAVE_START * _puff_rng.randf_range(0.8, 1.3)
 		var v := Vector2.from_angle(a) * _puff_rng.randf_range(4.0, 8.0)
-		_spawn_puff(Vector3(p.x, 0.4, p.y), Vector3(v.x, _puff_rng.randf_range(1.5, 3.0), v.y), _puff_rng.randf_range(0.6, 1.0), 0.7)
+		_spawn_puff(Vector3(p.x, 0.4, p.y), Vector3(v.x, _puff_rng.randf_range(1.5, 3.0), v.y), _puff_rng.randf_range(0.6, 1.0), 0.7, STORM_SPRAY)
 	if _segs.is_empty():
 		return
 	var tip := _segs[-1].global_position
 	var to := Vector3(start.x, 0.5, start.y)
 	for j in 8:
 		var v := (to - tip).normalized() * _puff_rng.randf_range(3.0, 6.0) + Vector3(0, 1.0, 0)
-		_spawn_puff(tip.lerp(to, float(j) / 7.0), v, _puff_rng.randf_range(0.45, 0.75), 0.55)
-
-
-## The fallback wave: one wall quad, dark foot to a violet crest.
-func _wave_wall(p0: Vector2, p1: Vector2, hs: float, k: int) -> void:
-	var h := WAVE_HEIGHT * hs
-	var lip := 0.18 * sin(_time * 14.0 + float(k) * 0.9)
-	var q0 := Vector3(p0.x, 0.05, p0.y)
-	var q1 := Vector3(p1.x, 0.05, p1.y)
-	var t0 := q0 + Vector3(0, h + lip, 0)
-	var t1 := q1 + Vector3(0, h - lip, 0)
-	for v in [[q0, WAVE_FOOT], [q1, WAVE_FOOT], [t1, WAVE_CREST], [q0, WAVE_FOOT], [t1, WAVE_CREST], [t0, WAVE_CREST]]:
-		_ground.surface_set_color(v[1])
-		_ground.surface_add_vertex(v[0])
+		_spawn_puff(tip.lerp(to, float(j) / 7.0), v, _puff_rng.randf_range(0.45, 0.75), 0.55, STORM_SPRAY)
 
 
 func set_fighters(at: Dictionary) -> void:
@@ -1379,9 +1859,18 @@ func set_fighters(at: Dictionary) -> void:
 # --- Events ------------------------------------------------------------------------
 
 ## Its own sound if made yet, else an older one.
+## Her own files' levels (dB) and pitch spread (each play a little apart).
+const CUE_DB := {"dragon_crash": 1.0, "dragon_bolt": -2.0, "dragon_laugh": -1.0}
+const CUE_PITCH := {"dragon_pearl_hit": 0.04, "dragon_dive": 0.03, "dragon_bolt": 0.03, "dragon_imp_orb": 0.04,
+	"dragon_imp_knocked": 0.05, "dragon_imp_return": 0.05, "dragon_dash": 0.02}
+
+
 func _cue(sound: String, fallback: String, volume_db := 0.0, pitch := 1.0, from := 0.0) -> void:
 	if sfx != null and sfx.has(sound):
-		sfx.play(sound, 0.0, pitch, from)
+		# Her own file at its own pitch (the pitch argument is the stand-in's), a
+		# touch of spread on the ones that repeat, and its own level.
+		var spread := float(CUE_PITCH.get(sound, 0.0))
+		sfx.play(sound, float(CUE_DB.get(sound, 0.0)), 1.0 + _rng.randf_range(-spread, spread), from)
 	elif fallback != "":
 		_play(fallback, volume_db, pitch)
 
@@ -1391,14 +1880,31 @@ func on_event(ev: Dictionary) -> void:
 	match String(ev["t"]):
 		"boss_hit":
 			_flash = 1.0 if bool(ev.get("stun", false)) else 0.35
+			var hp := _head.global_position + Vector3(0, 0.6, 0) if _head != null else at
 			if bool(ev.get("stun", false)):
 				_play("hit_full", -4.0, 0.9)
-				_shake = maxf(_shake, clampf(float(ev.get("dmg", 0.0)) / 60.0, 0.06, 0.3))
+				var dmg := float(ev.get("dmg", 0.0))
+				_shake = maxf(_shake, clampf(dmg / 60.0, 0.06, 0.3))
+				# A full-damage hit on the opening: a gold burst, a shock ring, a beat of freeze.
+				var big := clampf(dmg / 40.0, 0.5, 1.6)
+				_fx.spark_burst(hp, int(14 * big), 9.0, SPARK_GOLD, 0.45, 0.45)
+				_fx.spark_burst(hp, int(6 * big), 6.0, SPARK_HOT, 0.6, 0.3)
+				_fx.flash(hp, 3.0 * big, Color(1.0, 0.95, 0.8, 0.9))
+				_fx.shock(Vector3(hp.x, 0.5, hp.z), 0.6, 2.6 * big, 0.35, 0.22, Color(SPARK_GOLD, 0.9))
+				_fx.puff_burst(Vector3(hp.x, 0.6, hp.z), 6, 3.5, Color(DUST_COL, 0.8), 0.45, 0.5)
+				_hold(STOP_STUN_HIT)
 			else:
 				_play("brace", -6.0, 1.1)
+				# Barely a scratch: a few dull glints off her scales.
+				var gp := _head.global_position + Vector3(0, 0.5, 0) if _head != null else Vector3(at.x, 1.0, at.z)
+				_fx.spark_burst(gp, 5, 4.0, Color(0.85, 0.9, 0.85, 0.8), 0.25, 0.25)
 		"dragon_pearl_hit":
 			# One file, a little random pitch so a rally never sounds the same.
 			_cue("dragon_pearl_hit", "pingpong_pok", -2.0, _rng.randf_range(0.96, 1.04))
+			# A chime of light off the Pearl.
+			var pp := _pearl.global_position
+			_fx.spark_burst(pp, 8, 6.0, Color(PEARL_GLOW, 0.95), 0.3, 0.35)
+			_fx.shock(Vector3(pp.x, 0.12, pp.z), 0.2, 1.4, 0.3, 0.1, Color(PEARL_GLOW, 0.8))
 		"dragon_dive_windup":
 			# Its bloom lands as the dive starts: a shorter Telegraph starts it part-way in.
 			var w := float(ev.get("w", Rules.DRAGON_DIVE_WARN))
@@ -1406,17 +1912,39 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_dive":
 			_cue("dragon_dive", "intro_rush_short", -3.0, 1.0)
 			_shake = maxf(_shake, 0.1)
+			if _head != null:
+				_fx.puff_burst(_head.global_position, 8, 4.0, Color(DUST_COL, 0.7), 0.5, 0.5)
 		"dragon_pearl_sunk":
 			_cue("dragon_pearl_sunk", "pingpong_pok", -1.0, 0.55)
-			_puff(at, 6, 1.5)
+			# Sunk: a fountain of pink and gold light up out of the hole, rings out over the floor.
+			var hole := Vector3(at.x, 0.15, at.z)
+			for _q in 18:
+				var v := Vector3(_puff_rng.randf_range(-1.5, 1.5), _puff_rng.randf_range(6.0, 10.0), _puff_rng.randf_range(-1.5, 1.5))
+				_fx.spark(hole, v, _puff_rng.randf_range(0.3, 0.55), _puff_rng.randf_range(0.6, 1.0), SUNK_COL if _q % 2 == 0 else SPARK_GOLD, 14.0)
+			_fx.shock(hole, 0.3, 3.2, 0.55, 0.2, Color(SUNK_COL, 0.9))
+			_fx.shock(hole, 0.2, 2.0, 0.4, 0.12, Color(SPARK_GOLD, 0.9))
+			_fx.puff_burst(hole, 8, 2.0, Color(DUST_COL, 0.8), 0.45, 0.7)
 		"dragon_crash":
 			_cue("dragon_crash", "impact_thud", 2.0, 0.6)
-			_shake = maxf(_shake, 0.45)
-			_puff(at, 22, 4.5)
+			_shake = maxf(_shake, 0.55)
+			# She slams down as a bridge: shock rings out from her head, a cloud
+			# burst down her whole length, sparks off her scales, a beat of freeze.
+			var ground := Vector3(at.x, 0.12, at.z)
+			_fx.shock(ground, 0.8, 7.5, 0.7, 0.4, SHOCK_COL)
+			_fx.shock(ground, 0.5, 4.5, 0.45, 0.25, Color(SPARK_GOLD, 0.9))
+			_fx.puff_burst(Vector3(at.x, 0.4, at.z), 22, 6.5, Color(DUST_COL, 0.9), 0.8, 0.9)
+			_fx.spark_burst(Vector3(at.x, 0.8, at.z), 22, 11.0, SPARK_GOLD, 0.4, 0.55)
+			for seg in _segs:
+				var sp := seg.global_position
+				for side: float in [-1.0, 1.0]:
+					var v := Vector3(_puff_rng.randf_range(-1.0, 1.0) * 3.0 + side * 2.0, _puff_rng.randf_range(0.8, 2.0), _puff_rng.randf_range(-1.0, 1.0) * 3.0 - side * 2.0)
+					_fx.puff(Vector3(sp.x, 0.3, sp.z), v, _puff_rng.randf_range(0.6, 0.95), 0.8, Color(DUST_COL, 0.85))
+			_hold(STOP_CRASH)
 		"dragon_liftoff":
 			_cue("dragon_liftoff", "twist_gong", -6.0, 1.4)
 		"dragon_rise":
 			_puff(at, 12, 3.0)
+			_fx.shock(Vector3(at.x, 0.12, at.z), 0.5, 4.0, 0.5, 0.2, Color(DUST_COL, 0.8))
 			# She shakes the cloud off her whole length as she launches.
 			for seg in _segs:
 				for _q in 2:
@@ -1424,12 +1952,26 @@ func on_event(ev: Dictionary) -> void:
 					_spawn_puff(seg.global_position + Vector3(0, 0.3, 0), v, _puff_rng.randf_range(0.5, 0.85), 0.75)
 		"dragon_whisker_break":
 			_cue("dragon_whisker_break", "smash_whistle", -2.0, 1.4)
-			_shake = maxf(_shake, 0.25)
-			_splinters(at + Vector3(0, 0.6, 0), 5)
+			_shake = maxf(_shake, 0.3)
+			# A Part breaks: a hot snap of sparks and gold, a ring, a beat of freeze.
+			var wp := _head.global_position + Vector3(0, 0.6, 0) if _head != null else at + Vector3(0, 0.6, 0)
+			_fx.spark_burst(wp, 26, 12.0, SPARK_GOLD, 0.4, 0.65, 0.8)
+			_fx.spark_burst(wp, 10, 7.0, SPARK_HOT, 0.6, 0.35)
+			_fx.flash(wp, 4.0, Color(1.0, 0.92, 0.6, 0.95))
+			_fx.shock(Vector3(wp.x, 0.5, wp.z), 0.5, 3.5, 0.4, 0.28, Color(SPARK_HOT, 0.9))
+			_hold(STOP_WHISKER)
 		"dragon_bolt":
 			_cue("dragon_bolt", "pingpong_pok", -4.0, _rng.randf_range(0.97, 1.03))
+			# The launch: a magenta flash where they leave her.
+			var bp := Vector3(at.x, 0.7, at.z)
+			_fx.spark_burst(bp, 12, 7.0, BOLT_GLOW, 0.4, 0.35, 0.2)
+			_fx.flash(bp, 2.6, Color(BOLT_GLOW, 0.9))
+			_fx.shock(Vector3(at.x, 0.1, at.z), 0.3, 2.0, 0.3, 0.12, Color(BOLT_GLOW, 0.8))
 		"dragon_bolt_back":
 			_play("parry", -2.0, 1.2)
+			var kp := Vector3(at.x, 0.7, at.z)
+			_fx.spark_burst(kp, 14, 8.0, BACK_GLOW, 0.4, 0.4, 0.3)
+			_fx.flash(kp, 2.4, Color(BACK_GLOW, 0.9))
 		"dragon_tail_sweep":
 			_cue("dragon_tail_sweep", "intro_rush_short", -3.0, 0.7)
 		"dragon_tail_windup":
@@ -1440,25 +1982,53 @@ func on_event(ev: Dictionary) -> void:
 			_wave_spray(Vector2(float(ev.get("x", 0.0)), float(ev.get("z", 0.0))),
 				Vector2(float(ev.get("dx", 0.0)), float(ev.get("dz", 1.0))))
 		"dragon_lock":
-			_cue("dragon_lock", "swing_charge", -6.0, 1.6)
+			# The sound's peak lands as her mark closes: a shorter Telegraph starts it part-way in.
+			var lw := float(ev.get("w", Rules.DRAGON_LOCK_WARN))
+			_cue("dragon_lock", "swing_charge", -6.0, 1.6, maxf(0.0, Rules.DRAGON_LOCK_WARN - lw))
 		"dragon_dash_windup":
 			_cue("dragon_dash_windup", "swing_charge", -8.0, 1.1)
 		"dragon_dash":
 			_cue("dragon_dash", "intro_rush_short", -2.0, 1.25)
 			_shake = maxf(_shake, 0.12)
 		"dragon_hit":
-			if String(ev.get("w", "")) == "imp_orb":
+			var what := String(ev.get("w", ""))
+			var fp := Vector3(at.x, 0.8, at.z)
+			if what == "imp_orb":
 				_play("hit_full", -5.0, 1.3)
 				_shake = maxf(_shake, 0.12)
+				_fx.spark_burst(fp, 12, 7.0, ORB_GLOW, 0.4, 0.4)
+				for q in 4:
+					var d := Vector3(_puff_rng.randf_range(-1, 1), _puff_rng.randf_range(-0.4, 0.8), _puff_rng.randf_range(-1, 1)).normalized()
+					_zaps.append([fp, fp + d * 1.4, 0.18, q])
 			else:
 				_play("hit_full", 0.0, 0.8)
 				_shake = maxf(_shake, 0.25)
+				# Her hit on a fighter, in the colour of the move that landed it.
+				var hc := {"wave": STORM_MID, "dash": DASH_COL, "bolt": BOLT_GLOW, "fire": FIRE_COL}.get(what, SPARK_GOLD) as Color
+				_fx.spark_burst(fp, 14, 9.0, Color(hc, 0.95), 0.45, 0.4)
+				_fx.flash(fp, 2.2, Color(1.0, 0.97, 0.9, 0.85))
+				_fx.shock(Vector3(at.x, 0.12, at.z), 0.3, 2.4, 0.35, 0.16, Color(hc, 0.85))
+				if what == "wave" or what == "tail":
+					_fx.puff_burst(Vector3(at.x, 0.5, at.z), 6, 3.0, STORM_SPRAY if what == "wave" else Color(DUST_COL, 0.8), 0.5, 0.6)
 		"dragon_imp_windup":
-			_cue("dragon_imp_windup", "swing_charge", -12.0, 1.8)
+			var iw := float(ev.get("w", Rules.DRAGON_IMP_WARN))
+			_cue("dragon_imp_windup", "swing_charge", -12.0, 1.8, maxf(0.0, Rules.DRAGON_IMP_WARN - iw))
+			_imp_aim[int(ev.get("i", -1))] = int(ev.get("to", -1))
 		"dragon_imp_orb":
 			_cue("dragon_imp_orb", "pingpong_pok", -6.0, _rng.randf_range(1.35, 1.5))
+			# The throw: a crack of lightning off the imp.
+			var ip := Vector3(at.x, 1.4, at.z)
+			_fx.spark_burst(ip, 12, 7.0, ORB_ARC, 0.35, 0.35)
+			_fx.flash(ip, 2.6, Color(ORB_GLOW, 0.9))
+			for q in 3:
+				var d := Vector3(_puff_rng.randf_range(-1, 1), _puff_rng.randf_range(-0.2, 1.0), _puff_rng.randf_range(-1, 1)).normalized()
+				_zaps.append([ip, ip + d * 1.6, 0.15, q + 10])
+			_imp_aim.erase(int(ev.get("i", -1)))
 		"dragon_imp_orb_back":
 			_play("parry", -4.0, 1.4)
+			var ob := Vector3(at.x, 0.65, at.z)
+			_fx.spark_burst(ob, 12, 7.0, BACK_GLOW, 0.35, 0.35)
+			_fx.flash(ob, 2.2, Color(BACK_GLOW, 0.9))
 		"dragon_imp_knocked":
 			_cue("dragon_imp_knocked", "smash_twinkle", -4.0, 1.6)
 			_puff(at + Vector3(0, 0.5, 0), 8, 2.5)
@@ -1477,13 +2047,34 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_puff":
 			_play("intro_rush_short", -4.0, 1.4)
 			_puff(at, 16, 5.0)
+		"dragon_pearl_rejected":
+			_cue("dragon_pearl_rejected", "pingpong_pok", -2.0, 1.3)
+			_puff(at, 6, 2.0)
 		"dragon_rage":
-			_play("twist_gong", 0.0, 0.8)
+			_cue("dragon_rage", "twist_gong", 0.0, 0.8)
 			_shake = maxf(_shake, 0.5)
+			if _head != null:
+				var rp := _head.global_position
+				_fx.shock(Vector3(rp.x, 0.15, rp.z), 1.0, 9.0, 0.8, 0.35, Color(FIRE_COL, 0.85))
+				_fx.spark_burst(rp, 24, 10.0, Color(FIRE_COL, 0.95), 0.5, 0.6)
 		"dragon_defeated":
 			_cue("dragon_defeated", "smash_whistle", -2.0, 0.5)
-			_shake = maxf(_shake, 0.4)
+			_shake = maxf(_shake, 0.6)
+			# Defeated: rings of light out over the floor, a burst of gold and
+			# jade, and her whole length bursting into cloud as she fades.
+			var dp := _head.global_position if _head != null else at
+			_fx.shock(Vector3(dp.x, 0.15, dp.z), 1.0, 10.0, 1.0, 0.45, Color(SPARK_GOLD, 0.9))
+			_fx.shock(Vector3(dp.x, 0.15, dp.z), 0.6, 6.0, 0.7, 0.3, Color(DEFEAT_COL, 0.9))
+			_fx.spark_burst(dp, 40, 13.0, SPARK_GOLD, 0.5, 0.9, 0.9)
+			_fx.spark_burst(dp, 20, 9.0, DEFEAT_COL, 0.5, 0.8, 0.9)
+			_fx.flash(dp, 3.5, Color(1.0, 0.97, 0.85, 0.95), 0.3)
 			_puff(at, 30, 3.5)
+			for seg in _segs:
+				var sp := seg.global_position
+				for _q in 3:
+					var v := Vector3(_puff_rng.randf_range(-2.5, 2.5), _puff_rng.randf_range(1.0, 3.5), _puff_rng.randf_range(-2.5, 2.5))
+					_fx.puff(sp, v, _puff_rng.randf_range(0.7, 1.2), 1.6, Color(0.95, 0.95, 1.0, 0.9), 1.5)
+			_hold(STOP_DEFEAT)
 
 
 # --- Thunder imps -------------------------------------------------------------------
@@ -1588,18 +2179,54 @@ func _place_imps(a: Array, b: Array, t: float, s: Array, delta: float) -> void:
 			swell = 1.0 + 1.6 * clampf(1.0 - left / Rules.DRAGON_IMP_WARN, 0.0, 1.0)
 		spark.scale = Vector3.ONE * swell * (0.85 + 0.15 * sin(_time * 21.0 + k)) * pop
 		spark.rotation = Vector3(0, _time * 4.0, 0)
+		if warn:
+			# Charging: its spark glows hotter and lightning crackles down round it, more as it nears.
+			var charge := (swell - 1.0) / 1.6
+			var sp := spark.global_position
+			_fx.halo(sp, 1.0 + 1.8 * charge, Color(IMP_SPARK, 0.55 + 0.4 * charge))
+			for q in 1 + int(charge * 3.0):
+				var ang := float(q) * 2.4 + floorf(_time * 14.0) * 0.9 + float(k)
+				var to := imp.global_position + Vector3(cos(ang) * 0.9, 0.4 + 0.3 * sin(ang * 1.3), sin(ang) * 0.9) * IMP_SCALE
+				_fx.arc(sp, to, Color(IMP_SPARK, 0.9), 0.06, 4, 0.18, k * 20 + q)
 		_imp_eyes[k].albedo_color = IMP_EYE.lerp(Color.WHITE, 0.7) if warn and fmod(_time * 10.0, 1.0) < 0.5 else IMP_EYE
 
 
-## A Thunder imp's Telegraph on its cloud: a pulsing gold ring under it.
+## A Thunder imp's Telegraph on its cloud: a gold ring closing in under it
+## as its throw nears, and a dashed aim line, dark-edged, out to the fighter
+## it will throw at, filling in as it nears.
 func _draw_imp_warn(imf: PackedFloat32Array) -> void:
 	for k in imf.size() / 4:
 		if int(imf[k * 4]) != DragonBoss.Imp.WINDUP:
 			continue
 		var c := Vector2(imf[k * 4 + 1], imf[k * 4 + 2])
+		var near := clampf(1.0 - imf[k * 4 + 3] / Rules.DRAGON_IMP_WARN, 0.0, 1.0)
 		var col := IMP_WARN_COL
-		col.a *= 0.6 + 0.4 * sin(_time * 18.0)
-		_ring(c, 1.3, 0.16, col, 0.22, 20)
+		col.a = 0.65 + 0.3 * sin(_time * 18.0)
+		var r := lerpf(2.2, 1.1, near)
+		_ring(c, r + 0.04, 0.13, IMP_INK, 0.215, 24)
+		_ring(c, r, 0.09, col, 0.22, 24)
+		var to_id := int(_imp_aim.get(k, -1))
+		if not fighters_at.has(to_id):
+			continue
+		var at := fighters_at[to_id] as Vector3
+		var t := Vector2(at.x, at.z)
+		var d := t - c
+		if d.length() < 1.5:
+			continue
+		var dir := d.normalized()
+		var from := c + dir * (r + 0.3)
+		var length := from.distance_to(t) - 0.6
+		var dash := 0.7
+		var move := fmod(_time * 3.0, 1.0) * dash * 2.0
+		var x := -move
+		while x < length:
+			var x0 := maxf(x, 0.0)
+			var x1 := minf(x + dash, length)
+			if x1 > x0 and x0 / maxf(length, 0.01) <= near + 0.15:
+				_strip(from + dir * x0, from + dir * x1, 0.17, IMP_INK, 0.21)
+				_strip(from + dir * x0, from + dir * x1, 0.11, Color(IMP_AIM, 0.55 + 0.4 * near), 0.215)
+			x += dash * 2.0
+		_ring(t, 0.95, 0.07, Color(IMP_AIM, 0.4 + 0.5 * near), 0.215, 20)
 
 
 ## Its orbs: dragon_imp_orb.glb's violet balls of lightning, trail behind and
