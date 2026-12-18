@@ -9,17 +9,22 @@ at most two materials, so two draw calls each. "paint" is white and takes its co
 the vertex colour (dragon_shots_import.gd turns that on, as dragon_pearl_import.gd does).
 
 dragon_bolt.glb     PearlBolt   origin = the ball's centre, radius BOLT_R (Rules.DRAGON_BOLT_RADIUS).
-    bolt_body       a deep teal pearl (bright teal crown, near-black navy underside, a toon
-                    highlight top-front) in a dark ink rim
-    bolt_glow       two gold flame swirls wrapped round it and a gold flame wisp trailing behind
-                    (+Z): material "bolt_gold", emissive. Point -Z along the flight; the
-                    vermilion outer tongues are in bolt_body. May spin about Z (its flight axis).
+    bolt_body       round 3: a hot-magenta pearl (pink crown, plum underside, a white highlight
+                    top-front) in a dark plum ink rim; it never rolls, so the highlight stays up
+    flame_0         a comet of seven pink-gold flame tongues streaming back from its equator (+Z),
+                    gold where they leave the ball, orange, hot pink, magenta tips ("paint"), and a
+                    glowing gold collar round the ball (material "bolt_gold", emissive). Point -Z
+                    along the flight; the view shortens it along Z. flame_1 and flame_2 are its
+                    other flicker frames, hidden at import.
 dragon_imp_orb.glb  ImpOrb      origin = centre, radius ORB_R (Rules.DRAGON_IMP_ORB_RADIUS).
-    orb_core        a faceted near-black indigo thunder ball cracked with violet, in an ink rim,
-                    with cyan spark tips on its arms
-    orb_bolts       eight jagged lightning arms crackling out of it, a zigzag ring round its
-                    middle and a short jagged trail behind (+Z): material "orb_spark", emissive
-                    electric violet. Point -Z along the flight; spin or jitter it about Z.
+    orb_core        round 2: lightning in a ball. A glowing cyan heart (material "orb_glow",
+                    emissive) in a dark indigo ink rim ("paint")
+    orb_bolts       three chunky zigzag arcs caging it, eight forked sparks crackling out evenly
+                    all round and two jagged streaks behind (+Z): material "orb_spark", emissive
+                    electric violet. Point -Z along the flight; it rolls about Z (any roll reads).
+Back-face culling is on for these two (cull_backs): a double-sided ink hull covers its ball.
+NOTE: rerunning this script does not reproduce the committed dragon_cloud_wave.glb byte for byte;
+if only the bolt or orb changed, restore the wave (git checkout assets/bosses/dragon_cloud_wave.glb).
 dragon_cloud_wave.glb  CloudWave  one WAVE_LEN m segment of a rolling storm-cloud front, X from
                     -WAVE_LEN/2 to +WAVE_LEN/2, front -Z (the way it rolls), base on the floor
                     (y = 0), WAVE_H m tall. Segments tile along X with no seam (lay them WAVE_LEN
@@ -53,11 +58,11 @@ OUT = ROOT / "assets" / "bosses"
 
 PALETTE = {
     # bolt
-    "teal": ("0f7a7c", .45), "ink_teal": ("06161e", .9), "flame": ("ffffff", .6),
-    "bolt_gold": ("ffb81f", .4),
+    "bolt_pink": ("ff4ab4", .3), "ink_bolt": ("2a0626", .9), "bolt_fire": ("ff5fb0", .6),
+    "bolt_gold": ("ffd84a", .4),
     # orb
-    "indigo": ("1c1052", .5), "crack": ("6a2cff", .5), "ink_orb": ("0a0620", .9), "cyan": ("2ec8ff", .4),
-    "orb_spark": ("7b45ff", .35),
+    "orb_heart": ("9eeaff", .4), "ink_orb": ("140a3c", .9), "orb_glow": ("8fe6ff", .3),
+    "orb_spark": ("6a2cff", .35),
     # wave
     "slate": ("3b4170", .8), "storm": ("1d2142", .85), "ink_wave": ("0d0f22", .9), "spark": ("ffc43a", .5),
     "foam": ("6ff0c4", .6), "wave_crest": ("17b58e", .45),
@@ -67,8 +72,9 @@ K.reset()
 K.clear_mats()
 scene = bpy.context.scene
 D.MATERIALS.update({k: K.mat(k, h, r) for k, (h, r) in PALETTE.items()})
-D.glow("bolt_gold", 1.4)
-D.glow("orb_spark", 2.2)
+D.glow("bolt_gold", 1.6)
+D.glow("orb_glow", 0.9, "6fdcff")
+D.glow("orb_spark", 0.8, "7a3cff")
 D.glow("wave_crest", 1.1)
 rnd = random.Random(1717)
 
@@ -177,111 +183,102 @@ def finish(root_name, parts, path):
     return root
 
 
+def cull_backs(on):
+    """Back-face culling on every material: the glTF exporter writes doubleSided for materials
+    without it, and a double-sided inverted hull covers its ball in solid ink (the round-1 bolt and
+    orb came out near-black in game). The cloud wave was signed off double-sided, so it is
+    exported as before (cull_backs(False))."""
+    for mt in bpy.data.materials:
+        mt.use_backface_culling = on
+
+
+cull_backs(True)
+
 # --- 1. The Pearl bolt ---------------------------------------------------------------------
-TEAL_TOP, TEAL, TEAL_DEEP, NAVY, SHINE = lin("1fb5a2"), lin("0f7a7c"), lin("0b4658"), lin("0a1f33"), lin("b8fff0")
+# Round 3: a small hot-magenta pearl (a chip of her Pearl's fire) with a comet of pink-gold flame
+# streaming behind (+Z). Warm and bright inside a dark plum ink rim, so it reads on the pale
+# cloud floor and never against the jade "sent back" tint. It never rolls in game: the top (the
+# camera's side) carries the highlight and the fattest tongues.
+B_CROWN, B_HOT, B_MAG, B_PLUM, B_SHINE = lin("ff5cc4"), lin("d81896"), lin("8e0a6a"), lin("3a0640"), lin("fff0fa")
+B_GOLD, B_PINK, B_MAGF, B_VIO = lin("ffe36a"), lin("ffa040"), lin("ff4aa8"), lin("b01890")
 
 m = Mesh()
-m.add("teal", lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=BOLT_R))
-m.add("ink_teal", lambda bm: inv_sphere(bm, (0, 0, 0), (BOLT_R * 1.09,) * 3, 20, 12))
+m.add("bolt_pink", lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=18, radius=BOLT_R))
+m.add("ink_bolt", lambda bm: inv_sphere(bm, (0, 0, 0), (BOLT_R * 1.085,) * 3, 22, 14))
 body = m.obj("bolt_body")
 
 
 def bolt_tone(p):
     n = p.normalized() if p.length > 1e-6 else Vector((0, 1, 0))
-    h = n.y
-    if h > 0.2:
-        c = TEAL.lerp(TEAL_TOP, smooth((h - 0.2) / 0.7))
-    elif h > -0.45:
-        c = TEAL_DEEP.lerp(TEAL, smooth((h + 0.45) / 0.65))
+    h = n.y + 0.15 * -n.z
+    if h > 0.25:
+        c = B_HOT.lerp(B_CROWN, smooth((h - 0.25) / 0.6))
+    elif h > -0.4:
+        c = B_MAG.lerp(B_HOT, smooth((h + 0.4) / 0.65))
     else:
-        c = NAVY.lerp(TEAL_DEEP, smooth((h + 1.0) / 0.55))
-    hl = n.dot(Vector((-0.35, 0.8, -0.48)).normalized())
-    if hl > 0.9:
-        c = c.lerp(SHINE, smooth((hl - 0.9) / 0.06))
-    return tuple(x / max(1e-4, y) for x, y in zip(c, lin("0f7a7c")))   # relative to the "teal" base
+        c = B_PLUM.lerp(B_MAG, smooth((h + 1.0) / 0.6))
+    hl = n.dot(Vector((-0.4, 0.78, -0.48)).normalized())
+    if hl > 0.86:
+        c = c.lerp(B_SHINE, smooth((hl - 0.86) / 0.07))
+    base = lin("ff4ab4")
+    return tuple(x / max(1e-4, y) for x, y in zip(c, base))
 
 
-shade(body, bolt_tone, {"teal"})
+shade(body, bolt_tone, {"bolt_pink"})
 D.paint(body)
 
-# The flame: a full fire wrapping the pearl. Tongues rise all round it just behind its equator,
-# flare out to the sides and lick back along the flight (+Z), swirling one way round; three long
-# ones stream off the back. Each tongue runs gold at the pearl, orange, vermilion, deep red at the
-# tip (vertex colour, in "paint"); a bright emissive gold lick rides the outside of each, and a ring
-# of gold petals hugs the pearl where they rise (the hot core). FLAME_FRAMES shapes of it, for a
-# flicker: flame_0 shows, the others are hidden at import (cycle them, ~12 a second).
 FLAME_FRAMES = 3
-CORE, ORANGE, VERM, DEEPRED = lin("ffe066"), lin("ff8a1e"), lin("e8401c"), lin("9c1a10")
 
 
-def flame_tone(p):
-    d = p.length / BOLT_R
-    if d < 1.15:
-        c = CORE.lerp(ORANGE, smooth((d - 0.95) / 0.2))
-    elif d < 1.55:
-        c = ORANGE.lerp(VERM, smooth((d - 1.15) / 0.4))
+def bolt_fire_tone(p):
+    # along the trail: gold where it leaves the ball, hot pink, magenta, violet at the tips
+    d = (p.z + BOLT_R * 0.2) / 1.05
+    if d < 0.25:
+        c = B_GOLD.lerp(B_PINK, smooth(d / 0.25))
+    elif d < 0.6:
+        c = B_PINK.lerp(B_MAGF, smooth((d - 0.25) / 0.35))
     else:
-        c = VERM.lerp(DEEPRED, smooth((d - 1.55) / 0.8))
-    return tuple(c)
+        c = B_MAGF.lerp(B_VIO, smooth((d - 0.6) / 0.4))
+    return tuple(x / max(1e-4, y) for x, y in zip(c, lin("ff5fb0")))
 
 
-def tongue(mesh, colour, a, z0, ln, flare, twist, r0, ph, rad_off=0.0, frac=1.0, sides=6):
-    rho0 = sqrt(max(0.0, BOLT_R ** 2 - z0 ** 2)) * 0.9
+def flame_tongue(mesh, colour, a, ln, r0, swirl):
+    """One flame tongue leaving the ball at the equator, at angle a round the flight axis (pi/2 =
+    top), sweeping back along +Z and in toward the axis, its tip swirling a little."""
     pts = []
-    n = 7
+    n = 8
     for i in range(n):
-        t = frac * i / (n - 1)
-        rho = rho0 + flare * sin(pi * min(1.0, t * 1.15)) * (1 - 0.35 * t) + 0.035 * sin(t * 3 * pi + ph) + rad_off
-        az = a + twist * t
-        z = z0 + ln * t ** 1.35
-        r = r0 * (0.55 + 0.75 * sin(pi * min(1.0, t * 1.1))) * (1 - t) ** 0.85 + 0.006
+        t = i / (n - 1)
+        rho = BOLT_R * (1.0 - 0.55 * t ** 1.4) + 0.07 * sin(pi * t)
+        z = -BOLT_R * 0.05 + ln * t ** 1.1
+        az = a + swirl * t * t
+        r = r0 * (0.75 + 0.5 * sin(pi * min(1.0, 0.2 + t))) * (1 - t) ** 0.7 + 0.012
         pts.append((rho * cos(az), rho * sin(az), z, r))
-    radial = Vector((cos(a), sin(a), 0))
-    sweep(mesh, pts, colour, side=radial, sides=sides, steps=2, flatten=0.5)
+    sweep(mesh, pts, colour, side=Vector((-sin(a + swirl * 0.5), cos(a + swirl * 0.5), 0)), sides=8, steps=2, flatten=0.42)
 
 
 flames = []
 for fr in range(FLAME_FRAMES):
     fr_rnd = random.Random(500 + fr)
     fm, gm = Mesh(), Mesh()
-    TONGUES = 10
-    for k in range(TONGUES):
-        a = k * tau / TONGUES + fr_rnd.uniform(-0.15, 0.15) + fr * 0.21
-        up = 0.5 + 0.5 * sin(a)                 # the top (+Y, seen by the camera) burns taller
-        ln = (0.42 + 0.3 * up) * fr_rnd.uniform(0.8, 1.2)
-        flare = (0.13 + 0.1 * up) * fr_rnd.uniform(0.75, 1.25)
-        z0 = fr_rnd.uniform(-0.04, 0.12)
-        ph = fr_rnd.uniform(0, tau)
-        tw = 0.55 + fr_rnd.uniform(-0.15, 0.2)
-        r0 = 0.1 + 0.03 * up
-        tongue(fm, "flame", a, z0, ln, flare, tw, r0, ph)
-        tongue(gm, "bolt_gold", a, z0, ln, flare, tw, r0 * 0.5, ph, rad_off=0.03, frac=0.6, sides=5)
-    for k in range(3):                         # the trail: three long tongues off the back
-        a = pi / 2 + (k - 1) * 0.9 + fr_rnd.uniform(-0.2, 0.2)
-        ln = (0.85 if k == 1 else 0.62) * fr_rnd.uniform(0.85, 1.15)
-        tongue(fm, "flame", a, BOLT_R * 0.55, ln, 0.06, 0.4, 0.14 if k == 1 else 0.11, fr_rnd.uniform(0, tau))
-        tongue(gm, "bolt_gold", a, BOLT_R * 0.55, ln, 0.06, 0.4, 0.06, fr_rnd.uniform(0, tau), rad_off=0.02, frac=0.55, sides=5)
-    # the hot core: a ring of gold petals where the tongues rise
-    for k in range(12):
-        a = k * tau / 12 + fr * 0.13
-        rho = BOLT_R * 0.97
-        gm.add("bolt_gold", lambda bm, a=a, rho=rho: D.flat(bm, (rho * cos(a), rho * sin(a), 0.1),
-               (cos(a), sin(a), 0.35), (0, 0, 1), (0.08, 0.06, 0.035), segs=8, rings=4))
-    # two gold swirls wrapping the pearl (a flaming-pearl S), sitting just proud of the shell
-    for k in range(2):
-        pts = []
-        for i in range(9):
-            t = i / 8
-            lon = k * pi + 1.6 * pi * t
-            lat = 1.05 - 1.6 * t
-            rr = BOLT_R * 1.03
-            pts.append((rr * cos(lat) * sin(lon), rr * sin(lat), rr * cos(lat) * cos(lon), 0.012 + 0.05 * sin(pi * min(1.0, 0.1 + t)) ** 0.7))
-        sweep(gm, pts, "bolt_gold", side=(0, 1, 0), sides=6, steps=2, flatten=0.4)
+    # a comet's sheath of fire round the back of the ball, splitting into tongues behind it
+    # (the top ones longest: the camera sees the top), and a glowing gold collar where it leaves the ball
+    for k in range(7):
+        a = pi / 2 + k * tau / 7 + fr * 0.3 + fr_rnd.uniform(-0.1, 0.1)
+        top = 0.5 + 0.5 * sin(a)
+        ln = (0.75 + 0.6 * top) * fr_rnd.uniform(0.85, 1.15)
+        r0 = 0.12 + 0.05 * top
+        flame_tongue(fm, "bolt_fire", a, ln, r0, fr_rnd.uniform(0.25, 0.45))
+    pts = []
+    for i in range(29):
+        a = tau * i / 28
+        rho = BOLT_R * 1.04 + 0.02 * sin(5 * a + fr)
+        pts.append((rho * cos(a), rho * sin(a), -BOLT_R * 0.02, 0.05))
+    sweep(gm, pts, "bolt_gold", side=(0, 0, 1), sides=6, steps=1, flatten=0.55)
     fo = fm.obj(f"flame_{fr}_fire")
-    shade(fo, flame_tone, {"flame"})
+    shade(fo, bolt_fire_tone, {"bolt_fire"})
     D.paint(fo)
     go = gm.obj(f"flame_{fr}_glow")
-    # one node per frame: join fire (paint) and glow (bolt_gold) into one mesh, two surfaces
     bpy.ops.object.select_all(action="DESELECT")
     go.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
     for d in go.data.color_attributes["Col"].data:
@@ -293,83 +290,86 @@ for fr in range(FLAME_FRAMES):
     fo.name = f"flame_{fr}"
     flames.append(fo)
 
+cull_backs(True)    # (D.paint makes "paint" late, so set it again here)
 finish("PearlBolt", [body, *flames], OUT / "dragon_bolt.glb")
 for o in (body, *flames):
     o.hide_set(True)
 
 # --- 2. The imp's lightning orb --------------------------------------------------------------
+# Round 2: lightning in a ball. A white-cyan glowing heart (emissive "orb_glow") inside a dark
+# indigo ink rim, caged by three chunky zigzag arcs of electric violet looping round it (emissive
+# "orb_spark"), with eight forked sparks crackling out all round (even on a sphere, since the orb
+# rolls about its flight) and two short jagged streaks behind (+Z). It rolls about Z: nothing
+# depends on which way is up.
 rr = random.Random(77)
+HEART_R = ORB_R * 0.62
 m = Mesh()
-CORE_R = ORB_R * 0.68
-
-
-def core(bm):
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=CORE_R)
-    for v in bm.verts:                      # a lumpy, crackling ball, not a clean sphere
-        v.co *= 1.0 + rr.uniform(-0.07, 0.07)
-
-
-m.add("indigo", core)
-m.add("ink_orb", lambda bm: inv_sphere(bm, (0, 0, 0), (CORE_R * 1.16,) * 3, 16, 10))
-orb_core = None
-
-ARMS = []
-for k in range(8):
-    # eight arms, spread round and tilted up/down, the top ones longer (the camera is above)
-    a = k * tau / 8 + rr.uniform(-0.2, 0.2)
-    el = (0.55 if k % 2 == 0 else -0.25) + rr.uniform(-0.15, 0.15)
-    d = Vector((cos(el) * sin(a), sin(el), cos(el) * cos(a)))
-    ln = ORB_R * (1.55 if k % 2 == 0 else 1.25)
-    ARMS.append((d, ln))
-sp = Mesh()
-for d, ln in ARMS:
-    pts = jag(d * CORE_R * 0.8, d * ln, 4, 0.07, rr)
-    bolt_tube(sp, pts, 0.06, 0.016, "orb_spark", side=d.cross(Vector((0, 1, 0.01))).normalized(), flatten=0.5)
-    # a cyan spark at each tip (in the core mesh: no extra material)
-    tip = pts[-1]
-    m.add("cyan", lambda bm, tip=tip: bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.035,
-          matrix=Matrix.Translation(tip)))
-# a zigzag ring round its middle, tilted
-ring = []
-for i in range(19):
-    t = i / 18
-    a = tau * t
-    r = ORB_R * (1.02 + (0.12 if i % 2 else -0.04))
-    ring.append(Vector((r * cos(a), 0.08 * sin(a) + (0.05 if i % 2 else -0.05), r * sin(a))))
-ring[-1] = ring[0].copy()
-bolt_tube(sp, ring, 0.028, 0.028, "orb_spark", side=(0, 1, 0), flatten=0.6)
-# the trail: three jagged streaks behind (+Z), tapering away, with two cyan sparks
-for k, (ox, oy, ln) in enumerate(((0.0, 0.05, 1.0), (-0.14, -0.06, 0.7), (0.15, -0.03, 0.62))):
-    a = Vector((ox, oy, CORE_R * 0.9))
-    b = Vector((ox * 2.2, oy + 0.08, CORE_R + ln))
-    pts = jag(a, b, 5, 0.09, rr)
-    bolt_tube(sp, pts, 0.05 if k == 0 else 0.035, 0.006, "orb_spark", side=(0, 1, 0), flatten=0.45)
-for c in ((0.12, 0.12, 0.85), (-0.16, 0.02, 0.62)):
-    m.add("cyan", lambda bm, c=c: bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.03,
-          matrix=Matrix.Translation(Vector(c))))
-orb_core = m.obj("orb_core", smooth=False)
-INDIGO, VIOLET_CRACK = lin("1c1052"), lin("5a28e0")
-
-
-def orb_tone(p):
-    if p.length < 1e-6:
-        return (1, 1, 1)
-    # violet cracks: bands where a few fixed waves cross zero; brighter on top
-    w = sin(p.x * 31 + p.y * 7) * sin(p.z * 27 - p.y * 11) + 0.6 * sin((p.x + p.z) * 23 + p.y * 19)
-    crack = smooth(1.0 - abs(w) / 0.28)
-    top = smooth((p.normalized().y + 0.3) / 1.3)
-    c = INDIGO * (0.55 + 0.6 * top)
-    c = c.lerp(VIOLET_CRACK, crack * 0.9)
-    return tuple(x / max(1e-4, y) for x, y in zip(c, INDIGO))
-
-
-shade(orb_core, orb_tone, {"indigo"})
+m.add("orb_heart", lambda bm: bmesh.ops.create_icosphere(bm, subdivisions=3, radius=HEART_R))
+m.add("ink_orb", lambda bm: inv_sphere(bm, (0, 0, 0), (HEART_R * 1.16,) * 3, 18, 12))
+orb_core = m.obj("orb_core")
+# the heart in its own emissive material, the rim baked into "paint"
 D.paint(orb_core)
+orb_core.data.materials.append(D.MATERIALS["orb_glow"])
+heart_slot = len(orb_core.data.materials) - 1
+for poly in orb_core.data.polygons:
+    v = K.B2G @ poly.center
+    if v.length < HEART_R * 1.05 and poly.normal.dot(poly.center) > 0:
+        poly.material_index = heart_slot
+
+sp = Mesh()
+
+
+def arc_loop(axis, tilt, n=16, amp=0.045, rad=ORB_R * 0.98):
+    """A closed zigzag ring round the ball, in the plane normal to axis."""
+    ax = Vector(axis).normalized()
+    u = ax.cross(Vector((0.3, 1, 0.2))).normalized()
+    v = ax.cross(u).normalized()
+    pts = []
+    for i in range(n + 1):
+        th = tau * i / n + tilt
+        r = rad + (amp if i % 2 else -amp * 0.6)
+        lift = (0.07 if i % 2 else -0.07) * rad
+        pts.append(u * cos(th) * r + v * sin(th) * r + ax * lift)
+    pts[-1] = pts[0].copy()
+    return pts
+
+
+for axis, tilt in (((0, 0, 1), 0.0), ((1, 0.2, 0.3), 0.7), ((-0.4, 1, 0.5), 1.9)):
+    pts = arc_loop(axis, tilt)
+    secs = [(p.x, p.y, p.z, 0.055) for p in pts]
+    sweep(sp, secs, "orb_spark", side=Vector(axis), sides=5, steps=1, flatten=0.7)
+
+# eight forked sparks, evenly spread (a Fibonacci sphere), each a jagged arm with a fork
+N_ARMS = 8
+for k in range(N_ARMS):
+    y = 1 - 2 * (k + 0.5) / N_ARMS
+    r = sqrt(1 - y * y)
+    th = k * 2.39996
+    d = Vector((r * cos(th), y, r * sin(th)))
+    if d.z > 0.75:            # leave the trail's side to the streaks
+        d = (d + Vector((0, 0, -0.6))).normalized()
+    ln = ORB_R * rr.uniform(1.5, 1.75)
+    pts = jag(d * HEART_R * 0.9, d * ln, 3, 0.06, rr)
+    bolt_tube(sp, pts, 0.065, 0.025, "orb_spark", side=d.cross(Vector((0.1, 1, 0.3))).normalized(), flatten=0.6)
+    f0 = pts[2]
+    fork = (d + d.cross(Vector((0.2, 1, 0.1))).normalized() * 0.8).normalized()
+    fpts = jag(f0, f0 + fork * ORB_R * 0.45, 2, 0.03, rr)
+    bolt_tube(sp, fpts, 0.035, 0.015, "orb_spark", side=fork.cross(Vector((0.1, 1, 0.3))).normalized(), flatten=0.6)
+
+# the trail: two jagged streaks behind (+Z)
+for k, (ox, oy, ln) in enumerate(((0.06, 0.04, 0.75), (-0.08, -0.05, 0.55))):
+    a = Vector((ox, oy, HEART_R * 0.9))
+    b = Vector((ox * 2.0, oy * 1.5, ORB_R + ln))
+    pts = jag(a, b, 4, 0.08, rr)
+    bolt_tube(sp, pts, 0.055 if k == 0 else 0.045, 0.012, "orb_spark", side=(0, 1, 0), flatten=0.55)
 orb_bolts = sp.obj("orb_bolts", smooth=False)
+cull_backs(True)    # (D.paint makes "paint" late, so set it again here)
 finish("ImpOrb", [orb_core, orb_bolts], OUT / "dragon_imp_orb.glb")
 for o in (orb_core, orb_bolts):
     o.hide_set(True)
 
+
+cull_backs(False)
 
 # --- 3. The cloud wave -----------------------------------------------------------------------
 HL = WAVE_LEN / 2

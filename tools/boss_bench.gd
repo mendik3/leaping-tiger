@@ -30,6 +30,9 @@ func _init() -> void:
 					brains[k + 1] = BotBrain.new(500 + run * 10 + k)
 				var ringouts := 0
 				var smashes := 0
+				var sunk := 0
+				var spat := 0
+				var grabs := 0
 				var flinches := 0  # the Marionette Nian's
 				var bursts := 0
 				var golfs := 0
@@ -44,23 +47,33 @@ func _init() -> void:
 						var t := String(e["t"])
 						if t == "ringout":
 							ringouts += 1
-						elif t in ["boar_hit", "ai_shot_hit", "ai_sweep_hit", "octopus_hit", "dragon_hit", "nian_hit"] and bool(e.get("smash", false)):
-							smashes += 1
+						elif t == "dragon_pearl_sunk":
+							sunk += 1
+						elif t == "dragon_pearl_rejected":
+							spat += 1
+						elif t == "dragon_grab":
+							grabs += 1
 						elif t == "nian_flinch":
 							flinches += 1
 						elif t == "firecracker_burst":
 							bursts += 1
 						elif t == "firecracker_hit":
 							golfs += 1
+						elif t in ["boar_hit", "ai_shot_hit", "ai_sweep_hit", "octopus_hit", "dragon_hit", "nian_hit"] and bool(e.get("smash", false)):
+							smashes += 1
 					if m.finished:
 						break
 				var b: Boss = m.sim.boss
 				var won := b.is_defeated()
 				if won:
 					wins += 1
-				lines.append("%s %5.0fs ringouts %2d smashes %2d boss %3.0f%%" % ["WIN " if won else ("LOSS" if m.finished else "TIME"),
+				var line := "%s %5.0fs ringouts %2d smashes %2d boss %3.0f%%" % ["WIN " if won else ("LOSS" if m.finished else "TIME"),
 					ticks * Rules.DT, ringouts, smashes, 100.0 * b.health / b.max_health]
-					+ (" strings %d golfs %2d bursts %2d flinches %2d" % [(b as NianBoss).strings_left(), golfs, bursts, flinches] if b is NianBoss else ""))
+				if b is DragonBoss:
+					line += "  Pearl sunk %2d spat out %2d grabbed %2d" % [sunk, spat, grabs]
+				if b is NianBoss:
+					line += " strings %d golfs %2d bursts %2d flinches %2d" % [(b as NianBoss).strings_left(), golfs, bursts, flinches]
+				lines.append(line)
 			print("%s, %d bots: team won %d/%d" % [boss_id, team, wins, runs])
 			for l in lines:
 				print("    " + l)
