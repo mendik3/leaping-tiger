@@ -55,6 +55,14 @@ const CLOUD_CAMERA_FAR := 2.6
 const AI_CHEER_AT := 2.8
 ## How far behind the Giant AI's face the boss camera also frames (m).
 const AI_CAMERA_WALL_BIAS := 5.0
+## The Shadow Puppet Stage: the boss camera also frames this far (m) behind the
+## paper screen's foot (Rules.PUPPET_SCREEN_BACK), and may drift back to
+## PUPPET_CAMERA_DRIFT of the radius and pull out to PUPPET_CAMERA_FAR, so the
+## paper sits low enough on screen for the Boss's shadow Telegraph on it to
+## show under the HUD's Boss bar.
+const PUPPET_CAMERA_SCREEN_BIAS := 6.0
+const PUPPET_CAMERA_DRIFT := 0.5
+const PUPPET_CAMERA_FAR := 2.05
 ## How far behind the Giant Octopus's head the boss camera also frames (m),
 ## so its tall mantle and face stay below the top of the screen and its HUD.
 const OCTOPUS_CAMERA_BIAS := 7.0
@@ -201,6 +209,7 @@ var _ai_speech: AiSpeech
 var _ladder_screen: LadderScreen
 var _ai_taunt: AiTaunt  ## the Giant AI's Taunts, typed on the HUD
 var _octo_taunt: OctopusTaunt  ## the Giant Octopus's Taunts, written on a scorecard
+var _nian_lao: NianLaoLines  ## LAO-9000's lines during the Marionette Nian's fight
 var _octo_prompt: OctopusPrompt  ## its lesson swing's "CLASH IT!"
 ## Seconds of slow motion left (a Club clash), and how slow.
 var _slowmo: float = 0.0
@@ -254,7 +263,7 @@ var _own_beam_frame := -10  ## last frame the local player's Horn Beam set the b
 var _arena_select: ArenaPicker
 var _start_button: Button
 var _leave_button: Button
-var _help: RichTextLabel  ## the controls along the foot of the HUD
+var _help: RichTextLabel  ## the controls along the foot of the HUD (Training, the tutorial and the match menu only)
 var _prompt_revision: int = -1  ## InputPrompts.revision the HUD's button names were last written for
 var _stale_held: Dictionary = {}  ## action -> true: held since a menu was open, ignored until let go
 var _start_pulse: Tween
@@ -737,6 +746,8 @@ func _on_snapshot(data: Dictionary) -> void:
 	# death loop if it has one; a Boss's Rage uses the same loop.
 	var boss: Array = data.get("boss", [])
 	var raging := boss.size() > 17 and String(boss[0]) in ["boar", "octopus", "dragon"] and bool(boss[17])
+	if boss.size() > 12 and String(boss[0]) == "nian":
+		raging = bool(boss[12])  # the Marionette Nian's Rage flag sits earlier in its array
 	var track := String(Rules.boss_of_arena(arena_id).get("music", arena_id))
 	if not _music.has_track(track):
 		track = String(Rules.boss_of_arena(arena_id).get("music_fallback", track))  # its own track not made yet
@@ -758,6 +769,8 @@ func _on_snapshot(data: Dictionary) -> void:
 			_boss_view.on_event(ev)
 		if _tutorial != null:
 			_tutorial.event(ev, my_id)
+		if _nian_lao != null:
+			_nian_lao.on_event(ev, data)
 		_on_event(ev, data)
 		if opts.has("screenshot") and latest.has("boss"):
 			_queue_boss_shot(String(ev["t"]))
@@ -767,8 +780,12 @@ func _on_snapshot(data: Dictionary) -> void:
 				# The lesson swing: its prompt and timing ring as the ring turns gold.
 				_boss_shots.append([_match_time + float(ev.get("w", 1.0)) - 0.12, "octopus_lesson_%d" % _boss_shot_tags.get("octopus_lesson", 0)])
 				_boss_shot_tags["octopus_lesson"] = int(_boss_shot_tags.get("octopus_lesson", 0)) + 1
+			if String(ev["t"]) == "nian_string_cut":
+				_queue_boss_shot("nian_cut_snap")  # the whip and sparks, a moment after the snap
 			if String(ev["t"]) == "octopus_ink":
 				_queue_boss_shot("octopus_ink_pool")
+			if String(ev["t"]) == "boss_floor" and _arena_id == "puppet_stage":
+				_queue_boss_shot("puppet_rim_crack")  # the Puppet Stage's boards cracking away
 			if String(ev["t"]) == "ai_telegraph" and int(ev.get("p", 0)) in [AiBoss.Pattern.UNDO, AiBoss.Pattern.ADS]:
 				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 			if String(ev["t"]) in ["ai_sweep", "ai_fire"] and int(ev.get("p", 0)) in [AiBoss.Pattern.WALL, AiBoss.Pattern.LOCK,
@@ -832,7 +849,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 				_boss_floor_at = LookTime.now()
 				_boss_banner = ["rm -rf ./floor", "删"] if _boss_kind(data) == "ai" \
 					else (["PLANKS BREAK AWAY", "崩"] if _boss_kind(data) == "octopus"
-						else (["THE CLOUDS THIN AWAY", "崩"] if _boss_kind(data) == "dragon" else ["THE RIM CRUMBLES", "崩"]))
+						else (["THE CLOUDS THIN AWAY", "崩"] if _boss_kind(data) == "dragon"
+						else (["BOARDS DROP AWAY", "崩"] if _boss_kind(data) == "nian" else ["THE RIM CRUMBLES", "崩"])))
 			_sfx.play("sudden_death")
 			_shake = maxf(_shake, 0.35)
 		"boar_rage":
@@ -841,10 +859,18 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 		"octopus_rage":
 			_boss_floor_at = LookTime.now()
 			_boss_banner = ["MASTER EIGHT-IRON IS OUTRAGED", "怒"]
+		"nian_rage":
+			_boss_floor_at = LookTime.now()
+			_boss_banner = ["ITS STRINGS ARE YANKED HARDER", "怒"]
+		"nian_eye":
+			# LAO-9000 looks down through the clouds and types its line.
+			var line := int(ev.get("n", -1))
+			if line >= 0 and line < Rules.NIAN_EYE_LINES.size():
+				_ai_taunt.say_line(Rules.NIAN_EYE_LINES[line], "nian_eye_line_%d" % (line + 1))
 		"dragon_rage":
 			_boss_floor_at = LookTime.now()
 			_boss_banner = ["LADY LUNG IS NOT AMUSED", "怒"]
-		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit", "octopus_hit", "dragon_hit":
+		"boar_hit", "ai_shot_hit", "ai_sweep_hit", "boar_ring_hit", "boar_mud_hit", "octopus_hit", "dragon_hit", "nian_hit":
 			if bool(ev.get("smash", false)):
 				_smash_fx(int(ev["id"]), data)
 		"win":
@@ -1738,6 +1764,8 @@ func _process(delta: float) -> void:
 		_boss_view.hazard = _hazard
 		_boss_view.update_view(a.get("boss", []), b.get("boss", []), t, delta)
 		_shake = maxf(_shake, _boss_view.take_shake())
+		if _boss_view.has_method("take_hitstop"):  # a Boss's own big moments (the Nian's string cut)
+			_hitstop = maxf(_hitstop, float(_boss_view.call("take_hitstop")))
 
 	var seen := {}
 	for fa in latest["f"]:
@@ -1976,6 +2004,9 @@ func _frame_boss_fight() -> void:
 	if boss.size() >= 9 and String(boss[0]) == "ai":
 		# Its screen wall towers: frame a point behind its face too, so its eyes show.
 		pts.append(Vector2(float(boss[1]), float(boss[2])) + Vector2(0.0, -AI_CAMERA_WALL_BIAS))
+	if _hazard is PuppetStage:
+		# The paper screen along the back shows the Boss's shadow Telegraph: keep it in frame.
+		pts.append(Vector2(0.0, -Rules.PUPPET_SCREEN_BACK - PUPPET_CAMERA_SCREEN_BIAS))
 	if boss.size() >= 13 and String(boss[0]) == "boar" and int(boss[5]) in [BoarBoss.Act.WINDUP, BoarBoss.Act.CHARGE]:
 		pts.append(Vector2(float(boss[11]), float(boss[12])))
 	if pts.is_empty():
@@ -1991,10 +2022,12 @@ func _frame_boss_fight() -> void:
 	# floor's rim, and the Pearl Dragon lies across the void with her head
 	# out there, so the camera may follow them out and back further.
 	var clouds := _hazard is CloudSea
-	centre = centre.limit_length(radius * (CLOUD_CAMERA_DRIFT if clouds else BOSS_CAMERA_DRIFT))
+	var puppet := _hazard is PuppetStage
+	centre = centre.limit_length(radius * (CLOUD_CAMERA_DRIFT if clouds else (PUPPET_CAMERA_DRIFT if puppet else BOSS_CAMERA_DRIFT)))
 	# The usual camera frames about ARENA_RADIUS either side; the screen is wider than tall.
 	var half := maxf((hi.x - lo.x) * 0.5 / 1.5, (hi.y - lo.y) * 0.5) + BOSS_CAMERA_MARGIN
-	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR, CLOUD_CAMERA_FAR if clouds else BOSS_CAMERA_FAR)
+	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR,
+		CLOUD_CAMERA_FAR if clouds else (PUPPET_CAMERA_FAR if puppet else BOSS_CAMERA_FAR))
 	if boss.size() >= 9 and String(boss[0]) == "ai":
 		zoom = clampf(half / Rules.ARENA_RADIUS, AI_CAMERA_NEAR, AI_CAMERA_FAR)
 	var k := 1.0 - exp(-2.2 * _anim_dt)
@@ -2551,7 +2584,12 @@ func _queue_boss_shot(kind: String) -> void:
 		"dragon_dive_windup": [1.0, 3], "dragon_dive": [0.3, 2], "dragon_crash": [1.2, 3], "dragon_liftoff": [0.8, 2],
 		"dragon_tail_windup": [0.8, 2], "dragon_tail_sweep": [0.3, 2], "dragon_bolt": [0.4, 2], "dragon_puff_windup": [1.0, 1], "dragon_rage": [0.3, 1],
 		"dragon_whisker_break": [0.2, 1], "dragon_grab": [0.2, 1], "dragon_imp_windup": [0.8, 3], "dragon_imp_orb": [0.5, 3],
-		"dragon_pearl_sunk": [0.3, 3], "dragon_wave": [0.7, 3], "dragon_lock": [0.6, 2], "dragon_dash_windup": [0.55, 3], "dragon_dash": [0.3, 3]}
+		"dragon_pearl_sunk": [0.3, 3], "dragon_wave": [0.7, 3], "dragon_lock": [0.6, 2], "dragon_dash_windup": [0.55, 3], "dragon_dash": [0.3, 3],
+		"nian_shadow": [0.3, 4], "nian_pose": [0.1, 3], "nian_flinch": [0.5, 2], "nian_string_cut": [0.4, 3],
+		"nian_cut_snap": [0.12, 3], "nian_string_hit": [0.04, 3], "ringout": [0.7, 2],
+		"nian_rage": [0.6, 1], "nian_lash_warn": [0.6, 2], "nian_collapse": [0.8, 1], "nian_eye": [1.5, 1], "nian_routine": [0.5, 3], "nian_lie": [0.05, 2],
+		"firecracker_hit": [0.25, 2], "curtain_warn": [0.9, 2], "curtain_sweep": [0.4, 2],
+		"puppet_rim_crack": [2.7, 2]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))
@@ -4607,6 +4645,9 @@ func _set_arena(id: String) -> void:
 		_fishing_line.ball_target = _arena_view.get_node_or_null("GongBall") as Node3D
 		_fishing_line.course_ball_targets = _arena_view.get("ball_targets") if _hazard is GolfFu else {}
 	_backdrop.apply(_arena_view)
+	if _sun != null:  # an arena at night dims and warms it (its backdrop palette)
+		_sun.light_color = _backdrop.palette.get("sun", Backdrop.SUN) as Color
+		_sun.light_energy = float(_backdrop.palette.get("sun_energy", Backdrop.SUN_ENERGY))
 
 
 func _clear_views() -> void:
@@ -4620,6 +4661,8 @@ func _clear_views() -> void:
 		_ai_taunt.clear()
 	if _octo_taunt != null:
 		_octo_taunt.clear()
+	if _nian_lao != null:
+		_nian_lao.reset()
 	if _sfx != null:
 		_sfx.stop_voice_lines()
 	if _projectile_fx != null:
@@ -5013,6 +5056,10 @@ func _build_ui() -> void:
 	_octo_taunt = OctopusTaunt.new()
 	_octo_taunt.sfx = _sfx
 	_hud.add_child(_octo_taunt)
+	_nian_lao = NianLaoLines.new()
+	_nian_lao.taunt = _ai_taunt
+	_nian_lao.sfx = _sfx
+	_hud.add_child(_nian_lao)
 	_octo_prompt = OctopusPrompt.new()
 	_hud.add_child(_octo_prompt)
 	_banner = RoundBanner.new()
@@ -5121,6 +5168,9 @@ func _rebuild_hud_rows() -> void:
 func _update_hud() -> void:
 	if _prompt_revision != InputPrompts.revision:
 		_refresh_prompts()
+	# The controls only where they teach (Training, the tutorial in it) or are
+	# looked up (the match menu); a real fight keeps the foot of the screen clear.
+	_help.visible = _training_on() or _pause.visible
 	var ft := float(latest["ft"])
 	var ringouts: Dictionary = latest.get("ringouts", {})
 	var stock_counts: Dictionary = latest.get("stocks", {})
@@ -5209,6 +5259,9 @@ func _update_hud() -> void:
 				_ai_speech.visible = false
 				_banner.show_round(boss_title, "机", "Slip through its gaps, Parry the shot locked on you, strike when it overheats!",
 					ceili(cd - pt))
+		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "nian":
+			_banner.show_round(boss_title, "年", "Read its shadow on the screen, golf firecrackers at it, cut its strings!",
+				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "octopus":
 			_banner.show_round(boss_title, "章", "Clash its club just as it lands, sever the bare tentacles, strike while it is stunned!",
 				ceili(Rules.COUNTDOWN - pt))

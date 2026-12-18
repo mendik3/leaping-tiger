@@ -244,6 +244,8 @@ func _start_round() -> void:
 	_demo_twist_round()
 	if sim.boss != null:
 		sim.boss.seed_with(_rng.randi())
+	if sim.hazard is PuppetStage:
+		(sim.hazard as PuppetStage).seed_with(_rng.randi())  # its firecrackers' spots and times
 	var ev := {"t": "round_start", "rn": round_number, "a": sim.hazard.arena_id}
 	if boss_id != "":
 		ev["boss"] = boss_id

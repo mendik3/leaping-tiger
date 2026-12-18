@@ -14,6 +14,9 @@ var lofts := false
 ## the seconds of bend left (Rules.GONG_CURVE*).
 var curve := 0.0
 var curve_time := 0.0
+## The event RoundSim adds when a strike or Shockwave hits it (a Firecracker
+## says "firecracker_hit").
+var hit_event := "gong_ball_hit"
 ## Set by RoundSim just before a fighter's own Swing reaches the ball: that
 ## hit's lob is a chip (Rules.GONG_LOB_FLAT_KEEP). Spent by apply_hit.
 var chip_next := false

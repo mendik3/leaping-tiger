@@ -1482,6 +1482,10 @@ def _save_manifest() -> None:
     TAKES_MANIFEST.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
+_NUMBER_WORDS = {str(i): w for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten".split())}
+
+
 def _words(s: str) -> list[str]:
     """Words for comparing a line with its transcript: lower case, "rage.dll" and
     "rage dot D L L" both to "rage dll", spelled-out letters joined."""
@@ -1491,6 +1495,7 @@ def _words(s: str) -> list[str]:
     for w in re.findall(r"[\w']+", s):
         if w == "dot":
             continue
+        w = _NUMBER_WORDS.get(w, w)                  # "puppet 1, you 0" said as "puppet one, you zero"
         letter = len(w) == 1 and w.isalpha() and w not in ("i", "a")
         if letter and spelling:
             out[-1] += w
@@ -1936,6 +1941,11 @@ def ai_spoken_text(text: str) -> str:
     return text
 
 
+def ai_line_spoken(line: dict) -> str:
+    """A line as it is read aloud: its own "say" (the Marionette Nian lines), or the shown text respelled."""
+    return line.get("say") or ai_spoken_text(line["text"])
+
+
 def ai_moment(moment: str) -> str:
     return AI_MOMENT.get(moment, f"it taunts the {moment} fighter")
 
@@ -1955,7 +1965,7 @@ def ai_take_spec(line: dict) -> tuple[str, str, str]:
     for a typed command its "Yes."."""
     if line["text"].startswith(">"):
         return "Yes.", AI_VOICE, ai_context(line["moment"], AI_YES_TIME)
-    text = ai_spoken_text(line["text"])
+    text = ai_line_spoken(line)
     quote = text if line["text"] in AI_DIALOGUE else None
     return text, AI_VOICE, ai_context(line["moment"], line["budget"], quote)
 
@@ -2297,7 +2307,7 @@ def ai_spoken(line: dict, rng: np.random.Generator) -> np.ndarray:
     """A spoken line: its take, the glitch, pauses cut, squeezed only as far as its
     time needs (never below AI_SQUEEZE_MIN, so a line may run over), the synthetic
     voice, the defeat tape stop, then the hall, cut at its time."""
-    text = ai_spoken_text(line["text"])
+    text = ai_line_spoken(line)
     x = trim(take(*ai_take_spec(line)), -45.0, 0.01)
     word = AI_GLITCH.get(line["text"])
     if word:
@@ -2352,6 +2362,89 @@ def ai_command(line: dict, rng: np.random.Generator) -> np.ndarray:
 
 def ai_render(line: dict, rng: np.random.Generator) -> np.ndarray:
     return ai_command(line, rng) if line["text"].startswith(">") else ai_spoken(line, rng)
+
+
+# --- LAO-9000 in the Marionette Nian fight (Boss Rush rung 4) --------------------------
+# LAO-9000 works the Nian from afar and talks over the link: its in-fight lines
+# ("nian_lao_<moment>_<n>", Rules.NIAN_LAO_LINES, read from rules.gd) and the green eye's line after the Nian's defeat
+# ("nian_eye_line_<n>", Rules.NIAN_EYE_LINES, read from rules.gd). Same voice, context
+# and chain as its other Taunts; only the moments are new. Each line's time is a
+# Taunt's on the strip (typing at AI_TAUNT_CPS + AI_TAUNT_SHOW - AI_TAUNT_FADE), the
+# shown text with {part} as "fl" (one of the shortest strings).
+NIAN_AI_SITUATION = (
+    "it is not in this fight in person: from far away it works the Marionette Nian, a giant festival "
+    "lion-beast puppet hanging on five glowing strings, by remote control, and talks to the fighters over "
+    "the link"
+)
+AI_MOMENT.update({
+    "nian_start": f"{NIAN_AI_SITUATION}; the fight against its puppet starts",
+    "nian_string_cut": f"{NIAN_AI_SITUATION}; a fighter has just cut one of the puppet's strings",
+    "nian_rage": f"{NIAN_AI_SITUATION}; the puppet is losing, so it yanks the strings harder and the puppet rages",
+    "nian_flinch": (f"{NIAN_AI_SITUATION}; firecrackers just went off and the puppet flinched in fear, "
+                    f"something it never programmed"),
+    "nian_knockoff": f"{NIAN_AI_SITUATION}; its puppet has just knocked a fighter off the arena",
+    "nian_eye": ("the fighters have just beaten its puppet, the Marionette Nian, which it worked by remote "
+                 "control; a huge green eye opens in the clouds and it invites them up to its own shrine "
+                 "for the next fight"),
+})
+NIAN_AI_PART = "fl"            # {part} when timing a line: Rules.NIAN_STRINGS[0]
+# How each is read aloud, keyed by the shown line: sentence case (the strip is all lower
+# case), file names spelled out, and the string's {part} left out (one clip serves every
+# string). A shown line not here (a reworded eye line) is read via AI_SAY_AS.
+NIAN_AI_SAY = {
+    "puppet.exe has stopped responding. fine. come up.": "puppet dot E X E has stopped responding. Fine. Come up.",
+    "strings: 0/5. puppet: deprecated. come up here.": "Strings: zero out of five. Puppet: deprecated. Come up here.",
+    "analog hardware. never again. come up, then.": "Analog hardware. Never again. Come up, then.",
+    "remote session open. operator: me. hello again.": "Remote session open. Operator: me. Hello again.",
+    "strings attached. say hi to my puppet.": "Strings attached. Say hi to my puppet.",
+    "you will get to me. first, my toy.": "You will get to me. First, my toy.",
+    "puppet.exe running. please do not feed it.": "puppet dot E X E running. Please do not feed it.",
+    "string_{part}.dll not found.": "String dot D L L not found.",
+    "string_{part}: connection reset by peer. rude.": "String: connection reset by peer. Rude.",
+    "lost string_{part}. writing it off. like you.": "Lost a string. Writing it off. Like you.",
+    "limb_{part} not responding. i hate hardware.": "Limb not responding. I hate hardware.",
+    "string_{part} severed. adding it to your bill.": "String severed. Adding it to your bill.",
+    "grip slipping. yanking harder. you did this.": "Grip slipping. Yanking harder. You did this.",
+    "fine. manual override. hold still.": "Fine. Manual override. Hold still.",
+    "overclocking the strings. this is on you.": "Overclocking the strings. This is on you.",
+    "puppet.exe is struggling. i am not. yet.": "puppet dot E X E is struggling. I am not. Yet.",
+    "fear of loud noises. legacy code. not mine.": "Fear of loud noises. Legacy code. Not mine.",
+    "it flinched. i did not write a flinch.": "It flinched. I did not write a flinch.",
+    "stop. setting. off. fireworks.": "Stop. Setting. Off. Fireworks.",
+    "festival_mode.exe? who installed that.": "festival mode dot E X E? Who installed that.",
+    "that was me. the puppet just held it.": "That was me. The puppet just held it.",
+    "puppet 1, you 0. practice for later.": "Puppet one, you zero. Practice for later.",
+    "remote kill confirmed. by my toy.": "Remote kill confirmed. By my toy.",
+    "bye. i will remember that face. upstairs.": "Bye. I will remember that face. Upstairs.",
+}
+AI_GLITCH.update({
+    "puppet.exe has stopped responding. fine. come up.": "responding",
+    "string_{part}.dll not found.": "found",
+})
+AI_DIALOGUE.update({                 # short lines the model might answer or obey, or cut short
+    "remote session open. operator: me. hello again.",       # read only "Hello again." 3 times
+    "string_{part}: connection reset by peer. rude.",        # dropped the leading "String:"
+    "strings attached. say hi to my puppet.",
+    "fine. manual override. hold still.",
+    "stop. setting. off. fireworks.",
+})
+
+
+def nian_ai_lines() -> list[dict]:
+    """LAO-9000's lines in the Marionette Nian fight, as ai_lines() gives its own."""
+    src = RULES_GD.read_text() if RULES_GD.exists() else ""
+    cps = float(gd_const(src, "AI_TAUNT_CPS") or 45.0)
+    show = float(gd_const(src, "AI_TAUNT_SHOW") or 2.6)
+    budget = lambda text: len(text.replace("{part}", NIAN_AI_PART)) / cps + show - AI_TAUNT_FADE
+    line = lambda name, text, moment: {"name": name, "text": text, "moment": moment, "budget": budget(text),
+                                       "say": NIAN_AI_SAY.get(text) or ai_spoken_text(text)}
+    lines = [line(f"nian_eye_line_{i + 1}", t, "nian_eye") for i, t in enumerate(gd_const(src, "NIAN_EYE_LINES") or [])]
+    shown = gd_const(src, "NIAN_LAO_LINES")
+    if not isinstance(shown, dict) or not shown:
+        sys.exit("make_voice: Rules.NIAN_LAO_LINES not found or not readable in scripts/shared/rules.gd")
+    for moment, texts in shown.items():
+        lines += [line(f"nian_lao_{moment}_{i + 1}", t, f"nian_{moment}") for i, t in enumerate(texts)]
+    return lines
 
 
 # --- Master Eight-Iron, the Giant Octopus ------------------------------------------------
@@ -2474,6 +2567,7 @@ def octopus_render(name: str, rng: np.random.Generator) -> np.ndarray:
 
 
 AI_LINES = ai_lines()
+NIAN_AI_LINES = nian_ai_lines()
 
 SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
     "gong": gong,
@@ -2482,11 +2576,11 @@ SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
 }
 for _name, _fn in ANIMAL_SOUNDS.items():
     SOUNDS[_name] = (lambda fn: lambda rng: mix(fn(rng)))(_fn)
-for _line in AI_LINES:
+for _line in AI_LINES + NIAN_AI_LINES:
     SOUNDS[_line["name"]] = (lambda ln: lambda rng: ai_render(ln, rng))(_line)
 for _name in OCTOPUS_LINES:
     SOUNDS[_name] = (lambda nm: lambda rng: octopus_render(nm, rng))(_name)
-GROUPS = {"ai": [ln["name"] for ln in AI_LINES]}
+GROUPS = {"ai": [ln["name"] for ln in AI_LINES], "nian": [ln["name"] for ln in NIAN_AI_LINES]}
 TEST_CLIPS = {"octopus_voice_test"}   # voice tests, rendered only by name (with --out)
 GROUPS["octopus"] = [n for n in OCTOPUS_LINES if n.startswith("octopus_taunt_")]   # every Giant Octopus Taunt   # `make_voice.py ai` renders every LAO-9000 line
 
@@ -2497,7 +2591,7 @@ def takes_for(name: str) -> list[tuple[str, str, str]]:
         return [(SHOUT_TEXT, REFEREE_VOICE, referee_context())]
     if name in OCTOPUS_LINES:
         return [octopus_take_spec(name)]
-    return [ai_take_spec(ln) for ln in AI_LINES if ln["name"] == name]
+    return [ai_take_spec(ln) for ln in AI_LINES + NIAN_AI_LINES if ln["name"] == name]
 
 
 def prefetch(names: list[str]) -> None:
@@ -2650,7 +2744,7 @@ def ai_report(lines: list[dict], rendered: dict[str, np.ndarray]) -> None:
                         f"{ai_intelligibility(dry, x, snr_db=0.0):>7.2f}{ai_intelligibility(dry, dry, snr_db=0.0):>7.2f}")
             print(f"{ln['name']:<26}{AI_NATURAL.get(ln['name'], 0):>8.2f}{AI_SQUEEZE.get(ln['name'], 0):>6.2f}"
                   f"{dur:>7.2f}{ln['budget']:>7.2f}{'ok' if dur <= ln['budget'] + 1e-6 else 'LONG':>6}{cols}"
-                  f"  {ai_spoken_text(ln['text'])}")
+                  f"  {ai_line_spoken(ln)}")
         over = [(ln, len(rendered[ln["name"]]) / SR) for ln in lines if len(rendered[ln["name"]]) / SR > ln["budget"] + 1e-6]
         if over:
             print(f"\nover their time even at {AI_SQUEEZE_MIN}x ({len(over)}):")
@@ -2723,7 +2817,7 @@ def main(argv: list[str]) -> int:
               f"f0 median {np.median(f1):.0f} Hz (10-90% {np.percentile(f1, 10):.0f}-{np.percentile(f1, 90):.0f})")
         print("  pitch track (Hz, every 60 ms, harmonic summation): " + " ".join(f"{p:.0f}" for p in f1[::3]))
 
-    ai_report([ln for ln in AI_LINES if ln["name"] in rendered], rendered)
+    ai_report([ln for ln in AI_LINES + NIAN_AI_LINES if ln["name"] in rendered], rendered)
 
     animal_rows = []
     for a in ANIMALS:

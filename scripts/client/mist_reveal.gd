@@ -22,7 +22,8 @@ extends Node3D
 ## built when a run-in starts and freed when it ends.
 ##
 ## Parts:
-## - the forest, BambooRunIn: three MultiMeshes (stalks, leaf sprays, leaves);
+## - the forest, BambooRunIn: MultiMeshes of stalks, leaf sprays, leaves and
+##   shafts of light (and ripples where it stands in water), lit so it has depth;
 ## - the veil, a screen-filling canvas shader: mist streaming outward as the
 ##   camera runs, light shafts, and the hole that opens to the corners;
 ## - the puffs, billboarded mist clouds over the Arena (one MultiMesh), a bank
@@ -52,8 +53,18 @@ const REVEAL_MAX := 30.0   ## metres from the centre the torn edge reaches
 const PUFFS := 64
 const PUFF_LIFE := 0.5
 const LAYER := 0  ## under the HUD's layer (1), over the 3D world
+## A Round's first snapshot comes with the Arena and Fighters being built, so
+## the run-in's first frames often stall, and the snapshot itself can arrive a
+## little into the countdown. Rather than skip its opening, the run-in may fall
+## up to MAX_LAG behind the countdown's clock (a stalled frame moves it at most
+## MAX_STEP), catching up by playing up to CATCH_UP faster. It is still over
+## MAX_LAG after its life at the latest, well before Hajime.
+const MAX_LAG := 0.45
+const MAX_STEP := 1.0 / 30.0
+const CATCH_UP := 0.35
 
 var _t: float = LIFE
+var _clock: float = LIFE  ## the countdown's clock as this client knows it (_t trails it by up to MAX_LAG)
 var _p: Dictionary = FULL
 var _frozen := false  ## seek(): hold a moment (the debug gallery)
 var _gusted := true
@@ -91,7 +102,8 @@ func setup(camera: Camera3D, backdrop: Backdrop = null) -> void:
 	_veil_mat.shader = _shader(VEIL_SHADER)
 	_veil.material = _veil_mat
 	_layer.add_child(_veil)
-	_shaders = {"stalk": _shader(BambooRunIn.STALK_SHADER), "leaf": _shader(BambooRunIn.LEAF_SHADER)}
+	_shaders = {"stalk": _shader(BambooRunIn.STALK_SHADER), "leaf": _shader(BambooRunIn.LEAF_SHADER),
+		"shaft": _shader(BambooRunIn.SHAFT_SHADER), "ripple": _shader(BambooRunIn.RIPPLE_SHADER)}
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2207
@@ -127,7 +139,8 @@ static func _shader(code: String) -> Shader:
 func play(at := 0.0, full := true) -> void:
 	_frozen = false
 	_p = FULL if full else QUICK
-	_t = maxf(at, 0.0)
+	_clock = maxf(at, 0.0)
+	_t = maxf(_clock - MAX_LAG, 0.0)
 	_gusted = _t >= float(_p["gust"]) + 0.2  # too late for the gust's punch: just finish quietly
 	_plays += 1
 	_next_frame = 0.0
@@ -139,10 +152,11 @@ func play(at := 0.0, full := true) -> void:
 
 ## Keeps the run-in in step with the countdown's clock (a snapshot's phase
 ## time): a hitch or a slow frame must never let it run past Hajime, so it
-## catches up whenever it falls behind.
+## never trails the clock by more than MAX_LAG.
 func sync(phase_time: float) -> void:
-	if not _frozen and active() and phase_time > _t + 0.08:
-		_t = phase_time
+	if not _frozen and active():
+		_clock = maxf(_clock, phase_time)
+		_t = maxf(_t, _clock - MAX_LAG)
 
 
 ## Holds the run-in at moment t (debug gallery).
@@ -150,6 +164,7 @@ func seek(t: float, full := true) -> void:
 	_frozen = true
 	_p = FULL if full else QUICK
 	_t = t
+	_clock = t
 	_gusted = true
 	_apply()
 
@@ -157,6 +172,7 @@ func seek(t: float, full := true) -> void:
 func stop() -> void:
 	_frozen = false
 	_t = LIFE
+	_clock = LIFE
 	_free_forest()
 	_apply()
 
@@ -222,13 +238,22 @@ func camera_at(t: float, target: Transform3D) -> Transform3D:
 func _process(delta: float) -> void:
 	if _veil == null or (_t >= float(_p["life"]) and not _veil.visible):
 		return
-	if not _frozen:
-		_t += delta
+	advance(delta)
 	if not _gusted and _t >= float(_p["gust"]):
 		_gusted = true
 		gust.emit()
 	_apply()
 	_save_frame()
+
+
+## Moves the run-in on by a frame of delta seconds, trailing the countdown's
+## clock after a stall and catching up (see MAX_LAG).
+func advance(delta: float) -> void:
+	if _frozen:
+		return
+	_clock += delta
+	var behind := clampf((_clock - _t) / MAX_LAG, 0.0, 1.0)
+	_t = maxf(_t + minf(delta, MAX_STEP) * (1.0 + CATCH_UP * behind), _clock - MAX_LAG)
 
 
 ## The torn edge's radius g seconds after the gust: a violent burst, slowing.
@@ -269,19 +294,22 @@ func _apply() -> void:
 		add_child(_forest)
 		_forest.build(_backdrop, float(_p["z0"]) + 6.0, _backdrop.leaf_spray_mesh(), _shaders)
 		_tint()
+	var shafts := smoothstep(0.05, 0.4, _t) * (1.0 - smoothstep(gust_t, gust_t + 0.35, _t))
 	if _forest != null:
-		_forest.update(_camera.global_position, g, 1.0 - smoothstep(float(_p["settle"]) - 0.45, float(_p["settle"]), _t), _t)
+		_forest.update(_camera.global_position, g, 1.0 - smoothstep(float(_p["settle"]) - 0.45, float(_p["settle"]), _t), _t,
+			0.35 + 0.65 * shafts)
 	var vp := _veil.get_viewport_rect().size
 	_veil_mat.set_shader_parameter("aspect", vp.x / maxf(vp.y, 1.0))
 	_veil_mat.set_shader_parameter("t", _t)
 	_veil_mat.set_shader_parameter("white", 1.0 - smoothstep(0.0, float(_p["white"]), _t))
-	_veil_mat.set_shader_parameter("haze", 0.42 + 0.3 * smoothstep(gust_t - 0.45, gust_t, _t))
+	# Light while running (the forest fades into its own mist with depth), thickening for the gust.
+	_veil_mat.set_shader_parameter("haze", 0.24 + 0.48 * smoothstep(gust_t - 0.45, gust_t, _t))
 	# The mist streams outward as the camera runs, then pours off with the gust.
 	var run_z := float(_p["z0"]) - _camera.global_position.z
 	_veil_mat.set_shader_parameter("flow", run_z * 0.07 + (2.2 * g + 1.5 * g * g if g > 0.0 else 0.0))
 	var pour := clampf(g / float(_p["pour"]), 0.0, 1.0)
 	_veil_mat.set_shader_parameter("open", 0.05 + 2.1 * (1.0 - pow(1.0 - pour, 2.2)) if g > 0.0 else -1.0)
-	_veil_mat.set_shader_parameter("shafts", 0.95 * smoothstep(0.05, 0.4, _t) * (1.0 - smoothstep(gust_t, gust_t + 0.35, _t)))
+	_veil_mat.set_shader_parameter("shafts", 0.45 * shafts)  # the forest's own shafts do most of it
 	_veil_mat.set_shader_parameter("flash", exp(-g * 12.0) * 0.3 if g > 0.0 else 0.0)
 	_veil_mat.set_shader_parameter("fade", fade)
 	_place_puffs(g, 0.35 * _t)

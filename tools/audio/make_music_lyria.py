@@ -344,13 +344,55 @@ SONGS["boss_dragon"] = {
         "moved to F, two bars of 4/4 (beats in brackets): F5 (½), G5 (½), A5 (1), C6 (½), D6 (½), C6 (1) | A5 (½), "
         "G5 (½), F5 (2). A rising call and a falling answer on the dizi, answered by the guzheng; it must be clearly "
         "recognisable, in both sections.")}
+# The Marionette Nian (Boss Rush rung 4): the feel of docs/boss-nian.md and the synthesised draft on music-nian (a
+# shadow-puppet theatre band turned uncanny, a music box winding wrong, LAO-9000's chip voice creeping in until it
+# has the tune). D yu like the Giant AI it hands over to, plain D as home (an off-D centre costs asks, Hot Spring).
+# Planned as A B A B then C: the A-B cycle repeats so the main loop can close on itself, and C, the band hijacked by
+# the chip, is the most intense stretch, where the Rage loop is cut (sd_stretch). As the Octopus: one take, at most
+# three asks, no second song for the Rage.
+SONGS["boss_nian"] = {
+    "label": "The Marionette Nian (Boss Rush)", "bpm": 132, "kind": "loop", "loop": (50.0, 100.0),
+    "takes": 1, "max_asks": 3, "sd_stretch": True,
+    "prompt": (
+        f"{STYLE}\n\n"
+        "Boss-fight music against a giant brass-and-lacquer marionette of the Nian, the New Year beast, on a "
+        "shadow-puppet theatre stage in the night sky, its strings pulled by an evil AI: a Peking-opera theatre band "
+        "turned uncanny, duelling an old 8-bit games console that slowly takes over. Firmly in D minor, with D as "
+        "home. The band: a jinghu (the small, bright opera fiddle, sharp slides), a suona, paiban clappers and a "
+        "high and a low woodblock keeping stiff opera time, tanggu, opera gongs (a small gong jerking up at each "
+        "phrase end, a big gong, nao cymbals) and a ruan bass. The uncanny part: a tinkling music box whose notes "
+        "drag a little behind the beat as if its spring were running down, wound up again by a clicking ratchet. "
+        "The console: a chiptune square-wave lead, a thin 12.5 % pulse lead, a triangle-wave bass, an 8-bit noise "
+        "drum kit, racing console chords, bitcrushed gongs. Stiff and jerky like a puppet on strings: short "
+        "clipped notes, sudden stops, tutti stabs.\n\n"
+        "Form: a short intro (the music box alone, a ratchet, the clapper rolling in faster and faster to a big "
+        "opera gong-and-drum crash), then A, B, A, B, then C to the end. A, 8 bars: the puppet band; the jinghu "
+        "plays the Tiger call clipped short like a puppet's jerks and the suona answers a step lower; a thin chip "
+        "pulse shadows it quietly. B, 8 bars: the chip creeps in and takes the tune: the square plays the call in "
+        "unison with the jinghu, the triangle bass replaces the ruan, the noise kit joins, console chords on the "
+        "off-beats. C, the last minute or so, the most intense: the chip has hijacked the band: the square doubles "
+        "every line, the pulse answers every call with the AI's playground taunt, C6 A5 D6 C6 A5 ('nyah nyah'), "
+        "strings of firecracker crackles over snare rolls into every phrase, a kick on every beat, 16th hats, a "
+        "nao crash every four bars.\n\n"
+        "Exactly 132 BPM in 4/4, the same tempo from start to finish, no ritardando. It plays on a loop under "
+        "gameplay: a short intro at most, no breakdown to silence, no fade-out; C stays at full intensity to the "
+        "end. " + CALL.format(notes=MOTIF_D))}
+# The take's C came out no louder than its A-B, so the Rage layer is a second song after all (the user chose it,
+# 2026-12-17), asked for once: an off-D answer is reported, not asked for again.
+SONGS["boss_nian"]["sd_max_asks"] = 1
+SONGS["boss_nian"]["sd_prompt"] = (
+    SONGS["boss_nian"]["prompt"] + "\n\nThis is the Rage version: the same piece, mode, tempo and instruments, "
+    "but at its most intense throughout, as section C from the first bar to the last with no intro: the chip has "
+    "fully hijacked the band, the square doubling every line, the pulse answering every call with the AI's taunt "
+    "C6 A5 D6 C6 A5, strings of firecracker crackles over snare rolls into every phrase, a kick on every beat, "
+    "16th hats, a nao crash every four bars, the jinghu and suona straining to be heard over the console.")
 SD_TRACKS = [t for t, s in SONGS.items() if "sd_prompt" in s or s.get("sd_stretch")]
 SUITE_OF = {f: s for s, spec in SONGS.items() for f in spec.get("members", [])}
 GROUPS = {
     "menu": ["title", "select", "victory"],
     "arenas": ["dojo", "zen_garden", "frozen_pond", "bamboo_grove", "tea_house_roof", "hot_spring", "volcano_rim",
                "lantern_raft"],
-    "bosses": ["boss_boar", "boss_octopus", "boss_dragon", "ai_theme", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
+    "bosses": ["boss_boar", "boss_octopus", "boss_dragon", "boss_nian", "ai_theme", "ai_speech", "ai_phase1", "ai_phase2", "ai_phase3", "ai_desperation", "ai_victory"],
 }
 
 
@@ -442,7 +484,7 @@ def fetch_track(track: str, sd_song: bool = False) -> None:
     name = f"{track}_sd" if sd_song else track
     prompt = spec["sd_prompt"] if sd_song else spec["prompt"]
     base = 4101 + 100 * list(SONGS).index(track) + (50 if sd_song else 0)
-    wanted, asks = (1, MAX_SD_ASKS) if sd_song else (spec.get("takes", TAKES_WANTED), spec.get("max_asks", MAX_ASKS))
+    wanted, asks = (1, spec.get("sd_max_asks", MAX_SD_ASKS)) if sd_song else (spec.get("takes", TAKES_WANTED), spec.get("max_asks", MAX_ASKS))
     made = 0
     for i in range(100):  # seeds in order; `asks` new requests at most (seeds already asked are skipped)
         if made >= asks:
