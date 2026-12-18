@@ -56,9 +56,13 @@ const AI_CHEER_AT := 2.8
 ## How far behind the Giant AI's face the boss camera also frames (m).
 const AI_CAMERA_WALL_BIAS := 5.0
 ## The Shadow Puppet Stage: the boss camera also frames this far (m) behind the
-## paper screen's foot (Rules.PUPPET_SCREEN_BACK), so the Boss's shadow
-## Telegraph on it stays in sight.
-const PUPPET_CAMERA_SCREEN_BIAS := 2.0
+## paper screen's foot (Rules.PUPPET_SCREEN_BACK), and may drift back to
+## PUPPET_CAMERA_DRIFT of the radius and pull out to PUPPET_CAMERA_FAR, so the
+## paper sits low enough on screen for the Boss's shadow Telegraph on it to
+## show under the HUD's Boss bar.
+const PUPPET_CAMERA_SCREEN_BIAS := 6.0
+const PUPPET_CAMERA_DRIFT := 0.5
+const PUPPET_CAMERA_FAR := 2.05
 ## How far behind the Giant Octopus's head the boss camera also frames (m),
 ## so its tall mantle and face stay below the top of the screen and its HUD.
 const OCTOPUS_CAMERA_BIAS := 7.0
@@ -2018,10 +2022,12 @@ func _frame_boss_fight() -> void:
 	# floor's rim, and the Pearl Dragon lies across the void with her head
 	# out there, so the camera may follow them out and back further.
 	var clouds := _hazard is CloudSea
-	centre = centre.limit_length(radius * (CLOUD_CAMERA_DRIFT if clouds else BOSS_CAMERA_DRIFT))
+	var puppet := _hazard is PuppetStage
+	centre = centre.limit_length(radius * (CLOUD_CAMERA_DRIFT if clouds else (PUPPET_CAMERA_DRIFT if puppet else BOSS_CAMERA_DRIFT)))
 	# The usual camera frames about ARENA_RADIUS either side; the screen is wider than tall.
 	var half := maxf((hi.x - lo.x) * 0.5 / 1.5, (hi.y - lo.y) * 0.5) + BOSS_CAMERA_MARGIN
-	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR, CLOUD_CAMERA_FAR if clouds else BOSS_CAMERA_FAR)
+	var zoom := clampf(half / Rules.ARENA_RADIUS, BOSS_CAMERA_NEAR,
+		CLOUD_CAMERA_FAR if clouds else (PUPPET_CAMERA_FAR if puppet else BOSS_CAMERA_FAR))
 	if boss.size() >= 9 and String(boss[0]) == "ai":
 		zoom = clampf(half / Rules.ARENA_RADIUS, AI_CAMERA_NEAR, AI_CAMERA_FAR)
 	var k := 1.0 - exp(-2.2 * _anim_dt)

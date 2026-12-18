@@ -88,6 +88,16 @@ const SHADOW_EXAGGERATE := 1.45
 const SHADOW_EASE := 0.16
 ## The flat card turning over when it changes the way it faces (s).
 const SHADOW_FLIP := 0.14
+## The shadow's band on the paper: its top just under the HUD's Boss bar
+## (SHADOW_HUD_GAP px below it), kept between SHADOW_BAND_MIN and SHADOW_TOP of
+## the paper's height, easing at SHADOW_BAND_EASE /s as the camera moves; and
+## how far across the paper it travels (a share of the paper's width each side).
+const SHADOW_HUD_GAP := 6.0
+const SHADOW_BAND_MIN := 0.3
+const SHADOW_BAND_EASE := 4.0
+const SHADOW_ACROSS := 0.27
+## A found-out lie's glitch green.
+const SHADOW_LIE := Color(0.1, 0.75, 0.38)
 ## Lamp-black on the glowing paper, and the hot flush of its last beat.
 const SHADOW_INK := Color(0.1, 0.055, 0.035)
 const SHADOW_HOT := Color(0.42, 0.05, 0.02)
@@ -366,6 +376,12 @@ var _sh_r: Array[Quaternion] = []
 var _sh_s: Array[Vector3] = []
 var _sh_face := 1.0     ## the card's turn: +1 facing right on the paper, -1 left, between while it turns
 var _sh_jolt := 0.0     ## a kick of the whole card as it jerks into a pose (eases out)
+var _sh_facing := Vector2(0, -1)  ## the puppet's facing on the stage (x, z)
+## The band of paper clear of the HUD (paper y of its top, eased), where the
+## shadow stands, and the shadow's spot across the paper (for the routine glyphs).
+var _sh_band := 0.0
+var _sh_cx := 0.0
+var _sh_hud: Control = null
 
 
 func _build() -> void:
@@ -1380,6 +1396,7 @@ func _find_screen() -> Node3D:
 		_shadow_node.mesh = _shadow_im
 		var sm := _vertex_mat()
 		sm.disable_fog = true  # lamp-black, not washed out by the night's distance fog
+		sm.vertex_color_is_srgb = true  # the inks are sRGB colours
 		# Drawn after the backdrop's painted veil (its pale haze over the top of the
 		# screen, where the paper is), so the shadow stays lamp-black.
 		sm.render_priority = Material.RENDER_PRIORITY_MAX
@@ -1480,6 +1497,8 @@ func _update_shadow(s: Array, act: int, act_time: float, at: Vector2, facing: Ve
 	var size: Vector2 = screen.get_meta("size", OWN_SCREEN_SIZE)
 	if absf(facing.x) > 0.3:
 		_shadow_dir = signf(facing.x)
+	if facing.length() > 0.1:
+		_sh_facing = facing.normalized()
 	var pose := String(s[14])
 	var ticks := int(s[15])
 	if pose == "":
@@ -1581,20 +1600,36 @@ func _update_silhouette(s: Array, act: int, act_time: float, at: Vector2, delta:
 		ink = ink.lerp(SHADOW_HOT, beat * 0.85)
 	if act == NianBoss.Act.DEFEATED:
 		ink.a = clampf(1.0 - (act_time - 1.0) / 3.0, 0.0, 1.0)
+	# A lie found out: the shadow glitches LAO-green in steps as it changes to the true pose.
+	var lie := clampf(float(s[29]) / maxf(Rules.NIAN_LIE_FLICKER, 0.01), 0.0, 1.0) if s.size() > 29 else 0.0
+	var glitch := 0.0
+	if lie > 0.0:
+		var step := floorf(_time * 14.0)
+		glitch = lie * (0.55 + 0.45 * fposmod(sin(step * 12.9898) * 43758.5453, 1.0))
+		ink = ink.lerp(SHADOW_LIE, glitch)
 	var lin := ink.srgb_to_linear()
 	lin.a = ink.a
 	_sh_mat.set_shader_parameter("ink", lin)
 	_sh_mat.set_shader_parameter("soft", 0.006 + 0.006 * flick)
 	# Where on the paper: across it as across the stage, a little bigger near the back.
+	# Kept in the band of paper the HUD leaves clear (see _clear_band), across
+	# its middle (under the Boss bar's span, clear of the portraits and plaque).
 	var radius := Rules.PUPPET_FLOOR[0]
-	var h := (SHADOW_TOP - SHADOW_BOTTOM) * size.y * lerpf(1.06, 0.94, clampf((at.y + radius) / (2.0 * radius), 0.0, 1.0))
+	var band := _clear_band(size, delta)
+	var h := (band - SHADOW_BOTTOM * size.y) * lerpf(1.0, 0.92, clampf((at.y + radius) / (2.0 * radius), 0.0, 1.0))
 	h *= 1.0 + 0.012 * (flick - 0.5)
 	var wdt := h * float(SHADOW_TEX.x) / float(SHADOW_TEX.y)
-	var cx := clampf(at.x / radius, -1.0, 1.0) * (size.x * 0.5 - wdt * 0.4)
+	var cx := clampf(at.x / radius, -1.0, 1.0) * size.x * SHADOW_ACROSS
+	_sh_cx = cx
 	cx += (sin(_time * 57.0) + 0.5 * sin(_time * 83.0)) * 0.03 * h * _shiver
-	# The card turns over to face the other way (never mid-dance: it spins there).
+	cx += (fposmod(sin(floorf(_time * 14.0) * 78.233) * 43758.5453, 1.0) - 0.5) * 0.08 * h * glitch
+	# The card turns over to face the other way (never mid-dance: it spins there);
+	# a swipe's lunge faces the side its claws sweep, so left and right differ.
+	var want_face := _shadow_dir
+	if key.begins_with("swipe"):
+		want_face = swipe_side(key, _sh_facing)
 	if pose != "dance" and act != NianBoss.Act.DANCE:
-		_sh_face = move_toward(_sh_face, _shadow_dir, delta * 2.0 / SHADOW_FLIP)
+		_sh_face = move_toward(_sh_face, want_face, delta * 2.0 / SHADOW_FLIP)
 	var face := signf(_sh_face) * maxf(absf(_sh_face), 0.04)
 	(_sh_quad.mesh as QuadMesh).size = Vector2(wdt, h)
 	var bottom := SHADOW_BOTTOM * size.y
@@ -1603,6 +1638,49 @@ func _update_silhouette(s: Array, act: int, act_time: float, at: Vector2, delta:
 	_sh_quad.scale = Vector3(face, 1.0 + 0.04 * _sh_jolt * sin(_sh_jolt * 12.0), 1.0)
 	_draw_shadow_strings(s, act, hp, Vector2(cx, bottom), Vector2(wdt, h), face, ink, size)
 	_shadow_seen = true
+
+
+## Which way (+1: right on the paper) a told swipe lunges: toward the side its
+## claws sweep as the camera sees it (its left or right of its facing), or by
+## the limb's own side when that sweep runs toward or away from the camera.
+static func swipe_side(pose: String, facing: Vector2) -> float:
+	var left := pose.ends_with("l")
+	var side_x := facing.y if left else -facing.y  # its left on the floor is (facing.z, -facing.x)
+	if absf(side_x) > 0.35:
+		return signf(side_x)
+	return -1.0 if left else 1.0
+
+
+## The paper's height (paper y) up to which the HUD's Boss bar leaves it clear,
+## at the paper's middle, as the camera frames it now; eased.
+func _clear_band(size: Vector2, delta: float) -> float:
+	var want := SHADOW_TOP * size.y
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	if _sh_hud == null or not is_instance_valid(_sh_hud):
+		_sh_hud = null
+		if is_inside_tree():
+			var found := get_tree().root.find_children("*", "BossHud", true, false)
+			if not found.is_empty():
+				_sh_hud = found[0] as Control
+	if cam != null and _sh_hud != null and _sh_hud.is_visible_in_tree() and _screen != null:
+		var hud_y := _sh_hud.get_global_rect().end.y + SHADOW_HUD_GAP
+		var lo := 0.0
+		var hi := size.y
+		if cam.unproject_position(_screen.to_global(Vector3(0, hi, 0))).y >= hud_y:
+			lo = hi  # the whole paper is clear
+		else:
+			for i in 12:  # the paper's y whose spot on screen is the HUD's bottom
+				var mid := (lo + hi) * 0.5
+				if cam.unproject_position(_screen.to_global(Vector3(0, mid, 0))).y >= hud_y:
+					lo = mid
+				else:
+					hi = mid
+		want = clampf(lo, SHADOW_BAND_MIN * size.y, SHADOW_TOP * size.y)
+	if _sh_band <= 0.0 or delta <= 0.0:
+		_sh_band = want
+	else:
+		_sh_band = lerpf(_sh_band, want, 1.0 - exp(-SHADOW_BAND_EASE * delta))
+	return _sh_band
 
 
 ## A point of the shadow's puppet on the paper (screen local; see _update_silhouette).
@@ -1937,12 +2015,14 @@ func on_event(ev: Dictionary) -> void:
 ## The paper this draws on (the shadow's) and its own mesh there.
 var _routine_im: ImmediateMesh = null
 var _routine_node: MeshInstance3D = null
+var _routine_side := 0.0  ## which side of the paper's middle its row runs (eased)
 
 
-## The routine's poses still to come as a row of small shadow glyphs on the
-## paper's right, the next one first and darkening red as it nears, each with
-## a bar for how long until it strikes; and a lie's green flicker over the
-## whole paper as the shadow changes to the true pose.
+## The routine's poses still to come as a row of shadow-ink glyphs in the
+## shadow's band of paper (clear of the HUD), on the side away from the shadow,
+## the next one first, biggest and flushing hot as it nears, each with an ink
+## bar for how long until it strikes; and, as a lie is found out, a stepped
+## LAO-green glitch round the shadow while it changes to the true pose.
 func _update_routine(s: Array) -> void:
 	if s.size() < 30 or _screen == null or not is_instance_valid(_screen):
 		return
@@ -1951,7 +2031,11 @@ func _update_routine(s: Array) -> void:
 		_routine_node = MeshInstance3D.new()
 		_routine_node.name = "NianRoutine"
 		_routine_node.mesh = _routine_im
-		_routine_node.material_override = _vertex_mat()
+		var m := _vertex_mat()
+		m.disable_fog = true
+		m.vertex_color_is_srgb = true  # the inks are sRGB colours
+		m.render_priority = Material.RENDER_PRIORITY_MAX  # after the backdrop's veil, as the shadow
+		_routine_node.material_override = m
 		_routine_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_routine_node.position = Vector3(0, 0, 0.06)
 		_screen.add_child(_routine_node)
@@ -1959,25 +2043,43 @@ func _update_routine(s: Array) -> void:
 	var poses: PackedStringArray = s[27]
 	var ticks: PackedInt32Array = s[28]
 	var flick := float(s[29])
+	var band := _sh_band if _sh_band > 0.0 else SHADOW_TOP * size.y
 	_routine_im.clear_surfaces()
 	_routine_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_rtri(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Color(0, 0, 0, 0))  # never an empty surface
-	# On the paper's right, clear of the Boss bar over its middle.
-	var g := size.y * 0.075
-	var step := g * 2.3
+	# The row runs outward from the paper's middle, on the side the shadow is not.
+	var side := -1.0 if _sh_cx > 0.0 else 1.0
+	_routine_side = lerpf(_routine_side, side, 0.12) if _routine_side != 0.0 else side
+	var g := band * 0.22
+	var y := band * 0.42
+	var x := size.x * 0.12 * _routine_side
 	for i in poses.size():
-		var c := Vector2(size.x * 0.34 + step * float(i), size.y * 0.25)
+		var gi := g * (1.0 if i == 0 else 0.72)
+		var c := Vector2(x + _routine_side * gi, y)
+		x += _routine_side * gi * 2.5
 		var left := float(ticks[i]) * Rules.DT if i < ticks.size() else 0.0
-		var col := SHADOW_COL
-		col.a = 0.85 if i == 0 else 0.5
+		var col := SHADOW_INK if i == 0 else SHADOW_INK.lerp(Color(0.32, 0.2, 0.12), 0.6)  # later ones paler, still opaque
 		if i == 0:
-			col = col.lerp(Color(0.45, 0.05, 0.03), clampf(1.0 - left / 0.6, 0.0, 1.0) * 0.8)
-		_rglyph(poses[i], c, g, col)
-		var bar := g * clampf(left / 2.0, 0.05, 1.0)
-		_rrect(c + Vector2(0, -g * 1.35), Vector2(bar, g * 0.1), col)
+			col = Color(col.lerp(SHADOW_HOT, clampf(1.0 - left / 0.6, 0.0, 1.0) * 0.85), col.a)
+		var lie := clampf(flick / maxf(Rules.NIAN_LIE_FLICKER, 0.01), 0.0, 1.0)
+		if lie > 0.0 and i == 0:
+			col = Color(col.lerp(SHADOW_LIE, lie * (0.5 + 0.5 * signf(sin(_time * 18.0)))), col.a)
+		_rglyph(poses[i], c, gi, Color(col, col.a * 0.25), gi * 0.12)  # its lamp-soft edge
+		_rglyph(poses[i], c, gi, col)
+		var bar := gi * clampf(left / 2.0, 0.05, 1.0)
+		_rrect(c + Vector2(0, -gi * 1.45), Vector2(bar, gi * 0.12), col)
 	if flick > 0.0:
-		var a := 0.32 * clampf(flick / Rules.NIAN_LIE_FLICKER, 0.0, 1.0) * (0.55 + 0.45 * sin(_time * 70.0))
-		_rrect(Vector2(0, size.y * 0.5), size * 0.5, Color(LASH_COL, a))
+		# Round the shadow only (not the whole paper): stepped glitch bars, LAO-green.
+		var lie := clampf(flick / maxf(Rules.NIAN_LIE_FLICKER, 0.01), 0.0, 1.0)
+		var step := floorf(_time * 14.0)
+		for j in 4:
+			var r := fposmod(sin((step + float(j) * 7.0) * 12.9898) * 43758.5453, 1.0)
+			var r2 := fposmod(sin((step + float(j) * 3.0) * 78.233) * 12543.11, 1.0)
+			var yy := band * (0.1 + 0.8 * r)
+			var w := band * (0.5 + 0.9 * r2)
+			_rrect(Vector2(_sh_cx + (r2 - 0.5) * band * 0.6, yy), Vector2(w, band * 0.025),
+				Color(LASH_COL, 0.55 * lie))
+		_rrect(Vector2(_sh_cx, band * 0.5), Vector2(band * 1.1, band * 0.5), Color(LASH_COL, 0.12 * lie))
 	_routine_im.surface_end()
 
 
@@ -1994,8 +2096,9 @@ func _rrect(c: Vector2, h: Vector2, col: Color) -> void:
 
 ## A small sign for a pose: a claw fan (swipe), a foot and its ring (stomp),
 ## a horn, or a spinning star (dance); left or right for the limb's side.
-func _rglyph(pose: String, c: Vector2, g: float, col: Color) -> void:
-	var side := -1.0 if pose.ends_with("l") else 1.0
+func _rglyph(pose: String, c: Vector2, g: float, col: Color, grow := 0.0) -> void:
+	var side := swipe_side(pose, _sh_facing) if pose.begins_with("swipe") else (-1.0 if pose.ends_with("l") else 1.0)
+	g += grow
 	if pose.begins_with("swipe"):
 		for j in 4:
 			var a0 := lerpf(-0.9, 0.9, float(j) / 4.0)
