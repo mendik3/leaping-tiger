@@ -22,8 +22,8 @@ extends Node3D
 ## built when a run-in starts and freed when it ends.
 ##
 ## Parts:
-## - the forest, BambooRunIn: four MultiMeshes (stalks, leaf sprays, leaves,
-##   shafts of light), lit so it has depth;
+## - the forest, BambooRunIn: MultiMeshes of stalks, leaf sprays, leaves and
+##   shafts of light (and ripples where it stands in water), lit so it has depth;
 ## - the veil, a screen-filling canvas shader: mist streaming outward as the
 ##   camera runs, light shafts, and the hole that opens to the corners;
 ## - the puffs, billboarded mist clouds over the Arena (one MultiMesh), a bank
@@ -103,7 +103,7 @@ func setup(camera: Camera3D, backdrop: Backdrop = null) -> void:
 	_veil.material = _veil_mat
 	_layer.add_child(_veil)
 	_shaders = {"stalk": _shader(BambooRunIn.STALK_SHADER), "leaf": _shader(BambooRunIn.LEAF_SHADER),
-		"shaft": _shader(BambooRunIn.SHAFT_SHADER)}
+		"shaft": _shader(BambooRunIn.SHAFT_SHADER), "ripple": _shader(BambooRunIn.RIPPLE_SHADER)}
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2207

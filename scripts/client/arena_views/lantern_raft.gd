@@ -477,6 +477,10 @@ func backdrop_palette() -> Dictionary:
 		"bamboo": Color("4a6a3a"),
 		"leaf": Color("6f9a4a"),
 		"depths": false,
+		# Where the run-in's stalks meet the water: the top of the mist lying
+		# on it (build_backdrop's noise sheet), which would otherwise wash
+		# their feet pale.
+		"water_y": WATER_Y + 0.4,
 	}
 
 

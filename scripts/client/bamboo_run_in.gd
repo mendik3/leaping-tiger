@@ -16,8 +16,9 @@ extends Node3D
 ## stalks are dark and strong and the forest pales into the palette's mist
 ## with distance and depth; and shafts of light slant down between the stalks
 ## in the world, so the camera runs through them. Tinted from the Backdrop's
-## palette, so the forest is frosted on the Frozen Pond and charred on the
-## Volcano Rim.
+## palette, so the forest is frosted on the Frozen Pond, charred and glowing
+## from the lava below on the Volcano Rim, and standing in the river on the
+## Lantern Raft (wet at the waterline, ripples spreading round each stalk).
 
 const ROOT_Y := -26.0        ## stalks rise out of the mist from down here
 const PATH_HALF := 1.1       ## the camera's lane is this wide each side (bar the gates)
@@ -27,6 +28,11 @@ const SPLIT_TIME := 0.42     ## the wall swings apart over this long after the g
 const CLEARING_Z := 22.0     ## stalks nearer the Arena than this open out with the gust
 const LEAVES := 150
 const SHAFTS := 16
+## The ripples and reflection round a stalk standing in water: how wide,
+## how far behind the stalk the rings reach, and how far its reflection can.
+const RIPPLE_WIDTH := 1.8
+const RIPPLE_BACK := 0.9
+const RIPPLE_REACH := 7.0
 ## Where the light comes from (towards it): high, from the left, beyond the
 ## forest, so the camera mostly sees the stalks' lit rims.
 const LIGHT_DIR := Vector3(-0.72, 0.52, -0.34)
@@ -35,6 +41,8 @@ var _stalk_mm: MultiMesh
 var _spray_mm: MultiMesh
 var _leaf_mm: MultiMesh
 var _shaft_mm: MultiMesh
+var _ripple_mm: MultiMesh = null  ## rings on the water round each stalk (an arena on its own water only)
+var _water_y := -1e9               ## that water's height (Backdrop palette water_y)
 ## Per stalk: where it is rooted, its lean and size, and how it moves.
 var _base: PackedVector3Array = []   ## root position
 var _lean: Array[Basis] = []
@@ -119,6 +127,18 @@ func build(bd: Backdrop, z_to: float, spray_mesh: Mesh, shaders: Dictionary) -> 
 	for i in SHAFTS:
 		_shaft_mm.set_instance_transform(i, shafts[i])
 		_shaft_mm.set_instance_custom_data(i, shaft_cd[i])
+	if bd.palette.has("water_y"):
+		_water_y = float(bd.palette["water_y"])
+		var ring := QuadMesh.new()
+		ring.size = Vector2.ONE
+		ring.orientation = PlaneMesh.FACE_Y
+		_ripple_mm = _multi(ring, _base.size(), shaders["ripple"], bd)
+		var rm := _mats[4] as ShaderMaterial
+		rm.set_shader_parameter("tint", bd.colour("bamboo"))
+		rm.render_priority = 1  # over the mist lying on the water
+	for m in _mats:
+		m.set_shader_parameter("water_y", _water_y)
+		m.set_shader_parameter("water_col", bd.colour("deep").lerp(bd.colour("haze"), 0.35))
 
 
 ## One stalk: kind 0 forest, 1 gate, 2 wall. Its leaf sprays near the top.
@@ -203,6 +223,23 @@ func update(cam: Vector3, since_gust: float, fade: float, t: float, shafts := 1.
 		_stalk_mm.set_instance_transform(i, s * Transform3D(Basis.from_scale(Vector3(size.x, size.y, size.x)),
 			Vector3(0, size.y * 0.5, 0)))
 		_stalk_mm.set_instance_custom_data(i, Color(fade, float(i) * 0.618, size.x, _bend[i]))
+		if _ripple_mm != null:
+			# Where the stalk's axis meets the water; its reflection reaches
+			# back toward the camera across the water.
+			var up := s.basis.y
+			var along := (_water_y - s.origin.y) / maxf(up.y, 0.1)
+			var h := along / size.y
+			var at := s.origin + up * along + s.basis.x * (_bend[i] * h * h * h)  # the arch, as STALK_SHADER bends it
+			var r := size.x * (1.0 - 0.3 * h)  # tapered as STALK_SHADER tapers it
+			var flat := Vector3(cam.x - at.x, 0.0, cam.z - at.z)
+			var dist := flat.length()
+			var toward := flat / maxf(dist, 0.01)
+			var reach := clampf(dist * 0.7, 1.0, RIPPLE_REACH)
+			var span := reach + RIPPLE_BACK
+			var across := Vector3(toward.z, 0.0, -toward.x)
+			_ripple_mm.set_instance_transform(i, Transform3D(Basis(across * RIPPLE_WIDTH, Vector3.UP, toward * span),
+				Vector3(at.x, _water_y + 0.01, at.z) + toward * (span * 0.5 - RIPPLE_BACK)))
+			_ripple_mm.set_instance_custom_data(i, Color(fade, float(i) * 0.618, reach, r))
 	for j in _sprays.size():
 		_spray_mm.set_instance_transform(j, xforms[_spray_of[j]] * _sprays[j])
 		_spray_mm.set_instance_custom_data(j, Color(fade, float(j) * 0.371, 0.0, 0.0))
@@ -240,6 +277,7 @@ uniform vec4 ember : source_color = vec4(1.0, 0.45, 0.15, 1.0);
 uniform vec3 light_dir = vec3(-0.55, 0.62, -0.56);
 uniform float frost = 0.0;
 uniform float char = 0.0;
+uniform float water_y = -1e9;
 
 varying vec4 cd;
 varying vec3 wpos;
@@ -286,15 +324,19 @@ void fragment() {
 	// Frost: snow caught on the nodes and the windward side.
 	float snow = frost * max(smoothstep(0.12, 0.03, abs(k - 0.06)), smoothstep(0.55, 0.8, brush) * 0.7);
 	col = mix(col, vec3(0.95, 0.97, 1.0) * (0.75 + 0.25 * d), snow);
-	// Char: blackened, with embers glowing in the cracks.
-	col = mix(col, vec3(0.13, 0.11, 0.1), char * smoothstep(0.35, 0.7, brush + 0.25));
-	col += ember.rgb * char * smoothstep(0.78, 0.86, brush) * (0.6 + 0.4 * sin(TIME * 6.0 + seed * 20.0));
+	// Char: blackened (ALBEDO is linear, so it must be very dark to read as
+	// black), dry-brushed with grey ash, embers glowing in the cracks and the
+	// lava's glow from below on the side facing down the valley.
+	vec3 burnt = mix(vec3(0.022, 0.018, 0.016), vec3(0.12, 0.11, 0.1), smoothstep(0.58, 0.74, brush) * 0.6);
+	col = mix(col, burnt * (0.7 + 0.6 * d), char * smoothstep(0.3, 0.55, brush + 0.25));
 	col = mix(col, ink.rgb, ring * 0.8);
+	float crack = smoothstep(0.76, 0.84, brush) * (0.6 + 0.4 * sin(TIME * 6.0 + seed * 20.0));
+	col += ember.rgb * char * (crack * 1.6 + 0.35 * smoothstep(1.0, -8.0, wpos.y));
 	// The rim: backlit edges catch the light, the shadow side gets a brushed ink edge.
 	float edge = 1.0 - facing;
 	float back = clamp(dot(-wv, l) * 0.5 + 0.5, 0.0, 1.0);
 	float rim = pow(edge, 2.2) * smoothstep(0.3, 0.7, d) * (0.6 + 0.9 * back);
-	col = mix(col, light_col.rgb * 1.08, clamp(rim * 1.2 * (1.0 - 0.6 * char), 0.0, 0.9));
+	col = mix(col, mix(light_col.rgb * 1.08, ember.rgb, char * 0.6), clamp(rim * 1.2 * (1.0 - 0.4 * char), 0.0, 0.9));
 	float inked = smoothstep(0.5 + 0.15 * brush, 0.12, facing) * (1.0 - smoothstep(0.3, 0.7, d));
 	col = mix(col, ink.rgb, inked * 0.85);
 	// Into the mist: strong and dark close by, paling with distance, pooled
@@ -304,6 +346,14 @@ void fragment() {
 	float m = 0.93 * pow(smoothstep(3.0, 40.0, depth), 0.62);
 	m = max(m, smoothstep(-1.5, -16.0, wpos.y) * 0.95);
 	m = max(m, smoothstep(13.0, 24.0, wpos.y) * 0.5);
+	// Standing in water: wet and dark just above it, a pale glint at the
+	// line, and gone below it (the waterline's ripples cover the cut).
+	float above = wpos.y - water_y;
+	if (above < 0.0) {
+		discard;
+	}
+	col = mix(col, col * 0.45, smoothstep(0.6, 0.0, above));
+	col = mix(col, light_col.rgb, smoothstep(0.05, 0.0, abs(above - 0.03)) * 0.5);
 	ALBEDO = mix(col, mist_col.rgb, clamp(m, 0.0, 0.97));
 }
 """
@@ -365,8 +415,8 @@ void fragment() {
 	col = mix(col, base * 1.4 + 0.1, midrib * 0.35);
 	col = mix(col, ink.rgb, smoothstep(0.66, 0.82, n) * 0.4);
 	col = mix(col, vec3(0.95, 0.97, 1.0) * (0.75 + 0.25 * d), frost * smoothstep(0.4, 0.6, n));
-	col = mix(col, vec3(0.16, 0.12, 0.1), char * 0.6);
-	col += ember.rgb * char * smoothstep(0.8, 0.9, n) * 0.6;
+	col = mix(col, vec3(0.03, 0.022, 0.018) * (0.6 + 0.8 * d), char * 0.85);
+	col += ember.rgb * char * smoothstep(0.78, 0.9, n) * 1.2;
 	float depth = -VERTEX.z;
 	col *= mix(0.62, 1.0, smoothstep(1.0, 7.0, depth));
 	float m = 0.93 * pow(smoothstep(3.0, 40.0, depth), 0.62);
@@ -420,3 +470,62 @@ void fragment() {
 	ALPHA = clamp(a * cd.w * strength * 0.85, 0.0, 1.0);
 }
 """
+
+## The waterline round a stalk standing in water (an arena on its own water):
+## a dark wet ring hugging it, two pale rings spreading out and fading (out of
+## step from stalk to stalk), and the stalk's reflection reaching back across
+## the water toward the camera, wobbling and fading. Drawn over the mist lying
+## on the water. The quad lies flat, its Z axis pointing at the camera, and is
+## RIPPLE_WIDTH wide and RIPPLE_BACK + reach long.
+## INSTANCE_CUSTOM: fade, seed, reach (metres), the stalk's radius there.
+const RIPPLE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+
+uniform vec4 tint : source_color = vec4(0.4, 0.55, 0.3, 1.0);
+uniform vec4 water_col : source_color = vec4(0.05, 0.1, 0.12, 1.0);
+uniform vec4 mist_col : source_color = vec4(0.94, 0.9, 0.8, 1.0);
+uniform vec4 light_col : source_color = vec4(1.0, 0.92, 0.8, 1.0);
+uniform float width = %.2f;
+uniform float back = %.2f;
+
+varying vec4 cd;
+varying vec2 lp;
+
+%%s
+
+void vertex() {
+	cd = INSTANCE_CUSTOM;
+	lp = VERTEX.xz;
+}
+
+void fragment() {
+	float reach = cd.z;
+	float sr = cd.w;
+	float x = lp.x * width;
+	float z = (lp.y + 0.5) * (reach + back) - back;  // 0 at the stalk, + toward the camera
+	float r = length(vec2(x, z));
+	// The reflection: a dark, wobbling band toward the camera.
+	float wob = sin(z * 7.0 - TIME * 3.0 + cd.y * 11.0) * 0.035 * clamp(z, 0.0, 1.5);
+	float refl = smoothstep(sr * 1.1, sr * 0.7, abs(x + wob)) * smoothstep(0.0, 0.08, z) * (1.0 - smoothstep(0.0, reach, z));
+	refl *= 0.75 + 0.25 * sin(z * 23.0 + TIME * 2.0);  // broken by the ripples
+	// The wet ring and the rings spreading out.
+	float wet = smoothstep(sr + 0.14, sr + 0.03, r);
+	float rings = 0.0;
+	for (int k = 0; k < 2; k++) {
+		float ph = fract(TIME * 0.4 + cd.y * 3.7 + float(k) * 0.5);
+		float at = sr + 0.05 + ph * 0.75;
+		rings += smoothstep(0.035, 0.0, abs(r - at)) * (1.0 - ph);
+	}
+	float edge = smoothstep(width * 0.5, width * 0.5 - 0.2, abs(x));
+	vec3 dark = mix(water_col.rgb, tint.rgb * 0.35, 0.6);
+	vec3 col = dark;
+	float a = max(refl * 0.7, wet * 0.85);
+	col = mix(col, mix(mist_col.rgb, light_col.rgb, 0.5), rings * 0.8 / max(a + rings * 0.8, 0.001));
+	a = max(a, rings * 0.6 * edge);
+	float depth = -VERTEX.z;
+	a *= 1.0 - smoothstep(14.0, 34.0, depth);
+	ALBEDO = mix(col, mist_col.rgb, 0.35 * smoothstep(4.0, 30.0, depth));
+	ALPHA = clamp(a * cd.x, 0.0, 1.0);
+}
+""" % [RIPPLE_WIDTH, RIPPLE_BACK]
