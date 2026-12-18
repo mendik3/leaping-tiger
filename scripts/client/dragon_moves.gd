@@ -30,9 +30,9 @@ const INTRO_ROAR := 1.95   ## the roar (a breath drawn before it)
 const INTRO_SWOOP := 2.45  ## the roar done, she swoops off onto her start
 const INTRO_END := 3.0     ## at her start pose as the fight starts
 const INTRO_OUT := 17.5    ## m from the centre she rises, just past the rim
-const INTRO_TURN := 0.05   ## rad her rise spot is turned from her tail's side toward the far rim (less: toward the camera, clear of the HUD)
+const INTRO_TURN := -0.45   ## rad her rise spot is turned from her tail's side toward the far rim (less: toward the camera, clear of the HUD)
 const INTRO_DEEP := -34.0  ## where her head starts, down in the sea (its top is at -26)
-const INTRO_PEAK := 5.5    ## m: her head's height at the top of the rise
+const INTRO_PEAK := 4.5    ## m: her head's height at the top of the rise
 const INTRO_BEND := 2.6    ## m: the radius she bends over the rim with
 const INTRO_CUE := 1.35    ## the roar sound's start: its roar (0.6 to 1.4 s in) over her Intro clip's roar
 
