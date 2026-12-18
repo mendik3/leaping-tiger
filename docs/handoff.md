@@ -6,8 +6,9 @@ Status as of 2026-12-18. Run `git fetch` first; anything here may have moved on 
 
 ### Giant Octopus and Pearl Dragon (in main)
 Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
-- Pearl Dragon visual pass (started 2026-12-18): sky and Sea of Clouds backdrop, the Cloud wave (reads as a black rope today), the crashed bridge's back, hit and crash effects, fighters hidden under her body. Pieces in their own worktrees, collected on branch `dragon-look` for the user to play before it goes into `main`.
-- Still missing dragon sounds (imp, wave, lock, dash) and the `twist_firecrackers` stinger: being made on a sound-effects branch.
+- Pearl Dragon look pass (restarted 2026-12-18 evening; the first session died, its unsaved drafts are in `build/dragon-look-leftovers/`, before-shots in `build/dragon-look-before/`). Each piece in its own worktree, Fable-reviewed, then collected on branch `dragon-look` for the user to play before `main`:
+  - running: fight effects in `dragon_boss_view.gd` (Cloud wave, fighters seen under her, hit/crash effects, lane Telegraphs, Pearl/bolt/imp-lightning glow); Sea of Clouds backdrop; her back as a bridge (model); Pearl/bolt/imp-orb models; missing dragon sounds; **gameplay**: one target Pearl hole, re-picked after each bridge, wrong hole spits the Pearl out (`dragon_pearl_rejected`), bots aim for it (needs rules-reviewer + smoke test before `main`).
+  - queued after the fight-effects and model pieces: animator (smoother movement, entrance rising from the clouds with a roar, bigger defeat payoff, whisker-break damage reactions); then camera framing the crashed bridge and her head (arrow if off-screen), Rage look (red glow, embers, darker sky, thunder), the target hole's highlight.
 
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
 The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.

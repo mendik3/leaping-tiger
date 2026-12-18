@@ -2823,6 +2823,8 @@ func test_round_mist_clears_before_the_fight() -> void:
 		var life := float(p["life"])
 		check(life + 0.5 <= Rules.COUNTDOWN and life <= MistReveal.LIFE,
 			"run-in over at %.2f s, at least 0.5 s before the fight (%.2f s)" % [life, Rules.COUNTDOWN])
+		check(life + MistReveal.MAX_LAG + 0.1 <= Rules.COUNTDOWN,
+			"even trailing the clock after a hitch, the run-in is over before the fight")
 		check(float(p["gust"]) < float(p["run_end"]) and float(p["run_end"]) < float(p["settle"])
 			and float(p["settle"]) < life, "gust, end of the run, camera settled, then clear")
 		check(float(p["gust"]) + MistReveal.reveal_reaches(Rules.ARENA_RADIUS) + MistReveal.PUFF_LIFE < float(p["settle"]),
@@ -2841,6 +2843,18 @@ func test_round_mist_clears_before_the_fight() -> void:
 		var end := mist.camera_at(settle, target)
 		check(end.origin.distance_to(target.origin) < 0.001 and end.basis.z.distance_to(target.basis.z) < 0.001,
 			"the camera is in its match framing at %.2f s" % settle)
+	# A late first snapshot and a stalled frame no longer skip the run-in's
+	# opening; it catches up and still finishes in time.
+	mist.play(0.23, true)
+	check(mist._t == 0.0, "a snapshot 0.23 s into the countdown still starts the run-in from its start")
+	mist.advance(0.3)
+	check(mist._t <= 0.53 - MistReveal.MAX_LAG + 0.001, "a stalled frame skips only what trailing the clock cannot absorb")
+	var clock := 0.53
+	while clock < float(MistReveal.FULL["life"]) + MistReveal.MAX_LAG:
+		mist.advance(1.0 / 60.0)
+		mist.sync(clock)
+		clock += 1.0 / 60.0
+	check(not mist.active(), "it is over by %.2f s, before the fight" % clock)
 	mist.free()
 	done()
 

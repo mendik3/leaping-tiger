@@ -61,7 +61,9 @@ const SEED := 20261204
 ## karst_top the limestone peaks; rock and rock_top the crags and the
 ## platform's underside; lacquer, gold and tile the pagodas; leaf the falling
 ## leaves; glow underlights the mist (black for none). depths: false hides
-## the valley (an arena that sits on its own water), keeping sky and leaves.
+## the valley (an arena that sits on its own water), keeping sky and leaves;
+## water_y (optional) is where the Round-start run-in's stalks seem to stand
+## in that water (the top of any mist lying on it).
 ## fog_begin, fog_end and fog_density (optional) change the distance fog for
 ## an arena that draws its own haze. ambient and ambient_energy (optional) set
 ## the world's ambient light, sun and sun_energy (optional) the sun's (the
