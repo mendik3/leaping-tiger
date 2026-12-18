@@ -1225,7 +1225,8 @@ static func _dragon_may_golf(me: Fighter, d: DragonBoss, ball: Vector2, p: Vecto
 	if d.act != DragonBoss.Act.DIVE_WINDUP:
 		return true
 	if me.state == Fighter.State.CHARGING:
-		return true
+		# A charge starts with REGOLF_LEFT to go and lasts less; never stay in her lane as she comes.
+		return d.act_len - d.act_time > 0.15
 	return d.act_len - d.act_time >= Rules.DRAGON_BOT_REGOLF_LEFT and p.distance_to(ball) <= Rules.DRAGON_BOT_REGOLF_NEAR \
 		+ me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.DRAGON_BOT_GOLF_GAP
 
