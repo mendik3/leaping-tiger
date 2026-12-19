@@ -481,7 +481,7 @@ One of the two sides in a Room's Teams mode (2 vs 2): Team Red and Team Jade. Te
 _Avoid_: Squad, side, alliance, party
 
 **Bot**:
-A fighter the Host plays by itself, added to a Room with "Add bot" to fill a free place. It shows up in the Room and the HUD like a player's fighter.
+A fighter the Host plays by itself, added to a Room with "Add bot" to fill a free place. It shows up in the Room and the HUD like a player's fighter. Each plays at a level, Easy, Normal or Hard (docs/bot-difficulty.md): one level for all of a Quick match's bots, chosen per bot in a Room.
 _Avoid_: AI, CPU, NPC
 
 **Training**:

@@ -541,7 +541,7 @@ func _define_cases2() -> void:
 		"cam": [Vector3(0, 3.0, 5.5), Vector3(0, 1.0, -1.5)], "aim": Vector3(0, 1.0, -1.5),
 		"build": func() -> void:
 			var path: Array[Vector3] = [_at + Vector3(-7.5, 0, -2.5), _at + Vector3(7.5, 0, -2.5)]
-			var wall := _prop(GolfFuProps.gong_wall(path, 1.0), Vector3.ZERO)
+			var wall := _prop(GolfFuProps.gong_wall(path, GolfFuProps.gong_spots(path), 1.0), Vector3.ZERO)
 			_props["gong"] = wall.find_child("gong_1", true, false)
 			var fx := GongWallFx.new()
 			_stage.add_child(fx)
@@ -815,7 +815,7 @@ func _define_cases2() -> void:
 		"title": "Pachinko board", "end": 1.3, "loop": 2.0, "peaks": [[0.7, "peg flashes down a ball's way"]],
 		"cam": [Vector3(0, 9.0, 7.0), Vector3(0, -1.3, -7.5)], "aim": Vector3(0, -1.3, -5.0),
 		"build": func() -> void:
-			var prop := _prop(GolfFuProps.pachinko_board(15.0, 4.5, 2.6, 1.6), _at)
+			var prop := _prop(GolfFuProps.pachinko_board(GolfFuProps.pachinko_pegs(15.0, 4.5, 1.6), 15.0, 4.5, 2.6), _at)
 			var fx := PachinkoFx.new()
 			_stage.add_child(fx)
 			fx.attach(prop, 15.0, 2.6)

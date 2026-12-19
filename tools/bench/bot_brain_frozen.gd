@@ -1885,8 +1885,10 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 ## and along the path while the straight way would cross the void.
 func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vector2:
 	var spec := course.layout()
-	var keep := GolfFu.half_width(spec) - (me.stat("radius") + GOLF_FU_RAIL_ROOM)
-	var near: Vector2 = GolfFu.path_nearest(spec, to)[0]
+	# Kept compiling after the Golf-Fu engine's per-waypoint widths (main, 2026-12-19).
+	var nearest := GolfFu.path_nearest(spec, to)
+	var near: Vector2 = nearest[0]
+	var keep := GolfFu.width_at(spec, float(nearest[1])) - (me.stat("radius") + GOLF_FU_RAIL_ROOM)
 	if to.distance_to(near) > keep:
 		to = near + near.direction_to(to) * keep
 	if course.clear_line(at, to, me.stat("radius") + 0.2):
