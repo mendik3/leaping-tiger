@@ -165,6 +165,12 @@ func test_front_runner_ends_with_the_hole_and_a_leaver() -> void:
 	s.eliminate(1)
 	_run(s, Rules.DT)
 	t.check(s.front_runner == RoundSim.NO_FRONT_RUNNER, "a Front-runner whose player leaves loses it at once")
+	_place(s, 2, 50.0)
+	_run(s, Rules.GOLF_FU_CATCHUP_HOLD + Rules.DT)
+	t.check(s.front_runner == 2, "the new leader takes it after the hold")
+	s.finish_hole(3)
+	t.check(s.front_runner == RoundSim.NO_FRONT_RUNNER and not (s.fighters[2] as Fighter).front_runner,
+		"when the hole is won its lantern goes out")
 	t.done()
 
 
@@ -439,6 +445,10 @@ func test_a_sanctioned_flight_may_land_anywhere() -> void:
 		"the same knock on a sanctioned route (a bridge, drum throw or boat) is no Ring-out as it lands")
 	t.check(float(course._footing_s[2]) > 60.0 and not course._sanctioned.has(2),
 		"where it came down on the third Leg is its footing now (%.0f m along), and the sanction is used up" % float(course._footing_s[2]))
+	# A sanctioned flight that ends in the void is over too: the next knock counts.
+	var void_seen: Array = []
+	var v := _bear_knock("tiger", 100.0, void_seen, 100, -1, -1, true)
+	t.check(not (v.hazard as GolfFu)._sanctioned.has(2), "a sanctioned flight that falls into the void ends its sanction")
 	t.done()
 
 

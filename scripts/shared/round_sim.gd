@@ -2095,6 +2095,9 @@ func _set_front_runner(id: int, now: int) -> void:
 func finish_hole(id: int) -> void:
 	if phase == Phase.FIGHT and hazard is GolfFu:
 		winner = id
+		_set_front_runner(NO_FRONT_RUNNER, roundi(fight_time * Rules.TICK_RATE))  # its lantern goes out
+		for f_id: int in fighters:
+			(fighters[f_id] as Fighter).front_runner = false
 		_set_phase(Phase.OVER)
 
 

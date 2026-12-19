@@ -173,6 +173,14 @@ _Avoid_: soccer, football (for the mode); Gong Golf (its old name)
 In Golf-Fu, a lost ball: one that rolls off the fairway into the void (where a stretch has no rail) or comes down onto a lost-ball zone (a pond). A moment later it is back on the spot it was last struck from, standing still, and the shot count shows one more.
 _Avoid_: Splash, out of bounds, OB, penalty
 
+**Front-runner**:
+In Golf-Fu, the fighter clearly ahead along the path (15 m or more past the next one); it carries a red lantern and can't sprint until the others close to within 10 m.
+_Avoid_: leader (in UI), rubber band
+
+**Leg**:
+In Golf-Fu, one stretch of a winding hole between bends, with the void beside it. A fighter that leaves the floor and comes down on another Leg (more than 20 m of path away from where it left) is rung out and comes back on the Leg it left.
+_Avoid_: lane, section
+
 **Kickoff**:
 In Gongball, the moment after a goal when everyone is set back on their starting spots and held still, with the ball on the centre spot and the team that conceded lined up beside it.
 

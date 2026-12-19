@@ -900,6 +900,8 @@ func round_step(sim: RoundSim) -> void:
 		if not (f.is_in() and f.state != Fighter.State.LEDGE and f.pos.y > -0.001 and on_floor(at, Rules.GOLF_FU_HALF.y)):
 			_left_floor[id] = true  # over the void, falling or hanging off the edge
 			_stood.erase(id)
+			if not f.is_in():
+				_sanctioned.erase(id)  # a sanctioned flight that ended in a Ring-out is over
 			continue
 		if f.pos.y < 0.001 and _left_floor.has(id) and _skipped(sim, f, spec, at):
 			continue  # came down on another Leg: a Ring-out

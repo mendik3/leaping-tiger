@@ -570,7 +570,6 @@ func drain_balance(amount: float) -> void:
 	since_hit = 0.0
 
 
-## Taken out of the round without falling (for example, the player disconnected).
 ## Rung out without falling (Golf-Fu: it came down on another Leg, see
 ## GolfFu._skipped): out of the Round at once, waiting to come back.
 func skip_out() -> void:
@@ -581,6 +580,7 @@ func skip_out() -> void:
 	_enter(State.OUT)
 
 
+## Taken out of the round without falling (for example, the player disconnected).
 func eliminate() -> void:
 	if is_in():
 		just_fell = true
