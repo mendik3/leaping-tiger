@@ -171,6 +171,9 @@ var _golf_charge_aim := Vector2.ZERO
 ## side of it while its goal lies right behind it (-1: none).
 var _golf_detour := -1
 var _golf_detour_turn := 1.0
+## Golf-Fu: the other fighters' spots (x, z) this tick, for the gimmick
+## families' say on where bots go (GolfFu.bot_keep_off).
+var _golf_rivals: Array = []
 ## Against the Giant AI: what it plans for each shot coming at it (shot serial
 ## -> true to Parry it, false to get out of the way), decided once a shot.
 var _shot_plans: Dictionary = {}
@@ -568,6 +571,11 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 		f.dummy_parry = true
 		return f
 	if sim.hazard is GolfFu:
+		_golf_rivals.clear()
+		for other: int in sim.fighters:
+			var o: Fighter = sim.fighters[other]
+			if other != id and o.is_in():
+				_golf_rivals.append(Vector2(o.pos.x, o.pos.z))
 		_golf_fu(me, sim.hazard as GolfFu, f)
 		return f
 	if sim.hazard is GongGolf:
@@ -3070,10 +3078,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 					putting = true
 				elif _golf_spot_free(course, ball - shot * GOLF_FU_TAP_STAND, radius, room):
 					close_in = true
-		if not close_in and course.bot_wait(ball, goal):
-			f.aim = shot  # lined up: wait for the line to clear (a trap lantern)
-			return
-		if not close_in:
+		if not close_in and not _golf_holding(me, course, ball, shot):
 			_golf_press(me, shot, 0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), f)
 			return
 	_golf_swing_held = false
@@ -3082,7 +3087,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		var across := Vector2(-stand.y, stand.x)
 		behind += across * (1.55 if across.dot(at - ball) >= 0.0 else -1.55)
 	if winding:
-		f.move = course.bot_steer(at, _golf_fu_walk(me, course, at, behind))  # (round a koi pond)
+		f.move = _golf_fu_walk(me, course, at, behind)
 	else:
 		behind = behind.clamp(-room, room)
 		f.move = _golf_round_solids(course, at, behind, radius, at.direction_to(behind))
@@ -3136,6 +3141,16 @@ func _golf_unstick(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 			_golf_walk_since = course.clock
 
 
+## Golf-Fu: whether a gimmick family has the bot hold this shot for now (a
+## door not lined up, a ball to carry): it waits, and the wait is no stall.
+func _golf_holding(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2) -> bool:
+	if not course.bot_hold_shot(me.id, ball, aim):
+		return false
+	_golf_idle = 0.0
+	_golf_swing_held = false
+	return true
+
+
 ## Golf-Fu: presses Swing for a shot along `aim`, to be let go at charge
 ## `to` (0: at once, a tap). A fresh press each time: it lets go for a tick
 ## after anything else.
@@ -3172,15 +3187,16 @@ func _golf_rescue(me: Fighter, course: GolfFu, own_ball: GongBall, goal: Vector2
 		var limit := half_arc - 0.15
 		var cup: Vector2 = spec["cup"]
 		var gentle := _golf_gentle(me, ball.distance_to(cup)) if target == cup else -1.0
-		_golf_press(me, to_ball.normalized().rotated(clampf(to_ball.angle_to(shot), -limit, limit)),
-			_golf_power(me, course, own_ball, target, gentle), f)
-		return
+		var aim := to_ball.normalized().rotated(clampf(to_ball.angle_to(shot), -limit, limit))
+		if not _golf_holding(me, course, ball, aim):
+			_golf_press(me, aim, _golf_power(me, course, own_ball, target, gentle), f)
+			return
 	_golf_swing_held = false
 	var room := Rules.GOLF_FU_HALF - Vector2.ONE * (radius + 0.1)
 	var stand := _golf_stand(course, ball, shot, radius, half_arc, room)
 	var to := ball + stand * GOLF_FU_STAND if stand != Vector2.ZERO else ball
 	if GolfFu.winds(spec):
-		f.move = course.bot_steer(at, _golf_fu_walk(me, course, at, to))
+		f.move = _golf_fu_walk(me, course, at, to)
 	else:
 		to = to.clamp(-room, room)
 		f.move = _golf_round_solids(course, at, to, radius, at.direction_to(to))
@@ -3265,9 +3281,14 @@ func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vec
 	var spec := course.layout()
 	var room := me.stat("radius") + GOLF_FU_RAIL_ROOM
 	var walk_room := me.stat("radius") + 0.2
+	# The gimmick families' say: somewhere else to go, pieces to keep off.
+	to = course.bot_walk_to(me.id, at, to)
+	var skip := course.bot_keep_off(me.id, at, _golf_rivals)
 	var k := GolfFuFloor.piece_under(course, spec, to)
 	if k < 0 and GolfFuFloor.piece_under(course, spec, at) < 0 and GolfFuPath.edge_room(spec, to) < 0.0:
 		k = _golf_fu_piece_near(spec, to)  # just off a piece's side: onto it, not the Leg beyond
+	if skip.has(k):
+		k = -1
 	if k >= 0:
 		var piece: Dictionary = spec["floors"][k]
 		var axis := Geometry2D.get_closest_point_to_segment(to, piece["a"], piece["b"])
@@ -3275,7 +3296,7 @@ func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vec
 		if to.distance_to(axis) > keep:
 			to = axis + axis.direction_to(to) * keep
 		# Clear to it, on it already, or on its middle line at its mouth: straight there.
-		if _golf_walkable(spec, at, to, walk_room) or GolfFuFloor.piece_under(course, spec, at) == k \
+		if _golf_walkable(spec, at, to, walk_room, skip) or GolfFuFloor.piece_under(course, spec, at) == k \
 				or GolfFuFloor.room_on(piece, at) >= keep:
 			return _golf_round_solids(course, at, to, me.stat("radius"), at.direction_to(to))
 		# Off it: to its end on this side first (on the band, by the path).
@@ -3287,7 +3308,7 @@ func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vec
 		var keep := GolfFu.width_at(spec, float(nearest[1])) - room
 		if to.distance_to(near) > keep:
 			to = near + near.direction_to(to) * keep
-	if _golf_walkable(spec, at, to, walk_room):
+	if _golf_walkable(spec, at, to, walk_room, skip):
 		return _golf_round_solids(course, at, to, me.stat("radius"), at.direction_to(to))
 	var here := GolfFuFloor.piece_under(course, spec, at)
 	if here >= 0:
@@ -3306,11 +3327,22 @@ func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vec
 ## Whether a fighter walks straight from `from` to `to` on a winding hole's
 ## floor (the band or a floor piece) with `room` to spare. Unlike
 ## GolfFu.clear_line (a ball's line) it minds only the edge: a fighter may
-## wade a lost-ball zone or pass an edge with no rail.
-static func _golf_walkable(spec: Dictionary, from: Vector2, to: Vector2, room: float) -> bool:
+## wade a lost-ball zone or pass an edge with no rail. Floor pieces in `skip`
+## (a gimmick family's GolfFu.bot_keep_off) are not floor for it.
+static func _golf_walkable(spec: Dictionary, from: Vector2, to: Vector2, room: float, skip: Array = []) -> bool:
 	var steps := maxi(1, ceili(from.distance_to(to) / GolfFu.LINE_STEP))
+	var pieces: Array = spec.get("floors", [])
 	for k in range(1, steps + 1):
-		if GolfFuFloor.room(null, spec, from.lerp(to, float(k) / steps)) < room:
+		var p := from.lerp(to, float(k) / steps)
+		if skip.is_empty():
+			if GolfFuFloor.room(null, spec, p) < room:
+				return false
+			continue
+		var best := GolfFuPath.edge_room(spec, p)
+		for i in pieces.size():
+			if not skip.has(i):
+				best = maxf(best, GolfFuFloor.room_on(pieces[i], p))
+		if best < room:
 			return false
 	return true
 

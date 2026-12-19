@@ -356,6 +356,8 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 	var spec := layout()
 	if winds(spec):
 		flat = GolfFuWalls.hold(spec, flat, radius)
+	for g: GolfFuGimmick in gimmicks:
+		flat = g.hold(self, flat, pos.y, radius)
 	return Vector3(flat.x, pos.y, flat.y)
 
 
@@ -419,6 +421,49 @@ func grip(id: int, pos: Vector3) -> float:
 		if k > 0.0:
 			out = k if out <= 0.0 else minf(out, k)
 	return out
+
+
+# --- Bots (BotBrain asks; GolfFuGimmick's bot hooks) ---------------------------
+
+## Floor pieces bot `id` should keep off now (every family's say).
+func bot_keep_off(id: int, at: Vector2, rivals: Array) -> Array:
+	var out := []
+	for g: GolfFuGimmick in gimmicks:
+		out.append_array(g.bot_keep_off(self, id, at, rivals))
+	return out
+
+
+## Where bot `id` walks instead of `to` (the first family with a say).
+func bot_walk_to(id: int, at: Vector2, to: Vector2) -> Vector2:
+	for g: GolfFuGimmick in gimmicks:
+		var there := g.bot_walk_to(self, id, at, to)
+		if there != to:
+			return there
+	return to
+
+
+## Whether bot `id` should hold its shot from `ball` along `aim` for now.
+func bot_hold_shot(id: int, ball: Vector2, aim: Vector2) -> bool:
+	for g: GolfFuGimmick in gimmicks:
+		if g.bot_hold_shot(self, id, ball, aim):
+			return true
+	return false
+
+
+## Where bots aim a putt from a ball resting at `ball` (every family's say,
+## in turn: GolfFuGimmick.bot_goal).
+func bot_goal(ball: Vector2, goal: Vector2) -> Vector2:
+	for g: GolfFuGimmick in gimmicks:
+		goal = g.bot_goal(self, ball, goal)
+	return goal
+
+
+## A multiplier on a bot's planned charge for that putt (GolfFuGimmick.bot_pace).
+func bot_pace(ball: Vector2, goal: Vector2) -> float:
+	var m := 1.0
+	for g: GolfFuGimmick in gimmicks:
+		m *= g.bot_pace(self, ball, goal)
+	return m
 
 
 # --- Solids and gimmick families ------------------------------------------------
@@ -588,34 +633,6 @@ func round_step(sim: RoundSim) -> void:
 		sim.events.append({"t": "golf_fu_cup", "id": winner, "strokes": strokes[winner], "holed": true})
 		sim.finish_hole(winner)
 
-
-
-## Bots (BotBrain._golf_fu): the gimmick families' say on a putt from a ball
-## resting at `ball` (GolfFuGimmick.bot_goal, bot_wait, bot_pace).
-func bot_goal(ball: Vector2, goal: Vector2) -> Vector2:
-	for g: GolfFuGimmick in gimmicks:
-		goal = g.bot_goal(self, ball, goal)
-	return goal
-
-
-func bot_wait(ball: Vector2, goal: Vector2) -> bool:
-	for g: GolfFuGimmick in gimmicks:
-		if g.bot_wait(self, ball, goal):
-			return true
-	return false
-
-
-func bot_steer(at: Vector2, move: Vector2) -> Vector2:
-	for g: GolfFuGimmick in gimmicks:
-		move = g.bot_steer(self, at, move)
-	return move
-
-
-func bot_pace(ball: Vector2, goal: Vector2) -> float:
-	var m := 1.0
-	for g: GolfFuGimmick in gimmicks:
-		m *= g.bot_pace(self, ball, goal)
-	return m
 
 
 ## Whether a gimmick family moved this ball itself this tick (GolfFuGimmick.ball_step).

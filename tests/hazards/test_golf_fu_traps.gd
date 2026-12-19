@@ -153,9 +153,9 @@ func test_bots_wait_for_a_clear_moment_or_take_the_clear_lane() -> void:
 	for i in 150:
 		sim.step({})
 		if GolfFuTraps.caught(course, ball, goal, 0.0):
-			waited = waited or course.bot_wait(ball, goal)
+			waited = waited or GolfFuTraps.should_wait(course, ball, goal)
 		else:
-			went = went or not course.bot_wait(ball, goal)
+			went = went or not GolfFuTraps.should_wait(course, ball, goal)
 	t.check(waited and went, "a bot holds its putt while the lantern would take it, and goes when clear")
 	var traps := course.family("traps") as GolfFuTraps
 	var spot := _at(20.0, 1.3)

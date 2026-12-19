@@ -185,10 +185,20 @@ static func caught(course: GolfFu, ball: Vector2, goal: Vector2, wait: float) ->
 	return false
 
 
-## Bots wait while the putt would be caught now but a later moment (within a
-## lantern's period) is clear; with no clear moment they go on (bot_goal has
-## moved the putt into a clear lane).
-func bot_wait(course: GolfFu, ball: Vector2, goal: Vector2) -> bool:
+## Bots hold a putt along `aim` while it would be caught now but a later
+## moment is clear. The putt is planned to run as far as the cup, at most
+## GOLF_FU_TRAP_BOT_REACH m (a bot's shot along aim, without its length).
+func bot_hold_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2) -> bool:
+	if aim.is_zero_approx():
+		return false
+	var reach := minf(ball.distance_to(course.cup()), Rules.GOLF_FU_TRAP_BOT_REACH)
+	return should_wait(course, ball, ball + aim.normalized() * reach)
+
+
+## Whether a putt from `ball` to `goal` would be caught now but a later moment
+## (within a lantern's period) is clear; with no clear moment, false (bot_goal
+## has moved the putt into a clear lane).
+static func should_wait(course: GolfFu, ball: Vector2, goal: Vector2) -> bool:
 	if not caught(course, ball, goal, 0.0):
 		return false
 	var longest := 0.0
@@ -222,7 +232,7 @@ func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 			var st: Array = streak[id]
 			looped = looped or (int(st[0]) == k and int(st[1]) >= 2 and course.ball_for(id) != null
 				and Vector2(course.ball_for(id).pos.x, course.ball_for(id).pos.z).is_equal_approx(ball))
-		var stuck := caught(course, ball, goal, 0.0) and not bot_wait(course, ball, goal)
+		var stuck := caught(course, ball, goal, 0.0) and not should_wait(course, ball, goal)
 		if looped or stuck:
 			var lane: Array = lanes[0]
 			return GolfFuPath.path_point(spec, maxf(s_goal, s + 2.0), (float(lane[0]) + float(lane[1])) * 0.5)

@@ -49,24 +49,27 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 
 
 ## Bots walk round the water like round a Bumper, never through it.
-func bot_steer(course: GolfFu, at: Vector2, move: Vector2) -> Vector2:
-	if move.is_zero_approx():
-		return move
-	var length := move.length()
-	var way := move / length
+func bot_walk_to(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
+	var d0 := at.distance_to(to)
+	if d0 < 0.01:
+		return to
+	var way := at.direction_to(to)
+	var turned := false
 	for w: Vector3 in course.layout().get("pond_waters", []):
 		var c := Vector2(w.x, w.y)
 		var keep := w.z + Rules.GOLF_FU_PONDS_BOT_KEEP
-		var to := c - at
-		var d := to.length()
-		if d > keep + Rules.GOLF_FU_PONDS_BOT_LOOK or way.dot(to) <= 0.0:
+		var rel := c - at
+		var d := rel.length()
+		if d > keep + Rules.GOLF_FU_PONDS_BOT_LOOK or way.dot(rel) <= 0.0:
 			continue
 		# Passing beside it: go on; heading at it: along its rim instead.
-		if absf(way.cross(to)) >= keep and d > keep:
+		if absf(way.cross(rel)) >= keep and d > keep:
 			continue
-		var side := to.orthogonal().normalized()
+		var side := rel.orthogonal().normalized()
 		if side.dot(way) < 0.0:
 			side = -side
-		var out := -to.normalized() * clampf((keep - d) / keep, 0.0, 1.0)
+		var out := -rel.normalized() * clampf((keep - d) / keep, 0.0, 1.0)
 		way = (side + out).normalized()
-	return way * length
+		turned = true
+	# Round its rim: a spot a little ahead that way instead.
+	return at + way * minf(d0, Rules.GOLF_FU_PONDS_BOT_LOOK) if turned else to

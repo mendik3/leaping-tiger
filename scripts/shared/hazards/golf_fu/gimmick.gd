@@ -157,13 +157,12 @@ func friction_mult(_course: GolfFu, _pos: Vector3) -> float:
 	return 1.0
 
 
-## Per fighter (Hazard's surface inputs): extra multiplier on fighter id's
-## walk here (rice, wading, a carried ball).
+## Multiplier on this fighter's walk here (Hazard.walk_mult: a carried ball).
 func walk_mult(_course: GolfFu, _id: int, _pos: Vector3) -> float:
 	return 1.0
 
 
-## Whether fighter id may sprint here (not in rice, wading or carrying).
+## Whether this fighter may sprint here (Hazard.sprint_ok: wading, carrying).
 func sprint_ok(_course: GolfFu, _id: int, _pos: Vector3) -> bool:
 	return true
 
@@ -174,37 +173,20 @@ func grip(_course: GolfFu, _id: int, _pos: Vector3) -> float:
 	return 0.0
 
 
-# --- Hidden balls and bots ------------------------------------------------------
+## A fighter (feet at height y, this radius) at `at` after the solids pushed
+## it, held on its side of this family's tall walls at any height (like
+## GolfFuWalls.hold): the spot it ends up at. Inside Fighter.step: a pure
+## function of the family's state and `course.clock`.
+func hold(_course: GolfFu, at: Vector2, _y: float, _radius: float) -> Vector2:
+	return at
+
+
+# --- Hidden balls ---------------------------------------------------------------
 
 ## Whether fighter id's ball is out of play for a moment (riding inside a
 ## trap lantern or the dragon): it cannot be struck meanwhile (GolfFu.is_lost).
 func ball_hidden(_course: GolfFu, _id: int) -> bool:
 	return false
-
-
-## Bots: where to aim a ball resting at `ball`, given the goal so far (the
-## cup, or the furthest point along the path): a moving cup's lead, a
-## magnet's offset, a trap lantern's clear lane.
-func bot_goal(_course: GolfFu, _ball: Vector2, goal: Vector2) -> Vector2:
-	return goal
-
-
-## Bots: whether to hold a putt from `ball` toward `goal` this tick (a trap
-## lantern about to cross its line).
-func bot_wait(_course: GolfFu, _ball: Vector2, _goal: Vector2) -> bool:
-	return false
-
-
-## Bots: the way a bot at `at` walks, given the way it means to (unit or
-## zero): a family may steer it round its own trouble (a koi pond).
-func bot_steer(_course: GolfFu, _at: Vector2, move: Vector2) -> Vector2:
-	return move
-
-
-## Bots: a multiplier on the planned Swing's charge for a putt from `ball`
-## to `goal` (lacquer: softer).
-func bot_pace(_course: GolfFu, _ball: Vector2, _goal: Vector2) -> float:
-	return 1.0
 
 
 # --- Floor pieces this family added (GolfFuFloor) ----------------------------
@@ -220,6 +202,40 @@ func piece_open(_course: GolfFu, _piece: Dictionary, _at: Vector2) -> bool:
 ## GolfFuFloor.span; a see-saw's tilt).
 func piece_lift(_course: GolfFu, _piece: Dictionary, _t: float) -> float:
 	return 0.0
+
+
+# --- Bots (BotBrain's Golf-Fu play asks every family) ------------------------
+
+## Floor pieces (indices in spec["floors"]) bot `id` at `at` should not walk
+## onto now (a see-saw with a rival on it, tiles that are not whole);
+## `rivals` are the other fighters' spots (x, z). Never the piece it is on.
+func bot_keep_off(_course: GolfFu, _id: int, _at: Vector2, _rivals: Array) -> Array:
+	return []
+
+
+## Where bot `id` at `at` walks instead of `to` (a gate to wait at, its own
+## ball to pick up): `to` if this family has no say.
+func bot_walk_to(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
+	return to
+
+
+## Whether bot `id` should hold a shot from `ball` along `aim` for now (a
+## door not lined up yet, a ball to carry instead).
+func bot_hold_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2) -> bool:
+	return false
+
+
+## Where bot aims a ball resting at `ball`, given the goal so far (the cup,
+## or the furthest point along the path): a moving cup's lead, a magnet's
+## offset, a trap lantern's clear lane, the far bank of a stream.
+func bot_goal(_course: GolfFu, _ball: Vector2, goal: Vector2) -> Vector2:
+	return goal
+
+
+## A multiplier on a bot's planned Swing charge for a putt from `ball` to
+## `goal` (lacquer: softer, sticky rice: harder).
+func bot_pace(_course: GolfFu, _ball: Vector2, _goal: Vector2) -> float:
+	return 1.0
 
 
 # --- The snapshot (what the client's view shows) ------------------------------

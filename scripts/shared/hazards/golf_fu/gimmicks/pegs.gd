@@ -111,11 +111,10 @@ func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 
 ## Bots walking into a slot divider go round its far end (the slots open
 ## there) instead of pressing against it.
-func bot_steer(course: GolfFu, at: Vector2, move: Vector2) -> Vector2:
-	if move.is_zero_approx():
-		return move
-	var length := move.length()
-	var ahead := at + move / length * Rules.GOLF_FU_PEGS_BOT_LOOK
+func bot_walk_to(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
+	if at.distance_to(to) < 0.01:
+		return to
+	var ahead := at + at.direction_to(to) * minf(at.distance_to(to), Rules.GOLF_FU_PEGS_BOT_LOOK)
 	for w: Array in course.layout().get("peg_walls", []):
 		var a: Vector2 = w[0]
 		var b: Vector2 = w[1]
@@ -123,5 +122,5 @@ func bot_steer(course: GolfFu, at: Vector2, move: Vector2) -> Vector2:
 			continue
 		var past := b + a.direction_to(b) * Rules.GOLF_FU_PEGS_BOT_LOOK
 		past += (at - Geometry2D.get_closest_point_to_segment(at, a, b)).normalized() * Rules.GOLF_FU_PEGS_BOT_LOOK * 0.5
-		return at.direction_to(past) * length
-	return move
+		return past
+	return to
