@@ -406,7 +406,7 @@ HOLES = [
              dict(k="sand", s=(27, 35), off=(-4.6, -2.0)),
              dict(k="dummy", s=60, off=1.0, r=2.3),
              dict(k="gwalls", s=(88.5, 101.5)),
-             dict(k="ice", s=(89, 101), off=(-2.9, 2.9)),
+             dict(k="ice", s=(78, 101), off=(-2.9, 2.9)),
              dict(k="gdummy", s=91, off=0, r=2.3, spin=1), dict(k="gdummy", s=95, off=0, r=2.3, spin=-1),
              dict(k="gdummy", s=99, off=0, r=2.3, spin=1),
              dict(k="mark", s=80, off=1.5),
@@ -416,7 +416,7 @@ HOLES = [
              dict(k="dummy", s=146, off=-1.8, r=2.3),
          ],
          brawl=[(16, 1.5, 4.5, "opening scrum"), (60, 0, 4.0, ""), (95, 0, 6.5, "the gauntlet")],
-         gauntlet=dict(cycle=4.0, open=1.6, lag=0.7, lane_friction=0.25, ball_speeds=[6.0, 6.5, 7.0, 7.5]),
+         gauntlet=dict(cycle=4.0, open=1.6, lag=0.7, lane_friction=0.25, ball_speeds=[6.0, 7.0, 7.5, 8.0, 8.2]),
          inset=dict(title="Close-up: the dummy gauntlet and the ski-jump over it", centre=94.0, scale=15.0,
                     at=(20, 520), w=560, h=300,
                     timeline=dict(cycle=4.0,
@@ -424,13 +424,14 @@ HOLES = [
                                   beats=[(0.0, "clack"), (1.0, "clack"), (2.0, "clack"), (3.0, "DONG")],
                                   notes=["Each dummy lifts its arms for 1.6 s, the next 0.7 s later: a wave",
                                          "at ~5.7 m/s. Walking in on the DONG gives 0.45-0.54 s of slack",
-                                         "(heavy to light); a ball entering at 6-7.5 m/s on the polished",
-                                         "lacquer lane gets 0.3-0.5 s. Early or late: batted back.",
+                                         "(heavy to light). The lacquer starts at the pace mark: a soft Swing",
+                                         "(charge 0.1-0.3, below every projectile window) enters at 6-8.2 m/s",
+                                         "with 0.3-0.5 s of slack. Early or late: batted back.",
                                          "Neighbours spin opposite ways, like gears; one shared phase."])),
          notes=[(16, -5.0, "quiet lane behind the bamboo row: no scrum, but it ends in sand", -6, -9),
                 (60, 2.0, "wooden dummy: go round, or knock a rival into it", 10, -14),
                 (95, 0, "the gauntlet: three dummies, one rhythm; walk the opening wave", 0, 10),
-                (80, 1.5, "pace mark: a soft Swing from here on the DONG meets the wave", -16, 10),
+                (80, 1.5, "pace mark on polished lacquer: the softest Swing (charge 0.3 or less) on the DONG meets the wave", -16, 10),
                 (87.5, -1.6, "bamboo ski-jump: 11+ m/s at the lip clears the dummies; short lands among the arms", 6, -12),
                 (146, -1.8, "a wooden dummy's arms sweep over the cup", -10, -9)]),
 
@@ -582,7 +583,7 @@ HOLES = [
                 (84, -2.2, "mouth (balls only): takes a ball at 4-7 m/s with jaws open, out at the tail", 8, -5),
                 (194, -14, "dragon's back (fighters): basalt tiles crumble 0.6 s after a step, regrow in 8 s", 6, 4),
                 (114, 0, "war drum throws a ball ~18 m along the spine", -6, -9),
-                (166, -1.5, "dragon-tongue kicker (balls): 11+ m/s jumps the corner; short is Dunked", -6, 10)]),
+                (166, -1.5, "dragon-tongue kicker (balls): 10.4+ m/s jumps the corner; short is Dunked", -6, 10)]),
 
     dict(n=8, id="waterfall_run", title="Waterfall Run",
          mood="bright mountain noon; a bamboo mill, white falls, rainbow spray, pines",
@@ -1088,9 +1089,9 @@ def draw_item(c, hole, it, detail):
         c.circle(cen, it["r"], height_colour(hole.h(it["s"])), "none")
         x, y = c.p(cen)
         R = it["r"] * c.S
-        # The ring wall with a gold door and a plain door about 210 degrees
+        # The ring wall with a gold door and a plain door about 226 degrees
         # apart (drawn at one moment).
-        for a0, a1 in ((18, 210), (228, 360)):
+        for a0, a1 in ((18, 226), (244, 360)):
             p0 = (x + R * math.cos(math.radians(a0)), y + R * math.sin(math.radians(a0)))
             p1 = (x + R * math.cos(math.radians(a1)), y + R * math.sin(math.radians(a1)))
             c.add('<path d="M%.1f,%.1f A%.1f,%.1f 0 %d 1 %.1f,%.1f" fill="none" stroke="#5d4037" stroke-width="%.1f"/>' % (p0[0], p0[1], R, R, 1 if a1 - a0 > 180 else 0, p1[0], p1[1], 4.0 if detail else 2.5))
