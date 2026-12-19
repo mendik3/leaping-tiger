@@ -25,8 +25,33 @@ var _drum_prop: Node3D
 var _dragon: DragonMouthFx
 var _dragon_head: Node3D
 var _plank: PlankFx
-var _splash: SplashFx
-var _strip: FirecrackerStripFx
+var _splash: DunkFx
+var _strip: RocketStripFx
+# Batch 2.
+var _kicker: KickerFx
+var _gong: GongWallFx
+var _gong_node: Node3D
+var _gate: GongGateFx
+var _lanterns: TeleportLanternFx
+var _lacquer: LacquerFx
+var _rice: StickyRiceFx
+var _magnet: MagnetJadeFx
+var _cup: MovingCupFx
+var _abacus: AbacusFx
+var _bell: TempleBellFx
+var _carry: CarryZoneFx
+var _court: TurningCourtyardFx
+var _tide: TideFx
+var _boat: DragonBoatFx
+var _pachinko: PachinkoFx
+var _tiles: CrumblingTilesFx
+var _tile_nodes: Array[Node3D] = []
+var _seesaw: SeeSawFx
+var _wind: WindDragonFx
+var _runner: FrontRunnerFx
+var _runner_a: Node3D
+var _runner_b: Node3D
+var _lantern_prop: Node3D
 var _all: Array[GolfFuFx] = []
 var _errors := ErrorCount.new()
 
@@ -79,9 +104,64 @@ func _build() -> void:
 	_dragon.setup(_dragon_head, tail)
 	_dragon.set_body(PackedVector3Array([_o + Vector3(-10, 1, 12), _o + Vector3(-15, 1, 14), _o + Vector3(-20, 1, 12)]))
 	_plank = _fx(PlankFx.new())
-	_splash = _fx(SplashFx.new())
-	_strip = _fx(FirecrackerStripFx.new())
-	_strip.build(_o, _o + Vector3(5, 0, 0))
+	_splash = _fx(DunkFx.new())
+	_strip = _fx(RocketStripFx.new())
+	_strip.setup(_o, _o + Vector3(5, 0, 0))
+	_build_batch2()
+
+
+func _build_batch2() -> void:
+	var b := _o + Vector3(0, 0, -30)
+	_kicker = _fx(KickerFx.new())
+	_gong_node = Node3D.new()
+	_world.add_child(_gong_node)
+	_gong = _fx(GongWallFx.new())
+	_gong.setup(b, 20.0)
+	_gate = _fx(GongGateFx.new())
+	_gate.setup(b + Vector3(0, 1.5, 0), Vector3.BACK, b + Vector3(-3, 0, 4), b + Vector3(3, 0, 4), 3.0)
+	_lanterns = _fx(TeleportLanternFx.new())
+	_lanterns.setup(b, Vector3.BACK, b + Vector3(10, 0, 0), Vector3.FORWARD, TeleportLanternFx.BLUE_PAIR)
+	var zone := GolfFuFx.straight(b, b + Vector3(0, 0, 8), 4.0, 4)
+	_lacquer = _fx(LacquerFx.new())
+	_lacquer.build(zone[0], zone[1])
+	_lacquer.build(zone[0], zone[1])  # a second build replaces the first
+	_rice = _fx(StickyRiceFx.new())
+	_magnet = _fx(MagnetJadeFx.new())
+	_magnet.setup(b, 0.0, 4.5)
+	_cup = _fx(MovingCupFx.new())
+	_cup.setup(b + Vector3(-3, 0, 0), b + Vector3(3, 0, 0))
+	_abacus = _fx(AbacusFx.new())
+	_bell = _fx(TempleBellFx.new())
+	_bell.setup(b + Vector3(0, 1.0, 0), 0.0, 10.0)
+	_carry = _fx(CarryZoneFx.new())
+	_carry.build(zone[0], zone[1])
+	_court = _fx(TurningCourtyardFx.new())
+	_court.setup(b, 8.0, [PI, 0.0] as Array[float], [0.0, PI + 0.9] as Array[float], [true, false] as Array[bool])
+	_tide = _fx(TideFx.new())
+	_tide.build(zone[0], zone[1], 0.35)
+	_boat = _fx(DragonBoatFx.new())
+	_boat.setup(b, 30.0)
+	_pachinko = _fx(PachinkoFx.new())
+	var centres := PackedVector3Array()
+	for i in 6:
+		centres.append(b + Vector3(0, 0, i * 2.0))
+		var n := Node3D.new()
+		n.position = centres[i]
+		_world.add_child(n)
+		_tile_nodes.append(n)
+	_tiles = _fx(CrumblingTilesFx.new())
+	_tiles.setup(centres, Vector3.BACK, Vector2(2.0, 2.6), _tile_nodes)
+	_seesaw = _fx(SeeSawFx.new())
+	_seesaw.setup(b + Vector3(-5, 0, 0), b + Vector3(5, 0, 0), b + Vector3.UP)
+	_wind = _fx(WindDragonFx.new())
+	_wind.setup(b, Vector3.RIGHT, 14.0, 8.0)
+	_runner = _fx(FrontRunnerFx.new())
+	_runner_a = Node3D.new()
+	_world.add_child(_runner_a)
+	_runner_b = Node3D.new()
+	_world.add_child(_runner_b)
+	_lantern_prop = Node3D.new()
+	_world.add_child(_lantern_prop)
 
 
 func _prop(node: Node3D, at: Vector3) -> Node3D:
@@ -106,6 +186,10 @@ func _process(_delta: float) -> bool:
 	if _frame <= 180:
 		_hammer(t)
 	elif _frame == 181:
+		_rest2()
+		_check(_gong_node.basis.is_equal_approx(Basis()) or _gong._shivers.size() == 1, "the gong shivers round its rest")
+		# The Front-runner's fighter is freed: the lantern goes with no error.
+		_runner.runner(_runner_a, _lantern_prop)
 		_dragon.jaws(0.0)
 		_dragon.vent(1, 0.0)
 		_dragon.vent(2, 0.0)
@@ -114,7 +198,12 @@ func _process(_delta: float) -> bool:
 		# Arms up: the smears fade.
 		for k in 3:
 			(_mook_prop.get_node("arms/arm_%d" % k) as Node3D).rotation.x = GolfFuProps.MOOK_ARM_UP
+	elif _frame == 183:
+		_runner_a.free()
 	elif _frame == 185:
+		_check(_runner._target == null, "a freed Front-runner ends its lantern")
+		_check(not _lantern_prop.visible, "the lantern prop is hidden when its runner goes")
+		_runner.runner(null)
 		_check((_mook._smears[0].get_instance_shader_parameter("strength") as float) < 0.01, "arms up hide the smears")
 		# A trail whose ball is freed, and one whose ball is put back far away.
 		_strip.speed_trail(_ball, 2.0)
@@ -129,10 +218,13 @@ func _process(_delta: float) -> bool:
 	elif _frame == 197:
 		_check(_strip._trails.is_empty() or _all_ending(), "trails end when the ball is freed or put back")
 	elif _frame == 230:
-		_check(_strip._trails.is_empty(), "the ended trails are gone (%s)" % [_strip._trails.map(
-			func(tr: Dictionary) -> String: return "%s %d %s %s" % [tr["life"], (tr["points"] as Array).size(), (tr["points"] as Array)[0], tr["age"]])])
+		_check(_strip._trails.is_empty(), "the ended trails are gone (%d left)" % _strip._trails.size())
 		# Rides time out without a -1.
 		_check(_dragon._rides.is_empty(), "a ride not refreshed ends itself")
+		_check(_boat._boats.is_empty() and _magnet._pulls.is_empty() and _carry._carries.is_empty(),
+			"wakes, pulls and carries not refreshed end themselves")
+		_check(_tiles._mm.get_instance_custom_data(1).g == 0.0, "whole tiles show no lava")
+		_check(_gong_node.basis.is_equal_approx(Basis()), "the gong is back at rest after its shiver")
 	elif _frame == 460:
 		for fx in _all:
 			var name: String = fx.get_script().get_global_name()
@@ -154,8 +246,8 @@ func _process(_delta: float) -> bool:
 
 
 func _all_ending() -> bool:
-	for tr: Dictionary in _strip._trails:
-		if float(tr["life"]) > 0.0:
+	for tr: GolfFuFx.Trail in _strip._trails:
+		if tr.life > 0.0:
 			return false
 	return true
 
@@ -170,6 +262,7 @@ func _hammer(t: float) -> void:
 	_dragon.ride(1, fmod(t, 1.0))
 	_dragon.ride(2, fmod(t + 0.3, 1.0))
 	_strip.set_armed(1.0 if fmod(t, 2.0) < 1.0 else 0.0)
+	_hammer2(t)
 	if _frame % 10 == 0:
 		_mook.hit(_o, Vector3.FORWARD)
 		_wheel.slap(_o, Vector3.BACK)
@@ -180,12 +273,65 @@ func _hammer(t: float) -> void:
 		_plank.step(_o)
 		_splash.poof(_o + Vector3.UP * 0.65, _frame % 20 == 0)
 		_splash.pop_back(_o + Vector3.UP * 0.65, Color.RED)
-		_strip.boost(_o, Vector3.RIGHT)
+		_strip.launch(_o, Vector3.RIGHT)
 	if _frame == 30:
 		_mook.reversal(_o + Vector3.UP, -1.0)
 	for fx in _all:
 		for pool: GolfFuFx.Pool in fx._pools.values():
 			_check(pool.bits.size() <= fx.bits_cap, "%s over its cap" % fx.get_script().get_global_name())
+
+
+## Batch 2 under the same hammering: levels driven up and down and past
+## their edges, one-shots every 10 frames.
+func _hammer2(t: float) -> void:
+	var b := _o + Vector3(0, 0, -30)
+	_gate.open(maxf(0.0, 4.0 - fmod(t, 2.5) * 2.0), 4.0)
+	_cup.cup(0.5 + 0.5 * sin(t * 4.0))
+	_court.turn(t * 3.0)
+	_tide.tide(fmod(t, 1.5))
+	_tide.lanterns(PackedVector3Array([b + Vector3(t, 0.3, 2), b + Vector3(-t, 0.3, 5)]))
+	_boat.wake(1, b + Vector3(t * 4.0, 0, 0), Vector3.RIGHT, 4.0)
+	_boat.wake(2, b + Vector3(0, 0, t * 4.0), Vector3.BACK, 4.0)
+	_boat.wake(3, b, Vector3.BACK, 4.0)  # over the cap: ignored
+	_magnet.pull(1, b + Vector3(2, 0.65, 0))
+	_magnet.pull(2, b + Vector3(-1, 0.65, 3))
+	_carry.carry(1, b + Vector3(0, 1.2, 2))
+	_seesaw.tilt(sin(t * 6.0) * 1.2)
+	var phase := int(t * 4.0) % 4
+	for i in 6:
+		_tiles.tile(i, (phase + i) % 4, fmod(t * 4.0, 1.0))
+	var w := fmod(t, 1.5)
+	_wind.breath(clampf(w / 0.5, 0.0, 1.0) if w < 0.5 else 0.0, 1.0 if w >= 0.5 and w < 1.3 else 0.0)
+	_runner.runner(_runner_a if fmod(t, 1.0) < 0.5 else _runner_b, _lantern_prop)
+	if _frame % 10 == 0:
+		_kicker.launch(b, Vector3(1, 0.5, 0), _runner_b)
+		_kicker.roll_back(b)
+		_gong.hit(b + Vector3(0, 1, 0), Vector3.BACK, _gong_node, fmod(t, 1.0))
+		_gate.strike(b + Vector3(0, 1.5, 0))
+		_lanterns.swirl_in(0)
+		_lanterns.swirl_out(1)
+		_lacquer.skid(b, Vector3(3, 0, 1))
+		_rice.squish(b, 1.0)
+		_magnet.bump(b + Vector3(0.5, 0.65, 0))
+		_abacus.shove(b, Vector3.RIGHT, 1.0)
+		_abacus.clack(b, Vector3.RIGHT)
+		_bell.boom()
+		_bell.jolt(b + Vector3(4, 0.65, 3))
+		_tide.bump(b)
+		_boat.splash_in(b)
+		_pachinko.peg(b, 1.0)
+		_seesaw.puff(b, 1.0)
+
+
+## Everything that runs on its own comes to rest (before the bits-gone check).
+func _rest2() -> void:
+	_strip.set_armed(0.0)
+	_gate.open(0.0)
+	_seesaw.tilt(0.0)
+	for i in 6:
+		_tiles.tile(i, CrumblingTilesFx.WHOLE)
+	_wind.breath(0.0, 0.0)
+	_tide.tide(0.0)
 
 
 func _check(ok: bool, what: String) -> void:

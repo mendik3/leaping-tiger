@@ -1,11 +1,11 @@
-class_name SplashFx
+class_name DunkFx
 extends GolfFuFx
-## A Splash, a lost ball (client only, look only): where it is lost, a void
+## A Dunk, a lost ball (client only, look only): where it is lost, a void
 ## "poof" (dark ink smoke sucked in to a point with a pale rim, a violet pop),
 ## and where it is put back, a pop-back sparkle (a gold ensō, a light,
 ## sparkles in the ball's colour).
 ##
-##   var fx := SplashFx.new(); view.add_child(fx)
+##   var fx := DunkFx.new(); view.add_child(fx)
 ##   fx.poof(at)                     # gone (at: the ball's centre) over water or the void
 ##   fx.poof(at, true)               # gone on solid ground: adds the ring and blot on the floor
 ##   fx.pop_back(at, ball_colour)    # back (at: its centre, on the floor)

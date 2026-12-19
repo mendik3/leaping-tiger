@@ -7,6 +7,11 @@ extends Node3D
 ## view (at the origin, unrotated: every position given to it is in its parent's
 ## space, already lifted to the course's height) and calls its functions.
 ##
+## Kit pieces for the effects: ring(), glow(), bit() and spray() for moments;
+## speed_trail() for a brush streak chasing a node; band() and disc() for a
+## persistent overlay mesh drawn by one shader, animated by its uniforms
+## (never rebuilt per frame).
+##
 ## The look matches ChargeProjectileFx: dry-brush strokes (rings, smears,
 ## trails), soft glows, and chunky toon bits with an inked rim. Everything the
 ## bits need is in one MultiMesh per kind, so a whole effect is a few draw
@@ -38,6 +43,26 @@ var _later: Array[Array] = []  ## [seconds left, Callable]
 var bits_cap := BITS_CAP
 ## The box the bits stay in (parent space), for culling: set_bounds().
 var _bounds := AABB(Vector3(-80, -20, -80), Vector3(160, 60, 160))
+var _trails: Array[Trail] = []
+var _trail_owed := 0.0
+
+const TRAIL_TIME := 0.3  ## s of motion a speed trail spans
+const TRAILS := 4  ## speed trails at once per effect node
+const TRAIL_JUMP := 3.0  ## m in one frame that ends a trail (a ball put back)
+const TRAIL_SPARK: Array[Color] = [Color("fff0b0"), Color("ffd24a"), Color("ff9a3a")]
+static var _shaders: Dictionary = {}  ## shader code -> Shader, for band() and disc()
+
+
+## A brush streak chasing a node (speed_trail()).
+class Trail:
+	var target: Node3D
+	var node: MeshInstance3D
+	var age := 0.0
+	var life := 0.9
+	var color := Color.WHITE
+	var sparks := 12.0  ## a second
+	var width := 0.6
+	var points: Array[Vector4] = []  ## x, y, z, age
 
 
 ## Bits of one kind (one MultiMesh, one draw call).
@@ -78,6 +103,7 @@ func _process(delta: float) -> void:
 			_later.remove_at(i)
 			call.call()
 	_tick_live(delta)
+	_tick_trails(delta)
 	_tick_bits(delta)
 	_tick(delta)
 
@@ -169,6 +195,167 @@ func _tick_live(delta: float) -> void:
 			if is_instance_valid(e["node"]):
 				(e["node"] as Node).queue_free()
 			_live.remove_at(i)
+
+
+# --- Speed trails --------------------------------------------------------------
+
+## A speed trail chases `target` (any Node3D, read at its global position) for
+## `life` s: a fading brush streak behind it shedding `sparks` a second. It ends
+## early when the node is freed, leaves the tree or jumps more than TRAIL_JUMP
+## m in a frame (put back somewhere else), with no streak across.
+func speed_trail(target: Node3D, life := 0.9, color := GOLD, sparks := 12.0, width := 0.6) -> void:
+	if _trails.size() >= TRAILS:
+		var old: Trail = _trails.pop_front()
+		old.node.queue_free()
+	var tr := Trail.new()
+	tr.target = target
+	tr.life = life
+	tr.color = color
+	tr.sparks = sparks
+	tr.width = width
+	tr.node = ribbon(self, Color.WHITE, 0.8)
+	_trails.append(tr)
+
+
+func _tick_trails(delta: float) -> void:
+	for i in range(_trails.size() - 1, -1, -1):
+		var tr := _trails[i]
+		tr.age += delta
+		var pts := tr.points
+		var live := tr.age < tr.life and is_instance_valid(tr.target)
+		if live and not tr.target.is_inside_tree():
+			live = false
+		for j in pts.size():
+			var q := pts[j]
+			q.w += delta
+			pts[j] = q
+		var p := Vector3.ZERO
+		if live:
+			p = tr.target.global_position
+			if is_inside_tree():
+				p = global_transform.affine_inverse() * p
+			if not pts.is_empty():
+				var last := pts[pts.size() - 1]
+				if Vector3(last.x, last.y, last.z).distance_to(p) > TRAIL_JUMP:
+					live = false
+		if not live:
+			tr.life = 0.0
+			tr.target = null
+		else:
+			pts.append(Vector4(p.x, p.y, p.z, 0.0))
+			_trail_owed += delta * tr.sparks * GameSettings.particle_density()
+			while _trail_owed >= 1.0:
+				_trail_owed -= 1.0
+				bit("dot", p + _cone(Vector3.ZERO, PI) * 0.2, _cone(Vector3.UP, 1.2) * 1.2, 0.35, 0.12,
+					tr.color.lerp(TRAIL_SPARK[_rng.randi() % 3], 0.5), 3.0, 2.0)
+		while not pts.is_empty() and pts[0].w > TRAIL_TIME:
+			pts.remove_at(0)
+		_draw_trail(tr)
+		if not live and pts.is_empty():
+			tr.node.queue_free()
+			_trails.remove_at(i)
+
+
+func _draw_trail(tr: Trail) -> void:
+	var im := tr.node.mesh as ImmediateMesh
+	im.clear_surfaces()
+	var pts := tr.points
+	if pts.size() < 2:
+		return
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() and get_viewport() != null else null
+	var drew := false
+	for j in pts.size() - 1:
+		var a := Vector3(pts[j].x, pts[j].y, pts[j].z)
+		var b := Vector3(pts[j + 1].x, pts[j + 1].y, pts[j + 1].z)
+		if a.distance_squared_to(b) < 1e-6:
+			continue
+		if not drew:
+			im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+			drew = true
+		var view := (cam.global_position - b).normalized() if cam != null else Vector3.UP
+		var side := (b - a).cross(view).normalized() * tr.width
+		var ua := pts[j].w / TRAIL_TIME
+		var ub := pts[j + 1].w / TRAIL_TIME
+		var sa := side * (1.0 - ua * 0.7)
+		var sb := side * (1.0 - ub * 0.7)
+		quad(im, a - sa, a + sa, b - sb, b + sb, ua, ub,
+			Color(tr.color.lerp(Color.WHITE, 0.4 * (1.0 - ua)), 1.0 - ua * ua),
+			Color(tr.color.lerp(Color.WHITE, 0.4 * (1.0 - ub)), 1.0 - ub * ub))
+	if drew:
+		im.surface_end()
+
+
+# --- Overlays ------------------------------------------------------------------
+
+## A shader material from `code` (its `%s` takes the shared helpers: lin(),
+## hash(), noise()); one Shader per code, shared by every effect.
+static func overlay_material(code: String) -> ShaderMaterial:
+	if not _shaders.has(code):
+		var sh := Shader.new()
+		sh.code = code % LIN
+		_shaders[code] = sh
+	var m := ShaderMaterial.new()
+	m.shader = _shaders[code]
+	return m
+
+
+## A flat strip between two edge lines (the same number of points, at least
+## two each), lifted `lift` m, drawn with `mat`: UV.x is metres along its middle,
+## UV.y 0 on the left edge .. 1 on the right; UV2.x is the strip's width there
+## in m (vertex colours are clamped to 0..1, so not COLOR). Built once; animate it through the material's uniforms.
+func band(left: PackedVector3Array, right: PackedVector3Array, mat: Material, lift := 0.03) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := mini(left.size(), right.size())
+	var s := 0.0
+	var mids: Array[float] = []
+	for i in n:
+		if i > 0:
+			s += ((left[i] + right[i]) * 0.5).distance_to((left[i - 1] + right[i - 1]) * 0.5)
+		mids.append(s)
+	var up := Vector3.UP * lift
+	for i in n - 1:
+		var wa := left[i].distance_to(right[i])
+		var wb := left[i + 1].distance_to(right[i + 1])
+		for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1),
+				Vector2i(1, 0)]:
+			var k := i + c.x
+			st.set_color(Color.WHITE)
+			st.set_uv2(Vector2(wa if c.x == 0 else wb, 0))
+			st.set_uv(Vector2(mids[k], c.y))
+			st.set_normal(Vector3.UP)
+			st.add_vertex((right[k] if c.y == 1 else left[k]) + up)
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
+## A flat square 2r across at `at` (its UV 0..1, the middle at 0.5), drawn with
+## `mat`, `orient` turning it (its Y the square's normal).
+func disc(at: Vector3, r: float, mat: Material, orient := Basis()) -> MeshInstance3D:
+	_ensure_shared()
+	var node := MeshInstance3D.new()
+	node.mesh = _plane
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	node.transform = Transform3D(orient.scaled_local(Vector3(r * 2.0, 1.0, r * 2.0)), at)
+	return node
+
+
+## Edge lines for band(): a straight strip from `a` to `b`, `width` m across.
+static func straight(a: Vector3, b: Vector3, width: float, steps := 1) -> Array[PackedVector3Array]:
+	var side := (b - a).cross(Vector3.UP).normalized() * width * 0.5
+	var l := PackedVector3Array()
+	var r := PackedVector3Array()
+	for i in steps + 1:
+		var p := a.lerp(b, float(i) / steps)
+		l.append(p - side)
+		r.append(p + side)
+	return [l, r]
 
 
 # --- Bits ------------------------------------------------------------------------
@@ -298,6 +485,9 @@ func clear() -> void:
 		pool.spare.append_array(pool.bits)
 		pool.bits.clear()
 		pool.mm.visible_instance_count = 0
+	for tr in _trails:
+		tr.node.queue_free()
+	_trails.clear()
 	_reset()
 
 

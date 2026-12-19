@@ -11,9 +11,8 @@ extends SceneTree
 ##   godot --path . --script res://tools/golf_fu_fx_review.gd -- --play <name>
 ##       loops one effect in a window, close up: the per-effect preview
 ##
-## Names: mook_jong, water_wheel, stream_channel, koi_pond, taiko_drum,
-## dragon_mouth (facing the camera), dragon_mouth_away, plank, splash,
-## firecracker_strip.
+## Names: see ORDER (batch 1 from mook_jong to dunk; batch 2 from rocket_strip
+## on). dragon_mouth faces the camera, dragon_mouth_away away from it.
 
 const COURSE := "bamboo_bend"
 const SPOT := Vector2(-16.5, 3.0)  ## where on the fairway each effect stands
@@ -25,7 +24,9 @@ const DT := 1.0 / 60.0
 const GOLF_CAM := Vector3(0, 27, 21)  ## client.gd GONG_CAMERA_POS
 const GOLF_FOV := 32.5
 const ORDER: Array[String] = ["mook_jong", "water_wheel", "stream_channel", "koi_pond", "taiko_drum",
-	"dragon_mouth", "dragon_mouth_away", "plank", "splash", "firecracker_strip"]
+	"dragon_mouth", "dragon_mouth_away", "plank", "dunk", "rocket_strip", "kicker", "gong_wall", "gong_gate",
+	"teleport_lantern", "lacquer", "sticky_rice", "magnet_jade", "moving_cup", "abacus", "temple_bell", "carry_zone",
+	"turning_courtyard", "tide", "dragon_boat", "pachinko", "crumbling_tiles", "see_saw", "wind_dragon", "front_runner"]
 const BALL := Color("f4efe2")
 
 var _out := "build/golf_fu_fx"
@@ -462,17 +463,17 @@ func _define_cases() -> void:
 			if _hit(t, 0.8):
 				fx.step(_at + Vector3(-1.0, GolfFuProps.PLANK_LIFT + 0.02, 0.1), 1.0),
 	}
-	_cases["splash"] = {
-		"title": "Splash", "end": 1.6, "loop": 2.2, "peaks": [[0.38, "void poof"], [1.1, "pop-back sparkle"]],
+	_cases["dunk"] = {
+		"title": "Dunk", "end": 1.6, "loop": 2.2, "peaks": [[0.38, "void poof"], [1.1, "pop-back sparkle"]],
 		"strip": [0.3, 0.34, 0.4, 0.46, 0.56, 1.04, 1.12, 1.3],
 		"cam": [Vector3(1.2, 3.4, 4.8), Vector3(1.2, 0.5, 0)], "aim": Vector3(1.2, 0.5, 0),
 		"build": func() -> void:
-			var fx := SplashFx.new()
+			var fx := DunkFx.new()
 			_stage.add_child(fx)
 			_fx = fx
 			_props["ball"] = _ball(_at + Vector3(-1.5, Rules.GONG_BALL_RADIUS, 0), Color("e8d23a")),
 		"run": func(t: float) -> void:
-			var fx := _fx as SplashFx
+			var fx := _fx as DunkFx
 			var ball := _props["ball"] as Node3D
 			if t < 0.3:
 				ball.position = _at + Vector3(-1.5 + t * 4.0, Rules.GONG_BALL_RADIUS, 0)
@@ -483,24 +484,459 @@ func _define_cases() -> void:
 				ball.position = _at + Vector3(2.6, Rules.GONG_BALL_RADIUS, 0)
 				fx.pop_back(ball.position, Color("e8d23a")),
 	}
-	_cases["firecracker_strip"] = {
-		"title": "Firecracker strip", "end": 2.0, "loop": 2.6,
-		"peaks": [[0.62, "boost: pops, sparks, speed trail"], [1.5, "spent, re-arming"]],
+	_define_cases2()
+
+
+## Batch 2: the rest of the course's gimmicks, on plain stand-ins (no props
+## exist for them yet), at the spec's sizes.
+func _define_cases2() -> void:
+	_cases["rocket_strip"] = {
+		"title": "Rocket strip", "end": 2.0, "loop": 2.6,
+		"peaks": [[0.3, "armed: glow, fuses fizz"], [0.62, "launch: pops, sparks, speed trail"], [1.5, "spent"]],
 		"strip": [0.45, 0.52, 0.58, 0.66, 0.76, 0.9],
 		"cam": [Vector3(-0.8, 3.8, 5.4), Vector3(-0.8, 0.3, 0)], "aim": Vector3.ZERO,
 		"build": func() -> void:
-			var fx := FirecrackerStripFx.new()
+			# Stand-in rockets: red tubes laid side by side across the lane.
+			for i in 9:
+				_part(ModelKit.cyl(0.09, 0.09, 1.1), Color("c8281e"), _at + Vector3(-2.2 + i * 0.55, 0.1, 0), Vector3(90, 0, 0))
+			var fx := RocketStripFx.new()
 			_stage.add_child(fx)
-			fx.build(_at + Vector3(-2.5, 0.0, 0), _at + Vector3(2.5, 0.0, 0), 1.3)
+			fx.setup(_at + Vector3(-2.5, 0.0, 0), _at + Vector3(2.5, 0.0, 0), 1.3)
 			_fx = fx
 			_props["ball"] = _ball(_at + Vector3(-5.0, Rules.GONG_BALL_RADIUS, 0), Color("4a8fd8")),
 		"run": func(t: float) -> void:
-			var fx := _fx as FirecrackerStripFx
+			var fx := _fx as RocketStripFx
 			var ball := _props["ball"] as Node3D
 			var x := -5.0 + t * 5.0 if t < 0.5 else -2.5 + (t - 0.5) * 10.0
 			ball.position = _at + Vector3(x, Rules.GONG_BALL_RADIUS, 0)
 			fx.set_armed(1.0 if t < 0.5 else clampf((t - 2.0) / 0.1, 0.0, 1.0))
 			if _hit(t, 0.5):
-				fx.boost(_at + Vector3(-2.5, 0.0, 0), Vector3.RIGHT)
+				fx.launch(_at + Vector3(-2.5, 0.0, 0), Vector3.RIGHT)
 				fx.speed_trail(ball, 0.6),
+	}
+	_cases["kicker"] = {
+		"title": "Kicker", "end": 1.2, "loop": 1.8, "peaks": [[0.58, "launch puff"]],
+		"cam": [Vector3(-1.0, 3.6, 5.6), Vector3(0.5, 0.6, 0)], "aim": Vector3(0.5, 0.6, 0),
+		"build": func() -> void:
+			_part(ModelKit.box(Vector3(2.4, 0.6, 2.2)), Color("b98b55"), _at + Vector3(-0.6, 0.15, 0), Vector3(0, 0, 14))
+			var fx := KickerFx.new()
+			_stage.add_child(fx)
+			_fx = fx
+			_props["ball"] = _ball(_at + Vector3(-4.0, Rules.GONG_BALL_RADIUS, 0)),
+		"run": func(t: float) -> void:
+			var ball := _props["ball"] as Node3D
+			var lip := _at + Vector3(0.6, 0.45, 0)
+			if t < 0.5:
+				ball.position = _at + Vector3(-4.0 + t * 9.2, Rules.GONG_BALL_RADIUS + maxf(0.0, (t - 0.25) * 2.0), 0)
+			else:
+				var u := t - 0.5
+				ball.position = lip + Vector3(u * 9.0, Rules.GONG_BALL_RADIUS + u * 6.0 - 4.9 * u * u, 0)
+			if _hit(t, 0.5):
+				(_fx as KickerFx).launch(lip, Vector3(1, 0.6, 0), ball),
+	}
+	_cases["gong_wall"] = {
+		"title": "Gong wall", "end": 1.2, "loop": 1.6, "peaks": [[0.42, "a ball rings a gong"]],
+		"cam": [Vector3(0, 3.0, 5.0), Vector3(0, 1.0, -1.5)], "aim": Vector3(0, 1.0, -1.5),
+		"build": func() -> void:
+			var gongs: Array[Node3D] = []
+			for i in 3:
+				var g := _pivot(_at + Vector3(-5.0 + i * 5.0, 1.1, -1.8))
+				_part(ModelKit.cyl(0.85, 0.85, 0.08), Color("d89a3a"), Vector3.ZERO, Vector3(90, 0, 0), g)
+				_part(ModelKit.box(Vector3(0.12, 2.2, 0.12)), Color("5a3a22"), _at + Vector3(-5.9 + i * 5.0, 1.1, -1.9))
+				_part(ModelKit.box(Vector3(0.12, 2.2, 0.12)), Color("5a3a22"), _at + Vector3(-4.1 + i * 5.0, 1.1, -1.9))
+				gongs.append(g)
+			_props["gong"] = gongs[1]
+			var fx := GongWallFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at, 12.0)
+			_fx = fx
+			_props["ball"] = _ball(_at + Vector3(-3.0, Rules.GONG_BALL_RADIUS, 3.0)),
+		"run": func(t: float) -> void:
+			var ball := _props["ball"] as Node3D
+			var hit := _at + Vector3(0, Rules.GONG_BALL_RADIUS, -1.1)
+			var from := _at + Vector3(-3.0, Rules.GONG_BALL_RADIUS, 3.0)
+			ball.position = from.lerp(hit, t / 0.4) if t < 0.4 else hit + Vector3(2.2, 0, 3.0) * (t - 0.4) * 2.0
+			if _hit(t, 0.4):
+				(_fx as GongWallFx).hit(_at + Vector3(0, 1.1, -1.75), Vector3.BACK, _props["gong"] as Node3D, 0.5),
+	}
+	_cases["gong_gate"] = {
+		"title": "Gong gate", "end": 4.4, "loop": 5.0,
+		"peaks": [[0.12, "strike"], [1.2, "open, 3 s left"], [3.75, "last half second: shudder"], [4.08, "slams shut"]],
+		"cam": [Vector3(0, 4.5, 8.0), Vector3(0, 1.2, 0)], "aim": Vector3(0, 1.4, 0),
+		"build": func() -> void:
+			_part(ModelKit.cyl(0.9, 0.9, 0.1), Color("d89a3a"), _at + Vector3(-3.2, 1.6, -0.5), Vector3(90, 0, 0))
+			for x: float in [-1.6, 1.6]:
+				_part(ModelKit.box(Vector3(0.3, 3.2, 0.3)), Color("8e1712"), _at + Vector3(x, 1.6, 0))
+			var port := _part(ModelKit.box(Vector3(3.0, 2.8, 0.12)), Color("3b3532"), _at + Vector3(0, 1.4, 0))
+			_props["port"] = port
+			var fx := GongGateFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at + Vector3(-3.2, 1.6, -0.44), Vector3.BACK, _at + Vector3(-1.5, 0, 0), _at + Vector3(1.5, 0, 0), 3.2)
+			_fx = fx,
+		"run": func(t: float) -> void:
+			var fx := _fx as GongGateFx
+			if _hit(t, 0.08):
+				fx.strike(_at + Vector3(-3.2, 1.6, -0.44))
+			var left := clampf(4.08 - t, 0.0, 4.0) if t > 0.08 else 0.0
+			fx.open(left, 4.0)
+			var port := _props["port"] as Node3D
+			var up := 2.6 if left > 0.0 else 0.0
+			if t > 0.08 and t < 0.5:
+				up = 2.6 * (t - 0.08) / 0.42
+			port.position = _at + Vector3(0, 1.4 + up, 0) + (Vector3(sin(t * 70.0) * 0.04, 0, 0) if left > 0.0 and left < 0.5 else Vector3.ZERO),
+	}
+	_cases["teleport_lantern"] = {
+		"title": "Teleport lanterns", "end": 1.4, "loop": 2.0,
+		"peaks": [[0.42, "in: swirl"], [0.82, "out of the twin"]],
+		"strip": [0.28, 0.34, 0.42, 0.72, 0.78, 0.9],
+		"cam": [Vector3(0, 4.6, 7.0), Vector3(0, 0.8, 0)], "aim": Vector3(0, 0.8, 0),
+		"build": func() -> void:
+			for x: float in [-2.6, 2.6]:
+				_part(ModelKit.cyl(0.8, 0.8, 1.8), Color("f4e6c0"), _at + Vector3(x, 0.9, -0.4))
+				_part(ModelKit.cyl(0.85, 0.85, 0.15), Color("8e1712"), _at + Vector3(x, 1.85, -0.4))
+			var fx := TeleportLanternFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at + Vector3(-2.6, 0.65, 0.4), Vector3.BACK, _at + Vector3(2.6, 0.65, 0.4), Vector3.BACK,
+				TeleportLanternFx.GOLD_PAIR)
+			_fx = fx
+			_props["ball"] = _ball(_at + Vector3(-2.6, Rules.GONG_BALL_RADIUS, 3.5), Color("4a8fd8")),
+		"run": func(t: float) -> void:
+			var fx := _fx as TeleportLanternFx
+			var ball := _props["ball"] as Node3D
+			if t < 0.3:
+				ball.position = _at + Vector3(-2.6, Rules.GONG_BALL_RADIUS, 3.5 - t * 10.0)
+			ball.visible = t < 0.3 or t > 0.7
+			if t > 0.7:
+				ball.position = _at + Vector3(2.6, Rules.GONG_BALL_RADIUS, 0.4 + (t - 0.7) * 6.0)
+			if _hit(t, 0.3):
+				fx.swirl_in(0)
+			if _hit(t, 0.7):
+				fx.swirl_out(1),
+	}
+	_cases["lacquer"] = {
+		"title": "Lacquer", "end": 1.6, "loop": 3.0, "peaks": [[0.7, "shine"], [1.3, "a skid"]],
+		"cam": [Vector3(0, 5.0, 6.5), Vector3(0, 0, 0)], "aim": Vector3.ZERO,
+		"build": func() -> void:
+			_part(ModelKit.box(Vector3(5.0, 0.04, 7.0)), Color("a8261e"), _at + Vector3(0, 0.0, 0))
+			var fx := LacquerFx.new()
+			_stage.add_child(fx)
+			var e := GolfFuFx.straight(_at + Vector3(0, 0, 3.5), _at + Vector3(0, 0, -3.5), 5.0, 6)
+			fx.build(e[0], e[1])
+			_fx = fx
+			_props["ball"] = _ball(_at + Vector3(-1.5, Rules.GONG_BALL_RADIUS, 2.0)),
+		"run": func(t: float) -> void:
+			var ball := _props["ball"] as Node3D
+			ball.position = _at + Vector3(-1.5 + t * 1.5, Rules.GONG_BALL_RADIUS, 2.0 - t * 2.0)
+			if _hit(t, 1.2):
+				(_fx as LacquerFx).skid(_at + Vector3(0.3, 0.02, -0.4), Vector3(1.5, 0, -2.0)),
+	}
+	_cases["sticky_rice"] = {
+		"title": "Sticky rice", "end": 1.0, "loop": 1.6, "peaks": [[0.48, "a ball sinks in: squish"]],
+		"strip": [0.38, 0.44, 0.5, 0.6, 0.8],
+		"cam": [Vector3(0, 3.6, 4.6), Vector3(0, 0.2, 0)], "aim": Vector3(0, 0.2, 0),
+		"build": func() -> void:
+			_part(ModelKit.box(Vector3(5.0, 0.06, 4.0)), Color("f2eee2"), _at)
+			var fx := StickyRiceFx.new()
+			_stage.add_child(fx)
+			_fx = fx
+			_props["ball"] = _ball(_at + Vector3(-3.5, Rules.GONG_BALL_RADIUS, 0)),
+		"run": func(t: float) -> void:
+			var ball := _props["ball"] as Node3D
+			var x := -3.5 + minf(t, 0.4) * 8.0 + maxf(0.0, minf(t - 0.4, 0.15)) * 2.0
+			ball.position = _at + Vector3(x, Rules.GONG_BALL_RADIUS - (0.12 if t > 0.4 else 0.0), 0)
+			if _hit(t, 0.4):
+				(_fx as StickyRiceFx).squish(_at + Vector3(-0.3, 0.03, 0), 1.0),
+	}
+	_cases["magnet_jade"] = {
+		"title": "Magnet jade", "end": 1.4, "loop": 2.4, "peaks": [[0.9, "pull field, a ball drawn in"], [1.25, "bump"]],
+		"cam": [Vector3(0, 6.5, 8.0), Vector3(0, 0, 0)], "aim": Vector3.ZERO,
+		"build": func() -> void:
+			_part(ModelKit.sphere(0.35), Color("4f9a7a"), _at + Vector3(0, 0.4, 0))
+			var fx := MagnetJadeFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at + Vector3(0, 0.4, 0), _at.y, 4.5)
+			_fx = fx
+			_props["ball"] = _ball(_at + Vector3(-4.5, Rules.GONG_BALL_RADIUS, 2.5)),
+		"run": func(t: float) -> void:
+			var fx := _fx as MagnetJadeFx
+			var ball := _props["ball"] as Node3D
+			var u := clampf(t / 1.2, 0.0, 1.0)
+			var p := _at + Vector3(lerpf(-4.5, -0.9, u), Rules.GONG_BALL_RADIUS, lerpf(2.5, 0.6, u * u))
+			ball.position = p
+			if Vector2(p.x - _at.x, p.z - _at.z).length() < 4.5:
+				fx.pull(1, p)
+			if _hit(t, 1.2):
+				fx.bump(p + Vector3(0.4, 0, -0.3)),
+	}
+	_cases["moving_cup"] = {
+		"title": "Moving cup", "end": 2.0, "loop": 6.0, "peaks": [[0.6, "track glow, the cup sliding"], [1.55, "turn-around"]],
+		"cam": [Vector3(0, 5.0, 6.5), Vector3(0, 0, 0)], "aim": Vector3.ZERO,
+		"build": func() -> void:
+			var cup := _part(ModelKit.cyl(0.75, 0.75, 0.04), Color("1a0d0e"), _at)
+			_part(ModelKit.cyl(0.03, 0.03, 2.2), Color("f4efe2"), Vector3(0, 1.1, 0), Vector3.ZERO, cup)
+			_part(ModelKit.box(Vector3(0.7, 0.45, 0.02)), Color("e0352a"), Vector3(0.36, 1.95, 0), Vector3.ZERO, cup)
+			_props["cup"] = cup
+			var fx := MovingCupFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at + Vector3(-3, 0, 0), _at + Vector3(3, 0, 0), 1.0)
+			_fx = fx,
+		"run": func(t: float) -> void:
+			# across = 3 m sin(2 pi t / 6 s), started near the right turn-around.
+			var tt := t + 0.9
+			var across := 3.0 * sin(TAU * tt / 6.0)
+			(_props["cup"] as Node3D).position = _at + Vector3(across, 0.02, 0)
+			(_fx as MovingCupFx).cup((across + 3.0) / 6.0),
+	}
+	_cases["abacus"] = {
+		"title": "Giant abacus", "end": 1.2, "loop": 1.6, "peaks": [[0.45, "a strike shoves a bead"], [0.82, "beads clack"]],
+		"cam": [Vector3(0, 4.0, 6.0), Vector3(0, 0.9, 0)], "aim": Vector3(0, 0.9, 0),
+		"build": func() -> void:
+			_part(ModelKit.cyl(0.08, 0.08, 9.0), Color("5a3a22"), _at + Vector3(0, 1.0, 0), Vector3(0, 0, 90))
+			var beads: Array[Node3D] = []
+			for x: float in [-2.9, -0.9, 1.1, 3.1]:
+				beads.append(_part(ModelKit.sphere(1.0), Color("b98b55"), _at + Vector3(x, 1.0, 0)))
+			_props["beads"] = beads
+			var fx := AbacusFx.new()
+			_stage.add_child(fx)
+			_fx = fx
+			_fighter(_at + Vector3(-1.9, 0, 1.4), Color("e08a3a")),
+		"run": func(t: float) -> void:
+			var fx := _fx as AbacusFx
+			var beads: Array = _props["beads"]
+			var b := beads[1] as Node3D
+			if t > 0.4:
+				b.position.x = minf(_at.x - 0.9 + (t - 0.4) * 6.0, _at.x + 0.1 + 0.0)
+			if _hit(t, 0.4):
+				fx.shove(_at + Vector3(-1.75, 1.0, 0.5), Vector3.RIGHT, 0.8)
+			if _hit(t, 0.75):
+				fx.clack(_at + Vector3(0.1 + 1.0, 1.0, 0), Vector3.RIGHT),
+	}
+	_cases["temple_bell"] = {
+		"title": "Temple bell", "end": 1.2, "loop": 2.2,
+		"peaks": [[0.18, "boom"], [0.45, "the ring rolls out, balls jolt"]],
+		"strip": [0.08, 0.18, 0.3, 0.45, 0.6, 0.85],
+		"cam": [Vector3(0, 12.0, 14.0), Vector3(0, 0, 0)], "aim": Vector3.ZERO,
+		"build": func() -> void:
+			var bell := _pivot(_at + Vector3(0, 3.4, 0))
+			_part(ModelKit.cyl(0.6, 1.1, 2.0), Color("5e7a5a"), Vector3(0, -1.0, 0), Vector3.ZERO, bell)
+			_props["bell"] = bell
+			var balls: Array[Node3D] = []
+			for p: Vector3 in [Vector3(4, 0, 3), Vector3(-6, 0, 1), Vector3(2.5, 0, -6)]:
+				balls.append(_ball(_at + p + Vector3.UP * Rules.GONG_BALL_RADIUS, Color("e8d23a")))
+			_props["balls"] = balls
+			var fx := TempleBellFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at + Vector3(0, 1.4, 0), _at.y, 10.0)
+			_fx = fx,
+		"run": func(t: float) -> void:
+			var fx := _fx as TempleBellFx
+			(_props["bell"] as Node3D).rotation.z = 0.25 * sin(t * 7.0) * exp(-t * 1.5) if t > 0.05 else 0.0
+			if _hit(t, 0.05):
+				fx.boom()
+				for b: Node3D in _props["balls"]:
+					fx.jolt(b.position)
+			for b: Node3D in _props["balls"]:
+				var d := Vector2(b.position.x - _at.x, b.position.z - _at.z).length()
+				var u := t - 0.05 - d / TempleBellFx.SPEED
+				b.position.y = _at.y + Rules.GONG_BALL_RADIUS + (maxf(0.0, 4.0 * u - 4.9 * u * u * 2.0) if u > 0.0 else 0.0),
+	}
+	_cases["carry_zone"] = {
+		"title": "Carry zone", "end": 1.0, "loop": 2.0, "peaks": [[0.6, "marker, a carried ball"]],
+		"cam": [Vector3(0, 6.0, 7.5), Vector3(0, 0, -0.5)], "aim": Vector3(0, 0, -0.5),
+		"build": func() -> void:
+			var fx := CarryZoneFx.new()
+			_stage.add_child(fx)
+			var e := GolfFuFx.straight(_at + Vector3(0, 0, 4.0), _at + Vector3(0, 0, -5.0), 5.0, 6)
+			fx.build(e[0], e[1])
+			_fx = fx
+			_props["f"] = _fighter(_at + Vector3(0.4, 0, 0.5), Color("e08a3a"))
+			_props["ball"] = _ball(_at + Vector3(0.4, 1.2, 0.95)),
+		"run": func(t: float) -> void:
+			(_fx as CarryZoneFx).carry(1, (_props["ball"] as Node3D).position),
+	}
+	_cases["turning_courtyard"] = {
+		"title": "Turning courtyard", "end": 1.6, "loop": 4.0,
+		"peaks": [[0.3, "a door nears the gate"], [1.4, "gold door lined up"]],
+		"cam": [Vector3(0, 13.0, 13.0), Vector3(0, 0, 0)], "aim": Vector3.ZERO,
+		"build": func() -> void:
+			var ring_node := _pivot(_at)
+			for i in 20:
+				var a := TAU * (i + 0.5) / 20.0
+				# Doors at 0 and PI + 0.9 (2 segments each are left out).
+				if absf(angle_difference(a, 0.0)) < 0.2 or absf(angle_difference(a, PI + 0.9)) < 0.2:
+					continue
+				_part(ModelKit.box(Vector3(0.4, 1.6, 2.4)), Color("9a948a"), Vector3(cos(a) * 6.0, 0.8, -sin(a) * 6.0),
+					Vector3(0, rad_to_deg(a), 0), ring_node)
+			_props["ring"] = ring_node
+			var fx := TurningCourtyardFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at, 6.0, [PI * 0.5, -PI * 0.5] as Array[float], [0.0, PI + 0.9] as Array[float], [true, false] as Array[bool])
+			_fx = fx,
+		"run": func(t: float) -> void:
+			# One turn per 20 s; the gold door reaches the far gate (PI/2) at about 1.4 s.
+			var angle := PI * 0.5 - (1.4 - t) * TAU / 20.0
+			(_props["ring"] as Node3D).rotation.y = angle
+			(_fx as TurningCourtyardFx).turn(angle),
+	}
+	_cases["tide"] = {
+		"title": "Tide shallows", "end": 3.0, "loop": 4.0,
+		"peaks": [[0.8, "water creeps in"], [2.6, "flooded, lanterns afloat"]],
+		"cam": [Vector3(0, 7.0, 8.5), Vector3(0, 0, 0)], "aim": Vector3.ZERO,
+		"build": func() -> void:
+			var fx := TideFx.new()
+			_stage.add_child(fx)
+			var e := GolfFuFx.straight(_at + Vector3(-6.0, 0, 0), _at + Vector3(6.0, 0, 0), 7.0, 8)
+			fx.build(e[0], e[1], 0.35)
+			_fx = fx
+			var ls: Array[Node3D] = []
+			for i in 3:
+				var l := _pivot(_at)
+				_part(ModelKit.sphere(0.36), Color("ffb44d"), Vector3.UP * 0.35, Vector3.ZERO, l)
+				_part(ModelKit.cyl(0.42, 0.42, 0.08), Color("8e1712"), Vector3.ZERO, Vector3.ZERO, l)
+				ls.append(l)
+			_props["lanterns"] = ls,
+		"run": func(t: float) -> void:
+			var fx := _fx as TideFx
+			var level := clampf(t / 2.2, 0.0, 1.0)
+			fx.tide(level)
+			var pts := PackedVector3Array()
+			var ls: Array = _props["lanterns"]
+			for i in ls.size():
+				var p := _at + Vector3(-3.5 + i * 3.2 + t * 0.6, lerpf(-0.04, 0.35, level) + 0.05 + 0.04 * sin(t * 3.0 + i), -1.6 + i * 1.4)
+				(ls[i] as Node3D).position = p
+				(ls[i] as Node3D).visible = level > 0.7
+				if level > 0.7:
+					pts.append(p)
+			fx.lanterns(pts),
+	}
+	_cases["dragon_boat"] = {
+		"title": "Dragon boat", "end": 2.0, "loop": 3.0, "peaks": [[1.8, "wake"]],
+		"cam": [Vector3(0, 6.0, 7.5), Vector3(0, 0, 0)], "aim": Vector3.ZERO,
+		"build": func() -> void:
+			var e := GolfFuFx.straight(_at + Vector3(-10.0, 0, 0), _at + Vector3(10.0, 0, 0), 9.0, 8)
+			var water := TideFx.new()
+			_stage.add_child(water)
+			water.build(e[0], e[1], 0.3)
+			water.tide(1.0)
+			var boat := _pivot(_at)
+			_part(ModelKit.box(Vector3(4.8, 0.4, 1.6)), Color("a8261e"), Vector3(-2.4, 0.2, 0), Vector3.ZERO, boat)
+			_part(ModelKit.box(Vector3(0.6, 0.8, 0.5)), Color("e3ab3c"), Vector3(0.1, 0.6, 0), Vector3.ZERO, boat)
+			_props["boat"] = boat
+			var fx := DragonBoatFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at, 20.0)
+			_fx = fx,
+		"run": func(t: float) -> void:
+			var bow := _at + Vector3(-5.0 + t * 4.0, 0.3, 0)
+			(_props["boat"] as Node3D).position = bow + Vector3(0, -0.1, 0)
+			(_fx as DragonBoatFx).wake(1, bow, Vector3.RIGHT, 4.0),
+	}
+	_cases["pachinko"] = {
+		"title": "Pachinko board", "end": 1.3, "loop": 2.0, "peaks": [[0.7, "peg flashes down a ball's way"]],
+		"cam": [Vector3(0, 7.0, 6.0), Vector3(0, 0, -1.0)], "aim": Vector3(0, 0, -1.0),
+		"build": func() -> void:
+			var pegs: Array[Vector3] = []
+			for r in 5:
+				for c in 5:
+					var p := _at + Vector3(-3.0 + c * 1.5 + (0.75 if r % 2 else 0.0), 0.35, -4.0 + r * 1.6)
+					_part(ModelKit.cyl(0.18, 0.18, 0.7), Color("e3ab3c"), p)
+					pegs.append(p + Vector3.UP * 0.35)
+			_props["pegs"] = pegs
+			var fx := PachinkoFx.new()
+			_stage.add_child(fx)
+			_fx = fx
+			_props["ball"] = _ball(_at + Vector3(-0.5, Rules.GONG_BALL_RADIUS, -4.8)),
+		"run": func(t: float) -> void:
+			var ball := _props["ball"] as Node3D
+			var pegs: Array = _props["pegs"]
+			ball.position = _at + Vector3(-0.5 + sin(t * 9.0) * 0.6, Rules.GONG_BALL_RADIUS, -4.8 + t * 6.0)
+			for k: int in [2, 7, 12, 17, 22]:
+				if _hit(t, 0.12 + (k / 5) * 0.16):
+					(_fx as PachinkoFx).peg(pegs[k] as Vector3, 1.0),
+	}
+	_cases["crumbling_tiles"] = {
+		"title": "Dragon's back tiles", "end": 2.0, "loop": 3.0,
+		"peaks": [[0.5, "cracking"], [0.75, "gone: dust, lava below"], [1.75, "regrowing"]],
+		"cam": [Vector3(0, 5.0, 6.5), Vector3(0, 0, 0)], "aim": Vector3.ZERO,
+		"build": func() -> void:
+			var centres := PackedVector3Array()
+			var nodes: Array[Node3D] = []
+			for i in 5:
+				var c := _at + Vector3(-4.2 + i * 2.1, 0.2, 0)
+				centres.append(c)
+				nodes.append(_part(ModelKit.box(Vector3(2.0, 0.4, 2.6)), Color("5d7568"), c - Vector3.UP * 0.2))
+			_part(ModelKit.box(Vector3(14, 0.1, 8)), Color("1a0d0e"), _at + Vector3(0, -1.9, 0))
+			var fx := CrumblingTilesFx.new()
+			_stage.add_child(fx)
+			fx.setup(centres, Vector3.RIGHT, Vector2(2.0, 2.6), nodes)
+			_fx = fx,
+		"run": func(t: float) -> void:
+			var fx := _fx as CrumblingTilesFx
+			# Tile 1 crumbles 0.1..0.7, then gone; tile 3 regrows 1.3..1.8; tile 2 gone throughout.
+			if t > 0.1:
+				fx.tile(1, CrumblingTilesFx.CRUMBLING if t < 0.7 else CrumblingTilesFx.GONE, clampf((t - 0.1) / 0.6, 0.0, 1.0))
+			fx.tile(2, CrumblingTilesFx.GONE)
+			if t < 1.3:
+				fx.tile(3, CrumblingTilesFx.GONE)
+			elif t < 1.8:
+				fx.tile(3, CrumblingTilesFx.REGROWING, (t - 1.3) / 0.5)
+			else:
+				fx.tile(3, CrumblingTilesFx.WHOLE),
+	}
+	_cases["see_saw"] = {
+		"title": "See-saw bridge", "end": 1.2, "loop": 2.4, "peaks": [[0.72, "an end touches down"]],
+		"cam": [Vector3(0, 4.5, 7.0), Vector3(0, 0.5, 0)], "aim": Vector3(2.5, 0.2, 0),
+		"build": func() -> void:
+			var deck := _pivot(_at + Vector3(0, 1.2, 0))
+			_part(ModelKit.box(Vector3(10.0, 0.18, 2.4)), Color("b98b55"), Vector3.ZERO, Vector3.ZERO, deck)
+			_part(ModelKit.cyl(0.3, 0.6, 1.2), Color("5a3a22"), _at + Vector3(0, 0.6, 0))
+			_props["deck"] = deck
+			var fx := SeeSawFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at + Vector3(-5.0, 0.0, 0), _at + Vector3(5.0, 0.0, 0), _at + Vector3(0, 1.2, 0))
+			_fx = fx,
+		"run": func(t: float) -> void:
+			var tilt := clampf(-0.6 + t * 2.4, -1.0, 1.0)
+			(_props["deck"] as Node3D).rotation.z = -asin(clampf(1.2 * tilt / 5.0, -1.0, 1.0))
+			(_fx as SeeSawFx).tilt(tilt),
+	}
+	_cases["wind_dragon"] = {
+		"title": "Wind dragon", "end": 2.4, "loop": 5.0,
+		"peaks": [[0.7, "inhale: leaves sucked in"], [1.4, "gust"]],
+		"cam": [Vector3(5.0, 9.0, 11.0), Vector3(5.0, 0.5, 0)], "aim": Vector3(5.0, 0.5, 0),
+		"build": func() -> void:
+			_part(ModelKit.sphere(1.2), Color("bfe8d4"), _at + Vector3(-1.2, 2.0, 0))
+			_part(ModelKit.box(Vector3(14.0, 0.14, 2.6)), Color("b98b55"), _at + Vector3(6.0, 0.0, 0))
+			var fx := WindDragonFx.new()
+			_stage.add_child(fx)
+			fx.setup(_at + Vector3(-0.2, 0, 0), Vector3.RIGHT, 14.0, 8.0)
+			_fx = fx
+			_fighter(_at + Vector3(5.0, 0, 0.3), Color("e08a3a")),
+		"run": func(t: float) -> void:
+			# Warn 0.8 s from 0.2, then a 1.2 s gust.
+			var inhale := clampf((t - 0.2) / 0.8, 0.0, 1.0) if t < 1.0 else 0.0
+			var gust := (1.0 if t < 2.0 else clampf((2.2 - t) / 0.2, 0.0, 1.0)) if t >= 1.0 else 0.0
+			(_fx as WindDragonFx).breath(inhale, gust),
+	}
+	_cases["front_runner"] = {
+		"title": "Front-runner", "end": 2.2, "loop": 3.0,
+		"peaks": [[0.2, "lantern pops up"], [1.0, "carried"], [1.62, "blown out"]],
+		"cam": [Vector3(0, 3.6, 6.0), Vector3(0, 1.6, 0)], "aim": Vector3(0, 1.8, 0),
+		"build": func() -> void:
+			var f := _pivot(_at)
+			_part(ModelKit.capsule(0.4, 1.5), Color("e08a3a"), Vector3.UP * 0.75, Vector3.ZERO, f)
+			_props["f"] = f
+			var lantern := _pivot(_at)
+			_part(ModelKit.sphere(0.3), Color("e0352a"), Vector3.ZERO, Vector3.ZERO, lantern).scale = Vector3(1, 1.25, 1)
+			_part(ModelKit.cyl(0.14, 0.14, 0.08), Color("e3ab3c"), Vector3(0, 0.38, 0), Vector3.ZERO, lantern)
+			_part(ModelKit.cyl(0.14, 0.14, 0.08), Color("e3ab3c"), Vector3(0, -0.38, 0), Vector3.ZERO, lantern)
+			lantern.visible = false
+			_props["lantern"] = lantern
+			var fx := FrontRunnerFx.new()
+			_stage.add_child(fx)
+			_fx = fx,
+		"run": func(t: float) -> void:
+			var f := _props["f"] as Node3D
+			f.position = _at + Vector3(-0.6 + t * 0.6, 0.0, 0)
+			(_fx as FrontRunnerFx).runner(f if t > 0.05 and t < 1.6 else null, _props["lantern"] as Node3D),
 	}
