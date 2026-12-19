@@ -174,6 +174,8 @@ var _golf_detour_turn := 1.0
 ## Golf-Fu: seconds this bot has held a shot, or stood still, because a
 ## gimmick family asked it to wait for a gap (GolfFuGimmick.bot_shot and
 ## bot_walk; at most Rules.GOLF_FU_BOT_STRIKER_WAIT each).
+## Golf-Fu: whether the bot held its shot for a gimmick's gap last tick.
+var _golf_held := false
 var _golf_shot_wait := 0.0
 var _golf_walk_wait := 0.0
 ## Against the Giant AI: what it plans for each shot coming at it (shot serial
@@ -1891,9 +1893,10 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	var new_hole := course.arena_id != _golf_aim_hole or course.clock < _golf_clock
 	_golf_clock = course.clock
 	var fresh := new_hole or (resting and ball != _golf_aim_from)
-	# (waiting on a gimmick's gap is not being stuck)
-	_golf_watch(course, ball, resting and at.distance_to(ball) < GOLF_FU_STUCK_NEAR and _golf_shot_wait <= 0.0,
+	# (waiting on a gimmick's gap, as it did last tick, is not being stuck)
+	_golf_watch(course, ball, resting and at.distance_to(ball) < GOLF_FU_STUCK_NEAR and not _golf_held,
 		fresh, new_hole)
+	_golf_held = false
 	if fresh:
 		_golf_aim_from = ball
 		_golf_aim_hole = course.arena_id
@@ -2064,6 +2067,7 @@ func _golf_gimmick_charge(me: Fighter, course: GolfFu, ball: Vector2, aim: Vecto
 func _golf_hold_shot(charge: float) -> float:
 	if _golf_shot_wait < Rules.GOLF_FU_BOT_STRIKER_WAIT:
 		_golf_shot_wait += Rules.DT
+		_golf_held = true
 		return -1.0
 	_golf_shot_wait = 0.0
 	return charge
