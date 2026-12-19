@@ -55,7 +55,7 @@ Page: https://mendik3.itch.io/leaping-tiger, butler target `mendik3/leaping-tige
 2. `git lfs install`, then clone `git@github.com:mendik3/leaping-tiger.git` (set up a GitHub SSH key or `gh auth login` first).
 3. Copy `.env` (the OpenRouter key) over by hand from the old computer, never through GitHub. `.env.example` shows its shape.
 4. `godot --headless --import`, then the two test commands in `CLAUDE.md`.
-5. Python 3 for `tools/audio` and `tools/art`; Blender for the modeler and animator.
+5. Python 3 with numpy (`python3 -m pip install numpy`) for `tools/audio`, and Python 3 for `tools/art`; Blender for the modeler and animator.
 6. Personal Claude Code settings to match, in `~/.claude/settings.json`: `"model": "opus"`, `"worktree": {"baseRef": "fresh"}`, `"autoCompactEnabled": true`. (plus `"advisorModel": "fable"` if available)
 
 ## Your Claude settings (personal, set once on each computer)
