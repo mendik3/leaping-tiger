@@ -62,6 +62,16 @@ sits pushed back on the dome with a short upturned brim, the bag and strap lower
 bone and the head/mantle skin blend moved up with the face. The tentacles got a wider, lighter belly,
 bigger suckers with dark cups (skin, no extra surface) and a tip curling on past the grip (on the last bone).
 Nodes, bones, material names, clips and the measured swing as before.
+
+Round 6 (v6): a modelled tongue, and 7,232 fewer triangles (48,354 -> 41,122) with no change from the
+boss camera. The tongue is its own mesh "tongue" (material "lips", 240 triangles) skinned to the
+body's armature on bones tongue_0 (its root, inside the mouth, a child of "mouth"), tongue_1, tongue_2;
+octopus_import.gd hides it. Its clips TongueOut (24 frames: tucked in at frame 0, flopped out and
+hanging on the last) and TongueLoll (48, a loop from that hang) key only those bones, and no other clip
+keys them (octopus_import.gd strips the tracks the exporter samples across), so they can play on a
+second AnimationPlayer over Stunned. The trim: each sucker is the dome that shows above the skin (the
+flattened spheres buried half of theirs) with its dark cup a sunken fan, and the clubs' dark rim is one
+capless loop (golf_club.build(light=True)) instead of a capped tube per edge.
 """
 import os
 import sys
@@ -188,6 +198,23 @@ def flat(bm, centre, normal, xdir, radii, segs=12, rings=5):
     bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=1.0, matrix=m)
 
 
+def dome(bm, base, normal, xdir, rings, top=None, segs=8):
+    """A low dome on a surface (open underneath): rings [(radius, height over base)] from the
+    rim inward, closed by a fan to a centre `top` high (or left open when top is None)."""
+    m = frame_basis(normal, xdir)
+    n = Vector(normal).normalized()
+    vs = [[bm.verts.new(Vector(base) + m @ Vector((rad*cos(tau*j/segs), rad*sin(tau*j/segs), 0)) + n*h)
+           for j in range(segs)] for rad, h in rings]
+    for a, b in zip(vs, vs[1:]):
+        for j in range(segs):
+            k = (j + 1) % segs
+            bm.faces.new((a[j], a[k], b[k], b[j]))
+    if top is not None:
+        cv = bm.verts.new(Vector(base) + n*top)
+        for j in range(segs):
+            bm.faces.new((vs[-1][j], vs[-1][(j + 1) % segs], cv))
+
+
 def ell(bm, centre, radii, rot=(0, 0, 0), segs=20, rings=12):
     K.ellipsoid(bm, centre, radii, tuple(radians(a) for a in rot), segs=segs, rings=rings)
 
@@ -247,11 +274,17 @@ def sweep(mesh, sections, colour="skin", belly=None, side=(1, 0, 0), sides=14, s
             ang = sucker_ang * (1 if row % 2 else -1)
             d = (inner*cos(ang) + other*sin(ang)).normalized()
             rr = r * sucker_size
-            mesh.add("sucker", lambda tmp, c=c, d=d, t=t, r=r, rr=rr:
-                     flat(tmp, c + d*r*0.98, d, t, (rr, rr, rr*0.32), segs=8, rings=4))
-            if sucker_cup:     # a darker cup in the middle, so each sucker reads as a ring
-                mesh.add(sucker_cup, lambda tmp, c=c, d=d, t=t, r=r, rr=rr:
-                         flat(tmp, c + d*(r*0.98 + rr*0.3), d, t, (rr*0.45, rr*0.45, rr*0.08), segs=8, rings=3))
+            # v6: only the dome that shows above the skin (the old flattened spheres buried half
+            # their triangles in the arm), and the dark cup as a sunken fan in its top.
+            base = c + d*r*0.98
+            if sucker_cup:
+                mesh.add("sucker", lambda tmp, base=base, d=d, t=t, rr=rr:
+                         dome(tmp, base, d, t, ((rr*1.0, -rr*0.06), (rr*0.74, rr*0.22), (rr*0.45, rr*0.32))))
+                mesh.add(sucker_cup, lambda tmp, base=base, d=d, t=t, rr=rr:
+                         dome(tmp, base, d, t, ((rr*0.45, rr*0.32),), top=rr*0.24))
+            else:
+                mesh.add("sucker", lambda tmp, base=base, d=d, t=t, rr=rr:
+                         dome(tmp, base, d, t, ((rr*1.0, -rr*0.06), (rr*0.7, rr*0.24)), top=rr*0.32))
             nxt = run + max(0.13, r * suckers)
             row += 1
     return line
@@ -347,7 +380,7 @@ def attach(ob, arm, bone, matrix_g):
 
 def club_object(name, length=GC.LENGTH):
     parts = defaultdict(bmesh.new)
-    GC.build(parts, length=length)
+    GC.build(parts, length=length, light=True)     # v6: the cheaper rim
     objs = [K.obj_from_bm(f"{name}_{c}", bm, materials[c]) for c, bm in parts.items()]
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -571,7 +604,63 @@ def face(parts, tree, eyes, R):
     sweep(parts["mouth"], [(*(base - mdir*0.25), 0.5), (*(base + mdir*0.14), 0.44), (*(base + mdir*0.42), 0.34)], colour="skin", sides=18, steps=3)
     parts["mouth"].add("lips", lambda bm: flat(bm, tip - mdir*0.05, mdir, (1, 0, 0), (0.37, 0.27, 0.13), 18, 8))
     parts["mouth"].add("mouth", lambda bm: flat(bm, tip + mdir*0.04, mdir, (1, 0, 0), (0.2, 0.1, 0.04), 12, 4))
+    build_tongue(tip, mdir)
     return tip, mdir
+
+
+# --- The tongue (v6) ---------------------------------------------------------------------
+# Its own mesh "tongue" on the body's armature (not joined into OctoBody, so the game can hide it),
+# skinned to three bones in a chain off the mouth: tongue_0 (its root, just inside the lips),
+# tongue_1, tongue_2. Bound straight out along the mouth's axis; only the clips TONGUE_CLIPS key
+# those bones (no other clip touches them), so the game can play them over Stunned.
+TONGUE = {}
+TONGUE_BONES = ("tongue_0", "tongue_1", "tongue_2")
+TONGUE_LEN = 1.2           # in the sculpt (x BODY_SCALE in the game: 1.5 m, like the code tongue)
+
+
+def build_tongue(tip, mdir):
+    t = Vector(mdir).normalized()
+    wa = (Vector((1, 0, 0)) - t*t.x).normalized()     # across the tongue
+    ua = wa.cross(t).normalized()                     # its top (up)
+    root = tip - t*0.3                                # inside the funnel, behind the lips
+    L = TONGUE_LEN
+    # (u along it, half-width, half-thickness): narrow at the root, broad and flat, a round tip.
+    rows = [(0.0, 0.16, 0.08), (0.12, 0.22, 0.085), (0.26, 0.27, 0.085), (0.42, 0.3, 0.08), (0.58, 0.315, 0.075),
+            (0.72, 0.31, 0.07), (0.83, 0.28, 0.066), (0.91, 0.22, 0.06), (0.96, 0.15, 0.05), (0.99, 0.065, 0.034)]
+    sides = 12
+    m = Mesh()
+    bm = m.bm
+    rings = []
+    for u, w, h in rows:
+        c = root + t*(u*L)
+        ring = []
+        for j in range(sides):
+            a = tau*j/sides
+            x, y = w*cos(a), h*sin(a)
+            if y > 0:      # a groove down the middle of the top
+                y -= h*0.55*2.718**(-(cos(a)/0.28)**2) * min(1.0, u/0.1) * min(1.0, (1 - u)/0.2)
+            ring.append(bm.verts.new(c + wa*x + ua*y))
+        rings.append(ring)
+    lips = m.idx("lips")
+    faces = []
+    for a, b in zip(rings, rings[1:]):
+        for j in range(sides):
+            k = (j + 1) % sides
+            faces.append(bm.faces.new((a[j], a[k], b[k], b[j])))
+    for ring, u in ((rings[0], 0.0), (rings[-1], 1.0)):
+        cv = bm.verts.new(root + t*(u*L + (0.012 if u else -0.02)))
+        for j in range(sides):
+            faces.append(bm.faces.new((ring[j], ring[(j + 1) % sides], cv)))
+    for f in faces:
+        f.material_index = lips
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    heads = [root, root + t*(L*0.36), root + t*(L*0.68)]
+    parent = "mouth"
+    for name, h in zip(TONGUE_BONES, heads):
+        BODY[name] = (tuple(h), parent)
+        parent = name
+    m.weights = chain_weights(list(zip(TONGUE_BONES, [tuple(h) for h in heads])), tuple(root + t*L))
+    TONGUE.update(mesh=m, dir=t)
 
 
 def hat(parts, tree):
@@ -725,6 +814,8 @@ def build_body_object():
             return {"head": 1 - u, "mantle": u} if u < 1 else {"mantle": 1.0}
         return {"head": 1.0}
     assign(blob, head_w)
+    tongue = TONGUE["mesh"].obj("tongue")
+    assign(tongue, TONGUE["mesh"].weights)
     objs = [blob]
     for bone, mesh in parts.items():
         ob = mesh.obj(f"octo_{bone}")
@@ -733,7 +824,7 @@ def build_body_object():
         objs.append(ob)
     # Sculpted at 1/BODY_SCALE; grown about the rail top so the arms still sit on it.
     grow = Matrix.Translation(BODY_PIVOT) @ Matrix.Diagonal((BODY_SCALE,) * 3 + (1,)) @ Matrix.Translation(-BODY_PIVOT)
-    for ob in objs:
+    for ob in objs + [tongue]:
         ob.data.transform(K.G2B @ grow @ K.B2G)
     for bone, (head, parent) in list(BODY.items()):
         BODY[bone] = (tuple(grow @ Vector(head)), parent)
@@ -742,6 +833,13 @@ def build_body_object():
     K.bake_ao(objs, rays=16, dist=0.7, floor=0.7, height=6.0, height_k=0.08)
     skin = skin_to(arm, objs)
     skin.name = "OctoBody"
+    # The tongue: its own skinned mesh on the same armature (its soft shading baked alone, so it
+    # leaves no shadow on the face when it is put away).
+    K.bake_ao([tongue], rays=12, dist=0.3, floor=0.8)
+    tongue.parent = arm
+    tongue.matrix_parent_inverse = Matrix()
+    tongue.matrix_basis = Matrix()
+    tongue.modifiers.new("rig", "ARMATURE").object = arm
     # Spare clubs in the bag, heads up.
     spares = []
     for i, (dx, dz, lean) in enumerate(((-0.18, 0.12, 6), (0.2, 0.0, -4), (0.0, -0.2, 0))):
@@ -1486,8 +1584,11 @@ def tentacle_pose(clip, t, k, turn, shift):
     shift[n(0)] = root
 
 
-def key_armature(arm, turn, shift, size, keyed):
+def key_armature(arm, turn, shift, size, keyed, bones=None):
+    """Keys the pose bones (only those named in `bones`, when given; never the tongue's otherwise)."""
     for bone in arm.pose.bones:
+        if (bone.name not in bones) if bones is not None else (bone.name in TONGUE_BONES):
+            continue
         angles = [radians(a) for a in turn.get(bone.name, (0, 0, 0))]
         bone.rotation_quaternion = (K.G2B @ K.euler_g(*angles) @ K.B2G).to_quaternion()
         bone.location = K.to_b(Vector(shift.get(bone.name, (0, 0, 0))))
@@ -1501,8 +1602,8 @@ def key_armature(arm, turn, shift, size, keyed):
 
 
 def animate(body, tentacles):
-    keyed = {"loc": {"root", "brow_l", "brow_r", "monocle"} | {f"t{k}_0" for k in range(4)},
-             "scale": {"mantle", "mouth", "head", "eye_l", "eye_r", "lid_l", "lid_r"}}
+    keyed = {"loc": {"root", "brow_l", "brow_r", "monocle", "tongue_0"} | {f"t{k}_0" for k in range(4)},
+             "scale": {"mantle", "mouth", "head", "eye_l", "eye_r", "lid_l", "lid_r", "tongue_0"}}
     rigs = [body] + tentacles
     for name, duration in CLIPS.items():
         action = bpy.data.actions.new(name)
@@ -1519,9 +1620,46 @@ def animate(body, tentacles):
                 turn, shift = {}, {}
                 tentacle_pose(name, t, k, turn, shift)
                 key_armature(rig, turn, shift, {}, keyed)
+    for name, duration in TONGUE_CLIPS.items():      # the body's alone, keying only the tongue
+        action = bpy.data.actions.new(name)
+        action.use_fake_user = True
+        body.animation_data.action = action
+        for frame in range(duration + 1):
+            scene.frame_set(frame)
+            turn, shift, size = {}, {}, {}
+            tongue_pose(name, frame / duration, turn, shift, size)
+            key_armature(body, turn, shift, size, keyed, bones=TONGUE_BONES)
     for rig in rigs:
         rig.animation_data.action = None
     scene.frame_set(0)
+
+
+# The tongue's clips (v6). TongueOut (24 frames, not a loop): tucked inside the mouth at frame 0
+# (shrunk to 0.12 and pulled 0.45 m back), slides out and flops down over the lower lip, landing
+# at TONGUE_HANG on its last frame: hold it at any time to put it part way out. TongueLoll (48, a
+# loop): the hung tongue lolls and swings side to side, starting and ending on TONGUE_HANG.
+TONGUE_CLIPS = {"TongueOut": 24, "TongueLoll": 48}
+TONGUE_HANG = {"tongue_0": (-20, 6, 8), "tongue_1": (-24, 0, 10), "tongue_2": (-22, 0, 6)}
+
+
+def tongue_pose(clip, t, turn, shift, size):
+    h0, h1, h2 = (TONGUE_HANG[b] for b in TONGUE_BONES)
+    if clip == "TongueOut":
+        out = ease(clamp01(t / 0.45))
+        k = 0.12 + 0.88*out
+        size["tongue_0"] = (k, k, k)
+        shift["tongue_0"] = tuple(TONGUE["dir"] * (-0.45*(1 - out)))
+        d1 = curve(t, [(0, .2), (.45, 1.15), (.7, .93), (1, 1)])
+        d2 = curve(t, [(0, 0), (.5, .8), (.72, 1.2), (.88, .96), (1, 1)])
+        turn["tongue_0"] = tuple(a*d1 for a in h0)
+        turn["tongue_1"] = tuple(a*d2 for a in h1)
+        turn["tongue_2"] = tuple(a*d2 for a in h2)
+    elif clip == "TongueLoll":
+        def w(f, lag):          # periodic over the clip, 0 at both ends
+            return sin(f*tau*t - lag) + sin(lag)
+        turn["tongue_0"] = (h0[0] + 4*w(2, 0), h0[1], h0[2] + 12*w(1, 0))
+        turn["tongue_1"] = (h1[0] + 8*w(2, .9), h1[1], h1[2] + 15*w(1, .8))
+        turn["tongue_2"] = (h2[0] + 10*w(2, 1.6), h2[1], h2[2] + 18*w(1, 1.5))
 
 
 def to_nla(rigs):
@@ -1534,6 +1672,13 @@ def to_nla(rigs):
             track.name = name
             strip = track.strips.new(name, 0, action)
             strip.action_slot = next(s for s in action.slots if s.identifier == "OB" + rig.name)
+        if rig.name == "body":
+            for name in TONGUE_CLIPS:
+                action = bpy.data.actions[name]
+                track = rig.animation_data.nla_tracks.new()
+                track.name = name
+                strip = track.strips.new(name, 0, action)
+                strip.action_slot = next(s for s in action.slots if s.identifier == "OB" + rig.name)
         for b in rig.pose.bones:
             b.rotation_quaternion = (1, 0, 0, 0)
             b.location = (0, 0, 0)

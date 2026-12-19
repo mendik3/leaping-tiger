@@ -28,7 +28,29 @@ def _ring(bm, z0, z1, r0, r1, sides=10):
     K.lathe(bm, z0, z1, lambda t: r0 + (r1 - r0) * t, sides=sides, rings=1)
 
 
-def _blade(bm, dark, length, toe, height):
+def _rim_loop(bm, pts, half):
+    """One closed, capless loop of square section (half-width `half`) through pts (Godot space,
+    in the blade's XZ plane): the rim in 4 sides per point instead of a capped tube per edge."""
+    n = len(pts)
+    y = Vector((0, 1, 0))
+    rings = []
+    for i in range(n):
+        a, b = pts[i - 1], pts[(i + 1) % n]
+        t = (b - a).normalized()
+        u = t.cross(y).normalized()          # in the blade's plane, across the rim
+        t0, t1 = (pts[i] - a).normalized(), (b - pts[i]).normalized()
+        miter = 1.0 / max(0.5, t0.dot(t))    # keep its width through the corners
+        rings.append([bm.verts.new(pts[i] + u*(half*miter*c) + y*(half*s)) for c, s in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
+    faces = []
+    for i in range(n):
+        r0, r1 = rings[i], rings[(i + 1) % n]
+        for j in range(4):
+            k = (j + 1) % 4
+            faces.append(bm.faces.new((r0[j], r0[k], r1[k], r1[j])))
+    bmesh.ops.recalc_face_normals(bm, faces=faces)      # a closed loop: points them all outward
+
+
+def _blade(bm, dark, length, toe, height, light=False):
     """An iron's blade: a rounded slab, thicker at the sole (a cavity back), plus a dark back panel."""
     # Outline in (x toward the toe, h up the blade from the sole).
     outline = []
@@ -53,9 +75,13 @@ def _blade(bm, dark, length, toe, height):
     bm.faces.new(list(reversed(ups)))
     bm.faces.new(downs)
     # A dark rim round the blade's edge, so the bright head reads on the pale deck and on the sea.
-    for i in range(n):
-        (x0, h0), (x1, h1) = outline[i], outline[(i + 1) % n]
-        K.tube(dark, (x0, 0.02, -length + h0), (x1, 0.02, -length + h1), 0.085, 0.085, sides=6)
+    # light (the octopus, v6): one capless square loop, 4 sides a point (224 triangles, not 560).
+    if light:
+        _rim_loop(dark, [Vector((x, 0.02, -length + h)) for x, h in outline], 0.085)
+    else:
+        for i in range(n):
+            (x0, h0), (x1, h1) = outline[i], outline[(i + 1) % n]
+            K.tube(dark, (x0, 0.02, -length + h0), (x1, 0.02, -length + h1), 0.085, 0.085, sides=6)
     # The dark back panel (cavity) and the face's score lines.
     cx = toe * 0.46
     K.disc(dark, (cx, 0.13, -length + height * 0.42), (0, 1, 0), (toe * 0.34, height * 0.26, 0.03), segs=12, rings=4)
@@ -64,8 +90,9 @@ def _blade(bm, dark, length, toe, height):
         K.tube(dark, (0.08, -0.06, -length + h), (toe * 0.76, -0.06, -length + h), 0.02, 0.02, sides=4)
 
 
-def build(meshes, key=lambda colour: colour, length=LENGTH, blade=BLADE):
-    """Adds a club to meshes[key(colour)] (bmeshes) in the club frame."""
+def build(meshes, key=lambda colour: colour, length=LENGTH, blade=BLADE, light=False):
+    """Adds a club to meshes[key(colour)] (bmeshes) in the club frame. light: the cheaper rim
+    (octopus.py, v6); the other users keep the old one until they are rebuilt on purpose."""
     toe, height = blade
     grip = meshes[key("grip")]
     K.lathe(grip, 0.0, -0.82, lambda t: 0.15 - 0.03 * t, sides=12, rings=3)
@@ -80,7 +107,7 @@ def build(meshes, key=lambda colour: colour, length=LENGTH, blade=BLADE):
     hosel_top = -length + height * 0.62
     K.lathe(meshes[key("ferrule")], hosel_top + 0.1, hosel_top - 0.02, lambda t: 0.12, sides=12, rings=1)
     K.lathe(meshes[key("iron")], hosel_top - 0.02, -length + 0.05, lambda t: 0.1 + 0.05 * t, sides=12, rings=2)
-    _blade(meshes[key("iron")], meshes[key("iron_dark")], length, toe, height)
+    _blade(meshes[key("iron")], meshes[key("iron_dark")], length, toe, height, light)
 
 
 def head_point(length=LENGTH, blade=BLADE):

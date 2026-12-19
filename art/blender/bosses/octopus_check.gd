@@ -35,6 +35,36 @@ func _run() -> void:
 				_fail("no clip " + c)
 			else:
 				print("clip %-14s %.2f s, %d tracks" % [c, anim.get_animation(c).length, anim.get_animation(c).get_track_count()])
+	# The tongue (v6): its own hidden mesh on the body's skeleton, three bones off the mouth, and
+	# its clips keying only those bones (no other clip touches them).
+	var tongue := root.find_child("tongue", true, false) as MeshInstance3D
+	if tongue == null:
+		_fail("no tongue mesh")
+	else:
+		if tongue.visible:
+			_fail("the tongue is not hidden")
+		var tsk := tongue.get_parent() as Skeleton3D
+		for b: String in ["tongue_0", "tongue_1", "tongue_2"]:
+			if tsk == null or tsk.find_bone(b) < 0:
+				_fail("no tongue bone " + b)
+		if tsk != null and tsk.find_bone("tongue_0") >= 0:
+			print("tongue: %d triangles, tongue_0's parent %s" % [(tongue.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3,
+				tsk.get_bone_name(tsk.get_bone_parent(tsk.find_bone("tongue_0")))])
+	if anim != null:
+		for c: String in ["TongueOut", "TongueLoll"]:
+			if not anim.has_animation(c):
+				_fail("no clip " + c)
+				continue
+			var a := anim.get_animation(c)
+			for i in a.get_track_count():
+				if not String(a.track_get_path(i)).contains(":tongue_"):
+					_fail("clip %s keys %s" % [c, a.track_get_path(i)])
+			print("clip %-14s %.2f s, %d tracks" % [c, a.length, a.get_track_count()])
+		for c: String in CLIPS:
+			var a := anim.get_animation(c)
+			for i in a.get_track_count():
+				if String(a.track_get_path(i)).contains(":tongue_"):
+					_fail("clip %s keys the tongue" % c)
 	var body := root.find_child("body", true, false) as Node3D
 	if body == null:
 		_fail("no body node")
