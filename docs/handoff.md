@@ -4,6 +4,9 @@ Status as of 2026-12-19. Run `git fetch` first; anything here may have moved on 
 
 ## Paused work
 
+### Bot difficulty (started 2026-12-19)
+Spec: `docs/bot-difficulty.md`. Step 1 is in main: the measuring harness (`tools/balance_sim.py --brains A,B`, behaviour tables) plus today's bot frozen as the yardstick (`tools/bench/bot_brain_frozen.gd`) and its baseline (`tools/bench/bots_baseline_2026-12-19.json`); "Measuring a bot" in the spec has the commands and numbers. Next: the Easy/Normal/Hard levels in `bot_brain.gd`. Found on the way: in a 1v1 seat 1 wins 53%, in an FFA only 21% (fair 25%), a fairness question for the balance pass.
+
 ### Giant Octopus and Pearl Dragon (in main)
 Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
 - Pearl Dragon look pass: **in main 2026-12-19** (merge 21679e7). Includes the target Pearl hole gameplay rule (wrong hole spits the Pearl out, she dives at it). Review notes: `build/reviews/`.
