@@ -1,0 +1,127 @@
+extends RefCounted
+## Lantern Banks (docs/golf-fu-course.md, hole 2): its shape, its trap
+## lanterns as placed, the bot gate, four bots and a rollback check.
+
+var t: RuleTests
+
+const HOLE := "lantern_banks"
+const STROKES := 10  ## the bot gate's strokes (length / 5.5 + 2.0 s each, x1.5, x2)
+
+
+func test_shape() -> void:
+	GolfFuHoleChecks.shape(t, HOLE, 178.4)
+	var spec := GolfFuPath.course(HOLE)
+	var bridge := _bridge(spec)
+	t.check(not bridge.is_empty() and (bridge["a"] as Vector2).distance_to(bridge["b"]) > 19.0,
+		"the gong gate bridge spans the hairpin's koi water (%.1f m)" % (bridge["a"] as Vector2).distance_to(bridge["b"]))
+	var wires: Array = spec["trap_wires"]
+	var exit_s := GolfFuPath.path_coords(spec, wires[1][4]).x
+	t.check(wires.size() == 2 and exit_s < 60.0, "two trap lanterns, the violet one's exit behind the gate (s %.1f)" % exit_s)
+	t.done()
+
+
+func _bridge(spec: Dictionary) -> Dictionary:
+	for piece: Dictionary in spec["floors"]:
+		if String(piece["family"]) == "gong_gates":
+			return piece
+	return {}
+
+
+## A ball at (s0, a0), struck along the path at `speed` `at` s into the
+## fight: whether a trap lantern caught it within `secs`.
+func _caught(s0: float, a0: float, speed: float, at: float, secs := 6.0) -> bool:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	GolfFuTestKit.put(s.fighters[1], GolfFuPath.path_point(spec, 1.0, 5.5))
+	var b := course.ball_for(1)
+	var p := GolfFuPath.path_point(spec, s0, a0)
+	b.pos = Vector3(p.x, 0, p.y)
+	b.vel = Vector3.ZERO
+	while s.fight_time < at - 0.001:
+		s.step({1: InputFrame.new()})
+	var way: Vector2 = GolfFuPath.path_at(spec, s0)[1]
+	b.pos = Vector3(p.x, 0, p.y)
+	b.vel = Vector3(way.x, 0, way.y) * speed
+	course.strokes[1] = 1
+	for i in ceili(secs / Rules.DT):
+		s.step({1: InputFrame.new()})
+		for ev: Dictionary in s.events:
+			if String(ev["t"]) == "golf_fu_traps_catch":
+				return true
+	return false
+
+
+## The gold lantern's phase is set so the opening full putt down the middle
+## (let go 1.0-1.4 s in, a light's to a heavy's full Swing) is never caught.
+func test_a_full_tee_putt_down_the_middle_passes_gold() -> void:
+	var all_clear := true
+	for at: float in [1.0, 1.2, 1.4]:
+		for speed: float in [13.3, 14.0, 14.7]:
+			all_clear = all_clear and not _caught(4.0, 0.0, speed, at, 3.0)
+	t.check(all_clear, "a full tee putt down the middle, let go 1.0-1.4 s in, is never caught by gold")
+	t.check(_caught(31.0, 1.3, 0.0, 0.0, 5.0), "a ball left on gold's wire is caught as the lantern sweeps over it")
+	t.done()
+
+
+## The violet lantern swings across the gate bridge every 3 s: a ball rolled
+## across the bridge is caught at some moments, not at others.
+func test_violet_catches_some_balls_crossing_the_bridge() -> void:
+	var spec := GolfFuPath.course(HOLE)
+	var bridge := _bridge(spec)
+	var a: Vector2 = bridge["a"]
+	var b: Vector2 = bridge["b"]
+	var start := a.lerp(b, 0.3)
+	var caught := 0
+	for k in 6:
+		var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+		var course := s.hazard as GolfFu
+		GolfFuTestKit.put(s.fighters[1], GolfFuPath.path_point(spec, 1.0, 5.5))
+		var ball := course.ball_for(1)
+		ball.pos = Vector3(start.x, 0, start.y)
+		ball.vel = Vector3.ZERO
+		while s.fight_time < k * 0.5 - 0.001:
+			s.step({1: InputFrame.new()})
+		var way := a.direction_to(b) * 6.0
+		ball.pos = Vector3(start.x, 0, start.y)
+		ball.vel = Vector3(way.x, 0, way.y)
+		course.strokes[1] = 1
+		for i in ceili(2.0 / Rules.DT):
+			s.step({1: InputFrame.new()})
+			for ev: Dictionary in s.events:
+				caught += 1 if String(ev["t"]) == "golf_fu_traps_catch" and int(ev["k"]) == 1 else 0
+	t.check(caught >= 1 and caught <= 5, "the violet lantern catches some balls crossing the bridge, not all (%d of 6)" % caught)
+	t.done()
+
+
+func test_bot_gate() -> void:
+	GolfFuHoleChecks.gate(t, HOLE, STROKES)
+	t.done()
+
+
+func test_bots_from_the_hairpin_and_the_green() -> void:
+	var limit := GolfFuHoleChecks.budget(HOLE, STROKES)
+	GolfFuHoleChecks.from_spot(t, HOLE, "elephant", 66.0, -2.8, limit)  # the stream's mouth by the pond
+	GolfFuHoleChecks.from_spot(t, HOLE, "mouse", 110.0, 2.0, limit)  # the return Leg, by the bridge's end
+	GolfFuHoleChecks.from_spot(t, HOLE, "duck", 170.0, -3.0, limit, 7)  # by the pond behind the cup
+	t.done()
+
+
+func test_four_bots_finish() -> void:
+	GolfFuHoleChecks.four_bots(t, HOLE, 240.0)
+	t.done()
+
+
+## Rollback: a ball is left on gold's wire early on (a throw-back), so the
+## catch and drop replay exactly.
+func test_rollback_with_a_throw_back() -> void:
+	var spot := GolfFuPath.path_point(GolfFuPath.course(HOLE), 31.0, 1.3)
+	var counts := GolfFuTestKit.rollback(t, HOLE, 1500, func(m: MatchSim, tick: int) -> void:
+		if tick == 400:
+			var b := (m.sim.hazard as GolfFu).ball_for(m.ids()[0])
+			b.pos = Vector3(spot.x, 0, spot.y)
+			b.vel = Vector3.ZERO)
+	var ev: Dictionary = counts["events"]
+	t.check(int(ev.get("golf_fu_traps_catch", 0)) >= 1 and int(ev.get("golf_fu_traps_drop", 0)) >= 1,
+		"the rollback run saw a trap-lantern throw-back (%d catches)" % int(ev.get("golf_fu_traps_catch", 0)))
+	t.done()

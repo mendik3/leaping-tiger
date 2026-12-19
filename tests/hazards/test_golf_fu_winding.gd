@@ -41,8 +41,9 @@ func test_the_new_holes_wind_and_the_old_ones_do_not() -> void:
 func test_every_course_floor_is_one_smooth_heightfield() -> void:
 	var step := 0.2
 	for id: String in Rules.GOLF_FU_COURSES:
-		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
 		var course := Hazard.make(id) as GolfFu
+		# The resolved hole: its Bridges and courtyard discs are floor too.
+		var spec: Dictionary = course.layout()
 		var winding := GolfFu.winds(spec)
 		var lo := -Rules.GOLF_FU_HALF
 		var hi := Rules.GOLF_FU_HALF
