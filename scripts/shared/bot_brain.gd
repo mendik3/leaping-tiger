@@ -1994,7 +1994,10 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 			var charge := _golf_gimmick_charge(me, course, ball, shot,
 				0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), putting)
 			if charge < 0.0:
-				f.aim = shot  # a gimmick's gap is coming: wait for it beside the ball
+				# A gimmick's gap is coming: wait for it beside the ball, unless a
+				# family sends the bot to open it (an abacus bead to shove).
+				f.aim = shot
+				_golf_gimmick_walk(me, course, at, ball - shot * GOLF_FU_STAND, f)
 				return
 			_golf_press(me, shot, charge, f)
 			return
@@ -2041,7 +2044,7 @@ func _golf_gimmick_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2, f
 		var say := g.bot_walk(course, me, at, to, f.move)
 		if say.has("swing"):
 			f.move = Vector2.ZERO
-			_golf_press(me, say["swing"], 0.0, f)
+			_golf_press(me, say["swing"], float(say.get("charge", 0.0)), f)
 			return
 		if bool(say.get("hold", false)):
 			asked = true

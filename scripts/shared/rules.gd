@@ -258,7 +258,38 @@ const GOLF_FU_BOT_STRIKER_LOOK := 3.0
 # (gong gate)
 # (temple bell)
 # (water wheels)
+## Bamboo water wheels (GolfFuWaterWheels, hole data "water_wheels"): a paddle
+## is down in the gate GOLF_FU_WHEEL_DOWN s of every GOLF_FU_WHEEL_CYCLE s (a
+## pure function of the clock, offset by the wheel's phase), a solid strip
+## across the gate GOLF_FU_WHEEL_HALF m either side of the wheel's line. It
+## bats balls on (or back) at GOLF_FU_WHEEL_BAT m/s or their own pace, and
+## strikes fighters (knock GOLF_FU_WHEEL_KNOCK m/s, drain _DRAIN).
+const GOLF_FU_WHEEL_CYCLE := 1.4
+const GOLF_FU_WHEEL_DOWN := 0.5
+const GOLF_FU_WHEEL_HALF := 0.3
+const GOLF_FU_WHEEL_TOP := 1.5
+const GOLF_FU_WHEEL_BAT := 7.0
+const GOLF_FU_WHEEL_KNOCK := 7.0
+const GOLF_FU_WHEEL_DRAIN := 15.0
+const GOLF_FU_WHEEL_RADIUS := 2.7  ## the wheel drawn (client), m
 # (abacus)
+## The giant abacus (GolfFuAbacus, hole data "abacus"): rods across the path,
+## each with beads (discs GOLF_FU_BEAD_TOP m tall) that slide only along it.
+## A strike (Swing, Combo hit, Shockwave, a projectile at GOLF_FU_BEAD_STRIKE
+## m/s; a fighter knocked into one at its own pace, past GOLF_FU_BEAD_KNOCK_MIN
+## m/s) sets a bead's speed to the strike's along-rod part times
+## GOLF_FU_BEAD_SHOVE, up to GOLF_FU_BEAD_MAX; a ball nudges it at
+## GOLF_FU_BEAD_NUDGE times its speed into it. Beads slow at
+## GOLF_FU_BEAD_FRICTION m/s2, knock each other (equal masses, elastic) and
+## stop at the rod's ends. A clack sounds past GOLF_FU_BEAD_CLACK m/s.
+const GOLF_FU_BEAD_STRIKE := 10.0
+const GOLF_FU_BEAD_SHOVE := 0.8
+const GOLF_FU_BEAD_MAX := 8.0
+const GOLF_FU_BEAD_NUDGE := 0.3
+const GOLF_FU_BEAD_FRICTION := 3.0
+const GOLF_FU_BEAD_KNOCK_MIN := 2.0
+const GOLF_FU_BEAD_TOP := 1.5
+const GOLF_FU_BEAD_CLACK := 0.3
 # (taiko drums)
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
 # Builder C (moving floor): GOLF_FU_<FAMILY>_... below.
