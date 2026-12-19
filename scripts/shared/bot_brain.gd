@@ -81,7 +81,6 @@ const AI_STRIKE_KEEN := 2.0    ## in SWING_CHANCEs, at an ad's [X] or a Part in 
 ## whoever is nearest, giving a slow, readable Swing whenever one is in reach
 ## ("swings"), to practise Parries and Dodges against.
 var mode: String = "fights"
-var level: String = Rules.BOT_DEFAULT_LEVEL
 
 ## How keen the bot is on Flash Cuts (0 never; 1 normal), so a difficulty
 ## setting can scale them.

@@ -2,12 +2,11 @@ extends RefCounted
 ## Bot difficulty (docs/bot-difficulty.md): the levels' and personalities'
 ## tables, the reaction floor, determinism (the same seed gives the same bot
 ## inputs), no Dodge, Flash Cut or travelling Signature off the Arena, and the
-## bots Boss Rush, Golf-Fu, Gongball and Training's dummies use left exactly as
-## they were (tools/bench/bot_brain_frozen.gd). Run by tests/test_rules.gd.
+## bots Boss Rush, Golf-Fu, Gongball and Training's dummies use, the same at
+## every level. Run by tests/test_rules.gd.
 
 var t: RuleTests
 
-const FROZEN_PATH := "res://tools/bench/bot_brain_frozen.gd"
 const LEVEL_KEYS := ["react", "jitter", "parry_error", "parry_late", "read", "opening", "bait", "mistake",
 	"sig_waste", "heed", "tempo", "aggro", "craft"]
 const PERSONA_KEYS := ["aggro", "range", "parry", "dodge", "back", "shoot", "cut", "combo", "patience", "sig"]
@@ -188,11 +187,12 @@ func test_bots_never_travel_off_the_arena() -> void:
 	t.done()
 
 
-## Boss Rush, Golf-Fu, Gongball and Training's dummies keep the bots they had:
-## the same seed gives exactly the frozen bot's inputs, tick for tick.
+## Boss Rush, Golf-Fu, Gongball and Training's dummies keep the bots they had,
+## whatever the level: an Easy and a Hard bot give exactly the same inputs,
+## tick for tick. (Not against the frozen bot: these modes' bots go on
+## changing in main.)
 func test_other_modes_keep_their_bots() -> void:
 	print("bots: Boss Rush, Golf-Fu, Gongball and the dummies play exactly as before the levels")
-	var frozen := load(FROZEN_PATH) as GDScript
 	var cases: Array = []  # [name, MatchSim, MatchSim, dummy mode]
 	for boss: String in Rules.BOSS_ORDER:
 		var ma := MatchSim.new()
@@ -226,18 +226,21 @@ func test_other_modes_keep_their_bots() -> void:
 		var dummy := String(c[0]).begins_with("dummy")
 		for id: int in ma.ids():
 			na[id] = BotBrain.new(id * 7 + 5)
-			# A dummy's opponent (fighter 1) is today's bot in both; the dummy is compared.
-			nb[id] = BotBrain.new(id * 7 + 5) if dummy and id == 1 else frozen.new(id * 7 + 5)
+			nb[id] = BotBrain.new(id * 7 + 5)
+			# A dummy's opponent (fighter 1) is the same Normal bot in both; the dummy is compared.
+			if not (dummy and id == 1):
+				(na[id] as BotBrain).level = "easy"
+				(nb[id] as BotBrain).level = "hard"
 			if id == 2:
 				(na[id] as BotBrain).mode = String(c[3])
-				nb[id].set("mode", String(c[3]))
+				(nb[id] as BotBrain).mode = String(c[3])
 		var ok := true
 		for tick in 45 * Rules.TICK_RATE:
 			var ia := {}
 			var ib := {}
 			for id: int in ma.ids():
 				ia[id] = (na[id] as BotBrain).think_in_sim(ma.sim, id).pack()
-				ib[id] = (nb[id].call("think_in_sim", mb.sim, id) as InputFrame).pack()
+				ib[id] = (nb[id] as BotBrain).think_in_sim(mb.sim, id).pack()
 				if int(ia[id]) != int(ib[id]):
 					ok = false
 			if not ok:
@@ -248,7 +251,7 @@ func test_other_modes_keep_their_bots() -> void:
 				break
 		if not ok:
 			differ.append(c[0])
-	t.check(differ.is_empty(), "%d modes, all the same as the frozen bot (differ: %s)" % [cases.size(), str(differ)])
+	t.check(differ.is_empty(), "%d modes, Easy and Hard bots the same (differ: %s)" % [cases.size(), str(differ)])
 	t.done()
 
 

@@ -461,9 +461,6 @@ const BOT_ID_BASE := -1000
 const BOT_LEVEL_NAMES := ["easy", "normal", "hard"]
 const BOT_DEFAULT_LEVEL := "normal"
 
-## Bot difficulty levels (docs/bot-difficulty.md); their numbers are in BOT_LEVELS.
-const BOT_LEVEL_NAMES := ["easy", "normal", "hard"]
-const BOT_DEFAULT_LEVEL := "normal"
 ## How each level's bot plays a Brawl (BotBrain; only steering, never part of
 ## the rules). Boss Rush, Golf-Fu, Gongball and Training's dummies keep their
 ## own bots.
