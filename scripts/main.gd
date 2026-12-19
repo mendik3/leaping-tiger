@@ -22,6 +22,8 @@ func _ready() -> void:
 		opts["training"] = "still"
 	if opts.has("demo-smash"):
 		Rules.demo_smash = true  # debug only: every landed hit is a Smash
+	if opts.has("test-holes"):
+		Rules.test_holes = true  # debug only: a Room may pick a test hole (--hole proving_ground)
 	if opts.has("twist"):
 		Rules.demo_twist = String(opts["twist"])  # debug only: every Twist is this one, the first early
 	if opts.has("speed"):

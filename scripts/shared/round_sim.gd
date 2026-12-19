@@ -339,7 +339,7 @@ func _combat_targets(attacker: Fighter) -> Array:
 	var targets := fighters.values()
 	var ball: GongBall
 	if hazard is GolfFu:
-		# A lost ball (a Splash) cannot be struck until it is back.
+		# A lost ball (a Dunk) cannot be struck until it is back.
 		if not (hazard as GolfFu).is_lost(attacker.id):
 			ball = (hazard as GolfFu).ball_for(attacker.id)
 	elif hazard is GongGolf:

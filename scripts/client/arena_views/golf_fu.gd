@@ -1112,18 +1112,18 @@ func on_event(ev: Dictionary) -> void:
 			_play("impact_thud", -12.0, 1.4)
 		"golf_fu_lift":
 			_play("pingpong_pok", -6.0, 0.7)
-		"golf_fu_splash":  # a lost ball: into the water, or away into the void
+		"golf_fu_dunk":  # a lost ball: into the water, or away into the void
 			_play("splash", -4.0, 1.25 if bool(ev.get("void", false)) else 1.0)
-			_splash_ring(Vector3(float(ev["x"]), float(ev.get("y", 0.0)), float(ev["z"])))
+			_dunk_ring(Vector3(float(ev["x"]), float(ev.get("y", 0.0)), float(ev["z"])))
 		"golf_fu_return":
 			_play("pingpong_pok", -8.0, 1.3)
-			_splash_ring(_lift(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
+			_dunk_ring(_lift(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
 		"gong_ball_hit":
 			_play("impact_thud", -9.0, 1.15)
 
 
-## A ring that spreads and fades where a ball Splashes or comes back.
-func _splash_ring(at: Vector3) -> void:
+## A ring that spreads and fades where a ball Dunks or comes back.
+func _dunk_ring(at: Vector3) -> void:
 	var ring := MeshInstance3D.new()
 	var mesh := TorusMesh.new()
 	mesh.inner_radius = 0.3
@@ -1136,8 +1136,8 @@ func _splash_ring(at: Vector3) -> void:
 	ring.position = at + Vector3.UP * 0.05
 	add_child(ring)
 	var tw := ring.create_tween().set_parallel(true)
-	tw.tween_property(ring, "scale", Vector3(4.0, 1.0, 4.0), Rules.GOLF_FU_SPLASH_TIME).set_ease(Tween.EASE_OUT)
-	tw.tween_property(m, "albedo_color:a", 0.0, Rules.GOLF_FU_SPLASH_TIME)
+	tw.tween_property(ring, "scale", Vector3(4.0, 1.0, 4.0), Rules.GOLF_FU_DUNK_TIME).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, Rules.GOLF_FU_DUNK_TIME)
 	tw.chain().tween_callback(ring.queue_free)
 
 

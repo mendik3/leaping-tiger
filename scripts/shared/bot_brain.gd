@@ -42,6 +42,18 @@ const GOLF_FU_SIGHT := 30.0
 const GOLF_FU_LINE_ROOM := 0.35
 const GOLF_FU_RAIL_ROOM := 0.35
 const GOLF_FU_WALK_LEAD := 3.0
+## Within GOLF_FU_GREEN m of the cup, aiming straight at it, a bot strikes
+## just hard enough for the ball to reach it at GOLF_FU_ARRIVE of the speed
+## that still drops (Rules.GOLF_FU_CUP_SPEED), never below GOLF_FU_MIN_SWING
+## (less would be a tap, a Combo hit).
+const GOLF_FU_GREEN := 12.0
+const GOLF_FU_ARRIVE := 0.35
+const GOLF_FU_MIN_SWING := 0.2
+## How far along a bank shot (off the rail by the ball) a bot looks for a
+## pond or a rail-less edge before playing it.
+const GOLF_FU_BANK_LOOK := 18.0
+## A steep bank (that much along per 1 into the rail) for a ball in the lane of a pond.
+const GOLF_FU_STEEP_BANK := 0.3
 const BOUND_KEEN := 4.0        ## its chance per tick, in SIG_CHANCEs, while a bound would land in jabbing range
 const RECOVER_CHANCE := 0.5    ## per tick, knocked toward a Ring-out with its Recovery ready (a beat of reaction)
 const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close to the edge as headed off
@@ -1832,6 +1844,10 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 			var along := out.orthogonal()
 			along *= 1.0 if along.dot(goal - ball) >= 0.0 else -1.0
 			shot = (along + out * 0.6).normalized()
+			# Never banked on along the rail into a pond or off a stretch with no
+			# rail: straight into the rail instead, so it comes off toward the middle.
+			if course.risky_run(ball, along.dot(course.heading_at(ball)), GOLF_FU_BANK_LOOK, Rules.GOLF_FU_BOT_ZONE_ROOM):
+				shot = (along * GOLF_FU_STEEP_BANK + out).normalized()
 	elif absf(stand.y) > room.y:
 		shot = Vector2(1.0 if goal.x >= ball.x else -1.0, signf(ball.y) * 0.6).normalized()
 	elif absf(stand.x) > room.x:
@@ -1843,6 +1859,15 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	if aligned and to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.12 and settled:
 		f.aim = shot
 		var putting := ball.distance_to(cup) < 3.2 and goal == cup
+		var gentle := -1.0  # on the green: the charge for a measured putt
+		if goal == cup and ball.distance_to(cup) < GOLF_FU_GREEN:
+			var arrive := Rules.GOLF_FU_CUP_SPEED * GOLF_FU_ARRIVE
+			var speed := sqrt(arrive * arrive + 2.0 * Rules.GONG_BALL_FRICTION * ball.distance_to(cup))
+			gentle = (speed / sqrt(me.stat("power")) - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+			# Softer than any Swing: a tap, if its first Combo hit reaches the ball.
+			var tap: Dictionary = Rules.combo_hit(me.animal, 1)
+			putting = putting or (gentle < GOLF_FU_MIN_SWING and not tap.is_empty()
+				and to_ball.length() < float(tap["range"]) + Rules.GONG_BALL_RADIUS)
 		# Uphill (the highest ground on the way above the ball) needs a harder shot.
 		var climb := 0.0
 		for k in 6:
@@ -1852,6 +1877,9 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		var drop := course.ground_height(own_ball.pos) - course.ground_height(Vector3(goal.x, 0, goal.y))
 		var power := clampf(ball.distance_to(goal) / 24.0, 0.3, 0.67) + clampf(climb * 0.2, 0.0, 0.31) \
 			- clampf(drop * 0.06, 0.0, 0.2)
+		if gentle >= 0.0:
+			# On the green: a gentler, measured putt, not one that runs on past.
+			power = maxf(GOLF_FU_MIN_SWING, minf(gentle, 0.67) + clampf(climb * 0.2, 0.0, 0.31) - clampf(drop * 0.06, 0.0, 0.2))
 		# Never let go at the halfway mark: that fires the projectile instead.
 		var clear := _projectile_margin(me)
 		if absf(power - Rules.PROJECTILE_CHARGE) < clear:

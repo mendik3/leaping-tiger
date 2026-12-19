@@ -2,7 +2,7 @@ extends RefCounted
 ## Golf-Fu's course engine, proved on the test hole "proving_ground"
 ## (Rules.GOLF_FU_TEST_COURSES): widths that taper along the path, furniture
 ## placed by path coordinates, rail-less stretches and lost-ball zones (a
-## Splash), coming back where you went off after a Ring-out, and the Room's
+## Dunk), coming back where you went off after a Ring-out, and the Room's
 ## hole choice.
 
 var t: RuleTests
@@ -151,8 +151,8 @@ func test_the_rail_follows_the_width() -> void:
 
 
 ## A rail-less stretch: the ball rolls off into the void, and is back where it
-## was struck from GOLF_FU_SPLASH_TIME later, still, a stroke more.
-func test_a_ball_off_a_rail_less_stretch_splashes_back() -> void:
+## was struck from GOLF_FU_DUNK_TIME later, still, a stroke more.
+func test_a_ball_off_a_rail_less_stretch_dunks_back() -> void:
 	var spec := _spec()
 	var spot := GolfFu.path_point(spec, 30.0, -1.0)
 	var s := _round_at(spot)
@@ -165,14 +165,14 @@ func test_a_ball_off_a_rail_less_stretch_splashes_back() -> void:
 	ball.vel = Vector3(left.x, 0, left.y) * 10.0
 	var lost_at := -1
 	var back_at := -1
-	var splash := {}
+	var dunk := {}
 	var struck_while_lost := false
 	for i in ceili(3.0 / Rules.DT):
 		s.events.clear()
 		s.step({})
 		for ev: Dictionary in s.events:
-			if ev["t"] == "golf_fu_splash":
-				splash = ev
+			if ev["t"] == "golf_fu_dunk":
+				dunk = ev
 				lost_at = i
 			if ev["t"] == "golf_fu_return":
 				back_at = i
@@ -180,13 +180,13 @@ func test_a_ball_off_a_rail_less_stretch_splashes_back() -> void:
 			struck_while_lost = true
 		if back_at >= 0:
 			break
-	t.check(lost_at >= 0 and bool(splash.get("void", false)), "the ball rolls off the open edge and is lost (%s)" % splash)
+	t.check(lost_at >= 0 and bool(dunk.get("void", false)), "the ball rolls off the open edge and is lost (%s)" % dunk)
 	t.check(not struck_while_lost, "a lost ball cannot be struck")
-	t.check(back_at >= 0 and absf((back_at - lost_at) * Rules.DT - Rules.GOLF_FU_SPLASH_TIME) < Rules.DT * 1.5,
-		"it comes back GOLF_FU_SPLASH_TIME later (%.2f s)" % ((back_at - lost_at) * Rules.DT))
+	t.check(back_at >= 0 and absf((back_at - lost_at) * Rules.DT - Rules.GOLF_FU_DUNK_TIME) < Rules.DT * 1.5,
+		"it comes back GOLF_FU_DUNK_TIME later (%.2f s)" % ((back_at - lost_at) * Rules.DT))
 	t.check(Vector2(ball.pos.x, ball.pos.z).distance_to(spot) < 0.01 and ball.vel.is_zero_approx() and is_zero_approx(ball.pos.y),
 		"on the spot it was struck from, standing still (%s)" % ball.pos)
-	t.check(int(course.strokes[1]) == before + Rules.GOLF_FU_SPLASH_STROKES, "and the count shows the Splash")
+	t.check(int(course.strokes[1]) == before + Rules.GOLF_FU_DUNK_STROKES, "and the count shows the Dunk")
 	# The same stretch's other side keeps its rail.
 	var s2 := _round_at(spot)
 	var course2 := s2.hazard as GolfFu
@@ -200,7 +200,7 @@ func test_a_ball_off_a_rail_less_stretch_splashes_back() -> void:
 	t.done()
 
 
-func test_a_ball_in_a_lost_ball_zone_splashes_back() -> void:
+func test_a_ball_in_a_lost_ball_zone_dunks_back() -> void:
 	var spec := _spec()
 	var zone: Vector3 = (spec["lost"] as Array).back()
 	var spot := GolfFu.path_point(spec, 86.0, -1.5)
@@ -210,18 +210,18 @@ func test_a_ball_in_a_lost_ball_zone_splashes_back() -> void:
 	course.stroke(1)
 	var toward := spot.direction_to(Vector2(zone.x, zone.y))
 	ball.vel = Vector3(toward.x, 0, toward.y) * 7.0
-	var splash := {}
+	var dunk := {}
 	var back := false
 	for i in ceili(3.0 / Rules.DT):
 		s.events.clear()
 		s.step({})
 		for ev: Dictionary in s.events:
-			if ev["t"] == "golf_fu_splash":
-				splash = ev
+			if ev["t"] == "golf_fu_dunk":
+				dunk = ev
 			back = back or ev["t"] == "golf_fu_return"
 		if back:
 			break
-	t.check(not splash.is_empty() and not bool(splash["void"]), "the ball rolls into the pool and is lost (%s)" % splash)
+	t.check(not dunk.is_empty() and not bool(dunk["void"]), "the ball rolls into the pool and is lost (%s)" % dunk)
 	t.check(back and Vector2(ball.pos.x, ball.pos.z).distance_to(spot) < 0.01 and ball.vel.is_zero_approx(),
 		"and comes back to where it was struck from, still")
 	t.done()
@@ -243,40 +243,80 @@ func test_only_a_strike_on_the_floor_sets_the_return_spot() -> void:
 	t.done()
 
 
-## After a Ring-out a golfer comes back where it went off: the last floor it
-## stood on, moved in from the edge, even when it flew across another leg.
-func test_a_rung_out_golfer_comes_back_where_it_went_off() -> void:
-	var spec := _spec()
-	var s := _round_at(GolfFu.path_point(spec, 4.0, 0.0), 2)
-	var course := s.hazard as GolfFu
-	var f: Fighter = s.fighters[2]
-	var stood := GolfFu.path_point(spec, 30.0, -4.5)  # leg one, by its rail-less inside edge
-	f.pos = Vector3(stood.x, 0, stood.y)
-	s.step({})
-	t.check((course.footing[2] as Vector2).distance_to(stood) < 0.2, "standing there, that is its footing")
-	# Knocked across the void, flying over the last leg and off its far side.
-	var over := GolfFu.path_point(spec, 90.0, 3.0)
-	var d: Vector2 = GolfFu.path_at(spec, 90.0)[1]
-	var out := Vector2(-d.y, d.x)
-	f.pos = Vector3(over.x, 2.0, over.y)
-	course._left_floor[2] = true  # it crossed the void to get here (put there directly)
-	f.vel = Vector3(out.x * 20.0, 4.0, out.y * 20.0)
-	f._enter(Fighter.State.KNOCKBACK)
-	var fell := -1
-	for i in ceili(8.0 / Rules.DT):
-		s.step({})
-		if fell < 0 and s.ringout_times.has(2):
-			fell = i
-		if fell >= 0 and not s.ringout_times.has(2):
-			break
-	var back: Fighter = s.fighters[2]
-	var at := Vector2(back.pos.x, back.pos.z)
-	t.check(fell >= 0 and back.is_in(), "it is rung out and comes back")
-	t.check(at.distance_to(stood) < 3.5 and absf(GolfFu.path_coords(spec, at).x - 30.0) < 1.0,
-		"on the leg it went off, not the one it flew over (%s, stood at %s)" % [at, stood])
-	t.check(GolfFu.edge_room(spec, at) >= back.stat("radius") + Rules.GOLF_FU_RESPAWN_EDGE - 0.01,
-		"moved in from the edge (%.2f m inside)" % GolfFu.edge_room(spec, at))
+## Real strikes knock golfers off one leg toward the next: whether they fly
+## clean over it or touch down there mid-Knockback and skid off, each comes
+## back on the leg it was struck on, never down (or back up) the path.
+func test_knocked_across_to_another_leg_comes_back_on_its_own() -> void:
+	var touched := 0
+	var cases := 0
+	var worst := 0.0
+	var detail := ""
+	for hole: String in ["serpent_switchback", "pagoda_spiral"]:
+		var spec := GolfFu.course(hole)
+		for along: float in ([29.0, 32.0, 35.0, 38.0] if hole == "serpent_switchback" else [2.0, 5.0, 8.0, 11.0]):
+			for victim: String in ["mouse", "tiger", "elephant"]:
+				for charge: float in [0.4, 0.7, 1.0]:
+					for drained: bool in [false, true]:
+						var r := _knock_toward_next_leg(spec, hole, along, victim, charge, drained)
+						if r.is_empty():
+							continue
+						cases += 1
+						touched += int(r["touched"])
+						var off := absf(float(r["back"]) - along)
+						if off > worst:
+							worst = off
+							detail = "%s %s at %.0f m, charge %.1f%s: back at %.1f m" % [hole, victim, along, charge,
+								" drained" if drained else "", float(r["back"])]
+	t.check(cases >= 20, "real strikes ring golfers out toward another leg (%d Ring-outs)" % cases)
+	t.check(touched >= 1, "some of them touch down on the other leg mid-Knockback first (%d)" % touched)
+	t.check(worst < 8.0, "every one comes back within 8 m along the path of where it stood (worst %.1f m: %s)" % [worst, detail])
 	t.done()
+
+
+## An elephant strikes `victim` standing 0.7 m inside the edge at `along` m,
+## toward the nearest point of another leg. {} if it is not rung out; else
+## where along the path it came back, and whether it touched down on the
+## other leg on the way.
+func _knock_toward_next_leg(spec: Dictionary, hole: String, along: float, victim: String, charge: float,
+		drained: bool) -> Dictionary:
+	var length := GolfFu.path_length(spec)
+	var here: Vector2 = GolfFu.path_at(spec, along)[0]
+	var target := Vector2.INF
+	var k := 0.0
+	while k <= length:
+		var p: Vector2 = GolfFu.path_at(spec, k)[0]
+		if absf(k - along) > 30.0 and (is_inf(target.x) or p.distance_to(here) < target.distance_to(here)):
+			target = p
+		k += 0.5
+	var dir := here.direction_to(target)
+	var d: Vector2 = GolfFu.path_at(spec, along)[1]
+	var right := Vector2(-d.y, d.x)
+	var side := signf(dir.dot(right))
+	var stand := GolfFu.path_point(spec, along, side * (GolfFu.width_at(spec, along) - 0.7))
+	var s := RoundSim.new()
+	s.setup([{"id": 1, "animal": "elephant"}, {"id": 2, "animal": victim}], hole)
+	s.phase = RoundSim.Phase.FIGHT
+	var f: Fighter = s.fighters[2]
+	f.pos = Vector3(stand.x, 0, stand.y)
+	for i in 10:
+		s.step({})
+	var striker: Fighter = s.fighters[1]
+	if drained:
+		f.balance = 0.0
+	s._strike(striker, f, dir, charge, striker.stat("power"), 1.0, 1.0, false)
+	var touched := false
+	var fell := false
+	for i in ceili(10.0 / Rules.DT):
+		s.step({})
+		var g: Fighter = s.fighters[2]
+		var at := Vector2(g.pos.x, g.pos.z)
+		if not fell and absf(g.pos.y) < 0.001 and (s.hazard as GolfFu).on_floor(at, 0.0) \
+				and absf(float(GolfFu.path_nearest(spec, at)[1]) - along) > 20.0:
+			touched = true
+		fell = fell or s.ringout_times.has(2)
+		if fell and not s.ringout_times.has(2):
+			return {"back": float(GolfFu.path_nearest(spec, at)[1]), "touched": touched}
+	return {}
 
 
 ## Smashed from the middle of the fairway, it flies over its own floor and
@@ -306,36 +346,163 @@ func test_a_golfer_knocked_off_from_mid_fairway_comes_back_by_the_edge() -> void
 	t.done()
 
 
-## A bot alone on the test hole: it follows the tapering fairway toward the
-## cup and never walks off (its ball may Splash off the open stretch).
-func test_a_bot_plays_down_the_test_hole() -> void:
+## Bots alone on the test hole, past its open stretch and its pool: each
+## holes out, steering clear of the pool rather than putting into it again
+## and again, and never walks off.
+func test_bots_hole_out_on_the_test_hole_past_the_pool() -> void:
+	for animal: String in ["duck", "tiger", "elephant", "mouse"]:
+		for seed_value: int in [1]:  # bots alone play the same whatever the seed
+			var s := RoundSim.new()
+			s.setup([{"id": 1, "animal": animal}], HOLE)
+			s.phase = RoundSim.Phase.FIGHT
+			var course := s.hazard as GolfFu
+			var brain := BotBrain.new(seed_value)
+			var fell := false
+			var dunks := 0
+			var ticks := 0
+			for i in ceili(180.0 / Rules.DT):
+				s.events.clear()
+				s.step({1: brain.think_in_sim(s, 1)})
+				for ev: Dictionary in s.events:
+					if ev["t"] == "golf_fu_dunk":
+						dunks += 1
+				fell = fell or s.ringout_times.has(1)
+				ticks = i
+				if s.phase != RoundSim.Phase.FIGHT:
+					break
+			t.check(course.holed and dunks <= 3 and not fell,
+				"%s bot (seed %d): holes out in %.0f s with %d Dunks, never walking off" % [animal, seed_value, ticks * Rules.DT, dunks])
+	t.done()
+
+
+## A ball at rest behind the pool, the straight line to the cup across it:
+## the bot plays round it, not into it again and again.
+func test_a_bot_plays_round_the_pool() -> void:
 	var spec := _spec()
+	for animal: String in ["duck", "tiger", "elephant", "mouse"]:
+		var behind := GolfFu.path_point(spec, 81.0, 3.5)
+		var s := _round_at(behind)
+		var g := Fighter.new()
+		g.id = 1
+		g.set_animal(animal)
+		g.pos = Vector3(behind.x + 2.0, 0, behind.y)
+		s.fighters[1] = g
+		var course := s.hazard as GolfFu
+		var brain := BotBrain.new(2)
+		var dunks := 0
+		for i in ceili(90.0 / Rules.DT):
+			s.events.clear()
+			s.step({1: brain.think_in_sim(s, 1)})
+			for ev: Dictionary in s.events:
+				if ev["t"] == "golf_fu_dunk":
+					dunks += 1
+			if s.phase != RoundSim.Phase.FIGHT:
+				break
+		t.check(course.holed and dunks <= 1, "%s bot: holes out from behind the pool with %d Dunks" % [animal, dunks])
+	t.done()
+
+
+## Three bots together on the test hole: no Dunk loop, and someone holes out.
+func test_three_bots_together_on_the_test_hole() -> void:
 	var s := RoundSim.new()
-	s.setup([{"id": 1, "animal": "tiger"}], HOLE)
+	s.setup([{"id": 1, "animal": "duck"}, {"id": 2, "animal": "rabbit"}, {"id": 3, "animal": "panda"}], HOLE)
 	s.phase = RoundSim.Phase.FIGHT
 	var course := s.hazard as GolfFu
-	var brain := BotBrain.new(5)
-	var fell := -1
-	var start := course.to_cup(spec["tee"])
-	var best := start
-	var splashes := 0
-	for i in ceili(120.0 / Rules.DT):
+	var brains := {1: BotBrain.new(3), 2: BotBrain.new(4), 3: BotBrain.new(6)}
+	var dunks := 0
+	for i in ceili(180.0 / Rules.DT):
+		var frames := {}
+		for id: int in brains:
+			frames[id] = (brains[id] as BotBrain).think_in_sim(s, id)
 		s.events.clear()
-		s.step({1: brain.think_in_sim(s, 1)})
+		s.step(frames)
 		for ev: Dictionary in s.events:
-			if ev["t"] == "golf_fu_splash":
-				splashes += 1
-		if s.ringout_times.has(1) and fell < 0:
-			fell = i
-		var b := course.ball_for(1)
-		if not course.is_lost(1):
-			best = minf(best, course.to_cup(Vector2(b.pos.x, b.pos.z)))
+			if ev["t"] == "golf_fu_dunk":
+				dunks += 1
 		if s.phase != RoundSim.Phase.FIGHT:
 			break
-	t.check(course.holed or best < start * 0.25,
-		"a bot plays its ball down the path (%s, %.0f of %.0f m left at best, %d Splashes)" % [
-			"holed" if course.holed else "not holed", best, start, splashes])
-	t.check(fell < 0, "and never walks off into the void (fell at tick %d)" % fell)
+	t.check(course.holed and dunks <= 6, "someone holes out (%s), with %d Dunks among three" % [course.holed, dunks])
+	t.done()
+
+
+## A ball comes back from a Dunk where a Riser now stands up, or a Slider
+## rolls: it is set down clear of it, still on the fairway.
+func test_a_dunked_ball_comes_back_clear_of_a_riser_or_slider() -> void:
+	var spec := _spec()
+	var riser: Vector4 = (spec["risers"] as Array).back()
+	var slider: Array = (spec["sliders"] as Array).back()
+	for which: String in ["riser", "slider"]:
+		var s := _round_at(GolfFu.path_point(spec, 30.0, -1.0))
+		var course := s.hazard as GolfFu
+		var ball := course.ball_for(1)
+		# Lost now, to come back when the Riser is fully up (or the Slider at
+		# the spot it was struck from).
+		var back_at := 0.0
+		var spot := Vector2(riser.x, riser.y)
+		if which == "riser":
+			back_at = Rules.GOLF_FU_RISER_RISE + 0.5 - riser.w
+		else:
+			back_at = 1.0
+			spot = GolfFu.slider_at(slider, back_at)
+		s.fight_time = back_at - Rules.GOLF_FU_DUNK_TIME
+		course.struck_from[1] = spot
+		course._dunk(s, 1, ball, true)
+		for i in ceili(Rules.GOLF_FU_DUNK_TIME / Rules.DT) + 1:
+			s.step({})
+		var at := Vector2(ball.pos.x, ball.pos.z)
+		var inside := false
+		for solid: Array in course.solids(course.clock):
+			if float(solid[2]) > 0.5 and at.distance_to(solid[0] as Vector2) < float(solid[1]) + Rules.GONG_BALL_RADIUS - 0.05:
+				inside = true
+		t.check(not course.is_lost(1) and not inside and course.on_floor(at, 0.0),
+			"back clear of the %s, on the fairway (%s)" % [which, at])
+	t.done()
+
+
+## Past the end of a rail-less stretch the rail starts again: a ball already
+## out over the void beside it is not pulled back in by it.
+func test_a_ball_beyond_an_open_edge_is_not_pulled_back_by_the_next_rail() -> void:
+	var spec := _spec()
+	var w := GolfFu.width_at(spec, 37.0)
+	var out := GolfFu.path_point(spec, 37.0, -(w + 0.3))
+	var s := _round_at(GolfFu.path_point(spec, 20.0, 0.0))
+	var course := s.hazard as GolfFu
+	var ball := course.ball_for(1)
+	ball.pos = Vector3(out.x, 0.0, out.y)
+	var d: Vector2 = GolfFu.path_at(spec, 37.0)[1]
+	ball.vel = Vector3(d.x, 0, d.y) * 8.0  # along the edge, on toward the railed stretch
+	var back_on := false
+	var lost := false
+	for i in ceili(1.0 / Rules.DT):
+		s.step({})
+		lost = lost or course.is_lost(1)
+		if not lost and course.on_floor(Vector2(ball.pos.x, ball.pos.z), 0.0):
+			back_on = true
+	t.check(lost and not back_on, "it drops into the void and is a Dunk, never snapped back onto the fairway")
+	t.done()
+
+
+## Riding off a Riser or rolling on: footing is taken only on its feet.
+func test_footing_waits_until_the_golfer_stands() -> void:
+	var spec := _spec()
+	var s := _round_at(GolfFu.path_point(spec, 4.0, 0.0), 2)
+	var course := s.hazard as GolfFu
+	var f: Fighter = s.fighters[2]
+	var first := GolfFu.path_point(spec, 10.0, 0.0)
+	f.pos = Vector3(first.x, 0, first.y)
+	for i in ceili(Rules.GOLF_FU_FOOTING_STAND / Rules.DT) + 1:
+		s.step({})
+	t.check((course.footing[2] as Vector2).distance_to(first) < 0.05, "stood a moment, that is its footing")
+	# Knocked away across the void (it left the floor) and skidding on the
+	# ground in Knockback: not footing.
+	var second := GolfFu.path_point(spec, 14.0, 0.0)
+	course._left_floor[2] = true
+	course._stood.erase(2)
+	f.pos = Vector3(second.x, 0, second.y)
+	f._enter(Fighter.State.KNOCKBACK)
+	f.vel = Vector3(1, 0, 0)
+	s.step({})
+	t.check((course.footing[2] as Vector2).distance_to(first) < 0.05, "skidding in Knockback after leaving the floor is not footing")
 	t.done()
 
 
@@ -406,6 +573,21 @@ func test_the_room_picks_one_hole_or_the_full_course() -> void:
 	for tick in ceili(Rules.ROUND_OVER_TIME / Rules.DT) + 2:
 		game.step({})
 	t.check(game.match_winner == 1 and game.course_scores == {1: 1}, "and the match is over after it (%s)" % [game.course_scores])
+	var other := Room.new("TESTS")
+	other.add_player(1, "Solo", "tiger")
+	other.set_mode(Rules.MODE_GOLF_FU)
+	other.set_hole("nonsense")
+	t.check(other.hole_choice == Rules.GOLF_FU_FULL_COURSE, "a made-up hole is the full course")
+	other.set_hole(HOLE)
+	t.check(other.hole_choice == Rules.GOLF_FU_FULL_COURSE, "a test hole is refused on an ordinary host")
+	Rules.test_holes = true
+	other.set_hole(HOLE)
+	Rules.test_holes = false
+	t.check(other.hole_choice == HOLE, "and taken on a --test-holes host")
+	other.set_hole("bamboo_bend")
+	other.start_match()
+	other.set_hole("pagoda_spiral")
+	t.check(other.hole_choice == "bamboo_bend", "the choice is locked during a Match")
 	var full := MatchSim.new()
 	full.setup([{"id": 1, "animal": "tiger"}], "dojo", false, false, 3, false, 1, false, true)
 	t.check(full.one_hole == "" and full.hole_count() == Rules.GOLF_FU_COURSES.size(), "without a choice it is the full course")

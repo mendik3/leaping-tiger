@@ -67,17 +67,37 @@ const GOLF_FU_HALF := Vector2(36.0, 8.5)
 ## radius) inside the edge (GolfFu.return_spot).
 const GOLF_FU_RESPAWN_TIME := 4.0
 const GOLF_FU_RESPAWN_EDGE := 1.5
+## Where it went off is the last spot it stood on: on its feet (not in
+## Knockback, falling or hanging) for GOLF_FU_FOOTING_STAND s, or knocked
+## through the air over that same floor before it first left it. A new spot
+## further along the path than GOLF_FU_FOOTING_STRETCH times the straight
+## distance to the last one plus GOLF_FU_FOOTING_SLACK m (another leg, reached
+## across the void, not walked) is never taken.
+const GOLF_FU_FOOTING_STAND := 0.25
+const GOLF_FU_FOOTING_STRETCH := 2.5
+const GOLF_FU_FOOTING_SLACK := 4.0
+## Out of a lost-ball zone, the way back steps back along the path this far
+## each time (m), at most GOLF_FU_RESPAWN_TRIES times.
+const GOLF_FU_RESPAWN_STEP_BACK := 1.0
+const GOLF_FU_RESPAWN_TRIES := 60
 ## The Room's hole choice in Golf-Fu: one hole (its id in GOLF_FU_COURSES)
 ## or the full course, every hole once (this).
 const GOLF_FU_FULL_COURSE := "course"
-## Splash (lost ball): a ball that drops off the floor into the void (past a
+## Dunk (lost ball): a ball that drops off the floor into the void (past a
 ## rail-less stretch) or comes to the ground in a
 ## lost-ball zone is back on the spot it was last struck from, still,
-## GOLF_FU_SPLASH_TIME s later. Strokes are only shown (they decide nothing);
-## a Splash adds GOLF_FU_SPLASH_STROKES to the count.
-const GOLF_FU_SPLASH_TIME := 0.6
-const GOLF_FU_SPLASH_STROKES := 1
-const GOLF_FU_SPLASH_SINK := 1.2  ## m/s a ball lost in a zone sinks while it waits (only seen)
+## GOLF_FU_DUNK_TIME s later. Strokes are only shown (they decide nothing);
+## a Dunk adds GOLF_FU_DUNK_STROKES to the count.
+const GOLF_FU_DUNK_TIME := 0.6
+const GOLF_FU_DUNK_STROKES := 1
+const GOLF_FU_DUNK_SINK := 1.2  ## m/s a ball lost in a zone sinks while it waits (only seen)
+## Bots aim (GolfFu.clear_line) at least this far (m) past a lost-ball zone's
+## edge, and this far inside an edge with no rail.
+const GOLF_FU_BOT_ZONE_ROOM := 0.6
+const GOLF_FU_BOT_OPEN_ROOM := 1.5
+## Test holes (GOLF_FU_TEST_COURSES) can be picked in a Room only on a host
+## started with --test-holes (debug only).
+static var test_holes := false
 ## Golf-Fu: every strike on a fighter (not a ball): Swings, Combo hits,
 ## projectiles, Flash Cuts and Signature strikes, knocks back
 ## GOLF_FU_KNOCK_MULT times as far and drains GOLF_FU_DRAIN_MULT times as much
@@ -153,9 +173,9 @@ const GOLF_FU_TEE_RAIL := 1.5  ## past a heavy's radius plus the 0.75 m a fighte
 ##   Rect2(s, across, length along, width across), a patch that bends with the
 ##   path. They are added after the plain (x, z) ones.
 ## - lost: lost-ball zones by (x, z): Vector3(x, z, radius) or Rect2. A ball
-##   that comes to the ground in one Splashes (GOLF_FU_SPLASH_TIME).
+##   that comes to the ground in one Dunks (GOLF_FU_DUNK_TIME).
 ## - open: rail-less stretches, Vector3(s from, s to, side): side -1 the left
-##   rail, 1 the right, 0 both. A ball rolls off there into the void (a Splash).
+##   rail, 1 the right, 0 both. A ball rolls off there into the void (a Dunk).
 ## Course layouts. bumpers: Vector3(x, z, radius), fixed. risers: Vector4(x, z,
 ## radius, phase seconds). sliders: [from, to, radius, period, phase seconds],
 ## a drum rolling back and forth between two spots, kept two metres clear of
@@ -250,7 +270,7 @@ const GOLF_FU_TEST_COURSES := {
 	"proving_ground": {"title": "Proving Ground", "tee": Vector2(-27, 0), "cup": Vector2(-12, -24),
 		"path": [Vector2(-31, 0), Vector2(20, 0), Vector2(20, -24), Vector2(-15, -24)],
 		"width": 6.0, "widths": [8.0, 5.0, 4.5, 6.5], "bend": 8.0,
-		"heights": [0.0, 0.0, 1.0, 0.5],
+		"heights": [0.0, 0.0, 1.0, 1.0],
 		"open": [Vector3(20.0, 38.0, -1.0)],
 		"bumpers": [], "risers": [], "sliders": [], "sand": [],
 		"along": {"bumpers": [Vector3(14.0, 2.5, 1.2)], "risers": [Vector4(62.0, 1.5, 1.0, 0.0)],
@@ -274,6 +294,12 @@ static func is_golf_fu_hole(id: String) -> bool:
 ## GOLF_FU_FULL_COURSE, which anything else falls back to.
 static func clean_hole(id: String) -> String:
 	return id if is_golf_fu_hole(id) else GOLF_FU_FULL_COURSE
+
+
+## A hole choice sent to a Room: a course hole, a test hole only with
+## test_holes on, else the full course.
+static func room_hole(id: String) -> String:
+	return id if GOLF_FU_COURSES.has(id) or (test_holes and GOLF_FU_TEST_COURSES.has(id)) else GOLF_FU_FULL_COURSE
 
 
 ## Gongball (glossary): a timed team Match on a pitch. Walls behind the gongs

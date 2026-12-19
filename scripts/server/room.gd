@@ -264,7 +264,7 @@ func set_boss(choice: String) -> void:
 func set_hole(hole: String) -> void:
 	if in_match or training:
 		return
-	hole_choice = Rules.clean_hole(hole)
+	hole_choice = Rules.room_hole(hole)  # a test hole only on a --test-holes host
 	broadcast_state()
 
 

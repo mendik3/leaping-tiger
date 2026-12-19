@@ -5869,7 +5869,8 @@ func _build_room_extras(parent: Control) -> void:
 		_hole_picker.add_item(String(Rules.GOLF_FU_COURSES[h]["title"]))
 	_hole_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
-		Net.set_hole(Rules.GOLF_FU_FULL_COURSE if index == 0 else String(Rules.GOLF_FU_COURSES.keys()[index - 1])))
+		if index <= Rules.GOLF_FU_COURSES.size():  # past the list: a test hole, already chosen
+			Net.set_hole(Rules.GOLF_FU_FULL_COURSE if index == 0 else String(Rules.GOLF_FU_COURSES.keys()[index - 1])))
 	_style_small_quiet(_hole_picker)
 	_stock_picker = OptionButton.new()
 	_stock_picker.tooltip_text = "Stocks each fighter starts with every Round"
@@ -5921,8 +5922,16 @@ func _refresh_room_buttons() -> void:
 	_rung_picker.visible = _boss_picker.visible and boss_choice == Rules.BOSS_LADDER
 	_rung_picker.select(Rules.clean_rung(int(room.get("rung", 0))))
 	_hole_picker.visible = not training and mode == Rules.MODE_GOLF_FU
-	# A test hole (--hole) is not in the list: shown as the course's first item.
-	_hole_picker.select(Rules.GOLF_FU_COURSES.keys().find(String(room.get("hole", Rules.GOLF_FU_FULL_COURSE))) + 1)
+	var hole := String(room.get("hole", Rules.GOLF_FU_FULL_COURSE))
+	var at := Rules.GOLF_FU_COURSES.keys().find(hole) + 1  # 0: the full course
+	if at == 0 and Rules.GOLF_FU_TEST_COURSES.has(hole):
+		# A test hole (--hole on a --test-holes host): its own item at the end.
+		if _hole_picker.item_count == Rules.GOLF_FU_COURSES.size() + 1:
+			_hole_picker.add_item(String(Rules.GOLF_FU_TEST_COURSES[hole]["title"]))
+		else:
+			_hole_picker.set_item_text(_hole_picker.item_count - 1, String(Rules.GOLF_FU_TEST_COURSES[hole]["title"]))
+		at = _hole_picker.item_count - 1
+	_hole_picker.select(at)
 	_twists_check.visible = not training and not golf and not boss
 	_arena_select.visible = not golf and not boss
 	_dummy_button.visible = training
@@ -5950,7 +5959,8 @@ func _apply_room_opts() -> void:
 	if opts.has("rung"):
 		Net.set_rung(int(opts["rung"]) - 1)
 	# --hole ID: Golf-Fu plays this one hole (Rules.GOLF_FU_COURSES, or a test
-	# hole in Rules.GOLF_FU_TEST_COURSES); --hole course: the full course.
+	# hole in Rules.GOLF_FU_TEST_COURSES if the host runs with --test-holes);
+	# --hole course: the full course.
 	if opts.has("hole"):
 		Net.set_hole(String(opts["hole"]))
 	for i in int(opts.get("add-bots", 0)):

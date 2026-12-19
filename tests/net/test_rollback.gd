@@ -763,10 +763,10 @@ func test_determinism_golf_fu_winding_holes() -> void:
 
 ## The course engine's moving parts on the test hole (Rules.GOLF_FU_TEST_COURSES):
 ## tapering widths, furniture placed along the path, a ball rolled off a
-## rail-less stretch (a Splash) and a golfer knocked off (back where it went
-## off), with saves restored mid-Splash and mid-Ring-out.
+## rail-less stretch (a Dunk) and a golfer knocked off (back where it went
+## off), with saves restored mid-Dunk and mid-Ring-out.
 func test_determinism_golf_fu_engine_test_hole() -> void:
-	print("rollback: Golf-Fu's Splash and Ring-out return are the same on every peer and restore mid-wait")
+	print("rollback: Golf-Fu's Dunk and Ring-out return are the same on every peer and restore mid-wait")
 	var entries: Array = []
 	var picks := ["elephant", "duck", "monkey", "frog"]
 	for i in picks.size():
@@ -780,7 +780,7 @@ func test_determinism_golf_fu_engine_test_hole() -> void:
 	var saves := {}  # tick -> saved state
 	var replay: Array[Dictionary] = []
 	var after: Array[int] = []
-	var splashes := 0
+	var dunks := 0
 	var returns := 0
 	var ringouts := 0
 	var lost_at_save := false
@@ -812,8 +812,8 @@ func test_determinism_golf_fu_engine_test_hole() -> void:
 		b.step(frames_of(inp))
 		for ev: Dictionary in a.events:
 			match String(ev["t"]):
-				"golf_fu_splash":
-					splashes += 1
+				"golf_fu_dunk":
+					dunks += 1
 				"golf_fu_return":
 					returns += 1
 				"ringout":
@@ -823,8 +823,8 @@ func test_determinism_golf_fu_engine_test_hole() -> void:
 		replay.append(inp)
 		after.append(sum_of(a))
 	t.check(a.golf_fu and differ == 0, "900 ticks, checksums never differ (%d did)" % differ)
-	t.check(splashes >= 1 and returns >= 1 and ringouts >= 1 and lost_at_save and out_at_save,
-		"a Splash (%d), its return (%d) and a Ring-out (%d) happened, saves taken in both waits (%s, %s)" % [splashes, returns, ringouts, lost_at_save, out_at_save])
+	t.check(dunks >= 1 and returns >= 1 and ringouts >= 1 and lost_at_save and out_at_save,
+		"a Dunk (%d), its return (%d) and a Ring-out (%d) happened, saves taken in both waits (%s, %s)" % [dunks, returns, ringouts, lost_at_save, out_at_save])
 	for tick: int in saves:
 		var c := SimState.restore(saves[tick]) as MatchSim
 		var same := true

@@ -10,7 +10,7 @@ var holed := false
 ## fight_time at the last round_step: Risers and Sliders move on it, so the
 ## movement hooks stay pure functions of hazard state.
 var clock := 0.0
-## Splash (Rules.GOLF_FU_SPLASH_TIME): fighter id -> [fight_time its ball was
+## Dunk (Rules.GOLF_FU_DUNK_TIME): fighter id -> [fight_time its ball was
 ## lost, whether it sinks in a lost-ball zone (else it falls into the void)].
 var lost: Dictionary = {}
 ## Fighter id -> the spot (x, z) its ball was last struck from on the floor
@@ -23,6 +23,10 @@ var footing: Dictionary = {}
 ## Fighter ids that have left the floor (over the void, falling or hanging)
 ## since they last stood on it: flying on over another leg is not footing.
 var _left_floor: Dictionary = {}
+## Fighter id -> how long it has stood on its feet on the floor so far (s).
+var _stood: Dictionary = {}
+## Fighter id -> how far along the path its footing is (winding holes).
+var _footing_s: Dictionary = {}
 
 
 func layout() -> Dictionary:
@@ -96,7 +100,7 @@ func begin(sim: RoundSim) -> void:
 		struck_from[id] = at
 		var f: Fighter = sim.fighters[id]
 		f.pos = spawn_near_ball(id, f.stat("radius"), ahead)
-		footing[id] = Vector2(f.pos.x, f.pos.z)
+		_take_footing(spec, id, Vector2(f.pos.x, f.pos.z))
 		f.facing = ahead if winds(spec) else Vector2(f.pos.x, f.pos.z).direction_to(cup)
 
 
@@ -188,8 +192,8 @@ func return_spot(id: int, radius: float) -> Vector3:
 		spot = _inset(spec, spot, keep)
 		var pc := path_coords(spec, spot)
 		var tries := 0
-		while in_lost(spec, spot) and tries < 60:
-			pc.x -= 1.0
+		while in_lost(spec, spot) and tries < Rules.GOLF_FU_RESPAWN_TRIES:
+			pc.x -= Rules.GOLF_FU_RESPAWN_STEP_BACK
 			spot = _inset(spec, path_point(spec, pc.x, pc.y), keep)
 			tries += 1
 	else:
@@ -202,7 +206,7 @@ func return_spot(id: int, radius: float) -> Vector3:
 			back = path_nearest(spec, back)[0]
 		else:
 			back = back.clamp(-Rules.GOLF_FU_HALF + Vector2.ONE * keep, Rules.GOLF_FU_HALF - Vector2.ONE * keep)
-		pos = Vector3(back.x, 0, back.y)
+		pos = resolve_solid(resolve_solid(Vector3(back.x, 0, back.y), radius), radius)
 	return pos
 
 
@@ -213,10 +217,12 @@ func leave(id: int) -> void:
 	struck_from.erase(id)
 	footing.erase(id)
 	_left_floor.erase(id)
+	_stood.erase(id)
+	_footing_s.erase(id)
 
 
 ## A fighter struck its own ball (RoundSim): one more stroke, and the spot it
-## was struck from, if on the floor, is where it comes back after a Splash.
+## was struck from, if on the floor, is where it comes back after a Dunk.
 func stroke(id: int) -> void:
 	var shot := ball_for(id)
 	if shot != null:
@@ -226,7 +232,7 @@ func stroke(id: int) -> void:
 			struck_from[id] = at
 
 
-## Whether this fighter's ball is lost (a Splash) and waiting to come back: it
+## Whether this fighter's ball is lost (a Dunk) and waiting to come back: it
 ## cannot be struck meanwhile.
 func is_lost(id: int) -> bool:
 	return lost.has(id)
@@ -343,7 +349,9 @@ static var _courses: Dictionary = {}
 ## per hole from the Rules data, the same on every machine, never changed.
 static func course(id: String) -> Dictionary:
 	if not _courses.has(id):
-		_courses[id] = _resolve(Rules.golf_fu_hole(id))
+		var spec := _resolve(Rules.golf_fu_hole(id))
+		spec["id"] = id  # its centreline's key (_shapes)
+		_courses[id] = spec
 	return _courses[id]
 
 
@@ -448,27 +456,39 @@ static func in_sand(spec: Dictionary, at: Vector2) -> bool:
 	return false
 
 
-## Whether this spot is in a lost-ball zone.
-static func in_lost(spec: Dictionary, at: Vector2) -> bool:
+## Whether this spot is in a lost-ball zone (or within `margin` m of one).
+static func in_lost(spec: Dictionary, at: Vector2, margin := 0.0) -> bool:
 	for zone: Variant in spec["lost"]:
 		if zone is Rect2:
-			if (zone as Rect2).has_point(at):
+			if (zone as Rect2).grow(margin).has_point(at):
 				return true
 		else:
 			var z: Vector3 = zone
-			if at.distance_squared_to(Vector2(z.x, z.y)) < z.z * z.z:
+			if at.distance_squared_to(Vector2(z.x, z.y)) < (z.z + margin) * (z.z + margin):
 				return true
 	var patches: Array = spec.get("path_lost", [])
 	if not patches.is_empty():
 		var pc := path_coords(spec, at)
 		for patch: Rect2 in patches:
-			if patch.has_point(pc):
+			if patch.grow(margin).has_point(pc):
 				return true
 	return false
 
 
+static func has_lost_zones(spec: Dictionary) -> bool:
+	return not (spec["lost"] as Array).is_empty() or not (spec.get("path_lost", []) as Array).is_empty()
+
+
+## Whether this spot is within `room` m of an edge with no rail.
+static func near_open_edge(spec: Dictionary, at: Vector2, room: float) -> bool:
+	if not spec.has("open"):
+		return false
+	var pc := path_coords(spec, at)
+	return not railed(spec, pc.x, signf(pc.y)) and width_at(spec, pc.x) - absf(pc.y) < room
+
+
 static func _shape(spec: Dictionary) -> Dictionary:
-	var key := String(spec["title"])
+	var key := String(spec.get("id", spec["title"]))
 	if not _shapes.has(key):
 		_shapes[key] = _build_shape(spec["path"], float(spec["bend"]))
 	return _shapes[key]
@@ -663,6 +683,17 @@ func clear_line(from: Vector2, to: Vector2, room: float) -> bool:
 	var steps := maxi(1, ceili(from.distance_to(to) / LINE_STEP))
 	if edge_room(spec, from) < room or edge_room(spec, to) < room:
 		return false
+	# Lost-ball zones and rail-less edges: kept clear by a margin, unless the
+	# line starts inside it (then only the zone or the edge itself).
+	var zones := has_lost_zones(spec)
+	var zone_room := room + Rules.GOLF_FU_BOT_ZONE_ROOM
+	if zones and in_lost(spec, from, zone_room):
+		zone_room = 0.0
+	var open_room := room + Rules.GOLF_FU_BOT_OPEN_ROOM
+	if near_open_edge(spec, from, open_room):
+		open_room = room
+	if (zones and in_lost(spec, to, zone_room)) or near_open_edge(spec, to, open_room):
+		return false
 	# Coarse samples first (a line across the void fails on one of them), then
 	# the ones between: the same samples, each looked at once.
 	var stride := 1
@@ -672,11 +703,44 @@ func clear_line(from: Vector2, to: Vector2, room: float) -> bool:
 		var k := stride
 		while k < steps:
 			if k % (stride * 2) != 0 or stride * 2 >= steps:
-				if edge_room(spec, from.lerp(to, float(k) / steps)) < room:
+				var p := from.lerp(to, float(k) / steps)
+				if edge_room(spec, p) < room or (zones and in_lost(spec, p, zone_room)) \
+						or near_open_edge(spec, p, open_room):
 					return false
 			k += stride
 		stride /= 2
 	return true
+
+
+## For bots: whether a ball rolled straight from `from` to `to` would pass
+## within `margin` m of a lost-ball zone or an edge with no rail.
+func risky_line(from: Vector2, to: Vector2, margin: float) -> bool:
+	var spec := layout()
+	if not winds(spec) or (not has_lost_zones(spec) and not spec.has("open")):
+		return false
+	var steps := maxi(1, ceili(from.distance_to(to) / LINE_STEP))
+	for k in range(1, steps + 1):
+		var p := from.lerp(to, float(k) / steps)
+		if in_lost(spec, p, margin) or near_open_edge(spec, p, margin):
+			return true
+	return false
+
+
+## For bots: whether a ball running along the path from `from` (keeping its
+## distance across, as along a rail) for `length` m, on (way > 0) or back,
+## would pass within `margin` m of a lost-ball zone or an edge with no rail.
+func risky_run(from: Vector2, way: float, length: float, margin: float) -> bool:
+	var spec := layout()
+	if not winds(spec) or (not has_lost_zones(spec) and not spec.has("open")):
+		return false
+	var pc := path_coords(spec, from)
+	var k := LINE_STEP
+	while k <= length:
+		var p := path_point(spec, pc.x + signf(way) * k, pc.y)
+		if in_lost(spec, p, margin) or near_open_edge(spec, p, margin):
+			return true
+		k += LINE_STEP
+	return false
 
 
 ## For bots on a winding hole: the furthest centreline point toward the cup,
@@ -830,14 +894,21 @@ func round_step(sim: RoundSim) -> void:
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		var at := Vector2(f.pos.x, f.pos.z)
-		if f.is_in() and f.state != Fighter.State.LEDGE and f.pos.y > -0.001 and on_floor(at, Rules.GOLF_FU_HALF.y):
-			if f.pos.y < 0.001:
-				footing[id] = at  # standing on it
+		if not (f.is_in() and f.state != Fighter.State.LEDGE and f.pos.y > -0.001 and on_floor(at, Rules.GOLF_FU_HALF.y)):
+			_left_floor[id] = true  # over the void, falling or hanging off the edge
+			_stood.erase(id)
+			continue
+		if f.pos.y < 0.001 and f.state != Fighter.State.KNOCKBACK:
+			# On its feet: once it has stood a moment, this is its footing.
+			_stood[id] = float(_stood.get(id, 0.0)) + Rules.DT
+			if float(_stood[id]) >= Rules.GOLF_FU_FOOTING_STAND - 0.0001 and _take_footing(spec, id, at):
 				_left_floor.erase(id)
-			elif not _left_floor.has(id):
-				footing[id] = at  # knocked through the air, still over its own floor
 		else:
-			_left_floor[id] = true
+			# Knocked along or through the air: still over the floor it went
+			# off from only until it first leaves it.
+			_stood.erase(id)
+			if not _left_floor.has(id):
+				_take_footing(spec, id, at)
 	for id: int in balls:
 		var shot: GongBall = balls[id]
 		shot.state_time += Rules.DT
@@ -854,9 +925,9 @@ func round_step(sim: RoundSim) -> void:
 			elif entry == INF:
 				var at := Vector2(shot.pos.x, shot.pos.z)
 				if spec.has("open") and shot.pos.y < 0.0 and not on_floor(at, Rules.GOLF_FU_HALF.y):
-					_splash(sim, id, shot, false)  # down into the void
+					_dunk(sim, id, shot, false)  # down into the void
 				elif shot.pos.y <= 0.001 and in_lost(spec, at):
-					_splash(sim, id, shot, true)  # into a lost-ball zone
+					_dunk(sim, id, shot, true)  # into a lost-ball zone
 		shot.pinned = false
 		shot.hit_this_tick = false
 	if winner != RoundSim.NO_WINNER:
@@ -868,30 +939,49 @@ func round_step(sim: RoundSim) -> void:
 		sim.finish_hole(winner)
 
 
-## A ball is lost: it waits Rules.GOLF_FU_SPLASH_TIME (falling on into the
+## A ball is lost: it waits Rules.GOLF_FU_DUNK_TIME (falling on into the
 ## void, or sinking where it is), then comes back (_while_lost).
-func _splash(sim: RoundSim, id: int, shot: GongBall, sinking: bool) -> void:
+func _dunk(sim: RoundSim, id: int, shot: GongBall, sinking: bool) -> void:
 	lost[id] = [sim.fight_time, sinking]
 	_skipping_cup.erase(id)
-	strokes[id] = int(strokes[id]) + Rules.GOLF_FU_SPLASH_STROKES
+	strokes[id] = int(strokes[id]) + Rules.GOLF_FU_DUNK_STROKES
 	if sinking:
 		shot.vel = Vector3.ZERO
 	var at := Vector2(shot.pos.x, shot.pos.z)
-	sim.events.append({"t": "golf_fu_splash", "id": id, "x": at.x, "z": at.y,
+	sim.events.append({"t": "golf_fu_dunk", "id": id, "x": at.x, "z": at.y,
 		"y": shot.pos.y + terrain_at(layout(), at), "void": not sinking})
+
+
+## Takes this spot as fighter id's footing, unless it is further along the
+## path than it could have walked from the last one (another leg, reached
+## across the void): Rules.GOLF_FU_FOOTING_STRETCH and _SLACK.
+func _take_footing(spec: Dictionary, id: int, at: Vector2) -> bool:
+	if winds(spec):
+		var s := float(path_nearest(spec, at)[1])
+		if footing.has(id) and _footing_s.has(id):
+			var walked := at.distance_to(footing[id] as Vector2)
+			if absf(s - float(_footing_s[id])) > walked * Rules.GOLF_FU_FOOTING_STRETCH + Rules.GOLF_FU_FOOTING_SLACK:
+				return false
+		_footing_s[id] = s
+	footing[id] = at
+	return true
 
 
 func _while_lost(sim: RoundSim, id: int, shot: GongBall) -> void:
 	var entry: Array = lost[id]
-	if sim.fight_time - float(entry[0]) >= Rules.GOLF_FU_SPLASH_TIME - 0.0001:
+	if sim.fight_time - float(entry[0]) >= Rules.GOLF_FU_DUNK_TIME - 0.0001:
 		var spot: Vector2 = struck_from[id]
+		# Out of a Riser or Slider standing there now (on the floor still).
+		var clear := resolve_solid(resolve_solid(Vector3(spot.x, 0.0, spot.y), Rules.GONG_BALL_RADIUS), Rules.GONG_BALL_RADIUS)
+		if on_floor(Vector2(clear.x, clear.z), Rules.GOLF_FU_HALF.y, Rules.GONG_BALL_RADIUS):
+			spot = Vector2(clear.x, clear.z)
 		shot.pos = Vector3(spot.x, 0.0, spot.y)
 		shot.vel = Vector3.ZERO
 		lost.erase(id)
 		sim.events.append({"t": "golf_fu_return", "id": id, "x": spot.x, "z": spot.y})
 		return
 	if bool(entry[1]):
-		shot.pos.y -= Rules.GOLF_FU_SPLASH_SINK * Rules.DT
+		shot.pos.y -= Rules.GOLF_FU_DUNK_SINK * Rules.DT
 	else:
 		shot.vel.y -= Rules.GRAVITY * Rules.DT
 		shot.pos += shot.vel * Rules.DT

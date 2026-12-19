@@ -169,9 +169,9 @@ One remaining chance to fight in the Round. A Ring-out spends a Stock. A fighter
 A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing chips it up (a lob trades pace for height and checks up where it lands), a Swing released while running across your aim bends it, a Parry traps it, or heads it away along your aim when it comes in the air, a fighter in its path blocks a low lob, walking carries it, and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
 _Avoid_: soccer, football (for the mode); Gong Golf (its old name)
 
-**Splash**:
+**Dunk**:
 In Golf-Fu, a lost ball: one that rolls off the fairway into the void (where a stretch has no rail) or comes down onto a lost-ball zone (a pond). A moment later it is back on the spot it was last struck from, standing still, and the shot count shows one more.
-_Avoid_: out of bounds, OB, penalty
+_Avoid_: Splash, out of bounds, OB, penalty
 
 **Kickoff**:
 In Gongball, the moment after a goal when everyone is set back on their starting spots and held still, with the ball on the centre spot and the team that conceded lined up beside it.
