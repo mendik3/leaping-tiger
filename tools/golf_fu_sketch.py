@@ -23,6 +23,11 @@ import sys
 
 GAP = 5.0
 HEDGE_GAP = 8.5
+MAX_TAPER = 0.2        # half-width change per metre of path, at most
+FIGHTER_MIN_W = 0.9    # the narrowest fighter (a light, radius 0.45)
+FIGHTER_RADII = {"light": 0.45, "medium": 0.55, "heavy": 0.7}
+WALK, SPRINT = 5.5, 5.5 * 1.35
+FRICTION = 2.4         # ball friction, m/s^2
 MIN_LEN, MAX_LEN = 130.0, 300.0
 OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "golf-fu-sketches")
 
@@ -180,6 +185,8 @@ class Hole:
         for (s0, w0), (s1, w1) in zip(self.stations, self.stations[1:]):
             if abs(w1 - w0) < 1e-6:
                 continue
+            if abs(w1 - w0) / (s1 - s0) > MAX_TAPER + 1e-6:
+                problems.append("width taper s=%.0f-%.0f is abrupt (%.2f m per m)" % (s0, s1, abs(w1 - w0) / (s1 - s0)))
             for pc in self.shape["pieces"]:
                 if pc[0] == "arc" and pc[5] < s1 and pc[5] + pc[6] > s0:
                     problems.append("width taper s=%.0f-%.0f runs into a bend" % (s0, s1))
@@ -285,6 +292,83 @@ def furniture_problems(hole):
     return out
 
 
+def stream_pool_problems(hole):
+    """Every stream must run into a pond: its end inside the pond's circle."""
+    out = []
+    ponds = [it for it in hole.items if it["k"] == "pond"]
+    for it in hole.items:
+        if it["k"] != "stream":
+            continue
+        end = hole.at(it["s"][1], (it["off"][0] + it["off"][1]) / 2)
+        if not any(math.dist(end, hole.at(p["s"], p["off"])) <= p["r"] for p in ponds):
+            out.append("stream ending s=%.0f does not reach a pond" % it["s"][1])
+    return out
+
+
+def abacus_problems(hole):
+    """At the start no gap on a rod (rail to bead, bead to bead) lets the
+    narrowest fighter or a ball through, and every bead sits inside the rails."""
+    out = []
+    for it in hole.items:
+        if it["k"] != "abacus":
+            continue
+        w, r = hole.w(it["s"]), it["r"]
+        beads = sorted(it["beads"])
+        edges = [-w] + [x for b in beads for x in (b - r, b + r)] + [w]
+        for a, b in zip(edges[0::2], edges[1::2]):
+            if b - a < -1e-6:
+                out.append("abacus s=%.0f: a bead overhangs or overlaps" % it["s"])
+            elif b - a >= FIGHTER_MIN_W:
+                out.append("abacus s=%.0f: a %.1f m gap at the start" % (it["s"], b - a))
+    return out
+
+
+def gauntlet_report(hole):
+    """Run walkers (each radius, walking and sprinting) and balls through a
+    dummy group's windows; return the entry slack (s) for each."""
+    g = getattr(hole, "gauntlet", None)
+    if not g:
+        return None
+    ds = [it for it in hole.items if it["k"] == "gdummy"]
+    ds = sorted(ds, key=lambda it: it["s"])
+    cyc, open_, lag = g["cycle"], g["open"], g["lag"]
+
+    def ok(times_in_out):
+        # times relative to dummy 1 opening; dummy k is open [k*lag, k*lag+open]
+        return all(k * lag - 1e-9 <= a and b <= k * lag + open_ + 1e-9 for k, (a, b) in enumerate(times_in_out))
+
+    def slack(move, rad):
+        good = []
+        te = -1.0
+        while te <= 1.5:
+            spans = []
+            for it in ds:
+                a = move(it["s"] - it["r"] - rad - ds[0]["s"])
+                b = move(it["s"] + it["r"] + rad - ds[0]["s"])
+                spans.append((te + a, te + b))
+            if ok(spans):
+                good.append(te)
+            te += 0.01
+        return (max(good) - min(good)) if good else 0.0
+
+    rep = {}
+    for name, rad in FIGHTER_RADII.items():
+        for label, v in (("walk", WALK), ("sprint", SPRINT)):
+            rep["%s %s" % (name, label)] = slack(lambda d, v=v: d / v, rad)
+    dec = FRICTION * g["lane_friction"]
+    for v0 in g["ball_speeds"]:
+        def t_of(d, v0=v0):
+            # time for a ball starting dummy 1's zone edge at v0 to cover d (from s = dummy 1's s)
+            d0 = -(ds[0]["r"] + BALL)
+            dd = d - d0
+            disc = v0 * v0 - 2 * dec * dd
+            return 1e9 if disc < 0 else (v0 - math.sqrt(disc)) / dec
+        def ball_move(d, t_of=t_of, d0=-(ds[0]["r"] + BALL)):
+            return t_of(d) - t_of(d0)
+        rep["ball %.1f m/s" % v0] = slack(ball_move, BALL)
+    return rep
+
+
 def _seg_dist(p, seg):
     a, b = seg
     ab = (b[0] - a[0], b[1] - a[1])
@@ -332,15 +416,16 @@ HOLES = [
              dict(k="dummy", s=146, off=-1.8, r=2.3),
          ],
          brawl=[(16, 1.5, 4.5, "opening scrum"), (60, 0, 4.0, ""), (95, 0, 6.5, "the gauntlet")],
+         gauntlet=dict(cycle=4.0, open=1.6, lag=0.7, lane_friction=0.25, ball_speeds=[6.0, 6.5, 7.0, 7.5]),
          inset=dict(title="Close-up: the dummy gauntlet and the ski-jump over it", centre=94.0, scale=15.0,
                     at=(20, 520), w=560, h=300,
                     timeline=dict(cycle=4.0,
-                                  rows=[("dummy 1", [(3.0, 3.9)]), ("dummy 2", [(3.7, 4.6)]), ("dummy 3", [(4.4, 5.3)])],
+                                  rows=[("dummy 1", [(3.0, 4.6)]), ("dummy 2", [(3.7, 5.3)]), ("dummy 3", [(4.4, 6.0)])],
                                   beats=[(0.0, "clack"), (1.0, "clack"), (2.0, "clack"), (3.0, "DONG")],
-                                  notes=["The gap runs down the line at ~5.7 m/s, a brisk walk: a ball rolling",
-                                         "into dummy 1 as it opens at about 6 m/s (the lane is polished",
-                                         "lacquer, so it barely slows) meets each next dummy as it opens.",
-                                         "Early or late: batted back. Every fighter walks the same wave.",
+                                  notes=["Each dummy lifts its arms for 1.6 s, the next 0.7 s later: a wave",
+                                         "at ~5.7 m/s. Walking in on the DONG gives 0.45-0.54 s of slack",
+                                         "(heavy to light); a ball entering at 6-7.5 m/s on the polished",
+                                         "lacquer lane gets 0.3-0.5 s. Early or late: batted back.",
                                          "Neighbours spin opposite ways, like gears; one shared phase."])),
          notes=[(16, -5.0, "quiet lane behind the bamboo row: no scrum, but it ends in sand", -6, -9),
                 (60, 2.0, "wooden dummy: go round, or knock a rival into it", 10, -14),
@@ -358,7 +443,7 @@ HOLES = [
          tee=4, cup=175,
          beams=[dict(s=(60, 107.5), half=1.3, kind="gate", gong=(50, 3.4))],
          items=[
-             dict(k="stream", s=(10, 66), off=(-4.2, -2.0)),
+             dict(k="stream", s=(10, 69), off=(-4.2, -2.0)),
              dict(k="pond", s=70.5, off=-3.9, r=2.4),
              dict(k="bumper", s=20, off=2.6, r=1.1), dict(k="bumper", s=40, off=0.5, r=1.1),
              dict(k="lantern", s=30, off=3.2, to=(118, 2.6), col="#d4ac0d"),
@@ -387,17 +472,17 @@ HOLES = [
              dict(k="rice", s=(24, 30), off=(1.0, 4.4)),
              dict(k="rice", s=(42, 48), off=(-4.4, -1.4)),
              dict(k="bumper", s=36, off=-0.5, r=1.0),
-             dict(k="ice", s=(62, 146), off=(-4.4, 4.4)),
-             dict(k="abacus", s=111, beads=[-3.4, -1.3, 1.6], r=1.0),
-             dict(k="abacus", s=116, beads=[-2.2, 0.9, 3.0], r=1.0),
-             dict(k="abacus", s=121, beads=[-3.6, -0.6, 2.4], r=1.0),
+             dict(k="ice", s=(62, 158), off=(-4.4, 4.4)),
+             dict(k="abacus", s=111, beads=[-2.7, 0.0, 2.8], r=1.0),
+             dict(k="abacus", s=116, beads=[-2.9, -0.1, 2.7], r=1.0),
+             dict(k="abacus", s=121, beads=[-2.7, 0.1, 2.7], r=1.0),
              dict(k="magnet", s=153, off=2.8, r=4.5),
-             dict(k="rice", s=(146, 149), off=(-4.9, -3.0)),
+             dict(k="rice", s=(144, 147), off=(-4.7, -3.0)),
              dict(k="rice", s=(156, 158.5), off=(-5.4, 5.4)),
          ],
          brawl=[(16, 1.5, 4.5, "opening scrum"), (116, 0, 5.5, "the abacus"), (151, 0, 3.5, "")],
          notes=[(27, 2.7, "sticky rice: a ball stops dead; fighters wade at 60%", 8, -8),
-                (80, 0, "lacquered hall: balls barely slow; fighters skid, knocks carry 1.5x", 10, 0),
+                (85, -4.5, "lacquered hall: balls barely slow; fighters skid, knocks carry 1.5x", -12, -4),
                 (116, -3.0, "giant abacus: three rods of beads, no lane open; shove beads to open one", -18, 4),
                 (153, 2.8, "magnet jade by the cup: pulls balls within 4.5 m", 8, 6),
                 (157, 0, "sticky rice catch behind the cup", -6, 6)]),
@@ -444,7 +529,7 @@ HOLES = [
          notes=[(16, 5.0, "quiet lane outside the lantern row", 4, 8),
                 (87, -1.5, "carry stair: walk over your ball to pick it up; any hit knocks it loose", -14, 0),
                 (87, 3.2, "monks' chute: a hard putt may climb it; short rolls back", 14, 4),
-                (124, -6.0, "turning courtyard: a ring wall with two doors turns; wait for a door to line up", 0, 15),
+                (124, -6.0, "turning courtyard: in by the gold door and the plain door meets you at the exit", 0, 15),
                 (124, -6.0, "temple bell: knock a rival into it to shake loose every resting ball", -14, -16)]),
 
     dict(n=6, id="river_festival", title="River Festival",
@@ -452,7 +537,7 @@ HOLES = [
          main="the tide and dragon boats, a moving cup",
          path=[(-56, -24), (-48, -24), (-16, -24), (24, -24), (24, 8), (-40, 8), (-40, 36), (-4, 36)],
          bend=12, heights=[0.6, 0.6, 0.6, 0.6, 0.2, 0.0, 0.2, 0.2],
-         stations=[(0, 6.5), (16, 6.5), (36, 4.5), (87, 4.5), (94.5, 6.0), (172.6, 6.0), (176.4, 4.5), (198, 4.5), (206, 5.0)],
+         stations=[(0, 6.5), (16, 6.5), (36, 4.5), (87, 4.5), (94.5, 6.0), (196, 6.0), (206, 5.0)],
          tee=4, cup=214,
          items=[
              dict(k="bumper", s=22, off=2.8, r=1.2), dict(k="bumper", s=42, off=-2.4, r=1.2),
@@ -507,7 +592,7 @@ HOLES = [
          stations=[(0, 6.5), (26, 6.5), (48, 4.5), (252, 4.5), (266, 5.5)],
          tee=4, cup=272,
          items=[
-             dict(k="stream", s=(14, 66), off=(1.6, 4.0)),
+             dict(k="stream", s=(14, 68), off=(1.6, 4.0)),
              dict(k="pond", s=69, off=2.8, r=1.7),
              dict(k="bumper", s=40, off=-3.4, r=1.1),
              dict(k="wheel", s=103, off=(0.6, 4.4)),
@@ -515,9 +600,9 @@ HOLES = [
              dict(k="pond", s=146.5, off=-3.3, r=1.1),
              dict(k="sand", s=(144.5, 149), off=(-2.1, -0.3)),
              dict(k="boost", s=(144.5, 149), off=(0.3, 2.1)),
-             dict(k="stream", s=(144.5, 185), off=(2.4, 4.3)),
+             dict(k="stream", s=(144.5, 187.5), off=(2.4, 4.3)),
              dict(k="pond", s=188, off=2.9, r=1.5),
-             dict(k="stream", s=(212, 262), off=(1.4, 4.0)),
+             dict(k="stream", s=(212, 263.5), off=(1.4, 4.0)),
              dict(k="pond", s=264, off=2.7, r=1.7),
              dict(k="wheel", s=236, off=(0.6, 4.4)),
              dict(k="boost", s=(244, 248), off=(-4.0, -0.8)),
@@ -1003,12 +1088,14 @@ def draw_item(c, hole, it, detail):
         c.circle(cen, it["r"], height_colour(hole.h(it["s"])), "none")
         x, y = c.p(cen)
         R = it["r"] * c.S
-        # The ring wall with two doors 180 degrees apart (drawn at one moment).
-        for a0 in (20, 200):
-            a1 = a0 + 160
+        # The ring wall with a gold door and a plain door about 210 degrees
+        # apart (drawn at one moment).
+        for a0, a1 in ((18, 210), (228, 360)):
             p0 = (x + R * math.cos(math.radians(a0)), y + R * math.sin(math.radians(a0)))
             p1 = (x + R * math.cos(math.radians(a1)), y + R * math.sin(math.radians(a1)))
-            c.add('<path d="M%.1f,%.1f A%.1f,%.1f 0 0 1 %.1f,%.1f" fill="none" stroke="#5d4037" stroke-width="%.1f"/>' % (p0[0], p0[1], R, R, p1[0], p1[1], 4.0 if detail else 2.5))
+            c.add('<path d="M%.1f,%.1f A%.1f,%.1f 0 %d 1 %.1f,%.1f" fill="none" stroke="#5d4037" stroke-width="%.1f"/>' % (p0[0], p0[1], R, R, 1 if a1 - a0 > 180 else 0, p1[0], p1[1], 4.0 if detail else 2.5))
+        gold = (x + R * math.cos(math.radians(9)), y + R * math.sin(math.radians(9)))
+        c.add('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#d4ac0d" stroke="%s"/>' % (gold[0], gold[1], 0.7 * c.S, INK))
         if detail:
             rr = R + 9
             c.add('<path d="M%.1f,%.1f A%.1f,%.1f 0 0 1 %.1f,%.1f" fill="none" stroke="#5d4037" stroke-width="1.5" marker-end="url(#arr)"/>' % (x + rr, y, rr, rr, x, y + rr))
@@ -1383,7 +1470,11 @@ def main():
     for d in HOLES:
         d.setdefault("width", 4.5)
         h = Hole(d)
-        problems = h.check() + furniture_problems(h)
+        problems = h.check() + furniture_problems(h) + stream_pool_problems(h) + abacus_problems(h)
+        gr = gauntlet_report(h)
+        if gr:
+            print("   gauntlet entry slack (s): " + ", ".join("%s %.2f" % kv for kv in gr.items()))
+            problems += ["gauntlet: %s has only %.2f s of slack" % kv for kv in gr.items() if kv[1] < 0.3]
         print("%d %-14s %5.0f m  %s" % (h.n, h.title, h.L, "ok" if not problems else "; ".join(problems)))
         bad = bad or bool(problems)
         for side, s0, s1 in h.hedges():

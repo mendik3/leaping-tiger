@@ -29,6 +29,10 @@ This was designed on 2026-12-19 from decisions the user passed on through the co
   - furniture on the fairway, courtyard and bridge clearance
   - drum and kicker flights
   - where hedges are needed
+  - every stream ending in its pool
+  - no taper steeper than 0.2 m of half-width per metre
+  - the abacus starting closed (every gap under 0.9 m, the narrowest fighter)
+  - walkers of each size, and balls, fitting through the gauntlet's wave with at least 0.3 s of slack
 - The script holds every waypoint, width station, height and obstacle position, for a builder to copy.
 
 ## The course at a glance
@@ -167,7 +171,7 @@ From the bench estimate in the review: a medium fighter walks 5.5 m/s, a full Sw
   - A Front-runner can't sprint the calm.
   - The saving is down to 25 m.
   - Plank 2 is the see-saw.
-- **Dribbling:** a fighter can't dribble its ball along a Plank by walking into it. In Golf-Fu, walking into a ball doesn't move it (today's rule; keep it).
+- **Dribbling:** a fighter must not be able to dribble its ball along a Plank by walking into it. A grep of `golf_fu.gd` and `round_sim.gd` finds no Golf-Fu fighter-ball contact (only strikes move the ball), but the bench (step 0) must confirm it. If walking does push the ball, turn that off in Golf-Fu, which the carry zone needs anyway.
 
 ### Ball flourishes (about one stroke each)
 - **Teleport lanterns** (Lantern Banks): the gold pair skips the hairpin for the ball; the blue pair hops the sand to the green's apron.
@@ -194,9 +198,9 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - The lane floor is polished lacquer, so a ball barely slows through it.
   - **The rhythm**, in a 4 s cycle:
     - Clack, clack, clack on the beats, then a temple-drum DONG.
-    - Dummy 1 lifts its arms for 0.9 s, dummy 2 opens 0.7 s later, dummy 3 0.7 s after that.
-    - The gap runs down the line at about 5.7 m/s, a brisk walk. Every fighter can walk it, and sprinting gives slack.
-    - A ball rolling into dummy 1 as it opens at about 6 m/s (a soft Swing from the pace mark at s 80, on the DONG) meets each next dummy as it opens.
+    - Dummy 1 lifts its arms for 1.6 s, dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
+    - **Fighters** walking in on the DONG get 0.45-0.54 s of slack: heavy (radius 0.7) to light, by the script's run of each size at 5.5 m/s. Sprinting gives about the same. The Front-runner can walk it.
+    - **A ball** entering dummy 1's sweep at 6-7.5 m/s as it opens gets 0.3-0.5 s of slack on the polished lane (a soft Swing from the pace mark at s 80, on the DONG). Slower than 6 m/s, it is caught by dummy 3.
     - Early or late, an arm bats it back.
   - **The bamboo ski-jump** (a kicker, lip at s 87.5, across -1.6, lift 20): a ball at 10.9 m/s or more at the lip flies 1.3 s, apex about 6.7 m, and lands 14.5-18.8 m on, past dummy 3. Short, it lands among the arms. A fighter standing past the gauntlet blocks it.
   - Wooden dummy A mid-fairway (s 60), the lesson before the gauntlet. It sits off centre, and bots walk round its sweep.
@@ -241,8 +245,9 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - **Lacquer ice:** the halls (s 62-146) are polished red lacquer.
     - Balls roll at a quarter of normal friction.
     - Fighters skid: they gain and lose walking speed slowly, and knocks carry 1.5x, so the hall's open sides are deadly.
+    - The lacquer runs on over the green (to s 158).
   - **Sticky rice:** white rice-paste patches stop a ball dead, and fighters wade through them at 60%. Two patches lie on the tee court, one beside the green, and a catch line behind the cup.
-  - **The giant abacus:** three rods across the hall (s 111, 116, 121), three red beads each (1 m radius). No gap on any rod is wide enough for a ball or a fighter at the start.
+  - **The giant abacus:** three rods across the hall (s 111, 116, 121), three red beads each (1 m radius). At the start every gap on every rod is 0.6-0.8 m, too narrow for a ball (1.3 m) or the narrowest fighter (0.9 m, a light).
     - A strike shoves a bead along its rod; on lacquer it slides far.
     - Beads knock beads, so you can open a lane for yourself, or close one on a rival.
   - **The magnet jade:** a jade charm 2.8 m right of the cup pulls balls within 4.5 m. On the slick green it can sling a putt round into the cup, or out past it into the rice.
@@ -284,11 +289,12 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - In this **carry zone**, walking over your own ball (resting, or slower than 2 m/s) picks it up.
     - Carrying, you walk at `GOLF_FU_CARRY_WALK` 0.75x and can't sprint. Swing sets the ball down in front of you, Dodge and Parry keep it.
     - Any hit knocks it loose and it bounces back down the stair. Leaving the zone sets it down at the edge.
-  - **The monks' chute:** a 1.6 m stone ramp beside the stair (balls only). A hard, straight putt (about 12 m/s or more) climbs it; short, it rolls back down. It saves carrying and walking slowly, at the risk of a stroke.
+  - **The monks' chute:** a 1.6 m stone ramp beside the stair (balls only). A hard, straight putt (10 m/s or more, set by the chute's slope) climbs it; short, it rolls back down. It saves carrying and walking slowly, at the risk of a stroke.
   - **The turning courtyard** at the top (radius 11 m):
     - A fixed round floor with a ring wall that turns once per `GOLF_FU_COURT_TURN` 20 s.
-    - The wall has two doors, 3 m wide, opposite each other. The path's entry and exit gates are fixed in the outer frame.
-    - A door passes each gate every 10 s and is open for about 1.5 s. You get in on one door and wait for a door at the exit.
+    - The wall has two 3 m doors: a **gold door** and a plain one. The path's entry and exit gates are fixed in the outer frame, about 156° apart round the ring.
+    - The doors are set apart by the gates' angle plus about 3 s of turn (about 210°). So whoever comes in by the gold door and walks straight across meets the plain door at the exit.
+    - Whoever comes in by the plain door waits about 9 s for the gold door to come round. Each door lines up with a gate for about 1.5 s.
     - Inside there are no Ring-outs: the wall keeps everyone in.
   - **The temple bell** hangs at the courtyard's centre.
     - A fighter knocked into it at `GOLF_FU_BELL_KNOCK` 5 m/s or more rings it: a BOOM that shakes every resting ball within `GOLF_FU_BELL_RADIUS` 10 m by `GOLF_FU_BELL_SHAKE` 4 m/s.
@@ -336,6 +342,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - A tile **crumbles** `GOLF_FU_TILE_CRUMBLE` 0.6 s after anything touches it, and **regrows** `GOLF_FU_TILE_REGROW` 8 s later.
     - At walking pace a tile is crossed in about 0.4 s, so you're fine while you keep moving. Struck, Parrying or stopping, you fall: a Ring-out, back at the spine end.
     - A follower closer than about 3 m falls too, and the next crosser must wait up to 8 s. First across wins it.
+    - A tile is touched by a fighter's centre (and a ball's centre), so brushing an edge doesn't break the next tile.
   - **The dragon-tongue kicker** (balls only, lip at s 166, lift 19): at 10.4-16.7 m/s at the lip, the ball jumps the corner and lands across the last Leg, 14-23 m on. Slower, it falls into the void and is Dunked.
     - It lands square to the Leg, so it can't run on to the cup (17 m away).
   - The war drum at the corner of Legs 2 and 3 (balls).
@@ -489,6 +496,7 @@ Values are **starting points**, to become `rules.gd` tunables under these names.
 **Engine: hard. Simplest version:** a **fixed** round floor (a disc added to the floor test, at the path's height) with a **turning ring wall**. The floor doesn't turn, nothing rides it, and the path ribbon passes through the disc as usual, so `path_nearest` and progress still work.
 - **The ring:** segments with two 3 m doors 180° apart. Its angle is `GOLF_FU_COURT_TURN` 20 s per turn, a pure function of the clock.
 - **Gates:** the entry and exit are fixed openings in the outer frame where the path meets the disc.
+- **Doors:** a gold door and a plain door, set apart by the gates' angle plus `GOLF_FU_COURT_CROSS` 3 s of turn, so a prompt crossing from the gold door meets the plain door at the exit.
 - **Balls and fighters:** both collide with the ring segments. A ball can pass only through a door lined up with a gate.
 - **No Ring-outs inside.**
 - **Readability:** gold-painted door frames, a floor arrow at each gate, and a wooden ratchet that clicks faster as a door nears a gate.
@@ -556,7 +564,7 @@ The rules:
   - Beads slow at `GOLF_FU_BEAD_FRICTION` 3 m/s² (on lacquer), knock each other (equal masses, elastic) and stop at the rod ends.
 - **Balls:** beads are moving Bumpers. A ball hitting a bead nudges it at 0.3x its speed.
 - **Fighters:** beads are solid; a fighter can't push one by walking.
-- **The start:** no gap on any rod is wide enough for a ball (1.3 m) or a fighter (1.2 m for the heaviest).
+- **The start:** every gap is under 0.9 m: too narrow for a ball (1.3 m) or the narrowest fighter (a light, 0.9 m; a heavy needs 1.4 m).
 - **Readability:** wooden clacks; a gap wide enough for a ball lights its painted floor marks.
 - **Bots:** strike the bead in front toward the wider side until their line is open.
 - **Engine:** medium.
@@ -585,7 +593,7 @@ Unchanged in look:
 - **Wooden dummy** (`mook_jong`): three arms, one turn per 4 s; a Hazard strike on fighters (knock 6, drain 12); a Parry reverses a lone dummy.
 - **Wooden dummy groups** (the gauntlet):
   - Dummies in a group share **one phase** (the sync rule). Dummy k is open from `cycle - 1 + k × lag` for `open` seconds.
-  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 0.9 s, `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
+  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 1.6 s, `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
   - A Parry on a grouped arm protects the fighter but never shifts the group.
 - **Rocket strip** (was "firecracker strip"; "Firecracker" is already a glossary term): +6 m/s to a ball, shoves fighters (a Shockwave), re-arms after 1.5 s (state: re-arm tick per strip).
 - **Plank:** a straight railless chord; a fall returns to the end stepped on from.
@@ -594,7 +602,10 @@ Unchanged in look:
 
 ## Engine changes
 
-All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fighter.step`'s inputs and the view. None needs an ADR.
+All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fighter.step`'s inputs and the view. Checked against the ADR titles:
+- Nothing here contradicts an ADR, as long as all new state stays in the rollback sim (ADR 0011).
+- The standard walk only overrides archetype speed inside one mode.
+- The Smash-against-a-wall change touches the glossary, not an ADR (open question 2).
 
 1. **Split `golf_fu.gd`** into a core (path, floor, progress, balls) and one module per gimmick family. Do this before the gimmicks, so builders can work in parallel without rewriting one file.
 2. **One floor interface** used by everything (height, slope, rails, progress, bot sight, the camera):
@@ -608,7 +619,7 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
    - Ring-out return to the Leg last stood on.
    - The leg-jump guard.
    - Front-row rotation.
-   - Surface inputs to `Fighter.step` (grip, walk multiplier, no-sprint).
+   - Surface inputs to `Fighter.step` (grip, walk multiplier, no-sprint). Sprint is read from `input.sprint` in `Fighter.step` today (not while charging), so the Front-runner's rule is a flag that ignores it.
 5. **Balls:** the flight flag, Dunk and stroke spots, surfaces (lacquer, rice, mud, shallows, streams as a floor), gong walls, magnet, moving cup, lanterns and the mouth.
 6. **Strikers and moving floor:** the dummies and groups, wheels, gate and gong, bell, abacus, tiles, see-saw, courtyard ring, wind, and the tide with its boats.
 7. **Stored state** (all in `GolfFu`):
@@ -693,7 +704,7 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
   - a boat carries a ball to the dock
   - the pachinko board is deterministic
   - a bead slides and stops, and blocks a fighter
-- **Kept gimmicks:** the gauntlet passes a 6 m/s ball on the DONG and bats back one 0.5 s off. Each kicker's numbers hold. A Riser near a rail can't throw a ball over it.
+- **Kept gimmicks:** the gauntlet passes a 6.5 m/s ball and a heavy walker entering on the DONG, and bats back a ball 0.6 s off. Each kicker's numbers hold. A Riser near a rail can't throw a ball over it.
 - **Bots, gating each hole:** a lone bot of each archetype holes out on 20 seeds within twice the hole's expected time (length / 5.5 + 1.2 s per stroke, times 1.5 for gimmicks).
 
 ## Suggested build order (one builder helper each, Fable review on each)
@@ -833,7 +844,9 @@ Each was borrowed as a mechanic and re-dressed; no hole copies another game's la
    - **Recommend:** keep it, since it is open to everyone at once and needs a Swing first. If the bench shows everyone always takes it, move the gong 5 m further back.
 8. **Stalls with no time limit.**
    - **Recommend:** nothing should stall a human. The per-hole bot test guards bots. An idle Room that never finishes is still the user's call.
-9. **If chips come back later:**
+9. **The dragon's back helps the leader.** The first across shuts it for 8 s behind them, which works against the catch-up rule.
+   - **Recommend:** keep it as the hole's one first-come prize; the Front-runner, unable to sprint, is often not first there. If the bench shows it snowballs, let a tile under a Front-runner crumble in 0.4 s instead of 0.6.
+10. **If chips come back later:**
    - Lobs would clear the gauntlet, the abacus and the courtyard ring.
    - The tee lawns and greens near far Legs (Thunder Drums, Lantern Banks) would need roofs or moving.
    - Decide when chips return.
