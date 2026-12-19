@@ -8,8 +8,8 @@ The user found the teleport lantern pairs too strong: two ball shortcuts on top 
 
 1. **Hole data and engine piece A: trap lanterns replace teleport lanterns.**
    - Lantern Banks' lanterns are now one-way traps that move on a wire. A ball rolling under one is thrown back up the hole to that lantern's exit.
-   - There are two: gold sweeps across the tee Leg, and violet glides along the gate bridge's landing.
-   - The gate bridge is now the hole's only shortcut, and the violet lantern guards its far end.
+   - There are two: gold sweeps across the tee Leg, and violet swings across the middle of the gate bridge.
+   - The gate bridge is now the hole's only shortcut, and the violet lantern taxes only that route: a ball caught on the bridge goes back behind the gate.
    - The rules are under [Trap lanterns](#trap-lanterns-balls-only), and the hole is under [Lantern Banks](#2-lantern-banks-178-m).
 2. **Course-wide: a relocated ball's stroke spot moves with it.** A ball dropped at a trap lantern's exit has its stroke spot reset there, so a Dunk afterwards can't return it forward.
 3. **Client (step 9): an off-screen ball arrow and a "your ball went HERE" moment** after every teleport, throw-back or Dunk. See Engine changes, item 8.
@@ -210,7 +210,7 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 | Hole | Route | Saves | Risk | Balance |
 |------|-------|------:|------|---------|
 | Bamboo Bend | ride the gauntlet's wave (forced) | - | mistime it and the arms strike you back | the hole's rhythm test |
-| Lantern Banks | the gong gate bridge | 27 m, ~5 s | a Swing on the gong (~1 s), reaching the gate in 4 s, no rails over koi water, rivals using your opening, and the violet trap lantern on the landing | good with the gong to yourself; a coin flip in a crowd; a careless putt off the landing gives it all back |
+| Lantern Banks | the gong gate bridge | 27 m, ~5 s | a Swing on the gong (~1 s), reaching the gate in 4 s, no rails over koi water, rivals using your opening, and the violet trap lantern swinging across it | good with the gong to yourself; a coin flip in a crowd; a mistimed bridge putt goes back behind the gate |
 | Jade Pavilion | shove a lane open in the abacus | - (forced) | rivals shove it shut; lacquer skids | the hole's brawl |
 | Thunder Drums | drum B's fighter throw | 25 m, ~4.5 s | wait up to 5 s on the skin for the drummer's beat; any hit knocks you off; a strike in the air is a Ring-out into the gap | even in a crowd, good alone |
 | Bell Temple | carry the ball up the stair, or putt the chute | - | a hit while carrying drops the ball down the stair | the hole's carry fight |
@@ -280,15 +280,17 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - It can't be shut early or held open. Anyone's ball or fighter may use it while open.
   - **Trap lanterns** (balls only; rules under [Trap lanterns](#trap-lanterns-balls-only)):
     - **Gold**, on the tee Leg at s 31: it sweeps across the fairway from across -1.0 to +3.6 and back every 4.5 s. Only the stream lane (ball centre across -4.2 to -1.9) is never under it. A ball caught here drops at the gold exit, s 11 across +3.6, just behind the opening scrum: 20 m back.
-    - **Violet**, on the return Leg at across +1.2: it glides along from s 112 to s 132 and back every 12 s, right where the gate bridge lands (s 107.5). Two lanes are never under it: hug the right rail (ball centre across +2.1 to +3.9), or thread between it and the sand (about -1.2 to +0.3). A ball caught here drops at the violet exit in the hairpin, s 82 across +2.0: 30-50 m back, which undoes the bridge's gain.
+    - **Violet**, hung across the middle of the gate bridge: it swings from 1.8 m out over the koi water on one side to 1.8 m out on the other, every 3 s. The bridge is 2.6 m wide, so no lane on it is ever clear: you time it. Its middle is shut a third of the time, and the longest wait is 0.6 s, so the 4 s gate gives two or three clean windows. A ball caught here drops at the violet exit behind the gate, s 55 across +1.0, beside the gong.
   - **Stream and koi ponds:** the stream fast lane along the tee Leg's left (s 10-69) pours into a koi pond at the hairpin's entry. It is now also the one lane the gold lantern never crosses, so dodging the lantern means risking the pond. Another koi pond lies behind the cup.
   - A Riser in the hairpin, a Slider on the dog-leg, sand.
 - **The gate's gamble:** the striker gives everyone behind them the same 4 s.
   - Strike it with your ball on the way past (a soft putt into the gong) and you lose nothing but aim.
   - Strike it with a Swing (about 0.45 s) and the gate is 10.5 m away: walking, you make it with about 1.6 s to spare, sprinting about 2.2 s. The Front-runner makes it too, with less time left for its ball.
   - The bridge has no rails over koi water: a knock off it is a Ring-out (back to the bridge's start) and a ball off it is Dunked.
-  - **Then the landing:** the violet lantern glides along it. A ball putted over the bridge without looking can be thrown back to the hairpin, about 3-6 s worse off than walking round. Look at its lead light, then putt behind it or down a clear lane.
-- **What a throw-back costs:** gold, about 20 m of walking plus one stroke, 5-6 s, like a Dunk. Violet, 30-50 m plus one stroke, 8-11 s.
+  - **Then the lantern:** the gate's 4 s and the violet lantern's 3 s beat must both line up for a ball. A mistimed bridge putt goes back behind the gate, which may have shut by then. Fighters walk under it, so a fighter can still take the bridge and leave the ball to go round.
+- **What a throw-back costs:**
+  - Gold: about 20 m of walking plus one stroke, 5-6 s, like a Dunk.
+  - Violet: a walk back off the bridge (10-15 m) plus one stroke, and then the gate again or the hairpin, about 8-15 s. That is more than the bridge saves, so a bridge putt is a real gamble. Walking the hairpin is never taxed by it.
 - **Identity:** "the garden that fights back". One shortcut, the gate, which everyone shares, and two lanterns that punish blind long putts. Hole 2 now teaches reading moving things as well as water and bridges, and there is no second ball shortcut (open question 11).
 - **Hedges:** none. The gap is 9-11 m and stays open for Ring-outs. Landing on the other Leg counts as one.
 - **Fighting:**
@@ -299,7 +301,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - Walk the hairpin by default.
   - Take the gate if it is open and they can reach the gate line in time (a pure function of the gate tick and the distance).
   - Never strike the gong for others at first.
-  - Before each putt across a lantern's wire, predict and wait (see Trap lanterns, Bots). Fall back on the clear lanes: the stream lane past gold, and the right rail past violet.
+  - Before each putt across a lantern's wire, predict and wait (see Trap lanterns, Bots). Fall back on the clear lanes: the stream lane past gold. On the bridge there is no clear lane, so a bot that can't find a window within the gate's time walks the ball round.
 
 ### 3. Jade Pavilion: 161 m (short hole)
 - **Mood:** a moonlit winter palace. Red-lacquer halls with jade roofs under snow, braziers glowing, frost on the balustrades, lantern light on polished floors.
@@ -496,9 +498,13 @@ A paper lantern hangs low from a wire strung between two red poles beyond the ra
 | Lantern | Wire | Period | Top speed | Exit | Thrown back | Always clear (ball centre) |
 |---------|------|-------:|----------:|------|------------:|----------------------------|
 | Gold | across at s 31, -1.0 to +3.6 | 4.5 s | 3.2 m/s | s 11, +3.6 | 20 m | the stream lane, -4.2 to -1.9 |
-| Violet | along s 112-132, at +1.2 | 12 s | 5.2 m/s | s 82, +2.0 (hairpin) | 30-50 m | +2.1 to +3.9 by the right rail; about -1.2 to +0.3 beside the sand |
+| Violet | across the gate bridge's middle, -1.8 to +1.8 | 3.0 s | 3.8 m/s | s 55, +1.0 (behind the gate) | back off the bridge | none on the bridge: timing only (middle shut 33%, longest wait 0.6 s) |
 
   - In the lanes the gold lantern sweeps, the longest wait for it to leave is 1.9 s (at its ends, where it slows). A putt at 6-14.6 m/s crosses its 1.8 m catch band in 0.1-0.3 s, so a timed putt has plenty of room.
+  - **Phases, set on purpose.** `t` is the time since the Hole started, and everyone tees off at once, so the first putts meet a lantern in the same place every game.
+    - Gold's phase is 3.15 s. A full tee putt down the middle reaches s 31 3.25-4.07 s after the start (charge 1.0-1.4 s plus a 2.25-2.7 s roll). Gold is then at its far end (across +3.1 to +3.6), so the opening full putt is safe. Soft, late or scrum-knocked balls are the ones at risk.
+    - Violet's phase is 0. The gate opens only when someone strikes the gong, so its timing against violet is never the same twice.
+  - **A lantern on a bridge** hangs from a wire across the bridge (the bridge index and the fraction along it, `at` 0.5). Its across is measured from the bridge's centre line, and it swings out over the koi water on both sides.
 - **Catch:** a ball on the ground (not flagged in flight) whose centre comes within `GOLF_FU_TRAP_RADIUS` 0.9 m of the lantern's floor point is caught, at any speed, rolling or at rest.
   - A resting ball can be caught when the lantern sweeps over it. That is fair because the wire is drawn on the floor and the lantern is slow at its ends. A ball left on the wire is a ball left in danger.
 - **Throw-back:** the ball vanishes in a paper puff and is hidden for `GOLF_FU_TRAP_RIDE` 0.8 s. Then it drops, at rest, on the lantern's **exit**: a set spot marked by a small standing lantern of the same colour, at least 10 m back up the hole.
@@ -511,6 +517,7 @@ A paper lantern hangs low from a wire strung between two red poles beyond the ra
 - **Telegraph** (direction and timing; the colours are kept away from the Front-runner's red):
   - **The wire on the floor:** a line of brass studs under the wire shows the whole track, with a small arrowhead at each end, like a Slider's track.
   - **A lead light:** a soft pool of the lantern's colour slides along the floor `GOLF_FU_TRAP_LEAD` 1.0 s ahead of the lantern (the same function at t + 1). You aim where the light is not.
+    - That is about a bridge putt's travel time to the violet lantern. For gold, a tee putt rolls 2.3-2.7 s, longer than the lead, so the wind-chime at each end gives the beat to count.
   - **The lantern leans** into its direction of travel, its tassel streaming behind, and the painted eyes on its paper look the way it is going.
   - **At each end** it slows, dims and turns with a wind-chime ting. That is the easiest moment to putt past.
   - **The catch circle:** the lantern's mouth glows on the floor at its true 0.9 m radius.
@@ -523,7 +530,7 @@ A paper lantern hangs low from a wire strung between two red poles beyond the ra
   - Moving catch points use Slider maths.
   - The ride reuses the mouth's hidden-ball countdown, with the stroke-spot reset.
   - Nothing new goes in the snapshot except the hidden ball and its throw-back counter (below), since the motion comes from fight time.
-- **Layout data:** `traps: [[s or [s0, s1], across or [a, b], period, phase, exit s, exit across, colour, clear lanes]]`.
+- **Layout data:** `traps: [[s or [s0, s1] or [bridge index, at], across or [a, b], period, phase, exit s, exit across, colour, clear lanes]]`. Lantern Banks uses an across wire on the fairway (gold) and one on a bridge (violet). The along wire stays in the engine for later holes.
 - **Tunables:** `GOLF_FU_TRAP_RADIUS` 0.9, `GOLF_FU_TRAP_RIDE` 0.8 s. `GOLF_FU_TRAP_LEAD` 1.0 s is client-only, and the period and phase are per lantern in the hole data.
 
 ### Magnet jade
@@ -806,6 +813,8 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
   - a trap lantern catches a rolling or resting ball within 0.9 m and not at 0.95 m, and never a ball in flight
   - a caught ball drops at rest on its exit 0.8 s later, with its stroke spot reset there, and takes the next fallback spot if the exit is taken
   - a Shockwave-knocked ball is caught like any other
+  - a lantern on the gate bridge catches a ball crossing the bridge, and its exit is behind the gate
+  - on Lantern Banks, a full tee putt down the middle is not caught by gold
   - the relocation counter rises by one per Dunk, throw-back, mouth ride or boat drop, and replays the same after a rollback
   - the magnet bends a passing putt
   - the moving cup holes a ball only where the cup is
@@ -967,7 +976,7 @@ Each was borrowed as a mechanic and re-dressed; no hole copies another game's la
    - The tee lawns and greens near far Legs (Thunder Drums, Lantern Banks) would need roofs or moving.
    - Decide when chips return.
 11. **Should Lantern Banks get a second ball shortcut** now that the teleport pairs are gone?
-   - **Recommend:** no. The gate bridge is the course's biggest saving and is open to everyone. A trap lantern guarding its landing gives it a cost. A second shortcut would make the hole about routes again rather than timing. Revisit if playtests find the hole flat.
+   - **Recommend:** no. The gate bridge is the course's biggest saving and is open to everyone. The violet lantern swinging across it gives it a cost, and only to that route. A second shortcut would make the hole about routes again rather than timing. Revisit if playtests find the hole flat.
 12. **Should trap lanterns touch fighters?** The user's rule is that obstacles hit fighters too.
    - **Recommend:** no. A moving post would block the walk without adding a decision, and the fighter's part is knocking rivals' balls under it. The other choice is a light paper bump (2 m/s, no Balance loss) as the lantern brushes past.
 13. **Off-screen arrows for rivals' balls?**

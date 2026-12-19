@@ -323,39 +323,65 @@ def abacus_problems(hole):
     return out
 
 
-def trap_at(it, t):
-    """A trap lantern's floor point (s, across) at fight time t: a pure
-    function of the clock, eased like a Slider (0.5 - 0.5 cos)."""
-    k = 0.5 - 0.5 * math.cos(2 * math.pi * (t + it["phase"]) / it["period"])
+def _trap_k(it, t):
+    """How far along its wire (0..1) a trap lantern is at time t since the
+    hole started: a pure function of the clock, eased like a Slider."""
+    return 0.5 - 0.5 * math.cos(2 * math.pi * (t + it["phase"]) / it["period"])
+
+
+def trap_frame(hole, it):
+    """A trap lantern hung across a bridge: (centre, across unit vector)."""
+    a, b = hole.beam_ends(hole.beams[it["beam"]])
+    d = _unit((b[0] - a[0], b[1] - a[1]))
+    f = it["at"]
+    return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), (-d[1], d[0])
+
+
+def trap_world(hole, it, t):
+    """A trap lantern's floor point (x, z) at time t."""
+    k = _trap_k(it, t)
+    if "beam" in it:
+        c, n = trap_frame(hole, it)
+        o = it["off"][0] + (it["off"][1] - it["off"][0]) * k
+        return c[0] + n[0] * o, c[1] + n[1] * o
     if isinstance(it["s"], tuple):
-        return it["s"][0] + (it["s"][1] - it["s"][0]) * k, it["off"]
-    return it["s"], it["off"][0] + (it["off"][1] - it["off"][0]) * k
+        return hole.at(it["s"][0] + (it["s"][1] - it["s"][0]) * k, it["off"])
+    return hole.at(it["s"], it["off"][0] + (it["off"][1] - it["off"][0]) * k)
 
 
-def _trap_sweep(it, n=60):
-    return [trap_at(it, it["period"] * j / n) for j in range(n)]
+def _trap_sweep(hole, it, n=60):
+    return [trap_world(hole, it, it["period"] * j / n) for j in range(n)]
 
 
 def trap_problems(hole):
-    """Trap lanterns: the catch circle stays on the fairway, the exit lies at
-    least 10 m back up the hole, and the exit is clear of every other thing a
-    dropped ball could fall into or be caught by again."""
+    """Trap lanterns: a fairway lantern's catch circle stays on the fairway,
+    the exit lies back up the hole, and the exit is clear of every other thing
+    a dropped ball could fall into or be caught by again."""
     out = []
     traps = [it for it in hole.items if it["k"] == "trap"]
     for it in traps:
-        for s, off in _trap_sweep(it):
-            if abs(off) + it["r"] > hole.w(s) + 0.01:
-                out.append("trap lantern at s=%.0f leaves the fairway" % s)
-                break
+        if "beam" in it:
+            s_min = hole.beams[it["beam"]]["s"][0]
+        else:
+            for j in range(60):
+                k = _trap_k(it, it["period"] * j / 60)
+                if isinstance(it["s"], tuple):
+                    s, off = it["s"][0] + (it["s"][1] - it["s"][0]) * k, it["off"]
+                else:
+                    s, off = it["s"], it["off"][0] + (it["off"][1] - it["off"][0]) * k
+                if abs(off) + it["r"] > hole.w(s) + 0.01:
+                    out.append("trap lantern at s=%.0f leaves the fairway" % s)
+                    break
+            s_min = it["s"][0] if isinstance(it["s"], tuple) else it["s"]
+            s_min -= 10
         es, eo = it["exit"]
-        s_min = it["s"][0] if isinstance(it["s"], tuple) else it["s"]
-        if es > s_min - 10:
-            out.append("trap lantern exit at s=%.0f is not 10 m back" % es)
+        if es > s_min:
+            out.append("trap lantern exit at s=%.0f is not back up the hole" % es)
         if abs(eo) > hole.w(es) - BALL - 0.3:
             out.append("trap lantern exit at s=%.0f is too near the rail" % es)
         e = hole.at(es, eo)
         for other in traps:
-            if min(math.dist(e, hole.at(s, o)) for s, o in _trap_sweep(other)) < other["r"] + BALL + 0.5:
+            if min(math.dist(e, q) for q in _trap_sweep(hole, other)) < other["r"] + BALL + 0.5:
                 out.append("trap lantern exit at s=%.0f sits under a lantern's sweep" % es)
         for o in hole.items:
             k = o["k"]
@@ -378,41 +404,67 @@ def trap_problems(hole):
     return out
 
 
+def _shut_report(offs, lane, r, period):
+    """offs: the lantern's across over one period (n samples). For ball lanes
+    in [lane0, lane1], return (always-clear span or None, fraction of time a
+    middle lane is shut, longest wait in any swept lane)."""
+    n = len(offs)
+    clear, worst = [], 0.0
+    x = lane[0]
+    while x <= lane[1] + 1e-9:
+        shut = [abs(o - x) < r for o in offs]
+        if not any(shut):
+            clear.append(x)
+        else:
+            run, best = 0, 0
+            for v in shut + shut:
+                run = run + 1 if v else 0
+                best = max(best, run)
+            worst = max(worst, min(best, n) * period / n)
+        x += 0.05
+    mid = sum(1 for o in offs if abs(o) < r) / n
+    return ((min(clear), max(clear)) if clear else None), mid, worst
+
+
 def trap_report(hole):
     """For each trap lantern: which ball lanes (ball-centre across) are never
-    under it, and the longest wait in the lanes it sweeps."""
+    under it, how often the middle is shut, and the longest wait."""
     rep = []
     for it in [i for i in hole.items if i["k"] == "trap"]:
         n = 900
-        sweep = [trap_at(it, it["period"] * j / n) for j in range(n)]
+        ks = [_trap_k(it, it["period"] * j / n) for j in range(n)]
+        if "beam" in it:
+            beam = hole.beams[it["beam"]]
+            lane = beam["half"] - BALL
+            offs = [it["off"][0] + (it["off"][1] - it["off"][0]) * k for k in ks]
+            span, mid, worst = _shut_report(offs, (-lane, lane), it["r"], it["period"])
+            rep.append("across bridge %s, period %.1f s, top speed %.1f m/s: the bridge's ball lane is never all clear; "
+                       "its middle is shut %.0f%% of the time, longest wait %.1f s"
+                       % (beam.get("kind", "plank"), it["period"], math.pi * abs(it["off"][1] - it["off"][0]) / it["period"],
+                          100 * mid, worst))
+            continue
         if isinstance(it["s"], tuple):
-            # along: a ball lane is shut where the lantern's across covers it
-            free = []
-            for s in (it["s"][0], (it["s"][0] + it["s"][1]) / 2, it["s"][1]):
-                w = hole.w(s) - BALL
-                free.append((s, -w, it["off"] - it["r"], it["off"] + it["r"], w))
+            s = (it["s"][0] + it["s"][1]) / 2
+            w = hole.w(s) - BALL
             rep.append("along s %.0f-%.0f, period %.0f s, top speed %.1f m/s: ball lanes always clear %.1f..%.1f and %.1f..%.1f"
                        % (it["s"][0], it["s"][1], it["period"], math.pi * (it["s"][1] - it["s"][0]) / it["period"],
-                          free[1][1], free[1][2], free[1][3], free[1][4]))
+                          -w, it["off"] - it["r"], it["off"] + it["r"], w))
             continue
         w = hole.w(it["s"]) - BALL
-        clear, worst = [], 0.0
-        x = -w
-        while x <= w + 1e-9:
-            shut = [abs(o - x) < it["r"] for _, o in sweep]
-            if not any(shut):
-                clear.append(x)
-            else:
-                run, best = 0, 0
-                for v in shut + shut:
-                    run = run + 1 if v else 0
-                    best = max(best, run)
-                worst = max(worst, min(best, n) * it["period"] / n)
-            x += 0.05
-        span = (min(clear), max(clear)) if clear else None
-        rep.append("across at s %.0f, period %.1f s, top speed %.1f m/s: always clear %s; longest wait in its lanes %.1f s"
-                   % (it["s"], it["period"], math.pi * abs(it["off"][1] - it["off"][0]) / it["period"],
-                      "%.1f..%.1f" % span if span else "nowhere", worst))
+        offs = [it["off"][0] + (it["off"][1] - it["off"][0]) * k for k in ks]
+        span, mid, worst = _shut_report(offs, (-w, w), it["r"], it["period"])
+        line = ("across at s %.0f, period %.1f s, top speed %.1f m/s: always clear %s; longest wait in its lanes %.1f s"
+                % (it["s"], it["period"], math.pi * abs(it["off"][1] - it["off"][0]) / it["period"],
+                   "%.1f..%.1f" % span if span else "nowhere", worst))
+        if it.get("tee_shot"):
+            # where the lantern is when a full tee putt down the middle arrives
+            t0, t1 = it["tee_shot"]
+            o0 = it["off"][0] + (it["off"][1] - it["off"][0]) * _trap_k(it, t0)
+            o1 = it["off"][0] + (it["off"][1] - it["off"][0]) * _trap_k(it, t1)
+            line += "; a full tee putt arrives at %.2f-%.2f s with the lantern at across %.1f..%.1f (catches the middle: %s)" % (
+                t0, t1, min(o0, o1), max(o0, o1),
+                "yes" if any(abs(it["off"][0] + (it["off"][1] - it["off"][0]) * _trap_k(it, t0 + (t1 - t0) * j / 20)) < it["r"] for j in range(21)) else "no")
+        rep.append(line)
     return rep
 
 
@@ -540,20 +592,20 @@ HOLES = [
              dict(k="stream", s=(10, 69), off=(-4.2, -2.0)),
              dict(k="pond", s=70.5, off=-3.9, r=2.4),
              dict(k="bumper", s=20, off=2.6, r=1.1), dict(k="bumper", s=40, off=0.5, r=1.1),
-             dict(k="trap", s=31, off=(-1.0, 3.6), r=0.9, period=4.5, phase=0.0, exit=(11, 3.6), col="#d4ac0d"),
+             dict(k="trap", s=31, off=(-1.0, 3.6), r=0.9, period=4.5, phase=3.15, exit=(11, 3.6), col="#d4ac0d", tee_shot=(3.25, 4.07)),
              dict(k="riser", s=86, off=-3.0, r=1.0),
              dict(k="sand", s=(124, 131), off=(-3.6, -1.2)),
-             dict(k="trap", s=(112, 132), off=1.2, r=0.9, period=12.0, phase=0.0, exit=(82, 2.0), col="#7d3c98"),
+             dict(k="trap", beam=0, at=0.5, off=(-1.8, 1.8), r=0.9, period=3.0, phase=0.0, exit=(55, 1.0), col="#7d3c98"),
              dict(k="slider", s=145, off=(-1.0, 1.0), r=0.9),
              dict(k="pond", s=180, off=-3.2, r=1.4),
          ],
          brawl=[(16, 1.5, 4.0, ""), (55, 2.0, 3.5, "the gong"), (84, 3.0, 3.5, "")],
          notes=[(36, -3.1, "stream fast lane: never slower than the flow; overshoot and it pours into the pond", 2, -9),
                 (50, 3.4, "gong: strike it and the gate opens for 4 s, for everyone", 16, -13),
-                (84, 0, "gate bridge over the koi water: no rails; saves ~27 m of walking", 14, -4.5),
+                (84, 0, "gate bridge: no rails over koi water; saves ~27 m", 19, -2),
                 (31, 3.6, "gold trap lantern sweeps across every 4.5 s; only the stream lane is never under it", -8, -20),
                 (11, 3.6, "gold exit: the ball drops here, 20 m back", -6, 8),
-                (122, 1.2, "violet trap lantern glides along the bridge's landing every 12 s; its exit is in the hairpin", 4, 12),
+                (60, 10.0, "violet trap lantern swings across the bridge every 3 s; its exit is behind the gate", 20, 24),
                 (180, -3.2, "koi pond behind the cup", -4, 8)]),
 
     dict(n=3, id="jade_pavilion", title="Jade Pavilion",
@@ -1154,8 +1206,17 @@ def draw_item(c, hole, it, detail):
             c.line([hole.at(it["s"] + d, -w), hole.at(it["s"] + d, w)], "#5b3a1e", 2.0)
     elif k == "trap":
         col = it["col"]
-        along = isinstance(it["s"], tuple)
-        if along:
+        along = isinstance(it["s"], tuple) if "s" in it else False
+        if "beam" in it:
+            ctr, n = trap_frame(hole, it)
+            a, b = it["off"]
+            rail = [(ctr[0] + n[0] * a, ctr[1] + n[1] * a), (ctr[0] + n[0] * b, ctr[1] + n[1] * b)]
+            d = (-n[1], n[0])
+            r = it["r"]
+            c.poly([(p[0] + d[0] * e + n[0] * f, p[1] + d[1] * e + n[1] * f)
+                    for p, e, f in ((rail[0], -r, -r), (rail[1], -r, r), (rail[1], r, r), (rail[0], r, -r))],
+                   col, "none", 0, 'fill-opacity="0.25"')
+        elif along:
             s0, s1 = it["s"]
             c.poly(band(hole, s0, s1, it["off"] - it["r"], it["off"] + it["r"], 0.5), col, "none", 0, 'fill-opacity="0.2"')
             rail = [hole.at(s0 + (s1 - s0) * j / 20, it["off"]) for j in range(21)]
