@@ -83,6 +83,32 @@ func test_beads_slide_knock_and_stop_at_the_ends() -> void:
 	t.done()
 
 
+## A fighter standing in an end gap: a bead shoved at it stops short of it,
+## never pushing it off past the rod's end.
+func test_a_bead_stops_short_of_a_fighter_in_an_end_gap() -> void:
+	var s := GolfFuTestKit.round_on(HOLE, ["elephant"])
+	var course := s.hazard as GolfFu
+	var fam := _family(s)
+	var spec := course.layout()
+	var rod := fam.rod_of(spec, 1)
+	var first := int(rod["first"])
+	var last := first + int(rod["count"]) - 1
+	var f: Fighter = s.fighters[1]
+	var x := float(rod["half"]) - f.stat("radius")
+	var spot := (rod["centre"] as Vector2) + (rod["axis"] as Vector2) * x
+	var start_room := GolfFuFloor.room(course, spec, spot)
+	fam.bead_x[last] = x - f.stat("radius") - float(rod["r"]) - 1.5
+	fam.bead_v[last] = 8.0
+	GolfFuTestKit.put(f, spot)
+	var outs := 0
+	for i in ceili(2.0 / Rules.DT):
+		s.step({})
+		outs += _count(s, "ringout")
+	t.check(outs == 0 and f.is_in(), "the fighter is not pushed off (room %.2f at start)" % start_room)
+	t.check(fam.bead_x[last] <= x - f.stat("radius") - float(rod["r"]) + 0.3, "the bead stopped short of it (%.2f)" % fam.bead_x[last])
+	t.done()
+
+
 func test_a_ball_nudges_and_a_knocked_fighter_or_projectile_shoves() -> void:
 	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := s.hazard as GolfFu

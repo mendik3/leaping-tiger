@@ -6,8 +6,8 @@ extends GolfFuGimmickView
 ## so the look never promises a gap that is not there), MookJongFx smears,
 ## hits and reversals, and the gauntlet's clack, clack, clack, DONG. A
 ## gauntlet's pace mark (GOLF_FU_GAUNTLET_MARK m before its first dummy)
-## lights up on the third clack, a ball's cue (GOLF_FU_GAUNTLET_RELEASE s
-## before the DONG); walkers go in on the DONG.
+## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG, a ball's cue, with
+## a soft tick; walkers go in on the DONG.
 
 ## Seconds the arms take to lift or drop (the drop is the warning).
 const LIFT_TIME := 0.35
@@ -21,6 +21,7 @@ var _fx: Array[MookJongFx] = []
 var _fresh := GolfFuMookJongs.new()
 var _last_beat := -1.0
 var _marks: Array[StandardMaterial3D] = []
+var _last_cue := -999999
 
 
 func build() -> void:
@@ -87,6 +88,11 @@ func update(family: GolfFuGimmick, course: GolfFu, fight_time: float, _delta: fl
 	var since := fposmod(fight_time - cue, Rules.GOLF_FU_GAUNTLET_CYCLE)
 	for mat: StandardMaterial3D in _marks:
 		mat.emission_energy_multiplier = 2.5 * clampf(1.0 - since / MARK_FADE, 0.0, 1.0)
+	var round_no := floori((fight_time - cue) / Rules.GOLF_FU_GAUNTLET_CYCLE)
+	if not _marks.is_empty() and course != null and round_no != _last_cue:
+		if _last_cue != -999999:
+			hole_view.call("_play", "golf_fu_jong_clack_1", -9.0, 1.6)  # the cue's tick
+		_last_cue = round_no
 
 
 ## How far up dummy d's arms are drawn at time t (0 down, 1 up): up for its

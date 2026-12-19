@@ -139,6 +139,133 @@ func test_an_arm_strikes_a_fighter_once_then_rests() -> void:
 	t.done()
 
 
+## A fighter the arm cannot launch (a rooted Lotus Dance) staying in its way
+## is drained once a pass, not every tick it stays there.
+func test_an_arm_strikes_once_a_pass_even_when_it_cannot_launch() -> void:
+	var s := GolfFuTestKit.round_on(HOLE, ["crane"])
+	var f: Fighter = s.fighters[1]
+	var fam := _family(s)
+	var spec := GolfFu.course(HOLE)
+	var c: Vector2 = _dummy(LONE)["at"]
+	f.state = Fighter.State.SIGNATURE
+	f.state_time = 0.3
+	t.check(f.is_rooted(), "the Crane's Lotus Dance roots it")
+	var at := 1.0
+	var start := f.balance
+	var first := -1.0
+	while at < 1.0 + Rules.GOLF_FU_STRIKE_REHIT - 0.1:
+		GolfFuTestKit.put(f, c + GolfFuMookJongs.arm_dir(fam.angle(spec, LONE, at), 0) * 1.5)
+		f.state = Fighter.State.SIGNATURE
+		f.state_time = 0.3
+		_step_at(s, at)
+		if first < 0.0:
+			first = start - f.balance
+		at += Rules.DT
+	t.check(first > 0.0, "the first touch drains it (%.1f)" % first)
+	t.check(absf(start - f.balance - first) < 0.01, "and nothing more while it stays in the arm (%.1f in all)" % (start - f.balance))
+	t.done()
+
+
+## An arm's back, moving away from a fighter, is a plain solid; its front strikes.
+func test_only_an_arms_front_strikes() -> void:
+	var spec := GolfFu.course(HOLE)
+	var c: Vector2 = _dummy(LONE)["at"]
+	for ahead: float in [-1.0, 1.0]:
+		var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+		var f: Fighter = s.fighters[1]
+		var fam := _family(s)
+		var dir := GolfFuMookJongs.arm_dir(fam.angle(spec, LONE, 1.0), 0)
+		var moving := Vector2(-dir.y, dir.x) * fam.way(spec, LONE)
+		GolfFuTestKit.put(f, c + dir * 1.5 + moving * ahead * 0.75)
+		_step_at(s, 1.0)
+		var struck := s.events.any(func(ev: Dictionary) -> bool: return String(ev["t"]) == "golf_fu_mook_jongs_strike")
+		t.check(struck == (ahead > 0.0), "a fighter %s the arm is %s" % ["in front of" if ahead > 0.0 else "behind", "struck" if ahead > 0.0 else "not struck"])
+	t.done()
+
+
+## The gauntlet's neighbours mesh like gears: while both are down, no arm of
+## one ever crosses an arm of the other.
+func test_the_gauntlets_arms_never_cross() -> void:
+	var spec := GolfFu.course(HOLE)
+	var fam := GolfFuMookJongs.new()
+	var list := GolfFuMookJongs.dummies(spec)
+	var closest := INF
+	var at := 0.0
+	while at < Rules.GOLF_FU_GAUNTLET_CYCLE:
+		for pair: Array in [[GAUNTLET[0], GAUNTLET[1]], [GAUNTLET[1], GAUNTLET[2]]]:
+			var a: Dictionary = list[pair[0]]
+			var b: Dictionary = list[pair[1]]
+			if GolfFuMookJongs.is_open(a, at) or GolfFuMookJongs.is_open(b, at):
+				continue
+			for i in GolfFuMookJongs.ARMS:
+				var da := GolfFuMookJongs.arm_dir(fam.angle(spec, pair[0], at), i)
+				for k in GolfFuMookJongs.ARMS:
+					var db := GolfFuMookJongs.arm_dir(fam.angle(spec, pair[1], at), k)
+					var pts := Geometry2D.get_closest_points_between_segments(a["at"], (a["at"] as Vector2) + da * GolfFuMookJongs.arm_reach(a),
+						b["at"], (b["at"] as Vector2) + db * GolfFuMookJongs.arm_reach(b))
+					closest = minf(closest, (pts[0] as Vector2).distance_to(pts[1]))
+		at += Rules.DT
+	t.check(closest > 2.0 * Rules.GOLF_FU_MOOK_ARM_R, "neighbouring arms stay apart (closest %.2f m)" % closest)
+	t.done()
+
+
+## Builder A's lacquer, stood in for here (the gauntlet's lane is lacquered
+## on Bamboo Bend): balls roll at GOLF_FU_LACQUER_FRICTION of the drag.
+class Polish extends GolfFuGimmick:
+	var from := 0.0
+	var to := 0.0
+
+	func ball_drag_mult(course: GolfFu, at: Vector2) -> float:
+		var s := course.progress_at(at)
+		return 0.25 if s >= from and s <= to else 1.0
+
+
+## A ball let go from the pace mark beside the posts on the cue (the mark
+## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG) at a soft Swing's
+## pace gets through (7-7.5 m/s with 0.2 s to spare); on the DONG it is batted.
+func test_a_ball_let_go_on_the_cue_gets_through() -> void:
+	var first := float(_dummy(GAUNTLET[0])["s"])
+	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
+	var clean := 0
+	var tried := 0
+	for speed: float in [6.5, 7.0, 7.5, 8.0]:
+		for off: float in ([-0.2, 0.0, 0.2] if speed >= 7.0 and speed <= 7.5 else [0.0]):
+			tried += 1
+			var run := _from_mark(first, cue + off, speed)
+			if int(run[0]) == 0 and float(run[1]) > float(_dummy(GAUNTLET[2])["s"]) + 2.3:
+				clean += 1
+	t.check(clean == tried, "from the mark on the cue at 6.5-8 m/s (7-7.5 also 0.2 s early or late): %d of %d through" % [clean, tried])
+	var late := _from_mark(first, cue + Rules.GOLF_FU_GAUNTLET_RELEASE, 7.0)
+	t.check(int(late[0]) > 0, "let go on the DONG instead it is batted (%d bats)" % late[0])
+	t.done()
+
+
+## A ball rolled from the pace mark, beside the posts, at time `launch`.
+func _from_mark(first: float, launch: float, speed: float) -> Array:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	var polish := Polish.new()
+	polish.from = first - Rules.GOLF_FU_GAUNTLET_MARK - 2.0
+	polish.to = float(_dummy(GAUNTLET[2])["s"]) + 2.5
+	course.gimmicks.append(polish)
+	GolfFuTestKit.put(s.fighters[1], GolfFu.path_point(spec, 4.0, 0.0))
+	var ball := course.ball_for(1)
+	var from := GolfFu.path_point(spec, first - Rules.GOLF_FU_GAUNTLET_MARK, LANE)
+	var along := GolfFu.path_point(spec, first, LANE) - from
+	while s.fight_time < launch - 0.0001:
+		s.step({})
+	ball.pos = Vector3(from.x, 0, from.y)
+	ball.vel = Vector3(along.normalized().x * speed, 0, along.normalized().y * speed)
+	var bats := 0
+	for i in ceili(5.0 / Rules.DT):
+		s.step({})
+		for ev: Dictionary in s.events:
+			if String(ev["t"]) == "golf_fu_mook_jongs_bat":
+				bats += 1
+	return [bats, course.progress_at(Vector2(ball.pos.x, ball.pos.z))]
+
+
 func test_a_dodge_passes_through_and_zero_balance_smashes() -> void:
 	var got := _on_arm(1.0, Fighter.State.DODGE)
 	_step_at(got[0], 1.0)

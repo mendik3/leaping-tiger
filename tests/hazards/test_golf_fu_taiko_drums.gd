@@ -128,6 +128,8 @@ func test_struck_in_the_air_it_falls_into_the_gap() -> void:
 			since += 1
 		if since == 5:
 			f.vel = Vector3(f.vel.x * 0.4, f.vel.y, f.vel.z * 0.4)  # a blow in mid-air: it falls short
+		if since == 6:
+			t.check(not (s.hazard as GolfFu)._sanctioned.has(1), "struck, its flight is no longer sanctioned")
 		outs += _count(s, "ringout")
 	t.check(outs >= 1, "it falls into the gap: a Ring-out (%d)" % outs)
 	t.done()

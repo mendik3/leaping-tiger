@@ -21,7 +21,7 @@ The modules in `scripts/shared/hazards/golf_fu/` are static and keep no state:
 | `sight.gd` | `GolfFuSight` | bots' sight lines (`clear_line`, `sight_ahead`, risky lines) |
 | `gimmick.gd` | `GolfFuGimmick` | the base class of a gimmick family: every hook, doing nothing, documented |
 | `gimmicks.gd` | `GolfFuGimmicks` | finds a hole's families, and their test holes, by file name; `RESERVED` key names |
-| `gimmicks/<key>.gd` | one per family | `bridges` (Bridges and Planks); `gong_gates` (B); builder C's `see_saws`, `crumbling_tiles`, `winds`, `carry`, `courts` (the turning courtyard) and `tide` (shallows, boats, floating lanterns) |
+| `gimmicks/<key>.gd` | one per family | `bridges` (Bridges and Planks); builder B's strikers `mook_jongs` (wooden dummies and the gauntlet), `water_wheels`, `gong_gates`, `temple_bells`, `abacus` and `taiko_drums`, with `strike.gd` (`GolfFuStrike`, their shared Hazard strike and bot helpers); builder C's `see_saws`, `crumbling_tiles`, `winds`, `carry`, `courts` (the turning courtyard) and `tide` (shallows, boats, floating lanterns) |
 
 Client side: `arena_views/golf_fu.gd` is the hole's view; `golf_fu_floor_view.gd` draws walls and has `build_deck()` for deck-like pieces; `arena_views/golf_fu/gimmick_view.gd` is the base of a family's look; `arena_views/golf_fu_props.gd` (`GolfFuProps`) and `scripts/client/golf_fu_fx/` (`GolfFuFx`) are the prop and effect kits.
 

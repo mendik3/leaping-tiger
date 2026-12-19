@@ -72,6 +72,28 @@ func test_a_swing_on_the_gong_opens_it_for_four_seconds_and_no_longer() -> void:
 	t.done()
 
 
+## After it slams the gong rests GOLF_FU_GATE_REST s: tapping it as it falls
+## can't hold the gate open.
+func test_the_gong_rests_after_the_slam() -> void:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var fam := _family(s)
+	var g := _gate()
+	var f: Fighter = s.fighters[1]
+	GolfFuTestKit.put(f, (g["gong"] as Vector2) + (g["normal"] as Vector2) * 1.3)
+	f.facing = -(g["normal"] as Vector2)
+	s.fight_time = 10.0
+	course.swept(s, f, f.stat("reach"), 60.0, 0.0, 1)
+	var shut := 10.0 + Rules.GOLF_FU_GATE_OPEN
+	s.fight_time = shut + 0.1
+	course.swept(s, f, f.stat("reach"), 60.0, 0.0, 1)
+	t.check(not fam.is_open(0, shut + 0.1), "struck just after the slam, it stays shut")
+	s.fight_time = shut + Rules.GOLF_FU_GATE_REST + 0.1
+	course.swept(s, f, f.stat("reach"), 60.0, 0.0, 1)
+	t.check(fam.is_open(0, s.fight_time), "struck after its rest, it opens again")
+	t.done()
+
+
 ## A ball rolled at `speed` m/s straight into the gong's face from 3 m out.
 func _ball_at_gong(speed: float) -> RoundSim:
 	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
