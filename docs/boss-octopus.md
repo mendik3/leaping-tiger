@@ -190,3 +190,9 @@ Client and art only; the fight's rules are unchanged.
 - **Pop-ups** stack instead of overlapping; STUNNED! shows over the deck in front of its head.
 - **Taunt box** restyled like the round plaque: ink brush strokes, a club-green 八 seal, gold name, cream line.
 - **Animation** (`octopus-anim2`): a hit flinch (three strengths, sub-stepped springs), a Stunned flop with the face rolled up to the camera, spinning eyes and a lolling tongue (its thump and tongue follow the sim's flop), and it rises from the sea and slaps its tentacles onto the rail in the first countdown.
+
+### Round 5 follow-ups (2026-12-19)
+- The countdown banner sits lower for this fight only (`OCTOPUS_BANNER_Y` in client.gd), so its rise from the sea shows; hint: "Clash its club as it lands, golf its shots back, strike while it is stunned!"
+- `boss_hit` names the part struck (`"part"`: tentacle k, or -1 for its head, barrels and chip shots included), from `Boss.struck_part()`; the view's flinch uses it.
+- The model (v6, 41k triangles) has its own tongue: bones tongue_0..2 under `mouth`, clips TongueOut and TongueLoll played on a player of their own once its Stunned head lands.
+- The monocle is a bone: `OctopusBodyTouch.monocle_off` hides it while it is flung off.

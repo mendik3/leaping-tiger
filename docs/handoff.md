@@ -15,15 +15,8 @@ Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
 
 ### Giant Octopus look pass (2026-12-19, in main)
 New face and clubs, wet skin, defeat glitch into green digits, curling wave, oily ink, grab coil and putter props, restyled Taunt box, hit flinch, a Stunned flop showing the face, rising from the sea at the start (all on `octopus-look`, reviewed by Fable three times and the rules-reviewer). See `docs/boss-octopus.md` round 5. The user played it (2026-12-19) and it went into `main`.
-Follow-ups planned (from the reviews; none blocking):
-- The BOSS RUSH countdown banner hides its rise from the sea (moving or shortening it changes every Boss's banner: the user's call), and its hint is stale ("sever the bare tentacles": it is Stunned only by returned barrels and chip shots now).
-- The monocle fling never fires on the .glb (the monocle is a bone, not a node; older than this pass).
-- The grab coil doesn't flush red in its Rage, vanishes in one frame on a bite or free, and its stub has no taper.
-- The putter floats (its tentacle tip joined to nothing) and stands upright on a tilted deck.
-- A goalie's swat isn't faded out of a tentacle's hit recoil; `octopus_body_touch.gd` has unnamed numbers and small per-frame allocations.
-- `boss_hit` could carry the struck part (`k`), so the view needn't guess it (boss-builder, shared code).
-- A real modelled tongue (the view builds one); about 5-6k triangles recoverable from the suckers and club rims.
-- The `--screenshot` boss shots are timed in real time, so a saved frame can show an earlier moment than its name says.
+Follow-ups (done 2026-12-19, in main): the octopus countdown banner sits lower (`OCTOPUS_BANNER_Y`, other Bosses unchanged) with an up-to-date hint; the monocle flings off the .glb (its bone hidden by `OctopusBodyTouch`); the grab coil flushes in Rage and lets go over 0.25 s; the putter stands upright to the tilted deck; no recoil on a goalie swat; `boss_hit` carries `"part"` (`Boss.struck_part()`); the model has a real tongue (TongueOut/TongueLoll on their own player) and is 41k triangles (was 48k); the screenshot clock skips stalls.
+Still open, small: the grab stub has no taper (a taper would meet a thick tentacle at the rail); the putter is not joined to a tentacle tip (its curl reads as holding it).
 
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
 The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.
