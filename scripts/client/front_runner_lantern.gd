@@ -15,7 +15,7 @@ const OUT_TIME := 0.45  ## seconds the puff of smoke lasts
 const BOB := 0.08  ## metres up and down
 const BOB_RATE := 2.6  ## bobs a second (radians x 1/TAU)
 const SWAY_DEG := 7.0
-const SIZE := 0.42  ## the paper body's radius
+const SIZE := 0.55  ## the paper body's radius
 
 var _height: float = 2.0
 var _lit: bool = false
