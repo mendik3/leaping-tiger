@@ -28,6 +28,9 @@ Open follow-ups:
 - **A second move while vanished.** While vanished, the Monkey's player can reappear with a staff strike: he stretches his staff out to full length in a long, narrow line along his aim (like the Monkey King's growing staff). It's a new strike, so decide with the user whether a Parry can turn it back, its reach, width, power and drain (tunables in `rules.gd`), and which button triggers it (Signature again already means "reappear"; Swing while vanished is one option).
 - A sound for the staff strike (sound-effects-master).
 
+### Golf-Fu winding holes (branch `worktree-agent-a8712a2383c0fa39d`, not merged)
+Two new holes that wind and climb: Serpent Switchback and Pagoda Spiral (`path`, `width`, `bend`, `heights` in `GOLF_FU_COURSES`). Waiting for the user to play them (`--mode golf_fu --hole serpent_switchback`). Details: `build/REPORT.md` in that worktree. Open: a lobby hole picker (only the `--hole` flag now), sounds, more winding holes, bot putting on winding greens.
+
 ### Golf-Fu terrain follow-ups (open)
 - rules-reviewer was never run on the terrain work.
 - Fighters stay on the flat sim floor (drawn at terrain height); really climbing would mean reworking `Fighter.step`. Only if asked.
