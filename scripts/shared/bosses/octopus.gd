@@ -411,7 +411,6 @@ func aim_from(from: Vector2) -> void:
 	aimed_part = part
 
 
-
 ## The tentacle (or Part) the last strike was aimed at, -1 for its head.
 func struck_part() -> int:
 	return aimed_part
