@@ -181,6 +181,14 @@ func ledge_spot(pos: Vector2, arena_radius: float, gap: float) -> Vector2:
 	return Vector2(outward.x * out, outward.y * out)
 
 
+## Whether a Smashed fighter (smash_out) landing back on the floor here stays
+## in instead of being flung off again: Golf-Fu's walls stop a Smash (it
+## bounces off one and stays in, at zero Balance). False on every Arena
+## without walls: a Smash always leaves it.
+func keeps_smashed(_pos: Vector3, _radius: float) -> bool:
+	return false
+
+
 # --- Server only ----------------------------------------------------------
 
 ## Strike targets of this arena's own (the Puppet Stage's firecrackers): RoundSim

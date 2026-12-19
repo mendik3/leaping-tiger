@@ -18,12 +18,13 @@ const PALETTES := {
 	"waterfall_run": [Color("35584a"), Color("5d8f6a"), Color("d4c08e"), Color("5b6b73"), Color("7fe6ff")],
 	"serpent_switchback": [Color("33574a"), Color("5f9566"), Color("d6be88"), Color("b03a2e"), Color("ffcf5a")],
 	"pagoda_spiral": [Color("3b5d45"), Color("6b9b5c"), Color("dccb9c"), Color("6e4a30"), Color("ffc46a")],
+	"new_bamboo_bend": [Color("365e3e"), Color("568152"), Color("cdb98a"), Color("58823e"), Color("c8f27a")],
 }
 ## Which kit of props (bumpers, Risers, Sliders, rail posts) each course uses.
 const STYLES := {
 	"bamboo_bend": "bamboo", "lantern_banks": "lantern", "ember_links": "ember",
 	"cloud_stair": "lantern", "dragon_spine": "ember", "waterfall_run": "bamboo",
-	"serpent_switchback": "bamboo", "pagoda_spiral": "lantern",
+	"serpent_switchback": "bamboo", "pagoda_spiral": "lantern", "new_bamboo_bend": "bamboo",
 }
 ## The ravine under each course: water or lava, and how bright it glows.
 const RAVINES := {
@@ -35,6 +36,7 @@ const RAVINES := {
 	"waterfall_run": [Color("2b6a74"), 0.0],
 	"serpent_switchback": [Color("1f4c55"), 0.0],
 	"pagoda_spiral": [Color("2a5866"), 0.0],
+	"new_bamboo_bend": [Color("2c5a52"), 0.0],
 }
 ## Where a winding hole's centrepiece stands (in the void its path winds round).
 const HUBS := {"pagoda_spiral": Vector2(0, -1)}
@@ -68,6 +70,7 @@ var _outline: Array[Vector2] = []
 ## Per _outline point: whether a rail runs there (not an "open" stretch).
 var _outline_railed: Array[bool] = []
 var _palette: Array = []
+var _gimmick_views: Array[GolfFuGimmickView] = []
 var ball_targets: Dictionary = {}
 ## Per Riser: {"pillar": Node3D, "seam": StandardMaterial3D, "riser": Vector4, "up": bool}.
 var _risers: Array[Dictionary] = []
@@ -99,6 +102,7 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_outline = _path_outline()
 		_ribbon()
 		_walls_and_rails()
+		GolfFuFloorView.build_walls(self, _spec, _h)
 	elif _hilly:
 		_terrain_mesh()
 		_terrain_rails(_palette[3])
@@ -128,6 +132,8 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_tee(spec["tee"], line, trim)
 	_green(spec["cup"], line, trim, dark)
 	_ravine()
+	# Each gimmick family's own look (arena_views/golf_fu/<key>.gd).
+	_gimmick_views = GolfFuGimmickView.make_all(self, _spec, Rules.golf_fu_hole(_course), trim, _lowest() + RAVINE_Y)
 
 
 ## The ground's drawn height at a spot (0 on a flat course).
@@ -619,14 +625,14 @@ func _path_outline() -> Array[Vector2]:
 		var along: Array = GolfFu.path_at(_spec, s)
 		var d: Vector2 = along[1]
 		out.append((along[0] as Vector2) + Vector2(-d.y, d.x) * GolfFu.width_at(_spec, s))
-		_outline_railed.append(GolfFu.railed(_spec, s, 1.0))
+		_outline_railed.append(GolfFu.railed(_spec, s, 1.0) and GolfFuFloor.piece_room(_spec, out.back()) < 0.0)
 	_cap(out, _length, -1.0)
 	for i in range(rows, -1, -1):
 		var s := _length * i / rows
 		var along: Array = GolfFu.path_at(_spec, s)
 		var d: Vector2 = along[1]
 		out.append((along[0] as Vector2) - Vector2(-d.y, d.x) * GolfFu.width_at(_spec, s))
-		_outline_railed.append(GolfFu.railed(_spec, s, -1.0))
+		_outline_railed.append(GolfFu.railed(_spec, s, -1.0) and GolfFuFloor.piece_room(_spec, out.back()) < 0.0)
 	_cap(out, 0.0, -1.0)
 	out.append(out[0])
 	_outline_railed.append(_outline_railed[0])
@@ -1050,6 +1056,8 @@ func update_view(hazard: Hazard, fight_time: float, _arena_radius: float, delta:
 	var course := hazard as GolfFu
 	if course == null:
 		return
+	for v in _gimmick_views:
+		v.update(course.family(v.key), course, fight_time, delta)
 	var present := {}
 	for id: int in course.balls:
 		var shot := course.ball_for(id)
@@ -1103,6 +1111,8 @@ func _update_obstacles(fight_time: float) -> void:
 
 
 func on_event(ev: Dictionary) -> void:
+	for v in _gimmick_views:
+		v.on_event(ev)
 	match String(ev["t"]):
 		"golf_fu_cup":
 			_play("round_start" if bool(ev["holed"]) else "impact_thud", -2.0)

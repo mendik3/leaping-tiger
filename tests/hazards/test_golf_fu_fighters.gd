@@ -457,7 +457,7 @@ func test_a_recovery_heads_for_the_leg_it_left() -> void:
 	var spec := course.layout()
 	course.footing[2] = GolfFu.path_point(spec, 30.0, -3.0)
 	course._footing_s[2] = 30.0
-	var gap := Vector2(-1.0, -16.0)  # in the void, nearer the third Leg
+	var gap := Vector2(10.0, -18.0)  # in the void, nearer the third Leg (clear of the Bridge and the Plank)
 	t.check(course.rim_outward(gap, 0.0).y > 0.5, "the nearest Leg from there is the third")
 	t.check(course.recovery_heading(2, gap, 0.0).y > 0.9,
 		"a Recovery from there heads back to the first Leg, the one it left (%s)" % str(course.recovery_heading(2, gap, 0.0)))

@@ -42,6 +42,7 @@ const GOLF_FU_SIGHT := 30.0
 const GOLF_FU_LINE_ROOM := 0.35
 const GOLF_FU_RAIL_ROOM := 0.35
 const GOLF_FU_WALK_LEAD := 3.0
+const GOLF_FU_PIECE_REACH := 2.0  ## m off a floor piece's side still walked to along it
 ## Within GOLF_FU_GREEN m of the cup, aiming straight at it, a bot strikes
 ## just hard enough for the ball to reach it at GOLF_FU_ARRIVE of the speed
 ## that still drops (Rules.GOLF_FU_CUP_SPEED), never below GOLF_FU_MIN_SWING.
@@ -1878,7 +1879,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		return
 	var ball := Vector2(own_ball.pos.x, own_ball.pos.z)
 	var at := Vector2(me.pos.x, me.pos.z)
-	var cup: Vector2 = course.layout()["cup"]
+	var cup := course.cup()
 	var winding := GolfFu.winds(course.layout())
 	var resting := own_ball.vel.length_squared() < 0.5
 	# A new hole, or the same one played again (its clock starts over).
@@ -2167,31 +2168,58 @@ static func _golf_in_solid(solids: Array, spot: Vector2, radius: float) -> bool:
 
 ## Which way to walk toward `to` on a winding hole: kept inside the rails,
 ## and along the path while the straight way would cross the void; round
-## anything solid in the way.
+## anything solid in the way. A spot on a floor piece (a ball resting on a
+## Bridge) is reached along the piece, from its end on this side.
 func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vector2:
 	var spec := course.layout()
-	var nearest := GolfFu.path_nearest(spec, to)
-	var near: Vector2 = nearest[0]
-	var keep := GolfFu.width_at(spec, float(nearest[1])) - (me.stat("radius") + GOLF_FU_RAIL_ROOM)
-	if to.distance_to(near) > keep:
-		to = near + near.direction_to(to) * keep
-	if _golf_walkable(spec, at, to, me.stat("radius") + 0.2):
+	var room := me.stat("radius") + GOLF_FU_RAIL_ROOM
+	var walk_room := me.stat("radius") + 0.2
+	var k := GolfFuFloor.piece_under(course, spec, to)
+	if k < 0 and GolfFuFloor.piece_under(course, spec, at) < 0 and GolfFuPath.edge_room(spec, to) < 0.0:
+		k = _golf_fu_piece_near(spec, to)  # just off a piece's side: onto it, not the Leg beyond
+	if k >= 0:
+		var piece: Dictionary = spec["floors"][k]
+		var axis := Geometry2D.get_closest_point_to_segment(to, piece["a"], piece["b"])
+		var keep := maxf(0.0, float(piece["half"]) - room)
+		if to.distance_to(axis) > keep:
+			to = axis + axis.direction_to(to) * keep
+		# Clear to it, on it already, or on its middle line at its mouth: straight there.
+		if _golf_walkable(spec, at, to, walk_room) or GolfFuFloor.piece_under(course, spec, at) == k \
+				or GolfFuFloor.room_on(piece, at) >= keep:
+			return _golf_round_solids(course, at, to, me.stat("radius"), at.direction_to(to))
+		# Off it: to its end on this side first (on the band, by the path).
+		var mine_s := course.progress_at(at)
+		to = piece["a"] if absf(mine_s - float(piece["s_a"])) <= absf(mine_s - float(piece["s_b"])) else piece["b"]
+	else:
+		var nearest := GolfFu.path_nearest(spec, to)
+		var near: Vector2 = nearest[0]
+		var keep := GolfFu.width_at(spec, float(nearest[1])) - room
+		if to.distance_to(near) > keep:
+			to = near + near.direction_to(to) * keep
+	if _golf_walkable(spec, at, to, walk_room):
 		return _golf_round_solids(course, at, to, me.stat("radius"), at.direction_to(to))
-	var mine := float(GolfFu.path_nearest(spec, at)[1])
-	var theirs := float(GolfFu.path_nearest(spec, to)[1])
+	var here := GolfFuFloor.piece_under(course, spec, at)
+	if here >= 0:
+		# On a piece, going somewhere else: along it to the end nearer there.
+		var on: Dictionary = spec["floors"][here]
+		var theirs_s := course.progress_at(to)
+		var end: Vector2 = on["a"] if absf(theirs_s - float(on["s_a"])) <= absf(theirs_s - float(on["s_b"])) else on["b"]
+		return at.direction_to(end)
+	var mine := course.progress_at(at)
+	var theirs := course.progress_at(to)
 	var step := clampf(theirs - mine, -GOLF_FU_WALK_LEAD, GOLF_FU_WALK_LEAD)
 	var ahead: Vector2 = GolfFu.path_at(spec, mine + step)[0]
 	return _golf_round_solids(course, at, ahead, me.stat("radius"), at.direction_to(ahead))
 
 
 ## Whether a fighter walks straight from `from` to `to` on a winding hole's
-## floor with `room` to spare. Unlike GolfFu.clear_line (a ball's line) it
-## minds only the edge: a fighter may wade a lost-ball zone or pass an edge
-## with no rail.
+## floor (the band or a floor piece) with `room` to spare. Unlike
+## GolfFu.clear_line (a ball's line) it minds only the edge: a fighter may
+## wade a lost-ball zone or pass an edge with no rail.
 static func _golf_walkable(spec: Dictionary, from: Vector2, to: Vector2, room: float) -> bool:
 	var steps := maxi(1, ceili(from.distance_to(to) / GolfFu.LINE_STEP))
 	for k in range(1, steps + 1):
-		if GolfFu.edge_room(spec, from.lerp(to, float(k) / steps)) < room:
+		if GolfFuFloor.room(null, spec, from.lerp(to, float(k) / steps)) < room:
 			return false
 	return true
 
@@ -2244,6 +2272,20 @@ func _golf_swing_charge(me: Fighter, power: float) -> float:
 		var below := Rules.PROJECTILE_CHARGE - clear
 		power = below if power < Rules.PROJECTILE_CHARGE and below >= least else Rules.PROJECTILE_CHARGE + clear
 	return power
+
+
+## The floor piece whose side this spot (off the floor) is nearest, within
+## a ball's reach of it, or -1.
+func _golf_fu_piece_near(spec: Dictionary, at: Vector2) -> int:
+	var pieces: Array = spec.get("floors", [])
+	var best := -1
+	var best_room := -GOLF_FU_PIECE_REACH
+	for i in pieces.size():
+		var r := GolfFuFloor.room_on(pieces[i], at)
+		if r > best_room:
+			best = i
+			best_room = r
+	return best
 
 
 ## Gongball: the teammate nearest the ball goes for it, approaching from the
