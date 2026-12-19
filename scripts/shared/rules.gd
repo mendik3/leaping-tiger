@@ -62,7 +62,7 @@ const MODE_GOLF_FU := "golf_fu"
 const MODE_BOSS_RUSH := "boss_rush"
 const MATCH_MODES := [MODE_FREE_FOR_ALL, MODE_TEAMS, MODE_GONG_GOLF, MODE_GOLF_FU, MODE_BOSS_RUSH]
 const GOLF_FU_HALF := Vector2(36.0, 8.5)
-const GOLF_FU_RESPAWN_TIME := 3.0
+const GOLF_FU_RESPAWN_TIME := 4.0
 ## Golf-Fu: every strike on a fighter (not a ball): Swings, Combo hits,
 ## projectiles, Flash Cuts and Signature strikes, knocks back
 ## GOLF_FU_KNOCK_MULT times as far and drains GOLF_FU_DRAIN_MULT times as much
@@ -70,7 +70,12 @@ const GOLF_FU_RESPAWN_TIME := 3.0
 ## the striker stays as in a fight.
 const GOLF_FU_KNOCK_MULT := 1.6
 const GOLF_FU_DRAIN_MULT := 2.0
-const GOLF_FU_TEE_SPACING := 3.0
+## Tee line: neighbouring golfers start just out of each other's furthest
+## strike (a full-charge spun Swing or a Combo hit, GolfFu.strike_reach) plus
+## GOLF_FU_TEE_MARGIN, so hitting a neighbour off the tee takes a step on
+## purpose. GOLF_FU_TEE_SPACING is about the widest such gap: the drawn tee box.
+const GOLF_FU_TEE_MARGIN := 0.25
+const GOLF_FU_TEE_SPACING := 4.5
 const GOLF_FU_TIME_LIMIT := 150.0
 const GOLF_FU_CUP_RADIUS := 0.63
 const GOLF_FU_CUP_SPEED := 5.4
@@ -119,7 +124,7 @@ const GOLF_FU_LANDING_HARD := 3.0  ## m/s of fall that counts as a real landing
 const GOLF_FU_LEG_GAP := 5.0
 ## On a winding hole the balls tee off side by side across the fairway, at
 ## most GOLF_FU_TEE_SPACING apart and never closer than this to a rail (m).
-const GOLF_FU_TEE_RAIL := 1.3
+const GOLF_FU_TEE_RAIL := 1.5  ## past a heavy's radius plus the 0.75 m a fighter keeps behind its ball
 ## Course layouts. bumpers: Vector3(x, z, radius), fixed. risers: Vector4(x, z,
 ## radius, phase seconds). sliders: [from, to, radius, period, phase seconds],
 ## a drum rolling back and forth between two spots, kept two metres clear of

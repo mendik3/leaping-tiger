@@ -197,7 +197,12 @@ func _fairway(spec: Dictionary) -> void:
 
 
 func _tee(tee: Vector2, line: Material, trim: Material) -> void:
-	var span := Rules.GOLF_FU_TEE_SPACING * (Rules.MAX_PLAYERS - 1) + 2.4
+	# The widest tee line plus a margin, kept on the course (GolfFu.begin fits
+	# the line the same way).
+	var span := minf(Rules.GOLF_FU_TEE_SPACING * (Rules.MAX_PLAYERS - 1) + 2.4, 2.0 * Rules.GOLF_FU_HALF.y - 1.0)
+	if not _winding:
+		var edge := Rules.GOLF_FU_HALF.y - 0.5 - span * 0.5
+		tee.y = clampf(tee.y, -edge, edge)
 	var deck := ModelKit.mat((_palette[1] as Color).lightened(0.12))
 	var lift := Vector3.UP * _h(tee)
 	var owner: Node3D = self

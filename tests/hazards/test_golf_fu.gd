@@ -17,8 +17,9 @@ func test_golf_fu_plays_every_hole_and_counts_wins() -> void:
 		t.check(course != null and course.arena_id == arena, "the next course is %s" % arena)
 		var first: Fighter = s.fighters[1]
 		var second: Fighter = s.fighters[2]
-		t.check(first.is_in() and second.is_in() and first.pos.distance_to(second.pos) >= Rules.GOLF_FU_TEE_SPACING - 0.1,
-			"both golfers tee off together from spaced starts")
+		var apart := maxf(GolfFu.strike_reach(first) + second.stat("radius"), GolfFu.strike_reach(second) + first.stat("radius"))
+		t.check(first.is_in() and second.is_in() and first.pos.distance_to(second.pos) > apart,
+			"both golfers tee off together, out of each other's reach")
 		t.check(course.ball_for(1) != course.ball_for(2), "players have separate balls")
 		s.phase = RoundSim.Phase.FIGHT
 		var winner := 2 if index == 1 else 1
@@ -88,6 +89,42 @@ func test_golf_fu_combat_targets_and_respawn() -> void:
 	t.check(returned.is_in() and returned.is_untouchable() and returned.pos.distance_to(course.ball_for(2).pos) < 3.0,
 		"the rival respawns near their ball with protection")
 	t.done()
+
+
+## Neighbours on the tee start just out of each other's furthest strike, so a
+## tee-off brawl takes a step toward a rival on purpose.
+func test_golf_fu_tee_line_is_just_out_of_reach() -> void:
+	var lineups := [["elephant", "tiger", "rabbit", "unicorn"], ["mouse", "frog", "duck", "panda"],
+		["elephant", "elephant", "elephant", "elephant"]]
+	for hole: String in Rules.GOLF_FU_COURSES:
+		if Rules.GOLF_FU_COURSES[hole].has("path"):
+			continue  # winding tees are squeezed until they are widened
+		for lineup: Array in lineups:
+			_check_tee_line(hole, lineup)
+	t.done()
+
+
+func _check_tee_line(hole: String, lineup: Array) -> void:
+	var players := []
+	for i in lineup.size():
+		players.append({"id": i + 1, "animal": lineup[i]})
+	var s := RoundSim.new()
+	s.setup(players, hole)
+	var course := s.hazard as GolfFu
+	var ok := true
+	var detail := ""
+	for i in range(1, lineup.size()):
+		var a: Fighter = s.fighters[i]
+		var b: Fighter = s.fighters[i + 1]
+		var reach := maxf(GolfFu.strike_reach(a) + b.stat("radius"), GolfFu.strike_reach(b) + a.stat("radius"))
+		var d := a.pos.distance_to(b.pos)
+		if d <= reach or d > reach + Rules.GOLF_FU_TEE_MARGIN + 0.05:
+			ok = false
+			detail = "%s-%s %.2f m apart, reach %.2f" % [a.animal, b.animal, d, reach]
+	for i in range(1, lineup.size() + 1):
+		var f: Fighter = s.fighters[i]
+		ok = ok and course.on_floor(Vector2(f.pos.x, f.pos.z), 0.0, f.stat("radius"))
+	t.check(ok and course != null, "%s, %s: neighbours start just out of reach, on the course %s" % [hole, ", ".join(lineup), detail])
 
 
 func test_golf_fu_rails_bounce_balls() -> void:

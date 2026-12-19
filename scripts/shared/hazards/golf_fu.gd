@@ -23,15 +23,33 @@ func begin(sim: RoundSim) -> void:
 	var count := sim.fighters.size()
 	# Balls side by side across the way the hole heads off the tee.
 	var across := Vector2(0, 1)
-	var spacing := Rules.GOLF_FU_TEE_SPACING
+	# Each neighbour just out of the other's reach (GOLF_FU_TEE_MARGIN).
+	var offsets: Array[float] = []
+	var previous: Fighter = null
+	for id: int in sim.fighters:
+		var f: Fighter = sim.fighters[id]
+		var at := 0.0
+		if previous != null:
+			at = offsets[-1] + maxf(strike_reach(previous) + f.stat("radius"), strike_reach(f) + previous.stat("radius")) \
+				+ Rules.GOLF_FU_TEE_MARGIN
+		offsets.append(at)
+		previous = f
+	var span := offsets[-1] if count > 0 else 0.0
+	# The line's centre, across from the tee: kept GOLF_FU_TEE_RAIL inside the
+	# rails, and squeezed (closer, still side by side) only where it can't fit.
+	var centre := 0.0
+	var room := 2.0 * (Rules.GOLF_FU_HALF.y - Rules.GOLF_FU_TEE_RAIL)
 	if winds(spec):
 		var ahead := heading_at(tee)
 		across = Vector2(-ahead.y, ahead.x)
-		if count > 1:
-			spacing = minf(spacing, 2.0 * (half_width(spec) - Rules.GOLF_FU_TEE_RAIL) / (count - 1))
+		room = 2.0 * (half_width(spec) - Rules.GOLF_FU_TEE_RAIL)
+	var squeeze := minf(1.0, room / span) if span > 0.0 else 1.0
+	if not winds(spec):
+		var edge := Rules.GOLF_FU_HALF.y - Rules.GOLF_FU_TEE_RAIL - span * squeeze * 0.5
+		centre = clampf(tee.y, -edge, edge) - tee.y
 	for id: int in sim.fighters:
 		var slot := balls.size()
-		var offset := (float(slot) - (count - 1) * 0.5) * spacing
+		var offset := centre + (offsets[slot] - span * 0.5) * squeeze
 		var shot := GongBall.new()
 		shot.id = -2 - slot  # outside player IDs, bot IDs and the Gongball's ball's ID
 		var at := tee + across * offset
@@ -40,8 +58,19 @@ func begin(sim: RoundSim) -> void:
 		slots[id] = slot
 		strokes[id] = 0
 		var f: Fighter = sim.fighters[id]
-		f.pos = spawn_near_ball(id, f.stat("radius"))
-		f.facing = heading_at(tee) if winds(spec) else Vector2(f.pos.x, f.pos.z).direction_to(cup)
+		var way := heading_at(tee) if winds(spec) else (tee.direction_to(cup) if not tee.is_equal_approx(cup) else Vector2.RIGHT)
+		f.pos = spawn_near_ball(id, f.stat("radius"), way)
+		f.facing = way if winds(spec) else Vector2(f.pos.x, f.pos.z).direction_to(cup)
+
+
+## How far from its centre this fighter's furthest strike lands on a rival's
+## edge: a full-charge spun Swing or its longest-reaching Combo hit.
+static func strike_reach(f: Fighter) -> float:
+	var reach := f.stat("reach") * Rules.SPIN_REACH_MULT
+	for n in range(1, Rules.combo_hits(f.animal) + 1):
+		var hit := Rules.combo_hit(f.animal, n)
+		reach = maxf(reach, float(hit["range"]) + float(hit.get("step", 0.0)))
+	return reach
 
 
 func ball_for(id: int) -> GongBall:
@@ -55,20 +84,24 @@ func ball_by_target(id: int) -> GongBall:
 	return null
 
 
-func spawn_near_ball(id: int, radius: float) -> Vector3:
+## heading: the way to stand behind the ball along (zero: the hole's way on
+## from the ball). The tee line passes one shared heading, so the line keeps
+## its spacing.
+func spawn_near_ball(id: int, radius: float, heading := Vector2.ZERO) -> Vector3:
 	var shot := ball_for(id)
 	var at := Vector2(shot.pos.x, shot.pos.z)
 	var spec := layout()
 	if winds(spec):
 		# Behind the ball the way the path comes from, well inside the rails.
-		var spot := at - heading_at(at) * 2.0
+		var spot := at - (heading_at(at) if heading.is_zero_approx() else heading) * 2.0
 		var near: Vector2 = path_nearest(spec, spot)[0]
 		var keep := half_width(spec) - (radius + 0.75)
 		if spot.distance_to(near) > keep:
 			spot = near + near.direction_to(spot) * keep
 		return resolve_solid(Vector3(spot.x, 0, spot.y), radius)
 	var cup: Vector2 = spec["cup"]
-	var behind := at - (at.direction_to(cup) if not at.is_equal_approx(cup) else Vector2.RIGHT) * 2.0
+	var way := heading if not heading.is_zero_approx() else (at.direction_to(cup) if not at.is_equal_approx(cup) else Vector2.RIGHT)
+	var behind := at - way * 2.0
 	var half := Rules.GOLF_FU_HALF - Vector2.ONE * (radius + 0.75)
 	behind = behind.clamp(-half, half)
 	return resolve_solid(Vector3(behind.x, 0, behind.y), radius)
