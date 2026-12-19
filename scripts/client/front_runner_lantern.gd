@@ -9,13 +9,13 @@ extends Node3D
 ## Like the name tag it floats free of the fighter's turns and lean
 ## (top_level, placed each frame over the fighter's root).
 
-const LIFT := 1.75  ## above the head's top: over the name tag and its title
+const LIFT := 2.35  ## above the head's top: clear over the name tag and its title
 const POP_TIME := 0.25  ## seconds to pop up
 const OUT_TIME := 0.45  ## seconds the puff of smoke lasts
 const BOB := 0.08  ## metres up and down
 const BOB_RATE := 2.6  ## bobs a second (radians x 1/TAU)
 const SWAY_DEG := 7.0
-const SIZE := 0.55  ## the paper body's radius
+const SIZE := 0.75  ## the paper body's radius (readable across the screen from the match camera)
 
 var _height: float = 2.0
 var _lit: bool = false
@@ -32,7 +32,7 @@ func setup(head_top: float) -> void:
 	_height = head_top + LIFT
 	_body = Node3D.new()
 	add_child(_body)
-	var paper := _mat(Color(0.78, 0.03, 0.03), Color(0.85, 0.02, 0.02), 0.7)
+	var paper := _mat(Color(0.85, 0.04, 0.03), Color(1.0, 0.08, 0.04), 1.1)
 	var gold := _mat(Color(0.95, 0.72, 0.25), Color(0.4, 0.25, 0.05), 0.4)
 	var black := _mat(Color(0.08, 0.06, 0.05), Color.BLACK, 0.0)
 	# The paper body: a squashed glowing sphere with dark ribs.
@@ -65,7 +65,7 @@ func setup(head_top: float) -> void:
 	_part(tassel, gold, Vector3(0, -SIZE * 1.1 - 0.2, 0))
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.12, 0.08)
-	glow.light_energy = 1.2
+	glow.light_energy = 1.6
 	glow.omni_range = 2.5
 	_body.add_child(glow)
 	# The puff it blows out in.
