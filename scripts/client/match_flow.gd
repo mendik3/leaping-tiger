@@ -30,6 +30,7 @@ var port_override := 0  ## --port: hosting listens on it, and joins without a po
 var local_port := LOCAL_PORT  ## --local-port
 
 var _bots_wanted := 0  ## bots still to add to the new Room (quick match)
+var _bot_level: String = Rules.BOT_DEFAULT_LEVEL  ## the quick match's bots' level (Rules.BOT_LEVEL_NAMES)
 var _dummy_wanted := ""  ## the dummy's mode, once the new Room exists (training)
 var _in_room := false
 var _local := false
@@ -85,11 +86,14 @@ func create_room(opts: Dictionary) -> void:
 	status_changed.emit("Connecting to %s…" % address)
 
 
-## A match against bots, hosted in this game. opts: name, animal, bots (1–3).
+## A match against bots, hosted in this game. opts: name, animal, bots (1–3),
+## level (Rules.BOT_LEVEL_NAMES, the same for every bot; default Normal).
 func quick_match(opts: Dictionary) -> void:
 	if not _host_local(opts):
 		return
 	_bots_wanted = clampi(int(opts.get("bots", 1)), 1, Rules.MAX_PLAYERS - 1)
+	var level := String(opts.get("level", Rules.BOT_DEFAULT_LEVEL))
+	_bot_level = level if Rules.BOT_LEVEL_NAMES.has(level) else Rules.BOT_DEFAULT_LEVEL
 	status_changed.emit("Setting up the training ground…")
 
 
@@ -143,6 +147,7 @@ func is_local() -> bool:
 
 func _reset() -> void:
 	_bots_wanted = 0
+	_bot_level = Rules.BOT_DEFAULT_LEVEL
 	_dummy_wanted = ""
 	_in_room = false
 	_local = false
@@ -180,4 +185,4 @@ func _on_room_state(data: Dictionary) -> void:
 	# A quick match fills its new Room with bots, one per state, until it has them all.
 	if _bots_wanted > 0 and String(data.get("phase", "")) == "lobby":
 		_bots_wanted -= 1
-		Net.add_bot()
+		Net.add_bot(_bot_level)
