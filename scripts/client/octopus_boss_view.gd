@@ -36,16 +36,20 @@ const CLUB_PROP := "res://assets/arenas/junk_deck/club_prop.glb"
 ## GLB_SWING_IMPACT s in, GLB_SWING_IMPACT_DEG round (toward the tentacle's
 ## +X) from straight ahead of its grip spot, sweeping toward +X; the Regrip
 ## clip has the club back in hand GLB_REGRIP_SHOW of the way through; the
-## Stunned clip already lolls its head GLB_STUN_LEAN m toward the deck.
+## Stunned clip already slumps its head GLB_STUN_LEAN m toward the deck (the
+## rest of OCTOPUS_HEAD_FLOP is the view's, so its head lies on the planks over
+## the sim's flopped head, its face rolled up to the camera).
 const GLB_SWING_IMPACT := 0.46
 const GLB_SWING_IMPACT_DEG := 40.0
 const GLB_REGRIP_SHOW := 0.55
-const GLB_STUN_LEAN := 1.2
+const GLB_STUN_LEAN := 0.6
 ## How far the Swing clip's club reaches from the grip spot (m): a swinging
 ## tentacle is stretched across the deck so its club reaches the arc's edge.
 const GLB_SWING_REACH := 4.42
 ## Seconds either side of the landing over which that stretch eases in and out.
 const GLB_STRETCH_SPAN := 0.25
+## How much of a reach's stretch also thickens the tentacle (0: none, 1: as much as it lengthens).
+const GLB_STRETCH_GIRTH := 0.15
 ## How fast a tentacle turns to its swing's aim (1/s, eased).
 const GLB_TURN_RATE := 10.0
 ## One eye's iris turns green this long in its Rage (LAO-9000's hand).
@@ -171,7 +175,7 @@ const INK_SHEEN := Color(0.45, 0.2, 0.62, 0.3)
 const LASH_COL := Color(1.0, 0.12, 0.05)
 const GRAB_COL := Color(1.0, 0.55, 0.0)
 const CHIP_COL := Color(1.0, 1.0, 1.0)
-const WAVE_COL := Color(1.0, 0.93, 0.75)
+const WAVE_COL := Color(0.72, 0.95, 0.93)  # sea foam
 const OUTLINE := Color(0.1, 0.03, 0.0, 0.7)
 ## How much wider the dark outline is than the bright edge it sits under (m).
 const OUTLINE_PAD := 0.07
@@ -184,6 +188,163 @@ const SWAY := 0.09
 const SWAY_RATE := 1.3
 ## The monocle is off its face this long after a big clash (s).
 const MONOCLE_OFF := 3.0
+## Defeated: the [from, to] seconds its model shows as LAO-9000's green
+## scrolling 1s and 0s, and how long it holds before sinking.
+const MATRIX_BURSTS: Array[Vector2] = [Vector2(0.15, 0.5), Vector2(0.62, 0.7), Vector2(0.82, 1.3), Vector2(1.6, 1.95),
+	Vector2(2.25, 2.35), Vector2(2.6, 3.2)]
+const MATRIX_HOLD := 1.35
+const MATRIX_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform vec4 glyph : source_color = vec4(0.2, 1.0, 0.53, 1.0);
+uniform float cell = 14.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void fragment() {
+	vec2 px = FRAGCOORD.xy / cell;
+	float col = floor(px.x);
+	float speed = 2.0 + 4.0 * hash(vec2(col, 1.0));
+	px.y += TIME * speed;  // each column falls at its own pace
+	vec2 id = floor(px);
+	vec2 f = fract(px) - 0.5;
+	float bit = step(0.5, hash(id + floor(TIME * 6.0) * 0.37));
+	// a 1: a bar; a 0: a ring
+	float one = step(abs(f.x), 0.07) * step(abs(f.y), 0.32);
+	float zero = step(abs(length(f * vec2(1.6, 1.0)) - 0.3), 0.07);
+	float g = mix(zero, one, bit);
+	float bright = 0.35 + 0.65 * hash(vec2(col, id.y));
+	ALBEDO = mix(vec3(0.0, 0.08, 0.03), glyph.rgb * bright * 1.4, g);
+}
+"""
+## Props from assets/bosses/octopus_props/: the coil round a held fighter
+## (nodes coil, stub: 1 m along -Z; clip Squeeze) and its chip-shot putter
+## (origin the grip's top, shaft down, face -Z; clip Putt, its impact PUTT_IMPACT s in).
+const WRAP_GLB := "res://assets/bosses/octopus_props/grab_wrap.glb"
+const PUTTER_GLB := "res://assets/bosses/octopus_props/putter.glb"
+## The coil is built round the heaviest Fighters (its hole WRAP_CORE m across
+## at scale 1); each is fitted to its fighter's drawn width times WRAP_HUG,
+## within WRAP_SCALE_MIN..MAX (WRAP_SCALE when its model can't be measured).
+const WRAP_SCALE := 0.85
+const WRAP_CORE := 1.7
+const WRAP_HUG := 0.95
+const WRAP_SCALE_MIN := 0.55
+const WRAP_SCALE_MAX := 1.05
+## The stub's mesh runs on this far (m) behind its origin, into the coil; kept that long when stretched.
+const WRAP_STUB_TUCK := 0.2
+## How high its stub leaves the rail (m), where the tentacle comes over it.
+const WRAP_RAIL_Y := 1.0
+const PUTT_IMPACT := 0.71
+## The putter stands this far behind its ball (m), and stays this long after the stroke (s).
+const PUTTER_BACK := 0.62
+## Its blade's centre lies this far along its own X from the grip (m): shifted so the blade, not the neck, meets the ball.
+const PUTTER_BLADE_X := -0.5
+## The stroke's downswing (from PUTT_DOWN s into Putt to its impact) is played in this long (s) as the ball goes.
+const PUTT_DOWN := 0.5
+const PUTT_DOWN_TIME := 0.08
+const PUTTER_LINGER := 0.7
+## An ink puddle's quad is this much wider than its radius (room for its lobes and soaked rim).
+const PUDDLE_PAD := 1.35
+## Ink: near-black purple, mirror-glossy, a thin-film rainbow sheen swirling
+## on it, a lobed splashed edge and a dark soaked ring in the wood round it.
+const PUDDLE_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, specular_schlick_ggx;
+instance uniform float seed = 0.0;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float a = atan(p.y, p.x);
+	float edge = 0.74 * (1.0 + 0.11 * sin(a * 7.0 + seed) + 0.06 * sin(a * 13.0 + seed * 2.3)
+		+ 0.035 * sin(a * 23.0 + seed * 0.7));
+	float d = length(p) - edge;
+	float ink = 1.0 - smoothstep(-0.015, 0.015, d);
+	float soak = (1.0 - smoothstep(0.0, 0.14, d)) * (1.0 - ink);
+	// The oily sheen: swirling thin-film colours, strongest at a glancing look.
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	float swirl = sin(p.x * 5.0 + TIME * 0.6 + seed) + sin(p.y * 6.0 - TIME * 0.45 + seed * 1.7)
+		+ sin((p.x + p.y) * 9.0 + TIME * 0.3);
+	vec3 film = 0.5 + 0.5 * cos(6.2832 * (swirl * 0.18 + fres + vec3(0.0, 0.33, 0.67)));
+	float sheen = 0.12 + 0.25 * fres;
+	vec3 base = vec3(0.025, 0.0, 0.045);
+	ALBEDO = mix(vec3(0.16, 0.07, 0.05), mix(base, film * 0.5, sheen), ink);
+	ROUGHNESS = mix(0.8, 0.04, ink);
+	SPECULAR = mix(0.2, 0.9, ink);
+	EMISSION = film * sheen * 0.12 * ink;
+	ALPHA = max(ink * 0.97, soak * 0.45);
+}
+"""
+## The .glb's finish, by material name: [roughness, metallic, rim]. Its skin
+## is wet (glossy, a soft rim of light against the deck and sea), its eyes
+## glassy, its monocle and trim gold.
+const FINISH := {"skin": [0.36, 0.0, 0.35], "skin_dark": [0.4, 0.0, 0.3], "belly": [0.36, 0.0, 0.3],
+	"sucker": [0.45, 0.0, 0.0], "lips": [0.35, 0.0, 0.0], "eye": [0.12, 0.0, 0.0], "iris_r": [0.12, 0.0, 0.0],
+	"gold": [0.3, 0.35, 0.0], "shell": [0.45, 0.0, 0.0]}
+## The .glb's skins that flush red in its Rage, and that red.
+const RAGE_SKINS: Array[String] = ["skin", "skin_dark", "belly"]
+const RAGE_SKIN := Color("c01f3a")
+## How far in over the deck from its head the STUNNED! pop-up shows (m).
+const STUNNED_POP_IN := 8.0
+
+# --- Animation pass 2: flinch, the Stunned face, its arrival (look only) ---------------
+## A strike landing on it: the body flinches on a spring (its head snaps back
+## and squashes, the eyes screw shut a moment, OctopusBodyTouch), and a struck
+## tentacle recoils away from the striker on its own spring. Three tiers: a
+## BLOCKED strike (it barely notices), a hit, and a full-damage hit (Stunned,
+## or a barrel golfed into its face), which also sets the mantle wobbling.
+const BODY_TOUCH := preload("res://scripts/client/octopus_body_touch.gd")
+const FLINCH_HZ := 4.5
+const FLINCH_DAMP := 0.38
+const WOBBLE_HZ := 2.4
+const WOBBLE_DAMP := 0.13
+## Per tier (BLOCKED, hit, full): the flinch's kick (of a full one), the
+## wobble's, and how long the eyes stay shut (s).
+const FLINCH_KICK: Array[float] = [0.3, 0.65, 1.0]
+const WOBBLE_KICK: Array[float] = [0.0, 0.25, 1.0]
+const SQUEEZE_TIME: Array[float] = [0.0, 0.18, 0.45]
+## At a full flinch: the head tips back this far (rad), the whole body is
+## shoved this far out over the sea (m), tips back this far (rad) and squashes
+## this much (of its height).
+const FLINCH_RECOIL := 0.42
+const FLINCH_SHOVE := 0.7
+const FLINCH_TIP := 0.1
+const FLINCH_SQUASH := 0.1
+## How fast its eyes screw shut and open again (of the way a second).
+const SQUEEZE_IN := 16.0
+const SQUEEZE_OUT := 6.0
+## A struck tentacle: how far it tips away from the striker at a full recoil
+## (rad), its spring, and the kick per tier.
+const TENT_RECOIL := 0.6
+const TENT_FLINCH_HZ := 3.4
+const TENT_FLINCH_DAMP := 0.28
+const TENT_KICK: Array[float] = [0.45, 1.0, 1.0]
+## Stunned: once its head is down (FLOP_LANDED) it hits the planks (a squash
+## and a wobble), and its tongue lolls out (TONGUE_*: its two segments'
+## radius and length (m), its colour, how fast it comes out and goes back in).
+const TONGUE_R := 0.3
+const TONGUE_LEN := 0.75
+const TONGUE_COL := Color("ec6a8a")
+const TONGUE_RATE := 3.0
+## Its arrival, at the first Round's countdown (cosmetic: it is done before
+## Hajime): from ARRIVE_AT s into the countdown (once the mist is torn away)
+## it surges up out of the sea behind the stern, ARRIVE_DEPTH m down and
+## ARRIVE_OUT m out, in ARRIVE_RISE s (overshooting, then a squash as it
+## settles), and its tentacles come up over the rail one by one, each
+## slapping its grip down (their Rise clips) ARRIVE_TENTS s into it, in that
+## order; then a haughty sniff.
+const ARRIVE_AT := 1.8
+const ARRIVE_DEPTH := 7.5
+const ARRIVE_OUT := 2.5
+const ARRIVE_RISE := 0.5
+const ARRIVE_BREACH := 0.12
+const ARRIVE_TENTS: Array[float] = [0.4, 0.22, 0.3, 0.48]
+## Its tentacles' Rise clips play this much faster in the arrival.
+const ARRIVE_RISE_SPEED := 1.35
+const ARRIVE_SNIFF := 0.75
+const ARRIVE_LEN := 1.2
+## Dazed (a barrel or a chip shot in the face) it plays the Stunned clip but
+## its head stays over the rail in the sim (no flop): the slump the clip puts
+## in is taken back out (m out and up), eased in at DAZE_RATE a second.
+const DAZE_OUT := 2.2
+const DAZE_UP := 1.2
+const DAZE_RATE := 4.0
 
 var _ground: ImmediateMesh
 var _head: Node3D            ## head, eyes, monocle and caddy bag
@@ -197,6 +358,20 @@ var _glb := false
 var _glitch := 0.0                     ## seconds left of the green eye flicker
 var _sink := 0.0                       ## how far it has slid back into the sea (Defeated)
 var _rage_glow := 0.0
+var _wave_slide := 0.0  ## the wave warning's chevrons, 0..1 of their slide seaward
+var _wrap: Node3D = null            ## the coil round a held fighter (WRAP_GLB)
+var _wrap_stub: Node3D = null
+var _wrap_anim: AnimationPlayer = null
+var _putter_scene: PackedScene = null
+var _drawn_at := {}       ## fighter id -> where it is drawn (set_fighters)
+var _fighter_nodes := {}  ## fighter id -> its drawn model (set_fighter_nodes)
+var _wrap_fit := {}       ## fighter id -> its coil scale (_wrap_scale)
+var _puddles: Array[MeshInstance3D] = []  ## one per ink puddle (_puddle)
+var _puddle_mat: ShaderMaterial
+var _matrix_t := -1.0  ## seconds into its defeat (-1: not defeated)
+var _matrix_mat: ShaderMaterial
+var _matrix_shown := false
+var _rage_skins := {}  ## the .glb's skin material name -> [its copy, its own colour]
 var _swing_seen := -1
 var _club_mat: StandardMaterial3D
 var _skin_mat: StandardMaterial3D
@@ -243,12 +418,48 @@ var _guard_t := PackedFloat32Array()
 var _guard_face: Array[Vector2] = []
 var _balls := {}   ## chip shot serial -> {"node", "spin" (Node3D), "seen"}
 var _ball_mat: ShaderMaterial
+## Animation pass 2 (see FLINCH_HZ, FLOP_LANDED, ARRIVE_AT): the body's bone
+## touches, its flinch and wobble springs (x, velocity), how shut its eyes are
+## and for how long more, each tentacle's recoil spring and the way it
+## recoils, where the parts were last drawn (to tell what a strike hit), the
+## frame of the latest BLOCKED and Club clash events, the fighters' spots,
+## the head's flop to come, its tongue; and its arrival: 0 not known yet, 1
+## arriving, 2 arrived (or joined too late), the countdown's time at the
+## latest snapshot and how long ago that was, and the tentacles that have
+## slapped down.
+var _touch: SkeletonModifier3D = null
+var _fl := Vector2.ZERO
+var _wob := Vector2.ZERO
+var _squeeze := 0.0
+var _squeeze_left := 0.0
+var _tfl: Array[Vector2] = []
+var _tfl_dir: Array[Vector2] = []
+var _last_tents := PackedFloat32Array()
+var _last_head := Vector2.ZERO
+var _tink_pending := false
+var _clash_pending := false
+var _daze := 0.0
+var _arrive_last := -INF
+var _flop_landed := false  ## its Stunned head has come down on the planks (from the snapshot's flop)
+var _cur_act := -1  ## the act drawn this frame
+var _tongue: Node3D = null
+var _tongue_tip: Node3D = null
+var _tongue_out := 0.0
+var _muzzle: Node3D = null
+var _arrival := 0
+var _arrive_pt := 0.0
+var _arrive_age := 0.0
+var _arrive_slapped: Array[bool] = [false, false, false, false]
+var _arrive_splashed := false
+var _arrive_sniffed := false
+var _arrive_landed := false
 
 
 func _build() -> void:
 	_rng.seed = 808
 	_body = Node3D.new()
 	add_child(_body)
+	_load_props()
 	_flash_mat = StandardMaterial3D.new()
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -284,6 +495,7 @@ func _build() -> void:
 		_stars.add_child(star)
 	if not _load_glb():
 		_code_octopus()
+	_setup_anim2()
 	_set_overlay(_body)
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -324,12 +536,45 @@ func _build() -> void:
 
 ## Where fighters stand now (the ink's fizz on them).
 func set_fighters(at: Dictionary) -> void:
+	_drawn_at = at
 	if props == null:
 		return
 	var pts: Array[Vector3] = []
 	for id: int in at:
 		pts.append(at[id] as Vector3)
 	props.set_fighters(pts)
+
+
+## Each fighter's drawn model by id (from the client), to size the grab's coil to it.
+func set_fighter_nodes(nodes: Dictionary) -> void:
+	_fighter_nodes = nodes
+
+
+## How much the coil is scaled to hug fighter `id`: from its drawn model's
+## width (measured once), WRAP_CORE being the coil's hole at scale 1.
+func _wrap_scale(id: int) -> float:
+	if _wrap_fit.has(id):
+		return float(_wrap_fit[id])
+	var got: Variant = _fighter_nodes.get(id)
+	if not is_instance_valid(got) or not (got is Node3D):
+		return WRAP_SCALE
+	var node := got as Node3D
+	var box := AABB()
+	var first := true
+	var inv := node.global_transform.affine_inverse()
+	for n: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var b := (inv * mi.global_transform) * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	if first:
+		return WRAP_SCALE
+	var width := maxf(box.size.x, box.size.z) * node.scale.x
+	var fit := clampf(width * WRAP_HUG / WRAP_CORE, WRAP_SCALE_MIN, WRAP_SCALE_MAX)
+	_wrap_fit[id] = fit
+	return fit
 
 
 ## The .glb, with its tentacle nodes found; false if it is missing or wrong.
@@ -378,6 +623,7 @@ func _load_glb() -> bool:
 		var spare := inst.find_child("spare_%d" % n, true, false) as Node3D
 		if spare != null:
 			_spares.append(spare)
+	var finished := {}  # material name -> its finished copy
 	for mi: Node in inst.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for i in m.mesh.get_surface_count() if m.mesh != null else 0:
@@ -385,6 +631,21 @@ func _load_glb() -> bool:
 			if sm != null and sm.resource_name == "iris_l":
 				_iris = m
 				_iris_surface = i
+			if sm is StandardMaterial3D and FINISH.has(sm.resource_name) and sm.resource_name != "iris_l":
+				# Its own copy of each, with its finish; the skins flush red in its Rage (update_view).
+				var nm := sm.resource_name
+				if not finished.has(nm):
+					var dup := sm.duplicate() as StandardMaterial3D
+					var f: Array = FINISH[nm]
+					dup.roughness = float(f[0])
+					dup.metallic = float(f[1])
+					dup.rim_enabled = float(f[2]) > 0.0
+					dup.rim = float(f[2])
+					dup.rim_tint = 0.6
+					finished[nm] = dup
+					if nm in RAGE_SKINS:
+						_rage_skins[nm] = [dup, dup.albedo_color]
+				m.set_surface_override_material(i, finished[nm])
 	_iris_green = StandardMaterial3D.new()
 	_iris_green.albedo_color = GLITCH_COL
 	_iris_green.emission_enabled = true
@@ -520,12 +781,21 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_glitch = maxf(0.0, _glitch - delta)
 	_sniff = maxf(0.0, _sniff - delta)
 	_sniff_wait = maxf(0.0, _sniff_wait - delta)
-	_sink = minf(1.0, _sink + delta * 0.5) if act == OctopusBoss.Act.DEFEATED else 0.0
+	# Defeated: it glitches into LAO-9000's green digits a moment (a nudge
+	# toward the Giant AI), then slides back into the sea.
+	if act == OctopusBoss.Act.DEFEATED:
+		_matrix_t = maxf(_matrix_t, 0.0) + delta
+	else:
+		_matrix_t = -1.0
+	_matrix_overlay(_matrix_on(_matrix_t))
+	var sinking := act == OctopusBoss.Act.DEFEATED and _matrix_t >= MATRIX_HOLD
+	_sink = minf(1.0, _sink + delta * 0.5) if sinking else (_sink if act == OctopusBoss.Act.DEFEATED else 0.0)
 	var raging := bool(s[17])
 	_rage_glow = move_toward(_rage_glow, 1.0 if raging else 0.0, delta)
 	var rim := float(s[12])
 	if _glb:
 		_place_glb(rim, flop, act, s)
+		_anim2_body(act, delta, s)
 	else:
 		_place_head(head, flop, act, act_time)
 	var waggling := s.size() >= 38 and act == OctopusBoss.Act.IDLE and float((s[37] as PackedFloat32Array)[0]) > 0.0
@@ -576,6 +846,134 @@ func _deck_y(p: Vector2) -> float:
 	return hazard.ground_height(Vector3(p.x, 0.0, p.y)) if hazard != null else 0.0
 
 
+## The grab's coil and the chip shots' putter, when their models are there
+## (else the Telegraph lines alone show them).
+func _load_props() -> void:
+	if ResourceLoader.exists(WRAP_GLB):
+		var ps := load(WRAP_GLB) as PackedScene
+		if ps != null:
+			_wrap = ps.instantiate() as Node3D
+			_wrap.top_level = true
+			_wrap.visible = false
+			add_child(_wrap)
+			_wrap_stub = _wrap.find_child("stub", true, false) as Node3D
+			_wrap_anim = _wrap.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if _wrap_anim != null and _wrap_anim.has_animation("Squeeze"):
+				_wrap_anim.get_animation("Squeeze").loop_mode = Animation.LOOP_LINEAR
+	if ResourceLoader.exists(PUTTER_GLB):
+		_putter_scene = load(PUTTER_GLB) as PackedScene
+
+
+## The coil squeezing the held fighter at `at`, its stub reaching back over
+## the rail to the tentacle's grip spot `base`; hidden when `on` is false.
+func _place_wrap(on: bool, at: Vector2, base: Vector2, id: int = -1) -> void:
+	if _wrap == null:
+		return
+	if not on:
+		if _wrap.visible:
+			_wrap.visible = false
+			if _wrap_anim != null:
+				_wrap_anim.stop()
+		return
+	var to_rail := base - at
+	var face := to_rail.normalized() if to_rail.length() > 0.01 else Vector2.UP
+	if not _wrap.visible:
+		_wrap.visible = true
+		if _wrap_anim != null and _wrap_anim.has_animation("Squeeze"):
+			_wrap_anim.play("Squeeze")
+	# The coil's stub leaves on its -X side: turn it so that side faces the rail.
+	var x := Vector3(-face.x, 0.0, -face.y)
+	var turn := Basis(x, Vector3.UP, x.cross(Vector3.UP))
+	var fit := _wrap_scale(id)
+	_wrap.global_transform = Transform3D(turn * Basis.from_scale(Vector3.ONE * fit),
+		Vector3(at.x, _deck_y(at), at.y))
+	if _wrap_stub != null:
+		var from := _wrap_stub.global_position
+		var rail := Vector3(base.x, _deck_y(base) + WRAP_RAIL_Y, base.y)
+		var reach := rail - from
+		if reach.length() > 0.05:
+			var aim := reach.normalized()
+			var b := Basis.looking_at(aim, Vector3.UP if absf(aim.y) < 0.99 else Vector3.BACK)
+			# Stretched by its length, but its tuck into the coil kept WRAP_STUB_TUCK long:
+			# slid along its aim by what the stretch would add to the tuck.
+			var span := reach.length()
+			_wrap_stub.global_transform = Transform3D(b * Basis.from_scale(Vector3(fit, fit, span)),
+				from + aim * WRAP_STUB_TUCK * (span - 1.0))
+
+
+## Chip shot c's putter: addressing its ball at `at` along `d` with little
+## waggles while it aims, then the stroke through as the ball rolls off.
+func _place_putter(c: Dictionary, st: int, at: Vector2, d: Vector2) -> void:
+	if _putter_scene == null:
+		return
+	if not c.has("putter"):
+		if st != OctopusBoss.Chip.AIM:
+			return  # joined mid-roll: no stroke to show
+		var p := _putter_scene.instantiate() as Node3D
+		p.top_level = true
+		add_child(p)
+		c["putter"] = p
+		c["putter_anim"] = p.find_child("AnimationPlayer", true, false)
+		c["putt_t"] = -1.0
+		c["putt_at"] = at
+		c["putt_d"] = d
+	var p: Node3D = c["putter"]
+	var anim := c["putter_anim"] as AnimationPlayer
+	if st == OctopusBoss.Chip.AIM:
+		c["putt_at"] = at
+		c["putt_d"] = d
+	else:
+		c["putt_t"] = maxf(float(c["putt_t"]), 0.0) + _delta
+	var t := float(c["putt_t"])
+	p.visible = t < PUTTER_LINGER
+	var ball: Vector2 = c["putt_at"]
+	var dir: Vector2 = c["putt_d"]
+	if dir.length() < 0.01:
+		dir = Vector2.DOWN
+	var face := Basis.looking_at(Vector3(dir.x, 0.0, dir.y))
+	var stand := ball - dir * PUTTER_BACK
+	var grip := Vector3(stand.x, _deck_y(stand) + 3.0, stand.y) - face.x * PUTTER_BLADE_X
+	p.global_transform = Transform3D(face, grip)
+	if not p.visible:
+		return
+	if anim != null and anim.has_animation("Putt"):
+		if anim.current_animation != "Putt":
+			anim.play("Putt")
+		# Aiming: small waggles over the take-back; then the stroke, met at impact as the ball goes.
+		var at_s := PUTT_IMPACT * 0.25 * (1.0 - cos(_time * 5.0))
+		if t >= 0.0:
+			# The downswing, quickly, then on through the follow-through.
+			at_s = lerpf(PUTT_DOWN, PUTT_IMPACT, t / PUTT_DOWN_TIME) if t < PUTT_DOWN_TIME else PUTT_IMPACT + t - PUTT_DOWN_TIME
+		anim.seek(minf(at_s, anim.current_animation_length), true)
+		anim.pause()
+
+
+func _matrix_on(t: float) -> bool:
+	for b: Vector2 in MATRIX_BURSTS:
+		if t >= b.x and t < b.y:
+			return true
+	return false
+
+
+## Every mesh of its model (body, tentacles, clubs) drawn as green digits, or not.
+func _matrix_overlay(on: bool) -> void:
+	if on == _matrix_shown or _model == null or not _glb:  # the code model's parts keep their own overrides
+		return
+	_matrix_shown = on
+	if on and _matrix_mat == null:
+		var sh := Shader.new()
+		sh.code = MATRIX_SHADER
+		_matrix_mat = ShaderMaterial.new()
+		_matrix_mat.shader = sh
+	var roots: Array[Node] = [_model]
+	roots.append_array(_tentacles)
+	for r: Node in roots:
+		for n: Node in r.find_children("*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).material_override = _matrix_mat if on else null
+	if on:
+		_glitch = maxf(_glitch, 0.2)
+
+
 ## The .glb: its origin at the stern rail below its head (Rules.OCTOPUS_HEAD_DEG,
 ## at the rim now), on the deck, facing the deck's centre. Stunned, it slumps
 ## inward as far as its head flops in the sim (less the Stunned clip's own
@@ -591,6 +989,10 @@ func _place_glb(rim: float, flop: float, act: int, s: Array) -> void:
 	var spares := int(s[13])
 	for n in _spares.size():
 		_spares[n].visible = n < spares
+	for nm: String in _rage_skins:
+		var pair: Array = _rage_skins[nm]
+		(pair[0] as StandardMaterial3D).albedo_color = (pair[1] as Color).lerp(RAGE_SKIN,
+			_rage_glow * (0.45 + 0.15 * sin(_time * 6.0)))
 	if _iris != null:
 		var green := _glitch > 0.0 and fmod(_time, 0.2) < 0.15
 		_iris.set_surface_override_material(_iris_surface, _iris_green if green else null)
@@ -611,7 +1013,7 @@ func _place_head(head: Vector2, flop: float, act: int, act_time: float) -> void:
 		var green := _glitch > 0.0 and fmod(_time, 0.12) < 0.07
 		_eye_mat.albedo_color = GLITCH_COL if green else Color("fff8ec").lerp(Color("ffb3b3"), _rage_glow * 0.6)
 	if _skin_mat != null:
-		_skin_mat.albedo_color = SKIN.lerp(Color("c01f3a"), _rage_glow * (0.5 + 0.2 * sin(_time * 6.0)))
+		_skin_mat.albedo_color = SKIN.lerp(RAGE_SKIN, _rage_glow * (0.5 + 0.2 * sin(_time * 6.0)))
 
 
 ## Tentacle k: from below the rail, up over it, and down onto the deck to its
@@ -711,6 +1113,9 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 	var busy := int(tb[i + 6])
 	var node := _tentacles[k]
 	node.visible = grip != OctopusBoss.Grip.SEVERED
+	if node.visible and not _arrive_tentacle(k, base):
+		node.visible = false  # still under the sea, arriving
+		return
 	if _regrip_t[k] >= 0.0:
 		_regrip_t[k] += delta
 	var p: AnimationPlayer = _tent_anims[k] if k < _tent_anims.size() else null
@@ -763,10 +1168,18 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 		_tent_face[k] = face
 	_tent_face[k] = _tent_face[k].slerp(face, 1.0 - exp(-GLB_TURN_RATE * delta)).normalized()
 	var f := _tent_face[k]
-	var st := stretch
-	var basis := Basis.looking_at(Vector3(f.x, 0.0, f.y)) * Basis.from_scale(Vector3(-st if mirror else st, 1.0, st))
+	# Stretched along its reach only (the line its club meets), so a long reach
+	# makes it longer, not fatter: GLB_STRETCH_GIRTH of the stretch goes into its girth.
+	var reach_at := f.rotated(deg_to_rad(GLB_SWING_IMPACT_DEG) * (-1.0 if mirror else 1.0))
+	var girth := lerpf(1.0, stretch, GLB_STRETCH_GIRTH)
+	var along := Vector3(reach_at.x, 0.0, reach_at.y)
+	var widen := Basis.from_scale(Vector3(girth, 1.0, girth))
+	widen.x += along * along.x * (stretch - girth)
+	widen.z += along * along.z * (stretch - girth)
+	var basis := widen * Basis.looking_at(Vector3(f.x, 0.0, f.y)) * Basis.from_scale(Vector3(-1.0 if mirror else 1.0, 1.0, 1.0))
 	# Travelling: sunk below the rail, leaning out over the hull.
 	basis = Basis(Vector3.RIGHT.rotated(Vector3.UP, atan2(f.x, f.y)), -0.6 * sunk) * basis
+	basis = _tentacle_recoil(k, swinging, clock) * basis
 	node.global_transform = Transform3D(basis, Vector3(base.x, _deck_y(base) - SINK_DEPTH * sunk, base.y))
 	_glow(k, swinging and grip == OctopusBoss.Grip.ARMED, clock)
 	# Its clip, and where in it (-1: let it run).
@@ -1044,6 +1457,7 @@ func _draw_chips(fa: PackedFloat32Array, ch: PackedFloat32Array, t: float) -> vo
 		if st == OctopusBoss.Chip.BACK:
 			hop = BALL_HOP * absf(sin(ch[i + 6] * 6.0))
 		node.position = Vector3(at.x, _deck_y(at) + r + hop, at.y)
+		_place_putter(c, st, at, d)
 		if st != OctopusBoss.Chip.AIM:
 			# Rolling (or sent back): it spins about the axis across its way.
 			var axis := Vector3(d.y, 0.0, -d.x).normalized() * (-1.0 if st == OctopusBoss.Chip.BACK else 1.0)
@@ -1067,6 +1481,8 @@ func _draw_chips(fa: PackedFloat32Array, ch: PackedFloat32Array, t: float) -> vo
 		var c: Dictionary = _balls[serial]
 		if not bool(c["seen"]):
 			(c["node"] as Node3D).queue_free()
+			if c.has("putter"):
+				(c["putter"] as Node3D).queue_free()
 			_balls.erase(serial)
 
 
@@ -1119,6 +1535,9 @@ func _draw_goalies(s: Array) -> void:
 func _draw_grab(s: Array, act: int, act_time: float) -> void:
 	var g: PackedFloat32Array = s[34]
 	var k := int(g[0])
+	var held := k >= 0 and act == OctopusBoss.Act.GRAB
+	if not held:
+		_place_wrap(false, Vector2.ZERO, Vector2.ZERO)
 	if k < 0:
 		return
 	var at := Vector2(g[2], g[3])
@@ -1134,7 +1553,14 @@ func _draw_grab(s: Array, act: int, act_time: float) -> void:
 	elif act == OctopusBoss.Act.GRAB:
 		var tents: PackedFloat32Array = s[18]
 		var b := Vector2(tents[k * 7], tents[k * 7 + 1])
-		_edge_strip(b, at, 0.25, Color(GRAB_COL, 0.8), 0.08)
+		var id := int(g[1])
+		var drawn: Variant = _drawn_at.get(id)
+		var hold := Vector2((drawn as Vector3).x, (drawn as Vector3).z) if drawn is Vector3 else at
+		_place_wrap(true, hold, b, id)
+		if _clubs[k] != null:
+			_clubs[k].visible = false  # its whole end is round the fighter
+		if _wrap == null:
+			_edge_strip(b, at, 0.25, Color(GRAB_COL, 0.8), 0.08)
 		_annulus(at, 0.9, 0.18 + OUTLINE_PAD * 2.0, OUTLINE, 0.085)
 		_annulus(at, 0.9, 0.18, Color(GRAB_COL, 0.8 + 0.2 * sin(_time * 10.0)), 0.09)
 
@@ -1161,8 +1587,16 @@ func _draw_wave(s: Array) -> void:
 	var hf := sqrt(maxf(0.0, rim * rim - from * from))
 	_edge_strip(dir * from - across * hf, dir * from + across * hf, 0.12, Color(WAVE_COL, 0.6 + 0.4 * near), 0.078)
 	var c := Color(WAVE_COL, 0.6 + 0.4 * near)
-	for m in 5:
-		var p := dir * (from + 1.0) + across * (float(m) - 2.0) * 2.5
+	_wave_slide = fmod(_wave_slide + _delta * lerpf(0.6, 1.6, near), 1.0)
+	for m in 10:
+		# Two rows of chevrons sliding seaward (where it will shove fighters).
+		var slide := fmod(_wave_slide + (0.5 if m >= 5 else 0.0), 1.0)
+		var out := from + 0.6 + slide * maxf(rim - from - 1.5, 0.5)
+		var side := (float(m % 5) - 2.0) * 2.5
+		if absf(side) > sqrt(maxf(0.0, rim * rim - out * out)) - 0.8:
+			continue  # past the rail there
+		var p := dir * out + across * side
+		c.a = (0.6 + 0.4 * near) * sin(slide * PI)
 		_tri([Vector3(p.x + across.x * 0.6, 0.08, p.y + across.y * 0.6), Vector3(p.x - across.x * 0.6, 0.08, p.y - across.y * 0.6),
 			Vector3(p.x + dir.x * 0.9, 0.08, p.y + dir.y * 0.9)], c)
 
@@ -1192,17 +1626,14 @@ func _draw_heave(s: Array, act: int) -> void:
 ## landing nears), and the blob itself arcing there with its shadow under it.
 func _draw_ink(s: Array, act: int, act_time: float, a: Array, b: Array, t: float) -> void:
 	var ink: PackedFloat32Array = s[20]
+	for n in range(ink.size() / 5, _puddles.size()):
+		_puddles[n].visible = false
 	for i in range(0, ink.size() - 4, 5):
 		var c := Vector2(ink[i], ink[i + 1])
 		var r := ink[i + 2]
 		var age := ink[i + 4]
 		var sd := c.x * 3.1 + c.y * 1.7
-		_disc(c, r, INK_COL, 0.055)
-		for n in 7:
-			# Splash lobes round its edge.
-			var ang := sd + TAU * float(n) / 7.0
-			var lobe := r * (0.28 + 0.12 * sin(sd * 2.0 + float(n) * 1.9))
-			_disc(c + Vector2.from_angle(ang) * r * 0.82, lobe, INK_COL, 0.0552)
+		_puddle(i / 5, c, r, sd)
 		for n in 2:
 			# Ripples running outward.
 			var k := fmod(_time * 0.5 + float(n) * 0.5 + sd, 1.0)
@@ -1211,10 +1642,6 @@ func _draw_ink(s: Array, act: int, act_time: float, a: Array, b: Array, t: float
 			# The splash ring as it lands and spreads.
 			var k := age / Rules.OCTOPUS_INK_SPREAD
 			_annulus(c, r * 1.05, 0.3 * (1.0 - k), Color(0.02, 0.0, 0.05, 0.8 * (1.0 - k)), 0.059)
-		# Glossy glints: wet highlights drifting on it.
-		var g := c + Vector2(r * 0.3 * sin(_time * 0.7 + sd), r * 0.25 * cos(_time * 0.9 + sd))
-		_disc(g, r * 0.16, Color(0.85, 0.75, 1.0, 0.22 + 0.1 * sin(_time * 3.0 + sd)), 0.06)
-		_disc(g + Vector2(r * 0.18, -r * 0.1), r * 0.06, Color(1.0, 1.0, 1.0, 0.35), 0.061)
 	var sq: PackedFloat32Array = s[25]
 	var sb: PackedFloat32Array = b[25]
 	var sa: PackedFloat32Array = a[25] if (a[25] as PackedFloat32Array).size() >= 9 else sb
@@ -1243,6 +1670,39 @@ func _draw_ink(s: Array, act: int, act_time: float, a: Array, b: Array, t: float
 	# Its shadow on the deck: smaller and darker as it comes down.
 	var hk := clampf(y / (BLOB_ARC + BLOB_MOUTH_Y), 0.0, 1.0)
 	_disc(at, BLOB_SIZE * (1.6 - 0.7 * (1.0 - hk)), Color(0.0, 0.0, 0.0, 0.2 + 0.35 * (1.0 - hk)), 0.07)
+
+
+## Puddle n: a quad lying on the tilted deck at c, drawn by
+## PUDDLE_SHADER as glossy oily ink with a lobed edge and a soaked rim.
+func _puddle(n: int, c: Vector2, r: float, seed: float) -> void:
+	while _puddles.size() <= n:
+		if _puddle_mat == null:
+			var sh := Shader.new()
+			sh.code = PUDDLE_SHADER
+			_puddle_mat = ShaderMaterial.new()
+			_puddle_mat.shader = sh
+			_puddle_mat.render_priority = -1  # under the Telegraphs drawn over it
+		var q := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(2.0, 2.0)
+		q.mesh = pm
+		q.material_override = _puddle_mat
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.top_level = true
+		add_child(q)
+		_puddles.append(q)
+	var q := _puddles[n]
+	q.visible = r > 0.01
+	var half := r * PUDDLE_PAD
+	var y := _deck_y(c)
+	# Lying on the deck: its slope from the heights either side.
+	var dx := (_deck_y(c + Vector2(1, 0)) - _deck_y(c - Vector2(1, 0))) * 0.5
+	var dz := (_deck_y(c + Vector2(0, 1)) - _deck_y(c - Vector2(0, 1))) * 0.5
+	var up := Vector3(-dx, 1.0, -dz).normalized()
+	var x := Vector3(1, dx, 0).normalized()
+	var z := x.cross(up).normalized()
+	q.global_transform = Transform3D(Basis(x * half, up, z * half), Vector3(c.x, y + 0.055, c.y))
+	q.set_instance_shader_parameter("seed", seed)
 
 
 ## The ink's target circle (the Telegraph): k 0 as it rears .. 1 as it lands.
@@ -1305,6 +1765,7 @@ func on_event(ev: Dictionary) -> void:
 	var at := Vector3(float(ev.get("x", 0.0)), 0.3, float(ev.get("z", 0.0)))
 	match String(ev["t"]):
 		"boss_hit":
+			_flinch(Vector2(at.x, at.z), int(ev.get("by", -1)), bool(ev.get("stun", false)))
 			_flash = 1.0 if bool(ev.get("stun", false)) else 0.35
 			if bool(ev.get("stun", false)):
 				_play("hit_full", -4.0, 0.8)
@@ -1319,6 +1780,7 @@ func on_event(ev: Dictionary) -> void:
 			_play("hit_full", 0.0, 0.7 if not bool(ev.get("slap", false)) else 1.1)
 			_shake = maxf(_shake, 0.12 if bool(ev.get("slap", false)) else 0.3)
 		"octopus_clash":
+			_clash_pending = true
 			_clash_k = int(ev.get("k", -1))
 			if _glb and _clash_k >= 0 and _clash_k < _clubs.size() and _clubs[_clash_k] != null:
 				_clubs[_clash_k].visible = false  # knocked away: it flies on as a loose club
@@ -1335,6 +1797,7 @@ func on_event(ev: Dictionary) -> void:
 			if big:
 				_monocle_off = MONOCLE_OFF
 		"octopus_tink":
+			_tink_pending = true
 			_cue("octopus_tink", "brace", -4.0, 1.6)
 			if _sniff_wait <= 0.0 and _anim != null and _anim.has_animation("Sniff"):
 				_sniff = _anim.get_animation("Sniff").length
@@ -1435,7 +1898,9 @@ func on_event(ev: Dictionary) -> void:
 			_flash = 1.0
 			_puff(at, 18, 3.0)
 			if props != null:
-				props.pop("STUNNED!", at + Vector3.UP * 2.0, Color("ffe066"), 120, OctopusProps.POP_LIFT_HIGH)
+				# Out over the deck in front of its head, clear of the Boss bar above it.
+				var inward := -Vector3(at.x, 0.0, at.z).normalized() if Vector2(at.x, at.z).length() > 0.1 else Vector3.BACK
+				props.pop("STUNNED!", at + inward * STUNNED_POP_IN, Color("ffe066"), 120)
 		"octopus_rage":
 			_glitch = GLITCH_TIME  # one eye flickers green, a moment (LAO-9000's hand)
 			_play("twist_gong", 0.0, 0.7)
@@ -1610,3 +2075,265 @@ func _draw_tee_lanes(s: Array, _act: int, _act_time: float) -> void:
 			_tri([Vector3(p.x + side.x, 0.07, p.y + side.y), Vector3(p.x - side.x, 0.07, p.y - side.y),
 				Vector3(p.x + d.x * 0.7, 0.07, p.y + d.y * 0.7)], col)
 			at += 1.8
+
+
+# --- Animation pass 2: flinch, the Stunned face, its arrival -------------------------
+
+## The .glb's extras: the bone touches over its clips (OctopusBodyTouch), each
+## tentacle's recoil spring, and the tongue it lolls out while Stunned (the
+## model has none: two pink lobes hung from its mouth, ink_muzzle).
+func _setup_anim2() -> void:
+	for k in OctopusBoss.TENTACLES:
+		_tfl.append(Vector2.ZERO)
+		_tfl_dir.append(Vector2.ZERO)
+	if not _glb:
+		return
+	for n: Node in _model.find_children("*", "Skeleton3D", true, false):
+		var sk := n as Skeleton3D
+		if sk.find_bone("head") >= 0 and sk.find_bone("lid_l") >= 0:
+			_touch = BODY_TOUCH.new()
+			_touch.name = "OctopusBodyTouch"
+			sk.add_child(_touch)
+	_muzzle = _model.find_child("ink_muzzle", true, false) as Node3D
+	if _muzzle == null:
+		return
+	var mat := ModelKit.mat(TONGUE_COL)
+	_tongue = Node3D.new()
+	_tongue.top_level = true
+	_tongue.visible = false
+	add_child(_tongue)
+	var lobe := ModelKit.capsule(TONGUE_R, TONGUE_LEN + TONGUE_R * 2.0)
+	# Each lobe hangs down (-Y) from its pivot, flat across (thin in Z).
+	ModelKit.part(_tongue, lobe, mat, Vector3(0, -TONGUE_LEN * 0.5, 0), Vector3.ZERO, Vector3(1.0, 1.0, 0.45))
+	_tongue_tip = Node3D.new()
+	_tongue_tip.position = Vector3(0, -TONGUE_LEN, 0)
+	_tongue.add_child(_tongue_tip)
+	ModelKit.part(_tongue_tip, lobe, mat, Vector3(0, -TONGUE_LEN * 0.45, 0), Vector3.ZERO, Vector3(1.05, 0.9, 0.45))
+	# A darker groove down its middle.
+	ModelKit.part(_tongue, ModelKit.box(Vector3(0.05, TONGUE_LEN, 0.05)), ModelKit.mat(TONGUE_COL.darkened(0.35)),
+		Vector3(0, -TONGUE_LEN * 0.5, -TONGUE_R * 0.42))
+
+
+## Called by the client with every snapshot's Round phase and time: the
+## arrival plays at the first Round's countdown seen from its start.
+func set_round_clock(phase: int, phase_time: float) -> void:
+	if _arrival == 0:
+		_arrival = 1 if phase == RoundSim.Phase.COUNTDOWN and phase_time < ARRIVE_AT + ARRIVE_RISE * 0.5 else 2
+	if _arrival == 1 and phase != RoundSim.Phase.COUNTDOWN:
+		_arrival = 2  # the fight is on: it is there, whatever the countdown showed
+	_arrive_pt = phase_time
+	_arrive_age = 0.0
+
+
+## Seconds into its arrival (negative: not yet), or INF once it has arrived.
+func _arrive_time() -> float:
+	if _arrival != 1 or not _glb:
+		return INF  # arrived, or never told of a countdown
+	# Never backward (a resync can step the countdown back a little): no pops.
+	var a := maxf(_arrive_pt + minf(_arrive_age, 0.25) - ARRIVE_AT, _arrive_last)
+	_arrive_last = a
+	if a >= ARRIVE_LEN:
+		_arrival = 2
+		return INF
+	return a
+
+
+## Each frame, after _place_glb: the springs and the eyes step on, the
+## flop hits the planks, the tongue lolls, the arrival lifts it out of the
+## sea, and the touches go on its model and bones.
+## The flinch springs: stepped at most this long at a time, and over at most SPRING_MAX_DT a frame.
+const SPRING_STEP := 1.0 / 240.0
+const SPRING_MAX_DT := 0.1
+## Its Stunned head counts as down on the planks from this much of the sim's flop.
+const FLOP_LANDED := 0.95
+
+
+func _anim2_body(act: int, delta: float, s: Array) -> void:
+	_last_tents = s[18]
+	_last_head = Vector2(float(s[9]), float(s[10]))
+	_arrive_age += delta
+	_fl = _spring(_fl, FLINCH_HZ, FLINCH_DAMP, delta)
+	_wob = _spring(_wob, WOBBLE_HZ, WOBBLE_DAMP, delta)
+	for k in _tfl.size():
+		_tfl[k] = _spring(_tfl[k], TENT_FLINCH_HZ, TENT_FLINCH_DAMP, delta)
+	_squeeze_left = maxf(0.0, _squeeze_left - delta)
+	_squeeze = move_toward(_squeeze, 1.0 if _squeeze_left > 0.0 else 0.0, (SQUEEZE_IN if _squeeze_left > 0.0 else SQUEEZE_OUT) * delta)
+	# A clash or tink with no boss_hit this frame (a Parry disarm) mustn't hold over to a later hit.
+	_clash_pending = false
+	_tink_pending = false
+	_cur_act = act
+	# Its head hits the planks as the sim's flop comes down (not on a frame timer, so a hitch can't run ahead).
+	var landed := act == OctopusBoss.Act.STUNNED and s.size() > 23 and float(s[23]) >= FLOP_LANDED
+	if landed and not _flop_landed:
+		_kick(1, 0.9)
+	_flop_landed = landed
+	var out3 := _model.global_basis.z.normalized()  # out over the sea
+	var a := _arrive_time()
+	var lift := 0.0
+	var away := 0.0
+	var stretch := 0.0
+	if a < INF:
+		_model.visible = a > 0.0
+		var u := clampf(a / ARRIVE_RISE, 0.0, 1.0)
+		lift = -ARRIVE_DEPTH * (1.0 - _ease_out_back(u, 1.4))
+		away = ARRIVE_OUT * pow(1.0 - u, 2.0)
+		stretch = 0.2 * sin(PI * u) if u < 1.0 else 0.0  # stretched as it surges up
+		if a >= ARRIVE_BREACH and not _arrive_splashed:
+			_arrive_splashed = true
+			var at := _model.global_position + out3 * 1.5
+			_cue("octopus_heave", "knockback", -6.0, 1.2)
+			_play("splash" if sfx != null and sfx.has("splash") else "knockback", -2.0, 0.7)
+			_shake = maxf(_shake, 0.2)
+			_puff(at + Vector3.UP * 0.5, 16, 4.0)
+			if props != null:
+				props.splash(Vector3(at.x, 0.3, at.z), 18)
+		if u >= 1.0 and not _arrive_landed:
+			_arrive_landed = true
+			_kick(1, 0.8)  # it lands on the rail: a squash and a wobble
+		if a >= ARRIVE_SNIFF and not _arrive_sniffed:
+			_arrive_sniffed = true
+			if _anim != null and _anim.has_animation("Sniff"):
+				_sniff = _anim.get_animation("Sniff").length  # haughty: here it is
+	elif not _model.visible and act != OctopusBoss.Act.DEFEATED:
+		_model.visible = true
+	# The flinch: shoved out, tipped back and squashed about its foot on the rail.
+	var r := _fl.x
+	var w := _wob.x
+	var sq := FLINCH_SQUASH * (r + 0.8 * w) - stretch
+	var side := _model.global_basis.x.normalized()
+	var tf := _model.global_transform
+	tf.basis = Basis(side, FLINCH_TIP * r) * tf.basis * Basis.from_scale(Vector3(1.0 + sq * 0.6, 1.0 - sq,
+		1.0 + sq * 0.6))
+	_daze = move_toward(_daze, 1.0 if act == OctopusBoss.Act.DAZED else 0.0, DAZE_RATE * delta)
+	var dz := _daze * _daze * (3.0 - 2.0 * _daze)
+	tf.origin += out3 * (FLINCH_SHOVE * r + away + DAZE_OUT * dz) + Vector3.UP * (lift + DAZE_UP * dz)
+	_model.global_transform = tf
+	if _touch != null:
+		_touch.set("recoil", FLINCH_RECOIL * r)
+		_touch.set("squash", r + 0.6 * w)
+		_touch.set("wobble", w)
+		_touch.set("squeeze", _squeeze)
+	_loll_tongue(act, delta)
+
+
+## A damped spring (x, velocity) stepped on by dt toward 0.
+## Stepped in slices of at most SPRING_STEP s, so a slow frame (or a long
+## hitch) never lets it blow up.
+func _spring(v: Vector2, hz: float, damp: float, dt: float) -> Vector2:
+	var om := TAU * hz
+	var left := minf(dt, SPRING_MAX_DT)
+	var x := v.x
+	var vel := v.y
+	while left > 0.0:
+		var h := minf(left, SPRING_STEP)
+		vel += (-om * om * x - 2.0 * damp * om * vel) * h
+		x += vel * h
+		left -= h
+	if not is_finite(x) or not is_finite(vel) or (absf(x) < 0.0005 and absf(vel) < 0.005):
+		return Vector2.ZERO
+	return Vector2(x, vel)
+
+
+## The flinch of tier `tier` (0 BLOCKED, 1 a hit, 2 a full-damage hit),
+## scaled by `amount`. A new hit restarts the kick (never adds to it), so a
+## flurry of hits keeps it flinching without flying off.
+func _kick(tier: int, amount := 1.0) -> void:
+	var k := FLINCH_KICK[tier] * amount
+	_fl.y = maxf(_fl.y, k * TAU * FLINCH_HZ)
+	var wk := WOBBLE_KICK[tier] * amount
+	if wk > 0.0:
+		_wob.y = maxf(_wob.y, wk * TAU * WOBBLE_HZ)
+	if _cur_act != OctopusBoss.Act.STUNNED:
+		_squeeze_left = maxf(_squeeze_left, SQUEEZE_TIME[tier])  # Stunned, its eyes keep spinning
+
+
+## Tentacle k's tip away from its striker (a rotation about its grip spot),
+## faded out round a swing's landing so its club still meets the ring.
+func _tentacle_recoil(k: int, swinging: bool, clock: float) -> Basis:
+	if k >= _tfl.size() or absf(_tfl[k].x) < 0.001 or _tfl_dir[k] == Vector2.ZERO:
+		return Basis.IDENTITY
+	var fade := clampf(absf(clock) / GLB_STRETCH_SPAN, 0.0, 1.0) if swinging else 1.0
+	var d := Vector3(_tfl_dir[k].x, 0.0, _tfl_dir[k].y)
+	return Basis(Vector3.UP.cross(d).normalized(), TENT_RECOIL * _tfl[k].x * fade)
+
+
+## A strike (boss_hit) at `p` by fighter `by`: which part it hit (the head,
+## -1, or tentacle k: the nearest one drawn, as the sim aims at the nearest)
+## and its flinch.
+func _flinch(p: Vector2, by: int, full: bool) -> void:
+	# The sim reports a BLOCKED strike or a Club clash just before its boss_hit.
+	var clashed := _clash_pending
+	var tier := 0 if _tink_pending else (2 if full else 1)
+	_clash_pending = false
+	_tink_pending = false
+	if clashed:
+		return  # the Club clash's own shock plays
+	_kick(tier)
+	var best := -1
+	var best_d := p.distance_to(_last_head) - Rules.OCTOPUS_HEAD_RADIUS
+	for k in mini(OctopusBoss.TENTACLES, _last_tents.size() / 7):
+		var i := k * 7
+		if int(_last_tents[i + 4]) == OctopusBoss.Grip.SEVERED:
+			continue
+		var b := Vector2(_last_tents[i], _last_tents[i + 1])
+		var e := Vector2(_last_tents[i + 2], _last_tents[i + 3])
+		var dk := p.distance_to(Geometry2D.get_closest_point_to_segment(p, b, e)) - Rules.OCTOPUS_TENTACLE_RADIUS
+		if dk < best_d - 0.05:
+			best = k
+			best_d = dk
+	if best < 0 or best >= _tfl.size():
+		return
+	var from: Variant = _drawn_at.get(by)
+	var dir := p - Vector2((from as Vector3).x, (from as Vector3).z) if from is Vector3 else p
+	_tfl_dir[best] = dir.normalized() if dir.length() > 0.01 else p.normalized()
+	_tfl[best].y = maxf(_tfl[best].y, TENT_KICK[tier] * TAU * TENT_FLINCH_HZ)
+
+
+## Tentacle k in the arrival: false while it is still under the sea; it
+## starts its Rise clip at its turn and slaps its grip down on the rail.
+func _arrive_tentacle(k: int, base: Vector2) -> bool:
+	var a := _arrive_time()
+	if a == INF or k >= ARRIVE_TENTS.size():
+		return true
+	var ta := a - ARRIVE_TENTS[k]
+	if ta < 0.0:
+		_rise_t[k] = -1.0
+		return false
+	ta *= ARRIVE_RISE_SPEED
+	if ta < _tent_anim_len(k, "Rise"):
+		_rise_t[k] = ta  # its Rise clip, quicker; after it, Idle (_place_glb_tentacle)
+	if ta >= GLB_RISE_GRIP and not _arrive_slapped[k]:
+		_arrive_slapped[k] = true
+		_grip_slap(base)
+		_kick(0, 0.5)
+	return ta >= 0.06  # past the Rise's first frames' blend from Idle
+
+
+func _ease_out_back(u: float, over: float) -> float:
+	var v := u - 1.0
+	return 1.0 + (over + 1.0) * v * v * v + over * v * v
+
+
+## The tongue: out while Stunned (after the flop), lolling and swinging a beat
+## behind; back in otherwise.
+func _loll_tongue(act: int, delta: float) -> void:
+	if _tongue == null:
+		return
+	var want := 1.0 if _flop_landed else 0.0
+	_tongue_out = move_toward(_tongue_out, want, TONGUE_RATE * delta)
+	_tongue.visible = _tongue_out > 0.01 and _model.visible
+	if not _tongue.visible:
+		return
+	var e := _tongue_out * _tongue_out * (3.0 - 2.0 * _tongue_out)
+	var inward := -_model.global_basis.z
+	inward.y = 0.0
+	var look := Basis.looking_at(inward.normalized() if inward.length() > 0.01 else Vector3.FORWARD)
+	var sway := sin(_time * 1.9)
+	_tongue.global_transform = Transform3D(look * Basis.from_euler(Vector3(0.95 + 0.15 * sin(_time * 2.6), 0.0,
+		0.3 * sway)) * Basis.from_scale(Vector3(1.0, maxf(e, 0.01), 1.0)), _muzzle.global_position)
+	_tongue_tip.rotation = Vector3(0.35 + 0.25 * sin(_time * 2.6 - 0.9), 0.0, 0.35 * sin(_time * 1.9 - 0.8))
+
+
+func _tent_anim_len(k: int, clip: String) -> float:
+	var p: AnimationPlayer = _tent_anims[k] if k < _tent_anims.size() else null
+	return p.get_animation(clip).length if p != null and p.has_animation(clip) else 0.0
