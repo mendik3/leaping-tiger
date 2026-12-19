@@ -377,7 +377,7 @@ func test_a_routine_is_acted_out_on_the_shadow_first() -> void:
 	t.check(poses == PackedStringArray(["swipe_fl", "swipe_fr", "stomp_hl"]), "the routine's poses (%s)" % [poses])
 	var said := n.routine_ticks()
 	var snap := n.to_snapshot()
-	t.check(snap.size() == 32 and snap[27] == poses and snap[28] == said and float(snap[29]) == 0.0,
+	t.check(snap.size() == 34 and snap[27] == poses and snap[28] == said and float(snap[29]) == 0.0,
 		"the snapshot carries the routine's poses, ticks until each, and no flicker")
 	var shown: Array[String] = [n.shadow_pose]
 	var strikes: Array[int] = []
@@ -612,23 +612,41 @@ static func jerk_run(s: RoundSim, hold: int, n: int, plan: Callable) -> Dictiona
 	return at
 
 
+## Seconds left of limb k's twitch, as a test's plan reads it (the twitch's
+## length is drawn from the Nian's RNG).
+static func twitch_left(s: RoundSim, k: int) -> float:
+	return (s.boss as NianBoss).jerk_tell[k]
+
+
 func test_a_struck_string_jerks_back_after_its_twitch() -> void:
 	print("nian string jerk: a struck string's limb twitches (its Telegraph), then jerks at fighters near it")
 	var still := func(_k: int) -> InputFrame: return null
 	var sn := jerk_sim(2.2)
+	var n: NianBoss = sn[1]
 	var at := jerk_run(sn[0], 8, 40, still)
-	var tell := roundi(Rules.NIAN_JERK_TELL * Rules.TICK_RATE)
+	var tell := roundi(n.jerk_len[NianBoss.FL] * Rules.TICK_RATE)
 	t.check(int(at["nian_string_hit"]) >= 0 and int(at["nian_jerk_warn"]) == int(at["nian_string_hit"]),
 		"the strike on its string sets the limb twitching at once (tick %d)" % int(at["nian_jerk_warn"]))
+	t.check(n.jerk_len[NianBoss.FL] >= Rules.NIAN_JERK_TELL_MIN - 0.0001 and n.jerk_len[NianBoss.FL] <= Rules.NIAN_JERK_TELL_MAX + 0.0001,
+		"its twitch lasts %.2f s, within its seeded range" % n.jerk_len[NianBoss.FL])
 	t.check(absi(int(at["nian_string_jerk"]) - int(at["nian_jerk_warn"]) - tell) <= 1,
 		"it jerks %d ticks after the twitch (%d)" % [int(at["nian_string_jerk"]) - int(at["nian_jerk_warn"]), tell])
 	t.check(int(at["hit"]) == int(at["nian_string_jerk"]), "and the fighter standing there is hit as it jerks, never before")
+	# Its length varies from one twitch to the next (no fixed Parry rhythm).
+	var lens := {}
+	var f: Fighter = (sn[0] as RoundSim).fighters[1]
+	for k in 12:
+		n.jerk_cool[NianBoss.HR] = 0.0
+		n.jerk_tell[NianBoss.HR] = 0.0
+		n.aim_from(n.limb_point(NianBoss.HR) + Vector2(-1.5, 0))
+		n.take_damage(sn[0], f, 1.0)
+		lens[snappedf(n.jerk_len[NianBoss.HR], 0.01)] = true
+	t.check(lens.size() >= 4, "its twitch's length varies (%d lengths in 12)" % lens.size())
 	t.done()
 
 
 func test_a_string_jerk_is_beaten_by_leaving_a_dodge_or_a_parry() -> void:
 	print("nian string jerk: striking once and walking off, a Dodge or a Parry beats it; swinging on does not")
-	var tell := roundi(Rules.NIAN_JERK_TELL * Rules.TICK_RATE)
 	var away := func(_k: int) -> InputFrame: return Kit.frame(Vector2(1, 0), Vector2(1, 0))
 	for c: Array in [["panda", 2.4], ["tiger", 2.2], ["rabbit", 2.0]]:
 		var sn := jerk_sim(float(c[1]), String(c[0]))
@@ -643,22 +661,78 @@ func test_a_string_jerk_is_beaten_by_leaving_a_dodge_or_a_parry() -> void:
 	var at2 := jerk_run(sn2[0], 8, 40, swing_on)
 	t.check(int(at2["hit"]) >= 0, "swinging on at the string: hit")
 	var sn3 := jerk_sim(1.8)
-	var dodge := func(k: int) -> InputFrame:
-		return Kit.frame(Vector2(0, 1), Vector2(-1, 0), k == tell - 4)  # it jerks at k == tell - 1
-	var at3 := jerk_run(sn3[0], 8, 40, dodge)
+	var s3: RoundSim = sn3[0]
+	var pressed := [false]
+	var dodge := func(_k: int) -> InputFrame:
+		var left := twitch_left(s3, NianBoss.FL)
+		var go: bool = left > 0.0 and left < 0.14 and not pressed[0]
+		if go:
+			pressed[0] = true
+		return Kit.frame(Vector2(0, 1), Vector2(-1, 0), go)
+	var at3 := jerk_run(s3, 8, 40, dodge)
 	t.check(int(at3["nian_string_jerk"]) >= 0 and int(at3["hit"]) < 0, "a Dodge as it jerks: clear")
 	var sn4 := jerk_sim(2.2)
+	var s4: RoundSim = sn4[0]
 	var n4: NianBoss = sn4[1]
-	var parry := func(k: int) -> InputFrame:
+	var parry := func(_k: int) -> InputFrame:
 		var f := Kit.frame(Vector2.ZERO, Vector2(-1, 0))
-		f.parry = k >= tell - 4
+		var left := twitch_left(s4, NianBoss.FL)
+		f.parry = left > 0.0 and left < 0.14
 		return f
-	var at4 := jerk_run(sn4[0], 8, 40, parry)
-	var before := n4.string_max - n4.string_hp[NianBoss.FL]
+	var at4 := jerk_run(s4, 8, 40, parry)
+	var lost := n4.string_max - n4.string_hp[NianBoss.FL]
 	t.check(int(at4["nian_jerk_parried"]) >= 0 and int(at4["hit"]) < 0, "a Parry as it jerks turns it back")
-	t.check(before > n4.string_max * Rules.NIAN_JERK_PARRY_SHARE * 0.99,
-		"into its own string (lost %.0f of %.0f, the Swing's share and the jerk's)" % [before, n4.string_max])
-	t.check((sn4[0] as RoundSim).fighters[1].state != Fighter.State.KNOCKBACK, "and the parrying fighter stays on its feet")
+	t.check(lost >= Rules.NIAN_JERK_PARRY_DAMAGE - 0.01 and lost < Rules.NIAN_JERK_PARRY_DAMAGE + 30.0,
+		"into its own string, about one charged Swing's worth (lost %.0f with the Swing)" % lost)
+	t.check(s4.fighters[1].state != Fighter.State.KNOCKBACK, "and the parrying fighter stays on its feet")
+	t.done()
+
+
+func test_a_string_jerk_strikes_the_marked_spot() -> void:
+	print("nian string jerk: it strikes the ring marked as the twitch began, even if the Nian turns or charges")
+	# It turns: a bystander outside the ring the whole twitch, where the leg swings to.
+	var s := nian_sim([Vector3.ZERO, Vector3.ZERO])
+	var n := nian(s)
+	n._rest(100.0)
+	var striker: Fighter = s.fighters[1]
+	var by: Fighter = s.fighters[2]
+	var leg := n.limb_point(NianBoss.HL)
+	striker.pos = v3(leg + Vector2(10.0, 0.0))  # it struck from afar (a shot), and stepped off
+	n.aim_from(leg + Vector2(1.5, 0))
+	n.take_damage(s, striker, 5.0)
+	var mark := n.jerk_spot(NianBoss.HL)
+	n.facing = Vector2(0, -1)  # snaps round: its hind left leg is now on the far side
+	by.pos = v3(n.limb_point(NianBoss.HL))
+	t.check(Kit.flat(by).distance_to(mark) > Rules.NIAN_JERK_REACH, "the bystander stands outside the ring")
+	var evs := Kit.run(s, {}, 30)
+	var jerk := Kit.of(evs, "nian_string_jerk")
+	t.check(not jerk.is_empty() and Vector2(float(jerk[0]["x"]), float(jerk[0]["z"])).distance_to(mark) < 0.01,
+		"it jerks at the marked spot, not where the leg went")
+	t.check(Kit.of(evs, "nian_hit").filter(func(e: Dictionary) -> bool: return int(e["id"]) == 2).is_empty(),
+		"the bystander by the leg's new place is not hit")
+	# A horn charge: the head's twitch rides along, but strikes where it was marked.
+	var s2 := nian_sim([Vector3.ZERO, Vector3.ZERO])
+	var n2 := nian(s2)
+	n2._rest(100.0)
+	var head := n2.limb_point(NianBoss.HEAD)
+	(s2.fighters[1] as Fighter).pos = v3(head + Vector2(12.0, 0.0))
+	n2.target = 1
+	n2._start(s2, NianBoss.Move.HORN, NianBoss.HEAD, Vector2(0, 12))
+	n2.act_time = n2.act_len - Rules.DT  # the tell all but done: it charges next tick
+	n2.aim_from(head + Vector2(0, 1.5))
+	n2.take_damage(s2, s2.fighters[1], 5.0)
+	var mark2 := n2.jerk_spot(NianBoss.HEAD)
+	var side: Fighter = s2.fighters[2]
+	side.pos = v3(Vector2(Rules.NIAN_HALF_WIDTH + 0.9 + side.stat("radius"), mark2.y + 3.5))
+	var clear := true
+	var hits2: Array = []
+	for k in 40:
+		s2.step({})
+		clear = clear and Kit.flat(side).distance_to(mark2) > Rules.NIAN_JERK_REACH
+		hits2.append_array(Kit.of(s2.events, "nian_hit").filter(func(e: Dictionary) -> bool:
+			return int(e["id"]) == 2 and String(e["what"]) == "jerk"))
+	t.check(clear and n2.act != NianBoss.Act.TELL, "a fighter beside the lane, outside the ring all along, as it charges")
+	t.check(hits2.is_empty(), "is never struck by the head's jerk")
 	t.done()
 
 
@@ -677,10 +751,13 @@ func test_a_string_jerk_rests_and_never_comes_from_a_cut_string() -> void:
 	t.check(strike.call() == 1, "struck: it twitches")
 	s.events.clear()
 	t.check(strike.call() == 0, "struck again while twitching: no second twitch")
-	Kit.run(s, {}, roundi(Rules.NIAN_JERK_TELL * Rules.TICK_RATE) + 2)
+	Kit.run(s, {}, roundi(n.jerk_len[NianBoss.FL] * Rules.TICK_RATE) + 2)
 	s.events.clear()
 	t.check(strike.call() == 0, "struck just after it jerked: it rests (no twitch)")
-	Kit.run(s, {}, roundi(Rules.NIAN_JERK_COOLDOWN * Rules.TICK_RATE) + 2)
+	Kit.run(s, {}, roundi((Rules.NIAN_JERK_COOLDOWN - 0.3) * Rules.TICK_RATE))
+	s.events.clear()
+	t.check(strike.call() == 0, "struck late in its rest: still resting")
+	Kit.run(s, {}, roundi(0.3 * Rules.TICK_RATE) + 2)
 	s.events.clear()
 	t.check(strike.call() == 1, "struck once its rest is over: it twitches again")
 	# A cut while it twitches: no jerk.
@@ -708,26 +785,28 @@ func test_a_string_jerk_rests_and_never_comes_from_a_cut_string() -> void:
 
 
 func test_a_parry_that_cuts_the_string_ends_the_jerk() -> void:
-	print("nian string jerk: a Parry that cuts its string ends the jerk; the next fighter is not hit")
-	var s := nian_sim([Vector3.ZERO, Vector3.ZERO])
-	var n := nian(s)
-	n._rest(100.0)
-	var leg := n.limb_point(NianBoss.FL)
-	(s.fighters[1] as Fighter).pos = v3(leg + Vector2(2.0, 0.0))
-	(s.fighters[2] as Fighter).pos = v3(leg + Vector2(0.0, 2.0))
-	n.aim_from(leg + Vector2(1.5, 0))
-	n.take_damage(s, s.fighters[1], 5.0)
-	n.string_hp[NianBoss.FL] = n.string_max * Rules.NIAN_JERK_PARRY_SHARE * 0.5
-	var tell := roundi(Rules.NIAN_JERK_TELL * Rules.TICK_RATE)
-	var evs: Array = []
-	for k in tell + 3:
-		var f := Kit.frame(Vector2.ZERO, Vector2(-1, 0))
-		f.parry = k >= tell - 4  # fighter 1 Parries as it jerks
-		s.step({1: f})
-		evs.append_array(s.events)
-	t.check(not Kit.of(evs, "nian_jerk_parried").is_empty() and not n.string_on(NianBoss.FL),
-		"the turn-back cuts the string")
-	t.check(Kit.of(evs, "nian_hit").is_empty() and n.jerk_show[NianBoss.FL] == 0.0, "and the limp limb hits nobody")
+	print("nian string jerk: a Parry that cuts its string ends the jerk, whichever slot parries; nobody is hit")
+	for parrier: int in [1, 2]:
+		var s := nian_sim([Vector3.ZERO, Vector3.ZERO])
+		var n := nian(s)
+		n._rest(100.0)
+		var leg := n.limb_point(NianBoss.FL)
+		(s.fighters[1] as Fighter).pos = v3(leg + Vector2(2.0, 0.0))
+		(s.fighters[2] as Fighter).pos = v3(leg + Vector2(0.0, 2.0))
+		n.aim_from(leg + Vector2(1.5, 0))
+		n.take_damage(s, s.fighters[1], 5.0)
+		n.string_hp[NianBoss.FL] = Rules.NIAN_JERK_PARRY_DAMAGE * 0.5
+		var evs: Array = []
+		for k in 40:
+			var f := Kit.frame(Vector2.ZERO, Vector2(-1, 0))
+			var left := n.jerk_tell[NianBoss.FL]
+			f.parry = left > 0.0 and left < 0.14
+			s.step({parrier: f})
+			evs.append_array(s.events)
+		t.check(not Kit.of(evs, "nian_jerk_parried").is_empty() and not n.string_on(NianBoss.FL),
+			"fighter %d Parries: the turn-back cuts the string" % parrier)
+		t.check(Kit.of(evs, "nian_hit").is_empty() and n.jerk_show[NianBoss.FL] == 0.0,
+			"fighter %d Parries: the limp limb hits nobody" % parrier)
 	t.done()
 
 
@@ -751,8 +830,9 @@ func test_a_string_jerk_survives_save_and_restore() -> void:
 			and str(s.events) == str(c.events)
 	t.check(jerked and same, "restored, it jerks and carries on tick for tick")
 	var snap := n.to_snapshot()
-	t.check(snap.size() == 32 and (snap[30] as PackedFloat32Array).size() == NianBoss.STRINGS
-		and (snap[31] as PackedFloat32Array).size() == NianBoss.STRINGS, "the snapshot carries each limb's twitch and jerk")
+	t.check(snap.size() == 34 and (snap[30] as PackedFloat32Array).size() == NianBoss.STRINGS
+		and (snap[31] as PackedFloat32Array).size() == NianBoss.STRINGS and (snap[32] as PackedFloat32Array).size() == NianBoss.STRINGS * 2
+		and (snap[33] as PackedFloat32Array).size() == NianBoss.STRINGS, "the snapshot carries each limb's twitch, jerk, spot and length")
 	t.done()
 
 
@@ -790,7 +870,7 @@ func test_boss_view_and_stage_view_build() -> void:
 			{"t": "nian_jerk_parried", "k": 1, "by": 1, "x": 0.0, "z": 0.0}]:
 		v.on_event(ev)
 	n.string_hp[0] = 0.0
-	n.jerk_tell[NianBoss.FR] = Rules.NIAN_JERK_TELL * 0.5  # mid-twitch
+	n.jerk_tell[NianBoss.FR] = n.jerk_len[NianBoss.FR] * 0.5  # mid-twitch
 	n.jerk_show[NianBoss.HL] = Rules.NIAN_JERK_SHOW
 	snap = n.to_snapshot()
 	v.update_view(snap, snap, 0.5, Rules.DT)

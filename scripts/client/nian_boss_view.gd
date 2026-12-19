@@ -1053,13 +1053,18 @@ func _apply_limp() -> void:
 
 
 ## String jerk, from the snapshot: each limb's twitch (0..1 as its jerk
-## nears) and a jerk just landed (1..0).
+## nears), a jerk just landed (1..0), and where each strikes (its ring).
 func _read_jerks(s: Array) -> void:
-	var tell: PackedFloat32Array = s[30] if s.size() > 31 else PackedFloat32Array()
-	var show: PackedFloat32Array = s[31] if s.size() > 31 else PackedFloat32Array()
+	var tell: PackedFloat32Array = s[30] if s.size() > 33 else PackedFloat32Array()
+	var show: PackedFloat32Array = s[31] if s.size() > 33 else PackedFloat32Array()
+	var spots: PackedFloat32Array = s[32] if s.size() > 33 else PackedFloat32Array()
+	var lens: PackedFloat32Array = s[33] if s.size() > 33 else PackedFloat32Array()
 	for k in NianBoss.STRINGS:
 		var w := tell[k] if k < tell.size() else 0.0
-		_jerk_t[k] = clampf(1.0 - w / maxf(Rules.NIAN_JERK_TELL, 0.01), 0.0, 1.0) if w > 0.0 else 0.0
+		var full := lens[k] if k < lens.size() else Rules.NIAN_JERK_TELL_MAX
+		_jerk_t[k] = clampf(1.0 - w / maxf(full, 0.01), 0.0, 1.0) if w > 0.0 else 0.0
+		if k * 2 + 1 < spots.size():
+			_jerk_at[k] = Vector2(spots[k * 2], spots[k * 2 + 1])
 		_jerk_s[k] = clampf((show[k] if k < show.size() else 0.0) / maxf(Rules.NIAN_JERK_SHOW, 0.01), 0.0, 1.0)
 		if w > 0.0 and _twang.size() > k:
 			_twang[k] = maxf(_twang[k], 0.5 + 0.5 * _jerk_t[k])  # its cable thrums as it twitches
@@ -1359,12 +1364,12 @@ func _draw_tells(a: Array, b: Array, t: float, s: Array, act: int, act_time: flo
 		var fade := 1.0 - 0.45 * clampf(r / Rules.NIAN_RING_REACH, 0.0, 1.0)
 		_ink_ring(Vector2(rings[i], rings[i + 1]), maxf(0.0, r - Rules.NIAN_RING_HALF), r + Rules.NIAN_RING_HALF,
 			Color(INK_DARK, 0.85 * fade), 0.08)
-	# String jerk: a ring round a twitching limb, closing in on it as the jerk
-	# nears; then a quick flick of ink as it lands.
+	# String jerk: a ring round where the limb stood as it was struck (where
+	# the jerk will land, even if the Nian moves on), closing in as the jerk
+	# nears; then a quick flick of ink as it lands. Its edge is the reach of a
+	# fighter's centre.
 	for jk in NianBoss.STRINGS:
-		if jk * 2 + 1 >= limbs.size():
-			break
-		var lp := Vector2(limbs[jk * 2], limbs[jk * 2 + 1])
+		var lp := _jerk_at[jk]
 		var reach := Rules.NIAN_JERK_REACH
 		if _jerk_t[jk] > 0.0:
 			var e := _jerk_t[jk]
@@ -2297,6 +2302,7 @@ var _bow_pending := -1.0
 ## jerk (0: none), and its jerk just landed, 1..0 as it shows.
 var _jerk_t := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
 var _jerk_s := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+var _jerk_at := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 var _bow_t := -1.0
 
 

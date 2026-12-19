@@ -965,12 +965,13 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 	for k in NianBoss.STRINGS:
 		if n.jerk_tell.size() <= k or n.jerk_tell[k] <= 0.0:
 			continue
-		var d := p - n.limb_point(k)
-		if d.length() < Rules.NIAN_JERK_REACH + r + Rules.NIAN_BOT_JERK_CLEAR:
-			jerk_out += d.normalized() if d.length() > 0.05 else (n.limb_point(k) - n.centre).normalized()
+		var spot := n.jerk_spot(k)  # it strikes the ring marked as the twitch began
+		var d := p - spot
+		if d.length() < Rules.NIAN_JERK_REACH + Rules.NIAN_BOT_JERK_CLEAR:
+			jerk_out += d.normalized() if d.length() > 0.05 else (spot - n.centre).normalized()
 			jerk_urgent = jerk_urgent or n.jerk_tell[k] < Rules.NIAN_BOT_URGENT_JERK
-			jerk_from = n.limb_point(k)
-			parry_jerk = parry_jerk or (n.jerk_tell[k] < _nian_jerk_lead and d.length() < Rules.NIAN_JERK_REACH + r)
+			jerk_from = spot
+			parry_jerk = parry_jerk or (n.jerk_tell[k] < _nian_jerk_lead and d.length() < Rules.NIAN_JERK_REACH)
 	if jerk_out == Vector2.ZERO:
 		_nian_jerk_plan = -1
 	elif _nian_jerk_plan < 0:

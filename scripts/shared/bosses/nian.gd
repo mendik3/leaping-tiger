@@ -126,10 +126,14 @@ var true_at: Vector2 = Vector2.ZERO
 var flicker: float = 0.0
 ## String jerk, per limb (string index): seconds of its twitch left before it
 ## jerks (0: none under way), seconds before it can answer a strike again, and
-## seconds left showing a jerk that just landed.
+## seconds left showing a jerk that just landed; how long its twitch is (its
+## seeded length) and where it will strike, fixed as the twitch starts (flat
+## x, z per limb: the floor ring's centre, wherever the Nian goes meanwhile).
 var jerk_tell := PackedFloat32Array()
 var jerk_cool := PackedFloat32Array()
 var jerk_show := PackedFloat32Array()
+var jerk_len := PackedFloat32Array()
+var jerk_at := PackedFloat32Array()
 ## Its defeat: the line the green eye types (Rules.NIAN_EYE_LINES), and
 ## whether the eye has opened.
 var eye_line: int = -1
@@ -145,6 +149,8 @@ func begin(fighters: int) -> void:
 		jerk_tell.append(0.0)
 		jerk_cool.append(0.0)
 		jerk_show.append(0.0)
+		jerk_len.append(Rules.NIAN_JERK_TELL_MIN)
+		jerk_at.append_array(PackedFloat32Array([0.0, 0.0]))
 	centre = Rules.NIAN_START
 	facing = Vector2(0.0, 1.0)
 	pos = Vector3(centre.x, 0.0, centre.y)
@@ -999,15 +1005,25 @@ func _lash_land(sim: RoundSim) -> void:
 
 ## A strike hurt string k (still on): its limb answers with a twitch, then a
 ## jerk, unless it answered only a moment ago or the Nian is flinching. The
-## cooldown starts now, so the jerk's own turn-back cannot arm another.
+## twitch's length is drawn from its seeded RNG (so no fixed Parry rhythm) and
+## the spot it strikes is fixed now, where the limb is. The cooldown starts
+## now, so the jerk's own turn-back cannot arm another.
 func _arm_jerk(sim: RoundSim, k: int) -> void:
 	if jerk_cool[k] > 0.0 or jerk_tell[k] > 0.0 or act == Act.FLINCH or is_defeated():
 		return
-	jerk_tell[k] = Rules.NIAN_JERK_TELL
-	jerk_cool[k] = Rules.NIAN_JERK_TELL + Rules.NIAN_JERK_COOLDOWN
+	jerk_len[k] = _rng.randf_range(Rules.NIAN_JERK_TELL_MIN, Rules.NIAN_JERK_TELL_MAX)
+	jerk_tell[k] = jerk_len[k]
+	jerk_cool[k] = jerk_len[k] + Rules.NIAN_JERK_COOLDOWN
 	var at := limb_point(k)
+	jerk_at[k * 2] = at.x
+	jerk_at[k * 2 + 1] = at.y
 	sim.events.append({"t": "nian_jerk_warn", "k": k, "part": Rules.NIAN_STRINGS[k], "w": jerk_tell[k],
 		"x": at.x, "z": at.y})
+
+
+## Where limb k's jerk strikes (fixed as its twitch began).
+func jerk_spot(k: int) -> Vector2:
+	return Vector2(jerk_at[k * 2], jerk_at[k * 2 + 1])
 
 
 ## Each limb's twitch runs down, in string order; at its end the limb jerks.
@@ -1025,37 +1041,42 @@ func _step_jerks(sim: RoundSim) -> void:
 				return
 
 
-## Limb k jerks: a strike on every fighter near it, knocked away from it. A
+## Limb k jerks at the spot its twitch marked: a strike on every fighter
+## standing in its ring (its centre within NIAN_JERK_REACH), knocked away from
+## the spot. Parries come first, all of them, whatever the fighters' order: a
 ## Parry (or a Lotus Dance) turns it back into its own string, once a jerk
-## however many Parry it; a turn-back that cuts the string ends the jerk.
+## (NIAN_JERK_PARRY_DAMAGE), and a turn-back that cuts the string ends the
+## jerk before it strikes anyone. A fighter already reeling (Knockback) from a
+## blow is not struck again.
 func _jerk(sim: RoundSim, k: int) -> void:
 	if not string_on(k):
 		return
 	jerk_show[k] = Rules.NIAN_JERK_SHOW
-	var at := limb_point(k)
+	var at := jerk_spot(k)
 	sim.events.append({"t": "nian_string_jerk", "k": k, "part": Rules.NIAN_STRINGS[k], "x": at.x, "z": at.y})
-	var turned := false
+	var hit: Array[Fighter] = []
+	var turned: Fighter = null
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		if not f.is_in() or f.pos.y > Rules.NIAN_TOUCH_HEIGHT or f.state == Fighter.State.LEDGE:
 			continue
-		var p := Vector2(f.pos.x, f.pos.z)
-		var d := p - at
-		if d.length() > Rules.NIAN_JERK_REACH + f.stat("radius"):
+		if Vector2(f.pos.x, f.pos.z).distance_to(at) > Rules.NIAN_JERK_REACH:
 			continue
 		if f.is_parrying() or f.is_dancing():
 			if f.is_parrying():
 				f.parry_succeeded()
 			sim.events.append({"t": "nian_jerk_parried", "k": k, "by": f.id, "x": at.x, "z": at.y})
-			if not turned:
-				turned = true
-				_hurt_string(sim, k, string_max * Rules.NIAN_JERK_PARRY_SHARE, f)
-			if is_defeated() or not string_on(k):
-				jerk_show[k] = 0.0
-				return  # turned back into its string and cut it: the limb goes limp, its jerk with it
-			continue
-		if not _hittable(f):
-			continue
+			if turned == null:
+				turned = f
+		elif _hittable(f) and f.state != Fighter.State.KNOCKBACK:
+			hit.append(f)
+	if turned != null:
+		_hurt_string(sim, k, Rules.NIAN_JERK_PARRY_DAMAGE, turned)
+		if is_defeated() or not string_on(k):
+			jerk_show[k] = 0.0
+			return  # turned back into its string and cut it: the limb goes limp, its jerk with it
+	for f: Fighter in hit:
+		var d := Vector2(f.pos.x, f.pos.z) - at
 		_hit(sim, f, d.normalized() if d.length() > 0.05 else (at - centre).normalized(), Rules.NIAN_JERK_KNOCK,
 			Rules.NIAN_JERK_DRAIN, Rules.NIAN_JERK_LIFT, "jerk")
 
@@ -1155,7 +1176,8 @@ static func _move_time(m: int, run: float) -> float:
 ## 27 the Puppet routine's poses still to strike (routine_poses()), 28 ticks
 ## until each (routine_ticks()), 29 seconds left of a lie's green flicker,
 ## 30 each limb's String jerk twitch, seconds left (jerk_tell), 31 seconds
-## left showing each limb's jerk (jerk_show)].
+## left showing each limb's jerk (jerk_show), 32 where each jerk strikes (flat
+## x, z per limb, jerk_at), 33 each twitch's full length (jerk_len)].
 func to_snapshot() -> Array:
 	var hp := PackedFloat32Array()
 	var limbs := PackedFloat32Array()
@@ -1171,4 +1193,5 @@ func to_snapshot() -> Array:
 		lane_from.x, lane_from.y, lane_end.x, lane_end.y, rf,
 		PackedFloat32Array([lash_from.x, lash_from.y, lash_to.x, lash_to.y, lash_warn, lash_show]),
 		limbs, eye_line if eye_open else -1, flinch_cool, routine_poses(), routine_ticks(), flicker,
-		PackedFloat32Array(jerk_tell), PackedFloat32Array(jerk_show)]
+		PackedFloat32Array(jerk_tell), PackedFloat32Array(jerk_show), PackedFloat32Array(jerk_at),
+		PackedFloat32Array(jerk_len)]

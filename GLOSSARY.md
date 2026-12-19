@@ -212,7 +212,7 @@ The Marionette Nian now and then chains two or three moves back to back (say a s
 _Avoid_: Combo (a fighter's string of hits), chain, sequence
 
 **String jerk**:
-The Marionette Nian's answer when a String is struck: unless that limb answered only a moment ago (or the Nian is flinching), the limb twitches (its Telegraph: the puppet's limb and its shadow twitch, a ring closes in on the floor round it, and a creak) and then jerks, a strike on every fighter near it. Strike once or twice and step off, Dodge it, or Parry it to turn it back into its own String. A cut String never jerks.
+The Marionette Nian's answer when a String is struck: unless that limb answered only a moment ago (or the Nian is flinching), the limb twitches (its Telegraph: the puppet's limb and its shadow twitch, a ring is marked on the floor round where it stood and closes in, and a creak) and then jerks, a strike on every fighter still inside that ring, wherever the Nian has moved meanwhile. Strike once and step out of the ring, Dodge it, or Parry it to turn it back into its own String. A cut String never jerks.
 _Avoid_: Lash (that is the Cable lash), counter, riposte
 
 **Lying shadow**:
