@@ -5,7 +5,7 @@ Status as of 2026-12-19. Run `git fetch` first; anything here may have moved on 
 ## Paused work
 
 ### Bot difficulty (started 2026-12-19)
-Spec: `docs/bot-difficulty.md`. Step 1 is in main: the measuring harness (`tools/balance_sim.py --brains A,B`, behaviour tables) plus today's bot frozen as the yardstick (`tools/bench/bot_brain_frozen.gd`) and its baseline (`tools/bench/bots_baseline_2026-12-19.json`); "Measuring a bot" in the spec has the commands and numbers. Next: the Easy/Normal/Hard levels in `bot_brain.gd`. Found on the way: in a 1v1 seat 1 wins 53%, in an FFA only 21% (fair 25%), a fairness question for the balance pass.
+Spec: `docs/bot-difficulty.md`. Step 1 is in main: the measuring harness (`tools/balance_sim.py --brains A,B`, behaviour tables) plus today's bot frozen as the yardstick (`tools/bench/bot_brain_frozen.gd`) and its baseline (`tools/bench/bots_baseline_2026-12-19.json`); "Measuring a bot" in the spec has the commands and numbers. Step 2 (2026-12-19, branch `bot-levels-brain`, not merged): the Easy/Normal/Hard levels and animal personalities in `bot_brain.gd` (numbers in `rules.gd` `BOT_LEVELS`/`BOT_PERSONAS`; measured results in the spec's "Built" section). A lobby/Room UI to pick the level is being built separately. Open: Normal's animal fairness (Light shooters strong, Mouse and Crane weak), Hard's FFA shares wider than before. Found on the way: in a 1v1 seat 1 wins 53%, in an FFA only 21% (fair 25%), a fairness question for the balance pass.
 
 ### Giant Octopus and Pearl Dragon (in main)
 Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).

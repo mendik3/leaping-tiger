@@ -17,11 +17,14 @@ extends SceneTree
 ## brains=A,B (default "today") names the bot in each seat, cycling over the
 ## seats (an FFA of A,B plays A,B,A,B; odd rounds swap them). A label is a
 ## kind, optionally followed by "+lag=MS":
-##   today   scripts/shared/bot_brain.gd as it is now
+##   today   scripts/shared/bot_brain.gd as it is now (its default level)
+##   easy, normal, hard  scripts/shared/bot_brain.gd at that level (BotBrain.level)
 ##   frozen  tools/bench/bot_brain_frozen.gd, today's bot kept as it was
 ##           before the difficulty work: the fixed yardstick
 ##   +lag=MS delays every input the bot gives by MS milliseconds (a crude
 ##           slower reaction, to check the harness tells bots apart)
+##   +KEY=N  a level's number (Rules.BOT_LEVELS) changed for a tuning run,
+##           e.g. normal+react=0.3
 ##
 ## Besides the result tallies, every fighter's record carries how it played
 ## (docs/bot-difficulty.md): its Parries tried and landed, reaction times to
@@ -145,11 +148,17 @@ static func _make_brain(label: String, seed_value: int) -> Object:
 			brain = BotBrain.new(seed_value)
 		"frozen":
 			brain = (load(FROZEN_PATH) as GDScript).new(seed_value)
+		"easy", "normal", "hard":
+			var b := BotBrain.new(seed_value)
+			b.level = parts[0]
+			brain = b
 		_:
 			return null
 	for extra: String in parts.slice(1):
 		if extra.begins_with("lag="):
 			brain = LaggedBrain.new(brain, maxi(0, roundi(float(extra.trim_prefix("lag=")) / 1000.0 / Rules.DT)))
+		elif brain is BotBrain and "=" in extra and Rules.BOT_LEVELS[Rules.BOT_DEFAULT_LEVEL].has(extra.get_slice("=", 0)):
+			(brain as BotBrain).tune[extra.get_slice("=", 0)] = float(extra.get_slice("=", 1))
 		else:
 			return null
 	return brain
