@@ -2320,7 +2320,8 @@ func set_fighters(at: Dictionary) -> void:
 ## Her own files' levels (dB) and pitch spread (each play a little apart).
 const CUE_DB := {"dragon_crash": 1.0, "dragon_bolt": -2.0, "dragon_laugh": -1.0}
 const CUE_PITCH := {"dragon_pearl_hit": 0.04, "dragon_dive": 0.03, "dragon_bolt": 0.03, "dragon_imp_orb": 0.04,
-	"dragon_imp_knocked": 0.05, "dragon_imp_return": 0.05, "dragon_dash": 0.02}
+	"dragon_imp_knocked": 0.05, "dragon_imp_return": 0.05, "dragon_dash": 0.02,
+	"dragon_hit": 0.05, "dragon_hit_imp": 0.05, "dragon_bolt_back": 0.03, "dragon_imp_orb_back": 0.04}
 
 
 func _cue(sound: String, fallback: String, volume_db := 0.0, pitch := 1.0, from := 0.0) -> void:
@@ -2413,6 +2414,7 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_liftoff":
 			_cue("dragon_liftoff", "twist_gong", -6.0, 1.4)
 		"dragon_rise":
+			_cue("dragon_rise", "", 0.0, 1.0)
 			_puff(at, 12, 3.0)
 			_fx.shock(Vector3(at.x, 0.12, at.z), 0.5, 4.0, 0.5, 0.2, Color(DUST_COL, 0.8))
 			# She shakes the cloud off her whole length as she launches.
@@ -2441,14 +2443,14 @@ func on_event(ev: Dictionary) -> void:
 			_fx.flash(bp, 2.6, Color(BOLT_GLOW, 0.9))
 			_fx.shock(Vector3(at.x, 0.1, at.z), 0.3, 2.0, 0.3, 0.12, Color(BOLT_GLOW, 0.8))
 		"dragon_bolt_back":
-			_play("parry", -2.0, 1.2)
+			_cue("dragon_bolt_back", "parry", -2.0, 1.2)
 			var kp := Vector3(at.x, 0.7, at.z)
 			_fx.spark_burst(kp, 14, 8.0, BACK_GLOW, 0.4, 0.4, 0.3)
 			_fx.flash(kp, 2.4, Color(BACK_GLOW, 0.9))
 		"dragon_tail_sweep":
 			_cue("dragon_tail_sweep", "intro_rush_short", -3.0, 0.7)
 		"dragon_tail_windup":
-			_play("swing_charge", -10.0, 0.6)
+			_cue("dragon_tail_windup", "swing_charge", -10.0, 0.6, maxf(0.0, Rules.DRAGON_TAIL_WARN - float(ev.get("w", Rules.DRAGON_TAIL_WARN))))
 		"dragon_wave":
 			_cue("dragon_wave", "intro_rush_short", -4.0, 0.55)
 			_shake = maxf(_shake, 0.15)
@@ -2467,14 +2469,14 @@ func on_event(ev: Dictionary) -> void:
 			var what := String(ev.get("w", ""))
 			var fp := Vector3(at.x, 0.8, at.z)
 			if what == "imp_orb":
-				_play("hit_full", -5.0, 1.3)
+				_cue("dragon_hit_imp", "hit_full", -5.0, 1.3)
 				_shake = maxf(_shake, 0.12)
 				_fx.spark_burst(fp, 12, 7.0, ORB_GLOW, 0.4, 0.4)
 				for q in 4:
 					var d := Vector3(_puff_rng.randf_range(-1, 1), _puff_rng.randf_range(-0.4, 0.8), _puff_rng.randf_range(-1, 1)).normalized()
 					_zaps.append([fp, fp + d * 1.4, 0.18, q])
 			else:
-				_play("hit_full", 0.0, 0.8)
+				_cue("dragon_hit", "hit_full", 0.0, 0.8)
 				_shake = maxf(_shake, 0.25)
 				# Her hit on a fighter, in the colour of the move that landed it.
 				var hc := {"wave": STORM_MID, "dash": DASH_COL, "bolt": BOLT_GLOW, "fire": FIRE_COL}.get(what, SPARK_GOLD) as Color
@@ -2498,7 +2500,7 @@ func on_event(ev: Dictionary) -> void:
 				_zaps.append([ip, ip + d * 1.6, 0.15, q + 10])
 			_imp_aim.erase(int(ev.get("i", -1)))
 		"dragon_imp_orb_back":
-			_play("parry", -4.0, 1.4)
+			_cue("dragon_imp_orb_back", "parry", -4.0, 1.4)
 			var ob := Vector3(at.x, 0.65, at.z)
 			_fx.spark_burst(ob, 12, 7.0, BACK_GLOW, 0.35, 0.35)
 			_fx.flash(ob, 2.2, Color(BACK_GLOW, 0.9))
@@ -2514,11 +2516,11 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_pearl_glitch":
 			_cue("dragon_pearl_glitch", "", 0.0, 1.0)
 		"dragon_grab":
-			_cue("dragon_pearl_hit", "pingpong_pok", -4.0, 0.8)
+			_cue("dragon_grab", "pingpong_pok", -4.0, 0.8)
 		"dragon_puff_windup":
-			_play("swing_charge", -8.0, 1.3)
+			_cue("dragon_puff_windup", "swing_charge", -8.0, 1.3, maxf(0.0, Rules.DRAGON_PUFF_WARN - float(ev.get("w", Rules.DRAGON_PUFF_WARN))))
 		"dragon_puff":
-			_play("intro_rush_short", -4.0, 1.4)
+			_cue("dragon_puff", "intro_rush_short", -4.0, 1.4)
 			_puff(at, 16, 5.0)
 		"dragon_pearl_rejected":
 			_cue("dragon_pearl_rejected", "pingpong_pok", -2.0, 1.3)
