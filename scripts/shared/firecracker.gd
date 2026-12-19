@@ -26,6 +26,7 @@ var land_vel := Vector3.ZERO
 func _init() -> void:
 	lofts = true
 	lob_lift = Rules.PROP_LOB_LIFT
+	chip_keep = Rules.PROP_LOB_FLAT_KEEP
 	hit_event = "firecracker_hit"
 
 

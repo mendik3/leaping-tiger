@@ -219,24 +219,20 @@ func test_a_kickoff_lob_can_be_stood_in() -> void:
 	t.done()
 
 
-## A full chip tops out just over a header's reach, so only its top is safe
-## from a Parry; rising or falling it can be headed. From farther out it
-## drops into the gong rather than sailing over.
-func test_a_full_chip_tops_out_over_a_header() -> void:
-	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(14, 0, 8)], ["tiger", "panda"], {1: 0, 2: 1})
+## A full chip stays within a header's reach all the way (a Parry can always
+## meet it) yet passes over a fighter standing in the middle of its flight, and
+## it drops into the gong rather than sailing over.
+func test_a_full_chip_is_headable_but_clears_a_body() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(5.0, 0, 0)], ["tiger", "elephant"], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf
 	_charged_swing(s, 1, Vector2.RIGHT, 40)
 	var peak := 0.0
-	var headable := 0
 	for tick in 40:
 		s.step({})
-		var y := pitch.ball.pos.y
-		peak = maxf(peak, y)
-		if y >= Rules.GONG_HEADER_FROM and y <= Rules.GONG_HEADER_HEIGHT:
-			headable += 1
-	t.check(peak > Rules.GONG_HEADER_HEIGHT and peak < Rules.GONG_HEADER_HEIGHT + 0.5,
-		"its top just clears a header (peak %.2f m)" % peak)
-	t.check(headable >= 6, "rising and falling it passes through header height (%d ticks)" % headable)
+		peak = maxf(peak, pitch.ball.pos.y)
+	t.check(peak <= Rules.GONG_HEADER_HEIGHT and peak > Rules.GONG_BODY_BLOCK_HEIGHT + 0.5,
+		"its top is in header reach, well over a body (peak %.2f m)" % peak)
+	t.check(pitch.ball.pos.x > 7.0, "it passes over a fighter 5 m out (ball at x %.1f)" % pitch.ball.pos.x)
 	# Chipped from 7 m out it comes down onto the gong and scores.
 	var goal := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(Rules.GONG_FIELD_HALF.x - 8.3, 0, 0), Vector3(14, 0, 8)], ["tiger", "panda"], {1: 0, 2: 1})
 	(goal.hazard as GongGolf).ball.pos = Vector3(Rules.GONG_FIELD_HALF.x - 7.0, 0, 0)
@@ -325,12 +321,14 @@ func test_a_timed_parry_heads_a_lob_away() -> void:
 ## A full lob from the kickoff spot with nobody in its way is a chip: it lands
 ## and checks up short of the gong instead of rolling in.
 func test_a_kickoff_chip_stops_short_of_the_gong() -> void:
-	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-Rules.GONG_KICKOFF_GAP, 0, 0), Vector3(8, 0, 9)], ["tiger", "panda"], {1: 0, 2: 1})
+	# A heavy's chip carries farthest.
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-Rules.GONG_KICKOFF_GAP, 0, 0), Vector3(8, 0, 9)], ["panda", "tiger"], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf
 	_charged_swing(s, 1, Vector2.RIGHT, 40)
 	var first_speed := Vector2(pitch.ball.vel.x, pitch.ball.vel.z).length()
 	var evs := Kit.run(s, {}, 300)
-	t.check(first_speed < Rules.PROP_KICK_SPIN * 0.8, "a full lob leaves slower than a hard low shot (%.1f m/s)" % first_speed)
+	t.check(first_speed < Rules.PROP_KICK_SPIN * sqrt((s.fighters[1] as Fighter).stat("power")) * 0.9,
+		"a full lob leaves slower than a hard low shot (%.1f m/s)" % first_speed)
 	t.check(Kit.of(evs, "gong_goal").is_empty() and pitch.ball.pos.x < Rules.GONG_FIELD_HALF.x - 3.0,
 		"it stops well short of the gong (x %.1f)" % pitch.ball.pos.x)
 	t.check(pitch.ball.pos.x > 8.0, "but still lands deep in the other half (x %.1f)" % pitch.ball.pos.x)

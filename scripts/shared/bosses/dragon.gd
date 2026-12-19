@@ -225,6 +225,7 @@ func begin(fighters: int) -> void:
 		body_alt[i] = Rules.DRAGON_FLY_ALT
 	pearl.lofts = true
 	pearl.lob_lift = Rules.PROP_LOB_LIFT
+	pearl.chip_keep = Rules.PROP_LOB_FLAT_KEEP
 	pearl.pos = Vector3(Rules.DRAGON_PEARL_START.x, 0.0, Rules.DRAGON_PEARL_START.y)
 	bolt_kind.resize(Rules.DRAGON_BOLT_MAX)
 	bolt_pos.resize(Rules.DRAGON_BOLT_MAX)

@@ -10,9 +10,11 @@ var hit_this_tick := false
 ## Gongball's ball leaves the ground: charged hits lob it and launches keep
 ## their upward speed. Golf-Fu's balls stay on the ground (false).
 var lofts := false
-## A full lob's upward speed (m/s): Gongball's chip (Rules.GONG_LOB_LIFT); the
-## firecrackers and the Dragon's pearl keep their own (Rules.PROP_LOB_LIFT).
+## A full lob's upward speed (m/s) and the share of its speed along the ground
+## a full chip keeps: Gongball's (Rules.GONG_LOB_LIFT, GONG_LOB_FLAT_KEEP); the
+## firecrackers and the Dragon's pearl keep their own (Rules.PROP_LOB_*).
 var lob_lift := Rules.GONG_LOB_LIFT
+var chip_keep := Rules.GONG_LOB_FLAT_KEEP
 ## Sideways acceleration (m/s², + bends left of travel) of a bending shot and
 ## the seconds of bend left (Rules.GONG_CURVE*).
 var curve := 0.0
@@ -21,7 +23,7 @@ var curve_time := 0.0
 ## says "firecracker_hit").
 var hit_event := "gong_ball_hit"
 ## Set by RoundSim just before a fighter's own Swing reaches the ball: that
-## hit's lob is a chip (Rules.GONG_LOB_FLAT_KEEP). Spent by apply_hit.
+## hit's lob is a chip (chip_keep). Spent by apply_hit.
 var chip_next := false
 var _shot_sum := Vector2.ZERO
 var _shot_up := 0.0
@@ -46,7 +48,7 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, _drain_mult := 1
 	var speed := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, swing_charge) * sqrt(power)
 	var lob := smoothstep(Rules.GONG_LOB_FROM, 1.0, swing_charge) if lofts else 0.0
 	if chip_next:
-		speed *= lerpf(1.0, Rules.GONG_LOB_FLAT_KEEP, lob)  # a chip trades pace for height
+		speed *= lerpf(1.0, chip_keep, lob)  # a chip trades pace for height
 	chip_next = false
 	var up := lob_lift * lob
 	return launch(Vector3(dir.x, 0.0, dir.y).normalized() * speed + Vector3.UP * up)
