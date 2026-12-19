@@ -685,6 +685,21 @@ func test_a_string_jerk_is_beaten_by_leaving_a_dodge_or_a_parry() -> void:
 	t.check(lost >= Rules.NIAN_JERK_PARRY_DAMAGE - 0.01 and lost < Rules.NIAN_JERK_PARRY_DAMAGE + 30.0,
 		"into its own string, about one charged Swing's worth (lost %.0f with the Swing)" % lost)
 	t.check(s4.fighters[1].state != Fighter.State.KNOCKBACK, "and the parrying fighter stays on its feet")
+	# A fighter already reeling from a blow is not struck again by the jerk.
+	var sn5 := jerk_sim(2.2)
+	var s5: RoundSim = sn5[0]
+	var n5: NianBoss = sn5[1]
+	var f5: Fighter = s5.fighters[1]
+	n5.aim_from(n5.limb_point(NianBoss.FL) + Vector2(1.5, 0))
+	n5.take_damage(s5, f5, 5.0)
+	n5.jerk_tell[NianBoss.FL] = Rules.DT * 1.5  # it jerks next tick
+	Boss.hit_fighter(s5, f5, Vector2(0, 1), 6.0, 0.0, 0.0)  # a blow just before: reeling, still in the ring
+	s5.step({})
+	var reeling := f5.state == Fighter.State.KNOCKBACK
+	s5.step({})
+	t.check(reeling and not Kit.of(s5.events, "nian_string_jerk").is_empty()
+		and Kit.of(s5.events, "nian_hit").is_empty(),
+		"a fighter already in Knockback is not struck again")
 	t.done()
 
 
