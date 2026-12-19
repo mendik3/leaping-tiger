@@ -25,7 +25,7 @@ extends RefCounted
 ##                          "eye_r" glow (meta "eye_mats"). Markers "mouth", "throat".
 ##   dragon_tail()          "vent": a marker at the ball's centre in the vent,
 ##                          its -Z out; a red tongue on the ground shows the exit line.
-##   plank(length)          one Plank, length along Z, centred, top at y = PLANK_LIFT
+##   plank(length, width)   one Plank, length along Z, centred, top at y = PLANK_LIFT
 ##   koi_pond(rx, rz)       water's edge at rx by rz (the Splash line), "water",
 ##                          "koi" (the shoal, to circle slowly)
 ##   stream_channel(path, width)  one swept mesh along a centre line: "water"
@@ -621,23 +621,23 @@ static func dragon_tail() -> Node3D:
 
 # --- 5. Plank ------------------------------------------------------------------
 
-## One Plank, PLANK_WIDTH across (X) and length long (Z),
+## One Plank, width (default PLANK_WIDTH) across (X) and length long (Z),
 ## centred, its top PLANK_LIFT over the fairway: four long boards with staggered joints, on
 ## battens underneath, with rope lashings every PLANK_LASH_STEP. Nothing is
 ## scaled: boards are cut and lashings spaced at fixed steps, so any length
 ## looks the same. No rails.
-static func plank(length: float) -> Node3D:
+static func plank(length: float, width := PLANK_WIDTH) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Plank"
 	root.set_meta("height", 0.4)
 	var m := _mats()
 	var boards := 4
 	var gap := 0.04
-	var bw := (PLANK_WIDTH - gap * (boards - 1)) / boards
+	var bw := (width - gap * (boards - 1)) / boards
 	var tones: Array[Material] = [m["wood"], m["wood_light"], m["wood"], m["wood_light"]]
 	var max_board := 2.6
 	for b in boards:
-		var x := -PLANK_WIDTH * 0.5 + bw * 0.5 + b * (bw + gap)
+		var x := -width * 0.5 + bw * 0.5 + b * (bw + gap)
 		# Joints staggered per board, every max_board along.
 		var z := -length * 0.5
 		var first := max_board * (0.35 + 0.3 * (b % 2)) if length > max_board else length
@@ -655,15 +655,15 @@ static func plank(length: float) -> Node3D:
 	var count := maxi(2, int(round(length / PLANK_LASH_STEP)) + 1)
 	for i in count:
 		var z := lerpf(-length * 0.5 + 0.25, length * 0.5 - 0.25, float(i) / (count - 1))
-		ModelKit.part(root, ModelKit.box(Vector3(PLANK_WIDTH - 0.1, 0.1, 0.2)), m["wood_dark"], Vector3(0, -PLANK_THICK - 0.05, z))
+		ModelKit.part(root, ModelKit.box(Vector3(width - 0.1, 0.1, 0.2)), m["wood_dark"], Vector3(0, -PLANK_THICK - 0.05, z))
 		for side: float in [-1.0, 1.0]:
 			for k in 2:
 				var band := ModelKit.box(Vector3(0.05, PLANK_THICK + 0.14, 0.05))
-				ModelKit.part(root, band, m["rope"], Vector3(side * (PLANK_WIDTH * 0.5 - 0.02), -PLANK_THICK * 0.5 - 0.05,
+				ModelKit.part(root, band, m["rope"], Vector3(side * (width * 0.5 - 0.02), -PLANK_THICK * 0.5 - 0.05,
 					z - 0.05 + k * 0.1))
 				ModelKit.part(root, ModelKit.box(Vector3(0.36, 0.035, 0.05)), m["rope"],
-					Vector3(side * (PLANK_WIDTH * 0.5 - 0.17), 0.012, z - 0.05 + k * 0.1))
-			_blob(root, m["rope"], Vector3(side * (PLANK_WIDTH * 0.5 - 0.34), 0.03, z), Vector3.ONE * 0.12, 6)
+					Vector3(side * (width * 0.5 - 0.17), 0.012, z - 0.05 + k * 0.1))
+			_blob(root, m["rope"], Vector3(side * (width * 0.5 - 0.34), 0.03, z), Vector3.ONE * 0.12, 6)
 	for c in root.get_children():
 		(c as Node3D).position.y += PLANK_LIFT
 	return root
@@ -931,7 +931,7 @@ static func _flow_material() -> StandardMaterial3D:
 # nodes (show/hide, move, turn or scale them) and lit materials are root metas.
 #   rocket_strip(width, length)   "armed" / "spent" (show one), "flare" (shown
 #                          for the firing moment); meta "fuse_mat", "arrow_mat".
-#   gong_wall(path, side, spacing)  a balustrade along path with gongs "gong_<i>"
+#   gong_wall(path, spots, side)  a balustrade along path with gongs "gong_<i>" at spots (gong_spots())
 #                          (pivot at the hang point; shiver about its rail
 #                          axis, local X); meta "gong_mats" (one each).
 #   balustrade(path) / hedge(path)  plain walls along path (look only; the sim
@@ -942,13 +942,13 @@ static func _flow_material() -> StandardMaterial3D:
 #   teleport_lantern(colour, glyph)  "swirl" turns about Y inside the mouth;
 #                          markers "mouth" (ball centre, entry/exit, -Z out),
 #                          "streamer" (where the paper streamer ties); meta "glow_mat".
-#   lacquer_floor(path, width)  meta "shine_mat": scroll uv1_offset.y for highlights.
+#   lacquer_floor(path, width)  a still floor (the sheen is the effect's).
 #   rice_patch(size, seed, bowl)  a paste patch size.x by size.y, centred.
-#   magnet_jade(radius)    "pearl" (bob/spin), "rings" (scale 1 -> 0 to flow
-#                          inward); meta "ring_mat", "pearl_mat".
+#   magnet_jade(radius)    "pearl" (bob/spin); a static reach ring and chevrons
+#                          (the flowing rings are the effect's); meta "pearl_mat".
 #   moving_cup(track)      "cup" slides along X (-track..track), the flag on it.
-#   giant_abacus(half, beads, bead_r)  "bead_<i>" slide along X; meta "mark_mat"
-#                          (floor marks, lit when a gap fits a ball).
+#   giant_abacus(half, beads, bead_r)  "bead_<i>" slide along X; hidden "gaps/gap_<i>"
+#                          bands, lit by abacus_light_gaps(rod) where a ball fits.
 #   temple_bell()          "bell" swings about X/Z at its hang point, "striker"
 #                          swings about X; "boom_ring" (hidden: show and scale
 #                          from 1 to BELL_RADIUS); meta "bell_mat".
@@ -1231,12 +1231,26 @@ static func _balustrade_into(root: Node3D, path: Array[Vector3], height: float, 
 				ModelKit.part(root, vase, m["stone"], (b[0] as Vector3) + Vector3.UP * (0.16 + (height - 0.28) * 0.5))
 
 
-## A gong wall: a balustrade along path with a bronze gong every spacing m,
-## each hung in a red-lacquer frame set into the wall and facing the fairway
+## Where a gong wall's gongs go: spacing m apart, centred along path, as
+## distances from its start. Pass them to gong_wall (and the simulation's
+## gong Bumpers, so a bounce is where the gong is drawn).
+static func gong_spots(path: Array[Vector3], spacing := 5.0) -> Array[float]:
+	var dist: Array[float] = _frames(path)[1]
+	var total := dist[-1]
+	var count := maxi(1, int(floor(total / spacing)))
+	var spots: Array[float] = []
+	for i in count:
+		spots.append(total * (i + 0.5) / count)
+	return spots
+
+
+## A gong wall: a balustrade along path with a bronze gong at each of spots
+## (distances along path; gong_spots() gives an even spread), each hung in a
+## red-lacquer frame set into the wall and facing the fairway
 ## (side: +1 the path's right, -1 its left). "gong_<i>" is each gong's pivot,
 ## at its hang point; turn rotation.x (about the wall) to shiver it; each has
 ## its own material in meta "gong_mats" so it can glow after a hit.
-static func gong_wall(path: Array[Vector3], side := -1.0, spacing := 5.0, height := 0.85) -> Node3D:
+static func gong_wall(path: Array[Vector3], spots: Array[float], side := -1.0, height := 0.85) -> Node3D:
 	var root := Node3D.new()
 	root.name = "GongWall"
 	root.set_meta("height", 2.2)
@@ -1244,11 +1258,6 @@ static func gong_wall(path: Array[Vector3], side := -1.0, spacing := 5.0, height
 	var fr := _frames(path)
 	var rights: Array[Vector3] = fr[0]
 	var dist: Array[float] = fr[1]
-	var total := dist[-1]
-	var count := maxi(1, int(floor(total / spacing)))
-	var spots: Array[float] = []
-	for i in count:
-		spots.append(total * (i + 0.5) / count)
 	_balustrade_into(root, path, height, 2.0, false, spots)
 	var mats: Array[Material] = []
 	root.set_meta("gong_mats", mats)
@@ -1321,10 +1330,10 @@ static func hedge(path: Array[Vector3], height := 1.0, width := 0.9, hedge_seed 
 # --- 10. Gong gate and its gong -------------------------------------------------------
 
 ## The gong gate at a gate bridge's start, width m between its pillars: two
-## red-lacquer pillars on stone feet under a two-tier tiled roof with a gold
-## plaque, and the portcullis ("portcullis"), a lacquered grid with iron
+## red-lacquer pillars on stone feet under a beam with upturned ends and a
+## gold plaque (no roof, so the camera sees the gate), and the portcullis ("portcullis"), a lacquered grid with iron
 ## spikes along its foot. position.y 0 is shut (spikes on the deck),
-## GATE_LIFT is open (tucked under the roof, GATE_CLEAR clear under it, over
+## GATE_LIFT is open (tucked up to the beam, GATE_CLEAR clear under it, over
 ## the tallest fighter). "glow_mat": the gold trim, to light while open and
 ## pulse in the last seconds.
 static func gong_gate(width := 2.6) -> Node3D:
@@ -1544,9 +1553,8 @@ static func _lantern_glyph(root: Node3D, glyph: String, at: Vector3, n: Vector3,
 # --- 12. Lacquer floor and sticky rice ---------------------------------------------------
 
 ## A lacquered floor along path, width m across, just over the fairway: deep
-## glossy red with a black border and gold inlay lines, and soft highlight
-## streaks painted across it. "shine_mat": scroll its uv1_offset.y slowly for
-## moving highlights.
+## glossy red with a black border and gold inlay lines. A still floor: the
+## moving sheen belongs to the effect.
 static func lacquer_floor(path: Array[Vector3], width := 6.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "LacquerFloor"
@@ -1561,7 +1569,6 @@ static func lacquer_floor(path: Array[Vector3], width := 6.0) -> Node3D:
 	shine.metallic_specular = 0.9
 	shine.rim_enabled = false
 	shine.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	root.set_meta("shine_mat", shine)
 	var top := _st()
 	_sweep(top, path, rights, dist, [Vector2(-hw + 0.25, 0.012), Vector2(hw - 0.25, 0.012)] as Array[Vector2], width * 2.2, true)
 	_add_mesh(root, "lacquer", top, shine)
@@ -1582,16 +1589,12 @@ static func lacquer_floor(path: Array[Vector3], width := 6.0) -> Node3D:
 	return root
 
 
-## Lacquer: deep red with a darker grain and wide pale highlight streaks.
+## Lacquer: deep red with a darker grain (no painted highlights).
 static func _lacquer_texture() -> ImageTexture:
 	var img := Image.create(64, 128, false, Image.FORMAT_RGBA8)
 	for y in 128:
 		for x in 64:
 			var c := Color("a3201b").lerp(Color("7d1512"), 0.5 + 0.5 * sin(x * 0.35 + y * 0.05))
-			# Two soft diagonal sheens.
-			var d := absf(y - 64.0 - (x - 32) * 0.6)
-			if d < 24.0:
-				c = c.lerp(Color("e98a78"), pow(1.0 - d / 24.0, 2.0) * 0.45)
 			img.set_pixel(x, y, c)
 	return ImageTexture.create_from_image(img)
 
@@ -1672,10 +1675,10 @@ static func rice_patch(size := Vector2(3.4, 6.0), patch_seed := 4, bowl := true)
 
 ## The magnet jade: a jade bi disc standing on a carved stone drum (the
 ## radius 0.7 m Bumper), tipped back so the camera sees its face, a glowing
-## pearl in its hole ("pearl") and a red cord knot. On the floor, "rings":
-## three jade rings out to radius m, the pull's reach, to shrink toward the
-## charm over and over so the pull reads as flowing in. "ring_mat" and
-## "pearl_mat" glow (raise them while a ball is caught).
+## pearl in its hole ("pearl") and a red cord knot. On the floor, static
+## paint: a jade ring at radius m (the pull's reach) with inward chevrons.
+## The flowing rings belong to the effect. "pearl_mat" glows (raise it while
+## a ball is caught).
 static func magnet_jade(radius := 4.5) -> Node3D:
 	var root := Node3D.new()
 	root.name = "MagnetJade"
@@ -1686,8 +1689,7 @@ static func magnet_jade(radius := 4.5) -> Node3D:
 	var jade_dark := ModelKit.mat(Color("2f7a5e"))
 	var pearl_mat := _glow(Color("d9f5e6"), Color("7ff0c0"), 1.4)
 	root.set_meta("pearl_mat", pearl_mat)
-	var ring_mat := _clear(Color(0.45, 0.9, 0.7, 0.55), Color("6ae0b0"), 0.8)
-	root.set_meta("ring_mat", ring_mat)
+	var paint := ModelKit.mat(Color("7fc9a8"))
 	var drum := ModelKit.cyl(0.62, 0.7, 0.42)
 	drum.radial_segments = 8
 	ModelKit.part(root, drum, m["stone"], Vector3.UP * 0.21)
@@ -1717,20 +1719,15 @@ static func magnet_jade(radius := 4.5) -> Node3D:
 		ModelKit.limb(root, m["stone"], Vector3(side * 0.4, 0.55, 0.0), Vector3(side * 0.66, 0.95, 0.18), 0.09)
 	ModelKit.part(root, ModelKit.sphere(0.1), m["lacquer"], Vector3(0, 0.62, -0.35))
 	_strand(root, m["lacquer"], [Vector3(0, 0.62, -0.35), Vector3(0.06, 0.45, -0.45), Vector3(0.05, 0.3, -0.42)] as Array[Vector3], 0.04, 0.06, 6)
-	# The floor rings, out to the pull's reach.
-	var rings := ModelKit.pivot(root, Vector3.UP * 0.02)
-	rings.name = "rings"
-	for k in 3:
-		var r := radius * (k + 1) / 3.0
-		var band := ModelKit.torus(r - 0.08, r + 0.08)
-		band.rings = 48 + k * 8
-		band.ring_segments = 4
-		ModelKit.part(rings, band, ring_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.1, 1))
-	# Inward chevrons on the outer ring, fixed.
+	# The pull's reach painted on the floor, chevrons pointing in.
+	var band := ModelKit.torus(radius - 0.08, radius + 0.08)
+	band.rings = 64
+	band.ring_segments = 4
+	ModelKit.part(root, band, paint, Vector3.UP * 0.02, Vector3.ZERO, Vector3(1, 0.1, 1))
 	for k in 8:
 		var a := TAU * k / 8.0
 		var at := Vector3(cos(a), 0, sin(a)) * (radius - 0.6)
-		_chevron(root, ring_mat, at + Vector3.UP * 0.02, 0.6, 0.08, atan2(at.x, at.z))
+		_chevron(root, paint, at + Vector3.UP * 0.02, 0.6, 0.08, atan2(at.x, at.z))
 	return root
 
 
@@ -1771,24 +1768,29 @@ static func moving_cup(track := 3.0, cup_radius := Rules.GOLF_FU_CUP_RADIUS) -> 
 # --- 15. Giant abacus ------------------------------------------------------------------
 
 ## One rod of the giant abacus across a Leg: half m each side. Beads
-## ("bead_<i>", at their across positions in beads) are big red-lacquer
-## double cones bead_r along the rod, sitting on the floor, which slide along
-## X. The rod is drawn as a floor track with brass studs and a high beam on
-## posts outside the fairway, well over the tallest fighter, so an open gap
-## reads as open. "mark_mat": the floor ticks along the track, to light where
-## a gap is wide enough for a ball.
+## ("bead_<i>", at their across positions in beads) are big red-lacquer beads,
+## round in plan with radius bead_r exactly (the simulation's 1 m circle),
+## squat like a flattened ball sitting on the floor, a gold band round the
+## waist and the rod going in and out of dark holes on the +-X sides. They
+## slide along X. The rod is drawn as a floor track with plain cream ticks and
+## brass studs, and a high beam on posts outside the fairway, well over the
+## tallest fighter, so an open gap reads as open.
+## "gap_<i>" (under "gaps", hidden): a lit floor band for each space along
+## the rod (0 between the -X stop and bead 0, i between beads i-1 and i, the
+## last between the last bead and the +X stop). abacus_light_gaps() places,
+## sizes and shows the ones wide enough for a ball; meta "gap_mat" is theirs.
 static func giant_abacus(half := 4.5, beads: Array[float] = [-2.7, 0.0, 2.8], bead_r := 1.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "GiantAbacus"
 	root.set_meta("height", 3.6)
+	root.set_meta("half", half)
+	root.set_meta("bead_r", bead_r)
 	var m := _mats()
-	var mark := _glow(CREAM, Color("ffd36a"), 0.0)
-	root.set_meta("mark_mat", mark)
 	var beam_y := 3.35
 	ModelKit.part(root, ModelKit.box(Vector3(half * 2.0, 0.03, 0.42)), m["wood_dark"], Vector3(0, 0.015, 0))
 	for k in int(half * 2.0 / 0.5) + 1:
 		var x := -half + k * 0.5
-		ModelKit.part(root, ModelKit.box(Vector3(0.06, 0.035, 0.7 if k % 2 == 0 else 0.5)), mark, Vector3(x, 0.017, 0))
+		ModelKit.part(root, ModelKit.box(Vector3(0.06, 0.035, 0.7 if k % 2 == 0 else 0.5)), m["cream"], Vector3(x, 0.017, 0))
 	for k in int(half * 2.0) + 1:
 		ModelKit.part(root, ModelKit.box(Vector3(0.08, 0.05, 0.08)), m["gold"], Vector3(-half + k, 0.03, 0.15))
 		ModelKit.part(root, ModelKit.box(Vector3(0.08, 0.05, 0.08)), m["gold"], Vector3(-half + k, 0.03, -0.15))
@@ -1801,31 +1803,71 @@ static func giant_abacus(half := 4.5, beads: Array[float] = [-2.7, 0.0, 2.8], be
 		ModelKit.part(root, ModelKit.box(Vector3(0.22, 0.5, 0.5)), m["wood_dark"], Vector3(side * (half - 0.11), 0.25, 0))
 	ModelKit.part(root, ModelKit.box(Vector3(half * 2.0 + 1.4, 0.32, 0.4)), m["wood_dark"], Vector3(0, beam_y + 0.16, 0))
 	ModelKit.part(root, ModelKit.box(Vector3(half * 2.0 + 1.6, 0.08, 0.5)), m["gold"], Vector3(0, beam_y + 0.36, 0))
+	# The open-gap bands, hidden until lit.
+	var gap_mat := _glow(Color("f2b437"), Color("ffb020"), 1.2)
+	root.set_meta("gap_mat", gap_mat)
+	var gaps := ModelKit.pivot(root, Vector3.ZERO)
+	gaps.name = "gaps"
+	for i in beads.size() + 1:
+		var band := ModelKit.pivot(gaps, Vector3.ZERO)
+		band.name = "gap_%d" % i
+		band.visible = false
+		# 1 m along X (scale.x to the gap), a lane 2.6 m deep through the rod.
+		ModelKit.part(band, ModelKit.box(Vector3(1.0, 0.04, 2.6)), gap_mat, Vector3(0, 0.05, 0))
+	var h := bead_r * 1.5  # a squat bead: round in plan, 1.5 m tall
 	for i in beads.size():
 		var bead := ModelKit.pivot(root, Vector3(beads[i], 0, 0))
 		bead.name = "bead_%d" % i
-		var c := Vector3(0, bead_r, 0)
-		var cone_len := bead_r * 0.88
+		var c := Vector3(0, h * 0.5, 0)
+		var ball := SphereMesh.new()
+		ball.radius = 1.0
+		ball.height = 2.0
+		ball.radial_segments = 24
+		ball.rings = 10
+		ModelKit.part(bead, ball, m["lacquer"], c, Vector3.ZERO, Vector3(bead_r, h * 0.5, bead_r))
+		# The gold band round its widest line, so the circle's edge reads from above.
+		var band := ModelKit.torus(bead_r - 0.07, bead_r + 0.03)
+		band.rings = 32
+		band.ring_segments = 6
+		ModelKit.part(bead, band, m["gold"], c, Vector3.ZERO, Vector3(1, 1.4, 1))
 		for side: float in [-1.0, 1.0]:
-			var cone := ModelKit.cyl(bead_r * 0.22, bead_r, cone_len)
-			cone.radial_segments = 20
-			ModelKit.part(bead, cone, m["lacquer"], c + Vector3(side * cone_len * 0.5, 0, 0), Vector3(0, 0, -side * PI / 2.0))
 			# The hole's dark rim and a stub of the rod.
-			ModelKit.part(bead, ModelKit.torus(bead_r * 0.12, bead_r * 0.22), m["lacquer_dark"], c + Vector3(side * cone_len, 0, 0),
-				Vector3(0, 0, PI / 2.0))
-			_rod(bead, m["gold"], c + Vector3(side * (cone_len + 0.04), 0, 0), Vector3.RIGHT, bead_r * 0.1, 0.1)
-		var waist := ModelKit.cyl(bead_r + 0.02, bead_r + 0.02, 0.14)
-		waist.radial_segments = 20
-		ModelKit.part(bead, waist, m["gold"], c, Vector3(0, 0, PI / 2.0))
-		ModelKit.part(bead, ModelKit.sphere(bead_r * 0.25), m["lacquer_dark"], Vector3(0, 0.01, 0), Vector3.ZERO, Vector3(2.4, 0.04, 1.6))
+			var hole := ModelKit.part(bead, ModelKit.cyl(bead_r * 0.2, bead_r * 0.2, 0.06), m["lacquer_dark"],
+				c + Vector3(side * (bead_r - 0.06), 0, 0), Vector3(0, 0, PI / 2.0))
+			hole.mesh.set("radial_segments", 12)
+			_rod(bead, m["gold"], c + Vector3(side * (bead_r + 0.02), 0, 0), Vector3.RIGHT, bead_r * 0.1, 0.12)
+		ModelKit.part(bead, ModelKit.sphere(bead_r * 0.25), m["lacquer_dark"], Vector3(0, 0.01, 0), Vector3.ZERO, Vector3(3.6, 0.04, 3.6))
 	return root
+
+
+## Lights the gaps along one abacus rod (built by giant_abacus) where the
+## beads, at their current positions, leave at least clear m: each lit band
+## spans its gap, the rest are hidden. Call it after moving the beads.
+static func abacus_light_gaps(abacus: Node3D, clear := 2.0 * Rules.GONG_BALL_RADIUS) -> void:
+	var half: float = abacus.get_meta("half")
+	var r: float = abacus.get_meta("bead_r")
+	var edges: Array[float] = [-half + 0.22]
+	var i := 0
+	while abacus.has_node("bead_%d" % i):
+		var x := (abacus.get_node("bead_%d" % i) as Node3D).position.x
+		edges.append(x - r)
+		edges.append(x + r)
+		i += 1
+	edges.append(half - 0.22)
+	for k in i + 1:
+		var band := abacus.get_node("gaps/gap_%d" % k) as Node3D
+		var a := edges[k * 2]
+		var b := edges[k * 2 + 1]
+		band.visible = b - a >= clear
+		band.position.x = (a + b) * 0.5
+		band.scale.x = maxf(0.01, b - a)
 
 
 # --- 16. Temple bell -------------------------------------------------------------------
 
 ## The temple bell: a great dark bronze bell (1.3 m across the mouth's radius,
-## its lip 0.35 m over the floor) hung from a lacquered frame with a small
-## tiled roof, and a log striker on ropes. "bell": its pivot at the hang
+## its lip 0.7 m over the floor) hung from a lacquered frame under a plain
+## beam (no roof, so the camera sees the bell), and a log striker on ropes. "bell": its pivot at the hang
 ## point; swing it about X or Z on a boom. "striker" swings about X.
 ## "boom_ring": a dust ring on the floor, hidden; show it and scale it from 1
 ## out to BELL_RADIUS on a boom. "bell_mat": the bronze, to flash.
@@ -1859,7 +1901,7 @@ static func temple_bell() -> Node3D:
 	bell.name = "bell"
 	ModelKit.part(bell, ModelKit.torus(0.12, 0.24), bronze, Vector3(0, -0.15, 0), Vector3(PI / 2.0, 0, 0))
 	# The bell itself, a lathe from lip to crown, thick, round both faces.
-	var lip := -hang + 0.35  # bell-local y of the lip (the floor is at -hang)
+	var lip := -hang + 0.35  # bell-local y of the lip: 0.7 m up (the pivot is 0.35 over hang)
 	var outer: Array[Vector2] = [Vector2(1.3, lip), Vector2(1.24, lip + 0.35), Vector2(1.08, lip + 0.9), Vector2(1.02, lip + 1.6),
 		Vector2(1.0, lip + 2.2), Vector2(0.92, lip + 2.55), Vector2(0.6, lip + 2.78), Vector2(0.0, lip + 2.84)]
 	var body := _st()
@@ -1990,18 +2032,32 @@ static func _round(deg: float, r: float, y := 0.0) -> Vector3:
 	return Vector3(cos(a) * r, y, -sin(a) * r)
 
 
+## The plain door's angle from the gold door (degrees) so that, turning
+## turn_sign (-1: rotation.y falling), it reaches the exit gate cross_deg of
+## turn after the gold door stands at the entry.
+static func courtyard_door_apart(entry_deg := -90.0, exit_deg := 66.0, cross_deg := 70.0, turn_sign := -1.0) -> float:
+	return fposmod(exit_deg - entry_deg - turn_sign * cross_deg, 360.0)
+
+
 ## The turning courtyard, radius m: a fixed paved round floor, a fixed outer
 ## curb with a gate (stone posts and a floor arrow) at entry_deg and exit_deg
 ## (degrees, 0 = +X, 90 = -Z; the path's way in and out), and "ring", the
 ## turning wall: cream plaster on a red base under a tiled coping, with a
 ## gold door (door m wide, gold posts and lintel) at entry_deg at rest and a
-## plain wooden door door_apart degrees on. Turn "ring" about Y. "ratchet"
-## (a toothed wheel by the entry gate) turns about Z. "gold_mat" glows.
-static func turning_courtyard(radius := 11.0, door := 3.0, entry_deg := -90.0, exit_deg := 66.0, door_apart := 210.0,
-		wall_h := 1.3) -> Node3D:
+## plain wooden door at entry_deg + door_apart. The ring turns one way only:
+## turn_sign -1 means rotation.y falls as it turns (the spec's default), +1
+## that it rises; root meta "turn_sign" says which, for the view. The default
+## 226 = the gates' 156 degrees + 70 degrees of turn while a walker crosses,
+## which is right for turn_sign -1: whoever comes in by the gold door and
+## walks straight over meets the plain door at the exit. For turn_sign +1 use
+## courtyard_door_apart() (it gives 86). Turn "ring" about Y. "ratchet" (a
+## toothed wheel by the entry gate) turns about Z. "gold_mat" glows.
+static func turning_courtyard(radius := 11.0, door := 3.0, entry_deg := -90.0, exit_deg := 66.0, door_apart := 226.0,
+		wall_h := 1.3, turn_sign := -1.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "TurningCourtyard"
 	root.set_meta("height", 3.6)
+	root.set_meta("turn_sign", turn_sign)
 	var m := _mats()
 	var gold := ModelKit.metal(GOLD)
 	gold.emission_enabled = true
@@ -2323,40 +2379,55 @@ static func shallows_markers(path: Array[Vector3], step := 3.0) -> Node3D:
 
 # --- 20. Pachinko board ----------------------------------------------------------------
 
+## The default peg lattice for a pachinko board (as pachinko_board and the
+## simulation should both take it): (x across, d along the board from its top
+## edge, toward -Z), rows spacing m apart from 1 m down to 0.5 m before the
+## foot, every other row shifted half a spacing, each row centred on the
+## board with at least margin m to the side strips.
+static func pachinko_pegs(length := 15.0, half := 4.5, spacing := 1.6, margin := 0.7) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var span := half - margin
+	var full := int(floor(span * 2.0 / spacing + 0.001)) + 1  # pegs in a full row
+	var row := 0
+	var d := 1.0
+	while d < length - 0.5:
+		var n := full if row % 2 == 0 else full - 1
+		for k in n:
+			out.append(Vector2((k - (n - 1) * 0.5) * spacing, d))
+		row += 1
+		d += spacing
+	return out
+
+
 ## The pachinko board down a steep straight: length m along -Z, falling drop
-## m, half m either side. Pegs (bronze posts with jade caps, peg_r) in rows
-## spacing m apart, every other row shifted half a spacing; lacquered side
-## strips; then slot walls at the foot (at slots across, slot_len m long) and
-## a painted sign at each slot's mouth: fish (koi pond), dunes (sand), a
-## firework (rocket strip) and a wave (stream). Origin at the board's top
-## centre on the fairway. "peg_mat": the jade caps, to chime-flash.
-static func pachinko_board(length := 15.0, half := 4.5, drop := 2.6, spacing := 1.6, peg_r := 0.15,
+## m, half m either side. A peg at each of pegs (x across, d along from the
+## top edge; pachinko_pegs() gives the default lattice): a bronze post with a
+## jade cap, peg_r. Lacquered side strips; then slot walls at the foot (at
+## slots across, slot_len m long) and a painted sign at each slot's mouth:
+## fish (koi pond), dunes (sand), a firework (rocket strip) and a wave
+## (stream). Origin at the board's top centre on the fairway. A peg's chime
+## flash belongs to the effect.
+static func pachinko_board(pegs: Array[Vector2], length := 15.0, half := 4.5, drop := 2.6, peg_r := 0.15,
 		slots: Array[float] = [-2.25, 0.0, 2.25], slot_len := 5.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "PachinkoBoard"
 	root.set_meta("height", 1.0)
 	var m := _mats()
-	var peg_mat := _glow(Color("6cc49e"), Color("9ff5d0"), 0.0)
-	root.set_meta("peg_mat", peg_mat)
+	var jade := ModelKit.mat(Color("6cc49e"))
 	var bronze := ModelKit.metal(Color("b07a3a"))
 	var slope := drop / length
 	var tilt := atan(slope)
-	var row := 0
-	var z := -1.0
-	while z > -length + 0.5:
-		var y := -(-z) * slope
-		var x := -half + 0.7 + (spacing * 0.5 if row % 2 else 0.0)
-		while x <= half - 0.7 + 0.001:
-			var post := ModelKit.cyl(peg_r, peg_r * 1.15, 0.55)
-			post.radial_segments = 8
-			ModelKit.part(root, post, bronze, Vector3(x, y + 0.27, z))
-			_blob(root, peg_mat, Vector3(x, y + 0.58, z), Vector3.ONE * peg_r * 2.3, 8)
-			var foot := ModelKit.cyl(peg_r * 1.7, peg_r * 1.9, 0.06)
-			foot.radial_segments = 8
-			ModelKit.part(root, foot, m["gold"], Vector3(x, y + 0.03, z))
-			x += spacing
-		row += 1
-		z -= spacing
+	for peg in pegs:
+		var x := peg.x
+		var z := -peg.y
+		var y := z * slope
+		var post := ModelKit.cyl(peg_r, peg_r * 1.15, 0.55)
+		post.radial_segments = 8
+		ModelKit.part(root, post, bronze, Vector3(x, y + 0.27, z))
+		_blob(root, jade, Vector3(x, y + 0.58, z), Vector3.ONE * peg_r * 2.3, 8)
+		var foot := ModelKit.cyl(peg_r * 1.7, peg_r * 1.9, 0.06)
+		foot.radial_segments = 8
+		ModelKit.part(root, foot, m["gold"], Vector3(x, y + 0.03, z))
 	# Lacquered strips down both sides, on the slope.
 	for side: float in [-1.0, 1.0]:
 		ModelKit.part(root, ModelKit.box(Vector3(0.2, 0.04, sqrt(length * length + drop * drop))), m["lacquer"],
@@ -2366,8 +2437,9 @@ static func pachinko_board(length := 15.0, half := 4.5, drop := 2.6, spacing := 
 	for x in slots:
 		ModelKit.part(root, ModelKit.box(Vector3(0.24, 0.6, slot_len)), m["lacquer"], Vector3(x, -drop + 0.3, foot - slot_len * 0.5))
 		ModelKit.part(root, ModelKit.box(Vector3(0.3, 0.08, slot_len + 0.04)), m["gold"], Vector3(x, -drop + 0.62, foot - slot_len * 0.5))
-		var cap := ModelKit.part(root, ModelKit.cyl(0.15, 0.15, 0.6), m["gold"], Vector3(x, -drop + 0.3, foot))
-		cap.mesh.radial_segments = 10
+		var cap := ModelKit.cyl(0.15, 0.15, 0.6)
+		cap.radial_segments = 10
+		ModelKit.part(root, cap, m["gold"], Vector3(x, -drop + 0.3, foot))
 	# Signs at the slots' mouths.
 	var edges: Array[float] = [-half]
 	edges.append_array(slots)
@@ -2417,72 +2489,84 @@ static func _slot_sign(root: Node3D, kind: String, at: Vector3, m: Dictionary) -
 
 ## The crumbling dragon's back: a bridge of basalt scale tiles, length m along
 ## -Z from the origin (its start, on the spine), width m across, tile m each.
-## Each tile is "tile_<i>" (its centre, top at y 0) holding:
-##   "slab"   the whole tile: dark basalt with a raised scale plate, ember seams
-##            and low spines along its edges (hide it when the tile is gone);
-##   "cracks" glowing cracks across it (hidden; show while crumbling, and
-##            shake the tile), its material in the tile's meta "crack_mat";
-##   "lava"   a glow far below and falling rubble (hidden; show while gone).
-## Root meta "crack_mats" lists every tile's crack material in order.
+## Each tile is "tile_<i>" (its centre, top at y 0): one baked mesh, "slab",
+## dark basalt with a raised scale plate, an ember-red joint and low spines
+## along its edges, all in one vertex-coloured surface (one draw call a tile).
+## Shake, sink or hide "tile_<i>" itself. The cracks, the lava glow below a
+## fallen tile and the falling chips belong to the effect, not the prop.
 static func dragon_back(length := 20.0, width := 3.0, tile := 2.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "DragonBack"
 	root.set_meta("height", 0.8)
-	var m := _mats()
 	var basalt := ModelKit.mat(Color("2f2a2a"))
 	var basalt_light := ModelKit.mat(Color("4a4140"))
-	var seam := _glow(Color("6a2a18"), Color("ff6a1f"), 0.5)
-	var lava := _glow(Color("ff7a24"), Color("ff5a10"), 2.5)
+	var seam := ModelKit.mat(Color("8a3218"))
+	var baked := ModelKit.mat(Color.WHITE)
+	baked.vertex_color_use_as_albedo = true
+	baked.vertex_color_is_srgb = true
 	var count := maxi(1, int(round(length / tile)))
 	var step := length / count
-	var mats: Array[Material] = []
-	root.set_meta("crack_mats", mats)
+	var slab_mesh: ArrayMesh = null
 	for i in count:
 		var t := ModelKit.pivot(root, Vector3(0, 0, -step * (i + 0.5)))
 		t.name = "tile_%d" % i
-		var crack := _glow(Color("e8621f"), Color("ff6a1a"), 2.5)
-		t.set_meta("crack_mat", crack)
-		mats.append(crack)
-		var slab := ModelKit.pivot(t, Vector3.ZERO)
+		if slab_mesh == null:
+			var parts := Node3D.new()
+			ModelKit.part(parts, ModelKit.box(Vector3(width, 0.55, step - 0.08)), basalt, Vector3(0, -0.275, 0))
+			ModelKit.part(parts, ModelKit.box(Vector3(width - 0.4, 0.4, step - 0.5)), basalt, Vector3(0, -0.6, 0))
+			# A raised scale plate, its rounded edge toward -Z, ember in the joint.
+			_blob(parts, basalt_light, Vector3(0, 0.0, -0.05), Vector3(width * 0.8, 0.1, step * 0.9), 14)
+			ModelKit.part(parts, ModelKit.box(Vector3(width + 0.02, 0.03, 0.06)), seam, Vector3(0, -0.02, step * 0.5 - 0.02))
+			for side: float in [-1.0, 1.0]:
+				var fin := ModelKit.part(parts, ModelKit.cyl(0.0, 0.16, 0.34), basalt_light, Vector3(side * (width * 0.5 - 0.05), 0.12, 0.1))
+				fin.rotation = Vector3(0.5, 0, side * 0.5)
+			slab_mesh = _bake_tinted(parts)
+			parts.free()
+		var slab := MeshInstance3D.new()
 		slab.name = "slab"
-		ModelKit.part(slab, ModelKit.box(Vector3(width, 0.55, step - 0.08)), basalt, Vector3(0, -0.275, 0))
-		ModelKit.part(slab, ModelKit.box(Vector3(width - 0.4, 0.4, step - 0.5)), basalt, Vector3(0, -0.6, 0))
-		# A raised scale plate, its rounded edge toward -Z, ember in the joints.
-		_blob(slab, basalt_light, Vector3(0, 0.0, -0.05), Vector3(width * 0.8, 0.1, step * 0.9), 14)
-		ModelKit.part(slab, ModelKit.box(Vector3(width + 0.02, 0.03, 0.06)), seam, Vector3(0, -0.02, step * 0.5 - 0.02))
-		for side: float in [-1.0, 1.0]:
-			var fin := ModelKit.part(slab, ModelKit.cyl(0.0, 0.16, 0.34), basalt_light, Vector3(side * (width * 0.5 - 0.05), 0.12, 0.1))
-			fin.rotation = Vector3(0.5, 0, side * 0.5)
-		var cracks := ModelKit.pivot(t, Vector3.ZERO)
-		cracks.name = "cracks"
-		cracks.visible = false
-		# Jagged cracks: a main one across and two branches, irregular per tile.
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 11 + i * 7
-		var runs: Array = [[Vector3(-width * 0.45, 0, rng.randf_range(-0.3, 0.3)), Vector3(width * 0.45, 0, rng.randf_range(-0.3, 0.3)), 7]]
-		runs.append([Vector3(rng.randf_range(-0.5, 0.0), 0, 0), Vector3(rng.randf_range(-0.9, -0.3), 0, -step * 0.45), 4])
-		runs.append([Vector3(rng.randf_range(0.2, 0.6), 0, 0), Vector3(rng.randf_range(0.4, 1.1), 0, step * 0.45), 4])
-		for run: Array in runs:
-			var a0: Vector3 = run[0]
-			var a1: Vector3 = run[1]
-			var n: int = run[2]
-			var prev := a0
-			for k in n:
-				var u := float(k + 1) / n
-				var nxt := a0.lerp(a1, u) + (Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.18, 0.18)) if k < n - 1 else Vector3.ZERO)
-				var seg := ModelKit.part(cracks, ModelKit.box(Vector3(0.055, 0.03, prev.distance_to(nxt) + 0.04)), crack,
-					(prev + nxt) * 0.5 + Vector3.UP * 0.075)
-				seg.rotation.y = atan2(nxt.x - prev.x, nxt.z - prev.z)
-				prev = nxt
-		var gone := ModelKit.pivot(t, Vector3.ZERO)
-		gone.name = "lava"
-		gone.visible = false
-		ModelKit.part(gone, ModelKit.cyl(0.5, 0.5, 0.05), lava, Vector3(0, -2.4, 0), Vector3.ZERO, Vector3(width * 0.8, 1, step * 0.8))
-		for k in 3:
-			var chunk := _blob(gone, basalt, Vector3((k - 1) * width * 0.25, -0.9 - k * 0.35, (k % 2 - 0.5) * 0.6),
-				Vector3(0.55, 0.3, 0.45), 6)
-			chunk.rotation = Vector3(k * 0.7, k * 1.1, 0.3)
+		slab.mesh = slab_mesh
+		slab.material_override = baked
+		slab.set_meta("keep", true)
+		t.add_child(slab)
 	return root
+
+
+## Bakes every MeshInstance3D child of parts into one surface, each part's
+## vertices coloured with its material's albedo (for one vertex-coloured
+## material and one draw call).
+static func _bake_tinted(parts: Node3D) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for c in parts.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null:
+			continue
+		var arr := ModelKit.mesh_arrays(mi.mesh)
+		var xf := mi.transform
+		var nb := Transform3D(xf.basis.inverse().transposed(), Vector3.ZERO)
+		var off := verts.size()
+		var v := xf * (arr[0] as PackedVector3Array)
+		var n := nb * (arr[1] as PackedVector3Array)
+		for k in n.size():
+			n[k] = n[k].normalized()
+		var col := (mi.material_override as StandardMaterial3D).albedo_color
+		verts.append_array(v)
+		norms.append_array(n)
+		for k in v.size():
+			cols.append(col)
+		for k: int in arr[2] as PackedInt32Array:
+			idx.append(off + k)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = norms
+	out[Mesh.ARRAY_COLOR] = cols
+	out[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return mesh
 
 
 # --- 22. See-saw bridge ----------------------------------------------------------------
@@ -2493,53 +2577,82 @@ static func seesaw_tilt(length := 22.0, lift := 1.2) -> float:
 	return atan(lift / (length * 0.5))
 
 
-## The see-saw bridge: a Plank deck length m along Z (width m), centred on its
-## pivot at the origin (top at y 0 at rest), on a stone and bronze fulcrum
-## rising out of the void. "deck" turns about X (rotation.x up to +-seesaw_tilt);
-## its needle under the axle sweeps a dial on the fulcrum. End posts beside
-## each end carry height marks at +-lift and level.
-static func seesaw_bridge(length := 22.0, width := 2.8, lift := 1.2) -> Node3D:
+## The see-saw bridge: a Plank deck length m along Z and width m across,
+## centred on its pivot at the origin (top at y 0 at rest), on a stone and
+## bronze fulcrum rising out of the void. "deck" turns about X (rotation.x up
+## to +-seesaw_tilt; positive lifts the -Z end). Made to read from the match
+## camera: a bright lacquer end-board at each end of the deck rides between two
+## tall cream posts banded red at +-lift and gold at level, so the low end
+## sinks visibly past its post's lower band and the high end stands proud; and
+## a flat dial on a stone plinth beside the fulcrum, face up, with "needle"
+## (turn rotation.y = deck.rotation.x * meta "dial_gain") sweeping between red
+## ticks drawn at +-seesaw_tilt * dial_gain (gain 1: the ticks are the true tilt).
+static func seesaw_bridge(length := 22.0, width := 2.8, lift := 1.2, dial_gain := 1.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "SeesawBridge"
 	root.set_meta("height", 2.0)
+	root.set_meta("dial_gain", dial_gain)
 	var m := _mats()
 	var bronze := ModelKit.metal(Color("b07a3a"))
+	var tilt := seesaw_tilt(length, lift)
 	# The fulcrum: a rock pillar out of the void, a stone cap, bronze bearings.
 	_blob(root, m["stone_dark"], Vector3(0, -3.6, 0), Vector3(2.6, 6.0, 2.4), 10)
 	ModelKit.part(root, ModelKit.box(Vector3(width + 0.8, 0.4, 1.4)), m["stone"], Vector3(0, -0.85, 0))
 	for side: float in [-1.0, 1.0]:
 		ModelKit.part(root, ModelKit.box(Vector3(0.3, 0.75, 0.6)), m["stone"], Vector3(side * (width * 0.5 + 0.25), -0.35, 0))
 		ModelKit.part(root, ModelKit.cyl(0.28, 0.28, 0.2), bronze, Vector3(side * (width * 0.5 + 0.42), -0.3, 0), Vector3(0, 0, PI / 2.0))
-	# The dial on the fulcrum's near face (+X side), marked at full tilt and level.
-	var dial := ModelKit.pivot(root, Vector3(width * 0.5 + 0.55, -0.3, 0), Vector3(0, PI / 2.0, 0))
-	ModelKit.part(dial, ModelKit.cyl(0.5, 0.5, 0.04), m["cream"], Vector3.ZERO, Vector3(PI / 2.0, 0, 0))
+	# The dial, face up on a plinth beside the fulcrum (+X side).
+	var dx := width * 0.5 + 1.45
+	_blob(root, m["stone_dark"], Vector3(dx, -2.2, 0), Vector3(1.6, 3.6, 1.6), 8)
+	var plinth := ModelKit.cyl(0.8, 0.9, 0.5)
+	plinth.radial_segments = 12
+	ModelKit.part(root, plinth, m["stone"], Vector3(dx, -0.25, 0))
+	var face := ModelKit.cyl(0.72, 0.72, 0.04)
+	face.radial_segments = 24
+	ModelKit.part(root, face, m["cream"], Vector3(dx, 0.02, 0))
+	var rim := ModelKit.torus(0.7, 0.8)
+	rim.rings = 24
+	rim.ring_segments = 4
+	ModelKit.part(root, rim, m["gold"], Vector3(dx, 0.03, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
+	# Ticks: gold at level, red at full tilt either way (the needle points -Z at rest).
 	for k in 3:
-		var a := (k - 1) * seesaw_tilt(length, lift) * 4.0
-		var tick := ModelKit.part(dial, ModelKit.box(Vector3(0.05, 0.16, 0.03)), m["lacquer"] if k != 1 else m["gold"],
-			Vector3(sin(a), -cos(a), 0) * 0.38 + Vector3(0, 0, -0.03))
-		tick.rotation.z = a
+		var a := (k - 1) * tilt * dial_gain
+		var tick := ModelKit.part(root, ModelKit.box(Vector3(0.07, 0.03, 0.26)), m["gold"] if k == 1 else m["lacquer"],
+			Vector3(dx, 0.05, 0) + Vector3(-sin(a), 0, -cos(a)) * 0.52)
+		tick.rotation.y = a
+	var needle := ModelKit.pivot(root, Vector3(dx, 0.07, 0))
+	needle.name = "needle"
+	var arm := ModelKit.part(needle, ModelKit.box(Vector3(0.09, 0.03, 0.66)), m["ink"], Vector3(0, 0, -0.3))
+	arm.name = "arm"
+	var tip := ModelKit.part(needle, ModelKit.cyl(0.0, 0.12, 0.2), m["ink"], Vector3(0, 0, -0.66), Vector3(-PI / 2.0, 0, 0))
+	tip.mesh.set("radial_segments", 4)
+	ModelKit.part(needle, ModelKit.cyl(0.1, 0.1, 0.06), m["gold"], Vector3(0, 0.01, 0))
+	# The deck.
 	var deck := ModelKit.pivot(root, Vector3(0, -0.3, 0))
 	deck.name = "deck"
-	var boards := plank(length)
+	var boards := plank(length, width)
 	boards.position = Vector3(0, 0.3 - PLANK_LIFT, 0)
 	deck.add_child(boards)
 	ModelKit.part(deck, ModelKit.box(Vector3(0.5, 0.3, length * 0.9)), m["wood_dark"], Vector3(0, 0.0, 0))
 	_rod(deck, bronze, Vector3.ZERO, Vector3.RIGHT, 0.12, width + 0.7)
+	var post_x := width * 0.5 + 0.55
 	for end: float in [-1.0, 1.0]:
-		ModelKit.part(deck, ModelKit.box(Vector3(width + 0.1, 0.18, 0.3)), m["lacquer"], Vector3(0, 0.2, end * (length * 0.5 - 0.15)))
-	var needle := ModelKit.pivot(deck, Vector3(width * 0.5 + 0.6, 0, 0))
-	needle.basis = Basis(Vector3.UP, PI / 2.0)
-	var nd := ModelKit.part(needle, ModelKit.box(Vector3(0.06, 0.4, 0.03)), m["ink"], Vector3(0, -0.2, -0.04))
-	nd.name = "needle"
-	# End posts with height marks.
+		var ez := end * (length * 0.5 - 0.2)
+		# The end-board: red lacquer with a gold cap, out to the posts.
+		ModelKit.part(deck, ModelKit.box(Vector3(post_x * 2.0 - 0.52, 0.3, 0.4)), m["lacquer"], Vector3(0, 0.45, ez))
+		ModelKit.part(deck, ModelKit.box(Vector3(post_x * 2.0 - 0.52, 0.08, 0.48)), m["gold"], Vector3(0, 0.63, ez))
+	# Tall cream posts at each end, banded at +lift, level and -lift.
 	for end: float in [-1.0, 1.0]:
+		var z := end * (length * 0.5 - 0.2)
 		for side: float in [-1.0, 1.0]:
-			var p := Vector3(side * (width * 0.5 + 0.35), 0, end * (length * 0.5 + 0.3))
-			ModelKit.part(root, ModelKit.box(Vector3(0.26, lift * 2.0 + 0.8, 0.26)), m["wood_dark"], p + Vector3.UP * 0.4 - Vector3.UP * 0.4)
+			var p := Vector3(side * post_x, 0, z)
+			var bottom := -lift - 1.2
+			var top := lift + 1.3
+			ModelKit.part(root, ModelKit.box(Vector3(0.42, top - bottom, 0.42)), m["cream"], p + Vector3.UP * ((top + bottom) * 0.5))
 			for k in 3:
-				var y := (k - 1) * lift
-				ModelKit.part(root, ModelKit.box(Vector3(0.3, 0.07, 0.3)), m["gold"] if k == 1 else m["lacquer"], p + Vector3.UP * y)
-			ModelKit.part(root, ModelKit.sphere(0.14), m["lacquer"], p + Vector3.UP * (lift + 0.45))
+				var y := (k - 1) * lift + 0.15  # the end-board's centre at rest
+				ModelKit.part(root, ModelKit.box(Vector3(0.5, 0.32, 0.5)), m["gold"] if k == 1 else m["lacquer"], p + Vector3.UP * y)
+			ModelKit.part(root, ModelKit.box(Vector3(0.54, 0.14, 0.54)), m["lacquer_dark"], p + Vector3.UP * (top + 0.07))
 	return root
 
 

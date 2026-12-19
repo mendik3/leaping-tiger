@@ -513,7 +513,8 @@ func _define_round4() -> void:
 			["spent close-up", Vector3(2.0, 1.4, -2.6), Vector3(0, 0.1, -0.6), 36.0, func(n: Node3D) -> void: _spent(n)],
 		])
 	_add_subject("gong_wall", "9. Gong wall (balustrade on a hairpin's outer rail, a gong every 5 m)", 4.0, func() -> Node3D:
-			return GolfFuProps.gong_wall(_arc(Vector3(0, 0, 4.0), 6.5, 200.0, 340.0), 1.0),
+			var path := _arc(Vector3(0, 0, 4.0), 6.5, 200.0, 340.0)
+			return GolfFuProps.gong_wall(path, GolfFuProps.gong_spots(path, 5.0), 1.0),
 		[], [
 			[Z + "gong 1 rung: lit and shivering", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 1.4,
 				func(n: Node3D) -> void: _ring_gong(n); _extra_ball(n, Vector3(0.2, 0.65, -1.2))],
@@ -547,14 +548,14 @@ func _define_round4() -> void:
 		])
 	_add_subject("surfaces", "13. Lacquer floor (6 m hall) and sticky rice patches", 4.0, func() -> Node3D: return _surfaces(),
 		[], [
-			[ZM + "lacquer sheen moved; ball stopped dead in rice", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 1.8,
-				func(n: Node3D) -> void: _sheen(n); _extra_ball(n, Vector3(5.0, 0.72, 0.6))],
+			[ZM + "still lacquer (sheen is the effect's); ball stopped dead in rice", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 1.8,
+				func(n: Node3D) -> void: _extra_ball(n, Vector3(5.0, 0.72, 0.6))],
 			["rice, bowl and chopsticks", Vector3(7.4, 1.8, 3.6), Vector3(5.4, 0, -0.4), 40.0, Callable()],
 			["lacquer border and inlay", Vector3(-2.0, 1.4, 4.0), Vector3(-3.0, 0, 0.0), 40.0, Callable()],
 		])
 	_add_subject("magnet_jade", "14. Magnet jade (0.7 m Bumper, 4.5 m pull)", 3.0, func() -> Node3D: return GolfFuProps.magnet_jade(),
 		[], [
-			[Z + "ball caught: rings flowing in, pearl bright", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 1.6,
+			[Z + "ball caught: pearl bright (flowing rings are the effect's)", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 1.6,
 				func(n: Node3D) -> void: _magnet_on(n)],
 			["charm close-up", Vector3(1.2, 2.2, 2.6), Vector3(0, 1.1, 0), 36.0, Callable()],
 		])
@@ -567,7 +568,7 @@ func _define_round4() -> void:
 	_add_subject("giant_abacus", "16. Giant abacus (three rods 5 m apart, beads r 1 m, closed at the start)", 5.0,
 		func() -> Node3D: return _abacus_scene(), [], [
 			[ZM + "start: every gap under 0.9 m", MATCH_EYE, Vector3(0, 0, -2.0), ZOOM_FOV * 2.2, Callable()],
-			[Z + "lane shoved open on rod 1: marks lit", MATCH_EYE, Vector3(0, 0, -2.0), ZOOM_FOV * 2.2,
+			[Z + "lane shoved open on rod 1: its gap lit", MATCH_EYE, Vector3(0, 0, -2.0), ZOOM_FOV * 2.2,
 				func(n: Node3D) -> void: _abacus_open(n)],
 			["bead and the tiger", Vector3(-1.0, 1.8, 5.5), Vector3(0, 1.0, 0), 40.0, Callable()],
 		])
@@ -585,8 +586,10 @@ func _define_round4() -> void:
 	_add_subject("turning_courtyard", "19. Turning courtyard (r 11 m, 3 m doors; temple bell at centre)", 9.0,
 		func() -> Node3D: return _court_scene(), [], [
 			[ZM + "gold door at the entry gate (rest)", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 2.7, Callable()],
-			[Z + "gold door turned to the exit (156 deg)", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 2.7,
-				func(n: Node3D) -> void: _node(n, "ring").rotation.y = deg_to_rad(156.0)],
+			[Z + "a crossing on (70 deg): plain door at the exit", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 2.7,
+				func(n: Node3D) -> void: _node(n, "ring").rotation.y = deg_to_rad(-70.0)],
+			[Z + "gold door turned to the exit (rotation.y -204 deg)", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 2.7,
+				func(n: Node3D) -> void: _node(n, "ring").rotation.y = deg_to_rad(-204.0)],
 			["gold door and the ratchet", Vector3(3.5, 3.0, 17.0), Vector3(0, 1.2, 10.0), 40.0, Callable()],
 		])
 	_add_subject("river", "20. Dragon boat (4.8 x 1.6 m), floating lanterns, tide post and shallows markers", 3.6,
@@ -599,21 +602,26 @@ func _define_round4() -> void:
 		])
 	_add_subject("pachinko_board", "21. Pachinko board (15 m, 2.6 m drop, pegs 1.6 m apart, four slots)", 7.0,
 		func() -> Node3D: return _pachinko_scene(), [["slot", Vector3(0, 0, -1.0), Vector2(10.2, 28)]], [
-			[Z + "pegs flash as a ball drops through", MATCH_EYE, Vector3(0, -1.0, 0.5), ZOOM_FOV * 2.4,
+			[Z + "a ball drops through the centred lattice", MATCH_EYE, Vector3(0, -1.0, 0.5), ZOOM_FOV * 2.4,
 				func(n: Node3D) -> void: _pegs(n)],
 			["slot signs: fish, sand, firework, wave", Vector3(0, 5.5, -2.0), Vector3(0, -2.6, -9.5), 44.0, Callable()],
 		])
 	_add_subject("dragon_back", "22. Dragon's back (20 m of 2 m basalt tiles, 3 m wide, over the void)", 5.0,
 		func() -> Node3D: return _back_scene(), [["slot", Vector3(0, 0, 0), Vector2(9, 20.2)]], [
-			[Z + "crumbling, gone and regrowing tiles", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 2.0,
+			[Z + "tile states (cracks and lava are the effect's): shaking, gone, sinking", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 2.0,
 				func(n: Node3D) -> void: _crumble(n)],
-			["crack and gone, close", Vector3(3.0, 2.6, 2.0), Vector3(0, -0.2, -1.0), 40.0, func(n: Node3D) -> void: _crumble(n)],
+			["shaking, gone and sinking, close", Vector3(3.0, 2.6, 2.0), Vector3(0, -0.2, -1.0), 40.0, func(n: Node3D) -> void: _crumble(n)],
 		])
 	_add_subject("seesaw_bridge", "23. See-saw bridge (22 m, ends swing 1.2 m)", 6.0, func() -> Node3D: return GolfFuProps.seesaw_bridge(),
 		[["slot", Vector3(0, 0, 0), Vector2(9, 22.4)]], [
-			[Z + "tipped by a fighter at the far end", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 2.4,
-				func(n: Node3D) -> void: _tip(n)],
-			["fulcrum and dial, tipped", Vector3(4.0, 0.6, 3.5), Vector3(0, -0.4, 0), 40.0, func(n: Node3D) -> void: _tip(n)],
+			["match camera (real fov) - level", MATCH_EYE, Vector3(0, 0, 0.0), 32.5, Callable()],
+			["match camera (real fov) - DANGER: near end down, bear on it", MATCH_EYE, Vector3(0, 0, 5.0), 32.5,
+				func(n: Node3D) -> void: _tip(n, 1.0)],
+			["match camera (real fov) - DANGER: far end down, bear on it", MATCH_EYE, Vector3(0, 0, 0.0), 32.5,
+				func(n: Node3D) -> void: _tip(n, -1.0)],
+			["far end down: board past the low band", Vector3(5.0, 1.0, -4.0), Vector3(0, -0.5, -10.5), 40.0,
+				func(n: Node3D) -> void: _tip(n, -1.0)],
+			["dial, far end down (gain 1)", Vector3(2.5, 3.0, 1.6), Vector3(2.85, 0, 0), 36.0, func(n: Node3D) -> void: _tip(n, -1.0)],
 		])
 	_add_subject("wind_dragon", "24. Jade wind dragon (blows to -Z across the windy Plank)", 3.0, func() -> Node3D: return _wind_scene(),
 		[["slot", Vector3(-2.75, 0, 0), Vector2(10.5, 18)]], [
@@ -758,14 +766,7 @@ func _surfaces() -> Node3D:
 	return holder
 
 
-func _sheen(n: Node3D) -> void:
-	var lac := _prop(n).find_child("LacquerFloor", true, false)
-	(lac.get_meta("shine_mat") as StandardMaterial3D).uv1_offset.y = 0.4
-
-
 func _magnet_on(n: Node3D) -> void:
-	_node(n, "rings").scale = Vector3(0.62, 1, 0.62)
-	_lit(n, "ring_mat", 2.0)
 	_lit(n, "pearl_mat", 4.0)
 	_extra_ball(n, Vector3(2.0, 0.65, 1.6))
 
@@ -783,10 +784,10 @@ func _abacus_scene() -> Node3D:
 
 func _abacus_open(n: Node3D) -> void:
 	var prop := _prop(n)
-	(prop.get_node("bead_1") as Node3D).position.x = 1.0
-	(prop.get_node("bead_0") as Node3D).position.x = -3.4
-	(prop.get_meta("mark_mat") as StandardMaterial3D).emission_energy_multiplier = 2.0
-	_extra_ball(n, Vector3(-1.2, 0.65, 2.0))
+	(prop.get_node("bead_1") as Node3D).position.x = 0.75
+	(prop.get_node("bead_0") as Node3D).position.x = -3.25
+	GolfFuProps.abacus_light_gaps(prop)
+	_extra_ball(n, Vector3(-1.25, 0.65, 2.0))
 
 
 func _boom_bell(n: Node3D) -> void:
@@ -871,7 +872,7 @@ func _aboard(n: Node3D) -> void:
 
 func _pachinko_scene() -> Node3D:
 	var holder := Node3D.new()
-	var board := GolfFuProps.pachinko_board()
+	var board := GolfFuProps.pachinko_board(GolfFuProps.pachinko_pegs())
 	board.position = Vector3(0, 0, 11.0)
 	holder.add_child(board)
 	var slope := ModelKit.mat(Color("6f9a5c"))
@@ -886,7 +887,6 @@ func _pachinko_scene() -> Node3D:
 
 
 func _pegs(n: Node3D) -> void:
-	_lit(n, "peg_mat", 2.5)
 	_extra_ball(n, Vector3(0.9, -1.2 + 0.65, 3.6))
 
 
@@ -901,23 +901,22 @@ func _back_scene() -> Node3D:
 
 
 func _crumble(n: Node3D) -> void:
-	var t3 := _node(n, "tile_4")
-	(t3.get_node("cracks") as Node3D).visible = true
-	t3.rotation = Vector3(0.03, 0, -0.04)
+	_node(n, "tile_4").rotation = Vector3(0.03, 0, -0.04)
 	for name: String in ["tile_5", "tile_6"]:
-		var t := _node(n, name)
-		(t.get_node("slab") as Node3D).visible = false
-		(t.get_node("lava") as Node3D).visible = true
+		_node(n, name).visible = false
 	var t7 := _node(n, "tile_7")
 	t7.position.y -= 0.35
-	(t7.get_node("cracks") as Node3D).visible = true
+	t7.rotation = Vector3(-0.06, 0, 0.05)
 
 
-func _tip(n: Node3D) -> void:
+func _tip(n: Node3D, way := -1.0) -> void:
+	# way -1: the far (-Z) end down (rotation.x falls); +1: the near end down.
 	var deck := _node(n, "deck")
-	deck.rotation.x = GolfFuProps.seesaw_tilt()
+	deck.rotation.x = way * GolfFuProps.seesaw_tilt()
+	var gain: float = _prop(n).get_meta("dial_gain")
+	_node(n, "needle").rotation.y = deck.rotation.x * gain
 	var holder := Node3D.new()
-	var end := deck.global_transform * Vector3(0, 0.3, -9.0)
+	var end := deck.global_transform * Vector3(0, 0.3, way * 9.0)
 	_fighter(holder, "bear", end - _prop(n).global_position, PI)
 	_extra(n, holder)
 
