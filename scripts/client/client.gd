@@ -410,6 +410,7 @@ func _ready() -> void:
 		_main_menu.set_address(_flow.address)
 	var player_name := String(opts["name"]) if opts.has("name") else settings.player_name()
 	_main_menu.set_player_name(player_name if player_name != "" else "Player%d" % _rng.randi_range(10, 99))
+	_main_menu.set_bot_level(settings.bot_level())
 	if is_bot:
 		_show("menu")
 		# --connect-delay S: stay on the menu a while first (debugging: to see or screenshot it).
@@ -446,11 +447,12 @@ func _ready() -> void:
 		_tour_index = 0
 		opts["animal"] = ANIMAL_NAMES[0]
 		_training(_main_menu.player_name(), "still")
-	# --quick-match N: straight into a quick match against N bots (debugging).
+	# --quick-match N: straight into a quick match against N bots (debugging);
+	# --bot-level L: at level L (Rules.BOT_LEVEL_NAMES; else the remembered one).
 	if opts.has("quick-match"):
 		_title.skip()
 		_show("menu")
-		_quick_match(_main_menu.player_name(), int(opts["quick-match"]))
+		_quick_match(_main_menu.player_name(), int(opts["quick-match"]), _opt_bot_level(), false)
 	# --training MODE: straight into Training against a dummy doing MODE, started at once (debugging).
 	if opts.has("training"):
 		_title.skip()
@@ -496,11 +498,23 @@ func _join_match(player_name: String, address: String, code: String) -> void:
 		_main_menu.set_status(err)
 
 
-func _quick_match(player_name: String, bots: int) -> void:
+## A quick match against `bots` bots at `level`; one picked on the menu
+## becomes the default next time (remember), one from the command line does not.
+func _quick_match(player_name: String, bots: int, level: String, remember := true) -> void:
 	_menu_page = "play"
 	var o := _match_opts(player_name)
 	o["bots"] = bots
+	o["level"] = level
+	if remember and not is_bot and Rules.BOT_LEVEL_NAMES.has(level):
+		GameSettings.current().set_value("gameplay/bot_level", level)
 	_flow.quick_match(o)
+
+
+## --bot-level L: the level for the bots of --quick-match and --add-bots; without
+## it (or with an unknown one), the menu's.
+func _opt_bot_level() -> String:
+	var level := String(opts.get("bot-level", ""))
+	return level if Rules.BOT_LEVEL_NAMES.has(level) else _main_menu.bot_level()
 
 
 ## Training (ADR 0012): a Room in this game with a dummy doing `dummy`.
@@ -630,7 +644,10 @@ func _refresh_lobby() -> void:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
 		lines.append("•  %s — %s%s" % [p["name"], Rules.title_of(String(p["animal"])), you])
 	_lobby_players.text = "\n".join(lines)
-	_roster.set_players(room["players"], my_id, _teams_on(), _chip_colors())
+	# The level pill only where bots play by it: not Training, Boss Rush, Golf-Fu or Gongball.
+	var levels_count := not training and not String(room.get("mode", "")) in [Rules.MODE_BOSS_RUSH, Rules.MODE_GOLF_FU,
+		Rules.MODE_GONG_GOLF]
+	_roster.set_players(room["players"], my_id, _teams_on(), _chip_colors(), _may_set_bot_levels(), levels_count)
 	_refresh_room_buttons()
 	_arena_select.set_choice(String(room.get("arena", Rules.RANDOM_ARENA)))
 	_twists_check.set_pressed_no_signal(bool(room.get("twists", Rules.TWISTS_DEFAULT_ON)))
@@ -656,6 +673,13 @@ func _refresh_lobby() -> void:
 	_start_button.text = ("Train  ▶" if training else "Start match  ▶") if ready else (
 		"Both teams need a fighter" if count >= Rules.MIN_PLAYERS else "Waiting for players…")
 	_set_start_pulse(ready)
+
+
+## Whether this player may change the bots' levels (Room.set_bot_level): the
+## player whose game hosts the Room, or anyone in a dedicated server's Room.
+func _may_set_bot_levels() -> bool:
+	var host := int(room.get("host", 0))
+	return host == 0 or host == my_id
 
 
 func _chip_colors() -> Dictionary:
@@ -5818,6 +5842,9 @@ func _build_room_extras(parent: Control) -> void:
 	_roster.team_clicked.connect(func(id: int, team: int) -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_team(id, team))
+	_roster.level_clicked.connect(func(id: int, level: String) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_bot_level(id, level))
 	parent.add_child(_roster)
 	# Add bot / Remove bot sit on the "In the room" caption's line, to save height.
 	var caption := parent.get_child(_lobby_players.get_index() - 1) as Control
@@ -5968,7 +5995,7 @@ func _refresh_room_buttons() -> void:
 
 
 ## Dev and playtest flags, sent once on entering a Room: --add-bots N adds N
-## server bots, --teams turns Teams mode on.
+## server bots (at --bot-level L), --teams turns Teams mode on.
 func _apply_room_opts() -> void:
 	# --mode M: the Room's match mode (Rules.MATCH_MODES), first so a bot's start sees it.
 	if opts.has("mode"):
@@ -5986,7 +6013,7 @@ func _apply_room_opts() -> void:
 	if opts.has("hole"):
 		Net.set_hole(String(opts["hole"]))
 	for i in int(opts.get("add-bots", 0)):
-		Net.add_bot()
+		Net.add_bot(_opt_bot_level())
 	if opts.has("teams"):
 		Net.set_teams(true)
 
