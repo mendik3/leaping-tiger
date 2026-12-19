@@ -1,392 +1,531 @@
 # Golf-Fu course redesign
 
-Designed 2026-12-19 from the user's decisions, passed on by the coordinator: every hole winds, lengths run from 130 to 300 m, obstacles hit fighters as well as balls, holes can be picked in the Room, and the obstacle list is theirs. Their playtest of Serpent Switchback with four fighters added more: ~9 m was too cramped. They want wide and narrow stretches mixed, and above all wide starts where the opening scrum is a deliberate fight that a player can choose to avoid. Later still: start areas no wider than the tee line needs (16 m), fighters on the tee just out of each other's full-charge Swing, and a 4 s Golf-Fu respawn (the user's own changes, not yet in `main` when this was written). The game designer never spoke with the user directly, so every call left to the user is in **Open questions** with a recommendation.
+This was designed on 2026-12-19 from decisions the user passed on through the coordinator, and revised the same day after the user read the first draft. The designer never spoke with the user directly.
 
-Sketches (to scale, with the leg gap and lengths checked by the script that draws them): `docs/golf-fu-sketches/overview.png` shows all holes at one scale, and `hole-N-*.png` has one sheet per hole. Run `python3 tools/golf_fu_sketch.py` to redraw them and re-run the checks. The script holds every waypoint, width, height and obstacle position below, so a builder can copy them.
+**What the user decided:**
+- Every hole winds, and each is 130-300 m long.
+- Obstacles hit fighters as well as balls.
+- The Room's hole picker offers one hole or the full course.
+- Golf-Fu is a pure race: strokes are only shown, and no hole has a time limit (a hole ends when a ball drops).
+- A fighter rung out comes back where it fell.
+- When the tee is too narrow for one line, three or four golfers start in two rows, the second a strike's reach further along the path.
+
+**What the user asked for after playing:**
+- Wide openings for the opening scrum, with a way to avoid it.
+- A mix of wide and narrow stretches.
+- Every shortcut a real gamble.
+- Smooth, deliberate width tapers.
+- Minigolf genre ideas, borrowed freely and given Leaping Tiger flavour.
+
+**Sketches:**
+- `docs/golf-fu-sketches/overview.png` shows all six holes at one scale.
+- `hole-N-*.png` is one sheet per hole.
+- `python3 tools/golf_fu_sketch.py` redraws them and checks every hole: length, leg gap, bends, tapers only on straights, furniture on the fairway, and each drum's flight.
+- The script holds every waypoint, width station, height and obstacle position below, for a builder to copy.
 
 ## The course at a glance
 
-Six holes replace all eight of today's. Three names are kept: Bamboo Bend, Dragon Spine and Waterfall Run. Lantern Banks and Cloud Stair keep their names with new layouts. Serpent Switchback, Pagoda Spiral and Ember Links go. The Switchback's hairpin climb lives on in Thunder Drums and Cloud Stair, the pagoda stands at the top of Cloud Stair, and the embers light Dragon Spine.
+| # | Hole | Path | Built round | Twist | Difficulty |
+|---|------|-----:|-------------|-------|:---:|
+| 1 | Bamboo Bend | 151 m | wooden dummies | a wooden dummy guards the cup | 1 |
+| 2 | Lantern Banks | 190 m | stream fast lane, koi ponds, lacquered causeway | ride the stream, but get out before the pond | 2 |
+| 3 | Thunder Drums | 144 m | taiko drums, banked hairpins, a two-tier green | drum hops across the gaps or whip round the banks | 3 |
+| 4 | Dragon Spine | 244 m | dragon mouth, war drum, spine ridge | the mouth (fussy) against the war drum (sure) | 3 |
+| 5 | Waterfall Run | 275 m | water wheels, streams, firecracker strips | a wet lane through the wheel against a boosted dry lane | 4 |
+| 6 | Cloud Stair | 297 m | Planks against banked hairpins, a two-tier summit green | walk the Plank, or take the balustraded road | 5 |
 
-| # | Hole | Path | Time limit | Built round | Twist | Difficulty |
-|---|------|-----:|-----------:|-------------|-------|:---:|
-| 1 | Bamboo Bend | 151 m | 150 s | Mook jongs (wooden dummies) | a mook jong guards the cup | 1 |
-| 2 | Lantern Banks | 190 m | 175 s | Stream channel, koi ponds | the stream is a fast lane that ends in a pond | 2 |
-| 3 | Thunder Drums | 144 m | 140 s | Taiko drums | drum hops skip whole hairpins (short hole) | 3 |
-| 4 | Dragon Spine | 244 m | 205 s | Dragon-mouth tunnel, narrow ridge | the mouth skips 115 m, but your fighter still runs it | 3 |
-| 5 | Waterfall Run | 275 m | 225 s | Bamboo water wheels, streams | ride the stream through the wheel or take the dry lane | 4 |
-| 6 | Cloud Stair | 297 m | 240 s | Fork: Planks or the long road; Risers | two Planks across the void cut ~50-60 m each | 5 |
+- **Length and order:** short, medium, short, long, long, longest: 1,301 m in all. Hole 3 is short, so its drums carry the twist.
+- **Difficulty:** the first three holes each teach one idea (a striker, water, flight). The last three combine them, and the course ends on its riskiest choice.
+- **Course time:** at about 0.3 s per metre of path (walking at 5.5 m/s plus about 3 s per stroke), a scrappy four-player course should run about 10-13 minutes.
+- **Every hole stands alone** for the hole picker. Each has its own mood, its own obstacles and its own opening.
 
-- **Length mix:** short, medium, short, long, long, longest: 1,301 m in all. Hole 3 is the breather and is short; its drums make up for that.
-- **Difficulty curve:** obstacles first teach one idea at a time (a striker, then water, then flight). The second half combines them, and the course ends on the riskiest choice.
-- **Course time:** the limits add up to 18 min 55 s. A typical course should run 11-14 min, because a hole ends when the first ball drops. That is long for a party game, so the hole picker matters; see Open question 1.
-- **Every hole stands alone** for the Room's hole picker. Each has its own mood, its own main obstacles and its own opening, and nothing carries over between holes.
-- **Time limits** are rough: about 60 s plus 0.6 s per metre of path. Walking a 300 m path at medium speed takes about 55 s, and a full Swing rolls a ball about 40 m on the flat, so a 300 m hole takes roughly 10-12 strokes.
+## Course-wide rules
 
-## Course-wide rules (new)
-
-### Wide starts and the opening scrum
-- **The tee box is exactly as wide as the tee line needs, no wider.** Neighbours on the tee line now stand just out of each other's full-charge Swing: `GolfFu.strike_reach` plus a radius plus `GOLF_FU_TEE_MARGIN` (0.25 m), about 3.4-4.5 m apart depending on the animals (the user's change). Four fighters span roughly 11-13.5 m. With `GOLF_FU_TEE_RAIL` (1.3 m) each side, that comes to 16 m for the widest line (half-width 8.0). Every sketch's tee box is 16 m wide for its first ~8 m.
-  - A builder should compute the tee width from the widest four-fighter line, rather than type 16. A test should check that every hole's tee holds it.
-- **After the tee, the opening stretch is 12 m wide** (half-width 6) for about 20-30 m, then narrows to 9 m. Later stretches range from 6 m (chokepoints and risky lines) to 13 m (corners with water) and 10-11 m on greens.
-- **The opening scrum is deliberate.** Everyone starts just out of Swing reach of their neighbours, so the first step decides whether you swing at your ball or at a rival. The 12 m stretch past the tee is roomy enough that strikes there mostly drain Balance and delay rivals rather than ring them out. The first player out of the scrum leads the race.
-- **Every hole has a way out of the scrum**, each with its own price:
+### Starts, the opening scrum, widths
+- **Tees and opening stretches are 13 m wide** (half-width 6.5) for the first 18-30 m:
+  - Three golfers fit side by side, at the user's tee spacing (strike reach plus radius plus `GOLF_FU_TEE_MARGIN`, about 3.4-4.5 m) with `GOLF_FU_TEE_RAIL` each side.
+  - Four start in two rows of two, as the game already does.
+  - The sheets draw the two rows.
+- **Then a smooth taper of 10-12 m**, always on a straight, never on a bend, down to the hole's normal 9 m.
+- **Later stretches** go from 6-7 m (necks, the causeway, the spine: chokepoints and risk lines) to 13 m (the pond corner) and 10-11 m on greens.
+- **The opening scrum is deliberate.** Everyone starts just out of each other's Swing reach, so the first step decides whether you swing at your ball or at a rival. The roomy opening means strikes there mostly drain Balance and cost rivals time rather than ring them out.
+- **Every hole has a way out of the scrum, at a price:**
 
 | Hole | Way out | Price |
 |------|---------|-------|
-| Bamboo Bend | a quiet lane behind a row of bamboo clumps | it ends in sand |
-| Lantern Banks | tee into the stream and ride away | it pours into a koi pond |
-| Thunder Drums | hop straight off the tee lawn on a drum | a miss loses the ball |
-| Dragon Spine | a quiet lane outside a row of basalt spires | narrower, and a Slider waits |
-| Waterfall Run | tee into the stream down the middle | it ends in a plunge pool |
-| Cloud Stair | the first Plank, straight from the tee lawn | no rails |
+| Bamboo Bend | a 2.5-3 m quiet lane behind a row of bamboo clumps | it ends in sand |
+| Lantern Banks | the stream fast lane | it ends in a koi pond |
+| Thunder Drums | drum A, 9 m from the tee | it is beside the scrum, and a weak hit Splashes |
+| Dragon Spine | a 2.6-3 m quiet lane outside a row of basalt spires | a Slider waits at its end |
+| Waterfall Run | the stream down the middle | it ends in a plunge pool |
+| Cloud Stair | none at the tee | the first Plank comes soon after |
 
-### Splash: the lost-ball rule (new)
-A ball that drops into a koi pond or a plunge pool, falls off a Plank, or flies off the course and lands in the void, comes back to the spot it was last struck from. It comes back still, after a short splash or puff of about 0.6 s, with +1 stroke.
+### Splash (a lost ball)
+- **When:** a ball drops into a koi pond or plunge pool, falls off a Plank, or flies off the course into the void.
+- **Where it comes back:** after a short splash or puff (about 0.6 s), the ball comes back still to the spot it was last struck from. A ball that falls off a Plank comes back to the Plank's start.
+- **Strokes:** the stroke count goes up by one for show. The real cost is the time and the ground lost.
 
-The ball's owner keeps playing, so the real cost is the time and ground lost. Strokes decide nothing in a race today (Open question 2).
-
-### Ring-out return closes a shortcut (rule change)
-- **Today's problem:** a fighter rung out comes back beside its own ball after `GOLF_FU_RESPAWN_TIME` (now 4 s, up from 3). On long holes that is a shortcut: after a long shot, step off the rail and reappear by your ball in about 5.6 s (fall plus 4 s) instead of walking 40 m or more. Tunnels and drums would make it worse.
-- **Proposal:** a fighter still comes back beside its own ball, but no sooner than it could have walked there. The delay is the larger of `GOLF_FU_RESPAWN_TIME` and the path distance from where it went off to its ball divided by `GOLF_FU_RETURN_WALK` (5.5 m/s, a medium walk). Path distance is measured along the path, using the Plank-aware progress described under Engine changes.
-- Being knocked off still costs at least 4 s. Jumping off is never faster than walking.
+### Ring-out return (the user's rule)
+- **Where:** a fighter rung out in Golf-Fu comes back on the nearest safe floor to where it went off, after `GOLF_FU_RESPAWN_TIME` (4 s). It is not brought back by its ball.
+- **"Safe" means:**
+  - Inside the rails by the fighter's radius plus 0.75 m.
+  - Clear of solids, water, streams and dummy sweeps.
+  - On the path band, never on a Plank: a fighter knocked off a Plank comes back at the Plank's start.
+- **Splashes:** a fighter who splashes into a koi pond is rung out the same way and comes back on the bank.
+- Stepping off the rail is never a shortcut now. A fighter knocked across the void that lands on another leg simply plays on from there, as today.
 
 ### Obstacles that hit fighters
-- The mook jong's arms and the water wheel's paddles are **Hazard strikes**. Each one drains Balance and knocks back by a fixed amount, without the Golf-Fu fighter multiplier, and a hit on a fighter at zero Balance is a Smash. That makes "drain a rival, then shove them into the arms" a real play.
-- A Dodge passes through either one.
-- Their arm tips and paddles stay at least 1 m inside the rails, and they knock along their sweep or the flow, not across the fairway, so on their own they rarely ring out a fighter with Balance left. Sliders keep today's rule: 2 m clear of the rails, which on a 9 m stretch leaves them only about 1.5 m of travel each way.
-- Streams push fighters, ponds splash them out (a Ring-out), drums bounce them, and the dragon's head and tail are solid.
+- **Hazard strikes:** the wooden dummy's arms and the water wheel's paddles drain Balance and knock back by a fixed amount, without the Golf-Fu fighter multiplier. On a fighter at zero Balance they Smash, so "drain a rival, then shove them into the arms" is a real play.
+- **Answers:** a Dodge passes through both. A Parry reverses a wooden dummy.
+- **Placement:** arm tips and paddles stay at least 1 m inside the rails, and they knock along their sweep or the flow, so on their own they rarely ring out a fighter who still has Balance.
+- **Sliders** keep today's rule: 2 m clear of the rails.
+- **The rest:**
+  - Streams push fighters.
+  - Ponds splash them out.
+  - Drums bounce them.
+  - Firecracker strips shove them (a Shockwave).
+  - The dragon's head and tail are solid.
+  - Balustrades stop them.
+
+## Every shortcut is a gamble
+
+Fighters walk the path either way, apart from Planks, which fighters can walk too. Those walks happen while the ball waits, so a ball-only shortcut saves about the strokes it skips, roughly 3-4 s each. Each shortcut below is tuned so that it wins about half the time for a decent player. The long way always has a reward of its own. All times are starting estimates for a playtest bench to confirm.
+
+### Thunder Drums: drums A and B against the banked hairpins
+- **The shortcut:** roll the ball onto the drum's 2.4 m skin. Drum A is 9 m from the tee, beside the scrum. Drum B is on the middle terrace's far end.
+  - Each drum throws a ball along its fixed throw line onto the next terrace, saving one stroke (~3-4 s).
+  - The script's check: drum A lands a ball reaching it at 10-17.5 m/s, which takes at least about a three-quarter charge. Drum B lands one at 9-16.5 m/s.
+- **The risk:** a ball that misses the skin rolls on to the rail and costs the stroke (~3 s). A weak hit lands short in the gap and Splashes (~3.5 s plus the stroke). On drum A, rivals in the scrum bump the player lining up.
+- **The long way's reward:** each hairpin is a **banked turn**, its outer half rising like a half-pipe wall, with a stone balustrade on its outer rail.
+  - A hard shot into the bank whips the ball round the hairpin in one stroke, so a good long-way player loses at most one stroke to a good drum player.
+  - Nobody can be rung out on a balustraded bank.
+- **Rough balance:** at about 55-60% success, the drum gains about 0.5-1 s on average. That is a coin flip, swung by nerve and by who is standing near the drum.
+
+### Dragon Spine: the dragon mouth against the war drum
+- **The shortcut:** the mouth sits up a short **lip ramp** on the second leg's inside.
+  - It swallows a ball only while its jaws are open (2.6 s of every 4 s), and only at 4-7 m/s. Faster balls bounce off the teeth; slower ones stall on the lip and roll back.
+  - The tail drops the ball 50 m on, in the middle of the spine. That saves about one stroke (~3-4 s).
+  - The fighter cannot follow the ball. It runs the corner and the spine, through the brawl there.
+- **The risk:** a miss rolls about 8 m back down the lip. That is ~1.5 s of walking plus the wasted stroke, about 4-5 s in all.
+- **The long way's reward:** a **war drum** in the corner, in easy reach of a normal shot, throws the ball about 18 m along the spine. The long way costs only about one stroke more and is nearly sure.
+- **Rough balance:** at about 50-60% success, an even bet.
+
+### Cloud Stair: Planks against the banked hairpins
+- **The shortcut:** two Planks cut across the void beside the east hairpins. They are 2.6 m wide, have no rails, and climb about 0.5-0.7 m.
+  - Each saves about 29 m of walking (~5 s) for the fighter.
+  - The ball needs one straight shot along the Plank, about as many strokes as the bank shot round the hairpin.
+- **The risk:**
+  - A ball off the Plank Splashes back to the Plank's start (~4 s).
+  - A fighter knocked off it is rung out and comes back at the Plank's start after 4 s, about 6-7 s lost in all.
+  - With a rival on the Plank, the odds drop sharply.
+- **The long way's reward:** banked, balustraded hairpins. A hard bank shot whips round, and nobody can knock you off there.
+- **Rough balance:** alone on the Plank, it is worth about +2-3 s. With a rival on it, about -1 to -3 s. The scramble decides.
+
+### The fast lanes (streams) and the boosted dry lane
+- **Lantern Banks:** the stream carries a ball about 70 m with no strokes (worth about two strokes, ~6-8 s).
+  - A ball still in it at the corner pours into the pond and Splashes all the way back to where it entered the stream: ~15 s or more.
+  - The ball rides at 4.5 m/s, slower than a walk, so its player must walk alongside and strike it out in time.
+  - The dry side has normal shots, a Riser and the lantern rocks.
+- **Waterfall Run:** the wet lane rides the stream through the water wheel's gate.
+  - A ball in the gate as a paddle comes down is batted on, about +15 m free.
+  - A ball meeting a down paddle bounces back upstream, about -5 to -10 m.
+  - The dry lane's **firecracker strip** boosts every ball across it, so the dry lane is a little slower on average but never goes backwards.
 
 ## The holes
 
-Positions are path coordinates, which is how the sketch script places everything: **s** m along the path from the tee end, and **across** m from the centreline (+ is the golfer's right as they play). The sheets show the camera's view: the camera looks from the bottom of the page.
+Positions are path coordinates:
+- **s** is metres along the path from the tee end.
+- **across** is metres from the centreline, + being the golfer's right.
 
-### 1. Bamboo Bend: 151 m, 150 s
-- **Mood:** misty jade dawn in a bamboo grove. Low sun, gold shafts through the stalks, birds lifting from the canopy, soft greens and creams.
-- **Shape:** a lazy S, almost flat, with a soft 0.6 m hump in the middle. A 16 m tee box, a 12 m opening lawn, narrowing to 9 m by s 46, a 6 m **bamboo gate** neck at s 108, and an 11 m green.
+The camera looks from the bottom of each sheet.
+
+### 1. Bamboo Bend: 151 m
+- **Mood:** misty jade dawn in a bamboo grove. Gold shafts of light through the stalks, birds lifting, soft greens and creams.
+- **Shape:** a lazy S, almost flat, with a soft 0.6 m hump.
+  - 13 m tee and opening lawn, tapering to 9 m by s 36.
+  - Tapering to a 6 m **bamboo gate** at s 98-117.
+  - Widening to an 11 m green at s 146.
 - **Obstacles:**
-  - Mook jong A in the middle of the fairway on the diagonal (s 60, arm sweep 2.4 m): go round it either side.
-  - Mook jong B beside the cup (s 146, across -1.8, sweep 2.3 m): its arms sweep over the cup, and the arm tips stay 1 m inside the rail.
-  - A row of three bamboo clumps (Bumpers) at s 12-28, across -2.5, splits the opening lawn. The quiet lane behind it narrows from 4.3 m to 2.5 m, room for one fighter and a ball.
-  - Two more clumps, and sand at s 33-41 (the end of the quiet lane) and at s 117-124.
-- **Twist:** the guarded cup, classic minigolf windmill timing. Putt between the arms.
+  - Wooden dummy A in the middle of the diagonal (s 60, sweep 2.4 m).
+  - Wooden dummy B beside the cup (s 146, across -1.8, sweep 2.3 m), its arms sweeping over the cup.
+  - A row of three bamboo clumps (Bumpers) at s 12-28, across -2.5, with the quiet lane behind it.
+  - Sand at the quiet lane's end and in the gate.
+- **Twist:** the guarded cup. Putt between the arms, or Parry an arm to reverse the dummy against a rival's putt.
 - **Climbs and drops:** barely any. This is the teaching hole.
 - **Fighting:**
-  - The opening scrum on the right of the bamboo row.
-  - Mook jong A: drain a rival, then knock them into its arms.
-  - The bamboo gate, where everyone funnels.
-  - The green, where a rival waiting for the arms is a target.
-- **Bots:** walk round each mook jong outside its sweep (post plus arm plus own radius plus 0.3 m). On the green, wait for the gap between arms before putting; this needs the arms' angle as a pure function of the clock (and of Parry reversals). Lining up near the bamboo row is fine.
-
-### 2. Lantern Banks: 190 m, 175 s
-- **Mood:** warm lantern-lit evening in a palace garden. Red paper lanterns with their reflections in still koi water, willows, a moon gate at the green, fireflies.
-- **Shape:** a big horseshoe, nearly flat (0-0.4 m).
-  - The 16 m tee box and 12 m opening terrace run along the back, then a wide right-hand corner opens to 13 m round the first koi pond.
-  - The front leg runs back to a 6.4 m **causeway** (s 174) and a small 10 m green.
-- **Obstacles:**
-  - The stream channel runs along the right of the first leg (s 8-86, across +2 to +4.2) and pours into koi pond 1. The pond fills the inside of the corner (s 94, across +3.3, radius 3).
-  - Koi pond 2 guards the green's left (s 181, radius 1.5).
-  - Stone lanterns (Bumpers), a Riser on the corner's outside lane, a Slider across the front leg (s 140), and sand.
-- **Twist:** the stream is a fast lane. A ball in it rides at 4.5 m/s toward pond 1, so a player can tee into it and walk alongside. It has to be struck out before the corner or it Splashes.
-- **Climbs and drops:** none to speak of. Water does the work.
-- **Fighting:**
   - The opening scrum.
-  - The corner's dry outside lane, where everyone squeezes past the pond and a Riser rises.
-  - The causeway, where a knock into pond 2 is a splash Ring-out.
-- **Bots:** treat ponds as off the floor, both for aim (`clear_line` must fail through a pond) and for walking. Don't aim along the stream unless the next aim point lies before its end. Strike a ball out of the stream before s 80.
-
-### 3. Thunder Drums: 144 m, 140 s (short hole)
-- **Mood:** festival afternoon at a drum temple. Red-lacquer drum towers, long banners, paper streamers, warm orange haze, distant fireworks puffing.
-- **Shape:** a tight Z of three terraces climbing away from the camera, at 0 m, 1.2 m and 2.4-2.6 m, joined by two hairpins.
-  - A 16 m tee box and a 12 m tee lawn, the middle terrace 8 m, the top 9-10 m.
-  - The legs are 18 m and 15 m apart, centre to centre.
-- **Obstacles:** three taiko drums.
-  - Drum A sits on the tee lawn's left edge (s 13, across -4.2), about 9 m from the tee line. It throws a ball north over the gap onto the middle terrace (landing near s 92), which skips the first hairpin.
-  - Drum B is on the middle terrace's right edge at its far end (s 95). It throws onto the start of the top terrace (near s 119), which skips the second hairpin.
-  - Drum C is in the middle of the top terrace (s 125) and hops a ball over the Slider that guards the green (s 131).
-  - The script checks both throws with a 16 m/s pop and gravity 30: about 1 s in the air. Drum A lands for a ball reaching it at 10.7-17 m/s; a ~13.5 m/s tee shot (half to three-quarter charge) gets there at about 12. Drum B lands for 8.9-16.5 m/s.
-  - Bumpers sit at the hairpin apexes.
-- **Twist:** the short hole is all flight. Each drum has a set throw line (it is tilted toward its landing), so getting there is about power, not aim: roll onto the skin too softly and the ball drops into the gap (Splash); too hard and it overshoots off the far rail. Fighters can't take the drums' shortcut, so a drum shot leaves your fighter running the hairpin.
-- **Climbs and drops:**
-  - Both hairpins climb 1.2 m.
-  - A ball that misses up a hairpin ramp rolls back.
-- **Fighting:**
-  - The opening scrum, and the queue at drum A, where knocking a player off its line is the whole fight.
-  - The landing zones on the middle terrace: balls drop in among fighters walking round.
-- **Bots:** play the road (no drums) at first. Harder bots may use drum C, which is the safe one. Drums A and B need the bot to aim at a spot across the fairway at a set speed. That fits `BotBrain` aiming, but it is new code.
-
-### 4. Dragon Spine: 244 m, 205 s
-- **Mood:** ember twilight on volcanic heights. Basalt cliffs, glowing lava seams far below, ash drifting. A great stone dragon lies coiled in the void inside the course, its head by the second leg and its tail by the green.
-- **Shape:** an inward coil (counter-clockwise on the page).
-  - A 16 m tee box, a 12 m plaza, then a 9 m first leg east.
-  - An 8 m second leg climbing north, then **the spine**: a 7 m ridge, the highest leg at 3.2 m, with four knobs (mounds) along it.
-  - A crest at s 190 where balls fly, then down onto the 10 m final leg inside the coil.
-- **Obstacles:**
-  - The **dragon mouth** on the second leg's inside (s 97, across -2.2), facing down the fairway. Its jaws open and shut on a cycle.
-  - The tail on the final leg (s 214, across +2.2) spits the ball out along the fairway about 25 m from the cup. That skips about 115 m of path.
-  - A Slider sweeps in front of the mouth (s 91), and another crosses the first leg (s 50).
-  - Basalt spires (Bumpers) at s 10-26, across +2.5, make the quiet lane (4.5 m narrowing to 2.7 m). A Riser and sand by the green.
-- **Twist:** the tunnel saves strokes, not the walk. Your fighter still runs the coil (about 21 s), while rivals play it and can strike you on the spine. Bench it: done well it should save 10-15 s, not more.
-- **Climbs and drops:** 0 to 3.2 m up the second leg and onto the spine, then a 2 m drop over the crest.
-- **Fighting:**
-  - The opening scrum.
-  - The mouth: whoever is lining up a putt into it is a sitting target.
-  - The spine: narrow, high, no room. Being knocked off here is the classic Ring-out.
-- **Bots:** first version ignores the mouth (it is a solid Bumper to them). Later, a bot whose ball sits within about 8 m straight in front of an open mouth putts into it. Walking the spine, keep to the middle.
-
-### 5. Waterfall Run: 275 m, 225 s
-- **Mood:** bright mountain noon at a bamboo mill. White falls, rainbow spray over the cascades, pines, prayer flags, the wheels' steady creak and splash.
-- **Shape:** a long meander down the mountain toward the camera, from a spring terrace at 6.5 m to a pool green at 0 m.
-  - A 16 m tee box, a 12 m spring terrace, then 10 m below it.
-  - Two cascades (steep drops at s 75-95 and s 165-200) where balls fly.
-- **Obstacles:**
-  - Stream 1 runs down the middle of the spring terrace and the first cascade (s 6-104) into plunge pool 1.
-  - Stream 2 is on the right of the middle leg (s 118-160), with **water wheel 1** over it (s 136) and plunge pool 2 at its end.
-  - Stream 3 is on the right of the last leg (s 210-262), with **water wheel 2** (s 236) and a pond by the cup.
-  - Each wheel covers the stream lane only. The dry lane beside it is always open but slower, with no carry and with mossy rocks (Bumpers) and sand.
-- **Twist:** two lanes on every leg. The wet lane carries your ball fast through the wheel's gate if you time the paddles; a paddle coming down bats it on. The dry lane is safe and slow.
-- **Climbs and drops:**
-  - 6.5 m down in all.
-  - The cascades fling balls: a hard shot down the first cascade can overshoot the corner and bounce off the rail.
-- **Fighting:**
-  - The opening scrum on the spring terrace.
-  - The wheel gates: knock a rival into the paddles, or stand in the wet lane to block it and get batted.
-  - The pool green.
+  - Dummy A: drain a rival, then knock them into the arms.
+  - The bamboo gate.
+  - The green.
 - **Bots:**
-  - Walk the dry lane past a wheel.
-  - Aim through the gate only when it will be open as the ball arrives (a pure function of the clock); otherwise aim down the dry lane.
-  - Get a ball out of a stream before its pool.
-  - Stream drift needs the walk code to lean against the flow.
+  - Walk round each dummy outside its sweep.
+  - Putt when the gap between arms will be over the cup as the ball arrives. The arms' angle is a pure function of the clock and the Parry reversals.
 
-### 6. Cloud Stair: 297 m, 240 s
-- **Mood:** golden sunset above a sea of clouds. Cranes flying past, bronze bells on the rails, a red pagoda at the top beside the green, the far peaks pink.
-- **Shape:** a four-leg zig-zag climbing away from the camera, 0 m to 5 m.
-  - The legs climb gently and the hairpins flatten, so points across the gap are within about 1.3 m of each other in height.
-  - A 16 m tee box, a 12 m tee lawn, 8-9 m legs, an 11 m summit green.
-- **The fork:** the long, safe road and two **Planks**.
-  - The road takes the hairpins, each with a Riser on its apex (s 76, 155, 235), plus Sliders across the second and third legs.
-  - The risky line takes the Planks.
-- **Planks:**
-  - Plank 1 runs from the tee leg (s 42) to the second leg (s 109). It is 18 m long, crosses ~9.5 m of void, climbs 1.3 m and saves 49 m.
-  - Plank 2 runs from the third leg (s 196) to the last (s 274). It is 16 m long, climbs 1.2 m and saves 61 m.
-  - Both are 2.6 m wide with no rails.
-- **Twist:** a ball rolled straight along a Plank arrives far ahead. A ball that drifts off falls (Splash). Fighters can walk the Planks too, so they are the fastest way up and also a sumo bout on a plank.
-- **Climbs and drops:** a steady 5 m climb. Uphill putts on the Planks need pace, or they roll back.
+### 2. Lantern Banks: 190 m
+- **Mood:** warm lantern-lit evening in a palace garden. Red paper lanterns doubled in still koi water, willows, a moon gate at the green, fireflies.
+- **Shape:** a big horseshoe, nearly flat (0-0.4 m).
+  - 13 m opening terrace.
+  - 9 m first leg.
+  - A 13 m corner round koi pond 1, with smooth tapers either side on the straights.
+  - 9 m front leg.
+  - A 6.4 m **lacquered causeway** (s 165-180).
+  - A 10 m green in a **bowl** that feeds the cup.
+- **Obstacles:**
+  - The stream fast lane (s 8-86, across +2 to +4.2) pours into koi pond 1 (s 94, inside of the corner, radius 3).
+  - The corner's outer rail is a **bank-shot wall** of lantern posts. A ball played off it comes round the pond.
+  - A Riser on the dry outside lane.
+  - A Slider across the front leg.
+  - Sand.
+  - The lacquered causeway: a slick floor where balls slide on.
+  - Koi pond 2 behind the green (s 187.5).
+- **Twist:** the fast lane. Also, a putt over the causeway's slick lacquer runs on, toward the pond beyond the cup, so the bowl green is the only thing saving an over-hit.
 - **Fighting:**
   - The opening scrum.
-  - Both Planks: a knock off one is a Ring-out.
-  - The Riser hairpins, where road-takers bunch up.
-- **Bots:** the road only, at first; `sight_ahead` must not see along a Plank. Later, a bot lined up square with a Plank's start may roll it at a set pace. Walking bots stay off Planks.
+  - The dry outside lane at the corner.
+  - The causeway: a knock into pond 2 is a splash Ring-out.
+- **Bots:**
+  - Ponds count as off the floor, for aim (`clear_line` must fail through them) and for walking.
+  - Strike the ball out of the stream before s 80.
+  - Putt softer on lacquer.
 
-## The new obstacles
+### 3. Thunder Drums: 144 m (short hole)
+- **Mood:** festival afternoon at a drum temple. Red-lacquer drum towers, long banners, paper streamers, warm orange haze, fireworks puffing far off.
+- **Shape:** a tight Z of three terraces climbing away from the camera, at 0, 1.2 and 2.4 m.
+  - 13 m tee lawn, tapering to 9 m.
+  - Two **banked hairpins** with balustrades.
+  - The green on a raised **drum dais**: a tier step up 0.5 m at s 134.5, then a bowl round the cup.
+- **Obstacles:**
+  - Drum A (s 13, across -4.2) throws onto the middle terrace near s 92.
+  - Drum B (s 95) throws onto the top terrace near s 119.
+  - Drum C (s 125, middle of the top terrace) hops a ball over the Slider (s 131) that guards the dais.
+  - Bumpers.
+- **Twist:** the drums against the banks (see "Every shortcut is a gamble"). The dream line is tee, drum A, drum B, drum C, cup: four strokes.
+- **Climbs and drops:** each hairpin climbs 1.2 m, and the dais 0.5 m. A ball short up the dais step rolls back.
+- **Fighting:**
+  - The opening scrum, right beside drum A.
+  - The middle terrace, where drum balls land among fighters walking round.
+  - The dais.
+- **Bots:** first, the road and drum C. Later, harder bots try drum A or B from a set spot at a set charge.
 
-All of their motion is a pure function of the hole's clock, like Risers and Sliders today. The only exceptions are the mook jong's Parry reversals, a ball's tunnel trip and each ball's last stroke spot, which are kept as script variables in `GolfFu` (ADR 0011). Values are **starting points** to tune, to become `rules.gd` tunables with these names.
+### 4. Dragon Spine: 244 m
+- **Mood:** ember twilight on volcanic heights. Basalt cliffs, lava seams glowing far below, drifting ash. A great stone dragon lies coiled in the void inside the course.
+- **Shape:** an inward coil.
+  - 13 m opening plaza.
+  - 9 m first and second legs.
+  - **The spine:** a 7 m ridge, the highest leg (up to 3.2 m), with four knobs (mounds) along it. It tapers in and out on its straight.
+  - A crest at s 190 where balls fly.
+  - Down to a 10 m bowl green inside the coil.
+- **Obstacles:**
+  - The mouth up its lip (s 100). The tail on the spine (s 150).
+  - The war drum on the corner (s 114).
+  - A Slider in front of the mouth, and one on the first leg.
+  - The basalt row (s 13-27, across +2.5) with the quiet lane outside it.
+  - A Riser and sand by the green.
+- **Twist:** the mouth against the war drum (see "Every shortcut is a gamble").
+- **Climbs and drops:** 0 m to 3.2 m up the second leg and the spine, then a 2 m drop over the crest.
+- **Fighting:**
+  - The opening scrum.
+  - The mouth: a player lining up there is a sitting target.
+  - The spine: narrow and high. Being knocked off there is the classic Ring-out.
+- **Bots:**
+  - First version: use the war drum and ignore the mouth, treating it as a Bumper.
+  - Later: putt into an open mouth from a set spot at a set pace.
+  - Keep to the middle of the spine.
 
-### Koi pond
-- **What it is:** a round water hole in the fairway, with koi under the surface.
-- **Balls:** a ball whose centre rolls in Splashes, by the lost-ball rule.
-- **Fighters:** the water is not floor. A fighter who goes in splashes down and is rung out at once (no 18 m fall). It comes back by the Golf-Fu return rule.
+### 5. Waterfall Run: 275 m
+- **Mood:** bright mountain noon at a bamboo mill. White falls, rainbow spray over the cascades, pines, prayer flags, the wheels' creak and splash.
+- **Shape:** a long meander down the mountain toward the camera, from 6.5 m to 0 m.
+  - 13 m spring terrace, tapering to 9 m.
+  - Two **cascades** (steep drops, s 75-95 and 165-200) that fling a hard shot.
+  - A **punchbowl** green.
+- **Obstacles:**
+  - Stream 1 runs down the middle of the terrace and the first cascade into plunge pool 1.
+  - Stream 2 is on the middle leg, with **water wheel 1** and plunge pool 2.
+  - Stream 3 is on the last leg, with **water wheel 2** and a pond by the cup.
+  - The dry lanes have **firecracker strips** (s 146-150, 244-248), plus sand and mossy rocks.
+- **Twist:** two lanes on every leg (see "The fast lanes").
+- **Fighting:**
+  - The spring terrace scrum.
+  - The wheel gates: knock a rival into the paddles.
+  - The punchbowl green.
+- **Bots:**
+  - Walk the dry lane.
+  - Aim through a wheel gate only when it will be open as the ball arrives; otherwise use the dry lane.
+  - Get a ball out of a stream before its pool.
+  - Lean into the stream's push when walking.
+
+### 6. Cloud Stair: 297 m
+- **Mood:** golden sunset above a sea of clouds. Cranes passing, bronze bells on the balustrades, a red pagoda at the summit, pink peaks far off.
+- **Shape:** a four-leg zig-zag climbing away from the camera, 0 m to 5.3 m.
+  - 13 m tee lawn, tapering to 9 m legs.
+  - Three **banked hairpins** with balustrades.
+  - A **two-tier summit green**: a step up 0.7 m at s 284 onto the pagoda terrace, with a bowl round the cup.
+- **Obstacles:**
+  - The two Planks (s 52 to 99, and 212.5 to 257.5).
+  - Risers and Sliders on the legs, placed where both routes pass them.
+  - Sand and a pine-rock Bumper.
+- **Twist:** the fork (see "Every shortcut is a gamble"). The second tier punishes an underhit approach: it rolls back down the step.
+- **Fighting:**
+  - The opening scrum.
+  - Both Planks: sumo on a plank.
+  - The summit step.
+- **Bots:**
+  - The road only, at first. `sight_ahead` must not see along a Plank, and walking bots stay off Planks.
+  - Later: roll a ball along a Plank from a set spot at a set pace.
+
+## The obstacles
+
+All motion is a pure function of the hole's clock, like Risers and Sliders today (ADR 0011). The only stored state, kept as script variables in `GolfFu`, is:
+- the wooden dummy's Parry reversals,
+- a ball's ride through the dragon,
+- each ball's last stroke spot.
+
+Values are **starting points**, to become `rules.gd` tunables under these names.
+
+### Koi pond, plunge pool
+Water in the fairway.
+- **Balls:** a ball whose centre rolls in Splashes.
+- **Fighters:** the water is not floor. A fighter who goes in splashes straight out (a Ring-out, with no long fall) and comes back on the bank.
 - **Tunables:** `GOLF_FU_SPLASH_TIME` 0.6 s.
 - **Layout data:** `ponds: [Vector3(x, z, radius)]`.
-- **Telegraph:** the water itself, with lily pads on its rim.
 
-### Stream channel
-- **What it is:** a flush strip of running water along the fairway, flowing one way.
-- **Balls:** a ball in the strip has its velocity eased toward the flow, at `GOLF_FU_STREAM_SPEED` 4.5 m/s with `GOLF_FU_STREAM_GRIP` 3 per s. A struck ball still leaves it at full speed.
-- **Fighters:** pushed along it through `Hazard.drift`, at `GOLF_FU_STREAM_PUSH` 2.0 m/s. That is slow wading against the flow, quick going with it.
-- **Layout data:** `streams: [[s from, s to, across from, across to]]`, flowing toward the cup.
-- **Telegraph:** the flow arrows painted in the water, and foam.
+### Stream channel (fast lane)
+A flush strip of running water.
+- **Balls:** a ball in it has its speed eased toward the flow, at `GOLF_FU_STREAM_SPEED` 4.5 m/s with `GOLF_FU_STREAM_GRIP` 3 per s. A struck ball still leaves it at full pace.
+- **Fighters:** pushed along it at `GOLF_FU_STREAM_PUSH` 2 m/s, through `Hazard.drift`.
+- **Layout data:** `streams: [[s from, s to, across from, across to]]`.
+- **Telegraph:** flow arrows painted in the water, and foam.
 
-### Dragon mouth (tunnel; balls only)
-- **What it is:** a stone dragon's head at the fairway's edge, and its tail elsewhere on the hole.
-- **The jaws:** they open for `GOLF_FU_JAWS_OPEN` 2.6 s and shut for `GOLF_FU_JAWS_SHUT` 1.4 s. Shut, the head is a solid Bumper.
-- **Balls:**
-  - A rolling ball that enters the open mouth (centre within its `GOLF_FU_MOUTH_WIDTH` 1.6 m opening, moving into it) is swallowed.
-  - It is hidden and can't be struck for `GOLF_FU_TUNNEL_TIME` 2.5 s.
-  - Then the tail spits it out along the path at `GOLF_FU_TUNNEL_EXIT` 7 m/s.
-  - Several balls may ride at once.
-  - At the time limit, a swallowed ball counts as if it were at the tail.
+### Dragon mouth (balls only)
+A stone dragon's head at the fairway's edge, up a lip ramp (a mound rising about 0.6 m), with its tail elsewhere on the hole.
+- **Jaws:** open for `GOLF_FU_JAWS_OPEN` 2.6 s and shut for `GOLF_FU_JAWS_SHUT` 1.4 s. Shut, the head is a solid Bumper.
+- **Swallowing a ball:** a rolling ball entering the open mouth (its centre within the `GOLF_FU_MOUTH_WIDTH` 1.6 m opening, moving into it) is swallowed only at `GOLF_FU_MOUTH_SPEED` 4-7 m/s.
+  - Faster, it bounces off the teeth.
+  - Slower, it stalls on the lip and rolls back.
+- **The ride:** a swallowed ball is hidden and can't be struck for `GOLF_FU_TUNNEL_TIME` 2.5 s. Then the tail drops it out along the path at `GOLF_FU_TUNNEL_EXIT` 5 m/s.
 - **Fighters:** the head and tail are solid, nothing more.
 - **Telegraph:**
-  - The jaws visibly close, and the eyes glow 0.5 s before they shut.
-  - A smoke puff from the tail's nostrils (sic: the tail's vent) 0.5 s before a ball comes out.
-  - A rumble travels along the body while a ball rides.
-- **Layout data:** `tunnels: [[mouth s, mouth across, tail s, tail across, phase s]]`.
+  - The eyes glow 0.5 s before the jaws shut.
+  - A rumble travels along the coiled body while a ball rides.
+  - The tail puffs smoke 0.5 s before it drops a ball.
+- **Layout data:** `tunnels: [[mouth s, mouth across, tail s, tail across, phase]]`.
 
-### Taiko drum
-- **What it is:** a big drum laid flat and flush in the fairway.
-- **Balls:**
-  - A ball rolling onto the skin faster than `GOLF_FU_DRUM_MIN` 3 m/s pops up at `GOLF_FU_DRUM_POP` 16 m/s (about 1 s in the air, apex about 4 m). It keeps its speed along the ground, but along the drum's **throw line**, which is fixed per drum (the drum is tilted toward its landing; a drum with no throw line, such as drum C, keeps the ball's own heading).
-  - At 12 m/s of pop, a ball would carry only 7-8 m, short of every landing, so the pop has to be about 16.
-  - A ball flying above the rail top (`GOLF_FU_RAIL_TOP` 0.35 m) crosses the rail, and the void beyond (engine change).
-  - A ball that lands on no floor Splashes.
-- **Fighters:** stepping on the skin bounces a fighter straight up, a hop of about 1.2 m with no Balance lost (`GOLF_FU_DRUM_HOP` 8 m/s). A fighter knocked onto it bounces higher. Each drum hop sounds a BOOM.
+### Taiko drum and war drum (bounce pad)
+A drum laid flush in the fairway.
+- **Balls:** a ball rolling onto the skin faster than `GOLF_FU_DRUM_MIN` 3 m/s pops up at `GOLF_FU_DRUM_POP` 16 m/s (about 1 s in the air, apex about 4 m).
+  - It keeps its speed along the ground, but along the drum's fixed **throw line** (the drum is tilted toward its landing).
+  - A drum with no throw line, such as Thunder Drums' drum C, keeps the ball's heading.
+  - At 12 m/s of pop a ball carries only 7-8 m, short of every landing, so the pop needs to be about 16 m/s.
+- **Flying over the edge:** a ball flying above `GOLF_FU_RAIL_TOP` (0.35 m) crosses rails and the void. A ball that lands on no floor Splashes.
+- **Fighters:** stepping on the skin bounces a fighter straight up, a hop of about 1.2 m at `GOLF_FU_DRUM_HOP` 8 m/s, with no Balance lost and a BOOM.
 - **Layout data:** `drums: [[x, z, radius, throw direction or none]]`.
-- **Telegraph:** the skin ripples and a deep boom plays.
 
-### Bamboo water wheel
-- **What it is:** a wheel over a stream lane, its axle across the fairway. The stream turns it.
+### Bamboo water wheel (windmill gate)
+A wheel over a stream lane, turned by the stream.
 - **The gate:** its paddles dip into a gate strip `GOLF_FU_WHEEL_GATE` 1.6 m deep. A paddle is down for `GOLF_FU_WHEEL_DOWN` 0.5 s of every `GOLF_FU_WHEEL_BEAT` 1.4 s.
 - **Balls:**
-  - A ball meeting a down paddle bounces back upstream, like off a Bumper.
+  - A ball meeting a down paddle bounces back upstream.
   - A ball in the gate as a paddle comes down is batted on downstream at `GOLF_FU_WHEEL_BAT` 9 m/s.
 - **Fighters:**
-  - A fighter in the gate as a paddle comes down takes a Hazard strike downstream: knock `GOLF_FU_WHEEL_KNOCK` 7 m/s and drain `GOLF_FU_WHEEL_DRAIN` 15.
+  - A fighter in the gate as a paddle comes down takes a Hazard strike downstream: `GOLF_FU_WHEEL_KNOCK` 7 m/s, `GOLF_FU_WHEEL_DRAIN` 15.
   - A down paddle is a wall.
   - A Dodge passes through.
-- **Layout data:** `wheels: [[s, across from, across to, phase s]]`.
-- **Telegraph:** the turning wheel, water sheeting off each paddle before it dips, and the creak-and-slap rhythm.
+- **Layout data:** `wheels: [[s, across from, across to, phase]]`.
+- **Telegraph:** water sheeting off each paddle before it dips, and the creak-and-slap rhythm.
 
-### Mook jong (wooden dummy)
-- **What it is:** a wooden post with three arms spinning round it, one turn per `GOLF_FU_JONG_TURN` 4 s.
-- **Balls:** the post is a Bumper (radius 0.5 m). The arms sweep low, between ball height and knee height, and bat a ball off at the arm's speed plus `GOLF_FU_JONG_BAT` 4 m/s.
+### Wooden dummy (spinning blocker)
+In the UI it is a "wooden dummy"; in code, `mook_jong`. A post with three arms that turn once per `GOLF_FU_JONG_TURN` 4 s.
+- **Balls:** the post is a Bumper (radius 0.5 m). The arms sweep between ball height and knee height, batting a ball off at the arm's speed plus `GOLF_FU_JONG_BAT` 4 m/s.
 - **Fighters:**
-  - An arm is a Hazard strike along its sweep: knock `GOLF_FU_JONG_KNOCK` 6 m/s and drain `GOLF_FU_JONG_DRAIN` 12.
+  - An arm is a Hazard strike along its sweep: `GOLF_FU_JONG_KNOCK` 6 m/s, `GOLF_FU_JONG_DRAIN` 12.
   - A Dodge passes through.
-  - **A Parry on an arm reverses the mook jong's spin.** It counts as a successful Parry, and the fighter takes nothing. That is what the real thing is for, and it lets a player turn the cup guard against a rival's putt.
+  - **A Parry reverses the dummy's spin.** It counts as a successful Parry, and the fighter takes nothing.
 - **Layout data:** `jongs: [Vector4(x, z, sweep radius, phase)]`.
-- **Telegraph:** the arms are always visible and turn at a steady pace, with a wooden clack per pass. A reversal gives a loud crack and a dust puff.
+- **Telegraph:** the arms always in view at a steady pace, a wooden clack each pass. A reversal gives a crack and a dust puff.
 
-### Plank (the fork's short, risky route)
-- **What it is:** a straight wooden plank from one leg to a later leg across the void, `GOLF_FU_PLANK_HALF` 1.3 m half-width, with no rails.
-- **Balls:** a ball rolls on it like any floor, and its height rises evenly between its ends. A ball off its sides falls and Splashes.
-- **Fighters:** it is floor. Walking off its side is a fall like any rim.
+### Firecracker strip (boost pad)
+A strip of red firecrackers laid across a lane.
+- **Balls:** a ball crossing it sets it off and gets `GOLF_FU_BOOST` +6 m/s along the path, up to `PROP_SPEED_MAX`.
+- **Fighters:** the burst shoves fighters on it (a Shockwave, `GOLF_FU_BOOST_SHOVE` 4 m/s).
+- **Re-arming:** it re-arms after `GOLF_FU_BOOST_REARM` 1.5 s.
+- **Telegraph:** fuses glow while it is armed.
+- **Layout data:** `boosts: [[s from, s to, across from, across to]]`.
+
+### Lacquered floor (ice)
+A glossy red-lacquer deck.
+- **Balls:** they roll with `GOLF_FU_LACQUER_FRICTION` 0.35 of the normal friction.
+- **Fighters:** walk as normal in this version. Fighters skidding would need `Fighter.step` work; see Open questions.
+- **Layout data:** `lacquer: [[s from, s to, across from, across to]]`.
+
+### Sand (sticky patch)
+Sand stays as it is. Dressed as raked sand in the bamboo and garden holes, and as **sticky rice** spilled from a festival cart on Thunder Drums.
+
+### Banked hairpin with balustrade (half-pipe bend)
+The outer part of a hairpin rises toward its rail, like a half-pipe wall: up to `GOLF_FU_BANK_RISE` 1.2 m at the rail, eased from the middle.
+- **Balls:** a hard shot climbs the wall and is turned round the bend.
+- **Fighters:** a waist-high stone balustrade on the outer rail stops fighters as well as balls, so no Ring-out happens over it.
+- **Layout data:** `banks: [[s from, s to, rise]]`, on bends only.
+
+### Plank (the fork)
+A straight, railless wooden walk across the void from one leg to a later one, `GOLF_FU_PLANK_HALF` 1.3 m half-width. Its height rises evenly between its ends.
+- **Balls:** a ball off its sides Splashes back to its start.
+- **Fighters:** walking off its side is a fall like any rim, and they come back at its start.
 - **Layout data:** `planks: [[s from, s to]]`.
 
-Existing Bumpers, Risers, Sliders, sand and mounds stay as they are, placed by path coordinates.
+### Bowls, tiers, crests
+These come from the existing terrain, needing at most an extra waypoint:
+- **Bowls** are mounds with a negative height round the cup.
+- **Tier steps** are a 0.5-0.7 m rise over 3 m between two close waypoints.
+- **Crests and cascades** are where the path drops faster than a ball falls.
+
+Bumpers, Risers and Sliders stay as they are, placed by path coordinates.
+
+## Genre ideas we used, and how
+
+Each idea was borrowed as a mechanic, then re-dressed in our world. No hole copies another game's layout or art.
+
+| Idea | Where it comes from | Ours |
+|------|---------------------|------|
+| Windmill or rotating gate you time a shot through | classic outdoor minigolf; also in Golf With Your Friends and most party golf games | bamboo water wheel (Waterfall Run), dragon jaws (Dragon Spine) |
+| Spinning blocker arms | classic minigolf rotating bars; party golf "spinners" | wooden dummy (Bamboo Bend), reversible by Parry |
+| Moving blockers | minigolf and Golf With Your Friends moving walls and pistons | Sliders and Risers (already in game) |
+| Bank-shot walls | every minigolf course's bumper boards | lantern-post wall on Lantern Banks' corner, balustrades |
+| Banked curves and half-pipe bends | Golf With Your Friends and other party golf courses' curved walls | banked hairpins (Thunder Drums, Cloud Stair) |
+| Funnels and bowls feeding the cup | classic minigolf volcano and bowl holes | bowl greens (Lantern Banks, Thunder Drums, Dragon Spine, Waterfall Run's punchbowl, Cloud Stair) |
+| Multi-tier greens | minigolf tiered greens | drum dais (Thunder Drums), pagoda terrace (Cloud Stair) |
+| Ramps, jumps over gaps, drops to a lower tier | party golf ramps and jumps; minigolf drops | crests and cascades (Dragon Spine, Waterfall Run), tier steps |
+| Bounce pads | Golf With Your Friends and other party golf games | taiko drums and the war drum |
+| Teleport pipes, tubes | minigolf tubes; party golf teleporters | dragon mouth (ball only) |
+| Conveyors | party golf conveyor belts | stream channels |
+| Boost or speed pads | party golf and kart racers' boost pads | firecracker strips |
+| Ice | party golf ice surfaces | lacquered causeway (Lantern Banks) |
+| Sticky patches | party golf sticky or slow surfaces | sand, sticky rice |
+| Water hazards with a penalty | real golf and minigolf | koi ponds, plunge pools (Splash) |
+| Tight, chaotic risk line beside a safe route | a staple of party golf | Planks, the causeway, quiet lanes, fast lanes |
+| Hole-in-one lines | minigolf ace shots | not possible on 130-300 m holes (a full Swing rolls about 40 m). Each hole has a **dream line** instead, e.g. Thunder Drums' four-stroke drum chain |
+| See-saws, tilting floors | party games and party golf | **not used yet.** A tilting plank changes the floor's height over time; possible as a pure function of a stored tilt, but it is a new kind of state. A candidate for a later hole (a tea-tray see-saw in a tea house) |
+| Loop-the-loop | minigolf loops | **not possible** for fighters (one ground height per spot). A ball-only loop could be shown inside the dragon's coil as part of the mouth's ride, purely visual |
 
 ## Engine changes
 
-1. **Variable width (`widths`, one per waypoint, eased like `heights`).**
-   - Every use of `half_width(spec)` becomes the width at the nearest centreline point: `on_floor`, `under_floor`, `ledge_spot`, `_confine_ball`, the tee line's fit, `clear_line`, bot walking and the camera clamp.
-   - The client's ribbon and rails follow it.
+1. **Width stations.** A hole lists `widths: [Vector2(s, half-width)]` stations; between two, the width tapers smoothly (smoothstep), and it holds before the first and after the last.
+   - Every use of `half_width(spec)` becomes the width at the nearest centreline point: the floor tests, `ledge_spot`, `_confine_ball`, the tee-line fit, `clear_line`, bot walking and the camera clamp.
    - The leg-gap test uses both points' widths: `d >= w_i + w_j + GOLF_FU_LEG_GAP`.
-   - The bend test becomes `arc radius > width there + 0.5`, which keeps the nearest centreline point unique.
-   - `width` stays as the default.
-2. **Per-hole `time_limit`** in each course entry. `GOLF_FU_TIME_LIMIT` becomes the fallback, and the HUD reads the hole's own limit. Tee spacing follows the user's new strike-reach rule; the only per-hole tee need is the 16 m box.
-3. **Furniture in path coordinates** (s, across), converted once when the shape is built. This is optional but strongly recommended: layouts will keep shifting while being tuned.
-4. **Balls fly over rails and the void.**
-   - `_confine_ball` holds a ball in only while it is below the rail top (terrain plus `GOLF_FU_RAIL_TOP`).
-   - Above it, the ball flies free, its floor height taken from the leg it is over.
-   - A ball over no floor and falling below the lowest nearby leg minus 2 m is lost.
-   - A flying ball meeting a rail below its top bounces as now.
-   - Needed by the drums. The crests and cascades also start throwing balls out, which is intended.
-5. **Splash (lost ball).** Each ball remembers the spot it was last struck from, kept by `stroke()`. Ponds, the void and Planks send it back there, with an event for the splash effect.
-6. **Ring-out return delay** by path distance (see the course-wide rules), in `RoundSim`'s Golf-Fu respawn branch.
-7. **Water as not-floor:** ponds are holes in the floor test, with a quick splash Ring-out instead of the long fall.
-8. **Moving strikers:** mook jong arms and wheel paddles, as Hazard strikes on fighters in `RoundSim`, because they touch fighters other than through `Fighter.step`. Parry and Dodge are checked as for a Boss's or Hazard's strike today.
-9. **Planks: the fork.** This is the biggest change. Recommendation: Planks as chords, not general branches.
-   - The floor is the path band OR any Plank's strip.
-   - Height on a Plank rises evenly between the path heights at its ends.
-   - A spot on a Plank has a **progress** that runs evenly from its start s to its end s. `to_cup`, time-out ranking and the return delay use progress instead of raw s.
-   - `path_nearest` stays as it is for rails and height on the path.
-   - `rim_outward` and `ledge_spot` on a Plank point square off the plank.
-   - The leg-gap test skips a Plank's own end legs, but checks it against every other stretch.
-   - Bots' `sight_ahead` ignores Planks.
-   - General branching paths (two routes of any shape) can come later if a hole needs them.
-10. **Tunnel state per ball** (swallowed time left, which tunnel), carried in the Golf-Fu snapshot so the client can hide the ball and show the tail's puff.
-11. **Camera and HUD for long holes.** Today the camera rides along the path with the own fighter at a fixed angle, with about 30 m of fairway in view. Footprints now reach about 110 x 75 m. Proposed:
-    - (a) a 3 s **flyover** from tee to cup during the countdown, the client only. It matters most for a hole picked on its own.
-    - (b) when the own ball is moving or flying more than about 14 m from the own fighter, the camera eases out (up to about 1.4x) to frame both, like the Gongball camera's framing.
-    - (c) an **edge marker** for the own ball when it is off screen, including "in the dragon" while it rides.
-    - (d) a **hole map** in a HUD corner: the ribbon's outline with every ball and fighter, drawn from the layout.
+   - A test checks that tapers lie only on straights, and that every arc is wider than the width there plus 0.5 m. Both keep the edges smooth and the nearest centreline point unique.
+   - The client draws the rails from the same function, sampled finely.
+2. **Furniture in path coordinates** (s, across), converted once when the shape is built.
+3. **Balls fly over rails and the void.** Hold a ball in only while it is below the rail top. A ball over no floor, falling below the nearby legs, Splashes.
+4. **Splash:** each ball's last stroke spot (and the Plank start rule), with an event for the effect.
+5. **Ring-out return where the fighter fell** (the user's rule): the nearest safe floor to where it went off, as defined above, in `RoundSim`'s Golf-Fu respawn branch. It replaces "beside its ball".
+6. **Water is not floor:** ponds are holes in the floor test, with a quick splash Ring-out.
+7. **Moving strikers** (wooden dummy arms, wheel paddles) are Hazard strikes in `RoundSim`, with Dodge and Parry as for other Hazard strikes.
+8. **Surfaces:** streams (velocity easing plus `drift`), firecracker strips (re-arm timers in `GolfFu`), lacquer (friction scale).
+9. **Banked bends:** a cross-slope on chosen bends. Height rises across the fairway toward the outer rail, so the height is no longer level across. It is still one height per spot, so the slope test and the ball's roll handle it. Balustrade edges also stop fighters there, like Gongball's end walls.
+10. **Drums:** pop plus a throw line.
+11. **The dragon mouth:** jaws, a speed window, ride state per ball, carried in the Golf-Fu snapshot so the client can hide the ball.
+12. **Planks (the fork)** as chords, not general branches.
+    - The floor is the path band OR a Plank's strip, and the Plank's height rises evenly along it.
+    - A spot on a Plank has a **progress** running evenly from its start s to its end s, for bots, the HUD's race order and the hole map.
+    - `rim_outward` and `ledge_spot` on a Plank point square off it.
+    - The leg-gap test skips a Plank's own end legs.
+13. **No time limit** (already in the game). Nothing in this design depends on one. If a hole can stall, for example all-bot Rooms, that is a separate call.
+14. **Camera and HUD for long holes.**
+    - A 3 s tee-to-cup flyover during the countdown (client only). It matters most for a hole picked on its own.
+    - The camera eases out to frame the own ball when it is moving or flying more than about 14 m away.
+    - An edge marker for an off-screen own ball, including "in the dragon".
+    - A hole map in a HUD corner.
+    - The fixed camera angle stays.
 
-    The fixed camera angle stays.
-
-None of this needs an ADR. It is all inside the Golf-Fu Hazard and its view. One related decision, putting obstacle strikes on fighters in `RoundSim`, follows the rule in `CLAUDE.md` already.
+None of this needs an ADR. It all lives inside the Golf-Fu Hazard, `RoundSim`'s existing Golf-Fu branches and the view.
 
 ## Look and sound
 
-- **Backgrounds are made in code** (stage-designer), one mood per hole as listed: dawn bamboo, lantern evening, festival afternoon, ember twilight, mountain noon, golden sunset. All share a warm, painterly palette.
-- **Props are built in code** like today's Golf-Fu furniture: mook jong, water wheel, taiko drum, dragon head, tail and coiled body (scenery in the void), planks, koi, lanterns and the pagoda. The modeler is optional, later.
-- **Sounds** (sound-effects-master, synthesised, no paid generation):
+- **Backgrounds** are made in code (stage-designer), one mood per hole, as listed, in a warm, painterly, ink-wash palette.
+- **Props** are built in code like today's Golf-Fu furniture:
+  - the wooden dummy, water wheel, taiko drums and war drum
+  - the dragon's head, tail and coiled body (scenery in the void)
+  - planks and balustrades
+  - firecracker strips and lacquer decks
+  - koi, lanterns and the pagoda
+
+  The modeler is optional, later.
+- **Sounds** (sound-effects-master, synthesised; no paid generation):
   - splash
-  - drum boom (deep, with a skin slap)
-  - wheel creak loop and paddle slap
-  - mook jong wooden clack and reversal crack
-  - dragon gulp, belly rumble and tail spit
-  - stream burble loop
+  - drum boom
+  - wheel creak and paddle slap
+  - wooden clack and reversal crack
+  - the dragon's gulp, rumble and drop
+  - stream burble
+  - firecracker crackle
   - plank creak
-  - existing bump, land and lift sounds
-- **Music and voice:** no new music is needed. No new voice is needed, though a referee "Splash!" call is optional and would need OpenRouter (ADR 0017), so it is not by default.
+  - balustrade knock
+- **Music and voice:** no new music. An optional referee "Splash!" call would need OpenRouter (ADR 0017), so it is not planned by default.
 
 ## Tests a builder should write
 
-- **Every hole:** length 130-300 m; the leg gap holds with variable widths, including Planks against non-adjacent legs; every arc is wider than the width there plus 0.5 m; all furniture sits on the floor with room; tee and cup are on the floor; the widest possible four-fighter tee line (strike reach spacing) fits the tee box with `GOLF_FU_TEE_RAIL` to spare, and the box is no wider than that plus 0.5 m.
-- **Determinism:** `tests/net/test_rollback.gd`'s winding-hole check runs on all six holes, with balls in tunnels, Splashes, drum flights and a mook jong reversal in the run.
-- **Splash:** a ball into a pond, off a Plank, or short of a drum's landing comes back to its last stroke spot, still, +1 stroke.
-- **Ring-out return:** a fighter stepping off 40 m behind its ball returns no sooner than 40 / 5.5 s; one knocked off beside its ball returns after `GOLF_FU_RESPAWN_TIME` (4 s).
-- **Drums:** a ball reaching drum A at 11-16 m/s lands on the middle terrace; one at 6 m/s Splashes. The same for drum B at 9-16 m/s.
-- **Tunnel:** a ball into an open mouth comes out of the tail 2.5 s later at the exit speed; a shut mouth bounces it; at the time limit a swallowed ball is ranked from the tail.
-- **Wheel:** batting a ball, blocking it, striking a fighter downstream, and a Dodge passing through.
-- **Mook jong:** striking a fighter, batting a ball, and a Parry reversing it.
-- **Stream:** carrying a ball to its speed, and drifting a fighter.
-- **Plank progress:** `to_cup` from the middle of a Plank lies between its end legs' values.
-- **Bots:** four seeded bots finish every hole inside its limit in most runs, a bench like `tools/boss_bench.gd`.
+- **Every hole:**
+  - length 130-300 m
+  - the leg gap holds with width stations and Planks
+  - tapers only on straights
+  - arcs wider than the width there plus 0.5 m
+  - furniture on the floor with room
+  - the start rows fit the tee
+- **Determinism:** the rollback test's winding-hole check runs all six holes, with a tunnel ride, a Splash, a drum flight, a firecracker strip and a dummy reversal in the run.
+- **Splash:** a ball into a pond, off a Plank (back to its start) or short of a drum's landing comes back still, at +1 stroke.
+- **Ring-out return:** a fighter knocked off beside a leg comes back on that leg's nearest safe floor after 4 s. One knocked off a Plank comes back at its start. One splashing into a pond comes back on the bank.
+- **Drums:** drum A lands balls arriving at 10-17.5 m/s and Splashes them at 7 m/s. Drum B lands balls at 9-16.5 m/s.
+- **Mouth:**
+  - a ball at 5 m/s into an open mouth comes out of the tail 2.5 s later
+  - a ball at 9 m/s bounces off the teeth
+  - a ball at 3 m/s rolls back down the lip
+  - a shut mouth is a Bumper
+- **Wheel, dummy, firecracker strip, stream, lacquer, bank:** each does what its section says, to balls and fighters.
+- **Balance bench:** seeded bots on every hole, and a scripted shortcut-against-long-way bench for the three gambles, to check that they come out near even.
 
 ## Suggested build order (one builder helper each, Fable review on each)
 
-1. **arena-builder: widths, per-hole limit, path-coordinate furniture, Ring-out return delay.** Rebuild Bamboo Bend's shape with today's obstacles only, to prove it. Run the tests and the rollback check.
-2. **arena-builder: flying balls, Splash, koi ponds, streams.** Then build Lantern Banks complete, plus its bot changes.
-3. **arena-builder: Hazard strikes on fighters: the mook jong (with the Parry reversal) and the water wheel.** Finish Bamboo Bend, then Waterfall Run.
-4. **arena-builder: taiko drums,** then Thunder Drums.
-5. **arena-builder: the dragon mouth tunnel,** then Dragon Spine.
-6. **arena-builder: Planks (the fork),** then Cloud Stair. Remove the old holes from `GOLF_FU_COURSES`; the README follows.
-7. **arena-builder (client): camera flyover, ball framing and edge marker, hole map,** plus the Room's hole picker if no one has built it yet.
-8. **stage-designer: six code-made backdrops and moods.**
-9. **sound-effects-master: the sounds above.**
-10. **playtester** after steps 3, 6 and 7. `tests/smoke.sh` before merging into main (a new mode-scale change).
+1. **arena-builder:** width stations, path-coordinate furniture, Ring-out return where the fighter fell. Rebuild Bamboo Bend's shape with today's obstacles to prove it.
+2. **arena-builder:** flying balls, Splash, ponds, streams, lacquer. Then Lantern Banks.
+3. **arena-builder:** Hazard strikes on fighters (the wooden dummy with its Parry reversal, the water wheel) and firecracker strips. Finish Bamboo Bend, then Waterfall Run.
+4. **arena-builder:** drums, banked bends with balustrades, tier steps. Then Thunder Drums.
+5. **arena-builder:** the dragon mouth and the war drum. Then Dragon Spine.
+6. **arena-builder:** Planks. Then Cloud Stair. Remove the old holes from `GOLF_FU_COURSES`, and update the README.
+7. **arena-builder (client):** flyover, ball framing and edge marker, hole map, and the picker's "one hole or the full course".
+8. **stage-designer:** the six backdrops.
+9. **sound-effects-master:** the sounds.
+10. **playtester:** after steps 3, 6 and 7, and the shortcut bench after 6. `tests/smoke.sh` before merging into main.
 
-Steps 1-2 must come first. Steps 3-6 can run in parallel worktrees once step 2 is in. Nothing here needs paid OpenRouter generation.
+Steps 1-2 come first. Steps 3-6 can then run in parallel worktrees. No paid generation is needed.
 
 ## Proposed glossary lines (the builder adds them)
 
-- **Golf-Fu**: the race mode on a course of Holes: everyone tees off together and plays their own ball; first in the cup wins the Hole, most Holes wins the course. _Avoid_: minigolf, Battle golf.
-- **Hole**: one Golf-Fu course layout, from tee to cup; a Round of Golf-Fu. _Avoid_: level, course (the course is all the Holes).
+- **Golf-Fu**: the race mode: everyone tees off together and plays their own ball; first in the cup wins the Hole, most Holes wins the course. Strokes are counted only for show. _Avoid_: minigolf, Battle golf.
+- **Hole**: one Golf-Fu layout from tee to cup, a Round of Golf-Fu. _Avoid_: level, course (the course is all the Holes).
 - **Leg**: one stretch of a Hole's winding fairway between bends. _Avoid_: lane, section.
-- **Bumper**: a fixed post on a Hole that balls bounce off and fighters walk round.
-- **Riser**: a pillar that rises out of the fairway on a cycle (its seam glows first) and flings a ball resting on it.
-- **Slider**: a drum that rolls back and forth across the fairway, shoving anything in its way.
-- **Koi pond**: water in the fairway: a ball that rolls in Splashes; a fighter who falls in is rung out. _Avoid_: water hazard, lake.
+- **Bumper**, **Riser**, **Slider**: as today (fixed post; pillar rising on a cycle; drum rolling back and forth).
+- **Koi pond**: water in the fairway; a ball that rolls in Splashes, a fighter who falls in is rung out. _Avoid_: water hazard, lake.
 - **Stream channel**: running water along the fairway that carries balls and pushes fighters. _Avoid_: river, conveyor.
-- **Dragon mouth**: a stone dragon's head whose open jaws swallow a ball and spit it from its tail further along the Hole; balls only. _Avoid_: tunnel, portal, teleporter.
-- **Taiko drum**: a drum flush in the fairway that pops a rolling ball high (over a gap onto another Leg) and bounces a fighter. _Avoid_: trampoline, jump pad.
-- **Water wheel**: a bamboo wheel over a stream whose paddles block and bat balls and strike fighters. _Avoid_: windmill.
-- **Mook jong**: a spinning wooden dummy whose arms bat balls and strike fighters; a Parry reverses it. _Avoid_: training dummy (that is the Training bot), dummy.
-- **Plank**: a narrow, railless wooden walk across the void from one Leg to a later one: the short, risky way. _Avoid_: bridge, beam.
-- **Splash**: a lost ball (in water, off a Plank, into the void) returned to where it was last struck from, plus a stroke. _Avoid_: out of bounds, OB, penalty.
-- **Opening scrum**: the brawl on a Hole's wide tee lawn as everyone tees off at once. _Avoid_: melee.
+- **Dragon mouth**: a stone dragon's head that swallows a ball rolling in at the right pace while its jaws are open, and drops it from its tail further on; balls only. _Avoid_: tunnel, portal, teleporter.
+- **Taiko drum**: a drum flush in the fairway that throws a rolling ball high along its throw line and bounces a fighter. A **war drum** is a big one. _Avoid_: trampoline, jump pad.
+- **Water wheel**: a bamboo wheel whose paddles block and bat balls and strike fighters. _Avoid_: windmill.
+- **Wooden dummy**: a spinning wooden post whose arms bat balls and strike fighters; a Parry reverses it (in code `mook_jong`). _Avoid_: training dummy (that is the Training bot).
+- **Firecracker strip**: firecrackers across a lane that boost a ball and shove fighters. _Avoid_: boost pad, speed pad.
+- **Lacquered floor**: a slick deck balls slide far on. _Avoid_: ice.
+- **Banked hairpin**: a bend whose outer side rises like a wall, edged by a balustrade no one can be knocked over. _Avoid_: half-pipe, berm.
+- **Plank**: a narrow, railless walk across the void from one Leg to a later one. _Avoid_: bridge, beam.
+- **Splash**: a lost ball returned to where it was last struck (a Plank's start, off a Plank). _Avoid_: out of bounds, OB, penalty.
+- **Opening scrum**: the brawl on a Hole's opening lawn as everyone tees off at once. _Avoid_: melee.
 
 ## Open questions (each with a recommendation)
 
-1. **How many holes does a course play, and what can the Room pick?**
-   - **Recommend:** the full course is all six (about 11-14 min). The hole picker offers "one hole", "front three" (Holes 1-3, about 6 min) and "the full course from hole N".
-   - An eight-hole course would run past 20 minutes, which is too long for the party pillar.
-2. **Should strokes count for anything?**
-   - Today they don't: first in wins, and a time-out goes to the ball nearest by path.
-   - **Recommend:** keep the race, and break time-out ties by fewer strokes. Show a "fewest strokes" line on the course results as a second, bragging-only title.
-   - That way the Splash's +1 matters a little without turning Golf-Fu into stroke play.
-3. **The Ring-out return delay by walking distance: yes?**
-   - **Recommend yes.** It closes today's step-off-the-rail shortcut, and long holes and tunnels would make that shortcut much worse.
-   - With the respawn now 4 s, a step-off is already slower than before, but it still beats walking any stretch over about 25-30 m.
-   - The alternative is to bring fighters back where they went off. That is simpler, but a fighter knocked off across the void then has to walk all the way back, which feels harsh in a scrum.
-4. **Can a Parry reverse the mook jong?**
-   - **Recommend yes:** it is funny, on theme, and gives the cup guard a counter-play.
-   - The cost is one more piece of state, which is rollback-safe in `GolfFu`.
-5. **Does a koi pond ring a fighter out, or only slow them (wading)?**
-   - **Recommend a Ring-out (splash).** "I knocked you into the koi pond" is the payoff.
-   - If it proves too punishing beside the causeway on Lantern Banks, make pond 2 smaller rather than make the water harmless.
-6. **Dragon mouth strength.**
-   - It skips about 115 m. Fighters still run the coil, so on paper it saves 10-15 s.
-   - **Recommend:** bench it with bots. If it is too strong, shorten the jaws' open time, not the skip, because the long skip is the fun.
-7. **Bots and shortcuts.**
-   - **Recommend:** bots take the safe way (no outer drums, Planks or mouth) in the first build.
-   - Teach the harder bots one shortcut per hole only if the bench shows humans always beat them.
-8. **Old names.**
-   - Serpent Switchback, Pagoda Spiral and Ember Links go, though their ideas live on in Thunder Drums, Cloud Stair and Dragon Spine.
-   - **Recommend** that the user confirms the cut, or picks which old name to keep for which hole.
-9. **The name "mook jong".** The user asked for a "wooden training dummy". The spec calls it a mook jong (its real name) because "dummy" already means the Training bot in the glossary.
-   - **Recommend** the user confirms the name, or picks another ("wooden dummy" in the UI with `mook_jong` in code would also work).
-10. **Fixed camera angle on legs that run toward the camera** (Lantern Banks' corner, Waterfall Run's cascades).
-   - **Recommend:** keep the fixed angle and rely on the ball framing and hole map.
-   - Turning the camera with the path tends to disorient players in a brawler.
+1. **Do fighters skid on lacquer?**
+   - It would be funny, but it needs `Fighter.step` friction per surface.
+   - **Recommend:** balls only at first; try fighter skid later.
+2. **Who stands on a balustraded bank?** A bank with no Ring-outs may become a resting spot.
+   - **Recommend:** it is fine. It is the long way's reward, and strikes still drain Balance there.
+3. **The gamble balance numbers are estimates.**
+   - **Recommend:** build the shortcut bench in step 6 and tune toward the shortcut winning 45-55% for a decent player. Tune by the mouth's speed window, the drums' skin size and the Planks' length; leave the long way alone.
+4. **The see-saw** (a tea-tray floor that tips under a ball).
+   - **Recommend:** keep it for a seventh hole later, since it is the one borrowed idea that needs new stored floor state.
+5. **Stalls with no time limit.** For example, bots stuck on a hole.
+   - **Recommend:** nothing in this course should stall a human. If all-bot or AFK Rooms stall, decide separately; this design does not need a limit.
