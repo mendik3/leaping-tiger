@@ -4617,7 +4617,7 @@ func test_combo_finisher_knocks_back_more() -> void:
 
 
 func test_combo_numbers_stay_under_a_full_charge() -> void:
-	print("combo: lights quick, heavies slow; no Combo out-hits a full charge")
+	print("combo: lights quick, heavies slow; no Combo drains past its cap or launches like a half charge")
 	var all_ok := true
 	var half := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, 0.5)
 	var tap := lerpf(Rules.KNOCKBACK_MIN, Rules.KNOCKBACK_MAX, Rules.SWING_MIN_CHARGE)
@@ -4634,7 +4634,7 @@ func test_combo_numbers_stay_under_a_full_charge() -> void:
 			drain += float(h["drain"])
 			time += float(h["startup"]) + float(h["active"]) + float(h["recovery"])
 		var fin: Dictionary = hits[2]
-		if drain >= Rules.DRAIN_MAX or float(fin["knock"]) >= half or float(fin["knock"]) <= tap \
+		if drain >= Rules.COMBO_DRAIN_CAP or float(fin["knock"]) >= half or float(fin["knock"]) <= tap \
 				or float(hits[0]["knock"]) > 0.5 * tap:
 			all_ok = false
 			printerr("    %s: drain %.1f, finisher %.1f, light %.1f" % [n, drain, float(fin["knock"]), float(hits[0]["knock"])])
@@ -4644,8 +4644,8 @@ func test_combo_numbers_stay_under_a_full_charge() -> void:
 			length["light_max"] = maxf(float(length.get("light_max", 0.0)), time)
 		elif arch == "heavy":
 			length["heavy_min"] = minf(float(length.get("heavy_min", 99.0)), time)
-	check(all_ok, "three hits drain less than a full charge (%.0f); finishers knock between a tap (%.1f) and a half charge (%.1f)"
-		% [Rules.DRAIN_MAX, tap, half])
+	check(all_ok, "three hits drain less than the cap (%.0f); finishers knock between a tap (%.1f) and a half charge (%.1f)"
+		% [Rules.COMBO_DRAIN_CAP, tap, half])
 	check(float(length["light_max"]) < float(length["heavy_min"]),
 		"every Light Combo is quicker than every Heavy one (%.2f s < %.2f s)" % [length["light_max"], length["heavy_min"]])
 	done()

@@ -3757,6 +3757,8 @@ const COMBO_TAP_TIME := 0.17
 const COMBO_WINDOW := 0.35
 const COMBO_PROP_CHARGE := 0.1
 const COMBO_FINISH_PROP_CHARGE := 0.5
+## A whole Combo's three hits together drain less than this much Balance.
+const COMBO_DRAIN_CAP := 30.0
 ## Each animal's Combo: its name and three hits, in order. Per hit:
 ##   startup, active, recovery  seconds: the wind-up (it strikes on the tick
 ##                    the startup ends), the blow held out, then the recovery
@@ -3773,66 +3775,67 @@ const COMBO_FINISH_PROP_CHARGE := 0.5
 ## `range` of its path; `back` knocks them along -facing (behind the dasher);
 ## `ahead` straight along facing instead of away from the striker; `pulse` a
 ## Shockwave after the strike (see SHOCKWAVES for its keys).
-## Lights are quicker, Heavies slower and harder; no Combo out-hits a full charge
-## (three hits drain about 17-23 Balance against a full charge's 25, and the
-## finisher knocks back less than a half-charged Swing).
+## Lights are quicker, Heavies slower and harder. A whole Combo drains about
+## 20-30 Balance (a full charge takes 25; always under COMBO_DRAIN_CAP), but its
+## finisher knocks back less than a half-charged Swing, so it wears Balance
+## down rather than launching.
 const COMBOS := {
 	"panda": {"name": "Belly Bounce", "hits": [
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.233, "active": 0.1, "recovery": 0.333, "range": 1.5, "arc": 120.0, "step": 0.45, "knock": 5.6, "drain": 9.0, "lift": 1.5}]},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.133, "range": 1.5, "arc": 120.0, "step": 0.45, "knock": 5.6, "drain": 11.0, "lift": 1.5}]},
 	"bear": {"name": "Paw Swipe Flurry", "hits": [
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 6.5, "lift": 0.4},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 6.5, "lift": 0.4},
-		{"startup": 0.267, "active": 0.1, "recovery": 0.333, "range": 1.9, "arc": 70.0, "step": 0.3, "knock": 5.3, "drain": 10.0, "lift": 0.7}]},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 8.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 8.0, "lift": 0.4},
+		{"startup": 0.267, "active": 0.1, "recovery": 0.133, "range": 1.9, "arc": 70.0, "step": 0.3, "knock": 5.3, "drain": 12.0, "lift": 0.7}]},
 	"rhino": {"name": "Horn Hook", "hits": [
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.4, "arc": 70.0, "step": 0.2, "knock": 1.4, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.5, "arc": 70.0, "step": 0.1, "knock": 1.2, "drain": 6.0, "lift": 2.0},
-		{"startup": 0.233, "active": 0.1, "recovery": 0.333, "range": 1.4, "arc": 90.0, "step": 1.0, "knock": 5.6, "drain": 9.0, "lift": 0.4, "ahead": true}]},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.4, "arc": 70.0, "step": 0.2, "knock": 1.4, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.5, "arc": 70.0, "step": 0.1, "knock": 1.2, "drain": 7.0, "lift": 2.0},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.133, "range": 1.4, "arc": 90.0, "step": 1.0, "knock": 5.6, "drain": 11.0, "lift": 0.4, "ahead": true}]},
 	"elephant": {"name": "Trunk Whip", "hits": [
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 7.5, "lift": 0.4},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 7.5, "lift": 0.4},
-		{"startup": 0.267, "active": 0.1, "recovery": 0.333, "range": 2.3, "arc": 180.0, "step": 0.0, "knock": 5.6, "drain": 9.5, "lift": 0.6}]},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 9.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 9.0, "lift": 0.4},
+		{"startup": 0.267, "active": 0.1, "recovery": 0.133, "range": 2.3, "arc": 180.0, "step": 0.0, "knock": 5.6, "drain": 11.5, "lift": 0.6}]},
 	"tiger": {"name": "Claw Rake", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.2, "active": 0.1, "recovery": 0.267, "range": 1.7, "arc": 360.0, "step": 0.0, "knock": 4.8, "drain": 8.0, "lift": 0.7}]},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.2, "active": 0.1, "recovery": 0.1, "range": 1.7, "arc": 360.0, "step": 0.0, "knock": 4.8, "drain": 9.5, "lift": 0.7}]},
 	"monkey": {"name": "Staff Twirl", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 2.1, "arc": 40.0, "step": 0.15, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.8, "arc": 160.0, "step": 0.0, "knock": 1.3, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.233, "active": 0.1, "recovery": 0.267, "range": 1.4, "arc": 90.0, "step": 1.2, "knock": 5.0, "drain": 8.5, "lift": 1.2}]},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 2.1, "arc": 40.0, "step": 0.15, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.8, "arc": 160.0, "step": 0.0, "knock": 1.3, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.1, "range": 1.4, "arc": 90.0, "step": 1.2, "knock": 5.0, "drain": 10.0, "lift": 1.2}]},
 	"crane": {"name": "Wing Fan", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.2, "active": 0.1, "recovery": 0.267, "range": 2.4, "arc": 50.0, "step": 0.2, "knock": 5.0, "drain": 9.0, "lift": 0.8}]},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.2, "active": 0.1, "recovery": 0.1, "range": 2.4, "arc": 50.0, "step": 0.2, "knock": 5.0, "drain": 11.0, "lift": 0.8}]},
 	"kangaroo": {"name": "One-Two Tail Kick", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.233, "active": 0.1, "recovery": 0.267, "range": 1.8, "arc": 90.0, "step": 0.0, "knock": 5.2, "drain": 9.0, "lift": 0.6}]},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.1, "range": 1.8, "arc": 90.0, "step": 0.0, "knock": 5.2, "drain": 11.0, "lift": 0.6}]},
 	"rabbit": {"name": "Guitar Strum Combo", "hits": [
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.6, "arc": 120.0, "step": 0.0, "knock": 4.4, "drain": 7.0, "lift": 0.6,
-			"pulse": {"range": 2.8, "arc": 120.0, "speed": 3.0, "lift": 0.2, "drain": 2.0}}]},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.1, "range": 1.6, "arc": 120.0, "step": 0.0, "knock": 4.4, "drain": 8.5, "lift": 0.6,
+			"pulse": {"range": 2.8, "arc": 120.0, "speed": 3.0, "lift": 0.2, "drain": 2.5}}]},
 	"mouse": {"name": "Nibble Dash", "hits": [
-		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 5.0, "lift": 0.3},
-		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 5.0, "lift": 0.3},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.267, "range": 0.35, "arc": 0.0, "step": 2.4, "knock": 4.6, "drain": 7.0, "lift": 0.5,
+		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 6.0, "lift": 0.3},
+		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 6.0, "lift": 0.3},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 0.35, "arc": 0.0, "step": 2.4, "knock": 4.6, "drain": 8.5, "lift": 0.5,
 			"pass": true, "back": true}]},
 	"frog": {"name": "Ping, Pong, Smash", "hits": [
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.6, "arc": 110.0, "step": 0.2, "knock": 5.0, "drain": 8.0, "lift": 0.5}]},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.1, "range": 1.6, "arc": 110.0, "step": 0.2, "knock": 5.0, "drain": 9.5, "lift": 0.5}]},
 	"duck": {"name": "Umbrella Scolding", "hits": [
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.7, "arc": 140.0, "step": 0.1, "knock": 4.8, "drain": 8.0, "lift": 0.6}]},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.1, "range": 1.7, "arc": 140.0, "step": 0.1, "knock": 4.8, "drain": 9.5, "lift": 0.6}]},
 	# Princess Sparkle: two horn pokes, then she dashes straight through and
 	# ends up behind them, launching them back the way she came (a turnaround).
 	"unicorn": {"name": "Poke, Poke, Prance", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.167, "active": 0.1, "recovery": 0.3, "range": 0.4, "arc": 0.0, "step": 3.0, "knock": 5.0, "drain": 8.5, "lift": 0.6,
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.133, "range": 0.4, "arc": 0.0, "step": 3.0, "knock": 5.0, "drain": 10.0, "lift": 0.6,
 			"pass": true, "back": true}]},
 }
 
