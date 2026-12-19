@@ -21,7 +21,7 @@ The modules in `scripts/shared/hazards/golf_fu/` are static and keep no state:
 | `sight.gd` | `GolfFuSight` | bots' sight lines (`clear_line`, `sight_ahead`, risky lines) |
 | `gimmick.gd` | `GolfFuGimmick` | the base class of a gimmick family: every hook, doing nothing, documented |
 | `gimmicks.gd` | `GolfFuGimmicks` | finds a hole's families, and their test holes, by file name; `RESERVED` key names |
-| `gimmicks/<key>.gd` | one per family | `bridges` (Bridges and Planks); `gong_gates` (B); builder C's `see_saws`, `crumbling_tiles`, `winds`, `carry`, `courts` (the turning courtyard) and `tide` (shallows, boats, floating lanterns) |
+| `gimmicks/<key>.gd` | one per family | `bridges` (Bridges and Planks); builder B's strikers `mook_jongs` (wooden dummies and the gauntlet), `water_wheels`, `gong_gates`, `temple_bells`, `abacus` and `taiko_drums`, with `strike.gd` (`GolfFuStrike`, their shared Hazard strike and bot helpers); builder C's `see_saws`, `crumbling_tiles`, `winds`, `carry`, `courts` (the turning courtyard) and `tide` (shallows, boats, floating lanterns) |
 
 Client side: `arena_views/golf_fu.gd` is the hole's view; `golf_fu_floor_view.gd` draws walls and has `build_deck()` for deck-like pieces; `arena_views/golf_fu/gimmick_view.gd` is the base of a family's look; `arena_views/golf_fu_props.gd` (`GolfFuProps`) and `scripts/client/golf_fu_fx/` (`GolfFuFx`) are the prop and effect kits.
 
@@ -64,7 +64,7 @@ Override only what you need (`gimmick.gd` documents each). Each is handed the `G
 | `ball_hidden(course, id)` | `course.is_lost(id)` | a ball riding inside something (a trap lantern, the dragon): it can't be struck; hide it in your view |
 | `hold(course, at, y, radius)` | inside `Fighter.step` (`resolve_solid`, after the walls) | your own tall walls, held at any height (the courtyard ring) |
 | `keeps_smashed(course, pos, radius) -> bool` | a Smash lands (`Hazard.keeps_smashed`) | true where one of your `hold` walls stopped it: it stays in, at zero Balance, as at edge walls (else it is flung on, caught again, forever) |
-| `bot_keep_off`, `bot_goal`, `bot_shot` | the Golf-Fu bot | the bot API, see "Bots" below |
+| `bot_keep_off`, `bot_goal`, `bot_shot` (and `bot_target`, `bot_swing`) | the Golf-Fu bot | the bot API, see "Bots" below |
 | `piece_open(course, piece, at)`, `piece_lift(course, piece, t)` | the floor asks | a gone tile, a tilted deck; floor, rails, heights and progress follow |
 | `to_array()`, `apply_array(view)` | snapshots | what your view needs |
 | `leave(id)` | a fighter left | forget it |
@@ -79,6 +79,13 @@ these and nothing else (no family names in `bot_brain.gd`):
 - `bot_keep_off(course, id, at, rivals) -> Array`: floor piece indices not to walk onto now (a see-saw with a rival on it, tiles not whole, the Plank before a gust). `rivals` are the other fighters' (x, z). Never the piece the bot stands on. Every family's answers count.
 - `bot_goal(course, id, at, to) -> Vector2`: somewhere to walk instead of `to` (a gate to wait at, the ball to carry, a drum to step on). The first family with a say wins.
 - `bot_shot(course, id, ball, aim, charge) -> Dictionary`: the bot is about to play its ball along `aim`, letting go at `charge` (0..1, 0 a tap). `{}` for no say; `{"wait": true}` holds it (the bot walks and waits as usual, and it counts as no stall); `{"aim": Vector2}` and/or `{"charge": float}` play it differently. A wait from any family holds; else the first aim and charge given are used.
+
+Two more say what those three cannot (builder B's strikers):
+
+- `bot_target(course, ball, goal) -> Vector2`: where to play the ball resting at `ball` instead of `goal` (beside a dummy's sweep, down a gauntlet's lane, a putting spot beside a cup the arms sweep). Every family in turn may move it; a spot moved near the cup is putted to like the cup. This is builder A's three-argument `bot_goal`, renamed because `bot_goal` is where a bot walks.
+- `bot_swing(course, id, at) -> Dictionary`: a Swing to make now where the bot stands, at something that is not its ball (a gong, an abacus bead): `{"aim": Vector2, "charge": float}` (charge 0, a tap, if left out). The first family with a say wins.
+
+A family's bot hooks have only the fighter's id: a family that needs its stats keeps each fighter's animal (`GolfFuStrike.note_animals` in `round_step`) and reads them with `GolfFuStrike.stat`, `shot_speed`, `shot_charge`, `shot_delay` and `legal_charge`. A `"charge"` from `bot_shot` is kept clear of the projectile window by the bot. Keep the hooks cheap: they run every tick for every bot (the dummies cache their shot timing per release slot in a static, never in Round state).
 
 Test them with lone bots of every archetype on your test hole (`GolfFuSolo.every_archetype`).
 
