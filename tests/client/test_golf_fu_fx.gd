@@ -25,7 +25,7 @@ var _drum_prop: Node3D
 var _dragon: DragonMouthFx
 var _dragon_head: Node3D
 var _plank: PlankFx
-var _splash: DunkFx
+var _dunk: DunkFx
 var _strip: RocketStripFx
 # Batch 2.
 var _kicker: KickerFx
@@ -104,7 +104,7 @@ func _build() -> void:
 	_dragon.setup(_dragon_head, tail)
 	_dragon.set_body(PackedVector3Array([_o + Vector3(-10, 1, 12), _o + Vector3(-15, 1, 14), _o + Vector3(-20, 1, 12)]))
 	_plank = _fx(PlankFx.new())
-	_splash = _fx(DunkFx.new())
+	_dunk = _fx(DunkFx.new())
 	_strip = _fx(RocketStripFx.new())
 	_strip.setup(_o, _o + Vector3(5, 0, 0))
 	_build_batch2()
@@ -271,8 +271,8 @@ func _hammer(t: float) -> void:
 		_drum.bounce(_o + Vector3(10, 0.3, 10), 1.0)
 		_dragon.spit(_o, Vector3.RIGHT)
 		_plank.step(_o)
-		_splash.poof(_o + Vector3.UP * 0.65, _frame % 20 == 0)
-		_splash.pop_back(_o + Vector3.UP * 0.65, Color.RED)
+		_dunk.poof(_o + Vector3.UP * 0.65, _frame % 20 == 0)
+		_dunk.pop_back(_o + Vector3.UP * 0.65, Color.RED)
 		_strip.launch(_o, Vector3.RIGHT)
 	if _frame == 30:
 		_mook.reversal(_o + Vector3.UP, -1.0)

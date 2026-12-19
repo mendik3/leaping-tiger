@@ -1,8 +1,9 @@
 class_name GolfFuFx
 extends Node3D
-## The shared kit under the Golf-Fu piece effects (client only, look only; the
-## mook jong, water-wheel, stream gutter, koi pond, taiko drum, dragon mouth,
-## plank bridge, lost ball and firecracker strip each extend it). Nothing here
+## The shared kit under the Golf-Fu piece effects (client only, look only;
+## every *Fx in scripts/client/golf_fu_fx/ extends it: the Wooden dummy, Water
+## wheel, Stream channel, Koi pond, Taiko drum, Dragon mouth, Plank, Dunk,
+## Rocket strip and the rest of the course's gimmicks). Nothing here
 ## reads or writes the simulation: a builder adds one effect node to the arena
 ## view (at the origin, unrotated: every position given to it is in its parent's
 ## space, already lifted to the course's height) and calls its functions.
