@@ -333,11 +333,15 @@
 <circle cx="499.2" cy="332.2" r="3.8" fill="#8a5a12" stroke="#3b2a1a" stroke-width="1.0" />
 <polyline points="675.5,374.5 678.9,374.6 682.3,374.6 685.7,374.6 689.2,374.6 692.6,374.6 696.0,374.6 699.4,374.6 702.8,374.6 706.3,374.6 709.7,374.6 713.1,374.6 716.5,374.6 719.9,374.6 723.3,374.6 726.8,374.6 730.2,374.6 733.6,374.6 737.0,374.6 740.4,374.6 743.8,374.6 747.3,374.6 750.7,374.6 754.1,374.6 757.5,374.6 760.9,374.6 764.4,374.6" fill="none" stroke="#3d5a12" stroke-width="4.0" />
 <polyline points="675.5,419.2 678.9,419.0 682.3,419.0 685.7,419.0 689.2,419.0 692.6,419.0 696.0,419.0 699.4,419.0 702.8,419.0 706.3,419.0 709.7,419.0 713.1,419.0 716.5,419.0 719.9,419.0 723.3,419.0 726.8,419.0 730.2,419.0 733.6,419.0 737.0,419.0 740.4,419.0 743.8,419.0 747.3,419.0 750.7,419.0 754.1,419.0 757.5,419.0 760.9,419.0 764.4,419.0" fill="none" stroke="#3d5a12" stroke-width="4.0" />
-<polygon points="678.9,377.0 685.7,377.0 692.6,377.0 699.4,377.0 706.3,377.0 713.1,377.0 719.9,377.0 726.8,377.0 733.6,377.0 740.4,377.0 747.3,377.0 754.1,377.0 760.9,377.0 760.9,416.6 754.1,416.6 747.3,416.6 740.4,416.6 733.6,416.6 726.8,416.6 719.9,416.6 713.1,416.6 706.3,416.6 699.4,416.6 692.6,416.6 685.7,416.6 678.9,416.6" fill="#c0392b" stroke="none" stroke-width="0.0" fill-opacity="0.18"/>
-<polyline points="689.2,381.0 697.4,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
-<polyline points="709.7,381.0 717.9,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
-<polyline points="730.2,381.0 738.4,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
-<polyline points="750.7,381.0 758.9,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polygon points="607.3,375.6 612.8,376.4 618.4,376.9 624.2,377.0 631.1,377.0 637.9,377.0 644.7,377.0 651.6,377.0 658.4,377.0 665.2,377.0 672.1,377.0 678.9,377.0 685.7,377.0 692.6,377.0 699.4,377.0 706.3,377.0 713.1,377.0 719.9,377.0 726.8,377.0 733.6,377.0 740.4,377.0 747.3,377.0 754.1,377.0 760.9,377.0 760.9,416.6 754.1,416.6 747.3,416.6 740.4,416.6 733.6,416.6 726.8,416.6 719.9,416.6 713.1,416.6 706.3,416.6 699.4,416.6 692.6,416.6 685.7,416.6 678.9,416.6 672.1,416.6 665.2,416.6 658.4,416.6 651.6,416.6 644.7,416.6 637.9,416.6 631.1,416.6 624.2,416.6 616.4,416.5 608.4,415.8 600.4,414.7" fill="#c0392b" stroke="none" stroke-width="0.0" fill-opacity="0.18"/>
+<polyline points="615.3,380.7 622.2,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="634.5,381.0 642.7,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="655.0,381.0 663.2,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="675.5,381.0 683.7,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="696.0,381.0 704.2,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="716.5,381.0 724.7,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="737.0,381.0 745.2,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="757.5,381.0 765.7,388.9" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
 <circle cx="692.6" cy="396.8" r="15.7" fill="#c0841a" stroke="#8a5a12" stroke-width="1.5" fill-opacity="0.16" stroke-dasharray="5,3"/>
 <polyline points="692.6,396.8 707.6,401.5" fill="none" stroke="#8a5a12" stroke-width="3.0" />
 <polyline points="692.6,396.8 681.1,407.5" fill="none" stroke="#8a5a12" stroke-width="3.0" />
@@ -395,9 +399,9 @@
 <polyline points="719.9,396.8 719.9,465.2" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
 <rect x="510.3" y="451.2" width="419.2" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
 <text x="719.9" y="466.2" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">the gauntlet: three dummies, one rhythm; walk the opening wave</text>
-<polyline points="616.9,406.9 507.5,475.3" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
-<rect x="101.5" y="461.3" width="406.0" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
-<text x="304.5" y="476.3" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">pace mark: a soft Swing from here on the DONG meets the wave</text>
+<polyline points="616.9,406.9 466.5,434.3" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
+<rect x="80.3" y="420.3" width="386.2" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
+<text x="273.4" y="435.3" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">pace mark: softest Swing (charge 0.3 or less) on the DONG</text>
 <polyline points="668.7,385.9 709.7,303.9" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
 <rect x="610.8" y="289.9" width="551.2" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
 <text x="886.4" y="304.9" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">bamboo ski-jump: 11+ m/s at the lip clears the dummies; short lands among the arms</text>
@@ -782,11 +786,15 @@
 <circle cx="-169.4" cy="528.1" r="8.2" fill="#8a5a12" stroke="#3b2a1a" stroke-width="1.0" />
 <polyline points="217.5,621.0 225.0,621.2 232.5,621.2 240.0,621.2 247.5,621.2 255.0,621.2 262.5,621.2 270.0,621.2 277.5,621.2 285.0,621.2 292.5,621.2 300.0,621.2 307.5,621.2 315.0,621.2 322.5,621.2 330.0,621.2 337.5,621.2 345.0,621.2 352.5,621.2 360.0,621.2 367.5,621.2 375.0,621.2 382.5,621.2 390.0,621.2 397.5,621.2 405.0,621.2 412.5,621.2" fill="none" stroke="#3d5a12" stroke-width="4.0" />
 <polyline points="217.5,719.0 225.0,718.8 232.5,718.8 240.0,718.8 247.5,718.8 255.0,718.8 262.5,718.8 270.0,718.8 277.5,718.8 285.0,718.8 292.5,718.8 300.0,718.8 307.5,718.8 315.0,718.8 322.5,718.8 330.0,718.8 337.5,718.8 345.0,718.8 352.5,718.8 360.0,718.8 367.5,718.8 375.0,718.8 382.5,718.8 390.0,718.8 397.5,718.8 405.0,718.8 412.5,718.8" fill="none" stroke="#3d5a12" stroke-width="4.0" />
-<polygon points="225.0,626.5 240.0,626.5 255.0,626.5 270.0,626.5 285.0,626.5 300.0,626.5 315.0,626.5 330.0,626.5 345.0,626.5 360.0,626.5 375.0,626.5 390.0,626.5 405.0,626.5 405.0,713.5 390.0,713.5 375.0,713.5 360.0,713.5 345.0,713.5 330.0,713.5 315.0,713.5 300.0,713.5 285.0,713.5 270.0,713.5 255.0,713.5 240.0,713.5 225.0,713.5" fill="#c0392b" stroke="none" stroke-width="0.0" fill-opacity="0.18"/>
-<polyline points="247.5,635.2 265.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
-<polyline points="292.5,635.2 310.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
-<polyline points="337.5,635.2 355.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
-<polyline points="382.5,635.2 400.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polygon points="67.7,623.5 79.9,625.3 92.1,626.3 105.0,626.5 120.0,626.5 135.0,626.5 150.0,626.5 165.0,626.5 180.0,626.5 195.0,626.5 210.0,626.5 225.0,626.5 240.0,626.5 255.0,626.5 270.0,626.5 285.0,626.5 300.0,626.5 315.0,626.5 330.0,626.5 345.0,626.5 360.0,626.5 375.0,626.5 390.0,626.5 405.0,626.5 405.0,713.5 390.0,713.5 375.0,713.5 360.0,713.5 345.0,713.5 330.0,713.5 315.0,713.5 300.0,713.5 285.0,713.5 270.0,713.5 255.0,713.5 240.0,713.5 225.0,713.5 210.0,713.5 195.0,713.5 180.0,713.5 165.0,713.5 150.0,713.5 135.0,713.5 120.0,713.5 105.0,713.5 87.9,713.2 70.2,711.7 52.7,709.2" fill="#c0392b" stroke="none" stroke-width="0.0" fill-opacity="0.18"/>
+<polyline points="85.3,634.5 100.6,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="127.5,635.2 145.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="172.5,635.2 190.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="217.5,635.2 235.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="262.5,635.2 280.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="307.5,635.2 325.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="352.5,635.2 370.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+<polyline points="397.5,635.2 415.5,652.6" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
 <circle cx="255.0" cy="670.0" r="34.5" fill="#c0841a" stroke="#8a5a12" stroke-width="1.5" fill-opacity="0.16" stroke-dasharray="5,3"/>
 <polyline points="255.0,670.0 288.0,680.2" fill="none" stroke="#8a5a12" stroke-width="3.0" />
 <polyline points="255.0,670.0 229.7,693.4" fill="none" stroke="#8a5a12" stroke-width="3.0" />
@@ -878,7 +886,8 @@
 <rect x="810" y="684" width="14" height="10" fill="#c0841a" fill-opacity="0.35"/><text x="828" y="693" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">arms whirling: bats balls back, strikes fighters</text>
 <text x="610" y="718" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Each dummy lifts its arms for 1.6 s, the next 0.7 s later: a wave</text>
 <text x="610" y="735" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">at ~5.7 m/s. Walking in on the DONG gives 0.45-0.54 s of slack</text>
-<text x="610" y="752" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">(heavy to light); a ball entering at 6-7.5 m/s on the polished</text>
-<text x="610" y="769" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">lacquer lane gets 0.3-0.5 s. Early or late: batted back.</text>
-<text x="610" y="786" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Neighbours spin opposite ways, like gears; one shared phase.</text>
+<text x="610" y="752" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">(heavy to light). The lacquer starts at the pace mark: a soft Swing</text>
+<text x="610" y="769" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">(charge 0.1-0.3, below every projectile window) enters at 6-8.2 m/s</text>
+<text x="610" y="786" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">with 0.3-0.5 s of slack. Early or late: batted back.</text>
+<text x="610" y="803" font-size="12" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Neighbours spin opposite ways, like gears; one shared phase.</text>
 </g></svg>

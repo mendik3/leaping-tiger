@@ -2,6 +2,35 @@
 
 This was designed on 2026-12-19 from decisions the user passed on through the coordinator, and revised several times that day. Each revision followed the user's reading of a draft, the user's answers to a set of questions on new gimmicks, or a Fable review of the previous version (`build/REVIEW_FABLE.md`). The designer never spoke with the user directly.
 
+## Changed after the bench
+
+The bench (`build/golf_fu_bench.md`, measured on main 984a104) corrected this spec's numbers. The core-engine and fighter-rules builders are already working from the earlier version, so each change is marked with whom it affects.
+
+1. **Fighter rules: landing on another Leg is a Ring-out** (it replaces the old leg-jump guard, which puffed a fighter back after 0.5 s and only counted forward jumps).
+   - The bench found knocks carry a fighter 9.4 m past an edge at full Balance and 16-23 m at half, a smash about 53 m, and a knocked duck's umbrella 8.8-14.3 m. No hedge or gap width can stop that.
+   - The rule: a fighter who leaves the floor (knock, glide, dash, Recovery) and lands where its path progress differs by more than `GOLF_FU_SKIP_GUARD` 20 m from where it left counts as rung out. That holds forward or back.
+   - It comes back after the normal 4 s, on the Leg and at the path distance it left from.
+   - Sanctioned routes are exempt: bridges, drum B's throw and boats.
+2. **Fighter rules: a Recovery heads for the Leg the fighter left from**, never the nearest Leg. On a real 8 m gap, the bench's Recoveries took the far Leg 5 times.
+3. **Core engine: hedges stay only where gaps are under 8.5 m** (Thunder Drums). The rule above covers every wider gap. There is no change to the hedge test, only to its reason.
+4. **Fighter rules: carry zones need their own pickup.** Walking into a ball never moves it today (fighters pass through balls).
+   - The one contact is the duck's glide landing, which whacks her own ball 0.84 m and counts it as a stroke. That is worth fixing or keeping on purpose.
+5. **Bots, before any hole is built: fix the lone-bot stalls the bench found.**
+   - The panda taps Combos forever beside its ball at a rail (serpent s 114.6, pagoda s 76.9).
+   - The sprinting elephant walks into a rail with its ball 0.7 m away (pagoda s 71.8).
+   - With no time limit, these stall a Room.
+6. **Bot gate formula:** a hole's expected time is length / 5.5 + 2.0 s per stroke, times 1.5 for gimmicks, and a lone bot must finish within twice that on 20 seeds. The old figure was 1.2 s per stroke.
+7. **Hole data only (no builder yet):**
+   - Bamboo Bend's lacquer now starts at the pace mark (s 78), so a soft Swing below every projectile window makes the gauntlet.
+   - The courtyard's doors are 226° apart.
+   - The dragon tongue's speed range is capped at a real Swing's 14.6 m/s.
+
+Times corrected throughout:
+- **Per stroke:** 1.6-2.3 s, not 1.2.
+- **Per hole alone:** 60-120 s, not 35-65.
+- **Full putts:** 45 m (heavy), 41 m (medium), 37 m (light).
+- **Does the ball wait?** It waits for a walker (0.7-2 s on long putts), but not for a sprinter, who gets there first.
+
 **What the user decided:**
 - **Holes:** every hole winds and is 130-300 m long. The course has nine holes, each built round two or three gimmicks with a clear identity.
 - **Picking holes:** the Room's hole picker offers one hole or the full course, so every hole must stand alone.
@@ -56,7 +85,11 @@ This was designed on 2026-12-19 from decisions the user passed on through the co
   - Jade Pavilion: surfaces.
 
   Holes 4-6 add moving routes, and 7-9 mix them over the void.
-- **Course time:** everyone walks at 5.5 m/s and a stroke costs about 1-1.5 s, because the ball outruns its fighter and waits. A hole takes about its length / 5.5 + 1.2 s per stroke, plus fighting: 35-65 s alone, more in a scrum. The full course should run about 10-14 minutes with four players.
+- **Course time:** everyone walks at 5.5 m/s.
+  - **A stroke** costs 1.6-2.3 s (benched): the charge (1.0 s light to 1.4 s heavy at full), 0.3 s recovery, and lining up.
+  - **A full putt** rolls 45 / 41 / 37 m (heavy / medium / light).
+  - **A hole** takes about 60-120 s alone at today's bot pace (about 40 s per 100 m walking, 28 s sprinting), more in a scrum.
+  - **The full course** (1,848 m) should run about 12-18 minutes with four players, fighting included. If that is too long for a party, the picker's single holes are the short game.
 - **Every hole stands alone:** its own mood, gimmicks, opening and a way out of the scrum.
 
 ## Course-wide rules
@@ -65,9 +98,9 @@ This was designed on 2026-12-19 from decisions the user passed on through the co
 - In Golf-Fu every fighter walks at `GOLF_FU_WALK` 5.5 m/s and sprints at `SPRINT_MOVE_MULT` (1.35x, so 7.4 m/s), whatever its archetype.
 - Traits that change walking speed (for example Prance) do nothing in Golf-Fu. The trait line in the picker greys out there.
 - Everything else stays per animal: weight, Balance, reach, power, charge time and Signatures.
-- **Signatures that move a fighter** (dashes, glides, hops) still work. The leg-jump guard below stops them from skipping a hole.
+- **Signatures that move a fighter** (dashes, glides, hops) still work. Landing on another Leg counts as a Ring-out (below), so they can't skip a hole. The duck's glide carries 5.1-5.3 m above floor level and can reach a ledge 6.7-6.9 m out.
 - **Signature speed boosts:** a Signature whose effect is a timed walking-speed boost gives no speed in Golf-Fu, but keeps its other effects. (Open question 1.)
-- Ball speed still differs by power: a full Swing sends a ball about 13.3 m/s for a light fighter and 14.7 m/s for a heavy. Every speed gate below is 11 m/s or less, so every archetype can make it.
+- Ball speed still differs by power: a full Swing sends a ball about 13.3 m/s for a light fighter and 14.7 m/s for a heavy. Every speed gate below is 11 m/s or less, so every archetype can make it from close enough. On the flat, a full Swing still has 11 m/s after 11 m (light), 15 m (medium) or 19 m (heavy).
 
 ### Front-runner (the catch-up rule)
 - **Who:** the Front-runner is the fighter whose **path progress** leads the next fighter's by at least `GOLF_FU_CATCHUP_LEAD` 15 m. At most one fighter at a time.
@@ -91,7 +124,7 @@ This was designed on 2026-12-19 from decisions the user passed on through the co
   - **On:** a red paper lantern pops up and bobs above the fighter's head, with a low festival drum BONG. Its name tag and its hole-map dot get the lantern too.
   - **Off:** the lantern blows out in a puff of smoke, with a soft wind-chime.
   - Readable from across the screen in a four-player scramble.
-- **Fit with the holes:** a Front-runner can't sprint through the gauntlet's wave (walking still rides it), can't sprint for a gate before it shuts, and wades the flood at wading pace like everyone. Several gimmicks reward sprinting, so the catch-up rule bites where the routes are.
+- **Fit with the holes:** a Front-runner can't sprint through the gauntlet's wave (walking still rides it), has less time at the gong gate (it still makes it, about 1.6 s to spare), and wades the flood at wading pace like everyone. Several gimmicks reward sprinting, so the catch-up rule bites where the routes are.
 - **Bots** treat the Front-runner as their favourite target when one is in reach.
 - **Determinism:** the state is the Front-runner's index, its start tick and the last change tick, kept in `GolfFu` or `RoundSim` script variables.
 
@@ -130,14 +163,18 @@ This was designed on 2026-12-19 from decisions the user passed on through the co
 - **Into a koi pond:** it counts as a Ring-out, and the fighter comes back on the bank by the same rule.
 - **The tide shallows are floor:** fighters wade there and are not rung out.
 
-### The leg-jump guard and hedges
-- **Hedges:** where a Leg's edge comes within `GOLF_FU_HEDGE_GAP` 8.5 m of a Leg more than 40 m of path away, the script draws a **hedge**.
-  - A hedge is a full-height wall for fighters and balls, so no knock, glide or dash crosses there.
-  - Drum and kicker flights pass over it.
-  - Today that is Thunder Drums' tee lawn, middle terrace and dais. Cloud Stair was spaced wider instead (13 m gaps).
-- **The guard:** a fighter whose path progress jumps forward by more than `GOLF_FU_SKIP_GUARD` 20 m while not on the floor is puffed back to the spot it left the floor from, after 0.5 s. "Not on the floor" covers a knock, glide or dash across the void.
+### Landing on another Leg, and hedges
+- **The rule:** landing on another Leg counts as a Ring-out. It replaces the old leg-jump guard.
+  - It applies to a fighter who leaves the floor (knocked, gliding, dashing, Recovering) and lands where its path progress differs by more than `GOLF_FU_SKIP_GUARD` 20 m from where it left, forward or back.
+  - It comes back after `GOLF_FU_RESPAWN_TIME` (4 s) on the Leg and at the path distance it left from.
+  - The bench showed why no gap is wide enough: knocks carry a fighter 9.4 m past an edge at full Balance, 16-23 m at half and about 53 m as a Smash. A knocked duck's umbrella reaches 8.8-14.3 m.
+  - So being knocked across to another Leg costs what falling does. It is never a shortcut, and never a jackpot for the attacker either.
   - Sanctioned routes are exempt: Planks, bridges, the dragon's back, the see-saw, drum B's fighter throw and boats.
-  - This covers gaps between 8.5 m and about 20 m, which no hedge marks.
+- **A Recovery** heads for the Leg the fighter left from, never the nearest Leg.
+- **Hedges:** where a Leg's edge comes within `GOLF_FU_HEDGE_GAP` 8.5 m of a Leg more than 40 m of path away, the script draws a **hedge**: a full-height wall for fighters and balls.
+  - Drum and kicker flights pass over it.
+  - Hedges are for readability where Legs nearly touch, not the guard. Today that is Thunder Drums' tee lawn, middle terrace and dais.
+  - Wider gaps (Lantern Banks 9-11 m, Cloud Stair 13 m) stay open, so Ring-outs still happen there.
 
 ### Obstacles that hit fighters
 - **Hazard strikes:** the wooden dummy's arms, the water wheel's paddles and the gate's falling portcullis drain Balance and knock back by a fixed amount, without the Golf-Fu fighter multiplier. On a fighter at zero Balance they Smash.
@@ -148,9 +185,12 @@ This was designed on 2026-12-19 from decisions the user passed on through the co
 
 ## Fighter routes and ball flourishes
 
-From the bench estimate in the review: a medium fighter walks 5.5 m/s, a full Swing rolls about 41 m, and the ball always waits for its fighter. So:
-- **Fighter routes** carry the fighter. They save walking, worth about 1 s per 5.5 m, and they are where the gambles live. Each is tuned to save about 3-5 s against a real risk.
-- **Ball flourishes** move only the ball. They are worth about a stroke (1-1.5 s) and are there for fun and for skill, not to decide the hole. The exception is a flourish that ends next to the cup, since the first ball in wins; none lands within 15 m of a cup.
+From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls about 41 m (medium), and a stroke costs 1.6-2.3 s.
+- **Does the ball wait?** It waits for a walker (0.7-2 s after a long putt). A sprinter arrives first or ties at every charge. Only the Front-runner, who can't sprint, is always waited for.
+- **Fighter routes** carry the fighter. They save walking: about 1 s per 5.5 m at a walk, 26% less at a sprint (the gate's 27 m is 5 s walking, 3.6 s sprinting). They are where the gambles live, each tuned to save about 3-5 s against a real risk.
+- **Ball flourishes** move only the ball. They are worth about a stroke (1.6-2.3 s), and the distance they skip, which the fighter must still cover.
+  - They are there for fun and for skill, not to decide the hole.
+  - The exception would be a flourish ending next to the cup, since the first ball in wins; none lands within 15 m of a cup.
 
 ### Fighter routes (estimates, medium fighter)
 
@@ -171,12 +211,12 @@ From the bench estimate in the review: a medium fighter walks 5.5 m/s, a full Sw
   - A Front-runner can't sprint the calm.
   - The saving is down to 25 m.
   - Plank 2 is the see-saw.
-- **Dribbling:** a fighter must not be able to dribble its ball along a Plank by walking into it. A grep of `golf_fu.gd` and `round_sim.gd` finds no Golf-Fu fighter-ball contact (only strikes move the ball), but the bench (step 0) must confirm it. If walking does push the ball, turn that off in Golf-Fu, which the carry zone needs anyway.
+- **Dribbling:** none. The bench found walking into a ball never moves it, so a ball on a Plank must be putted.
 
 ### Ball flourishes (about one stroke each)
 - **Teleport lanterns** (Lantern Banks): the gold pair skips the hairpin for the ball; the blue pair hops the sand to the green's apron.
 - **Kickers:** Bamboo Bend's ski-jump over the gauntlet (10.9 m/s or more at the lip), Thunder Drums' dais kicker (9.5 m/s or more) and Dragon Spine's dragon tongue (10.4 m/s or more, short is Dunked).
-- **The dragon mouth** (Dragon Spine): 4-7 m/s into open jaws, out at the tail 76 m on. With the stroke worth about 1.2 s, it is a showpiece, not a gamble.
+- **The dragon mouth** (Dragon Spine): 4-7 m/s into open jaws, out at the tail 76 m on. With a stroke worth 1.6-2.3 s, it is a showpiece, not a gamble.
 - **Drums A and B and the war drum** throw balls.
 - **Streams** (Lantern Banks, Waterfall Run): the flow is a floor, not a brake. A ball in the stream never drops below the flow (6 m/s). The gamble is overshooting into the pool at its end.
 - **The pachinko board** (Waterfall Run) sorts the ball into one of four slots.
@@ -200,7 +240,11 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - Clack, clack, clack on the beats, then a temple-drum DONG.
     - Dummy 1 lifts its arms for 1.6 s, dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
     - **Fighters** walking in on the DONG get 0.45-0.54 s of slack: heavy (radius 0.7) to light, by the script's run of each size at 5.5 m/s. Sprinting gives about the same. The Front-runner can walk it.
-    - **A ball** entering dummy 1's sweep at 6-7.5 m/s as it opens gets 0.3-0.5 s of slack on the polished lane (a soft Swing from the pace mark at s 80, on the DONG). Slower than 6 m/s, it is caught by dummy 3.
+    - **A ball:** the polished lacquer starts at the pace mark (s 78), so the approach barely slows a ball.
+      - The softest Swings, charge 0.1-0.3, sit below every projectile window, including the mouse's (0.34-0.66) and the rabbit's (0.39-0.61).
+      - From the mark (s 80) on the DONG, they enter dummy 1's sweep at 6-8.2 m/s (light to heavy) with 0.3-0.5 s of slack.
+      - Before, the approach was normal floor: the shot needed charge 0.35-0.55, inside a light's projectile window, so lights could never make it.
+      - Slower than 6 m/s (a near-zero charge), the ball is caught by dummy 3.
     - Early or late, an arm bats it back.
   - **The bamboo ski-jump** (a kicker, lip at s 87.5, across -1.6, lift 20): a ball at 10.9 m/s or more at the lip flies 1.3 s, apex about 6.7 m, and lands 14.5-18.8 m on, past dummy 3. Short, it lands among the arms. A fighter standing past the gauntlet blocks it.
   - Wooden dummy A mid-fairway (s 60), the lesson before the gauntlet. It sits off centre, and bots walk round its sweep.
@@ -228,9 +272,9 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - A Riser in the hairpin, a Slider on the dog-leg, sand.
 - **The gate's gamble:** the striker gives everyone behind them the same 4 s.
   - Strike it with your ball on the way past (a soft putt into the gong) and you lose nothing but aim.
-  - Strike it with a Swing and sprint 10 m, and you make it with a second to spare. A Front-runner, walking, barely does.
+  - Strike it with a Swing (about 0.45 s) and the gate is 10.5 m away: walking, you make it with about 1.6 s to spare, sprinting about 2.2 s. The Front-runner makes it too, with less time left for its ball.
   - The bridge has no rails over koi water: a knock off it is a Ring-out (back to the bridge's start) and a ball off it is Dunked.
-- **Hedges:** none needed. The gap is 9-11 m, and the leg-jump guard covers it.
+- **Hedges:** none. The gap is 9-11 m and stays open for Ring-outs. Landing on the other Leg counts as one.
 - **Fighting:** the opening scrum, the gong (everyone wants it struck when they are next to the gate), the bridge, the hairpin.
 - **Bots:**
   - Walk the hairpin by default.
@@ -293,7 +337,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - **The turning courtyard** at the top (radius 11 m):
     - A fixed round floor with a ring wall that turns once per `GOLF_FU_COURT_TURN` 20 s.
     - The wall has two 3 m doors: a **gold door** and a plain one. The path's entry and exit gates are fixed in the outer frame, about 156° apart round the ring.
-    - The doors are set apart by the gates' angle plus about 3 s of turn (about 210°). So whoever comes in by the gold door and walks straight across meets the plain door at the exit.
+    - The doors are set apart by the gates' angle plus a walker's crossing: 21.5 m between gates, 3.9 s at 5.5 m/s, about 70° of turn, so about 226°. Whoever comes in by the gold door and walks straight across meets the plain door at the exit. A sprinter waits about a second.
     - Whoever comes in by the plain door waits about 9 s for the gold door to come round. Each door lines up with a gate for about 1.5 s.
     - Inside there are no Ring-outs: the wall keeps everyone in.
   - **The temple bell** hangs at the courtyard's centre.
@@ -343,7 +387,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - At walking pace a tile is crossed in about 0.4 s, so you're fine while you keep moving. Struck, Parrying or stopping, you fall: a Ring-out, back at the spine end.
     - A follower closer than about 3 m falls too, and the next crosser must wait up to 8 s. First across wins it.
     - A tile is touched by a fighter's centre (and a ball's centre), so brushing an edge doesn't break the next tile.
-  - **The dragon-tongue kicker** (balls only, lip at s 166, lift 19): at 10.4-16.7 m/s at the lip, the ball jumps the corner and lands across the last Leg, 14-23 m on. Slower, it falls into the void and is Dunked.
+  - **The dragon-tongue kicker** (balls only, lip at s 166, lift 19): at 10.4 m/s at the lip, or anything up to a full Swing's 14.6 m/s, the ball jumps the corner and lands across the last Leg, about 14-20 m on. Slower, it falls into the void and is Dunked.
     - It lands square to the Leg, so it can't run on to the cup (17 m away).
   - The war drum at the corner of Legs 2 and 3 (balls).
 - **Way out of the scrum:** the quiet lane outside the basalt row, ending at a Slider.
@@ -494,7 +538,7 @@ Values are **starting points**, to become `rules.gd` tunables under these names.
 
 ### Turning courtyard
 **Engine: hard. Simplest version:** a **fixed** round floor (a disc added to the floor test, at the path's height) with a **turning ring wall**. The floor doesn't turn, nothing rides it, and the path ribbon passes through the disc as usual, so `path_nearest` and progress still work.
-- **The ring:** segments with two 3 m doors 180° apart. Its angle is `GOLF_FU_COURT_TURN` 20 s per turn, a pure function of the clock.
+- **The ring:** segments with two 3 m doors (gold and plain) about 226° apart. Its angle is `GOLF_FU_COURT_TURN` 20 s per turn, a pure function of the clock.
 - **Gates:** the entry and exit are fixed openings in the outer frame where the path meets the disc.
 - **Doors:** a gold door and a plain door, set apart by the gates' angle plus `GOLF_FU_COURT_CROSS` 3 s of turn, so a prompt crossing from the gold door meets the plain door at the exit.
 - **Balls and fighters:** both collide with the ring segments. A ball can pass only through a door lined up with a gate.
@@ -617,7 +661,7 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
    - Standard walk and sprint.
    - The Front-runner.
    - Ring-out return to the Leg last stood on.
-   - The leg-jump guard.
+   - Landing on another Leg as a Ring-out.
    - Front-row rotation.
    - Surface inputs to `Fighter.step` (grip, walk multiplier, no-sprint). Sprint is read from `input.sprint` in `Fighter.step` today (not while charging), so the Front-runner's rule is a flag that ignores it.
 5. **Balls:** the flight flag, Dunk and stroke spots, surfaces (lacquer, rice, mud, shallows, streams as a floor), gong walls, magnet, moving cup, lanterns and the mouth.
@@ -686,7 +730,7 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
 - **Return and guard:**
   - A fighter knocked off a Leg comes back on that Leg at that path distance, never on a nearer Leg.
   - A fighter knocked off a bridge comes back at the end it stepped on from.
-  - A glide or knock that lands more than 20 m of progress ahead is puffed back.
+  - A glide, knock or Recovery that lands more than 20 m of progress away, ahead or behind, is a Ring-out back to where it left.
 - **Front row:** over four holes, each of four fighters starts in the front row twice.
 - **Gimmicks, one test each:**
   - a ball into rice stops within 0.6 m
@@ -705,7 +749,7 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
   - the pachinko board is deterministic
   - a bead slides and stops, and blocks a fighter
 - **Kept gimmicks:** the gauntlet passes a 6.5 m/s ball and a heavy walker entering on the DONG, and bats back a ball 0.6 s off. Each kicker's numbers hold. A Riser near a rail can't throw a ball over it.
-- **Bots, gating each hole:** a lone bot of each archetype holes out on 20 seeds within twice the hole's expected time (length / 5.5 + 1.2 s per stroke, times 1.5 for gimmicks).
+- **Bots, gating each hole:** a lone bot of each archetype holes out on 20 seeds within twice the hole's expected time (length / 5.5 + 2.0 s per stroke, times 1.5 for gimmicks).
 
 ## Suggested build order (one builder helper each, Fable review on each)
 
@@ -717,7 +761,7 @@ Start from current `main` (two-row tees, no time limit, 4 s respawn).
    - the duck's glide over a gap
    - whether walking into a ball moves it
 
-   Re-check this spec's time numbers against the result before step 1.
+   **Done** (`build/golf_fu_bench.md`); this spec now uses its numbers. Before any hole piece starts, a bot fix is due: the lone-bot stalls it found (the panda tapping Combos at a rail, the sprinting elephant stuck on a rail).
 1. **arena-builder: core engine** (alone, as everything else builds on it):
    - Split `golf_fu.gd` into modules.
    - The floor interface with bridges and progress.
@@ -725,7 +769,7 @@ Start from current `main` (two-row tees, no time limit, 4 s respawn).
    - Rebuild Bamboo Bend's shape with today's obstacles to prove it.
 2. **arena-builder: fighter rules** (alone, as it touches `RoundSim` and `Fighter.step`):
    - Standard speeds and the Front-runner (with its client cue).
-   - Ring-out return and the leg-jump guard.
+   - Ring-out return, landing on another Leg as a Ring-out, and a Recovery that heads for the Leg it left.
    - Front-row rotation.
    - Surface inputs.
    - Run `tests/smoke.sh` (it touches Match flow).
@@ -829,7 +873,7 @@ Each was borrowed as a mechanic and re-dressed; no hole copies another game's la
 ## Open questions (each with a recommendation)
 
 1. **Signature speed boosts in Golf-Fu.**
-   - **Recommend:** a timed walking-speed boost gives no speed there, but keeps its other effects. Dashes and glides stay, under the leg-jump guard.
+   - **Recommend:** a timed walking-speed boost gives no speed there, but keeps its other effects. Dashes and glides stay; landing on another Leg is a Ring-out.
 2. **Smash against a wall in Golf-Fu.** The glossary says a Smashed fighter always leaves the Arena, but Golf-Fu's walls (balustrades, hedges, gauntlet, courtyard) are full height.
    - **Recommend:** in Golf-Fu, a Smash into a wall bounces off and stays in, at zero Balance. That keeps walled places safe from Ring-outs, which is their point.
 3. **May fighters ride dragon boats?**
