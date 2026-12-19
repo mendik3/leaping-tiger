@@ -47,6 +47,7 @@ Each stage (one Boss) is built by a team of project agents (`.claude/agents/`), 
 3. **`modeler`** (branch `model-<id>`): the Boss's `.glb` with its clips, plus the arena set pieces the spec lists. It delivers review sheets and waits for review.
 4. **`sound-effects-master`** (branch `sfx-<id>`): every sound in the spec's sound list.
 5. **`music-composer`** (branch `music-<id>`): `boss_<id>` and its Rage layer.
+6. **`vfx-artist`** (branch `vfx-<id>`): the Boss's Telegraphs and danger zones, hit and Rage effects, and its Hazard's effects, drawn from the sim's state and events.
 
 Optional later: `voice-actor` for the Boss's own cries (the octopus's snooty "tsk", the dragon's laugh).
 
