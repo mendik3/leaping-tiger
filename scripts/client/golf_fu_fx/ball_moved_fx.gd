@@ -28,6 +28,7 @@ const BOBS := 3
 const RING_FROM := 2.0  ## m: the shrinking ring's start
 const RING_TIME := 0.4
 const COLUMN_HEIGHT := 7.0
+const ARROW_SIZE := 1.6  ## the bobbing arrow, x its mesh
 const RIVAL := Color(0.72, 0.72, 0.74)
 
 ## The streaks in flight: [runner node, from, to, time, age].
@@ -53,7 +54,7 @@ func moved(from: Vector3, to: Vector3, colour: Color, own: bool) -> void:
 	runner.position = from + Vector3.UP * 0.3
 	var time := maxf(FLY_TIME, from.distance_to(to) / FLY_SPEED)
 	_flights.append([runner, from, to, time, 0.0, own, colour])
-	speed_trail(runner, time + 0.05, colour if own else RIVAL, 10.0 if own else 0.0, 0.55 if own else 0.18)
+	speed_trail(runner, time + 0.05, colour if own else RIVAL, 10.0 if own else 0.0, 0.8 if own else 0.18)
 	if own:
 		later(time, func() -> void: _land(to, colour))
 	else:
@@ -185,6 +186,6 @@ func _tick_mark(_delta: float) -> void:
 		_column.scale = Vector3(1.0 + 0.4 * (1.0 - smoothstep(0.0, 0.15, u)), 1.0, 1.0 + 0.4 * (1.0 - smoothstep(0.0, 0.15, u)))
 	if is_instance_valid(_arrow):
 		var bob := absf(sin(u * PI * BOBS))
-		_arrow.position = _mark_at + Vector3.UP * (1.4 + 0.6 * bob)
-		_arrow.scale = Vector3.ONE * (1.0 if u < 0.85 else fade + 0.01)
+		_arrow.position = _mark_at + Vector3.UP * (1.8 + 0.8 * bob)
+		_arrow.scale = Vector3.ONE * ARROW_SIZE * (1.0 if u < 0.85 else fade + 0.01)
 		_arrow.rotation.y = _mark_age * 2.0

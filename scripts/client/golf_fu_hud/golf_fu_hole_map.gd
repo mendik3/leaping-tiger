@@ -104,9 +104,10 @@ func has_map() -> bool:
 	return not _quads.is_empty()
 
 
-## The bottom-right corner of the screen (rect: the HUD's), above `lift` px.
+## The bottom-left corner of the screen (rect: the HUD's; the bottom right
+## holds the Signature's cooldown), above `lift` px.
 func place(rect: Rect2, lift := 0.0) -> void:
-	position = rect.end - size - Vector2(MARGIN, MARGIN + lift)
+	position = Vector2(rect.position.x + MARGIN, rect.end.y - size.y - MARGIN - lift)
 
 
 ## Each frame: marks is [[Mark, (x, z), colour, own, front-runner], ...].
