@@ -108,6 +108,12 @@ func is_stunned() -> bool:
 	return false
 
 
+## The Part the last strike was aimed at (a tentacle, a screen; -1: its body
+## or a Boss with no Parts), reported with its boss_hit as "part".
+func struck_part() -> int:
+	return -1
+
+
 ## The damage multiplier on what reaches it now.
 func damage_mult() -> float:
 	return 1.0

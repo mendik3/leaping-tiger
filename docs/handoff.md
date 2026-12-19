@@ -4,10 +4,18 @@ Status as of 2026-12-19. Run `git fetch` first; anything here may have moved on 
 
 ## Paused work
 
+### Bot difficulty (started 2026-12-19)
+Spec: `docs/bot-difficulty.md`. Step 1 is in main: the measuring harness (`tools/balance_sim.py --brains A,B`, behaviour tables) plus today's bot frozen as the yardstick (`tools/bench/bot_brain_frozen.gd`) and its baseline (`tools/bench/bots_baseline_2026-12-19.json`); "Measuring a bot" in the spec has the commands and numbers. Next: the Easy/Normal/Hard levels in `bot_brain.gd`. Found on the way: in a 1v1 seat 1 wins 53%, in an FFA only 21% (fair 25%), a fairness question for the balance pass.
+
 ### Giant Octopus and Pearl Dragon (in main)
 Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
 - Pearl Dragon look pass: **in main 2026-12-19** (merge 21679e7). Includes the target Pearl hole gameplay rule (wrong hole spits the Pearl out, she dives at it). Review notes: `build/reviews/`.
 - Small follow-ups: a `dragon_thunder` sound for her Rage (stand-in now); a rolled-back Rage still flashes and roars (`dragon_rage` not in CONFIRMED_ONLY, `rollback_session.gd:30`, a shared change to decide); her glow pops at crash and lift-off (`dragon_boss_view.gd` ~1729); a windier `intro_rush` for the cloud run-in; unused `dragon_cloud_wave.glb`; body triangles (74k) could be trimmed; `dragon_check.gd` still requires the empty `ground_glow`; `--anim-gallery --anim mist` crashes (`NianLaoLines` has no `visible`). Roars stay code-built (user).
+
+### Giant Octopus look pass (2026-12-19, in main)
+New face and clubs, wet skin, defeat glitch into green digits, curling wave, oily ink, grab coil and putter props, restyled Taunt box, hit flinch, a Stunned flop showing the face, rising from the sea at the start (all on `octopus-look`, reviewed by Fable three times and the rules-reviewer). See `docs/boss-octopus.md` round 5. The user played it (2026-12-19) and it went into `main`.
+Follow-ups (done 2026-12-19, in main): the octopus countdown banner sits lower (`OCTOPUS_BANNER_Y`, other Bosses unchanged) with an up-to-date hint; the monocle flings off the .glb (its bone hidden by `OctopusBodyTouch`); the grab coil flushes in Rage and lets go over 0.25 s; the putter stands upright to the tilted deck; no recoil on a goalie swat; `boss_hit` carries `"part"` (`Boss.struck_part()`); the model has a real tongue (TongueOut/TongueLoll on their own player) and is 41k triangles (was 48k); the screenshot clock skips stalls.
+Still open, small: the grab stub has no taper (a taper would meet a thick tentacle at the rail); the putter is not joined to a tentacle tip (its curl reads as holding it).
 
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
 The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.

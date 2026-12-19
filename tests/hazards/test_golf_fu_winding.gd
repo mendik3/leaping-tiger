@@ -1,7 +1,7 @@
 extends RefCounted
 ## Golf-Fu's winding holes (a course with a "path"): the floor, height and
 ## rails follow a centreline of straights and arcs; fighters' edge play,
-## bots, tees, respawns and the time-limit winner follow the path.
+## bots, tees, respawns follow the path.
 
 var t: RuleTests
 
@@ -254,21 +254,29 @@ func test_recovery_and_ledge_on_a_winding_hole_head_back_to_the_path() -> void:
 	t.done()
 
 
-func test_time_runs_out_and_the_nearest_along_the_path_wins() -> void:
-	var s := RoundSim.new()
-	s.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], "serpent_switchback")
-	s.phase = RoundSim.Phase.FIGHT
-	var course := s.hazard as GolfFu
-	var cup: Vector2 = course.layout()["cup"]
-	# Ball 1 sits straight across the void from the cup, on the tee leg: near
-	# as the crow flies, but the whole hole away along the path.
-	(course.ball_for(1) as GongBall).pos = Vector3(cup.x, 0, 8)
-	(course.ball_for(2) as GongBall).pos = Vector3(5, 0, -9)
-	t.check(Vector2(5, -9).distance_to(cup) > Vector2(cup.x, 8).distance_to(cup),
-		"ball 1 is the nearer to the cup in a straight line")
-	s.fight_time = Rules.GOLF_FU_TIME_LIMIT
-	course.round_step(s)
-	t.check(s.phase == RoundSim.Phase.OVER and s.winner == 2, "the ball nearer along the path wins the hole")
+## A tee too narrow for the whole line: three or four golfers stand in two
+## rows, every pair (also across the rows) still just out of each other's reach.
+func test_a_narrow_tee_starts_three_or_four_in_two_rows() -> void:
+	for id: String in WINDING:
+		for lineup: Array in [["elephant", "elephant", "elephant", "elephant"], ["mouse", "tiger", "unicorn"]]:
+			var players := []
+			for i in lineup.size():
+				players.append({"id": i + 1, "animal": lineup[i]})
+			var s := RoundSim.new()
+			s.setup(players, id)
+			var course := s.hazard as GolfFu
+			var ok := true
+			var detail := ""
+			for i in range(1, lineup.size() + 1):
+				var a: Fighter = s.fighters[i]
+				ok = ok and course.on_floor(Vector2(a.pos.x, a.pos.z), 0.0, a.stat("radius"))
+				for j in range(i + 1, lineup.size() + 1):
+					var b: Fighter = s.fighters[j]
+					var reach := maxf(GolfFu.strike_reach(a) + b.stat("radius"), GolfFu.strike_reach(b) + a.stat("radius"))
+					if a.pos.distance_to(b.pos) <= reach:
+						ok = false
+						detail = "%d-%d %.2f m apart, reach %.2f" % [i, j, a.pos.distance_to(b.pos), reach]
+			t.check(ok, "%s, %d golfers: two rows, all on the tee and out of each other's reach %s" % [id, lineup.size(), detail])
 	t.done()
 
 
@@ -283,7 +291,7 @@ func test_a_bot_plays_each_winding_hole_down_the_path() -> void:
 		var fell := -1
 		var start := course.to_cup(spec["tee"])
 		var best := start
-		for i in ceili(Rules.GOLF_FU_TIME_LIMIT / Rules.DT):
+		for i in ceili(150.0 / Rules.DT):  # 150 s: a fair while for one bot alone
 			s.step({1: brain.think_in_sim(s, 1)})
 			if s.ringout_times.has(1) and fell < 0:
 				fell = i

@@ -1679,3 +1679,8 @@ func to_snapshot() -> Array:
 		pattern, phase, telegraph, targets.duplicate(), aim_flat, shots, sw, overheat, lock_sent, lock_back,
 		taunt.duplicate(), parts, plugs, ads, plan, ghosts, desperate_left, restores, muzzles.duplicate(), power_outs, plugs_locked,
 		lock_each, fired]
+
+
+## The Part the last strike was aimed at (possibly one already broken), -1 for its body.
+func struck_part() -> int:
+	return aimed_part

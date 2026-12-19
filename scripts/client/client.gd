@@ -66,6 +66,9 @@ const PUPPET_CAMERA_FAR := 2.05
 ## How far behind the Giant Octopus's head the boss camera also frames (m),
 ## so its tall mantle and face stay below the top of the screen and its HUD.
 const OCTOPUS_CAMERA_BIAS := 7.0
+## The octopus fight's countdown banner sits this far down the screen (share of
+## its height), off its rise from the sea at the top (RoundBanner.BAND_Y elsewhere).
+const OCTOPUS_BANNER_Y := 0.6
 ## The Pearl Dragon lying across the void as a bridge: the camera frames this
 ## far (m) past her head, so the head out past the rim stays on screen.
 const DRAGON_CAMERA_PAST_HEAD := 3.0
@@ -170,6 +173,8 @@ var _gong_cam_look := Vector3.INF  ## Gongball camera: where it looks, eased
 var _gong_cam_distance := GONG_CAM_FAR
 var _own_pos: Vector3 = Vector3.ZERO
 var _match_time: float = 0.0
+## The --screenshot clock (_match_time) counts at most this much of one frame (s).
+const SHOT_CLOCK_MAX_DT := 0.1
 var _shots_taken: int = 0
 ## --screenshot: frames saved of awakened props (leapingtiger_wake_N.png), and when the next is due.
 var _wake_shots: int = 0
@@ -1867,7 +1872,9 @@ func _process(delta: float) -> void:
 		elif SplatCue.hiding(get_tree(), id):
 			(_views[id] as Node3D).visible = false  # away in the Smash gag
 
-	_match_time += delta
+	# A long frame (saving a --screenshot frame stalls the game) mostly doesn't count, so
+	# a shot timed "N s after" an event shows the fight about N s on, not an earlier moment.
+	_match_time += minf(delta, SHOT_CLOCK_MAX_DT)
 	_maybe_screenshot()
 	_shake = maxf(0.0, _shake - delta)
 	if _arena_view != null:
@@ -5273,8 +5280,10 @@ func _update_hud() -> void:
 	if battle_golf:
 		twist = "Race to the cup"
 		var strokes: Dictionary = course["strokes"]
-		var time_left := ceili(maxf(0.0, Rules.GOLF_FU_TIME_LIMIT - ft))
-		_course_score.text = "%d shots  ·  %ds left" % [int(strokes.get(my_id, 0)), time_left]
+		_course_score.text = "%d shots" % int(strokes.get(my_id, 0))
+		# Under the fighters' icons and Balance gauges, never over them.
+		var rows := _hud_rows.get_global_rect()
+		_course_score.position = Vector2(rows.position.x, rows.end.y + 6.0)
 		if ringouts.has(my_id):
 			var remaining := ceili(maxf(0.0, Rules.GOLF_FU_RESPAWN_TIME - (ft - float(ringouts[my_id]))))
 			_course_score.text += "  ·  Back in %d" % remaining
@@ -5329,8 +5338,9 @@ func _update_hud() -> void:
 			_banner.show_round(boss_title, "年", "Read its shadow on the screen, golf firecrackers at it, cut its strings!",
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "octopus":
-			_banner.show_round(boss_title, "章", "Clash its club just as it lands, sever the bare tentacles, strike while it is stunned!",
-				ceili(Rules.COUNTDOWN - pt))
+			# Low on the screen: it rises out of the sea behind the stern meanwhile.
+			_banner.show_round(boss_title, "章", "Clash its club as it lands, golf its shots back, strike while it is stunned!",
+				ceili(Rules.COUNTDOWN - pt), OCTOPUS_BANNER_Y)
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "dragon":
 			_banner.show_round(boss_title, "龙", "Golf the Pearl into the glowing hole, then run up her back and strike her head!",
 				ceili(Rules.COUNTDOWN - pt))

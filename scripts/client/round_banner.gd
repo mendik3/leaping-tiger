@@ -31,6 +31,7 @@ var _glyph: String = ""
 var _caption: String = ""
 var _digit: int = 0
 var _digit_t: float = 0.0
+var _band_y: float = BAND_Y  ## where this announcement sits (show_round's `band_y`)
 # Result
 var _who: String = ""
 var _who_colour: Color = Color.WHITE
@@ -47,7 +48,9 @@ func _ready() -> void:
 
 ## The countdown of Round n: title "ROUND n" or "FINAL ROUND", glyph for its
 ## seal, an optional caption and the digit counting down (3, 2, 1; 0 = none).
-func show_round(title: String, glyph: String, caption: String, digit: int) -> void:
+## `band_y` (share of the height) moves it off a Boss's entrance.
+func show_round(title: String, glyph: String, caption: String, digit: int, band_y: float = BAND_Y) -> void:
+	_band_y = band_y
 	_start(Mode.ROUND, "r|%s|%s|%s" % [title, glyph, caption])
 	_title = title
 	_glyph = glyph
@@ -134,7 +137,7 @@ func _draw() -> void:
 
 
 func _draw_round(unit: float, fade: float) -> void:
-	var centre := Vector2(size.x * 0.5, size.y * BAND_Y)
+	var centre := Vector2(size.x * 0.5, size.y * _band_y)
 	var w := unit * 0.5
 	var h := unit * 0.11
 	# 1. The brush sweeps across, left to right.

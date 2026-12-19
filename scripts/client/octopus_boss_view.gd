@@ -230,11 +230,16 @@ const WRAP_SCALE_MIN := 0.55
 const WRAP_SCALE_MAX := 1.05
 ## The stub's mesh runs on this far (m) behind its origin, into the coil; kept that long when stretched.
 const WRAP_STUB_TUCK := 0.2
+## On a bite or a free the coil lets go over this long (s), loosening as it sinks into the deck.
+const WRAP_RELEASE := 0.25
+const WRAP_LOOSEN := 0.35
 ## How high its stub leaves the rail (m), where the tentacle comes over it.
 const WRAP_RAIL_Y := 1.0
 const PUTT_IMPACT := 0.71
 ## The putter stands this far behind its ball (m), and stays this long after the stroke (s).
 const PUTTER_BACK := 0.62
+## From its grip's top down to the deck (m).
+const PUTTER_LENGTH := 3.0
 ## Its blade's centre lies this far along its own X from the grip (m): shifted so the blade, not the neck, meets the ball.
 const PUTTER_BLADE_X := -0.5
 ## The stroke's downswing (from PUTT_DOWN s into Putt to its impact) is played in this long (s) as the ball goes.
@@ -289,7 +294,6 @@ const STUNNED_POP_IN := 8.0
 ## tentacle recoils away from the striker on its own spring. Three tiers: a
 ## BLOCKED strike (it barely notices), a hit, and a full-damage hit (Stunned,
 ## or a barrel golfed into its face), which also sets the mantle wobbling.
-const BODY_TOUCH := preload("res://scripts/client/octopus_body_touch.gd")
 const FLINCH_HZ := 4.5
 const FLINCH_DAMP := 0.38
 const WOBBLE_HZ := 2.4
@@ -318,6 +322,8 @@ const TENT_KICK: Array[float] = [0.45, 1.0, 1.0]
 ## Stunned: once its head is down (FLOP_LANDED) it hits the planks (a squash
 ## and a wobble), and its tongue lolls out (TONGUE_*: its two segments'
 ## radius and length (m), its colour, how fast it comes out and goes back in).
+## The model's tongue clips: flopping out, then lolling (on a player of their own).
+const TONGUE_CLIPS: Array[String] = ["TongueOut", "TongueLoll"]
 const TONGUE_R := 0.3
 const TONGUE_LEN := 0.75
 const TONGUE_COL := Color("ec6a8a")
@@ -362,6 +368,10 @@ var _wave_slide := 0.0  ## the wave warning's chevrons, 0..1 of their slide seaw
 var _wrap: Node3D = null            ## the coil round a held fighter (WRAP_GLB)
 var _wrap_stub: Node3D = null
 var _wrap_anim: AnimationPlayer = null
+var _wrap_mats: Array[StandardMaterial3D] = []  ## the coil's own copies of its materials (flushed red in its Rage)
+var _wrap_cols: Array[Color] = []
+var _wrap_let := -1.0       ## seconds since it let go (its release), -1 while holding or gone
+var _wrap_fit_now := WRAP_SCALE
 var _putter_scene: PackedScene = null
 var _drawn_at := {}       ## fighter id -> where it is drawn (set_fighters)
 var _fighter_nodes := {}  ## fighter id -> its drawn model (set_fighter_nodes)
@@ -427,7 +437,7 @@ var _ball_mat: ShaderMaterial
 ## arriving, 2 arrived (or joined too late), the countdown's time at the
 ## latest snapshot and how long ago that was, and the tentacles that have
 ## slapped down.
-var _touch: SkeletonModifier3D = null
+var _touch: OctopusBodyTouch = null
 var _fl := Vector2.ZERO
 var _wob := Vector2.ZERO
 var _squeeze := 0.0
@@ -442,7 +452,10 @@ var _daze := 0.0
 var _arrive_last := -INF
 var _flop_landed := false  ## its Stunned head has come down on the planks (from the snapshot's flop)
 var _cur_act := -1  ## the act drawn this frame
-var _tongue: Node3D = null
+var _tongue: Node3D = null   ## the code-built tongue, when the model has none
+var _tongue_anim: AnimationPlayer = null  ## the model's tongue clips (TONGUE_CLIPS)
+var _model_tongue: Node3D = null
+var _tongue_shown := false   ## the model's tongue is out (or on its way out)
 var _tongue_tip: Node3D = null
 var _tongue_out := 0.0
 var _muzzle: Node3D = null
@@ -671,8 +684,14 @@ func _split_clips(inst: Node3D) -> void:
 	var per: Array[AnimationLibrary] = []
 	for k in OctopusBoss.TENTACLES:
 		per.append(AnimationLibrary.new())
+	var tongue_lib := AnimationLibrary.new()
 	for clip: StringName in src.get_animation_list():
 		var a := src.get_animation(clip)
+		if String(clip) in TONGUE_CLIPS:
+			# On a player of their own: in the body's set its other clips would hold the tongue at rest.
+			tongue_lib.add_animation(clip, _only_tracks(a, "", Animation.LOOP_LINEAR if String(clip) == "TongueLoll"
+				else Animation.LOOP_NONE))
+			continue
 		var loop := Animation.LOOP_LINEAR if String(clip) in OCTO_LOOPS else Animation.LOOP_NONE
 		var tent_loop := Animation.LOOP_LINEAR if String(clip) in TENT_LOOPS else Animation.LOOP_NONE
 		body.add_animation(clip, _only_tracks(a, "", loop))
@@ -688,6 +707,13 @@ func _split_clips(inst: Node3D) -> void:
 		p.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		p.add_animation_library(&"", per[k])
 		_tent_anims.append(p)
+	if tongue_lib.has_animation("TongueOut"):
+		_tongue_anim = AnimationPlayer.new()
+		_tongue_anim.name = "TongueAnim"
+		inst.add_child(_tongue_anim)
+		_tongue_anim.root_node = _anim.root_node
+		_tongue_anim.add_animation_library(&"", tongue_lib)
+		_model_tongue = inst.find_child("tongue", true, false) as Node3D
 
 
 ## A copy of clip `a` keeping only the tracks under `tentacle` ("tentacle_k/"),
@@ -858,6 +884,15 @@ func _load_props() -> void:
 			add_child(_wrap)
 			_wrap_stub = _wrap.find_child("stub", true, false) as Node3D
 			_wrap_anim = _wrap.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			for n: Node in _wrap.find_children("*", "MeshInstance3D", true, false):
+				var mi := n as MeshInstance3D
+				for i in mi.mesh.get_surface_count() if mi.mesh != null else 0:
+					var sm := mi.mesh.surface_get_material(i) as StandardMaterial3D
+					if sm != null:
+						var dup := sm.duplicate() as StandardMaterial3D
+						_wrap_mats.append(dup)
+						_wrap_cols.append(dup.albedo_color)
+						mi.set_surface_override_material(i, dup)
 			if _wrap_anim != null and _wrap_anim.has_animation("Squeeze"):
 				_wrap_anim.get_animation("Squeeze").loop_mode = Animation.LOOP_LINEAR
 	if ResourceLoader.exists(PUTTER_GLB):
@@ -869,12 +904,28 @@ func _load_props() -> void:
 func _place_wrap(on: bool, at: Vector2, base: Vector2, id: int = -1) -> void:
 	if _wrap == null:
 		return
+	for i in _wrap_mats.size():
+		_wrap_mats[i].albedo_color = _wrap_cols[i].lerp(_wrap_cols[i] * RAGE_SKIN * 1.6, _rage_glow * 0.5)
 	if not on:
 		if _wrap.visible:
-			_wrap.visible = false
-			if _wrap_anim != null:
-				_wrap_anim.stop()
+			# Letting go: loosening and sinking a moment, then gone.
+			if _wrap_let < 0.0:
+				_wrap_let = 0.0
+			_wrap_let += _delta
+			var u := clampf(_wrap_let / WRAP_RELEASE, 0.0, 1.0)
+			var b := _wrap.global_basis.orthonormalized()
+			_wrap.global_basis = b * Basis.from_scale(Vector3(1.0 + WRAP_LOOSEN * u, 1.0 - u, 1.0 + WRAP_LOOSEN * u) * _wrap_fit_now)
+			if _wrap_stub != null:
+				_wrap_stub.visible = false  # its tentacle has already let go
+			if u >= 1.0:
+				_wrap.visible = false
+				if _wrap_stub != null:
+					_wrap_stub.visible = true
+				_wrap_let = -1.0
+				if _wrap_anim != null:
+					_wrap_anim.stop()
 		return
+	_wrap_let = -1.0
 	var to_rail := base - at
 	var face := to_rail.normalized() if to_rail.length() > 0.01 else Vector2.UP
 	if not _wrap.visible:
@@ -885,6 +936,7 @@ func _place_wrap(on: bool, at: Vector2, base: Vector2, id: int = -1) -> void:
 	var x := Vector3(-face.x, 0.0, -face.y)
 	var turn := Basis(x, Vector3.UP, x.cross(Vector3.UP))
 	var fit := _wrap_scale(id)
+	_wrap_fit_now = fit
 	_wrap.global_transform = Transform3D(turn * Basis.from_scale(Vector3.ONE * fit),
 		Vector3(at.x, _deck_y(at), at.y))
 	if _wrap_stub != null:
@@ -930,9 +982,15 @@ func _place_putter(c: Dictionary, st: int, at: Vector2, d: Vector2) -> void:
 	var dir: Vector2 = c["putt_d"]
 	if dir.length() < 0.01:
 		dir = Vector2.DOWN
-	var face := Basis.looking_at(Vector3(dir.x, 0.0, dir.y))
 	var stand := ball - dir * PUTTER_BACK
-	var grip := Vector3(stand.x, _deck_y(stand) + 3.0, stand.y) - face.x * PUTTER_BLADE_X
+	# Upright to the deck where it stands (it leans with the junk).
+	var dx := (_deck_y(stand + Vector2(1, 0)) - _deck_y(stand - Vector2(1, 0))) * 0.5
+	var dz := (_deck_y(stand + Vector2(0, 1)) - _deck_y(stand - Vector2(0, 1))) * 0.5
+	var up := Vector3(-dx, 1.0, -dz).normalized()
+	var fwd := Vector3(dir.x, 0.0, dir.y)
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	var face := Basis.looking_at(fwd, up)
+	var grip := Vector3(stand.x, _deck_y(stand), stand.y) + up * PUTTER_LENGTH - face.x * PUTTER_BLADE_X
 	p.global_transform = Transform3D(face, grip)
 	if not p.visible:
 		return
@@ -1179,7 +1237,7 @@ func _place_glb_tentacle(k: int, ta: PackedFloat32Array, tb: PackedFloat32Array,
 	var basis := widen * Basis.looking_at(Vector3(f.x, 0.0, f.y)) * Basis.from_scale(Vector3(-1.0 if mirror else 1.0, 1.0, 1.0))
 	# Travelling: sunk below the rail, leaning out over the hull.
 	basis = Basis(Vector3.RIGHT.rotated(Vector3.UP, atan2(f.x, f.y)), -0.6 * sunk) * basis
-	basis = _tentacle_recoil(k, swinging, clock) * basis
+	basis = _tentacle_recoil(k, swinging, clock, guard) * basis
 	node.global_transform = Transform3D(basis, Vector3(base.x, _deck_y(base) - SINK_DEPTH * sunk, base.y))
 	_glow(k, swinging and grip == OctopusBoss.Grip.ARMED, clock)
 	# Its clip, and where in it (-1: let it run).
@@ -1765,7 +1823,7 @@ func on_event(ev: Dictionary) -> void:
 	var at := Vector3(float(ev.get("x", 0.0)), 0.3, float(ev.get("z", 0.0)))
 	match String(ev["t"]):
 		"boss_hit":
-			_flinch(Vector2(at.x, at.z), int(ev.get("by", -1)), bool(ev.get("stun", false)))
+			_flinch(Vector2(at.x, at.z), int(ev.get("by", -1)), bool(ev.get("stun", false)), int(ev.get("part", -2)))
 			_flash = 1.0 if bool(ev.get("stun", false)) else 0.35
 			if bool(ev.get("stun", false)):
 				_play("hit_full", -4.0, 0.8)
@@ -1792,8 +1850,11 @@ func on_event(ev: Dictionary) -> void:
 			if props != null:
 				props.pop("CLANG!" if not bool(ev.get("double", false)) else "DOUBLE CLANG!", at, Color("fff3b0"), 96,
 					OctopusProps.POP_LIFT_HIGH)
-				if big and _monocle != null and _monocle.is_inside_tree() and _monocle_off <= 0.0:
-					props.fling_monocle(_monocle.global_position)
+				if big and _monocle_off <= 0.0:
+					if _monocle != null and _monocle.is_inside_tree():
+						props.fling_monocle(_monocle.global_position)  # the stand-in's
+					elif _touch != null:
+						props.fling_monocle(_touch.monocle_position())  # the .glb's monocle is a bone
 			if big:
 				_monocle_off = MONOCLE_OFF
 		"octopus_tink":
@@ -2091,12 +2152,12 @@ func _setup_anim2() -> void:
 	for n: Node in _model.find_children("*", "Skeleton3D", true, false):
 		var sk := n as Skeleton3D
 		if sk.find_bone("head") >= 0 and sk.find_bone("lid_l") >= 0:
-			_touch = BODY_TOUCH.new()
+			_touch = OctopusBodyTouch.new()
 			_touch.name = "OctopusBodyTouch"
 			sk.add_child(_touch)
 	_muzzle = _model.find_child("ink_muzzle", true, false) as Node3D
-	if _muzzle == null:
-		return
+	if _muzzle == null or _model_tongue != null:
+		return  # the model's own tongue (_loll_tongue plays its clips)
 	var mat := ModelKit.mat(TONGUE_COL)
 	_tongue = Node3D.new()
 	_tongue.top_level = true
@@ -2209,10 +2270,11 @@ func _anim2_body(act: int, delta: float, s: Array) -> void:
 	tf.origin += out3 * (FLINCH_SHOVE * r + away + DAZE_OUT * dz) + Vector3.UP * (lift + DAZE_UP * dz)
 	_model.global_transform = tf
 	if _touch != null:
-		_touch.set("recoil", FLINCH_RECOIL * r)
-		_touch.set("squash", r + 0.6 * w)
-		_touch.set("wobble", w)
-		_touch.set("squeeze", _squeeze)
+		_touch.recoil = FLINCH_RECOIL * r
+		_touch.squash = r + 0.6 * w
+		_touch.wobble = w
+		_touch.squeeze = _squeeze
+		_touch.monocle_off = _monocle_off > 0.0
 	_loll_tongue(act, delta)
 
 
@@ -2249,18 +2311,19 @@ func _kick(tier: int, amount := 1.0) -> void:
 
 ## Tentacle k's tip away from its striker (a rotation about its grip spot),
 ## faded out round a swing's landing so its club still meets the ring.
-func _tentacle_recoil(k: int, swinging: bool, clock: float) -> Basis:
-	if k >= _tfl.size() or absf(_tfl[k].x) < 0.001 or _tfl_dir[k] == Vector2.ZERO:
+func _tentacle_recoil(k: int, swinging: bool, clock: float, guard := false) -> Basis:
+	# A goalie's swat has to meet the barrel at its catch point: no recoil on it.
+	if guard or k >= _tfl.size() or absf(_tfl[k].x) < 0.001 or _tfl_dir[k] == Vector2.ZERO:
 		return Basis.IDENTITY
 	var fade := clampf(absf(clock) / GLB_STRETCH_SPAN, 0.0, 1.0) if swinging else 1.0
 	var d := Vector3(_tfl_dir[k].x, 0.0, _tfl_dir[k].y)
 	return Basis(Vector3.UP.cross(d).normalized(), TENT_RECOIL * _tfl[k].x * fade)
 
 
-## A strike (boss_hit) at `p` by fighter `by`: which part it hit (the head,
-## -1, or tentacle k: the nearest one drawn, as the sim aims at the nearest)
-## and its flinch.
-func _flinch(p: Vector2, by: int, full: bool) -> void:
+## A strike (boss_hit) at `p` by fighter `by`: which part it hit (`part`, the
+## sim's: the head -1 or tentacle k; or, when not sent, the nearest one drawn,
+## as the sim aims at the nearest) and its flinch.
+func _flinch(p: Vector2, by: int, full: bool, part := -2) -> void:
 	# The sim reports a BLOCKED strike or a Club clash just before its boss_hit.
 	var clashed := _clash_pending
 	var tier := 0 if _tink_pending else (2 if full else 1)
@@ -2269,9 +2332,9 @@ func _flinch(p: Vector2, by: int, full: bool) -> void:
 	if clashed:
 		return  # the Club clash's own shock plays
 	_kick(tier)
-	var best := -1
+	var best := part  # the sim's own (its boss_hit's "part"); -2: not sent, so guessed below
 	var best_d := p.distance_to(_last_head) - Rules.OCTOPUS_HEAD_RADIUS
-	for k in mini(OctopusBoss.TENTACLES, _last_tents.size() / 7):
+	for k in mini(OctopusBoss.TENTACLES, _last_tents.size() / 7) if part == -2 else 0:
 		var i := k * 7
 		if int(_last_tents[i + 4]) == OctopusBoss.Grip.SEVERED:
 			continue
@@ -2317,6 +2380,9 @@ func _ease_out_back(u: float, over: float) -> float:
 ## The tongue: out while Stunned (after the flop), lolling and swinging a beat
 ## behind; back in otherwise.
 func _loll_tongue(act: int, delta: float) -> void:
+	if _model_tongue != null and _tongue_anim != null:
+		_loll_model_tongue()
+		return
 	if _tongue == null:
 		return
 	var want := 1.0 if _flop_landed else 0.0
@@ -2332,6 +2398,23 @@ func _loll_tongue(act: int, delta: float) -> void:
 	_tongue.global_transform = Transform3D(look * Basis.from_euler(Vector3(0.95 + 0.15 * sin(_time * 2.6), 0.0,
 		0.3 * sway)) * Basis.from_scale(Vector3(1.0, maxf(e, 0.01), 1.0)), _muzzle.global_position)
 	_tongue_tip.rotation = Vector3(0.35 + 0.25 * sin(_time * 2.6 - 0.9), 0.0, 0.35 * sin(_time * 1.9 - 0.8))
+
+
+## The model's tongue: it flops out once its Stunned head is down
+## (TongueOut, then TongueLoll), and is drawn back in (TongueOut backwards) as it
+## comes round, hidden once in.
+func _loll_model_tongue() -> void:
+	if _flop_landed and not _tongue_shown:
+		_tongue_shown = true
+		_model_tongue.visible = true
+		_tongue_anim.play("TongueOut")
+		_tongue_anim.queue("TongueLoll")
+	elif not _flop_landed and _tongue_shown:
+		_tongue_shown = false
+		_tongue_anim.clear_queue()
+		_tongue_anim.play_backwards("TongueOut")
+	elif not _tongue_shown and _model_tongue.visible and not _tongue_anim.is_playing():
+		_model_tongue.visible = false
 
 
 func _tent_anim_len(k: int, clip: String) -> float:
