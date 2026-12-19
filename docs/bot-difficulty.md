@@ -59,6 +59,39 @@ Each Signature kind gets a "good moment" test instead of a flat chance: a Shockw
 - A bot never Dodges, Cuts or bounds off the Arena in a long bot-only run on every Arena.
 - Balance sim: Hard bots beat Easy bots clearly, and Normal sits between them. A human-like win rate for Normal is a playtest question.
 
+## Measuring a bot
+
+`tools/balance_sim.py` plays bot-only rounds headless and measures two things.
+
+**Which bot is stronger.** `--brains A,B` plays them against each other: every animal against every animal (mirrors included), on every Arena, each bot in each seat with the same round seed, plus four-fighter FFAs seated A,B,A,B. It prints A's win rate over B with its 95% margin and the Elo gap. Bots: `today` (`scripts/shared/bot_brain.gd`), `frozen` (`tools/bench/bot_brain_frozen.gd`, today's bot kept as it was on 2026-12-19, the fixed yardstick; never change its behaviour), and `+lag=MS` (any bot with its inputs MS ms late, a crude slower one). The levels get labels of their own when they exist.
+
+```sh
+python3 tools/balance_sim.py --reps 1 --ffa 600 --brains today,frozen          # the new bot against the old one
+python3 tools/balance_sim.py --reps 3 --ffa 600 --by-animal --save new.json \
+    --compare tools/bench/bots_baseline_2026-12-19.json                        # how it plays, then against the baseline
+```
+
+**How it plays.** Every run prints, per bot (and per animal with `--by-animal`): Parries per minute and how many land; how many threats (an opponent charging in reach while it is free to act) it answers and how fast (median, minimum and the share under 150 ms, the reaction floor); Dodges and Flash Cuts per minute; how many whiffs near it it punishes; Signatures that land; falls it caused itself (and how many its own Dodge, Cut or Signature carried it off); time near the rim; spacing in multiples of its reach. A Swing that strikes only a prop counts as a whiff.
+
+**Today's bot (the baseline, `tools/bench/bots_baseline_2026-12-19.json`, seed 1, commit aff0b36):**
+
+| | today |
+|---|---|
+| Parries per minute, landed | 11.1, 25% |
+| Threats answered (charges in reach while it was free to act) | 28% |
+| Reaction: median, minimum, under 150 ms | 100 ms, 0 ms, 67% |
+| Dodges per minute | 11.4 |
+| Whiffs punished | 22% |
+| Signatures that land | 77% |
+| Falls it caused itself | 5.7% (0.1% from its own move) |
+| Time near the rim | 8.9% |
+
+Every animal plays the same (Parries 10-12 a minute, 65-70% of reactions under 150 ms); only spacing differs a little (Elephant, lights). The Crane punishes 4% of whiffs, the Rabbit 44%.
+
+**Noise.** Behaviour figures move less than 0.5 points between seeds 1 and 2. Per-animal win rates at `--reps 3` move up to 9 points, so a single animal's win rate needs more reps or several seeds before it means anything. A versus run at `--reps 1` gives a win rate ±1.9 points. As a check, `today,frozen` gives exactly 50.0%, and `today,today+lag=300` gives 83% (Elo +275): the harness tells a slower bot apart.
+
+**Caveats.** Today's bot Parries and Dodges at random, so some of its "reactions" are presses it would have made anyway: its 0 ms minimum and 67% under 150 ms are partly luck, but that is what a player sees, and the new bots must not show it. In a 1v1, seat 1 wins 53% and in an FFA 21% (fair: 50% and 25%), so compare bots only with both seatings (versus does that).
+
 ## Open questions
 
 - Does Boss Rush take the same levels, or keep its own tuned bot behaviour?

@@ -1,0 +1,372 @@
+{
+ "duel": {
+  "panda": 59.895833333333336,
+  "bear": 49.56597222222222,
+  "rhino": 37.41319444444444,
+  "elephant": 36.02430555555556,
+  "tiger": 51.21527777777778,
+  "monkey": 47.395833333333336,
+  "crane": 56.25,
+  "kangaroo": 46.09375,
+  "rabbit": 53.81944444444444,
+  "mouse": 57.89930555555556,
+  "frog": 62.5,
+  "duck": 52.604166666666664,
+  "unicorn": 39.322916666666664
+ },
+ "ffa": {
+  "monkey": 0.8950617283950617,
+  "panda": 0.8977272727272727,
+  "mouse": 1.1657754010695187,
+  "duck": 1.0594594594594595,
+  "elephant": 0.7444444444444445,
+  "kangaroo": 0.884393063583815,
+  "tiger": 1.1741573033707866,
+  "unicorn": 0.9170731707317074,
+  "rabbit": 1.353932584269663,
+  "bear": 0.7448979591836735,
+  "frog": 1.0909090909090908,
+  "rhino": 0.4808743169398907,
+  "crane": 1.502262443438914
+ },
+ "duel_arch": {
+  "heavy": 45.724826388888886,
+  "medium": 48.05555555555556,
+  "light": 56.705729166666664
+ },
+ "ffa_arch": {
+  "heavy": 17.891156462585034,
+  "medium": 27.342917997870074,
+  "light": 29.166666666666668
+ },
+ "brains": "today",
+ "seed": 1,
+ "behaviour": {
+  "today": {
+   "fighter_rounds": 9888,
+   "parries_per_min": 11.089706888117565,
+   "parry_land_pct": 24.853864472829617,
+   "threats_answered_pct": 28.131146168975185,
+   "react_median_ms": 100.0,
+   "react_min_ms": 0.0,
+   "react_fast_pct": 67.23837857939755,
+   "dodges_per_min": 11.426431588498273,
+   "cuts_per_min": 1.125616853441391,
+   "openings_taken_pct": 22.390220363519383,
+   "sig_land_pct": 77.1947841039358,
+   "self_fall_pct": 5.682721680545675,
+   "self_fall_own_move_pct": 0.09206176507511403,
+   "rim_pct": 8.94216713811904,
+   "spacing_pct": [
+    42.163512276650884,
+    11.148401213265435,
+    13.017139906016185,
+    16.30819483108948,
+    17.36275177297801
+   ]
+  }
+ },
+ "behaviour_by_animal": {
+  "today": {
+   "panda": {
+    "fighter_rounds": 752,
+    "parries_per_min": 10.81235625780465,
+    "parry_land_pct": 25.711619225384975,
+    "threats_answered_pct": 29.027312475157572,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 68.07511737089202,
+    "dodges_per_min": 11.846669385592776,
+    "cuts_per_min": 0.49445212938164057,
+    "openings_taken_pct": 21.636615811373094,
+    "sig_land_pct": 81.65589412126808,
+    "self_fall_pct": 8.61573808156232,
+    "self_fall_own_move_pct": 0.1723147616312464,
+    "rim_pct": 9.462703761788436,
+    "spacing_pct": [
+     43.90153922517226,
+     11.314705226389687,
+     13.956658880267767,
+     15.981681560320556,
+     14.84541510784973
+    ]
+   },
+   "bear": {
+    "fighter_rounds": 772,
+    "parries_per_min": 10.983396843785991,
+    "parry_land_pct": 22.810137839039573,
+    "threats_answered_pct": 28.990366703922508,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 66.45860106480632,
+    "dodges_per_min": 11.635368154877778,
+    "cuts_per_min": 0.5640650668996363,
+    "openings_taken_pct": 20.245398773006134,
+    "sig_land_pct": 83.14238952536824,
+    "self_fall_pct": 6.603275224511358,
+    "self_fall_own_move_pct": 0.0,
+    "rim_pct": 8.099990639612887,
+    "spacing_pct": [
+     44.65885041562392,
+     11.33683643006011,
+     13.828970556284249,
+     15.727241271093014,
+     14.448101326938707
+    ]
+   },
+   "rhino": {
+    "fighter_rounds": 759,
+    "parries_per_min": 11.678802274762159,
+    "parry_land_pct": 23.629489603024574,
+    "threats_answered_pct": 28.916399205257527,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 64.97533474277661,
+    "dodges_per_min": 11.982976079019775,
+    "cuts_per_min": 0.5347571720012919,
+    "openings_taken_pct": 14.439946018893387,
+    "sig_land_pct": 78.00974251913709,
+    "self_fall_pct": 6.653225806451613,
+    "self_fall_own_move_pct": 0.0,
+    "rim_pct": 8.373501446597192,
+    "spacing_pct": [
+     46.366536576366826,
+     12.169486350060593,
+     13.299904261172976,
+     14.505386501779597,
+     13.658686310620013
+    ]
+   },
+   "elephant": {
+    "fighter_rounds": 756,
+    "parries_per_min": 10.909903273077362,
+    "parry_land_pct": 22.465993856954803,
+    "threats_answered_pct": 28.94127778674848,
+    "react_median_ms": 66.66666666666667,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 68.12348893435001,
+    "dodges_per_min": 12.346046749129668,
+    "cuts_per_min": 0.5313730861393537,
+    "openings_taken_pct": 22.33273056057866,
+    "sig_land_pct": 72.84182305630027,
+    "self_fall_pct": 6.1359026369168355,
+    "self_fall_own_move_pct": 0.05070993914807302,
+    "rim_pct": 8.730954476911334,
+    "spacing_pct": [
+     45.974338412189255,
+     12.132039972857935,
+     15.297174757880452,
+     22.889704521621123,
+     3.7067423354512368
+    ]
+   },
+   "tiger": {
+    "fighter_rounds": 754,
+    "parries_per_min": 10.383306349637788,
+    "parry_land_pct": 24.199743918053777,
+    "threats_answered_pct": 27.927820977028553,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 67.52391073326248,
+    "dodges_per_min": 11.324584313215707,
+    "cuts_per_min": 0.8535317127359103,
+    "openings_taken_pct": 30.34134007585335,
+    "sig_land_pct": 92.67489711934157,
+    "self_fall_pct": 8.565072302558399,
+    "self_fall_own_move_pct": 0.0,
+    "rim_pct": 8.489671350405937,
+    "spacing_pct": [
+     40.57370209532467,
+     11.556242831830755,
+     13.085393090861317,
+     16.78159409431624,
+     18.003067887667022
+    ]
+   },
+   "monkey": {
+    "fighter_rounds": 738,
+    "parries_per_min": 10.617183409923797,
+    "parry_land_pct": 25.1232741617357,
+    "threats_answered_pct": 27.806602428872797,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 67.3774861595243,
+    "dodges_per_min": 11.305625036356233,
+    "cuts_per_min": 0.9763829910999942,
+    "openings_taken_pct": 20.757020757020758,
+    "sig_land_pct": 57.71158950162194,
+    "self_fall_pct": 4.868494683827644,
+    "self_fall_own_move_pct": 0.1119194180190263,
+    "rim_pct": 8.662090628817404,
+    "spacing_pct": [
+     42.569731256874086,
+     10.800982049620263,
+     12.822940901532672,
+     16.237352983592544,
+     17.568992808380436
+    ]
+   },
+   "crane": {
+    "fighter_rounds": 797,
+    "parries_per_min": 10.153890326049321,
+    "parry_land_pct": 23.47804391217565,
+    "threats_answered_pct": 24.471479856402073,
+    "react_median_ms": 66.66666666666667,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 70.4360228198859,
+    "dodges_per_min": 11.27872248791706,
+    "cuts_per_min": 0.8005562233112739,
+    "openings_taken_pct": 4.109589041095891,
+    "sig_land_pct": 97.19626168224299,
+    "self_fall_pct": 6.932314410480349,
+    "self_fall_own_move_pct": 0.05458515283842795,
+    "rim_pct": 8.406121834298373,
+    "spacing_pct": [
+     40.05565984971503,
+     11.140249641353883,
+     13.487290663034864,
+     17.859309337978978,
+     17.45749050791725
+    ]
+   },
+   "kangaroo": {
+    "fighter_rounds": 749,
+    "parries_per_min": 11.38190942780176,
+    "parry_land_pct": 25.591343734272773,
+    "threats_answered_pct": 29.17500151542705,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 66.86058591315188,
+    "dodges_per_min": 11.301714796705019,
+    "cuts_per_min": 0.6558775186126329,
+    "openings_taken_pct": 23.016905071521457,
+    "sig_land_pct": 72.37037037037037,
+    "self_fall_pct": 5.771305285868393,
+    "self_fall_own_move_pct": 0.10787486515641856,
+    "rim_pct": 9.421596223214754,
+    "spacing_pct": [
+     42.14784399018553,
+     10.3195120629736,
+     11.565477526567955,
+     16.846366401696635,
+     19.120800018576283
+    ]
+   },
+   "rabbit": {
+    "fighter_rounds": 754,
+    "parries_per_min": 11.893126844306728,
+    "parry_land_pct": 26.94411414982164,
+    "threats_answered_pct": 28.21202966218072,
+    "react_median_ms": 66.66666666666667,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 68.0101246105919,
+    "dodges_per_min": 11.129477796039708,
+    "cuts_per_min": 1.4792164897913005,
+    "openings_taken_pct": 44.06538734896944,
+    "sig_land_pct": 84.8171500630517,
+    "self_fall_pct": 1.1864406779661016,
+    "self_fall_own_move_pct": 0.05649717514124294,
+    "rim_pct": 9.261994475329107,
+    "spacing_pct": [
+     39.03033560138579,
+     10.47053291235209,
+     12.150555177013656,
+     14.105430849991842,
+     24.243145459256628
+    ]
+   },
+   "mouse": {
+    "fighter_rounds": 763,
+    "parries_per_min": 11.349260758773234,
+    "parry_land_pct": 25.6667426487349,
+    "threats_answered_pct": 28.478896782281655,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 66.41599413059427,
+    "dodges_per_min": 10.28858218318695,
+    "cuts_per_min": 3.7304841609644415,
+    "openings_taken_pct": 18.360655737704917,
+    "sig_land_pct": 71.57551430005017,
+    "self_fall_pct": 4.0068689181453925,
+    "self_fall_own_move_pct": 0.4579278763594734,
+    "rim_pct": 9.89592989748211,
+    "spacing_pct": [
+     38.948794073375275,
+     11.061957645165542,
+     12.377309018264048,
+     14.556266170931515,
+     23.055673092263618
+    ]
+   },
+   "frog": {
+    "fighter_rounds": 752,
+    "parries_per_min": 11.416278365564962,
+    "parry_land_pct": 26.128266033254157,
+    "threats_answered_pct": 27.970769482467144,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 66.83564047572627,
+    "dodges_per_min": 10.995964078946775,
+    "cuts_per_min": 1.5456718927249473,
+    "openings_taken_pct": 24.088748019017434,
+    "sig_land_pct": 69.18103448275862,
+    "self_fall_pct": 1.2345679012345678,
+    "self_fall_own_move_pct": 0.1763668430335097,
+    "rim_pct": 8.84874561042741,
+    "spacing_pct": [
+     39.81007416677402,
+     9.88847378397777,
+     11.60351141947476,
+     14.41430332922318,
+     24.283637300550268
+    ]
+   },
+   "duck": {
+    "fighter_rounds": 761,
+    "parries_per_min": 11.158756671235352,
+    "parry_land_pct": 26.824644549763033,
+    "threats_answered_pct": 28.03748326639893,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 66.1955691367456,
+    "dodges_per_min": 11.25394985610845,
+    "cuts_per_min": 1.7346313687986707,
+    "openings_taken_pct": 38.976377952755904,
+    "sig_land_pct": 61.19402985074627,
+    "self_fall_pct": 2.924944812362031,
+    "self_fall_own_move_pct": 0.05518763796909492,
+    "rim_pct": 9.84940967004103,
+    "spacing_pct": [
+     40.730822498111834,
+     11.69142657018588,
+     11.767837654745712,
+     13.073016805132278,
+     22.7368964718243
+    ]
+   },
+   "unicorn": {
+    "fighter_rounds": 781,
+    "parries_per_min": 11.542568368538557,
+    "parry_land_pct": 24.908256880733944,
+    "threats_answered_pct": 28.103032210680936,
+    "react_median_ms": 100.0,
+    "react_min_ms": 0.0,
+    "react_fast_pct": 67.27646070561882,
+    "dodges_per_min": 11.669642515715129,
+    "cuts_per_min": 0.870987383772749,
+    "openings_taken_pct": 18.581907090464547,
+    "sig_land_pct": 87.02460850111856,
+    "self_fall_pct": 9.471585244267198,
+    "self_fall_own_move_pct": 0.0,
+    "rim_pct": 8.914604408178633,
+    "spacing_pct": [
+     41.8010479569702,
+     10.60635269639641,
+     13.224161017876403,
+     18.072134313556923,
+     16.296304015200064
+    ]
+   }
+  }
+ }
+}
