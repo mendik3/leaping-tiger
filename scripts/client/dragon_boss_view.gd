@@ -498,6 +498,27 @@ const BACK_GLOW := Color(0.15, 0.85, 0.6, 0.85)
 const IMP_AIM := Color(1.0, 0.8, 0.2, 0.75)
 const IMP_INK := Color(0.3, 0.2, 0.02, 0.6)
 const FX := preload("res://scripts/client/dragon_fx.gd")
+const STORM := preload("res://scripts/client/dragon_storm.gd")
+## Lying as a bridge, the camera frames her head with this much room (m)
+## on its far side (under the HUD's Boss bar), its near side and either side.
+const CAM_HEAD_FAR := 6.0
+const CAM_HEAD_NEAR := 3.0
+const CAM_HEAD_SIDE := 3.5
+## Her Rage's look: a red-hot glow pulsing down her body, embers streaming
+## off her, the sky darkening (dragon_storm.gd) and thunder now and then.
+const RAGE_EASE := 0.8          ## s to ease into the look (and out, defeated)
+const RAGE_HOT := Color(1.0, 0.28, 0.06)
+const RAGE_GLOW := 0.2          ## her body's red-hot overlay at its least...
+const RAGE_PULSE := 0.16        ## ...and how much more at each pulse's peak
+const RAGE_PULSE_HZ := 1.3
+const EMBERS := 26.0            ## embers a second off her body
+const EMBER_COLS: Array[Color] = [Color(1.0, 0.45, 0.08, 0.95), Color(1.0, 0.75, 0.2, 0.95), Color(1.0, 0.25, 0.05, 0.9)]
+const THUNDER_EVERY := Vector2(5.0, 11.0)  ## s between two claps of thunder in her Rage
+const THUNDER_FIRST := Vector2(2.0, 4.0)   ## s from her Rage to the first
+const SKY_BOLT_LIFE := 0.3      ## s a lightning stroke in the sky lingers
+const SKY_BOLT_COL := Color(0.9, 0.85, 1.0, 0.95)
+const SKY_GLOW_COL := Color(0.75, 0.65, 1.0, 0.55)
+const FLASH_FADE := 3.5         ## /s: the lightning flash on screen dies away
 const MOVES := preload("res://scripts/client/dragon_moves.gd")
 ## Head clips timed to the sim: these one-shots are stretched to their act's
 ## length (Liftoff's rise lands as she launches, the windup's pounce as she
@@ -639,6 +660,15 @@ var _pearl_burst := false
 var _clip_speed := 1.0
 var _pdelta := 0.0                  ## this frame's delta for her pose (0 in her hit-stop)
 var _bits: Array = []               ## broken whisker pieces tumbling away: [node, vel, spin, age]
+var _storm: CanvasLayer             ## dragon_storm.gd: the Rage's darkening sky, the arrow to her head
+var _lying_drawn := false           ## lying as a bridge this frame (for frame_points)
+var _rage := 0.0                    ## 0 to 1, her Rage's look (eased)
+var _ember_due := 0.0               ## embers owed this frame (fractions carry over)
+var _thunder_in := -1.0             ## s to the next clap (-1: not raging)
+var _sky_flash := 0.0               ## the lightning flash on screen, fading
+var _sky_bolt := PackedVector3Array()  ## the sky's lightning stroke: from, to
+var _sky_bolt_t := 0.0              ## s left of it
+var _sky_bolt_k := 0
 
 
 func _build() -> void:
@@ -686,6 +716,9 @@ func _build() -> void:
 	add_child(_fx)
 	_build_xray()
 	_build_lane()
+	_storm = STORM.new()
+	add_child(_storm)
+	_sky_bolt.resize(2)
 
 
 ## Who covers a fighter: each body segment's meshes (with the legs hung on
@@ -1034,6 +1067,11 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 			var ang := _time * 3.2 + TAU * float(i) / float(n)
 			star.position = head + Vector3(cos(ang) * 0.9, 1.6 + 0.12 * sin(ang * 2.0), sin(ang) * 0.9)
 			star.rotation = Vector3(0.4, _time * 5.0 + i, 0)
+	_rage_look(s, act, delta)
+	# Lying as a bridge with her head off screen: an arrow at the edge to it.
+	var lying := bool(s[28]) and act != DragonBoss.Act.DEFEATED and _head != null
+	_lying_drawn = lying
+	_storm.point_at(cam, _head.global_position if _head != null else head, lying, _time)
 	_update_dust(delta)
 	_fx.end_frame(delta)
 
@@ -1581,6 +1619,70 @@ func _draw_pearl_ground(s: Array) -> void:
 	_ring(c, 1.0 + 0.12 * sin(_time * 3.4), 0.05, Color(pc, 0.5 * k), 0.068, 28)
 
 
+## The boss camera (client.gd _frame_boss_fight) also frames these: lying as
+## a bridge, her head as drawn, padded round so it clears the screen's edges
+## and the HUD's Boss bar along the top (the camera's fit is only rough
+## there: the far side shows foreshortened, under the bar).
+func frame_points(pts: Array[Vector2]) -> void:
+	if not _lying_drawn or _head == null:
+		return
+	var h := Vector2(_head.global_position.x, _head.global_position.z)
+	pts.append(h + Vector2(0.0, -CAM_HEAD_FAR))
+	pts.append(h + Vector2(0.0, CAM_HEAD_NEAR))
+	pts.append(h + Vector2(-CAM_HEAD_SIDE, 0.0))
+	pts.append(h + Vector2(CAM_HEAD_SIDE, 0.0))
+
+
+## Her Rage's look, eased in on the snapshot's Rage flag (s[17]): embers off
+## her body, the storm on screen, thunder now and then with lightning in the
+## sea of cloud below. Out again as she is defeated.
+func _rage_look(s: Array, act: int, delta: float) -> void:
+	var want := 1.0 if bool(s[17]) and act != DragonBoss.Act.DEFEATED and _defeat_t < 0.0 else 0.0
+	_rage = move_toward(_rage, want, delta / RAGE_EASE)
+	if want > 0.0 and _thunder_in < 0.0:
+		_thunder_in = _puff_rng.randf_range(THUNDER_FIRST.x, THUNDER_FIRST.y)
+	elif want == 0.0:
+		_thunder_in = -1.0
+	if _rage > 0.0 and not _segs.is_empty() and _pdelta > 0.0:
+		_ember_due += EMBERS * _rage * delta
+		while _ember_due >= 1.0:
+			_ember_due -= 1.0
+			var seg := _segs[_puff_rng.randi() % _segs.size()]
+			var off := Vector3(_puff_rng.randf_range(-0.5, 0.5), _puff_rng.randf_range(0.0, 0.5), _puff_rng.randf_range(-0.5, 0.5))
+			var v := Vector3(_puff_rng.randf_range(-0.8, 0.8), _puff_rng.randf_range(0.8, 2.2), _puff_rng.randf_range(-0.8, 0.8))
+			_fx.spark(seg.global_position + off, v, _puff_rng.randf_range(0.14, 0.26), _puff_rng.randf_range(0.6, 1.1),
+				EMBER_COLS[_puff_rng.randi() % EMBER_COLS.size()], -0.6)
+	if _thunder_in >= 0.0:
+		_thunder_in -= delta
+		if _thunder_in < 0.0:
+			_thunder_in = _puff_rng.randf_range(THUNDER_EVERY.x, THUNDER_EVERY.y)
+			_thunder()
+	_sky_flash = maxf(0.0, _sky_flash - delta * FLASH_FADE)
+	if _sky_bolt_t > 0.0:
+		_sky_bolt_t -= delta
+		# It flickers as it dies, struck afresh a few times.
+		var flick := 1.0 if fmod(_sky_bolt_t * 20.0, 1.0) < 0.7 else 0.35
+		_fx.arc(_sky_bolt[0], _sky_bolt[1], Color(SKY_BOLT_COL, SKY_BOLT_COL.a * flick), 0.7, 9, 3.0,
+			_sky_bolt_k * 7 + int(_sky_bolt_t * 12.0))
+	_storm.set_storm(_rage, _sky_flash)
+
+
+## A clap of thunder: a lightning stroke down into the sea of cloud out past
+## the floor, the clouds lit from within, the screen's edge flashing white.
+func _thunder() -> void:
+	_cue("dragon_thunder", "ground_quake", -9.0, 0.55)
+	var ang := _puff_rng.randf() * TAU
+	var r := maxf(floor_radius, 10.0) * _puff_rng.randf_range(1.5, 2.4)
+	var foot := Vector3(cos(ang) * r, -22.0, sin(ang) * r)
+	_sky_bolt[0] = foot + Vector3(_puff_rng.randf_range(-4.0, 4.0), 26.0, _puff_rng.randf_range(-4.0, 4.0))
+	_sky_bolt[1] = foot
+	_sky_bolt_t = SKY_BOLT_LIFE
+	_sky_bolt_k += 1
+	_fx.flash(foot, 22.0, SKY_GLOW_COL, 0.5)
+	_fx.flash(foot.lerp(_sky_bolt[0], 0.5), 12.0, Color(SKY_GLOW_COL, 0.35), 0.3)
+	_sky_flash = 1.0
+
+
 ## Under each Pearl bolt in flight, its glow on the floor: from the high
 ## camera that shows where it is over the ground, not only how high.
 func _draw_bolt_ground(bf: PackedFloat32Array) -> void:
@@ -1896,7 +1998,9 @@ func _bridge_col(act: int, act_time: float) -> Color:
 ## The back glow: a slow soft pulse while the bridge is up, off otherwise.
 func _glow_back(s: Array, act: int, act_time: float) -> void:
 	if not bool(s[28]):
-		_back_mat.albedo_color.a = 0.0
+		# Flying in her Rage: red-hot, pulsing (her body only, as on the bridge).
+		var pulse := 0.5 + 0.5 * sin(_time * TAU * RAGE_PULSE_HZ)
+		_back_mat.albedo_color = Color(RAGE_HOT, _rage * (RAGE_GLOW + RAGE_PULSE * pulse * pulse))
 		return
 	var col := _bridge_col(act, act_time)
 	if act == DragonBoss.Act.LIFTOFF_WARN:
@@ -2559,6 +2663,7 @@ func on_event(ev: Dictionary) -> void:
 			_puff(at, 6, 2.0)
 		"dragon_rage":
 			_cue("dragon_rage", "twist_gong", 0.0, 0.8)
+			_sky_flash = 1.0  # (the roar opens on its own thunder crack)
 			_shake = maxf(_shake, 0.5)
 			if _head != null:
 				var rp := _head.global_position

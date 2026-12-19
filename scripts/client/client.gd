@@ -2009,6 +2009,8 @@ func _frame_boss_fight() -> void:
 		pts.append(Vector2(0.0, -Rules.PUPPET_SCREEN_BACK - PUPPET_CAMERA_SCREEN_BIAS))
 	if boss.size() >= 13 and String(boss[0]) == "boar" and int(boss[5]) in [BoarBoss.Act.WINDUP, BoarBoss.Act.CHARGE]:
 		pts.append(Vector2(float(boss[11]), float(boss[12])))
+	if _boss_view.has_method("frame_points"):
+		_boss_view.call("frame_points", pts)  # what its own view also wants in frame (the Pearl Dragon's head as a bridge)
 	if pts.is_empty():
 		return
 	var lo := pts[0]
