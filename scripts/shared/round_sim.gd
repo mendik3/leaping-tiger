@@ -771,7 +771,7 @@ func _strike_boss(f: Fighter, b: Boss, amount: float, sig: bool, shock := false)
 	if dealt < 0.0:
 		return ""
 	events.append({"t": "boss_hit", "by": f.id, "dmg": dealt, "stun": b.is_stunned(), "sig": sig, "shock": shock,
-		"x": b.pos.x, "z": b.pos.z, "hp": b.health})
+		"x": b.pos.x, "z": b.pos.z, "hp": b.health, "part": b.struck_part()})
 	return STRUCK
 
 

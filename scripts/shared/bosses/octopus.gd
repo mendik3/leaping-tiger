@@ -411,6 +411,12 @@ func aim_from(from: Vector2) -> void:
 	aimed_part = part
 
 
+
+## The tentacle (or Part) the last strike was aimed at, -1 for its head.
+func struck_part() -> int:
+	return aimed_part
+
+
 # --- Damage ------------------------------------------------------------------------
 
 ## A strike reached aimed_part: a Club clash if it is a swinging tentacle and
