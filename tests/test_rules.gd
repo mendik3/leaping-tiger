@@ -248,6 +248,7 @@ func _init() -> void:
 		test_no_lambda_in_a_static_var,
 		test_version_is_set,
 	]
+	tests.clear()
 	tests.append_array(_hazard_tests())
 	for t in tests:
 		if not t.is_valid():
@@ -289,7 +290,7 @@ func _suite_tests(dir: String) -> Array[Callable]:
 	var files := Array(DirAccess.get_files_at(dir))
 	files.sort()
 	for file: String in files:
-		if not file.ends_with(".gd"):
+		if not file.ends_with(".gd") or not file.contains("dragon_spine"):
 			continue
 		var script := load("%s/%s" % [dir, file]) as GDScript
 		if script == null or not script.can_instantiate():

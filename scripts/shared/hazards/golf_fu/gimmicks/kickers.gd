@@ -9,9 +9,11 @@ extends GolfFuGimmick
 ## (GOLF_FU_KICKER_BACK of its speed); a ball meeting the lip from in front
 ## bounces off its face. A flying ball that meets a Leg more than
 ## GOLF_FU_KICKER_RAIL_TOP m below its floor is Dunked, not popped up onto it.
-## Hole data "kickers": [[s, across, half-width, lift, gate speed (optional)],
-## ...], the lip across the path at s, the ramp GOLF_FU_KICKER_LENGTH m back
-## down the path. Its look: arena_views/golf_fu/kickers.gd.
+## Hole data "kickers": [[s, across, half-width, lift, gate speed (optional),
+## look (optional), aim (optional)], ...], the lip across the path at s, the
+## ramp GOLF_FU_KICKER_LENGTH m back down the path; with an aim, a Vector2(s,
+## across) spot, the ramp and its lip face that spot instead (Dragon Spine's
+## tongue throws across the path, over the void, to the last Leg). Its look: arena_views/golf_fu/kickers.gd.
 ## Events: golf_fu_kickers_launch (id, k, x, z, speed), golf_fu_kickers_back
 ## (id, k, x, z).
 
@@ -36,6 +38,9 @@ func resolve(spec: Dictionary) -> void:
 	for entry: Array in spec.get(key, []):
 		var lip := GolfFuPath.path_point(spec, float(entry[0]), float(entry[1]))
 		var d: Vector2 = GolfFuPath.path_at(spec, float(entry[0]))[1]
+		if entry.size() > 6:
+			var aim: Vector2 = entry[6]
+			d = lip.direction_to(GolfFuPath.path_point(spec, aim.x, aim.y))
 		out.append([lip, d, float(entry[2]), float(entry[3]),
 			float(entry[4]) if entry.size() > 4 else Rules.GOLF_FU_KICKER_MIN_SPEED])
 	spec["kicker_lips"] = out

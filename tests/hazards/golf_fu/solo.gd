@@ -31,6 +31,59 @@ static func every_archetype(t: RuleTests, hole: String, budget: float) -> void:
 		t.check(took < budget, "%s: a lone %s bot holes out within %.0f s (took %.0f s)" % [hole, animal, budget, took])
 
 
+## The spec's bot gate for a course hole (docs/golf-fu-course.md, "Changed
+## after the bench", 6): twice its expected time, (length / GOLF_FU_WALK +
+## 2.0 s a stroke) x 1.5 for gimmicks, the strokes reckoned as one per
+## GATE_STROKE_M m of path and GATE_PUTTS more on the green.
+const GATE_STROKE_M := 30.0
+const GATE_PUTTS := 3.0
+
+
+static func gate_budget(hole: String) -> float:
+	var length := GolfFu.path_length(GolfFu.course(hole))
+	var strokes := ceilf(length / GATE_STROKE_M) + GATE_PUTTS
+	return 2.0 * 1.5 * (length / Rules.GOLF_FU_WALK + 2.0 * strokes)
+
+
+## Every archetype's lone bot holes out on `hole` within its gate budget, on
+## each of `seeds` seeds (the spec asks 20; the bench runs those).
+static func gate(t: RuleTests, hole: String, seeds := 1) -> void:
+	var budget := gate_budget(hole)
+	var slowest := 0.0
+	for animal: String in ["mouse", "tiger", "panda", "elephant", "duck"]:
+		for k in seeds:
+			var took := solo(hole, animal, budget, k + 1)
+			slowest = maxf(slowest, took)
+			t.check(took < budget, "%s: a lone %s bot (seed %d) holes out within %.0f s (took %.0f s)" % [
+				hole, animal, k + 1, budget, took])
+	print("  %s: slowest lone bot %.0f s of %.0f" % [hole, slowest, budget])
+
+
+## Four bots play `hole` alone as a Match (the Room's one-hole pick): it is
+## holed and the Match ends within `budget` s.
+static func four_bots_finish(t: RuleTests, hole: String, budget: float) -> void:
+	var m := MatchSim.new()
+	var entries: Array = []
+	for animal: String in ["panda", "elephant", "mouse", "duck"]:
+		entries.append({"id": entries.size() + 1, "animal": animal})
+	m.setup(entries, "dojo", false, false, 11, false, 1, false, true, "", 0, hole)
+	var brains := {}
+	for id: int in m.ids():
+		brains[id] = BotBrain.new(id * 7919 + 5)
+	var holed := false
+	for i in ceili(budget / Rules.DT):
+		var frames := {}
+		for id: int in m.ids():
+			frames[id] = InputFrame.unpack((brains[id] as BotBrain).think_in_sim(m.sim, id).pack())
+		m.step(frames)
+		for ev: Dictionary in m.events:
+			holed = holed or ev.get("t", "") == "golf_fu_cup"
+		if m.finished:
+			break
+	t.check(m.finished and holed, "%s: four bots finish a one-hole Match within %.0f s (at %.0f s)" % [
+		hole, budget, m.tick * Rules.DT])
+
+
 ## The first fighter (by id) standing on its feet, in: one a test may move
 ## (a rollback check's poke).
 static func standing(s: RoundSim) -> Fighter:

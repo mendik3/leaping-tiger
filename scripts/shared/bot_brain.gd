@@ -3133,7 +3133,10 @@ func _golf_unstick(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		return
 	if course.clock - _golf_walk_since > GOLF_FU_UNSTICK_TIME:
 		f.sprint = true
-		if me.dodge_cooldown <= 0.0:
+		# Never a Dodge off the floor (pinned at the hole's round end, walking
+		# out at its rail).
+		var lands := at + f.move.normalized() * Rules.DODGE_SPEED * Rules.DODGE_TIME
+		if me.dodge_cooldown <= 0.0 and course.on_floor(lands, 0.0, me.stat("radius")):
 			f.dodge = true
 			_golf_walk_since = course.clock
 
@@ -3147,6 +3150,10 @@ func _golf_shot(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge
 	if bool(say.get("wait", false)):
 		_golf_idle = 0.0
 		_golf_swing_held = false
+		# Waiting by the ball is not being stuck: no unstick Dodge (off the
+		# floor, at an end of the hole) while it waits.
+		_golf_walk_from = Vector2(me.pos.x, me.pos.z)
+		_golf_walk_since = course.clock
 		return false
 	_golf_press(me, say.get("aim", aim), float(say.get("charge", charge)), f)
 	return true

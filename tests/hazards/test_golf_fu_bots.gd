@@ -106,11 +106,11 @@ func test_every_animal_holes_out_from_a_random_spot() -> void:
 ## step (too steep for a heavy to walk up) with the ball above it, at the
 ## step against the Bumper, and lipping out over and over on the test hole.
 func test_the_reviewed_stalls_hole_out() -> void:
-	for c: Array in [["dragon_spine", "bear", Vector2(-24.52, 1.41), 1401],
-			["dragon_spine", "panda", Vector2(-23.75, 3.46), 1201],
-			["dragon_spine", "elephant", Vector2(-2.23, -3.54), 1203],
-			["dragon_spine", "kangaroo", Vector2(-3.01, -7.5), 1102],
-			["cloud_stair", "rhino", Vector2(29.72, 1.78), 1101],
+	for c: Array in [["old_dragon_spine", "bear", Vector2(-24.52, 1.41), 1401],
+			["old_dragon_spine", "panda", Vector2(-23.75, 3.46), 1201],
+			["old_dragon_spine", "elephant", Vector2(-2.23, -3.54), 1203],
+			["old_dragon_spine", "kangaroo", Vector2(-3.01, -7.5), 1102],
+			["old_cloud_stair", "rhino", Vector2(29.72, 1.78), 1101],
 			["proving_ground", "kangaroo", Vector2(14.63, -19.28), 1301],
 			["proving_ground", "tiger", Vector2(4.28, -28.46), 1102]]:
 		var took := _solo(c[0], c[1], SPOT_BUDGET, false, c[2], c[3])

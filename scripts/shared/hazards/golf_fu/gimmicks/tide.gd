@@ -295,6 +295,60 @@ func fighter_drift(course: GolfFu, pos: Vector3) -> Vector2:
 	return (boat(spec, k, course.clock)[2] as Vector2) * Rules.GOLF_FU_BOAT_SPEED
 
 
+# --- Bots ------------------------------------------------------------------------
+
+## Bots (River Festival's): drained, they walk the bed as anywhere. Flooded,
+## one already aboard a boat on the water stays on its deck while the ride
+## still takes it toward where it is going (by at least
+## Rules.GOLF_FU_TIDE_BOT_RIDE m of path); one wading boards a boat (not
+## behind it) whose middle is within GOLF_FU_TIDE_BOT_BOARD m, if the boat
+## has that much ride on toward where it is going; else it wades.
+func bot_goal(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
+	var spec := course.layout()
+	var t := course.clock
+	if boat_count(spec) == 0 or not flooded(spec, t):
+		return to
+	var goal_s := course.progress_at(to)
+	var k := deck_at(spec, at, t)
+	if k >= 0:
+		var b := boat(spec, k, t)
+		var dock := float(_tide(spec)["to"]) - Rules.GOLF_FU_BOAT_LENGTH * 0.5
+		if minf(goal_s, dock) - float(b[3]) >= Rules.GOLF_FU_TIDE_BOT_RIDE:
+			return b[1]
+		return to
+	if not in_zone(spec, at):
+		return to
+	var mine := course.progress_at(at)
+	for j in boat_count(spec):
+		var b := boat(spec, j, t)
+		var middle: Vector2 = b[1]
+		if bool(b[0]) and middle.distance_to(at) <= Rules.GOLF_FU_TIDE_BOT_BOARD \
+				and float(b[3]) >= mine - Rules.GOLF_FU_BOAT_LENGTH * 0.5 \
+				and goal_s - float(b[3]) >= Rules.GOLF_FU_TIDE_BOT_RIDE:
+			return middle
+	return to
+
+
+## Flooded, a bot never putts into a boat on the water: it waits until no
+## deck lies within GOLF_FU_TIDE_BOT_CLEAR m of the first
+## GOLF_FU_TIDE_BOT_LOOK m of its line (a boat glides past in a second or two).
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
+	var spec := course.layout()
+	var t := course.clock
+	if boat_count(spec) == 0 or not flooded(spec, t) or aim.is_zero_approx():
+		return {}
+	var far := ball + aim.normalized() * Rules.GOLF_FU_TIDE_BOT_LOOK
+	var reach := Vector2(Rules.GOLF_FU_BOAT_LENGTH * 0.5, Rules.GOLF_FU_BOAT_BEAM * 0.5).length() + Rules.GOLF_FU_TIDE_BOT_CLEAR
+	for k in boat_count(spec):
+		var b := boat(spec, k, t)
+		if not bool(b[0]):
+			continue
+		var middle: Vector2 = b[1]
+		if middle.distance_to(Geometry2D.get_closest_point_to_segment(middle, ball, far)) <= reach:
+			return {"wait": true}
+	return {}
+
+
 func leave(id: int) -> void:
 	rides.erase(id)
 
