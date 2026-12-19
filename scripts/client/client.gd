@@ -906,6 +906,13 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			# Boss Rush lost: the team's Stocks are spent.
 			_sfx.play("draw")
 			_music.duck(3.0)
+		"front_runner":
+			# Golf-Fu's Front-runner lantern lights or blows out. Placeholder
+			# sounds until its own BONG and wind-chime are made.
+			if bool(ev["on"]):
+				_sfx.play("twist_gong", -4.0, 0.55)
+			else:
+				_sfx.play("dragon_puff", -10.0, 1.4)
 		"ringout":
 			_sfx.play("ring_out", -6.0)
 			_sfx.play("%s_ring_out" % _animal_of(int(ev["id"])), -2.0)
@@ -1817,6 +1824,7 @@ func _process(delta: float) -> void:
 			_hair_clone.look(id, view, me.state, me.animal, true)
 			_fishing_line.look(id, view, me.state, me.state_time, me.animal, _views)
 			_sig_fx.light_look(id, view, me.animal, me.sig_buff, me.slow_time, delta)
+			_front_runner_look(view, me.front_runner, delta)
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -1860,6 +1868,7 @@ func _process(delta: float) -> void:
 		_fishing_line.look(id, view, int(src[9]), st, _animal_of(id), _views)
 		_sig_fx.light_look(id, view, _animal_of(id), float(src[18]) if src.size() > 18 else 0.0,
 			float(src[19]) if src.size() > 19 else 0.0, delta)
+		_front_runner_look(view, int(src[15]) & 64 != 0, delta)
 	_hair_clone.update(latest.get("cl", []), _animal_of, delta)
 	_fishing_line.finish()
 	_puddle_fx.update(_hazard.puddles, lerpf(float(a["ft"]), float(b["ft"]), t), delta)
@@ -3003,6 +3012,15 @@ func _nearest_opponent(view: Node3D) -> float:
 	return best
 
 
+## Golf-Fu's Front-runner lantern over this fighter's head (FrontRunnerLantern).
+func _front_runner_look(view: Node3D, on: bool, delta: float) -> void:
+	var lantern := view.get_node_or_null("FrontRunnerLantern") as FrontRunnerLantern
+	if lantern == null:
+		return
+	lantern.set_lit(on)
+	lantern.update(view.global_position, delta, not view.visible or _director != null)
+
+
 ## A fighter is built from primitives: the animal's body, a sash in the
 ## player's slot colour, and the animal's club. Front is -Z.
 func _make_view(id: int) -> Node3D:
@@ -3015,6 +3033,9 @@ func _make_view(id: int) -> Node3D:
 	root.add_child(tag)
 	tag.setup(_tag_name(id), Rules.title_of(_animal_of(id)), color, float(root.get_meta("head_top")), _slot_of(id))
 	tag.visible = _director == null  # a trailer shot shows no name tags
+	var lantern := FrontRunnerLantern.new()
+	root.add_child(lantern)
+	lantern.setup(float(root.get_meta("head_top")))
 	_world.add_child(root)
 	return root
 

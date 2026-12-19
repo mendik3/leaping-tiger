@@ -836,6 +836,66 @@ func test_determinism_golf_fu_engine_test_hole() -> void:
 	t.done()
 
 
+## Golf-Fu's Front-runner (glossary) on the test hole: a golfer moved far
+## ahead lights the lantern, its walk back to its ball blows it out; every peer
+## agrees, and a save taken while it is lit carries on exactly.
+func test_determinism_golf_fu_front_runner() -> void:
+	print("rollback: Golf-Fu's Front-runner is the same on every peer and restores while lit")
+	var entries: Array = []
+	var picks := ["tiger", "duck", "panda"]
+	for i in picks.size():
+		entries.append({"id": i + 1, "animal": picks[i]})
+	var a := MatchSim.new()
+	a.setup(entries, "dojo", false, false, 23, false, 1, false, true, "", 0, "proving_ground")
+	var b := MatchSim.new()
+	b.setup(entries, "dojo", false, false, 23, false, 1, false, true, "", 0, "proving_ground")
+	var brains := brains_for(a, 6)
+	var differ := 0
+	var saved: Array = []
+	var saved_at := -1
+	var replay: Array[Dictionary] = []
+	var after: Array[int] = []
+	var lit := 0
+	var blown := 0
+	var moved := false
+	for i in 600:
+		if not moved and a.sim.phase == RoundSim.Phase.FIGHT:
+			moved = true
+			for m: MatchSim in [a, b]:
+				var course := m.sim.hazard as GolfFu
+				var at := GolfFu.path_point(course.layout(), 45.0, 0.0)
+				(m.sim.fighters[1] as Fighter).pos = Vector3(at.x, 0, at.y)
+				course.footing[1] = at
+				course._footing_s[1] = 45.0
+		if saved_at < 0 and a.sim.front_runner != RoundSim.NO_FRONT_RUNNER:
+			saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			saved_at = i
+		var inp := bot_inputs(a, brains)
+		a.step(frames_of(inp))
+		b.step(frames_of(inp))
+		for ev: Dictionary in a.events:
+			if String(ev["t"]) == "front_runner":
+				if bool(ev["on"]):
+					lit += 1
+				else:
+					blown += 1
+		if sum_of(a) != sum_of(b):
+			differ += 1
+		replay.append(inp)
+		after.append(sum_of(a))
+	t.check(a.golf_fu and differ == 0, "600 ticks, checksums never differ (%d did)" % differ)
+	t.check(lit >= 1 and blown >= 1 and saved_at >= 0,
+		"the lantern lit (%d) and blew out (%d), and a save was taken while lit (tick %d)" % [lit, blown, saved_at])
+	if saved_at >= 0:
+		var c := SimState.restore(saved) as MatchSim
+		var same := (c.sim.fighters[1] as Fighter).front_runner
+		for i in range(saved_at, replay.size()):
+			c.step(frames_of(replay[i]))
+			same = same and sum_of(c) == after[i]
+		t.check(same, "restored while lit, it carries on exactly like the original")
+	t.done()
+
+
 func test_restore_into_keeps_the_object() -> void:
 	print("rollback: restoring into the running MatchSim rewinds it in place")
 	var m := make_match(["panda", "monkey", "duck", "frog"], "lantern_raft", 7)

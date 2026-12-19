@@ -42,8 +42,9 @@ func begin(sim: RoundSim) -> void:
 	var across := Vector2(0, 1)
 	var ahead := tee.direction_to(cup) if not tee.is_equal_approx(cup) else Vector2.RIGHT
 	var room := 2.0 * (Rules.GOLF_FU_HALF.y - Rules.GOLF_FU_TEE_RAIL)
+	# Who stands where: the Round's tee order (the front row rotates each hole).
 	var line: Array[Fighter] = []
-	for id: int in sim.fighters:
+	for id: int in sim.tee_line():
 		line.append(sim.fighters[id])
 	var row_gap := 0.0
 	for f: Fighter in line:
@@ -92,7 +93,8 @@ func begin(sim: RoundSim) -> void:
 		var slot := balls.size()
 		var shot := GongBall.new()
 		shot.id = -2 - slot  # outside player IDs, bot IDs and the Gongball's ball's ID
-		var at := tee + across * spots[slot].x + ahead * spots[slot].y
+		var place := line.find(sim.fighters[id])
+		var at := tee + across * spots[place].x + ahead * spots[place].y
 		shot.pos = Vector3(at.x, 0, at.y)
 		balls[id] = shot
 		slots[id] = slot
@@ -1138,3 +1140,26 @@ func apply_array(view: Array) -> void:
 	for id: int in balls.keys():
 		if not seen.has(id):
 			balls.erase(id)
+
+
+# --- Fighter rules (standard speed, Front-runner) -----------------------------
+
+## Golf-Fu's standard speed: every archetype walks the same (Rules.GOLF_FU_WALK).
+func standard_walk() -> float:
+	return Rules.GOLF_FU_WALK
+
+
+## How far along the hole fighter id is (m), for the Front-runner: the path
+## progress of its footing (its last stood-on spot; in the air, the spot it
+## left from; after a Ring-out, where it comes back). On the straight strip,
+## how far it is along the line from tee to cup.
+func progress(id: int) -> float:
+	var spec := layout()
+	if winds(spec) and _footing_s.has(id):
+		return float(_footing_s[id])
+	var tee: Vector2 = spec["tee"]
+	var cup: Vector2 = spec["cup"]
+	var at: Vector2 = footing.get(id, tee)
+	if winds(spec):
+		return float(path_nearest(spec, at)[1])
+	return (at - tee).dot(tee.direction_to(cup)) if not tee.is_equal_approx(cup) else 0.0

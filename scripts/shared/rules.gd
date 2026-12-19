@@ -105,6 +105,20 @@ static var test_holes := false
 ## the striker stays as in a fight.
 const GOLF_FU_KNOCK_MULT := 1.6
 const GOLF_FU_DRAIN_MULT := 2.0
+## Golf-Fu's standard speed: every fighter walks GOLF_FU_WALK m/s and sprints
+## SPRINT_MOVE_MULT times that, whatever its archetype; a trait's speed mod
+## (Prance) and a Signature's timed walking boost (Scurry, Hair Clone's vanish)
+## give nothing there. Slowing effects (charging, cheese, the Lotus Dance) stay.
+const GOLF_FU_WALK := 5.5
+## The Front-runner (glossary): the golfer whose path progress leads the next
+## one's by GOLF_FU_CATCHUP_LEAD m or more. It can't sprint and walks
+## GOLF_FU_CATCHUP_WALK times its walk, until its lead drops below
+## GOLF_FU_CATCHUP_RELEASE m. Each change (on or off) holds for at least
+## GOLF_FU_CATCHUP_HOLD s, except that a Ring-out loses it at once.
+const GOLF_FU_CATCHUP_LEAD := 15.0
+const GOLF_FU_CATCHUP_RELEASE := 10.0
+const GOLF_FU_CATCHUP_HOLD := 2.5
+const GOLF_FU_CATCHUP_WALK := 1.0
 ## Tee line: neighbouring golfers start just out of each other's furthest
 ## strike (a full-charge spun Swing or a Combo hit, GolfFu.strike_reach) plus
 ## GOLF_FU_TEE_MARGIN, so hitting a neighbour off the tee takes a step on

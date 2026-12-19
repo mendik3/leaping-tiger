@@ -53,6 +53,10 @@ var sig_buff: float = 0.0      ## seconds left of a "buff" signature (Mouse's Sc
 ## Scurry, Rules.CHEESE_*): set by RoundSim on the server, synced in the
 ## snapshot, and applied and counted down here so prediction agrees.
 var slow_time: float = 0.0
+## Golf-Fu's Front-runner (glossary): set by RoundSim, synced in the snapshot
+## (flags), and read here: it can't sprint and walks
+## Rules.GOLF_FU_CATCHUP_WALK times its walk.
+var front_runner: bool = false
 ## This tick's walking velocity on the ground (m/s, world x and z), zero when
 ## not walking. On the tick a Swing or Combo hit is released it is the run
 ## carried into the hit. Gongball reads it for dribbling and bending shots.
@@ -136,6 +140,27 @@ func set_animal(animal_name: String) -> void:
 ## An archetype stat, with this animal's trait applied.
 func stat(key: String) -> float:
 	return float(Rules.archetype(archetype)[key]) * mod(key)
+
+
+## Its walking speed here (m/s) before any sprint or slowing: its archetype's
+## with its trait, or the hazard's standard walk (Golf-Fu) for everyone, times
+## the hazard's walking multipliers, and a Signature's speed_mult when
+## `boost` (a timed boost gives nothing on a standard walk; a slow still does).
+func walk_speed(hz: Hazard, boost := 1.0) -> float:
+	var standard := hz.standard_walk()
+	var speed := standard if standard > 0.0 else stat("speed")
+	if standard <= 0.0 or boost < 1.0:
+		speed *= boost
+	speed *= hz.move_mult(pos) * hz.walk_mult(id, pos)
+	if front_runner:
+		speed *= Rules.GOLF_FU_CATCHUP_WALK
+	return speed
+
+
+## Whether holding sprint speeds it up now: not while charging, not as the
+## Front-runner, and not where the hazard forbids it.
+func can_sprint(hz: Hazard) -> bool:
+	return state != State.CHARGING and not front_runner and hz.sprint_ok(id, pos)
 
 
 ## This animal's trait multiplier for one of Rules.TRAIT_MODS (1.0 = none).
@@ -554,7 +579,7 @@ func eliminate() -> void:
 
 func to_array() -> Array:
 	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2) | (int(prev_signature) << 3) \
-		| (int(combo_queued) << 4) | (int(smash_out) << 5)
+		| (int(combo_queued) << 4) | (int(smash_out) << 5) | (int(front_runner) << 6)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
 		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
 		sig_cooldown, sig_buff, slow_time, recovery_time, combo_hit, combo_window, parry_stun_left, ledge_grab_cooldown,
@@ -579,6 +604,7 @@ func apply_array(a: Array) -> void:
 	prev_signature = flags & 8 != 0
 	combo_queued = flags & 16 != 0
 	smash_out = flags & 32 != 0
+	front_runner = flags & 64 != 0
 	parry_cooldown = float(a[16])
 	sig_cooldown = float(a[17]) if a.size() > 17 else 0.0
 	sig_buff = float(a[18]) if a.size() > 18 else 0.0
@@ -634,15 +660,13 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 		charge = 0.0
 		_enter(State.CHARGING)
 
-	var speed := stat("speed") * hz.move_mult(pos)
-	if sig_buff > 0.0:
-		speed *= sig_value("speed_mult", 1.0)
+	var speed := walk_speed(hz, sig_value("speed_mult", 1.0) if sig_buff > 0.0 else 1.0)
 	if slow_time > 0.0:
 		speed *= Rules.CHEESE_SLOW_MULT  # cheese stuck to its feet
 	if state == State.CHARGING:
 		speed *= Rules.CHARGE_MOVE_MULT
 	walk_top = speed
-	if state != State.CHARGING and input.sprint:
+	if input.sprint and can_sprint(hz):
 		speed *= Rules.SPRINT_MOVE_MULT
 	var mv := input.move.limit_length(1.0)
 	var drift := hz.drift(pos)
@@ -653,18 +677,20 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 	pos = hz.resolve_solid(pos, stat("radius"))
 
 
-## Walking in a rain puddle (Elephant's Monsoon Trumpet, Hazard.slippery): the
-## fighter's speed only follows the stick by Rules.PUDDLE_GRIP m/s per second,
-## kept in vel, so it slides on, like on ice. From a standstill it sets off at
-## once. Off a puddle vel stays zero and walking is `want` as ever. Returns the
+## Walking in a rain puddle (Elephant's Monsoon Trumpet, Hazard.slippery) or
+## on a slippery surface (Hazard.grip): the fighter's speed only follows the
+## stick by Rules.PUDDLE_GRIP (or the surface's grip) m/s per second, kept in
+## vel, so it slides on, like on ice. From a standstill it sets off at once.
+## Sure-footed, vel stays zero and walking is `want` as ever. Returns the
 ## walking velocity to move by.
 func _slip(want: Vector2, dt: float, hz: Hazard) -> Vector2:
-	if not hz.slippery(pos):
+	var grip := Rules.PUDDLE_GRIP if hz.slippery(pos) else hz.grip(id, pos)
+	if grip <= 0.0:
 		vel.x = 0.0
 		vel.z = 0.0
 		return want
 	var cur := Vector2(vel.x, vel.z)
-	cur = want if cur.length_squared() < 0.0001 else cur.move_toward(want, Rules.PUDDLE_GRIP * dt)
+	cur = want if cur.length_squared() < 0.0001 else cur.move_toward(want, grip * dt)
 	vel.x = cur.x
 	vel.z = cur.y
 	return cur
@@ -771,7 +797,7 @@ func _signature_step(input: InputFrame, dt: float, arena_radius: float, hz: Haza
 			# with the staff (staff_strike).
 			if input.aim.length_squared() > 0.0001:
 				facing = input.aim.normalized()
-			var speed := stat("speed") * sig_value("speed_mult", 1.0) * hz.move_mult(pos)
+			var speed := walk_speed(hz, sig_value("speed_mult", 1.0))
 			var mv := input.move.limit_length(1.0)
 			var drift := hz.drift(pos)
 			pos.x += (mv.x * speed + drift.x) * dt
@@ -1049,7 +1075,7 @@ func _bounce_step(input: InputFrame, dt: float, arena_radius: float, hz: Hazard)
 func _dance_step(input: InputFrame, dt: float, hz: Hazard) -> void:
 	if input.aim.length_squared() > 0.0001:
 		facing = input.aim.normalized()
-	var speed := stat("speed") * sig_value("speed_mult") * hz.move_mult(pos)
+	var speed := walk_speed(hz, sig_value("speed_mult"))
 	var mv := input.move.limit_length(1.0)
 	var drift := hz.drift(pos)
 	pos.x += (mv.x * speed + drift.x) * dt
