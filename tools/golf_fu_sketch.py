@@ -431,7 +431,7 @@ HOLES = [
          notes=[(16, -5.0, "quiet lane behind the bamboo row: no scrum, but it ends in sand", -6, -9),
                 (60, 2.0, "wooden dummy: go round, or knock a rival into it", 10, -14),
                 (95, 0, "the gauntlet: three dummies, one rhythm; walk the opening wave", 0, 10),
-                (80, 1.5, "pace mark on polished lacquer: the softest Swing (charge 0.3 or less) on the DONG meets the wave", -16, 10),
+                (80, 1.5, "pace mark: softest Swing (charge 0.3 or less) on the DONG", -22, 4),
                 (87.5, -1.6, "bamboo ski-jump: 11+ m/s at the lip clears the dummies; short lands among the arms", 6, -12),
                 (146, -1.8, "a wooden dummy's arms sweep over the cup", -10, -9)]),
 
