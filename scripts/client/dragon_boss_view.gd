@@ -487,6 +487,11 @@ const PEARL_GROUND := Color(1.0, 0.55, 0.8, 0.4)
 const TRAIL_N := 14         ## trail points kept per shot (and for the Pearl)
 const TRAIL_EVERY := 0.025  ## s between trail points
 const BOLT_GLOW := Color(0.95, 0.15, 0.7, 0.8)
+const BOLT_HALO := 2.4          ## m: a Pearl bolt's halo in flight (pulsing a little)
+const BOLT_CORE := 0.8          ## m: its white-hot heart
+const BOLT_TRAIL_W := 0.62      ## m: its trail's width at the bolt
+const BOLT_LAUNCH_FLASH := 3.2  ## m: the flash where each one leaves her
+const BOLT_GROUND := Color(1.0, 0.3, 0.75, 0.32)  ## its glow on the floor under it
 const ORB_GLOW := Color(0.55, 0.35, 1.0, 0.85)
 const ORB_ARC := Color(0.75, 0.65, 1.0, 0.95)
 const BACK_GLOW := Color(0.15, 0.85, 0.6, 0.85)
@@ -1006,6 +1011,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_glow_back(s, act, act_time)
 	_draw_lane(s, act, act_time)
 	_draw_pearl_ground(s)
+	_draw_bolt_ground(s[23] as PackedFloat32Array)
 	if s.size() >= 35:
 		_draw_lock(int(s[33]), act, act_time, float(s[10]))
 		_draw_waves(s[32] as PackedFloat32Array, delta)
@@ -1486,8 +1492,21 @@ func _shot_trails(s: Array, delta: float) -> void:
 		var back := int(bf[i * 6 + 1]) != DragonBoss.Bolt.FLYING
 		var at := Vector3(bf[i * 6 + 2], 0.7, bf[i * 6 + 3])
 		var col := BACK_GLOW if back else BOLT_GLOW
-		_fx.halo(at, 1.45 + 0.15 * sin(_time * 11.0 + float(i)), col)
-		_trail(int(bf[i * 6]), at, step, live, col, 0.42)
+		var key := int(bf[i * 6])
+		if not _trails.has(key):
+			# Its launch: a hot flash and a spit of sparks where it leaves her.
+			_fx.flash(at, BOLT_LAUNCH_FLASH, Color(1.0, 0.85, 0.95, 0.95), 0.22)
+			_fx.spark_burst(at, 10, 8.0, col, 0.4, 0.3, 0.1)
+			_fx.shock(Vector3(at.x, 0.1, at.z), 0.3, 2.2, 0.3, 0.14, Color(col, 0.85))
+		# A wide pulsing halo, a white-hot heart, and a bright trail with a
+		# white core, so it reads in flight against the clouds.
+		_fx.halo(at, BOLT_HALO + 0.3 * sin(_time * 11.0 + float(i)), col)
+		_fx.halo(at, BOLT_CORE, Color(1.0, 0.92, 0.98, 0.95))
+		_trail(key, at, step, live, Color(col, 0.95), BOLT_TRAIL_W)
+		_fx.ribbon(_trails[key], BOLT_TRAIL_W * 0.4, Color(1.0, 0.9, 0.97, 0.9))
+		if _puff_rng.randf() < delta * 30.0:
+			var v := Vector3(_puff_rng.randf_range(-1.5, 1.5), _puff_rng.randf_range(0.3, 1.8), _puff_rng.randf_range(-1.5, 1.5))
+			_fx.spark(at, v, 0.22, 0.3, Color(col, 0.95), 4.0)
 	if s.size() >= 32:
 		var of: PackedFloat32Array = s[31]
 		for i in of.size() / 6:
@@ -1560,6 +1579,19 @@ func _draw_pearl_ground(s: Array) -> void:
 	for j in 3:
 		_disc(c, 1.5 - 0.4 * float(j), Color(pc, 0.14 * k), 0.065 + 0.001 * float(j), 20)
 	_ring(c, 1.0 + 0.12 * sin(_time * 3.4), 0.05, Color(pc, 0.5 * k), 0.068, 28)
+
+
+## Under each Pearl bolt in flight, its glow on the floor: from the high
+## camera that shows where it is over the ground, not only how high.
+func _draw_bolt_ground(bf: PackedFloat32Array) -> void:
+	for i in bf.size() / 6:
+		var c := Vector2(bf[i * 6 + 2], bf[i * 6 + 3])
+		if c.length() > floor_radius:
+			continue  # out over the sea of cloud: no floor to light
+		var back := int(bf[i * 6 + 1]) != DragonBoss.Bolt.FLYING
+		var col := Color(BACK_GLOW, BOLT_GROUND.a) if back else BOLT_GROUND
+		_disc(c, 1.0, col, 0.07, 14)
+		_ring(c, 0.9 + 0.1 * sin(_time * 11.0 + float(i)), 0.06, Color(col, 0.7), 0.072, 20)
 
 
 func _place_bolts(bf: PackedFloat32Array) -> void:
