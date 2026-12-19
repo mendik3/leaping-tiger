@@ -371,7 +371,7 @@
 <line x1="653.3" y1="219.1" x2="653.3" y2="193.1" stroke="#3b2a1a" stroke-width="2"/>
 <polygon points="653.3,193.1 668.3,198.1 653.3,203.1" fill="#d63031"/>
 <text x="732" y="154" font-size="20" font-weight="bold" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">2. Lantern Banks</text>
-<text x="732" y="174" font-size="15" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">178 m: the gong gate bridge, teleport lanterns, stream and koi ponds</text>
+<text x="732" y="174" font-size="15" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">178 m: the gong gate bridge, trap lanterns, stream and koi ponds</text>
 <polygon points="757.6,180.0 759.9,180.0 759.9,239.8 757.6,239.8" fill="#6fa35a" stroke="#6fa35a" stroke-width="0.6" />
 <polygon points="759.9,180.0 762.2,180.0 762.2,239.8 759.9,239.8" fill="#6fa35a" stroke="#6fa35a" stroke-width="0.6" />
 <polygon points="762.2,180.0 764.5,180.0 764.5,239.8 762.2,239.8" fill="#6fa35a" stroke="#6fa35a" stroke-width="0.6" />
@@ -742,14 +742,26 @@
 <circle cx="1086.3" cy="193.9" r="11.0" fill="#4f9fd8" stroke="#2c6e9e" stroke-width="1.5" />
 <circle cx="849.6" cy="221.9" r="5.1" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
 <circle cx="941.6" cy="212.2" r="5.1" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<path d="M895.6,224.6 Q940.3,229.7 985.0,289.9" fill="none" stroke="#d4ac0d" stroke-width="1.6" stroke-dasharray="1,4" stroke-linecap="round"/>
-<ellipse cx="895.6" cy="224.6" rx="3.7" ry="5.1" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="1.4"/>
-<ellipse cx="985.0" cy="289.9" rx="3.7" ry="5.1" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="1.4"/>
+<polygon points="896.1,201.2 897.0,201.2 897.9,201.2 898.9,201.2 899.8,201.2 900.7,201.2 901.6,201.2 902.5,201.2 903.5,201.2 904.4,201.2 904.4,201.2 904.4,230.6 904.4,230.6 903.5,230.6 902.5,230.6 901.6,230.6 900.7,230.6 899.8,230.6 898.9,230.6 897.9,230.6 897.0,230.6 896.1,230.6" fill="#d4ac0d" stroke="none" stroke-width="0.0" fill-opacity="0.2"/>
+<polyline points="900.2,205.3 900.2,226.5" fill="none" stroke="#3b2a1a" stroke-width="1.6" stroke-dasharray="5,3"/>
+<polygon points="900.2,232.5 895.2,226.5 905.2,226.5" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="0.8"/>
+<polygon points="900.2,199.3 905.2,205.3 895.2,205.3" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="0.8"/>
+<path d="M900.2,215.9 Q851.6,198.2 808.2,226.5" fill="none" stroke="#d4ac0d" stroke-width="2.0" stroke-dasharray="2,4" stroke-linecap="round"/>
+<polygon points="813.3,223.2 817.2,214.6 822.7,223.0" fill="#d4ac0d"/>
+<ellipse cx="900.2" cy="215.9" rx="3.4" ry="4.6" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="1.4"/>
+<circle cx="808.2" cy="226.5" r="4.6" fill="#fdfaf2" stroke="#d4ac0d" stroke-width="2.0" />
+<circle cx="808.2" cy="226.5" r="2.1" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="0.8" />
 <circle cx="1128.7" cy="269.5" r="4.6" fill="#9b59b6" stroke="#5e2b73" stroke-width="1.5" fill-opacity="0.55" stroke-dasharray="3,2"/>
 <polygon points="957.4,318.5 952.8,318.5 948.2,318.5 943.6,318.5 939.0,318.5 934.4,318.5 929.8,318.5 925.2,318.5 925.2,307.4 929.8,307.4 934.4,307.4 939.0,307.4 943.6,307.4 948.2,307.4 952.8,307.4 957.4,307.4" fill="#ecd9a0" stroke="#b8964f" stroke-width="1.0" />
-<path d="M939.0,286.3 Q879.0,301.8 819.0,372.5" fill="none" stroke="#2e86c1" stroke-width="1.6" stroke-dasharray="1,4" stroke-linecap="round"/>
-<ellipse cx="939.0" cy="286.3" rx="3.7" ry="5.1" fill="#2e86c1" stroke="#3b2a1a" stroke-width="1.4"/>
-<ellipse cx="819.0" cy="372.5" rx="3.7" ry="5.1" fill="#2e86c1" stroke="#3b2a1a" stroke-width="1.4"/>
+<polygon points="1045.9,260.1 1021.0,260.0 1021.1,251.7 1045.9,251.8" fill="#7d3c98" stroke="none" stroke-width="0.0" fill-opacity="0.25"/>
+<polyline points="1041.7,255.9 1025.2,255.9" fill="none" stroke="#3b2a1a" stroke-width="1.6" stroke-dasharray="5,3"/>
+<polygon points="1019.2,255.8 1025.2,250.9 1025.2,260.9" fill="#7d3c98" stroke="#3b2a1a" stroke-width="0.8"/>
+<polygon points="1047.7,256.0 1041.7,260.9 1041.8,250.9" fill="#7d3c98" stroke="#3b2a1a" stroke-width="0.8"/>
+<path d="M1033.5,255.9 Q1032.4,229.5 1010.6,214.5" fill="none" stroke="#7d3c98" stroke-width="2.0" stroke-dasharray="2,4" stroke-linecap="round"/>
+<polygon points="1015.6,217.9 1025.0,218.3 1019.3,226.6" fill="#7d3c98"/>
+<ellipse cx="1033.5" cy="255.9" rx="3.4" ry="4.6" fill="#7d3c98" stroke="#3b2a1a" stroke-width="1.4"/>
+<circle cx="1010.6" cy="214.5" r="4.6" fill="#fdfaf2" stroke="#7d3c98" stroke-width="2.0" />
+<circle cx="1010.6" cy="214.5" r="2.1" fill="#7d3c98" stroke="#3b2a1a" stroke-width="0.8" />
 <polyline points="867.4,318.3 861.0,311.7" fill="none" stroke="#444444" stroke-width="2.0" stroke-dasharray="4,3"/>
 <circle cx="867.4" cy="318.3" r="4.1" fill="none" stroke="#444444" stroke-width="1.0" stroke-dasharray="2,2"/>
 <circle cx="861.0" cy="311.7" r="4.1" fill="#444444" stroke="#3b2a1a" stroke-width="1.0" />
