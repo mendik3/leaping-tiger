@@ -50,7 +50,10 @@ MOTIF_ANSWER = [("G5", 0.5), ("F5", 0.5), ("D5", 2.0)]
 # Effects renamed after they were rendered keep their first name's seed, so a
 # re-render is still byte-identical to the committed file.
 SEED_NAMES = {"unlock_sparkle": "unicorn_unlock", "ground_quake": "twist_quake",
-              "golf_fu_rocket_boost": "golf_fu_firecracker_strip"}
+              "golf_fu_rocket_boost": "golf_fu_firecracker_strip",
+              "golf_fu_dunk_ball": "golf_fu_splash_ball", "golf_fu_dunk_void": "golf_fu_splash_void",
+              "golf_fu_dunk_return": "golf_fu_splash_return",
+              "golf_fu_teleport_in": "golf_fu_lantern_in", "golf_fu_teleport_out": "golf_fu_lantern_out"}
 
 
 def rng_for(name: str) -> np.random.Generator:
@@ -5941,7 +5944,7 @@ NIAN_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float
 
 
 # --- Golf-Fu course obstacles (docs/golf-fu-course.md, "Look and sound") --------
-# Koi ponds and plunge pools, the void off a Plank (a Splash, the lost-ball
+# Koi ponds and plunge pools, the void off a Plank (a Dunk, the lost-ball
 # rule), Taiko drums, the Mook jong, the bamboo Water wheel, Stream channels,
 # the Dragon mouth and Planks. Warm, wooden and bamboo: hardwood clacks,
 # hollow bamboo, stone and water. File names are proposed event names
@@ -5976,8 +5979,8 @@ STREAM_BURBLES = 70          # bubbles in one stream loop
 PLANK_ROLL_SECONDS = 1.0
 PLANK_ROLL_JOINTS = 4        # board joints the ball rolls over in one loop
 GOLF_FU_LEVEL_DB = {         # dB off the boss loudness target
-    "golf_fu_splash_ball": -3.0, "golf_fu_pond_ringout": 0.0, "golf_fu_splash_void": -5.0,
-    "golf_fu_splash_return": -6.0,
+    "golf_fu_dunk_ball": -3.0, "golf_fu_pond_ringout": 0.0, "golf_fu_dunk_void": -5.0,
+    "golf_fu_dunk_return": -6.0,
     "golf_fu_taiko_1": -3.0, "golf_fu_taiko_2": -3.0, "golf_fu_taiko_3": -3.0,
     "golf_fu_jong_clack_1": -3.0, "golf_fu_jong_clack_2": -3.0, "golf_fu_jong_clack_3": -3.0,
     "golf_fu_jong_strike": 0.0, "golf_fu_jong_whirr": -9.0, "golf_fu_jong_reversal": 1.0,
@@ -6050,7 +6053,7 @@ def _puff(rng: np.random.Generator, duration: float, top: float, attack: float) 
     return _norm(fft_band(noise(rng, len(t)), 120.0, top) * attack_decay(t, attack, duration * 0.25))
 
 
-def golf_fu_splash_ball(rng: np.random.Generator) -> np.ndarray:
+def golf_fu_dunk_ball(rng: np.random.Generator) -> np.ndarray:
     """A ball lost into a koi pond or plunge pool: a small light 'plip-bloop'
     (a bubble note gliding up as the water closes over it), a little white
     splash and a few droplets falling back."""
@@ -6064,7 +6067,7 @@ def golf_fu_splash_ball(rng: np.random.Generator) -> np.ndarray:
 
 
 def golf_fu_pond_ringout(rng: np.random.Generator) -> np.ndarray:
-    """A fighter falling into a Koi pond (a Ring-out, not a Splash; separate
+    """A fighter falling into a Koi pond (a Ring-out, not a Dunk; separate
     from the arenas' `splash` so it can be lighter and sillier): a heavy belly-flop
     smack, a broad 'sploosh' of white water, a sinking gurgle and a shower of
     drops coming back down."""
@@ -6082,7 +6085,7 @@ def golf_fu_pond_ringout(rng: np.random.Generator) -> np.ndarray:
     return reverb(out, rng, length=0.6, time_constant=0.14, wet=0.25, brightness=4500.0)
 
 
-def golf_fu_splash_void(rng: np.random.Generator) -> np.ndarray:
+def golf_fu_dunk_void(rng: np.random.Generator) -> np.ndarray:
     """A ball dropping off a Plank or the course into the void: a little
     falling whistle (A6 sliding down to D5) fading away into airy wind."""
     out = silence(0.75)
@@ -6094,7 +6097,7 @@ def golf_fu_splash_void(rng: np.random.Generator) -> np.ndarray:
     return reverb(out, rng, length=0.7, time_constant=0.2, wet=0.25, brightness=4000.0)
 
 
-def golf_fu_splash_return(rng: np.random.Generator) -> np.ndarray:
+def golf_fu_dunk_return(rng: np.random.Generator) -> np.ndarray:
     """The lost ball popping back onto its spot: a soft 'poof' of smoke and a
     light bamboo 'pok' on D6 with an airy lift to A6, gentle so it never
     sounds like a reward."""
@@ -6599,16 +6602,16 @@ SEESAW_MODES = [(105.0, 0.09), (240.0, 0.06), (520.0, 0.035), (1050.0, 0.02)]  #
 SEESAW_CREAK_TAKES = ((14.0, 34.0, 0.7), (32.0, 12.0, 0.75))  # (jerks/s from, to, seconds)
 FRONT_RUNNER_BONG = "D2"       # the festival drum
 FRONT_RUNNER_CHIMES = ("A6", "G6", "D6", "C6", "A5")  # the wind-chime as the lantern blows out
-ROCKET_FIZZ_SECONDS = 1.0
+ROCKET_FIZZ_SECONDS = 2.0
 GOLF_FU_GIMMICK_LEVEL_DB = {
     "golf_fu_rocket_armed": -10.0,
     "golf_fu_gong_wall_1": -2.0, "golf_fu_gong_wall_2": -2.0, "golf_fu_gong_wall_3": -2.0,
     "golf_fu_gong_wall_4": -2.0, "golf_fu_gong_wall_5": -2.0,
     "golf_fu_gate_gong": 0.0, "golf_fu_gate_open": -4.0, "golf_fu_gate_ding": -4.0,
     "golf_fu_gate_shudder": -4.0, "golf_fu_gate_slam": 0.0,
-    "golf_fu_lantern_in": -4.0, "golf_fu_lantern_out": -4.0,
+    "golf_fu_teleport_in": -4.0, "golf_fu_teleport_out": -4.0,
     "golf_fu_lacquer_glide": -10.0, "golf_fu_rice_squelch": -3.0,
-    "golf_fu_magnet_jade_hum": -10.0, "golf_fu_magnet_jade_snap": -3.0,
+    "golf_fu_magnet_jade_hum": -15.0, "golf_fu_magnet_jade_snap": -3.0,
     "golf_fu_cup_track": -10.0,
     "golf_fu_abacus_clack_1": -2.0, "golf_fu_abacus_clack_2": -2.0, "golf_fu_abacus_clack_3": -2.0,
     "golf_fu_bell_boom": 1.0, "golf_fu_bell_rattle": -4.0,
@@ -6616,10 +6619,11 @@ GOLF_FU_GIMMICK_LEVEL_DB = {
     "golf_fu_court_turn": -10.0, "golf_fu_court_ratchet": -7.0, "golf_fu_court_door": -2.0,
     "golf_fu_boat_paddle": -9.0, "golf_fu_boat_land": -4.0,
     "golf_fu_tide_rise": -3.0, "golf_fu_tide_drain": -5.0,
-    "golf_fu_pachinko_cascade": -4.0, "golf_fu_pachinko_slot_1": -3.0, "golf_fu_pachinko_slot_2": -3.0,
+    "golf_fu_pachinko_cascade": -4.0,
+    "golf_fu_pachinko_peg_1": -6.0, "golf_fu_pachinko_peg_2": -6.0, "golf_fu_pachinko_peg_3": -6.0, "golf_fu_pachinko_peg_4": -6.0, "golf_fu_pachinko_peg_5": -6.0, "golf_fu_pachinko_peg_6": -6.0, "golf_fu_pachinko_peg_7": -6.0, "golf_fu_pachinko_slot_1": -3.0, "golf_fu_pachinko_slot_2": -3.0,
     "golf_fu_tile_crack": -3.0, "golf_fu_tile_crumble": -1.0, "golf_fu_tile_regrow": -5.0,
     "golf_fu_seesaw_creak_1": -5.0, "golf_fu_seesaw_creak_2": -5.0, "golf_fu_seesaw_thump": -2.0,
-    "golf_fu_front_runner_on": 0.0, "golf_fu_front_runner_off": -3.0,
+    "golf_fu_front_runner_on": -2.0, "golf_fu_front_runner_off": -3.0,
     "golf_fu_hedge_brush": -6.0,
 }
 
@@ -6664,7 +6668,7 @@ def _wall_gong(rng: np.random.Generator, note: str, duration: float, ring_tc: fl
 
 
 def golf_fu_rocket_armed(rng: np.random.Generator) -> np.ndarray:
-    """An armed rocket strip's fuses fizzing, a seamless 1 s loop: a hissing
+    """An armed rocket strip's fuses fizzing, a seamless 2 s loop: a hissing
     sputter (3-9 kHz, fluttering) with little sparks spitting, and a faint
     low rumble of powder. Circular filters, sparks wrapped."""
     n = int(round(ROCKET_FIZZ_SECONDS * SR))
@@ -6673,7 +6677,7 @@ def golf_fu_rocket_armed(rng: np.random.Generator) -> np.ndarray:
     sparks = _loop_sparks(rng, n, 90.0, 2000.0, 8000.0)
     rumble = fft_band(noise(rng, n), 150.0, 700.0)
     out = _norm(hiss * sputter) + 0.45 * sparks + 0.25 * _norm(rumble)
-    return _loop_start(out)
+    return _loop_start(fft_band(out, high=8000.0))  # nothing piercing in an always-on loop
 
 
 def _golf_fu_gong_wall(rng: np.random.Generator, take: int) -> np.ndarray:
@@ -6786,10 +6790,10 @@ def _paper_whoosh(rng: np.random.Generator, duration: float, rising: bool) -> np
     return _end_fade(_norm(paper * env), 0.02)
 
 
-def golf_fu_lantern_in(rng: np.random.Generator) -> np.ndarray:
+def golf_fu_teleport_in(rng: np.random.Generator) -> np.ndarray:
     """A ball vanishing into a teleport lantern: a papery 'fwip' sucked in and
     a rising chime (D6, then A6). Done in 0.38 s, before the twin's
-    golf_fu_lantern_out."""
+    golf_fu_teleport_out."""
     out = silence(LANTERN_SECONDS)
     place(out, _paper_whoosh(rng, 0.2, True), 0.0, 0.55)
     place(out, _strike(rng, 1500.0, 7000.0, 0.005), 0.0, 1.0)
@@ -6799,7 +6803,7 @@ def golf_fu_lantern_in(rng: np.random.Generator) -> np.ndarray:
     return _end_fade(out, 0.05)
 
 
-def golf_fu_lantern_out(rng: np.random.Generator) -> np.ndarray:
+def golf_fu_teleport_out(rng: np.random.Generator) -> np.ndarray:
     """A ball popping out of the twin lantern: a paper 'poof' blown out, a
     soft pop and the chime answering higher (A6, then D7)."""
     out = silence(LANTERN_SECONDS)
@@ -6878,20 +6882,19 @@ def golf_fu_cup_track(rng: np.random.Generator) -> np.ndarray:
 
 
 def _golf_fu_abacus_clack(rng: np.random.Generator, take: int) -> np.ndarray:
-    """A giant abacus bead shoved: a chunky hardwood clack at once rung
-    through the bead, a smaller knock as it hits its neighbour, and the bead
-    rumbling along its rod."""
+    """A giant abacus bead struck (or knocking its neighbour): one chunky
+    hardwood clack at once rung through the bead, and a short rumble along
+    its rod. One knock per file: the sim's contacts give the rest."""
     out = silence(0.55)
     hz = ABACUS_CLACK_HZ[take]
     place(out, _clack(rng, hz, 0.02), 0.0, 1.0)
     exc = silence(0.3)
     place(exc, _norm(click(rng, 0.005, 300.0, 5000.0)), 0.0, 1.0)
     place(out, _norm(_resonate(exc, BEAD_MODES, 0.3)), 0.0, 0.7)
-    place(out, _clack(rng, hz * 1.12, 0.012), 0.07 + 0.03 * take, 0.45)
     t = times(0.4)
     n = len(t)
     roll = _resonate(fft_band(noise(rng, n), 100.0, 2000.0) * _rough(rng, n, 80.0), BEAD_MODES, 0.2)
-    place(out, _end_fade(_norm(roll) * attack_decay(t, 0.03, 0.12), 0.05), 0.02, 0.3)
+    place(out, _end_fade(_norm(roll) * attack_decay(t, 0.02, 0.07), 0.05), 0.01, 0.25)
     return _end_fade(out, 0.04)
 
 
@@ -7075,11 +7078,11 @@ def golf_fu_tide_drain(rng: np.random.Generator) -> np.ndarray:
     t = times(d)
     n = len(t)
     ebb = svf_bandpass(noise(rng, n), sweep(1600.0, 250.0, n), 1.0) * _rough(rng, n, 14.0)
-    env = np.clip(t / 0.05, 0, 1) * (1 - np.clip(t / (d * 0.85), 0, 1)) ** 1.3
+    env = np.clip(t / 0.05, 0, 1) * (1 - np.clip(t / (d * 0.9), 0, 1)) ** 0.7
     place(out, _norm(ebb * env), 0.0, 0.8)
     place(out, _strike(rng, 600.0, 3000.0, 0.02), 0.0, 0.35)
     at = 0.1
-    while at < d * 0.75:
+    while at < d * 0.85:
         f = 900.0 - 500.0 * at / d
         place(out, _bubble(f * rng.uniform(0.85, 1.15), 0.07, 1.4, 0.018), at, rng.uniform(0.25, 0.5))
         at += rng.uniform(0.05, 0.12)
@@ -7093,6 +7096,40 @@ def _peg_chime(rng: np.random.Generator, note: str) -> np.ndarray:
     out = _norm(vx.chime(pitch(note), 0.35, 0.09))
     place(out, _norm(click(rng, 0.003, 2500.0, 9000.0)), 0.0, 0.6)
     return _end_fade(_norm(out), 0.05)
+
+
+def _golf_fu_pachinko_peg(rng: np.random.Generator, take: int) -> np.ndarray:
+    """A ball (or a fighter) hitting one pachinko peg: one wind-chime note,
+    PACHINKO_NOTES[take], with a hard tick at once."""
+    return _peg_chime(rng, PACHINKO_NOTES[take])
+
+
+def golf_fu_pachinko_peg_1(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_pachinko_peg(rng, 0)
+
+
+def golf_fu_pachinko_peg_2(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_pachinko_peg(rng, 1)
+
+
+def golf_fu_pachinko_peg_3(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_pachinko_peg(rng, 2)
+
+
+def golf_fu_pachinko_peg_4(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_pachinko_peg(rng, 3)
+
+
+def golf_fu_pachinko_peg_5(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_pachinko_peg(rng, 4)
+
+
+def golf_fu_pachinko_peg_6(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_pachinko_peg(rng, 5)
+
+
+def golf_fu_pachinko_peg_7(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_pachinko_peg(rng, 6)
 
 
 def golf_fu_pachinko_cascade(rng: np.random.Generator) -> np.ndarray:
@@ -7203,7 +7240,8 @@ def _golf_fu_seesaw_creak(rng: np.random.Generator, take: int) -> np.ndarray:
     rate_from, rate_to, d = SEESAW_CREAK_TAKES[take]
     out = silence(d + 0.05)
     place(out, _nian_creak(rng, d, rate_from, rate_to, SEESAW_MODES, jitter=0.3), 0.0, 1.0)
-    return _end_fade(out, 0.04)
+    loud = np.flatnonzero(np.abs(out) > 0.03 * np.max(np.abs(out)))
+    return _end_fade(out[loud[0]:loud[-1] + int(0.02 * SR)], 0.04)  # no dead air either side
 
 
 def golf_fu_seesaw_creak_1(rng: np.random.Generator) -> np.ndarray:
@@ -7232,8 +7270,10 @@ def golf_fu_front_runner_on(rng: np.random.Generator) -> np.ndarray:
     out = silence(1.0)
     place(out, _norm(taiko(rng, pitch(FRONT_RUNNER_BONG), 1.0, 0.3, slap=0.4)), 0.0, 1.0)
     t = times(1.0)
-    shell = osc(2 * pitch(FRONT_RUNNER_BONG), len(t)) * decay(t, 0.35)
-    place(out, _norm(shell * np.clip(t / 0.002, 0, 1)), 0.0, 0.4)
+    f = pitch(FRONT_RUNNER_BONG)
+    shell = osc(2 * f, len(t)) * decay(t, 0.4) + 0.7 * osc(4 * f, len(t)) * decay(t, 0.3) \
+        + 0.3 * osc(6 * f, len(t)) * decay(t, 0.15)  # D3, D4, A4: carries without a subwoofer
+    place(out, _norm(shell * np.clip(t / 0.002, 0, 1)), 0.0, 0.75)
     place(out, _strike(rng, 1000.0, 4500.0, 0.01), 0.0, 1.1)
     place(out, _paper_whoosh(rng, 0.18, True), 0.08, 0.45)
     place(out, _end_fade(_spring(0.3, [(0.0, pitch("D6")), (0.1, pitch("A6")), (0.3, pitch("A6"))],
@@ -7273,10 +7313,10 @@ def golf_fu_hedge_brush(rng: np.random.Generator) -> np.ndarray:
 
 
 GOLF_FU_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
-    "golf_fu_splash_ball": (golf_fu_splash_ball, 0.1),
+    "golf_fu_dunk_ball": (golf_fu_dunk_ball, 0.1),
     "golf_fu_pond_ringout": (golf_fu_pond_ringout, 0.2),
-    "golf_fu_splash_void": (golf_fu_splash_void, 0.1),
-    "golf_fu_splash_return": (golf_fu_splash_return, 0.1),
+    "golf_fu_dunk_void": (golf_fu_dunk_void, 0.1),
+    "golf_fu_dunk_return": (golf_fu_dunk_return, 0.1),
     "golf_fu_taiko_1": (golf_fu_taiko_1, 0.15),
     "golf_fu_taiko_2": (golf_fu_taiko_2, 0.15),
     "golf_fu_taiko_3": (golf_fu_taiko_3, 0.15),
@@ -7320,8 +7360,8 @@ GOLF_FU_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], fl
     "golf_fu_gate_ding": (golf_fu_gate_ding, 0.1),
     "golf_fu_gate_shudder": (golf_fu_gate_shudder, 0.02),
     "golf_fu_gate_slam": (golf_fu_gate_slam, 0.1),
-    "golf_fu_lantern_in": (golf_fu_lantern_in, 0.05),
-    "golf_fu_lantern_out": (golf_fu_lantern_out, 0.05),
+    "golf_fu_teleport_in": (golf_fu_teleport_in, 0.05),
+    "golf_fu_teleport_out": (golf_fu_teleport_out, 0.05),
     "golf_fu_lacquer_glide": (golf_fu_lacquer_glide, 0.0),  # loop
     "golf_fu_rice_squelch": (golf_fu_rice_squelch, 0.05),
     "golf_fu_magnet_jade_hum": (golf_fu_magnet_jade_hum, 0.0),  # loop
@@ -7342,6 +7382,13 @@ GOLF_FU_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], fl
     "golf_fu_tide_rise": (golf_fu_tide_rise, 0.15),
     "golf_fu_tide_drain": (golf_fu_tide_drain, 0.1),
     "golf_fu_pachinko_cascade": (golf_fu_pachinko_cascade, 0.12),
+    "golf_fu_pachinko_peg_1": (golf_fu_pachinko_peg_1, 0.05),
+    "golf_fu_pachinko_peg_2": (golf_fu_pachinko_peg_2, 0.05),
+    "golf_fu_pachinko_peg_3": (golf_fu_pachinko_peg_3, 0.05),
+    "golf_fu_pachinko_peg_4": (golf_fu_pachinko_peg_4, 0.05),
+    "golf_fu_pachinko_peg_5": (golf_fu_pachinko_peg_5, 0.05),
+    "golf_fu_pachinko_peg_6": (golf_fu_pachinko_peg_6, 0.05),
+    "golf_fu_pachinko_peg_7": (golf_fu_pachinko_peg_7, 0.05),
     "golf_fu_pachinko_slot_1": (golf_fu_pachinko_slot_1, 0.05),
     "golf_fu_pachinko_slot_2": (golf_fu_pachinko_slot_2, 0.05),
     "golf_fu_tile_crack": (golf_fu_tile_crack, 0.02),

@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://dsr46yjcslx7y"
-path="res://.godot/imported/golf_fu_lantern_in.wav-3265ece76d6669fe24db56e62ef79fa9.sample"
+path="res://.godot/imported/golf_fu_teleport_in.wav-b92556803355215b0d29a9fc15ca97ff.sample"
 
 [deps]
 
-source_file="res://assets/audio/sfx/golf_fu_lantern_in.wav"
-dest_files=["res://.godot/imported/golf_fu_lantern_in.wav-3265ece76d6669fe24db56e62ef79fa9.sample"]
+source_file="res://assets/audio/sfx/golf_fu_teleport_in.wav"
+dest_files=["res://.godot/imported/golf_fu_teleport_in.wav-b92556803355215b0d29a9fc15ca97ff.sample"]
 
 [params]
 
