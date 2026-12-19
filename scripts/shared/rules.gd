@@ -351,20 +351,30 @@ const GONG_DRIBBLE_CENTER := 0.8
 ## Lobs: a Swing charged past GONG_LOB_FROM lifts the ball, up to
 ## GONG_LOB_LIFT m/s upward at full charge. A lob is a chip, not a blast: the
 ## lift is paid for in speed along the ground, down to GONG_LOB_FLAT_KEEP of it
-## at full charge. Long hard shots stay low.
+## at full charge. Long hard shots stay low. A full chip struck off the ground
+## tops out at about 2.5 m: always within a header (GONG_HEADER_HEIGHT) and
+## under the gong's top (GONG_GOAL_HEIGHT), yet over a standing fighter
+## (GONG_BODY_BLOCK_HEIGHT) from about 3 to 7.5 m out (4 to 8.5 m for a heavy's
+## chip); it carries about 10 m before it lands.
 const GONG_LOB_FROM := 0.55
-const GONG_LOB_LIFT := 11.5
-const GONG_LOB_FLAT_KEEP := 0.7
+const GONG_LOB_LIFT := 12.7
+const GONG_LOB_FLAT_KEEP := 0.85
 ## A ball landing from a full lob's fall (GONG_LOB_LIFT m/s down) keeps
 ## GONG_LAND_KEEP of its speed along the ground; a softer fall keeps more
 ## (by the square of its share of that fall, so small hops barely slow it). A
-## chip checks up where it drops instead of rolling on into the gong.
-const GONG_LAND_KEEP := 0.6
+## chip checks up where it drops instead of rolling on into the gong: a full
+## kickoff chip stops 3 m or more short of it.
+const GONG_LAND_KEEP := 0.3
+## The Puppet Stage firecrackers and the Dragon's pearl loft like the Gongball
+## ball but keep the full-charge lift (m/s up) and chip pace they were tuned
+## with (GongBall.lob_lift, chip_keep).
+const PROP_LOB_LIFT := 11.5
+const PROP_LOB_FLAT_KEEP := 0.7
 ## Headers: a fighter inside its trap or Parry window meeting a ball in the air between
 ## GONG_HEADER_FROM and GONG_HEADER_HEIGHT m above its feet (within
 ## GONG_TRAP_REACH of its edge) heads it along its aim at GONG_HEADER_SPEED m/s
 ## with GONG_HEADER_LIFT m/s up. Lower, it is trapped. From a Parry it counts as a
-## successful Parry. Reaches over a full lob's top (about 2.2 m).
+## successful Parry. Reaches over a full lob's top (about 2.5 m).
 const GONG_HEADER_FROM := 1.2
 const GONG_HEADER_HEIGHT := 2.7
 const GONG_HEADER_SPEED := 8.0
@@ -372,7 +382,8 @@ const GONG_HEADER_LIFT := 4.0
 ## A ball in the air that flies into a fighter below this height (m, its
 ## underside above the fighter's feet) is blocked: it bounces off the body,
 ## keeping GONG_BODY_BLOCK_KEEP of its speed, and drops. A full lob clears a
-## fighter only near the top of its flight, so a kickoff lob can be stood in.
+## fighter only in the middle of its flight, so a kickoff lob can be stood in
+## close to the ball or where it comes down.
 const GONG_BODY_BLOCK_HEIGHT := 1.6
 const GONG_BODY_BLOCK_KEEP := 0.3
 ## Bending shots: hit while walking across your aim and the ball curves toward
@@ -450,17 +461,19 @@ const GONG_DANCE_CURVE := 1.2
 const GONG_CHORD_POP := Vector2(1.5, 15.0)
 ## Cheesy Scurry: the ball sticks to the scurrying mouse's feet (within
 ## GONG_GLUE_REACH m of her edge) until the scurry ends or she shoots, or for
-## GONG_FEET_CARRY_TIME s at most.
-const GONG_GLUE_REACH := 0.35
-const GONG_FEET_CARRY_TIME := 0.6
+## GONG_FEET_CARRY_TIME s at most: a quick burst past a defender (a few metres
+## at her scurrying speed), not a free run to the gong.
+const GONG_GLUE_REACH := 0.25
+const GONG_FEET_CARRY_TIME := 0.4
 ## Umbrella Glide: the gliding duck scoops up a ball within GONG_UMBRELLA_REACH
 ## m of her (across) and carries it under her umbrella; the whack drops it ahead.
 ## She holds it GONG_UMBRELLA_CARRY_TIME s at most.
 const GONG_UMBRELLA_REACH := 1.3
 const GONG_UMBRELLA_CARRY_TIME := 0.8
 ## A Mouse or Duck carry that ran out lets the ball go: the same fighter's
-## Signature cannot pick it up again for GONG_REGRAB_TIME s.
-const GONG_REGRAB_TIME := 1.5
+## Signature cannot pick it up again for GONG_REGRAB_TIME s. With the feet
+## carry this outlasts Cheesy Scurry's 2 s: one Scurry, one carry.
+const GONG_REGRAB_TIME := 1.8
 const GONG_UMBRELLA_DROP := Vector2(9.0, 2.0)
 ## A Signature's own shot is capped at this speed (m/s, along the ground).
 const GONG_SIG_SHOT_MAX := 18.0

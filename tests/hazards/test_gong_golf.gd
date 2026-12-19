@@ -193,16 +193,14 @@ func test_a_charged_swing_lobs_and_a_light_one_stays_down() -> void:
 
 
 func test_a_kickoff_lob_can_be_stood_in() -> void:
-	# A full lob at a fighter standing a few metres off is blocked by the body.
-	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(3.5, 0, 0)], ["tiger", "panda"], {1: 0, 2: 1})
+	# A full chip at a fighter stepping up close is blocked by the body: it is
+	# still rising, below GONG_BODY_BLOCK_HEIGHT.
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(2.5, 0, 0)], ["tiger", "panda"], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf
-	_charged_swing(s, 1, Vector2.RIGHT, 26)
-	var peak := 0.0
+	_charged_swing(s, 1, Vector2.RIGHT, 40)
 	for tick in 90:
 		s.step({})
-		peak = maxf(peak, pitch.ball.pos.y)
-	t.check(pitch.ball.pos.x < 3.5, "the lob is blocked by the fighter in its path (ball at x %.1f)" % pitch.ball.pos.x)
-	t.check(peak < Rules.GONG_BODY_BLOCK_HEIGHT + 1.0, "a full lob only just clears a fighter at best (peak %.2f m)" % peak)
+	t.check(pitch.ball.pos.x < 2.5, "the chip is blocked by the fighter close in its path (ball at x %.1f)" % pitch.ball.pos.x)
 	# A fighter standing far off sees it come down in front of them, not sail over.
 	var far := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(14, 0, 6)], ["tiger", "panda"], {1: 0, 2: 1})
 	_charged_swing(far, 1, Vector2.RIGHT, 26)
@@ -218,6 +216,29 @@ func test_a_kickoff_lob_can_be_stood_in() -> void:
 			top = 0.0
 		was_up = y > 0.0
 	t.check(hop_peaks.size() >= 2 and hop_peaks[1] < 0.6, "its hop after landing stays low (%s)" % str(hop_peaks))
+	t.done()
+
+
+## A full chip stays within a header's reach all the way (a Parry can always
+## meet it) yet passes over a fighter standing in the middle of its flight, and
+## it drops into the gong rather than sailing over.
+func test_a_full_chip_is_headable_but_clears_a_body() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(5.0, 0, 0)], ["tiger", "elephant"], {1: 0, 2: 1})
+	var pitch := s.hazard as GongGolf
+	_charged_swing(s, 1, Vector2.RIGHT, 40)
+	var peak := 0.0
+	for tick in 40:
+		s.step({})
+		peak = maxf(peak, pitch.ball.pos.y)
+	t.check(peak <= Rules.GONG_HEADER_HEIGHT and peak > Rules.GONG_BODY_BLOCK_HEIGHT + 0.5,
+		"its top is in header reach, well over a body (peak %.2f m)" % peak)
+	t.check(pitch.ball.pos.x > 7.0, "it passes over a fighter 5 m out (ball at x %.1f)" % pitch.ball.pos.x)
+	# Chipped from 7 m out it comes down onto the gong and scores.
+	var goal := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(Rules.GONG_FIELD_HALF.x - 8.3, 0, 0), Vector3(14, 0, 8)], ["tiger", "panda"], {1: 0, 2: 1})
+	(goal.hazard as GongGolf).ball.pos = Vector3(Rules.GONG_FIELD_HALF.x - 7.0, 0, 0)
+	_charged_swing(goal, 1, Vector2.RIGHT, 40)
+	var evs := Kit.run(goal, {}, 40)
+	t.check(Kit.of(evs, "gong_goal").size() == 1, "a full chip from 7 m drops into the gong")
 	t.done()
 
 
@@ -300,12 +321,14 @@ func test_a_timed_parry_heads_a_lob_away() -> void:
 ## A full lob from the kickoff spot with nobody in its way is a chip: it lands
 ## and checks up short of the gong instead of rolling in.
 func test_a_kickoff_chip_stops_short_of_the_gong() -> void:
-	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-Rules.GONG_KICKOFF_GAP, 0, 0), Vector3(8, 0, 9)], ["tiger", "panda"], {1: 0, 2: 1})
+	# A heavy's chip carries farthest.
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-Rules.GONG_KICKOFF_GAP, 0, 0), Vector3(8, 0, 9)], ["panda", "tiger"], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf
 	_charged_swing(s, 1, Vector2.RIGHT, 40)
 	var first_speed := Vector2(pitch.ball.vel.x, pitch.ball.vel.z).length()
 	var evs := Kit.run(s, {}, 300)
-	t.check(first_speed < Rules.PROP_KICK_SPIN * 0.8, "a full lob leaves slower than a hard low shot (%.1f m/s)" % first_speed)
+	t.check(first_speed < Rules.PROP_KICK_SPIN * sqrt((s.fighters[1] as Fighter).stat("power")) * 0.9,
+		"a full lob leaves slower than a hard low shot (%.1f m/s)" % first_speed)
 	t.check(Kit.of(evs, "gong_goal").is_empty() and pitch.ball.pos.x < Rules.GONG_FIELD_HALF.x - 3.0,
 		"it stops well short of the gong (x %.1f)" % pitch.ball.pos.x)
 	t.check(pitch.ball.pos.x > 8.0, "but still lands deep in the other half (x %.1f)" % pitch.ball.pos.x)
