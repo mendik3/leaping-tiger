@@ -1123,18 +1123,34 @@ func on_event(ev: Dictionary) -> void:
 		"golf_fu_lift":
 			_play("pingpong_pok", -6.0, 0.7)
 		"golf_fu_dunk":  # a lost ball: into the water, or away into the void
-			_play("splash", -4.0, 1.25 if bool(ev.get("void", false)) else 1.0)
-			_dunk_ring(Vector3(float(ev["x"]), float(ev.get("y", 0.0)), float(ev["z"])))
+			var void_dunk := bool(ev.get("void", false))
+			_play("golf_fu_dunk_void" if void_dunk else "golf_fu_dunk_ball", -4.0)
+			var at := Vector3(float(ev["x"]), float(ev.get("y", 0.0)), float(ev["z"]))
+			_dunk_ring(at)
+			if void_dunk:
+				_dunk_fx().poof(at + Vector3.UP * Rules.GONG_BALL_RADIUS)
 		"golf_fu_skip":
 			# Came down on another Leg: rung out in a puff of smoke where it lands
 			# (the "ringout" event follows; both only once their tick is confirmed).
 			_play("dragon_puff", -4.0, 0.9)
 			_skip_puff(_lift(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
 		"golf_fu_return":
-			_play("pingpong_pok", -8.0, 1.3)
-			_dunk_ring(_lift(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
+			_play("golf_fu_dunk_return", -6.0)
+			var back := _lift(Vector3(float(ev["x"]), 0.0, float(ev["z"])))
+			_dunk_ring(back)
+			_dunk_fx().pop_back(back + Vector3.UP * Rules.GONG_BALL_RADIUS)
 		"gong_ball_hit":
 			_play("impact_thud", -9.0, 1.15)
+
+
+## The Dunk effects (DunkFx), made the first time a ball is lost.
+func _dunk_fx() -> DunkFx:
+	var fx := get_node_or_null("DunkFx") as DunkFx
+	if fx == null:
+		fx = DunkFx.new()
+		fx.name = "DunkFx"
+		add_child(fx)
+	return fx
 
 
 ## A fighter rung out for landing on another Leg vanishes in a puff of grey

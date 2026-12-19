@@ -284,8 +284,11 @@ const GOLF_FU_TRAP_RIDE := 0.8
 const GOLF_FU_TRAP_FALLBACK := 1.4
 const GOLF_FU_TRAP_FALLBACKS := 4
 const GOLF_FU_TRAP_BOT_ROOM := 0.4
-const GOLF_FU_TRAP_BOT_STEP := 0.05
-const GOLF_FU_TRAP_BOT_WAIT := 0.1
+const GOLF_FU_TRAP_BOT_STEP := 0.1
+const GOLF_FU_TRAP_BOT_WAIT := 0.2
+## When (s after deciding) a bot's planned putt may leave, while it charges:
+## each must be clear of every lantern.
+const GOLF_FU_TRAP_BOT_RELEASES: Array[float] = [0.4, 0.8, 1.2]
 ## A ball seen below this height (m over the floor) is on the ground: in
 ## flight above it (a kicker, a drum), lanterns, rice, ponds and rockets
 ## leave it be.
