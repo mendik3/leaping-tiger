@@ -193,6 +193,8 @@ var _boss_shots: Array = []
 var _boss_shot_tags: Dictionary = {}
 var _cut_shots: Array[float] = []  ## --screenshot: _match_time of each Flash Cut frame still to save
 var _cut_shots_taken: int = 0
+var _dribble_shots: Array[float] = []  ## --screenshot: _match_time of each held-dribble frame still to save
+var _dribble_shots_taken: int = 0
 var _burst_taken: int = 0  ## --shot-burst: frames saved so far
 var _burst_next: float = -1.0  ## --shot-burst: _match_time of the next frame
 
@@ -1034,6 +1036,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sfx.play("impact_thud", -3.0, 0.7)
 			_sfx.play("impact_thud", -12.0, 1.25)
 			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), 0.5))
+		"gong_dribble":
+			_sfx.play("impact_thud", -14.0, 1.4)  # a light touch: the ball taken under control
+			if opts.has("screenshot") and _dribble_shots_taken + _dribble_shots.size() < 4:
+				_dribble_shots.append(_match_time + 0.6)  # --screenshot: the first few held dribbles
 		"gong_header":
 			_sfx.play("parry", -3.0, 1.35)
 			_sfx.play("impact_thud", -9.0, 1.5)
@@ -1809,6 +1815,7 @@ func _process(delta: float) -> void:
 			var own_facing := me.facing if own_vt < 0.0 else _victory_facing(_own_pos, me.facing, own_vt)
 			_dodge_sound(id, me.state)
 			_sig_fx.track(id, me.animal, _own_pos, me.state, me.sig_buff, delta)
+			view.set_meta("dribbling", _dribbling(id))
 			_pose(view, _own_pos + Vector3.UP * _ground_lift(id, _own_pos, delta), own_facing, me.state, me.state_time, me.charge, me.parry_window(),
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt, me.combo_hit, me.ledge_grab_cooldown,
 				me.respawn_protection)
@@ -1847,6 +1854,7 @@ func _process(delta: float) -> void:
 			facing = _victory_facing(pos, facing, vt)
 		_dodge_sound(id, int(src[9]))
 		_sig_fx.track(id, _animal_of(id), pos, int(src[9]), float(src[18]) if src.size() > 18 else 0.0, delta)
+		view.set_meta("dribbling", _dribbling(id))
 		_pose(view, pos + Vector3.UP * _ground_lift(id, pos, delta), facing, int(src[9]), st, charge, window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt,
 			int(src[21]) if src.size() > 21 else 0, float(src[24]) if src.size() > 24 else 0.0,
@@ -2710,6 +2718,12 @@ func _maybe_screenshot() -> void:
 		var cut_path := "%s/leapingtiger_cut_%d.png" % [String(opts["screenshot"]), _cut_shots_taken]
 		get_viewport().get_texture().get_image().save_png(cut_path)
 		print("[client] screenshot saved to %s" % cut_path)
+	if opts.has("screenshot") and not _dribble_shots.is_empty() and _match_time >= _dribble_shots[0]:
+		_dribble_shots.pop_front()
+		_dribble_shots_taken += 1
+		var dribble_path := "%s/leapingtiger_dribble_%d.png" % [String(opts["screenshot"]), _dribble_shots_taken]
+		get_viewport().get_texture().get_image().save_png(dribble_path)
+		print("[client] screenshot saved to %s" % dribble_path)
 	# --shot-times A,B,...: the plain shots at these match times instead (debugging).
 	var due: Array[float] = [2.0, 6.0, 12.0]
 	if opts.has("shot-times"):
@@ -2724,6 +2738,11 @@ func _maybe_screenshot() -> void:
 	var path := "%s/leapingtiger_%d.png" % [String(opts["screenshot"]), _shots_taken]
 	get_viewport().get_texture().get_image().save_png(path)
 	print("[client] screenshot saved to %s" % path)
+
+
+## Whether this fighter is dribbling the Gongball with Parry held (look only).
+func _dribbling(id: int) -> bool:
+	return _hazard is GongGolf and not (_hazard is GolfFu) and (_hazard as GongGolf).dribbling(id)
 
 
 ## parry_window: how long this fighter's parry is live (its trait included).
@@ -2750,6 +2769,9 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		pose_key += ":%d" % combo_hit  # each hit of a Combo its own pose
 	elif scurrying:
 		pose_key += ":scurry"
+	var dribbling := bool(view.get_meta("dribbling", false)) and state == Fighter.State.NORMAL
+	if dribbling:
+		pose_key += ":dribble"
 	var motion := FighterMotion.of(view)
 	motion.near = _gallery_near if not _gallery.is_empty() else _nearest_opponent(view)
 	motion.begin(view, animal, pos, facing, vel, state, pose_key, _anim_dt, _anim_still)
@@ -2823,6 +2845,10 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		# Club held up across the body while the window is open, then dropped.
 		angle = 0.0
 		tilt = 1.1 if state_time <= parry_window else -0.9
+	elif dribbling:
+		# Gongball's held dribble: the Club down at the ball, nudging it along.
+		angle = -12.0 + 10.0 * sin(motion.clock * 10.0)
+		tilt = -1.05
 	var club: Node3D = view.get_node("Club")
 	club.visible = not (state == Fighter.State.SWING and now < float(view.get_meta("staff_until", -1.0)))
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)

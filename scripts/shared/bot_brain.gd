@@ -66,6 +66,10 @@ const GONG_SIDELINE_MARGIN := 1.2  ## and keeps this far inside the sidelines
 const GONG_SHOT_ANGLE := 1.75  ## swings at the ball in reach if the gong is within this angle (rad) of it
 const GONG_EDGE_BALL := 1.6    ## a ball this close to a rail or wall
 const GONG_EDGE_ANGLE := 2.7   ## is hit (along the rail) if the gong is within this angle of it
+const GONG_DRIBBLE_FROM := 15.0  ## a bot this far or more from the gong it attacks dribbles the ball on (Parry held)
+const GONG_DRIBBLE_CLEAR := 4.0  ## when no opponent is this close to the ball
+const GONG_DRIBBLE_KEEP := 2.0   ## a bot in its Parry holds on while the ball is this close (m)
+const GONG_DRIBBLE_LINED := 0.7  ## and walks up to take it only from behind it (cos of the angle to the gong)
 const AI_SPREAD_DEG := 100.0   ## Giant AI: bots wait spread over this arc in front of it
 const AI_SWEEP_HEED := 2.2     ## Giant AI: heeds a sweep this many seconds before it arrives
 const AI_SWEEP_DODGE := 0.2    ## and Dodges through one this close (seconds) it cannot walk clear of
@@ -1926,6 +1930,10 @@ func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vec
 ## close by, or else guard the way from the ball to their own gong. Everyone
 ## keeps off the sidelines.
 func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: InputFrame) -> void:
+	if me.state == Fighter.State.PARRY and me.prev_parry and pitch.live_ball() != null \
+			and Vector2(me.pos.x, me.pos.z).distance_to(Vector2(pitch.ball.pos.x, pitch.ball.pos.z)) < GONG_DRIBBLE_KEEP:
+		f.parry = true  # holding on through the Parry window to take the ball (_gong_dribble)
+		return
 	if me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING:
 		return
 	var at := Vector2(me.pos.x, me.pos.z)
@@ -1962,6 +1970,8 @@ func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: Input
 	var goal := Vector2(-GongGolf.own_gong_x(team), _gong_lane)
 	var shot := ball.direction_to(goal)
 	var to_ball := ball - at
+	if _gong_dribble(sim, me, pitch, at, ball, goal, f):
+		return
 	var in_reach := to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.15
 	# In reach with the gong not behind it: swing, aimed as near the gong as the
 	# swing's arc still reaches the ball (from a corner that is a cross, not a shot).
@@ -1975,6 +1985,7 @@ func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: Input
 			_gong_lane = _rng.randf_range(-0.7, 0.7) * Rules.GONG_GOAL_HALF_WIDTH
 		f.aim = to_ball.normalized().rotated(clampf(off, -half_arc, half_arc))
 		f.swing = me.state != Fighter.State.CHARGING or me.charge < _gong_release
+		f.parry = pitch.dribbling(me.id)  # shooting from the dribble: keep it at the feet through the charge
 		return
 	var behind := ball - shot * 1.65
 	if to_ball.dot(shot) < 0.15 and to_ball.length() < 3.2:
@@ -1982,6 +1993,37 @@ func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: Input
 		behind += across * (1.7 if across.dot(at - ball) >= 0.0 else -1.7)
 	f.move = at.direction_to(_on_pitch(behind, me))
 	f.aim = to_ball.normalized()
+
+
+## Gongball's held dribble, far from the gong it attacks with nobody near the
+## ball: hold Parry with the slow ball at its feet (a single held press, never
+## taps) and walk it up the pitch toward the gong; let go to shoot once close
+## or pressed, which falls through to the usual Swing. Whether it handled
+## this tick.
+func _gong_dribble(sim: RoundSim, me: Fighter, pitch: GongGolf, at: Vector2, ball: Vector2, goal: Vector2,
+		f: InputFrame) -> bool:
+	if at.distance_to(goal) < GONG_DRIBBLE_FROM or pitch.ball.pos.y > Rules.PROP_CONTACT_HEIGHT:
+		return false
+	for o: Fighter in sim.fighters.values():
+		if o != me and o.is_in() and not sim.is_ally(me, o) and Vector2(o.pos.x, o.pos.z).distance_to(ball) < GONG_DRIBBLE_CLEAR:
+			return false
+	if pitch.dribbling(me.id):
+		f.parry = true
+		f.move = at.direction_to(_on_pitch(goal, me))
+		f.aim = f.move
+		return true
+	var lined := (ball - at).normalized().dot(at.direction_to(goal)) > GONG_DRIBBLE_LINED
+	var flat := Vector2(pitch.ball.vel.x, pitch.ball.vel.z)
+	if pitch.holder != GongGolf.NOBODY or not lined or flat.length() > Rules.GONG_DRIBBLE_HOLD_CHASE \
+			or me.state != Fighter.State.NORMAL:
+		return false
+	f.aim = (ball - at).normalized()
+	if at.distance_to(ball) < me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.GONG_DRIBBLE_HOLD_REACH * 0.5 \
+			and (me.parry_cooldown <= 0.0 or me.prev_parry):
+		f.parry = true  # one held press: taken once the Parry window has passed
+		return true
+	f.move = f.aim  # walk up behind it first
+	return true
 
 
 ## The spot, moved onto the pitch clear of the walls and the sidelines.

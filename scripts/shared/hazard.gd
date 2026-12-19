@@ -5,7 +5,7 @@ extends RefCounted
 ## scripts/shared/hazards/<arena id>.gd, picked up by Hazard.make().
 ##
 ## Two kinds of hook, because of client prediction (ADR 0003):
-## - Movement hooks (move_mult, friction_mult, drift, resolve_solid) run inside
+## - Movement hooks (move_mult, hold_move_mult, friction_mult, drift, resolve_solid) run inside
 ##   Fighter.step(), on the server AND on the client replaying its own inputs.
 ##   They must be pure functions of their arguments and of the hazard's state.
 ##   Never read the clock, randomness or other fighters in them.
@@ -43,6 +43,14 @@ static func make(id: String) -> Hazard:
 
 ## Multiplier on walking speed at this spot (sand < 1).
 func move_mult(_pos: Vector3) -> float:
+	return 1.0
+
+
+## Multiplier on this fighter's own walking speed for what it is doing with
+## the hazard (Gongball: dribbling with Parry held). parry_held: its Parry
+## button this tick. Below 1.0 the fighter also cannot sprint and a
+## Signature's speed boost does not apply.
+func hold_move_mult(_f: Fighter, _parry_held: bool) -> float:
 	return 1.0
 
 

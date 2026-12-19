@@ -387,6 +387,31 @@ const GONG_CURVE_TIME := 1.1
 const GONG_TRAP_HEIGHT := 2.0
 const GONG_TRAP_REACH := 0.6
 const GONG_TRAP_KEEP := 0.08
+## Only a ball coming in at GONG_TRAP_MIN_CLOSING m/s or more (toward the
+## fighter) is trapped: a Parry on a ball already at its feet does nothing to it.
+const GONG_TRAP_MIN_CLOSING := 2.0
+## The held dribble: holding Parry with the ball on the ground at your feet
+## (within GONG_DRIBBLE_HOLD_REACH m of your edge, coming at you no faster than
+## GONG_DRIBBLE_HOLD_CATCH m/s and rolling no faster than GONG_DRIBBLE_HOLD_CHASE
+## m/s, so your own loose dribble but no shot) keeps it rolling at your feet while
+## you walk at GONG_DRIBBLE_HOLD_MOVE_MULT of your speed, with no sprint and no
+## Signature speed boost. The press is still a Parry (a hold that started none
+## takes nothing): the ball is taken once the window has passed, cutting the
+## recovery short, so pressing while running plants you for the window and
+## then pulls the ball back to your feet. A held Parry never stops a
+## fast ball: one that came in faster than GONG_DRIBBLE_HOLD_CATCH and bounced
+## off a fighter cannot be taken for GONG_DRIBBLE_HOLD_SETTLE s (a timed trap
+## settles it at once). The ball swings round to a new heading at
+## GONG_DRIBBLE_HOLD_TURN rad/s and settles in at GONG_DRIBBLE_HOLD_PULL m/s.
+## Release, Swing (a shot from the dribble), Dodge or any hit ends it; an
+## opponent's strike knocks it free. Walked into the gong, it scores.
+const GONG_DRIBBLE_HOLD_MOVE_MULT := 0.6
+const GONG_DRIBBLE_HOLD_REACH := 1.6
+const GONG_DRIBBLE_HOLD_CATCH := 3.5
+const GONG_DRIBBLE_HOLD_CHASE := 6.0
+const GONG_DRIBBLE_HOLD_SETTLE := 0.5
+const GONG_DRIBBLE_HOLD_TURN := 9.0
+const GONG_DRIBBLE_HOLD_PULL := 4.0
 ## Each Signature's way with the ball (GongGolf._signature_ball). Speeds in
 ## m/s: (along the aim, upward). A carried ball (Rhino's horn, Kangaroo's
 ## pouch, Mouse's feet, Duck's umbrella) rides with its carrier until the move

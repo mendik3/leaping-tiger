@@ -636,3 +636,239 @@ func test_a_landing_projectile_does_not_bend_the_ball() -> void:
 	s._strike(f, pitch.ball, Vector2.RIGHT, 0.5, 1.0, 1.0, 1.0, false)
 	t.check(is_zero_approx(pitch.ball.curve), "only the striker's own Swing or Combo bends it")
 	t.done()
+
+
+# --- The held dribble (Parry held, Rules.GONG_DRIBBLE_HOLD_*) ------------------
+
+## A tiger on its own at -10 with the ball at its feet, ahead along +x.
+func _dribble_sim(animal := "tiger") -> RoundSim:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-10, 0, 0), Vector3(12, 0, 8)], [animal, "tiger"], {1: 0, 2: 1})
+	var me: Fighter = s.fighters[1]
+	(s.hazard as GongGolf).ball.pos = Vector3(-10.0 + me.stat("radius") + Rules.GONG_BALL_RADIUS + 0.1, 0, 0)
+	me.facing = Vector2.RIGHT
+	return s
+
+
+func _walk(move: Vector2, parry: bool, sprint := false) -> InputFrame:
+	var f := Kit.frame(move, move)
+	f.parry = parry
+	f.sprint = sprint
+	return f
+
+
+## Pressing Parry over and over while running with the ball used to snap it
+## to the front every press (and reset the cooldown): glue. Now a press on a
+## ball already at the feet does nothing to it and roots the fighter as any
+## missed Parry does, so tapping is worse than walking it on.
+func test_tapping_parry_does_not_glue_the_ball() -> void:
+	var s := _dribble_sim()
+	var pitch := s.hazard as GongGolf
+	var me: Fighter = s.fighters[1]
+	var evs: Array = []
+	var start := me.pos.x
+	for tick in 60:
+		s.step({1: _walk(Vector2.RIGHT, tick % 4 < 2)})
+		evs.append_array(s.events)
+		t.check(not pitch.dribbling(1), "taps never take the ball to dribble (tick %d)" % tick)
+	t.check(Kit.of(evs, "gong_trap").is_empty(), "a Parry on a ball at the feet is no trap")
+	var tapped := me.pos.x - start
+	var loose := _dribble_sim()
+	var runner: Fighter = loose.fighters[1]
+	for tick in 60:
+		loose.step({1: _walk(Vector2.RIGHT, false)})
+	t.check(tapped < (runner.pos.x + 10.0) * 0.6,
+		"tapping roots the fighter: %.1f m against %.1f m walking it" % [tapped, runner.pos.x + 10.0])
+	t.done()
+
+
+## Holding Parry takes a slow ball at the feet after the Parry window: it
+## rolls at the feet, ahead along the walk, and the fighter walks slower than
+## a loose dribble, sprint or not.
+func test_holding_parry_dribbles_a_slow_ball_and_walks_slower() -> void:
+	var s := _dribble_sim()
+	var pitch := s.hazard as GongGolf
+	var me: Fighter = s.fighters[1]
+	var rooted := 0
+	for tick in 15:
+		s.step({1: _walk(Vector2.RIGHT, true)})
+		rooted += int(me.state == Fighter.State.PARRY)
+	t.check(pitch.dribbling(1), "holding Parry takes the ball")
+	t.check(rooted * Rules.DT <= me.parry_window() + 0.07, "after the Parry window, not the whole recovery (%d ticks)" % rooted)
+	var start := me.pos.x
+	var farthest := 0.0
+	for tick in 30:
+		s.step({1: _walk(Vector2.RIGHT, true, true)})
+		var off := Kit.flat(me).distance_to(Vector2(pitch.ball.pos.x, pitch.ball.pos.z))
+		farthest = maxf(farthest, off)
+		t.check(pitch.ball.pos.x > me.pos.x, "the ball stays ahead of the feet")
+	var held := me.pos.x - start
+	t.check(pitch.dribbling(1) and farthest < me.stat("radius") + Rules.GONG_BALL_RADIUS + 0.2,
+		"and at the feet all the way (%.2f m at most)" % farthest)
+	t.check(absf(held - me.stat("speed") * Rules.GONG_DRIBBLE_HOLD_MOVE_MULT) < 0.15,
+		"walking at the held-dribble speed even with Sprint held (%.2f m in 1 s)" % held)
+	t.check(held < me.stat("speed") * Rules.GONG_DRIBBLE_MOVE_MULT - 0.2, "slower than a loose dribble")
+	# Turning: the ball swings round the feet, never jumping.
+	var last := pitch.ball.pos
+	var jump := 0.0
+	for tick in 20:
+		s.step({1: _walk(Vector2.LEFT, true)})
+		jump = maxf(jump, pitch.ball.pos.distance_to(last))
+		last = pitch.ball.pos
+	t.check(pitch.ball.pos.x < me.pos.x and jump < 0.6, "turning brings it round ahead (step %.2f m at most)" % jump)
+	# Letting go: it rolls on loose.
+	s.step({1: _walk(Vector2.LEFT, false)})
+	t.check(not pitch.dribbling(1) and pitch.holder == GongGolf.NOBODY, "releasing Parry lets it go")
+	t.done()
+
+
+## Parry held from well before a shot arrives does not stop it: it bounces
+## off the body just as it does with no Parry at all, and the held Parry
+## cannot take it while it settles (GONG_DRIBBLE_HOLD_SETTLE).
+func test_holding_parry_never_stops_a_fast_ball() -> void:
+	var bounced: Array = []
+	for held: bool in [true, false]:
+		var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(4, 0, 0), Vector3(-8, 0, 6)], ["tiger", "tiger"], {1: 1, 2: 0})
+		var pitch := s.hazard as GongGolf
+		pitch.ball.pos = Vector3(-12, 0, 8)
+		var hold := _walk(Vector2.ZERO, held)
+		hold.aim = Vector2.LEFT
+		for tick in 25:
+			s.step({1: hold})
+		pitch.ball.pos = Vector3(-1.0, 0, 0)
+		pitch.ball.vel = Vector3(12, 0, 0)
+		var evs: Array = []
+		var after := -1
+		var taken := false
+		for tick in 60:
+			s.step({1: hold})
+			evs.append_array(s.events)
+			if after < 0 and pitch.ball.vel.x < 0.0:
+				after = tick
+				bounced.append(pitch.ball.vel.x)
+			if after >= 0 and (tick - after) * Rules.DT < Rules.GONG_DRIBBLE_HOLD_SETTLE - 0.05:
+				taken = taken or pitch.holder != GongGolf.NOBODY
+		if held:
+			t.check(Kit.of(evs, "gong_trap").is_empty(), "no trap without a timed press")
+			t.check(after >= 0 and not taken, "the held Parry does not take the shot as it comes off the body")
+	t.check(bounced.size() == 2 and is_equal_approx(float(bounced[0]), float(bounced[1])),
+		"it bounces off as if there were no Parry (%s)" % str(bounced))
+	t.done()
+
+
+## A press timed as the ball arrives still traps it, and holding on from
+## that press dribbles it away.
+func test_a_timed_press_traps_a_fast_ball_and_holding_on_dribbles_it() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(4, 0, 0), Vector3(-8, 0, 6)], ["tiger", "tiger"], {1: 1, 2: 0})
+	var pitch := s.hazard as GongGolf
+	var keeper: Fighter = s.fighters[1]
+	keeper.facing = Vector2.LEFT
+	pitch.ball.pos = Vector3(1.4, 0, 0)
+	pitch.ball.vel = Vector3(12, 0, 0)
+	var evs: Array = []
+	for tick in 4:
+		s.step({1: _walk(Vector2.ZERO, true)})
+		evs.append_array(s.events)
+	t.check(Kit.of(evs, "gong_trap").size() == 1, "the timed press traps it")
+	for tick in 15:
+		s.step({1: _walk(Vector2.LEFT, true)})
+	t.check(pitch.dribbling(1) and pitch.ball.pos.x < keeper.pos.x, "held on, it is dribbled away")
+	t.done()
+
+
+## An opponent's Swing knocks a held dribble free; the dribbler's own Swing
+## shoots from it.
+func test_a_swing_knocks_the_dribble_free_and_the_dribbler_can_shoot() -> void:
+	var s := _dribble_sim()
+	var pitch := s.hazard as GongGolf
+	for tick in 12:
+		s.step({1: _walk(Vector2.RIGHT, true)})
+	t.check(pitch.dribbling(1), "dribbling")
+	var foe: Fighter = s.fighters[2]
+	var at := Kit.flat(s.fighters[1] as Fighter) + Vector2(2.2, 1.4)
+	foe.pos = Vector3(at.x, 0, at.y)
+	var swing := Kit.frame(Vector2.ZERO, Vector2.ZERO)
+	swing.swing = true
+	for tick in 8:
+		foe.facing = (Vector2(pitch.ball.pos.x, pitch.ball.pos.z) - Kit.flat(foe)).normalized()
+		s.step({1: _walk(Vector2.RIGHT, true), 2: swing})
+	s.step({1: _walk(Vector2.RIGHT, true), 2: Kit.frame()})
+	t.check(not pitch.dribbling(1), "an opponent's Swing knocks it loose")
+
+	var own := _dribble_sim()
+	var mine := own.hazard as GongGolf
+	for tick in 12:
+		own.step({1: _walk(Vector2.RIGHT, true)})
+	var shoot := _walk(Vector2.RIGHT, true)
+	shoot.swing = true
+	for tick in 10:
+		own.step({1: shoot})
+	own.step({1: _walk(Vector2.RIGHT, true)})
+	t.check(not mine.dribbling(1) and mine.ball.vel.x > Rules.PROP_KICK_MIN * 0.8,
+		"its own Swing shoots from the dribble (%.1f m/s)" % mine.ball.vel.x)
+	t.done()
+
+
+## A scurrying Mouse holding Parry gets no fast glue: no feet carry while
+## Parry is held, and a held dribble never takes the Scurry's speed.
+func test_a_scurrying_mouse_holding_parry_dribbles_no_faster() -> void:
+	var s := _dribble_sim("mouse")
+	var pitch := s.hazard as GongGolf
+	var me: Fighter = s.fighters[1]
+	for tick in 12:
+		s.step({1: _walk(Vector2.RIGHT, true)})
+	t.check(pitch.dribbling(1), "the mouse dribbles")
+	var go := _walk(Vector2.ZERO, true)
+	go.aim = Vector2.RIGHT
+	go.signature = true
+	s.step({1: go})
+	for tick in 20:  # the Scurry's start jostles it: standing, held on, she takes it back
+		if pitch.dribbling(1):
+			break
+		s.step({1: _walk(Vector2.ZERO, true)})
+	var fastest := 0.0
+	var feet := false
+	for tick in 30:
+		var was := me.pos.x
+		s.step({1: _walk(Vector2.RIGHT, true)})
+		feet = feet or pitch.hold_kind == "feet"
+		if pitch.dribbling(1) and me.sig_buff > 0.0:
+			fastest = maxf(fastest, (me.pos.x - was) / Rules.DT)
+	t.check(not feet, "with Parry held the Scurry never takes it to her feet")
+	# (Her Scurry's ghost pass jostles a held ball loose as she sets off, and a
+	# ball rolling at Scurry pace is too fast for a held Parry: no fast glue.)
+	t.check(fastest < me.stat("speed") * Rules.GONG_DRIBBLE_HOLD_MOVE_MULT + 0.05,
+		"any held dribble while scurrying is at the held-dribble speed (%.2f m/s at most)" % fastest)
+	t.done()
+
+
+## Dribbled into the mouth of the gong, the ball scores.
+func test_a_held_dribble_into_the_gong_scores() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(Rules.GONG_FIELD_HALF.x - 5.0, 0, 0), Vector3(-12, 0, 8)], ["tiger", "tiger"], {1: 0, 2: 1})
+	var pitch := s.hazard as GongGolf
+	pitch.ball.pos = Vector3(Rules.GONG_FIELD_HALF.x - 3.9, 0, 0)
+	for tick in 90:
+		s.step({1: _walk(Vector2.RIGHT, true)})
+		if int(pitch.score[0]) > 0:
+			break
+	t.check(int(pitch.score[0]) == 1, "walked in, it scores")
+	t.done()
+
+
+## Running with the ball loose, a held press plants the fighter for its Parry
+## window, then takes the ball back to its feet: any weight class.
+func test_a_held_press_takes_the_ball_from_a_running_dribble() -> void:
+	for animal: String in ["tiger", "rabbit", "panda"]:
+		var s := _dribble_sim(animal)
+		var pitch := s.hazard as GongGolf
+		var me: Fighter = s.fighters[1]
+		for tick in 20:
+			s.step({1: _walk(Vector2.RIGHT, false)})
+		var taken := -1
+		for tick in 20:
+			s.step({1: _walk(Vector2.RIGHT, true)})
+			if taken < 0 and pitch.dribbling(1):
+				taken = tick
+		t.check(taken >= 0 and taken * Rules.DT <= me.parry_window() + 0.1,
+			"the %s takes it as its Parry window ends (tick %d)" % [animal, taken])
+		t.check(pitch.dribbling(1) and pitch.ball.pos.x > me.pos.x, "and runs on with it at its feet")
+	t.done()
