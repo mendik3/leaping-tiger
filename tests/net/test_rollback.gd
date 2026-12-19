@@ -740,8 +740,13 @@ func test_determinism_golf_fu_winding_holes() -> void:
 			if i >= 900 and i < 1100:
 				replay.append(inp)
 				after.append(sum_of(a))
-		for id: int in a.ids():
-			strokes += int((a.sim.hazard as GolfFu).strokes.get(id, 0)) if a.sim.hazard is GolfFu else 0
+			# Strokes played on this hole (the course moves on once it is holed).
+			var course := a.sim.hazard as GolfFu
+			if course != null and course.arena_id == hole:
+				var now := 0
+				for id: int in course.strokes:
+					now += int(course.strokes[id])
+				strokes = maxi(strokes, now)
 		var c := SimState.restore(saved) as MatchSim
 		var same := true
 		for i in replay.size():
@@ -749,6 +754,7 @@ func test_determinism_golf_fu_winding_holes() -> void:
 			same = same and sum_of(c) == after[i]
 		t.check(a.golf_fu and differ == 0, "%s: 1800 ticks, checksums never differ (%d did; %d strokes)" % [hole, differ, strokes])
 		t.check(same, "%s: a restored state carries on exactly like the original" % hole)
+		t.check(strokes >= 8, "%s: four bots play their shots on it (%d strokes)" % [hole, strokes])
 	t.done()
 
 

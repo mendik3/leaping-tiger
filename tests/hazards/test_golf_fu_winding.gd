@@ -90,17 +90,25 @@ func test_every_course_floor_is_one_smooth_heightfield() -> void:
 
 ## Two stretches of a winding hole come near each other only where they are
 ## near along the path too: past a bend, legs stay GOLF_FU_LEG_GAP apart,
-## further than any fighter's spun Swing reaches.
+## further than any fighter's Swing or Combo hit reaches.
 func test_legs_of_a_winding_hole_are_out_of_swing_reach() -> void:
+	# A Swing (RoundSim._swing) or Combo hit (RoundSim._combo) lands on a
+	# fighter whose centre is within its reach plus that fighter's radius of
+	# the striker's centre. The striker stands on its leg (centre inside the
+	# rail); the target at worst hangs just past the other leg's ledge.
 	var reach := 0.0
 	var widest := 0.0
 	for animal: String in Rules.ANIMALS:
 		var f := Fighter.new()
 		f.set_animal(animal)
-		reach = maxf(reach, f.stat("reach") * Rules.SPIN_REACH_MULT + f.stat("radius"))
+		reach = maxf(reach, f.stat("reach") * Rules.SPIN_REACH_MULT)  # trait included
+		for n in range(1, Rules.combo_hits(animal) + 1):
+			var hit := Rules.combo_hit(animal, n)
+			reach = maxf(reach, float(hit["range"]) + float(hit.get("step", 0.0)))
 		widest = maxf(widest, f.stat("radius"))
-	t.check(Rules.GOLF_FU_LEG_GAP > reach + widest,
-		"the gap between legs (%.1f m) is more than the longest spun Swing reaches (%.2f m)" % [Rules.GOLF_FU_LEG_GAP, reach + widest])
+	var furthest := reach + widest + 0.01  # 0.01: Fighter's ledge hang gap
+	t.check(Rules.GOLF_FU_LEG_GAP > furthest + 0.5,
+		"the gap between legs (%.1f m) is well over the furthest a Swing or Combo hit lands (%.2f m)" % [Rules.GOLF_FU_LEG_GAP, furthest])
 	for id: String in WINDING:
 		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
 		var near := 2.0 * GolfFu.half_width(spec) + Rules.GOLF_FU_LEG_GAP

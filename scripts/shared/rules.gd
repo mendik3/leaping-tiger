@@ -111,8 +111,11 @@ const GOLF_FU_LANDING_HARD := 3.0  ## m/s of fall that counts as a real landing
 ## it is level. Mounds add on as on any course. Low rails along both edges
 ## keep balls in; fighters knocked over them fall, a Ring-out. Two stretches
 ## of a path never come within GOLF_FU_LEG_GAP m of each other (edge to edge):
-## further than any Swing reaches, spun, stretched and trait-boosted, so
-## fighters on different legs (drawn at different heights) never trade hits.
+## further than any Swing or Combo hit reaches (the longest, an elephant's
+## spin, about 3.5 m, plus the widest fighter it can strike, even one hanging
+## off the far ledge: about 4.2 m), so fighters on different legs (drawn at
+## different heights) never trade Swings. Projectiles, long Signatures and
+## Flash Cut wakes can still cross the gap, as they cross any void.
 const GOLF_FU_LEG_GAP := 5.0
 ## On a winding hole the balls tee off side by side across the fairway, at
 ## most GOLF_FU_TEE_SPACING apart and never closer than this to a rail (m).

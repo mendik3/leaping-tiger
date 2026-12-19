@@ -380,9 +380,22 @@ func clear_line(from: Vector2, to: Vector2, room: float) -> bool:
 	if not winds(spec):
 		return true
 	var steps := maxi(1, ceili(from.distance_to(to) / LINE_STEP))
-	for k in steps + 1:
-		if path_distance(spec, from.lerp(to, float(k) / steps)) + room > half_width(spec):
-			return false
+	var edge := half_width(spec) - room
+	if path_distance(spec, from) > edge or path_distance(spec, to) > edge:
+		return false
+	# Coarse samples first (a line across the void fails on one of them), then
+	# the ones between: the same samples, each looked at once.
+	var stride := 1
+	while stride * 2 < steps:
+		stride *= 2
+	while stride >= 1:
+		var k := stride
+		while k < steps:
+			if k % (stride * 2) != 0 or stride * 2 >= steps:
+				if path_distance(spec, from.lerp(to, float(k) / steps)) > edge:
+					return false
+			k += stride
+		stride /= 2
 	return true
 
 
@@ -394,16 +407,22 @@ func sight_ahead(from: Vector2, room: float, ahead: float) -> Vector2:
 	var cup: Vector2 = spec["cup"]
 	var s_cup := float(path_nearest(spec, cup)[1])
 	var s0 := float(path_nearest(spec, from)[1])
-	if clear_line(from, cup, room) and s_cup - s0 <= ahead:
+	if s_cup - s0 <= ahead and clear_line(from, cup, room):
 		return cup
 	var best: Vector2 = path_at(spec, minf(s0 + 1.0, s_cup))[0]
-	var k := s0 + SIGHT_STEP
-	while k <= minf(s0 + ahead, s_cup):
-		var p: Vector2 = path_at(spec, k)[0]
-		if not clear_line(from, p, room):
-			break
-		best = p
-		k += SIGHT_STEP
+	# The points SIGHT_STEP apart along the path: once one is out of sight the
+	# ones past it are too (the path bends away), so halve the way to the last
+	# one in sight rather than try them all.
+	var lo := 0  # the furthest known in sight (0: none yet)
+	var hi := floori((minf(s0 + ahead, s_cup) - s0) / SIGHT_STEP) + 1  # the nearest known not
+	while hi - lo > 1:
+		var mid := (lo + hi) / 2
+		var p: Vector2 = path_at(spec, s0 + mid * SIGHT_STEP)[0]
+		if clear_line(from, p, room):
+			lo = mid
+			best = p
+		else:
+			hi = mid
 	return best
 
 
