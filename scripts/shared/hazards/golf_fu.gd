@@ -35,6 +35,9 @@ var _footing_s: Dictionary = {}
 ## This hole's gimmick families (GolfFuGimmick), one per data key it uses, in
 ## GolfFuGimmicks.families order: their state is the hole's.
 var gimmicks: Array = []
+## Fighter ids that struck their own ball since the last round_step (in
+## order): their families' struck() hooks run then, before the balls roll.
+var _struck: Array[int] = []
 
 
 func layout() -> Dictionary:
@@ -228,6 +231,7 @@ func leave(id: int) -> void:
 	_left_floor.erase(id)
 	_stood.erase(id)
 	_footing_s.erase(id)
+	_struck.erase(id)
 	for g: GolfFuGimmick in gimmicks:
 		g.leave(id)
 
@@ -241,6 +245,8 @@ func stroke(id: int) -> void:
 		var at := Vector2(shot.pos.x, shot.pos.z)
 		if not lost.has(id) and on_floor(at, Rules.GOLF_FU_HALF.y) and not in_lost(layout(), at):
 			struck_from[id] = GolfFuFloor.footing_spot(self, layout(), at) if winds(layout()) else at
+		if not gimmicks.is_empty():
+			_struck.append(id)  # the families hear of it before the ball rolls (round_step)
 
 
 ## Whether this fighter's ball is lost (a Dunk) and waiting to come back: it
@@ -340,6 +346,13 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 	return Vector3(flat.x, pos.y, flat.y)
 
 
+## A Smash stopped by a wall stays in (Hazard.keeps_smashed): it lands
+## within Rules.GOLF_FU_SMASH_WALL_ROOM of one, past its own radius.
+func keeps_smashed(pos: Vector3, radius: float) -> bool:
+	var spec := layout()
+	return winds(spec) and GolfFuWalls.near(spec, Vector2(pos.x, pos.z), radius + Rules.GOLF_FU_SMASH_WALL_ROOM)
+
+
 func blocks_swing(from: Vector3, to: Vector3) -> bool:
 	return GolfFuSolids.blocks_line(solids(clock), Vector2(from.x, from.z), Vector2(to.x, to.z), Rules.GOLF_FU_BLOCK_HEIGHT)
 
@@ -385,12 +398,65 @@ func solids(t: float) -> Array:
 	return out
 
 
+## Where the cup is now: the hole's, unless a gimmick family moves it
+## (GolfFuGimmick.cup_at).
+func cup() -> Vector2:
+	var at: Vector2 = layout()["cup"]
+	for g: GolfFuGimmick in gimmicks:
+		at = g.cup_at(self, at)
+	return at
+
+
+## A ball bounced off a solid (GolfFuBall.roll): its owner family hears.
+func bumped(sim: RoundSim, id: int, shot: GongBall, solid: Array, speed: float) -> void:
+	var owner := String(solid[GolfFuSolids.OWNER])
+	if owner != "":
+		var g := family(owner)
+		if g != null:
+			g.ball_bumped(self, sim, id, shot, solid, speed)
+
+
+## Whether a rail turns this ball back (GolfFuBall.confine): unless a family
+## lets it over.
+func rail_holds(sim: RoundSim, id: int, shot: GongBall, out: Vector2) -> bool:
+	for g: GolfFuGimmick in gimmicks:
+		if not g.rail_hit(self, sim, id, shot, out):
+			return false
+	return true
+
+
+## by's move swept the ground (Hazard.swept): every family hears. Each
+## family's parts struck come back keyed "<family key>:<its index>", so
+## they never mix.
+func swept(sim: RoundSim, by: Fighter, reach: float, half_arc_deg: float, width: float,
+		cuts: int, skip: Dictionary = {}) -> Dictionary:
+	var out := {}
+	for g: GolfFuGimmick in gimmicks:
+		var prefix := g.key + ":"
+		var own := {}
+		for k: Variant in skip:
+			if k is String and String(k).begins_with(prefix):
+				own[String(k).trim_prefix(prefix).to_int()] = true
+		var hit := g.swept(self, sim, by, reach, half_arc_deg, width, cuts, own)
+		for k: Variant in hit:
+			out[prefix + str(k)] = true
+	return out
+
+
 ## This hole's gimmick family for a data key, or null.
 func family(key: String) -> GolfFuGimmick:
 	for g: GolfFuGimmick in gimmicks:
 		if g.key == key:
 			return g
 	return null
+
+
+## The gimmick families' multiplier on the felt's rolling drag here.
+func ball_drag_mult(at: Vector2) -> float:
+	var m := 1.0
+	for g: GolfFuGimmick in gimmicks:
+		m *= g.ball_drag_mult(self, at)
+	return m
 
 
 ## Extra rolling drag on a ball here from the gimmick families.
@@ -417,9 +483,14 @@ func riser_under(at: Vector2, t: float) -> int:
 func round_step(sim: RoundSim) -> void:
 	var winner := RoundSim.NO_WINNER
 	var first := INF
-	var cup: Vector2 = layout()["cup"]
 	clock = sim.fight_time
 	var spec := layout()
+	for id in _struck:
+		var hit := ball_for(id)
+		if hit != null:
+			for g: GolfFuGimmick in gimmicks:
+				g.struck(self, sim, id, hit)
+	_struck.clear()
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		var at := Vector2(f.pos.x, f.pos.z)
@@ -440,6 +511,7 @@ func round_step(sim: RoundSim) -> void:
 				_take_footing(spec, id, at)
 	for g: GolfFuGimmick in gimmicks:
 		g.round_step(self, sim)
+	var hole := cup()
 	var now := solids(clock)
 	for id: int in balls:
 		var shot: GongBall = balls[id]
@@ -448,9 +520,9 @@ func round_step(sim: RoundSim) -> void:
 			GolfFuBall.while_lost(self, sim, id, shot)
 		elif shot.pinned:
 			shot.pos = resolve_solid(shot.pos, Rules.GONG_BALL_RADIUS)
-			GolfFuBall.confine(self, shot, true)
+			GolfFuBall.confine(self, shot, true, sim, id)
 		elif not _ball_step(sim, id, shot):
-			var entry := GolfFuBall.roll(self, sim, id, shot, cup, now)
+			var entry := GolfFuBall.roll(self, sim, id, shot, hole, now)
 			if entry < first:
 				first = entry
 				winner = id
@@ -469,7 +541,7 @@ func round_step(sim: RoundSim) -> void:
 		shot.hit_this_tick = false
 	if winner != RoundSim.NO_WINNER:
 		var shot := ball_for(winner)
-		shot.pos = Vector3(cup.x, 0.0, cup.y)
+		shot.pos = Vector3(hole.x, 0.0, hole.y)
 		shot.vel = Vector3.ZERO
 		holed = true
 		sim.events.append({"t": "golf_fu_cup", "id": winner, "strokes": strokes[winner], "holed": true})
@@ -672,10 +744,10 @@ func heading_at(at: Vector2) -> Vector2:
 ## winding hole, straight on the strip.
 func to_cup(at: Vector2) -> float:
 	var spec := layout()
-	var cup: Vector2 = spec["cup"]
+	var hole := cup()
 	if not winds(spec):
-		return at.distance_to(cup)
-	return absf(float(path_nearest(spec, cup)[1]) - progress(at))
+		return at.distance_to(hole)
+	return absf(progress(hole) - progress(at))
 
 
 func clear_line(from: Vector2, to: Vector2, room: float) -> bool:
@@ -691,4 +763,12 @@ func risky_run(from: Vector2, way: float, length: float, margin: float) -> bool:
 
 
 func sight_ahead(from: Vector2, room: float, ahead: float) -> Vector2:
-	return GolfFuSight.sight_ahead(layout(), from, room, ahead)
+	var hole := cup()
+	var spec := layout()
+	var k := GolfFuFloor.piece_under(self, spec, from)
+	if k >= 0:
+		# On a floor piece: along it, out at the end on the cup's side.
+		var piece: Dictionary = spec["floors"][k]
+		var to_b := float(piece["s_b"]) >= float(piece["s_a"])
+		return piece["b"] if to_b == (progress(hole) >= progress(from)) else piece["a"]
+	return GolfFuSight.sight_ahead(spec, from, room, ahead, hole, progress(from), progress(hole))

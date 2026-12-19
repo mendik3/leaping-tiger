@@ -4,9 +4,17 @@ extends RefCounted
 ## hazard (docs/golf-fu-engine.md): a hole with data key <key> (top level or
 ## in its "along") gets the family scripts/shared/hazards/golf_fu/gimmicks/
 ## <key>.gd, if there is one. No list to edit: adding a family is adding its
-## file.
+## file. A family's own test holes are found the same way, by name
+## ("test_<key>..." asks that family's test_holes()).
 
 const DIR := "res://scripts/shared/hazards/golf_fu/gimmicks/%s.gd"
+const TEST_PREFIX := "test_"
+
+## Hole data keys the engine itself reads: no family may be named after one
+## (it would attach to nearly every hole).
+const RESERVED := ["along", "base", "bend", "bumpers", "cup", "floors", "heights", "id", "lost", "mounds",
+	"open", "path", "risers", "route", "sand", "segments", "slopes", "sliders", "stations", "tee", "title",
+	"void_edges", "walls", "width", "widths"]
 
 ## Data key -> its family's script, or null: none (looked up once).
 static var _scripts: Dictionary = {}
@@ -32,8 +40,24 @@ static func families(raw: Dictionary) -> Array:
 	return out
 
 
+## A family's test hole's raw entry by its id ("test_<key>" or
+## "test_<key>_<more>": the longest <key> with a family file), or {}.
+static func test_hole(id: String) -> Dictionary:
+	if not id.begins_with(TEST_PREFIX):
+		return {}
+	var k := id.trim_prefix(TEST_PREFIX)
+	while k != "":
+		var script := _script(k)
+		if script != null:
+			var holes: Dictionary = script.call("test_holes")
+			return holes.get(id, {})
+		var cut := k.rfind("_")
+		k = k.substr(0, cut) if cut > 0 else ""
+	return {}
+
+
 static func _script(k: String) -> GDScript:
 	if not _scripts.has(k):
 		var path := DIR % k
-		_scripts[k] = load(path) as GDScript if ResourceLoader.exists(path) else null
+		_scripts[k] = load(path) as GDScript if not RESERVED.has(k) and ResourceLoader.exists(path) else null
 	return _scripts[k]

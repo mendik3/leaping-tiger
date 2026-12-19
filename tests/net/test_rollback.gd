@@ -841,70 +841,44 @@ func test_determinism_golf_fu_engine_test_hole() -> void:
 ## (back at its entry end), with a save restored after them.
 func test_determinism_golf_fu_bridges_walls_and_new_bamboo_bend() -> void:
 	print("rollback: Golf-Fu's Bridges, walls and the new Bamboo Bend are the same on every peer")
-	var entries: Array = []
-	var picks := ["elephant", "duck", "monkey", "frog"]
-	for i in picks.size():
-		entries.append({"id": i + 1, "animal": picks[i]})
 	for hole: String in ["new_bamboo_bend", "proving_ground"]:
-		var a := MatchSim.new()
-		a.setup(entries, "dojo", false, false, 23, false, 1, false, true, "", 0, hole)
-		var b := MatchSim.new()
-		b.setup(entries, "dojo", false, false, 23, false, 1, false, true, "", 0, hole)
-		var brains := brains_for(a, 5)
-		var differ := 0
-		var saved: Array = []
-		var replay: Array[Dictionary] = []
-		var after: Array[int] = []
-		var strokes := 0
-		var dunks := 0
-		var ringouts := 0
-		for i in 1500:
-			if hole == "proving_ground" and i == 300 and a.sim.phase == RoundSim.Phase.FIGHT:
-				for m: MatchSim in [a, b]:
-					var course := m.sim.hazard as GolfFu
-					var plank: Dictionary = course.layout()["floors"][1]
-					var bridge: Dictionary = course.layout()["floors"][0]
-					var on := (plank["a"] as Vector2).lerp(plank["b"], 0.3)
-					var ball := course.ball_for(1)
-					ball.pos = Vector3(on.x, 0, on.y)
-					var side: Vector2 = (plank["dir"] as Vector2).orthogonal() * 5.0
-					ball.vel = Vector3(side.x, 0, side.y)
-					var mid := (bridge["a"] as Vector2).lerp(bridge["b"], 0.5)
-					var f: Fighter = m.sim.fighters[3]
-					f.pos = Vector3(mid.x, 0, mid.y)
-					f.apply_hit((bridge["dir"] as Vector2).orthogonal(), 1.0, 2.0)
-			if i == 700:
-				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
-			var inp := bot_inputs(a, brains)
-			a.step(frames_of(inp))
-			b.step(frames_of(inp))
-			for ev: Dictionary in a.events:
-				match String(ev["t"]):
-					"golf_fu_dunk":
-						dunks += 1
-					"ringout":
-						ringouts += 1
-			if sum_of(a) != sum_of(b):
-				differ += 1
-			if i >= 700 and i < 900:
-				replay.append(inp)
-				after.append(sum_of(a))
-			var course := a.sim.hazard as GolfFu
-			if course != null:
-				var now := 0
-				for id: int in course.strokes:
-					now += int(course.strokes[id])
-				strokes = maxi(strokes, now)
-		var c := SimState.restore(saved) as MatchSim
-		var same := true
-		for i in replay.size():
-			c.step(frames_of(replay[i]))
-			same = same and sum_of(c) == after[i]
-		t.check(a.golf_fu and differ == 0, "%s: 1500 ticks, checksums never differ (%d did; %d strokes)" % [hole, differ, strokes])
-		t.check(same, "%s: a restored state carries on exactly like the original" % hole)
-		t.check(strokes >= 6 and (hole != "proving_ground" or (dunks >= 1 and ringouts >= 1)),
-			"%s: bots play (%d strokes); off the Plank and the Bridge (%d Dunks, %d Ring-outs)" % [hole, strokes, dunks, ringouts])
+		var got := GolfFuTestKit.rollback(t, hole, 1500, _off_the_plank_and_bridge if hole == "proving_ground" else Callable())
+		t.check(int(got["strokes"]) >= 6 and (hole != "proving_ground" or (int(got["dunks"]) >= 1 and int(got["ringouts"]) >= 1)),
+			"%s: bots play (%d strokes); off the Plank and the Bridge (%d Dunks, %d Ring-outs)" % [hole, got["strokes"],
+				got["dunks"], got["ringouts"]])
 	t.done()
+
+
+## proving_ground at tick 300: a ball sent off the Plank's side, a fighter
+## knocked off the Bridge's.
+func _off_the_plank_and_bridge(m: MatchSim, tick: int) -> void:
+	if tick != 300:
+		return
+	var course := m.sim.hazard as GolfFu
+	var plank: Dictionary = course.layout()["floors"][1]
+	var bridge: Dictionary = course.layout()["floors"][0]
+	var on := (plank["a"] as Vector2).lerp(plank["b"], 0.3)
+	var ball := course.ball_for(1)
+	ball.pos = Vector3(on.x, 0, on.y)
+	var side: Vector2 = (plank["dir"] as Vector2).orthogonal() * 5.0
+	ball.vel = Vector3(side.x, 0, side.y)
+	var mid := (bridge["a"] as Vector2).lerp(bridge["b"], 0.5)
+	var f: Fighter = m.sim.fighters[3]
+	f.pos = Vector3(mid.x, 0, mid.y)
+	f.apply_hit((bridge["dir"] as Vector2).orthogonal(), 1.0, 2.0)
+
+
+## Every gimmick family's own test holes (GolfFuGimmick.test_holes), found
+## from the family files: nobody edits this test to add one.
+func test_determinism_every_gimmick_test_hole() -> void:
+	print("rollback: every gimmick family's test hole is the same on every peer")
+	var holes := GolfFuTestKit.family_test_holes()
+	for hole in holes:
+		var got := GolfFuTestKit.rollback(t, hole, 900)
+		t.check(int(got["strokes"]) >= 2, "%s: bots play (%d strokes)" % [hole, got["strokes"]])
+	t.check(not holes.is_empty(), "%d family test holes (%s)" % [holes.size(), ", ".join(holes)])
+	t.done()
+
 
 func test_restore_into_keeps_the_object() -> void:
 	print("rollback: restoring into the running MatchSim rewinds it in place")

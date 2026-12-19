@@ -63,6 +63,7 @@ func _init() -> void:
 		test_hazard_can_block_a_swing,
 		test_hazard_launch_and_drain,
 		test_every_arena_view_builds,
+		test_menu_button_diamonds_always_triangulate,
 		test_every_animal_has_a_signature,
 		test_signature_cooldown,
 		test_signature_cancels_charge,
@@ -997,6 +998,37 @@ func test_hazard_launch_and_drain() -> void:
 	done()
 
 
+## Counts the engine's "Invalid polygon data, triangulation failed." errors.
+class TriangulationLog extends Logger:
+	var failures := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, rationale: String,
+			_editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if rationale.contains("triangulation failed"):
+			failures += 1
+
+
+## A menu button's gold diamonds, at every step of its focus stroke, go
+## through the canvas without "Invalid polygon data, triangulation failed."
+## (a sub-pixel diamond did: InkMenuButton.diamonds).
+func test_menu_button_diamonds_always_triangulate() -> void:
+	var log := TriangulationLog.new()
+	OS.add_logger(log)
+	var item := RenderingServer.canvas_item_create()
+	var drawn := 0
+	for mid: Vector2 in [Vector2(300.5, 40.25), Vector2(161.0, 33.0), Vector2(457.37, 51.9)]:
+		for w: float in [120.0, 233.3]:
+			for i in 2001:
+				for diamond in InkMenuButton.diamonds(mid, w, float(i) / 2000.0):
+					RenderingServer.canvas_item_add_polygon(item, diamond, PackedColorArray([Color.WHITE]))
+					drawn += 1
+			RenderingServer.canvas_item_clear(item)
+	RenderingServer.free_rid(item)
+	OS.remove_logger(log)
+	check(drawn > 1000 and log.failures == 0, "%d diamonds drawn, %d failed to triangulate" % [drawn, log.failures])
+	done()
+
+
 func test_every_arena_view_builds() -> void:
 	print("every arena's view loads and builds")
 	var ids: Array = Rules.ARENAS.keys()
@@ -1004,6 +1036,7 @@ func test_every_arena_view_builds() -> void:
 		ids.append(String(Rules.BOSSES[b]["arena"]))  # the Bosses' own arenas too
 	ids.append_array(Rules.GOLF_FU_COURSES.keys())  # and every Golf-Fu hole, test holes too
 	ids.append_array(Rules.GOLF_FU_TEST_COURSES.keys())
+	ids.append_array(GolfFuTestKit.family_test_holes())  # each gimmick family's own
 	for id: String in ids:
 		var view := ArenaView.make(id)
 		var holder := Node3D.new()

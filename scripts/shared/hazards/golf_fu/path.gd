@@ -60,11 +60,26 @@ static func _resolve(raw: Dictionary, id: String) -> Dictionary:
 		family.resolve(spec)
 	# Whether anything on it can drop a ball into the void: a rail-less
 	# stretch, or a floor piece without rails.
-	var void_edges := spec.has("open")
+	# (a family whose floor can open sets it itself).
+	var void_edges := spec.has("open") or bool(spec.get("void_edges", false))
 	for piece: Dictionary in spec["floors"]:
 		void_edges = void_edges or not bool(piece["rails"])
 	spec["void_edges"] = void_edges
+	_freeze(spec)
 	return spec
+
+
+## Makes the resolved hole read-only, all the way down: it is shared by every
+## Round for the whole run, outside rollback, so no state may live in it.
+static func _freeze(data: Variant) -> void:
+	if data is Dictionary:
+		for v: Variant in (data as Dictionary).values():
+			_freeze(v)
+		(data as Dictionary).make_read_only()
+	elif data is Array:
+		for v: Variant in data as Array:
+			_freeze(v)
+		(data as Array).make_read_only()
 
 
 ## A winding hole's half-width at distance s along its path: "stations"

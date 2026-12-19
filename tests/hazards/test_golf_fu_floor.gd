@@ -126,39 +126,54 @@ func test_a_bridge_is_floor_with_its_own_height_and_progress() -> void:
 ## Walking a Bridge end to end, or along the Leg across its mouth, the
 ## floor's progress and height never step (the band wins where they overlap).
 func test_progress_and_height_never_step_at_a_bridge_mouth() -> void:
-	var spec := _spec()
-	var course := Hazard.make(HOLE) as GolfFu
-	for kind: String in ["bridge", "plank"]:
-		var piece := _piece(kind)
-		var a: Vector2 = piece["a"]
-		var b: Vector2 = piece["b"]
-		var lines: Array = [[a, b]]
-		# Along the Leg past each mouth, just inside its edge and mid-way.
-		for end: String in ["s_a", "s_b"]:
-			var s0 := float(piece[end])
-			for across: float in [0.0, -0.9, 0.9]:
-				var w0 := GolfFu.width_at(spec, s0) - 0.3
-				lines.append([GolfFu.path_point(spec, s0 - 4.0, across * w0), GolfFu.path_point(spec, s0 + 4.0, across * w0)])
-		var worst_p := 0.0
-		var worst_h := 0.0
-		for line: Array in lines:
-			var from: Vector2 = line[0]
-			var to: Vector2 = line[1]
-			var steps := ceili(from.distance_to(to) / 0.1)
-			var last_p := course.progress(from)
-			var last_h := course.floor_height(from)
-			for i in range(1, steps + 1):
-				var p := from.lerp(to, float(i) / steps)
-				if not course.on_floor(p, 0.0):
-					continue
-				var pr := course.progress(p)
-				var h := course.floor_height(p)
-				worst_p = maxf(worst_p, absf(pr - last_p))
-				worst_h = maxf(worst_h, absf(h - last_h))
-				last_p = pr
-				last_h = h
-		t.check(worst_p < 1.0 and worst_h < 0.02,
-			"%s: 0.1 m steps over it and past its mouths never jump (progress %.2f m, height %.3f m at most)" % [kind, worst_p, worst_h])
+	# The flat test hole, and test_bridges (GolfFuBridges): sloping Legs and a
+	# Plank leaving at a slant.
+	for hole: String in [HOLE, "test_bridges"]:
+		var spec := GolfFu.course(hole)
+		var course := Hazard.make(hole) as GolfFu
+		for piece: Dictionary in spec["floors"]:
+			var a: Vector2 = piece["a"]
+			var b: Vector2 = piece["b"]
+			var lines: Array = []
+			# Along it, on lines across its whole width.
+			var across_dir := (piece["dir"] as Vector2).orthogonal()
+			for k: float in [0.0, -0.5, 0.5, -0.9, 0.9, -0.99, 0.99]:
+				var off := across_dir * k * float(piece["half"])
+				lines.append([a + off, b + off])
+			# Along the Leg past each mouth, just inside its edge and mid-way.
+			for end: String in ["s_a", "s_b"]:
+				var s0 := float(piece[end])
+				for across: float in [0.0, -0.9, 0.9]:
+					var w0 := GolfFu.width_at(spec, s0) - 0.3
+					lines.append([GolfFu.path_point(spec, s0 - 4.0, across * w0), GolfFu.path_point(spec, s0 + 4.0, across * w0)])
+			var worst_p := 0.0
+			var worst_h := 0.0
+			for line: Array in lines:
+				var from: Vector2 = line[0]
+				var to: Vector2 = line[1]
+				var steps := ceili(from.distance_to(to) / 0.1)
+				var last_p := course.progress(from)
+				var last_h := course.floor_height(from)
+				var last_dh := INF
+				for i in range(1, steps + 1):
+					var p := from.lerp(to, float(i) / steps)
+					if not course.on_floor(p, 0.0):
+						last_dh = INF
+						continue
+					var pr := course.progress(p)
+					var h := course.floor_height(p)
+					worst_p = maxf(worst_p, absf(pr - last_p))
+					# A step, not a slope: the rise per step changing suddenly.
+					if last_dh != INF:
+						worst_h = maxf(worst_h, absf((h - last_h) - last_dh))
+					last_dh = h - last_h
+					last_p = pr
+					last_h = h
+			# (A kink where a steeper Bridge leaves a gentler Leg changes the rise
+			# by up to 0.03 m a step; the steps this guards against were 0.2 m.)
+			t.check(worst_p < 1.0 and worst_h < 0.05,
+				"%s %s: 0.1 m steps over it, across its width, and past its mouths never jump (progress %.2f m, rise changing %.3f m at most)" % [
+					hole, piece["kind"], worst_p, worst_h])
 	t.done()
 
 
@@ -260,8 +275,9 @@ func test_knocked_off_the_bridge_it_comes_back_at_its_entry_end() -> void:
 		while Vector2(f.pos.x, f.pos.z).distance_to(mid) > 0.6 and i_on < 200:
 			s.step({2: _walk(dir)})
 			i_on += 1
-		f.balance = 0.0
-		f.apply_hit(dir.orthogonal(), 1.0, 2.0)
+		# Knocked off, not Smashed (a Smash flying on into a Hedge stays in),
+		# and not so far it lands on the Leg beyond.
+		f.apply_hit(dir.orthogonal(), 1.0, 1.0)
 		var fell := false
 		for i in ceili(8.0 / Rules.DT):
 			s.step({})
@@ -295,9 +311,9 @@ func _hedge_spot(across_from_edge: float) -> Array:
 	return [GolfFu.path_point(spec, s_mid, side * (w + across_from_edge)), out, s_mid]
 
 
-## Knocked as hard as a Golf-Fu strike goes (short of a Smash, whose fling
-## does not land: a Smashed fighter against a wall is open question 2 in
-## docs/golf-fu-course.md, left to the fighter rules), with lift or without.
+## Knocked as hard as a Golf-Fu strike goes, with lift or without, and
+## Smashed at zero Balance: a Smash stopped by a wall stays in (open
+## question 2 in docs/golf-fu-course.md, Hazard.keeps_smashed).
 func test_a_hedge_holds_a_fighter_however_hard_it_is_knocked() -> void:
 	var spec := _spec()
 	var ok := true
@@ -305,16 +321,19 @@ func test_a_hedge_holds_a_fighter_however_hard_it_is_knocked() -> void:
 	var cases := 0
 	for victim: String in ["mouse", "tiger", "elephant"]:
 		for charge: float in [0.5, 1.0]:
-			for lift: float in [1.0, 3.0]:
+			for lift: float in [1.0, 3.0, -1.0]:
 				var s := _round(HOLE, ["elephant", victim])
 				var f: Fighter = s.fighters[2]
 				var spot: Array = _hedge_spot(-1.5)
 				_put(f, spot[0])
 				for i in 10:
 					s.step({})
-				f.apply_hit(spot[1], charge, 3.0 * Rules.GOLF_FU_KNOCK_MULT, 1.0, lift)
-				if f.smash_out:
-					continue
+				if lift < 0.0:
+					f.balance = 0.0  # a Smash
+				f.apply_hit(spot[1], charge, 3.0 * Rules.GOLF_FU_KNOCK_MULT, 1.0, absf(lift))
+				if lift < 0.0 and not f.smash_out:
+					ok = false
+					worst = "%s: no Smash at zero Balance" % victim
 				cases += 1
 				for i in ceili(3.0 / Rules.DT):
 					s.step({})
@@ -322,7 +341,32 @@ func test_a_hedge_holds_a_fighter_however_hard_it_is_knocked() -> void:
 					if room < f.stat("radius") - 0.01 or s.ringout_times.has(2):
 						ok = false
 						worst = "%s charge %.1f lift %.0f: %.2f m inside the edge" % [victim, charge, lift, room]
-	t.check(ok and cases >= 8, "knocked straight at it, with lift, it never goes over (%d knocks; %s)" % [cases, worst])
+				if lift < 0.0 and (f.smash_out or not f.is_in()):
+					ok = false
+					worst = "%s charge %.1f: Smashed into it, still flung off" % [victim, charge]
+	t.check(ok and cases >= 18, "knocked or Smashed straight at it, with lift, it never goes over (%d knocks; %s)" % [cases, worst])
+	t.done()
+
+
+## Away from any wall a Smash on Golf-Fu still flings the fighter off.
+func test_a_smash_away_from_walls_still_rings_out() -> void:
+	var spec := _spec()
+	var s := _round(HOLE, ["elephant", "tiger"])
+	var f: Fighter = s.fighters[2]
+	# The far side of the Leg from the Hedge, knocked toward the Hedge's Leg middle.
+	var spot: Array = _hedge_spot(0.0)
+	var s_mid := float(spot[2])
+	var other := GolfFu.path_point(spec, s_mid, -float(_hedge()[2]) * (GolfFu.width_at(spec, s_mid) - 1.0))
+	_put(f, other)
+	for i in 10:
+		s.step({})
+	f.balance = 0.0
+	f.apply_hit(-(spot[1] as Vector2), 1.0, 3.0 * Rules.GOLF_FU_KNOCK_MULT)
+	var gone := false
+	for i in ceili(6.0 / Rules.DT):
+		s.step({})
+		gone = gone or s.ringout_times.has(2)
+	t.check(f.smash_out or gone, "Smashed out over the open side: rung out (%s)" % ("rung out" if gone else "still in"))
 	t.done()
 
 
@@ -519,4 +563,29 @@ func test_prediction_replay_on_new_bamboo_bend_and_the_bridge() -> void:
 			client.step(inputs[i], Rules.DT, Rules.GONG_ARENA_RADIUS, client_hz)
 		t.check(client.pos.is_equal_approx(server.pos) and client.state == server.state,
 			"%s %s: replayed state equals the server's" % [hole, case])
+	t.done()
+
+
+## A lone bot whose ball rests in the middle of the Bridge or the Plank
+## walks onto it, plays along it and holes out (it used to stand at the
+## Leg's edge beside it for good).
+func test_a_bot_plays_a_ball_resting_on_a_bridge() -> void:
+	for kind: String in ["bridge", "plank"]:
+		for animal: String in ["tiger", "monkey"]:
+			var s := _round(HOLE, [animal])
+			var course := s.hazard as GolfFu
+			course.stroke(1)
+			var piece := _piece(kind)
+			var mid := (piece["a"] as Vector2).lerp(piece["b"], 0.5)
+			course.ball_for(1).pos = Vector3(mid.x, 0, mid.y)
+			var near: Vector2 = piece["a"]
+			_put(s.fighters[1], near + Vector2(0, 0.5))
+			var brain := BotBrain.new(1)
+			var took := 0.0
+			for i in ceili(60.0 / Rules.DT):
+				s.step({1: brain.think_in_sim(s, 1)})
+				took = i * Rules.DT
+				if course.holed:
+					break
+			t.check(course.holed, "%s, ball mid-%s: holed out in %.0f s (%d strokes)" % [animal, kind, took, course.strokes[1]])
 	t.done()

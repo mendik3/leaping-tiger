@@ -11,8 +11,16 @@ const LINE_STEP := 0.5
 const SIGHT_STEP := 2.0
 
 
-## Whether this spot is within `room` m of an edge with no rail.
+## Whether this spot is within `room` m of an edge with no rail (the band's,
+## or a railless floor piece's side, a Plank's).
 static func near_open_edge(spec: Dictionary, at: Vector2, room: float) -> bool:
+	if not (spec.get("floors", []) as Array).is_empty():
+		if GolfFuFloor.piece_room(spec, at) >= room:
+			return false  # all round it is the piece's floor (a mouth over an open edge too)
+		var k := GolfFuFloor.piece_under(null, spec, at)
+		if k >= 0:
+			var piece: Dictionary = spec["floors"][k]
+			return not bool(piece["rails"]) and GolfFuFloor.room_on(piece, at) < room
 	if not spec.has("open"):
 		return false
 	var pc := GolfFuPath.path_coords(spec, at)
@@ -60,7 +68,7 @@ static func clear_line(spec: Dictionary, from: Vector2, to: Vector2, room: float
 ## Whether a ball rolled straight from `from` to `to` would pass within
 ## `margin` m of a lost-ball zone or an edge with no rail.
 static func risky_line(spec: Dictionary, from: Vector2, to: Vector2, margin: float) -> bool:
-	if not GolfFuPath.winds(spec) or (not GolfFuFurniture.has_lost_zones(spec) and not spec.has("open")):
+	if not GolfFuPath.winds(spec) or (not GolfFuFurniture.has_lost_zones(spec) and not bool(spec.get("void_edges", false))):
 		return false
 	var steps := maxi(1, ceili(from.distance_to(to) / LINE_STEP))
 	for k in range(1, steps + 1):
@@ -74,7 +82,7 @@ static func risky_line(spec: Dictionary, from: Vector2, to: Vector2, margin: flo
 ## across, as along a rail) for `length` m, on (way > 0) or back, would pass
 ## within `margin` m of a lost-ball zone or an edge with no rail.
 static func risky_run(spec: Dictionary, from: Vector2, way: float, length: float, margin: float) -> bool:
-	if not GolfFuPath.winds(spec) or (not GolfFuFurniture.has_lost_zones(spec) and not spec.has("open")):
+	if not GolfFuPath.winds(spec) or (not GolfFuFurniture.has_lost_zones(spec) and not bool(spec.get("void_edges", false))):
 		return false
 	var pc := GolfFuPath.path_coords(spec, from)
 	var k := LINE_STEP
@@ -88,11 +96,11 @@ static func risky_run(spec: Dictionary, from: Vector2, way: float, length: float
 
 ## The furthest centreline point toward the cup, at most `ahead` m along,
 ## that a ball here can roll to straight with `room` to spare either side
-## (the cup itself once it is in sight).
-static func sight_ahead(spec: Dictionary, from: Vector2, room: float, ahead: float) -> Vector2:
-	var cup: Vector2 = spec["cup"]
-	var s_cup := float(GolfFuPath.path_nearest(spec, cup)[1])
-	var s0 := float(GolfFuPath.path_nearest(spec, from)[1])
+## (the cup itself once it is in sight). cup: where the cup is now; s0, s_cup:
+## how far along the hole `from` and the cup are (GolfFu.progress: right on a
+## Bridge too).
+static func sight_ahead(spec: Dictionary, from: Vector2, room: float, ahead: float, cup: Vector2, s0: float,
+		s_cup: float) -> Vector2:
 	if s_cup - s0 <= ahead and clear_line(spec, from, cup, room):
 		return cup
 	var best: Vector2 = GolfFuPath.path_at(spec, minf(s0 + 1.0, s_cup))[0]

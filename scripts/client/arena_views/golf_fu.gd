@@ -70,6 +70,7 @@ var _outline: Array[Vector2] = []
 ## Per _outline point: whether a rail runs there (not an "open" stretch).
 var _outline_railed: Array[bool] = []
 var _palette: Array = []
+var _gimmick_views: Array[GolfFuGimmickView] = []
 var ball_targets: Dictionary = {}
 ## Per Riser: {"pillar": Node3D, "seam": StandardMaterial3D, "riser": Vector4, "up": bool}.
 var _risers: Array[Dictionary] = []
@@ -102,7 +103,6 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		_ribbon()
 		_walls_and_rails()
 		GolfFuFloorView.build_walls(self, _spec, _h)
-		GolfFuFloorView.build_pieces(self, _spec, trim, _lowest() + RAVINE_Y)
 	elif _hilly:
 		_terrain_mesh()
 		_terrain_rails(_palette[3])
@@ -132,6 +132,8 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_tee(spec["tee"], line, trim)
 	_green(spec["cup"], line, trim, dark)
 	_ravine()
+	# Each gimmick family's own look (arena_views/golf_fu/<key>.gd).
+	_gimmick_views = GolfFuGimmickView.make_all(self, _spec, Rules.golf_fu_hole(_course), trim, _lowest() + RAVINE_Y)
 
 
 ## The ground's drawn height at a spot (0 on a flat course).
@@ -1054,6 +1056,8 @@ func update_view(hazard: Hazard, fight_time: float, _arena_radius: float, delta:
 	var course := hazard as GolfFu
 	if course == null:
 		return
+	for v in _gimmick_views:
+		v.update(course.family(v.key), course, fight_time, delta)
 	var present := {}
 	for id: int in course.balls:
 		var shot := course.ball_for(id)
@@ -1107,6 +1111,8 @@ func _update_obstacles(fight_time: float) -> void:
 
 
 func on_event(ev: Dictionary) -> void:
+	for v in _gimmick_views:
+		v.on_event(ev)
 	match String(ev["t"]):
 		"golf_fu_cup":
 			_play("round_start" if bool(ev["holed"]) else "impact_thud", -2.0)

@@ -8,6 +8,9 @@ extends Button
 ## With `tab` set it is a settings tab: the chosen one keeps a gold stroke
 ## under it.
 
+## The smallest gold diamond drawn (px from its middle to a point).
+const MIN_DIAMOND := 0.5
+
 var size_px: int = 30
 var tab := false
 var note: String = ""  ## a small line under the label (the stub screens' "coming soon")
@@ -68,13 +71,8 @@ func _draw() -> void:
 		_band(Rect2(mid.x - w * 0.5, mid.y - h * 0.5, w, h), Color(UiStyle.LACQUER, 1.0), _paint)
 		# Gold diamonds either side, landing as the stroke finishes.
 		var a := clampf((_paint - 0.6) / 0.4, 0.0, 1.0)
-		# Before the stroke finishes the diamonds have no size, and a zero-area
-		# polygon fails to triangulate.
-		for side: float in [-1.0, 1.0] if a > 0.0 else []:
-			var at := Vector2(mid.x + side * (w * 0.5 + 6.0), mid.y)
-			var r := 5.0 * a
-			draw_colored_polygon(PackedVector2Array([at + Vector2(-r, 0), at + Vector2(0, -r), at + Vector2(r, 0),
-				at + Vector2(0, r)]), Color(UiStyle.GOLD, a))
+		for diamond in diamonds(mid, w, _paint):
+			draw_colored_polygon(diamond, Color(UiStyle.GOLD, a))
 	var ink := UiStyle.INK
 	if disabled:
 		ink = Color(UiStyle.INK, 0.35)
@@ -91,6 +89,22 @@ func _draw() -> void:
 ## A band of ink behind the label: the brush stroke painted left to right,
 ## then again right to left over it, so both ends are heavy and the middle
 ## is solid (the stroke alone tapers to a dry tail).
+## The gold diamonds either side of a focus stroke w px wide round mid, with
+## the stroke `paint` of the way painted. Before the stroke finishes they
+## have no size, and a zero-area or sub-pixel polygon can fail to
+## triangulate (a 0.005 px one does: "Invalid polygon data"): none smaller
+## than MIN_DIAMOND px.
+static func diamonds(mid: Vector2, w: float, paint: float) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var r := 5.0 * clampf((paint - 0.6) / 0.4, 0.0, 1.0)
+	if r < MIN_DIAMOND:
+		return out
+	for side: float in [-1.0, 1.0]:
+		var at := Vector2(mid.x + side * (w * 0.5 + 6.0), mid.y)
+		out.append(PackedVector2Array([at + Vector2(-r, 0), at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r)]))
+	return out
+
+
 func _band(rect: Rect2, tint: Color, paint: float) -> void:
 	var p := ease(clampf(paint, 0.0, 1.0), 0.5)
 	UiStyle.draw_brush(self, rect, tint, clampf(p * 1.6, 0.0, 1.0))

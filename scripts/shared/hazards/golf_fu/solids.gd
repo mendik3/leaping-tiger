@@ -5,24 +5,40 @@ extends RefCounted
 ## (blocks_swing) and balls (GolfFuBall) all collide with. GolfFu.solids(t)
 ## gathers it from the furniture, the wall segments and every gimmick family.
 ##
-## A solid is [a, radius, top, velocity, b]: a capsule round the segment a-b
-## (a disc where b == a), `radius` m thick, standing `top` m above the ground
-## (INF: as tall as anything gets; 0: sunk flush), moving at `velocity` (x, z
-## m/s, for bounces). Build them with disc() and segment().
+## A solid is [a, radius, top, velocity, b, owner, tag, bounce]: a capsule
+## round the segment a-b (a disc where b == a), `radius` m thick, standing
+## `top` m above the ground (INF: as tall as anything gets; 0: sunk flush),
+## moving at `velocity` (x, z m/s, for bounces). `owner` is the gimmick
+## family's key that added it ("" for the engine's own), `tag` whatever that
+## family wants to know which of its solids it is (an index), and `bounce`
+## how much of a ball's speed into it comes back (below 0: the usual
+## Rules.GONG_WALL_BOUNCE). A ball bouncing off a family's solid calls that
+## family's ball_bumped(). Build them with disc() and segment().
 
 const A := 0
 const RADIUS := 1
 const TOP := 2
 const VELOCITY := 3
 const B := 4
+const OWNER := 5
+const TAG := 6
+const BOUNCE := 7
 
 
-static func disc(at: Vector2, radius: float, top: float, velocity := Vector2.ZERO) -> Array:
-	return [at, radius, top, velocity, at]
+static func disc(at: Vector2, radius: float, top: float, velocity := Vector2.ZERO, owner := "", tag := -1,
+		bounce := -1.0) -> Array:
+	return [at, radius, top, velocity, at, owner, tag, bounce]
 
 
-static func segment(a: Vector2, b: Vector2, radius: float, top: float, velocity := Vector2.ZERO) -> Array:
-	return [a, radius, top, velocity, b]
+static func segment(a: Vector2, b: Vector2, radius: float, top: float, velocity := Vector2.ZERO, owner := "",
+		tag := -1, bounce := -1.0) -> Array:
+	return [a, radius, top, velocity, b, owner, tag, bounce]
+
+
+## How much of a ball's speed into this solid comes back.
+static func bounce_of(solid: Array) -> float:
+	var b := float(solid[BOUNCE])
+	return b if b >= 0.0 else Rules.GONG_WALL_BOUNCE
 
 
 ## The point on a solid's core (its segment, or its centre) nearest this spot.

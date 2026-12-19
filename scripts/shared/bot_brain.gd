@@ -42,6 +42,7 @@ const GOLF_FU_SIGHT := 30.0
 const GOLF_FU_LINE_ROOM := 0.35
 const GOLF_FU_RAIL_ROOM := 0.35
 const GOLF_FU_WALK_LEAD := 3.0
+const GOLF_FU_PIECE_REACH := 2.0  ## m off a floor piece's side still walked to along it
 ## Within GOLF_FU_GREEN m of the cup, aiming straight at it, a bot strikes
 ## just hard enough for the ball to reach it at GOLF_FU_ARRIVE of the speed
 ## that still drops (Rules.GOLF_FU_CUP_SPEED), never below GOLF_FU_MIN_SWING
@@ -1815,7 +1816,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		return
 	var ball := Vector2(own_ball.pos.x, own_ball.pos.z)
 	var at := Vector2(me.pos.x, me.pos.z)
-	var cup: Vector2 = course.layout()["cup"]
+	var cup := course.cup()
 	var winding := GolfFu.winds(course.layout())
 	var goal := cup
 	if winding:
@@ -1905,20 +1906,62 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 
 
 ## Which way to walk toward `to` on a winding hole: kept inside the rails,
-## and along the path while the straight way would cross the void.
+## and along the path while the straight way would cross the void. A spot on
+## a floor piece (a ball resting on a Bridge) is reached along the piece,
+## from its end on this side.
 func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vector2:
 	var spec := course.layout()
-	var nearest := GolfFu.path_nearest(spec, to)
-	var near: Vector2 = nearest[0]
-	var keep := GolfFu.width_at(spec, float(nearest[1])) - (me.stat("radius") + GOLF_FU_RAIL_ROOM)
-	if to.distance_to(near) > keep:
-		to = near + near.direction_to(to) * keep
+	var room := me.stat("radius") + GOLF_FU_RAIL_ROOM
+	var k := GolfFuFloor.piece_under(course, spec, to)
+	if k < 0 and GolfFuFloor.piece_under(course, spec, at) < 0 and GolfFuPath.edge_room(spec, to) < 0.0:
+		k = _golf_fu_piece_near(spec, to)  # just off a piece's side: onto it, not the Leg beyond
+	if k >= 0:
+		var piece: Dictionary = spec["floors"][k]
+		var axis := Geometry2D.get_closest_point_to_segment(to, piece["a"], piece["b"])
+		var keep := maxf(0.0, float(piece["half"]) - room)
+		if to.distance_to(axis) > keep:
+			to = axis + axis.direction_to(to) * keep
+		if course.clear_line(at, to, me.stat("radius") + 0.2):
+			return at.direction_to(to)
+		# On it already (or on its middle line at its mouth): straight along it.
+		if GolfFuFloor.piece_under(course, spec, at) == k or GolfFuFloor.room_on(piece, at) >= keep:
+			return at.direction_to(to)
+		# Off it: to its end on this side first (on the band, by the path).
+		var mine := course.progress(at)
+		to = piece["a"] if absf(mine - float(piece["s_a"])) <= absf(mine - float(piece["s_b"])) else piece["b"]
+	else:
+		var nearest := GolfFu.path_nearest(spec, to)
+		var near: Vector2 = nearest[0]
+		var keep := GolfFu.width_at(spec, float(nearest[1])) - room
+		if to.distance_to(near) > keep:
+			to = near + near.direction_to(to) * keep
 	if course.clear_line(at, to, me.stat("radius") + 0.2):
 		return at.direction_to(to)
-	var mine := float(GolfFu.path_nearest(spec, at)[1])
-	var theirs := float(GolfFu.path_nearest(spec, to)[1])
+	var here := GolfFuFloor.piece_under(course, spec, at)
+	if here >= 0:
+		# On a piece, going somewhere else: along it to the end nearer there.
+		var piece: Dictionary = spec["floors"][here]
+		var theirs_s := course.progress(to)
+		var end: Vector2 = piece["a"] if absf(theirs_s - float(piece["s_a"])) <= absf(theirs_s - float(piece["s_b"])) else piece["b"]
+		return at.direction_to(end)
+	var mine := course.progress(at)
+	var theirs := course.progress(to)
 	var step := clampf(theirs - mine, -GOLF_FU_WALK_LEAD, GOLF_FU_WALK_LEAD)
 	return at.direction_to(GolfFu.path_at(spec, mine + step)[0] as Vector2)
+
+
+## The floor piece whose side this spot (off the floor) is nearest, within
+## a ball's reach of it, or -1.
+func _golf_fu_piece_near(spec: Dictionary, at: Vector2) -> int:
+	var pieces: Array = spec.get("floors", [])
+	var best := -1
+	var best_room := -GOLF_FU_PIECE_REACH
+	for i in pieces.size():
+		var r := GolfFuFloor.room_on(pieces[i], at)
+		if r > best_room:
+			best = i
+			best_room = r
+	return best
 
 
 ## Gongball: the teammate nearest the ball goes for it, approaching from the

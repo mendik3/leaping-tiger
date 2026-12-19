@@ -12,13 +12,17 @@ extends RefCounted
 ##   {"family": its gimmick family's key, "kind": String, "a", "b": Vector2,
 ##    "half": float, "s_a", "s_b": path progress at each end, "rails": bool
 ##    (a low rail keeps balls on), "footing": bool (false: a fighter rung out
-##    from it comes back at the end it stepped on from, and a ball Dunked off
-##    it at the end its stroke started from), and where its line leaves the
-##    band and reaches it again: "t0", "t1" (0 at a, 1 at b), with the band's
-##    progress "s0", "s1" and height "h0", "h1" there}.
+##    from it comes back at the end of it nearer where it stepped off or where
+##    its ball was struck), and where its middle line leaves the band and
+##    reaches it again: "t0", "t1" (0 at a, 1 at b), with the band's progress
+##    "s0", "s1" and height "h0", "h1" there; "lines": the same for
+##    Rules.GOLF_FU_PIECE_LINES lines along it, evenly across its width
+##    ([offset across, t0, t1, s0, s1, h0, h1])}.
 ## Where a piece overlaps the band the band wins (its height, its progress):
-## over the void between t0 and t1 they run straight from the band's at one
-## side to the band's at the other, so nothing steps at the mouth.
+## over the void they run straight from the band's where each line along
+## the piece leaves it to the band's where it reaches it again (between the
+## lines worked out, in proportion), so nothing steps at the mouth, even
+## where the band slopes or the piece leaves it at a slant.
 ## Pieces may change with their family's state (a tile gone, a deck tilted):
 ## pass the hole's GolfFu as `course` and its family's piece_open() and
 ## piece_lift() hooks are asked; pass null for the fixed shape (the view's
@@ -31,16 +35,27 @@ static func strip(spec: Dictionary, family: String, kind: String, s_a: float, s_
 		rails: bool, footing: bool) -> Dictionary:
 	var a := GolfFuPath.path_point(spec, s_a, 0.0)
 	var b := GolfFuPath.path_point(spec, s_b, 0.0)
+	var dir := a.direction_to(b)
+	var across := dir.orthogonal()
+	var lines: Array = []
+	var count := maxi(2, Rules.GOLF_FU_PIECE_LINES)
+	for i in count:
+		var c := lerpf(-half, half, float(i) / float(count - 1))
+		lines.append(_line(spec, a + across * c, b + across * c, c))
+	var middle := _line(spec, a, b, 0.0)
+	return {"family": family, "kind": kind, "a": a, "b": b, "half": half, "s_a": s_a, "s_b": s_b,
+		"t0": middle[1], "t1": middle[2], "s0": middle[3], "s1": middle[4], "h0": middle[5], "h1": middle[6],
+		"lines": lines, "rails": rails, "footing": footing, "length": a.distance_to(b), "dir": dir}
+
+
+## Where the line from a to b (offset c across its piece) leaves the band and
+## reaches it again: [c, t0, t1, s0, s1, h0, h1].
+static func _line(spec: Dictionary, a: Vector2, b: Vector2, c: float) -> Array:
 	var t0 := _band_edge(spec, a, b, true)
 	var t1 := _band_edge(spec, a, b, false)
-	var p0 := a.lerp(b, t0)
-	var p1 := a.lerp(b, t1)
-	var s0 := float(GolfFuPath.path_nearest(spec, p0)[1])
-	var s1 := float(GolfFuPath.path_nearest(spec, p1)[1])
-	return {"family": family, "kind": kind, "a": a, "b": b, "half": half, "s_a": s_a, "s_b": s_b,
-		"t0": t0, "t1": t1, "s0": s0, "s1": s1,
-		"h0": GolfFuPath.path_height(spec, s0).x, "h1": GolfFuPath.path_height(spec, s1).x,
-		"rails": rails, "footing": footing, "length": a.distance_to(b), "dir": a.direction_to(b)}
+	var s0 := float(GolfFuPath.path_nearest(spec, a.lerp(b, t0))[1])
+	var s1 := float(GolfFuPath.path_nearest(spec, a.lerp(b, t1))[1])
+	return [c, t0, t1, s0, s1, GolfFuPath.path_height(spec, s0).x, GolfFuPath.path_height(spec, s1).x]
 
 
 ## Where the line from a to b leaves the band (from_a) or reaches it again
@@ -50,7 +65,12 @@ static func _band_edge(spec: Dictionary, a: Vector2, b: Vector2, from_a: bool) -
 	var outside := 0.5
 	if GolfFuPath.edge_room(spec, a.lerp(b, outside)) >= 0.0:
 		return 0.5  # no void under it at all
-	for i in 30:
+	# One stretch of void, the piece's middle over it, both ends on the band:
+	# a piece crossing a third Leg, or shorter than its ends' widths, would
+	# resolve wrongly.
+	assert(GolfFuPath.edge_room(spec, a) >= 0.0 and GolfFuPath.edge_room(spec, b) >= 0.0,
+		"GolfFuFloor: a floor piece's ends must be on the band")
+	for i in Rules.GOLF_FU_PIECE_EDGE_STEPS:
 		var mid := (inside + outside) * 0.5
 		if GolfFuPath.edge_room(spec, a.lerp(b, mid)) >= 0.0:
 			inside = mid
@@ -62,11 +82,29 @@ static func _band_edge(spec: Dictionary, a: Vector2, b: Vector2, from_a: bool) -
 ## How far across a piece's void span this spot is: 0 where its line leaves
 ## the band, 1 where it reaches it again (clamped).
 static func span(piece: Dictionary, at: Vector2) -> float:
-	var t0 := float(piece["t0"])
-	var t1 := float(piece["t1"])
+	var line := line_at(piece, at)
+	var t0 := float(line[1])
+	var t1 := float(line[2])
 	if t1 - t0 < 0.0001:
 		return 0.0
 	return clampf((along(piece, at) - t0) / (t1 - t0), 0.0, 1.0)
+
+
+## Where the line along a piece through this spot leaves the band and
+## reaches it again: [offset across, t0, t1, s0, s1, h0, h1], in proportion
+## between the two nearest of its "lines".
+static func line_at(piece: Dictionary, at: Vector2) -> Array:
+	var lines: Array = piece["lines"]
+	var c := (at - (piece["a"] as Vector2)).dot((piece["dir"] as Vector2).orthogonal())
+	var u := clampf((c / float(piece["half"]) + 1.0) * 0.5, 0.0, 1.0) * float(lines.size() - 1)
+	var i := mini(int(u), lines.size() - 2)
+	var lo: Array = lines[i]
+	var hi: Array = lines[i + 1]
+	var f := u - float(i)
+	var out: Array = [c]
+	for j in range(1, 7):
+		out.append(lerpf(float(lo[j]), float(hi[j]), f))
+	return out
 
 
 ## How far along a piece this spot is (0 at a, 1 at b; beyond either end
@@ -150,7 +188,8 @@ static func progress(course: GolfFu, spec: Dictionary, at: Vector2) -> float:
 	if k < 0:
 		return float(GolfFuPath.path_nearest(spec, at)[1])
 	var piece: Dictionary = spec.get("floors", [])[k]
-	return lerpf(float(piece["s0"]), float(piece["s1"]), span(piece, at))
+	var line := line_at(piece, at)
+	return lerpf(float(line[3]), float(line[4]), span(piece, at))
 
 
 ## Where a fighter standing here has its footing, and a ball struck from here
@@ -213,7 +252,8 @@ static func _ground(course: GolfFu, spec: Dictionary, at: Vector2) -> float:
 ## where it reaches it, plus its family's lift.
 static func piece_height(course: GolfFu, piece: Dictionary, at: Vector2) -> float:
 	var t := span(piece, at)
-	var h := lerpf(float(piece["h0"]), float(piece["h1"]), t)
+	var line := line_at(piece, at)
+	var h := lerpf(float(line[5]), float(line[6]), t)
 	if course != null:
 		var family := course.family(String(piece["family"]))
 		if family != null:
@@ -232,7 +272,7 @@ static func slope(course: GolfFu, spec: Dictionary, at: Vector2) -> Vector2:
 		else:
 			var piece: Dictionary = spec.get("floors", [])[k]
 			var d: Vector2 = piece["dir"]
-			var step := 0.25
+			var step := Rules.GOLF_FU_PIECE_SLOPE_STEP
 			g += d * (piece_height(course, piece, at + d * step) - piece_height(course, piece, at - d * step)) / (2.0 * step)
 	for ramp: Vector3 in spec.get("slopes", []):
 		if at.x > ramp.x and at.x < ramp.y:

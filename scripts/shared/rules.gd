@@ -172,6 +172,17 @@ const GOLF_FU_HEDGE_GAP := 8.5
 const GOLF_FU_HEDGE_APART := 40.0
 const GOLF_FU_HEDGE_END_CLEAR := 4.0  ## m of path kept clear of a Hedge either side of a Bridge's end
 const GOLF_FU_HEDGE_MIN := 2.0  ## m: a shorter stretch needs no Hedge
+const GOLF_FU_HEDGE_SAMPLE := 1.0  ## m of edge between the spots hedges_needed checks
+## A Smashed fighter landing within this many m (past its radius) of a wall
+## stays in (Hazard.keeps_smashed): the wall stopped the Smash.
+const GOLF_FU_SMASH_WALL_ROOM := 0.6
+## A floor piece's slope is measured over this many m (GolfFuFloor.slope).
+const GOLF_FU_PIECE_SLOPE_STEP := 0.25
+## Halvings to find where a floor piece's axis leaves the band (GolfFuFloor).
+const GOLF_FU_PIECE_EDGE_STEPS := 30
+## Lines along a floor piece, evenly across it, whose band edges are worked
+## out (GolfFuFloor.strip): between them heights and progress go in proportion.
+const GOLF_FU_PIECE_LINES := 5
 ## Optional keys for every winding hole (GolfFu.course resolves them once):
 ## - widths: the half-width at each waypoint (at a bend, its middle), eased
 ##   in and out between them like heights; "width" alone keeps it even. Add a
@@ -310,7 +321,7 @@ const GOLF_FU_TEST_COURSES := {
 	# gauntlet with three Sliders in a travelling wave (stand-ins for the
 	# dummies) and a Riser by the cup for dummy B. It replaces bamboo_bend
 	# once the gimmicks are built.
-	"new_bamboo_bend": {"title": "Bamboo Bend",
+	"new_bamboo_bend": {"title": "Bamboo Bend (new, test)",
 		"path": [Vector2(-72, -12), Vector2(-64, -12), Vector2(-44, -12), Vector2(-26, -12), Vector2(-4, 8),
 			Vector2(16, 8), Vector2(30, 8), Vector2(48, -10), Vector2(66, -10)],
 		"width": 6.5, "bend": 16.0,
@@ -330,12 +341,21 @@ const GOLF_FU_TEST_COURSES := {
 
 ## A Golf-Fu hole's raw entry (GOLF_FU_COURSES or GOLF_FU_TEST_COURSES);
 ## GolfFu.course(id) is the resolved form the game plays on.
+## A gimmick family's own test holes ("test_<key>...", GolfFuGimmick.
+## test_holes) count as test holes too.
 static func golf_fu_hole(id: String) -> Dictionary:
-	return GOLF_FU_COURSES.get(id, GOLF_FU_TEST_COURSES.get(id, {}))
+	if GOLF_FU_COURSES.has(id):
+		return GOLF_FU_COURSES[id]
+	return GOLF_FU_TEST_COURSES.get(id, GolfFuGimmicks.test_hole(id))
 
 
 static func is_golf_fu_hole(id: String) -> bool:
-	return GOLF_FU_COURSES.has(id) or GOLF_FU_TEST_COURSES.has(id)
+	return GOLF_FU_COURSES.has(id) or is_golf_fu_test_hole(id)
+
+
+## A test hole: in GOLF_FU_TEST_COURSES or a gimmick family's own.
+static func is_golf_fu_test_hole(id: String) -> bool:
+	return GOLF_FU_TEST_COURSES.has(id) or not GolfFuGimmicks.test_hole(id).is_empty()
 
 
 ## The Room's Golf-Fu hole choice: a hole's id (that hole alone) or
@@ -347,7 +367,7 @@ static func clean_hole(id: String) -> String:
 ## A hole choice sent to a Room: a course hole, a test hole only with
 ## test_holes on, else the full course.
 static func room_hole(id: String) -> String:
-	return id if GOLF_FU_COURSES.has(id) or (test_holes and GOLF_FU_TEST_COURSES.has(id)) else GOLF_FU_FULL_COURSE
+	return id if GOLF_FU_COURSES.has(id) or (test_holes and is_golf_fu_test_hole(id)) else GOLF_FU_FULL_COURSE
 
 
 ## Gongball (glossary): a timed team Match on a pitch. Walls behind the gongs

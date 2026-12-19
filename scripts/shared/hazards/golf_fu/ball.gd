@@ -25,6 +25,8 @@ static func roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall, cup: Ve
 			return maxf(0.0, offset.dot(dir) - reach) / maxf(velocity.length(), 0.001)
 		course._skipping_cup[id] = true
 		sim.events.append({"t": "golf_fu_lip", "x": cup.x, "z": cup.y})
+	var bumped: Array = []
+	var bump_speed := 0.0
 	for solid: Array in now:
 		var radius := float(solid[GolfFuSolids.RADIUS])
 		# Lower than the ball's middle, or under it already: it rides on top instead.
@@ -38,9 +40,11 @@ static func roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall, cup: Ve
 		var closing := velocity - moving
 		if delta.length_squared() < limit * limit and closing.dot(delta) < 0.0:
 			var normal := delta.normalized() if not delta.is_zero_approx() else -closing.normalized()
-			velocity = moving + closing.bounce(normal) * Rules.GONG_WALL_BOUNCE
+			velocity = moving + closing.bounce(normal) * GolfFuSolids.bounce_of(solid)
 			next = at + normal * limit
 			sim.events.append({"t": "golf_fu_bump", "x": next.x, "z": next.y})
+			bumped = solid
+			bump_speed = -closing.dot(normal)
 			break
 	# Height in the world frame: the floor plus the ball's height above it.
 	# vel.y is the ball's own vertical speed in flight (0 while it rolls).
@@ -84,24 +88,25 @@ static func roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall, cup: Ve
 				velocity += out * maxf(0.0, Rules.GOLF_FU_RISER_SHOVE - velocity.dot(out))
 				if is_zero_approx(GolfFuFurniture.riser_height(riser, clock - 2.0 * Rules.DT)):
 					sim.events.append({"t": "golf_fu_lift", "x": riser.x, "z": riser.y})
-		var drag := Rules.GONG_BALL_FRICTION + course.ball_drag(next)
+		var drag := Rules.GONG_BALL_FRICTION * course.ball_drag_mult(next) + course.ball_drag(next)
 		if lift < 0 and GolfFuFurniture.in_sand(spec, next):
 			drag += Rules.GOLF_FU_SAND_DRAG
-		velocity = velocity.move_toward(Vector2.ZERO, drag * Rules.DT)
+		velocity = velocity.move_toward(Vector2.ZERO, maxf(0.0, drag) * Rules.DT)
 	else:
 		shot.vel.y = vy  # flying: off a crest, a kicker or a Riser
 	shot.pos = Vector3(next.x, y - h_next, next.y)
 	shot.vel.x = velocity.x
 	shot.vel.z = velocity.y
-	confine(course, shot, was_on)
+	if not bumped.is_empty():
+		course.bumped(sim, id, shot, bumped, bump_speed)
+	confine(course, shot, was_on, sim, id)
 	return INF
 
 
 ## The low rails (and walls) keep balls on the floor; fighters still cross
 ## a rail and fall. was_on: the ball started the tick over the floor (one
-## already past the edge, off a rail-less stretch, is not pulled back in by
-## the rail beyond it).
-static func confine(course: GolfFu, shot: GongBall, was_on: bool) -> void:
+## the rail beyond it). A gimmick family may let it over a rail (rail_hit).
+static func confine(course: GolfFu, shot: GongBall, was_on: bool, sim: RoundSim, id: int) -> void:
 	var spec := course.layout()
 	if not was_on:
 		return
@@ -117,6 +122,8 @@ static func confine(course: GolfFu, shot: GongBall, was_on: bool) -> void:
 			return  # no rail here: it rolls on over the edge
 		var near: Vector2 = which[2]
 		var out := (at - near).normalized()
+		if not course.rail_holds(sim, id, shot, out):
+			return  # a family let it over (a ball in flight, a gong rail)
 		at = near + out * limit
 		shot.pos.x = at.x
 		shot.pos.z = at.y
