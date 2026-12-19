@@ -493,8 +493,9 @@ func test_footing_waits_until_the_golfer_stands() -> void:
 	for i in ceili(Rules.GOLF_FU_FOOTING_STAND / Rules.DT) + 1:
 		s.step({})
 	t.check((course.footing[2] as Vector2).distance_to(first) < 0.05, "stood a moment, that is its footing")
-	# Knocked away across the void (it left the floor) and skidding on the
-	# ground in Knockback: not footing.
+	# Knocked away across the void (it left the floor) and back down on the
+	# same Leg, skidding in Knockback: that landing closes the flight (a
+	# Ring-out only for another Leg, GOLF_FU_SKIP_GUARD), so it is footing.
 	var second := GolfFu.path_point(spec, 14.0, 0.0)
 	course._left_floor[2] = true
 	course._stood.erase(2)
@@ -502,7 +503,8 @@ func test_footing_waits_until_the_golfer_stands() -> void:
 	f._enter(Fighter.State.KNOCKBACK)
 	f.vel = Vector3(1, 0, 0)
 	s.step({})
-	t.check((course.footing[2] as Vector2).distance_to(first) < 0.05, "skidding in Knockback after leaving the floor is not footing")
+	t.check(not course._left_floor.has(2) and (course.footing[2] as Vector2).distance_to(Vector2(f.pos.x, f.pos.z)) < 0.1,
+		"coming down on the same Leg after leaving the floor closes the flight: its footing is there")
 	t.done()
 
 

@@ -6,6 +6,7 @@ extends RefCounted
 enum Phase { COUNTDOWN, FIGHT, OVER }
 
 const NO_WINNER := -1
+const NO_FRONT_RUNNER := -1
 ## Collision response for two simultaneous Flash Cuts (m/s).
 const FLASH_CUT_CLASH_SPEED := 7.0
 const FLASH_CUT_CLASH_LIFT := 2.5
@@ -88,13 +89,24 @@ var _carried: Dictionary = {}
 var _hooked: Dictionary = {}
 var _cast_reach: Dictionary = {}  ## Bear id -> how far its line had flown out by last tick
 var _lashed: Dictionary = {}  ## frog id -> id of the fighter its tongue caught, until the paddle smacks it
+## Golf-Fu: the fighter ids in the order they line up on the tee (see
+## tee_line()); the front row rotates each hole (MatchSim). Empty: fighter order.
+var tee_order: Array[int] = []
+## Golf-Fu's Front-runner (glossary): its fighter id, or NO_FRONT_RUNNER for none,
+## and the fight tick it last changed (on or off): each change holds for
+## Rules.GOLF_FU_CATCHUP_HOLD s. Mirrored in each Fighter.front_runner.
+var front_runner: int = NO_FRONT_RUNNER
+var front_runner_tick: int = -1000000
 
 
 ## entries: [{"id": int, "animal": String}, ...]
 ## boss_id: a Boss Rush Round against this Boss (Rules.BOSSES), on its own
 ## arena (arena_id is then ignored); every fighter is on one team, and
 ## stock_count is the team Stock pool.
-func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count := 1, boss_id := "") -> void:
+## tee: Golf-Fu's tee order (fighter ids, see tee_order); empty: entry order.
+func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count := 1, boss_id := "",
+		tee: Array[int] = []) -> void:
+	tee_order = tee.duplicate()
 	if boss_id != "":
 		arena_id = String(Rules.boss(boss_id).get("arena", arena_id))
 	hazard = Hazard.make(arena_id)
@@ -128,6 +140,19 @@ func setup(entries: Array, arena_id: String = Rules.DEFAULT_ARENA, stock_count :
 		(hazard as GolfFu).begin(self)
 	elif hazard is GongGolf:
 		(hazard as GongGolf).begin(self)
+
+
+## Golf-Fu: every fighter id in the order they line up on the tee: tee_order's
+## first, then any it leaves out, in fighter order.
+func tee_line() -> Array[int]:
+	var out: Array[int] = []
+	for id: int in tee_order:
+		if fighters.has(id) and not out.has(id):
+			out.append(id)
+	for id: int in fighters:
+		if not out.has(id):
+			out.append(id)
+	return out
 
 
 func _spawn_position(i: int, count: int, id: int) -> Vector3:
@@ -222,6 +247,8 @@ func step(inputs: Dictionary) -> void:
 		return  # the clock or a Golden gong ended Gongball
 	twists.round_step(self)
 	_record_ringouts()
+	if hazard is GolfFu:
+		_front_runner_step(hazard as GolfFu)
 	_respawn_due()
 	if not practice and not hazard is GongGolf:
 		_check_end()
@@ -2007,9 +2034,70 @@ func win_gong(team: int) -> void:
 			return
 
 
+## Golf-Fu's Front-runner (glossary), once a tick after Ring-outs are
+## recorded. The golfer whose path progress (GolfFu.progress) leads the next
+## one's by Rules.GOLF_FU_CATCHUP_LEAD m becomes it, and stops being it when
+## its lead drops below Rules.GOLF_FU_CATCHUP_RELEASE m; neither change comes
+## within Rules.GOLF_FU_CATCHUP_HOLD s of the last one. A Ring-out (or leaving)
+## loses it at once. Only golfers still playing a ball count; one waiting to
+## come back counts with its return spot but can't take it.
+func _front_runner_step(course: GolfFu) -> void:
+	var now := roundi(fight_time * Rules.TICK_RATE)
+	if front_runner != NO_FRONT_RUNNER:
+		var f: Fighter = fighters.get(front_runner)
+		if f == null or gone.has(front_runner) or ringout_times.has(front_runner) or not f.is_in() \
+				or course.ball_for(front_runner) == null:
+			_set_front_runner(NO_FRONT_RUNNER, now)
+	if now - front_runner_tick >= roundi(Rules.GOLF_FU_CATCHUP_HOLD * Rules.TICK_RATE):
+		var leader := NO_FRONT_RUNNER
+		var best := -INF
+		var next := -INF
+		var racing := 0
+		for id: int in fighters:
+			if gone.has(id) or course.ball_for(id) == null:
+				continue
+			racing += 1
+			var p := course.progress(id)
+			if p > best:
+				next = best
+				best = p
+				leader = id
+			elif p > next:
+				next = p
+		if front_runner == NO_FRONT_RUNNER:
+			if racing >= 2 and best - next >= Rules.GOLF_FU_CATCHUP_LEAD and not ringout_times.has(leader) \
+					and (fighters[leader] as Fighter).is_in():
+				_set_front_runner(leader, now)
+		else:
+			# Its lead over the best of the rest (negative once overtaken).
+			var mine := course.progress(front_runner)
+			var rest := -INF
+			for id: int in fighters:
+				if id != front_runner and not gone.has(id) and course.ball_for(id) != null:
+					rest = maxf(rest, course.progress(id))
+			if racing < 2 or mine - rest < Rules.GOLF_FU_CATCHUP_RELEASE:
+				_set_front_runner(NO_FRONT_RUNNER, now)
+	for id: int in fighters:
+		(fighters[id] as Fighter).front_runner = id == front_runner
+
+
+func _set_front_runner(id: int, now: int) -> void:
+	if id == front_runner:
+		return
+	if front_runner != NO_FRONT_RUNNER:
+		events.append({"t": "front_runner", "id": front_runner, "on": false})
+	front_runner = id
+	front_runner_tick = now
+	if id != NO_FRONT_RUNNER:
+		events.append({"t": "front_runner", "id": id, "on": true})
+
+
 func finish_hole(id: int) -> void:
 	if phase == Phase.FIGHT and hazard is GolfFu:
 		winner = id
+		_set_front_runner(NO_FRONT_RUNNER, roundi(fight_time * Rules.TICK_RATE))  # its lantern goes out
+		for f_id: int in fighters:
+			(fighters[f_id] as Fighter).front_runner = false
 		_set_phase(Phase.OVER)
 
 
