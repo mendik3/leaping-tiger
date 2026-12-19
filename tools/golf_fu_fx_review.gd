@@ -14,8 +14,8 @@ extends SceneTree
 ## Names: see ORDER (batch 1 from mook_jong to dunk; batch 2 from rocket_strip
 ## on). dragon_mouth faces the camera, dragon_mouth_away away from it.
 
-const COURSE := "bamboo_bend"
-const SPOT := Vector2(-16.5, 3.0)  ## where on the fairway each effect stands
+const COURSE := "ember_links"
+const SPOT := Vector2(-1.0, -1.0)  ## where on the fairway each effect stands
 const CLOSE := Vector2i(480, 360)
 const MATCH := Vector2i(1280, 720)
 const CROP := Vector2i(400, 250)

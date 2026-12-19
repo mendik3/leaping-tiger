@@ -125,7 +125,7 @@ func test_furniture_placed_along_the_path() -> void:
 		"a bunker placed along the path bends with it")
 	var m: Vector4 = (spec["mounds"] as Array).back()
 	t.check(GolfFu.terrain_at(spec, Vector2(m.x, m.y)) > GolfFu.path_height(spec, 30.0).x + 0.35, "a mound placed along the path rises there")
-	t.check(not GolfFu.course("bamboo_bend").has("mounds") and GolfFu.course("bamboo_bend")["bumpers"] == Rules.GOLF_FU_COURSES["bamboo_bend"]["bumpers"],
+	t.check(not GolfFu.course("ember_links").has("mounds") and GolfFu.course("ember_links")["bumpers"] == Rules.GOLF_FU_COURSES["ember_links"]["bumpers"],
 		"a hole with no path furniture plays on its own lists unchanged")
 	t.done()
 

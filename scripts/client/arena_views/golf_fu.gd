@@ -19,12 +19,17 @@ const PALETTES := {
 	"serpent_switchback": [Color("33574a"), Color("5f9566"), Color("d6be88"), Color("b03a2e"), Color("ffcf5a")],
 	"pagoda_spiral": [Color("3b5d45"), Color("6b9b5c"), Color("dccb9c"), Color("6e4a30"), Color("ffc46a")],
 	"new_bamboo_bend": [Color("365e3e"), Color("568152"), Color("cdb98a"), Color("58823e"), Color("c8f27a")],
+	# Moonlit winter palace: snowy blue rough, jade felt, rice-white, red lacquer, brazier glow.
+	"jade_pavilion": [Color("3c5262"), Color("5f8f80"), Color("ebe6da"), Color("a8302a"), Color("ffc46a")],
+	# Festival afternoon at the drum temple: warm olive, sunlit felt, orange haze.
+	"thunder_drums": [Color("5b5a36"), Color("88a050"), Color("e2b878"), Color("b3352a"), Color("ff9a3c")],
 }
 ## Which kit of props (bumpers, Risers, Sliders, rail posts) each course uses.
 const STYLES := {
 	"bamboo_bend": "bamboo", "lantern_banks": "lantern", "ember_links": "ember",
 	"cloud_stair": "lantern", "dragon_spine": "ember", "waterfall_run": "bamboo",
 	"serpent_switchback": "bamboo", "pagoda_spiral": "lantern", "new_bamboo_bend": "bamboo",
+	"jade_pavilion": "lantern", "thunder_drums": "lantern",
 }
 ## The ravine under each course: water or lava, and how bright it glows.
 const RAVINES := {
@@ -37,6 +42,8 @@ const RAVINES := {
 	"serpent_switchback": [Color("1f4c55"), 0.0],
 	"pagoda_spiral": [Color("2a5866"), 0.0],
 	"new_bamboo_bend": [Color("2c5a52"), 0.0],
+	"jade_pavilion": [Color("1a2b42"), 0.0],
+	"thunder_drums": [Color("5a3a2c"), 0.0],
 }
 ## Where a winding hole's centrepiece stands (in the void its path winds round).
 const HUBS := {"pagoda_spiral": Vector2(0, -1)}
@@ -852,6 +859,13 @@ func _winding_dressing(middle: Vector2, half: Vector2, water_y: float, trim: Mat
 				_pine(at + Vector3.UP * 0.6, rng)
 				if rng.randf() < 0.5:
 					_cloud(Vector3(at.x + rng.randf_range(-2, 2), water_y + 6.0, at.z - rng.randf_range(5.0, 9.0)), rng)
+			"jade_pavilion":
+				_pine(at + Vector3.UP * 0.6, rng)
+				if rng.randf() < 0.5:
+					_floating_lantern(Vector3(at.x + 2.0, water_y, middle.y + half.y + rng.randf_range(2.5, 5.0)), glow, trim)
+			"thunder_drums":
+				_floating_lantern(at, glow, trim)
+				_floating_lantern(Vector3(at.x + 2.0, water_y, middle.y + half.y + rng.randf_range(2.5, 5.0)), glow, trim)
 			_:
 				_bamboo_clump(at, rng, trim)
 				if rng.randf() < 0.6:

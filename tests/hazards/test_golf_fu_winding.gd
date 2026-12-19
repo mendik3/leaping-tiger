@@ -17,7 +17,10 @@ func _winding() -> Array[String]:
 
 
 func test_the_new_holes_wind_and_the_old_ones_do_not() -> void:
-	t.check(str(_winding()) == str(WINDING), "the winding holes are %s" % [_winding()])
+	# The redesigned course's holes (docs/golf-fu-course.md) wind too, with
+	# their own tests; these two are the first winding holes.
+	var winding := _winding()
+	t.check(WINDING.all(func(id: String) -> bool: return winding.has(id)), "the winding holes include %s (%s)" % [WINDING, winding])
 	for id: String in WINDING:
 		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
 		var shape := GolfFu._shape(spec)
