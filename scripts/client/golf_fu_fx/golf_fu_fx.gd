@@ -36,6 +36,8 @@ var _rng := RandomNumberGenerator.new()
 var _clock := 0.0
 var _later: Array[Array] = []  ## [seconds left, Callable]
 var bits_cap := BITS_CAP
+## The box the bits stay in (parent space), for culling: set_bounds().
+var _bounds := AABB(Vector3(-80, -20, -80), Vector3(160, 60, 160))
 
 
 ## Bits of one kind (one MultiMesh, one draw call).
@@ -43,6 +45,7 @@ class Pool:
 	var mm: MultiMesh
 	var node: MultiMeshInstance3D
 	var bits: Array[Bit] = []
+	var spare: Array[Bit] = []  ## spent bits, reused
 
 
 class Bit:
@@ -84,6 +87,16 @@ func _tick(_delta: float) -> void:
 	pass
 
 
+## The piece's place and size: seeds this effect's randomness from its
+## position (so neighbouring pieces differ) and sets the bits' culling box to
+## `size` m round it.
+func place(at: Vector3, size := 12.0) -> void:
+	_rng.seed = hash(Vector2i(roundi(at.x * 10.0), roundi(at.z * 10.0)))
+	_bounds = AABB(at - Vector3(size, size * 0.5, size), Vector3(size, size * 0.5, size) * 2.0)
+	for pool: Pool in _pools.values():
+		pool.node.custom_aabb = _bounds
+
+
 ## How many of n to spawn at the current graphics preset (at least one).
 func _count(n: int) -> int:
 	return maxi(1, int(round(n * GameSettings.particle_density())))
@@ -92,9 +105,10 @@ func _count(n: int) -> int:
 # --- Timed pieces --------------------------------------------------------------
 
 ## A flat dry-brush ensō at `at`, growing from r0 to r1 (m) and fading over life
-## (s). basis turns it (default: lying flat); dry is how broken the brush is.
+## (s). orient turns it (its Y is the ring's axis; default lying flat), and the
+## brush's gap is turned at random about that axis; dry is how broken it is.
 func ring(at: Vector3, color: Color, r0: float, r1: float, life: float, dry := 0.4,
-		basis := Basis(), delay := 0.0) -> MeshInstance3D:
+		orient := Basis(), delay := 0.0) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = _ring_mesh
 	node.material_override = _stroke_mat
@@ -102,8 +116,7 @@ func ring(at: Vector3, color: Color, r0: float, r1: float, life: float, dry := 0
 	node.set_instance_shader_parameter("tint", color)
 	node.set_instance_shader_parameter("dry", dry)
 	add_child(node)
-	node.transform = Transform3D(basis.rotated(basis.y.normalized(), _rng.randf() * TAU) if basis == Basis()
-		else basis, at)
+	node.transform = Transform3D(orient * Basis(Vector3.UP, _rng.randf() * TAU), at)
 	node.scale = Vector3.ONE * r0
 	node.visible = delay <= 0.0
 	_live.append({"node": node, "kind": "ring", "age": -delay, "life": life, "from": r0, "to": r1, "dry": dry,
@@ -168,7 +181,8 @@ func bit(kind: String, at: Vector3, vel: Vector3, life: float, size: float, colo
 	var pool := _pool(kind)
 	if pool.bits.size() >= bits_cap:
 		return null
-	var b := Bit.new()
+	var b: Bit = pool.spare.pop_back() if not pool.spare.is_empty() else Bit.new()
+	b.age = 0.0
 	b.pos = at
 	b.vel = vel
 	b.life = life
@@ -224,7 +238,7 @@ func _pool(kind: String) -> Pool:
 	pool.node.multimesh = pool.mm
 	pool.node.material_override = _puff_mat if kind == "puff" else _bits_mat
 	pool.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pool.node.custom_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 60, 160))
+	pool.node.custom_aabb = _bounds
 	add_child(pool.node)
 	_pools[kind] = pool
 	return pool
@@ -237,6 +251,7 @@ func _tick_bits(delta: float) -> void:
 			var b := pool.bits[i]
 			b.age += delta
 			if b.age >= b.life:
+				pool.spare.append(pool.bits[i])
 				pool.bits.remove_at(i)
 				continue
 			b.vel.y -= b.gravity * delta
@@ -248,15 +263,15 @@ func _tick_bits(delta: float) -> void:
 			var u := b.age / b.life
 			var pop := minf(1.0, b.age / 0.06)
 			var s := b.size * lerpf(1.0, b.grow, u) * pop
-			var basis: Basis
+			var turn: Basis
 			var speed := b.vel.length()
 			if b.stretch > 0.0 and speed > 0.05:
 				var y := b.vel / speed
 				var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized()
-				basis = Basis(x * s, y * s * (1.0 + b.stretch * speed), x.cross(y) * s)
+				turn = Basis(x * s, y * s * (1.0 + b.stretch * speed), x.cross(y) * s)
 			else:
-				basis = Basis(b.axis, b.angle).scaled(Vector3.ONE * s)
-			pool.mm.set_instance_transform(n, Transform3D(basis, b.pos))
+				turn = Basis(b.axis, b.angle).scaled(Vector3.ONE * s)
+			pool.mm.set_instance_transform(n, Transform3D(turn, b.pos))
 			var c := b.color
 			c.a *= 1.0 - u * u
 			pool.mm.set_instance_color(n, c)
@@ -280,6 +295,7 @@ func clear() -> void:
 	_live.clear()
 	_later.clear()
 	for pool: Pool in _pools.values():
+		pool.spare.append_array(pool.bits)
 		pool.bits.clear()
 		pool.mm.visible_instance_count = 0
 	_reset()
@@ -475,9 +491,9 @@ static func facing(n: Vector3) -> Basis:
 	return Basis(x, y, x.cross(y))
 
 
-## A stroke ribbon under parent drawn into an ImmediateMesh each frame (smears,
-## trails, light bands); returns the mesh to fill.
-static func ribbon(parent: Node3D, color: Color, dry := 0.5) -> ImmediateMesh:
+## A stroke ribbon under parent drawn into an ImmediateMesh each frame (trails,
+## light bands); returns its node (the mesh is node.mesh).
+static func ribbon(parent: Node3D, color: Color, dry := 0.5) -> MeshInstance3D:
 	_ensure_shared()
 	var im := ImmediateMesh.new()
 	var node := MeshInstance3D.new()
@@ -487,4 +503,26 @@ static func ribbon(parent: Node3D, color: Color, dry := 0.5) -> ImmediateMesh:
 	node.set_instance_shader_parameter("tint", color)
 	node.set_instance_shader_parameter("dry", dry)
 	parent.add_child(node)
-	return im
+	return node
+
+
+## Adds one quad (a, b along one edge, c, d along the next) to an open
+## ImmediateMesh surface: UV.x u0 / u1 along, UV.y 0 / 1 across, alphas ca / cb.
+static func quad(im: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3, u0: float, u1: float,
+		ca: Color, cb: Color) -> void:
+	im.surface_set_color(ca)
+	im.surface_set_uv(Vector2(u0, 0))
+	im.surface_add_vertex(a)
+	im.surface_set_uv(Vector2(u0, 1))
+	im.surface_add_vertex(b)
+	im.surface_set_color(cb)
+	im.surface_set_uv(Vector2(u1, 1))
+	im.surface_add_vertex(d)
+	im.surface_set_color(ca)
+	im.surface_set_uv(Vector2(u0, 0))
+	im.surface_add_vertex(a)
+	im.surface_set_color(cb)
+	im.surface_set_uv(Vector2(u1, 1))
+	im.surface_add_vertex(d)
+	im.surface_set_uv(Vector2(u1, 0))
+	im.surface_add_vertex(c)

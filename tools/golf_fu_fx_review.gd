@@ -1,7 +1,7 @@
 extends SceneTree
 ## Review sheets and live previews for the Golf-Fu piece effects
 ## (scripts/client/golf_fu_fx/), on a real Golf-Fu fairway with plain stand-in
-## models (the real models come separately). Needs a window:
+## the real props (GolfFuProps), at the course spec's sizes and speeds. Needs a window:
 ##
 ##   godot --path . --fixed-fps 60 --script res://tools/golf_fu_fx_review.gd -- <out dir> [name,name]
 ##       writes close.png (each effect's moments at their peak, close up),
@@ -11,8 +11,9 @@ extends SceneTree
 ##   godot --path . --script res://tools/golf_fu_fx_review.gd -- --play <name>
 ##       loops one effect in a window, close up: the per-effect preview
 ##
-## Names: mook_jong, water_wheel, stream_gutter, koi_pond, taiko_drum,
-## dragon_mouth, plank_bridge, lost_ball, firecracker_strip.
+## Names: mook_jong, water_wheel, stream_channel, koi_pond, taiko_drum,
+## dragon_mouth (facing the camera), dragon_mouth_away, plank, splash,
+## firecracker_strip.
 
 const COURSE := "bamboo_bend"
 const SPOT := Vector2(-16.5, 3.0)  ## where on the fairway each effect stands
@@ -23,8 +24,8 @@ const STRIP := Vector2i(300, 225)
 const DT := 1.0 / 60.0
 const GOLF_CAM := Vector3(0, 27, 21)  ## client.gd GONG_CAMERA_POS
 const GOLF_FOV := 32.5
-const ORDER: Array[String] = ["mook_jong", "water_wheel", "stream_gutter", "koi_pond", "taiko_drum",
-	"dragon_mouth", "plank_bridge", "lost_ball", "firecracker_strip"]
+const ORDER: Array[String] = ["mook_jong", "water_wheel", "stream_channel", "koi_pond", "taiko_drum",
+	"dragon_mouth", "dragon_mouth_away", "plank", "splash", "firecracker_strip"]
 const BALL := Color("f4efe2")
 
 var _out := "build/golf_fu_fx"
@@ -266,257 +267,225 @@ func _pivot(pos: Vector3) -> Node3D:
 
 # --- The cases ---------------------------------------------------------------------
 
+func _prop(node: Node3D, at: Vector3, turn := 0.0) -> Node3D:
+	node.position = at
+	node.rotation.y = turn
+	_stage.add_child(node)
+	return node
+
+
+func _fighter(at: Vector3, color: Color) -> Node3D:
+	return _part(ModelKit.capsule(0.4, 1.5), color, at + Vector3.UP * 0.75)
+
+
 func _define_cases() -> void:
+	# Wooden dummy: 2.4 m sweep, one turn per 4 s; a ball struck, then arms up,
+	# then a Parry reverses it.
 	_cases["mook_jong"] = {
-		"title": "Mook jong", "peaks": [[0.64, "arm hits a ball"], [1.12, "Parry reversal"]], "end": 1.5,
-		"loop": 2.0, "cam": [Vector3(0, 3.4, 4.6), Vector3(0, 1.0, 0)], "aim": Vector3(0, 1, 0),
+		"title": "Wooden dummy", "end": 3.2, "loop": 3.6,
+		"peaks": [[0.62, "spinning, arm hits a ball"], [1.6, "arms up"], [2.5, "Parry reversal"]],
+		"cam": [Vector3(0, 4.6, 6.0), Vector3(0, 0.6, 0)], "aim": Vector3(0, 0.6, 0),
 		"build": func() -> void:
-			_part(ModelKit.cyl(0.24, 0.26, 1.9), Color("7a4a26"), _at + Vector3.UP * 0.95)
-			var spin := _pivot(_at)
-			for k in 3:
-				var arm := Node3D.new()
-				arm.rotation.y = TAU * k / 3.0
-				spin.add_child(arm)
-				_part(ModelKit.cyl(0.07, 0.07, 1.5), Color("9a6234"), Vector3(0.75, [0.75, 1.05, 1.35][k], 0),
-					Vector3(0, 0, PI / 2.0), arm)
-			_props["spin"] = spin
+			var prop := _prop(GolfFuProps.mook_jong(2.4), _at)
+			_props["prop"] = prop
 			_props["angle"] = 0.0
-			_props["speed"] = 7.5
-			_props["ball"] = _ball(_at + Vector3(1.3, Rules.GONG_BALL_RADIUS, 0.9))
+			_props["ball"] = _ball(_at + Vector3(1.6, Rules.GONG_BALL_RADIUS, 1.6))
+			_fighter(_at + Vector3(-2.6, 0, -1.2), Color("e08a3a"))
 			var fx := MookJongFx.new()
 			_stage.add_child(fx)
-			var hs: Array[float] = [0.75, 1.05, 1.35]
-			fx.setup(_at, 1.5, hs)
+			fx.setup(prop.get_node("arms"), 2.4)
 			_fx = fx,
 		"run": func(t: float) -> void:
 			var fx := _fx as MookJongFx
-			var speed := float(_props["speed"])
-			if _hit(t, 1.0):
-				speed = -7.5
-				fx.reversal(_at + Vector3.UP * 1.05, -1.0)
-			# A Parry stops it dead for a beat, then it winds up the other way.
-			var shown := speed if t < 1.0 or t > 1.12 else lerpf(0.0, speed, (t - 1.0) / 0.12)
-			_props["speed"] = speed
-			_props["angle"] = float(_props["angle"]) + shown * DT
-			(_props["spin"] as Node3D).rotation.y = float(_props["angle"])
-			fx.spin(float(_props["angle"]), shown)
-			var ball := _props["ball"] as Node3D
-			if _hit(t, 0.6):
-				fx.hit(_at + Vector3(1.1, 0.75, 0.75), Vector3(0.6, 0, 1.0))
-			if t > 0.6:
-				ball.position += Vector3(0.6, 0, 1.0).normalized() * 9.0 * DT,
+			var prop := _props["prop"] as Node3D
+			var speed := TAU / 4.0 * (1.0 if t < 2.4 else -1.0)
+			if t > 2.4 and t < 2.55:
+				speed *= (t - 2.4) / 0.15
+			_props["angle"] = float(_props["angle"]) + speed * DT
+			(prop.get_node("arms") as Node3D).rotation.y = float(_props["angle"])
+			var up := clampf((t - 1.2) / 0.25, 0.0, 1.0) * clampf((2.2 - t) / 0.25, 0.0, 1.0)
+			for k in 3:
+				(prop.get_node("arms/arm_%d" % k) as Node3D).rotation.x = up * GolfFuProps.MOOK_ARM_UP
+			if _hit(t, 0.55):
+				fx.hit(_at + Vector3(1.25, 0.55, 1.25), Vector3(1, 0, 1))
+			if t > 0.55:
+				(_props["ball"] as Node3D).position += Vector3(1, 0, 1).normalized() * 6.0 * DT
+			if _hit(t, 2.4):
+				fx.reversal(_at + Vector3.UP * 0.6, -1.0),
 	}
+	# Water wheel: 3.8 m gate, radius 2.7, a turn per 5.6 s.
 	_cases["water_wheel"] = {
-		"title": "Water-wheel", "peaks": [[1.3, "lifting, dripping, dipping"], [1.86, "slap"]], "end": 2.2,
-		"loop": 3.0, "cam": [Vector3(5.6, 3.0, -1.2), Vector3(0, 0.8, 0.3)], "aim": Vector3(0, 1, 0),
+		"title": "Water wheel", "end": 3.0, "loop": 5.6,
+		"peaks": [[1.5, "paddle sheeting as it comes down"], [2.0, "paddle meets the lane"], [2.62, "slap"]],
+		"cam": [Vector3(5.5, 4.5, 5.0), Vector3(0, 1.2, 0)], "aim": Vector3(0, 1.0, 0),
 		"build": func() -> void:
-			var water_y := _at.y + 0.15
-			_part(ModelKit.box(Vector3(1.6, 0.1, 5.0)), Color("3d7f86"), Vector3(_at.x, water_y - 0.04, _at.z))
-			var axle := _at + Vector3.UP * 1.35
-			var wheel := _pivot(axle)
-			for k in 8:
-				var spoke := Node3D.new()
-				spoke.rotation.x = TAU * k / 8.0
-				wheel.add_child(spoke)
-				_part(ModelKit.cyl(0.05, 0.05, 1.6), Color("b7a25a"), Vector3(0, 0.8, 0), Vector3.ZERO, spoke)
-				_part(ModelKit.box(Vector3(0.8, 0.45, 0.05)), Color("c9b46a"), Vector3(0, 1.5, 0), Vector3.ZERO, spoke)
-			_part(ModelKit.cyl(0.1, 0.1, 1.2), Color("7a5a2a"), axle, Vector3(0, 0, PI / 2.0))
-			_props["wheel"] = wheel
-			_props["ball"] = _ball(_at + Vector3(0, Rules.GONG_BALL_RADIUS + 0.15, 2.2))
+			var prop := _prop(GolfFuProps.water_wheel(3.8, 2.7), _at)
+			_props["prop"] = prop
+			_props["ball"] = _ball(_at + Vector3(0.6, Rules.GONG_BALL_RADIUS, 1.2))
 			var fx := WaterWheelFx.new()
 			_stage.add_child(fx)
-			fx.setup(axle, Vector3.RIGHT, 1.7, 8, water_y, 0.8)
+			fx.setup(prop.get_node("wheel"), 3.8, 2.7)
 			_fx = fx,
 		"run": func(t: float) -> void:
 			var fx := _fx as WaterWheelFx
-			# Turning so the near paddles rise out of the water towards the camera.
-			var angle := -t * 1.7
-			(_props["wheel"] as Node3D).rotation.x = angle
-			fx.turn(angle)
-			var ball := _props["ball"] as Node3D
-			if _hit(t, 1.8):
-				fx.slap(_at + Vector3(0, 0.6, 1.7), Vector3(0, 0.2, 1))
-			if t > 1.8:
-				ball.position += Vector3(0, 0, 1) * 8.0 * DT,
+			# Paddle 1 reaches the bottom at about 2.0 s.
+			(_props["prop"] as Node3D).get_node("wheel").rotation.x = (t - 2.0) * TAU / 5.6 - TAU / 4.0
+			if _hit(t, 2.55):
+				fx.slap(_at + Vector3(0.6, 0.8, -0.3), Vector3(0, 0.2, -1))
+			if t > 2.55:
+				(_props["ball"] as Node3D).position += Vector3(0, 0, -1) * 7.0 * DT,
 	}
-	_cases["stream_gutter"] = {
-		"title": "Stream gutter", "peaks": [[1.2, "flow, foam at the bend and drop"], [2.05, "ball drops in"]],
-		"end": 2.4, "loop": 3.0, "cam": [Vector3(0.5, 4.4, 5.4), Vector3(0.3, 0.2, 0.2)], "aim": Vector3.ZERO,
+	_cases["stream_channel"] = {
+		"title": "Stream channel", "end": 2.4, "loop": 3.0,
+		"peaks": [[1.2, "flow, foam at the bend and drop"], [2.08, "ball drops in"]],
+		"cam": [Vector3(0.5, 6.5, 7.5), Vector3(0.5, 0.0, 0.0)], "aim": Vector3.ZERO,
 		"build": func() -> void:
-			var pts := PackedVector3Array()
-			for p: Vector3 in [Vector3(-4.5, 0.55, -1.4), Vector3(-1.6, 0.55, -1.3), Vector3(-0.4, 0.55, -0.6),
-					Vector3(0.2, 0.55, 0.4), Vector3(0.55, 0.5, 0.9), Vector3(0.95, 0.05, 1.25),
-					Vector3(4.5, 0.05, 1.5)]:
-				pts.append(_at + p)
-			# A plank trough under the water.
-			for i in pts.size() - 1:
-				var a := pts[i] - Vector3.UP * 0.14
-				var b := pts[i + 1] - Vector3.UP * 0.14
-				var mid := (a + b) * 0.5
-				var seg := MeshInstance3D.new()
-				seg.mesh = ModelKit.box(Vector3(1.35, 0.12, a.distance_to(b) + 0.2))
-				seg.material_override = ModelKit.mat(Color("6a4a2c"))
-				_stage.add_child(seg)
-				seg.look_at_from_position(mid, b, Vector3.UP)
-			var fx := StreamGutterFx.new()
+			var path: Array[Vector3] = [Vector3(-6, 0, -2), Vector3(-2, 0, -2), Vector3(0.5, 0, -0.5),
+				Vector3(1.2, 0, 1.0), Vector3(1.6, -0.5, 2.4), Vector3(6, -0.5, 3.0)]
+			var prop := _prop(GolfFuProps.stream_channel(path, 2.2), _at)
+			var fx := StreamChannelFx.new()
 			_stage.add_child(fx)
-			fx.build(pts, 1.0, 2.2)
+			fx.attach(prop, path, 2.2, 4.5)
 			_fx = fx
-			_props["ball"] = _ball(_at + Vector3(-2.5, 3.0, -1.35)),
+			_props["ball"] = _ball(_at + Vector3(-3.5, 3.0, -2.0)),
 		"run": func(t: float) -> void:
-			var fx := _fx as StreamGutterFx
+			var fx := _fx as StreamChannelFx
 			var ball := _props["ball"] as Node3D
 			var u := clampf((t - 1.7) / 0.3, 0.0, 1.0)
-			ball.position = _at + Vector3(-2.5 + maxf(0.0, t - 2.0) * 2.2, 0.55 + 0.25 + 3.0 * (1.0 - u * u), -1.35)
-			ball.scale = Vector3.ONE * 0.4
+			ball.position = _at + Vector3(-3.5 + maxf(0.0, t - 2.0) * 4.5, 0.4 + 3.0 * (1.0 - u * u), -2.0)
 			if _hit(t, 2.0):
-				fx.splash(_at + Vector3(-2.5, 0.57, -1.35)),
+				fx.splash(_at + Vector3(-3.5, 0.06, -2.0)),
 	}
 	_cases["koi_pond"] = {
-		"title": "Koi pond", "peaks": [[0.48, "ball falls in"], [2.2, "fighter falls in"]], "end": 2.4,
-		"loop": 3.6, "strip": [0.25, 0.34, 0.42, 0.52, 0.66, 0.85, 1.2, 1.8],
-		"cam": [Vector3(0, 4.6, 5.6), Vector3(0, 0, 0.2)], "aim": Vector3.ZERO,
+		"title": "Koi pond", "end": 2.6, "loop": 3.6,
+		"peaks": [[0.48, "ball falls in"], [2.2, "fighter falls in"]],
+		"strip": [0.25, 0.34, 0.42, 0.52, 0.66, 0.85, 1.2, 1.8],
+		"cam": [Vector3(0, 5.6, 6.4), Vector3(0, 0, 0.2)], "aim": Vector3.ZERO,
 		"build": func() -> void:
-			_part(ModelKit.cyl(3.4, 3.4, 0.2), Color("6f6a5a"), _at + Vector3.UP * 0.02)
+			var prop := _prop(GolfFuProps.koi_pond(3.0, 3.0), _at)
 			var fx := KoiPondFx.new()
 			_stage.add_child(fx)
-			fx.build(_at + Vector3.UP * 0.14, 3.0)
+			fx.attach(prop, 3.0, 3.0)
 			_fx = fx
 			_props["ball"] = _ball(_at + Vector3(0.6, 3.0, 0.4)),
 		"run": func(t: float) -> void:
 			var fx := _fx as KoiPondFx
 			var ball := _props["ball"] as Node3D
 			var u := clampf(t / 0.3, 0.0, 1.0)
-			ball.position = _at + Vector3(0.6, 0.14 + 3.0 * (1.0 - u * u), 0.4)
+			ball.position = _at + Vector3(0.6, 0.06 + 3.0 * (1.0 - u * u), 0.4)
 			ball.visible = t < 0.3
 			if _hit(t, 0.3):
-				fx.splash(_at + Vector3(0.6, 0.14, 0.4))
+				fx.splash(_at + Vector3(0.6, 0.06, 0.4))
 			if _hit(t, 2.0):
-				fx.splash(_at + Vector3(-1.0, 0.14, -0.6), true),
+				fx.splash(_at + Vector3(-1.0, 0.06, -0.6), true),
 	}
 	_cases["taiko_drum"] = {
-		"title": "Taiko drum", "peaks": [[0.56, "crest glow"], [0.66, "bounce"]], "end": 1.4, "loop": 2.2,
-		"strip": [0.2, 0.42, 0.55, 0.6, 0.66, 0.75, 0.9, 1.2],
-		"cam": [Vector3(0, 4.4, 4.4), Vector3(0, 0.7, 0)], "aim": Vector3(0, 0.8, 0),
+		"title": "Taiko drum", "end": 1.4, "loop": 2.2,
+		"peaks": [[0.64, "BOOM"]], "strip": [0.4, 0.58, 0.62, 0.66, 0.72, 0.8, 0.95, 1.2],
+		"cam": [Vector3(0, 4.6, 5.2), Vector3(0, 0.3, 0)], "aim": Vector3(0, 0.3, 0),
 		"build": func() -> void:
-			var top := _at + Vector3.UP * 0.9
-			_part(ModelKit.cyl(1.05, 0.95, 0.88), Color("8a2f22"), _at + Vector3.UP * 0.44)
-			_part(ModelKit.torus(1.0, 1.1), Color("2a1d15"), _at + Vector3.UP * 0.84)
+			var prop := _prop(GolfFuProps.taiko_drum(1.2), _at)
 			var fx := TaikoDrumFx.new()
 			_stage.add_child(fx)
-			fx.setup(top, 1.0, _at.y)
+			fx.attach(prop, 1.2)
 			_fx = fx
-			_props["ball"] = _ball(top + Vector3.UP * 3.0),
+			_props["ball"] = _ball(_at + Vector3(0.6, 3.0, 0.2)),
 		"run": func(t: float) -> void:
 			var fx := _fx as TaikoDrumFx
 			var ball := _props["ball"] as Node3D
-			var top := _at + Vector3.UP * 0.9
-			if _hit(t, 0.15):
-				fx.crest(0.45)
-			# The ball drops onto the skin at 0.6 s and is thrown up again.
+			var top := _at + Vector3(0.6, GolfFuProps.TAIKO_RAISE + 0.12, 0.2)
 			var land := 0.6
-			var h := 0.0
-			if t < land:
-				h = 3.0 * (1.0 - (t / land) * (t / land))
-			else:
-				var u := t - land
-				h = maxf(0.0, 7.5 * u - 0.5 * 14.0 * u * u)
-			ball.position = top + Vector3.UP * (Rules.GONG_BALL_RADIUS * 0.8 + h)
+			var h := 3.0 * (1.0 - (t / land) * (t / land)) if t < land else maxf(0.0, 7.5 * (t - land) - 7.0 * (t - land) * (t - land))
+			ball.position = top + Vector3.UP * (Rules.GONG_BALL_RADIUS + h) + (Vector3(0, 0, -1) * (t - land) * 4.0 if t > land else Vector3.ZERO)
 			if _hit(t, land):
-				fx.bounce(top + Vector3.UP * 0.02, 1.0),
+				fx.bounce(top, 1.0),
 	}
-	_cases["dragon_mouth"] = {
-		"title": "Dragon mouth",
-		"peaks": [[0.66, "jaw glow telegraph", [Vector3(-1.5, 3.4, 4.6), Vector3(-3.4, 0.5, 0)]],
-			[1.5, "ball rides, vent smokes"], [2.07, "spit", [Vector3(2.5, 3.4, 4.6), Vector3(3.6, 0.6, 0)]]], "end": 2.5,
-		"loop": 3.0, "cam": [Vector3(0, 4.8, 6.8), Vector3(0, 0.6, 0)], "aim": Vector3(0, 0.6, 0),
+	for away: bool in [false, true]:
+		_cases["dragon_mouth_away" if away else "dragon_mouth"] = {
+			"title": "Dragon mouth (facing away)" if away else "Dragon mouth (facing the camera)",
+			"end": 2.6, "loop": 3.0,
+			"peaks": [[0.9, "jaws about to shut"], [1.62, "balls ride, vent smokes"], [2.06, "spit"]],
+			"cam": [Vector3(0, 7.0, 9.0), Vector3(0, 0.8, 0)], "aim": Vector3(-1.0, 1.6, -0.6),
+			"build": func() -> void:
+				# The head on the left, the tail on the right; the mouth faces +Z
+				# (towards the camera) or -Z (away).
+				var turn := 0.0 if away else PI
+				var head := _prop(GolfFuProps.dragon_head(), _at + Vector3(-3.5, 0, 0), turn)
+				var tail := _prop(GolfFuProps.dragon_tail(), _at + Vector3(3.5, 0, 0), turn)
+				var fx := DragonMouthFx.new()
+				_stage.add_child(fx)
+				fx.setup(head, tail)
+				var body := PackedVector3Array()
+				for i in 9:
+					var u := i / 8.0
+					body.append(_at + Vector3(lerpf(-3.0, 3.0, u), 1.2 + 0.3 * sin(u * TAU), -1.6 if away else 1.6))
+				fx.set_body(body)
+				_fx = fx
+				_props["head"] = head
+				_props["tail"] = tail
+				_props["ball"] = _ball(_at + Vector3(-3.5, Rules.GONG_BALL_RADIUS, 4.0 * (-1.0 if away else 1.0))),
+			"run": func(t: float) -> void:
+				var fx := _fx as DragonMouthFx
+				var head := _props["head"] as Node3D
+				fx.jaws(clampf((t - 0.2) / 0.8, 0.0, 1.0) if t < 1.3 else 0.0)
+				var shut := clampf((t - 1.0) / 0.15, 0.0, 1.0) * clampf((1.5 - t) / 0.2, 0.0, 1.0)
+				(head.get_node("jaw") as Node3D).rotation.x = shut * GolfFuProps.DRAGON_JAW_SHUT
+				fx.vent(1, clampf((t - 1.2) / 0.8, 0.0, 1.0) if t < 2.1 else 0.0)
+				if t > 1.1 and t < 2.0:
+					fx.ride(1, (t - 1.1) / 0.9)
+					fx.ride(2, (t - 1.1) / 0.9 * 0.5)
+				var vent := (_props["tail"] as Node3D).get_node("vent") as Node3D
+				var out := -vent.global_transform.basis.z
+				if _hit(t, 2.0):
+					fx.spit(vent.global_position + out * 0.6, out)
+				var ball := _props["ball"] as Node3D
+				ball.visible = t < 0.95 or t > 2.0
+				if t < 0.95:
+					var mouth := (head.get_node("mouth") as Node3D).global_position
+					ball.position = ball.position.lerp(mouth, 1.0 - exp(-2.0 * DT))
+				elif t > 2.0:
+					ball.position = vent.global_position + out * (t - 2.0) * 6.0,
+		}
+	_cases["plank"] = {
+		"title": "Plank", "end": 1.4, "loop": 2.2, "peaks": [[0.86, "a fighter lands"]],
+		"cam": [Vector3(1.5, 3.4, 4.6), Vector3(0, 0.2, 0)], "aim": Vector3(0, 0.3, 0),
 		"build": func() -> void:
-			var body := PackedVector3Array()
-			for i in 13:
-				var u := i / 12.0
-				var p := _at + Vector3(lerpf(-3.0, 3.0, u), 0.55 + 0.25 * sin(u * TAU * 1.5), 0.8 * sin(u * PI * 2.0))
-				body.append(p + Vector3.UP * 0.35)
-				_part(ModelKit.sphere(lerpf(0.55, 0.3, u)), Color("2f7a5a") if i % 2 else Color("3d8f68"), p)
-			# The head at the mouth end, the vent at the tail.
-			_part(ModelKit.sphere(0.75), Color("c23b2a"), body[0] + Vector3(-0.4, -0.25, 0))
-			_part(ModelKit.cyl(0.25, 0.32, 0.4), Color("5a3a2a"), body[12] + Vector3(0.35, -0.1, 0), Vector3(0, 0, PI / 2.0))
-			var fx := DragonMouthFx.new()
+			_prop(GolfFuProps.plank(8.0), _at, PI / 2.0)
+			var fx := PlankFx.new()
 			_stage.add_child(fx)
-			fx.set_body(body)
 			_fx = fx
-			_props["body"] = body
-			_props["ball"] = _ball(_at + Vector3(-5.5, Rules.GONG_BALL_RADIUS, 0)),
+			_props["f"] = _fighter(_at + Vector3(-1.0, 3.0, 0.1), Color("e08a3a")),
 		"run": func(t: float) -> void:
-			var fx := _fx as DragonMouthFx
-			var body: PackedVector3Array = _props["body"]
-			var mouth := body[0] + Vector3(-1.1, -0.2, 0)
-			var vent := body[12] + Vector3(0.6, -0.1, 0)
-			var ball := _props["ball"] as Node3D
-			if _hit(t, 0.05):
-				fx.jaw_glow(mouth, 0.7, Vector3.LEFT)
-			if t < 0.75:
-				ball.position = _at + Vector3(lerpf(-5.5, -4.1, t / 0.75), Rules.GONG_BALL_RADIUS, 0)
-			ball.visible = t < 0.75 or t > 2.0
-			fx.ride(clampf((t - 0.8) / 1.2, 0.0, 1.0) if t > 0.8 and t < 2.0 else -1.0)
-			if _hit(t, 1.2):
-				fx.vent_smoke(vent, 0.8)
-			if _hit(t, 2.0):
-				fx.spit(vent, Vector3.RIGHT)
-			if t > 2.0:
-				ball.position = vent + Vector3.RIGHT * (t - 2.0) * 7.0,
+			var fx := _fx as PlankFx
+			var u := clampf(t / 0.8, 0.0, 1.0)
+			(_props["f"] as Node3D).position = _at + Vector3(-1.0, 0.75 + GolfFuProps.PLANK_LIFT + 3.0 * (1.0 - u * u), 0.1)
+			if _hit(t, 0.8):
+				fx.step(_at + Vector3(-1.0, GolfFuProps.PLANK_LIFT + 0.02, 0.1), 1.0),
 	}
-	_cases["plank_bridge"] = {
-		"title": "Plank bridge", "peaks": [[1.12, "footsteps: motes, grit, sway"]], "end": 1.5, "loop": 2.6,
-		"cam": [Vector3(1.5, 2.6, 4.2), Vector3(0, 0.4, 0)], "aim": Vector3(0, 0.5, 0),
-		"build": func() -> void:
-			var a := _at + Vector3(-3.0, 0.5, 0)
-			var b := _at + Vector3(3.0, 0.5, 0)
-			var deck := _pivot(Vector3.ZERO)
-			for i in 15:
-				var x := lerpf(-2.8, 2.8, i / 14.0)
-				_part(ModelKit.box(Vector3(0.34, 0.08, 1.6)), Color("9a7148") if i % 2 else Color("85603a"),
-					_at + Vector3(x, 0.5, 0), Vector3(0, 0.03 * sin(i * 3.1), 0), deck)
-			for side: float in [-0.85, 0.85]:
-				_part(ModelKit.cyl(0.03, 0.03, 6.0), Color("c7b58a"), _at + Vector3(0, 1.3, side), Vector3(0, 0, PI / 2.0),
-					deck)
-			var fx := PlankBridgeFx.new()
-			_stage.add_child(fx)
-			fx.setup(a, b, 1.6, deck)
-			_fx = fx
-			var walker := _part(ModelKit.capsule(0.32, 1.3), Color("e08a3a"), _at + Vector3(-2.5, 1.2, 0.2))
-			_props["walker"] = walker,
-		"run": func(t: float) -> void:
-			var fx := _fx as PlankBridgeFx
-			var walker := _props["walker"] as Node3D
-			walker.position = _at + Vector3(-2.5 + t * 2.0, 1.2 + fx.sway_sag, 0.25)
-			for k in 6:
-				if _hit(t, 0.1 + k * 0.33):
-					fx.step(_at + Vector3(-2.5 + (0.1 + k * 0.33) * 2.0, 0.55, 0.25 + (0.15 if k % 2 else -0.15)), 1.0),
-	}
-	_cases["lost_ball"] = {
-		"title": "Lost ball", "peaks": [[0.38, "void poof"], [1.1, "pop-back sparkle"]], "end": 1.6, "loop": 2.2,
-		"strip": [0.2, 0.3, 0.38, 0.46, 0.56, 1.04, 1.12, 1.3],
+	_cases["splash"] = {
+		"title": "Splash", "end": 1.6, "loop": 2.2, "peaks": [[0.38, "void poof"], [1.1, "pop-back sparkle"]],
+		"strip": [0.3, 0.34, 0.4, 0.46, 0.56, 1.04, 1.12, 1.3],
 		"cam": [Vector3(1.2, 3.4, 4.8), Vector3(1.2, 0.5, 0)], "aim": Vector3(1.2, 0.5, 0),
 		"build": func() -> void:
-			var fx := LostBallFx.new()
+			var fx := SplashFx.new()
 			_stage.add_child(fx)
 			_fx = fx
 			_props["ball"] = _ball(_at + Vector3(-1.5, Rules.GONG_BALL_RADIUS, 0), Color("e8d23a")),
 		"run": func(t: float) -> void:
-			var fx := _fx as LostBallFx
+			var fx := _fx as SplashFx
 			var ball := _props["ball"] as Node3D
 			if t < 0.3:
 				ball.position = _at + Vector3(-1.5 + t * 4.0, Rules.GONG_BALL_RADIUS, 0)
 			if _hit(t, 0.3):
-				fx.poof(ball.position)
-			# The ball shrinks into the poof, then is back by the pop.
+				fx.poof(ball.position, true)
 			ball.scale = Vector3.ONE * (clampf(1.0 - (t - 0.3) / 0.2, 0.0, 1.0) if t < 1.0 else clampf((t - 1.0) / 0.1, 0.0, 1.0))
 			if _hit(t, 1.0):
 				ball.position = _at + Vector3(2.6, Rules.GONG_BALL_RADIUS, 0)
 				fx.pop_back(ball.position, Color("e8d23a")),
 	}
 	_cases["firecracker_strip"] = {
-		"title": "Firecracker strip", "peaks": [[0.62, "boost: pops, sparks, speed trail"]], "end": 1.2, "loop": 1.8,
+		"title": "Firecracker strip", "end": 2.0, "loop": 2.6,
+		"peaks": [[0.62, "boost: pops, sparks, speed trail"], [1.5, "spent, re-arming"]],
 		"strip": [0.45, 0.52, 0.58, 0.66, 0.76, 0.9],
 		"cam": [Vector3(-0.8, 3.8, 5.4), Vector3(-0.8, 0.3, 0)], "aim": Vector3.ZERO,
 		"build": func() -> void:
@@ -530,6 +499,7 @@ func _define_cases() -> void:
 			var ball := _props["ball"] as Node3D
 			var x := -5.0 + t * 5.0 if t < 0.5 else -2.5 + (t - 0.5) * 10.0
 			ball.position = _at + Vector3(x, Rules.GONG_BALL_RADIUS, 0)
+			fx.set_armed(1.0 if t < 0.5 else clampf((t - 2.0) / 0.1, 0.0, 1.0))
 			if _hit(t, 0.5):
 				fx.boost(_at + Vector3(-2.5, 0.0, 0), Vector3.RIGHT)
 				fx.speed_trail(ball, 0.6),

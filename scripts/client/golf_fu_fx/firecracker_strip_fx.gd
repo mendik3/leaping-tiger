@@ -9,7 +9,11 @@ extends GolfFuFx
 ##   fx.build(from, to, 1.2)              # the strip, boosting from -> to, width
 ##   fx.boost(at, dir)                    # something boosted at `at` along dir
 ##   fx.speed_trail(ball_node, 0.9)       # a trail follows the node for 0.9 s
+##   fx.set_armed(level)                  # every frame from the hole's clock: 1 armed, 0 spent
 ##
+## While spent the chevrons dim and stop running and the fizz stops; they
+## light again as the level comes back to 1. A trail ends when its node is
+## freed or jumps more than TRAIL_JUMP m in a frame (a ball put back).
 ## Budget: the strip 1 draw call and up to 6 idle sparks a second; a boost at
 ## most 38 bits (4 pops of 5 sparks and 3 paper bits, plus 6 smoke), 5 rings,
 ## 4 glows; each speed trail 1 draw call plus 20 sparks a second (4 trails at once).
@@ -21,6 +25,7 @@ const SPARK: Array[Color] = [Color("fff0b0"), Color("ffd24a"), Color("ff9a3a")]
 const SMOKE := Color(0.82, 0.78, 0.76, 0.7)
 const TRAIL_TIME := 0.3  ## s of motion the trail spans
 const TRAILS := 4
+const TRAIL_JUMP := 3.0
 
 const STRIP := """
 shader_type spatial;
@@ -30,6 +35,7 @@ uniform vec4 dark : source_color;
 uniform vec4 gold : source_color = vec4(1.0, 0.82, 0.29, 1.0);
 uniform float strip_len = 6.0;
 uniform float pulse = 0.0;
+uniform float armed = 1.0;
 %s
 void fragment() {
 	float s = UV.x;
@@ -41,11 +47,13 @@ void fragment() {
 	c = mix(c, dark.rgb, smoothstep(0.78, 0.84, edge));
 	c = mix(c, gold.rgb, smoothstep(0.88, 0.92, edge) * (1.0 - smoothstep(0.97, 1.0, edge)));
 	// Chevrons running along it, faster with a pulse.
-	float run = s * 1.4 + abs(x) * 1.1 - TIME * (1.2 + pulse * 4.0);
-	float chev = smoothstep(0.42, 0.46, fract(run)) * (1.0 - smoothstep(0.66, 0.7, fract(run)));
-	chev *= 1.0 - smoothstep(0.7, 0.74, edge);
-	vec3 g = gold.rgb * (1.0 + pulse * 0.8);
-	c = mix(c, g, chev * (0.85 + 0.15 * noise(vec2(s * 9.0, x * 9.0))));
+	float rag = (noise(vec2(s * 6.0, x * 14.0)) - 0.5) * 0.12;
+	float run = s * 1.4 + abs(x) * 1.1 - TIME * (1.2 + pulse * 4.0) * armed + rag;
+	float chev = smoothstep(0.42, 0.47, fract(run)) * (1.0 - smoothstep(0.64, 0.7, fract(run)));
+	chev *= 1.0 - smoothstep(0.68, 0.76, edge + rag);
+	vec3 g = mix(dark.rgb * 1.4, gold.rgb * (1.0 + pulse * 0.8), armed);
+	c = mix(c, g, chev * (0.8 + 0.2 * noise(vec2(s * 9.0, x * 9.0))));
+	c *= mix(0.78, 1.0, armed);
 	c += gold.rgb * pulse * 0.25;
 	ALBEDO = c;
 }
@@ -58,6 +66,7 @@ var to := Vector3.FORWARD
 var width := 1.2
 var _mat: ShaderMaterial
 var _pulse := 0.0
+var _armed := 1.0
 var _idle_owed := 0.0
 var _trails: Array[Dictionary] = []  ## target, age, life, mesh, points (Vector4: x, y, z, age), owed, color
 
@@ -66,6 +75,7 @@ func build(start: Vector3, end: Vector3, strip_width := 1.2) -> void:
 	from = start
 	to = end
 	width = strip_width
+	place((start + end) * 0.5, start.distance_to(end) * 0.5 + 8.0)
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = STRIP % LIN
@@ -94,6 +104,11 @@ func build(start: Vector3, end: Vector3, strip_width := 1.2) -> void:
 	add_child(node)
 
 
+## How armed the strip is now: 1 armed (it boosts), 0 spent (re-arming).
+func set_armed(level: float) -> void:
+	_armed = clampf(level, 0.0, 1.0)
+
+
 ## Something is boosted at `at` along dir: a string of pops running ahead along
 ## it, sparks, red paper bits and smoke, and the strip's chevrons flare.
 func boost(at: Vector3, dir: Vector3) -> void:
@@ -117,9 +132,8 @@ func speed_trail(target: Node3D, life := 0.9, color := Color("ffd24a")) -> void:
 	if _trails.size() >= TRAILS:
 		var old: Dictionary = _trails.pop_front()
 		(old["node"] as Node).queue_free()
-	var mesh := ribbon(self, Color.WHITE, 0.8)
-	var node := get_child(get_child_count() - 1)
-	_trails.append({"target": target, "age": 0.0, "life": life, "mesh": mesh, "node": node,
+	var node := ribbon(self, Color.WHITE, 0.8)
+	_trails.append({"target": target, "age": 0.0, "life": life, "mesh": node.mesh, "node": node,
 		"points": [] as Array[Vector4], "owed": 0.0, "color": color})
 
 
@@ -134,31 +148,44 @@ func _tick(delta: float) -> void:
 	_pulse = maxf(0.0, _pulse - delta * 2.0)
 	if _mat != null:
 		_mat.set_shader_parameter("pulse", _pulse)
-		# Idle fizz over the chevrons.
-		_idle_owed += delta * 6.0 * GameSettings.particle_density()
+		_mat.set_shader_parameter("armed", _armed)
+		# Idle fizz over the chevrons while armed.
+		_idle_owed += delta * 4.0 * GameSettings.particle_density() * (1.0 if _armed >= 1.0 else 0.0)
 		while _idle_owed >= 1.0:
 			_idle_owed -= 1.0
 			var u := _rng.randf()
 			var side := (to - from).normalized().cross(Vector3.UP) * _rng.randf_range(-0.3, 0.3) * width
 			bit("dot", from.lerp(to, u) + side + Vector3.UP * 0.05, _cone(Vector3.UP, 0.8) * _rng.randf_range(1.0, 2.2),
-				0.3, 0.045, SPARK[_rng.randi() % 3], 6.0, 1.0, 0.08)
+				0.3, 0.12, SPARK[_rng.randi() % 3], 6.0, 1.0, 0.06)
 	for i in range(_trails.size() - 1, -1, -1):
 		var tr := _trails[i]
 		tr["age"] = float(tr["age"]) + delta
-		var target := tr["target"] as Node3D
 		var pts: Array[Vector4] = tr["points"]
-		var live := float(tr["age"]) < float(tr["life"]) and is_instance_valid(target) and target.is_inside_tree()
+		var live := float(tr["age"]) < float(tr["life"]) and is_instance_valid(tr["target"])
+		var target: Node3D = tr["target"] as Node3D if live else null
+		if live and not target.is_inside_tree():
+			live = false
 		for j in pts.size():
-			pts[j].w += delta
+			var q := pts[j]
+			q.w += delta
+			pts[j] = q
+		var p := Vector3.ZERO
 		if live:
-			var p := target.global_position
+			p = target.global_position
 			if is_inside_tree():
 				p = global_transform.affine_inverse() * p
+			if not pts.is_empty():
+				var last := Vector3(pts[pts.size() - 1].x, pts[pts.size() - 1].y, pts[pts.size() - 1].z)
+				if last.distance_to(p) > TRAIL_JUMP:
+					live = false  # put back somewhere else: end here, no streak across
+		if not live:
+			tr["life"] = 0.0
+		if live:
 			pts.append(Vector4(p.x, p.y, p.z, 0.0))
-			tr["owed"] = float(tr["owed"]) + delta * 20.0 * GameSettings.particle_density()
+			tr["owed"] = float(tr["owed"]) + delta * 12.0 * GameSettings.particle_density()
 			while float(tr["owed"]) >= 1.0:
 				tr["owed"] = float(tr["owed"]) - 1.0
-				bit("dot", p + _cone(Vector3.ZERO, PI) * 0.2, _cone(Vector3.UP, 1.2) * 1.2, 0.35, 0.05,
+				bit("dot", p + _cone(Vector3.ZERO, PI) * 0.2, _cone(Vector3.UP, 1.2) * 1.2, 0.35, 0.12,
 					SPARK[_rng.randi() % 3], 3.0, 2.0)
 		while not pts.is_empty() and pts[0].w > TRAIL_TIME:
 			pts.remove_at(0)
@@ -173,23 +200,23 @@ func _draw_trail(im: ImmediateMesh, pts: Array[Vector4], color: Color) -> void:
 	if pts.size() < 2:
 		return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() and get_viewport() != null else null
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var drew := false
 	for j in pts.size() - 1:
 		var a := Vector3(pts[j].x, pts[j].y, pts[j].z)
 		var b := Vector3(pts[j + 1].x, pts[j + 1].y, pts[j + 1].z)
 		if a.distance_squared_to(b) < 1e-6:
 			continue
+		if not drew:
+			im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+			drew = true
 		var view := (cam.global_position - b).normalized() if cam != null else Vector3.UP
 		var along := (b - a).normalized()
 		var ua := pts[j].w / TRAIL_TIME
 		var ub := pts[j + 1].w / TRAIL_TIME
 		var sa := along.cross(view).normalized() * 0.6 * (1.0 - ua * 0.7)
 		var sb := along.cross(view).normalized() * 0.6 * (1.0 - ub * 0.7)
-		var quad := [[a - sa, Vector2(ua, 0), ua], [a + sa, Vector2(ua, 1), ua], [b + sb, Vector2(ub, 1), ub],
-			[b - sb, Vector2(ub, 0), ub]]
-		for k: int in [0, 1, 2, 0, 2, 3]:
-			var v: Array = quad[k]
-			im.surface_set_color(Color(color.lerp(Color.WHITE, 0.4 * (1.0 - float(v[2]))), 1.0 - float(v[2]) * float(v[2])))
-			im.surface_set_uv(v[1])
-			im.surface_add_vertex(v[0])
-	im.surface_end()
+		quad(im, a - sa, a + sa, b - sb, b + sb, ua, ub,
+			Color(color.lerp(Color.WHITE, 0.4 * (1.0 - ua)), 1.0 - ua * ua),
+			Color(color.lerp(Color.WHITE, 0.4 * (1.0 - ub)), 1.0 - ub * ub))
+	if drew:
+		im.surface_end()
