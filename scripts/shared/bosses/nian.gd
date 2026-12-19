@@ -331,6 +331,7 @@ func _hurt_string(sim: RoundSim, k: int, amount: float, by: Fighter) -> void:
 		_arm_jerk(sim, k)
 		return
 	jerk_tell[k] = 0.0  # a cut string never answers
+	jerk_show[k] = 0.0
 	sim.events.append({"t": "nian_string_cut", "k": k, "part": Rules.NIAN_STRINGS[k], "by": who,
 		"left": strings_left(), "x": at.x, "z": at.y})
 	if strings_left() == 0:
@@ -388,6 +389,7 @@ func _take_fright(sim: RoundSim) -> void:
 	_clear_move()
 	for k in STRINGS:
 		jerk_tell[k] = 0.0  # its flinch is the team's opening: no limb answers meanwhile
+		jerk_show[k] = 0.0
 	_set_act(Act.FLINCH, Rules.NIAN_RAGE_FLINCH_TIME if raging else Rules.NIAN_FLINCH_TIME)
 	sim.events.append({"t": "nian_flinch", "w": act_len, "x": centre.x, "z": centre.y,
 		"bx": burst_at.x, "bz": burst_at.y})
@@ -1024,13 +1026,15 @@ func _step_jerks(sim: RoundSim) -> void:
 
 
 ## Limb k jerks: a strike on every fighter near it, knocked away from it. A
-## Parry (or a Lotus Dance) turns it back into its own string.
+## Parry (or a Lotus Dance) turns it back into its own string, once a jerk
+## however many Parry it; a turn-back that cuts the string ends the jerk.
 func _jerk(sim: RoundSim, k: int) -> void:
 	if not string_on(k):
 		return
 	jerk_show[k] = Rules.NIAN_JERK_SHOW
 	var at := limb_point(k)
 	sim.events.append({"t": "nian_string_jerk", "k": k, "part": Rules.NIAN_STRINGS[k], "x": at.x, "z": at.y})
+	var turned := false
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		if not f.is_in() or f.pos.y > Rules.NIAN_TOUCH_HEIGHT or f.state == Fighter.State.LEDGE:
@@ -1043,10 +1047,12 @@ func _jerk(sim: RoundSim, k: int) -> void:
 			if f.is_parrying():
 				f.parry_succeeded()
 			sim.events.append({"t": "nian_jerk_parried", "k": k, "by": f.id, "x": at.x, "z": at.y})
-			if string_on(k):
+			if not turned:
+				turned = true
 				_hurt_string(sim, k, string_max * Rules.NIAN_JERK_PARRY_SHARE, f)
-			if is_defeated():
-				return
+			if is_defeated() or not string_on(k):
+				jerk_show[k] = 0.0
+				return  # turned back into its string and cut it: the limb goes limp, its jerk with it
 			continue
 		if not _hittable(f):
 			continue

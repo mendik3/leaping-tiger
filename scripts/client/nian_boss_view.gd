@@ -1368,8 +1368,8 @@ func _draw_tells(a: Array, b: Array, t: float, s: Array, act: int, act_time: flo
 		var reach := Rules.NIAN_JERK_REACH
 		if _jerk_t[jk] > 0.0:
 			var e := _jerk_t[jk]
-			_ink_disc(lp, reach, Color(col, 0.12 + 0.12 * e), 0.05)
-			_ink_ring(lp, reach - 0.22, reach, Color(INK_HOT, 0.45 + 0.45 * e), 0.065)
+			_ink_disc(lp, reach, Color(col, 0.18 + 0.17 * e), 0.05)
+			_ink_ring(lp, reach - 0.3, reach, Color(INK_HOT, 0.55 + 0.4 * e), 0.065)
 			var closing := lerpf(reach, Rules.NIAN_LIMB_RADIUS + 0.2, e)
 			_ink_ring(lp, closing - 0.14, closing + 0.14, Color(INK_HOT, 0.35 + 0.5 * e), 0.07)
 		elif _jerk_s[jk] > 0.0:

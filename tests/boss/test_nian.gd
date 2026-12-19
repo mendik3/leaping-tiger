@@ -707,6 +707,30 @@ func test_a_string_jerk_rests_and_never_comes_from_a_cut_string() -> void:
 	t.done()
 
 
+func test_a_parry_that_cuts_the_string_ends_the_jerk() -> void:
+	print("nian string jerk: a Parry that cuts its string ends the jerk; the next fighter is not hit")
+	var s := nian_sim([Vector3.ZERO, Vector3.ZERO])
+	var n := nian(s)
+	n._rest(100.0)
+	var leg := n.limb_point(NianBoss.FL)
+	(s.fighters[1] as Fighter).pos = v3(leg + Vector2(2.0, 0.0))
+	(s.fighters[2] as Fighter).pos = v3(leg + Vector2(0.0, 2.0))
+	n.aim_from(leg + Vector2(1.5, 0))
+	n.take_damage(s, s.fighters[1], 5.0)
+	n.string_hp[NianBoss.FL] = n.string_max * Rules.NIAN_JERK_PARRY_SHARE * 0.5
+	var tell := roundi(Rules.NIAN_JERK_TELL * Rules.TICK_RATE)
+	var evs: Array = []
+	for k in tell + 3:
+		var f := Kit.frame(Vector2.ZERO, Vector2(-1, 0))
+		f.parry = k >= tell - 4  # fighter 1 Parries as it jerks
+		s.step({1: f})
+		evs.append_array(s.events)
+	t.check(not Kit.of(evs, "nian_jerk_parried").is_empty() and not n.string_on(NianBoss.FL),
+		"the turn-back cuts the string")
+	t.check(Kit.of(evs, "nian_hit").is_empty() and n.jerk_show[NianBoss.FL] == 0.0, "and the limp limb hits nobody")
+	t.done()
+
+
 func test_a_string_jerk_survives_save_and_restore() -> void:
 	print("nian string jerk: saved and restored mid-twitch, it jerks exactly as the original")
 	var sn := jerk_sim(2.2)
