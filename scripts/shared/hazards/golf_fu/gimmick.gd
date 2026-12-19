@@ -157,6 +157,24 @@ func friction_mult(_course: GolfFu, _pos: Vector3) -> float:
 	return 1.0
 
 
+## Multiplier on this fighter's walk here (Hazard.walk_mult: a carried ball).
+func walk_mult(_course: GolfFu, _id: int, _pos: Vector3) -> float:
+	return 1.0
+
+
+## Whether this fighter may sprint here (Hazard.sprint_ok: wading, carrying).
+func sprint_ok(_course: GolfFu, _id: int, _pos: Vector3) -> bool:
+	return true
+
+
+## A fighter (feet at height y, this radius) at `at` after the solids pushed
+## it, held on its side of this family's tall walls at any height (like
+## GolfFuWalls.hold): the spot it ends up at. Inside Fighter.step: a pure
+## function of the family's state and `course.clock`.
+func hold(_course: GolfFu, at: Vector2, _y: float, _radius: float) -> Vector2:
+	return at
+
+
 # --- Floor pieces this family added (GolfFuFloor) ----------------------------
 
 ## Whether this spot of one of this family's pieces is floor now (false: a
@@ -172,7 +190,34 @@ func piece_lift(_course: GolfFu, _piece: Dictionary, _t: float) -> float:
 	return 0.0
 
 
-# --- Bots (BotBrain asks; read only: answer from state and course.clock) -----
+# --- Bots (BotBrain's Golf-Fu play asks every family; read only: answer from
+# state and course.clock) ------------------------------------------------------
+#
+# Where to walk: bot_keep_off, bot_walk_to (the destination), bot_walk (this
+# tick's step: round a sweep, stand still for a gap, a Swing where it stands).
+# Where to play: bot_goal. Whether and how to play: bot_hold_shot (a plain yes
+# or no, held as long as it says so) or bot_shot (knows the shot's speed, so
+# a striker can time its gap or ask for another speed; held at most
+# GOLF_FU_BOT_STRIKER_WAIT s).
+
+## Floor pieces (indices in spec["floors"]) bot `id` at `at` should not walk
+## onto now (a see-saw with a rival on it, tiles that are not whole);
+## `rivals` are the other fighters' spots (x, z). Never the piece it is on.
+func bot_keep_off(_course: GolfFu, _id: int, _at: Vector2, _rivals: Array) -> Array:
+	return []
+
+
+## Where bot `id` at `at` walks instead of `to` (a gate to wait at, its own
+## ball to pick up): `to` if this family has no say.
+func bot_walk_to(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
+	return to
+
+
+## Whether bot `id` should hold a shot from `ball` along `aim` for now (a
+## door not lined up yet, a ball to carry instead).
+func bot_hold_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2) -> bool:
+	return false
+
 
 ## A bot is about to strike its own ball from `ball` along `dir` (unit) at
 ## about `speed` m/s. {} plays it; {"wait": true} holds the shot for now (a

@@ -346,6 +346,8 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 	var spec := layout()
 	if winds(spec):
 		flat = GolfFuWalls.hold(spec, flat, radius)
+	for g: GolfFuGimmick in gimmicks:
+		flat = g.hold(self, flat, pos.y, radius)
 	return Vector3(flat.x, pos.y, flat.y)
 
 
@@ -385,6 +387,47 @@ func friction_mult(pos: Vector3) -> float:
 	for g: GolfFuGimmick in gimmicks:
 		m *= g.friction_mult(self, pos)
 	return m
+
+
+func walk_mult(id: int, pos: Vector3) -> float:
+	var m := 1.0
+	for g: GolfFuGimmick in gimmicks:
+		m *= g.walk_mult(self, id, pos)
+	return m
+
+
+func sprint_ok(id: int, pos: Vector3) -> bool:
+	for g: GolfFuGimmick in gimmicks:
+		if not g.sprint_ok(self, id, pos):
+			return false
+	return true
+
+
+# --- Bots (BotBrain asks; GolfFuGimmick's bot hooks) ---------------------------
+
+## Floor pieces bot `id` should keep off now (every family's say).
+func bot_keep_off(id: int, at: Vector2, rivals: Array) -> Array:
+	var out := []
+	for g: GolfFuGimmick in gimmicks:
+		out.append_array(g.bot_keep_off(self, id, at, rivals))
+	return out
+
+
+## Where bot `id` walks instead of `to` (the first family with a say).
+func bot_walk_to(id: int, at: Vector2, to: Vector2) -> Vector2:
+	for g: GolfFuGimmick in gimmicks:
+		var there := g.bot_walk_to(self, id, at, to)
+		if there != to:
+			return there
+	return to
+
+
+## Whether bot `id` should hold its shot from `ball` along `aim` for now.
+func bot_hold_shot(id: int, ball: Vector2, aim: Vector2) -> bool:
+	for g: GolfFuGimmick in gimmicks:
+		if g.bot_hold_shot(self, id, ball, aim):
+			return true
+	return false
 
 
 # --- Solids and gimmick families ------------------------------------------------
