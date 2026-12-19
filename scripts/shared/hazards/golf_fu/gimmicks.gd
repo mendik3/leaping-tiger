@@ -46,6 +46,8 @@ static func test_hole(id: String) -> Dictionary:
 	if not id.begins_with(TEST_PREFIX):
 		return {}
 	var k := id.trim_prefix(TEST_PREFIX)
+	if not k.is_valid_identifier():
+		return {}  # (a Room's arena choice comes from anyone: no odd paths)
 	while k != "":
 		var script := _script(k)
 		if script != null:

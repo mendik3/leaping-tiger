@@ -183,6 +183,15 @@ const GOLF_FU_PIECE_EDGE_STEPS := 30
 ## Lines along a floor piece, evenly across it, whose band edges are worked
 ## out (GolfFuFloor.strip): between them heights and progress go in proportion.
 const GOLF_FU_PIECE_LINES := 5
+
+# --- Golf-Fu gimmick tunables, one block per builder (docs/golf-fu-engine.md):
+# add yours just below your own heading, so parallel work never meets.
+# Builder A (ball surfaces): GOLF_FU_<FAMILY>_... below.
+const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
+# Builder B (strikers): GOLF_FU_<FAMILY>_... below.
+const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
+# Builder C (moving floor): GOLF_FU_<FAMILY>_... below.
+const GOLF_FU_BLOCK_C_END := 0  ## (marks the end of builder C's block)
 ## Optional keys for every winding hole (GolfFu.course resolves them once):
 ## - widths: the half-width at each waypoint (at a bend, its middle), eased
 ##   in and out between them like heights; "width" alone keeps it even. Add a

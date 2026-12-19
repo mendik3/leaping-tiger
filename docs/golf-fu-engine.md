@@ -48,7 +48,8 @@ Override only what you need (`gimmick.gd` documents each). Each is handed the `G
 | `resolve(spec)` | once per hole, throwaway instance | data into (x, z) (`GolfFuPath.path_point`), pieces into `spec["floors"]` (`GolfFuFloor.strip`); set `spec["void_edges"] = true` if your floor can open under a ball |
 | `setup(course, sim)` | the Round begins | your state |
 | `round_step(course, sim)` | every tick, before balls roll | timers, launches, drains, two fighters; a fighter touching your solid (find it here: `resolve_solid` runs in `Fighter.step` and cannot tell anyone); events `golf_fu_<key>_<what>` |
-| `swept(course, sim, by, reach, half_arc_deg, width, cuts, skip)` | a Swing, Combo hit, Signature strike or Shockwave sweeps | return `{your index: true}` struck (a gong, a dummy's Parry, a bead); projectiles do not sweep |
+| `swept(course, sim, by, reach, half_arc_deg, width, cuts, skip)` | a Swing, Combo hit, Signature strike or Shockwave sweeps | return `{your index: true}` struck (a gong, a dummy's Parry, a bead) |
+| (projectiles) | a projectile flies into a solid at least `GOLF_FU_BLOCK_HEIGHT` tall | it stops there with a `projectile_impact` event (x, z) this tick, before `round_step`: look for it in `sim.events` near your solid (the gong) |
 | `struck(course, sim, id, shot)` | a fighter struck its own ball, before it rolls | rice (0.6x pace), the tee |
 | `ball_step(course, sim, id, shot) -> bool` | before a ball rolls | you moved it yourself (a ride) |
 | `ball_bumped(course, sim, id, shot, solid, speed)` | a ball bounced off your solid (its `owner` is your key) | gong walls, the gate's gong, beads |
