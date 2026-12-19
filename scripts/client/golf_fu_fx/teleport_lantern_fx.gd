@@ -7,7 +7,11 @@ extends GolfFuFx
 ## along its way out.
 ##
 ##   var fx := TeleportLanternFx.new(); view.add_child(fx)
-##   fx.setup(mouth_a, out_a, mouth_b, out_b, Color("ffc23a"))  # each mouth (the ball's
+##   fx.attach(lantern_a, lantern_b, "gold")   # two GolfFuProps.teleport_lantern() roots, in
+##                                         # the tree: their "mouth" markers, out along -Z,
+##                                         # the pair's LANTERN_COLOURS colour; swirls flash
+##                                         # their "glow_mat" and spin their "swirl"
+##   fx.setup(mouth_a, out_a, mouth_b, out_b, Color("ffc23a"))  # or: each mouth (the ball's
 ##                                         # centre there) and the way out of it; the colour
 ##   fx.swirl_in(0)                        # one-shot: a ball went into lantern 0 (or 1)
 ##   fx.swirl_out(1)                       # one-shot: it comes out of lantern 1
@@ -24,6 +28,28 @@ var outs: Array[Vector3] = [Vector3.FORWARD, Vector3.FORWARD]
 var colour := GOLD_PAIR
 var _idle: Array[MeshInstance3D] = []
 var _paper: Array[Color] = []
+var _props: Array[Node3D] = []
+var _mats: Array[StandardMaterial3D] = []
+var _rests: Array[float] = []
+var _flash: Array[float] = [0.0, 0.0]
+
+
+func attach(lantern_a: Node3D, lantern_b: Node3D, colour_name := "gold") -> void:
+	var me := global_transform.affine_inverse() if is_inside_tree() else Transform3D()
+	var m: Array[Vector3] = []
+	var o: Array[Vector3] = []
+	for l: Node3D in [lantern_a, lantern_b]:
+		var mouth := l.get_node_or_null("mouth") as Node3D
+		m.append(me * (mouth.global_position if mouth != null else l.global_position))
+		o.append(me.basis * -l.global_transform.basis.z)
+	setup(m[0], o[0], m[1], o[1], GolfFuProps.LANTERN_COLOURS.get(colour_name, GOLD_PAIR))
+	_props = [lantern_a, lantern_b]
+	_mats.clear()
+	_rests.clear()
+	for l in _props:
+		var gm := l.get_meta("glow_mat", null) as StandardMaterial3D
+		_mats.append(gm)
+		_rests.append(gm.emission_energy_multiplier if gm != null else 0.0)
 
 
 func setup(mouth_a: Vector3, out_a: Vector3, mouth_b: Vector3, out_b: Vector3, pair_colour := GOLD_PAIR) -> void:
@@ -49,6 +75,8 @@ func _flat(d: Vector3) -> Vector3:
 
 ## A ball went into lantern k: paper spirals in, a ring closes on the mouth.
 func swirl_in(k: int) -> void:
+	_need_place()
+	_flash[k] = 1.0
 	var at := mouths[k]
 	var face := facing(outs[k])
 	var x := face.x
@@ -57,16 +85,16 @@ func swirl_in(k: int) -> void:
 		var a := TAU * (i + _rng.randf() * 0.5) / n
 		var r := _rng.randf_range(1.0, 1.6)
 		var from := at + outs[k] * _rng.randf_range(0.4, 1.4) + (x * cos(a) + Vector3.UP * sin(a)) * r
-		# In along a swirl: aimed past the mouth, turned a quarter round it.
-		var tang := (x * -sin(a) + Vector3.UP * cos(a)) * r * 1.6
 		var life := IN_TIME * _rng.randf_range(0.85, 1.1)
-		bit("chip", from, (at - from) / life + tang, life, 0.16, _paper[i % _paper.size()], 0.0, 0.0, 0.0, 0.3)
+		bit("chip", from, (at - from) / life, life, 0.16, _paper[i % _paper.size()], 0.0, 0.0, 0.0, 0.3)
 	ring(at + outs[k] * 0.3, Color(colour, 0.95), 1.6, 0.15, IN_TIME, 0.3, face)
 	glow(at, Color(colour.lightened(0.4), 0.9), 0.6, 2.2, IN_TIME + 0.1)
 
 
 ## The ball comes out of lantern k: paper bursts out, a ring opens, a flash.
 func swirl_out(k: int) -> void:
+	_need_place()
+	_flash[k] = 1.0
 	var at := mouths[k] + outs[k] * 0.3
 	var face := facing(outs[k])
 	ring(at, Color(colour, 0.95), 0.2, 1.8, 0.4, 0.3, face)
@@ -81,7 +109,16 @@ func swirl_out(k: int) -> void:
 			_paper[i % _paper.size()], 4.0, 3.0)
 
 
-func _tick(_delta: float) -> void:
+func _tick(delta: float) -> void:
 	for k in _idle.size():
 		var breathe := 0.22 + 0.1 * sin(_clock * 2.4 + k * 1.7)
-		_idle[k].set_instance_shader_parameter("tint", Color(colour, breathe))
+		_idle[k].set_instance_shader_parameter("tint", Color(colour, breathe + 0.4 * _flash[k]))
+	for k in _props.size():
+		if _flash[k] <= 0.0 or not is_instance_valid(_props[k]):
+			continue
+		_flash[k] = maxf(0.0, _flash[k] - delta * 2.0)
+		if _mats[k] != null:
+			_mats[k].emission_energy_multiplier = _rests[k] + 3.0 * _flash[k]
+		var swirl := _props[k].get_node_or_null("swirl") as Node3D
+		if swirl != null:
+			swirl.rotation.y += delta * 14.0 * _flash[k]

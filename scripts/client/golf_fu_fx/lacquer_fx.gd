@@ -9,7 +9,8 @@ extends GolfFuFx
 ##   fx.build(left, right)           # the zone's two edge lines (as band()), once
 ##   fx.skid(at, vel)                # one-shot: a skid at `at` (the floor), moving at vel
 ##
-## Budget: the shine 1 draw (all in its shader); a skid 4 bits, 1 glow.
+## The shine overlays the prop (GolfFuProps.lacquer_floor), same edges.
+## Budget: the shine 1 draw (all in its shader); a skid 6 bits, 1 glow.
 
 const SHINE := """
 shader_type spatial;
@@ -40,14 +41,14 @@ func build(left: PackedVector3Array, right: PackedVector3Array) -> void:
 	if _shine != null:
 		_shine.queue_free()
 	_shine = band(left, right, overlay_material(SHINE), 0.035)
-	var mid := (left[0] + right[right.size() - 1]) * 0.5
-	place(mid, left[0].distance_to(left[left.size() - 1]) * 0.5 + 6.0)
+	place_box(band_box)
 
 
 func skid(at: Vector3, vel: Vector3) -> void:
+	_need_place()
 	var d := Vector3(vel.x, 0, vel.z)
 	var dn := d.normalized() if d.length_squared() > 0.01 else Vector3.FORWARD
 	glow(at + Vector3.UP * 0.15, Color(CREAM, 0.85), 0.6, 1.2, 0.18)
-	for i in _count(4):
+	for i in _count(6):
 		bit("dot", at + Vector3.UP * 0.08 + dn.cross(Vector3.UP) * _rng.randf_range(-0.3, 0.3),
-			dn * _rng.randf_range(2.0, 4.0) + Vector3.UP * 0.3, 0.3, 0.12, Color.WHITE, 2.0, 3.0, 0.15)
+			dn * _rng.randf_range(3.0, 5.0) + Vector3.UP * 0.3, 0.4, 0.14, Color.WHITE, 2.0, 2.0, 0.3)

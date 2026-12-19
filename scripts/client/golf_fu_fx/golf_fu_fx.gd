@@ -38,12 +38,17 @@ static var _bit_meshes: Dictionary = {}  ## kind -> Mesh
 
 var _live: Array[Dictionary] = []  ## timed pieces: node, kind, age, life, ...
 var _pools: Dictionary = {}  ## bit kind -> Pool
+var _pool_list: Array[Pool] = []  ## the same pools, walked every frame without allocating
 var _rng := RandomNumberGenerator.new()
 var _clock := 0.0
 var _later: Array[Array] = []  ## [seconds left, Callable]
 var bits_cap := BITS_CAP
-## The box the bits stay in (parent space), for culling: set_bounds().
+## The box the bits stay in (parent space), for culling: place() / place_box().
 var _bounds := AABB(Vector3(-80, -20, -80), Vector3(160, 60, 160))
+var _placed := false
+var _warned := false
+## The box round every point of the last band() (parent space), for place_box().
+var band_box := AABB()
 var _trails: Array[Trail] = []
 var _trail_owed := 0.0
 
@@ -119,9 +124,36 @@ func _tick(_delta: float) -> void:
 ## `size` m round it.
 func place(at: Vector3, size := 12.0) -> void:
 	_rng.seed = hash(Vector2i(roundi(at.x * 10.0), roundi(at.z * 10.0)))
-	_bounds = AABB(at - Vector3(size, size * 0.5, size), Vector3(size, size * 0.5, size) * 2.0)
-	for pool: Pool in _pools.values():
+	move_bounds(at, size)
+
+
+## The bits' culling box `box` (parent space) grown by `margin` m, the seed from
+## its middle: for long or bent pieces (a band()'s band_box).
+func place_box(box: AABB, margin := 6.0) -> void:
+	var mid := box.get_center()
+	_rng.seed = hash(Vector2i(roundi(mid.x * 10.0), roundi(mid.z * 10.0)))
+	_set_bounds(box.grow(margin))
+
+
+## Moves the culling box to `size` m round `at` without touching the seed
+## (a piece that travels, like the Front-runner's lantern).
+func move_bounds(at: Vector3, size := 12.0) -> void:
+	_set_bounds(AABB(at - Vector3(size, size * 0.5, size), Vector3(size, size * 0.5, size) * 2.0))
+
+
+func _set_bounds(box: AABB) -> void:
+	_bounds = box
+	_placed = true
+	for pool in _pool_list:
 		pool.node.custom_aabb = _bounds
+
+
+## One-shots call this: an effect never set up (no place()) logs one error,
+## since its bits would cull round the origin and its seed match its kind's.
+func _need_place() -> void:
+	if not _placed and not _warned:
+		_warned = true
+		push_error("%s: call setup() before its moments" % get_script().get_global_name())
 
 
 ## How many of n to spawn at the current graphics preset (at least one).
@@ -315,6 +347,9 @@ func band(left: PackedVector3Array, right: PackedVector3Array, mat: Material, li
 			s += ((left[i] + right[i]) * 0.5).distance_to((left[i - 1] + right[i - 1]) * 0.5)
 		mids.append(s)
 	var up := Vector3.UP * lift
+	band_box = AABB(left[0], Vector3.ZERO)
+	for i in n:
+		band_box = band_box.expand(left[i]).expand(right[i])
 	for i in n - 1:
 		var wa := left[i].distance_to(right[i])
 		var wb := left[i + 1].distance_to(right[i + 1])
@@ -429,11 +464,12 @@ func _pool(kind: String) -> Pool:
 	pool.node.custom_aabb = _bounds
 	add_child(pool.node)
 	_pools[kind] = pool
+	_pool_list.append(pool)
 	return pool
 
 
 func _tick_bits(delta: float) -> void:
-	for pool: Pool in _pools.values():
+	for pool in _pool_list:
 		var n := 0
 		for i in range(pool.bits.size() - 1, -1, -1):
 			var b := pool.bits[i]
@@ -470,7 +506,7 @@ func _tick_bits(delta: float) -> void:
 ## Live bits of every kind, for budgets and tests.
 func live_bits() -> int:
 	var n := 0
-	for pool: Pool in _pools.values():
+	for pool in _pool_list:
 		n += pool.bits.size()
 	return n
 
@@ -482,7 +518,7 @@ func clear() -> void:
 			(e["node"] as Node).queue_free()
 	_live.clear()
 	_later.clear()
-	for pool: Pool in _pools.values():
+	for pool in _pool_list:
 		pool.spare.append_array(pool.bits)
 		pool.bits.clear()
 		pool.mm.visible_instance_count = 0

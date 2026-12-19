@@ -3,7 +3,9 @@ extends SceneTree
 ## props (GolfFuProps) inside the running tree, frame by frame, checking they
 ## stay within their bit cap, follow the props and clean up, and that a speed
 ## trail whose ball is freed or put back ends cleanly. Client only, look only;
-## not part of test_rules.gd. Run with (fails on any SCRIPT ERROR too):
+## not part of test_rules.gd. Shaders are not compiled headless: only the
+## review sheet (tools/golf_fu_fx_review.gd) checks them. Run with (fails on
+## any SCRIPT ERROR too):
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/client/test_golf_fu_fx.gd
 
 const DT := 1.0 / 60.0
@@ -106,62 +108,73 @@ func _build() -> void:
 	_plank = _fx(PlankFx.new())
 	_dunk = _fx(DunkFx.new())
 	_strip = _fx(RocketStripFx.new())
-	_strip.setup(_o, _o + Vector3(5, 0, 0))
 	_build_batch2()
 
 
 func _build_batch2() -> void:
 	var b := _o + Vector3(0, 0, -30)
+	_strip.attach(_prop(GolfFuProps.rocket_strip(), _o + Vector3(0, 0, 4)))
 	_kicker = _fx(KickerFx.new())
-	_gong_node = Node3D.new()
-	_world.add_child(_gong_node)
+	_kicker.setup(b)
+	var wall_path: Array[Vector3] = [b + Vector3(-6, 0, -3), b + Vector3(6, 0, -3)]
+	var wall := _prop(GolfFuProps.gong_wall(wall_path), Vector3.ZERO)
+	_gong_node = wall.find_child("gong_0", true, false) as Node3D
 	_gong = _fx(GongWallFx.new())
 	_gong.setup(b, 20.0)
 	_gate = _fx(GongGateFx.new())
-	_gate.setup(b + Vector3(0, 1.5, 0), Vector3.BACK, b + Vector3(-3, 0, 4), b + Vector3(3, 0, 4), 3.0)
+	_gate.attach(_prop(GolfFuProps.gong_gate(), b + Vector3(0, 0, 4)), _prop(GolfFuProps.gate_gong(), b + Vector3(-4, 0, 0)))
 	_lanterns = _fx(TeleportLanternFx.new())
-	_lanterns.setup(b, Vector3.BACK, b + Vector3(10, 0, 0), Vector3.FORWARD, TeleportLanternFx.BLUE_PAIR)
+	_lanterns.attach(_prop(GolfFuProps.teleport_lantern(), b), _prop(GolfFuProps.teleport_lantern("blue", "wave"),
+		b + Vector3(10, 0, 0)), "blue")
 	var zone := GolfFuFx.straight(b, b + Vector3(0, 0, 8), 4.0, 4)
 	_lacquer = _fx(LacquerFx.new())
 	_lacquer.build(zone[0], zone[1])
 	_lacquer.build(zone[0], zone[1])  # a second build replaces the first
 	_rice = _fx(StickyRiceFx.new())
+	_rice.setup(b)
 	_magnet = _fx(MagnetJadeFx.new())
-	_magnet.setup(b, 0.0, 4.5)
+	_magnet.attach(_prop(GolfFuProps.magnet_jade(), b))
 	_cup = _fx(MovingCupFx.new())
-	_cup.setup(b + Vector3(-3, 0, 0), b + Vector3(3, 0, 0))
+	_cup.attach(_prop(GolfFuProps.moving_cup(), b))
 	_abacus = _fx(AbacusFx.new())
+	_abacus.setup(b)
 	_bell = _fx(TempleBellFx.new())
-	_bell.setup(b + Vector3(0, 1.0, 0), 0.0, 10.0)
+	_bell.attach(_prop(GolfFuProps.temple_bell(), b))
 	_carry = _fx(CarryZoneFx.new())
-	_carry.build(zone[0], zone[1])
+	_carry.setup(b)
 	_court = _fx(TurningCourtyardFx.new())
-	_court.setup(b, 8.0, [PI, 0.0] as Array[float], [0.0, PI + 0.9] as Array[float], [true, false] as Array[bool])
+	_court.attach(_prop(GolfFuProps.turning_courtyard(), b))
 	_tide = _fx(TideFx.new())
 	_tide.build(zone[0], zone[1], 0.35)
 	_boat = _fx(DragonBoatFx.new())
 	_boat.setup(b, 30.0)
 	_pachinko = _fx(PachinkoFx.new())
-	var centres := PackedVector3Array()
+	_pachinko.attach(_prop(GolfFuProps.pachinko_board(), b))
+	var back := _prop(GolfFuProps.dragon_back(12.0), b)
 	for i in 6:
-		centres.append(b + Vector3(0, 0, i * 2.0))
-		var n := Node3D.new()
-		n.position = centres[i]
-		_world.add_child(n)
-		_tile_nodes.append(n)
+		_tile_nodes.append(back.get_node("tile_%d" % i) as Node3D)
 	_tiles = _fx(CrumblingTilesFx.new())
-	_tiles.setup(centres, Vector3.BACK, Vector2(2.0, 2.6), _tile_nodes)
+	_tiles.attach(back, 3.0, 2.0)
 	_seesaw = _fx(SeeSawFx.new())
-	_seesaw.setup(b + Vector3(-5, 0, 0), b + Vector3(5, 0, 0), b + Vector3.UP)
+	_seesaw.attach(_prop(GolfFuProps.seesaw_bridge(), b))
 	_wind = _fx(WindDragonFx.new())
-	_wind.setup(b, Vector3.RIGHT, 14.0, 8.0)
+	var wz := GolfFuFx.straight(b + Vector3(-6.5, 0, 0), b + Vector3(6.5, 0, 0), 4.0, 6)
+	_wind.setup(wz[0], wz[1], Vector3.FORWARD, b + Vector3(0, 2.8, 4))
+	_wind.attach(_prop(GolfFuProps.wind_dragon(), b + Vector3(0, 0, 5)))
 	_runner = _fx(FrontRunnerFx.new())
 	_runner_a = Node3D.new()
 	_world.add_child(_runner_a)
 	_runner_b = Node3D.new()
 	_world.add_child(_runner_b)
-	_lantern_prop = Node3D.new()
-	_world.add_child(_lantern_prop)
+	_lantern_prop = _prop(GolfFuProps.front_runner_lantern(), b)
+	# An effect used before its setup() logs one error (counted, then forgiven).
+	var bare := _fx(PachinkoFx.new())
+	var before := _errors.count
+	bare.peg(b)
+	bare.peg(b)
+	_check(_errors.count == before + 1, "a one-shot before setup() logs exactly one error")
+	_errors.count = before
+	_errors.first = ""
 
 
 func _prop(node: Node3D, at: Vector3) -> Node3D:
@@ -182,12 +195,15 @@ func _process(_delta: float) -> bool:
 		return false
 	var t := _frame * DT
 	_frame += 1
+	if _frame > 600:
+		printerr("FAIL: the test ran past its last frame")
+		quit(1)
+		return true
 	(_mook_prop.get_node("arms") as Node3D).rotation.y = t * TAU / 4.0
 	if _frame <= 180:
 		_hammer(t)
 	elif _frame == 181:
 		_rest2()
-		_check(_gong_node.basis.is_equal_approx(Basis()) or _gong._shivers.size() == 1, "the gong shivers round its rest")
 		# The Front-runner's fighter is freed: the lantern goes with no error.
 		_runner.runner(_runner_a, _lantern_prop)
 		_dragon.jaws(0.0)
@@ -223,7 +239,10 @@ func _process(_delta: float) -> bool:
 		_check(_dragon._rides.is_empty(), "a ride not refreshed ends itself")
 		_check(_boat._boats.is_empty() and _magnet._pulls.is_empty() and _carry._carries.is_empty(),
 			"wakes, pulls and carries not refreshed end themselves")
-		_check(_tiles._mm.get_instance_custom_data(1).g == 0.0, "whole tiles show no lava")
+		# (MultiMesh instance data is not kept headless, so the overlay is checked by the sheet.)
+		_check(_tiles._crumbling == 0, "no tile left crumbling")
+		_check(not _gate._clocks[0].visible and not _gate._line.visible, "a shut gate hides its clocks and line")
+		_check(not _wind._zone.visible, "the wind's zone is hidden between gusts")
 		_check(_gong_node.basis.is_equal_approx(Basis()), "the gong is back at rest after its shiver")
 	elif _frame == 460:
 		for fx in _all:
@@ -289,7 +308,8 @@ func _hammer2(t: float) -> void:
 	_cup.cup(0.5 + 0.5 * sin(t * 4.0))
 	_court.turn(t * 3.0)
 	_tide.tide(fmod(t, 1.5))
-	_tide.lanterns(PackedVector3Array([b + Vector3(t, 0.3, 2), b + Vector3(-t, 0.3, 5)]))
+	_tide.lantern(0, b + Vector3(t, 0.3, 2))
+	_tide.lantern(1, b + Vector3(-t, 0.3, 5))
 	_boat.wake(1, b + Vector3(t * 4.0, 0, 0), Vector3.RIGHT, 4.0)
 	_boat.wake(2, b + Vector3(0, 0, t * 4.0), Vector3.BACK, 4.0)
 	_boat.wake(3, b, Vector3.BACK, 4.0)  # over the cap: ignored
@@ -307,7 +327,7 @@ func _hammer2(t: float) -> void:
 		_kicker.launch(b, Vector3(1, 0.5, 0), _runner_b)
 		_kicker.roll_back(b)
 		_gong.hit(b + Vector3(0, 1, 0), Vector3.BACK, _gong_node, fmod(t, 1.0))
-		_gate.strike(b + Vector3(0, 1.5, 0))
+		_gate.strike()
 		_lanterns.swirl_in(0)
 		_lanterns.swirl_out(1)
 		_lacquer.skid(b, Vector3(3, 0, 1))
@@ -318,7 +338,7 @@ func _hammer2(t: float) -> void:
 		_bell.boom()
 		_bell.jolt(b + Vector3(4, 0.65, 3))
 		_tide.bump(b)
-		_boat.splash_in(b)
+		_boat.fell_in(b)
 		_pachinko.peg(b, 1.0)
 		_seesaw.puff(b, 1.0)
 

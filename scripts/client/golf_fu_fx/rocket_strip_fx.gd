@@ -8,7 +8,11 @@ extends GolfFuFx
 ## whatever was boosted.
 ##
 ##   var fx := RocketStripFx.new(); view.add_child(fx)
-##   fx.setup(from, to, 1.3)          # the strip, boosting from -> to, its width
+##   fx.attach(strip, 1.8, 4.5)       # GolfFuProps.rocket_strip(width, length)'s root, in the
+##                                    # tree: it boosts along its -Z; the effect then shows
+##                                    # its "armed" or "spent" and its "flare" on a launch
+##   fx.setup(from, to, 1.8)          # or without the prop: from -> to is the boost (the
+##                                    # strip's length), width across the lane
 ##   fx.set_armed(level)              # every frame from the sim: 1 armed .. 0 spent
 ##   fx.launch(at, dir)               # one-shot: something boosted at `at` along dir
 ##   fx.speed_trail(ball_node, 0.6)   # a trail follows the node (GolfFuFx)
@@ -52,6 +56,36 @@ var _glow: MeshInstance3D
 var _pulse := 0.0
 var _armed := 1.0
 var _fizz_owed := 0.0
+var _prop: Node3D
+var _flare := 0.0
+var _arrow: StandardMaterial3D
+var _arrow_rest := 1.0
+
+
+func attach(strip: Node3D, strip_width := 1.8, length := 4.5) -> void:
+	var me := global_transform.affine_inverse() if is_inside_tree() else Transform3D()
+	var t := me * strip.global_transform
+	setup(t * Vector3(0, 0, length * 0.5), t * Vector3(0, 0, -length * 0.5), strip_width)
+	_prop = strip
+	_arrow = strip.get_meta("arrow_mat", null) as StandardMaterial3D
+	_arrow_rest = _arrow.emission_energy_multiplier if _arrow != null else 1.0
+	_show_prop()
+
+
+func _show_prop() -> void:
+	if _prop == null or not is_instance_valid(_prop):
+		return
+	var armed := _prop.get_node_or_null("armed") as Node3D
+	var spent := _prop.get_node_or_null("spent") as Node3D
+	var flare := _prop.get_node_or_null("flare") as Node3D
+	if armed != null:
+		armed.visible = _armed >= 1.0
+	if spent != null:
+		spent.visible = _armed < 1.0
+	if flare != null:
+		flare.visible = _flare > 0.0
+	if _arrow != null:
+		_arrow.emission_energy_multiplier = _arrow_rest * (1.0 if _armed >= 1.0 else 0.15)
 
 
 ## The strip's ends (it boosts from -> to) and width, in this node's parent space.
@@ -64,8 +98,7 @@ func setup(start: Vector3, end: Vector3, strip_width := 1.3) -> void:
 		_glow.queue_free()
 	_mat = overlay_material(GLOW_SHADER)
 	_mat.set_shader_parameter("tint", ARMED_GLOW)
-	# The glow runs across the lane (the rockets lie side by side along from -> to)
-	# and spills a little past the prop.
+	# The glow lies under the whole strip and spills a little past it.
 	var edges := straight(from, to, width * 1.5)
 	_glow = band(edges[0], edges[1], _mat, 0.04)
 
@@ -74,9 +107,12 @@ func setup(start: Vector3, end: Vector3, strip_width := 1.3) -> void:
 ## Coming back to 1 relights the fuses with a flourish.
 func set_armed(level: float) -> void:
 	var l := clampf(level, 0.0, 1.0)
+	var was := _armed
 	if l >= 1.0 and _armed < 1.0:
 		_relight()
 	_armed = l
+	if (was >= 1.0) != (l >= 1.0):
+		_show_prop()
 
 
 ## Something is boosted at `at` along dir: launch pops running ahead along it,
@@ -85,6 +121,8 @@ func launch(at: Vector3, dir: Vector3) -> void:
 	var flat := Vector3(dir.x, 0, dir.z)
 	var d := flat.normalized() if flat.length_squared() > 0.001 else Vector3.FORWARD
 	_pulse = 1.0
+	_flare = 0.25
+	_show_prop()
 	ring(at + Vector3.UP * 0.05, Color(SPARK[1], 0.95), 0.3, 1.6, 0.35, 0.35)
 	spray("puff", 6, at + Vector3.UP * 0.2, -d + Vector3.UP * 0.5, 1.0, 0.8, 2.0, 0.8, 0.5, [SMOKE], -0.6, 2.5, 0.0, 2.2)
 	for i in 4:
@@ -107,14 +145,21 @@ func _relight() -> void:
 
 func _reset() -> void:
 	_pulse = 0.0
+	_flare = 0.0
+	_show_prop()
 
 
 func _tick(delta: float) -> void:
 	_pulse = maxf(0.0, _pulse - delta * 2.0)
+	if _flare > 0.0:
+		_flare -= delta
+		if _flare <= 0.0:
+			_show_prop()
 	if _mat == null:
 		return
 	_mat.set_shader_parameter("pulse", _pulse)
 	_mat.set_shader_parameter("armed", _armed)
+	_glow.visible = _armed > 0.0 or _pulse > 0.0
 	# Fuses fizz along the strip while armed.
 	_fizz_owed += delta * 6.0 * GameSettings.particle_density() * (1.0 if _armed >= 1.0 else 0.0)
 	while _fizz_owed >= 1.0:

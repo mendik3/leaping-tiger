@@ -11,14 +11,16 @@ extends GolfFuFx
 ##                                   # is downstream), and how deep the full flood stands
 ##   fx.tide(level)                  # every frame from the hole's clock: 0 drained .. 1 flooded;
 ##                                   # 0..1 the water creeps in from the banks and rises
-##   fx.lanterns(points)             # every frame: the floating lanterns' centres (the sim's
-##                                   # soft Bumpers; at most LANTERNS)
+##   fx.lantern(i, at)               # every frame per floating lantern (the sim's soft
+##                                   # Bumpers, i from 0, at most LANTERNS): its centre;
+##                                   # a lantern not refreshed for 0.2 s is dropped
 ##   fx.bump(at)                     # one-shot: a ball knocked a lantern
 ##
 ## Budget: the water 1 draw (ripples, foam and lantern reflections in its
 ## shader); each lantern 1 glow; a bump 4 bits, 1 ring.
 
-const LANTERNS := 8
+const LANTERNS := 5
+const TIMEOUT := 0.2
 const LANTERN := Color("ffb44d")
 const FOAM := Color("f4f8f2")
 
@@ -31,12 +33,12 @@ uniform vec4 foam : source_color = vec4(0.96, 0.97, 0.95, 1.0);
 uniform vec4 lamp : source_color = vec4(1.0, 0.7, 0.3, 1.0);
 uniform float level = 1.0;
 uniform float flow = 2.0;
-uniform vec3 lanterns[8];
+uniform vec3 lanterns[5];
 uniform int lantern_count = 0;
 varying vec3 world;
 %s
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world = VERTEX;  // the band's own space: the parent's, as the lantern points are
 }
 void fragment() {
 	float w = UV2.x;
@@ -70,6 +72,8 @@ var _mat: ShaderMaterial
 var _water: MeshInstance3D
 var _glows: Array[MeshInstance3D] = []
 var _points := PackedVector3Array()
+var _since := PackedFloat32Array()
+var _count_live := 0
 var _level := 0.0
 
 
@@ -80,6 +84,8 @@ func build(left: PackedVector3Array, right: PackedVector3Array, flood_depth := 0
 	_mat = overlay_material(WATER)
 	_water = band(left, right, _mat, 0.0)
 	_points.resize(LANTERNS)
+	_since.resize(LANTERNS)
+	_since.fill(10.0)
 	for g in _glows:
 		g.queue_free()
 	_glows.clear()
@@ -88,11 +94,14 @@ func build(left: PackedVector3Array, right: PackedVector3Array, flood_depth := 0
 		g.scale = Vector3.ONE * 1.6
 		g.visible = false
 		_glows.append(g)
-	place((left[0] + right[right.size() - 1]) * 0.5, left[0].distance_to(left[left.size() - 1]) * 0.5 + 6.0)
+	place_box(band_box)
 	tide(0.0)
 
 
 func tide(level: float) -> void:
+	if _mat == null:
+		_need_place()
+		return
 	_level = clampf(level, 0.0, 1.0)
 	_mat.set_shader_parameter("level", _level)
 	# Rises from just under the floor to its full depth as it covers.
@@ -100,16 +109,12 @@ func tide(level: float) -> void:
 	_water.visible = _level > 0.0
 
 
-func lanterns(points: PackedVector3Array) -> void:
-	var n := mini(points.size(), LANTERNS)
-	for i in LANTERNS:
-		var on := i < n
-		_glows[i].visible = on
-		if on:
-			_points[i] = points[i]
-			_glows[i].position = points[i] + Vector3.UP * 0.5
-	_mat.set_shader_parameter("lanterns", _points)
-	_mat.set_shader_parameter("lantern_count", n if _level > 0.0 else 0)
+func lantern(i: int, at: Vector3) -> void:
+	if i < 0 or i >= _since.size():
+		return
+	_points[i] = at
+	_since[i] = 0.0
+	_glows[i].position = at + Vector3.UP * 0.5
 
 
 func bump(at: Vector3) -> void:
@@ -117,7 +122,23 @@ func bump(at: Vector3) -> void:
 	spray("dot", 4, at + Vector3.UP * 0.2, Vector3.UP, 1.0, 1.5, 3.0, 0.5, 0.12, [FOAM, LANTERN], 7.0)
 
 
-func _tick(_delta: float) -> void:
-	for i in _glows.size():
-		if _glows[i].visible:
+func _tick(delta: float) -> void:
+	if _mat == null:
+		return
+	# Lanterns refreshed lately, packed at the front for the shader (the order
+	# changes only when one drops out).
+	var n := 0
+	for i in LANTERNS:
+		_since[i] += delta
+		var on := _since[i] <= TIMEOUT and _level > 0.0
+		_glows[i].visible = on
+		if on:
 			_glows[i].set_instance_shader_parameter("tint", Color(LANTERN, 0.45 + 0.1 * sin(_clock * 3.0 + i)))
+			if n != i:
+				_points[n] = _points[i]
+			n += 1
+	if _level > 0.0:
+		_mat.set_shader_parameter("lanterns", _points)
+	if n != _count_live:
+		_count_live = n
+		_mat.set_shader_parameter("lantern_count", n)

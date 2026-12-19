@@ -1,33 +1,37 @@
 class_name CrumblingTilesFx
 extends GolfFuFx
-## The dragon's back, its Collapsing tiles (client only, look only): a tile
-## starting to crumble cracks with ember-orange light spreading through it
-## (and shakes, if its node is given) with grit trickling off; as it goes, a
-## burst of dust, chips and embers falls away and a lava glow shows through
-## the hole; regrowing, the tile's outline glows up from below and it rises
-## lit, finishing with a chime of sparkles.
+## The dragon's back, its Collapsing tiles (client only, look only), on
+## GolfFuProps.dragon_back(): a tile starting to crumble cracks with
+## ember-orange light spreading through it, and shakes harder and harder with grit
+## trickling off its edges; as it goes, its slab is hidden in a burst of
+## dust, stone chips and embers and a lava glow shows through the hole below;
+## regrowing, the slab rises back up with its outline glowing, finishing with a
+## ring and a chime of sparkles.
 ##
 ##   var fx := CrumblingTilesFx.new(); view.add_child(fx)
-##   fx.setup(centres, along, Vector2(2.0, 2.6), tile_nodes)  # each tile's top centre, the
-##                                         # bridge's direction, tile length and width, and
-##                                         # optionally each tile's node (shaken, lifted)
+##   fx.attach(back, 3.0, 2.0)            # dragon_back(length, width, tile)'s root, in the
+##                                        # tree; its width and tile length
 ##   fx.tile(i, CrumblingTilesFx.CRUMBLING, u)   # every frame per tile from the sim:
-##                                         # its phase and how far through it (0..1)
+##                                        # its phase and how far through it (0..1)
 ##
-## Budget: all the cracks and lava glows 1 draw (a MultiMesh, 2 per tile);
-## crumbling 6 grit a second per tile; a tile going 16 bits, 1 ring; a regrow
-## finishing 6 bits, 1 ring.
+## The cracks and lava are this effect's (one MultiMesh, 2 instances a tile,
+## zero-sized while not shown); it also owns each tile node's position and its
+## "slab"'s visibility (and the prop's "cracks"/"lava"/"crack_mat", if any):
+## the view must not set them. Crumbling to gone
+## and regrowing to whole fire their moment once; any other jump (a late
+## join, a reset) just shows the state. An unchanged tile costs nothing.
+## Budget: crumbling 6 grit a second per tile; a tile going 18 bits, 1 ring;
+## a regrow 1 glow, then 6 bits and 1 ring as it finishes.
 
 enum { WHOLE, CRUMBLING, GONE, REGROWING }
 
 const EMBER := Color("ff8a2a")
 const EMBER_HOT := Color("ffd24a")
 const DUST := Color(0.72, 0.68, 0.62, 0.75)
-const STONE: Array[Color] = [Color("8ea595"), Color("5d7568"), Color("34463d")]
-const LAVA_DEPTH := 1.6  ## m under the tile top the lava glow lies
-const SHAKE := 0.05  ## m at the end of crumbling
-const SINK := 0.5  ## m a regrowing tile rises from
-
+const STONE: Array[Color] = [Color("4a4440"), Color("2f2a28"), Color("6a6058")]
+const SHAKE := 0.12  ## m at the end of crumbling
+const SINK := 0.6  ## m a regrowing tile rises from
+const LAVA_DEPTH := 2.0  ## m under the tile top the lava glow lies
 const TILE := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
@@ -78,33 +82,46 @@ void fragment() {
 }
 """
 
-var centres := PackedVector3Array()
-var along := Vector3.FORWARD
-var size := Vector2(2.0, 2.6)
-var _nodes: Array[Node3D] = []
-var _rest: PackedVector3Array = PackedVector3Array()
+const CRACK_GLOW := Vector2(1.5, 7.0)  ## the crack material's energy from crumbling's start to its end
+
+var width := 3.0
+var length := 2.0
+var _tiles: Array[Node3D] = []
+var _rest := PackedVector3Array()
+var _centres := PackedVector3Array()  ## this node's space
 var _phase := PackedInt32Array()
 var _u := PackedFloat32Array()
+var _crumbling := 0
 var _grit_owed := 0.0
+var _side := Vector3.RIGHT
+var _along := Vector3.FORWARD
 var _mm: MultiMesh
 var _mm_node: MultiMeshInstance3D
 
 
-func setup(tile_centres: PackedVector3Array, bridge_dir: Vector3, tile_size := Vector2(2.0, 2.6),
-		tile_nodes: Array[Node3D] = []) -> void:
-	centres = tile_centres
-	var flat := Vector3(bridge_dir.x, 0, bridge_dir.z)
-	along = flat.normalized() if flat.length_squared() > 0.001 else Vector3.FORWARD
-	size = tile_size
-	_nodes = tile_nodes.duplicate()
-	_rest.resize(_nodes.size())
-	for i in _nodes.size():
-		_rest[i] = _nodes[i].position if is_instance_valid(_nodes[i]) else Vector3.ZERO
-	var n := centres.size()
-	_phase.resize(n)
+func attach(back: Node3D, back_width := 3.0, tile_length := 2.0) -> void:
+	width = back_width
+	length = tile_length
+	_tiles.clear()
+	_centres.clear()
+	var me := global_transform.affine_inverse() if is_inside_tree() else Transform3D()
+	var i := 0
+	while back.has_node("tile_%d" % i):
+		var t := back.get_node("tile_%d" % i) as Node3D
+		_tiles.append(t)
+		_centres.append(me * t.global_position)
+		i += 1
+	_rest.resize(_tiles.size())
+	for k in _tiles.size():
+		_rest[k] = _tiles[k].position
+	_phase.resize(_tiles.size())
 	_phase.fill(WHOLE)
-	_u.resize(n)
+	_u.resize(_tiles.size())
 	_u.fill(0.0)
+	_crumbling = 0
+	var b := me.basis * back.global_transform.basis
+	_side = b.x.normalized()
+	_along = -b.z.normalized()
 	if _mm_node != null:
 		_mm_node.queue_free()
 	_ensure_shared()
@@ -112,102 +129,130 @@ func setup(tile_centres: PackedVector3Array, bridge_dir: Vector3, tile_size := V
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_custom_data = true
 	_mm.mesh = _plane
-	_mm.instance_count = n * 2
-	var side := along.cross(Vector3.UP)
-	for i in n:
-		var b := Basis(side * size.y, Vector3.UP, along * size.x)
-		_mm.set_instance_transform(i * 2, Transform3D(b, centres[i] + Vector3.UP * 0.03))
-		_mm.set_instance_custom_data(i * 2, Color(0, 0, 0, 0))
-		var lb := Basis(side * size.y * 1.4, Vector3.UP, along * size.x * 1.4)
-		_mm.set_instance_transform(i * 2 + 1, Transform3D(lb, centres[i] - Vector3.UP * LAVA_DEPTH))
-		_mm.set_instance_custom_data(i * 2 + 1, Color(0, 0, 0, 1))
+	_mm.instance_count = _tiles.size() * 2
+	for k in _tiles.size():
+		_mm.set_instance_transform(k * 2, Transform3D(Basis().scaled(Vector3.ZERO), _centres[k]))
+		_mm.set_instance_transform(k * 2 + 1, Transform3D(Basis().scaled(Vector3.ZERO), _centres[k]))
+		_mm.set_instance_custom_data(k * 2 + 1, Color(0, 0, 0, 1))
 	_mm_node = MultiMeshInstance3D.new()
 	_mm_node.multimesh = _mm
 	_mm_node.material_override = overlay_material(TILE)
 	_mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mm_node)
-	if n > 0:
-		var mid := (centres[0] + centres[n - 1]) * 0.5
-		place(mid, centres[0].distance_to(centres[n - 1]) * 0.5 + 6.0)
+	if _tiles.size() > 0:
+		var box := AABB(_centres[0], Vector3.ZERO)
+		for c in _centres:
+			box = box.expand(c)
+		place_box(box, width + 4.0)
 
 
-## Tile i is in `phase` (WHOLE, CRUMBLING, GONE, REGROWING), u of the way
-## through it (0..1). Crumbling to gone and regrowing to whole fire their
-## moment once; any other jump (a late join, a reset) just shows the state.
 func tile(i: int, phase: int, u := 0.0) -> void:
-	if i < 0 or i >= centres.size():
+	if i < 0 or i >= _tiles.size():
+		if _tiles.is_empty():
+			_need_place()
 		return
 	var was := _phase[i]
+	var now_u := clampf(u, 0.0, 1.0)
+	if phase == was and phase != CRUMBLING and phase != REGROWING:
+		return
 	if phase != was:
 		if phase == GONE and was == CRUMBLING:
 			_crumble(i)
 		elif phase == WHOLE and was == REGROWING:
 			_regrown(i)
+		elif phase == REGROWING:
+			glow(_centres[i] + Vector3.UP * 0.05, Color(EMBER, 0.6), width * 0.9, width * 1.2, 0.5, false)
+		_crumbling += (1 if phase == CRUMBLING else 0) - (1 if was == CRUMBLING else 0)
 	_phase[i] = phase
-	_u[i] = clampf(u, 0.0, 1.0)
+	_u[i] = now_u
+	_show(i)
+
+
+func _show(i: int) -> void:
+	var t := _tiles[i]
+	if not is_instance_valid(t):
+		return
+	var phase := _phase[i]
+	var u := _u[i]
+	var slab := t.get_node_or_null("slab") as Node3D
+	var cracks := t.get_node_or_null("cracks") as Node3D
+	var lava := t.get_node_or_null("lava") as Node3D
+	var crack_mat := t.get_meta("crack_mat", null) as StandardMaterial3D
+	if slab != null:
+		slab.visible = phase != GONE
+	if cracks != null:
+		cracks.visible = phase == CRUMBLING or phase == REGROWING
+	if lava != null:
+		lava.visible = phase == GONE or (phase == REGROWING and u < 0.8)
+	if crack_mat != null:
+		match phase:
+			CRUMBLING:
+				crack_mat.emission_energy_multiplier = lerpf(CRACK_GLOW.x, CRACK_GLOW.y, u)
+			REGROWING:
+				crack_mat.emission_energy_multiplier = lerpf(CRACK_GLOW.y, CRACK_GLOW.x, u)
+			_:
+				crack_mat.emission_energy_multiplier = CRACK_GLOW.x
+	var offset := Vector3.ZERO
+	if phase == CRUMBLING:
+		var amp := SHAKE * u
+		offset = Vector3(sin(_clock * 53.0 + i) * amp, 0, cos(_clock * 47.0 + i * 2.0) * amp * 0.5)
+	elif phase == REGROWING:
+		offset = Vector3.DOWN * SINK * (1.0 - u) * (1.0 - u)
+	t.position = _rest[i] + offset
+	# The overlay: cracks on the tile (moving with it), lava under its hole.
 	var crack := 0.0
-	var lava := 0.0
+	var lava_a := 0.0
 	var rise := 0.0
-	var drop := 0.0
 	match phase:
 		CRUMBLING:
-			crack = 0.25 + 0.75 * _u[i]
+			crack = 0.25 + 0.75 * u
 		GONE:
-			lava = 1.0
+			lava_a = 1.0
 		REGROWING:
-			lava = 1.0 - _u[i]
-			rise = 1.0 - _u[i] * 0.6
-			drop = SINK * (1.0 - _u[i]) * (1.0 - _u[i])
-	_mm.set_instance_custom_data(i * 2, Color(crack, 0, rise, 0) if phase != GONE else Color(0, 0, 0, 0))
-	_mm.set_instance_custom_data(i * 2 + 1, Color(0, lava, 0, 1))
-	var t := _mm.get_instance_transform(i * 2)
-	t.origin = centres[i] + Vector3.UP * (0.03 - drop)
-	_mm.set_instance_transform(i * 2, t)
-	if i < _nodes.size() and is_instance_valid(_nodes[i]):
-		var node := _nodes[i]
-		node.visible = phase != GONE
-		var shake := Vector3.ZERO
-		if phase == CRUMBLING:
-			var amp := SHAKE * _u[i]
-			shake = Vector3(sin(_clock * 53.0 + i) * amp, 0, cos(_clock * 47.0 + i * 2.0) * amp)
-		node.position = _rest[i] + shake - Vector3.UP * drop
+			lava_a = 1.0 - u
+			rise = 1.0 - u * 0.6
+	var top := Basis(_side * width, Vector3.UP, _along * length)
+	var none := Basis().scaled(Vector3.ZERO)
+	var on_top := crack > 0.0 or rise > 0.0
+	_mm.set_instance_transform(i * 2, Transform3D(top if on_top else none, _centres[i] + offset + Vector3.UP * 0.04))
+	_mm.set_instance_custom_data(i * 2, Color(crack, 0, rise, 0))
+	_mm.set_instance_transform(i * 2 + 1, Transform3D(Basis(_side * width * 1.3, Vector3.UP, _along * length * 1.3) if lava_a > 0.0 else none,
+		_centres[i] - Vector3.UP * LAVA_DEPTH))
+	_mm.set_instance_custom_data(i * 2 + 1, Color(0, lava_a, 0, 1))
 
 
 func _crumble(i: int) -> void:
-	var at := centres[i]
-	ring(at + Vector3.UP * 0.05, Color(EMBER, 0.85), 0.5, size.y * 0.9, 0.35, 0.5)
-	spray("puff", 7, at, Vector3.UP, 1.4, 0.8, 2.0, 0.7, 0.55, [DUST], -0.3, 2.5, 0.0, 1.8)
-	var side := along.cross(Vector3.UP)
+	var at := _centres[i]
+	ring(at + Vector3.UP * 0.05, Color(EMBER, 0.9), 0.5, width * 0.9, 0.35, 0.5)
+	spray("puff", 8, at, Vector3.UP, 1.4, 1.0, 2.4, 0.8, 0.65, [DUST], -0.3, 2.5, 0.0, 1.8)
 	for k in _count(6):
-		var p := at + side * _rng.randf_range(-0.45, 0.45) * size.y + along * _rng.randf_range(-0.45, 0.45) * size.x
+		var p := at + _side * _rng.randf_range(-0.45, 0.45) * width + _along * _rng.randf_range(-0.45, 0.45) * length
 		bit("chip", p, Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(-0.5, 0.5), _rng.randf_range(-0.6, 0.6)),
-			0.9, 0.22, STONE[k % 3], 12.0)
-	spray("dot", 4, at, Vector3.UP, 1.0, 2.0, 4.0, 0.6, 0.12, [EMBER, EMBER_HOT], 4.0)
+			0.9, 0.28, STONE[k % 3], 12.0)
+	spray("dot", 4, at, Vector3.UP, 1.0, 2.0, 4.0, 0.6, 0.14, [EMBER, EMBER_HOT], 4.0)
 
 
 func _regrown(i: int) -> void:
-	var at := centres[i] + Vector3.UP * 0.05
-	ring(at, Color(EMBER_HOT, 0.8), size.y * 0.4, size.y * 0.9, 0.35, 0.4)
-	spray("dot", 6, at + Vector3.UP * 0.2, Vector3.UP, 1.0, 1.0, 2.5, 0.5, 0.12, [EMBER_HOT, CREAM], 3.0)
+	var at := _centres[i] + Vector3.UP * 0.05
+	ring(at, Color(EMBER_HOT, 0.85), width * 0.4, width * 0.95, 0.35, 0.4)
+	spray("dot", 6, at + Vector3.UP * 0.2, Vector3.UP, 1.0, 1.0, 2.5, 0.5, 0.14, [EMBER_HOT, CREAM], 3.0)
 
 
 func _reset() -> void:
 	_phase.fill(WHOLE)
-	for i in centres.size():
-		tile(i, WHOLE, 0.0)
+	_u.fill(0.0)
+	_crumbling = 0
+	for i in _tiles.size():
+		_show(i)
 
 
 func _tick(delta: float) -> void:
-	if _mm == null:
+	if _crumbling <= 0:
 		return
-	var crumbling := 0
 	for i in _phase.size():
 		if _phase[i] == CRUMBLING:
-			crumbling += 1
-	if crumbling == 0:
-		return
-	_grit_owed += delta * 6.0 * crumbling * GameSettings.particle_density()
-	var side := along.cross(Vector3.UP)
+			_show(i)
+	_grit_owed += delta * 6.0 * _crumbling * GameSettings.particle_density()
 	while _grit_owed >= 1.0:
 		_grit_owed -= 1.0
 		var k := _rng.randi() % _phase.size()
@@ -216,5 +261,5 @@ func _tick(delta: float) -> void:
 				k = (k + j) % _phase.size()
 				break
 		var edge := 1.0 if _rng.randf() < 0.5 else -1.0
-		var p := centres[k] + side * edge * size.y * 0.5 + along * _rng.randf_range(-0.5, 0.5) * size.x
-		bit("puff", p, Vector3(0, -1.0, 0), 0.6, 0.25, DUST, 4.0, 1.0, 0.0, 1.4)
+		var p := _centres[k] + _side * edge * width * 0.5 + _along * _rng.randf_range(-0.5, 0.5) * length
+		bit("puff", p, Vector3(0, -1.0, 0), 0.7, 0.35, DUST, 4.0, 1.0, 0.0, 1.4)

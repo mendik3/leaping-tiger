@@ -5,14 +5,16 @@ extends GolfFuFx
 ## and paddle splashes along its sides keeping time with its drummer.
 ##
 ##   var fx := DragonBoatFx.new(); view.add_child(fx)
-##   fx.setup(river_middle, 40.0)          # optional: culling box round its run
+##   fx.setup(river_middle, 40.0)          # the middle and half size of its run (first)
 ##   fx.wake(boat_id, bow, dir, speed)     # every frame a boat is on the water: its bow
 ##                                         # at the waterline, heading, speed (m/s); not
 ##                                         # refreshed for 0.2 s, its wake stops
-##   fx.splash_in(at)                      # one-shot: something fell off it into the water
+##   fx.fell_in(at)                        # one-shot: something fell off it into the water
 ##
+## Boats ride GolfFuProps.dragon_boat() (origin on the water, bow at -Z,
+## LENGTH long). Boat ids are 0 or more.
 ## Budget: per boat about 18 foam dabs and 6 drops a second at 4 m/s (2 boats
-## at most); a splash in 10 bits, 2 rings.
+## at most); something falling in 10 bits, 2 rings.
 
 const FOAM := Color(0.95, 0.97, 0.95, 0.85)
 const FOAM_DIM := Color(0.8, 0.88, 0.88, 0.7)
@@ -53,7 +55,8 @@ func wake(boat_id: int, bow: Vector3, dir: Vector3, speed := 4.0) -> void:
 	b.since = 0.0
 
 
-func splash_in(at: Vector3) -> void:
+func fell_in(at: Vector3) -> void:
+	_need_place()
 	ring(at, Color(FOAM, 0.9), 0.3, 1.6, 0.45, 0.35)
 	ring(at, Color(FOAM_DIM, 0.7), 0.2, 2.2, 0.7, 0.5, Basis(), 0.12)
 	spray("dot", 10, at + Vector3.UP * 0.1, Vector3.UP, 0.8, 2.0, 4.5, 0.6, 0.13, [DROP, FOAM], 9.0)

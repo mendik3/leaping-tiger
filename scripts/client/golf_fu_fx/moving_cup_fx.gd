@@ -6,7 +6,9 @@ extends GolfFuFx
 ## heading; the turn-arounds at each end flare as the cup reaches them.
 ##
 ##   var fx := MovingCupFx.new(); view.add_child(fx)
-##   fx.setup(a, b, 0.9)          # the track's two ends (floor height) and groove width
+##   fx.attach(cup, 3.0)          # GolfFuProps.moving_cup(track)'s root, in the tree: the
+##                                # groove runs along its X, and cup() slides its "cup"
+##   fx.setup(a, b, 0.9)          # or: the track's two ends (floor height) and groove width
 ##   fx.cup(u)                    # every frame from the hole's clock: 0 at a .. 1 at b
 ##
 ## Budget: the groove 1 draw, the patch 1 glow; a turn-around 1 ring, 4 bits.
@@ -37,7 +39,9 @@ var _mat: ShaderMaterial
 var _groove: MeshInstance3D
 var _patch: MeshInstance3D
 var _u := -1.0
-var _heading := 1.0
+var _heading := 0.0
+var _cup_node: Node3D
+var _track := 3.0
 
 
 func setup(end_a: Vector3, end_b: Vector3, width := 0.9) -> void:
@@ -56,18 +60,31 @@ func setup(end_a: Vector3, end_b: Vector3, width := 0.9) -> void:
 	place((a + b) * 0.5, a.distance_to(b) * 0.5 + 5.0)
 
 
+func attach(cup_root: Node3D, track := 3.0) -> void:
+	var me := global_transform.affine_inverse() if is_inside_tree() else Transform3D()
+	var t := me * cup_root.global_transform
+	_track = track
+	setup(t * Vector3(-track, 0, 0), t * Vector3(track, 0, 0), 1.0)
+	_cup_node = cup_root.get_node_or_null("cup") as Node3D
+
+
 func cup(u: float) -> void:
+	if _mat == null:
+		_need_place()
+		return
 	var now := clampf(u, 0.0, 1.0)
+	if _cup_node != null and is_instance_valid(_cup_node):
+		_cup_node.position.x = lerpf(-_track, _track, now)
 	if _u >= 0.0:
 		var h := signf(now - _u)
 		if h != 0.0:
-			if h != _heading:
+			if _heading != 0.0 and h != _heading:
 				_turn(a.lerp(b, _u))
 			_heading = h
 	_u = now
 	var at := a.lerp(b, now)
 	_mat.set_shader_parameter("cup", 0.6 + a.distance_to(b) * now)
-	_mat.set_shader_parameter("heading", _heading)
+	_mat.set_shader_parameter("heading", _heading if _heading != 0.0 else 1.0)
 	_patch.position = at + Vector3.UP * 0.04
 
 
@@ -78,3 +95,4 @@ func _turn(at: Vector3) -> void:
 
 func _reset() -> void:
 	_u = -1.0
+	_heading = 0.0

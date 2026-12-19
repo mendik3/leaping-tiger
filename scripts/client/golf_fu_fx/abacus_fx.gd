@@ -2,11 +2,10 @@ class_name AbacusFx
 extends GolfFuFx
 ## The Giant abacus (client only, look only): a strike shoving a bead throws a
 ## burst of wood chips and dust off its face with an ensō standing across the
-## rod; beads knocking together clack with a smaller burst between them; a
-## bead stopping hard at a rod's end thumps.
+## rod; beads knocking together clack with a smaller burst between them.
 ##
 ##   var fx := AbacusFx.new(); view.add_child(fx)
-##   fx.setup(middle, 12.0)               # optional: culling box round the rods
+##   fx.setup(middle, 12.0)               # the abacus's middle and half size (first)
 ##   fx.shove(at, along, power)           # one-shot: a bead struck at `at` (its surface),
 ##                                        # sent along the rod `along`, power 0..1 (speed / 8 m/s)
 ##   fx.clack(at, along)                  # one-shot: two beads meet at `at`
@@ -22,6 +21,7 @@ func setup(middle: Vector3, size := 12.0) -> void:
 
 
 func shove(at: Vector3, along: Vector3, power := 1.0) -> void:
+	_need_place()
 	var p := clampf(power, 0.2, 1.0)
 	var d := along.normalized() if not along.is_zero_approx() else Vector3.RIGHT
 	ring(at, Color(CREAM, 0.95), 0.3, 1.2 + p, 0.32, 0.35, facing(d))
@@ -34,6 +34,7 @@ func shove(at: Vector3, along: Vector3, power := 1.0) -> void:
 
 
 func clack(at: Vector3, along: Vector3) -> void:
+	_need_place()
 	var d := along.normalized() if not along.is_zero_approx() else Vector3.RIGHT
 	ring(at, Color(CREAM, 0.85), 0.2, 0.9, 0.22, 0.4, facing(d))
 	spray("chip", 3, at, Vector3.UP, 1.2, 1.5, 3.0, 0.5, 0.13, WOOD, 9.0, 1.0)
