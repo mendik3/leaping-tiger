@@ -21,7 +21,7 @@ The modules in `scripts/shared/hazards/golf_fu/` are static and keep no state:
 | `sight.gd` | `GolfFuSight` | bots' sight lines (`clear_line`, `sight_ahead`, risky lines) |
 | `gimmick.gd` | `GolfFuGimmick` | the base class of a gimmick family: every hook, doing nothing, documented |
 | `gimmicks.gd` | `GolfFuGimmicks` | finds a hole's families, and their test holes, by file name; `RESERVED` key names |
-| `gimmicks/<key>.gd` | one per family | `bridges` (Bridges and Planks); skeletons `gong_gates` (B), `see_saws` and `crumbling_tiles` (C) |
+| `gimmicks/<key>.gd` | one per family | `bridges` (Bridges and Planks); `gong_gates` (B); builder C's `see_saws`, `crumbling_tiles`, `winds`, `carry`, `courts` (the turning courtyard) and `tide` (shallows, boats, floating lanterns) |
 
 Client side: `arena_views/golf_fu.gd` is the hole's view; `golf_fu_floor_view.gd` draws walls and has `build_deck()` for deck-like pieces; `arena_views/golf_fu/gimmick_view.gd` is the base of a family's look; `arena_views/golf_fu_props.gd` (`GolfFuProps`) and `scripts/client/golf_fu_fx/` (`GolfFuFx`) are the prop and effect kits.
 
@@ -59,11 +59,13 @@ Override only what you need (`gimmick.gd` documents each). Each is handed the `G
 | `cup_at(course, cup) -> Vector2` | everyone asking `course.cup()` | the moving cup (the roll, bots and `to_cup` follow; draw your own flag) |
 | `solids(course, t, out)` | collisions | `GolfFuSolids.disc` / `segment` with `owner = key`, a `tag` and your own `bounce` |
 | `fighter_drift`, `move_mult`, `friction_mult` | inside `Fighter.step` | pure functions of your state and `course.clock` |
+| `walk_mult(course, id, pos)`, `sprint_ok(course, id, pos)` | inside `Fighter.step` (Hazard's per-fighter hooks) | a carried ball (0.75x, no sprint), wading |
+| `hold(course, at, y, radius)` | inside `Fighter.step` (`resolve_solid`, after the walls) | your own tall walls, held at any height (the courtyard ring) |
+| `bot_keep_off`, `bot_walk_to`, `bot_hold_shot` | the Golf-Fu bot | pieces to keep off now, somewhere else to walk (a gate, a ball to carry), a putt to hold (a door not lined up) |
 | `piece_open(course, piece, at)`, `piece_lift(course, piece, t)` | the floor asks | a gone tile, a tilted deck; floor, rails, heights and progress follow |
 | `to_array()`, `apply_array(view)` | snapshots | what your view needs |
 | `leave(id)` | a fighter left | forget it |
 
-Not here yet: per-fighter movement (a carrying fighter at 0.75x, no sprint) belongs to step 2's fighter rules.
 
 ## State rules
 
@@ -84,7 +86,7 @@ Not here yet: per-fighter movement (a carrying fighter at 0.75x, no sprint) belo
 - A piece with `footing: false` (every Bridge) never becomes a fighter's footing: a fighter rung out from it comes back at the end it stepped on from, and a ball Dunked off it at the end nearer where it was struck from.
 - Rails: a ball leaving the floor is pushed back across whichever part it is most on, if that edge has a rail or a wall and no family lets it over. A railless piece, an `open` stretch or `void_edges` lets it fall: a Dunk.
 - Pass `course` for the live floor, `null` for the fixed shape (view meshes, bots' sight lines).
-- A round piece (the courtyard's disc) is not a strip: builder C adds a disc kind to `floor.gd` (the one family builder who may touch that file).
+- A round piece (the courtyard's disc) is not a strip: `GolfFuFloor.disc()` makes one (`"disc": true`, `a == b ==` its centre, `half` its radius); over it height, slope and progress are the band's at the nearest centreline point.
 - Bots walk onto a piece to play a ball resting on it, aim along it, and treat a Plank's sides as open edges.
 
 ## Walls
