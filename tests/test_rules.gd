@@ -195,6 +195,7 @@ func _init() -> void:
 		test_light_mouse_cheese_snapshot_sync,
 		test_light_mouse_cheese_slow_prediction_replay,
 		test_light_frog_smack_is_parried,
+		test_light_frog_tongue_reels_in_a_heavy,
 		test_light_frog_smack_spares_a_teammate,
 		test_light_duck_glide_is_long_and_steerable,
 		test_light_duck_drops_early_and_whacks,
@@ -3417,6 +3418,29 @@ func test_light_frog_smack_is_parried() -> void:
 	check(smacked and parried, "the late smack is parried")
 	check(frog.state == Fighter.State.KNOCKBACK or frog.balance < Rules.BALANCE_MAX, "the frog is thrown back")
 	check(frog.vel.z > 0.0 or frog.pos.z > 0.5, "away from the panda, back down the lane (z %.2f)" % frog.pos.z)
+	done()
+
+
+func test_light_frog_tongue_reels_in_a_heavy() -> void:
+	print("Ping-Pong Smash: the tongue reels even a steady heavy from the far end of the lane into the paddle's reach")
+	for a: String in ["elephant", "rhino", "panda", "bear", "tiger"]:
+		var r := float(Rules.archetype(String(Rules.ANIMALS[a]["archetype"]))["radius"])
+		var sim := duel("frog", a, Vector3.ZERO, Vector3(0, 0, -(float(Rules.signature("frog")["range"]) + r - 0.05)))
+		use_sig(sim)
+		var smacked := false
+		for i in 30:
+			run(sim, 1)
+			smacked = smacked or sim.events.any(func(ev: Dictionary) -> bool:
+				return String(ev["t"]) == "sig_fx" and String(ev["k"]) == "smack")
+		check(smacked, "the %s at full Balance is pulled in and smacked" % a)
+	# Struck away by someone else on the way in, the tongue lets go of it.
+	var sim2 := duel("frog", "elephant", Vector3.ZERO, Vector3(0, 0, -6.0))
+	var e: Fighter = sim2.fighters[2]
+	use_sig(sim2)
+	run(sim2, int(0.2 * Rules.TICK_RATE) + 3)
+	e.apply_hit(Vector2(0, -1), 0.5, 1.0)
+	run(sim2, 2)
+	check(e.vel.z < 0.0, "a fighter knocked away mid-pull is not reeled back (vel z %.1f)" % e.vel.z)
 	done()
 
 

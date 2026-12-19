@@ -3927,10 +3927,21 @@ const CHEESE_MAX := 2            ## puddles one mouse can have down at once
 # it back out along the lane (the way it came) as soon as its edge comes within
 # PADDLE_REACH of the frog's, or, at PADDLE_LAST into the move, if it is within
 # PADDLE_LATE_REACH by then; else the paddle swings at air. The smack is a
-# Signature strike: a Parry turns it back on the frog.
+# Signature strike: a Parry turns it back on the frog. The tongue reels its
+# catch in: while the pulled fighter flies (knockback, not a Smash) and is
+# further than PADDLE_REEL_TO, it is kept coming at the frog fast enough to be
+# there by PADDLE_REEL_BY into the move, so even a heavy one at full Balance
+# from the lane's far end is within PADDLE_LATE_REACH for the late smack (and
+# can still stand and Parry it). Armor, a rooted stance or a Dodge still beat
+# the pull, and the reel lets go of a fighter struck again on the way or that
+# starts its Recovery, and never reels a ball.
 const PADDLE_REACH := 0.7
 const PADDLE_LATE_REACH := 1.8
 const PADDLE_LAST := 0.75
+const PADDLE_REEL_TO := 1.2         ## m (edge to edge) the reel brings it within
+const PADDLE_REEL_BY := 0.6         ## s into the move it should be there
+const PADDLE_REEL_MIN_SPEED := 3.0  ## m/s toward the frog at least, so the flight never peters out short
+const PADDLE_REEL_MAX_SPEED := 14.0  ## m/s the reel never pulls faster than (a late straggler does not snap in)
 const PADDLE_CHARGE := 0.9
 const PADDLE_POWER := 1.15
 const PADDLE_DRAIN := 1.0

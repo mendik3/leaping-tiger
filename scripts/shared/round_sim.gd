@@ -1470,7 +1470,8 @@ func cheese_to_array() -> Array:
 ## Lily-Za's Ping-Pong Smash: the fighter his tongue caught (_lashed) is
 ## smacked by the paddle back out along the lane, the way it came, as soon as
 ## it is close enough (Rules.PADDLE_*); a Parry turns the smack back on the
-## frog. If the frog is struck or the move ends first, the paddle misses.
+## frog. Until then the tongue reels it in (_tongue_reel). If the frog is struck or
+## the move ends first, the paddle misses.
 func _paddle(f: Fighter) -> void:
 	var o := _combat_target(int(_lashed[f.id]))
 	if f.state != Fighter.State.SIGNATURE or not f.is_in() or o == null or not o.is_in():
@@ -1490,6 +1491,33 @@ func _paddle(f: Fighter) -> void:
 	elif late:
 		_lashed.erase(f.id)
 		_sig_fx(f, "whiff")
+	else:
+		_tongue_reel(f, o, edge)
+
+
+## The frog's tongue reels in o, edge metres from it: while o is still flying
+## from the pull (knockback, not a Smash), it keeps coming at the frog at least
+## fast enough to be within Rules.PADDLE_REEL_TO by Rules.PADDLE_REEL_BY into
+## the move, in the late smack's reach. A flight already fast enough is left
+## alone, and so is one that is no longer the tongue's: struck again since the
+## pull (its since_hit is younger than the pull), in its Recovery, or a ball.
+func _tongue_reel(f: Fighter, o: Fighter, edge: float) -> void:
+	if o.state != Fighter.State.KNOCKBACK or o.smash_out or edge <= Rules.PADDLE_REEL_TO \
+			or o is GongBall or o.recovery_time >= 0.0:
+		return
+	var since_pull := f.state_time - float(f.signature().get("windup", 0.0))
+	if o.since_hit < since_pull - 1.5 * Rules.DT:
+		return  # someone else's hit since: that flight is theirs
+	var to := Vector2(f.pos.x - o.pos.x, f.pos.z - o.pos.z)
+	if to.length() < 0.01:
+		return
+	to = to.normalized()
+	var left := maxf(Rules.PADDLE_REEL_BY - f.state_time, Rules.DT)
+	var need := clampf((edge - Rules.PADDLE_REEL_TO) / left, Rules.PADDLE_REEL_MIN_SPEED, Rules.PADDLE_REEL_MAX_SPEED)
+	if Vector2(o.vel.x, o.vel.z).dot(to) >= need:
+		return
+	o.vel.x = to.x * need
+	o.vel.z = to.y * need
 
 
 ## Auntie Yaya lands from her Umbrella Glide: a scolding whack all round her
