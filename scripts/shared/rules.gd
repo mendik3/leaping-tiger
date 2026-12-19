@@ -256,7 +256,48 @@ const GOLF_FU_GAUNTLET_LAG := 0.7
 const GOLF_FU_BOT_STRIKER_WAIT := 6.0
 const GOLF_FU_BOT_STRIKER_LOOK := 3.0
 # (gong gate)
+## The gong gate (GolfFuGongGates, hole data "gong_gates"): a railed bridge
+## with a portcullis where it leaves the band. Striking the gong (a Swing,
+## Combo hit or Signature sweep, a projectile landing within
+## GOLF_FU_GATE_PROJECTILE_ROOM m of it, or a ball into it at
+## GOLF_FU_GATE_BALL m/s or more) opens it for GOLF_FU_GATE_OPEN s; striking it
+## while open does nothing. Shut, the portcullis is a GOLF_FU_GATE_BAR m solid
+## across the bridge; as it falls it shoves a fighter under it to the side its
+## centre is on (a Hazard strike: knock GOLF_FU_GATE_KNOCK m/s, drain
+## GOLF_FU_GATE_DRAIN), and a ball to its near side. The gong's face is
+## GOLF_FU_GATE_GONG_HALF m either side of its middle on a stand
+## GOLF_FU_GATE_STAND m either side, GOLF_FU_GATE_GONG_THICK m thick.
+const GOLF_FU_GATE_OPEN := 4.0
+const GOLF_FU_GATE_BALL := 3.0
+const GOLF_FU_GATE_PROJECTILE_ROOM := 1.2
+const GOLF_FU_GATE_BAR := 0.15
+const GOLF_FU_GATE_KNOCK := 5.0
+const GOLF_FU_GATE_DRAIN := 8.0
+const GOLF_FU_GATE_GONG_HALF := 0.85
+const GOLF_FU_GATE_STAND := 1.15
+const GOLF_FU_GATE_CLEAR := 3.3  ## m: a fighter higher than this is not under the falling portcullis
+const GOLF_FU_GATE_GONG_THICK := 0.2
+## Bots: a ball must reach the gate line this many s before it shuts; a bot
+## goes to strike the gong for its own ball when the shut gate lies within
+## GOLF_FU_GATE_BOT_LOOK m along that ball's line.
+const GOLF_FU_GATE_BOT_SPARE := 0.4
+const GOLF_FU_GATE_BOT_LOOK := 30.0
 # (temple bell)
+## The temple bell (GolfFuTempleBells, hole data "temple_bells"): a solid
+## GOLF_FU_BELL_SOLID m round, its frame's posts GOLF_FU_BELL_POST m round
+## GOLF_FU_BELL_POSTS m either side. A fighter knocked into it at
+## GOLF_FU_BELL_KNOCK m/s or more (walking never) rings it: every ball resting
+## (slower than GOLF_FU_BELL_REST m/s) within GOLF_FU_BELL_RADIUS m gets a push
+## of GOLF_FU_BELL_SHAKE m/s, its way drawn from the Round's seeded generator.
+## Then it rests GOLF_FU_BELL_COOLDOWN s.
+const GOLF_FU_BELL_SOLID := 1.3
+const GOLF_FU_BELL_POST := 0.25
+const GOLF_FU_BELL_POSTS := 2.3
+const GOLF_FU_BELL_KNOCK := 5.0
+const GOLF_FU_BELL_REST := 0.3
+const GOLF_FU_BELL_RADIUS := 10.0
+const GOLF_FU_BELL_SHAKE := 4.0
+const GOLF_FU_BELL_COOLDOWN := 4.0
 # (water wheels)
 # (abacus)
 # (taiko drums)
