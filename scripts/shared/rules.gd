@@ -569,7 +569,7 @@ const GOLF_FU_COURSES := {
 		"heights": [0.0, 0.0, 0.0, 0.0, 0.6, 0.6, 0.6],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(153, 0), "bumpers": [Vector3(36, -0.5, 1.0)]},
 		"rice": [[24.0, 30.0, 1.0, 4.4], [42.0, 48.0, -4.4, -1.4], [144.0, 147.0, -4.7, -3.0], [156.0, 158.5, -5.4, 5.4]],
-		"lacquer": [[62.0, 158.0, -4.4, 4.4]],
+		"lacquer": [[62.0, 158.0]],
 		"magnets": [Vector3(153.0, 2.8, 4.5)]},
 	# 4. Thunder Drums: a tight Z of three terraces (0, 1.2, 2.4 m) joined by
 	# two gong-wall hairpins, up a 0.5 m tier step to the drum dais. Drum A
