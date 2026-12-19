@@ -135,10 +135,19 @@ func set_team(peer: int, id: int, team: int) -> void:
 		room.set_team(peer, id, team)
 
 
-func add_bot(peer: int) -> void:
+func add_bot(peer: int, level: String = Rules.BOT_DEFAULT_LEVEL) -> void:
 	var room := _room_of(peer)
 	if room:
-		var err := room.add_bot()
+		var err := room.add_bot(level)
+		if err != "":
+			Net.send_error(peer, err)
+
+
+## One bot's difficulty level (Room.set_bot_level decides who may).
+func set_bot_level(peer: int, id: int, level: String) -> void:
+	var room := _room_of(peer)
+	if room:
+		var err := room.set_bot_level(peer, id, level)
 		if err != "":
 			Net.send_error(peer, err)
 

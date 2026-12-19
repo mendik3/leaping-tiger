@@ -4,7 +4,7 @@ extends Control
 ## card whose page changes as you go: the main list (Play, Training, Tutorial,
 ## Settings, Credits, Quit), Play (Host match, Join, Quick match vs bots),
 ## the join page (the host's address, and a Room code for a dedicated
-## server), the quick match's bots, Training's dummy, and the "coming soon" stubs.
+## server), the quick match's bots and their level, Training's dummy, and the "coming soon" stubs.
 ## It only asks; client.gd answers through MatchFlow. Client only.
 ##
 ## Keys, mouse and (later) a gamepad: focus moves with ui_up/ui_down, ui_accept
@@ -12,7 +12,7 @@ extends Control
 
 signal host_requested(player_name: String, address: String)
 signal join_requested(player_name: String, address: String, code: String)
-signal quick_requested(player_name: String, bots: int)
+signal quick_requested(player_name: String, bots: int, level: String)
 signal training_requested(player_name: String, dummy: String)
 signal tutorial_requested(player_name: String)
 signal settings_requested
@@ -35,6 +35,8 @@ var _addr_edit: LineEdit
 var _code_edit: LineEdit
 var _bots: int = 1
 var _bot_buttons: Array[Button] = []
+var _bot_level: String = Rules.BOT_DEFAULT_LEVEL  ## the quick match's bots' level (Rules.BOT_LEVEL_NAMES)
+var _level_buttons: Array[Button] = []
 var _dummy: String = Rules.DUMMY_MODES[0]
 var _dummy_buttons: Array[Button] = []
 var _status: Label
@@ -136,6 +138,17 @@ func set_player_name(n: String) -> void:
 
 func player_name() -> String:
 	return _name_edit.text.strip_edges()
+
+
+## The quick match's bot level to show picked (client.gd passes the remembered one).
+func set_bot_level(level: String) -> void:
+	_bot_level = level if Rules.BOT_LEVEL_NAMES.has(level) else Rules.BOT_DEFAULT_LEVEL
+	for i in _level_buttons.size():
+		_level_buttons[i].set_pressed_no_signal(Rules.BOT_LEVEL_NAMES[i] == _bot_level)
+
+
+func bot_level() -> String:
+	return _bot_level
 
 
 func set_address(a: String) -> void:
@@ -274,25 +287,51 @@ func _build_quick() -> void:
 				_bots = n)
 		row.add_child(b)
 		_bot_buttons.append(b)
+	box.add_child(Ornament.new("", "how hard should they fight?"))
+	var level_row := HBoxContainer.new()
+	level_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	level_row.add_theme_constant_override("separation", 12)
+	box.add_child(level_row)
+	var level_group := ButtonGroup.new()
+	for level: String in Rules.BOT_LEVEL_NAMES:
+		var b := Button.new()
+		MenuKit.style_toggle(b, false)
+		b.text = level.capitalize()
+		b.button_group = level_group
+		b.custom_minimum_size = Vector2(86, 48)
+		b.button_pressed = level == _bot_level
+		b.toggled.connect(func(on: bool) -> void:
+			if on:
+				_bot_level = level)
+		level_row.add_child(b)
+		_level_buttons.append(b)
 	MenuKit.note(box, "Pick your fighter in the Room, then start.", 15)
 	var go := Button.new()
 	go.text = "Fight!"
 	UiStyle.style_hero_button(go, 28)
 	MenuKit.focusable(go, 36)
-	go.pressed.connect(func() -> void: quick_requested.emit(player_name(), _bots))
+	go.pressed.connect(func() -> void: quick_requested.emit(player_name(), _bots, _bot_level))
 	box.add_child(go)
 	var back := _back(box, "play")
-	for i in _bot_buttons.size():
-		var b := _bot_buttons[i]
-		b.focus_neighbor_bottom = b.get_path_to(go)
-		b.focus_neighbor_top = b.get_path_to(back)
-		b.focus_neighbor_left = b.get_path_to(_bot_buttons[(i + 2) % 3])
-		b.focus_neighbor_right = b.get_path_to(_bot_buttons[(i + 1) % 3])
-	go.focus_neighbor_top = go.get_path_to(_bot_buttons[0])
+	# Up and down: back, bots, level, Fight!, back; left and right go along a row.
+	_link_row(_bot_buttons, back, _level_buttons[0])
+	_link_row(_level_buttons, _bot_buttons[0], go)
+	go.focus_neighbor_top = go.get_path_to(_level_buttons[0])
 	go.focus_neighbor_bottom = go.get_path_to(back)
 	back.focus_neighbor_top = back.get_path_to(go)
 	back.focus_neighbor_bottom = back.get_path_to(_bot_buttons[0])
 	_first["quick"] = go
+
+
+## Focus for a row of toggles: left and right wrap along it, up goes to `above`
+## and down to `below`.
+func _link_row(row: Array[Button], above: Control, below: Control) -> void:
+	for i in row.size():
+		var b := row[i]
+		b.focus_neighbor_top = b.get_path_to(above)
+		b.focus_neighbor_bottom = b.get_path_to(below)
+		b.focus_neighbor_left = b.get_path_to(row[(i + row.size() - 1) % row.size()])
+		b.focus_neighbor_right = b.get_path_to(row[(i + 1) % row.size()])
 
 
 func _build_training() -> void:

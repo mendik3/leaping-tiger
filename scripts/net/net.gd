@@ -8,7 +8,7 @@ extends Node
 ##   Net.create_room_on("1.2.3.4[:port]", {"name", "animal"})  a Room on a dedicated server
 ##   Net.leave()
 ##   Net.set_animal(a), set_arena(a), set_twists(on), set_teams(on),
-##   set_team(id, team), add_bot(), remove_bot(), set_training(mode), set_dummy(mode), start_match(),
+##   set_team(id, team), add_bot(level), set_bot_level(id, level), remove_bot(), set_training(mode), set_dummy(mode), start_match(),
 ##   end_match(), vote_rematch(on), leave_room()                  (Room requests)
 ## and listens to room_state_received, error_received, match_started and
 ## disconnected. During a Match it calls Net.push_input(frame) every physics
@@ -153,9 +153,15 @@ func end_match() -> void:
 	_request("end_match", [])
 
 
-## A bot fighter, played by the host, joins the Room (Room.add_bot).
-func add_bot() -> void:
-	_request("add_bot", [])
+## A bot fighter, played by the host, joins the Room at a difficulty level
+## (Rules.BOT_LEVEL_NAMES; Room.add_bot).
+func add_bot(level: String = Rules.BOT_DEFAULT_LEVEL) -> void:
+	_request("add_bot", [level])
+
+
+## Bot fighter id plays at another difficulty level (Room.set_bot_level).
+func set_bot_level(id: int, level: String) -> void:
+	_request("set_bot_level", [id, level])
 
 
 ## Makes the Room a training Room with a dummy that does `mode`
@@ -409,7 +415,15 @@ func _dispatch(peer: int, method: String, args: Array) -> void:
 		"vote_rematch":
 			if n == 1:
 				server.call("vote_rematch", peer, bool(args[0]))
-		"add_bot", "remove_bot", "start_match", "end_match", "leave_room_request":
+		"add_bot":
+			if n == 0:
+				server.call("add_bot", peer)
+			elif n == 1:
+				server.call("add_bot", peer, str(args[0]))
+		"set_bot_level":
+			if n == 2 and args[0] is int:
+				server.call("set_bot_level", peer, int(args[0]), str(args[1]))
+		"remove_bot", "start_match", "end_match", "leave_room_request":
 			server.call(method, peer)
 
 
