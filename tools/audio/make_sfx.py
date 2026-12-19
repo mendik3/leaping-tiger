@@ -5939,6 +5939,457 @@ NIAN_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float
 }
 
 
+# --- Golf-Fu course obstacles (docs/golf-fu-course.md, "Look and sound") --------
+# Koi ponds and plunge pools, the void off a Plank (a Splash, the lost-ball
+# rule), Taiko drums, the Mook jong, the bamboo Water wheel, Stream channels,
+# the Dragon mouth and Planks. Warm, wooden and bamboo: hardwood clacks,
+# hollow bamboo, stone and water. File names are proposed event names
+# (`golf_fu_<obstacle>_<what>`), like the sim's golf_fu_cup / _bump / _land.
+# Pitched parts sit on D minor pentatonic. They are matched by loudness like
+# the Bosses' cues (see BOSS_PREFIXES), each with its own offset
+# (GOLF_FU_LEVEL_DB), so the ball's splash sits under the fighter's and the
+# loops sit under play.
+
+BAMBOO_MODES = [(480.0, 0.035), (1130.0, 0.02), (2240.0, 0.011), (3700.0, 0.006)]   # a hollow bamboo tube
+JONG_MODES = [(360.0, 0.04), (870.0, 0.024), (1650.0, 0.013), (2800.0, 0.007)]      # the mook jong's hardwood
+WHEEL_MODES = [(120.0, 0.09), (290.0, 0.06), (640.0, 0.035), (1350.0, 0.018)]       # the wheel's bamboo frame
+LONG_PLANK_MODES = [(140.0, 0.07), (320.0, 0.045), (660.0, 0.028), (1240.0, 0.014)]  # a Plank over the void
+STONE_MODES = [(95.0, 0.06), (230.0, 0.035), (560.0, 0.018), (1350.0, 0.008), (2600.0, 0.004)]  # the dragon's jaws
+TAIKO_TAKES = (("D2", "D4", "A5"), ("C2", "C4", "G5"), ("F2", "F4", "C6"))  # (drum, spring from, spring to)
+JONG_CLACK_HZ = (1050.0, 1250.0, 1450.0)   # the arm's tok, one per take
+JONG_REVERSAL_NOTES = ("A4", "D5")        # the arm's spring twanging as it reverses
+PLANK_CREAK_TAKES = ((22.0, 48.0, 0.42), (40.0, 18.0, 0.5), (30.0, 60.0, 0.36))  # (jerks/s from, to, seconds)
+JONG_WHIRR_SECONDS = 1.0     # loop length; whole cycles of everything in it
+JONG_WHIRR_PASSES = 6        # arm passes in one loop (a fast spin)
+WHEEL_TURN_SECONDS = 2.8     # two paddle beats of GOLF_FU_WHEEL_BEAT (1.4 s)
+STREAM_SECONDS = 4.0         # long enough not to be heard repeating
+STREAM_BURBLES = 70          # bubbles in one stream loop
+PLANK_ROLL_SECONDS = 1.0
+PLANK_ROLL_JOINTS = 4        # board joints the ball rolls over in one loop
+GOLF_FU_LEVEL_DB = {         # dB off the boss loudness target
+    "golf_fu_splash_ball": -3.0, "golf_fu_splash_fighter": 0.0, "golf_fu_splash_void": -5.0,
+    "golf_fu_splash_return": -6.0,
+    "golf_fu_taiko_1": 0.0, "golf_fu_taiko_2": 0.0, "golf_fu_taiko_3": 0.0,
+    "golf_fu_jong_clack_1": -3.0, "golf_fu_jong_clack_2": -3.0, "golf_fu_jong_clack_3": -3.0,
+    "golf_fu_jong_strike": 0.0, "golf_fu_jong_whirr": -9.0, "golf_fu_jong_reversal": 1.0,
+    "golf_fu_wheel_turn": -10.0, "golf_fu_wheel_slap": -2.0, "golf_fu_wheel_strike": 0.0,
+    "golf_fu_stream": -14.0,
+    "golf_fu_mouth_close": -2.0, "golf_fu_mouth_open": -5.0, "golf_fu_mouth_swallow": -2.0,
+    "golf_fu_mouth_spit": -1.0,
+    "golf_fu_plank_creak_1": -6.0, "golf_fu_plank_creak_2": -6.0, "golf_fu_plank_creak_3": -6.0,
+    "golf_fu_plank_roll": -8.0,
+}
+
+
+def _loop_tone(freq: float, n: int) -> np.ndarray:
+    """A sine with a whole number of cycles in n samples, so a loop stays seamless."""
+    cycles = max(1, round(freq * n / SR))
+    return np.sin(2 * np.pi * cycles * np.arange(n) / n)
+
+
+def _loop_pulses(n: int, count: int, width: float, offset: float = 0.0) -> np.ndarray:
+    """`count` evenly spaced smooth bumps (0..1) round a loop of n samples,
+    each about `width` of the spacing wide: a periodic envelope."""
+    ph = (np.arange(n) / n * count + offset) % 1.0
+    d = np.minimum(ph, 1.0 - ph) / max(width, 1e-6)
+    return np.exp(-0.5 * (d * 3.0) ** 2)
+
+
+def _loop_creak(rng: np.random.Generator, n: int, rate: np.ndarray, modes: list[tuple[float, float]],
+                level: np.ndarray) -> np.ndarray:
+    """Stick-slip creak round a loop: jerks at `rate` a second, scaled by
+    `level`, rung circularly through `modes`, so it stays seamless."""
+    cycles = np.cumsum(rate) / SR
+    jerks = np.zeros(n)
+    idx = np.flatnonzero(np.diff(np.floor(cycles)) > 0) + 1
+    jerks[idx] = rng.uniform(0.4, 1.0, len(idx))
+    return _norm(_ring(jerks * level, modes))
+
+
+def _gulp(rng: np.random.Generator, duration: float, f_start: float, f_end: float) -> np.ndarray:
+    """A cartoon swallow 'glk': a throaty formant gliding down over a low
+    thump, closing with a wet click."""
+    t = times(duration)
+    n = len(t)
+    f0 = sweep(f_start, f_end, n)
+    voice = fft_band(np.sign(osc(f0 * 0.5, n)) * 0.3 + noise(rng, n) * 0.4, 60.0, 2500.0)
+    throat = svf_bandpass(voice, sweep(1100.0, 380.0, n), 3.0)
+    out = _norm(throat * swell(t, duration * 0.3, 1.4, duration * 0.3))
+    place(out, _norm(body_thump(f_start, f_end * 0.6, duration, duration * 0.4)), 0.0, 0.8)
+    place(out, _norm(click(rng, 0.004, 1500.0, 5000.0)), duration * 0.75, 0.35)
+    return _end_fade(_norm(out), 0.02)
+
+
+def _stone_grind(rng: np.random.Generator, duration: float, centre_from: float, centre_to: float) -> np.ndarray:
+    """Stone grinding on stone: gritty noise in a gliding band, broken into
+    grains, rung through the jaws' modes."""
+    t = times(duration)
+    n = len(t)
+    grit = svf_bandpass(noise(rng, n), sweep(centre_from, centre_to, n), 1.6) * _rough(rng, n, 90.0)
+    out = 0.6 * _norm(grit) + 0.4 * _norm(_resonate(grit, STONE_MODES, 0.3))
+    return _norm(out * swell(t, duration * 0.5, 1.2, duration * 0.3))
+
+
+def _puff(rng: np.random.Generator, duration: float, top: float, attack: float) -> np.ndarray:
+    """A soft 'poof' of smoke or dust: a rounded breath of low-passed noise."""
+    t = times(duration)
+    return _norm(fft_band(noise(rng, len(t)), 120.0, top) * attack_decay(t, attack, duration * 0.25))
+
+
+def golf_fu_splash_ball(rng: np.random.Generator) -> np.ndarray:
+    """A ball lost into a koi pond or plunge pool: a small light 'plip-bloop'
+    (a bubble note gliding up as the water closes over it), a little white
+    splash and a few droplets falling back."""
+    out = silence(0.55)
+    place(out, _small_splash(rng, 0.1), 0.0, 0.8)
+    tb = times(0.12)
+    bloop = osc(sweep(520.0, 1500.0, len(tb)), len(tb)) * attack_decay(tb, 0.003, 0.035)
+    place(out, _end_fade(_norm(bloop)), 0.006, 0.75)
+    _sprinkle(rng, out, 0.1, 0.42, 5, lambda: _bubble(rng.uniform(1300, 2600), 0.05, 1.7, 0.01), 0.35, 0.2)
+    return reverb(out, rng, length=0.5, time_constant=0.1, wet=0.15, brightness=5000.0)
+
+
+def golf_fu_splash_fighter(rng: np.random.Generator) -> np.ndarray:
+    """A fighter falling into a pond (a splash Ring-out): a heavy belly-flop
+    smack, a broad 'sploosh' of white water, a sinking gurgle and a shower of
+    drops coming back down."""
+    out = silence(1.2)
+    place(out, _small_splash(rng, 1.0), 0.0, 1.0)
+    place(out, _slap(rng, 0.06, 900.0, 5000.0, 0.012), 0.0, 0.7)
+    t = times(0.7)
+    wash = fft_band(noise(rng, len(t)), 500.0, 6000.0) * attack_decay(t, 0.02, 0.14)
+    place(out, _norm(wash), 0.01, 0.8)
+    at = 0.2
+    for i in range(6):  # the gurgle: bubbles rising past the sinking fighter, getting lower
+        place(out, _bubble(560.0 - 50 * i + rng.uniform(-30, 30), 0.07, 1.5, 0.02), at, 0.45 * 0.85 ** i)
+        at += rng.uniform(0.04, 0.07)
+    _sprinkle(rng, out, 0.3, 0.95, 12, lambda: _bubble(rng.uniform(1400, 3200), 0.05, 1.6, 0.009), 0.3, 0.35)
+    return reverb(out, rng, length=0.6, time_constant=0.14, wet=0.25, brightness=4500.0)
+
+
+def golf_fu_splash_void(rng: np.random.Generator) -> np.ndarray:
+    """A ball dropping off a Plank or the course into the void: a little
+    falling whistle (A6 sliding down to D5) fading away into airy wind."""
+    out = silence(0.75)
+    t = times(0.7)
+    f = pitch("D5") + (pitch("A6") - pitch("D5")) * np.exp(-t / 0.22)
+    tone = osc(f, len(t)) + 0.2 * osc(2 * f, len(t))
+    place(out, _end_fade(_norm(tone * attack_decay(t, 0.02, 0.22)), 0.05), 0.0, 0.7)
+    place(out, _end_fade(_recede(rng, 0.7, 3200.0, 700.0, q=1.4, attack=0.03, tc=0.2), 0.05), 0.0, 0.5)
+    return reverb(out, rng, length=0.7, time_constant=0.2, wet=0.25, brightness=4000.0)
+
+
+def golf_fu_splash_return(rng: np.random.Generator) -> np.ndarray:
+    """The lost ball popping back onto its spot: a soft 'poof' of smoke and a
+    light bamboo 'pok' on D6 with an airy lift to A6, gentle so it never
+    sounds like a reward."""
+    out = silence(0.45)
+    place(out, _puff(rng, 0.3, 1800.0, 0.025), 0.0, 1.0)
+    place(out, _norm(_resonate(_norm(wood_tok(pitch("D6"), 0.12, 0.012)), BAMBOO_MODES, 0.12)), 0.03, 0.55)
+    place(out, _end_fade(_norm(_chime(pitch("A6"), 0.25, 0.05))), 0.07, 0.18)
+    return reverb(out, rng, length=0.5, time_constant=0.1, wet=0.2, brightness=5000.0)
+
+
+def _golf_fu_taiko(rng: np.random.Generator, take: int) -> np.ndarray:
+    """A Taiko drum bounce: a deep boom on the take's drum note with a sharp
+    skin slap (so it reads over play), then a springy 'boyoing' launching up
+    from the spring note, wobbling as it flies."""
+    drum, spring_from, spring_to = TAIKO_TAKES[take]
+    out = silence(0.9)
+    place(out, _norm(taiko(rng, pitch(drum), 0.85, 0.22, slap=0.2)), 0.0, 1.0)
+    place(out, _slap(rng, 0.05, 1500.0, 5000.0, 0.01), 0.0, 0.8)
+    place(out, _norm(click(rng, 0.004, 1200.0, 6000.0)), 0.0, 0.4)
+    f_from, f_to = pitch(spring_from), pitch(spring_to)
+    boing = _spring(0.45, [(0.0, f_from), (0.08, f_to * 0.7), (0.3, f_to)], wobble=14.0, depth=0.06,
+                    harmonics=0.6)
+    place(out, _end_fade(boing, 0.04), 0.02, 0.42)
+    return reverb(out, rng, length=0.8, time_constant=0.18, wet=0.18, brightness=4000.0)
+
+
+def golf_fu_taiko_1(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_taiko(rng, 0)
+
+
+def golf_fu_taiko_2(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_taiko(rng, 1)
+
+
+def golf_fu_taiko_3(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_taiko(rng, 2)
+
+
+def _jong_clack(rng: np.random.Generator, take: int) -> np.ndarray:
+    """A Mook jong arm cracking into a ball (and its clack on each pass): a
+    hard hardwood tok rung through the post's modes, with a dry knock."""
+    out = silence(0.25)
+    place(out, _clack(rng, JONG_CLACK_HZ[take] * rng.uniform(0.98, 1.02), 0.014), 0.0, 1.0)
+    exc = silence(0.25)
+    place(exc, _norm(click(rng, 0.004, 400.0, 5000.0)), 0.0, 1.0)
+    place(out, _norm(_resonate(exc, JONG_MODES, 0.25)), 0.0, 0.6)
+    place(out, _norm(body_thump(320.0, 170.0, 0.1, 0.015)), 0.0, 0.3)
+    return _end_fade(out, 0.03)
+
+
+def golf_fu_jong_clack_1(rng: np.random.Generator) -> np.ndarray:
+    return _jong_clack(rng, 0)
+
+
+def golf_fu_jong_clack_2(rng: np.random.Generator) -> np.ndarray:
+    return _jong_clack(rng, 1)
+
+
+def golf_fu_jong_clack_3(rng: np.random.Generator) -> np.ndarray:
+    return _jong_clack(rng, 2)
+
+
+def golf_fu_jong_strike(rng: np.random.Generator) -> np.ndarray:
+    """A Mook jong arm striking a fighter: the arm's whoosh in, a heavy
+    hardwood clack, a body thump and a cloth slap."""
+    out = silence(0.45)
+    place(out, _swish(rng, 0.08, 600.0, 2800.0, q=2.0, peak_at=0.85), 0.0, 0.4)
+    hit = 0.07
+    place(out, _clack(rng, 820.0, 0.018), hit, 1.0)
+    exc = silence(0.3)
+    place(exc, _norm(click(rng, 0.005, 300.0, 4000.0)), 0.0, 1.0)
+    place(out, _norm(_resonate(exc, JONG_MODES, 0.3)), hit, 0.6)
+    place(out, _norm(body_thump(190.0, 75.0, 0.25, 0.05)), hit, 0.7)
+    place(out, _slap(rng, 0.05, 1200.0, 6000.0, 0.01), hit + 0.004, 0.45)
+    return saturate(_end_fade(out, 0.03), 1.4)
+
+
+def golf_fu_jong_whirr(rng: np.random.Generator) -> np.ndarray:
+    """A Mook jong spinning fast (spun up by a reversal), a seamless 1 s loop:
+    six arm passes whooshing by, a light wooden tick on each, and the axle's
+    creak under them. Every rate is a whole number of cycles a loop and the
+    filters are circular."""
+    n = int(round(JONG_WHIRR_SECONDS * SR))
+    whoosh = fft_band(noise(rng, n), 500.0, 3200.0)
+    passes = _loop_pulses(n, JONG_WHIRR_PASSES, 0.22)
+    body = fft_band(noise(rng, n), 120.0, 600.0) * (0.6 + 0.4 * passes)
+    out = _norm(whoosh * passes) + 0.35 * _norm(body)
+    for i in range(JONG_WHIRR_PASSES):
+        tick = _clack(rng, rng.uniform(1300, 1700), 0.006)
+        _place_wrapped(out, tick, (i + 0.5) / JONG_WHIRR_PASSES * JONG_WHIRR_SECONDS, 0.25)
+    rate = 45.0 + 15.0 * _loop_tone(2.0 / JONG_WHIRR_SECONDS, n)
+    out += 0.3 * _loop_creak(rng, n, rate, JONG_MODES, 0.7 + 0.3 * _loop_pulses(n, 2, 0.3))
+    return _loop_start(out)
+
+
+def golf_fu_jong_reversal(rng: np.random.Generator) -> np.ndarray:
+    """A Parry on a Mook jong arm reverses its spin: a loud hardwood crack, the
+    arm's spring twanging (A4 then D5, starting sharp), and its whoosh
+    swinging back the other way."""
+    out = silence(0.75)
+    place(out, _norm(stone_crack(rng, 0.2)), 0.0, 0.8)
+    place(out, _clack(rng, 1150.0, 0.02), 0.0, 1.0)
+    exc = silence(0.3)
+    place(exc, _norm(click(rng, 0.004, 400.0, 6000.0)), 0.0, 1.0)
+    place(out, _norm(_resonate(exc, JONG_MODES, 0.3)), 0.0, 0.6)
+    low, high = JONG_REVERSAL_NOTES
+    place(out, _twang(rng, low, 0.6, 0.06), 0.01, 0.5)
+    place(out, _twang(rng, high, 0.5, 0.05), 0.09, 0.4)
+    place(out, _swish(rng, 0.22, 2600.0, 700.0, q=2.0, peak_at=0.4), 0.12, 0.45)
+    return reverb(out, rng, length=0.6, time_constant=0.12, wet=0.15, brightness=5000.0)
+
+
+def golf_fu_wheel_turn(rng: np.random.Generator) -> np.ndarray:
+    """A bamboo Water wheel turning, a seamless 2.8 s loop (two paddle beats):
+    a creak groaning through the frame on each beat, the axle knocking softly,
+    water sheeting off the paddles and drips. Circular filters and
+    resonance, wrapped drips."""
+    n = int(round(WHEEL_TURN_SECONDS * SR))
+    beats = _loop_pulses(n, 2, 0.35, offset=0.5)
+    rate = 18.0 + 22.0 * beats
+    creak = _loop_creak(rng, n, rate, WHEEL_MODES, 0.25 + 0.75 * beats)
+    sheet = fft_band(noise(rng, n), 300.0, 3500.0) * _rough(rng, n, 40.0) * (0.5 + 0.5 * _loop_pulses(n, 2, 0.4))
+    out = _norm(creak) + 0.35 * _norm(sheet)
+    for i in range(2):
+        knock = _norm(_hollow_knock(rng, WHEEL_MODES, 0.4, 0.3))
+        _place_wrapped(out, knock, i * WHEEL_TURN_SECONDS / 2, 0.3)
+    for _ in range(14):
+        _place_wrapped(out, _bubble(rng.uniform(900, 2200), 0.05, 1.7, 0.01), rng.uniform(0, WHEEL_TURN_SECONDS),
+                       rng.uniform(0.1, 0.25))
+    return _loop_start(out)
+
+
+def golf_fu_wheel_slap(rng: np.random.Generator) -> np.ndarray:
+    """A Water wheel paddle slapping a ball on downstream: a wet bamboo smack
+    (a hollow tube tok and a spray), quick and bright."""
+    out = silence(0.45)
+    place(out, _slap(rng, 0.04, 1000.0, 6000.0, 0.008), 0.0, 0.8)
+    place(out, _norm(_resonate(_norm(wood_tok(pitch("A5"), 0.15, 0.012)), BAMBOO_MODES, 0.15)), 0.0, 1.0)
+    t = times(0.3)
+    spray = fft_band(noise(rng, len(t)), 1500.0, 7000.0) * attack_decay(t, 0.005, 0.05)
+    place(out, _norm(spray), 0.004, 0.5)
+    _sprinkle(rng, out, 0.05, 0.3, 5, lambda: _bubble(rng.uniform(1400, 2800), 0.04, 1.6, 0.008), 0.3, 0.15)
+    return _end_fade(out, 0.03)
+
+
+def golf_fu_wheel_strike(rng: np.random.Generator) -> np.ndarray:
+    """A Water wheel paddle thumping a fighter: a heavier wet whack, a deep
+    bamboo thud through the wheel's frame, a body thump and a slosh."""
+    out = silence(0.6)
+    place(out, _slap(rng, 0.06, 800.0, 5000.0, 0.014), 0.0, 0.8)
+    place(out, _norm(_hollow_knock(rng, WHEEL_MODES, 0.8, 0.45)), 0.0, 1.0)
+    place(out, _norm(_resonate(_norm(wood_tok(pitch("D5"), 0.15, 0.014)), BAMBOO_MODES, 0.15)), 0.0, 0.6)
+    place(out, _norm(body_thump(170.0, 60.0, 0.35, 0.07)), 0.0, 0.8)
+    place(out, _small_splash(rng, 0.5), 0.02, 0.5)
+    return saturate(_end_fade(out, 0.04), 1.4)
+
+
+def golf_fu_stream(rng: np.random.Generator) -> np.ndarray:
+    """A Stream channel's gutter water, a seamless 4 s loop meant to sit quietly
+    under play: a soft low wash moving slowly, a gentle high trickle and many
+    small burbles (wrapped round the loop; circular filters)."""
+    n = int(round(STREAM_SECONDS * SR))
+    move = 0.75 + 0.15 * _loop_tone(0.5, n) + 0.1 * _loop_tone(1.25, n)
+    wash = fft_band(noise(rng, n), 150.0, 1100.0) * move
+    trickle = fft_band(noise(rng, n), 1800.0, 5000.0) * _rough(rng, n, 12.0)
+    out = _norm(wash) + 0.25 * _norm(trickle)
+    for _ in range(STREAM_BURBLES):
+        f = rng.uniform(450, 1700)
+        _place_wrapped(out, _bubble(f, 0.06, rng.uniform(1.3, 1.8), rng.uniform(0.008, 0.016)),
+                       rng.uniform(0, STREAM_SECONDS), rng.uniform(0.15, 0.45))
+    return _loop_start(out)
+
+
+def golf_fu_mouth_close(rng: np.random.Generator) -> np.ndarray:
+    """The Dragon mouth's stone jaws shutting: a short grind as they swing,
+    then a heavy stone clunk ringing the jaws, and a little grit falling."""
+    out = silence(0.7)
+    place(out, _stone_grind(rng, 0.22, 500.0, 900.0), 0.0, 0.35)
+    hit = 0.2
+    exc = silence(0.4)
+    place(exc, _norm(click(rng, 0.006, 300.0, 4000.0)), 0.0, 1.0)
+    place(out, _norm(_resonate(exc, STONE_MODES, 0.4)), hit, 1.0)
+    place(out, _norm(body_thump(150.0, 55.0, 0.4, 0.07)), hit, 0.9)
+    place(out, _norm(stone_crack(rng, 0.5)), hit, 0.5)
+    _sprinkle(rng, out, hit + 0.04, 0.6, 6, lambda: _end_fade(_norm(stone_crack(rng, 0.0)), 0.01), 0.2, 0.12)
+    return saturate(_end_fade(out, 0.04), 1.3)
+
+
+def golf_fu_mouth_open(rng: np.random.Generator) -> np.ndarray:
+    """The Dragon mouth's jaws grinding open: a slow, rising stone-on-stone
+    grind and a low groan, ending on a soft stop."""
+    out = silence(0.85)
+    place(out, _stone_grind(rng, 0.7, 350.0, 1100.0), 0.0, 0.9)
+    t = times(0.7)
+    groan = osc(sweep(70.0, 95.0, len(t)), len(t)) * swell(t, 0.4, 1.3, 0.2)
+    place(out, _norm(groan), 0.0, 0.35)
+    exc = silence(0.25)
+    place(exc, _norm(click(rng, 0.005, 300.0, 3000.0)), 0.0, 1.0)
+    place(out, _norm(_resonate(exc, STONE_MODES, 0.25)), 0.66, 0.35)
+    return _end_fade(out, 0.05)
+
+
+def golf_fu_mouth_swallow(rng: np.random.Generator) -> np.ndarray:
+    """A ball swallowed by the Dragon mouth: a cartoon 'glk' gulp, then the
+    ball rumbling and rattling away along the stone body, getting deeper and
+    farther off over about 2 s (the ball rides 2.5 s)."""
+    out = silence(2.4)
+    place(out, _gulp(rng, 0.22, 240.0, 110.0), 0.0, 1.0)
+    d = 2.1
+    t = times(d)
+    n = len(t)
+    away = np.exp(-t / 0.9) * np.clip(t / 0.1, 0, 1)
+    rumble = fft_band(noise(rng, n), 40.0, 400.0) * _rough(rng, n, 25.0)
+    rattle = silence(d)
+    at = 0.0
+    while at < d * 0.85:  # the ball knocking along the stone throat, slowing as it goes
+        place(rattle, _norm(stone_crack(rng, 0.3)), at, rng.uniform(0.4, 1.0))
+        at += 0.035 + 0.05 * at / d + rng.uniform(0, 0.02)
+    rattle = _resonate(rattle, STONE_MODES, 0.3)
+    far = fft_band(rattle, high=2500.0) + fft_band(rattle, low=2500.0) * np.exp(-t / 0.4)
+    body = _norm(rumble) + 0.6 * _norm(far)
+    place(out, _end_fade(_norm(body * away), 0.08), 0.18, 0.7)
+    return _end_fade(out, 0.05)
+
+
+def golf_fu_mouth_spit(rng: np.random.Generator) -> np.ndarray:
+    """The dragon's tail spitting the ball out: a smoky hiss swelling from its
+    vent (the 0.5 s Telegraph), then at 0.5 s a 'ptoo' pop and the ball
+    whooshing away in a puff of smoke."""
+    out = silence(1.1)
+    t = times(0.5)
+    hiss = fft_band(noise(rng, len(t)), 800.0, 5000.0) * swell(t, 0.48, 2.0, 0.05)
+    place(out, _end_fade(_norm(hiss), 0.02), 0.0, 0.35)
+    pop = 0.5
+    place(out, _norm(body_thump(260.0, 90.0, 0.2, 0.03)), pop, 1.0)
+    place(out, _norm(click(rng, 0.005, 1200.0, 6000.0)), pop, 0.6)
+    place(out, _norm(_resonate(_norm(click(rng, 0.004, 300.0, 3000.0)), STONE_MODES, 0.2)), pop, 0.35)
+    place(out, _recede(rng, 0.45, 3500.0, 600.0, q=1.6, attack=0.008, tc=0.12), pop + 0.01, 0.7)
+    place(out, _puff(rng, 0.45, 1500.0, 0.03), pop + 0.02, 0.6)
+    return reverb(out, rng, length=0.6, time_constant=0.12, wet=0.15, brightness=4500.0)
+
+
+def _golf_fu_plank_creak(rng: np.random.Generator, take: int) -> np.ndarray:
+    """A Plank creaking under a fighter's step: a stick-slip groan through the
+    long board's modes, with a soft knock as the weight lands. Soft enough
+    to repeat on every step."""
+    rate_from, rate_to, d = PLANK_CREAK_TAKES[take]
+    out = silence(d + 0.05)
+    place(out, _norm(_plank_knock(rng, 0.3)), 0.0, 0.35)
+    place(out, _nian_creak(rng, d, rate_from, rate_to, LONG_PLANK_MODES, jitter=0.35), 0.02, 1.0)
+    return _end_fade(out, 0.03)
+
+
+def golf_fu_plank_creak_1(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_plank_creak(rng, 0)
+
+
+def golf_fu_plank_creak_2(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_plank_creak(rng, 1)
+
+
+def golf_fu_plank_creak_3(rng: np.random.Generator) -> np.ndarray:
+    return _golf_fu_plank_creak(rng, 2)
+
+
+def golf_fu_plank_roll(rng: np.random.Generator) -> np.ndarray:
+    """A ball rolling along a Plank, a seamless 1 s loop: a hollow wooden
+    rumble ringing the plank's modes, the grain buzzing under the ball and a
+    tick at each board joint. Circular filters and resonance."""
+    n = int(round(PLANK_ROLL_SECONDS * SR))
+    grain = fft_band(noise(rng, n), 80.0, 2500.0) * _rough(rng, n, 160.0)
+    hollow = _ring(grain, LONG_PLANK_MODES)
+    out = _norm(hollow) + 0.3 * _norm(fft_band(grain, 600.0, 3500.0))
+    out *= 0.85 + 0.15 * _loop_tone(PLANK_ROLL_JOINTS / PLANK_ROLL_SECONDS, n)
+    for i in range(PLANK_ROLL_JOINTS):
+        tick = _norm(_hollow_knock(rng, LONG_PLANK_MODES, 0.1, 0.15))
+        _place_wrapped(out, tick, (i + rng.uniform(0.4, 0.6)) / PLANK_ROLL_JOINTS * PLANK_ROLL_SECONDS, 0.35)
+    return _loop_start(out)
+
+
+GOLF_FU_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
+    "golf_fu_splash_ball": (golf_fu_splash_ball, 0.1),
+    "golf_fu_splash_fighter": (golf_fu_splash_fighter, 0.2),
+    "golf_fu_splash_void": (golf_fu_splash_void, 0.1),
+    "golf_fu_splash_return": (golf_fu_splash_return, 0.1),
+    "golf_fu_taiko_1": (golf_fu_taiko_1, 0.15),
+    "golf_fu_taiko_2": (golf_fu_taiko_2, 0.15),
+    "golf_fu_taiko_3": (golf_fu_taiko_3, 0.15),
+    "golf_fu_jong_clack_1": (golf_fu_jong_clack_1, 0.04),
+    "golf_fu_jong_clack_2": (golf_fu_jong_clack_2, 0.04),
+    "golf_fu_jong_clack_3": (golf_fu_jong_clack_3, 0.04),
+    "golf_fu_jong_strike": (golf_fu_jong_strike, 0.06),
+    "golf_fu_jong_whirr": (golf_fu_jong_whirr, 0.0),  # loop: no fades, seamless by construction
+    "golf_fu_jong_reversal": (golf_fu_jong_reversal, 0.1),
+    "golf_fu_wheel_turn": (golf_fu_wheel_turn, 0.0),  # loop
+    "golf_fu_wheel_slap": (golf_fu_wheel_slap, 0.05),
+    "golf_fu_wheel_strike": (golf_fu_wheel_strike, 0.08),
+    "golf_fu_stream": (golf_fu_stream, 0.0),  # loop
+    "golf_fu_mouth_close": (golf_fu_mouth_close, 0.08),
+    "golf_fu_mouth_open": (golf_fu_mouth_open, 0.08),
+    "golf_fu_mouth_swallow": (golf_fu_mouth_swallow, 0.15),
+    "golf_fu_mouth_spit": (golf_fu_mouth_spit, 0.1),
+    "golf_fu_plank_creak_1": (golf_fu_plank_creak_1, 0.05),
+    "golf_fu_plank_creak_2": (golf_fu_plank_creak_2, 0.05),
+    "golf_fu_plank_creak_3": (golf_fu_plank_creak_3, 0.05),
+    "golf_fu_plank_roll": (golf_fu_plank_roll, 0.0),  # loop
+}
+GOLF_FU_LOOPS = {"golf_fu_jong_whirr", "golf_fu_wheel_turn", "golf_fu_stream", "golf_fu_plank_roll"}
+
+
 EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "projectile_panda": (projectile_panda, 0.035),
     "projectile_bear": (projectile_bear, 0.035),
@@ -6008,11 +6459,13 @@ EFFECTS.update(OCTOPUS_EFFECTS)
 EFFECTS.update(DRAGON_EFFECTS)
 EFFECTS.update(NIAN_EFFECTS)
 EFFECTS.update(PUPPET_STAGE_EFFECTS)
+EFFECTS.update(GOLF_FU_EFFECTS)
+BOSS_LEVEL_OFFSET_DB.update(GOLF_FU_LEVEL_DB)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_gliss_{_i}"] = ((lambda i: lambda rng: hit_gliss(i, rng))(_i), 0.2)
-LOOPS = {"swing_charge"} | AI_LOOPS | UNICORN_LOOPS | JUNK_LOOPS
+LOOPS = {"swing_charge"} | AI_LOOPS | UNICORN_LOOPS | JUNK_LOOPS | GOLF_FU_LOOPS
 
 
 # The hit notes play one after another in a run, so they are matched by
@@ -6052,8 +6505,10 @@ def soft_limit(x: np.ndarray, ceiling: float, knee: float) -> np.ndarray:
 # BOSS_TRIM_DB moves a cue off that target on purpose.
 AI_LOUDNESS_DB = -16.0
 AI_MAX_LIMIT_DB = 4.0
-BOSS_PREFIXES = ("ai_", "octopus_", "junk_", "dragon_", "nian_", "firecracker_", "curtain_", "stage_")
+BOSS_PREFIXES = ("ai_", "octopus_", "junk_", "dragon_", "nian_", "firecracker_", "curtain_", "stage_",
+                 "golf_fu_")
 # junk_: the Octopus's ship life; nian_, firecracker_, curtain_ and stage_: the Marionette Nian and its stage
+# golf_fu_: the Golf-Fu course obstacles, matched the same way (offsets in GOLF_FU_LEVEL_DB)
 BOSS_TRIM_DB = {"dragon_pearl_glitch": GLITCH_TRIM_DB, "dragon_dash": DASH_TRIM_DB, **IMP_TRIM_DB}
 
 
