@@ -240,6 +240,7 @@ const GOLF_FU_SEESAW_RATE := 1.0
 const GOLF_FU_SEESAW_LIFT := 1.2
 const GOLF_FU_SEESAW_DRIFT := 2.0
 const GOLF_FU_SEESAW_BALL_WEIGHT := 0.2
+const GOLF_FU_SEESAW_TOUCH := 0.95  ## tilt at which an end touches down (its thump)
 ## Crumbling tiles, the dragon's back (gimmicks/crumbling_tiles.gd): tiles
 ## GOLF_FU_TILE_LENGTH m long; one touched by a fighter's or ball's centre is
 ## gone GOLF_FU_TILE_CRUMBLE s later, for GOLF_FU_TILE_REGROW s, the last
@@ -259,6 +260,7 @@ const GOLF_FU_COURT_TURN := 20.0
 const GOLF_FU_COURT_DOOR := 3.0
 const GOLF_FU_COURT_CROSS := 3.9
 const GOLF_FU_COURT_DEPTH := 1.4
+const GOLF_FU_COURT_STEP := 0.25  ## m along the path looking for where it crosses the rim
 const GOLF_FU_COURT_WALL := 0.15  ## m: the wall's half-thickness for balls
 const GOLF_FU_COURT_BOUNCE := 0.3  ## of a ball's speed into the wall that comes back (plaster, not a gong)
 const GOLF_FU_COURT_BOT_PACE := 6.0  ## m/s a bot reckons its putt reaches the wall at
@@ -277,6 +279,7 @@ const GOLF_FU_CARRY_PICKUP := 2.0
 const GOLF_FU_CARRY_WALK := 0.75
 const GOLF_FU_CARRY_KNOCK := 3.0
 const GOLF_FU_CARRY_HEIGHT := 1.1  ## m above the floor a carried ball rides
+const GOLF_FU_CARRY_SET_GAP := 0.1  ## m between a fighter and the ball it sets down in front
 ## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
 ## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
 ## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they
@@ -303,6 +306,9 @@ const GOLF_FU_BOAT_GAP := 10.0
 const GOLF_FU_BOAT_TAKE := 3.0
 const GOLF_FU_BOAT_BOUNCE := 0.5
 const GOLF_FU_BOAT_TIP := 2.0
+const GOLF_FU_BOAT_STERN := 1.2  ## m of deck at the stern a ball can board over
+const GOLF_FU_BOAT_SHORE := 0.3  ## m past the dock's edge a tipped ball lands
+const GOLF_FU_BOAT_UNDER := 1.0  ## s at least a boat spends out of sight under the dock
 ## Floating lanterns: soft Bumpers for balls (GOLF_FU_LANTERN_BOUNCE of the
 ## speed into them comes back), GOLF_FU_LANTERN_RADIUS m round, drifting
 ## with the flood; only while it is flooded.

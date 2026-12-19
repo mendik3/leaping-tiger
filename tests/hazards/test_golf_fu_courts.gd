@@ -105,9 +105,33 @@ func test_bots_wait_for_a_door() -> void:
 	var gate := Vector2.from_angle(float(ring["gates"][0]))
 	var ball := centre + gate * (float(ring["radius"]) + 3.0)
 	course.clock = _lined(0, 0.0, false) + 2.0
-	t.check(course.bot_hold_shot(1, ball, -gate), "a bot holds its putt at a shut gate")
+	t.check(bool(course.bot_shot(1, ball, -gate, 0.5).get("wait", false)), "a bot holds its putt at a shut gate")
 	var out := centre + gate * (float(ring["radius"]) + 5.0)
-	var to := course.bot_walk_to(1, out, centre)
+	var to := course.bot_goal(1, out, centre)
 	t.check(to.distance_to(centre) > float(ring["radius"]), "and waits outside the gate to walk in")
 	GolfFuSolo.every_archetype(t, HOLE, 150.0)
+	t.done()
+
+
+func test_a_smash_into_the_ring_stops_there_and_lands() -> void:
+	var s := GolfFuTestKit.round_on(HOLE, ["elephant", "tiger"])
+	var ring := _ring()
+	var centre: Vector2 = ring["centre"]
+	var way := Vector2.from_angle(float(ring["gates"][0]) + 1.5)
+	var f: Fighter = s.fighters[2]
+	GolfFuTestKit.put(f, centre + way * 8.0)
+	GolfFuTestKit.put(s.fighters[1], (s.hazard as GolfFu).layout()["tee"])
+	for i in 10:
+		s.step({})
+	f.balance = 0.0
+	f.apply_hit(way, 1.0, 3.0 * Rules.GOLF_FU_KNOCK_MULT, 1.0, 1.0)
+	var outs := 0
+	for i in roundi(8.0 / Rules.DT):
+		s.step({})
+		for ev: Dictionary in s.events:
+			if String(ev["t"]) == "ringout":
+				outs += 1
+	var d := Vector2(f.pos.x, f.pos.z).distance_to(centre)
+	t.check(outs == 0 and f.is_in() and f.state == Fighter.State.NORMAL and absf(f.pos.y) < 0.01 and d < float(ring["radius"]),
+		"a Smash into the shut ring stops there: it lands inside, on its feet (state %d, y %.1f, %.1f m out)" % [f.state, f.pos.y, d])
 	t.done()

@@ -7,7 +7,8 @@ extends GolfFuGimmick
 ## or a Combo hit sets it down in front of you (so the Swing then plays it);
 ## Dodge and Parry keep it. Any hit (knocked back, stunned, out) knocks it
 ## loose at your feet at GOLF_FU_CARRY_KNOCK m/s along the knock. Leaving the
-## zone sets it down where you left it. Own ball only.
+## zone sets it down in front of you, where you left (at your feet if that
+## is off the floor). Own ball only.
 ## Hole data "carry": [[s from, s to, across from, across to], ...] (path
 ## coordinates). Its look: arena_views/golf_fu/carry.gd.
 
@@ -70,8 +71,8 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 		carriers.erase(id)
 		var spot := at
 		var vel := Vector2.ZERO
-		if how == 1:
-			var ahead := at + f.facing * (f.stat("radius") + Rules.GONG_BALL_RADIUS + 0.1)
+		if how == 1 or how == 3:
+			var ahead := at + f.facing * (f.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_CARRY_SET_GAP)
 			if course.on_floor(ahead, Rules.GOLF_FU_HALF.y, Rules.GONG_BALL_RADIUS):
 				spot = ahead
 		elif how == 2:
@@ -131,11 +132,11 @@ func leave(id: int) -> void:
 
 ## Bots: their ball at rest in a carry zone with its top end ahead is picked
 ## up, carried up the middle and set down past the top.
-func bot_hold_shot(course: GolfFu, id: int, ball: Vector2, _aim: Vector2) -> bool:
-	return carriers.has(id) or _to_carry(course, ball) >= 0
+func bot_shot(course: GolfFu, id: int, ball: Vector2, _aim: Vector2, _charge: float) -> Dictionary:
+	return {"wait": true} if carriers.has(id) or _to_carry(course, ball) >= 0 else {}
 
 
-func bot_walk_to(course: GolfFu, id: int, _at: Vector2, to: Vector2) -> Vector2:
+func bot_goal(course: GolfFu, id: int, _at: Vector2, to: Vector2) -> Vector2:
 	var spec := course.layout()
 	var shot := course.ball_for(id)
 	if shot == null:

@@ -96,8 +96,8 @@ func test_leaving_the_zone_sets_it_down_at_its_edge() -> void:
 			break
 	var ball := course.ball_for(1)
 	var pc := GolfFuPath.path_coords(course.layout(), Vector2(ball.pos.x, ball.pos.z))
-	t.check(dropped and absf(pc.x - 33.0) < 0.6 and ball.pos.y < 0.05,
-		"walking out of the zone sets it down at its edge (s %.1f)" % pc.x)
+	t.check(dropped and pc.x > 32.5 and pc.x < 35.0 and ball.pos.y < 0.05,
+		"walking out of the zone sets it down in front, at its edge (s %.1f)" % pc.x)
 	t.done()
 
 

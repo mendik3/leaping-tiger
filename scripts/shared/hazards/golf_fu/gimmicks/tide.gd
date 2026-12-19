@@ -14,8 +14,9 @@ extends GolfFuGimmick
 ## - Dragon boats: GOLF_FU_BOAT_LENGTH x GOLF_FU_BOAT_BEAM decks gliding down
 ##   the zone at GOLF_FU_BOAT_SPEED m/s, GOLF_FU_BOAT_GAP s apart, then out of
 ##   sight under the dock back upstream. A ball on a deck slower than
-##   GOLF_FU_BOAT_TAKE m/s against it rides (ball_step) to the dock and is
-##   tipped ashore at GOLF_FU_BOAT_TIP m/s; a faster one bounces off the hull.
+##   GOLF_FU_BOAT_TAKE m/s against it, coming over its low open stern in the
+##   flood, rides (ball_step) to the dock and is tipped ashore at
+##   GOLF_FU_BOAT_TIP m/s; anything else bounces off the hull's side.
 ##   A fighter on a deck is drifted with it.
 ## - Floating lanterns: soft Bumpers for balls (GOLF_FU_LANTERN_BOUNCE)
 ##   drifting downstream with the flood, only while flooded. Scenery for
@@ -91,7 +92,7 @@ static func downstream(spec: Dictionary, at: Vector2) -> Vector2:
 static func loop(spec: Dictionary) -> float:
 	var tide := _tide(spec)
 	var run := (float(tide["to"]) - float(tide["from"])) / Rules.GOLF_FU_BOAT_SPEED
-	return maxf(run + 1.0, Rules.GOLF_FU_BOAT_GAP * maxf(1.0, (tide.get("boats", []) as Array).size()))
+	return maxf(run + Rules.GOLF_FU_BOAT_UNDER, Rules.GOLF_FU_BOAT_GAP * maxf(1.0, (tide.get("boats", []) as Array).size()))
 
 
 ## Boat k at time t: [on the water, its middle (x, z), heading (unit), path s].
@@ -175,7 +176,10 @@ func ball_step(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> bool:
 	if not bool(b[0]):
 		rides.erase(id)
 		var tide := _tide(spec)
-		var shore := GolfFuPath.path_point(spec, float(tide["to"]) + Rules.GONG_BALL_RADIUS + 0.3, float(ride[2]))
+		# (Its deck offset is across the boat's left, orthogonal(); the path's
+		# across is to the right: so minus, from the boat's own line.)
+		var across := float(tide["boats"][int(ride[0])][0]) - float(ride[2])
+		var shore := GolfFuPath.path_point(spec, float(tide["to"]) + Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_BOAT_SHORE, across)
 		var way: Vector2 = GolfFuPath.path_at(spec, float(tide["to"]))[1]
 		shot.pos = Vector3(shore.x, 0.0, shore.y)
 		shot.vel = Vector3(way.x, 0.0, way.y) * Rules.GOLF_FU_BOAT_TIP
@@ -211,18 +215,19 @@ func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
 			continue
 		var moving := heading * Rules.GOLF_FU_BOAT_SPEED
 		var rel := v - moving
-		if rel.length() <= Rules.GOLF_FU_BOAT_TAKE:
+		# Aboard only over the low open stern, in the flood (afloat at the
+		# boat), coming from behind slower than GOLF_FU_BOAT_TAKE against it.
+		if flooded(spec, t) and p.x < -half.x + Rules.GOLF_FU_BOAT_STERN and rel.dot(heading) >= 0.0 \
+				and rel.length() <= Rules.GOLF_FU_BOAT_TAKE:
 			rides[id] = [k, p.x, p.y]
 			shot.vel = Vector3(moving.x, 0.0, moving.y)
 			sim.events.append({"t": "golf_fu_tide_board", "id": id, "boat": k, "x": at.x, "z": at.y})
 			return
-		# Off the hull: out over the nearest side, its speed against the boat turned back.
-		var room := half - p.abs()
-		var n := heading * signf(p.x) if room.x < room.y else heading.orthogonal() * signf(p.y)
-		if n.is_zero_approx():
-			n = heading.orthogonal()
-		var out := (room.x if room.x < room.y else room.y) + Rules.GONG_BALL_RADIUS * 0.5
-		at += n * out
+		# Off the hull, a moving Bumper: always out over its side (the bow
+		# shoulders a ball aside rather than pushing it ahead), its speed
+		# against the boat turned back.
+		var n := heading.orthogonal() * (signf(p.y) if not is_zero_approx(p.y) else 1.0)
+		at += n * (half.y - absf(p.y) + Rules.GONG_BALL_RADIUS * 0.5)
 		if rel.dot(n) < 0.0:
 			rel = (rel - n * rel.dot(n) * 2.0) * Rules.GOLF_FU_BOAT_BOUNCE
 		v = moving + rel
@@ -297,8 +302,7 @@ func leave(id: int) -> void:
 func to_array() -> Array:
 	var out := []
 	for id: int in rides:
-		out.append(id)
-		out.append(int(rides[id][0]))
+		out.append_array([id, int(rides[id][0]), float(rides[id][1]), float(rides[id][2])])
 	return [out]
 
 
@@ -307,5 +311,5 @@ func apply_array(view: Array) -> void:
 	if view.is_empty():
 		return
 	var flat: Array = view[0]
-	for i in range(0, flat.size() - 1, 2):
-		rides[int(flat[i])] = [int(flat[i + 1]), 0.0, 0.0]
+	for i in range(0, flat.size() - 3, 4):
+		rides[int(flat[i])] = [int(flat[i + 1]), float(flat[i + 2]), float(flat[i + 3])]

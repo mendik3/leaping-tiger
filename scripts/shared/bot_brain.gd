@@ -1993,8 +1993,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 					putting = true
 				elif _golf_spot_free(course, ball - shot * GOLF_FU_TAP_STAND, radius, room):
 					close_in = true
-		if not close_in and not _golf_holding(me, course, ball, shot):
-			_golf_press(me, shot, 0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), f)
+		if not close_in and _golf_shot(me, course, ball, shot, 0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), f):
 			return
 	_golf_swing_held = false
 	var behind := ball - shot * GOLF_FU_TAP_STAND if close_in else ball + stand * GOLF_FU_STAND
@@ -2053,13 +2052,17 @@ func _golf_unstick(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 			_golf_walk_since = course.clock
 
 
-## Golf-Fu: whether a gimmick family has the bot hold this shot for now (a
-## door not lined up, a ball to carry): it waits, and the wait is no stall.
-func _golf_holding(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2) -> bool:
-	if not course.bot_hold_shot(me.id, ball, aim):
+## Golf-Fu: plays this shot (along `aim`, let go at `charge`) as the gimmick
+## families say (GolfFu.bot_shot): pressed, perhaps with their aim or charge,
+## and true; or held for now (a door not lined up, a ball to carry), false:
+## the bot walks on as usual, and the wait is no stall.
+func _golf_shot(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge: float, f: InputFrame) -> bool:
+	var say := course.bot_shot(me.id, ball, aim, charge)
+	if bool(say.get("wait", false)):
+		_golf_idle = 0.0
+		_golf_swing_held = false
 		return false
-	_golf_idle = 0.0
-	_golf_swing_held = false
+	_golf_press(me, say.get("aim", aim), float(say.get("charge", charge)), f)
 	return true
 
 
@@ -2100,8 +2103,7 @@ func _golf_rescue(me: Fighter, course: GolfFu, own_ball: GongBall, goal: Vector2
 		var cup: Vector2 = spec["cup"]
 		var gentle := _golf_gentle(me, ball.distance_to(cup)) if target == cup else -1.0
 		var aim := to_ball.normalized().rotated(clampf(to_ball.angle_to(shot), -limit, limit))
-		if not _golf_holding(me, course, ball, aim):
-			_golf_press(me, aim, _golf_power(me, course, own_ball, target, gentle), f)
+		if _golf_shot(me, course, ball, aim, _golf_power(me, course, own_ball, target, gentle), f):
 			return
 	_golf_swing_held = false
 	var room := Rules.GOLF_FU_HALF - Vector2.ONE * (radius + 0.1)
@@ -2194,7 +2196,7 @@ func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vec
 	var room := me.stat("radius") + GOLF_FU_RAIL_ROOM
 	var walk_room := me.stat("radius") + 0.2
 	# The gimmick families' say: somewhere else to go, pieces to keep off.
-	to = course.bot_walk_to(me.id, at, to)
+	to = course.bot_goal(me.id, at, to)
 	var skip := course.bot_keep_off(me.id, at, _golf_rivals)
 	var k := GolfFuFloor.piece_under(course, spec, to)
 	if k < 0 and GolfFuFloor.piece_under(course, spec, at) < 0 and GolfFuPath.edge_room(spec, to) < 0.0:
