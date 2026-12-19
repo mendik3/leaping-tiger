@@ -4,7 +4,7 @@
 <rect width="100%" height="100%" fill="#f6efe0"/><g transform="translate(0 290)">
 <rect width="100%" height="100%" fill="#f6efe0"/>
 <text x="20" y="38" font-size="26" font-weight="bold" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Hole 2: Lantern Banks</text>
-<text x="20" y="64" font-size="15" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">178 m of path, ground 0.0 to 0.3 m, fairway 9.0 to 13 m wide (tee box 13 m). Built round: the gong gate bridge, teleport lanterns, stream and koi ponds.</text>
+<text x="20" y="64" font-size="15" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">178 m of path, ground 0.0 to 0.3 m, fairway 9.0 to 13 m wide (tee box 13 m). Built round: the gong gate bridge, trap lanterns, stream and koi ponds.</text>
 <text x="20" y="86" font-size="14" font-style="italic" fill="#6b4f2a" font-family="Helvetica, Arial, sans-serif">Mood: warm lantern-lit evening garden; red lanterns on still koi water, willows. Rough sketch, top-down; the camera looks from the bottom of the page.</text>
 <polygon points="207.9,253.9 212.7,253.9 212.7,378.3 207.9,378.3" fill="#6fa35a" stroke="#6fa35a" stroke-width="0.6" />
 <polygon points="212.7,253.9 217.5,253.9 217.5,378.3 212.7,378.3" fill="#6fa35a" stroke="#6fa35a" stroke-width="0.6" />
@@ -399,14 +399,26 @@
 <circle cx="889.9" cy="271.5" r="2.7" fill="#f39c12" stroke="none" stroke-width="1.0" />
 <circle cx="399.2" cy="341.0" r="10.5" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
 <circle cx="590.5" cy="320.9" r="10.5" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<path d="M494.9,346.7 Q587.7,357.2 680.6,482.5" fill="none" stroke="#d4ac0d" stroke-width="1.6" stroke-dasharray="1,4" stroke-linecap="round"/>
-<ellipse cx="494.9" cy="346.7" rx="7.7" ry="10.5" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="1.4"/>
-<ellipse cx="680.6" cy="482.5" rx="7.7" ry="10.5" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="1.4"/>
+<polygon points="495.8,297.9 497.7,297.9 499.6,297.9 501.6,297.9 503.5,297.9 505.4,297.9 507.3,297.9 509.2,297.9 511.1,297.9 513.0,297.9 513.0,297.9 513.0,359.1 513.0,359.1 511.1,359.1 509.2,359.1 507.3,359.1 505.4,359.1 503.5,359.1 501.6,359.1 499.6,359.1 497.7,359.1 495.8,359.1" fill="#d4ac0d" stroke="none" stroke-width="0.0" fill-opacity="0.2"/>
+<polyline points="504.4,306.5 504.4,350.5" fill="none" stroke="#3b2a1a" stroke-width="1.6" stroke-dasharray="5,3"/>
+<polygon points="504.4,356.5 499.4,350.5 509.4,350.5" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="0.8"/>
+<polygon points="504.4,300.5 509.4,306.5 499.4,306.5" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="0.8"/>
+<path d="M504.4,328.5 Q403.3,291.7 313.1,350.5" fill="none" stroke="#d4ac0d" stroke-width="2.0" stroke-dasharray="2,4" stroke-linecap="round"/>
+<polygon points="323.5,343.7 327.5,335.2 333.0,343.5" fill="#d4ac0d"/>
+<ellipse cx="504.4" cy="328.5" rx="7.2" ry="9.6" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="1.4"/>
+<circle cx="313.1" cy="350.5" r="9.6" fill="#fdfaf2" stroke="#d4ac0d" stroke-width="2.0" />
+<circle cx="313.1" cy="350.5" r="4.3" fill="#d4ac0d" stroke="#3b2a1a" stroke-width="0.8" />
 <circle cx="979.4" cy="440.0" r="9.6" fill="#9b59b6" stroke="#5e2b73" stroke-width="1.5" fill-opacity="0.55" stroke-dasharray="3,2"/>
 <polygon points="623.2,541.8 613.6,541.8 604.1,541.8 594.5,541.8 584.9,541.8 575.4,541.8 565.8,541.8 556.2,541.8 556.2,518.9 565.8,518.9 575.4,518.9 584.9,518.9 594.5,518.9 604.1,518.9 613.6,518.9 623.2,518.9" fill="#ecd9a0" stroke="#b8964f" stroke-width="1.0" />
-<path d="M584.9,474.9 Q460.2,507.1 335.5,654.2" fill="none" stroke="#2e86c1" stroke-width="1.6" stroke-dasharray="1,4" stroke-linecap="round"/>
-<ellipse cx="584.9" cy="474.9" rx="7.7" ry="10.5" fill="#2e86c1" stroke="#3b2a1a" stroke-width="1.4"/>
-<ellipse cx="335.5" cy="654.2" rx="7.7" ry="10.5" fill="#2e86c1" stroke="#3b2a1a" stroke-width="1.4"/>
+<polygon points="738.0,504.5 733.2,504.5 728.4,504.5 723.6,504.5 718.8,504.5 714.1,504.5 709.3,504.5 704.5,504.5 699.7,504.5 694.9,504.5 690.1,504.5 685.4,504.5 680.6,504.5 675.8,504.5 671.0,504.5 666.2,504.5 661.4,504.5 656.7,504.5 651.9,504.5 647.1,504.5 642.3,504.5 637.5,504.5 632.8,504.5 628.0,504.5 623.2,504.5 618.4,504.5 613.6,504.5 608.8,504.5 604.1,504.5 599.3,504.5 594.5,504.5 589.7,504.5 584.9,504.5 580.1,504.5 575.4,504.5 570.6,504.5 565.8,504.5 561.0,504.5 556.2,504.5 551.4,504.5 546.7,504.5 546.7,487.3 551.4,487.3 556.2,487.3 561.0,487.3 565.8,487.3 570.6,487.3 575.4,487.3 580.1,487.3 584.9,487.3 589.7,487.3 594.5,487.3 599.3,487.3 604.1,487.3 608.8,487.3 613.6,487.3 618.4,487.3 623.2,487.3 628.0,487.3 632.8,487.3 637.5,487.3 642.3,487.3 647.1,487.3 651.9,487.3 656.7,487.3 661.4,487.3 666.2,487.3 671.0,487.3 675.8,487.3 680.6,487.3 685.4,487.3 690.1,487.3 694.9,487.3 699.7,487.3 704.5,487.3 709.3,487.3 714.1,487.3 718.8,487.3 723.6,487.3 728.4,487.3 733.2,487.3 738.0,487.3" fill="#7d3c98" stroke="none" stroke-width="0.0" fill-opacity="0.2"/>
+<polyline points="738.0,495.9 728.4,495.9 718.8,495.9 709.3,495.9 699.7,495.9 690.1,495.9 680.6,495.9 671.0,495.9 661.4,495.9 651.9,495.9 642.3,495.9 632.8,495.9 623.2,495.9 613.6,495.9 604.1,495.9 594.5,495.9 584.9,495.9 575.4,495.9 565.8,495.9 556.2,495.9 546.7,495.9" fill="none" stroke="#3b2a1a" stroke-width="1.6" stroke-dasharray="5,3"/>
+<polygon points="540.7,495.9 546.7,490.9 546.7,500.9" fill="#7d3c98" stroke="#3b2a1a" stroke-width="0.8"/>
+<polygon points="744.0,495.9 738.0,500.9 738.0,490.9" fill="#7d3c98" stroke="#3b2a1a" stroke-width="0.8"/>
+<path d="M642.3,495.9 Q812.3,520.2 933.7,398.7" fill="none" stroke="#7d3c98" stroke-width="2.0" stroke-dasharray="2,4" stroke-linecap="round"/>
+<polygon points="924.9,407.5 922.8,416.7 915.8,409.6" fill="#7d3c98"/>
+<ellipse cx="642.3" cy="495.9" rx="7.2" ry="9.6" fill="#7d3c98" stroke="#3b2a1a" stroke-width="1.4"/>
+<circle cx="933.7" cy="398.7" r="9.6" fill="#fdfaf2" stroke="#7d3c98" stroke-width="2.0" />
+<circle cx="933.7" cy="398.7" r="4.3" fill="#7d3c98" stroke="#3b2a1a" stroke-width="0.8" />
 <polyline points="436.1,541.4 422.8,527.7" fill="none" stroke="#444444" stroke-width="2.0" stroke-dasharray="4,3"/>
 <circle cx="436.1" cy="541.4" r="8.6" fill="none" stroke="#444444" stroke-width="1.0" stroke-dasharray="2,2"/>
 <circle cx="422.8" cy="527.7" r="8.6" fill="#444444" stroke="#3b2a1a" stroke-width="1.0" />
@@ -433,18 +445,21 @@
 <polyline points="552.3,286.4 571.4,200.3" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
 <rect x="295.8" y="186.3" width="551.2" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
 <text x="571.4" y="201.3" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">stream fast lane: never slower than the flow; overshoot and it pours into the pond</text>
-<polyline points="686.2,348.6 705.3,511.2" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
-<rect x="515.5" y="497.2" width="379.6" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
-<text x="705.3" y="512.2" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">gong: strike it and the gate opens for 4 s, for everyone</text>
-<polyline points="953.9,414.5 1087.9,395.4" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
-<rect x="729.6" y="381.4" width="432.4" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
-<text x="945.8" y="396.4" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">gate bridge over the koi water: no rails; saves ~27 m of walking</text>
-<polyline points="494.9,346.7 399.2,432.8" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
-<rect x="8.0" y="418.8" width="425.8" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
-<text x="220.9" y="433.8" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">gold lantern: a ball in here comes out of its twin (balls only)</text>
-<polyline points="584.9,474.9 642.3,560.9" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
-<rect x="642.3" y="546.9" width="406.0" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
-<text x="845.3" y="561.9" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">blue lantern pair: from beside the sand to the green's apron</text>
+<polyline points="686.2,348.6 839.2,224.3" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
+<rect x="782.4" y="210.3" width="379.6" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
+<text x="972.2" y="225.3" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">gong: strike it and the gate opens for 4 s, for everyone</text>
+<polyline points="953.9,414.5 1087.9,371.5" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
+<rect x="729.6" y="357.5" width="432.4" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
+<text x="945.8" y="372.5" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">gate bridge over the koi water: no rails; saves ~27 m of walking</text>
+<polyline points="504.4,350.5 427.9,159.2" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
+<rect x="8.0" y="145.2" width="557.8" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
+<text x="286.9" y="160.2" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">gold trap lantern sweeps across every 4.5 s; only the stream lane is never under it</text>
+<polyline points="313.1,350.5 255.7,427.0" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
+<rect x="8.0" y="413.0" width="280.6" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
+<text x="148.3" y="428.0" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">gold exit: the ball drops here, 20 m back</text>
+<polyline points="642.3,495.9 680.6,610.7" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
+<rect x="544.8" y="596.7" width="617.2" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
+<text x="853.4" y="611.7" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">violet trap lantern glides along the bridge's landing every 12 s; its exit is in the hairpin</text>
 <polyline points="150.5,671.9 112.3,748.4" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
 <rect x="8.0" y="734.4" width="161.8" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
 <text x="88.9" y="749.4" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">koi pond behind the cup</text>
@@ -469,8 +484,8 @@
 <text x="1214" y="352" font-size="13" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Stream channel, flow arrows</text>
 <rect x="1188" y="370" width="24" height="9" fill="#c0392b" stroke="#4e342e"/><circle cx="1184" cy="374" r="5" fill="#d4ac0d" stroke="#7d5a00"/>
 <text x="1214" y="378" font-size="13" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Gate bridge and its gong switch</text>
-<ellipse cx="1188" cy="400" rx="6" ry="8" fill="#d4ac0d" stroke="#3b2a1a"/><ellipse cx="1202" cy="400" rx="6" ry="8" fill="#2e86c1" stroke="#3b2a1a"/>
-<text x="1214" y="404" font-size="13" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Teleport lantern pair (balls only)</text>
+<line x1="1181" y1="400" x2="1197" y2="400" stroke="#3b2a1a" stroke-dasharray="4,2"/><ellipse cx="1189" cy="400" rx="5" ry="7" fill="#d4ac0d" stroke="#3b2a1a"/><circle cx="1203" cy="400" r="4" fill="#fdfaf2" stroke="#d4ac0d" stroke-width="2"/>
+<text x="1214" y="404" font-size="13" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Trap lantern: wire, catch band, back to its exit</text>
 <text x="1180" y="422" font-size="13" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Fairway colour = ground height</text>
 <rect x="1180" y="430" width="30" height="14" fill="#6fa35a"/>
 <text x="1195" y="458" font-size="11" text-anchor="middle" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">0 m</text>

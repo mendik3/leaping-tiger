@@ -2,6 +2,18 @@
 
 This was designed on 2026-12-19 from decisions the user passed on through the coordinator, and revised several times that day. Each revision followed the user's reading of a draft, the user's answers to a set of questions on new gimmicks, or a Fable review of the previous version (`build/REVIEW_FABLE.md`). The designer never spoke with the user directly.
 
+## Changed after the user's lantern note
+
+The user found the teleport lantern pairs too strong: two ball shortcuts on top of the gate bridge. This revision changes:
+
+1. **Hole data and engine piece A: trap lanterns replace teleport lanterns.**
+   - Lantern Banks' lanterns are now one-way traps that move on a wire. A ball rolling under one is thrown back up the hole to that lantern's exit.
+   - There are two: gold sweeps across the tee Leg, and violet glides along the gate bridge's landing.
+   - The gate bridge is now the hole's only shortcut, and the violet lantern guards its far end.
+   - The rules are under [Trap lanterns](#trap-lanterns-balls-only), and the hole is under [Lantern Banks](#2-lantern-banks-178-m).
+2. **Course-wide: a relocated ball's stroke spot moves with it.** A ball dropped at a trap lantern's exit has its stroke spot reset there, so a Dunk afterwards can't return it forward.
+3. **Client (step 9): an off-screen ball arrow and a "your ball went HERE" moment** after every teleport, throw-back or Dunk. See Engine changes, item 8.
+
 ## Changed after the bench
 
 The bench (`build/golf_fu_bench.md`, measured on main 984a104) corrected this spec's numbers. The core-engine and fighter-rules builders are already working from the earlier version, so each change is marked with whom it affects.
@@ -69,7 +81,7 @@ Times corrected throughout:
 | # | Hole | Path | Built round | Fighter's choice | Difficulty |
 |---|------|-----:|-------------|------------------|:---:|
 | 1 | Bamboo Bend | 151 m | the dummy gauntlet; a bamboo ski-jump (kicker) | ride the gauntlet's wave | 1 |
-| 2 | Lantern Banks | 178 m | the gong gate bridge; teleport lanterns; a stream and koi ponds | strike the gong and race the gate, or walk round | 2 |
+| 2 | Lantern Banks | 178 m | the gong gate bridge; trap lanterns on wires; a stream and koi ponds | strike the gong and race the gate, or walk round; time your putts past the lanterns | 2 |
 | 3 | Jade Pavilion | 161 m | lacquer ice and sticky rice; the giant abacus; the magnet jade | shove the abacus open (or shut on a rival); keep your feet on the lacquer | 2 |
 | 4 | Thunder Drums | 144 m | taiko drums (drum B throws fighters); gong walls; a dais kicker | ride drum B's beat across the gap, or walk the gong hairpin | 3 |
 | 5 | Bell Temple | 184 m | the carry stair; the turning courtyard; the temple bell | carry your ball up the stair or chance the chute; time the courtyard's doors | 3 |
@@ -81,7 +93,7 @@ Times corrected throughout:
 - **Length and order:** 1,848 m in all. The three short holes (1, 3, 4) each carry a strong twist. The longest holes come last.
 - **Difficulty:** holes 1-3 each teach one family:
   - Bamboo Bend: rhythm.
-  - Lantern Banks: water and bridges.
+  - Lantern Banks: water, bridges and timing things that move.
   - Jade Pavilion: surfaces.
 
   Holes 4-6 add moving routes, and 7-9 mix them over the void.
@@ -106,7 +118,7 @@ Times corrected throughout:
 - **Who:** the Front-runner is the fighter whose **path progress** leads the next fighter's by at least `GOLF_FU_CATCHUP_LEAD` 15 m. At most one fighter at a time.
 - **Measure fighters, not balls:**
   - The walk decides the race and the fighting happens round fighters.
-  - Balls jump about (lanterns, kickers, mouths), which would make the lead flicker.
+  - Balls jump about (trap lanterns, kickers, mouths), which would make the lead flicker.
 - **Path progress:**
   - On the path, it is the path distance of the spot the fighter stands on.
   - On a Plank, bridge or boat, it runs evenly from the start s to the end s.
@@ -152,7 +164,8 @@ Times corrected throughout:
 - **When:** a ball ends in a koi pond or plunge pool, falls off a Plank, bridge or gone tile, or flies off the course into the void.
 - **Where it comes back:** after about 0.6 s it comes back still to the spot it was last struck from. Off a Plank or bridge, it comes back to the end its stroke started on.
 - **Strokes:** the count goes up by one for show.
-- **A ball moved by something else:** if a drum, kicker, lantern, boat, bell boom or a rival's Shockwave moved the ball, the stroke spot is still the last spot its **own fighter** struck it from.
+- **A ball moved by something else:** if a drum, kicker, boat, bell boom or a rival's Shockwave moved the ball, the stroke spot is still the last spot its **own fighter** struck it from.
+- **A ball thrown back by a trap lantern** is the exception: its stroke spot becomes the lantern's exit. Otherwise a Dunk soon after would send it forward again.
 
 ### Ring-out return
 - **Where:** a fighter rung out comes back after `GOLF_FU_RESPAWN_TIME` (4 s), on the Leg it last stood on, at that spot's path distance, moved in to the nearest safe spot across the fairway. It never returns to "the nearest floor in space", which could be another Leg.
@@ -197,7 +210,7 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 | Hole | Route | Saves | Risk | Balance |
 |------|-------|------:|------|---------|
 | Bamboo Bend | ride the gauntlet's wave (forced) | - | mistime it and the arms strike you back | the hole's rhythm test |
-| Lantern Banks | the gong gate bridge | 27 m, ~5 s | a Swing on the gong (~1 s), reaching the gate in 4 s, no rails over koi water, and rivals using your opening | good with the gong to yourself; a coin flip in a crowd |
+| Lantern Banks | the gong gate bridge | 27 m, ~5 s | a Swing on the gong (~1 s), reaching the gate in 4 s, no rails over koi water, rivals using your opening, and the violet trap lantern on the landing | good with the gong to yourself; a coin flip in a crowd; a careless putt off the landing gives it all back |
 | Jade Pavilion | shove a lane open in the abacus | - (forced) | rivals shove it shut; lacquer skids | the hole's brawl |
 | Thunder Drums | drum B's fighter throw | 25 m, ~4.5 s | wait up to 5 s on the skin for the drummer's beat; any hit knocks you off; a strike in the air is a Ring-out into the gap | even in a crowd, good alone |
 | Bell Temple | carry the ball up the stair, or putt the chute | - | a hit while carrying drops the ball down the stair | the hole's carry fight |
@@ -214,7 +227,7 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 - **Dribbling:** none. The bench found walking into a ball never moves it, so a ball on a Plank must be putted.
 
 ### Ball flourishes (about one stroke each)
-- **Teleport lanterns** (Lantern Banks): the gold pair skips the hairpin for the ball; the blue pair hops the sand to the green's apron.
+- **Trap lanterns** (Lantern Banks) are the opposite of a flourish: a ball rolling under one is thrown back up the hole. The flourish is putting through a gap the lantern has just left.
 - **Kickers:** Bamboo Bend's ski-jump over the gauntlet (10.9 m/s or more at the lip), Thunder Drums' dais kicker (9.5 m/s or more) and Dragon Spine's dragon tongue (10.4 m/s or more, short is Dunked).
 - **The dragon mouth** (Dragon Spine): 4-7 m/s into open jaws, out at the tail 76 m on. With a stroke worth 1.6-2.3 s, it is a showpiece, not a gamble.
 - **Drums A and B and the war drum** throw balls.
@@ -265,22 +278,28 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - A red-lacquer bridge, 2.6 m wide and railless, crosses the koi water from the tee Leg (s 60) to the return Leg (s 107.5): 20 m long, saving 27 m.
     - A portcullis gate at its start opens for `GOLF_FU_GATE_OPEN` 4 s when anyone strikes **the gong** beside the path (s 50, across +3.4), with a Swing, Combo hit, projectile or a ball at 3 m/s or more.
     - It can't be shut early or held open. Anyone's ball or fighter may use it while open.
-  - **Teleport lanterns** (balls only):
-    - **Gold pair:** from beside the tee Leg (s 30, across +3.2) to the return Leg (s 118).
-    - **Blue pair:** from beside the sand on the return Leg (s 128) to the green's apron (s 160).
-  - **Stream and koi ponds:** the stream fast lane along the tee Leg's left (s 10-66) pours into a koi pond at the hairpin's entry. Another koi pond lies behind the cup.
+  - **Trap lanterns** (balls only; rules under [Trap lanterns](#trap-lanterns-balls-only)):
+    - **Gold**, on the tee Leg at s 31: it sweeps across the fairway from across -1.0 to +3.6 and back every 4.5 s. Only the stream lane (ball centre across -4.2 to -1.9) is never under it. A ball caught here drops at the gold exit, s 11 across +3.6, just behind the opening scrum: 20 m back.
+    - **Violet**, on the return Leg at across +1.2: it glides along from s 112 to s 132 and back every 12 s, right where the gate bridge lands (s 107.5). Two lanes are never under it: hug the right rail (ball centre across +2.1 to +3.9), or thread between it and the sand (about -1.2 to +0.3). A ball caught here drops at the violet exit in the hairpin, s 82 across +2.0: 30-50 m back, which undoes the bridge's gain.
+  - **Stream and koi ponds:** the stream fast lane along the tee Leg's left (s 10-69) pours into a koi pond at the hairpin's entry. It is now also the one lane the gold lantern never crosses, so dodging the lantern means risking the pond. Another koi pond lies behind the cup.
   - A Riser in the hairpin, a Slider on the dog-leg, sand.
 - **The gate's gamble:** the striker gives everyone behind them the same 4 s.
   - Strike it with your ball on the way past (a soft putt into the gong) and you lose nothing but aim.
   - Strike it with a Swing (about 0.45 s) and the gate is 10.5 m away: walking, you make it with about 1.6 s to spare, sprinting about 2.2 s. The Front-runner makes it too, with less time left for its ball.
   - The bridge has no rails over koi water: a knock off it is a Ring-out (back to the bridge's start) and a ball off it is Dunked.
+  - **Then the landing:** the violet lantern glides along it. A ball putted over the bridge without looking can be thrown back to the hairpin, about 3-6 s worse off than walking round. Look at its lead light, then putt behind it or down a clear lane.
+- **What a throw-back costs:** gold, about 20 m of walking plus one stroke, 5-6 s, like a Dunk. Violet, 30-50 m plus one stroke, 8-11 s.
+- **Identity:** "the garden that fights back". One shortcut, the gate, which everyone shares, and two lanterns that punish blind long putts. Hole 2 now teaches reading moving things as well as water and bridges, and there is no second ball shortcut (open question 11).
 - **Hedges:** none. The gap is 9-11 m and stays open for Ring-outs. Landing on the other Leg counts as one.
-- **Fighting:** the opening scrum, the gong (everyone wants it struck when they are next to the gate), the bridge, the hairpin.
+- **Fighting:**
+  - The opening scrum, right in front of the gold lantern.
+  - The gong (everyone wants it struck when they are next to the gate), the bridge and the hairpin.
+  - A rival's ball near a lantern's wire is a target: a Shockwave or a knock into the lantern sends it back, and that counts.
 - **Bots:**
   - Walk the hairpin by default.
   - Take the gate if it is open and they can reach the gate line in time (a pure function of the gate tick and the distance).
   - Never strike the gong for others at first.
-  - Avoid the lanterns at first; use the blue pair later from a set spot.
+  - Before each putt across a lantern's wire, predict and wait (see Trap lanterns, Bots). Fall back on the clear lanes: the stream lane past gold, and the right rail past violet.
 
 ### 3. Jade Pavilion: 161 m (short hole)
 - **Mood:** a moonlit winter palace. Red-lacquer halls with jade roofs under snow, braziers glowing, frost on the balustrades, lantern light on polished floors.
@@ -465,14 +484,47 @@ Values are **starting points**, to become `rules.gd` tunables under these names.
 - **Engine:** low.
 - **Layout data:** `gongwalls: [[s from, s to]]` (on bends; gongs every 5 m on the outer rail).
 
-### Teleport lanterns (balls only)
-- **Balls:** a rolling ball entering a lantern's open side (1.4 m wide) at any speed vanishes in a puff of coloured paper. It comes out of its twin `GOLF_FU_LANTERN_TIME` 0.4 s later, facing the twin's way, at its entry speed, capped at 8 m/s.
-- **Fighters:** the lanterns are posts.
-- **Rule:** like the dragon mouth without the jaws or the speed window.
-- **Readability:** each pair has one colour and a glyph (gold: a rising sun; blue: a wave), a matching paper streamer between them in the sky, and a chime on entry.
-- **Bots:** ignore at first; later, a set spot and pace.
-- **Engine:** low (shares the mouth's ride code).
-- **Layout data:** `lanterns: [[s, across, twin s, twin across, colour]]`.
+### Trap lanterns (balls only)
+A paper lantern hangs low from a wire strung between two red poles beyond the rails. It glides along the wire and back, and swallows any ball that rolls under it.
+
+- **Motion:** each lantern's floor point is a pure function of fight time, eased like a Slider:
+  - `k = 0.5 - 0.5 cos(2π (t + phase) / period)`.
+  - An **across** wire runs from across `a` to `b` at a fixed s; an **along** wire runs from s0 to s1 at a fixed across.
+  - Nothing is stored, so rollback needs no state for the motion. The client draws it from fight time too.
+  - Lantern Banks (starting points):
+
+| Lantern | Wire | Period | Top speed | Exit | Thrown back | Always clear (ball centre) |
+|---------|------|-------:|----------:|------|------------:|----------------------------|
+| Gold | across at s 31, -1.0 to +3.6 | 4.5 s | 3.2 m/s | s 11, +3.6 | 20 m | the stream lane, -4.2 to -1.9 |
+| Violet | along s 112-132, at +1.2 | 12 s | 5.2 m/s | s 82, +2.0 (hairpin) | 30-50 m | +2.1 to +3.9 by the right rail; about -1.2 to +0.3 beside the sand |
+
+  - In the lanes the gold lantern sweeps, the longest wait for it to leave is 1.9 s (at its ends, where it slows). A putt at 6-14.6 m/s crosses its 1.8 m catch band in 0.1-0.3 s, so a timed putt has plenty of room.
+- **Catch:** a ball on the ground (not flagged in flight) whose centre comes within `GOLF_FU_TRAP_RADIUS` 0.9 m of the lantern's floor point is caught, at any speed, rolling or at rest.
+  - A resting ball can be caught when the lantern sweeps over it. That is fair because the wire is drawn on the floor and the lantern is slow at its ends. A ball left on the wire is a ball left in danger.
+- **Throw-back:** the ball vanishes in a paper puff and is hidden for `GOLF_FU_TRAP_RIDE` 0.8 s. Then it drops, at rest, on the lantern's **exit**: a set spot marked by a small standing lantern of the same colour, at least 10 m back up the hole.
+  - The stroke spot is reset to the exit.
+  - Not a stroke, and no Balance or Dunk.
+  - If another ball rests within a ball's width of the exit, the new one drops 1.4 m further toward the centre line. Each exit has a fixed order of fallback spots, so this stays deterministic.
+  - The sketch script checks each exit: on the fairway, off every lantern's sweep, at least 1 m clear of ponds, Bumpers, Risers, Sliders, sand and the stream, at least 4 m from bridge ends, and off the tee and the cup.
+- **What it moves:** any ball, whoever moved it: your own Swing, a rival's Shockwave, a Riser, the stream. Knocking a rival's ball under a lantern is fair play.
+- **Fighters:** none. They walk under the lantern, whose tassel brushes their heads with a paper rustle. A moving post across a race lane would only block the walk; open question 12.
+- **Telegraph** (direction and timing; the colours are kept away from the Front-runner's red):
+  - **The wire on the floor:** a line of brass studs under the wire shows the whole track, with a small arrowhead at each end, like a Slider's track.
+  - **A lead light:** a soft pool of the lantern's colour slides along the floor `GOLF_FU_TRAP_LEAD` 1.0 s ahead of the lantern (the same function at t + 1). You aim where the light is not.
+  - **The lantern leans** into its direction of travel, its tassel streaming behind, and the painted eyes on its paper look the way it is going.
+  - **At each end** it slows, dims and turns with a wind-chime ting. That is the easiest moment to putt past.
+  - **The catch circle:** the lantern's mouth glows on the floor at its true 0.9 m radius.
+- **Bots:** the lantern's place is known for any future time, so the bot predicts it.
+  - For a planned putt, step the ball's path along the line at its start speed with ball friction (0.05 s steps). At each step, check the lantern at `now + wait + step time`.
+  - If the ball comes within `GOLF_FU_TRAP_RADIUS` + 0.4 m of it, try waits of 0.1 s up to one period, and take the first that is clear.
+  - If no wait works, aim down a clear lane (the table above). The hole's data lists each lantern's clear lanes for the bots.
+  - A bot whose ball is thrown back from the same lantern twice in a row uses the clear lane from then on, so it can't loop.
+- **Engine:** low to medium.
+  - Moving catch points use Slider maths.
+  - The ride reuses the mouth's hidden-ball countdown, with the stroke-spot reset.
+  - Nothing new goes in the snapshot except the hidden ball and its throw-back counter (below), since the motion comes from fight time.
+- **Layout data:** `traps: [[s or [s0, s1], across or [a, b], period, phase, exit s, exit across, colour, clear lanes]]`.
+- **Tunables:** `GOLF_FU_TRAP_RADIUS` 0.9, `GOLF_FU_TRAP_RIDE` 0.8 s. `GOLF_FU_TRAP_LEAD` 1.0 s is client-only, and the period and phase are per lantern in the hole data.
 
 ### Magnet jade
 - **Balls:** within `GOLF_FU_MAGNET_RADIUS` 4.5 m, a ball is pulled toward the charm at `GOLF_FU_MAGNET_PULL` 6 m/s² × (1 - distance / radius). The charm itself is a 0.7 m Bumper.
@@ -664,17 +716,31 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
    - Landing on another Leg as a Ring-out.
    - Front-row rotation.
    - Surface inputs to `Fighter.step` (grip, walk multiplier, no-sprint). Sprint is read from `input.sprint` in `Fighter.step` today (not while charging), so the Front-runner's rule is a flag that ignores it.
-5. **Balls:** the flight flag, Dunk and stroke spots, surfaces (lacquer, rice, mud, shallows, streams as a floor), gong walls, magnet, moving cup, lanterns and the mouth.
+5. **Balls:** the flight flag, Dunk and stroke spots, surfaces (lacquer, rice, mud, shallows, streams as a floor), gong walls, magnet, moving cup, trap lanterns and the mouth.
 6. **Strikers and moving floor:** the dummies and groups, wheels, gate and gong, bell, abacus, tiles, see-saw, courtyard ring, wind, and the tide with its boats.
 7. **Stored state** (all in `GolfFu`):
    - Fighters: each fighter's last stood-on spot and bridge entry end; the Front-runner's index and its change ticks; carried flags; drum B flights.
-   - Balls: each ball's last stroke spot and Dunk countdown, flight flag, mouth or lantern ride and boat index.
+   - Balls: each ball's last stroke spot and Dunk countdown, flight flag, mouth or trap-lantern ride, boat index, and a **relocation counter** with its from and to spots (it rises by one at every Dunk, throw-back, mouth ride or boat drop; the client reads it, below).
    - Obstacles: dummy angles and directions; rocket strip re-arm ticks; the gate's close tick; the bell's cooldown; bead positions and speeds; tile countdowns; see-saw tilts.
    - The view snapshot carries what the client must show: hidden balls, dummy angles, armed strips, gate, tiles, beads, tilts and the Front-runner.
 8. **Camera and HUD:**
    - A 3 s tee-to-cup flyover during the countdown.
    - Ball framing when the own ball is far or flying.
-   - An edge marker for an off-screen ball.
+   - **The off-screen ball arrow** (on each player's own screen, own ball only):
+     - When your ball has been outside the safe area (screen edge inset 48 px) for 0.25 s, an arrow appears on that inset edge. It sits where the line from screen centre to the ball crosses the edge.
+     - It is a chevron about 44 px long in your fighter's colour, with a dark outline and your animal's small head icon inside, so it does not rely on colour alone.
+     - Under it, the straight-line distance from your fighter to your ball in whole metres ("23 m"), in white with an outline, at least 18 px high at 1080p.
+     - It hides once the ball has been back inside for 0.25 s, so it doesn't flicker at the edge. A ball behind the camera is mirrored onto the bottom edge.
+     - It also hides during the flyover and once your ball is in the cup.
+     - It pulses (scales 1.0 to 1.3, three times in 1 s) after any relocation of your ball, then stays steady.
+     - It covers long putts and a ball still rolling away, not only teleports.
+     - It sits on the HUD layer, driven by the ball's screen position each frame (not by events). Anchors keep it inside the safe area on any aspect ratio.
+   - **"Your ball went HERE"**, after every relocation (trap-lantern throw-back, Dunk, dragon mouth, boat drop):
+     - **Where it went:** a puff where it vanished (paper for a lantern, water for a Dunk), with its usual sound.
+     - **The streak:** for your own ball, an ink-brush streak in your colour flies from there to the landing spot in a 0.6 s arc, high enough to be seen over the scenery. Rivals' balls get a thin grey streak.
+     - **Landing:** a column of light in your colour stands on the spot. A ring shrinks from 2 m down to the ball in 0.4 s, and a brush-stroke arrow above the ball bobs three times, about 1.5 s in all, with a soft drop sound. If the spot is off screen, the off-screen arrow pulses instead.
+     - **No camera change:** the camera doesn't snap or steal control. Ball framing (above) eases to take in the new spot only if it is near.
+     - **Rollback safe:** it is driven by the relocation counter in the snapshot. The client keys each moment by ball, counter and tick, and plays each key once. If a rollback undoes a relocation it stops the moment, and a re-simulated one with the same key doesn't play again.
    - A hole map with the Front-runner's lantern.
    - The fixed camera angle stays.
 9. **No time limit** (already in the game). With no time limit, a bot that can't finish stalls the hole, so every hole gets a bot test (below).
@@ -684,7 +750,7 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
 - **Backgrounds** (stage-designer, in code): nine moods as listed, warm and painterly with ink-wash depth.
 - **Props in code** like today's Golf-Fu furniture:
   - gongs, the gong gate and bridges, the bell and courtyard ring
-  - lanterns (teleport and floating), boats, the barge and dock
+  - trap lanterns (paper face, wire and poles, exit lantern), floating lanterns, boats, the barge and dock
   - abacus beads, the magnet jade, rice patches, the pachinko board
   - tiles, the see-saw, the jade wind dragon, plus everything kept from before
 
@@ -705,7 +771,8 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
     - the tide's rush and river bell
     - boat drums
   - Small effects:
-    - the lantern's paper whoosh
+    - trap lanterns: reuse `golf_fu_teleport_in` for the catch and `golf_fu_teleport_out` for the drop at the exit; new are a quiet wind-chime ting as a lantern turns at a wire end, and a short comic falling slide-whistle under the throw-back
+    - the off-screen arrow's pulse and the HERE drop: a soft UI tick, quiet enough not to stack in a 4-player scramble
     - pachinko peg chimes
     - the Front-runner's BONG and wind-chime
   - Everything kept from before.
@@ -720,7 +787,7 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
   - furniture on the floor
   - hedges where the script lists them
   - the start rows fit the tee
-- **Determinism:** the rollback test runs all nine holes, with a lantern ride, a Dunk, a drum B fighter throw, a bell boom, a bead shove, a tile collapse, a see-saw tilt, a boat ride and a carried ball.
+- **Determinism:** the rollback test runs all nine holes, with a trap-lantern throw-back, a Dunk, a drum B fighter throw, a bell boom, a bead shove, a tile collapse, a see-saw tilt, a boat ride and a carried ball.
 - **Front-runner:**
   - It turns on at a 15 m lead and not at 14.9.
   - It turns off below 10 m, and not within 2.5 s of turning on.
@@ -735,7 +802,11 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
 - **Gimmicks, one test each:**
   - a ball into rice stops within 0.6 m
   - a gong returns 1.25x
-  - a lantern keeps speed up to 8 m/s
+  - a trap lantern is where its formula says at any fight time
+  - a trap lantern catches a rolling or resting ball within 0.9 m and not at 0.95 m, and never a ball in flight
+  - a caught ball drops at rest on its exit 0.8 s later, with its stroke spot reset there, and takes the next fallback spot if the exit is taken
+  - a Shockwave-knocked ball is caught like any other
+  - the relocation counter rises by one per Dunk, throw-back, mouth ride or boat drop, and replays the same after a rollback
   - the magnet bends a passing putt
   - the moving cup holes a ball only where the cup is
   - the gate can't be shut or extended, and the portcullis shoves out
@@ -780,7 +851,7 @@ Then three engine pieces **in parallel** worktrees, each in its own modules (the
    - Flight flag and Dunk.
    - Ponds, streams, lacquer and rice.
    - Gong walls, magnet, moving cup.
-   - Lanterns, mouth, kickers.
+   - Trap lanterns, mouth, kickers.
    - Rocket strips, pachinko pegs.
 4. **B, strikers:**
    - Dummies and groups, wheels.
@@ -806,7 +877,7 @@ Remove the old holes from `GOLF_FU_COURSES` in the last of them, and update the 
 
 The client and polish work, running alongside:
 
-9. **arena-builder (client):** flyover, ball framing and edge marker, hole map, the picker's "one hole or the full course", and the gimmicks' views. Views can start alongside steps 3-5. Run `tests/smoke.sh` after the picker.
+9. **arena-builder (client):** flyover, ball framing, the off-screen ball arrow and the "your ball went HERE" moment, hole map, the picker's "one hole or the full course", and the gimmicks' views. Views can start alongside steps 3-5. Run `tests/smoke.sh` after the picker.
 10. **stage-designer:** nine backdrops, alongside anything after step 1.
 11. **sound-effects-master:** the sounds, alongside anything after step 1.
 12. **playtester:**
@@ -824,7 +895,8 @@ Each was borrowed as a mechanic and re-dressed; no hole copies another game's la
 | Windmill or rotating gate | classic outdoor minigolf; Golf With Your Friends | water wheels, dragon jaws, the courtyard ring |
 | Spinning blockers in rhythm | classic minigolf bars; party golf spinners; platformer rhythm gates | wooden dummies, the dummy gauntlet |
 | Bank boards and bumpers that kick | minigolf bumper boards; pinball | gong walls |
-| Teleport pipes | minigolf tubes; party golf teleporters | teleport lanterns, the dragon mouth |
+| Teleport pipes | minigolf tubes; party golf teleporters | the dragon mouth |
+| Moving hazards to time | minigolf moving obstacles; party golf patrolling blockers | trap lanterns (they throw back, not forward) |
 | Ice and sticky surfaces | Golf With Your Friends and party golf ice and sticky floors | lacquer ice, sticky rice |
 | Magnets and moving holes | party golf magnets and moving cups | the magnet jade, the moving cup |
 | Switch-opened gates | party golf buttons and doors; adventure games | the gong gate bridge |
@@ -851,7 +923,7 @@ Each was borrowed as a mechanic and re-dressed; no hole copies another game's la
 - **Koi pond**: water in the fairway; a ball that rolls in is Dunked, a fighter who falls in is rung out. _Avoid_: water hazard, lake.
 - **Tide shallows**: water that floods and drains on a cycle; balls float, fighters wade, nobody is rung out. _Avoid_: flood zone, river (for the rule).
 - **Stream channel**: running water along the fairway that carries balls at no less than its flow and pushes fighters. _Avoid_: conveyor.
-- **Teleport lantern**: one of a coloured pair of paper lanterns; a ball rolling into one comes out of the other. Balls only. _Avoid_: portal, teleporter.
+- **Trap lantern**: a paper lantern gliding on a wire across or along a Golf-Fu fairway; a ball rolling under it is thrown back up the Hole to its **exit** lantern. Balls only. _Avoid_: portal, teleporter, lantern pair.
 - **Dragon mouth**: a stone dragon's head that swallows a ball at the right pace while its jaws are open, and drops it from its tail. Balls only. _Avoid_: tunnel.
 - **Taiko drum**: a drum flush in the fairway that throws a rolling ball along its throw line; a **beat drum** also throws fighters on its drummer's beat. _Avoid_: trampoline, jump pad.
 - **Kicker**: a ramp with a lip that launches a ball hit hard enough; a slower ball rolls back. _Avoid_: jump, launcher.
@@ -894,3 +966,9 @@ Each was borrowed as a mechanic and re-dressed; no hole copies another game's la
    - Lobs would clear the gauntlet, the abacus and the courtyard ring.
    - The tee lawns and greens near far Legs (Thunder Drums, Lantern Banks) would need roofs or moving.
    - Decide when chips return.
+11. **Should Lantern Banks get a second ball shortcut** now that the teleport pairs are gone?
+   - **Recommend:** no. The gate bridge is the course's biggest saving and is open to everyone. A trap lantern guarding its landing gives it a cost. A second shortcut would make the hole about routes again rather than timing. Revisit if playtests find the hole flat.
+12. **Should trap lanterns touch fighters?** The user's rule is that obstacles hit fighters too.
+   - **Recommend:** no. A moving post would block the walk without adding a decision, and the fighter's part is knocking rivals' balls under it. The other choice is a light paper bump (2 m/s, no Balance loss) as the lantern brushes past.
+13. **Off-screen arrows for rivals' balls?**
+   - **Recommend:** own ball only. Four arrows at the edges would be noise in a scramble, and the hole map already shows rivals.

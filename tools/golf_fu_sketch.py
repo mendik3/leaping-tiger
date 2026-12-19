@@ -323,6 +323,99 @@ def abacus_problems(hole):
     return out
 
 
+def trap_at(it, t):
+    """A trap lantern's floor point (s, across) at fight time t: a pure
+    function of the clock, eased like a Slider (0.5 - 0.5 cos)."""
+    k = 0.5 - 0.5 * math.cos(2 * math.pi * (t + it["phase"]) / it["period"])
+    if isinstance(it["s"], tuple):
+        return it["s"][0] + (it["s"][1] - it["s"][0]) * k, it["off"]
+    return it["s"], it["off"][0] + (it["off"][1] - it["off"][0]) * k
+
+
+def _trap_sweep(it, n=60):
+    return [trap_at(it, it["period"] * j / n) for j in range(n)]
+
+
+def trap_problems(hole):
+    """Trap lanterns: the catch circle stays on the fairway, the exit lies at
+    least 10 m back up the hole, and the exit is clear of every other thing a
+    dropped ball could fall into or be caught by again."""
+    out = []
+    traps = [it for it in hole.items if it["k"] == "trap"]
+    for it in traps:
+        for s, off in _trap_sweep(it):
+            if abs(off) + it["r"] > hole.w(s) + 0.01:
+                out.append("trap lantern at s=%.0f leaves the fairway" % s)
+                break
+        es, eo = it["exit"]
+        s_min = it["s"][0] if isinstance(it["s"], tuple) else it["s"]
+        if es > s_min - 10:
+            out.append("trap lantern exit at s=%.0f is not 10 m back" % es)
+        if abs(eo) > hole.w(es) - BALL - 0.3:
+            out.append("trap lantern exit at s=%.0f is too near the rail" % es)
+        e = hole.at(es, eo)
+        for other in traps:
+            if min(math.dist(e, hole.at(s, o)) for s, o in _trap_sweep(other)) < other["r"] + BALL + 0.5:
+                out.append("trap lantern exit at s=%.0f sits under a lantern's sweep" % es)
+        for o in hole.items:
+            k = o["k"]
+            if k in ("pond", "bumper", "riser", "knob", "dummy", "drum"):
+                if math.dist(e, hole.at(o["s"], o["off"])) < o["r"] + BALL + 1.0:
+                    out.append("trap lantern exit at s=%.0f is next to a %s" % (es, k))
+            elif k == "slider":
+                for a in o["off"]:
+                    if math.dist(e, hole.at(o["s"], a)) < o["r"] + BALL + 1.0:
+                        out.append("trap lantern exit at s=%.0f is next to a slider" % es)
+            elif k in ("sand", "stream"):
+                if o["s"][0] - 1 <= es <= o["s"][1] + 1 and o["off"][0] - 1 <= eo <= o["off"][1] + 1:
+                    out.append("trap lantern exit at s=%.0f is in the %s" % (es, k))
+        for beam in getattr(hole, "beams", []):
+            for end in hole.beam_ends(beam):
+                if math.dist(e, end) < 4.0:
+                    out.append("trap lantern exit at s=%.0f is at a bridge end" % es)
+        if min(math.dist(e, hole.at(hole.tee)), math.dist(e, hole.at(hole.cup))) < 4.0:
+            out.append("trap lantern exit at s=%.0f is on the tee or the cup" % es)
+    return out
+
+
+def trap_report(hole):
+    """For each trap lantern: which ball lanes (ball-centre across) are never
+    under it, and the longest wait in the lanes it sweeps."""
+    rep = []
+    for it in [i for i in hole.items if i["k"] == "trap"]:
+        n = 900
+        sweep = [trap_at(it, it["period"] * j / n) for j in range(n)]
+        if isinstance(it["s"], tuple):
+            # along: a ball lane is shut where the lantern's across covers it
+            free = []
+            for s in (it["s"][0], (it["s"][0] + it["s"][1]) / 2, it["s"][1]):
+                w = hole.w(s) - BALL
+                free.append((s, -w, it["off"] - it["r"], it["off"] + it["r"], w))
+            rep.append("along s %.0f-%.0f, period %.0f s, top speed %.1f m/s: ball lanes always clear %.1f..%.1f and %.1f..%.1f"
+                       % (it["s"][0], it["s"][1], it["period"], math.pi * (it["s"][1] - it["s"][0]) / it["period"],
+                          free[1][1], free[1][2], free[1][3], free[1][4]))
+            continue
+        w = hole.w(it["s"]) - BALL
+        clear, worst = [], 0.0
+        x = -w
+        while x <= w + 1e-9:
+            shut = [abs(o - x) < it["r"] for _, o in sweep]
+            if not any(shut):
+                clear.append(x)
+            else:
+                run, best = 0, 0
+                for v in shut + shut:
+                    run = run + 1 if v else 0
+                    best = max(best, run)
+                worst = max(worst, min(best, n) * it["period"] / n)
+            x += 0.05
+        span = (min(clear), max(clear)) if clear else None
+        rep.append("across at s %.0f, period %.1f s, top speed %.1f m/s: always clear %s; longest wait in its lanes %.1f s"
+                   % (it["s"], it["period"], math.pi * abs(it["off"][1] - it["off"][0]) / it["period"],
+                      "%.1f..%.1f" % span if span else "nowhere", worst))
+    return rep
+
+
 def gauntlet_report(hole):
     """Run walkers (each radius, walking and sprinting) and balls through a
     dummy group's windows; return the entry slack (s) for each."""
@@ -437,7 +530,7 @@ HOLES = [
 
     dict(n=2, id="lantern_banks", title="Lantern Banks",
          mood="warm lantern-lit evening garden; red lanterns on still koi water, willows",
-         main="the gong gate bridge, teleport lanterns, stream and koi ponds",
+         main="the gong gate bridge, trap lanterns, stream and koi ponds",
          path=[(-40, -10), (-32, -10), (-10, -10), (14, -10), (38, -10), (38, 10), (-14, 10), (-28, 24), (-46, 24)],
          bend=10, heights=[0, 0, 0, 0, 0.2, 0.2, 0.3, 0.3, 0.3],
          stations=[(0, 6.5), (16, 6.5), (36, 4.5), (52, 4.5), (66, 6.5), (100, 6.5), (114, 4.5), (165, 4.5), (176, 5.5)],
@@ -447,19 +540,20 @@ HOLES = [
              dict(k="stream", s=(10, 69), off=(-4.2, -2.0)),
              dict(k="pond", s=70.5, off=-3.9, r=2.4),
              dict(k="bumper", s=20, off=2.6, r=1.1), dict(k="bumper", s=40, off=0.5, r=1.1),
-             dict(k="lantern", s=30, off=3.2, to=(118, 2.6), col="#d4ac0d"),
+             dict(k="trap", s=31, off=(-1.0, 3.6), r=0.9, period=4.5, phase=0.0, exit=(11, 3.6), col="#d4ac0d"),
              dict(k="riser", s=86, off=-3.0, r=1.0),
              dict(k="sand", s=(124, 131), off=(-3.6, -1.2)),
-             dict(k="lantern", s=128, off=3.4, to=(160, -2.6), col="#2e86c1"),
+             dict(k="trap", s=(112, 132), off=1.2, r=0.9, period=12.0, phase=0.0, exit=(82, 2.0), col="#7d3c98"),
              dict(k="slider", s=145, off=(-1.0, 1.0), r=0.9),
              dict(k="pond", s=180, off=-3.2, r=1.4),
          ],
          brawl=[(16, 1.5, 4.0, ""), (55, 2.0, 3.5, "the gong"), (84, 3.0, 3.5, "")],
          notes=[(36, -3.1, "stream fast lane: never slower than the flow; overshoot and it pours into the pond", 2, -9),
-                (50, 3.4, "gong: strike it and the gate opens for 4 s, for everyone", 2, 17),
-                (84, 0, "gate bridge over the koi water: no rails; saves ~27 m of walking", 14, -2),
-                (30, 3.2, "gold lantern: a ball in here comes out of its twin (balls only)", -10, 9),
-                (128, 3.4, "blue lantern pair: from beside the sand to the green's apron", 6, 9),
+                (50, 3.4, "gong: strike it and the gate opens for 4 s, for everyone", 16, -13),
+                (84, 0, "gate bridge over the koi water: no rails; saves ~27 m of walking", 14, -4.5),
+                (31, 3.6, "gold trap lantern sweeps across every 4.5 s; only the stream lane is never under it", -8, -20),
+                (11, 3.6, "gold exit: the ball drops here, 20 m back", -6, 8),
+                (122, 1.2, "violet trap lantern glides along the bridge's landing every 12 s; its exit is in the hairpin", 4, 12),
                 (180, -3.2, "koi pond behind the cup", -4, 8)]),
 
     dict(n=3, id="jade_pavilion", title="Jade Pavilion",
@@ -1058,15 +1152,44 @@ def draw_item(c, hole, it, detail):
         w = hole.w(it["s"])
         for d in (-0.4, 0.4):
             c.line([hole.at(it["s"] + d, -w), hole.at(it["s"] + d, w)], "#5b3a1e", 2.0)
-    elif k == "lantern":
-        a, b = hole.at(it["s"], it["off"]), hole.at(*it["to"])
-        x0, y0 = c.p(a)
-        x2, y2 = c.p(b)
-        x1, y1 = c.p(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 6))
-        c.add('<path d="M%.1f,%.1f Q%.1f,%.1f %.1f,%.1f" fill="none" stroke="%s" stroke-width="1.6" stroke-dasharray="1,4" stroke-linecap="round"/>' % (x0, y0, x1, y1, x2, y2, it["col"]))
-        for q in (a, b):
-            x, y = c.p(q)
-            c.add('<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill="%s" stroke="%s" stroke-width="1.4"/>' % (x, y, 0.8 * c.S, 1.1 * c.S, it["col"], INK))
+    elif k == "trap":
+        col = it["col"]
+        along = isinstance(it["s"], tuple)
+        if along:
+            s0, s1 = it["s"]
+            c.poly(band(hole, s0, s1, it["off"] - it["r"], it["off"] + it["r"], 0.5), col, "none", 0, 'fill-opacity="0.2"')
+            rail = [hole.at(s0 + (s1 - s0) * j / 20, it["off"]) for j in range(21)]
+        else:
+            a, b = it["off"]
+            c.poly(band(hole, it["s"] - it["r"], it["s"] + it["r"], min(a, b) - it["r"], max(a, b) + it["r"], 0.2),
+                   col, "none", 0, 'fill-opacity="0.2"')
+            rail = [hole.at(it["s"], a), hole.at(it["s"], b)]
+        c.line(rail, INK, 1.6, 'stroke-dasharray="5,3"')
+        # direction: an arrowhead at each end of the wire (it shuttles both ways)
+        for tip, back in ((rail[-1], rail[-2]), (rail[0], rail[1])):
+            x, y = c.p(tip)
+            bx, by = c.p(back)
+            d = math.hypot(x - bx, y - by) or 1.0
+            ux, uy = (x - bx) / d, (y - by) / d
+            c.add('<polygon points="%.1f,%.1f %.1f,%.1f %.1f,%.1f" fill="%s" stroke="%s" stroke-width="0.8"/>'
+                  % (x + ux * 6, y + uy * 6, x - uy * 5, y + ux * 5, x + uy * 5, y - ux * 5, col, INK))
+        mid = rail[len(rail) // 2] if along else ((rail[0][0] + rail[1][0]) / 2, (rail[0][1] + rail[1][1]) / 2)
+        e = hole.at(*it["exit"])
+        x0, y0 = c.p(mid)
+        x2, y2 = c.p(e)
+        bend = 0.25
+        x1, y1 = (x0 + x2) / 2 - (y2 - y0) * bend, (y0 + y2) / 2 + (x2 - x0) * bend
+        c.add('<path d="M%.1f,%.1f Q%.1f,%.1f %.1f,%.1f" fill="none" stroke="%s" stroke-width="2.0" stroke-dasharray="2,4" stroke-linecap="round"/>'
+              % (x0, y0, x1, y1, x2, y2, col))
+        d = math.hypot(x2 - x1, y2 - y1) or 1.0
+        ux, uy = (x2 - x1) / d, (y2 - y1) / d
+        hx, hy = x2 - ux * 1.3 * c.S, y2 - uy * 1.3 * c.S
+        c.add('<polygon points="%.1f,%.1f %.1f,%.1f %.1f,%.1f" fill="%s"/>'
+              % (hx, hy, hx - ux * 8 - uy * 5, hy - uy * 8 + ux * 5, hx - ux * 8 + uy * 5, hy - uy * 8 - ux * 5, col))
+        x, y = c.p(mid)
+        c.add('<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill="%s" stroke="%s" stroke-width="1.4"/>' % (x, y, 0.75 * c.S, 1.0 * c.S, col, INK))
+        c.circle(e, 1.0, "#fdfaf2", col, 2.0)
+        c.circle(e, 0.45, col, INK, 0.8)
     elif k == "rice":
         c.poly(band(hole, it["s"][0], it["s"][1], it["off"][0], it["off"][1]), "#fdfaf2", "#b9a77a", 1.0)
         if detail:
@@ -1165,7 +1288,7 @@ LEGEND = [
     ("tunnel", "Dragon mouth, tail (ball only)"), ("plank", "Plank (no rails)"),
     ("knob", "Spine knob (a mound)"), ("hedge", "Hedge: a far leg is close (stops all)"), ("gongwall", "Gong wall: balls bounce off faster"),
     ("gate", "Gate bridge and its gong switch"), ("tiles", "Crumbling tiles (regrow)"), ("seesaw", "See-saw bridge, pivot"),
-    ("lantern", "Teleport lantern pair (balls only)"), ("rice", "Sticky rice (stops a ball dead)"), ("magnet", "Magnet jade, pull radius"),
+    ("trap", "Trap lantern: wire, catch band, back to its exit"), ("rice", "Sticky rice (stops a ball dead)"), ("magnet", "Magnet jade, pull radius"),
     ("abacus", "Giant abacus: rod and beads"), ("court", "Turning courtyard, door gaps, bell"), ("carry", "Carry zone"),
     ("chute", "Monks' chute (balls only)"), ("tide", "Tide shallows (floods, drains)"), ("boat", "Dragon boat"),
     ("flantern", "Floating lantern"), ("dock", "Boat dock"), ("mcup", "Moving cup and its track"), ("pachinko", "Pachinko pegs and slots"),
@@ -1272,8 +1395,8 @@ def draw_legend(out, x, y, scale=9.0, kinds=None):
             out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#1e5631" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1,3"/>' % (cx - 12, cy, cx + 12, cy))
         elif kind == "gongwall":
             out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="1.2"/><circle cx="%d" cy="%d" r="6" fill="#d4ac0d" stroke="#7d5a00"/>' % (cx - 12, cy, cx + 12, cy, INK, cx, cy))
-        elif kind == "lantern":
-            out.append('<ellipse cx="%d" cy="%d" rx="6" ry="8" fill="#d4ac0d" stroke="%s"/><ellipse cx="%d" cy="%d" rx="6" ry="8" fill="#2e86c1" stroke="%s"/>' % (cx - 6, cy, INK, cx + 8, cy, INK))
+        elif kind == "trap":
+            out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-dasharray="4,2"/><ellipse cx="%d" cy="%d" rx="5" ry="7" fill="#d4ac0d" stroke="%s"/><circle cx="%d" cy="%d" r="4" fill="#fdfaf2" stroke="#d4ac0d" stroke-width="2"/>' % (cx - 13, cy, cx + 3, cy, INK, cx - 5, cy, INK, cx + 9, cy))
         elif kind == "rice":
             out.append('<rect x="%d" y="%d" width="22" height="12" fill="#fdfaf2" stroke="#b9a77a"/><circle cx="%d" cy="%d" r="1.5" fill="#b9a77a"/><circle cx="%d" cy="%d" r="1.5" fill="#b9a77a"/>' % (cx - 11, cy - 6, cx - 4, cy, cx + 4, cy + 2))
         elif kind == "magnet":
@@ -1471,7 +1594,7 @@ def main():
     for d in HOLES:
         d.setdefault("width", 4.5)
         h = Hole(d)
-        problems = h.check() + furniture_problems(h) + stream_pool_problems(h) + abacus_problems(h)
+        problems = h.check() + furniture_problems(h) + stream_pool_problems(h) + abacus_problems(h) + trap_problems(h)
         gr = gauntlet_report(h)
         if gr:
             print("   gauntlet entry slack (s): " + ", ".join("%s %.2f" % kv for kv in gr.items()))
@@ -1490,6 +1613,8 @@ def main():
                 if hop:
                     print("   " + it["k"] + " s %.0f: %.2f s in the air, climbs %.1f m, lands %.1f-%.1f m on at %.1f-%.1f m/s"
                           % (it["s"], hop["time"], hop["climb"], hop["near"], hop["far"], hop["vmin"], hop["vmax"]))
+        for line in trap_report(h):
+            print("   trap lantern " + line)
         for lane in getattr(h, "lanes", []):
             s, off, r = lane
             print("   quiet lane at s %.0f: %.1f m between the row and the rail" % (s, h.w(s) - abs(off) - r))
