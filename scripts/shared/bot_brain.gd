@@ -133,6 +133,9 @@ var clash_error: float = Rules.OCTOPUS_BOT_CLASH_ERROR
 ## Rules.BOT_DEFAULT_LEVEL. Boss Rush, Golf-Fu, Gongball and Training's dummies
 ## keep their own bots, whatever the level.
 var level: String = Rules.BOT_DEFAULT_LEVEL
+## Tuning runs only (tools/balance_sim.gd, "normal+react=0.3"): level numbers
+## to play by instead of the table's.
+var tune: Dictionary = {}
 
 # The Brawl's state (docs/bot-difficulty.md). Its dice come from _brng, seeded
 # from the same seed without a draw from _rng, so the tuned Boss Rush, Golf-Fu
@@ -167,9 +170,10 @@ var _t_land: float = INF  ## s until the threat's hit lands, as it reads it (INF
 var _shot_answers: Dictionary = {}
 var _shot_t: float = INF  ## s until the nearest answered shot arrives
 var _shot_side: Vector2 = Vector2.ZERO  ## which way to step out of its line
-## Its own attack: what it is doing (Plan), the charge it means to let go at,
+## Its own attack: what it is doing (Plan: a charge it holds, or COMBO,
+## walking in to tap out a Combo), the charge it means to let go at,
 ## whether this one is a whiff on purpose, and the tick it began.
-enum Plan { NONE, SWING, QUICK, SHOT, CUT }
+enum Plan { NONE, SWING, QUICK, SHOT, CUT, COMBO }
 var _plan: int = Plan.NONE
 var _plan_charge: float = 1.0
 var _plan_whiff: bool = false
@@ -523,7 +527,12 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 
 ## The level's numbers (Rules.BOT_LEVELS); the default level's for an unknown name.
 func _lv() -> Dictionary:
-	return Rules.BOT_LEVELS.get(level, Rules.BOT_LEVELS[Rules.BOT_DEFAULT_LEVEL])
+	var lv: Dictionary = Rules.BOT_LEVELS.get(level, Rules.BOT_LEVELS[Rules.BOT_DEFAULT_LEVEL])
+	if tune.is_empty():
+		return lv
+	var out := lv.duplicate()
+	out.merge(tune, true)
+	return out
 
 
 ## An animal's bot personality (Rules.BOT_PERSONAS), the all-rounder's if it has none.
@@ -999,19 +1008,23 @@ func _spacing(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, ha
 	var reach := me.stat("reach")
 	var dist := at.distance_to(tp)
 	var want := reach * float(pe["range"])
-	var striking := _plan == Plan.SWING or _plan == Plan.QUICK or _b_combo_left > 0.0
-	if striking:
+	# A held charge's plan counts only while it charges (Plan.COMBO walks).
+	var plan := _plan if me.state == Fighter.State.CHARGING or _plan == Plan.COMBO else Plan.NONE
+	var striking := plan == Plan.SWING or plan == Plan.QUICK or plan == Plan.COMBO or _b_combo_left > 0.0
+	if plan == Plan.COMBO or _b_combo_left > 0.0:
+		want = float(Rules.combo_hit(me.animal, 1).get("range", reach)) * 0.7 + float(tv["radius"])
+	elif striking:
 		want = (_my_reach(me) + float(tv["radius"])) * float(pe.get("tip", 0.8))
-	elif _plan == Plan.CUT:
+	elif plan == Plan.CUT:
 		want = minf(want, Rules.FLASH_CUT_DISTANCE * 0.5) if me.charge >= Rules.FULL_CHARGE else want
-	elif _plan == Plan.SHOT:
+	elif plan == Plan.SHOT:
 		want = clampf(dist, Rules.BOT_SHOT_MIN + 0.3, Rules.BOT_SHOT_MAX - 0.5)
 	var backing := _ans == Answer.BACK and _t_land < INF
 	if backing or (_seen(tv) == Fighter.State.CHARGING and not striking and float(pe["patience"]) > 0.5):
 		want = maxf(want, float(tv["reach"]) * Rules.SPIN_REACH_MULT + me.stat("radius") + 0.6)
 	var low := me.balance < Rules.BOT_LOW_BALANCE
 	var ahead := me.balance - float(tv["balance"]) >= Rules.BOT_AHEAD_BALANCE or _my_stocks > int(tv["stocks"])
-	var pull := Rules.BOT_INSIDE_PULL_AHEAD if ahead or low else Rules.BOT_INSIDE_PULL
+	var pull := (Rules.BOT_INSIDE_PULL_AHEAD if ahead or low else Rules.BOT_INSIDE_PULL) * float(lv["craft"])
 	var from_t := (at - tp).normalized() if dist > 0.05 else -tp.normalized()
 	var inward := -tp.normalized() if tp.length() > 0.3 else from_t
 	var dir := from_t.lerp(inward, pull)
@@ -1132,8 +1145,16 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 			_next_choice = _tick + _tempo_ticks(lv)
 		return
 	# Walking (NORMAL).
-	_plan = Plan.NONE
 	var combo_reach := float(Rules.combo_hit(me.animal, 1).get("range", 0.0))
+	if _plan == Plan.COMBO:
+		if dist < combo_reach + float(tv["radius"]):
+			_plan = Plan.NONE
+			_start_combo(f)
+			return
+		if float(_tick - _plan_since) * Rules.DT > 2.0:
+			_plan = Plan.NONE
+	else:
+		_plan = Plan.NONE
 	if take or hurry:
 		if combo_reach > 0.0 and dist < combo_reach + float(tv["radius"]):
 			_start_combo(f)
@@ -1167,11 +1188,18 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 				else:
 					f.dodge = true
 				return
+	if _plan == Plan.COMBO:
+		return  # still walking in for it
 	var mistake := _brng.randf() < float(lv["mistake"])
-	if combo_reach > 0.0 and dist < combo_reach + float(tv["radius"]) + 0.2 and _brng.randf() < float(pe["combo"]) * aggro:
-		_start_combo(f)
-		return
 	if dist < reach + float(tv["radius"]) + 1.0 + aggro * 1.5 and _brng.randf() < aggro:
+		# In for a blow: a Combo (tapped out once in its reach) or a Swing.
+		if combo_reach > 0.0 and _brng.randf() < float(pe["combo"]):
+			_plan = Plan.COMBO
+			_plan_since = _tick
+			if dist < combo_reach + float(tv["radius"]):
+				_plan = Plan.NONE
+				_start_combo(f)
+			return
 		_start_plan(Plan.SWING, _swing_charge(me, pe, mistake), mistake, f)
 		return
 	var cut_range := Rules.FLASH_CUT_DISTANCE - 0.5
@@ -1294,7 +1322,7 @@ func _sig_moment(me: Fighter, tv: Dictionary, views: Array, arena_radius: float,
 			return 1 if d < 6.0 else 0
 		"dance":
 			# Like a Parry: as a charging opponent close by is about to let go.
-			return 2 if pressed and _t_land < 0.35 and _may_answer(views) else 0
+			return 2 if pressed and _t_land < 1.2 and _may_answer(views) else 0
 		"flurry":
 			return 2 if _bound_sensible(me, to, arena_radius, hazard, f) else 0
 		"burrow":

@@ -23,6 +23,8 @@ extends SceneTree
 ##           before the difficulty work: the fixed yardstick
 ##   +lag=MS delays every input the bot gives by MS milliseconds (a crude
 ##           slower reaction, to check the harness tells bots apart)
+##   +KEY=N  a level's number (Rules.BOT_LEVELS) changed for a tuning run,
+##           e.g. normal+react=0.3
 ##
 ## Besides the result tallies, every fighter's record carries how it played
 ## (docs/bot-difficulty.md): its Parries tried and landed, reaction times to
@@ -155,6 +157,8 @@ static func _make_brain(label: String, seed_value: int) -> Object:
 	for extra: String in parts.slice(1):
 		if extra.begins_with("lag="):
 			brain = LaggedBrain.new(brain, maxi(0, roundi(float(extra.trim_prefix("lag=")) / 1000.0 / Rules.DT)))
+		elif brain is BotBrain and "=" in extra and Rules.BOT_LEVELS[Rules.BOT_DEFAULT_LEVEL].has(extra.get_slice("=", 0)):
+			(brain as BotBrain).tune[extra.get_slice("=", 0)] = float(extra.get_slice("=", 1))
 		else:
 			return null
 	return brain
