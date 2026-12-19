@@ -223,6 +223,8 @@ const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 ## fighter again only after GOLF_FU_STRIKE_REHIT s. A part touches a fighter
 ## within GOLF_FU_STRIKE_MARGIN m past both their edges.
 const GOLF_FU_STRIKE_REHIT := 0.7
+## A fighter more than this (m) behind a moving arm (it moves away) is not struck by it.
+const GOLF_FU_STRIKE_BACK := 0.15
 const GOLF_FU_STRIKE_MARGIN := 0.12
 ## The fastest any striker leaves a ball (m/s): under a ball's radius a tick
 ## past a rail (docs/golf-fu-engine.md).
@@ -251,16 +253,32 @@ const GOLF_FU_MOOK_BOUNCE := 0.9
 const GOLF_FU_GAUNTLET_CYCLE := 4.0
 const GOLF_FU_GAUNTLET_OPEN := 1.6
 const GOLF_FU_GAUNTLET_LAG := 0.7
+## A ball's cue at a gauntlet: let go this long (s) before the DONG (the third
+## clack), from the pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy,
+## which lights up then. Walkers go in on the DONG.
+const GOLF_FU_GAUNTLET_RELEASE := 1.0
+const GOLF_FU_GAUNTLET_MARK := 11.0
 ## Bots play a ball through a gauntlet beside its posts, to this many m past the last.
 const GOLF_FU_GAUNTLET_BEYOND := 6.0
 ## Bots: the longest a bot waits for a dummy's (or any striker's) gap before
 ## it plays anyway, and how far ahead (s) it looks for a striker on its way.
 const GOLF_FU_BOT_STRIKER_WAIT := 4.5
+## After its longest wait a bot goes on for this long (s) before it waits again.
+const GOLF_FU_BOT_STRIKER_GO := 1.5
 const GOLF_FU_BOT_STRIKER_LOOK := 4.0
 ## Bots: the time they mean to stand at their ball for a shot, inside a sweep (s).
 const GOLF_FU_BOT_STRIKER_STAND := 0.9
 ## Bots standing in a sweep step out of it when an arm comes within this (s).
 const GOLF_FU_BOT_STRIKER_DUCK := 0.4
+## Bots: a shot's run is reckoned at this fraction of the felt's drag at
+## least (lacquer), when looking for dummies near its line.
+const GOLF_FU_BOT_STRIKER_GLIDE := 0.25
+## Bots play a ball down a gauntlet this far (m) clear of the posts.
+const GOLF_FU_BOT_STRIKER_LANE := 0.6
+## Bots stepping round or out of a sweep aim this far (m) ahead.
+const GOLF_FU_BOT_STRIKER_STEP := 1.5
+## Bots look ahead at the arms in steps of this (s).
+const GOLF_FU_BOT_STRIKER_TICK := 0.1
 const GOLF_FU_BOT_STRIKER_SLACK := 0.15  ## s a bot's shot must stay clear either side of its planned release
 # (gong gate)
 ## The gong gate (GolfFuGongGates, hole data "gong_gates"): a railed bridge
@@ -275,6 +293,8 @@ const GOLF_FU_BOT_STRIKER_SLACK := 0.15  ## s a bot's shot must stay clear eithe
 ## GOLF_FU_GATE_GONG_HALF m either side of its middle on a stand
 ## GOLF_FU_GATE_STAND m either side, GOLF_FU_GATE_GONG_THICK m thick.
 const GOLF_FU_GATE_OPEN := 4.0
+## After it slams the gong does nothing for this long (s): it can't be held open.
+const GOLF_FU_GATE_REST := 1.5
 const GOLF_FU_GATE_BALL := 3.0
 const GOLF_FU_GATE_PROJECTILE_ROOM := 1.2
 const GOLF_FU_GATE_BAR := 0.15
@@ -339,6 +359,8 @@ const GOLF_FU_BEAD_KNOCK_MIN := 2.0
 const GOLF_FU_BEAD_TOP := 1.5
 const GOLF_FU_BEAD_CLACK := 0.3
 # (taiko drums)
+## A thrown fighter whose flat speed differs from the throw's by more than this (m/s) was struck: on its own.
+const GOLF_FU_DRUM_STRUCK := 0.5
 ## Taiko drums (GolfFuTaikoDrums, hole data "taiko_drums"): a ball rolling
 ## onto a skin faster than GOLF_FU_DRUM_MIN m/s pops GOLF_FU_DRUM_POP m/s up,
 ## its pace turned along the drum's throw line (flying over rails and the
@@ -378,6 +400,7 @@ const GOLF_FU_SEESAW_RATE := 1.0
 const GOLF_FU_SEESAW_LIFT := 1.2
 const GOLF_FU_SEESAW_DRIFT := 2.0
 const GOLF_FU_SEESAW_BALL_WEIGHT := 0.2
+const GOLF_FU_SEESAW_TOUCH := 0.95  ## tilt at which an end touches down (its thump)
 ## Crumbling tiles, the dragon's back (gimmicks/crumbling_tiles.gd): tiles
 ## GOLF_FU_TILE_LENGTH m long; one touched by a fighter's or ball's centre is
 ## gone GOLF_FU_TILE_CRUMBLE s later, for GOLF_FU_TILE_REGROW s, the last
@@ -397,6 +420,7 @@ const GOLF_FU_COURT_TURN := 20.0
 const GOLF_FU_COURT_DOOR := 3.0
 const GOLF_FU_COURT_CROSS := 3.9
 const GOLF_FU_COURT_DEPTH := 1.4
+const GOLF_FU_COURT_STEP := 0.25  ## m along the path looking for where it crosses the rim
 const GOLF_FU_COURT_WALL := 0.15  ## m: the wall's half-thickness for balls
 const GOLF_FU_COURT_BOUNCE := 0.3  ## of a ball's speed into the wall that comes back (plaster, not a gong)
 const GOLF_FU_COURT_BOT_PACE := 6.0  ## m/s a bot reckons its putt reaches the wall at
@@ -415,6 +439,7 @@ const GOLF_FU_CARRY_PICKUP := 2.0
 const GOLF_FU_CARRY_WALK := 0.75
 const GOLF_FU_CARRY_KNOCK := 3.0
 const GOLF_FU_CARRY_HEIGHT := 1.1  ## m above the floor a carried ball rides
+const GOLF_FU_CARRY_SET_GAP := 0.1  ## m between a fighter and the ball it sets down in front
 ## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
 ## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
 ## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they
@@ -441,6 +466,9 @@ const GOLF_FU_BOAT_GAP := 10.0
 const GOLF_FU_BOAT_TAKE := 3.0
 const GOLF_FU_BOAT_BOUNCE := 0.5
 const GOLF_FU_BOAT_TIP := 2.0
+const GOLF_FU_BOAT_STERN := 1.2  ## m of deck at the stern a ball can board over
+const GOLF_FU_BOAT_SHORE := 0.3  ## m past the dock's edge a tipped ball lands
+const GOLF_FU_BOAT_UNDER := 1.0  ## s at least a boat spends out of sight under the dock
 ## Floating lanterns: soft Bumpers for balls (GOLF_FU_LANTERN_BOUNCE of the
 ## speed into them comes back), GOLF_FU_LANTERN_RADIUS m round, drifting
 ## with the flood; only while it is flooded.
@@ -595,6 +623,9 @@ const GOLF_FU_TEST_COURSES := {
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(146, 0),
 			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(17, -2.5, 1.0), Vector3(22, -2.5, 1.0), Vector3(131, 2.2, 1.1)],
 			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)]},
+		# The polished lane from the pace mark through the gauntlet (builder A's
+		# lacquer family reads it; until that is in, nothing does).
+		"lacquer": [[78.0, 101.5]],
 		"mook_jongs": [[60.0, 1.0, 2.3, 1], [91.0, 0.0, 2.3, 1, 0], [95.0, 0.0, 2.3, -1, 0], [99.0, 0.0, 2.3, 1, 0],
 			[146.0, -1.8, 2.3, -1]]},
 }
@@ -680,20 +711,30 @@ const GONG_DRIBBLE_CENTER := 0.8
 ## Lobs: a Swing charged past GONG_LOB_FROM lifts the ball, up to
 ## GONG_LOB_LIFT m/s upward at full charge. A lob is a chip, not a blast: the
 ## lift is paid for in speed along the ground, down to GONG_LOB_FLAT_KEEP of it
-## at full charge. Long hard shots stay low.
+## at full charge. Long hard shots stay low. A full chip struck off the ground
+## tops out at about 2.5 m: always within a header (GONG_HEADER_HEIGHT) and
+## under the gong's top (GONG_GOAL_HEIGHT), yet over a standing fighter
+## (GONG_BODY_BLOCK_HEIGHT) from about 3 to 7.5 m out (4 to 8.5 m for a heavy's
+## chip); it carries about 10 m before it lands.
 const GONG_LOB_FROM := 0.55
-const GONG_LOB_LIFT := 11.5
-const GONG_LOB_FLAT_KEEP := 0.7
+const GONG_LOB_LIFT := 12.7
+const GONG_LOB_FLAT_KEEP := 0.85
 ## A ball landing from a full lob's fall (GONG_LOB_LIFT m/s down) keeps
 ## GONG_LAND_KEEP of its speed along the ground; a softer fall keeps more
 ## (by the square of its share of that fall, so small hops barely slow it). A
-## chip checks up where it drops instead of rolling on into the gong.
-const GONG_LAND_KEEP := 0.6
-## Headers: a fighter inside its Parry window meeting a ball in the air between
+## chip checks up where it drops instead of rolling on into the gong: a full
+## kickoff chip stops 3 m or more short of it.
+const GONG_LAND_KEEP := 0.3
+## The Puppet Stage firecrackers and the Dragon's pearl loft like the Gongball
+## ball but keep the full-charge lift (m/s up) and chip pace they were tuned
+## with (GongBall.lob_lift, chip_keep).
+const PROP_LOB_LIFT := 11.5
+const PROP_LOB_FLAT_KEEP := 0.7
+## Headers: a fighter inside its trap or Parry window meeting a ball in the air between
 ## GONG_HEADER_FROM and GONG_HEADER_HEIGHT m above its feet (within
 ## GONG_TRAP_REACH of its edge) heads it along its aim at GONG_HEADER_SPEED m/s
-## with GONG_HEADER_LIFT m/s up. Lower, the Parry traps it. Counts as a
-## successful Parry. Reaches over a full lob's top (about 2.2 m).
+## with GONG_HEADER_LIFT m/s up. Lower, it is trapped. From a Parry it counts as a
+## successful Parry. Reaches over a full lob's top (about 2.5 m).
 const GONG_HEADER_FROM := 1.2
 const GONG_HEADER_HEIGHT := 2.7
 const GONG_HEADER_SPEED := 8.0
@@ -701,7 +742,8 @@ const GONG_HEADER_LIFT := 4.0
 ## A ball in the air that flies into a fighter below this height (m, its
 ## underside above the fighter's feet) is blocked: it bounces off the body,
 ## keeping GONG_BODY_BLOCK_KEEP of its speed, and drops. A full lob clears a
-## fighter only near the top of its flight, so a kickoff lob can be stood in.
+## fighter only in the middle of its flight, so a kickoff lob can be stood in
+## close to the ball or where it comes down.
 const GONG_BODY_BLOCK_HEIGHT := 1.6
 const GONG_BODY_BLOCK_KEEP := 0.3
 ## Bending shots: hit while walking across your aim and the ball curves toward
@@ -709,13 +751,45 @@ const GONG_BODY_BLOCK_KEEP := 0.3
 ## the aim, fading out over GONG_CURVE_TIME s.
 const GONG_CURVE := 9.0
 const GONG_CURVE_TIME := 1.1
-## Trapping: a fighter inside its Parry window stops a ball that reaches it
-## (within GONG_TRAP_REACH of its edge, and up to GONG_TRAP_HEIGHT above its
-## feet) at its feet, keeping GONG_TRAP_KEEP of the ball's speed. Counts as a
-## successful Parry.
+## Trapping: Gongball's dribble button (right click there; Ctrl stays Parry)
+## opens a trap window of GONG_TRAP_WINDOW s on its press, with no stance: the
+## fighter walks on. A ball reaching it in the window (within GONG_TRAP_REACH of
+## its edge, and up to GONG_TRAP_HEIGHT above its feet) stops at its feet,
+## keeping GONG_TRAP_KEEP of its speed; higher, it is headed (GONG_HEADER_*). A
+## window that catches nothing leaves GONG_TRAP_MISS_COOLDOWN s before the next,
+## so tapping is no always-on trap. A Parry window traps and heads the same way
+## (and counts as a successful Parry), rooted as any Parry is.
+const GONG_TRAP_WINDOW := 0.2
+const GONG_TRAP_MISS_COOLDOWN := 0.4
 const GONG_TRAP_HEIGHT := 2.0
 const GONG_TRAP_REACH := 0.6
 const GONG_TRAP_KEEP := 0.08
+## Only a ball coming in at GONG_TRAP_MIN_CLOSING m/s or more (toward the
+## fighter) is trapped: a press on a ball already at its feet does nothing to it.
+const GONG_TRAP_MIN_CLOSING := 2.0
+## The held dribble: holding the dribble button you walk at
+## GONG_DRIBBLE_HOLD_MOVE_MULT of your speed, ball or not, with no sprint and no
+## Signature speed boost; a ball on the ground right at your feet (within
+## GONG_DRIBBLE_HOLD_REACH m of your edge, moving no faster than
+## GONG_DRIBBLE_HOLD_CATCH m/s against you: your own loose dribble, no pass or
+## shot) is taken at once and rolls at your feet. Not from an opponent's feet
+## (one nearer the ball): that takes a strike. Lost to a strike, a hit, a Dodge
+## or your own shot with the button still held, it cannot be taken back for
+## GONG_DRIBBLE_REGRAB_TIME s. Holding never stops a fast ball (that takes a
+## timed press): one that came in faster than
+## GONG_DRIBBLE_HOLD_CATCH and bounced off a fighter cannot be taken for
+## GONG_DRIBBLE_HOLD_SETTLE s (a trap settles it at once, so a timed press held
+## on flows straight into the dribble). The ball swings round to a new heading
+## at GONG_DRIBBLE_HOLD_TURN rad/s and settles in at GONG_DRIBBLE_HOLD_PULL m/s.
+## Release, Swing (a shot from the dribble), Dodge or any hit ends it; an
+## opponent's strike knocks it free. Walked into the gong, it scores.
+const GONG_DRIBBLE_HOLD_MOVE_MULT := 0.6
+const GONG_DRIBBLE_HOLD_REACH := 0.35
+const GONG_DRIBBLE_HOLD_CATCH := 3.0
+const GONG_DRIBBLE_REGRAB_TIME := 0.8
+const GONG_DRIBBLE_HOLD_SETTLE := 0.5
+const GONG_DRIBBLE_HOLD_TURN := 9.0
+const GONG_DRIBBLE_HOLD_PULL := 4.0
 ## Each Signature's way with the ball (GongGolf._signature_ball). Speeds in
 ## m/s: (along the aim, upward). A carried ball (Rhino's horn, Kangaroo's
 ## pouch, Mouse's feet, Duck's umbrella) rides with its carrier until the move
@@ -747,17 +821,19 @@ const GONG_DANCE_CURVE := 1.2
 const GONG_CHORD_POP := Vector2(1.5, 15.0)
 ## Cheesy Scurry: the ball sticks to the scurrying mouse's feet (within
 ## GONG_GLUE_REACH m of her edge) until the scurry ends or she shoots, or for
-## GONG_FEET_CARRY_TIME s at most.
-const GONG_GLUE_REACH := 0.35
-const GONG_FEET_CARRY_TIME := 0.6
+## GONG_FEET_CARRY_TIME s at most: a quick burst past a defender (a few metres
+## at her scurrying speed), not a free run to the gong.
+const GONG_GLUE_REACH := 0.25
+const GONG_FEET_CARRY_TIME := 0.4
 ## Umbrella Glide: the gliding duck scoops up a ball within GONG_UMBRELLA_REACH
 ## m of her (across) and carries it under her umbrella; the whack drops it ahead.
 ## She holds it GONG_UMBRELLA_CARRY_TIME s at most.
 const GONG_UMBRELLA_REACH := 1.3
 const GONG_UMBRELLA_CARRY_TIME := 0.8
 ## A Mouse or Duck carry that ran out lets the ball go: the same fighter's
-## Signature cannot pick it up again for GONG_REGRAB_TIME s.
-const GONG_REGRAB_TIME := 1.5
+## Signature cannot pick it up again for GONG_REGRAB_TIME s. With the feet
+## carry this outlasts Cheesy Scurry's 2 s: one Scurry, one carry.
+const GONG_REGRAB_TIME := 1.8
 const GONG_UMBRELLA_DROP := Vector2(9.0, 2.0)
 ## A Signature's own shot is capped at this speed (m/s, along the ground).
 const GONG_SIG_SHOT_MAX := 18.0
@@ -786,6 +862,143 @@ const NO_TEAM := -1
 ## Server-side bots (Room.add_bot) get fighter ids counting down from here, so
 ## they never clash with network peer ids (always positive).
 const BOT_ID_BASE := -1000
+## Bot difficulty levels (docs/bot-difficulty.md); their numbers are in BOT_LEVELS.
+const BOT_LEVEL_NAMES := ["easy", "normal", "hard"]
+const BOT_DEFAULT_LEVEL := "normal"
+
+## How each level's bot plays a Brawl (BotBrain; only steering, never part of
+## the rules). Boss Rush, Golf-Fu, Gongball and Training's dummies keep their
+## own bots.
+##   react, jitter  s before it notices what an opponent does (a charge, a
+##                  whiff, a Parry, a projectile) or a Hazard's or Twist's
+##                  warning, give or take jitter; never under BOT_REACT_FLOOR
+##   parry_error    s, the spread of its Parry around the moment the hit lands
+##   parry_late     s it Parries late on average
+##   read           chance it answers a threat it notices (a charge, a shot)
+##   opening        chance it takes an opening it notices (a whiff, a spent
+##                  Parry, a Flash Cut's or a shot's stand-still)
+##   bait           chance it holds its charge through an opponent's Parry
+##   mistake        chance a move it plans is a mistake on purpose (a whiff
+##                  out of reach, a mistimed charge, a wild Parry)
+##   sig_waste      chance it fires its Signature at a poor moment
+##   heed           how much it heeds Hazards and Twists (1 fully)
+##   tempo          s between its choices of what to do next, on average
+##   aggro          scales every animal's keenness to attack
+##   craft          0-1, how well it uses the Arena: circling to stand between
+##                  its target and the middle, so its blows push them out
+const BOT_LEVELS := {
+	"easy": {"react": 0.45, "jitter": 0.15, "parry_error": 0.17, "parry_late": 0.08, "read": 0.5, "opening": 0.35,
+		"bait": 0.1, "mistake": 0.3, "sig_waste": 0.3, "heed": 0.55, "tempo": 1.05, "aggro": 0.7, "craft": 0.25},
+	"normal": {"react": 0.28, "jitter": 0.1, "parry_error": 0.1, "parry_late": 0.02, "read": 0.8, "opening": 0.75,
+		"bait": 0.5, "mistake": 0.15, "sig_waste": 0.08, "heed": 0.85, "tempo": 0.85, "aggro": 1.05, "craft": 0.6},
+	"hard": {"react": 0.18, "jitter": 0.06, "parry_error": 0.045, "parry_late": 0.0, "read": 1.0, "opening": 0.95,
+		"bait": 0.85, "mistake": 0.03, "sig_waste": 0.0, "heed": 1.0, "tempo": 0.5, "aggro": 1.1, "craft": 1.0},
+}
+## No bot answers a threat sooner than this (s) after it shows: a charging
+## opponent coming within its reach plus BOT_THREAT_SLACK m (as
+## tools/balance_sim.gd counts a threat).
+const BOT_REACT_FLOOR := 0.15
+const BOT_THREAT_SLACK := 1.0
+## Each animal's bot's personality (docs/bot-difficulty.md):
+##   aggro     0-1, how keen it is to attack when it may
+##   range     the spacing it keeps, in multiples of its reach
+##   parry, dodge, back  how it answers a charging opponent, as weights (the
+##             rest of 1: it trades, swinging first)
+##   shoot     keenness on projectiles from range
+##   cut       keenness on Flash Cuts
+##   combo     keenness on Combos up close
+##   patience  0-1, waits for the opponent to commit and counters
+##   sig       keenness on its Signature at a good moment
+##   tip       (if given) where in its reach it strikes from, as a share of
+##             it (0.8 if not)
+##   full      (if given) share of its Swings it charges full (else from
+##             BOT_FULL_SHARE and its keenness)
+const BOT_PERSONAS := {
+	"tiger": {"aggro": 0.45, "range": 1.15, "parry": 0.4, "dodge": 0.2, "back": 0.2, "shoot": 0.2, "cut": 0.5,
+		"combo": 0.45, "patience": 0.3, "sig": 0.25},
+	"rhino": {"aggro": 0.9, "range": 0.9, "parry": 0.12, "dodge": 0.08, "back": 0.1, "shoot": 0.05, "cut": 0.3,
+		"combo": 0.5, "patience": 0.05, "sig": 0.7},
+	"bear": {"aggro": 0.6, "range": 0.9, "parry": 0.15, "dodge": 0.08, "back": 0.12, "shoot": 0.05, "cut": 0.3,
+		"combo": 0.5, "patience": 0.1, "sig": 0.5},
+	"panda": {"aggro": 0.6, "range": 1.0, "parry": 0.4, "dodge": 0.1, "back": 0.15, "shoot": 0.1, "cut": 0.35,
+		"combo": 0.5, "patience": 0.4, "sig": 0.6},
+	"elephant": {"aggro": 0.9, "range": 0.95, "parry": 0.3, "dodge": 0.1, "back": 0.25, "shoot": 0.2, "cut": 0.25,
+		"combo": 0.5, "patience": 0.15, "sig": 0.7, "tip": 0.85},
+	"monkey": {"aggro": 0.8, "range": 1.3, "parry": 0.3, "dodge": 0.3, "back": 0.2, "shoot": 0.2, "cut": 0.55,
+		"combo": 0.55, "patience": 0.2, "sig": 0.7},
+	"crane": {"aggro": 0.5, "range": 1.5, "parry": 0.45, "dodge": 0.35, "back": 0.2, "shoot": 0.2, "cut": 0.45,
+		"combo": 0.45, "patience": 0.5, "sig": 0.8},
+	"kangaroo": {"aggro": 0.7, "range": 2.1, "parry": 0.25, "dodge": 0.3, "back": 0.15, "shoot": 0.1, "cut": 0.45,
+		"combo": 0.55, "patience": 0.2, "sig": 0.35},
+	"rabbit": {"aggro": 0.45, "range": 2.4, "parry": 0.25, "dodge": 0.45, "back": 0.3, "shoot": 0.3, "cut": 0.45,
+		"combo": 0.6, "patience": 0.4, "sig": 0.35},
+	"mouse": {"aggro": 0.6, "range": 2.2, "parry": 0.25, "dodge": 0.45, "back": 0.3, "shoot": 0.65, "cut": 0.35,
+		"combo": 0.7, "patience": 0.35, "sig": 0.7, "full": 0.6},
+	"duck": {"aggro": 0.5, "range": 2.6, "parry": 0.3, "dodge": 0.35, "back": 0.35, "shoot": 0.75, "cut": 0.35,
+		"combo": 0.6, "patience": 0.45, "sig": 0.7},
+	"frog": {"aggro": 0.55, "range": 2.0, "parry": 0.3, "dodge": 0.3, "back": 0.3, "shoot": 0.25, "cut": 0.35,
+		"combo": 0.65, "patience": 0.4, "sig": 0.3},
+	"unicorn": {"aggro": 0.85, "range": 1.2, "parry": 0.35, "dodge": 0.25, "back": 0.3, "shoot": 0.3, "cut": 0.4,
+		"combo": 0.55, "patience": 0.2, "sig": 0.85},
+}
+const BOT_PERSONA_DEFAULT := "tiger"  ## an animal missing from BOT_PERSONAS plays like this one
+## How bots fight (BotBrain's Brawl):
+const BOT_EDGE_MARGIN := 1.6       ## m it keeps from the edge, walking
+const BOT_FURY_MARGIN := 1.0       ## m more in a Gong of Fury (every knock harder)
+const BOT_TRAVEL_MARGIN := 0.9     ## a Dodge, Flash Cut or travelling Signature must end this far inside the edge
+const BOT_AVOID_WEIGHT := 2.0      ## how hard Hazard.bot_avoid() steers, per metre of it
+const BOT_TWIST_WEIGHT := 3.0      ## how hard a Twist's danger (Twists.bot_avoid, coconut shadows) steers
+const BOT_COCONUT_CLEAR := 0.6     ## m it keeps past a coconut's reach from its shadow
+const BOT_PEACH_RANGE := 6.0       ## goes for a Golden Peach this close, or nearer it than any opponent
+const BOT_LOW_BALANCE := 40.0      ## below this Balance it fights toward the middle
+const BOT_LOW_TRADE := 0.3         ## and, answering a blow, trades hits this much as keenly
+const BOT_LOW_BACK := 1.5          ## and backs off this much more keenly
+const BOT_LOW_AGGRO := 0.6         ## and picks a fight this much as keenly
+const BOT_CHARGED_TRADE := 3.0     ## answering a blow while holding a charge that reaches: this much keener to trade
+const BOT_COMBO_SPACING := 0.7     ## walks up to this share of its Combo's first reach before tapping it out
+const BOT_TEMPO_SPREAD := 0.4      ## each decision comes after the level's tempo, give or take this share
+const BOT_LOW_KEEP := 0.55         ## and keeps within this share of the radius
+const BOT_AHEAD_BALANCE := 20.0    ## this much more Balance than its target (or a Stock more): ahead
+const BOT_INSIDE_PULL := 0.3       ## how much it circles to stand between its target and the middle
+const BOT_INSIDE_PULL_AHEAD := 0.8 ## the same, ahead or low on Balance (it pushes them outward)
+const BOT_PARRY_GUESS := 0.6       ## it expects a charging opponent in reach to let go at about this charge
+const BOT_DODGE_LEAD := 0.12       ## s before the hit it expects that it Dodges
+const BOT_HOLD_MAX := 2.2          ## s it holds a full charge waiting for an opening before letting go
+const BOT_SHOT_MIN := 3.2          ## m: fires projectiles only at opponents this far or further
+const BOT_SHOT_MAX := 8.5          ## m: and this close or nearer
+const BOT_WAKE_KEEN := 0.35        ## chance per choice to dash through a prop lined up with its target
+const BOT_STRAFE := 0.45           ## how much it circles sideways while keeping its spacing
+const BOT_STRAFE_TIME := 1.4       ## s between its changes of circling direction, on average
+const BOT_COCONUT_PUSH := 1.5      ## how hard a coconut's shadow pushes it, against a Twist's danger
+const BOT_EDGE_PUSH := 2.0         ## how hard it turns back in, inside BOT_EDGE_MARGIN of the edge
+const BOT_THREAT_GAP := 1.2        ## m: an opponent charging no further than this outside its reach is a threat to answer
+const BOT_WILD_PARRY := 0.22       ## s: a Parry mistimed on purpose is off by up to this much more
+const BOT_SHOT_PARRY_KEEN := 0.2   ## added to its Parry keenness against a projectile
+const BOT_COMBO_WALK_MAX := 2.0    ## s it walks in for a Combo before giving up on it
+const BOT_PATIENCE_DAMP := 0.6     ## a fully patient bot is this much less keen while its target waits
+const BOT_LUNGE := 1.0             ## goes in for a blow from its reach plus the target's radius plus this (m)
+const BOT_LUNGE_AGGRO := 1.5       ## plus this (m) times its keenness
+const BOT_LUNGE_PAST_SPACING := 0.6  ## or from its spacing plus this (m), if that is further
+const BOT_CUT_PER_CHOICE := 0.5    ## its Flash Cut keenness, per choice
+const BOT_FULL_SHARE := 0.25       ## share of its Swings charged full, plus
+const BOT_FULL_SHARE_AGGRO := 0.3  ## this times its keenness (for a heavy;
+const BOT_FULL_SHARE_LIGHTER := 0.6  ## this much of that for the rest)
+const BOT_MID_SHARE := 0.35        ## share charged well past the projectile's half charge; the rest are quick
+const BOT_SIG_NEAR := 4.5          ## m: Bounce Bounce Pounce or the Hair Clone at a target this close (from BOT_CLONE_MIN)
+const BOT_SIG_FAR := 6.0           ## and a poor moment out to this far
+const BOT_CLONE_MIN := 1.8         ## m: the Hair Clone sneaks round a target at least this far off
+const BOT_GLIDE_MIN := 2.0         ## m: Umbrella Glide onto a target between this far
+const BOT_GLIDE_MAX := 5.0         ## and this far
+## Ticks its inputs may take to reach its fighter in a real match (a Room's
+## input delay, a --bot client's ClientLink): it keeps to a press or a let-go
+## this long before it takes the fighter's state as the answer.
+const BOT_INPUT_LAG_TICKS := NET_INPUT_DELAY_MAX + 1
+const BOT_DANCE_KEEN := 0.3         ## the Lotus Dance's weight as an answer to a blow, times its Signature keenness
+const BOT_DANCE_LEAD := 0.6         ## s before the blow it reads that it starts the dance (it lasts 2 s)
+const BOT_PATIENT := 0.5            ## patience from which it steps out of reach of a charging opponent
+const BOT_SCURRY_RANGE := 2.0       ## m: Cheesy Scurry right under a target this close (or to slip away)
+const BOT_TELEGRAPH_FACING := 0.6   ## a Signature's Telegraph is read as coming at it within this cosine of its aim
+const BOT_TELEGRAPH_NEAR := 3.0     ## m: a burrow this close is read as coming up under it
 
 # Round
 const ARENA_RADIUS := 9.0

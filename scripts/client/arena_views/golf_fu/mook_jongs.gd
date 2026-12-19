@@ -4,10 +4,15 @@ extends GolfFuGimmickView
 ## along (cos a, sin a) in x, z is rotation.y = -a - PI / 2), arms lifted in a
 ## gauntlet's open stretch (raised just before, lowered just before it shuts,
 ## so the look never promises a gap that is not there), MookJongFx smears,
-## hits and reversals, and the gauntlet's clack, clack, clack, DONG.
+## hits and reversals, and the gauntlet's clack, clack, clack, DONG. A
+## gauntlet's pace mark (GOLF_FU_GAUNTLET_MARK m before its first dummy)
+## lights up on the third clack, a ball's cue (GOLF_FU_GAUNTLET_RELEASE s
+## before the DONG); walkers go in on the DONG.
 
-## Seconds the arms take to lift or drop.
-const LIFT_TIME := 0.15
+## Seconds the arms take to lift or drop (the drop is the warning).
+const LIFT_TIME := 0.35
+## Seconds the pace mark's light takes to fade.
+const MARK_FADE := 0.5
 
 var _props: Array[Node3D] = []
 var _fx: Array[MookJongFx] = []
@@ -15,6 +20,7 @@ var _fx: Array[MookJongFx] = []
 ## snapshot yet), so the dummies turn from the first frame.
 var _fresh := GolfFuMookJongs.new()
 var _last_beat := -1.0
+var _marks: Array[StandardMaterial3D] = []
 
 
 func build() -> void:
@@ -29,6 +35,31 @@ func build() -> void:
 		add_child(fx)
 		fx.setup(prop.get_node("arms") as Node3D, float(d["sweep"]))
 		_fx.append(fx)
+	# Each gauntlet's pace mark: a lacquered bar across the lane.
+	var firsts := {}
+	for d: Dictionary in list:
+		var g := int(d["group"])
+		if g >= 0 and (not firsts.has(g) or float(d["s"]) < float(firsts[g])):
+			firsts[g] = float(d["s"])
+	for g: int in firsts:
+		var s_mark := float(firsts[g]) - Rules.GOLF_FU_GAUNTLET_MARK
+		var at := GolfFuPath.path_point(spec, s_mark, 0.0)
+		var ahead := GolfFuPath.path_point(spec, s_mark + 0.5, 0.0) - GolfFuPath.path_point(spec, s_mark - 0.5, 0.0)
+		var bar := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.35, 0.04, GolfFuPath.width_at(spec, s_mark) * 2.0 - 0.4)
+		bar.mesh = box
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.75, 0.18, 0.12)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.75, 0.3)
+		mat.emission_energy_multiplier = 0.0
+		bar.material_override = mat
+		bar.position = Vector3(at.x, height(at) + 0.03, at.y)
+		bar.rotation.y = -ahead.angle()
+		bar.name = "pace_mark_%d" % g
+		add_child(bar)
+		_marks.append(mat)
 
 
 ## The prop of dummy i (tests check it stands where the simulation has it).
@@ -52,6 +83,10 @@ func update(family: GolfFuGimmick, course: GolfFu, fight_time: float, _delta: fl
 		grouped = grouped or int(d["group"]) >= 0
 	if grouped and course != null:
 		_beats(fight_time)
+	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
+	var since := fposmod(fight_time - cue, Rules.GOLF_FU_GAUNTLET_CYCLE)
+	for mat: StandardMaterial3D in _marks:
+		mat.emission_energy_multiplier = 2.5 * clampf(1.0 - since / MARK_FADE, 0.0, 1.0)
 
 
 ## How far up dummy d's arms are drawn at time t (0 down, 1 up): up for its

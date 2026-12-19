@@ -67,7 +67,7 @@ func attach(strip: Node3D, strip_width := 1.8, length := 4.5) -> void:
 	var t := me * strip.global_transform
 	setup(t * Vector3(0, 0, length * 0.5), t * Vector3(0, 0, -length * 0.5), strip_width)
 	_prop = strip
-	_arrow = strip.get_meta("arrow_mat", null) as StandardMaterial3D
+	_arrow = meta_mat(strip, "arrow_mat")
 	_arrow_rest = _arrow.emission_energy_multiplier if _arrow != null else 1.0
 	_show_prop()
 

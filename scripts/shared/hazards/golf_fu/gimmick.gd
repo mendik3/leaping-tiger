@@ -175,6 +175,13 @@ func hold(_course: GolfFu, at: Vector2, _y: float, _radius: float) -> Vector2:
 	return at
 
 
+## Whether one of this family's tall walls (those hold() keeps) stopped a
+## Smash landing here (Hazard.keeps_smashed: the fighter stays in at zero
+## Balance), as GolfFuWalls.near does for edge walls.
+func keeps_smashed(_course: GolfFu, _pos: Vector3, _radius: float) -> bool:
+	return false
+
+
 # --- Floor pieces this family added (GolfFuFloor) ----------------------------
 
 ## Whether this spot of one of this family's pieces is floor now (false: a
@@ -190,68 +197,55 @@ func piece_lift(_course: GolfFu, _piece: Dictionary, _t: float) -> float:
 	return 0.0
 
 
-# --- Bots (BotBrain's Golf-Fu play asks every family; read only: answer from
-# state and course.clock) ------------------------------------------------------
-#
-# Where to walk: bot_keep_off, bot_walk_to (the destination), bot_walk (this
-# tick's step: round a sweep, stand still for a gap, a Swing where it stands).
-# Where to play: bot_goal. Whether and how to play: bot_hold_shot (a plain yes
-# or no, held as long as it says so) or bot_shot (knows the shot's speed, so
-# a striker can time its gap or ask for another speed; held at most
-# GOLF_FU_BOT_STRIKER_WAIT s).
+# --- Bots (BotBrain's Golf-Fu play asks every family) ------------------------
+
+## The three bot hooks are the whole of a family's say in BotBrain's
+## Golf-Fu play (docs/golf-fu-engine.md, "Bots"): where not to walk, where
+## to walk instead, and what to do about a shot. All are asked on the
+## server's (and every rollback peer's) bots with the live course.
 
 ## Floor pieces (indices in spec["floors"]) bot `id` at `at` should not walk
 ## onto now (a see-saw with a rival on it, tiles that are not whole);
 ## `rivals` are the other fighters' spots (x, z). Never the piece it is on.
+## Every family's answers count.
 func bot_keep_off(_course: GolfFu, _id: int, _at: Vector2, _rivals: Array) -> Array:
 	return []
 
 
 ## Where bot `id` at `at` walks instead of `to` (a gate to wait at, its own
-## ball to pick up): `to` if this family has no say.
-func bot_walk_to(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
+## ball to pick up, a drum to step on): `to` if this family has no say. The
+## first family (in key order) with a say wins.
+func bot_goal(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
 	return to
 
 
-## Whether bot `id` should hold a shot from `ball` along `aim` for now (a
-## door not lined up yet, a ball to carry instead).
-func bot_hold_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2) -> bool:
-	return false
-
-
-## A bot is about to strike its own ball from `ball` along `dir` (unit) at
-## about `speed` m/s. {} plays it; {"wait": true} holds the shot for now (a
-## striker's gap is coming: the bot waits at most GOLF_FU_BOT_STRIKER_WAIT s);
-## {"speed": v} plays it at v m/s instead.
-func bot_shot(_course: GolfFu, _me: Fighter, _ball: Vector2, _dir: Vector2, _speed: float) -> Dictionary:
+## Bot `id` is about to play its ball at `ball` along `aim`, letting go at
+## `charge` (0..1; 0 a tap). Return {} for no say, or any of: "wait": true
+## (hold it for now: a door not lined up, a gate shut, a ball to carry),
+## "aim": Vector2 (play it this way instead), "charge": float (this hard
+## instead: a lacquer putt, a kicker's pace). A wait from any family holds;
+## else the first family's aim and charge are taken.
+func bot_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2, _charge: float) -> Dictionary:
 	return {}
 
 
-## Where a bot means to play its ball at rest at `ball` to (`goal`, the
-## furthest spot along the path it sees): this family may send it elsewhere
-## (beside a striker's sweep, through a gap). Asked every tick: keep it cheap.
-func bot_goal(_course: GolfFu, _me: Fighter, _ball: Vector2, goal: Vector2) -> Vector2:
+## Two more, for what the three cannot say (builder B's strikers):
+## where to play the ball, and a Swing at something that is not the ball.
+
+## Where a bot plays its ball resting at `ball` instead of `goal` (beside a
+## striker's sweep, down a gauntlet's lane): `goal` if this family has no
+## say. Every family in turn may move it. Asked every tick: keep it cheap.
+## (Builder A's three-argument bot_goal, renamed: main's bot_goal is where
+## a bot walks.)
+func bot_target(_course: GolfFu, _ball: Vector2, goal: Vector2) -> Vector2:
 	return goal
 
 
-## How long after a bot presses for a shot at `speed` its ball moves (s):
-## the Swing's charge up to that speed, or a tap's (a Combo hit's) start-up.
-static func shot_delay(me: Fighter, speed: float) -> float:
-	var c := (speed / sqrt(me.stat("power")) - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
-	var first: Dictionary = Rules.combo_hit(me.animal, 1)
-	if c <= 0.0 and not first.is_empty():
-		return float(first["startup"]) + Rules.DT
-	return maxf(c, 0.0) * me.stat("charge_time") + 2.0 * Rules.DT
-
-
-## A bot at `at` is about to walk along `move` (unit, or zero) toward `to`.
-## {} as it is; {"move": Vector2} walk that way instead (round a sweep);
-## {"hold": true} stand still for now (a gap is coming: at most
-## GOLF_FU_BOT_STRIKER_WAIT s; with a "move" too, step that way meanwhile); {"swing": Vector2} a tap Swing along it now,
-## where it stands (a gong, a bead), or a Swing let go at "charge" if given
-## (its own ball, played through a gap). Also asked while the bot holds a
-## shot (bot_shot's "wait"), with `move` zero.
-func bot_walk(_course: GolfFu, _me: Fighter, _at: Vector2, _to: Vector2, _move: Vector2) -> Dictionary:
+## A Swing bot `id` at `at` should make now where it stands, at something
+## that is not its ball (a gong, an abacus bead): {} for none, else "aim":
+## Vector2 and optionally "charge": float (0, a tap, if not given). The first
+## family with a say wins; asked before the bot walks.
+func bot_swing(_course: GolfFu, _id: int, _at: Vector2) -> Dictionary:
 	return {}
 
 

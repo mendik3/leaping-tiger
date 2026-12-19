@@ -117,7 +117,7 @@ func _build_batch2() -> void:
 	_kicker = _fx(KickerFx.new())
 	_kicker.setup(b)
 	var wall_path: Array[Vector3] = [b + Vector3(-6, 0, -3), b + Vector3(6, 0, -3)]
-	var wall := _prop(GolfFuProps.gong_wall(wall_path), Vector3.ZERO)
+	var wall := _prop(GolfFuProps.gong_wall(wall_path, GolfFuProps.gong_spots(wall_path)), Vector3.ZERO)
 	_gong_node = wall.find_child("gong_0", true, false) as Node3D
 	_gong = _fx(GongWallFx.new())
 	_gong.setup(b, 20.0)
@@ -149,7 +149,7 @@ func _build_batch2() -> void:
 	_boat = _fx(DragonBoatFx.new())
 	_boat.setup(b, 30.0)
 	_pachinko = _fx(PachinkoFx.new())
-	_pachinko.attach(_prop(GolfFuProps.pachinko_board(), b))
+	_pachinko.attach(_prop(GolfFuProps.pachinko_board(GolfFuProps.pachinko_pegs()), b))
 	var back := _prop(GolfFuProps.dragon_back(12.0), b)
 	for i in 6:
 		_tile_nodes.append(back.get_node("tile_%d" % i) as Node3D)

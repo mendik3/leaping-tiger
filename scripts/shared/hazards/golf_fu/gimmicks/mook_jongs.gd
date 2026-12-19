@@ -10,12 +10,14 @@ extends GolfFuGimmick
 ## clack, clack, clack, DONG; from the DONG each dummy in turn, along the
 ## path, lifts its arms for GOLF_FU_GAUNTLET_OPEN s (no solid, no strike),
 ## GOLF_FU_GAUNTLET_LAG s after the one before: the open stretch travels down
-## the line. Neighbours turn opposite ways, a sixth of a turn apart.
+## the line. Neighbours turn opposite ways and mesh like gears: their arms
+## interleave, measured from the path's heading at each dummy, never cross.
 ## Hole data "mook_jongs": [[s, across, sweep, spin], ...] for a lone dummy
 ## (spin +1 or -1, its first way round), [s, across, sweep, spin, group] for
 ## one in group `group` (0, 1, ...). Look: arena_views/golf_fu/mook_jongs.gd.
 ## State: each lone dummy's angle when it last turned round, when, and which
-## way it turns now; each dummy's last strike on each fighter.
+## way it turns now; each dummy's last strike on each fighter; each fighter's
+## animal (for the bot hooks, which have only an id).
 
 const ARMS := 3
 
@@ -26,6 +28,8 @@ var turned: Array[float] = []
 var spin: Array[float] = []
 ## Per dummy: fighter id -> fight_time it last struck (or was Parried by) it.
 var last_hit: Array[Dictionary] = []
+## Fighter id -> animal (GolfFuStrike.note_animals).
+var animals: Dictionary = {}
 
 
 ## test_mook_jongs: a straight hole with dummy A off centre mid-fairway, the
@@ -48,7 +52,9 @@ func resolve(spec: Dictionary) -> void:
 	var out: Array = []
 	for entry: Array in spec.get("mook_jongs", []):
 		var s := float(entry[0])
+		var ahead := GolfFuPath.path_point(spec, s + 0.5, float(entry[1])) - GolfFuPath.path_point(spec, s - 0.5, float(entry[1]))
 		out.append({"at": GolfFuPath.path_point(spec, s, float(entry[1])), "s": s, "sweep": float(entry[2]),
+			"heading": ahead.angle(),
 			"spin": signf(float(entry[3])) if float(entry[3]) != 0.0 else 1.0,
 			"group": int(entry[4]) if entry.size() > 4 else -1, "k": 0})
 	for d: Dictionary in out:
@@ -68,6 +74,7 @@ func setup(course: GolfFu, _sim: RoundSim) -> void:
 	turned.clear()
 	spin.clear()
 	last_hit.clear()
+	animals.clear()
 	for d: Dictionary in dummies(course.layout()):
 		angle0.append(0.0)
 		turned.append(0.0)
@@ -87,7 +94,10 @@ static func rate() -> float:
 func angle(spec: Dictionary, i: int, t: float) -> float:
 	var d: Dictionary = dummies(spec)[i]
 	if int(d["group"]) >= 0:
-		return float(d["spin"]) * rate() * t + int(d["k"]) * PI / 3.0
+		# From the path's heading, the same offset for all (0): neighbours,
+		# turning opposite ways, are each other's mirror turned a sixth of a
+		# turn, so their arms interleave like gears' teeth.
+		return float(d["heading"]) + float(d["spin"]) * rate() * t
 	var a0 := angle0[i] if i < angle0.size() else 0.0
 	var t0 := turned[i] if i < turned.size() else 0.0
 	return a0 + way(spec, i) * rate() * (t - t0)
@@ -178,6 +188,7 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 	var spec := course.layout()
 	var t := sim.fight_time
 	var list := dummies(spec)
+	GolfFuStrike.note_animals(sim, animals)
 	for i in list.size():
 		var d: Dictionary = list[i]
 		var at: Vector2 = d["at"]
@@ -194,6 +205,9 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 			if not GolfFuStrike.ready(last_hit[i], id, t) or not GolfFuStrike.can_strike(f):
 				continue
 			var q: Vector2 = arm[0]
+			var swing: Vector2 = arm[1]
+			if not GolfFuStrike.closing(q, swing, p):
+				continue  # the arm's back, moving away: a plain solid
 			if f.is_parrying():
 				last_hit[i][id] = t
 				f.parry_succeeded()
@@ -205,16 +219,18 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 				sim.events.append({"t": "golf_fu_mook_jongs_parry", "i": i, "id": id, "x": q.x, "z": q.y,
 					"turned": lone, "way": spin[i]})
 				continue
-			var swing: Vector2 = arm[1]
 			var out := (p - at).normalized() if not p.is_equal_approx(at) else swing.normalized()
 			var dir := (swing.normalized() + out * 0.5).normalized()
+			# One strike a pass, landed or not (Armor or a rooted Lotus Dance takes
+			# the drain once, not every tick it stays in the arm's way).
+			last_hit[i][id] = t
 			if GolfFuStrike.hit(sim, f, dir, Rules.GOLF_FU_MOOK_KNOCK, Rules.GOLF_FU_MOOK_DRAIN):
-				last_hit[i][id] = t
 				sim.events.append({"t": "golf_fu_mook_jongs_strike", "i": i, "id": id, "x": q.x, "z": q.y,
 					"dx": dir.x, "dz": dir.y})
 
 
 func leave(id: int) -> void:
+	animals.erase(id)
 	for hits: Dictionary in last_hit:
 		hits.erase(id)
 
@@ -231,111 +247,222 @@ func ball_bumped(_course: GolfFu, sim: RoundSim, _id: int, shot: GongBall, solid
 
 
 # --- Bots ---------------------------------------------------------------------
+#
+# Every arm is a pure function of the clock with one period (one turn,
+# GOLF_FU_MOOK_TURN s, which is also GOLF_FU_GAUNTLET_CYCLE), so whether a
+# shot gets past depends only on where in that period it is let go: worked
+# out per release slot, once, and kept in a static cache (no Round state; a
+# pure function of the hole, the dummies' turn state and the shot).
 
-## Whether a ball rolled from `ball` along `dir` at `speed` m/s, starting
-## `delay` s from now, gets past every dummy: no arm meets it on the way, and
-## it does not come to rest within a sweep (unless it drops first).
-func clear_shot(course: GolfFu, ball: Vector2, dir: Vector2, speed: float, delay := 0.0) -> bool:
+## Release slots per period (s of each: GOLF_FU_MOOK_TURN / SLOTS).
+const SLOTS := 40
+const CACHE_MAX := 4000
+## Shot key -> PackedByteArray of SLOTS: 0 not worked out yet, 1 clear, 2 not.
+static var _slots: Dictionary = {}
+## Shot key -> [stays clear of every sweep at rest, the rolled path near the
+## dummies as [[point, seconds after release, dummy indices]...]].
+static var _paths: Dictionary = {}
+## Bot id -> [clock it began waiting for a gap, last clock it asked, clock
+## it waits again from]: a wait ends after GOLF_FU_BOT_STRIKER_WAIT s (bot
+## memory, never Round state).
+static var _waits: Dictionary = {}
+
+
+## The period every dummy's arms repeat with (s).
+static func period() -> float:
+	return Rules.GOLF_FU_MOOK_TURN
+
+
+## The key of this hole's dummies' turn state (a Parry changes it).
+func _turn_key(course: GolfFu) -> String:
+	var parts := PackedStringArray([course.arena_id])
+	for i in spin.size():
+		parts.append("%.3f" % fposmod(angle0[i] - spin[i] * rate() * turned[i], TAU))
+		parts.append(str(int(spin[i])))
+	return ",".join(parts)
+
+
+## The shot's rolled path near the dummies, worked out once (see _paths).
+func _path(course: GolfFu, key: String, ball: Vector2, dir: Vector2, speed: float) -> Array:
+	if _paths.has(key):
+		return _paths[key]
 	var spec := course.layout()
 	var list := dummies(spec)
-	var near: Array[int] = []
-	var far := ball + dir * (speed * speed / (2.0 * Rules.GONG_BALL_FRICTION * 0.2) + 1.0)
-	for i in list.size():
-		var d: Dictionary = list[i]
-		var at: Vector2 = d["at"]
-		if Geometry2D.get_closest_point_to_segment(at, ball, far).distance_to(at) < float(d["sweep"]) + Rules.GONG_BALL_RADIUS + 0.5:
-			near.append(i)
-	if near.is_empty():
-		return true
 	var cup := course.cup()
+	var touch := Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_MOOK_ARM_R + 0.3
+	var near: Array = []
+	var ok := true
 	var p := ball
 	var v := speed
-	var t := course.clock + delay
+	var t := 0.0
 	var dt := Rules.DT * 2.0
-	var touch := Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_MOOK_ARM_R + 0.3
-	for step in int(6.0 / dt):
-		for i in near:
-			var arm := nearest_arm(spec, i, p, t)
-			if not arm.is_empty() and float(arm[2]) < touch:
-				return false
-			if p.distance_to((list[i] as Dictionary)["at"]) < Rules.GOLF_FU_MOOK_POST + Rules.GONG_BALL_RADIUS + 0.1:
-				return false  # into the post
-		if v <= 0.05:
+	var dropped := false
+	while t < 6.0:
+		var close: Array[int] = []
+		for i in list.size():
+			var d: Dictionary = list[i]
+			var r := p.distance_to(d["at"] as Vector2)
+			if r < Rules.GOLF_FU_MOOK_POST + Rules.GONG_BALL_RADIUS + 0.1:
+				ok = false  # into a post
+			if r < float(d["sweep"]) + touch:
+				close.append(i)
+		if not close.is_empty():
+			near.append([p, t, close])
+		if v <= 0.05 or not ok:
 			break
 		if p.distance_to(cup) < Rules.GOLF_FU_CUP_RADIUS and v <= Rules.GOLF_FU_CUP_SPEED:
-			return true
+			dropped = true
+			break
 		var drag := Rules.GONG_BALL_FRICTION * course.ball_drag_mult(p) + course.ball_drag(p)
 		p += dir * v * dt
 		v = maxf(0.0, v - maxf(0.0, drag) * dt)
 		t += dt
-	for i in near:
-		var d: Dictionary = list[i]
-		if p.distance_to(d["at"] as Vector2) < float(d["sweep"]) + Rules.GONG_BALL_RADIUS:
-			return false  # at rest in a sweep: batted out again
+	if ok and not dropped:
+		for d: Dictionary in list:
+			if p.distance_to(d["at"] as Vector2) < float(d["sweep"]) + Rules.GONG_BALL_RADIUS:
+				ok = false  # at rest in a sweep: batted out again
+	if _paths.size() > CACHE_MAX:
+		_paths.clear()
+		_slots.clear()
+	_paths[key] = [ok, near]
+	return _paths[key]
+
+
+## Whether a ball rolled from `ball` along `dir` at `speed` m/s, let go
+## `delay` s from now, gets past every dummy: no arm meets it, it hits no
+## post, and it does not come to rest in a sweep (unless it drops first).
+func clear_shot(course: GolfFu, ball: Vector2, dir: Vector2, speed: float, delay := 0.0) -> bool:
+	if dummies(course.layout()).is_empty():
+		return true
+	var key := "%s|%.2f,%.2f|%.3f|%.2f" % [_turn_key(course), ball.x, ball.y, dir.angle(), speed]
+	var path := _path(course, key, ball, dir, speed)
+	if not bool(path[0]):
+		return false
+	if (path[1] as Array).is_empty():
+		return true
+	var slots: PackedByteArray = _slots.get(key, PackedByteArray())
+	if slots.is_empty():
+		slots.resize(SLOTS)
+	var j := int(fposmod(course.clock + delay, period()) / period() * SLOTS) % SLOTS
+	if slots[j] == 0:
+		slots[j] = 1 if _clear_at(course, path[1], course.clock + delay) else 2
+		_slots[key] = slots
+	return slots[j] == 1
+
+
+## Whether no arm meets the rolled path (`near`) let go at time t.
+func _clear_at(course: GolfFu, near: Array, t: float) -> bool:
+	var spec := course.layout()
+	var touch := Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_MOOK_ARM_R + 0.3
+	for sample: Array in near:
+		for i: int in sample[2]:
+			var arm := nearest_arm(spec, i, sample[0], t + float(sample[1]))
+			if not arm.is_empty() and float(arm[2]) < touch:
+				return false
 	return true
 
 
-func bot_shot(course: GolfFu, me: Fighter, ball: Vector2, dir: Vector2, speed: float) -> Dictionary:
-	if dummies(course.layout()).is_empty():
+## A shot clear if it goes off a little early or late (a Swing's release is
+## not exact): GOLF_FU_BOT_STRIKER_SLACK s either side.
+func _safe(course: GolfFu, ball: Vector2, dir: Vector2, speed: float, delay: float) -> bool:
+	for off: float in [0.0, -Rules.GOLF_FU_BOT_STRIKER_SLACK, Rules.GOLF_FU_BOT_STRIKER_SLACK]:
+		if not clear_shot(course, ball, dir, speed, maxf(0.0, delay + off)):
+			return false
+	return true
+
+
+## Whether any dummy's sweep lies near the line from `from` along `dir` for `run` m.
+func _near_line(course: GolfFu, from: Vector2, dir: Vector2, run: float, room: float) -> bool:
+	for d: Dictionary in dummies(course.layout()):
+		var c: Vector2 = d["at"]
+		if Geometry2D.get_closest_point_to_segment(c, from, from + dir * run).distance_to(c) < float(d["sweep"]) + room:
+			return true
+	return false
+
+
+## Bot `id`'s wait for a gap: true while it may go on waiting (at most
+## GOLF_FU_BOT_STRIKER_WAIT s at a time).
+## After that it goes on for GOLF_FU_BOT_STRIKER_GO s before it waits again.
+static func _may_wait(id: int, now: float) -> bool:
+	var w: Array = _waits.get(id, [])
+	if not w.is_empty() and now >= float(w[1]) and now < float(w[2]):
+		return false  # going on, after the longest wait
+	if w.is_empty() or now < float(w[1]) or now - float(w[1]) > 0.3:
+		_waits[id] = [now, now, -INF]
+		return true
+	w[1] = now
+	if now - float(w[0]) > Rules.GOLF_FU_BOT_STRIKER_WAIT:
+		w[2] = now + Rules.GOLF_FU_BOT_STRIKER_GO
+		return false
+	return true
+
+
+## A shot past the arms: let go when it is clear, else at another pace that
+## is, else wait for the gap (only if one comes within a turn).
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
+	if dummies(course.layout()).is_empty() or not animals.has(id):
 		return {}
-	var asked := speed
-	var stage := _stage(course)
-	if stage != Vector2.INF and ball.distance_to(stage) > 0.8 and ball.distance_to(stage) < 20.0 \
-			and ball.direction_to(stage).dot(dir) > 0.995:
-		# To the putting spot beside a cup the arms sweep: just reach it.
-		var d := ball.distance_to(stage)
-		asked = minf(sqrt(2.0 * Rules.GONG_BALL_FRICTION * course.ball_drag_mult(stage) * d) + 0.3,
-			Rules.PROP_KICK_SPIN * sqrt(me.stat("power")) * 0.95)
-	if _safe(course, me, ball, dir, asked):
-		return {} if absf(asked - speed) < 0.6 else {"speed": asked}
-	speed = asked
-	var root := sqrt(me.stat("power"))
-	var least := Rules.PROP_KICK_MIN * root
-	var most := Rules.PROP_KICK_SPIN * root * 0.95
+	var animal: String = animals[id]
+	var speed := GolfFuStrike.shot_speed(animal, charge)
+	var run := speed * speed / (2.0 * Rules.GONG_BALL_FRICTION * Rules.GOLF_FU_BOT_STRIKER_GLIDE) + 1.0
+	if not _near_line(course, ball, aim, run, Rules.GONG_BALL_RADIUS + 0.5):
+		return {}
+	if _safe(course, ball, aim, speed, GolfFuStrike.shot_delay(animal, charge)):
+		return {}
 	var tries: Array[float] = []
 	var cup := course.cup()
-	var ahead := (cup - ball).dot(dir)
-	if ahead > 0.0 and absf((cup - ball).cross(dir)) < Rules.GOLF_FU_CUP_RADIUS * 0.6:
+	var ahead := (cup - ball).dot(aim)
+	if ahead > 0.0 and absf((cup - ball).cross(aim)) < Rules.GOLF_FU_CUP_RADIUS * 0.6:
 		# A putt: as fast as still drops, so it spends least time under the arms.
 		for arrive: float in [0.95, 0.85, 0.75, 0.65]:
 			var va := Rules.GOLF_FU_CUP_SPEED * arrive
 			tries.append(sqrt(va * va + 2.0 * Rules.GONG_BALL_FRICTION * course.ball_drag_mult(cup) * ahead))
 	else:
-		for mult: float in [0.9, 1.1, 0.8, 1.25, 1.4, 1.6]:
+		for mult: float in [0.9, 1.1, 0.8, 1.25, 1.4]:
 			tries.append(speed * mult)
-	tries.push_front(speed)
-	var worth := false  # whether waiting can help: some shot is clear later this cycle
-	for k in tries.size():
-		var v := tries[k] if k == 0 else clampf(tries[k], least, most)
-		if k > 0 and _safe(course, me, ball, dir, v):
-			return {"speed": v}
+	var charges: Array[float] = []
+	for v: float in tries:
+		var c := GolfFuStrike.legal_charge(animal, GolfFuStrike.shot_charge(animal, v))
+		var real := GolfFuStrike.shot_speed(animal, c)
+		if _safe(course, ball, aim, real, GolfFuStrike.shot_delay(animal, c)):
+			return {"charge": c}
+		charges.append(c)
+	# Wait, if some pace gets through later in the turn.
+	charges.push_front(charge)
+	for c: float in charges:
+		var real := GolfFuStrike.shot_speed(animal, c)
+		var delay := GolfFuStrike.shot_delay(animal, c)
 		var later := Rules.GOLF_FU_BOT_STRIKER_SLACK * 2.0
-		while not worth and later < Rules.GOLF_FU_MOOK_TURN:
-			worth = clear_shot(course, ball, dir, v, shot_delay(me, v) + later)
-			later += 0.2
-	return {"wait": true} if worth else {}
+		while later < period():
+			if clear_shot(course, ball, aim, real, delay + later):
+				return {"wait": true} if _may_wait(id, course.clock) else {}
+			later += period() / SLOTS
+	return {}
 
 
 ## A line from the ball across a lone dummy's sweep (never clear: its arms
-## come round faster than a ball crosses its middle): play to beside it
-## instead, on the side with more floor, where the ball can rest.
-func bot_goal(course: GolfFu, _me: Fighter, ball: Vector2, goal: Vector2) -> Vector2:
+## come round faster than a ball crosses its middle): played to beside it
+## instead, on the side with more floor; a line into a gauntlet's posts:
+## down the lane beside them; a cup under a lone dummy's arms: putted from
+## just outside its reach (_stage).
+func bot_target(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 	var spec := course.layout()
+	var list := dummies(spec)
+	if list.is_empty() or not _near_line(course, ball, ball.direction_to(goal), ball.distance_to(goal), 1.5):
+		return goal
 	var cup := course.cup()
 	var from_s := course.progress_at(ball)
 	var to_s := course.progress_at(goal)
 	var group_goal := _beside_posts(course, ball, goal, from_s, to_s)
 	if group_goal != goal:
 		return group_goal
-	for d: Dictionary in dummies(spec):
+	for d: Dictionary in list:
 		if int(d["group"]) >= 0:
 			continue
 		var c: Vector2 = d["at"]
 		var keep := float(d["sweep"]) + Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_MOOK_ARM_R
 		var ds := float(d["s"])
 		if cup.distance_to(c) < keep and goal.distance_to(cup) < 1.0:
-			# Its arms sweep over the cup: first to the putting spot (_stage),
-			# then one timed putt (bot_shot waits for the gap).
 			if _under_arms(ball, cup, c, keep) > keep - c.distance_to(cup) + 0.4:
 				return _stage(course)
 			continue
@@ -377,9 +504,9 @@ func _beside_posts(course: GolfFu, ball: Vector2, goal: Vector2, from_s: float, 
 	if not hit:
 		return goal
 	var side := 1.0 if GolfFuPath.path_coords(spec, ball).y >= 0.0 else -1.0
-	var lane := Rules.GOLF_FU_MOOK_POST + Rules.GONG_BALL_RADIUS + 0.6
+	var lane := Rules.GOLF_FU_MOOK_POST + Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_BOT_STRIKER_LANE
 	var way := 1.0 if to_s >= from_s else -1.0
-	return GolfFuPath.path_point(spec, last + way * (Rules.GOLF_FU_GAUNTLET_BEYOND), side * lane)
+	return GolfFuPath.path_point(spec, last + way * Rules.GOLF_FU_GAUNTLET_BEYOND, side * lane)
 
 
 ## Where a bot puts its ball to putt past a lone dummy whose arms sweep
@@ -406,73 +533,75 @@ static func _under_arms(from: Vector2, to: Vector2, c: Vector2, keep: float) -> 
 	return inside
 
 
-## A shot clear even if it goes off a little early or late (a Swing's
-## release is not exact): GOLF_FU_BOT_STRIKER_SLACK s either side.
-func _safe(course: GolfFu, me: Fighter, ball: Vector2, dir: Vector2, speed: float) -> bool:
-	var delay := shot_delay(me, speed)
-	for off: float in [0.0, -Rules.GOLF_FU_BOT_STRIKER_SLACK, Rules.GOLF_FU_BOT_STRIKER_SLACK]:
-		if not clear_shot(course, ball, dir, speed, maxf(0.0, delay + off)):
-			return false
-	return true
-
-
-## Walking: round a lone dummy's sweep (on the side with more floor), and
-## wait outside a gauntlet for its open stretch.
-func bot_walk(course: GolfFu, me: Fighter, at: Vector2, to: Vector2, move: Vector2) -> Dictionary:
-	var spec := course.layout()
-	var list := dummies(spec)
-	if list.is_empty():
-		return {}
-	var room := me.stat("radius") + Rules.GOLF_FU_MOOK_ARM_R + Rules.GOLF_FU_STRIKE_MARGIN
-	var inside := false
-	for d: Dictionary in list:
-		if at.distance_to(d["at"] as Vector2) < float(d["sweep"]) + room:
-			inside = true
-	if move.is_zero_approx():
-		# Standing (by its ball, waiting): out of the way of an arm coming round.
-		if inside and _struck_at(course, me, at, Vector2.ZERO, 0.0, Rules.GOLF_FU_BOT_STRIKER_DUCK) >= 0:
-			return {"move": _out(course, me, at, Vector2.ZERO)}
-		return {}
-	var dir := move.normalized()
-	# On to `to`, then standing there for a shot: clear of every arm?
-	var walk := me.walk_speed(course)
+## Walking (where bot `id` at `at` goes instead of `to`): round a lone
+## dummy's sweep, wait outside a gauntlet for its open stretch (where it
+## stands), and step out of a sweep an arm is coming round.
+func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
+	var list := dummies(course.layout())
+	if list.is_empty() or not animals.has(id):
+		return to
+	var animal: String = animals[id]
+	var room := GolfFuStrike.stat(animal, "radius") + Rules.GOLF_FU_MOOK_ARM_R + Rules.GOLF_FU_STRIKE_MARGIN
 	var left := at.distance_to(to)
+	var inside := -1
+	for i in list.size():
+		if at.distance_to((list[i] as Dictionary)["at"] as Vector2) < float((list[i] as Dictionary)["sweep"]) + room:
+			inside = i
+	var dir := at.direction_to(to) if left > 0.05 else Vector2.ZERO
+	if inside < 0 and (dir == Vector2.ZERO or not _near_line(course, at, dir, left, room)):
+		return to
+	var walk := course.standard_walk()
+	var step := Rules.GOLF_FU_BOT_STRIKER_STEP
+	if left < 0.3:
+		# Standing (by its ball, waiting): out of the way of an arm coming round.
+		if _struck_at(course, room, at, Vector2.ZERO, 0.0, Rules.GOLF_FU_BOT_STRIKER_DUCK) >= 0:
+			return at + _out(course, room, at, Vector2.ZERO) * step
+		return to
 	var until := minf(Rules.GOLF_FU_BOT_STRIKER_LOOK, left / walk + Rules.GOLF_FU_BOT_STRIKER_STAND)
-	var i := _struck_at(course, me, at, dir * walk, left, until)
-	if i < 0 or (inside and _struck_at(course, me, at, dir * walk, left, left / walk) < 0):
-		return {}  # (already in: on, unless struck on the way; it ducks at its ball)
+	var i := _struck_at(course, room, at, dir * walk, left, until)
+	if i < 0 or (inside >= 0 and _struck_at(course, room, at, dir * walk, left, left / walk) < 0):
+		return to  # (already in: on, unless struck on the way; it ducks at its ball)
 	var d: Dictionary = list[i]
 	var c: Vector2 = d["at"]
 	var keep := float(d["sweep"]) + room + 0.3
 	if int(d["group"]) < 0 and to.distance_to(c) > keep and at.distance_to(c) > keep - 0.3:
-		return {"move": _round(course, me, at, c, keep)}
-	if not inside:
-		return {"hold": true}
-	return {"hold": true, "move": _out(course, me, at, dir)}  # (a wait, stepping out)
+		return at + _round(course, GolfFuStrike.stat(animal, "radius"), at, to, c, keep) * step
+	if not _may_wait(id, course.clock):
+		return to
+	if inside < 0:
+		return at  # wait here for the gap
+	return at + _out(course, room, at, dir) * step
 
 
-## The dummy (index) whose arm reaches a fighter at `at` walking at `vel`
-## (m/s; it stops after `left` m) within `until` s, or -1.
-func _struck_at(course: GolfFu, me: Fighter, at: Vector2, vel: Vector2, left: float, until: float) -> int:
+## The dummy (index) whose arm comes within `room` of a fighter at `at`
+## walking at `vel` (m/s; it stops after `left` m) within `until` s, or -1.
+## Only dummies whose sweep the walk passes are looked at.
+func _struck_at(course: GolfFu, room: float, at: Vector2, vel: Vector2, left: float, until: float) -> int:
 	var spec := course.layout()
 	var list := dummies(spec)
-	var room := me.stat("radius") + Rules.GOLF_FU_MOOK_ARM_R + Rules.GOLF_FU_STRIKE_MARGIN
 	var dir := vel.normalized()
+	var near: Array[int] = []
+	for i in list.size():
+		var c: Vector2 = (list[i] as Dictionary)["at"]
+		if Geometry2D.get_closest_point_to_segment(c, at, at + dir * left).distance_to(c) < float((list[i] as Dictionary)["sweep"]) + room:
+			near.append(i)
+	if near.is_empty():
+		return -1
 	var t := 0.0
 	while t <= until:
 		var p := at + dir * minf(vel.length() * t, left)
-		for i in list.size():
+		for i in near:
 			var arm := nearest_arm(spec, i, p, course.clock + t)
 			if not arm.is_empty() and float(arm[2]) < room:
 				return i
-		t += Rules.DT
+		t += Rules.GOLF_FU_BOT_STRIKER_TICK
 	return -1
 
 
 ## Out of the sweeps from `at` (a fighter caught inside one): back the way
-## it came, or straight out from the post, whichever is clear for longest
-## and keeps it on the floor.
-func _out(course: GolfFu, me: Fighter, at: Vector2, dir: Vector2) -> Vector2:
+## it came, straight out from the post, or back along the path, whichever
+## is clear for longest and keeps it on the floor.
+func _out(course: GolfFu, room: float, at: Vector2, dir: Vector2) -> Vector2:
 	var spec := course.layout()
 	var near := Vector2.INF
 	for d: Dictionary in dummies(spec):
@@ -481,13 +610,13 @@ func _out(course: GolfFu, me: Fighter, at: Vector2, dir: Vector2) -> Vector2:
 	var ways: Array[Vector2] = [near.direction_to(at)]
 	if not dir.is_zero_approx():
 		ways.push_front(-dir)
-	var back := GolfFu.path_point(spec, GolfFuPath.path_coords(spec, at).x - 1.0, GolfFuPath.path_coords(spec, at).y)
-	ways.append(at.direction_to(back))
-	var walk := me.walk_speed(course)
+	var here := GolfFuPath.path_coords(spec, at)
+	ways.append(at.direction_to(GolfFu.path_point(spec, here.x - 1.0, here.y)))
+	var walk := course.standard_walk()
 	var best := ways[0]
 	var best_t := -1.0
 	for way: Vector2 in ways:
-		if GolfFuFloor.room(course, spec, at + way * 1.0) < me.stat("radius") + 0.3:
+		if GolfFuFloor.room(course, spec, at + way) < room:
 			continue
 		var hit := -1.0
 		var t := 0.0
@@ -495,9 +624,9 @@ func _out(course: GolfFu, me: Fighter, at: Vector2, dir: Vector2) -> Vector2:
 			var p := at + way * walk * t
 			for i in dummies(spec).size():
 				var arm := nearest_arm(spec, i, p, course.clock + t)
-				if not arm.is_empty() and float(arm[2]) < me.stat("radius") + Rules.GOLF_FU_MOOK_ARM_R + Rules.GOLF_FU_STRIKE_MARGIN:
+				if not arm.is_empty() and float(arm[2]) < room:
 					hit = t
-			t += Rules.DT
+			t += Rules.GOLF_FU_BOT_STRIKER_TICK
 		var score := INF if hit < 0.0 else hit
 		if score > best_t:
 			best_t = score
@@ -505,27 +634,21 @@ func _out(course: GolfFu, me: Fighter, at: Vector2, dir: Vector2) -> Vector2:
 	return best
 
 
-## The way from `at` past a sweep round c (keep m), on the side with floor.
-func _round(course: GolfFu, me: Fighter, at: Vector2, c: Vector2, keep: float) -> Vector2:
+## The way from `at` past a sweep round c (keep m) toward `to`: on the
+## side `to` lies (so it holds as the bot walks), unless that side has no
+## floor where it passes the sweep.
+func _round(course: GolfFu, radius: float, at: Vector2, to: Vector2, c: Vector2, keep: float) -> Vector2:
 	var d := c - at
-	var dist := d.length()
-	var turn := asin(clampf(keep / maxf(dist, 0.001), 0.0, 1.0))
-	var best := d.normalized().rotated(turn)
-	var best_room := -INF
-	for side: float in [1.0, -1.0]:
+	var turn := asin(clampf(keep / maxf(d.length(), 0.001), 0.0, 1.0))
+	var lean := d.cross(to - at)
+	var first := 1.0 if lean >= 0.0 else -1.0
+	var sides: Array[float] = [first, -first]
+	for side: float in sides:
 		var way := d.normalized().rotated(side * turn)
 		var spot := c + way.rotated(side * PI / 2.0) * keep  # where it passes the sweep
-		var r := GolfFuFloor.room(course, course.layout(), spot) - me.stat("radius")
-		if r > best_room:
-			best_room = r
-			best = way
-	return best
-
-
-# --- The snapshot ---------------------------------------------------------------
-
-func to_array() -> Array:
-	return [angle0.duplicate(), turned.duplicate(), spin.duplicate()]
+		if GolfFuFloor.room(course, course.layout(), spot) >= radius:
+			return way
+	return d.normalized().rotated(sides[0] * turn)
 
 
 func apply_array(view: Array) -> void:

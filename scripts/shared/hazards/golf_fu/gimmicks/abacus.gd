@@ -21,6 +21,8 @@ var bead_x: Array[float] = []
 var bead_v: Array[float] = []
 ## Fighter id -> its (x, z) velocity at the end of the last tick.
 var last_vel: Dictionary = {}
+## Fighter id -> animal (GolfFuStrike.note_animals), for the bot hooks.
+var animals: Dictionary = {}
 
 
 ## test_abacus: a straight hall with three rods of three beads (Jade
@@ -69,6 +71,7 @@ func setup(course: GolfFu, _sim: RoundSim) -> void:
 	bead_x.clear()
 	bead_v.clear()
 	last_vel.clear()
+	animals.clear()
 	for b: Dictionary in beads(course.layout()):
 		bead_x.append(float(b["x0"]))
 		bead_v.append(0.0)
@@ -144,8 +147,9 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 	var count := beads(spec).size()
 	if count == 0:
 		return
-	# A projectile that stopped on a bead.
-	for ev: Dictionary in sim.events:
+	GolfFuStrike.note_animals(sim, animals)
+	# A projectile that stopped on a bead (shoves add events: a copy).
+	for ev: Dictionary in sim.events.duplicate():
 		if String(ev["t"]) != "projectile_impact":
 			continue
 		var at := Vector2(float(ev["x"]), float(ev["z"]))
@@ -181,6 +185,24 @@ func _slide(spec: Dictionary, sim: RoundSim) -> void:
 		var r := float(rod["r"])
 		var lo := -float(rod["half"]) + r
 		var hi := float(rod["half"]) - r
+		# A fighter standing in an end gap: the end beads stop short of it (a
+		# bead never shoves anyone off past the rod's end).
+		for id: int in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			if not f.is_in() or f.pos.y > Rules.GOLF_FU_BEAD_TOP:
+				continue
+			var rel := Vector2(f.pos.x, f.pos.z) - (rod["centre"] as Vector2)
+			var x := rel.dot(rod["axis"])
+			var radius := f.stat("radius")
+			if absf(rel.dot(rod["head"])) > r + radius:
+				continue
+			if x < bead_x[first] and x - radius < -float(rod["half"]) + 2.0 * r:
+				lo = maxf(lo, x + radius + r)
+			elif x > bead_x[first + n - 1] and x + radius > float(rod["half"]) - 2.0 * r:
+				hi = minf(hi, x - radius - r)
+		if lo > hi:
+			lo = (lo + hi) * 0.5
+			hi = lo
 		for pass_ in 3:
 			for k in n - 1:
 				var a := first + k
@@ -222,6 +244,7 @@ func ball_bumped(course: GolfFu, _sim: RoundSim, _id: int, shot: GongBall, solid
 
 func leave(id: int) -> void:
 	last_vel.erase(id)
+	animals.erase(id)
 
 
 # --- Bots ---------------------------------------------------------------------
@@ -294,39 +317,41 @@ func _plan(spec: Dictionary, i: int, x: float) -> Array:
 	return []
 
 
-## A shot into a shut rod waits (the bot goes to open it: bot_walk).
-func bot_shot(course: GolfFu, me: Fighter, ball: Vector2, dir: Vector2, _speed: float) -> Dictionary:
+## A shot into a shut rod waits (the bot goes to open it: bot_goal and
+## bot_swing).
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
 	var spec := course.layout()
-	if rods(spec).is_empty():
+	if rods(spec).is_empty() or not animals.has(id):
 		return {}
-	var room := maxf(Rules.GONG_BALL_RADIUS, me.stat("radius")) + 0.15
-	var crossing := blocked_crossing(spec, ball, dir, room, 14.0)
-	if crossing.is_empty() or course.progress_at(Vector2(me.pos.x, me.pos.z)) > float((rods(spec)[int(crossing[0])] as Dictionary)["s"]) - 0.2:
+	var room := maxf(Rules.GONG_BALL_RADIUS, GolfFuStrike.stat(animals[id], "radius")) + 0.15
+	var crossing := blocked_crossing(spec, ball, aim, room, 14.0)
+	if crossing.is_empty() or course.progress_at(ball) > float((rods(spec)[int(crossing[0])] as Dictionary)["s"]) - 0.2:
 		return {}
-	return {"wait": true}
+	# Only while there is something to do about it (_bot_plan), else it plays.
+	return {"wait": true} if not _bot_plan(course, id).is_empty() else {}
 
 
-## Walking (and while a shot into a shut rod waits): if the rod in front has a
-## gap the ball fits, play the ball through its middle; else go beside the
-## bead to shove and tap it toward its end.
-func bot_walk(course: GolfFu, me: Fighter, at: Vector2, to: Vector2, move: Vector2) -> Dictionary:
+## What bot `id` does about the rod in front of its ball at rest: [] none;
+## [spot, at, charge] stand at spot and Swing at `at` (its ball, through a
+## gap the ball fits, at charge; or a bead to shove toward its end, a tap).
+func _bot_plan(course: GolfFu, id: int) -> Array:
 	var spec := course.layout()
-	if rods(spec).is_empty():
-		return {}
-	var radius := me.stat("radius")
+	if rods(spec).is_empty() or not animals.has(id):
+		return []
+	var radius := GolfFuStrike.stat(animals[id], "radius")
 	var room := maxf(Rules.GONG_BALL_RADIUS, radius) + 0.15
-	var own := course.ball_for(me.id)
-	if own == null or Vector2(own.vel.x, own.vel.z).length() > 0.3 or course.is_lost(me.id):
-		return {}
+	var own := course.ball_for(id)
+	if own == null or Vector2(own.vel.x, own.vel.z).length() > 0.3 or course.is_lost(id):
+		return []
 	var ball := Vector2(own.pos.x, own.pos.z)
-	var shot := to.direction_to(ball) if to.distance_to(ball) > 0.3 else course.heading_at(ball)
+	var shot := course.heading_at(ball)
 	var crossing := blocked_crossing(spec, ball, shot, room, 14.0)
 	if crossing.is_empty():
-		return {}
+		return []
 	var i := int(crossing[0])
 	var rod: Dictionary = rods(spec)[i]
-	if course.progress_at(at) > float(rod["s"]) - 0.2 or course.progress_at(ball) > float(rod["s"]) - 0.2:
-		return {}  # beyond the rod already: it can't be shoved from this side
+	if course.progress_at(ball) > float(rod["s"]) - 0.2:
+		return []  # beyond the rod already: it can't be shoved from this side
 	var gap := widest_gap(spec, i)
 	if float(gap[1]) >= 2.0 * room + 0.2:
 		var through := (rod["centre"] as Vector2) + (rod["axis"] as Vector2) * float(gap[0])
@@ -335,14 +360,10 @@ func bot_walk(course: GolfFu, me: Fighter, at: Vector2, to: Vector2, move: Vecto
 		if blocked_crossing(spec, ball, aim, room, beyond).is_empty():
 			var stand := ball - aim * (Rules.GONG_BALL_RADIUS + radius + 0.15)
 			if course.on_floor(stand, 0.0, radius):
-				if at.distance_to(stand) < 0.3:
-					if me.state != Fighter.State.NORMAL:
-						return {"move": Vector2.ZERO}
-					return {"swing": aim, "charge": _charge(me, ball.distance_to(through) + 10.0)}
-				return {"move": at.direction_to(stand)}
+				return [stand, ball, _charge(animals[id], ball.distance_to(through) + 10.0)]
 	var plan := _plan(spec, i, float(crossing[1]))
 	if plan.is_empty():
-		return {}
+		return []
 	var j := int(plan[0])
 	var push: Vector2 = plan[1]
 	var c := bead_at(spec, j)
@@ -356,19 +377,47 @@ func bot_walk(course: GolfFu, me: Fighter, at: Vector2, to: Vector2, move: Vecto
 		for k in beads(spec).size():
 			if k != j and bead_at(spec, k).distance_to(spot) < float(rod_of(spec, k)["r"]) + radius + 0.05:
 				clear = false
-		if not clear:
-			continue
-		if at.distance_to(spot) < 0.4:
-			return {"swing": at.direction_to(c)} if me.state == Fighter.State.NORMAL else {"move": Vector2.ZERO}
-		return {"move": at.direction_to(spot)}
+		if clear:
+			return [spot, c, 0.0]
+	return []
+
+
+## Walking: to the spot to open the rod in front of its ball (_bot_plan).
+func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
+	var plan := _bot_plan(course, id)
+	if plan.is_empty():
+		return to
+	return at if at.distance_to(plan[0] as Vector2) < 0.35 else plan[0]
+
+
+## At that spot, or near enough to reach it: the Swing (a tap at a bead, or
+## its ball through the gap, from behind it within the Swing's arc).
+func bot_swing(course: GolfFu, id: int, at: Vector2) -> Dictionary:
+	var plan := _bot_plan(course, id)
+	if plan.is_empty():
+		return {}
+	var target: Vector2 = plan[1]
+	var spot: Vector2 = plan[0]
+	var reach := GolfFuStrike.stat(animals[id], "reach")
+	if float(plan[2]) > 0.0:
+		# Its ball: let go along the planned line if the ball is in reach and in
+		# front, in the arc's middle.
+		var aim := spot.direction_to(target)
+		var to_ball := target - at
+		if at.distance_to(spot) < 0.4 or (to_ball.length() < reach + Rules.GONG_BALL_RADIUS - 0.12 \
+				and absf(aim.angle_to(to_ball)) < deg_to_rad(Rules.SWING_ARC_DEG * 0.25)):
+			return {"aim": aim, "charge": float(plan[2])}
+		return {}
+	if at.distance_to(spot) < 0.4 or at.distance_to(target) < reach * 0.8:
+		return {"aim": at.direction_to(target)}
 	return {}
 
 
 ## The Swing charge that rolls a ball `dist` m on the felt (kept out of the
 ## projectile's window), for this fighter.
-static func _charge(me: Fighter, dist: float) -> float:
+static func _charge(animal: String, dist: float) -> float:
 	var speed := sqrt(2.0 * Rules.GONG_BALL_FRICTION * dist)
-	var c := (speed / sqrt(me.stat("power")) - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+	var c := (speed / sqrt(GolfFuStrike.stat(animal, "power")) - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
 	c = clampf(c, 0.25, 0.95)
 	if absf(c - Rules.PROJECTILE_CHARGE) < 0.15:
 		c = Rules.PROJECTILE_CHARGE + 0.17

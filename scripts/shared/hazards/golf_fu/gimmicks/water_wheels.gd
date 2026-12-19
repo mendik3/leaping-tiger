@@ -17,6 +17,8 @@ extends GolfFuGimmick
 const PADDLES := 4
 
 var last_hit: Array[Dictionary] = []
+## Fighter id -> animal (GolfFuStrike.note_animals), for the bot hooks.
+var animals: Dictionary = {}
 ## "<wheel>:<ball owner id>" -> the paddle window (its number) that last batted it.
 var slapped: Dictionary = {}
 
@@ -51,6 +53,7 @@ static func wheels(spec: Dictionary) -> Array:
 func setup(course: GolfFu, _sim: RoundSim) -> void:
 	last_hit.clear()
 	slapped.clear()
+	animals.clear()
 	for w: Dictionary in wheels(course.layout()):
 		last_hit.append({})
 
@@ -88,13 +91,16 @@ func solids(course: GolfFu, t: float, out: Array) -> void:
 func round_step(course: GolfFu, sim: RoundSim) -> void:
 	var t := sim.fight_time
 	var list := wheels(course.layout())
+	GolfFuStrike.note_animals(sim, animals)
+	var owners: Array = course.balls.keys()
+	owners.sort()
 	for i in list.size():
 		var w: Dictionary = list[i]
 		if not is_down(w, t):
 			continue
 		var head: Vector2 = w["head"]
 		# A ball under the paddle as it comes down is batted along with it.
-		for id: int in course.balls:
+		for id: int in owners:
 			var shot: GongBall = course.balls[id]
 			if course.is_lost(id) or shot.pos.y > 1.0:
 				continue
@@ -108,10 +114,10 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 			var at := Vector2(f.pos.x, f.pos.z)
 			if strip_distance(w, at) > Rules.GOLF_FU_WHEEL_HALF + f.stat("radius") + Rules.GOLF_FU_STRIKE_MARGIN:
 				continue
-			if not GolfFuStrike.ready(last_hit[i], id, t):
+			if not GolfFuStrike.ready(last_hit[i], id, t) or not GolfFuStrike.can_strike(f):
 				continue
+			last_hit[i][id] = t  # one strike a pass, landed or not (Armor, a rooted dance)
 			if GolfFuStrike.hit(sim, f, head, Rules.GOLF_FU_WHEEL_KNOCK, Rules.GOLF_FU_WHEEL_DRAIN):
-				last_hit[i][id] = t
 				sim.events.append({"t": "golf_fu_water_wheels_strike", "i": i, "id": id, "x": at.x, "z": at.y,
 					"dx": head.x, "dz": head.y})
 
@@ -147,6 +153,7 @@ func ball_bumped(course: GolfFu, sim: RoundSim, id: int, shot: GongBall, solid: 
 
 
 func leave(id: int) -> void:
+	animals.erase(id)
 	for hits: Dictionary in last_hit:
 		hits.erase(id)
 
@@ -155,16 +162,16 @@ func leave(id: int) -> void:
 
 ## Whether a ball rolled from `ball` along `dir` at `speed` m/s from now never
 ## sits in a paddle's strip while it is down.
-func clear_shot(course: GolfFu, ball: Vector2, dir: Vector2, speed: float) -> bool:
+func clear_shot(course: GolfFu, ball: Vector2, dir: Vector2, speed: float, delay := 0.0) -> bool:
 	var list := wheels(course.layout())
 	if list.is_empty():
 		return true
 	var p := ball
 	var v := speed
-	var t := course.clock
-	var dt := Rules.DT
+	var t := course.clock + delay
+	var dt := Rules.DT * 2.0
 	var touch := Rules.GOLF_FU_WHEEL_HALF + Rules.GONG_BALL_RADIUS + 0.1
-	for step in int(6.0 / dt):
+	for step in int(4.0 / dt):
 		for w: Dictionary in list:
 			if is_down(w, t) and strip_distance(w, p) < touch:
 				return false
@@ -177,27 +184,38 @@ func clear_shot(course: GolfFu, ball: Vector2, dir: Vector2, speed: float) -> bo
 	return true
 
 
-func bot_shot(course: GolfFu, me: Fighter, ball: Vector2, dir: Vector2, speed: float) -> Dictionary:
-	if clear_shot(course, ball, dir, speed):
+## A shot past the paddles: let go when it is clear, else at another pace
+## that is, else wait for the gap (only if one comes within a cycle).
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
+	if wheels(course.layout()).is_empty() or not animals.has(id):
 		return {}
-	var root := sqrt(me.stat("power"))
+	var animal: String = animals[id]
+	var speed := GolfFuStrike.shot_speed(animal, charge)
+	var delay := GolfFuStrike.shot_delay(animal, charge)
+	if clear_shot(course, ball, aim, speed, delay):
+		return {}
 	for mult: float in [1.1, 0.9, 1.25, 0.8, 1.4]:
-		var v := clampf(speed * mult, Rules.PROP_KICK_MIN * root, Rules.PROP_KICK_SPIN * root * 0.95)
-		if clear_shot(course, ball, dir, v):
-			return {"speed": v}
-	return {"wait": true}
+		var c := GolfFuStrike.legal_charge(animal, GolfFuStrike.shot_charge(animal, speed * mult))
+		if clear_shot(course, ball, aim, GolfFuStrike.shot_speed(animal, c), GolfFuStrike.shot_delay(animal, c)):
+			return {"charge": c}
+	var later := 0.1
+	while later < Rules.GOLF_FU_WHEEL_CYCLE:
+		if clear_shot(course, ball, aim, speed, delay + later):
+			return {"wait": true}
+		later += 0.1
+	return {}
 
 
 ## Walking: wait outside a gate for the paddle's gap (never stop in one).
-func bot_walk(course: GolfFu, me: Fighter, at: Vector2, to: Vector2, move: Vector2) -> Dictionary:
+func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 	var list := wheels(course.layout())
-	if list.is_empty() or move.is_zero_approx():
-		return {}
-	var room := Rules.GOLF_FU_WHEEL_HALF + me.stat("radius") + Rules.GOLF_FU_STRIKE_MARGIN + 0.15
+	if list.is_empty() or not animals.has(id) or at.distance_to(to) < 0.05:
+		return to
+	var room := Rules.GOLF_FU_WHEEL_HALF + GolfFuStrike.stat(animals[id], "radius") + Rules.GOLF_FU_STRIKE_MARGIN + 0.15
 	for w: Dictionary in list:
 		if strip_distance(w, at) < room:
-			return {}  # in a gate already: on through it
-	var dir := move.normalized()
+			return to  # in a gate already: on through it
+	var dir := at.direction_to(to)
 	var walk := course.standard_walk()
 	var left := at.distance_to(to)
 	var t := 0.0
@@ -205,6 +223,6 @@ func bot_walk(course: GolfFu, me: Fighter, at: Vector2, to: Vector2, move: Vecto
 		var p := at + dir * minf(walk * t, left)
 		for w: Dictionary in list:
 			if strip_distance(w, p) < room and is_down(w, course.clock + t):
-				return {"hold": true}
+				return at
 		t += 0.05
-	return {}
+	return to

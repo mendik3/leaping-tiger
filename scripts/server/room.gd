@@ -18,7 +18,7 @@ const RELAY_MAX := 60
 
 var code: String
 var in_match: bool = false
-var players: Dictionary = {}  ## fighter id -> {"name", "animal", "wins", "team", "bot"}, join order
+var players: Dictionary = {}  ## fighter id -> {"name", "animal", "wins", "team", "bot"} (a bot also "level"), join order
 var arena_choice: String = Rules.RANDOM_ARENA  ## an arena id, or Rules.RANDOM_ARENA
 var twists: bool = Rules.TWISTS_DEFAULT_ON  ## random happenings mid-round (glossary: Twist)
 ## Training mode (ADR 0012): one person and a dummy bot (Rules.DUMMY_MODES),
@@ -118,9 +118,10 @@ func remove_player(peer: int) -> void:
 		start_match()  # the one who left was all the others were waiting for
 
 
-## Adds a server-run bot fighter: a random animal nobody has picked yet and a
-## name after it. Returns an error message, or "" on success.
-func add_bot() -> String:
+## Adds a server-run bot fighter: a random animal nobody has picked yet, a
+## name after it, and a difficulty level (Rules.BOT_LEVEL_NAMES; an unknown
+## one is the default). Returns an error message, or "" on success.
+func add_bot(level: String = Rules.BOT_DEFAULT_LEVEL) -> String:
 	if in_match:
 		return "Room %s is in the middle of a match" % code
 	if training:
@@ -136,9 +137,33 @@ func add_bot() -> String:
 	var animal := String(free[_rng.randi_range(0, free.size() - 1)])
 	var id := _next_bot_id
 	_next_bot_id -= 1
+	var clean := level if Rules.BOT_LEVEL_NAMES.has(level) else Rules.BOT_DEFAULT_LEVEL
 	players[id] = {"name": "%s (bot)" % Rules.title_of(animal), "animal": animal, "wins": 0,
-		"team": _smaller_team(), "bot": true}
-	_bots[id] = BotBrain.new(_rng.randi() | 1)
+		"team": _smaller_team(), "bot": true, "level": clean}
+	var brain := BotBrain.new(_rng.randi() | 1)
+	brain.level = clean
+	_bots[id] = brain
+	broadcast_state()
+	return ""
+
+
+## Player `by` changes bot `id`'s difficulty level (Rules.BOT_LEVEL_NAMES).
+## Only the player whose game hosts the Room may (on a dedicated server, with
+## no such player, anyone in it may, as with add_bot); not mid-Match, and not
+## a training dummy. Returns an error message, or "" on success.
+func set_bot_level(by: int, id: int, level: String) -> String:
+	if in_match:
+		return "Room %s is in the middle of a match" % code
+	if local_id != 0 and by != local_id:
+		return "Only the host can change a bot's level"
+	if training:
+		return "The training dummy has no level"
+	if not _bots.has(id):
+		return "There is no such bot"
+	if not Rules.BOT_LEVEL_NAMES.has(level):
+		return "Unknown bot level %s" % level
+	players[id]["level"] = level
+	(_bots[id] as BotBrain).level = level
 	broadcast_state()
 	return ""
 
@@ -638,8 +663,11 @@ func broadcast_state() -> void:
 	var list: Array = []
 	for id in players:
 		var p: Dictionary = players[id]
-		list.append({"id": id, "name": p["name"], "animal": p["animal"], "wins": p["wins"],
-			"team": p["team"], "bot": p["bot"]})
+		var entry := {"id": id, "name": p["name"], "animal": p["animal"], "wins": p["wins"],
+			"team": p["team"], "bot": p["bot"]}
+		if p.has("level"):
+			entry["level"] = p["level"]
+		list.append(entry)
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
 		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
 		"mode": mode, "stocks": stock_count, "boss": boss_choice, "rung": boss_rung, "boss_reached": boss_reached,

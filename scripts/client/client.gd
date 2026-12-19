@@ -193,6 +193,8 @@ var _boss_shots: Array = []
 var _boss_shot_tags: Dictionary = {}
 var _cut_shots: Array[float] = []  ## --screenshot: _match_time of each Flash Cut frame still to save
 var _cut_shots_taken: int = 0
+var _dribble_shots: Array[float] = []  ## --screenshot: _match_time of each held-dribble frame still to save
+var _dribble_shots_taken: int = 0
 var _burst_taken: int = 0  ## --shot-burst: frames saved so far
 var _burst_next: float = -1.0  ## --shot-burst: _match_time of the next frame
 
@@ -278,6 +280,7 @@ var _start_button: Button
 var _leave_button: Button
 var _help: RichTextLabel  ## the controls along the foot of the HUD (Training, the tutorial and the match menu only)
 var _prompt_revision: int = -1  ## InputPrompts.revision the HUD's button names were last written for
+var _prompt_gongball := false  ## and whether for Gongball (its dribble button)
 var _stale_held: Dictionary = {}  ## action -> true: held since a menu was open, ignored until let go
 var _start_pulse: Tween
 var _tour_active := false
@@ -410,6 +413,7 @@ func _ready() -> void:
 		_main_menu.set_address(_flow.address)
 	var player_name := String(opts["name"]) if opts.has("name") else settings.player_name()
 	_main_menu.set_player_name(player_name if player_name != "" else "Player%d" % _rng.randi_range(10, 99))
+	_main_menu.set_bot_level(settings.bot_level())
 	if is_bot:
 		_show("menu")
 		# --connect-delay S: stay on the menu a while first (debugging: to see or screenshot it).
@@ -446,11 +450,12 @@ func _ready() -> void:
 		_tour_index = 0
 		opts["animal"] = ANIMAL_NAMES[0]
 		_training(_main_menu.player_name(), "still")
-	# --quick-match N: straight into a quick match against N bots (debugging).
+	# --quick-match N: straight into a quick match against N bots (debugging);
+	# --bot-level L: at level L (Rules.BOT_LEVEL_NAMES; else the remembered one).
 	if opts.has("quick-match"):
 		_title.skip()
 		_show("menu")
-		_quick_match(_main_menu.player_name(), int(opts["quick-match"]))
+		_quick_match(_main_menu.player_name(), int(opts["quick-match"]), _opt_bot_level(), false)
 	# --training MODE: straight into Training against a dummy doing MODE, started at once (debugging).
 	if opts.has("training"):
 		_title.skip()
@@ -496,11 +501,23 @@ func _join_match(player_name: String, address: String, code: String) -> void:
 		_main_menu.set_status(err)
 
 
-func _quick_match(player_name: String, bots: int) -> void:
+## A quick match against `bots` bots at `level`; one picked on the menu
+## becomes the default next time (remember), one from the command line does not.
+func _quick_match(player_name: String, bots: int, level: String, remember := true) -> void:
 	_menu_page = "play"
 	var o := _match_opts(player_name)
 	o["bots"] = bots
+	o["level"] = level
+	if remember and not is_bot and Rules.BOT_LEVEL_NAMES.has(level):
+		GameSettings.current().set_value("gameplay/bot_level", level)
 	_flow.quick_match(o)
+
+
+## --bot-level L: the level for the bots of --quick-match and --add-bots; without
+## it (or with an unknown one), the menu's.
+func _opt_bot_level() -> String:
+	var level := String(opts.get("bot-level", ""))
+	return level if Rules.BOT_LEVEL_NAMES.has(level) else _main_menu.bot_level()
 
 
 ## Training (ADR 0012): a Room in this game with a dummy doing `dummy`.
@@ -630,7 +647,10 @@ func _refresh_lobby() -> void:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
 		lines.append("•  %s — %s%s" % [p["name"], Rules.title_of(String(p["animal"])), you])
 	_lobby_players.text = "\n".join(lines)
-	_roster.set_players(room["players"], my_id, _teams_on(), _chip_colors())
+	# The level pill only where bots play by it: not Training, Boss Rush, Golf-Fu or Gongball.
+	var levels_count := not training and not String(room.get("mode", "")) in [Rules.MODE_BOSS_RUSH, Rules.MODE_GOLF_FU,
+		Rules.MODE_GONG_GOLF]
+	_roster.set_players(room["players"], my_id, _teams_on(), _chip_colors(), _may_set_bot_levels(), levels_count)
 	_refresh_room_buttons()
 	_arena_select.set_choice(String(room.get("arena", Rules.RANDOM_ARENA)))
 	_twists_check.set_pressed_no_signal(bool(room.get("twists", Rules.TWISTS_DEFAULT_ON)))
@@ -656,6 +676,13 @@ func _refresh_lobby() -> void:
 	_start_button.text = ("Train  ▶" if training else "Start match  ▶") if ready else (
 		"Both teams need a fighter" if count >= Rules.MIN_PLAYERS else "Waiting for players…")
 	_set_start_pulse(ready)
+
+
+## Whether this player may change the bots' levels (Room.set_bot_level): the
+## player whose game hosts the Room, or anyone in a dedicated server's Room.
+func _may_set_bot_levels() -> bool:
+	var host := int(room.get("host", 0))
+	return host == 0 or host == my_id
 
 
 func _chip_colors() -> Dictionary:
@@ -1038,6 +1065,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sfx.play("impact_thud", -3.0, 0.7)
 			_sfx.play("impact_thud", -12.0, 1.25)
 			_juice(_sig_fx.shove(Vector3(float(ev["x"]), 0.0, float(ev["z"])), 0.5))
+		"gong_dribble":
+			_sfx.play("impact_thud", -14.0, 1.4)  # a light touch: the ball taken under control
+			if opts.has("screenshot") and _dribble_shots_taken + _dribble_shots.size() < 4:
+				_dribble_shots.append(_match_time + 0.6)  # --screenshot: the first few held dribbles
 		"gong_header":
 			_sfx.play("parry", -3.0, 1.35)
 			_sfx.play("impact_thud", -9.0, 1.5)
@@ -1576,12 +1607,13 @@ func _human_input(f: InputFrame) -> void:
 	if _pause.visible or _settings_menu.visible:
 		# The match menu is open: the fighter stands (the match goes on), and what
 		# is held when it closes (the button that closed it) waits to be let go.
-		for action: String in ["swing", "dodge", "parry", "signature", "sprint"]:
+		for action: String in ["swing", "dodge", "parry", "dribble", "signature", "sprint"]:
 			_stale_held[action] = true
 		return
 	var settings := GameSettings.current()
 	if InputPrompts.gamepad:
-		GamepadInput.read(f, InputPrompts.pad_id, settings, Vector2(_own_pos.x, _own_pos.z), _aim_targets())
+		GamepadInput.read(f, InputPrompts.pad_id, settings, Vector2(_own_pos.x, _own_pos.z), _aim_targets(),
+			_in_gongball())
 	else:
 		_keyboard_input(f, settings.bindings)
 	if not _stale_held.is_empty():
@@ -1615,7 +1647,9 @@ func _keyboard_input(f: InputFrame, b: InputBindings) -> void:
 			f.aim_dist = aim.length()
 	f.swing = b.held(kb, "swing")
 	f.dodge = b.held(kb, "dodge")
-	f.parry = b.held(kb, "parry")
+	var split := b.held_split(kb, _in_gongball())  # right click: Parry, or Gongball's dribble button
+	f.parry = bool(split["parry"])
+	f.dribble = bool(split["dribble"])
 	f.signature = b.held(kb, "signature")
 	f.sprint = b.held(kb, "sprint")
 
@@ -1650,6 +1684,7 @@ func _bot_input(f: InputFrame) -> void:
 	f.swing = b.swing
 	f.dodge = b.dodge
 	f.parry = b.parry
+	f.dribble = b.dribble
 	f.signature = b.signature
 
 
@@ -1668,16 +1703,23 @@ func _pad_bot_input(f: InputFrame) -> void:
 		JOY_AXIS_RIGHT_Y: want.aim.y}
 	var buttons := {}
 	var pad_bindings := GameSettings.current().bindings
-	for action: String in ["swing", "dodge", "parry", "signature"]:
+	var gong := _in_gongball()
+	for action: String in ["swing", "dodge", "parry", "dribble", "signature"]:
 		var on := bool(want.get(action))
 		var list := pad_bindings.bindings_of(InputBindings.Device.GAMEPAD, action)
+		if action == "parry" and gong:
+			# In Gongball the bindings Parry shares with the dribble button are the dribble button's.
+			for shared in pad_bindings.bindings_of(InputBindings.Device.GAMEPAD, "dribble"):
+				list.erase(shared)
+		elif action == "dribble" and not gong:
+			continue  # does nothing elsewhere; its binding is Parry's
 		if list.is_empty():
 			continue
 		var code := InputBindings.code_of(list[0])
 		if InputBindings.kind_of(list[0]) == "a":
-			axes[code] = 1.0 if on else 0.0
+			axes[code] = maxf(float(axes.get(code, 0.0)), 1.0 if on else 0.0)  # shared bindings: either one presses
 		else:
-			buttons[code] = on
+			buttons[code] = bool(buttons.get(code, false)) or on
 	for axis: int in axes:
 		var m := InputEventJoypadMotion.new()
 		m.device = PAD_BOT
@@ -1694,6 +1736,7 @@ func _pad_bot_input(f: InputFrame) -> void:
 	InputPrompts.use_gamepad(PAD_BOT)
 	_human_input(f)
 	if opts.has("pad-bot-log") and (f.swing != want.swing or f.dodge != want.dodge or f.parry != want.parry
+			or f.dribble != want.dribble
 			or f.signature != want.signature or (want.aim != Vector2.ZERO and f.aim.dot(want.aim) < 0.99)
 			or f.move.distance_to(want.move) > 0.3):
 		print("[client] pad-bot mismatch: wanted %s got %s" % [want.to_array(), f.to_array()])
@@ -1813,6 +1856,7 @@ func _process(delta: float) -> void:
 			var own_facing := me.facing if own_vt < 0.0 else _victory_facing(_own_pos, me.facing, own_vt)
 			_dodge_sound(id, me.state)
 			_sig_fx.track(id, me.animal, _own_pos, me.state, me.sig_buff, delta)
+			view.set_meta("dribbling", _dribbling(id))
 			_pose(view, _own_pos + Vector3.UP * _ground_lift(id, _own_pos, delta), own_facing, me.state, me.state_time, me.charge, me.parry_window(),
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt, me.combo_hit, me.ledge_grab_cooldown,
 				me.respawn_protection)
@@ -1852,6 +1896,7 @@ func _process(delta: float) -> void:
 			facing = _victory_facing(pos, facing, vt)
 		_dodge_sound(id, int(src[9]))
 		_sig_fx.track(id, _animal_of(id), pos, int(src[9]), float(src[18]) if src.size() > 18 else 0.0, delta)
+		view.set_meta("dribbling", _dribbling(id))
 		_pose(view, pos + Vector3.UP * _ground_lift(id, pos, delta), facing, int(src[9]), st, charge, window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt,
 			int(src[21]) if src.size() > 21 else 0, float(src[24]) if src.size() > 24 else 0.0,
@@ -2716,6 +2761,12 @@ func _maybe_screenshot() -> void:
 		var cut_path := "%s/leapingtiger_cut_%d.png" % [String(opts["screenshot"]), _cut_shots_taken]
 		get_viewport().get_texture().get_image().save_png(cut_path)
 		print("[client] screenshot saved to %s" % cut_path)
+	if opts.has("screenshot") and not _dribble_shots.is_empty() and _match_time >= _dribble_shots[0]:
+		_dribble_shots.pop_front()
+		_dribble_shots_taken += 1
+		var dribble_path := "%s/leapingtiger_dribble_%d.png" % [String(opts["screenshot"]), _dribble_shots_taken]
+		get_viewport().get_texture().get_image().save_png(dribble_path)
+		print("[client] screenshot saved to %s" % dribble_path)
 	# --shot-times A,B,...: the plain shots at these match times instead (debugging).
 	var due: Array[float] = [2.0, 6.0, 12.0]
 	if opts.has("shot-times"):
@@ -2730,6 +2781,16 @@ func _maybe_screenshot() -> void:
 	var path := "%s/leapingtiger_%d.png" % [String(opts["screenshot"]), _shots_taken]
 	get_viewport().get_texture().get_image().save_png(path)
 	print("[client] screenshot saved to %s" % path)
+
+
+## Whether this Match is Gongball (its dribble button is live), from the synced hazard.
+func _in_gongball() -> bool:
+	return _hazard is GongGolf and not (_hazard is GolfFu)
+
+
+## Whether this fighter is dribbling the Gongball with its dribble button held (look only).
+func _dribbling(id: int) -> bool:
+	return _hazard is GongGolf and not (_hazard is GolfFu) and (_hazard as GongGolf).dribbling(id)
 
 
 ## parry_window: how long this fighter's parry is live (its trait included).
@@ -2756,6 +2817,9 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		pose_key += ":%d" % combo_hit  # each hit of a Combo its own pose
 	elif scurrying:
 		pose_key += ":scurry"
+	var dribbling := bool(view.get_meta("dribbling", false)) and state == Fighter.State.NORMAL
+	if dribbling:
+		pose_key += ":dribble"
 	var motion := FighterMotion.of(view)
 	motion.near = _gallery_near if not _gallery.is_empty() else _nearest_opponent(view)
 	motion.begin(view, animal, pos, facing, vel, state, pose_key, _anim_dt, _anim_still)
@@ -2829,6 +2893,10 @@ func _pose(view: Node3D, pos: Vector3, facing: Vector2, state: int, state_time: 
 		# Club held up across the body while the window is open, then dropped.
 		angle = 0.0
 		tilt = 1.1 if state_time <= parry_window else -0.9
+	elif dribbling:
+		# Gongball's held dribble: the Club down at the ball, nudging it along.
+		angle = -12.0 + 10.0 * sin(motion.clock * 10.0)
+		tilt = -1.05
 	var club: Node3D = view.get_node("Club")
 	club.visible = not (state == Fighter.State.SWING and now < float(view.get_meta("staff_until", -1.0)))
 	club.rotation = Vector3(tilt, deg_to_rad(angle), 0.0)
@@ -5262,7 +5330,7 @@ func _rebuild_hud_rows() -> void:
 
 
 func _update_hud() -> void:
-	if _prompt_revision != InputPrompts.revision:
+	if _prompt_revision != InputPrompts.revision or _prompt_gongball != _in_gongball():
 		_refresh_prompts()
 	# The controls only where they teach (Training, the tutorial in it) or are
 	# looked up (the match menu); a real fight keeps the foot of the screen clear.
@@ -5371,8 +5439,8 @@ func _update_hud() -> void:
 			_banner.show_round(boss_title, "猪", "Bait its charge into a stump, then strike while it is stunned!",
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when golf:
-			_banner.show_round("GONGBALL", "锣", "Ring the other team's gong. Most gongs in %d minutes wins." \
-				% roundi(Rules.GONG_MATCH_TIME / 60.0), ceili(Rules.COUNTDOWN - pt))
+			_banner.show_round("GONGBALL", "锣", "Most gongs in %d minutes wins  ·  %s: trap, hold to dribble" \
+				% [roundi(Rules.GONG_MATCH_TIME / 60.0), InputPrompts.labels("dribble")], ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when battle_golf:
 			_banner.show_round(arena_title.to_upper(), UiStyle.numeral(rn), "Race to the cup. Shove rivals off.", ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN:
@@ -5595,17 +5663,36 @@ func _update_name_tags() -> void:
 ## the player's bindings (InputPrompts).
 func _refresh_prompts() -> void:
 	_prompt_revision = InputPrompts.revision
+	_prompt_gongball = _in_gongball()
 	var entries := PackedStringArray([_key_help(InputPrompts.label("move"), "move")])
 	if InputPrompts.gamepad:
 		entries.append(_key_help(InputPrompts.label("aim"), "aim"))
 	entries.append_array([
 		_key_help("hold %s" % InputPrompts.labels("swing"), "charge a Swing, release to hit"),
 		_key_help(InputPrompts.labels("dodge"), "Dodge"),
-		_key_help(InputPrompts.labels("parry"), "Parry"),
+		_key_help(_parry_label(), "Parry")])
+	if _in_gongball():
+		entries.append(_key_help(InputPrompts.labels("dribble"), "trap, hold to dribble"))
+	entries.append_array([
 		_key_help(InputPrompts.labels("signature"), "Signature"),
 		_key_help(InputPrompts.label("sprint"), "Sprint"),
 		_key_help(InputPrompts.label("pause"), "menu")])
 	_help.text = "[center]%s[/center]" % "   ·   ".join(entries)
+
+
+## Parry's buttons for the controls help: in Gongball without the ones the
+## dribble button takes over there (InputBindings.held_split).
+func _parry_label() -> String:
+	if not _in_gongball():
+		return InputPrompts.labels("parry")
+	var b := GameSettings.current().bindings
+	var dev := InputPrompts.device()
+	var taken := b.bindings_of(dev, "dribble")
+	var out := PackedStringArray()
+	for binding in b.bindings_of(dev, "parry"):
+		if not taken.has(binding):
+			out.append(InputBindings.label(binding, InputPrompts.pad_style))
+	return " / ".join(out) if not out.is_empty() else "—"
 
 
 ## One entry of the controls help: the key in gold, what it does in cream.
@@ -5818,6 +5905,9 @@ func _build_room_extras(parent: Control) -> void:
 	_roster.team_clicked.connect(func(id: int, team: int) -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_team(id, team))
+	_roster.level_clicked.connect(func(id: int, level: String) -> void:
+		_sfx.play("ui_click", -3.0)
+		Net.set_bot_level(id, level))
 	parent.add_child(_roster)
 	# Add bot / Remove bot sit on the "In the room" caption's line, to save height.
 	var caption := parent.get_child(_lobby_players.get_index() - 1) as Control
@@ -5968,7 +6058,7 @@ func _refresh_room_buttons() -> void:
 
 
 ## Dev and playtest flags, sent once on entering a Room: --add-bots N adds N
-## server bots, --teams turns Teams mode on.
+## server bots (at --bot-level L), --teams turns Teams mode on.
 func _apply_room_opts() -> void:
 	# --mode M: the Room's match mode (Rules.MATCH_MODES), first so a bot's start sees it.
 	if opts.has("mode"):
@@ -5986,7 +6076,7 @@ func _apply_room_opts() -> void:
 	if opts.has("hole"):
 		Net.set_hole(String(opts["hole"]))
 	for i in int(opts.get("add-bots", 0)):
-		Net.add_bot()
+		Net.add_bot(_opt_bot_level())
 	if opts.has("teams"):
 		Net.set_teams(true)
 

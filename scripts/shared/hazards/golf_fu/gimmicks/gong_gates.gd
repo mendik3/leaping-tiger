@@ -5,7 +5,8 @@ extends GolfFuGimmick
 ## GOLF_FU_GATE_OPEN s when anyone strikes the gong beside the path: a Swing,
 ## Combo hit or Signature sweep (swept), a projectile landing by it, or a
 ## ball into it at GOLF_FU_GATE_BALL m/s or more. It can't be shut early or
-## held open: striking it while open does nothing. Anyone's ball or fighter
+## held open: striking it while open, or in the GOLF_FU_GATE_REST s after
+## it slams, does nothing. Anyone's ball or fighter
 ## may pass while it is open. Shut, the portcullis is a solid across the
 ## bridge. As it falls it shoves a fighter under it to whichever side its
 ## centre is on (a Hazard strike, GolfFuStrike) and a ball to its near side.
@@ -17,6 +18,8 @@ extends GolfFuGimmick
 
 ## Per gate: the fight_time it shuts (shut whenever fight_time >= it).
 var close_at: Array[float] = []
+## Fighter id -> animal (GolfFuStrike.note_animals), for the bot hooks.
+var animals: Dictionary = {}
 
 
 ## test_gong_gates: the U of proving_ground with one gong gate across its
@@ -54,6 +57,7 @@ static func gates(spec: Dictionary) -> Array:
 
 func setup(course: GolfFu, _sim: RoundSim) -> void:
 	close_at.clear()
+	animals.clear()
 	for g: Dictionary in gates(course.layout()):
 		close_at.append(0.0)
 
@@ -104,7 +108,9 @@ func _strike(sim: RoundSim, course: GolfFu, i: int, by: int, how: String) -> voi
 	var g: Dictionary = gates(course.layout())[i]
 	var c: Vector2 = g["gong"]
 	var t := sim.fight_time
-	var opens := not is_open(i, t)
+	# Not while open, nor in the rest after it slams (no holding it open by
+	# tapping the gong as it falls).
+	var opens := not is_open(i, t) and (close_at[i] <= 0.0 or t >= close_at[i] + Rules.GOLF_FU_GATE_REST - 0.0001)
 	if opens:
 		close_at[i] = t + Rules.GOLF_FU_GATE_OPEN
 	sim.events.append({"t": "golf_fu_gong_gates_gong", "i": i, "by": by, "how": how, "x": c.x, "z": c.y,
@@ -137,6 +143,7 @@ func ball_bumped(course: GolfFu, sim: RoundSim, id: int, _shot: GongBall, solid:
 func round_step(course: GolfFu, sim: RoundSim) -> void:
 	var list := gates(course.layout())
 	var t := sim.fight_time
+	GolfFuStrike.note_animals(sim, animals)
 	# Projectiles stopped at the gong this tick (they stop at solids this tall).
 	for ev: Dictionary in sim.events.duplicate():
 		if String(ev["t"]) != "projectile_impact":
@@ -215,49 +222,64 @@ func _meets(course: GolfFu, i: int, from: Vector2, dir: Vector2, speed: float, r
 
 ## A shot through a gate must reach its line while it is open, with time to
 ## spare: else faster if a faster ball would, else wait (the bot goes round
-## to strike the gong meanwhile, bot_walk, or plays round after the wait).
-func bot_shot(course: GolfFu, me: Fighter, ball: Vector2, dir: Vector2, speed: float) -> Dictionary:
+## to strike the gong meanwhile, bot_goal and bot_swing, or plays round).
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	var list := gates(course.layout())
+	if list.is_empty() or not animals.has(id):
+		return {}
+	var animal: String = animals[id]
+	var speed := GolfFuStrike.shot_speed(animal, charge)
 	for i in list.size():
-		var meet := _meets(course, i, ball, dir, speed)
+		var meet := _meets(course, i, ball, aim, speed)
 		if meet.is_empty():
 			continue
 		if course.clock + float(meet[1]) < close_at[i] - Rules.GOLF_FU_GATE_BOT_SPARE:
 			continue
-		var most := Rules.PROP_KICK_SPIN * sqrt(me.stat("power")) * 0.95
 		if is_open(i, course.clock):
 			for mult: float in [1.15, 1.3, 1.5]:
-				var v := minf(speed * mult, most)
-				var m := _meets(course, i, ball, dir, v)
+				var c := GolfFuStrike.legal_charge(animal, GolfFuStrike.shot_charge(animal, speed * mult))
+				var m := _meets(course, i, ball, aim, GolfFuStrike.shot_speed(animal, c))
 				if not m.is_empty() and course.clock + float(m[1]) < close_at[i] - Rules.GOLF_FU_GATE_BOT_SPARE:
-					return {"speed": v}
+					return {"charge": c}
 		return {"wait": true}
 	return {}
 
 
+## Where bot `id` strikes gate i's gong from.
+func _gong_stand(i: int, spec: Dictionary, id: int) -> Vector2:
+	var g: Dictionary = gates(spec)[i]
+	var radius := GolfFuStrike.stat(animals[id], "radius") if animals.has(id) else 0.6
+	return (g["gong"] as Vector2) + (g["normal"] as Vector2) * (Rules.GOLF_FU_GATE_GONG_THICK + radius + 0.6)
+
+
 ## On the way to its own ball at rest, whose line (from where the bot will
-## stand, `to`, through the ball) runs into a shut gate: the bot strikes the
-## gong for itself first. Never for others: only for its own ball.
-func bot_walk(course: GolfFu, me: Fighter, at: Vector2, to: Vector2, _move: Vector2) -> Dictionary:
+## stand, `to`, through the ball) runs into a shut gate: the bot goes to
+## strike the gong for itself first (bot_swing). Never for others.
+func bot_goal(course: GolfFu, id: int, _at: Vector2, to: Vector2) -> Vector2:
 	var list := gates(course.layout())
-	var own := course.ball_for(me.id)
-	if list.is_empty() or own == null or course.is_lost(me.id) or Vector2(own.vel.x, own.vel.z).length() > 0.3:
-		return {}
+	var own := course.ball_for(id)
+	if list.is_empty() or own == null or course.is_lost(id) or Vector2(own.vel.x, own.vel.z).length() > 0.3:
+		return to
 	var ball := Vector2(own.pos.x, own.pos.z)
 	if ball.is_equal_approx(to):
-		return {}
+		return to
 	var dir := to.direction_to(ball)
 	for i in list.size():
 		if is_open(i, course.clock) or _meets(course, i, ball, dir, 0.0, Rules.GOLF_FU_GATE_BOT_LOOK).is_empty():
 			continue
-		var g: Dictionary = list[i]
-		var gong: Vector2 = g["gong"]
-		var normal: Vector2 = g["normal"]
-		var stand := gong + normal * (Rules.GOLF_FU_GATE_GONG_THICK + me.stat("radius") + 0.6)
-		var reach := me.stat("reach")
-		if at.distance_to(stand) < 0.5 or at.distance_to(gong) < reach * 0.8 + Rules.GOLF_FU_GATE_GONG_HALF * 0.5:
-			return {"swing": at.direction_to(gong)}
-		return {"move": at.direction_to(stand)}
+		return _gong_stand(i, course.layout(), id)
+	return to
+
+
+## At a shut gate's gong (where bot_goal sent it): strike it.
+func bot_swing(course: GolfFu, id: int, at: Vector2) -> Dictionary:
+	var list := gates(course.layout())
+	for i in list.size():
+		if is_open(i, course.clock):
+			continue
+		var gong: Vector2 = (list[i] as Dictionary)["gong"]
+		if at.distance_to(_gong_stand(i, course.layout(), id)) < 0.5:
+			return {"aim": at.direction_to(gong)}
 	return {}
 
 

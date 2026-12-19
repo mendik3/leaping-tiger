@@ -113,9 +113,9 @@ func attach(gate_root: Node3D, gong_root: Node3D, width := 2.6) -> void:
 	_gate_a = g.origin - across
 	_gate_b = g.origin + across
 	_top = GolfFuProps.GATE_LIFT + 0.4
-	_trim = gate.get_meta("glow_mat", null) as StandardMaterial3D
+	_trim = meta_mat(gate, "glow_mat")
 	_trim_rest = _trim.emission_energy_multiplier if _trim != null else 0.0
-	_gong_mat = gong.get_meta("gong_mat", null) as StandardMaterial3D
+	_gong_mat = meta_mat(gong, "gong_mat")
 	_gong_rest = _gong_mat.emission_energy_multiplier if _gong_mat != null else 0.0
 	for c in _clocks:
 		c.queue_free()

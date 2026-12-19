@@ -17,8 +17,9 @@ against a summary saved before a rules change.
 --golf adds both teams for each 1v1 pairing on the Gongball pitch.
 
 Bot against bot (docs/bot-difficulty.md): --brains A,B names the bots (see
-tools/balance_sim.gd: "today", "frozen" = today's bot kept as the fixed
-yardstick, and "+lag=MS" for a slower copy). With two of them, the 1v1 rounds
+tools/balance_sim.gd: "today", the levels "easy", "normal" and "hard",
+"frozen" = the bot before the levels, kept as the fixed yardstick, "+lag=MS"
+for a slower copy, and "+KEY=N" to change one of a level's numbers). With two of them, the 1v1 rounds
 become "versus" rounds instead: every animal against every animal, mirrors
 included, each bot in each seat; the free-for-all seats them A,B,A,B. It then
 prints A's win rate over B (with its 95% margin and the Elo gap it means) in
