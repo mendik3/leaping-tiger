@@ -724,10 +724,6 @@ func _exit_match() -> void:
 func _on_snapshot(data: Dictionary) -> void:
 	if not in_match:
 		return
-	# The Arena first, so a new Round's run-in (_mist.play below) is built once, for it.
-	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
-	if arena_id != _arena_id:
-		_set_arena(arena_id)
 	if int(data["rn"]) != _round:
 		# New round: everyone teleported to their spawn, so start fresh.
 		var first_round := _round == -1  # the first this client sees in the match: the long run-in
@@ -743,6 +739,9 @@ func _on_snapshot(data: Dictionary) -> void:
 			_music.duck(2.5, -5.0)  # under the run-in and the Round banner
 	if int(data["ph"]) == RoundSim.Phase.COUNTDOWN and not bool(data.get("golf", false)) and not data.has("fu"):
 		_mist.sync(float(data["pt"]))
+	var arena_id := String(data.get("a", Rules.DEFAULT_ARENA))
+	if arena_id != _arena_id:
+		_set_arena(arena_id)
 	# the Arena's track (the Giant AI's own per phase), crossfading to its Sudden
 	# death loop if it has one; a Boss's Rage uses the same loop.
 	var boss: Array = data.get("boss", [])
