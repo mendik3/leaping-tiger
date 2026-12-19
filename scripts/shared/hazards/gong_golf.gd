@@ -429,8 +429,8 @@ func _regrab_blocked(f: Fighter) -> bool:
 
 ## The held dribble's take: of the fighters that may take the loose ball
 ## (_may_dribble), the nearest to it does (the first in spawn order on a tie),
-## unless an opponent of it is nearer: a ball at an opponent's feet is won by a
-## strike, not by holding a button.
+## unless an opponent of it on its feet is nearer: a ball at an opponent's feet
+## is won by a strike, not by holding a button.
 func _take_dribble(sim: RoundSim) -> void:
 	var best: Fighter = null
 	var best_d := INF
@@ -442,7 +442,8 @@ func _take_dribble(sim: RoundSim) -> void:
 	if best == null:
 		return
 	for o: Fighter in sim.fighters.values():
-		if o != best and o.is_in() and not sim.is_ally(best, o) and _flat_to_ball(o).length() < best_d:
+		if o != best and o.is_in() and o.state != Fighter.State.KNOCKBACK and not o.is_hidden() and not o.is_burrowed() \
+				and not sim.is_ally(best, o) and _flat_to_ball(o).length() < best_d:
 			return
 	_hold(best, "dribble")
 	sim.events.append({"t": "gong_dribble", "by": best.id, "x": ball.pos.x, "z": ball.pos.z})

@@ -4934,6 +4934,16 @@ func test_bindings_save_and_load() -> void:
 	upgraded.load_from(legacy)
 	check(upgraded.get_binding(kb, "parry", 0) == InputBindings.key(KEY_F)
 		and upgraded.get_binding(kb, "sprint", 0) == InputBindings.key(KEY_SHIFT), "a custom Parry survives the new default Sprint")
+	check(upgraded.get_binding(kb, "dribble", 0) == InputBindings.mouse(MOUSE_BUTTON_RIGHT),
+		"a file from before the dribble button gets it on right click, shared with Parry")
+	var moved := ConfigFile.new()
+	moved.set_value("keys", "modifier_defaults_swapped", true)
+	moved.set_value("keys", "swing", [InputBindings.mouse(MOUSE_BUTTON_RIGHT), InputBindings.NONE])
+	moved.set_value("keys", "parry", [InputBindings.key(KEY_CTRL), InputBindings.mouse(MOUSE_BUTTON_LEFT)])
+	var swapped := InputBindings.new()
+	swapped.load_from(moved)
+	check(swapped.get_binding(kb, "dribble", 0) == InputBindings.mouse(MOUSE_BUTTON_LEFT),
+		"right click went to Swing: the dribble button takes Parry's second binding instead")
 	var path := "user://test_bindings_%d.cfg" % Time.get_ticks_usec()
 	var a := GameSettings.new(path)
 	check(a.bindings.assign(kb, "dodge", 0, InputBindings.key(KEY_F)) == "", "Dodge moves to F")

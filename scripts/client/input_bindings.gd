@@ -401,6 +401,13 @@ func load_from(cfg: ConfigFile) -> void:
 					slots[i] = NONE
 				elif slots[i] != NONE:
 					seen[slots[i]] = action
+		# A file from before Gongball's dribble button whose default (right click,
+		# the left trigger) went to another action: the button takes Parry's
+		# second binding instead (they may share), so Gongball keeps one.
+		if not listed.has("dribble") and (fresh["dribble"] as Array).count(NONE) == SLOTS:
+			var parry: Array = fresh["parry"]
+			if parry.count(NONE) == 0:
+				fresh["dribble"] = [parry[1], NONE]
 		# The match menu must open: with nothing left it takes its default back.
 		if (fresh["pause"] as Array).count(NONE) == SLOTS:
 			var want: Array = defaults(device)["pause"]
