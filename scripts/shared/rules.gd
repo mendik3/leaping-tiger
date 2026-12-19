@@ -257,6 +257,10 @@ const GOLF_FU_GAUNTLET_BEYOND := 6.0
 ## it plays anyway, and how far ahead (s) it looks for a striker on its way.
 const GOLF_FU_BOT_STRIKER_WAIT := 4.5
 const GOLF_FU_BOT_STRIKER_LOOK := 4.0
+## Bots: the time they mean to stand at their ball for a shot, inside a sweep (s).
+const GOLF_FU_BOT_STRIKER_STAND := 0.9
+## Bots standing in a sweep step out of it when an arm comes within this (s).
+const GOLF_FU_BOT_STRIKER_DUCK := 0.4
 const GOLF_FU_BOT_STRIKER_SLACK := 0.15  ## s a bot's shot must stay clear either side of its planned release
 # (gong gate)
 ## The gong gate (GolfFuGongGates, hole data "gong_gates"): a railed bridge

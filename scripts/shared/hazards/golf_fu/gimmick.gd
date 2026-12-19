@@ -247,7 +247,7 @@ static func shot_delay(me: Fighter, speed: float) -> float:
 ## A bot at `at` is about to walk along `move` (unit, or zero) toward `to`.
 ## {} as it is; {"move": Vector2} walk that way instead (round a sweep);
 ## {"hold": true} stand still for now (a gap is coming: at most
-## GOLF_FU_BOT_STRIKER_WAIT s); {"swing": Vector2} a tap Swing along it now,
+## GOLF_FU_BOT_STRIKER_WAIT s; with a "move" too, step that way meanwhile); {"swing": Vector2} a tap Swing along it now,
 ## where it stands (a gong, a bead), or a Swing let go at "charge" if given
 ## (its own ball, played through a gap). Also asked while the bot holds a
 ## shot (bot_shot's "wait"), with `move` zero.

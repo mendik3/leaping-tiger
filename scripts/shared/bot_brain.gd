@@ -2095,7 +2095,7 @@ func _golf_gimmick_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2, f
 		if bool(say.get("hold", false)):
 			asked = true
 			if _golf_walk_wait < Rules.GOLF_FU_BOT_STRIKER_WAIT:
-				f.move = Vector2.ZERO
+				f.move = say.get("move", Vector2.ZERO)  # (stepping back out of the way, maybe)
 				break
 		elif say.has("move"):
 			f.move = say["move"]
