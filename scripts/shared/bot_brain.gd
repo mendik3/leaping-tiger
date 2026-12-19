@@ -204,6 +204,9 @@ var _drops: Array = []
 var _peach: Vector2 = Vector2.INF
 var _fury: bool = false
 var _my_stocks: int = 1
+## The Round (its RoundSim's instance id, a plain int) it last thought in:
+## a new one starts its Brawl memory afresh.
+var _round_id: int = 0
 
 
 func _init(seed_value: int = 0) -> void:
@@ -519,11 +522,35 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 	_peach = tw.peach if tw.enabled and tw.kind == "peach" else Vector2.INF
 	_fury = tw.enabled and tw.kind == "gong"
 	_my_stocks = int(sim.stocks.get(id, 1))
+	if sim.get_instance_id() != _round_id:
+		_round_id = sim.get_instance_id()
+		_new_round()
+	if sim.practice:
+		_think_classic(me, targets, sim.arena_radius, f, sim.hazard)  # Training's dummy fights as it always has
+		return f
 	think(me, targets, sim.arena_radius, f, sim.hazard)
 	return f
 
 
 # --- Brawl (docs/bot-difficulty.md) -----------------------------------------------
+
+## Forgets what it saw and planned in the last Round.
+func _new_round() -> void:
+	_seen_hist.clear()
+	_seen_lag.clear()
+	_seen_lag_to.clear()
+	_seen_state.clear()
+	_seen_since.clear()
+	_threat_from.clear()
+	_shot_answers.clear()
+	_danger.clear()
+	_ans = Answer.NONE
+	_ans_pressed = -1
+	_plan = Plan.NONE
+	_b_combo_left = 0.0
+	_kb_at = -1
+	_next_choice = _tick
+
 
 ## The level's numbers (Rules.BOT_LEVELS); the default level's for an unknown name.
 func _lv() -> Dictionary:
@@ -573,13 +600,14 @@ func _brawl(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haz
 		_perceive(tv, lv)
 		_watch_threat(me, tv, free)
 	_push_danger(me, hazard)
+	if me.state != Fighter.State.KNOCKBACK:
+		_kb_at = -1
 	if me.state == Fighter.State.LEDGE:
 		f.dodge = not me.prev_dodge  # Release, then press to climb.
 		return
 	if me.state == Fighter.State.KNOCKBACK:
 		_knocked(me, arena_radius, f, lv)
 		return
-	_kb_at = -1
 	if me.is_hidden():
 		_while_hidden(me, targets, arena_radius, f)
 		return
@@ -755,7 +783,7 @@ func _push_danger(me: Fighter, hazard: Hazard) -> void:
 		var clear := Rules.COCONUT_RADIUS + r + Rules.BOT_COCONUT_CLEAR
 		if away.length() < clear:
 			var dir := away.normalized() if away.length() > 0.05 else -at.normalized()
-			tw += dir * (1.0 - away.length() / clear) * 1.5
+			tw += dir * (1.0 - away.length() / clear) * Rules.BOT_COCONUT_PUSH
 	_danger.push_front([hz, tw])
 	if _danger.size() > 30:
 		_danger.pop_back()
@@ -802,34 +830,19 @@ static func dodge_reach(me: Fighter) -> float:
 	return Rules.DODGE_SPEED * Rules.DODGE_TIME * me.mod("dodge_time")
 
 
-## Reads the threats on it: the nearest opponent's charge (or Combo, or a
-## Signature strike winding up) once it has seen it, and decides once per
-## threat how to answer it; and the projectiles coming at it.
-func _assess(me: Fighter, tv: Dictionary, views: Array, lv: Dictionary, pe: Dictionary, arena_radius: float,
+## Reads the threats on it: any opponent's charge (or Combo, or a Signature
+## strike winding up) once it has seen it, the soonest to land first, and
+## decides once per threat how to answer it; and the projectiles coming at it.
+func _assess(me: Fighter, target: Dictionary, views: Array, lv: Dictionary, pe: Dictionary, arena_radius: float,
 		hazard: Hazard) -> void:
-	var at := Vector2(me.pos.x, me.pos.z)
-	var r := me.stat("radius")
-	var dist := at.distance_to(tv["p"])
-	var sst := _seen(tv)
+	var tv := target
 	var t_land := INF
-	if int(tv["state"]) != Fighter.State.FALLING and int(tv["state"]) != Fighter.State.OUT:
-		match sst:
-			Fighter.State.CHARGING:
-				var c := _seen_charge(tv)
-				var reach := float(tv["reach"]) * (Rules.SPIN_REACH_MULT if c >= Rules.FULL_CHARGE else 1.0)
-				var gap := dist - reach - r
-				if gap < 1.2:
-					var t_reach := maxf(0.0, gap) / maxf(1.0, float(tv["speed"]) * Rules.CHARGE_MOVE_MULT)
-					var t_charge := maxf(0.0, (Rules.BOT_PARRY_GUESS - c) * float(tv["charge_time"]))
-					t_land = maxf(t_reach, t_charge)
-			Fighter.State.COMBO:
-				if dist <= float(tv["reach"]) + r + 0.3:
-					t_land = 0.0
-			Fighter.State.SIGNATURE:
-				var s := Rules.signature(String(tv["animal"]))
-				if String(s.get("kind", "")) == "strike" and s.has("windup") \
-						and dist <= float(s.get("range", 0.0)) + r + 0.5:
-					t_land = maxf(0.0, float(s["windup"]) - _seen_for(tv))
+	for v: Dictionary in views:
+		var t := _threat_time(me, v)
+		if t < t_land or (t == t_land and t < INF and int(v["id"]) == _ans_for):
+			t_land = t
+			tv = v
+	var dist := Vector2(me.pos.x, me.pos.z).distance_to(tv["p"])
 	var key := _seen_since.get(tv["id"], -1) as int
 	if t_land < INF and (_ans_for != int(tv["id"]) or _ans_since != key or _parry_spent(me)):
 		_ans_for = int(tv["id"])
@@ -838,11 +851,40 @@ func _assess(me: Fighter, tv: Dictionary, views: Array, lv: Dictionary, pe: Dict
 		_ans = _choose_answer(me, tv, dist, lv, pe, arena_radius, hazard)
 		_ans_err = _brng.randfn(0.0, float(lv["parry_error"])) + float(lv["parry_late"])
 		if _brng.randf() < float(lv["mistake"]):
-			_ans_err += _brng.randf_range(-0.2, 0.25)  # a wild one, on purpose
-	elif t_land == INF and _ans_for == int(tv["id"]):
+			_ans_err += _brng.randf_range(-Rules.BOT_WILD_PARRY, Rules.BOT_WILD_PARRY)  # a wild one, on purpose
+	elif t_land == INF:
 		_ans = Answer.NONE
 	_t_land = t_land
 	_assess_shots(me, lv, pe, arena_radius, hazard)
+
+
+## Seconds until an opponent's blow lands on it, as it reads what it has
+## seen (INF: no blow coming): a charge in or near its reach (let go at about
+## BOT_PARRY_GUESS, or when it walks into reach), a Combo in reach, or a
+## Signature strike winding up at it.
+func _threat_time(me: Fighter, tv: Dictionary) -> float:
+	if int(tv["state"]) == Fighter.State.FALLING or int(tv["state"]) == Fighter.State.OUT:
+		return INF
+	var r := me.stat("radius")
+	var dist := Vector2(me.pos.x, me.pos.z).distance_to(tv["p"])
+	match _seen(tv):
+		Fighter.State.CHARGING:
+			var c := _seen_charge(tv)
+			var reach := float(tv["reach"]) * (Rules.SPIN_REACH_MULT if c >= Rules.FULL_CHARGE else 1.0)
+			var gap := dist - reach - r
+			if gap < Rules.BOT_THREAT_GAP:
+				var t_reach := maxf(0.0, gap) / maxf(1.0, float(tv["speed"]) * Rules.CHARGE_MOVE_MULT)
+				var t_charge := maxf(0.0, (Rules.BOT_PARRY_GUESS - c) * float(tv["charge_time"]))
+				return maxf(t_reach, t_charge)
+		Fighter.State.COMBO:
+			if dist <= float(tv["reach"]) + r + 0.3:
+				return 0.0
+		Fighter.State.SIGNATURE:
+			var s := Rules.signature(String(tv["animal"]))
+			if String(s.get("kind", "")) == "strike" and s.has("windup") \
+					and dist <= float(s.get("range", 0.0)) + r + 0.5:
+				return maxf(0.0, float(s["windup"]) - _seen_for(tv))
+	return INF
 
 
 ## Whether the Parry it already pressed for this threat is over and missed
@@ -906,7 +948,7 @@ func _assess_shots(me: Fighter, lv: Dictionary, pe: Dictionary, arena_radius: fl
 		if _tick - int(plan[0]) < int(plan[1]):
 			continue  # not noticed yet
 		if int(plan[2]) < 0:
-			var parry := float(pe["parry"]) + 0.2
+			var parry := float(pe["parry"]) + Rules.BOT_SHOT_PARRY_KEEN
 			plan[2] = Answer.IGNORE if _brng.randf() > float(lv["read"]) \
 				else (Answer.PARRY if _brng.randf() < parry / (parry + float(pe["dodge"]) + float(pe["back"])) else Answer.BACK)
 			plan[3] = _brng.randfn(0.0, float(lv["parry_error"])) + float(lv["parry_late"])
@@ -1060,7 +1102,7 @@ func _walk(me: Fighter, move: Vector2, arena_radius: float, hazard: Hazard, lv: 
 	var margin := Rules.BOT_EDGE_MARGIN + (Rules.BOT_FURY_MARGIN if _fury else 0.0)
 	var room := _room(at, arena_radius, hazard)
 	if room < margin and at.length() > 0.1:
-		move -= at.normalized() * (margin - room) / margin * 2.0
+		move -= at.normalized() * (margin - room) / margin * Rules.BOT_EDGE_PUSH
 	elif move.length_squared() > 0.0001 and not _on_floor(at + move.normalized() * 0.8, arena_radius, hazard, margin * 0.5):
 		move -= at.normalized() * 0.8
 	if homeward and move.length_squared() < 0.0001 and at.length() > arena_radius * Rules.BOT_LOW_KEEP:
@@ -1151,7 +1193,7 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 			_plan = Plan.NONE
 			_start_combo(f)
 			return
-		if float(_tick - _plan_since) * Rules.DT > 2.0:
+		if float(_tick - _plan_since) * Rules.DT > Rules.BOT_COMBO_WALK_MAX:
 			_plan = Plan.NONE
 	else:
 		_plan = Plan.NONE
@@ -1168,7 +1210,7 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 	var low := me.balance < Rules.BOT_LOW_BALANCE
 	var aggro := float(pe["aggro"]) * float(lv["aggro"]) * (0.6 if low else 1.0)
 	if sst == Fighter.State.NORMAL:
-		aggro *= 1.0 - float(pe["patience"]) * 0.6  # a patient bot waits for them to commit
+		aggro *= 1.0 - float(pe["patience"]) * Rules.BOT_PATIENCE_DAMP  # a patient bot waits for them to commit
 	# Its Signature, at a good moment (or a poor one, now and then).
 	var moment := _sig_moment(me, tv, views, arena_radius, hazard, f)
 	if moment == 2 and _brng.randf() < float(pe["sig"]) or moment == 1 and _brng.randf() < float(lv["sig_waste"]):
@@ -1193,7 +1235,8 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 	var mistake := _brng.randf() < float(lv["mistake"])
 	# In for a blow from its spacing (a hit-and-run animal darts in from
 	# further off): a Combo (tapped out once in its reach) or a Swing.
-	var lunge := maxf(reach + float(tv["radius"]) + 1.0 + aggro * 1.5, reach * float(pe["range"]) + 0.6)
+	var lunge := maxf(reach + float(tv["radius"]) + Rules.BOT_LUNGE + aggro * Rules.BOT_LUNGE_AGGRO,
+		reach * float(pe["range"]) + Rules.BOT_LUNGE_PAST_SPACING)
 	if dist < lunge and _brng.randf() < aggro:
 		if combo_reach > 0.0 and _brng.randf() < float(pe["combo"]):
 			_plan = Plan.COMBO
@@ -1206,7 +1249,7 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 		return
 	var cut_range := Rules.FLASH_CUT_DISTANCE - 0.5
 	if dist > reach and dist < cut_range + 2.0 and me.dodge_cooldown <= 0.0 \
-			and _brng.randf() < float(pe["cut"]) * cut_keen * 0.5:
+			and _brng.randf() < float(pe["cut"]) * cut_keen * Rules.BOT_CUT_PER_CHOICE:
 		_start_plan(Plan.CUT, 1.0, false, f)
 		return
 	if dist >= Rules.BOT_SHOT_MIN and dist <= Rules.BOT_SHOT_MAX and _brng.randf() < float(pe["shoot"]):
@@ -1243,10 +1286,11 @@ func _swing_charge(me: Fighter, pe: Dictionary, mistake: bool) -> float:
 	if mistake:
 		return 1.0 if _brng.randf() < 0.5 else _brng.randf_range(quick, 1.0)  # mistimed
 	var roll := _brng.randf()
-	var full := 0.25 + 0.3 * float(pe["aggro"]) * (1.0 if me.archetype == "heavy" else 0.6)
+	var full := Rules.BOT_FULL_SHARE + Rules.BOT_FULL_SHARE_AGGRO * float(pe["aggro"]) \
+		* (1.0 if me.archetype == "heavy" else Rules.BOT_FULL_SHARE_LIGHTER)
 	if roll < full:
 		return 1.0
-	if roll < full + 0.35:
+	if roll < full + Rules.BOT_MID_SHARE:
 		return _brng.randf_range(minf(hi, 0.95), 0.95)
 	return quick
 
@@ -1317,11 +1361,11 @@ func _sig_moment(me: Fighter, tv: Dictionary, views: Array, arena_radius: float,
 		"bounce":
 			if _room(at, arena_radius, hazard) < BOUNCE_EDGE or d < BOUNCE_MIN:
 				return 0
-			return 2 if d < 4.5 else (1 if d < 6.0 else 0)
+			return 2 if d < Rules.BOT_SIG_NEAR else (1 if d < Rules.BOT_SIG_FAR else 0)
 		"clone":
-			if pressed or (d > 1.8 and d < 4.5):
+			if pressed or (d > Rules.BOT_CLONE_MIN and d < Rules.BOT_SIG_NEAR):
 				return 2
-			return 1 if d < 6.0 else 0
+			return 1 if d < Rules.BOT_SIG_FAR else 0
 		"dance":
 			# Like a Parry: as a charging opponent close by is about to let go.
 			return 2 if pressed and _t_land < 1.2 and _may_answer(views) else 0
@@ -1335,13 +1379,13 @@ func _sig_moment(me: Fighter, tv: Dictionary, views: Array, arena_radius: float,
 			return 0
 		"buff":
 			# Cheesy Scurry: to slip away under pressure, or to dart in on them.
-			if (low and pressed) or d < 4.0:
+			if (low and pressed) or d < Rules.BOT_SIG_NEAR - 0.5:
 				return 2
 			return 0
 		"flap":
 			if not _on_floor(tp, arena_radius, hazard, Rules.BOT_TRAVEL_MARGIN):
 				return 0
-			if d > 2.0 and d < 5.0:
+			if d > Rules.BOT_GLIDE_MIN and d < Rules.BOT_GLIDE_MAX:
 				return 2
 			return 1 if (low and pressed) else 0
 		"beam":

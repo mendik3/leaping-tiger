@@ -461,6 +461,26 @@ const BOT_SHOT_MAX := 8.5          ## m: and this close or nearer
 const BOT_WAKE_KEEN := 0.35        ## chance per choice to dash through a prop lined up with its target
 const BOT_STRAFE := 0.45           ## how much it circles sideways while keeping its spacing
 const BOT_STRAFE_TIME := 1.4       ## s between its changes of circling direction, on average
+const BOT_COCONUT_PUSH := 1.5      ## how hard a coconut's shadow pushes it, against a Twist's danger
+const BOT_EDGE_PUSH := 2.0         ## how hard it turns back in, inside BOT_EDGE_MARGIN of the edge
+const BOT_THREAT_GAP := 1.2        ## m: an opponent charging no further than this outside its reach is a threat to answer
+const BOT_WILD_PARRY := 0.22       ## s: a Parry mistimed on purpose is off by up to this much more
+const BOT_SHOT_PARRY_KEEN := 0.2   ## added to its Parry keenness against a projectile
+const BOT_COMBO_WALK_MAX := 2.0    ## s it walks in for a Combo before giving up on it
+const BOT_PATIENCE_DAMP := 0.6     ## a fully patient bot is this much less keen while its target waits
+const BOT_LUNGE := 1.0             ## goes in for a blow from its reach plus the target's radius plus this (m)
+const BOT_LUNGE_AGGRO := 1.5       ## plus this (m) times its keenness
+const BOT_LUNGE_PAST_SPACING := 0.6  ## or from its spacing plus this (m), if that is further
+const BOT_CUT_PER_CHOICE := 0.5    ## its Flash Cut keenness, per choice
+const BOT_FULL_SHARE := 0.25       ## share of its Swings charged full, plus
+const BOT_FULL_SHARE_AGGRO := 0.3  ## this times its keenness (for a heavy;
+const BOT_FULL_SHARE_LIGHTER := 0.6  ## this much of that for the rest)
+const BOT_MID_SHARE := 0.35        ## share charged well past the projectile's half charge; the rest are quick
+const BOT_SIG_NEAR := 4.5          ## m: Bounce Bounce Pounce or the Hair Clone at a target this close (from BOT_CLONE_MIN)
+const BOT_SIG_FAR := 6.0           ## and a poor moment out to this far
+const BOT_CLONE_MIN := 1.8         ## m: the Hair Clone sneaks round a target at least this far off
+const BOT_GLIDE_MIN := 2.0         ## m: Umbrella Glide onto a target between this far
+const BOT_GLIDE_MAX := 5.0         ## and this far
 
 # Round
 const ARENA_RADIUS := 9.0

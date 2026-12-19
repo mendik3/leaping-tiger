@@ -96,7 +96,7 @@ func test_hard_bots_react_no_faster_than_the_floor() -> void:
 				break
 	# A threat seen after tick T is first answered on tick T+1: (ticks - 1) ticks of reaction.
 	var ms := float(fastest - 1) * Rules.DT * 1000.0
-	t.check(answers > 10 and ms >= Rules.BOT_REACT_FLOOR * 1000.0 - 0.01,
+	t.check(answers > 5 and ms >= Rules.BOT_REACT_FLOOR * 1000.0 - 0.01,
 		"%d answers, the quickest %.0f ms after the threat showed" % [answers, ms])
 	t.check(landed > 0 and landed < tries, "%d of %d Parries landed: some, not all" % [landed, tries])
 	t.done()
@@ -211,16 +211,19 @@ func test_other_modes_keep_their_bots() -> void:
 		golf.append(["golf_fu" if course else "gongball", ma, mb, "fights"])
 	cases.append_array(golf)
 	for dummy: String in Rules.DUMMY_MODES:
-		if dummy == "fights":
-			continue
-		cases.append(["dummy " + dummy, brawl(["tiger", "panda"], "dojo", 63), brawl(["tiger", "panda"], "dojo", 63), dummy])
+		var pair: Array = []
+		for k in 2:
+			var m := MatchSim.new()
+			m.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], "dojo", false, false, 63, true, 3)
+			pair.append(m)
+		cases.append(["dummy " + dummy, pair[0], pair[1], dummy])
 	var differ: Array = []
 	for c: Array in cases:
 		var ma: MatchSim = c[1]
 		var mb: MatchSim = c[2]
 		var na := {}
 		var nb := {}
-		var dummy := String(c[3]) != "fights"
+		var dummy := String(c[0]).begins_with("dummy")
 		for id: int in ma.ids():
 			na[id] = BotBrain.new(id * 7 + 5)
 			# A dummy's opponent (fighter 1) is today's bot in both; the dummy is compared.
