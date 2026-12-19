@@ -457,6 +457,9 @@ const NO_TEAM := -1
 ## Server-side bots (Room.add_bot) get fighter ids counting down from here, so
 ## they never clash with network peer ids (always positive).
 const BOT_ID_BASE := -1000
+## Bot difficulty levels (docs/bot-difficulty.md); their numbers are in BOT_LEVELS.
+const BOT_LEVEL_NAMES := ["easy", "normal", "hard"]
+const BOT_DEFAULT_LEVEL := "normal"
 
 ## Bot difficulty levels (docs/bot-difficulty.md); their numbers are in BOT_LEVELS.
 const BOT_LEVEL_NAMES := ["easy", "normal", "hard"]

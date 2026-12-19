@@ -51,6 +51,7 @@ const DEFAULTS := {
 	"gameplay/hitstop": true,
 	"gameplay/combo_counter": true,
 	"gameplay/player_name": "",
+	"gameplay/bot_level": Rules.BOT_DEFAULT_LEVEL,  ## the quick match's bots (Rules.BOT_LEVEL_NAMES)
 	"controls/stick_deadzone": 0.2,
 	"controls/aim_deadzone": 0.3,
 	"controls/stick_response": 0.25,
@@ -162,6 +163,8 @@ func _clean(key: String, v: Variant) -> Variant:
 			return clampf(v, 0.0, 1.0)
 		"gameplay/player_name":
 			return String(v).strip_edges().left(16)
+		"gameplay/bot_level":
+			return v if Rules.BOT_LEVEL_NAMES.has(v) else Rules.BOT_DEFAULT_LEVEL
 	return v
 
 
@@ -187,6 +190,11 @@ func combo_counter_on() -> bool:
 
 func player_name() -> String:
 	return String(get_value("gameplay/player_name"))
+
+
+## The level the last quick match's bots played at (Rules.BOT_LEVEL_NAMES).
+func bot_level() -> String:
+	return String(get_value("gameplay/bot_level"))
 
 
 ## The move stick's deadzone, as a share of its travel.
