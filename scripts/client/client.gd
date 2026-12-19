@@ -913,6 +913,10 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 				_sfx.play("twist_gong", -4.0, 0.55)
 			else:
 				_sfx.play("dragon_puff", -10.0, 1.4)
+		"golf_fu_skip":
+			# Came down on another Leg of a Golf-Fu hole: rung out where it lands
+			# (the "ringout" event follows). A placeholder puff until its own cue.
+			_sfx.play("dragon_puff", -6.0, 0.9)
 		"ringout":
 			_sfx.play("ring_out", -6.0)
 			_sfx.play("%s_ring_out" % _animal_of(int(ev["id"])), -2.0)

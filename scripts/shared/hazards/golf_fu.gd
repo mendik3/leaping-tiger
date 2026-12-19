@@ -221,6 +221,7 @@ func leave(id: int) -> void:
 	_left_floor.erase(id)
 	_stood.erase(id)
 	_footing_s.erase(id)
+	_sanctioned.erase(id)
 
 
 ## A fighter struck its own ball (RoundSim): one more stroke, and the spot it
@@ -900,6 +901,8 @@ func round_step(sim: RoundSim) -> void:
 			_left_floor[id] = true  # over the void, falling or hanging off the edge
 			_stood.erase(id)
 			continue
+		if f.pos.y < 0.001 and _left_floor.has(id) and _skipped(sim, f, spec, at):
+			continue  # came down on another Leg: a Ring-out
 		if f.pos.y < 0.001 and f.state != Fighter.State.KNOCKBACK:
 			# On its feet: once it has stood a moment, this is its footing.
 			_stood[id] = float(_stood.get(id, 0.0)) + Rules.DT
@@ -1163,3 +1166,62 @@ func progress(id: int) -> float:
 	if winds(spec):
 		return float(path_nearest(spec, at)[1])
 	return (at - tee).dot(tee.direction_to(cup)) if not tee.is_equal_approx(cup) else 0.0
+
+
+# --- Landing on another Leg (Rules.GOLF_FU_SKIP_GUARD) --------------------------
+
+## Fighter ids flying a sanctioned route (a bridge, drum B's throw, a boat):
+## where they come down is their new footing, however far along the path.
+var _sanctioned: Dictionary = {}
+
+
+## A sanctioned route carries fighter id off the floor (bridges, drum B's
+## throw and boats call this as they launch it): it may come down any
+## distance along the path without being rung out.
+func sanction_flight(id: int) -> void:
+	_sanctioned[id] = true
+
+
+## Fighter f, having left the floor, has come down on it at `at`: on a winding
+## hole, more than Rules.GOLF_FU_SKIP_GUARD m of path progress from where it
+## left (another Leg, forward or back), it is rung out (Fighter.skip_out), to
+## come back where it left from. Returns whether it was.
+func _skipped(sim: RoundSim, f: Fighter, spec: Dictionary, at: Vector2) -> bool:
+	if not winds(spec) or not _footing_s.has(f.id):
+		return false
+	var s := float(path_nearest(spec, at)[1])
+	if _sanctioned.has(f.id):
+		_sanctioned.erase(f.id)
+		footing[f.id] = at
+		_footing_s[f.id] = s
+		return false
+	if absf(s - float(_footing_s[f.id])) <= Rules.GOLF_FU_SKIP_GUARD:
+		return false
+	f.skip_out()
+	_stood.erase(f.id)
+	sim.events.append({"t": "golf_fu_skip", "id": f.id, "x": at.x, "z": at.y,
+		"y": terrain_at(spec, at)})
+	return true
+
+
+## A Recovery heads back to the Leg fighter id left from (its footing), never
+## simply the nearest Leg: toward the nearest centreline point within
+## Rules.GOLF_FU_SKIP_GUARD m of path progress of its footing.
+func recovery_heading(id: int, pos: Vector2, arena_radius: float) -> Vector2:
+	var spec := layout()
+	if not winds(spec) or not _footing_s.has(id):
+		return super.recovery_heading(id, pos, arena_radius)
+	var left := float(_footing_s[id])
+	var best := Vector2.ZERO
+	var best_d := INF
+	var s := maxf(0.0, left - Rules.GOLF_FU_SKIP_GUARD)
+	var last := minf(path_length(spec), left + Rules.GOLF_FU_SKIP_GUARD)
+	while s <= last + 0.0001:
+		var point: Vector2 = path_at(spec, s)[0]
+		var d := pos.distance_squared_to(point)
+		if d < best_d:
+			best_d = d
+			best = point
+		s += Rules.GOLF_FU_RECOVERY_STEP
+	var toward := best - pos
+	return toward.normalized() if toward.length_squared() > 0.0001 else Vector2.ZERO

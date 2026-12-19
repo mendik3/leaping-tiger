@@ -352,3 +352,111 @@ func test_prediction_replay_matches_on_golf_fu() -> void:
 		t.check(client.front_runner == runner and client.pos.is_equal_approx(server.pos) and client.state == server.state,
 			"replayed state equals the original on Golf-Fu (Front-runner: %s)" % runner)
 	t.done()
+
+
+# --- Landing on another Leg (Rules.GOLF_FU_SKIP_GUARD) --------------------------
+
+## The test hole is a U: its first Leg runs along z = 0 and its third back
+## along z = -24, with open void between (rail-less on the first Leg at
+## 20-38 m along). A bear 30 m along swings full-charge at fighter 2 standing
+## near that edge, knocking it toward the third Leg. Returns the Round after
+## `ticks`, with every event seen in `seen`.
+func _bear_knock(victim: String, balance: float, seen: Array, ticks := 240, glide_at := -1,
+		recover_at := -1, sanctioned := false) -> RoundSim:
+	var s := RoundSim.new()
+	s.setup([{"id": 1, "animal": "bear"}, {"id": 2, "animal": victim}], HOLE)
+	s.phase = RoundSim.Phase.FIGHT
+	var spec := (s.hazard as GolfFu).layout()
+	var va := GolfFu.path_point(spec, 30.0, -2.5)
+	var aa := GolfFu.path_point(spec, 30.0, -0.3)
+	(s.fighters[2] as Fighter).pos = Vector3(va.x, 0, va.y)
+	(s.fighters[1] as Fighter).pos = Vector3(aa.x, 0, aa.y)
+	(s.fighters[2] as Fighter).balance = balance
+	if sanctioned:
+		(s.hazard as GolfFu).sanction_flight(2)
+	for i in ticks:
+		var bear := InputFrame.new()
+		bear.aim = Vector2(0, -1)
+		bear.swing = i < 40  # a full charge, released
+		var me := InputFrame.new()
+		if glide_at >= 0 and i >= glide_at:
+			me.move = Vector2(0, -1)  # steer the umbrella on across the gap
+			me.signature = i < glide_at + 2
+		if recover_at >= 0 and i >= recover_at:
+			me.dodge = i < recover_at + 2
+		s.step({1: bear, 2: me})
+		seen.append_array(s.events)
+	return s
+
+
+func _count(seen: Array, kind: String, id := 2) -> int:
+	var n := 0
+	for ev: Dictionary in seen:
+		if String(ev["t"]) == kind and int(ev.get("id", -1)) == id:
+			n += 1
+	return n
+
+
+func test_knocked_onto_another_leg_is_a_ring_out() -> void:
+	var seen: Array = []
+	var s := _bear_knock("tiger", 40.0, seen, 100)
+	var course := s.hazard as GolfFu
+	t.check(_count(seen, "golf_fu_skip") == 1 and _count(seen, "ringout") == 1 and s.ringout_times.has(2),
+		"a bear's Swing knocks a tiger across the void onto the third Leg: rung out as it lands")
+	var landed := Vector2.ZERO
+	for ev: Dictionary in seen:
+		if String(ev["t"]) == "golf_fu_skip":
+			landed = Vector2(float(ev["x"]), float(ev["z"]))
+	var left := float(course._footing_s[2])
+	t.check(landed.y < -17.0 and absf(float(GolfFu.path_nearest(course.layout(), landed)[1]) - left) > Rules.GOLF_FU_SKIP_GUARD,
+		"it came down on the third Leg, %.0f m of path from where it left" % absf(float(GolfFu.path_nearest(course.layout(), landed)[1]) - left))
+	for i in roundi(Rules.GOLF_FU_RESPAWN_TIME * Rules.TICK_RATE) + 2:
+		s.step({})
+	var back: Fighter = s.fighters[2]
+	var s_back := float(GolfFu.path_nearest(course.layout(), Vector2(back.pos.x, back.pos.z))[1])
+	t.check(back.is_in() and back.pos.z > -8.0 and absf(s_back - 30.0) < 2.0,
+		"4 s later it is back on the first Leg, where it left from (%.1f m along)" % s_back)
+	# Knocked only into the void, it just falls: an ordinary Ring-out.
+	var fell: Array = []
+	_bear_knock("tiger", 100.0, fell, 100)
+	t.check(_count(fell, "golf_fu_skip") == 0 and _count(fell, "ringout") == 1, "at full Balance it falls short into the void")
+	t.done()
+
+
+func test_gliding_onto_another_leg_is_a_ring_out() -> void:
+	var seen: Array = []
+	_bear_knock("duck", 100.0, seen, 160, 55)
+	t.check(_count(seen, "golf_fu_skip") == 1 and _count(seen, "ringout") == 1,
+		"knocked off, the duck's Umbrella Glide floats her over the void onto the third Leg: rung out as she lands")
+	t.done()
+
+
+func test_a_sanctioned_flight_may_land_anywhere() -> void:
+	var seen: Array = []
+	var s := _bear_knock("tiger", 40.0, seen, 100, -1, -1, true)
+	var course := s.hazard as GolfFu
+	t.check(_count(seen, "golf_fu_skip") == 0,
+		"the same knock on a sanctioned route (a bridge, drum throw or boat) is no Ring-out as it lands")
+	t.check(float(course._footing_s[2]) > 60.0 and not course._sanctioned.has(2),
+		"where it came down on the third Leg is its footing now (%.0f m along), and the sanction is used up" % float(course._footing_s[2]))
+	t.done()
+
+
+func test_a_recovery_heads_for_the_leg_it_left() -> void:
+	var course := Hazard.make(HOLE) as GolfFu
+	var spec := course.layout()
+	course.footing[2] = GolfFu.path_point(spec, 30.0, -3.0)
+	course._footing_s[2] = 30.0
+	var gap := Vector2(-1.0, -16.0)  # in the void, nearer the third Leg
+	t.check(course.rim_outward(gap, 0.0).y > 0.5, "the nearest Leg from there is the third")
+	t.check(course.recovery_heading(2, gap, 0.0).y > 0.9,
+		"a Recovery from there heads back to the first Leg, the one it left (%s)" % str(course.recovery_heading(2, gap, 0.0)))
+	t.check(Hazard.new().recovery_heading(2, Vector2(3, 4), 10.0).is_equal_approx(Vector2(-0.6, -0.8)),
+		"on a round arena it still heads for the middle")
+	# A real one: knocked toward the third Leg, it recovers back the way it came.
+	var seen: Array = []
+	var s := _bear_knock("tiger", 40.0, seen, 75, -1, 62)
+	var f: Fighter = s.fighters[2]
+	t.check(_count(seen, "golf_fu_skip") == 0 and f.recovery_time >= 0.0 and f.vel.z > 0.0,
+		"a tiger knocked across uses its Recovery and flies back toward the first Leg (vel z %.1f)" % f.vel.z)
+	t.done()

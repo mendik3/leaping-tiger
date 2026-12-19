@@ -119,6 +119,15 @@ const GOLF_FU_CATCHUP_LEAD := 15.0
 const GOLF_FU_CATCHUP_RELEASE := 10.0
 const GOLF_FU_CATCHUP_HOLD := 2.5
 const GOLF_FU_CATCHUP_WALK := 1.0
+## Landing on another Leg: a golfer that leaves the floor (a knock, glide,
+## dash or Recovery) and comes down more than GOLF_FU_SKIP_GUARD m of path
+## progress from where it left, forward or back, is rung out, and comes back
+## GOLF_FU_RESPAWN_TIME later where it left from. Sanctioned routes (bridges,
+## drum B's throw, boats: GolfFu.sanction_flight) are exempt. A Recovery
+## heads for the Leg it left from, its nearest centreline point within the
+## guard, sampled every GOLF_FU_RECOVERY_STEP m.
+const GOLF_FU_SKIP_GUARD := 20.0
+const GOLF_FU_RECOVERY_STEP := 0.5
 ## Tee line: neighbouring golfers start just out of each other's furthest
 ## strike (a full-charge spun Swing or a Combo hit, GolfFu.strike_reach) plus
 ## GOLF_FU_TEE_MARGIN, so hitting a neighbour off the tee takes a step on

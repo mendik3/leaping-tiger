@@ -571,6 +571,16 @@ func drain_balance(amount: float) -> void:
 
 
 ## Taken out of the round without falling (for example, the player disconnected).
+## Rung out without falling (Golf-Fu: it came down on another Leg, see
+## GolfFu._skipped): out of the Round at once, waiting to come back.
+func skip_out() -> void:
+	if is_in():
+		just_fell = true
+	vel = Vector3.ZERO
+	charge = 0.0
+	_enter(State.OUT)
+
+
 func eliminate() -> void:
 	if is_in():
 		just_fell = true
@@ -1316,11 +1326,12 @@ func is_recovering() -> bool:
 
 
 ## Recover back onto the floor (toward the arena centre, or on a winding
-## floor its nearest middle: Hazard.rim_outward), independent of movement input.
+## floor the Leg it left from: Hazard.recovery_heading), independent of
+## movement input.
 func _start_recovery(arena_radius: float, hz: Hazard) -> void:
 	var radial := Vector2(pos.x, pos.z)
-	var outward := hz.rim_outward(radial, arena_radius)
-	var dir := -outward if radial.length_squared() > 0.0001 else Vector2.ZERO
+	var dir := hz.recovery_heading(id, radial, arena_radius)
+	var outward := -dir
 	var speed := Rules.RECOVERY_SPEED * float(Rules.RECOVERY_ARCHETYPE_MULT.get(archetype, 1.0))
 	if not hz.under_floor(radial, arena_radius):
 		var outward_speed := maxf(0.0, Vector2(vel.x, vel.z).dot(outward))

@@ -166,6 +166,13 @@ func rim_outward(pos: Vector2, _arena_radius: float) -> Vector2:
 	return pos.normalized()
 
 
+## Which way (unit) a Recovery starting at this spot (x, z) flies back onto
+## the floor: back in from the rim (-rim_outward). A floor of several Legs
+## (Golf-Fu) sends fighter id back to the Leg it left from.
+func recovery_heading(_id: int, pos: Vector2, arena_radius: float) -> Vector2:
+	return -rim_outward(pos, arena_radius) if pos.length_squared() > 0.0001 else Vector2.ZERO
+
+
 ## Where a fighter catching the ledge near this spot hangs: `gap` m out past
 ## the rim, along rim_outward().
 func ledge_spot(pos: Vector2, arena_radius: float, gap: float) -> Vector2:
