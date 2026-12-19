@@ -757,7 +757,7 @@ func _define_cases2() -> void:
 	_cases["turning_courtyard"] = {
 		"title": "Turning courtyard", "end": 1.6, "loop": 4.0,
 		"peaks": [[0.3, "a door nears the gate"], [1.4, "gold door lined up"]],
-		"cam": [Vector3(0, 13.0, 13.0), Vector3(0, 0, 0)], "aim": Vector3.ZERO,
+		"cam": [Vector3(0, 13.0, 13.0), Vector3(0, 0, 0)], "aim": Vector3(0, 0.5, -6.0),
 		"build": func() -> void:
 			var ring_node := _pivot(_at)
 			for i in 20:
@@ -862,10 +862,9 @@ func _define_cases2() -> void:
 			var centres := PackedVector3Array()
 			var nodes: Array[Node3D] = []
 			for i in 5:
-				var c := _at + Vector3(-4.2 + i * 2.1, 0.2, 0)
+				var c := _at + Vector3(-4.2 + i * 2.1, 2.4, 0)
 				centres.append(c)
 				nodes.append(_part(ModelKit.box(Vector3(2.0, 0.4, 2.6)), Color("5d7568"), c - Vector3.UP * 0.2))
-			_part(ModelKit.box(Vector3(14, 0.1, 8)), Color("1a0d0e"), _at + Vector3(0, -1.9, 0))
 			var fx := CrumblingTilesFx.new()
 			_stage.add_child(fx)
 			fx.setup(centres, Vector3.RIGHT, Vector2(2.0, 2.6), nodes)
@@ -902,7 +901,7 @@ func _define_cases2() -> void:
 	}
 	_cases["wind_dragon"] = {
 		"title": "Wind dragon", "end": 2.4, "loop": 5.0,
-		"peaks": [[0.7, "inhale: leaves sucked in"], [1.4, "gust"]],
+		"peaks": [[0.95, "inhale: leaves sucked in"], [1.4, "gust"]],
 		"cam": [Vector3(5.0, 9.0, 11.0), Vector3(5.0, 0.5, 0)], "aim": Vector3(5.0, 0.5, 0),
 		"build": func() -> void:
 			_part(ModelKit.sphere(1.2), Color("bfe8d4"), _at + Vector3(-1.2, 2.0, 0))

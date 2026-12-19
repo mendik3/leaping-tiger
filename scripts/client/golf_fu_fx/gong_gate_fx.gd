@@ -115,9 +115,9 @@ func open(time_left: float, total := 4.0) -> void:
 	var now := maxf(time_left, 0.0)
 	if now < _left:
 		# A whole second passed: a ding.
-		for s: float in [3.0, 2.0, 1.0]:
-			if _left > s and now <= s:
-				_ding()
+		# A whole second (3, 2 or 1 left) passed: a ding.
+		if ceilf(now) < ceilf(_left) and ceilf(_left) <= 4.0 and now > 0.0:
+			_ding()
 		if now <= 0.0:
 			_slam()
 	_left = now

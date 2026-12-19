@@ -132,13 +132,14 @@ func setup(tile_centres: PackedVector3Array, bridge_dir: Vector3, tile_size := V
 
 
 ## Tile i is in `phase` (WHOLE, CRUMBLING, GONE, REGROWING), u of the way
-## through it (0..1). Changing phase fires that change's moment once.
+## through it (0..1). Crumbling to gone and regrowing to whole fire their
+## moment once; any other jump (a late join, a reset) just shows the state.
 func tile(i: int, phase: int, u := 0.0) -> void:
 	if i < 0 or i >= centres.size():
 		return
 	var was := _phase[i]
 	if phase != was:
-		if phase == GONE:
+		if phase == GONE and was == CRUMBLING:
 			_crumble(i)
 		elif phase == WHOLE and was == REGROWING:
 			_regrown(i)

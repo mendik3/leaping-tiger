@@ -17,6 +17,7 @@ extends GolfFuFx
 const FOAM := Color(0.95, 0.97, 0.95, 0.85)
 const FOAM_DIM := Color(0.8, 0.88, 0.88, 0.7)
 const DROP := Color("dff2f4")
+const DROPS: Array[Color] = [DROP]
 const LENGTH := 4.8  ## m, the deck
 const WIDTH := 1.6
 const BOATS := 2
@@ -65,11 +66,12 @@ func _reset() -> void:
 func _tick(delta: float) -> void:
 	if _boats.is_empty():
 		return
-	for id: int in _boats.keys():
+	var gone := -1
+	for id: int in _boats:
 		var b: Boat = _boats[id]
 		b.since += delta
 		if b.since > TIMEOUT:
-			_boats.erase(id)
+			gone = id
 			continue
 		var side := b.dir.cross(Vector3.UP)
 		var k := clampf(b.speed / 4.0, 0.0, 1.5)
@@ -96,6 +98,9 @@ func _tick(delta: float) -> void:
 		b.stroke += delta * 2.0
 		if b.stroke >= 1.0:
 			b.stroke -= 1.0
-			for s: float in [-1.0, 1.0]:
+			for j in 2:
+				var s := -1.0 if j == 0 else 1.0
 				var at := b.bow - b.dir * LENGTH * 0.5 + side * s * (WIDTH * 0.5 + 0.35)
-				spray("dot", 2, at + Vector3.UP * 0.1, Vector3.UP + side * s * 0.5, 0.6, 1.2, 2.2, 0.4, 0.12, [DROP], 9.0)
+				spray("dot", 2, at + Vector3.UP * 0.1, Vector3.UP + side * s * 0.5, 0.6, 1.2, 2.2, 0.4, 0.12, DROPS, 9.0)
+	if gone >= 0:
+		_boats.erase(gone)

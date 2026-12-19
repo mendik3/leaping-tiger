@@ -102,11 +102,12 @@ func _tick(delta: float) -> void:
 		_mat.set_shader_parameter("flash", _flash)
 	if _pulls.is_empty():
 		return
-	for id: int in _pulls.keys():
+	var gone := -1
+	for id: int in _pulls:
 		var p: Pull = _pulls[id]
 		p.since += delta
 		if p.since > TIMEOUT:
-			_pulls.erase(id)
+			gone = id
 			continue
 		var to := charm - p.at
 		var near := clampf(1.0 - Vector2(to.x, to.z).length() / radius, 0.0, 1.0)
@@ -116,3 +117,5 @@ func _tick(delta: float) -> void:
 			var from := p.at + _cone(Vector3.ZERO, PI) * 0.45
 			bit("dot", from, (charm - from).normalized() * _rng.randf_range(1.5, 3.0), 0.5, 0.12,
 				JADE if _rng.randf() < 0.6 else JADE_PALE, 0.0, 1.0, 0.12)
+	if gone >= 0:
+		_pulls.erase(gone)

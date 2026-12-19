@@ -67,6 +67,7 @@ func _hide_lantern() -> void:
 
 
 func _on(at: Vector3) -> void:
+	place(at, 8.0)
 	ring(at, Color(GOLD, 0.95), 0.2, 1.6, 0.35, 0.3, facing(Vector3.BACK))
 	glow(at, Color(CREAM, 0.9), 0.6, 2.4, 0.2)
 	spray("chip", 8, at, Vector3.UP, 1.3, 2.0, 4.0, 0.9, 0.16, PAPER, 5.0, 2.5)

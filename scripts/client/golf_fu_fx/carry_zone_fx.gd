@@ -97,12 +97,13 @@ func _reset() -> void:
 func _tick(delta: float) -> void:
 	if _carries.is_empty():
 		return
-	for id: int in _carries.keys():
+	var gone := -1
+	for id: int in _carries:
 		var c: Carry = _carries[id]
 		c.since += delta
 		if c.since > TIMEOUT:
 			c.glow.queue_free()
-			_carries.erase(id)
+			gone = id
 			continue
 		var pulse := 0.4 + 0.12 * sin(_clock * 5.0)
 		c.glow.set_instance_shader_parameter("tint", Color(GOLD, pulse))
@@ -111,3 +112,5 @@ func _tick(delta: float) -> void:
 			c.owed -= 1.0
 			bit("dot", c.glow.position + _cone(Vector3.ZERO, PI) * 0.5, Vector3.UP * _rng.randf_range(0.6, 1.2), 0.6,
 				0.12, GOLD, -0.5, 1.0)
+	if gone >= 0:
+		_carries.erase(gone)
