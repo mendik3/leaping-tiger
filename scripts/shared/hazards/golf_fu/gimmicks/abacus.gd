@@ -319,16 +319,44 @@ func _plan(spec: Dictionary, i: int, x: float) -> Array:
 
 ## A shot into a shut rod waits (the bot goes to open it: bot_goal and
 ## bot_swing).
-func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	var spec := course.layout()
 	if rods(spec).is_empty() or not animals.has(id):
 		return {}
 	var room := maxf(Rules.GONG_BALL_RADIUS, GolfFuStrike.stat(animals[id], "radius")) + 0.15
 	var crossing := blocked_crossing(spec, ball, aim, room, 14.0)
 	if crossing.is_empty() or course.progress_at(ball) > float((rods(spec)[int(crossing[0])] as Dictionary)["s"]) - 0.2:
-		return {}
+		return _short_of_rod(course, id, ball, aim, room, charge)
 	# Only while there is something to do about it (_bot_plan), else it plays.
 	return {"wait": true} if not _bot_plan(course, id).is_empty() else {}
+
+
+## A shut rod further along the shot (within GOLF_FU_BEAD_BOT_LOOK m): a putt
+## that would reach it is played softer, to stop GOLF_FU_BEAD_BOT_SHORT m
+## short (a ball into the beads bounces back, far on lacquer); the bot then
+## opens the rod from there.
+func _short_of_rod(course: GolfFu, id: int, ball: Vector2, aim: Vector2, room: float, charge: float) -> Dictionary:
+	var spec := course.layout()
+	var far := blocked_crossing(spec, ball, aim, room, Rules.GOLF_FU_BEAD_BOT_LOOK)
+	if far.is_empty():
+		return {}
+	var rod: Dictionary = rods(spec)[int(far[0])]
+	if course.progress_at(ball) > float(rod["s"]) - 0.2:
+		return {}
+	var into := aim.dot(rod["head"])
+	if into <= 0.1:
+		return {}
+	var u := ((rod["centre"] as Vector2) - ball).dot(rod["head"]) / into
+	var stop := u - float(rod["r"]) - Rules.GOLF_FU_BEAD_BOT_SHORT
+	if stop < 1.0:
+		return {}
+	var mid := ball + aim * stop * 0.5
+	var decel := Rules.GONG_BALL_FRICTION * course.ball_drag_mult(mid) + course.ball_drag(mid)
+	var speed := sqrt(2.0 * maxf(decel, 0.1) * stop)
+	var animal := String(animals[id])
+	if GolfFuStrike.shot_speed(animal, charge) <= speed:
+		return {}
+	return {"charge": GolfFuStrike.shot_charge(animal, speed)}
 
 
 ## What bot `id` does about the rod in front of its ball at rest: [] none;

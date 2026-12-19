@@ -12,8 +12,9 @@ const Gate := preload("res://tests/hazards/golf_fu/hole_gate.gd")
 func test_jade_pavilion_has_the_sketch_shape() -> void:
 	Gate.shape(t, HOLE, 161.12, 4.0, 153.0)
 	var spec := GolfFu.course(HOLE)
-	t.check(is_equal_approx(GolfFu.path_height(spec, 10.0).x, 0.0) and is_equal_approx(GolfFu.path_height(spec, 150.0).x, 0.6),
-		"the halls climb a 0.6 m terrace to the green")
+	t.check(is_equal_approx(GolfFu.path_height(spec, 10.0).x, 0.0) and is_equal_approx(GolfFu.path_height(spec, 75.0).x, 0.6)
+		and is_equal_approx(GolfFu.path_height(spec, 150.0).x, 0.6),
+		"the tee court climbs 0.6 m to the level lacquered halls")
 	t.check(GolfFuWalls.hedges_needed(spec).is_empty(), "no Hedge is needed")
 	t.done()
 

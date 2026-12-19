@@ -546,6 +546,10 @@ const GOLF_FU_BEAD_FRICTION := 3.0
 const GOLF_FU_BEAD_KNOCK_MIN := 2.0
 const GOLF_FU_BEAD_TOP := 1.5
 const GOLF_FU_BEAD_CLACK := 0.3
+## Bots: a putt that would reach a shut rod within GOLF_FU_BEAD_BOT_LOOK m is
+## played to stop GOLF_FU_BEAD_BOT_SHORT m short of its beads (GolfFuAbacus).
+const GOLF_FU_BEAD_BOT_LOOK := 60.0
+const GOLF_FU_BEAD_BOT_SHORT := 3.0
 # (taiko drums)
 ## A thrown fighter whose flat speed differs from the throw's by more than this (m/s) was struck: on its own.
 const GOLF_FU_DRUM_STRUCK := 0.5
@@ -716,14 +720,18 @@ const GOLF_FU_COURSES := {
 			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(17, -2.5, 1.0), Vector3(22, -2.5, 1.0), Vector3(131, 2.2, 1.1)],
 			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)]},
 		"lacquer": [[78.0, 101.5, -2.9, 2.9]],
-		"kickers": [[87.5, -1.6, 1.0, 20.0, 10.9]]},
+		"kickers": [[87.5, -1.6, 1.0, 20.0, 10.9]],
+		# Dummy A off centre mid-fairway, the gauntlet (group 0, neighbours
+		# turning opposite ways) and dummy B sweeping over the cup.
+		"mook_jongs": [[60.0, 1.0, 2.3, 1], [91.0, 0.0, 2.3, 1, 0], [95.0, 0.0, 2.3, -1, 0], [99.0, 0.0, 2.3, 1, 0],
+			[146.0, -1.8, 2.3, -1]]},
 	"lantern_banks": {"title": "Lantern Banks", "tee": Vector2(-30, -1.3), "cup": Vector2(30.5, 4.3),
 		"bumpers": [Vector3(-14, 1.4, 2.8), Vector3(-6, -1.2, 2.0), Vector3(6, -0.5, 2.4), Vector3(18, -2.5, 2.4)],
 		"risers": [Vector4(-21, -4.5, 1.0, 0.0), Vector4(-9, 4.2, 1.0, 2.5), Vector4(12, -5.2, 1.0, 1.2), Vector4(27.5, -2.0, 1.0, 3.6)],
 		"sliders": [[Vector2(0, 5.5), Vector2(0, -5.5), 0.9, 4.6, 0.0], [Vector2(24, -5.5), Vector2(24, 5.5), 0.9, 5.4, 2.0]],
 		"sand": [Rect2(-22, 3.3, 9.5, 3.8), Rect2(-7, -6.9, 8, 3.0), Rect2(18, 1, 6, 3.0)],
 		"route": [Vector2(-11, -5.4), Vector2(1.7, -5.5), Vector2(11.5, 3.0)]},
-	# 3. Jade Pavilion: a U of lacquered halls climbing a 0.6 m terrace. A 13 m
+	# 3. Jade Pavilion: a U of lacquered halls on a 0.6 m terrace. A 13 m
 	# tee court with sticky rice spilled on it, the halls (lacquer from s 62
 	# over the green), the giant abacus across the hall, the magnet jade 2.8 m
 	# right of the cup and a rice catch line behind it.
@@ -732,11 +740,14 @@ const GOLF_FU_COURSES := {
 			Vector2(58, -24), Vector2(58, 8)],
 		"width": 6.5, "bend": 10.0,
 		"stations": [Vector2(0, 6.5), Vector2(16, 6.5), Vector2(34, 4.5), Vector2(140, 4.5), Vector2(152, 5.5)],
-		"heights": [0.0, 0.0, 0.0, 0.0, 0.6, 0.6, 0.6],
+		# The 0.6 m terrace climbs on the felt (s 30-70), not in the halls as
+		# the sketch had it: on lacquer that slope rolled resting balls back.
+		"heights": [0.0, 0.0, 0.0, 0.6, 0.6, 0.6, 0.6],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(153, 0), "bumpers": [Vector3(36, -0.5, 1.0)]},
 		"rice": [[24.0, 30.0, 1.0, 4.4], [42.0, 48.0, -4.4, -1.4], [144.0, 147.0, -4.7, -3.0], [156.0, 158.5, -5.4, 5.4]],
 		"lacquer": [[62.0, 158.0, -4.4, 4.4]],
-		"magnets": [Vector3(153.0, 2.8, 4.5)]},
+		"magnets": [Vector3(153.0, 2.8, 4.5)],
+		"abacus": [[111.0, [-2.7, 0.0, 2.8], 1.0], [116.0, [-2.9, -0.1, 2.7], 1.0], [121.0, [-2.7, 0.1, 2.7], 1.0]]},
 	# 4. Thunder Drums: a tight Z of three terraces (0, 1.2, 2.4 m) joined by
 	# two gong-wall hairpins, up a 0.5 m tier step to the drum dais. Drum A
 	# by the scrum throws balls onto the middle terrace; beat drum B throws
@@ -754,7 +765,10 @@ const GOLF_FU_COURSES := {
 			"bumpers": [Vector3(34, 1.5, 1.0), Vector3(74, 0, 1.1)],
 			"sliders": [[Vector2(130.5, -1.6), Vector2(130.5, 1.6), 0.9, 4.0, 0.0]]},
 		"gong_walls": [[39.0, 66.0], [96.0, 119.0]],
-		"kickers": [[126.0, 0.0, 1.8, 14.0, 9.5]]},
+		"kickers": [[126.0, 0.0, 1.8, 14.0, 9.5]],
+		# Drum A (balls only) onto the middle terrace; beat drum B (balls and
+		# fighters on its BOOM) onto the top terrace, clear of the Hedges.
+		"taiko_drums": [[13.0, -4.2, 1.2, 92.0, 0.0, false], [95.0, 2.6, 1.2, 119.5, 0.0, true]]},
 	"ember_links": {"title": "Ember Links", "tee": Vector2(-30, 1.3), "cup": Vector2(31, -3.9),
 		"bumpers": [Vector3(-16, 2.2, 2.7), Vector3(-6, 0.2, 2.2), Vector3(6, -2.5, 2.0), Vector3(16, 0.3, 2.8), Vector3(25, 2.2, 2.4)],
 		"risers": [Vector4(-22, 5.0, 1.0, 0.0), Vector4(0.5, -4.6, 1.1, 1.7), Vector4(8.5, -6.3, 1.0, 3.3), Vector4(28, 6.0, 1.0, 0.8)],
