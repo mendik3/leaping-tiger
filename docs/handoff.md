@@ -15,7 +15,9 @@ The Firecracker String (a little Nian, two runs) joined the Twists, and the Eart
 ### Marionette Nian (in main, 2026-12-19)
 In `main` and on the Boss Rush ladder (`BOSS_ORDER` is `["boar","octopus","dragon","nian","ai"]`). Spec: `docs/boss-nian.md`; Fable review and its fixes: `.claude/worktrees/nian/build/review/NOTES.md`. test_rules and smoke.sh passed; four bots win 10/16. Merged at the user's request before they had played the final version.
 Open follow-ups:
-- The user plays it and we tune from that (difficulty, the curtains' timing, how readable the shadow, routine signs and lie glitch are).
+- 2026-12-19 harder pass (user found it too easy): rest 1.15 s, more and longer Puppet routines, and the new String jerk (a struck string's limb twitches 0.5-0.75 s, then strikes its marked ring; Dodge avoids, Parry turns it back for 20). Fable-reviewed and fixed; tests and smoke.sh pass. Bench, wins of 64: four bots 40 -> 21, two 20 -> 12, one 6 -> 1.
+- The user plays the harder version and we tune from that. Open small calls: should a shot from afar start a twitch, may rings from two limbs stack, is the jerk's knock (10) too strong near the rim.
+- The user found the stage "slightly empty" (fine for now): more life on or around it later.
 - Bots dodge a lit firecracker bundle, not its landing spot (teaching them the landing spot made a lone bot outlast the Nian).
 - A curtain's shove is weak or none near the rim (the price of never ringing anyone out).
 - Each player's screen picks its own LAO-9000 line, so two players can see different lines.
