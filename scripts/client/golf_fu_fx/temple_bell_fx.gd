@@ -38,7 +38,7 @@ func attach(bell_root: Node3D, boom_radius := GolfFuProps.BELL_RADIUS) -> void:
 	var me := global_transform.affine_inverse() if is_inside_tree() else Transform3D()
 	_floor = me * root.global_position
 	_bell = _floor + Vector3.UP * 1.2
-	_bell_mat = root.get_meta("bell_mat", null) as StandardMaterial3D
+	_bell_mat = meta_mat(root, "bell_mat")
 	_bell_rest = _bell_mat.emission_energy_multiplier if _bell_mat != null else 0.0
 	place(_floor, radius + 4.0)
 

@@ -16,8 +16,8 @@ extends GolfFuFx
 ##
 ## The cracks and lava are this effect's (one MultiMesh, 2 instances a tile,
 ## zero-sized while not shown); it also owns each tile node's position and its
-## "slab"'s visibility (and the prop's "cracks"/"lava"/"crack_mat", if any):
-## the view must not set them. Crumbling to gone
+## "slab"'s visibility: the view must not set them. It needs nothing else
+## from the prop (its cracks and lava are drawn here, in its own material). Crumbling to gone
 ## and regrowing to whole fire their moment once; any other jump (a late
 ## join, a reset) just shows the state. An unchanged tile costs nothing.
 ## Budget: crumbling 6 grit a second per tile; a tile going 18 bits, 1 ring;
@@ -82,7 +82,6 @@ void fragment() {
 }
 """
 
-const CRACK_GLOW := Vector2(1.5, 7.0)  ## the crack material's energy from crumbling's start to its end
 
 var width := 3.0
 var length := 2.0
@@ -175,23 +174,8 @@ func _show(i: int) -> void:
 	var phase := _phase[i]
 	var u := _u[i]
 	var slab := t.get_node_or_null("slab") as Node3D
-	var cracks := t.get_node_or_null("cracks") as Node3D
-	var lava := t.get_node_or_null("lava") as Node3D
-	var crack_mat := t.get_meta("crack_mat", null) as StandardMaterial3D
 	if slab != null:
 		slab.visible = phase != GONE
-	if cracks != null:
-		cracks.visible = phase == CRUMBLING or phase == REGROWING
-	if lava != null:
-		lava.visible = phase == GONE or (phase == REGROWING and u < 0.8)
-	if crack_mat != null:
-		match phase:
-			CRUMBLING:
-				crack_mat.emission_energy_multiplier = lerpf(CRACK_GLOW.x, CRACK_GLOW.y, u)
-			REGROWING:
-				crack_mat.emission_energy_multiplier = lerpf(CRACK_GLOW.y, CRACK_GLOW.x, u)
-			_:
-				crack_mat.emission_energy_multiplier = CRACK_GLOW.x
 	var offset := Vector3.ZERO
 	if phase == CRUMBLING:
 		var amp := SHAKE * u

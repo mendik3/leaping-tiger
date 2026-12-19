@@ -73,7 +73,7 @@ func attach(magnet: Node3D, pull_radius := 4.5) -> void:
 	var me := global_transform.affine_inverse() if is_inside_tree() else Transform3D()
 	var t := me * magnet.global_transform
 	setup(t * Vector3(0, 0.9, 0), t.origin.y, pull_radius)
-	_pearl_mat = magnet.get_meta("pearl_mat", null) as StandardMaterial3D
+	_pearl_mat = meta_mat(magnet, "pearl_mat")
 	_pearl_rest = _pearl_mat.emission_energy_multiplier if _pearl_mat != null else 0.0
 	place(charm, radius + 4.0)
 

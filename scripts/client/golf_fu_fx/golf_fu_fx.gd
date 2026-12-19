@@ -711,6 +711,12 @@ static func _soft(parent: Node3D, billboard: bool, color: Color) -> MeshInstance
 	return node
 
 
+## node's material meta `key`, or null when the prop has none (get_meta with
+## a null default still logs an error).
+static func meta_mat(node: Node, key: String) -> StandardMaterial3D:
+	return node.get_meta(key) as StandardMaterial3D if node != null and node.has_meta(key) else null
+
+
 ## A basis whose Y is n (for rings standing up across a direction).
 static func facing(n: Vector3) -> Basis:
 	var y := n.normalized()
