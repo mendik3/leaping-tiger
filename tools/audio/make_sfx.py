@@ -5959,8 +5959,13 @@ TAIKO_TAKES = (("D2", "D4", "A5"), ("C2", "C4", "G5"), ("F2", "F4", "C6"))  # (d
 JONG_CLACK_HZ = (1050.0, 1250.0, 1450.0)   # the arm's tok, one per take
 JONG_REVERSAL_NOTES = ("A4", "D5")        # the arm's spring twanging as it reverses
 PLANK_CREAK_TAKES = ((22.0, 48.0, 0.42), (40.0, 18.0, 0.5), (30.0, 60.0, 0.36))  # (jerks/s from, to, seconds)
-JONG_WHIRR_SECONDS = 1.0     # loop length; whole cycles of everything in it
-JONG_WHIRR_PASSES = 6        # arm passes in one loop (a fast spin)
+JONG_WHIRR_SECONDS = 4.0     # loop length: one turn of GOLF_FU_JONG_TURN (4 s); whole cycles of everything in it
+JONG_WHIRR_PASSES = 3        # arm passes in one loop (three arms, one turn)
+JONG_CADENCE_GAP = 1.0 / 3.0 # s between count-in clacks: a quarter of the 1.33 s between arm passes
+JONG_CADENCE_NOTES = ("A5", "A5", "D6")  # clack, clack, CLACK
+WIND_LOOP_SECONDS = 4.0      # golf_fu_wind_loop's length
+KICKER_MODES = [(210.0, 0.05), (470.0, 0.035), (980.0, 0.02), (1900.0, 0.01)]  # a hollow bamboo ramp
+BOOST_POPS = 14              # cracker pops in one firecracker strip burst
 WHEEL_TURN_SECONDS = 2.8     # two paddle beats of GOLF_FU_WHEEL_BEAT (1.4 s)
 STREAM_SECONDS = 4.0         # long enough not to be heard repeating
 STREAM_BURBLES = 70          # bubbles in one stream loop
@@ -5978,6 +5983,10 @@ GOLF_FU_LEVEL_DB = {         # dB off the boss loudness target
     "golf_fu_mouth_spit": -1.0,
     "golf_fu_plank_creak_1": -6.0, "golf_fu_plank_creak_2": -6.0, "golf_fu_plank_creak_3": -6.0,
     "golf_fu_plank_roll": -8.0,
+    "golf_fu_jong_cadence": -1.0,
+    "golf_fu_wind_inhale": -4.0, "golf_fu_wind_gust": -2.0, "golf_fu_wind_loop": -14.0,
+    "golf_fu_kicker_roll": -4.0, "golf_fu_kicker_launch": 0.0, "golf_fu_kicker_rollback": -4.0,
+    "golf_fu_firecracker_strip": 0.0,
 }
 
 
@@ -6158,21 +6167,22 @@ def golf_fu_jong_strike(rng: np.random.Generator) -> np.ndarray:
 
 
 def golf_fu_jong_whirr(rng: np.random.Generator) -> np.ndarray:
-    """A Mook jong spinning fast (spun up by a reversal), a seamless 1 s loop:
-    six arm passes whooshing by, a light wooden tick on each, and the axle's
-    creak under them. Every rate is a whole number of cycles a loop and the
-    filters are circular."""
+    """A wooden dummy turning at its designed pace, a seamless 4 s loop (one
+    turn of GOLF_FU_JONG_TURN): three arms sweeping by, each a broad, low
+    whoosh with a wooden clack as it passes, over a slow axle creak. Every
+    rate is a whole number of cycles a loop and the filters are circular,
+    so it is not rotated: the clacks land at 0.67, 2.0 and 3.33 s."""
     n = int(round(JONG_WHIRR_SECONDS * SR))
-    whoosh = fft_band(noise(rng, n), 500.0, 3200.0)
-    passes = _loop_pulses(n, JONG_WHIRR_PASSES, 0.22)
-    body = fft_band(noise(rng, n), 120.0, 600.0) * (0.6 + 0.4 * passes)
-    out = _norm(whoosh * passes) + 0.35 * _norm(body)
+    whoosh = fft_band(noise(rng, n), 350.0, 2200.0)
+    passes = _loop_pulses(n, JONG_WHIRR_PASSES, 0.16, offset=0.5)
+    body = fft_band(noise(rng, n), 100.0, 450.0) * (0.5 + 0.5 * passes)
+    out = _norm(whoosh * passes ** 1.5) + 0.3 * _norm(body)
     for i in range(JONG_WHIRR_PASSES):
-        tick = _clack(rng, rng.uniform(1300, 1700), 0.006)
-        _place_wrapped(out, tick, (i + 0.5) / JONG_WHIRR_PASSES * JONG_WHIRR_SECONDS, 0.25)
-    rate = 45.0 + 15.0 * _loop_tone(2.0 / JONG_WHIRR_SECONDS, n)
-    out += 0.3 * _loop_creak(rng, n, rate, JONG_MODES, 0.7 + 0.3 * _loop_pulses(n, 2, 0.3))
-    return _loop_start(out)
+        tick = _clack(rng, rng.uniform(1250, 1450), 0.008)
+        _place_wrapped(out, tick, (i + 0.5) / JONG_WHIRR_PASSES * JONG_WHIRR_SECONDS, 0.5)
+    rate = 20.0 + 8.0 * _loop_tone(JONG_WHIRR_PASSES / JONG_WHIRR_SECONDS, n)
+    out += 0.3 * _loop_creak(rng, n, rate, JONG_MODES, 0.6 + 0.4 * passes)
+    return out
 
 
 def golf_fu_jong_reversal(rng: np.random.Generator) -> np.ndarray:
@@ -6306,20 +6316,149 @@ def golf_fu_mouth_swallow(rng: np.random.Generator) -> np.ndarray:
 
 
 def golf_fu_mouth_spit(rng: np.random.Generator) -> np.ndarray:
-    """The dragon's tail spitting the ball out: a smoky hiss swelling from its
-    vent (the 0.5 s Telegraph), then at 0.5 s a 'ptoo' pop and the ball
-    whooshing away in a puff of smoke."""
-    out = silence(1.1)
-    t = times(0.5)
-    hiss = fft_band(noise(rng, len(t)), 800.0, 5000.0) * swell(t, 0.48, 2.0, 0.05)
-    place(out, _end_fade(_norm(hiss), 0.02), 0.0, 0.35)
-    pop = 0.5
+    """The dragon's tail spitting the ball out: a short smoky hiss from its
+    vent, then at 0.06 s a 'ptoo' pop and the ball whooshing away in a puff
+    of smoke. Played as the ball comes out."""
+    out = silence(0.65)
+    t = times(0.07)
+    hiss = fft_band(noise(rng, len(t)), 800.0, 5000.0) * swell(t, 0.06, 2.0, 0.01)
+    place(out, _end_fade(_norm(hiss), 0.01), 0.0, 0.4)
+    pop = 0.06
     place(out, _norm(body_thump(260.0, 90.0, 0.2, 0.03)), pop, 1.0)
     place(out, _norm(click(rng, 0.005, 1200.0, 6000.0)), pop, 0.6)
     place(out, _norm(_resonate(_norm(click(rng, 0.004, 300.0, 3000.0)), STONE_MODES, 0.2)), pop, 0.35)
     place(out, _recede(rng, 0.45, 3500.0, 600.0, q=1.6, attack=0.008, tc=0.12), pop + 0.01, 0.7)
     place(out, _puff(rng, 0.45, 1500.0, 0.03), pop + 0.02, 0.6)
     return reverb(out, rng, length=0.6, time_constant=0.12, wet=0.15, brightness=4500.0)
+
+
+def golf_fu_jong_cadence(rng: np.random.Generator) -> np.ndarray:
+    """The dummy gauntlet's count-in, marking the lane about to open: a dry
+    wooden 'clack, clack, CLACK' on A5, A5, D6, a third of a second apart (a
+    quarter of the gap between arm passes), the last louder with a knock
+    under it. The lane opens on the third clack, at 0.67 s."""
+    out = silence(1.0)
+    for i, note in enumerate(JONG_CADENCE_NOTES):
+        last = i == len(JONG_CADENCE_NOTES) - 1
+        clack = _clack(rng, pitch(note), 0.02 if last else 0.012)
+        exc = silence(0.25)
+        place(exc, _norm(click(rng, 0.004, 400.0, 5000.0)), 0.0, 1.0)
+        place(clack, _norm(_resonate(exc, JONG_MODES, 0.25))[: len(clack)], 0.0, 0.4)
+        at = i * JONG_CADENCE_GAP
+        place(out, _norm(clack), at, 1.0 if last else 0.6)
+        if last:
+            place(out, _norm(body_thump(300.0, 150.0, 0.12, 0.025)), at, 0.4)
+    return reverb(out, rng, length=0.5, time_constant=0.1, wet=0.15, brightness=5000.0)
+
+
+def golf_fu_wind_inhale(rng: np.random.Generator) -> np.ndarray:
+    """The jade wind dragon drawing breath (its Telegraph): a rising suck of
+    air through a stone throat, the band climbing 300 Hz -> 2.4 kHz and
+    swelling for 0.95 s, a hollow jade resonance under it, then a held catch."""
+    out = silence(1.1)
+    t = times(1.0)
+    n = len(t)
+    centre = sweep(300.0, 2400.0, n)
+    air = svf_bandpass(noise(rng, n), centre, 2.2) * _rough(rng, n, 30.0)
+    throat = _resonate(fft_band(noise(rng, n), 150.0, 1200.0), STONE_MODES[1:4], 0.3)
+    body = (_norm(air) + 0.35 * _norm(throat)) * swell(t, 0.92, 1.6, 0.03)
+    place(out, _end_fade(_norm(body), 0.03), 0.0, 1.0)
+    return reverb(out, rng, length=0.6, time_constant=0.15, wet=0.2, brightness=4000.0)
+
+
+def golf_fu_wind_gust(rng: np.random.Generator) -> np.ndarray:
+    """The wind dragon's exhale, a gust cone across the fairway: a fast
+    'FWOOOSH' of breath (band falling 2.6 kHz -> 450 Hz), fluttering as it
+    spreads, with a low push under it, fading away over 1.6 s."""
+    out = silence(1.7)
+    t = times(1.6)
+    n = len(t)
+    centre = 450.0 + 2150.0 * np.exp(-t / 0.35)
+    flutter = 0.75 + 0.25 * np.sin(2 * np.pi * (9.0 * t - 2.0 * t * t))
+    air = svf_bandpass(noise(rng, n), centre, 1.3) * flutter
+    push = fft_band(noise(rng, n), 60.0, 300.0)
+    body = (_norm(air) + 0.4 * _norm(push)) * attack_decay(t, 0.06, 0.45)
+    place(out, _end_fade(_norm(body), 0.15), 0.0, 1.0)
+    return reverb(out, rng, length=0.8, time_constant=0.2, wet=0.2, brightness=4000.0)
+
+
+def golf_fu_wind_loop(rng: np.random.Generator) -> np.ndarray:
+    """Soft ambient wind round the jade dragon, a seamless 4 s loop: a breathy
+    low band swelling twice, a faint airy whistle on A5 drifting in and out.
+    Whole cycles a loop, circular filters."""
+    n = int(round(WIND_LOOP_SECONDS * SR))
+    move = 0.65 + 0.25 * _loop_tone(0.5, n) + 0.1 * _loop_tone(1.25, n)
+    low = fft_band(noise(rng, n), 120.0, 900.0) * move
+    high = fft_band(noise(rng, n), 1200.0, 3500.0) * (0.6 + 0.4 * _loop_tone(0.75, n)) * move
+    whistle = fft_band(noise(rng, n), pitch("A5") * 0.97, pitch("A5") * 1.03, slope=3.0)
+    whistle *= 0.5 + 0.5 * _loop_tone(0.25, n)
+    out = _norm(low) + 0.35 * _norm(high) + 0.12 * _norm(whistle)
+    return _loop_start(out)
+
+
+def golf_fu_kicker_roll(rng: np.random.Generator) -> np.ndarray:
+    """A fast ball hitting a kicker ramp and rolling up it: a hollow knock on
+    the ramp's foot, then a hollow bamboo rumble rising in pitch and fading
+    as the ball climbs and slows (0.5 s)."""
+    out = silence(0.6)
+    place(out, _norm(_hollow_knock(rng, KICKER_MODES, 0.3, 0.25)), 0.0, 0.7)
+    t = times(0.5)
+    n = len(t)
+    grain = fft_band(noise(rng, n), 80.0, 2500.0) * _rough(rng, n, 140.0)
+    hollow = _resonate(grain, KICKER_MODES, 0.3)
+    rumble = _bend(_norm(hollow), np.linspace(0.85, 1.2, n))
+    place(out, _end_fade(_norm(rumble * attack_decay(t, 0.02, 0.3)), 0.05), 0.01, 0.8)
+    return _end_fade(out, 0.03)
+
+
+def golf_fu_kicker_launch(rng: np.random.Generator) -> np.ndarray:
+    """The ball leaving a kicker ramp's lip: a bright hollow 'thwock' (a bamboo
+    tube on D5 through the ramp's modes, a thump) and the ball whooshing
+    up and away."""
+    out = silence(0.55)
+    place(out, _norm(_resonate(_norm(wood_tok(pitch("D5"), 0.15, 0.016)), KICKER_MODES, 0.2)), 0.0, 1.0)
+    place(out, _norm(click(rng, 0.004, 1200.0, 6000.0)), 0.0, 0.6)
+    place(out, _norm(body_thump(240.0, 110.0, 0.15, 0.025)), 0.0, 0.6)
+    place(out, _swish(rng, 0.35, 800.0, 3200.0, q=1.8, peak_at=0.3), 0.02, 0.45)
+    return reverb(out, rng, length=0.5, time_constant=0.1, wet=0.15, brightness=5000.0)
+
+
+def golf_fu_kicker_rollback(rng: np.random.Generator) -> np.ndarray:
+    """A ball too slow for a kicker ramp: its rumble dying as it stalls near
+    the top, a hush, then rolling back down faster (pitch falling) into a
+    hollow clunk at the ramp's foot at 0.8 s."""
+    out = silence(1.1)
+    t = times(0.35)
+    n = len(t)
+    up = _resonate(fft_band(noise(rng, n), 80.0, 2200.0) * _rough(rng, n, 120.0), KICKER_MODES, 0.25)
+    up = _bend(_norm(up), np.linspace(1.1, 1.3, n)) * decay(t, 0.12)
+    place(out, _end_fade(_norm(up), 0.05), 0.0, 0.6)
+    t = times(0.4)
+    n = len(t)
+    down = _resonate(fft_band(noise(rng, n), 80.0, 2200.0) * _rough(rng, n, 140.0), KICKER_MODES, 0.25)
+    down = _bend(_norm(down), np.linspace(1.3, 0.9, n)) * np.clip(t / 0.4, 0, 1) ** 1.5
+    place(out, _end_fade(_norm(down), 0.01), 0.4, 0.7)
+    place(out, _norm(_hollow_knock(rng, KICKER_MODES, 0.7, 0.3)), 0.8, 1.0)
+    return _end_fade(out, 0.03)
+
+
+def golf_fu_firecracker_strip(rng: np.random.Generator) -> np.ndarray:
+    """A ball crossing a firecracker strip: a crackling burst, a quick ragged
+    run of 14 small cracker pops in 0.35 s over a 'fwoomp' of push, then a
+    sprinkle of paper. Short, so a re-armed strip can go off again."""
+    out = silence(0.7)
+    place(out, _cracker_pop(rng, 0.8), 0.0, 1.0)
+    place(out, _norm(body_thump(180.0, 70.0, 0.2, 0.04)), 0.0, 0.5)
+    at = 0.03
+    for i in range(BOOST_POPS - 1):
+        place(out, _cracker_pop(rng, rng.uniform(0.1, 0.5)), at, rng.uniform(0.45, 0.9) * (1 - 0.4 * i / BOOST_POPS))
+        at += rng.uniform(0.015, 0.035)
+    out = saturate(out, CRACKER_DRIVE)
+    out = reverb(out, rng, length=0.5, time_constant=0.08, wet=0.2, brightness=6000.0)
+    _sprinkle(rng, out, 0.2, 0.6, 12,
+              lambda: _end_fade(fft_band(noise(rng, 900), 2500.0, 9000.0) * decay(times(900 / SR), 0.004)),
+              0.06, 0.3)
+    return out
 
 
 def _golf_fu_plank_creak(rng: np.random.Generator, take: int) -> np.ndarray:
@@ -6386,8 +6525,17 @@ GOLF_FU_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], fl
     "golf_fu_plank_creak_2": (golf_fu_plank_creak_2, 0.05),
     "golf_fu_plank_creak_3": (golf_fu_plank_creak_3, 0.05),
     "golf_fu_plank_roll": (golf_fu_plank_roll, 0.0),  # loop
+    "golf_fu_jong_cadence": (golf_fu_jong_cadence, 0.1),
+    "golf_fu_wind_inhale": (golf_fu_wind_inhale, 0.05),
+    "golf_fu_wind_gust": (golf_fu_wind_gust, 0.2),
+    "golf_fu_wind_loop": (golf_fu_wind_loop, 0.0),  # loop
+    "golf_fu_kicker_roll": (golf_fu_kicker_roll, 0.05),
+    "golf_fu_kicker_launch": (golf_fu_kicker_launch, 0.1),
+    "golf_fu_kicker_rollback": (golf_fu_kicker_rollback, 0.08),
+    "golf_fu_firecracker_strip": (golf_fu_firecracker_strip, 0.1),
 }
-GOLF_FU_LOOPS = {"golf_fu_jong_whirr", "golf_fu_wheel_turn", "golf_fu_stream", "golf_fu_plank_roll"}
+GOLF_FU_LOOPS = {"golf_fu_jong_whirr", "golf_fu_wheel_turn", "golf_fu_stream", "golf_fu_plank_roll",
+                 "golf_fu_wind_loop"}
 
 
 EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
