@@ -224,7 +224,8 @@ func bot_goal(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
 ## (hold it for now: a door not lined up, a gate shut, a ball to carry),
 ## "aim": Vector2 (play it this way instead), "charge": float (this hard
 ## instead: a lacquer putt, a kicker's pace). A wait from any family holds;
-## else the first family's aim and charge are taken.
+## else the first family's aim and charge are taken. With "still": true too,
+## the waiting bot stands still by its ball rather than shuffling.
 func bot_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2, _charge: float) -> Dictionary:
 	return {}
 

@@ -387,7 +387,9 @@ static func _may_wait(id: int, now: float) -> bool:
 	var w: Array = _waits.get(id, [])
 	if not w.is_empty() and now >= float(w[1]) and now < float(w[2]):
 		return false  # going on, after the longest wait
-	if w.is_empty() or now < float(w[1]) or now - float(w[1]) > 0.3:
+	# (a break shorter than GOLF_FU_BOT_STRIKER_GO, stepping out of an arm's
+	# way or lining up again, is the same wait)
+	if w.is_empty() or now < float(w[1]) or now - float(w[1]) > Rules.GOLF_FU_BOT_STRIKER_GO:
 		_waits[id] = [now, now, -INF]
 		return true
 	w[1] = now
@@ -412,7 +414,8 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 	var tries: Array[float] = []
 	var cup := course.cup()
 	var ahead := (cup - ball).dot(aim)
-	if ahead > 0.0 and absf((cup - ball).cross(aim)) < Rules.GOLF_FU_CUP_RADIUS * 0.6:
+	var putt := ahead > 0.0 and absf((cup - ball).cross(aim)) < Rules.GOLF_FU_CUP_RADIUS * 0.6
+	if putt:
 		# A putt: as fast as still drops, so it spends least time under the arms.
 		for arrive: float in [0.95, 0.85, 0.75, 0.65]:
 			var va := Rules.GOLF_FU_CUP_SPEED * arrive
@@ -424,6 +427,8 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 	for v: float in tries:
 		var c := GolfFuStrike.legal_charge(animal, GolfFuStrike.shot_charge(animal, v))
 		var real := GolfFuStrike.shot_speed(animal, c)
+		if putt and real * real - 2.0 * Rules.GONG_BALL_FRICTION * course.ball_drag_mult(cup) * ahead > Rules.GOLF_FU_CUP_SPEED * Rules.GOLF_FU_CUP_SPEED:
+			continue  # (its softest Swing would run over the cup: not a putt)
 		if _safe(course, ball, aim, real, GolfFuStrike.shot_delay(animal, c)):
 			return {"charge": c}
 		charges.append(c)
@@ -435,14 +440,24 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 		var later := Rules.GOLF_FU_BOT_STRIKER_SLACK * 2.0
 		while later < period():
 			if clear_shot(course, ball, aim, real, delay + later):
-				return {"wait": true} if _may_wait(id, course.clock) else {}
+				if not _may_wait(id, course.clock):
+					return {}
+				# Standing clear of every sweep it waits still (shuffling there looks
+				# stuck to the bot); in one, it moves to duck the arms (bot_goal).
+				var radius := GolfFuStrike.stat(animal, "radius")
+				var stand := ball - aim * (Rules.GONG_BALL_RADIUS + radius + 0.3)
+				var clear := true
+				for d: Dictionary in dummies(course.layout()):
+					clear = clear and stand.distance_to(d["at"] as Vector2) > float(d["sweep"]) + radius + Rules.GOLF_FU_MOOK_ARM_R + Rules.GOLF_FU_STRIKE_MARGIN
+				return {"wait": true, "still": clear}
 			later += period() / SLOTS
 	return {}
 
 
 ## A line from the ball across a lone dummy's sweep (never clear: its arms
 ## come round faster than a ball crosses its middle): played to beside it
-## instead, on the side with more floor; a line into a gauntlet's posts:
+## instead, on the side with more floor (and floor behind the ball to play
+## it from); a line into a gauntlet's posts:
 ## down the lane beside them; a cup under a lone dummy's arms: putted from
 ## just outside its reach (_stage).
 func bot_target(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
@@ -478,9 +493,14 @@ func bot_target(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 		for side: float in [-1.0, 1.0]:
 			var off := across + side * (keep + 0.4)
 			var room := half - absf(off)
+			var spot := GolfFuPath.path_point(spec, ds + way * 0.5, clampf(off, -half, half))
+			# (only a side a bot can stand behind the ball to play: floor there)
+			var behind := ball - ball.direction_to(spot) * Rules.GOLF_FU_BOT_STRIKER_BEHIND
+			if GolfFuFloor.room(course, spec, behind) < Rules.GOLF_FU_BOT_STRIKER_ROOM:
+				room -= 100.0
 			if room > best_room:
 				best_room = room
-				best = GolfFuPath.path_point(spec, ds + way * 0.5, clampf(off, -half, half))
+				best = spot
 		return best
 	return goal
 

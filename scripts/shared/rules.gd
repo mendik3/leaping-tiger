@@ -253,10 +253,12 @@ const GOLF_FU_MOOK_BOUNCE := 0.9
 const GOLF_FU_GAUNTLET_CYCLE := 4.0
 const GOLF_FU_GAUNTLET_OPEN := 1.6
 const GOLF_FU_GAUNTLET_LAG := 0.7
-## A ball's cue at a gauntlet: let go this long (s) before the DONG (the third
-## clack), from the pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy,
-## which lights up then. Walkers go in on the DONG.
-const GOLF_FU_GAUNTLET_RELEASE := 1.0
+## A ball's cue at a gauntlet: let go this long (s) before the DONG, from the
+## pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy, which lights up
+## then (after the third clack). On lacquer a soft Swing (6.5-8 m/s) let go
+## on it gets through; 7-7.5 m/s with 0.2 s to spare either side. Walkers go
+## in on the DONG.
+const GOLF_FU_GAUNTLET_RELEASE := 0.7
 const GOLF_FU_GAUNTLET_MARK := 11.0
 ## Bots play a ball through a gauntlet beside its posts, to this many m past the last.
 const GOLF_FU_GAUNTLET_BEYOND := 6.0
@@ -279,6 +281,10 @@ const GOLF_FU_BOT_STRIKER_LANE := 0.6
 const GOLF_FU_BOT_STRIKER_STEP := 1.5
 ## Bots look ahead at the arms in steps of this (s).
 const GOLF_FU_BOT_STRIKER_TICK := 0.1
+## A bot plays a ball to beside a lone dummy on a side it can stand behind
+## the ball for: floor this far (m) behind it, with this much room (m).
+const GOLF_FU_BOT_STRIKER_BEHIND := 1.6
+const GOLF_FU_BOT_STRIKER_ROOM := 0.75
 const GOLF_FU_BOT_STRIKER_SLACK := 0.15  ## s a bot's shot must stay clear either side of its planned release
 # (gong gate)
 ## The gong gate (GolfFuGongGates, hole data "gong_gates"): a railed bridge

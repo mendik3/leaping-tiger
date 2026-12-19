@@ -179,6 +179,8 @@ var _golf_detour_turn := 1.0
 ## Golf-Fu: the other fighters' spots (x, z) this tick, for the gimmick
 ## families' say on where bots go (GolfFu.bot_keep_off).
 var _golf_rivals: Array = []
+## Golf-Fu: the last shot a family held asked the bot to wait standing still.
+var _golf_hold_still := false
 ## Against the Giant AI: what it plans for each shot coming at it (shot serial
 ## -> true to Parry it, false to get out of the way), decided once a shot.
 var _shot_plans: Dictionary = {}
@@ -3071,7 +3073,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	var off_line := absf(shot.angle_to(to_ball))
 	var aligned := off_line < half_arc - 0.04
 	var close_in := false  # a tap is the putt, but the bot must line up straight behind first (GOLF_FU_TAP_STAND)
-	var held := false  # a family holds this shot for now: it waits where it is
+	var still := false  # a family holds this shot and has the bot wait standing still
 	if aligned and to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.12 and resting:
 		var putting := false
 		var gentle := -1.0  # on the green: the charge for a measured putt
@@ -3091,7 +3093,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		if not close_in:
 			if _golf_shot(me, course, ball, shot, 0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), f):
 				return
-			held = true
+			still = _golf_hold_still
 	_golf_swing_held = false
 	# A Swing a family asks for where the bot stands (a gong, a bead).
 	var swing := course.bot_swing(me.id, at)
@@ -3108,8 +3110,8 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		behind = behind.clamp(-room, room)
 		f.move = _golf_round_solids(course, at, behind, radius, at.direction_to(behind))
 	f.aim = shot
-	if held and at.distance_to(behind) < GOLF_FU_STAND and course.bot_goal(me.id, at, behind) == behind:
-		f.move = Vector2.ZERO  # waiting at its ball, not shuffling (which looks stuck)
+	if still and at.distance_to(behind) < GOLF_FU_STAND:
+		f.move = Vector2.ZERO  # (shuffling in place looks stuck: the unstick Dodge)
 	_golf_unstick(me, course, f)
 
 
@@ -3165,6 +3167,7 @@ func _golf_shot(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge
 	if bool(say.get("wait", false)):
 		_golf_idle = 0.0
 		_golf_swing_held = false
+		_golf_hold_still = bool(say.get("still", false))
 		return false
 	var to := charge
 	if say.has("charge"):
