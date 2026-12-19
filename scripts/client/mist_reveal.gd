@@ -312,8 +312,8 @@ func _apply() -> void:
 	var g := _t - gust_t
 	var fade := 1.0 - smoothstep(life - 0.3, life, _t)
 	if _backdrop != null and _built_for != _backdrop.arena_id:
-		# play() comes just before the client swaps in a new Round's Arena:
-		# rebuild for the Arena actually showing.
+		# (The client swaps in a new Round's Arena before play(); this is a
+		# safety net should the Arena change while one is built.)
 		_free_forest()
 	if _forest == null and _clouds == null and _backdrop != null and g < 0.6:
 		# Built on the first frame it shows, so it takes the Round's Arena palette.
