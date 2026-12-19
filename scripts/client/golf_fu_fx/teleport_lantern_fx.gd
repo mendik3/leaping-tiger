@@ -47,7 +47,7 @@ func attach(lantern_a: Node3D, lantern_b: Node3D, colour_name := "gold") -> void
 	_mats.clear()
 	_rests.clear()
 	for l in _props:
-		var gm := l.get_meta("glow_mat", null) as StandardMaterial3D
+		var gm := meta_mat(l, "glow_mat")
 		_mats.append(gm)
 		_rests.append(gm.emission_energy_multiplier if gm != null else 0.0)
 
