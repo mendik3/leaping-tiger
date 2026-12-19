@@ -48,6 +48,17 @@ static func strip(spec: Dictionary, family: String, kind: String, s_a: float, s_
 		"lines": lines, "rails": rails, "footing": footing, "length": a.distance_to(b), "dir": dir}
 
 
+## A round floor piece (the turning courtyard's): radius m round `centre`,
+## a point on or near the centreline. Not a strip: its "a" and "b" are both
+## the centre (so room_on and region work unchanged), and over it height,
+## slope and progress are the band's at the nearest centreline point (the
+## path runs through it); s_a and s_b are the path's where it crosses the rim.
+static func disc(spec: Dictionary, family: String, kind: String, centre: Vector2, radius: float, rails: bool,
+		s_a: float, s_b: float) -> Dictionary:
+	return {"family": family, "kind": kind, "disc": true, "a": centre, "b": centre, "half": radius,
+		"s_a": s_a, "s_b": s_b, "rails": rails, "footing": true, "length": 0.0, "dir": Vector2.RIGHT}
+
+
 ## Where the line from a to b (offset c across its piece) leaves the band and
 ## reaches it again: [c, t0, t1, s0, s1, h0, h1].
 static func _line(spec: Dictionary, a: Vector2, b: Vector2, c: float) -> Array:
@@ -188,6 +199,8 @@ static func progress(course: GolfFu, spec: Dictionary, at: Vector2) -> float:
 	if k < 0:
 		return float(GolfFuPath.path_nearest(spec, at)[1])
 	var piece: Dictionary = spec.get("floors", [])[k]
+	if piece.has("disc"):
+		return float(GolfFuPath.path_nearest(spec, at)[1])
 	var line := line_at(piece, at)
 	return lerpf(float(line[3]), float(line[4]), span(piece, at))
 
@@ -242,7 +255,7 @@ static func _ground(course: GolfFu, spec: Dictionary, at: Vector2) -> float:
 	if (spec.get("floors", []) as Array).is_empty():
 		return band
 	var k := piece_under(course, spec, at)
-	if k < 0:
+	if k < 0 or (spec.get("floors", [])[k] as Dictionary).has("disc"):
 		return band
 	return piece_height(course, spec.get("floors", [])[k], at)
 
@@ -266,7 +279,7 @@ static func slope(course: GolfFu, spec: Dictionary, at: Vector2) -> Vector2:
 	var g := Vector2.ZERO
 	if GolfFuPath.winds(spec):
 		var k := piece_under(course, spec, at) if not (spec.get("floors", []) as Array).is_empty() else -1
-		if k < 0:
+		if k < 0 or (spec.get("floors", [])[k] as Dictionary).has("disc"):
 			var near := GolfFuPath.path_nearest(spec, at)
 			g += (near[2] as Vector2) * GolfFuPath.path_height(spec, float(near[1])).y
 		else:

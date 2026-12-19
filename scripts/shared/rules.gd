@@ -219,6 +219,92 @@ const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
 # Builder C (moving floor): GOLF_FU_<FAMILY>_... below.
+## Wind dragon (gimmicks/winds.gd): every GOLF_FU_WIND_CYCLE s it inhales
+## for GOLF_FU_WIND_WARN s (the Telegraph), then breathes a gust for
+## GOLF_FU_WIND_GUST s across its zone: balls on the ground there gain
+## GOLF_FU_WIND_PUSH m/s per s across it, fighters drift GOLF_FU_WIND_DRIFT m/s.
+const GOLF_FU_WIND_CYCLE := 5.0
+const GOLF_FU_WIND_WARN := 0.8
+const GOLF_FU_WIND_GUST := 1.2
+const GOLF_FU_WIND_PUSH := 7.0
+const GOLF_FU_WIND_DRIFT := 3.0
+const GOLF_FU_WIND_BALL_MAX := 12.0  ## m/s: a gust never blows a ball faster (GolfFuBall's 19 m/s cap)
+const GOLF_FU_WIND_BOT_SLACK := 0.6  ## s of calm to spare a bot wants before it crosses
+## See-saw bridge (gimmicks/see_saws.gd): the tilt (-1..1, + sinks the far
+## end) eases toward sum(weight x m from the pivot) / GOLF_FU_SEESAW_STIFF at
+## GOLF_FU_SEESAW_RATE a second; its ends stand +-GOLF_FU_SEESAW_LIFT m off
+## level; fighters on it drift downhill at GOLF_FU_SEESAW_DRIFT x tilt m/s
+## (instead of the slope's own drift), balls roll on its slope.
+const GOLF_FU_SEESAW_STIFF := 8.0
+const GOLF_FU_SEESAW_RATE := 1.0
+const GOLF_FU_SEESAW_LIFT := 1.2
+const GOLF_FU_SEESAW_DRIFT := 2.0
+const GOLF_FU_SEESAW_BALL_WEIGHT := 0.2
+## Crumbling tiles, the dragon's back (gimmicks/crumbling_tiles.gd): tiles
+## GOLF_FU_TILE_LENGTH m long; one touched by a fighter's or ball's centre is
+## gone GOLF_FU_TILE_CRUMBLE s later, for GOLF_FU_TILE_REGROW s, the last
+## GOLF_FU_TILE_RISE s of it rising back (its Telegraph, not floor yet).
+const GOLF_FU_TILE_LENGTH := 2.0
+const GOLF_FU_TILE_CRUMBLE := 0.6
+const GOLF_FU_TILE_REGROW := 8.0
+const GOLF_FU_TILE_RISE := 0.5
+const GOLF_FU_TILE_BOT_CLEAR := 6.0  ## m: a bot crosses only with no rival this near the tiles
+## Turning courtyard (gimmicks/courts.gd): a round floor with a ring wall
+## turning once per GOLF_FU_COURT_TURN s, with a gold and a plain door
+## GOLF_FU_COURT_DOOR m wide. The doors are apart by the gates' angle plus
+## GOLF_FU_COURT_CROSS s of turn (a walker's crossing). Fighters pass the wall
+## only where a door lines up with a gate (held at any height, within
+## GOLF_FU_COURT_DEPTH m of it); balls bounce off it anywhere else.
+const GOLF_FU_COURT_TURN := 20.0
+const GOLF_FU_COURT_DOOR := 3.0
+const GOLF_FU_COURT_CROSS := 3.9
+const GOLF_FU_COURT_DEPTH := 1.4
+const GOLF_FU_COURT_WALL := 0.15  ## m: the wall's half-thickness for balls
+const GOLF_FU_COURT_BOT_PACE := 6.0  ## m/s a bot reckons its putt reaches the wall at
+const GOLF_FU_COURT_BOT_DELAY := 0.4  ## s a bot reckons its Swing charges before the ball goes
+const GOLF_FU_COURT_BOT_LOOK := 30.0  ## m along a putt a bot looks for the wall
+const GOLF_FU_COURT_BOT_WAIT := 1.6  ## m from the wall a bot waits at a gate
+const GOLF_FU_COURT_BOT_WALK := 0.6  ## s a door must stay lined up for a bot to walk through
+## Carry zones (gimmicks/carry.gd): walking over your own ball there (resting,
+## or slower than GOLF_FU_CARRY_PICKUP m/s) picks it up; carrying, you walk at
+## GOLF_FU_CARRY_WALK and can't sprint. Any hit knocks it loose at
+## GOLF_FU_CARRY_KNOCK m/s along the knock; a Swing or Combo hit sets it down
+## in front; leaving the zone sets it down where you left.
+const GOLF_FU_CARRY_PICKUP := 2.0
+const GOLF_FU_CARRY_WALK := 0.75
+const GOLF_FU_CARRY_KNOCK := 3.0
+const GOLF_FU_CARRY_HEIGHT := 1.1  ## m above the floor a carried ball rides
+## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
+## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
+## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they
+## count as flooded from half way up to half way down. Flooded, a ball's
+## speed eases toward GOLF_FU_TIDE_FLOW m/s downstream at GOLF_FU_TIDE_GRIP a
+## second, and fighters wade at GOLF_FU_WADE with no sprint; drained, balls
+## drag as in sand.
+const GOLF_FU_TIDE_CYCLE := 20.0
+const GOLF_FU_TIDE_DRAINED := 8.0
+const GOLF_FU_TIDE_TURN := 2.0
+const GOLF_FU_TIDE_FLOODED := 8.0
+const GOLF_FU_TIDE_FLOW := 2.0
+const GOLF_FU_TIDE_GRIP := 2.0
+const GOLF_FU_WADE := 0.6
+## Dragon boats: decks GOLF_FU_BOAT_LENGTH x GOLF_FU_BOAT_BEAM m gliding
+## downstream at GOLF_FU_BOAT_SPEED m/s, GOLF_FU_BOAT_GAP s apart. A ball
+## slower than GOLF_FU_BOAT_TAKE m/s (against the deck) on it rides; a faster
+## one bounces off the hull keeping GOLF_FU_BOAT_BOUNCE of its speed. At the
+## dock the load is tipped ashore at GOLF_FU_BOAT_TIP m/s.
+const GOLF_FU_BOAT_LENGTH := 4.8
+const GOLF_FU_BOAT_BEAM := 1.6
+const GOLF_FU_BOAT_SPEED := 4.0
+const GOLF_FU_BOAT_GAP := 10.0
+const GOLF_FU_BOAT_TAKE := 3.0
+const GOLF_FU_BOAT_BOUNCE := 0.5
+const GOLF_FU_BOAT_TIP := 2.0
+## Floating lanterns: soft Bumpers for balls (GOLF_FU_LANTERN_BOUNCE of the
+## speed into them comes back), GOLF_FU_LANTERN_RADIUS m round, drifting
+## with the flood; only while it is flooded.
+const GOLF_FU_LANTERN_RADIUS := 0.45
+const GOLF_FU_LANTERN_BOUNCE := 0.3
 const GOLF_FU_BLOCK_C_END := 0  ## (marks the end of builder C's block)
 ## Optional keys for every winding hole (GolfFu.course resolves them once):
 ## - widths: the half-width at each waypoint (at a bend, its middle), eased

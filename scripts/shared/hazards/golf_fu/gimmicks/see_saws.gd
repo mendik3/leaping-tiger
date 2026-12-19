@@ -1,11 +1,20 @@
 class_name GolfFuSeeSaws
 extends GolfFuGimmick
-## The see-saw bridge (docs/golf-fu-course.md, Cloud Stair): a railless bridge
-## on a central pivot that tips toward the weight on it (piece_lift).
-## SKELETON (docs/golf-fu-engine.md): builder C fills it in. Today it is a
-## fixed see_saw piece so the family's files, test hole, view and tests exist.
+## The see-saw bridge (docs/golf-fu-course.md, Cloud Stair): a railless
+## bridge on a central pivot that tips toward the weight on it. The simplest
+## version from the spec: one stored tilt per see-saw (-1..1; + sinks its b
+## end) added to the piece's straight height (piece_lift), so balls roll on
+## its slope. Each tick the tilt eases (Rules.GOLF_FU_SEESAW_RATE a second)
+## toward the sum of weight x signed metres from the pivot over the fighters
+## (their archetype weight) and balls (GOLF_FU_SEESAW_BALL_WEIGHT) on it,
+## over GOLF_FU_SEESAW_STIFF. Fighters stand on the flat sim floor: the tilt
+## only drifts them downhill at GOLF_FU_SEESAW_DRIFT x tilt m/s (in place of
+## the slope's own drift).
 ## Hole data "see_saws": [[s from, s to, half-width], ...], both ends on the
-## centreline (GolfFuFloor.strip).
+## centreline (GolfFuFloor.strip). Its look: arena_views/golf_fu/see_saws.gd.
+
+## Per see-saw, in data order: its tilt.
+var tilts: Array[float] = []
 
 
 ## test_see_saws: the U of proving_ground with one see_saw across its gap.
@@ -17,6 +26,116 @@ static func test_holes() -> Dictionary:
 
 
 func resolve(spec: Dictionary) -> void:
+	var index := 0
 	for entry: Array in spec.get("see_saws", []):
-		(spec["floors"] as Array).append(GolfFuFloor.strip(spec, key, "see_saw", float(entry[0]), float(entry[1]),
-			float(entry[2]), false, false))
+		var piece := GolfFuFloor.strip(spec, key, "see_saw", float(entry[0]), float(entry[1]), float(entry[2]), false, false)
+		piece["index"] = index
+		index += 1
+		(spec["floors"] as Array).append(piece)
+
+
+## The hole's see-saw pieces, in data order.
+static func pieces_of(spec: Dictionary) -> Array:
+	var out := []
+	for piece: Dictionary in spec.get("floors", []):
+		if String(piece["kind"]) == "see_saw":
+			out.append(piece)
+	return out
+
+
+## Signed metres from a see-saw's pivot (the middle of its void span) along
+## it toward b.
+static func from_pivot(piece: Dictionary, at: Vector2) -> float:
+	var mid := (float(piece["t0"]) + float(piece["t1"])) * 0.5
+	return (GolfFuFloor.along(piece, at) - mid) * float(piece["length"])
+
+
+## Whether a spot is on a see-saw's deck (over its void span, not the band).
+static func on_deck(spec: Dictionary, piece: Dictionary, at: Vector2) -> bool:
+	return GolfFuFloor.room_on(piece, at) >= 0.0 and GolfFuPath.edge_room(spec, at) < 0.0
+
+
+func tilt_of(i: int) -> float:
+	return tilts[i] if i >= 0 and i < tilts.size() else 0.0
+
+
+func setup(course: GolfFu, _sim: RoundSim) -> void:
+	tilts.clear()
+	for piece: Dictionary in pieces_of(course.layout()):
+		tilts.append(0.0)
+
+
+func round_step(course: GolfFu, sim: RoundSim) -> void:
+	var spec := course.layout()
+	var pieces := pieces_of(spec)
+	if tilts.size() != pieces.size():
+		setup(course, sim)
+	for i in pieces.size():
+		var piece: Dictionary = pieces[i]
+		var moment := 0.0
+		for id: int in sim.fighters:
+			var f: Fighter = sim.fighters[id]
+			var at := Vector2(f.pos.x, f.pos.z)
+			if f.is_in() and f.pos.y < 0.5 and on_deck(spec, piece, at):
+				moment += f.stat("weight") * from_pivot(piece, at)
+		for id: int in course.balls:
+			var shot: GongBall = course.balls[id]
+			var at := Vector2(shot.pos.x, shot.pos.z)
+			if not course.is_lost(id) and on_deck(spec, piece, at):
+				moment += Rules.GOLF_FU_SEESAW_BALL_WEIGHT * from_pivot(piece, at)
+		var target := clampf(moment / Rules.GOLF_FU_SEESAW_STIFF, -1.0, 1.0)
+		var before := tilts[i]
+		tilts[i] = move_toward(before, target, Rules.GOLF_FU_SEESAW_RATE * Rules.DT)
+		if absf(tilts[i]) >= 0.999 and absf(before) < 0.999:
+			sim.events.append({"t": "golf_fu_see_saws_thump", "i": i, "end": signf(tilts[i])})
+
+
+## Straight across its void span, the ends +-GOLF_FU_SEESAW_LIFT: + tilt
+## lifts the a end and sinks the b end.
+func piece_lift(_course: GolfFu, piece: Dictionary, t: float) -> float:
+	return -tilt_of(int(piece.get("index", 0))) * Rules.GOLF_FU_SEESAW_LIFT * (2.0 * t - 1.0)
+
+
+## Downhill at GOLF_FU_SEESAW_DRIFT x tilt, less the slope drift GolfFu.drift
+## already gives for the deck's slope (so the two together make the spec's).
+func fighter_drift(course: GolfFu, pos: Vector3) -> Vector2:
+	var at := Vector2(pos.x, pos.z)
+	var spec := course.layout()
+	for piece: Dictionary in pieces_of(spec):
+		if on_deck(spec, piece, at):
+			var tilt := tilt_of(int(piece["index"]))
+			var want := (piece["dir"] as Vector2) * Rules.GOLF_FU_SEESAW_DRIFT * tilt
+			var grad := course.floor_slope(at)
+			var steep := grad.length()
+			var slope_drift := Vector2.ZERO
+			if steep > Rules.GOLF_FU_SLOPE_GRIP:
+				slope_drift = -grad / steep * (steep - Rules.GOLF_FU_SLOPE_GRIP) * Rules.GOLF_FU_SLOPE_DRIFT
+			return want - slope_drift
+	return Vector2.ZERO
+
+
+## Bots cross only when nobody else is on it; once on, they keep going.
+func bot_keep_off(course: GolfFu, _id: int, at: Vector2, rivals: Array) -> Array:
+	var out := []
+	var spec := course.layout()
+	var floors: Array = spec["floors"]
+	for k in floors.size():
+		var piece: Dictionary = floors[k]
+		if String(piece["family"]) != key or GolfFuFloor.room_on(piece, at) >= 0.0:
+			continue
+		for spot: Vector2 in rivals:
+			if on_deck(spec, piece, spot):
+				out.append(k)
+				break
+	return out
+
+
+func to_array() -> Array:
+	return [tilts.duplicate()]
+
+
+func apply_array(view: Array) -> void:
+	tilts.clear()
+	if not view.is_empty():
+		for v: Variant in view[0]:
+			tilts.append(float(v))
