@@ -14,7 +14,10 @@ extends Node3D
 ##
 ## The forest is bamboo on every Arena (bamboo is the game's motif), tinted
 ## from the Arena's Backdrop palette: frosted on the Frozen Pond, charred with
-## embers on the Volcano Rim, dark under the Lantern Raft's night sky.
+## embers on the Volcano Rim, dark under the Lantern Raft's night sky. The one
+## exception is the Sea of Clouds, high in the sky: there the camera dives in
+## from above through banks of cloud (CloudRunIn) that roll apart with the
+## gust, on the same timing and into the same framing.
 ##
 ## Two lengths, so it never gets tiring: FULL (the first Round a client sees
 ## in a match: a long sprint from deep in the forest) and QUICK (every later
@@ -48,6 +51,7 @@ const QUICK := {"life": 1.5, "settle": 1.36, "gust": 0.36, "run_end": 0.42, "z0"
 const LIFE := 2.4        ## the longest (FULL) run-in, start to clear
 const RUN_HEIGHT := 1.7  ## the camera's height as it runs (the Arena floor is y = 0)
 const RUN_FOV := 12.0    ## degrees wider while running
+const DIVE_HEIGHT := 9.0  ## on the Sea of Clouds the run starts this far above RUN_HEIGHT, diving in
 const REVEAL_TIME := 1.05  ## seconds for the torn edge to cross the Arena
 const REVEAL_MAX := 30.0   ## metres from the centre the torn edge reaches
 const PUFFS := 64
@@ -71,6 +75,8 @@ var _gusted := true
 var _camera: Camera3D = null
 var _backdrop: Backdrop = null
 var _forest: BambooRunIn = null
+var _clouds: CloudRunIn = null  ## in place of the forest on the Sea of Clouds
+var _built_for := ""  ## the Arena the forest (or clouds) was built for
 var _shaders := {}
 var _layer: CanvasLayer
 var _veil: ColorRect
@@ -103,7 +109,8 @@ func setup(camera: Camera3D, backdrop: Backdrop = null) -> void:
 	_veil.material = _veil_mat
 	_layer.add_child(_veil)
 	_shaders = {"stalk": _shader(BambooRunIn.STALK_SHADER), "leaf": _shader(BambooRunIn.LEAF_SHADER),
-		"shaft": _shader(BambooRunIn.SHAFT_SHADER), "ripple": _shader(BambooRunIn.RIPPLE_SHADER)}
+		"shaft": _shader(BambooRunIn.SHAFT_SHADER), "ripple": _shader(BambooRunIn.RIPPLE_SHADER),
+		"billow": _shader(CloudRunIn.BILLOW_SHADER), "billow_wall": _shader(CloudRunIn.wall_shader_code())}
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2207
@@ -219,17 +226,25 @@ func camera_at(t: float, target: Transform3D) -> Transform3D:
 	var steps := t * 3.4
 	var bob := 0.12 * absf(sin(PI * steps))
 	var weave := 0.35 * sin(t * 2.3)
+	# On the Sea of Clouds: no footsteps, a dive from high above that levels
+	# out by the run's end, banking gently as it glides.
+	var dive := 0.0
+	var stride := 0.035 * sin(PI * steps)
+	if _in_clouds():
+		bob = 0.0
+		dive = DIVE_HEIGHT * pow(1.0 - clampf(t / run_end, 0.0, 1.0), 2.0)
+		stride = 0.06 * sin(t * 1.9 + 0.5)
 	# The leap: up and over, the tilt down lagging a little behind the rise.
 	var rise_from := gust_t - 0.05
 	var v := clampf((t - rise_from) / (settle - rise_from), 0.0, 1.0)
 	var s := lerpf(smoothstep(0.0, 1.0, v), 1.0 - pow(1.0 - v, 2.5), 0.6)
 	var x := lerpf(weave, target.origin.x, s)
-	var pos := Vector3(x, lerpf(RUN_HEIGHT + bob, target.origin.y, s), lerpf(z, target.origin.z, s * s))
-	var ahead := Vector3(weave * 0.4, 1.2 + bob * 0.3, z - 30.0) - pos
+	var pos := Vector3(x, lerpf(RUN_HEIGHT + bob + dive, target.origin.y, s), lerpf(z, target.origin.z, s * s))
+	var ahead := Vector3(weave * 0.4, 1.2 + bob * 0.3 + dive * 0.2, z - 30.0) - pos
 	var run_q := Basis.looking_at(ahead).get_rotation_quaternion()
 	var k := smoothstep(0.0, 1.0, clampf((t - rise_from - 0.06) / (settle - rise_from - 0.06), 0.0, 1.0))
 	var q := run_q.slerp(target.basis.get_rotation_quaternion(), k)
-	var roll := (0.035 * sin(PI * steps) - 0.05 * sin(t * 2.3)) * (1.0 - k) + 0.06 * sin(PI * v) * (1.0 - k)
+	var roll := (stride - 0.05 * sin(t * 2.3)) * (1.0 - k) + 0.06 * sin(PI * v) * (1.0 - k)
 	q = q * Quaternion(Vector3.BACK, roll)
 	var xf := Transform3D(Basis(q), pos)
 	return xf.interpolate_with(target, smoothstep(settle - 0.3, settle, t))
@@ -272,6 +287,15 @@ func _free_forest() -> void:
 	if _forest != null:
 		_forest.queue_free()
 		_forest = null
+	if _clouds != null:
+		_clouds.queue_free()
+		_clouds = null
+	_built_for = ""
+
+
+## The Sea of Clouds dives in through cloud rather than running through bamboo.
+func _in_clouds() -> bool:
+	return _backdrop != null and _backdrop.arena_id == "cloud_sea"
 
 
 func _apply() -> void:
@@ -287,17 +311,30 @@ func _apply() -> void:
 	var gust_t := float(_p["gust"])
 	var g := _t - gust_t
 	var fade := 1.0 - smoothstep(life - 0.3, life, _t)
-	if _forest == null and _backdrop != null and g < 0.6:
+	if _backdrop != null and _built_for != _backdrop.arena_id:
+		# play() comes just before the client swaps in a new Round's Arena:
+		# rebuild for the Arena actually showing.
+		_free_forest()
+	if _forest == null and _clouds == null and _backdrop != null and g < 0.6:
 		# Built on the first frame it shows, so it takes the Round's Arena palette.
-		_forest = BambooRunIn.new()
-		_forest.name = "BambooRunIn"
-		add_child(_forest)
-		_forest.build(_backdrop, float(_p["z0"]) + 6.0, _backdrop.leaf_spray_mesh(), _shaders)
+		_built_for = _backdrop.arena_id
+		if _in_clouds():
+			_clouds = CloudRunIn.new()
+			_clouds.name = "CloudRunIn"
+			add_child(_clouds)
+			_clouds.build(_backdrop, float(_p["z0"]) + 6.0, _shaders, GameSettings.particle_density() < 1.0)
+		else:
+			_forest = BambooRunIn.new()
+			_forest.name = "BambooRunIn"
+			add_child(_forest)
+			_forest.build(_backdrop, float(_p["z0"]) + 6.0, _backdrop.leaf_spray_mesh(), _shaders)
 		_tint()
 	var shafts := smoothstep(0.05, 0.4, _t) * (1.0 - smoothstep(gust_t, gust_t + 0.35, _t))
 	if _forest != null:
 		_forest.update(_camera.global_position, g, 1.0 - smoothstep(float(_p["settle"]) - 0.45, float(_p["settle"]), _t), _t,
 			0.35 + 0.65 * shafts)
+	if _clouds != null:
+		_clouds.update(g, 1.0 - smoothstep(float(_p["settle"]) - 0.45, float(_p["settle"]), _t), _t, shafts)
 	var vp := _veil.get_viewport_rect().size
 	_veil_mat.set_shader_parameter("aspect", vp.x / maxf(vp.y, 1.0))
 	_veil_mat.set_shader_parameter("t", _t)
