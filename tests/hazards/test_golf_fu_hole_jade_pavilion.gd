@@ -36,9 +36,9 @@ func test_the_halls_are_lacquer() -> void:
 	var spec := course.layout()
 	var ok := not GolfFuLacquer.on(course, GolfFu.path_point(spec, 60.0, 0.0))
 	for s: float in [63.0, 90.0, 116.0, 140.0, 153.0]:
-		ok = ok and GolfFuLacquer.on(course, GolfFu.path_point(spec, s, 0.0)) \
-			and GolfFuLacquer.on(course, GolfFu.path_point(spec, s, GolfFu.width_at(spec, s) - 0.2))
-	t.check(ok, "lacquer wall to wall from s 62 over the green, felt before")
+		ok = ok and GolfFuLacquer.on(course, GolfFu.path_point(spec, s, 0.0)) and GolfFuLacquer.on(course, GolfFu.path_point(spec, s, 4.3))
+	ok = ok and not GolfFuLacquer.on(course, GolfFu.path_point(spec, 152.0, 5.0))
+	t.check(ok, "lacquer from s 62 over the green (4.4 m each side, a felt margin on the wider green), felt before")
 	var got: Array = Gate.roll(HOLE, Vector2(66.0, 0.0), 8.0, 1.5)
 	var ball := ((got[0] as RoundSim).hazard as GolfFu).ball_for(1)
 	var speed := Vector2(ball.vel.x, ball.vel.z).length()
