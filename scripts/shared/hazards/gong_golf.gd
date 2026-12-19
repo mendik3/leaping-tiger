@@ -194,6 +194,7 @@ func _touches(sim: RoundSim) -> void:
 		ball.vel.x = velocity.x
 		ball.vel.z = velocity.y
 		ball.curve_time = 0.0
+		ball.state_time = 0.0  # a new touch (a frog's tongue lets go of it)
 
 
 ## A ball in the air flying into a fighter's body (below
@@ -206,6 +207,7 @@ func _body_block(sim: RoundSim, f: Fighter, offset: Vector2) -> void:
 	flat = flat.bounce(n) * Rules.GONG_BODY_BLOCK_KEEP
 	ball.vel = Vector3(flat.x, minf(ball.vel.y, 0.0), flat.y)
 	ball.curve_time = 0.0
+	ball.state_time = 0.0  # a new touch (a frog's tongue lets go of it)
 	sim.events.append({"t": "gong_ball_hit", "by": f.id, "x": ball.pos.x, "z": ball.pos.z, "sig": "block"})
 
 
@@ -226,6 +228,7 @@ func _trap(sim: RoundSim, f: Fighter) -> void:
 	ball.pos = _confined(Vector3(at.x, 0.0, at.y))
 	ball.vel = Vector3(kept.x, 0.0, kept.y)
 	ball.curve_time = 0.0
+	ball.state_time = 0.0  # a new touch (a frog's tongue lets go of it)
 	f.parry_succeeded()
 	sim.events.append({"t": "gong_trap", "by": f.id, "x": ball.pos.x, "z": ball.pos.z})
 
