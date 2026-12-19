@@ -46,10 +46,10 @@ func resolve(spec: Dictionary) -> void:
 			zone["s1"] = float(r[1])
 			zone["c0"] = minf(float(r[2]), float(r[3]))
 			zone["c1"] = maxf(float(r[2]), float(r[3]))
-			var mid := (zone["s0"] + zone["s1"]) * 0.5
+			var mid := (float(zone["s0"]) + float(zone["s1"])) * 0.5
 			var d: Vector2 = GolfFuPath.path_at(spec, mid)[1]
 			zone["push"] = Vector2(-d.y, d.x) * side
-			zone["mouth"] = GolfFuPath.path_point(spec, mid, (zone["c0"] if side > 0.0 else zone["c1"]) - side * 4.0)
+			zone["mouth"] = GolfFuPath.path_point(spec, mid, float(zone["c0"] if side > 0.0 else zone["c1"]) - side * 4.0)
 		else:
 			var piece: Dictionary = planks[int(entry[0])]
 			zone["kind"] = "plank"
@@ -80,12 +80,15 @@ static func gusting(zone: Dictionary, t: float) -> bool:
 	return c >= Rules.GOLF_FU_WIND_WARN and c < Rules.GOLF_FU_WIND_WARN + Rules.GOLF_FU_WIND_GUST
 
 
-## Seconds from t until the next inhale starts (0 while it inhales or blows).
+## Seconds from t until the next gust blows (0 while it blows; its inhale
+## still counts as calm).
 static func calm_left(zone: Dictionary, t: float) -> float:
 	var c := cycle_at(zone, t)
+	if c < Rules.GOLF_FU_WIND_WARN:
+		return Rules.GOLF_FU_WIND_WARN - c
 	if c < Rules.GOLF_FU_WIND_WARN + Rules.GOLF_FU_WIND_GUST:
 		return 0.0
-	return Rules.GOLF_FU_WIND_CYCLE - c
+	return Rules.GOLF_FU_WIND_CYCLE - c + Rules.GOLF_FU_WIND_WARN
 
 
 ## Whether a spot is in a wind's zone: on the Plank over its void span, or

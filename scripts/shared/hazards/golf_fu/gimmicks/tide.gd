@@ -226,7 +226,7 @@ func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
 		if rel.dot(n) < 0.0:
 			rel = (rel - n * rel.dot(n) * 2.0) * Rules.GOLF_FU_BOAT_BOUNCE
 		v = moving + rel
-		_set(shot, at, v)
+		_put(shot, at, v)
 		sim.events.append({"t": "golf_fu_tide_hull", "boat": k, "x": at.x, "z": at.y})
 		return
 	for j in lantern_count(spec):
@@ -242,12 +242,12 @@ func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
 		var rel := v - drift
 		if rel.dot(n) < 0.0:
 			rel = rel.bounce(n) * Rules.GOLF_FU_LANTERN_BOUNCE
-		_set(shot, l + n * limit, drift + rel)
+		_put(shot, l + n * limit, drift + rel)
 		sim.events.append({"t": "golf_fu_tide_lantern", "i": j, "x": l.x, "z": l.y})
 		return
 
 
-static func _set(shot: GongBall, at: Vector2, v: Vector2) -> void:
+static func _put(shot: GongBall, at: Vector2, v: Vector2) -> void:
 	shot.pos.x = at.x
 	shot.pos.z = at.y
 	shot.vel.x = v.x

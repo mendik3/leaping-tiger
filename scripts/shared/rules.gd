@@ -235,7 +235,7 @@ const GOLF_FU_WIND_BOT_SLACK := 0.6  ## s of calm to spare a bot wants before it
 ## GOLF_FU_SEESAW_RATE a second; its ends stand +-GOLF_FU_SEESAW_LIFT m off
 ## level; fighters on it drift downhill at GOLF_FU_SEESAW_DRIFT x tilt m/s
 ## (instead of the slope's own drift), balls roll on its slope.
-const GOLF_FU_SEESAW_STIFF := 8.0
+const GOLF_FU_SEESAW_STIFF := 5.0  ## a medium 5 m out tips it all the way
 const GOLF_FU_SEESAW_RATE := 1.0
 const GOLF_FU_SEESAW_LIFT := 1.2
 const GOLF_FU_SEESAW_DRIFT := 2.0
