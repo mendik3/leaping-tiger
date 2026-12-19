@@ -221,6 +221,10 @@ func test_recovery_and_ledge_on_a_winding_hole_head_back_to_the_path() -> void:
 	var f: Fighter = s.fighters[1]
 	var spec := course.layout()
 	var edge := Vector2(-10, 8 - GolfFu.widest(spec) - 0.6)  # just off the near leg's inner rail
+	# It went off that edge: its footing is the spot it left (GolfFu.recovery_heading).
+	var left_from := Vector2(-10, 8 - GolfFu.widest(spec) + 0.5)
+	course.footing[1] = left_from
+	course._footing_s[1] = float(GolfFu.path_nearest(spec, left_from)[1])
 	f.pos = Vector3(edge.x, 0.4, edge.y)
 	f.vel = Vector3(0, 1.0, -3.0)
 	f._enter(Fighter.State.KNOCKBACK)

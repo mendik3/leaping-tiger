@@ -80,7 +80,7 @@ Not here yet: per-fighter movement (a carrying fighter at 0.75x, no sprint) belo
 - The floor is the band (within the half-width of the centreline) OR a floor piece: a straight strip from `a` to `b`, both ends on the centreline, as `GolfFuFloor.strip` builds it. One stretch of void under it, its middle over the void (asserted).
 - Where a piece overlaps the band, the band wins.
 - Over the void, height and progress run straight from the band's value where each line along the piece leaves the band to the band's where it reaches it again (`GOLF_FU_PIECE_LINES` lines across its width, in proportion between them), plus `piece_lift`. Nothing steps at a mouth, also on sloping Legs and slanted pieces (`test_bridges`).
-- `GolfFu.progress(at)` is the one to use for the Front-runner and the leg-jump guard; `GolfFu.cup()` for the cup.
+- `GolfFu.progress_at(at)` is how far along the hole a spot is (right on a Bridge too; the footing, the Front-runner and the Leg-skip guard use it); `GolfFu.cup()` is where the cup is.
 - A piece with `footing: false` (every Bridge) never becomes a fighter's footing: a fighter rung out from it comes back at the end it stepped on from, and a ball Dunked off it at the end nearer where it was struck from.
 - Rails: a ball leaving the floor is pushed back across whichever part it is most on, if that edge has a rail or a wall and no family lets it over. A railless piece, an `open` stretch or `void_edges` lets it fall: a Dunk.
 - Pass `course` for the live floor, `null` for the fixed shape (view meshes, bots' sight lines).

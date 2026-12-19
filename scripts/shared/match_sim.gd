@@ -249,7 +249,8 @@ func _start_round() -> void:
 	if boss_id != "":
 		sim.setup(entries, "", team_pool, boss_id)
 	else:
-		sim.setup(entries, _pick_arena(), stock_count if not practice and not gong_golf and not golf_fu else 0)
+		sim.setup(entries, _pick_arena(), stock_count if not practice and not gong_golf and not golf_fu else 0, "",
+			_tee_order(entries))
 	sim.practice = practice
 	sim.twists.enabled = twists_on
 	sim.twists.seed_with(_rng.randi())
@@ -277,6 +278,32 @@ func _mirror_gong_score() -> void:
 		var t := int(e["team"])
 		if t != Rules.NO_TEAM:
 			wins[int(e["id"])] = int(team_wins[t])
+
+
+## Golf-Fu: the order the golfers line up on the tee (RoundSim.tee_order), so
+## the front row rotates: on the full course the roster order shifted one place
+## per hole, so everyone starts in front equally often; for one hole, an order
+## drawn from the Match's seeded generator. Empty in any other mode.
+func _tee_order(entries: Array) -> Array[int]:
+	var order: Array[int] = []
+	if not golf_fu:
+		return order
+	for x: Dictionary in entries:
+		order.append(int(x["id"]))
+	var n := order.size()
+	if n < 2:
+		return order
+	if one_hole != "":
+		for i in range(n - 1, 0, -1):  # Fisher-Yates on the Match's own generator
+			var j := _rng.randi_range(0, i)
+			var keep := order[i]
+			order[i] = order[j]
+			order[j] = keep
+		return order
+	var shifted: Array[int] = []
+	for i in n:
+		shifted.append(order[(i + round_number - 1) % n])
+	return shifted
 
 
 ## How many holes this Golf-Fu Match plays: one, or every hole of the course.

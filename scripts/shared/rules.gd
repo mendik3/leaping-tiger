@@ -105,6 +105,34 @@ static var test_holes := false
 ## the striker stays as in a fight.
 const GOLF_FU_KNOCK_MULT := 1.6
 const GOLF_FU_DRAIN_MULT := 2.0
+## Golf-Fu's standard speed: every fighter walks GOLF_FU_WALK m/s and sprints
+## SPRINT_MOVE_MULT times that, whatever its archetype; a trait's speed mod
+## (Prance) and a Signature's timed walking boost (Scurry, Hair Clone's vanish)
+## give nothing there. Slowing effects (charging, cheese, the Lotus Dance) stay.
+const GOLF_FU_WALK := 5.5
+## The Front-runner (glossary): the golfer whose path progress leads the next
+## one's by GOLF_FU_CATCHUP_LEAD m or more. It can't sprint and walks
+## GOLF_FU_CATCHUP_WALK times its walk, until its lead drops below
+## GOLF_FU_CATCHUP_RELEASE m. Each change (on or off) holds for at least
+## GOLF_FU_CATCHUP_HOLD s, except that a Ring-out loses it at once.
+const GOLF_FU_CATCHUP_LEAD := 15.0
+const GOLF_FU_CATCHUP_RELEASE := 10.0
+const GOLF_FU_CATCHUP_HOLD := 2.5
+const GOLF_FU_CATCHUP_WALK := 1.0
+## Landing on another Leg: a golfer that leaves the floor (a knock, glide,
+## dash or Recovery) and comes down more than GOLF_FU_SKIP_GUARD m of path
+## progress from where it left, forward or back, is rung out, and comes back
+## GOLF_FU_RESPAWN_TIME later where it left from. Sanctioned routes (bridges,
+## drum B's throw, boats: GolfFu.sanction_flight) are exempt, and so is a
+## landing whose path gain is no more than GOLF_FU_SKIP_STRETCH times the
+## straight distance flown (a knock across the inside of a bend). Any legal
+## landing closes the flight. A Recovery heads for the Leg it left from, its
+## nearest centreline point within GOLF_FU_RECOVERY_REACH m of path, sampled
+## every GOLF_FU_RECOVERY_STEP m.
+const GOLF_FU_SKIP_GUARD := 20.0
+const GOLF_FU_SKIP_STRETCH := 2.0
+const GOLF_FU_RECOVERY_REACH := 10.0
+const GOLF_FU_RECOVERY_STEP := 0.5
 ## Tee line: neighbouring golfers start just out of each other's furthest
 ## strike (a full-charge spun Swing or a Combo hit, GolfFu.strike_reach) plus
 ## GOLF_FU_TEE_MARGIN, so hitting a neighbour off the tee takes a step on

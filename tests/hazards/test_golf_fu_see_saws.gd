@@ -21,6 +21,6 @@ func test_its_piece_bridges_the_gap() -> void:
 		var mid := (piece["a"] as Vector2).lerp(piece["b"], 0.5)
 		t.check(GolfFuPath.edge_room(spec, mid) < 0.0 and course.on_floor(mid, 0.0),
 			"its middle is over the void, and floor")
-		t.check(absf(course.progress(mid) - (float(piece["s0"]) + float(piece["s1"])) * 0.5) < 1.0,
-			"progress there is half way across (%.1f m)" % course.progress(mid))
+		t.check(absf(course.progress_at(mid) - (float(piece["s0"]) + float(piece["s1"])) * 0.5) < 1.0,
+			"progress there is half way across (%.1f m)" % course.progress_at(mid))
 	t.done()

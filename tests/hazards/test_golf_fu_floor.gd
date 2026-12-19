@@ -104,13 +104,13 @@ func test_a_bridge_is_floor_with_its_own_height_and_progress() -> void:
 		var u := GolfFuFloor.span(piece, mid)
 		t.check(is_equal_approx(h_mid, lerpf(float(piece["h0"]), float(piece["h1"]), u)),
 			"%s: its height runs straight across the void, between the band's either side (%.2f)" % [kind, h_mid])
-		var p_mid := course.progress(mid)
-		var p_quarter := course.progress(a.lerp(b, 0.25))
+		var p_mid := course.progress_at(mid)
+		var p_quarter := course.progress_at(a.lerp(b, 0.25))
 		t.check(is_equal_approx(p_mid, lerpf(float(piece["s0"]), float(piece["s1"]), u)) and p_quarter < p_mid,
 			"%s: progress runs evenly across the void from %.0f to %.0f m (%.1f at its middle)" % [kind, piece["s0"], piece["s1"], p_mid])
 		# Where it overlaps the band, the band wins: its progress and height.
 		var root := a + (piece["dir"] as Vector2) * 1.0
-		t.check(absf(course.progress(root) - float(GolfFu.path_nearest(spec, root)[1])) < 0.001,
+		t.check(absf(course.progress_at(root) - float(GolfFu.path_nearest(spec, root)[1])) < 0.001,
 			"%s: on the band at its end, the band's progress" % kind)
 		# The rim and the ledge round it, for Recovery and ledge grabs.
 		var outside := mid + across * (half + 0.6)
@@ -152,7 +152,7 @@ func test_progress_and_height_never_step_at_a_bridge_mouth() -> void:
 				var from: Vector2 = line[0]
 				var to: Vector2 = line[1]
 				var steps := ceili(from.distance_to(to) / 0.1)
-				var last_p := course.progress(from)
+				var last_p := course.progress_at(from)
 				var last_h := course.floor_height(from)
 				var last_dh := INF
 				for i in range(1, steps + 1):
@@ -160,7 +160,7 @@ func test_progress_and_height_never_step_at_a_bridge_mouth() -> void:
 					if not course.on_floor(p, 0.0):
 						last_dh = INF
 						continue
-					var pr := course.progress(p)
+					var pr := course.progress_at(p)
 					var h := course.floor_height(p)
 					worst_p = maxf(worst_p, absf(pr - last_p))
 					# A step, not a slope: the rise per step changing suddenly.
@@ -195,7 +195,7 @@ func test_a_ball_crosses_the_bridge_and_its_rails_keep_it_on() -> void:
 		var furthest := 0.0
 		for i in ceili(4.0 / Rules.DT):
 			s.step({})
-			furthest = maxf(furthest, course.progress(Vector2(ball.pos.x, ball.pos.z)))
+			furthest = maxf(furthest, course.progress_at(Vector2(ball.pos.x, ball.pos.z)))
 		var at := Vector2(ball.pos.x, ball.pos.z)
 		t.check(not course.is_lost(1) and GolfFuPath.edge_room(spec, at) >= 0.0 and furthest > float(piece["s_b"]) - 1.0,
 			"aimed %.2f rad off its line: over the Bridge onto the far Leg (progress %.0f), never lost" % [aim, furthest])
@@ -245,12 +245,12 @@ func test_a_fighter_crosses_the_bridge_and_stands_on_the_far_leg() -> void:
 		if GolfFuFloor.piece_under(course, spec, at) >= 0:
 			walked_on = true
 			footing_on_bridge = footing_on_bridge and GolfFuFloor.piece_under(course, spec, course.footing[2]) < 0 \
-				and absf(course.progress(course.footing[2]) - float(piece["s_a"])) < 1.0
-		if GolfFuPath.edge_room(spec, at) > 1.0 and course.progress(at) > float(piece["s_b"]) - 1.0 and GolfFuPath.edge_room(spec, at) > 2.0:
+				and absf(course.progress_at(course.footing[2]) - float(piece["s_a"])) < 1.0
+		if GolfFuPath.edge_room(spec, at) > 1.0 and course.progress_at(at) > float(piece["s_b"]) - 1.0 and GolfFuPath.edge_room(spec, at) > 2.0:
 			break
 	for i in ceili(0.6 / Rules.DT):
 		s.step({})
-	var p_footing := course.progress(course.footing[2])
+	var p_footing := course.progress_at(course.footing[2])
 	t.check(walked_on and footing_on_bridge and f.is_in(), "it walks over; on the Bridge its footing stays at the near end")
 	t.check(absf(p_footing - float(piece["s_b"])) < 4.0, "standing on the far Leg, that is its footing (%.1f m along)" % p_footing)
 	t.done()
@@ -287,9 +287,9 @@ func test_knocked_off_the_bridge_it_comes_back_at_its_entry_end() -> void:
 		var back: Fighter = s.fighters[2]
 		var at := Vector2(back.pos.x, back.pos.z)
 		var expect := float(piece["s_b"] if from_b else piece["s_a"])
-		t.check(fell and back.is_in() and GolfFuPath.edge_room(spec, at) >= 0.0 and absf(course.progress(at) - expect) < 4.0,
+		t.check(fell and back.is_in() and GolfFuPath.edge_room(spec, at) >= 0.0 and absf(course.progress_at(at) - expect) < 4.0,
 			"stepped on from the %s end: back on that Leg by it (%.1f m along, the end is at %.1f)" % [
-				"far" if from_b else "near", course.progress(at), expect])
+				"far" if from_b else "near", course.progress_at(at), expect])
 	t.done()
 
 
@@ -515,7 +515,7 @@ func test_a_bot_holes_out_on_new_bamboo_bend() -> void:
 			s.step({1: brain.think_in_sim(s, 1)})
 			fell = fell or s.ringout_times.has(1)
 			var f: Fighter = s.fighters[1]
-			through = through or course.progress(Vector2(f.pos.x, f.pos.z)) > 102.0
+			through = through or course.progress_at(Vector2(f.pos.x, f.pos.z)) > 102.0
 			ticks = i
 			if s.phase != RoundSim.Phase.FIGHT:
 				break
@@ -571,7 +571,7 @@ func test_prediction_replay_on_new_bamboo_bend_and_the_bridge() -> void:
 ## Leg's edge beside it for good).
 func test_a_bot_plays_a_ball_resting_on_a_bridge() -> void:
 	for kind: String in ["bridge", "plank"]:
-		for animal: String in ["tiger", "monkey"]:
+		for animal: String in ["tiger", "monkey", "frog", "elephant"]:
 			var s := _round(HOLE, [animal])
 			var course := s.hazard as GolfFu
 			course.stroke(1)

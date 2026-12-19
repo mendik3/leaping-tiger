@@ -5,7 +5,8 @@ extends RefCounted
 ## scripts/shared/hazards/<arena id>.gd, picked up by Hazard.make().
 ##
 ## Two kinds of hook, because of client prediction (ADR 0003):
-## - Movement hooks (move_mult, friction_mult, drift, resolve_solid) run inside
+## - Movement hooks (move_mult, friction_mult, drift, resolve_solid and the
+##   surface inputs standard_walk, walk_mult, sprint_ok, grip) run inside
 ##   Fighter.step(), on the server AND on the client replaying its own inputs.
 ##   They must be pure functions of their arguments and of the hazard's state.
 ##   Never read the clock, randomness or other fighters in them.
@@ -49,6 +50,32 @@ func move_mult(_pos: Vector3) -> float:
 ## Multiplier on ground friction while sliding from knockback (ice < 1).
 func friction_mult(_pos: Vector3) -> float:
 	return 1.0
+
+
+## Surface inputs (Golf-Fu's standard speed, and later its ice, rice, streams
+## and carried balls): per fighter, so they take its id as well as its spot.
+## The walking speed every fighter walks at here, whatever its archetype and
+## trait (0: each its own). Its Signatures' timed walking boosts give nothing.
+func standard_walk() -> float:
+	return 0.0
+
+
+## Extra multiplier on this fighter's walk here (wading, rice, a carried ball),
+## on top of move_mult().
+func walk_mult(_id: int, _pos: Vector3) -> float:
+	return 1.0
+
+
+## Whether this fighter may sprint here (not in rice, wading or carrying).
+func sprint_ok(_id: int, _pos: Vector3) -> bool:
+	return true
+
+
+## How fast (m/s per second) a walking fighter's speed follows the stick here,
+## sliding on as on ice; 0: sure-footed, it walks as the stick says. A rain
+## puddle (slippery()) overrides it with Rules.PUDDLE_GRIP.
+func grip(_id: int, _pos: Vector3) -> float:
+	return 0.0
 
 
 ## How high the ground is drawn here (a Golf-Fu course's terrain). Only for
@@ -137,6 +164,13 @@ func under_floor(pos: Vector2, arena_radius: float) -> bool:
 ## its opposite is the way back onto the floor.
 func rim_outward(pos: Vector2, _arena_radius: float) -> Vector2:
 	return pos.normalized()
+
+
+## Which way (unit) a Recovery starting at this spot (x, z) flies back onto
+## the floor: back in from the rim (-rim_outward). A floor of several Legs
+## (Golf-Fu) sends fighter id back to the Leg it left from.
+func recovery_heading(_id: int, pos: Vector2, arena_radius: float) -> Vector2:
+	return -rim_outward(pos, arena_radius) if pos.length_squared() > 0.0001 else Vector2.ZERO
 
 
 ## Where a fighter catching the ledge near this spot hangs: `gap` m out past

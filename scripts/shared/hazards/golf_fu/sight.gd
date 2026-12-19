@@ -97,7 +97,7 @@ static func risky_run(spec: Dictionary, from: Vector2, way: float, length: float
 ## The furthest centreline point toward the cup, at most `ahead` m along,
 ## that a ball here can roll to straight with `room` to spare either side
 ## (the cup itself once it is in sight). cup: where the cup is now; s0, s_cup:
-## how far along the hole `from` and the cup are (GolfFu.progress: right on a
+## how far along the hole `from` and the cup are (GolfFu.progress_at: right on a
 ## Bridge too).
 static func sight_ahead(spec: Dictionary, from: Vector2, room: float, ahead: float, cup: Vector2, s0: float,
 		s_cup: float) -> Vector2:
