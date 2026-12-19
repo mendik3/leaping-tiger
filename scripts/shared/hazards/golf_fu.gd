@@ -38,6 +38,10 @@ var gimmicks: Array = []
 ## Fighter ids that struck their own ball since the last round_step (in
 ## order): their families' struck() hooks run then, before the balls roll.
 var _struck: Array[int] = []
+## Fighter id -> how many times its ball has been moved somewhere else (a
+## Dunk, a trap lantern's throw-back, the dragon mouth, a boat drop): the
+## client plays "your ball went HERE" once per rise (docs/golf-fu-course.md).
+var relocations: Dictionary = {}
 
 
 func layout() -> Dictionary:
@@ -235,6 +239,7 @@ func leave(id: int) -> void:
 	_footing_s.erase(id)
 	_sanctioned.erase(id)
 	_struck.erase(id)
+	relocations.erase(id)
 	for g: GolfFuGimmick in gimmicks:
 		g.leave(id)
 
@@ -255,7 +260,12 @@ func stroke(id: int) -> void:
 ## Whether this fighter's ball is lost (a Dunk) and waiting to come back: it
 ## cannot be struck meanwhile.
 func is_lost(id: int) -> bool:
-	return lost.has(id)
+	if lost.has(id):
+		return true
+	for g: GolfFuGimmick in gimmicks:
+		if g.ball_hidden(self, id):
+			return true  # riding inside a trap lantern or the dragon
+	return false
 
 
 # --- The floor (GolfFuFloor) --------------------------------------------------
@@ -385,6 +395,30 @@ func friction_mult(pos: Vector3) -> float:
 	for g: GolfFuGimmick in gimmicks:
 		m *= g.friction_mult(self, pos)
 	return m
+
+
+## The surface inputs, per fighter, from the gimmick families.
+func walk_mult(id: int, pos: Vector3) -> float:
+	var m := 1.0
+	for g: GolfFuGimmick in gimmicks:
+		m *= g.walk_mult(self, id, pos)
+	return m
+
+
+func sprint_ok(id: int, pos: Vector3) -> bool:
+	for g: GolfFuGimmick in gimmicks:
+		if not g.sprint_ok(self, id, pos):
+			return false
+	return true
+
+
+func grip(id: int, pos: Vector3) -> float:
+	var out := 0.0
+	for g: GolfFuGimmick in gimmicks:
+		var k := g.grip(self, id, pos)
+		if k > 0.0:
+			out = k if out <= 0.0 else minf(out, k)
+	return out
 
 
 # --- Solids and gimmick families ------------------------------------------------
@@ -556,6 +590,34 @@ func round_step(sim: RoundSim) -> void:
 
 
 
+## Bots (BotBrain._golf_fu): the gimmick families' say on a putt from a ball
+## resting at `ball` (GolfFuGimmick.bot_goal, bot_wait, bot_pace).
+func bot_goal(ball: Vector2, goal: Vector2) -> Vector2:
+	for g: GolfFuGimmick in gimmicks:
+		goal = g.bot_goal(self, ball, goal)
+	return goal
+
+
+func bot_wait(ball: Vector2, goal: Vector2) -> bool:
+	for g: GolfFuGimmick in gimmicks:
+		if g.bot_wait(self, ball, goal):
+			return true
+	return false
+
+
+func bot_steer(at: Vector2, move: Vector2) -> Vector2:
+	for g: GolfFuGimmick in gimmicks:
+		move = g.bot_steer(self, at, move)
+	return move
+
+
+func bot_pace(ball: Vector2, goal: Vector2) -> float:
+	var m := 1.0
+	for g: GolfFuGimmick in gimmicks:
+		m *= g.bot_pace(self, ball, goal)
+	return m
+
+
 ## Whether a gimmick family moved this ball itself this tick (GolfFuGimmick.ball_step).
 func _ball_step(sim: RoundSim, id: int, shot: GongBall) -> bool:
 	for g: GolfFuGimmick in gimmicks:
@@ -586,6 +648,12 @@ func _take_footing(spec: Dictionary, id: int, at: Vector2) -> bool:
 	return true
 
 
+## Fighter id's ball is being moved somewhere else (a Dunk, a throw-back, a
+## ride): one more relocation (relocations).
+func relocated(id: int) -> void:
+	relocations[id] = int(relocations.get(id, 0)) + 1
+
+
 ## A ball is lost (a Dunk, GolfFuBall.dunk): sinking in a lost-ball zone, or
 ## falling into the void.
 func dunk(sim: RoundSim, id: int, shot: GongBall, sinking: bool) -> void:
@@ -600,7 +668,7 @@ func to_array() -> Array:
 	var view := []
 	for id: int in balls:
 		var shot := ball_for(id)
-		view.append([id, slots[id], shot.pos.x, shot.pos.y, shot.pos.z])
+		view.append([id, slots[id], shot.pos.x, shot.pos.y, shot.pos.z, int(relocations.get(id, 0))])
 	if not gimmicks.is_empty():
 		# The gimmick families' own view state, last, in their order.
 		var families: Array = ["g"]
@@ -627,6 +695,8 @@ func apply_array(view: Array) -> void:
 		var shot := ball_for(id)
 		shot.id = -2 - int(slots[id])
 		shot.pos = Vector3(entry[2], entry[3], entry[4])
+		if entry.size() > 5:
+			relocations[id] = int(entry[5])
 	for id: int in balls.keys():
 		if not seen.has(id):
 			balls.erase(id)

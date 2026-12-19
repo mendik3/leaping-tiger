@@ -157,6 +157,56 @@ func friction_mult(_course: GolfFu, _pos: Vector3) -> float:
 	return 1.0
 
 
+## Per fighter (Hazard's surface inputs): extra multiplier on fighter id's
+## walk here (rice, wading, a carried ball).
+func walk_mult(_course: GolfFu, _id: int, _pos: Vector3) -> float:
+	return 1.0
+
+
+## Whether fighter id may sprint here (not in rice, wading or carrying).
+func sprint_ok(_course: GolfFu, _id: int, _pos: Vector3) -> bool:
+	return true
+
+
+## How fast (m/s per second) fighter id's walking speed follows the stick
+## here (lacquer: a skid); 0: sure-footed. The surest grip of all families wins.
+func grip(_course: GolfFu, _id: int, _pos: Vector3) -> float:
+	return 0.0
+
+
+# --- Hidden balls and bots ------------------------------------------------------
+
+## Whether fighter id's ball is out of play for a moment (riding inside a
+## trap lantern or the dragon): it cannot be struck meanwhile (GolfFu.is_lost).
+func ball_hidden(_course: GolfFu, _id: int) -> bool:
+	return false
+
+
+## Bots: where to aim a ball resting at `ball`, given the goal so far (the
+## cup, or the furthest point along the path): a moving cup's lead, a
+## magnet's offset, a trap lantern's clear lane.
+func bot_goal(_course: GolfFu, _ball: Vector2, goal: Vector2) -> Vector2:
+	return goal
+
+
+## Bots: whether to hold a putt from `ball` toward `goal` this tick (a trap
+## lantern about to cross its line).
+func bot_wait(_course: GolfFu, _ball: Vector2, _goal: Vector2) -> bool:
+	return false
+
+
+## Bots: the way a bot at `at` walks, given the way it means to (unit or
+## zero): a family may steer it round its own trouble (a koi pond).
+func bot_steer(_course: GolfFu, _at: Vector2, move: Vector2) -> Vector2:
+	return move
+
+
+## Bots: a multiplier on the planned Swing's charge for a putt from `ball`
+## to `goal` (lacquer: softer).
+func bot_pace(_course: GolfFu, _ball: Vector2, _goal: Vector2) -> float:
+	return 1.0
+
+
 # --- Floor pieces this family added (GolfFuFloor) ----------------------------
 
 ## Whether this spot of one of this family's pieces is floor now (false: a

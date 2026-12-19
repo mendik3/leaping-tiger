@@ -1916,6 +1916,10 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	if _golf_stuck == 2:
 		_golf_rescue(me, course, own_ball, goal, resting, f)
 		return
+	# The gimmick families' say (a moving cup's lead, a magnet, a trap
+	# lantern's clear lane): `to_cup` keeps whether this is the putt at the cup.
+	var to_cup := goal == cup
+	goal = course.bot_goal(ball, goal)
 	var shot := ball.direction_to(goal)
 	var radius := me.stat("radius")
 	var half_arc := deg_to_rad(Rules.SWING_ARC_DEG * me.mod("swing_arc") * 0.5)
@@ -1957,7 +1961,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		if stand != Vector2.ZERO:
 			shot = turned
 			banked = true
-	if _golf_stuck == 1 and not (goal == cup and ball.distance_to(cup) < GOLF_FU_GREEN):
+	if _golf_stuck == 1 and not (to_cup and ball.distance_to(cup) < GOLF_FU_GREEN):
 		# The first fresh plan: the final line (a bank's too) turned a little
 		# (not a putt at the cup).
 		shot = shot.rotated(_golf_turn)
@@ -1972,19 +1976,22 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	if aligned and to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.12 and resting:
 		var putting := false
 		var gentle := -1.0  # on the green: the charge for a measured putt
-		if goal == cup and not banked and ball.distance_to(cup) < GOLF_FU_GREEN:
-			gentle = _golf_gentle(me, ball.distance_to(cup))
+		if to_cup and not banked and ball.distance_to(cup) < GOLF_FU_GREEN:
+			gentle = _golf_gentle(me, ball.distance_to(goal))
 			# Softer than any Swing (which would run past the cup too fast to
 			# drop): a tap (its first Combo hit). It drops the ball if it gets
 			# there, and else leaves it nearer for the next. A tap sends the
 			# ball straight away from the bot.
 			var tap: Dictionary = Rules.combo_hit(me.animal, 1)
 			if gentle < _golf_swing_charge(me, GOLF_FU_MIN_SWING) and not tap.is_empty() \
-					and ball.distance_to(cup) < GOLF_FU_TAP_FAR:
+					and ball.distance_to(goal) < GOLF_FU_TAP_FAR:
 				if off_line < GOLF_FU_TAP_LINE and to_ball.length() < float(tap["range"]) + Rules.GONG_BALL_RADIUS - 0.05:
 					putting = true
 				elif _golf_spot_free(course, ball - shot * GOLF_FU_TAP_STAND, radius, room):
 					close_in = true
+		if not close_in and course.bot_wait(ball, goal):
+			f.aim = shot  # lined up: wait for the line to clear (a trap lantern)
+			return
 		if not close_in:
 			_golf_press(me, shot, 0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), f)
 			return
@@ -1994,7 +2001,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		var across := Vector2(-stand.y, stand.x)
 		behind += across * (1.55 if across.dot(at - ball) >= 0.0 else -1.55)
 	if winding:
-		f.move = _golf_fu_walk(me, course, at, behind)
+		f.move = course.bot_steer(at, _golf_fu_walk(me, course, at, behind))  # (round a koi pond)
 	else:
 		behind = behind.clamp(-room, room)
 		f.move = _golf_round_solids(course, at, behind, radius, at.direction_to(behind))
@@ -2017,6 +2024,9 @@ func _golf_power(me: Fighter, course: GolfFu, own_ball: GongBall, goal: Vector2,
 	var power := clampf(ball.distance_to(goal) / 24.0, 0.3, 0.67) + slope
 	if gentle >= 0.0:
 		power = maxf(GOLF_FU_MIN_SWING, minf(gentle, 0.67) + slope)
+	# The gimmick families' say (lacquer: softer; rice: harder), never past a
+	# full charge (the bot would hold it for ever).
+	power = minf(power * course.bot_pace(ball, goal), maxf(power, 0.98))
 	return _golf_swing_charge(me, power)
 
 
@@ -2089,7 +2099,7 @@ func _golf_rescue(me: Fighter, course: GolfFu, own_ball: GongBall, goal: Vector2
 	var stand := _golf_stand(course, ball, shot, radius, half_arc, room)
 	var to := ball + stand * GOLF_FU_STAND if stand != Vector2.ZERO else ball
 	if GolfFu.winds(spec):
-		f.move = _golf_fu_walk(me, course, at, to)
+		f.move = course.bot_steer(at, _golf_fu_walk(me, course, at, to))
 	else:
 		to = to.clamp(-room, room)
 		f.move = _golf_round_solids(course, at, to, radius, at.direction_to(to))

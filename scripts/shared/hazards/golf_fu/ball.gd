@@ -151,6 +151,7 @@ static func confine(course: GolfFu, shot: GongBall, was_on: bool, sim: RoundSim,
 ## void, or sinking where it is), then comes back (while_lost).
 static func dunk(course: GolfFu, sim: RoundSim, id: int, shot: GongBall, sinking: bool) -> void:
 	course.lost[id] = [sim.fight_time, sinking]
+	course.relocated(id)
 	course._skipping_cup.erase(id)
 	course.strokes[id] = int(course.strokes[id]) + Rules.GOLF_FU_DUNK_STROKES
 	if sinking:

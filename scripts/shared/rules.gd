@@ -215,6 +215,124 @@ const GOLF_FU_PIECE_LINES := 5
 # --- Golf-Fu gimmick tunables, one block per builder (docs/golf-fu-engine.md):
 # add yours just below your own heading, so parallel work never meets.
 # Builder A (ball surfaces): GOLF_FU_<FAMILY>_... below.
+## Koi ponds (GolfFuPonds): lost-ball zones (a ball on the ground in one is
+## Dunked, sinking) where a fighter whose centre comes down in the water is
+## rung out, to come back on the bank (GolfFu.return_spot steps out of them).
+## Bots walk round the water GOLF_FU_PONDS_BOT_KEEP m clear of its edge,
+## turning aside within GOLF_FU_PONDS_BOT_LOOK m of it.
+const GOLF_FU_PONDS_BOT_KEEP := 1.1
+const GOLF_FU_PONDS_BOT_LOOK := 2.0
+## Stream channels (GolfFuStreams): a ball on the ground in one never runs
+## slower than GOLF_FU_STREAMS_SPEED m/s along the flow (the flow is a floor,
+## not a brake; it keeps any extra pace), eased in at GOLF_FU_STREAMS_GRIP
+## m/s per s; fighters in it drift GOLF_FU_STREAMS_PUSH m/s downstream.
+const GOLF_FU_STREAMS_SPEED := 6.0
+const GOLF_FU_STREAMS_GRIP := 30.0
+const GOLF_FU_STREAMS_PUSH := 2.0
+## Lacquer (GolfFuLacquer): balls roll at GOLF_FU_LACQUER_FRICTION of the
+## felt's drag; a fighter's walk follows the stick over GOLF_FU_LACQUER_GRIP s
+## from standstill to its walk (a skid), and knockback slides
+## GOLF_FU_LACQUER_KNOCK times as far (friction divided by it).
+const GOLF_FU_LACQUER_FRICTION := 0.25
+const GOLF_FU_LACQUER_GRIP := 0.4
+const GOLF_FU_LACQUER_KNOCK := 1.5
+## Bots putt softer on lacquer: this much of the charge.
+const GOLF_FU_LACQUER_BOT_PACE := 0.6
+## Sticky rice (GolfFuRice): a ball entering it keeps GOLF_FU_RICE_KEEP of its
+## speed, then rolls at GOLF_FU_RICE_FRICTION times the felt's drag; struck out
+## of it, it leaves at GOLF_FU_RICE_PACE. Fighters in it walk at
+## GOLF_FU_RICE_WALK and can't sprint.
+const GOLF_FU_RICE_KEEP := 0.2
+const GOLF_FU_RICE_FRICTION := 8.0
+const GOLF_FU_RICE_PACE := 0.6
+const GOLF_FU_RICE_WALK := 0.6
+## Gong walls (GolfFuGongWalls): gongs every GOLF_FU_GONG_WALLS_SPACING m on a
+## bend's outer rail, each a GOLF_FU_GONG_WALLS_RADIUS m disc standing
+## GOLF_FU_GONG_WALLS_DEPTH m into the fairway. A ball off one rebounds at
+## GOLF_FU_GONG_WALLS_BOUNCE times its speed (at most PROP_SPEED_MAX); a gong
+## then rests GOLF_FU_GONG_WALLS_REST s (an ordinary bounce). A knocked fighter
+## hitting one is bounced back at GOLF_FU_GONG_WALLS_KNOCK m/s, nothing more.
+const GOLF_FU_GONG_WALLS_SPACING := 5.0
+const GOLF_FU_GONG_WALLS_RADIUS := 0.7
+const GOLF_FU_GONG_WALLS_DEPTH := 0.4
+const GOLF_FU_GONG_WALLS_BOUNCE := 1.25
+const GOLF_FU_GONG_WALLS_REST := 0.3
+const GOLF_FU_GONG_WALLS_KNOCK := 4.0
+## Magnet jade (GolfFuMagnets): within its radius a rolling ball is pulled
+## toward the charm at GOLF_FU_MAGNETS_PULL m/s² x (1 - distance / radius); the
+## charm is a GOLF_FU_MAGNETS_CHARM m Bumper.
+const GOLF_FU_MAGNETS_PULL := 6.0
+const GOLF_FU_MAGNETS_CHARM := 0.7
+## The moving cup (GolfFuCupTrack): it slides between its groove's two ends
+## as a sine of the hole's clock, one period there and back. Bots aim where it
+## will be when the ball arrives (at GOLF_FU_CUP_TRACK_BOT_SPEED m/s average).
+const GOLF_FU_CUP_TRACK_BOT_SPEED := 3.0
+## Trap lanterns (GolfFuTraps): a ball on the ground within GOLF_FU_TRAP_RADIUS
+## of a lantern's floor point is caught, hidden GOLF_FU_TRAP_RIDE s, then drops
+## at rest on its exit (or GOLF_FU_TRAP_FALLBACK m further toward the
+## centreline, each time, while a ball rests there). Bots keep
+## GOLF_FU_TRAP_BOT_ROOM m more clear, plan the ball's path in
+## GOLF_FU_TRAP_BOT_STEP s steps, and try waits every GOLF_FU_TRAP_BOT_WAIT s.
+const GOLF_FU_TRAP_RADIUS := 0.9
+const GOLF_FU_TRAP_RIDE := 0.8
+const GOLF_FU_TRAP_FALLBACK := 1.4
+const GOLF_FU_TRAP_FALLBACKS := 4
+const GOLF_FU_TRAP_BOT_ROOM := 0.4
+const GOLF_FU_TRAP_BOT_STEP := 0.05
+const GOLF_FU_TRAP_BOT_WAIT := 0.1
+## A ball seen below this height (m over the floor) is on the ground: in
+## flight above it (a kicker, a drum), lanterns, rice, ponds and rockets
+## leave it be.
+const GOLF_FU_GROUNDED := 0.05
+## The dragon mouth (GolfFuMouths): its jaws are open GOLF_FU_MOUTH_OPEN s of
+## every GOLF_FU_MOUTH_CYCLE s; open, it swallows a ball meeting its mouth
+## (GOLF_FU_MOUTH_RADIUS m) at GOLF_FU_MOUTH_MIN to GOLF_FU_MOUTH_MAX m/s; the
+## ball rides GOLF_FU_MOUTH_RIDE s and leaves the tail at GOLF_FU_MOUTH_OUT
+## m/s. The head behind the mouth is a GOLF_FU_MOUTH_HEAD m Bumper, set
+## GOLF_FU_MOUTH_BACK m back.
+const GOLF_FU_MOUTH_CYCLE := 4.0
+const GOLF_FU_MOUTH_OPEN := 2.6
+const GOLF_FU_MOUTH_RADIUS := 0.9
+const GOLF_FU_MOUTH_MIN := 4.0
+const GOLF_FU_MOUTH_MAX := 7.0
+const GOLF_FU_MOUTH_RIDE := 2.5
+const GOLF_FU_MOUTH_OUT := 5.0
+const GOLF_FU_MOUTH_HEAD := 1.3
+const GOLF_FU_MOUTH_BACK := 1.6
+## Kickers (GolfFuKickers): a ball crossing a kicker's lip forward at its gate
+## speed or more (GOLF_FU_KICKER_MIN_SPEED unless its entry says) flies, given
+## its lift (m/s up) and flagged in flight (over rails and the void) until it
+## lands; slower, it rolls back off the ramp keeping GOLF_FU_KICKER_BACK of
+## its speed. Its ramp runs GOLF_FU_KICKER_LENGTH m back from the lip. A
+## flying ball that meets a Leg more than GOLF_FU_KICKER_RAIL_TOP m below its
+## floor is Dunked, not popped up onto it.
+const GOLF_FU_KICKER_MIN_SPEED := 8.0
+const GOLF_FU_KICKER_BACK := 0.6
+const GOLF_FU_KICKER_LENGTH := 2.0
+const GOLF_FU_KICKER_RAIL_TOP := 0.3
+## A launched ball leaves from the lip's height (m), as the ramp is drawn.
+const GOLF_FU_KICKER_LIP := 0.55
+## Rocket strips (GolfFuRocketStrips): a ball on an armed strip gets
+## GOLF_FU_ROCKET_BOOST m/s along it (at most GOLF_FU_ROCKET_SPEED_MAX), a
+## fighter on it is shoved GOLF_FU_ROCKET_SHOVE m/s along it (draining
+## GOLF_FU_ROCKET_DRAIN Balance); then it re-arms after GOLF_FU_ROCKET_REARM s.
+const GOLF_FU_ROCKET_BOOST := 6.0
+const GOLF_FU_ROCKET_SPEED_MAX := 18.0
+const GOLF_FU_ROCKET_SHOVE := 8.0
+const GOLF_FU_ROCKET_DRAIN := 0.0
+const GOLF_FU_ROCKET_LIFT := 0.15  ## the shove's upward share
+const GOLF_FU_ROCKET_REARM := 1.5
+## Pachinko pegs (GolfFuPegs): GOLF_FU_PEGS_RADIUS m posts in staggered rows,
+## the first GOLF_FU_PEGS_TOP m down the board and none past
+## GOLF_FU_PEGS_FOOT m before its foot, at least GOLF_FU_PEGS_MARGIN m in from
+## its sides; a ball keeps GOLF_FU_PEGS_BOUNCE of its speed into one.
+## The slot dividers are GOLF_FU_PEGS_WALL m either side of their line.
+const GOLF_FU_PEGS_RADIUS := 0.15
+const GOLF_FU_PEGS_TOP := 1.0
+const GOLF_FU_PEGS_FOOT := 0.5
+const GOLF_FU_PEGS_MARGIN := 0.7
+const GOLF_FU_PEGS_BOUNCE := 0.6
+const GOLF_FU_PEGS_WALL := 0.25
 const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
