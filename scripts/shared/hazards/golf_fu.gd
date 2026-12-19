@@ -23,44 +23,72 @@ func begin(sim: RoundSim) -> void:
 	var count := sim.fighters.size()
 	# Balls side by side across the way the hole heads off the tee.
 	var across := Vector2(0, 1)
-	# Each neighbour just out of the other's reach (GOLF_FU_TEE_MARGIN).
-	var offsets: Array[float] = []
-	var previous: Fighter = null
-	for id: int in sim.fighters:
-		var f: Fighter = sim.fighters[id]
-		var at := 0.0
-		if previous != null:
-			at = offsets[-1] + maxf(strike_reach(previous) + f.stat("radius"), strike_reach(f) + previous.stat("radius")) \
-				+ Rules.GOLF_FU_TEE_MARGIN
-		offsets.append(at)
-		previous = f
-	var span := offsets[-1] if count > 0 else 0.0
-	# The line's centre, across from the tee: kept GOLF_FU_TEE_RAIL inside the
-	# rails, and squeezed (closer, still side by side) only where it can't fit.
-	var centre := 0.0
+	var ahead := tee.direction_to(cup) if not tee.is_equal_approx(cup) else Vector2.RIGHT
 	var room := 2.0 * (Rules.GOLF_FU_HALF.y - Rules.GOLF_FU_TEE_RAIL)
 	if winds(spec):
-		var ahead := heading_at(tee)
+		ahead = heading_at(tee)
 		across = Vector2(-ahead.y, ahead.x)
 		room = 2.0 * (half_width(spec) - Rules.GOLF_FU_TEE_RAIL)
-	var squeeze := minf(1.0, room / span) if span > 0.0 else 1.0
-	if not winds(spec):
-		var edge := Rules.GOLF_FU_HALF.y - Rules.GOLF_FU_TEE_RAIL - span * squeeze * 0.5
-		centre = clampf(tee.y, -edge, edge) - tee.y
+	var line: Array[Fighter] = []
+	for id: int in sim.fighters:
+		line.append(sim.fighters[id])
+	# One line if it fits; three or four golfers on a tee too narrow for them
+	# stand in two rows instead (alternately; the second row a strike's reach
+	# further on), each row spaced the same way.
+	var rows := 1
+	if count >= 3 and _row_offsets(line).back() > room:
+		rows = 2
+	var row_gap := 0.0
+	for f: Fighter in line:
+		row_gap = maxf(row_gap, strike_reach(f) + f.stat("radius"))
+	var spots: Array[Vector2] = []  # per slot: (across, along)
+	spots.resize(count)
+	for row in rows:
+		var members: Array[Fighter] = []
+		var slots_in_row: Array[int] = []
+		for i in count:
+			if i % rows == row:
+				members.append(line[i])
+				slots_in_row.append(i)
+		if members.is_empty():
+			continue
+		var offsets := _row_offsets(members)
+		var span: float = offsets.back()
+		var squeeze := minf(1.0, room / span) if span > 0.0 else 1.0  # closer, still side by side
+		# The row's centre, kept GOLF_FU_TEE_RAIL inside the rails.
+		var centre := 0.0
+		if not winds(spec):
+			var edge := Rules.GOLF_FU_HALF.y - Rules.GOLF_FU_TEE_RAIL - span * squeeze * 0.5
+			centre = clampf(tee.y, -edge, edge) - tee.y
+		for k in members.size():
+			spots[slots_in_row[k]] = Vector2(centre + (offsets[k] - span * 0.5) * squeeze,
+				row * (row_gap + Rules.GOLF_FU_TEE_MARGIN))
 	for id: int in sim.fighters:
 		var slot := balls.size()
-		var offset := centre + (offsets[slot] - span * 0.5) * squeeze
 		var shot := GongBall.new()
 		shot.id = -2 - slot  # outside player IDs, bot IDs and the Gongball's ball's ID
-		var at := tee + across * offset
+		var at := tee + across * spots[slot].x + ahead * spots[slot].y
 		shot.pos = Vector3(at.x, 0, at.y)
 		balls[id] = shot
 		slots[id] = slot
 		strokes[id] = 0
 		var f: Fighter = sim.fighters[id]
-		var way := heading_at(tee) if winds(spec) else (tee.direction_to(cup) if not tee.is_equal_approx(cup) else Vector2.RIGHT)
-		f.pos = spawn_near_ball(id, f.stat("radius"), way)
-		f.facing = way if winds(spec) else Vector2(f.pos.x, f.pos.z).direction_to(cup)
+		f.pos = spawn_near_ball(id, f.stat("radius"), ahead)
+		f.facing = ahead if winds(spec) else Vector2(f.pos.x, f.pos.z).direction_to(cup)
+
+
+## Where each golfer in a row stands across it, the first at 0: every
+## neighbour just out of the other's reach (GOLF_FU_TEE_MARGIN).
+static func _row_offsets(members: Array[Fighter]) -> Array[float]:
+	var offsets: Array[float] = []
+	for i in members.size():
+		var at := 0.0
+		if i > 0:
+			var a := members[i - 1]
+			var b := members[i]
+			at = offsets[-1] + maxf(strike_reach(a) + b.stat("radius"), strike_reach(b) + a.stat("radius")) + Rules.GOLF_FU_TEE_MARGIN
+		offsets.append(at)
+	return offsets
 
 
 ## How far from its centre this fighter's furthest strike lands on a rival's
@@ -598,18 +626,6 @@ func round_step(sim: RoundSim) -> void:
 		shot.vel = Vector3.ZERO
 		holed = true
 		sim.events.append({"t": "golf_fu_cup", "id": winner, "strokes": strokes[winner], "holed": true})
-		sim.finish_hole(winner)
-	elif sim.fight_time >= Rules.GOLF_FU_TIME_LIMIT:
-		var best := INF
-		var winding := winds(layout())
-		for id: int in balls:
-			var shot := ball_for(id)
-			var at := Vector2(shot.pos.x, shot.pos.z)
-			# Nearest to the cup: along the path on a winding hole.
-			var distance := to_cup(at) if winding else at.distance_squared_to(cup)
-			if distance < best:
-				best = distance
-				winner = id
 		sim.finish_hole(winner)
 
 

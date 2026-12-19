@@ -76,7 +76,6 @@ const GOLF_FU_DRAIN_MULT := 2.0
 ## purpose. GOLF_FU_TEE_SPACING is about the widest such gap: the drawn tee box.
 const GOLF_FU_TEE_MARGIN := 0.25
 const GOLF_FU_TEE_SPACING := 4.5
-const GOLF_FU_TIME_LIMIT := 150.0
 const GOLF_FU_CUP_RADIUS := 0.63
 const GOLF_FU_CUP_SPEED := 5.4
 const GOLF_FU_SAND_DRAG := 5.0

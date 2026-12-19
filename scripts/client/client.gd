@@ -5280,8 +5280,10 @@ func _update_hud() -> void:
 	if battle_golf:
 		twist = "Race to the cup"
 		var strokes: Dictionary = course["strokes"]
-		var time_left := ceili(maxf(0.0, Rules.GOLF_FU_TIME_LIMIT - ft))
-		_course_score.text = "%d shots  ·  %ds left" % [int(strokes.get(my_id, 0)), time_left]
+		_course_score.text = "%d shots" % int(strokes.get(my_id, 0))
+		# Under the fighters' icons and Balance gauges, never over them.
+		var rows := _hud_rows.get_global_rect()
+		_course_score.position = Vector2(rows.position.x, rows.end.y + 6.0)
 		if ringouts.has(my_id):
 			var remaining := ceili(maxf(0.0, Rules.GOLF_FU_RESPAWN_TIME - (ft - float(ringouts[my_id]))))
 			_course_score.text += "  ·  Back in %d" % remaining
