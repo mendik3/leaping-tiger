@@ -20,6 +20,10 @@ var gong_golf: bool = false
 var golf_fu: bool = false
 var course_scores: Dictionary = {}
 var course_winners: Array[int] = []
+## Golf-Fu: the hole the course starts on (an index into
+## Rules.GOLF_FU_COURSES; the Room's arena choice when that is a hole). The
+## holes after it follow in order, round to the first, every hole once.
+var first_hole: int = 0
 ## Boss Rush (ADR 0014): the Boss fought this Round (Rules.BOSSES), ""
 ## otherwise. Every fighter is on one team; a Round is won by defeating the
 ## Boss and lost when the team Stock pool runs out.
@@ -96,6 +100,7 @@ func setup(entries: Array, choice: String, twists: bool, teams: bool, seed_value
 		wins[int(e["id"])] = 0
 		if golf_fu:
 			course_scores[int(e["id"])] = 0
+	first_hole = maxi(0, Rules.GOLF_FU_COURSES.keys().find(choice)) if golf_fu else 0
 	arena_choice = Rules.clean_arena_choice(choice)
 	twists_on = twists and not practice and not gong_golf and not golf_fu and boss_id == ""
 	stock_count = clampi(stocks, Rules.MIN_STOCKS, Rules.MAX_STOCKS)
@@ -270,7 +275,8 @@ func _mirror_gong_score() -> void:
 ## The chosen arena, or with "random" any arena but the last one played.
 func _pick_arena() -> String:
 	if golf_fu:
-		return String(Rules.GOLF_FU_COURSES.keys()[round_number - 1])
+		var holes: Array = Rules.GOLF_FU_COURSES.keys()
+		return String(holes[(first_hole + round_number - 1) % holes.size()])
 	if gong_golf:
 		return Rules.MODE_GONG_GOLF
 	var arena := arena_choice

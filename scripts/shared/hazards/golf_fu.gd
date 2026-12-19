@@ -17,21 +17,31 @@ func layout() -> Dictionary:
 
 
 func begin(sim: RoundSim) -> void:
-	var tee: Vector2 = layout()["tee"]
-	var cup: Vector2 = layout()["cup"]
+	var spec := layout()
+	var tee: Vector2 = spec["tee"]
+	var cup: Vector2 = spec["cup"]
 	var count := sim.fighters.size()
+	# Balls side by side across the way the hole heads off the tee.
+	var across := Vector2(0, 1)
+	var spacing := Rules.GOLF_FU_TEE_SPACING
+	if winds(spec):
+		var ahead := heading_at(tee)
+		across = Vector2(-ahead.y, ahead.x)
+		if count > 1:
+			spacing = minf(spacing, 2.0 * (half_width(spec) - Rules.GOLF_FU_TEE_RAIL) / (count - 1))
 	for id: int in sim.fighters:
 		var slot := balls.size()
-		var offset := (float(slot) - (count - 1) * 0.5) * Rules.GOLF_FU_TEE_SPACING
+		var offset := (float(slot) - (count - 1) * 0.5) * spacing
 		var shot := GongBall.new()
 		shot.id = -2 - slot  # outside player IDs, bot IDs and the Gongball's ball's ID
-		shot.pos = Vector3(tee.x, 0, tee.y + offset)
+		var at := tee + across * offset
+		shot.pos = Vector3(at.x, 0, at.y)
 		balls[id] = shot
 		slots[id] = slot
 		strokes[id] = 0
 		var f: Fighter = sim.fighters[id]
 		f.pos = spawn_near_ball(id, f.stat("radius"))
-		f.facing = Vector2(f.pos.x, f.pos.z).direction_to(cup)
+		f.facing = heading_at(tee) if winds(spec) else Vector2(f.pos.x, f.pos.z).direction_to(cup)
 
 
 func ball_for(id: int) -> GongBall:
@@ -48,7 +58,16 @@ func ball_by_target(id: int) -> GongBall:
 func spawn_near_ball(id: int, radius: float) -> Vector3:
 	var shot := ball_for(id)
 	var at := Vector2(shot.pos.x, shot.pos.z)
-	var cup: Vector2 = layout()["cup"]
+	var spec := layout()
+	if winds(spec):
+		# Behind the ball the way the path comes from, well inside the rails.
+		var spot := at - heading_at(at) * 2.0
+		var near: Vector2 = path_nearest(spec, spot)[0]
+		var keep := half_width(spec) - (radius + 0.75)
+		if spot.distance_to(near) > keep:
+			spot = near + near.direction_to(spot) * keep
+		return resolve_solid(Vector3(spot.x, 0, spot.y), radius)
+	var cup: Vector2 = spec["cup"]
 	var behind := at - (at.direction_to(cup) if not at.is_equal_approx(cup) else Vector2.RIGHT) * 2.0
 	var half := Rules.GOLF_FU_HALF - Vector2.ONE * (radius + 0.75)
 	behind = behind.clamp(-half, half)
@@ -66,12 +85,52 @@ func stroke(id: int) -> void:
 		strokes[id] = int(strokes[id]) + 1
 
 
+## The straight strip's rim (a winding hole overrides every floor test below).
 func floor_radius(direction: Vector2, arena_radius: float) -> float:
 	if direction.is_zero_approx():
 		return arena_radius
 	var x := INF if is_zero_approx(direction.x) else Rules.GOLF_FU_HALF.x / absf(direction.x)
 	var z := INF if is_zero_approx(direction.y) else Rules.GOLF_FU_HALF.y / absf(direction.y)
 	return minf(x, z)
+
+
+## A winding hole's floor: within its half-width of the centreline.
+func on_floor(pos: Vector2, arena_radius: float, margin := 0.0) -> bool:
+	var spec := layout()
+	if not winds(spec):
+		return super.on_floor(pos, arena_radius, margin)
+	return path_distance(spec, pos) + margin <= half_width(spec)
+
+
+func floor_inward(pos: Vector2, arena_radius: float) -> Vector2:
+	var spec := layout()
+	if not winds(spec):
+		return super.floor_inward(pos, arena_radius)
+	var toward := (path_nearest(spec, pos)[0] as Vector2) - pos
+	return toward.normalized() if toward.length() > 0.01 else Vector2.ZERO
+
+
+func under_floor(pos: Vector2, arena_radius: float) -> bool:
+	var spec := layout()
+	if not winds(spec):
+		return super.under_floor(pos, arena_radius)
+	return path_distance(spec, pos) <= half_width(spec)
+
+
+## Out from the nearest centreline point: back toward it is back onto the fairway.
+func rim_outward(pos: Vector2, arena_radius: float) -> Vector2:
+	var spec := layout()
+	if not winds(spec):
+		return super.rim_outward(pos, arena_radius)
+	return (pos - (path_nearest(spec, pos)[0] as Vector2)).normalized()
+
+
+func ledge_spot(pos: Vector2, arena_radius: float, gap: float) -> Vector2:
+	var spec := layout()
+	if not winds(spec):
+		return super.ledge_spot(pos, arena_radius, gap)
+	var near: Vector2 = path_nearest(spec, pos)[0]
+	return near + (pos - near).normalized() * (half_width(spec) + gap)
 
 
 func resolve_solid(pos: Vector3, radius: float) -> Vector3:
@@ -102,6 +161,240 @@ func blocks_swing(from: Vector3, to: Vector3) -> bool:
 	return false
 
 
+# --- Winding holes ------------------------------------------------------------
+# A course with a "path" (Rules.GOLF_FU_LEG_GAP): its fairway is a band round
+# a centreline of straights and arcs. Everything here is a pure function of
+# the course's Rules entry; the centreline is worked out once per course and
+# kept in _shapes, the same on every machine, and never changed after.
+
+## Course title -> its centreline: {"pieces": [...], "knots": [s at each
+## waypoint], "length": m}. A piece is [0, from, to, s at from, length] for a
+## straight, or [1, centre, radius, start angle, signed sweep, s at start,
+## length] for an arc.
+static var _shapes: Dictionary = {}
+
+
+## Whether this course is a winding hole (a "path"), not the straight strip.
+static func winds(spec: Dictionary) -> bool:
+	return spec.has("path")
+
+
+## The fairway's half-width on a winding hole.
+static func half_width(spec: Dictionary) -> float:
+	return float(spec["width"])
+
+
+static func _shape(spec: Dictionary) -> Dictionary:
+	var key := String(spec["title"])
+	if not _shapes.has(key):
+		_shapes[key] = _build_shape(spec["path"], float(spec["bend"]))
+	return _shapes[key]
+
+
+## Rounds each waypoint's corner into an arc of radius `bend`, or less where
+## the straights either side are too short for it (each corner may use up to
+## half of a straight between two corners, all of one at either end).
+static func _build_shape(points: Array, bend: float) -> Dictionary:
+	var pieces: Array = []
+	var knots: Array[float] = [0.0]
+	var s := 0.0
+	var cur: Vector2 = points[0]
+	var last := points.size() - 1
+	for i in range(1, last + 1):
+		var p: Vector2 = points[i]
+		if i == last:
+			s = _add_straight(pieces, cur, p, s)
+			knots.append(s)
+			break
+		var before: Vector2 = points[i - 1]
+		var after: Vector2 = points[i + 1]
+		var u := before.direction_to(p)
+		var v := p.direction_to(after)
+		var turn := u.angle_to(v)
+		if absf(turn) < 0.0001:
+			s = _add_straight(pieces, cur, p, s)
+			knots.append(s)
+			cur = p
+			continue
+		var tn := tan(absf(turn) * 0.5)
+		var room_in := before.distance_to(p) * (1.0 if i == 1 else 0.5)
+		var room_out := p.distance_to(after) * (1.0 if i + 1 == last else 0.5)
+		var t := minf(bend * tn, minf(room_in, room_out))
+		var radius := t / tn
+		var start := p - u * t
+		s = _add_straight(pieces, cur, start, s)
+		var side := signf(turn)
+		var centre := start + Vector2(-u.y, u.x) * side * radius
+		var length := radius * absf(turn)
+		pieces.append([1, centre, radius, (start - centre).angle(), turn, s, length])
+		knots.append(s + length * 0.5)
+		s += length
+		cur = p + v * t
+	return {"pieces": pieces, "knots": knots, "length": s}
+
+
+static func _add_straight(pieces: Array, from: Vector2, to: Vector2, s: float) -> float:
+	var length := from.distance_to(to)
+	if length > 0.0001:
+		pieces.append([0, from, to, s, length])
+	return s + length
+
+
+## The nearest centreline point to this spot on a winding hole: [that point,
+## its distance along the path (m from the tee end), how that distance
+## changes per metre moved here (x, z; zero beyond either end)].
+static func path_nearest(spec: Dictionary, at: Vector2) -> Array:
+	var shape := _shape(spec)
+	var pieces: Array = shape["pieces"]
+	var best_d := INF
+	var best := []
+	for k in pieces.size():
+		var piece: Array = pieces[k]
+		var point: Vector2
+		var s: float
+		var rate := Vector2.ZERO
+		if int(piece[0]) == 0:
+			var a: Vector2 = piece[1]
+			var ab: Vector2 = (piece[2] as Vector2) - a
+			var length := float(piece[4])
+			var t := clampf((at - a).dot(ab) / (length * length), 0.0, 1.0)
+			point = a + ab * t
+			s = float(piece[3]) + t * length
+			if (t > 0.0 or k > 0) and (t < 1.0 or k < pieces.size() - 1):
+				rate = ab / length
+		else:
+			var centre: Vector2 = piece[1]
+			var radius := float(piece[2])
+			var a0 := float(piece[3])
+			var sweep := float(piece[4])
+			var off := at - centre
+			var r := off.length()
+			var along := angle_difference(a0, off.angle()) * signf(sweep) if r > 0.0001 else -1.0
+			if along >= 0.0 and along <= absf(sweep):
+				var out := off / r
+				point = centre + out * radius
+				s = float(piece[5]) + radius * along
+				rate = Vector2(-out.y, out.x) * signf(sweep) * (radius / r)
+			else:
+				# Off the arc's span: its nearer end (a straight joins there).
+				var first := centre + Vector2.from_angle(a0) * radius
+				var second := centre + Vector2.from_angle(a0 + sweep) * radius
+				var end := a0
+				point = first
+				s = float(piece[5])
+				if at.distance_squared_to(second) < at.distance_squared_to(first):
+					end = a0 + sweep
+					point = second
+					s += float(piece[6])
+				rate = Vector2(-sin(end), cos(end)) * signf(sweep)
+		var d := at.distance_squared_to(point)
+		if d < best_d:
+			best_d = d
+			best = [point, s, rate]
+	return best
+
+
+## How far this spot is from a winding hole's centreline (m).
+static func path_distance(spec: Dictionary, at: Vector2) -> float:
+	return at.distance_to(path_nearest(spec, at)[0] as Vector2)
+
+
+## The centreline point at distance s along a winding hole (clamped to its
+## ends), and the unit direction the path heads there: [point, direction].
+static func path_at(spec: Dictionary, s: float) -> Array:
+	var shape := _shape(spec)
+	var pieces: Array = shape["pieces"]
+	s = clampf(s, 0.0, float(shape["length"]))
+	for k in pieces.size():
+		var piece: Array = pieces[k]
+		var s0 := float(piece[3] if int(piece[0]) == 0 else piece[5])
+		var length := float(piece[4] if int(piece[0]) == 0 else piece[6])
+		if s > s0 + length and k < pieces.size() - 1:
+			continue
+		var t := clampf((s - s0) / length, 0.0, 1.0)
+		if int(piece[0]) == 0:
+			var a: Vector2 = piece[1]
+			var b: Vector2 = piece[2]
+			return [a.lerp(b, t), a.direction_to(b)]
+		var angle := float(piece[3]) + float(piece[4]) * t
+		var out := Vector2.from_angle(angle)
+		return [(piece[1] as Vector2) + out * float(piece[2]), Vector2(-out.y, out.x) * signf(float(piece[4]))]
+	return [Vector2.ZERO, Vector2.RIGHT]
+
+
+## The whole centreline's length on a winding hole (m).
+static func path_length(spec: Dictionary) -> float:
+	return float(_shape(spec)["length"])
+
+
+## The path's own height at distance s (spec "heights" at each waypoint,
+## eased in and out between them) and its rise per metre along: [h, rise].
+static func path_height(spec: Dictionary, s: float) -> Vector2:
+	var knots: Array[float] = _shape(spec)["knots"]
+	var heights: Array = spec["heights"]
+	if s <= knots[0]:
+		return Vector2(float(heights[0]), 0.0)
+	for i in range(1, knots.size()):
+		if s <= knots[i]:
+			var span := knots[i] - knots[i - 1]
+			var u := (s - knots[i - 1]) / span if span > 0.0001 else 1.0
+			var h0 := float(heights[i - 1])
+			var h1 := float(heights[i])
+			return Vector2(h0 + (h1 - h0) * u * u * (3.0 - 2.0 * u),
+				(h1 - h0) * 6.0 * u * (1.0 - u) / span if span > 0.0001 else 0.0)
+	return Vector2(float(heights[heights.size() - 1]), 0.0)
+
+
+## Which way along the path a winding hole heads at this spot (unit).
+func heading_at(at: Vector2) -> Vector2:
+	var spec := layout()
+	return path_at(spec, float(path_nearest(spec, at)[1]))[1]
+
+
+## How far a ball here still has to go to the cup: along the path on a
+## winding hole, straight on the strip.
+func to_cup(at: Vector2) -> float:
+	var spec := layout()
+	var cup: Vector2 = spec["cup"]
+	if not winds(spec):
+		return at.distance_to(cup)
+	return absf(float(path_nearest(spec, cup)[1]) - float(path_nearest(spec, at)[1]))
+
+
+## Whether a straight line stays on a winding hole's fairway with this much
+## room either side (sampled every half metre). Always true on the strip.
+func clear_line(from: Vector2, to: Vector2, room: float) -> bool:
+	var spec := layout()
+	if not winds(spec):
+		return true
+	var steps := maxi(1, ceili(from.distance_to(to) / 0.5))
+	for k in steps + 1:
+		if path_distance(spec, from.lerp(to, float(k) / steps)) + room > half_width(spec):
+			return false
+	return true
+
+
+## For bots on a winding hole: the furthest centreline point toward the cup,
+## at most `ahead` m along, that a ball here can roll to straight with `room`
+## to spare either side (the cup itself once it is in sight).
+func sight_ahead(from: Vector2, room: float, ahead: float) -> Vector2:
+	var spec := layout()
+	var cup: Vector2 = spec["cup"]
+	var s_cup := float(path_nearest(spec, cup)[1])
+	var s0 := float(path_nearest(spec, from)[1])
+	if clear_line(from, cup, room) and s_cup - s0 <= ahead:
+		return cup
+	var best: Vector2 = path_at(spec, minf(s0 + 1.0, s_cup))[0]
+	var k := s0 + 2.0
+	while k <= minf(s0 + ahead, s_cup):
+		var p: Vector2 = path_at(spec, k)[0]
+		if not clear_line(from, p, room):
+			break
+		best = p
+		k += 1.0
+	return best
+
+
 # --- Terrain ------------------------------------------------------------------
 
 ## The course's ground height at this spot (spec: a GOLF_FU_COURSES entry).
@@ -109,6 +402,8 @@ func blocks_swing(from: Vector3, to: Vector3) -> bool:
 ## drawn at, and the real ground balls roll on.
 static func terrain_at(spec: Dictionary, at: Vector2) -> float:
 	var h := float(spec.get("base", 0.0))
+	if winds(spec):
+		h += path_height(spec, float(path_nearest(spec, at)[1])).x
 	for slope: Vector3 in spec.get("slopes", []):
 		h += slope.z * clampf((at.x - slope.x) / (slope.y - slope.x), 0.0, 1.0)
 	for mound: Vector4 in spec.get("mounds", []):
@@ -121,6 +416,9 @@ static func terrain_at(spec: Dictionary, at: Vector2) -> float:
 ## The ground's gradient here: rise per metre along x and z.
 static func terrain_slope(spec: Dictionary, at: Vector2) -> Vector2:
 	var g := Vector2.ZERO
+	if winds(spec):
+		var near := path_nearest(spec, at)
+		g += (near[2] as Vector2) * path_height(spec, float(near[1])).y
 	for slope: Vector3 in spec.get("slopes", []):
 		if at.x > slope.x and at.x < slope.y:
 			g.x += slope.z / (slope.y - slope.x)
@@ -239,9 +537,12 @@ func round_step(sim: RoundSim) -> void:
 		sim.finish_hole(winner)
 	elif sim.fight_time >= Rules.GOLF_FU_TIME_LIMIT:
 		var best := INF
+		var winding := winds(layout())
 		for id: int in balls:
 			var shot := ball_for(id)
-			var distance := Vector2(shot.pos.x, shot.pos.z).distance_squared_to(cup)
+			var at := Vector2(shot.pos.x, shot.pos.z)
+			# Nearest to the cup: along the path on a winding hole.
+			var distance := to_cup(at) if winding else at.distance_squared_to(cup)
 			if distance < best:
 				best = distance
 				winner = id
@@ -332,6 +633,25 @@ func _roll_ball_to_cup(sim: RoundSim, id: int, shot: GongBall, cup: Vector2, now
 
 ## The low rail contains balls. Fighters still cross the edge and fall.
 func _confine_ball(shot: GongBall) -> void:
+	var spec := layout()
+	if winds(spec):
+		# Off the rail along its normal: out from the nearest centreline point.
+		var at := Vector2(shot.pos.x, shot.pos.z)
+		var near: Vector2 = path_nearest(spec, at)[0]
+		var limit := half_width(spec) - Rules.GONG_BALL_RADIUS
+		var off := at - near
+		if off.length() > limit:
+			var out := off.normalized()
+			at = near + out * limit
+			shot.pos.x = at.x
+			shot.pos.z = at.y
+			var flat := Vector2(shot.vel.x, shot.vel.z)
+			var into := flat.dot(out)
+			if into > 0.0:
+				flat -= out * into * (1.0 + Rules.GONG_WALL_BOUNCE)
+				shot.vel.x = flat.x
+				shot.vel.z = flat.y
+		return
 	var half := Rules.GOLF_FU_HALF - Vector2.ONE * Rules.GONG_BALL_RADIUS
 	if absf(shot.pos.x) > half.x:
 		var side := signf(shot.pos.x)

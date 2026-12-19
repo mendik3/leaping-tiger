@@ -5882,6 +5882,9 @@ func _apply_room_opts() -> void:
 	# --rung N: the ladder's starting rung (1 for the first Boss).
 	if opts.has("rung"):
 		Net.set_rung(int(opts["rung"]) - 1)
+	# --hole ID: Golf-Fu starts on this hole (Rules.GOLF_FU_COURSES), the rest after it.
+	if opts.has("hole"):
+		Net.set_arena(String(opts["hole"]))
 	for i in int(opts.get("add-bots", 0)):
 		Net.add_bot()
 	if opts.has("teams"):
