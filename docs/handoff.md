@@ -39,17 +39,40 @@ Open follow-ups:
 - **A second move while vanished.** While vanished, the Monkey's player can reappear with a staff strike: he stretches his staff out to full length in a long, narrow line along his aim (like the Monkey King's growing staff). It's a new strike, so decide with the user whether a Parry can turn it back, its reach, width, power and drain (tunables in `rules.gd`), and which button triggers it (Signature again already means "reappear"; Swing while vanished is one option).
 - A sound for the staff strike (sound-effects-master).
 
-### Golf-Fu winding holes (branch `worktree-agent-a8712a2383c0fa39d`, not merged)
-Two new holes that wind and climb: Serpent Switchback and Pagoda Spiral (`path`, `width`, `bend`, `heights` in `GOLF_FU_COURSES`). Waiting for the user to play them (`--mode golf_fu --hole serpent_switchback`). Tests: `tests/hazards/test_golf_fu_winding.gd`; old holes checked unchanged tick for tick with seeded bots. Open: sounds, more winding holes, bot putting on winding greens.
+### Golf-Fu course redesign (paused 2026-12-19; about two-thirds done)
+The plan: nine winding minigolf holes (130-300 m each) built around gimmicks. Spec: `docs/golf-fu-course.md`; sketches: `docs/golf-fu-sketches/` (`overview.png` shows all nine). How the code is split: `docs/golf-fu-engine.md` (each gimmick family is its own file under `scripts/shared/hazards/golf_fu/gimmicks/`, with its own test hole, view handler and tests).
 
-### Golf-Fu course engine (branch `worktree-agent-a72cb7db274af7458`, not merged)
-Groundwork for the course redesign (`docs/golf-fu-course.md`): per-waypoint `widths`, furniture placed `along` the path (s, across), rail-less `open` stretches and `lost` zones (a ball there is a Dunk: back where it was struck from after `GOLF_FU_DUNK_TIME`), a rung-out golfer coming back where it went off, and the Room's hole picker (the full course or one hole). `--hole ID` now plays that one hole (`--hole course`: the full course). The test hole `proving_ground` (`Rules.GOLF_FU_TEST_COURSES`) is picked only on a host run with `--test-holes`. Tests: `tests/hazards/test_golf_fu_engine.gd`. Open: a ball can fly off an open stretch onto another leg (a shortcut, by design or not); bots never chip or bank off a missing rail on purpose.
+**In main (reviewed, tests and smoke pass):**
+- the course engine: modules, the floor interface, Bridges, walls and hedges, gimmick hooks
+- the fighter rules: equal speeds in Golf-Fu; the Front-runner (15 m ahead: no sprint and a red lantern, off below 10 m); front rows rotating each hole; landing on another Leg is a Ring-out; 4 s respawn; no time limit
+- bot fixes: lone bots always hole out
+- the moving floors (builder C): windy Plank with the jade wind dragon, see-saw, crumbling tiles, turning courtyard, carry zones, tide and dragon boats
+- the ball surfaces (builder A): lacquer, rice, koi ponds and stream, kickers, rocket strips, ball-only pachinko pegs, magnet jade, gong walls, moving cup, one-way trap lanterns, dragon mouth
+- the HUD: off-screen ball arrow, "your ball went HERE" moment, hole map, flyover, hole picker
+- all the obstacle models (`golf_fu_props.gd`), effects (`scripts/client/golf_fu_fx/`) and sounds (`assets/audio/sfx/golf_fu_*`)
 
-### Golf-Fu terrain follow-ups (open)
-- rules-reviewer was never run on the terrain work.
-- Fighters stay on the flat sim floor (drawn at terrain height); really climbing would mean reworking `Fighter.step`. Only if asked.
-- Hit sparks and effects other than fighters/balls/projectiles aren't lifted onto terrain.
-- No new sounds for Risers/Sliders/landings yet.
+**Paused branches on GitHub (each ends with a "WIP (paused)" commit; build/REPORT.md, where saved, has the details):**
+1. `golf-fu/strikers` (builder B): spinning dummies and the three-dummy gauntlet, water-wheels, gong gate, temple bell, abacus, taiko drums. Reviewed twice, with all must-fixes done. Last two asks were in progress: widen the gauntlet's timing slack from about 0.1 s to at least 0.3 s, with a test; fix the lone rabbit bot on `test_mook_jongs` and make the bot tests cover every animal. Then the rules-reviewer, merge to main, and smoke.
+2. `golf-fu/holes-1-bamboo-jade-thunder`: Bamboo Bend, Jade Pavilion and Thunder Drums are laid out with their non-striker gimmicks, with hole tests. It had merged the strikers and was working on slow bots at the abacus (worse on lacquer). The user played Jade Pavilion, Bamboo Bend and Thunder Drums once; no feedback yet.
+3. `golf-fu/holes-2-lantern-bell-waterfall`: Lantern Banks, Bell Temple and Waterfall Run geometry and non-striker gimmicks (plus a stairs family), in progress.
+4. `golf-fu/holes-3-river-dragon-cloud`: River Festival, Dragon Spine and Cloud Stair, early. It was writing the hole tests when paused, and they may not pass yet.
+
+**To resume:** finish 1 and merge it. Then each hole branch merges main, finishes its holes (with bots holing out alone for every animal, a 4-bot match finishing, rollback checks, and screenshots), gets a Fable review and the rules-reviewer, and merges. The user plays each batch. Then:
+- remove the old holes (ember_links, serpent_switchback, pagoda_spiral and the rest) and the test hole new_bamboo_bend, and update the README
+- the stage-designer does nine code-only backdrops and floor textures, once the user is happy with the hole shapes
+- a playtester balance bench, then smoke
+
+**Decisions made:**
+- pachinko pegs are ball-only (fighters step over them)
+- trap lanterns don't touch fighters
+- off-screen arrow for your own ball only
+- no chip shots (kicker ramps instead)
+- strokes don't count; no time limit
+- a Ring-out returns you where you fell
+
+**Open for the user:** should a Smashed fighter bounce off Golf-Fu's high walls and stay in (built that way for now, as recommended) or still fly out?
+
+**Working rules for this project:** helpers never open game windows on the user's screen (headless, or off-screen with `--position 4000,4000 --resolution 640x360`); a fresh Fable review of every piece before merging; the rules-reviewer before committing.
 
 ## Releasing on itch.io
 Page: https://mendik3.itch.io/leaping-tiger, butler target `mendik3/leaping-tiger`, channels `mac` and `windows`. See `docs/release.md`. butler needs a terminal for login, so the user logs in once by hand (`butler login`); after that push with `butler push build/release/<v>/<target> mendik3/leaping-tiger:<channel> --userversion <v>`.
