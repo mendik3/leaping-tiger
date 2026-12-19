@@ -1064,13 +1064,13 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 			pts[i] = pts[i].lerp(pose[i], whip.w)
 		face = face.slerp(-Vector2.from_angle(whip.z), whip.w)
 	if pact == DragonBoss.Act.DEFEATED and _defeat_t < 0.0:
-		_start_defeat(head, pts, false)  # no event seen (joined late): from here
+		_start_defeat(head, pts, bool(ps[28]))  # no event seen (joined late): from here, lying as she is
 	# Online, the defeating blow may have been predicted and rolled back
 	# (dragon_defeated is not confirmed-only): if the drawn snapshots keep
 	# showing her not Defeated well past the event's lead (the draw delay and
 	# her hit-stop), the defeat is called off and she is whole again.
 	if _defeat_t >= 0.0 and pact != DragonBoss.Act.DEFEATED:
-		_undefeat_t += delta
+		_undefeat_t += minf(delta, 0.1)  # one long frame (a hitch) must not call off a real defeat
 		if _undefeat_t > DEFEAT_UNDO:
 			_cancel_defeat()
 	else:
