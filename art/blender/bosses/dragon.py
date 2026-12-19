@@ -28,7 +28,7 @@ The contract with the game:
         hind_legs   (on seg_10)  armature: bones hl_0..2, hr_0..2
       (seg_15 carries the flame tail.)
     Clips (24 fps), keyed on the head and leg bones only (the body follows the path):
-    Idle, Laugh, DiveWindup, Dive, Crash, Stunned, Liftoff, Sulk, Bolt, Rage, Defeated.
+    Idle, Laugh, DiveWindup, Dive, Crash, Stunned, Liftoff, Sulk, Bolt, Rage, Defeated, Intro.
 
 Colours: every mesh has one white material, "paint" (the head a second, "paint_gloss", for its
 eyes, teeth, horns and gold), and carries its colours, pattern and baked occlusion in the vertex
@@ -64,13 +64,18 @@ BASE = {"eye": "fff6e6", "ink": "1d171d", "tooth": "fbf6ea", "mouth": "5a1a24", 
         "blush": "f29aa3", "horn": "f1e2b8"}
 VARIANTS = {
     # Jade and gold, the spec's dragon (chosen in round 2; option B "imperial" was dropped): a jade
-    # body, a light gold back of soft round scales, a red-orange flame mane and trim.
+    # body, a red-orange flame mane and trim. Round 4 (the pale gold back read as a washed-out
+    # plank when she lies as a bridge): a back of jade scales with deep jade rims ("scale",
+    # "scale_rim"), an amber gold ridge down the spine ("ridge") and dark jade curbs at its edges.
+    # "back" stays the pale gold of the head's forehead blaze.
     "jade": {"jade": "3e9a6b", "back": "f7de8e", "gold": "d39a3a",
+             "scale": "4fae78", "scale_rim": "154a33", "ridge": "eaa21c",
              "belly": "f2dfaa", "flame": "e2542f", "flame_tip": "f7a93a",
              "whisker": "f3d273", "iris": "e9a92c"},
 }
 GLOSS = ("eye", "iris", "tooth", "horn", "gold")     # the head's shiny bits: its second surface
-SHINY = {"eye": .25, "iris": .3, "tooth": .35, "gold": .4, "horn": .5, "back": .7, "whisker": .45}
+SHINY = {"eye": .25, "iris": .3, "tooth": .35, "gold": .4, "horn": .5, "back": .7, "whisker": .45,
+         "scale": .5, "ridge": .35, "scale_rim": .8}
 
 
 def parse_args():
@@ -161,7 +166,7 @@ def segment_mesh(i):
             a = tau * (j + .5) / SIDES + pi/2          # j = 0 is the top of the back
             s, c = sin(a), cos(a)
             if s > 0.62:
-                col = "back"
+                col = "scale_rim"           # deep jade between the scales
             elif s < -0.55:
                 col = "belly"
             else:
@@ -198,6 +203,8 @@ def segment_mesh(i):
         tip = [(s*1.11*w, 0.165, 0.26, 0.12*fin), (s*1.18*w, 0.27, 0.64, 0.08*fin), (s*1.20*w, 0.36, 0.98, 0.012)]
         sweep(m, tip, "flame_tip", side=(s, 0, 0), sides=8, steps=2, flatten=0.5)
     back_scales(m, u0)
+    ridge(m, u0, i)
+    curbs(m, u0)
     if i == NSEG - 1:
         tail(m, w)
     bmesh.ops.translate(bm, verts=list(bm.verts), vec=(0, BACK_LIFT, 0))
@@ -218,7 +225,7 @@ def _surf(x, w, d):
 
 def back_scales(m, u0):
     """Soft, round, overlapping scales over the walkable back: staggered rows of low domes, light
-    gold with a darker gold rim, each rounded edge lying toward the tail over the next row (like a
+    jade with a deep jade rim (round 4; pale gold in rounds 2-3), each rounded edge lying toward the tail over the next row (like a
     carp's). They replace the round-1 plank bands; the flame trim along both edges stays the rail."""
     w = half_width(u0 + 0.5 / NSEG)
     d = depth(u0 + 0.5 / NSEG)
@@ -241,7 +248,7 @@ def back_scales(m, u0):
                     h = hts[k] + 0.018 * f * cos(phi)       # the tail-side edge lifts a little
                     ring.append(m.bm.verts.new(Vector((x, y, zz)) + nrm * h))
                 rows.append(ring)
-            top_i, rim_i = m.idx("back"), m.idx("gold")
+            top_i, rim_i = m.idx("scale"), m.idx("scale_rim")
             for j in range(n_seg):
                 f = m.bm.faces.new((rows[0][0], rows[1][j], rows[1][(j + 1) % n_seg]))
                 f.material_index = top_i
@@ -250,6 +257,42 @@ def back_scales(m, u0):
                     jj = (j + 1) % n_seg
                     f = m.bm.faces.new((rows[k][j], rows[k + 1][j], rows[k + 1][jj], rows[k][jj]))
                     f.material_index = rim_i if k == len(rows) - 2 else top_i
+
+
+def ridge(m, u0, i):
+    """The lit path down her spine: a low, wide, rounded rail of warm amber gold along x = 0, a few
+    cm proud of the scales (Fighters stand on y = 0), on a wider band of deep jade that shows as a
+    dark line down each side of it, so it reads as a lit stripe even under the client's pale bridge
+    glow. It runs past both ends of the segment so it overlaps the next one's in a bend, with a stud
+    at the segment's middle; on seg_00 it starts inside the neck."""
+    w = half_width(u0 + 0.5 / NSEG)
+    d = depth(u0 + 0.5 / NSEG)
+    top, _ = _surf(0.0, w, d)
+    r = 0.15 * (0.7 + 0.3 * min(1.0, w / 0.9))
+    y = top + 0.02
+    z0 = -L2 - (0.45 if i == 0 else 0.3)
+    z1 = L2 + 0.26
+    band = [(0, y - 0.05, z0, r * 0.9), (0, y - 0.025, z0 + 0.25, r * 1.6), (0, y - 0.025, 0.0, r * 1.65),
+            (0, y - 0.025, z1 - 0.25, r * 1.6), (0, y - 0.05, z1, r * 0.9)]
+    sweep(m, band, "scale_rim", side=(1, 0, 0), sides=12, steps=3, flatten=0.3)
+    pts = [(0, y - 0.04, z0, r * 0.55), (0, y, z0 + 0.25, r), (0, y, 0.0, r * 1.05),
+           (0, y, z1 - 0.25, r), (0, y - 0.04, z1, r * 0.55)]
+    sweep(m, pts, "ridge", side=(1, 0, 0), sides=12, steps=3, flatten=0.4)
+    m.add("ridge", lambda bm: ell(bm, (0, y + 0.015, 0.0), (r * 1.25, 0.075, r * 1.6), segs=14, rings=8))
+
+
+def curbs(m, u0):
+    """The back's edges: a low, dark jade curb along each side, just outside the walkable width
+    (BACK_HALF) and inside the flame trim, so the edge of the path reads as an edge from above."""
+    w = half_width(u0 + 0.5 / NSEG)
+    d = depth(u0 + 0.5 / NSEG)
+    for sg in (-1, 1):
+        x = sg * 0.83 * w
+        y, _ = _surf(abs(x), w, d)
+        r = 0.075 * (0.75 + 0.25 * min(1.0, w / 0.9))
+        pts = [(x, y - 0.03, -L2 - 0.18, r * 0.6), (x, y + 0.01, -L2 + 0.1, r), (x, y + 0.015, 0.0, r),
+               (x, y + 0.01, L2 - 0.05, r), (x, y - 0.03, L2 + 0.2, r * 0.6)]
+        sweep(m, pts, "scale_rim", side=(1, 0, 0), sides=10, steps=3, flatten=0.6)
 
 
 def tail(m, w):
@@ -647,7 +690,7 @@ def _lid_edge(c, axis, R, angle, n=24):
 # --- Animation ---------------------------------------------------------------------------
 
 CLIPS = {"Idle": 48, "Laugh": 36, "DiveWindup": 24, "Dive": 16, "Crash": 24, "Stunned": 48,
-         "Liftoff": 24, "Sulk": 48, "Bolt": 20, "Rage": 36, "Defeated": 48}
+         "Liftoff": 24, "Sulk": 48, "Bolt": 20, "Rage": 36, "Defeated": 48, "Intro": 72}
 
 
 def whiskers(turn, t, amp, droop=0.0, speed=1, back=0.0):
@@ -823,16 +866,49 @@ def pose(clip, t, turn, shift, size):
         legs(turn, "f", ((20*a, 30*a, 0), -30*a + 10*flex, 40*a), ((20*a, 30*a, 0), -30*a - 10*flex, 40*a))
         legs(turn, "h", ((-10, 30*a, 0), 10, 10), ((-10, 30*a, 0), 10, 10))
     elif clip == "Defeated":
-        # Droops, eyes close, mane gutters out, claws curl in (the client curls the body and fades it).
-        a = curve(t, [(0, 0), (.5, .8), (1, 1)])
-        turn["h_neck"] = (-24*a, 0, 0)
-        turn["h_head"] = (-12*a, 10*a, 22*a)
-        turn["h_jaw"] = (-8*a, 0, 0)
-        lids(turn, -72*a)
-        whiskers(turn, t, 4*(1 - a), droop=26*a, speed=1)
-        mane(turn, size, t, 4*(1 - a), lift=-14*a, sc=1 - .35*a)
-        legs(turn, "f", ((50*a, -20*a, 0), -90*a, 60*a), ((50*a, -20*a, 0), -90*a, 60*a))
+        # A diva's exit: a shocked "oh!", then a theatrical swoon, the back of one claw
+        # to her brow, eyes shut, mane guttering out (the client coils her body, bursts
+        # her Pearl and turns her into cloud and petals, tail first, head last).
+        shock = curve(t, [(0, 0), (.04, 1), (.14, 1), (.24, 0), (1, 0)])
+        swoon = curve(t, [(0, 0), (.12, 0), (.34, 1), (1, 1)])
+        sway = sin(t*tau*1.5) * swoon
+        a = curve(t, [(0, 0), (.4, .4), (1, 1)])
+        turn["h_neck"] = (16*shock + 26*swoon - 6*a, 0, 0)
+        turn["h_head"] = (12*shock + 18*swoon + 3*sway, 6*sway, 24*swoon + 4*sway)
+        turn["h_jaw"] = (-30*shock - 10*swoon, 0, 0)
+        lids(turn, 12*shock - 74*swoon)
+        turn["h_brow_l"] = (16*shock + 14*swoon, 0, 0)
+        turn["h_brow_r"] = (16*shock + 14*swoon, 0, 0)
+        whiskers(turn, t, 18*shock + 4*(1 - a), droop=26*a, speed=1 + 3*shock)
+        mane(turn, size, t, 4*(1 - a) + 8*shock, lift=14*shock - 14*a, sc=1 - .35*a)
+        # left fore claw up to her brow, the right one limp
+        legs(turn, "f", ((95*swoon + 20*shock, 30*swoon, 0), -95*swoon, 50*swoon),
+             ((30*shock + 40*a, -20*a, 0), -30*shock - 70*a, 50*a))
         legs(turn, "h", ((40*a, -10*a, 0), -70*a, 50*a), ((40*a, -10*a, 0), -70*a, 50*a))
+    elif clip == "Intro":
+        # Her entrance, timed to the countdown (72 frames = 3 s, as dragon_moves.gd's
+        # INTRO_*; the client moves her body): streamlined as she bursts up out of the
+        # sea (1.0 to 1.75 s), a breath drawn at the top, a huge roar (1.95 to 2.45 s)
+        # with her head shaking and her mane blazing, then a smug settle as she swoops off.
+        rise = curve(t, [(0, 1), (.56, 1), (.62, 0), (1, 0)])
+        ant = curve(t, [(0, 0), (.57, 0), (.62, 1), (.66, 0), (1, 0)])
+        roar = curve(t, [(0, 0), (.64, 0), (.68, 1), (.79, 1), (.85, 0), (1, 0)])
+        settle = curve(t, [(0, 0), (.82, 0), (.93, 1), (1, 1)])
+        shake = sin(t*tau*12) * roar
+        turn["h_neck"] = (-10*rise + 22*ant - 8*roar + 4*settle*sin(t*tau*2), 0, 0)
+        turn["h_head"] = (-6*rise + 10*ant - 6*roar - 2*settle, 9*shake + 2*settle, 6*shake + 6*settle)
+        turn["h_jaw"] = (-2*rise - 6*ant - 48*roar - 5*settle, 0, 0)
+        lids(turn, -20*rise + 8*ant - 4*roar - 12*settle)
+        turn["h_brow_l"] = (12*ant - 22*roar - 6*settle, 0, 0)
+        turn["h_brow_r"] = (12*ant - 22*roar + 4*settle, 0, 0)
+        whiskers(turn, t, 4*rise + 20*roar + 9*settle + 6*ant, back=30*rise, speed=5)
+        mane(turn, size, t, 3*rise + 12*roar + 7*settle, lift=22*rise + 30*roar, sc=1 + .45*roar, speed=6)
+        flex = sin(t*tau*8)*roar
+        paddle = sin(t*tau*2)*settle
+        legs(turn, "f", ((55*rise + 30*roar + 20*paddle*settle, 35*roar, 0), -10*rise - 25*roar + 10*flex - 15*settle, -20*rise + 40*roar + 10*settle),
+             ((55*rise + 30*roar + 8*settle, 35*roar, 0), -10*rise - 25*roar - 10*flex - 10*settle, -20*rise + 40*roar))
+        legs(turn, "h", ((-45*rise - 10*roar - 15*settle, 30*roar, 0), 20*rise + 10*settle + 10*roar, 20*rise + 10*settle + 10*roar),
+             ((-45*rise - 10*roar - 15*settle, 30*roar, 0), 20*rise + 10*settle + 10*roar, 20*rise + 10*settle + 10*roar))
 
 
 def animate(rigs):

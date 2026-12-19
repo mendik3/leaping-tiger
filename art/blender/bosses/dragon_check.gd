@@ -7,7 +7,7 @@ extends SceneTree
 const PATH := "res://assets/bosses/dragon.glb"
 const PEARL := "res://assets/bosses/dragon_pearl.glb"
 const ARENA := "res://assets/arenas/cloud_sea/%s.glb"
-const CLIPS := ["Idle", "Laugh", "DiveWindup", "Dive", "Crash", "Stunned", "Liftoff", "Sulk", "Bolt", "Rage", "Defeated"]
+const CLIPS := ["Idle", "Laugh", "DiveWindup", "Dive", "Crash", "Stunned", "Liftoff", "Sulk", "Bolt", "Rage", "Defeated", "Intro"]
 const SEGMENTS := 16
 var _fails := 0
 

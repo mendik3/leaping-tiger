@@ -2017,6 +2017,8 @@ func _frame_boss_fight() -> void:
 		pts.append(Vector2(0.0, -Rules.PUPPET_SCREEN_BACK - PUPPET_CAMERA_SCREEN_BIAS))
 	if boss.size() >= 13 and String(boss[0]) == "boar" and int(boss[5]) in [BoarBoss.Act.WINDUP, BoarBoss.Act.CHARGE]:
 		pts.append(Vector2(float(boss[11]), float(boss[12])))
+	if _boss_view.has_method("frame_points"):
+		_boss_view.call("frame_points", pts)  # what its own view also wants in frame (the Pearl Dragon's head as a bridge)
 	if pts.is_empty():
 		return
 	var lo := pts[0]
@@ -5288,6 +5290,9 @@ func _update_hud() -> void:
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "octopus":
 			_banner.show_round(boss_title, "章", "Clash its club just as it lands, sever the bare tentacles, strike while it is stunned!",
+				ceili(Rules.COUNTDOWN - pt))
+		RoundSim.Phase.COUNTDOWN when not boss.is_empty() and String(boss[0]) == "dragon":
+			_banner.show_round(boss_title, "龙", "Golf the Pearl into the glowing hole, then run up her back and strike her head!",
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when not boss.is_empty():
 			_banner.show_round(boss_title, "猪", "Bait its charge into a stump, then strike while it is stunned!",

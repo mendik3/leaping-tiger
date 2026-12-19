@@ -20,6 +20,7 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 - **Golf aim is the whole fight.** Placing the Pearl decides where the dragon lands:
   - Pearl in the open: it dives, grabs the Pearl and lifts off again, with no opening.
   - Pearl **sunk in a Pearl hole**: ten holes, like golf holes, sit evenly all round just inside the main floor's rim (`DRAGON_HOLE_COUNT`, `DRAGON_HOLE_IN` m in, following the Crumbling rim), each a little cloud vortex a bit bigger than the Pearl: a dark opening onto the sky below, the floor's cloud curls swirling into it, a faint jade and gold glow at its lip (no flag). A Pearl a fighter struck, rolling slower than `DRAGON_HOLE_CATCH_SPEED` over one, drops in and stays (the hole's lip draws a struck Pearl in within `DRAGON_HOLE_PULL_R`). She dives for it, misses, overshoots out past the rim and crashes, her body draping across the void (the opening below); the crash pops the Pearl out, rolling back inward. (Replaced the first build's "near any edge" rule, which players found unclear.)
+  - **Only the target hole counts** (decided with the user on 2026-12-18): one of the ten, drawn by her own seeded RNG (sim state, ADR 0011) at the start of the fight and again each time she rises from a bridge; never the same hole twice running, and never the hole nearest the Pearl at the moment it is drawn. A struck Pearl that drops into any other hole is **spat back out**: it pops up and rolls a little way back inward (`DRAGON_REJECT_SPEED`, `DRAGON_REJECT_LIFT`), harming no one, and that hole won't draw it in or take it again until a fighter strikes it. It is still a struck Pearl in the open, so she dives at it where it stops, as at any putt that misses: strike it again before her dive comes (striking it during her Telegraph calls the dive off). A Pearl sunk in the old target while she lay as a bridge is spat out as she rises. A putt across the floor is too long for one roll (about 12 m at most before a Swing lofts it), so a far target hole takes two or three strokes.
   - Pearl left alone too long: it swoops down and takes it anyway, then fires Pearl bolts.
 - When it holds the Pearl it circles and attacks (below) until a fighter knocks the Pearl out of its claw with a strike on the claw (or it drops it to show off).
 
@@ -71,19 +72,33 @@ Rung 3 of the Boss Rush ladder (`docs/boss-ladder.md`, read it first for the sha
 | `dragon_tail_sweep.wav` | `dragon_tail_sweep` | A long whoosh |
 | `dragon_laugh.wav` | `dragon_laugh` | A playful, echoing chime-cascade "laugh" (not voice) |
 | `dragon_pearl_glitch.wav` | `dragon_pearl_glitch` | A tiny digital stutter (the AI hint, quiet) |
-| `dragon_imp_windup.wav` | `dragon_imp_windup` | A Thunder imp's crackle building (not made yet: the client plays an older sound) |
-| `dragon_imp_orb.wav` | `dragon_imp_orb` | A small zappy orb throw (not made yet) |
-| `dragon_imp_knocked.wav` | `dragon_imp_knocked` | A squeaky poof as an imp is knocked off (not made yet) |
-| `dragon_imp_return.wav` | `dragon_imp_return` | A tiny thunder pop as one comes back (not made yet) |
-| `dragon_wave.wav` | `dragon_wave` | A deep rolling rumble of cloud, like surf (not made yet: the client plays an older sound) |
-| `dragon_lock.wav` | `dragon_lock` | A rising, narrowing whine as she marks a fighter (not made yet) |
-| `dragon_dash_windup.wav` | `dragon_dash_windup` | A short taut hum as each lane shows (not made yet) |
-| `dragon_dash.wav` | `dragon_dash` | A fast tearing whoosh, louder than the dive (not made yet) |
+| `dragon_imp_windup.wav` | `dragon_imp_windup` | A Thunder imp's crackle building |
+| `dragon_imp_orb.wav` | `dragon_imp_orb` | A small zappy orb throw |
+| `dragon_imp_knocked.wav` | `dragon_imp_knocked` | A squeaky poof as an imp is knocked off |
+| `dragon_imp_return.wav` | `dragon_imp_return` | A tiny thunder pop as one comes back |
+| `dragon_wave.wav` | `dragon_wave` | A deep rolling rumble of cloud, like surf |
+| `dragon_lock.wav` | `dragon_lock` | A rising, narrowing whine as she marks a fighter |
+| `dragon_dash_windup.wav` | `dragon_dash_windup` | A short taut hum as each lane shows |
+| `dragon_dash.wav` | `dragon_dash` | A fast tearing whoosh, louder than the dive |
+| `dragon_rage.wav` | `dragon_rage` | A thunder crack, a dragon-dance drum and a furious brassy roar (played, not voiced) |
+| `dragon_intro.wav` | (her entrance, no event) | A deep, long roar over a gong and thunder, then a bright pearl chime |
+| `dragon_pearl_sunk.wav` | `dragon_pearl_sunk` | A hollow "plok" down the hole and a rising run of pearl pings |
+| `dragon_pearl_rejected.wav` | `dragon_pearl_rejected` | A "plok" in, then a cartoon "ptoo!" spit and a springy boing as it pops back out |
 | `dragon_defeated.wav` | `dragon_defeated` | A soft, falling wind chime, dissolving |
+| `dragon_hit.wav` | `dragon_hit` | Her move landing on a fighter |
+| `dragon_hit_imp.wav` | `dragon_hit` (`w` `imp_orb`) | A Thunder imp's orb landing |
+| `dragon_grab.wav` | `dragon_grab` | She snatches the Pearl |
+| `dragon_rise.wav` | `dragon_rise` | The bridge lifting off |
+| `dragon_bolt_back.wav` | `dragon_bolt_back` | A Pearl bolt Parried or Batted back |
+| `dragon_imp_orb_back.wav` | `dragon_imp_orb_back` | An imp's orb sent home |
+| `dragon_tail_windup.wav` | `dragon_tail_windup` | The tail sweep's Telegraph, a drawn wind |
+| `dragon_puff_windup.wav` | `dragon_puff_windup` | The cloud puff's Telegraph, a sniff and a build |
+| `dragon_puff.wav` | `dragon_puff` | She blows a drifting cloud away |
+| `dragon_thunder.wav` (not made yet) | (her Rage, no event) | Distant thunder rolling now and then in her Rage |
 
-Timing of the cued events (as built, `Rules.DRAGON_*`): `dragon_dive_windup` starts the dive's Telegraph (1.5 s; 1.15 s in her Rage and 0.9 s before a Rage's second dive; the event carries it as `w`, and the client starts the sound `1.5 - w` s in so its bloom lands as the dive starts); `dragon_dive` is the dive itself starting; `dragon_liftoff` starts the lift-off Telegraph (1.5 s before she rises); `dragon_tail_sweep` is the sweep itself starting, after its Telegraph; `dragon_bolt` fires the bolts; `dragon_pearl_hit` also plays when she grabs the Pearl and when a strike shakes it out of her claw.
+Timing of the cued events (as built, `Rules.DRAGON_*`): `dragon_dive_windup` starts the dive's Telegraph (1.5 s; 1.15 s in her Rage and 0.9 s before a Rage's second dive; the event carries it as `w`, and the client starts the sound `1.5 - w` s in so its bloom lands as the dive starts); `dragon_dive` is the dive itself starting; `dragon_liftoff` starts the lift-off Telegraph (1.5 s before she rises); `dragon_tail_sweep` is the sweep itself starting, after its Telegraph; `dragon_bolt` fires the bolts; `dragon_pearl_hit` also plays when a strike shakes the Pearl out of her claw (her grab has its own, `dragon_grab`). `dragon_tail_windup` and `dragon_puff_windup` carry their Telegraph as `w`, and the client starts their sounds `DRAGON_TAIL_WARN - w` and `DRAGON_PUFF_WARN - w` s in, so a Rage's shorter Telegraph still ends on the move.
 
-Events with no sound file of their own (the client uses older sounds or none): `dragon_pearl_sunk` (the Pearl drops into Pearl hole `k` at `x`, `z`), `dragon_hit` (her dive, tail, bolt or fire on a fighter, `w` saying which, `smash` if a Smash), `dragon_rage`, `dragon_grab` (she takes the Pearl; `lost`: caught below the edge), `dragon_rise` (the bridge is gone), `dragon_bolt_back` (Parried or Batted back), `dragon_tail_windup`, `dragon_puff_windup`, `dragon_puff`, `dragon_imp_orb_back` (an imp's orb Parried or Batted home). `dragon_hit`'s `w` is `imp_orb` for a Thunder imp's orb. `dragon_imp_windup` carries its Telegraph as `w` (1 s, 0.75 s in her Rage) and `to`, the fighter it will throw at. `dragon_wave` is the Cloud wave setting off as the sweep ends (`n` waves, from `x`, `z` along `dx`, `dz` at `speed`); `dragon_lock` is the Streak's mark (`to`, its Telegraph `w`, `n` passes); `dragon_dash_windup` each pass's lane showing (`w`); `dragon_dash` each pass running. `dragon_hit`'s `w` is `wave` or `dash` for those.
+Event payloads: `dragon_hit` (her dive, tail, bolt or fire on a fighter, `w` saying which, `smash` if a Smash; a Thunder imp's orb plays `dragon_hit_imp`), `dragon_grab` (she takes the Pearl; `lost`: caught below the edge), `dragon_rise` (the bridge is gone), `dragon_bolt_back` (Parried or Batted back), `dragon_imp_orb_back` (an imp's orb Parried or Batted home). `dragon_thunder` has no event: in her Rage the client plays it now and then with a lightning flash in the sky (a stand-in, `ground_quake` pitched down, until the file is made). `dragon_pearl_sunk` is the Pearl dropping into Pearl hole `k` at `x`, `z`; `dragon_pearl_rejected` is a hole that is not the target hole (`k` at `x`, `z`) spitting the Pearl out. `dragon_hit`'s `w` is `imp_orb` for a Thunder imp's orb. `dragon_imp_windup` carries its Telegraph as `w` (1 s, 0.75 s in her Rage) and `to`, the fighter it will throw at. `dragon_wave` is the Cloud wave setting off as the sweep ends (`n` waves, from `x`, `z` along `dx`, `dz` at `speed`); `dragon_lock` is the Streak's mark (`to`, its Telegraph `w`, `n` passes); `dragon_dash_windup` each pass's lane showing (`w`); `dragon_dash` each pass running. `dragon_hit`'s `w` is `wave` or `dash` for those.
 
 ## Music (`music-composer`)
 
@@ -91,4 +106,4 @@ Events with no sound file of their own (the client uses older sounds or none): `
 
 ## Bots
 
-Bots should golf the Pearl into the Pearl hole nearest it (the others waiting beside that hole, clear of her lane out through it), run onto the body when it crashes and hit the head, and get off when the lift-off Telegraph shows. They Parry or Dodge the Thunder imps' orbs like Pearl bolts, and the last bot in play (of two or more) goes to knock off an imp whose cloud has drifted close to the rim. They Dodge into a Cloud wave's front just before it reaches them, step out of a Streak's lane (Dodging sideways if still in it as she comes), and keep out of its lane while it slides with its mark.
+Bots should golf the Pearl into her target hole, a stroke at a time when it is far, putting again during her dive's Telegraph when a putt stops short (the others waiting beside the target hole, clear of her lane out through it), run onto the body when it crashes and hit the head, and get off when the lift-off Telegraph shows. They Parry or Dodge the Thunder imps' orbs like Pearl bolts, and the last bot in play (of two or more) goes to knock off an imp whose cloud has drifted close to the rim. They Dodge into a Cloud wave's front just before it reaches them, step out of a Streak's lane (Dodging sideways if still in it as she comes), and keep out of its lane while it slides with its mark.

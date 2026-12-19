@@ -16,7 +16,10 @@ extends Boss
 ##   DIVE down the lane, hitting anyone in it once. In the open it grabs the
 ##   Pearl and climbs away (LIFT, then HOLD).
 ## - Pearl holes (Rules.DRAGON_HOLE_COUNT), evenly all round just inside the
-##   main floor's rim: a struck Pearl rolling slowly over one drops in (sunk). She
+##   main floor's rim. Only one counts, the target hole (target_hole), drawn by
+##   her own seeded RNG at the start and each time she rises from a bridge: a
+##   struck Pearl rolling slowly over it drops in (sunk); into any other it is
+##   spat back out (dragon_pearl_rejected), harmless. At a sunk Pearl she
 ##   dives for it, misses, and overshoots out past the rim: CRASH, then
 ##   STUNNED with its body lying across the void as floor
 ##   (CloudSea.set_bridge) and its head at the far end, the Pearl popping out
@@ -95,6 +98,13 @@ var pearl_idle: float = 0.0
 ## The Pearl hole the Pearl lies sunk in (1..N; 0: none), and for how long.
 var sunk: int = 0
 var sunk_time: float = 0.0
+## The target hole (1..N): the one Pearl hole that counts. Drawn from
+## _hole_rng (its own, so her moves' draws stay as they were).
+var target_hole: int = 1
+## The Pearl hole that last spat the Pearl out (0: none): it neither draws it
+## in nor takes it again until a fighter strikes it.
+var spat: int = 0
+var _hole_rng := RandomNumberGenerator.new()
 ## Strikes the claw can still take before the Pearl flies out.
 var grip: float = Rules.DRAGON_CLAW_GRIP
 ## A fighter's strike moved the Pearl since the last tick.
@@ -246,6 +256,9 @@ func seed_with(value: int) -> void:
 	super.seed_with(value)
 	_fx.seed = value ^ 0x5bd1e995
 	_imp_rng.seed = value ^ 0x2545f491
+	_hole_rng.seed = value ^ 0x3c6ef372
+	target_hole = 0
+	_choose_target()
 
 
 func hit_radius() -> float:
@@ -350,7 +363,7 @@ static func hole_count() -> int:
 
 ## Where Pearl hole k is now.
 func hole_at(k: int) -> Vector2:
-	return hole_point(k, rim)
+	return hole_point(k, rim if rim > 0.0 else Rules.CLOUD_SEA_FLOOR[0])
 
 
 ## The Pearl hole nearest p (1..N).
@@ -360,6 +373,19 @@ func nearest_hole(p: Vector2) -> int:
 		if hole_at(k).distance_to(p) < hole_at(best).distance_to(p) - 0.0001:
 			best = k
 	return best
+
+
+## Draws a new target hole: never the last one, nor the hole nearest the
+## Pearl now (candidates in hole order, so every peer draws the same).
+func _choose_target() -> void:
+	var near := nearest_hole(pearl_at())
+	var ids: Array[int] = []
+	for k in range(1, hole_count() + 1):
+		if k != target_hole and k != near:
+			ids.append(k)
+	target_hole = ids[_hole_rng.randi_range(0, ids.size() - 1)]
+	if spat == target_hole:
+		spat = 0
 
 
 ## The dive's lane for the current whiskers.
@@ -1016,6 +1042,10 @@ func _rise(sim: RoundSim) -> void:
 		sea.clear_bridge()
 	_set_act(Act.LIFT, Rules.DRAGON_LIFT_TIME * Rules.DRAGON_RISE_SLOW)
 	sim.events.append({"t": "dragon_rise", "x": head.x, "z": head.y})
+	_choose_target()
+	if sunk >= 1 and sunk != target_hole:
+		# Sunk in the old target while she lay there: no longer the one.
+		_spit(sim, sunk)
 
 
 # --- Holding the Pearl -----------------------------------------------------------
@@ -1106,6 +1136,7 @@ func _step_pearl(sim: RoundSim) -> void:
 	if struck_now:
 		armed = true
 		pearl_idle = 0.0
+		spat = 0
 	if not pearl.pinned:
 		var at := pearl_at()
 		if armed and pearl.pos.y <= 0.05:
@@ -1141,6 +1172,8 @@ func _step_pearl(sim: RoundSim) -> void:
 ## Near a Pearl hole's lip a struck Pearl rolling on the floor is drawn in.
 func _hole_pull(at: Vector2) -> void:
 	for k in range(1, hole_count() + 1):
+		if k == spat:
+			continue
 		var to := hole_at(k) - at
 		if to.length() < Rules.DRAGON_HOLE_PULL_R and to.length() > 0.001:
 			var dv := to.normalized() * Rules.DRAGON_HOLE_PULL * Rules.DT
@@ -1156,10 +1189,32 @@ func _sinks(sim: RoundSim) -> bool:
 		return false
 	var at := pearl_at()
 	for k in range(1, hole_count() + 1):
-		if hole_at(k).distance_to(at) <= Rules.DRAGON_HOLE_RADIUS:
-			sink(sim, k)
+		if k != spat and hole_at(k).distance_to(at) <= Rules.DRAGON_HOLE_RADIUS:
+			if k == target_hole:
+				sink(sim, k)
+			else:
+				_spit(sim, k)
 			return true
 	return false
+
+
+## Pearl hole k is not the target hole: it spits the Pearl back out, popping
+## up and rolling a little way back inward, still struck (she dives at it
+## where it stops). Harmless.
+func _spit(sim: RoundSim, k: int) -> void:
+	var h := hole_at(k)
+	var back := -h.normalized() if h.length() > 0.5 else Vector2.DOWN
+	sunk = 0
+	spat = k
+	armed = true
+	pearl_rest = 0.0
+	pearl_idle = 0.0
+	pearl.pos = Vector3(h.x, 0.05, h.y)
+	pearl.vel = Vector3(back.x * Rules.DRAGON_REJECT_SPEED, Rules.DRAGON_REJECT_LIFT * Rules.DRAGON_REJECT_SPEED,
+		back.y * Rules.DRAGON_REJECT_SPEED)
+	pearl.curve = 0.0
+	pearl.curve_time = 0.0
+	sim.events.append({"t": "dragon_pearl_rejected", "k": k, "x": h.x, "z": h.y})
 
 
 ## The Pearl drops into Pearl hole k and stays there.
@@ -1767,7 +1822,7 @@ func _step_orbs(sim: RoundSim) -> void:
 ## serial, kind, x, z, vx, vz), 32 Cloud waves (flat tail x, z, in x, z,
 ## front's distance, how far it rolls, per wave on), 33 the Streak's
 ## mark (NO_TARGET: none), 34 dash passes left, 35 the Pearl hole the Pearl
-## lies sunk in (0: none)].
+## lies sunk in (0: none), 36 the target hole (1..N, as hole_point's k)].
 func to_snapshot() -> Array:
 	var bf := PackedFloat32Array()
 	for i in body.size():
@@ -1800,4 +1855,4 @@ func to_snapshot() -> Array:
 			float(dive_pass), float(swoop)]),
 		PackedFloat32Array([whisker_health[0] / Rules.DRAGON_WHISKER_HEALTH, whisker_health[1] / Rules.DRAGON_WHISKER_HEALTH]),
 		PackedFloat32Array([tail_c.x, tail_c.y, tail_from, tail_span, Rules.DRAGON_TAIL_REACH]),
-		ff, sf, bolt_target, glitch_left, laugh_left, puff_k, lying, armed, imf, of, wf, mark, dashes_left, sunk]
+		ff, sf, bolt_target, glitch_left, laugh_left, puff_k, lying, armed, imf, of, wf, mark, dashes_left, sunk, target_hole]

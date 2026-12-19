@@ -6,24 +6,8 @@ Status as of 2026-12-19. Run `git fetch` first; anything here may have moved on 
 
 ### Giant Octopus and Pearl Dragon (in main)
 Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
-- Pearl Dragon look pass (restarted 2026-12-18 evening; the first session died, its unsaved drafts are in `build/dragon-look-leftovers/`, before-shots in `build/dragon-look-before/`). Each piece in its own worktree, Fable-reviewed, then collected on branch `dragon-look` for the user to play before `main`:
-  - on `dragon-look` (2026-12-19, tests pass): new jade back, Sea of Clouds backdrop, new Pearl/bolt/imp orb models, the fight view effects (storm-cloud wave, fighters seen under her, hit/crash effects, Telegraphs, glow), 12 new sounds wired plus a pitch fix, and the **target hole** gameplay rule (wrong hole spits the Pearl out and she dives at it, user's choice). Each was Fable-reviewed and fixed. Review notes: `build/reviews/`.
-  - 2026-12-19 (usage limit hit): `dragon-look` (pushed) has everything above plus the slimmer Cloud wave, the target hole's gold glow, the dragon's own Boss Rush title card, main merged in, and 9 more dragon sounds (NOT wired: one-line changes in `build/reviews/sfx-wiring-2.md`). Rule tests and smoke test passed before the last sounds merge. User wants ALL of it finished before anything goes into `main`, then tell the "Version 3.0 itch.io release" session it's in.
-  - animator pass DONE and merged into `dragon-look` (e293d7f; entrance clip, smoothing, whisker damage, defeat), but NOT yet Fable-reviewed or re-tested after merge. Its bots lost all 6 test matches: check with `BOSSES=dragon` boss_bench whether the dragon got too hard (target hole + animation?). Its notes: `.claude/worktrees/agent-aaff4112bccb4f000/build/REPORT.md`.
-  - sky run-in DONE and merged into `dragon-look` (4c21f53), not Fable-reviewed; rules-reviewer found no blockers (notes in build/reviews/dragon-look-rules/). Was in flight: sky run-in for Sea of Clouds on `worktree-agent-a1517475c97de54dd`; rules-reviewer notes go to `build/reviews/dragon-look-rules/NOTES.md`. Check those branches, Fable-review, merge into `dragon-look`.
-  - still to do after: one pass on `dragon_boss_view.gd` for the crash camera (bridge and head in view, arrow if off-screen), Rage look (red glow, embers, darker sky, thunder), more visible Pearl bolts, wiring the 9 sounds; then test_rules, smoke test, merge into `main`. Small: unused dragon_cloud_wave.glb, trim body triangles, dragon_check.gd ground_glow nit. Roars stay code-built (user).
-
-### Giant Octopus look pass (2026-12-19, in main)
-New face and clubs, wet skin, defeat glitch into green digits, curling wave, oily ink, grab coil and putter props, restyled Taunt box, hit flinch, a Stunned flop showing the face, rising from the sea at the start (all on `octopus-look`, reviewed by Fable three times and the rules-reviewer). See `docs/boss-octopus.md` round 5. The user played it (2026-12-19) and it went into `main`.
-Follow-ups planned (from the reviews; none blocking):
-- The BOSS RUSH countdown banner hides its rise from the sea (moving or shortening it changes every Boss's banner: the user's call), and its hint is stale ("sever the bare tentacles": it is Stunned only by returned barrels and chip shots now).
-- The monocle fling never fires on the .glb (the monocle is a bone, not a node; older than this pass).
-- The grab coil doesn't flush red in its Rage, vanishes in one frame on a bite or free, and its stub has no taper.
-- The putter floats (its tentacle tip joined to nothing) and stands upright on a tilted deck.
-- A goalie's swat isn't faded out of a tentacle's hit recoil; `octopus_body_touch.gd` has unnamed numbers and small per-frame allocations.
-- `boss_hit` could carry the struck part (`k`), so the view needn't guess it (boss-builder, shared code).
-- A real modelled tongue (the view builds one); about 5-6k triangles recoverable from the suckers and club rims.
-- The `--screenshot` boss shots are timed in real time, so a saved frame can show an earlier moment than its name says.
+- Pearl Dragon look pass: **in main 2026-12-19** (merge 21679e7). Includes the target Pearl hole gameplay rule (wrong hole spits the Pearl out, she dives at it). Review notes: `build/reviews/`.
+- Small follow-ups: a `dragon_thunder` sound for her Rage (stand-in now); a rolled-back Rage still flashes and roars (`dragon_rage` not in CONFIRMED_ONLY, `rollback_session.gd:30`, a shared change to decide); her glow pops at crash and lift-off (`dragon_boss_view.gd` ~1729); a windier `intro_rush` for the cloud run-in; unused `dragon_cloud_wave.glb`; body triangles (74k) could be trimmed; `dragon_check.gd` still requires the empty `ground_glow`; `--anim-gallery --anim mist` crashes (`NianLaoLines` has no `visible`). Roars stay code-built (user).
 
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
 The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.
