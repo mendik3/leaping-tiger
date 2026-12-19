@@ -182,6 +182,23 @@ func bot_shot(_course: GolfFu, _me: Fighter, _ball: Vector2, _dir: Vector2, _spe
 	return {}
 
 
+## Where a bot means to play its ball at rest at `ball` to (`goal`, the
+## furthest spot along the path it sees): this family may send it elsewhere
+## (beside a striker's sweep, through a gap). Asked every tick: keep it cheap.
+func bot_goal(_course: GolfFu, _me: Fighter, _ball: Vector2, goal: Vector2) -> Vector2:
+	return goal
+
+
+## How long after a bot presses for a shot at `speed` its ball moves (s):
+## the Swing's charge up to that speed, or a tap's (a Combo hit's) start-up.
+static func shot_delay(me: Fighter, speed: float) -> float:
+	var c := (speed / sqrt(me.stat("power")) - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+	var first: Dictionary = Rules.combo_hit(me.animal, 1)
+	if c <= 0.0 and not first.is_empty():
+		return float(first["startup"]) + Rules.DT
+	return maxf(c, 0.0) * me.stat("charge_time") + 2.0 * Rules.DT
+
+
 ## A bot at `at` is about to walk along `move` (unit, or zero) toward `to`.
 ## {} as it is; {"move": Vector2} walk that way instead (round a sweep);
 ## {"hold": true} stand still for now (a gap is coming: at most

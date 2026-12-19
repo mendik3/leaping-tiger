@@ -1891,7 +1891,9 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	var new_hole := course.arena_id != _golf_aim_hole or course.clock < _golf_clock
 	_golf_clock = course.clock
 	var fresh := new_hole or (resting and ball != _golf_aim_from)
-	_golf_watch(course, ball, resting and at.distance_to(ball) < GOLF_FU_STUCK_NEAR, fresh, new_hole)
+	# (waiting on a gimmick's gap is not being stuck)
+	_golf_watch(course, ball, resting and at.distance_to(ball) < GOLF_FU_STUCK_NEAR and _golf_shot_wait <= 0.0,
+		fresh, new_hole)
 	if fresh:
 		_golf_aim_from = ball
 		_golf_aim_hole = course.arena_id
@@ -1918,6 +1920,14 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 			if ball.x < waypoint.x - 0.7:
 				goal = waypoint
 				break
+	# The spot a measured putt aims to drop at or stop by: the cup, or a spot
+	# a gimmick family sends a ball near the cup to (round a striker...).
+	var putt_at := cup
+	var planned := goal
+	for g: GolfFuGimmick in course.gimmicks:
+		goal = g.bot_goal(course, me, ball, goal)  # round a striker, through a gap...
+	if goal != planned and goal.distance_to(cup) < GOLF_FU_GREEN:
+		putt_at = goal
 	if _golf_stuck == 2:
 		_golf_rescue(me, course, own_ball, goal, resting, f)
 		return
@@ -1962,7 +1972,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		if stand != Vector2.ZERO:
 			shot = turned
 			banked = true
-	if _golf_stuck == 1 and not (goal == cup and ball.distance_to(cup) < GOLF_FU_GREEN):
+	if _golf_stuck == 1 and not (goal == putt_at and ball.distance_to(putt_at) < GOLF_FU_GREEN):
 		# The first fresh plan: the final line (a bank's too) turned a little
 		# (not a putt at the cup).
 		shot = shot.rotated(_golf_turn)
@@ -1977,21 +1987,22 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	if aligned and to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.12 and resting:
 		var putting := false
 		var gentle := -1.0  # on the green: the charge for a measured putt
-		if goal == cup and not banked and ball.distance_to(cup) < GOLF_FU_GREEN:
-			gentle = _golf_gentle(me, ball.distance_to(cup))
+		if goal == putt_at and not banked and ball.distance_to(putt_at) < GOLF_FU_GREEN:
+			gentle = _golf_gentle(me, ball.distance_to(putt_at))
 			# Softer than any Swing (which would run past the cup too fast to
 			# drop): a tap (its first Combo hit). It drops the ball if it gets
 			# there, and else leaves it nearer for the next. A tap sends the
 			# ball straight away from the bot.
 			var tap: Dictionary = Rules.combo_hit(me.animal, 1)
 			if gentle < _golf_swing_charge(me, GOLF_FU_MIN_SWING) and not tap.is_empty() \
-					and ball.distance_to(cup) < GOLF_FU_TAP_FAR:
+					and ball.distance_to(putt_at) < GOLF_FU_TAP_FAR:
 				if off_line < GOLF_FU_TAP_LINE and to_ball.length() < float(tap["range"]) + Rules.GONG_BALL_RADIUS - 0.05:
 					putting = true
 				elif _golf_spot_free(course, ball - shot * GOLF_FU_TAP_STAND, radius, room):
 					close_in = true
 		if not close_in:
-			var charge := _golf_gimmick_charge(me, course, ball, shot,
+			# (a tap sends the ball straight away from the bot)
+			var charge := _golf_gimmick_charge(me, course, ball, to_ball.normalized() if putting else shot,
 				0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), putting)
 			if charge < 0.0:
 				f.aim = shot  # a gimmick's gap is coming: wait for it beside the ball
@@ -2016,18 +2027,41 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 ## Golf-Fu: the gimmick families' say on a shot about to be played at
 ## `charge` (GolfFuGimmick.bot_shot): the charge to play it at, or -1 to hold
 ## it for now (a striker's gap is coming; at most GOLF_FU_BOT_STRIKER_WAIT s).
-## A tap (`tap`) keeps its charge.
+## A speed a family asks for is checked again at the speed the bot's Swing
+## really gives (a charge is kept out of the projectile window); a tap asked
+## for another speed becomes a Swing.
 func _golf_gimmick_charge(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge: float, tap: bool) -> float:
 	var root := sqrt(me.stat("power"))
 	var speed := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, maxf(charge, 0.0)) * root
-	for g: GolfFuGimmick in course.gimmicks:
-		var say := g.bot_shot(course, me, ball, aim, speed)
-		if bool(say.get("wait", false)) and _golf_shot_wait < Rules.GOLF_FU_BOT_STRIKER_WAIT:
-			_golf_shot_wait += Rules.DT
-			return -1.0  # (after the longest wait it plays anyway; the count starts over once it has)
-		if say.has("speed") and not tap:
-			speed = float(say["speed"])
-			charge = _golf_swing_charge(me, (speed / root - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN))
+	var first: Dictionary = Rules.combo_hit(me.animal, 1)
+	if tap and not first.is_empty():
+		speed = Rules.PROP_KICK_MIN * sqrt(float(first["knock"]) / Rules.KNOCKBACK_MIN * me.stat("power"))
+	var planned := charge  # played after the longest wait, if nothing better came
+	for check in 3:
+		var asked := -1.0
+		for g: GolfFuGimmick in course.gimmicks:
+			var say := g.bot_shot(course, me, ball, aim, speed)
+			if bool(say.get("wait", false)):
+				return _golf_hold_shot(planned)
+			if say.has("speed"):
+				asked = float(say["speed"])
+				break
+		if asked < 0.0:
+			_golf_shot_wait = 0.0
+			return charge
+		if check == 2:
+			break
+		charge = minf(1.0, _golf_swing_charge(me, (asked / root - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)))
+		speed = lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, charge) * root
+	return _golf_hold_shot(planned)
+
+
+## Holds a shot for a gimmick's gap (-1), unless it has waited
+## GOLF_FU_BOT_STRIKER_WAIT s already: then plays it at `charge`.
+func _golf_hold_shot(charge: float) -> float:
+	if _golf_shot_wait < Rules.GOLF_FU_BOT_STRIKER_WAIT:
+		_golf_shot_wait += Rules.DT
+		return -1.0
 	_golf_shot_wait = 0.0
 	return charge
 

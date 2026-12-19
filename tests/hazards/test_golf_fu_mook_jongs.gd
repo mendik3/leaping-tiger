@@ -9,6 +9,8 @@ const HOLE := "test_mook_jongs"
 const LONE := 0  ## dummy A, mid-fairway
 const GAUNTLET := [1, 2, 3]
 const CUP_DUMMY := 4
+## A ball through the gauntlet runs beside the posts, this far off the middle.
+const LANE := 1.6
 
 
 func _family(s: RoundSim) -> GolfFuMookJongs:
@@ -159,7 +161,7 @@ func test_a_parry_turns_a_lone_dummy_round_but_not_a_grouped_one() -> void:
 	t.check(fam.way(spec, LONE) == -before, "the dummy turns the other way")
 	t.check(absf(fam.angle(spec, LONE, 1.0) - a) < 0.0001, "from where it was: no jump")
 	t.check(absf(fam.angle(spec, LONE, 1.5) - (a - before * GolfFuMookJongs.rate() * 0.5)) < 0.0001, "and on back")
-	t.check((got[1] as Fighter).balance == Rules.MAX_BALANCE, "the Parrying fighter loses nothing")
+	t.check((got[1] as Fighter).balance == Rules.BALANCE_MAX, "the Parrying fighter loses nothing")
 	# The gauntlet: put a Parrying fighter on dummy 2's arm while it is shut.
 	var g := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var gf: Fighter = g.fighters[1]
@@ -171,11 +173,11 @@ func test_a_parry_turns_a_lone_dummy_round_but_not_a_grouped_one() -> void:
 	var group_a := gfam.angle(spec, 2, 2.0)
 	_step_at(g, 1.0)
 	t.check(absf(gfam.angle(spec, 2, 2.0) - group_a) < 0.0001, "a Parry never shifts the group")
-	t.check(gf.balance == Rules.MAX_BALANCE and gf.state != Fighter.State.KNOCKBACK, "but protects the fighter")
+	t.check(gf.balance == Rules.BALANCE_MAX and gf.state != Fighter.State.KNOCKBACK, "but protects the fighter")
 	t.done()
 
 
-## A ball rolled along the gauntlet's middle from 3 m before dummy 1's sweep:
+## A ball rolled down the gauntlet beside its posts from 3 m before dummy 1's sweep:
 ## how many times an arm bats it, and whether it ends past dummy 3.
 func _through(launch: float, speed: float) -> Array:
 	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
@@ -183,7 +185,7 @@ func _through(launch: float, speed: float) -> Array:
 	var spec := course.layout()
 	GolfFuTestKit.put(s.fighters[1], GolfFu.path_point(spec, 4.0, 0.0))
 	var ball := course.ball_for(1)
-	var from := GolfFu.path_point(spec, 46.0 - 2.3 - 3.0, 0.0)
+	var from := GolfFu.path_point(spec, 46.0 - 2.3 - 3.0, LANE)
 	while s.fight_time < launch - 0.0001:
 		s.step({})
 	ball.pos = Vector3(from.x, 0, from.y)
@@ -199,7 +201,7 @@ func _through(launch: float, speed: float) -> Array:
 
 func test_the_bots_shot_check_matches_the_real_gauntlet() -> void:
 	var spec := GolfFu.course(HOLE)
-	var from := GolfFu.path_point(spec, 46.0 - 2.3 - 3.0, 0.0)
+	var from := GolfFu.path_point(spec, 46.0 - 2.3 - 3.0, LANE)
 	var fam := GolfFuMookJongs.new()
 	fam.key = "mook_jongs"
 	var course := Hazard.make(HOLE) as GolfFu
@@ -208,12 +210,24 @@ func test_the_bots_shot_check_matches_the_real_gauntlet() -> void:
 	var bad := -1.0
 	var speed := 11.0
 	var at := 8.0
-	while at < 12.0 and (good < 0.0 or bad < 0.0):
+	var run_from := -1.0
+	var bad_from := -1.0
+	var longest := 0.0
+	var longest_bad := 0.0
+	while at < 12.0:
 		course.clock = at
 		if fam.clear_shot(course, from, Vector2.RIGHT, speed):
-			good = at if good < 0.0 else good
-		elif bad < 0.0:
-			bad = at
+			bad_from = -1.0
+			run_from = at if run_from < 0.0 else run_from
+			if at - run_from > longest:
+				longest = at - run_from
+				good = (run_from + at) * 0.5  # the middle of the longest clear stretch
+		else:
+			run_from = -1.0
+			bad_from = at if bad_from < 0.0 else bad_from
+			if at - bad_from > longest_bad:
+				longest_bad = at - bad_from
+				bad = (bad_from + at) * 0.5  # and of the longest blocked one
 		at += Rules.DT
 	t.check(good > 0.0 and bad > 0.0, "some launch times clear the gauntlet at %.0f m/s, some do not" % speed)
 	if good > 0.0:
@@ -288,10 +302,12 @@ func test_the_view_turns_the_arms_where_the_simulation_has_them() -> void:
 		for i in GolfFuMookJongs.dummies(spec).size():
 			var d: Dictionary = GolfFuMookJongs.dummies(spec)[i]
 			var prop: Node3D = dummies.call("prop", i)
+			var arms := prop.get_node("arms") as Node3D
 			for k in GolfFuMookJongs.ARMS:
-				var arm := prop.get_node("arms/arm_%d" % k) as Node3D
-				var tip := arm.global_transform * Vector3(0, 0, -1.0)
-				var root := arm.global_transform.origin
+				var arm := arms.get_node("arm_%d" % k) as Node3D
+				var frame := prop.transform * arms.transform * arm.transform
+				var tip := frame * Vector3(0, 0, -1.0)
+				var root := frame.origin
 				var drawn := Vector2(tip.x - root.x, tip.z - root.z).normalized()
 				var sim := GolfFuMookJongs.arm_dir(fam.angle(spec, i, when), k)
 				t.check(drawn.distance_to(sim) < 0.02 or GolfFuMookJongs.is_open(d, when),

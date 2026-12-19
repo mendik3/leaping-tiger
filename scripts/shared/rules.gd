@@ -251,10 +251,13 @@ const GOLF_FU_MOOK_BOUNCE := 0.9
 const GOLF_FU_GAUNTLET_CYCLE := 4.0
 const GOLF_FU_GAUNTLET_OPEN := 1.6
 const GOLF_FU_GAUNTLET_LAG := 0.7
+## Bots play a ball through a gauntlet beside its posts, to this many m past the last.
+const GOLF_FU_GAUNTLET_BEYOND := 6.0
 ## Bots: the longest a bot waits for a dummy's (or any striker's) gap before
 ## it plays anyway, and how far ahead (s) it looks for a striker on its way.
-const GOLF_FU_BOT_STRIKER_WAIT := 6.0
-const GOLF_FU_BOT_STRIKER_LOOK := 3.0
+const GOLF_FU_BOT_STRIKER_WAIT := 4.5
+const GOLF_FU_BOT_STRIKER_LOOK := 4.0
+const GOLF_FU_BOT_STRIKER_SLACK := 0.15  ## s a bot's shot must stay clear either side of its planned release
 # (gong gate)
 # (temple bell)
 # (water wheels)

@@ -252,12 +252,14 @@ func clear_shot(course: GolfFu, ball: Vector2, dir: Vector2, speed: float, delay
 	var v := speed
 	var t := course.clock + delay
 	var dt := Rules.DT * 2.0
-	var touch := Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_MOOK_ARM_R + 0.15
+	var touch := Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_MOOK_ARM_R + 0.3
 	for step in int(6.0 / dt):
 		for i in near:
 			var arm := nearest_arm(spec, i, p, t)
 			if not arm.is_empty() and float(arm[2]) < touch:
 				return false
+			if p.distance_to((list[i] as Dictionary)["at"]) < Rules.GOLF_FU_MOOK_POST + Rules.GONG_BALL_RADIUS + 0.1:
+				return false  # into the post
 		if v <= 0.05:
 			break
 		if p.distance_to(cup) < Rules.GOLF_FU_CUP_RADIUS and v <= Rules.GOLF_FU_CUP_SPEED:
@@ -274,16 +276,144 @@ func clear_shot(course: GolfFu, ball: Vector2, dir: Vector2, speed: float, delay
 
 
 func bot_shot(course: GolfFu, me: Fighter, ball: Vector2, dir: Vector2, speed: float) -> Dictionary:
-	if dummies(course.layout()).is_empty() or clear_shot(course, ball, dir, speed):
+	if dummies(course.layout()).is_empty():
 		return {}
+	var asked := speed
+	var stage := _stage(course)
+	if stage != Vector2.INF and ball.distance_to(stage) > 0.8 and ball.distance_to(stage) < 20.0 \
+			and ball.direction_to(stage).dot(dir) > 0.995:
+		# To the putting spot beside a cup the arms sweep: just reach it.
+		var d := ball.distance_to(stage)
+		asked = minf(sqrt(2.0 * Rules.GONG_BALL_FRICTION * course.ball_drag_mult(stage) * d) + 0.3,
+			Rules.PROP_KICK_SPIN * sqrt(me.stat("power")) * 0.95)
+	if _safe(course, me, ball, dir, asked):
+		return {} if absf(asked - speed) < 0.6 else {"speed": asked}
+	speed = asked
 	var root := sqrt(me.stat("power"))
 	var least := Rules.PROP_KICK_MIN * root
 	var most := Rules.PROP_KICK_SPIN * root * 0.95
-	for mult: float in [0.9, 1.1, 0.8, 1.25, 1.4, 1.6]:
-		var v := clampf(speed * mult, least, most)
-		if clear_shot(course, ball, dir, v):
+	var tries: Array[float] = []
+	var cup := course.cup()
+	var ahead := (cup - ball).dot(dir)
+	if ahead > 0.0 and absf((cup - ball).cross(dir)) < Rules.GOLF_FU_CUP_RADIUS * 0.6:
+		# A putt: as fast as still drops, so it spends least time under the arms.
+		for arrive: float in [0.95, 0.85, 0.75, 0.65]:
+			var va := Rules.GOLF_FU_CUP_SPEED * arrive
+			tries.append(sqrt(va * va + 2.0 * Rules.GONG_BALL_FRICTION * course.ball_drag_mult(cup) * ahead))
+	else:
+		for mult: float in [0.9, 1.1, 0.8, 1.25, 1.4, 1.6]:
+			tries.append(speed * mult)
+	tries.push_front(speed)
+	var worth := false  # whether waiting can help: some shot is clear later this cycle
+	for k in tries.size():
+		var v := tries[k] if k == 0 else clampf(tries[k], least, most)
+		if k > 0 and _safe(course, me, ball, dir, v):
 			return {"speed": v}
-	return {"wait": true}
+		var later := Rules.GOLF_FU_BOT_STRIKER_SLACK * 2.0
+		while not worth and later < Rules.GOLF_FU_MOOK_TURN:
+			worth = clear_shot(course, ball, dir, v, shot_delay(me, v) + later)
+			later += 0.2
+	return {"wait": true} if worth else {}
+
+
+## A line from the ball across a lone dummy's sweep (never clear: its arms
+## come round faster than a ball crosses its middle): play to beside it
+## instead, on the side with more floor, where the ball can rest.
+func bot_goal(course: GolfFu, _me: Fighter, ball: Vector2, goal: Vector2) -> Vector2:
+	var spec := course.layout()
+	var cup := course.cup()
+	var from_s := course.progress_at(ball)
+	var to_s := course.progress_at(goal)
+	var group_goal := _beside_posts(course, ball, goal, from_s, to_s)
+	if group_goal != goal:
+		return group_goal
+	for d: Dictionary in dummies(spec):
+		if int(d["group"]) >= 0:
+			continue
+		var c: Vector2 = d["at"]
+		var keep := float(d["sweep"]) + Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_MOOK_ARM_R
+		var ds := float(d["s"])
+		if cup.distance_to(c) < keep and goal.distance_to(cup) < 1.0:
+			# Its arms sweep over the cup: first to the putting spot (_stage),
+			# then one timed putt (bot_shot waits for the gap).
+			if _under_arms(ball, cup, c, keep) > keep - c.distance_to(cup) + 0.4:
+				return _stage(course)
+			continue
+		if cup.distance_to(c) < keep or ball.distance_to(c) < keep or ds < minf(from_s, to_s) or ds > maxf(from_s, to_s):
+			continue
+		if Geometry2D.get_closest_point_to_segment(c, ball, goal).distance_to(c) >= keep:
+			continue
+		var across := GolfFuPath.path_coords(spec, c).y
+		var half := GolfFuPath.width_at(spec, ds) - Rules.GONG_BALL_RADIUS - 0.2
+		var way := 1.0 if to_s >= from_s else -1.0
+		var best := goal
+		var best_room := -INF
+		for side: float in [-1.0, 1.0]:
+			var off := across + side * (keep + 0.4)
+			var room := half - absf(off)
+			if room > best_room:
+				best_room = room
+				best = GolfFuPath.path_point(spec, ds + way * 0.5, clampf(off, -half, half))
+		return best
+	return goal
+
+
+## A line through a gauntlet that would run into a post: aimed instead
+## down the lane beside the posts (on the ball's side) to just past the last.
+func _beside_posts(course: GolfFu, ball: Vector2, goal: Vector2, from_s: float, to_s: float) -> Vector2:
+	var spec := course.layout()
+	var hit := false
+	var last := -INF if to_s >= from_s else INF
+	for d: Dictionary in dummies(spec):
+		if int(d["group"]) < 0:
+			continue
+		var ds := float(d["s"])
+		if ds < minf(from_s, to_s) or ds > maxf(from_s, to_s):
+			continue
+		last = maxf(last, ds) if to_s >= from_s else minf(last, ds)
+		var c: Vector2 = d["at"]
+		if Geometry2D.get_closest_point_to_segment(c, ball, goal).distance_to(c) < Rules.GOLF_FU_MOOK_POST + Rules.GONG_BALL_RADIUS + 0.2:
+			hit = true
+	if not hit:
+		return goal
+	var side := 1.0 if GolfFuPath.path_coords(spec, ball).y >= 0.0 else -1.0
+	var lane := Rules.GOLF_FU_MOOK_POST + Rules.GONG_BALL_RADIUS + 0.6
+	var way := 1.0 if to_s >= from_s else -1.0
+	return GolfFuPath.path_point(spec, last + way * (Rules.GOLF_FU_GAUNTLET_BEYOND), side * lane)
+
+
+## Where a bot puts its ball to putt past a lone dummy whose arms sweep
+## over the cup: on the side away from the post, just outside the arms'
+## reach, where a putt crosses it quickest (INF: no such dummy).
+func _stage(course: GolfFu) -> Vector2:
+	var cup := course.cup()
+	for d: Dictionary in dummies(course.layout()):
+		var c: Vector2 = d["at"]
+		var keep := float(d["sweep"]) + Rules.GONG_BALL_RADIUS + Rules.GOLF_FU_MOOK_ARM_R
+		if int(d["group"]) < 0 and cup.distance_to(c) < keep:
+			var out := c.direction_to(cup) if not c.is_equal_approx(cup) else Vector2.RIGHT
+			return c + out * (keep + 0.1)
+	return Vector2.INF
+
+
+## How far a line from `from` to `to` runs within `keep` of c.
+static func _under_arms(from: Vector2, to: Vector2, c: Vector2, keep: float) -> float:
+	var inside := 0.0
+	var steps := maxi(1, ceili(from.distance_to(to) / 0.2))
+	for k in steps:
+		if from.lerp(to, (k + 0.5) / steps).distance_to(c) < keep:
+			inside += from.distance_to(to) / steps
+	return inside
+
+
+## A shot clear even if it goes off a little early or late (a Swing's
+## release is not exact): GOLF_FU_BOT_STRIKER_SLACK s either side.
+func _safe(course: GolfFu, me: Fighter, ball: Vector2, dir: Vector2, speed: float) -> bool:
+	var delay := shot_delay(me, speed)
+	for off: float in [0.0, -Rules.GOLF_FU_BOT_STRIKER_SLACK, Rules.GOLF_FU_BOT_STRIKER_SLACK]:
+		if not clear_shot(course, ball, dir, speed, maxf(0.0, delay + off)):
+			return false
+	return true
 
 
 ## Walking: round a lone dummy's sweep (on the side with more floor), and
@@ -294,7 +424,7 @@ func bot_walk(course: GolfFu, me: Fighter, at: Vector2, to: Vector2, move: Vecto
 	if list.is_empty() or move.is_zero_approx():
 		return {}
 	var radius := me.stat("radius")
-	var room := radius + Rules.GOLF_FU_MOOK_ARM_R + Rules.GOLF_FU_STRIKE_MARGIN + 0.1
+	var room := radius + Rules.GOLF_FU_MOOK_ARM_R + Rules.GOLF_FU_STRIKE_MARGIN
 	var inside := false
 	for d: Dictionary in list:
 		if at.distance_to(d["at"] as Vector2) < float(d["sweep"]) + room:
@@ -302,7 +432,7 @@ func bot_walk(course: GolfFu, me: Fighter, at: Vector2, to: Vector2, move: Vecto
 	var dir := move.normalized()
 	var walk := course.standard_walk()
 	var left := at.distance_to(to)
-	var dt := 0.1
+	var dt := Rules.DT
 	var t := 0.0
 	while t <= Rules.GOLF_FU_BOT_STRIKER_LOOK:
 		var p := at + dir * minf(walk * t, left)
