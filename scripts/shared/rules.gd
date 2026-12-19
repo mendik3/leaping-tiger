@@ -62,7 +62,22 @@ const MODE_GOLF_FU := "golf_fu"
 const MODE_BOSS_RUSH := "boss_rush"
 const MATCH_MODES := [MODE_FREE_FOR_ALL, MODE_TEAMS, MODE_GONG_GOLF, MODE_GOLF_FU, MODE_BOSS_RUSH]
 const GOLF_FU_HALF := Vector2(36.0, 8.5)
+## A rung-out golfer comes back GOLF_FU_RESPAWN_TIME later where it went off:
+## on the last floor it stood on, moved in to GOLF_FU_RESPAWN_EDGE m (past its
+## radius) inside the edge (GolfFu.return_spot).
 const GOLF_FU_RESPAWN_TIME := 4.0
+const GOLF_FU_RESPAWN_EDGE := 1.5
+## The Room's hole choice in Golf-Fu: one hole (its id in GOLF_FU_COURSES)
+## or the full course, every hole once (this).
+const GOLF_FU_FULL_COURSE := "course"
+## Splash (lost ball): a ball that drops off the floor into the void (past a
+## rail-less stretch) or comes to the ground in a
+## lost-ball zone is back on the spot it was last struck from, still,
+## GOLF_FU_SPLASH_TIME s later. Strokes are only shown (they decide nothing);
+## a Splash adds GOLF_FU_SPLASH_STROKES to the count.
+const GOLF_FU_SPLASH_TIME := 0.6
+const GOLF_FU_SPLASH_STROKES := 1
+const GOLF_FU_SPLASH_SINK := 1.2  ## m/s a ball lost in a zone sinks while it waits (only seen)
 ## Golf-Fu: every strike on a fighter (not a ball): Swings, Combo hits,
 ## projectiles, Flash Cuts and Signature strikes, knocks back
 ## GOLF_FU_KNOCK_MULT times as far and drains GOLF_FU_DRAIN_MULT times as much
@@ -124,6 +139,23 @@ const GOLF_FU_LEG_GAP := 5.0
 ## On a winding hole the balls tee off side by side across the fairway, at
 ## most GOLF_FU_TEE_SPACING apart and never closer than this to a rail (m).
 const GOLF_FU_TEE_RAIL := 1.5  ## past a heavy's radius plus the 0.75 m a fighter keeps behind its ball
+## Optional keys for every winding hole (GolfFu.course resolves them once):
+## - widths: the half-width at each waypoint (at a bend, its middle), eased
+##   in and out between them like heights; "width" alone keeps it even. Add a
+##   waypoint in a straight line to taper mid-leg.
+## - along: furniture placed by path coordinates, (s, across): s m along the
+##   centreline from the tee end, across m off it (+ to the right walking
+##   toward the cup). Keys as the plain lists, each entry with (s, across)
+##   where the plain one has (x, z): bumpers Vector3(s, across, radius),
+##   risers Vector4(s, across, radius, phase), sliders [Vector2(s, across)
+##   from, to, radius, period, phase], mounds Vector4(s, across, radius,
+##   height), lost Vector3(s, across, radius); sand and lost also take
+##   Rect2(s, across, length along, width across), a patch that bends with the
+##   path. They are added after the plain (x, z) ones.
+## - lost: lost-ball zones by (x, z): Vector3(x, z, radius) or Rect2. A ball
+##   that comes to the ground in one Splashes (GOLF_FU_SPLASH_TIME).
+## - open: rail-less stretches, Vector3(s from, s to, side): side -1 the left
+##   rail, 1 the right, 0 both. A ball rolls off there into the void (a Splash).
 ## Course layouts. bumpers: Vector3(x, z, radius), fixed. risers: Vector4(x, z,
 ## radius, phase seconds). sliders: [from, to, radius, period, phase seconds],
 ## a drum rolling back and forth between two spots, kept two metres clear of
@@ -206,6 +238,43 @@ const GOLF_FU_COURSES := {
 		"sliders": [[Vector2(12.8, -10.7), Vector2(10.5, -9.4), 0.9, 4.6, 0.0]],
 		"sand": [Rect2(2.8, -16.5, 3.6, 1.8)]},
 }
+
+## Holes that are never in the course (not in the Room's hole list, nor the
+## full course) but load like any other: for tests and for trying the engine's
+## features out (--hole ID). Same format as GOLF_FU_COURSES.
+const GOLF_FU_TEST_COURSES := {
+	# A U of three legs: wide at the tee, narrowing round both bends, widening
+	# again to the green; furniture placed along the path; the first leg's
+	# inside rail missing for a stretch (balls roll off into the void there)
+	# and a lost-ball pool by the last leg.
+	"proving_ground": {"title": "Proving Ground", "tee": Vector2(-27, 0), "cup": Vector2(-12, -24),
+		"path": [Vector2(-31, 0), Vector2(20, 0), Vector2(20, -24), Vector2(-15, -24)],
+		"width": 6.0, "widths": [8.0, 5.0, 4.5, 6.5], "bend": 8.0,
+		"heights": [0.0, 0.0, 1.0, 0.5],
+		"open": [Vector3(20.0, 38.0, -1.0)],
+		"bumpers": [], "risers": [], "sliders": [], "sand": [],
+		"along": {"bumpers": [Vector3(14.0, 2.5, 1.2)], "risers": [Vector4(62.0, 1.5, 1.0, 0.0)],
+			"sliders": [[Vector2(42.0, -1.5), Vector2(42.0, 1.5), 0.8, 4.0, 0.0]],
+			"sand": [Rect2(46.0, -3.0, 8.0, 2.0)], "mounds": [Vector4(30.0, 3.0, 2.0, 0.4)],
+			"lost": [Vector3(86.0, 3.5, 1.6)]}},
+}
+
+
+## A Golf-Fu hole's raw entry (GOLF_FU_COURSES or GOLF_FU_TEST_COURSES);
+## GolfFu.course(id) is the resolved form the game plays on.
+static func golf_fu_hole(id: String) -> Dictionary:
+	return GOLF_FU_COURSES.get(id, GOLF_FU_TEST_COURSES.get(id, {}))
+
+
+static func is_golf_fu_hole(id: String) -> bool:
+	return GOLF_FU_COURSES.has(id) or GOLF_FU_TEST_COURSES.has(id)
+
+
+## The Room's Golf-Fu hole choice: a hole's id (that hole alone) or
+## GOLF_FU_FULL_COURSE, which anything else falls back to.
+static func clean_hole(id: String) -> String:
+	return id if is_golf_fu_hole(id) else GOLF_FU_FULL_COURSE
+
 
 ## Gongball (glossary): a timed team Match on a pitch. Walls behind the gongs
 ## stop fighters and the ball; along the sidelines a low rail turns the ball
@@ -4032,7 +4101,7 @@ static func shockwave(animal_name: String) -> Dictionary:
 
 
 static func clean_arena(id: String) -> String:
-	return id if ARENAS.has(id) or GOLF_FU_COURSES.has(id) or id == MODE_GONG_GOLF or is_boss_arena(id) \
+	return id if ARENAS.has(id) or is_golf_fu_hole(id) or id == MODE_GONG_GOLF or is_boss_arena(id) \
 		else DEFAULT_ARENA
 
 

@@ -33,6 +33,8 @@ var boss_choice: String = Rules.BOSS_LADDER
 ## The ladder's starting rung (an index into Rules.BOSS_ORDER), so a long run
 ## can be split over a night.
 var boss_rung: int = 0
+## Golf-Fu: one hole (its id) or the full course (Rules.GOLF_FU_FULL_COURSE).
+var hole_choice: String = Rules.GOLF_FU_FULL_COURSE
 ## The Boss the last Boss Rush ended on (for the Rematch screen's line).
 var boss_reached: String = ""
 var stock_count: int = Rules.DEFAULT_STOCKS
@@ -219,7 +221,7 @@ func set_arena(arena: String) -> void:
 	if in_match:
 		return
 	# A Golf-Fu hole is kept as is: the course starts on it (MatchSim.first_hole).
-	arena_choice = arena if Rules.GOLF_FU_COURSES.has(arena) else Rules.clean_arena_choice(arena)
+	arena_choice = arena if Rules.is_golf_fu_hole(arena) else Rules.clean_arena_choice(arena)
 	broadcast_state()
 
 
@@ -255,6 +257,14 @@ func set_boss(choice: String) -> void:
 	if in_match or training:
 		return
 	boss_choice = Rules.clean_boss(choice)
+	broadcast_state()
+
+
+## Golf-Fu: one hole alone (its id) or the full course; anything else is the full course.
+func set_hole(hole: String) -> void:
+	if in_match or training:
+		return
+	hole_choice = Rules.clean_hole(hole)
 	broadcast_state()
 
 
@@ -369,7 +379,7 @@ func start_match() -> String:
 	_hits.clear()
 	var start := {"seed": _rng.randi(), "entries": entries, "arena": arena_choice, "twists": twists,
 		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash, "demo_twist": Rules.demo_twist, "practice": training,
-		"mode": mode, "stocks": stock_count, "boss": boss_choice, "rung": boss_rung}
+		"mode": mode, "stocks": stock_count, "boss": boss_choice, "rung": boss_rung, "hole": hole_choice}
 	session = RollbackSession.new(match_from(start))
 	print("[room %s] match started with %d players" % [code, players.size()])
 	for id in players:
@@ -386,7 +396,8 @@ static func match_from(start: Dictionary) -> MatchSim:
 	m.setup(start["entries"], String(start["arena"]), bool(start["twists"]), bool(start["teams"]), int(start["seed"]),
 		bool(start.get("practice", false)), int(start.get("stocks", 1)),
 		String(start.get("mode", "")) == Rules.MODE_GONG_GOLF, String(start.get("mode", "")) == Rules.MODE_GOLF_FU,
-		Rules.boss_of_mode(String(start.get("mode", "")), String(start.get("boss", ""))), int(start.get("rung", 0)))
+		Rules.boss_of_mode(String(start.get("mode", "")), String(start.get("boss", ""))), int(start.get("rung", 0)),
+		String(start.get("hole", Rules.GOLF_FU_FULL_COURSE)))
 	m.demo_smash = bool(start.get("demo_smash", false))
 	m.use_demo_twist(String(start.get("demo_twist", "")))
 	return m
@@ -632,6 +643,7 @@ func broadcast_state() -> void:
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
 		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
 		"mode": mode, "stocks": stock_count, "boss": boss_choice, "rung": boss_rung, "boss_reached": boss_reached,
+		"hole": hole_choice,
 		"played": matches_played, "match_winner": match_winner, "match_team": match_team,
 		"rematch": rematch.keys(), "ended_early": ended_early, "host": local_id,
 		"training": training, "dummy": dummy}

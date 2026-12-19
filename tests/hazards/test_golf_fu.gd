@@ -74,6 +74,7 @@ func test_golf_fu_combat_targets_and_respawn() -> void:
 		"swings can reach rivals and the golfer's own ball")
 	second.pos = Vector3(30, 0, 8)
 	t.check(second.over_arena(s.arena_radius, course), "the far side of the scrolling course has floor")
+	s.step({})  # stands there a moment: the last floor it stood on
 	s._strike(first, second, Vector2.DOWN, 1.0, first.stat("power"), 1.0, 1.0, false)
 	t.check(second.state == Fighter.State.KNOCKBACK, "a rival takes knockback near the open edge")
 	var fell := false
@@ -86,8 +87,10 @@ func test_golf_fu_combat_targets_and_respawn() -> void:
 	for i in ceili(Rules.GOLF_FU_RESPAWN_TIME / Rules.DT):
 		s.step({})
 	var returned: Fighter = s.fighters[2]
-	t.check(returned.is_in() and returned.is_untouchable() and returned.pos.distance_to(course.ball_for(2).pos) < 3.0,
-		"the rival respawns near their ball with protection")
+	var edge := Rules.GOLF_FU_HALF.y - returned.stat("radius") - Rules.GOLF_FU_RESPAWN_EDGE
+	t.check(returned.is_in() and returned.is_untouchable() and Vector2(returned.pos.x, returned.pos.z).distance_to(Vector2(30, 8)) < 3.0
+		and returned.pos.z <= edge + 0.001 and returned.pos.distance_to(course.ball_for(2).pos) > 20.0,
+		"the rival comes back with protection where it went off, moved in from the edge, not by its ball (%s)" % returned.pos)
 	t.done()
 
 

@@ -10,10 +10,19 @@ var holed := false
 ## fight_time at the last round_step: Risers and Sliders move on it, so the
 ## movement hooks stay pure functions of hazard state.
 var clock := 0.0
+## Splash (Rules.GOLF_FU_SPLASH_TIME): fighter id -> [fight_time its ball was
+## lost, whether it sinks in a lost-ball zone (else it falls into the void)].
+var lost: Dictionary = {}
+## Fighter id -> the spot (x, z) its ball was last struck from on the floor
+## (its tee spot before that): where a lost ball comes back.
+var struck_from: Dictionary = {}
+## Fighter id -> the last spot (x, z) it stood on the floor: where it comes
+## back after a Ring-out (return_spot).
+var footing: Dictionary = {}
 
 
 func layout() -> Dictionary:
-	return Rules.GOLF_FU_COURSES[arena_id]
+	return course(arena_id)
 
 
 func begin(sim: RoundSim) -> void:
@@ -25,22 +34,30 @@ func begin(sim: RoundSim) -> void:
 	var across := Vector2(0, 1)
 	var ahead := tee.direction_to(cup) if not tee.is_equal_approx(cup) else Vector2.RIGHT
 	var room := 2.0 * (Rules.GOLF_FU_HALF.y - Rules.GOLF_FU_TEE_RAIL)
-	if winds(spec):
-		ahead = heading_at(tee)
-		across = Vector2(-ahead.y, ahead.x)
-		room = 2.0 * (half_width(spec) - Rules.GOLF_FU_TEE_RAIL)
 	var line: Array[Fighter] = []
 	for id: int in sim.fighters:
 		line.append(sim.fighters[id])
+	var row_gap := 0.0
+	for f: Fighter in line:
+		row_gap = maxf(row_gap, strike_reach(f) + f.stat("radius"))
+	if winds(spec):
+		ahead = heading_at(tee)
+		across = Vector2(-ahead.y, ahead.x)
+		# The narrowest the fairway gets from just behind the tee to past a
+		# second row, so a tee on a taper still fits.
+		var s_tee := float(path_nearest(spec, tee)[1])
+		var narrowest := INF
+		var s := s_tee - 2.5
+		while s <= s_tee + 2.0 * (row_gap + Rules.GOLF_FU_TEE_MARGIN) + 2.5:
+			narrowest = minf(narrowest, width_at(spec, s))
+			s += 0.5
+		room = 2.0 * (narrowest - Rules.GOLF_FU_TEE_RAIL)
 	# One line if it fits; three or four golfers on a tee too narrow for them
 	# stand in two rows instead (alternately; the second row a strike's reach
 	# further on), each row spaced the same way.
 	var rows := 1
 	if count >= 3 and _row_offsets(line).back() > room:
 		rows = 2
-	var row_gap := 0.0
-	for f: Fighter in line:
-		row_gap = maxf(row_gap, strike_reach(f) + f.stat("radius"))
 	var spots: Array[Vector2] = []  # per slot: (across, along)
 	spots.resize(count)
 	for row in rows:
@@ -72,8 +89,10 @@ func begin(sim: RoundSim) -> void:
 		balls[id] = shot
 		slots[id] = slot
 		strokes[id] = 0
+		struck_from[id] = at
 		var f: Fighter = sim.fighters[id]
 		f.pos = spawn_near_ball(id, f.stat("radius"), ahead)
+		footing[id] = Vector2(f.pos.x, f.pos.z)
 		f.facing = ahead if winds(spec) else Vector2(f.pos.x, f.pos.z).direction_to(cup)
 
 
@@ -105,6 +124,14 @@ func ball_for(id: int) -> GongBall:
 	return balls.get(id)
 
 
+## The fighter whose ball this is (-1: none).
+func owner_of(shot: GongBall) -> int:
+	for id: int in balls:
+		if balls[id] == shot:
+			return id
+	return -1
+
+
 func ball_by_target(id: int) -> GongBall:
 	for shot: GongBall in balls.values():
 		if shot.id == id:
@@ -122,10 +149,7 @@ func spawn_near_ball(id: int, radius: float, heading := Vector2.ZERO) -> Vector3
 	if winds(spec):
 		# Behind the ball the way the path comes from, well inside the rails.
 		var spot := at - (heading_at(at) if heading.is_zero_approx() else heading) * 2.0
-		var near: Vector2 = path_nearest(spec, spot)[0]
-		var keep := half_width(spec) - (radius + 0.75)
-		if spot.distance_to(near) > keep:
-			spot = near + near.direction_to(spot) * keep
+		spot = _inset(spec, spot, radius + 0.75)
 		return resolve_solid(Vector3(spot.x, 0, spot.y), radius)
 	var cup: Vector2 = spec["cup"]
 	var way := heading if not heading.is_zero_approx() else (at.direction_to(cup) if not at.is_equal_approx(cup) else Vector2.RIGHT)
@@ -135,15 +159,72 @@ func spawn_near_ball(id: int, radius: float, heading := Vector2.ZERO) -> Vector3
 	return resolve_solid(Vector3(behind.x, 0, behind.y), radius)
 
 
+## A winding hole's spot moved in toward the centreline until it is `keep`
+## m inside the edge (or onto the centreline, where the fairway is narrower).
+static func _inset(spec: Dictionary, spot: Vector2, keep: float) -> Vector2:
+	var near := path_nearest(spec, spot)
+	var point: Vector2 = near[0]
+	var limit := maxf(0.0, width_at(spec, float(near[1])) - keep)
+	if spot.distance_to(point) > limit:
+		spot = point + point.direction_to(spot) * limit
+	return spot
+
+
+## Where a rung-out fighter comes back: on the last floor it stood on (not
+## where its fall ended: a fighter knocked across the void past another leg
+## comes back on the leg it went off), moved in Rules.GOLF_FU_RESPAWN_EDGE m
+## past its radius from the edge, back along the path out of any lost-ball
+## zone, and clear of anything solid.
+func return_spot(id: int, radius: float) -> Vector3:
+	var spec := layout()
+	var keep := radius + Rules.GOLF_FU_RESPAWN_EDGE
+	var shot := ball_for(id)
+	var spot: Vector2 = footing.get(id, Vector2(shot.pos.x, shot.pos.z) if shot != null else spec["tee"])
+	if winds(spec):
+		spot = _inset(spec, spot, keep)
+		var pc := path_coords(spec, spot)
+		var tries := 0
+		while in_lost(spec, spot) and tries < 60:
+			pc.x -= 1.0
+			spot = _inset(spec, path_point(spec, pc.x, pc.y), keep)
+			tries += 1
+	else:
+		var half := Rules.GOLF_FU_HALF - Vector2.ONE * keep
+		spot = spot.clamp(-half, half)
+	var pos := resolve_solid(Vector3(spot.x, 0, spot.y), radius)
+	if not on_floor(Vector2(pos.x, pos.z), Rules.GOLF_FU_HALF.y, radius):
+		var back := Vector2(pos.x, pos.z)
+		if winds(spec):
+			back = path_nearest(spec, back)[0]
+		else:
+			back = back.clamp(-Rules.GOLF_FU_HALF + Vector2.ONE * keep, Rules.GOLF_FU_HALF - Vector2.ONE * keep)
+		pos = Vector3(back.x, 0, back.y)
+	return pos
+
+
 func leave(id: int) -> void:
 	balls.erase(id)
 	_skipping_cup.erase(id)
+	lost.erase(id)
+	struck_from.erase(id)
+	footing.erase(id)
 
 
+## A fighter struck its own ball (RoundSim): one more stroke, and the spot it
+## was struck from, if on the floor, is where it comes back after a Splash.
 func stroke(id: int) -> void:
 	var shot := ball_for(id)
 	if shot != null:
 		strokes[id] = int(strokes[id]) + 1
+		var at := Vector2(shot.pos.x, shot.pos.z)
+		if not lost.has(id) and on_floor(at, Rules.GOLF_FU_HALF.y) and not in_lost(layout(), at):
+			struck_from[id] = at
+
+
+## Whether this fighter's ball is lost (a Splash) and waiting to come back: it
+## cannot be struck meanwhile.
+func is_lost(id: int) -> bool:
+	return lost.has(id)
 
 
 ## The straight strip's rim (a winding hole overrides every floor test below).
@@ -160,7 +241,7 @@ func on_floor(pos: Vector2, arena_radius: float, margin := 0.0) -> bool:
 	var spec := layout()
 	if not winds(spec):
 		return super.on_floor(pos, arena_radius, margin)
-	return path_distance(spec, pos) + margin <= half_width(spec)
+	return edge_room(spec, pos) >= margin
 
 
 func floor_inward(pos: Vector2, arena_radius: float) -> Vector2:
@@ -175,7 +256,7 @@ func under_floor(pos: Vector2, arena_radius: float) -> bool:
 	var spec := layout()
 	if not winds(spec):
 		return super.under_floor(pos, arena_radius)
-	return path_distance(spec, pos) <= half_width(spec)
+	return edge_room(spec, pos) >= 0.0
 
 
 ## Out from the nearest centreline point: back toward it is back onto the fairway.
@@ -190,8 +271,9 @@ func ledge_spot(pos: Vector2, arena_radius: float, gap: float) -> Vector2:
 	var spec := layout()
 	if not winds(spec):
 		return super.ledge_spot(pos, arena_radius, gap)
-	var near: Vector2 = path_nearest(spec, pos)[0]
-	return near + (pos - near).normalized() * (half_width(spec) + gap)
+	var near := path_nearest(spec, pos)
+	var point: Vector2 = near[0]
+	return point + (pos - point).normalized() * (width_at(spec, float(near[1])) + gap)
 
 
 func resolve_solid(pos: Vector3, radius: float) -> Vector3:
@@ -247,9 +329,137 @@ static func winds(spec: Dictionary) -> bool:
 	return spec.has("path")
 
 
-## The fairway's half-width on a winding hole.
-static func half_width(spec: Dictionary) -> float:
-	return float(spec["width"])
+## Hole id -> its resolved entry (course()).
+static var _courses: Dictionary = {}
+
+
+## A hole's entry as the game plays it (Rules.golf_fu_hole, with "along"
+## furniture turned into (x, z) and added to the plain lists): worked out once
+## per hole from the Rules data, the same on every machine, never changed.
+static func course(id: String) -> Dictionary:
+	if not _courses.has(id):
+		_courses[id] = _resolve(Rules.golf_fu_hole(id))
+	return _courses[id]
+
+
+static func _resolve(raw: Dictionary) -> Dictionary:
+	var spec := raw.duplicate(true)
+	for key: String in ["bumpers", "risers", "sliders", "sand", "lost"]:
+		if not spec.has(key):
+			spec[key] = []
+	var along: Dictionary = raw.get("along", {})
+	if along.is_empty() or not winds(spec):
+		return spec
+	for b: Vector3 in along.get("bumpers", []):
+		var at := path_point(spec, b.x, b.y)
+		(spec["bumpers"] as Array).append(Vector3(at.x, at.y, b.z))
+	for r: Vector4 in along.get("risers", []):
+		var at := path_point(spec, r.x, r.y)
+		(spec["risers"] as Array).append(Vector4(at.x, at.y, r.z, r.w))
+	if along.has("mounds") and not spec.has("mounds"):
+		spec["mounds"] = []
+	for m: Vector4 in along.get("mounds", []):
+		var at := path_point(spec, m.x, m.y)
+		(spec["mounds"] as Array).append(Vector4(at.x, at.y, m.z, m.w))
+	for slider: Array in along.get("sliders", []):
+		var a: Vector2 = slider[0]
+		var b: Vector2 = slider[1]
+		(spec["sliders"] as Array).append([path_point(spec, a.x, a.y), path_point(spec, b.x, b.y),
+			slider[2], slider[3], slider[4]])
+	var path_sand: Array = []
+	for patch: Rect2 in along.get("sand", []):
+		path_sand.append(patch)
+	spec["path_sand"] = path_sand
+	var path_lost: Array = []
+	for zone: Variant in along.get("lost", []):
+		if zone is Rect2:
+			path_lost.append(zone)
+		else:
+			var z: Vector3 = zone
+			var at := path_point(spec, z.x, z.y)
+			(spec["lost"] as Array).append(Vector3(at.x, at.y, z.z))
+	spec["path_lost"] = path_lost
+	return spec
+
+
+## A winding hole's half-width at distance s along its path: "widths" at each
+## waypoint eased in and out between them (as "heights"), or "width" all along.
+static func width_at(spec: Dictionary, s: float) -> float:
+	if not spec.has("widths"):
+		return float(spec["width"])
+	return _eased(spec, spec["widths"], s).x
+
+
+## The widest the fairway gets on a winding hole (for bounds).
+static func widest(spec: Dictionary) -> float:
+	var w := float(spec.get("width", 0.0))
+	for k: float in spec.get("widths", []):
+		w = maxf(w, k)
+	return w
+
+
+## How far inside the edge this spot is on a winding hole (m; below 0: off it).
+static func edge_room(spec: Dictionary, at: Vector2) -> float:
+	var near := path_nearest(spec, at)
+	return width_at(spec, float(near[1])) - at.distance_to(near[0] as Vector2)
+
+
+## The (x, z) spot s m along a winding hole's centreline and `across` m off
+## it, + to the right walking toward the cup (the "along" placement).
+static func path_point(spec: Dictionary, s: float, across: float) -> Vector2:
+	var along := path_at(spec, s)
+	var d: Vector2 = along[1]
+	return (along[0] as Vector2) + Vector2(-d.y, d.x) * across
+
+
+## This spot's path coordinates on a winding hole: (s, across), as path_point.
+static func path_coords(spec: Dictionary, at: Vector2) -> Vector2:
+	var near := path_nearest(spec, at)
+	var s := float(near[1])
+	var d: Vector2 = path_at(spec, s)[1]
+	return Vector2(s, (at - (near[0] as Vector2)).dot(Vector2(-d.y, d.x)))
+
+
+## Whether a winding hole has its rail at distance s on this side (-1 left,
+## 1 right): not along an "open" stretch.
+static func railed(spec: Dictionary, s: float, side: float) -> bool:
+	for gap: Vector3 in spec.get("open", []):
+		if s >= gap.x and s <= gap.y and (is_zero_approx(gap.z) or signf(gap.z) == signf(side)):
+			return false
+	return true
+
+
+## Whether this spot is in a bunker (plain Rect2 "sand", or "along" patches).
+static func in_sand(spec: Dictionary, at: Vector2) -> bool:
+	for sand: Rect2 in spec["sand"]:
+		if sand.has_point(at):
+			return true
+	var patches: Array = spec.get("path_sand", [])
+	if not patches.is_empty():
+		var pc := path_coords(spec, at)
+		for patch: Rect2 in patches:
+			if patch.has_point(pc):
+				return true
+	return false
+
+
+## Whether this spot is in a lost-ball zone.
+static func in_lost(spec: Dictionary, at: Vector2) -> bool:
+	for zone: Variant in spec["lost"]:
+		if zone is Rect2:
+			if (zone as Rect2).has_point(at):
+				return true
+		else:
+			var z: Vector3 = zone
+			if at.distance_squared_to(Vector2(z.x, z.y)) < z.z * z.z:
+				return true
+	var patches: Array = spec.get("path_lost", [])
+	if not patches.is_empty():
+		var pc := path_coords(spec, at)
+		for patch: Rect2 in patches:
+			if patch.has_point(pc):
+				return true
+	return false
 
 
 static func _shape(spec: Dictionary) -> Dictionary:
@@ -403,8 +613,13 @@ static func path_length(spec: Dictionary) -> float:
 ## The path's own height at distance s (spec "heights" at each waypoint,
 ## eased in and out between them) and its rise per metre along: [h, rise].
 static func path_height(spec: Dictionary, s: float) -> Vector2:
+	return _eased(spec, spec["heights"], s)
+
+
+## One value per waypoint (heights, widths) at distance s, eased in and out
+## between waypoints, and its change per metre along: [value, rate].
+static func _eased(spec: Dictionary, heights: Array, s: float) -> Vector2:
 	var knots: Array[float] = _shape(spec)["knots"]
-	var heights: Array = spec["heights"]
 	if s <= knots[0]:
 		return Vector2(float(heights[0]), 0.0)
 	for i in range(1, knots.size()):
@@ -441,8 +656,7 @@ func clear_line(from: Vector2, to: Vector2, room: float) -> bool:
 	if not winds(spec):
 		return true
 	var steps := maxi(1, ceili(from.distance_to(to) / LINE_STEP))
-	var edge := half_width(spec) - room
-	if path_distance(spec, from) > edge or path_distance(spec, to) > edge:
+	if edge_room(spec, from) < room or edge_room(spec, to) < room:
 		return false
 	# Coarse samples first (a line across the void fails on one of them), then
 	# the ones between: the same samples, each looked at once.
@@ -453,7 +667,7 @@ func clear_line(from: Vector2, to: Vector2, room: float) -> bool:
 		var k := stride
 		while k < steps:
 			if k % (stride * 2) != 0 or stride * 2 >= steps:
-				if path_distance(spec, from.lerp(to, float(k) / steps)) > edge:
+				if edge_room(spec, from.lerp(to, float(k) / steps)) < room:
 					return false
 			k += stride
 		stride /= 2
@@ -607,17 +821,32 @@ func round_step(sim: RoundSim) -> void:
 	var cup: Vector2 = layout()["cup"]
 	clock = sim.fight_time
 	var now := solids(clock)
+	var spec := layout()
+	for id: int in sim.fighters:
+		var f: Fighter = sim.fighters[id]
+		# Standing on the floor (not in the air over it, nor hanging off it).
+		if f.is_in() and f.state != Fighter.State.LEDGE and absf(f.pos.y) < 0.001 \
+				and on_floor(Vector2(f.pos.x, f.pos.z), Rules.GOLF_FU_HALF.y):
+			footing[id] = Vector2(f.pos.x, f.pos.z)
 	for id: int in balls:
 		var shot: GongBall = balls[id]
 		shot.state_time += Rules.DT
-		if shot.pinned:
+		if lost.has(id):
+			_while_lost(sim, id, shot)
+		elif shot.pinned:
 			shot.pos = resolve_solid(shot.pos, Rules.GONG_BALL_RADIUS)
-			_confine_ball(shot)
+			_confine_ball(shot, true)
 		else:
 			var entry := _roll_ball_to_cup(sim, id, shot, cup, now)
 			if entry < first:
 				first = entry
 				winner = id
+			elif entry == INF:
+				var at := Vector2(shot.pos.x, shot.pos.z)
+				if not on_floor(at, Rules.GOLF_FU_HALF.y) and shot.pos.y < 0.0:
+					_splash(sim, id, shot, false)  # down into the void
+				elif shot.pos.y <= 0.001 and in_lost(spec, at):
+					_splash(sim, id, shot, true)  # into a lost-ball zone
 		shot.pinned = false
 		shot.hit_this_tick = false
 	if winner != RoundSim.NO_WINNER:
@@ -627,6 +856,35 @@ func round_step(sim: RoundSim) -> void:
 		holed = true
 		sim.events.append({"t": "golf_fu_cup", "id": winner, "strokes": strokes[winner], "holed": true})
 		sim.finish_hole(winner)
+
+
+## A ball is lost: it waits Rules.GOLF_FU_SPLASH_TIME (falling on into the
+## void, or sinking where it is), then comes back (_while_lost).
+func _splash(sim: RoundSim, id: int, shot: GongBall, sinking: bool) -> void:
+	lost[id] = [sim.fight_time, sinking]
+	_skipping_cup.erase(id)
+	strokes[id] = int(strokes[id]) + Rules.GOLF_FU_SPLASH_STROKES
+	if sinking:
+		shot.vel = Vector3.ZERO
+	var at := Vector2(shot.pos.x, shot.pos.z)
+	sim.events.append({"t": "golf_fu_splash", "id": id, "x": at.x, "z": at.y,
+		"y": shot.pos.y + terrain_at(layout(), at), "void": not sinking})
+
+
+func _while_lost(sim: RoundSim, id: int, shot: GongBall) -> void:
+	var entry: Array = lost[id]
+	if sim.fight_time - float(entry[0]) >= Rules.GOLF_FU_SPLASH_TIME - 0.0001:
+		var spot: Vector2 = struck_from[id]
+		shot.pos = Vector3(spot.x, 0.0, spot.y)
+		shot.vel = Vector3.ZERO
+		lost.erase(id)
+		sim.events.append({"t": "golf_fu_return", "id": id, "x": spot.x, "z": spot.y})
+		return
+	if bool(entry[1]):
+		shot.pos.y -= Rules.GOLF_FU_SPLASH_SINK * Rules.DT
+	else:
+		shot.vel.y -= Rules.GRAVITY * Rules.DT
+		shot.pos += shot.vel * Rules.DT
 
 
 func _roll_ball_to_cup(sim: RoundSim, id: int, shot: GongBall, cup: Vector2, now: Array) -> float:
@@ -667,9 +925,13 @@ func _roll_ball_to_cup(sim: RoundSim, id: int, shot: GongBall, cup: Vector2, now
 	var h_from := terrain_at(spec, from)
 	var h_next := terrain_at(spec, next)
 	var lift := riser_under(next, clock)
-	var floor_next := h_next + (0.0 if lift < 0 else riser_height(spec["risers"][lift], clock))
+	# Off the floor (past a rail-less edge) there is no ground: it falls.
+	var was_on := on_floor(from, Rules.GOLF_FU_HALF.y)
+	var floor_next := h_next + (0.0 if lift < 0 else riser_height(spec["risers"][lift], clock)) \
+		if on_floor(next, Rules.GOLF_FU_HALF.y) else -INF
 	var under := riser_under(from, clock)
-	var floor_from := h_from + (0.0 if under < 0 else riser_height(spec["risers"][under], clock))
+	var floor_from := h_from + (0.0 if under < 0 else riser_height(spec["risers"][under], clock)) \
+		if was_on else -INF
 	var world_y := shot.pos.y + h_from
 	var rolling := world_y <= floor_from + 0.001 and shot.vel.y <= 0.0
 	var vy := shot.vel.y
@@ -697,30 +959,37 @@ func _roll_ball_to_cup(sim: RoundSim, id: int, shot: GongBall, cup: Vector2, now
 				if is_zero_approx(riser_height(riser, clock - 2.0 * Rules.DT)):
 					sim.events.append({"t": "golf_fu_lift", "x": riser.x, "z": riser.y})
 		var drag := Rules.GONG_BALL_FRICTION
-		for sand: Rect2 in spec["sand"]:
-			if lift < 0 and sand.has_point(next):
-				drag += Rules.GOLF_FU_SAND_DRAG
-				break
+		if lift < 0 and in_sand(spec, next):
+			drag += Rules.GOLF_FU_SAND_DRAG
 		velocity = velocity.move_toward(Vector2.ZERO, drag * Rules.DT)
 	else:
 		shot.vel.y = vy  # flying: off a crest, a kicker or a Riser
 	shot.pos = Vector3(next.x, y - h_next, next.y)
 	shot.vel.x = velocity.x
 	shot.vel.z = velocity.y
-	_confine_ball(shot)
+	_confine_ball(shot, was_on)
 	return INF
 
 
 ## The low rail contains balls. Fighters still cross the edge and fall.
-func _confine_ball(shot: GongBall) -> void:
+## was_on: the ball started the tick over the floor (one already past the
+## edge, off a rail-less stretch, is not pulled back in by the rail beyond it).
+func _confine_ball(shot: GongBall, was_on: bool) -> void:
 	var spec := layout()
+	if not was_on:
+		return
 	if winds(spec):
 		# Off the rail along its normal: out from the nearest centreline point.
 		var at := Vector2(shot.pos.x, shot.pos.z)
-		var near: Vector2 = path_nearest(spec, at)[0]
-		var limit := half_width(spec) - Rules.GONG_BALL_RADIUS
+		var nearest := path_nearest(spec, at)
+		var near: Vector2 = nearest[0]
+		var limit := width_at(spec, float(nearest[1])) - Rules.GONG_BALL_RADIUS
 		var off := at - near
 		if off.length() > limit:
+			if spec.has("open"):
+				var d: Vector2 = path_at(spec, float(nearest[1]))[1]
+				if not railed(spec, float(nearest[1]), signf(off.dot(Vector2(-d.y, d.x)))):
+					return  # no rail here: it rolls on over the edge
 			var out := off.normalized()
 			at = near + out * limit
 			shot.pos.x = at.x

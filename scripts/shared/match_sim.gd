@@ -24,6 +24,9 @@ var course_winners: Array[int] = []
 ## Rules.GOLF_FU_COURSES; the Room's arena choice when that is a hole). The
 ## holes after it follow in order, round to the first, every hole once.
 var first_hole: int = 0
+## Golf-Fu: the one hole a Match of a single hole plays (the Room's hole
+## choice), "" for the full course.
+var one_hole: String = ""
 ## Boss Rush (ADR 0014): the Boss fought this Round (Rules.BOSSES), ""
 ## otherwise. Every fighter is on one team; a Round is won by defeating the
 ## Boss and lost when the team Stock pool runs out.
@@ -81,7 +84,8 @@ var _last_arena: String = ""
 ## rung `start_rung` with Rules.BOSS_LADDER; stocks is then ignored for the
 ## team Stock pool, Rules.BOSS_TEAM_STOCKS.
 func setup(entries: Array, choice: String, twists: bool, teams: bool, seed_value: int, practice_on := false,
-		stocks := 1, gong := false, course := false, boss := "", start_rung := 0) -> void:
+		stocks := 1, gong := false, course := false, boss := "", start_rung := 0,
+		hole := Rules.GOLF_FU_FULL_COURSE) -> void:
 	practice = practice_on
 	gong_golf = gong and not practice
 	golf_fu = course and not practice
@@ -101,6 +105,9 @@ func setup(entries: Array, choice: String, twists: bool, teams: bool, seed_value
 		if golf_fu:
 			course_scores[int(e["id"])] = 0
 	first_hole = maxi(0, Rules.GOLF_FU_COURSES.keys().find(choice)) if golf_fu else 0
+	one_hole = Rules.clean_hole(hole) if golf_fu else ""
+	if one_hole == Rules.GOLF_FU_FULL_COURSE:
+		one_hole = ""
 	arena_choice = Rules.clean_arena_choice(choice)
 	twists_on = twists and not practice and not gong_golf and not golf_fu and boss_id == ""
 	stock_count = clampi(stocks, Rules.MIN_STOCKS, Rules.MAX_STOCKS)
@@ -272,8 +279,15 @@ func _mirror_gong_score() -> void:
 			wins[int(e["id"])] = int(team_wins[t])
 
 
+## How many holes this Golf-Fu Match plays: one, or every hole of the course.
+func hole_count() -> int:
+	return 1 if one_hole != "" else Rules.GOLF_FU_COURSES.size()
+
+
 ## The chosen arena, or with "random" any arena but the last one played.
 func _pick_arena() -> String:
+	if golf_fu and one_hole != "":
+		return one_hole
 	if golf_fu:
 		var holes: Array = Rules.GOLF_FU_COURSES.keys()
 		return String(holes[(first_hole + round_number - 1) % holes.size()])
@@ -307,7 +321,7 @@ func _on_round_over() -> void:
 	elif golf_fu:
 		if course_scores.has(sim.winner):
 			course_scores[sim.winner] = int(course_scores[sim.winner]) + 1
-		if round_number == Rules.GOLF_FU_COURSES.size():
+		if round_number == hole_count():
 			var most := -1
 			for id: int in course_scores:
 				if left.has(id):

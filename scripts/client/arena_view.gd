@@ -22,7 +22,7 @@ var _bakes: Array[Dictionary] = []
 
 static func make(id: String) -> ArenaView:
 	var clean := Rules.clean_arena(id)
-	var path := DIR % (Rules.MODE_GOLF_FU if Rules.GOLF_FU_COURSES.has(clean) else clean)
+	var path := DIR % (Rules.MODE_GOLF_FU if Rules.is_golf_fu_hole(clean) else clean)
 	var v: ArenaView = null
 	if ResourceLoader.exists(path):
 		v = (load(path) as GDScript).new() as ArenaView
