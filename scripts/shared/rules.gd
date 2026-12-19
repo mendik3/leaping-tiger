@@ -4051,7 +4051,8 @@ const CHEESE_MAX := 2            ## puddles one mouse can have down at once
 # from the lane's far end is within PADDLE_LATE_REACH for the late smack (and
 # can still stand and Parry it). Armor, a rooted stance or a Dodge still beat
 # the pull, and the reel lets go of a fighter struck again on the way or that
-# starts its Recovery, and never reels a ball.
+# starts its Recovery. Gongball's and Golf-Fu's balls are reeled the same way,
+# dragged along the ground.
 const PADDLE_REACH := 0.7
 const PADDLE_LATE_REACH := 1.8
 const PADDLE_LAST := 0.75
