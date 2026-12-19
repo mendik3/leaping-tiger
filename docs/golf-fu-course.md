@@ -27,12 +27,12 @@ This was designed on 2026-12-19 from decisions the user passed on through the co
 
 | # | Hole | Path | Built round | Twist | Difficulty |
 |---|------|-----:|-------------|-------|:---:|
-| 1 | Bamboo Bend | 151 m | wooden dummies | a wooden dummy guards the cup | 1 |
-| 2 | Lantern Banks | 190 m | stream fast lane, koi ponds, lacquered causeway | ride the stream, but get out before the pond | 2 |
-| 3 | Thunder Drums | 144 m | taiko drums, banked hairpins, a two-tier green | drum hops across the gaps or whip round the banks | 3 |
-| 4 | Dragon Spine | 244 m | dragon mouth, war drum, spine ridge | the mouth (fussy) against the war drum (sure) | 3 |
+| 1 | Bamboo Bend | 151 m | wooden dummies: the dummy gauntlet, a guard at the cup | time a shot through three dummies in step, or ski-jump over them | 1 |
+| 2 | Lantern Banks | 190 m | stream fast lane, koi ponds, lacquered causeway, a wind dragon | ride the stream, but get out before the pond; putt the slick causeway between gusts | 2 |
+| 3 | Thunder Drums | 144 m | taiko drums, banked hairpins, a kicker onto a two-tier green | drum hops across the gaps or whip round the banks | 3 |
+| 4 | Dragon Spine | 244 m | dragon mouth, war drum, spine ridge, dragon-tongue kicker | the mouth (fussy) against the war drum (sure); jump the last corner | 3 |
 | 5 | Waterfall Run | 275 m | water wheels, streams, firecracker strips | a wet lane through the wheel against a boosted dry lane | 4 |
-| 6 | Cloud Stair | 297 m | Planks against banked hairpins, a two-tier summit green | walk the Plank, or take the balustraded road | 5 |
+| 6 | Cloud Stair | 297 m | Planks against banked hairpins, a wind dragon, a two-tier summit green | walk the Plank between gusts, or take the balustraded road | 5 |
 
 - **Length and order:** short, medium, short, long, long, longest: 1,301 m in all. Hole 3 is short, so its drums carry the twist.
 - **Difficulty:** the first three holes each teach one idea (a striker, water, flight). The last three combine them, and the course ends on its riskiest choice.
@@ -118,8 +118,20 @@ Fighters walk the path either way, apart from Planks, which fighters can walk to
   - A ball off the Plank Splashes back to the Plank's start (~4 s).
   - A fighter knocked off it is rung out and comes back at the Plank's start after 4 s, about 6-7 s lost in all.
   - With a rival on the Plank, the odds drop sharply.
+  - On Plank 1, the wind dragon's gusts add a timing test: about 2.8 s of calm in each 4 s cycle, while a firm roll takes about 1.8 s.
 - **The long way's reward:** banked, balustraded hairpins. A hard bank shot whips round, and nobody can knock you off there.
 - **Rough balance:** alone on the Plank, it is worth about +2-3 s. With a rival on it, about -1 to -3 s. The scramble decides.
+
+### Bamboo Bend: the ski-jump against the gauntlet's wave
+- **The wave** costs nothing but patience: wait for the DONG, then a half charge from the pace mark. Waiting averages about 2 s, and a mistimed shot is batted back about 5-8 m (~3 s).
+- **The ski-jump** needs a near-full Swing from close in (13.5 m/s or more at the lip). It saves the wait (~2 s). A short hit lands among the arms and is batted back, the same cost as a mistimed wave. A rival standing on the landing blocks it.
+- **Rough balance:** about even, with the jump better under pressure (no waiting while rivals swing at you) and the wave better for a calm player.
+
+### Dragon Spine: the dragon-tongue kicker against the corner
+- **Saves** about 35 m of path, roughly one stroke (~3-4 s). The fighter still walks the corner.
+- **Costs**, if short: the void, a Splash back to where it was struck (~4 s).
+- **The corner** is two calm strokes downhill, with no risk.
+- **Rough balance:** about even for a player who can judge 12.5 m/s or more at the lip.
 
 ### The fast lanes (streams) and the boosted dry lane
 - **Lantern Banks:** the stream carries a ball about 70 m with no strokes (worth about two strokes, ~6-8 s).
@@ -143,23 +155,41 @@ The camera looks from the bottom of each sheet.
 - **Mood:** misty jade dawn in a bamboo grove. Gold shafts of light through the stalks, birds lifting, soft greens and creams.
 - **Shape:** a lazy S, almost flat, with a soft 0.6 m hump.
   - 13 m tee and opening lawn, tapering to 9 m by s 36.
-  - Tapering to a 6 m **bamboo gate** at s 98-117.
-  - Widening to an 11 m green at s 146.
+  - Tapering (s 81.5-89) into a 6 m lane between bamboo walls: **the dummy gauntlet** (s 88.5-102.5), which carries on as the 6 m **bamboo gate** round the bend to s 116.
+  - Widening to an 11 m green at s 150.
 - **Obstacles:**
-  - Wooden dummy A in the middle of the diagonal (s 60, sweep 2.4 m).
-  - Wooden dummy B beside the cup (s 146, across -1.8, sweep 2.3 m), its arms sweeping over the cup.
-  - A row of three bamboo clumps (Bumpers) at s 12-28, across -2.5, with the quiet lane behind it.
-  - Sand at the quiet lane's end and in the gate.
-- **Twist:** the guarded cup. Putt between the arms, or Parry an arm to reverse the dummy against a rival's putt.
+  - Wooden dummy A in the middle of the diagonal (s 60, sweep 2.4 m): the lesson before the gauntlet.
+  - **The dummy gauntlet:** three wooden dummies in a row down the lane's middle (s 91, 95.5, 100; sweep 2.3 m), phase-locked as one group. Their arm tips stop 0.7 m short of the walls, less than a ball's width, so no ball slips past. Neighbours turn opposite ways, meshing like gears. A sheet close-up shows the rhythm.
+  - **A pace mark** painted on the approach (s 80, across +1.5).
+  - **A bamboo ski-jump** (a kicker) on the approach's left half (lip at s 86, across -1.6), a deliberate way over the gauntlet.
+  - Wooden dummy B beside the cup (s 146, across -1.8, sweep 2.3 m), its arms sweeping over the cup. It is not in the group and keeps its own pace.
+  - A row of three bamboo clumps (Bumpers) at s 12-22, across -2.5, with the quiet lane behind it.
+  - Sand at the quiet lane's end and after the gate.
+- **The gauntlet's rhythm:** a 4 s cycle, `GOLF_FU_GAUNTLET_CYCLE`.
+  - For the first 3 s, the arms whirl and **clack** on every beat (0, 1, 2 s). That is the cadence, and the cue.
+  - At 3 s a temple drum gives a **DONG**, and dummy 1 lifts its arms: the lane opens there for `GOLF_FU_GAUNTLET_OPEN` 0.75 s.
+  - Dummy 2 opens `GOLF_FU_GAUNTLET_LAG` 0.6 s later, and dummy 3 0.6 s after that. The gap travels down the line at about 7.5 m/s, like a wave.
+  - A ball that enters dummy 1 as it opens, at about 8 m/s, meets each next dummy just as it opens and passes all three. A half-charge Swing from the pace mark does it.
+  - Early or late, an arm bats the ball back toward the tee.
+  - Fighters can sprint the same wave (sprint is about 7.4 m/s) or Dodge through.
+  - The arms strike fighters (Balance drain and knockback, see "The obstacles"). The bamboo walls stop fighters as well as balls, so being struck there means being sent back, not rung out. That makes it a dangerous place to brawl, and a great place to delay a rival.
+- **The ski-jump:**
+  - A ball reaching its lip at 13.5 m/s or more flies about 1.3 s, with an apex of about 6 m, over all three dummies, and lands past dummy 3's sweep (17-27 m on).
+  - Slower than `GOLF_FU_KICKER_MIN_SPEED` (8 m/s), it rolls up, stalls and rolls back. Between 8 and 13.5 m/s, it flies but lands among the arms and is batted back.
+  - It takes a near-full Swing from close in, against a half charge timed to the drum for the wave. It is quicker when it works (no waiting for the DONG) and costs a stroke and a wait when it doesn't.
+  - A fighter standing past the gauntlet blocks a landing ball.
+- **Twist:** the gauntlet, then the guarded cup. At the cup, putt between dummy B's arms, or Parry an arm to reverse it against a rival's putt.
 - **Climbs and drops:** barely any. This is the teaching hole.
 - **Fighting:**
   - The opening scrum.
   - Dummy A: drain a rival, then knock them into the arms.
-  - The bamboo gate.
+  - The gauntlet: a fighter waiting for the wave is a target, and the arms finish the job.
   - The green.
 - **Bots:**
-  - Walk round each dummy outside its sweep.
-  - Putt when the gap between arms will be over the cup as the ball arrives. The arms' angle is a pure function of the clock and the Parry reversals.
+  - Walk round dummy A outside its sweep. Cross the gauntlet on the wave: the open windows are a pure function of the clock.
+  - Shoot from the pace mark at the beat that puts the ball at dummy 1 as it opens.
+  - Putt when dummy B's gap will be over the cup.
+  - Harder bots may try the ski-jump.
 
 ### 2. Lantern Banks: 190 m
 - **Mood:** warm lantern-lit evening in a palace garden. Red paper lanterns doubled in still koi water, willows, a moon gate at the green, fireflies.
@@ -177,8 +207,11 @@ The camera looks from the bottom of each sheet.
   - A Slider across the front leg.
   - Sand.
   - The lacquered causeway: a slick floor where balls slide on.
+  - **A wind dragon** beside the causeway (s 160-178), on the right: a pale jade cloud-dragon head carved on a lantern pillar. It breathes gusts across the causeway toward the left, the pond side.
   - Koi pond 2 behind the green (s 187.5).
-- **Twist:** the fast lane. Also, a putt over the causeway's slick lacquer runs on, toward the pond beyond the cup, so the bowl green is the only thing saving an over-hit.
+- **Twist:** the fast lane, then the causeway.
+  - A putt over the slick lacquer runs on, toward the pond beyond the cup, so the bowl green is the only thing saving an over-hit.
+  - A gust curves a putt toward the left rail and pond 2. Putt between breaths, or aim right and let the gust bend it in.
 - **Fighting:**
   - The opening scrum.
   - The dry outside lane at the corner.
@@ -187,25 +220,30 @@ The camera looks from the bottom of each sheet.
   - Ponds count as off the floor, for aim (`clear_line` must fail through them) and for walking.
   - Strike the ball out of the stream before s 80.
   - Putt softer on lacquer.
+  - Putt the causeway in a gust-free window (a pure function of the clock).
 
 ### 3. Thunder Drums: 144 m (short hole)
 - **Mood:** festival afternoon at a drum temple. Red-lacquer drum towers, long banners, paper streamers, warm orange haze, fireworks puffing far off.
 - **Shape:** a tight Z of three terraces climbing away from the camera, at 0, 1.2 and 2.4 m.
   - 13 m tee lawn, tapering to 9 m.
   - Two **banked hairpins** with balustrades.
-  - The green on a raised **drum dais**: a tier step up 0.5 m at s 134.5, then a bowl round the cup.
+  - The green on a raised **drum dais**: a tier step up 0.5 m at s 133.5-135.5, then a bowl round the cup.
 - **Obstacles:**
   - Drum A (s 13, across -4.2) throws onto the middle terrace near s 92.
   - Drum B (s 95) throws onto the top terrace near s 119.
-  - Drum C (s 125, middle of the top terrace) hops a ball over the Slider (s 131) that guards the dais.
+  - A **kicker ramp** (lip at s 126, middle of the top terrace), drum-skin red, takes over from the old drum C.
+    - At 11.2 m/s or more at the lip, it flies the ball over the Slider (s 130.5) and up onto the dais.
+    - Below `GOLF_FU_KICKER_MIN_SPEED`, the ball rolls back down the ramp.
+    - In between, it lands short against the step and rolls back.
+    - The flat way is to wait for the Slider and putt up the step.
   - Bumpers.
-- **Twist:** the drums against the banks (see "Every shortcut is a gamble"). The dream line is tee, drum A, drum B, drum C, cup: four strokes.
+- **Twist:** the drums against the banks (see "Every shortcut is a gamble"). The dream line is tee, drum A, drum B, the kicker, cup: four strokes.
 - **Climbs and drops:** each hairpin climbs 1.2 m, and the dais 0.5 m. A ball short up the dais step rolls back.
 - **Fighting:**
   - The opening scrum, right beside drum A.
   - The middle terrace, where drum balls land among fighters walking round.
   - The dais.
-- **Bots:** first, the road and drum C. Later, harder bots try drum A or B from a set spot at a set charge.
+- **Bots:** first, the road and the flat way past the Slider. Later, harder bots try a drum or the kicker from a set spot at a set charge.
 
 ### 4. Dragon Spine: 244 m
 - **Mood:** ember twilight on volcanic heights. Basalt cliffs, lava seams glowing far below, drifting ash. A great stone dragon lies coiled in the void inside the course.
@@ -213,7 +251,7 @@ The camera looks from the bottom of each sheet.
   - 13 m opening plaza.
   - 9 m first and second legs.
   - **The spine:** a 7 m ridge, the highest leg (up to 3.2 m), with four knobs (mounds) along it. It tapers in and out on its straight.
-  - A crest at s 190 where balls fly.
+  - At the spine's end, a **dragon-tongue kicker** (lip at s 175, across -1.5): a curled stone tongue that jumps the last corner.
   - Down to a 10 m bowl green inside the coil.
 - **Obstacles:**
   - The mouth up its lip (s 100). The tail on the spine (s 150).
@@ -221,8 +259,12 @@ The camera looks from the bottom of each sheet.
   - A Slider in front of the mouth, and one on the first leg.
   - The basalt row (s 13-27, across +2.5) with the quiet lane outside it.
   - A Riser and sand by the green.
-- **Twist:** the mouth against the war drum (see "Every shortcut is a gamble").
-- **Climbs and drops:** 0 m to 3.2 m up the second leg and the spine, then a 2 m drop over the crest.
+  - The dragon-tongue kicker. A ball reaching its lip at 12.5-18.9 m/s flies about 1.2 s and drops 2 m onto the last leg (14.8-22.2 m on). It skips the corner, about 35 m of path, roughly one stroke.
+    - Slower, it falls into the void and Splashes back to where it was struck.
+    - A fighter already on the last leg blocks it.
+    - The fighter still walks the corner.
+- **Twist:** the mouth against the war drum (see "Every shortcut is a gamble"), then the tongue.
+- **Climbs and drops:** 0 m to 3.2 m up the second leg and the spine, then a 2 m drop round the corner (or over it, off the tongue).
 - **Fighting:**
   - The opening scrum.
   - The mouth: a player lining up there is a sitting target.
@@ -262,6 +304,7 @@ The camera looks from the bottom of each sheet.
   - A **two-tier summit green**: a step up 0.7 m at s 284 onto the pagoda terrace, with a bowl round the cup.
 - **Obstacles:**
   - The two Planks (s 52 to 99, and 212.5 to 257.5).
+  - **A wind dragon** on a cloud beside Plank 1: a pale jade cloud-dragon that breathes mountain gusts across the Plank, with prayer flags streaming on its line. A ball on the Plank in a gust is pushed sideways off it, so time the roll between breaths. A fighter on it is pushed too, gently.
   - Risers and Sliders on the legs, placed where both routes pass them.
   - Sand and a pine-rock Bumper.
 - **Twist:** the fork (see "Every shortcut is a gamble"). The second tier punishes an underhit approach: it rolls back down the step.
@@ -314,7 +357,7 @@ A stone dragon's head at the fairway's edge, up a lip ramp (a mound rising about
 A drum laid flush in the fairway.
 - **Balls:** a ball rolling onto the skin faster than `GOLF_FU_DRUM_MIN` 3 m/s pops up at `GOLF_FU_DRUM_POP` 16 m/s (about 1 s in the air, apex about 4 m).
   - It keeps its speed along the ground, but along the drum's fixed **throw line** (the drum is tilted toward its landing).
-  - A drum with no throw line, such as Thunder Drums' drum C, keeps the ball's heading.
+  - A drum with no throw line keeps the ball's heading.
   - At 12 m/s of pop a ball carries only 7-8 m, short of every landing, so the pop needs to be about 16 m/s.
 - **Flying over the edge:** a ball flying above `GOLF_FU_RAIL_TOP` (0.35 m) crosses rails and the void. A ball that lands on no floor Splashes.
 - **Fighters:** stepping on the skin bounces a fighter straight up, a hop of about 1.2 m at `GOLF_FU_DRUM_HOP` 8 m/s, with no Balance lost and a BOOM.
@@ -342,6 +385,51 @@ In the UI it is a "wooden dummy"; in code, `mook_jong`. A post with three arms t
   - **A Parry reverses the dummy's spin.** It counts as a successful Parry, and the fighter takes nothing.
 - **Layout data:** `jongs: [Vector4(x, z, sweep radius, phase)]`.
 - **Telegraph:** the arms always in view at a steady pace, a wooden clack each pass. A reversal gives a crack and a dust puff.
+
+### Wooden dummy groups (the gauntlet)
+Dummies can form a **group** that shares one phase: `jong_groups: [[cycle, open, lag, phase, [dummy indices]]]`.
+- **Sync rule:** every dummy in a group takes its arm state from the group's single clock phase (a pure function of the hole's clock), never from its own.
+- **The cycle:** the arms whirl through the cycle; dummy k (in path order) is "arms up" (open: no blocking, no strikes) from `cycle - 1 + k × lag` for `open` seconds, wrapping round the cycle.
+- **Parry:** a Parry on a grouped dummy's arm counts as a successful Parry and the fighter takes nothing, but the group keeps time (no reversal), so the rhythm never breaks.
+- **Arm reach:** grouped dummies may reach to within 0.7 m of their walls, the gauntlet's bamboo walls, which stop fighters like a balustrade.
+- **Telegraph:**
+  - One wooden clack per beat while closed.
+  - A temple drum DONG as the first opens.
+  - The lifted arms are bright, and a painted arrow on the lane floor lights dummy by dummy with the wave.
+
+Starting values: `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 0.75 s, `GOLF_FU_GAUNTLET_LAG` 0.6 s.
+
+### Kicker ramp (ski-jump)
+A short wedge in the fairway (a real rise in the heightfield, about 0.8 m over 2 m) ending in a lip.
+- **The launch:** an explicit rule at the lip, rather than relying on the crest physics. A heightfield lip alone launches at whatever angle and speed the ball has left after climbing, which gives arcs too short and too unreliable at our gravity (30).
+  - A ball crossing the lip at `GOLF_FU_KICKER_MIN_SPEED` (8 m/s) or faster keeps its speed and heading along the ground, and gets the kicker's own **lift** straight up: 12-19 m/s per kicker, `lift` in its data.
+  - Its flight time is about 2 × lift / 30 s (more if it lands lower), so the **flight length scales with speed**: about speed × 2 × lift / 30 m. The launch angle is atan(lift / speed): steep for a soft ball, flatter for a hard one.
+- **A slower ball** rolls up the wedge, stalls and rolls back (the existing slope physics).
+- **Landing:**
+  - A flying ball crosses rails above `GOLF_FU_RAIL_TOP` and lands by the usual rules: on floor, it keeps `GOLF_FU_LANDING_KEEP` of its speed; on no floor, it Splashes.
+  - A fighter standing where it comes down blocks it, by the Gongball body-block rule (the ball bounces off a fighter below `GONG_BODY_BLOCK_HEIGHT`).
+- **Fighters:** walk over a kicker as over any slope.
+- **Telegraph:** the painted lip and the chevrons on the ramp.
+- **Layout data:** `kickers: [[s, across, half-width, lift]]`.
+- **The three kickers:**
+  - Bamboo Bend's bamboo ski-jump: lift 19, over the gauntlet.
+  - Thunder Drums' dais kicker: lift 12, over the Slider onto the dais.
+  - Dragon Spine's dragon tongue: lift 16, across the last corner.
+
+### Wind dragon (wind)
+A carved head of a pale jade cloud-dragon, curling whiskers and cloud-scroll mane, on a pillar or a cloud at the fairway's edge.
+- **Distinct look:** it is jade and cloud-white, to set it clearly apart from Dragon Spine's ember stone tunnel dragon, and never on the same hole.
+- **The cycle:** it breathes on `GOLF_FU_WIND_CYCLE` (4 s).
+  - **Inhale** (the Telegraph, `GOLF_FU_WIND_WARN` 0.8 s): its cheeks swell, leaves and petals are sucked toward its mouth, and the prayer flags fall slack.
+  - **Exhale**, a gust of `GOLF_FU_WIND_GUST` 1.2 s: a cone across the fairway. Pale streaks, petals and leaves stream with it, and the flags snap out. Their length shows the strength.
+- **Balls:** a ball inside the cone, rolling or flying, accelerates along the gust at `GOLF_FU_WIND_PUSH` 7 m/s². A gust that catches a ball for 1 s adds about 7 m/s sideways: enough to curve a straight putt, push a ball off a Plank, or bend a kicker flight.
+- **Fighters:** drifted through `Hazard.drift` at `GOLF_FU_WIND_DRIFT` 1 m/s.
+- **Layout data:** `winds: [[s from, s to, across from, across to, push direction (degrees from the path's heading), cycle, gust, phase]]`. A zone over a Plank gives the Plank's index instead of the s range.
+- **Placement:**
+  - Lantern Banks' causeway, pushing toward pond 2.
+  - Cloud Stair's Plank 1, pushing across it.
+  - Both holes have no other dragon.
+- **Determinism:** the gust is a pure function of the clock.
 
 ### Firecracker strip (boost pad)
 A strip of red firecrackers laid across a lane.
@@ -393,7 +481,9 @@ Each idea was borrowed as a mechanic, then re-dressed in our world. No hole copi
 | Banked curves and half-pipe bends | Golf With Your Friends and other party golf courses' curved walls | banked hairpins (Thunder Drums, Cloud Stair) |
 | Funnels and bowls feeding the cup | classic minigolf volcano and bowl holes | bowl greens (Lantern Banks, Thunder Drums, Dragon Spine, Waterfall Run's punchbowl, Cloud Stair) |
 | Multi-tier greens | minigolf tiered greens | drum dais (Thunder Drums), pagoda terrace (Cloud Stair) |
-| Ramps, jumps over gaps, drops to a lower tier | party golf ramps and jumps; minigolf drops | crests and cascades (Dragon Spine, Waterfall Run), tier steps |
+| Ramps, jumps over gaps, drops to a lower tier | party golf ramps and ski-jump kickers (Golf With Your Friends and others); minigolf drops | kicker ramps (Bamboo Bend's ski-jump over the gauntlet, Thunder Drums' dais kicker, Dragon Spine's dragon tongue), cascades (Waterfall Run), tier steps |
+| Timed gauntlet of synced blockers | party golf and platformer rhythm gates | the dummy gauntlet (Bamboo Bend): three wooden dummies in step, a wave you ride |
+| Wind and fans | party golf fans and wind zones; real golf's wind | the jade wind dragon (Lantern Banks, Cloud Stair) |
 | Bounce pads | Golf With Your Friends and other party golf games | taiko drums and the war drum |
 | Teleport pipes, tubes | minigolf tubes; party golf teleporters | dragon mouth (ball only) |
 | Conveyors | party golf conveyor belts | stream channels |
@@ -438,6 +528,9 @@ Each idea was borrowed as a mechanic, then re-dressed in our world. No hole copi
 
 None of this needs an ADR. It all lives inside the Golf-Fu Hazard, `RoundSim`'s existing Golf-Fu branches and the view.
 
+15. **Grouped dummies, kickers, wind:** a shared group phase for dummies, the kicker lip launch, and wind cones that add acceleration to balls (rolling or flying) and drift to fighters. All are pure functions of the clock.
+16. **If chips come later** (full-charge Swings that lob): the gauntlet and the causeway were designed for flat putts. Lobs would let a ball clear the dummies without the ski-jump, so the gauntlet would then need a bamboo lattice roof, or the ski-jump would need to become the cheaper way over. Decide when chips return.
+
 ## Look and sound
 
 - **Backgrounds** are made in code (stage-designer), one mood per hole, as listed, in a warm, painterly, ink-wash palette.
@@ -459,6 +552,9 @@ None of this needs an ADR. It all lives inside the Golf-Fu Hazard, `RoundSim`'s 
   - firecracker crackle
   - plank creak
   - balustrade knock
+  - the gauntlet's clacks and temple-drum DONG
+  - the kicker's wooden thunk and whoosh
+  - the wind dragon's inhale and gust
 - **Music and voice:** no new music. An optional referee "Splash!" call would need OpenRouter (ADR 0017), so it is not planned by default.
 
 ## Tests a builder should write
@@ -480,13 +576,19 @@ None of this needs an ADR. It all lives inside the Golf-Fu Hazard, `RoundSim`'s 
   - a ball at 3 m/s rolls back down the lip
   - a shut mouth is a Bumper
 - **Wheel, dummy, firecracker strip, stream, lacquer, bank:** each does what its section says, to balls and fighters.
+- **Gauntlet:**
+  - A ball at 8 m/s entering dummy 1 as it opens passes all three; one 0.5 s early or late is batted back.
+  - A Parry on a grouped arm never shifts the group's phase.
+  - A fighter struck in the gauntlet stays inside its walls.
+- **Kickers:** each kicker's script numbers hold (Bamboo: lands past the gauntlet at 13.5 m/s or more; Thunder Drums: onto the dais at 11.2 m/s or more; Dragon tongue: lands at 12.5-18.9 m/s, Splashes slower). Below 8 m/s the ball rolls back. A fighter on the landing blocks the ball.
+- **Wind:** a ball rolling across a gust gains about 7 m/s across in 1 s; none between gusts; a fighter drifts at 1 m/s.
 - **Balance bench:** seeded bots on every hole, and a scripted shortcut-against-long-way bench for the three gambles, to check that they come out near even.
 
 ## Suggested build order (one builder helper each, Fable review on each)
 
 1. **arena-builder:** width stations, path-coordinate furniture, Ring-out return where the fighter fell. Rebuild Bamboo Bend's shape with today's obstacles to prove it.
-2. **arena-builder:** flying balls, Splash, ponds, streams, lacquer. Then Lantern Banks.
-3. **arena-builder:** Hazard strikes on fighters (the wooden dummy with its Parry reversal, the water wheel) and firecracker strips. Finish Bamboo Bend, then Waterfall Run.
+2. **arena-builder:** flying balls, Splash, ponds, streams, lacquer, wind dragons. Then Lantern Banks.
+3. **arena-builder:** Hazard strikes on fighters (the wooden dummy with its Parry reversal and dummy groups, the water wheel), firecracker strips, kickers. Finish Bamboo Bend (gauntlet and ski-jump), then Waterfall Run.
 4. **arena-builder:** drums, banked bends with balustrades, tier steps. Then Thunder Drums.
 5. **arena-builder:** the dragon mouth and the war drum. Then Dragon Spine.
 6. **arena-builder:** Planks. Then Cloud Stair. Remove the old holes from `GOLF_FU_COURSES`, and update the README.
@@ -512,6 +614,9 @@ Steps 1-2 come first. Steps 3-6 can then run in parallel worktrees. No paid gene
 - **Firecracker strip**: firecrackers across a lane that boost a ball and shove fighters. _Avoid_: boost pad, speed pad.
 - **Lacquered floor**: a slick deck balls slide far on. _Avoid_: ice.
 - **Banked hairpin**: a bend whose outer side rises like a wall, edged by a balustrade no one can be knocked over. _Avoid_: half-pipe, berm.
+- **Dummy gauntlet**: wooden dummies in a walled lane, turning in step, whose arms lift one after another as a wave you time a shot (or a sprint) through. _Avoid_: gate, blockade.
+- **Kicker**: a ramp with a lip that launches a ball hit hard enough into the air; a slower ball rolls back. _Avoid_: jump, ski-jump (as the term), launcher.
+- **Wind dragon**: a pale jade cloud-dragon head that inhales, then breathes a gust across the fairway, pushing balls and drifting fighters. _Avoid_: fan, wind zone (in UI).
 - **Plank**: a narrow, railless walk across the void from one Leg to a later one. _Avoid_: bridge, beam.
 - **Splash**: a lost ball returned to where it was last struck (a Plank's start, off a Plank). _Avoid_: out of bounds, OB, penalty.
 - **Opening scrum**: the brawl on a Hole's opening lawn as everyone tees off at once. _Avoid_: melee.
@@ -527,5 +632,7 @@ Steps 1-2 come first. Steps 3-6 can then run in parallel worktrees. No paid gene
    - **Recommend:** build the shortcut bench in step 6 and tune toward the shortcut winning 45-55% for a decent player. Tune by the mouth's speed window, the drums' skin size and the Planks' length; leave the long way alone.
 4. **The see-saw** (a tea-tray floor that tips under a ball).
    - **Recommend:** keep it for a seventh hole later, since it is the one borrowed idea that needs new stored floor state.
-5. **Stalls with no time limit.** For example, bots stuck on a hole.
+5. **The ski-jump's apex** (about 6 m at lift 19) may leave the camera's view.
+   - **Recommend:** keep it, since the camera's ball framing eases out for flying balls. If it still reads poorly, lower the lift to 17 and move the lip 1 m nearer the gauntlet.
+6. **Stalls with no time limit.** For example, bots stuck on a hole.
    - **Recommend:** nothing in this course should stall a human. If all-bot or AFK Rooms stall, decide separately; this design does not need a limit.
