@@ -1,0 +1,110 @@
+extends GolfFuGimmickView
+## The wooden dummies' look (GolfFuMookJongs): GolfFuProps.mook_jong on each
+## spot, turned where the simulation has it (GolfFuMookJongs.angle: arm 0
+## along (cos a, sin a) in x, z is rotation.y = -a - PI / 2), arms lifted in a
+## gauntlet's open stretch (raised just before, lowered just before it shuts,
+## so the look never promises a gap that is not there), MookJongFx smears,
+## hits and reversals, and the gauntlet's clack, clack, clack, DONG.
+
+## Seconds the arms take to lift or drop.
+const LIFT_TIME := 0.15
+
+var _props: Array[Node3D] = []
+var _fx: Array[MookJongFx] = []
+## The family's data as it starts (a fresh instance: the client has no
+## snapshot yet), so the dummies turn from the first frame.
+var _fresh := GolfFuMookJongs.new()
+var _last_beat := -1.0
+
+
+func build() -> void:
+	var list := GolfFuMookJongs.dummies(spec)
+	for d: Dictionary in list:
+		var at: Vector2 = d["at"]
+		var prop := GolfFuProps.mook_jong(float(d["sweep"]))
+		prop.position = Vector3(at.x, height(at), at.y)
+		add_child(prop)
+		_props.append(prop)
+		var fx := MookJongFx.new()
+		add_child(fx)
+		fx.setup(prop.get_node("arms") as Node3D, float(d["sweep"]))
+		_fx.append(fx)
+
+
+## The prop of dummy i (tests check it stands where the simulation has it).
+func prop(i: int) -> Node3D:
+	return _props[i]
+
+
+func update(family: GolfFuGimmick, course: GolfFu, fight_time: float, _delta: float) -> void:
+	var own := family as GolfFuMookJongs
+	if own == null:
+		own = _fresh
+	var list := GolfFuMookJongs.dummies(spec)
+	var grouped := false
+	for i in mini(list.size(), _props.size()):
+		var d: Dictionary = list[i]
+		var arms := _props[i].get_node("arms") as Node3D
+		arms.rotation.y = -own.angle(spec, i, fight_time) - PI / 2.0
+		var lift := _lift(d, fight_time)
+		for k in GolfFuMookJongs.ARMS:
+			(arms.get_node("arm_%d" % k) as Node3D).rotation.x = GolfFuProps.MOOK_ARM_UP * lift
+		grouped = grouped or int(d["group"]) >= 0
+	if grouped and course != null:
+		_beats(fight_time)
+
+
+## How far up dummy d's arms are drawn at time t (0 down, 1 up): up for its
+## open stretch, eased in over LIFT_TIME before it and out over LIFT_TIME
+## before it ends.
+static func _lift(d: Dictionary, t: float) -> float:
+	if int(d["group"]) < 0:
+		return 0.0
+	var from := Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0 + int(d["k"]) * Rules.GOLF_FU_GAUNTLET_LAG - LIFT_TIME
+	var u := fposmod(t - from, Rules.GOLF_FU_GAUNTLET_CYCLE)
+	var up := clampf(u / LIFT_TIME, 0.0, 1.0)
+	var down := clampf((Rules.GOLF_FU_GAUNTLET_OPEN - u) / LIFT_TIME, 0.0, 1.0)
+	return smoothstep(0.0, 1.0, minf(up, down))
+
+
+## The gauntlet's rhythm: a clack on each of the cycle's first beats, the
+## DONG at its last (as the first dummy lifts its arms).
+func _beats(t: float) -> void:
+	var beat := floorf(GolfFuMookJongs.beat_time(t))
+	if beat == _last_beat:
+		return
+	var first := _last_beat < 0.0
+	_last_beat = beat
+	if first:
+		return
+	if beat >= Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0:
+		hole_view.call("_play", "golf_fu_jong_dong", -3.0, 1.0)
+	else:
+		hole_view.call("_play", "golf_fu_jong_clack_%d" % (int(beat) % 3 + 1), -6.0, 1.0)
+
+
+func on_event(ev: Dictionary) -> void:
+	var kind := String(ev["t"])
+	if not kind.begins_with("golf_fu_mook_jongs_"):
+		return
+	var i := int(ev["i"])
+	if i < 0 or i >= _fx.size():
+		return
+	var at := Vector2(float(ev["x"]), float(ev["z"]))
+	var spot := Vector3(at.x, height(at) + 0.55, at.y)
+	match kind:
+		"golf_fu_mook_jongs_strike":
+			_fx[i].hit(spot, Vector3(float(ev["dx"]), 0.0, float(ev["dz"])))
+			hole_view.call("_play", "golf_fu_jong_strike", -2.0, randf_range(0.95, 1.05))
+		"golf_fu_mook_jongs_bat":
+			var centre: Vector2 = (GolfFuMookJongs.dummies(spec)[i] as Dictionary)["at"]
+			var out := centre.direction_to(at)
+			_fx[i].hit(Vector3(at.x, height(at) + 0.4, at.y), Vector3(out.x, 0.0, out.y))
+			hole_view.call("_play", "golf_fu_jong_clack_%d" % (randi() % 3 + 1), -5.0, randf_range(1.05, 1.2))
+		"golf_fu_mook_jongs_parry":
+			if bool(ev["turned"]):
+				_fx[i].reversal(spot, -float(ev["way"]))  # rotation.y turns against the angle
+				hole_view.call("_play", "golf_fu_jong_reversal", -2.0, 1.0)
+			else:
+				_fx[i].hit(spot, Vector3.UP)
+				hole_view.call("_play", "golf_fu_jong_clack_2", -3.0, 0.85)

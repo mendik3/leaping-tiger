@@ -171,6 +171,11 @@ var _golf_charge_aim := Vector2.ZERO
 ## side of it while its goal lies right behind it (-1: none).
 var _golf_detour := -1
 var _golf_detour_turn := 1.0
+## Golf-Fu: seconds this bot has held a shot, or stood still, because a
+## gimmick family asked it to wait for a gap (GolfFuGimmick.bot_shot and
+## bot_walk; at most Rules.GOLF_FU_BOT_STRIKER_WAIT each).
+var _golf_shot_wait := 0.0
+var _golf_walk_wait := 0.0
 ## Against the Giant AI: what it plans for each shot coming at it (shot serial
 ## -> true to Parry it, false to get out of the way), decided once a shot.
 var _shot_plans: Dictionary = {}
@@ -1986,7 +1991,12 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 				elif _golf_spot_free(course, ball - shot * GOLF_FU_TAP_STAND, radius, room):
 					close_in = true
 		if not close_in:
-			_golf_press(me, shot, 0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), f)
+			var charge := _golf_gimmick_charge(me, course, ball, shot,
+				0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), putting)
+			if charge < 0.0:
+				f.aim = shot  # a gimmick's gap is coming: wait for it beside the ball
+				return
+			_golf_press(me, shot, charge, f)
 			return
 	_golf_swing_held = false
 	var behind := ball - shot * GOLF_FU_TAP_STAND if close_in else ball + stand * GOLF_FU_STAND
@@ -1999,7 +2009,49 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		behind = behind.clamp(-room, room)
 		f.move = _golf_round_solids(course, at, behind, radius, at.direction_to(behind))
 	f.aim = shot
+	_golf_gimmick_walk(me, course, at, behind, f)
 	_golf_unstick(me, course, f)
+
+
+## Golf-Fu: the gimmick families' say on a shot about to be played at
+## `charge` (GolfFuGimmick.bot_shot): the charge to play it at, or -1 to hold
+## it for now (a striker's gap is coming; at most GOLF_FU_BOT_STRIKER_WAIT s).
+## A tap (`tap`) keeps its charge.
+func _golf_gimmick_charge(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge: float, tap: bool) -> float:
+	var root := sqrt(me.stat("power"))
+	var speed := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, maxf(charge, 0.0)) * root
+	for g: GolfFuGimmick in course.gimmicks:
+		var say := g.bot_shot(course, me, ball, aim, speed)
+		if bool(say.get("wait", false)) and _golf_shot_wait < Rules.GOLF_FU_BOT_STRIKER_WAIT:
+			_golf_shot_wait += Rules.DT
+			return -1.0  # (after the longest wait it plays anyway; the count starts over once it has)
+		if say.has("speed") and not tap:
+			speed = float(say["speed"])
+			charge = _golf_swing_charge(me, (speed / root - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN))
+	_golf_shot_wait = 0.0
+	return charge
+
+
+## Golf-Fu: the gimmick families' say on the bot's walk (GolfFuGimmick.bot_walk):
+## another way round, a wait for a gap (at most GOLF_FU_BOT_STRIKER_WAIT s), or
+## a tap Swing on something (a gong, a bead).
+func _golf_gimmick_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2, f: InputFrame) -> void:
+	var asked := false
+	for g: GolfFuGimmick in course.gimmicks:
+		var say := g.bot_walk(course, me, at, to, f.move)
+		if say.has("swing"):
+			f.move = Vector2.ZERO
+			_golf_press(me, say["swing"], 0.0, f)
+			return
+		if bool(say.get("hold", false)):
+			asked = true
+			if _golf_walk_wait < Rules.GOLF_FU_BOT_STRIKER_WAIT:
+				f.move = Vector2.ZERO
+				break
+		elif say.has("move"):
+			f.move = say["move"]
+	# Waited long enough: it goes on until no family asks it to wait.
+	_golf_walk_wait = _golf_walk_wait + Rules.DT if asked else 0.0
 
 
 ## Golf-Fu: the charge for a Swing from the ball's spot to `goal`: by the

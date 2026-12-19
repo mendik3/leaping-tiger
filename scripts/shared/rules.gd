@@ -217,6 +217,49 @@ const GOLF_FU_PIECE_LINES := 5
 # Builder A (ball surfaces): GOLF_FU_<FAMILY>_... below.
 const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
+## Hazard strikes (GolfFuStrike: the dummy's arms, the wheel's paddles, the
+## falling portcullis): a fixed knock and drain, no Golf-Fu multiplier; a
+## fighter struck at zero Balance is Smashed. The same part strikes the same
+## fighter again only after GOLF_FU_STRIKE_REHIT s. A part touches a fighter
+## within GOLF_FU_STRIKE_MARGIN m past both their edges.
+const GOLF_FU_STRIKE_REHIT := 0.7
+const GOLF_FU_STRIKE_MARGIN := 0.12
+## The fastest any striker leaves a ball (m/s): under a ball's radius a tick
+## past a rail (docs/golf-fu-engine.md).
+const GOLF_FU_BALL_CAP := 18.0
+## Wooden dummies (GolfFuMookJongs, hole data "mook_jongs"): three arms on a
+## post, one turn per GOLF_FU_MOOK_TURN s. Each arm is GOLF_FU_MOOK_ARM_R m
+## thick, from GOLF_FU_MOOK_ARM_FROM m out to the dummy's sweep, and stands
+## GOLF_FU_MOOK_ARM_TOP m high (balls and fighters hit it, Swings pass over:
+## under GOLF_FU_BLOCK_HEIGHT). The post is a GOLF_FU_MOOK_POST m solid.
+## Arms strike fighters (knock GOLF_FU_MOOK_KNOCK m/s, drain _DRAIN) and bat
+## balls with bounce GOLF_FU_MOOK_BOUNCE. A Parry reverses a lone dummy.
+const GOLF_FU_MOOK_TURN := 4.0
+const GOLF_FU_MOOK_ARM_R := 0.22
+const GOLF_FU_MOOK_ARM_FROM := 0.45
+const GOLF_FU_MOOK_ARM_STEP := 0.4  ## m between the discs an arm is made of
+const GOLF_FU_MOOK_ARM_TOP := 0.85
+const GOLF_FU_MOOK_POST := 0.4
+const GOLF_FU_MOOK_KNOCK := 6.0
+const GOLF_FU_MOOK_DRAIN := 12.0
+const GOLF_FU_MOOK_BOUNCE := 0.9
+## A gauntlet (a dummy group): one shared phase. In each GOLF_FU_GAUNTLET_CYCLE
+## s cycle, clack, clack, clack on the beats, then the DONG at cycle - 1 s;
+## dummy k (in order along the path, from 0) lifts its arms from the DONG + k
+## * GOLF_FU_GAUNTLET_LAG s for GOLF_FU_GAUNTLET_OPEN s. Neighbours turn
+## opposite ways, a sixth of a turn apart, like gears.
+const GOLF_FU_GAUNTLET_CYCLE := 4.0
+const GOLF_FU_GAUNTLET_OPEN := 1.6
+const GOLF_FU_GAUNTLET_LAG := 0.7
+## Bots: the longest a bot waits for a dummy's (or any striker's) gap before
+## it plays anyway, and how far ahead (s) it looks for a striker on its way.
+const GOLF_FU_BOT_STRIKER_WAIT := 6.0
+const GOLF_FU_BOT_STRIKER_LOOK := 3.0
+# (gong gate)
+# (temple bell)
+# (water wheels)
+# (abacus)
+# (taiko drums)
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
 # Builder C (moving floor): GOLF_FU_<FAMILY>_... below.
 const GOLF_FU_BLOCK_C_END := 0  ## (marks the end of builder C's block)
@@ -352,12 +395,11 @@ const GOLF_FU_TEST_COURSES := {
 			"sand": [Rect2(46.0, -3.0, 8.0, 2.0)], "mounds": [Vector4(30.0, 3.0, 2.0, 0.4)],
 			"lost": [Vector3(86.0, 3.5, 1.6)]}},
 	# Bamboo Bend rebuilt to docs/golf-fu-course.md (tools/golf_fu_sketch.py's
-	# numbers) with today's obstacles only: a lazy S with a 0.6 m hump, the
-	# 13 m tee lawn tapering to 9 m, the quiet lane behind the bamboo row
-	# ending in sand, a Slider standing in for wooden dummy A, the 6 m walled
-	# gauntlet with three Sliders in a travelling wave (stand-ins for the
-	# dummies) and a Riser by the cup for dummy B. It replaces bamboo_bend
-	# once the gimmicks are built.
+	# numbers): a lazy S with a 0.6 m hump, the 13 m tee lawn tapering to 9 m,
+	# the quiet lane behind the bamboo row ending in sand, wooden dummy A off
+	# centre mid-fairway, the 6 m walled gauntlet of three dummies turning in
+	# step (GolfFuMookJongs) and dummy B sweeping over the cup. It replaces
+	# bamboo_bend once the rest of its gimmicks (lacquer, the ski-jump) are in.
 	"new_bamboo_bend": {"title": "Bamboo Bend (new, test)",
 		"path": [Vector2(-72, -12), Vector2(-64, -12), Vector2(-44, -12), Vector2(-26, -12), Vector2(-4, 8),
 			Vector2(16, 8), Vector2(30, 8), Vector2(48, -10), Vector2(66, -10)],
@@ -368,11 +410,9 @@ const GOLF_FU_TEST_COURSES := {
 		"walls": [[88.5, 101.5, 0.0, "bamboo"]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(146, 0),
 			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(17, -2.5, 1.0), Vector3(22, -2.5, 1.0), Vector3(131, 2.2, 1.1)],
-			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)],
-			"sliders": [[Vector2(60, -1.5), Vector2(60, 1.6), 0.9, 4.0, 0.0],
-				[Vector2(91, -1.2), Vector2(91, 1.2), 0.9, 4.0, 0.0], [Vector2(95, 1.2), Vector2(95, -1.2), 0.9, 4.0, 3.3],
-				[Vector2(99, -1.2), Vector2(99, 1.2), 0.9, 4.0, 2.6]],
-			"risers": [Vector4(141, -2.2, 1.0, 0.0)]}},
+			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)]},
+		"mook_jongs": [[60.0, 1.0, 2.3, 1], [91.0, 0.0, 2.3, 1, 0], [95.0, 0.0, 2.3, -1, 0], [99.0, 0.0, 2.3, 1, 0],
+			[146.0, -1.8, 2.3, -1]]},
 }
 
 

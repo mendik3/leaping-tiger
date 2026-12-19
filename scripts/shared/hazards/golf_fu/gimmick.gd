@@ -172,6 +172,25 @@ func piece_lift(_course: GolfFu, _piece: Dictionary, _t: float) -> float:
 	return 0.0
 
 
+# --- Bots (BotBrain asks; read only: answer from state and course.clock) -----
+
+## A bot is about to strike its own ball from `ball` along `dir` (unit) at
+## about `speed` m/s. {} plays it; {"wait": true} holds the shot for now (a
+## striker's gap is coming: the bot waits at most GOLF_FU_BOT_STRIKER_WAIT s);
+## {"speed": v} plays it at v m/s instead.
+func bot_shot(_course: GolfFu, _me: Fighter, _ball: Vector2, _dir: Vector2, _speed: float) -> Dictionary:
+	return {}
+
+
+## A bot at `at` is about to walk along `move` (unit, or zero) toward `to`.
+## {} as it is; {"move": Vector2} walk that way instead (round a sweep);
+## {"hold": true} stand still for now (a gap is coming: at most
+## GOLF_FU_BOT_STRIKER_WAIT s); {"swing": Vector2} a tap Swing along it now,
+## where it stands (a gong, a bead).
+func bot_walk(_course: GolfFu, _me: Fighter, _at: Vector2, _to: Vector2, _move: Vector2) -> Dictionary:
+	return {}
+
+
 # --- The snapshot (what the client's view shows) ------------------------------
 
 ## This family's state the client's view needs (plain data).
