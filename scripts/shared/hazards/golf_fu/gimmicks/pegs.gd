@@ -12,14 +12,16 @@ extends GolfFuGimmick
 ## (x, z, speed).
 
 
-## test_pegs: the plain test hole with a board from s 30 to 45 (dividers at
-## -1.7, 0 and 1.7, 5 m long), the second half of it falling 2 m.
+## test_pegs: the plain test hole with a board from s 30 to 45, pegs 1.8 m
+## apart (at the spec's 1.6 the 1.3 m gaps stop a heavy fighter, 1.4 m wide:
+## walker_fits), (dividers at
+## -2.25, 0 and 2.25, 5 m long), the second half of it falling 2 m.
 static func test_holes() -> Dictionary:
 	return {"test_pegs": {"title": "Pachinko board (test)",
 		"path": [Vector2(-40, 0), Vector2(-10, 0), Vector2(5, 0), Vector2(40, 0), Vector2(40, -30)],
 		"width": 4.5, "bend": 8.0, "heights": [2.0, 2.0, 0.0, 0.0, 0.0],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(100, 0)},
-		"pegs": [[30.0, 45.0, 1.6, [-1.7, 0.0, 1.7], 5.0]]}}
+		"pegs": [[30.0, 45.0, 1.8, [-2.25, 0.0, 2.25], 5.0]]}}
 
 
 ## Lattice like GolfFuProps.pachinko_pegs: rows `spacing` apart from
@@ -39,6 +41,15 @@ static func lattice(length: float, half: float, spacing: float) -> Array[Vector2
 		row += 1
 		d += spacing
 	return out
+
+
+## Whether a fighter of this radius fits between neighbouring pegs (and
+## between the outer pegs and the board's sides) at this spacing.
+static func walker_fits(half: float, spacing: float, radius: float) -> bool:
+	var gap := spacing - 2.0 * Rules.GOLF_FU_PEGS_RADIUS
+	var outer := (lattice(10.0, half, spacing)[0] as Vector2).x
+	var side := half + outer - Rules.GOLF_FU_PEGS_RADIUS
+	return 2.0 * radius <= gap or 2.0 * radius <= side
 
 
 ## Resolved: "peg_spots" (x, z) of every peg, and "peg_walls" [a, b] of
@@ -96,3 +107,21 @@ func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 		var aim := across + Rules.GOLF_FU_PEGS_BOT_SKEW if across < 0.0 else across - Rules.GOLF_FU_PEGS_BOT_SKEW
 		return GolfFuPath.path_point(spec, s1 + 1.0, clampf(aim, -half, half))
 	return goal
+
+
+## Bots walking into a slot divider go round its far end (the slots open
+## there) instead of pressing against it.
+func bot_steer(course: GolfFu, at: Vector2, move: Vector2) -> Vector2:
+	if move.is_zero_approx():
+		return move
+	var length := move.length()
+	var ahead := at + move / length * Rules.GOLF_FU_PEGS_BOT_LOOK
+	for w: Array in course.layout().get("peg_walls", []):
+		var a: Vector2 = w[0]
+		var b: Vector2 = w[1]
+		if Geometry2D.segment_intersects_segment(at, ahead, a, b) == null:
+			continue
+		var past := b + a.direction_to(b) * Rules.GOLF_FU_PEGS_BOT_LOOK
+		past += (at - Geometry2D.get_closest_point_to_segment(at, a, b)).normalized() * Rules.GOLF_FU_PEGS_BOT_LOOK * 0.5
+		return at.direction_to(past) * length
+	return move

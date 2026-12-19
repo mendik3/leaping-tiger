@@ -263,6 +263,12 @@ const GOLF_FU_GONG_WALLS_KNOCK := 4.0
 ## charm is a GOLF_FU_MAGNETS_CHARM m Bumper.
 const GOLF_FU_MAGNETS_PULL := 6.0
 const GOLF_FU_MAGNETS_CHARM := 0.7
+## Bots near a charm try GOLF_FU_MAGNETS_BOT_TURNS turns of
+## GOLF_FU_MAGNETS_BOT_STEP rad each way, for a putt arriving at
+## GOLF_FU_MAGNETS_BOT_ARRIVE of the cup's speed.
+const GOLF_FU_MAGNETS_BOT_TURNS := 8
+const GOLF_FU_MAGNETS_BOT_STEP := 0.05
+const GOLF_FU_MAGNETS_BOT_ARRIVE := 0.6
 ## The moving cup (GolfFuCupTrack): it slides between its groove's two ends
 ## as a sine of the hole's clock, one period there and back. Bots aim where it
 ## will be when the ball arrives (at GOLF_FU_CUP_TRACK_BOT_SPEED m/s average).
@@ -337,6 +343,7 @@ const GOLF_FU_PEGS_WALL := 0.25
 ## GOLF_FU_PEGS_BOT_SKEW m across from the ball's line at its foot.
 const GOLF_FU_PEGS_BOT_REACH := 25.0
 const GOLF_FU_PEGS_BOT_SKEW := 1.3
+const GOLF_FU_PEGS_BOT_LOOK := 2.5  ## m ahead a walking bot looks for a slot divider
 const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)

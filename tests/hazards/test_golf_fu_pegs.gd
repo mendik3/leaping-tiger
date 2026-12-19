@@ -40,6 +40,18 @@ func test_the_board_is_deterministic_and_the_pegs_bounce() -> void:
 	t.done()
 
 
+func test_the_widest_fighter_fits_between_the_test_boards_pegs() -> void:
+	var spec := GolfFu.course(HOLE)
+	var entry: Array = spec["pegs"][0]
+	var widest := 0.0
+	for arch: String in Rules.ARCHETYPES:
+		widest = maxf(widest, float(Rules.archetype(arch)["radius"]))
+	t.check(GolfFuPegs.walker_fits(GolfFuPath.width_at(spec, float(entry[0])), float(entry[2]), widest),
+		"a %.2f m radius fighter fits between test_pegs' pegs" % widest)
+	t.check(not GolfFuPegs.walker_fits(4.5, 1.6, widest), "(at the spec's 1.6 m it would not)")
+	t.done()
+
+
 func test_a_lone_bot_holes_out_down_the_board() -> void:
 	for animal: String in ["elephant", "duck", "monkey"]:
 		var took := GolfFuTestKitA.solo(HOLE, animal, 150.0)
