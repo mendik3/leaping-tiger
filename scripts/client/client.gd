@@ -5617,6 +5617,8 @@ func _key_help(key: String, does: String) -> String:
 func _smash_fx(victim: int, data: Dictionary) -> void:
 	_shake = maxf(_shake, 1.0)
 	_sfx.play("hit_full", 3.0)
+	if String(room.get("mode", "")) == Rules.MODE_GOLF_FU:
+		return  # a wall may stop it (Hazard.keeps_smashed): the gag waits for its Ring-out
 	_splat_fx(victim, data)
 
 
@@ -5942,12 +5944,13 @@ func _refresh_room_buttons() -> void:
 	_hole_picker.visible = not training and mode == Rules.MODE_GOLF_FU
 	var hole := String(room.get("hole", Rules.GOLF_FU_FULL_COURSE))
 	var at := Rules.GOLF_FU_COURSES.keys().find(hole) + 1  # 0: the full course
-	if at == 0 and Rules.GOLF_FU_TEST_COURSES.has(hole):
+	if at == 0 and Rules.is_golf_fu_test_hole(hole):
 		# A test hole (--hole on a --test-holes host): its own item at the end.
+		var title := String(Rules.golf_fu_hole(hole).get("title", hole))
 		if _hole_picker.item_count == Rules.GOLF_FU_COURSES.size() + 1:
-			_hole_picker.add_item(String(Rules.GOLF_FU_TEST_COURSES[hole]["title"]))
+			_hole_picker.add_item(title)
 		else:
-			_hole_picker.set_item_text(_hole_picker.item_count - 1, String(Rules.GOLF_FU_TEST_COURSES[hole]["title"]))
+			_hole_picker.set_item_text(_hole_picker.item_count - 1, title)
 		at = _hole_picker.item_count - 1
 	_hole_picker.select(at)
 	_twists_check.visible = not training and not golf and not boss
@@ -5977,7 +5980,8 @@ func _apply_room_opts() -> void:
 	if opts.has("rung"):
 		Net.set_rung(int(opts["rung"]) - 1)
 	# --hole ID: Golf-Fu plays this one hole (Rules.GOLF_FU_COURSES, or a test
-	# hole in Rules.GOLF_FU_TEST_COURSES if the host runs with --test-holes);
+	# hole (Rules.GOLF_FU_TEST_COURSES or a gimmick family's "test_<key>") if
+	# the host runs with --test-holes);
 	# --hole course: the full course.
 	if opts.has("hole"):
 		Net.set_hole(String(opts["hole"]))

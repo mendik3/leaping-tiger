@@ -1248,6 +1248,8 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 	# A Recovery below the platform must actually rise to its surface before landing.
 	if pos.y < 0.0 and _rising_recovery():
 		return
+	if smash_out and hz.keeps_smashed(pos, stat("radius")):
+		smash_out = false  # stopped by a wall (Golf-Fu): it stays in, at zero Balance
 	if smash_out:
 		_fling_out(arena_radius)  # a Smash never lands back on the Arena
 		return

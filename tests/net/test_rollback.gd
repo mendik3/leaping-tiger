@@ -836,6 +836,50 @@ func test_determinism_golf_fu_engine_test_hole() -> void:
 	t.done()
 
 
+## The rebuilt Bamboo Bend (its walled gauntlet) and the test hole's floor
+## pieces: a ball Dunked off the Plank and a golfer knocked off the Bridge
+## (back at its entry end), with a save restored after them.
+func test_determinism_golf_fu_bridges_walls_and_new_bamboo_bend() -> void:
+	print("rollback: Golf-Fu's Bridges, walls and the new Bamboo Bend are the same on every peer")
+	for hole: String in ["new_bamboo_bend", "proving_ground"]:
+		var got := GolfFuTestKit.rollback(t, hole, 1500, _off_the_plank_and_bridge if hole == "proving_ground" else Callable())
+		t.check(int(got["strokes"]) >= 6 and (hole != "proving_ground" or (int(got["dunks"]) >= 1 and int(got["ringouts"]) >= 1)),
+			"%s: bots play (%d strokes); off the Plank and the Bridge (%d Dunks, %d Ring-outs)" % [hole, got["strokes"],
+				got["dunks"], got["ringouts"]])
+	t.done()
+
+
+## proving_ground at tick 300: a ball sent off the Plank's side, a fighter
+## knocked off the Bridge's.
+func _off_the_plank_and_bridge(m: MatchSim, tick: int) -> void:
+	if tick != 300:
+		return
+	var course := m.sim.hazard as GolfFu
+	var plank: Dictionary = course.layout()["floors"][1]
+	var bridge: Dictionary = course.layout()["floors"][0]
+	var on := (plank["a"] as Vector2).lerp(plank["b"], 0.3)
+	var ball := course.ball_for(1)
+	ball.pos = Vector3(on.x, 0, on.y)
+	var side: Vector2 = (plank["dir"] as Vector2).orthogonal() * 5.0
+	ball.vel = Vector3(side.x, 0, side.y)
+	var mid := (bridge["a"] as Vector2).lerp(bridge["b"], 0.5)
+	var f: Fighter = m.sim.fighters[3]
+	f.pos = Vector3(mid.x, 0, mid.y)
+	f.apply_hit((bridge["dir"] as Vector2).orthogonal(), 1.0, 2.0)
+
+
+## Every gimmick family's own test holes (GolfFuGimmick.test_holes), found
+## from the family files: nobody edits this test to add one.
+func test_determinism_every_gimmick_test_hole() -> void:
+	print("rollback: every gimmick family's test hole is the same on every peer")
+	var holes := GolfFuTestKit.family_test_holes()
+	for hole in holes:
+		var got := GolfFuTestKit.rollback(t, hole, 900)
+		t.check(int(got["strokes"]) >= 2, "%s: bots play (%d strokes)" % [hole, got["strokes"]])
+	t.check(not holes.is_empty(), "%d family test holes (%s)" % [holes.size(), ", ".join(holes)])
+	t.done()
+
+
 ## Golf-Fu's Front-runner (glossary) on the test hole: a golfer moved far
 ## ahead lights the lantern, its walk back to its ball blows it out; every peer
 ## agrees, and a save taken while it is lit carries on exactly.
