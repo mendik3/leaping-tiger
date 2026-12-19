@@ -761,6 +761,81 @@ func test_determinism_golf_fu_winding_holes() -> void:
 	t.done()
 
 
+## The course engine's moving parts on the test hole (Rules.GOLF_FU_TEST_COURSES):
+## tapering widths, furniture placed along the path, a ball rolled off a
+## rail-less stretch (a Dunk) and a golfer knocked off (back where it went
+## off), with saves restored mid-Dunk and mid-Ring-out.
+func test_determinism_golf_fu_engine_test_hole() -> void:
+	print("rollback: Golf-Fu's Dunk and Ring-out return are the same on every peer and restore mid-wait")
+	var entries: Array = []
+	var picks := ["elephant", "duck", "monkey", "frog"]
+	for i in picks.size():
+		entries.append({"id": i + 1, "animal": picks[i]})
+	var a := MatchSim.new()
+	a.setup(entries, "dojo", false, false, 17, false, 1, false, true, "", 0, "proving_ground")
+	var b := MatchSim.new()
+	b.setup(entries, "dojo", false, false, 17, false, 1, false, true, "", 0, "proving_ground")
+	var brains := brains_for(a, 4)
+	var differ := 0
+	var saves := {}  # tick -> saved state
+	var replay: Array[Dictionary] = []
+	var after: Array[int] = []
+	var dunks := 0
+	var returns := 0
+	var ringouts := 0
+	var lost_at_save := false
+	var out_at_save := false
+	for i in 900:
+		if a.sim.phase == RoundSim.Phase.FIGHT and (i == 400 or i == 600):
+			for m: MatchSim in [a, b]:
+				var course := m.sim.hazard as GolfFu
+				var spec := course.layout()
+				if i == 400:
+					# Ball 1 off the first leg's rail-less inside edge.
+					var at := GolfFu.path_point(spec, 30.0, -3.0)
+					var ball := course.ball_for(1)
+					ball.pos = Vector3(at.x, 0, at.y)
+					ball.vel = Vector3(0, 0, -9)
+				else:
+					var f: Fighter = m.sim.fighters[2]
+					var at := GolfFu.path_point(spec, 30.0, -4.5)
+					f.pos = Vector3(at.x, 0, at.y)
+					f.apply_hit(Vector2(0, -1), 1.0, 2.0)
+		# A save as soon as ball 1 is lost, and as soon as fighter 2 is out.
+		var lost_now := (a.sim.hazard as GolfFu).is_lost(1) if a.sim.hazard is GolfFu else false
+		if (lost_now and not lost_at_save) or (a.sim.ringout_times.has(2) and not out_at_save):
+			saves[i] = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			lost_at_save = lost_at_save or lost_now
+			out_at_save = out_at_save or a.sim.ringout_times.has(2)
+		var inp := bot_inputs(a, brains)
+		a.step(frames_of(inp))
+		b.step(frames_of(inp))
+		for ev: Dictionary in a.events:
+			match String(ev["t"]):
+				"golf_fu_dunk":
+					dunks += 1
+				"golf_fu_return":
+					returns += 1
+				"ringout":
+					ringouts += 1
+		if sum_of(a) != sum_of(b):
+			differ += 1
+		replay.append(inp)
+		after.append(sum_of(a))
+	t.check(a.golf_fu and differ == 0, "900 ticks, checksums never differ (%d did)" % differ)
+	t.check(dunks >= 1 and returns >= 1 and ringouts >= 1 and lost_at_save and out_at_save,
+		"a Dunk (%d), its return (%d) and a Ring-out (%d) happened, saves taken in both waits (%s, %s)" % [dunks, returns, ringouts, lost_at_save, out_at_save])
+	for tick: int in saves:
+		var c := SimState.restore(saves[tick]) as MatchSim
+		var same := true
+		# Up to the next scripted change, which the replay does not make.
+		for i in range(tick, mini(tick + 150 if tick >= 600 else 600, replay.size())):
+			c.step(frames_of(replay[i]))
+			same = same and sum_of(c) == after[i]
+		t.check(same, "restored at tick %d, it carries on exactly like the original" % tick)
+	t.done()
+
+
 func test_restore_into_keeps_the_object() -> void:
 	print("rollback: restoring into the running MatchSim rewinds it in place")
 	var m := make_match(["panda", "monkey", "duck", "frog"], "lantern_raft", 7)

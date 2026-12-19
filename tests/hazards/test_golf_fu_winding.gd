@@ -25,7 +25,7 @@ func test_the_new_holes_wind_and_the_old_ones_do_not() -> void:
 		for piece: Array in shape["pieces"]:
 			if int(piece[0]) == 1:
 				tightest = minf(tightest, float(piece[2]))
-		t.check(tightest > GolfFu.half_width(spec) + 0.5,
+		t.check(tightest > GolfFu.widest(spec) + 0.5,
 			"%s: every bend's arc (tightest %.1f m) is wider than the fairway's half-width, so each spot has one nearest centreline point" % [id, tightest])
 		t.check((spec["heights"] as Array).size() == (spec["path"] as Array).size(), "%s: one height per waypoint" % id)
 		var climb := 0.0
@@ -50,8 +50,8 @@ func test_every_course_floor_is_one_smooth_heightfield() -> void:
 			lo = Vector2(INF, INF)
 			hi = -lo
 			for p: Vector2 in spec["path"]:
-				lo = lo.min(p - Vector2.ONE * GolfFu.half_width(spec))
-				hi = hi.max(p + Vector2.ONE * GolfFu.half_width(spec))
+				lo = lo.min(p - Vector2.ONE * GolfFu.widest(spec))
+				hi = hi.max(p + Vector2.ONE * GolfFu.widest(spec))
 		# Steepest allowed between neighbours: a strip course's kicker, or a
 		# winding hole's gentlest-to-play ramps and bends.
 		var steepest := 3.5 if not winding else 0.6
@@ -111,7 +111,7 @@ func test_legs_of_a_winding_hole_are_out_of_swing_reach() -> void:
 		"the gap between legs (%.1f m) is well over the furthest a Swing or Combo hit lands (%.2f m)" % [Rules.GOLF_FU_LEG_GAP, furthest])
 	for id: String in WINDING:
 		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
-		var near := 2.0 * GolfFu.half_width(spec) + Rules.GOLF_FU_LEG_GAP
+		var near := 2.0 * GolfFu.widest(spec) + Rules.GOLF_FU_LEG_GAP
 		var length := GolfFu.path_length(spec)
 		var points: Array[Vector2] = []
 		var s := 0.0
@@ -183,7 +183,7 @@ func test_a_ball_banks_off_the_outside_of_a_bend() -> void:
 	for i in ceili(2.0 / Rules.DT):
 		s.step({})
 		var at := Vector2(ball.pos.x, ball.pos.z)
-		left = left or GolfFu.path_distance(course.layout(), at) > GolfFu.half_width(course.layout()) - Rules.GONG_BALL_RADIUS + 0.001
+		left = left or GolfFu.path_distance(course.layout(), at) > GolfFu.widest(course.layout()) - Rules.GONG_BALL_RADIUS + 0.001
 		bounced = bounced or ball.vel.x < 0.0
 	t.check(not left, "the ball never crosses the rail")
 	t.check(bounced and ball.pos.z < 7.0, "it comes off the curved rail round the bend (now at %s)" % ball.pos)
@@ -220,7 +220,7 @@ func test_recovery_and_ledge_on_a_winding_hole_head_back_to_the_path() -> void:
 	var course := s.hazard as GolfFu
 	var f: Fighter = s.fighters[1]
 	var spec := course.layout()
-	var edge := Vector2(-10, 8 - GolfFu.half_width(spec) - 0.6)  # just off the near leg's inner rail
+	var edge := Vector2(-10, 8 - GolfFu.widest(spec) - 0.6)  # just off the near leg's inner rail
 	f.pos = Vector3(edge.x, 0.4, edge.y)
 	f.vel = Vector3(0, 1.0, -3.0)
 	f._enter(Fighter.State.KNOCKBACK)
@@ -241,12 +241,12 @@ func test_recovery_and_ledge_on_a_winding_hole_head_back_to_the_path() -> void:
 	# its nearest point and climbs back up onto the path.
 	var g := Fighter.new()
 	g.set_animal("tiger")
-	g.pos = Vector3(12.0, -0.3, -9.0 + GolfFu.half_width(spec) - 0.2)  # under the far leg's inner rail
+	g.pos = Vector3(12.0, -0.3, -9.0 + GolfFu.widest(spec) - 0.2)  # under the far leg's inner rail
 	g.vel = Vector3(0, -1, -2.0)
 	g._enter(Fighter.State.KNOCKBACK)
 	g.recovery_time = 0.0
 	g.step(InputFrame.new(), Rules.DT, s.arena_radius, course)
-	t.check(g.state == Fighter.State.LEDGE and is_equal_approx(g.pos.z, -9.0 + GolfFu.half_width(spec) + 0.01)
+	t.check(g.state == Fighter.State.LEDGE and is_equal_approx(g.pos.z, -9.0 + GolfFu.widest(spec) + 0.01)
 		and g.facing.dot(Vector2(0, -1)) > 0.99, "it hangs on the rail it swam under, facing the path (%s)" % g.pos)
 	g.step(InputFrame.new(), Rules.DT, s.arena_radius, course)
 	g.step(press, Rules.DT, s.arena_radius, course)

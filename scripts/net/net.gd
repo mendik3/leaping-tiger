@@ -137,6 +137,11 @@ func set_boss(boss: String) -> void:
 	_request("set_boss", [boss])
 
 
+## Golf-Fu: one hole (its id) or Rules.GOLF_FU_FULL_COURSE.
+func set_hole(hole: String) -> void:
+	_request("set_hole", [hole])
+
+
 ## Boss Rush's ladder: the rung to start a run at (Rules.BOSS_ORDER index).
 func set_rung(rung: int) -> void:
 	_request("set_rung", [rung])
@@ -394,7 +399,7 @@ func _dispatch(peer: int, method: String, args: Array) -> void:
 		"join_room":
 			if n == 3:
 				server.call("join_room", peer, str(args[0]), str(args[1]), str(args[2]))
-		"set_animal", "set_arena", "set_training", "set_dummy", "set_mode", "set_boss":
+		"set_animal", "set_arena", "set_training", "set_dummy", "set_mode", "set_boss", "set_hole":
 			if n == 1:
 				server.call(method, peer, str(args[0]))
 		"set_twists", "set_teams":

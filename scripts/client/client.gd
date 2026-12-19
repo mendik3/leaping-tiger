@@ -230,6 +230,9 @@ const CLASH_SLOWMO_SCALE := 0.35
 var _boss_picker: OptionButton
 ## Boss Rush's ladder: the rung to start the run at, shown for the ladder.
 var _rung_picker: OptionButton
+## Golf-Fu: the full course or one hole alone (item 0: the course, then
+## Rules.GOLF_FU_COURSES in order).
+var _hole_picker: OptionButton
 ## Boss Rush: where the camera frames the fight (centre on the floor, and how
 ## far out, 1 = the usual arena camera), eased.
 var _boss_cam_at := Vector3.ZERO
@@ -1948,8 +1951,9 @@ func _place_camera(jitter: Vector3) -> void:
 			focus = Vector2(own_ball.pos.x, own_ball.pos.z)
 		if me != null and me.is_in():
 			focus = Vector2(_own_pos.x, _own_pos.z)
-		var near: Vector2 = GolfFu.path_nearest(spec, focus)[0]
-		focus = near + (focus - near).limit_length(GolfFu.half_width(spec))
+		var nearest := GolfFu.path_nearest(spec, focus)
+		var near: Vector2 = nearest[0]
+		focus = near + (focus - near).limit_length(GolfFu.width_at(spec, float(nearest[1])))
 		_course_camera = focus if is_inf(_course_camera.x) else _course_camera.lerp(focus, 1.0 - exp(-5.0 * _anim_dt))
 		follow = Vector3(_course_camera.x, _hazard.ground_height(Vector3(near.x, 0, near.y)), _course_camera.y)
 	elif _hazard is GolfFu:
@@ -5056,6 +5060,7 @@ func _build_ui() -> void:
 	format.add_child(_mode_picker)
 	format.add_child(_boss_picker)
 	format.add_child(_rung_picker)
+	format.add_child(_hole_picker)
 	format.add_child(_stock_picker)
 	lbox.add_child(format)
 	_arena_select = ArenaPicker.new()
@@ -5297,7 +5302,7 @@ func _update_hud() -> void:
 		twist = "%s  %ds" % [Rules.TWISTS[_twists.kind]["title"], ceili(_twists.time_left)]
 	var arena_title := "Gongball" if golf else String(Rules.ARENAS.get(_arena_id, {"title": "Dojo"})["title"])
 	if battle_golf:
-		arena_title = String(Rules.GOLF_FU_COURSES[_arena_id]["title"])
+		arena_title = String(Rules.golf_fu_hole(_arena_id)["title"])
 	elif not boss.is_empty():
 		arena_title = String(Rules.boss_of_arena(_arena_id).get("arena_title", arena_title))
 	var pitch := _hazard as GongGolf if golf and not battle_golf else null
@@ -5857,6 +5862,16 @@ func _build_room_extras(parent: Control) -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_rung(index))
 	_style_small_quiet(_rung_picker)
+	_hole_picker = OptionButton.new()
+	_hole_picker.tooltip_text = "Play every hole of the course, or one hole alone"
+	_hole_picker.add_item("Full course")
+	for h: String in Rules.GOLF_FU_COURSES:
+		_hole_picker.add_item(String(Rules.GOLF_FU_COURSES[h]["title"]))
+	_hole_picker.item_selected.connect(func(index: int) -> void:
+		_sfx.play("ui_click", -3.0)
+		if index <= Rules.GOLF_FU_COURSES.size():  # past the list: a test hole, already chosen
+			Net.set_hole(Rules.GOLF_FU_FULL_COURSE if index == 0 else String(Rules.GOLF_FU_COURSES.keys()[index - 1])))
+	_style_small_quiet(_hole_picker)
 	_stock_picker = OptionButton.new()
 	_stock_picker.tooltip_text = "Stocks each fighter starts with every Round"
 	for count in range(Rules.MIN_STOCKS, Rules.MAX_STOCKS + 1):
@@ -5906,6 +5921,17 @@ func _refresh_room_buttons() -> void:
 	_boss_picker.select(Rules.BOSS_ORDER.find(boss_choice) + 1)  # 0: the ladder
 	_rung_picker.visible = _boss_picker.visible and boss_choice == Rules.BOSS_LADDER
 	_rung_picker.select(Rules.clean_rung(int(room.get("rung", 0))))
+	_hole_picker.visible = not training and mode == Rules.MODE_GOLF_FU
+	var hole := String(room.get("hole", Rules.GOLF_FU_FULL_COURSE))
+	var at := Rules.GOLF_FU_COURSES.keys().find(hole) + 1  # 0: the full course
+	if at == 0 and Rules.GOLF_FU_TEST_COURSES.has(hole):
+		# A test hole (--hole on a --test-holes host): its own item at the end.
+		if _hole_picker.item_count == Rules.GOLF_FU_COURSES.size() + 1:
+			_hole_picker.add_item(String(Rules.GOLF_FU_TEST_COURSES[hole]["title"]))
+		else:
+			_hole_picker.set_item_text(_hole_picker.item_count - 1, String(Rules.GOLF_FU_TEST_COURSES[hole]["title"]))
+		at = _hole_picker.item_count - 1
+	_hole_picker.select(at)
 	_twists_check.visible = not training and not golf and not boss
 	_arena_select.visible = not golf and not boss
 	_dummy_button.visible = training
@@ -5932,9 +5958,11 @@ func _apply_room_opts() -> void:
 	# --rung N: the ladder's starting rung (1 for the first Boss).
 	if opts.has("rung"):
 		Net.set_rung(int(opts["rung"]) - 1)
-	# --hole ID: Golf-Fu starts on this hole (Rules.GOLF_FU_COURSES), the rest after it.
+	# --hole ID: Golf-Fu plays this one hole (Rules.GOLF_FU_COURSES, or a test
+	# hole in Rules.GOLF_FU_TEST_COURSES if the host runs with --test-holes);
+	# --hole course: the full course.
 	if opts.has("hole"):
-		Net.set_arena(String(opts["hole"]))
+		Net.set_hole(String(opts["hole"]))
 	for i in int(opts.get("add-bots", 0)):
 		Net.add_bot()
 	if opts.has("teams"):

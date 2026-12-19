@@ -39,7 +39,10 @@ Open follow-ups:
 - A sound for the staff strike (sound-effects-master).
 
 ### Golf-Fu winding holes (branch `worktree-agent-a8712a2383c0fa39d`, not merged)
-Two new holes that wind and climb: Serpent Switchback and Pagoda Spiral (`path`, `width`, `bend`, `heights` in `GOLF_FU_COURSES`). Waiting for the user to play them (`--mode golf_fu --hole serpent_switchback`). Tests: `tests/hazards/test_golf_fu_winding.gd`; old holes checked unchanged tick for tick with seeded bots. Open: a lobby hole picker (only the `--hole` flag now), sounds, more winding holes, bot putting on winding greens.
+Two new holes that wind and climb: Serpent Switchback and Pagoda Spiral (`path`, `width`, `bend`, `heights` in `GOLF_FU_COURSES`). Waiting for the user to play them (`--mode golf_fu --hole serpent_switchback`). Tests: `tests/hazards/test_golf_fu_winding.gd`; old holes checked unchanged tick for tick with seeded bots. Open: sounds, more winding holes, bot putting on winding greens.
+
+### Golf-Fu course engine (branch `worktree-agent-a72cb7db274af7458`, not merged)
+Groundwork for the course redesign (`docs/golf-fu-course.md`): per-waypoint `widths`, furniture placed `along` the path (s, across), rail-less `open` stretches and `lost` zones (a ball there is a Dunk: back where it was struck from after `GOLF_FU_DUNK_TIME`), a rung-out golfer coming back where it went off, and the Room's hole picker (the full course or one hole). `--hole ID` now plays that one hole (`--hole course`: the full course). The test hole `proving_ground` (`Rules.GOLF_FU_TEST_COURSES`) is picked only on a host run with `--test-holes`. Tests: `tests/hazards/test_golf_fu_engine.gd`. Open: a ball can fly off an open stretch onto another leg (a shortcut, by design or not); bots never chip or bank off a missing rail on purpose.
 
 ### Golf-Fu terrain follow-ups (open)
 - rules-reviewer was never run on the terrain work.

@@ -29,7 +29,7 @@ var puddles: Array = []
 ## The hazard for an arena id: its own subclass if there is one, else no hazard.
 static func make(id: String) -> Hazard:
 	var clean := Rules.clean_arena(id)
-	var path := DIR % (Rules.MODE_GOLF_FU if Rules.GOLF_FU_COURSES.has(clean) else clean)
+	var path := DIR % (Rules.MODE_GOLF_FU if Rules.is_golf_fu_hole(clean) else clean)
 	var h: Hazard = null
 	if ResourceLoader.exists(path):
 		h = (load(path) as GDScript).new() as Hazard

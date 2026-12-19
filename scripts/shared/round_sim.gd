@@ -339,7 +339,9 @@ func _combat_targets(attacker: Fighter) -> Array:
 	var targets := fighters.values()
 	var ball: GongBall
 	if hazard is GolfFu:
-		ball = (hazard as GolfFu).ball_for(attacker.id)
+		# A lost ball (a Dunk) cannot be struck until it is back.
+		if not (hazard as GolfFu).is_lost(attacker.id):
+			ball = (hazard as GolfFu).ball_for(attacker.id)
 	elif hazard is GongGolf:
 		ball = (hazard as GongGolf).live_ball(attacker.id)
 	elif boss != null:
@@ -359,7 +361,7 @@ func _combat_target(id: int) -> Fighter:
 	if hazard is GolfFu:
 		var ball := (hazard as GolfFu).ball_by_target(id)
 		if ball != null:
-			return ball
+			return null if (hazard as GolfFu).is_lost((hazard as GolfFu).owner_of(ball)) else ball
 	elif id == GongBall.TARGET_ID and hazard is GongGolf:
 		return (hazard as GongGolf).live_ball()
 	elif id == GongBall.TARGET_ID and boss != null and boss.ball() != null:
@@ -1866,7 +1868,7 @@ func _respawn_due() -> void:
 		var f: Fighter = fighters[id]
 		var spot := Vector3.INF
 		if course != null:
-			spot = course.spawn_near_ball(id, f.stat("radius"))
+			spot = course.return_spot(id, f.stat("radius"))  # where it went off
 		elif pitch:
 			spot = GongGolf.respawn_spot(int(teams.get(id, 0)))
 		respawn(id, spot)

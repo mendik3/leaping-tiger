@@ -39,6 +39,7 @@ const RAVINES := {
 ## Where a winding hole's centrepiece stands (in the void its path winds round).
 const HUBS := {"pagoda_spiral": Vector2(0, -1)}
 const RAVINE_Y := -2.6
+const LOST_WATER := Color("2f6f86")  ## a lost-ball zone's water
 const FAIRWAY_WIDTH := 6.4
 const GREEN_RADIUS := 3.4
 const POST_STEP := 4.0
@@ -64,6 +65,8 @@ var _s_cup := 0.0
 ## A winding hole: its outline all round (x, z), clockwise from the tee end's
 ## left, closed (the last point is the first).
 var _outline: Array[Vector2] = []
+## Per _outline point: whether a rail runs there (not an "open" stretch).
+var _outline_railed: Array[bool] = []
 var _palette: Array = []
 var ball_targets: Dictionary = {}
 ## Per Riser: {"pillar": Node3D, "seam": StandardMaterial3D, "riser": Vector4, "up": bool}.
@@ -77,12 +80,12 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.albedo_color.a = 0.0
 	_course = String(get_meta("arena_id"))
-	_spec = Rules.GOLF_FU_COURSES[_course]
-	_style = STYLES[_course]
+	_spec = GolfFu.course(_course)
+	_style = STYLES.get(_course, "bamboo")
 	_winding = GolfFu.winds(_spec)
 	_hilly = _winding or _spec.has("slopes") or _spec.has("mounds")
 	var spec := _spec
-	_palette = PALETTES[_course]
+	_palette = PALETTES.get(_course, PALETTES["serpent_switchback"])
 	_hole_skin = _palette[0]
 	var half := Rules.GOLF_FU_HALF
 	var rough := ModelKit.mat(_palette[0])
@@ -153,9 +156,10 @@ func _rough_tufts() -> void:
 		var at := _lift(Vector3(rng.randf_range(-half.x, half.x), 0.08, rng.randf_range(-half.y, half.y)))
 		if _winding:
 			# In the rough strip along the rails.
-			var along: Array = GolfFu.path_at(_spec, rng.randf() * _length)
+			var s_at := rng.randf() * _length
+			var along: Array = GolfFu.path_at(_spec, s_at)
 			var d: Vector2 = along[1]
-			var w := GolfFu.half_width(_spec)
+			var w := GolfFu.width_at(_spec, s_at)
 			var side := (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(w - 0.75, w - 0.2)
 			var spot := (along[0] as Vector2) + Vector2(-d.y, d.x) * side
 			at = _lift(Vector3(spot.x, 0.08, spot.y))
@@ -210,7 +214,7 @@ func _tee(tee: Vector2, line: Material, trim: Material) -> void:
 		# Across the path where it leaves the tee, between the rails.
 		var ahead := GolfFu.path_at(_spec, _s_tee)[1] as Vector2
 		owner = ModelKit.pivot(self, Vector3(tee.x, 0, tee.y) + lift, Vector3(0, -ahead.angle(), 0))
-		span = 2.0 * (GolfFu.half_width(_spec) - 0.55)
+		span = 2.0 * (GolfFu.width_at(_spec, _s_tee) - 0.55)
 		lift = Vector3.ZERO
 		tee = Vector2.ZERO
 	ModelKit.part(owner, ModelKit.box(Vector3(2.6, 0.06, span)), deck, Vector3(tee.x, 0.03, tee.y) + lift)
@@ -268,7 +272,7 @@ func _rail_posts(trim: Material) -> void:
 			var a := _outline[k - 1]
 			var b := _outline[k]
 			run += a.distance_to(b)
-			if run >= POST_STEP:
+			if run >= POST_STEP and _outline_railed[k]:
 				run = 0.0
 				var out := GolfFu.path_nearest(_spec, b)[0] as Vector2
 				var spot := b + out.direction_to(b) * RAIL_THICK * 0.5
@@ -315,7 +319,7 @@ func _ravine() -> void:
 			hi = hi.max(p)
 		middle = (lo + hi) * 0.5
 		half = (hi - lo) * 0.5
-	var look: Array = RAVINES[_course]
+	var look: Array = RAVINES.get(_course, RAVINES["serpent_switchback"])
 	var surface: StandardMaterial3D
 	if float(look[1]) > 0.0:
 		surface = _glow_mat(look[0], float(look[1]))
@@ -607,20 +611,25 @@ func _terrain_rails(colour: Color) -> void:
 ## end to cup end, round the cup end's half circle, back along the right
 ## edge and round the tee end. Closed: it ends where it starts.
 func _path_outline() -> Array[Vector2]:
-	var w := GolfFu.half_width(_spec)
 	var out: Array[Vector2] = []
+	_outline_railed.clear()
 	var rows := ceili(_length / GRID)
 	for i in rows + 1:
-		var along: Array = GolfFu.path_at(_spec, _length * i / rows)
+		var s := _length * i / rows
+		var along: Array = GolfFu.path_at(_spec, s)
 		var d: Vector2 = along[1]
-		out.append((along[0] as Vector2) + Vector2(-d.y, d.x) * w)
+		out.append((along[0] as Vector2) + Vector2(-d.y, d.x) * GolfFu.width_at(_spec, s))
+		_outline_railed.append(GolfFu.railed(_spec, s, 1.0))
 	_cap(out, _length, -1.0)
 	for i in range(rows, -1, -1):
-		var along: Array = GolfFu.path_at(_spec, _length * i / rows)
+		var s := _length * i / rows
+		var along: Array = GolfFu.path_at(_spec, s)
 		var d: Vector2 = along[1]
-		out.append((along[0] as Vector2) - Vector2(-d.y, d.x) * w)
+		out.append((along[0] as Vector2) - Vector2(-d.y, d.x) * GolfFu.width_at(_spec, s))
+		_outline_railed.append(GolfFu.railed(_spec, s, -1.0))
 	_cap(out, 0.0, -1.0)
 	out.append(out[0])
+	_outline_railed.append(_outline_railed[0])
 	return out
 
 
@@ -630,14 +639,15 @@ func _cap(out: Array[Vector2], s: float, turn: float) -> void:
 	var along: Array = GolfFu.path_at(_spec, s)
 	var d: Vector2 = along[1]
 	var from := Vector2(-d.y, d.x) if s > 0.0 else -Vector2(-d.y, d.x)
+	var railed := GolfFu.railed(_spec, s, 1.0) and GolfFu.railed(_spec, s, -1.0)
 	for k in range(1, 16):
-		out.append((along[0] as Vector2) + from.rotated(turn * PI * k / 16.0) * GolfFu.half_width(_spec))
+		out.append((along[0] as Vector2) + from.rotated(turn * PI * k / 16.0) * GolfFu.width_at(_spec, s))
+		_outline_railed.append(railed)
 
 
 ## The fairway itself: a vertex-coloured ribbon along the path (rows along,
 ## ACROSS columns across) and a half disc at each end, at the ground's height.
 func _ribbon() -> void:
-	var w := GolfFu.half_width(_spec)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rows := ceili(_length / RIBBON_STEP)
@@ -646,6 +656,7 @@ func _ribbon() -> void:
 		var s := _length * i / rows
 		var along: Array = GolfFu.path_at(_spec, s)
 		var d: Vector2 = along[1]
+		var w := GolfFu.width_at(_spec, s)
 		for j in ACROSS + 1:
 			var off := lerpf(-w, w, float(j) / ACROSS)
 			var at := (along[0] as Vector2) + Vector2(-d.y, d.x) * off
@@ -658,6 +669,7 @@ func _ribbon() -> void:
 		var along: Array = GolfFu.path_at(_spec, s)
 		var d: Vector2 = along[1]
 		var start := Vector2(-d.y, d.x).angle() + (PI if s > 0.0 else 0.0)
+		var w := GolfFu.width_at(_spec, s)
 		var rings := 16
 		var spokes := 40
 		for i in rings + 1:
@@ -694,7 +706,7 @@ func _grid_indices(st: SurfaceTool, base: int, rows: int, cols: int) -> void:
 func _ribbon_colour(at: Vector2, s: float, off: float) -> Color:
 	var rough: Color = _palette[0]
 	var mown: Color = _palette[1]
-	var w := GolfFu.half_width(_spec)
+	var w := GolfFu.width_at(_spec, s)
 	var c := mown.lightened(0.05) if int(floor(s / 2.2)) % 2 == 0 else mown.darkened(0.07)
 	if absf(off) > w - 0.8:
 		c = rough.lightened(0.04 * sin(at.x * 1.7 + at.y * 2.3) * sin(at.x * 0.6 - at.y * 1.1))
@@ -714,9 +726,15 @@ func _ribbon_colour(at: Vector2, s: float, off: float) -> Color:
 			c = _palette[2]
 			if int(floor((s + 100.0) / 0.5)) % 2 == 0:
 				c = c.darkened(0.08)
+	if GolfFu.in_sand(_spec, at):
+		c = _palette[2]
+		if int(floor((s + 100.0) / 0.5)) % 2 == 0:
+			c = c.darkened(0.08)
+	if GolfFu.in_lost(_spec, at):
+		c = LOST_WATER.lightened(0.1 * sin(at.x * 2.1 + at.y * 1.3))
 	if fposmod(_h(at), 0.5) < 0.035:
 		c = c.lightened(0.12)
-	if absf(off) > w - 0.12:
+	if absf(off) > w - 0.12 and GolfFu.railed(_spec, s, signf(off)):
 		c = Color("e0d0a1")
 	return c
 
@@ -762,6 +780,8 @@ func _walls_and_rails() -> void:
 		var p_out := p_in + Vector3(po.x, 0, po.y)
 		var q_out := q_in + Vector3(qo.x, 0, qo.y)
 		var up := Vector3.UP * (RAIL_HEIGHT + 0.04)
+		if not (_outline_railed[k - 1] and _outline_railed[k]):
+			continue  # a rail-less stretch ("open"): the slab's edge alone
 		for quad: Array in [[p_in, q_in, face], [q_out, p_out, face]]:
 			var a: Vector3 = quad[0]
 			var b: Vector3 = quad[1]
@@ -779,7 +799,7 @@ func _walls_and_rails() -> void:
 	for i in rows:
 		var a: Array = GolfFu.path_at(_spec, _length * i / rows)
 		var b: Array = GolfFu.path_at(_spec, _length * (i + 1) / rows)
-		var w := GolfFu.half_width(_spec) + RAIL_THICK
+		var w := maxf(GolfFu.width_at(_spec, _length * i / rows), GolfFu.width_at(_spec, _length * (i + 1) / rows)) * 0.98 + RAIL_THICK
 		var na := Vector2(-(a[1] as Vector2).y, (a[1] as Vector2).x) * w
 		var nb := Vector2(-(b[1] as Vector2).y, (b[1] as Vector2).x) * w
 		var pa: Vector2 = a[0]
@@ -831,7 +851,7 @@ func _winding_dressing(middle: Vector2, half: Vector2, water_y: float, trim: Mat
 	# Lanterns afloat in the water between the legs, seen through the gaps.
 	for k in 10:
 		var spot := Vector2(rng.randf_range(middle.x - half.x, middle.x + half.x), rng.randf_range(middle.y - half.y, middle.y + half.y))
-		if GolfFu.path_distance(_spec, spot) > GolfFu.half_width(_spec) + 1.5:
+		if GolfFu.edge_room(_spec, spot) < -1.5:
 			_floating_lantern(Vector3(spot.x, water_y, spot.y), glow, trim)
 	if HUBS.has(_course):
 		_pagoda(HUBS[_course], water_y, trim, glow)
@@ -1092,8 +1112,33 @@ func on_event(ev: Dictionary) -> void:
 			_play("impact_thud", -12.0, 1.4)
 		"golf_fu_lift":
 			_play("pingpong_pok", -6.0, 0.7)
+		"golf_fu_dunk":  # a lost ball: into the water, or away into the void
+			_play("splash", -4.0, 1.25 if bool(ev.get("void", false)) else 1.0)
+			_dunk_ring(Vector3(float(ev["x"]), float(ev.get("y", 0.0)), float(ev["z"])))
+		"golf_fu_return":
+			_play("pingpong_pok", -8.0, 1.3)
+			_dunk_ring(_lift(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
 		"gong_ball_hit":
 			_play("impact_thud", -9.0, 1.15)
+
+
+## A ring that spreads and fades where a ball Dunks or comes back.
+func _dunk_ring(at: Vector3) -> void:
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.3
+	mesh.outer_radius = 0.42
+	ring.mesh = mesh
+	var m := ModelKit.mat(Color(0.9, 0.97, 1.0, 0.85))
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = m
+	ring.position = at + Vector3.UP * 0.05
+	add_child(ring)
+	var tw := ring.create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3(4.0, 1.0, 4.0), Rules.GOLF_FU_DUNK_TIME).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, Rules.GOLF_FU_DUNK_TIME)
+	tw.chain().tween_callback(ring.queue_free)
 
 
 func backdrop_palette() -> Dictionary:
