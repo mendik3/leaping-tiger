@@ -22,6 +22,7 @@ import subprocess
 import sys
 
 GAP = 5.0
+HEDGE_GAP = 8.5
 MIN_LEN, MAX_LEN = 130.0, 300.0
 OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "golf-fu-sketches")
 
@@ -138,6 +139,34 @@ class Hole:
     def beam_ends(self, beam):
         return self.at(beam["s"][0]), self.at(beam["s"][1])
 
+    def hedges(self, near=HEDGE_GAP, apart=40.0):
+        """Edges where a leg much further along (or back) lies under `near` m
+        away, edge to edge: a hedge or wall goes there so no knock, glide or
+        dash skips the hole. Kept clear of where a Plank or bridge lands."""
+        ends = [s for beam in getattr(self, "beams", []) for s in beam["s"]]
+        samples = []
+        t = 0.0
+        while t <= self.L:
+            samples.append((t, self.at(t), self.w(t)))
+            t += 1.0
+        out = []
+        for side in (-1, 1):
+            run = None
+            for s, _, _ in samples:
+                q = self.at(s, side * self.w(s))
+                hit = any(abs(t - s) > apart and math.dist(q, p) - w < near for t, p, w in samples)
+                hit = hit and all(abs(s - e) > 4.0 for e in ends)
+                if hit and run is None:
+                    run = [s, s]
+                elif hit:
+                    run[1] = s
+                elif run is not None:
+                    out.append((side, run[0], run[1]))
+                    run = None
+            if run is not None:
+                out.append((side, run[0], run[1]))
+        return [h for h in out if h[2] - h[1] >= 2.0]
+
     # The checks a builder's test would make.
     def check(self):
         problems = []
@@ -170,6 +199,14 @@ class Hole:
                         worst = (d, si, sj)
         if worst:
             problems.append("legs too close: %.1f m centre to centre at s=%.0f and s=%.0f" % worst)
+        for it in self.items:
+            if it["k"] != "court":
+                continue
+            cen = self.at(it["s"], it["off"])
+            for s, p, w in pts:
+                if abs(s - it["s"]) > 30 and math.dist(cen, p) - w - it["r"] < GAP:
+                    problems.append("courtyard too close to the leg at s=%.0f" % s)
+                    break
         for beam in getattr(self, "beams", []):
             a, b = self.beam_ends(beam)
             seg = (a, b)
@@ -274,7 +311,7 @@ def s_near(hole, p):
 HOLES = [
     dict(n=1, id="bamboo_bend", title="Bamboo Bend",
          mood="misty jade dawn in a bamboo grove; soft gold light, birds",
-         main="wooden dummies (mook jongs)",
+         main="the dummy gauntlet, a bamboo ski-jump",
          path=[(-72, -12), (-64, -12), (-44, -12), (-26, -12), (-4, 8), (16, 8), (30, 8), (48, -10), (66, -10)],
          bend=16, heights=[0, 0, 0, 0, 0.6, 0.6, 0.6, 0, 0],
          stations=[(0, 6.5), (18, 6.5), (38, 4.5), (81.5, 4.5), (89, 3.0), (116, 3.0), (126.5, 4.5), (139.5, 4.5), (150, 5.5)],
@@ -283,162 +320,242 @@ HOLES = [
              dict(k="bumper", s=12, off=-2.5, r=1.0), dict(k="bumper", s=17, off=-2.5, r=1.0),
              dict(k="bumper", s=22, off=-2.5, r=1.0),
              dict(k="sand", s=(27, 35), off=(-4.6, -2.0)),
-             dict(k="dummy", s=60, off=0, r=2.4),
-             dict(k="gwalls", s=(88.5, 102.5)),
-             dict(k="gdummy", s=91, off=0, r=2.3, spin=1), dict(k="gdummy", s=95.5, off=0, r=2.3, spin=-1),
-             dict(k="gdummy", s=100, off=0, r=2.3, spin=1),
+             dict(k="dummy", s=60, off=1.0, r=2.3),
+             dict(k="gwalls", s=(88.5, 101.5)),
+             dict(k="ice", s=(89, 101), off=(-2.9, 2.9)),
+             dict(k="gdummy", s=91, off=0, r=2.3, spin=1), dict(k="gdummy", s=95, off=0, r=2.3, spin=-1),
+             dict(k="gdummy", s=99, off=0, r=2.3, spin=1),
              dict(k="mark", s=80, off=1.5),
-             dict(k="jump", s=86, off=-1.6, r=1.1, to=(109, 0), lift=19.0, win=6.0),
+             dict(k="jump", s=87.5, off=-1.6, r=1.0, to=(104, 0), lift=20.0, win=2.5),
              dict(k="sand", s=(118, 125), off=(-2.9, -1.0)),
              dict(k="bumper", s=131, off=2.2, r=1.1),
              dict(k="dummy", s=146, off=-1.8, r=2.3),
          ],
-         brawl=[(16, 1.5, 4.5, "opening scrum"), (60, 0, 4.0, ""), (95.5, 0, 6.5, "the gauntlet")],
-         inset=dict(title="Close-up: the dummy gauntlet and the ski-jump over it", centre=95.0, scale=15.0,
+         brawl=[(16, 1.5, 4.5, "opening scrum"), (60, 0, 4.0, ""), (95, 0, 6.5, "the gauntlet")],
+         inset=dict(title="Close-up: the dummy gauntlet and the ski-jump over it", centre=94.0, scale=15.0,
                     at=(20, 520), w=560, h=300,
                     timeline=dict(cycle=4.0,
-                                  rows=[("dummy 1", [(3.0, 3.75)]), ("dummy 2", [(3.6, 4.35)]), ("dummy 3", [(4.2, 4.95)])],
+                                  rows=[("dummy 1", [(3.0, 3.9)]), ("dummy 2", [(3.7, 4.6)]), ("dummy 3", [(4.4, 5.3)])],
                                   beats=[(0.0, "clack"), (1.0, "clack"), (2.0, "clack"), (3.0, "DONG")],
-                                  notes=["The gap runs down the line at ~7.5 m/s: a ball entering dummy 1 as it",
-                                         "opens at about 8 m/s (a half-charge Swing from the pace mark) meets",
-                                         "each next dummy just as it opens. Early or late: batted back.",
-                                         "Fighters sprint the same wave (7.4 m/s) or Dodge through.",
+                                  notes=["The gap runs down the line at ~5.7 m/s, a brisk walk: a ball rolling",
+                                         "into dummy 1 as it opens at about 6 m/s (the lane is polished",
+                                         "lacquer, so it barely slows) meets each next dummy as it opens.",
+                                         "Early or late: batted back. Every fighter walks the same wave.",
                                          "Neighbours spin opposite ways, like gears; one shared phase."])),
          notes=[(16, -5.0, "quiet lane behind the bamboo row: no scrum, but it ends in sand", -6, -9),
-                (60, 2.0, "wooden dummy mid-fairway: go round, or knock a rival into it", 10, -14),
-                (95.5, 0, "the gauntlet: three dummies, one rhythm; ride the opening wave", 0, 10),
-                (80, 1.5, "pace mark: a half-charge Swing from here meets the wave", -16, 10),
-                (86, -1.6, "bamboo ski-jump: ~13.5+ m/s at the lip clears all three dummies; short lands among the arms", 6, -12),
-                (146, -1.8, "the twist: a wooden dummy's arms sweep over the cup", -10, -9)]),
+                (60, 2.0, "wooden dummy: go round, or knock a rival into it", 10, -14),
+                (95, 0, "the gauntlet: three dummies, one rhythm; walk the opening wave", 0, 10),
+                (80, 1.5, "pace mark: a soft Swing from here on the DONG meets the wave", -16, 10),
+                (87.5, -1.6, "bamboo ski-jump: 11+ m/s at the lip clears the dummies; short lands among the arms", 6, -12),
+                (146, -1.8, "a wooden dummy's arms sweep over the cup", -10, -9)]),
 
     dict(n=2, id="lantern_banks", title="Lantern Banks",
          mood="warm lantern-lit evening garden; red lanterns on still koi water, willows",
-         main="stream channel, koi ponds",
-         path=[(-46, -22), (-38, -22), (-14, -22), (20, -22), (38, -4), (38, 6), (22, 22), (-30, 22), (-42, 10)],
-         bend=14, heights=[0, 0, 0, 0.2, 0.2, 0.2, 0.4, 0.4, 0.2],
-         stations=[(0, 6.5), (24, 6.5), (44, 4.5), (71.5, 4.5), (85.5, 6.5), (105.5, 6.5), (116.5, 4.5),
-                   (155, 4.5), (165, 3.2), (180, 3.2), (186, 5.0)],
-         tee=4, cup=183,
+         main="the gong gate bridge, teleport lanterns, stream and koi ponds",
+         path=[(-40, -10), (-32, -10), (-10, -10), (14, -10), (38, -10), (38, 10), (-14, 10), (-28, 24), (-46, 24)],
+         bend=10, heights=[0, 0, 0, 0, 0.2, 0.2, 0.3, 0.3, 0.3],
+         stations=[(0, 6.5), (16, 6.5), (36, 4.5), (52, 4.5), (66, 6.5), (100, 6.5), (114, 4.5), (165, 4.5), (176, 5.5)],
+         tee=4, cup=175,
+         beams=[dict(s=(60, 107.5), half=1.3, kind="gate", gong=(50, 3.4))],
          items=[
-             dict(k="stream", s=(8, 86), off=(2.0, 4.2)),
-             dict(k="pond", s=94, off=3.3, r=3.0),
-             dict(k="bumper", s=20, off=-3.0, r=1.2), dict(k="bumper", s=46, off=-1.5, r=1.2),
-             dict(k="bumper", s=112, off=-3.0, r=1.0),
-             dict(k="riser", s=99, off=-3.6, r=1.0),
-             dict(k="slider", s=140, off=(-1.0, 1.0), r=0.9),
-             dict(k="sand", s=(146, 153), off=(0.8, 3.0)),
-             dict(k="ice", s=(162, 180), off=(-3.2, 3.2)),
-             dict(k="wind", s=(160, 178), off=(-3.4, 3.4), push=-1, src=1),
-             dict(k="pond", s=187.5, off=-2.6, r=1.3),
-             dict(k="bowl", s=183, off=0, r=3.0),
+             dict(k="stream", s=(10, 66), off=(-4.2, -2.0)),
+             dict(k="pond", s=70.5, off=-3.9, r=2.4),
+             dict(k="bumper", s=20, off=2.6, r=1.1), dict(k="bumper", s=40, off=0.5, r=1.1),
+             dict(k="lantern", s=30, off=3.2, to=(118, 2.6), col="#d4ac0d"),
+             dict(k="riser", s=86, off=-3.0, r=1.0),
+             dict(k="sand", s=(124, 131), off=(-3.6, -1.2)),
+             dict(k="lantern", s=128, off=3.4, to=(160, -2.6), col="#2e86c1"),
+             dict(k="slider", s=145, off=(-1.0, 1.0), r=0.9),
+             dict(k="pond", s=180, off=-3.2, r=1.4),
          ],
-         brawl=[(16, -2.0, 4.5, "opening scrum"), (96, -3.5, 3.0, "outside lane"), (172, 0, 3.0, "causeway")],
-         notes=[(30, 3.1, "fast lane: the stream carries a ball with no strokes, then pours into the pond", 2, 10),
-                (94, 3.3, "koi pond fills the inside corner", -20, 0),
-                (172, 0, "lacquered causeway: a jade wind dragon breathes gusts across it, toward the pond side", 0, 9),
-                (187.5, -2.6, "second pond behind the green", -2, -8)]),
+         brawl=[(16, 1.5, 4.0, ""), (55, 2.0, 3.5, "the gong"), (84, 3.0, 3.5, "")],
+         notes=[(36, -3.1, "stream fast lane: never slower than the flow; overshoot and it pours into the pond", 2, -9),
+                (50, 3.4, "gong: strike it and the gate opens for 4 s, for everyone", 2, 17),
+                (84, 0, "gate bridge over the koi water: no rails; saves ~27 m of walking", 14, -2),
+                (30, 3.2, "gold lantern: a ball in here comes out of its twin (balls only)", -10, 9),
+                (128, 3.4, "blue lantern pair: from beside the sand to the green's apron", 6, 9),
+                (180, -3.2, "koi pond behind the cup", -4, 8)]),
 
-    dict(n=3, id="thunder_drums", title="Thunder Drums",
+    dict(n=3, id="jade_pavilion", title="Jade Pavilion",
+         mood="moonlit winter palace; red-lacquer halls, snow on jade roofs, braziers",
+         main="lacquer ice and sticky rice, a giant abacus, the magnet jade",
+         path=[(-50, 10), (-42, 10), (-20, 10), (22, 10), (22, -24), (58, -24), (58, 8)],
+         bend=10, heights=[0, 0, 0, 0, 0.6, 0.6, 0.6],
+         stations=[(0, 6.5), (16, 6.5), (34, 4.5), (140, 4.5), (152, 5.5)],
+         tee=4, cup=153,
+         items=[
+             dict(k="rice", s=(24, 30), off=(1.0, 4.4)),
+             dict(k="rice", s=(42, 48), off=(-4.4, -1.4)),
+             dict(k="bumper", s=36, off=-0.5, r=1.0),
+             dict(k="ice", s=(62, 146), off=(-4.4, 4.4)),
+             dict(k="abacus", s=111, beads=[-3.4, -1.3, 1.6], r=1.0),
+             dict(k="abacus", s=116, beads=[-2.2, 0.9, 3.0], r=1.0),
+             dict(k="abacus", s=121, beads=[-3.6, -0.6, 2.4], r=1.0),
+             dict(k="magnet", s=153, off=2.8, r=4.5),
+             dict(k="rice", s=(146, 149), off=(-4.9, -3.0)),
+             dict(k="rice", s=(156, 158.5), off=(-5.4, 5.4)),
+         ],
+         brawl=[(16, 1.5, 4.5, "opening scrum"), (116, 0, 5.5, "the abacus"), (151, 0, 3.5, "")],
+         notes=[(27, 2.7, "sticky rice: a ball stops dead; fighters wade at 60%", 8, -8),
+                (80, 0, "lacquered hall: balls barely slow; fighters skid, knocks carry 1.5x", 10, 0),
+                (116, -3.0, "giant abacus: three rods of beads, no lane open; shove beads to open one", -18, 4),
+                (153, 2.8, "magnet jade by the cup: pulls balls within 4.5 m", 8, 6),
+                (157, 0, "sticky rice catch behind the cup", -6, 6)]),
+
+    dict(n=4, id="thunder_drums", title="Thunder Drums",
          mood="festival afternoon; red-lacquer drum towers, banners, warm orange haze",
-         main="taiko drums, banked hairpins",
+         main="taiko drums (balls and fighters), gong walls",
          path=[(-26, 18), (-18, 18), (-6, 18), (21, 18), (21, 0), (-24, 0), (-24, -15), (-2, -15), (0, -15), (8, -15)],
          bend=8, heights=[0, 0, 0, 0, 1.2, 1.2, 2.4, 2.4, 2.9, 2.9],
          stations=[(0, 6.5), (16, 6.5), (34, 4.5), (122, 4.5), (134, 5.0)],
-         tee=4, cup=139, banks=[(39, 66), (96, 119)],
+         tee=4, cup=139, gongwalls=[(39, 66), (96, 119)],
          items=[
              dict(k="drum", s=13, off=-4.2, r=1.2, to=(92, 0)),
              dict(k="drum", s=95, off=2.6, r=1.2, to=(119.5, 0)),
-             dict(k="jump", s=126, off=0, r=1.8, to=(139, 0), lift=12.0, win=5.0),
-             dict(k="step", s=134.5), dict(k="bowl", s=139, off=0, r=2.4),
+             dict(k="jump", s=126, off=0, r=1.8, to=(139, 0), lift=14.0, win=5.0),
+             dict(k="step", s=134.5),
              dict(k="slider", s=130.5, off=(-1.6, 1.6), r=0.9),
              dict(k="bumper", s=74, off=0, r=1.1), dict(k="bumper", s=34, off=1.5, r=1.0),
          ],
-         brawl=[(10, 2.5, 4.0, ""), (13, -4.2, 2.6, ""), (52, 0, 3.5, "")],
-         notes=[(13, -4.2, "drum A: hop onto leg 2 (saves ~1 stroke; a miss Splashes)", 16, -4.5),
-                (95, 2.6, "drum B hops onto the top terrace", -8, -12),
-                (126, 0, "kicker ramp: hard enough flies the Slider onto the dais; soft rolls back", 4, 9),
-                (52, 0, "banked hairpin with a balustrade: one hard shot whips round it, no Ring-outs", 9, 0)]),
+         brawl=[(10, 2.5, 4.0, ""), (13, -4.2, 2.6, ""), (88, 0, 3.5, "drum landing")],
+         notes=[(13, -4.2, "drum A: throws a ball, or a fighter who steps on it, onto leg 2", 10, 16),
+                (95, 2.6, "drum B: onto the top terrace (balls and fighters)", -8, -12),
+                (126, 0, "kicker: 9+ m/s flies the Slider onto the dais; soft rolls back", 4, 9),
+                (52, 0, "gong wall: a ball off a gong comes away faster (pinball)", 12, 9)]),
 
-    dict(n=4, id="dragon_spine", title="Dragon Spine",
+    dict(n=5, id="bell_temple", title="Bell Temple",
+         mood="misty mountain monastery at dusk; incense, monks' lanterns, a great bronze bell",
+         main="the carry stair, the turning courtyard, the temple bell",
+         path=[(-62, 22), (-54, 22), (-30, 22), (14, 22), (14, 0), (14, -30), (-22, -30), (-40, -12)],
+         bend=6, heights=[0, 0, 0, 0, 3.2, 3.2, 3.2, 3.2],
+         stations=[(0, 6.5), (16, 6.5), (36, 4.5), (166, 4.5), (180, 5.5)],
+         tee=4, cup=185, lanes=[(12, 2.5, 1.0), (18, 2.5, 1.0), (24, 2.5, 1.0)],
+         items=[
+             dict(k="bumper", s=12, off=2.5, r=1.0), dict(k="bumper", s=18, off=2.5, r=1.0),
+             dict(k="bumper", s=24, off=2.5, r=1.0),
+             dict(k="slider", s=50, off=(-1.5, 1.5), r=0.9),
+             dict(k="carry", s=(76, 97), off=(-4.5, 1.6)),
+             dict(k="chute", s=(76, 97), off=(2.4, 4.0)),
+             dict(k="court", s=124, off=-6.0, r=11.0),
+             dict(k="sand", s=(150, 156), off=(-3.6, -1.0)),
+             dict(k="bumper", s=165, off=1.8, r=1.0),
+         ],
+         brawl=[(16, -1.5, 4.5, "opening scrum"), (87, -1.5, 3.5, "the stair"), (124, -6.0, 6.0, "")],
+         notes=[(16, 5.0, "quiet lane outside the lantern row", 4, 8),
+                (87, -1.5, "carry stair: walk over your ball to pick it up; any hit knocks it loose", -14, 0),
+                (87, 3.2, "monks' chute: a hard putt may climb it; short rolls back", 14, 4),
+                (124, -6.0, "turning courtyard: a ring wall with two doors turns; wait for a door to line up", 0, 15),
+                (124, -6.0, "temple bell: knock a rival into it to shake loose every resting ball", -14, -16)]),
+
+    dict(n=6, id="river_festival", title="River Festival",
+         mood="lantern-festival night on the river; dragon boats, fireworks, a market quay",
+         main="the tide and dragon boats, a moving cup",
+         path=[(-56, -24), (-48, -24), (-16, -24), (24, -24), (24, 8), (-40, 8), (-40, 36), (-4, 36)],
+         bend=12, heights=[0.6, 0.6, 0.6, 0.6, 0.2, 0.0, 0.2, 0.2],
+         stations=[(0, 6.5), (16, 6.5), (36, 4.5), (87, 4.5), (94.5, 6.0), (172.6, 6.0), (176.4, 4.5), (198, 4.5), (206, 5.0)],
+         tee=4, cup=214,
+         items=[
+             dict(k="bumper", s=22, off=2.8, r=1.2), dict(k="bumper", s=42, off=-2.4, r=1.2),
+             dict(k="bumper", s=58, off=1.8, r=1.0),
+             dict(k="tide", s=(100, 170), off=(-6.0, 6.0)),
+             dict(k="boat", s=118, off=-2.2), dict(k="boat", s=140, off=1.8),
+             dict(k="flantern", pts=[(110, 3.6), (126, -4.2), (133, 0.4), (148, -1.2), (158, 4.0)]),
+             dict(k="dock", s=172, off=0),
+             dict(k="mcup", s=214, off=(-3.0, 3.0)),
+             dict(k="bumper", s=204, off=-3.0, r=0.9), dict(k="bumper", s=204, off=3.0, r=0.9),
+         ],
+         brawl=[(16, 0, 4.5, "opening scrum"), (126, 0, 4.0, ""), (213, 0, 3.0, "")],
+         notes=[(30, 0, "market quay: stalls (Bumpers)", 4, 8),
+                (133, -5.0, "the tide: floods every 20 s; balls float downstream, fighters wade", -2, -9),
+                (140, 1.8, "dragon boat: a ball (or fighter) aboard rides to the dock", 12, 6),
+                (172, 0, "the dock: boats tip their load ashore here", -4, 14),
+                (214, 0, "the moving cup slides across the barge: lead your putt", 4, -9)]),
+
+    dict(n=7, id="dragon_spine", title="Dragon Spine",
          mood="ember twilight; basalt cliffs, glowing lava seams, a stone dragon coiled in the void",
-         main="dragon mouth, war drum, the spine ridge",
+         main="dragon mouth (ball) and the crumbling dragon's back (fighter)",
          path=[(-44, 22), (-36, 22), (-14, 22), (26, 22), (36, 10), (36, -22), (-40, -22), (-40, -2), (4, -2)],
          bend=10, heights=[0, 0, 0, 0, 0.5, 1.5, 3.2, 1.2, 0.4],
          stations=[(0, 6.5), (20, 6.5), (40, 4.5), (123, 4.5), (137, 3.5), (163, 3.5), (177, 4.5), (211, 4.5), (225, 5.0)],
          tee=4, cup=239, lanes=[(13, 2.5, 1.0), (20, 2.5, 1.0), (27, 2.5, 1.0)],
+         beams=[dict(s=(174.5, 214), half=1.5, kind="tiles")],
          items=[
              dict(k="bumper", s=13, off=2.5, r=1.0), dict(k="bumper", s=20, off=2.5, r=1.0),
              dict(k="bumper", s=27, off=2.5, r=1.0),
              dict(k="slider", s=50, off=(-1.5, 1.5), r=0.9),
-             dict(k="lip", s=(96, 100), off=(-4.0, -0.4)),
-             dict(k="tunnel", s=100, off=-2.2, to=(150, -2.0)),
-             dict(k="slider", s=91, off=(-1.5, 1.5), r=0.9),
+             dict(k="lip", s=(80, 84), off=(-4.0, -0.4)),
+             dict(k="tunnel", s=84, off=-2.2, to=(160, -2.0)),
              dict(k="drum", s=114, off=0, r=1.2, to=(132, 0)),
-             dict(k="knob", s=128, off=1.2, r=1.4), dict(k="knob", s=140, off=1.2, r=1.4),
-             dict(k="knob", s=160, off=1.2, r=1.4), dict(k="knob", s=173, off=-1.2, r=1.4),
-             dict(k="jump", s=175, off=-1.5, r=1.4, to=(212, 0), lift=16.0, win=8.0),
+             dict(k="knob", s=128, off=1.2, r=1.4), dict(k="knob", s=150, off=1.2, r=1.4),
+             dict(k="jump", s=166, off=-1.5, r=1.4, to=(222, 0), lift=19.0, win=8.0),
              dict(k="riser", s=226, off=-2.0, r=1.0),
              dict(k="sand", s=(228, 234), off=(1.2, 3.8)),
              dict(k="bowl", s=239, off=0, r=3.0),
          ],
-         brawl=[(16, -1.5, 4.5, "opening scrum"), (100, 0, 3.0, ""), (150, 0, 3.0, "the spine")],
+         brawl=[(16, -1.5, 4.5, "opening scrum"), (84, 0, 3.0, ""), (150, 0, 3.0, "the spine")],
          notes=[(14, 5.0, "quiet lane: outside the basalt row", -4, 9),
-                (100, -2.2, "mouth up a lip: takes a ball at 4-7 m/s with jaws open, skips 50 m; a miss rolls back", 8, -5),
-                (114, 0, "long way: war drum throws a ball ~18 m along the spine", -16, 12),
-                (150, -2.0, "tail: the ball lands among the spine brawl; its fighter runs round", -10, 8),
-                (175, -1.5, "dragon-tongue kicker: 12.5+ m/s jumps the corner to the last leg; short Splashes", -6, 10)]),
+                (84, -2.2, "mouth (balls only): takes a ball at 4-7 m/s with jaws open, out at the tail", 8, -5),
+                (194, -14, "dragon's back (fighters): basalt tiles crumble 0.6 s after a step, regrow in 8 s", 6, 4),
+                (114, 0, "war drum throws a ball ~18 m along the spine", -6, -9),
+                (166, -1.5, "dragon-tongue kicker (balls): 11+ m/s jumps the corner; short is Dunked", -6, 10)]),
 
-    dict(n=5, id="waterfall_run", title="Waterfall Run",
+    dict(n=8, id="waterfall_run", title="Waterfall Run",
          mood="bright mountain noon; a bamboo mill, white falls, rainbow spray, pines",
-         main="bamboo water wheels, streams",
-         path=[(-46, -44), (-38, -44), (-10, -44), (24, -44), (40, -28), (18, -12), (-34, -12), (-46, 4), (-26, 20), (44, 20)],
-         bend=12, heights=[6.5, 6.5, 6.3, 6.0, 4.6, 4.0, 2.8, 1.6, 0.8, 0.0],
-         stations=[(0, 6.5), (26, 6.5), (48, 4.5), (250, 4.5), (264, 5.5)],
-         tee=4, cup=270,
+         main="the pachinko cascade, bamboo water wheels",
+         path=[(-46, -44), (-38, -44), (-10, -44), (24, -44), (40, -28), (18, -12), (8, -12), (-8, -12), (-34, -12), (-46, 4), (-26, 20), (44, 20)],
+         bend=12, heights=[6.5, 6.5, 6.3, 6.0, 4.8, 4.4, 4.4, 1.8, 1.5, 1.1, 0.6, 0.0],
+         stations=[(0, 6.5), (26, 6.5), (48, 4.5), (252, 4.5), (266, 5.5)],
+         tee=4, cup=272,
          items=[
-             dict(k="stream", s=(6, 104), off=(-0.8, 1.6)),
-             dict(k="pond", s=111, off=2.4, r=1.9),
-             dict(k="stream", s=(118, 160), off=(1.4, 4.0)),
-             dict(k="wheel", s=136, off=(0.6, 4.4)),
-             dict(k="pond", s=166, off=2.6, r=1.8),
-             dict(k="stream", s=(210, 262), off=(1.4, 4.0)),
+             dict(k="stream", s=(14, 66), off=(1.6, 4.0)),
+             dict(k="pond", s=69, off=2.8, r=1.7),
+             dict(k="bumper", s=40, off=-3.4, r=1.1),
+             dict(k="wheel", s=103, off=(0.6, 4.4)),
+             dict(k="pachinko", s=(124, 139), slots=[-2.25, 0.0, 2.25], slot_len=5.0),
+             dict(k="pond", s=146.5, off=-3.3, r=1.1),
+             dict(k="sand", s=(144.5, 149), off=(-2.1, -0.3)),
+             dict(k="boost", s=(144.5, 149), off=(0.3, 2.1)),
+             dict(k="stream", s=(144.5, 185), off=(2.4, 4.3)),
+             dict(k="pond", s=188, off=2.9, r=1.5),
+             dict(k="stream", s=(212, 262), off=(1.4, 4.0)),
+             dict(k="pond", s=264, off=2.7, r=1.7),
              dict(k="wheel", s=236, off=(0.6, 4.4)),
-             dict(k="pond", s=266, off=3.0, r=1.6),
-             dict(k="bumper", s=40, off=-3.6, r=1.1), dict(k="boost", s=(146, 150), off=(-4.0, -0.8)),
              dict(k="boost", s=(244, 248), off=(-4.0, -0.8)),
              dict(k="sand", s=(220, 228), off=(-4.0, -1.5)),
-             dict(k="kicker", s=82, off=0),
-             dict(k="bowl", s=270, off=-0.5, r=3.6),
+             dict(k="bowl", s=272, off=-0.5, r=3.2),
          ],
-         brawl=[(16, -3.0, 3.5, "opening scrum"), (136, 2.4, 3.0, ""), (236, 2.4, 3.0, "")],
-         notes=[(30, 0.4, "fast lane: the stream carries a ball down with no strokes (get out before the plunge pool)", -4, 12),
-                (136, 2.5, "wheel over the wet lane; the dry lane beside it", 0, -9),
-                (236, 2.5, "second wheel", 0, 9),
-                (148, -2.4, "dry lane: firecracker strip boosts a ball on", 0, 9),
-                (82, 0, "cascade: steep drop, balls fly", 10, 0)]),
+         brawl=[(16, -3.0, 3.5, "opening scrum"), (131, 0, 4.5, "the board"), (103, 2.4, 3.0, ""), (236, 2.4, 3.0, "")],
+         notes=[(40, 2.8, "stream fast lane, off the start line; ends in a plunge pool", 4, 10),
+                (131, 0, "pachinko board: a steep slope of pegs, then four slots: pond, sand, rocket strip, stream", -10, 12),
+                (103, 2.5, "mill wheel: paddles bat balls back and strike fighters; the dry lane beside it", 14, 6),
+                (236, 2.5, "second wheel over the lower stream", 0, 9)]),
 
-    dict(n=6, id="cloud_stair", title="Cloud Stair",
+    dict(n=9, id="cloud_stair", title="Cloud Stair",
          mood="golden sunset above a sea of clouds; a pagoda at the top, cranes, bells",
-         main="fork: Planks or banked hairpins",
-         path=[(-38, 26), (-30, 26), (-12, 26), (32, 26), (32, 8), (-38, 8), (-38, -8), (32, -8), (32, -24), (-2, -24), (-5, -24), (-26, -24)],
-         bend=8, heights=[0, 0, 0.4, 1.2, 1.5, 2.7, 3.0, 4.2, 4.5, 4.6, 5.3, 5.3],
-         stations=[(0, 6.5), (18, 6.5), (40, 4.5), (255, 4.5), (271, 5.5)],
-         tee=4, cup=292, banks=[(62, 89), (143, 168), (222, 247)],
-         beams=[dict(s=(52, 99), half=1.3), dict(s=(212.5, 257.5), half=1.3)],
+         main="the windy Plank, the see-saw bridge",
+         path=[(-34, 30), (-26, 30), (-10, 30), (30, 30), (30, 8), (-34, 8), (-34, -14), (30, -14), (30, -36), (-2, -36), (-5, -36), (-24, -36)],
+         bend=8, heights=[0, 0, 0.4, 1.2, 1.5, 2.7, 3.0, 4.2, 4.5, 4.6, 5.0, 5.0],
+         stations=[(0, 6.5), (18, 6.5), (40, 4.5), (255, 4.5), (268, 5.0)],
+         tee=4, cup=285, lanes=[(12, -2.5, 1.0), (18, -2.5, 1.0), (24, -2.5, 1.0)],
+         beams=[dict(s=(48, 95), half=1.3, kind="plank"), dict(s=(206.5, 253.5), half=1.4, kind="seesaw")],
          items=[
-             dict(k="bumper", s=12, off=3.5, r=1.1),
-             dict(k="riser", s=125, off=1.5, r=1.0), dict(k="riser", s=195, off=-1.5, r=1.0),
+             dict(k="bumper", s=12, off=-2.5, r=1.0), dict(k="bumper", s=18, off=-2.5, r=1.0),
+             dict(k="bumper", s=24, off=-2.5, r=1.0),
+             dict(k="step", s=71), dict(k="step", s=150), dict(k="step", s=230),
+             dict(k="riser", s=125, off=1.5, r=1.0), dict(k="riser", s=186, off=-1.5, r=1.0),
              dict(k="slider", s=135, off=(-1.5, 1.5), r=0.9),
-             dict(k="slider", s=202, off=(-1.5, 1.5), r=0.9),
+             dict(k="slider", s=196, off=(-1.5, 1.5), r=0.9),
              dict(k="sand", s=(108, 115), off=(1.0, 3.4)),
              dict(k="bumper", s=180, off=-2.0, r=1.0),
-             dict(k="step", s=284), dict(k="bowl", s=292, off=0, r=2.5),
+             dict(k="bumper", s=278, off=-2.4, r=0.9), dict(k="bumper", s=278, off=2.4, r=0.9),
          ],
-         brawl=[(14, -1.5, 4.5, "opening scrum")],
+         brawl=[(16, 1.5, 4.5, "opening scrum")],
          gusts=[dict(beam=0, push=1)],
-         notes=[(75, 0, "banked hairpin with a balustrade: a hard shot whips round, no Ring-outs", 2, 8),
-                (52, -9, "Plank: 18 m, no rails, saves ~29 m; a cloud wind dragon gusts across it (time a gap)", 8, -5.5),
-                (212.5, -9, "second Plank: saves ~29 m", 6, -3)]),
+         notes=[(16, -5.0, "quiet lane behind the stone row (top edge of the tee)", 4, 18),
+                (150, 0, "cloud steps: the long way climbs in tiers", -10, 0),
+                (48, -9, "windy Plank: gusts can push a fighter off; saves ~25 m", 8, -5.5),
+                (206.5, -9, "see-saw bridge: tips toward the weight on it; balls roll downhill", 6, -3),
+                (278, 0, "two stone lions guard a flat summit green", -6, 8)]),
 ]
 
 
@@ -518,8 +635,30 @@ def draw_hole(c, hole, detail=True):
             s += 0.5
         pts.append(hole.at(L, side * hole.w(L)))
         c.line(pts, INK, 2.2 if detail else 1.4, 'stroke-linejoin="round"')
-    # Banked hairpins: the outer half rises like a half-pipe wall, and a stone
-    # balustrade along the outer rail stops fighters as well as balls.
+    # Hedges where a far leg is close: they stop fighters and balls.
+    for side, s0, s1 in hole.hedges():
+        pts, s = [], s0
+        while s <= s1:
+            pts.append(hole.at(s, side * (hole.w(s) + 0.5)))
+            s += 0.5
+        c.line(pts, "#1e5631", 4.5 if detail else 3.0, 'stroke-linecap="round" stroke-dasharray="1,3"')
+    # Gong walls round a hairpin: a stone balustrade on the outer rail, gongs set in it.
+    for s0, s1 in getattr(hole, "gongwalls", []):
+        for pc in hole.shape["pieces"]:
+            if pc[0] != "arc" or pc[5] >= s1 or pc[5] + pc[6] <= s0:
+                continue
+            outer = -math.copysign(1.0, pc[4])
+            a, b = max(s0, pc[5]), min(s1, pc[5] + pc[6])
+            wall, s = [], a
+            while s <= b:
+                wall.append(hole.at(s, outer * (hole.w(s) + 0.25)))
+                s += 0.5
+            c.line(wall, "#efe6d2", 5.0 if detail else 3.0, 'stroke-linecap="round"')
+            c.line(wall, INK, 1.2)
+            s = a + 3.0
+            while s < b - 1.0:
+                c.circle(hole.at(s, outer * (hole.w(s) + 0.2)), 0.9, "#d4ac0d", "#7d5a00", 1.4)
+                s += 5.0
     for s0, s1 in getattr(hole, "banks", []):
         for pc in hole.shape["pieces"]:
             if pc[0] != "arc" or pc[5] >= s1 or pc[5] + pc[6] <= s0:
@@ -542,8 +681,31 @@ def draw_hole(c, hole, detail=True):
         a, b = hole.beam_ends(beam)
         d = _unit((b[0] - a[0], b[1] - a[1]))
         n = (-d[1] * beam["half"], d[0] * beam["half"])
+        kind = beam.get("kind", "plank")
+        fill = {"plank": "#b07a45", "gate": "#c0392b", "tiles": "#6d4c41", "seesaw": "#c39b6b"}[kind]
         c.poly([(a[0] + n[0], a[1] + n[1]), (b[0] + n[0], b[1] + n[1]), (b[0] - n[0], b[1] - n[1]), (a[0] - n[0], a[1] - n[1])],
-               "#b07a45", "#6b4423", 1.5)
+               fill, "#4e342e", 1.5)
+        span = math.dist(a, b)
+        if kind == "tiles":
+            k = 0.0
+            while k < span:
+                m = (a[0] + d[0] * k, a[1] + d[1] * k)
+                c.line([(m[0] + n[0], m[1] + n[1]), (m[0] - n[0], m[1] - n[1])], "#f0a35e", 1.0)
+                k += 2.0
+            c.line([a, b], "#f0a35e", 0.8, 'stroke-dasharray="2,3"')
+            continue
+        if kind == "gate":
+            c.line([(a[0] + n[0] * 1.6 + d[0] * 5.5, a[1] + n[1] * 1.6 + d[1] * 5.5), (a[0] - n[0] * 1.6 + d[0] * 5.5, a[1] - n[1] * 1.6 + d[1] * 5.5)], "#3b2a1a", 4.0)
+            g = hole.at(*beam["gong"])
+            c.circle(g, 1.1, "#d4ac0d", "#7d5a00", 2.0)
+            c.circle(g, 0.45, "#7d5a00")
+            continue
+        if kind == "seesaw":
+            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            x, y = c.p(m)
+            r = 1.6 * c.S
+            c.add('<polygon points="%.1f,%.1f %.1f,%.1f %.1f,%.1f" fill="#4e342e"/>' % (x, y - r, x - r, y + r * 0.8, x + r, y + r * 0.8))
+            continue
         if detail:
             k = 0.0
             span = math.dist(a, b)
@@ -660,7 +822,7 @@ def _height_labels(c, hole):
 
 def draw_item(c, hole, it, detail):
     k = it["k"]
-    if k in ("bumper", "riser", "knob", "dummy", "pond", "drum", "tunnel", "kicker"):
+    if k in ("bumper", "riser", "knob", "dummy", "pond", "drum", "tunnel"):
         at = hole.at(it["s"], it["off"])
     if k == "bumper":
         c.circle(at, it["r"], "#8d8d8d", INK, 1.2)
@@ -810,26 +972,140 @@ def draw_item(c, hole, it, detail):
         w = hole.w(it["s"])
         for d in (-0.4, 0.4):
             c.line([hole.at(it["s"] + d, -w), hole.at(it["s"] + d, w)], "#5b3a1e", 2.0)
+    elif k == "lantern":
+        a, b = hole.at(it["s"], it["off"]), hole.at(*it["to"])
+        x0, y0 = c.p(a)
+        x2, y2 = c.p(b)
+        x1, y1 = c.p(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 6))
+        c.add('<path d="M%.1f,%.1f Q%.1f,%.1f %.1f,%.1f" fill="none" stroke="%s" stroke-width="1.6" stroke-dasharray="1,4" stroke-linecap="round"/>' % (x0, y0, x1, y1, x2, y2, it["col"]))
+        for q in (a, b):
+            x, y = c.p(q)
+            c.add('<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill="%s" stroke="%s" stroke-width="1.4"/>' % (x, y, 0.8 * c.S, 1.1 * c.S, it["col"], INK))
+    elif k == "rice":
+        c.poly(band(hole, it["s"][0], it["s"][1], it["off"][0], it["off"][1]), "#fdfaf2", "#b9a77a", 1.0)
+        if detail:
+            s = it["s"][0] + 0.8
+            while s < it["s"][1]:
+                c.circle(hole.at(s, (it["off"][0] + it["off"][1]) / 2), 0.18, "#b9a77a")
+                s += 1.5
+    elif k == "magnet":
+        at = hole.at(it["s"], it["off"])
+        for frac in (1.0, 0.66, 0.33):
+            c.circle(at, it["r"] * frac, "none", "#138d75", 1.2, 'stroke-dasharray="4,3"')
+        c.circle(at, 0.7, "#48c9b0", "#0e6655", 1.5)
+    elif k == "abacus":
+        w = hole.w(it["s"])
+        c.line([hole.at(it["s"], -w), hole.at(it["s"], w)], "#5d4037", 2.4)
+        for off in it["beads"]:
+            c.circle(hole.at(it["s"], off), it["r"], "#922b21", INK, 1.2)
+    elif k == "court":
+        cen = hole.at(it["s"], it["off"])
+        c.circle(cen, it["r"], height_colour(hole.h(it["s"])), "none")
+        x, y = c.p(cen)
+        R = it["r"] * c.S
+        # The ring wall with two doors 180 degrees apart (drawn at one moment).
+        for a0 in (20, 200):
+            a1 = a0 + 160
+            p0 = (x + R * math.cos(math.radians(a0)), y + R * math.sin(math.radians(a0)))
+            p1 = (x + R * math.cos(math.radians(a1)), y + R * math.sin(math.radians(a1)))
+            c.add('<path d="M%.1f,%.1f A%.1f,%.1f 0 0 1 %.1f,%.1f" fill="none" stroke="#5d4037" stroke-width="%.1f"/>' % (p0[0], p0[1], R, R, p1[0], p1[1], 4.0 if detail else 2.5))
+        if detail:
+            rr = R + 9
+            c.add('<path d="M%.1f,%.1f A%.1f,%.1f 0 0 1 %.1f,%.1f" fill="none" stroke="#5d4037" stroke-width="1.5" marker-end="url(#arr)"/>' % (x + rr, y, rr, rr, x, y + rr))
+        c.circle(cen, 1.3, "#b9770e", INK, 1.5)
+        c.circle(cen, 0.5, "#6e4a0e")
+    elif k == "carry":
+        c.poly(band(hole, it["s"][0], it["s"][1], it["off"][0], it["off"][1]), "#f5cba7", "#a04000", 1.0, 'fill-opacity="0.55" stroke-dasharray="4,3"')
+        s = it["s"][0] + 1.0
+        while detail and s < it["s"][1]:
+            c.line([hole.at(s, it["off"][0]), hole.at(s, it["off"][1])], "#a04000", 0.7, 'stroke-opacity="0.5"')
+            s += 1.5
+    elif k == "chute":
+        c.poly(band(hole, it["s"][0], it["s"][1], it["off"][0], it["off"][1]), "#a1887f", "#4e342e", 1.0)
+    elif k == "tide":
+        c.poly(band(hole, it["s"][0], it["s"][1], it["off"][0], it["off"][1]), "#48c9b0", "#117864", 1.0, 'fill-opacity="0.45"')
+        s = it["s"][0] + 2.0
+        while detail and s < it["s"][1] - 1:
+            for off in (-3.5, 0.0, 3.5):
+                p, d = hole.at(s, off), hole.dir(s)
+                c.line([(p[0] - d[0] * 0.9, p[1] - d[1] * 0.9), (p[0], p[1] - 0.25), (p[0] + d[0] * 0.9, p[1] + d[1] * 0.9)], "#ffffff", 1.2, 'stroke-opacity="0.8"')
+            s += 4.0
+    elif k == "boat":
+        p, d = hole.at(it["s"], it["off"]), hole.dir(it["s"])
+        n = (-d[1], d[0])
+        L2, W2 = 2.4, 0.8
+        pts = [(p[0] - d[0] * L2 + n[0] * W2, p[1] - d[1] * L2 + n[1] * W2), (p[0] + d[0] * (L2 - 0.8) + n[0] * W2, p[1] + d[1] * (L2 - 0.8) + n[1] * W2),
+               (p[0] + d[0] * (L2 + 0.6), p[1] + d[1] * (L2 + 0.6)),
+               (p[0] + d[0] * (L2 - 0.8) - n[0] * W2, p[1] + d[1] * (L2 - 0.8) - n[1] * W2), (p[0] - d[0] * L2 - n[0] * W2, p[1] - d[1] * L2 - n[1] * W2)]
+        c.poly(pts, "#c0392b", INK, 1.2)
+        if detail:
+            c.line([(p[0] + d[0] * 3.2, p[1] + d[1] * 3.2), (p[0] + d[0] * 6.0, p[1] + d[1] * 6.0)], "#117864", 1.5, 'marker-end="url(#wind)"')
+    elif k == "flantern":
+        for s, off in it["pts"]:
+            c.circle(hole.at(s, off), 0.45, "#f5b041", "#a04000", 1.0)
+    elif k == "dock":
+        w = hole.w(it["s"])
+        c.poly(band(hole, it["s"] - 1.0, it["s"] + 1.0, -w, w), "#8d6e63", INK, 1.0)
+    elif k == "mcup":
+        a, b = hole.at(it["s"], it["off"][0]), hole.at(it["s"], it["off"][1])
+        c.line([a, b], "#555555", 2.4, 'stroke-dasharray="5,3"')
+        c.circle(a, 0.5, "none", "#555555", 1.2)
+        c.circle(b, 0.5, "none", "#555555", 1.2)
+    elif k == "pachinko":
+        s0, s1 = it["s"]
+        row, s = 0, s0 + 1.0
+        while s < s1 - 0.5:
+            w = hole.w(s) - 0.7
+            off = -w + (0.8 if row % 2 else 0.0)
+            while off <= w:
+                c.circle(hole.at(s, off), 0.3, "#5d4037")
+                off += 1.6
+            row += 1
+            s += 1.6
+        for off in it["slots"]:
+            c.line([hole.at(s1, off), hole.at(s1 + it["slot_len"], off)], "#3b2a1a", 2.6)
     elif k == "kicker":
         w = hole.w(it["s"])
         c.line([hole.at(it["s"], -w), hole.at(it["s"], w)], "#1e3a5f", 3.0, 'stroke-dasharray="2,3"')
 
 
 LEGEND = [
-    ("tee", "Tee: four start in two rows"), ("cup", "Cup and flag"), ("brawl", "Where the fighting happens"),
+    ("tee", "Tee: two rows; the front row rotates each hole"), ("cup", "Cup and flag"), ("brawl", "Where the fighting happens"),
     ("bumper", "Bumper (rock, lantern, bamboo)"), ("riser", "Riser"), ("slider", "Slider and its track"),
-    ("sand", "Sand"), ("dummy", "Wooden dummy (mook_jong), arm sweep"), ("pond", "Koi pond (Splash: ball back, +1)"),
+    ("sand", "Sand"), ("dummy", "Wooden dummy (mook_jong), arm sweep"), ("pond", "Koi pond (Dunk: ball back; Ring-out)"),
     ("stream", "Stream channel, flow arrows"), ("wheel", "Bamboo water wheel"), ("drum", "Taiko drum, hop line"),
-    ("tunnel", "Dragon mouth, tail (ball only)"), ("beam", "Plank (no rails)"), ("kicker", "Crest or cascade: balls fly"),
-    ("knob", "Spine knob (a mound)"), ("bank", "Banked hairpin, balustrade"), ("bowl", "Bowl feeding the cup"),
-    ("step", "Tier step (green on two levels)"), ("gdummy", "Gauntlet: dummies in step, bamboo walls"), ("mark", "Pace mark"), ("jump", "Kicker ramp, lip and flight"), ("wind", "Wind dragon (jade) and its gust zone"), ("boost", "Firecracker strip (boost)"), ("ice", "Lacquered floor (slick)"), ("lip", "Lip ramp up to the mouth"),
+    ("tunnel", "Dragon mouth, tail (ball only)"), ("plank", "Plank (no rails)"),
+    ("knob", "Spine knob (a mound)"), ("hedge", "Hedge: a far leg is close (stops all)"), ("gongwall", "Gong wall: balls bounce off faster"),
+    ("gate", "Gate bridge and its gong switch"), ("tiles", "Crumbling tiles (regrow)"), ("seesaw", "See-saw bridge, pivot"),
+    ("lantern", "Teleport lantern pair (balls only)"), ("rice", "Sticky rice (stops a ball dead)"), ("magnet", "Magnet jade, pull radius"),
+    ("abacus", "Giant abacus: rod and beads"), ("court", "Turning courtyard, door gaps, bell"), ("carry", "Carry zone"),
+    ("chute", "Monks' chute (balls only)"), ("tide", "Tide shallows (floods, drains)"), ("boat", "Dragon boat"),
+    ("flantern", "Floating lantern"), ("dock", "Boat dock"), ("mcup", "Moving cup and its track"), ("pachinko", "Pachinko pegs and slots"),
+    ("gwalls", "Bamboo walls (stop fighters)"), ("bowl", "Bowl feeding the cup"),
+    ("step", "Tier step (green on two levels)"), ("gdummy", "Gauntlet dummies, in step"), ("mark", "Pace mark"), ("jump", "Kicker ramp, lip and flight"), ("wind", "Wind dragon (jade) and its gust zone"), ("boost", "Rocket strip (boost)"), ("ice", "Lacquered floor (slick)"), ("lip", "Lip ramp up to the mouth"),
 ]
 
 
-def draw_legend(out, x, y, scale=9.0):
+def kinds_used(hole):
+    ks = {"tee", "cup", "brawl"} | {it["k"] for it in hole.items}
+    ks |= {beam.get("kind", "plank") for beam in getattr(hole, "beams", [])}
+    if getattr(hole, "gusts", None):
+        ks.add("wind")
+    if getattr(hole, "gongwalls", None):
+        ks.add("gongwall")
+    if hole.hedges():
+        ks.add("hedge")
+    if "gdummy" in ks:
+        ks.add("gwalls")
+    return ks
+
+
+def draw_legend(out, x, y, scale=9.0, kinds=None):
     out.append('<text x="%d" y="%d" font-size="15" font-weight="bold" fill="%s" %s>Legend</text>' % (x, y, INK, FONT))
     y += 14
     for kind, label in LEGEND:
+        if kinds is not None and kind not in kinds:
+            continue
         cx, cy = x + 14, y + 10
         if kind == "tee":
             out.append('<circle cx="%d" cy="%d" r="6" fill="#fff" stroke="%s"/>' % (cx, cy, INK))
@@ -896,6 +1172,47 @@ def draw_legend(out, x, y, scale=9.0):
             out.append('<circle cx="%d" cy="%d" r="7" fill="#7fae5a" stroke="#fff" stroke-width="2"/>' % (cx, cy))
         elif kind == "lip":
             out.append('<rect x="%d" y="%d" width="22" height="12" fill="#7b5a3c" fill-opacity="0.45" stroke="#5b3a1e"/>' % (cx - 11, cy - 6))
+        elif kind == "plank":
+            out.append('<rect x="%d" y="%d" width="24" height="9" fill="#b07a45" stroke="#4e342e"/>' % (cx - 12, cy - 4))
+        elif kind == "gate":
+            out.append('<rect x="%d" y="%d" width="24" height="9" fill="#c0392b" stroke="#4e342e"/><circle cx="%d" cy="%d" r="5" fill="#d4ac0d" stroke="#7d5a00"/>' % (cx - 6, cy - 4, cx - 10, cy))
+        elif kind == "tiles":
+            out.append('<rect x="%d" y="%d" width="24" height="10" fill="#6d4c41" stroke="#4e342e"/><line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#f0a35e"/><line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#f0a35e"/>' % (cx - 12, cy - 5, cx - 4, cy - 5, cx - 4, cy + 5, cx + 4, cy - 5, cx + 4, cy + 5))
+        elif kind == "seesaw":
+            out.append('<rect x="%d" y="%d" width="26" height="7" fill="#c39b6b" stroke="#4e342e"/><polygon points="%d,%d %d,%d %d,%d" fill="#4e342e"/>' % (cx - 13, cy - 6, cx, cy, cx - 6, cy + 9, cx + 6, cy + 9))
+        elif kind == "hedge":
+            out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#1e5631" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1,3"/>' % (cx - 12, cy, cx + 12, cy))
+        elif kind == "gongwall":
+            out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="1.2"/><circle cx="%d" cy="%d" r="6" fill="#d4ac0d" stroke="#7d5a00"/>' % (cx - 12, cy, cx + 12, cy, INK, cx, cy))
+        elif kind == "lantern":
+            out.append('<ellipse cx="%d" cy="%d" rx="6" ry="8" fill="#d4ac0d" stroke="%s"/><ellipse cx="%d" cy="%d" rx="6" ry="8" fill="#2e86c1" stroke="%s"/>' % (cx - 6, cy, INK, cx + 8, cy, INK))
+        elif kind == "rice":
+            out.append('<rect x="%d" y="%d" width="22" height="12" fill="#fdfaf2" stroke="#b9a77a"/><circle cx="%d" cy="%d" r="1.5" fill="#b9a77a"/><circle cx="%d" cy="%d" r="1.5" fill="#b9a77a"/>' % (cx - 11, cy - 6, cx - 4, cy, cx + 4, cy + 2))
+        elif kind == "magnet":
+            out.append('<circle cx="%d" cy="%d" r="10" fill="none" stroke="#138d75" stroke-dasharray="3,2"/><circle cx="%d" cy="%d" r="5" fill="#48c9b0" stroke="#0e6655"/>' % (cx, cy, cx, cy))
+        elif kind == "abacus":
+            out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#5d4037" stroke-width="2"/><circle cx="%d" cy="%d" r="5" fill="#922b21"/><circle cx="%d" cy="%d" r="5" fill="#922b21"/>' % (cx - 13, cy, cx + 13, cy, cx - 5, cy, cx + 6, cy))
+        elif kind == "court":
+            out.append('<circle cx="%d" cy="%d" r="10" fill="#d7ccb0" stroke="#5d4037" stroke-width="3" stroke-dasharray="22,9"/><circle cx="%d" cy="%d" r="4" fill="#b9770e" stroke="%s"/>' % (cx, cy, cx, cy, INK))
+        elif kind == "carry":
+            out.append('<rect x="%d" y="%d" width="22" height="12" fill="#f5cba7" fill-opacity="0.6" stroke="#a04000" stroke-dasharray="3,2"/>' % (cx - 11, cy - 6))
+        elif kind == "chute":
+            out.append('<rect x="%d" y="%d" width="24" height="6" fill="#a1887f" stroke="#4e342e"/>' % (cx - 12, cy - 3))
+        elif kind == "tide":
+            out.append('<rect x="%d" y="%d" width="24" height="12" fill="#48c9b0" fill-opacity="0.45" stroke="#117864"/><path d="M%d,%d q3,-3 6,0 t6,0 t6,0" fill="none" stroke="#fff"/>' % (cx - 12, cy - 6, cx - 9, cy))
+        elif kind == "boat":
+            out.append('<polygon points="%d,%d %d,%d %d,%d %d,%d %d,%d" fill="#c0392b" stroke="%s"/>' % (cx - 12, cy - 4, cx + 6, cy - 4, cx + 12, cy, cx + 6, cy + 4, cx - 12, cy + 4, INK))
+        elif kind == "flantern":
+            out.append('<circle cx="%d" cy="%d" r="4" fill="#f5b041" stroke="#a04000"/><circle cx="%d" cy="%d" r="4" fill="#f5b041" stroke="#a04000"/>' % (cx - 5, cy, cx + 6, cy + 3))
+        elif kind == "dock":
+            out.append('<rect x="%d" y="%d" width="22" height="8" fill="#8d6e63" stroke="%s"/>' % (cx - 11, cy - 4, INK))
+        elif kind == "mcup":
+            out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#555" stroke-width="2" stroke-dasharray="4,2"/><circle cx="%d" cy="%d" r="5" fill="#111"/>' % (cx - 12, cy, cx + 12, cy, cx + 4, cy))
+        elif kind == "pachinko":
+            for j in range(6):
+                out.append('<circle cx="%d" cy="%d" r="2" fill="#5d4037"/>' % (cx - 10 + (j % 3) * 9 + (4 if j >= 3 else 0), cy - 5 + (j // 3) * 8))
+        elif kind == "gwalls":
+            out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#3d5a12" stroke-width="4"/>' % (cx - 12, cy, cx + 12, cy))
         elif kind == "knob":
             out.append('<circle cx="%d" cy="%d" r="7" fill="#7b5a3c" fill-opacity="0.75" stroke="%s"/>' % (cx, cy, INK))
         out.append('<text x="%d" y="%d" font-size="13" fill="%s" %s>%s</text>' % (x + 34, y + 14, INK, FONT, label))
@@ -960,7 +1277,7 @@ def hole_sheet(hole):
             c.line([q, t], "#6b4f2a", 1.0, 'stroke-dasharray="2,2"')
         anchor = "middle" if abs(dx) < 3 else ("start" if dx > 0 else "end")
         _boxed(c, t, label, anchor)
-    legend_end = draw_legend(c.out, W - legend_w + 10, top - 4)
+    legend_end = draw_legend(c.out, W - legend_w + 10, top - 4, kinds=kinds_used(hole))
     scale_bar(c.out, W - legend_w + 10, max(H - 30, legend_end + 20), S)
     if getattr(hole, "inset", None):
         _inset(c, hole, hole.inset)
@@ -1042,7 +1359,7 @@ def overview(holes):
            '<defs><marker id="wind" markerWidth="7" markerHeight="7" refX="3.5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#2e5e80"/></marker></defs>',
            '<rect width="100%%" height="100%%" fill="#f6efe0"/><g transform="translate(0 %d)">' % ((W - H) // 2),
            '<rect width="100%" height="100%" fill="#f6efe0"/>',
-           '<text x="20" y="40" font-size="30" font-weight="bold" fill="%s" %s>Golf-Fu course redesign: all six holes at the same scale</text>' % (INK, FONT)]
+           '<text x="20" y="40" font-size="30" font-weight="bold" fill="%s" %s>Golf-Fu course redesign: all nine holes at the same scale</text>' % (INK, FONT)]
     total = sum(h.L for h in holes)
     out.append('<text x="20" y="72" font-size="18" fill="%s" %s>%.0f m of path in all; no time limits (a hole ends when a ball drops). Colour: ground height (green low, ochre high); white balls: the tee; flag: the cup. Icons as in each hole sheet.</text>'
                % (INK, FONT, total))
@@ -1069,9 +1386,11 @@ def main():
         problems = h.check() + furniture_problems(h)
         print("%d %-14s %5.0f m  %s" % (h.n, h.title, h.L, "ok" if not problems else "; ".join(problems)))
         bad = bad or bool(problems)
+        for side, s0, s1 in h.hedges():
+            print("   hedge s %.0f-%.0f on the %s" % (s0, s1, "right" if side > 0 else "left"))
         for beam in getattr(h, "beams", []):
             a, b = h.beam_ends(beam)
-            print("   beam s %.0f->%.0f: %.1f m long, saves %.0f m of path, climbs %.1f m"
+            print("   " + beam.get("kind", "plank") + " s %.0f->%.0f: %.1f m long, saves %.0f m of path, climbs %.1f m"
                   % (beam["s"][0], beam["s"][1], math.dist(a, b), beam["s"][1] - beam["s"][0] - math.dist(a, b), h.h(beam["s"][1]) - h.h(beam["s"][0])))
         for it in h.items:
             if it["k"] in ("drum", "jump") and it.get("to"):
