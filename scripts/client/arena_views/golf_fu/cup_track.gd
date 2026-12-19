@@ -2,7 +2,7 @@ extends GolfFuGimmickView
 ## The moving cup's look (GolfFuCupTrack): GolfFuProps.moving_cup on its
 ## groove across the path, the cup and its flag sliding where the simulation
 ## has it at the fight time, MovingCupFx's track glow, a tick at each end.
-## The hole's own fixed flag is hidden.
+## The hole's own fixed cup and flag are hidden.
 
 var _root: Node3D
 var _cup: Node3D
@@ -35,9 +35,10 @@ func build() -> void:
 func update(_family: GolfFuGimmick, _course: GolfFu, fight_time: float, _delta: float) -> void:
 	if _root == null:
 		return
-	var flag: Variant = hole_view.get("_flag")
-	if flag is Node3D:
-		(flag as Node3D).visible = false
+	for fixed: String in ["_flag", "_cup_mark"]:
+		var node: Variant = hole_view.get(fixed)
+		if node is Node3D:
+			(node as Node3D).visible = false
 	var across := GolfFuCupTrack.across_at(spec, fight_time)
 	if _cup != null:
 		_cup.position.x = across - (_a + _b) * 0.5

@@ -10,7 +10,7 @@ extends GolfFuGimmick
 ## it is one always. Balls only. The stroke spot stays its own fighter's.
 ## Hole data "mouths": [[s, across, exit s, exit across], ...]. Its look:
 ## arena_views/golf_fu/mouths.gd. Events: golf_fu_mouths_swallow (id, k, x,
-## z), golf_fu_mouths_spit (id, k, x, z, dx, dz).
+## z), golf_fu_mouths_spit (id, k, x, z, dx, dz, reloc: true).
 
 ## Fighter id -> [mouth index, fight time it comes out]: riding inside.
 var riding: Dictionary = {}
@@ -77,7 +77,7 @@ func ball_step(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> bool:
 	shot.pos = Vector3(tail.x, 0.0, tail.y)
 	shot.vel = Vector3(way.x, 0.0, way.y) * Rules.GOLF_FU_MOUTH_OUT
 	riding.erase(id)
-	sim.events.append({"t": "golf_fu_mouths_spit", "id": id, "k": int(ride[0]), "x": tail.x, "z": tail.y,
+	sim.events.append({"t": "golf_fu_mouths_spit", "id": id, "k": int(ride[0]), "x": tail.x, "z": tail.y, "reloc": true,
 		"dx": way.x, "dz": way.y})
 	return true
 

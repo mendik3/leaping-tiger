@@ -54,6 +54,8 @@ const SLAB := 1.4  ## m: how thick a winding hole's fairway slab is
 const PILLAR_STEP := 9.0  ## m along the path between the pillars under it
 
 var _flag: Node3D
+## The fixed cup's hole and rim (a moving cup's view hides them with _flag).
+var _cup_mark: Node3D
 var _hole_skin: Color
 var _course := ""
 var _style := ""
@@ -257,8 +259,9 @@ func _green(cup: Vector2, line: Material, trim: Material, dark: Material) -> voi
 
 ## The cup and its flag (the green itself is drawn by _green or the terrain).
 func _green_flag(hole: Vector3, line: Material, trim: Material, dark: Material) -> void:
-	ModelKit.part(self, ModelKit.cyl(Rules.GOLF_FU_CUP_RADIUS, Rules.GOLF_FU_CUP_RADIUS, 0.043), dark, hole + Vector3.UP * 0.015)
-	_circle(Rules.GOLF_FU_CUP_RADIUS + 0.05, line, hole + Vector3.UP * 0.036)
+	_cup_mark = ModelKit.pivot(self, hole)
+	ModelKit.part(_cup_mark, ModelKit.cyl(Rules.GOLF_FU_CUP_RADIUS, Rules.GOLF_FU_CUP_RADIUS, 0.043), dark, Vector3.UP * 0.015)
+	_circle(Rules.GOLF_FU_CUP_RADIUS + 0.05, line, Vector3.UP * 0.036, _cup_mark)
 	_flag = ModelKit.pivot(self, hole)
 	ModelKit.part(_flag, ModelKit.cyl(0.031, 0.032, 2.65), line, Vector3(0, 1.31, 0))
 	ModelKit.part(_flag, ModelKit.sphere(0.07), ModelKit.metal(Color("d9a441")), Vector3(0, 2.66, 0))

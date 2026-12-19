@@ -19,7 +19,8 @@ extends GolfFuGimmick
 ##   measured from its middle line.
 ## clear lanes: [[across from, across to], ...] at the wire, never under it
 ## (for bots). Its look: arena_views/golf_fu/traps.gd. Events:
-## golf_fu_traps_catch (id, k, x, z), golf_fu_traps_drop (id, k, x, z).
+## golf_fu_traps_catch (id, k, x, z), golf_fu_traps_drop (id, k, x, z,
+## reloc: true; the ball's new spot, for the client's "your ball went HERE").
 
 ## Fighter id -> [lantern index, fight time its ball drops]: riding inside.
 var riding: Dictionary = {}
@@ -130,7 +131,7 @@ func ball_step(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> bool:
 	shot.pos = Vector3(spot.x, 0.0, spot.y)
 	course.struck_from[id] = spot
 	riding.erase(id)
-	sim.events.append({"t": "golf_fu_traps_drop", "id": id, "k": k, "x": spot.x, "z": spot.y})
+	sim.events.append({"t": "golf_fu_traps_drop", "id": id, "k": k, "x": spot.x, "z": spot.y, "reloc": true})
 	return true
 
 

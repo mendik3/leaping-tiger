@@ -31,8 +31,10 @@ func build() -> void:
 			dist.append(dist[-1] + path[k].distance_to(path[k - 1]))
 		var marks: Array[float] = []
 		for k in n:
-			var u := (k + 0.5) / n
-			marks.append(dist[-1] * u if steps > 0 else 0.0)
+			# The simulation spaces gongs evenly in s; the edge samples are too.
+			var f := (k + 0.5) / n * steps
+			var i := mini(int(f), steps - 1)
+			marks.append(lerpf(dist[i], dist[i + 1], f - i))
 		var wall := GolfFuProps.gong_wall(path, marks, -side)
 		add_child(wall)
 		for k in n:

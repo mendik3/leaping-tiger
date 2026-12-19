@@ -164,3 +164,19 @@ func test_bots_wait_for_a_clear_moment_or_take_the_clear_lane() -> void:
 	var lane := GolfFu.path_coords(course.layout(), course.bot_goal(spot, goal)).y
 	t.check(lane > -4.2 and lane < -1.9, "thrown back twice by it, it putts down the clear lane (across %.1f)" % lane)
 	t.done()
+
+
+func test_a_lantern_hangs_across_a_floor_piece() -> void:
+	# The [family, index, at] wire form (the gong gate's lantern), on a Bridge.
+	var raw: Dictionary = (GolfFuBridges.test_holes()["test_bridges"] as Dictionary).duplicate(true)
+	raw["traps"] = [[["bridges", 0, 0.5], [-1.0, 1.0], 4.0, 0.0, 10.0, 0.0]]
+	var spec := GolfFuPath._resolve(raw, "test_bridges")
+	var piece: Dictionary = spec["floors"][0]
+	var mid := (piece["a"] as Vector2).lerp(piece["b"] as Vector2, 0.5)
+	var wire: Array = spec["trap_wires"][0]
+	var a: Vector2 = wire[0]
+	var b: Vector2 = wire[1]
+	var along := ((piece["b"] as Vector2) - (piece["a"] as Vector2)).normalized()
+	t.check(a.lerp(b, 0.5).distance_to(mid) < 0.01 and absf((b - a).dot(along)) < 0.01 and absf(a.distance_to(b) - 2.0) < 0.01,
+		"its wire crosses the Bridge at its middle, 2 m long, square to it")
+	t.done()
