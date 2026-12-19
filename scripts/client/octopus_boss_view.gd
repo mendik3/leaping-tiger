@@ -322,6 +322,8 @@ const TENT_KICK: Array[float] = [0.45, 1.0, 1.0]
 ## Stunned: once its head is down (FLOP_LANDED) it hits the planks (a squash
 ## and a wobble), and its tongue lolls out (TONGUE_*: its two segments'
 ## radius and length (m), its colour, how fast it comes out and goes back in).
+## The model's tongue clips: flopping out, then lolling (on a player of their own).
+const TONGUE_CLIPS: Array[String] = ["TongueOut", "TongueLoll"]
 const TONGUE_R := 0.3
 const TONGUE_LEN := 0.75
 const TONGUE_COL := Color("ec6a8a")
@@ -450,7 +452,10 @@ var _daze := 0.0
 var _arrive_last := -INF
 var _flop_landed := false  ## its Stunned head has come down on the planks (from the snapshot's flop)
 var _cur_act := -1  ## the act drawn this frame
-var _tongue: Node3D = null
+var _tongue: Node3D = null   ## the code-built tongue, when the model has none
+var _tongue_anim: AnimationPlayer = null  ## the model's tongue clips (TONGUE_CLIPS)
+var _model_tongue: Node3D = null
+var _tongue_shown := false   ## the model's tongue is out (or on its way out)
 var _tongue_tip: Node3D = null
 var _tongue_out := 0.0
 var _muzzle: Node3D = null
@@ -679,8 +684,14 @@ func _split_clips(inst: Node3D) -> void:
 	var per: Array[AnimationLibrary] = []
 	for k in OctopusBoss.TENTACLES:
 		per.append(AnimationLibrary.new())
+	var tongue_lib := AnimationLibrary.new()
 	for clip: StringName in src.get_animation_list():
 		var a := src.get_animation(clip)
+		if String(clip) in TONGUE_CLIPS:
+			# On a player of their own: in the body's set its other clips would hold the tongue at rest.
+			tongue_lib.add_animation(clip, _only_tracks(a, "", Animation.LOOP_LINEAR if String(clip) == "TongueLoll"
+				else Animation.LOOP_NONE))
+			continue
 		var loop := Animation.LOOP_LINEAR if String(clip) in OCTO_LOOPS else Animation.LOOP_NONE
 		var tent_loop := Animation.LOOP_LINEAR if String(clip) in TENT_LOOPS else Animation.LOOP_NONE
 		body.add_animation(clip, _only_tracks(a, "", loop))
@@ -696,6 +707,13 @@ func _split_clips(inst: Node3D) -> void:
 		p.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		p.add_animation_library(&"", per[k])
 		_tent_anims.append(p)
+	if tongue_lib.has_animation("TongueOut"):
+		_tongue_anim = AnimationPlayer.new()
+		_tongue_anim.name = "TongueAnim"
+		inst.add_child(_tongue_anim)
+		_tongue_anim.root_node = _anim.root_node
+		_tongue_anim.add_animation_library(&"", tongue_lib)
+		_model_tongue = inst.find_child("tongue", true, false) as Node3D
 
 
 ## A copy of clip `a` keeping only the tracks under `tentacle` ("tentacle_k/"),
@@ -2134,8 +2152,8 @@ func _setup_anim2() -> void:
 			_touch.name = "OctopusBodyTouch"
 			sk.add_child(_touch)
 	_muzzle = _model.find_child("ink_muzzle", true, false) as Node3D
-	if _muzzle == null:
-		return
+	if _muzzle == null or _model_tongue != null:
+		return  # the model's own tongue (_loll_tongue plays its clips)
 	var mat := ModelKit.mat(TONGUE_COL)
 	_tongue = Node3D.new()
 	_tongue.top_level = true
@@ -2358,6 +2376,9 @@ func _ease_out_back(u: float, over: float) -> float:
 ## The tongue: out while Stunned (after the flop), lolling and swinging a beat
 ## behind; back in otherwise.
 func _loll_tongue(act: int, delta: float) -> void:
+	if _model_tongue != null and _tongue_anim != null:
+		_loll_model_tongue()
+		return
 	if _tongue == null:
 		return
 	var want := 1.0 if _flop_landed else 0.0
@@ -2373,6 +2394,23 @@ func _loll_tongue(act: int, delta: float) -> void:
 	_tongue.global_transform = Transform3D(look * Basis.from_euler(Vector3(0.95 + 0.15 * sin(_time * 2.6), 0.0,
 		0.3 * sway)) * Basis.from_scale(Vector3(1.0, maxf(e, 0.01), 1.0)), _muzzle.global_position)
 	_tongue_tip.rotation = Vector3(0.35 + 0.25 * sin(_time * 2.6 - 0.9), 0.0, 0.35 * sin(_time * 1.9 - 0.8))
+
+
+## The model's tongue: it flops out once its Stunned head is down
+## (TongueOut, then TongueLoll), and is drawn back in (TongueOut backwards) as it
+## comes round, hidden once in.
+func _loll_model_tongue() -> void:
+	if _flop_landed and not _tongue_shown:
+		_tongue_shown = true
+		_model_tongue.visible = true
+		_tongue_anim.play("TongueOut")
+		_tongue_anim.queue("TongueLoll")
+	elif not _flop_landed and _tongue_shown:
+		_tongue_shown = false
+		_tongue_anim.clear_queue()
+		_tongue_anim.play_backwards("TongueOut")
+	elif not _tongue_shown and _model_tongue.visible and not _tongue_anim.is_playing():
+		_model_tongue.visible = false
 
 
 func _tent_anim_len(k: int, clip: String) -> float:
