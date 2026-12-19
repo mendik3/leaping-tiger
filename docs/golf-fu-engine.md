@@ -1,77 +1,101 @@
 # Golf-Fu engine: modules and how to add a gimmick
 
-For the builders of `docs/golf-fu-course.md`. Everything here runs in the rollback simulation (ADR 0011): read CLAUDE.md's determinism rules first.
+For the builders of `docs/golf-fu-course.md`. Everything in `scripts/shared/` runs in the rollback simulation (ADR 0011): read CLAUDE.md's determinism rules first.
+
+**The rule for parallel work:** a gimmick family is a set of new files only. You should never need to edit `golf_fu.gd`, `ball.gd`, `solids.gd`, `floor.gd`, `rules.gd`'s hole lists, `test_rollback.gd`, `test_rules.gd` or the hole's view. Your tunables do go in `rules.gd`, as your own `GOLF_FU_<FAMILY>_...` block. If a hook you need is missing, ask for it rather than adding a special case in the core.
 
 ## Where things live
 
-`scripts/shared/hazards/golf_fu.gd` (`GolfFu`) is the Hazard. It keeps all state (balls, strokes, Dunks, footing, `gimmicks`), `begin()`, `round_step()`, the fighters' footing and return spot, and every Hazard hook. Its old static functions (`GolfFu.path_point`, `width_at`, `terrain_at`, ...) stay as forwarders, so old callers work; new code may call the modules directly.
+`scripts/shared/hazards/golf_fu.gd` (`GolfFu`) is the Hazard. It keeps all state (balls, strokes, Dunks, footing, `gimmicks`), `begin()`, `round_step()`, the fighters' footing and return spot, and every Hazard hook. Its old static functions (`GolfFu.path_point`, `width_at`, ...) stay as forwarders, so old callers work; new code may call the modules directly.
 
 The modules in `scripts/shared/hazards/golf_fu/` are static and keep no state:
 
 | File | Class | What |
 |------|-------|------|
-| `path.gd` | `GolfFuPath` | `course(id)` resolves a hole's Rules entry once; the centreline (`path_nearest`, `path_at`, `path_point`, `path_coords`), widths (`widths` per waypoint or `stations` by s), heights, `open` rails |
+| `path.gd` | `GolfFuPath` | `course(id)` resolves a hole once (read-only from then on); the centreline, widths (`widths` or `stations`), heights, `open` rails |
 | `floor.gd` | `GolfFuFloor` | the floor interface: the band OR any floor piece. `room`, `region`, `height`, `slope`, `progress`, `footing_spot`, `railed_at` |
-| `walls.gd` | `GolfFuWalls` | edge walls (`walls`), free wall segments (`along.segments`), `hold()` for fighters, `hedges_needed()` |
-| `solids.gd` | `GolfFuSolids` | the solids registry: `[a, radius, top, velocity, b]` capsules (`disc()`, `segment()`), `push_out`, `blocks_line` |
+| `walls.gd` | `GolfFuWalls` | edge walls (`walls`), wall segments (`along.segments`), `hold()`, `near()`, `hedges_needed()` |
+| `solids.gd` | `GolfFuSolids` | the solids registry: `[a, radius, top, velocity, b, owner, tag, bounce]` capsules (`disc()`, `segment()`) |
 | `furniture.gd` | `GolfFuFurniture` | Bumpers, Risers, Sliders, sand, mounds, lost-ball zones |
 | `ball.gd` | `GolfFuBall` | a ball's roll, rails, the cup, `dunk` and the wait after it |
 | `sight.gd` | `GolfFuSight` | bots' sight lines (`clear_line`, `sight_ahead`, risky lines) |
-| `gimmick.gd` | `GolfFuGimmick` | the base class of a gimmick family: every hook, doing nothing |
-| `gimmicks.gd` | `GolfFuGimmicks` | finds a hole's families by file name |
-| `gimmicks/bridges.gd` | `GolfFuBridges` | the first family: Bridges and Planks |
+| `gimmick.gd` | `GolfFuGimmick` | the base class of a gimmick family: every hook, doing nothing, documented |
+| `gimmicks.gd` | `GolfFuGimmicks` | finds a hole's families, and their test holes, by file name; `RESERVED` key names |
+| `gimmicks/<key>.gd` | one per family | `bridges` (Bridges and Planks); skeletons `gong_gates` (B), `see_saws` and `crumbling_tiles` (C) |
 
-The client draws walls and floor pieces in `scripts/client/arena_views/golf_fu_floor_view.gd`. The rest of the hole's look is in `arena_views/golf_fu.gd`.
+Client side: `arena_views/golf_fu.gd` is the hole's view; `golf_fu_floor_view.gd` draws walls and has `build_deck()` for deck-like pieces; `arena_views/golf_fu/gimmick_view.gd` is the base of a family's look; `arena_views/golf_fu_props.gd` (`GolfFuProps`) and `scripts/client/golf_fu_fx/` (`GolfFuFx`) are the prop and effect kits.
 
-## Adding a gimmick family
+## Adding a gimmick family: the files
 
-1. Pick the hole data key it owns, for example `lanterns`. Put it at the top level of a hole's entry, or in its `along`.
-2. Create `scripts/shared/hazards/golf_fu/gimmicks/<key>.gd` with `class_name GolfFu<Name>` and `extends GolfFuGimmick`. No list needs editing: any hole with that key gets one instance, kept in `GolfFu.gimmicks` and saved by rollback with the hole. Run `godot --headless --import`.
-3. Override only the hooks you need. Each one is handed the `GolfFu` (`course`) and, where it applies, the `RoundSim`:
-   - `resolve(spec)`: once per hole. Turn your data into (x, z) with `GolfFuPath.path_point` and store it in the spec. Add floor pieces to `spec["floors"]` with `GolfFuFloor.strip`. Keep nothing on the instance.
-   - `setup(course, sim)`: the Round begins. Initialise your state.
-   - `round_step(course, sim)`: every tick, before the balls roll. Use it for timers, launches, drains and anything that involves two fighters. Send events as `sim.events.append({"t": "golf_fu_<key>_<what>", ...})`.
-   - `ball_step(course, sim, id, shot) -> bool`: you moved the ball yourself (a ride), so the normal roll is skipped.
-   - `after_roll(course, sim, id, shot)`: teleports, kicks, your own Dunks (`course.dunk(sim, id, shot, sinking)`).
-   - `ball_drag(course, at)`: extra rolling drag.
-   - `solids(course, t, out)`: append `GolfFuSolids.disc` or `segment` entries. Fighters, Swings and balls then all collide with them.
-   - `fighter_drift`, `move_mult`, `friction_mult`: movement hooks run inside `Fighter.step`. They must be pure functions of the hole's state and `course.clock`.
-   - `piece_open(course, piece, at)`, `piece_lift(course, piece, t)`: your own floor pieces change (a gone tile, a tilted deck). The floor, rails, heights and progress follow on their own.
-   - `to_array()`, `apply_array(view)`: what the client's view needs. The hole's snapshot carries it after the balls.
-   - `leave(id)`: a fighter left the Round.
-4. State rules:
-   - Use plain script variables only: numbers, vectors, Arrays, and Dictionaries built in a fixed order.
-   - Keep no reference to the `GolfFu`, `RoundSim` or a `Fighter`.
-   - Take time from `sim.fight_time` or `course.clock`. Take randomness only from a generator seeded from the Round and kept on the instance.
-   - Put every number in `rules.gd` as `GOLF_FU_<FAMILY>_...`.
-5. Tests go in `tests/hazards/test_golf_fu_<key>.gd`. Add your family to a hole that the rollback test (`tests/net/test_rollback.gd`) runs.
-6. For the look, add a builder next to `golf_fu_floor_view.gd` and call it from `arena_views/golf_fu.gd`'s `build()`. Handle your events in its `on_event()`.
+For a family with data key `<key>` (say `lanterns`), all new files:
+
+1. `scripts/shared/hazards/golf_fu/gimmicks/<key>.gd`: `class_name GolfFu<Name>`, `extends GolfFuGimmick`. Any hole with `<key>` (top level or in `along`) gets one instance, kept in `GolfFu.gimmicks` and saved by rollback. Run `godot --headless --import`.
+2. Its test holes, in the same file: `static func test_holes() -> Dictionary` returning `{"test_<key>": {...hole entry using <key>...}}` (more ids may follow as `test_<key>_<more>`). They are found by name: `--test-holes --hole test_<key>` plays one, and `GolfFu.course("test_<key>")` works in tests.
+3. `tests/hazards/test_golf_fu_<key>.gd`: your tests (found by folder). `GolfFuTestKit` (`tests/hazards/golf_fu/kit.gd`) has `round_on`, `put` and `rollback(t, hole, ticks, poke)`. Every family test hole automatically gets a rollback check (`test_determinism_every_gimmick_test_hole`) and a view build (`test_every_arena_view_builds`).
+4. `scripts/client/arena_views/golf_fu/<key>.gd`: `extends GolfFuGimmickView`, with `build()`, `update(family, course, fight_time, delta)` and `on_event(ev)`. The hole's view makes it for any hole with your family.
+
+The skeletons (`gong_gates`, `see_saws`, `crumbling_tiles`) are those four files with a plain deck: start from yours.
+
+**Keys:** one family per data key, one key per file. A family that needs several kinds of data (the tide and its boats, lacquer and rice) uses one umbrella key holding them all (`"tide": {"levels": ..., "boats": ...}`), or two families. A family may read another family's resolved data (read-only) but never edits it. Never name a family after a key the engine reads (`GolfFuGimmicks.RESERVED`: `walls`, `open`, `sand`, `lost`, `sliders`, ...). A Bridge that does something is its own family with its own key and its own pieces, as the gate, see-saw and tiles are; `bridges` is only the fixed kinds.
+
+## The hooks
+
+Override only what you need (`gimmick.gd` documents each). Each is handed the `GolfFu` (`course`) and, where it applies, the `RoundSim`.
+
+| Hook | When | For |
+|------|------|-----|
+| `test_holes()` (static) | lookup | your test holes |
+| `resolve(spec)` | once per hole, throwaway instance | data into (x, z) (`GolfFuPath.path_point`), pieces into `spec["floors"]` (`GolfFuFloor.strip`); set `spec["void_edges"] = true` if your floor can open under a ball |
+| `setup(course, sim)` | the Round begins | your state |
+| `round_step(course, sim)` | every tick, before balls roll | timers, launches, drains, two fighters; a fighter touching your solid (find it here: `resolve_solid` runs in `Fighter.step` and cannot tell anyone); events `golf_fu_<key>_<what>` |
+| `swept(course, sim, by, reach, half_arc_deg, width, cuts, skip)` | a Swing, Combo hit, Signature strike or Shockwave sweeps | return `{your index: true}` struck (a gong, a dummy's Parry, a bead); projectiles do not sweep |
+| `struck(course, sim, id, shot)` | a fighter struck its own ball, before it rolls | rice (0.6x pace), the tee |
+| `ball_step(course, sim, id, shot) -> bool` | before a ball rolls | you moved it yourself (a ride) |
+| `ball_bumped(course, sim, id, shot, solid, speed)` | a ball bounced off your solid (its `owner` is your key) | gong walls, the gate's gong, beads |
+| `rail_hit(course, sim, id, shot, out) -> bool` | a rail or wall is about to turn a ball back | false lets it over (a ball in flight, a gong rail) |
+| `after_roll(course, sim, id, shot)` | after a ball rolled | teleports, kicks, your own Dunks (`course.dunk`) |
+| `ball_drag(course, at)`, `ball_drag_mult(course, at)` | rolling | extra drag (may be negative), a multiplier on the felt's (lacquer 0.25); the total never goes below none |
+| `cup_at(course, cup) -> Vector2` | everyone asking `course.cup()` | the moving cup (the roll, bots and `to_cup` follow; draw your own flag) |
+| `solids(course, t, out)` | collisions | `GolfFuSolids.disc` / `segment` with `owner = key`, a `tag` and your own `bounce` |
+| `fighter_drift`, `move_mult`, `friction_mult` | inside `Fighter.step` | pure functions of your state and `course.clock` |
+| `piece_open(course, piece, at)`, `piece_lift(course, piece, t)` | the floor asks | a gone tile, a tilted deck; floor, rails, heights and progress follow |
+| `to_array()`, `apply_array(view)` | snapshots | what your view needs |
+| `leave(id)` | a fighter left | forget it |
+
+Not here yet: per-fighter movement (a carrying fighter at 0.75x, no sprint) belongs to step 2's fighter rules.
+
+## State rules
+
+- Plain script variables only: numbers, vectors, Arrays, and Dictionaries built in a fixed order.
+- No reference to the `GolfFu`, `RoundSim` or a `Fighter`.
+- The resolved spec, its pieces and entries are read-only (`make_read_only`, all the way down): never keep state there.
+- Time from `sim.fight_time` or `course.clock`; randomness only from a generator seeded from the Round, kept on the instance.
+- The client builds its own instances from the snapshot without `setup()`: `apply_array`, `piece_open`, `piece_lift` and `cup_at` must work on a fresh instance.
+- Every number in `rules.gd` as `GOLF_FU_<FAMILY>_...`.
+- Cap any speed you give a ball below about 19 m/s (a ball must not move more than its radius in a tick past a rail).
 
 ## The floor interface
 
-- The floor is the band (within the half-width of the centreline) OR a floor piece. A piece is a straight strip from `a` to `b`, with both ends on the centreline, as `GolfFuFloor.strip` builds it.
+- The floor is the band (within the half-width of the centreline) OR a floor piece: a straight strip from `a` to `b`, both ends on the centreline, as `GolfFuFloor.strip` builds it. One stretch of void under it, its middle over the void (asserted).
 - Where a piece overlaps the band, the band wins.
-- Over the void a piece's height runs straight between its ends' heights, plus `piece_lift`.
-- Progress runs evenly from `s_a` to `s_b` along a piece. `GolfFu.progress(at)` is the one to use for the Front-runner and the leg-jump guard.
-- A piece with `footing: false` (every Bridge) never becomes a fighter's footing:
-  - A fighter rung out from it comes back at the end it stepped on from.
-  - A ball struck from it comes back to its nearer end after a Dunk.
-- Rails: a ball leaving the floor is pushed back across whichever part it is most on (the band or a piece), if that edge has a rail or a wall. A railless piece or an `open` stretch lets it fall, and it is Dunked.
-- Pass `course` for the live floor. Pass `null` for the fixed shape, as the view meshes and bots' sight lines do.
+- Over the void, height and progress run straight from the band's value where each line along the piece leaves the band to the band's where it reaches it again (`GOLF_FU_PIECE_LINES` lines across its width, in proportion between them), plus `piece_lift`. Nothing steps at a mouth, also on sloping Legs and slanted pieces (`test_bridges`).
+- `GolfFu.progress(at)` is the one to use for the Front-runner and the leg-jump guard; `GolfFu.cup()` for the cup.
+- A piece with `footing: false` (every Bridge) never becomes a fighter's footing: a fighter rung out from it comes back at the end it stepped on from, and a ball Dunked off it at the end nearer where it was struck from.
+- Rails: a ball leaving the floor is pushed back across whichever part it is most on, if that edge has a rail or a wall and no family lets it over. A railless piece, an `open` stretch or `void_edges` lets it fall: a Dunk.
+- Pass `course` for the live floor, `null` for the fixed shape (view meshes, bots' sight lines).
+- A round piece (the courtyard's disc) is not a strip: builder C adds a disc kind to `floor.gd` (the one family builder who may touch that file).
+- Bots walk onto a piece to play a ball resting on it, aim along it, and treat a Plank's sides as open edges.
 
 ## Walls
 
-- `walls: [[s from, s to, side, kind]]` are edge walls: Hedges, the gauntlet's bamboo walls, balustrades.
-- A wall is full height. `GolfFuWalls.hold()` keeps a fighter on its own side at any height, from inside or from the void. It works for anything moving less than half of `GOLF_FU_WALL_DEPTH` plus a radius per tick, which is beyond `KNOCKBACK_SPEED_MAX`.
-- Walls keep balls in like rails, even on an `open` stretch.
-- Wall segments (`along.segments`) are solids, not edge walls: like a Bumper they stop fighters near the ground only, by where they are, so give one a half-thickness of about 0.5 m or more. The courtyard ring needs either that or a hold like `GolfFuWalls.hold()`.
-- `GolfFuWalls.hedges_needed(spec)` lists where a hole needs a Hedge, as the sketch script does. A hole's test should check that its `walls` cover that list.
-- Not done yet (it belongs to the fighter rules): a Smashed fighter against a wall is flung again every time it lands, until it gets past the wall's end. This is open question 2 in the spec, and its fix is in `fighter.gd`'s `_fling_out`.
+- `walls: [[s from, s to, side, kind]]` are edge walls: Hedges, the gauntlet's bamboo walls, balustrades. Full height: `GolfFuWalls.hold()` keeps a fighter on its own side at any height, from inside or from the void, for anything moving less than half of `GOLF_FU_WALL_DEPTH` plus a radius per tick (beyond `KNOCKBACK_SPEED_MAX`). They keep balls in like rails, even on an `open` stretch.
+- A Smash flown into a wall stops there: the fighter stays in at zero Balance (`Hazard.keeps_smashed`, within `GOLF_FU_SMASH_WALL_ROOM` of a wall when it lands). This is open question 2's recommendation, in the glossary under Smash.
+- Wall segments (`along.segments`) are solids: like a Bumper they stop fighters near the ground only, so give one a half-thickness of 0.5 m or more. The courtyard ring needs that or a hold like `GolfFuWalls.hold()`.
+- `GolfFuWalls.hedges_needed(spec)` lists where a hole needs a Hedge, as the sketch script does.
 
 ## Test holes
 
-`Rules.GOLF_FU_TEST_COURSES`:
-- `proving_ground` has tapers, `along` furniture, an open stretch, a pool, a railed Bridge, a Plank and a Hedge.
-- `new_bamboo_bend` is Bamboo Bend rebuilt from the sketch's numbers (`stations`, tee and cup by s, the walled gauntlet), using today's obstacles as stand-ins for the dummies.
+- `Rules.GOLF_FU_TEST_COURSES`: `proving_ground` (tapers, `along` furniture, an open stretch, a pool, a Bridge, a Plank and a Hedge) and `new_bamboo_bend` ("Bamboo Bend (new, test)", rebuilt from the sketch's numbers with today's obstacles). Don't add to these: give your family its own test hole.
+- Family test holes: `test_bridges`, `test_gong_gates`, `test_see_saws`, `test_crumbling_tiles`, and yours.
 
-Play either with `--test-holes` and `--hole ID`.
+Play one: `godot --path . -- --mode golf_fu --hole <id> --test-holes`, then Play, Host, Start (the Room's hole picker shows the test hole's title last).

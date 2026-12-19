@@ -155,7 +155,7 @@ How steady a fighter is on their feet. Hits drain it, it slowly recovers, and th
 _Avoid_: Health, HP, damage, stamina (in code and rules; "%" is only how the HUD displays it)
 
 **Smash**:
-A hit that lands on a fighter whose balance is already at zero (a swing turned back by a Parry counts, and so does a Boss's own hit: the boar's charge, the Giant AI's shots and sweeps). It launches them far higher than any normal hit, off the arena, however weak the hit was, and it always ends in a Ring-out: a Smashed fighter cannot come back down on the Arena (whatever stops its flight there, it is flung out again) and cannot Recover or catch the rim. The client plays the splat gag: the fighter flies off into the sky with a twinkle, then comes back and smooshes face first against the screen. A Ring-out launched off the arena fast enough (a really strong hit) plays the gag too. If it ends the Round (no other side is left in) the smoosh is big in the middle of the screen; otherwise it is a quicker, smaller one in the screen corner nearest where the fighter flew off, so the fight stays readable.
+A hit that lands on a fighter whose balance is already at zero (a swing turned back by a Parry counts, and so does a Boss's own hit: the boar's charge, the Giant AI's shots and sweeps). It launches them far higher than any normal hit, off the arena, however weak the hit was, and it always ends in a Ring-out: a Smashed fighter cannot come back down on the Arena (whatever stops its flight there, it is flung out again) and cannot Recover or catch the rim. The one exception is Golf-Fu's walls (Hedges, bamboo walls, balustrades): a Smash flown into one stops there, and the fighter stays in at zero Balance. The client plays the splat gag: the fighter flies off into the sky with a twinkle, then comes back and smooshes face first against the screen. A Ring-out launched off the arena fast enough (a really strong hit) plays the gag too. If it ends the Round (no other side is left in) the smoosh is big in the middle of the screen; otherwise it is a quicker, smaller one in the screen corner nearest where the fighter flew off, so the fight stays readable.
 _Avoid_: KO, finisher, fatality
 
 **Round**:
@@ -178,7 +178,7 @@ In Golf-Fu, one stretch of a Hole's winding fairway between bends.
 _Avoid_: lane, section
 
 **Bridge**:
-In Golf-Fu, a straight walk across the void from one Leg to a later one. A **Plank** is a Bridge with no rails; the see-saw bridge and the dragon's back are kinds of Bridge too. A fighter rung out from a Bridge comes back at the end it stepped on from, and a ball Dunked off one at the end its stroke started from.
+In Golf-Fu, a straight walk across the void from one Leg to a later one. A **Plank** is a Bridge with no rails; the see-saw bridge and the dragon's back are kinds of Bridge too. A fighter rung out from a Bridge comes back at the end it stepped on from, and a ball Dunked off one at the end nearer where it was struck from.
 _Avoid_: beam, chord (in UI)
 
 **Hedge**:
