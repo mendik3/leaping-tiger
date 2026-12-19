@@ -54,7 +54,7 @@ The ball's owner keeps playing, so the real cost is the time and ground lost. St
 ### Obstacles that hit fighters
 - The mook jong's arms and the water wheel's paddles are **Hazard strikes**. Each one drains Balance and knocks back by a fixed amount, without the Golf-Fu fighter multiplier, and a hit on a fighter at zero Balance is a Smash. That makes "drain a rival, then shove them into the arms" a real play.
 - A Dodge passes through either one.
-- Both are placed at least 2.5 m from the rails, and they knock along the fairway, not across it, so on their own they don't ring a Steady fighter out (as Sliders today).
+- Their arm tips and paddles stay at least 1 m inside the rails, and they knock along their sweep or the flow, not across the fairway, so on their own they rarely ring out a fighter with Balance left. Sliders keep today's rule: 2 m clear of the rails, which on a 9 m stretch leaves them only about 1.5 m of travel each way.
 - Streams push fighters, ponds splash them out (a Ring-out), drums bounce them, and the dragon's head and tail are solid.
 
 ## The holes
@@ -66,8 +66,8 @@ Positions are path coordinates, which is how the sketch script places everything
 - **Shape:** a lazy S, almost flat, with a soft 0.6 m hump in the middle. A 16 m tee box, a 12 m opening lawn, narrowing to 9 m by s 46, a 6 m **bamboo gate** neck at s 108, and an 11 m green.
 - **Obstacles:**
   - Mook jong A in the middle of the fairway on the diagonal (s 60, arm sweep 2.4 m): go round it either side.
-  - Mook jong B beside the cup (s 146, across -2.7, sweep 2.9 m): its arms sweep over the cup.
-  - A row of three bamboo clumps (Bumpers) at s 12-28, across -3, splits the tee lawn.
+  - Mook jong B beside the cup (s 146, across -1.8, sweep 2.3 m): its arms sweep over the cup, and the arm tips stay 1 m inside the rail.
+  - A row of three bamboo clumps (Bumpers) at s 12-28, across -2.5, splits the opening lawn. The quiet lane behind it narrows from 4.3 m to 2.5 m, room for one fighter and a ball.
   - Two more clumps, and sand at s 33-41 (the end of the quiet lane) and at s 117-124.
 - **Twist:** the guarded cup, classic minigolf windmill timing. Putt between the arms.
 - **Climbs and drops:** barely any. This is the teaching hole.
@@ -101,11 +101,12 @@ Positions are path coordinates, which is how the sketch script places everything
   - A 16 m tee box and a 12 m tee lawn, the middle terrace 8 m, the top 9-10 m.
   - The legs are 18 m and 15 m apart, centre to centre.
 - **Obstacles:** three taiko drums.
-  - Drum A sits on the tee lawn's left edge (s 22, across -4.4) and hops a ball over the 6.6 m gap onto the middle terrace (lands near s 83). It skips the first hairpin.
-  - Drum B is on the middle terrace's right edge (s 91) and hops onto the top terrace (near s 124).
-  - Drum C is in the middle of the top terrace (s 121) and hops a ball over the Slider that guards the green (s 127).
+  - Drum A sits on the tee lawn's left edge (s 13, across -4.2), about 9 m from the tee line. It throws a ball north over the gap onto the middle terrace (landing near s 92), which skips the first hairpin.
+  - Drum B is on the middle terrace's right edge at its far end (s 95). It throws onto the start of the top terrace (near s 119), which skips the second hairpin.
+  - Drum C is in the middle of the top terrace (s 125) and hops a ball over the Slider that guards the green (s 131).
+  - The script checks both throws with a 16 m/s pop and gravity 30: about 1 s in the air. Drum A lands for a ball reaching it at 10.7-17 m/s; a ~13.5 m/s tee shot (half to three-quarter charge) gets there at about 12. Drum B lands for 8.9-16.5 m/s.
   - Bumpers sit at the hairpin apexes.
-- **Twist:** the short hole is all flight. Each drum is a power test: aim across the fairway onto the skin. Too soft and the ball drops into the gap (Splash). Too hard and it overshoots and bounces off the far rail. Fighters can't take the drums' shortcut, so a drum shot leaves your fighter running the hairpin.
+- **Twist:** the short hole is all flight. Each drum has a set throw line (it is tilted toward its landing), so getting there is about power, not aim: roll onto the skin too softly and the ball drops into the gap (Splash); too hard and it overshoots off the far rail. Fighters can't take the drums' shortcut, so a drum shot leaves your fighter running the hairpin.
 - **Climbs and drops:**
   - Both hairpins climb 1.2 m.
   - A ball that misses up a hairpin ramp rolls back.
@@ -124,7 +125,7 @@ Positions are path coordinates, which is how the sketch script places everything
   - The **dragon mouth** on the second leg's inside (s 97, across -2.2), facing down the fairway. Its jaws open and shut on a cycle.
   - The tail on the final leg (s 214, across +2.2) spits the ball out along the fairway about 25 m from the cup. That skips about 115 m of path.
   - A Slider sweeps in front of the mouth (s 91), and another crosses the first leg (s 50).
-  - Basalt spires (Bumpers) at s 10-26 make the quiet lane. A Riser and sand by the green.
+  - Basalt spires (Bumpers) at s 10-26, across +2.5, make the quiet lane (4.5 m narrowing to 2.7 m). A Riser and sand by the green.
 - **Twist:** the tunnel saves strokes, not the walk. Your fighter still runs the coil (about 21 s), while rivals play it and can strike you on the spine. Bench it: done well it should save 10-15 s, not more.
 - **Climbs and drops:** 0 to 3.2 m up the second leg and onto the spine, then a 2 m drop over the crest.
 - **Fighting:**
@@ -215,11 +216,12 @@ All of their motion is a pure function of the hole's clock, like Risers and Slid
 ### Taiko drum
 - **What it is:** a big drum laid flat and flush in the fairway.
 - **Balls:**
-  - A ball rolling onto the skin faster than `GOLF_FU_DRUM_MIN` 3 m/s pops up at `GOLF_FU_DRUM_POP` 12 m/s and keeps its speed along the ground. The player aims it by the line they roll it on.
+  - A ball rolling onto the skin faster than `GOLF_FU_DRUM_MIN` 3 m/s pops up at `GOLF_FU_DRUM_POP` 16 m/s (about 1 s in the air, apex about 4 m). It keeps its speed along the ground, but along the drum's **throw line**, which is fixed per drum (the drum is tilted toward its landing; a drum with no throw line, such as drum C, keeps the ball's own heading).
+  - At 12 m/s of pop, a ball would carry only 7-8 m, short of every landing, so the pop has to be about 16.
   - A ball flying above the rail top (`GOLF_FU_RAIL_TOP` 0.35 m) crosses the rail, and the void beyond (engine change).
   - A ball that lands on no floor Splashes.
 - **Fighters:** stepping on the skin bounces a fighter straight up, a hop of about 1.2 m with no Balance lost (`GOLF_FU_DRUM_HOP` 8 m/s). A fighter knocked onto it bounces higher. Each drum hop sounds a BOOM.
-- **Layout data:** `drums: [Vector3(x, z, radius)]`.
+- **Layout data:** `drums: [[x, z, radius, throw direction or none]]`.
 - **Telegraph:** the skin ripples and a deep boom plays.
 
 ### Bamboo water wheel
@@ -314,7 +316,7 @@ None of this needs an ADR. It is all inside the Golf-Fu Hazard and its view. One
 - **Determinism:** `tests/net/test_rollback.gd`'s winding-hole check runs on all six holes, with balls in tunnels, Splashes, drum flights and a mook jong reversal in the run.
 - **Splash:** a ball into a pond, off a Plank, or short of a drum's landing comes back to its last stroke spot, still, +1 stroke.
 - **Ring-out return:** a fighter stepping off 40 m behind its ball returns no sooner than 40 / 5.5 s; one knocked off beside its ball returns after `GOLF_FU_RESPAWN_TIME` (4 s).
-- **Drums:** a ball at 10-12 m/s onto drum A lands on the middle terrace; one at 5 m/s Splashes.
+- **Drums:** a ball reaching drum A at 11-16 m/s lands on the middle terrace; one at 6 m/s Splashes. The same for drum B at 9-16 m/s.
 - **Tunnel:** a ball into an open mouth comes out of the tail 2.5 s later at the exit speed; a shut mouth bounces it; at the time limit a swallowed ball is ranked from the tail.
 - **Wheel:** batting a ball, blocking it, striking a fighter downstream, and a Dodge passing through.
 - **Mook jong:** striking a fighter, batting a ball, and a Parry reversing it.
@@ -383,6 +385,8 @@ Steps 1-2 must come first. Steps 3-6 can run in parallel worktrees once step 2 i
 8. **Old names.**
    - Serpent Switchback, Pagoda Spiral and Ember Links go, though their ideas live on in Thunder Drums, Cloud Stair and Dragon Spine.
    - **Recommend** that the user confirms the cut, or picks which old name to keep for which hole.
-9. **Fixed camera angle on legs that run toward the camera** (Lantern Banks' corner, Waterfall Run's cascades).
+9. **The name "mook jong".** The user asked for a "wooden training dummy". The spec calls it a mook jong (its real name) because "dummy" already means the Training bot in the glossary.
+   - **Recommend** the user confirms the name, or picks another ("wooden dummy" in the UI with `mook_jong` in code would also work).
+10. **Fixed camera angle on legs that run toward the camera** (Lantern Banks' corner, Waterfall Run's cascades).
    - **Recommend:** keep the fixed angle and rely on the ball framing and hole map.
    - Turning the camera with the path tends to disorient players in a brawler.

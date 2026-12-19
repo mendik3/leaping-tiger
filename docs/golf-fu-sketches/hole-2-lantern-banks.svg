@@ -234,9 +234,9 @@
 <circle cx="592.2" cy="315.5" r="11.4" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
 <circle cx="892.6" cy="699.2" r="9.5" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
 <circle cx="982.1" cy="593.8" r="9.5" fill="#9b59b6" stroke="#5e2b73" stroke-width="1.5" fill-opacity="0.55" stroke-dasharray="3,2"/>
-<polyline points="628.8,773.2 628.8,725.6" fill="none" stroke="#444444" stroke-width="2.0" stroke-dasharray="4,3"/>
-<circle cx="628.8" cy="773.2" r="8.6" fill="none" stroke="#444444" stroke-width="1.0" stroke-dasharray="2,2"/>
-<circle cx="628.8" cy="725.6" r="8.6" fill="#444444" stroke="#3b2a1a" stroke-width="1.0" />
+<polyline points="628.8,758.9 628.8,739.9" fill="none" stroke="#444444" stroke-width="2.0" stroke-dasharray="4,3"/>
+<circle cx="628.8" cy="758.9" r="8.6" fill="none" stroke="#444444" stroke-width="1.0" stroke-dasharray="2,2"/>
+<circle cx="628.8" cy="739.9" r="8.6" fill="#444444" stroke="#3b2a1a" stroke-width="1.0" />
 <polygon points="533.4,741.8 523.9,741.8 514.4,741.8 504.8,741.8 495.3,741.8 485.8,741.8 476.2,741.8 466.7,741.8 457.1,741.8 457.1,720.8 466.7,720.8 476.2,720.8 485.8,720.8 495.3,720.8 504.8,720.8 514.4,720.8 523.9,720.8 533.4,720.8" fill="#ecd9a0" stroke="#b8964f" stroke-width="1.0" />
 <circle cx="237.6" cy="713.2" r="14.3" fill="#4f9fd8" stroke="#2c6e9e" stroke-width="1.5" />
 <circle cx="244.2" cy="716.0" r="2.7" fill="#f39c12" stroke="none" stroke-width="1.0" />
@@ -250,8 +250,8 @@
 <line x1="226.8" y1="670.1" x2="226.8" y2="644.1" stroke="#3b2a1a" stroke-width="2"/>
 <polygon points="226.8,644.1 241.8,649.1 226.8,654.1" fill="#d63031"/>
 <text x="115.4" y="335.5" font-size="14" text-anchor="middle" fill="#3b2a1a" font-weight="bold" font-family="Helvetica, Arial, sans-serif">TEE</text>
-<circle cx="287.0" cy="306.0" r="57.2" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
-<text x="287.0" y="243.0" font-size="12" text-anchor="middle" fill="#b71c1c" font-weight="bold" font-family="Helvetica, Arial, sans-serif">opening scrum</text>
+<circle cx="287.0" cy="329.8" r="47.7" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
+<text x="287.0" y="276.4" font-size="12" text-anchor="middle" fill="#b71c1c" font-weight="bold" font-family="Helvetica, Arial, sans-serif">opening scrum</text>
 <circle cx="987.7" cy="557.3" r="33.4" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
 <text x="987.7" y="518.2" font-size="12" text-anchor="middle" fill="#b71c1c" font-weight="bold" font-family="Helvetica, Arial, sans-serif">outside lane</text>
 <circle cx="306.3" cy="737.5" r="30.5" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>

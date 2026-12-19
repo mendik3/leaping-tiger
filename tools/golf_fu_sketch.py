@@ -176,6 +176,63 @@ class Hole:
         return problems
 
 
+G = 30.0              # Rules.GRAVITY
+DRUM_POP = 16.0       # proposed GOLF_FU_DRUM_POP, m/s up
+BALL = 0.65           # Rules.GONG_BALL_RADIUS
+FAST = 15.0           # the hardest a ball realistically reaches a drum (m/s; a full Swing launches 14-16)
+
+
+def hop_report(hole, it):
+    """A drum's set throw line: where along it the ball comes down on the target
+    leg, and the speeds (m/s) that land it there. None if it never can."""
+    d0 = hole.at(it["s"], it["off"])
+    tgt = hole.at(*it["to"])
+    u = _unit((tgt[0] - d0[0], tgt[1] - d0[1]))
+    dh = hole.h(it["to"][0]) - hole.h(it["s"])
+    disc = DRUM_POP ** 2 - 2 * G * dh
+    if disc < 0:
+        return None
+    t = (DRUM_POP + math.sqrt(disc)) / G
+    near = far = None
+    k = 0.0
+    while k < 40.0:
+        q = (d0[0] + u[0] * k, d0[1] + u[1] * k)
+        s = s_near(hole, q)
+        if abs(s - it["to"][0]) < 15 and math.dist(q, hole.at(s)) <= hole.w(s) - BALL:
+            near = k if near is None else near
+            far = k
+        k += 0.25
+    if near is None:
+        return None
+    return dict(time=t, near=near, far=far, vmin=near / t, vmax=far / t, climb=dh)
+
+
+def furniture_problems(hole):
+    out = []
+    for it in hole.items:
+        k = it["k"]
+        if k in ("bumper", "riser", "knob", "pond", "drum", "dummy"):
+            room = hole.w(it["s"]) - abs(it["off"]) - it["r"]
+            need = 1.0 if k == "dummy" else 0.0
+            if room < need:
+                out.append("%s at s=%.0f reaches %.1f m past its limit" % (k, it["s"], need - room))
+        elif k in ("sand", "stream"):
+            for s in it["s"]:
+                if max(abs(o) for o in it["off"]) > hole.w(s) + 0.01:
+                    out.append("%s at s=%.0f overhangs the rail" % (k, s))
+        elif k == "wheel":
+            if max(abs(o) for o in it["off"]) > hole.w(it["s"]) + 0.01:
+                out.append("wheel at s=%.0f overhangs the rail" % it["s"])
+        elif k == "slider":
+            if max(abs(o) for o in it["off"]) + it["r"] + 2.0 > hole.w(it["s"]) + 0.01:
+                out.append("slider at s=%.0f comes within 2 m of a rail" % it["s"])
+        if k == "drum" and it.get("to"):
+            hop = hop_report(hole, it)
+            if hop is None or hop["vmin"] > FAST:
+                out.append("drum at s=%.0f cannot reach its landing" % it["s"])
+    return out
+
+
 def _seg_dist(p, seg):
     a, b = seg
     ab = (b[0] - a[0], b[1] - a[1])
@@ -205,22 +262,22 @@ HOLES = [
          main="mook jongs (wooden dummies)",
          path=[(-72, -12), (-64, -12), (-44, -12), (-26, -12), (-4, 8), (16, 8), (30, 8), (48, -10), (66, -10)],
          bend=16, heights=[0, 0, 0, 0, 0.6, 0.6, 0.6, 0, 0], widths=[8, 8, 6, 4.5, 4.5, 4.5, 3.0, 4.5, 5.5],
-         tee=4, cup=146,
+         tee=4, cup=146, lanes=[(12, -2.5, 1.0), (20, -2.5, 1.0), (28, -2.5, 1.0)],
          items=[
-             dict(k="bumper", s=12, off=-3.0, r=1.0), dict(k="bumper", s=20, off=-3.0, r=1.0),
-             dict(k="bumper", s=28, off=-3.0, r=1.0),
-             dict(k="sand", s=(33, 41), off=(-5.5, -2.5)),
+             dict(k="bumper", s=12, off=-2.5, r=1.0), dict(k="bumper", s=20, off=-2.5, r=1.0),
+             dict(k="bumper", s=28, off=-2.5, r=1.0),
+             dict(k="sand", s=(33, 41), off=(-4.4, -1.8)),
              dict(k="dummy", s=60, off=0, r=2.4),
              dict(k="bumper", s=88, off=2.4, r=1.2),
-             dict(k="sand", s=(117, 124), off=(-3.8, -1.5)),
+             dict(k="sand", s=(118, 125), off=(-3.0, -1.0)),
              dict(k="bumper", s=127, off=2.2, r=1.1),
-             dict(k="dummy", s=146, off=-2.7, r=2.9),
+             dict(k="dummy", s=146, off=-1.8, r=2.3),
          ],
-         brawl=[(8, 1.5, 6.0, "opening scrum"), (60, 0, 4.0, ""), (108, 0, 3.5, "bamboo gate")],
+         brawl=[(14, 0, 5.0, "opening scrum"), (60, 0, 4.0, ""), (108, 0, 3.5, "bamboo gate")],
          notes=[(16, -6.0, "quiet lane: behind the bamboo row, ends in sand", -6, -9),
                 (60, 2.0, "mook jong mid-fairway: go round, or knock a rival into it", 4, 9),
                 (108, 0, "neck, 6 m wide", 0, 9),
-                (146, -2.7, "the twist: a mook jong's arms sweep over the cup", -10, -9)]),
+                (146, -1.8, "the twist: a mook jong's arms sweep over the cup", -10, -9)]),
 
     dict(n=2, id="lantern_banks", title="Lantern Banks", limit=175,
          mood="warm lantern-lit evening garden; red lanterns on still koi water, willows",
@@ -234,11 +291,11 @@ HOLES = [
              dict(k="bumper", s=20, off=-3.0, r=1.2), dict(k="bumper", s=46, off=-1.5, r=1.2),
              dict(k="bumper", s=112, off=-3.0, r=1.0),
              dict(k="riser", s=99, off=-3.6, r=1.0),
-             dict(k="slider", s=140, off=(-2.5, 2.5), r=0.9),
+             dict(k="slider", s=140, off=(-1.0, 1.0), r=0.9),
              dict(k="sand", s=(150, 158), off=(0.8, 3.0)),
              dict(k="pond", s=181, off=-2.4, r=1.5),
          ],
-         brawl=[(14, -2.5, 6.0, "opening scrum"), (96, -3.5, 3.5, "outside lane"), (174, 0, 3.2, "causeway")],
+         brawl=[(14, 0, 5.0, "opening scrum"), (96, -3.5, 3.5, "outside lane"), (174, 0, 3.2, "causeway")],
          notes=[(30, 3.1, "escape: tee into the stream and ride away (it pours into the pond)", 2, 10),
                 (94, 3.3, "koi pond fills the inside corner", -20, 0),
                 (174, 0, "causeway, 6 m wide", 0, 9),
@@ -249,19 +306,19 @@ HOLES = [
          main="taiko drums",
          path=[(-26, 18), (-18, 18), (-6, 18), (21, 18), (21, 0), (-24, 0), (-24, -15), (8, -15)],
          bend=8, heights=[0, 0, 0, 0, 1.2, 1.2, 2.4, 2.6], widths=[8, 8, 6, 4.5, 4.5, 4.0, 4.5, 5.0],
-         tee=4, cup=136,
+         tee=4, cup=139,
          items=[
-             dict(k="drum", s=22, off=-4.4, r=1.2, to=(83, 0)),
-             dict(k="drum", s=91, off=2.6, r=1.2, to=(124, 0)),
-             dict(k="drum", s=121, off=0, r=1.2, to=None),
-             dict(k="slider", s=127, off=(-2.6, 2.6), r=0.9),
+             dict(k="drum", s=13, off=-4.2, r=1.2, to=(92, 0)),
+             dict(k="drum", s=95, off=2.6, r=1.2, to=(119.5, 0)),
+             dict(k="drum", s=125, off=0, r=1.2, to=None),
+             dict(k="slider", s=131, off=(-1.7, 1.7), r=0.9),
              dict(k="bumper", s=60, off=0, r=1.3), dict(k="bumper", s=108, off=0, r=1.2),
              dict(k="bumper", s=36, off=1.5, r=1.0),
          ],
-         brawl=[(10, 2.5, 6.0, "opening scrum"), (22, -4.4, 2.6, ""), (75, 0, 3.5, "")],
-         notes=[(22, -4.4, "escape: drum off the tee lawn onto leg 2 (miss: Splash)", 16, -4.5),
-                (91, 2.6, "second drum hops onto the top terrace", -8, -12),
-                (121, 0, "drum hops a ball over the Slider", 4, 9),
+         brawl=[(10, 2.5, 4.5, ""), (13, -4.2, 2.6, ""), (75, 0, 3.5, "")],
+         notes=[(13, -4.2, "escape: drum off the tee lawn onto leg 2 (miss: Splash)", 16, -4.5),
+                (95, 2.6, "second drum hops onto the top terrace", -8, -12),
+                (125, 0, "drum hops a ball over the Slider", 4, 9),
                 (60, 0, "the long way round: fighters always walk it", 8, 0)]),
 
     dict(n=4, id="dragon_spine", title="Dragon Spine", limit=205,
@@ -269,12 +326,12 @@ HOLES = [
          main="dragon-mouth tunnel, the spine ridge",
          path=[(-44, 22), (-36, 22), (-14, 22), (26, 22), (36, 10), (36, -22), (-40, -22), (-40, -2), (4, -2)],
          bend=10, heights=[0, 0, 0, 0, 0.5, 1.5, 3.2, 1.2, 0.4], widths=[8, 8, 6, 4.5, 4.5, 4.0, 3.5, 4.5, 5.0],
-         tee=4, cup=239,
+         tee=4, cup=239, lanes=[(10, 2.5, 1.0), (18, 2.5, 1.0), (26, 2.5, 1.0)],
          items=[
-             dict(k="bumper", s=10, off=3.2, r=1.0), dict(k="bumper", s=18, off=3.2, r=1.0),
-             dict(k="bumper", s=26, off=3.2, r=1.0),
-             dict(k="slider", s=50, off=(-2.5, 2.5), r=0.9),
-             dict(k="slider", s=91, off=(-2.6, 1.2), r=0.9),
+             dict(k="bumper", s=10, off=2.5, r=1.0), dict(k="bumper", s=18, off=2.5, r=1.0),
+             dict(k="bumper", s=26, off=2.5, r=1.0),
+             dict(k="slider", s=50, off=(-1.5, 1.5), r=0.9),
+             dict(k="slider", s=91, off=(-1.3, 1.3), r=0.9),
              dict(k="tunnel", s=97, off=-2.2, to=(214, 2.2)),
              dict(k="knob", s=128, off=1.2, r=1.4), dict(k="knob", s=143, off=-1.2, r=1.4),
              dict(k="knob", s=158, off=1.2, r=1.4), dict(k="knob", s=173, off=-1.2, r=1.4),
@@ -282,7 +339,7 @@ HOLES = [
              dict(k="riser", s=226, off=-2.0, r=1.0),
              dict(k="sand", s=(228, 234), off=(1.2, 3.8)),
          ],
-         brawl=[(14, -2.5, 6.0, "opening scrum"), (97, 0, 3.0, ""), (150, 0, 3.4, "the spine")],
+         brawl=[(14, 0, 5.0, "opening scrum"), (97, 0, 3.0, ""), (150, 0, 3.4, "the spine")],
          notes=[(14, 5.5, "quiet lane: outside the basalt row", -4, 9),
                 (97, -2.2, "mouth (jaws open and shut): ball rides to the tail, about 115 m on", 8, -5),
                 (150, 0, "the spine: 7 m wide ridge with knobs, the highest leg", 0, -8),
@@ -308,7 +365,7 @@ HOLES = [
              dict(k="sand", s=(220, 228), off=(-4.0, -1.5)),
              dict(k="kicker", s=82, off=0),
          ],
-         brawl=[(16, -3.5, 6.0, "opening scrum"), (136, 2.4, 3.0, ""), (236, 2.4, 3.0, "")],
+         brawl=[(16, 0, 5.0, "opening scrum"), (136, 2.4, 3.0, ""), (236, 2.4, 3.0, "")],
          notes=[(30, 0.4, "escape: tee into the stream and ride down (get out before the plunge pool)", -4, 12),
                 (136, 2.5, "wheel over the stream lane; dry lane beside it", 0, -9),
                 (236, 2.5, "second wheel", 0, 9),
@@ -316,7 +373,7 @@ HOLES = [
 
     dict(n=6, id="cloud_stair", title="Cloud Stair", limit=240,
          mood="golden sunset above a sea of clouds; a pagoda at the top, cranes, bells",
-         main="fork: plank beams or the long road; Risers",
+         main="fork: Planks or the long road; Risers",
          path=[(-38, 26), (-30, 26), (-12, 26), (32, 26), (32, 8), (-38, 8), (-38, -8), (32, -8), (32, -24), (-26, -24)],
          bend=8, heights=[0, 0, 0.4, 1.2, 1.5, 2.7, 3.0, 4.2, 4.5, 5.0], widths=[8, 8, 6, 4.5, 4.5, 4.0, 4.5, 4.0, 4.5, 5.5],
          tee=4, cup=292,
@@ -325,12 +382,12 @@ HOLES = [
              dict(k="bumper", s=12, off=3.5, r=1.1),
              dict(k="riser", s=76, off=0, r=1.0), dict(k="riser", s=155, off=0, r=1.0),
              dict(k="riser", s=235, off=0, r=1.0),
-             dict(k="slider", s=128, off=(-2.2, 2.2), r=0.9),
-             dict(k="slider", s=182, off=(-2.5, 2.5), r=0.9),
+             dict(k="slider", s=128, off=(-1.0, 1.0), r=0.9),
+             dict(k="slider", s=182, off=(-1.3, 1.3), r=0.9),
              dict(k="sand", s=(95, 102), off=(1.0, 3.4)),
              dict(k="bumper", s=212, off=-2.0, r=1.0),
          ],
-         brawl=[(12, -2.5, 6.0, "opening scrum"), (76, 0, 3.0, "")],
+         brawl=[(14, 0, 5.0, "opening scrum"), (76, 0, 3.0, "")],
          notes=[(76, 0, "safe road: hairpins with Risers", 9, 0),
                 (42, -9, "plank: 2.6 m wide, no rails, saves ~50 m", 8, -3),
                 (196.5, -9, "second plank, saves ~60 m", 6, -3)]),
@@ -747,13 +804,22 @@ def main():
     for d in HOLES:
         d.setdefault("width", max(d["widths"]))
         h = Hole(d)
-        problems = h.check()
+        problems = h.check() + furniture_problems(h)
         print("%d %-14s %5.0f m  %s" % (h.n, h.title, h.L, "ok" if not problems else "; ".join(problems)))
         bad = bad or bool(problems)
         for beam in getattr(h, "beams", []):
             a, b = h.beam_ends(beam)
             print("   beam s %.0f->%.0f: %.1f m long, saves %.0f m of path, climbs %.1f m"
                   % (beam["s"][0], beam["s"][1], math.dist(a, b), beam["s"][1] - beam["s"][0] - math.dist(a, b), h.h(beam["s"][1]) - h.h(beam["s"][0])))
+        for it in h.items:
+            if it["k"] == "drum" and it.get("to"):
+                hop = hop_report(h, it)
+                if hop:
+                    print("   drum s %.0f: %.2f s in the air, climbs %.1f m, lands %.1f-%.1f m on at %.1f-%.1f m/s"
+                          % (it["s"], hop["time"], hop["climb"], hop["near"], hop["far"], hop["vmin"], hop["vmax"]))
+        for lane in getattr(h, "lanes", []):
+            s, off, r = lane
+            print("   quiet lane at s %.0f: %.1f m between the row and the rail" % (s, h.w(s) - abs(off) - r))
         holes.append(h)
     os.makedirs(OUT, exist_ok=True)
     files = []

@@ -170,23 +170,23 @@
 <polyline points="785.4,412.6 794.9,403.8 782.8,399.2" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.9"/>
 <polyline points="873.2,356.4 876.1,343.8 863.6,346.7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.9"/>
 <polyline points="950.0,295.7 958.7,286.2 946.4,282.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.9"/>
-<circle cx="197.7" cy="249.9" r="6.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<circle cx="252.4" cy="249.9" r="6.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<circle cx="307.1" cy="249.9" r="6.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<polygon points="341.3,232.8 348.1,232.8 354.9,232.8 361.8,232.8 368.6,232.8 375.4,232.8 382.3,232.8 389.5,232.8 398.7,233.2 397.2,253.6 389.3,253.3 382.3,253.3 375.4,253.3 368.6,253.3 361.8,253.3 354.9,253.3 348.1,253.3 341.3,253.3" fill="#ecd9a0" stroke="#b8964f" stroke-width="1.0" />
+<circle cx="197.7" cy="253.3" r="6.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
+<circle cx="252.4" cy="253.3" r="6.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
+<circle cx="307.1" cy="253.3" r="6.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
+<polygon points="341.3,240.3 348.1,240.3 354.9,240.3 361.8,240.3 368.6,240.3 375.4,240.3 382.3,240.3 389.4,240.3 398.2,240.7 396.8,258.4 389.2,258.1 382.3,258.1 375.4,258.1 368.6,258.1 361.8,258.1 354.9,258.1 348.1,258.1 341.3,258.1" fill="#ecd9a0" stroke="#b8964f" stroke-width="1.0" />
 <circle cx="503.8" cy="337.3" r="16.4" fill="#c0841a" stroke="#8a5a12" stroke-width="1.5" fill-opacity="0.12" stroke-dasharray="5,3"/>
 <polyline points="503.8,337.3 519.5,342.2" fill="none" stroke="#8a5a12" stroke-width="3.0" />
 <polyline points="503.8,337.3 491.7,348.5" fill="none" stroke="#8a5a12" stroke-width="3.0" />
 <polyline points="503.8,337.3 500.1,321.4" fill="none" stroke="#8a5a12" stroke-width="3.0" />
 <circle cx="503.8" cy="337.3" r="3.8" fill="#8a5a12" stroke="#3b2a1a" stroke-width="1.0" />
 <circle cx="672.1" cy="423.5" r="8.2" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<polygon points="838.4,344.8 843.3,339.9 848.1,335.1 852.9,330.3 857.8,325.4 862.6,320.6 867.4,315.8 872.3,310.9 883.4,322.1 878.6,326.9 873.7,331.7 868.9,336.6 864.1,341.4 859.2,346.2 854.4,351.1 849.6,355.9" fill="#ecd9a0" stroke="#b8964f" stroke-width="1.0" />
+<polygon points="847.1,343.8 852.0,339.0 856.8,334.1 861.6,329.3 866.5,324.5 871.3,319.6 876.1,314.8 881.0,310.0 890.6,319.6 885.8,324.5 881.0,329.3 876.1,334.1 871.3,339.0 866.5,343.8 861.6,348.6 856.8,353.5" fill="#ecd9a0" stroke="#b8964f" stroke-width="1.0" />
 <circle cx="915.6" cy="325.6" r="7.5" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<circle cx="1027.0" cy="265.6" r="19.8" fill="#c0841a" stroke="#8a5a12" stroke-width="1.5" fill-opacity="0.12" stroke-dasharray="5,3"/>
-<polyline points="1027.0,265.6 1045.9,271.4" fill="none" stroke="#8a5a12" stroke-width="3.0" />
-<polyline points="1027.0,265.6 1012.4,279.1" fill="none" stroke="#8a5a12" stroke-width="3.0" />
-<polyline points="1027.0,265.6 1022.6,246.3" fill="none" stroke="#8a5a12" stroke-width="3.0" />
-<circle cx="1027.0" cy="265.6" r="3.8" fill="#8a5a12" stroke="#3b2a1a" stroke-width="1.0" />
+<circle cx="1027.0" cy="271.7" r="15.7" fill="#c0841a" stroke="#8a5a12" stroke-width="1.5" fill-opacity="0.12" stroke-dasharray="5,3"/>
+<polyline points="1027.0,271.7 1042.0,276.4" fill="none" stroke="#8a5a12" stroke-width="3.0" />
+<polyline points="1027.0,271.7 1015.4,282.4" fill="none" stroke="#8a5a12" stroke-width="3.0" />
+<polyline points="1027.0,271.7 1023.5,256.4" fill="none" stroke="#8a5a12" stroke-width="3.0" />
+<circle cx="1027.0" cy="271.7" r="3.8" fill="#8a5a12" stroke="#3b2a1a" stroke-width="1.0" />
 <circle cx="143.0" cy="229.4" r="4.4" fill="#ffffff" stroke="#3b2a1a" stroke-width="1.0" />
 <circle cx="143.0" cy="256.7" r="4.4" fill="#ffffff" stroke="#3b2a1a" stroke-width="1.0" />
 <circle cx="143.0" cy="284.0" r="4.4" fill="#ffffff" stroke="#3b2a1a" stroke-width="1.0" />
@@ -195,8 +195,8 @@
 <line x1="1027.0" y1="284.0" x2="1027.0" y2="258.0" stroke="#3b2a1a" stroke-width="2"/>
 <polygon points="1027.0,258.0 1042.0,263.0 1027.0,268.0" fill="#d63031"/>
 <text x="88.4" y="274.5" font-size="14" text-anchor="middle" fill="#3b2a1a" font-weight="bold" font-family="Helvetica, Arial, sans-serif">TEE</text>
-<circle cx="170.4" cy="280.6" r="41.0" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
-<text x="170.4" y="235.5" font-size="12" text-anchor="middle" fill="#b71c1c" font-weight="bold" font-family="Helvetica, Arial, sans-serif">opening scrum</text>
+<circle cx="211.4" cy="270.4" r="34.2" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
+<text x="211.4" y="232.1" font-size="12" text-anchor="middle" fill="#b71c1c" font-weight="bold" font-family="Helvetica, Arial, sans-serif">opening scrum</text>
 <circle cx="503.8" cy="337.3" r="27.3" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
 <circle cx="807.8" cy="399.4" r="23.9" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
 <text x="807.8" y="371.4" font-size="12" text-anchor="middle" fill="#b71c1c" font-weight="bold" font-family="Helvetica, Arial, sans-serif">bamboo gate</text>
@@ -212,9 +212,9 @@
 <polyline points="807.8,399.4 807.8,460.9" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
 <rect x="756.6" y="446.9" width="102.4" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
 <text x="807.8" y="461.9" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">neck, 6 m wide</text>
-<polyline points="1027.0,265.6 958.6,204.1" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
-<rect x="631.8" y="190.1" width="326.8" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
-<text x="795.2" y="205.1" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">the twist: a mook jong's arms sweep over the cup</text>
+<polyline points="1027.0,271.7 958.6,210.2" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
+<rect x="631.8" y="196.2" width="326.8" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
+<text x="795.2" y="211.2" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">the twist: a mook jong's arms sweep over the cup</text>
 <text x="1180" y="116" font-size="15" font-weight="bold" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Legend</text>
 <circle cx="1194" cy="140" r="6" fill="#fff" stroke="#3b2a1a"/>
 <text x="1214" y="144" font-size="13" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Tee line: 16 m box, then the fairway</text>

@@ -269,15 +269,15 @@
 <polyline points="186.2,396.6 197.3,411.4 205.6,395.0" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.9"/>
 <polyline points="289.4,500.6 305.0,490.9 289.4,481.1" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.9"/>
 <polyline points="435.8,500.6 451.4,490.9 435.8,481.1" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.9"/>
-<circle cx="254.6" cy="756.4" r="9.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<circle cx="332.7" cy="756.4" r="9.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<circle cx="410.9" cy="756.4" r="9.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
-<polyline points="645.2,700.8 645.2,749.6" fill="none" stroke="#444444" stroke-width="2.0" stroke-dasharray="4,3"/>
-<circle cx="645.2" cy="700.8" r="8.8" fill="none" stroke="#444444" stroke-width="1.0" stroke-dasharray="2,2"/>
-<circle cx="645.2" cy="749.6" r="8.8" fill="#444444" stroke="#3b2a1a" stroke-width="1.0" />
-<polyline points="912.7,546.7 949.8,546.7" fill="none" stroke="#444444" stroke-width="2.0" stroke-dasharray="4,3"/>
-<circle cx="912.7" cy="546.7" r="8.8" fill="none" stroke="#444444" stroke-width="1.0" stroke-dasharray="2,2"/>
-<circle cx="949.8" cy="546.7" r="8.8" fill="#444444" stroke="#3b2a1a" stroke-width="1.0" />
+<circle cx="254.6" cy="749.6" r="9.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
+<circle cx="332.7" cy="749.6" r="9.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
+<circle cx="410.9" cy="749.6" r="9.8" fill="#8d8d8d" stroke="#3b2a1a" stroke-width="1.2" />
+<polyline points="645.2,710.5 645.2,739.8" fill="none" stroke="#444444" stroke-width="2.0" stroke-dasharray="4,3"/>
+<circle cx="645.2" cy="710.5" r="8.8" fill="none" stroke="#444444" stroke-width="1.0" stroke-dasharray="2,2"/>
+<circle cx="645.2" cy="739.8" r="8.8" fill="#444444" stroke="#3b2a1a" stroke-width="1.0" />
+<polyline points="925.4,546.7 950.8,546.7" fill="none" stroke="#444444" stroke-width="2.0" stroke-dasharray="4,3"/>
+<circle cx="925.4" cy="546.7" r="8.8" fill="none" stroke="#444444" stroke-width="1.0" stroke-dasharray="2,2"/>
+<circle cx="950.8" cy="546.7" r="8.8" fill="#444444" stroke="#3b2a1a" stroke-width="1.0" />
 <path d="M916.6,488.1 Q625.5,597.9 334.3,512.3" fill="none" stroke="#a93226" stroke-width="23.4" stroke-opacity="0.35" stroke-linecap="round"/>
 <path d="M916.6,488.1 Q625.5,597.9 334.3,512.3" fill="none" stroke="#a93226" stroke-width="2" stroke-dasharray="3,4"/>
 <circle cx="916.6" cy="488.1" r="15.6" fill="#a93226" stroke="#3b2a1a" stroke-width="1.5" />
@@ -300,8 +300,8 @@
 <line x1="578.4" y1="490.9" x2="578.4" y2="464.9" stroke="#3b2a1a" stroke-width="2"/>
 <polygon points="578.4,464.9 593.4,469.9 578.4,474.9" fill="#d63031"/>
 <text x="117.9" y="731.0" font-size="14" text-anchor="middle" fill="#3b2a1a" font-weight="bold" font-family="Helvetica, Arial, sans-serif">TEE</text>
-<circle cx="293.7" cy="700.8" r="58.6" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
-<text x="293.7" y="636.3" font-size="12" text-anchor="middle" fill="#b71c1c" font-weight="bold" font-family="Helvetica, Arial, sans-serif">opening scrum</text>
+<circle cx="293.7" cy="725.2" r="48.8" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
+<text x="293.7" y="670.5" font-size="12" text-anchor="middle" fill="#b71c1c" font-weight="bold" font-family="Helvetica, Arial, sans-serif">opening scrum</text>
 <circle cx="938.1" cy="488.1" r="29.3" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
 <circle cx="571.3" cy="295.6" r="33.2" fill="#d63031" stroke="#d63031" stroke-width="2.0" fill-opacity="0.08" stroke-dasharray="7,4"/>
 <text x="571.3" y="256.5" font-size="12" text-anchor="middle" fill="#b71c1c" font-weight="bold" font-family="Helvetica, Arial, sans-serif">the spine</text>
