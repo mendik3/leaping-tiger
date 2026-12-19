@@ -90,6 +90,11 @@ var _gong_lane := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Golf-Fu: whether this bot held Swing last tick, so each shot is a fresh press.
 var _golf_swing_held := false
+## Golf-Fu's winding holes: the hole and ball spot the last aim was worked
+## out for, and that aim (GolfFu.sight_ahead is dear; a ball at rest keeps it).
+var _golf_aim_hole := ""
+var _golf_aim_from := Vector2.INF
+var _golf_aim := Vector2.ZERO
 ## Against the Giant AI: what it plans for each shot coming at it (shot serial
 ## -> true to Parry it, false to get out of the way), decided once a shot.
 var _shot_plans: Dictionary = {}
@@ -1767,7 +1772,14 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	var goal := cup
 	if winding:
 		# The furthest point along the path the ball can roll to straight.
-		goal = course.sight_ahead(ball, Rules.GONG_BALL_RADIUS + GOLF_FU_LINE_ROOM, GOLF_FU_SIGHT)
+		# Worked out again only once the ball rests somewhere new (a rolling
+		# ball keeps the last aim; the bot walks round to it meanwhile).
+		var resting := own_ball.vel.length_squared() < 0.5
+		if course.arena_id != _golf_aim_hole or (resting and ball != _golf_aim_from):
+			_golf_aim = course.sight_ahead(ball, Rules.GONG_BALL_RADIUS + GOLF_FU_LINE_ROOM, GOLF_FU_SIGHT)
+			_golf_aim_from = ball
+			_golf_aim_hole = course.arena_id
+		goal = _golf_aim
 	else:
 		for waypoint: Vector2 in course.layout()["route"]:
 			if ball.x < waypoint.x - 0.7:

@@ -161,7 +161,7 @@ func test_winding_tee_lines_up_across_the_path() -> void:
 			for j: int in s.fighters:
 				if j != k:
 					ok = ok and f.pos.distance_to((s.fighters[j] as Fighter).pos) > f.stat("radius") * 2.0
-		t.check(ok, "%s: four balls tee off across the fairway inside the rails, each golfer behind its own, facing down the path" % id)
+		t.check(ok, "%s: four balls tee off across the fairway inside the rails, each fighter behind its own, facing down the path" % id)
 	t.done()
 
 

@@ -29,7 +29,7 @@ Open follow-ups:
 - A sound for the staff strike (sound-effects-master).
 
 ### Golf-Fu winding holes (branch `worktree-agent-a8712a2383c0fa39d`, not merged)
-Two new holes that wind and climb: Serpent Switchback and Pagoda Spiral (`path`, `width`, `bend`, `heights` in `GOLF_FU_COURSES`). Waiting for the user to play them (`--mode golf_fu --hole serpent_switchback`). Details: `build/REPORT.md` in that worktree. Open: a lobby hole picker (only the `--hole` flag now), sounds, more winding holes, bot putting on winding greens.
+Two new holes that wind and climb: Serpent Switchback and Pagoda Spiral (`path`, `width`, `bend`, `heights` in `GOLF_FU_COURSES`). Waiting for the user to play them (`--mode golf_fu --hole serpent_switchback`). Tests: `tests/hazards/test_golf_fu_winding.gd`; old holes checked unchanged tick for tick with seeded bots. Open: a lobby hole picker (only the `--hole` flag now), sounds, more winding holes, bot putting on winding greens.
 
 ### Golf-Fu terrain follow-ups (open)
 - rules-reviewer was never run on the terrain work.

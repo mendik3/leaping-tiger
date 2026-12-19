@@ -168,10 +168,17 @@ func blocks_swing(from: Vector3, to: Vector3) -> bool:
 # kept in _shapes, the same on every machine, and never changed after.
 
 ## Course title -> its centreline: {"pieces": [...], "knots": [s at each
-## waypoint], "length": m}. A piece is [0, from, to, s at from, length] for a
-## straight, or [1, centre, radius, start angle, signed sweep, s at start,
-## length] for an arc.
+## waypoint], "length": m}. A piece is [0, from, to, s at from, length, ...]
+## for a straight, or [1, centre, radius, start angle, signed sweep, s at
+## start, length, ...] for an arc; each ends with its middle point and half
+## its length (no point of it is further from that middle), to skip pieces
+## that cannot be the nearest.
 static var _shapes: Dictionary = {}
+
+## Bot helpers' sampling (m): along a line tested for the fairway
+## (clear_line), and along the path looking for the furthest clear aim.
+const LINE_STEP := 0.5
+const SIGHT_STEP := 2.0
 
 
 ## Whether this course is a winding hole (a "path"), not the straight strip.
@@ -226,7 +233,9 @@ static func _build_shape(points: Array, bend: float) -> Dictionary:
 		var side := signf(turn)
 		var centre := start + Vector2(-u.y, u.x) * side * radius
 		var length := radius * absf(turn)
-		pieces.append([1, centre, radius, (start - centre).angle(), turn, s, length])
+		var a0 := (start - centre).angle()
+		pieces.append([1, centre, radius, a0, turn, s, length,
+			centre + Vector2.from_angle(a0 + turn * 0.5) * radius, length * 0.5])
 		knots.append(s + length * 0.5)
 		s += length
 		cur = p + v * t
@@ -236,7 +245,7 @@ static func _build_shape(points: Array, bend: float) -> Dictionary:
 static func _add_straight(pieces: Array, from: Vector2, to: Vector2, s: float) -> float:
 	var length := from.distance_to(to)
 	if length > 0.0001:
-		pieces.append([0, from, to, s, length])
+		pieces.append([0, from, to, s, length, (from + to) * 0.5, length * 0.5])
 	return s + length
 
 
@@ -250,6 +259,9 @@ static func path_nearest(spec: Dictionary, at: Vector2) -> Array:
 	var best := []
 	for k in pieces.size():
 		var piece: Array = pieces[k]
+		var gap := at.distance_to(piece[piece.size() - 2] as Vector2) - float(piece[piece.size() - 1])
+		if gap > 0.0 and gap * gap >= best_d:
+			continue  # all of it is further than the nearest so far
 		var point: Vector2
 		var s: float
 		var rate := Vector2.ZERO
@@ -367,7 +379,7 @@ func clear_line(from: Vector2, to: Vector2, room: float) -> bool:
 	var spec := layout()
 	if not winds(spec):
 		return true
-	var steps := maxi(1, ceili(from.distance_to(to) / 0.5))
+	var steps := maxi(1, ceili(from.distance_to(to) / LINE_STEP))
 	for k in steps + 1:
 		if path_distance(spec, from.lerp(to, float(k) / steps)) + room > half_width(spec):
 			return false
@@ -385,13 +397,13 @@ func sight_ahead(from: Vector2, room: float, ahead: float) -> Vector2:
 	if clear_line(from, cup, room) and s_cup - s0 <= ahead:
 		return cup
 	var best: Vector2 = path_at(spec, minf(s0 + 1.0, s_cup))[0]
-	var k := s0 + 2.0
+	var k := s0 + SIGHT_STEP
 	while k <= minf(s0 + ahead, s_cup):
 		var p: Vector2 = path_at(spec, k)[0]
 		if not clear_line(from, p, room):
 			break
 		best = p
-		k += 1.0
+		k += SIGHT_STEP
 	return best
 
 
