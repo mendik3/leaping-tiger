@@ -193,16 +193,14 @@ func test_a_charged_swing_lobs_and_a_light_one_stays_down() -> void:
 
 
 func test_a_kickoff_lob_can_be_stood_in() -> void:
-	# A full lob at a fighter standing a few metres off is blocked by the body.
-	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(3.5, 0, 0)], ["tiger", "panda"], {1: 0, 2: 1})
+	# A full chip at a fighter stepping up close is blocked by the body: it is
+	# still rising, below GONG_BODY_BLOCK_HEIGHT.
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(2.5, 0, 0)], ["tiger", "panda"], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf
-	_charged_swing(s, 1, Vector2.RIGHT, 26)
-	var peak := 0.0
+	_charged_swing(s, 1, Vector2.RIGHT, 40)
 	for tick in 90:
 		s.step({})
-		peak = maxf(peak, pitch.ball.pos.y)
-	t.check(pitch.ball.pos.x < 3.5, "the lob is blocked by the fighter in its path (ball at x %.1f)" % pitch.ball.pos.x)
-	t.check(peak < Rules.GONG_BODY_BLOCK_HEIGHT + 1.0, "a full lob only just clears a fighter at best (peak %.2f m)" % peak)
+	t.check(pitch.ball.pos.x < 2.5, "the chip is blocked by the fighter close in its path (ball at x %.1f)" % pitch.ball.pos.x)
 	# A fighter standing far off sees it come down in front of them, not sail over.
 	var far := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(14, 0, 6)], ["tiger", "panda"], {1: 0, 2: 1})
 	_charged_swing(far, 1, Vector2.RIGHT, 26)
@@ -218,6 +216,33 @@ func test_a_kickoff_lob_can_be_stood_in() -> void:
 			top = 0.0
 		was_up = y > 0.0
 	t.check(hop_peaks.size() >= 2 and hop_peaks[1] < 0.6, "its hop after landing stays low (%s)" % str(hop_peaks))
+	t.done()
+
+
+## A full chip tops out just over a header's reach, so only its top is safe
+## from a Parry; rising or falling it can be headed. From farther out it
+## drops into the gong rather than sailing over.
+func test_a_full_chip_tops_out_over_a_header() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(14, 0, 8)], ["tiger", "panda"], {1: 0, 2: 1})
+	var pitch := s.hazard as GongGolf
+	_charged_swing(s, 1, Vector2.RIGHT, 40)
+	var peak := 0.0
+	var headable := 0
+	for tick in 40:
+		s.step({})
+		var y := pitch.ball.pos.y
+		peak = maxf(peak, y)
+		if y >= Rules.GONG_HEADER_FROM and y <= Rules.GONG_HEADER_HEIGHT:
+			headable += 1
+	t.check(peak > Rules.GONG_HEADER_HEIGHT and peak < Rules.GONG_HEADER_HEIGHT + 0.5,
+		"its top just clears a header (peak %.2f m)" % peak)
+	t.check(headable >= 6, "rising and falling it passes through header height (%d ticks)" % headable)
+	# Chipped from 7 m out it comes down onto the gong and scores.
+	var goal := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(Rules.GONG_FIELD_HALF.x - 8.3, 0, 0), Vector3(14, 0, 8)], ["tiger", "panda"], {1: 0, 2: 1})
+	(goal.hazard as GongGolf).ball.pos = Vector3(Rules.GONG_FIELD_HALF.x - 7.0, 0, 0)
+	_charged_swing(goal, 1, Vector2.RIGHT, 40)
+	var evs := Kit.run(goal, {}, 40)
+	t.check(Kit.of(evs, "gong_goal").size() == 1, "a full chip from 7 m drops into the gong")
 	t.done()
 
 

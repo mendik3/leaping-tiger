@@ -10,6 +10,9 @@ var hit_this_tick := false
 ## Gongball's ball leaves the ground: charged hits lob it and launches keep
 ## their upward speed. Golf-Fu's balls stay on the ground (false).
 var lofts := false
+## A full lob's upward speed (m/s): Gongball's chip (Rules.GONG_LOB_LIFT); the
+## firecrackers and the Dragon's pearl keep their own (Rules.PROP_LOB_LIFT).
+var lob_lift := Rules.GONG_LOB_LIFT
 ## Sideways acceleration (m/s², + bends left of travel) of a bending shot and
 ## the seconds of bend left (Rules.GONG_CURVE*).
 var curve := 0.0
@@ -45,7 +48,7 @@ func apply_hit(dir: Vector2, swing_charge: float, power: float, _drain_mult := 1
 	if chip_next:
 		speed *= lerpf(1.0, Rules.GONG_LOB_FLAT_KEEP, lob)  # a chip trades pace for height
 	chip_next = false
-	var up := Rules.GONG_LOB_LIFT * lob
+	var up := lob_lift * lob
 	return launch(Vector3(dir.x, 0.0, dir.y).normalized() * speed + Vector3.UP * up)
 
 

@@ -1072,7 +1072,7 @@ func _nian_golf(me: Fighter, p: Vector2, r: float, n: NianBoss, stage: PuppetSta
 ## comes down (Firecracker.apply_hit, as the Gong Golf ball's lob).
 static func _fc_range(charge: float, power: float) -> float:
 	var speed := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, charge) * sqrt(power)
-	var up := maxf(Rules.GONG_LOB_LIFT * smoothstep(Rules.GONG_LOB_FROM, 1.0, charge), Rules.PUPPET_FC_MIN_LIFT)
+	var up := maxf(Rules.PROP_LOB_LIFT * smoothstep(Rules.GONG_LOB_FROM, 1.0, charge), Rules.PUPPET_FC_MIN_LIFT)
 	return minf(speed, Rules.PROP_SPEED_MAX) * 2.0 * up / Rules.GRAVITY
 
 
