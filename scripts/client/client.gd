@@ -39,6 +39,22 @@ const CAMERA_POS := Vector3(0, 17, 13)
 const CAMERA_LOOK := Vector3(0, 0, 0.5)
 const GONG_CAMERA_POS := Vector3(0, 27, 21)
 const GONG_CAMERA_FOV := 32.5
+## Golf-Fu's hole flyover in the countdown (s of it): from the own fighter
+## along the path to the cup, a beat there, then a cut back to the fighter.
+const FLY_START := 0.15
+const FLY_AT_CUP := 2.0
+const FLY_BACK := 2.35
+const FLY_PULL := 1.3  ## how far back the camera stands in the flyover (x the usual)
+## Golf-Fu's ball framing: the camera leans toward the own ball once it is
+## FRAME_NEAR..FRAME_FULL m from the fighter, and lets it go from FRAME_FAR to
+## FRAME_GONE m (the off-screen arrow's job then); it leans at most FRAME_SHIFT m
+## and stands up to FRAME_PULL further back, so the fighter stays in view.
+const FRAME_NEAR := 8.0
+const FRAME_FULL := 18.0
+const FRAME_FAR := 32.0
+const FRAME_GONE := 42.0
+const FRAME_SHIFT := 6.0
+const FRAME_PULL := 0.22
 ## Boss Rush: the camera keeps the fighters, the Boss and its lane in view,
 ## between BOSS_CAMERA_NEAR and BOSS_CAMERA_FAR times the usual camera's
 ## distance, its centre at most BOSS_CAMERA_DRIFT of the arena's radius off
@@ -297,6 +313,16 @@ var _charge_bar: ProgressBar
 var _projectile_mark: ColorRect
 var _projectile_fx: ChargeProjectileFx
 var _course_score: Label
+## Golf-Fu over the course: the off-screen ball arrow, the hole map, the "your
+## ball went HERE" moment (BallMovedFx, in the hole's view) and what finds the
+## moves (docs/golf-fu-course.md, Engine changes item 8).
+var _ball_arrow: GolfFuBallArrow
+var _hole_map: GolfFuHoleMap
+var _ball_watch := GolfFuBallWatch.new()
+var _ball_moved: BallMovedFx
+## Golf-Fu's camera: how far back it stands (1: CAMERA_POS), eased toward
+## framing the own ball or the flyover's wider view.
+var _cam_pull := 1.0
 var _sig_icon: SignatureCooldown
 var _cut_hint: Label  ## "Space: Flash Cut" over the charge bar once the charge is full
 var _flash_rect: ColorRect
@@ -744,6 +770,9 @@ func _on_snapshot(data: Dictionary) -> void:
 		_projectile_fx.clear()
 		_snaps.clear()
 		me = null
+		_ball_watch.reset()
+		if is_instance_valid(_ball_moved):
+			_ball_moved.stop()
 		_end_victory()
 		_render_tick = float(data["k"]) - INTERP_DELAY_TICKS
 		# The countdown opens with a run through the bamboo, the mist torn away well before Hajime.
@@ -786,6 +815,8 @@ func _on_snapshot(data: Dictionary) -> void:
 			_tutorial.event(ev, my_id)
 		if _nian_lao != null:
 			_nian_lao.on_event(ev, data)
+		if _hazard is GolfFu:
+			_ball_watch.on_event(ev)
 		_on_event(ev, data)
 		if opts.has("screenshot") and latest.has("boss"):
 			_queue_boss_shot(String(ev["t"]))
@@ -812,6 +843,8 @@ func _on_snapshot(data: Dictionary) -> void:
 				_queue_boss_shot("ai_big_%d" % int(ev["p"]))
 		if String(ev["t"]) == "prop_wake" and opts.has("screenshot") and _wake_shot_at < 0.0 and _wake_shots < 6:
 			_wake_shot_at = _match_time + 0.35  # a moment after an awakened prop starts its effect
+	if _hazard is GolfFu:
+		_golf_fu_moves(_hazard as GolfFu)
 
 
 ## Effects and sounds for one event of the round (RoundSim.events).
@@ -910,6 +943,8 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			# Golf-Fu's Front-runner lantern lights (a festival drum BONG) or
 			# blows out (a soft wind-chime).
 			_sfx.play("golf_fu_front_runner_on" if bool(ev["on"]) else "golf_fu_front_runner_off", -4.0)
+			if opts.has("screenshot") and bool(ev["on"]):
+				_queue_boss_shot("front_runner")
 		"ringout":
 			_sfx.play("ring_out", -6.0)
 			_sfx.play("%s_ring_out" % _animal_of(int(ev["id"])), -2.0)
@@ -1821,7 +1856,8 @@ func _process(delta: float) -> void:
 			_hair_clone.look(id, view, me.state, me.animal, true)
 			_fishing_line.look(id, view, me.state, me.state_time, me.animal, _views)
 			_sig_fx.light_look(id, view, me.animal, me.sig_buff, me.slow_time, delta)
-			_front_runner_look(view, me.front_runner, delta)
+			_front_runner_look(view, me.front_runner or (opts.has("golf-hud-demo") and _hazard is GolfFu
+				and float(latest.get("ft", 0.0)) >= GOLF_HUD_DEMO_LANTERN), delta)
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -1911,6 +1947,7 @@ func _process(delta: float) -> void:
 		_cam_fov = _director.place_camera(_camera, jitter, delta)
 	else:
 		_place_camera(jitter)
+	_golf_fu_hud(delta)
 	if dancing:
 		_maybe_victory_screenshot(_victory_time(_victory_id))
 	_fov_kick = maxf(0.0, _fov_kick - delta * 4.0)
@@ -1947,6 +1984,8 @@ func _place_camera(jitter: Vector3) -> void:
 		var lens_scale := maxf(1.0, (16.0 / 9.0) / aspect)
 		_cam_fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(GONG_CAMERA_FOV) * 0.5) * lens_scale))
 	var follow := Vector3.ZERO
+	var fly := _flyover_u() if _hazard is GolfFu else -1.0
+	var pull := 1.0
 	if _hazard is GolfFu and GolfFu.winds((_hazard as GolfFu).layout()):
 		# Along the winding path with the own fighter (or its ball), kept over
 		# the fairway (its nearest centreline point) and at that height.
@@ -1957,22 +1996,48 @@ func _place_camera(jitter: Vector3) -> void:
 			focus = Vector2(own_ball.pos.x, own_ball.pos.z)
 		if me != null and me.is_in():
 			focus = Vector2(_own_pos.x, _own_pos.z)
+			if fly < 0.0 and own_ball != null:
+				var framed := _frame_ball(focus, own_ball)
+				focus = framed[0]
+				pull = float(framed[1])
+		if fly >= 0.0:
+			# The flyover: along the path from where the fighter stands to the cup.
+			var from_s := float(GolfFu.path_nearest(spec, focus)[1])
+			focus = GolfFu.path_point(spec, lerpf(from_s, GolfFuPath.path_length(spec), fly), 0.0)
+			pull = lerpf(1.0, FLY_PULL, smoothstep(0.0, 0.3, fly))
 		var nearest := GolfFu.path_nearest(spec, focus)
 		var near: Vector2 = nearest[0]
 		focus = near + (focus - near).limit_length(GolfFu.width_at(spec, float(nearest[1])))
-		_course_camera = focus if is_inf(_course_camera.x) else _course_camera.lerp(focus, 1.0 - exp(-5.0 * _anim_dt))
+		var rate := 14.0 if fly >= 0.0 else 5.0
+		if fly < 0.0 and int(latest.get("ph", -1)) == RoundSim.Phase.COUNTDOWN:
+			_course_camera = focus  # cut back from the flyover
+		_course_camera = focus if is_inf(_course_camera.x) else _course_camera.lerp(focus, 1.0 - exp(-rate * _anim_dt))
 		follow = Vector3(_course_camera.x, _hazard.ground_height(Vector3(near.x, 0, near.y)), _course_camera.y)
 	elif _hazard is GolfFu:
 		var own_ball := (_hazard as GolfFu).ball_for(my_id)
 		var at_x := own_ball.pos.x if own_ball != null else 0.0
 		if me != null and me.is_in():
 			at_x = _own_pos.x
+			if fly < 0.0 and own_ball != null:
+				var framed := _frame_ball(Vector2(_own_pos.x, _own_pos.z), own_ball)
+				at_x = (framed[0] as Vector2).x
+				pull = float(framed[1])
 		var limit := Rules.GOLF_FU_HALF.x - 15.0
 		at_x = clampf(at_x, -limit, limit)
+		if fly >= 0.0:
+			var cup_x := clampf(((_hazard as GolfFu).layout()["cup"] as Vector2).x, -limit, limit)
+			at_x = lerpf(at_x, cup_x, fly)
+			pull = lerpf(1.0, FLY_PULL, smoothstep(0.0, 0.3, fly))
+		if fly < 0.0 and int(latest.get("ph", -1)) == RoundSim.Phase.COUNTDOWN:
+			_course_camera_x = at_x  # cut back from the flyover
 		_course_camera_x = at_x if is_inf(_course_camera_x) else lerpf(_course_camera_x, at_x, 1.0 - exp(-7.0 * _anim_dt))
 		follow.x = _course_camera_x
 		# Up and down the course's slopes with the hole.
 		follow.y = _hazard.ground_height(Vector3(_course_camera_x, 0, 0))
+	if _hazard is GolfFu:
+		# Stands back for the flyover and to frame the own ball (ball framing).
+		_cam_pull = pull if fly >= 0.0 else lerpf(_cam_pull, pull, 1.0 - exp(-3.0 * _anim_dt))
+		home *= _cam_pull
 	var base_look := CAMERA_LOOK + follow
 	if _boss_view != null:
 		_frame_boss_fight()
@@ -1986,6 +2051,31 @@ func _place_camera(jitter: Vector3) -> void:
 	var at := (home + follow).lerp(_cam_focus + VICTORY_CAM_OFFSET, b)
 	var look := base_look.lerp(_cam_focus + VICTORY_CAM_LOOK, b)
 	_camera.look_at_from_position(at + jitter, look + jitter)
+
+
+## Golf-Fu's flyover (docs/golf-fu-course.md, Engine changes item 8): during
+## the countdown, 0 with the own fighter to 1 at the cup (eased), from the
+## snapshot's phase clock; -1 when it is not flying (before FLY_START, after
+## the cut back at FLY_BACK, in the fight, a trailer shot).
+func _flyover_u() -> float:
+	if _director != null or int(latest.get("ph", -1)) != RoundSim.Phase.COUNTDOWN or latest.has("boss"):
+		return -1.0
+	var pt := float(latest.get("pt", 0.0))
+	if pt < FLY_START or pt >= FLY_BACK:
+		return -1.0
+	return smoothstep(FLY_START, FLY_AT_CUP, pt)
+
+
+## Golf-Fu's ball framing: the focus leaned from the fighter toward its ball
+## when the ball is far or flying (at most FRAME_SHIFT m), and how far back the
+## camera should stand: [focus, pull].
+func _frame_ball(fighter: Vector2, ball: GongBall) -> Array:
+	var to := Vector2(ball.pos.x, ball.pos.z) - fighter
+	var d := to.length()
+	var w := smoothstep(FRAME_NEAR, FRAME_FULL, d) * (1.0 - smoothstep(FRAME_FAR, FRAME_GONE, d))
+	if ball.pos.y > 0.6:
+		w = maxf(w, 0.6 * (1.0 - smoothstep(FRAME_FAR, FRAME_GONE, d)))  # flying: take it in sooner
+	return [fighter + (to * 0.4).limit_length(FRAME_SHIFT) * w, 1.0 + FRAME_PULL * w]
 
 
 ## Eases the Gongball camera toward framing the ball and every fighter on
@@ -2653,7 +2743,9 @@ func _queue_boss_shot(kind: String) -> void:
 		"nian_cut_snap": [0.12, 3], "nian_string_hit": [0.04, 3], "ringout": [0.7, 2],
 		"nian_rage": [0.6, 1], "nian_lash_warn": [0.6, 2], "nian_collapse": [0.8, 1], "nian_eye": [1.5, 1], "nian_routine": [0.5, 3], "nian_lie": [0.05, 2], "nian_jerk_warn": [0.3, 6],
 		"firecracker_hit": [0.25, 2], "curtain_warn": [0.9, 2], "curtain_sweep": [0.4, 2],
-		"puppet_rim_crack": [2.7, 2]}
+		"puppet_rim_crack": [2.7, 2],
+		"golf_fu_fly_1": [0.9, 2], "golf_fu_fly_2": [1.7, 2], "golf_fu_fly_3": [2.6, 2], "golf_fu_arrow": [0.15, 4],
+		"golf_fu_here": [0.8, 3], "golf_fu_here_streak": [0.3, 2], "front_runner": [0.8, 2]}
 	if not plan.has(kind):
 		return
 	var n := int(_boss_shot_tags.get(kind, 0))
@@ -3007,6 +3099,121 @@ func _nearest_opponent(view: Node3D) -> float:
 			continue
 		best = minf(best, Vector2(o.position.x - view.position.x, o.position.z - view.position.z).length())
 	return best
+
+
+## Golf-Fu's HUD over the course, each frame after the camera is placed: the
+## off-screen arrow for the own ball and the hole map with every ball and
+## fighter, from what is drawn this frame (the client only reads the sim).
+func _golf_fu_hud(delta: float) -> void:
+	var course := _hazard as GolfFu
+	var ph := int(latest.get("ph", -1))
+	var shown: bool = course != null and in_match and _director == null and (latest.get("boss", []) as Array).is_empty()
+	var own_ball := course.ball_for(my_id) if shown else null
+	var holed := bool((latest.get("fu", {}) as Dictionary).get("holed", false))
+	if me != null:
+		_ball_arrow.set_look(_color_of(my_id), me.animal)
+	var ball_at := _drawn_ball(course, own_ball) if own_ball != null else Vector3.ZERO
+	var arrow_was := _ball_arrow.is_showing()
+	_ball_arrow.track(_camera, ball_at, _own_pos,
+		own_ball != null and me != null and ph == RoundSim.Phase.FIGHT and not holed and ball_at.y > -3.0, delta)
+	if opts.has("screenshot") and shown:
+		if _ball_arrow.is_showing() and not arrow_was:
+			_queue_boss_shot("golf_fu_arrow")
+		if ph == RoundSim.Phase.COUNTDOWN and float(latest.get("pt", 9.0)) < 0.3 and not _boss_shot_tags.has("fly_r%d" % _round):
+			_boss_shot_tags["fly_r%d" % _round] = 1  # the flyover, once a Round
+			for k in ["golf_fu_fly_1", "golf_fu_fly_2", "golf_fu_fly_3"]:
+				_queue_boss_shot(k)
+	if shown and opts.has("golf-hud-demo"):
+		_golf_hud_demo(course)
+	_hole_map.set_hole(_arena_id if shown else "", course.layout() if shown else {})
+	_hole_map.visible = shown and _hole_map.has_map() and ph != RoundSim.Phase.OVER
+	if not _hole_map.visible:
+		return
+	_hole_map.place(_hud.get_rect())
+	var marks: Array = []
+	for id: int in course.balls:
+		var shot := course.ball_for(id)
+		if shot.pos.y > -3.0:  # not sunk or fallen away (a Dunk)
+			marks.append([GolfFuHoleMap.Mark.BALL, Vector2(shot.pos.x, shot.pos.z), _color_of(id), id == my_id, false])
+	for fa: Array in latest["f"]:
+		var id := int(fa[0])
+		var state := int(fa[9])
+		if state == Fighter.State.FALLING or state == Fighter.State.OUT or not _views.has(id):
+			continue
+		var at := _own_pos if id == my_id and me != null else (_views[id] as Node3D).position
+		var leading := me.front_runner if id == my_id and me != null else int(fa[15]) & 64 != 0
+		marks.append([GolfFuHoleMap.Mark.FIGHTER, Vector2(at.x, at.z), _color_of(id), id == my_id, leading])
+	_hole_map.set_marks(marks)
+
+
+## A Golf-Fu ball's centre as drawn (the hole's view eases it; else from the sim).
+func _drawn_ball(course: GolfFu, shot: GongBall) -> Vector3:
+	var targets: Dictionary = _arena_view.get("ball_targets") if _arena_view != null else {}
+	var node := targets.get(shot.id) as Node3D
+	if node != null and node.is_inside_tree():
+		return node.global_position
+	return Vector3(shot.pos.x, course.ground_height(shot.pos) + shot.pos.y + Rules.GONG_BALL_RADIUS, shot.pos.z)
+
+
+## After each snapshot: the balls moved somewhere else (GolfFuBallWatch) get
+## their "your ball went HERE" moment (BallMovedFx); the own ball's off-screen
+## arrow pulses.
+func _golf_fu_moves(course: GolfFu) -> void:
+	var at := {}
+	for id: int in course.balls:
+		at[id] = course.ball_for(id).pos
+	_ball_watch.watch(at, LookTime.now())
+	for id: int in _ball_watch.take_undone():
+		if id == my_id and is_instance_valid(_ball_moved):
+			_ball_moved.stop()
+	for m: Array in _ball_watch.take():
+		_ball_went_here(course, int(m[0]), m[1], m[2])
+
+
+## The "your ball went HERE" moment for one moved ball (from, to: on the floor).
+func _ball_went_here(course: GolfFu, id: int, from: Vector2, to: Vector2) -> void:
+	if _arena_view == null:
+		return
+	if not is_instance_valid(_ball_moved) or _ball_moved.get_parent() != _arena_view:
+		_ball_moved = BallMovedFx.new()
+		_arena_view.add_child(_ball_moved)
+	_ball_moved.moved(Vector3(from.x, course.ground_height(Vector3(from.x, 0, from.y)), from.y),
+		Vector3(to.x, course.ground_height(Vector3(to.x, 0, to.y)), to.y), _color_of(id), id == my_id)
+	if id == my_id:
+		_ball_arrow.pulse()
+		_sfx.play("ui_click", -10.0, 1.4)  # a soft tick: quiet enough not to stack
+		if opts.has("screenshot"):
+			_queue_boss_shot("golf_fu_here_streak")
+			_queue_boss_shot("golf_fu_here")
+
+
+## --golf-hud-demo (debug, look only): in a Golf-Fu fight the own fighter wears
+## the Front-runner's lantern from GOLF_HUD_DEMO_LANTERN s, and its ball gets a
+## "went HERE" moment at each of GOLF_HUD_DEMO_MOVES s (from 25 m on toward the
+## cup to where it is), so they can be seen without waiting for the real thing.
+const GOLF_HUD_DEMO_LANTERN := 6.0
+const GOLF_HUD_DEMO_MOVES: Array[float] = [9.0, 21.0, 33.0]
+
+
+func _golf_hud_demo(course: GolfFu) -> void:
+	var ft := float(latest.get("ft", 0.0))
+	var shot := course.ball_for(my_id)
+	if shot == null or int(latest.get("ph", -1)) != RoundSim.Phase.FIGHT:
+		return
+	if ft >= GOLF_HUD_DEMO_LANTERN and not _boss_shot_tags.has("demo_lantern") and opts.has("screenshot"):
+		_boss_shot_tags["demo_lantern"] = 1
+		_queue_boss_shot("front_runner")
+	for at: float in GOLF_HUD_DEMO_MOVES:
+		var tag := "demo_move_%d" % roundi(at)
+		if ft >= at and not _boss_shot_tags.has(tag):
+			_boss_shot_tags[tag] = 1
+			var to := Vector2(shot.pos.x, shot.pos.z)
+			var from := to + Vector2(25.0, 0.0)
+			var spec := course.layout()
+			if GolfFu.winds(spec):
+				var s := float(GolfFu.path_nearest(spec, to)[1])
+				from = GolfFu.path_point(spec, minf(s + 25.0, GolfFuPath.path_length(spec)), 0.0)
+			_ball_went_here(course, my_id, from, to)
 
 
 ## Golf-Fu's Front-runner lantern over this fighter's head (FrontRunnerLantern).
@@ -5135,6 +5342,10 @@ func _build_ui() -> void:
 	_course_score.add_theme_color_override("font_outline_color", UiStyle.INK)
 	_course_score.add_theme_constant_override("outline_size", 8)
 	_course_score.visible = false
+	_hole_map = GolfFuHoleMap.new()
+	_hud.add_child(_hole_map)
+	_ball_arrow = GolfFuBallArrow.new()
+	_hud.add_child(_ball_arrow)
 	# Top right, clear of the row of Balance gauges on the left: Round, Arena, clock.
 	_plaque = HudPlaque.new()
 	_hud.add_child(_plaque)
@@ -5884,13 +6095,14 @@ func _build_room_extras(parent: Control) -> void:
 	_style_small_quiet(_rung_picker)
 	_hole_picker = OptionButton.new()
 	_hole_picker.tooltip_text = "Play every hole of the course, or one hole alone"
-	_hole_picker.add_item("Full course")
-	for h: String in Rules.GOLF_FU_COURSES:
-		_hole_picker.add_item(String(Rules.GOLF_FU_COURSES[h]["title"]))
+	# Each item keeps its hole id (the full course, the holes, and on a
+	# --test-holes run every test hole: GolfFuHolePicks).
+	for h: String in GolfFuHolePicks.ids(Rules.test_holes):
+		_hole_picker.add_item(GolfFuHolePicks.title(h))
+		_hole_picker.set_item_metadata(_hole_picker.item_count - 1, h)
 	_hole_picker.item_selected.connect(func(index: int) -> void:
 		_sfx.play("ui_click", -3.0)
-		if index <= Rules.GOLF_FU_COURSES.size():  # past the list: a test hole, already chosen
-			Net.set_hole(Rules.GOLF_FU_FULL_COURSE if index == 0 else String(Rules.GOLF_FU_COURSES.keys()[index - 1])))
+		Net.set_hole(String(_hole_picker.get_item_metadata(index))))
 	_style_small_quiet(_hole_picker)
 	_stock_picker = OptionButton.new()
 	_stock_picker.tooltip_text = "Stocks each fighter starts with every Round"
@@ -5943,16 +6155,17 @@ func _refresh_room_buttons() -> void:
 	_rung_picker.select(Rules.clean_rung(int(room.get("rung", 0))))
 	_hole_picker.visible = not training and mode == Rules.MODE_GOLF_FU
 	var hole := String(room.get("hole", Rules.GOLF_FU_FULL_COURSE))
-	var at := Rules.GOLF_FU_COURSES.keys().find(hole) + 1  # 0: the full course
-	if at == 0 and Rules.is_golf_fu_test_hole(hole):
-		# A test hole (--hole on a --test-holes host): its own item at the end.
-		var title := String(Rules.golf_fu_hole(hole).get("title", hole))
-		if _hole_picker.item_count == Rules.GOLF_FU_COURSES.size() + 1:
-			_hole_picker.add_item(title)
-		else:
-			_hole_picker.set_item_text(_hole_picker.item_count - 1, title)
+	var at := -1
+	for i in _hole_picker.item_count:
+		if String(_hole_picker.get_item_metadata(i)) == hole:
+			at = i
+	if at < 0 and Rules.is_golf_fu_test_hole(hole):
+		# A test hole the host chose that this game doesn't list (it runs
+		# without --test-holes): its own item at the end, kept.
+		_hole_picker.add_item(GolfFuHolePicks.title(hole))
+		_hole_picker.set_item_metadata(_hole_picker.item_count - 1, hole)
 		at = _hole_picker.item_count - 1
-	_hole_picker.select(at)
+	_hole_picker.select(maxi(0, at))
 	_twists_check.visible = not training and not golf and not boss
 	_arena_select.visible = not golf and not boss
 	_dummy_button.visible = training
