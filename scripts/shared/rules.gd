@@ -582,7 +582,7 @@ const BOT_GLIDE_MAX := 5.0         ## and this far
 ## input delay, a --bot client's ClientLink): it keeps to a press or a let-go
 ## this long before it takes the fighter's state as the answer.
 const BOT_INPUT_LAG_TICKS := NET_INPUT_DELAY_MAX + 1
-const BOT_DANCE_KEEN := 1.5         ## the Lotus Dance's weight as an answer to a blow, times its Signature keenness
+const BOT_DANCE_KEEN := 0.3         ## the Lotus Dance's weight as an answer to a blow, times its Signature keenness
 const BOT_DANCE_LEAD := 0.6         ## s before the blow it reads that it starts the dance (it lasts 2 s)
 const BOT_PATIENT := 0.5            ## patience from which it steps out of reach of a charging opponent
 const BOT_SCURRY_RANGE := 2.0       ## m: Cheesy Scurry right under a target this close (or to slip away)

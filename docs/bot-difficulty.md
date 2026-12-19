@@ -103,19 +103,24 @@ Every animal plays the same (Parries 10-12 a minute, 65-70% of reactions under 1
 - It takes openings it sees (a whiff, a spent Parry, a Flash Cut's or a shot's stand-still) with a quick blow, by the level's `opening` chance, and may hold its charge through a Parry it sees (`bait`).
 - Every so often (the level's `tempo`) it chooses its next move: its Signature at a good moment (or a poor one, `sig_waste`), a dash through a prop to awaken it, in for a blow (a walked-in Combo or a Swing charged quick, past half or full), a Flash Cut, or a shot from range. `mistake` makes some Swings whiffs out of reach or mistimed, and some Parries wild.
 - It keeps its animal's spacing, circles to stand between its target and the middle (more so when ahead or low on Balance; `craft` scales it), keeps `BOT_EDGE_MARGIN` from the edge (more in a Gong of Fury), steers out of Hazards, coconut shadows, a Firecracker String's lane and an Earthquake's rim, goes for a Golden Peach it is nearest to, and below `BOT_LOW_BALANCE` keeps toward the middle.
-- Signature "good moments": a dash or the Iron Wall Charge with the target in its path (or two caught by the stomp) and a safe path; Catch of the Day down the line; Ping-Pong Smash in its lane; Monsoon Trumpet with someone in the cone; Bounce Bounce Pounce from inside the edge; Hair Clone under pressure or to sneak round; Lotus Dance as a charge comes; Pouch Punch where the bound lands by the target and not off the edge; Power Chord and Umbrella Glide onto a target on the floor; Cheesy Scurry close in or to slip away; Horn Beam with the target outward of it. Its Recovery only when the Knockback would carry it off.
+- Signature "good moments": a dash or the Iron Wall Charge with the target in its path (or two caught by the stomp) and a safe path; Catch of the Day down the line; Ping-Pong Smash in its lane; Monsoon Trumpet with someone in the cone; Bounce Bounce Pounce from inside the edge; Hair Clone under pressure or to sneak round; Lotus Dance as an answer to a blow it reads coming; Pouch Punch where the bound lands by the target and not off the edge; Power Chord and Umbrella Glide onto a target on the floor; Cheesy Scurry close in or to slip away; Horn Beam with the target outward of it. Its Recovery only when the Knockback would carry it off.
 - Tests: `tests/net/test_bot_level_brains.gd` (tables, reaction floor with some Parries failed, same seed same inputs at every level, no own-move falls on every Arena, other modes unchanged, charged Swings, shots and Flash Cuts with inputs 1 and 3 ticks late).
 
-**Measured** (seed 1, `--reps 1 --ffa 0` versus; 1v1 every animal pair, every Arena, both seatings):
+**Measured** (seed 1, `--reps 1 --ffa 0` versus; 1v1 every animal pair, every Arena, both seatings). Level against level is measured with both bots' inputs one tick late (`+lag=34`), as in every real match (Room input delay); against the frozen bot without:
 
-| | win rate | Elo |
-|---|---|---|
-| Hard over Easy | 92.9% | +447 |
-| Hard over Normal | 78.0% | +220 |
-| Normal over Easy | 76.1% | +201 |
-| Easy over frozen | 38.1% | -85 |
-| Normal over frozen | 61.4% | +80 |
-| Hard over frozen | 86.4% | +321 |
+| | win rate | Elo | average round |
+|---|---|---|---|
+| Hard over Easy (both 1 tick late) | 93.1% | +452 | 63.1 s |
+| Hard over Normal (both 1 tick late) | 76.2% | +202 | 69.7 s |
+| Normal over Easy (both 1 tick late) | 80.7% | +248 | 74.1 s |
+| Normal 1 tick late over Normal on time | 41.1% | -63 | 82.3 s (before the level retune) |
+| Easy over frozen | 43.7% | -44 | 73.3 s |
+| Normal over frozen | 73.3% | +175 | 67.7 s |
+| Hard over frozen | 90.0% | +382 | 60.7 s |
+
+Normal against itself 1 tick late: 76.5 s a round, 1% Sudden death (the old bot: 66.8 s, but 2-11% of its Ring-outs were its own falls). Before the input-delay fix the same run gave 99.5 s, 18% Sudden death and no Flash Cuts at all: every planned Swing was let go the tick after it was pressed.
+
+The table below is from the first build (before the input-delay fix and retune), kept for the shape of play:
 
 How they play (against the frozen bot; Parry land% depends on the opponent, so the level-vs-level rows are the fairer comparison: Easy 39%, Normal 46-48%, Hard 50-51%):
 
@@ -128,9 +133,10 @@ How they play (against the frozen bot; Parry land% depends on the opponent, so t
 | Falls it caused itself (own move) | 0.6% (0.0%) | 0.9% (0.0%) | 1.4% (0.0%) | 2-6% (0.1%) |
 | Time near the rim | 6.4% | 4.2% | 4.5% | 6-8% |
 
-Animal fairness (`--reps 3 --ffa 600 --by-animal`, each level against itself; per-animal noise is up to ~9 points):
-- Hard 1v1: 37.8 (mouse) to 63.9 (panda), spread about as today's (36.0 to 62.5). Its FFA shares run 0.57 (rhino) to 1.92 (duck), wider than today's (0.48 to 1.50).
-- Normal 1v1 is less even: 26.1 (mouse) and 33.3 (crane) to 71.1 (rabbit) and 68.8 (frog). At Normal's slower reactions the Light shooters and burrowers do well and the patient Crane and the Mouse poorly. Open for the balance pass.
+Animal fairness (`--reps 3 --ffa 0`, each level against itself with inputs 1 tick late; per-animal noise is up to ~9 points):
+- Hard 1v1: 36.1 (unicorn) to 67.7 (panda), Crane 66.6; a little wider than today's bot (36.0 to 62.5).
+- Normal 1v1: 35.2 (mouse) and 36.8 (unicorn) to 68.4 (frog) and 61.0 (duck); before this pass 26.1 (mouse) and 27-33 (crane) to 71-73 (rabbit, frog). Signatures are less keen (Rabbit, Frog, Kangaroo, Tiger, Bear), Signature Telegraphs (dash, burrow, flurry, bounce, beam, strike) are read and answered, and the Crane's Lotus Dance is now one of its answers to a blow rather than a tempo choice.
+- The Mouse stays lowest at Normal (35%) after its Cheesy Scurry was kept to 2 m and it was given more full charges (`full` 0.6). The old bot's Mouse won 54%, so it is how the bots play it, not (only) the fighter; open for the balance pass.
 - Personalities show in `--by-animal` (Hard): the Crane and the Panda Parry most (8.6 and 8.5 a minute), the Crane Dodges a lot (5.9) but punishes few whiffs (20%); Rhino and Bear Parry seldom (about 3 a minute) and stand closest (13% of the time inside 0.8 reaches); the Elephant is almost never more than 4 reaches off (4%); the Rabbit, Mouse and Duck keep 2-4 reaches off (43-45% of the time) and Dodge and Flash Cut most.
 
 ## Decided
