@@ -644,7 +644,10 @@ func _refresh_lobby() -> void:
 		var you := "  (you)" if int(p["id"]) == my_id else ""
 		lines.append("•  %s — %s%s" % [p["name"], Rules.title_of(String(p["animal"])), you])
 	_lobby_players.text = "\n".join(lines)
-	_roster.set_players(room["players"], my_id, _teams_on(), _chip_colors(), _may_set_bot_levels(), not training)
+	# The level pill only where bots play by it: not Training, Boss Rush, Golf-Fu or Gongball.
+	var levels_count := not training and not String(room.get("mode", "")) in [Rules.MODE_BOSS_RUSH, Rules.MODE_GOLF_FU,
+		Rules.MODE_GONG_GOLF]
+	_roster.set_players(room["players"], my_id, _teams_on(), _chip_colors(), _may_set_bot_levels(), levels_count)
 	_refresh_room_buttons()
 	_arena_select.set_choice(String(room.get("arena", Rules.RANDOM_ARENA)))
 	_twists_check.set_pressed_no_signal(bool(room.get("twists", Rules.TWISTS_DEFAULT_ON)))

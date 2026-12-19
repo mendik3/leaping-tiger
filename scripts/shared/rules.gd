@@ -483,11 +483,11 @@ const BOT_DEFAULT_LEVEL := "normal"
 ##                  its target and the middle, so its blows push them out
 const BOT_LEVELS := {
 	"easy": {"react": 0.45, "jitter": 0.15, "parry_error": 0.17, "parry_late": 0.08, "read": 0.5, "opening": 0.35,
-		"bait": 0.1, "mistake": 0.3, "sig_waste": 0.3, "heed": 0.55, "tempo": 1.3, "aggro": 0.7, "craft": 0.25},
-	"normal": {"react": 0.28, "jitter": 0.1, "parry_error": 0.09, "parry_late": 0.02, "read": 0.8, "opening": 0.75,
-		"bait": 0.5, "mistake": 0.1, "sig_waste": 0.08, "heed": 0.85, "tempo": 1.15, "aggro": 0.95, "craft": 0.6},
+		"bait": 0.1, "mistake": 0.3, "sig_waste": 0.3, "heed": 0.55, "tempo": 1.05, "aggro": 0.7, "craft": 0.25},
+	"normal": {"react": 0.28, "jitter": 0.1, "parry_error": 0.1, "parry_late": 0.02, "read": 0.8, "opening": 0.75,
+		"bait": 0.5, "mistake": 0.15, "sig_waste": 0.08, "heed": 0.85, "tempo": 0.85, "aggro": 1.05, "craft": 0.6},
 	"hard": {"react": 0.18, "jitter": 0.06, "parry_error": 0.045, "parry_late": 0.0, "read": 1.0, "opening": 0.95,
-		"bait": 0.85, "mistake": 0.03, "sig_waste": 0.0, "heed": 1.0, "tempo": 0.65, "aggro": 1.1, "craft": 1.0},
+		"bait": 0.85, "mistake": 0.03, "sig_waste": 0.0, "heed": 1.0, "tempo": 0.5, "aggro": 1.1, "craft": 1.0},
 }
 ## No bot answers a threat sooner than this (s) after it shows: a charging
 ## opponent coming within its reach plus BOT_THREAT_SLACK m (as
@@ -506,13 +506,15 @@ const BOT_THREAT_SLACK := 1.0
 ##   sig       keenness on its Signature at a good moment
 ##   tip       (if given) where in its reach it strikes from, as a share of
 ##             it (0.8 if not)
+##   full      (if given) share of its Swings it charges full (else from
+##             BOT_FULL_SHARE and its keenness)
 const BOT_PERSONAS := {
 	"tiger": {"aggro": 0.45, "range": 1.15, "parry": 0.4, "dodge": 0.2, "back": 0.2, "shoot": 0.2, "cut": 0.5,
-		"combo": 0.45, "patience": 0.3, "sig": 0.4},
+		"combo": 0.45, "patience": 0.3, "sig": 0.25},
 	"rhino": {"aggro": 0.9, "range": 0.9, "parry": 0.12, "dodge": 0.08, "back": 0.1, "shoot": 0.05, "cut": 0.3,
 		"combo": 0.5, "patience": 0.05, "sig": 0.7},
 	"bear": {"aggro": 0.6, "range": 0.9, "parry": 0.15, "dodge": 0.08, "back": 0.12, "shoot": 0.05, "cut": 0.3,
-		"combo": 0.5, "patience": 0.1, "sig": 0.7},
+		"combo": 0.5, "patience": 0.1, "sig": 0.5},
 	"panda": {"aggro": 0.6, "range": 1.0, "parry": 0.4, "dodge": 0.1, "back": 0.15, "shoot": 0.1, "cut": 0.35,
 		"combo": 0.5, "patience": 0.4, "sig": 0.6},
 	"elephant": {"aggro": 0.9, "range": 0.95, "parry": 0.3, "dodge": 0.1, "back": 0.25, "shoot": 0.2, "cut": 0.25,
@@ -522,15 +524,15 @@ const BOT_PERSONAS := {
 	"crane": {"aggro": 0.5, "range": 1.5, "parry": 0.45, "dodge": 0.35, "back": 0.2, "shoot": 0.2, "cut": 0.45,
 		"combo": 0.45, "patience": 0.5, "sig": 0.8},
 	"kangaroo": {"aggro": 0.7, "range": 2.1, "parry": 0.25, "dodge": 0.3, "back": 0.15, "shoot": 0.1, "cut": 0.45,
-		"combo": 0.55, "patience": 0.2, "sig": 0.6},
+		"combo": 0.55, "patience": 0.2, "sig": 0.35},
 	"rabbit": {"aggro": 0.45, "range": 2.4, "parry": 0.25, "dodge": 0.45, "back": 0.3, "shoot": 0.3, "cut": 0.45,
-		"combo": 0.6, "patience": 0.4, "sig": 0.7},
+		"combo": 0.6, "patience": 0.4, "sig": 0.35},
 	"mouse": {"aggro": 0.6, "range": 2.2, "parry": 0.25, "dodge": 0.45, "back": 0.3, "shoot": 0.65, "cut": 0.35,
-		"combo": 0.7, "patience": 0.35, "sig": 0.7},
+		"combo": 0.7, "patience": 0.35, "sig": 0.7, "full": 0.6},
 	"duck": {"aggro": 0.5, "range": 2.6, "parry": 0.3, "dodge": 0.35, "back": 0.35, "shoot": 0.75, "cut": 0.35,
 		"combo": 0.6, "patience": 0.45, "sig": 0.7},
 	"frog": {"aggro": 0.55, "range": 2.0, "parry": 0.3, "dodge": 0.3, "back": 0.3, "shoot": 0.25, "cut": 0.35,
-		"combo": 0.65, "patience": 0.4, "sig": 0.5},
+		"combo": 0.65, "patience": 0.4, "sig": 0.3},
 	"unicorn": {"aggro": 0.85, "range": 1.2, "parry": 0.35, "dodge": 0.25, "back": 0.3, "shoot": 0.3, "cut": 0.4,
 		"combo": 0.55, "patience": 0.2, "sig": 0.85},
 }
@@ -576,6 +578,16 @@ const BOT_SIG_FAR := 6.0           ## and a poor moment out to this far
 const BOT_CLONE_MIN := 1.8         ## m: the Hair Clone sneaks round a target at least this far off
 const BOT_GLIDE_MIN := 2.0         ## m: Umbrella Glide onto a target between this far
 const BOT_GLIDE_MAX := 5.0         ## and this far
+## Ticks its inputs may take to reach its fighter in a real match (a Room's
+## input delay, a --bot client's ClientLink): it keeps to a press or a let-go
+## this long before it takes the fighter's state as the answer.
+const BOT_INPUT_LAG_TICKS := NET_INPUT_DELAY_MAX + 1
+const BOT_DANCE_KEEN := 1.5         ## the Lotus Dance's weight as an answer to a blow, times its Signature keenness
+const BOT_DANCE_LEAD := 0.6         ## s before the blow it reads that it starts the dance (it lasts 2 s)
+const BOT_PATIENT := 0.5            ## patience from which it steps out of reach of a charging opponent
+const BOT_SCURRY_RANGE := 2.0       ## m: Cheesy Scurry right under a target this close (or to slip away)
+const BOT_TELEGRAPH_FACING := 0.6   ## a Signature's Telegraph is read as coming at it within this cosine of its aim
+const BOT_TELEGRAPH_NEAR := 3.0     ## m: a burrow this close is read as coming up under it
 
 # Round
 const ARENA_RADIUS := 9.0

@@ -255,6 +255,46 @@ func test_other_modes_keep_their_bots() -> void:
 	t.done()
 
 
+## In a real match a bot's inputs reach its fighter a tick or more late
+## (Room's input delay, a --bot client's ClientLink): its planned Swings still
+## charge, its shots still fly and its Flash Cuts still go.
+func test_bots_still_charge_with_input_delay() -> void:
+	print("bots: with their inputs 1 and 3 ticks late they still charge Swings, shoot and Flash Cut")
+	var ok := true
+	var report: Array = []
+	for lag: int in [Rules.NET_INPUT_DELAY, Rules.NET_INPUT_DELAY_MAX]:
+		var charged := 0
+		var shots := 0
+		var cuts := 0
+		var pairs := [["rabbit", "tiger"], ["duck", "monkey"], ["mouse", "crane"]]
+		for k in pairs.size():
+			var m := brawl(pairs[k], "dojo", 500 + k)
+			var brains := {1: leveled(510 + k, "normal"), 2: leveled(520 + k, "hard")}
+			var queue: Array = []  # packed inputs waiting to reach the fighters
+			for tick in 50 * Rules.TICK_RATE:
+				var inp := {}
+				for id: int in brains:
+					inp[id] = (brains[id] as BotBrain).think_in_sim(m.sim, id).pack()
+				queue.append(inp)
+				var now: Dictionary = queue.pop_front() if queue.size() > lag else {}
+				m.step(_frames(now))
+				for ev: Dictionary in m.sim.events:
+					match String(ev["t"]):
+						"swing":
+							if float(ev["c"]) > 0.6:
+								charged += 1
+						"projectile_cast":
+							shots += 1
+						"flash_cut":
+							cuts += 1
+				if m.finished:
+					break
+		report.append("%d late: %d charged Swings, %d shots, %d Flash Cuts" % [lag, charged, shots, cuts])
+		ok = ok and charged >= 10 and shots >= 2 and cuts >= 2
+	t.check(ok, "; ".join(report))
+	t.done()
+
+
 func _frames(packed: Dictionary) -> Dictionary:
 	var out := {}
 	for id: int in packed:
