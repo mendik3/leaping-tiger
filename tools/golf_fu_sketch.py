@@ -404,7 +404,7 @@ HOLES = [
 
     dict(n=4, id="thunder_drums", title="Thunder Drums",
          mood="festival afternoon; red-lacquer drum towers, banners, warm orange haze",
-         main="taiko drums (balls and fighters), gong walls",
+         main="taiko drums (drum B throws fighters), gong walls, a dais kicker",
          path=[(-26, 18), (-18, 18), (-6, 18), (21, 18), (21, 0), (-24, 0), (-24, -15), (-2, -15), (0, -15), (8, -15)],
          bend=8, heights=[0, 0, 0, 0, 1.2, 1.2, 2.4, 2.4, 2.9, 2.9],
          stations=[(0, 6.5), (16, 6.5), (34, 4.5), (122, 4.5), (134, 5.0)],
@@ -418,8 +418,8 @@ HOLES = [
              dict(k="bumper", s=74, off=0, r=1.1), dict(k="bumper", s=34, off=1.5, r=1.0),
          ],
          brawl=[(10, 2.5, 4.0, ""), (13, -4.2, 2.6, ""), (88, 0, 3.5, "drum landing")],
-         notes=[(13, -4.2, "drum A: throws a ball, or a fighter who steps on it, onto leg 2", 10, 16),
-                (95, 2.6, "drum B: onto the top terrace (balls and fighters)", -8, -12),
+         notes=[(13, -4.2, "drum A: throws a ball onto leg 2 (balls only; a fighter just bounces)", 10, 16),
+                (95, 2.6, "drum B, a beat drum: balls, and fighters on the BOOM every 5 s", -8, -12),
                 (126, 0, "kicker: 9+ m/s flies the Slider onto the dais; soft rolls back", 4, 9),
                 (52, 0, "gong wall: a ball off a gong comes away faster (pinball)", 12, 9)]),
 

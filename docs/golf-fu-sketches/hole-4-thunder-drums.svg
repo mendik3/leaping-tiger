@@ -4,7 +4,7 @@
 <rect width="100%" height="100%" fill="#f6efe0"/><g transform="translate(0 245)">
 <rect width="100%" height="100%" fill="#f6efe0"/>
 <text x="20" y="38" font-size="26" font-weight="bold" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">Hole 4: Thunder Drums</text>
-<text x="20" y="64" font-size="15" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">144 m of path, ground 0.0 to 2.9 m, fairway 9.0 to 13 m wide (tee box 13 m). Built round: taiko drums (balls and fighters), gong walls.</text>
+<text x="20" y="64" font-size="15" fill="#3b2a1a" font-family="Helvetica, Arial, sans-serif">144 m of path, ground 0.0 to 2.9 m, fairway 9.0 to 13 m wide (tee box 13 m). Built round: taiko drums (drum B throws fighters), gong walls, a dais kicker.</text>
 <text x="20" y="86" font-size="14" font-style="italic" fill="#6b4f2a" font-family="Helvetica, Arial, sans-serif">Mood: festival afternoon; red-lacquer drum towers, banners, warm orange haze. Rough sketch, top-down; the camera looks from the bottom of the page.</text>
 <polygon points="206.4,634.6 212.1,634.6 212.1,781.7 206.4,781.7" fill="#6fa35a" stroke="#6fa35a" stroke-width="0.6" />
 <polygon points="212.1,634.6 217.7,634.6 217.7,781.7 212.1,781.7" fill="#6fa35a" stroke="#6fa35a" stroke-width="0.6" />
@@ -365,11 +365,11 @@
 <text x="200.3" y="311.8" font-size="12" text-anchor="middle" fill="#1e3a5f" font-weight="bold" font-family="Helvetica, Arial, sans-serif">2.4 m</text>
 <text x="500.5" y="259.1" font-size="12" text-anchor="middle" fill="#1e3a5f" font-weight="bold" font-family="Helvetica, Arial, sans-serif">2.9 m</text>
 <polyline points="353.4,660.6 466.6,841.6" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
-<rect x="466.6" y="827.6" width="425.8" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
-<text x="679.5" y="842.6" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">drum A: throws a ball, or a fighter who steps on it, onto leg 2</text>
+<rect x="466.6" y="827.6" width="465.4" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
+<text x="699.3" y="842.6" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">drum A: throws a ball onto leg 2 (balls only; a fighter just bounces)</text>
 <polyline points="321.0,475.1 230.5,339.4" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
-<rect x="8.0" y="325.4" width="333.4" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
-<text x="174.7" y="340.4" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">drum B: onto the top terrace (balls and fighters)</text>
+<rect x="8.0" y="325.4" width="419.2" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
+<text x="217.6" y="340.4" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">drum B, a beat drum: balls, and fighters on the BOOM every 5 s</text>
 <polyline points="390.8,334.9 436.1,436.7" fill="none" stroke="#6b4f2a" stroke-width="1.0" stroke-dasharray="2,2"/>
 <rect x="436.1" y="422.7" width="419.2" height="20" rx="4" fill="#fffaf0" fill-opacity="0.92" stroke="#6b4f2a" stroke-width="0.8"/>
 <text x="645.7" y="437.7" font-size="12" text-anchor="middle" fill="#3b2a1a" font-weight="normal" font-family="Helvetica, Arial, sans-serif">kicker: 9+ m/s flies the Slider onto the dais; soft rolls back</text>
