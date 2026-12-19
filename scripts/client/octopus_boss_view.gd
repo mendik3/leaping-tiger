@@ -915,8 +915,12 @@ func _place_wrap(on: bool, at: Vector2, base: Vector2, id: int = -1) -> void:
 			var u := clampf(_wrap_let / WRAP_RELEASE, 0.0, 1.0)
 			var b := _wrap.global_basis.orthonormalized()
 			_wrap.global_basis = b * Basis.from_scale(Vector3(1.0 + WRAP_LOOSEN * u, 1.0 - u, 1.0 + WRAP_LOOSEN * u) * _wrap_fit_now)
+			if _wrap_stub != null:
+				_wrap_stub.visible = false  # its tentacle has already let go
 			if u >= 1.0:
 				_wrap.visible = false
+				if _wrap_stub != null:
+					_wrap_stub.visible = true
 				_wrap_let = -1.0
 				if _wrap_anim != null:
 					_wrap_anim.stop()

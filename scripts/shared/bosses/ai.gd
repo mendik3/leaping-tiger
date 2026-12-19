@@ -1681,6 +1681,6 @@ func to_snapshot() -> Array:
 		lock_each, fired]
 
 
-## The tentacle (or Part) the last strike was aimed at, -1 for its head.
+## The Part the last strike was aimed at (possibly one already broken), -1 for its body.
 func struck_part() -> int:
 	return aimed_part

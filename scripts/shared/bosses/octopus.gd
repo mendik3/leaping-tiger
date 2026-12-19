@@ -1525,7 +1525,7 @@ func _barrel_smash(sim: RoundSim, i: int) -> void:
 	sim.events.append({"t": "octopus_barrel_smash", "by": barrel_by[i], "s": barrel_serial[i], "dmg": dmg,
 		"x": at.x, "z": at.y})
 	sim.events.append({"t": "boss_hit", "by": barrel_by[i], "dmg": dmg, "stun": true, "sig": false, "shock": false,
-		"x": at.x, "z": at.y, "hp": maxf(0.0, health - dmg)})
+		"x": at.x, "z": at.y, "hp": maxf(0.0, health - dmg), "part": -1})
 	_hurt(sim, by, dmg)
 	if is_defeated():
 		return
@@ -1722,7 +1722,7 @@ func _chip_smash(sim: RoundSim, i: int) -> void:
 	var dmg := Rules.OCTOPUS_CHIP_DAMAGE
 	sim.events.append({"t": "octopus_chip_smash", "by": chip_by[i], "s": chip_serial[i], "dmg": dmg, "x": at.x, "z": at.y})
 	sim.events.append({"t": "boss_hit", "by": chip_by[i], "dmg": dmg, "stun": false, "sig": false, "shock": false,
-		"x": at.x, "z": at.y, "hp": maxf(0.0, health - dmg)})
+		"x": at.x, "z": at.y, "hp": maxf(0.0, health - dmg), "part": -1})
 	say(sim, "chip_returned")
 	_hurt(sim, by, dmg)
 	if not is_defeated():

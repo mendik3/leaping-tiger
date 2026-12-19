@@ -226,6 +226,7 @@ func test_bare_tentacle_is_severed() -> void:
 	var full := Boss.strike_damage(1.0, 1.0)
 	t.check(hit.size() == 1 and absf(float(hit[0]["dmg"]) - full * Rules.OCTOPUS_GUARD_MULT) < 0.01,
 		"an armed tentacle takes only %.0f%% (%.2f)" % [Rules.OCTOPUS_GUARD_MULT * 100.0, float(hit[0]["dmg"]) if hit.size() > 0 else -1.0])
+	t.check(hit.size() == 1 and int(hit[0].get("part", -9)) == 1, "its boss_hit names the tentacle struck (part 1)")
 	o.t_state[1] = OctopusBoss.Grip.BARE
 	o.t_regrip[1] = 99.0
 	var severed := false
@@ -873,6 +874,8 @@ func test_a_barrel_past_bare_tentacles_hits_its_face() -> void:
 	t.check(Kit.of(evs, "octopus_goalie").is_empty(), "no armed tentacle covers it")
 	t.check(Kit.of(evs, "octopus_barrel_smash").size() == 1 and hp - o.health >= Rules.OCTOPUS_BARREL_DAMAGE - 0.01,
 		"it hits its face (%.0f damage)" % (hp - o.health))
+	var bh := Kit.of(evs, "boss_hit")
+	t.check(bh.size() == 1 and int(bh[0].get("part", -9)) == -1, "its boss_hit names its head (part -1)")
 	t.check(Kit.of(evs, "octopus_stunned").size() == 1, "and it is Stunned: its head on the deck, full damage")
 	t.check(Kit.of(evs, "octopus_stunned").size() == 1 and String(Kit.of(evs, "octopus_stunned")[0]["by"]) == "barrel",
 		"Stunned by the barrel")
