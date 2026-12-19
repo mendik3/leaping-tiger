@@ -10,12 +10,15 @@ extends RefCounted
 ## Plank, a see-saw deck, a row of tiles. A piece is a straight strip from a
 ## to b, `half` m either side, with:
 ##   {"family": its gimmick family's key, "kind": String, "a", "b": Vector2,
-##    "half": float, "s_a", "s_b": path progress at each end, "h_a", "h_b":
-##    height at each end, "rails": bool (a low rail keeps balls on),
-##    "footing": bool (false: a fighter rung out from it comes back at the
-##    end it stepped on from, and a ball Dunked off it at the end its stroke
-##    started from)}.
-## Where a piece overlaps the band the band wins (its height, its progress).
+##    "half": float, "s_a", "s_b": path progress at each end, "rails": bool
+##    (a low rail keeps balls on), "footing": bool (false: a fighter rung out
+##    from it comes back at the end it stepped on from, and a ball Dunked off
+##    it at the end its stroke started from), and where its line leaves the
+##    band and reaches it again: "t0", "t1" (0 at a, 1 at b), with the band's
+##    progress "s0", "s1" and height "h0", "h1" there}.
+## Where a piece overlaps the band the band wins (its height, its progress):
+## over the void between t0 and t1 they run straight from the band's at one
+## side to the band's at the other, so nothing steps at the mouth.
 ## Pieces may change with their family's state (a tile gone, a deck tilted):
 ## pass the hole's GolfFu as `course` and its family's piece_open() and
 ## piece_lift() hooks are asked; pass null for the fixed shape (the view's
@@ -28,9 +31,42 @@ static func strip(spec: Dictionary, family: String, kind: String, s_a: float, s_
 		rails: bool, footing: bool) -> Dictionary:
 	var a := GolfFuPath.path_point(spec, s_a, 0.0)
 	var b := GolfFuPath.path_point(spec, s_b, 0.0)
+	var t0 := _band_edge(spec, a, b, true)
+	var t1 := _band_edge(spec, a, b, false)
+	var p0 := a.lerp(b, t0)
+	var p1 := a.lerp(b, t1)
+	var s0 := float(GolfFuPath.path_nearest(spec, p0)[1])
+	var s1 := float(GolfFuPath.path_nearest(spec, p1)[1])
 	return {"family": family, "kind": kind, "a": a, "b": b, "half": half, "s_a": s_a, "s_b": s_b,
-		"h_a": GolfFuPath.path_height(spec, s_a).x, "h_b": GolfFuPath.path_height(spec, s_b).x,
+		"t0": t0, "t1": t1, "s0": s0, "s1": s1,
+		"h0": GolfFuPath.path_height(spec, s0).x, "h1": GolfFuPath.path_height(spec, s1).x,
 		"rails": rails, "footing": footing, "length": a.distance_to(b), "dir": a.direction_to(b)}
+
+
+## Where the line from a to b leaves the band (from_a) or reaches it again
+## (else), as t from a (0) to b (1), found by halving.
+static func _band_edge(spec: Dictionary, a: Vector2, b: Vector2, from_a: bool) -> float:
+	var inside := 0.0 if from_a else 1.0
+	var outside := 0.5
+	if GolfFuPath.edge_room(spec, a.lerp(b, outside)) >= 0.0:
+		return 0.5  # no void under it at all
+	for i in 30:
+		var mid := (inside + outside) * 0.5
+		if GolfFuPath.edge_room(spec, a.lerp(b, mid)) >= 0.0:
+			inside = mid
+		else:
+			outside = mid
+	return (inside + outside) * 0.5
+
+
+## How far across a piece's void span this spot is: 0 where its line leaves
+## the band, 1 where it reaches it again (clamped).
+static func span(piece: Dictionary, at: Vector2) -> float:
+	var t0 := float(piece["t0"])
+	var t1 := float(piece["t1"])
+	if t1 - t0 < 0.0001:
+		return 0.0
+	return clampf((along(piece, at) - t0) / (t1 - t0), 0.0, 1.0)
 
 
 ## How far along a piece this spot is (0 at a, 1 at b; beyond either end
@@ -90,12 +126,20 @@ static func room(course: GolfFu, spec: Dictionary, at: Vector2) -> float:
 	return best
 
 
-## The floor piece index under this spot (-1: the band, or no floor).
+## The floor piece index under this spot (-1: the band, or no floor). On
+## the band it is the band, wherever a piece overlaps it.
 static func piece_under(course: GolfFu, spec: Dictionary, at: Vector2) -> int:
-	if (spec.get("floors", []) as Array).is_empty():
+	var pieces: Array = spec.get("floors", [])
+	if pieces.is_empty() or GolfFuPath.edge_room(spec, at) >= 0.0:
 		return -1
-	var r := region(course, spec, at)
-	return int(r[0]) if float(r[1]) >= 0.0 else -1
+	var best := -1
+	var best_room := 0.0
+	for k in pieces.size():
+		var r := room_on(pieces[k], at)
+		if r >= best_room and _open(course, pieces[k], at):
+			best = k
+			best_room = r
+	return best
 
 
 ## How far along the hole this spot is (m of path): along the path on the
@@ -106,7 +150,7 @@ static func progress(course: GolfFu, spec: Dictionary, at: Vector2) -> float:
 	if k < 0:
 		return float(GolfFuPath.path_nearest(spec, at)[1])
 	var piece: Dictionary = spec.get("floors", [])[k]
-	return lerpf(float(piece["s_a"]), float(piece["s_b"]), clampf(along(piece, at), 0.0, 1.0))
+	return lerpf(float(piece["s0"]), float(piece["s1"]), span(piece, at))
 
 
 ## Where a fighter standing here has its footing, and a ball struck from here
@@ -158,16 +202,18 @@ static func _ground(course: GolfFu, spec: Dictionary, at: Vector2) -> float:
 	var band := GolfFuPath.path_height(spec, float(near[1])).x
 	if (spec.get("floors", []) as Array).is_empty():
 		return band
-	var which := region(course, spec, at)
-	if int(which[0]) < 0 or float(which[1]) < 0.0:
+	var k := piece_under(course, spec, at)
+	if k < 0:
 		return band
-	return piece_height(course, spec.get("floors", [])[int(which[0])], at)
+	return piece_height(course, spec.get("floors", [])[k], at)
 
 
-## A piece's height at this spot (its own, wherever the band is).
+## A piece's height at this spot (its own, wherever the band is): straight
+## across the void from the band's height where it leaves it to the band's
+## where it reaches it, plus its family's lift.
 static func piece_height(course: GolfFu, piece: Dictionary, at: Vector2) -> float:
-	var t := clampf(along(piece, at), 0.0, 1.0)
-	var h := lerpf(float(piece["h_a"]), float(piece["h_b"]), t)
+	var t := span(piece, at)
+	var h := lerpf(float(piece["h0"]), float(piece["h1"]), t)
 	if course != null:
 		var family := course.family(String(piece["family"]))
 		if family != null:

@@ -170,6 +170,8 @@ const GOLF_FU_WALL_DEPTH := 1.4
 ## Leg more than GOLF_FU_HEDGE_APART m of path away (GolfFuWalls.hedges_needed).
 const GOLF_FU_HEDGE_GAP := 8.5
 const GOLF_FU_HEDGE_APART := 40.0
+const GOLF_FU_HEDGE_END_CLEAR := 4.0  ## m of path kept clear of a Hedge either side of a Bridge's end
+const GOLF_FU_HEDGE_MIN := 2.0  ## m: a shorter stretch needs no Hedge
 ## Optional keys for every winding hole (GolfFu.course resolves them once):
 ## - widths: the half-width at each waypoint (at a bend, its middle), eased
 ##   in and out between them like heights; "width" alone keeps it even. Add a

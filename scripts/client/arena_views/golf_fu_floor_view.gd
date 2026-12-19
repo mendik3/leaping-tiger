@@ -87,50 +87,47 @@ static func build_pieces(view: Node3D, spec: Dictionary, trim: Material, water_y
 		var d: Vector2 = piece["dir"]
 		var length := float(piece["length"])
 		var half := float(piece["half"])
-		var h_a := float(piece["h_a"])
-		var h_b := float(piece["h_b"])
 		var yaw := atan2(-d.y, d.x)
-		var pitch := atan2(h_b - h_a, length)
-		var mid := a.lerp(b, 0.5)
-		var y_mid := (h_a + h_b) * 0.5
 		var across := Vector2(-d.y, d.x)
-		# The deck: boards across it, a little apart, so it reads as timber.
+		# Board by board, each at the floor's height there (the band's where
+		# it overlaps the band, straight across the void), with the beams under
+		# them and, if it has rails, the handrails over them.
 		var boards := ceili(length / 0.55)
+		var step := length / boards
 		for i in boards:
-			var t := (i + 0.5) / boards
-			var at := a.lerp(b, t)
-			var y := lerpf(h_a, h_b, t) - DECK * 0.5
-			ModelKit.part(view, ModelKit.box(Vector3(length / boards - 0.06, DECK, half * 2.0)), wood if i % 2 == 0 else wood_light,
-				Vector3(at.x, y, at.y), Vector3(0, yaw, pitch))
-		# Two beams under the boards, end to end.
-		for side: float in [-1.0, 1.0]:
-			var beam := mid + across * side * (half - 0.15)
-			ModelKit.part(view, ModelKit.box(Vector3(length, 0.25, 0.22)), pier,
-				Vector3(beam.x, y_mid - DECK - 0.12, beam.y), Vector3(0, yaw, pitch))
-		if bool(piece["rails"]):
+			var t0 := float(i) / boards
+			var t1 := float(i + 1) / boards
+			var p0 := a.lerp(b, t0)
+			var p1 := a.lerp(b, t1)
+			var y0 := GolfFuFloor.piece_height(null, piece, p0)
+			var y1 := GolfFuFloor.piece_height(null, piece, p1)
+			var at := p0.lerp(p1, 0.5)
+			var y := (y0 + y1) * 0.5
+			var pitch := atan2(y1 - y0, step)
+			ModelKit.part(view, ModelKit.box(Vector3(step - 0.06, DECK, half * 2.0)), wood if i % 2 == 0 else wood_light,
+				Vector3(at.x, y - DECK * 0.5, at.y), Vector3(0, yaw, pitch))
 			for side: float in [-1.0, 1.0]:
-				var rail := mid + across * side * (half + 0.05)
-				ModelKit.part(view, ModelKit.box(Vector3(length, 0.08, 0.1)), trim,
-					Vector3(rail.x, y_mid + BRIDGE_RAIL, rail.y), Vector3(0, yaw, pitch))
-				var posts := ceili(length / 1.5)
-				for i in posts + 1:
-					var t := float(i) / posts
-					var at := a.lerp(b, t) + across * side * (half + 0.05)
-					ModelKit.part(view, ModelKit.box(Vector3(0.12, BRIDGE_RAIL, 0.12)), trim,
-						Vector3(at.x, lerpf(h_a, h_b, t) + BRIDGE_RAIL * 0.5, at.y))
-		else:
-			# A Plank: rope lashings across it, no rail.
-			var ties := ceili(length / 2.5)
-			for i in range(1, ties):
-				var at := a.lerp(b, float(i) / ties)
+				var beam := at + across * side * (half - 0.15)
+				ModelKit.part(view, ModelKit.box(Vector3(step + 0.02, 0.25, 0.22)), pier,
+					Vector3(beam.x, y - DECK - 0.12, beam.y), Vector3(0, yaw, pitch))
+				if bool(piece["rails"]):
+					var rail := at + across * side * (half + 0.05)
+					ModelKit.part(view, ModelKit.box(Vector3(step + 0.02, 0.08, 0.1)), trim,
+						Vector3(rail.x, y + BRIDGE_RAIL, rail.y), Vector3(0, yaw, pitch))
+					if i % 3 == 0:
+						var post := p0 + across * side * (half + 0.05)
+						ModelKit.part(view, ModelKit.box(Vector3(0.12, BRIDGE_RAIL, 0.12)), trim,
+							Vector3(post.x, y0 + BRIDGE_RAIL * 0.5, post.y))
+			if not bool(piece["rails"]) and i % 5 == 2:
+				# A Plank: rope lashings across it, no rail.
 				ModelKit.part(view, ModelKit.box(Vector3(0.06, 0.04, half * 2.0 + 0.08)), rope,
-					Vector3(at.x, lerpf(h_a, h_b, float(i) / ties) + 0.01, at.y), Vector3(0, yaw, 0))
+					Vector3(at.x, y + 0.01, at.y), Vector3(0, yaw, 0))
 		# Piers down into the ravine, where the deck is over the void.
 		var s := PIER_STEP * 0.5
 		while s < length:
 			var at := a + d * s
 			if GolfFuPath.edge_room(spec, at) < -1.0:
-				var top := lerpf(h_a, h_b, s / length) - DECK - 0.2
+				var top := GolfFuFloor.piece_height(null, piece, at) - DECK - 0.2
 				var column := ModelKit.cyl(0.32, 0.42, top - water_y)
 				column.radial_segments = 8
 				ModelKit.part(view, column, pier, Vector3(at.x, (top + water_y) * 0.5, at.y))

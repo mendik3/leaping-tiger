@@ -64,6 +64,7 @@ The client draws walls and floor pieces in `scripts/client/arena_views/golf_fu_f
 - `walls: [[s from, s to, side, kind]]` are edge walls: Hedges, the gauntlet's bamboo walls, balustrades.
 - A wall is full height. `GolfFuWalls.hold()` keeps a fighter on its own side at any height, from inside or from the void. It works for anything moving less than half of `GOLF_FU_WALL_DEPTH` plus a radius per tick, which is beyond `KNOCKBACK_SPEED_MAX`.
 - Walls keep balls in like rails, even on an `open` stretch.
+- Wall segments (`along.segments`) are solids, not edge walls: like a Bumper they stop fighters near the ground only, by where they are, so give one a half-thickness of about 0.5 m or more. The courtyard ring needs either that or a hold like `GolfFuWalls.hold()`.
 - `GolfFuWalls.hedges_needed(spec)` lists where a hole needs a Hedge, as the sketch script does. A hole's test should check that its `walls` cover that list.
 - Not done yet (it belongs to the fighter rules): a Smashed fighter against a wall is flung again every time it lands, until it gets past the wall's end. This is open question 2 in the spec, and its fix is in `fighter.gd`'s `_fling_out`.
 

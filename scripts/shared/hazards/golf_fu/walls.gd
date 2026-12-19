@@ -10,7 +10,10 @@ extends RefCounted
 ##   the look ("hedge", "bamboo", "balustrade").
 ## - "along": {"segments": [[Vector2(s, across) from, to, half-thickness,
 ##   kind]]}: free-standing straight walls on the floor (dividers, a ring's
-##   pieces), solids in the solids registry (GolfFuSolids) as tall as anything.
+##   pieces): solids in the solids registry (GolfFuSolids), as tall as a
+##   Bumper. Like every solid they push fighters out near the ground only
+##   (within SWING_MAX_HEIGHT_DIFF) and by where they are, so make one at
+##   least as thick as a fast knock moves in a tick (about 0.5 m half).
 ##
 ## An edge wall holds a fighter by where it is, not where it came from (a
 ## movement hook only knows the spot): within Rules.GOLF_FU_WALL_DEPTH m past
@@ -76,7 +79,7 @@ static func hold(spec: Dictionary, at: Vector2, radius: float) -> Vector2:
 ## Where a hole needs a Hedge (spec "Hedges"): stretches of edge within
 ## Rules.GOLF_FU_HEDGE_GAP m of a Leg more than Rules.GOLF_FU_HEDGE_APART m of
 ## path away, sampled every metre, kept clear of where a floor piece lands.
-## [[side, s from, s to], ...], each at least 2 m long. A port of
+## [[side, s from, s to], ...], each at least Rules.GOLF_FU_HEDGE_MIN m long. A port of
 ## tools/golf_fu_sketch.py's Hole.hedges.
 static func hedges_needed(spec: Dictionary) -> Array:
 	var length := GolfFuPath.path_length(spec)
@@ -102,7 +105,7 @@ static func hedges_needed(spec: Dictionary) -> Array:
 					hit = true
 					break
 			for e: float in ends:
-				hit = hit and absf(s - e) > 4.0
+				hit = hit and absf(s - e) > Rules.GOLF_FU_HEDGE_END_CLEAR
 			if hit and run.is_empty():
 				run = [s, s]
 			elif hit:
@@ -114,6 +117,6 @@ static func hedges_needed(spec: Dictionary) -> Array:
 			out.append([side, run[0], run[1]])
 	var long: Array = []
 	for h: Array in out:
-		if float(h[2]) - float(h[1]) >= 2.0:
+		if float(h[2]) - float(h[1]) >= Rules.GOLF_FU_HEDGE_MIN:
 			long.append(h)
 	return long

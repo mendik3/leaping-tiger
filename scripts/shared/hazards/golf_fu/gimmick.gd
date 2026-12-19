@@ -105,7 +105,8 @@ func piece_open(_course: GolfFu, _piece: Dictionary, _at: Vector2) -> bool:
 
 
 ## How much higher than its straight line a piece stands now, t of the way
-## from its a end to its b end (a see-saw's tilt).
+## across the void (0 where it leaves the band, 1 where it reaches it again:
+## GolfFuFloor.span; a see-saw's tilt).
 func piece_lift(_course: GolfFu, _piece: Dictionary, _t: float) -> float:
 	return 0.0
 

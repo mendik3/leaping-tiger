@@ -101,12 +101,13 @@ func test_a_bridge_is_floor_with_its_own_height_and_progress() -> void:
 		t.check(course.on_floor(mid, 0.0) and course.on_floor(mid + across * (half - 0.05), 0.0)
 			and not course.on_floor(mid + across * (half + 0.05), 0.0), "%s: floor %.1f m either side of its line, no more" % [kind, half])
 		var h_mid := course.floor_height(mid)
-		t.check(is_equal_approx(h_mid, lerpf(float(piece["h_a"]), float(piece["h_b"]), 0.5)),
-			"%s: its height runs straight between its ends' (%.2f)" % [kind, h_mid])
+		var u := GolfFuFloor.span(piece, mid)
+		t.check(is_equal_approx(h_mid, lerpf(float(piece["h0"]), float(piece["h1"]), u)),
+			"%s: its height runs straight across the void, between the band's either side (%.2f)" % [kind, h_mid])
 		var p_mid := course.progress(mid)
 		var p_quarter := course.progress(a.lerp(b, 0.25))
-		t.check(is_equal_approx(p_mid, (float(piece["s_a"]) + float(piece["s_b"])) * 0.5) and p_quarter < p_mid,
-			"%s: progress runs evenly from %.0f to %.0f m (%.1f at its middle)" % [kind, piece["s_a"], piece["s_b"], p_mid])
+		t.check(is_equal_approx(p_mid, lerpf(float(piece["s0"]), float(piece["s1"]), u)) and p_quarter < p_mid,
+			"%s: progress runs evenly across the void from %.0f to %.0f m (%.1f at its middle)" % [kind, piece["s0"], piece["s1"], p_mid])
 		# Where it overlaps the band, the band wins: its progress and height.
 		var root := a + (piece["dir"] as Vector2) * 1.0
 		t.check(absf(course.progress(root) - float(GolfFu.path_nearest(spec, root)[1])) < 0.001,
@@ -119,6 +120,45 @@ func test_a_bridge_is_floor_with_its_own_height_and_progress() -> void:
 			"%s: its rim is its own edge, and back is toward its line" % kind)
 	t.check(bool(_piece("bridge")["rails"]) and not bool(_piece("plank")["rails"]) and bool(spec["void_edges"]),
 		"the Bridge has rails, the Plank none")
+	t.done()
+
+
+## Walking a Bridge end to end, or along the Leg across its mouth, the
+## floor's progress and height never step (the band wins where they overlap).
+func test_progress_and_height_never_step_at_a_bridge_mouth() -> void:
+	var spec := _spec()
+	var course := Hazard.make(HOLE) as GolfFu
+	for kind: String in ["bridge", "plank"]:
+		var piece := _piece(kind)
+		var a: Vector2 = piece["a"]
+		var b: Vector2 = piece["b"]
+		var lines: Array = [[a, b]]
+		# Along the Leg past each mouth, just inside its edge and mid-way.
+		for end: String in ["s_a", "s_b"]:
+			var s0 := float(piece[end])
+			for across: float in [0.0, -0.9, 0.9]:
+				var w0 := GolfFu.width_at(spec, s0) - 0.3
+				lines.append([GolfFu.path_point(spec, s0 - 4.0, across * w0), GolfFu.path_point(spec, s0 + 4.0, across * w0)])
+		var worst_p := 0.0
+		var worst_h := 0.0
+		for line: Array in lines:
+			var from: Vector2 = line[0]
+			var to: Vector2 = line[1]
+			var steps := ceili(from.distance_to(to) / 0.1)
+			var last_p := course.progress(from)
+			var last_h := course.floor_height(from)
+			for i in range(1, steps + 1):
+				var p := from.lerp(to, float(i) / steps)
+				if not course.on_floor(p, 0.0):
+					continue
+				var pr := course.progress(p)
+				var h := course.floor_height(p)
+				worst_p = maxf(worst_p, absf(pr - last_p))
+				worst_h = maxf(worst_h, absf(h - last_h))
+				last_p = pr
+				last_h = h
+		t.check(worst_p < 1.0 and worst_h < 0.02,
+			"%s: 0.1 m steps over it and past its mouths never jump (progress %.2f m, height %.3f m at most)" % [kind, worst_p, worst_h])
 	t.done()
 
 
