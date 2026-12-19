@@ -248,6 +248,8 @@ func _init() -> void:
 		test_no_lambda_in_a_static_var,
 		test_version_is_set,
 	]
+	if OS.get_environment("RULES_ONLY") != "":  # LOCAL-ONLY filter, not committed
+		tests.clear()
 	tests.append_array(_hazard_tests())
 	for t in tests:
 		if not t.is_valid():
@@ -291,6 +293,8 @@ func _suite_tests(dir: String) -> Array[Callable]:
 	for file: String in files:
 		if not file.ends_with(".gd"):
 			continue
+		if OS.get_environment("RULES_ONLY") != "" and not file.contains(OS.get_environment("RULES_ONLY")):  # LOCAL-ONLY
+			continue
 		var script := load("%s/%s" % [dir, file]) as GDScript
 		if script == null or not script.can_instantiate():
 			_failures += 1
@@ -302,7 +306,7 @@ func _suite_tests(dir: String) -> Array[Callable]:
 		_suites.append(suite)
 		for m in suite.get_method_list():
 			var method_name := String(m["name"])
-			if method_name.begins_with("test_"):
+			if method_name.begins_with("test_") and (OS.get_environment("RULES_TEST") == "" or method_name.contains(OS.get_environment("RULES_TEST"))):
 				out.append(Callable(suite, method_name))
 	return out
 
