@@ -15,9 +15,24 @@ taken, and how each Signature lands. Seeded: the same seed and rules give the
 same numbers. --save writes the summary; --compare prints win-rate deltas
 against a summary saved before a rules change.
 --golf adds both teams for each 1v1 pairing on the Gongball pitch.
+
+Bot against bot (docs/bot-difficulty.md): --brains A,B names the bots (see
+tools/balance_sim.gd: "today", "frozen" = today's bot kept as the fixed
+yardstick, and "+lag=MS" for a slower copy). With two of them, the 1v1 rounds
+become "versus" rounds instead: every animal against every animal, mirrors
+included, each bot in each seat; the free-for-all seats them A,B,A,B. It then
+prints A's win rate over B (with its 95% margin and the Elo gap it means) in
+place of the per-animal tables. --brains today,today checks the seats are fair
+(near 50%). Every run also prints how each bot plays: Parries tried and
+landed, reaction times to a nearby opponent charging (the minimum and the
+share under REACT_FLOOR_MS show a cheap, inhumanly quick bot), Dodges, whiffs
+punished, falls it caused itself, spacing and time near the rim.
+--by-animal splits that table by animal too (the personalities). --save and
+--compare carry the versus result and the behaviour table.
 """
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -32,15 +47,18 @@ ARCH = {
 }
 ORDER = list(ARCH)
 FRESH = 66.0  # a ring-out from a hit landing at or above this balance counts as "one fresh hit"
+TICK_MS = 1000.0 / 30.0  # Rules.TICK_RATE
+REACT_FLOOR_MS = 150.0   # docs/bot-difficulty.md: no level reacts faster than this
+SPACING = ["<0.8", "0.8-1.2", "1.2-2", "2-4", ">4"]  # balance_sim.gd SPACING_EDGES, in reaches
 
 
-def run(mode, reps, seed, jobs, twists, godot, stocks):
+def run(mode, reps, seed, jobs, twists, godot, stocks, brains="today"):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     procs, outs = [], []
     for s in range(jobs):
         out = tempfile.TemporaryFile(mode="w+")
         args = [godot, "--headless", "--path", root, "--script", "res://tools/balance_sim.gd", "--",
-                mode, str(reps), str(seed), str(s), str(jobs), f"stocks={stocks}"] + (["twists"] if twists else [])
+                mode, str(reps), str(seed), str(s), str(jobs), f"stocks={stocks}", f"brains={brains}"] + (["twists"] if twists else [])
         procs.append(subprocess.Popen(args, stdout=out, stderr=subprocess.PIPE, text=True))
         outs.append(out)
     rounds = []
@@ -150,6 +168,118 @@ def arch_table(rounds, label):
     return out
 
 
+def react_ms(ticks):
+    """A threat seen after tick T can first be answered on tick T+1: that is 0 ms."""
+    return (ticks - 1) * TICK_MS
+
+
+def behaviour(rounds, key):
+    """How each group (key(fighter) -> name) played, as a dict of figures."""
+    t = defaultdict(lambda: defaultdict(float))
+    reacts = defaultdict(list)
+    for r in rounds:
+        for f in r["fighters"]:
+            g = key(f)
+            row = t[g]
+            row["n"] += 1
+            for k in ("parry_tries", "parries", "dodges", "cuts", "threats", "answered", "openings",
+                      "openings_taken", "falls", "live_ticks", "rim_ticks", "sig_uses", "sig_landed"):
+                row[k] += f.get(k, 0)
+            for k, v in f.get("self_falls", {}).items():
+                row["self_" + k] += v
+            for b, v in enumerate(f.get("spacing", [])):
+                row[f"sp{b}"] += v
+            reacts[g] += [react_ms(x) for x in f.get("react", [])]
+    out = {}
+    for g, row in t.items():
+        mins = row["live_ticks"] * TICK_MS / 60000.0 or 1.0
+        rs = sorted(reacts[g])
+        sp = sum(row[f"sp{b}"] for b in range(len(SPACING))) or 1.0
+        out[g] = {
+            "fighter_rounds": int(row["n"]),
+            "parries_per_min": row["parry_tries"] / mins,
+            "parry_land_pct": pct(row["parries"], row["parry_tries"]),
+            "threats_answered_pct": pct(row["answered"], row["threats"]),
+            "react_median_ms": rs[len(rs) // 2] if rs else 0.0,
+            "react_min_ms": rs[0] if rs else 0.0,
+            "react_fast_pct": pct(sum(1 for x in rs if x < REACT_FLOOR_MS), len(rs)),
+            "dodges_per_min": row["dodges"] / mins,
+            "cuts_per_min": row["cuts"] / mins,
+            "openings_taken_pct": pct(row["openings_taken"], row["openings"]),
+            "sig_land_pct": pct(row["sig_landed"], row["sig_uses"]),
+            "self_fall_pct": pct(sum(row["self_" + k] for k in ("dodge", "cut", "sig", "other")), row["falls"]),
+            "self_fall_own_move_pct": pct(sum(row["self_" + k] for k in ("dodge", "cut", "sig")), row["falls"]),
+            "rim_pct": pct(row["rim_ticks"], row["live_ticks"]),
+            "spacing_pct": [pct(row[f"sp{b}"], sp) for b in range(len(SPACING))],
+        }
+    return out
+
+
+def print_behaviour(title, table, order=None):
+    print(f"\n{title}")
+    print("  react: ms from an opponent starting to charge in reach to a Parry, Dodge or Flash Cut"
+          f" (0 = the next tick; fast% = under {REACT_FLOOR_MS:.0f} ms)")
+    print(f"  {'':<16}{'parry/m':>8}{'land%':>6}{'ans%':>6}{'react':>6}{'min':>5}{'fast%':>6}"
+          f"{'dodge/m':>8}{'cut/m':>6}{'open%':>6}{'sig%':>6}{'self%':>6}{'own%':>5}{'rim%':>5}"
+          f"   spacing in reaches {' / '.join(SPACING)}")
+    for g in (order or sorted(table)):
+        b = table.get(g)
+        if not b:
+            continue
+        print(f"  {g[:16]:<16}{b['parries_per_min']:>8.2f}{b['parry_land_pct']:>6.1f}{b['threats_answered_pct']:>6.1f}"
+              f"{b['react_median_ms']:>6.0f}{b['react_min_ms']:>5.0f}{b['react_fast_pct']:>6.1f}"
+              f"{b['dodges_per_min']:>8.2f}{b['cuts_per_min']:>6.2f}{b['openings_taken_pct']:>6.1f}"
+              f"{b['sig_land_pct']:>6.1f}{b['self_fall_pct']:>6.1f}{b['self_fall_own_move_pct']:>5.1f}{b['rim_pct']:>5.1f}"
+              f"   {' / '.join(f'{x:.0f}' for x in b['spacing_pct'])}")
+
+
+def versus_table(rounds, label, brains):
+    """Bot A's (the first named) results against bot B, and the seat check."""
+    if not rounds:
+        return {}
+    size = len(rounds[0]["fighters"])
+    fair = 1.0 / size
+    names = list(dict.fromkeys(brains.split(",")))
+    a = names[0]
+    seat1 = score = seats = 0.0
+    by_arch = defaultdict(lambda: [0.0, 0.0])
+    for r in rounds:
+        fs = r["fighters"]
+        seat1 += fair if r["draw"] else (1.0 if fs[0]["won"] else 0.0)
+        for f in fs:
+            if f["brain"] != a:
+                continue
+            w = fair if r["draw"] else (1.0 if f["won"] else 0.0)
+            score += w
+            seats += 1
+            by_arch[ARCH[f["animal"]]][0] += w
+            by_arch[ARCH[f["animal"]]][1] += 1
+    out = {"seat1_pct": pct(seat1, len(rounds))}
+    print(f"\n{label}: {len(rounds)} rounds, seat 1 won {out['seat1_pct']:.1f}% (fair: {100 * fair:.0f}%)")
+    if len(names) < 2:
+        print(f"  one bot only ({a}): the seat line above is the check")
+        return out
+    b = names[1]
+    # A's win rate per seat it filled (a draw shared out): in a 1v1, against
+    # 50%; in an FFA, as a multiple of a fair share.
+    p = score / seats
+    out.update({"a": a, "b": b})
+    if size == 2:
+        margin = 1.96 * math.sqrt(max(p * (1 - p), 1e-9) / seats)
+        q = min(max(p, 1e-3), 1 - 1e-3)
+        elo = 400 * math.log10(q / (1 - q))
+        print(f"  {a} beat {b} {100 * p:.1f}% +- {100 * margin:.1f}  (Elo gap {elo:+.0f})")
+        out.update({"a_win_pct": 100 * p, "margin_pct": 100 * margin, "elo": elo})
+    else:
+        print(f"  {a} took {p / fair:.2f}x a fair share of the wins (1.00 = level with {b})")
+        out["a_share"] = p / fair
+    print(f"  {a}'s results by its own fighter's archetype"
+          + (" (win%): " if size == 2 else " (x fair share): ")
+          + " / ".join(f"{x} {(100.0 if size == 2 else 1.0 / fair) * w / max(n, 1e-9):.1f}"
+                       for x in ("heavy", "medium", "light") for w, n in [by_arch[x]]))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--reps", type=int, default=3, help="1v1 rounds per pair, per arena, per spawn side")
@@ -160,13 +290,25 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--twists", action="store_true", help="Twists on (off by default, for less noise)")
     ap.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
+    ap.add_argument("--brains", default="today", help="the bots, e.g. today,frozen (see above)")
+    ap.add_argument("--by-animal", action="store_true", help="split the behaviour table by animal too")
     ap.add_argument("--save", help="write the summary (win rates) as JSON here")
     ap.add_argument("--compare", help="a summary saved with --save to print deltas against")
     args = ap.parse_args()
 
-    summary = {"duel": {}, "ffa": {}, "duel_arch": {}, "ffa_arch": {}}
-    duels = run("duel", args.reps, args.seed, args.jobs, args.twists, args.godot, args.stocks) if args.reps > 0 else []
-    if duels:
+    summary = {"duel": {}, "ffa": {}, "duel_arch": {}, "ffa_arch": {}, "brains": args.brains, "seed": args.seed}
+    versus = len(args.brains.split(",")) > 1
+    if len(args.brains.split(",")) > 2:
+        sys.exit("--brains takes one or two bots")
+    duels = run("versus" if versus else "duel", args.reps, args.seed, args.jobs, args.twists, args.godot, args.stocks,
+                args.brains) if args.reps > 0 else []
+    everything = list(duels)
+    if duels and versus:
+        avg = sum(r["length"] for r in duels) / len(duels)
+        print(f"1v1 bot against bot ({args.brains}): {len(duels)} rounds, "
+              f"{sum(1 for r in duels if r['draw'])} draws, average round {avg:.1f} s")
+        summary["versus"] = versus_table(duels, "1v1", args.brains)
+    elif duels:
         draws = sum(1 for r in duels if r["draw"])
         avg = sum(r["length"] for r in duels) / len(duels)
         sd = sum(1 for r in duels if r["sudden_death"]) / len(duels)
@@ -206,14 +348,18 @@ def main():
                     t2[ARCH[f["animal"]]][1] += 1
             print(f"  {arena:<15}" + " / ".join(f"{pct(*t2[a]):.0f}" for a in ("heavy", "medium", "light")))
     if args.ffa > 0:
-        ffa = run("ffa", args.ffa, args.seed, args.jobs, args.twists, args.godot, args.stocks)
+        ffa = run("ffa", args.ffa, args.seed, args.jobs, args.twists, args.godot, args.stocks, args.brains)
+        everything += ffa
         avg = sum(r["length"] for r in ffa) / len(ffa)
         print(f"\nFree-for-all: {len(ffa)} rounds of 4, {sum(1 for r in ffa if r['draw'])} draws, average {avg:.1f} s")
         print(f"  {sum(r['respawns'] for r in ffa)} respawns, {sum(r['prop_parries'] for r in ffa)} prop parries")
-        t = per_animal(ffa)
-        print_animals("FFA per animal (share 1.00 = a fair quarter of the wins)", t)
-        summary["ffa"] = {a: t[a]["wins"] / t[a]["fair"] for a in t}
-        summary["ffa_arch"] = arch_table(ffa, "FFA")
+        if versus:
+            summary["versus_ffa"] = versus_table(ffa, "FFA", args.brains)
+        else:
+            t = per_animal(ffa)
+            print_animals("FFA per animal (share 1.00 = a fair quarter of the wins)", t)
+            summary["ffa"] = {a: t[a]["wins"] / t[a]["fair"] for a in t}
+            summary["ffa_arch"] = arch_table(ffa, "FFA")
     if args.golf > 0:
         golf = run("golf", args.golf, args.seed, args.jobs, False, args.godot, args.stocks)
         goals = [r for r in golf if not r["draw"]]
@@ -227,11 +373,35 @@ def main():
         summary["golf"] = {a: pct(t[a]["wins"], t[a]["rounds"]) for a in ORDER}
         for animal, win in sorted(summary["golf"].items(), key=lambda row: -row[1]):
             print(f"  {animal:<9}{win:>6.1f}%")
+    if everything:
+        summary["behaviour"] = behaviour(everything, lambda f: f["brain"])
+        print_behaviour("How each bot plays (1v1 and FFA together)", summary["behaviour"])
+        if args.by_animal:
+            for brain in sorted(summary["behaviour"]):
+                table = behaviour([r for r in everything], lambda f, b=brain: f["animal"] if f["brain"] == b else "")
+                table.pop("", None)
+                print_behaviour(f"How {brain} plays each animal", table, ORDER)
+                summary.setdefault("behaviour_by_animal", {})[brain] = table
     if args.compare:
         with open(args.compare, encoding="utf-8") as f:
             old = json.load(f)
         print("\nAgainst", args.compare, "(1v1 win%, FFA share)")
+        for side in ("versus", "versus_ffa"):
+            o, n = old.get(side, {}), summary.get(side, {})
+            if "a_win_pct" in o and "a_win_pct" in n:
+                print(f"  {side}: {o['a']} over {o['b']} {o['a_win_pct']:.1f}% -> {n['a']} over {n['b']} {n['a_win_pct']:.1f}%")
+            elif "a_share" in o and "a_share" in n:
+                print(f"  {side}: {o['a']} share {o['a_share']:.2f} -> {n['a_share']:.2f}")
+        ob, nb = old.get("behaviour", {}), summary.get("behaviour", {})
+        for brain in sorted(set(ob) & set(nb)):
+            print(f"  how {brain} plays, then -> now:")
+            for k, v in nb[brain].items():
+                if k in ("fighter_rounds", "spacing_pct"):
+                    continue
+                print(f"    {k:<24}{ob[brain].get(k, 0):>8.2f} -> {v:>8.2f}")
         for a in ORDER:
+            if not old.get("duel") or not summary.get("duel"):
+                break
             o1, n1 = old["duel"].get(a, 0), summary["duel"].get(a, 0)
             o2, n2 = old["ffa"].get(a, 0), summary["ffa"].get(a, 0)
             print(f"  {a:<9}{o1:>6.1f} -> {n1:>5.1f}   {o2:>5.2f} -> {n2:>5.2f}")
