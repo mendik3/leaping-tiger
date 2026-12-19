@@ -34,7 +34,7 @@ var rides: Dictionary = {}
 ## boats and five lanterns.
 static func test_holes() -> Dictionary:
 	return {"test_tide": {"title": "Tide and boats (test)", "tee": Vector2(-54, 0), "cup": Vector2(54, 0),
-		"path": [Vector2(-60, 0), Vector2(60, 0)], "width": 6.0, "heights": [0.0, 0.0],
+		"path": [Vector2(-60, 0), Vector2(60, 0)], "width": 6.0, "bend": 6.0, "heights": [0.0, 0.0],
 		"tide": {"from": 30.0, "to": 90.0, "across": [-6.0, 6.0], "phase": 0.0,
 			"boats": [[0.0, 0.0], [0.0, 10.0]],
 			"lanterns": [[-3.5, 0.0], [3.0, 0.2], [-1.5, 0.4], [4.0, 0.6], [-4.5, 0.8]]}}}

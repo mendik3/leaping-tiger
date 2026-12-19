@@ -9,7 +9,8 @@ extends GolfFuGimmick
 ## turn, so whoever comes in by the gold door and walks straight over meets
 ## the plain door at the exit. The wall passes anything only where a door
 ## lines up with a gate: fighters are held on their side at any height
-## (hold: no Ring-outs inside), balls bounce off it (after_roll).
+## (hold: no Ring-outs inside), balls bounce off it (after_roll) unless
+## their centre is in a lined-up door.
 ## Hole data "courts": [[s, across, radius, phase, turn], ...]: the centre in
 ## path coordinates, the radius, how far into a turn it is at fight time 0
 ## (0..1) and which way it turns (as the view's rotation.y: -1 falling, the
@@ -133,18 +134,15 @@ func after_roll(course: GolfFu, sim: RoundSim, _id: int, shot: GongBall) -> void
 		var d := off.length()
 		if absf(d - r) >= reach or d < 0.0001:
 			continue
-		var phi := off.angle()
-		var margin := Rules.GONG_BALL_RADIUS * 0.8 / r
-		if open_at(ring, phi, course.clock) and open_at(ring, phi + margin, course.clock) \
-				and open_at(ring, phi - margin, course.clock):
-			continue
+		if open_at(ring, off.angle(), course.clock):
+			continue  # (its centre in a lined-up door: it may clip a post)
 		var n := off / d
 		var inside := d < r
 		var place := centre + n * (r - reach if inside else r + reach)
 		var v := Vector2(shot.vel.x, shot.vel.z)
 		var into := v.dot(n) if inside else -v.dot(n)
 		if into > 0.0:
-			v -= n * v.dot(n) * (1.0 + Rules.GONG_WALL_BOUNCE)
+			v -= n * v.dot(n) * (1.0 + Rules.GOLF_FU_COURT_BOUNCE)
 			sim.events.append({"t": "golf_fu_courts_bump", "x": place.x, "z": place.y, "speed": into})
 		shot.pos.x = place.x
 		shot.pos.z = place.y
@@ -186,16 +184,20 @@ func bot_walk_to(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
 			else r + Rules.GOLF_FU_COURT_DEPTH + Rules.GOLF_FU_COURT_BOT_WAIT)
 		var through := centre + way * (r + Rules.GOLF_FU_COURT_DEPTH + Rules.GOLF_FU_COURT_BOT_WAIT if inside \
 			else r - Rules.GOLF_FU_COURT_BOT_WAIT)
-		var near := at.distance_to(wait) < Rules.GOLF_FU_COURT_BOT_WAIT + 0.6 \
-			or absf(at.distance_to(centre) - r - Rules.GOLF_FU_COURT_DEPTH * 0.5) < Rules.GOLF_FU_COURT_DEPTH
-		if near and door_at_gate(ring, g, t) >= 0 and door_at_gate(ring, g, t + Rules.GOLF_FU_COURT_BOT_WALK) >= 0:
+		# On its way through already (past its waiting spot, toward the wall):
+		# on while the door is there; else start only with time to cross.
+		var going := absf(at.distance_to(centre) - r) < absf(wait.distance_to(centre) - r) - 0.3 \
+			and _off((at - centre).angle(), float(ring["gates"][g])) < float(ring["gate_half"][g])
+		var lined := door_at_gate(ring, g, t) >= 0
+		if lined and (going or (at.distance_to(wait) < Rules.GOLF_FU_COURT_BOT_WAIT
+				and door_at_gate(ring, g, t + Rules.GOLF_FU_COURT_BOT_WALK) >= 0)):
 			return through
 		return at if at.distance_to(wait) < 0.3 else wait
 	return to
 
 
-## Bots putt through a gate only when a door will be lined up with it as the
-## ball gets there (at GOLF_FU_COURT_BOT_PACE m/s, after GOLF_FU_COURT_BOT_DELAY
+## Bots putt through a gate from within GOLF_FU_COURT_BOT_NEAR m only when a
+## door will be lined up with it as the ball gets there (+-GOLF_FU_COURT_BOT_SLACK s) (at GOLF_FU_COURT_BOT_PACE m/s, after GOLF_FU_COURT_BOT_DELAY
 ## s of charging).
 func bot_hold_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2) -> bool:
 	for ring: Dictionary in course.layout().get("court_rings", []):
@@ -206,8 +208,11 @@ func bot_hold_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2) -> boo
 		var phi := (cross - centre).angle()
 		if gate_at(ring, phi) < 0:
 			return false  # into the wall whatever: no use waiting
-		var arrive := ball.distance_to(cross) / Rules.GOLF_FU_COURT_BOT_PACE
-		var margin := Rules.GONG_BALL_RADIUS / float(ring["radius"])
-		var when := course.clock + Rules.GOLF_FU_COURT_BOT_DELAY + arrive
-		return not (open_at(ring, phi, when) and open_at(ring, phi + margin, when) and open_at(ring, phi - margin, when))
+		if ball.distance_to(cross) > Rules.GOLF_FU_COURT_BOT_NEAR:
+			return false  # too far to time: it rolls up to the gate first
+		var when := course.clock + Rules.GOLF_FU_COURT_BOT_DELAY + ball.distance_to(cross) / Rules.GOLF_FU_COURT_BOT_PACE
+		for k: float in [-1.0, 0.0, 1.0]:
+			if not open_at(ring, phi, when + k * Rules.GOLF_FU_COURT_BOT_SLACK):
+				return true
+		return false
 	return false
