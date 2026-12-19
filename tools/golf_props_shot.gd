@@ -546,6 +546,15 @@ func _define_round4() -> void:
 				func(n: Node3D) -> void: _extra_ball(n, Vector3(0, 0.65, -1.4))],
 			["blue wave lantern", Vector3(5.5, 2.4, -0.4), Vector3(5.5, 1.3, -5.0), 36.0, Callable()],
 		])
+	_add_subject("trap_lanterns", "12b. One-way trap lanterns on rails (gold sun, blue wave; exit spots back up the hole, +Z)", 6.0,
+		func() -> Node3D: return _trap_scene(), [], [
+			[ZM + "traps riding their rails, exits back toward the tee", MATCH_EYE, Vector3(0, 0, 1.5), ZOOM_FOV * 2.6, Callable()],
+			[Z + "gold trap swallows a ball: eyes flare, carriage at the end", MATCH_EYE, Vector3(0, 0, 1.5), ZOOM_FOV * 2.6,
+				func(n: Node3D) -> void: _trap_bite(n)],
+			["gold trap: fangs and eyes (doorway toward the camera)", Vector3(-1.0, 2.0, 5.0), Vector3(-1.5, 1.6, 0), 40.0, Callable()],
+			["carriage on the wire", Vector3(2.0, 4.2, 3.4), Vector3(-1.5, 3.5, 0), 36.0, Callable()],
+			["exit spots: calm pad, small lantern", Vector3(2.0, 3.6, 12.0), Vector3(1.0, 0.5, 7.0), 40.0, Callable()],
+		])
 	_add_subject("surfaces", "13. Lacquer floor (6 m hall) and sticky rice patches", 4.0, func() -> Node3D: return _surfaces(),
 		[], [
 			[ZM + "still lacquer (sheen is the effect's); ball stopped dead in rice", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV * 1.8,
@@ -742,6 +751,38 @@ func _lantern_scene() -> Node3D:
 	blue.position = Vector3(5.5, 0, -5.0)
 	holder.add_child(blue)
 	return holder
+
+
+func _trap_scene() -> Node3D:
+	var holder := Node3D.new()
+	var gold := GolfFuProps.lantern_rail(8.0, GolfFuProps.trap_lantern("gold", "sun"))
+	(gold.get_node("carriage") as Node3D).position.x = -1.5
+	holder.add_child(gold)
+	var blue := GolfFuProps.lantern_rail(8.0, GolfFuProps.trap_lantern("blue", "wave"))
+	blue.position = Vector3(0, 0, -7.0)
+	(blue.get_node("carriage") as Node3D).position.x = 2.5
+	holder.add_child(blue)
+	var gold_out := GolfFuProps.lantern_exit("gold", "sun")
+	gold_out.position = Vector3(-2.5, 0, 8.0)
+	gold_out.rotation.y = PI
+	holder.add_child(gold_out)
+	var blue_out := GolfFuProps.lantern_exit("blue", "wave")
+	blue_out.position = Vector3(3.5, 0, 6.0)
+	blue_out.rotation.y = PI
+	holder.add_child(blue_out)
+	return holder
+
+
+func _trap_bite(n: Node3D) -> void:
+	var trap := _prop(n).get_child(0) as Node3D
+	(trap.get_node("carriage") as Node3D).position.x = -4.0
+	var lantern := trap.find_child("TrapLantern", true, false)
+	(lantern.get_meta("eye_mat") as StandardMaterial3D).emission_energy_multiplier = 4.0
+	(lantern.get_meta("glow_mat") as StandardMaterial3D).emission_energy_multiplier = 2.2
+	(lantern.get_node("swirl") as Node3D).rotation.y = 1.2
+	_extra_ball(n, Vector3(-4.0, 0.65, 1.1))
+	var out := _prop(n).find_child("LanternExit", true, false)
+	(out.get_meta("glow_mat") as StandardMaterial3D).emission_energy_multiplier = 2.0
 
 
 func _lantern_in(n: Node3D) -> void:

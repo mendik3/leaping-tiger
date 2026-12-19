@@ -939,6 +939,9 @@ static func _flow_material() -> StandardMaterial3D:
 #   gong_gate(width)       "portcullis": position.y 0 shut, GATE_LIFT open;
 #                          meta "glow_mat" (gold trim, lit while open).
 #   gate_gong()            the gate's gong on a stand: "gong" swings about X; meta "gong_mat".
+#   trap_lantern(colour, glyph) / lantern_rail(span, lantern) / lantern_exit(colour, glyph)
+#                          the one-way backward trap: "carriage" slides along X
+#                          (+-meta "travel") carrying the trap; the exit spot's "out".
 #   teleport_lantern(colour, glyph)  "swirl" turns about Y inside the mouth;
 #                          markers "mouth" (ball centre, entry/exit, -Z out),
 #                          "streamer" (where the paper streamer ties); meta "glow_mat".
@@ -1518,6 +1521,137 @@ static func teleport_lantern(colour := "gold", glyph := "sun") -> Node3D:
 	_lantern_glyph(root, glyph, Vector3(0, top + 0.225, 0), Vector3.UP, 0.42, m)
 	var mouth := ModelKit.pivot(root, Vector3(0, Rules.GONG_BALL_RADIUS, -_lantern_r(0.65) + 0.1))
 	mouth.name = "mouth"
+	return root
+
+
+## A one-way backward trap lantern: the teleport lantern (same colour and
+## glyph per pair, doorway to -Z) turned menacing: cream fangs hang from the
+## door's arch, slanted ink brows over two glowing slit eyes on the paper
+## above it, and a ragged ink jaw line under the eyes. A ball rolling into the
+## doorway is sent back down the hole to its exit spot (lantern_exit). Same
+## nodes and markers as teleport_lantern ("swirl", "mouth", "streamer",
+## "glow_mat"), plus "eye_mat" (the eyes, to flare as it swallows a ball).
+static func trap_lantern(colour := "gold", glyph := "sun") -> Node3D:
+	var root := teleport_lantern(colour, glyph)
+	root.name = "TrapLantern"
+	var m := _mats()
+	var eye := _glow(Color("fff2c0"), Color("ffcf40"), 1.2)
+	root.set_meta("eye_mat", eye)
+	var ink := m["ink"] as Material
+	var front := PI / 2.0
+	var door_top := 1.62
+	var gap := asin(clampf((LANTERN_MOUTH * 0.5 + 0.08) / _lantern_r(0.12), 0.0, 1.0))
+	# Fangs under the arch, the two outer ones long.
+	for k in 6:
+		var a := front - gap * 0.85 + 2.0 * gap * 0.85 * k / 5.0
+		var rr := _lantern_r(door_top) - 0.02
+		var long := k == 0 or k == 5
+		var tall := 0.42 if long else 0.24
+		var at := Vector3(cos(a) * rr, door_top - tall * 0.5 + sin(float(k) / 5.0 * PI) * 0.1, -sin(a) * rr)
+		var fang := ModelKit.part(root, ModelKit.cyl(0.0, 0.1 if long else 0.07, tall), m["cream"], at, Vector3(PI, 0, 0))
+		fang.mesh.set("radial_segments", 6)
+	# Eyes and brows on the paper above the door.
+	for side: float in [-1.0, 1.0]:
+		var a := front + side * 0.36
+		var y := 2.12
+		var rr := _lantern_r(y)
+		var n := Vector3(cos(a), 0.15, -sin(a)).normalized()
+		var at := Vector3(cos(a) * rr, y, -sin(a) * rr)
+		ModelKit.facing(root, ModelKit.sphere(0.2), ink, at, n, Vector3(1.5, 0.75, 0.25))
+		ModelKit.facing(root, ModelKit.sphere(0.13), eye, at + n * 0.04, n, Vector3(1.5, 0.45, 0.3))
+		var inner := Vector3(cos(front + side * 0.1) * _lantern_r(y + 0.2), y + 0.2, -sin(front + side * 0.1) * _lantern_r(y + 0.2))
+		var outer := Vector3(cos(front + side * 0.62) * _lantern_r(y + 0.36), y + 0.36, -sin(front + side * 0.62) * _lantern_r(y + 0.36))
+		ModelKit.limb(root, ink, inner + n * 0.03, outer + n * 0.03, 0.06)
+	return root
+
+
+## The rail a trap lantern rides across the fairway: a flush groove along X
+## from -span/2 to +span/2 (brass edges, so balls roll over it), two red
+## lacquer poles past its ends and a taut wire between their tops, with
+## "carriage" (a little wooden trolley on the wire) to slide along X within
+## +-span/2 (meta "travel"). A lantern under the carriage rides with it: pass
+## one (trap_lantern) as lantern, or add your own child to "carriage". By
+## default the lantern's doorway faces +Z, down the hole toward the camera,
+## where the balls come from.
+static func lantern_rail(span := 8.0, lantern: Node3D = null, door_toward := Vector3.BACK) -> Node3D:
+	var root := Node3D.new()
+	root.name = "LanternRail"
+	root.set_meta("height", 4.2)
+	root.set_meta("travel", span * 0.5)
+	var m := _mats()
+	var wire_y := 3.78
+	var pole_x := span * 0.5 + 1.6
+	# The groove, flush with the fairway.
+	ModelKit.part(root, ModelKit.box(Vector3(span + 2.4, 0.02, 0.6)), m["stone_dark"], Vector3(0, 0.01, 0))
+	for side: float in [-1.0, 1.0]:
+		ModelKit.part(root, ModelKit.box(Vector3(span + 2.4, 0.025, 0.07)), m["gold"], Vector3(0, 0.012, side * 0.33))
+	for k in int(span) + 1:
+		ModelKit.part(root, ModelKit.box(Vector3(0.05, 0.03, 0.4)), m["cream"], Vector3(-span * 0.5 + k * span / int(span), 0.015, 0))
+	# The poles and the wire.
+	for side: float in [-1.0, 1.0]:
+		var x := side * pole_x
+		ModelKit.part(root, ModelKit.box(Vector3(0.7, 0.3, 0.7)), m["stone"], Vector3(x, 0.15, 0))
+		var pole := ModelKit.cyl(0.13, 0.16, wire_y + 0.3)
+		pole.radial_segments = 8
+		ModelKit.part(root, pole, m["lacquer"], Vector3(x, (wire_y + 0.3) * 0.5, 0))
+		ModelKit.part(root, ModelKit.box(Vector3(0.5, 0.14, 0.5)), m["gold"], Vector3(x, wire_y + 0.36, 0))
+		ModelKit.part(root, ModelKit.sphere(0.14), m["gold"], Vector3(x, wire_y + 0.55, 0))
+		# A stop on the wire at the end of the travel, and a guy rope.
+		ModelKit.part(root, ModelKit.cyl(0.1, 0.1, 0.18), m["lacquer_dark"], Vector3(side * (span * 0.5 + 0.55), wire_y, 0),
+			Vector3(0, 0, PI / 2.0))
+		ModelKit.limb(root, m["rope"], Vector3(x, wire_y, 0), Vector3(x + side * 1.1, 0.05, 0), 0.025)
+	_rod(root, m["iron"], Vector3(0, wire_y, 0), Vector3.RIGHT, 0.035, pole_x * 2.0)
+	# The carriage: a trolley on two wheels, hangers down to the lantern's finial.
+	var carriage := ModelKit.pivot(root, Vector3.ZERO)
+	carriage.name = "carriage"
+	ModelKit.part(carriage, ModelKit.box(Vector3(0.9, 0.22, 0.26)), m["wood_dark"], Vector3(0, wire_y - 0.2, 0))
+	for side: float in [-1.0, 1.0]:
+		var wheel := ModelKit.cyl(0.11, 0.11, 0.08)
+		wheel.radial_segments = 10
+		ModelKit.part(carriage, wheel, m["gold"], Vector3(side * 0.3, wire_y + 0.05, 0), Vector3(PI / 2.0, 0, 0))
+		ModelKit.limb(carriage, m["rope"], Vector3(side * 0.3, wire_y - 0.3, 0), Vector3(0, 3.42, 0), 0.025)
+	if lantern != null:
+		lantern.rotation.y = atan2(-door_toward.x, -door_toward.z)
+		carriage.add_child(lantern)
+	return root
+
+
+## The exit spot of a one-way lantern pair, further back up the hole: calm
+## where the trap is menacing. A low round stone pad on the fairway inlaid
+## with a ring in the pair's colour and its glyph, and a small hanging
+## lantern on a short crook post beside it. "out": the ball's centre where it
+## comes out (heading -Z of this node; turn the node to aim it). "glow_mat":
+## the ring and small lantern, to flash as a ball pops out.
+static func lantern_exit(colour := "gold", glyph := "sun") -> Node3D:
+	var root := Node3D.new()
+	root.name = "LanternExit"
+	root.set_meta("height", 2.3)
+	var m := _mats()
+	var col: Color = LANTERN_COLOURS.get(colour, LANTERN_COLOURS["gold"])
+	var glow := _glow(col.lightened(0.15), col, 0.5)
+	root.set_meta("glow_mat", glow)
+	var pad := ModelKit.cyl(1.25, 1.35, 0.06)
+	pad.radial_segments = 24
+	ModelKit.part(root, pad, m["stone_light"], Vector3.UP * 0.03)
+	var ring := ModelKit.torus(1.0, 1.18)
+	ring.rings = 32
+	ring.ring_segments = 4
+	ModelKit.part(root, ring, glow, Vector3.UP * 0.065, Vector3.ZERO, Vector3(1, 0.1, 1))
+	_lantern_glyph(root, glyph, Vector3.UP * 0.075, Vector3.UP, 0.55, m)
+	# An arrow of three short dashes showing the way out (-Z).
+	for k in 3:
+		ModelKit.part(root, ModelKit.box(Vector3(0.12, 0.02, 0.22)), glow, Vector3(0, 0.07, -1.45 - k * 0.38))
+	# The crook post with a small paper lantern.
+	var px := 1.6
+	ModelKit.part(root, ModelKit.box(Vector3(0.36, 0.2, 0.36)), m["stone"], Vector3(px, 0.1, 0.2))
+	ModelKit.part(root, ModelKit.box(Vector3(0.12, 2.1, 0.12)), m["wood_dark"], Vector3(px, 1.15, 0.2))
+	ModelKit.part(root, ModelKit.box(Vector3(0.6, 0.1, 0.1)), m["wood_dark"], Vector3(px - 0.25, 2.15, 0.2))
+	ModelKit.limb(root, m["rope"], Vector3(px - 0.5, 2.12, 0.2), Vector3(px - 0.5, 1.85, 0.2), 0.02)
+	_blob(root, glow, Vector3(px - 0.5, 1.58, 0.2), Vector3(0.48, 0.56, 0.48), 10)
+	for e: float in [-1.0, 1.0]:
+		ModelKit.part(root, ModelKit.cyl(0.13, 0.13, 0.06), m["lacquer_dark"], Vector3(px - 0.5, 1.58 + e * 0.29, 0.2))
+	var out := ModelKit.pivot(root, Vector3(0, Rules.GONG_BALL_RADIUS, 0))
+	out.name = "out"
 	return root
 
 
