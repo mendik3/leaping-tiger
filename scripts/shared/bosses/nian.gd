@@ -28,6 +28,11 @@ extends Boss
 ##   limp, and that limb's attack is gone (front legs: their swipe; hind legs:
 ##   their stomp; head: the horn charge). A cut also jolts a little of its
 ##   health off. All five cut: it collapses, Defeated, whatever its health.
+## - STRING JERK: a strike that hurts a string still on makes that limb
+##   answer: it twitches (the Telegraph, on the puppet and its shadow), then
+##   jerks, striking fighters near it (a Parry turns it back into its string).
+##   Each limb then rests a while (Rules.NIAN_JERK_COOLDOWN) before it can
+##   answer again (jerk_tell, jerk_cool, jerk_show).
 ## - FLINCH: like the Nian of legend it fears loud noise. A firecracker burst
 ##   near it (the arena's Hazard; RoundSim passes it to notice_burst) makes it
 ##   flinch, dropping its move: every strike does full damage meanwhile.
@@ -119,6 +124,12 @@ var true_move: int = Move.NONE
 var true_limb: int = -1
 var true_at: Vector2 = Vector2.ZERO
 var flicker: float = 0.0
+## String jerk, per limb (string index): seconds of its twitch left before it
+## jerks (0: none under way), seconds before it can answer a strike again, and
+## seconds left showing a jerk that just landed.
+var jerk_tell := PackedFloat32Array()
+var jerk_cool := PackedFloat32Array()
+var jerk_show := PackedFloat32Array()
 ## Its defeat: the line the green eye types (Rules.NIAN_EYE_LINES), and
 ## whether the eye has opened.
 var eye_line: int = -1
@@ -131,6 +142,9 @@ func begin(fighters: int) -> void:
 	string_max = Rules.NIAN_STRING_HEALTH * (1.0 + Rules.NIAN_STRING_HEALTH_PER_FIGHTER * float(maxi(fighters - 1, 0)))
 	for k in STRINGS:
 		string_hp.append(string_max)
+		jerk_tell.append(0.0)
+		jerk_cool.append(0.0)
+		jerk_show.append(0.0)
 	centre = Rules.NIAN_START
 	facing = Vector2(0.0, 1.0)
 	pos = Vector3(centre.x, 0.0, centre.y)
@@ -314,7 +328,9 @@ func _hurt_string(sim: RoundSim, k: int, amount: float, by: Fighter) -> void:
 	sim.events.append({"t": "nian_string_hit", "k": k, "hp": string_hp[k] / maxf(string_max, 0.001), "by": who,
 		"x": at.x, "z": at.y})
 	if string_hp[k] > 0.0:
+		_arm_jerk(sim, k)
 		return
+	jerk_tell[k] = 0.0  # a cut string never answers
 	sim.events.append({"t": "nian_string_cut", "k": k, "part": Rules.NIAN_STRINGS[k], "by": who,
 		"left": strings_left(), "x": at.x, "z": at.y})
 	if strings_left() == 0:
@@ -370,6 +386,8 @@ func _take_fright(sim: RoundSim) -> void:
 		return
 	_drop_routine()
 	_clear_move()
+	for k in STRINGS:
+		jerk_tell[k] = 0.0  # its flinch is the team's opening: no limb answers meanwhile
 	_set_act(Act.FLINCH, Rules.NIAN_RAGE_FLINCH_TIME if raging else Rules.NIAN_FLINCH_TIME)
 	sim.events.append({"t": "nian_flinch", "w": act_len, "x": centre.x, "z": centre.y,
 		"bx": burst_at.x, "bz": burst_at.y})
@@ -382,6 +400,9 @@ func _defeat(sim: RoundSim, by: Fighter) -> void:
 	rings.clear()
 	lash_warn = 0.0
 	lash_show = 0.0
+	for k in STRINGS:
+		jerk_tell[k] = 0.0
+		jerk_show[k] = 0.0
 	shadow_pose = ""
 	shadow_ticks = 0
 	eye_line = _rng.randi_range(0, Rules.NIAN_EYE_LINES.size() - 1)
@@ -502,6 +523,7 @@ func boss_step(sim: RoundSim) -> void:
 	pos = Vector3(centre.x, 0.0, centre.y)
 	_step_rings(sim)
 	_step_lash(sim)
+	_step_jerks(sim)
 	_update_shadow()
 
 
@@ -644,7 +666,7 @@ func _begin(sim: RoundSim, m: int, k: int, at: Vector2) -> void:
 	var chance := Rules.NIAN_RAGE_ROUTINE_CHANCE if raging else Rules.NIAN_ROUTINE_CHANCE
 	if m != Move.DANCE and moves > 1 and _rng.randf() < chance:
 		var pool := _poses_on(false)
-		var n := _rng.randi_range(Rules.NIAN_ROUTINE_MIN, Rules.NIAN_ROUTINE_MAX)
+		var n := Rules.NIAN_ROUTINE_MAX if _rng.randf() < Rules.NIAN_ROUTINE_LONG_CHANCE else Rules.NIAN_ROUTINE_MIN
 		var plan := PackedInt32Array([m, k])
 		for j in n - 1:
 			var at_i := _rng.randi_range(0, (pool.size() >> 1) - 1) * 2
@@ -971,6 +993,67 @@ func _lash_land(sim: RoundSim) -> void:
 		_hit(sim, f, side, Rules.NIAN_LASH_KNOCK, Rules.NIAN_LASH_DRAIN, Rules.NIAN_LASH_LIFT, "lash")
 
 
+# --- String jerk ------------------------------------------------------------------
+
+## A strike hurt string k (still on): its limb answers with a twitch, then a
+## jerk, unless it answered only a moment ago or the Nian is flinching. The
+## cooldown starts now, so the jerk's own turn-back cannot arm another.
+func _arm_jerk(sim: RoundSim, k: int) -> void:
+	if jerk_cool[k] > 0.0 or jerk_tell[k] > 0.0 or act == Act.FLINCH or is_defeated():
+		return
+	jerk_tell[k] = Rules.NIAN_JERK_TELL
+	jerk_cool[k] = Rules.NIAN_JERK_TELL + Rules.NIAN_JERK_COOLDOWN
+	var at := limb_point(k)
+	sim.events.append({"t": "nian_jerk_warn", "k": k, "part": Rules.NIAN_STRINGS[k], "w": jerk_tell[k],
+		"x": at.x, "z": at.y})
+
+
+## Each limb's twitch runs down, in string order; at its end the limb jerks.
+func _step_jerks(sim: RoundSim) -> void:
+	for k in STRINGS:
+		jerk_cool[k] = maxf(0.0, jerk_cool[k] - Rules.DT)
+		jerk_show[k] = maxf(0.0, jerk_show[k] - Rules.DT)
+		if jerk_tell[k] <= 0.0:
+			continue
+		jerk_tell[k] = maxf(0.0, jerk_tell[k] - Rules.DT)
+		if jerk_tell[k] <= 0.0001:
+			jerk_tell[k] = 0.0
+			_jerk(sim, k)
+			if is_defeated():
+				return
+
+
+## Limb k jerks: a strike on every fighter near it, knocked away from it. A
+## Parry (or a Lotus Dance) turns it back into its own string.
+func _jerk(sim: RoundSim, k: int) -> void:
+	if not string_on(k):
+		return
+	jerk_show[k] = Rules.NIAN_JERK_SHOW
+	var at := limb_point(k)
+	sim.events.append({"t": "nian_string_jerk", "k": k, "part": Rules.NIAN_STRINGS[k], "x": at.x, "z": at.y})
+	for id: int in sim.fighters:
+		var f: Fighter = sim.fighters[id]
+		if not f.is_in() or f.pos.y > Rules.NIAN_TOUCH_HEIGHT or f.state == Fighter.State.LEDGE:
+			continue
+		var p := Vector2(f.pos.x, f.pos.z)
+		var d := p - at
+		if d.length() > Rules.NIAN_JERK_REACH + f.stat("radius"):
+			continue
+		if f.is_parrying() or f.is_dancing():
+			if f.is_parrying():
+				f.parry_succeeded()
+			sim.events.append({"t": "nian_jerk_parried", "k": k, "by": f.id, "x": at.x, "z": at.y})
+			if string_on(k):
+				_hurt_string(sim, k, string_max * Rules.NIAN_JERK_PARRY_SHARE, f)
+			if is_defeated():
+				return
+			continue
+		if not _hittable(f):
+			continue
+		_hit(sim, f, d.normalized() if d.length() > 0.05 else (at - centre).normalized(), Rules.NIAN_JERK_KNOCK,
+			Rules.NIAN_JERK_DRAIN, Rules.NIAN_JERK_LIFT, "jerk")
+
+
 # --- Its body and fighters -----------------------------------------------------------
 
 ## Fighters standing in its body or head are pushed out. During a horn charge
@@ -1064,7 +1147,9 @@ static func _move_time(m: int, run: float) -> float:
 ## z, to x, z, seconds of mark left, seconds shown left), 24 limbs (flat x, z
 ## per string index), 25 the eye's line (-1: none yet), 26 flinch cooldown,
 ## 27 the Puppet routine's poses still to strike (routine_poses()), 28 ticks
-## until each (routine_ticks()), 29 seconds left of a lie's green flicker].
+## until each (routine_ticks()), 29 seconds left of a lie's green flicker,
+## 30 each limb's String jerk twitch, seconds left (jerk_tell), 31 seconds
+## left showing each limb's jerk (jerk_show)].
 func to_snapshot() -> Array:
 	var hp := PackedFloat32Array()
 	var limbs := PackedFloat32Array()
@@ -1079,4 +1164,5 @@ func to_snapshot() -> Array:
 		act_len, move, limb, raging, hp, shadow_pose, shadow_ticks, swipe_aim.x, swipe_aim.y,
 		lane_from.x, lane_from.y, lane_end.x, lane_end.y, rf,
 		PackedFloat32Array([lash_from.x, lash_from.y, lash_to.x, lash_to.y, lash_warn, lash_show]),
-		limbs, eye_line if eye_open else -1, flinch_cool, routine_poses(), routine_ticks(), flicker]
+		limbs, eye_line if eye_open else -1, flinch_cool, routine_poses(), routine_ticks(), flicker,
+		PackedFloat32Array(jerk_tell), PackedFloat32Array(jerk_show)]

@@ -211,6 +211,10 @@ _Avoid_: Preview, ghost
 The Marionette Nian now and then chains two or three moves back to back (say a swipe with each front leg, then a stomp), each from a String still on. Its shadow first acts out every pose of the routine in turn (the routine's rehearsal), then the puppet strikes them one after another with only short gaps between.
 _Avoid_: Combo (a fighter's string of hits), chain, sequence
 
+**String jerk**:
+The Marionette Nian's answer when a String is struck: unless that limb answered only a moment ago (or the Nian is flinching), the limb twitches (its Telegraph: the puppet's limb and its shadow twitch, a ring closes in on the floor round it, and a creak) and then jerks, a strike on every fighter near it. Strike once or twice and step off, Dodge it, or Parry it to turn it back into its own String. A cut String never jerks.
+_Avoid_: Lash (that is the Cable lash), counter, riposte
+
 **Lying shadow**:
 In its Rage, LAO-9000 now and then cheats: the Nian's Shadow Telegraph (and the whole tell) shows one pose, then shortly before the blow the shadow switches to the true pose with a green flicker on the paper. Watch for the flicker.
 _Avoid_: Feint (a fighter's move), fake-out

@@ -174,6 +174,7 @@ func test_determinism_boss_rush() -> void:
 	var nian_golfs := 0
 	var nian_flinches := 0
 	var nian_routines := 0
+	var nian_jerks := 0
 	var dragon_waves := 0
 	var dragon_dashes := 0
 	var dragon_sunk := 0
@@ -238,6 +239,8 @@ func test_determinism_boss_rush() -> void:
 							nian_flinches += 1
 						"nian_routine":
 							nian_routines += 1
+						"nian_string_jerk":
+							nian_jerks += 1
 						"dragon_pearl_sunk":
 							dragon_sunk += 1
 						"dragon_imp_orb":
@@ -265,9 +268,9 @@ func test_determinism_boss_rush() -> void:
 			dragon_dives, dragon_sunk, dragon_crashes, dragon_mid_save])
 	t.check(dragon_waves > 0 and dragon_dashes > 0,
 		"the Pearl Dragon rolled Cloud waves (%d) and ran Streaks (%d)" % [dragon_waves, dragon_dashes])
-	t.check(nian_poses > 0 and nian_golfs > 0 and nian_flinches > 0 and nian_routines > 0,
-		"the Marionette Nian struck its poses (%d), firecrackers were golfed (%d), it flinched (%d) and ran Puppet routines (%d)" % [
-			nian_poses, nian_golfs, nian_flinches, nian_routines])
+	t.check(nian_poses > 0 and nian_golfs > 0 and nian_flinches > 0 and nian_routines > 0 and nian_jerks > 0,
+		"the Marionette Nian struck its poses (%d), firecrackers were golfed (%d), it flinched (%d), ran Puppet routines (%d) and its strings jerked back (%d)" % [
+			nian_poses, nian_golfs, nian_flinches, nian_routines, nian_jerks])
 	t.check(ai_patterns > 0 and ai_parries > 0 and ai_shots_mid_save > 0,
 		"the Giant AI fired Patterns (%d), shots were Parried (%d), and it was saved with %d shots and sweeps out" % [
 			ai_patterns, ai_parries, ai_shots_mid_save])

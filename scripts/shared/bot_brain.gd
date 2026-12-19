@@ -99,6 +99,11 @@ var _octo_tapped: bool = false
 ## Against the Marionette Nian: the charge this bot holds its Swing to as it
 ## golfs a firecracker (0: not golfing).
 var _nian_golf_charge: float = 0.0
+## Against the Marionette Nian: how a String jerk near this bot is met: -1 not
+## yet decided (none near), else 0 to step out of it or 1 to stand and Parry
+## it, pressed _nian_jerk_lead s before it lands.
+var _nian_jerk_plan: int = -1
+var _nian_jerk_lead: float = 0.0
 ## The chip shot (its serial) this bot last planned for, and whether it Parries
 ## it back; whether it disarms the coming club with a Parry.
 var _octo_chip: int = -1
@@ -825,11 +830,12 @@ func _octo_dodge_grab(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 
 ## Against the Marionette Nian (NianBoss): first out of whatever its shadow
 ## says is coming (out of a swipe's arc or a charge's lane, well clear of a
-## dance, rolling through a stomp's Quake ring, off a marked Cable lash).
+## dance, rolling through a stomp's Quake ring, off a marked Cable lash, out
+## of a twitching limb's String jerk).
 ## While it flinches everyone strikes it. Otherwise the bots in even slots
 ## golf the firecracker nearest them at it (from behind the bundle, a Swing
 ## charged to carry the distance), and the rest strike the string of the
-## nearest limb that is not about to strike.
+## nearest limb that is not about to strike (nor twitching).
 func _nian_fight(me: Fighter, sim: RoundSim, n: NianBoss, f: InputFrame) -> void:
 	if n.is_defeated():
 		return
@@ -915,6 +921,7 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 	var telling := n.act == NianBoss.Act.TELL or n.act == NianBoss.Act.POSE
 	var soon := float(n.strike_ticks()) * Rules.DT
 	var clear := Rules.NIAN_BOT_LANE_CLEAR
+	var parry_jerk := false
 	if (telling and n.move == NianBoss.Move.DANCE) or n.act == NianBoss.Act.DANCE:
 		var d := p - n.centre
 		if d.length() < Rules.NIAN_DANCE_REACH + r + Rules.NIAN_BOT_DANCE_CLEAR:
@@ -950,6 +957,34 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 			f.move = (c - p).normalized()  # roll in through it
 			f.dodge = true
 			return true
+	# A limb twitching (a String jerk coming): out of its reach, or, with
+	# nothing else coming, free to Parry it, stand and Parry as it lands.
+	var jerk_out := Vector2.ZERO
+	var jerk_urgent := false
+	var jerk_from := Vector2.ZERO
+	for k in NianBoss.STRINGS:
+		if n.jerk_tell.size() <= k or n.jerk_tell[k] <= 0.0:
+			continue
+		var d := p - n.limb_point(k)
+		if d.length() < Rules.NIAN_JERK_REACH + r + Rules.NIAN_BOT_JERK_CLEAR:
+			jerk_out += d.normalized() if d.length() > 0.05 else (n.limb_point(k) - n.centre).normalized()
+			jerk_urgent = jerk_urgent or n.jerk_tell[k] < Rules.NIAN_BOT_URGENT_JERK
+			jerk_from = n.limb_point(k)
+			parry_jerk = parry_jerk or (n.jerk_tell[k] < _nian_jerk_lead and d.length() < Rules.NIAN_JERK_REACH + r)
+	if jerk_out == Vector2.ZERO:
+		_nian_jerk_plan = -1
+	elif _nian_jerk_plan < 0:
+		# As a person would: Parry some (its timing a little off), step out of the rest.
+		_nian_jerk_plan = 1 if _rng.randf() < Rules.NIAN_BOT_JERK_PARRY_CHANCE else 0
+		_nian_jerk_lead = _rng.randf_range(Rules.NIAN_BOT_JERK_PARRY_LEAD_MIN, Rules.NIAN_BOT_JERK_PARRY_LEAD_MAX)
+	if jerk_out != Vector2.ZERO and _nian_jerk_plan == 1 and out == Vector2.ZERO and n.lash_warn <= 0.0 and n.rings.is_empty() \
+			and me.state == Fighter.State.NORMAL and me.parry_cooldown <= 0.0:
+		f.move = Vector2.ZERO
+		f.aim = (jerk_from - p).normalized() if jerk_from.distance_to(p) > 0.05 else f.aim
+		f.parry = parry_jerk
+		return true
+	out += jerk_out
+	urgent = urgent or jerk_urgent
 	if n.lash_warn > 0.0:
 		var q := Geometry2D.get_closest_point_to_segment(p, n.lash_from, n.lash_to)
 		if p.distance_to(q) < Rules.NIAN_LASH_HALF_WIDTH + r + clear:
@@ -1023,7 +1058,7 @@ static func _fc_range(charge: float, power: float) -> float:
 
 ## Where to strike the Nian from p: anywhere on it while it flinches (the
 ## nearest point), else the nearest limb whose string is on and that is not
-## about to strike.
+## about to strike or twitching (a String jerk coming).
 static func _nian_strike_spot(n: NianBoss, p: Vector2) -> Vector2:
 	if n.is_stunned() or n.strings_left() == 0:
 		return n.nearest_point(p)[0]
@@ -1033,7 +1068,7 @@ static func _nian_strike_spot(n: NianBoss, p: Vector2) -> Vector2:
 			continue
 		var busy := k == n.limb and n.act in [NianBoss.Act.TELL, NianBoss.Act.POSE, NianBoss.Act.SWIPE,
 			NianBoss.Act.STOMP, NianBoss.Act.CHARGE]
-		if busy:
+		if busy or (k < n.jerk_tell.size() and n.jerk_tell[k] > 0.0):
 			continue
 		var c := n.limb_point(k)
 		if c.distance_to(p) < best.distance_to(p):

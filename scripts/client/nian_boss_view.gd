@@ -674,6 +674,8 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	else:
 		_pose_nian(act, act_time, int(s[10]), int(s[11]), act_len)
 	_apply_limp()
+	_read_jerks(s)
+	_jerk_limbs(_limbs)
 	_react(s, act, delta)
 	_move_puppet(act, act_time, act_len, near, raw, delta)
 	_update_cables(s, act, near, delta)
@@ -1050,6 +1052,38 @@ func _apply_limp() -> void:
 		limb.basis = _limb_rest[k] * Basis.from_euler(flop * l)
 
 
+## String jerk, from the snapshot: each limb's twitch (0..1 as its jerk
+## nears) and a jerk just landed (1..0).
+func _read_jerks(s: Array) -> void:
+	var tell: PackedFloat32Array = s[30] if s.size() > 31 else PackedFloat32Array()
+	var show: PackedFloat32Array = s[31] if s.size() > 31 else PackedFloat32Array()
+	for k in NianBoss.STRINGS:
+		var w := tell[k] if k < tell.size() else 0.0
+		_jerk_t[k] = clampf(1.0 - w / maxf(Rules.NIAN_JERK_TELL, 0.01), 0.0, 1.0) if w > 0.0 else 0.0
+		_jerk_s[k] = clampf((show[k] if k < show.size() else 0.0) / maxf(Rules.NIAN_JERK_SHOW, 0.01), 0.0, 1.0)
+		if w > 0.0 and _twang.size() > k:
+			_twang[k] = maxf(_twang[k], 0.5 + 0.5 * _jerk_t[k])  # its cable thrums as it twitches
+
+
+## A limb's String jerk as a turn: a twitch, sharper as the jerk nears, then
+## a kick out as it lands.
+func _jerk_turn(k: int) -> Quaternion:
+	var e := _jerk_t[k]
+	var shake := 0.0
+	if e > 0.0:
+		shake = (0.05 + 0.13 * e) * sin(_time * (38.0 + 20.0 * e) + float(k))
+	var kick := 0.55 * _jerk_s[k] * _jerk_s[k]
+	var side := -1.0 if k == NianBoss.FL or k == NianBoss.HL else 1.0
+	return Quaternion.from_euler(Vector3(shake - kick, 0.0, (shake * 0.5 + kick * 0.6) * side))
+
+
+## Each limb twitching or jerking (the puppet's own limbs, over its pose).
+func _jerk_limbs(limbs: Array[Node3D]) -> void:
+	for k in mini(limbs.size(), NianBoss.STRINGS):
+		if limbs[k] != null and (_jerk_t[k] > 0.0 or _jerk_s[k] > 0.0):
+			limbs[k].quaternion = (limbs[k].quaternion * _jerk_turn(k)).normalized()
+
+
 # --- Cables ---------------------------------------------------------------------------
 
 ## Each string on runs from its limb up into the sky, drawing taut, pale and
@@ -1325,6 +1359,21 @@ func _draw_tells(a: Array, b: Array, t: float, s: Array, act: int, act_time: flo
 		var fade := 1.0 - 0.45 * clampf(r / Rules.NIAN_RING_REACH, 0.0, 1.0)
 		_ink_ring(Vector2(rings[i], rings[i + 1]), maxf(0.0, r - Rules.NIAN_RING_HALF), r + Rules.NIAN_RING_HALF,
 			Color(INK_DARK, 0.85 * fade), 0.08)
+	# String jerk: a ring round a twitching limb, closing in on it as the jerk
+	# nears; then a quick flick of ink as it lands.
+	for jk in NianBoss.STRINGS:
+		if jk * 2 + 1 >= limbs.size():
+			break
+		var lp := Vector2(limbs[jk * 2], limbs[jk * 2 + 1])
+		var reach := Rules.NIAN_JERK_REACH
+		if _jerk_t[jk] > 0.0:
+			var e := _jerk_t[jk]
+			_ink_disc(lp, reach, Color(col, 0.12 + 0.12 * e), 0.05)
+			_ink_ring(lp, reach - 0.22, reach, Color(INK_HOT, 0.45 + 0.45 * e), 0.065)
+			var closing := lerpf(reach, Rules.NIAN_LIMB_RADIUS + 0.2, e)
+			_ink_ring(lp, closing - 0.14, closing + 0.14, Color(INK_HOT, 0.35 + 0.5 * e), 0.07)
+		elif _jerk_s[jk] > 0.0:
+			_ink_ring(lp, reach * (1.0 - 0.3 * _jerk_s[jk]) - 0.3, reach * (1.0 - 0.3 * _jerk_s[jk]), Color(INK_DARK, 0.85 * _jerk_s[jk]), 0.07)
 	var lash: PackedFloat32Array = s[23]
 	if lash.size() >= 6 and (lash[4] > 0.0 or lash[5] > 0.0):
 		var p0 := Vector2(lash[0], lash[1])
@@ -1591,6 +1640,9 @@ func _update_silhouette(s: Array, act: int, act_time: float, at: Vector2, delta:
 		n.position = _sh_from_p[i].lerp(_sh_p[i], w)
 		n.quaternion = _sh_from_r[i].slerp(_sh_r[i], w).normalized()
 		n.scale = _sh_from_s[i].lerp(_sh_s[i], w)
+		var lk := _sh_limb_of[i] if i < _sh_limb_of.size() else -1
+		if lk >= 0 and lk < NianBoss.STRINGS and (_jerk_t[lk] > 0.0 or _jerk_s[lk] > 0.0):
+			n.quaternion = (n.quaternion * _jerk_turn(lk)).normalized()  # its shadow limb twitches and jerks too
 	# Its root swings, squashes and shivers as the puppet's does.
 	_sh_model.transform = Transform3D(_model.transform.basis, Vector3(0.0, _model.transform.origin.y, 0.0))
 	_sh_jolt = maxf(0.0, _sh_jolt - delta / 0.25)
@@ -1991,6 +2043,23 @@ func on_event(ev: Dictionary) -> void:
 			_rattle = 0.6
 			_cue("nian_flinch", "tile_smash", -2.0, 1.3)
 			_shake = maxf(_shake, 0.25)
+		"nian_jerk_warn":
+			# A struck string's limb twitches: a quick, high creak (its String jerk is coming).
+			if sfx != null and sfx.has("nian_creak"):
+				_play("nian_creak", -2.0, 1.6)
+			else:
+				_play("pingpong_pok", -4.0, 1.3)
+			_string_struck(int(ev.get("k", -1)))
+		"nian_string_jerk":
+			if sfx != null and sfx.has("nian_swipe"):
+				_play("nian_swipe", -5.0, 1.7)
+			else:
+				_play("slice", -4.0, 1.4)
+			_shake = maxf(_shake, 0.12)
+			_puff(at, 5, 2.0)
+		"nian_jerk_parried":
+			_play("parry", 0.0, 0.9)
+			_string_struck(int(ev.get("k", -1)))
 		"nian_lash_warn":
 			_play("swing_charge", -8.0, 1.8)
 		"nian_cable_lash":
@@ -2224,6 +2293,10 @@ var _scare_at := Vector2.ZERO
 var _centre_seen := Vector2.ZERO
 var _fc_track := {}                   ## bundle id: [last x, z seen, _time then, velocity (Vector2)] (the snapshots carry no velocity)
 var _bow_pending := -1.0
+## String jerk (snapshot 30 and 31): each limb's twitch, 0..1 as it nears its
+## jerk (0: none), and its jerk just landed, 1..0 as it shows.
+var _jerk_t := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+var _jerk_s := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
 var _bow_t := -1.0
 
 

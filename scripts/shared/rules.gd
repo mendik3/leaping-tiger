@@ -2528,8 +2528,8 @@ const NIAN_RAGE_SHADOW_TIME := 0.65
 const NIAN_POSE_TIME := 0.35
 const NIAN_RAGE_POSE_TIME := 0.25
 ## It dangles NIAN_IDLE_TIME between moves (NIAN_RAGE_IDLE_TIME in its Rage).
-const NIAN_IDLE_TIME := 1.4
-const NIAN_RAGE_IDLE_TIME := 0.6
+const NIAN_IDLE_TIME := 1.0
+const NIAN_RAGE_IDLE_TIME := 0.45
 ## Claw swipe (a front leg): it snaps round to face its target and slaps
 ## across an arc NIAN_SWIPE_REACH m from that leg, NIAN_SWIPE_HALF_ARC_DEG
 ## either side of its aim (toward the target, at most NIAN_SWIPE_AIM_MAX_DEG
@@ -2640,11 +2640,14 @@ const NIAN_EYE_TIME := 4.2
 ## turn, NIAN_ROUTINE_REHEARSAL s each (NIAN_RAGE_ROUTINE_REHEARSAL in its Rage),
 ## then tells the first as a lone move is told; after each move it snaps
 ## straight into the next pose NIAN_ROUTINE_GAP s later
-## (NIAN_RAGE_ROUTINE_GAP), plus the pose beat before the blow.
-const NIAN_ROUTINE_CHANCE := 0.3
-const NIAN_RAGE_ROUTINE_CHANCE := 0.4
+## (NIAN_RAGE_ROUTINE_GAP), plus the pose beat before the blow. A routine is
+## NIAN_ROUTINE_MAX moves long NIAN_ROUTINE_LONG_CHANCE of the time, else
+## NIAN_ROUTINE_MIN.
+const NIAN_ROUTINE_CHANCE := 0.45
+const NIAN_RAGE_ROUTINE_CHANCE := 0.55
 const NIAN_ROUTINE_MIN := 2
 const NIAN_ROUTINE_MAX := 3
+const NIAN_ROUTINE_LONG_CHANCE := 0.6
 const NIAN_ROUTINE_REHEARSAL := 0.45
 const NIAN_RAGE_ROUTINE_REHEARSAL := 0.35
 const NIAN_ROUTINE_GAP := 0.4
@@ -2658,6 +2661,24 @@ const NIAN_RAGE_ROUTINE_GAP := 0.3
 const NIAN_LIE_CHANCE := 0.3
 const NIAN_LIE_REVEAL := 0.5
 const NIAN_LIE_FLICKER := 0.35
+## String jerk (glossary): a strike that hurts a string still on (without
+## cutting it) makes that limb answer, unless it jerked within
+## NIAN_JERK_COOLDOWN or the Nian is flinching. The limb twitches for
+## NIAN_JERK_TELL (its Telegraph: "nian_jerk_warn", the puppet's limb and its
+## shadow twitch, a creak), then jerks ("nian_string_jerk"): a strike on every
+## fighter within NIAN_JERK_REACH (plus its radius) of the limb, knocked away
+## from it. A Dodge lets it pass; a Parry (or a Lotus Dance) turns it back into
+## its own string, which takes NIAN_JERK_PARRY_SHARE of its full health
+## ("nian_jerk_parried"). A cut string never jerks, and a flinch calls off a
+## twitch under way. The limb shows its jerk NIAN_JERK_SHOW after.
+const NIAN_JERK_TELL := 0.6
+const NIAN_JERK_REACH := 2.6
+const NIAN_JERK_KNOCK := 10.0
+const NIAN_JERK_DRAIN := 15.0
+const NIAN_JERK_LIFT := 0.35
+const NIAN_JERK_COOLDOWN := 2.5
+const NIAN_JERK_PARRY_SHARE := 0.15
+const NIAN_JERK_SHOW := 0.3
 const NIAN_EYE_LINES: Array[String] = [
 	"puppet.exe has stopped responding. fine. come up.",
 	"strings: 0/5. puppet: deprecated. come up here.",
@@ -2758,6 +2779,16 @@ const NIAN_BOT_CHARGE_STEP := 0.02
 ## While a Puppet routine still has moves to come, a bot within this much of
 ## the Nian's dance reach of it does not commit to an attack.
 const NIAN_BOT_ROUTINE_CLEAR := 1.0
+## A bot within NIAN_BOT_JERK_CLEAR past a twitching limb's String jerk reach
+## steps out of it, rolling once it lands within NIAN_BOT_URGENT_JERK s; or,
+## NIAN_BOT_JERK_PARRY_CHANCE of the time, with nothing else coming, it stands
+## and Parries it, pressing NIAN_BOT_JERK_PARRY_LEAD_MIN to _MAX s before it
+## lands (Rules.PARRY_WINDOW is shorter, so an early press misses).
+const NIAN_BOT_JERK_CLEAR := 0.5
+const NIAN_BOT_URGENT_JERK := 0.2
+const NIAN_BOT_JERK_PARRY_CHANCE := 0.5
+const NIAN_BOT_JERK_PARRY_LEAD_MIN := 0.05
+const NIAN_BOT_JERK_PARRY_LEAD_MAX := 0.3
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its
