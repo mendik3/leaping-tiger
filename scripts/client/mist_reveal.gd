@@ -76,6 +76,7 @@ var _camera: Camera3D = null
 var _backdrop: Backdrop = null
 var _forest: BambooRunIn = null
 var _clouds: CloudRunIn = null  ## in place of the forest on the Sea of Clouds
+var _hold_build := false  ## in play(): the Round's Arena is not swapped in yet
 var _built_for := ""  ## the Arena the forest (or clouds) was built for
 var _shaders := {}
 var _layer: CanvasLayer
@@ -154,7 +155,11 @@ func play(at := 0.0, full := true) -> void:
 	_free_forest()
 	if _t < 0.15:
 		rush.emit(String(_p["sound"]))
+	# play() comes just before the client swaps in a new Round's Arena: no
+	# build yet (it would be for the old one); the next frame builds it.
+	_hold_build = true
 	_apply()
+	_hold_build = false
 
 
 ## Keeps the run-in in step with the countdown's clock (a snapshot's phase
@@ -312,10 +317,9 @@ func _apply() -> void:
 	var g := _t - gust_t
 	var fade := 1.0 - smoothstep(life - 0.3, life, _t)
 	if _backdrop != null and _built_for != _backdrop.arena_id:
-		# play() comes just before the client swaps in a new Round's Arena:
-		# rebuild for the Arena actually showing.
+		# The Arena changed while one is built: rebuild for the one showing.
 		_free_forest()
-	if _forest == null and _clouds == null and _backdrop != null and g < 0.6:
+	if _forest == null and _clouds == null and _backdrop != null and g < 0.6 and not _hold_build:
 		# Built on the first frame it shows, so it takes the Round's Arena palette.
 		_built_for = _backdrop.arena_id
 		if _in_clouds():

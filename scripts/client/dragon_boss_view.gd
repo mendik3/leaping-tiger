@@ -203,6 +203,15 @@ func _start_defeat(head: Vector3, pts: Array[Vector3], lying: bool) -> void:
 	_defeat_turn = face.angle() - PI * 0.5
 
 
+## Her defeat called off (its blow rolled back): her pieces and Pearl show again.
+func _cancel_defeat() -> void:
+	_defeat_t = -1.0
+	_undefeat_t = 0.0
+	_melted = 0
+	_pearl_burst = false
+	_won_by = -1
+
+
 ## Her coil's place behind fighter id (where the victory camera will look).
 func _defeat_aim(id: int) -> void:
 	if _defeat_lying or not fighters_at.has(id):
@@ -225,7 +234,7 @@ func _defeat_pose(head: Vector3, face: Vector2, pts: Array[Vector3]) -> Vector2:
 	if not _defeat_lying:
 		# (Eased onto a late-known winner, so the coil never jumps.)
 		_defeat_c = _defeat_c.lerp(_defeat_goal, 1.0 - exp(-6.0 * _pdelta))
-		var cp: Array[Vector3] = []
+		var cp := _coil_pts
 		_moves.coil(_defeat_c, n, DEFEAT_TALL, _defeat_turn, _defeat_t, cp)
 		out_head = head.lerp(_moves.head, smoothstep(0.0, 0.75, wc))
 		out_face = face.slerp(_moves.face, wc) if face.length_squared() > 0.0001 else _moves.face
@@ -487,12 +496,55 @@ const PEARL_GROUND := Color(1.0, 0.55, 0.8, 0.4)
 const TRAIL_N := 14         ## trail points kept per shot (and for the Pearl)
 const TRAIL_EVERY := 0.025  ## s between trail points
 const BOLT_GLOW := Color(0.95, 0.15, 0.7, 0.8)
+const BOLT_HALO := 2.4          ## m: a Pearl bolt's halo in flight (pulsing a little)
+const BOLT_CORE := 0.8          ## m: its white-hot heart
+const BOLT_TRAIL_W := 0.62      ## m: its trail's width at the bolt
+const BOLT_LAUNCH_FLASH := 3.2  ## m: the flash where each one leaves her
+const BOLT_GROUND := Color(1.0, 0.3, 0.75, 0.32)  ## its glow on the floor under it
 const ORB_GLOW := Color(0.55, 0.35, 1.0, 0.85)
 const ORB_ARC := Color(0.75, 0.65, 1.0, 0.95)
 const BACK_GLOW := Color(0.15, 0.85, 0.6, 0.85)
 const IMP_AIM := Color(1.0, 0.8, 0.2, 0.75)
 const IMP_INK := Color(0.3, 0.2, 0.02, 0.6)
 const FX := preload("res://scripts/client/dragon_fx.gd")
+const STORM := preload("res://scripts/client/dragon_storm.gd")
+## Lying as a bridge, the camera frames her head with this much room (m)
+## on its far side (under the HUD's Boss bar), its near side and either side.
+const CAM_HEAD_FAR := 6.0
+const CAM_HEAD_NEAR := 3.0
+const CAM_HEAD_SIDE := 3.5
+## Her Rage's look: a red-hot glow pulsing down her body, embers streaming
+## off her, the sky darkening (dragon_storm.gd) and thunder now and then.
+const RAGE_EASE := 0.8          ## s to ease into the look (and out, defeated)
+const RAGE_HOT := Color(1.0, 0.24, 0.04)
+## Her Rage's red-hot overlay: a wash over her scales, hottest at their rims
+## (facing away from the camera), with pulses of heat running down her.
+const RAGE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+uniform vec4 hot : source_color = vec4(1.0, 0.24, 0.04, 1.0);
+uniform float amount = 0.0;
+varying vec3 world;
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	float run = 0.5 + 0.5 * sin(TIME * 7.0 - (world.x + world.z) * 0.55);
+	float k = amount * (0.22 + 0.5 * rim + 0.28 * run * run);
+	ALBEDO = mix(hot.rgb, vec3(1.0, 0.75, 0.3), rim * run * 0.5) * k;
+	ALPHA = 1.0;
+}
+"""
+const RAGE_BRIDGE := 0.35       ## her glow lying as a bridge, of the full
+const EMBERS := 40.0            ## embers a second off her body
+const EMBER_COLS: Array[Color] = [Color(1.0, 0.45, 0.08, 0.95), Color(1.0, 0.75, 0.2, 0.95), Color(1.0, 0.25, 0.05, 0.9)]
+const THUNDER_EVERY := Vector2(5.0, 11.0)  ## s between two claps of thunder in her Rage
+const THUNDER_FIRST := Vector2(2.0, 4.0)   ## s from her Rage to the first
+const SKY_BOLT_LIFE := 0.3      ## s a lightning stroke in the sky lingers
+const SKY_BOLT_COL := Color(0.9, 0.85, 1.0, 0.95)
+const SKY_GLOW_COL := Color(0.75, 0.65, 1.0, 0.55)
+const FLASH_FADE := 3.5         ## /s: the lightning flash on screen dies away
 const MOVES := preload("res://scripts/client/dragon_moves.gd")
 ## Head clips timed to the sim: these one-shots are stretched to their act's
 ## length (Liftoff's rise lands as she launches, the windup's pounce as she
@@ -527,6 +579,7 @@ const DEFEAT_LOW := 0.3      ## m: the coil's foot
 const DEFEAT_TALL := 2.6     ## m: the coil's height
 const DEFEAT_REAR := 1.5     ## m her head rears up lying as a bridge...
 const DEFEAT_LEAN := 2.4     ## ...and out to her side, away from the camera
+const DEFEAT_UNDO := 0.6     ## s drawn not Defeated before a predicted defeat is called off
 const DEFEAT_POP := 0.22     ## s each piece takes to swell and vanish
 const PETAL_COLS: Array[Color] = [Color(1.0, 0.72, 0.84, 0.95), Color(1.0, 0.92, 0.96, 0.95), Color(1.0, 0.85, 0.45, 0.95)]
 
@@ -617,8 +670,9 @@ var _jolt := 0.0                    ## m her head is knocked back along her neck
 var _jolt_v := 0.0
 var _squash := 0.0                  ## her head's squash from a big hit, easing out
 var _skel: Skeleton3D = null
-var _whisker_was := PackedFloat32Array([1.0, 1.0])
 var _stub_next := PackedFloat32Array([0.0, 0.0])  ## s to each broken whisker's next crackle
+var _coil_pts: Array[Vector3] = []  ## the defeat coil's points, kept between frames
+var _undefeat_t := 0.0              ## s drawn not Defeated while her defeat plays (a rolled-back blow)
 var _defeat_t := -1.0               ## s since the defeating blow, -1 not defeated
 var _defeat_lying := false
 var _defeat_c := Vector3.ZERO       ## the coil's centre
@@ -634,6 +688,17 @@ var _pearl_burst := false
 var _clip_speed := 1.0
 var _pdelta := 0.0                  ## this frame's delta for her pose (0 in her hit-stop)
 var _bits: Array = []               ## broken whisker pieces tumbling away: [node, vel, spin, age]
+var _storm: CanvasLayer             ## dragon_storm.gd: the Rage's darkening sky, the arrow to her head
+var _lying_drawn := false           ## lying as a bridge this frame (for frame_points)
+var _rage_mat: ShaderMaterial       ## her Rage's red-hot overlay (between the bridge glow and the hit flash)
+var _rage_glow := -1.0
+var _rage := 0.0                    ## 0 to 1, her Rage's look (eased)
+var _ember_due := 0.0               ## embers owed this frame (fractions carry over)
+var _thunder_in := -1.0             ## s to the next clap (-1: not raging)
+var _sky_flash := 0.0               ## the lightning flash on screen, fading
+var _sky_bolt := PackedVector3Array()  ## the sky's lightning stroke: from, to
+var _sky_bolt_t := 0.0              ## s left of it
+var _sky_bolt_k := 0
 
 
 func _build() -> void:
@@ -681,6 +746,9 @@ func _build() -> void:
 	add_child(_fx)
 	_build_xray()
 	_build_lane()
+	_storm = STORM.new()
+	add_child(_storm)
+	_sky_bolt.resize(2)
 
 
 ## Who covers a fighter: each body segment's meshes (with the legs hung on
@@ -744,9 +812,26 @@ func _build_back_glow() -> void:
 	_back_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_back_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_back_mat.albedo_color = Color(BRIDGE_COL, 0.0)
-	_back_mat.next_pass = _flash_mat
+	var sh := Shader.new()
+	sh.code = RAGE_SHADER
+	_rage_mat = ShaderMaterial.new()
+	_rage_mat.shader = sh
+	_rage_mat.set_shader_parameter("hot", RAGE_HOT)
+	_rage_mat.set_shader_parameter("amount", 0.0)
+	_rage_mat.next_pass = _flash_mat
+	_back_mat.next_pass = _rage_mat
 	for seg in _segs:
 		_set_back_overlay(seg)
+	if _head != null:
+		_set_rage_overlay(_head)
+
+
+## Her head glows red-hot in her Rage too (its overlay was the hit flash alone).
+func _set_rage_overlay(node: Node) -> void:
+	if node is GeometryInstance3D and (node as GeometryInstance3D).material_overlay == _flash_mat:
+		(node as GeometryInstance3D).material_overlay = _rage_mat
+	for c in node.get_children():
+		_set_rage_overlay(c)
 
 
 func _set_back_overlay(node: Node) -> void:
@@ -872,6 +957,8 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_time += delta
 	if b.size() < 30:
 		visible = false
+		_storm.set_storm(0.0, 0.0)
+		_storm.point_at(null, Vector3.ZERO, false, 0.0)
 		return
 	visible = true
 	if a.size() < 30:
@@ -978,6 +1065,16 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 		face = face.slerp(-Vector2.from_angle(whip.z), whip.w)
 	if pact == DragonBoss.Act.DEFEATED and _defeat_t < 0.0:
 		_start_defeat(head, pts, false)  # no event seen (joined late): from here
+	# Online, the defeating blow may have been predicted and rolled back
+	# (dragon_defeated is not confirmed-only): if the drawn snapshots keep
+	# showing her not Defeated well past the event's lead (the draw delay and
+	# her hit-stop), the defeat is called off and she is whole again.
+	if _defeat_t >= 0.0 and pact != DragonBoss.Act.DEFEATED:
+		_undefeat_t += delta
+		if _undefeat_t > DEFEAT_UNDO:
+			_cancel_defeat()
+	else:
+		_undefeat_t = 0.0
 	var fade := 1.0
 	if _defeat_t >= 0.0:
 		_defeat_t += pdelta
@@ -1006,6 +1103,7 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 	_glow_back(s, act, act_time)
 	_draw_lane(s, act, act_time)
 	_draw_pearl_ground(s)
+	_draw_bolt_ground(s[23] as PackedFloat32Array)
 	if s.size() >= 35:
 		_draw_lock(int(s[33]), act, act_time, float(s[10]))
 		_draw_waves(s[32] as PackedFloat32Array, delta)
@@ -1028,6 +1126,11 @@ func update_view(a: Array, b: Array, t: float, delta: float) -> void:
 			var ang := _time * 3.2 + TAU * float(i) / float(n)
 			star.position = head + Vector3(cos(ang) * 0.9, 1.6 + 0.12 * sin(ang * 2.0), sin(ang) * 0.9)
 			star.rotation = Vector3(0.4, _time * 5.0 + i, 0)
+	var lying := bool(s[28]) and act != DragonBoss.Act.DEFEATED and _head != null
+	_lying_drawn = lying
+	_rage_look(s, act, delta)
+	# Lying as a bridge with her head off screen: an arrow at the edge to it.
+	_storm.point_at(cam, _head.global_position if _head != null else head, lying, _time)
 	_update_dust(delta)
 	_fx.end_frame(delta)
 
@@ -1486,8 +1589,21 @@ func _shot_trails(s: Array, delta: float) -> void:
 		var back := int(bf[i * 6 + 1]) != DragonBoss.Bolt.FLYING
 		var at := Vector3(bf[i * 6 + 2], 0.7, bf[i * 6 + 3])
 		var col := BACK_GLOW if back else BOLT_GLOW
-		_fx.halo(at, 1.45 + 0.15 * sin(_time * 11.0 + float(i)), col)
-		_trail(int(bf[i * 6]), at, step, live, col, 0.42)
+		var key := int(bf[i * 6])
+		if not _trails.has(key):
+			# Its launch: a hot flash and a spit of sparks where it leaves her.
+			_fx.flash(at, BOLT_LAUNCH_FLASH, Color(1.0, 0.85, 0.95, 0.95), 0.22)
+			_fx.spark_burst(at, 10, 8.0, col, 0.4, 0.3, 0.1)
+			_fx.shock(Vector3(at.x, 0.1, at.z), 0.3, 2.2, 0.3, 0.14, Color(col, 0.85))
+		# A wide pulsing halo, a white-hot heart, and a bright trail with a
+		# white core, so it reads in flight against the clouds.
+		_fx.halo(at, BOLT_HALO + 0.3 * sin(_time * 11.0 + float(i)), col)
+		_fx.halo(at, BOLT_CORE, Color(1.0, 0.92, 0.98, 0.95))
+		_trail(key, at, step, live, Color(col, 0.95), BOLT_TRAIL_W)
+		_fx.ribbon(_trails[key], BOLT_TRAIL_W * 0.4, Color(1.0, 0.9, 0.97, 0.9))
+		if _puff_rng.randf() < delta * 30.0:
+			var v := Vector3(_puff_rng.randf_range(-1.5, 1.5), _puff_rng.randf_range(0.3, 1.8), _puff_rng.randf_range(-1.5, 1.5))
+			_fx.spark(at, v, 0.22, 0.3, Color(col, 0.95), 4.0)
 	if s.size() >= 32:
 		var of: PackedFloat32Array = s[31]
 		for i in of.size() / 6:
@@ -1560,6 +1676,89 @@ func _draw_pearl_ground(s: Array) -> void:
 	for j in 3:
 		_disc(c, 1.5 - 0.4 * float(j), Color(pc, 0.14 * k), 0.065 + 0.001 * float(j), 20)
 	_ring(c, 1.0 + 0.12 * sin(_time * 3.4), 0.05, Color(pc, 0.5 * k), 0.068, 28)
+
+
+## The boss camera (client.gd _frame_boss_fight) also frames these: lying as
+## a bridge, her head as drawn, padded round so it clears the screen's edges
+## and the HUD's Boss bar along the top (the camera's fit is only rough
+## there: the far side shows foreshortened, under the bar).
+func frame_points(pts: Array[Vector2]) -> void:
+	if not _lying_drawn or _head == null:
+		return
+	var h := Vector2(_head.global_position.x, _head.global_position.z)
+	pts.append(h + Vector2(0.0, -CAM_HEAD_FAR))
+	pts.append(h + Vector2(0.0, CAM_HEAD_NEAR))
+	pts.append(h + Vector2(-CAM_HEAD_SIDE, 0.0))
+	pts.append(h + Vector2(CAM_HEAD_SIDE, 0.0))
+
+
+## Her Rage's look, eased in on the snapshot's Rage flag (s[17]): embers off
+## her body, the storm on screen, thunder now and then with lightning in the
+## sea of cloud below. Out again as she is defeated.
+func _rage_look(s: Array, act: int, delta: float) -> void:
+	var want := 1.0 if bool(s[17]) and act != DragonBoss.Act.DEFEATED and _defeat_t < 0.0 else 0.0
+	_rage = move_toward(_rage, want, delta / RAGE_EASE)
+	if want > 0.0 and _thunder_in < 0.0:
+		_thunder_in = _puff_rng.randf_range(THUNDER_FIRST.x, THUNDER_FIRST.y)
+	elif want == 0.0:
+		_thunder_in = -1.0
+	if _rage > 0.0 and not _segs.is_empty() and _pdelta > 0.0:
+		_ember_due += EMBERS * _rage * delta
+		while _ember_due >= 1.0:
+			_ember_due -= 1.0
+			var seg := _segs[_puff_rng.randi() % _segs.size()]
+			var off := Vector3(_puff_rng.randf_range(-0.5, 0.5), _puff_rng.randf_range(0.0, 0.5), _puff_rng.randf_range(-0.5, 0.5))
+			var v := Vector3(_puff_rng.randf_range(-0.8, 0.8), _puff_rng.randf_range(0.8, 2.2), _puff_rng.randf_range(-0.8, 0.8))
+			_fx.spark(seg.global_position + off, v, _puff_rng.randf_range(0.18, 0.32), _puff_rng.randf_range(0.7, 1.2),
+				EMBER_COLS[_puff_rng.randi() % EMBER_COLS.size()], -0.6)
+	if _thunder_in >= 0.0:
+		_thunder_in -= delta
+		if _thunder_in < 0.0:
+			_thunder_in = _puff_rng.randf_range(THUNDER_EVERY.x, THUNDER_EVERY.y)
+			_thunder()
+	_sky_flash = maxf(0.0, _sky_flash - delta * FLASH_FADE)
+	if _sky_bolt_t > 0.0:
+		_sky_bolt_t -= delta
+		# It flickers as it dies, struck afresh a few times.
+		var flick := 1.0 if fmod(_sky_bolt_t * 20.0, 1.0) < 0.7 else 0.35
+		_fx.arc(_sky_bolt[0], _sky_bolt[1], Color(SKY_BOLT_COL, SKY_BOLT_COL.a * flick), 0.7, 9, 3.0,
+			_sky_bolt_k * 7 + int(_sky_bolt_t * 12.0))
+	_storm.set_storm(_rage, _sky_flash * GameSettings.current().flash_scale())
+	# Red-hot while she flies; a lower glow lying as a bridge, so her back
+	# still reads as the opening (and the lift-off Telegraph over it).
+	var glow := _rage * (RAGE_BRIDGE if _lying_drawn else 1.0)
+	if not is_equal_approx(glow, _rage_glow):
+		_rage_glow = glow
+		_rage_mat.set_shader_parameter("amount", glow)
+
+
+## A clap of thunder: a lightning stroke down into the sea of cloud out past
+## the floor, the clouds lit from within, the screen's edge flashing white.
+func _thunder() -> void:
+	_cue("dragon_thunder", "ground_quake", -9.0, 0.55)
+	var ang := _puff_rng.randf() * TAU
+	var r := maxf(floor_radius, 10.0) * _puff_rng.randf_range(1.5, 2.4)
+	var foot := Vector3(cos(ang) * r, -22.0, sin(ang) * r)
+	_sky_bolt[0] = foot + Vector3(_puff_rng.randf_range(-4.0, 4.0), 26.0, _puff_rng.randf_range(-4.0, 4.0))
+	_sky_bolt[1] = foot
+	_sky_bolt_t = SKY_BOLT_LIFE
+	_sky_bolt_k += 1
+	_fx.flash(foot, 22.0, SKY_GLOW_COL, 0.5)
+	_fx.flash(foot.lerp(_sky_bolt[0], 0.5), 12.0, Color(SKY_GLOW_COL, 0.35), 0.3)
+	_sky_flash = 1.0
+
+
+## Under each Pearl bolt in flight, its glow on the floor: from the high
+## camera that shows where it is over the ground, not only how high.
+func _draw_bolt_ground(bf: PackedFloat32Array) -> void:
+	for i in bf.size() / 6:
+		var c := Vector2(bf[i * 6 + 2], bf[i * 6 + 3])
+		if c.length() > floor_radius:
+			continue  # out over the sea of cloud: no floor to light
+		var back := int(bf[i * 6 + 1]) != DragonBoss.Bolt.FLYING
+		var col := Color(BACK_GLOW, BOLT_GROUND.a) if back else BOLT_GROUND
+		_disc(c, 1.0, col, 0.07, 14)
+		_ring(c, 0.9 + 0.1 * sin(_time * 11.0 + float(i)), 0.06, Color(col, 0.7), 0.072, 20)
 
 
 func _place_bolts(bf: PackedFloat32Array) -> void:
@@ -2320,7 +2519,8 @@ func set_fighters(at: Dictionary) -> void:
 ## Her own files' levels (dB) and pitch spread (each play a little apart).
 const CUE_DB := {"dragon_crash": 1.0, "dragon_bolt": -2.0, "dragon_laugh": -1.0}
 const CUE_PITCH := {"dragon_pearl_hit": 0.04, "dragon_dive": 0.03, "dragon_bolt": 0.03, "dragon_imp_orb": 0.04,
-	"dragon_imp_knocked": 0.05, "dragon_imp_return": 0.05, "dragon_dash": 0.02}
+	"dragon_imp_knocked": 0.05, "dragon_imp_return": 0.05, "dragon_dash": 0.02,
+	"dragon_hit": 0.05, "dragon_hit_imp": 0.05, "dragon_bolt_back": 0.03, "dragon_imp_orb_back": 0.04}
 
 
 func _cue(sound: String, fallback: String, volume_db := 0.0, pitch := 1.0, from := 0.0) -> void:
@@ -2413,6 +2613,7 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_liftoff":
 			_cue("dragon_liftoff", "twist_gong", -6.0, 1.4)
 		"dragon_rise":
+			_cue("dragon_rise", "", 0.0, 1.0)
 			_puff(at, 12, 3.0)
 			_fx.shock(Vector3(at.x, 0.12, at.z), 0.5, 4.0, 0.5, 0.2, Color(DUST_COL, 0.8))
 			# She shakes the cloud off her whole length as she launches.
@@ -2441,14 +2642,14 @@ func on_event(ev: Dictionary) -> void:
 			_fx.flash(bp, 2.6, Color(BOLT_GLOW, 0.9))
 			_fx.shock(Vector3(at.x, 0.1, at.z), 0.3, 2.0, 0.3, 0.12, Color(BOLT_GLOW, 0.8))
 		"dragon_bolt_back":
-			_play("parry", -2.0, 1.2)
+			_cue("dragon_bolt_back", "parry", -2.0, 1.2)
 			var kp := Vector3(at.x, 0.7, at.z)
 			_fx.spark_burst(kp, 14, 8.0, BACK_GLOW, 0.4, 0.4, 0.3)
 			_fx.flash(kp, 2.4, Color(BACK_GLOW, 0.9))
 		"dragon_tail_sweep":
 			_cue("dragon_tail_sweep", "intro_rush_short", -3.0, 0.7)
 		"dragon_tail_windup":
-			_play("swing_charge", -10.0, 0.6)
+			_cue("dragon_tail_windup", "swing_charge", -10.0, 0.6, maxf(0.0, Rules.DRAGON_TAIL_WARN - float(ev.get("w", Rules.DRAGON_TAIL_WARN))))
 		"dragon_wave":
 			_cue("dragon_wave", "intro_rush_short", -4.0, 0.55)
 			_shake = maxf(_shake, 0.15)
@@ -2467,14 +2668,14 @@ func on_event(ev: Dictionary) -> void:
 			var what := String(ev.get("w", ""))
 			var fp := Vector3(at.x, 0.8, at.z)
 			if what == "imp_orb":
-				_play("hit_full", -5.0, 1.3)
+				_cue("dragon_hit_imp", "hit_full", -5.0, 1.3)
 				_shake = maxf(_shake, 0.12)
 				_fx.spark_burst(fp, 12, 7.0, ORB_GLOW, 0.4, 0.4)
 				for q in 4:
 					var d := Vector3(_puff_rng.randf_range(-1, 1), _puff_rng.randf_range(-0.4, 0.8), _puff_rng.randf_range(-1, 1)).normalized()
 					_zaps.append([fp, fp + d * 1.4, 0.18, q])
 			else:
-				_play("hit_full", 0.0, 0.8)
+				_cue("dragon_hit", "hit_full", 0.0, 0.8)
 				_shake = maxf(_shake, 0.25)
 				# Her hit on a fighter, in the colour of the move that landed it.
 				var hc := {"wave": STORM_MID, "dash": DASH_COL, "bolt": BOLT_GLOW, "fire": FIRE_COL}.get(what, SPARK_GOLD) as Color
@@ -2498,7 +2699,7 @@ func on_event(ev: Dictionary) -> void:
 				_zaps.append([ip, ip + d * 1.6, 0.15, q + 10])
 			_imp_aim.erase(int(ev.get("i", -1)))
 		"dragon_imp_orb_back":
-			_play("parry", -4.0, 1.4)
+			_cue("dragon_imp_orb_back", "parry", -4.0, 1.4)
 			var ob := Vector3(at.x, 0.65, at.z)
 			_fx.spark_burst(ob, 12, 7.0, BACK_GLOW, 0.35, 0.35)
 			_fx.flash(ob, 2.2, Color(BACK_GLOW, 0.9))
@@ -2514,17 +2715,18 @@ func on_event(ev: Dictionary) -> void:
 		"dragon_pearl_glitch":
 			_cue("dragon_pearl_glitch", "", 0.0, 1.0)
 		"dragon_grab":
-			_cue("dragon_pearl_hit", "pingpong_pok", -4.0, 0.8)
+			_cue("dragon_grab", "pingpong_pok", -4.0, 0.8)
 		"dragon_puff_windup":
-			_play("swing_charge", -8.0, 1.3)
+			_cue("dragon_puff_windup", "swing_charge", -8.0, 1.3, maxf(0.0, Rules.DRAGON_PUFF_WARN - float(ev.get("w", Rules.DRAGON_PUFF_WARN))))
 		"dragon_puff":
-			_play("intro_rush_short", -4.0, 1.4)
+			_cue("dragon_puff", "intro_rush_short", -4.0, 1.4)
 			_puff(at, 16, 5.0)
 		"dragon_pearl_rejected":
 			_cue("dragon_pearl_rejected", "pingpong_pok", -2.0, 1.3)
 			_puff(at, 6, 2.0)
 		"dragon_rage":
 			_cue("dragon_rage", "twist_gong", 0.0, 0.8)
+			_sky_flash = 1.0  # (the roar opens on its own thunder crack)
 			_shake = maxf(_shake, 0.5)
 			if _head != null:
 				var rp := _head.global_position
