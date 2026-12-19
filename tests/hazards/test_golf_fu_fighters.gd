@@ -554,3 +554,26 @@ func test_a_knock_across_a_bend_is_no_ring_out() -> void:
 		ok = ok and _count(seen, "golf_fu_skip") == 0
 	t.check(ok and hopped >= 1, "knocked across the inside of the first bend (%d over the void): never rung out" % hopped)
 	t.done()
+
+
+func test_frog_reels_its_far_ball_into_the_paddle() -> void:
+	var s := _round(["frog", "panda"])
+	var course := s.hazard as GolfFu
+	_place(s, 1, 20.0)
+	var frog: Fighter = s.fighters[1]
+	(s.fighters[2] as Fighter).pos = frog.pos + Vector3(0, 0, 8)
+	var spec := course.layout()
+	var dir := GolfFu.path_point(spec, 21.0, 0.0) - GolfFu.path_point(spec, 20.0, 0.0)
+	dir = dir.normalized()
+	var ball := course.ball_for(1)
+	var at := Vector2(frog.pos.x, frog.pos.z) + dir * float(Rules.signature("frog")["range"])
+	ball.pos = Vector3(at.x, frog.pos.y, at.y)
+	ball.vel = Vector3.ZERO
+	s.step({1: t.frame(Vector2.ZERO, dir, false, false, false, true)})
+	var smacked := false
+	for i in 30:
+		s.step({1: t.frame(Vector2.ZERO, dir)})
+		for ev: Dictionary in s.events:
+			smacked = smacked or (String(ev["t"]) == "sig_fx" and String(ev["k"]) == "smack")
+	t.check(smacked, "Lily-Za's tongue reels her ball from the far end of the lane into the paddle")
+	t.done()

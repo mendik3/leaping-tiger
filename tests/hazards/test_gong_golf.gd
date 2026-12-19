@@ -397,6 +397,22 @@ func test_frog_lashes_the_ball_then_hits_it_with_the_paddle() -> void:
 	t.done()
 
 
+func test_frog_reels_a_far_ball_into_the_paddle() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-6, 0, 3), Vector3(8, 0, -6)], ["frog", "panda"], {1: 0, 2: 1})
+	var ball := (s.hazard as GongGolf).ball
+	ball.pos = Vector3(-6 + float(Rules.signature("frog")["range"]), 0, 3)
+	var evs := Kit.signature(s, 1, Vector2.RIGHT, 1)
+	var high := 0.0
+	for tick in 30:
+		if Kit.of(evs, "sig_fx", "smack").is_empty():
+			high = maxf(high, ball.pos.y)  # until the paddle (which may lob it)
+		s.step({})
+		evs.append_array(s.events)
+	t.check(Kit.of(evs, "sig_fx", "smack").size() == 1, "a ball at the far end of the lane is reeled in and smacked")
+	t.check(high < 0.05, "the tongue drags it along the ground, not over the frog (%.2f m)" % high)
+	t.done()
+
+
 func test_bear_hooks_reels_and_slaps_the_ball() -> void:
 	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-4.0, 0, 0), Vector3(3.0, 0, 0)],
 		["bear", "panda"], {1: 0, 2: 1})

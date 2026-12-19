@@ -1000,6 +1000,8 @@ func _pull(f: Fighter, s: Dictionary, c: float, drain: float, lift: float) -> Di
 	if _strike(f, best, pull_dir, c, float(s["power"]), drain, lift, true, -f.facing) == STRUCK \
 			and bool(s.get("smash", false)) and not best is Boss:
 		_lashed[f.id] = best.id  # the paddle waits for it (_paddle); a Boss is never pulled in
+		if _tongue_ball(best):
+			best.vel.y = 0.0  # the tongue drags a ball along the ground, never lobs it over the paddle
 	return {best.id: true}
 
 
@@ -1500,13 +1502,16 @@ func _paddle(f: Fighter) -> void:
 ## fast enough to be within Rules.PADDLE_REEL_TO by Rules.PADDLE_REEL_BY into
 ## the move, in the late smack's reach. A flight already fast enough is left
 ## alone, and so is one that is no longer the tongue's: struck again since the
-## pull (its since_hit is younger than the pull), in its Recovery, or a ball.
+## pull or in its Recovery. A fighter's since_hit, or a ball's state_time (its
+## Hazard counts it from each shot or touch), younger than the pull means a
+## later hit. Of the balls, only Gongball's and Golf-Fu's are reeled (_tongue_ball).
 func _tongue_reel(f: Fighter, o: Fighter, edge: float) -> void:
 	if o.state != Fighter.State.KNOCKBACK or o.smash_out or edge <= Rules.PADDLE_REEL_TO \
-			or o is GongBall or o.recovery_time >= 0.0:
+			or o.recovery_time >= 0.0 or (o is GongBall and not _tongue_ball(o)):
 		return
 	var since_pull := f.state_time - float(f.signature().get("windup", 0.0))
-	if o.since_hit < since_pull - 1.5 * Rules.DT:
+	var since_shot := o.state_time if o is GongBall else o.since_hit
+	if since_shot < since_pull - 1.5 * Rules.DT:
 		return  # someone else's hit since: that flight is theirs
 	var to := Vector2(f.pos.x - o.pos.x, f.pos.z - o.pos.z)
 	if to.length() < 0.01:
@@ -1518,6 +1523,13 @@ func _tongue_reel(f: Fighter, o: Fighter, edge: float) -> void:
 		return
 	o.vel.x = to.x * need
 	o.vel.z = to.y * need
+
+
+
+## A ball Lily-Za's tongue drags along the ground and reels in: Gongball's or
+## Golf-Fu's (not the Pearl or a Firecracker, which fly as they always did).
+func _tongue_ball(o: Fighter) -> bool:
+	return o is GongBall and not o is Firecracker and (hazard is GongGolf or hazard is GolfFu)
 
 
 ## Auntie Yaya lands from her Umbrella Glide: a scolding whack all round her
