@@ -46,10 +46,14 @@ var dummy_parry := false
 var prev_swing: bool = false
 var prev_dodge: bool = false
 var prev_parry: bool = false
-## Seconds the Parry button has been held down since a press that started a
-## Parry (0: up, or the press started none). Gongball tells a held Parry (the
-## dribble) from taps by it.
-var parry_held: float = 0.0
+## Gongball's dribble button (InputFrame.dribble): held last tick, how long it
+## has been held (s, 0: up), the trap window its press opened (s left) and the
+## cooldown after a window that caught nothing (Rules.GONG_TRAP_*). Its own
+## fighter's timing only: GongGolf decides what it does to the ball.
+var prev_dribble: bool = false
+var dribble_held: float = 0.0
+var trap_window: float = 0.0
+var trap_cooldown: float = 0.0
 var prev_signature: bool = false
 var sig_cooldown: float = 0.0  ## seconds until the signature can be used again
 var sig_buff: float = 0.0      ## seconds left of a "buff" signature (Mouse's Scurry)
@@ -303,12 +307,15 @@ func parry_succeeded() -> void:
 	_enter(State.NORMAL)
 
 
-## Its Parry window passed with nothing caught, but it skips the rest of the
-## recovery (Gongball: Parry held on a slow ball takes it to dribble). The
-## usual cooldown follows.
-func parry_cut_short() -> void:
-	parry_cooldown = Rules.PARRY_COOLDOWN
-	_enter(State.NORMAL)
+## Its dribble press trapped the Gongball: the window closes with no cooldown.
+func trap_succeeded() -> void:
+	trap_window = 0.0
+	trap_cooldown = 0.0
+
+
+## Inside the trap window of a dribble press (Gongball), on its feet.
+func is_trapping() -> bool:
+	return trap_window > 0.0 and (state == State.NORMAL or state == State.CHARGING)
 
 
 ## hazard: the arena's hazard; its movement hooks apply here. Null = none.
@@ -343,12 +350,22 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	prev_swing = input.swing
 	prev_dodge = input.dodge
 	prev_parry = input.parry
-	parry_held = parry_held + dt if input.parry and parry_held > 0.0 else 0.0  # started below, by a Parry
+	var dribble_pressed := input.dribble and not prev_dribble
+	prev_dribble = input.dribble
+	dribble_held = dribble_held + dt if input.dribble else 0.0
 	prev_signature = input.signature
 	state_time += dt
 	since_hit += dt
 	dodge_cooldown = maxf(0.0, dodge_cooldown - dt)
 	parry_cooldown = maxf(0.0, parry_cooldown - dt)
+	trap_cooldown = maxf(0.0, trap_cooldown - dt)
+	if trap_window > 0.0:
+		trap_window = maxf(0.0, trap_window - dt)
+		if trap_window <= 0.0:
+			trap_cooldown = Rules.GONG_TRAP_MISS_COOLDOWN  # caught nothing: no always-on trap by tapping
+	if dribble_pressed and trap_cooldown <= 0.0 and trap_window <= 0.0 \
+			and (state == State.NORMAL or state == State.CHARGING):
+		trap_window = Rules.GONG_TRAP_WINDOW  # walking on: no stance, no rooting
 	parry_stun_left = maxf(0.0, parry_stun_left - dt)
 	ledge_grab_cooldown = maxf(0.0, ledge_grab_cooldown - dt)
 	respawn_protection = maxf(0.0, respawn_protection - dt)
@@ -567,7 +584,7 @@ func eliminate() -> void:
 
 func to_array() -> Array:
 	var flags := int(prev_swing) | (int(prev_dodge) << 1) | (int(prev_parry) << 2) | (int(prev_signature) << 3) \
-		| (int(combo_queued) << 4) | (int(smash_out) << 5)
+		| (int(combo_queued) << 4) | (int(smash_out) << 5) | (int(prev_dribble) << 6)
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
 		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
 		sig_cooldown, sig_buff, slow_time, recovery_time, combo_hit, combo_window, parry_stun_left, ledge_grab_cooldown,
@@ -589,6 +606,7 @@ func apply_array(a: Array) -> void:
 	prev_swing = flags & 1 != 0
 	prev_dodge = flags & 2 != 0
 	prev_parry = flags & 4 != 0
+	prev_dribble = flags & 64 != 0
 	prev_signature = flags & 8 != 0
 	combo_queued = flags & 16 != 0
 	smash_out = flags & 32 != 0
@@ -621,7 +639,6 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 			return
 	if parry_pressed and parry_cooldown <= 0.0:
 		charge = 0.0  # parrying mid-charge cancels the swing (a feint)
-		parry_held = dt
 		_enter(State.PARRY)
 		return
 	if state == State.CHARGING:
@@ -648,7 +665,7 @@ func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_
 		charge = 0.0
 		_enter(State.CHARGING)
 
-	var held := hz.hold_move_mult(self, input.parry)  # Gongball's held dribble: slower, no sprint or boost
+	var held := hz.hold_move_mult(self, input.dribble)  # Gongball's held dribble: slower, no sprint or boost
 	var speed := stat("speed") * hz.move_mult(pos) * held
 	if sig_buff > 0.0 and held >= 1.0:
 		speed *= sig_value("speed_mult", 1.0)

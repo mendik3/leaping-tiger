@@ -27,9 +27,12 @@ const TRIGGER_ON := 0.5  ## how far a trigger is pulled to count as held
 
 ## Every action of the keyboard and mouse, in the order the Controls tab lists them.
 const KEYBOARD_ACTIONS: Array[String] = ["move_up", "move_down", "move_left", "move_right", "swing", "dodge",
-	"parry", "signature", "sprint", "pause"]
+	"parry", "dribble", "signature", "sprint", "pause"]
 ## The gamepad's (its sticks move and aim).
-const GAMEPAD_ACTIONS: Array[String] = ["swing", "dodge", "parry", "signature", "sprint", "pause"]
+const GAMEPAD_ACTIONS: Array[String] = ["swing", "dodge", "parry", "dribble", "signature", "sprint", "pause"]
+## "dribble" is Gongball's trap and dribble button, used only there, so it may
+## share a binding with Parry (right click by default): in Gongball a binding
+## both have is the dribble button's alone (held_split), elsewhere Parry's.
 const TITLES := {
 	"move_up": "Move up",
 	"move_down": "Move down",
@@ -38,6 +41,7 @@ const TITLES := {
 	"swing": "Swing",
 	"dodge": "Dodge",
 	"parry": "Parry",
+	"dribble": "Trap / dribble (Gongball)",
 	"signature": "Signature",
 	"sprint": "Sprint",
 	"pause": "Match menu",
@@ -151,6 +155,7 @@ static func defaults(device: int) -> Dictionary:
 			"swing": [pad_axis(JOY_AXIS_TRIGGER_RIGHT), pad_button(JOY_BUTTON_X)],
 			"dodge": [pad_button(JOY_BUTTON_A), pad_button(JOY_BUTTON_LEFT_SHOULDER)],
 			"parry": [pad_axis(JOY_AXIS_TRIGGER_LEFT), pad_button(JOY_BUTTON_B)],
+			"dribble": [pad_axis(JOY_AXIS_TRIGGER_LEFT), NONE],
 			"signature": [pad_button(JOY_BUTTON_RIGHT_SHOULDER), pad_button(JOY_BUTTON_Y)],
 			"sprint": [pad_button(JOY_BUTTON_LEFT_STICK), NONE],
 			"pause": [pad_button(JOY_BUTTON_START), NONE],
@@ -163,6 +168,7 @@ static func defaults(device: int) -> Dictionary:
 		"swing": [mouse(MOUSE_BUTTON_LEFT), NONE],
 		"dodge": [key(KEY_SPACE), NONE],
 		"parry": [key(KEY_CTRL), mouse(MOUSE_BUTTON_RIGHT)],
+		"dribble": [mouse(MOUSE_BUTTON_RIGHT), NONE],
 		"signature": [key(KEY_E), key(KEY_Q)],
 		"sprint": [key(KEY_SHIFT), NONE],
 		"pause": [key(KEY_ESCAPE), NONE],
@@ -286,9 +292,15 @@ func conflict(device: int, action: String, binding: String) -> String:
 	if binding == NONE:
 		return ""
 	for other: String in actions(device):
-		if other != action and (_map[device][other] as Array).has(binding):
+		if other != action and not may_share(action, other) and (_map[device][other] as Array).has(binding):
 			return other
 	return ""
+
+
+## Whether two actions may have the same binding: Parry and Gongball's dribble
+## button, which are never both in use (held_split).
+static func may_share(a: String, b: String) -> bool:
+	return (a == "parry" and b == "dribble") or (a == "dribble" and b == "parry")
 
 
 ## Puts a binding in an action's slot. If another action has it, nothing
@@ -376,19 +388,19 @@ func load_from(cfg: ConfigFile) -> void:
 			if stored is Array:
 				for i in mini(SLOTS, (stored as Array).size()):
 					var b: Variant = (stored as Array)[i]
-					if b is String and b != NONE and valid(device, b) and not seen.has(b):
+					if b is String and b != NONE and valid(device, b) and (not seen.has(b) or may_share(seen[b], action)):
 						slots[i] = b
-						seen[b] = true
+						seen[b] = action
 			fresh[action] = slots
 		for action: String in actions(device):
 			if listed.has(action):
 				continue
 			var slots: Array = fresh[action]
 			for i in slots.size():
-				if slots[i] != NONE and seen.has(slots[i]):
+				if slots[i] != NONE and seen.has(slots[i]) and not may_share(seen[slots[i]], action):
 					slots[i] = NONE
 				elif slots[i] != NONE:
-					seen[slots[i]] = true
+					seen[slots[i]] = action
 		# The match menu must open: with nothing left it takes its default back.
 		if (fresh["pause"] as Array).count(NONE) == SLOTS:
 			var want: Array = defaults(device)["pause"]
@@ -420,6 +432,20 @@ static func binding_held(binding: String, pad: int = 0) -> bool:
 
 
 ## Whether any of an action's bindings on this device is held right now.
+## Parry and the dribble button as they work in this mode: outside Gongball the
+## dribble button does nothing and Parry has all its bindings; in Gongball a
+## binding both have (right click) is the dribble button's, the rest Parry's.
+func held_split(device: int, gongball: bool, pad: int = 0) -> Dictionary:
+	if not gongball:
+		return {"parry": held(device, "parry", pad), "dribble": false}
+	var dribbling: Array = _map[device].get("dribble", [])
+	var parry := false
+	for b: String in _map[device].get("parry", []):
+		if b != NONE and not dribbling.has(b) and binding_held(b, pad):
+			parry = true
+	return {"parry": parry, "dribble": held(device, "dribble", pad)}
+
+
 func held(device: int, action: String, pad: int = 0) -> bool:
 	for b: String in _map[device].get(action, []):
 		if b != NONE and binding_held(b, pad):

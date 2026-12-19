@@ -47,10 +47,10 @@ func move_mult(_pos: Vector3) -> float:
 
 
 ## Multiplier on this fighter's own walking speed for what it is doing with
-## the hazard (Gongball: dribbling with Parry held). parry_held: its Parry
-## button this tick. Below 1.0 the fighter also cannot sprint and a
+## the hazard (Gongball: the dribble button held). dribble_held: that button
+## this tick. Below 1.0 the fighter also cannot sprint and a
 ## Signature's speed boost does not apply.
-func hold_move_mult(_f: Fighter, _parry_held: bool) -> float:
+func hold_move_mult(_f: Fighter, _dribble_held: bool) -> float:
 	return 1.0
 
 

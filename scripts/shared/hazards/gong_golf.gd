@@ -19,7 +19,7 @@ var kicker: int = Rules.NO_TEAM  ## the team kicking off (the one that conceded)
 var kickoff_spots: Dictionary = {}
 ## The fighter carrying the ball (NOBODY: none) and how, in its Signature:
 ## "horn" (Rhino), "pouch" (Kangaroo), "feet" (Mouse), "umbrella" (Duck), or
-## "dribble": anyone's held dribble, Parry held with a slow ball at its feet (_takes_dribble).
+## "dribble": anyone's held dribble, the dribble button held with a slow ball at its feet (_take_dribble).
 var holder: int = NOBODY
 var hold_kind: String = ""
 var hold_time: float = 0.0  ## seconds the current carry has lasted
@@ -73,17 +73,17 @@ func move_mult(pos: Vector3) -> float:
 	return Rules.GONG_DRIBBLE_MOVE_MULT if off.length() < Rules.GONG_DRIBBLE_REACH else 1.0
 
 
-## Movement hook: a fighter dribbling with Parry held walks at
-## Rules.GONG_DRIBBLE_HOLD_MOVE_MULT of its speed (Fighter then also skips its
-## sprint and a Signature's speed boost). From last tick's dribble, so it is the
-## same on every peer.
-func hold_move_mult(f: Fighter, parry_held: bool) -> float:
-	if self is GolfFu or not parry_held or holder != f.id or hold_kind != "dribble":
+## Movement hook: a fighter holding the dribble button walks at
+## Rules.GONG_DRIBBLE_HOLD_MOVE_MULT of its speed, ball or not (Fighter then also
+## skips its sprint and a Signature's speed boost), so keeping it down to wait
+## for the ball costs pace. Not while the ball is dead, nor in Golf-Fu.
+func hold_move_mult(_f: Fighter, dribble_held: bool) -> float:
+	if self is GolfFu or not dribble_held or live_ball() == null:
 		return 1.0
 	return Rules.GONG_DRIBBLE_HOLD_MOVE_MULT
 
 
-## Whether this fighter is dribbling the ball with Parry held.
+## Whether this fighter is dribbling the ball with the dribble button held.
 func dribbling(id: int) -> bool:
 	return holder == id and hold_kind == "dribble"
 
@@ -154,8 +154,9 @@ func round_step(sim: RoundSim) -> void:
 			sim.events.append({"t": "sudden_death"})
 
 
-## Fighters touching the ball: one in its Parry window heads a ball in the air
-## along its aim or traps a lower one at its feet; anyone else dribbles it on.
+## Fighters touching the ball: one in its trap window (a dribble press) or its
+## Parry window heads a ball in the air along its aim or traps a lower one
+## coming in at its feet; anyone else dribbles it on.
 ## A standing Hair Clone decoy is solid: the ball bounces off it.
 func _touches(sim: RoundSim) -> void:
 	for owner: int in sim.clones:
@@ -177,14 +178,15 @@ func _touches(sim: RoundSim) -> void:
 		var offset := Vector2(ball.pos.x - f.pos.x, ball.pos.z - f.pos.z)
 		var contact := Rules.GONG_BALL_RADIUS + f.stat("radius")
 		var above := ball.pos.y - f.pos.y
-		if f.is_parrying() and above >= Rules.GONG_HEADER_FROM and above <= Rules.GONG_HEADER_HEIGHT \
+		var catching := f.is_trapping() or f.is_parrying()
+		if catching and above >= Rules.GONG_HEADER_FROM and above <= Rules.GONG_HEADER_HEIGHT \
 				and offset.length() < contact + Rules.GONG_TRAP_REACH:
 			_header(sim, f)
 			return
-		# Only a ball coming in is trapped: a Parry on a ball already under
-		# control neither moves it nor counts as a successful Parry.
+		# Only a ball coming in is trapped: a press on a ball already under
+		# control neither moves it nor counts as a successful trap or Parry.
 		var coming := -Vector2(ball.vel.x, ball.vel.z).dot(offset.normalized()) if offset.length() > 0.01 else 0.0
-		if f.is_parrying() and above >= -Rules.SWING_MAX_HEIGHT_DIFF and above <= Rules.GONG_TRAP_HEIGHT \
+		if catching and above >= -Rules.SWING_MAX_HEIGHT_DIFF and above <= Rules.GONG_TRAP_HEIGHT \
 				and offset.length() < contact + Rules.GONG_TRAP_REACH and coming >= Rules.GONG_TRAP_MIN_CLOSING:
 			_trap(sim, f)
 			return
@@ -254,16 +256,25 @@ func _trap(sim: RoundSim, f: Fighter) -> void:
 	ball.vel = Vector3(kept.x, 0.0, kept.y)
 	ball.curve_time = 0.0
 	wild = 0.0  # trapped dead: holding on dribbles it away
-	f.parry_succeeded()
+	_caught(f)
 	sim.events.append({"t": "gong_trap", "by": f.id, "x": ball.pos.x, "z": ball.pos.z})
 
 
-## A Parry meeting a ball in the air heads it along the fighter's aim.
+## A trap (dribble press) or Parry that caught the ball: a Parry counts as a
+## successful one; a trap window just closes, with no cooldown.
+func _caught(f: Fighter) -> void:
+	if f.is_parrying():
+		f.parry_succeeded()
+	else:
+		f.trap_succeeded()
+
+
+## A trap or Parry meeting a ball in the air heads it along the fighter's aim.
 func _header(sim: RoundSim, f: Fighter) -> void:
 	_let_go()
 	var aim := f.facing.normalized() if not f.facing.is_zero_approx() else Vector2(-signf(f.pos.x), 0.0)
 	ball.launch(Vector3(aim.x, 0.0, aim.y) * Rules.GONG_HEADER_SPEED + Vector3.UP * Rules.GONG_HEADER_LIFT)
-	f.parry_succeeded()
+	_caught(f)
 	sim.events.append({"t": "gong_header", "by": f.id, "x": ball.pos.x, "z": ball.pos.z})
 
 
@@ -354,6 +365,11 @@ func _signature_ball(sim: RoundSim) -> void:
 		var h: Fighter = sim.fighters.get(holder)
 		if h == null or not h.is_in() or h.state == Fighter.State.KNOCKBACK or (ball.hit_this_tick and not ball.pinned) \
 				or not _still_carrying(h):
+			if hold_kind == "dribble" and h != null and h.prev_dribble:
+				# Lost, not let go (a strike, a hit, its own shot, a Dodge): no
+				# taking it straight back while the button is still held.
+				dropped_by = holder
+				regrab = Rules.GONG_DRIBBLE_REGRAB_TIME
 			_let_go()
 		else:
 			hold_time += Rules.DT
@@ -391,13 +407,7 @@ func _signature_ball(sim: RoundSim) -> void:
 				if bool(s.get("glide", false)):
 					_glide(sim, f)
 	if holder == NOBODY and not ball.hit_this_tick and wild <= 0.0 and not (self is GolfFu):
-		for f: Fighter in sim.fighters.values():
-			if _takes_dribble(f):
-				_hold(f, "dribble")
-				sim.events.append({"t": "gong_dribble", "by": f.id, "x": ball.pos.x, "z": ball.pos.z})
-				if f.state == Fighter.State.PARRY:
-					f.parry_cut_short()  # the window passed; it takes the ball instead of the recovery
-				break
+		_take_dribble(sim)
 	if holder != NOBODY:
 		_carry(sim.fighters[holder] as Fighter)
 
@@ -417,30 +427,45 @@ func _regrab_blocked(f: Fighter) -> bool:
 	return f.id == dropped_by and regrab > 0.0
 
 
-## Whether f, holding Parry, takes the loose ball to dribble: held down for a
-## whole Parry window (so taps never take it; a press is still a Parry first),
-## on its feet or in its Parry's recovery, and the ball on the ground at its feet
-## (within Rules.GONG_DRIBBLE_HOLD_REACH of its edge), coming at it no faster
-## than GONG_DRIBBLE_HOLD_CATCH and rolling no faster than
-## GONG_DRIBBLE_HOLD_CHASE. A fast ball needs a timed Parry.
-func _takes_dribble(f: Fighter) -> bool:
-	if f.parry_held < f.parry_window() + 0.0001 or f.is_parrying() or f.is_hidden() or f.is_burrowed() \
-			or f.pos.y > Rules.PROP_CONTACT_HEIGHT:
-		return false
-	if f.state != Fighter.State.NORMAL and f.state != Fighter.State.PARRY:
+## The held dribble's take: of the fighters that may take the loose ball
+## (_may_dribble), the nearest to it does (the first in spawn order on a tie),
+## unless an opponent of it is nearer: a ball at an opponent's feet is won by a
+## strike, not by holding a button.
+func _take_dribble(sim: RoundSim) -> void:
+	var best: Fighter = null
+	var best_d := INF
+	for f: Fighter in sim.fighters.values():
+		var d := _flat_to_ball(f).length()
+		if d < best_d and _may_dribble(f):
+			best = f
+			best_d = d
+	if best == null:
+		return
+	for o: Fighter in sim.fighters.values():
+		if o != best and o.is_in() and not sim.is_ally(best, o) and _flat_to_ball(o).length() < best_d:
+			return
+	_hold(best, "dribble")
+	sim.events.append({"t": "gong_dribble", "by": best.id, "x": ball.pos.x, "z": ball.pos.z})
+
+
+## Whether f, holding the dribble button, may take the loose ball: on its feet,
+## not just robbed of it (GONG_DRIBBLE_REGRAB_TIME), with the ball on the ground
+## right at its feet (within Rules.GONG_DRIBBLE_HOLD_REACH of its edge) and
+## moving no faster than GONG_DRIBBLE_HOLD_CATCH against it. Any other ball needs
+## a timed press. A hold begun while it could not act takes once it can.
+func _may_dribble(f: Fighter) -> bool:
+	if not f.prev_dribble or f.state != Fighter.State.NORMAL or f.is_hidden() or f.is_burrowed() \
+			or f.pos.y > Rules.PROP_CONTACT_HEIGHT or _regrab_blocked(f):
 		return false
 	if ball.pos.y > Rules.PROP_CONTACT_HEIGHT or not _near(f, f.stat("radius") + Rules.GONG_DRIBBLE_HOLD_REACH):
 		return false
-	var flat := Vector2(ball.vel.x, ball.vel.z)
-	var to_ball := _flat_to_ball(f)
-	var coming := -(flat - f.walk_vel).dot(to_ball.normalized()) if to_ball.length() > 0.01 else 0.0
-	return coming <= Rules.GONG_DRIBBLE_HOLD_CATCH and flat.length() <= Rules.GONG_DRIBBLE_HOLD_CHASE
+	return (Vector2(ball.vel.x, ball.vel.z) - f.walk_vel).length() <= Rules.GONG_DRIBBLE_HOLD_CATCH
 
 
 func _still_carrying(f: Fighter) -> bool:
 	match hold_kind:
 		"dribble":
-			return f.prev_parry and (f.state == Fighter.State.NORMAL or f.state == Fighter.State.CHARGING)
+			return f.prev_dribble and (f.state == Fighter.State.NORMAL or f.state == Fighter.State.CHARGING)
 		"feet":
 			return f.sig_buff > 0.0 and (f.state == Fighter.State.NORMAL or f.state == Fighter.State.CHARGING)
 	return f.state == Fighter.State.SIGNATURE
@@ -501,10 +526,10 @@ func _dance(sim: RoundSim, f: Fighter) -> void:
 	ball.curve_time = Rules.GONG_CURVE_TIME
 
 
-## Not with Parry held: then the held dribble has the ball, at its own slower
+## Not with the dribble button held: then the held dribble has the ball, at its own slower
 ## walk, so the two never stack.
 func _scurry(f: Fighter) -> void:
-	if holder == NOBODY and f.sig_buff > 0.0 and not ball.hit_this_tick and not _regrab_blocked(f) and not f.prev_parry \
+	if holder == NOBODY and f.sig_buff > 0.0 and not ball.hit_this_tick and not _regrab_blocked(f) and not f.prev_dribble \
 			and (f.state == Fighter.State.NORMAL or f.state == Fighter.State.CHARGING) \
 			and _near(f, f.stat("radius") + Rules.GONG_GLUE_REACH) and ball.pos.y < Rules.PROP_CONTACT_HEIGHT:
 		_hold(f, "feet")
@@ -552,8 +577,9 @@ func _carry(f: Fighter) -> void:
 ## The held dribble: the ball rolls at the fighter's feet, ahead along its walk
 ## (standing, along its aim). It swings round to a new heading at
 ## GONG_DRIBBLE_HOLD_TURN rad/s and settles to the feet at GONG_DRIBBLE_HOLD_PULL
-## m/s, so taking it and turning with it never jump. Its velocity is how it
-## moved, so it rolls on that way when let go.
+## m/s, so taking it and turning with it never jump. Its velocity is the
+## walk's, so let go it rolls on with the fighter (the look spins it by how it
+## moved).
 func _dribble(f: Fighter) -> void:
 	var r := f.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.GONG_CARRY_GAP
 	var want := f.walk_vel.normalized() if f.walk_vel.length_squared() > 0.01 else f.facing
@@ -563,10 +589,8 @@ func _dribble(f: Fighter) -> void:
 	dir = dir.rotated(clampf(turn, -Rules.GONG_DRIBBLE_HOLD_TURN * Rules.DT, Rules.GONG_DRIBBLE_HOLD_TURN * Rules.DT))
 	var dist := move_toward(rel.length(), r, Rules.GONG_DRIBBLE_HOLD_PULL * Rules.DT)
 	var at := Vector2(f.pos.x, f.pos.z) + dir * dist
-	var next := _confined(Vector3(at.x, 0.0, at.y))
-	var moved := Vector2(next.x - ball.pos.x, next.z - ball.pos.z) / Rules.DT
-	ball.pos = next
-	ball.vel = Vector3(moved.x, 0.0, moved.y).limit_length(Rules.PROP_SPEED_MAX)
+	ball.pos = _confined(Vector3(at.x, 0.0, at.y))
+	ball.vel = Vector3(f.walk_vel.x, 0.0, f.walk_vel.y)
 	ball.curve_time = 0.0
 	ball.pinned = true
 

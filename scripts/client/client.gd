@@ -280,6 +280,7 @@ var _start_button: Button
 var _leave_button: Button
 var _help: RichTextLabel  ## the controls along the foot of the HUD (Training, the tutorial and the match menu only)
 var _prompt_revision: int = -1  ## InputPrompts.revision the HUD's button names were last written for
+var _prompt_gongball := false  ## and whether for Gongball (its dribble button)
 var _stale_held: Dictionary = {}  ## action -> true: held since a menu was open, ignored until let go
 var _start_pulse: Tween
 var _tour_active := false
@@ -1578,12 +1579,13 @@ func _human_input(f: InputFrame) -> void:
 	if _pause.visible or _settings_menu.visible:
 		# The match menu is open: the fighter stands (the match goes on), and what
 		# is held when it closes (the button that closed it) waits to be let go.
-		for action: String in ["swing", "dodge", "parry", "signature", "sprint"]:
+		for action: String in ["swing", "dodge", "parry", "dribble", "signature", "sprint"]:
 			_stale_held[action] = true
 		return
 	var settings := GameSettings.current()
 	if InputPrompts.gamepad:
-		GamepadInput.read(f, InputPrompts.pad_id, settings, Vector2(_own_pos.x, _own_pos.z), _aim_targets())
+		GamepadInput.read(f, InputPrompts.pad_id, settings, Vector2(_own_pos.x, _own_pos.z), _aim_targets(),
+			_in_gongball())
 	else:
 		_keyboard_input(f, settings.bindings)
 	if not _stale_held.is_empty():
@@ -1617,7 +1619,9 @@ func _keyboard_input(f: InputFrame, b: InputBindings) -> void:
 			f.aim_dist = aim.length()
 	f.swing = b.held(kb, "swing")
 	f.dodge = b.held(kb, "dodge")
-	f.parry = b.held(kb, "parry")
+	var split := b.held_split(kb, _in_gongball())  # right click: Parry, or Gongball's dribble button
+	f.parry = bool(split["parry"])
+	f.dribble = bool(split["dribble"])
 	f.signature = b.held(kb, "signature")
 	f.sprint = b.held(kb, "sprint")
 
@@ -1652,6 +1656,7 @@ func _bot_input(f: InputFrame) -> void:
 	f.swing = b.swing
 	f.dodge = b.dodge
 	f.parry = b.parry
+	f.dribble = b.dribble
 	f.signature = b.signature
 
 
@@ -1670,16 +1675,23 @@ func _pad_bot_input(f: InputFrame) -> void:
 		JOY_AXIS_RIGHT_Y: want.aim.y}
 	var buttons := {}
 	var pad_bindings := GameSettings.current().bindings
-	for action: String in ["swing", "dodge", "parry", "signature"]:
+	var gong := _in_gongball()
+	for action: String in ["swing", "dodge", "parry", "dribble", "signature"]:
 		var on := bool(want.get(action))
 		var list := pad_bindings.bindings_of(InputBindings.Device.GAMEPAD, action)
+		if action == "parry" and gong:
+			# In Gongball the bindings Parry shares with the dribble button are the dribble button's.
+			for shared in pad_bindings.bindings_of(InputBindings.Device.GAMEPAD, "dribble"):
+				list.erase(shared)
+		elif action == "dribble" and not gong:
+			continue  # does nothing elsewhere; its binding is Parry's
 		if list.is_empty():
 			continue
 		var code := InputBindings.code_of(list[0])
 		if InputBindings.kind_of(list[0]) == "a":
-			axes[code] = 1.0 if on else 0.0
+			axes[code] = maxf(float(axes.get(code, 0.0)), 1.0 if on else 0.0)  # shared bindings: either one presses
 		else:
-			buttons[code] = on
+			buttons[code] = bool(buttons.get(code, false)) or on
 	for axis: int in axes:
 		var m := InputEventJoypadMotion.new()
 		m.device = PAD_BOT
@@ -1696,6 +1708,7 @@ func _pad_bot_input(f: InputFrame) -> void:
 	InputPrompts.use_gamepad(PAD_BOT)
 	_human_input(f)
 	if opts.has("pad-bot-log") and (f.swing != want.swing or f.dodge != want.dodge or f.parry != want.parry
+			or f.dribble != want.dribble
 			or f.signature != want.signature or (want.aim != Vector2.ZERO and f.aim.dot(want.aim) < 0.99)
 			or f.move.distance_to(want.move) > 0.3):
 		print("[client] pad-bot mismatch: wanted %s got %s" % [want.to_array(), f.to_array()])
@@ -2740,7 +2753,12 @@ func _maybe_screenshot() -> void:
 	print("[client] screenshot saved to %s" % path)
 
 
-## Whether this fighter is dribbling the Gongball with Parry held (look only).
+## Whether this Match is Gongball (its dribble button is live), from the synced hazard.
+func _in_gongball() -> bool:
+	return _hazard is GongGolf and not (_hazard is GolfFu)
+
+
+## Whether this fighter is dribbling the Gongball with its dribble button held (look only).
 func _dribbling(id: int) -> bool:
 	return _hazard is GongGolf and not (_hazard is GolfFu) and (_hazard as GongGolf).dribbling(id)
 
@@ -5270,7 +5288,7 @@ func _rebuild_hud_rows() -> void:
 
 
 func _update_hud() -> void:
-	if _prompt_revision != InputPrompts.revision:
+	if _prompt_revision != InputPrompts.revision or _prompt_gongball != _in_gongball():
 		_refresh_prompts()
 	# The controls only where they teach (Training, the tutorial in it) or are
 	# looked up (the match menu); a real fight keeps the foot of the screen clear.
@@ -5379,8 +5397,8 @@ func _update_hud() -> void:
 			_banner.show_round(boss_title, "猪", "Bait its charge into a stump, then strike while it is stunned!",
 				ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when golf:
-			_banner.show_round("GONGBALL", "锣", "Ring the other team's gong. Most gongs in %d minutes wins." \
-				% roundi(Rules.GONG_MATCH_TIME / 60.0), ceili(Rules.COUNTDOWN - pt))
+			_banner.show_round("GONGBALL", "锣", "Most gongs in %d minutes wins  ·  %s: trap, hold to dribble" \
+				% [roundi(Rules.GONG_MATCH_TIME / 60.0), InputPrompts.labels("dribble")], ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN when battle_golf:
 			_banner.show_round(arena_title.to_upper(), UiStyle.numeral(rn), "Race to the cup. Shove rivals off.", ceili(Rules.COUNTDOWN - pt))
 		RoundSim.Phase.COUNTDOWN:
@@ -5603,17 +5621,36 @@ func _update_name_tags() -> void:
 ## the player's bindings (InputPrompts).
 func _refresh_prompts() -> void:
 	_prompt_revision = InputPrompts.revision
+	_prompt_gongball = _in_gongball()
 	var entries := PackedStringArray([_key_help(InputPrompts.label("move"), "move")])
 	if InputPrompts.gamepad:
 		entries.append(_key_help(InputPrompts.label("aim"), "aim"))
 	entries.append_array([
 		_key_help("hold %s" % InputPrompts.labels("swing"), "charge a Swing, release to hit"),
 		_key_help(InputPrompts.labels("dodge"), "Dodge"),
-		_key_help(InputPrompts.labels("parry"), "Parry"),
+		_key_help(_parry_label(), "Parry")])
+	if _in_gongball():
+		entries.append(_key_help(InputPrompts.labels("dribble"), "trap, hold to dribble"))
+	entries.append_array([
 		_key_help(InputPrompts.labels("signature"), "Signature"),
 		_key_help(InputPrompts.label("sprint"), "Sprint"),
 		_key_help(InputPrompts.label("pause"), "menu")])
 	_help.text = "[center]%s[/center]" % "   ·   ".join(entries)
+
+
+## Parry's buttons for the controls help: in Gongball without the ones the
+## dribble button takes over there (InputBindings.held_split).
+func _parry_label() -> String:
+	if not _in_gongball():
+		return InputPrompts.labels("parry")
+	var b := GameSettings.current().bindings
+	var dev := InputPrompts.device()
+	var taken := b.bindings_of(dev, "dribble")
+	var out := PackedStringArray()
+	for binding in b.bindings_of(dev, "parry"):
+		if not taken.has(binding):
+			out.append(InputBindings.label(binding, InputPrompts.pad_style))
+	return " / ".join(out) if not out.is_empty() else "—"
 
 
 ## One entry of the controls help: the key in gold, what it does in cream.

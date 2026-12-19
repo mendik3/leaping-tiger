@@ -360,10 +360,10 @@ const GONG_LOB_FLAT_KEEP := 0.7
 ## (by the square of its share of that fall, so small hops barely slow it). A
 ## chip checks up where it drops instead of rolling on into the gong.
 const GONG_LAND_KEEP := 0.6
-## Headers: a fighter inside its Parry window meeting a ball in the air between
+## Headers: a fighter inside its trap or Parry window meeting a ball in the air between
 ## GONG_HEADER_FROM and GONG_HEADER_HEIGHT m above its feet (within
 ## GONG_TRAP_REACH of its edge) heads it along its aim at GONG_HEADER_SPEED m/s
-## with GONG_HEADER_LIFT m/s up. Lower, the Parry traps it. Counts as a
+## with GONG_HEADER_LIFT m/s up. Lower, it is trapped. From a Parry it counts as a
 ## successful Parry. Reaches over a full lob's top (about 2.2 m).
 const GONG_HEADER_FROM := 1.2
 const GONG_HEADER_HEIGHT := 2.7
@@ -380,35 +380,42 @@ const GONG_BODY_BLOCK_KEEP := 0.3
 ## the aim, fading out over GONG_CURVE_TIME s.
 const GONG_CURVE := 9.0
 const GONG_CURVE_TIME := 1.1
-## Trapping: a fighter inside its Parry window stops a ball that reaches it
-## (within GONG_TRAP_REACH of its edge, and up to GONG_TRAP_HEIGHT above its
-## feet) at its feet, keeping GONG_TRAP_KEEP of the ball's speed. Counts as a
-## successful Parry.
+## Trapping: Gongball's dribble button (right click there; Ctrl stays Parry)
+## opens a trap window of GONG_TRAP_WINDOW s on its press, with no stance: the
+## fighter walks on. A ball reaching it in the window (within GONG_TRAP_REACH of
+## its edge, and up to GONG_TRAP_HEIGHT above its feet) stops at its feet,
+## keeping GONG_TRAP_KEEP of its speed; higher, it is headed (GONG_HEADER_*). A
+## window that catches nothing leaves GONG_TRAP_MISS_COOLDOWN s before the next,
+## so tapping is no always-on trap. A Parry window traps and heads the same way
+## (and counts as a successful Parry), rooted as any Parry is.
+const GONG_TRAP_WINDOW := 0.2
+const GONG_TRAP_MISS_COOLDOWN := 0.4
 const GONG_TRAP_HEIGHT := 2.0
 const GONG_TRAP_REACH := 0.6
 const GONG_TRAP_KEEP := 0.08
 ## Only a ball coming in at GONG_TRAP_MIN_CLOSING m/s or more (toward the
-## fighter) is trapped: a Parry on a ball already at its feet does nothing to it.
+## fighter) is trapped: a press on a ball already at its feet does nothing to it.
 const GONG_TRAP_MIN_CLOSING := 2.0
-## The held dribble: holding Parry with the ball on the ground at your feet
-## (within GONG_DRIBBLE_HOLD_REACH m of your edge, coming at you no faster than
-## GONG_DRIBBLE_HOLD_CATCH m/s and rolling no faster than GONG_DRIBBLE_HOLD_CHASE
-## m/s, so your own loose dribble but no shot) keeps it rolling at your feet while
-## you walk at GONG_DRIBBLE_HOLD_MOVE_MULT of your speed, with no sprint and no
-## Signature speed boost. The press is still a Parry (a hold that started none
-## takes nothing): the ball is taken once the window has passed, cutting the
-## recovery short, so pressing while running plants you for the window and
-## then pulls the ball back to your feet. A held Parry never stops a
-## fast ball: one that came in faster than GONG_DRIBBLE_HOLD_CATCH and bounced
-## off a fighter cannot be taken for GONG_DRIBBLE_HOLD_SETTLE s (a timed trap
-## settles it at once). The ball swings round to a new heading at
-## GONG_DRIBBLE_HOLD_TURN rad/s and settles in at GONG_DRIBBLE_HOLD_PULL m/s.
+## The held dribble: holding the dribble button you walk at
+## GONG_DRIBBLE_HOLD_MOVE_MULT of your speed, ball or not, with no sprint and no
+## Signature speed boost; a ball on the ground right at your feet (within
+## GONG_DRIBBLE_HOLD_REACH m of your edge, moving no faster than
+## GONG_DRIBBLE_HOLD_CATCH m/s against you: your own loose dribble, no pass or
+## shot) is taken at once and rolls at your feet. Not from an opponent's feet
+## (one nearer the ball): that takes a strike. Lost to a strike, a hit, a Dodge
+## or your own shot with the button still held, it cannot be taken back for
+## GONG_DRIBBLE_REGRAB_TIME s. Holding never stops a fast ball (that takes a
+## timed press): one that came in faster than
+## GONG_DRIBBLE_HOLD_CATCH and bounced off a fighter cannot be taken for
+## GONG_DRIBBLE_HOLD_SETTLE s (a trap settles it at once, so a timed press held
+## on flows straight into the dribble). The ball swings round to a new heading
+## at GONG_DRIBBLE_HOLD_TURN rad/s and settles in at GONG_DRIBBLE_HOLD_PULL m/s.
 ## Release, Swing (a shot from the dribble), Dodge or any hit ends it; an
 ## opponent's strike knocks it free. Walked into the gong, it scores.
 const GONG_DRIBBLE_HOLD_MOVE_MULT := 0.6
-const GONG_DRIBBLE_HOLD_REACH := 1.6
-const GONG_DRIBBLE_HOLD_CATCH := 3.5
-const GONG_DRIBBLE_HOLD_CHASE := 6.0
+const GONG_DRIBBLE_HOLD_REACH := 0.35
+const GONG_DRIBBLE_HOLD_CATCH := 3.0
+const GONG_DRIBBLE_REGRAB_TIME := 0.8
 const GONG_DRIBBLE_HOLD_SETTLE := 0.5
 const GONG_DRIBBLE_HOLD_TURN := 9.0
 const GONG_DRIBBLE_HOLD_PULL := 4.0
