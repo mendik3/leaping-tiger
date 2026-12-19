@@ -77,3 +77,22 @@ func ball_bumped(_course: GolfFu, sim: RoundSim, _id: int, shot: GongBall, solid
 		sim.events.append({"t": "golf_fu_pegs_ping", "x": at.x, "z": at.y, "speed": speed,
 			"k": int(solid[GolfFuSolids.TAG])})
 	shot.pos.y = shot.pos.y  # (nothing more: the bounce is the peg's own)
+
+
+## Bots: a putt down (or on) the board is aimed at a slant, at the foot of
+## the slot beside the one straight ahead, so it glances off the pegs
+## instead of meeting one square on (and coming straight back up).
+func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
+	var spec := course.layout()
+	var s_ball := GolfFuPath.path_coords(spec, ball).x
+	var s_goal := GolfFuPath.path_coords(spec, goal).x
+	for entry: Array in spec.get(key, []):
+		var s0 := float(entry[0])
+		var s1 := float(entry[1])
+		if s_ball > s1 or s_goal < s0 or s_ball < s0 - Rules.GOLF_FU_PEGS_BOT_REACH:
+			continue
+		var half := GolfFuPath.width_at(spec, s1) - Rules.GOLF_FU_PEGS_MARGIN
+		var across := GolfFuPath.path_coords(spec, ball).y
+		var aim := across + Rules.GOLF_FU_PEGS_BOT_SKEW if across < 0.0 else across - Rules.GOLF_FU_PEGS_BOT_SKEW
+		return GolfFuPath.path_point(spec, s1 + 1.0, clampf(aim, -half, half))
+	return goal

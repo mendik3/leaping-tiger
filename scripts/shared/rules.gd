@@ -333,6 +333,10 @@ const GOLF_FU_PEGS_FOOT := 0.5
 const GOLF_FU_PEGS_MARGIN := 0.7
 const GOLF_FU_PEGS_BOUNCE := 0.6
 const GOLF_FU_PEGS_WALL := 0.25
+## Bots within GOLF_FU_PEGS_BOT_REACH m of a board aim down it at a slant,
+## GOLF_FU_PEGS_BOT_SKEW m across from the ball's line at its foot.
+const GOLF_FU_PEGS_BOT_REACH := 25.0
+const GOLF_FU_PEGS_BOT_SKEW := 1.3
 const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
