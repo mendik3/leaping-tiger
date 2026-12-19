@@ -259,6 +259,7 @@ func test_a_rung_out_golfer_comes_back_where_it_went_off() -> void:
 	var d: Vector2 = GolfFu.path_at(spec, 90.0)[1]
 	var out := Vector2(-d.y, d.x)
 	f.pos = Vector3(over.x, 2.0, over.y)
+	course._left_floor[2] = true  # it crossed the void to get here (put there directly)
 	f.vel = Vector3(out.x * 20.0, 4.0, out.y * 20.0)
 	f._enter(Fighter.State.KNOCKBACK)
 	var fell := -1
@@ -275,6 +276,66 @@ func test_a_rung_out_golfer_comes_back_where_it_went_off() -> void:
 		"on the leg it went off, not the one it flew over (%s, stood at %s)" % [at, stood])
 	t.check(GolfFu.edge_room(spec, at) >= back.stat("radius") + Rules.GOLF_FU_RESPAWN_EDGE - 0.01,
 		"moved in from the edge (%.2f m inside)" % GolfFu.edge_room(spec, at))
+	t.done()
+
+
+## Smashed from the middle of the fairway, it flies over its own floor and
+## off the edge: it comes back by that edge, not where it was struck.
+func test_a_golfer_knocked_off_from_mid_fairway_comes_back_by_the_edge() -> void:
+	var spec := _spec()
+	var s := _round_at(GolfFu.path_point(spec, 4.0, 0.0), 2)
+	var f: Fighter = s.fighters[2]
+	var middle := GolfFu.path_point(spec, 30.0, 0.0)
+	f.pos = Vector3(middle.x, 0, middle.y)
+	s.step({})
+	var d: Vector2 = GolfFu.path_at(spec, 30.0)[1]
+	var left := -Vector2(-d.y, d.x)  # toward the rail-less inside edge
+	f.balance = 0.0
+	f.apply_hit(left, 1.0, 3.0)
+	var fell := false
+	for i in ceili(8.0 / Rules.DT):
+		s.step({})
+		fell = fell or s.ringout_times.has(2)
+		if fell and not s.ringout_times.has(2):
+			break
+	var back: Fighter = s.fighters[2]
+	var pc := GolfFu.path_coords(spec, Vector2(back.pos.x, back.pos.z))
+	var inset := GolfFu.width_at(spec, pc.x) - back.stat("radius") - Rules.GOLF_FU_RESPAWN_EDGE
+	t.check(fell and back.is_in() and pc.y < -inset + 0.3 and absf(pc.x - 30.0) < 3.0,
+		"it comes back by the edge it flew off (%.1f m across, the edge's inset is %.1f), not mid-fairway" % [pc.y, -inset])
+	t.done()
+
+
+## A bot alone on the test hole: it follows the tapering fairway toward the
+## cup and never walks off (its ball may Splash off the open stretch).
+func test_a_bot_plays_down_the_test_hole() -> void:
+	var spec := _spec()
+	var s := RoundSim.new()
+	s.setup([{"id": 1, "animal": "tiger"}], HOLE)
+	s.phase = RoundSim.Phase.FIGHT
+	var course := s.hazard as GolfFu
+	var brain := BotBrain.new(5)
+	var fell := -1
+	var start := course.to_cup(spec["tee"])
+	var best := start
+	var splashes := 0
+	for i in ceili(120.0 / Rules.DT):
+		s.events.clear()
+		s.step({1: brain.think_in_sim(s, 1)})
+		for ev: Dictionary in s.events:
+			if ev["t"] == "golf_fu_splash":
+				splashes += 1
+		if s.ringout_times.has(1) and fell < 0:
+			fell = i
+		var b := course.ball_for(1)
+		if not course.is_lost(1):
+			best = minf(best, course.to_cup(Vector2(b.pos.x, b.pos.z)))
+		if s.phase != RoundSim.Phase.FIGHT:
+			break
+	t.check(course.holed or best < start * 0.25,
+		"a bot plays its ball down the path (%s, %.0f of %.0f m left at best, %d Splashes)" % [
+			"holed" if course.holed else "not holed", best, start, splashes])
+	t.check(fell < 0, "and never walks off into the void (fell at tick %d)" % fell)
 	t.done()
 
 

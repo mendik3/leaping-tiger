@@ -1002,6 +1002,8 @@ func test_every_arena_view_builds() -> void:
 	var ids: Array = Rules.ARENAS.keys()
 	for b: String in Rules.BOSSES:
 		ids.append(String(Rules.BOSSES[b]["arena"]))  # the Bosses' own arenas too
+	ids.append_array(Rules.GOLF_FU_COURSES.keys())  # and every Golf-Fu hole, test holes too
+	ids.append_array(Rules.GOLF_FU_TEST_COURSES.keys())
 	for id: String in ids:
 		var view := ArenaView.make(id)
 		var holder := Node3D.new()

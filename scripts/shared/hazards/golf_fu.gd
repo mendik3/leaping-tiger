@@ -16,9 +16,13 @@ var lost: Dictionary = {}
 ## Fighter id -> the spot (x, z) its ball was last struck from on the floor
 ## (its tee spot before that): where a lost ball comes back.
 var struck_from: Dictionary = {}
-## Fighter id -> the last spot (x, z) it stood on the floor: where it comes
-## back after a Ring-out (return_spot).
+## Fighter id -> where it went off the floor: the last spot (x, z) over the
+## floor it stood on, or flew over since it last stood: where it comes back
+## after a Ring-out (return_spot).
 var footing: Dictionary = {}
+## Fighter ids that have left the floor (over the void, falling or hanging)
+## since they last stood on it: flying on over another leg is not footing.
+var _left_floor: Dictionary = {}
 
 
 func layout() -> Dictionary:
@@ -208,6 +212,7 @@ func leave(id: int) -> void:
 	lost.erase(id)
 	struck_from.erase(id)
 	footing.erase(id)
+	_left_floor.erase(id)
 
 
 ## A fighter struck its own ball (RoundSim): one more stroke, and the spot it
@@ -824,10 +829,15 @@ func round_step(sim: RoundSim) -> void:
 	var spec := layout()
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
-		# Standing on the floor (not in the air over it, nor hanging off it).
-		if f.is_in() and f.state != Fighter.State.LEDGE and absf(f.pos.y) < 0.001 \
-				and on_floor(Vector2(f.pos.x, f.pos.z), Rules.GOLF_FU_HALF.y):
-			footing[id] = Vector2(f.pos.x, f.pos.z)
+		var at := Vector2(f.pos.x, f.pos.z)
+		if f.is_in() and f.state != Fighter.State.LEDGE and f.pos.y > -0.001 and on_floor(at, Rules.GOLF_FU_HALF.y):
+			if f.pos.y < 0.001:
+				footing[id] = at  # standing on it
+				_left_floor.erase(id)
+			elif not _left_floor.has(id):
+				footing[id] = at  # knocked through the air, still over its own floor
+		else:
+			_left_floor[id] = true
 	for id: int in balls:
 		var shot: GongBall = balls[id]
 		shot.state_time += Rules.DT
@@ -843,7 +853,7 @@ func round_step(sim: RoundSim) -> void:
 				winner = id
 			elif entry == INF:
 				var at := Vector2(shot.pos.x, shot.pos.z)
-				if not on_floor(at, Rules.GOLF_FU_HALF.y) and shot.pos.y < 0.0:
+				if spec.has("open") and shot.pos.y < 0.0 and not on_floor(at, Rules.GOLF_FU_HALF.y):
 					_splash(sim, id, shot, false)  # down into the void
 				elif shot.pos.y <= 0.001 and in_lost(spec, at):
 					_splash(sim, id, shot, true)  # into a lost-ball zone
@@ -925,10 +935,12 @@ func _roll_ball_to_cup(sim: RoundSim, id: int, shot: GongBall, cup: Vector2, now
 	var h_from := terrain_at(spec, from)
 	var h_next := terrain_at(spec, next)
 	var lift := riser_under(next, clock)
-	# Off the floor (past a rail-less edge) there is no ground: it falls.
-	var was_on := on_floor(from, Rules.GOLF_FU_HALF.y)
+	# Off the floor (past a rail-less edge) there is no ground: it falls. A
+	# hole with rails all round keeps every ball on it.
+	var open := spec.has("open")
+	var was_on := not open or on_floor(from, Rules.GOLF_FU_HALF.y)
 	var floor_next := h_next + (0.0 if lift < 0 else riser_height(spec["risers"][lift], clock)) \
-		if on_floor(next, Rules.GOLF_FU_HALF.y) else -INF
+		if not open or on_floor(next, Rules.GOLF_FU_HALF.y) else -INF
 	var under := riser_under(from, clock)
 	var floor_from := h_from + (0.0 if under < 0 else riser_height(spec["risers"][under], clock)) \
 		if was_on else -INF

@@ -170,7 +170,7 @@ A timed team Match on a pitch: send the ball into the other team's gong, one poi
 _Avoid_: soccer, football (for the mode); Gong Golf (its old name)
 
 **Splash**:
-In Golf-Fu, a lost ball: one that rolls off the fairway into the void (where a stretch has no rail) or comes to rest in a lost-ball zone. A moment later it is back on the spot it was last struck from, standing still, and the shot count shows one more.
+In Golf-Fu, a lost ball: one that rolls off the fairway into the void (where a stretch has no rail) or comes down onto a lost-ball zone (a pond). A moment later it is back on the spot it was last struck from, standing still, and the shot count shows one more.
 _Avoid_: out of bounds, OB, penalty
 
 **Kickoff**:
