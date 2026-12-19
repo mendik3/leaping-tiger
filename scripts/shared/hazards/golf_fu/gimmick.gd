@@ -167,6 +167,12 @@ func sprint_ok(_course: GolfFu, _id: int, _pos: Vector3) -> bool:
 	return true
 
 
+## How fast (m/s per second) fighter id's walking speed follows the stick
+## here (lacquer: a skid); 0: sure-footed. The surest grip of all families wins.
+func grip(_course: GolfFu, _id: int, _pos: Vector3) -> float:
+	return 0.0
+
+
 ## A fighter (feet at height y, this radius) at `at` after the solids pushed
 ## it, held on its side of this family's tall walls at any height (like
 ## GolfFuWalls.hold): the spot it ends up at. Inside Fighter.step: a pure
@@ -179,6 +185,14 @@ func hold(_course: GolfFu, at: Vector2, _y: float, _radius: float) -> Vector2:
 ## Smash landing here (Hazard.keeps_smashed: the fighter stays in at zero
 ## Balance), as GolfFuWalls.near does for edge walls.
 func keeps_smashed(_course: GolfFu, _pos: Vector3, _radius: float) -> bool:
+	return false
+
+
+# --- Hidden balls ---------------------------------------------------------------
+
+## Whether fighter id's ball is out of play for a moment (riding inside a
+## trap lantern or the dragon): it cannot be struck meanwhile (GolfFu.is_lost).
+func ball_hidden(_course: GolfFu, _id: int) -> bool:
 	return false
 
 
