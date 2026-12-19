@@ -11,10 +11,11 @@ extends RefCounted
 ##   mook_jong()     "arms": turns about Y (rest: the first arm points along -Z)
 ##   water_wheel()   "wheel": turns about X at the axle (WHEEL_AXLE_Y up)
 ##   taiko_drum()    "skin": scale its Y to squash (origin on the rim plane)
-##   dragon_head()   "jaw": the upper jaw and skull, which tips about X at the
-##                   back hinge. rotation.x = 0 is open (DRAGON_MOUTH_OPEN
-##                   clear) and DRAGON_JAW_SHUT is shut. Marker nodes "mouth"
-##                   and "throat" sit at the ball's centre height.
+##   dragon_head()   "jaw": the lower jaw, which tips about X at the back hinge.
+##                   rotation.x = 0 is open (flush, DRAGON_MOUTH_OPEN under the
+##                   palate) and DRAGON_JAW_SHUT is shut. "eye_l"/"eye_r" glow
+##                   (own materials). Markers "mouth" and "throat" sit at the
+##                   ball's centre height.
 ##   dragon_tail()   "vent": a marker at the ball's centre in the vent, its -Z out
 ##   plank(length)   one bridge piece, length along Z, centred, top at y = 0
 ##   koi_pond(rx, rz) a sunk oval: "water", "pad_<i>", "koi_<i>"
@@ -61,8 +62,13 @@ const TAIKO_RAISE := 0.14
 ## it is this tall when open; the jaw's hinge, and the angle (rad) that shuts it.
 const DRAGON_MOUTH_WIDTH := 1.8
 const DRAGON_MOUTH_OPEN := 1.6
-const DRAGON_HINGE := Vector3(0, 1.85, 0.7)
-const DRAGON_JAW_SHUT := -0.5
+const DRAGON_HINGE := Vector3(0, 0.0, 0.5)
+const DRAGON_JAW_SHUT := 0.52
+const DRAGON_EYE_GLOW := 0.35
+## The dragon statue's stone: weathered bronze-green, lit and shaded.
+const DSTONE := Color("5d7568")
+const DSTONE_LIGHT := Color("8ea595")
+const DSTONE_DARK := Color("34463d")
 ## The dragon tail's vent: its inner radius (the ball is 0.65).
 const VENT_RADIUS := 0.8
 ## The plank: width, board thickness, and spacing of its battens and lashings.
@@ -325,123 +331,208 @@ static func taiko_drum(radius := TAIKO_RADIUS) -> Node3D:
 
 # --- 4. Dragon mouth and tail -----------------------------------------------------
 
-## A stone dragon's head lying on the fairway with its mouth to -Z, the floor of
-## the mouth flush (0.06 m up) so a ball rolls straight in. "jaw" is the whole
-## upper head (snout, eyes, horns, whiskers, upper teeth), tipping about X at
-## the back hinge: open (0) it clears DRAGON_MOUTH_OPEN over the floor, shut
-## (DRAGON_JAW_SHUT) its front teeth meet the floor. The lower jaw, the throat
-## and the neck and mane behind stay still.
+## The dragon statue's own materials: weathered bronze-green stone (darker and
+## greyer than the jade wind-dragon), flame-red and gold lacquer, cream antlers,
+## and the eyes and pearl, which glow. Each eye material is its own, so a view
+## can raise its emission_energy_multiplier as a telegraph (DRAGON_EYE_GLOW is
+## its resting glow).
+static func _dragon_mats() -> Dictionary:
+	var m := _mats()
+	var eye := ModelKit.mat(Color("e9a83c"))
+	eye.emission_enabled = true
+	eye.emission = Color("ffae2a")
+	eye.emission_energy_multiplier = DRAGON_EYE_GLOW
+	var pearl := ModelKit.mat(Color("fff3d6"))
+	pearl.emission_enabled = true
+	pearl.emission = Color("ffe2a0")
+	pearl.emission_energy_multiplier = 0.6
+	m.merge({
+		"d_stone": ModelKit.mat(DSTONE), "d_light": ModelKit.mat(DSTONE_LIGHT), "d_dark": ModelKit.mat(DSTONE_DARK),
+		"flame": ModelKit.mat(Color("d9472b")), "flame_tip": ModelKit.mat(Color("f2a03a")),
+		"antler": ModelKit.mat(Color("eedcae")), "d_eye": eye, "d_pearl": pearl,
+		"socket": ModelKit.flat(Color("1c1414")), "glint": ModelKit.flat(Color("fffbea")),
+	})
+	return m
+
+
+## A smooth curve through pts (Catmull-Rom), with steps points between each pair:
+## whiskers, mane locks and brows flow instead of kinking.
+static func _smooth(pts: Array[Vector3], steps := 3) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i in pts.size() - 1:
+		var p0 := pts[maxi(i - 1, 0)]
+		var p1 := pts[i]
+		var p2 := pts[i + 1]
+		var p3 := pts[mini(i + 2, pts.size() - 1)]
+		for k in steps:
+			var t := float(k) / steps
+			var t2 := t * t
+			var t3 := t2 * t
+			out.append(0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+				+ (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3))
+	out.append(pts[-1])
+	return out
+
+
+## The same curve on both sides: pts are given for the right (+X); each side
+## gets its mirror.
+static func _pair(parent: Node3D, m: Material, pts: Array[Vector3], r0: float, r1: float, steps := 3) -> void:
+	for side: float in [-1.0, 1.0]:
+		var mirrored: Array[Vector3] = []
+		for p in pts:
+			mirrored.append(Vector3(p.x * side, p.y, p.z))
+		_strand(parent, m, _smooth(mirrored, steps), r0, r1)
+
+
+## A cheap tapering strand of low-segment capsules through pts (ModelKit.chain
+## sizes segments for fighters, which is too dense for long flowing locks).
+static func _strand(parent: Node3D, m: Material, pts: Array[Vector3], r0: float, r1: float) -> void:
+	for i in pts.size() - 1:
+		var rad := lerpf(r0, r1, float(i) / maxf(1.0, pts.size() - 2.0))
+		var d := pts[i + 1] - pts[i]
+		var cap := CapsuleMesh.new()
+		cap.radius = rad
+		cap.height = d.length() + rad * 2.0
+		cap.radial_segments = 10
+		cap.rings = 2
+		var mi := ModelKit.part(parent, cap, m, (pts[i] + pts[i + 1]) * 0.5)
+		if d.length_squared() > 0.000001:
+			mi.basis = Basis(Quaternion(Vector3.UP, d.normalized()))
+
+
+## A carved stone dragon's head on the fairway, its mouth to -Z, made as a
+## tunnel mouth: the head, brows, eyes, antlers, whiskers and flame mane stay
+## still, and the lower jaw ("jaw") lies flush with the fairway when open, a
+## low wide lip a ball rolls straight over into the dark throat. The jaw
+## hinges at the back of the mouth (DRAGON_HINGE). Turning its rotation.x
+## up to DRAGON_JAW_SHUT lifts the lip to the upper teeth and shuts the mouth.
+## The eyes ("eye_l", "eye_r") glow, each with its own material, for a
+## telegraph. Markers "mouth" and "throat" sit at the ball's centre height.
 static func dragon_head() -> Node3D:
 	var root := Node3D.new()
 	root.name = "DragonHead"
-	var m := _mats()
+	var m := _dragon_mats()
 	var w := DRAGON_MOUTH_WIDTH * 0.5
-	var lip := w + 0.22
-	# The lower jaw: a stone slab, its tongue painted flat, rounded lips with
-	# teeth along the sides, and the chin flush with the fairway.
-	ModelKit.part(root, ModelKit.box(Vector3(lip * 2.0, 0.3, 2.9)), m["stone"], Vector3(0, -0.09, -0.65))
-	ModelKit.part(root, ModelKit.cyl(0.32, 0.32, lip * 2.0 + 0.1), m["stone"], Vector3(0, -0.27, -2.1), Vector3(0, 0, PI / 2.0),
-		Vector3(1, 1, 0.7))
-	ModelKit.part(root, ModelKit.sphere(0.6), m["lacquer"], Vector3(0, 0.06, -0.8), Vector3.ZERO, Vector3(1.1, 0.025, 1.9))
+	var roof := DRAGON_MOUTH_OPEN + 0.02  # the palate's underside
+	# --- The cave of the mouth: dark sides, roof and back, so it reads as a tunnel.
 	for side: float in [-1.0, 1.0]:
-		ModelKit.limb(root, m["stone_dark"], Vector3(side * lip, 0.2, -1.95), Vector3(side * lip, 0.2, 0.55), 0.27)
-		ModelKit.limb(root, m["lacquer_dark"], Vector3(side * (w + 0.1), 0.42, -1.9), Vector3(side * (w + 0.1), 0.42, 0.45), 0.09)
-		for k in 5:
-			var z := -1.85 + k * 0.5
-			var tall := 0.42 if k == 0 else 0.26
-			ModelKit.part(root, ModelKit.cyl(0.0, 0.1, tall), m["cream"], Vector3(side * (w + 0.1), 0.48 + tall * 0.5, z))
-		# A jade beard under the chin's corners.
-		for k in 2:
-			var d := Vector3(side * (0.5 + k * 0.4), -0.1, -1.0).normalized()
-			var spike := ModelKit.part(root, ModelKit.cyl(0.0, 0.15, 0.6), m["jade"], Vector3(side * (lip - 0.1 - k * 0.3), 0.15, -2.15) + d * 0.3)
-			spike.basis = Basis(Quaternion(Vector3.UP, d))
-	# The throat: dark walls and floor the ball vanishes into.
-	ModelKit.part(root, ModelKit.box(Vector3(w * 2.0 + 0.3, 1.9, 0.1)), m["throat"], Vector3(0, 0.95, 0.85))
-	ModelKit.part(root, ModelKit.box(Vector3(w * 2.0 + 0.3, 0.02, 1.2)), m["throat"], Vector3(0, 0.07, 0.3))
-	# The neck and mane, behind the hinge.
-	ModelKit.part(root, ModelKit.sphere(1.0), m["stone"], Vector3(0, 1.3, 1.75), Vector3.ZERO, Vector3(1.45, 1.35, 1.1))
-	for k in 7:
-		var a := lerpf(-1.25, 1.25, k / 6.0)
-		var d := Vector3(sin(a), cos(a) * 0.8 + 0.2, 0.75).normalized()
-		var spike := ModelKit.part(root, ModelKit.cyl(0.0, 0.26, 1.1), m["jade"], Vector3(0, 1.45, 1.9) + d * 1.25)
-		spike.basis = Basis(Quaternion(Vector3.UP, d))
-	ModelKit.part(root, ModelKit.sphere(0.5), m["moss"], Vector3(0.5, 2.35, 1.9), Vector3.ZERO, Vector3(1.0, 0.25, 0.8))
+		ModelKit.part(root, ModelKit.box(Vector3(0.1, roof, 2.3)), m["throat"], Vector3(side * (w + 0.32), roof * 0.5, -0.55))
+	ModelKit.part(root, ModelKit.box(Vector3(w * 2.0 + 0.7, roof, 0.1)), m["throat"], Vector3(0, roof * 0.5, 0.62))
+	ModelKit.part(root, ModelKit.box(Vector3(w * 2.0 + 0.7, 0.012, 1.0)), m["throat"], Vector3(0, 0.005, 0.15))
+	ModelKit.part(root, ModelKit.box(Vector3(w * 2.0 + 0.7, 0.1, 2.9)), m["lacquer_dark"], Vector3(0, roof + 0.05, -0.85))
+	# --- Cheeks framing the mouth, down to the fairway, with flame beards.
+	for side: float in [-1.0, 1.0]:
+		ModelKit.part(root, ModelKit.sphere(1.0), m["d_stone"], Vector3(side * (w + 0.75), 0.95, -0.55), Vector3.ZERO,
+			Vector3(0.5, 1.05, 1.35))
+		ModelKit.part(root, ModelKit.sphere(1.0), m["d_dark"], Vector3(side * (w + 0.82), 0.25, -0.5), Vector3.ZERO,
+			Vector3(0.55, 0.35, 1.45))
+		for k in 3:
+			var z := -1.35 + k * 0.45
+			var lock: Array[Vector3] = [Vector3(w + 1.15, 1.05 - k * 0.15, z), Vector3(w + 1.55, 0.75 - k * 0.1, z - 0.1),
+				Vector3(w + 1.75, 0.35, z + 0.05), Vector3(w + 1.6, 0.08, z + 0.3)]
+			_pair(root, m["flame"] if k != 1 else m["flame_tip"], lock, 0.16, 0.05)
+	# --- The long snout over the mouth, its upper lip curling up at the front.
+	ModelKit.part(root, ModelKit.sphere(1.0), m["d_stone"], Vector3(0, roof + 0.42, -1.25), Vector3.ZERO, Vector3(1.3, 0.48, 1.55))
+	ModelKit.part(root, ModelKit.sphere(1.0), m["d_light"], Vector3(0, roof + 0.75, -1.45), Vector3.ZERO, Vector3(0.75, 0.25, 1.15))
+	var lip: Array[Vector3] = [Vector3(w + 0.35, roof + 0.05, 0.1), Vector3(w + 0.38, roof + 0.02, -1.3),
+		Vector3(w + 0.1, roof + 0.08, -2.45), Vector3(0.55, roof + 0.3, -2.85), Vector3(0.0, roof + 0.38, -2.92)]
+	_pair(root, m["lacquer"], lip, 0.17, 0.15, 4)
+	# Upper teeth: fangs at the corners, a short row across the front.
+	for k in 6:
+		var x := lerpf(-w + 0.15, w - 0.15, k / 5.0)
+		var fang := k == 0 or k == 5
+		var tall := 0.48 if fang else 0.18
+		var z := -2.55 + absf(x) * 0.25
+		ModelKit.part(root, ModelKit.cyl(0.11 if fang else 0.08, 0.0, tall), m["cream"], Vector3(x, roof - tall * 0.5, z))
+	# The nose: a big bulb on the snout's tip with curled, gold-rimmed nostrils.
+	ModelKit.part(root, ModelKit.sphere(1.0), m["d_stone"], Vector3(0, roof + 0.62, -2.55), Vector3.ZERO, Vector3(0.85, 0.42, 0.5))
+	for side: float in [-1.0, 1.0]:
+		var nose := Vector3(side * 0.38, roof + 0.78, -2.78)
+		ModelKit.part(root, ModelKit.sphere(0.22), m["d_light"], nose)
+		ModelKit.facing(root, ModelKit.sphere(0.1), m["socket"], nose + Vector3(side * 0.04, 0.02, -0.17),
+			Vector3(side * 0.3, 0.4, -0.85), Vector3(1.4, 0.55, 0.5), side * 0.5)
+	var curl: Array[Vector3] = [Vector3(0.45, roof + 0.95, -2.7), Vector3(0.62, roof + 1.15, -2.45), Vector3(0.5, roof + 1.22, -2.2),
+		Vector3(0.36, roof + 1.1, -2.15)]
+	_pair(root, m["flame_tip"], curl, 0.08, 0.05)
+	# --- The skull, a heavy brow ridge, and the eyes under it.
+	ModelKit.part(root, ModelKit.sphere(1.0), m["d_stone"], Vector3(0, 2.45, 0.2), Vector3.ZERO, Vector3(1.5, 0.85, 1.3))
+	for side: float in [-1.0, 1.0]:
+		var eye := Vector3(side * 0.82, 2.5, -0.78)
+		ModelKit.part(root, ModelKit.sphere(0.36), m["d_dark"], eye + Vector3(side * 0.02, 0.0, 0.1), Vector3.ZERO, Vector3(1.0, 0.85, 1.0))
+		var ball := ModelKit.part(root, ModelKit.sphere(0.3), m["d_eye"].duplicate() as Material, eye + Vector3(side * 0.05, 0, -0.08))
+		ball.name = "eye_r" if side > 0.0 else "eye_l"
+		ball.set_meta("keep", true)
+		var look := Vector3(side * 0.45, 0.1, -1.0).normalized()
+		ModelKit.facing(root, ModelKit.sphere(0.13), m["socket"], eye + Vector3(side * 0.05, 0, -0.08) + look * 0.27, look,
+			Vector3(1.0, 1.0, 0.4))
+		ModelKit.part(root, ModelKit.sphere(0.045), m["glint"], eye + Vector3(side * 0.05, 0.08, -0.08) + look * 0.31 + Vector3(-side * 0.05, 0, 0))
+		# The brow: a stone ridge, its flame-red crest sweeping up and back.
+		ModelKit.limb(root, m["d_light"], Vector3(side * 0.25, 2.95, -1.05), Vector3(side * 1.2, 2.88, -0.55), 0.2)
+		var crest: Array[Vector3] = [Vector3(0.3, 3.1, -1.05), Vector3(0.85, 3.2, -0.85), Vector3(1.3, 3.4, -0.35),
+			Vector3(1.45, 3.75, 0.2)]
+		_pair(root, m["flame"], crest, 0.13, 0.04)
+	ModelKit.limb(root, m["d_light"], Vector3(-0.3, 3.0, -1.1), Vector3(0.3, 3.0, -1.1), 0.18)
+	# The pearl in the forehead, set in gold.
+	ModelKit.part(root, ModelKit.sphere(0.2), m["d_pearl"], Vector3(0, 3.15, -0.82))
+	ModelKit.facing(root, ModelKit.torus(0.17, 0.25), m["gold"], Vector3(0, 3.12, -0.8), Vector3(0, 0.5, -1.0), Vector3.ONE, 0.0, true)
+	# --- Antlers: a main beam sweeping back with two tines.
+	var beam: Array[Vector3] = [Vector3(0.5, 3.05, 0.0), Vector3(0.72, 3.55, 0.45), Vector3(0.95, 3.85, 1.15), Vector3(1.3, 3.85, 1.8)]
+	_pair(root, m["antler"], beam, 0.16, 0.07)
+	_pair(root, m["antler"], [Vector3(0.74, 3.6, 0.5), Vector3(0.95, 4.05, 0.35), Vector3(1.05, 4.3, 0.55)] as Array[Vector3], 0.09, 0.05)
+	_pair(root, m["antler"], [Vector3(0.98, 3.88, 1.2), Vector3(1.15, 4.25, 1.15), Vector3(1.2, 4.45, 1.4)] as Array[Vector3], 0.08, 0.04)
+	for side: float in [-1.0, 1.0]:
+		ModelKit.part(root, ModelKit.torus(0.13, 0.22), m["gold"], Vector3(side * 0.5, 3.12, 0.0))
+	# --- Whiskers: long gold strands flowing from the lip back along the cheeks.
+	var whisker: Array[Vector3] = [Vector3(0.7, roof + 0.45, -2.7), Vector3(1.35, roof + 0.6, -2.85), Vector3(2.0, roof + 0.35, -2.4),
+		Vector3(2.35, roof - 0.2, -1.6), Vector3(2.55, roof - 0.55, -0.7), Vector3(2.9, roof - 0.5, 0.1)]
+	_pair(root, m["gold"], whisker, 0.08, 0.035, 4)
+	# --- The flame mane, flowing back from behind the jaw and over the neck.
+	ModelKit.part(root, ModelKit.sphere(1.0), m["d_stone"], Vector3(0, 1.55, 1.55), Vector3.ZERO, Vector3(1.4, 1.45, 1.1))
+	for k in 5:
+		var s := float(k)
+		var mane: Array[Vector3] = [Vector3(0.55 + s * 0.22, 3.0 - s * 0.32, 0.6 + s * 0.05),
+			Vector3(1.0 + s * 0.24, 3.15 - s * 0.38, 1.35 + s * 0.05), Vector3(1.35 + s * 0.22, 2.75 - s * 0.42, 2.05),
+			Vector3(1.4 + s * 0.15, 2.3 - s * 0.45, 2.55)]
+		_pair(root, m["flame"] if k % 2 == 0 else m["flame_tip"], mane, 0.26 - s * 0.02, 0.04, 4)
+	for k in 4:
+		var z := 0.6 + k * 0.45
+		var y := 3.2 - k * 0.32
+		var fin := ModelKit.part(root, ModelKit.cyl(0.0, 0.2, 0.55), m["flame"], Vector3(0, y, z))
+		fin.rotation = Vector3(0.7, 0, 0)
+	ModelKit.part(root, ModelKit.sphere(0.5), m["moss"], Vector3(-0.45, 3.0, 0.55), Vector3.ZERO, Vector3(1.0, 0.22, 0.8))
 	var mouth := ModelKit.pivot(root, Vector3(0, Rules.GONG_BALL_RADIUS + 0.06, -1.9))
 	mouth.name = "mouth"
-	var throat := ModelKit.pivot(root, Vector3(0, Rules.GONG_BALL_RADIUS + 0.06, 0.6))
+	var throat := ModelKit.pivot(root, Vector3(0, Rules.GONG_BALL_RADIUS + 0.06, 0.4))
 	throat.name = "throat"
-	# The upper jaw, built in its open pose, about the hinge.
+	# --- The lower jaw: flush with the fairway, hinged at the back.
 	var jaw := ModelKit.pivot(root, DRAGON_HINGE)
 	jaw.name = "jaw"
 	var h := DRAGON_HINGE
 	var at := func(p: Vector3) -> Vector3: return p - h
-	ModelKit.part(jaw, ModelKit.sphere(1.0), m["stone"], at.call(Vector3(0, 2.35, 0.0)), Vector3.ZERO, Vector3(1.42, 0.72, 1.35))
-	ModelKit.part(jaw, ModelKit.sphere(1.0), m["stone"], at.call(Vector3(0, 2.0, -1.45)), Vector3.ZERO, Vector3(1.15, 0.48, 1.3))
-	ModelKit.part(jaw, ModelKit.box(Vector3(w * 2.0 + 0.5, 0.14, 2.7)), m["lacquer_dark"], at.call(Vector3(0, 1.63, -0.75)))
+	ModelKit.part(jaw, ModelKit.box(Vector3(w * 2.0 + 0.5, 0.3, 2.65)), m["d_stone"], at.call(Vector3(0, -0.09, -0.85)))
+	ModelKit.part(jaw, ModelKit.cyl(0.2, 0.2, w * 2.0 + 0.5), m["d_light"], at.call(Vector3(0, -0.14, -2.18)), Vector3(0, 0, PI / 2.0))
+	ModelKit.part(jaw, ModelKit.box(Vector3(w * 2.0 + 0.3, 0.012, 0.12)), m["lacquer"], at.call(Vector3(0, 0.064, -2.12)))
+	ModelKit.part(jaw, ModelKit.sphere(1.0), m["lacquer_dark"], at.call(Vector3(0, 0.06, -1.0)), Vector3.ZERO, Vector3(0.62, 0.012, 1.15))
 	for side: float in [-1.0, 1.0]:
-		ModelKit.limb(jaw, m["stone_dark"], at.call(Vector3(side * lip, 1.6, -2.0)) as Vector3, at.call(Vector3(side * lip, 1.6, 0.3)) as Vector3, 0.24)
-		ModelKit.limb(jaw, m["lacquer"], at.call(Vector3(side * (w + 0.08), 1.42, -1.95)) as Vector3,
-			at.call(Vector3(side * (w + 0.08), 1.42, 0.2)) as Vector3, 0.09)
-	ModelKit.limb(jaw, m["stone_dark"], at.call(Vector3(-lip, 1.6, -2.1)) as Vector3, at.call(Vector3(lip, 1.6, -2.1)) as Vector3, 0.25)
-	ModelKit.limb(jaw, m["lacquer"], at.call(Vector3(-w, 1.42, -2.02)) as Vector3, at.call(Vector3(w, 1.42, -2.02)) as Vector3, 0.1)
-	# Upper teeth: a row across the front, fangs at the corners, a few down the sides.
-	for k in 7:
-		var x := lerpf(-w + 0.05, w - 0.05, k / 6.0)
-		var fang := k == 0 or k == 6
-		var tall := 0.5 if fang else 0.24
-		ModelKit.part(jaw, ModelKit.cyl(0.12 if fang else 0.09, 0.0, tall), m["cream"], at.call(Vector3(x, 1.36 - tall * 0.5, -2.02)))
-	for side: float in [-1.0, 1.0]:
-		for k in 3:
-			ModelKit.part(jaw, ModelKit.cyl(0.08, 0.0, 0.22), m["cream"], at.call(Vector3(side * (w + 0.05), 1.25, -1.4 + k * 0.55)))
-	for side: float in [-1.0, 1.0]:
-		# Nostrils: gold-rimmed holes on the snout's tip, with a curl rising behind.
-		var nose := at.call(Vector3(side * 0.4, 2.33, -2.5)) as Vector3
-		ModelKit.facing(jaw, ModelKit.torus(0.09, 0.2), m["gold"], nose, Vector3(side * 0.3, 0.8, -0.6), Vector3.ONE, 0.0, true)
-		ModelKit.part(jaw, ModelKit.sphere(0.12), m["throat"], nose, Vector3.ZERO, Vector3(1.0, 0.6, 1.0))
-		var curl: Array[Vector3] = []
-		for p: Vector3 in [Vector3(0.5, 2.4, -2.35), Vector3(0.68, 2.72, -2.1), Vector3(0.62, 2.88, -1.75), Vector3(0.45, 2.8, -1.55)]:
-			curl.append(at.call(Vector3(p.x * side, p.y, p.z)) as Vector3)
-		ModelKit.chain(jaw, m["jade"], curl, 0.09, 0.05)
-		# Eyes: glowing gold under a flame-shaped red brow.
-		var eye := at.call(Vector3(side * 0.88, 2.55, -0.85)) as Vector3
-		ModelKit.part(jaw, ModelKit.sphere(0.3), m["stone_light"], eye + Vector3(0, -0.05, 0.08))
-		ModelKit.part(jaw, ModelKit.sphere(0.24), m["eye"], eye + Vector3(side * 0.06, 0.02, -0.06))
-		ModelKit.part(jaw, ModelKit.box(Vector3(0.06, 0.26, 0.05)), m["pupil"], eye + Vector3(side * 0.1, 0.03, -0.27))
-		var brow: Array[Vector3] = []
-		for p: Vector3 in [Vector3(0.32, 2.92, -1.1), Vector3(0.9, 2.98, -0.95), Vector3(1.3, 3.12, -0.5), Vector3(1.45, 3.3, -0.05)]:
-			brow.append(at.call(Vector3(p.x * side, p.y, p.z)) as Vector3)
-		ModelKit.chain(jaw, m["lacquer"], brow, 0.13, 0.05)
-		# Horns sweeping back over the mane.
-		var horn: Array[Vector3] = []
-		for p: Vector3 in [Vector3(0.48, 2.9, 0.0), Vector3(0.62, 3.35, 0.55), Vector3(0.82, 3.55, 1.25), Vector3(1.12, 3.45, 1.85)]:
-			horn.append(at.call(Vector3(p.x * side, p.y, p.z)) as Vector3)
-		ModelKit.chain(jaw, m["cream"], horn, 0.17, 0.06)
-		ModelKit.part(jaw, ModelKit.torus(0.14, 0.2), m["gold"], horn[0] + Vector3.UP * 0.12)
-		# Whiskers: long gold strands out to the sides.
-		var whisker: Array[Vector3] = []
-		for p: Vector3 in [Vector3(0.9, 2.05, -2.25), Vector3(1.75, 2.15, -1.95), Vector3(2.35, 1.95, -1.3), Vector3(2.6, 1.55, -0.6)]:
-			whisker.append(at.call(Vector3(p.x * side, p.y, p.z)) as Vector3)
-		ModelKit.chain(jaw, m["gold"], whisker, 0.08, 0.035)
-		# Cheek fins.
-		var fin := ModelKit.part(jaw, ModelKit.cyl(0.0, 0.2, 0.75), m["jade"], at.call(Vector3(side * 1.45, 2.15, -0.1)))
-		fin.basis = Basis(Quaternion(Vector3.UP, Vector3(side, 0.35, 0.6).normalized()))
-	ModelKit.part(jaw, ModelKit.sphere(0.55), m["moss"], at.call(Vector3(-0.35, 2.88, 0.3)), Vector3.ZERO, Vector3(1.0, 0.22, 0.85))
-	ModelKit.part(jaw, ModelKit.sphere(0.16), m["gold"], at.call(Vector3(0, 3.0, -0.55)))
-	for k in 4:
-		var spike := ModelKit.part(jaw, ModelKit.cyl(0.0, 0.17, 0.55), m["jade"], at.call(Vector3(0, 3.05 - k * 0.04, -0.2 + k * 0.42)))
-		spike.rotation = Vector3(0.5, 0, 0)
+		ModelKit.part(jaw, ModelKit.sphere(1.0), m["lacquer_dark"], at.call(Vector3(side * 0.14, 0.061, -2.0)),
+			Vector3(0, side * 0.5, 0), Vector3(0.12, 0.012, 0.3))
+		ModelKit.part(jaw, ModelKit.box(Vector3(0.12, 0.012, 2.4)), m["lacquer"], at.call(Vector3(side * (w + 0.08), 0.064, -0.95)))
+		for k in 4:
+			var z := -1.95 + k * 0.55
+			var tall := 0.4 if k == 0 else 0.2
+			ModelKit.part(jaw, ModelKit.cyl(0.0, 0.1, tall), m["cream"], at.call(Vector3(side * (w + 0.1), 0.06 + tall * 0.5, z)))
 	return root
 
 
-## The dragon's tail end, in the same stone: a coil of body rising out of the
-## fairway with a round vent at its front (facing -Z), ringed in red and gold,
-## where balls are spat out, and the tail's tip curling up behind with a jade fin.
-## The vent's floor is the fairway, so a ball rolls out. "vent" marks the
-## ball's centre in it.
+## The dragon's tail end, the same carved stone: a coil of body rising out of
+## the fairway with a round vent at its front (-Z), ringed in red lacquer and
+## gold, where balls are spat out, banded in gold with a flame crest, and the
+## tail's tip curling up behind with a flame tuft. The vent's floor is the
+## fairway, so a ball rolls out. "vent" marks the ball's centre in it.
 static func dragon_tail() -> Node3D:
 	var root := Node3D.new()
 	root.name = "DragonTail"
-	var m := _mats()
+	var m := _dragon_mats()
 	var r := VENT_RADIUS
 	var cy := r - 0.02
 	var front := -0.3
@@ -449,48 +540,48 @@ static func dragon_tail() -> Node3D:
 	var tube := ModelKit.cyl(r + 0.4, r + 0.48, back - front)
 	tube.cap_top = false
 	tube.cap_bottom = false
-	ModelKit.part(root, tube, m["stone"], Vector3(0, cy, (front + back) * 0.5), Vector3(PI / 2.0, 0, 0))
+	ModelKit.part(root, tube, m["d_stone"], Vector3(0, cy, (front + back) * 0.5), Vector3(PI / 2.0, 0, 0))
 	var inner := ModelKit.cyl(r, r, back - front)
 	inner.cap_top = false
 	inner.cap_bottom = false
 	ModelKit.part(root, inner, m["throat"], Vector3(0, cy, (front + back) * 0.5), Vector3(PI / 2.0, 0, 0))
 	ModelKit.part(root, ModelKit.cyl(r, r, 0.02), m["throat"], Vector3(0, cy, back - 0.05), Vector3(PI / 2.0, 0, 0))
 	ModelKit.part(root, ModelKit.box(Vector3(r * 1.6, 0.01, back - front)), m["throat"], Vector3(0, 0.006, (front + back) * 0.5))
-	# The rim: stone, red lacquer and gold, with scales flaring round it like a nostril.
-	ModelKit.part(root, ModelKit.torus(r + 0.1, r + 0.46), m["stone"], Vector3(0, cy, front + 0.02), Vector3(PI / 2.0, 0, 0),
+	# The rim: stone, red lacquer and gold, with scales flaring round it.
+	ModelKit.part(root, ModelKit.torus(r + 0.1, r + 0.46), m["d_light"], Vector3(0, cy, front + 0.02), Vector3(PI / 2.0, 0, 0),
 		Vector3(1, 0.5, 1))
 	ModelKit.part(root, ModelKit.torus(r, r + 0.22), m["lacquer"], Vector3(0, cy, front - 0.04), Vector3(PI / 2.0, 0, 0))
 	ModelKit.part(root, ModelKit.torus(r + 0.2, r + 0.3), m["gold"], Vector3(0, cy, front - 0.06), Vector3(PI / 2.0, 0, 0))
 	for k in 9:
 		var a := lerpf(-1.9, 1.9, k / 8.0)
 		var d := Vector3(sin(a), cos(a), 0)
-		var flare := ModelKit.part(root, ModelKit.sphere(0.3), m["stone_dark"], Vector3(0, cy, front + 0.15) + d * (r + 0.46))
+		var flare := ModelKit.part(root, ModelKit.sphere(0.3), m["d_dark"], Vector3(0, cy, front + 0.15) + d * (r + 0.46))
 		flare.basis = Basis(Quaternion(Vector3.UP, d)) * Basis.from_scale(Vector3(0.9, 0.55, 0.9))
-	# The body coiling up behind, banded in gold, a jade ridge along its back,
-	# and the tail's tip with its fin.
-	ModelKit.part(root, ModelKit.sphere(1.0), m["stone"], Vector3(0, 0.8, 1.45), Vector3.ZERO, Vector3(1.2, 1.0, 0.95))
+	# The body coiling up and back, banded in gold, cream belly plates inside
+	# the curl and a flame crest along its back, to the tail's flame tuft.
+	ModelKit.part(root, ModelKit.sphere(1.0), m["d_stone"], Vector3(0, 0.8, 1.45), Vector3.ZERO, Vector3(1.2, 1.0, 0.95))
 	var body: Array[Vector3] = [Vector3(0, 1.3, 1.6), Vector3(0.2, 1.95, 2.2), Vector3(0.35, 2.65, 2.4), Vector3(0.3, 3.2, 2.0),
 		Vector3(0.1, 3.4, 1.5)]
-	ModelKit.chain(root, m["stone"], body, 0.6, 0.24)
+	ModelKit.chain(root, m["d_stone"], body, 0.6, 0.24)
 	for i in range(1, body.size() - 1):
 		var along := (body[i + 1] - body[i - 1]).normalized()
 		var rad := lerpf(0.6, 0.24, float(i - 1) / (body.size() - 2))
 		ModelKit.facing(root, ModelKit.torus(rad - 0.02, rad + 0.1), m["gold"], body[i], along, Vector3.ONE, 0.0, true)
-		# A cream belly plate on the inside of the curl.
 		var belly := (Vector3(0.2, 2.4, 1.6) - body[i]).normalized()
 		ModelKit.facing(root, ModelKit.sphere(rad * 0.7), m["cream"], body[i] + belly * rad * 0.8, belly, Vector3(1.0, 0.8, 0.35))
 		var out := (body[i] - Vector3(0.2, 2.4, 1.6)).normalized()
-		var spike := ModelKit.part(root, ModelKit.cyl(0.0, 0.16, 0.5), m["jade"], body[i] + out * (rad + 0.12))
+		var spike := ModelKit.part(root, ModelKit.cyl(0.0, 0.17, 0.55), m["flame"], body[i] + out * (rad + 0.12))
 		spike.basis = Basis(Quaternion(Vector3.UP, out))
 	for k in 5:
 		var p := Vector3(0, 0.8, 1.45) + Vector3(0, 1.0, -0.5).rotated(Vector3.RIGHT, lerpf(-0.2, 1.4, k / 4.0))
-		var spike := ModelKit.part(root, ModelKit.cyl(0.0, 0.18, 0.5), m["jade"], p)
+		var spike := ModelKit.part(root, ModelKit.cyl(0.0, 0.18, 0.5), m["flame"] if k % 2 else m["flame_tip"], p)
 		spike.basis = Basis(Quaternion(Vector3.UP, (p - Vector3(0, 0.6, 1.5)).normalized()))
+	var tip := body[4]
 	for k in 5:
-		var a := lerpf(-1.1, 1.1, k / 4.0)
-		var d := Vector3(sin(a) * 0.9, cos(a) * 0.6, -0.55).normalized()
-		var fin := ModelKit.part(root, ModelKit.cyl(0.0, 0.2, 0.95 - absf(a) * 0.25), m["jade"], body[4] + d * 0.5)
-		fin.basis = Basis(Quaternion(Vector3.UP, d))
+		var a := lerpf(-1.0, 1.0, k / 4.0)
+		var lock: Array[Vector3] = [tip, tip + Vector3(sin(a) * 0.45, 0.35, -0.3), tip + Vector3(sin(a) * 0.8, 0.4 - absf(a) * 0.2, -0.75),
+			tip + Vector3(sin(a) * 0.95, 0.15 - absf(a) * 0.2, -1.0)]
+		_strand(root, m["flame"] if k % 2 == 0 else m["flame_tip"], _smooth(lock, 4), 0.17, 0.04)
 	ModelKit.part(root, ModelKit.sphere(0.5), m["moss"], Vector3(-0.55, 1.6, 1.15), Vector3.ZERO, Vector3(1.0, 0.25, 0.9))
 	var vent := ModelKit.pivot(root, Vector3(0, Rules.GONG_BALL_RADIUS, front))
 	vent.name = "vent"

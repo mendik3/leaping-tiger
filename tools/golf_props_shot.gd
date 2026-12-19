@@ -109,7 +109,9 @@ func _define() -> void:
 				func(n: Node3D) -> void: (n.find_child("jaw", true, false) as Node3D).rotation.x = GolfFuProps.DRAGON_JAW_SHUT],
 			["mouth: ball rolling in", Vector3(0.9, 1.0, -6.5), Vector3(0, 0.8, -1.0), 34.0,
 				func(n: Node3D) -> void: _extra_ball(n, Vector3(0, 0.65, -1.6))],
-			["face close-up", Vector3(1.8, 3.4, -4.4), Vector3(0, 2.3, -1.2), 34.0, Callable()],
+			["face close-up", Vector3(2.2, 3.6, -5.6), Vector3(0, 2.4, -1.4), 34.0, Callable()],
+			["eyes flare (telegraph), jaw shut", Vector3(3.2, 3.4, -6.2), Vector3(0, 1.8, -1.0), 34.0,
+				func(n: Node3D) -> void: _flare_eyes(n)],
 		])
 	_add_subject("dragon_tail", "4b. Dragon tail end (vent spits balls out)", 2.2, func() -> Node3D: return GolfFuProps.dragon_tail(),
 		[], [
@@ -281,6 +283,13 @@ func _crowd(n: Node3D, size: float) -> void:
 	n.add_child(holder)
 	_fighter(holder, "rabbit", Vector3(size + 1.2, 0, 2.2), 2.6)
 	_fighter(holder, "bear", Vector3(size + 1.4, 0, -2.4), -2.4)
+
+
+func _flare_eyes(n: Node3D) -> void:
+	(n.find_child("jaw", true, false) as Node3D).rotation.x = GolfFuProps.DRAGON_JAW_SHUT
+	for e: String in ["eye_l", "eye_r"]:
+		var eye := n.find_child(e, true, false) as MeshInstance3D
+		(eye.material_override as StandardMaterial3D).emission_energy_multiplier = 6.0
 
 
 func _extra_ball(n: Node3D, at: Vector3) -> void:
