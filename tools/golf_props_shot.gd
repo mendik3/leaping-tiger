@@ -83,63 +83,78 @@ func _init() -> void:
 	_define()
 
 
+## The match camera, zoomed in from where it stands (same angle) to show a danger state.
+const ZOOM_FOV := 12.0
+const Z := "match camera x2.7 zoom - DANGER: "
+
+
 func _define() -> void:
-	_add_subject("mook_jong", "1. Wooden training dummy (mook_jong)", 1.4, func() -> Node3D: return GolfFuProps.mook_jong(),
+	_add_subject("mook_jong", "1. Wooden dummy (mook_jong, sweep 2.4 m)", 1.6, func() -> Node3D: return GolfFuProps.mook_jong(2.4),
 		[], [
-			["arms turned 40 deg", Vector3(2.6, 1.9, -3.6), Vector3(0, 0.8, 0), 34.0,
-				func(n: Node3D) -> void: (n.find_child("arms", true, false) as Node3D).rotation.y = deg_to_rad(40.0)],
-			["ball inside the 1.2 m sweep", Vector3(-0.6, 1.0, -5.5), Vector3(0.3, 0.8, 0), 34.0,
-				func(n: Node3D) -> void: _extra_ball(n, Vector3(0.85, 0.65, -0.85))],
-		])
-	_add_subject("water_wheel", "2. Bamboo water-wheel over a stream gutter", 2.2, func() -> Node3D: return GolfFuProps.water_wheel(),
-		[["slot", Vector3(0, 0, 0), Vector2(GolfFuProps.GUTTER_WIDTH, GolfFuProps.GUTTER_TILE * 2.0)]], [
-			["wheel turned 18 deg", Vector3(5.0, 2.2, -3.0), Vector3(0, 1.2, 0), 38.0,
-				func(n: Node3D) -> void: (n.find_child("wheel", true, false) as Node3D).rotation.x = deg_to_rad(18.0)],
-			["paddles dip in the stream", Vector3(2.4, 0.9, -1.6), Vector3(0, 0.0, 0), 40.0, Callable()],
-		])
-	_add_subject("taiko_drum", "3. Taiko drum trampoline (skin squashes)", 1.6, func() -> Node3D: return GolfFuProps.taiko_drum(),
-		[["cyl", Vector3.ZERO, Vector2(GolfFuProps.TAIKO_RADIUS + 0.08, GolfFuProps.TAIKO_RADIUS + 0.08)]], [
-			["skin squashed (scale y 0.15)", Vector3(2.8, 1.3, -2.8), Vector3(0, 0.0, 0), 38.0,
-				func(n: Node3D) -> void: (n.find_child("skin", true, false) as Node3D).scale.y = 0.15],
-			["crest close-up", Vector3(0, 4.0, 0.6), Vector3.ZERO, 40.0, Callable()],
-		])
-	_add_subject("dragon_head", "4a. Dragon mouth (jaw open / shut)", 2.6, func() -> Node3D: return GolfFuProps.dragon_head(),
+			[Z + "arms mid-sweep", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV,
+				func(n: Node3D) -> void: _arms(n, 35.0, 0.0)],
+			["match camera x2.7 zoom - arms up (open, wraps lit)", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV,
+				func(n: Node3D) -> void: _arms(n, 35.0, GolfFuProps.MOOK_ARM_UP)],
+			["arms up, low", Vector3(3.5, 1.6, -5.0), Vector3(0, 1.0, 0), 40.0,
+				func(n: Node3D) -> void: _arms(n, 35.0, GolfFuProps.MOOK_ARM_UP)],
+			["ball and tiger inside the sweep", Vector3(-1.5, 1.4, -6.5), Vector3(0.3, 0.6, 0), 40.0,
+				func(n: Node3D) -> void: _extra_ball(n, Vector3(1.6, 0.65, -1.0))],
+			["gauntlet pair (sweep 2.3, 4.5 m apart, 60 deg apart)", Vector3(2.2, 12.0, 6.0), Vector3(2.2, 0, 0), 40.0,
+				func(n: Node3D) -> void: _gauntlet(n)],
+		], 0.0)
+	_add_subject("water_wheel", "2. Water wheel (3.8 m gate, 4 paddles) over a 2.6 m stream", 3.4,
+		func() -> Node3D: return _wheel_scene(), [], [
+			[Z + "paddle down in the gate", MATCH_EYE, Vector3(0, 0.5, 0.5), ZOOM_FOV * 1.4, Callable()],
+			["match camera x2 zoom - gap down (gate open)", MATCH_EYE, Vector3(0, 0.5, 0.5), ZOOM_FOV * 1.4,
+				func(n: Node3D) -> void: _wheel_turn(n, 45.0)],
+			["gap down: ball and tiger pass under", Vector3(7.5, 1.5, 0.0), Vector3(0, 1.4, 0), 44.0,
+				func(n: Node3D) -> void: _wheel_turn(n, 45.0); _extra_ball(n, Vector3(0.3, 0.65, 0.0))],
+		], 0.0)
+	_add_subject("taiko_drum", "3. Taiko drum (2.4 m skin, throws to -Z, no hole)", 1.6, func() -> Node3D: return GolfFuProps.taiko_drum(),
 		[], [
-			["jaw shut", Vector3(4.6, 2.6, -5.4), Vector3(0, 1.0, -0.4), 38.0,
-				func(n: Node3D) -> void: (n.find_child("jaw", true, false) as Node3D).rotation.x = GolfFuProps.DRAGON_JAW_SHUT],
+			[Z + "BOOM: skin squashed, crest lit", MATCH_EYE, Vector3(0, 0, 0.5), ZOOM_FOV,
+				func(n: Node3D) -> void: _boom(n)],
+			["skin squashed (scale y 0.3), crest lit", Vector3(2.8, 1.3, -2.8), Vector3(0, 0.0, 0), 38.0,
+				func(n: Node3D) -> void: _boom(n)],
+			["crest and throw chevrons", Vector3(0, 4.0, 0.6), Vector3.ZERO, 40.0, Callable()],
+		], 0.0)
+	_add_subject("dragon_head", "4a. Dragon mouth (turned to face the camera's side)", 2.8, func() -> Node3D: return GolfFuProps.dragon_head(),
+		[], [
+			["match camera x2.7 zoom - jaw open", MATCH_EYE, Vector3(0, 0.5, 0.5), ZOOM_FOV * 1.15, Callable()],
+			[Z + "jaw shutting, eyes glow", MATCH_EYE, Vector3(0, 0.5, 0.5), ZOOM_FOV * 1.15,
+				func(n: Node3D) -> void: _flare_eyes(n, 0.6)],
+			["jaw shut, eyes glow", Vector3(4.6, 2.6, -5.4), Vector3(0, 1.0, -0.4), 38.0,
+				func(n: Node3D) -> void: _flare_eyes(n, 1.0)],
 			["mouth: ball rolling in", Vector3(0.9, 1.0, -6.5), Vector3(0, 0.8, -1.0), 34.0,
-				func(n: Node3D) -> void: _extra_ball(n, Vector3(0, 0.65, -1.6))],
+				func(n: Node3D) -> void: _extra_ball(n, Vector3(0, 0.71, -1.9))],
 			["face close-up", Vector3(2.2, 3.6, -5.6), Vector3(0, 2.4, -1.4), 34.0, Callable()],
-			["eyes flare (telegraph), jaw shut", Vector3(3.2, 3.4, -6.2), Vector3(0, 1.8, -1.0), 34.0,
-				func(n: Node3D) -> void: _flare_eyes(n)],
-		])
-	_add_subject("dragon_tail", "4b. Dragon tail end (vent spits balls out)", 2.2, func() -> Node3D: return GolfFuProps.dragon_tail(),
+		], PI)
+	_add_subject("dragon_tail", "4b. Dragon tail end (turned to face the camera's side)", 2.4, func() -> Node3D: return GolfFuProps.dragon_tail(),
 		[], [
+			["match camera x2.7 zoom - vent and its red tongue", MATCH_EYE, Vector3(0, 0.5, 0.5), ZOOM_FOV * 1.15, Callable()],
 			["vent: ball coming out", Vector3(1.3, 1.0, -5.4), Vector3(0, 0.9, 0.0), 34.0,
 				func(n: Node3D) -> void: _extra_ball(n, Vector3(0, 0.65, -0.6))],
-			["head and tail together", Vector3(6.0, 9.0, -9.0), Vector3(0, 0.5, 0), 40.0,
-				func(n: Node3D) -> void: _pair_head(n)],
-		])
-	_add_subject("plank", "5. Plank bridge (6 m over a gap; any length)", 3.2, func() -> Node3D: return GolfFuProps.plank(6.0),
+		], PI)
+	_add_subject("plank", "5. Plank (6 m over a gap; any length)", 3.2, func() -> Node3D: return GolfFuProps.plank(6.0),
 		[["slot", Vector3.ZERO, Vector2(6.0, 4.6)]], [
 			["2.6 m and 11 m pieces", Vector3(9.0, 11.0, -9.0), Vector3(10, 0, 0), 44.0, func(n: Node3D) -> void: _more_planks(n)],
 			["rope lashing close-up", Vector3(2.4, 1.2, -2.6), Vector3(1.2, -0.1, -0.6), 34.0, Callable()],
-		])
-	_add_subject("koi_pond", "6. Koi pond edge (round r 3 m; oval 5 x 3 m)", 3.6, func() -> Node3D: return _ponds(),
-		[["cyl", Vector3.ZERO, Vector2(2.87, 2.87)], ["cyl", Vector3(14, 0, 0), Vector2(4.87, 2.87)]], [
-			["oval pond, seed 3", Vector3(14, 11.0, 6.0), Vector3(14, 0, 0), 44.0, Callable()],
+		], 0.0)
+	_add_subject("koi_pond", "6. Koi pond (no hole: r 3 m; oval 5 x 3 m; r 1.5 m)", 3.6, func() -> Node3D: return _ponds(),
+		[], [
+			["oval pond and a small one", Vector3(17, 13.0, 7.0), Vector3(17, 0, 0), 48.0, Callable()],
 			["rim, pads and koi close-up", Vector3(2.2, 2.6, -4.6), Vector3(0.6, -0.2, -1.2), 36.0, Callable()],
-		])
-	_add_subject("gutter", "7. Stream gutter tiles (stone; bamboo)", 2.4, func() -> Node3D: return _gutter_run("stone"),
-		_gutter_holes(), [
-			["bamboo style", Vector3(12.5, 3.2, -4.6), Vector3(10, -0.2, 0.0), 38.0, Callable()],
-			["bent tiles (stone, bamboo)", Vector3(5, 20, 10.0), Vector3(5, 0, -4.0), 44.0, Callable()],
-			["stone tile close-up", Vector3(1.9, 1.3, -2.4), Vector3(0, -0.2, 0.2), 38.0, Callable()],
-		])
+		], 0.0)
+	_add_subject("stream_channel", "7. Stream channel (one swept mesh; stone 2.2 m, bamboo 2.6 m)", 3.0,
+		func() -> Node3D: return _streams(), [], [
+			["bamboo style", Vector3(13.0, 3.4, -3.0), Vector3(9.5, 0, 0.5), 40.0, Callable()],
+			["stone lip close-up", Vector3(2.4, 1.3, -3.4), Vector3(0, 0.0, -0.6), 38.0, Callable()],
+			["both from above", Vector3(5, 26, 4.0), Vector3(5, 0, -2.0), 44.0, Callable()],
+		], 0.0)
 
 
 ## A subject: id, title, its radius (turntable distance), builder, ground holes, extra panels.
-func _add_subject(id: String, title: String, size: float, make: Callable, holes: Array, extra: Array) -> void:
+func _add_subject(id: String, title: String, size: float, make: Callable, holes: Array, extra: Array, yaw := 0.0) -> void:
 	if not _only.is_empty() and not _only.has(id):
 		return
 	var c := Vector3(0, size * 0.3, 0)
@@ -153,7 +168,7 @@ func _add_subject(id: String, title: String, size: float, make: Callable, holes:
 			func(n: Node3D) -> void: _crowd(n, size)],
 	]
 	panels.append_array(extra)
-	_subjects.append({"id": id, "title": title, "size": size, "make": make, "holes": holes, "panels": panels})
+	_subjects.append({"id": id, "title": title, "size": size, "make": make, "holes": holes, "panels": panels, "yaw": yaw})
 
 
 func _process(_delta: float) -> bool:
@@ -178,7 +193,12 @@ func _process(_delta: float) -> bool:
 		if state.is_valid():
 			state.call(_subject)
 		_cam.fov = float(panel[3])
-		_cam.look_at_from_position(panel[1], panel[2])
+		var eye: Vector3 = panel[1]
+		var look: Vector3 = panel[2]
+		if not String(panel[0]).begins_with("match"):
+			eye = eye.rotated(Vector3.UP, float(s["yaw"]))
+			look = look.rotated(Vector3.UP, float(s["yaw"]))
+		_cam.look_at_from_position(eye, look)
 		_label.text = "%s  -  %s" % [String(s["title"]), String(panel[0])]
 	if _wait > 0:
 		_wait -= 1
@@ -209,6 +229,7 @@ func _setup(s: Dictionary) -> void:
 	_world.add_child(_subject)
 	var prop := (s["make"] as Callable).call() as Node3D
 	prop.name = "Prop"
+	prop.rotation.y = float(s["yaw"])
 	_subject.add_child(prop)
 	var size := float(s["size"])
 	_stat(String(s["id"]), prop)
@@ -221,16 +242,22 @@ func _setup(s: Dictionary) -> void:
 
 func _reset_states() -> void:
 	var prop := _subject.get_node("Prop")
-	for n: String in ["arms", "wheel", "jaw"]:
+	for n: String in ["arms", "wheel", "jaw", "arm_0", "arm_1", "arm_2"]:
 		var p := prop.find_child(n, true, false) as Node3D
 		if p != null:
-			p.rotation = Vector3.ZERO
+			p.rotation = Vector3(0, p.rotation.y, 0) if n.begins_with("arm_") else Vector3.ZERO
 	var skin := prop.find_child("skin", true, false) as Node3D
 	if skin != null:
 		skin.scale = Vector3.ONE
-	for c in _subject.get_children():
+	for c in _subject.get_children() + prop.get_children():
 		if c.has_meta("extra"):
 			c.free()
+	for key: String in ["glow_mat", "crest_mat"]:
+		if prop.has_meta(key):
+			(prop.get_meta(key) as StandardMaterial3D).emission_energy_multiplier = 0.0
+	if prop.has_meta("eye_mats"):
+		for em: Material in prop.get_meta("eye_mats"):
+			(em as StandardMaterial3D).emission_energy_multiplier = GolfFuProps.DRAGON_EYE_GLOW
 
 
 func _hole(hole: Array) -> void:
@@ -285,23 +312,47 @@ func _crowd(n: Node3D, size: float) -> void:
 	_fighter(holder, "bear", Vector3(size + 1.4, 0, -2.4), -2.4)
 
 
-func _flare_eyes(n: Node3D) -> void:
-	(n.find_child("jaw", true, false) as Node3D).rotation.x = GolfFuProps.DRAGON_JAW_SHUT
-	for e: String in ["eye_l", "eye_r"]:
-		var eye := n.find_child(e, true, false) as MeshInstance3D
-		(eye.material_override as StandardMaterial3D).emission_energy_multiplier = 6.0
+func _prop(n: Node3D) -> Node3D:
+	return n.get_node("Prop") as Node3D
 
 
+func _flare_eyes(n: Node3D, shut: float) -> void:
+	var prop := _prop(n)
+	(prop.find_child("jaw", true, false) as Node3D).rotation.x = GolfFuProps.DRAGON_JAW_SHUT * shut
+	for em: Material in prop.get_meta("eye_mats"):
+		(em as StandardMaterial3D).emission_energy_multiplier = 6.0
+
+
+func _arms(n: Node3D, turn: float, lift: float) -> void:
+	var prop := _prop(n)
+	(prop.find_child("arms", true, false) as Node3D).rotation.y = deg_to_rad(turn)
+	for i in 3:
+		(prop.find_child("arm_%d" % i, true, false) as Node3D).rotation.x = lift
+	if lift > 0.0:
+		(prop.get_meta("glow_mat") as StandardMaterial3D).emission_energy_multiplier = 2.5
+
+
+func _boom(n: Node3D) -> void:
+	var prop := _prop(n)
+	(prop.find_child("skin", true, false) as Node3D).scale.y = 0.3
+	(prop.get_meta("crest_mat") as StandardMaterial3D).emission_energy_multiplier = 3.0
+
+
+func _wheel_turn(n: Node3D, deg: float) -> void:
+	(_prop(n).find_child("wheel", true, false) as Node3D).rotation.x = deg_to_rad(deg)
+
+
+func _gauntlet(n: Node3D) -> void:
+	var other := GolfFuProps.mook_jong(2.3)
+	other.position = Vector3(4.5, 0, 0)
+	other.set_meta("extra", true)
+	(other.find_child("arms", true, false) as Node3D).rotation.y = deg_to_rad(60.0)
+	n.add_child(other)
+
+
+## A ball in the prop's own frame (so it turns with a turned prop).
 func _extra_ball(n: Node3D, at: Vector3) -> void:
-	_ball(n, at, 2).set_meta("extra", true)
-
-
-func _pair_head(n: Node3D) -> void:
-	var head := GolfFuProps.dragon_head()
-	head.position = Vector3(-5.5, 0, 2.5)
-	head.rotation.y = PI
-	head.set_meta("extra", true)
-	n.add_child(head)
+	_ball(_prop(n), at, 2).set_meta("extra", true)
 
 
 func _more_planks(n: Node3D) -> void:
@@ -316,58 +367,49 @@ func _more_planks(n: Node3D) -> void:
 	holder.add_child(long)
 
 
-## The round pond at the middle, and an oval one off to the side.
+## The round pond at the middle, an oval one and a small one off to the side.
 func _ponds() -> Node3D:
 	var holder := GolfFuProps.koi_pond(3.0, 3.0)
-	var oval := GolfFuProps.koi_pond(5.0, 3.0, 6, 9, 3)
+	var oval := GolfFuProps.koi_pond(5.0, 3.0, 3)
 	oval.position = Vector3(14, 0, 0)
 	holder.add_child(oval)
+	var small := GolfFuProps.koi_pond(1.5, 1.5, 5)
+	small.position = Vector3(22, 0, 0)
+	holder.add_child(small)
 	return holder
 
 
-## Three straight stone tiles along Z at x = 0, three straight bamboo tiles at
-## x = 10, and a bent run (one straight, two bent 30 deg) of each further on.
-func _gutter_run(_style: String) -> Node3D:
+## A wheel over a short flush stream running along Z.
+func _wheel_scene() -> Node3D:
+	var holder := GolfFuProps.water_wheel(3.8, 2.7)
+	var path: Array[Vector3] = []
+	for i in 33:
+		path.append(Vector3(0, 0, 8.0 - i * 0.5))
+	holder.add_child(GolfFuProps.stream_channel(path, 2.6, "bamboo"))
+	return holder
+
+
+## A stone stream winding by the prop's spot and a bamboo one beside it.
+func _streams() -> Node3D:
 	var holder := Node3D.new()
-	for spec: Array in _gutter_layout():
-		var g := GolfFuProps.gutter(GolfFuProps.GUTTER_TILE, String(spec[0]), float(spec[2]))
-		g.transform = spec[1]
-		holder.add_child(g)
+	for run: Array in [["stone", 0.0, 2.2], ["bamboo", 9.5, 2.6]]:
+		var path: Array[Vector3] = []
+		var at := Vector3(float(run[1]), 0, 7.0)
+		var heading := 0.0
+		for i in 60:
+			path.append(at)
+			var s := i * 0.4
+			if s > 6.0 and s < 16.0:
+				heading += deg_to_rad(70.0) * 0.4 / 10.0
+			at += Vector3(-sin(heading), 0, -cos(heading)) * 0.4
+		holder.add_child(GolfFuProps.stream_channel(path, float(run[2]), String(run[0])))
 	return holder
-
-
-func _gutter_layout() -> Array:
-	var out: Array = []
-	for run: Array in [["stone", Vector3(0, 0, 3.0)], ["bamboo", Vector3(10, 0, 3.0)]]:
-		var at := Transform3D(Basis.IDENTITY, run[1])
-		for i in 3:
-			out.append([run[0], at, 0.0])
-			at = at * GolfFuProps.gutter_end()
-	for run: Array in [["stone", Vector3(3, 0, -5.0)], ["bamboo", Vector3(8, 0, -5.0)]]:
-		var at := Transform3D(Basis.IDENTITY, run[1])
-		for bend: float in [0.0, deg_to_rad(30.0), deg_to_rad(30.0)]:
-			out.append([run[0], at, bend])
-			at = at * GolfFuProps.gutter_end(GolfFuProps.GUTTER_TILE, bend)
-	return out
-
-
-## Slots in the ground under every gutter tile, slice by slice.
-func _gutter_holes() -> Array:
-	var out: Array = []
-	for spec: Array in _gutter_layout():
-		var start: Transform3D = spec[1]
-		var bend := float(spec[2])
-		for k in 8:
-			var s := GolfFuProps.GUTTER_TILE * (k + 0.5) / 8.0
-			var xf := start * GolfFuProps._arc(GolfFuProps.GUTTER_TILE, bend, s)
-			out.append(["slot", xf.origin, Vector2(GolfFuProps.GUTTER_WIDTH - 0.02, 0.3), xf.basis.get_euler().y])
-	return out
 
 
 func _stat(id: String, prop: Node3D) -> void:
 	var before := _count(prop)
 	var height := maxf(0.5, prop.get_meta("height", 2.0) as float)
-	ModelKit.merge(prop, "golf_props/" + id, height)
+	ModelKit.merge(prop, GolfFuProps.merge_key(id), height)
 	var after := _count(prop)
 	var line := "%-12s  parts %4d -> draw calls %3d (merged)   triangles %6d" % [id, before.x, after.y, after.z]
 	_stats.append(line)
