@@ -136,7 +136,7 @@ func test_struck_in_the_air_it_falls_into_the_gap() -> void:
 
 
 func test_bots_hole_out_and_never_stay_on_a_drum() -> void:
-	for animal: String in ["tiger", "elephant", "mouse"]:
+	for animal: String in Rules.ANIMALS.keys():
 		var s := RoundSim.new()
 		s.setup([{"id": 1, "animal": animal}], HOLE)
 		s.phase = RoundSim.Phase.FIGHT

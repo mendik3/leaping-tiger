@@ -97,7 +97,7 @@ func test_the_shake_is_the_same_on_every_peer() -> void:
 
 
 func test_a_lone_bot_holes_out() -> void:
-	for animal: String in ["tiger", "elephant", "mouse"]:
+	for animal: String in Rules.ANIMALS.keys():
 		var s := RoundSim.new()
 		s.setup([{"id": 1, "animal": animal}], HOLE)
 		s.phase = RoundSim.Phase.FIGHT
