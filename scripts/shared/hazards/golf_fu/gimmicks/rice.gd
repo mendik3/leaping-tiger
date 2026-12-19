@@ -12,6 +12,9 @@ extends GolfFuGimmick
 ## Fighter ids whose balls are in the rice (on the ground), in the order they
 ## went in: entering is the moment the paste grabs it.
 var stuck: Dictionary = {}
+## Fighter ids whose ball was struck out of the rice and has not left it yet:
+## it rolls out at its 0.6x pace, the rice's drag not holding it again.
+var leaving: Dictionary = {}
 
 
 ## test_rice: the plain test hole, a patch across the middle (s 40 to 46, the
@@ -37,14 +40,24 @@ func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
 	var at := Vector2(shot.pos.x, shot.pos.z)
 	if not GolfFuZones.grounded(shot) or not in_rice(course, at):
 		stuck.erase(id)
+		leaving.erase(id)
 		return
+	if leaving.has(id):
+		# Give back what the rice's drag took this tick beyond the felt's.
+		var flat := Vector2(shot.vel.x, shot.vel.z)
+		if not flat.is_zero_approx():
+			flat += flat.normalized() * Rules.GONG_BALL_FRICTION * (Rules.GOLF_FU_RICE_FRICTION - 1.0) * Rules.DT
+			shot.vel.x = flat.x
+			shot.vel.z = flat.y
+		else:
+			leaving.erase(id)
 	if stuck.has(id):
 		return
 	stuck[id] = true
 	var speed := Vector2(shot.vel.x, shot.vel.z).length()
 	shot.vel.x *= Rules.GOLF_FU_RICE_KEEP
 	shot.vel.z *= Rules.GOLF_FU_RICE_KEEP
-	if speed > 0.5:
+	if speed > Rules.GOLF_FU_RICE_SQUELCH_SPEED:
 		sim.events.append({"t": "golf_fu_rice_squelch", "x": at.x, "z": at.y, "speed": speed})
 
 
@@ -57,6 +70,7 @@ func struck(course: GolfFu, _sim: RoundSim, id: int, shot: GongBall) -> void:
 		shot.vel.x *= Rules.GOLF_FU_RICE_PACE
 		shot.vel.z *= Rules.GOLF_FU_RICE_PACE
 		stuck[id] = true  # still in it: no second grab on the way out
+		leaving[id] = true
 
 
 func walk_mult(course: GolfFu, _id: int, pos: Vector3) -> float:
@@ -68,12 +82,16 @@ func sprint_ok(course: GolfFu, _id: int, pos: Vector3) -> bool:
 
 
 ## Bots: struck out of rice the ball leaves slower, so swing that much harder.
-func bot_pace(course: GolfFu, ball: Vector2, _goal: Vector2) -> float:
-	return 1.0 / Rules.GOLF_FU_RICE_PACE if in_rice(course, ball) else 1.0
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, _aim: Vector2, charge: float) -> Dictionary:
+	if not in_rice(course, ball):
+		return {}
+	# Harder, never quite a full charge (a bot holds that for ever).
+	return {"charge": minf(charge / Rules.GOLF_FU_RICE_PACE, maxf(charge, Rules.GOLF_FU_BOT_CHARGE_MAX))}
 
 
 func leave(id: int) -> void:
 	stuck.erase(id)
+	leaving.erase(id)
 
 
 func to_array() -> Array:

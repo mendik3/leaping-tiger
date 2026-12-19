@@ -166,7 +166,7 @@ _Avoid_: Game, match (a match is made of rounds)
 One remaining chance to fight in the Round. A Ring-out spends a Stock. A fighter with Stocks left returns at their spawn point with full Balance.
 
 **Gongball**:
-A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing chips it up (a lob trades pace for height and checks up where it lands), a Swing released while running across your aim bends it, a Parry traps it, or heads it away along your aim when it comes in the air, a fighter in its path blocks a low lob, walking carries it, and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
+A timed team Match on a pitch: send the ball into the other team's gong, one point per gong. Walls stand behind the gongs. Along the sidelines a low rail turns the ball back in, but fighters knocked over it are rung out and return beside their own gong. A goal stops the clock: the gong rings, then everyone lines up for a Kickoff. When the clock runs out the team ahead wins; level, it goes to Golden gong. Every move works on the ball: a charged Swing chips it up (a lob trades pace for height and checks up where it lands), a Swing released while running across your aim bends it, a press of the dribble button (right click there; Ctrl stays Parry) or a Parry timed as it comes in traps it, or heads it away along your aim when it comes in the air, a fighter in its path blocks a low lob, walking carries it, holding the dribble button keeps a slow ball at your feet (a Held dribble), and each Signature has its own way with it (Rhino carries it on the horn, Kangaroo pockets it, Mouse scurries with it, Duck floats it, and so on).
 _Avoid_: soccer, football (for the mode); Gong Golf (its old name)
 
 **Dunk**:
@@ -194,6 +194,10 @@ In Gongball, the moment after a goal when everyone is set back on their starting
 
 **Golden gong**:
 Gongball's Sudden death: the clock ran out level, so the next gong wins.
+
+**Held dribble**:
+In Gongball, holding the dribble button (right click by default; Gongball's own button, Ctrl stays Parry): you walk a little slower with no sprint, and a slow ball right at your feet rolls there with you. Release, your own Swing (a shot), a Dodge or a hit ends it, and an opponent's Swing knocks it free for good. It never stops a fast ball nor takes one from an opponent's feet: a ball coming in needs a timed press of the button (a trap).
+_Avoid_: glue, ball control
 
 **Boss Rush**:
 A Match mode in which every fighter in the Room (bots too, one alone if need be) is on one team against the Bosses, each on its own bigger arena, sharing the team Stock pool. Normally it is the Ladder: one Round a Boss, in order, and the team wins the Match by beating the last one. The Room can instead pick one Boss alone, for practice; that Match is its one Round. A Round is won when the Boss is Defeated and lost when the pool is spent and nobody is left standing, which ends the Match. No Twists, no Sudden death (ADR 0014, ADR 0021).

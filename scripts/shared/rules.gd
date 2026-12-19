@@ -222,6 +222,15 @@ const GOLF_FU_PIECE_LINES := 5
 ## turning aside within GOLF_FU_PONDS_BOT_LOOK m of it.
 const GOLF_FU_PONDS_BOT_KEEP := 1.1
 const GOLF_FU_PONDS_BOT_LOOK := 2.0
+## A bot's putt that would run into the water (checked every
+## GOLF_FU_PONDS_BOT_STEP_TIME s of its roll, GOLF_FU_PONDS_BOT_MARGIN m clear;
+## a tap taken as GOLF_FU_PONDS_BOT_TAP m/s) is eased by GOLF_FU_PONDS_BOT_EASE
+## charge steps, at most GOLF_FU_PONDS_BOT_EASE_MAX.
+const GOLF_FU_PONDS_BOT_STEP_TIME := 0.05
+const GOLF_FU_PONDS_BOT_MARGIN := 0.3
+const GOLF_FU_PONDS_BOT_TAP := 3.2
+const GOLF_FU_PONDS_BOT_EASE := 0.05
+const GOLF_FU_PONDS_BOT_EASE_MAX := 0.4
 ## Stream channels (GolfFuStreams): a ball on the ground in one never runs
 ## slower than GOLF_FU_STREAMS_SPEED m/s along the flow (the flow is a floor,
 ## not a brake; it keeps any extra pace), eased in at GOLF_FU_STREAMS_GRIP
@@ -246,6 +255,7 @@ const GOLF_FU_RICE_KEEP := 0.2
 const GOLF_FU_RICE_FRICTION := 8.0
 const GOLF_FU_RICE_PACE := 0.6
 const GOLF_FU_RICE_WALK := 0.6
+const GOLF_FU_RICE_SQUELCH_SPEED := 0.5  ## m/s a ball must enter rice at to squelch
 ## Gong walls (GolfFuGongWalls): gongs every GOLF_FU_GONG_WALLS_SPACING m on a
 ## bend's outer rail, each a GOLF_FU_GONG_WALLS_RADIUS m disc standing
 ## GOLF_FU_GONG_WALLS_DEPTH m into the fairway. A ball off one rebounds at
@@ -263,16 +273,36 @@ const GOLF_FU_GONG_WALLS_KNOCK := 4.0
 ## charm is a GOLF_FU_MAGNETS_CHARM m Bumper.
 const GOLF_FU_MAGNETS_PULL := 6.0
 const GOLF_FU_MAGNETS_CHARM := 0.7
+## The pull acts square to a ball's way only, faded in from
+## GOLF_FU_MAGNETS_MOVING m/s (none slower: a resting ball stays put) to the
+## whole of it at GOLF_FU_MAGNETS_FULL m/s.
+const GOLF_FU_MAGNETS_MOVING := 1.0
+const GOLF_FU_MAGNETS_FULL := 3.0
 ## Bots near a charm try GOLF_FU_MAGNETS_BOT_TURNS turns of
 ## GOLF_FU_MAGNETS_BOT_STEP rad each way, for a putt arriving at
 ## GOLF_FU_MAGNETS_BOT_ARRIVE of the cup's speed.
 const GOLF_FU_MAGNETS_BOT_TURNS := 8
 const GOLF_FU_MAGNETS_BOT_STEP := 0.05
 const GOLF_FU_MAGNETS_BOT_ARRIVE := 0.6
+## Bots roll a trial putt at most this many ticks; a snap event needs a ball
+## striking the charm faster than GOLF_FU_MAGNETS_SNAP_SPEED m/s.
+const GOLF_FU_MAGNETS_BOT_TICKS := 240
+const GOLF_FU_MAGNETS_SNAP_SPEED := 1.0
 ## The moving cup (GolfFuCupTrack): it slides between its groove's two ends
 ## as a sine of the hole's clock, one period there and back. Bots aim where it
-## will be when the ball arrives (at GOLF_FU_CUP_TRACK_BOT_SPEED m/s average).
-const GOLF_FU_CUP_TRACK_BOT_SPEED := 3.0
+## Bots within GOLF_FU_CUP_TRACK_BOT_NEAR m putt at the nearer end of the
+## groove, timed to arrive (at GOLF_FU_CUP_TRACK_BOT_ARRIVE of the cup's
+## speed, after a charge of about GOLF_FU_CUP_TRACK_BOT_CHARGE s at full)
+## while the cup is within GOLF_FU_CUP_TRACK_BOT_TOL m of that end.
+const GOLF_FU_CUP_TRACK_BOT_NEAR := 20.0
+const GOLF_FU_CUP_TRACK_BOT_ARRIVE := 0.35
+const GOLF_FU_CUP_TRACK_BOT_CHARGE := 0.9
+const GOLF_FU_CUP_TRACK_BOT_TOL := 0.3
+const GOLF_FU_CUP_TRACK_BOT_TAP := 0.3  ## s from a bot's tap decision to the ball moving
+## A ball slower than GOLF_FU_CUP_TRACK_PARKED m/s is parked: the sliding cup
+## pushes it GOLF_FU_CUP_TRACK_RIM m beyond its edge instead of holing it.
+const GOLF_FU_CUP_TRACK_PARKED := 0.05
+const GOLF_FU_CUP_TRACK_RIM := 0.1
 ## Trap lanterns (GolfFuTraps): a ball on the ground within GOLF_FU_TRAP_RADIUS
 ## of a lantern's floor point is caught, hidden GOLF_FU_TRAP_RIDE s, then drops
 ## at rest on its exit (or GOLF_FU_TRAP_FALLBACK m further toward the
@@ -284,9 +314,14 @@ const GOLF_FU_TRAP_RIDE := 0.8
 const GOLF_FU_TRAP_FALLBACK := 1.4
 const GOLF_FU_TRAP_FALLBACKS := 4
 const GOLF_FU_TRAP_BOT_ROOM := 0.4
-## How far (m, at most) a bot plans a putt to run when checking it against
-## the lanterns (it putts toward the cup or a spot along the path).
-const GOLF_FU_TRAP_BOT_REACH := 30.0
+## A bot's lane plan applies from GOLF_FU_TRAP_BOT_BEFORE m before a lantern's
+## wire and aims GOLF_FU_TRAP_BOT_PAST m past it.
+const GOLF_FU_TRAP_BOT_BEFORE := 1.0
+const GOLF_FU_TRAP_BOT_PAST := 2.0
+## Builder A's bots: how far (m, at most) bot_shot plans a putt along its aim,
+## and the highest charge a family's say may ask for (a full one is held for ever).
+const GOLF_FU_BOT_REACH := 30.0
+const GOLF_FU_BOT_CHARGE_MAX := 0.98
 const GOLF_FU_TRAP_BOT_STEP := 0.1
 const GOLF_FU_TRAP_BOT_WAIT := 0.2
 ## When (s after deciding) a bot's planned putt may leave, while it charges:
@@ -311,6 +346,11 @@ const GOLF_FU_MOUTH_RIDE := 2.5
 const GOLF_FU_MOUTH_OUT := 5.0
 const GOLF_FU_MOUTH_HEAD := 1.3
 const GOLF_FU_MOUTH_BACK := 1.6
+## A ball is swallowed only rolling in along the mouth's axis (the cosine of
+## its angle to it at least GOLF_FU_MOUTH_ALIGN), its centre within
+## GOLF_FU_MOUTH_LIP m of the axis (the lip's half-width less a little).
+const GOLF_FU_MOUTH_ALIGN := 0.8
+const GOLF_FU_MOUTH_LIP := 0.75
 ## Kickers (GolfFuKickers): a ball crossing a kicker's lip forward at its gate
 ## speed or more (GOLF_FU_KICKER_MIN_SPEED unless its entry says) flies, given
 ## its lift (m/s up) and flagged in flight (over rails and the void) until it
@@ -343,13 +383,20 @@ const GOLF_FU_PEGS_RADIUS := 0.15
 const GOLF_FU_PEGS_TOP := 1.0
 const GOLF_FU_PEGS_FOOT := 0.5
 const GOLF_FU_PEGS_MARGIN := 0.7
-const GOLF_FU_PEGS_BOUNCE := 0.6
+const GOLF_FU_PEGS_BOUNCE := 0.1
 const GOLF_FU_PEGS_WALL := 0.25
+## The felt's drag on the board is GOLF_FU_PEGS_DRAG of the usual, so balls
+## tumble down it; a peg pings when struck faster than GOLF_FU_PEGS_PING_SPEED m/s.
+const GOLF_FU_PEGS_DRAG := 0.3
+## On the board a ball is pulled GOLF_FU_PEGS_FALL m/s² down it, and keeps at
+## least GOLF_FU_PEGS_GLANCE of its speed into a peg going round it.
+const GOLF_FU_PEGS_FALL := 7.0
+const GOLF_FU_PEGS_GLANCE := 0.6
+const GOLF_FU_PEGS_PING_SPEED := 0.5
 ## Bots within GOLF_FU_PEGS_BOT_REACH m of a board aim down it at a slant,
 ## GOLF_FU_PEGS_BOT_SKEW m across from the ball's line at its foot.
 const GOLF_FU_PEGS_BOT_REACH := 25.0
 const GOLF_FU_PEGS_BOT_SKEW := 1.3
-const GOLF_FU_PEGS_BOT_LOOK := 2.5  ## m ahead a walking bot looks for a slot divider
 const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
@@ -375,6 +422,7 @@ const GOLF_FU_SEESAW_RATE := 1.0
 const GOLF_FU_SEESAW_LIFT := 1.2
 const GOLF_FU_SEESAW_DRIFT := 2.0
 const GOLF_FU_SEESAW_BALL_WEIGHT := 0.2
+const GOLF_FU_SEESAW_TOUCH := 0.95  ## tilt at which an end touches down (its thump)
 ## Crumbling tiles, the dragon's back (gimmicks/crumbling_tiles.gd): tiles
 ## GOLF_FU_TILE_LENGTH m long; one touched by a fighter's or ball's centre is
 ## gone GOLF_FU_TILE_CRUMBLE s later, for GOLF_FU_TILE_REGROW s, the last
@@ -394,6 +442,7 @@ const GOLF_FU_COURT_TURN := 20.0
 const GOLF_FU_COURT_DOOR := 3.0
 const GOLF_FU_COURT_CROSS := 3.9
 const GOLF_FU_COURT_DEPTH := 1.4
+const GOLF_FU_COURT_STEP := 0.25  ## m along the path looking for where it crosses the rim
 const GOLF_FU_COURT_WALL := 0.15  ## m: the wall's half-thickness for balls
 const GOLF_FU_COURT_BOUNCE := 0.3  ## of a ball's speed into the wall that comes back (plaster, not a gong)
 const GOLF_FU_COURT_BOT_PACE := 6.0  ## m/s a bot reckons its putt reaches the wall at
@@ -412,6 +461,7 @@ const GOLF_FU_CARRY_PICKUP := 2.0
 const GOLF_FU_CARRY_WALK := 0.75
 const GOLF_FU_CARRY_KNOCK := 3.0
 const GOLF_FU_CARRY_HEIGHT := 1.1  ## m above the floor a carried ball rides
+const GOLF_FU_CARRY_SET_GAP := 0.1  ## m between a fighter and the ball it sets down in front
 ## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
 ## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
 ## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they
@@ -438,6 +488,9 @@ const GOLF_FU_BOAT_GAP := 10.0
 const GOLF_FU_BOAT_TAKE := 3.0
 const GOLF_FU_BOAT_BOUNCE := 0.5
 const GOLF_FU_BOAT_TIP := 2.0
+const GOLF_FU_BOAT_STERN := 1.2  ## m of deck at the stern a ball can board over
+const GOLF_FU_BOAT_SHORE := 0.3  ## m past the dock's edge a tipped ball lands
+const GOLF_FU_BOAT_UNDER := 1.0  ## s at least a boat spends out of sight under the dock
 ## Floating lanterns: soft Bumpers for balls (GOLF_FU_LANTERN_BOUNCE of the
 ## speed into them comes back), GOLF_FU_LANTERN_RADIUS m round, drifting
 ## with the flood; only while it is flooded.
@@ -680,20 +733,30 @@ const GONG_DRIBBLE_CENTER := 0.8
 ## Lobs: a Swing charged past GONG_LOB_FROM lifts the ball, up to
 ## GONG_LOB_LIFT m/s upward at full charge. A lob is a chip, not a blast: the
 ## lift is paid for in speed along the ground, down to GONG_LOB_FLAT_KEEP of it
-## at full charge. Long hard shots stay low.
+## at full charge. Long hard shots stay low. A full chip struck off the ground
+## tops out at about 2.5 m: always within a header (GONG_HEADER_HEIGHT) and
+## under the gong's top (GONG_GOAL_HEIGHT), yet over a standing fighter
+## (GONG_BODY_BLOCK_HEIGHT) from about 3 to 7.5 m out (4 to 8.5 m for a heavy's
+## chip); it carries about 10 m before it lands.
 const GONG_LOB_FROM := 0.55
-const GONG_LOB_LIFT := 11.5
-const GONG_LOB_FLAT_KEEP := 0.7
+const GONG_LOB_LIFT := 12.7
+const GONG_LOB_FLAT_KEEP := 0.85
 ## A ball landing from a full lob's fall (GONG_LOB_LIFT m/s down) keeps
 ## GONG_LAND_KEEP of its speed along the ground; a softer fall keeps more
 ## (by the square of its share of that fall, so small hops barely slow it). A
-## chip checks up where it drops instead of rolling on into the gong.
-const GONG_LAND_KEEP := 0.6
-## Headers: a fighter inside its Parry window meeting a ball in the air between
+## chip checks up where it drops instead of rolling on into the gong: a full
+## kickoff chip stops 3 m or more short of it.
+const GONG_LAND_KEEP := 0.3
+## The Puppet Stage firecrackers and the Dragon's pearl loft like the Gongball
+## ball but keep the full-charge lift (m/s up) and chip pace they were tuned
+## with (GongBall.lob_lift, chip_keep).
+const PROP_LOB_LIFT := 11.5
+const PROP_LOB_FLAT_KEEP := 0.7
+## Headers: a fighter inside its trap or Parry window meeting a ball in the air between
 ## GONG_HEADER_FROM and GONG_HEADER_HEIGHT m above its feet (within
 ## GONG_TRAP_REACH of its edge) heads it along its aim at GONG_HEADER_SPEED m/s
-## with GONG_HEADER_LIFT m/s up. Lower, the Parry traps it. Counts as a
-## successful Parry. Reaches over a full lob's top (about 2.2 m).
+## with GONG_HEADER_LIFT m/s up. Lower, it is trapped. From a Parry it counts as a
+## successful Parry. Reaches over a full lob's top (about 2.5 m).
 const GONG_HEADER_FROM := 1.2
 const GONG_HEADER_HEIGHT := 2.7
 const GONG_HEADER_SPEED := 8.0
@@ -701,7 +764,8 @@ const GONG_HEADER_LIFT := 4.0
 ## A ball in the air that flies into a fighter below this height (m, its
 ## underside above the fighter's feet) is blocked: it bounces off the body,
 ## keeping GONG_BODY_BLOCK_KEEP of its speed, and drops. A full lob clears a
-## fighter only near the top of its flight, so a kickoff lob can be stood in.
+## fighter only in the middle of its flight, so a kickoff lob can be stood in
+## close to the ball or where it comes down.
 const GONG_BODY_BLOCK_HEIGHT := 1.6
 const GONG_BODY_BLOCK_KEEP := 0.3
 ## Bending shots: hit while walking across your aim and the ball curves toward
@@ -709,13 +773,45 @@ const GONG_BODY_BLOCK_KEEP := 0.3
 ## the aim, fading out over GONG_CURVE_TIME s.
 const GONG_CURVE := 9.0
 const GONG_CURVE_TIME := 1.1
-## Trapping: a fighter inside its Parry window stops a ball that reaches it
-## (within GONG_TRAP_REACH of its edge, and up to GONG_TRAP_HEIGHT above its
-## feet) at its feet, keeping GONG_TRAP_KEEP of the ball's speed. Counts as a
-## successful Parry.
+## Trapping: Gongball's dribble button (right click there; Ctrl stays Parry)
+## opens a trap window of GONG_TRAP_WINDOW s on its press, with no stance: the
+## fighter walks on. A ball reaching it in the window (within GONG_TRAP_REACH of
+## its edge, and up to GONG_TRAP_HEIGHT above its feet) stops at its feet,
+## keeping GONG_TRAP_KEEP of its speed; higher, it is headed (GONG_HEADER_*). A
+## window that catches nothing leaves GONG_TRAP_MISS_COOLDOWN s before the next,
+## so tapping is no always-on trap. A Parry window traps and heads the same way
+## (and counts as a successful Parry), rooted as any Parry is.
+const GONG_TRAP_WINDOW := 0.2
+const GONG_TRAP_MISS_COOLDOWN := 0.4
 const GONG_TRAP_HEIGHT := 2.0
 const GONG_TRAP_REACH := 0.6
 const GONG_TRAP_KEEP := 0.08
+## Only a ball coming in at GONG_TRAP_MIN_CLOSING m/s or more (toward the
+## fighter) is trapped: a press on a ball already at its feet does nothing to it.
+const GONG_TRAP_MIN_CLOSING := 2.0
+## The held dribble: holding the dribble button you walk at
+## GONG_DRIBBLE_HOLD_MOVE_MULT of your speed, ball or not, with no sprint and no
+## Signature speed boost; a ball on the ground right at your feet (within
+## GONG_DRIBBLE_HOLD_REACH m of your edge, moving no faster than
+## GONG_DRIBBLE_HOLD_CATCH m/s against you: your own loose dribble, no pass or
+## shot) is taken at once and rolls at your feet. Not from an opponent's feet
+## (one nearer the ball): that takes a strike. Lost to a strike, a hit, a Dodge
+## or your own shot with the button still held, it cannot be taken back for
+## GONG_DRIBBLE_REGRAB_TIME s. Holding never stops a fast ball (that takes a
+## timed press): one that came in faster than
+## GONG_DRIBBLE_HOLD_CATCH and bounced off a fighter cannot be taken for
+## GONG_DRIBBLE_HOLD_SETTLE s (a trap settles it at once, so a timed press held
+## on flows straight into the dribble). The ball swings round to a new heading
+## at GONG_DRIBBLE_HOLD_TURN rad/s and settles in at GONG_DRIBBLE_HOLD_PULL m/s.
+## Release, Swing (a shot from the dribble), Dodge or any hit ends it; an
+## opponent's strike knocks it free. Walked into the gong, it scores.
+const GONG_DRIBBLE_HOLD_MOVE_MULT := 0.6
+const GONG_DRIBBLE_HOLD_REACH := 0.35
+const GONG_DRIBBLE_HOLD_CATCH := 3.0
+const GONG_DRIBBLE_REGRAB_TIME := 0.8
+const GONG_DRIBBLE_HOLD_SETTLE := 0.5
+const GONG_DRIBBLE_HOLD_TURN := 9.0
+const GONG_DRIBBLE_HOLD_PULL := 4.0
 ## Each Signature's way with the ball (GongGolf._signature_ball). Speeds in
 ## m/s: (along the aim, upward). A carried ball (Rhino's horn, Kangaroo's
 ## pouch, Mouse's feet, Duck's umbrella) rides with its carrier until the move
@@ -747,17 +843,19 @@ const GONG_DANCE_CURVE := 1.2
 const GONG_CHORD_POP := Vector2(1.5, 15.0)
 ## Cheesy Scurry: the ball sticks to the scurrying mouse's feet (within
 ## GONG_GLUE_REACH m of her edge) until the scurry ends or she shoots, or for
-## GONG_FEET_CARRY_TIME s at most.
-const GONG_GLUE_REACH := 0.35
-const GONG_FEET_CARRY_TIME := 0.6
+## GONG_FEET_CARRY_TIME s at most: a quick burst past a defender (a few metres
+## at her scurrying speed), not a free run to the gong.
+const GONG_GLUE_REACH := 0.25
+const GONG_FEET_CARRY_TIME := 0.4
 ## Umbrella Glide: the gliding duck scoops up a ball within GONG_UMBRELLA_REACH
 ## m of her (across) and carries it under her umbrella; the whack drops it ahead.
 ## She holds it GONG_UMBRELLA_CARRY_TIME s at most.
 const GONG_UMBRELLA_REACH := 1.3
 const GONG_UMBRELLA_CARRY_TIME := 0.8
 ## A Mouse or Duck carry that ran out lets the ball go: the same fighter's
-## Signature cannot pick it up again for GONG_REGRAB_TIME s.
-const GONG_REGRAB_TIME := 1.5
+## Signature cannot pick it up again for GONG_REGRAB_TIME s. With the feet
+## carry this outlasts Cheesy Scurry's 2 s: one Scurry, one carry.
+const GONG_REGRAB_TIME := 1.8
 const GONG_UMBRELLA_DROP := Vector2(9.0, 2.0)
 ## A Signature's own shot is capped at this speed (m/s, along the ground).
 const GONG_SIG_SHOT_MAX := 18.0

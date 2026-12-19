@@ -103,7 +103,7 @@ func setup(_course: GolfFu, _sim: RoundSim) -> void:
 
 
 func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
-	if riding.has(id) or not GolfFuZones.grounded(shot):
+	if riding.has(id) or course.is_lost(id) or not GolfFuZones.grounded(shot):
 		return
 	var at := Vector2(shot.pos.x, shot.pos.z)
 	var wires: Array = course.layout().get("trap_wires", [])
@@ -114,7 +114,7 @@ func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
 			streak[id] = [k, int(before[1]) + 1 if int(before[0]) == k else 1]
 			shot.vel = Vector3.ZERO
 			course.relocated(id)
-			sim.events.append({"t": "golf_fu_traps_catch", "id": id, "k": k, "x": at.x, "z": at.y})
+			sim.events.append({"t": "golf_fu_traps_catch", "id": id, "k": k, "x": at.x, "z": at.y, "hides": true})
 			return
 
 
@@ -185,19 +185,23 @@ static func caught(course: GolfFu, ball: Vector2, goal: Vector2, wait: float) ->
 	return false
 
 
-## Bots hold a putt along `aim` while it would be caught now but a later
-## moment is clear. The putt is planned to run as far as the cup, at most
-## GOLF_FU_TRAP_BOT_REACH m (a bot's shot along aim, without its length).
-func bot_hold_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2) -> bool:
+## Bots (GolfFuGimmick.bot_shot): a putt along `aim` (planned to run as far
+## as the cup, at most GOLF_FU_BOT_REACH m) that would be caught now but
+## not a little later waits; one this lantern threw back twice in a row, or
+## with no clear moment, goes down its clear lane instead.
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
 	if aim.is_zero_approx():
-		return false
-	var reach := minf(ball.distance_to(course.cup()), Rules.GOLF_FU_TRAP_BOT_REACH)
-	return should_wait(course, ball, ball + aim.normalized() * reach)
+		return {}
+	var goal := GolfFuZones.bot_target(course, ball, aim)
+	var lane := lane_goal(course, id, ball, goal)
+	if lane != goal:
+		return GolfFuZones.bot_aim(ball, aim, lane)
+	return {"wait": true} if should_wait(course, ball, goal) else {}
 
 
 ## Whether a putt from `ball` to `goal` would be caught now but a later moment
-## (within a lantern's period) is clear; with no clear moment, false (bot_goal
-## has moved the putt into a clear lane).
+## (within a lantern's period) is clear; with no clear moment, false (bot_shot
+## sends the putt down a clear lane).
 static func should_wait(course: GolfFu, ball: Vector2, goal: Vector2) -> bool:
 	if not caught(course, ball, goal, 0.0):
 		return false
@@ -212,9 +216,10 @@ static func should_wait(course: GolfFu, ball: Vector2, goal: Vector2) -> bool:
 	return false
 
 
-## Bots whose ball this lantern threw back twice in a row, or that find no
-## clear moment, putt down its clear lane instead.
-func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
+## The clear lane's spot past lantern k for bot `id`'s putt from `ball` to
+## `goal`, when it was thrown back twice in a row or finds no clear moment
+## (else `goal`).
+func lane_goal(course: GolfFu, id: int, ball: Vector2, goal: Vector2) -> Vector2:
 	var spec := course.layout()
 	var wires: Array = spec.get("trap_wires", [])
 	if wires.is_empty():
@@ -225,17 +230,14 @@ func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 		var wire: Array = wires[k]
 		var s := float(wire[8])
 		var lanes: Array = wire[7]
-		if lanes.is_empty() or not (s_ball < s and s_goal > s - 1.0):
+		if lanes.is_empty() or not (s_ball < s and s_goal > s - Rules.GOLF_FU_TRAP_BOT_BEFORE):
 			continue
-		var looped := false
-		for id: int in streak:
-			var st: Array = streak[id]
-			looped = looped or (int(st[0]) == k and int(st[1]) >= 2 and course.ball_for(id) != null
-				and Vector2(course.ball_for(id).pos.x, course.ball_for(id).pos.z).is_equal_approx(ball))
+		var st: Array = streak.get(id, [-1, 0])
+		var looped := int(st[0]) == k and int(st[1]) >= 2
 		var stuck := caught(course, ball, goal, 0.0) and not should_wait(course, ball, goal)
 		if looped or stuck:
 			var lane: Array = lanes[0]
-			return GolfFuPath.path_point(spec, maxf(s_goal, s + 2.0), (float(lane[0]) + float(lane[1])) * 0.5)
+			return GolfFuPath.path_point(spec, maxf(s_goal, s + Rules.GOLF_FU_TRAP_BOT_PAST), (float(lane[0]) + float(lane[1])) * 0.5)
 	return goal
 
 

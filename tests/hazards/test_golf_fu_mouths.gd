@@ -10,14 +10,14 @@ const HOLE := "test_mouths"
 
 ## A ball sent at the mouth at `speed` m/s arriving about `when` s into the
 ## hole: [swallowed, spat out, relocations, where it ended up (s)].
-func _send(speed: float, when: float) -> Array:
+func _send(speed: float, when: float, off := 0.0) -> Array:
 	var sim := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := sim.hazard as GolfFu
 	var spec := course.layout()
 	GolfFuTestKit.put(sim.fighters[1], GolfFu.path_point(spec, 80.0, 2.0))
 	var head: Array = spec["mouth_heads"][0]
 	var mouth: Vector2 = head[0]
-	var from := mouth - Vector2(2.5, 0)
+	var from := mouth - Vector2(2.5, -off)
 	while sim.fight_time < when - 2.5 / speed:
 		sim.step({})
 	var ball := course.ball_for(1)
@@ -46,6 +46,15 @@ func test_wrong_pace_or_shut_jaws_bounce_it() -> void:
 	for c: Array in [[2.5, 1.0, "too slow"], [10.0, 1.0, "too fast"], [5.5, 3.2, "shut jaws"]]:
 		var r := _send(float(c[0]), float(c[1]))
 		t.check(not bool(r[0]) and float(r[3]) < 30.0, "%s: it bounces off (s %.1f)" % [c[2], float(r[3])])
+	t.done()
+
+
+func test_it_judges_the_ball_s_own_speed_and_line() -> void:
+	var r := _send(5.5, 1.0, 0.6)
+	t.check(bool(r[0]), "off-centre but within the lip at 5.5 m/s: swallowed")
+	for c: Array in [[11.6, 1.2], [8.5, 1.2], [14.7, 1.4]]:
+		r = _send(float(c[0]), 1.0, float(c[1]))
+		t.check(not bool(r[0]), "%.1f m/s glancing %.1f m off the axis: it bounces" % [float(c[0]), float(c[1])])
 	t.done()
 
 

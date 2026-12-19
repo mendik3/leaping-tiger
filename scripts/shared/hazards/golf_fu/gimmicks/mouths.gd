@@ -50,21 +50,48 @@ func solids(course: GolfFu, _t: float, out: Array) -> void:
 		out.append(GolfFuSolids.disc(h[1], Rules.GOLF_FU_MOUTH_HEAD, INF, Vector2.ZERO, key, -1 - k))
 
 
-func ball_bumped(course: GolfFu, sim: RoundSim, id: int, shot: GongBall, solid: Array, speed: float) -> void:
-	var k := int(solid[GolfFuSolids.TAG])
-	if k < 0 or riding.has(id) or not open(sim.fight_time) \
-			or speed < Rules.GOLF_FU_MOUTH_MIN or speed > Rules.GOLF_FU_MOUTH_MAX:
-		return
-	riding[id] = [k, sim.fight_time + Rules.GOLF_FU_MOUTH_RIDE]
-	shot.vel = Vector3.ZERO
-	course.relocated(id)
-	var at: Vector2 = solid[GolfFuSolids.A]
-	sim.events.append({"t": "golf_fu_mouths_swallow", "id": id, "k": k, "x": at.x, "z": at.y})
+## A ball about to meet an open mouth this tick (judged before it rolls, on
+## its own velocity): rolling into the mouth along its axis (its direction
+## within GOLF_FU_MOUTH_ALIGN of it), at GOLF_FU_MOUTH_MIN to MAX m/s, its
+## centre within the lip's half-width of the axis. Else the mouth is a Bumper.
+func _swallows(course: GolfFu, t: float, shot: GongBall) -> int:
+	if not open(t) or not GolfFuZones.grounded(shot):
+		return -1
+	var v := Vector2(shot.vel.x, shot.vel.z)
+	var speed := v.length()
+	if speed < Rules.GOLF_FU_MOUTH_MIN or speed > Rules.GOLF_FU_MOUTH_MAX:
+		return -1
+	var at := Vector2(shot.pos.x, shot.pos.z)
+	var heads: Array = course.layout().get("mouth_heads", [])
+	for k in heads.size():
+		var h: Array = heads[k]
+		var mouth: Vector2 = h[0]
+		var axis := mouth.direction_to(h[1] as Vector2)  # into the throat
+		if v.dot(axis) < speed * Rules.GOLF_FU_MOUTH_ALIGN:
+			continue
+		var rel := at - mouth
+		if absf(rel.dot(axis.orthogonal())) > Rules.GOLF_FU_MOUTH_LIP:
+			continue
+		var gap := -rel.dot(axis) - Rules.GOLF_FU_MOUTH_RADIUS - Rules.GONG_BALL_RADIUS
+		if gap <= speed * Rules.DT and gap > -Rules.GOLF_FU_MOUTH_RADIUS:
+			return k
+	return -1
 
 
 func ball_step(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> bool:
 	if not riding.has(id):
-		return false
+		if course.is_lost(id):
+			return false
+		var k := _swallows(course, sim.fight_time, shot)
+		if k < 0:
+			return false
+		var mouth: Vector2 = course.layout()["mouth_heads"][k][0]
+		riding[id] = [k, sim.fight_time + Rules.GOLF_FU_MOUTH_RIDE]
+		shot.vel = Vector3.ZERO
+		shot.pos = Vector3(mouth.x, 0.0, mouth.y)
+		course.relocated(id)
+		sim.events.append({"t": "golf_fu_mouths_swallow", "id": id, "k": k, "x": mouth.x, "z": mouth.y, "hides": true})
+		return true
 	var ride: Array = riding[id]
 	var head: Array = course.layout()["mouth_heads"][int(ride[0])]
 	shot.vel = Vector3.ZERO

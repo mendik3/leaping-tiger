@@ -4935,10 +4935,16 @@ func test_bindings_defaults_and_labels() -> void:
 		for action in InputBindings.actions(device):
 			check(InputBindings.TITLES.has(action), "%s has a title" % action)
 			for binding in b.bindings_of(device, action):
-				clash = clash or seen.has(binding)
-				seen[binding] = true
+				clash = clash or (seen.has(binding) and not InputBindings.may_share(String(seen[binding]), action))
+				seen[binding] = action
 				check(InputBindings.valid(device, binding), "default %s is a binding of its device" % binding)
-		check(not clash, "no default binding does two things")
+		check(not clash, "no default binding does two things (Parry and Gongball's dribble button never both work)")
+	# Gongball's dribble button shares right click (the left trigger) with Parry.
+	check(b.bindings_of(kb, "dribble").has(InputBindings.mouse(MOUSE_BUTTON_RIGHT))
+		and b.bindings_of(pad, "dribble").has(InputBindings.pad_axis(JOY_AXIS_TRIGGER_LEFT))
+		and b.conflict(kb, "dribble", InputBindings.mouse(MOUSE_BUTTON_RIGHT)) == ""
+		and b.conflict(kb, "dribble", InputBindings.key(KEY_SPACE)) == "dodge",
+		"the dribble button shares right click and the left trigger with Parry, and nothing else")
 	check(InputBindings.label(InputBindings.key(KEY_W)) == "W" and InputBindings.label(InputBindings.key(KEY_SPACE)) == "Space"
 		and InputBindings.label(InputBindings.key(KEY_ESCAPE)) == "Esc", "keys read W, Space, Esc")
 	check(InputBindings.label(InputBindings.mouse(MOUSE_BUTTON_RIGHT)) == "Right mouse", "a mouse button reads Right mouse")
@@ -4985,6 +4991,16 @@ func test_bindings_save_and_load() -> void:
 	upgraded.load_from(legacy)
 	check(upgraded.get_binding(kb, "parry", 0) == InputBindings.key(KEY_F)
 		and upgraded.get_binding(kb, "sprint", 0) == InputBindings.key(KEY_SHIFT), "a custom Parry survives the new default Sprint")
+	check(upgraded.get_binding(kb, "dribble", 0) == InputBindings.mouse(MOUSE_BUTTON_RIGHT),
+		"a file from before the dribble button gets it on right click, shared with Parry")
+	var moved := ConfigFile.new()
+	moved.set_value("keys", "modifier_defaults_swapped", true)
+	moved.set_value("keys", "swing", [InputBindings.mouse(MOUSE_BUTTON_RIGHT), InputBindings.NONE])
+	moved.set_value("keys", "parry", [InputBindings.key(KEY_CTRL), InputBindings.mouse(MOUSE_BUTTON_LEFT)])
+	var swapped := InputBindings.new()
+	swapped.load_from(moved)
+	check(swapped.get_binding(kb, "dribble", 0) == InputBindings.mouse(MOUSE_BUTTON_LEFT),
+		"right click went to Swing: the dribble button takes Parry's second binding instead")
 	var path := "user://test_bindings_%d.cfg" % Time.get_ticks_usec()
 	var a := GameSettings.new(path)
 	check(a.bindings.assign(kb, "dodge", 0, InputBindings.key(KEY_F)) == "", "Dodge moves to F")
@@ -5263,6 +5279,23 @@ func test_gamepad_read_from_device() -> void:
 	var g := InputFrame.new()
 	GamepadInput.read(g, pad, s, Vector2.ZERO, [] as Array[Vector2])
 	check(g.parry and not g.dodge and g.swing, "after rebinding A to Parry the same press parries")
+	# Gongball: the left trigger (Parry's elsewhere) is the dribble button there; B stays Parry.
+	press.call(JOY_BUTTON_A, false)
+	send.call(JOY_AXIS_TRIGGER_LEFT, 0.9)
+	Input.flush_buffered_events()
+	var other := InputFrame.new()
+	GamepadInput.read(other, pad, s, Vector2.ZERO, [] as Array[Vector2], false)
+	var gong := InputFrame.new()
+	GamepadInput.read(gong, pad, s, Vector2.ZERO, [] as Array[Vector2], true)
+	check(not other.dribble and gong.dribble and not gong.parry,
+		"the left trigger (Parry moved to A above) is the dribble button in Gongball only")
+	press.call(JOY_BUTTON_B, true)
+	Input.flush_buffered_events()
+	var both := InputFrame.new()
+	GamepadInput.read(both, pad, s, Vector2.ZERO, [] as Array[Vector2], true)
+	check(both.parry and both.dribble, "and B still parries in Gongball")
+	press.call(JOY_BUTTON_B, false)
+	send.call(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	send.call(JOY_AXIS_TRIGGER_RIGHT, 0.2)
 	press.call(JOY_BUTTON_A, false)
 	send.call(JOY_AXIS_LEFT_X, 0.0)

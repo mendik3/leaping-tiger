@@ -63,7 +63,7 @@ func fighter_drift(course: GolfFu, pos: Vector3) -> Vector2:
 
 ## Bots: a putt whose line runs into a stream (from outside it) is moved
 ## across, away from the stream, until its line is clear.
-func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
+func aim_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 	var spec := course.layout()
 	if flow_at(spec, ball) != Vector2.ZERO or not _crosses(spec, ball, goal):
 		return goal
@@ -76,6 +76,13 @@ func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 			if not _crosses(spec, ball, to):
 				return to
 	return goal
+
+## Bots (GolfFuGimmick.bot_shot): the putt turned onto aim_goal's line.
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
+	if aim.is_zero_approx():
+		return {}
+	return GolfFuZones.bot_aim(ball, aim, aim_goal(course, ball, GolfFuZones.bot_target(course, ball, aim)))
+
 
 
 static func _crosses(spec: Dictionary, from: Vector2, to: Vector2) -> bool:

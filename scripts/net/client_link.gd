@@ -71,7 +71,7 @@ func physics_tick() -> void:
 		session.catch_up()
 		ticks_waited += 1
 	if n == 0:
-		_latch |= _input & 0x0F  # a press on a tick that is skipped still counts
+		_latch |= _input & (0x0F | InputFrame.DRIBBLE_BIT)  # a press on a tick that is skipped still counts
 	ticks_run += ran
 	_adapt_delay()
 	_send_inputs()

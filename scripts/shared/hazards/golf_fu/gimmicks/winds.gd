@@ -115,8 +115,10 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 			var shot: GongBall = course.balls[id]
 			if course.is_lost(id) or shot.pos.y > 0.05 or not in_zone(spec, zone, Vector2(shot.pos.x, shot.pos.z)):
 				continue
-			var v := Vector2(shot.vel.x, shot.vel.z) + push * Rules.GOLF_FU_WIND_PUSH * Rules.DT
-			v = v.limit_length(Rules.GOLF_FU_WIND_BALL_MAX)
+			# Only its speed across is capped: a putt along the Plank keeps its pace.
+			var v := Vector2(shot.vel.x, shot.vel.z)
+			var across := minf(v.dot(push) + Rules.GOLF_FU_WIND_PUSH * Rules.DT, Rules.GOLF_FU_WIND_BALL_MAX)
+			v += push * (across - v.dot(push)) if across > v.dot(push) else Vector2.ZERO
 			shot.vel.x = v.x
 			shot.vel.z = v.y
 
@@ -125,7 +127,7 @@ func fighter_drift(course: GolfFu, pos: Vector3) -> Vector2:
 	var spec := course.layout()
 	var out := Vector2.ZERO
 	for zone: Dictionary in spec.get("wind_zones", []):
-		if gusting(zone, course.clock) and in_zone(spec, zone, Vector2(pos.x, pos.z)):
+		if pos.y < Rules.SWING_MAX_HEIGHT_DIFF and gusting(zone, course.clock) and in_zone(spec, zone, Vector2(pos.x, pos.z)):
 			out += (zone["push"] as Vector2) * Rules.GOLF_FU_WIND_DRIFT
 	return out
 

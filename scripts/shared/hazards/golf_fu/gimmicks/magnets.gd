@@ -1,10 +1,12 @@
 class_name GolfFuMagnets
 extends GolfFuGimmick
 ## The magnet jade (glossary: Magnet jade; docs/golf-fu-course.md): a jade
-## charm that pulls balls. Within its radius a ball on the ground is pulled
-## toward it at Rules.GOLF_FU_MAGNETS_PULL m/s² x (1 - distance / radius); the
-## charm itself is a GOLF_FU_MAGNETS_CHARM m Bumper. A ball touching the
-## charm is not pulled (it comes to rest against it). Fighters feel nothing.
+## charm that bends passing balls. Within its radius a rolling ball is turned
+## toward it: Rules.GOLF_FU_MAGNETS_PULL m/s² x (1 - distance / radius), only
+## square to its way (it never speeds a ball up or holds it), faded in from
+## GOLF_FU_MAGNETS_MOVING to GOLF_FU_MAGNETS_FULL m/s, so a slow or resting
+## ball is left alone and nothing is glued to the charm. The charm itself is
+## a GOLF_FU_MAGNETS_CHARM m Bumper. Fighters feel nothing.
 ## Pure functions of where the ball is: no state. Hole data "magnets":
 ## [Vector3(s, across, radius), ...]. Bots lead a putt round it (bot_goal).
 ## Its look: arena_views/golf_fu/magnets.gd. Events: golf_fu_magnets_snap
@@ -27,23 +29,32 @@ func resolve(spec: Dictionary) -> void:
 
 
 ## The pull (m/s², x z) on a ball here from every charm.
-static func pull_at(spec: Dictionary, at: Vector2) -> Vector2:
+static func pull_at(spec: Dictionary, at: Vector2, vel: Vector2) -> Vector2:
+	var speed := vel.length()
+	var fade := clampf((speed - Rules.GOLF_FU_MAGNETS_MOVING) / (Rules.GOLF_FU_MAGNETS_FULL - Rules.GOLF_FU_MAGNETS_MOVING),
+		0.0, 1.0)
+	if fade <= 0.0:
+		return Vector2.ZERO
+	var way := vel / speed
 	var out := Vector2.ZERO
-	var touch := Rules.GOLF_FU_MAGNETS_CHARM + Rules.GONG_BALL_RADIUS + 0.05
+	var touch := Rules.GOLF_FU_MAGNETS_CHARM + Rules.GONG_BALL_RADIUS
 	for m: Vector3 in spec.get("magnet_charms", []):
 		var to := Vector2(m.x, m.y) - at
 		var d := to.length()
 		if d < m.z and d > touch:
-			out += to / d * Rules.GOLF_FU_MAGNETS_PULL * (1.0 - d / m.z)
-	return out
+			var pull := to / d * Rules.GOLF_FU_MAGNETS_PULL * (1.0 - d / m.z)
+			out += pull - way * pull.dot(way)
+	return out * fade
 
 
 func after_roll(course: GolfFu, _sim: RoundSim, _id: int, shot: GongBall) -> void:
 	if not GolfFuZones.grounded(shot):
 		return
-	var pull := pull_at(course.layout(), Vector2(shot.pos.x, shot.pos.z))
-	shot.vel.x += pull.x * Rules.DT
-	shot.vel.z += pull.y * Rules.DT
+	var flat := Vector2(shot.vel.x, shot.vel.z)
+	var turned := flat + pull_at(course.layout(), Vector2(shot.pos.x, shot.pos.z), flat) * Rules.DT
+	turned = turned.normalized() * flat.length() if not turned.is_zero_approx() else flat
+	shot.vel.x = turned.x
+	shot.vel.z = turned.y
 
 
 func solids(course: GolfFu, _t: float, out: Array) -> void:
@@ -54,7 +65,7 @@ func solids(course: GolfFu, _t: float, out: Array) -> void:
 
 
 func ball_bumped(_course: GolfFu, sim: RoundSim, _id: int, shot: GongBall, _solid: Array, speed: float) -> void:
-	if speed > 1.0:
+	if speed > Rules.GOLF_FU_MAGNETS_SNAP_SPEED:
 		sim.events.append({"t": "golf_fu_magnets_snap", "x": shot.pos.x, "z": shot.pos.z, "speed": speed})
 
 
@@ -64,9 +75,11 @@ static func nearest_pass(spec: Dictionary, from: Vector2, dir: Vector2, speed: f
 	var at := from
 	var v := dir * speed
 	var best := at.distance_to(target)
-	for i in 240:
+	for i in Rules.GOLF_FU_MAGNETS_BOT_TICKS:
 		at += v * Rules.DT
-		v = v.move_toward(Vector2.ZERO, Rules.GONG_BALL_FRICTION * Rules.DT) + pull_at(spec, at) * Rules.DT
+		var turned := v + pull_at(spec, at, v) * Rules.DT
+		v = (turned.normalized() * v.length() if not turned.is_zero_approx() else v).move_toward(Vector2.ZERO,
+			Rules.GONG_BALL_FRICTION * Rules.DT)
 		best = minf(best, at.distance_to(target))
 		if v.length_squared() < 0.01:
 			break
@@ -75,7 +88,7 @@ static func nearest_pass(spec: Dictionary, from: Vector2, dir: Vector2, speed: f
 
 ## Bots: a putt whose line passes a charm is turned (the first of a fixed
 ## set of turns) so the pull bends it back onto the goal.
-func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
+func aim_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 	var spec := course.layout()
 	var near := false
 	for m: Vector3 in spec.get("magnet_charms", []):
@@ -97,3 +110,9 @@ func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 				best_miss = miss
 				best = ball + dir * d
 	return best
+
+## Bots (GolfFuGimmick.bot_shot): the putt turned onto aim_goal's line.
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
+	if aim.is_zero_approx():
+		return {}
+	return GolfFuZones.bot_aim(ball, aim, aim_goal(course, ball, GolfFuZones.bot_target(course, ball, aim)))

@@ -5,23 +5,23 @@ extends GolfFuGimmick
 ## (Rules.GOLF_FU_PEGS_RADIUS) in staggered rows Rules spacing apart, and
 ## slot dividers at its foot. No randomness: pegs and the physics sort a
 ## ball into a slot by its line and pace, so it is the same on every machine.
-## For fighters the pegs are posts. Hole data "pegs": [[s from, s to,
+## Balls only: fighters step over the low pegs and dividers. Hole data "pegs": [[s from, s to,
 ## spacing, [slot divider across, ...], slot length], ...]; the slots' own
 ## contents (a pond, sand, a rocket strip, a stream) are the hole's other
 ## data. Its look: arena_views/golf_fu/pegs.gd. Events: golf_fu_pegs_ping
 ## (x, z, speed).
 
 
-## test_pegs: the plain test hole with a board from s 30 to 45, pegs 1.8 m
-## apart (at the spec's 1.6 the 1.3 m gaps stop a heavy fighter, 1.4 m wide:
-## walker_fits), (dividers at
+## test_pegs: the plain test hole with a board from s 30 to 45, pegs 2.4 m
+## apart (at the spec's 1.6 m a ball, 1.3 m across, cannot pass a row),
+## (dividers at
 ## -2.25, 0 and 2.25, 5 m long), the second half of it falling 2 m.
 static func test_holes() -> Dictionary:
 	return {"test_pegs": {"title": "Pachinko board (test)",
 		"path": [Vector2(-40, 0), Vector2(-10, 0), Vector2(5, 0), Vector2(40, 0), Vector2(40, -30)],
 		"width": 4.5, "bend": 8.0, "heights": [2.0, 2.0, 0.0, 0.0, 0.0],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(100, 0)},
-		"pegs": [[30.0, 45.0, 1.8, [-2.25, 0.0, 2.25], 5.0]]}}
+		"pegs": [[30.0, 45.0, 2.4, [-2.25, 0.0, 2.25], 5.0]]}}
 
 
 ## Lattice like GolfFuProps.pachinko_pegs: rows `spacing` apart from
@@ -43,15 +43,6 @@ static func lattice(length: float, half: float, spacing: float) -> Array[Vector2
 	return out
 
 
-## Whether a fighter of this radius fits between neighbouring pegs (and
-## between the outer pegs and the board's sides) at this spacing.
-static func walker_fits(half: float, spacing: float, radius: float) -> bool:
-	var gap := spacing - 2.0 * Rules.GOLF_FU_PEGS_RADIUS
-	var outer := (lattice(10.0, half, spacing)[0] as Vector2).x
-	var side := half + outer - Rules.GOLF_FU_PEGS_RADIUS
-	return 2.0 * radius <= gap or 2.0 * radius <= side
-
-
 ## Resolved: "peg_spots" (x, z) of every peg, and "peg_walls" [a, b] of
 ## every slot divider.
 func resolve(spec: Dictionary) -> void:
@@ -70,30 +61,81 @@ func resolve(spec: Dictionary) -> void:
 	spec["peg_walls"] = walls
 
 
-func solids(course: GolfFu, _t: float, out: Array) -> void:
+## Balls only: the pegs and slot dividers are low, fighters step over them
+## (so they are no solids). A ball on the ground touching one bounces off it
+## (GOLF_FU_PEGS_BOUNCE of its speed into it comes back), pinging.
+func after_roll(course: GolfFu, sim: RoundSim, _id: int, shot: GongBall) -> void:
+	if not GolfFuZones.grounded(shot):
+		return
 	var spec := course.layout()
+	var at := Vector2(shot.pos.x, shot.pos.z)
+	var v := Vector2(shot.vel.x, shot.vel.z)
 	var spots: Array = spec.get("peg_spots", [])
 	for i in spots.size():
-		out.append(GolfFuSolids.disc(spots[i], Rules.GOLF_FU_PEGS_RADIUS, INF, Vector2.ZERO, key, i,
-			Rules.GOLF_FU_PEGS_BOUNCE))
-	var walls: Array = spec.get("peg_walls", [])
-	for i in walls.size():
-		var w: Array = walls[i]
-		out.append(GolfFuSolids.segment(w[0], w[1], Rules.GOLF_FU_PEGS_WALL, INF, Vector2.ZERO, key, -1 - i))
+		var c: Vector2 = spots[i]
+		var hit := _bounce(at, v, c, Rules.GOLF_FU_PEGS_RADIUS, 1.0 if i % 2 == 0 else -1.0)
+		if hit.is_empty():
+			continue
+		at = hit[0]
+		v = hit[1]
+		if float(hit[2]) > Rules.GOLF_FU_PEGS_PING_SPEED:
+			sim.events.append({"t": "golf_fu_pegs_ping", "x": c.x, "z": c.y, "speed": float(hit[2]), "k": i})
+	if _on_board(spec, at):
+		var way: Vector2 = GolfFuPath.path_at(spec, GolfFuPath.path_coords(spec, at).x)[1]
+		v += way * Rules.GOLF_FU_PEGS_FALL * Rules.DT
+	for w: Array in spec.get("peg_walls", []):
+		var c := Geometry2D.get_closest_point_to_segment(at, w[0], w[1])
+		var hit := _bounce(at, v, c, Rules.GOLF_FU_PEGS_WALL)
+		if not hit.is_empty():
+			at = hit[0]
+			v = hit[1]
+	shot.pos.x = at.x
+	shot.pos.z = at.y
+	shot.vel.x = v.x
+	shot.vel.z = v.y
 
 
-func ball_bumped(_course: GolfFu, sim: RoundSim, _id: int, shot: GongBall, solid: Array, speed: float) -> void:
-	if int(solid[GolfFuSolids.TAG]) >= 0 and speed > 0.5:
-		var at: Vector2 = solid[GolfFuSolids.A]
-		sim.events.append({"t": "golf_fu_pegs_ping", "x": at.x, "z": at.y, "speed": speed,
-			"k": int(solid[GolfFuSolids.TAG])})
-	shot.pos.y = shot.pos.y  # (nothing more: the bounce is the peg's own)
+## A ball at `at` moving `v` against a post at `c` this thick: [where it is
+## put, its new velocity, its speed into the post], or [] if it is clear. It
+## keeps GOLF_FU_PEGS_BOUNCE of its speed into the post, and at least
+## GOLF_FU_PEGS_GLANCE of it round the post (to the side it was going, else
+## `side`), so a ball meeting a peg square on rolls off round it instead of
+## coming straight back up the board.
+static func _bounce(at: Vector2, v: Vector2, c: Vector2, radius: float, side := 1.0) -> Array:
+	var out := at - c
+	var reach := radius + Rules.GONG_BALL_RADIUS
+	var d := out.length()
+	if d >= reach or d < 0.0001:
+		return []
+	var n := out / d
+	var into := -v.dot(n)
+	if into > 0.0:
+		var t := n.orthogonal()
+		var round := v.dot(t)
+		var way := signf(round) if absf(round) > 0.01 else side
+		round = way * maxf(absf(round), into * Rules.GOLF_FU_PEGS_GLANCE)
+		v = t * round + n * into * Rules.GOLF_FU_PEGS_BOUNCE
+	return [c + n * reach, v, maxf(into, 0.0)]
+
+
+## Less felt drag on the board (a steep lacquered face) and a pull down it
+## (GOLF_FU_PEGS_FALL), so balls tumble through to the slots.
+func ball_drag_mult(course: GolfFu, at: Vector2) -> float:
+	return Rules.GOLF_FU_PEGS_DRAG if _on_board(course.layout(), at) else 1.0
+
+
+static func _on_board(spec: Dictionary, at: Vector2) -> bool:
+	var pc := GolfFuPath.path_coords(spec, at)
+	for entry: Array in spec.get("pegs", []):
+		if pc.x >= float(entry[0]) and pc.x <= float(entry[1]) and absf(pc.y) <= GolfFuPath.width_at(spec, pc.x):
+			return true
+	return false
 
 
 ## Bots: a putt down (or on) the board is aimed at a slant, at the foot of
 ## the slot beside the one straight ahead, so it glances off the pegs
 ## instead of meeting one square on (and coming straight back up).
-func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
+func aim_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 	var spec := course.layout()
 	var s_ball := GolfFuPath.path_coords(spec, ball).x
 	var s_goal := GolfFuPath.path_coords(spec, goal).x
@@ -109,18 +151,7 @@ func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 	return goal
 
 
-## Bots walking into a slot divider go round its far end (the slots open
-## there) instead of pressing against it.
-func bot_walk_to(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
-	if at.distance_to(to) < 0.01:
-		return to
-	var ahead := at + at.direction_to(to) * minf(at.distance_to(to), Rules.GOLF_FU_PEGS_BOT_LOOK)
-	for w: Array in course.layout().get("peg_walls", []):
-		var a: Vector2 = w[0]
-		var b: Vector2 = w[1]
-		if Geometry2D.segment_intersects_segment(at, ahead, a, b) == null:
-			continue
-		var past := b + a.direction_to(b) * Rules.GOLF_FU_PEGS_BOT_LOOK
-		past += (at - Geometry2D.get_closest_point_to_segment(at, a, b)).normalized() * Rules.GOLF_FU_PEGS_BOT_LOOK * 0.5
-		return past
-	return to
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
+	if aim.is_zero_approx():
+		return {}
+	return GolfFuZones.bot_aim(ball, aim, aim_goal(course, ball, GolfFuZones.bot_target(course, ball, aim)))

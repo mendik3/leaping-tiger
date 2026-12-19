@@ -48,6 +48,10 @@ func test_a_ball_struck_out_of_rice_leaves_slower() -> void:
 	var speed := Vector2(ball.vel.x, ball.vel.z).length()
 	t.check(speed < 10.0 * Rules.GOLF_FU_RICE_PACE + 0.1 and speed > 10.0 * Rules.GOLF_FU_RICE_PACE - 1.0,
 		"struck at 10 m/s in the rice, it leaves at %.1f m/s" % speed)
+	for i in 30:
+		sim.step({})
+	var s_now := GolfFu.path_coords(course.layout(), Vector2(ball.pos.x, ball.pos.z)).x
+	t.check(s_now > 65.0, "and the rice does not hold it on the way out (at s %.1f a second later)" % s_now)
 	t.done()
 
 

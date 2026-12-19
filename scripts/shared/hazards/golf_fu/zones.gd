@@ -53,9 +53,10 @@ static func edges(spec: Dictionary, z: Vector4, step := 1.0) -> Array[PackedVect
 	return [left, right]
 
 
-## Whether a ball is on the ground (not flying off a kicker or a drum).
+## Whether a ball is on the ground: not flying off a kicker or a drum, nor
+## falling off an edge (its height is over the floor under it).
 static func grounded(shot: GongBall) -> bool:
-	return shot.pos.y < Rules.GOLF_FU_GROUNDED and shot.vel.y <= 0.0
+	return absf(shot.pos.y) < Rules.GOLF_FU_GROUNDED and shot.vel.y <= 0.0
 
 
 ## The plain test hole builder A's families start from: a 70 m Leg, a bend,
@@ -70,3 +71,18 @@ static func test_hole(title: String, extra: Dictionary, cup_s := 92.0, width := 
 		else:
 			hole[k] = extra[k]
 	return hole
+
+
+## Bots: where a putt from `ball` along `aim` is meant to end up: as far as
+## the cup, at most Rules.GOLF_FU_BOT_REACH m (bot_shot knows the line, not
+## the length).
+static func bot_target(course: GolfFu, ball: Vector2, aim: Vector2) -> Vector2:
+	return ball + aim.normalized() * minf(ball.distance_to(course.cup()), Rules.GOLF_FU_BOT_REACH)
+
+
+## Bots: a bot_shot answer turning `aim` toward `to` ({} when it is the same).
+static func bot_aim(ball: Vector2, aim: Vector2, to: Vector2) -> Dictionary:
+	if ball.distance_to(to) < 0.01:
+		return {}
+	var way := ball.direction_to(to)
+	return {} if way.is_equal_approx(aim.normalized()) else {"aim": way}

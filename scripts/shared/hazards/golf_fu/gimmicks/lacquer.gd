@@ -41,5 +41,5 @@ func friction_mult(course: GolfFu, pos: Vector3) -> float:
 	return 1.0 / Rules.GOLF_FU_LACQUER_KNOCK if on(course, Vector2(pos.x, pos.z)) else 1.0
 
 
-func bot_pace(course: GolfFu, ball: Vector2, _goal: Vector2) -> float:
-	return Rules.GOLF_FU_LACQUER_BOT_PACE if on(course, ball) else 1.0
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, _aim: Vector2, charge: float) -> Dictionary:
+	return {"charge": charge * Rules.GOLF_FU_LACQUER_BOT_PACE} if on(course, ball) else {}

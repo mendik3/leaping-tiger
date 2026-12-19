@@ -45,17 +45,37 @@ func test_a_ball_left_by_the_charm_comes_to_rest() -> void:
 	t.done()
 
 
+func test_it_glues_nothing_and_a_resting_ball_stays_put() -> void:
+	var r: Array = _roll(_at(50.0, 0.3 + 2.8 - 2.0), Vector2.ZERO, 120)
+	var ball: GongBall = r[0]
+	var course: GolfFu = r[2]
+	var rest := _at(50.0, 1.1)
+	t.check(Vector2(ball.pos.x, ball.pos.z).distance_to(rest) < 0.01, "a ball resting 1.7 m from the charm never creeps")
+	# Putts across its field from many lines and paces: few end on the charm.
+	var charm: Vector3 = course.layout()["magnet_charms"][0]
+	var on := 0
+	var n := 0
+	for across: float in [-1.0, 0.5, 2.0, 3.6, 5.0]:
+		for pace: float in [3.0, 5.0, 7.0, 9.0]:
+			var end: GongBall = _roll(_at(43.0, across), Vector2(pace, 0), 240)[0]
+			n += 1
+			var d := Vector2(end.pos.x, end.pos.z).distance_to(Vector2(charm.x, charm.y))
+			on += 1 if d < Rules.GOLF_FU_MAGNETS_CHARM + Rules.GONG_BALL_RADIUS + 0.3 else 0
+	t.check(on * 5 <= n, "%d of %d putts across it end against the charm (at most a fifth)" % [on, n])
+	t.done()
+
+
 func test_bots_lead_round_it_and_hole_out() -> void:
 	var sim := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := sim.hazard as GolfFu
 	var ball := _at(42.0, 1.5)
-	var goal := course.bot_goal(ball, course.cup())
+	var goal := (course.family("magnets") as GolfFuMagnets).aim_goal(course, ball, course.cup())
 	var spec := course.layout()
 	var speed := sqrt(pow(Rules.GOLF_FU_CUP_SPEED * 0.6, 2) + 2.0 * Rules.GONG_BALL_FRICTION * ball.distance_to(course.cup()))
 	var led := GolfFuMagnets.nearest_pass(spec, ball, ball.direction_to(goal), speed, course.cup())
 	var straight := GolfFuMagnets.nearest_pass(spec, ball, ball.direction_to(course.cup()), speed, course.cup())
 	t.check(led <= straight, "its lead passes the cup nearer (%.2f m against %.2f)" % [led, straight])
 	for animal: String in ["elephant", "duck", "monkey"]:
-		var took := GolfFuTestKitA.solo(HOLE, animal, 150.0)
-		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := GolfFuTestKitA.solo(HOLE, animal, 100.0)
+		t.check(took < 100.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()

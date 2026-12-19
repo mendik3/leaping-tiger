@@ -161,7 +161,7 @@ func test_bots_wait_for_a_clear_moment_or_take_the_clear_lane() -> void:
 	var spot := _at(20.0, 1.3)
 	course.ball_for(1).pos = Vector3(spot.x, 0, spot.y)
 	traps.streak[1] = [0, 2]
-	var lane := GolfFu.path_coords(course.layout(), course.bot_goal(spot, goal)).y
+	var lane := GolfFu.path_coords(course.layout(), (course.family("traps") as GolfFuTraps).lane_goal(course, 1, spot, goal)).y
 	t.check(lane > -4.2 and lane < -1.9, "thrown back twice by it, it putts down the clear lane (across %.1f)" % lane)
 	t.done()
 

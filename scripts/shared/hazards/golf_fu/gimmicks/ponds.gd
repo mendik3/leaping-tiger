@@ -49,7 +49,7 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 
 
 ## Bots walk round the water like round a Bumper, never through it.
-func bot_walk_to(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
+func bot_goal(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
 	var d0 := at.distance_to(to)
 	if d0 < 0.01:
 		return to
@@ -73,3 +73,42 @@ func bot_walk_to(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
 		turned = true
 	# Round its rim: a spot a little ahead that way instead.
 	return at + way * minf(d0, Rules.GOLF_FU_PONDS_BOT_LOOK) if turned else to
+
+
+## Bots (GolfFuGimmick.bot_shot): a putt whose roll (a Fighter's power taken
+## as 1) would run into the water is played softer, down to
+## GOLF_FU_PONDS_BOT_EASE_MAX less charge, to stop short of it; if that does
+## not keep it out, it is played anyway. (Turning the aim off the bot's own
+## line can leave the ball outside its Swing, so it does not.)
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
+	if aim.is_zero_approx() or course.layout().get("pond_waters", []).is_empty():
+		return {}
+	var speed := Rules.GOLF_FU_PONDS_BOT_TAP if charge <= 0.0 \
+		else Rules.PROP_KICK_MIN + charge * (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+	var way := aim.normalized()
+	if not wets(course, ball, way, speed):
+		return {}
+	var softer := charge - Rules.GOLF_FU_PONDS_BOT_EASE
+	while charge > 0.0 and softer >= charge - Rules.GOLF_FU_PONDS_BOT_EASE_MAX and softer > 0.0:
+		var v := Rules.PROP_KICK_MIN + softer * (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+		if not wets(course, ball, way, v):
+			return {"charge": softer}
+		softer -= Rules.GOLF_FU_PONDS_BOT_EASE
+	return {}
+
+
+## Whether a ball rolled from `ball` along `way` at `speed` (the felt's drag,
+## no rails) comes to the water before it stops.
+static func wets(course: GolfFu, ball: Vector2, way: Vector2, speed: float) -> bool:
+	var spec := course.layout()
+	var at := ball
+	var v := speed
+	while v > 0.0:
+		at += way * v * Rules.GOLF_FU_PONDS_BOT_STEP_TIME
+		v -= Rules.GONG_BALL_FRICTION * Rules.GOLF_FU_PONDS_BOT_STEP_TIME
+		if GolfFuPath.edge_room(spec, at) < 0.0:
+			return false  # off the floor or into a rail first
+		for w: Vector3 in spec.get("pond_waters", []):
+			if at.distance_to(Vector2(w.x, w.y)) < w.z + Rules.GOLF_FU_PONDS_BOT_MARGIN:
+				return true
+	return false

@@ -63,7 +63,7 @@ func test_fighters_in_the_stream_drift_downstream() -> void:
 func test_bots_aim_clear_of_the_stream_and_hole_out() -> void:
 	var sim := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := sim.hazard as GolfFu
-	var goal := course.bot_goal(_at(8.0, -1.0), _at(40.0, -3.5))
+	var goal := (course.family("streams") as GolfFuStreams).aim_goal(course, _at(8.0, -1.0), _at(40.0, -3.5))
 	t.check(GolfFu.path_coords(course.layout(), goal).y > -1.6, "a putt aimed into the stream is moved across, clear of it")
 	for animal: String in ["elephant", "duck", "monkey"]:
 		var took := GolfFuTestKitA.solo(HOLE, animal, 150.0)

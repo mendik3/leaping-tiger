@@ -33,13 +33,61 @@ static func cup_spot(spec: Dictionary, t: float) -> Vector2:
 	return cup + Vector2(-d.y, d.x) * across_at(spec, t)
 
 
+## A ball at rest that the sliding cup reaches is not holed (a parked ball
+## would drop within a few seconds otherwise): the cup's rim pushes it along
+## ahead of it instead. Only a rolling ball holes.
+func ball_step(course: GolfFu, _sim: RoundSim, _id: int, shot: GongBall) -> bool:
+	if Vector2(shot.vel.x, shot.vel.z).length() > Rules.GOLF_FU_CUP_TRACK_PARKED or not GolfFuZones.grounded(shot):
+		return false
+	var cup := course.cup()
+	var at := Vector2(shot.pos.x, shot.pos.z)
+	var off := at - cup
+	if off.length() > Rules.GOLF_FU_CUP_RADIUS + Rules.GOLF_FU_CUP_TRACK_RIM:
+		return false
+	var later := cup_spot(course.layout(), course.clock + Rules.DT)
+	var way := off.normalized() if off.length() > 0.01 else cup.direction_to(later)
+	var put := cup + way * (Rules.GOLF_FU_CUP_RADIUS + Rules.GOLF_FU_CUP_TRACK_RIM + 0.01)
+	shot.pos.x = put.x
+	shot.pos.z = put.y
+	shot.vel = Vector3.ZERO
+	return true
+
+
 func cup_at(course: GolfFu, _cup: Vector2) -> Vector2:
 	return cup_spot(course.layout(), course.clock)
 
 
 ## Bots: aim where the cup will be when the ball gets there.
-func bot_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
-	if not goal.is_equal_approx(course.cup()):
-		return goal
-	var arrive := course.clock + ball.distance_to(goal) / Rules.GOLF_FU_CUP_TRACK_BOT_SPEED
-	return cup_spot(course.layout(), arrive)
+## Bots (GolfFuGimmick.bot_shot): near the cup, putt at the end of the
+## groove nearer the ball, where the cup lingers, timed to arrive while it is
+## there (within GOLF_FU_CUP_TRACK_BOT_TOL m of the end), charged for that
+## distance; till then, wait.
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
+	var spec := course.layout()
+	var d_cup := ball.distance_to(course.cup())
+	var track: Array = spec.get("cup_track", [])
+	if track.size() < 3 or d_cup > Rules.GOLF_FU_CUP_TRACK_BOT_NEAR or aim.is_zero_approx():
+		return {}
+	var arrive := Rules.GOLF_FU_CUP_SPEED * Rules.GOLF_FU_CUP_TRACK_BOT_ARRIVE
+	if charge <= 0.0:
+		# A tap (too near for a Swing; it goes straight on): wait until the cup
+		# will be on its line as it gets there.
+		var tap_roll := d_cup / maxf(arrive, 0.1)
+		var then := cup_spot(spec, course.clock + Rules.GOLF_FU_CUP_TRACK_BOT_TAP + tap_roll)
+		var off := absf((then - ball).cross(aim.normalized()))
+		return {} if off < Rules.GOLF_FU_CUP_RADIUS * 0.5 else {"wait": true}
+	var ends: Array[float] = [float(track[0]), float(track[1])]
+	var base: Vector2 = spec["cup"]
+	var d: Vector2 = GolfFuPath.path_at(spec, GolfFuPath.path_coords(spec, base).x)[1]
+	var right := Vector2(-d.y, d.x)
+	var end := ends[0] if ball.distance_to(base + right * ends[0]) < ball.distance_to(base + right * ends[1]) else ends[1]
+	var spot := base + right * end
+	var need := sqrt(arrive * arrive + 2.0 * Rules.GONG_BALL_FRICTION * ball.distance_to(spot))
+	var roll := (need - arrive) / Rules.GONG_BALL_FRICTION
+	# The charge that sends it there (a Fighter's power taken as 1).
+	var span := Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN
+	var to := clampf((need - Rules.PROP_KICK_MIN) / span, 0.0, Rules.GOLF_FU_BOT_CHARGE_MAX)
+	var when := course.clock + to * Rules.GOLF_FU_CUP_TRACK_BOT_CHARGE + roll
+	if absf(across_at(spec, when) - end) > Rules.GOLF_FU_CUP_TRACK_BOT_TOL:
+		return {"wait": true}
+	return {"aim": ball.direction_to(spot), "charge": to}

@@ -71,8 +71,8 @@ func test_fighters_skid_on_lacquer() -> void:
 func test_bots_putt_softer_on_lacquer() -> void:
 	var sim := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := sim.hazard as GolfFu
-	t.check(is_equal_approx(course.bot_pace(_at(40.0), _at(80.0)), Rules.GOLF_FU_LACQUER_BOT_PACE)
-		and is_equal_approx(course.bot_pace(_at(10.0), _at(25.0)), 1.0), "a bot's putt is softer from the lacquer only")
+	t.check(is_equal_approx(float(course.bot_shot(1, _at(40.0), Vector2.RIGHT, 0.5).get("charge", 0.5)), 0.5 * Rules.GOLF_FU_LACQUER_BOT_PACE)
+		and course.bot_shot(1, _at(10.0), Vector2.RIGHT, 0.5).is_empty(), "a bot's putt is softer from the lacquer only")
 	t.done()
 
 

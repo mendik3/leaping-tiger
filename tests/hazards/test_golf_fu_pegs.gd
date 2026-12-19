@@ -40,20 +40,49 @@ func test_the_board_is_deterministic_and_the_pegs_bounce() -> void:
 	t.done()
 
 
-func test_the_widest_fighter_fits_between_the_test_boards_pegs() -> void:
-	var spec := GolfFu.course(HOLE)
-	var entry: Array = spec["pegs"][0]
-	var widest := 0.0
-	for arch: String in Rules.ARCHETYPES:
-		widest = maxf(widest, float(Rules.archetype(arch)["radius"]))
-	t.check(GolfFuPegs.walker_fits(GolfFuPath.width_at(spec, float(entry[0])), float(entry[2]), widest),
-		"a %.2f m radius fighter fits between test_pegs' pegs" % widest)
-	t.check(not GolfFuPegs.walker_fits(4.5, 1.6, widest), "(at the spec's 1.6 m it would not)")
+func test_fighters_walk_through_the_pegs() -> void:
+	var sim := GolfFuTestKit.round_on(HOLE, ["elephant"])
+	var course := sim.hazard as GolfFu
+	var spec := course.layout()
+	var peg: Vector2 = spec["peg_spots"][4]
+	var f: Fighter = sim.fighters[1]
+	t.check(course.solids(0.0).filter(func(x: Array) -> bool: return String(x[GolfFuSolids.OWNER]) == "pegs").is_empty(),
+		"the pegs and dividers are no solids")
+	var from := peg - Vector2(2.0, 0.0)
+	GolfFuTestKit.put(f, from)
+	var input := InputFrame.new()
+	input.move = Vector2(1, 0)
+	for i in 30:
+		sim.step({1: input})
+	t.check(f.pos.x > peg.x + 0.5, "a heavy walks straight over a peg (%.1f m past it)" % (f.pos.x - peg.x))
+	t.done()
+
+
+func test_most_balls_tumble_through_to_the_slots() -> void:
+	var through := 0
+	var n := 0
+	for across: float in [-1.5, -0.4, 0.0, 0.7, 1.6]:
+		for speed: float in [5.0, 9.0, 14.0]:
+			var sim := GolfFuTestKit.round_on(HOLE, ["tiger"])
+			var course := sim.hazard as GolfFu
+			var spec := course.layout()
+			GolfFuTestKit.put(sim.fighters[1], GolfFu.path_point(spec, 10.0, 3.0))
+			var ball := course.ball_for(1)
+			var from := GolfFu.path_point(spec, 26.0, across)
+			ball.pos = Vector3(from.x, 0, from.y)
+			ball.vel = Vector3(speed, 0, 0)
+			var best := 0.0
+			for i in 240:
+				sim.step({})
+				best = maxf(best, GolfFu.path_coords(spec, Vector2(ball.pos.x, ball.pos.z)).x)
+			n += 1
+			through += 1 if best >= 45.0 else 0
+	t.check(through * 5 >= n * 4, "%d of %d balls sent down the board reach the slots within 8 s" % [through, n])
 	t.done()
 
 
 func test_a_lone_bot_holes_out_down_the_board() -> void:
 	for animal: String in ["elephant", "duck", "monkey"]:
-		var took := GolfFuTestKitA.solo(HOLE, animal, 150.0)
-		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := GolfFuTestKitA.solo(HOLE, animal, 100.0)
+		t.check(took < 100.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()

@@ -69,14 +69,38 @@ func test_a_ball_holes_only_where_the_cup_is() -> void:
 	t.done()
 
 
-func test_bots_lead_the_cup_and_hole_out() -> void:
+func test_a_parked_ball_is_pushed_along_not_holed() -> void:
 	var sim := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := sim.hazard as GolfFu
-	var ball := GolfFu.path_point(course.layout(), 40.0, 0.0)
-	var goal := course.bot_goal(ball, course.cup())
-	var lead := GolfFuCupTrack.cup_spot(course.layout(), course.clock + ball.distance_to(course.cup()) / Rules.GOLF_FU_CUP_TRACK_BOT_SPEED)
-	t.check(goal.is_equal_approx(lead), "a bot aims where the cup will be")
+	var spec := course.layout()
+	GolfFuTestKit.put(sim.fighters[1], GolfFu.path_point(spec, 20.0, 0.0))
+	course.strokes[1] = 1
+	var spot := GolfFuCupTrack.cup_spot(spec, 1.0)  # on the groove, the cup on its way there
+	var ball := course.ball_for(1)
+	ball.pos = Vector3(spot.x, 0, spot.y)
+	ball.vel = Vector3.ZERO
+	for i in 180:
+		sim.step({})
+	t.check(not course.holed, "a ball resting on the groove is not holed as the cup slides under it")
+	t.done()
+
+
+func test_bots_putt_at_the_groove_s_end_as_the_cup_gets_there() -> void:
+	var sim := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := sim.hazard as GolfFu
+	var ball := GolfFu.path_point(course.layout(), 44.0, 0.0)
+	var waited := false
+	var went := false
+	for i in 200:
+		sim.step({})
+		var say := course.bot_shot(1, ball, ball.direction_to(course.cup()), 0.3)
+		waited = waited or bool(say.get("wait", false))
+		if say.has("aim") and not went:
+			went = true
+			var end := GolfFu.path_coords(course.layout(), ball + (say["aim"] as Vector2) * 6.0).y
+			t.check(absf(absf(end) - 3.0) < 0.6, "it putts at an end of the groove (across %.1f)" % end)
+	t.check(waited and went, "it waits for the cup, then putts")
 	for animal: String in ["elephant", "duck", "monkey"]:
-		var took := GolfFuTestKitA.solo(HOLE, animal, 150.0)
-		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := GolfFuTestKitA.solo(HOLE, animal, 100.0)
+		t.check(took < 100.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()

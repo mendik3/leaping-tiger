@@ -13,9 +13,6 @@ extends GolfFuGimmick
 ## Hole data "see_saws": [[s from, s to, half-width], ...], both ends on the
 ## centreline (GolfFuFloor.strip). Its look: arena_views/golf_fu/see_saws.gd.
 
-## How far it tips before an end touches down (the moment's event).
-const TOUCH := 0.95
-
 ## Per see-saw, in data order: its tilt.
 var tilts: Array[float] = []
 
@@ -89,7 +86,7 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 		var target := clampf(moment / Rules.GOLF_FU_SEESAW_STIFF, -1.0, 1.0)
 		var before := tilts[i]
 		tilts[i] = move_toward(before, target, Rules.GOLF_FU_SEESAW_RATE * Rules.DT)
-		if absf(tilts[i]) >= TOUCH and absf(before) < TOUCH:
+		if absf(tilts[i]) >= Rules.GOLF_FU_SEESAW_TOUCH and absf(before) < Rules.GOLF_FU_SEESAW_TOUCH:
 			sim.events.append({"t": "golf_fu_see_saws_thump", "i": i, "end": signf(tilts[i])})
 
 
