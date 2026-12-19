@@ -5,7 +5,7 @@ extends SceneTree
 ## screen for its delay, hides again, pulses; the hole map builds for every
 ## winding hole and test hole; BallMovedFx marks the own ball's landing, ends
 ## its mark and frees what it made. Run with (fails on any SCRIPT ERROR too):
-##   godot --headless --fixed-fps 60 --path . --script res://tests/client/test_golf_fu_hud.gd
+##   godot --headless --fixed-fps 60 --path . --script res://tests/client/test_golf_fu_hud_look.gd
 
 const DT := 1.0 / 60.0
 

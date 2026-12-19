@@ -10,8 +10,9 @@ extends Control
 ## tag does.
 ##
 ## Client only, look only: set_hole() once per hole (the fixed shape, from
-## GolfFuPath and the resolved hole), set_marks() each frame from what the
-## client already draws. Sizes are in the HUD's 1280x720 canvas.
+## GolfFuPath and the resolved hole, mapped once and drawn only then),
+## set_marks() each frame from what the client already draws (only the small
+## marks layer, a child, redraws). Sizes are in the HUD's 1280x720 canvas.
 
 const MAX_SIZE := Vector2(250, 190)  ## the map's box at most (the hole fitted in it, its shape kept)
 const PAD := 10.0  ## inside the frame
@@ -40,12 +41,29 @@ var _offset := Vector2.ZERO
 ## [kind, (x, z), colour, own, front-runner]: drawn in order (balls first).
 var _marks: Array = []
 var _hole := ""
+## The fixed shape in map pixels, worked out once per hole.
+var _edge_px: Array[PackedVector2Array] = []
+var _fair_px: Array[PackedVector2Array] = []
+var _bridge_px: Array[PackedVector2Array] = []
+var _frame: StyleBoxFlat
+var _marks_layer: Control
 
 
 func _init() -> void:
 	name = "GolfFuHoleMap"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	_frame = StyleBoxFlat.new()
+	_frame.bg_color = FRAME
+	_frame.set_corner_radius_all(8)
+	_frame.border_color = Color(UiStyle.GOLD, 0.55)
+	_frame.set_border_width_all(1)
+	_marks_layer = Control.new()
+	_marks_layer.name = "Marks"
+	_marks_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marks_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_marks_layer)
+	_marks_layer.draw.connect(_draw_marks)
 
 
 ## The hole to draw (its resolved spec, GolfFu.layout()); only winding holes
@@ -96,6 +114,14 @@ func set_hole(id: String, spec: Dictionary) -> void:
 	_scale = minf(room.x / maxf(1.0, _bounds.size.x), room.y / maxf(1.0, _bounds.size.y))
 	size = _bounds.size * _scale + Vector2(PAD, PAD) * 2.0
 	_offset = Vector2(PAD, PAD) - _bounds.position * _scale
+	_edge_px.clear()
+	_fair_px.clear()
+	_bridge_px.clear()
+	for q: PackedVector2Array in _quads:
+		_edge_px.append(_to_map_all(_grow(q, 0.9)))
+		_fair_px.append(_to_map_all(q))
+	for b: PackedVector2Array in _bridges:
+		_bridge_px.append(_to_map_all(b))
 	queue_redraw()
 
 
@@ -113,40 +139,43 @@ func place(rect: Rect2, lift := 0.0) -> void:
 ## Each frame: marks is [[Mark, (x, z), colour, own, front-runner], ...].
 func set_marks(marks: Array) -> void:
 	_marks = marks
-	queue_redraw()
+	_marks_layer.queue_redraw()
 
 
 func to_map(at: Vector2) -> Vector2:
 	return at * _scale + _offset
 
 
+## The fixed hole: drawn once per hole (set_hole), not each frame.
 func _draw() -> void:
 	if _quads.is_empty():
 		return
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = FRAME
-	frame.set_corner_radius_all(8)
-	frame.border_color = Color(UiStyle.GOLD, 0.55)
-	frame.set_border_width_all(1)
-	draw_style_box(frame, Rect2(Vector2.ZERO, size))
+	draw_style_box(_frame, Rect2(Vector2.ZERO, size))
 	# The fairway: a darker edge under it, then the felt.
-	for q: PackedVector2Array in _quads:
-		draw_colored_polygon(_to_map_all(_grow(q, 0.9)), FAIRWAY_EDGE)
-	for q: PackedVector2Array in _quads:
-		draw_colored_polygon(_to_map_all(q), FAIRWAY)
+	for q: PackedVector2Array in _edge_px:
+		draw_colored_polygon(q, FAIRWAY_EDGE)
+	for q: PackedVector2Array in _fair_px:
+		draw_colored_polygon(q, FAIRWAY)
 	for r: Rect2 in _pond_rects:
 		draw_rect(Rect2(to_map(r.position), r.size * _scale), WATER)
 	for p: Vector3 in _ponds:
 		draw_circle(to_map(Vector2(p.x, p.y)), maxf(1.5, p.z * _scale), WATER)
-	for b: PackedVector2Array in _bridges:
-		draw_colored_polygon(_to_map_all(b), BRIDGE)
-	# The tee: a pale bar; the cup: a flag.
+	for b: PackedVector2Array in _bridge_px:
+		draw_colored_polygon(b, BRIDGE)
+	# The tee: a pale dot; the cup: a flag.
 	draw_circle(to_map(_tee), 3.0, Color(1, 1, 1, 0.75))
 	var cup := to_map(_cup)
 	draw_circle(cup, 3.0, UiStyle.INK)
 	draw_line(cup, cup + Vector2(0, -13), UiStyle.INK, 1.5)
 	draw_colored_polygon(PackedVector2Array([cup + Vector2(0, -13), cup + Vector2(8, -10), cup + Vector2(0, -7)]),
 		UiStyle.LACQUER_HOT)
+
+
+## The balls and fighters, on the marks layer (each frame).
+func _draw_marks() -> void:
+	if _quads.is_empty():
+		return
+	var layer := _marks_layer
 	var ink := Color(0.09, 0.06, 0.05)
 	# The own fighter's line to its ball.
 	var own_ball := Vector2.INF
@@ -158,31 +187,31 @@ func _draw() -> void:
 			else:
 				own_fighter = to_map(m[1])
 	if own_ball.is_finite() and own_fighter.is_finite():
-		draw_dashed_line(own_fighter, own_ball, Color(1, 1, 1, 0.55), 1.2, 3.0)
+		layer.draw_dashed_line(own_fighter, own_ball, Color(1, 1, 1, 0.55), 1.2, 3.0)
 	for m: Array in _marks:
 		var at := to_map(m[1])
 		var c: Color = m[2]
 		if int(m[0]) == Mark.BALL:
-			draw_circle(at, 3.6 if bool(m[3]) else 3.0, c)
-			draw_circle(at, 2.0, Color.WHITE)
+			layer.draw_circle(at, 3.6 if bool(m[3]) else 3.0, c)
+			layer.draw_circle(at, 2.0, Color.WHITE)
 		else:
 			var r := 5.5 if bool(m[3]) else 4.5
-			draw_circle(at, r + 1.5, Color.WHITE if bool(m[3]) else ink)
-			draw_circle(at, r, c)
+			layer.draw_circle(at, r + 1.5, Color.WHITE if bool(m[3]) else ink)
+			layer.draw_circle(at, r, c)
 			if bool(m[4]):
-				_lantern(at + Vector2(0, -r - 8.0))
+				_lantern(layer, at + Vector2(0, -r - 8.0))
 
 
 ## The Front-runner's red paper lantern over its dot.
-func _lantern(at: Vector2) -> void:
+static func _lantern(layer: CanvasItem, at: Vector2) -> void:
 	var body := PackedVector2Array()
 	for i in 16:
 		var a := TAU * float(i) / 16.0
 		body.append(at + Vector2(cos(a) * 4.5, sin(a) * 6.0))
-	draw_colored_polygon(body, LANTERN)
-	draw_polyline(body + PackedVector2Array([body[0]]), Color(0.09, 0.06, 0.05), 1.2, true)
-	draw_line(at + Vector2(-2.5, -6.5), at + Vector2(2.5, -6.5), LANTERN_GOLD, 2.0)
-	draw_line(at + Vector2(-2.5, 6.5), at + Vector2(2.5, 6.5), LANTERN_GOLD, 2.0)
+	layer.draw_colored_polygon(body, LANTERN)
+	layer.draw_polyline(body + PackedVector2Array([body[0]]), Color(0.09, 0.06, 0.05), 1.2, true)
+	layer.draw_line(at + Vector2(-2.5, -6.5), at + Vector2(2.5, -6.5), LANTERN_GOLD, 2.0)
+	layer.draw_line(at + Vector2(-2.5, 6.5), at + Vector2(2.5, 6.5), LANTERN_GOLD, 2.0)
 
 
 func _to_map_all(q: PackedVector2Array) -> PackedVector2Array:

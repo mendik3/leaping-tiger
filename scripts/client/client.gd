@@ -345,6 +345,8 @@ func _ready() -> void:
 	if opts.has("settings"):
 		GameSettings.path_override = String(opts["settings"])
 	GameSettings.keep_window = opts.has("window-size")
+	_golf_hud_demo = opts.has("golf-hud-demo") and OS.is_debug_build()
+	_golf_hud_test = opts.has("golf-hud-test") and OS.is_debug_build()
 	MenuKit.ensure_actions()
 	GameSettings.current().bindings.apply_to_input_map()  # the player's own match menu button
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
@@ -1703,6 +1705,9 @@ func _aim_targets() -> Array[Vector2]:
 ## Plays by itself with the shared BotBrain, chasing the nearest opponent
 ## (in Teams mode, only the other team), from the local simulation.
 func _bot_input(f: InputFrame) -> void:
+	if _golf_hud_test and _hazard is GolfFu:
+		_golf_hud_test_input(f)
+		return
 	var b := _brain.think_in_sim(Net.session.match_sim.sim, my_id)
 	f.move = b.move
 	f.aim = b.aim
@@ -1880,8 +1885,7 @@ func _process(delta: float) -> void:
 			_hair_clone.look(id, view, me.state, me.animal, true)
 			_fishing_line.look(id, view, me.state, me.state_time, me.animal, _views)
 			_sig_fx.light_look(id, view, me.animal, me.sig_buff, me.slow_time, delta)
-			_front_runner_look(view, me.front_runner or (opts.has("golf-hud-demo") and _hazard is GolfFu
-				and float(latest.get("ft", 0.0)) >= GOLF_HUD_DEMO_LANTERN), delta)
+			_front_runner_look(view, me.front_runner or _golf_hud_demo_lantern(), delta)
 			continue
 		var pa := _fighter_array(a, id)
 		var pb := _fighter_array(b, id)
@@ -3139,16 +3143,20 @@ func _golf_fu_hud(delta: float) -> void:
 	var ball_at := _drawn_ball(course, own_ball) if own_ball != null else Vector3.ZERO
 	var arrow_was := _ball_arrow.is_showing()
 	_ball_arrow.track(_camera, ball_at, _own_pos,
-		own_ball != null and me != null and ph == RoundSim.Phase.FIGHT and not holed and ball_at.y > -3.0, delta)
+		own_ball != null and me != null and ph == RoundSim.Phase.FIGHT and not holed
+		and own_ball.pos.y > GolfFuBallWatch.HIDDEN_Y, delta)
 	if opts.has("screenshot") and shown:
 		if _ball_arrow.is_showing() and not arrow_was:
 			_queue_boss_shot("golf_fu_arrow")
+	if _golf_hud_test and _ball_arrow.is_showing() and not arrow_was:
+		print("[golf-hud] arrow shown: own ball %d m away" % roundi(Vector2(ball_at.x - _own_pos.x, ball_at.z - _own_pos.z).length()))
 		if ph == RoundSim.Phase.COUNTDOWN and float(latest.get("pt", 9.0)) < 0.3 and not _boss_shot_tags.has("fly_r%d" % _round):
 			_boss_shot_tags["fly_r%d" % _round] = 1  # the flyover, once a Round
 			for k in ["golf_fu_fly_1", "golf_fu_fly_2", "golf_fu_fly_3"]:
 				_queue_boss_shot(k)
-	if shown and opts.has("golf-hud-demo"):
-		_golf_hud_demo(course)
+	if shown and _golf_hud_demo_lantern() and opts.has("screenshot") and not _boss_shot_tags.has("demo_lantern"):
+		_boss_shot_tags["demo_lantern"] = 1
+		_queue_boss_shot("front_runner")
 	_hole_map.set_hole(_arena_id if shown else "", course.layout() if shown else {})
 	_hole_map.visible = shown and _hole_map.has_map() and ph != RoundSim.Phase.OVER
 	if not _hole_map.visible:
@@ -3179,17 +3187,14 @@ func _drawn_ball(course: GolfFu, shot: GongBall) -> Vector3:
 	return Vector3(shot.pos.x, course.ground_height(shot.pos) + shot.pos.y + Rules.GONG_BALL_RADIUS, shot.pos.z)
 
 
-## After each snapshot: the balls moved somewhere else (GolfFuBallWatch) get
-## their "your ball went HERE" moment (BallMovedFx); the own ball's off-screen
-## arrow pulses.
+## After each snapshot: the balls moved somewhere else (GolfFuBallWatch, from
+## confirmed events only) get their "your ball went HERE" moment (BallMovedFx);
+## the own ball's off-screen arrow pulses.
 func _golf_fu_moves(course: GolfFu) -> void:
 	var at := {}
 	for id: int in course.balls:
 		at[id] = course.ball_for(id).pos
-	_ball_watch.watch(at, LookTime.now())
-	for id: int in _ball_watch.take_undone():
-		if id == my_id and is_instance_valid(_ball_moved):
-			_ball_moved.stop()
+	_ball_watch.watch(at)
 	for m: Array in _ball_watch.take():
 		_ball_went_here(course, int(m[0]), m[1], m[2])
 
@@ -3206,38 +3211,84 @@ func _ball_went_here(course: GolfFu, id: int, from: Vector2, to: Vector2) -> voi
 	if id == my_id:
 		_ball_arrow.pulse()
 		_sfx.play("ui_click", -10.0, 1.4)  # a soft tick: quiet enough not to stack
+		if _golf_hud_test:
+			if _hud_test_step == 2:
+				_hud_test_step = 3
+			print("[golf-hud] HERE: own ball moved %.1f m to (%.1f, %.1f)" % [from.distance_to(to), to.x, to.y])
 		if opts.has("screenshot"):
 			_queue_boss_shot("golf_fu_here_streak")
 			_queue_boss_shot("golf_fu_here")
 
 
-## --golf-hud-demo (debug, look only): in a Golf-Fu fight the own fighter wears
-## the Front-runner's lantern from GOLF_HUD_DEMO_LANTERN s, and its ball gets a
-## "went HERE" moment at each of GOLF_HUD_DEMO_MOVES s (from 25 m on toward the
-## cup to where it is), so they can be seen without waiting for the real thing.
+## --golf-hud-demo (debug builds only, look only): in a Golf-Fu fight the own
+## fighter wears the Front-runner's lantern from GOLF_HUD_DEMO_LANTERN s, to see
+## it without waiting for a 15 m lead.
 const GOLF_HUD_DEMO_LANTERN := 6.0
-const GOLF_HUD_DEMO_MOVES: Array[float] = [9.0, 21.0, 33.0]
 
 
-func _golf_hud_demo(course: GolfFu) -> void:
-	var ft := float(latest.get("ft", 0.0))
-	var shot := course.ball_for(my_id)
-	if shot == null or int(latest.get("ph", -1)) != RoundSim.Phase.FIGHT:
+func _golf_hud_demo_lantern() -> bool:
+	return _golf_hud_demo and _hazard is GolfFu and float(latest.get("ft", 0.0)) >= GOLF_HUD_DEMO_LANTERN
+
+
+## --golf-hud-test (debug builds only, with --bot; tests/client/golf_fu_hud_live.sh):
+## the own golfer plays a scripted Proving Ground instead of the bot brain, to
+## drive the real HERE and arrow paths. Putts, at full charge unless said, from
+## GOLF_HUD_TEST_STAND m behind the ball once it is at rest:
+## 0. along the first Leg to beside its rail-less stretch, charged just to get there;
+## 1. off that stretch into the gap between the Plank and the Bridge: a real
+##    Dunk, put back by the sim's confirmed events (the HERE moment);
+## 2. (waiting for it to come back) 3. back up the Leg toward the tee, full,
+##    then standing still while it rolls off screen (the arrow).
+const GOLF_HUD_TEST_AIMS: Array[Vector2] = [Vector2(30.0, -1.5), Vector2(-0.1, -12.0), Vector2.ZERO, Vector2(0.0, 2.5)]
+const GOLF_HUD_TEST_GAP := 1  ## the putt whose aim is a world (x, z) spot, not path (s, across)
+const GOLF_HUD_TEST_STAND := 1.3  ## m behind the ball to swing from
+var _golf_hud_demo := false
+var _golf_hud_test := false
+var _hud_test_step := 0
+var _hud_test_since := 0.0
+var _hud_test_from := Vector2.INF  ## where the ball was when the last putt was let go
+
+
+func _golf_hud_test_input(f: InputFrame) -> void:
+	var course := _hazard as GolfFu
+	if course == null or me == null or int(latest.get("ph", -1)) != RoundSim.Phase.FIGHT:
 		return
-	if ft >= GOLF_HUD_DEMO_LANTERN and not _boss_shot_tags.has("demo_lantern") and opts.has("screenshot"):
-		_boss_shot_tags["demo_lantern"] = 1
-		_queue_boss_shot("front_runner")
-	for at: float in GOLF_HUD_DEMO_MOVES:
-		var tag := "demo_move_%d" % roundi(at)
-		if ft >= at and not _boss_shot_tags.has(tag):
-			_boss_shot_tags[tag] = 1
-			var to := Vector2(shot.pos.x, shot.pos.z)
-			var from := to + Vector2(25.0, 0.0)
-			var spec := course.layout()
-			if GolfFu.winds(spec):
-				var s := float(GolfFu.path_nearest(spec, to)[1])
-				from = GolfFu.path_point(spec, minf(s + 25.0, GolfFuPath.path_length(spec)), 0.0)
-			_ball_went_here(course, my_id, from, to)
+	var shot := course.ball_for(my_id)
+	if shot == null:
+		return
+	var ft := float(latest.get("ft", 0.0))
+	if _hud_test_step == 2 and ft - _hud_test_since > 6.0:
+		print("[golf-hud] no Dunk came of the putt into the gap (ball at %.1f, %.1f, %.1f)" % [shot.pos.x, shot.pos.y, shot.pos.z])
+		_hud_test_step = 3
+	if _hud_test_step == 2 or _hud_test_step >= GOLF_HUD_TEST_AIMS.size():
+		return
+	var spec := course.layout()
+	var aim: Vector2 = GOLF_HUD_TEST_AIMS[_hud_test_step]
+	var goal := aim if _hud_test_step == GOLF_HUD_TEST_GAP else GolfFu.path_point(spec, aim.x, aim.y)
+	var ball := Vector2(shot.pos.x, shot.pos.z)
+	var at := Vector2(me.pos.x, me.pos.z)
+	var dir := ball.direction_to(goal)
+	f.aim = dir
+	if me.state == Fighter.State.CHARGING:
+		if _hud_test_from.is_finite() and ft - _hud_test_since < 0.3:
+			return  # just let go: still charging in the prediction for a tick or two
+		# Let go at full charge, or (the first putt) at the charge that just gets there.
+		var want := 0.98 if _hud_test_step != 0 else clampf(BotBrain._golf_gentle(me, ball.distance_to(goal)), 0.05, 0.98)
+		f.swing = me.charge < want
+		if not f.swing:
+			print("[golf-hud] putt %d let go toward (%.1f, %.1f) from ball (%.1f, %.1f)" % [_hud_test_step,
+				goal.x, goal.y, ball.x, ball.y])
+			_hud_test_step += 1
+			_hud_test_since = ft
+			_hud_test_from = ball
+		return
+	if _hud_test_from.is_finite() and ball.distance_to(_hud_test_from) < 1.0 and ft - _hud_test_since < 4.0:
+		return  # the last putt has not sent the ball off yet
+	var stand := ball - dir * GOLF_HUD_TEST_STAND
+	if at.distance_to(stand) > 0.3:
+		f.move = at.direction_to(stand)
+	elif me.state == Fighter.State.NORMAL and shot.vel.length() < 0.05 and ft - _hud_test_since > 0.5:
+		f.swing = true
 
 
 ## Golf-Fu's Front-runner lantern over this fighter's head (FrontRunnerLantern).
@@ -5369,6 +5420,7 @@ func _build_ui() -> void:
 	_hole_map = GolfFuHoleMap.new()
 	_hud.add_child(_hole_map)
 	_ball_arrow = GolfFuBallArrow.new()
+	_ball_arrow.z_index = 10  # over the plaque, gauges, charge bar and Signature icon
 	_hud.add_child(_ball_arrow)
 	# Top right, clear of the row of Balance gauges on the left: Round, Arena, clock.
 	_plaque = HudPlaque.new()

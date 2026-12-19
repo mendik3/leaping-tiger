@@ -8,7 +8,7 @@ extends GolfFuFx
 ## ring shrinks from 2 m onto the ball and a brush-stroke arrow over it bobs
 ## three times, about 1.5 s in all. A rival's ball gets a thin grey streak and a
 ## small ring. The puff where it vanished is the gimmick's own (the Dunk's
-## splash, the lantern's paper). The camera never moves for it.
+## ring, the lantern's paper). The camera never moves for it.
 ##
 ## Client only, look only (GolfFuBallWatch finds the moves):
 ##   var fx := BallMovedFx.new(); view.add_child(fx)
@@ -31,7 +31,7 @@ const COLUMN_HEIGHT := 7.0
 const ARROW_SIZE := 1.6  ## the bobbing arrow, x its mesh
 const RIVAL := Color(0.72, 0.72, 0.74)
 
-## The streaks in flight: [runner node, from, to, time, age].
+## The streaks in flight: [runner node, from, to, time, age, own, colour].
 var _flights: Array = []
 var _column: MeshInstance3D
 var _arrow: Node3D

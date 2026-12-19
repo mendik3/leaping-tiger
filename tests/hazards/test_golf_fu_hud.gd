@@ -3,7 +3,7 @@ extends RefCounted
 ## (docs/golf-fu-course.md, Engine changes item 8): the Room's hole picker
 ## (GolfFuHolePicks), the off-screen ball arrow's edge (GolfFuBallArrow) and
 ## what finds a moved ball (GolfFuBallWatch). Their look:
-## tests/client/test_golf_fu_hud.gd.
+## tests/client/test_golf_fu_hud_look.gd.
 
 var t: RuleTests
 
@@ -51,48 +51,43 @@ func test_ball_arrow_sits_on_the_inset_edge() -> void:
 
 
 func test_ball_watch_reports_a_dunk_once() -> void:
-	print("golf-fu ball watch: a Dunk put back is one move, from where it went to where it lands")
+	print("golf-fu ball watch: a Dunk put back is one move, from where it went to where it lands, on its confirmed event")
 	var w := GolfFuBallWatch.new()
-	w.watch({1: Vector3(10, 0, 0), 2: Vector3(0, 0, 5)}, 0.0)
-	w.watch({1: Vector3(11, 0, 0), 2: Vector3(0, 0, 5)}, 0.1)
-	t.check(w.take().is_empty(), "rolling balls: no move")
+	t.check(RollbackSession.CONFIRMED_ONLY.has("golf_fu_dunk") and RollbackSession.CONFIRMED_ONLY.has("golf_fu_return"),
+		"the Dunk's events are shown only once their tick is confirmed")
+	w.watch({1: Vector3(10, 0, 0), 2: Vector3(0, 0, 5)})
 	w.on_event({"t": "golf_fu_dunk", "id": 1, "x": 12.0, "z": 0.0})
-	w.watch({1: Vector3(12, -1.0, 0), 2: Vector3(0, 0, 5)}, 0.2)
-	w.watch({1: Vector3(12, -5.0, 0), 2: Vector3(0, 0, 5)}, 0.5)
-	t.check(w.take().is_empty(), "sinking: no move yet")
-	# The predicted put-back shows first, then its confirmed event.
-	w.watch({1: Vector3(-20, 0, 0), 2: Vector3(0, 0, 5)}, 0.8)
+	w.watch({1: Vector3(12, -5.0, 0), 2: Vector3(0, 0, 5)})
+	# The predicted put-back alone (a jump) is no move: only the confirmed event.
+	w.watch({1: Vector3(-20, 0, 0), 2: Vector3(0, 0, 5)})
+	t.check(w.take().is_empty(), "a ball jumping in predicted state: no move")
+	w.on_event({"t": "golf_fu_return", "id": 1, "x": -20.0, "z": 0.0})
 	var moves := w.take()
-	t.check(moves.size() == 1 and int(moves[0][0]) == 1, "the jump back is one move of ball 1")
+	t.check(moves.size() == 1 and int(moves[0][0]) == 1, "the confirmed return is one move of ball 1")
 	if moves.size() == 1:
 		t.check((moves[0][1] as Vector2).distance_to(Vector2(12, 0)) < 0.01, "from where it went")
 		t.check((moves[0][2] as Vector2).distance_to(Vector2(-20, 0)) < 0.01, "to where it is put back")
+	# A second Dunk straight after, back to the same spot, is its own move.
+	w.on_event({"t": "golf_fu_dunk", "id": 1, "x": 0.0, "z": 0.0})
 	w.on_event({"t": "golf_fu_return", "id": 1, "x": -20.0, "z": 0.0})
-	t.check(w.take().is_empty(), "its confirmed event is the same move, not a second")
-	w.watch({1: Vector3(-20, 0, 0), 2: Vector3(0, 0, 5)}, 3.0)
-	w.on_event({"t": "golf_fu_return", "id": 2, "x": 3.0, "z": 5.0})
-	moves = w.take()
-	t.check(moves.size() == 1 and int(moves[0][0]) == 2, "an event alone is a move too (a short Dunk)")
+	t.check(w.take().size() == 1, "a quick second Dunk to the same spot gets its own moment")
 	t.done()
 
 
-func test_ball_watch_takes_a_gimmick_event_and_a_ride() -> void:
-	print("golf-fu ball watch: a family's reloc event, a hidden ride, and a rollback taken back")
+func test_ball_watch_takes_only_confirmed_relocations() -> void:
+	print("golf-fu ball watch: a family's reloc event counts only if its type is confirmed-only")
 	var w := GolfFuBallWatch.new()
-	w.watch({4: Vector3(30, 0, 2)}, 0.0)
-	w.on_event({"t": "golf_fu_traps_drop", "reloc": true, "id": 4, "x": 10.0, "z": 2.0, "fx": 31.0, "fz": 2.0})
+	w.watch({4: Vector3(30, 0, 2)})
+	w.on_event({"t": "golf_fu_unlisted_drop", "reloc": true, "id": 4, "x": 10.0, "z": 2.0})
+	t.check(w.take().is_empty(), "a reloc event of a type shown on predicted ticks: ignored")
+	# A type in CONFIRMED_ONLY (golf_fu_return stands in for a family's listed drop).
+	w.on_event({"t": "golf_fu_return", "reloc": true, "id": 4, "x": 10.0, "z": 2.0, "fx": 31.0, "fz": 2.0})
 	var moves := w.take()
-	t.check(moves.size() == 1 and (moves[0][1] as Vector2).is_equal_approx(Vector2(31, 2)), "a reloc event, from its fx, fz")
-	# A ride: out of sight, then back on the floor far away.
-	w.watch({4: Vector3(10, 0, 2)}, 2.0)
-	w.watch({4: Vector3(0, -50, 0)}, 2.1)
-	w.watch({4: Vector3(-15, 0, 8)}, 2.9)
+	t.check(moves.size() == 1 and (moves[0][1] as Vector2).is_equal_approx(Vector2(31, 2)), "from its fx, fz")
+	# Without fx, fz: from its last spot seen on the floor (a ride hides it first).
+	w.watch({4: Vector3(10, 0, 2)})
+	w.watch({4: Vector3(0, -50, 0)})
+	w.on_event({"t": "golf_fu_return", "id": 4, "x": -15.0, "z": 8.0})
 	moves = w.take()
-	t.check(moves.size() == 1 and (moves[0][1] as Vector2).is_equal_approx(Vector2(10, 2)), "a hidden ride: from its last spot seen")
-	# A rollback: a jump, then straight back within UNDO_TIME.
-	w.watch({4: Vector3(15, 0, 8)}, 5.0)
-	t.check(w.take().size() == 1, "a mispredicted jump looks like a move")
-	w.watch({4: Vector3(-15, 0, 8)}, 5.2)
-	var undone := w.take_undone()
-	t.check(w.take().is_empty() and undone.size() == 1 and undone[0] == 4, "jumping back takes it back, not a new move")
+	t.check(moves.size() == 1 and (moves[0][1] as Vector2).is_equal_approx(Vector2(10, 2)), "from its last spot seen")
 	t.done()
