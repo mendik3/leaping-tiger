@@ -193,16 +193,14 @@ func test_a_charged_swing_lobs_and_a_light_one_stays_down() -> void:
 
 
 func test_a_kickoff_lob_can_be_stood_in() -> void:
-	# A full lob at a fighter standing a few metres off is blocked by the body.
-	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(3.5, 0, 0)], ["tiger", "panda"], {1: 0, 2: 1})
+	# A full chip at a fighter stepping up close is blocked by the body: it is
+	# still rising, below GONG_BODY_BLOCK_HEIGHT.
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(2.5, 0, 0)], ["tiger", "panda"], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf
-	_charged_swing(s, 1, Vector2.RIGHT, 26)
-	var peak := 0.0
+	_charged_swing(s, 1, Vector2.RIGHT, 40)
 	for tick in 90:
 		s.step({})
-		peak = maxf(peak, pitch.ball.pos.y)
-	t.check(pitch.ball.pos.x < 3.5, "the lob is blocked by the fighter in its path (ball at x %.1f)" % pitch.ball.pos.x)
-	t.check(peak < Rules.GONG_BODY_BLOCK_HEIGHT + 1.0, "a full lob only just clears a fighter at best (peak %.2f m)" % peak)
+	t.check(pitch.ball.pos.x < 2.5, "the chip is blocked by the fighter close in its path (ball at x %.1f)" % pitch.ball.pos.x)
 	# A fighter standing far off sees it come down in front of them, not sail over.
 	var far := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(14, 0, 6)], ["tiger", "panda"], {1: 0, 2: 1})
 	_charged_swing(far, 1, Vector2.RIGHT, 26)
@@ -218,6 +216,29 @@ func test_a_kickoff_lob_can_be_stood_in() -> void:
 			top = 0.0
 		was_up = y > 0.0
 	t.check(hop_peaks.size() >= 2 and hop_peaks[1] < 0.6, "its hop after landing stays low (%s)" % str(hop_peaks))
+	t.done()
+
+
+## A full chip stays within a header's reach all the way (a Parry can always
+## meet it) yet passes over a fighter standing in the middle of its flight, and
+## it drops into the gong rather than sailing over.
+func test_a_full_chip_is_headable_but_clears_a_body() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-1.3, 0, 0), Vector3(5.0, 0, 0)], ["tiger", "elephant"], {1: 0, 2: 1})
+	var pitch := s.hazard as GongGolf
+	_charged_swing(s, 1, Vector2.RIGHT, 40)
+	var peak := 0.0
+	for tick in 40:
+		s.step({})
+		peak = maxf(peak, pitch.ball.pos.y)
+	t.check(peak <= Rules.GONG_HEADER_HEIGHT and peak > Rules.GONG_BODY_BLOCK_HEIGHT + 0.5,
+		"its top is in header reach, well over a body (peak %.2f m)" % peak)
+	t.check(pitch.ball.pos.x > 7.0, "it passes over a fighter 5 m out (ball at x %.1f)" % pitch.ball.pos.x)
+	# Chipped from 7 m out it comes down onto the gong and scores.
+	var goal := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(Rules.GONG_FIELD_HALF.x - 8.3, 0, 0), Vector3(14, 0, 8)], ["tiger", "panda"], {1: 0, 2: 1})
+	(goal.hazard as GongGolf).ball.pos = Vector3(Rules.GONG_FIELD_HALF.x - 7.0, 0, 0)
+	_charged_swing(goal, 1, Vector2.RIGHT, 40)
+	var evs := Kit.run(goal, {}, 40)
+	t.check(Kit.of(evs, "gong_goal").size() == 1, "a full chip from 7 m drops into the gong")
 	t.done()
 
 
@@ -300,12 +321,14 @@ func test_a_timed_parry_heads_a_lob_away() -> void:
 ## A full lob from the kickoff spot with nobody in its way is a chip: it lands
 ## and checks up short of the gong instead of rolling in.
 func test_a_kickoff_chip_stops_short_of_the_gong() -> void:
-	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-Rules.GONG_KICKOFF_GAP, 0, 0), Vector3(8, 0, 9)], ["tiger", "panda"], {1: 0, 2: 1})
+	# A heavy's chip carries farthest.
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-Rules.GONG_KICKOFF_GAP, 0, 0), Vector3(8, 0, 9)], ["panda", "tiger"], {1: 0, 2: 1})
 	var pitch := s.hazard as GongGolf
 	_charged_swing(s, 1, Vector2.RIGHT, 40)
 	var first_speed := Vector2(pitch.ball.vel.x, pitch.ball.vel.z).length()
 	var evs := Kit.run(s, {}, 300)
-	t.check(first_speed < Rules.PROP_KICK_SPIN * 0.8, "a full lob leaves slower than a hard low shot (%.1f m/s)" % first_speed)
+	t.check(first_speed < Rules.PROP_KICK_SPIN * sqrt((s.fighters[1] as Fighter).stat("power")) * 0.9,
+		"a full lob leaves slower than a hard low shot (%.1f m/s)" % first_speed)
 	t.check(Kit.of(evs, "gong_goal").is_empty() and pitch.ball.pos.x < Rules.GONG_FIELD_HALF.x - 3.0,
 		"it stops well short of the gong (x %.1f)" % pitch.ball.pos.x)
 	t.check(pitch.ball.pos.x > 8.0, "but still lands deep in the other half (x %.1f)" % pitch.ball.pos.x)
@@ -651,4 +674,374 @@ func test_a_landing_projectile_does_not_bend_the_ball() -> void:
 	f.walk_vel = Vector2(0, 5)  # walking sideways while the shot lands
 	s._strike(f, pitch.ball, Vector2.RIGHT, 0.5, 1.0, 1.0, 1.0, false)
 	t.check(is_zero_approx(pitch.ball.curve), "only the striker's own Swing or Combo bends it")
+	t.done()
+
+
+# --- The dribble button: a timed trap, and the held dribble --------------------
+# (Rules.GONG_TRAP_* and GONG_DRIBBLE_HOLD_*; right click in Gongball, Ctrl stays Parry)
+
+## A tiger (or `animal`) on its own at -10 with the ball at its feet, ahead along +x.
+func _dribble_sim(animal := "tiger") -> RoundSim:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(-10, 0, 0), Vector3(12, 0, 8)], [animal, "tiger"], {1: 0, 2: 1})
+	var me: Fighter = s.fighters[1]
+	(s.hazard as GongGolf).ball.pos = Vector3(-10.0 + me.stat("radius") + Rules.GONG_BALL_RADIUS + 0.1, 0, 0)
+	me.facing = Vector2.RIGHT
+	return s
+
+
+func _walk(move: Vector2, dribble: bool, sprint := false) -> InputFrame:
+	var f := Kit.frame(move, move)
+	f.dribble = dribble
+	f.sprint = sprint
+	return f
+
+
+## The keeper at +4 facing a 12 m/s ball rolling in from 1.4.
+func _shot_at_keeper() -> RoundSim:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(4, 0, 0), Vector3(-8, 0, 6)], ["tiger", "tiger"], {1: 1, 2: 0})
+	var pitch := s.hazard as GongGolf
+	(s.fighters[1] as Fighter).facing = Vector2.LEFT
+	pitch.ball.pos = Vector3(1.4, 0, 0)
+	pitch.ball.vel = Vector3(12, 0, 0)
+	return s
+
+
+## The dribble button packs into the rollback input and back.
+func test_the_dribble_button_survives_packing() -> void:
+	var f := _walk(Vector2(0.3, -0.8), true)
+	f.aim = Vector2.UP
+	f.aim_dist = 20.0
+	var back := InputFrame.unpack(f.pack())
+	t.check(back.dribble and not back.parry and back.aim.distance_to(Vector2.UP) < 0.01 and absf(back.aim_dist - 20.0) < 0.2,
+		"packed and unpacked, the dribble button and the rest stay")
+	var arr := InputFrame.from_array(f.to_array())
+	t.check(arr.dribble and not InputFrame.unpack(_walk(Vector2.ZERO, false).pack()).dribble, "and through to_array")
+	t.done()
+
+
+## A timed press traps a ball coming in, with no stance: the fighter walks on.
+## A press that catches nothing costs GONG_TRAP_MISS_COOLDOWN, so tapping is no
+## always-on trap.
+func test_a_timed_dribble_press_traps_and_walks_on() -> void:
+	var s := _shot_at_keeper()
+	var pitch := s.hazard as GongGolf
+	var keeper: Fighter = s.fighters[1]
+	var evs: Array = []
+	var start := keeper.pos.z
+	var press := _walk(Vector2.DOWN, true)
+	press.aim = Vector2.LEFT
+	var on := _walk(Vector2.DOWN, false)
+	on.aim = Vector2.LEFT
+	s.step({1: press})
+	evs.append_array(s.events)
+	var dead := INF
+	for tick in 4:
+		if Kit.of(evs, "gong_trap").size() == 1 and dead == INF:
+			dead = pitch.ball.vel.length()
+		s.step({1: on})
+		evs.append_array(s.events)
+	if dead == INF:
+		dead = pitch.ball.vel.length()
+	t.check(Kit.of(evs, "gong_trap").size() == 1, "the timed press traps it")
+	t.check(dead < 1.5 and keeper.state == Fighter.State.NORMAL and keeper.pos.z > start + 0.3,
+		"dead at the feet (speed %.2f) while the keeper walks on" % dead)
+	t.check(keeper.trap_cooldown == 0.0, "a trap leaves no cooldown")
+
+	var early := _shot_at_keeper()
+	var miss: Fighter = early.fighters[1]
+	early.step({1: _walk(Vector2.ZERO, true)})  # pressed far too soon: the ball is not there
+	(early.hazard as GongGolf).ball.pos = Vector3(-6, 0, 0)
+	for tick in 8:
+		early.step({1: _walk(Vector2.ZERO, false)})
+	t.check(miss.trap_cooldown > 0.0, "a press that catches nothing costs a cooldown")
+	early.step({1: _walk(Vector2.ZERO, true)})
+	t.check(miss.trap_window == 0.0, "and the next press in it opens no window")
+	t.done()
+
+
+## A timed press heads a ball at head height along the aim.
+func test_a_timed_dribble_press_heads_a_lob() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(4, 0, 0), Vector3(-8, 0, 6)], ["tiger", "tiger"], {1: 1, 2: 0})
+	var pitch := s.hazard as GongGolf
+	pitch.ball.pos = Vector3(1.4, 2.1, 0)
+	pitch.ball.vel = Vector3(10, 1, 0)
+	var press := _walk(Vector2.ZERO, true)
+	press.aim = Vector2.DOWN
+	var evs := Kit.run(s, {1: press}, 5)
+	t.check(Kit.of(evs, "gong_header").size() == 1 and pitch.ball.vel.z > Rules.GONG_HEADER_SPEED * 0.8,
+		"headed along the aim (vel %s)" % str(pitch.ball.vel))
+	t.done()
+
+
+## Pressing over and over while running with the ball used to snap it to the
+## front each press (glue). A press on a ball already at the feet does nothing
+## to it now: never a trap, never a dribble, and the walk is the loose one.
+func test_tapping_the_button_does_not_glue_the_ball() -> void:
+	var s := _dribble_sim()
+	var pitch := s.hazard as GongGolf
+	var evs: Array = []
+	var taken := 0
+	for tick in 60:
+		s.step({1: _walk(Vector2.RIGHT, tick % 2 == 0)})
+		evs.append_array(s.events)
+	t.check(Kit.of(evs, "gong_trap").is_empty(), "a press on a ball at the feet is no trap")
+	var walked := _dribble_sim()
+	var held := walked.hazard as GongGolf
+	var me: Fighter = walked.fighters[1]
+	var gap := 0.0
+	for tick in 60:
+		walked.step({1: _walk(Vector2.RIGHT, true)})
+		gap = maxf(gap, Kit.flat(me).distance_to(Vector2(held.ball.pos.x, held.ball.pos.z)))
+	t.check(held.dribbling(1) and gap < me.stat("radius") + Rules.GONG_BALL_RADIUS + 0.3,
+		"held, it stays at the feet (%.2f m at most)" % gap)
+	t.done()
+
+
+## Held, the button takes a slow ball at the feet at once (no plant), and the
+## fighter walks at the held-dribble speed, sprint or not.
+func test_holding_dribbles_a_slow_ball_at_once_and_walks_slower() -> void:
+	var s := _dribble_sim()
+	var pitch := s.hazard as GongGolf
+	var me: Fighter = s.fighters[1]
+	s.step({1: _walk(Vector2.RIGHT, true)})
+	t.check(pitch.dribbling(1) and me.state == Fighter.State.NORMAL, "taken on the press, no stance")
+	var start := me.pos.x
+	var farthest := 0.0
+	for tick in 30:
+		s.step({1: _walk(Vector2.RIGHT, true, true)})
+		farthest = maxf(farthest, Kit.flat(me).distance_to(Vector2(pitch.ball.pos.x, pitch.ball.pos.z)))
+		t.check(pitch.ball.pos.x > me.pos.x, "the ball stays ahead of the feet")
+	var held := me.pos.x - start
+	t.check(pitch.dribbling(1) and farthest < me.stat("radius") + Rules.GONG_BALL_RADIUS + 0.2,
+		"and at the feet all the way (%.2f m at most)" % farthest)
+	t.check(absf(held - me.stat("speed") * Rules.GONG_DRIBBLE_HOLD_MOVE_MULT) < 0.15,
+		"walking at the held-dribble speed even with Sprint held (%.2f m in 1 s)" % held)
+	var last := pitch.ball.pos
+	var jump := 0.0
+	for tick in 20:
+		s.step({1: _walk(Vector2.LEFT, true)})
+		jump = maxf(jump, pitch.ball.pos.distance_to(last))
+		last = pitch.ball.pos
+	t.check(pitch.ball.pos.x < me.pos.x and jump < 0.6, "turning brings it round ahead (step %.2f m at most)" % jump)
+	s.step({1: _walk(Vector2.LEFT, false)})
+	t.check(pitch.holder == GongGolf.NOBODY, "letting go of the button lets it go")
+	t.done()
+
+
+## Running with the ball loose, a held press takes it at once: any weight class.
+func test_a_held_press_takes_the_ball_from_a_running_dribble() -> void:
+	for animal: String in ["tiger", "rabbit", "panda"]:
+		var s := _dribble_sim(animal)
+		var pitch := s.hazard as GongGolf
+		var me: Fighter = s.fighters[1]
+		for tick in 20:
+			s.step({1: _walk(Vector2.RIGHT, false)})
+		var taken := -1
+		for tick in 20:
+			s.step({1: _walk(Vector2.RIGHT, true)})
+			if taken < 0 and pitch.dribbling(1):
+				taken = tick
+		t.check(taken >= 0 and taken <= 3, "the %s takes it straight away (tick %d)" % [animal, taken])
+		t.check(pitch.dribbling(1) and pitch.ball.pos.x > me.pos.x, "and runs on with it at its feet")
+	t.done()
+
+
+## Held from long before, the button is no magnet: it slows the walk at once,
+## and a moving ball passing close by (no body contact) or a shot hitting the
+## body is not taken.
+func test_holding_is_no_magnet_and_never_stops_a_fast_ball() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(4, 0, 0), Vector3(-8, 0, 6)], ["tiger", "tiger"], {1: 1, 2: 0})
+	var pitch := s.hazard as GongGolf
+	var me: Fighter = s.fighters[1]
+	pitch.ball.pos = Vector3(-12, 0, 8)
+	var start := me.pos.z
+	for tick in 30:
+		s.step({1: _walk(Vector2.DOWN, true, true)})
+	t.check(me.pos.z - start < me.stat("speed") * Rules.GONG_DRIBBLE_HOLD_MOVE_MULT + 0.15,
+		"holding slows the walk with no ball and no sprint (%.2f m in 1 s)" % (me.pos.z - start))
+	var at := me.pos
+	for speed: float in [4.5, 6.0]:
+		pitch.ball.pos = Vector3(at.x - 8.0, 0, at.z + 1.6)  # passing beside, just clear of the body
+		pitch.ball.vel = Vector3(speed + 2.0, 0, 0)
+		for tick in 45:
+			s.step({1: _walk(Vector2.ZERO, true)})
+			t.check(pitch.holder == GongGolf.NOBODY, "a %.1f m/s ball passing beside is not pulled in" % speed)
+	var evs: Array = []
+	pitch.ball.pos = Vector3(at.x - 5.0, 0, at.z)
+	pitch.ball.vel = Vector3(12, 0, 0)
+	var bounced := false
+	var after := 0
+	for tick in 40:
+		s.step({1: _walk(Vector2.ZERO, true)})
+		evs.append_array(s.events)
+		bounced = bounced or pitch.ball.vel.x < 0.0
+		if bounced:
+			after += 1
+			if after * Rules.DT < Rules.GONG_DRIBBLE_HOLD_SETTLE - 0.05:
+				t.check(pitch.holder == GongGolf.NOBODY, "a shot off the body is not taken as it comes off")
+	t.check(bounced and Kit.of(evs, "gong_trap").is_empty(), "held from before, it bounces off: no trap without a timed press")
+	t.done()
+
+
+## A timed press held on flows straight into the dribble.
+func test_a_timed_press_held_on_dribbles_the_trapped_ball() -> void:
+	var s := _shot_at_keeper()
+	var pitch := s.hazard as GongGolf
+	var keeper: Fighter = s.fighters[1]
+	var evs: Array = []
+	for tick in 4:
+		s.step({1: _walk(Vector2.ZERO, true)})
+		evs.append_array(s.events)
+	t.check(Kit.of(evs, "gong_trap").size() == 1, "the timed press traps it")
+	for tick in 15:
+		s.step({1: _walk(Vector2.LEFT, true)})
+	t.check(pitch.dribbling(1) and pitch.ball.pos.x < keeper.pos.x, "held on, it is dribbled away")
+	t.done()
+
+
+## Ctrl's Parry still traps a ball coming in (rooted, a successful Parry).
+func test_a_parry_still_traps_in_gongball() -> void:
+	var s := _shot_at_keeper()
+	var evs := Kit.run(s, {1: Kit.parry()}, 4)
+	var keeper: Fighter = s.fighters[1]
+	t.check(Kit.of(evs, "gong_trap").size() == 1 and keeper.state == Fighter.State.NORMAL and keeper.parry_cooldown == 0.0,
+		"the Parry traps it and counts as successful")
+	t.done()
+
+
+## A Swing knocks the dribble free for good (the dribbler, button still held,
+## cannot take it straight back), from a tap or a charge, on the ball or on the
+## dribbler; the dribbler's own Swing shoots from it and is not pulled back.
+func test_a_swing_knocks_the_dribble_free_for_good() -> void:
+	for charge_ticks: int in [1, 8, 20]:
+		for at_body: bool in [false, true]:
+			var s := _dribble_sim()
+			var pitch := s.hazard as GongGolf
+			for tick in 6:
+				s.step({1: _walk(Vector2.RIGHT, true)})
+			var foe: Fighter = s.fighters[2]
+			var me: Fighter = s.fighters[1]
+			var spot := Kit.flat(me) + (Vector2(-1.4, 1.0) if at_body else Vector2(1.6, 1.4))
+			foe.pos = Vector3(spot.x, 0, spot.y)
+			var swing := Kit.frame(Vector2.ZERO, Vector2.ZERO)
+			swing.swing = true
+			var lost := -1
+			var back := false
+			for tick in 50:
+				var target := Kit.flat(me) if at_body else Vector2(pitch.ball.pos.x, pitch.ball.pos.z)
+				foe.facing = (target - Kit.flat(foe)).normalized()
+				var theirs := swing if tick < charge_ticks else Kit.frame()
+				s.step({1: _walk(Vector2.ZERO, true), 2: theirs})
+				if lost < 0 and not pitch.dribbling(1):
+					lost = tick
+				elif lost >= 0 and (tick - lost) * Rules.DT < Rules.GONG_DRIBBLE_REGRAB_TIME - 0.05:
+					back = back or pitch.dribbling(1)
+			t.check(lost >= 0 and not back, "a %d-tick Swing at the %s frees it and it is not taken straight back" \
+				% [charge_ticks, "dribbler" if at_body else "ball"])
+	var own := _dribble_sim()
+	var mine := own.hazard as GongGolf
+	for tick in 6:
+		own.step({1: _walk(Vector2.RIGHT, true)})
+	var shoot := _walk(Vector2.RIGHT, true)
+	shoot.swing = true
+	for tick in 10:
+		own.step({1: shoot})
+	var shot_back := false
+	for tick in 20:
+		own.step({1: _walk(Vector2.RIGHT, true)})
+		shot_back = shot_back or mine.dribbling(1)
+	t.check(not shot_back and mine.ball.pos.x > (own.fighters[1] as Fighter).pos.x + 2.0,
+		"its own Swing shoots from the dribble, not pulled back")
+	t.done()
+
+
+## A held button never takes the ball from an opponent's feet; between two
+## holders the nearer takes it.
+func test_no_stealing_by_holding_and_the_nearer_takes_it() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(0, 0, 0), Vector3(2.7, 0, 0)], ["tiger", "tiger"], {1: 0, 2: 1})
+	var pitch := s.hazard as GongGolf
+	pitch.ball.pos = Vector3(1.28, 0, 0)  # at both their feet, nearer fighter 1
+	for tick in 5:
+		s.step({1: _walk(Vector2.ZERO, false), 2: _walk(Vector2.ZERO, true)})
+	t.check(pitch.holder == GongGolf.NOBODY, "the ball nearer an opponent is not taken by holding it")
+	for tick in 3:
+		s.step({1: _walk(Vector2.ZERO, true), 2: _walk(Vector2.ZERO, true)})
+	t.check(pitch.dribbling(1), "both holding: the nearer one takes it")
+	t.done()
+
+
+## A hold begun while the fighter could not act (a Dodge) takes the ball once
+## it can, without a fresh press.
+func test_a_hold_begun_in_a_dodge_takes_the_ball_after() -> void:
+	var s := _dribble_sim()
+	var pitch := s.hazard as GongGolf
+	var me: Fighter = s.fighters[1]
+	var go := _walk(Vector2.RIGHT, true)
+	go.dodge = true
+	s.step({1: go})
+	var took := false
+	for tick in 30:
+		s.step({1: _walk(Vector2.ZERO, true)})
+		if pitch.dribbling(1):
+			took = true
+			break
+		if me.state == Fighter.State.NORMAL and Kit.flat(me).distance_to(Vector2(pitch.ball.pos.x, pitch.ball.pos.z)) > 3.0:
+			break
+	t.check(me.state != Fighter.State.DODGE, "the Dodge ended")
+	t.check(took or pitch.ball.vel.length() > Rules.GONG_DRIBBLE_HOLD_CATCH \
+		or Kit.flat(me).distance_to(Vector2(pitch.ball.pos.x, pitch.ball.pos.z)) > me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.GONG_DRIBBLE_HOLD_REACH,
+		"held through it, a slow ball at the feet is taken once it can act")
+	t.done()
+
+
+## A scurrying Mouse holding the button gets no fast glue: no feet carry while
+## it is held, and holding walks at the held-dribble speed with no Scurry boost.
+func test_a_scurrying_mouse_holding_the_button_gets_no_glue() -> void:
+	var s := _dribble_sim("mouse")
+	var pitch := s.hazard as GongGolf
+	var me: Fighter = s.fighters[1]
+	var go := _walk(Vector2.ZERO, true)
+	go.aim = Vector2.RIGHT
+	go.signature = true
+	s.step({1: go})
+	var feet := false
+	var start := me.pos.x
+	for tick in 30:
+		s.step({1: _walk(Vector2.RIGHT, true)})
+		feet = feet or pitch.hold_kind == "feet"
+	t.check(me.sig_buff > 0.0, "scurrying")
+	t.check(not feet, "with the button held the Scurry never takes it to her feet")
+	t.check(me.pos.x - start < me.stat("speed") * Rules.GONG_DRIBBLE_HOLD_MOVE_MULT + 0.15,
+		"holding, she walks at the held-dribble speed (%.2f m in 1 s)" % (me.pos.x - start))
+	t.done()
+
+
+## Dribbled into the mouth of the gong, the ball scores.
+func test_a_held_dribble_into_the_gong_scores() -> void:
+	var s := Kit.sim(Rules.MODE_GONG_GOLF, [Vector3(Rules.GONG_FIELD_HALF.x - 5.0, 0, 0), Vector3(-12, 0, 8)], ["tiger", "tiger"], {1: 0, 2: 1})
+	var pitch := s.hazard as GongGolf
+	var me: Fighter = s.fighters[1]
+	pitch.ball.pos = Vector3(Rules.GONG_FIELD_HALF.x - 5.0 + me.stat("radius") + Rules.GONG_BALL_RADIUS + 0.1, 0, 0)
+	for tick in 90:
+		s.step({1: _walk(Vector2.RIGHT, true)})
+		if int(pitch.score[0]) > 0:
+			break
+	t.check(int(pitch.score[0]) == 1, "walked in, it scores")
+	t.done()
+
+
+## The client learns who dribbles from the hazard's view.
+func test_the_dribbler_reaches_the_client_view() -> void:
+	var s := _dribble_sim()
+	s.step({1: _walk(Vector2.RIGHT, true)})
+	var view := GongGolf.new()
+	view.apply_array((s.hazard as GongGolf).to_array())
+	t.check(view.dribbling(1), "holder and hold kind survive to_array / apply_array")
+	t.done()
+
+
+## In Golf-Fu the button does nothing: no slower walk.
+func test_the_dribble_button_does_nothing_in_golf_fu() -> void:
+	var course := GolfFu.new()
+	t.check(course.hold_move_mult(Fighter.new(), true) == 1.0, "Golf-Fu ignores it")
 	t.done()

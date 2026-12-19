@@ -68,7 +68,7 @@ static func fallback_aim(move: Vector2, own: Vector2, targets: Array[Vector2], a
 
 
 ## Fills an InputFrame from a gamepad's state. left and right: the raw sticks.
-## held: action -> bool for "swing", "dodge", "parry" and "signature". own and
+## held: action -> bool for "swing", "dodge", "parry", "dribble" and "signature". own and
 ## targets: as fallback_aim.
 static func fill(f: InputFrame, left: Vector2, right: Vector2, held: Dictionary, settings: GameSettings,
 		own: Vector2 = Vector2.ZERO, targets: Array[Vector2] = []) -> void:
@@ -81,17 +81,21 @@ static func fill(f: InputFrame, left: Vector2, right: Vector2, held: Dictionary,
 	f.swing = bool(held.get("swing", false))
 	f.dodge = bool(held.get("dodge", false))
 	f.parry = bool(held.get("parry", false))
+	f.dribble = bool(held.get("dribble", false))
 	f.signature = bool(held.get("signature", false))
 	f.sprint = bool(held.get("sprint", false))
 
 
-## Reads gamepad `pad` now and fills the frame from it.
-static func read(f: InputFrame, pad: int, settings: GameSettings, own: Vector2, targets: Array[Vector2]) -> void:
+## Reads gamepad `pad` now and fills the frame from it. gongball: the dribble
+## button is live, taking over the bindings it shares with Parry.
+static func read(f: InputFrame, pad: int, settings: GameSettings, own: Vector2, targets: Array[Vector2],
+		gongball := false) -> void:
 	var left := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
 	var right := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
 	var held := {}
-	for action: String in ["swing", "dodge", "parry", "signature", "sprint"]:
+	for action: String in ["swing", "dodge", "signature", "sprint"]:
 		held[action] = settings.bindings.held(InputBindings.Device.GAMEPAD, action, pad)
+	held.merge(settings.bindings.held_split(InputBindings.Device.GAMEPAD, gongball, pad))
 	fill(f, left, right, held, settings, own, targets)
 
 

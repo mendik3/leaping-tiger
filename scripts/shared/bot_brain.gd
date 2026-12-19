@@ -107,6 +107,11 @@ const GONG_SIDELINE_MARGIN := 1.2  ## and keeps this far inside the sidelines
 const GONG_SHOT_ANGLE := 1.75  ## swings at the ball in reach if the gong is within this angle (rad) of it
 const GONG_EDGE_BALL := 1.6    ## a ball this close to a rail or wall
 const GONG_EDGE_ANGLE := 2.7   ## is hit (along the rail) if the gong is within this angle of it
+const GONG_DRIBBLE_FROM := 15.0  ## a bot this far or more from the gong it attacks dribbles the ball on (Parry held)
+const GONG_DRIBBLE_CLEAR := 4.0  ## when no opponent is this close to the ball
+const GONG_DRIBBLE_LINED := 0.7  ## and walks up to take it only from behind it (cos of the angle to the gong)
+const GONG_TRAP_LEAD := 0.12     ## presses the dribble button this long (s) before a ball coming in reaches it
+const GONG_TRAP_KEEN := 0.12     ## chance each tick in that lead it does press (so not every ball is trapped)
 const AI_SPREAD_DEG := 100.0   ## Giant AI: bots wait spread over this arc in front of it
 const AI_SWEEP_HEED := 2.2     ## Giant AI: heeds a sweep this many seconds before it arrives
 const AI_SWEEP_DODGE := 0.2    ## and Dodges through one this close (seconds) it cannot walk clear of
@@ -2221,10 +2226,10 @@ func _nian_golf(me: Fighter, p: Vector2, r: float, n: NianBoss, stage: PuppetSta
 
 
 ## How far a Swing of this charge and power golfs a firecracker before it
-## comes down (Firecracker.apply_hit, as the Gong Golf ball's lob).
+## comes down (GongBall.apply_hit at the firecrackers' own lift, Rules.PROP_LOB_LIFT).
 static func _fc_range(charge: float, power: float) -> float:
 	var speed := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, charge) * sqrt(power)
-	var up := maxf(Rules.GONG_LOB_LIFT * smoothstep(Rules.GONG_LOB_FROM, 1.0, charge), Rules.PUPPET_FC_MIN_LIFT)
+	var up := maxf(Rules.PROP_LOB_LIFT * smoothstep(Rules.GONG_LOB_FROM, 1.0, charge), Rules.PUPPET_FC_MIN_LIFT)
 	return minf(speed, Rules.PROP_SPEED_MAX) * 2.0 * up / Rules.GRAVITY
 
 
@@ -3410,6 +3415,8 @@ func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: Input
 	var goal := Vector2(-GongGolf.own_gong_x(team), _gong_lane)
 	var shot := ball.direction_to(goal)
 	var to_ball := ball - at
+	if _gong_trap(me, pitch, at, ball, f) or _gong_dribble(sim, me, pitch, at, ball, goal, f):
+		return
 	var in_reach := to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.15
 	# In reach with the gong not behind it: swing, aimed as near the gong as the
 	# swing's arc still reaches the ball (from a corner that is a cross, not a shot).
@@ -3423,6 +3430,7 @@ func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: Input
 			_gong_lane = _rng.randf_range(-0.7, 0.7) * Rules.GONG_GOAL_HALF_WIDTH
 		f.aim = to_ball.normalized().rotated(clampf(off, -half_arc, half_arc))
 		f.swing = me.state != Fighter.State.CHARGING or me.charge < _gong_release
+		f.dribble = pitch.dribbling(me.id)  # shooting from the dribble: keep it at the feet through the charge
 		return
 	var behind := ball - shot * 1.65
 	if to_ball.dot(shot) < 0.15 and to_ball.length() < 3.2:
@@ -3430,6 +3438,53 @@ func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: Input
 		behind += across * (1.7 if across.dot(at - ball) >= 0.0 else -1.7)
 	f.move = at.direction_to(_on_pitch(behind, me))
 	f.aim = to_ball.normalized()
+
+
+## A ball coming in fast along the ground: press the dribble button just
+## before it arrives (GONG_TRAP_LEAD), to trap it. Whether it pressed.
+func _gong_trap(me: Fighter, pitch: GongGolf, at: Vector2, ball: Vector2, f: InputFrame) -> bool:
+	if me.state != Fighter.State.NORMAL or me.trap_cooldown > 0.0 or me.trap_window > 0.0 \
+			or pitch.ball.pos.y > Rules.GONG_TRAP_HEIGHT:
+		return false
+	var flat := Vector2(pitch.ball.vel.x, pitch.ball.vel.z)
+	var to_me := at - ball
+	var coming := flat.dot(to_me.normalized()) if to_me.length() > 0.01 else 0.0
+	if coming < Rules.GONG_TRAP_MIN_CLOSING + 1.0:
+		return false
+	var gap := to_me.length() - me.stat("radius") - Rules.GONG_BALL_RADIUS - Rules.GONG_TRAP_REACH
+	if gap > coming * GONG_TRAP_LEAD or _rng.randf() > GONG_TRAP_KEEN:
+		return false
+	f.dribble = not me.prev_dribble  # a fresh press, never a hold
+	f.aim = -to_me.normalized()
+	return f.dribble
+
+
+## Gongball's held dribble, far from the gong it attacks with nobody near the
+## ball: walk up behind the slow ball, hold the dribble button and walk it up
+## the pitch toward the gong; let go to shoot once close or pressed, which
+## falls through to the usual Swing (still held through the charge). Whether it
+## handled this tick.
+func _gong_dribble(sim: RoundSim, me: Fighter, pitch: GongGolf, at: Vector2, ball: Vector2, goal: Vector2,
+		f: InputFrame) -> bool:
+	if at.distance_to(goal) < GONG_DRIBBLE_FROM or pitch.ball.pos.y > Rules.PROP_CONTACT_HEIGHT:
+		return false
+	for o: Fighter in sim.fighters.values():
+		if o != me and o.is_in() and not sim.is_ally(me, o) and Vector2(o.pos.x, o.pos.z).distance_to(ball) < GONG_DRIBBLE_CLEAR:
+			return false
+	if pitch.dribbling(me.id):
+		f.dribble = true
+		f.move = at.direction_to(_on_pitch(goal, me))
+		f.aim = f.move
+		return true
+	var lined := (ball - at).normalized().dot(at.direction_to(goal)) > GONG_DRIBBLE_LINED
+	var flat := Vector2(pitch.ball.vel.x, pitch.ball.vel.z)
+	if pitch.holder != GongGolf.NOBODY or not lined or flat.length() > Rules.GONG_DRIBBLE_HOLD_CATCH \
+			or me.state != Fighter.State.NORMAL:
+		return false
+	f.aim = (ball - at).normalized()
+	f.move = f.aim  # walk up behind it, holding once it is at the feet
+	f.dribble = at.distance_to(ball) < me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.GONG_DRIBBLE_HOLD_REACH
+	return true
 
 
 ## The spot, moved onto the pitch clear of the walls and the sidelines.

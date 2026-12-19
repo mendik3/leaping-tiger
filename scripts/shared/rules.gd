@@ -456,20 +456,30 @@ const GONG_DRIBBLE_CENTER := 0.8
 ## Lobs: a Swing charged past GONG_LOB_FROM lifts the ball, up to
 ## GONG_LOB_LIFT m/s upward at full charge. A lob is a chip, not a blast: the
 ## lift is paid for in speed along the ground, down to GONG_LOB_FLAT_KEEP of it
-## at full charge. Long hard shots stay low.
+## at full charge. Long hard shots stay low. A full chip struck off the ground
+## tops out at about 2.5 m: always within a header (GONG_HEADER_HEIGHT) and
+## under the gong's top (GONG_GOAL_HEIGHT), yet over a standing fighter
+## (GONG_BODY_BLOCK_HEIGHT) from about 3 to 7.5 m out (4 to 8.5 m for a heavy's
+## chip); it carries about 10 m before it lands.
 const GONG_LOB_FROM := 0.55
-const GONG_LOB_LIFT := 11.5
-const GONG_LOB_FLAT_KEEP := 0.7
+const GONG_LOB_LIFT := 12.7
+const GONG_LOB_FLAT_KEEP := 0.85
 ## A ball landing from a full lob's fall (GONG_LOB_LIFT m/s down) keeps
 ## GONG_LAND_KEEP of its speed along the ground; a softer fall keeps more
 ## (by the square of its share of that fall, so small hops barely slow it). A
-## chip checks up where it drops instead of rolling on into the gong.
-const GONG_LAND_KEEP := 0.6
-## Headers: a fighter inside its Parry window meeting a ball in the air between
+## chip checks up where it drops instead of rolling on into the gong: a full
+## kickoff chip stops 3 m or more short of it.
+const GONG_LAND_KEEP := 0.3
+## The Puppet Stage firecrackers and the Dragon's pearl loft like the Gongball
+## ball but keep the full-charge lift (m/s up) and chip pace they were tuned
+## with (GongBall.lob_lift, chip_keep).
+const PROP_LOB_LIFT := 11.5
+const PROP_LOB_FLAT_KEEP := 0.7
+## Headers: a fighter inside its trap or Parry window meeting a ball in the air between
 ## GONG_HEADER_FROM and GONG_HEADER_HEIGHT m above its feet (within
 ## GONG_TRAP_REACH of its edge) heads it along its aim at GONG_HEADER_SPEED m/s
-## with GONG_HEADER_LIFT m/s up. Lower, the Parry traps it. Counts as a
-## successful Parry. Reaches over a full lob's top (about 2.2 m).
+## with GONG_HEADER_LIFT m/s up. Lower, it is trapped. From a Parry it counts as a
+## successful Parry. Reaches over a full lob's top (about 2.5 m).
 const GONG_HEADER_FROM := 1.2
 const GONG_HEADER_HEIGHT := 2.7
 const GONG_HEADER_SPEED := 8.0
@@ -477,7 +487,8 @@ const GONG_HEADER_LIFT := 4.0
 ## A ball in the air that flies into a fighter below this height (m, its
 ## underside above the fighter's feet) is blocked: it bounces off the body,
 ## keeping GONG_BODY_BLOCK_KEEP of its speed, and drops. A full lob clears a
-## fighter only near the top of its flight, so a kickoff lob can be stood in.
+## fighter only in the middle of its flight, so a kickoff lob can be stood in
+## close to the ball or where it comes down.
 const GONG_BODY_BLOCK_HEIGHT := 1.6
 const GONG_BODY_BLOCK_KEEP := 0.3
 ## Bending shots: hit while walking across your aim and the ball curves toward
@@ -485,13 +496,45 @@ const GONG_BODY_BLOCK_KEEP := 0.3
 ## the aim, fading out over GONG_CURVE_TIME s.
 const GONG_CURVE := 9.0
 const GONG_CURVE_TIME := 1.1
-## Trapping: a fighter inside its Parry window stops a ball that reaches it
-## (within GONG_TRAP_REACH of its edge, and up to GONG_TRAP_HEIGHT above its
-## feet) at its feet, keeping GONG_TRAP_KEEP of the ball's speed. Counts as a
-## successful Parry.
+## Trapping: Gongball's dribble button (right click there; Ctrl stays Parry)
+## opens a trap window of GONG_TRAP_WINDOW s on its press, with no stance: the
+## fighter walks on. A ball reaching it in the window (within GONG_TRAP_REACH of
+## its edge, and up to GONG_TRAP_HEIGHT above its feet) stops at its feet,
+## keeping GONG_TRAP_KEEP of its speed; higher, it is headed (GONG_HEADER_*). A
+## window that catches nothing leaves GONG_TRAP_MISS_COOLDOWN s before the next,
+## so tapping is no always-on trap. A Parry window traps and heads the same way
+## (and counts as a successful Parry), rooted as any Parry is.
+const GONG_TRAP_WINDOW := 0.2
+const GONG_TRAP_MISS_COOLDOWN := 0.4
 const GONG_TRAP_HEIGHT := 2.0
 const GONG_TRAP_REACH := 0.6
 const GONG_TRAP_KEEP := 0.08
+## Only a ball coming in at GONG_TRAP_MIN_CLOSING m/s or more (toward the
+## fighter) is trapped: a press on a ball already at its feet does nothing to it.
+const GONG_TRAP_MIN_CLOSING := 2.0
+## The held dribble: holding the dribble button you walk at
+## GONG_DRIBBLE_HOLD_MOVE_MULT of your speed, ball or not, with no sprint and no
+## Signature speed boost; a ball on the ground right at your feet (within
+## GONG_DRIBBLE_HOLD_REACH m of your edge, moving no faster than
+## GONG_DRIBBLE_HOLD_CATCH m/s against you: your own loose dribble, no pass or
+## shot) is taken at once and rolls at your feet. Not from an opponent's feet
+## (one nearer the ball): that takes a strike. Lost to a strike, a hit, a Dodge
+## or your own shot with the button still held, it cannot be taken back for
+## GONG_DRIBBLE_REGRAB_TIME s. Holding never stops a fast ball (that takes a
+## timed press): one that came in faster than
+## GONG_DRIBBLE_HOLD_CATCH and bounced off a fighter cannot be taken for
+## GONG_DRIBBLE_HOLD_SETTLE s (a trap settles it at once, so a timed press held
+## on flows straight into the dribble). The ball swings round to a new heading
+## at GONG_DRIBBLE_HOLD_TURN rad/s and settles in at GONG_DRIBBLE_HOLD_PULL m/s.
+## Release, Swing (a shot from the dribble), Dodge or any hit ends it; an
+## opponent's strike knocks it free. Walked into the gong, it scores.
+const GONG_DRIBBLE_HOLD_MOVE_MULT := 0.6
+const GONG_DRIBBLE_HOLD_REACH := 0.35
+const GONG_DRIBBLE_HOLD_CATCH := 3.0
+const GONG_DRIBBLE_REGRAB_TIME := 0.8
+const GONG_DRIBBLE_HOLD_SETTLE := 0.5
+const GONG_DRIBBLE_HOLD_TURN := 9.0
+const GONG_DRIBBLE_HOLD_PULL := 4.0
 ## Each Signature's way with the ball (GongGolf._signature_ball). Speeds in
 ## m/s: (along the aim, upward). A carried ball (Rhino's horn, Kangaroo's
 ## pouch, Mouse's feet, Duck's umbrella) rides with its carrier until the move
@@ -523,17 +566,19 @@ const GONG_DANCE_CURVE := 1.2
 const GONG_CHORD_POP := Vector2(1.5, 15.0)
 ## Cheesy Scurry: the ball sticks to the scurrying mouse's feet (within
 ## GONG_GLUE_REACH m of her edge) until the scurry ends or she shoots, or for
-## GONG_FEET_CARRY_TIME s at most.
-const GONG_GLUE_REACH := 0.35
-const GONG_FEET_CARRY_TIME := 0.6
+## GONG_FEET_CARRY_TIME s at most: a quick burst past a defender (a few metres
+## at her scurrying speed), not a free run to the gong.
+const GONG_GLUE_REACH := 0.25
+const GONG_FEET_CARRY_TIME := 0.4
 ## Umbrella Glide: the gliding duck scoops up a ball within GONG_UMBRELLA_REACH
 ## m of her (across) and carries it under her umbrella; the whack drops it ahead.
 ## She holds it GONG_UMBRELLA_CARRY_TIME s at most.
 const GONG_UMBRELLA_REACH := 1.3
 const GONG_UMBRELLA_CARRY_TIME := 0.8
 ## A Mouse or Duck carry that ran out lets the ball go: the same fighter's
-## Signature cannot pick it up again for GONG_REGRAB_TIME s.
-const GONG_REGRAB_TIME := 1.5
+## Signature cannot pick it up again for GONG_REGRAB_TIME s. With the feet
+## carry this outlasts Cheesy Scurry's 2 s: one Scurry, one carry.
+const GONG_REGRAB_TIME := 1.8
 const GONG_UMBRELLA_DROP := Vector2(9.0, 2.0)
 ## A Signature's own shot is capped at this speed (m/s, along the ground).
 const GONG_SIG_SHOT_MAX := 18.0
