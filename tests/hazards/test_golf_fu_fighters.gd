@@ -470,3 +470,87 @@ func test_a_recovery_heads_for_the_leg_it_left() -> void:
 	t.check(_count(seen, "golf_fu_skip") == 0 and f.recovery_time >= 0.0 and f.vel.z > 0.0,
 		"a tiger knocked across uses its Recovery and flies back toward the first Leg (vel z %.1f)" % f.vel.z)
 	t.done()
+
+
+## A three-fighter Round on the test hole, mid-fight, the bear and panda
+## parked by the tee and fighter 2 (`victim`) standing `across` m from the
+## centreline `s_along` m along, its footing taken.
+func _standing(victim: String, s_along: float, across: float) -> RoundSim:
+	var s := RoundSim.new()
+	s.setup([{"id": 1, "animal": "bear"}, {"id": 2, "animal": victim}, {"id": 3, "animal": "panda"}], HOLE)
+	s.phase = RoundSim.Phase.FIGHT
+	var spec := (s.hazard as GolfFu).layout()
+	var at := GolfFu.path_point(spec, s_along, across)
+	(s.fighters[2] as Fighter).pos = Vector3(at.x, 0, at.y)
+	(s.fighters[1] as Fighter).pos = Vector3(-25, 0, 2)
+	(s.fighters[3] as Fighter).pos = Vector3(-25, 0, -2)
+	for i in 12:
+		s.step({})
+	return s
+
+
+## The review's case: knocked just off the open edge, it Recovers back onto
+## the same spot, is struck along its own Leg as it lands and flies 20+ m
+## over that Leg's floor. The Recovery's landing closed the flight, so that
+## is an ordinary knock, never a Ring-out.
+func test_a_recovery_landing_closes_the_flight() -> void:
+	for bal: float in [60.0, 40.0, 20.0]:
+		var spec := GolfFu.course(HOLE)
+		var probe := Hazard.make(HOLE) as GolfFu
+		var off := -1.0
+		while probe.on_floor(GolfFu.path_point(spec, 24.0, off - 0.6), Rules.GOLF_FU_HALF.y):
+			off -= 0.1
+		var s := _standing("tiger", 24.0, off)
+		var course := s.hazard as GolfFu
+		(s.fighters[2] as Fighter).apply_hit(Vector2(0, -1), 1.0, 0.9)
+		var phase := 0
+		var skips := 0
+		var landed_s := -1.0
+		var far := 0.0
+		for i in 300:
+			var me := InputFrame.new()
+			var f: Fighter = s.fighters[2]
+			var at := Vector2(f.pos.x, f.pos.z)
+			if phase == 0 and not course.on_floor(at, Rules.GOLF_FU_HALF.y):
+				me.dodge = i % 2 == 0  # the Recovery
+				if f.recovery_time >= 0.0:
+					phase = 1
+			elif phase == 1 and f.is_in() and f.pos.y < 0.05 and course.on_floor(at, Rules.GOLF_FU_HALF.y):
+				landed_s = float(GolfFu.path_nearest(spec, at)[1])
+				f.balance = bal
+				f.apply_hit(Vector2(1, 0), 1.0, 1.1 * Rules.GOLF_FU_KNOCK_MULT)  # a bear's full Swing, along the Leg
+				phase = 2
+			s.step({2: me})
+			if phase == 2 and (s.fighters[2] as Fighter).is_in():
+				var g: Fighter = s.fighters[2]
+				far = maxf(far, float(GolfFu.path_nearest(spec, Vector2(g.pos.x, g.pos.z))[1]) - landed_s)
+			skips += _count(s.events, "golf_fu_skip")
+		t.check(phase == 2 and skips == 0 and far > Rules.GOLF_FU_SKIP_GUARD,
+			"Balance %.0f: recovered back onto its Leg at %.1f m, then knocked %.1f m along it: no Ring-out (%d)" % [bal, landed_s, far, skips])
+	t.done()
+
+
+## A knock across the inside of a bend gains a little path for a short hop:
+## not a Leg jump, so no Ring-out, and it lands with its footing there.
+func test_a_knock_across_a_bend_is_no_ring_out() -> void:
+	var spec := GolfFu.course(HOLE)
+	var ok := true
+	var hopped := 0
+	for start_s: float in [38.0, 40.0, 42.0]:
+		var s := _standing("tiger", start_s, -2.0)
+		var course := s.hazard as GolfFu
+		var f: Fighter = s.fighters[2]
+		var target := GolfFu.path_point(spec, start_s + 22.0, 0.0)
+		f.balance = 50.0
+		f.apply_hit((target - Vector2(f.pos.x, f.pos.z)).normalized(), 1.0, 1.1 * Rules.GOLF_FU_KNOCK_MULT)
+		var seen: Array = []
+		var left := false
+		for i in 200:
+			s.step({})
+			left = left or course._left_floor.has(2)
+			seen.append_array(s.events)
+		if left:
+			hopped += 1
+		ok = ok and _count(seen, "golf_fu_skip") == 0
+	t.check(ok and hopped >= 1, "knocked across the inside of the first bend (%d over the void): never rung out" % hopped)
+	t.done()

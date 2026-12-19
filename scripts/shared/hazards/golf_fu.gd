@@ -1186,18 +1186,23 @@ func sanction_flight(id: int) -> void:
 
 ## Fighter f, having left the floor, has come down on it at `at`: on a winding
 ## hole, more than Rules.GOLF_FU_SKIP_GUARD m of path progress from where it
-## left (another Leg, forward or back), it is rung out (Fighter.skip_out), to
-## come back where it left from. Returns whether it was.
+## left, and more than Rules.GOLF_FU_SKIP_STRETCH times the straight distance
+## it flew (another Leg, forward or back, not a corner cut), it is rung out
+## (Fighter.skip_out), to come back where it left from. Any other landing
+## closes the flight. Returns whether it was rung out.
 func _skipped(sim: RoundSim, f: Fighter, spec: Dictionary, at: Vector2) -> bool:
 	if not winds(spec) or not _footing_s.has(f.id):
 		return false
 	var s := float(path_nearest(spec, at)[1])
-	if _sanctioned.has(f.id):
+	var gained := absf(s - float(_footing_s[f.id]))
+	var flown := at.distance_to(footing.get(f.id, at) as Vector2)
+	if _sanctioned.has(f.id) or gained <= Rules.GOLF_FU_SKIP_GUARD or gained <= flown * Rules.GOLF_FU_SKIP_STRETCH:
+		# A legal landing (or a sanctioned route's end) closes the flight: the
+		# next knock is measured from here.
 		_sanctioned.erase(f.id)
 		footing[f.id] = at
 		_footing_s[f.id] = s
-		return false
-	if absf(s - float(_footing_s[f.id])) <= Rules.GOLF_FU_SKIP_GUARD:
+		_left_floor.erase(f.id)
 		return false
 	f.skip_out()
 	_stood.erase(f.id)
@@ -1208,7 +1213,8 @@ func _skipped(sim: RoundSim, f: Fighter, spec: Dictionary, at: Vector2) -> bool:
 
 ## A Recovery heads back to the Leg fighter id left from (its footing), never
 ## simply the nearest Leg: toward the nearest centreline point within
-## Rules.GOLF_FU_SKIP_GUARD m of path progress of its footing.
+## Rules.GOLF_FU_RECOVERY_REACH m of path progress of its footing (well inside
+## the skip guard, so a Recovery never lands at its edge).
 func recovery_heading(id: int, pos: Vector2, arena_radius: float) -> Vector2:
 	var spec := layout()
 	if not winds(spec) or not _footing_s.has(id):
@@ -1216,8 +1222,8 @@ func recovery_heading(id: int, pos: Vector2, arena_radius: float) -> Vector2:
 	var left := float(_footing_s[id])
 	var best := Vector2.ZERO
 	var best_d := INF
-	var s := maxf(0.0, left - Rules.GOLF_FU_SKIP_GUARD)
-	var last := minf(path_length(spec), left + Rules.GOLF_FU_SKIP_GUARD)
+	var s := maxf(0.0, left - Rules.GOLF_FU_RECOVERY_REACH)
+	var last := minf(path_length(spec), left + Rules.GOLF_FU_RECOVERY_REACH)
 	while s <= last + 0.0001:
 		var point: Vector2 = path_at(spec, s)[0]
 		var d := pos.distance_squared_to(point)

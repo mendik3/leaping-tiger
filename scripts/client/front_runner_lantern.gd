@@ -9,7 +9,7 @@ extends Node3D
 ## Like the name tag it floats free of the fighter's turns and lean
 ## (top_level, placed each frame over the fighter's root).
 
-const LIFT := 1.55  ## above the head's top: over the name tag and its title
+const LIFT := 1.75  ## above the head's top: over the name tag and its title
 const POP_TIME := 0.25  ## seconds to pop up
 const OUT_TIME := 0.45  ## seconds the puff of smoke lasts
 const BOB := 0.08  ## metres up and down
@@ -32,38 +32,39 @@ func setup(head_top: float) -> void:
 	_height = head_top + LIFT
 	_body = Node3D.new()
 	add_child(_body)
-	var paper := _mat(Color(0.86, 0.1, 0.07), Color(1.0, 0.32, 0.12), 1.6)
+	var paper := _mat(Color(0.78, 0.03, 0.03), Color(0.85, 0.02, 0.02), 0.7)
 	var gold := _mat(Color(0.95, 0.72, 0.25), Color(0.4, 0.25, 0.05), 0.4)
 	var black := _mat(Color(0.08, 0.06, 0.05), Color.BLACK, 0.0)
 	# The paper body: a squashed glowing sphere with dark ribs.
+	# Taller than wide, like a paper lantern, not a ball.
 	var ball := SphereMesh.new()
-	ball.radius = SIZE
-	ball.height = SIZE * 1.6
+	ball.radius = SIZE * 0.8
+	ball.height = SIZE * 2.3
 	_part(ball, paper, Vector3.ZERO)
 	for k in 3:
 		var rib := TorusMesh.new()
-		rib.inner_radius = SIZE * (0.93 if k == 1 else 0.78)
-		rib.outer_radius = rib.inner_radius + 0.025
-		_part(rib, black, Vector3(0, (k - 1) * SIZE * 0.42, 0))
+		rib.inner_radius = SIZE * (0.78 if k == 1 else 0.66)
+		rib.outer_radius = rib.inner_radius + 0.05
+		_part(rib, black, Vector3(0, (k - 1) * SIZE * 0.55, 0))
 	# Gold caps top and bottom, a hanging loop and a tassel.
-	for y: float in [SIZE * 0.78, -SIZE * 0.78]:
+	for y: float in [SIZE * 1.1, -SIZE * 1.1]:
 		var cap := CylinderMesh.new()
-		cap.top_radius = SIZE * 0.42
-		cap.bottom_radius = SIZE * 0.42
-		cap.height = 0.09
+		cap.top_radius = SIZE * 0.45
+		cap.bottom_radius = SIZE * 0.45
+		cap.height = 0.12
 		_part(cap, gold, Vector3(0, y, 0))
 	var loop := TorusMesh.new()
 	loop.inner_radius = 0.07
 	loop.outer_radius = 0.1
-	var hook := _part(loop, black, Vector3(0, SIZE * 0.95, 0))
+	var hook := _part(loop, black, Vector3(0, SIZE * 1.25, 0))
 	hook.rotation_degrees = Vector3(90, 0, 0)
 	var tassel := CylinderMesh.new()
 	tassel.top_radius = 0.02
 	tassel.bottom_radius = 0.07
 	tassel.height = 0.32
-	_part(tassel, paper, Vector3(0, -SIZE * 0.78 - 0.2, 0))
+	_part(tassel, gold, Vector3(0, -SIZE * 1.1 - 0.2, 0))
 	var glow := OmniLight3D.new()
-	glow.light_color = Color(1.0, 0.35, 0.15)
+	glow.light_color = Color(1.0, 0.12, 0.08)
 	glow.light_energy = 1.2
 	glow.omni_range = 2.5
 	_body.add_child(glow)

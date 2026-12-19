@@ -1115,11 +1115,57 @@ func on_event(ev: Dictionary) -> void:
 		"golf_fu_dunk":  # a lost ball: into the water, or away into the void
 			_play("splash", -4.0, 1.25 if bool(ev.get("void", false)) else 1.0)
 			_dunk_ring(Vector3(float(ev["x"]), float(ev.get("y", 0.0)), float(ev["z"])))
+		"golf_fu_skip":
+			# Came down on another Leg: rung out in a puff of smoke where it lands
+			# (the "ringout" event follows; both only once their tick is confirmed).
+			_play("dragon_puff", -4.0, 0.9)
+			_skip_puff(_lift(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
 		"golf_fu_return":
 			_play("pingpong_pok", -8.0, 1.3)
 			_dunk_ring(_lift(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
 		"gong_ball_hit":
 			_play("impact_thud", -9.0, 1.15)
+
+
+## A fighter rung out for landing on another Leg vanishes in a puff of grey
+## smoke: a ring of billows that swell, rise and fade, round a red flash.
+func _skip_puff(at: Vector3) -> void:
+	var m := ModelKit.mat(Color(0.86, 0.84, 0.82, 0.9))
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var root := Node3D.new()
+	root.position = at + Vector3.UP * 0.6
+	add_child(root)
+	var time := 0.7
+	var tw := root.create_tween().set_parallel(true)
+	for i in 8:
+		var puff := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 0.35
+		ball.height = 0.7
+		puff.mesh = ball
+		puff.material_override = m
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var out := Vector3(cos(TAU * float(i) / 8.0), 0.0, sin(TAU * float(i) / 8.0))
+		puff.position = out * 0.3
+		puff.scale = Vector3.ONE * 0.5
+		root.add_child(puff)
+		tw.tween_property(puff, "position", out * 1.3 + Vector3.UP * (0.5 + 0.15 * float(i % 3)), time).set_ease(Tween.EASE_OUT)
+		tw.tween_property(puff, "scale", Vector3.ONE * 1.6, time).set_ease(Tween.EASE_OUT)
+	var flash := MeshInstance3D.new()
+	var core := SphereMesh.new()
+	core.radius = 0.5
+	core.height = 1.0
+	flash.mesh = core
+	var fm := ModelKit.mat(Color(1.0, 0.25, 0.15, 0.8))
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash.material_override = fm
+	root.add_child(flash)
+	tw.tween_property(flash, "scale", Vector3.ONE * 2.0, time * 0.4)
+	tw.tween_property(fm, "albedo_color:a", 0.0, time * 0.4)
+	tw.tween_property(m, "albedo_color:a", 0.0, time).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
 
 
 ## A ring that spreads and fades where a ball Dunks or comes back.

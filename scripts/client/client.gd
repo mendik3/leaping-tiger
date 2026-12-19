@@ -907,16 +907,9 @@ func _on_event(ev: Dictionary, data: Dictionary) -> void:
 			_sfx.play("draw")
 			_music.duck(3.0)
 		"front_runner":
-			# Golf-Fu's Front-runner lantern lights or blows out. Placeholder
-			# sounds until its own BONG and wind-chime are made.
-			if bool(ev["on"]):
-				_sfx.play("twist_gong", -4.0, 0.55)
-			else:
-				_sfx.play("dragon_puff", -10.0, 1.4)
-		"golf_fu_skip":
-			# Came down on another Leg of a Golf-Fu hole: rung out where it lands
-			# (the "ringout" event follows). A placeholder puff until its own cue.
-			_sfx.play("dragon_puff", -6.0, 0.9)
+			# Golf-Fu's Front-runner lantern lights (a festival drum BONG) or
+			# blows out (a soft wind-chime).
+			_sfx.play("golf_fu_front_runner_on" if bool(ev["on"]) else "golf_fu_front_runner_off", -4.0)
 		"ringout":
 			_sfx.play("ring_out", -6.0)
 			_sfx.play("%s_ring_out" % _animal_of(int(ev["id"])), -2.0)
