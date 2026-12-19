@@ -17,7 +17,8 @@ extends SceneTree
 ## brains=A,B (default "today") names the bot in each seat, cycling over the
 ## seats (an FFA of A,B plays A,B,A,B; odd rounds swap them). A label is a
 ## kind, optionally followed by "+lag=MS":
-##   today   scripts/shared/bot_brain.gd as it is now
+##   today   scripts/shared/bot_brain.gd as it is now (its default level)
+##   easy, normal, hard  scripts/shared/bot_brain.gd at that level (BotBrain.level)
 ##   frozen  tools/bench/bot_brain_frozen.gd, today's bot kept as it was
 ##           before the difficulty work: the fixed yardstick
 ##   +lag=MS delays every input the bot gives by MS milliseconds (a crude
@@ -145,6 +146,10 @@ static func _make_brain(label: String, seed_value: int) -> Object:
 			brain = BotBrain.new(seed_value)
 		"frozen":
 			brain = (load(FROZEN_PATH) as GDScript).new(seed_value)
+		"easy", "normal", "hard":
+			var b := BotBrain.new(seed_value)
+			b.level = parts[0]
+			brain = b
 		_:
 			return null
 	for extra: String in parts.slice(1):

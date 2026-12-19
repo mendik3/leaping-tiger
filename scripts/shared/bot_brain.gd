@@ -128,17 +128,107 @@ var _octo_parry: bool = false
 var clash_error: float = Rules.OCTOPUS_BOT_CLASH_ERROR
 
 
+## Difficulty (Rules.BOT_LEVEL_NAMES, docs/bot-difficulty.md): how this bot
+## plays a Brawl (Rules.BOT_LEVELS). An unknown name plays as
+## Rules.BOT_DEFAULT_LEVEL. Boss Rush, Golf-Fu, Gongball and Training's dummies
+## keep their own bots, whatever the level.
+var level: String = Rules.BOT_DEFAULT_LEVEL
+
+# The Brawl's state (docs/bot-difficulty.md). Its dice come from _brng, seeded
+# from the same seed without a draw from _rng, so the tuned Boss Rush, Golf-Fu
+# and Gongball bots (which use _rng) play exactly as they did.
+var _brng := RandomNumberGenerator.new()
+var _tick: int = 0                 ## thinks so far: one a tick
+## What it sees of each opponent (by id), a reaction delay behind: their
+## states and charges, newest first; how many ticks behind it sees them
+## (_seen_lag, easing toward _seen_lag_to one tick at a time so its view never
+## runs backwards); the state it sees and the tick it saw that state begin.
+var _seen_hist: Dictionary = {}
+var _seen_lag: Dictionary = {}
+var _seen_lag_to: Dictionary = {}
+var _seen_state: Dictionary = {}
+var _seen_since: Dictionary = {}
+## Opponent id -> the tick its charge became a threat to this bot (charging,
+## within its reach plus this bot's radius plus Rules.BOT_THREAT_SLACK, while
+## this bot was free to act): no Parry, Dodge or Flash Cut sooner than
+## Rules.BOT_REACT_FLOOR after it.
+var _threat_from: Dictionary = {}
+## Its answer to the threat it last saw: from which opponent, that charge's
+## start (the tick it saw it), what it does (Answer), its timing error (s),
+## and the tick it pressed (-1: not yet).
+enum Answer { NONE, IGNORE, PARRY, DODGE, BACK, TRADE }
+var _ans_for: int = 0
+var _ans_since: int = -1
+var _ans: int = Answer.NONE
+var _ans_err: float = 0.0
+var _ans_pressed: int = -1
+var _t_land: float = INF  ## s until the threat's hit lands, as it reads it (INF: none)
+## Projectiles at it: shot id -> [tick first seen, ticks until noticed, Answer, error].
+var _shot_answers: Dictionary = {}
+var _shot_t: float = INF  ## s until the nearest answered shot arrives
+var _shot_side: Vector2 = Vector2.ZERO  ## which way to step out of its line
+## Its own attack: what it is doing (Plan), the charge it means to let go at,
+## whether this one is a whiff on purpose, and the tick it began.
+enum Plan { NONE, SWING, QUICK, SHOT, CUT }
+var _plan: int = Plan.NONE
+var _plan_charge: float = 1.0
+var _plan_whiff: bool = false
+var _plan_since: int = 0
+var _next_choice: int = 0  ## the tick it next chooses what to do
+var _target_id: int = 0
+## The opening (opponent, the tick it saw it begin) it last rolled for, and
+## whether it takes it; the same for holding through an opponent's Parry.
+var _open_for: int = 0
+var _open_since: int = -1
+var _open_take: bool = false
+var _bait_since: int = -1
+var _bait_hold: bool = false
+var _strafe_sign: float = 1.0
+var _strafe_until: int = 0
+## Danger it has seen, newest first: [Hazard.bot_avoid(), the Twists' danger];
+## it steers by the entry a reaction delay old.
+var _danger: Array = []
+var _kb_at: int = -1      ## the tick its current Knockback began (-1: none)
+var _kb_delay: int = 0    ## ticks before it reacts to it
+var _b_combo_left: float = 0.0  ## seconds left of tapping out a Combo
+var _b_combo_tick: int = 0
+## Set by think_in_sim for the Brawl: the opponents' projectiles ([id, at,
+## velocity]), the Coconut Storm's drops ([x, z, s until it lands]), the
+## Golden Peach (INF: none), a Gong of Fury on, and this bot's Stocks left.
+var _shots: Array = []
+var _drops: Array = []
+var _peach: Vector2 = Vector2.INF
+var _fury: bool = false
+var _my_stocks: int = 1
+
+
 func _init(seed_value: int = 0) -> void:
 	if seed_value == 0:
 		_rng.randomize()
+		_brng.randomize()
 	else:
 		_rng.seed = seed_value
+		_brng.seed = hash([seed_value, "brawl"])
 
 
 ## Fills f for `me`. targets: [{"pos": Vector3, "state": int}, ...], the
-## opponents to chase (teammates already left out). hazard, if given, steers
-## it clear of the arena's nasty spots (Hazard.bot_avoid).
+## opponents (teammates already left out); think_in_sim adds what a player
+## can see of each ("id", "charge", "reach"... see _view). hazard, if given,
+## steers it clear of the arena's nasty spots (Hazard.bot_avoid). A fighting
+## bot plays the Brawl at its level; Training's other dummies keep their ways.
 func think(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, hazard: Hazard = null) -> void:
+	if mode != "fights":
+		_think_classic(me, targets, arena_radius, f, hazard)
+		return
+	_brawl(me, targets, arena_radius, f, hazard)
+
+
+## The bot as it was before the difficulty levels (tools/bench/bot_brain_frozen.gd
+## keeps a copy): Boss Rush, Gongball and Training's dummies still play this
+## way. targets: [{"pos": Vector3, "state": int}, ...], the opponents to
+## chase (teammates already left out). hazard, if given, steers it clear of
+## the arena's nasty spots (Hazard.bot_avoid).
+func _think_classic(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, hazard: Hazard = null) -> void:
 	if me == null or not me.is_in():
 		return
 	if me.state == Fighter.State.LEDGE:
@@ -404,12 +494,838 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 			# (ADR 0008), and lost track of once the decoy pops.
 			var c: Dictionary = sim.clones.get(oid, {})
 			if not c.is_empty() and bool(c["up"]):
-				targets.append({"pos": c["pos"], "state": Fighter.State.NORMAL})
+				targets.append({"pos": c["pos"], "state": Fighter.State.NORMAL, "id": int(oid)})
 			continue
-		targets.append({"pos": o.pos, "state": o.state})
+		# What a player sees of an opponent: where it is, what it is doing,
+		# how far its Swing is charged (the glow), its size, reach and Balance.
+		targets.append({"pos": o.pos, "state": o.state, "id": int(oid), "charge": o.charge,
+			"charge_time": o.stat("charge_time"), "reach": o.stat("reach"), "radius": o.stat("radius"),
+			"speed": o.stat("speed"), "balance": o.balance, "stocks": int(sim.stocks.get(oid, 1)),
+			"animal": o.animal, "parry_window": o.parry_window(), "untouchable": o.is_untouchable()})
 	_twist_away = sim.twists.bot_avoid(Vector2(me.pos.x, me.pos.z), sim.arena_radius) if sim.twists.enabled else Vector2.ZERO
+	_shots = []
+	for shot: Dictionary in sim.projectiles:
+		var owner: Fighter = sim.fighters.get(int(shot["owner"]))
+		if owner == null or owner == me or sim.is_ally(me, owner):
+			continue
+		var speed := Rules.PROJECTILE_SPEED * pow(Rules.PROJECTILE_PARRY_BOOST, int(shot["returns"]))
+		_shots.append([int(shot["id"]), shot["pos"], (shot["dir"] as Vector2) * speed])
+	var tw := sim.twists
+	_drops = tw.drops if tw.enabled and tw.kind == "coconuts" else []
+	_peach = tw.peach if tw.enabled and tw.kind == "peach" else Vector2.INF
+	_fury = tw.enabled and tw.kind == "gong"
+	_my_stocks = int(sim.stocks.get(id, 1))
 	think(me, targets, sim.arena_radius, f, sim.hazard)
 	return f
+
+
+# --- Brawl (docs/bot-difficulty.md) -----------------------------------------------
+
+## The level's numbers (Rules.BOT_LEVELS); the default level's for an unknown name.
+func _lv() -> Dictionary:
+	return Rules.BOT_LEVELS.get(level, Rules.BOT_LEVELS[Rules.BOT_DEFAULT_LEVEL])
+
+
+## An animal's bot personality (Rules.BOT_PERSONAS), the all-rounder's if it has none.
+static func persona(animal: String) -> Dictionary:
+	return Rules.BOT_PERSONAS.get(animal, Rules.BOT_PERSONAS[Rules.BOT_PERSONA_DEFAULT])
+
+
+## The fewest ticks after a threat shows that a bot may answer it.
+static func floor_ticks() -> int:
+	return ceili(Rules.BOT_REACT_FLOOR / Rules.DT - 0.001)
+
+
+## A fresh reaction delay in ticks: the level's, give or take its jitter,
+## never under the reaction floor.
+func _react_ticks(lv: Dictionary) -> int:
+	var s := float(lv["react"]) + _brng.randf_range(-float(lv["jitter"]), float(lv["jitter"]))
+	return ceili(maxf(s, Rules.BOT_REACT_FLOOR) / Rules.DT - 0.001)
+
+
+## A fighting bot in a Brawl: it sees what its opponents do a reaction delay
+## late, answers a threat it reads with a Parry aimed at the moment the hit
+## lands (off by its level's error), a Dodge, a step back or a quicker blow,
+## takes the openings it sees, attacks in its animal's way, keeps off the edge
+## and out of Hazards and Twists, and uses its Signature at a good moment.
+func _brawl(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, hazard: Hazard) -> void:
+	if me == null or not me.is_in():
+		_plan = Plan.NONE
+		_b_combo_left = 0.0
+		return
+	_tick += 1
+	var lv := _lv()
+	var pe := persona(me.animal)
+	var free := me.state == Fighter.State.NORMAL or me.state == Fighter.State.CHARGING
+	var views: Array = []
+	for i in targets.size():
+		var tv := _view(targets[i], i)
+		views.append(tv)
+		_perceive(tv, lv)
+		_watch_threat(me, tv, free)
+	_push_danger(me, hazard)
+	if me.state == Fighter.State.LEDGE:
+		f.dodge = not me.prev_dodge  # Release, then press to climb.
+		return
+	if me.state == Fighter.State.KNOCKBACK:
+		_knocked(me, arena_radius, f, lv)
+		return
+	_kb_at = -1
+	if me.is_hidden():
+		_while_hidden(me, targets, arena_radius, f)
+		return
+	var tv := _pick_target(me, views)
+	if tv.is_empty():
+		_plan = Plan.NONE
+		f.move = _walk(me, Vector2.ZERO, arena_radius, hazard, lv, true)
+		return
+	var at := Vector2(me.pos.x, me.pos.z)
+	var to: Vector2 = (tv["p"] as Vector2) - at
+	f.aim = to.normalized() if to.length() > 0.01 else me.facing
+	if me.state == Fighter.State.SIGNATURE:
+		_sig_steer(me, to, arena_radius, hazard, f)
+		return
+	_assess(me, tv, views, lv, pe, arena_radius, hazard)
+	f.move = _spacing(me, tv, views, arena_radius, hazard, lv, pe)
+	if _b_combo_left > 0.0:
+		# Tapping out a Combo: it commits (a Dodge, Parry or Signature would end it).
+		_b_combo_left -= Rules.DT
+		_b_combo_tick += 1
+		f.swing = _b_combo_tick % COMBO_TAP_EVERY < 2
+		if me.state == Fighter.State.COMBO and me.combo_hit >= Rules.combo_hits(me.animal):
+			_b_combo_left = 0.0
+			f.swing = false
+		var combo_reach := float(Rules.combo_hit(me.animal, 1).get("range", 0.0))
+		if to.length() < combo_reach:
+			f.move = Vector2.ZERO
+		return
+	if not free:
+		_plan = Plan.NONE
+		return
+	if _defend(me, views, arena_radius, hazard, f, lv):
+		return
+	_attack(me, tv, views, arena_radius, hazard, f, lv, pe)
+
+
+## What a player sees of an opponent (think_in_sim fills it; a bare
+## {pos, state}, as tests give, gets an all-rounder's numbers).
+static func _view(t: Dictionary, i: int) -> Dictionary:
+	var p: Vector3 = t["pos"]
+	return {"id": int(t.get("id", -1 - i)), "p": Vector2(p.x, p.z), "y": p.y, "state": int(t["state"]),
+		"charge": float(t.get("charge", 0.0)), "charge_time": float(t.get("charge_time", 0.9)),
+		"reach": float(t.get("reach", 1.9)), "radius": float(t.get("radius", 0.55)),
+		"speed": float(t.get("speed", 5.5)), "balance": float(t.get("balance", Rules.BALANCE_MAX)),
+		"stocks": int(t.get("stocks", 1)), "animal": String(t.get("animal", "")),
+		"parry_window": float(t.get("parry_window", Rules.PARRY_WINDOW)), "untouchable": bool(t.get("untouchable", false))}
+
+
+## Records what it sees of an opponent this tick and moves its delayed view
+## on: a change of state is noticed a fresh reaction delay after it happens.
+func _perceive(tv: Dictionary, lv: Dictionary) -> void:
+	var id: int = tv["id"]
+	var h: Array = _seen_hist.get(id, [])
+	h.push_front([int(tv["state"]), float(tv["charge"])])
+	if h.size() > 45:
+		h.pop_back()
+	_seen_hist[id] = h
+	if not _seen_lag.has(id):
+		_seen_lag[id] = 0
+		_seen_lag_to[id] = _react_ticks(lv)
+	var lag := int(_seen_lag[id])
+	var to_lag := int(_seen_lag_to[id])
+	if lag < to_lag:
+		lag += 1  # its view stands still a tick
+	elif lag > to_lag:
+		lag -= 1  # catches up a tick
+	_seen_lag[id] = lag
+	var st := int((h[mini(lag, h.size() - 1)] as Array)[0])
+	if not _seen_state.has(id) or int(_seen_state[id]) != st:
+		_seen_state[id] = st
+		_seen_since[id] = _tick
+		_seen_lag_to[id] = _react_ticks(lv)
+
+
+## The state it sees an opponent in (a reaction delay behind).
+func _seen(tv: Dictionary) -> int:
+	return int(_seen_state.get(tv["id"], tv["state"]))
+
+
+## Seconds since it saw that state begin, plus the delay it sees it by: how
+## long the opponent has really been at it, as far as it can tell.
+func _seen_for(tv: Dictionary) -> float:
+	var id: int = tv["id"]
+	return float(_tick - int(_seen_since.get(id, _tick)) + int(_seen_lag.get(id, 0))) * Rules.DT
+
+
+## The charge it reads on an opponent now: what it saw, run on by the delay.
+func _seen_charge(tv: Dictionary) -> float:
+	var id: int = tv["id"]
+	var h: Array = _seen_hist.get(id, [])
+	if h.is_empty():
+		return float(tv["charge"])
+	var lag := mini(int(_seen_lag.get(id, 0)), h.size() - 1)
+	var c := float((h[lag] as Array)[1])
+	return minf(1.0, c + float(lag) * Rules.DT / maxf(0.1, float(tv["charge_time"])))
+
+
+## The reaction clock, as tools/balance_sim.gd keeps it: an opponent
+## charging within its reach plus this bot's radius plus BOT_THREAT_SLACK
+## while this bot is free to act.
+func _watch_threat(me: Fighter, tv: Dictionary, free: bool) -> void:
+	var id: int = tv["id"]
+	var d := Vector2(me.pos.x, me.pos.z).distance_to(tv["p"])
+	var live := free and int(tv["state"]) == Fighter.State.CHARGING \
+		and d <= float(tv["reach"]) + me.stat("radius") + Rules.BOT_THREAT_SLACK
+	if live and not _threat_from.has(id):
+		_threat_from[id] = _tick
+	elif not live:
+		_threat_from.erase(id)
+
+
+## Whether a Parry, Dodge or Flash Cut now would be no quicker than the
+## reaction floor after every threat that has shown.
+func _may_answer(views: Array) -> bool:
+	for tv: Dictionary in views:
+		var id: int = tv["id"]
+		if _threat_from.has(id) and _tick - int(_threat_from[id]) < floor_ticks():
+			return false
+	return true
+
+
+## The nearest opponent still in it (sticking with the last one unless
+## another is clearly nearer), or {} if none is.
+func _pick_target(me: Fighter, views: Array) -> Dictionary:
+	var at := Vector2(me.pos.x, me.pos.z)
+	var best: Dictionary = {}
+	var best_d := INF
+	for tv: Dictionary in views:
+		var st := int(tv["state"])
+		if st == Fighter.State.FALLING or st == Fighter.State.OUT:
+			continue
+		var d := at.distance_to(tv["p"]) - (1.0 if int(tv["id"]) == _target_id else 0.0)
+		if d < best_d:
+			best_d = d
+			best = tv
+	if not best.is_empty():
+		_target_id = int(best["id"])
+	return best
+
+
+## Knocked about: once it has taken in where the blow sends it (a reaction
+## delay), its Recovery back toward the middle if it is headed off (the
+## Duck's Umbrella Glide instead, while she has it).
+func _knocked(me: Fighter, arena_radius: float, f: InputFrame, lv: Dictionary) -> void:
+	_plan = Plan.NONE
+	_b_combo_left = 0.0
+	if _kb_at < 0:
+		_kb_at = _tick
+		_kb_delay = _react_ticks(lv)
+	if _tick - _kb_at < _kb_delay or not _headed_off(me, arena_radius):
+		return
+	var home := Vector2(-me.pos.x, -me.pos.z).normalized()
+	if me.sig_kind() == "flap" and me.can_signature():
+		f.move = home
+		f.signature = true
+	elif me.can_recover():
+		f.move = home
+		f.dodge = true
+
+
+## The danger it sees this tick (Hazard.bot_avoid, the Twists' and coconut
+## shadows), kept so it can steer by what it saw a reaction delay ago.
+func _push_danger(me: Fighter, hazard: Hazard) -> void:
+	var hz := hazard.bot_avoid(me.pos) if hazard != null else Vector2.ZERO
+	var tw := _twist_away
+	var at := Vector2(me.pos.x, me.pos.z)
+	var r := me.stat("radius")
+	for d: Array in _drops:
+		var left := float(d[2])
+		if left <= 0.0 or left > Rules.COCONUT_WARN:
+			continue  # no shadow yet, or already down
+		var away := at - Vector2(float(d[0]), float(d[1]))
+		var clear := Rules.COCONUT_RADIUS + r + Rules.BOT_COCONUT_CLEAR
+		if away.length() < clear:
+			var dir := away.normalized() if away.length() > 0.05 else -at.normalized()
+			tw += dir * (1.0 - away.length() / clear) * 1.5
+	_danger.push_front([hz, tw])
+	if _danger.size() > 30:
+		_danger.pop_back()
+
+
+## Which way the danger it noticed (a reaction delay ago) pushes it, weighted.
+func _danger_seen(lv: Dictionary) -> Vector2:
+	if _danger.is_empty():
+		return Vector2.ZERO
+	var lag := mini(ceili(float(lv["react"]) / Rules.DT - 0.001), _danger.size() - 1)
+	var e: Array = _danger[lag]
+	var heed := float(lv["heed"])
+	return ((e[0] as Vector2) * Rules.BOT_AVOID_WEIGHT + (e[1] as Vector2) * Rules.BOT_TWIST_WEIGHT * twist_heed) * heed
+
+
+## How far it is from the floor's edge (m), along the way out from the middle.
+static func _room(p: Vector2, arena_radius: float, hazard: Hazard) -> float:
+	var rim := hazard.floor_radius(p.normalized(), arena_radius) if hazard != null else arena_radius
+	return rim - p.length()
+
+
+## Whether a spot is on the floor with `margin` to spare.
+static func _on_floor(p: Vector2, arena_radius: float, hazard: Hazard, margin: float) -> bool:
+	if hazard != null:
+		return hazard.on_floor(p, arena_radius, margin)
+	return p.length() + margin <= arena_radius
+
+
+## Whether travelling `dist` m from `from` along `dir` (a Dodge, a Flash Cut, a
+## bound or a dash) stays on the floor all the way and ends well inside it.
+static func path_safe(from: Vector2, dir: Vector2, dist: float, arena_radius: float, hazard: Hazard) -> bool:
+	if dir.length_squared() < 0.0001:
+		return false
+	var d := dir.normalized()
+	for k in range(1, 5):
+		var p := from + d * dist * float(k) / 4.0
+		if not _on_floor(p, arena_radius, hazard, Rules.BOT_TRAVEL_MARGIN if k == 4 else 0.3):
+			return false
+	return true
+
+
+## How far its Dodge carries it (m).
+static func dodge_reach(me: Fighter) -> float:
+	return Rules.DODGE_SPEED * Rules.DODGE_TIME * me.mod("dodge_time")
+
+
+## Reads the threats on it: the nearest opponent's charge (or Combo, or a
+## Signature strike winding up) once it has seen it, and decides once per
+## threat how to answer it; and the projectiles coming at it.
+func _assess(me: Fighter, tv: Dictionary, views: Array, lv: Dictionary, pe: Dictionary, arena_radius: float,
+		hazard: Hazard) -> void:
+	var at := Vector2(me.pos.x, me.pos.z)
+	var r := me.stat("radius")
+	var dist := at.distance_to(tv["p"])
+	var sst := _seen(tv)
+	var t_land := INF
+	if int(tv["state"]) != Fighter.State.FALLING and int(tv["state"]) != Fighter.State.OUT:
+		match sst:
+			Fighter.State.CHARGING:
+				var c := _seen_charge(tv)
+				var reach := float(tv["reach"]) * (Rules.SPIN_REACH_MULT if c >= Rules.FULL_CHARGE else 1.0)
+				var gap := dist - reach - r
+				if gap < 1.2:
+					var t_reach := maxf(0.0, gap) / maxf(1.0, float(tv["speed"]) * Rules.CHARGE_MOVE_MULT)
+					var t_charge := maxf(0.0, (Rules.BOT_PARRY_GUESS - c) * float(tv["charge_time"]))
+					t_land = maxf(t_reach, t_charge)
+			Fighter.State.COMBO:
+				if dist <= float(tv["reach"]) + r + 0.3:
+					t_land = 0.0
+			Fighter.State.SIGNATURE:
+				var s := Rules.signature(String(tv["animal"]))
+				if String(s.get("kind", "")) == "strike" and s.has("windup") \
+						and dist <= float(s.get("range", 0.0)) + r + 0.5:
+					t_land = maxf(0.0, float(s["windup"]) - _seen_for(tv))
+	var key := _seen_since.get(tv["id"], -1) as int
+	if t_land < INF and (_ans_for != int(tv["id"]) or _ans_since != key or _parry_spent(me)):
+		_ans_for = int(tv["id"])
+		_ans_since = key
+		_ans_pressed = -1
+		_ans = _choose_answer(me, tv, dist, lv, pe, arena_radius, hazard)
+		_ans_err = _brng.randfn(0.0, float(lv["parry_error"])) + float(lv["parry_late"])
+		if _brng.randf() < float(lv["mistake"]):
+			_ans_err += _brng.randf_range(-0.2, 0.25)  # a wild one, on purpose
+	elif t_land == INF and _ans_for == int(tv["id"]):
+		_ans = Answer.NONE
+	_t_land = t_land
+	_assess_shots(me, lv, pe, arena_radius, hazard)
+
+
+## Whether the Parry it already pressed for this threat is over and missed
+## (the opponent is still charging): it may answer afresh.
+func _parry_spent(me: Fighter) -> bool:
+	return _ans_pressed >= 0 and me.state != Fighter.State.PARRY and me.parry_cooldown <= 0.0 \
+		and float(_tick - _ans_pressed) * Rules.DT > Rules.PARRY_WINDOW + Rules.PARRY_RECOVERY
+
+
+## How it answers a threat it has read: by its personality, its Balance and
+## its own charge (in reach with a charge to let go, it may just hit first).
+func _choose_answer(me: Fighter, tv: Dictionary, dist: float, lv: Dictionary, pe: Dictionary,
+		arena_radius: float, hazard: Hazard) -> int:
+	if _brng.randf() > float(lv["read"]):
+		return Answer.IGNORE
+	var parry := float(pe["parry"])
+	var dodge := float(pe["dodge"])
+	var back := float(pe["back"])
+	var trade := maxf(0.1, 1.0 - parry - dodge - back)
+	if me.balance < Rules.BOT_LOW_BALANCE:
+		trade *= 0.3
+		back *= 1.5
+	if me.state == Fighter.State.CHARGING and _releasable(me) and dist <= _my_reach(me) + float(tv["radius"]):
+		trade *= 3.0
+	if me.dodge_cooldown > 0.0 or _dodge_dir(me, tv["p"], arena_radius, hazard) == Vector2.ZERO:
+		dodge = 0.0
+	var roll := _brng.randf() * (parry + dodge + back + trade)
+	if roll < parry:
+		return Answer.PARRY
+	if roll < parry + dodge:
+		return Answer.DODGE
+	if roll < parry + dodge + back:
+		return Answer.BACK
+	return Answer.TRADE
+
+
+## Projectiles flying at it: each is noticed a reaction delay after it shows,
+## then (if it reads it) Parried as it arrives (off by its error) or stepped
+## out of the way of.
+func _assess_shots(me: Fighter, lv: Dictionary, pe: Dictionary, arena_radius: float, hazard: Hazard) -> void:
+	var at := Vector2(me.pos.x, me.pos.z)
+	var r := me.stat("radius")
+	var kept := {}
+	_shot_t = INF
+	_shot_side = Vector2.ZERO
+	for shot: Array in _shots:
+		var id := int(shot[0])
+		var vel: Vector2 = shot[2]
+		var speed := vel.length()
+		if speed < 0.1:
+			continue
+		var dir := vel / speed
+		var rel := at - (shot[1] as Vector2)
+		var along := rel.dot(dir)
+		var side := Vector2(-dir.y, dir.x)
+		var across := rel.dot(side)
+		if along <= 0.0 or absf(across) > r + Rules.PROJECTILE_RADIUS + 0.2:
+			continue
+		var plan: Array = _shot_answers.get(id, [_tick, _react_ticks(lv), -1, 0.0])
+		kept[id] = plan
+		if _tick - int(plan[0]) < int(plan[1]):
+			continue  # not noticed yet
+		if int(plan[2]) < 0:
+			var parry := float(pe["parry"]) + 0.2
+			plan[2] = Answer.IGNORE if _brng.randf() > float(lv["read"]) \
+				else (Answer.PARRY if _brng.randf() < parry / (parry + float(pe["dodge"]) + float(pe["back"])) else Answer.BACK)
+			plan[3] = _brng.randfn(0.0, float(lv["parry_error"])) + float(lv["parry_late"])
+		var t := maxf(0.0, along - r - Rules.PROJECTILE_RADIUS) / speed
+		if int(plan[2]) == Answer.PARRY and t - float(plan[3]) < _shot_t:
+			_shot_t = t - float(plan[3])
+		elif int(plan[2]) == Answer.BACK:
+			var step := side if across >= 0.0 else -side
+			if not _on_floor(at + step, arena_radius, hazard, 0.5):
+				step = -step
+			_shot_side = step
+	_shot_answers = kept
+
+
+## Presses its answer when its moment comes: a Parry as the hit lands (by
+## its read and error), a Dodge just before. Never sooner than the reaction
+## floor after a threat shows. True if it pressed something.
+func _defend(me: Fighter, views: Array, arena_radius: float, hazard: Hazard, f: InputFrame, lv: Dictionary) -> bool:
+	var half := me.parry_window() * 0.5
+	var can_parry := me.parry_cooldown <= 0.0 and not me.prev_parry
+	if _shot_t <= half and can_parry and _may_answer(views):
+		f.parry = true
+		f.swing = false
+		_plan = Plan.NONE
+		_shot_t = INF
+		return true
+	if _ans_pressed >= 0 or _t_land == INF:
+		return false
+	match _ans:
+		Answer.PARRY:
+			if _t_land <= half - _ans_err and can_parry and _may_answer(views):
+				f.parry = true
+				f.swing = false
+				_plan = Plan.NONE
+				_ans_pressed = _tick
+				return true
+		Answer.DODGE:
+			if _t_land <= Rules.BOT_DODGE_LEAD - _ans_err and me.dodge_cooldown <= 0.0 and _may_answer(views) \
+					and not (me.state == Fighter.State.CHARGING and me.charge >= Rules.FULL_CHARGE):
+				var foe := _view_of(views, _ans_for)
+				var dir := _dodge_dir(me, foe.get("p", Vector2.ZERO) as Vector2, arena_radius, hazard)
+				if dir != Vector2.ZERO:
+					f.move = dir
+					f.dodge = true
+					f.swing = false
+					_plan = Plan.NONE
+					_ans_pressed = _tick
+					return true
+				_ans = Answer.BACK
+	return false
+
+
+static func _view_of(views: Array, id: int) -> Dictionary:
+	for tv: Dictionary in views:
+		if int(tv["id"]) == id:
+			return tv
+	return {}
+
+
+## Which way to Dodge away from a blow coming from `from`: aside and a little
+## back, toward the side with more floor; ZERO if neither way is safe.
+func _dodge_dir(me: Fighter, from: Vector2, arena_radius: float, hazard: Hazard) -> Vector2:
+	var at := Vector2(me.pos.x, me.pos.z)
+	var away := (at - from).normalized() if at.distance_to(from) > 0.05 else -at.normalized()
+	var side := Vector2(-away.y, away.x)
+	if side.dot(-at) < 0.0:
+		side = -side  # the inward side first
+	var dist := dodge_reach(me)
+	for dir: Vector2 in [(side + away * 0.6).normalized(), (-side + away * 0.6).normalized(), side, -side]:
+		if path_safe(at, dir, dist, arena_radius, hazard):
+			return dir
+	return Vector2.ZERO
+
+
+## Its own reach for a Swing let go now (a full charge spins further).
+static func _my_reach(me: Fighter) -> float:
+	return me.stat("reach") * (Rules.SPIN_REACH_MULT if me.charge >= Rules.FULL_CHARGE else 1.0)
+
+
+## Whether letting go of the charge now gives a Swing: past a Combo's tap
+## (for an animal with a Combo) and clear of the projectile's half charge.
+func _releasable(me: Fighter) -> bool:
+	if me.state != Fighter.State.CHARGING:
+		return false
+	if me.has_combo() and me.state_time <= Rules.COMBO_TAP_TIME + Rules.DT:
+		return false
+	return absf(me.charge - Rules.PROJECTILE_CHARGE) * me.stat("charge_time") > Rules.PROJECTILE_WINDOW + Rules.DT
+
+
+## Where it walks: to its spacing from the target (closer to strike, further
+## when it backs off a charge, a shot's distance when it shoots), circling to
+## stand between the target and the middle (more so when ahead or low on
+## Balance, to push them out), and toward a Golden Peach; then _walk keeps
+## it off the edge and out of the danger it has seen.
+func _spacing(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, hazard: Hazard, lv: Dictionary,
+		pe: Dictionary) -> Vector2:
+	var at := Vector2(me.pos.x, me.pos.z)
+	var tp: Vector2 = tv["p"]
+	var reach := me.stat("reach")
+	var dist := at.distance_to(tp)
+	var want := reach * float(pe["range"])
+	var striking := _plan == Plan.SWING or _plan == Plan.QUICK or _b_combo_left > 0.0
+	if striking:
+		want = (_my_reach(me) + float(tv["radius"])) * float(pe.get("tip", 0.8))
+	elif _plan == Plan.CUT:
+		want = minf(want, Rules.FLASH_CUT_DISTANCE * 0.5) if me.charge >= Rules.FULL_CHARGE else want
+	elif _plan == Plan.SHOT:
+		want = clampf(dist, Rules.BOT_SHOT_MIN + 0.3, Rules.BOT_SHOT_MAX - 0.5)
+	var backing := _ans == Answer.BACK and _t_land < INF
+	if backing or (_seen(tv) == Fighter.State.CHARGING and not striking and float(pe["patience"]) > 0.5):
+		want = maxf(want, float(tv["reach"]) * Rules.SPIN_REACH_MULT + me.stat("radius") + 0.6)
+	var low := me.balance < Rules.BOT_LOW_BALANCE
+	var ahead := me.balance - float(tv["balance"]) >= Rules.BOT_AHEAD_BALANCE or _my_stocks > int(tv["stocks"])
+	var pull := Rules.BOT_INSIDE_PULL_AHEAD if ahead or low else Rules.BOT_INSIDE_PULL
+	var from_t := (at - tp).normalized() if dist > 0.05 else -tp.normalized()
+	var inward := -tp.normalized() if tp.length() > 0.3 else from_t
+	var dir := from_t.lerp(inward, pull)
+	dir = dir.normalized() if dir.length() > 0.1 else from_t
+	var spot := tp + dir * want
+	if low:
+		spot = spot.limit_length(arena_radius * Rules.BOT_LOW_KEEP)
+	var mv := spot - at
+	var move := mv / 0.6 if mv.length() < 0.6 else mv.normalized()
+	if not striking and absf(dist - want) < 1.0 and dist > 0.05:
+		if _tick >= _strafe_until:
+			_strafe_sign = 1.0 if _brng.randf() < 0.5 else -1.0
+			_strafe_until = _tick + int(Rules.BOT_STRAFE_TIME * _brng.randf_range(0.5, 1.5) / Rules.DT)
+		var round_dir := Vector2(-from_t.y, from_t.x) * _strafe_sign
+		move += round_dir * Rules.BOT_STRAFE
+	if _shot_side != Vector2.ZERO:
+		move = _shot_side
+	if _peach.x < INF:
+		var pd := at.distance_to(_peach)
+		var nearest := true
+		for o: Dictionary in views:
+			if (o["p"] as Vector2).distance_to(_peach) < pd:
+				nearest = false
+		if (pd < Rules.BOT_PEACH_RANGE or nearest) and not striking and _t_land == INF:
+			move = (_peach - at).normalized()
+	return _walk(me, move.limit_length(1.0), arena_radius, hazard, lv, low)
+
+
+## Its walk, kept off the edge (further in a Gong of Fury, toward the middle
+## with nowhere else to go) and steered out of the danger it has seen.
+func _walk(me: Fighter, move: Vector2, arena_radius: float, hazard: Hazard, lv: Dictionary, homeward: bool) -> Vector2:
+	var at := Vector2(me.pos.x, me.pos.z)
+	var margin := Rules.BOT_EDGE_MARGIN + (Rules.BOT_FURY_MARGIN if _fury else 0.0)
+	var room := _room(at, arena_radius, hazard)
+	if room < margin and at.length() > 0.1:
+		move -= at.normalized() * (margin - room) / margin * 2.0
+	elif move.length_squared() > 0.0001 and not _on_floor(at + move.normalized() * 0.8, arena_radius, hazard, margin * 0.5):
+		move -= at.normalized() * 0.8
+	if homeward and move.length_squared() < 0.0001 and at.length() > arena_radius * Rules.BOT_LOW_KEEP:
+		move = -at.normalized()
+	var danger := _danger_seen(lv)
+	if danger.length_squared() > 0.0001:
+		move += danger
+	return move.limit_length(1.0) if move.length() <= 1.0 else move.normalized()
+
+
+## Its own attacks: it takes an opening it sees (a whiff, a spent Parry,
+## a stand-still) with a quick blow, holds its charge through a Parry it sees
+## (as it is baited), lets a charged Swing go in reach (a whiff on purpose
+## now and then), fires a shot at half charge, Flash Cuts at a full charge
+## where that is safe, and every so often (its level's tempo) chooses its
+## next move: a Signature at a good moment, a Combo up close, a Swing, a Flash
+## Cut, a shot, or a dash through a prop to awaken it.
+func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, hazard: Hazard, f: InputFrame,
+		lv: Dictionary, pe: Dictionary) -> void:
+	var at := Vector2(me.pos.x, me.pos.z)
+	var tp: Vector2 = tv["p"]
+	var dist := at.distance_to(tp)
+	var reach := me.stat("reach")
+	var sst := _seen(tv)
+	var id := int(tv["id"])
+	var since := int(_seen_since.get(id, -1))
+	var open := sst == Fighter.State.SWING or sst == Fighter.State.PROJECTILE \
+		or sst == Fighter.State.FLASH_CUT_RECOVERY \
+		or (sst == Fighter.State.PARRY and _seen_for(tv) >= float(tv["parry_window"]))
+	if open and (_open_for != id or _open_since != since):
+		_open_for = id
+		_open_since = since
+		_open_take = _brng.randf() < float(lv["opening"])
+	var take := open and _open_take and not bool(tv["untouchable"])
+	var parrying := sst == Fighter.State.PARRY and not open
+	if parrying and _bait_since != since:
+		_bait_since = since
+		_bait_hold = _brng.randf() < float(lv["bait"])
+	var hurry := _ans == Answer.TRADE and _t_land < INF
+	if me.state == Fighter.State.CHARGING:
+		if _plan == Plan.NONE:
+			# A charge it did not plan (a test sets one up): a Swing to full.
+			_plan = Plan.CUT if me.charge >= Rules.FULL_CHARGE else Plan.SWING
+			_plan_charge = 1.0
+			_plan_since = _tick
+			_plan_whiff = false
+		var let_go := false
+		var in_reach := dist <= _my_reach(me) + float(tv["radius"]) - 0.05
+		match _plan:
+			Plan.SHOT:
+				if dist < reach + 1.0:
+					_plan = Plan.SWING
+					_plan_charge = 0.0
+				elif me.charge >= Rules.PROJECTILE_CHARGE - 0.5 * Rules.PROJECTILE_WINDOW / me.stat("charge_time"):
+					let_go = true
+			Plan.CUT:
+				if me.charge >= Rules.FULL_CHARGE:
+					var cut_ok := dist < Rules.FLASH_CUT_DISTANCE - 0.5 and dist > 0.8 and me.dodge_cooldown <= 0.0 \
+						and cut_keen > 0.0 and not parrying \
+						and path_safe(at, f.aim, Rules.FLASH_CUT_DISTANCE + Rules.FLASH_CUT_PAD, arena_radius, hazard)
+					if cut_ok and _may_answer(views):
+						f.dodge = true
+						f.swing = true  # still holding the charge as Dodge goes in
+						_plan = Plan.NONE
+						return
+					if in_reach and not (parrying and _bait_hold):
+						let_go = true
+					elif float(_tick - _plan_since) * Rules.DT > Rules.BOT_HOLD_MAX + me.stat("charge_time"):
+						_plan = Plan.SWING  # no way through: a spin when it gets in reach
+		if _plan == Plan.SWING or _plan == Plan.QUICK:
+			var ready := me.charge >= _plan_charge or take or hurry
+			var near := in_reach or (_plan_whiff and dist <= _my_reach(me) + float(tv["radius"]) + 0.9)
+			if parrying and _bait_hold:
+				ready = false
+			if ready and near and _releasable(me):
+				let_go = true
+			elif me.charge >= Rules.FULL_CHARGE and float(_tick - _plan_since) * Rules.DT > Rules.BOT_HOLD_MAX + me.stat("charge_time"):
+				let_go = _releasable(me)  # held too long: lets it go anyway
+		f.swing = not let_go
+		if let_go:
+			_plan = Plan.NONE
+			_next_choice = _tick + _tempo_ticks(lv)
+		return
+	# Walking (NORMAL).
+	_plan = Plan.NONE
+	var combo_reach := float(Rules.combo_hit(me.animal, 1).get("range", 0.0))
+	if take or hurry:
+		if combo_reach > 0.0 and dist < combo_reach + float(tv["radius"]):
+			_start_combo(f)
+			return
+		if dist < reach + float(tv["radius"]) + 0.5:
+			_start_plan(Plan.QUICK, 0.0, false, f)
+			return
+	if _tick < _next_choice:
+		return
+	_next_choice = _tick + _tempo_ticks(lv)
+	var low := me.balance < Rules.BOT_LOW_BALANCE
+	var aggro := float(pe["aggro"]) * float(lv["aggro"]) * (0.6 if low else 1.0)
+	if sst == Fighter.State.NORMAL:
+		aggro *= 1.0 - float(pe["patience"]) * 0.6  # a patient bot waits for them to commit
+	# Its Signature, at a good moment (or a poor one, now and then).
+	var moment := _sig_moment(me, tv, views, arena_radius, hazard, f)
+	if moment == 2 and _brng.randf() < float(pe["sig"]) or moment == 1 and _brng.randf() < float(lv["sig_waste"]):
+		f.signature = true
+		return
+	# A dash through a prop lined up with the target, to awaken it.
+	if hazard != null and me.dodge_cooldown <= 0.0 and _may_answer(views):
+		var spot := _wake_spot(me, Vector3(tp.x, 0.0, tp.y), hazard)
+		if spot.x < INF and _brng.randf() < Rules.BOT_WAKE_KEEN:
+			var dir := (spot - at).normalized()
+			if path_safe(at, dir, dodge_reach(me), arena_radius, hazard):
+				f.aim = dir
+				f.move = dir
+				if me.sig_kind() == "dash" and me.can_signature() and _brng.randf() < 0.5 \
+						and path_safe(at, dir, float(me.signature().get("speed", 0.0)) * float(me.signature().get("time", 0.0)), arena_radius, hazard):
+					f.signature = true
+				else:
+					f.dodge = true
+				return
+	var mistake := _brng.randf() < float(lv["mistake"])
+	if combo_reach > 0.0 and dist < combo_reach + float(tv["radius"]) + 0.2 and _brng.randf() < float(pe["combo"]) * aggro:
+		_start_combo(f)
+		return
+	if dist < reach + float(tv["radius"]) + 1.0 + aggro * 1.5 and _brng.randf() < aggro:
+		_start_plan(Plan.SWING, _swing_charge(me, pe, mistake), mistake, f)
+		return
+	var cut_range := Rules.FLASH_CUT_DISTANCE - 0.5
+	if dist > reach and dist < cut_range + 2.0 and me.dodge_cooldown <= 0.0 \
+			and _brng.randf() < float(pe["cut"]) * cut_keen * 0.5:
+		_start_plan(Plan.CUT, 1.0, false, f)
+		return
+	if dist >= Rules.BOT_SHOT_MIN and dist <= Rules.BOT_SHOT_MAX and _brng.randf() < float(pe["shoot"]):
+		_start_plan(Plan.SHOT, Rules.PROJECTILE_CHARGE, false, f)
+
+
+func _tempo_ticks(lv: Dictionary) -> int:
+	return maxi(1, int(float(lv["tempo"]) * _brng.randf_range(0.6, 1.4) / Rules.DT))
+
+
+func _start_plan(kind: int, charge: float, whiff: bool, f: InputFrame) -> void:
+	_plan = kind
+	_plan_charge = charge
+	_plan_whiff = whiff
+	_plan_since = _tick
+	f.swing = true
+
+
+func _start_combo(f: InputFrame) -> void:
+	_b_combo_left = COMBO_TAPS_TIME
+	_b_combo_tick = 0
+	f.swing = true
+
+
+## The charge it means to let a Swing go at: quick, middling or full, heavier
+## animals and keener attackers charging longer; never at the projectile's
+## half charge (unless it fumbles one on purpose).
+func _swing_charge(me: Fighter, pe: Dictionary, mistake: bool) -> float:
+	var t := me.stat("charge_time")
+	var hi := Rules.PROJECTILE_CHARGE + (Rules.PROJECTILE_WINDOW + 2.0 * Rules.DT) / t
+	var quick := (Rules.COMBO_TAP_TIME + 2.0 * Rules.DT) / t
+	if absf(quick - Rules.PROJECTILE_CHARGE) * t <= Rules.PROJECTILE_WINDOW + Rules.DT:
+		quick = hi
+	if mistake:
+		return 1.0 if _brng.randf() < 0.5 else _brng.randf_range(quick, 1.0)  # mistimed
+	var roll := _brng.randf()
+	var full := 0.25 + 0.3 * float(pe["aggro"]) * (1.0 if me.archetype == "heavy" else 0.6)
+	if roll < full:
+		return 1.0
+	if roll < full + 0.35:
+		return _brng.randf_range(minf(hi, 0.95), 0.95)
+	return quick
+
+
+## Mid-Signature steering: Bounce Bounce Pounce turns back in near the edge,
+## the burrow and the dash head for the target but stop short of the edge,
+## the Umbrella Glide floats back over the Arena and drops onto the target.
+func _sig_steer(me: Fighter, to: Vector2, arena_radius: float, hazard: Hazard, f: InputFrame) -> void:
+	var at := Vector2(me.pos.x, me.pos.z)
+	match me.sig_kind():
+		"bounce":
+			if _room(at, arena_radius, hazard) < BOUNCE_EDGE:
+				f.aim = (f.aim - at.normalized() * 2.0).normalized()
+		"flap":
+			_light_signature(me, to, arena_radius, f)
+		"burrow", "dash":
+			var dir := to.normalized()
+			if to.length() > 0.6 and _on_floor(at + dir * 1.2, arena_radius, hazard, Rules.BOT_TRAVEL_MARGIN):
+				f.move = dir
+			else:
+				f.move = -at.normalized() if _room(at, arena_radius, hazard) < Rules.BOT_EDGE_MARGIN else Vector2.ZERO
+				if f.move != Vector2.ZERO:
+					f.aim = f.move
+		"clone":
+			pass
+
+
+## How good a moment it is for its Signature: 2 a good one (its kind's
+## test), 1 a poor one it might waste it on, 0 never (no Signature ready,
+## or it would carry it off the edge).
+func _sig_moment(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, hazard: Hazard, f: InputFrame) -> int:
+	if not me.can_signature():
+		return 0
+	var at := Vector2(me.pos.x, me.pos.z)
+	var tp: Vector2 = tv["p"]
+	var to := tp - at
+	var d := to.length()
+	var s := me.signature()
+	var low := me.balance < Rules.BOT_LOW_BALANCE
+	var pressed := _seen(tv) == Fighter.State.CHARGING and d < float(tv["reach"]) + me.stat("radius") + 1.0
+	match me.sig_kind():
+		"dash":
+			var travel := float(s.get("speed", 0.0)) * float(s.get("time", 0.0))
+			if d < 1.5 or d > me.sig_value("bot_range", SIG_RANGE) or not path_safe(at, to, travel, arena_radius, hazard):
+				return 0
+			if s.has("stomp_time"):
+				# The Iron Wall Charge stops where its time runs out: two or
+				# more caught by the stomp, or the target in its path.
+				var end := at + to.normalized() * travel
+				if _count_near(views, end, float(s.get("stomp_range", 2.0)) + 0.5) >= 2:
+					return 2
+			return 2 if d <= travel + 1.0 else 1
+		"strike":
+			if s.has("line_range"):
+				if d < float(s["line_range"]) and d > me.stat("reach") * 0.6:
+					return 2
+				return 1 if d < float(s["line_range"]) + 2.0 else 0
+			if bool(s.get("pull", false)):
+				return 2 if d > 1.5 and d < float(s["range"]) else 0
+			var cone := 0
+			for o: Dictionary in views:
+				var v: Vector2 = (o["p"] as Vector2) - at
+				if v.length() < float(s.get("range", 0.0)) and absf(rad_to_deg(to.angle_to(v))) < float(s.get("arc", 60.0)) * 0.5:
+					cone += 1
+			if cone >= 2 or (cone == 1 and d < float(s.get("range", 0.0)) * 0.8):
+				return 2
+			return 1 if d < me.sig_value("bot_range", SIG_RANGE) else 0
+		"bounce":
+			if _room(at, arena_radius, hazard) < BOUNCE_EDGE or d < BOUNCE_MIN:
+				return 0
+			return 2 if d < 4.5 else (1 if d < 6.0 else 0)
+		"clone":
+			if pressed or (d > 1.8 and d < 4.5):
+				return 2
+			return 1 if d < 6.0 else 0
+		"dance":
+			# Like a Parry: as a charging opponent close by is about to let go.
+			return 2 if pressed and _t_land < 0.35 and _may_answer(views) else 0
+		"flurry":
+			return 2 if _bound_sensible(me, to, arena_radius, hazard, f) else 0
+		"burrow":
+			if not _on_floor(tp, arena_radius, hazard, Rules.BOT_TRAVEL_MARGIN):
+				return 0
+			if d > 1.2 and d < LIGHT_SIG_FAR or (low and pressed):
+				return 2
+			return 0
+		"buff":
+			if d < 2.0 or (low and pressed):
+				return 2
+			return 1 if d < 3.5 else 0
+		"flap":
+			if not _on_floor(tp, arena_radius, hazard, Rules.BOT_TRAVEL_MARGIN):
+				return 0
+			if d > 2.0 and d < 5.0:
+				return 2
+			return 1 if (low and pressed) else 0
+		"beam":
+			if d > me.sig_value("bot_range", SIG_RANGE):
+				return 0
+			return 2 if tp.length() > at.length() - 0.5 else 1
+	return 1 if d < me.sig_value("bot_range", SIG_RANGE) else 0
+
+
+static func _count_near(views: Array, p: Vector2, r: float) -> int:
+	var n := 0
+	for o: Dictionary in views:
+		if (o["p"] as Vector2).distance_to(p) < r:
+			n += 1
+	return n
 
 
 # --- Boss Rush --------------------------------------------------------------------
@@ -444,7 +1360,7 @@ func _boss_rush(me: Fighter, sim: RoundSim, f: InputFrame) -> void:
 	if boar == null or not b.is_in() or b.is_stunned() \
 			or (me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING):
 		# Its opening (or knocked about, hanging on, mid-move): the usual fight.
-		think(me, targets, sim.arena_radius, f, sim.hazard)
+		_think_classic(me, targets, sim.arena_radius, f, sim.hazard)
 		return
 	var p := Vector2(me.pos.x, me.pos.z)
 	var bp := Vector2(b.pos.x, b.pos.z)
@@ -540,7 +1456,7 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 			and p.distance_to(o.grab_at) < Rules.OCTOPUS_BOT_RESCUE_RANGE:
 		# A teammate held: strike the tentacle dragging it.
 		var on := o.base(o.grab_k).lerp(o.grab_at, Rules.OCTOPUS_BOT_RESCUE_ALONG)
-		think(me, [{"pos": Vector3(on.x, 0.0, on.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+		_think_classic(me, [{"pos": Vector3(on.x, 0.0, on.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
 		return
 	if free and not o.is_stunned() and (o.act == OctopusBoss.Act.HEAVE_WINDUP or o.heave_left > 0.0):
 		# Hold the deck: spread out on the high side.
@@ -555,7 +1471,7 @@ func _octopus_fight(me: Fighter, sim: RoundSim, o: OctopusBoss, f: InputFrame) -
 	if free and not o.is_stunned() and _octo_chase_crab(me, sim, o, f):
 		return
 	var at := _octo_strike_spot(o, p)
-	think(me, [{"pos": Vector3(at.x, 0.0, at.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+	_think_classic(me, [{"pos": Vector3(at.x, 0.0, at.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
 	if free and f.move != Vector2.ZERO and o.in_ink(p + f.move * 0.5, r * Rules.OCTOPUS_INK_FOOT):
 		f.move = Vector2(-f.move.y, f.move.x)  # round the rough, not through it
 
@@ -891,7 +1807,7 @@ func _nian_plan(me: Fighter, sim: RoundSim, n: NianBoss, f: InputFrame, p: Vecto
 		f.aim = Vector2(n.centre.x - p.x, n.centre.y - p.y).normalized()
 		return
 	var at := _nian_strike_spot(n, p)
-	think(me, [{"pos": Vector3(at.x, 0.0, at.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+	_think_classic(me, [{"pos": Vector3(at.x, 0.0, at.y), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
 	if _nian_hold_off(me, p, r, n):
 		# Something is coming its way: no Combo or Signature to be caught in.
 		f.swing = false
@@ -1109,12 +2025,12 @@ func _ai_fight(me: Fighter, sim: RoundSim, ai: AiBoss, f: InputFrame) -> void:
 		return  # its shutdown: watch
 	if me.state != Fighter.State.NORMAL and me.state != Fighter.State.CHARGING and me.state != Fighter.State.PARRY:
 		# Knocked about, hanging on, mid-move: the usual handling (its Recovery).
-		think(me, [{"pos": _ai_edge(ai, p), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+		_think_classic(me, [{"pos": _ai_edge(ai, p), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
 		return
 	var r := me.stat("radius")
 	if ai.is_stunned() or ai.is_desperate():
 		# Its opening: strike the side of its wall facing this bot.
-		think(me, [{"pos": _ai_edge(ai, p), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
+		_think_classic(me, [{"pos": _ai_edge(ai, p), "state": Fighter.State.NORMAL}], sim.arena_radius, f, sim.hazard)
 		_ai_dodge_sweeps(me, ai, p, r, f)
 		if ai.is_desperate():
 			_ai_dodge_shots(me, ai, p, r, f)
@@ -1381,7 +2297,7 @@ func _dragon_fight(me: Fighter, sim: RoundSim, d: DragonBoss, f: InputFrame) -> 
 		return
 	var free := me.state == Fighter.State.NORMAL or me.state == Fighter.State.CHARGING
 	if not free:
-		think(me, [], sim.arena_radius, f, sim.hazard)  # its Recovery, a ledge
+		_think_classic(me, [], sim.arena_radius, f, sim.hazard)  # its Recovery, a ledge
 		return
 	var p := Vector2(me.pos.x, me.pos.z)
 	var r := me.stat("radius")
@@ -1922,7 +2838,7 @@ func _gong_golf(sim: RoundSim, me: Fighter, pitch: GongGolf, team: int, f: Input
 			foe = o
 	if not chaser:
 		if foe != null:
-			think(me, [{"pos": foe.pos, "state": foe.state}], sim.arena_radius, f, pitch)
+			_think_classic(me, [{"pos": foe.pos, "state": foe.state}], sim.arena_radius, f, pitch)
 			return
 		var own := Vector2(GongGolf.own_gong_x(team), 0.0)
 		var guard := _on_pitch(own.lerp(ball, GONG_GUARD_SHARE), me)

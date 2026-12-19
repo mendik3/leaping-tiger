@@ -363,6 +363,101 @@ const NO_TEAM := -1
 ## they never clash with network peer ids (always positive).
 const BOT_ID_BASE := -1000
 
+## Bot difficulty levels (docs/bot-difficulty.md); their numbers are in BOT_LEVELS.
+const BOT_LEVEL_NAMES := ["easy", "normal", "hard"]
+const BOT_DEFAULT_LEVEL := "normal"
+## How each level's bot plays a Brawl (BotBrain; only steering, never part of
+## the rules). Boss Rush, Golf-Fu, Gongball and Training's dummies keep their
+## own bots.
+##   react, jitter  s before it notices what an opponent does (a charge, a
+##                  whiff, a Parry, a projectile) or a Hazard's or Twist's
+##                  warning, give or take jitter; never under BOT_REACT_FLOOR
+##   parry_error    s, the spread of its Parry around the moment the hit lands
+##   parry_late     s it Parries late on average
+##   read           chance it answers a threat it notices (a charge, a shot)
+##   opening        chance it takes an opening it notices (a whiff, a spent
+##                  Parry, a Flash Cut's or a shot's stand-still)
+##   bait           chance it holds its charge through an opponent's Parry
+##   mistake        chance a move it plans is a mistake on purpose (a whiff
+##                  out of reach, a mistimed charge, a wild Parry)
+##   sig_waste      chance it fires its Signature at a poor moment
+##   heed           how much it heeds Hazards and Twists (1 fully)
+##   tempo          s between its choices of what to do next, on average
+##   aggro          scales every animal's keenness to attack
+const BOT_LEVELS := {
+	"easy": {"react": 0.45, "jitter": 0.15, "parry_error": 0.14, "parry_late": 0.06, "read": 0.5, "opening": 0.35,
+		"bait": 0.1, "mistake": 0.3, "sig_waste": 0.3, "heed": 0.55, "tempo": 0.6, "aggro": 0.8},
+	"normal": {"react": 0.28, "jitter": 0.1, "parry_error": 0.08, "parry_late": 0.02, "read": 0.8, "opening": 0.75,
+		"bait": 0.5, "mistake": 0.1, "sig_waste": 0.08, "heed": 0.85, "tempo": 0.4, "aggro": 1.0},
+	"hard": {"react": 0.18, "jitter": 0.06, "parry_error": 0.05, "parry_late": 0.0, "read": 1.0, "opening": 0.95,
+		"bait": 0.85, "mistake": 0.03, "sig_waste": 0.0, "heed": 1.0, "tempo": 0.25, "aggro": 1.1},
+}
+## No bot answers a threat sooner than this (s) after it shows: a charging
+## opponent coming within its reach plus BOT_THREAT_SLACK m (as
+## tools/balance_sim.gd counts a threat).
+const BOT_REACT_FLOOR := 0.15
+const BOT_THREAT_SLACK := 1.0
+## Each animal's bot's personality (docs/bot-difficulty.md):
+##   aggro     0-1, how keen it is to attack when it may
+##   range     the spacing it keeps, in multiples of its reach
+##   parry, dodge, back  how it answers a charging opponent, as weights (the
+##             rest of 1: it trades, swinging first)
+##   shoot     keenness on projectiles from range
+##   cut       keenness on Flash Cuts
+##   combo     keenness on Combos up close
+##   patience  0-1, waits for the opponent to commit and counters
+##   sig       keenness on its Signature at a good moment
+const BOT_PERSONAS := {
+	"tiger": {"aggro": 0.6, "range": 1.15, "parry": 0.4, "dodge": 0.2, "back": 0.2, "shoot": 0.2, "cut": 0.5,
+		"combo": 0.45, "patience": 0.3, "sig": 0.7},
+	"rhino": {"aggro": 0.9, "range": 0.9, "parry": 0.12, "dodge": 0.08, "back": 0.1, "shoot": 0.05, "cut": 0.3,
+		"combo": 0.5, "patience": 0.05, "sig": 0.7},
+	"bear": {"aggro": 0.85, "range": 0.9, "parry": 0.15, "dodge": 0.08, "back": 0.12, "shoot": 0.05, "cut": 0.3,
+		"combo": 0.5, "patience": 0.1, "sig": 0.7},
+	"panda": {"aggro": 0.6, "range": 1.0, "parry": 0.55, "dodge": 0.1, "back": 0.15, "shoot": 0.1, "cut": 0.35,
+		"combo": 0.5, "patience": 0.4, "sig": 0.6},
+	"elephant": {"aggro": 0.55, "range": 1.0, "parry": 0.3, "dodge": 0.1, "back": 0.4, "shoot": 0.2, "cut": 0.25,
+		"combo": 0.3, "patience": 0.4, "sig": 0.7},
+	"monkey": {"aggro": 0.6, "range": 1.3, "parry": 0.3, "dodge": 0.35, "back": 0.2, "shoot": 0.2, "cut": 0.55,
+		"combo": 0.55, "patience": 0.3, "sig": 0.7},
+	"crane": {"aggro": 0.3, "range": 1.5, "parry": 0.45, "dodge": 0.35, "back": 0.2, "shoot": 0.2, "cut": 0.45,
+		"combo": 0.3, "patience": 0.9, "sig": 0.8},
+	"kangaroo": {"aggro": 0.7, "range": 1.6, "parry": 0.25, "dodge": 0.3, "back": 0.15, "shoot": 0.1, "cut": 0.45,
+		"combo": 0.55, "patience": 0.2, "sig": 0.8},
+	"rabbit": {"aggro": 0.55, "range": 2.4, "parry": 0.25, "dodge": 0.45, "back": 0.3, "shoot": 0.65, "cut": 0.45,
+		"combo": 0.4, "patience": 0.4, "sig": 0.7},
+	"mouse": {"aggro": 0.6, "range": 2.2, "parry": 0.25, "dodge": 0.45, "back": 0.3, "shoot": 0.65, "cut": 0.35,
+		"combo": 0.5, "patience": 0.35, "sig": 0.7},
+	"duck": {"aggro": 0.5, "range": 2.6, "parry": 0.3, "dodge": 0.35, "back": 0.35, "shoot": 0.75, "cut": 0.35,
+		"combo": 0.3, "patience": 0.45, "sig": 0.7},
+	"frog": {"aggro": 0.55, "range": 2.0, "parry": 0.3, "dodge": 0.3, "back": 0.3, "shoot": 0.45, "cut": 0.35,
+		"combo": 0.5, "patience": 0.4, "sig": 0.75},
+	"unicorn": {"aggro": 0.55, "range": 1.4, "parry": 0.35, "dodge": 0.25, "back": 0.3, "shoot": 0.3, "cut": 0.4,
+		"combo": 0.4, "patience": 0.4, "sig": 0.7},
+}
+const BOT_PERSONA_DEFAULT := "tiger"  ## an animal missing from BOT_PERSONAS plays like this one
+## How bots fight (BotBrain's Brawl):
+const BOT_EDGE_MARGIN := 1.6       ## m it keeps from the edge, walking
+const BOT_FURY_MARGIN := 1.0       ## m more in a Gong of Fury (every knock harder)
+const BOT_TRAVEL_MARGIN := 0.9     ## a Dodge, Flash Cut or travelling Signature must end this far inside the edge
+const BOT_AVOID_WEIGHT := 2.0      ## how hard Hazard.bot_avoid() steers, per metre of it
+const BOT_TWIST_WEIGHT := 3.0      ## how hard a Twist's danger (Twists.bot_avoid, coconut shadows) steers
+const BOT_COCONUT_CLEAR := 0.6     ## m it keeps past a coconut's reach from its shadow
+const BOT_PEACH_RANGE := 6.0       ## goes for a Golden Peach this close, or nearer it than any opponent
+const BOT_LOW_BALANCE := 40.0      ## below this Balance it fights toward the middle
+const BOT_LOW_KEEP := 0.55         ## and keeps within this share of the radius
+const BOT_AHEAD_BALANCE := 20.0    ## this much more Balance than its target (or a Stock more): ahead
+const BOT_INSIDE_PULL := 0.3       ## how much it circles to stand between its target and the middle
+const BOT_INSIDE_PULL_AHEAD := 0.8 ## the same, ahead or low on Balance (it pushes them outward)
+const BOT_PARRY_GUESS := 0.6       ## it expects a charging opponent in reach to let go at about this charge
+const BOT_DODGE_LEAD := 0.12       ## s before the hit it expects that it Dodges
+const BOT_HOLD_MAX := 2.2          ## s it holds a full charge waiting for an opening before letting go
+const BOT_SHOT_MIN := 3.2          ## m: fires projectiles only at opponents this far or further
+const BOT_SHOT_MAX := 8.5          ## m: and this close or nearer
+const BOT_WAKE_KEEN := 0.35        ## chance per choice to dash through a prop lined up with its target
+const BOT_STRAFE := 0.45           ## how much it circles sideways while keeping its spacing
+const BOT_STRAFE_TIME := 1.4       ## s between its changes of circling direction, on average
+
 # Round
 const ARENA_RADIUS := 9.0
 const SPAWN_RADIUS := 5.0
