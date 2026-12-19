@@ -173,6 +173,18 @@ _Avoid_: soccer, football (for the mode); Gong Golf (its old name)
 In Golf-Fu, a lost ball: one that rolls off the fairway into the void (where a stretch has no rail) or comes down onto a lost-ball zone (a pond). A moment later it is back on the spot it was last struck from, standing still, and the shot count shows one more.
 _Avoid_: Splash, out of bounds, OB, penalty
 
+**Leg**:
+In Golf-Fu, one stretch of a Hole's winding fairway between bends.
+_Avoid_: lane, section
+
+**Bridge**:
+In Golf-Fu, a straight walk across the void from one Leg to a later one. A **Plank** is a Bridge with no rails; the see-saw bridge and the dragon's back are kinds of Bridge too. A fighter rung out from a Bridge comes back at the end it stepped on from, and a ball Dunked off one at the end its stroke started from.
+_Avoid_: beam, chord (in UI)
+
+**Hedge**:
+In Golf-Fu, a tall wall along a Leg's edge where a far Leg comes close, so no knock, glide or dash skips the Hole. Like the gauntlet's bamboo walls and balustrades, it stops fighters at any height and keeps balls in like a rail.
+_Avoid_: fence
+
 **Kickoff**:
 In Gongball, the moment after a goal when everyone is set back on their starting spots and held still, with the ball on the centre spot and the team that conceded lined up beside it.
 

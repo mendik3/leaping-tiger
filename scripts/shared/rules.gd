@@ -187,6 +187,15 @@ const GOLF_FU_HEDGE_APART := 40.0
 ##   that comes to the ground in one Dunks (GOLF_FU_DUNK_TIME).
 ## - open: rail-less stretches, Vector3(s from, s to, side): side -1 the left
 ##   rail, 1 the right, 0 both. A ball rolls off there into the void (a Dunk).
+## - stations: Vector2(s, half-width) pairs, the half-width eased in and out
+##   between them and held past either end (in place of widths), as
+##   tools/golf_fu_sketch.py gives them.
+## - along "tee" and "cup": Vector2(s, across), in place of plain tee and cup.
+## - walls: tall edge walls, [s from, s to, side, kind] (GolfFuWalls: Hedges,
+##   balustrades, bamboo walls); along "segments": free-standing walls
+##   [Vector2(s, across) from, to, half-thickness, kind].
+## - bridges: floor pieces across the void, [s from, s to, half-width, kind]
+##   (GolfFuBridges: "bridge" railed, "plank" railless).
 ## Course layouts. bumpers: Vector3(x, z, radius), fixed. risers: Vector4(x, z,
 ## radius, phase seconds). sliders: [from, to, radius, period, phase seconds],
 ## a drum rolling back and forth between two spots, kept two metres clear of
@@ -277,17 +286,43 @@ const GOLF_FU_TEST_COURSES := {
 	# A U of three legs: wide at the tee, narrowing round both bends, widening
 	# again to the green; furniture placed along the path; the first leg's
 	# inside rail missing for a stretch (balls roll off into the void there)
-	# and a lost-ball pool by the last leg.
+	# and a lost-ball pool by the last leg; a railed Bridge and a Plank across
+	# the void from the first leg to the last, and a Hedge along the middle
+	# leg's outside.
 	"proving_ground": {"title": "Proving Ground", "tee": Vector2(-27, 0), "cup": Vector2(-12, -24),
 		"path": [Vector2(-31, 0), Vector2(20, 0), Vector2(20, -24), Vector2(-15, -24)],
 		"width": 6.0, "widths": [8.0, 5.0, 4.5, 6.5], "bend": 8.0,
 		"heights": [0.0, 0.0, 1.0, 1.0],
 		"open": [Vector3(20.0, 38.0, -1.0)],
+		"bridges": [[35.0, 84.133, 1.5, "bridge"], [27.0, 92.133, 1.3, "plank"]],
+		"walls": [[52.0, 66.0, 1.0, "hedge"]],
 		"bumpers": [], "risers": [], "sliders": [], "sand": [],
 		"along": {"bumpers": [Vector3(14.0, 2.5, 1.2)], "risers": [Vector4(62.0, 1.5, 1.0, 0.0)],
 			"sliders": [[Vector2(42.0, -1.5), Vector2(42.0, 1.5), 0.8, 4.0, 0.0]],
 			"sand": [Rect2(46.0, -3.0, 8.0, 2.0)], "mounds": [Vector4(30.0, 3.0, 2.0, 0.4)],
 			"lost": [Vector3(86.0, 3.5, 1.6)]}},
+	# Bamboo Bend rebuilt to docs/golf-fu-course.md (tools/golf_fu_sketch.py's
+	# numbers) with today's obstacles only: a lazy S with a 0.6 m hump, the
+	# 13 m tee lawn tapering to 9 m, the quiet lane behind the bamboo row
+	# ending in sand, a Slider standing in for wooden dummy A, the 6 m walled
+	# gauntlet with three Sliders in a travelling wave (stand-ins for the
+	# dummies) and a Riser by the cup for dummy B. It replaces bamboo_bend
+	# once the gimmicks are built.
+	"new_bamboo_bend": {"title": "Bamboo Bend",
+		"path": [Vector2(-72, -12), Vector2(-64, -12), Vector2(-44, -12), Vector2(-26, -12), Vector2(-4, 8),
+			Vector2(16, 8), Vector2(30, 8), Vector2(48, -10), Vector2(66, -10)],
+		"width": 6.5, "bend": 16.0,
+		"stations": [Vector2(0, 6.5), Vector2(18, 6.5), Vector2(38, 4.5), Vector2(81.5, 4.5), Vector2(89, 3.0),
+			Vector2(116, 3.0), Vector2(126.5, 4.5), Vector2(139.5, 4.5), Vector2(150, 5.5)],
+		"heights": [0.0, 0.0, 0.0, 0.0, 0.6, 0.6, 0.6, 0.0, 0.0],
+		"walls": [[88.5, 101.5, 0.0, "bamboo"]],
+		"along": {"tee": Vector2(4, 0), "cup": Vector2(146, 0),
+			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(17, -2.5, 1.0), Vector3(22, -2.5, 1.0), Vector3(131, 2.2, 1.1)],
+			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)],
+			"sliders": [[Vector2(60, -1.5), Vector2(60, 1.6), 0.9, 4.0, 0.0],
+				[Vector2(91, -1.2), Vector2(91, 1.2), 0.9, 4.0, 0.0], [Vector2(95, 1.2), Vector2(95, -1.2), 0.9, 4.0, 3.3],
+				[Vector2(99, -1.2), Vector2(99, 1.2), 0.9, 4.0, 2.6]],
+			"risers": [Vector4(141, -2.2, 1.0, 0.0)]}},
 }
 
 
