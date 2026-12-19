@@ -977,10 +977,10 @@ func _choose_answer(me: Fighter, tv: Dictionary, dist: float, lv: Dictionary, pe
 	var back := float(pe["back"])
 	var trade := maxf(0.1, 1.0 - parry - dodge - back)
 	if me.balance < Rules.BOT_LOW_BALANCE:
-		trade *= 0.3
-		back *= 1.5
+		trade *= Rules.BOT_LOW_TRADE
+		back *= Rules.BOT_LOW_BACK
 	if me.state == Fighter.State.CHARGING and _releasable(me) and dist <= _my_reach(me) + float(tv["radius"]):
-		trade *= 3.0
+		trade *= Rules.BOT_CHARGED_TRADE
 	if me.dodge_cooldown > 0.0 or _dodge_dir(me, tv["p"], arena_radius, hazard) == Vector2.ZERO:
 		dodge = 0.0
 	# Lady Lotus meets a blow with her Lotus Dance when she has it (it turns the blow back, like a Parry).
@@ -1138,7 +1138,7 @@ func _spacing(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, ha
 	var plan := _plan if me.state == Fighter.State.CHARGING or _plan == Plan.COMBO else Plan.NONE
 	var striking := plan == Plan.SWING or plan == Plan.QUICK or plan == Plan.COMBO or _b_combo_left > 0.0
 	if plan == Plan.COMBO or _b_combo_left > 0.0:
-		want = float(Rules.combo_hit(me.animal, 1).get("range", reach)) * 0.7 + float(tv["radius"])
+		want = float(Rules.combo_hit(me.animal, 1).get("range", reach)) * Rules.BOT_COMBO_SPACING + float(tv["radius"])
 	elif striking:
 		want = (_my_reach(me) + float(tv["radius"])) * float(pe.get("tip", 0.8))
 	elif plan == Plan.CUT:
@@ -1309,7 +1309,7 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 		return
 	_next_choice = _tick + _tempo_ticks(lv)
 	var low := me.balance < Rules.BOT_LOW_BALANCE
-	var aggro := float(pe["aggro"]) * float(lv["aggro"]) * (0.6 if low else 1.0)
+	var aggro := float(pe["aggro"]) * float(lv["aggro"]) * (Rules.BOT_LOW_AGGRO if low else 1.0)
 	if sst == Fighter.State.NORMAL:
 		aggro *= 1.0 - float(pe["patience"]) * Rules.BOT_PATIENCE_DAMP  # a patient bot waits for them to commit
 	# Its Signature, at a good moment (or a poor one, now and then).
@@ -1358,7 +1358,7 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 
 
 func _tempo_ticks(lv: Dictionary) -> int:
-	return maxi(1, int(float(lv["tempo"]) * _brng.randf_range(0.6, 1.4) / Rules.DT))
+	return maxi(1, int(float(lv["tempo"]) * _brng.randf_range(1.0 - Rules.BOT_TEMPO_SPREAD, 1.0 + Rules.BOT_TEMPO_SPREAD) / Rules.DT))
 
 
 func _start_plan(kind: int, charge: float, whiff: bool, f: InputFrame) -> void:
