@@ -63,7 +63,7 @@ Each Signature kind gets a "good moment" test instead of a flat chance: a Shockw
 
 `tools/balance_sim.py` plays bot-only rounds headless and measures two things.
 
-**Which bot is stronger.** `--brains A,B` plays them against each other: every animal against every animal (mirrors included), on every Arena, each bot in each seat with the same round seed, plus four-fighter FFAs seated A,B,A,B. It prints A's win rate over B with its 95% margin and the Elo gap. Bots: `today` (`scripts/shared/bot_brain.gd`), `frozen` (`tools/bench/bot_brain_frozen.gd`, today's bot kept as it was on 2026-12-19, the fixed yardstick; never change its behaviour), and `+lag=MS` (any bot with its inputs MS ms late, a crude slower one). The levels get labels of their own when they exist.
+**Which bot is stronger.** `--brains A,B` plays them against each other: every animal against every animal (mirrors included), on every Arena, each bot in each seat with the same round seed, plus four-fighter FFAs seated A,B,A,B. It prints A's win rate over B with its 95% margin and the Elo gap. Bots: `today` (`scripts/shared/bot_brain.gd`), `frozen` (`tools/bench/bot_brain_frozen.gd`, today's bot kept as it was on 2026-12-19, the fixed yardstick; never change its behaviour), `easy`, `normal`, `hard` (`bot_brain.gd` at that level; `today` is its default level), `+lag=MS` (any bot with its inputs MS ms late, a crude slower one) and `+KEY=N` (one of a level's `Rules.BOT_LEVELS` numbers changed for a tuning run, e.g. `normal+tempo=0.9`).
 
 ```sh
 python3 tools/balance_sim.py --reps 1 --ffa 600 --brains today,frozen          # the new bot against the old one

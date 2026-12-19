@@ -1191,8 +1191,10 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 	if _plan == Plan.COMBO:
 		return  # still walking in for it
 	var mistake := _brng.randf() < float(lv["mistake"])
-	if dist < reach + float(tv["radius"]) + 1.0 + aggro * 1.5 and _brng.randf() < aggro:
-		# In for a blow: a Combo (tapped out once in its reach) or a Swing.
+	# In for a blow from its spacing (a hit-and-run animal darts in from
+	# further off): a Combo (tapped out once in its reach) or a Swing.
+	var lunge := maxf(reach + float(tv["radius"]) + 1.0 + aggro * 1.5, reach * float(pe["range"]) + 0.6)
+	if dist < lunge and _brng.randf() < aggro:
 		if combo_reach > 0.0 and _brng.randf() < float(pe["combo"]):
 			_plan = Plan.COMBO
 			_plan_since = _tick
@@ -1332,9 +1334,10 @@ func _sig_moment(me: Fighter, tv: Dictionary, views: Array, arena_radius: float,
 				return 2
 			return 0
 		"buff":
-			if d < 2.0 or (low and pressed):
+			# Cheesy Scurry: to slip away under pressure, or to dart in on them.
+			if (low and pressed) or d < 4.0:
 				return 2
-			return 1 if d < 3.5 else 0
+			return 0
 		"flap":
 			if not _on_floor(tp, arena_radius, hazard, Rules.BOT_TRAVEL_MARGIN):
 				return 0
