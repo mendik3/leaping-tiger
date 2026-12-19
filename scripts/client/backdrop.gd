@@ -63,7 +63,9 @@ const SEED := 20261204
 ## leaves; glow underlights the mist (black for none). depths: false hides
 ## the valley (an arena that sits on its own water), keeping sky and leaves;
 ## water_y (optional) is where the Round-start run-in's stalks seem to stand
-## in that water (the top of any mist lying on it).
+## in that water (the top of any mist lying on it). underside: false hides
+## the round platform's rocky underside (an arena whose floor is not round
+## and leaves gaps to see down through, a winding Golf-Fu hole).
 ## fog_begin, fog_end and fog_density (optional) change the distance fog for
 ## an arena that draws its own haze. ambient and ambient_energy (optional) set
 ## the world's ambient light, sun and sun_energy (optional) the sun's (the
@@ -1139,7 +1141,7 @@ func _apply_palette() -> void:
 	_leaves.color = colour("leaf")
 	var depths := bool(palette.get("depths", true))
 	_depths.visible = depths
-	_underside.visible = depths
+	_underside.visible = depths and bool(palette.get("underside", true))
 	# The lake takes its colours from the palette unless an arena sets them:
 	# water is its deep body, water_sky what it mirrors at a low angle.
 	var lake := bool(palette.get("lake", true))

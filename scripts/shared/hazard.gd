@@ -122,6 +122,31 @@ func floor_inward(pos: Vector2, _arena_radius: float) -> Vector2:
 	return -pos.normalized() if pos.length() > 0.01 else Vector2.ZERO
 
 
+## The floor's rim seen from below, for a fighter knocked off: catching the
+## ledge, being kept outside the floor while under its level, a Recovery's
+## heading and climbing up from the ledge. These three are the round arena's
+## rim along the line out from the centre (floor_radius()); a floor of
+## another shape whose way back is not toward the centre (a winding Golf-Fu
+## hole) overrides all three. Movement hooks, like on_floor().
+## Whether this spot (x, z) is inside the rim, under the floor.
+func under_floor(pos: Vector2, arena_radius: float) -> bool:
+	return pos.length() <= floor_radius(pos.normalized(), arena_radius)
+
+
+## The unit direction out through the rim at this spot (zero at the centre):
+## its opposite is the way back onto the floor.
+func rim_outward(pos: Vector2, _arena_radius: float) -> Vector2:
+	return pos.normalized()
+
+
+## Where a fighter catching the ledge near this spot hangs: `gap` m out past
+## the rim, along rim_outward().
+func ledge_spot(pos: Vector2, arena_radius: float, gap: float) -> Vector2:
+	var outward := pos.normalized()
+	var out := floor_radius(outward, arena_radius) + gap
+	return Vector2(outward.x * out, outward.y * out)
+
+
 # --- Server only ----------------------------------------------------------
 
 ## Strike targets of this arena's own (the Puppet Stage's firecrackers): RoundSim

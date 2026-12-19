@@ -101,6 +101,25 @@ const GOLF_FU_SLOPE_GRIP := 0.12  ## slopes gentler than this do not drift fight
 const GOLF_FU_LAUNCH_GAP := 0.03  ## m the ground may fall from under a rolling ball before it flies
 const GOLF_FU_LANDING_KEEP := 0.85  ## share of its speed a ball keeps landing from a real fall
 const GOLF_FU_LANDING_HARD := 3.0  ## m/s of fall that counts as a real landing
+## Winding holes (a course with a "path"): the fairway is everything within
+## "width" m (its half-width) of a centreline through the "path" waypoints,
+## from the tee end to the cup end. Each bend is rounded into an arc of up to
+## "bend" m radius (less where a straight is too short for it, never less than
+## the half-width, so every spot on the fairway has one nearest centreline
+## point). "heights": the ground's height at each waypoint (at a bend, its
+## middle), eased in and out between them along the path; across the fairway
+## it is level. Mounds add on as on any course. Low rails along both edges
+## keep balls in; fighters knocked over them fall, a Ring-out. Two stretches
+## of a path never come within GOLF_FU_LEG_GAP m of each other (edge to edge):
+## further than any Swing or Combo hit reaches (the longest, an elephant's
+## spin, about 3.5 m, plus the widest fighter it can strike, even one hanging
+## off the far ledge: about 4.2 m), so fighters on different legs (drawn at
+## different heights) never trade Swings. Projectiles, long Signatures and
+## Flash Cut wakes can still cross the gap, as they cross any void.
+const GOLF_FU_LEG_GAP := 5.0
+## On a winding hole the balls tee off side by side across the fairway, at
+## most GOLF_FU_TEE_SPACING apart and never closer than this to a rail (m).
+const GOLF_FU_TEE_RAIL := 1.3
 ## Course layouts. bumpers: Vector3(x, z, radius), fixed. risers: Vector4(x, z,
 ## radius, phase seconds). sliders: [from, to, radius, period, phase seconds],
 ## a drum rolling back and forth between two spots, kept two metres clear of
@@ -108,6 +127,8 @@ const GOLF_FU_LANDING_HARD := 3.0  ## m/s of fall that counts as a real landing
 ## Terrain (optional; flat without): base height, slopes: Vector3(x from, x to,
 ## rise) each a ramp across the whole width, heights adding up along the hole;
 ## mounds: Vector4(x, z, radius, height), a smooth hill (or a bowl, < 0).
+## A winding hole has path, width, bend and heights instead of the straight
+## 72 m strip (see GOLF_FU_LEG_GAP), and no route: bots follow the path.
 const GOLF_FU_COURSES := {
 	"bamboo_bend": {"title": "Bamboo Bend", "tee": Vector2(-30, 0), "cup": Vector2(30, -4),
 		"bumpers": [Vector3(-12, -1.5, 2.7), Vector3(-1, 1.0, 2.1), Vector3(13, 1.7, 2.6), Vector3(22, -0.5, 1.8)],
@@ -154,6 +175,32 @@ const GOLF_FU_COURSES := {
 		"sliders": [[Vector2(-12, 5.5), Vector2(-12, -5.5), 0.9, 4.6, 0.0], [Vector2(22, -5.5), Vector2(22, 5.5), 0.9, 5.0, 2.5]],
 		"sand": [Rect2(-24, -7.2, 6, 3.0), Rect2(6, -0.8, 5, 3.4)],
 		"route": [Vector2(-14, 0), Vector2(2, 0), Vector2(14, 1)]},
+	# A hairpin: out along the near side, up a ramp onto a high U-turn, back
+	# along the far side, down a drop and through a dogleg to a bowl green.
+	"serpent_switchback": {"title": "Serpent Switchback", "tee": Vector2(-26, 8), "cup": Vector2(-25.5, -15),
+		"path": [Vector2(-29, 8), Vector2(-4, 8), Vector2(9, 8), Vector2(24, 8), Vector2(24, -9), Vector2(11, -9),
+			Vector2(-1, -9), Vector2(-11, -15), Vector2(-29, -15)],
+		"width": 4.5, "bend": 6.0,
+		"heights": [0.0, 0.0, 2.2, 2.2, 2.2, 2.2, 0.3, 0.3, 0.0],
+		"mounds": [Vector4(-25.5, -15, 3.0, -0.5)],
+		"bumpers": [Vector3(-15, 9.6, 1.5), Vector3(14, -10.4, 1.4), Vector3(-6.5, -12.1, 1.2)],
+		"risers": [Vector4(-9, 5.8, 1.0, 0.0), Vector4(14, 9.5, 1.0, 2.0), Vector4(3, -7.4, 1.0, 3.0)],
+		"sliders": [[Vector2(22.6, -0.5), Vector2(25.4, -0.5), 0.9, 4.4, 0.0],
+			[Vector2(-19, -16.3), Vector2(-19, -13.7), 0.9, 5.0, 1.5]],
+		"sand": [Rect2(-21, 3.9, 4.5, 2.0), Rect2(-15, -18.4, 4.0, 1.9)]},
+	# One climbing turn of a spiral round the pagoda's hill, ramp after
+	# terrace, to a green at the top.
+	"pagoda_spiral": {"title": "Pagoda Spiral", "tee": Vector2(-19.9, -3.8), "cup": Vector2(-6.55, 0.6),
+		"path": [Vector2(-21.0, -1.0), Vector2(-17.14, -10.9), Vector2(-9.29, -17.09), Vector2(0.0, -18.38),
+			Vector2(8.08, -15.0), Vector2(12.95, -8.48), Vector2(13.75, -1.0), Vector2(10.86, 5.27), Vector2(5.67, 8.81),
+			Vector2(0.0, 9.12), Vector2(-4.46, 6.72), Vector2(-6.68, 2.85), Vector2(-6.5, -1.0)],
+		"width": 4.25, "bend": 100.0,
+		"heights": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 2.8, 2.8, 3.6, 3.6, 4.2, 4.2, 4.2],
+		"mounds": [Vector4(-6.55, 0.6, 2.5, -0.3)],
+		"bumpers": [Vector3(-14.5, -10.6, 1.3), Vector3(11.2, 1.0, 1.2), Vector3(1.8, 9.0, 1.1)],
+		"risers": [Vector4(-5.8, -19.4, 1.0, 0.0), Vector4(10.2, 7.6, 1.0, 2.5), Vector4(-3.9, 4.6, 1.0, 1.0)],
+		"sliders": [[Vector2(12.8, -10.7), Vector2(10.5, -9.4), 0.9, 4.6, 0.0]],
+		"sand": [Rect2(2.8, -16.5, 3.6, 1.8)]},
 }
 
 ## Gongball (glossary): a timed team Match on a pitch. Walls behind the gongs

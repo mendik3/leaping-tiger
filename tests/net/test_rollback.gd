@@ -711,6 +711,56 @@ func test_determinism_gong_golf() -> void:
 	t.done()
 
 
+## Golf-Fu's winding holes (a "path"): four bots on each, two simulations
+## stepped side by side, and a save mid-hole restored and replayed.
+func test_determinism_golf_fu_winding_holes() -> void:
+	print("rollback: Golf-Fu's winding holes are the same on every peer and restore mid-hole")
+	var entries: Array = []
+	var picks := ["elephant", "duck", "monkey", "frog"]
+	for i in picks.size():
+		entries.append({"id": i + 1, "animal": picks[i]})
+	for hole: String in Rules.GOLF_FU_COURSES:
+		if not GolfFu.winds(Rules.GOLF_FU_COURSES[hole]):
+			continue
+		var a := MatchSim.new()
+		a.setup(entries, hole, false, false, 61, false, 1, false, true)
+		var b := MatchSim.new()
+		b.setup(entries, hole, false, false, 61, false, 1, false, true)
+		var brains := brains_for(a, 9)
+		var differ := 0
+		var saved: Array = []
+		var replay: Array[Dictionary] = []
+		var after: Array[int] = []
+		var strokes := 0
+		for i in 1800:
+			var inp := bot_inputs(a, brains)
+			if i == 900:
+				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			a.step(frames_of(inp))
+			b.step(frames_of(inp))
+			if sum_of(a) != sum_of(b):
+				differ += 1
+			if i >= 900 and i < 1100:
+				replay.append(inp)
+				after.append(sum_of(a))
+			# Strokes played on this hole (the course moves on once it is holed).
+			var course := a.sim.hazard as GolfFu
+			if course != null and course.arena_id == hole:
+				var now := 0
+				for id: int in course.strokes:
+					now += int(course.strokes[id])
+				strokes = maxi(strokes, now)
+		var c := SimState.restore(saved) as MatchSim
+		var same := true
+		for i in replay.size():
+			c.step(frames_of(replay[i]))
+			same = same and sum_of(c) == after[i]
+		t.check(a.golf_fu and differ == 0, "%s: 1800 ticks, checksums never differ (%d did; %d strokes)" % [hole, differ, strokes])
+		t.check(same, "%s: a restored state carries on exactly like the original" % hole)
+		t.check(strokes >= 8, "%s: four bots play their shots on it (%d strokes)" % [hole, strokes])
+	t.done()
+
+
 func test_restore_into_keeps_the_object() -> void:
 	print("rollback: restoring into the running MatchSim rewinds it in place")
 	var m := make_match(["panda", "monkey", "duck", "frog"], "lantern_raft", 7)

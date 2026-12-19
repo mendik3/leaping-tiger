@@ -33,6 +33,15 @@ const DANCE_CHANCE := 0.08     ## per tick, Lotus Dance against a nearby chargin
 const FLURRY_RANGE := 2.6      ## Pouch Punch without a bound: only with an opponent this close
 const BOUND_LAND_REACH := 1.4  ## Pouch Punch: bounds only if it would land this close to the opponent
 const BOUND_EDGE_MARGIN := 1.2 ## and never toward a landing or step-in this close to the edge
+## Golf-Fu's winding holes: a shot aims at the furthest point along the path
+## (up to GOLF_FU_SIGHT m on) that the ball reaches straight with
+## GOLF_FU_LINE_ROOM m to spare past its own radius; walking, a bot keeps
+## GOLF_FU_RAIL_ROOM m past its radius off the rails and, where the straight
+## way crosses the void, heads GOLF_FU_WALK_LEAD m on along the path.
+const GOLF_FU_SIGHT := 30.0
+const GOLF_FU_LINE_ROOM := 0.35
+const GOLF_FU_RAIL_ROOM := 0.35
+const GOLF_FU_WALK_LEAD := 3.0
 const BOUND_KEEN := 4.0        ## its chance per tick, in SIG_CHANCEs, while a bound would land in jabbing range
 const RECOVER_CHANCE := 0.5    ## per tick, knocked toward a Ring-out with its Recovery ready (a beat of reaction)
 const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close to the edge as headed off
@@ -81,6 +90,11 @@ var _gong_lane := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Golf-Fu: whether this bot held Swing last tick, so each shot is a fresh press.
 var _golf_swing_held := false
+## Golf-Fu's winding holes: the hole and ball spot the last aim was worked
+## out for, and that aim (GolfFu.sight_ahead is dear; a ball at rest keeps it).
+var _golf_aim_hole := ""
+var _golf_aim_from := Vector2.INF
+var _golf_aim := Vector2.ZERO
 ## Against the Giant AI: what it plans for each shot coming at it (shot serial
 ## -> true to Parry it, false to get out of the way), decided once a shot.
 var _shot_plans: Dictionary = {}
@@ -1790,17 +1804,35 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	var ball := Vector2(own_ball.pos.x, own_ball.pos.z)
 	var at := Vector2(me.pos.x, me.pos.z)
 	var cup: Vector2 = course.layout()["cup"]
+	var winding := GolfFu.winds(course.layout())
 	var goal := cup
-	for waypoint: Vector2 in course.layout()["route"]:
-		if ball.x < waypoint.x - 0.7:
-			goal = waypoint
-			break
+	if winding:
+		# The furthest point along the path the ball can roll to straight.
+		# Worked out again only once the ball rests somewhere new (a rolling
+		# ball keeps the last aim; the bot walks round to it meanwhile).
+		var resting := own_ball.vel.length_squared() < 0.5
+		if course.arena_id != _golf_aim_hole or (resting and ball != _golf_aim_from):
+			_golf_aim = course.sight_ahead(ball, Rules.GONG_BALL_RADIUS + GOLF_FU_LINE_ROOM, GOLF_FU_SIGHT)
+			_golf_aim_from = ball
+			_golf_aim_hole = course.arena_id
+		goal = _golf_aim
+	else:
+		for waypoint: Vector2 in course.layout()["route"]:
+			if ball.x < waypoint.x - 0.7:
+				goal = waypoint
+				break
 	var shot := ball.direction_to(goal)
 	# Against a rail there is no room to stand behind the ball for a shot away
 	# from it: bank it into the rail instead, so it comes off toward the middle.
 	var room := Rules.GOLF_FU_HALF - Vector2.ONE * (me.stat("radius") + 0.1)
 	var stand := ball - shot * 1.2
-	if absf(stand.y) > room.y:
+	if winding:
+		if not course.on_floor(stand, 0.0, me.stat("radius") + 0.1):
+			var out := course.rim_outward(ball, 0.0)
+			var along := out.orthogonal()
+			along *= 1.0 if along.dot(goal - ball) >= 0.0 else -1.0
+			shot = (along + out * 0.6).normalized()
+	elif absf(stand.y) > room.y:
 		shot = Vector2(1.0 if goal.x >= ball.x else -1.0, signf(ball.y) * 0.6).normalized()
 	elif absf(stand.x) > room.x:
 		shot = Vector2(signf(ball.x) * 0.6, 1.0 if goal.y >= ball.y else -1.0).normalized()
@@ -1836,9 +1868,28 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	if to_ball.dot(shot) < 0.1 and to_ball.length() < 2.8:
 		var across := Vector2(-shot.y, shot.x)
 		behind += across * (1.55 if across.dot(at - ball) >= 0.0 else -1.55)
-	behind = behind.clamp(-room, room)
-	f.move = at.direction_to(behind)
+	if winding:
+		f.move = _golf_fu_walk(me, course, at, behind)
+	else:
+		behind = behind.clamp(-room, room)
+		f.move = at.direction_to(behind)
 	f.aim = shot
+
+
+## Which way to walk toward `to` on a winding hole: kept inside the rails,
+## and along the path while the straight way would cross the void.
+func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vector2:
+	var spec := course.layout()
+	var keep := GolfFu.half_width(spec) - (me.stat("radius") + GOLF_FU_RAIL_ROOM)
+	var near: Vector2 = GolfFu.path_nearest(spec, to)[0]
+	if to.distance_to(near) > keep:
+		to = near + near.direction_to(to) * keep
+	if course.clear_line(at, to, me.stat("radius") + 0.2):
+		return at.direction_to(to)
+	var mine := float(GolfFu.path_nearest(spec, at)[1])
+	var theirs := float(GolfFu.path_nearest(spec, to)[1])
+	var step := clampf(theirs - mine, -GOLF_FU_WALK_LEAD, GOLF_FU_WALK_LEAD)
+	return at.direction_to(GolfFu.path_at(spec, mine + step)[0] as Vector2)
 
 
 ## Gongball: the teammate nearest the ball goes for it, approaching from the

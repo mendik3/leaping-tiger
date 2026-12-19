@@ -161,6 +161,11 @@ var _gallery_near: float = 99.0  ## --anim-gallery: how far the pretend nearest 
 var _own_prev: Vector3 = Vector3.ZERO  ## the own fighter's predicted position before the last physics tick
 var _own_err: Vector3 = Vector3.ZERO  ## a server correction of the own fighter, eased away rather than snapped
 var _course_camera_x := INF
+## A winding Golf-Fu hole: where the camera follows along the path (x, z), eased.
+var _course_camera := Vector2.INF
+## Winding Golf-Fu holes: each fighter's drawn ground height, eased where it
+## jumps (flying across the void from one leg to another), else exact.
+var _drawn_lift: Dictionary = {}
 var _gong_cam_look := Vector3.INF  ## Gongball camera: where it looks, eased
 var _gong_cam_distance := GONG_CAM_FAR
 var _own_pos: Vector3 = Vector3.ZERO
@@ -1796,7 +1801,7 @@ func _process(delta: float) -> void:
 			var own_facing := me.facing if own_vt < 0.0 else _victory_facing(_own_pos, me.facing, own_vt)
 			_dodge_sound(id, me.state)
 			_sig_fx.track(id, me.animal, _own_pos, me.state, me.sig_buff, delta)
-			_pose(view, _own_pos + Vector3.UP * _hazard.ground_height(_own_pos), own_facing, me.state, me.state_time, me.charge, me.parry_window(),
+			_pose(view, _own_pos + Vector3.UP * _ground_lift(id, _own_pos, delta), own_facing, me.state, me.state_time, me.charge, me.parry_window(),
 				me.animal, me.sig_buff, _is_spinning(my_id), me.vel, own_vt, me.combo_hit, me.ledge_grab_cooldown,
 				me.respawn_protection)
 			_flash_cut_look(id, view, me.state)
@@ -1834,7 +1839,7 @@ func _process(delta: float) -> void:
 			facing = _victory_facing(pos, facing, vt)
 		_dodge_sound(id, int(src[9]))
 		_sig_fx.track(id, _animal_of(id), pos, int(src[9]), float(src[18]) if src.size() > 18 else 0.0, delta)
-		_pose(view, pos + Vector3.UP * _hazard.ground_height(pos), facing, int(src[9]), st, charge, window,
+		_pose(view, pos + Vector3.UP * _ground_lift(id, pos, delta), facing, int(src[9]), st, charge, window,
 			_animal_of(id), float(src[18]) if src.size() > 18 else 0.0, _is_spinning(id), vel, vt,
 			int(src[21]) if src.size() > 21 else 0, float(src[24]) if src.size() > 24 else 0.0,
 			float(src[25]) if src.size() > 25 else 0.0)
@@ -1901,6 +1906,20 @@ func _process(delta: float) -> void:
 	_update_hud()
 
 
+## How high fighter id is drawn above the sim floor at pos: the ground there
+## (Hazard.ground_height). On a winding Golf-Fu hole a fighter flying across
+## the void between legs at different heights eases to the new leg's height
+## instead of popping (the sim floor is flat, ADR 0003; this is looks only).
+func _ground_lift(id: int, pos: Vector3, delta: float) -> float:
+	var ground := _hazard.ground_height(pos)
+	if not (_hazard is GolfFu and GolfFu.winds((_hazard as GolfFu).layout())):
+		return ground
+	var was := float(_drawn_lift.get(id, ground))
+	var lift := ground if absf(ground - was) < 0.25 else lerpf(was, ground, 1.0 - exp(-8.0 * delta))
+	_drawn_lift[id] = lift
+	return lift
+
+
 ## The camera between its arena spot and framing the winner (_cam_blend), shaken by jitter.
 func _place_camera(jitter: Vector3) -> void:
 	var b := smoothstep(0.0, 1.0, _cam_blend)
@@ -1912,7 +1931,21 @@ func _place_camera(jitter: Vector3) -> void:
 		var lens_scale := maxf(1.0, (16.0 / 9.0) / aspect)
 		_cam_fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(GONG_CAMERA_FOV) * 0.5) * lens_scale))
 	var follow := Vector3.ZERO
-	if _hazard is GolfFu:
+	if _hazard is GolfFu and GolfFu.winds((_hazard as GolfFu).layout()):
+		# Along the winding path with the own fighter (or its ball), kept over
+		# the fairway (its nearest centreline point) and at that height.
+		var spec := (_hazard as GolfFu).layout()
+		var own_ball := (_hazard as GolfFu).ball_for(my_id)
+		var focus: Vector2 = spec["tee"]
+		if own_ball != null:
+			focus = Vector2(own_ball.pos.x, own_ball.pos.z)
+		if me != null and me.is_in():
+			focus = Vector2(_own_pos.x, _own_pos.z)
+		var near: Vector2 = GolfFu.path_nearest(spec, focus)[0]
+		focus = near + (focus - near).limit_length(GolfFu.half_width(spec))
+		_course_camera = focus if is_inf(_course_camera.x) else _course_camera.lerp(focus, 1.0 - exp(-5.0 * _anim_dt))
+		follow = Vector3(_course_camera.x, _hazard.ground_height(Vector3(near.x, 0, near.y)), _course_camera.y)
+	elif _hazard is GolfFu:
 		var own_ball := (_hazard as GolfFu).ball_for(my_id)
 		var at_x := own_ball.pos.x if own_ball != null else 0.0
 		if me != null and me.is_in():
@@ -2666,9 +2699,14 @@ func _maybe_screenshot() -> void:
 		var cut_path := "%s/leapingtiger_cut_%d.png" % [String(opts["screenshot"]), _cut_shots_taken]
 		get_viewport().get_texture().get_image().save_png(cut_path)
 		print("[client] screenshot saved to %s" % cut_path)
-	if not opts.has("screenshot") or _shots_taken >= 3:
-		return
+	# --shot-times A,B,...: the plain shots at these match times instead (debugging).
 	var due: Array[float] = [2.0, 6.0, 12.0]
+	if opts.has("shot-times"):
+		due.clear()
+		for at: String in String(opts["shot-times"]).split(","):
+			due.append(float(at))
+	if not opts.has("screenshot") or _shots_taken >= due.size():
+		return
 	if _match_time < due[_shots_taken]:
 		return
 	_shots_taken += 1
@@ -4650,6 +4688,8 @@ func _rod(club: Node3D, mat: Material, z_near: float, z_far: float, r_near: floa
 ## Swap in the look and hazard of another arena (a new round can change it).
 func _set_arena(id: String) -> void:
 	_course_camera_x = INF
+	_course_camera = Vector2.INF
+	_drawn_lift.clear()
 	_gong_cam_look = Vector3.INF
 	_arena_id = Rules.clean_arena(id)
 	_hazard = Hazard.make(_arena_id)
@@ -5882,6 +5922,9 @@ func _apply_room_opts() -> void:
 	# --rung N: the ladder's starting rung (1 for the first Boss).
 	if opts.has("rung"):
 		Net.set_rung(int(opts["rung"]) - 1)
+	# --hole ID: Golf-Fu starts on this hole (Rules.GOLF_FU_COURSES), the rest after it.
+	if opts.has("hole"):
+		Net.set_arena(String(opts["hole"]))
 	for i in int(opts.get("add-bots", 0)):
 		Net.add_bot()
 	if opts.has("teams"):
