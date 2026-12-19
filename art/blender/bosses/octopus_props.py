@@ -42,6 +42,18 @@ multiplies the vertex colour into the albedo of a glTF material on import. So a 
                    Clips: Fly (1.0 s loop, slow flaps and a glide), Scatter (0.33 s loop, frantic, climbing)
       lantern.glb  Lantern     origin = the hang point
                      pivot     at the hang point; swing it (the lantern hangs 1.25 m down its -Y)
+    assets/bosses/octopus_props/ (the octopus's own skin, on the glossier white material "prop_wet")
+      grab_wrap.glb  GrabWrap  origin on the coil's axis at the held Fighter's feet; sized for the Fighters at their
+                               game size (a 1.7 m clear core); scale the whole GrabWrap ~0.7 for small Fighters
+                     coil      2.25 turns, suckers inward; origin where it leaves for the stub (-1.11, 1.5, 0)
+                     stub      same origin, 1.0 m along its -Z (scale Z = its length in m): aim the GrabWrap's yaw at
+                               the rail, then stretch this
+                   Clip: Squeeze (1.0 s loop, coil only, scaled about the stub's root: the core drifts ~0.14 m
+                   toward -X at the tightest)
+      putter.glb   Putter      origin at the grip's top
+                     putter    the club (prop_steel), 3.0 m: shaft along -Y, blade face -Z, toe -X
+                       tip     the octopus's tentacle tip wound round the grip; hide it when its own arm holds it
+                   Clip: Putt (1.25 s, one-shot from address to address; impact at frame 17 = 0.71 s)
 """
 import os
 import sys
@@ -86,6 +98,9 @@ PALETTE = {
     # Lantern.
     "lantern": ("d8322a", .6), "lantern_seam": ("8e1c1a", .7), "lantern_gold": ("e0a93e", .45), "cord": ("3a2a22", .8),
     **{k: (v, GC.SHINY.get(k, .5)) for k, v in GC.PALETTE.items()},
+    # The octopus's own skin (octopus.py SKIN) for its grab coil and the tip holding its putter.
+    "octo_skin": ("8c2f5e", .45), "octo_dark": ("571a42", .45), "octo_belly": ("9e3b69", .45),
+    "octo_sucker": ("dca0b2", .45), "putter_dark": ("3d434b", .4),
 }
 
 K.reset()
@@ -94,7 +109,7 @@ scene = bpy.context.scene
 scene.render.fps = FPS
 M = {k: K.mat(k, h, r) for k, (h, r) in PALETTE.items()}
 LINEAR = {k: tuple(K.srgb_to_linear(c) for c in K.hex_rgb(h)) for k, (h, _) in PALETTE.items()}
-SURFACE = {"prop": .78, "prop_steel": .3}     # the materials the game gets: name -> roughness
+SURFACE = {"prop": .78, "prop_steel": .3, "prop_wet": .42}     # prop_wet: the octopus's skin     # the materials the game gets: name -> roughness
 SCALE = 1.0     # node() and pose() grow what they are given by this (the crab's 1.3)
 SHARP = radians(62)     # edges sharper than this stay crisp (box edges, hoops, tube ends)
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -920,7 +935,235 @@ def lantern():
     export(root, ARENA_OUT / "lantern.glb", False)
 
 
-BUILD = {"crab": crab, "barrel": barrel, "tee": tee, "crate": crate, "sailor": sailor, "gull": gull, "lantern": lantern}
+# --- The octopus's grab coil and its putter -----------------------------------------------------
+
+def catmull(points, steps):
+    """Catmull-Rom through points, `steps` samples per span (octopus.py's)."""
+    pts = [Vector(p) for p in points]
+    out = []
+    for i, a in enumerate(pts[:-1]):
+        p, b, q = pts[max(0, i - 1)], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        for k in range(steps):
+            t = k / steps
+            out.append((2 * a + (-p + b) * t + (2 * p - 5 * a + 4 * b - q) * t * t + (-p + 3 * a - 3 * b + q) * t * t * t) * 0.5)
+    out.append(pts[-1])
+    return out
+
+
+def tentacle(m, line, sides=14, suckers=True, sucker_from=0.0, spacing=1.1, tip=True):
+    """A tentacle tube through line = [(centre, radius, inner)] (dense samples, Godot space):
+    the faces toward `inner` are the paler belly, with suckers in two staggered rows on it.
+    The thin end (tip=True: the first sample) is rounded off with a little ball."""
+    bm = bmesh.new()
+    cols, rings, frames = [], [], []
+    for i, (c, r, inner) in enumerate(line):
+        a = line[max(i - 1, 0)][0]
+        b = line[min(i + 1, len(line) - 1)][0]
+        t = (b - a).normalized()
+        n = (inner - t * inner.dot(t)).normalized()
+        o = t.cross(n).normalized()
+        rings.append([bm.verts.new(c + (n * cos(tau * j / sides) + o * sin(tau * j / sides)) * r) for j in range(sides)])
+        frames.append((c, r, t, n, o))
+    for i in range(len(rings) - 1):
+        for j in range(sides):
+            k = (j + 1) % sides
+            bm.faces.new((rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]))
+            mid = cos(tau * (j + .5) / sides)
+            cols.append("octo_belly" if mid > 0.72 else "octo_dark" if mid < -0.9 else "octo_skin")
+    for ring, flip in ((rings[0], True), (rings[-1], False)):
+        bm.faces.new(list(reversed(ring)) if flip else ring)
+        cols.append("octo_skin")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m.add_bm(lambda f: cols[f.index], bm)
+    if tip:
+        c, r = line[0][0], line[0][1]
+        m.add("octo_skin", lambda tb: K.sphere(tb, c, r * 1.02, segs=10, rings=6))
+    if suckers:
+        total = sum((line[i + 1][0] - line[i][0]).length for i in range(len(line) - 1))
+        run, nxt, row = 0.0, sucker_from * total, 0
+        for i in range(len(frames) - 1):
+            c, r, t, n, o = frames[i]
+            run += (frames[i + 1][0] - c).length
+            if run < nxt or r < 0.045:
+                continue
+            ang = 0.4 * (1 if row % 2 else -1)
+            d = (n * cos(ang) + o * sin(ang)).normalized()
+            rr = r * 0.38
+            m.add("octo_sucker", lambda tb, c=c, d=d, r=r, rr=rr: K.disc(tb, c + d * r * 0.97, d, (rr, rr, rr * 0.34), segs=8, rings=4))
+            nxt = run + max(0.085, r * spacing)
+            row += 1
+
+
+# Sized for the Fighters as they are in the game (their .glb at scale 1): 1.8 to 2.8 m tall and,
+# arms and belly, 1.1 to 2 m across (the mouse, duck, frog and rabbit about 1.2, the bear and
+# panda about 1.7). The core is 1.7 m across: it closes round the heavies' bellies and arms;
+# for the small Fighters the view may scale the coil (not the stub) down, about 0.7.
+WRAP_CLEAR = 0.85       # the clear radius of the coil's core
+WRAP_TURNS = 2.25
+WRAP_Y = (0.4, 1.5)     # the coil's centreline from the tip (bottom) to where it leaves (top)
+WRAP_R = (0.1, 0.26)    # the tentacle's radius at the tip and where it leaves the coil
+STUB_LEN = 1.0          # the stub, along its -Z: scale its Z by the distance in metres
+
+
+def wrap_exit():
+    return Vector((-(WRAP_CLEAR + WRAP_R[1]), WRAP_Y[1], 0.0))
+
+
+def grab_wrap():
+    """The coil round a held Fighter: origin on the axis at the Fighter's feet. The coil leaves
+    on its -X side heading -Z, where `stub` starts."""
+    root = node("GrabWrap")
+    m = Mesh()
+    line, n = [], 120
+    for i in range(n + 1):
+        u = i / n
+        phi = pi - (1 - u) * WRAP_TURNS * tau          # ends at pi: at (-R, y, 0), heading -Z
+        r = WRAP_R[0] + (WRAP_R[1] - WRAP_R[0]) * (1 - (1 - u) ** 1.6)
+        # A living coil, not a spring: the turns lean and swell a little, calming toward the exit.
+        calm = 1 - seg(u, 0.75, 1.0)
+        rc = WRAP_CLEAR + r + 0.05 * sin(3 * phi + 0.7) * calm
+        y = WRAP_Y[0] + (WRAP_Y[1] - WRAP_Y[0]) * u + 0.07 * sin(phi + 1.2) * calm
+        r *= 1 + 0.08 * sin(5 * phi) * calm
+        line.append((Vector((rc * cos(phi), y, rc * sin(phi))), r, Vector((-cos(phi), 0, -sin(phi)))))
+    tentacle(m, line, sides=14, spacing=1.05)
+    ex = wrap_exit()
+    coil = node("coil", root, ex, m, surface="prop_wet")
+    # The stub: on along -Z from the exit, a touch thicker toward the octopus; its first part
+    # (0.2 m) tucked back inside the coil so no seam opens when the coil squeezes or the stub turns.
+    m = Mesh()
+    line = []
+    for i in range(15):
+        u = i / 14
+        z = 0.2 - (STUB_LEN + 0.2) * u
+        r = WRAP_R[1] * (1 + 0.12 * u)
+        line.append((ex + Vector((0, 0, z)), r, Vector((0.35, -1, 0)).normalized()))
+    tentacle(m, line, sides=14, spacing=1.0, sucker_from=0.18, tip=False)
+    node("stub", root, ex, m, surface="prop_wet")
+    finish(root, ao_dist=0.3, ao_floor=0.62)
+
+    def squeeze(t):
+        # Tighten (0-0.3), hold with a straining tremble, relax (0.65-1.0). Scaled about the exit,
+        # so the coil hauls its catch toward the stub and the stub never moves (the view aims it).
+        k = seg(t, 0.0, 0.3) * (1 - seg(t, 0.62, 1.0))
+        tremble = k * wave(t, 6) * (1 - seg(t, 0.55, 0.7))
+        s = 1 - 0.13 * k - 0.015 * tremble
+        return {"coil": P(rot=(1.5 * tremble, 0, -3 * k), scl=(s, 1 + 0.08 * k, s))}
+
+    animate([coil], {"Squeeze": (24, squeeze)})
+    export(root, BOSS_OUT / "grab_wrap.glb", True)
+
+
+PUTTER_LEN = 3.0        # grip top to the sole (the iron is 3.1)
+PUTTER_BLADE = (1.25, 0.3, 0.44)   # toe length (along -X), height, depth (m): deep, to read from above
+
+
+def putter():
+    """Built in golf_club's frame (butt at the origin, shaft along -Z, face -Y, toe +X), then
+    stood up: shaft along -Y, the face toward -Z, the toe toward -X."""
+    L = PUTTER_LEN
+    tl, th, td = PUTTER_BLADE
+    parts = defaultdict(bmesh.new)
+    # A fat pistol grip, its wrap ridges, the gold ferrule, the silver shaft with two step rings.
+    K.lathe(parts["grip"], 0.0, -0.85, lambda t: 0.13 - 0.03 * t, sides=12, rings=3)
+    K.lathe(parts["grip"], 0.02, 0.0, lambda t: 0.1 + 0.03 * t, sides=12, rings=1)
+    for k in range(5):
+        z = -0.1 - 0.15 * k
+        K.lathe(parts["grip_wrap"], z, z - 0.06, lambda t, k=k: 0.133 - 0.006 * k, sides=12, rings=1)
+    K.lathe(parts["ferrule"], -0.83, -0.94, lambda t: 0.1, sides=12, rings=1)
+    K.lathe(parts["shaft"], -0.9, -L + th + 0.18, lambda t: 0.085 - 0.015 * t, sides=10, rings=4)
+    for z in (-1.45, -1.95):
+        K.lathe(parts["shaft"], z, z - 0.05, lambda t: 0.09, sides=10, rings=1)
+    # A plumber's neck: a gold collar, then the hosel jogs forward and down to the heel.
+    nz = -L + th + 0.18
+    K.lathe(parts["ferrule"], nz + 0.06, nz - 0.03, lambda t: 0.09, sides=12, rings=1)
+    K.tube(parts["iron"], (0, 0, nz), (0.0, -0.07, nz - 0.07), 0.07, 0.07, sides=10)
+    K.sphere(parts["iron"], (0.0, -0.07, nz - 0.07), 0.07, segs=10, rings=6)
+    K.tube(parts["iron"], (0.0, -0.07, nz - 0.07), (0.1, -0.07, -L + th - 0.02), 0.07, 0.065, sides=10)
+    # The blade: a chunky bevelled slab, the heel at the shaft, out to the toe; a flange behind
+    # the sole, a dark face insert, a dark sight line across the top (the aim line, face to back) and a gold badge on the back.
+    x0 = -0.12
+    cx, cz = x0 + tl / 2, -L + th / 2
+    blade = parts["iron"]
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0, matrix=Matrix.Translation((cx, 0, cz)) @ Matrix.Diagonal((tl, td, th, 1)))
+    bmesh.ops.bevel(tmp, geom=list(tmp.edges), offset=0.045, segments=2, affect="EDGES", profile=0.5)
+    me = bpy.data.meshes.new("_t")
+    tmp.to_mesh(me)
+    tmp.free()
+    blade.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0, matrix=Matrix.Translation((cx, td / 2 + 0.05, -L + 0.08)) @ Matrix.Diagonal((tl * 0.86, 0.2, 0.15, 1)))
+    bmesh.ops.bevel(tmp, geom=list(tmp.edges), offset=0.04, segments=2, affect="EDGES", profile=0.5)
+    me = bpy.data.meshes.new("_t")
+    tmp.to_mesh(me)
+    tmp.free()
+    blade.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0, matrix=Matrix.Translation((cx, -td / 2 - 0.005, cz)) @ Matrix.Diagonal((tl * 0.8, 0.02, th * 0.6, 1)))
+    me = bpy.data.meshes.new("_t")
+    tmp.to_mesh(me)
+    tmp.free()
+    parts["putter_dark"].from_mesh(me)
+    bpy.data.meshes.remove(me)
+    K.tube(parts["putter_dark"], (cx, -td / 2 + 0.07, -L + th + 0.004), (cx, td / 2 - 0.07, -L + th + 0.004), 0.035, 0.035, sides=6)
+    K.disc(parts["ferrule"], (cx + 0.15, td / 2 + 0.005, cz + 0.04), (0, 1, 0), (0.09, 0.07, 0.02), segs=10, rings=3)
+    # Stand it up: -Z -> -Y (shaft), -Y -> -Z (face), +X -> -X (toe).
+    stand = Matrix.Rotation(pi, 4, "Y") @ Matrix.Rotation(-pi / 2, 4, "X")
+    root = node("Putter")
+    m = Mesh()
+    for colour, bm in parts.items():
+        bm.transform(stand)
+        m.add_bm(lambda f, colour=colour: colour, bm)
+    club = node("putter", root, (0, 0, 0), m, surface="prop_steel")
+    # The octopus's tentacle tip, coming down from above and wound round the grip, a curl at its
+    # end. Its own node: hide it when the octopus's own arm holds the putter.
+    m = Mesh()
+    pts = [Vector((0.42, 0.95, 0.30)), Vector((0.3, 0.45, 0.2))]
+    turns, n = 1.6, 60
+    for i in range(n + 1):
+        u = i / n
+        phi = 0.6 - u * turns * tau
+        y = -0.06 - 0.6 * u
+        r = 0.105 - 0.055 * u
+        rc = 0.13 - 0.03 * (-y / 0.85) + r - 0.012
+        pts.append(Vector((rc * cos(phi), y, rc * sin(phi))))
+    line = []
+    # The lead-in eases into the helix: drop the helix's first samples so the arm can curve in.
+    pts = pts[:2] + pts[6:]
+    dense = [Vector(p) for p in catmull(pts[:4], 8)[:-1]] + pts[3:]
+    for i, p in enumerate(dense):
+        u = i / (len(dense) - 1)
+        r = 0.12 * (1 - u) + 0.05 * u
+        h = Vector((-p.x, 0, -p.z))
+        inner = h.normalized() if h.length > 0.05 else Vector((0, 0, -1))
+        line.append((p, r, inner))
+    line.reverse()                       # the thin tip first
+    tentacle(m, line, sides=12, spacing=1.2)
+    node("tip", club, (0, 0, 0), m, surface="prop_wet")
+    finish(root, ao_dist=0.25, ao_floor=0.65, alone=("tip",))
+
+    def putt(t):
+        # Address, a slow smooth take-back, an accelerating stroke through the ball (impact at
+        # frame 17 = 0.71 s), a held follow-through, then it eases back to address.
+        f = t * 30
+        if f <= 12:
+            a = -16 * ease(f / 12)
+        elif f <= 21:
+            u = (f - 12) / 9
+            a = -16 + 38 * u * u * (1.6 - 0.6 * u)     # ~0 at f 17, +22 at f 21, still moving
+        elif f <= 24:
+            a = 22 - 3 * ease((f - 21) / 3)
+        else:
+            a = 19 * (1 - ease((f - 24) / 6))
+        return {"putter": P(rot=(a, 0, 0))}
+
+    animate([club], {"Putt": (30, putt)})
+    export(root, BOSS_OUT / "putter.glb", True)
+
+
+BUILD = {"grab_wrap": grab_wrap, "putter": putter, "crab": crab, "barrel": barrel, "tee": tee, "crate": crate, "sailor": sailor, "gull": gull, "lantern": lantern}
 for name in (WANT or list(BUILD)):
     K.reset()
     K.clear_mats()

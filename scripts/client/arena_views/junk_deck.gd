@@ -108,11 +108,20 @@ const GULL_CALL := Vector2(6.0, 15.0)
 var _gull_call := 4.0
 
 # Waves over the low rail.
-const CRESTS := 6
+## The rolling wave: this many slices along the low rail, and its profile (from
+## the sea up over the crest to the lip curling in over the rail) as
+## [out past the rail (m), height (fraction of its height), foam (0..1)].
+const WAVE_SLICES := 28
+const WAVE_PROFILE: Array[Vector3] = [Vector3(2.6, -0.9, 0.0), Vector3(1.9, 0.0, 0.0), Vector3(1.35, 0.45, 0.05),
+	Vector3(0.95, 0.8, 0.3), Vector3(0.6, 1.0, 0.75), Vector3(0.25, 1.02, 1.0), Vector3(-0.05, 0.85, 1.0),
+	Vector3(-0.22, 0.6, 1.0)]
+const WAVE_DEEP := Color(0.13, 0.42, 0.46)
+const WAVE_FOAM := Color(0.95, 0.98, 1.0)
 const WAVE_PERIOD := 2.2
 ## junk_wave_crash.wav is played from this far in (s), its crash 0.35 s in.
 const WAVE_CRASH_FROM := 0.25
-var _crests: Array[MeshInstance3D] = []
+var _crest: MeshInstance3D       ## the rolling wave, rebuilt each frame it shows
+var _crest_mesh: ImmediateMesh
 var _crest_mat: StandardMaterial3D
 var _spray: CPUParticles3D
 var _wave_phase := 0.0
@@ -792,21 +801,20 @@ func _update_crates(deck: JunkDeck, dt: float) -> void:
 # --- Waves over the low rail ------------------------------------------------------
 
 func _build_waves() -> void:
-	_crest_mat = _mat(Color(0.86, 0.94, 0.95, 0.0), 0.3)
+	_crest_mat = StandardMaterial3D.new()
+	_crest_mat.vertex_color_use_as_albedo = true
 	_crest_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var crest := SphereMesh.new()
-	crest.radius = 1.0
-	crest.height = 2.0
-	crest.radial_segments = 16
-	crest.rings = 8
-	crest.material = _crest_mat
-	for i in CRESTS:
-		var m := MeshInstance3D.new()
-		m.mesh = crest
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.visible = false
-		_ship.add_child(m)
-		_crests.append(m)
+	_crest_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_crest_mat.roughness = 0.35
+	_crest_mat.rim_enabled = true
+	_crest_mat.rim = 0.6
+	_crest_mesh = ImmediateMesh.new()
+	_crest = MeshInstance3D.new()
+	_crest.mesh = _crest_mesh
+	_crest.material_override = _crest_mat
+	_crest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_crest.visible = false
+	_ship.add_child(_crest)
 	_spray = CPUParticles3D.new()
 	_spray.name = "Spray"
 	_spray.emitting = false
@@ -842,26 +850,57 @@ func _build_waves() -> void:
 func _update_waves(wash: float, centre: float, r: float, dt: float) -> void:
 	if wash <= 0.0:
 		_wave_phase = 0.0
-		for c in _crests:
-			c.visible = false
+		_crest.visible = false
 		return
 	var before := fmod(_wave_phase, 1.0)
 	_wave_phase += dt / WAVE_PERIOD * (0.7 + 0.6 * wash)
 	var frac := fmod(_wave_phase, 1.0)
 	if before < 0.55 and frac >= 0.55:
 		_crash(wash, centre, r)
-	# A crest rolling in: it swells beyond the rail, rises over it, collapses.
+	# A wave rolling in: it swells beyond the rail, rises over it, its foaming
+	# lip curling in over the low rail, and collapses.
 	var rise := sin(clampf(frac / 0.75, 0.0, 1.0) * PI)
-	_crest_mat.albedo_color.a = 0.9 * rise * clampf(wash * 2.0, 0.0, 1.0)
-	for i in _crests.size():
-		var c := _crests[i]
-		c.visible = frac < 0.75
-		var k := float(i) / float(_crests.size() - 1) * 2.0 - 1.0
-		var ang := centre + k * FOAM_ARC * 0.85
+	_crest.visible = frac < 0.75
+	if _crest.visible:
+		_roll_wave(rise, frac, wash, centre, r)
+
+
+## The wave's mesh this frame: WAVE_PROFILE swept along the low rail's arc,
+## tapering to nothing at its ends, deep jade below and white foam on its lip.
+func _roll_wave(rise: float, frac: float, wash: float, centre: float, r: float) -> void:
+	var alpha := 0.92 * clampf(rise * 2.5, 0.0, 1.0) * clampf(wash * 2.0, 0.0, 1.0)
+	var height := rise * (0.9 + 1.5 * wash)
+	var curl := 0.4 + 0.6 * rise  # the lip curls further in as it rises
+	_crest_mesh.clear_surfaces()
+	_crest_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows: Array = []
+	for i in WAVE_SLICES + 1:
+		var k := float(i) / float(WAVE_SLICES) * 2.0 - 1.0
+		var ang := centre + k * FOAM_ARC
 		var d := Vector3(cos(ang), 0.0, sin(ang))
-		var lift := rise * (0.8 + 1.4 * wash) * (1.0 - absf(k) * 0.4)
-		c.position = d * (r + 1.1 - frac * 1.4) + Vector3.UP * (-0.7 + lift)
-		c.basis = Basis(Vector3.UP, -ang) * Basis.from_scale(Vector3(0.9, 0.4 + lift * 0.7, 1.7))
+		var taper := 1.0 - k * k
+		var h := height * taper * (1.0 + 0.12 * sin(_time * 2.3 + k * 5.0))
+		var row: Array = []
+		for q: Vector3 in WAVE_PROFILE:
+			var out := r + 1.0 - frac * 1.2 + (q.x * curl if q.x < 0.0 else q.x)
+			var col := WAVE_DEEP.lerp(WAVE_FOAM, q.z)
+			col.a = alpha * (0.75 + 0.25 * q.z) * clampf(taper * 3.0, 0.0, 1.0)
+			row.append([d * out + Vector3.UP * (-0.6 + q.y * h), col])
+		rows.append(row)
+	for i in WAVE_SLICES:
+		var a: Array = rows[i]
+		var b: Array = rows[i + 1]
+		for n in WAVE_PROFILE.size() - 1:
+			var e1: Vector3 = b[n][0] - a[n][0]
+			var e2: Vector3 = a[n + 1][0] - a[n][0]
+			var nrm := e1.cross(e2).normalized()
+			if nrm.y < 0.0:
+				nrm = -nrm
+			for v: Array in [a[n], b[n], b[n + 1], a[n], b[n + 1], a[n + 1]]:
+				_crest_mesh.surface_set_normal(nrm)
+				_crest_mesh.surface_set_color(v[1])
+				_crest_mesh.surface_add_vertex(v[0])
+	_crest_mesh.surface_end()
 
 
 func _crash(wash: float, centre: float, r: float) -> void:

@@ -8,6 +8,8 @@ extends SceneTree
 const WANT := {
 	"res://assets/bosses/octopus_props/crab.glb": [["body", "eyes", "claw_l", "claw_r", "leg_l0", "leg_r2", "club"],
 			["Scuttle", "Carry", "Launched", "Deliver"], 12],
+	"res://assets/bosses/octopus_props/grab_wrap.glb": [["coil", "stub"], ["Squeeze"], 2],
+	"res://assets/bosses/octopus_props/putter.glb": [["putter", "tip"], ["Putt"], 2],
 	"res://assets/bosses/octopus_props/barrel.glb": [["barrel"], [], 1],
 	"res://assets/bosses/octopus_props/tee.glb": [["tee", "seat"], [], 1],
 	"res://assets/arenas/junk_deck/crate.glb": [["crate", "lashing"], [], 2],

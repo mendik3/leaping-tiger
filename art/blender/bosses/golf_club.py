@@ -12,14 +12,16 @@ from mathutils import Vector
 
 import tiger_kit as K
 
-# Bright on purpose: the held clubs are what the Club clash is about, so they must read from the match
-# camera on a honey deck. Shiny steel, a cream grip with a jade wrap, a gold ferrule.
-PALETTE = {"grip": "f6f1e4", "grip_wrap": "2f7a55", "shaft": "d5dade", "iron": "f4f7fa", "iron_dark": "6f7883",
+# The held clubs are what the Club clash is about, so they must read from the match camera on a pale
+# honey deck (round 5: the all-white clubs got lost on the planks): an ink-dark shaft, a chunky bright
+# steel head ringed in a dark rim, a bold jade grip with cream wraps, a gold ferrule.
+PALETTE = {"grip": "1f9e6a", "grip_wrap": "f6f1e4", "shaft": "2b2433", "iron": "eef2f6", "iron_dark": "262a33",
            "ferrule": "e2ad3f"}
 SHINY = {"shaft": 0.3, "iron": 0.22, "ferrule": 0.35}
 
 LENGTH = 3.1           # butt to the sole (m)
-BLADE = (1.45, 0.72)   # toe length, blade height (m): oversized so it reads from the match camera
+BLADE = (1.6, 0.95)    # toe length, blade height (m): oversized so it reads from the match camera
+SWEET = 0.58           # the sweet spot's distance toward the toe (m): fixed, so the clips' measured reach stays
 
 
 def _ring(bm, z0, z1, r0, r1, sides=10):
@@ -41,7 +43,7 @@ def _blade(bm, dark, length, toe, height):
         outline.append((toe * 0.86 * (1 - u) + 0.02, height * (1.0 - 0.45 * u)))
     ups, downs = [], []
     for x, h in outline:
-        t = 0.08 + 0.05 * max(0.0, 1 - h / (height * 0.5))   # thicker toward the sole
+        t = 0.11 + 0.07 * max(0.0, 1 - h / (height * 0.5))   # thicker toward the sole: a chunky cavity back
         ups.append(bm.verts.new(Vector((x, t, -length + h))))
         downs.append(bm.verts.new(Vector((x, -t * 0.7, -length + h))))
     n = len(outline)
@@ -50,33 +52,37 @@ def _blade(bm, dark, length, toe, height):
         bm.faces.new((ups[i], ups[j], downs[j], downs[i]))
     bm.faces.new(list(reversed(ups)))
     bm.faces.new(downs)
+    # A dark rim round the blade's edge, so the bright head reads on the pale deck and on the sea.
+    for i in range(n):
+        (x0, h0), (x1, h1) = outline[i], outline[(i + 1) % n]
+        K.tube(dark, (x0, 0.02, -length + h0), (x1, 0.02, -length + h1), 0.085, 0.085, sides=6)
     # The dark back panel (cavity) and the face's score lines.
     cx = toe * 0.46
-    K.disc(dark, (cx, 0.10, -length + height * 0.42), (0, 1, 0), (toe * 0.36, height * 0.27, 0.025), segs=12, rings=4)
+    K.disc(dark, (cx, 0.13, -length + height * 0.42), (0, 1, 0), (toe * 0.34, height * 0.26, 0.03), segs=12, rings=4)
     for k in range(4):
         h = height * (0.22 + 0.15 * k)
-        K.tube(dark, (0.06, -0.04, -length + h), (toe * 0.78, -0.04, -length + h), 0.012, 0.012, sides=4)
+        K.tube(dark, (0.08, -0.06, -length + h), (toe * 0.76, -0.06, -length + h), 0.02, 0.02, sides=4)
 
 
 def build(meshes, key=lambda colour: colour, length=LENGTH, blade=BLADE):
     """Adds a club to meshes[key(colour)] (bmeshes) in the club frame."""
     toe, height = blade
     grip = meshes[key("grip")]
-    K.lathe(grip, 0.0, -0.78, lambda t: 0.115 - 0.025 * t, sides=12, rings=3)
-    for k in range(5):     # the wrap ridges of the grip
-        z = -0.08 - 0.15 * k
-        _ring(meshes[key("grip_wrap")], z, z - 0.06, 0.12 - 0.005 * k, 0.12 - 0.005 * k, sides=12)
-    K.lathe(meshes[key("ferrule")], -0.76, -0.86, lambda t: 0.1, sides=12, rings=1)
-    K.lathe(meshes[key("shaft")], -0.80, -length + height * 0.55, lambda t: 0.09 - 0.02 * t, sides=10, rings=4)
+    K.lathe(grip, 0.0, -0.82, lambda t: 0.15 - 0.03 * t, sides=12, rings=3)
+    for k in range(4):     # the wrap ridges of the grip
+        z = -0.1 - 0.18 * k
+        _ring(meshes[key("grip_wrap")], z, z - 0.06, 0.155 - 0.007 * k, 0.155 - 0.007 * k, sides=12)
+    K.lathe(meshes[key("ferrule")], -0.8, -0.9, lambda t: 0.13, sides=12, rings=1)
+    K.lathe(meshes[key("shaft")], -0.84, -length + height * 0.55, lambda t: 0.11 - 0.025 * t, sides=10, rings=4)
     # Step rings on the shaft, and the gold ferrule over the hosel.
     for z in (-1.4, -1.9):
-        _ring(meshes[key("shaft")], z, z - 0.05, 0.095, 0.095, sides=10)
+        _ring(meshes[key("shaft")], z, z - 0.05, 0.115, 0.115, sides=10)
     hosel_top = -length + height * 0.62
-    K.lathe(meshes[key("ferrule")], hosel_top + 0.08, hosel_top - 0.02, lambda t: 0.1, sides=12, rings=1)
-    K.lathe(meshes[key("iron")], hosel_top - 0.02, -length + 0.05, lambda t: 0.085 + 0.04 * t, sides=12, rings=2)
+    K.lathe(meshes[key("ferrule")], hosel_top + 0.1, hosel_top - 0.02, lambda t: 0.12, sides=12, rings=1)
+    K.lathe(meshes[key("iron")], hosel_top - 0.02, -length + 0.05, lambda t: 0.1 + 0.05 * t, sides=12, rings=2)
     _blade(meshes[key("iron")], meshes[key("iron_dark")], length, toe, height)
 
 
 def head_point(length=LENGTH, blade=BLADE):
-    """The middle of the blade's sole, in the club frame (the sweet spot)."""
-    return Vector((blade[0] * 0.4, 0.0, -length))
+    """The blade's sole at the sweet spot, in the club frame (fixed at SWEET, round 4's spot)."""
+    return Vector((SWEET, 0.0, -length))
