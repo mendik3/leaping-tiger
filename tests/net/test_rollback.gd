@@ -174,6 +174,7 @@ func test_determinism_boss_rush() -> void:
 	var nian_golfs := 0
 	var nian_flinches := 0
 	var nian_routines := 0
+	var nian_jerks := 0
 	var dragon_waves := 0
 	var dragon_dashes := 0
 	var dragon_sunk := 0
@@ -238,6 +239,8 @@ func test_determinism_boss_rush() -> void:
 							nian_flinches += 1
 						"nian_routine":
 							nian_routines += 1
+						"nian_string_jerk":
+							nian_jerks += 1
 						"dragon_pearl_sunk":
 							dragon_sunk += 1
 						"dragon_imp_orb":
@@ -265,9 +268,9 @@ func test_determinism_boss_rush() -> void:
 			dragon_dives, dragon_sunk, dragon_crashes, dragon_mid_save])
 	t.check(dragon_waves > 0 and dragon_dashes > 0,
 		"the Pearl Dragon rolled Cloud waves (%d) and ran Streaks (%d)" % [dragon_waves, dragon_dashes])
-	t.check(nian_poses > 0 and nian_golfs > 0 and nian_flinches > 0 and nian_routines > 0,
-		"the Marionette Nian struck its poses (%d), firecrackers were golfed (%d), it flinched (%d) and ran Puppet routines (%d)" % [
-			nian_poses, nian_golfs, nian_flinches, nian_routines])
+	t.check(nian_poses > 0 and nian_golfs > 0 and nian_flinches > 0 and nian_routines > 0 and nian_jerks > 0,
+		"the Marionette Nian struck its poses (%d), firecrackers were golfed (%d), it flinched (%d), ran Puppet routines (%d) and its strings jerked back (%d)" % [
+			nian_poses, nian_golfs, nian_flinches, nian_routines, nian_jerks])
 	t.check(ai_patterns > 0 and ai_parries > 0 and ai_shots_mid_save > 0,
 		"the Giant AI fired Patterns (%d), shots were Parried (%d), and it was saved with %d shots and sweeps out" % [
 			ai_patterns, ai_parries, ai_shots_mid_save])
@@ -705,6 +708,56 @@ func test_determinism_gong_golf() -> void:
 		same = same and sum_of(c) == after[i]
 	t.check(a.gong_golf and differ == 0, "2400 ticks, checksums never differ (%d did; %d gongs)" % [differ, goals])
 	t.check(same, "a restored state carries on exactly like the original")
+	t.done()
+
+
+## Golf-Fu's winding holes (a "path"): four bots on each, two simulations
+## stepped side by side, and a save mid-hole restored and replayed.
+func test_determinism_golf_fu_winding_holes() -> void:
+	print("rollback: Golf-Fu's winding holes are the same on every peer and restore mid-hole")
+	var entries: Array = []
+	var picks := ["elephant", "duck", "monkey", "frog"]
+	for i in picks.size():
+		entries.append({"id": i + 1, "animal": picks[i]})
+	for hole: String in Rules.GOLF_FU_COURSES:
+		if not GolfFu.winds(Rules.GOLF_FU_COURSES[hole]):
+			continue
+		var a := MatchSim.new()
+		a.setup(entries, hole, false, false, 61, false, 1, false, true)
+		var b := MatchSim.new()
+		b.setup(entries, hole, false, false, 61, false, 1, false, true)
+		var brains := brains_for(a, 9)
+		var differ := 0
+		var saved: Array = []
+		var replay: Array[Dictionary] = []
+		var after: Array[int] = []
+		var strokes := 0
+		for i in 1800:
+			var inp := bot_inputs(a, brains)
+			if i == 900:
+				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+			a.step(frames_of(inp))
+			b.step(frames_of(inp))
+			if sum_of(a) != sum_of(b):
+				differ += 1
+			if i >= 900 and i < 1100:
+				replay.append(inp)
+				after.append(sum_of(a))
+			# Strokes played on this hole (the course moves on once it is holed).
+			var course := a.sim.hazard as GolfFu
+			if course != null and course.arena_id == hole:
+				var now := 0
+				for id: int in course.strokes:
+					now += int(course.strokes[id])
+				strokes = maxi(strokes, now)
+		var c := SimState.restore(saved) as MatchSim
+		var same := true
+		for i in replay.size():
+			c.step(frames_of(replay[i]))
+			same = same and sum_of(c) == after[i]
+		t.check(a.golf_fu and differ == 0, "%s: 1800 ticks, checksums never differ (%d did; %d strokes)" % [hole, differ, strokes])
+		t.check(same, "%s: a restored state carries on exactly like the original" % hole)
+		t.check(strokes >= 8, "%s: four bots play their shots on it (%d strokes)" % [hole, strokes])
 	t.done()
 
 

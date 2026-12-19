@@ -3,7 +3,7 @@ extends RefCounted
 var t: RuleTests
 
 
-func test_golf_fu_plays_all_three_holes_and_counts_wins() -> void:
+func test_golf_fu_plays_every_hole_and_counts_wins() -> void:
 	var room := Room.new("LINKS")
 	room.add_player(1, "First", "tiger")
 	room.add_player(2, "Second", "panda")

@@ -420,7 +420,7 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 			# Release and press Dodge/Space to climb; holding the Recovery button
 			# cannot accidentally skip the hang. A caught fighter is invulnerable.
 			if dodge_pressed:
-				var inward := -Vector2(pos.x, pos.z).normalized()
+				var inward := -hz.rim_outward(Vector2(pos.x, pos.z), arena_radius)
 				pos.x += inward.x * (stat("radius") + 0.18)
 				pos.z += inward.y * (stat("radius") + 0.18)
 				pos.y = 0.0
@@ -1245,13 +1245,13 @@ func _try_grab_ledge(arena_radius: float, eligible: bool, hz: Hazard) -> bool:
 	if not eligible or ledge_grab_cooldown > 0.0 or parry_stun_left > 0.0 or recovery_time >= Rules.RECOVERY_SPENT or pos.y < -Rules.LEDGE_GRAB_DEPTH:
 		return false
 	var radial := Vector2(pos.x, pos.z)
-	var rim := hz.floor_radius(radial.normalized(), arena_radius)
-	if radial.length_squared() < 0.0001 or radial.length() > rim:
+	if radial.length_squared() < 0.0001 or not hz.under_floor(radial, arena_radius):
 		return false
-	var outward := radial.normalized()
+	var outward := hz.rim_outward(radial, arena_radius)
 	if Vector2(vel.x, vel.z).dot(outward) >= -0.01:
 		return false
-	pos = Vector3(outward.x * (rim + 0.01), -Rules.LEDGE_HANG_DEPTH, outward.y * (rim + 0.01))
+	var hang := hz.ledge_spot(radial, arena_radius, 0.01)
+	pos = Vector3(hang.x, -Rules.LEDGE_HANG_DEPTH, hang.y)
 	facing = -outward
 	vel = Vector3.ZERO
 	recovery_time = Rules.RECOVERY_SPENT  # one catch per airtime; reset after climbing
@@ -1262,11 +1262,10 @@ func _try_grab_ledge(arena_radius: float, eligible: bool, hz: Hazard) -> bool:
 ## The arena is solid from below: don't enter its footprint until above the rim.
 func _keep_outside_rim(arena_radius: float, hz: Hazard) -> void:
 	var radial := Vector2(pos.x, pos.z)
-	var rim := hz.floor_radius(radial.normalized(), arena_radius)
-	if radial.length() <= rim:
-		var outward := radial.normalized() if radial.length_squared() > 0.0001 else -facing
-		pos.x = outward.x * (rim + 0.01)
-		pos.z = outward.y * (rim + 0.01)
+	if hz.under_floor(radial, arena_radius):
+		var outside := hz.ledge_spot(radial if radial.length_squared() > 0.0001 else -facing, arena_radius, 0.01)
+		pos.x = outside.x
+		pos.z = outside.y
 
 
 ## Auntie Yaya, knocked off past the rim, can still open her Umbrella Glide
@@ -1290,13 +1289,15 @@ func is_recovering() -> bool:
 	return state == State.KNOCKBACK and recovery_time >= 0.0 and recovery_time < Rules.RECOVERY_POSE_TIME
 
 
-## Recover toward the arena centre, independent of movement input.
+## Recover back onto the floor (toward the arena centre, or on a winding
+## floor its nearest middle: Hazard.rim_outward), independent of movement input.
 func _start_recovery(arena_radius: float, hz: Hazard) -> void:
 	var radial := Vector2(pos.x, pos.z)
-	var dir := -radial.normalized() if radial.length_squared() > 0.0001 else Vector2.ZERO
+	var outward := hz.rim_outward(radial, arena_radius)
+	var dir := -outward if radial.length_squared() > 0.0001 else Vector2.ZERO
 	var speed := Rules.RECOVERY_SPEED * float(Rules.RECOVERY_ARCHETYPE_MULT.get(archetype, 1.0))
-	if radial.length() >= hz.floor_radius(radial.normalized(), arena_radius):
-		var outward_speed := maxf(0.0, Vector2(vel.x, vel.z).dot(radial.normalized()))
+	if not hz.under_floor(radial, arena_radius):
+		var outward_speed := maxf(0.0, Vector2(vel.x, vel.z).dot(outward))
 		var penalty := outward_speed / Rules.KNOCKBACK_SPEED_MAX * Rules.RECOVERY_OUTWARD_PENALTY
 		speed *= maxf(Rules.RECOVERY_MIN_SPEED_MULT, 1.0 - penalty)
 	vel.x = dir.x * speed

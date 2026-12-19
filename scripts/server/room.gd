@@ -218,7 +218,8 @@ func set_animal(peer: int, animal: String) -> void:
 func set_arena(arena: String) -> void:
 	if in_match:
 		return
-	arena_choice = Rules.clean_arena_choice(arena)
+	# A Golf-Fu hole is kept as is: the course starts on it (MatchSim.first_hole).
+	arena_choice = arena if Rules.GOLF_FU_COURSES.has(arena) else Rules.clean_arena_choice(arena)
 	broadcast_state()
 
 

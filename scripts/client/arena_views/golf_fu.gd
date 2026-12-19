@@ -4,7 +4,9 @@ extends "res://scripts/client/arena_views/gong_golf.gd"
 ## a mown fairway along the bots' route, a green round the cup, rail posts,
 ## and each course's ravine below the edge. Flat courses are built from slabs;
 ## a course with terrain is one vertex-coloured height-field mesh, and every
-## prop, ball and (in client.gd) fighter stands at its height.
+## prop, ball and (in client.gd) fighter stands at its height. A winding hole
+## (GolfFu.winds) is a ribbon mesh along its path with rock walls down to the
+## water and a raised rail all round its outline.
 
 ## Per course: rough, fairway, sand, trim, glow (Riser seams, lights).
 const PALETTES := {
@@ -14,11 +16,14 @@ const PALETTES := {
 	"cloud_stair": [Color("44664f"), Color("6f9a6c"), Color("d9cfa8"), Color("7d7f86"), Color("a8e0ff")],
 	"dragon_spine": [Color("3f5a3a"), Color("7a9a4c"), Color("e0c27a"), Color("a8302a"), Color("ffd24a")],
 	"waterfall_run": [Color("35584a"), Color("5d8f6a"), Color("d4c08e"), Color("5b6b73"), Color("7fe6ff")],
+	"serpent_switchback": [Color("33574a"), Color("5f9566"), Color("d6be88"), Color("b03a2e"), Color("ffcf5a")],
+	"pagoda_spiral": [Color("3b5d45"), Color("6b9b5c"), Color("dccb9c"), Color("6e4a30"), Color("ffc46a")],
 }
 ## Which kit of props (bumpers, Risers, Sliders, rail posts) each course uses.
 const STYLES := {
 	"bamboo_bend": "bamboo", "lantern_banks": "lantern", "ember_links": "ember",
 	"cloud_stair": "lantern", "dragon_spine": "ember", "waterfall_run": "bamboo",
+	"serpent_switchback": "bamboo", "pagoda_spiral": "lantern",
 }
 ## The ravine under each course: water or lava, and how bright it glows.
 const RAVINES := {
@@ -28,12 +33,22 @@ const RAVINES := {
 	"cloud_stair": [Color("c9d6e2"), 0.25],
 	"dragon_spine": [Color("2a2f4a"), 0.0],
 	"waterfall_run": [Color("2b6a74"), 0.0],
+	"serpent_switchback": [Color("1f4c55"), 0.0],
+	"pagoda_spiral": [Color("2a5866"), 0.0],
 }
+## Where a winding hole's centrepiece stands (in the void its path winds round).
+const HUBS := {"pagoda_spiral": Vector2(0, -1)}
 const RAVINE_Y := -2.6
 const FAIRWAY_WIDTH := 6.4
 const GREEN_RADIUS := 3.4
 const POST_STEP := 4.0
 const GRID := 0.4  ## terrain mesh spacing, metres
+const ACROSS := 32  ## a winding hole's ribbon: vertices across, less one
+const RIBBON_STEP := 0.25  ## m along the path between a winding hole's ribbon rows
+const RAIL_HEIGHT := 0.36
+const RAIL_THICK := 0.22
+const SLAB := 1.4  ## m: how thick a winding hole's fairway slab is
+const PILLAR_STEP := 9.0  ## m along the path between the pillars under it
 
 var _flag: Node3D
 var _hole_skin: Color
@@ -41,6 +56,14 @@ var _course := ""
 var _style := ""
 var _spec: Dictionary = {}
 var _hilly := false
+var _winding := false
+## A winding hole: its path's length, and how far along it the tee and cup are.
+var _length := 0.0
+var _s_tee := 0.0
+var _s_cup := 0.0
+## A winding hole: its outline all round (x, z), clockwise from the tee end's
+## left, closed (the last point is the first).
+var _outline: Array[Vector2] = []
 var _palette: Array = []
 var ball_targets: Dictionary = {}
 ## Per Riser: {"pillar": Node3D, "seam": StandardMaterial3D, "riser": Vector4, "up": bool}.
@@ -56,7 +79,8 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_course = String(get_meta("arena_id"))
 	_spec = Rules.GOLF_FU_COURSES[_course]
 	_style = STYLES[_course]
-	_hilly = _spec.has("slopes") or _spec.has("mounds")
+	_winding = GolfFu.winds(_spec)
+	_hilly = _winding or _spec.has("slopes") or _spec.has("mounds")
 	var spec := _spec
 	_palette = PALETTES[_course]
 	_hole_skin = _palette[0]
@@ -65,7 +89,14 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	var trim := ModelKit.mat(_palette[3])
 	var dark := ModelKit.mat(Color("282323"))
 	var line := ModelKit.mat(Color("e0d0a1"))
-	if _hilly:
+	if _winding:
+		_length = GolfFu.path_length(_spec)
+		_s_tee = float(GolfFu.path_nearest(_spec, _spec["tee"])[1])
+		_s_cup = float(GolfFu.path_nearest(_spec, _spec["cup"])[1])
+		_outline = _path_outline()
+		_ribbon()
+		_walls_and_rails()
+	elif _hilly:
 		_terrain_mesh()
 		_terrain_rails(_palette[3])
 	else:
@@ -120,6 +151,14 @@ func _rough_tufts() -> void:
 	mm.instance_count = 240
 	for i in mm.instance_count:
 		var at := _lift(Vector3(rng.randf_range(-half.x, half.x), 0.08, rng.randf_range(-half.y, half.y)))
+		if _winding:
+			# In the rough strip along the rails.
+			var along: Array = GolfFu.path_at(_spec, rng.randf() * _length)
+			var d: Vector2 = along[1]
+			var w := GolfFu.half_width(_spec)
+			var side := (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(w - 0.75, w - 0.2)
+			var spot := (along[0] as Vector2) + Vector2(-d.y, d.x) * side
+			at = _lift(Vector3(spot.x, 0.08, spot.y))
 		var s := rng.randf_range(0.5, 0.9)
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), at))
 	var view := MultiMeshInstance3D.new()
@@ -161,11 +200,23 @@ func _tee(tee: Vector2, line: Material, trim: Material) -> void:
 	var span := Rules.GOLF_FU_TEE_SPACING * (Rules.MAX_PLAYERS - 1) + 2.4
 	var deck := ModelKit.mat((_palette[1] as Color).lightened(0.12))
 	var lift := Vector3.UP * _h(tee)
-	ModelKit.part(self, ModelKit.box(Vector3(2.6, 0.06, span)), deck, Vector3(tee.x, 0.03, tee.y) + lift)
+	var owner: Node3D = self
+	if _winding:
+		# Across the path where it leaves the tee, between the rails.
+		var ahead := GolfFu.path_at(_spec, _s_tee)[1] as Vector2
+		owner = ModelKit.pivot(self, Vector3(tee.x, 0, tee.y) + lift, Vector3(0, -ahead.angle(), 0))
+		span = 2.0 * (GolfFu.half_width(_spec) - 0.55)
+		lift = Vector3.ZERO
+		tee = Vector2.ZERO
+	ModelKit.part(owner, ModelKit.box(Vector3(2.6, 0.06, span)), deck, Vector3(tee.x, 0.03, tee.y) + lift)
 	for side: float in [-1.0, 1.0]:
-		ModelKit.part(self, ModelKit.box(Vector3(0.06, 0.016, span)), line, Vector3(tee.x + side * 1.3, 0.066, tee.y) + lift)
+		ModelKit.part(owner, ModelKit.box(Vector3(0.06, 0.016, span)), line, Vector3(tee.x + side * 1.3, 0.066, tee.y) + lift)
 	for side: float in [-1.0, 1.0]:
 		var at := Vector3(tee.x, 0.0, tee.y + side * (span * 0.5 + 0.3)) + lift
+		if owner != self:
+			ModelKit.part(owner, ModelKit.box(Vector3(0.34, 0.36, 0.34)), trim, at + Vector3.UP * 0.18, Vector3(0, PI / 4.0, 0))
+			ModelKit.part(owner, ModelKit.sphere(0.17), line, at + Vector3.UP * 0.45)
+			continue
 		ModelKit.part(self, ModelKit.box(Vector3(0.34, 0.36, 0.34)), trim, at + Vector3.UP * 0.18, Vector3(0, PI / 4.0, 0))
 		ModelKit.part(self, ModelKit.sphere(0.17), line, at + Vector3.UP * 0.45)
 
@@ -205,11 +256,24 @@ func _rail_posts(trim: Material) -> void:
 	var half := Rules.GOLF_FU_HALF
 	var spots: Array[Vector3] = []
 	var count := int(half.x * 2.0 / POST_STEP)
+	if _winding:
+		# Along the rail all round, about every POST_STEP metres.
+		var run := POST_STEP
+		for k in range(1, _outline.size()):
+			var a := _outline[k - 1]
+			var b := _outline[k]
+			run += a.distance_to(b)
+			if run >= POST_STEP:
+				run = 0.0
+				var out := GolfFu.path_nearest(_spec, b)[0] as Vector2
+				var spot := b + out.direction_to(b) * RAIL_THICK * 0.5
+				spots.append(Vector3(spot.x, 0.0, spot.y))
+		count = -1
 	for i in count + 1:
 		var x := -half.x + i * half.x * 2.0 / count
 		for side: float in [-1.0, 1.0]:
 			spots.append(Vector3(x, 0.0, side * (half.y + 0.085)))
-	for side: float in [-1.0, 1.0]:
+	for side: float in ([-1.0, 1.0] if not _winding else []):
 		for z: float in [-half.y * 0.5, 0.0, half.y * 0.5]:
 			spots.append(Vector3(side * (half.x + 0.085), 0.0, z))
 	var glow := _glow_mat(_palette[4], 1.2)
@@ -237,6 +301,15 @@ func _rail_posts(trim: Material) -> void:
 ## along the far side (the camera looks across from the near side).
 func _ravine() -> void:
 	var half := Rules.GOLF_FU_HALF
+	var middle := Vector2.ZERO
+	if _winding:
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for p: Vector2 in _outline:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		middle = (lo + hi) * 0.5
+		half = (hi - lo) * 0.5
 	var look: Array = RAVINES[_course]
 	var surface: StandardMaterial3D
 	if float(look[1]) > 0.0:
@@ -247,7 +320,10 @@ func _ravine() -> void:
 		surface.metallic = 0.25
 	var water_y := _lowest() + RAVINE_Y
 	ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0 + 16.0, 0.1, half.y * 2.0 + 14.0)), surface,
-		Vector3(0, water_y, 0))
+		Vector3(middle.x, water_y, middle.y))
+	if _winding:
+		_winding_dressing(middle, half, water_y, ModelKit.mat(_palette[3]), _glow_mat(_palette[4], 1.8))
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(_course) + 7
 	var trim := ModelKit.mat(_palette[3])
@@ -294,6 +370,10 @@ func _bamboo_clump(at: Vector3, rng: RandomNumberGenerator, trim: Material) -> v
 ## The lowest the course's ground gets (0 on a flat course).
 func _lowest() -> float:
 	var low := INF
+	if _winding:
+		for p: Vector2 in _outline:
+			low = minf(low, _h(p))
+		return minf(low, _h(_spec["cup"]))
 	var half := Rules.GOLF_FU_HALF
 	var x := -half.x
 	while x <= half.x:
@@ -514,6 +594,267 @@ func _terrain_rails(colour: Color) -> void:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	rails.material_override = m
 	add_child(rails)
+
+
+# --- Winding holes ----------------------------------------------------------
+
+## The fairway's outline all round (GolfFu.winds): the left edge from tee
+## end to cup end, round the cup end's half circle, back along the right
+## edge and round the tee end. Closed: it ends where it starts.
+func _path_outline() -> Array[Vector2]:
+	var w := GolfFu.half_width(_spec)
+	var out: Array[Vector2] = []
+	var rows := ceili(_length / GRID)
+	for i in rows + 1:
+		var along: Array = GolfFu.path_at(_spec, _length * i / rows)
+		var d: Vector2 = along[1]
+		out.append((along[0] as Vector2) + Vector2(-d.y, d.x) * w)
+	_cap(out, _length, -1.0)
+	for i in range(rows, -1, -1):
+		var along: Array = GolfFu.path_at(_spec, _length * i / rows)
+		var d: Vector2 = along[1]
+		out.append((along[0] as Vector2) - Vector2(-d.y, d.x) * w)
+	_cap(out, 0.0, -1.0)
+	out.append(out[0])
+	return out
+
+
+## A half circle of the outline round the path's end at s, turning from the
+## left edge (or the right, at the tee end) through the end itself.
+func _cap(out: Array[Vector2], s: float, turn: float) -> void:
+	var along: Array = GolfFu.path_at(_spec, s)
+	var d: Vector2 = along[1]
+	var from := Vector2(-d.y, d.x) if s > 0.0 else -Vector2(-d.y, d.x)
+	for k in range(1, 16):
+		out.append((along[0] as Vector2) + from.rotated(turn * PI * k / 16.0) * GolfFu.half_width(_spec))
+
+
+## The fairway itself: a vertex-coloured ribbon along the path (rows along,
+## ACROSS columns across) and a half disc at each end, at the ground's height.
+func _ribbon() -> void:
+	var w := GolfFu.half_width(_spec)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := ceili(_length / RIBBON_STEP)
+	var base := 0
+	for i in rows + 1:
+		var s := _length * i / rows
+		var along: Array = GolfFu.path_at(_spec, s)
+		var d: Vector2 = along[1]
+		for j in ACROSS + 1:
+			var off := lerpf(-w, w, float(j) / ACROSS)
+			var at := (along[0] as Vector2) + Vector2(-d.y, d.x) * off
+			st.set_color(_ribbon_colour(at, s, off))
+			st.add_vertex(Vector3(at.x, _h(at), at.y))
+	_grid_indices(st, base, rows + 1, ACROSS + 1)
+	base += (rows + 1) * (ACROSS + 1)
+	# The two round ends, as polar grids (rings out from the end, angle round).
+	for s: float in [0.0, _length]:
+		var along: Array = GolfFu.path_at(_spec, s)
+		var d: Vector2 = along[1]
+		var start := Vector2(-d.y, d.x).angle() + (PI if s > 0.0 else 0.0)
+		var rings := 16
+		var spokes := 40
+		for i in rings + 1:
+			var r := w * i / rings
+			for j in spokes + 1:
+				var at := (along[0] as Vector2) + Vector2.from_angle(start + PI * j / spokes) * r
+				st.set_color(_ribbon_colour(at, s, r))  # r: how near the rail, as off is on the ribbon
+				st.add_vertex(Vector3(at.x, _h(at), at.y))
+		_grid_indices(st, base, rings + 1, spokes + 1)
+		base += (rings + 1) * (spokes + 1)
+	st.generate_normals()
+	var ground := MeshInstance3D.new()
+	ground.mesh = st.commit()
+	var m := ModelKit.mat(Color.WHITE)
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	ground.material_override = m
+	add_child(ground)
+
+
+## Two triangles a cell over a grid of vertices from `base`, `rows` by
+## `cols`, rows first (facing up when rows run along and columns to the left).
+func _grid_indices(st: SurfaceTool, base: int, rows: int, cols: int) -> void:
+	for i in rows - 1:
+		for j in cols - 1:
+			var k := base + i * cols + j
+			for v: int in [k, k + cols, k + 1, k + 1, k + cols, k + cols + 1]:
+				st.add_index(v)
+
+
+## A winding hole's ground colour: mown bands across the path, a strip of
+## rough along each rail, the tee, the green round the cup, bunkers, a white
+## line at the edge and a faint contour every half metre of height.
+func _ribbon_colour(at: Vector2, s: float, off: float) -> Color:
+	var rough: Color = _palette[0]
+	var mown: Color = _palette[1]
+	var w := GolfFu.half_width(_spec)
+	var c := mown.lightened(0.05) if int(floor(s / 2.2)) % 2 == 0 else mown.darkened(0.07)
+	if absf(off) > w - 0.8:
+		c = rough.lightened(0.04 * sin(at.x * 1.7 + at.y * 2.3) * sin(at.x * 0.6 - at.y * 1.1))
+	if absf(s - _s_tee) < 1.4 and absf(off) < w - 0.8:
+		c = mown.lightened(0.1)
+	var d := at.distance_to(_spec["cup"])
+	if d < GREEN_RADIUS + 0.45:
+		c = mown.darkened(0.04)
+	if d < GREEN_RADIUS:
+		c = mown.lightened(0.16)
+		if absf(d - 1.3) < 0.12 or absf(d - 2.3) < 0.12:
+			c = mown.lightened(0.24)
+	for sand: Rect2 in _spec["sand"]:
+		if sand.grow(0.15).has_point(at):
+			c = (_palette[2] as Color).darkened(0.3)
+		if sand.has_point(at):
+			c = _palette[2]
+			if int(floor((s + 100.0) / 0.5)) % 2 == 0:
+				c = c.darkened(0.08)
+	if fposmod(_h(at), 0.5) < 0.035:
+		c = c.lightened(0.12)
+	if absf(off) > w - 0.12:
+		c = Color("e0d0a1")
+	return c
+
+
+## The fairway's slab: rock edges SLAB m thick all round, under them stone
+## pillars down into the water every PILLAR_STEP m along the path (so the void
+## between the legs stays open), and the raised rail along the edge on top.
+func _walls_and_rails() -> void:
+	var water := _lowest() + RAVINE_Y
+	var top_rock := (_palette[0] as Color).darkened(0.35)
+	var deep_rock := (_palette[0] as Color).darkened(0.7).lerp(Color("4a4440"), 0.5)
+	var walls := SurfaceTool.new()
+	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rail := SurfaceTool.new()
+	rail.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var face: Color = _palette[3]
+	var cap := (_palette[3] as Color).lightened(0.35)
+	for k in range(1, _outline.size()):
+		var p := _outline[k - 1]
+		var q := _outline[k]
+		var po := (GolfFu.path_nearest(_spec, p)[0] as Vector2).direction_to(p) * RAIL_THICK
+		var qo := (GolfFu.path_nearest(_spec, q)[0] as Vector2).direction_to(q) * RAIL_THICK
+		var hp := _h(p)
+		var hq := _h(q)
+		# The wall, a little out under the rail, banded darker as it goes down.
+		var pw := p + po
+		var qw := q + qo
+		var bands: Array = [[hp - 0.03, hq - 0.03, top_rock], [hp - SLAB * 0.45, hq - SLAB * 0.45, top_rock.lerp(deep_rock, 0.5)],
+			[hp - SLAB, hq - SLAB, deep_rock]]
+		for b in 2:
+			var upper: Array = bands[b]
+			var lower: Array = bands[b + 1]
+			var a0 := Vector3(pw.x, float(upper[0]), pw.y)
+			var b0 := Vector3(qw.x, float(upper[1]), qw.y)
+			var a1 := Vector3(pw.x, float(lower[0]), pw.y)
+			var b1 := Vector3(qw.x, float(lower[1]), qw.y)
+			for v: Array in [[a0, upper[2]], [b0, upper[2]], [b1, lower[2]], [a0, upper[2]], [b1, lower[2]], [a1, lower[2]]]:
+				walls.set_color(v[1])
+				walls.add_vertex(v[0])
+		# The rail: its inner face at the fairway's edge, its outer face, its top.
+		var p_in := Vector3(p.x, hp - 0.04, p.y)
+		var q_in := Vector3(q.x, hq - 0.04, q.y)
+		var p_out := p_in + Vector3(po.x, 0, po.y)
+		var q_out := q_in + Vector3(qo.x, 0, qo.y)
+		var up := Vector3.UP * (RAIL_HEIGHT + 0.04)
+		for quad: Array in [[p_in, q_in, face], [q_out, p_out, face]]:
+			var a: Vector3 = quad[0]
+			var b: Vector3 = quad[1]
+			for v: Vector3 in [a, b, b + up, a, b + up, a + up]:
+				rail.set_color(quad[2])
+				rail.add_vertex(v)
+		for v: Vector3 in [p_in + up, q_in + up, q_out + up, p_in + up, q_out + up, p_out + up]:
+			rail.set_color(cap)
+			rail.add_vertex(v)
+	# The slab's underside, a little in from its edges, for a camera low enough to see it.
+	var under := SurfaceTool.new()
+	under.begin(Mesh.PRIMITIVE_TRIANGLES)
+	under.set_color(deep_rock.darkened(0.3))
+	var rows := ceili(_length / GRID)
+	for i in rows:
+		var a: Array = GolfFu.path_at(_spec, _length * i / rows)
+		var b: Array = GolfFu.path_at(_spec, _length * (i + 1) / rows)
+		var w := GolfFu.half_width(_spec) + RAIL_THICK
+		var na := Vector2(-(a[1] as Vector2).y, (a[1] as Vector2).x) * w
+		var nb := Vector2(-(b[1] as Vector2).y, (b[1] as Vector2).x) * w
+		var pa: Vector2 = a[0]
+		var pb: Vector2 = b[0]
+		var corners: Array[Vector3] = []
+		for spot: Vector2 in [pa - na, pb - nb, pb + nb, pa + na]:
+			corners.append(Vector3(spot.x, _h(spot) - SLAB, spot.y))
+		for v: int in [0, 1, 2, 0, 2, 3]:
+			under.add_vertex(corners[v])
+	var pillar := ModelKit.mat((_palette[0] as Color).darkened(0.6).lerp(Color("4a4440"), 0.5))
+	var s := PILLAR_STEP * 0.5
+	while s < _length:
+		var at: Vector2 = GolfFu.path_at(_spec, s)[0]
+		var top := _h(at) - SLAB + 0.1
+		var column := ModelKit.cyl(0.9, 1.25, top - water + 0.4)
+		column.radial_segments = 8
+		ModelKit.part(self, column, pillar, Vector3(at.x, (top + water - 0.4) * 0.5, at.y), Vector3(0, s, 0))
+		s += PILLAR_STEP
+	for st: SurfaceTool in [walls, rail, under]:
+		st.generate_normals()
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = st.commit()
+		var m := ModelKit.mat(Color.WHITE)
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mesh.material_override = m
+		add_child(mesh)
+
+
+## Scenery round a winding hole: each hole's own along the far side, and its
+## centrepiece in the void its path winds round (HUBS).
+func _winding_dressing(middle: Vector2, half: Vector2, water_y: float, trim: Material, glow: Material) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(_course) + 7
+	var x := middle.x - half.x - 3.0
+	while x < middle.x + half.x + 3.0:
+		var at := Vector3(x + rng.randf_range(-1.0, 1.0), water_y, middle.y - half.y - rng.randf_range(2.4, 6.0))
+		match _course:
+			"pagoda_spiral":
+				_pine(at + Vector3.UP * 0.6, rng)
+				if rng.randf() < 0.5:
+					_cloud(Vector3(at.x + rng.randf_range(-2, 2), water_y + 6.0, at.z - rng.randf_range(5.0, 9.0)), rng)
+			_:
+				_bamboo_clump(at, rng, trim)
+				if rng.randf() < 0.6:
+					_floating_lantern(Vector3(at.x + 2.0, water_y, middle.y + half.y + rng.randf_range(2.5, 5.0)), glow, trim)
+		x += rng.randf_range(4.0, 6.5)
+	# Lanterns afloat in the water between the legs, seen through the gaps.
+	for k in 10:
+		var spot := Vector2(rng.randf_range(middle.x - half.x, middle.x + half.x), rng.randf_range(middle.y - half.y, middle.y + half.y))
+		if GolfFu.path_distance(_spec, spot) > GolfFu.half_width(_spec) + 1.5:
+			_floating_lantern(Vector3(spot.x, water_y, spot.y), glow, trim)
+	if HUBS.has(_course):
+		_pagoda(HUBS[_course], water_y, trim, glow)
+
+
+## The Pagoda Spiral's centrepiece: a rock spire out of the water in the
+## middle of the spiral, a little pagoda on top above the green.
+func _pagoda(at: Vector2, water_y: float, trim: Material, glow: Material) -> void:
+	var top := _h(_spec["cup"]) + 0.4
+	var rock := ModelKit.mat((_palette[0] as Color).darkened(0.55))
+	var spire := ModelKit.cyl(1.6, 2.3, top - water_y)
+	spire.radial_segments = 7
+	ModelKit.part(self, spire, rock, Vector3(at.x, (top + water_y) * 0.5, at.y))
+	ModelKit.part(self, ModelKit.sphere(1.7), ModelKit.mat(_palette[0]), Vector3(at.x, top, at.y), Vector3.ZERO,
+		Vector3(1.0, 0.3, 1.0))
+	var wall := ModelKit.mat(Color("e8dcc0"))
+	var roof := ModelKit.mat(Color("a8302a"))
+	var y := top + 0.1
+	for tier in 4:
+		var width := 1.6 - tier * 0.25
+		ModelKit.part(self, ModelKit.box(Vector3(width, 0.75, width)), wall, Vector3(at.x, y + 0.375, at.y))
+		ModelKit.part(self, ModelKit.box(Vector3(width * 0.4, 0.4, 0.05)), glow, Vector3(at.x, y + 0.4, at.y + width * 0.5 + 0.01))
+		var eave := ModelKit.cyl(0.15, width * 0.85 + 0.45, 0.4)
+		eave.radial_segments = 4
+		ModelKit.part(self, eave, roof, Vector3(at.x, y + 0.95, at.y), Vector3(0, PI / 4.0, 0))
+		y += 0.95
+	ModelKit.part(self, ModelKit.cyl(0.03, 0.06, 1.0), ModelKit.metal(Color("d9a441")), Vector3(at.x, y + 0.5, at.y))
+	ModelKit.part(self, ModelKit.sphere(0.12), glow, Vector3(at.x, y + 1.0, at.y))
 
 
 func _bunker(area: Rect2, color: Color) -> void:
@@ -751,4 +1092,6 @@ func on_event(ev: Dictionary) -> void:
 
 
 func backdrop_palette() -> Dictionary:
+	if _winding:
+		return {"near_hill": _hole_skin.darkened(0.1), "underside": false}
 	return {"near_hill": _hole_skin.darkened(0.1)}

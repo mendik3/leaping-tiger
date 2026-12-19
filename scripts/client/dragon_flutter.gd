@@ -8,6 +8,7 @@ extends SkeletonModifier3D
 var speed := 0.0  ## 0 hovering, 1 or more racing: faster, wider flutter
 var limp := 0.0   ## 0 to 1, lying Stunned: droop, slow and small
 var jaw := 0.0    ## rad the jaw opens past its clip
+var hurt := 0.0   ## her head's flinch (rad): the whiskers and mane whip with it
 var _t := 0.0
 var _whisk: Array[PackedInt32Array] = []
 var _mane := PackedInt32Array()
@@ -40,7 +41,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		_find(sk)
 	var fast := clampf(speed, 0.0, 1.6)
 	_t += delta * lerpf(1.0 + 0.9 * fast, 0.3, limp)
-	var amp := lerpf(0.12 + 0.2 * fast, 0.04, limp)
+	var amp := lerpf(0.12 + 0.2 * fast, 0.04, limp) + 0.5 * clampf(hurt, 0.0, 0.8)
 	for side in _whisk.size():
 		var chain := _whisk[side]
 		for j in chain.size():

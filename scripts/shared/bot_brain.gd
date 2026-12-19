@@ -33,6 +33,15 @@ const DANCE_CHANCE := 0.08     ## per tick, Lotus Dance against a nearby chargin
 const FLURRY_RANGE := 2.6      ## Pouch Punch without a bound: only with an opponent this close
 const BOUND_LAND_REACH := 1.4  ## Pouch Punch: bounds only if it would land this close to the opponent
 const BOUND_EDGE_MARGIN := 1.2 ## and never toward a landing or step-in this close to the edge
+## Golf-Fu's winding holes: a shot aims at the furthest point along the path
+## (up to GOLF_FU_SIGHT m on) that the ball reaches straight with
+## GOLF_FU_LINE_ROOM m to spare past its own radius; walking, a bot keeps
+## GOLF_FU_RAIL_ROOM m past its radius off the rails and, where the straight
+## way crosses the void, heads GOLF_FU_WALK_LEAD m on along the path.
+const GOLF_FU_SIGHT := 30.0
+const GOLF_FU_LINE_ROOM := 0.35
+const GOLF_FU_RAIL_ROOM := 0.35
+const GOLF_FU_WALK_LEAD := 3.0
 const BOUND_KEEN := 4.0        ## its chance per tick, in SIG_CHANCEs, while a bound would land in jabbing range
 const RECOVER_CHANCE := 0.5    ## per tick, knocked toward a Ring-out with its Recovery ready (a beat of reaction)
 const RECOVER_MARGIN := 0.5    ## counts a Knockback that would stop this close to the edge as headed off
@@ -81,6 +90,11 @@ var _gong_lane := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Golf-Fu: whether this bot held Swing last tick, so each shot is a fresh press.
 var _golf_swing_held := false
+## Golf-Fu's winding holes: the hole and ball spot the last aim was worked
+## out for, and that aim (GolfFu.sight_ahead is dear; a ball at rest keeps it).
+var _golf_aim_hole := ""
+var _golf_aim_from := Vector2.INF
+var _golf_aim := Vector2.ZERO
 ## Against the Giant AI: what it plans for each shot coming at it (shot serial
 ## -> true to Parry it, false to get out of the way), decided once a shot.
 var _shot_plans: Dictionary = {}
@@ -99,6 +113,11 @@ var _octo_tapped: bool = false
 ## Against the Marionette Nian: the charge this bot holds its Swing to as it
 ## golfs a firecracker (0: not golfing).
 var _nian_golf_charge: float = 0.0
+## Against the Marionette Nian: how a String jerk near this bot is met: -1 not
+## yet decided (none near), else 0 to step out of it or 1 to stand and Parry
+## it, pressed _nian_jerk_lead s before it lands.
+var _nian_jerk_plan: int = -1
+var _nian_jerk_lead: float = 0.0
 ## The chip shot (its serial) this bot last planned for, and whether it Parries
 ## it back; whether it disarms the coming club with a Parry.
 var _octo_chip: int = -1
@@ -825,11 +844,12 @@ func _octo_dodge_grab(me: Fighter, o: OctopusBoss, f: InputFrame) -> bool:
 
 ## Against the Marionette Nian (NianBoss): first out of whatever its shadow
 ## says is coming (out of a swipe's arc or a charge's lane, well clear of a
-## dance, rolling through a stomp's Quake ring, off a marked Cable lash).
+## dance, rolling through a stomp's Quake ring, off a marked Cable lash, out
+## of a twitching limb's String jerk).
 ## While it flinches everyone strikes it. Otherwise the bots in even slots
 ## golf the firecracker nearest them at it (from behind the bundle, a Swing
 ## charged to carry the distance), and the rest strike the string of the
-## nearest limb that is not about to strike.
+## nearest limb that is not about to strike (nor twitching).
 func _nian_fight(me: Fighter, sim: RoundSim, n: NianBoss, f: InputFrame) -> void:
 	if n.is_defeated():
 		return
@@ -915,6 +935,7 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 	var telling := n.act == NianBoss.Act.TELL or n.act == NianBoss.Act.POSE
 	var soon := float(n.strike_ticks()) * Rules.DT
 	var clear := Rules.NIAN_BOT_LANE_CLEAR
+	var parry_jerk := false
 	if (telling and n.move == NianBoss.Move.DANCE) or n.act == NianBoss.Act.DANCE:
 		var d := p - n.centre
 		if d.length() < Rules.NIAN_DANCE_REACH + r + Rules.NIAN_BOT_DANCE_CLEAR:
@@ -950,6 +971,35 @@ func _nian_dodge(me: Fighter, p: Vector2, r: float, n: NianBoss, f: InputFrame) 
 			f.move = (c - p).normalized()  # roll in through it
 			f.dodge = true
 			return true
+	# A limb twitching (a String jerk coming): out of its reach, or, with
+	# nothing else coming, free to Parry it, stand and Parry as it lands.
+	var jerk_out := Vector2.ZERO
+	var jerk_urgent := false
+	var jerk_from := Vector2.ZERO
+	for k in NianBoss.STRINGS:
+		if n.jerk_tell.size() <= k or n.jerk_tell[k] <= 0.0:
+			continue
+		var spot := n.jerk_spot(k)  # it strikes the ring marked as the twitch began
+		var d := p - spot
+		if d.length() < Rules.NIAN_JERK_REACH + Rules.NIAN_BOT_JERK_CLEAR:
+			jerk_out += d.normalized() if d.length() > 0.05 else (spot - n.centre).normalized()
+			jerk_urgent = jerk_urgent or n.jerk_tell[k] < Rules.NIAN_BOT_URGENT_JERK
+			jerk_from = spot
+			parry_jerk = parry_jerk or (n.jerk_tell[k] < _nian_jerk_lead and d.length() < Rules.NIAN_JERK_REACH)
+	if jerk_out == Vector2.ZERO:
+		_nian_jerk_plan = -1
+	elif _nian_jerk_plan < 0:
+		# As a person would: Parry some (its timing a little off), step out of the rest.
+		_nian_jerk_plan = 1 if _rng.randf() < Rules.NIAN_BOT_JERK_PARRY_CHANCE else 0
+		_nian_jerk_lead = _rng.randf_range(Rules.NIAN_BOT_JERK_PARRY_LEAD_MIN, Rules.NIAN_BOT_JERK_PARRY_LEAD_MAX)
+	if jerk_out != Vector2.ZERO and _nian_jerk_plan == 1 and out == Vector2.ZERO and n.lash_warn <= 0.0 and n.rings.is_empty() \
+			and me.state == Fighter.State.NORMAL and me.parry_cooldown <= 0.0:
+		f.move = Vector2.ZERO
+		f.aim = (jerk_from - p).normalized() if jerk_from.distance_to(p) > 0.05 else f.aim
+		f.parry = parry_jerk
+		return true
+	out += jerk_out
+	urgent = urgent or jerk_urgent
 	if n.lash_warn > 0.0:
 		var q := Geometry2D.get_closest_point_to_segment(p, n.lash_from, n.lash_to)
 		if p.distance_to(q) < Rules.NIAN_LASH_HALF_WIDTH + r + clear:
@@ -1023,7 +1073,7 @@ static func _fc_range(charge: float, power: float) -> float:
 
 ## Where to strike the Nian from p: anywhere on it while it flinches (the
 ## nearest point), else the nearest limb whose string is on and that is not
-## about to strike.
+## about to strike or twitching (a String jerk coming).
 static func _nian_strike_spot(n: NianBoss, p: Vector2) -> Vector2:
 	if n.is_stunned() or n.strings_left() == 0:
 		return n.nearest_point(p)[0]
@@ -1033,7 +1083,7 @@ static func _nian_strike_spot(n: NianBoss, p: Vector2) -> Vector2:
 			continue
 		var busy := k == n.limb and n.act in [NianBoss.Act.TELL, NianBoss.Act.POSE, NianBoss.Act.SWIPE,
 			NianBoss.Act.STOMP, NianBoss.Act.CHARGE]
-		if busy:
+		if busy or (k < n.jerk_tell.size() and n.jerk_tell[k] > 0.0):
 			continue
 		var c := n.limb_point(k)
 		if c.distance_to(p) < best.distance_to(p):
@@ -1320,9 +1370,9 @@ func _ai_dodge_shots(me: Fighter, ai: AiBoss, p: Vector2, r: float, f: InputFram
 # --- Lady Lung, the Pearl Dragon ----------------------------------------------------------
 
 ## Against the Pearl Dragon (DragonBoss), as its spec's "Bots" says: the bot
-## nearest the Pearl golfs it into the Pearl hole nearest it (a Swing charged
-## for the roll it wants); the others wait near where she would crash, clear
-## of her lane. When it crashes they run along its
+## nearest the Pearl golfs it into her target hole (a Swing charged for the
+## roll it wants, again if it stops short); the others wait near where she
+## would crash, clear of her lane. When it crashes they run along its
 ## body and strike its head, and step off as soon as its lift-off shows. While
 ## it holds the Pearl they go for its claw; they Parry (or Dodge) its bolts,
 ## get out of its lanes, tail arcs and fire, and off a cloud it means to puff.
@@ -1350,14 +1400,12 @@ func _dragon_fight(me: Fighter, sim: RoundSim, d: DragonBoss, f: InputFrame) -> 
 			spot = d.claw_point() * 0.6
 	elif not d.held and d.ball() != null:
 		var ball := d.pearl_at()
-		var busy := d.act == DragonBoss.Act.DIVE_WINDUP or d.act == DragonBoss.Act.DIVE
-		var aimed := d.armed and d.pearl_resting()
-		if _dragon_golfer(sim, d) == me.id and not busy and not aimed and ball.length() < rim - 0.5:
+		if _dragon_golfer(sim, d) == me.id and _dragon_may_golf(me, d, ball, p) and ball.length() < rim - 0.5:
 			golf = _dragon_golf(me, d, ball, p, f)
 			if golf:
 				spot = Vector2.INF
 		else:
-			var aim := d.hole_at(d.nearest_hole(ball))
+			var aim := d.hole_at(d.target_hole)
 			if me.state == Fighter.State.CHARGING:
 				f.aim = -p.normalized()  # a swing that meets the Pearl sends it inward
 			var side := 1.0 if slot % 2 == 0 else -1.0
@@ -1385,7 +1433,9 @@ func _dragon_fight(me: Fighter, sim: RoundSim, d: DragonBoss, f: InputFrame) -> 
 	elif spot != Vector2.INF:
 		var to := spot - p
 		f.move = to.normalized() if to.length() > 0.6 else Vector2.ZERO
-	_dragon_keep_clear(me, sim, d, p, r, f, golf or hunt >= 0)
+	# Putting again in her dive's Telegraph calls the dive off: the golfer
+	# stays in her lane, but still heeds everything else.
+	_dragon_keep_clear(me, sim, d, p, r, f, golf or hunt >= 0, golf and d.act == DragonBoss.Act.DIVE_WINDUP)
 
 
 ## The Thunder imp this bot goes to knock off (-1: none): only the last bot
@@ -1443,17 +1493,32 @@ static func _dragon_golfer(sim: RoundSim, d: DragonBoss) -> int:
 	return best
 
 
+## Whether the golfer may golf now: not in her dive, and in its Telegraph
+## (a putt that stopped short) only if already at the Pearl with time to
+## strike it before she comes (striking it calls the dive off).
+static func _dragon_may_golf(me: Fighter, d: DragonBoss, ball: Vector2, p: Vector2) -> bool:
+	if d.act == DragonBoss.Act.DIVE:
+		return false
+	if d.act != DragonBoss.Act.DIVE_WINDUP:
+		return true
+	if me.state == Fighter.State.CHARGING:
+		# A charge starts with REGOLF_LEFT to go and lasts less; never stay in her lane as she comes.
+		return d.act_len - d.act_time > Rules.DRAGON_BOT_REGOLF_BAIL
+	return d.act_len - d.act_time >= Rules.DRAGON_BOT_REGOLF_LEFT and p.distance_to(ball) <= Rules.DRAGON_BOT_REGOLF_NEAR \
+		+ me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.DRAGON_BOT_GOLF_GAP
+
+
 ## The least charge a held Swing (not a Combo's tap) of mine has.
 static func _dragon_least_charge(me: Fighter) -> float:
 	return maxf(Rules.SWING_MIN_CHARGE, (Rules.COMBO_TAP_TIME + 0.05 + Rules.DT) / me.stat("charge_time"))
 
 
-## Walks round behind the Pearl and swings it into the nearest Pearl hole,
+## Walks round behind the Pearl and swings it toward her target hole,
 ## charged for the distance. Returns whether it is golfing (not just walking
 ## up).
 func _dragon_golf(me: Fighter, d: DragonBoss, ball: Vector2, p: Vector2, f: InputFrame) -> bool:
 	var least := _dragon_least_charge(me)
-	var target := d.hole_at(d.nearest_hole(ball))
+	var target := d.hole_at(d.target_hole)
 	var u := (target - ball).normalized() if target.distance_to(ball) > 0.1 else ball.normalized()
 	var spot := ball - u * (me.stat("radius") + Rules.GONG_BALL_RADIUS + Rules.DRAGON_BOT_GOLF_GAP)
 	var to := spot - p
@@ -1526,9 +1591,10 @@ func _dragon_bridge(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, f: In
 
 ## Out of the dive's lane, the tail's arc, the fire, the puffed cloud and the
 ## way of its bolts (a Parry or a Dodge), and back from the rim.
-func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r: float, f: InputFrame, golf: bool) -> void:
+func _dragon_keep_clear(me: Fighter, sim: RoundSim, d: DragonBoss, p: Vector2, r: float, f: InputFrame, golf: bool,
+		reputt := false) -> void:
 	var rim := sim.arena_radius
-	if d.act == DragonBoss.Act.DIVE_WINDUP or d.act == DragonBoss.Act.DIVE:
+	if not reputt and (d.act == DragonBoss.Act.DIVE_WINDUP or d.act == DragonBoss.Act.DIVE):
 		var q := Geometry2D.get_closest_point_to_segment(p, d.lane_from, d.lane_to)
 		var off := p - q
 		var clear := d.lane_half + r + Rules.DRAGON_BOT_LANE_CLEAR
@@ -1738,17 +1804,35 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	var ball := Vector2(own_ball.pos.x, own_ball.pos.z)
 	var at := Vector2(me.pos.x, me.pos.z)
 	var cup: Vector2 = course.layout()["cup"]
+	var winding := GolfFu.winds(course.layout())
 	var goal := cup
-	for waypoint: Vector2 in course.layout()["route"]:
-		if ball.x < waypoint.x - 0.7:
-			goal = waypoint
-			break
+	if winding:
+		# The furthest point along the path the ball can roll to straight.
+		# Worked out again only once the ball rests somewhere new (a rolling
+		# ball keeps the last aim; the bot walks round to it meanwhile).
+		var resting := own_ball.vel.length_squared() < 0.5
+		if course.arena_id != _golf_aim_hole or (resting and ball != _golf_aim_from):
+			_golf_aim = course.sight_ahead(ball, Rules.GONG_BALL_RADIUS + GOLF_FU_LINE_ROOM, GOLF_FU_SIGHT)
+			_golf_aim_from = ball
+			_golf_aim_hole = course.arena_id
+		goal = _golf_aim
+	else:
+		for waypoint: Vector2 in course.layout()["route"]:
+			if ball.x < waypoint.x - 0.7:
+				goal = waypoint
+				break
 	var shot := ball.direction_to(goal)
 	# Against a rail there is no room to stand behind the ball for a shot away
 	# from it: bank it into the rail instead, so it comes off toward the middle.
 	var room := Rules.GOLF_FU_HALF - Vector2.ONE * (me.stat("radius") + 0.1)
 	var stand := ball - shot * 1.2
-	if absf(stand.y) > room.y:
+	if winding:
+		if not course.on_floor(stand, 0.0, me.stat("radius") + 0.1):
+			var out := course.rim_outward(ball, 0.0)
+			var along := out.orthogonal()
+			along *= 1.0 if along.dot(goal - ball) >= 0.0 else -1.0
+			shot = (along + out * 0.6).normalized()
+	elif absf(stand.y) > room.y:
 		shot = Vector2(1.0 if goal.x >= ball.x else -1.0, signf(ball.y) * 0.6).normalized()
 	elif absf(stand.x) > room.x:
 		shot = Vector2(signf(ball.x) * 0.6, 1.0 if goal.y >= ball.y else -1.0).normalized()
@@ -1784,9 +1868,28 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	if to_ball.dot(shot) < 0.1 and to_ball.length() < 2.8:
 		var across := Vector2(-shot.y, shot.x)
 		behind += across * (1.55 if across.dot(at - ball) >= 0.0 else -1.55)
-	behind = behind.clamp(-room, room)
-	f.move = at.direction_to(behind)
+	if winding:
+		f.move = _golf_fu_walk(me, course, at, behind)
+	else:
+		behind = behind.clamp(-room, room)
+		f.move = at.direction_to(behind)
 	f.aim = shot
+
+
+## Which way to walk toward `to` on a winding hole: kept inside the rails,
+## and along the path while the straight way would cross the void.
+func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vector2:
+	var spec := course.layout()
+	var keep := GolfFu.half_width(spec) - (me.stat("radius") + GOLF_FU_RAIL_ROOM)
+	var near: Vector2 = GolfFu.path_nearest(spec, to)[0]
+	if to.distance_to(near) > keep:
+		to = near + near.direction_to(to) * keep
+	if course.clear_line(at, to, me.stat("radius") + 0.2):
+		return at.direction_to(to)
+	var mine := float(GolfFu.path_nearest(spec, at)[1])
+	var theirs := float(GolfFu.path_nearest(spec, to)[1])
+	var step := clampf(theirs - mine, -GOLF_FU_WALK_LEAD, GOLF_FU_WALK_LEAD)
+	return at.direction_to(GolfFu.path_at(spec, mine + step)[0] as Vector2)
 
 
 ## Gongball: the teammate nearest the ball goes for it, approaching from the

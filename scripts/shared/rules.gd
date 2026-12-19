@@ -101,6 +101,25 @@ const GOLF_FU_SLOPE_GRIP := 0.12  ## slopes gentler than this do not drift fight
 const GOLF_FU_LAUNCH_GAP := 0.03  ## m the ground may fall from under a rolling ball before it flies
 const GOLF_FU_LANDING_KEEP := 0.85  ## share of its speed a ball keeps landing from a real fall
 const GOLF_FU_LANDING_HARD := 3.0  ## m/s of fall that counts as a real landing
+## Winding holes (a course with a "path"): the fairway is everything within
+## "width" m (its half-width) of a centreline through the "path" waypoints,
+## from the tee end to the cup end. Each bend is rounded into an arc of up to
+## "bend" m radius (less where a straight is too short for it, never less than
+## the half-width, so every spot on the fairway has one nearest centreline
+## point). "heights": the ground's height at each waypoint (at a bend, its
+## middle), eased in and out between them along the path; across the fairway
+## it is level. Mounds add on as on any course. Low rails along both edges
+## keep balls in; fighters knocked over them fall, a Ring-out. Two stretches
+## of a path never come within GOLF_FU_LEG_GAP m of each other (edge to edge):
+## further than any Swing or Combo hit reaches (the longest, an elephant's
+## spin, about 3.5 m, plus the widest fighter it can strike, even one hanging
+## off the far ledge: about 4.2 m), so fighters on different legs (drawn at
+## different heights) never trade Swings. Projectiles, long Signatures and
+## Flash Cut wakes can still cross the gap, as they cross any void.
+const GOLF_FU_LEG_GAP := 5.0
+## On a winding hole the balls tee off side by side across the fairway, at
+## most GOLF_FU_TEE_SPACING apart and never closer than this to a rail (m).
+const GOLF_FU_TEE_RAIL := 1.3
 ## Course layouts. bumpers: Vector3(x, z, radius), fixed. risers: Vector4(x, z,
 ## radius, phase seconds). sliders: [from, to, radius, period, phase seconds],
 ## a drum rolling back and forth between two spots, kept two metres clear of
@@ -108,6 +127,8 @@ const GOLF_FU_LANDING_HARD := 3.0  ## m/s of fall that counts as a real landing
 ## Terrain (optional; flat without): base height, slopes: Vector3(x from, x to,
 ## rise) each a ramp across the whole width, heights adding up along the hole;
 ## mounds: Vector4(x, z, radius, height), a smooth hill (or a bowl, < 0).
+## A winding hole has path, width, bend and heights instead of the straight
+## 72 m strip (see GOLF_FU_LEG_GAP), and no route: bots follow the path.
 const GOLF_FU_COURSES := {
 	"bamboo_bend": {"title": "Bamboo Bend", "tee": Vector2(-30, 0), "cup": Vector2(30, -4),
 		"bumpers": [Vector3(-12, -1.5, 2.7), Vector3(-1, 1.0, 2.1), Vector3(13, 1.7, 2.6), Vector3(22, -0.5, 1.8)],
@@ -154,6 +175,32 @@ const GOLF_FU_COURSES := {
 		"sliders": [[Vector2(-12, 5.5), Vector2(-12, -5.5), 0.9, 4.6, 0.0], [Vector2(22, -5.5), Vector2(22, 5.5), 0.9, 5.0, 2.5]],
 		"sand": [Rect2(-24, -7.2, 6, 3.0), Rect2(6, -0.8, 5, 3.4)],
 		"route": [Vector2(-14, 0), Vector2(2, 0), Vector2(14, 1)]},
+	# A hairpin: out along the near side, up a ramp onto a high U-turn, back
+	# along the far side, down a drop and through a dogleg to a bowl green.
+	"serpent_switchback": {"title": "Serpent Switchback", "tee": Vector2(-26, 8), "cup": Vector2(-25.5, -15),
+		"path": [Vector2(-29, 8), Vector2(-4, 8), Vector2(9, 8), Vector2(24, 8), Vector2(24, -9), Vector2(11, -9),
+			Vector2(-1, -9), Vector2(-11, -15), Vector2(-29, -15)],
+		"width": 4.5, "bend": 6.0,
+		"heights": [0.0, 0.0, 2.2, 2.2, 2.2, 2.2, 0.3, 0.3, 0.0],
+		"mounds": [Vector4(-25.5, -15, 3.0, -0.5)],
+		"bumpers": [Vector3(-15, 9.6, 1.5), Vector3(14, -10.4, 1.4), Vector3(-6.5, -12.1, 1.2)],
+		"risers": [Vector4(-9, 5.8, 1.0, 0.0), Vector4(14, 9.5, 1.0, 2.0), Vector4(3, -7.4, 1.0, 3.0)],
+		"sliders": [[Vector2(22.6, -0.5), Vector2(25.4, -0.5), 0.9, 4.4, 0.0],
+			[Vector2(-19, -16.3), Vector2(-19, -13.7), 0.9, 5.0, 1.5]],
+		"sand": [Rect2(-21, 3.9, 4.5, 2.0), Rect2(-15, -18.4, 4.0, 1.9)]},
+	# One climbing turn of a spiral round the pagoda's hill, ramp after
+	# terrace, to a green at the top.
+	"pagoda_spiral": {"title": "Pagoda Spiral", "tee": Vector2(-19.9, -3.8), "cup": Vector2(-6.55, 0.6),
+		"path": [Vector2(-21.0, -1.0), Vector2(-17.14, -10.9), Vector2(-9.29, -17.09), Vector2(0.0, -18.38),
+			Vector2(8.08, -15.0), Vector2(12.95, -8.48), Vector2(13.75, -1.0), Vector2(10.86, 5.27), Vector2(5.67, 8.81),
+			Vector2(0.0, 9.12), Vector2(-4.46, 6.72), Vector2(-6.68, 2.85), Vector2(-6.5, -1.0)],
+		"width": 4.25, "bend": 100.0,
+		"heights": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 2.8, 2.8, 3.6, 3.6, 4.2, 4.2, 4.2],
+		"mounds": [Vector4(-6.55, 0.6, 2.5, -0.3)],
+		"bumpers": [Vector3(-14.5, -10.6, 1.3), Vector3(11.2, 1.0, 1.2), Vector3(1.8, 9.0, 1.1)],
+		"risers": [Vector4(-5.8, -19.4, 1.0, 0.0), Vector4(10.2, 7.6, 1.0, 2.5), Vector4(-3.9, 4.6, 1.0, 1.0)],
+		"sliders": [[Vector2(12.8, -10.7), Vector2(10.5, -9.4), 0.9, 4.6, 0.0]],
+		"sand": [Rect2(2.8, -16.5, 3.6, 1.8)]},
 }
 
 ## Gongball (glossary): a timed team Match on a pitch. Walls behind the gongs
@@ -2211,6 +2258,17 @@ const DRAGON_BRIDGE_REACH := 11.0
 const DRAGON_GRAB_RUN_OUT := 3.0
 ## A crash pops the Pearl out of its hole, rolling back inward at this speed.
 const DRAGON_CRASH_PEARL_KICK := 6.0
+## Only one Pearl hole counts, the target hole: drawn by her seeded RNG at
+## the start of the fight and again each time she rises from a bridge (never
+## the last one, nor the hole nearest the Pearl then). A struck Pearl that
+## drops into any other hole is spat back out: it pops up
+## DRAGON_REJECT_LIFT x DRAGON_REJECT_SPEED and rolls back inward at
+## DRAGON_REJECT_SPEED m/s (about DRAGON_REJECT_SPEED^2 / 2 / friction m), still
+## struck (so she dives at it where it stops, as at any Pearl left in the
+## open). That hole neither draws it in nor takes it again until a fighter
+## strikes it. No harm to anyone.
+const DRAGON_REJECT_SPEED := 4.0
+const DRAGON_REJECT_LIFT := 0.6
 ## The opening: CRASH for DRAGON_CRASH_TIME, Stunned for DRAGON_STUN_TIME (its
 ## Rage: DRAGON_RAGE_STUN_TIME), then the lift-off's Telegraph (its body
 ## glows and ripples tail to head) for DRAGON_LIFTOFF_WARN, then it rises and
@@ -2396,8 +2454,11 @@ const DRAGON_RAGE_LAUGH_CHANCE := 0.2
 const DRAGON_GLITCH_EVERY := 25.0
 const DRAGON_RAGE_GLITCH_EVERY := 7.0
 const DRAGON_GLITCH_TIME := 0.6
-## Bots against it: they golf the Pearl into the Pearl hole nearest it (the
-## swing's charge from its roll), go for the claw, Parry bolts
+## Bots against it: they golf the Pearl into her target hole (the swing's
+## charge from its roll; a putt too long for one roll goes as far as a roll
+## can), putting again if it stops short: while her dive's Telegraph still
+## has DRAGON_BOT_REGOLF_LEFT s to run, a golfer within DRAGON_BOT_REGOLF_NEAR
+## m of its spot behind the Pearl strikes it again (which calls her dive off), go for the claw, Parry bolts
 ## DRAGON_BOT_PARRY_AT s before they land (with DRAGON_BOT_PARRY_CHANCE, else
 ## they Dodge), and step off the body as soon as its lift-off shows.
 const DRAGON_BOT_PARRY_AT := 0.15
@@ -2412,6 +2473,11 @@ const DRAGON_BOT_DODGE_NEAR := 6.0
 const DRAGON_BOT_CLAW_STRIKERS := 2
 const DRAGON_BOT_ON_BRIDGE := 4
 const DRAGON_BOT_GOLF_GAP := 0.5
+const DRAGON_BOT_REGOLF_LEFT := 0.8
+const DRAGON_BOT_REGOLF_NEAR := 2.0
+## A golfer still charging lets go and steps out of her lane once her dive's
+## Telegraph has less than this (s) left.
+const DRAGON_BOT_REGOLF_BAIL := 0.15
 ## They Dodge a tail sweep when its tail is this many s from reaching them
 ## (a Dodge lasts DODGE_TIME, so pressed as the sweep starts it would be
 ## over before the tail comes round).
@@ -2528,8 +2594,8 @@ const NIAN_RAGE_SHADOW_TIME := 0.65
 const NIAN_POSE_TIME := 0.35
 const NIAN_RAGE_POSE_TIME := 0.25
 ## It dangles NIAN_IDLE_TIME between moves (NIAN_RAGE_IDLE_TIME in its Rage).
-const NIAN_IDLE_TIME := 1.4
-const NIAN_RAGE_IDLE_TIME := 0.6
+const NIAN_IDLE_TIME := 1.15
+const NIAN_RAGE_IDLE_TIME := 0.5
 ## Claw swipe (a front leg): it snaps round to face its target and slaps
 ## across an arc NIAN_SWIPE_REACH m from that leg, NIAN_SWIPE_HALF_ARC_DEG
 ## either side of its aim (toward the target, at most NIAN_SWIPE_AIM_MAX_DEG
@@ -2640,11 +2706,14 @@ const NIAN_EYE_TIME := 4.2
 ## turn, NIAN_ROUTINE_REHEARSAL s each (NIAN_RAGE_ROUTINE_REHEARSAL in its Rage),
 ## then tells the first as a lone move is told; after each move it snaps
 ## straight into the next pose NIAN_ROUTINE_GAP s later
-## (NIAN_RAGE_ROUTINE_GAP), plus the pose beat before the blow.
-const NIAN_ROUTINE_CHANCE := 0.3
-const NIAN_RAGE_ROUTINE_CHANCE := 0.4
+## (NIAN_RAGE_ROUTINE_GAP), plus the pose beat before the blow. A routine is
+## NIAN_ROUTINE_MAX moves long NIAN_ROUTINE_LONG_CHANCE of the time, else
+## NIAN_ROUTINE_MIN.
+const NIAN_ROUTINE_CHANCE := 0.4
+const NIAN_RAGE_ROUTINE_CHANCE := 0.5
 const NIAN_ROUTINE_MIN := 2
 const NIAN_ROUTINE_MAX := 3
+const NIAN_ROUTINE_LONG_CHANCE := 0.6
 const NIAN_ROUTINE_REHEARSAL := 0.45
 const NIAN_RAGE_ROUTINE_REHEARSAL := 0.35
 const NIAN_ROUTINE_GAP := 0.4
@@ -2658,6 +2727,29 @@ const NIAN_RAGE_ROUTINE_GAP := 0.3
 const NIAN_LIE_CHANCE := 0.3
 const NIAN_LIE_REVEAL := 0.5
 const NIAN_LIE_FLICKER := 0.35
+## String jerk (glossary): a strike that hurts a string still on (without
+## cutting it) makes that limb answer, unless it jerked within
+## NIAN_JERK_COOLDOWN or the Nian is flinching. The limb twitches for
+## NIAN_JERK_TELL_MIN to NIAN_JERK_TELL_MAX s (its seeded RNG; its Telegraph:
+## "nian_jerk_warn", the puppet's limb and its shadow twitch, a creak, and a
+## ring on the floor round where the limb stood as it was struck), then jerks
+## ("nian_string_jerk") at that marked spot, wherever the Nian has gone: a
+## strike on every fighter whose centre is within NIAN_JERK_REACH of it, knocked
+## away from it (not one already in Knockback). A Dodge lets it pass; a Parry
+## (or a Lotus Dance) turns it back into its own string, which takes
+## NIAN_JERK_PARRY_DAMAGE (about one charged Swing, once a jerk;
+## "nian_jerk_parried"). A cut string never jerks, and a flinch calls off a
+## twitch under way (its Rage starting does not). The limb shows its jerk
+## NIAN_JERK_SHOW after.
+const NIAN_JERK_TELL_MIN := 0.5
+const NIAN_JERK_TELL_MAX := 0.75
+const NIAN_JERK_REACH := 3.0
+const NIAN_JERK_KNOCK := 10.0
+const NIAN_JERK_DRAIN := 15.0
+const NIAN_JERK_LIFT := 0.35
+const NIAN_JERK_COOLDOWN := 2.5
+const NIAN_JERK_PARRY_DAMAGE := 20.0
+const NIAN_JERK_SHOW := 0.3
 const NIAN_EYE_LINES: Array[String] = [
 	"puppet.exe has stopped responding. fine. come up.",
 	"strings: 0/5. puppet: deprecated. come up here.",
@@ -2758,6 +2850,16 @@ const NIAN_BOT_CHARGE_STEP := 0.02
 ## While a Puppet routine still has moves to come, a bot within this much of
 ## the Nian's dance reach of it does not commit to an attack.
 const NIAN_BOT_ROUTINE_CLEAR := 1.0
+## A bot within NIAN_BOT_JERK_CLEAR past a twitching limb's String jerk reach
+## steps out of it, rolling once it lands within NIAN_BOT_URGENT_JERK s; or,
+## NIAN_BOT_JERK_PARRY_CHANCE of the time, with nothing else coming, it stands
+## and Parries it, pressing NIAN_BOT_JERK_PARRY_LEAD_MIN to _MAX s before it
+## lands (Rules.PARRY_WINDOW is shorter, so an early press misses).
+const NIAN_BOT_JERK_CLEAR := 0.5
+const NIAN_BOT_URGENT_JERK := 0.2
+const NIAN_BOT_JERK_PARRY_CHANCE := 0.8
+const NIAN_BOT_JERK_PARRY_LEAD_MIN := 0.05
+const NIAN_BOT_JERK_PARRY_LEAD_MAX := 0.3
 
 # LAO-9000, the Giant AI (scripts/shared/bosses/ai.gd; ADR 0015), fought in
 # the Jade Server Shrine. A giant computer that stands at the back of its
@@ -3738,6 +3840,8 @@ const COMBO_TAP_TIME := 0.17
 const COMBO_WINDOW := 0.35
 const COMBO_PROP_CHARGE := 0.1
 const COMBO_FINISH_PROP_CHARGE := 0.5
+## A whole Combo's three hits together drain less than this much Balance.
+const COMBO_DRAIN_CAP := 30.0
 ## Each animal's Combo: its name and three hits, in order. Per hit:
 ##   startup, active, recovery  seconds: the wind-up (it strikes on the tick
 ##                    the startup ends), the blow held out, then the recovery
@@ -3754,66 +3858,67 @@ const COMBO_FINISH_PROP_CHARGE := 0.5
 ## `range` of its path; `back` knocks them along -facing (behind the dasher);
 ## `ahead` straight along facing instead of away from the striker; `pulse` a
 ## Shockwave after the strike (see SHOCKWAVES for its keys).
-## Lights are quicker, Heavies slower and harder; no Combo out-hits a full charge
-## (three hits drain about 17-23 Balance against a full charge's 25, and the
-## finisher knocks back less than a half-charged Swing).
+## Lights are quicker, Heavies slower and harder. A whole Combo drains about
+## 20-30 Balance (a full charge takes 25; always under COMBO_DRAIN_CAP), but its
+## finisher knocks back less than a half-charged Swing, so it wears Balance
+## down rather than launching.
 const COMBOS := {
 	"panda": {"name": "Belly Bounce", "hits": [
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.233, "active": 0.1, "recovery": 0.333, "range": 1.5, "arc": 120.0, "step": 0.45, "knock": 5.6, "drain": 9.0, "lift": 1.5}]},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.6, "arc": 80.0, "step": 0.15, "knock": 1.2, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.133, "range": 1.5, "arc": 120.0, "step": 0.45, "knock": 5.6, "drain": 11.0, "lift": 1.5}]},
 	"bear": {"name": "Paw Swipe Flurry", "hits": [
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 6.5, "lift": 0.4},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 6.5, "lift": 0.4},
-		{"startup": 0.267, "active": 0.1, "recovery": 0.333, "range": 1.9, "arc": 70.0, "step": 0.3, "knock": 5.3, "drain": 10.0, "lift": 0.7}]},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 8.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.9, "arc": 110.0, "step": 0.1, "knock": 1.3, "drain": 8.0, "lift": 0.4},
+		{"startup": 0.267, "active": 0.1, "recovery": 0.133, "range": 1.9, "arc": 70.0, "step": 0.3, "knock": 5.3, "drain": 12.0, "lift": 0.7}]},
 	"rhino": {"name": "Horn Hook", "hits": [
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.4, "arc": 70.0, "step": 0.2, "knock": 1.4, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.5, "arc": 70.0, "step": 0.1, "knock": 1.2, "drain": 6.0, "lift": 2.0},
-		{"startup": 0.233, "active": 0.1, "recovery": 0.333, "range": 1.4, "arc": 90.0, "step": 1.0, "knock": 5.6, "drain": 9.0, "lift": 0.4, "ahead": true}]},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.4, "arc": 70.0, "step": 0.2, "knock": 1.4, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 1.5, "arc": 70.0, "step": 0.1, "knock": 1.2, "drain": 7.0, "lift": 2.0},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.133, "range": 1.4, "arc": 90.0, "step": 1.0, "knock": 5.6, "drain": 11.0, "lift": 0.4, "ahead": true}]},
 	"elephant": {"name": "Trunk Whip", "hits": [
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 7.5, "lift": 0.4},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 7.5, "lift": 0.4},
-		{"startup": 0.267, "active": 0.1, "recovery": 0.333, "range": 2.3, "arc": 180.0, "step": 0.0, "knock": 5.6, "drain": 9.5, "lift": 0.6}]},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 9.0, "lift": 0.4},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 2.4, "arc": 90.0, "step": 0.0, "knock": 1.2, "drain": 9.0, "lift": 0.4},
+		{"startup": 0.267, "active": 0.1, "recovery": 0.133, "range": 2.3, "arc": 180.0, "step": 0.0, "knock": 5.6, "drain": 11.5, "lift": 0.6}]},
 	"tiger": {"name": "Claw Rake", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.2, "active": 0.1, "recovery": 0.267, "range": 1.7, "arc": 360.0, "step": 0.0, "knock": 4.8, "drain": 8.0, "lift": 0.7}]},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 100.0, "step": 0.2, "knock": 1.2, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.2, "active": 0.1, "recovery": 0.1, "range": 1.7, "arc": 360.0, "step": 0.0, "knock": 4.8, "drain": 9.5, "lift": 0.7}]},
 	"monkey": {"name": "Staff Twirl", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 2.1, "arc": 40.0, "step": 0.15, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.8, "arc": 160.0, "step": 0.0, "knock": 1.3, "drain": 6.0, "lift": 0.4},
-		{"startup": 0.233, "active": 0.1, "recovery": 0.267, "range": 1.4, "arc": 90.0, "step": 1.2, "knock": 5.0, "drain": 8.5, "lift": 1.2}]},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 2.1, "arc": 40.0, "step": 0.15, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.8, "arc": 160.0, "step": 0.0, "knock": 1.3, "drain": 7.0, "lift": 0.4},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.1, "range": 1.4, "arc": 90.0, "step": 1.2, "knock": 5.0, "drain": 10.0, "lift": 1.2}]},
 	"crane": {"name": "Wing Fan", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.2, "active": 0.1, "recovery": 0.267, "range": 2.4, "arc": 50.0, "step": 0.2, "knock": 5.0, "drain": 9.0, "lift": 0.8}]},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.6, "arc": 100.0, "step": 0.1, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.2, "active": 0.1, "recovery": 0.1, "range": 2.4, "arc": 50.0, "step": 0.2, "knock": 5.0, "drain": 11.0, "lift": 0.8}]},
 	"kangaroo": {"name": "One-Two Tail Kick", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.233, "active": 0.1, "recovery": 0.267, "range": 1.8, "arc": 90.0, "step": 0.0, "knock": 5.2, "drain": 9.0, "lift": 0.6}]},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.5, "arc": 70.0, "step": 0.15, "knock": 1.0, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.233, "active": 0.1, "recovery": 0.1, "range": 1.8, "arc": 90.0, "step": 0.0, "knock": 5.2, "drain": 11.0, "lift": 0.6}]},
 	"rabbit": {"name": "Guitar Strum Combo", "hits": [
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.6, "arc": 120.0, "step": 0.0, "knock": 4.4, "drain": 7.0, "lift": 0.6,
-			"pulse": {"range": 2.8, "arc": 120.0, "speed": 3.0, "lift": 0.2, "drain": 2.0}}]},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 60.0, "step": 0.15, "knock": 0.9, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.1, "range": 1.6, "arc": 120.0, "step": 0.0, "knock": 4.4, "drain": 8.5, "lift": 0.6,
+			"pulse": {"range": 2.8, "arc": 120.0, "speed": 3.0, "lift": 0.2, "drain": 2.5}}]},
 	"mouse": {"name": "Nibble Dash", "hits": [
-		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 5.0, "lift": 0.3},
-		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 5.0, "lift": 0.3},
-		{"startup": 0.133, "active": 0.067, "recovery": 0.267, "range": 0.35, "arc": 0.0, "step": 2.4, "knock": 4.6, "drain": 7.0, "lift": 0.5,
+		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 6.0, "lift": 0.3},
+		{"startup": 0.067, "active": 0.033, "recovery": 0.067, "range": 1.1, "arc": 70.0, "step": 0.1, "knock": 0.7, "drain": 6.0, "lift": 0.3},
+		{"startup": 0.133, "active": 0.067, "recovery": 0.133, "range": 0.35, "arc": 0.0, "step": 2.4, "knock": 4.6, "drain": 8.5, "lift": 0.5,
 			"pass": true, "back": true}]},
 	"frog": {"name": "Ping, Pong, Smash", "hits": [
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.6, "arc": 110.0, "step": 0.2, "knock": 5.0, "drain": 8.0, "lift": 0.5}]},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.5, "arc": 80.0, "step": 0.1, "knock": 0.9, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.1, "range": 1.6, "arc": 110.0, "step": 0.2, "knock": 5.0, "drain": 9.5, "lift": 0.5}]},
 	"duck": {"name": "Umbrella Scolding", "hits": [
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 5.0, "lift": 0.4},
-		{"startup": 0.167, "active": 0.1, "recovery": 0.233, "range": 1.7, "arc": 140.0, "step": 0.1, "knock": 4.8, "drain": 8.0, "lift": 0.6}]},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.067, "active": 0.067, "recovery": 0.067, "range": 1.8, "arc": 40.0, "step": 0.1, "knock": 1.0, "drain": 6.0, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.1, "range": 1.7, "arc": 140.0, "step": 0.1, "knock": 4.8, "drain": 9.5, "lift": 0.6}]},
 	# Princess Sparkle: two horn pokes, then she dashes straight through and
 	# ends up behind them, launching them back the way she came (a turnaround).
 	"unicorn": {"name": "Poke, Poke, Prance", "hits": [
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 5.5, "lift": 0.4},
-		{"startup": 0.167, "active": 0.1, "recovery": 0.3, "range": 0.4, "arc": 0.0, "step": 3.0, "knock": 5.0, "drain": 8.5, "lift": 0.6,
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.1, "active": 0.067, "recovery": 0.1, "range": 1.7, "arc": 50.0, "step": 0.15, "knock": 1.1, "drain": 6.5, "lift": 0.4},
+		{"startup": 0.167, "active": 0.1, "recovery": 0.133, "range": 0.4, "arc": 0.0, "step": 3.0, "knock": 5.0, "drain": 10.0, "lift": 0.6,
 			"pass": true, "back": true}]},
 }
 

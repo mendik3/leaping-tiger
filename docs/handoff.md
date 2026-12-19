@@ -6,12 +6,8 @@ Status as of 2026-12-19. Run `git fetch` first; anything here may have moved on 
 
 ### Giant Octopus and Pearl Dragon (in main)
 Both Bosses are in `main` (`BOSS_ORDER` is `["boar","octopus","dragon","ai"]`).
-- Pearl Dragon look pass (restarted 2026-12-18 evening; the first session died, its unsaved drafts are in `build/dragon-look-leftovers/`, before-shots in `build/dragon-look-before/`). Each piece in its own worktree, Fable-reviewed, then collected on branch `dragon-look` for the user to play before `main`:
-  - on `dragon-look` (2026-12-19, tests pass): new jade back, Sea of Clouds backdrop, new Pearl/bolt/imp orb models, the fight view effects (storm-cloud wave, fighters seen under her, hit/crash effects, Telegraphs, glow), 12 new sounds wired plus a pitch fix, and the **target hole** gameplay rule (wrong hole spits the Pearl out and she dives at it, user's choice). Each was Fable-reviewed and fixed. Review notes: `build/reviews/`.
-  - 2026-12-19 (usage limit hit): `dragon-look` (pushed) has everything above plus the slimmer Cloud wave, the target hole's gold glow, the dragon's own Boss Rush title card, main merged in, and 9 more dragon sounds (NOT wired: one-line changes in `build/reviews/sfx-wiring-2.md`). Rule tests and smoke test passed before the last sounds merge. User wants ALL of it finished before anything goes into `main`, then tell the "Version 3.0 itch.io release" session it's in.
-  - animator pass DONE and merged into `dragon-look` (e293d7f; entrance clip, smoothing, whisker damage, defeat), but NOT yet Fable-reviewed or re-tested after merge. Its bots lost all 6 test matches: check with `BOSSES=dragon` boss_bench whether the dragon got too hard (target hole + animation?). Its notes: `.claude/worktrees/agent-aaff4112bccb4f000/build/REPORT.md`.
-  - sky run-in DONE and merged into `dragon-look` (4c21f53), not Fable-reviewed; rules-reviewer found no blockers (notes in build/reviews/dragon-look-rules/). Was in flight: sky run-in for Sea of Clouds on `worktree-agent-a1517475c97de54dd`; rules-reviewer notes go to `build/reviews/dragon-look-rules/NOTES.md`. Check those branches, Fable-review, merge into `dragon-look`.
-  - still to do after: one pass on `dragon_boss_view.gd` for the crash camera (bridge and head in view, arrow if off-screen), Rage look (red glow, embers, darker sky, thunder), more visible Pearl bolts, wiring the 9 sounds; then test_rules, smoke test, merge into `main`. Small: unused dragon_cloud_wave.glb, trim body triangles, dragon_check.gd ground_glow nit. Roars stay code-built (user).
+- Pearl Dragon look pass: **in main 2026-12-19** (merge 21679e7). Includes the target Pearl hole gameplay rule (wrong hole spits the Pearl out, she dives at it). Review notes: `build/reviews/`.
+- Small follow-ups: a `dragon_thunder` sound for her Rage (stand-in now); a rolled-back Rage still flashes and roars (`dragon_rage` not in CONFIRMED_ONLY, `rollback_session.gd:30`, a shared change to decide); her glow pops at crash and lift-off (`dragon_boss_view.gd` ~1729); a windier `intro_rush` for the cloud run-in; unused `dragon_cloud_wave.glb`; body triangles (74k) could be trimmed; `dragon_check.gd` still requires the empty `ground_glow`; `--anim-gallery --anim mist` crashes (`NianLaoLines` has no `visible`). Roars stay code-built (user).
 
 ### Giant Octopus look pass (2026-12-19, in main)
 New face and clubs, wet skin, defeat glitch into green digits, curling wave, oily ink, grab coil and putter props, restyled Taunt box, hit flinch, a Stunned flop showing the face, rising from the sea at the start (all on `octopus-look`, reviewed by Fable three times and the rules-reviewer). See `docs/boss-octopus.md` round 5. The user played it (2026-12-19) and it went into `main`.
@@ -24,7 +20,9 @@ The Firecracker String (a little Nian, two runs) joined the Twists, and the Eart
 ### Marionette Nian (in main, 2026-12-19)
 In `main` and on the Boss Rush ladder (`BOSS_ORDER` is `["boar","octopus","dragon","nian","ai"]`). Spec: `docs/boss-nian.md`; Fable review and its fixes: `.claude/worktrees/nian/build/review/NOTES.md`. test_rules and smoke.sh passed; four bots win 10/16. Merged at the user's request before they had played the final version.
 Open follow-ups:
-- The user plays it and we tune from that (difficulty, the curtains' timing, how readable the shadow, routine signs and lie glitch are).
+- 2026-12-19 harder pass (user found it too easy): rest 1.15 s, more and longer Puppet routines, and the new String jerk (a struck string's limb twitches 0.5-0.75 s, then strikes its marked ring; Dodge avoids, Parry turns it back for 20). Fable-reviewed and fixed; tests and smoke.sh pass. Bench, wins of 64: four bots 40 -> 21, two 20 -> 12, one 6 -> 1.
+- The user plays the harder version and we tune from that. Open small calls: should a shot from afar start a twitch, may rings from two limbs stack, is the jerk's knock (10) too strong near the rim.
+- The user found the stage "slightly empty" (fine for now): more life on or around it later.
 - Bots dodge a lit firecracker bundle, not its landing spot (teaching them the landing spot made a lone bot outlast the Nian).
 - A curtain's shove is weak or none near the rim (the price of never ringing anyone out).
 - Each player's screen picks its own LAO-9000 line, so two players can see different lines.
@@ -36,6 +34,9 @@ Open follow-ups:
 - **No more Parry on the decoy's spin.** Today the decoy's spin is a Signature strike, so a Parry turns it back and knocks the Monkey off. Take that away: the spin can't be Parried (a Dodge still avoids it). Update the glossary's Hair Clone entry and the tests that expect the turn-back.
 - **A second move while vanished.** While vanished, the Monkey's player can reappear with a staff strike: he stretches his staff out to full length in a long, narrow line along his aim (like the Monkey King's growing staff). It's a new strike, so decide with the user whether a Parry can turn it back, its reach, width, power and drain (tunables in `rules.gd`), and which button triggers it (Signature again already means "reappear"; Swing while vanished is one option).
 - A sound for the staff strike (sound-effects-master).
+
+### Golf-Fu winding holes (branch `worktree-agent-a8712a2383c0fa39d`, not merged)
+Two new holes that wind and climb: Serpent Switchback and Pagoda Spiral (`path`, `width`, `bend`, `heights` in `GOLF_FU_COURSES`). Waiting for the user to play them (`--mode golf_fu --hole serpent_switchback`). Tests: `tests/hazards/test_golf_fu_winding.gd`; old holes checked unchanged tick for tick with seeded bots. Open: a lobby hole picker (only the `--hole` flag now), sounds, more winding holes, bot putting on winding greens.
 
 ### Golf-Fu terrain follow-ups (open)
 - rules-reviewer was never run on the terrain work.

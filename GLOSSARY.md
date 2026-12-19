@@ -211,6 +211,10 @@ _Avoid_: Preview, ghost
 The Marionette Nian now and then chains two or three moves back to back (say a swipe with each front leg, then a stomp), each from a String still on. Its shadow first acts out every pose of the routine in turn (the routine's rehearsal), then the puppet strikes them one after another with only short gaps between.
 _Avoid_: Combo (a fighter's string of hits), chain, sequence
 
+**String jerk**:
+The Marionette Nian's answer when a String is struck: unless that limb answered only a moment ago (or the Nian is flinching), the limb twitches (its Telegraph: the puppet's limb and its shadow twitch, a ring is marked on the floor round where it stood and closes in, and a creak) and then jerks, a strike on every fighter still inside that ring, wherever the Nian has moved meanwhile. Strike once and step out of the ring, Dodge it, or Parry it to turn it back into its own String. A cut String never jerks.
+_Avoid_: Lash (that is the Cable lash), counter, riposte
+
 **Lying shadow**:
 In its Rage, LAO-9000 now and then cheats: the Nian's Shadow Telegraph (and the whole tell) shows one pose, then shortly before the blow the shadow switches to the true pose with a green flicker on the paper. Watch for the flicker.
 _Avoid_: Feint (a fighter's move), fake-out
@@ -310,8 +314,12 @@ _Avoid_: Ball, orb (in UI)
 The Pearl Dragon's swoop at her Pearl down a straight lane, its Telegraph the lane glowing on the floor; a fighter in the lane is hit. In the open she grabs the Pearl and flies off; at a Pearl sunk in a Pearl hole she misses, overshoots past the rim and Crashes. In her Rage each landing gets two: a pass, then the real one.
 
 **Pearl hole**:
-One of ten round openings like golf holes, evenly all round just inside the Sea of Clouds' main floor rim (moving in with the Crumbling rim): a little cloud vortex, a bit bigger than the Pearl, curls of cloud swirling into a dark opening onto the sky. A Pearl a fighter struck, rolling slowly over one, drops in and stays; the Pearl Dragon dives for it, misses, and Crashes into a Bridge. Her crash pops the Pearl back out. Fighters walk over a hole as over the floor.
+One of ten round openings like golf holes, evenly all round just inside the Sea of Clouds' main floor rim (moving in with the Crumbling rim): a little cloud vortex, a bit bigger than the Pearl, curls of cloud swirling into a dark opening onto the sky. Only one counts at a time, the Target hole. A Pearl a fighter struck, rolling slowly into the Target hole, drops in and stays; the Pearl Dragon dives for it, misses, and Crashes into a Bridge. Her crash pops the Pearl back out. Any other hole spits the Pearl back out, harmlessly. Fighters walk over a hole as over the floor.
 _Avoid_: cup, pit (in UI)
+
+**Target hole**:
+The one Pearl hole that counts, drawn at random (by the Pearl Dragon's own seeded draw) at the start of the fight and again each time she rises from a Bridge: never the same one twice running, nor the one nearest the Pearl. It is to glow, so players can tell it from the others.
+_Avoid_: flag, goal, the right hole (in UI)
 
 **Bridge**:
 The Pearl Dragon's body lying across the void after a Crash, from the floor out to her head past the rim (often onto a drifting cloud): it is floor, a narrow strip fighters run along to strike her head (in full, she is Stunned) and whiskers. Her lift-off's Telegraph (her body glows and ripples tail to head) warns that it is going; anyone still on it then falls.
