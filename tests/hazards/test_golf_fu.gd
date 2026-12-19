@@ -281,11 +281,15 @@ func test_a_fast_ball_flies_off_the_kicker() -> void:
 
 
 func test_slopes_drift_fighters_and_flat_courses_stay_flat() -> void:
-	var hill := Hazard.make("waterfall_run")
-	var ramp: Vector3 = Rules.GOLF_FU_COURSES["waterfall_run"]["slopes"][0]
-	var drift := hill.drift(Vector3((ramp.x + ramp.y) * 0.5, 0, 0))
-	t.check(drift.x > 0.0, "on a downhill ramp a fighter drifts downhill (%.2f m/s)" % drift.x)
-	t.check(hill.drift(Vector3(-30, 0, 0)).is_zero_approx(), "on the flat tee there is no drift")
+	# Waterfall Run's pachinko board falls 2.6 m over 15 m (s 124-139).
+	var hill := Hazard.make("waterfall_run") as GolfFu
+	var spec := hill.layout()
+	var on_board := GolfFuPath.path_point(spec, 131.0, 0.0)
+	var down: Vector2 = GolfFuPath.path_at(spec, 131.0)[1]
+	var drift := hill.drift(Vector3(on_board.x, 0, on_board.y))
+	t.check(drift.dot(down) > 0.0, "on a downhill ramp a fighter drifts downhill (%.2f m/s)" % drift.dot(down))
+	var tee := GolfFuPath.path_point(spec, 4.0, 0.0)
+	t.check(hill.drift(Vector3(tee.x, 0, tee.y)).is_zero_approx(), "on the flat tee there is no drift")
 	var flat := Hazard.make("bamboo_bend")
 	t.check(is_zero_approx(flat.ground_height(Vector3(10, 0, 3))) and flat.drift(Vector3(10, 0, 3)).is_zero_approx(),
 		"the flat courses have no height and no drift")

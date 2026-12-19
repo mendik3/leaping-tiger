@@ -51,7 +51,7 @@ void fragment() {
 	c = mix(c, foam.rgb, streak * 0.4);
 	c *= 1.0 - smoothstep(0.32, 0.25, n) * 0.12;
 	// Painted chevrons pointing downstream, a brush's width, slightly ragged.
-	float run = (s - t * flow * 0.6) / 2.4 - abs(x) / width * 0.9;
+	float run = (s - t * flow * 0.6) / 2.4 + abs(x) / width * 0.9;  // edges trail the tip: it points downstream
 	float chev = smoothstep(0.44, 0.48, fract(run)) * (1.0 - smoothstep(0.56, 0.6, fract(run)));
 	chev *= (1.0 - smoothstep(0.5, 0.62, edge)) * (0.6 + 0.4 * noise(vec2(s * 4.0, x * 6.0)));
 	c = mix(c, foam.rgb, chev * 0.45);

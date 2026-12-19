@@ -133,10 +133,10 @@ func test_the_benched_stalls_hole_out() -> void:
 ## plays the ball out from a spot it can reach.
 func test_a_ball_against_a_bumper_is_played_out() -> void:
 	var s := RoundSim.new()
-	s.setup([{"id": 1, "animal": "elephant"}], "lantern_banks")
+	s.setup([{"id": 1, "animal": "elephant"}], "ember_links")
 	s.phase = RoundSim.Phase.FIGHT
 	var course := s.hazard as GolfFu
-	var bumper: Vector3 = Rules.GOLF_FU_COURSES["lantern_banks"]["bumpers"][3]
+	var bumper: Vector3 = Rules.GOLF_FU_COURSES["ember_links"]["bumpers"][3]
 	var ball := course.ball_for(1)
 	# Just past the Bumper's cup side, the cup's line straight across it.
 	ball.pos = Vector3(bumper.x + bumper.z + Rules.GONG_BALL_RADIUS + 0.05, 0, bumper.y + 0.6)
