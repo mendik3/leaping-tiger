@@ -110,7 +110,7 @@ func setup(camera: Camera3D, backdrop: Backdrop = null) -> void:
 	_layer.add_child(_veil)
 	_shaders = {"stalk": _shader(BambooRunIn.STALK_SHADER), "leaf": _shader(BambooRunIn.LEAF_SHADER),
 		"shaft": _shader(BambooRunIn.SHAFT_SHADER), "ripple": _shader(BambooRunIn.RIPPLE_SHADER),
-		"billow": _shader(CloudRunIn.BILLOW_SHADER)}
+		"billow": _shader(CloudRunIn.BILLOW_SHADER), "billow_wall": _shader(CloudRunIn.wall_shader_code())}
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2207

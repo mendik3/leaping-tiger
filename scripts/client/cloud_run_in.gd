@@ -14,7 +14,7 @@ extends Node3D
 ## to the left, lilac in shade, gold linings where the sun is behind them, and
 ## paler with distance. Every colour comes from the Backdrop palette.
 ##
-## Two MultiMeshes (billows, sun shafts). The billows' transforms are set once
+## Three MultiMeshes (the wall's billows, the canyon's, sun shafts). The billows' transforms are set once
 ## in build(), sorted far to near so their soft edges blend right; drifting and
 ## parting happen in the vertex shader from a few uniforms, so update() only
 ## sets those (no per-frame work per billow, nothing allocated). Low quality:
@@ -30,8 +30,7 @@ const SHAFTS := 12
 ## sea of cloud is lit.
 const LIGHT_DIR := Vector3(-0.6, 0.6, -0.5)
 
-var _billow_mm: MultiMesh
-var _billow_mat: ShaderMaterial
+var _billow_mats: Array[ShaderMaterial] = []  ## the wall's, then the canyon's
 var _shaft_mm: MultiMesh = null
 var _shaft_mat: ShaderMaterial = null
 
@@ -42,7 +41,8 @@ func build(bd: Backdrop, z_to: float, shaders: Dictionary, cheap: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5113
 	var thin := 0.45 if cheap else 0.0  # a share of the lesser billows Low quality leaves out
-	var items: Array[Array] = []  # [position, size, custom]
+	var wall: Array[Array] = []  # [position, size, custom]
+	var items: Array[Array] = []
 	# The wall: two rows of big billows across the path, heaped higher in the middle.
 	for row in 2:
 		var x := -WALL_HALF
@@ -50,7 +50,7 @@ func build(bd: Backdrop, z_to: float, shaders: Dictionary, cheap: bool) -> void:
 			var z := rng.randf_range(WALL_Z.x, WALL_Z.y) + row * 2.0
 			var y := rng.randf_range(-3.0, 3.5) + 2.0 * (1.0 - absf(x) / WALL_HALF)
 			var s := rng.randf_range(4.0, 6.5)
-			items.append([Vector3(x, y, z), Vector2(s * 1.3, s), Color(rng.randf(), _side(x, rng), 1.0, 0.95)])
+			wall.append([Vector3(x, y, z), Vector2(s * 1.3, s), Color(rng.randf(), _side(x, rng), 1.0, 0.95)])
 			x += rng.randf_range(1.8, 2.8) * (1.4 if cheap else 1.0)
 	# The canyon, following the dive down: banks each side, a floor below and
 	# puffs above, gaps of sky between.
@@ -90,28 +90,14 @@ func build(bd: Backdrop, z_to: float, shaders: Dictionary, cheap: bool) -> void:
 		items.append([Vector3(rng.randf_range(-1.0, 1.0), _path_y(z, z_to - 6.0) + rng.randf_range(-0.8, 0.8), z), Vector2(s * 1.3, s),
 			Color(rng.randf(), _side(rng.randf_range(-1.0, 1.0), rng), 2.0, 0.8)])
 		z += rng.randf_range(6.0, 9.0)
-	# Far to near (the camera looks down -z all the run), so soft edges blend right.
-	items.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).z < (b[0] as Vector3).z)
-
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
-	_billow_mat = ShaderMaterial.new()
-	_billow_mat.shader = shaders["billow"]
-	_billow_mat.render_priority = 1  # over the arena's sea of cloud and MistReveal's puffs
-	_billow_mat.set_shader_parameter("top_col", bd.colour("mist"))
-	_billow_mat.set_shader_parameter("shade_col", bd.colour("mist_shade"))
-	_billow_mat.set_shader_parameter("gold_col", bd.colour("sky_horizon"))
-	_billow_mat.set_shader_parameter("haze_col", bd.colour("haze").lerp(bd.colour("mist"), 0.4))
-	_billow_mat.set_shader_parameter("light_dir", LIGHT_DIR.normalized())
-	_billow_mat.set_shader_parameter("wall_z", WALL_Z.y + 2.0)
-	_billow_mat.set_shader_parameter("clearing_z", CLEARING_Z)
-	_billow_mat.set_shader_parameter("cheap", cheap)
-	_billow_mm = _multi(quad, items.size(), _billow_mat)
-	for i in items.size():
-		var it: Array = items[i]
-		var size := it[1] as Vector2
-		_billow_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), it[0] as Vector3))
-		_billow_mm.set_instance_custom_data(i, it[2] as Color)
+	# The wall stands over the floor's edge, which would cut its billows flat,
+	# so it is drawn with no depth test; it is further off than the canyon, so
+	# it goes first. The canyon is all outside the floor and keeps the depth
+	# test, so the arena's drifting clouds hide what is behind them.
+	_billows(wall, quad, shaders["billow_wall"], bd, cheap, 1)
+	_billows(items, quad, shaders["billow"], bd, cheap, 2)
 
 	if cheap:
 		return
@@ -122,7 +108,7 @@ func build(bd: Backdrop, z_to: float, shaders: Dictionary, cheap: bool) -> void:
 	beam.center_offset = Vector3(0.0, 0.5, 0.0)  # from its foot up towards the sun
 	_shaft_mat = ShaderMaterial.new()
 	_shaft_mat.shader = shaders["shaft"]
-	_shaft_mat.render_priority = 2
+	_shaft_mat.render_priority = 3
 	_shaft_mat.set_shader_parameter("light_col", bd.colour("sky_horizon").lerp(Color.WHITE, 0.35))
 	_shaft_mm = _multi(beam, SHAFTS, _shaft_mat)
 	var axis := LIGHT_DIR.normalized()
@@ -133,6 +119,35 @@ func build(bd: Backdrop, z_to: float, shaders: Dictionary, cheap: bool) -> void:
 		var length := rng.randf_range(26.0, 40.0)
 		_shaft_mm.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, axis * length, Vector3.BACK), at))
 		_shaft_mm.set_instance_custom_data(i, Color(1.0, rng.randf(), rng.randf_range(1.0, 2.8), rng.randf_range(0.5, 1.0)))
+
+
+## One MultiMesh of billows, sorted far to near (the camera looks down -z all
+## the run), so their soft edges blend right.
+func _billows(items: Array[Array], quad: QuadMesh, shader: Shader, bd: Backdrop, cheap: bool, priority: int) -> void:
+	items.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).z < (b[0] as Vector3).z)
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.render_priority = priority  # over the arena's sea of cloud and MistReveal's puffs
+	m.set_shader_parameter("top_col", bd.colour("mist"))
+	m.set_shader_parameter("shade_col", bd.colour("mist_shade"))
+	m.set_shader_parameter("gold_col", bd.colour("sky_horizon"))
+	m.set_shader_parameter("haze_col", bd.colour("haze").lerp(bd.colour("mist"), 0.4))
+	m.set_shader_parameter("light_dir", LIGHT_DIR.normalized())
+	m.set_shader_parameter("wall_z", WALL_Z.y + 2.0)
+	m.set_shader_parameter("clearing_z", CLEARING_Z)
+	m.set_shader_parameter("cheap", cheap)
+	_billow_mats.append(m)
+	var mm := _multi(quad, items.size(), m)
+	for i in items.size():
+		var it: Array = items[i]
+		var size := it[1] as Vector2
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), it[0] as Vector3))
+		mm.set_instance_custom_data(i, it[2] as Color)
+
+
+## The billow shader's code for the wall: the same, with no depth test.
+static func wall_shader_code() -> String:
+	return BILLOW_SHADER.replace("depth_draw_never,", "depth_draw_never, depth_test_disabled,")
 
 
 ## Roughly the camera's height as it dives past z (MistReveal.camera_at's dive,
@@ -172,9 +187,10 @@ func update(since_gust: float, fade: float, t: float, shafts := 1.0) -> void:
 	var split := 0.0
 	if since_gust > 0.0:
 		split = 1.0 - pow(1.0 - clampf(since_gust / SPLIT_TIME, 0.0, 1.0), 2.4)
-	_billow_mat.set_shader_parameter("split", split)
-	_billow_mat.set_shader_parameter("fade", fade)
-	_billow_mat.set_shader_parameter("t", t)
+	for m in _billow_mats:
+		m.set_shader_parameter("split", split)
+		m.set_shader_parameter("fade", fade)
+		m.set_shader_parameter("t", t)
 	if _shaft_mat != null:
 		# A glimpse of the sun: faint along the run, bright as the clouds part.
 		var burst := smoothstep(-0.1, 0.25, since_gust) * (1.0 - 0.5 * smoothstep(0.4, 1.0, since_gust))
@@ -187,6 +203,7 @@ func update(since_gust: float, fade: float, t: float, shafts := 1.0) -> void:
 ## it, paling into the haze with distance and gone right at the lens (the
 ## camera bursts through it). Its centre drifts, and with the gust it rolls
 ## aside, rising or sinking, swelling and thinning.
+## The wall's billows use it with no depth test (wall_shader_code()).
 ## INSTANCE_CUSTOM: seed, side (-1 or 1), kind (0 canyon, 1 wall, 2 gate), opacity.
 const BILLOW_SHADER := """
 shader_type spatial;
@@ -210,6 +227,10 @@ varying float part;
 
 %s
 
+float fbm3(vec3 p) {
+	return (0.5 * mn(p) + 0.25 * mn(p * 2.03 + vec3(1.7, 9.2, 3.1)) + 0.125 * mn(p * 4.1 + vec3(5.3, 2.8, 7.4))) / 0.875;
+}
+
 void vertex() {
 	cd = INSTANCE_CUSTOM;
 	float seed = cd.x;
@@ -231,6 +252,9 @@ void vertex() {
 	vec4 vp = VIEW_MATRIX * vec4(w, 1.0);
 	depth = -vp.z;
 	POSITION = PROJECTION_MATRIX * vp;
+	if (fade <= 0.001 || part >= 0.999 || depth < 0.6) {
+		POSITION = vec4(0.0, 0.0, 2.0, 1.0);  // gone: no pixels to shade
+	}
 }
 
 void fragment() {
@@ -238,21 +262,22 @@ void fragment() {
 	vec2 c = UV - 0.5;
 	c.y = -c.y;  // up is +
 	vec3 q = vec3(UV * vec2(2.2, 1.8) + seed * 9.0, seed * 7.0 + t * 0.06);
-	float n = cheap ? mn(q * 1.6) : fbm(q);
-	float n2 = cheap ? mn(q * 3.7 + 4.0) : fbm(q * 2.3 + 4.0);
 	// The puff: heaped in round lobes on top (a cauliflower outline from noise
-	// round its rim), flat underneath.
+	// round its rim), flat underneath. The outline first, so the pixels outside
+	// it cost little.
 	vec2 e = c * vec2(1.0, c.y < 0.0 ? 1.6 : 1.0);
 	float ang = atan(c.y, c.x);
 	float lobes = mn(vec3(cos(ang) * 2.2 + seed * 13.0, sin(ang) * 2.2, seed * 3.0));
 	float lobes2 = mn(vec3(cos(ang) * 5.0, sin(ang) * 5.0 + seed * 7.0, seed * 5.0 + 2.0));
 	float rim_r = 0.86 + (lobes - 0.5) * 0.42 + (lobes2 - 0.5) * 0.16;
+	float n = mn(q * 1.6);
 	float r = length(e) * 2.0 + (n - 0.5) * 0.18;
 	float blob = smoothstep(rim_r, rim_r - 0.07, r);
 	blob *= smoothstep(0.5, 0.45, max(abs(c.x), abs(c.y)));  // never cut by the quad's edge
 	if (blob < 0.01) {
 		discard;
 	}
+	float n2 = cheap ? mn(q * 3.7 + 4.0) : fbm3(q * 2.3 + 4.0);
 	// Rounded by the low sun, as if a ball, its inner lumps catching it with
 	// soft creases between them.
 	vec3 nrm = normalize(vec3(c.x * 2.0, c.y * 2.0, sqrt(max(1.0 - dot(c, c) * 4.0, 0.0)) + 0.2));
