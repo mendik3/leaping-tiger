@@ -260,6 +260,22 @@ const GOLF_FU_BOT_STRIKER_LOOK := 3.0
 # (water wheels)
 # (abacus)
 # (taiko drums)
+## Taiko drums (GolfFuTaikoDrums, hole data "taiko_drums"): a ball rolling
+## onto a skin faster than GOLF_FU_DRUM_MIN m/s pops GOLF_FU_DRUM_POP m/s up,
+## its pace turned along the drum's throw line (flying over rails and the
+## void until it lands). A fighter stepping onto a plain drum bounces
+## GOLF_FU_DRUM_BOUNCE m/s up, once. A beat drum BOOMs every GOLF_FU_DRUM_BEAT
+## s of the clock (the drummer raises the sticks GOLF_FU_DRUM_TELEGRAPH s
+## before: only seen) and throws every fighter on its skin onto its target in
+## a fixed GOLF_FU_DRUM_THROW_TIME s arc. Bots step onto a beat drum to ride
+## it only when the BOOM is due within GOLF_FU_DRUM_BOT_LEAD s.
+const GOLF_FU_DRUM_POP := 16.0
+const GOLF_FU_DRUM_MIN := 3.0
+const GOLF_FU_DRUM_BOUNCE := 5.0
+const GOLF_FU_DRUM_BEAT := 5.0
+const GOLF_FU_DRUM_TELEGRAPH := 0.8
+const GOLF_FU_DRUM_THROW_TIME := 1.0
+const GOLF_FU_DRUM_BOT_LEAD := 2.0
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
 # Builder C (moving floor): GOLF_FU_<FAMILY>_... below.
 const GOLF_FU_BLOCK_C_END := 0  ## (marks the end of builder C's block)
