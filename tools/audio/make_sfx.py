@@ -5969,7 +5969,7 @@ WIND_WARN_SECONDS = 0.8      # the wind dragon's inhale (GOLF_FU_WIND_WARN)
 WIND_GUST_SECONDS = 1.2      # its gust's push
 WIND_BREEZE_SECONDS = 4.0    # golf_fu_wind_breeze's loop length
 KICKER_MODES = [(210.0, 0.05), (470.0, 0.035), (980.0, 0.02), (1900.0, 0.01)]  # a hollow bamboo ramp
-BOOST_POPS = 14              # cracker pops in one firecracker strip burst
+BOOST_POPS = 14              # cracker pops in one rocket strip burst
 WHEEL_TURN_SECONDS = 2.8     # two paddle beats of GOLF_FU_WHEEL_BEAT (1.4 s)
 STREAM_SECONDS = 4.0         # long enough not to be heard repeating
 STREAM_BURBLES = 70          # bubbles in one stream loop
@@ -6578,8 +6578,8 @@ BELL_PRIME = "D3"
 # prime D3, a minor-third tierce (F3), quint A3, nominal D4, then G4, A4, D5
 # and short strike partials. A minor-third bell, so it sits in D minor.
 BELL_PARTIALS = [(0.5, 0.9, 3.4), (1.0, 1.0, 2.6), (1.189, 0.55, 2.0), (1.498, 0.4, 1.5), (2.0, 0.75, 1.2),
-                 (2.67, 0.35, 0.7), (3.0, 0.3, 0.5), (4.0, 0.25, 0.3), (5.9, 0.18, 0.12), (8.2, 0.14, 0.06),
-                 (11.3, 0.1, 0.03)]
+                 (2.67, 0.4, 0.9), (3.0, 0.35, 0.8), (4.0, 0.3, 0.6), (5.9, 0.2, 0.35), (8.2, 0.14, 0.2),
+                 (11.3, 0.1, 0.08)]
 BELL_WARBLE_HZ = 0.45          # each partial's split twin beats this much off: the big bell's 'wah-wah'
 COURT_TURN_SECONDS = 4.0
 COURT_DOOR_NOTES = ("D6", "A6")
@@ -6791,10 +6791,10 @@ def golf_fu_lantern_in(rng: np.random.Generator) -> np.ndarray:
     a rising chime (D6, then A6). Done in 0.38 s, before the twin's
     golf_fu_lantern_out."""
     out = silence(LANTERN_SECONDS)
-    place(out, _paper_whoosh(rng, 0.2, True), 0.0, 0.7)
-    place(out, _norm(click(rng, 0.004, 1500.0, 7000.0)), 0.0, 0.9)
+    place(out, _paper_whoosh(rng, 0.2, True), 0.0, 0.55)
+    place(out, _strike(rng, 1500.0, 7000.0, 0.005), 0.0, 1.0)
     a, b = LANTERN_IN_NOTES
-    place(out, _end_fade(_norm(vx.chime(pitch(a), 0.3, 0.08))), 0.0, 0.6)
+    place(out, _end_fade(_norm(vx.chime(pitch(a), 0.3, 0.08))), 0.0, 0.5)
     place(out, _end_fade(_norm(vx.chime(pitch(b), 0.26, 0.07))), 0.07, 0.5)
     return _end_fade(out, 0.05)
 
@@ -6920,10 +6920,10 @@ def golf_fu_bell_boom(rng: np.random.Generator) -> np.ndarray:
         twin = osc(f0 * ratio + BELL_WARBLE_HZ * ratio ** 0.5, len(t), ratio + 1.0)
         body += level * (osc(f0 * ratio, len(t), ratio) + 0.45 * twin) * decay(t, tc)
     body *= np.clip(t / 0.004, 0, 1)
-    out = 0.7 * _norm(body)
-    place(out, _strike(rng, 700.0, 4500.0, 0.014), 0.0, 1.3)
-    place(out, _norm(body_thump(120.0, 55.0, 0.5, 0.1)), 0.0, 0.7)
-    out = saturate(out, 1.4)
+    out = _norm(body)
+    place(out, _norm(body_thump(120.0, 55.0, 0.5, 0.1)), 0.0, 0.8)
+    out = 0.7 * saturate(out, 2.2)  # the bronze driven, so its mids carry
+    place(out, _strike(rng, 700.0, 4500.0, 0.014), 0.0, 1.0)  # the beam's strike on top, the loudest point
     return reverb(_end_fade(out, 0.5), rng, length=1.5, time_constant=0.5, wet=0.22, brightness=3500.0)
 
 
@@ -6933,7 +6933,8 @@ def golf_fu_bell_rattle(rng: np.random.Generator) -> np.ndarray:
     over a puff of dust."""
     out = silence(0.8)
     place(out, _puff(rng, 0.5, 2500.0, 0.01), 0.0, 0.4)
-    place(out, _norm(wood_tok(2200.0, 0.06, 0.006)), 0.0, 1.0)
+    place(out, _strike(rng, 1500.0, 6000.0, 0.005), 0.0, 1.2)
+    place(out, _norm(wood_tok(2200.0, 0.06, 0.006)), 0.0, 0.8)
     at = 0.035
     for i in range(16):
         tok = _norm(wood_tok(rng.uniform(1600, 2800), 0.06, 0.006))
@@ -6995,8 +6996,8 @@ def golf_fu_court_door(rng: np.random.Generator) -> np.ndarray:
     """A courtyard door lining up with a gate: a solid wooden 'thunk' as the
     ring's detent drops in, and a bright gold chime (D6 and A6)."""
     out = silence(0.7)
-    place(out, _strike(rng, 800.0, 4000.0, 0.01), 0.0, 0.8)
-    place(out, _norm(_hollow_knock(rng, HULL_MODES, 0.7, 0.4)), 0.0, 0.9)
+    place(out, _strike(rng, 800.0, 4000.0, 0.01), 0.0, 1.3)
+    place(out, _norm(_hollow_knock(rng, HULL_MODES, 0.7, 0.4)), 0.0, 0.8)
     a, b = COURT_DOOR_NOTES
     place(out, _end_fade(_norm(_ping(pitch(a), RING_BELL_MODES, 0.6, 0.2))), 0.005, 0.5)
     place(out, _end_fade(_norm(_ping(pitch(b), RING_BELL_MODES, 0.55, 0.18))), 0.06, 0.4)
@@ -7119,9 +7120,9 @@ def _golf_fu_pachinko_slot(rng: np.random.Generator, take: int) -> np.ndarray:
     and a quick knock off the slot's divider."""
     out = silence(0.4)
     place(out, _strike(rng, 800.0, 4000.0, 0.008), 0.0, 0.7)
-    place(out, _norm(_hollow_knock(rng, BAMBOO_MODES, 0.5 + 0.2 * take, 0.35)), 0.0, 1.0)
+    place(out, _norm(_hollow_knock(rng, BAMBOO_MODES, 0.55 + 0.05 * take, 0.35)), 0.0, 1.0)
     place(out, _norm(wood_tok(1300.0 + 200 * take, 0.06, 0.006)), 0.06 + 0.02 * take, 0.35)
-    return _end_fade(out, 0.04)
+    return saturate(_end_fade(out, 0.04), 1.6)
 
 
 def golf_fu_pachinko_slot_1(rng: np.random.Generator) -> np.ndarray:
