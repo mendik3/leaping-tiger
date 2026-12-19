@@ -221,6 +221,14 @@ func return_spot(id: int, radius: float) -> Vector3:
 		else:
 			back = back.clamp(-Rules.GOLF_FU_HALF + Vector2.ONE * keep, Rules.GOLF_FU_HALF - Vector2.ONE * keep)
 		pos = resolve_solid(resolve_solid(Vector3(back.x, 0, back.y), radius), radius)
+	# Back on its feet here: the flight that rang it out is over, and the
+	# Leg-skip guard measures from here (on a Bridge its progress had gone on
+	# with it past the entry end it comes back at: no second Ring-out).
+	var at := Vector2(pos.x, pos.z)
+	footing[id] = at
+	_footing_s[id] = progress_at(at)
+	_left_floor.erase(id)
+	_sanctioned.erase(id)
 	return pos
 
 
@@ -346,6 +354,8 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 	var spec := layout()
 	if winds(spec):
 		flat = GolfFuWalls.hold(spec, flat, radius)
+	for g: GolfFuGimmick in gimmicks:
+		flat = g.hold(self, flat, pos.y, radius)
 	return Vector3(flat.x, pos.y, flat.y)
 
 
@@ -353,7 +363,14 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 ## within Rules.GOLF_FU_SMASH_WALL_ROOM of one, past its own radius.
 func keeps_smashed(pos: Vector3, radius: float) -> bool:
 	var spec := layout()
-	return winds(spec) and GolfFuWalls.near(spec, Vector2(pos.x, pos.z), radius + Rules.GOLF_FU_SMASH_WALL_ROOM)
+	if not winds(spec):
+		return false
+	if GolfFuWalls.near(spec, Vector2(pos.x, pos.z), radius + Rules.GOLF_FU_SMASH_WALL_ROOM):
+		return true
+	for g: GolfFuGimmick in gimmicks:
+		if g.keeps_smashed(self, pos, radius):
+			return true
+	return false
 
 
 func blocks_swing(from: Vector3, to: Vector3) -> bool:
@@ -385,6 +402,53 @@ func friction_mult(pos: Vector3) -> float:
 	for g: GolfFuGimmick in gimmicks:
 		m *= g.friction_mult(self, pos)
 	return m
+
+
+func walk_mult(id: int, pos: Vector3) -> float:
+	var m := 1.0
+	for g: GolfFuGimmick in gimmicks:
+		m *= g.walk_mult(self, id, pos)
+	return m
+
+
+func sprint_ok(id: int, pos: Vector3) -> bool:
+	for g: GolfFuGimmick in gimmicks:
+		if not g.sprint_ok(self, id, pos):
+			return false
+	return true
+
+
+# --- Bots (BotBrain asks; GolfFuGimmick's bot hooks) ---------------------------
+
+## Floor pieces bot `id` should keep off now (every family's say).
+func bot_keep_off(id: int, at: Vector2, rivals: Array) -> Array:
+	var out := []
+	for g: GolfFuGimmick in gimmicks:
+		out.append_array(g.bot_keep_off(self, id, at, rivals))
+	return out
+
+
+## Where bot `id` walks instead of `to` (the first family with a say).
+func bot_goal(id: int, at: Vector2, to: Vector2) -> Vector2:
+	for g: GolfFuGimmick in gimmicks:
+		var there := g.bot_goal(self, id, at, to)
+		if there != to:
+			return there
+	return to
+
+
+## The families' say on bot `id`'s shot (GolfFuGimmick.bot_shot): {"wait":
+## true} if any holds it, else the first "aim" and "charge" given.
+func bot_shot(id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
+	var out := {}
+	for g: GolfFuGimmick in gimmicks:
+		var say := g.bot_shot(self, id, ball, aim, charge)
+		if bool(say.get("wait", false)):
+			return {"wait": true}
+		for k: String in ["aim", "charge"]:
+			if say.has(k) and not out.has(k):
+				out[k] = say[k]
+	return out
 
 
 # --- Solids and gimmick families ------------------------------------------------

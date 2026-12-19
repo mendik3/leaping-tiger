@@ -157,6 +157,31 @@ func friction_mult(_course: GolfFu, _pos: Vector3) -> float:
 	return 1.0
 
 
+## Multiplier on this fighter's walk here (Hazard.walk_mult: a carried ball).
+func walk_mult(_course: GolfFu, _id: int, _pos: Vector3) -> float:
+	return 1.0
+
+
+## Whether this fighter may sprint here (Hazard.sprint_ok: wading, carrying).
+func sprint_ok(_course: GolfFu, _id: int, _pos: Vector3) -> bool:
+	return true
+
+
+## A fighter (feet at height y, this radius) at `at` after the solids pushed
+## it, held on its side of this family's tall walls at any height (like
+## GolfFuWalls.hold): the spot it ends up at. Inside Fighter.step: a pure
+## function of the family's state and `course.clock`.
+func hold(_course: GolfFu, at: Vector2, _y: float, _radius: float) -> Vector2:
+	return at
+
+
+## Whether one of this family's tall walls (those hold() keeps) stopped a
+## Smash landing here (Hazard.keeps_smashed: the fighter stays in at zero
+## Balance), as GolfFuWalls.near does for edge walls.
+func keeps_smashed(_course: GolfFu, _pos: Vector3, _radius: float) -> bool:
+	return false
+
+
 # --- Floor pieces this family added (GolfFuFloor) ----------------------------
 
 ## Whether this spot of one of this family's pieces is floor now (false: a
@@ -170,6 +195,38 @@ func piece_open(_course: GolfFu, _piece: Dictionary, _at: Vector2) -> bool:
 ## GolfFuFloor.span; a see-saw's tilt).
 func piece_lift(_course: GolfFu, _piece: Dictionary, _t: float) -> float:
 	return 0.0
+
+
+# --- Bots (BotBrain's Golf-Fu play asks every family) ------------------------
+
+## The three bot hooks are the whole of a family's say in BotBrain's
+## Golf-Fu play (docs/golf-fu-engine.md, "Bots"): where not to walk, where
+## to walk instead, and what to do about a shot. All are asked on the
+## server's (and every rollback peer's) bots with the live course.
+
+## Floor pieces (indices in spec["floors"]) bot `id` at `at` should not walk
+## onto now (a see-saw with a rival on it, tiles that are not whole);
+## `rivals` are the other fighters' spots (x, z). Never the piece it is on.
+## Every family's answers count.
+func bot_keep_off(_course: GolfFu, _id: int, _at: Vector2, _rivals: Array) -> Array:
+	return []
+
+
+## Where bot `id` at `at` walks instead of `to` (a gate to wait at, its own
+## ball to pick up, a drum to step on): `to` if this family has no say. The
+## first family (in key order) with a say wins.
+func bot_goal(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
+	return to
+
+
+## Bot `id` is about to play its ball at `ball` along `aim`, letting go at
+## `charge` (0..1; 0 a tap). Return {} for no say, or any of: "wait": true
+## (hold it for now: a door not lined up, a gate shut, a ball to carry),
+## "aim": Vector2 (play it this way instead), "charge": float (this hard
+## instead: a lacquer putt, a kicker's pace). A wait from any family holds;
+## else the first family's aim and charge are taken.
+func bot_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2, _charge: float) -> Dictionary:
+	return {}
 
 
 # --- The snapshot (what the client's view shows) ------------------------------

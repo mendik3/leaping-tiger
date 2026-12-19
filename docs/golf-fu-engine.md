@@ -21,7 +21,7 @@ The modules in `scripts/shared/hazards/golf_fu/` are static and keep no state:
 | `sight.gd` | `GolfFuSight` | bots' sight lines (`clear_line`, `sight_ahead`, risky lines) |
 | `gimmick.gd` | `GolfFuGimmick` | the base class of a gimmick family: every hook, doing nothing, documented |
 | `gimmicks.gd` | `GolfFuGimmicks` | finds a hole's families, and their test holes, by file name; `RESERVED` key names |
-| `gimmicks/<key>.gd` | one per family | `bridges` (Bridges and Planks); skeletons `gong_gates` (B), `see_saws` and `crumbling_tiles` (C) |
+| `gimmicks/<key>.gd` | one per family | `bridges` (Bridges and Planks); `gong_gates` (B); builder C's `see_saws`, `crumbling_tiles`, `winds`, `carry`, `courts` (the turning courtyard) and `tide` (shallows, boats, floating lanterns) |
 
 Client side: `arena_views/golf_fu.gd` is the hole's view; `golf_fu_floor_view.gd` draws walls and has `build_deck()` for deck-like pieces; `arena_views/golf_fu/gimmick_view.gd` is the base of a family's look; `arena_views/golf_fu_props.gd` (`GolfFuProps`) and `scripts/client/golf_fu_fx/` (`GolfFuFx`) are the prop and effect kits.
 
@@ -59,11 +59,26 @@ Override only what you need (`gimmick.gd` documents each). Each is handed the `G
 | `cup_at(course, cup) -> Vector2` | everyone asking `course.cup()` | the moving cup (the roll, bots and `to_cup` follow; draw your own flag) |
 | `solids(course, t, out)` | collisions | `GolfFuSolids.disc` / `segment` with `owner = key`, a `tag` and your own `bounce` |
 | `fighter_drift`, `move_mult`, `friction_mult` | inside `Fighter.step` | pure functions of your state and `course.clock` |
+| `walk_mult(course, id, pos)`, `sprint_ok(course, id, pos)` | inside `Fighter.step` (Hazard's per-fighter hooks) | **the** per-fighter surface API: anything that slows one fighter (a carried ball 0.75x, wading) or stops it sprinting; the course multiplies every family's `walk_mult` and needs every `sprint_ok` |
+| `hold(course, at, y, radius)` | inside `Fighter.step` (`resolve_solid`, after the walls) | your own tall walls, held at any height (the courtyard ring) |
+| `keeps_smashed(course, pos, radius) -> bool` | a Smash lands (`Hazard.keeps_smashed`) | true where one of your `hold` walls stopped it: it stays in, at zero Balance, as at edge walls (else it is flung on, caught again, forever) |
+| `bot_keep_off`, `bot_goal`, `bot_shot` | the Golf-Fu bot | the bot API, see "Bots" below |
 | `piece_open(course, piece, at)`, `piece_lift(course, piece, t)` | the floor asks | a gone tile, a tilted deck; floor, rails, heights and progress follow |
 | `to_array()`, `apply_array(view)` | snapshots | what your view needs |
 | `leave(id)` | a fighter left | forget it |
 
-Not here yet: per-fighter movement (a carrying fighter at 0.75x, no sprint) belongs to step 2's fighter rules.
+
+## Bots
+
+`BotBrain` plays every hole on its own (lines, stands, rescues); a family only
+says where its gimmick changes that, through three hooks, and every family uses
+these and nothing else (no family names in `bot_brain.gd`):
+
+- `bot_keep_off(course, id, at, rivals) -> Array`: floor piece indices not to walk onto now (a see-saw with a rival on it, tiles not whole, the Plank before a gust). `rivals` are the other fighters' (x, z). Never the piece the bot stands on. Every family's answers count.
+- `bot_goal(course, id, at, to) -> Vector2`: somewhere to walk instead of `to` (a gate to wait at, the ball to carry, a drum to step on). The first family with a say wins.
+- `bot_shot(course, id, ball, aim, charge) -> Dictionary`: the bot is about to play its ball along `aim`, letting go at `charge` (0..1, 0 a tap). `{}` for no say; `{"wait": true}` holds it (the bot walks and waits as usual, and it counts as no stall); `{"aim": Vector2}` and/or `{"charge": float}` play it differently. A wait from any family holds; else the first aim and charge given are used.
+
+Test them with lone bots of every archetype on your test hole (`GolfFuSolo.every_archetype`).
 
 ## State rules
 
@@ -81,10 +96,10 @@ Not here yet: per-fighter movement (a carrying fighter at 0.75x, no sprint) belo
 - Where a piece overlaps the band, the band wins.
 - Over the void, height and progress run straight from the band's value where each line along the piece leaves the band to the band's where it reaches it again (`GOLF_FU_PIECE_LINES` lines across its width, in proportion between them), plus `piece_lift`. Nothing steps at a mouth, also on sloping Legs and slanted pieces (`test_bridges`).
 - `GolfFu.progress_at(at)` is how far along the hole a spot is (right on a Bridge too; the footing, the Front-runner and the Leg-skip guard use it); `GolfFu.cup()` is where the cup is.
-- A piece with `footing: false` (every Bridge) never becomes a fighter's footing: a fighter rung out from it comes back at the end it stepped on from, and a ball Dunked off it at the end nearer where it was struck from.
+- A piece with `footing: false` (every Bridge) never becomes a fighter's footing: a fighter rung out from it comes back at the end it stepped on from (and the Leg-skip guard then measures from there: `return_spot` resets its footing, so a long Bridge never rings it out again; `tests/hazards/test_golf_fu_bridge_returns.gd` checks every Bridge kind), and a ball Dunked off it at the end nearer where it was struck from.
 - Rails: a ball leaving the floor is pushed back across whichever part it is most on, if that edge has a rail or a wall and no family lets it over. A railless piece, an `open` stretch or `void_edges` lets it fall: a Dunk.
 - Pass `course` for the live floor, `null` for the fixed shape (view meshes, bots' sight lines).
-- A round piece (the courtyard's disc) is not a strip: builder C adds a disc kind to `floor.gd` (the one family builder who may touch that file).
+- A round piece (the courtyard's disc) is not a strip: `GolfFuFloor.disc()` makes one (`"disc": true`, `a == b ==` its centre, `half` its radius); over it height, slope and progress are the band's at the nearest centreline point.
 - Bots walk onto a piece to play a ball resting on it, aim along it, and treat a Plank's sides as open edges.
 
 ## Walls
