@@ -159,6 +159,17 @@ const GOLF_FU_LEG_GAP := 5.0
 ## On a winding hole the balls tee off side by side across the fairway, at
 ## most GOLF_FU_TEE_SPACING apart and never closer than this to a rail (m).
 const GOLF_FU_TEE_RAIL := 1.5  ## past a heavy's radius plus the 0.75 m a fighter keeps behind its ball
+## Walls on a winding hole (GolfFuWalls: Hedges, balustrades, bamboo walls)
+## stop fighters at any height. A wall holds a fighter by where it is: within
+## GOLF_FU_WALL_DEPTH m past the edge it is put back on the side of the
+## depth's middle it is on, so it holds anything that moves less than half
+## the depth plus a radius in one tick (KNOCKBACK_SPEED_MAX moves 0.93 m), and
+## stays well inside GOLF_FU_LEG_GAP.
+const GOLF_FU_WALL_DEPTH := 1.4
+## A Hedge is needed where a Leg's edge comes within GOLF_FU_HEDGE_GAP m of a
+## Leg more than GOLF_FU_HEDGE_APART m of path away (GolfFuWalls.hedges_needed).
+const GOLF_FU_HEDGE_GAP := 8.5
+const GOLF_FU_HEDGE_APART := 40.0
 ## Optional keys for every winding hole (GolfFu.course resolves them once):
 ## - widths: the half-width at each waypoint (at a bend, its middle), eased
 ##   in and out between them like heights; "width" alone keeps it even. Add a
