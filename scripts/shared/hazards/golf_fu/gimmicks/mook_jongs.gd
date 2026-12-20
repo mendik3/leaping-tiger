@@ -141,7 +141,7 @@ func solids(course: GolfFu, t: float, out: Array) -> void:
 	for i in list.size():
 		var d: Dictionary = list[i]
 		var at: Vector2 = d["at"]
-		out.append(GolfFuSolids.disc(at, Rules.GOLF_FU_MOOK_POST, 1.8, Vector2.ZERO, key, i))
+		out.append(GolfFuSolids.disc(at, Rules.GOLF_FU_MOOK_POST, Rules.GOLF_FU_MOOK_POST_TOP, Vector2.ZERO, key, i))
 		if is_open(d, t):
 			continue
 		var a := angle(spec, i, t)
@@ -220,7 +220,7 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 					"turned": lone, "way": spin[i]})
 				continue
 			var out := (p - at).normalized() if not p.is_equal_approx(at) else swing.normalized()
-			var dir := (swing.normalized() + out * 0.5).normalized()
+			var dir := (swing.normalized() + out * Rules.GOLF_FU_MOOK_OUTWARD).normalized()
 			# One strike a pass, landed or not (Armor or a rooted Lotus Dance takes
 			# the drain once, not every tick it stays in the arm's way).
 			last_hit[i][id] = t
@@ -675,6 +675,11 @@ func _round(course: GolfFu, radius: float, at: Vector2, to: Vector2, c: Vector2,
 		if GolfFuFloor.room(course, course.layout(), spot) >= radius:
 			return way
 	return d.normalized().rotated(sides[0] * turn)
+
+
+## Each dummy's turn (what a Parry changed), for the client's view.
+func to_array() -> Array:
+	return [angle0.duplicate(), turned.duplicate(), spin.duplicate()]
 
 
 func apply_array(view: Array) -> void:

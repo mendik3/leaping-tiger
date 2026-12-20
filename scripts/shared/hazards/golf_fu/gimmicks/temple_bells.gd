@@ -75,7 +75,7 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		var was: Vector2 = last_vel.get(id, Vector2.ZERO)
-		if not f.is_in() or f.pos.y > 2.0:
+		if not f.is_in() or f.pos.y > Rules.GOLF_FU_BELL_TOP:
 			continue
 		var p := Vector2(f.pos.x, f.pos.z)
 		for i in list.size():

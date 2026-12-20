@@ -102,7 +102,7 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 		# A ball under the paddle as it comes down is batted along with it.
 		for id: int in owners:
 			var shot: GongBall = course.balls[id]
-			if course.is_lost(id) or shot.pos.y > 1.0:
+			if course.is_lost(id) or shot.pos.y > Rules.GOLF_FU_WHEEL_BALL_TOP:
 				continue
 			var at := Vector2(shot.pos.x, shot.pos.z)
 			if strip_distance(w, at) < Rules.GOLF_FU_WHEEL_HALF + Rules.GONG_BALL_RADIUS:
