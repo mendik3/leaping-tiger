@@ -215,13 +215,26 @@ func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 
 
 ## Bots putt through a gate from within GOLF_FU_COURT_BOT_NEAR m only when a
-## door will be lined up with it as the ball gets there (+-GOLF_FU_COURT_BOT_SLACK s) (at GOLF_FU_COURT_BOT_PACE m/s, after GOLF_FU_COURT_BOT_DELAY
-## s of charging).
-func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
-	return {"wait": true} if _hold(course, ball, aim) else {}
+## door will be lined up with it as the ball gets there (+-GOLF_FU_COURT_BOT_SLACK s).
+## The ball's way there is reckoned from the shot's own charge (a Fighter's
+## power taken as 1; a tap at GOLF_FU_PONDS_BOT_TAP m/s), after
+## GOLF_FU_COURT_BOT_DELAY s of charging per full charge.
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
+	return {"wait": true} if _hold(course, ball, aim, charge) else {}
 
 
-func _hold(course: GolfFu, ball: Vector2, aim: Vector2) -> bool:
+## Seconds from a bot's press until a ball struck at `charge` has rolled `dist` m
+## (INF if it stops first).
+static func bot_arrival(charge: float, dist: float) -> float:
+	var v0 := Rules.GOLF_FU_PONDS_BOT_TAP if charge <= 0.0 \
+		else Rules.PROP_KICK_MIN + charge * (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+	var left := v0 * v0 - 2.0 * Rules.GONG_BALL_FRICTION * dist
+	if left < 0.0:
+		return INF
+	return maxf(charge, 0.0) * Rules.GOLF_FU_COURT_BOT_DELAY + (v0 - sqrt(left)) / Rules.GONG_BALL_FRICTION
+
+
+func _hold(course: GolfFu, ball: Vector2, aim: Vector2, charge: float) -> bool:
 	for ring: Dictionary in course.layout().get("court_rings", []):
 		var cross := _crossing(ring, ball, ball + aim.normalized() * Rules.GOLF_FU_COURT_BOT_LOOK)
 		if cross == Vector2.INF:
@@ -232,7 +245,12 @@ func _hold(course: GolfFu, ball: Vector2, aim: Vector2) -> bool:
 			return false  # into the wall whatever: no use waiting
 		if ball.distance_to(cross) > Rules.GOLF_FU_COURT_BOT_NEAR:
 			return false  # too far to time: it rolls up to the gate first
-		var when := course.clock + Rules.GOLF_FU_COURT_BOT_DELAY + ball.distance_to(cross) / Rules.GOLF_FU_COURT_BOT_PACE
+		# (it meets the wall's face, a ball's radius and the wall's half-thickness short of the rim)
+		var face := ball.distance_to(cross) - Rules.GONG_BALL_RADIUS - Rules.GOLF_FU_COURT_WALL
+		var arrive := bot_arrival(charge, maxf(face, 0.0))
+		if arrive == INF:
+			return false  # stops short of the wall: no use waiting
+		var when := course.clock + arrive
 		for k: float in [-1.0, 0.0, 1.0]:
 			if not open_at(ring, phi, when + k * Rules.GOLF_FU_COURT_BOT_SLACK):
 				return true
