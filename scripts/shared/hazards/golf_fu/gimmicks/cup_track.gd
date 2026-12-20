@@ -5,8 +5,9 @@ extends GolfFuGimmick
 ## back once a period, a smooth sine of the hole's clock (centred on the
 ## groove's middle, starting there). A ball holes only where the cup is now
 ## (GolfFu.cup follows cup_at). No state for the cup: the client works it
-## out from the fight time (only each golfer's animal, for the bots). Hole data "cup_track": [across from, across to, period],
-## across the path at the hole's cup. Bots lead it (bot_goal). Its look:
+## out from the fight time (only each golfer's animal, for the bots). Hole
+## data "cup_track": [across from, across to, period], across the path at the
+## hole's cup. Bots lead it (bot_goal). Its look:
 ## arena_views/golf_fu/cup_track.gd (it draws the cup and its flag).
 
 
