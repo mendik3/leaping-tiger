@@ -49,8 +49,8 @@ func test_bots_from_the_streams_and_slots() -> void:
 	var limit := GolfFuHoleChecks.budget(HOLE, STROKES)
 	GolfFuHoleChecks.from_spot(t, HOLE, "elephant", 60.0, 2.8, limit)  # stream 1, near its pool
 	GolfFuHoleChecks.from_spot(t, HOLE, "mouse", 118.0, -2.0, limit)  # above the board
-	GolfFuHoleChecks.from_spot(t, HOLE, "tiger", 142.0, -1.1, limit, 3)  # in the sand slot
-	GolfFuHoleChecks.from_spot(t, HOLE, "duck", 160.0, 3.3, limit, 5)  # stream 2, near its pool
+	GolfFuHoleChecks.from_spot(t, HOLE, "tiger", 142.0, 1.1, limit, 3)  # in the sand slot
+	GolfFuHoleChecks.from_spot(t, HOLE, "duck", 178.0, -3.3, limit, 5)  # stream 2, near its pool
 	GolfFuHoleChecks.from_spot(t, HOLE, "panda", 240.0, 2.6, limit, 9)  # stream 3, past wheel 2
 	t.done()
 
@@ -73,4 +73,34 @@ func test_rollback_down_the_board() -> void:
 			GolfFuTestKit.put(m.sim.fighters[id], spot - Vector2(0.0, 0.0) + (GolfFuPath.path_at(GolfFuPath.course(HOLE), 119.0)[1] as Vector2) * -1.6))
 	var ev: Dictionary = counts["events"]
 	t.check(int(ev.get("golf_fu_pegs_ping", 0)) >= 1, "the rollback run saw a ball down the board (%d pings)" % int(ev.get("golf_fu_pegs_ping", 0)))
+	t.done()
+
+
+## A bot whose ball was Dunked back above the board plays another slant down
+## it, so a line that ended in the koi pond is not played over and over.
+func test_bots_change_their_line_down_the_board_after_a_dunk() -> void:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	var pegs := course.family("pegs") as GolfFuPegs
+	var ball := GolfFuPath.path_point(spec, 114.0, -1.6)
+	var goal := GolfFuPath.path_point(spec, 140.0, 0.0)
+	var lines: Array[Vector2] = []
+	for tries in Rules.GOLF_FU_PEGS_BOT_TURNS.size():
+		var aim := pegs.aim_goal(course, ball, goal, tries)
+		t.check(not aim in lines, "try %d aims somewhere new (%s)" % [tries, aim])
+		lines.append(aim)
+	t.done()
+
+
+## A family's bot_shot turns a lined-up shot by at most GOLF_FU_BOT_AIM_TURN,
+## so the ball stays inside the Swing's arc.
+func test_a_family_turns_a_bot_shot_only_a_little() -> void:
+	var say := GolfFuZones.bot_aim(Vector2.ZERO, Vector2.RIGHT, Vector2(0, 10))
+	var aim: Vector2 = say.get("aim", Vector2.RIGHT)
+	t.check(is_equal_approx(absf(Vector2.RIGHT.angle_to(aim)), Rules.GOLF_FU_BOT_AIM_TURN),
+		"a quarter turn asked for is capped at %.2f rad (%.2f)" % [Rules.GOLF_FU_BOT_AIM_TURN, Vector2.RIGHT.angle_to(aim)])
+	say = GolfFuZones.bot_aim(Vector2.ZERO, Vector2.RIGHT, Vector2(10, 1))
+	aim = say.get("aim", Vector2.RIGHT)
+	t.check(aim.is_equal_approx(Vector2(10, 1).normalized()), "a small turn is played as asked")
 	t.done()

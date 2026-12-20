@@ -56,3 +56,36 @@ func test_rollback_with_a_carried_ball() -> void:
 	var ev: Dictionary = counts["events"]
 	t.check(int(ev.get("golf_fu_carry_pickup", 0)) >= 1, "the rollback run saw a ball carried (%d pickups)" % int(ev.get("golf_fu_carry_pickup", 0)))
 	t.done()
+
+
+## Rollback: a fighter is knocked into the courtyard's bell (square to its
+## frame, clear of the posts) with a rival's ball resting by it, so the boom
+## and the shake replay exactly.
+func test_rollback_with_a_bell_boom() -> void:
+	var poke := func(m: MatchSim, tick: int) -> void:
+		if tick != 300:
+			return
+		var course := m.sim.hazard as GolfFu
+		var bell: Dictionary = GolfFuTempleBells.bells(course.layout())[0]
+		var c: Vector2 = bell["at"]
+		var along: Vector2 = (bell["along"] as Vector2).normalized()
+		var square := Vector2(-along.y, along.x)
+		if not course.on_floor(c + square * 4.0, 0.0, 1.0):
+			square = -square  # the rival's ball rests on the courtyard's floor
+		var ids: Array = m.sim.fighters.keys()
+		ids.sort()
+		var f: Fighter = m.sim.fighters[ids[0]]
+		if f.is_in():
+			GolfFuTestKit.put(f, c - square * (Rules.GOLF_FU_BELL_SOLID + 1.6))
+			f.state = Fighter.State.NORMAL
+			f.launch(Vector3(square.x * 11.0, 1.0, square.y * 11.0))
+		if not course.is_lost(ids[1]):
+			var near := c + square * 4.0
+			var ball := course.ball_for(ids[1])
+			ball.pos = Vector3(near.x, course.floor_height(near), near.y)
+			ball.vel = Vector3.ZERO
+	var got := GolfFuTestKit.rollback(t, HOLE, 900, poke)
+	var ev: Dictionary = got["events"]
+	t.check(int(ev.get("golf_fu_temple_bells_boom", 0)) >= 1, "the rollback run saw the bell ring (%d)" % int(ev.get("golf_fu_temple_bells_boom", 0)))
+	t.check(int(ev.get("golf_fu_temple_bells_jolt", 0)) >= 1, "and shake a ball (%d)" % int(ev.get("golf_fu_temple_bells_jolt", 0)))
+	t.done()

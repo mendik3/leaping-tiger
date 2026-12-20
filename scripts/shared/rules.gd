@@ -775,8 +775,10 @@ const GOLF_FU_COURSES := {
 	# mountain from 6.5 m to 0. Stream 1 (off the start line) ends in its
 	# plunge pool; the mill wheel bats balls back in its gate beside the dry
 	# lane; the pachinko board (s 124-139, 2.6 m down) sorts balls into a koi
-	# pond, sand, a rocket strip and stream 2; the second wheel hangs over
-	# stream 3 by the punchbowl green.
+	# pond, sand, a rocket strip and stream 2 (right to left going down, so
+	# stream 2 runs along the inside of the next bend); the second wheel hangs over
+	# stream 3 by the punchbowl green, batting balls on with the flow (one batting
+	# back over a stream would bounce a ball between paddle and flow forever).
 	"waterfall_run": {"title": "Waterfall Run",
 		"path": [Vector2(-46, -44), Vector2(-38, -44), Vector2(-10, -44), Vector2(24, -44), Vector2(40, -28),
 			Vector2(18, -12), Vector2(8, -12), Vector2(-8, -12), Vector2(-34, -12), Vector2(-46, 4), Vector2(-26, 20),
@@ -784,14 +786,14 @@ const GOLF_FU_COURSES := {
 		"width": 6.5, "bend": 12.0,
 		"stations": [Vector2(0, 8.0), Vector2(20, 8.0), Vector2(40, 4.5), Vector2(222, 4.5), Vector2(232, 6.0)],
 		"heights": [6.5, 6.5, 6.3, 6.0, 4.8, 4.4, 4.4, 1.8, 1.5, 1.1, 0.6, 0.0],
-		"streams": [[14.0, 68.0, 1.6, 4.0], [144.5, 164.0, 2.4, 4.3], [212.0, 263.5, 1.4, 4.0]],
-		"ponds": [Vector3(69, 2.8, 1.7), Vector3(146.5, -3.3, 1.1), Vector3(165.5, 3.3, 1.3), Vector3(264, 2.7, 1.7)],
+		"streams": [[14.0, 68.0, 1.6, 4.0], [144.5, 187.5, -4.3, -2.4], [212.0, 263.5, 1.4, 4.0]],
+		"ponds": [Vector3(69, 2.8, 1.7), Vector3(146.5, 3.3, 1.1), Vector3(188, -2.9, 1.5), Vector3(264, 2.7, 1.7)],
 		"pegs": [[124.0, 139.0, 2.4, [-2.25, 0.0, 2.25], 5.0]],
-		"rocket_strips": [[144.5, 149.0, 0.3, 2.1], [244.0, 248.0, -4.0, -0.8]],
-		"water_wheels": [[103.0, 0.6, 4.4, -1, 0.0], [236.0, 0.6, 4.4, -1, 0.5]],
+		"rocket_strips": [[144.5, 149.0, -2.1, -0.3], [244.0, 248.0, -4.0, -0.8]],
+		"water_wheels": [[103.0, 0.6, 4.4, -1, 0.0], [236.0, 0.6, 4.4, 1, 0.5]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(271, -0.5),
 			"bumpers": [Vector3(40, -3.4, 1.1)],
-			"sand": [Rect2(144.5, -2.1, 4.5, 1.8), Rect2(220, -4.0, 8, 2.5)],
+			"sand": [Rect2(144.5, 0.3, 4.5, 1.8), Rect2(220, -4.0, 8, 2.5)],
 			"mounds": [Vector4(271, -0.5, 3.2, -0.5)]}},
 	# Bell Temple (docs/golf-fu-course.md, hole 5): a tee court and a long
 	# first Leg (the quiet lane outside a row of stone lanterns ends at a
