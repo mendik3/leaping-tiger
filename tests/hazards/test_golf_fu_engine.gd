@@ -52,7 +52,7 @@ func test_width_tapers_smoothly_between_waypoints() -> void:
 		steepest = maxf(steepest, absf(GolfFu.width_at(spec, s + 0.1) - GolfFu.width_at(spec, s)) / 0.1)
 		s += 0.1
 	t.check(steepest < 0.2, "it tapers gently, never by more than 0.2 m per m (%.3f)" % steepest)
-	var old: Dictionary = GolfFu.course("serpent_switchback")
+	var old := {"width": 5.0}  # (a hole with only a "width")
 	t.check(is_equal_approx(GolfFu.width_at(old, 10.0), float(old["width"])) and GolfFu.widest(old) == float(old["width"]),
 		"a hole with no widths keeps its one width all along")
 	# The floor's edge follows it, at a wide and a narrow stretch.
@@ -125,8 +125,6 @@ func test_furniture_placed_along_the_path() -> void:
 		"a bunker placed along the path bends with it")
 	var m: Vector4 = (spec["mounds"] as Array).back()
 	t.check(GolfFu.terrain_at(spec, Vector2(m.x, m.y)) > GolfFu.path_height(spec, 30.0).x + 0.35, "a mound placed along the path rises there")
-	t.check(not GolfFu.course("ember_links").has("mounds") and GolfFu.course("ember_links")["bumpers"] == Rules.GOLF_FU_COURSES["ember_links"]["bumpers"],
-		"a hole with no path furniture plays on its own lists unchanged")
 	t.done()
 
 
@@ -251,9 +249,11 @@ func test_knocked_across_to_another_leg_comes_back_on_its_own() -> void:
 	var cases := 0
 	var worst := 0.0
 	var detail := ""
-	for hole: String in ["serpent_switchback", "pagoda_spiral"]:
+	# Where a Leg runs beside another: the test hole's U, and Lantern Banks'
+	# return Leg beside its tee Leg.
+	for hole: String in [HOLE, "lantern_banks"]:
 		var spec := GolfFu.course(hole)
-		for along: float in ([29.0, 32.0, 35.0, 38.0] if hole == "serpent_switchback" else [2.0, 5.0, 8.0, 11.0]):
+		for along: float in ([8.0, 12.0, 16.0, 70.0, 74.0] if hole == HOLE else [20.0, 30.0, 40.0, 110.0, 120.0]):
 			for victim: String in ["mouse", "tiger", "elephant"]:
 				for charge: float in [0.4, 0.7, 1.0]:
 					for drained: bool in [false, true]:
@@ -267,8 +267,9 @@ func test_knocked_across_to_another_leg_comes_back_on_its_own() -> void:
 							worst = off
 							detail = "%s %s at %.0f m, charge %.1f%s: back at %.1f m" % [hole, victim, along, charge,
 								" drained" if drained else "", float(r["back"])]
-	t.check(cases >= 20, "real strikes ring golfers out toward another leg (%d Ring-outs)" % cases)
-	t.check(touched >= 1, "some of them touch down on the other leg mid-Knockback first (%d)" % touched)
+	# (The old holes' close hairpins let some touch down on the other Leg
+	# first; the course's Legs are now kept out of such reach.)
+	t.check(cases >= 20, "real strikes ring golfers out toward another leg (%d Ring-outs, %d touching down there first)" % [cases, touched])
 	t.check(worst < 8.0, "every one comes back within 8 m along the path of where it stood (worst %.1f m: %s)" % [worst, detail])
 	t.done()
 
@@ -558,20 +559,20 @@ func test_prediction_replay_on_the_test_hole() -> void:
 
 
 func test_the_room_picks_one_hole_or_the_full_course() -> void:
-	t.check(Rules.clean_hole("nonsense") == Rules.GOLF_FU_FULL_COURSE and Rules.clean_hole("pagoda_spiral") == "pagoda_spiral",
+	t.check(Rules.clean_hole("nonsense") == Rules.GOLF_FU_FULL_COURSE and Rules.clean_hole("cloud_stair") == "cloud_stair",
 		"a hole choice is a hole or the full course")
 	var room := Room.new("HOLES")
 	room.add_player(1, "Solo", "tiger")
 	room.set_mode(Rules.MODE_GOLF_FU)
 	t.check(room.hole_choice == Rules.GOLF_FU_FULL_COURSE, "a Room starts on the full course")
-	room.set_hole("pagoda_spiral")
-	t.check(room.hole_choice == "pagoda_spiral", "and can pick one hole")
+	room.set_hole("cloud_stair")
+	t.check(room.hole_choice == "cloud_stair", "and can pick one hole")
 	t.check(room.start_match().is_empty(), "the match starts")
 	var game := room.session.match_sim
-	t.check(game.sim.hazard.arena_id == "pagoda_spiral" and game.hole_count() == 1, "it plays that hole")
+	t.check(game.sim.hazard.arena_id == "cloud_stair" and game.hole_count() == 1, "it plays that hole")
 	var peer := Room.match_from({"entries": [{"id": 1, "animal": "tiger"}], "arena": room.arena_choice, "twists": false,
-		"teams": false, "seed": 5, "mode": Rules.MODE_GOLF_FU, "hole": "pagoda_spiral"})
-	t.check(peer.one_hole == "pagoda_spiral" and peer.sim.hazard.arena_id == "pagoda_spiral", "every peer builds the same one-hole match")
+		"teams": false, "seed": 5, "mode": Rules.MODE_GOLF_FU, "hole": "cloud_stair"})
+	t.check(peer.one_hole == "cloud_stair" and peer.sim.hazard.arena_id == "cloud_stair", "every peer builds the same one-hole match")
 	game.sim.phase = RoundSim.Phase.FIGHT
 	var course := game.sim.hazard as GolfFu
 	var cup: Vector2 = course.layout()["cup"]
@@ -595,7 +596,7 @@ func test_the_room_picks_one_hole_or_the_full_course() -> void:
 	t.check(other.hole_choice == HOLE, "and taken on a --test-holes host")
 	other.set_hole("bamboo_bend")
 	other.start_match()
-	other.set_hole("pagoda_spiral")
+	other.set_hole("cloud_stair")
 	t.check(other.hole_choice == "bamboo_bend", "the choice is locked during a Match")
 	var full := MatchSim.new()
 	full.setup([{"id": 1, "animal": "tiger"}], "dojo", false, false, 3, false, 1, false, true)

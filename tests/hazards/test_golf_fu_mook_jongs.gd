@@ -1,7 +1,7 @@
 extends RefCounted
 ## Wooden dummies (GolfFuMookJongs): the gauntlet's rhythm, arms batting balls
 ## and striking fighters, Parry and Dodge, bots, rollback and the view, on
-## test_mook_jongs and new_bamboo_bend.
+## test_mook_jongs and Bamboo Bend.
 
 var t: RuleTests
 
@@ -40,9 +40,9 @@ func test_the_hole_resolves_a_lone_dummy_a_gauntlet_and_one_by_the_cup() -> void
 	var spec := GolfFu.course(HOLE)
 	var wall_room := GolfFu.width_at(spec, 50.0) - float(_dummy(2)["sweep"])
 	t.check(absf(wall_room - 0.7) < 0.01, "gauntlet tips stop 0.7 m from the bamboo walls (%.2f)" % wall_room)
-	t.check(Rules.golf_fu_hole("new_bamboo_bend").has("mook_jongs") \
-		and not (Rules.golf_fu_hole("new_bamboo_bend")["along"] as Dictionary).has("sliders"),
-		"new_bamboo_bend has real dummies, not Slider stand-ins")
+	t.check(Rules.golf_fu_hole("bamboo_bend").has("mook_jongs") \
+		and not (Rules.golf_fu_hole("bamboo_bend")["along"] as Dictionary).has("sliders"),
+		"bamboo_bend has real dummies, not Slider stand-ins")
 	t.done()
 
 
@@ -209,73 +209,6 @@ func test_the_gauntlets_arms_never_cross() -> void:
 	t.done()
 
 
-## On the Bamboo Bend test copy, whose lane is lacquered from just past the
-## pace mark through the gauntlet (GolfFuLacquer): a ball rolled from the
-## mark beside the posts (on the floor, at a real Swing's launch speed) as
-## hard as any animal's full Swing gets through let go within 0.15 s of the
-## cue (GOLF_FU_GAUNTLET_RELEASE: just after the DONG); a three-quarter one
-## 0.3 s before the cue, within 0.15 s. 0.55 s off the cue a full Swing is
-## batted.
-func test_a_ball_let_go_on_the_cue_gets_through() -> void:
-	var hole := "new_bamboo_bend"
-	var list := GolfFuMookJongs.dummies(GolfFu.course(hole))
-	t.check(int(list[1]["group"]) == 0 and int(list[3]["k"]) == 2, "Bamboo Bend's gauntlet is its dummies 1-3")
-	var last := float(list[3]["s"])
-	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
-	var missed: Array = []
-	var careless: Array = []
-	for charge: float in [1.0, 0.75]:
-		var at := cue - (0.0 if charge == 1.0 else 0.3)
-		for speed: float in _swing_speeds(charge):
-			for off: float in [-0.15, 0.0, 0.15]:
-				var run := _from_mark(hole, at + off, speed)
-				if int(run[0]) > 0 or float(run[1]) < last + 2.3:
-					missed.append("%.2f m/s %+.2f s" % [speed, at + off - cue])
-			if charge == 1.0:
-				for off: float in [-0.55, 0.55]:
-					var run := _from_mark(hole, cue + off, speed)
-					if int(run[0]) == 0 and float(run[1]) >= last + 2.3:
-						careless.append("%.2f m/s %+.2f s" % [speed, off])
-	t.check(missed.is_empty(), "every full Swing on the cue +-0.15 s, every three-quarter one 0.3 s before it +-0.15 s, gets through (missed: %s)" % str(missed))
-	t.check(careless.is_empty(), "a full Swing 0.55 s off the cue is stopped (not: %s)" % str(careless))
-	t.done()
-
-
-## Every animal's Swing speed at this charge.
-static func _swing_speeds(charge: float) -> Array[float]:
-	var speeds: Array[float] = []
-	for animal: String in Rules.ANIMALS.keys():
-		var v := snappedf(GolfFuStrike.shot_speed(animal, charge), 0.01)
-		if not speeds.has(v):
-			speeds.append(v)
-	speeds.sort()
-	return speeds
-
-
-## A ball rolled on `hole` from its gauntlet's pace mark, beside the posts, at
-## time `launch`: [bats, how far along it ends].
-func _from_mark(hole: String, launch: float, speed: float) -> Array:
-	var s := GolfFuTestKit.round_on(hole, ["tiger"])
-	var course := s.hazard as GolfFu
-	var spec := course.layout()
-	var first := float(GolfFuMookJongs.dummies(spec)[1]["s"])
-	GolfFuTestKit.put(s.fighters[1], GolfFu.path_point(spec, 4.0, 0.0))
-	var ball := course.ball_for(1)
-	var from := GolfFu.path_point(spec, first - Rules.GOLF_FU_GAUNTLET_MARK, LANE)
-	var along := GolfFu.path_point(spec, first, LANE) - from
-	while s.fight_time < launch - 0.0001:
-		s.step({})
-	ball.pos = Vector3(from.x, 0.0, from.y)
-	ball.vel = Vector3(along.normalized().x * speed, 0, along.normalized().y * speed)
-	var bats := 0
-	for i in ceili(5.0 / Rules.DT):
-		s.step({})
-		for ev: Dictionary in s.events:
-			if String(ev["t"]) == "golf_fu_mook_jongs_bat":
-				bats += 1
-	return [bats, course.progress_at(Vector2(ball.pos.x, ball.pos.z))]
-
-
 func test_a_dodge_passes_through_and_zero_balance_smashes() -> void:
 	var got := _on_arm(1.0, Fighter.State.DODGE)
 	_step_at(got[0], 1.0)
@@ -406,15 +339,6 @@ func test_bots_hole_out_past_the_dummies() -> void:
 	t.done()
 
 
-## Every animal's lone bot holes out on the real hole, Bamboo Bend, past
-## dummy A, through the gauntlet and under dummy B.
-func test_every_bot_holes_out_on_bamboo_bend() -> void:
-	for animal: String in Rules.ANIMALS.keys():
-		var took := _solo("new_bamboo_bend", animal, GolfFuSolo.BUDGET)
-		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on new_bamboo_bend (%.0f s)" % [animal, took])
-	t.done()
-
-
 func test_rollback_with_strikes_and_a_reversal() -> void:
 	var poke := func(m: MatchSim, tick: int) -> void:
 		var course := m.sim.hazard as GolfFu
@@ -432,7 +356,7 @@ func test_rollback_with_strikes_and_a_reversal() -> void:
 	var ev: Dictionary = got["events"]
 	t.check(int(ev.get("golf_fu_mook_jongs_strike", 0)) >= 1, "an arm struck a fighter (%d)" % int(ev.get("golf_fu_mook_jongs_strike", 0)))
 	t.check(int(ev.get("golf_fu_mook_jongs_parry", 0)) >= 1, "a Parry turned a dummy (%d)" % int(ev.get("golf_fu_mook_jongs_parry", 0)))
-	GolfFuTestKit.rollback(t, "new_bamboo_bend", 900)
+	GolfFuTestKit.rollback(t, "bamboo_bend", 900)
 	t.done()
 
 

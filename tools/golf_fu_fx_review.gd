@@ -14,8 +14,8 @@ extends SceneTree
 ## Names: see ORDER (batch 1 from mook_jong to dunk; batch 2 from rocket_strip
 ## on). dragon_mouth faces the camera, dragon_mouth_away away from it.
 
-const COURSE := "ember_links"
-const SPOT := Vector2(-1.0, -1.0)  ## where on the fairway each effect stands
+const COURSE := "bamboo_bend"
+const SPOT_S := 16.0  ## where on the fairway each effect stands (m along the path, on the tee lawn)
 const CLOSE := Vector2i(480, 360)
 const MATCH := Vector2i(1280, 720)
 const CROP := Vector2i(400, 250)
@@ -113,7 +113,8 @@ func _setup_world() -> void:
 	# Hide the balls the course view drew: the cases place their own.
 	for b: Node3D in (_view.get("ball_targets") as Dictionary).values():
 		b.hide()
-	_at = Vector3(SPOT.x, _hazard.ground_height(Vector3(SPOT.x, 0, SPOT.y)), SPOT.y)
+	var spot := GolfFuPath.path_point((_hazard as GolfFu).layout(), SPOT_S, 0.0)
+	_at = Vector3(spot.x, _hazard.ground_height(Vector3(spot.x, 0, spot.y)), spot.y)
 	_close_cam = Camera3D.new()
 	_close_cam.fov = 45
 	if _play != "":

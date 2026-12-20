@@ -5,7 +5,9 @@ extends RefCounted
 
 var t: RuleTests
 
-const WINDING := ["serpent_switchback", "pagoda_spiral"]
+## Plain winding test holes for the engine's checks (Rules.golf_fu_hole):
+## the test hole's U and a gimmick family's narrow 70 m Leg and bend.
+const WINDING := ["proving_ground", "test_rice"]
 ## The redesigned course's holes (docs/golf-fu-course.md) built so far: they
 ## wind too, with their own shape checks in test_golf_fu_<hole>.gd (their
 ## Legs may run 20 m apart, as Lantern Banks' hairpin does).
@@ -20,12 +22,9 @@ func _winding() -> Array[String]:
 	return out
 
 
-func test_the_new_holes_wind_and_the_old_ones_do_not() -> void:
-	# The other redesigned holes wind too, with their own shape checks.
-	var winding := _winding()
-	t.check((COURSE_HOLES + WINDING).all(func(id: String) -> bool: return winding.has(id)),
-		"the winding holes include %s (%s)" % [COURSE_HOLES + WINDING, winding])
-	for id: String in COURSE_HOLES + WINDING:
+func test_every_course_hole_winds() -> void:
+	t.check(str(_winding()) == str(Rules.GOLF_FU_COURSES.keys()), "every hole of the course winds (%s)" % [_winding()])
+	for id: String in COURSE_HOLES:
 		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
 		var shape := GolfFu._shape(spec)
 		var resolved := GolfFuPath.course(id)
@@ -123,7 +122,7 @@ func test_legs_of_a_winding_hole_are_out_of_swing_reach() -> void:
 	t.check(Rules.GOLF_FU_LEG_GAP > furthest + 0.5,
 		"the gap between legs (%.1f m) is well over the furthest a Swing or Combo hit lands (%.2f m)" % [Rules.GOLF_FU_LEG_GAP, furthest])
 	for id: String in WINDING:
-		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
+		var spec: Dictionary = Rules.golf_fu_hole(id)
 		var near := 2.0 * GolfFu.widest(spec) + Rules.GOLF_FU_LEG_GAP
 		var length := GolfFu.path_length(spec)
 		var points: Array[Vector2] = []
@@ -143,7 +142,7 @@ func test_legs_of_a_winding_hole_are_out_of_swing_reach() -> void:
 
 func test_winding_holes_keep_their_furniture_on_the_fairway() -> void:
 	var ball := Rules.GONG_BALL_RADIUS * 2.0
-	for id: String in WINDING:
+	for id: String in WINDING:  # (the course holes: their own shape checks)
 		var course := Hazard.make(id) as GolfFu
 		# The resolved hole: its Bridges and courtyard discs are floor too.
 		var spec: Dictionary = course.layout()
@@ -163,7 +162,7 @@ func test_winding_holes_keep_their_furniture_on_the_fairway() -> void:
 
 
 func test_winding_tee_lines_up_across_the_path() -> void:
-	for id: String in WINDING:
+	for id: String in Rules.GOLF_FU_COURSES:
 		var s := RoundSim.new()
 		var entries: Array = []
 		for k in Rules.MAX_PLAYERS:
@@ -188,27 +187,28 @@ func test_winding_tee_lines_up_across_the_path() -> void:
 
 
 func test_a_ball_banks_off_the_outside_of_a_bend() -> void:
-	var s := _course_at("serpent_switchback", 0.0, Vector2(20, 7))
+	# test_rice: a Leg along +x to a bend at (30, 0), then on toward -z.
+	var s := _course_at("test_rice", 0.0, Vector2(20, -1))
 	var course := s.hazard as GolfFu
 	var ball := course.ball_for(1)
-	ball.vel = Vector3(14, 0, 4)  # straight on, into the outside of the hairpin's first bend
+	ball.vel = Vector3(14, 0, 4)  # straight on, into the outside of the bend
 	var left := false
 	var bounced := false
 	for i in ceili(2.0 / Rules.DT):
 		s.step({})
 		var at := Vector2(ball.pos.x, ball.pos.z)
 		left = left or GolfFu.path_distance(course.layout(), at) > GolfFu.widest(course.layout()) - Rules.GONG_BALL_RADIUS + 0.001
-		bounced = bounced or ball.vel.x < 0.0
+		bounced = bounced or ball.vel.z < 0.0
 	t.check(not left, "the ball never crosses the rail")
-	t.check(bounced and ball.pos.z < 7.0, "it comes off the curved rail round the bend (now at %s)" % ball.pos)
+	t.check(bounced and ball.pos.z < 0.0, "it comes off the curved rail round the bend (now at %s)" % ball.pos)
 	t.done()
 
 
 func test_balls_stay_on_winding_holes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	for id: String in WINDING:
-		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
+	for id: String in ["test_rice", "jade_pavilion"]:  # (railed all round)
+		var spec: Dictionary = GolfFu.course(id)
 		var s := _course_at(id, 0.0, spec["tee"])
 		var course := s.hazard as GolfFu
 		var ball := course.ball_for(1)
@@ -227,16 +227,19 @@ func test_balls_stay_on_winding_holes() -> void:
 	t.done()
 
 
-## The U-turn's inside: a fighter knocked off there recovers back to the
-## path it fell from, not toward the middle of the course (the void).
+## A bend's inside: a fighter knocked off there recovers back to the path it
+## fell from, not toward the middle of the course (the void). test_rice: the
+## first Leg runs along z 0 (+x), the second down x 30 (-z); the void between
+## them is on the first Leg's -z side and the second's -x side.
 func test_recovery_and_ledge_on_a_winding_hole_head_back_to_the_path() -> void:
-	var s := _course_at("serpent_switchback", 0.0, Vector2(-26, 8))
+	var s := _course_at("test_rice", 0.0, Vector2(-30, 0))
 	var course := s.hazard as GolfFu
 	var f: Fighter = s.fighters[1]
 	var spec := course.layout()
-	var edge := Vector2(-10, 8 - GolfFu.widest(spec) - 0.6)  # just off the near leg's inner rail
+	var w := GolfFu.widest(spec)
+	var edge := Vector2(-10, -w - 0.6)  # just off the first Leg's inner rail
 	# It went off that edge: its footing is the spot it left (GolfFu.recovery_heading).
-	var left_from := Vector2(-10, 8 - GolfFu.widest(spec) + 0.5)
+	var left_from := Vector2(-10, -w + 0.5)
 	course.footing[1] = left_from
 	course._footing_s[1] = float(GolfFu.path_nearest(spec, left_from)[1])
 	f.pos = Vector3(edge.x, 0.4, edge.y)
@@ -254,28 +257,28 @@ func test_recovery_and_ledge_on_a_winding_hole_head_back_to_the_path() -> void:
 		if f.state == Fighter.State.LEDGE or (f.is_in() and f.state == Fighter.State.NORMAL):
 			landed = true
 			break
-	t.check(landed and f.pos.z > 3.0, "it gets back to the leg (%s, state %d)" % [f.pos, f.state])
+	t.check(landed and f.pos.z > -w - 0.5, "it gets back to the leg (%s, state %d)" % [f.pos, f.state])
 	# Below the floor's level and moving in under it: it catches the rail at
 	# its nearest point and climbs back up onto the path.
 	var g := Fighter.new()
 	g.set_animal("tiger")
-	g.pos = Vector3(12.0, -0.3, -9.0 + GolfFu.widest(spec) - 0.2)  # under the far leg's inner rail
-	g.vel = Vector3(0, -1, -2.0)
+	g.pos = Vector3(30.0 - w + 0.2, -0.3, -20.0)  # under the second Leg's inner rail
+	g.vel = Vector3(2.0, -1, 0)
 	g._enter(Fighter.State.KNOCKBACK)
 	g.recovery_time = 0.0
 	g.step(InputFrame.new(), Rules.DT, s.arena_radius, course)
-	t.check(g.state == Fighter.State.LEDGE and is_equal_approx(g.pos.z, -9.0 + GolfFu.widest(spec) + 0.01)
-		and g.facing.dot(Vector2(0, -1)) > 0.99, "it hangs on the rail it swam under, facing the path (%s)" % g.pos)
+	t.check(g.state == Fighter.State.LEDGE and is_equal_approx(g.pos.x, 30.0 - w - 0.01)
+		and g.facing.dot(Vector2(1, 0)) > 0.99, "it hangs on the rail it swam under, facing the path (%s)" % g.pos)
 	g.step(InputFrame.new(), Rules.DT, s.arena_radius, course)
 	g.step(press, Rules.DT, s.arena_radius, course)
-	t.check(g.state == Fighter.State.NORMAL and g.over_arena(s.arena_radius, course), "and climbs up onto the far leg (%s)" % g.pos)
+	t.check(g.state == Fighter.State.NORMAL and g.over_arena(s.arena_radius, course), "and climbs up onto the second Leg (%s)" % g.pos)
 	t.done()
 
 
 ## A tee too narrow for the whole line: three or four golfers stand in two
 ## rows, every pair (also across the rows) still just out of each other's reach.
 func test_a_narrow_tee_starts_three_or_four_in_two_rows() -> void:
-	for id: String in WINDING:
+	for id: String in ["test_rice", "test_magnets"]:  # (10 and 11 m tees)
 		for lineup: Array in [["elephant", "elephant", "elephant", "elephant"], ["mouse", "tiger", "unicorn"]]:
 			var players := []
 			for i in lineup.size():
@@ -300,7 +303,7 @@ func test_a_narrow_tee_starts_three_or_four_in_two_rows() -> void:
 
 func test_a_bot_plays_each_winding_hole_down_the_path() -> void:
 	for id: String in WINDING:
-		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
+		var spec := GolfFu.course(id)
 		var s := RoundSim.new()
 		s.setup([{"id": 1, "animal": "tiger"}], id)
 		s.phase = RoundSim.Phase.FIGHT
@@ -328,7 +331,7 @@ func test_a_bot_plays_each_winding_hole_down_the_path() -> void:
 ## the authority has it.
 func test_prediction_replay_on_winding_holes() -> void:
 	var inputs := t.random_inputs(150, 23)
-	for id: String in WINDING:
+	for id: String in ["bamboo_bend", "cloud_stair"]:
 		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
 		for s: float in [50.0, 33.0, 74.0]:
 			var at: Vector2 = GolfFu.path_at(spec, s)[0]
@@ -352,14 +355,12 @@ func test_prediction_replay_on_winding_holes() -> void:
 				client.step(inputs[i], Rules.DT, Rules.GONG_ARENA_RADIUS, client_hz)
 			t.check(client.pos.is_equal_approx(server.pos) and client.state == server.state,
 				"%s at %.0f m along: replayed state equals the server's" % [id, s])
-	var drift := Hazard.make("serpent_switchback").drift(Vector3(3, 0, 8))
-	t.check(drift.x < -0.01 and absf(drift.y) < 0.001, "on the hairpin's ramp a fighter drifts back down the path (%s)" % drift)
 	t.done()
 
 
 func test_a_course_can_start_on_any_hole() -> void:
 	var holes: Array = Rules.GOLF_FU_COURSES.keys()
-	for id: String in WINDING:
+	for id: String in ["lantern_banks", "cloud_stair"]:
 		var game := MatchSim.new()
 		game.setup([{"id": 1, "animal": "tiger"}], id, false, false, 3, false, 1, false, true)
 		t.check(game.sim.hazard.arena_id == id, "a course chosen to start on %s starts there" % id)
@@ -377,7 +378,7 @@ func test_a_course_can_start_on_any_hole() -> void:
 		t.check(sorted == all and played[1] == holes[(holes.find(id) + 1) % holes.size()],
 			"and plays every hole once, in order from there (%s)" % [played])
 	var normal := MatchSim.new()
-	normal.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], "pagoda_spiral", false, false, 3)
+	normal.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], "cloud_stair", false, false, 3)
 	t.check(normal.sim.hazard.arena_id == Rules.DEFAULT_ARENA, "a fight given a hole as its arena fights in the dojo")
 	t.done()
 

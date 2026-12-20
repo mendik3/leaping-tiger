@@ -120,7 +120,7 @@ Test them with lone bots of every archetype on your test hole (`GolfFuSolo.every
 
 ## Test holes
 
-- `Rules.GOLF_FU_TEST_COURSES`: `proving_ground` (tapers, `along` furniture, an open stretch, a pool, a Bridge, a Plank and a Hedge) and `new_bamboo_bend` ("Bamboo Bend (new, test)", rebuilt from the sketch's numbers with today's obstacles). Don't add to these: give your family its own test hole.
+- `Rules.GOLF_FU_TEST_COURSES`: `proving_ground` (tapers, `along` furniture, an open stretch, a pool, a Bridge, a Plank and a Hedge). Don't add to these: give your family its own test hole.
 - Family test holes: `test_bridges`, `test_gong_gates`, `test_see_saws`, `test_crumbling_tiles`, and yours.
 
 Play one: `godot --path . -- --mode golf_fu --hole <id> --test-holes`, then Play, Host, Start (the Room's hole picker shows the test hole's title last).

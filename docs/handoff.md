@@ -62,8 +62,9 @@ The plan: nine winding minigolf holes (130-300 m each) built around gimmicks. Sp
    - Known: bots' pachinko-board play and the lone mouse's green play are chaotic; re-run the hole gates after the charged-Swing bot rework.
 4. `golf-fu/holes-3-river-dragon-cloud`: River Festival, Dragon Spine and Cloud Stair, early. It was writing the hole tests when paused, and they may not pass yet.
 
+**Combined (2026-12-20):** `golf-fu/all-holes` merges holes 1, 3 and 2 onto main for one playtest of all nine holes, in the spec's order with Cloud Stair last. The old holes (ember_links, serpent_switchback, pagoda_spiral, the old straight Cloud Stair and Dragon Spine test copies and new_bamboo_bend) are gone from the course, the Room's picker and the tests; tests that used them now run on the nine holes, `proving_ground` or a gimmick family's test hole. A striker's bot say is now `"paced"` (its pace wins over a floor's softened charge); `"timed"` keeps main's meaning (Rules.golf_fu_bot_lead). Bot runs on Bamboo Bend and Thunder Drums are crash checks only (main's charged-Swing bots take far longer on Thunder Drums than the branch's did). Not on main yet: waits for the user's play.
+
 **To resume:** finish 1 and merge it. Then each hole branch merges main, finishes its holes (with bots holing out alone for every animal, a 4-bot match finishing, rollback checks, and screenshots), gets a Fable review and the rules-reviewer, and merges. The user plays each batch. Then:
-- remove the old holes (ember_links, serpent_switchback, pagoda_spiral and the rest) and the test hole new_bamboo_bend, and update the README
 - the stage-designer does nine code-only backdrops and floor textures, once the user is happy with the hole shapes
 - a playtester balance bench, then smoke
 

@@ -61,12 +61,6 @@ func test_progress_follows_the_path_and_the_footing() -> void:
 	# Thrown through the air: still the spot it left from until it stands again.
 	(s.fighters[1] as Fighter).pos = Vector3(30, 4, -20)
 	t.check(is_equal_approx(course.progress(1), 40.0), "in the air it keeps the progress of where it left from")
-	var straight := Hazard.make("ember_links") as GolfFu
-	var spec := straight.layout()
-	var tee: Vector2 = spec["tee"]
-	var cup: Vector2 = spec["cup"]
-	straight.footing[5] = tee + tee.direction_to(cup) * 12.0
-	t.check(is_equal_approx(straight.progress(5), 12.0), "on a straight hole it is the distance along tee to cup (%.2f)" % straight.progress(5))
 	t.done()
 
 
@@ -301,14 +295,14 @@ func test_front_row_rotates_each_hole() -> void:
 			want.append((k + hole) % 4 + 1)
 		shifted = shifted and m.sim.tee_order == want
 	t.check(shifted, "on the full course the tee order shifts one place per hole")
-	# Today's straight holes fit four in one line; on a hole whose tee takes
-	# two rows, the shifted order puts each golfer in front equally often.
+	# On a hole whose tee takes two rows (a gimmick family's narrow test hole),
+	# the shifted order puts each golfer in front equally often.
 	var fronts := {1: 0, 2: 0, 3: 0, 4: 0}
 	var two_rows := true
 	for hole in 4:
 		m.round_number = hole + 1
 		var s := RoundSim.new()
-		s.setup(entries, "serpent_switchback", 0, "", m._tee_order(entries))
+		s.setup(entries, "test_rice", 0, "", m._tee_order(entries))
 		var row := _front_row(s)
 		two_rows = two_rows and row.size() == 2
 		for id: int in row:

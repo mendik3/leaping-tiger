@@ -1,13 +1,13 @@
 extends RefCounted
 ## Golf-Fu's core course engine (docs/golf-fu-engine.md): the modules and
 ## gimmick families, the floor interface with a Bridge and a Plank on the
-## test hole "proving_ground", walls and Hedges, and the rebuilt Bamboo Bend
-## (test hole "new_bamboo_bend", from tools/golf_fu_sketch.py).
+## test hole "proving_ground", walls and Hedges. (Bamboo Bend's own checks:
+## test_golf_fu_hole_bamboo_bend.gd.)
 
 var t: RuleTests
 
 const HOLE := "proving_ground"
-const BAMBOO := "new_bamboo_bend"
+const BAMBOO := "bamboo_bend"
 
 
 func _spec() -> Dictionary:
@@ -54,7 +54,7 @@ func test_gimmick_families_are_found_by_their_data_key() -> void:
 		keys.append(g.key)
 	t.check(keys == ["bridges"] and families[0] is GolfFuBridges,
 		"the test hole's \"bridges\" data brings in its family, gimmicks/bridges.gd (%s)" % [keys])
-	t.check(GolfFuGimmicks.families(Rules.golf_fu_hole("serpent_switchback")).is_empty(),
+	t.check(GolfFuGimmicks.families({"title": "Plain", "path": [Vector2.ZERO, Vector2(30, 0)], "width": 5.0}).is_empty(),
 		"a hole with no gimmick data has no families")
 	var s := _round(HOLE, ["tiger"])
 	var course := s.hazard as GolfFu
@@ -562,81 +562,9 @@ func test_hedges_go_where_a_far_leg_is_close() -> void:
 	t.done()
 
 
-# --- The rebuilt Bamboo Bend --------------------------------------------------------
-
-func test_new_bamboo_bend_has_the_sketch_shape() -> void:
-	var spec := GolfFu.course(BAMBOO)
-	var raw := Rules.golf_fu_hole(BAMBOO)
-	var length := GolfFu.path_length(spec)
-	t.check(not Rules.GOLF_FU_COURSES.has(BAMBOO) and absf(length - 150.68) < 0.05,
-		"a test hole, 151 m long as the sketch (%.2f)" % length)
-	t.check(absf(float(GolfFu.path_nearest(spec, spec["tee"])[1]) - 4.0) < 0.01
-		and absf(float(GolfFu.path_nearest(spec, spec["cup"])[1]) - 146.0) < 0.01, "its tee is 4 m along, its cup 146 m")
-	var ok := true
-	for station: Vector2 in raw["stations"]:
-		ok = ok and is_equal_approx(GolfFu.width_at(spec, station.x), station.y)
-	t.check(ok and is_equal_approx(GolfFu.width_at(spec, 95.0), 3.0), "its widths are the sketch's stations (3 m half-width in the gauntlet)")
-	var steepest := 0.0
-	var s := 0.0
-	while s < length:
-		steepest = maxf(steepest, absf(GolfFu.width_at(spec, s + 0.1) - GolfFu.width_at(spec, s)) / 0.1)
-		s += 0.1
-	# The sketch keeps each taper to 0.2 m per m on average; eased in and out,
-	# it is steepest at 1.5 times that, in its middle.
-	t.check(steepest <= 0.3 + 0.005, "tapers gently (at most %.2f m per m)" % steepest)
-	# Bends wider than the fairway, Legs apart, no Hedge needed.
-	var arcs_ok := true
-	for piece: Array in GolfFu._shape(spec)["pieces"]:
-		if int(piece[0]) == 1:
-			arcs_ok = arcs_ok and float(piece[2]) > GolfFu.width_at(spec, float(piece[5]) + float(piece[6]) * 0.5) + 0.5
-	t.check(arcs_ok and GolfFuWalls.hedges_needed(spec).is_empty(), "every bend is wider than its half-width, and no Hedge is needed")
-	var gauntlet: Array = (spec["walls"] as Array)[0]
-	t.check(is_equal_approx(float(gauntlet[0]), 88.5) and is_equal_approx(float(gauntlet[1]), 101.5) and is_zero_approx(float(gauntlet[2])),
-		"the gauntlet's bamboo walls line both sides from 88.5 to 101.5 m")
-	# Every piece of furniture on the floor.
-	var course := Hazard.make(BAMBOO) as GolfFu
-	var room := Rules.GONG_BALL_RADIUS
-	var on := true
-	for o: Vector3 in spec["bumpers"]:
-		on = on and course.on_floor(Vector2(o.x, o.y), 0.0, o.z + room)
-	for r: Vector4 in spec["risers"]:
-		on = on and course.on_floor(Vector2(r.x, r.y), 0.0, r.z + room)
-	for slider: Array in spec["sliders"]:
-		for end: Vector2 in [slider[0], slider[1]]:
-			on = on and course.on_floor(end, 0.0, float(slider[2]))
-	t.check(on, "its bumpers, Riser and Sliders stand on the fairway")
-	t.done()
-
-
-## A lone bot of each size holes out, through the walled gauntlet, never
-## going off inside it.
-func test_a_bot_holes_out_on_new_bamboo_bend() -> void:
-	for animal: String in ["mouse", "tiger", "elephant"]:
-		var s := _round(BAMBOO, [animal])
-		var course := s.hazard as GolfFu
-		var brain := BotBrain.new(1)
-		var fell := false
-		var ticks := 0
-		var through := false
-		for i in ceili(180.0 / Rules.DT):
-			var f: Fighter = s.fighters[1]
-			var was := course.progress_at(Vector2(f.pos.x, f.pos.z))
-			s.step({1: brain.think_in_sim(s, 1)})
-			# Off in the walled lane is the floor's fault; off by the cup's dummy
-			# is bot play (bots are a crash check, not the yardstick).
-			fell = fell or (s.ringout_times.has(1) and was > 88.0 and was < 102.0)
-			through = through or course.progress_at(Vector2(f.pos.x, f.pos.z)) > 102.0
-			ticks = i
-			if s.phase != RoundSim.Phase.FIGHT:
-				break
-		t.check(course.holed and through and not fell,
-			"%s bot: through the gauntlet and holed out in %.0f s, never off in its walled lane" % [animal, ticks * Rules.DT])
-	t.done()
-
-
-## Client prediction (ADR 0003) on the new Bamboo Bend: by the bamboo row,
+## Client prediction (ADR 0003) on Bamboo Bend: by the bamboo row,
 ## in the walled gauntlet, and on the test hole's Bridge and by its Hedge.
-func test_prediction_replay_on_new_bamboo_bend_and_the_bridge() -> void:
+func test_prediction_replay_on_bamboo_bend_and_the_bridge() -> void:
 	var inputs := t.random_inputs(150, 43)
 	for case: Array in [[BAMBOO, 15.0, 0.0], [BAMBOO, 95.0, 1.0], [HOLE, -1.0, 0.0], [HOLE, -2.0, 0.0]]:
 		var hole := String(case[0])

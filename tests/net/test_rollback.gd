@@ -894,12 +894,12 @@ func test_determinism_golf_fu_engine_test_hole() -> void:
 	t.done()
 
 
-## The rebuilt Bamboo Bend (its walled gauntlet) and the test hole's floor
+## Bamboo Bend (its walled gauntlet) and the test hole's floor
 ## pieces: a ball Dunked off the Plank and a golfer knocked off the Bridge
 ## (back at its entry end), with a save restored after them.
-func test_determinism_golf_fu_bridges_walls_and_new_bamboo_bend() -> void:
-	print("rollback: Golf-Fu's Bridges, walls and the new Bamboo Bend are the same on every peer")
-	for hole: String in ["new_bamboo_bend", "proving_ground"]:
+func test_determinism_golf_fu_bridges_walls_and_bamboo_bend() -> void:
+	print("rollback: Golf-Fu's Bridges, walls and Bamboo Bend are the same on every peer")
+	for hole: String in ["bamboo_bend", "proving_ground"]:
 		var got := GolfFuTestKit.rollback(t, hole, 1500, _off_the_plank_and_bridge if hole == "proving_ground" else Callable())
 		t.check(int(got["strokes"]) >= 6 and (hole != "proving_ground" or (int(got["dunks"]) >= 1 and int(got["ringouts"]) >= 1)),
 			"%s: bots play (%d strokes); off the Plank and the Bridge (%d Dunks, %d Ring-outs)" % [hole, got["strokes"],

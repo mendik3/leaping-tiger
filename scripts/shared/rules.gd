@@ -1072,38 +1072,6 @@ const GOLF_FU_COURSES := {
 			"bumpers": [Vector3(40, 2.0, 1.1)],
 			"sand": [Rect2(144.5, 0.3, 4.5, 1.8), Rect2(220, -4.0, 8, 2.5)],
 			"mounds": [Vector4(271, -0.5, 3.2, -0.5)]}},
-	"ember_links": {"title": "Ember Links", "tee": Vector2(-30, 1.3), "cup": Vector2(31, -3.9),
-		"bumpers": [Vector3(-16, 2.2, 2.7), Vector3(-6, 0.2, 2.2), Vector3(6, -2.5, 2.0), Vector3(16, 0.3, 2.8), Vector3(25, 2.2, 2.4)],
-		"risers": [Vector4(-22, 5.0, 1.0, 0.0), Vector4(0.5, -4.6, 1.1, 1.7), Vector4(8.5, -6.3, 1.0, 3.3), Vector4(28, 6.0, 1.0, 0.8)],
-		"sliders": [[Vector2(-11, -5.5), Vector2(-11, 5.5), 0.9, 5.5, 0.0], [Vector2(11, 5.5), Vector2(11, -5.5), 0.9, 4.5, 1.5]],
-		"sand": [Rect2(-23, -6.9, 6.0, 3.4), Rect2(-4.1, 3.5, 9, 4.0), Rect2(20, -4.1, 6.0, 3.1)],
-		"route": [Vector2(-11, -4.9), Vector2(9.8, 2.8), Vector2(21, 6.45)]},
-	# A hairpin: out along the near side, up a ramp onto a high U-turn, back
-	# along the far side, down a drop and through a dogleg to a bowl green.
-	"serpent_switchback": {"title": "Serpent Switchback", "tee": Vector2(-26, 8), "cup": Vector2(-25.5, -15),
-		"path": [Vector2(-29, 8), Vector2(-4, 8), Vector2(9, 8), Vector2(24, 8), Vector2(24, -9), Vector2(11, -9),
-			Vector2(-1, -9), Vector2(-11, -15), Vector2(-29, -15)],
-		"width": 4.5, "bend": 6.0,
-		"heights": [0.0, 0.0, 2.2, 2.2, 2.2, 2.2, 0.3, 0.3, 0.0],
-		"mounds": [Vector4(-25.5, -15, 3.0, -0.5)],
-		"bumpers": [Vector3(-15, 9.6, 1.5), Vector3(14, -10.4, 1.4), Vector3(-6.5, -12.1, 1.2)],
-		"risers": [Vector4(-9, 5.8, 1.0, 0.0), Vector4(14, 9.5, 1.0, 2.0), Vector4(3, -7.4, 1.0, 3.0)],
-		"sliders": [[Vector2(22.6, -0.5), Vector2(25.4, -0.5), 0.9, 4.4, 0.0],
-			[Vector2(-19, -16.3), Vector2(-19, -13.7), 0.9, 5.0, 1.5]],
-		"sand": [Rect2(-21, 3.9, 4.5, 2.0), Rect2(-15, -18.4, 4.0, 1.9)]},
-	# One climbing turn of a spiral round the pagoda's hill, ramp after
-	# terrace, to a green at the top.
-	"pagoda_spiral": {"title": "Pagoda Spiral", "tee": Vector2(-19.9, -3.8), "cup": Vector2(-6.55, 0.6),
-		"path": [Vector2(-21.0, -1.0), Vector2(-17.14, -10.9), Vector2(-9.29, -17.09), Vector2(0.0, -18.38),
-			Vector2(8.08, -15.0), Vector2(12.95, -8.48), Vector2(13.75, -1.0), Vector2(10.86, 5.27), Vector2(5.67, 8.81),
-			Vector2(0.0, 9.12), Vector2(-4.46, 6.72), Vector2(-6.68, 2.85), Vector2(-6.5, -1.0)],
-		"width": 4.25, "bend": 100.0,
-		"heights": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 2.8, 2.8, 3.6, 3.6, 4.2, 4.2, 4.2],
-		"mounds": [Vector4(-6.55, 0.6, 2.5, -0.3)],
-		"bumpers": [Vector3(-14.5, -10.6, 1.3), Vector3(11.2, 1.0, 1.2), Vector3(1.8, 9.0, 1.1)],
-		"risers": [Vector4(-5.8, -19.4, 1.0, 0.0), Vector4(10.2, 7.6, 1.0, 2.5), Vector4(-3.9, 4.6, 1.0, 1.0)],
-		"sliders": [[Vector2(12.8, -10.7), Vector2(10.5, -9.4), 0.9, 4.6, 0.0]],
-		"sand": [Rect2(2.8, -16.5, 3.6, 1.8)]},
 	# Hole 9, the finale (docs/golf-fu-course.md, tools/golf_fu_sketch.py's
 	# numbers): a four-Leg zig-zag climbing 0 to 5 m away from the camera,
 	# railed hairpins the long way round, each climbing a 0.5 m cloud step
@@ -1153,48 +1121,6 @@ const GOLF_FU_TEST_COURSES := {
 			"sliders": [[Vector2(42.0, -1.5), Vector2(42.0, 1.5), 0.8, 4.0, 0.0]],
 			"sand": [Rect2(46.0, -3.0, 8.0, 2.0)], "mounds": [Vector4(30.0, 3.0, 2.0, 0.4)],
 			"lost": [Vector3(86.0, 3.5, 1.6)]}},
-	# The old straight Cloud Stair and Dragon Spine, kept only for the
-	# straight holes' slope tests (ramps, the slope kicker) and the reviewed
-	# bot stalls; they go with the other old holes.
-	"old_cloud_stair": {"title": "Cloud Stair (old, test)", "tee": Vector2(-30, 0), "cup": Vector2(30, 2.5),
-		"base": 0.0,
-		"slopes": [Vector3(-20, -14, 1.4), Vector3(-2, 4, 1.4), Vector3(14, 20, 1.4)],
-		"mounds": [Vector4(-8, -4, 2.5, 0.6), Vector4(9, 4.5, 2.5, 0.6)],
-		"bumpers": [Vector3(-25, -4.5, 1.6), Vector3(-8, 4.8, 1.8), Vector3(8, -3.6, 2.0), Vector3(25, -3.5, 1.8)],
-		"risers": [Vector4(-12, -2.2, 1.0, 0.5), Vector4(11, -6.2, 1.0, 2.5), Vector4(26, 5.2, 1.0, 1.5)],
-		"sliders": [[Vector2(1, -5.5), Vector2(1, 5.5), 0.9, 5.0, 0.0]],
-		"sand": [Rect2(-27, 2.5, 5, 3.5), Rect2(21, -7.5, 6, 2.6)],
-		"route": [Vector2(-17, 1), Vector2(1, 1), Vector2(17, 0.5)]},
-	"old_dragon_spine": {"title": "Dragon Spine (old, test)", "tee": Vector2(-30, -1), "cup": Vector2(30, -1),
-		"base": 0.0,
-		"slopes": [Vector3(-22, -6, 2.0), Vector3(-6, -4.5, 0.6), Vector3(-4.5, -4.0, -1.6), Vector3(4, 20, -1.0)],
-		"mounds": [Vector4(10, 3.5, 2.2, 0.7), Vector4(14, -4, 2.0, 0.7), Vector4(24, 4, 2.0, 0.6)],
-		"bumpers": [Vector3(-14, 4.6, 1.8), Vector3(0, -4.6, 1.8), Vector3(18, 5.6, 1.4)],
-		"risers": [Vector4(-27, 5.2, 1.0, 0.0), Vector4(2, 4.8, 1.0, 1.5), Vector4(26, -5.4, 1.0, 3.0)],
-		"sliders": [[Vector2(-17, -5.5), Vector2(-17, 5.5), 0.9, 4.8, 0.0], [Vector2(22, 5.5), Vector2(22, -5.5), 0.9, 4.4, 1.0]],
-		"sand": [Rect2(-1, -1.5, 4, 3.0), Rect2(25, 2, 6, 3.0)],
-		"route": [Vector2(-12, -1), Vector2(8, -1), Vector2(20, -1)]},
-	# Bamboo Bend rebuilt to docs/golf-fu-course.md (tools/golf_fu_sketch.py's
-	# numbers): a lazy S with a 0.6 m hump, the 13 m tee lawn tapering to 9 m,
-	# the quiet lane behind the bamboo row ending in sand, wooden dummy A off
-	# centre mid-fairway, the 6 m walled gauntlet of three dummies turning in
-	# step (GolfFuMookJongs) and dummy B sweeping over the cup. It replaces
-	# bamboo_bend once the rest of its gimmicks (lacquer, the ski-jump) are in.
-	"new_bamboo_bend": {"title": "Bamboo Bend (new, test)",
-		"path": [Vector2(-72, -12), Vector2(-64, -12), Vector2(-44, -12), Vector2(-26, -12), Vector2(-4, 8),
-			Vector2(16, 8), Vector2(30, 8), Vector2(48, -10), Vector2(66, -10)],
-		"width": 6.5, "bend": 16.0,
-		"stations": [Vector2(0, 6.5), Vector2(18, 6.5), Vector2(38, 4.5), Vector2(81.5, 4.5), Vector2(89, 3.0),
-			Vector2(116, 3.0), Vector2(126.5, 4.5), Vector2(139.5, 4.5), Vector2(150, 5.5)],
-		"heights": [0.0, 0.0, 0.0, 0.0, 0.6, 0.6, 0.6, 0.0, 0.0],
-		"walls": [[88.5, 101.5, 0.0, "bamboo"]],
-		"along": {"tee": Vector2(4, 0), "cup": Vector2(146, 0),
-			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(17, -2.5, 1.0), Vector3(22, -2.5, 1.0)],
-			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)]},
-		# The polished lane from the pace mark through the gauntlet (GolfFuLacquer).
-		"lacquer": [[78.0, 101.5]],
-		"mook_jongs": [[60.0, 1.0, 2.3, 1], [91.0, 0.0, 2.3, 1, 0], [95.0, 0.0, 2.3, -1, 0], [99.0, 0.0, 2.3, 1, 0],
-			[146.0, -1.8, 2.3, -1]]},
 }
 
 

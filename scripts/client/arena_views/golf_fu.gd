@@ -12,14 +12,11 @@ extends "res://scripts/client/arena_views/gong_golf.gd"
 const PALETTES := {
 	"bamboo_bend": [Color("365e3e"), Color("568152"), Color("cdb98a"), Color("58823e"), Color("c8f27a")],
 	"lantern_banks": [Color("2f5249"), Color("4f7d6e"), Color("c4a573"), Color("a13d34"), Color("ffb44d")],
-	"ember_links": [Color("4e4143"), Color("6f5a4c"), Color("bc8756"), Color("3a3033"), Color("ff6a26")],
 	"cloud_stair": [Color("44664f"), Color("6f9a6c"), Color("d9cfa8"), Color("7d7f86"), Color("a8e0ff")],
 	"dragon_spine": [Color("3f5a3a"), Color("7a9a4c"), Color("e0c27a"), Color("a8302a"), Color("ffd24a")],
 	"waterfall_run": [Color("35584a"), Color("5d8f6a"), Color("d4c08e"), Color("5b6b73"), Color("7fe6ff")],
 	"bell_temple": [Color("3d4a45"), Color("6b7d62"), Color("cbb98f"), Color("8a3b2e"), Color("ffc46a")],
-	"serpent_switchback": [Color("33574a"), Color("5f9566"), Color("d6be88"), Color("b03a2e"), Color("ffcf5a")],
-	"pagoda_spiral": [Color("3b5d45"), Color("6b9b5c"), Color("dccb9c"), Color("6e4a30"), Color("ffc46a")],
-	"new_bamboo_bend": [Color("365e3e"), Color("568152"), Color("cdb98a"), Color("58823e"), Color("c8f27a")],
+	"river_festival": [Color("33574a"), Color("5f9566"), Color("d6be88"), Color("b03a2e"), Color("ffcf5a")],
 	# Moonlit winter palace: snowy blue rough, jade felt, rice-white, red lacquer, brazier glow.
 	"jade_pavilion": [Color("3c5262"), Color("5f8f80"), Color("ebe6da"), Color("a8302a"), Color("ffc46a")],
 	# Festival afternoon at the drum temple: warm olive, sunlit felt, orange haze.
@@ -27,28 +24,23 @@ const PALETTES := {
 }
 ## Which kit of props (bumpers, Risers, Sliders, rail posts) each course uses.
 const STYLES := {
-	"bamboo_bend": "bamboo", "lantern_banks": "lantern", "ember_links": "ember",
+	"bamboo_bend": "bamboo", "lantern_banks": "lantern",
 	"cloud_stair": "lantern", "dragon_spine": "ember", "waterfall_run": "bamboo", "bell_temple": "lantern",
-	"serpent_switchback": "bamboo", "pagoda_spiral": "lantern", "new_bamboo_bend": "bamboo",
+	"river_festival": "bamboo",
 	"jade_pavilion": "lantern", "thunder_drums": "lantern",
 }
 ## The ravine under each course: water or lava, and how bright it glows.
 const RAVINES := {
 	"bamboo_bend": [Color("2c5a52"), 0.0],
 	"lantern_banks": [Color("1b2f45"), 0.0],
-	"ember_links": [Color("7a2410"), 0.9],
 	"cloud_stair": [Color("c9d6e2"), 0.25],
 	"dragon_spine": [Color("2a2f4a"), 0.0],
 	"waterfall_run": [Color("2b6a74"), 0.0],
 	"bell_temple": [Color("3a3550"), 0.0],
-	"serpent_switchback": [Color("1f4c55"), 0.0],
-	"pagoda_spiral": [Color("2a5866"), 0.0],
-	"new_bamboo_bend": [Color("2c5a52"), 0.0],
+	"river_festival": [Color("1f4c55"), 0.0],
 	"jade_pavilion": [Color("1a2b42"), 0.0],
 	"thunder_drums": [Color("5a3a2c"), 0.0],
 }
-## Where a winding hole's centrepiece stands (in the void its path winds round).
-const HUBS := {"pagoda_spiral": Vector2(0, -1)}
 const RAVINE_Y := -2.6
 const LOST_WATER := Color("2f6f86")  ## a lost-ball zone's water
 const FAIRWAY_WIDTH := 6.4
@@ -99,7 +91,7 @@ func build(top: StandardMaterial3D, edge: StandardMaterial3D) -> void:
 	_winding = GolfFu.winds(_spec)
 	_hilly = _winding or _spec.has("slopes") or _spec.has("mounds")
 	var spec := _spec
-	_palette = PALETTES.get(_course, PALETTES["serpent_switchback"])
+	_palette = PALETTES.get(_course, PALETTES["river_festival"])
 	_hole_skin = _palette[0]
 	var half := Rules.GOLF_FU_HALF
 	var rough := ModelKit.mat(_palette[0])
@@ -337,7 +329,7 @@ func _ravine() -> void:
 			hi = hi.max(p)
 		middle = (lo + hi) * 0.5
 		half = (hi - lo) * 0.5
-	var look: Array = RAVINES.get(_course, RAVINES["serpent_switchback"])
+	var look: Array = RAVINES.get(_course, RAVINES["river_festival"])
 	var surface: StandardMaterial3D
 	if float(look[1]) > 0.0:
 		surface = _glow_mat(look[0], float(look[1]))
@@ -849,7 +841,7 @@ func _walls_and_rails() -> void:
 
 
 ## Scenery round a winding hole: each hole's own along the far side, and its
-## centrepiece in the void its path winds round (HUBS).
+## centrepiece in the void its path winds round.
 func _winding_dressing(middle: Vector2, half: Vector2, water_y: float, trim: Material, glow: Material) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(_course) + 7
@@ -857,10 +849,6 @@ func _winding_dressing(middle: Vector2, half: Vector2, water_y: float, trim: Mat
 	while x < middle.x + half.x + 3.0:
 		var at := Vector3(x + rng.randf_range(-1.0, 1.0), water_y, middle.y - half.y - rng.randf_range(2.4, 6.0))
 		match _course:
-			"pagoda_spiral":
-				_pine(at + Vector3.UP * 0.6, rng)
-				if rng.randf() < 0.5:
-					_cloud(Vector3(at.x + rng.randf_range(-2, 2), water_y + 6.0, at.z - rng.randf_range(5.0, 9.0)), rng)
 			"jade_pavilion":
 				_pine(at + Vector3.UP * 0.6, rng)
 				if rng.randf() < 0.5:
@@ -878,33 +866,6 @@ func _winding_dressing(middle: Vector2, half: Vector2, water_y: float, trim: Mat
 		var spot := Vector2(rng.randf_range(middle.x - half.x, middle.x + half.x), rng.randf_range(middle.y - half.y, middle.y + half.y))
 		if GolfFu.edge_room(_spec, spot) < -1.5:
 			_floating_lantern(Vector3(spot.x, water_y, spot.y), glow, trim)
-	if HUBS.has(_course):
-		_pagoda(HUBS[_course], water_y, trim, glow)
-
-
-## The Pagoda Spiral's centrepiece: a rock spire out of the water in the
-## middle of the spiral, a little pagoda on top above the green.
-func _pagoda(at: Vector2, water_y: float, trim: Material, glow: Material) -> void:
-	var top := _h(_spec["cup"]) + 0.4
-	var rock := ModelKit.mat((_palette[0] as Color).darkened(0.55))
-	var spire := ModelKit.cyl(1.6, 2.3, top - water_y)
-	spire.radial_segments = 7
-	ModelKit.part(self, spire, rock, Vector3(at.x, (top + water_y) * 0.5, at.y))
-	ModelKit.part(self, ModelKit.sphere(1.7), ModelKit.mat(_palette[0]), Vector3(at.x, top, at.y), Vector3.ZERO,
-		Vector3(1.0, 0.3, 1.0))
-	var wall := ModelKit.mat(Color("e8dcc0"))
-	var roof := ModelKit.mat(Color("a8302a"))
-	var y := top + 0.1
-	for tier in 4:
-		var width := 1.6 - tier * 0.25
-		ModelKit.part(self, ModelKit.box(Vector3(width, 0.75, width)), wall, Vector3(at.x, y + 0.375, at.y))
-		ModelKit.part(self, ModelKit.box(Vector3(width * 0.4, 0.4, 0.05)), glow, Vector3(at.x, y + 0.4, at.y + width * 0.5 + 0.01))
-		var eave := ModelKit.cyl(0.15, width * 0.85 + 0.45, 0.4)
-		eave.radial_segments = 4
-		ModelKit.part(self, eave, roof, Vector3(at.x, y + 0.95, at.y), Vector3(0, PI / 4.0, 0))
-		y += 0.95
-	ModelKit.part(self, ModelKit.cyl(0.03, 0.06, 1.0), ModelKit.metal(Color("d9a441")), Vector3(at.x, y + 0.5, at.y))
-	ModelKit.part(self, ModelKit.sphere(0.12), glow, Vector3(at.x, y + 1.0, at.y))
 
 
 func _bunker(area: Rect2, color: Color) -> void:
