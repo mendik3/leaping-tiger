@@ -611,7 +611,7 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 			"charge_time": o.stat("charge_time"), "reach": o.stat("reach"), "radius": o.stat("radius"),
 			"speed": o.stat("speed"), "balance": o.balance, "stocks": int(sim.stocks.get(oid, 1)),
 			"animal": o.animal, "parry_window": o.parry_window(), "untouchable": o.is_untouchable(),
-			"facing": o.facing, "stunned": o.stun_left > 0.0})
+			"facing": o.facing, "stunned": o.is_stunned()})
 	_twist_away = sim.twists.bot_avoid(Vector2(me.pos.x, me.pos.z), sim.arena_radius) if sim.twists.enabled else Vector2.ZERO
 	_bao_hold = BaoHold.NONE
 	if sim.twists.enabled and sim.twists.kind == "bao":

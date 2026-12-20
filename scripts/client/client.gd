@@ -1996,8 +1996,8 @@ func _process(delta: float) -> void:
 		_fx.floor_parent = _arena_view.floor_node()
 	_fx.update_twist(_twists)
 	var stunned: Array = []  # [view, Stun left] for each Stunned Fighter (Fighter.stun_left)
-	for fa in latest["f"]:
-		if (fa as Array).size() > 26 and float(fa[26]) > 0.0 and _views.has(int(fa[0])):
+	for fa: Array in latest["f"]:
+		if fa.size() > 26 and float(fa[26]) > 0.0 and _views.has(int(fa[0])):
 			stunned.append([_views[int(fa[0])], float(fa[26])])
 	_bao_fx.update(_twists, _views, stunned, anim_delta, delta)
 	# An earthquake rumbles before it strikes, then the stage itself lurches
