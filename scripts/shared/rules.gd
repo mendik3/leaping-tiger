@@ -575,6 +575,16 @@ const GOLF_FU_BEAD_BOT_ROUND := 0.3
 ## Bots: after this long (s) on one unchanged abacus plan they leave it to
 ## the brain's own play (its rescue) until the ball or the plan moves.
 const GOLF_FU_BEAD_BOT_GIVE_UP := 8.0
+## Bots: a ball slower than this (m/s) has stopped; a gap must be this much
+## (m) wider than the bot or ball to count; how far (m) beyond a bead's edge
+## and its own room a bot lines up before a gap and goes through it, from
+## within GOLF_FU_BEAD_BOT_MOUTH m of it; and how far (degrees) past half its
+## Swing's arc its own ball counts as in the way of a tap at a bead.
+const GOLF_FU_BEAD_BOT_STILL := 0.05
+const GOLF_FU_BEAD_BOT_SPARE := 0.1
+const GOLF_FU_BEAD_BOT_LINE_UP := 0.45
+const GOLF_FU_BEAD_BOT_MOUTH := 1.5
+const GOLF_FU_BEAD_BOT_ARC_SPARE := 15.0
 ## How much of a ball's speed into a bead comes back: heavy wooden beads
 ## deaden a ball, so one off a shut rod doesn't skate far back down the
 ## lacquer.
@@ -584,6 +594,10 @@ const GOLF_FU_BEAD_PROJECTILE_ROOM := 0.5
 # (taiko drums)
 ## A thrown fighter whose flat speed differs from the throw's by more than this (m/s) was struck: on its own.
 const GOLF_FU_DRUM_STRUCK := 0.5
+## Bots walk round a drum only toward a spot on the same Leg: one whose path
+## distance differs from theirs by more than the straight distance plus this
+## (m) is on another Leg, reached along the path.
+const GOLF_FU_DRUM_BOT_OTHER_LEG := 3.0
 ## Taiko drums (GolfFuTaikoDrums, hole data "taiko_drums"): a ball rolling
 ## onto a skin faster than GOLF_FU_DRUM_MIN m/s pops GOLF_FU_DRUM_POP m/s up,
 ## its pace turned along the drum's throw line (flying over rails and the

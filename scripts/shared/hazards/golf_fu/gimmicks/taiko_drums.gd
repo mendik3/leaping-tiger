@@ -219,7 +219,7 @@ func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 		# Passing it: round the skin, on the side the way already leans. Only
 		# on a straight way there: toward a spot on another Leg the bot walks
 		# along the path, not at it.
-		if absf(course.progress_at(to) - course.progress_at(at)) > at.distance_to(to) + 3.0:
+		if absf(course.progress_at(to) - course.progress_at(at)) > at.distance_to(to) + Rules.GOLF_FU_DRUM_BOT_OTHER_LEG:
 			continue
 		var dir := at.direction_to(to)
 		var near := Geometry2D.get_closest_point_to_segment(c, at, at + dir * minf(at.distance_to(to), 4.0))

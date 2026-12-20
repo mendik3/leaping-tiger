@@ -350,7 +350,7 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 	if crossing.is_empty() or course.progress_at(ball) > float((rods(spec)[int(crossing[0])] as Dictionary)["s"]) - 0.2:
 		return _short_of_rod(course, id, ball, aim, room, charge)
 	var own := course.ball_for(id)
-	if own != null and Vector2(own.vel.x, own.vel.z).length() > 0.05:
+	if own != null and Vector2(own.vel.x, own.vel.z).length() > Rules.GOLF_FU_BEAD_BOT_STILL:
 		return {"wait": true}
 	var plan := _bot_plan(course, id)
 	if plan.is_empty():
@@ -555,7 +555,7 @@ func _walk_plan(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Array:
 	if crossing.is_empty():
 		return []
 	var i := int(crossing[0])
-	if float(widest_gap(spec, i)[1]) >= 2.0 * room + 0.1:
+	if float(widest_gap(spec, i)[1]) >= 2.0 * room + Rules.GOLF_FU_BEAD_BOT_SPARE:
 		return []  # a gap it fits: _lane_to walks it through
 	var plan := _plan(spec, i, float(crossing[1]))
 	if plan.is_empty():
@@ -579,7 +579,7 @@ func _lane_to(spec: Dictionary, at: Vector2, to: Vector2, room: float) -> Vector
 	var i := int(crossing[0])
 	var rod: Dictionary = rods(spec)[i]
 	var gap := widest_gap(spec, i)
-	if float(gap[1]) < 2.0 * room + 0.1:
+	if float(gap[1]) < 2.0 * room + Rules.GOLF_FU_BEAD_BOT_SPARE:
 		return to
 	var head: Vector2 = rod["head"]
 	var centre := (rod["centre"] as Vector2) + (rod["axis"] as Vector2) * float(gap[0])
@@ -590,9 +590,9 @@ func _lane_to(spec: Dictionary, at: Vector2, to: Vector2, room: float) -> Vector
 		side = -1.0
 	var off := absf((at - centre).dot(rod["axis"]))
 	var reach := float(rod["r"]) + room
-	if off < float(gap[1]) * 0.5 - room and absf((at - centre).dot(head)) < reach + 1.5:
-		return centre - head * side * (reach + 0.5)  # in the gap's mouth: through
-	return centre + head * side * (reach + 0.4)  # line up in front of it
+	if off < float(gap[1]) * 0.5 - room and absf((at - centre).dot(head)) < reach + Rules.GOLF_FU_BEAD_BOT_MOUTH:
+		return centre - head * side * (reach + Rules.GOLF_FU_BEAD_BOT_LINE_UP)  # in the gap's mouth: through
+	return centre + head * side * (reach + Rules.GOLF_FU_BEAD_BOT_LINE_UP)  # line up in front of it
 
 
 ## A walk from `at` to `to` that runs along a rod into a bead (not across
@@ -648,7 +648,7 @@ func bot_swing(course: GolfFu, id: int, at: Vector2) -> Dictionary:
 		if own != null and at.distance_to(spot) >= 0.4:
 			var to_own := Vector2(own.pos.x, own.pos.z) - at
 			if to_own.length() < reach + Rules.GONG_BALL_RADIUS \
-					and absf(at.direction_to(target).angle_to(to_own)) < deg_to_rad(Rules.SWING_ARC_DEG * 0.5 + 15.0):
+					and absf(at.direction_to(target).angle_to(to_own)) < deg_to_rad(Rules.SWING_ARC_DEG * 0.5 + Rules.GOLF_FU_BEAD_BOT_ARC_SPARE):
 				return {}
 		return {"aim": at.direction_to(target)}
 	return {}
