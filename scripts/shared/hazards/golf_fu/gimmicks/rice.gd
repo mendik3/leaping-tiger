@@ -15,6 +15,9 @@ var stuck: Dictionary = {}
 ## Fighter ids whose ball was struck out of the rice and has not left it yet:
 ## it rolls out at its 0.6x pace, the rice's drag not holding it again.
 var leaving: Dictionary = {}
+## Fighter id -> animal (GolfFuStrike.note_animals), so a bot's harder shot
+## out of the rice stays a legal Swing.
+var animals: Dictionary = {}
 
 
 ## test_rice: the plain test hole, a patch across the middle (s 40 to 46, the
@@ -81,17 +84,24 @@ func sprint_ok(course: GolfFu, _id: int, pos: Vector3) -> bool:
 	return not in_rice(course, Vector2(pos.x, pos.z))
 
 
+func round_step(_course: GolfFu, sim: RoundSim) -> void:
+	GolfFuStrike.note_animals(sim, animals)
+
+
 ## Bots: struck out of rice the ball leaves slower, so swing that much harder.
-func bot_shot(course: GolfFu, _id: int, ball: Vector2, _aim: Vector2, charge: float) -> Dictionary:
+func bot_shot(course: GolfFu, id: int, ball: Vector2, _aim: Vector2, charge: float) -> Dictionary:
 	if not in_rice(course, ball):
 		return {}
-	# Harder, never quite a full charge (a bot holds that for ever).
-	return {"charge": minf(charge / Rules.GOLF_FU_RICE_PACE, maxf(charge, Rules.GOLF_FU_BOT_CHARGE_MAX))}
+	# Harder, never quite a full charge (a bot holds that for ever), and clear
+	# of the projectile window (a Swing let go there fires instead).
+	var hard := minf(charge / Rules.GOLF_FU_RICE_PACE, maxf(charge, Rules.GOLF_FU_BOT_CHARGE_MAX))
+	return {"charge": GolfFuStrike.out_of_window(animals[id], hard) if animals.has(id) else hard}
 
 
 func leave(id: int) -> void:
 	stuck.erase(id)
 	leaving.erase(id)
+	animals.erase(id)
 
 
 func to_array() -> Array:

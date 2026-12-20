@@ -241,7 +241,9 @@ static func path_nearest(spec: Dictionary, at: Vector2) -> Array:
 			var off := at - centre
 			var r := off.length()
 			var along := angle_difference(a0, off.angle()) * signf(sweep) if r > 0.0001 else -1.0
-			if along >= 0.0 and along <= absf(sweep):
+			# (A hair of slack: where two arcs meet with no straight between,
+			# a spot right on the join may fall just outside both by rounding.)
+			if along >= -0.000001 and along <= absf(sweep) + 0.000001:
 				var out := off / r
 				point = centre + out * radius
 				s = float(piece[5]) + radius * along

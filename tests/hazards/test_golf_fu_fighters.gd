@@ -61,7 +61,7 @@ func test_progress_follows_the_path_and_the_footing() -> void:
 	# Thrown through the air: still the spot it left from until it stands again.
 	(s.fighters[1] as Fighter).pos = Vector3(30, 4, -20)
 	t.check(is_equal_approx(course.progress(1), 40.0), "in the air it keeps the progress of where it left from")
-	var straight := Hazard.make("bamboo_bend") as GolfFu
+	var straight := Hazard.make("ember_links") as GolfFu
 	var spec := straight.layout()
 	var tee: Vector2 = spec["tee"]
 	var cup: Vector2 = spec["cup"]

@@ -23,6 +23,15 @@ var bead_v: Array[float] = []
 var last_vel: Dictionary = {}
 ## Fighter id -> animal (GolfFuStrike.note_animals), for the bot hooks.
 var animals: Dictionary = {}
+## Fighter id -> where it stood (x, z) at the end of the last tick, for the
+## bot hooks (bot_shot plays a ball through a gap only from the planned spot).
+var stood: Dictionary = {}
+## Fighter id -> [its ball's (x, z), the planned target (x, z), since when
+## (clock)]: a bot whose abacus plan (_bot_plan) has not changed for
+## GOLF_FU_BEAD_BOT_GIVE_UP s leaves the abacus to the brain until its ball
+## or the plan moves (a ball resting tight against the beads can leave no
+## spot the bot can really reach).
+var plan_since: Dictionary = {}
 
 
 ## test_abacus: a straight hall with three rods of three beads (Jade
@@ -72,6 +81,8 @@ func setup(course: GolfFu, _sim: RoundSim) -> void:
 	bead_v.clear()
 	last_vel.clear()
 	animals.clear()
+	stood.clear()
+	plan_since.clear()
 	for b: Dictionary in beads(course.layout()):
 		bead_x.append(float(b["x0"]))
 		bead_v.append(0.0)
@@ -101,7 +112,7 @@ func solids(course: GolfFu, _t: float, out: Array) -> void:
 	for j in beads(spec).size():
 		var rod := rod_of(spec, j)
 		out.append(GolfFuSolids.disc(bead_at(spec, j), float(rod["r"]), Rules.GOLF_FU_BEAD_TOP,
-			(rod["axis"] as Vector2) * v_of(j), key, j))
+			(rod["axis"] as Vector2) * v_of(j), key, j, Rules.GOLF_FU_BEAD_BOUNCE))
 
 
 ## Bead j struck with velocity `hit` (x, z): its speed is the along-rod part
@@ -171,6 +182,9 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		last_vel[id] = Vector2(f.vel.x, f.vel.z)
+		stood[id] = Vector2(f.pos.x, f.pos.z)
+	for id: int in animals:
+		_note_plan(course, id)
 	_slide(spec, sim)
 
 
@@ -245,6 +259,8 @@ func ball_bumped(course: GolfFu, _sim: RoundSim, _id: int, shot: GongBall, solid
 func leave(id: int) -> void:
 	last_vel.erase(id)
 	animals.erase(id)
+	stood.erase(id)
+	plan_since.erase(id)
 
 
 # --- Bots ---------------------------------------------------------------------
@@ -252,7 +268,9 @@ func leave(id: int) -> void:
 ## The first rod a line from `from` along `dir` crosses where its beads leave
 ## no room for `room` m either side (a ball's or a fighter's), within `ahead`
 ## m: [rod index, across x where it crosses], or [].
-func blocked_crossing(spec: Dictionary, from: Vector2, dir: Vector2, room: float, ahead: float) -> Array:
+## `either`: a line running back down the hall counts too (a walk).
+func blocked_crossing(spec: Dictionary, from: Vector2, dir: Vector2, room: float, ahead: float,
+		either := false) -> Array:
 	var best: Array = []
 	var best_u := INF
 	var list := rods(spec)
@@ -260,6 +278,9 @@ func blocked_crossing(spec: Dictionary, from: Vector2, dir: Vector2, room: float
 		var rod: Dictionary = list[i]
 		var head: Vector2 = rod["head"]
 		var into := dir.dot(head)
+		if either and into < 0.0:
+			head = -head
+			into = -into
 		if into <= 0.1:
 			continue
 		var u := ((rod["centre"] as Vector2) - from).dot(head) / into
@@ -295,9 +316,9 @@ func widest_gap(spec: Dictionary, i: int) -> Array:
 
 
 ## The bead to shove to open rod i: every bead goes to the end it is
-## nearer (the middle one of an odd count toward the side it already leans),
-## so the free length gathers in one gap; the first, nearest the crossing x,
-## not yet against its stop. [bead, unit push (x, z)], or [] (all home).
+## nearer (the middle one of an odd count away from the crossing x, so every
+## rod opens its lane on the same line), so the free length gathers in one
+## gap; the first, nearest the crossing x, not yet against its stop. [bead, unit push (x, z)], or [] (all home).
 func _plan(spec: Dictionary, i: int, x: float) -> Array:
 	var rod: Dictionary = rods(spec)[i]
 	var first := int(rod["first"])
@@ -308,7 +329,7 @@ func _plan(spec: Dictionary, i: int, x: float) -> Array:
 		order.append(k)
 	order.sort_custom(func(a: int, b: int) -> bool: return absf(x_of(spec, first + a) - x) < absf(x_of(spec, first + b) - x))
 	for k in order:
-		var side := -1.0 if k * 2 + 1 < n else (1.0 if k * 2 + 1 > n else (signf(x_of(spec, first + k)) if x_of(spec, first + k) != 0.0 else -1.0))
+		var side := -1.0 if k * 2 + 1 < n else (1.0 if k * 2 + 1 > n else (-signf(x) if absf(x) > 0.05 else -1.0))
 		var limit := -float(rod["half"]) if k == 0 else x_of(spec, first + k - 1) + r
 		if side > 0.0:
 			limit = float(rod["half"]) if k == n - 1 else x_of(spec, first + k + 1) - r
@@ -318,33 +339,62 @@ func _plan(spec: Dictionary, i: int, x: float) -> Array:
 
 
 ## A shot into a shut rod waits (the bot goes to open it: bot_goal and
-## bot_swing); one that would reach a shut rod further on (a long Swing) is
-## played to stop GOLF_FU_ABACUS_BOT_SHORT m short of it instead.
-func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
+## bot_swing); while its ball still creeps toward one, it waits for it to
+## stop. With nothing to shove from here, it plays short of the beads.
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	var spec := course.layout()
 	if rods(spec).is_empty() or not animals.has(id):
 		return {}
 	var room := maxf(Rules.GONG_BALL_RADIUS, GolfFuStrike.stat(animals[id], "radius")) + 0.15
 	var crossing := blocked_crossing(spec, ball, aim, room, 14.0)
-	if crossing.is_empty():
-		var far := blocked_crossing(spec, ball, aim, Rules.GONG_BALL_RADIUS + 0.15, Rules.GOLF_FU_ABACUS_BOT_LOOK)
-		if far.is_empty() or course.progress_at(ball) > float((rods(spec)[int(far[0])] as Dictionary)["s"]) - 0.2:
-			return {}
-		var rod: Dictionary = rods(spec)[int(far[0])]
-		var into := maxf(aim.normalized().dot(rod["head"]), 0.1)
-		var to_rod := ((rod["centre"] as Vector2) - ball).dot(rod["head"]) / into
-		var roll := maxf(to_rod - Rules.GOLF_FU_ABACUS_BOT_SHORT, 1.0)
-		return {"speed": sqrt(2.0 * Rules.GONG_BALL_FRICTION * roll)}
-	if course.progress_at(ball) > float((rods(spec)[int(crossing[0])] as Dictionary)["s"]) - 0.2:
+	if crossing.is_empty() or course.progress_at(ball) > float((rods(spec)[int(crossing[0])] as Dictionary)["s"]) - 0.2:
+		return _short_of_rod(course, id, ball, aim, room, charge)
+	var own := course.ball_for(id)
+	if own != null and Vector2(own.vel.x, own.vel.z).length() > Rules.GOLF_FU_BEAD_BOT_STILL:
+		return {"wait": true}
+	var plan := _bot_plan(course, id)
+	if plan.is_empty():
+		return _short_of_rod(course, id, ball, aim, room, charge)
+	if float(plan[2]) > 0.0 and plan[1] == ball and stood.has(id) \
+			and (stood[id] as Vector2).distance_to(plan[0]) < Rules.GOLF_FU_BEAD_BOT_AT:
+		# A gap its ball fits, and it stands on the line: played through it,
+		# at the planned pace (else it waits while bot_goal walks it there).
+		return {"aim": (plan[0] as Vector2).direction_to(ball), "charge": float(plan[2])}
+	return {"wait": true}
+
+
+## A shut rod further along the shot (within GOLF_FU_BEAD_BOT_LOOK m): a putt
+## that would reach it is played softer, to stop GOLF_FU_BEAD_BOT_SHORT m
+## short (a ball into the beads bounces back, far on lacquer); the bot then
+## opens the rod from there.
+func _short_of_rod(course: GolfFu, id: int, ball: Vector2, aim: Vector2, room: float, charge: float) -> Dictionary:
+	var spec := course.layout()
+	var far := blocked_crossing(spec, ball, aim, room, Rules.GOLF_FU_BEAD_BOT_LOOK)
+	if far.is_empty():
 		return {}
-	# Only while there is something to do about it (_bot_plan), else it plays.
-	return {"wait": true} if not _bot_plan(course, id).is_empty() else {}
+	var rod: Dictionary = rods(spec)[int(far[0])]
+	if course.progress_at(ball) > float(rod["s"]) - 0.2:
+		return {}
+	var into := aim.dot(rod["head"])
+	if into <= 0.1:
+		return {}
+	var u := ((rod["centre"] as Vector2) - ball).dot(rod["head"]) / into
+	var stop := u - float(rod["r"]) - Rules.GOLF_FU_BEAD_BOT_SHORT
+	if stop < 1.0:
+		return {}
+	var mid := ball + aim * stop * 0.5
+	var decel := Rules.GONG_BALL_FRICTION * course.ball_drag_mult(mid) + course.ball_drag(mid)
+	var speed := sqrt(2.0 * maxf(decel, 0.1) * stop)
+	var animal := String(animals[id])
+	if GolfFuStrike.shot_speed(animal, charge) <= speed:
+		return {}
+	return {"charge": GolfFuStrike.shot_charge(animal, speed)}
 
 
 ## What bot `id` does about the rod in front of its ball at rest: [] none;
 ## [spot, at, charge] stand at spot and Swing at `at` (its ball, through a
 ## gap the ball fits, at charge; or a bead to shove toward its end, a tap).
-func _bot_plan(course: GolfFu, id: int) -> Array:
+func _raw_plan(course: GolfFu, id: int) -> Array:
 	var spec := course.layout()
 	if rods(spec).is_empty() or not animals.has(id):
 		return []
@@ -369,41 +419,215 @@ func _bot_plan(course: GolfFu, id: int) -> Array:
 		var beyond := ball.distance_to(through) + 0.5
 		if blocked_crossing(spec, ball, aim, room, beyond).is_empty():
 			var stand := ball - aim * (Rules.GONG_BALL_RADIUS + radius + 0.15)
-			if course.on_floor(stand, 0.0, radius):
-				return [stand, ball, _charge(animals[id], ball.distance_to(through) + 10.0)]
+			var in_way := _bead_on(spec, stand, radius + 0.05)
+			if in_way < 0 and course.on_floor(stand, 0.0, radius):
+				return [stand, ball, _through_charge(course, animals[id], ball, through, aim)]
+			if in_way >= 0:
+				# The ball rests just past another rod's bead, right where the bot
+				# must stand: shove that bead away along its rod first.
+				var axis: Vector2 = rod_of(spec, in_way)["axis"]
+				var away := axis * (1.0 if (bead_at(spec, in_way) - stand).dot(axis) >= 0.0 else -1.0)
+				for push: Vector2 in [away, -away]:
+					var spot := _shove_spot(course, spec, in_way, push, radius, ball, ball, true)
+					if not spot.is_empty():
+						return spot
 	var plan := _plan(spec, i, float(crossing[1]))
 	if plan.is_empty():
 		return []
-	var j := int(plan[0])
-	var push: Vector2 = plan[1]
+	return _shove_spot(course, spec, int(plan[0]), plan[1], radius, ball, c_before(rod), true)
+
+
+## A spot just before rod `rod` (on the tee's side of it).
+static func c_before(rod: Dictionary) -> Vector2:
+	return (rod["centre"] as Vector2) - (rod["head"] as Vector2)
+
+
+## The first bead (index) within `room` m of a disc at `at`, or -1.
+func _bead_on(spec: Dictionary, at: Vector2, room: float) -> int:
+	for k in beads(spec).size():
+		if bead_at(spec, k).distance_to(at) < float(rod_of(spec, k)["r"]) + room:
+			return k
+	return -1
+
+
+## Where to stand to tap bead j along `push` (a unit along its rod), on
+## either side of the rod (first the side of `near`, if given; only that
+## side if `near_only`: a plan for its ball never sends the bot through), slanted so the tap's line runs along the rod, and
+## never with the bot's own ball at `ball` between: [spot, bead, 0.0], or []
+## (nowhere, or the bead already against its stop that way).
+func _shove_spot(course: GolfFu, spec: Dictionary, j: int, push: Vector2, radius: float, ball: Vector2,
+		near := Vector2.INF, near_only := false) -> Array:
+	var rod := rod_of(spec, j)
 	var c := bead_at(spec, j)
-	var keep := float(rod["r"]) + radius + 0.25
-	var back := -(rod["head"] as Vector2)
-	for slant: float in [PI / 4.0, PI / 6.0, PI / 3.0, PI * 0.42]:
-		var spot := c - push * keep * cos(slant) + back * keep * sin(slant)
-		if not course.on_floor(spot, 0.0, radius):
-			continue
-		var clear := true
-		for k in beads(spec).size():
-			if k != j and bead_at(spec, k).distance_to(spot) < float(rod_of(spec, k)["r"]) + radius + 0.05:
+	var x := x_of(spec, j)
+	var side := signf(push.dot(rod["axis"]))
+	var r := float(rod["r"])
+	var first := int(rod["first"])
+	var limit := float(rod["half"]) - r if side > 0.0 else -float(rod["half"]) + r
+	var k := j - first + int(side)
+	if k >= 0 and k < int(rod["count"]):
+		limit = x_of(spec, first + k) - side * 2.0 * r
+	if absf(limit - x) < 0.15:
+		return []
+	var keep := r + radius + 0.25
+	var head: Vector2 = rod["head"]
+	var sides: Array[Vector2] = [-head, head]
+	if near != Vector2.INF and (near - c).dot(head) > 0.0:
+		sides = [head, -head]  # from the side the bot is on
+	if near_only:
+		sides.resize(1)
+	for back: Vector2 in sides:
+		for slant: float in [PI / 4.0, PI / 6.0, PI / 3.0, PI * 0.42]:
+			var spot := c - push * keep * cos(slant) + back * keep * sin(slant)
+			if not course.on_floor(spot, 0.0, radius):
+				continue
+			var clear := true
+			for m in beads(spec).size():
+				if m != j and bead_at(spec, m).distance_to(spot) < float(rod_of(spec, m)["r"]) + radius + 0.05:
+					clear = false
+			# Its own ball between the spot and the bead would be struck instead.
+			if ball.distance_to(spot) < radius + Rules.GONG_BALL_RADIUS + 0.1 \
+					or (ball - spot).dot(spot.direction_to(c)) > 0.0 \
+					and absf((ball - spot).cross(spot.direction_to(c))) < Rules.GONG_BALL_RADIUS + 0.4 \
+					and spot.distance_to(ball) < spot.distance_to(c):
 				clear = false
-		if clear:
-			return [spot, c, 0.0]
+			if clear:
+				return [spot, c, 0.0]
 	return []
 
 
-## Walking: to the spot to open the rod in front of its ball (_bot_plan).
+## _raw_plan, unless the bot has been stuck on the same plan for
+## GOLF_FU_BEAD_BOT_GIVE_UP s (plan_since): then [] and the brain plays on.
+func _bot_plan(course: GolfFu, id: int) -> Array:
+	var plan := _raw_plan(course, id)
+	if plan.is_empty() or not plan_since.has(id):
+		return plan
+	var noted: Array = plan_since[id]
+	if course.clock - float(noted[2]) > Rules.GOLF_FU_BEAD_BOT_GIVE_UP and (noted[1] as Vector2).distance_to(plan[1]) < 0.3:
+		return []
+	return plan
+
+
+## Keeps plan_since for bot `id` (round_step).
+func _note_plan(course: GolfFu, id: int) -> void:
+	var own := course.ball_for(id)
+	var plan := _raw_plan(course, id)
+	if own == null or plan.is_empty():
+		plan_since.erase(id)
+		return
+	var ball := Vector2(own.pos.x, own.pos.z)
+	if plan_since.has(id):
+		var noted: Array = plan_since[id]
+		if (noted[0] as Vector2).distance_to(ball) < 0.3 and (noted[1] as Vector2).distance_to(plan[1]) < 0.3:
+			return
+	plan_since[id] = [ball, plan[1] as Vector2, course.clock]
+
+
+## Walking: to the spot to open the rod in front of its ball (_bot_plan),
+## and through a rod only by a gap it fits (beads are solid; walking
+## straight at one is stuck there).
 func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
-	var plan := _bot_plan(course, id)
-	if plan.is_empty():
+	var spec := course.layout()
+	if rods(spec).is_empty() or not animals.has(id):
 		return to
-	return at if at.distance_to(plan[0] as Vector2) < 0.35 else plan[0]
+	var plan := _bot_plan(course, id)
+	var goal := to
+	if plan.is_empty():
+		plan = _walk_plan(course, id, at, to)
+	if not plan.is_empty():
+		if at.distance_to(plan[0] as Vector2) < 0.35:
+			return at
+		goal = plan[0]
+	return _lane_to(spec, at, goal, GolfFuStrike.stat(animals[id], "radius") + 0.15)
+
+
+## A shut rod between the bot at `at` and `to` with no gap it fits (its ball
+## went on past the abacus, or rivals shut it): the bead to shove so it can
+## walk through, as _bot_plan's [spot, bead, 0.0], or [].
+func _walk_plan(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Array:
+	var spec := course.layout()
+	var radius := GolfFuStrike.stat(animals[id], "radius")
+	var room := radius + 0.15
+	var far := at.distance_to(to)
+	if far < 0.2:
+		return []
+	var crossing := blocked_crossing(spec, at, at.direction_to(to), room, far, true)
+	if crossing.is_empty():
+		return []
+	var i := int(crossing[0])
+	if float(widest_gap(spec, i)[1]) >= 2.0 * room + Rules.GOLF_FU_BEAD_BOT_SPARE:
+		return []  # a gap it fits: _lane_to walks it through
+	var plan := _plan(spec, i, float(crossing[1]))
+	if plan.is_empty():
+		return []
+	var own := course.ball_for(id)
+	var ball := Vector2(own.pos.x, own.pos.z) if own != null else Vector2.INF
+	return _shove_spot(course, spec, int(plan[0]), plan[1], radius, ball, at)
+
+
+## Where to walk from `at` toward `to` with rods between: the first rod the
+## straight line can't pass (`room` m either side) is passed by its widest
+## gap, lining up in front of it first. `to` if the line is clear, or if no
+## gap fits.
+func _lane_to(spec: Dictionary, at: Vector2, to: Vector2, room: float) -> Vector2:
+	var far := at.distance_to(to)
+	if far < 0.2:
+		return to
+	var crossing := blocked_crossing(spec, at, at.direction_to(to), room, far, true)
+	if crossing.is_empty():
+		return _round_bead(spec, at, to, room)
+	var i := int(crossing[0])
+	var rod: Dictionary = rods(spec)[i]
+	var gap := widest_gap(spec, i)
+	if float(gap[1]) < 2.0 * room + Rules.GOLF_FU_BEAD_BOT_SPARE:
+		return to
+	var head: Vector2 = rod["head"]
+	var centre := (rod["centre"] as Vector2) + (rod["axis"] as Vector2) * float(gap[0])
+	# The side it comes from: away from where it is going (standing in the
+	# beads' own row, its centre may already be past the rod's line).
+	var side := -signf((to - centre).dot(head))
+	if side == 0.0:
+		side = -1.0
+	var off := absf((at - centre).dot(rod["axis"]))
+	var reach := float(rod["r"]) + room
+	if off < float(gap[1]) * 0.5 - room and absf((at - centre).dot(head)) < reach + Rules.GOLF_FU_BEAD_BOT_MOUTH:
+		return centre - head * side * (reach + Rules.GOLF_FU_BEAD_BOT_LINE_UP)  # in the gap's mouth: through
+	return centre + head * side * (reach + Rules.GOLF_FU_BEAD_BOT_LINE_UP)  # line up in front of it
+
+
+## A walk from `at` to `to` that runs along a rod into a bead (not across
+## the rod, which blocked_crossing judges): round the bead's side, the way
+## the walk already leans. `to` if no bead is in the way.
+func _round_bead(spec: Dictionary, at: Vector2, to: Vector2, room: float) -> Vector2:
+	var dir := at.direction_to(to)
+	var best := INF
+	var out := to
+	for j in beads(spec).size():
+		var c := bead_at(spec, j)
+		var keep := float(rod_of(spec, j)["r"]) + room
+		var along := (c - at).dot(dir)
+		if along <= 0.0 or along >= at.distance_to(to) or along >= best or c.distance_to(to) < keep:
+			continue
+		var off := (c - at).cross(dir)
+		if absf(off) >= keep:
+			continue
+		best = along
+		# Out from the bead square to the walk, on the side the bot is on.
+		var perp := (at - c) - dir * (at - c).dot(dir)
+		if perp.length() < 0.01:
+			perp = dir.orthogonal()
+		out = c + perp.normalized() * (keep + Rules.GOLF_FU_BEAD_BOT_ROUND)
+	return out
 
 
 ## At that spot, or near enough to reach it: the Swing (a tap at a bead, or
 ## its ball through the gap, from behind it within the Swing's arc).
 func bot_swing(course: GolfFu, id: int, at: Vector2) -> Dictionary:
 	var plan := _bot_plan(course, id)
+	if plan.is_empty() and animals.has(id) and not rods(course.layout()).is_empty():
+		var own := course.ball_for(id)
+		if own != null:
+			plan = _walk_plan(course, id, at, Vector2(own.pos.x, own.pos.z))
 	if plan.is_empty():
 		return {}
 	var target: Vector2 = plan[1]
@@ -419,16 +643,33 @@ func bot_swing(course: GolfFu, id: int, at: Vector2) -> Dictionary:
 			return {"aim": aim, "charge": float(plan[2])}
 		return {}
 	if at.distance_to(spot) < 0.4 or at.distance_to(target) < reach * 0.8:
+		# Never with its own ball in the arc: the tap would send the ball instead.
+		var own := course.ball_for(id)
+		if own != null and at.distance_to(spot) >= 0.4:
+			var to_own := Vector2(own.pos.x, own.pos.z) - at
+			if to_own.length() < reach + Rules.GONG_BALL_RADIUS \
+					and absf(at.direction_to(target).angle_to(to_own)) < deg_to_rad(Rules.SWING_ARC_DEG * 0.5 + Rules.GOLF_FU_BEAD_BOT_ARC_SPARE):
+				return {}
 		return {"aim": at.direction_to(target)}
 	return {}
 
 
-## The Swing charge that rolls a ball `dist` m on the felt (kept out of the
-## projectile's window: GolfFuStrike.legal_charge), for this fighter.
-static func _charge(animal: String, dist: float) -> float:
-	var speed := sqrt(2.0 * Rules.GONG_BALL_FRICTION * dist)
-	var c := (speed / sqrt(GolfFuStrike.stat(animal, "power")) - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
-	return GolfFuStrike.legal_charge(animal, clampf(c, 0.25, 0.95))
+## The Swing charge that puts a ball from `ball` through the gap at
+## `through` and stops it GOLF_FU_BEAD_BOT_PAST m beyond the rod, on
+## whatever floor is there (lacquer rolls four times as far), or short of the
+## next shut rod: a ball rolling on into shut beads only bounces back.
+func _through_charge(course: GolfFu, animal: String, ball: Vector2, through: Vector2, aim: Vector2) -> float:
+	var spec := course.layout()
+	var dist := ball.distance_to(through) + Rules.GOLF_FU_BEAD_BOT_PAST
+	var past := through + aim * 0.5 * Rules.GOLF_FU_BEAD_BOT_PAST
+	var room := maxf(Rules.GONG_BALL_RADIUS, GolfFuStrike.stat(animal, "radius")) + 0.15
+	var next := blocked_crossing(spec, past, aim, room, Rules.GOLF_FU_BEAD_BOT_LOOK)
+	if next.is_empty():
+		dist = ball.distance_to(through) + Rules.GOLF_FU_BEAD_BOT_OPEN
+	var mid := ball.lerp(through, 0.5)
+	var decel := Rules.GONG_BALL_FRICTION * course.ball_drag_mult(mid) + course.ball_drag(mid)
+	var speed := sqrt(2.0 * maxf(decel, 0.1) * dist)
+	return GolfFuStrike.legal_charge(animal, GolfFuStrike.shot_charge(animal, speed))
 
 
 # --- The snapshot ---------------------------------------------------------------

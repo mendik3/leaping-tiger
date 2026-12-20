@@ -64,7 +64,7 @@ func test_a_hard_shot_rolls_over_the_cup_and_a_putt_drops() -> void:
 
 func test_golf_fu_combat_targets_and_respawn() -> void:
 	var s := RoundSim.new()
-	s.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], "bamboo_bend")
+	s.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], "ember_links")
 	s.phase = RoundSim.Phase.FIGHT
 	var course := s.hazard as GolfFu
 	var first: Fighter = s.fighters[1]
@@ -132,7 +132,7 @@ func _check_tee_line(hole: String, lineup: Array) -> void:
 
 func test_golf_fu_rails_bounce_balls() -> void:
 	var s := RoundSim.new()
-	s.setup([{"id": 1, "animal": "tiger"}], "bamboo_bend")
+	s.setup([{"id": 1, "animal": "tiger"}], "ember_links")
 	s.phase = RoundSim.Phase.FIGHT
 	var course := s.hazard as GolfFu
 	var ball := course.ball_for(1)
@@ -161,11 +161,11 @@ func _course_at(course_id: String, t: float, spot: Vector2) -> RoundSim:
 
 
 func test_a_riser_lifts_a_ball_and_flings_it_off() -> void:
-	var riser: Vector4 = Rules.GOLF_FU_COURSES["bamboo_bend"]["risers"][0]
+	var riser: Vector4 = Rules.GOLF_FU_COURSES["ember_links"]["risers"][0]
 	var sunk := Rules.GOLF_FU_RISER_PERIOD - riser.w - 0.1  # just before it comes up
 	t.check(is_zero_approx(GolfFu.riser_height(riser, sunk)) and GolfFu.riser_warning(riser, sunk) > 0.5,
 		"a Riser is sunk and warning just before it rises")
-	var s := _course_at("bamboo_bend", sunk, Vector2(riser.x + 0.2, riser.y))
+	var s := _course_at("ember_links", sunk, Vector2(riser.x + 0.2, riser.y))
 	var ball := (s.hazard as GolfFu).ball_for(1)
 	var highest := 0.0
 	for i in ceili(1.5 / Rules.DT):
@@ -178,11 +178,11 @@ func test_a_riser_lifts_a_ball_and_flings_it_off() -> void:
 
 
 func test_a_raised_riser_is_a_wall_and_a_sunk_one_is_not() -> void:
-	var riser: Vector4 = Rules.GOLF_FU_COURSES["bamboo_bend"]["risers"][0]
+	var riser: Vector4 = Rules.GOLF_FU_COURSES["ember_links"]["risers"][0]
 	var up := Rules.GOLF_FU_RISER_RISE + 0.5 - riser.w
 	var down := Rules.GOLF_FU_RISER_PERIOD - 1.2 - riser.w
 	for raised: bool in [true, false]:
-		var s := _course_at("bamboo_bend", up if raised else down, Vector2(riser.x - 3.0, riser.y))
+		var s := _course_at("ember_links", up if raised else down, Vector2(riser.x - 3.0, riser.y))
 		var course := s.hazard as GolfFu
 		var ball := course.ball_for(1)
 		ball.vel = Vector3(8, 0, 0)
@@ -203,13 +203,13 @@ func test_a_raised_riser_is_a_wall_and_a_sunk_one_is_not() -> void:
 
 
 func test_a_slider_knocks_a_resting_ball() -> void:
-	var slider: Array = Rules.GOLF_FU_COURSES["bamboo_bend"]["sliders"][0]
+	var slider: Array = Rules.GOLF_FU_COURSES["ember_links"]["sliders"][0]
 	# A quarter period in, the drum is mid-track and moving fastest; rest the ball just ahead of it.
 	var t0 := float(slider[3]) * 0.25 - float(slider[4])
 	var at := GolfFu.slider_at(slider, t0)
 	var heading := GolfFu.slider_velocity(slider, t0).normalized()
 	var spot := at + heading * (float(slider[2]) + Rules.GONG_BALL_RADIUS + 0.3)
-	var s := _course_at("bamboo_bend", t0, spot)
+	var s := _course_at("ember_links", t0, spot)
 	var ball := (s.hazard as GolfFu).ball_for(1)
 	for i in ceili(0.5 / Rules.DT):
 		s.step({})
@@ -286,7 +286,7 @@ func test_slopes_drift_fighters_and_flat_courses_stay_flat() -> void:
 	var drift := hill.drift(Vector3((ramp.x + ramp.y) * 0.5, 0, 0))
 	t.check(drift.x > 0.0, "on a downhill ramp a fighter drifts downhill (%.2f m/s)" % drift.x)
 	t.check(hill.drift(Vector3(-30, 0, 0)).is_zero_approx(), "on the flat tee there is no drift")
-	var flat := Hazard.make("bamboo_bend")
+	var flat := Hazard.make("ember_links")
 	t.check(is_zero_approx(flat.ground_height(Vector3(10, 0, 3))) and flat.drift(Vector3(10, 0, 3)).is_zero_approx(),
 		"the flat courses have no height and no drift")
 	t.done()
@@ -304,7 +304,7 @@ func _putt(game: MatchSim, id: int) -> void:
 
 func test_golf_fu_hits_on_rivals_are_much_harder_than_in_a_fight() -> void:
 	var sims: Array[RoundSim] = []
-	for arena in ["bamboo_bend", Rules.DEFAULT_ARENA]:
+	for arena in ["ember_links", Rules.DEFAULT_ARENA]:
 		var s := RoundSim.new()
 		s.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], arena)
 		s.phase = RoundSim.Phase.FIGHT

@@ -453,17 +453,24 @@ func bot_goal(id: int, at: Vector2, to: Vector2) -> Vector2:
 
 ## The families' say on bot `id`'s shot (GolfFuGimmick.bot_shot): {"wait":
 ## true} (with its "still", if it asks the bot to stand still) if any holds
-## it, else the first "aim", "charge" and "speed" given, and "timed" if any
-## timed it (Rules.golf_fu_bot_lead).
+## it, else the first "aim", "charge" and "speed" given, unless a later
+## family's say is "paced" (a striker's pace or moment through its arms):
+## that one's aim and charge win. "timed" if any timed it
+## (Rules.golf_fu_bot_lead). Each family is asked about the shot as it
+## stands so far (a floor's softened charge), so a striker times the shot
+## really played.
 func bot_shot(id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	var out := {}
 	for g: GolfFuGimmick in gimmicks:
-		var say := g.bot_shot(self, id, ball, aim, charge)
+		var say := g.bot_shot(self, id, ball, out.get("aim", aim), out.get("charge", charge))
 		if bool(say.get("wait", false)):
 			return {"wait": true, "still": bool(say.get("still", false))}
+		var paced := bool(say.get("paced", false))
 		for k: String in ["aim", "charge", "speed"]:
-			if say.has(k) and not out.has(k):
+			if say.has(k) and (paced or not out.has(k)):
 				out[k] = say[k]
+		if paced and say.has("charge"):
+			out.erase("speed")  # (the striker's charge is the shot played)
 		if bool(say.get("timed", false)):
 			out["timed"] = true
 	return out

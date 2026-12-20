@@ -6,7 +6,7 @@ extends GolfFuGimmickView
 ## so the look never promises a gap that is not there), MookJongFx smears,
 ## hits and reversals, and the gauntlet's clack, clack, clack, DONG. A
 ## gauntlet's pace mark (GOLF_FU_GAUNTLET_MARK m before its first dummy)
-## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG, a ball's cue, with
+## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG (0: on it), a ball's cue, with
 ## a soft tick; walkers go in on the DONG.
 
 ## Seconds the arms take to lift or drop (the drop is the warning).
@@ -36,10 +36,13 @@ func build() -> void:
 		add_child(fx)
 		fx.setup(prop.get_node("arms") as Node3D, float(d["sweep"]))
 		_fx.append(fx)
-	# Each gauntlet's pace mark: a lacquered bar across the lane.
+	# Each gauntlet's pace mark: a lacquered bar across the lane (only for a
+	# group on the gauntlet's DONG rhythm: the cue is timed to it).
 	var firsts := {}
 	for d: Dictionary in list:
 		var g := int(d["group"])
+		if g >= 0 and not is_equal_approx(float(d["lift"]), Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0):
+			continue
 		if g >= 0 and (not firsts.has(g) or float(d["s"]) < float(firsts[g])):
 			firsts[g] = float(d["s"])
 	for g: int in firsts:
@@ -101,10 +104,10 @@ func update(family: GolfFuGimmick, course: GolfFu, fight_time: float, _delta: fl
 static func _lift(d: Dictionary, t: float) -> float:
 	if int(d["group"]) < 0:
 		return 0.0
-	var from := Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0 + int(d["k"]) * Rules.GOLF_FU_GAUNTLET_LAG - LIFT_TIME
+	var from := float(d["lift"]) + int(d["k"]) * float(d["lag"]) - LIFT_TIME
 	var u := fposmod(t - from, Rules.GOLF_FU_GAUNTLET_CYCLE)
 	var up := clampf(u / LIFT_TIME, 0.0, 1.0)
-	var down := clampf((Rules.GOLF_FU_GAUNTLET_OPEN - u) / LIFT_TIME, 0.0, 1.0)
+	var down := clampf((float(d["open"]) - u) / LIFT_TIME, 0.0, 1.0)
 	return smoothstep(0.0, 1.0, minf(up, down))
 
 

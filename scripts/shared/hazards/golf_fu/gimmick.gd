@@ -234,9 +234,12 @@ func bot_goal(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
 ## leaving at this many m/s, whatever the animal's power: the bot works out
 ## its charge; a power of 1's charge for it is what "timed" reckons with),
 ## "timed": true (you timed it: the ball leaves Rules.golf_fu_bot_lead(charge)
-## s from now, whatever the animal). A wait from any family holds; else the
-## first family's aim, charge and speed are taken. With "still": true too,
-## the waiting bot stands still by its ball rather than shuffling.
+## s from now, whatever the animal), "paced": true (a striker's pace through
+## its arms, reckoned with GolfFuStrike.shot_delay: its aim and charge win
+## over an earlier family's). A wait from any family holds; else the first
+## family's aim, charge and speed are taken (unless a later one is "paced").
+## Each family is asked with the aim and charge decided so far. With "still":
+## true too, the waiting bot stands still by its ball rather than shuffling.
 func bot_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2, _charge: float) -> Dictionary:
 	return {}
 

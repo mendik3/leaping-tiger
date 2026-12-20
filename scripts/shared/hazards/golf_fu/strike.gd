@@ -99,3 +99,13 @@ static func legal_charge(animal: String, charge: float) -> float:
 	if combo:
 		charge = maxf(charge, (Rules.COMBO_TAP_TIME + 2.0 * Rules.DT) / time)
 	return Rules.golf_fu_bot_swing_ticks(charge, time, combo) * Rules.DT / time
+
+
+## A family's softened or hardened shot charge kept a Swing that plays the
+## ball: a tap (0) stays a tap; a charge inside this animal's projectile
+## window (where a Swing fires instead) is moved just past it.
+static func out_of_window(animal: String, charge: float) -> float:
+	var time := stat(animal, "charge_time")
+	if charge <= 0.0 or not Rules.projectile_ready(charge, time):
+		return charge
+	return Rules.PROJECTILE_CHARGE + (Rules.PROJECTILE_WINDOW + Rules.DT) / time
