@@ -18,8 +18,13 @@ func build() -> void:
 		var top := GolfFuPath.path_point(spec, s0, 0.0)
 		var foot := GolfFuPath.path_point(spec, s1, 0.0)
 		var drop := height(top) - height(foot)
+		var signs: Array[String] = ["fish", "sand", "firework", "wave"]
+		if entry.size() > 5:
+			signs.clear()
+			for k: Variant in entry[5]:
+				signs.append(String(k))
 		var board := GolfFuProps.pachinko_board(GolfFuPegs.lattice(length, half, float(entry[2])), length, half, drop,
-			Rules.GOLF_FU_PEGS_RADIUS, slots, float(entry[4]) if entry.size() > 4 else 5.0)
+			Rules.GOLF_FU_PEGS_RADIUS, slots, float(entry[4]) if entry.size() > 4 else 5.0, signs)
 		board.position = Vector3(top.x, height(top), top.y)
 		var d := top.direction_to(foot)
 		board.rotation.y = atan2(-d.x, -d.y)  # down the board along its -Z

@@ -6,9 +6,10 @@ extends GolfFuGimmick
 ## slot dividers at its foot. No randomness: pegs and the physics sort a
 ## ball into a slot by its line and pace, so it is the same on every machine.
 ## Balls only: fighters step over the low pegs and dividers. Hole data "pegs": [[s from, s to,
-## spacing, [slot divider across, ...], slot length], ...]; the slots' own
-## contents (a pond, sand, a rocket strip, a stream) are the hole's other
-## data. Its look: arena_views/golf_fu/pegs.gd. Events: golf_fu_pegs_ping
+## spacing, [slot divider across, ...], slot length, (optional) the slots'
+## painted signs in the view's order ("fish", "sand", "firework", "wave")],
+## ...]; the slots' own contents (a pond, sand, a rocket strip, a stream) are
+## the hole's other data. Its look: arena_views/golf_fu/pegs.gd. Events: golf_fu_pegs_ping
 ## (x, z, speed).
 
 
