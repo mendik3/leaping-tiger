@@ -1,8 +1,8 @@
 extends GolfFuGimmickView
 ## The giant abacus's look (GolfFuAbacus): GolfFuProps.giant_abacus on each
 ## rod (its X along the rod, + to the path's right), every bead where the
-## simulation has it, the floor bands lit where a ball fits
-## (GolfFuProps.abacus_light_gaps), AbacusFx's shoves and clacks, and the
+## simulation has it, its paper lanterns lit while a ball fits through the
+## rod (GolfFuProps.abacus_light_gaps), AbacusFx's shoves and clacks, and the
 ## wooden clack sounds.
 
 var _props: Array[Node3D] = []

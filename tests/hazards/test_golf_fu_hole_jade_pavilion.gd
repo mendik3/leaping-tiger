@@ -1,6 +1,6 @@
 extends RefCounted
 ## Hole 3, Jade Pavilion (docs/golf-fu-course.md, tools/golf_fu_sketch.py): its
-## shape, sticky rice on the tee court, the lacquered halls, the magnet jade
+## shape, sticky rice on the tee court, the lacquered halls, no magnet jade
 ## by the cup, bots (alone and four together), prediction and rollback.
 
 var t: RuleTests
@@ -52,13 +52,16 @@ func test_the_halls_are_lacquer() -> void:
 	t.done()
 
 
-## The magnet jade (2.8 m right of the cup) bends a putt passing it.
-func test_the_magnet_bends_a_putt_by_the_cup() -> void:
+## No magnet jade on this hole any more (playtest: "the glowing green thing
+## at the end isn't doing anything"): a putt 0.9 m right of the line rolls
+## on straight past the cup.
+func test_no_magnet_by_the_cup() -> void:
+	t.check(not GolfFuPath.course(HOLE).has("magnets"), "Jade Pavilion has no magnet jade")
 	var got: Array = Gate.roll(HOLE, Vector2(148.0, 0.9), 4.0, 1.6)
 	var course := (got[0] as RoundSim).hazard as GolfFu
 	var ball := course.ball_for(1)
 	var across := GolfFu.path_coords(course.layout(), Vector2(ball.pos.x, ball.pos.z)).y
-	t.check(across > 1.05, "a putt 0.9 m right of the line, past the cup, is pulled toward the charm (now %.2f)" % across)
+	t.check(absf(across - 0.9) < 0.15, "a putt 0.9 m right of the line rolls on straight (now %.2f)" % across)
 	t.done()
 
 

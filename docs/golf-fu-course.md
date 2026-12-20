@@ -82,7 +82,7 @@ Times corrected throughout:
 |---|------|-----:|-------------|------------------|:---:|
 | 1 | Bamboo Bend | 151 m | the dummy gauntlet; the pincer before the green; a bamboo ski-jump (kicker) into the gauntlet | ride the gauntlet's wave | 1 |
 | 2 | Lantern Banks | 178 m | the gong gate bridge; trap lanterns on wires; a stream and koi ponds | strike the gong and race the gate, or walk round; time your putts past the lanterns | 2 |
-| 3 | Jade Pavilion | 161 m | lacquer ice and sticky rice; the giant abacus; the magnet jade | shove the abacus open (or shut on a rival); keep your feet on the lacquer | 2 |
+| 3 | Jade Pavilion | 161 m | ice and sticky rice; the giant abacus | shove the abacus open (or shut on a rival); keep your feet on the ice | 2 |
 | 4 | Thunder Drums | 144 m | throw drums (balls and fighters); gong walls; a cluttered way round; a dais kicker | hit a drum square and fly the gap, or play the cluttered hairpins | 3 |
 | 5 | Bell Temple | 184 m | the carry stair; the turning courtyard; the temple bell | carry your ball up the stair or chance the chute; time the courtyard's doors | 3 |
 | 6 | River Festival | 219 m | the backward river and dragon boats; the moving cup | ride a boat across (the river sweeps swimmers and balls back) | 4 |
@@ -210,8 +210,8 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 | Hole | Route | Saves | Risk | Balance |
 |------|-------|------:|------|---------|
 | Bamboo Bend | ride the gauntlet's wave (forced) | - | mistime it and the arms strike you back | the hole's rhythm test |
-| Lantern Banks | the gong gate bridge | 27 m, ~5 s | a Swing on the gong (~1 s), reaching the gate in 4 s, no rails over koi water, rivals using your opening, and the violet trap lantern swinging across it | good with the gong to yourself; a coin flip in a crowd; a mistimed bridge putt goes back behind the gate |
-| Jade Pavilion | shove a lane open in the abacus | - (forced) | rivals shove it shut; lacquer skids | the hole's brawl |
+| Lantern Banks | the gong gate bridge | 124 m of 178 | a Swing on the gong (~1 s), a full charged Swing through the gate within its 4 s, 24 m of railless bridge over koi water, rivals using your opening, and the violet trap lantern swinging across it | good with the gong to yourself; a coin flip in a crowd; a mistimed bridge putt goes back behind the gate |
+| Jade Pavilion | shove a lane open in the abacus | - (forced) | rivals shove it shut; the ice skids | the hole's brawl |
 | Thunder Drums | drum A's and drum B's fighter throws | 79 m and 25 m | walk on square (at the red ring); clip the rim and you drop short into the gap; a strike in the air is a Ring-out | even in a crowd, good alone |
 | Bell Temple | carry the ball up the stair, or putt the chute | - | a hit while carrying drops the ball down the stair | the hole's carry fight |
 | River Festival | ride a dragon boat (the only way over) | - | the boats wait 5 s and leave on the horn; rivals on both boats Swing, Parry and shoot across the gap; knocked overboard, the river sweeps you back to the bank | the hole's brawl |
@@ -233,7 +233,7 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 - **Drums A and B and the war drum** throw balls.
 - **Streams** (Lantern Banks, Waterfall Run): the flow is a floor, not a brake. A ball in the stream never drops below the flow (6 m/s). The gamble is overshooting into the pool at its end. Waterfall Run's first stream is a **race** instead (12 m/s, `GOLF_FU_STREAMS_RACE`, no pool): a boost round the first bend.
 - **The pachinko board** (Waterfall Run) sorts the ball into one of four slots.
-- **The magnet jade, the moving cup and the bell's shake** change the final putts, not the route.
+- **The moving cup and the bell's shake** change the final putts, not the route. (The magnet jade family remains, on no hole: the playtest found Jade Pavilion's did nothing.)
 
 ## The holes
 
@@ -249,9 +249,10 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 - **Gimmicks:**
   - **The dummy gauntlet:** three wooden dummies in a row (s 91, 95, 99; sweep 2.3 m), one group, neighbours turning opposite ways like gears.
     - Their tips stop 0.7 m from the bamboo walls, so no ball slips past.
-    - The lane floor is polished lacquer, so a ball barely slows through it.
+    - The lane floor is ice (the slick-floor gimmick, data key `lacquer`), so a ball barely slows through it.
   - **The rhythm**, in a 4 s cycle:
     - Clack, clack, clack on the beats, then a temple-drum DONG.
+    - Every prop's sound (the dummies' clacks and DONG, a water wheel's turn, a lantern's ting, a court's ratchet) plays only while the prop is on screen, softer toward the screen's edge, and one clack at a time (playtest: "the clicking from all the puppets gets grating"; `Rules.GOLF_FU_PROP_SOUND_*`).
     - Dummy 1 lifts its arms for 1.6 s (`GOLF_FU_GAUNTLET_OPEN`), dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
     - **Fighters** walking in beside the posts on the DONG ride the wave through unstruck (tested); 2 s early they are struck.
     - **A ball:** the polished lacquer starts at s 78, 2 m past the pace mark (s 76), so the approach barely slows a ball, though the 0.6 m rise to the gauntlet does. (Lacquer right from the mark timed the same, but a ball resting just before it got batted back to the same spot every time.)
@@ -280,26 +281,28 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 - **Shape:** a hairpin round a koi pond, the return Leg running back beside the tee Leg, 20 m apart (an 11 m gap), then a dog-leg to the green. Flat.
 - **Gimmicks:**
   - **The gong gate bridge:**
-    - A red-lacquer bridge, 2.6 m wide and railless, crosses the koi water from the tee Leg (s 60) to the return Leg (s 107.5): 20 m long, saving 27 m.
-    - A portcullis gate at its start opens for `GOLF_FU_GATE_OPEN` 4 s when anyone strikes **the gong** beside the path (s 50, across +3.4), with a Swing, Combo hit, projectile or a ball at 3 m/s or more.
+    - A red-lacquer bridge, 2.6 m wide and railless, crosses the koi water from the tee Leg (s 22, 18 m from the tee) to the dog-leg (s 146, 26 m from the cup): 24 m long, about level, and skipping 124 m of the 178. (Playtest: the old bridge, s 60 to 107.5, "only skips a super small minor turn"; the user asked for it near the start, skipping most of the hole.)
+    - A portcullis gate where it leaves the tee Leg opens for `GOLF_FU_GATE_OPEN` 4 s when anyone strikes **the gong** beside the path (s 12, across +3.4, 11 m from the gate), with a Swing, Combo hit, projectile or a ball at 3 m/s or more.
+    - A ball needs a hard charged Swing (12 m/s or more from the bridge's start) to reach the dog-leg; softer, it stops on the bridge (play it again from there, on railless planks). Shut, the portcullis stops any ball. Off the line, it falls into the koi water: a Dunk.
+    - The tee Leg narrows to 9 m to s 56 and the return Leg from s 98, so the two Legs never come within 8.5 m (no Hedges) now that the old bridge's ends are gone.
     - It can't be shut early or held open. Anyone's ball or fighter may use it while open.
   - **Trap lanterns** (balls only; rules under [Trap lanterns](#trap-lanterns-balls-only)):
-    - **Gold**, on the tee Leg at s 31: it sweeps across the fairway from across -1.0 to +3.6 and back every 4.5 s. Only the stream lane (ball centre across -4.2 to -1.9) is never under it. A ball caught here drops at the gold exit, s 11 across +3.6, just behind the opening scrum: 20 m back.
-    - **Violet**, hung across the middle of the gate bridge: it swings from 1.8 m out over the koi water on one side to 1.8 m out on the other, every 3 s. The bridge is 2.6 m wide, so no lane on it is ever clear: you time it. Its middle is shut a third of the time, and the longest wait is 0.6 s, so the 4 s gate gives two or three clean windows. A ball caught here drops at the violet exit behind the gate, s 55 across +1.0, beside the gong.
+    - **Gold**, on the tee Leg at s 31: it sweeps across the fairway from across -1.0 to +3.6 and back every 4.5 s. Only the stream lane (ball centre across -4.2 to -1.9) is never under it. A ball caught here drops at the gold exit, s 8 across -1.0, just behind the opening scrum: 23 m back. The gate bridge leaves before it, so only the long way round passes gold.
+    - **Violet**, hung across the middle of the gate bridge: it swings from 1.8 m out over the koi water on one side to 1.8 m out on the other, every 3 s. The bridge is 2.6 m wide, so no lane on it is ever clear: you time it. Its middle is shut a third of the time, and the longest wait is 0.6 s, so the 4 s gate gives two or three clean windows. A ball caught here drops at the violet exit behind the gate, s 16 across +0.5, between the gong and the gate.
   - **Stream and koi ponds:** the stream fast lane along the tee Leg's left (s 10-69) pours into a koi pond at the hairpin's entry. It is now also the one lane the gold lantern never crosses, so dodging the lantern means risking the pond. Another koi pond lies behind the cup.
   - A Riser in the hairpin, a Slider on the dog-leg, sand.
 - **The gate's gamble:** the striker gives everyone behind them the same 4 s.
   - Strike it with your ball on the way past (a soft putt into the gong) and you lose nothing but aim.
-  - Strike it with a Swing (about 0.45 s) and the gate is 10.5 m away: walking, you make it with about 1.6 s to spare, sprinting about 2.2 s. The Front-runner makes it too, with less time left for its ball.
+  - Strike it with a Swing (about 0.45 s) and the gate is 11 m away: walk to your ball, lined up on the bridge, and let go a full charged Swing before the 4 s are out. Two strokes at least (one to line up, one across), against five or six round the hairpin.
   - The bridge has no rails over koi water: a knock off it is a Ring-out (back to the bridge's start) and a ball off it is Dunked.
   - **Then the lantern:** the gate's 4 s and the violet lantern's 3 s beat must both line up for a ball. A mistimed bridge putt goes back behind the gate, which may have shut by then. Fighters walk under it, so a fighter can still take the bridge and leave the ball to go round.
 - **What a throw-back costs:**
   - Gold: about 20 m of walking plus one stroke, 5-6 s, like a Dunk.
-  - Violet: a walk back off the bridge (10-15 m) plus one stroke, and then the gate again or the hairpin, about 8-15 s. That is more than the bridge saves, so a bridge putt is a real gamble. Walking the hairpin is never taxed by it.
-- **Identity:** "the garden that fights back". One shortcut, the gate, which everyone shares, and two lanterns that punish blind long putts. Hole 2 now teaches reading moving things as well as water and bridges, and there is no second ball shortcut (open question 11).
+  - Violet: a walk back off the bridge (10-15 m) plus one stroke, and then the gate again (the gong rests 1.5 s after the gate slams) or the hairpin. Cheap next to the 124 m a clean crossing saves, so the gate is worth trying again; what it costs is time while rivals walk on. Walking the hairpin is never taxed by it.
+- **Identity:** "the garden that fights back". One big shortcut, the gate, which everyone shares, and two lanterns that punish blind long putts. Hole 2 now teaches reading moving things as well as water and bridges, and there is no second ball shortcut (open question 11).
 - **Hedges:** none. The gap is 9-11 m and stays open for Ring-outs. Landing on the other Leg counts as one.
 - **Fighting:**
-  - The opening scrum, right in front of the gold lantern.
+  - The opening scrum, right beside the gong and the gate.
   - The gong (everyone wants it struck when they are next to the gate), the bridge and the hairpin.
   - A rival's ball near a lantern's wire is a target: a Shockwave or a knock into the lantern sends it back, and that counts.
 - **Bots:**
@@ -307,30 +310,30 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - Take the gate if it is open and they can reach the gate line in time (a pure function of the gate tick and the distance).
   - Never strike the gong for others at first.
   - Before each putt across a lantern's wire, predict and wait (see Trap lanterns, Bots). Fall back on the clear lanes: the stream lane past gold. On the bridge there is no clear lane, so a bot that can't find a window within the gate's time walks the ball round.
-- **As built (holes-2 branch):** the tee is 16 m wide, the return Leg narrows to 7 m at s 126-134, and the green's koi pond fills the corner by the end wall (s 177.8, across -5.2), so no ball rests in a pocket where every shot is Dunked. It is no longer flat: the tee Leg runs down 1.1 m to the hairpin's pond, the return Leg climbs 2.1 m after the bridge's level landing, and the dog-leg drops 1.8 m to the green.
+- **As built (holes-2 branch):** the tee is 16 m wide, the return Leg narrows to 7 m at s 126-134, and the green's koi pond fills the corner by the end wall (s 177.8, across -5.2), so no ball rests in a pocket where every shot is Dunked. It is no longer flat: the tee Leg runs down 1.1 m to the hairpin's pond, the return Leg climbs 0.9 m to the dog-leg (lowered from 2.1 m so the gate bridge lands level; the whole hole sits 0.8 m higher, its tee at 2.2 m), and the dog-leg drops 0.6 m to the green.
 
 ### 3. Jade Pavilion: 161 m (short hole)
 - **Mood:** a moonlit winter palace. Red-lacquer halls with jade roofs under snow, braziers glowing, frost on the balustrades, lantern light on polished floors.
-- **Shape:** a U of halls climbing a 0.6 m terrace. A 17 m tee court (s 0-16, 13 m to s 40) with sticky rice spilled from festival carts, then a lacquered hall up, across and down to a 13 m jade green.
+- **Shape:** a U of halls climbing a 0.6 m terrace. A 17 m tee court (s 0-16, 13 m to s 40) with sticky rice spilled from festival carts, then a lacquered hall up, across and down to a 13 m green.
   - Widths: 17 m tee court, 13 m felt to s 46, then 9 m, a 7 m lacquered corridor round the first corner (s 62-86.5), 9 m halls through the abacus, and a 13 m green.
   - The 0.6 m terrace climbs on the felt (s 30-70), not in the halls: on lacquer a slope rolled resting balls back.
   - The last hall drops the 0.6 m again down the green (from the last corner to the end), so a putt past the cup runs on toward the rice line. A ball at rest stays put, and putts of 1.5-4 m/s from 4-10 m drop.
 - **Gimmicks:**
-  - **Lacquer ice:** the halls (s 62-146) are polished red lacquer.
+  - **Ice:** the halls (s 62-146) are frozen over. (Playtest: the old shiny red lacquer floor "doesn't look right"; the user asked for "slippery ice like the ice level". The rules are unchanged; it is drawn with the Frozen Pond's ice shader, edged in white frost, on Bamboo Bend's gauntlet lane too.)
     - Balls roll at a quarter of normal friction.
     - Fighters skid: they gain and lose walking speed slowly, and knocks carry 1.5x, so the hall's open sides are deadly.
     - The lacquer runs on over the green (to s 158).
   - **Sticky rice:** white rice-paste patches stop a ball dead, and fighters wade through them at 60%. Two patches lie on the tee court, one beside the green, and a catch line behind the cup.
   - **The giant abacus:** three rods across the hall (s 109.5, 116, 122.5: spaced 6.5 m so a ball can rest between them), three red beads each (1 m radius). Heavy wooden beads deaden a ball (it keeps 30% of its speed off one), so a ball off a shut rod does not skate back down the lacquer. At the start every gap on every rod is 0.6-0.8 m, too narrow for a ball (1.3 m) or the narrowest fighter (0.9 m, a light).
     - A strike shoves a bead along its rod; on lacquer it slides far.
+    - A small paper lantern hangs at each end of a rod's beam, lit while a ball fits through that rod. (Playtest: the old glowing yellow floor band over an open gap is gone.)
     - Beads knock beads, so you can open a lane for yourself, or close one on a rival.
-  - **The magnet jade:** a jade charm 2.8 m right of the cup pulls balls within 4.5 m. On the slick green it can sling a putt round into the cup, or out past it into the rice.
-- **The twist:** shoving and skidding round the abacus, then a putt on ice that the magnet bends.
+  - **No magnet jade.** It stood 2.8 m right of the cup; the playtest found "the glowing green thing at the end isn't doing anything", so it was removed from this hole.
+- **The twist:** shoving and skidding round the abacus, then a putt on ice.
 - **Fighting:** the opening scrum, the abacus (shove, block, ring out on the lacquer), the green.
 - **Bots:**
   - Aim to stop short of rice.
   - At the abacus, strike the bead in front toward the wider side until their line is open.
-  - Lead a putt round the magnet by a set table (charm side and distance).
   - Putt softer on lacquer.
 
 ### 4. Thunder Drums: 144 m (short hole)
@@ -494,7 +497,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 
 Values are **starting points**, to become `rules.gd` tunables under these names. All motion is a pure function of the hole's clock unless "State" is listed, and all state is script variables in `GolfFu` (ADR 0011). Each new gimmick is followed by its engine cost: **low** (a rule on existing physics), **medium** (new state or a new collision shape) or **high** (floor that depends on state, or moving floor).
 
-### Lacquer ice and sticky rice
+### Ice (the `lacquer` gimmick) and sticky rice
 - **Balls:**
   - On lacquer, they roll at `GOLF_FU_LACQUER_FRICTION` 0.25 of normal.
   - Entering sticky rice, a ball's speed is cut to `GOLF_FU_RICE_KEEP` 0.2 at once, then rice friction (`GOLF_FU_RICE_FRICTION` 8x) stops it within about half a metre.
@@ -503,7 +506,7 @@ Values are **starting points**, to become `rules.gd` tunables under these names.
   - On lacquer, walking velocity eases toward the input over `GOLF_FU_LACQUER_GRIP` 0.4 s instead of at once (a skid), and knockback slides `GOLF_FU_LACQUER_KNOCK` 1.5x as far.
   - In rice they walk at `GOLF_FU_RICE_WALK` 0.6x and can't sprint.
 - **Rule:** surface zones in path coordinates. `Fighter.step` takes a surface grip and walk multiplier as input, so it still touches only its own fighter.
-- **Readability:** glossy red lacquer with moving highlights; white paste with rice grains and a bowl-and-chopsticks prop.
+- **Readability:** the Frozen Pond's ice (depth, bubbles, old cracks, skate scratches) with a white frost border and moving highlights; white paste with rice grains and a bowl-and-chopsticks prop.
 - **Bots:** softer putts on lacquer; aim to stop short of rice.
 - **Engine:** low for balls; medium for fighter skid (`Fighter.step`).
 - **Layout data:** `lacquer`, `rice: [[s from, s to, across from, across to]]`.
@@ -963,7 +966,7 @@ Each was borrowed as a mechanic and re-dressed; no hole copies another game's la
 - **Carry zone**: where walking over your own ball picks it up. _Avoid_: dribble zone.
 - **Turning courtyard**: a round court whose ring wall turns, lining its doors up with the way in and out. _Avoid_: rotating platform.
 - **See-saw bridge**, **dragon's back** (crumbling tiles): kinds of bridge, as above.
-- **Lacquer**, **sticky rice**: slick and sticky floors. _Avoid_: ice, glue.
+- **Ice** (data key `lacquer`), **sticky rice**: slick and sticky floors. _Avoid_: lacquer (in anything a player sees), glue.
 - **Magnet jade**: a jade charm that pulls balls. _Avoid_: magnet (alone).
 - **Moving cup**: a cup that slides on a groove. _Avoid_: moving hole.
 - **Pachinko board**: a slope of pegs ending in slots. _Avoid_: plinko.

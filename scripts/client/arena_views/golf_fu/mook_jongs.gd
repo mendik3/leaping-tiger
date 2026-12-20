@@ -7,7 +7,9 @@ extends GolfFuGimmickView
 ## hits and reversals, and the gauntlet's clack, clack, clack, DONG. A
 ## gauntlet's pace mark (GOLF_FU_GAUNTLET_MARK m before its first dummy)
 ## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG (0: on it), a ball's cue, with
-## a soft tick; walkers go in on the DONG.
+## a soft tick; walkers go in on the DONG. Every sound comes from its dummy
+## (the rhythm from a gauntlet's dummies or its pace mark) and plays only
+## while that is on screen (GolfFuGimmickView.play_at).
 
 ## Seconds the arms take to lift or drop (the drop is the warning).
 const LIFT_TIME := 0.35
@@ -22,6 +24,8 @@ var _fresh := GolfFuMookJongs.new()
 var _last_beat := -1.0
 var _marks: Array[StandardMaterial3D] = []
 var _last_cue := -999999
+## Where the rhythm is heard from: every grouped dummy and pace mark.
+var _beat_spots: Array[Vector3] = []
 
 
 func build() -> void:
@@ -32,6 +36,8 @@ func build() -> void:
 		prop.position = Vector3(at.x, height(at), at.y)
 		add_child(prop)
 		_props.append(prop)
+		if int(d["group"]) >= 0:
+			_beat_spots.append(prop.position + Vector3.UP)
 		var fx := MookJongFx.new()
 		add_child(fx)
 		fx.setup(prop.get_node("arms") as Node3D, float(d["sweep"]))
@@ -64,6 +70,7 @@ func build() -> void:
 		bar.name = "pace_mark_%d" % g
 		add_child(bar)
 		_marks.append(mat)
+		_beat_spots.append(bar.position)
 
 
 ## The prop of dummy i (tests check it stands where the simulation has it).
@@ -94,7 +101,7 @@ func update(family: GolfFuGimmick, course: GolfFu, fight_time: float, _delta: fl
 	var round_no := floori((fight_time - cue) / Rules.GOLF_FU_GAUNTLET_CYCLE)
 	if not _marks.is_empty() and course != null and round_no != _last_cue:
 		if _last_cue != -999999:
-			hole_view.call("_play", "golf_fu_jong_clack_1", -9.0, 1.6)  # the cue's tick
+			play_at(_beat_spots, "golf_fu_jong_clack_1", -9.0, 1.6)  # the cue's tick
 		_last_cue = round_no
 
 
@@ -122,9 +129,9 @@ func _beats(t: float) -> void:
 	if first:
 		return
 	if beat >= Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0:
-		hole_view.call("_play", "golf_fu_jong_dong", -3.0, 1.0)
+		play_at(_beat_spots, "golf_fu_jong_dong", -3.0, 1.0)
 	else:
-		hole_view.call("_play", "golf_fu_jong_clack_%d" % (int(beat) % 3 + 1), -6.0, 1.0)
+		play_at(_beat_spots, "golf_fu_jong_clack_%d" % (int(beat) % 3 + 1), -6.0, 1.0)
 
 
 func on_event(ev: Dictionary) -> void:
@@ -139,16 +146,16 @@ func on_event(ev: Dictionary) -> void:
 	match kind:
 		"golf_fu_mook_jongs_strike":
 			_fx[i].hit(spot, Vector3(float(ev["dx"]), 0.0, float(ev["dz"])))
-			hole_view.call("_play", "golf_fu_jong_strike", -2.0, randf_range(0.95, 1.05))
+			play_at([spot], "golf_fu_jong_strike", -2.0, randf_range(0.95, 1.05), false)
 		"golf_fu_mook_jongs_bat":
 			var centre: Vector2 = (GolfFuMookJongs.dummies(spec)[i] as Dictionary)["at"]
 			var out := centre.direction_to(at)
 			_fx[i].hit(Vector3(at.x, height(at) + 0.4, at.y), Vector3(out.x, 0.0, out.y))
-			hole_view.call("_play", "golf_fu_jong_clack_%d" % (randi() % 3 + 1), -5.0, randf_range(1.05, 1.2))
+			play_at([spot], "golf_fu_jong_clack_%d" % (randi() % 3 + 1), -5.0, randf_range(1.05, 1.2), false)
 		"golf_fu_mook_jongs_parry":
 			if bool(ev["turned"]):
 				_fx[i].reversal(spot, -float(ev["way"]))  # rotation.y turns against the angle
-				hole_view.call("_play", "golf_fu_jong_reversal", -2.0, 1.0)
+				play_at([spot], "golf_fu_jong_reversal", -2.0, 1.0, false)
 			else:
 				_fx[i].hit(spot, Vector3.UP)
-				hole_view.call("_play", "golf_fu_jong_clack_2", -3.0, 0.85)
+				play_at([spot], "golf_fu_jong_clack_2", -3.0, 0.85, false)

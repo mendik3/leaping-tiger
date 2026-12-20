@@ -5,7 +5,7 @@ extends SceneTree
 ## trail whose ball is freed or put back ends cleanly. Client only, look only;
 ## not part of test_rules.gd. Shaders are not compiled headless: only the
 ## review sheet (tools/golf_fu_fx_review.gd) checks them. Run with (fails on
-## any SCRIPT ERROR too):
+## any SCRIPT ERROR too; it caps itself at 60 fps, --fixed-fps 60 is quicker):
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/client/test_golf_fu_fx.gd
 
 const DT := 1.0 / 60.0
@@ -73,6 +73,10 @@ class ErrorCount extends Logger:
 
 func _build() -> void:
 	OS.add_logger(_errors)
+	# The checks count frames as 1/60 s (effects age by their real delta):
+	# without --fixed-fps 60 a headless run races through frames with tiny
+	# deltas and trails and shivers are still alive when checked, so cap it.
+	Engine.max_fps = 60
 	_world = Node3D.new()
 	root.add_child(_world)
 	var cam := Camera3D.new()

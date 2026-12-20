@@ -14,9 +14,13 @@ func test_shape() -> void:
 	var bridge := _bridge(spec)
 	t.check(not bridge.is_empty() and (bridge["a"] as Vector2).distance_to(bridge["b"]) > 19.0,
 		"the gong gate bridge spans the hairpin's koi water (%.1f m)" % (bridge["a"] as Vector2).distance_to(bridge["b"]))
+	var from := GolfFuPath.path_coords(spec, bridge["a"]).x
+	var to := GolfFuPath.path_coords(spec, bridge["b"]).x
+	t.check(from < 25.0 and to - from > 0.6 * 178.4,
+		"the gate bridge leaves near the tee (s %.0f) and skips most of the hole (to s %.0f)" % [from, to])
 	var wires: Array = spec["trap_wires"]
 	var exit_s := GolfFuPath.path_coords(spec, wires[1][4]).x
-	t.check(wires.size() == 2 and exit_s < 60.0, "two trap lanterns, the violet one's exit behind the gate (s %.1f)" % exit_s)
+	t.check(wires.size() == 2 and exit_s < from, "two trap lanterns, the violet one's exit behind the gate (s %.1f)" % exit_s)
 	t.done()
 
 
@@ -75,7 +79,7 @@ func test_violet_catches_some_balls_crossing_the_bridge() -> void:
 	var bridge := _bridge(spec)
 	var a: Vector2 = bridge["a"]
 	var b: Vector2 = bridge["b"]
-	var start := a.lerp(b, 0.3)
+	var start := a.lerp(b, 0.4)  # just past the gate
 	var caught := 0
 	for k in 6:
 		var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
@@ -98,6 +102,61 @@ func test_violet_catches_some_balls_crossing_the_bridge() -> void:
 	t.done()
 
 
+## The playtest note: the gong gate's reward must be big. A hard charged
+## Swing (12-14 m/s) along the bridge is stopped by the shut portcullis; with
+## the gong struck it crosses onto the dog-leg 120 m on, unless the violet
+## lantern swinging over the bridge catches it and drops it back behind the
+## gate (some moments, not all). A soft putt does not make it across.
+func test_the_gate_bridge_is_a_big_timed_skip() -> void:
+	var landed := 0
+	var caught := 0
+	var through_shut := 0
+	for open: bool in [false, true]:
+		for speed: float in [12.0, 14.0]:
+			for k in 6:
+				var r := _bridge_shot(open, speed, k * 0.5)
+				through_shut += int(not open and float(r[0]) > 100.0)
+				landed += int(open and float(r[0]) > 140.0 and absf(float(r[1])) < 4.5)
+				caught += int(open and bool(r[2]))
+	t.check(through_shut == 0, "with the gate shut, no full Swing gets across")
+	t.check(landed >= 3, "with the gong struck, well-timed full Swings land on the dog-leg past s 140 (%d of 12)" % landed)
+	t.check(caught >= 2, "the violet lantern throws some back behind the gate (%d of 12)" % caught)
+	var soft := _bridge_shot(true, 7.0, 1.5)
+	t.check(float(soft[0]) < 140.0 or absf(float(soft[1])) > 4.5, "a soft putt does not reach the dog-leg")
+	t.done()
+
+
+## A ball struck along the gate bridge from its start at `speed`, `at` s into
+## the fight, the gate open (as if the gong was just struck) or shut:
+## [s, across, caught by a lantern] 8 s later.
+func _bridge_shot(open: bool, speed: float, at: float) -> Array:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	GolfFuTestKit.put(s.fighters[1], GolfFuPath.path_point(spec, 1.0, 5.5))
+	while s.fight_time < at - 0.001:
+		s.step({1: InputFrame.new()})
+	var bridge := _bridge(spec)
+	var a: Vector2 = bridge["a"]
+	var dir := a.direction_to(bridge["b"])
+	var p := a + dir
+	var b := course.ball_for(1)
+	b.pos = Vector3(p.x, 0, p.y)
+	b.vel = Vector3(dir.x, 0, dir.y) * speed
+	course.strokes[1] = 1
+	if open:
+		for fam: GolfFuGimmick in course.gimmicks:
+			if fam is GolfFuGongGates:
+				(fam as GolfFuGongGates).close_at[0] = s.fight_time + Rules.GOLF_FU_GATE_OPEN
+	var caught := false
+	for i in ceili(8.0 / Rules.DT):
+		s.step({1: InputFrame.new()})
+		for ev: Dictionary in s.events:
+			caught = caught or String(ev["t"]) == "golf_fu_traps_catch"
+	var c := GolfFuPath.path_coords(spec, Vector2(b.pos.x, b.pos.z))
+	return [c.x, c.y, caught]
+
+
 func test_bot_gate() -> void:
 	GolfFuHoleChecks.gate(t, HOLE, STROKES)
 	t.done()
@@ -106,7 +165,8 @@ func test_bot_gate() -> void:
 func test_bots_from_the_hairpin_and_the_green() -> void:
 	var limit := GolfFuHoleChecks.budget(HOLE, STROKES)
 	GolfFuHoleChecks.from_spot(t, HOLE, "elephant", 66.0, -2.8, limit)  # the stream's mouth by the pond
-	GolfFuHoleChecks.from_spot(t, HOLE, "mouse", 110.0, 2.0, limit)  # the return Leg, by the bridge's end
+	GolfFuHoleChecks.from_spot(t, HOLE, "mouse", 110.0, 2.0, limit)  # the return Leg, past the hairpin
+	GolfFuHoleChecks.from_spot(t, HOLE, "tiger", 146.0, 1.0, limit)  # the dog-leg, at the gate bridge's landing
 	GolfFuHoleChecks.from_spot(t, HOLE, "duck", 170.0, -3.0, limit, 7)  # by the pond behind the cup
 	t.done()
 

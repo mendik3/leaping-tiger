@@ -415,6 +415,34 @@ func test_the_view_turns_the_arms_where_the_simulation_has_them() -> void:
 	t.done()
 
 
+## The playtest note "the clicking from all the puppets gets grating": a
+## prop's sound plays only while it is on screen (a little margin past the
+## edge), softer toward the edge, and one clack at a time.
+func test_dummy_sounds_play_only_on_screen() -> void:
+	t.check(GolfFuGimmickView.screen_gain(Vector2.ZERO) == 0.0, "full in the screen's middle")
+	var edge := GolfFuGimmickView.screen_gain(Vector2(1.0, 0.2))
+	t.check(edge < 0.0 and edge > -INF, "softer at the screen's edge (%.1f dB)" % edge)
+	t.check(GolfFuGimmickView.screen_gain(Vector2(0.0, 1.0 + Rules.GOLF_FU_PROP_SOUND_MARGIN * 0.5)) > -INF,
+		"still heard just past the edge")
+	t.check(GolfFuGimmickView.screen_gain(Vector2(1.5, 0.0)) == -INF, "silent well off screen")
+	t.check(GolfFuGimmickView.sound_family("golf_fu_jong_clack_3") == "golf_fu_jong_clack"
+		and GolfFuGimmickView.sound_family("golf_fu_jong_dong") == "golf_fu_jong_dong", "clacks 1-3 are one sound for stacking")
+	# Through the match camera (client.gd GONG_CAMERA_POS's direction) over
+	# the gauntlet: its dummies are heard, the tee's dummy-free lawn is not.
+	var spec := GolfFuPath.course(HOLE)
+	var g := GolfFuPath.path_point(spec, 95.0, 0.0)
+	var on := Vector3(g.x, 1.0, g.y)
+	var eye := Transform3D.IDENTITY.looking_at(-Vector3(0, 27, 21), Vector3.UP)
+	eye.origin = on + Vector3(0, 27, 21) * 0.7
+	var tee := GolfFuPath.path_point(spec, 4.0, 0.0)
+	var a := GolfFuPath.path_point(spec, 60.0, 1.0)
+	t.check(GolfFuGimmickView.heard_gain(eye, 32.5, 16.0 / 9.0, [on]) > -1.0, "the gauntlet in the middle of the screen is heard in full")
+	t.check(GolfFuGimmickView.heard_gain(eye, 32.5, 16.0 / 9.0, [Vector3(tee.x, 1.0, tee.y), Vector3(a.x, 1.0, a.y)]) == -INF,
+		"dummy A and the tee, off screen, are silent")
+	t.check(GolfFuGimmickView.heard_gain(eye, 32.5, 16.0 / 9.0, [on + Vector3(0, 60, 60)]) == -INF, "nothing behind the camera is heard")
+	t.done()
+
+
 ## The strikers' bots time shots by GolfFuStrike.shot_speed: it must match
 ## the speed a real Swing gives a ball (a few animals and charges), so the
 ## dummies' timing stays right if the core Swing changes.

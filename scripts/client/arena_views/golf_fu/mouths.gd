@@ -49,7 +49,7 @@ func update(family: GolfFuGimmick, course: GolfFu, fight_time: float, _delta: fl
 		if _jaws[k] != null:
 			_jaws[k].rotation.x = GolfFuProps.DRAGON_JAW_SHUT * shut
 		if open != _was_open[k] and fight_time > 0.1:
-			hole_view.call("_play", "golf_fu_mouth_open" if open else "golf_fu_mouth_close", -10.0, 1.0)
+			play_at([_heads[k].position], "golf_fu_mouth_open" if open else "golf_fu_mouth_close", -10.0, 1.0)
 		_was_open[k] = open
 	if course == null:
 		return

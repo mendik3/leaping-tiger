@@ -34,6 +34,8 @@ extends RefCounted
 ## Call ModelKit.merge(root, key, height) on a finished prop to bake its still
 ## parts, with merge_key() as the key and the root's "height" meta.
 
+## The Frozen Pond arena's view: its ice shader and colours dress slick floors.
+const FrozenPondView := preload("res://scripts/client/arena_views/frozen_pond.gd")
 const WOOD := Color("8b5a2b")
 const WOOD_DARK := Color("5a3a22")
 const WOOD_LIGHT := Color("b98b55")
@@ -945,13 +947,13 @@ static func _flow_material() -> StandardMaterial3D:
 #   teleport_lantern(colour, glyph)  "swirl" turns about Y inside the mouth;
 #                          markers "mouth" (ball centre, entry/exit, -Z out),
 #                          "streamer" (where the paper streamer ties); meta "glow_mat".
-#   lacquer_floor(path, width)  a still floor (the sheen is the effect's).
+#   lacquer_floor(path, width)  a still ice floor (the sheen is the effect's).
 #   rice_patch(size, seed, bowl)  a paste patch size.x by size.y, centred.
 #   magnet_jade(radius)    "pearl" (bob/spin); a static reach ring and chevrons
 #                          (the flowing rings are the effect's); meta "pearl_mat".
 #   moving_cup(track)      "cup" slides along X (-track..track), the flag on it.
-#   giant_abacus(half, beads, bead_r)  "bead_<i>" slide along X; hidden "gaps/gap_<i>"
-#                          bands, lit by abacus_light_gaps(rod) where a ball fits.
+#   giant_abacus(half, beads, bead_r)  "bead_<i>" slide along X; "lamp_0/1" lanterns,
+#                          lit by abacus_light_gaps(rod) while a ball fits.
 #   temple_bell()          "bell" swings about X/Z at its hang point, "striker"
 #                          swings about X; "boom_ring" (hidden: show and scale
 #                          from 1 to BELL_RADIUS); meta "bell_mat".
@@ -1686,51 +1688,47 @@ static func _lantern_glyph(root: Node3D, glyph: String, at: Vector3, n: Vector3,
 
 # --- 12. Lacquer floor and sticky rice ---------------------------------------------------
 
-## A lacquered floor along path, width m across, just over the fairway: deep
-## glossy red with a black border and gold inlay lines. A still floor: the
-## moving sheen belongs to the effect.
+## A slick floor (the lacquer gimmick: balls run far, fighters skid) along
+## path, width m across, just over the fairway: drawn as the Frozen Pond's
+## ice (its shader, with depth, trapped bubbles, old cracks and skate
+## scratches) so it reads at once as slippery, edged in a white frost border
+## with a pale blue line in from it. A still floor: the moving sheen belongs
+## to the effect (LacquerFx).
 static func lacquer_floor(path: Array[Vector3], width := 6.0) -> Node3D:
 	var root := Node3D.new()
-	root.name = "LacquerFloor"
+	root.name = "IceFloor"
 	root.set_meta("height", 0.1)
 	var fr := _frames(path)
 	var rights: Array[Vector3] = fr[0]
 	var dist: Array[float] = fr[1]
 	var hw := width * 0.5
-	var shine := ModelKit.mat(Color.WHITE)
-	shine.albedo_texture = _lacquer_texture()
-	shine.roughness = 0.12
-	shine.metallic_specular = 0.9
-	shine.rim_enabled = false
-	shine.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var ice := ShaderMaterial.new()
+	var shader := Shader.new()
+	shader.code = FrozenPondView.ICE_SHADER
+	ice.shader = shader
+	ice.set_shader_parameter("ice", FrozenPondView.ICE)
+	ice.set_shader_parameter("deep", FrozenPondView.ICE.lerp(FrozenPondView.ICE_DEEP, 0.55))
+	# The pond's depth and edge frost are measured from its centre; a strip
+	# has none, so this keeps the whole strip one even depth, no frost.
+	ice.set_shader_parameter("pond_radius", 100000.0)
 	var top := _st()
 	_sweep(top, path, rights, dist, [Vector2(-hw + 0.25, 0.012), Vector2(hw - 0.25, 0.012)] as Array[Vector2], width * 2.2, true)
-	_add_mesh(root, "lacquer", top, shine)
+	_add_mesh(root, "ice", top, ice)
 	var border := _st()
 	for side: float in [-1.0, 1.0]:
 		var edge: Array[Vector2] = [Vector2(side * (hw - 0.25), 0.012), Vector2(side * hw, 0.012)]
 		if side < 0.0:
 			edge.reverse()
 		_sweep(border, path, rights, dist, edge, 1.0, false)
-	_add_mesh(root, "border", border, ModelKit.mat(Color("1f1514")))
+	_add_mesh(root, "border", border, ModelKit.mat(Color("eef6fb")))
 	var inlay := _st()
 	for side: float in [-1.0, 1.0]:
 		var line: Array[Vector2] = [Vector2(side * (hw - 0.17), 0.016), Vector2(side * (hw - 0.11), 0.016)]
 		if side < 0.0:
 			line.reverse()
 		_sweep(inlay, path, rights, dist, line, 1.0, false)
-	_add_mesh(root, "inlay", inlay, ModelKit.metal(GOLD))
+	_add_mesh(root, "inlay", inlay, ModelKit.mat(Color("9fd0ea")))
 	return root
-
-
-## Lacquer: deep red with a darker grain (no painted highlights).
-static func _lacquer_texture() -> ImageTexture:
-	var img := Image.create(64, 128, false, Image.FORMAT_RGBA8)
-	for y in 128:
-		for x in 64:
-			var c := Color("a3201b").lerp(Color("7d1512"), 0.5 + 0.5 * sin(x * 0.35 + y * 0.05))
-			img.set_pixel(x, y, c)
-	return ImageTexture.create_from_image(img)
 
 
 ## A sticky rice patch size.x across by size.y along, centred: a lumpy white
@@ -1909,10 +1907,9 @@ static func moving_cup(track := 3.0, cup_radius := Rules.GOLF_FU_CUP_RADIUS) -> 
 ## slide along X. The rod is drawn as a floor track with plain cream ticks and
 ## brass studs, and a high beam on posts outside the fairway, well over the
 ## tallest fighter, so an open gap reads as open.
-## "gap_<i>" (under "gaps", hidden): a lit floor band for each space along
-## the rod (0 between the -X stop and bead 0, i between beads i-1 and i, the
-## last between the last bead and the +X stop). abacus_light_gaps() places,
-## sizes and shows the ones wide enough for a ball; meta "gap_mat" is theirs.
+## "lamp_<side>": a small paper lantern hung from each end of the beam,
+## dark until abacus_light_gaps() lights it for a gap wide enough for a
+## ball on the rod (meta "lamp_mat": their shared glowing paper).
 static func giant_abacus(half := 4.5, beads: Array[float] = [-2.7, 0.0, 2.8], bead_r := 1.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "GiantAbacus"
@@ -1937,17 +1934,17 @@ static func giant_abacus(half := 4.5, beads: Array[float] = [-2.7, 0.0, 2.8], be
 		ModelKit.part(root, ModelKit.box(Vector3(0.22, 0.5, 0.5)), m["wood_dark"], Vector3(side * (half - 0.11), 0.25, 0))
 	ModelKit.part(root, ModelKit.box(Vector3(half * 2.0 + 1.4, 0.32, 0.4)), m["wood_dark"], Vector3(0, beam_y + 0.16, 0))
 	ModelKit.part(root, ModelKit.box(Vector3(half * 2.0 + 1.6, 0.08, 0.5)), m["gold"], Vector3(0, beam_y + 0.36, 0))
-	# The open-gap bands, hidden until lit.
-	var gap_mat := _glow(Color("f2b437"), Color("ffb020"), 1.2)
-	root.set_meta("gap_mat", gap_mat)
-	var gaps := ModelKit.pivot(root, Vector3.ZERO)
-	gaps.name = "gaps"
-	for i in beads.size() + 1:
-		var band := ModelKit.pivot(gaps, Vector3.ZERO)
-		band.name = "gap_%d" % i
-		band.visible = false
-		# 1 m along X (scale.x to the gap), a lane 2.6 m deep through the rod.
-		ModelKit.part(band, ModelKit.box(Vector3(1.0, 0.04, 2.6)), gap_mat, Vector3(0, 0.05, 0))
+	# A paper lantern under each end of the beam, lit while a lane is open.
+	var lamp_mat := _glow(Color("8a3a22"), Color("ffb860"), 0.0)
+	root.set_meta("lamp_mat", lamp_mat)
+	for side: float in [-1.0, 1.0]:
+		var lamp := ModelKit.pivot(root, Vector3(side * (half + 0.4), beam_y - 0.95, 0.6))
+		lamp.name = "lamp_%d" % (0 if side < 0.0 else 1)
+		ModelKit.limb(lamp, m["wood_dark"], Vector3(0, 0.75, -0.42), Vector3(0, 0.75, 0), 0.03)
+		ModelKit.limb(lamp, m["wood_dark"], Vector3(0, 0.75, 0), Vector3(0, 0.3, 0), 0.015)
+		ModelKit.part(lamp, ModelKit.sphere(0.24), lamp_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 1.25, 1.0))
+		for y: float in [-0.29, 0.29]:
+			ModelKit.part(lamp, ModelKit.cyl(0.12, 0.12, 0.06), m["lacquer_dark"], Vector3(0, y, 0))
 	var h := bead_r * 1.5  # a squat bead: round in plan, 1.5 m tall
 	for i in beads.size():
 		var bead := ModelKit.pivot(root, Vector3(beads[i], 0, 0))
@@ -1974,27 +1971,25 @@ static func giant_abacus(half := 4.5, beads: Array[float] = [-2.7, 0.0, 2.8], be
 	return root
 
 
-## Lights the gaps along one abacus rod (built by giant_abacus) where the
-## beads, at their current positions, leave at least clear m: each lit band
-## spans its gap, the rest are hidden. Call it after moving the beads.
+## Lights one abacus rod's lanterns (built by giant_abacus) while the
+## beads, at their current positions, leave a gap of at least clear m on the
+## rod for a ball; dark while the rod is shut. Call it after moving the beads.
 static func abacus_light_gaps(abacus: Node3D, clear := 2.0 * Rules.GONG_BALL_RADIUS) -> void:
 	var half: float = abacus.get_meta("half")
 	var r: float = abacus.get_meta("bead_r")
-	var edges: Array[float] = [-half + 0.22]
+	var xs: Array[float] = []
 	var i := 0
 	while abacus.has_node("bead_%d" % i):
-		var x := (abacus.get_node("bead_%d" % i) as Node3D).position.x
-		edges.append(x - r)
-		edges.append(x + r)
+		xs.append((abacus.get_node("bead_%d" % i) as Node3D).position.x)
 		i += 1
-	edges.append(half - 0.22)
-	for k in i + 1:
-		var band := abacus.get_node("gaps/gap_%d" % k) as Node3D
-		var a := edges[k * 2]
-		var b := edges[k * 2 + 1]
-		band.visible = b - a >= clear
-		band.position.x = (a + b) * 0.5
-		band.scale.x = maxf(0.01, b - a)
+	xs.sort()
+	var edge := -half + 0.22
+	var open := false
+	for x: float in xs:
+		open = open or x - r - edge >= clear
+		edge = x + r
+	open = open or half - 0.22 - edge >= clear
+	(abacus.get_meta("lamp_mat") as StandardMaterial3D).emission_energy_multiplier = 2.2 if open else 0.0
 
 
 # --- 16. Temple bell -------------------------------------------------------------------

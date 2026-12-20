@@ -125,8 +125,8 @@ func update(_family: GolfFuGimmick, _course: GolfFu, fight_time: float, delta: f
 			continue
 		_wakes.wake(k, bow, Vector3(way.x, 0, way.y), Rules.GOLF_FU_BOAT_SPEED)
 		if _paddle <= 0.0:
-			hole_view.call("_play", "golf_fu_boat_paddle", -18.0, randf_range(0.95, 1.05))
-			_paddle = 1.2
+			if play_at([pos], "golf_fu_boat_paddle", -18.0, randf_range(0.95, 1.05)):
+				_paddle = 1.2
 	_pennant_mat.emission_energy_multiplier = (2.0 + 2.0 * sin(fight_time * 18.0)) if warn else 0.0
 	for j in _lanterns.size():
 		var l := GolfFuTide.lantern(spec, j, fight_time)

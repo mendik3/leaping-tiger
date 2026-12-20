@@ -77,7 +77,7 @@ func update(family: GolfFuGimmick, course: GolfFu, fight_time: float, _delta: fl
 		# A ting as it turns at either end of its wire.
 		var turning := (u > 0.995 and _last_k[k] <= 0.995) or (u < 0.005 and _last_k[k] >= 0.005)
 		if turning and fight_time > 0.1:
-			hole_view.call("_play", "golf_fu_gate_ding", -16.0, 1.8)
+			play_at([_floor(GolfFuTraps.point(wire, fight_time), 2.0)], "golf_fu_gate_ding", -16.0, 1.8)
 		_last_k[k] = u
 	if course == null:
 		return

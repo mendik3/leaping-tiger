@@ -517,6 +517,17 @@ const GOLF_FU_GAUNTLET_LAG := 0.7
 ## Walkers go in on the DONG.
 const GOLF_FU_GAUNTLET_RELEASE := -0.1
 const GOLF_FU_GAUNTLET_MARK := 15.0
+## Golf-Fu props' own sounds (dummies' clacks, a water wheel's turn, a
+## lantern's ting...) play only for a prop on screen (client only,
+## GolfFuGimmickView.play_at): its spot within GOLF_FU_PROP_SOUND_MARGIN of
+## the screen's half-size past the edge (0.15: 15% more), fading from full
+## at the screen's middle to GOLF_FU_PROP_SOUND_EDGE_DB at its edge and
+## GOLF_FU_PROP_SOUND_EDGE_DB * 2 at the margin; silent beyond. Repeats of
+## one sound (clack_1, clack_2 count as one) closer than
+## GOLF_FU_PROP_SOUND_GAP s apart play once, so clicks never stack.
+const GOLF_FU_PROP_SOUND_MARGIN := 0.15
+const GOLF_FU_PROP_SOUND_EDGE_DB := -6.0
+const GOLF_FU_PROP_SOUND_GAP := 0.09
 ## Bamboo Bend's pincer (dummy group 1): both its dummies lift their arms
 ## this long (s) into the cycle, on the second clack, together, for
 ## GOLF_FU_PINCER_OPEN s.
@@ -946,36 +957,39 @@ const GOLF_FU_COURSES := {
 			[GOLF_FU_PINCER_LIFT, 0.0, GOLF_FU_PINCER_OPEN]]},
 	# Lantern Banks (docs/golf-fu-course.md, hole 2; tools/golf_fu_sketch.py's
 	# numbers): a hairpin round a koi pond, the return Leg 20 m beside the tee
-	# Leg, then a dog-leg to the green. The gong gate bridge (gong at s 50)
-	# jumps the hairpin; the gold trap lantern sweeps the tee Leg at s 31 (only
+	# Leg, then a dog-leg to the green. The gong gate bridge (gong at s 12,
+	# by the tee) jumps from the tee Leg (s 22) right over the hairpin to
+	# the dog-leg (s 146); the gold trap lantern sweeps the tee Leg at s 31 (only
 	# the stream lane is never under it) and the violet one swings across the
 	# bridge's middle; the stream pours into the hairpin's koi pond. The tee
-	# Leg runs down 1.1 m to the pond, the return Leg climbs 2.1 m past the
-	# bridge's landing (flat, so the bridge meets it level) and the
-	# dog-leg drops 1.8 m to the green.
+	# Leg runs down 1.1 m to the pond, the return Leg climbs 0.9 m to the
+	# dog-leg, and the dog-leg drops 0.6 m to the green, so the bridge's
+	# landing is about level with its start (no crease where it lands).
 	"lantern_banks": {"title": "Lantern Banks",
 		"path": [Vector2(-40, -10), Vector2(-32, -10), Vector2(-10, -10), Vector2(14, -10), Vector2(38, -10),
 			Vector2(38, 10), Vector2(18, 10), Vector2(-14, 10), Vector2(-28, 24), Vector2(-46, 24)],
 		"width": 6.5, "bend": 10.0,
-		"stations": [Vector2(0, 8.0), Vector2(18, 8.0), Vector2(36, 4.5), Vector2(52, 4.5), Vector2(66, 6.5),
-			Vector2(100, 6.5), Vector2(114, 4.5), Vector2(120, 4.5), Vector2(126, 3.5), Vector2(134, 3.5),
+		"stations": [Vector2(0, 8.0), Vector2(18, 8.0), Vector2(36, 4.5), Vector2(56, 4.5), Vector2(68, 6.5),
+			Vector2(98, 6.5), Vector2(108, 4.5), Vector2(120, 4.5), Vector2(126, 3.5), Vector2(134, 3.5),
 			Vector2(140, 4.5), Vector2(165, 4.5), Vector2(176, 6.0)],
-		"heights": [1.4, 1.4, 1.0, 0.6, 0.3, 0.3, 0.3, 2.4, 0.6, 0.6],
-		"gong_gates": [[60.0, 107.5, 1.3, 50.0, 3.4]],
-		"traps": [[31.0, [-1.0, 3.6], 4.5, 3.15, 11.0, 3.6, "gold", [[-4.2, -1.9]]],
-			[["gong_gates", 0, 0.5], [-1.8, 1.8], 3.0, 0.0, 55.0, 1.0, "violet", []]],
+		"heights": [2.2, 2.2, 1.8, 1.4, 1.1, 1.1, 1.1, 2.0, 1.4, 1.4],
+		# The gate bridge leaves the tee Leg 18 m from the tee and lands on
+		# the dog-leg (s 146), 26 m from the cup: 124 m of 178 skipped.
+		"gong_gates": [[22.0, 146.0, 1.3, 12.0, 3.4]],
+		"traps": [[31.0, [-1.0, 3.6], 4.5, 3.15, 8.0, -1.0, "gold", [[-4.2, -1.9]]],
+			[["gong_gates", 0, 0.5], [-1.8, 1.8], 3.0, 0.0, 16.0, 0.5, "violet", []]],
 		"streams": [[10.0, 69.0, -4.2, -2.0]],
 		"ponds": [Vector3(70.5, -3.9, 2.4), Vector3(177.8, -5.2, 1.0)],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(172, 0),
-			"bumpers": [Vector3(20, 2.6, 1.1), Vector3(40, 1.8, 1.1)],
+			"bumpers": [Vector3(26, 2.6, 1.1), Vector3(40, 1.8, 1.1)],
 			"risers": [Vector4(86, -3.0, 1.0, 0.0)],
 			"sliders": [[Vector2(145, -1.6), Vector2(145, 1.6), 0.9, 4.6, 0.0]],
 			"sand": [Rect2(116, -3.6, 6, 2.4)]}},
 	# 3. Jade Pavilion: a U of lacquered halls on a 0.6 m terrace. A 17 m
 	# tee court with sticky rice spilled on it, the halls (lacquer from s 62
 	# over the green, which drops away again), the giant abacus across the
-	# hall, the magnet jade 2.8 m right of the cup and a rice catch line
-	# behind it.
+	# hall, and a rice catch line behind the cup (no magnet jade: the
+	# playtest found it did nothing).
 	"jade_pavilion": {"title": "Jade Pavilion",
 		"path": [Vector2(-50, 10), Vector2(-42, 10), Vector2(-20, 10), Vector2(22, 10), Vector2(22, -24),
 			Vector2(58, -24), Vector2(58, 8)],
@@ -993,7 +1007,6 @@ const GOLF_FU_COURSES := {
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(153, 0), "bumpers": [Vector3(36, -0.5, 1.0)]},
 		"rice": [[24.0, 30.0, 1.0, 4.4], [42.0, 48.0, -4.4, -1.4], [144.0, 147.0, -4.7, -3.0], [156.0, 158.5, -5.4, 5.4]],
 		"lacquer": [[62.0, 158.0, -4.4, 4.4]],
-		"magnets": [Vector3(153.0, 2.8, 4.5)],
 		"abacus": [[109.5, [-2.7, 0.0, 2.8], 1.0], [116.0, [-2.9, -0.1, 2.7], 1.0], [122.5, [-2.7, 0.1, 2.7], 1.0]]},
 	# 4. Thunder Drums: a tight Z of three terraces (0, 1.2, 2.4 m) joined by
 	# two gong-wall hairpins, up a 0.5 m tier step to the drum dais. Drum A

@@ -209,3 +209,20 @@ func _global(n: Node3D) -> Transform3D:
 		x = (p as Node3D).transform * x
 		p = p.get_parent()
 	return x
+
+
+## The playtest found the yellow floor band over an open gap ugly: a rod's
+## paper lanterns light instead, while a ball fits through the rod.
+func test_a_rods_lanterns_light_while_a_ball_fits() -> void:
+	var rod := GolfFuProps.giant_abacus(4.5, [-2.7, 0.0, 2.8], 1.0)
+	var lamp := rod.get_meta("lamp_mat") as StandardMaterial3D
+	t.check(not rod.has_node("gaps") and rod.has_node("lamp_0") and rod.has_node("lamp_1"),
+		"no floor bands; a lantern at each end of the beam")
+	GolfFuProps.abacus_light_gaps(rod)
+	t.check(is_zero_approx(lamp.emission_energy_multiplier), "dark while every gap is too narrow for a ball")
+	(rod.get_node("bead_1") as Node3D).position.x = -0.2
+	(rod.get_node("bead_2") as Node3D).position.x = 3.3
+	GolfFuProps.abacus_light_gaps(rod)
+	t.check(lamp.emission_energy_multiplier > 0.0, "lit once two beads are shoved apart and a ball fits")
+	rod.free()
+	t.done()
