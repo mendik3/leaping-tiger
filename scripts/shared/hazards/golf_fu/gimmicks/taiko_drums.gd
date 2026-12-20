@@ -2,37 +2,40 @@ class_name GolfFuTaikoDrums
 extends GolfFuGimmick
 ## Taiko drums (docs/golf-fu-course.md, Thunder Drums and Kept from before):
 ## big drums set flush in the fairway, each with a fixed throw line toward a
-## target spot (another Leg, as a rule).
-## - Balls: a ball rolling onto a skin faster than GOLF_FU_DRUM_MIN m/s pops
-##   GOLF_FU_DRUM_POP m/s up, its pace turned along the throw line
-##   (tools/golf_fu_sketch.py hop_report: how far it goes is its pace times
-##   the flight). Flying, it crosses rails and the void (rail_hit) until it
-##   lands; short over the void, it is Dunked.
-## - Fighters on a plain drum bounce GOLF_FU_DRUM_BOUNCE m/s straight up, once
-##   each time they step on (never trapped bouncing).
-## - A beat drum BOOMs every GOLF_FU_DRUM_BEAT s (a pure function of the tick;
-##   the drummer's sticks rise GOLF_FU_DRUM_TELEGRAPH s before, only seen) and
-##   throws every fighter on its skin onto its target in a fixed
-##   GOLF_FU_DRUM_THROW_TIME s arc: a sanctioned flight (GolfFu.sanction_flight),
-##   so it is no skip Ring-out. Struck in the air it falls where physics takes
-##   it (into the gap: a Ring-out). The arc is a plain launch: fighters fly
-##   without drag over the simulation's flat floor.
-##   (Walls still hold a thrown fighter: a beat drum's line must not cross a
-##   Hedge.)
-## - A drum with a taut window (s, the entry's 7th value) throws balls only
-##   on the beat: within half that window of a BOOM. Off it the skin is
-##   slack and a ball rolls straight over. Its drummer shows the BOOM coming.
-## Hole data "taiko_drums": [[s, across, radius, to s, to across, beat,
-## taut window (optional, 0: always taut)], ...].
-## State: the balls flying from a drum, and which plain drum each fighter
-## stands on (so it bounces only on stepping on).
+## target spot (another Leg, as a rule). Two kinds:
+## - A plain drum (Dragon Spine's war drum): a ball rolling onto its skin
+##   faster than GOLF_FU_DRUM_MIN m/s pops GOLF_FU_DRUM_POP m/s up, its pace
+##   turned along the throw line (tools/golf_fu_sketch.py hop_report: how far
+##   it goes is its pace times the flight). Fighters on it bounce
+##   GOLF_FU_DRUM_BOUNCE m/s straight up, once each time they step on.
+## - A throw drum (Thunder Drums'): anything that comes onto its skin is
+##   thrown along its line in a fixed GOLF_FU_DRUM_THROW_TIME s arc, whatever
+##   its pace: a ball rolling on (faster than GOLF_FU_DRUM_THROW_MIN m/s) and
+##   a fighter stepping or landing on. No timing, no shot strength. The risk
+##   is the landing: the throw reaches the target only for a square hit. How
+##   far off the drum's middle the ball or fighter was heading (its line's
+##   nearest pass of the middle, 0 to the radius) shortens the throw by up to
+##   GOLF_FU_DRUM_GLANCE of it: a glancing hit drops short, into the gap (a
+##   Dunk for a ball, a Ring-out for a fighter). A ball lands dead on
+##   (GOLF_FU_DRUM_LAND_ROLL m/s along the line). A thrown fighter is a
+##   sanctioned flight (GolfFu.sanction_flight: no skip Ring-out); struck in
+##   the air it falls where physics takes it (into the gap: a Ring-out). Walls
+##   still hold a thrown fighter: a throw drum's line must cross no Hedge (or
+##   pass a gap left in it).
+## Flying, a ball crosses rails and the void (rail_hit) until it lands; short
+## over the void, it is Dunked.
+## Hole data "taiko_drums": [[s, across, radius, to s, to across, throws
+## (false: a plain drum)], ...].
+## State: the balls flying from a drum, which drum each fighter stands on (it
+## acts only on stepping on), and the fighters a throw carries.
 ## Look: arena_views/golf_fu/taiko_drums.gd.
 
 ## Fighter or ball id -> true: a ball flying from a drum (by its fighter id).
 var flying: Dictionary = {}
-## Fighter id -> index of the plain drum it stands on (it bounced stepping on).
+## Fighter id -> index of the drum it stands on (it bounced or was thrown
+## stepping on).
 var on_skin: Dictionary = {}
-## Fighter id -> its throw's flat velocity (Vector2), while a beat drum's
+## Fighter id -> its throw's flat velocity (Vector2), while a throw drum's
 ## throw carries it: it lands still on the target (else it would slide on).
 ## Struck in the air (its velocity changed), it is no longer the throw's.
 var thrown: Dictionary = {}
@@ -41,7 +44,7 @@ var animals: Dictionary = {}
 
 
 ## test_taiko_drums: a U whose return Leg stands 1.2 m higher, 20 m across the
-## gap; plain drum A on the first Leg throws balls over to it, beat drum B
+## gap; plain drum A on the first Leg pops balls over to it, throw drum B
 ## further on throws balls and fighters.
 static func test_holes() -> Dictionary:
 	return {"test_taiko_drums": {"title": "Taiko drums (test)",
@@ -51,7 +54,7 @@ static func test_holes() -> Dictionary:
 		"taiko_drums": [[22.0, -2.4, 1.2, 111.0, 0.0, false], [40.0, -2.4, 1.2, 93.0, 0.0, true]]}}
 
 
-## The resolved drums: {at, radius, to, line (unit), beat, taut}
+## The resolved drums: {at, radius, to, line (unit), throws}
 ## (spec["taiko_drums_at"]).
 func resolve(spec: Dictionary) -> void:
 	var out: Array = []
@@ -59,8 +62,7 @@ func resolve(spec: Dictionary) -> void:
 		var at := GolfFuPath.path_point(spec, float(entry[0]), float(entry[1]))
 		var to := GolfFuPath.path_point(spec, float(entry[3]), float(entry[4]))
 		out.append({"at": at, "radius": float(entry[2]), "to": to, "line": at.direction_to(to),
-			"beat": bool(entry[5]) if entry.size() > 5 else false,
-			"taut": float(entry[6]) if entry.size() > 6 else 0.0})
+			"throws": bool(entry[5]) if entry.size() > 5 else false})
 	spec["taiko_drums_at"] = out
 	if not out.is_empty():
 		spec["void_edges"] = true  # a ball thrown short falls into the void
@@ -77,27 +79,23 @@ func setup(_course: GolfFu, _sim: RoundSim) -> void:
 	animals.clear()
 
 
-## Whether tick `tick` (fight_time / DT, rounded) is a BOOM of the beat drums.
-static func is_beat(tick: int) -> bool:
-	var every := roundi(Rules.GOLF_FU_DRUM_BEAT / Rules.DT)
-	return tick > 0 and tick % every == 0
+## How glancing a hit on drum d is, 0 (square, at its middle) to 1 (its
+## rim): how near the line from `at` along `heading` passes its middle, over
+## its radius. No heading (standing still): how far off the middle it is.
+static func glance(d: Dictionary, at: Vector2, heading: Vector2) -> float:
+	var c: Vector2 = d["at"]
+	var r := float(d["radius"])
+	if heading.length() < 0.05:
+		return clampf(at.distance_to(c) / r, 0.0, 1.0)
+	return clampf(absf(heading.normalized().cross(c - at)) / r, 0.0, 1.0)
 
 
-## Seconds from time t to the next BOOM (0 at one).
-static func to_beat(t: float) -> float:
-	var tick := roundi(t / Rules.DT)
-	var every := roundi(Rules.GOLF_FU_DRUM_BEAT / Rules.DT)
-	return float((every - tick % every) % every) * Rules.DT
-
-
-## Whether drum d's skin throws a ball at time t: always, unless it has a
-## taut window; then only within half of it of a BOOM.
-static func taut(d: Dictionary, t: float) -> bool:
-	var window := float(d.get("taut", 0.0))
-	if window <= 0.0:
-		return true
-	var next := to_beat(t)
-	return minf(next, Rules.GOLF_FU_DRUM_BEAT - next) <= window * 0.5 + 0.0001
+## Where a throw from `from` by drum d lands for a hit this glancing: the
+## drum's full throw (its middle to its target) shortened by up to
+## GOLF_FU_DRUM_GLANCE, from where the thing came on.
+static func landing(d: Dictionary, from: Vector2, glancing: float) -> Vector2:
+	var full := (d["to"] as Vector2) - (d["at"] as Vector2)
+	return from + full * (1.0 - Rules.GOLF_FU_DRUM_GLANCE * glancing)
 
 
 ## The drum (index) whose skin this spot is on, or -1.
@@ -110,11 +108,11 @@ static func drum_at(spec: Dictionary, at: Vector2) -> int:
 	return -1
 
 
-## The launch that carries a fighter from `from` onto drum d's target in the
-## fixed throw time, on the simulation's flat floor.
-static func throw_velocity(d: Dictionary, from: Vector2) -> Vector3:
+## The launch that carries a fighter from `from` onto `to` in the fixed
+## throw time, on the simulation's flat floor.
+static func throw_velocity(from: Vector2, to: Vector2) -> Vector3:
 	var time := Rules.GOLF_FU_DRUM_THROW_TIME
-	var flat := ((d["to"] as Vector2) - from) / time
+	var flat := (to - from) / time
 	return Vector3(flat.x, Rules.GRAVITY * time * 0.5, flat.y)
 
 
@@ -124,11 +122,6 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 	if list.is_empty():
 		return
 	GolfFuStrike.note_animals(sim, animals)
-	var boom := is_beat(roundi(sim.fight_time / Rules.DT))
-	if boom:
-		for i in list.size():
-			if bool((list[i] as Dictionary)["beat"]):
-				sim.events.append({"t": "golf_fu_taiko_drums_boom", "i": i})
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		var at := Vector2(f.pos.x, f.pos.z)
@@ -139,7 +132,8 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 				course.unsanction_flight(id)  # it is on its own (a Ring-out counts again)
 			elif f.pos.y <= 0.001 and f.vel.y <= 0.0:
 				thrown.erase(id)
-				f.vel = Vector3.ZERO  # down on the target: it lands, it does not slide
+				f.vel = Vector3.ZERO  # down where it was thrown: it lands, it does not slide
+				on_skin.erase(id)
 				continue
 			else:
 				continue
@@ -147,20 +141,22 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 		if i < 0:
 			on_skin.erase(id)
 			continue
-		if f.pos.y > 0.001:
-			continue  # in the air over a skin (a bounce): no new bounce until it leaves
+		if f.pos.y > 0.001 or on_skin.get(id, -1) == i:
+			continue  # in the air over a skin, or on it already: no new throw until it leaves
+		on_skin[id] = i
 		var d: Dictionary = list[i]
-		if bool(d["beat"]):
-			on_skin.erase(id)
-			var v := throw_velocity(d, at)
-			if boom and f.state != Fighter.State.KNOCKBACK and f.launch(v):
+		if bool(d["throws"]):
+			var walking := f.state == Fighter.State.NORMAL or f.state == Fighter.State.CHARGING
+			var heading := (f.walk_vel if walking else Vector2.ZERO) + Vector2(f.vel.x, f.vel.z)
+			var g := glance(d, at, heading)
+			var to := landing(d, at, g)
+			var v := throw_velocity(at, to)
+			if f.launch(v):
 				course.sanction_flight(id)
 				thrown[id] = Vector2(v.x, v.z)
-				sim.events.append({"t": "golf_fu_taiko_drums_throw", "i": i, "id": id, "x": at.x, "z": at.y})
+				sim.events.append({"t": "golf_fu_taiko_drums_throw", "i": i, "id": id, "x": at.x, "z": at.y,
+					"glance": g})
 			continue
-		if on_skin.get(id, -1) == i:
-			continue
-		on_skin[id] = i
 		if f.state != Fighter.State.KNOCKBACK and f.launch(Vector3(0.0, Rules.GOLF_FU_DRUM_BOUNCE, 0.0)):
 			sim.events.append({"t": "golf_fu_taiko_drums_bounce", "i": i, "id": id, "x": at.x, "z": at.y})
 
@@ -172,12 +168,17 @@ func leave(id: int) -> void:
 	animals.erase(id)
 
 
-## After a ball rolled: one rolling onto a skin fast enough pops along the
-## throw line; a flying one that has come down is landed.
+## After a ball rolled: one rolling onto a plain drum's skin fast enough
+## pops along the throw line; onto a throw drum's, it is thrown (a fixed arc,
+## shortened by a glancing hit); a flying one that has come down is landed.
 func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
 	var spec := course.layout()
 	if flying.has(id):
 		if shot.pos.y <= 0.001 and shot.vel.y == 0.0:
+			var line: Vector2 = flying[id]
+			if line != Vector2.ZERO:
+				shot.vel.x = line.x * Rules.GOLF_FU_DRUM_LAND_ROLL
+				shot.vel.z = line.y * Rules.GOLF_FU_DRUM_LAND_ROLL
 			flying.erase(id)
 		else:
 			return
@@ -187,15 +188,26 @@ func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
 		return
 	var flat := Vector2(shot.vel.x, shot.vel.z)
 	var speed := flat.length()
+	var d: Dictionary = drums(spec)[i]
+	var line: Vector2 = d["line"]
+	if bool(d["throws"]):
+		if speed <= Rules.GOLF_FU_DRUM_THROW_MIN:
+			return
+		var g := glance(d, at, flat)
+		var to := landing(d, at, g)
+		var time := Rules.GOLF_FU_DRUM_THROW_TIME
+		var rise := course.floor_height(to) - course.floor_height(at)
+		var v := (to - at) / time
+		shot.vel = Vector3(v.x, rise / time + Rules.GRAVITY * time * 0.5, v.y)
+		flying[id] = line
+		sim.events.append({"t": "golf_fu_taiko_drums_pop", "i": i, "id": id, "x": at.x, "z": at.y, "speed": v.length(),
+			"glance": g})
+		return
 	if speed <= Rules.GOLF_FU_DRUM_MIN:
 		return
-	var d: Dictionary = drums(spec)[i]
-	if not taut(d, sim.fight_time):
-		return  # slack between beats: it rolls over
-	var line: Vector2 = d["line"]
 	var pace := minf(speed, Rules.GOLF_FU_BALL_CAP)
 	shot.vel = Vector3(line.x * pace, Rules.GOLF_FU_DRUM_POP, line.y * pace)
-	flying[id] = true
+	flying[id] = Vector2.ZERO  # a plain pop rolls on as it lands
 	sim.events.append({"t": "golf_fu_taiko_drums_pop", "i": i, "id": id, "x": at.x, "z": at.y, "speed": pace})
 
 
@@ -207,9 +219,8 @@ func rail_hit(_course: GolfFu, _sim: RoundSim, id: int, _shot: GongBall, _out: V
 # --- Bots ---------------------------------------------------------------------
 
 ## Walking (where bot `id` at `at` goes instead of `to`): round a drum's
-## skin, unless it is a beat drum whose target lies nearer where the bot is
-## going and the BOOM is due within GOLF_FU_DRUM_BOT_LEAD s: then onto it, to
-## ride (and stay on it for the BOOM). On a beat drum not riding it, off it.
+## skin, unless it is a throw drum whose target lies much nearer where the
+## bot is going: then straight at its middle (a square hit, thrown true).
 func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 	var spec := course.layout()
 	var list := drums(spec)
@@ -221,12 +232,8 @@ func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 		var d: Dictionary = list[i]
 		var c: Vector2 = d["at"]
 		var r := float(d["radius"])
-		if bool(d["beat"]) and _worth_riding(course, d, at, to):
-			if here == i:
-				return at  # on it: wait for the BOOM
-			if to_beat(course.clock) <= Rules.GOLF_FU_DRUM_BOT_LEAD:
-				return c
-			continue
+		if bool(d["throws"]) and _worth_riding(course, d, at, to):
+			return c
 		if here == i:
 			if to.distance_to(c) <= r:
 				return to  # its ball is on the skin: it must stand there
@@ -250,8 +257,8 @@ func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 	return to
 
 
-## Whether riding beat drum d gets the bot nearer `to` along the hole, with
-## no rival within reach of the skin.
+## Whether riding throw drum d gets the bot much nearer `to` along the
+## hole, from near the drum.
 func _worth_riding(course: GolfFu, d: Dictionary, at: Vector2, to: Vector2) -> bool:
 	var goal := course.progress_at(to)
 	var lands := course.progress_at(d["to"] as Vector2)

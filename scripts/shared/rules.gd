@@ -664,25 +664,24 @@ const GOLF_FU_DRUM_STRUCK := 0.5
 ## distance differs from theirs by more than the straight distance plus this
 ## (m) is on another Leg, reached along the path.
 const GOLF_FU_DRUM_BOT_OTHER_LEG := 3.0
-## Taiko drums (GolfFuTaikoDrums, hole data "taiko_drums"): a ball rolling
-## onto a skin faster than GOLF_FU_DRUM_MIN m/s pops GOLF_FU_DRUM_POP m/s up,
-## its pace turned along the drum's throw line (flying over rails and the
-## void until it lands). A fighter stepping onto a plain drum bounces
-## GOLF_FU_DRUM_BOUNCE m/s up, once. A beat drum BOOMs every GOLF_FU_DRUM_BEAT
-## s of the clock (the drummer raises the sticks GOLF_FU_DRUM_TELEGRAPH s
-## before: only seen) and throws every fighter on its skin onto its target in
-## a fixed GOLF_FU_DRUM_THROW_TIME s arc. Bots step onto a beat drum to ride
-## it only when the BOOM is due within GOLF_FU_DRUM_BOT_LEAD s.
+## Taiko drums (GolfFuTaikoDrums, hole data "taiko_drums"). A plain drum: a
+## ball rolling onto its skin faster than GOLF_FU_DRUM_MIN m/s pops
+## GOLF_FU_DRUM_POP m/s up, its pace turned along the drum's throw line
+## (flying over rails and the void until it lands); a fighter stepping on
+## bounces GOLF_FU_DRUM_BOUNCE m/s up, once. A throw drum throws whatever
+## comes onto it (a ball faster than GOLF_FU_DRUM_THROW_MIN m/s, a fighter
+## stepping or landing on) along its line in a fixed GOLF_FU_DRUM_THROW_TIME
+## s arc onto its target, the throw shortened by up to GOLF_FU_DRUM_GLANCE of
+## it the more glancing the hit (heading past the middle by up to the
+## radius); a thrown ball lands dead, rolling on at GOLF_FU_DRUM_LAND_ROLL
+## m/s along the line.
 const GOLF_FU_DRUM_POP := 16.0
 const GOLF_FU_DRUM_MIN := 3.0
 const GOLF_FU_DRUM_BOUNCE := 5.0
-const GOLF_FU_DRUM_BEAT := 5.0
-const GOLF_FU_DRUM_TELEGRAPH := 0.8
 const GOLF_FU_DRUM_THROW_TIME := 1.0
-const GOLF_FU_DRUM_BOT_LEAD := 2.0
-## A drum with a taut window (Thunder Drums' drum A) throws a ball only if it
-## meets the skin within half this long (s) of a BOOM.
-const GOLF_FU_DRUM_TAUT := 0.4
+const GOLF_FU_DRUM_THROW_MIN := 1.0
+const GOLF_FU_DRUM_GLANCE := 0.6
+const GOLF_FU_DRUM_LAND_ROLL := 1.0
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
 # Builder C (moving floor): GOLF_FU_<FAMILY>_... below.
 ## Wind dragon (gimmicks/winds.gd): every GOLF_FU_WIND_CYCLE s it inhales
@@ -956,9 +955,13 @@ const GOLF_FU_COURSES := {
 		"abacus": [[109.5, [-2.7, 0.0, 2.8], 1.0], [116.0, [-2.9, -0.1, 2.7], 1.0], [122.5, [-2.7, 0.1, 2.7], 1.0]]},
 	# 4. Thunder Drums: a tight Z of three terraces (0, 1.2, 2.4 m) joined by
 	# two gong-wall hairpins, up a 0.5 m tier step to the drum dais. Drum A
-	# by the scrum throws balls onto the middle terrace; beat drum B throws
-	# balls and fighters onto the top one; the dais kicker flies the Slider.
-	# Hedges where Legs far apart along the path come within 8.5 m.
+	# by the scrum throws balls and fighters onto the middle terrace (a 79 m
+	# skip), drum B onto the top one (the second hairpin); a glancing hit
+	# drops short into the gap. The way round is cluttered: a rolling drum
+	# and a Bumper chicane on the lawn, a Riser at the first hairpin's top, a
+	# Bumper chicane on the middle terrace; the dais kicker flies the Slider.
+	# Hedges where Legs far apart along the path come within 8.5 m, with a
+	# gap where drum A's throw crosses them.
 	"thunder_drums": {"title": "Thunder Drums",
 		"path": [Vector2(-26, 18), Vector2(-18, 18), Vector2(-6, 18), Vector2(21, 18), Vector2(21, 0), Vector2(-24, 0),
 			Vector2(-24, -15), Vector2(-2, -15), Vector2(0, -15), Vector2(8, -15)],
@@ -966,19 +969,22 @@ const GOLF_FU_COURSES := {
 		"stations": [Vector2(0, 8.5), Vector2(14, 8.5), Vector2(34, 4.5), Vector2(67, 4.5), Vector2(72, 3.5),
 			Vector2(100, 3.5), Vector2(105, 4.5), Vector2(122, 4.5), Vector2(132, 6.0)],
 		"heights": [0.0, 0.0, 0.0, 0.0, 1.2, 1.2, 2.4, 2.4, 2.9, 2.9],
-		"walls": [[0.0, 28.0, -1.0, "hedge"], [64.0, 91.0, 1.0, "hedge"], [76.0, 101.0, -1.0, "hedge"],
+		"walls": [[0.0, 10.5, -1.0, "hedge"], [15.5, 28.0, -1.0, "hedge"], [64.0, 91.0, 1.0, "hedge"],
+			[76.0, 89.5, -1.0, "hedge"], [94.5, 101.0, -1.0, "hedge"],
 			[125.0, 143.0, 1.0, "hedge"], [39.0, 64.0, 1.0, "balustrade"], [101.0, 119.0, -1.0, "balustrade"]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(139, 0),
-			"bumpers": [Vector3(34, 1.5, 1.0), Vector3(74, 0, 1.1)],
-			"sliders": [[Vector2(130.5, -1.6), Vector2(130.5, 1.6), 0.9, 4.0, 0.0]]},
+			"bumpers": [Vector3(28, -2.0, 1.0), Vector3(34, 1.5, 1.0), Vector3(74, 0, 1.1), Vector3(80, 1.6, 1.0),
+				Vector3(86, -1.6, 1.0)],
+			"risers": [Vector4(62, 0, 0.8, 0.0)],
+			"sliders": [[Vector2(22, -3.0), Vector2(22, 3.0), 0.9, 3.6, 0.0],
+				[Vector2(130.5, -1.6), Vector2(130.5, 1.6), 0.9, 4.0, 0.0]]},
+		# The drum gaps in the Hedges, where drum A's throw crosses them.
+		"hedge_gaps": [[10.5, 15.5, -1.0], [89.5, 94.5, -1.0]],
 		"gong_walls": [[39.0, 66.0], [96.0, 119.0]],
 		"kickers": [[126.0, 0.0, 1.8, 14.0, 9.5]],
-		# Drum A throws balls onto the middle terrace only on the BOOM (its
-		# skin is slack between beats: a ball off the beat rolls over it and
-		# plays the hairpin); beat drum B (balls and fighters on its BOOM)
-		# onto the top terrace, clear of the Hedges.
-		"taiko_drums": [[13.0, -4.2, 1.2, 92.0, 0.0, false, GOLF_FU_DRUM_TAUT],
-			[95.0, 1.8, 1.2, 119.5, 0.0, true]]},
+		# Throw drums: anything coming onto them is thrown, balls and
+		# fighters, a square hit onto the target, a glancing one short.
+		"taiko_drums": [[13.0, -4.2, 1.2, 92.0, 0.0, true], [95.0, 1.8, 1.2, 119.5, 0.0, true]]},
 	# Bell Temple (docs/golf-fu-course.md, hole 5): a tee court and a long
 	# first Leg (the quiet lane outside a row of stone lanterns ends at a
 	# Slider), a 3.2 m stair (carry zone; step edges stop a putted ball) with

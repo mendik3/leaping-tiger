@@ -29,13 +29,20 @@ static func shape(t: RuleTests, id: String, length: float, tee_s: float, cup_s: 
 		if int(piece[0]) == 1:
 			arcs_ok = arcs_ok and float(piece[2]) > GolfFu.width_at(spec, float(piece[5]) + float(piece[6]) * 0.5) + 0.5
 	t.check(arcs_ok, "%s: every bend is wider than the fairway's half-width" % id)
+	# Covered by Hedges along its whole stretch, or by a gap the hole leaves
+	# on purpose ("hedge_gaps": [[s from, s to, side]], where a drum throws
+	# fighters across).
 	var covered := true
 	for need: Array in GolfFuWalls.hedges_needed(spec):
-		var found := false
-		for wall: Array in raw.get("walls", []):
-			found = found or (String(wall[3]) == "hedge" and float(wall[2]) == float(need[0])
-				and float(wall[0]) <= float(need[1]) + 0.01 and float(wall[1]) >= float(need[2]) - 0.01)
-		covered = covered and found
+		var at := float(need[1])
+		while at <= float(need[2]) + 0.001:
+			var found := false
+			for wall: Array in raw.get("walls", []) + raw.get("hedge_gaps", []):
+				var hedge := wall.size() < 4 or String(wall[3]) == "hedge"
+				found = found or (hedge and float(wall[2]) == float(need[0])
+					and float(wall[0]) <= at + 0.01 and float(wall[1]) >= at - 0.01)
+			covered = covered and found
+			at += 0.25
 	t.check(covered, "%s: a Hedge wherever one is needed (%s)" % [id, GolfFuWalls.hedges_needed(spec)])
 	var course := Hazard.make(id) as GolfFu
 	var room := Rules.GONG_BALL_RADIUS

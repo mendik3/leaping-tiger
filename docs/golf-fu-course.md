@@ -83,7 +83,7 @@ Times corrected throughout:
 | 1 | Bamboo Bend | 151 m | the dummy gauntlet; the pincer before the green; a bamboo ski-jump (kicker) into the gauntlet | ride the gauntlet's wave | 1 |
 | 2 | Lantern Banks | 178 m | the gong gate bridge; trap lanterns on wires; a stream and koi ponds | strike the gong and race the gate, or walk round; time your putts past the lanterns | 2 |
 | 3 | Jade Pavilion | 161 m | lacquer ice and sticky rice; the giant abacus; the magnet jade | shove the abacus open (or shut on a rival); keep your feet on the lacquer | 2 |
-| 4 | Thunder Drums | 144 m | taiko drums (drum B throws fighters); gong walls; a dais kicker | ride drum B's beat across the gap, or walk the gong hairpin | 3 |
+| 4 | Thunder Drums | 144 m | throw drums (balls and fighters); gong walls; a cluttered way round; a dais kicker | hit a drum square and fly the gap, or play the cluttered hairpins | 3 |
 | 5 | Bell Temple | 184 m | the carry stair; the turning courtyard; the temple bell | carry your ball up the stair or chance the chute; time the courtyard's doors | 3 |
 | 6 | River Festival | 219 m | the backward river and dragon boats; the moving cup | ride a boat across (the river sweeps swimmers and balls back) | 4 |
 | 7 | Dragon Spine | 244 m | the dragon mouth (ball); the crumbling dragon's back (fighter); a dragon-tongue kicker | cross the crumbling back before it falls, or walk the corner | 4 |
@@ -212,7 +212,7 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 | Bamboo Bend | ride the gauntlet's wave (forced) | - | mistime it and the arms strike you back | the hole's rhythm test |
 | Lantern Banks | the gong gate bridge | 27 m, ~5 s | a Swing on the gong (~1 s), reaching the gate in 4 s, no rails over koi water, rivals using your opening, and the violet trap lantern swinging across it | good with the gong to yourself; a coin flip in a crowd; a mistimed bridge putt goes back behind the gate |
 | Jade Pavilion | shove a lane open in the abacus | - (forced) | rivals shove it shut; lacquer skids | the hole's brawl |
-| Thunder Drums | drum B's fighter throw | 25 m, ~4.5 s | wait up to 5 s on the skin for the drummer's beat; any hit knocks you off; a strike in the air is a Ring-out into the gap | even in a crowd, good alone |
+| Thunder Drums | drum A's and drum B's fighter throws | 79 m and 25 m | walk on square (at the red ring); clip the rim and you drop short into the gap; a strike in the air is a Ring-out | even in a crowd, good alone |
 | Bell Temple | carry the ball up the stair, or putt the chute | - | a hit while carrying drops the ball down the stair | the hole's carry fight |
 | River Festival | ride a dragon boat (the only way over) | - | the boats wait 5 s and leave on the horn; rivals on both boats Swing, Parry and shoot across the gap; knocked overboard, the river sweeps you back to the bank | the hole's brawl |
 | Dragon Spine | the crumbling dragon's back | 19 m, ~3.5 s | stop on it (struck, Parrying, fighting) and you fall; it stays broken behind you for 8 s, so a follower can't use it | strong for the first across, shut for the next |
@@ -337,24 +337,24 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 - **Mood:** festival afternoon at a drum temple. Red-lacquer drum towers, banners, paper streamers, an orange haze, fireworks puffing far off.
 - **Shape:** a tight Z of three terraces at 0, 1.2 and 2.4 m, joined by two **gong-wall hairpins**, up to a raised **drum dais** (a 0.5 m tier step).
   - A 17 m tee lawn (s 0-14) tapers to 9 m; the middle terrace pinches to 7 m round its Bumper and on past drum B (s 72-100), then 9 m; the dais widens to 12 m.
-- **Gimmicks:**
-  - **Taiko drums:**
-    - **Drum A** (s 13, beside the scrum) throws a ball onto the middle terrace, skipping the first hairpin, but **only on the beat**: its skin is taut within `GOLF_FU_DRUM_TAUT` 0.4 s around each BOOM (its own drummer raises the sticks 0.8 s before) and slack the rest of the time, when a ball rolls straight over it and plays on down the tee lawn. A full Swing from the tee reaches it in about 0.65 s, so you let go as the sticks rise. About one launch moment in eight lands it. It throws balls only; a fighter on it just bounces in place.
-      - Before, every animal's full Swing from the tee landed on the middle terrace at any moment and any aim within 6 degrees: a free 79 m skip (review).
-    - **Drum B** (s 95, across 1.8) throws balls onto the top terrace, and **fighters too**, on a beat. A drummer on a tower beats it every `GOLF_FU_DRUM_BEAT` 5 s, raising the sticks 0.8 s before as the Telegraph.
-    - Any fighter on the skin at the BOOM is thrown along the throw line in a fixed 1 s arc onto the top terrace, saving 25 m of walking.
-    - In the air a fighter can be struck, and a struck fighter falls into the gap: a Ring-out, back on the middle terrace.
+- **Gimmicks (changed after the user's playtest: "make them activate when anything jumps on them, and put more ball obstacles in the way"):**
+  - **Throw drums:** no beat, no timing, no shot-strength window. Anything that comes onto a drum is thrown along its line in a fixed 1 s arc: a ball rolling on (any pace over 1 m/s) and a fighter stepping, landing or being knocked on.
+    - **The risk is the landing:** the throw lands on the target only for a square hit. How far off the drum's middle the thing was heading (0 to the radius) shortens the throw by up to `GOLF_FU_DRUM_GLANCE` 0.6: a glancing hit drops short into the gap, a Dunk for a ball (a stroke, back where it was struck) or a Ring-out for a fighter.
+    - **Drum A** (s 13, beside the scrum) throws onto the middle terrace (s 92): a 79 m skip of the first hairpin and the cluttered terrace. From the tee, aims within about 0.4 m of its middle (about 2 degrees either way) land it; wider ones on the drum are Dunked; past the rim the ball plays on down the lawn. A ball lands dead (1 m/s on).
+      - Hedges stay, with a gap where drum A's throw crosses each (`hedge_gaps`: the lawn s 10.5-15.5, the middle terrace s 89.5-94.5), so its fighters fly through.
+    - **Drum B** (s 95, across 1.8) throws onto the top terrace (s 119.5): the second hairpin, 25 m.
+    - A thrown fighter is a sanctioned flight (no skip Ring-out); struck in the air, it falls into the gap: a Ring-out, back on its Leg.
+    - Readability: a red bullseye ring round each drum's middle, its gold chevrons along the throw line, a see-through gold disc at its target.
+  - **A cluttered way round (ball obstacles on the normal route):** a rolling drum (Slider) across the lawn at s 22, a Bumper at s 28 making a chicane with the one at s 34, a Riser at the first hairpin's top (s 62), and Bumpers at s 80 and s 86 making a chicane on the middle terrace with the one at s 74.
   - **Gong walls:**
     - The hairpins' outer rails are stone balustrades with bronze gongs set in them.
     - A ball off a gong comes away faster (pinball), so a hard shot whips round.
     - A fighter knocked into a gong is bounced back with a BONG and loses nothing more.
   - **The dais kicker** (lip at s 126, lift 14): at 9.5 m/s or more, the ball flies the Slider onto the dais; softer, it rolls back. The flat way is to wait for the Slider.
 - **Hedges:** the tee lawn, the middle terrace and the dais are 5.5-7 m from Legs 79-135 m away, so hedges run along those edges.
-- **Fighting:** the scrum by drum A, the drum B skin (a queue for the beat), the landing zone, the dais.
+- **Fighting:** the scrum by drum A, knocking fighters off their line onto a drum's rim, the landing zones, the dais.
 - **Bots:**
-  - Walk the hairpins.
-  - Step onto drum B when the next beat is due within 2 s and no rival is within reach.
-  - Use drum A and the kicker from set spots later.
+  - Walk the hairpins, or walk straight at a drum's middle when its target is far nearer where they are going.
 
 ### 5. Bell Temple: 184 m
 - **Mood:** a misty mountain monastery at dusk. Incense smoke, monks' lanterns, cedar, a great bronze bell, distant peaks in violet.
