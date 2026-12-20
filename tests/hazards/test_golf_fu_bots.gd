@@ -12,7 +12,7 @@ var t: RuleTests
 const SOLO_BUDGET := GolfFuSolo.BUDGET
 ## Holes set harder than bots play yet (for skilled players, as the user
 ## asked): bots there still run, as a crash check, but need not hole out.
-const PLAY_ONLY := ["bamboo_bend"]
+const PLAY_ONLY := ["bamboo_bend", "thunder_drums"]
 ## And for four bots over the whole course, waits between holes included.
 const COURSE_BUDGET := 900.0
 ## From a random rest spot the bot first walks there from the tee: a
@@ -78,11 +78,10 @@ func test_every_animal_alone_holes_out_on_every_hole() -> void:
 ## This spot check also plays four animals on three holes with no delay and at
 ## the longest a Room uses (Rules.NET_INPUT_DELAY_MAX): its Swings are held
 ## for counted ticks, not until the fighter shows the charge, so they still
-## finish. It claims no more than that (at the longest delay some other
-## animals are slow on new_bamboo_bend).
+## finish. It claims no more than that.
 func test_four_bots_also_finish_with_no_and_the_longest_input_delay() -> void:
 	for delay: int in [0, Rules.NET_INPUT_DELAY_MAX]:
-		for hole: String in ["serpent_switchback", "proving_ground", "new_bamboo_bend"]:
+		for hole: String in ["proving_ground", "river_festival", "dragon_spine"]:
 			for animal: String in ["mouse", "tiger", "rabbit", "elephant"]:
 				var took := _solo(hole, animal, SOLO_BUDGET, false, Vector2.INF, 1, delay)
 				t.check(took < SOLO_BUDGET, "input delay %d: a lone %s bot holes out on %s (took %.0f s)" % [delay, animal, hole, took])
@@ -96,7 +95,7 @@ func test_four_bots_also_finish_with_no_and_the_longest_input_delay() -> void:
 func test_bots_swing_hard_and_do_not_tap_down_the_fairway() -> void:
 	for animal: String in ["tiger", "rabbit", "elephant"]:
 		var s := RoundSim.new()
-		s.setup([{"id": 1, "animal": animal}], "new_bamboo_bend")
+		s.setup([{"id": 1, "animal": animal}], "bamboo_bend")
 		s.phase = RoundSim.Phase.FIGHT
 		var course := s.hazard as GolfFu
 		var brain := BotBrain.new(1)
@@ -210,30 +209,25 @@ func test_every_animal_holes_out_from_a_random_spot() -> void:
 	t.done()
 
 
-## Rest spots that once stalled a bot for good: below Dragon Spine's steep
-## step (too steep for a heavy to walk up) with the ball above it, at the
-## step against the Bumper, and lipping out over and over on the test hole.
+## Rest spots that once stalled a bot for good: lipping out over and over on
+## the test hole.
 func test_the_reviewed_stalls_hole_out() -> void:
-	for c: Array in [["old_dragon_spine", "bear", Vector2(-24.52, 1.41), 1401],
-			["old_dragon_spine", "panda", Vector2(-23.75, 3.46), 1201],
-			["old_dragon_spine", "elephant", Vector2(-2.23, -3.54), 1203],
-			["old_dragon_spine", "kangaroo", Vector2(-3.01, -7.5), 1102],
-			["old_cloud_stair", "rhino", Vector2(29.72, 1.78), 1101],
-			["proving_ground", "kangaroo", Vector2(14.63, -19.28), 1301],
+	for c: Array in [["proving_ground", "kangaroo", Vector2(14.63, -19.28), 1301],
 			["proving_ground", "tiger", Vector2(4.28, -28.46), 1102]]:
 		var took := _solo(c[0], c[1], SPOT_BUDGET, false, c[2], c[3])
 		t.check(took < SPOT_BUDGET, "a lone %s bot holes out on %s from %s (took %.0f s)" % [c[1], c[0], c[2], took])
 	t.done()
 
 
-## The bench's stalls: a lone panda tapping at a ball beside it forever, and a
-## sprinting elephant walking into a Bumper with its ball just past it.
+## The bench's stalls (found on the old winding holes): a lone panda tapping
+## at a ball beside it forever, and a sprinting elephant walking into a Bumper
+## with its ball just past it.
 func test_the_benched_stalls_hole_out() -> void:
-	for hole: String in ["serpent_switchback", "pagoda_spiral"]:
+	for hole: String in ["river_festival", "cloud_stair"]:
 		var took := _solo(hole, "panda", SOLO_BUDGET)
 		t.check(took < SOLO_BUDGET, "a lone panda bot holes out on %s (%.0f s)" % [hole, took])
-	var sprinted := _solo("pagoda_spiral", "elephant", SOLO_BUDGET, true)
-	t.check(sprinted < SOLO_BUDGET, "a sprinting elephant bot holes out on pagoda_spiral (%.0f s)" % sprinted)
+	var sprinted := _solo("cloud_stair", "elephant", SOLO_BUDGET, true)
+	t.check(sprinted < SOLO_BUDGET, "a sprinting elephant bot holes out on cloud_stair (%.0f s)" % sprinted)
 	t.done()
 
 
@@ -241,16 +235,21 @@ func test_the_benched_stalls_hole_out() -> void:
 ## plays the ball out from a spot it can reach.
 func test_a_ball_against_a_bumper_is_played_out() -> void:
 	var s := RoundSim.new()
-	s.setup([{"id": 1, "animal": "elephant"}], "ember_links")
+	s.setup([{"id": 1, "animal": "elephant"}], "lantern_banks")
 	s.phase = RoundSim.Phase.FIGHT
 	var course := s.hazard as GolfFu
-	var bumper: Vector3 = Rules.GOLF_FU_COURSES["ember_links"]["bumpers"][3]
+	var spec := course.layout()
+	var bumper: Vector3 = spec["bumpers"][0]
+	var c := Vector2(bumper.x, bumper.y)
+	var head: Vector2 = GolfFuPath.path_at(spec, GolfFuPath.path_coords(spec, c).x)[1]
 	var ball := course.ball_for(1)
-	# Just past the Bumper's cup side, the cup's line straight across it.
-	ball.pos = Vector3(bumper.x + bumper.z + Rules.GONG_BALL_RADIUS + 0.05, 0, bumper.y + 0.6)
+	# Just past the Bumper's cup side, the way on straight across it.
+	var spot := c + head * (bumper.z + Rules.GONG_BALL_RADIUS + 0.05) + head.orthogonal() * 0.6
+	ball.pos = Vector3(spot.x, 0, spot.y)
 	ball.vel = Vector3.ZERO
 	var me: Fighter = s.fighters[1]
-	me.pos = Vector3(bumper.x - bumper.z - 2.0, 0, bumper.y)
+	var stand := c - head * (bumper.z + 2.0)
+	me.pos = Vector3(stand.x, 0, stand.y)
 	var brain := BotBrain.new(1)
 	var start := ball.pos
 	var moved := false
