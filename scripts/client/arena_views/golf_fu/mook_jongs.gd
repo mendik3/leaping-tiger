@@ -36,10 +36,13 @@ func build() -> void:
 		add_child(fx)
 		fx.setup(prop.get_node("arms") as Node3D, float(d["sweep"]))
 		_fx.append(fx)
-	# Each gauntlet's pace mark: a lacquered bar across the lane.
+	# Each gauntlet's pace mark: a lacquered bar across the lane (only for a
+	# group on the gauntlet's DONG rhythm: the cue is timed to it).
 	var firsts := {}
 	for d: Dictionary in list:
 		var g := int(d["group"])
+		if g >= 0 and not is_equal_approx(float(d["lift"]), Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0):
+			continue
 		if g >= 0 and (not firsts.has(g) or float(d["s"]) < float(firsts[g])):
 			firsts[g] = float(d["s"])
 	for g: int in firsts:
